@@ -3567,7 +3567,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
             
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon">
+                <Button variant="ghost" size="icon" className="pointer-events-none">
                   <Menu className="w-5 h-5" />
                 </Button>
               </DropdownMenuTrigger>
