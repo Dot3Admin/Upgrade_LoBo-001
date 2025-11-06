@@ -30,7 +30,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema } from '@shared/schema';
 import { db } from './db';
 import { eq } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
@@ -3122,6 +3122,162 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating agent settings:", error);
       res.status(500).json({ message: "Failed to update agent settings" });
+    }
+  });
+
+  // ========================================
+  // 🎯 토큰 절감 프롬프트 압축 엔진 API
+  // ========================================
+
+  // Canon Lock 조회
+  app.get('/api/agents/:id/canon', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && agent.creatorId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to view this agent" });
+      }
+
+      const canon = await storage.getAgentCanon(agentId);
+      res.json({ canon: canon || null });
+    } catch (error) {
+      console.error("Error fetching canon settings:", error);
+      res.status(500).json({ message: "Failed to fetch canon settings" });
+    }
+  });
+
+  // Canon Lock 업데이트
+  app.put('/api/agents/:id/canon', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && agent.creatorId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to modify this agent" });
+      }
+
+      // Validate request body with Zod
+      const validationResult = insertAgentCanonSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          message: "Invalid request body", 
+          errors: validationResult.error.errors 
+        });
+      }
+
+      const canon = await storage.createOrUpdateAgentCanon(agentId, validationResult.data);
+
+      res.json({ success: true, canon });
+    } catch (error) {
+      console.error("Error updating canon settings:", error);
+      res.status(500).json({ message: "Failed to update canon settings" });
+    }
+  });
+
+  // Humor 설정 조회
+  app.get('/api/agents/:id/humor', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && agent.creatorId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to view this agent" });
+      }
+
+      const humor = await storage.getAgentHumor(agentId);
+      res.json({ humor: humor || null });
+    } catch (error) {
+      console.error("Error fetching humor settings:", error);
+      res.status(500).json({ message: "Failed to fetch humor settings" });
+    }
+  });
+
+  // Humor 설정 업데이트
+  app.put('/api/agents/:id/humor', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && agent.creatorId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to modify this agent" });
+      }
+
+      // Validate request body with Zod
+      const validationResult = insertAgentHumorSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          message: "Invalid request body", 
+          errors: validationResult.error.errors 
+        });
+      }
+
+      const humor = await storage.createOrUpdateAgentHumor(agentId, validationResult.data);
+
+      res.json({ success: true, humor });
+    } catch (error) {
+      console.error("Error updating humor settings:", error);
+      res.status(500).json({ message: "Failed to update humor settings" });
+    }
+  });
+
+  // Graph-RAG 메모리 조회 (간단한 쿼리)
+  app.get('/api/agents/:id/graph/memories', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+      const limit = parseInt(req.query.limit as string) || 50;
+      const minImportance = parseFloat(req.query.minImportance as string) || 0;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && agent.creatorId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to view this agent" });
+      }
+
+      // Get agent entity
+      const agentEntity = await storage.getRagEntityByExternalId('agent', agentId.toString());
+      if (!agentEntity) {
+        return res.json({ memories: [] });
+      }
+
+      // Get memories based on query
+      const memories = minImportance > 0
+        ? await storage.getImportantRagMemories(agentEntity.id, minImportance, limit)
+        : await storage.getRagMemoriesByEntity(agentEntity.id, limit);
+
+      res.json({ memories });
+    } catch (error) {
+      console.error("Error fetching graph memories:", error);
+      res.status(500).json({ message: "Failed to fetch graph memories" });
     }
   });
 
