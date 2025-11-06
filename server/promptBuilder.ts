@@ -87,6 +87,8 @@ export function mergeTones(
  * @param relationshipType - 관계 타입 (friend, teacher 등 - Canon Lock과 독립적)
  * @param tonePattern - 선택된 톤 패턴 (옵션)
  * @param canonEnabled - Canon Lock 활성화 여부 (관계 타입과 독립적)
+ * @param strictMode - Strict Mode 도메인 (biblical, teacher, customer_service, custom)
+ * @param customRule - 직접 작성한 커스텀 규칙 (strictMode='custom'일 때 사용)
  * @returns 완성된 시스템 프롬프트
  */
 export async function buildLoBoPrompt(
@@ -94,7 +96,9 @@ export async function buildLoBoPrompt(
   agent: Agent,
   relationshipType: string,
   tonePattern?: RelationshipTone,
-  canonEnabled?: boolean
+  canonEnabled?: boolean,
+  strictMode?: string | null,
+  customRule?: string | null
 ): Promise<string> {
   // 사용자 성향 추출
   const userTraits = Array.isArray(user.personalityTraits) 
@@ -165,8 +169,8 @@ ${humorInstructions ? `\n${humorInstructions}` : ""}
 `.trim();
 
   // 🔒 Canon Lock 적용 (관계 타입과 독립적)
-  if (canonEnabled) {
-    systemPrompt = transformPromptForCanonLock(systemPrompt, agent.name, relationshipType, canonEnabled);
+  if (canonEnabled && strictMode) {
+    systemPrompt = transformPromptForCanonLock(systemPrompt, agent.name, relationshipType, canonEnabled, strictMode, customRule);
   }
 
   return systemPrompt;

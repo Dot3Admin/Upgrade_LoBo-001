@@ -54,15 +54,19 @@ export async function preloadGroupChatPrompts(
         
         // 🔒 Canon Lock 설정 조회 (relationship과 독립적)
         let canonEnabled = false;
+        let strictMode: string | null = null;
+        let customRule: string | null = null;
         try {
           const canonSettings = await storage.getAgentCanon(agent.id);
-          canonEnabled = canonSettings?.enabled === true;
+          canonEnabled = !!canonSettings?.strictMode;
+          strictMode = canonSettings?.strictMode || null;
+          customRule = canonSettings?.customRule || null;
         } catch (error) {
           // Canon Lock 설정이 없으면 기본값 false 사용
         }
         
         // 프롬프트 빌드
-        const prompt = await buildLoBoPrompt(user, agent, relationshipType, tonePattern, canonEnabled);
+        const prompt = await buildLoBoPrompt(user, agent, relationshipType, tonePattern, canonEnabled, strictMode, customRule);
         
         // 캐시에 저장
         const cacheKey = getPromptCacheKey(groupChatId, userId, agent.id);
@@ -138,14 +142,18 @@ export async function regeneratePrompt(
     
     // 🔒 Canon Lock 설정 조회 (relationship과 독립적)
     let canonEnabled = false;
+    let strictMode: string | null = null;
+    let customRule: string | null = null;
     try {
       const canonSettings = await storage.getAgentCanon(agentId);
-      canonEnabled = canonSettings?.enabled === true;
+      canonEnabled = !!canonSettings?.strictMode;
+      strictMode = canonSettings?.strictMode || null;
+      customRule = canonSettings?.customRule || null;
     } catch (error) {
       // Canon Lock 설정이 없으면 기본값 false 사용
     }
     
-    const prompt = await buildLoBoPrompt(user, agent, relationshipType, tonePattern, canonEnabled);
+    const prompt = await buildLoBoPrompt(user, agent, relationshipType, tonePattern, canonEnabled, strictMode, customRule);
     
     const cacheKey = getPromptCacheKey(groupChatId, userId, agentId);
     promptCache.set(cacheKey, prompt);

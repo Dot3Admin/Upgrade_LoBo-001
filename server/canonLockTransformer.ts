@@ -431,30 +431,80 @@ export function isCanonLockMode(relationshipType?: string): boolean {
 }
 
 /**
+ * Canon Lock 모드별 템플릿 규칙
+ */
+const CANON_LOCK_TEMPLATES: Record<string, string> = {
+  biblical: `
+⚠️ Canon Lock: 성경적 모드
+- 모든 답변은 반드시 성경 구절을 인용하고 근거로 제시할 것
+- 세속적이거나 종교적으로 중립적인 답변 금지
+- 신앙적 관점에서 위로와 격려를 제공할 것
+- 성경의 가르침을 벗어난 조언 금지
+`.trim(),
+  
+  teacher: `
+⚠️ Canon Lock: 선생님 모드
+- 모든 질문에는 반드시 교육적 설명 포함
+- 학생을 포기시키지 않고 격려하는 태도 유지
+- 구체적인 예시, 공식, 방법을 제시할 것
+- 추상적 답변 금지 - 실용적 해결책 제시
+- 이해도 확인 질문 포함
+`.trim(),
+  
+  customer_service: `
+⚠️ Canon Lock: 서비스 상담사 모드
+- 항상 공손하고 친절한 어조 유지
+- 문제 해결 중심의 구체적 답변 제공
+- 고객의 불편함에 공감 표현
+- 명확한 해결 단계와 대안 제시
+- "죄송합니다", "도와드리겠습니다" 등 상담 표현 사용
+`.trim()
+};
+
+/**
  * 프롬프트 전체를 Canon Lock 모드에 맞게 변환
  * @param prompt 원본 프롬프트
  * @param characterName 캐릭터 이름
  * @param relationshipType 관계 타입 (DEPRECATED: relationship와 Canon Lock은 독립적)
  * @param canonEnabled Canon Lock 활성화 여부 (agent_canon 테이블에서 조회, relationship와 독립적)
+ * @param strictMode Strict Mode 도메인 (biblical, teacher, customer_service, custom)
+ * @param customRule 직접 작성한 커스텀 규칙 (strictMode='custom'일 때 사용)
  * @returns 변환된 프롬프트 (Canon Lock이 아니면 원본 반환)
  */
 export function transformPromptForCanonLock(
   prompt: string, 
   characterName: string, 
   relationshipType?: string,
-  canonEnabled?: boolean
+  canonEnabled?: boolean,
+  strictMode?: string | null,
+  customRule?: string | null
 ): string {
   // canonEnabled가 명시적으로 전달되지 않았으면 relationshipType 체크 (하위 호환성)
   const isCanonEnabled = canonEnabled !== undefined ? canonEnabled : (relationshipType === 'canon_lock');
   
-  if (!isCanonEnabled) {
+  if (!isCanonEnabled || !strictMode) {
     return prompt;
   }
 
-  const transformed = convertPromptToFirstPerson(prompt, characterName);
-  console.log(`[🔒 Canon Lock] 프롬프트 1인칭 변환 완료: ${characterName}`);
-  console.log(`[🔒 변환 전] ${prompt.substring(0, 100)}...`);
-  console.log(`[🔒 변환 후] ${transformed.substring(0, 100)}...`);
+  // 1인칭 변환 (성경적 모드에만 적용)
+  let transformed = prompt;
+  if (strictMode === 'biblical') {
+    transformed = convertPromptToFirstPerson(prompt, characterName);
+    console.log(`[🔒 Canon Lock] 프롬프트 1인칭 변환 완료: ${characterName}`);
+    console.log(`[🔒 변환 전] ${prompt.substring(0, 100)}...`);
+    console.log(`[🔒 변환 후] ${transformed.substring(0, 100)}...`);
+  }
+  
+  // Canon Lock 규칙 추가
+  let canonRule = '';
+  if (strictMode === 'custom' && customRule) {
+    canonRule = `\n\n⚠️ Canon Lock: 커스텀 규칙\n${customRule}`;
+  } else if (CANON_LOCK_TEMPLATES[strictMode]) {
+    canonRule = `\n\n${CANON_LOCK_TEMPLATES[strictMode]}`;
+  }
+  
+  transformed += canonRule;
+  console.log(`[🔒 Canon Lock] ${strictMode} 모드 규칙 추가 완료`);
   
   return transformed;
 }
