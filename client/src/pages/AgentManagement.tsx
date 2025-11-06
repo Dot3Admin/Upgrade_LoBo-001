@@ -146,7 +146,6 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     persona: "",
     model: "",
     speakingStyleIntensity: "0.50",
-    humorLevel: 5,
     files: [] as File[]
   });
 
@@ -678,7 +677,6 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
       persona: "",  // 추가 설정이므로 빈 값으로 시작
       model: agent.llmModel || agent.model || "gpt-4",  // llmModel 우선 사용
       speakingStyleIntensity: agent.speakingStyleIntensity || "0.50",
-      humorLevel: agent.humorLevel ?? 5,
       files: []
     });
     setShowEditModal(true);
@@ -715,11 +713,6 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
         formData.append('speakingStyleIntensity', editForm.speakingStyleIntensity);
       }
       
-      // 유머 강도는 기존 값과 다를 때만 전송
-      const currentHumorLevel = editingAgent.humorLevel ?? 5;
-      if (editForm.humorLevel !== currentHumorLevel) {
-        formData.append('humorLevel', String(editForm.humorLevel));
-      }
       
       // 파일들 추가
       editForm.files.forEach((file) => {
@@ -1778,30 +1771,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
               </p>
             </div>
 
-            {/* 유머 강도 */}
-            <div>
-              <Label htmlFor="humor-level">
-                유머 강도 ({editForm.humorLevel}/10)
-              </Label>
-              <div className="flex items-center gap-4 mt-2">
-                <span className="text-xs text-gray-500">진지</span>
-                <input
-                  id="humor-level"
-                  type="range"
-                  min="0"
-                  max="10"
-                  step="1"
-                  value={editForm.humorLevel}
-                  onChange={(e) => setEditForm(prev => ({ ...prev, humorLevel: parseInt(e.target.value) }))}
-                  className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                  data-testid="slider-humor-level"
-                />
-                <span className="text-xs text-gray-500">유머러스</span>
-              </div>
-              <p className="text-sm text-gray-500 mt-1">
-                0: 매우 진지 | 5: 자연스러운 위트 | 10: 개그맨 수준
-              </p>
-            </div>
+            {/* Humor settings removed - now managed via separate API endpoint */}
 
             {/* 파일 업로드 */}
             <div>
