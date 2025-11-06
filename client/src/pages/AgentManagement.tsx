@@ -19,7 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, X, User, GraduationCap, Code, Bot, FlaskRound, Edit, Upload, Search, Plus, Sparkles, Map as MapIcon, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText } from "lucide-react";
 import type { GroupChatWithDetails, Agent } from "@/types/agent";
-import { RelationshipType, RELATIONSHIP_TYPES, LanguageOption, LANGUAGE_OPTIONS, HUMOR_STYLES } from "@shared/schema";
+import { RelationshipType, RELATIONSHIP_TYPES, LanguageOption, LANGUAGE_OPTIONS, HUMOR_STYLES, STRICT_MODE_DOMAINS, StrictModeDomain } from "@shared/schema";
 
 // Language labels
 const LANGUAGE_LABELS: Record<LanguageOption, string> = {
@@ -147,7 +147,8 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     persona: "",
     model: "",
     speakingStyleIntensity: "0.50",
-    canonLock: false,
+    strictMode: null as string | null,
+    canonSources: [] as string[],
     files: [] as File[]
   });
 
@@ -257,7 +258,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
             const canonResponse = await fetch(`/api/agents/${groupAgent.agentId}/canon`);
             if (canonResponse.ok) {
               const canonData = await canonResponse.json();
-              canonEnabled[groupAgent.agentId] = canonData?.canon?.enabled || false;
+              canonEnabled[groupAgent.agentId] = canonData?.strictMode != null;
             } else {
               canonEnabled[groupAgent.agentId] = false;
             }
@@ -684,16 +685,18 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   const handleEditAgent = async (agent: any) => {
     setEditingAgent(agent);
     
-    // Canon Lock 설정 조회
-    let canonLockEnabled = false;
+    // Strict Mode 설정 조회
+    let strictModeValue: string | null = null;
+    let canonSourcesValue: string[] = [];
     try {
       const canonResponse = await fetch(`/api/agents/${agent.id}/canon`);
       if (canonResponse.ok) {
         const canonData = await canonResponse.json();
-        canonLockEnabled = canonData.enabled || false;
+        strictModeValue = canonData.strictMode || null;
+        canonSourcesValue = canonData.sources || [];
       }
     } catch (error) {
-      console.error('Failed to fetch canon lock settings:', error);
+      console.error('Failed to fetch strict mode settings:', error);
     }
     
     setEditForm({
@@ -701,7 +704,8 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
       persona: "",  // 추가 설정이므로 빈 값으로 시작
       model: agent.llmModel || agent.model || "gpt-4",  // llmModel 우선 사용
       speakingStyleIntensity: agent.speakingStyleIntensity || "0.50",
-      canonLock: canonLockEnabled,
+      strictMode: strictModeValue,
+      canonSources: canonSourcesValue,
       files: []
     });
     
@@ -802,18 +806,22 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
         });
       }
 
-      // Canon Lock 설정 업데이트
+      // Strict Mode 설정 업데이트
       try {
         const canonResponse = await fetch(`/api/agents/${editingAgent.id}/canon`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled: editForm.canonLock })
+          body: JSON.stringify({ 
+            agentId: editingAgent.id,
+            strictMode: editForm.strictMode,
+            sources: editForm.canonSources // 기존 sources 보존
+          })
         });
         if (!canonResponse.ok) {
-          console.error('Failed to update canon lock settings');
+          console.error('Failed to update strict mode settings');
         }
       } catch (error) {
-        console.error('Failed to update canon lock settings:', error);
+        console.error('Failed to update strict mode settings:', error);
       }
 
       // 유머 설정 업데이트
@@ -1843,17 +1851,37 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
               </p>
             </div>
 
-            {/* Canon Lock 설정 */}
-            <div className="flex items-center gap-2">
-              <Checkbox
-                id="canon-lock"
-                checked={editForm.canonLock}
-                onCheckedChange={(checked) => setEditForm(prev => ({ ...prev, canonLock: checked as boolean }))}
-                data-testid="checkbox-canon-lock"
-              />
-              <Label htmlFor="canon-lock" className="cursor-pointer">
-                Canon Lock (성경적 정확성 엄격 모드)
-              </Label>
+            {/* Strict Mode 설정 */}
+            <div className="space-y-2">
+              <Label>Strict Mode (정확성 엄격 모드)</Label>
+              <Select
+                value={editForm.strictMode || "none"}
+                onValueChange={(value) => setEditForm(prev => ({ 
+                  ...prev, 
+                  strictMode: value === "none" ? null : value 
+                }))}
+                data-testid="select-strict-mode"
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="도메인 선택" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">비활성화</SelectItem>
+                  <SelectItem value="biblical">성경적 정확성 (Canon Lock)</SelectItem>
+                  <SelectItem value="historical">역사적 정확성</SelectItem>
+                  <SelectItem value="scientific">과학적 정확성</SelectItem>
+                  <SelectItem value="legal">법적 정확성</SelectItem>
+                  <SelectItem value="academic">학술적 정확성</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-gray-500">
+                {editForm.strictMode === "biblical" && "성경 내용에만 근거한 신학적으로 엄격한 답변"}
+                {editForm.strictMode === "historical" && "역사적 사실과 기록에만 근거한 답변"}
+                {editForm.strictMode === "scientific" && "검증된 과학 이론과 데이터에만 근거한 답변"}
+                {editForm.strictMode === "legal" && "실제 법조문과 판례에만 근거한 답변"}
+                {editForm.strictMode === "academic" && "논문과 학술 자료에만 근거한 답변"}
+                {!editForm.strictMode && "정확성 제한 없음"}
+              </p>
             </div>
 
             {/* 유머 설정 */}

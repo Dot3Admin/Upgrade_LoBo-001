@@ -3142,7 +3142,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const canon = await storage.getAgentCanon(agentId);
-      res.json({ canon: canon || null });
+      res.json(canon || { strictMode: null, sources: [] });
     } catch (error) {
       console.error("Error fetching canon settings:", error);
       res.status(500).json({ message: "Failed to fetch canon settings" });
