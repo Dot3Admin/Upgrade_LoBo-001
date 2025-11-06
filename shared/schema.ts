@@ -352,7 +352,6 @@ export const agents = pgTable("agents", {
   personaNickname: varchar("persona_nickname"), // 닉네임
   speechStyle: text("speech_style").default("공손하고 친절한 말투로 대화합니다"), // 말투 스타일
   speakingStyleIntensity: numeric("speaking_style_intensity", { precision: 3, scale: 2 }).default("0.50"), // 말투 강도 (0.0~1.0, 1.0=완전 유지)
-  humorLevel: integer("humor_level").default(5), // 유머 강도 (0~10, 0=매우 진지, 10=매우 유머러스)
   reactionIntensity: integer("reaction_intensity").default(5), // 리액션 강도 (0~10, 0=절제됨, 10=매우 풍부함)
   context: varchar("context").default("general"), // 사용 맥락 (church/education/business/healthcare/general/entertainment)
   personality: text("personality").default("친절하고 도움이 되는 성격"), // 성격특성
@@ -1601,25 +1600,24 @@ export const agentCanon = pgTable("agent_canon", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-// 2. 유머 설정 테이블 - LLM 응답 길이/형식 제어 도구
+// 2. 유머 설정 테이블 - 스타일 선택 기반 유머 시스템
 export const HUMOR_STYLES = [
-  "wit",                  // 재치 있는 유머
-  "reaction",            // 리액션 기반 유머
-  "wordplay",            // 말장난
-  "self_deprecating",    // 자조적 유머
-  "slapstick",           // 슬랩스틱
-  "sarcasm",             // 풍자
-  "observational"        // 관찰 기반 유머
+  "wit",              // 위트: 가볍게 재치있는 한 마디
+  "wordplay",         // 말장난: 언어유희/동음이의 장난
+  "reaction",         // 리액션: 놀람/과장/상황극 반응
+  "dry",              // 드라이: 건조하고 담백한 한 줄
+  "self_deprecating", // 자조: 스스로를 낮춰 웃김
+  "goofy",            // 허당/슬랩스틱: 일부러 허술·엉뚱
+  "pattern",          // 패턴/콜백: 반복/주기적 회수 개그
+  "wholesome"         // 훈훈/센스: 따뜻하고 미소 유발
 ] as const;
 
 export type HumorStyle = typeof HUMOR_STYLES[number];
 
 export const agentHumor = pgTable("agent_humor", {
   agentId: integer("agent_id").primaryKey().references(() => agents.id, { onDelete: 'cascade' }),
-  enabled: boolean("enabled").notNull().default(true),
-  styles: text("styles").array().notNull().default(sql`ARRAY['wit','reaction']::text[]`), // 유머 스타일 배열
-  stageDirectionMode: varchar("stage_direction_mode", { length: 20 }).default("auto"), // "auto", "always", "never"
-  maxHumorTokens: integer("max_humor_tokens").default(100), // 유머 응답 최대 토큰
+  enabled: boolean("enabled").notNull().default(false), // 유머 사용 여부
+  styles: text("styles").array().notNull().default(sql`ARRAY[]::text[]`), // 선택된 유머 스타일 배열 (wit, wordplay, reaction, dry, self_deprecating, goofy, pattern, wholesome)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1753,6 +1751,8 @@ export const insertAgentCanonSchema = createInsertSchema(agentCanon).omit({
 export const insertAgentHumorSchema = createInsertSchema(agentHumor).omit({ 
   createdAt: true, 
   updatedAt: true 
+}).extend({
+  styles: z.array(z.enum(HUMOR_STYLES)).optional(),
 });
 
 export const insertRagEntitySchema = createInsertSchema(ragEntities).omit({ 

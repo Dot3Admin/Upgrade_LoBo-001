@@ -2800,7 +2800,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const agentId = parseInt(req.params.id);
       const userId = req.user.id;
-      const { icon, backgroundColor, isCustomIcon, name, persona, model, speakingStyleIntensity, humorLevel } = req.body;
+      const { icon, backgroundColor, isCustomIcon, name, persona, model, speakingStyleIntensity } = req.body;
 
       if (isNaN(agentId)) {
         return res.status(400).json({ message: "Invalid agent ID" });
@@ -2857,13 +2857,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
             console.error(`[❌ 동기화 실패] 에이전트 ${agentId}:`, syncError);
             // 동기화 실패해도 에이전트 업데이트는 계속 진행
           }
-        }
-      }
-      if (humorLevel !== undefined) {
-        // 유머 강도 업데이트 (0~10 범위)
-        const level = parseInt(humorLevel);
-        if (!isNaN(level) && level >= 0 && level <= 10) {
-          updateData.humorLevel = level;
         }
       }
 
