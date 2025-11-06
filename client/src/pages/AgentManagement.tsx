@@ -14,11 +14,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, X, User, GraduationCap, Code, Bot, FlaskRound, Edit, Upload, Search, Plus, Sparkles, Map as MapIcon, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText } from "lucide-react";
 import type { GroupChatWithDetails, Agent } from "@/types/agent";
-import { RelationshipType, RELATIONSHIP_TYPES, LanguageOption, LANGUAGE_OPTIONS } from "@shared/schema";
+import { RelationshipType, RELATIONSHIP_TYPES, LanguageOption, LANGUAGE_OPTIONS, HUMOR_STYLES } from "@shared/schema";
 
 // Language labels
 const LANGUAGE_LABELS: Record<LanguageOption, string> = {
@@ -147,6 +148,15 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     model: "",
     speakingStyleIntensity: "0.50",
     files: [] as File[]
+  });
+
+  // 유머 설정 상태
+  const [humorSettings, setHumorSettings] = useState<{
+    enabled: boolean;
+    styles: string[];
+  }>({
+    enabled: false,
+    styles: []
   });
 
   // 그룹 채팅 정보 조회 (operations mode에서는 필요 없음)
@@ -670,7 +680,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   };
 
   // 에이전트 편집 핸들러들
-  const handleEditAgent = (agent: any) => {
+  const handleEditAgent = async (agent: any) => {
     setEditingAgent(agent);
     setEditForm({
       name: agent.name || "",
@@ -679,6 +689,25 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
       speakingStyleIntensity: agent.speakingStyleIntensity || "0.50",
       files: []
     });
+    
+    // 유머 설정 조회
+    try {
+      const response = await fetch(`/api/agents/${agent.id}/humor`);
+      if (response.ok) {
+        const humor = await response.json();
+        setHumorSettings({
+          enabled: humor.enabled || false,
+          styles: humor.styles || []
+        });
+      } else {
+        // 유머 설정이 없으면 기본값 사용
+        setHumorSettings({ enabled: false, styles: [] });
+      }
+    } catch (error) {
+      console.error('Failed to fetch humor settings:', error);
+      setHumorSettings({ enabled: false, styles: [] });
+    }
+    
     setShowEditModal(true);
   };
 
@@ -756,6 +785,20 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
           title: t('chat:agentManagement.editModal.updateSuccess'),
           description: t('chat:agentManagement.editModal.updateSuccessDesc'),
         });
+      }
+
+      // 유머 설정 업데이트
+      try {
+        const humorResponse = await fetch(`/api/agents/${editingAgent.id}/humor`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(humorSettings)
+        });
+        if (!humorResponse.ok) {
+          console.error('Failed to update humor settings');
+        }
+      } catch (error) {
+        console.error('Failed to update humor settings:', error);
       }
 
       setShowEditModal(false);
@@ -1771,7 +1814,60 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
               </p>
             </div>
 
-            {/* Humor settings removed - now managed via separate API endpoint */}
+            {/* 유머 설정 */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="humor-enabled"
+                  checked={humorSettings.enabled}
+                  onCheckedChange={(checked) => setHumorSettings(prev => ({ ...prev, enabled: checked as boolean }))}
+                  data-testid="checkbox-humor-enabled"
+                />
+                <Label htmlFor="humor-enabled" className="cursor-pointer">
+                  유머 활성화
+                </Label>
+              </div>
+              
+              {humorSettings.enabled && (
+                <div className="ml-6 space-y-2">
+                  <Label className="text-sm text-gray-600">유머 스타일 선택</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {HUMOR_STYLES.map(style => {
+                      const labels: Record<string, string> = {
+                        wit: "위트 (재치있는 한 마디)",
+                        wordplay: "말장난 (언어유희)",
+                        reaction: "리액션 (과장된 반응)",
+                        dry: "드라이 (건조한 유머)",
+                        self_deprecating: "자조 (자기 비하)",
+                        goofy: "허당 (엉뚱함)",
+                        pattern: "패턴 (반복 개그)",
+                        wholesome: "훈훈 (따뜻한 유머)"
+                      };
+                      
+                      return (
+                        <div key={style} className="flex items-center gap-2">
+                          <Checkbox
+                            id={`humor-style-${style}`}
+                            checked={humorSettings.styles.includes(style)}
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                setHumorSettings(prev => ({ ...prev, styles: [...prev.styles, style] }));
+                              } else {
+                                setHumorSettings(prev => ({ ...prev, styles: prev.styles.filter(s => s !== style) }));
+                              }
+                            }}
+                            data-testid={`checkbox-humor-${style}`}
+                          />
+                          <Label htmlFor={`humor-style-${style}`} className="cursor-pointer text-sm">
+                            {labels[style]}
+                          </Label>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* 파일 업로드 */}
             <div>
