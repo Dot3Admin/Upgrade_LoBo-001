@@ -147,6 +147,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     persona: "",
     model: "",
     speakingStyleIntensity: "0.50",
+    canonLock: false,
     files: [] as File[]
   });
 
@@ -682,11 +683,25 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   // 에이전트 편집 핸들러들
   const handleEditAgent = async (agent: any) => {
     setEditingAgent(agent);
+    
+    // Canon Lock 설정 조회
+    let canonLockEnabled = false;
+    try {
+      const canonResponse = await fetch(`/api/agents/${agent.id}/canon`);
+      if (canonResponse.ok) {
+        const canonData = await canonResponse.json();
+        canonLockEnabled = canonData.enabled || false;
+      }
+    } catch (error) {
+      console.error('Failed to fetch canon lock settings:', error);
+    }
+    
     setEditForm({
       name: agent.name || "",
       persona: "",  // 추가 설정이므로 빈 값으로 시작
       model: agent.llmModel || agent.model || "gpt-4",  // llmModel 우선 사용
       speakingStyleIntensity: agent.speakingStyleIntensity || "0.50",
+      canonLock: canonLockEnabled,
       files: []
     });
     
@@ -785,6 +800,20 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
           title: t('chat:agentManagement.editModal.updateSuccess'),
           description: t('chat:agentManagement.editModal.updateSuccessDesc'),
         });
+      }
+
+      // Canon Lock 설정 업데이트
+      try {
+        const canonResponse = await fetch(`/api/agents/${editingAgent.id}/canon`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: editForm.canonLock })
+        });
+        if (!canonResponse.ok) {
+          console.error('Failed to update canon lock settings');
+        }
+      } catch (error) {
+        console.error('Failed to update canon lock settings:', error);
       }
 
       // 유머 설정 업데이트
@@ -1812,6 +1841,19 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
               <p className="text-sm text-gray-500 mt-1">
                 0.7 이상: 캐릭터 고유 말투 완전 유지 (정보형 질문에도 적용)
               </p>
+            </div>
+
+            {/* Canon Lock 설정 */}
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="canon-lock"
+                checked={editForm.canonLock}
+                onCheckedChange={(checked) => setEditForm(prev => ({ ...prev, canonLock: checked as boolean }))}
+                data-testid="checkbox-canon-lock"
+              />
+              <Label htmlFor="canon-lock" className="cursor-pointer">
+                Canon Lock (성경적 정확성 엄격 모드)
+              </Label>
             </div>
 
             {/* 유머 설정 */}
