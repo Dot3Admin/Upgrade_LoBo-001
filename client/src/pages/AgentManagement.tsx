@@ -87,6 +87,10 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   const [agentLanguages, setAgentLanguages] = useState<Record<number, LanguageOption>>({});
   const [pendingLanguageUpdates, setPendingLanguageUpdates] = useState<Record<number, boolean>>({});
   
+  // Canon Lock 설정 관련 상태
+  const [agentCanonEnabled, setAgentCanonEnabled] = useState<Record<number, boolean>>({});
+  const [pendingCanonUpdates, setPendingCanonUpdates] = useState<Record<number, boolean>>({});
+  
   // 에이전트 참여 대화방 상태
   const [agentGroupChats, setAgentGroupChats] = useState<Record<number, { id: number; title: string | null; lastMessageAt: Date | null }[]>>({});
   
@@ -211,13 +215,14 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     );
   }, [availableAgents, selectedAgentsForSearch, agentSearch]);
 
-  // 그룹 채팅의 각 에이전트와의 현재 관계 및 언어 설정 조회
+  // 그룹 채팅의 각 에이전트와의 현재 관계, 언어, Canon Lock 설정 조회
   React.useEffect(() => {
     if (!groupChat?.agents || !user) return;
 
     const loadSettings = async () => {
       const relationships: Record<number, RelationshipType> = {};
       const languages: Record<number, LanguageOption> = {};
+      const canonEnabled: Record<number, boolean> = {};
       
       for (const groupAgent of groupChat.agents) {
         try {
@@ -236,15 +241,31 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
             relationships[groupAgent.agentId] = RELATIONSHIP_TYPES[0];
             languages[groupAgent.agentId] = "question_language";
           }
+
+          // Canon Lock 설정 조회 (agent-level, relationship와 독립적)
+          try {
+            const canonResponse = await fetch(`/api/agents/${groupAgent.agentId}/canon`);
+            if (canonResponse.ok) {
+              const canonData = await canonResponse.json();
+              canonEnabled[groupAgent.agentId] = canonData?.canon?.enabled || false;
+            } else {
+              canonEnabled[groupAgent.agentId] = false;
+            }
+          } catch (canonError) {
+            console.error(`Failed to load canon settings for agent ${groupAgent.agentId}:`, canonError);
+            canonEnabled[groupAgent.agentId] = false;
+          }
         } catch (error) {
           console.error(`Failed to load settings for agent ${groupAgent.agentId}:`, error);
           relationships[groupAgent.agentId] = RELATIONSHIP_TYPES[0]; // 기본값
           languages[groupAgent.agentId] = "question_language"; // 기본값
+          canonEnabled[groupAgent.agentId] = false; // 기본값
         }
       }
       
       setAgentRelationships(relationships);
       setAgentLanguages(languages);
+      setAgentCanonEnabled(canonEnabled);
     };
 
     loadSettings();
@@ -408,6 +429,40 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
       toast({
         title: t('chat:agentManagement.languageSaveFailed'),
         description: t('chat:agentManagement.languageSaveFailedDesc'),
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Canon Lock 설정 업데이트 뮤테이션
+  const updateCanonMutation = useMutation({
+    mutationFn: async ({ agentId, enabled }: { agentId: number; enabled: boolean }) => {
+      const response = await fetch(`/api/agents/${agentId}/canon`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled }),
+      });
+      if (!response.ok) throw new Error('Failed to update canon lock');
+      return response.json();
+    },
+    onSuccess: (_, variables) => {
+      toast({
+        title: "Canon Lock 저장 완료",
+        description: `Canon Lock이 ${variables.enabled ? '활성화' : '비활성화'}되었습니다.`,
+      });
+      setPendingCanonUpdates(prev => ({
+        ...prev,
+        [variables.agentId]: false
+      }));
+      setAgentCanonEnabled(prev => ({
+        ...prev,
+        [variables.agentId]: variables.enabled
+      }));
+    },
+    onError: () => {
+      toast({
+        title: "Canon Lock 저장 실패",
+        description: "Canon Lock 설정 저장 중 오류가 발생했습니다.",
         variant: "destructive",
       });
     },
@@ -596,6 +651,23 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     if (language) {
       updateLanguageMutation.mutate({ agentId, language });
     }
+  };
+
+  // Canon Lock 설정 변경 핸들러
+  const handleCanonChange = (agentId: number, enabled: boolean) => {
+    setAgentCanonEnabled(prev => ({
+      ...prev,
+      [agentId]: enabled
+    }));
+    setPendingCanonUpdates(prev => ({
+      ...prev,
+      [agentId]: true
+    }));
+  };
+
+  const saveCanonChange = (agentId: number) => {
+    const enabled = agentCanonEnabled[agentId] || false;
+    updateCanonMutation.mutate({ agentId, enabled });
   };
 
   // 에이전트 편집 핸들러들
@@ -1090,7 +1162,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                       </div>
 
                       {/* 언어 설정 */}
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 mb-3">
                         <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">{t('chat:agentManagement.language')}</span>
                         <Select 
                           value={agentLanguages[groupAgent.agentId] || "question_language"}
@@ -1115,6 +1187,36 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                             onClick={() => saveLanguageChange(groupAgent.agentId)}
                             disabled={updateLanguageMutation.isPending}
                             data-testid={`button-save-language-${groupAgent.agentId}`}
+                          >
+                            {t('common:button.save')}
+                          </Button>
+                        )}
+                      </div>
+
+                      {/* Canon Lock 설정 */}
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">Canon Lock</span>
+                        <div className="flex items-center gap-2 flex-1">
+                          <label className="relative inline-flex items-center cursor-pointer">
+                            <input
+                              type="checkbox"
+                              className="sr-only peer"
+                              checked={agentCanonEnabled[groupAgent.agentId] || false}
+                              onChange={(e) => handleCanonChange(groupAgent.agentId, e.target.checked)}
+                              data-testid={`checkbox-canon-${groupAgent.agentId}`}
+                            />
+                            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
+                          </label>
+                          <span className="text-xs text-gray-500 dark:text-gray-400">
+                            {agentCanonEnabled[groupAgent.agentId] ? 'ON' : 'OFF'}
+                          </span>
+                        </div>
+                        {pendingCanonUpdates[groupAgent.agentId] && (
+                          <Button
+                            size="sm"
+                            onClick={() => saveCanonChange(groupAgent.agentId)}
+                            disabled={updateCanonMutation.isPending}
+                            data-testid={`button-save-canon-${groupAgent.agentId}`}
                           >
                             {t('common:button.save')}
                           </Button>
