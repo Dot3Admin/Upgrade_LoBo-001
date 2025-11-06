@@ -3705,57 +3705,60 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
               </>
             )}
             
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="pointer-events-none">
-                  <Menu className="w-5 h-5" />
-                </Button>
-              </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onSelect={() => setLocation(`/group-chat/${groupChatId}/agents`)}>
-                <Bot className="mr-2 h-4 w-4" />
-                {t('chat:settings.agentManage')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setLocation(`/group-chat/${groupChatId}/members`)}>
-                <UserPlus className="mr-2 h-4 w-4" />
-                {t('chat:settings.userManage')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => {
-                setLocation(`/group-chat/${groupChatId}/settings`);
-              }}>
-                <Settings className="mr-2 h-4 w-4" />
-                {user && (user.role === 'master_admin' || user.role === 'agent_admin') 
-                  ? t('chat:settings.manage') 
-                  : '대화방 제목 변경'}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              {/* 모든 사용자가 나가기 가능 */}
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                    <LogOut className="mr-2 h-4 w-4" />
-                    <span>{t('chat:settings.leave')}</span>
-                  </DropdownMenuItem>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{t('chat:settings.leaveConfirmTitle')}</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {t('chat:settings.leaveConfirmDesc')}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel className="focus:ring-0 focus:ring-offset-0">{t('chat:settings.cancel')}</AlertDialogCancel>
-                    <AlertDialogAction 
-                      onClick={() => leaveGroupChatMutation.mutate()}
-                    >
-                      {t('chat:settings.confirm')}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            {/* 햄버거 메뉴 - 운영자 계정에만 표시 */}
+            {isAdmin && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" data-testid="button-chat-menu">
+                    <Menu className="w-5 h-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuItem onSelect={() => setLocation(`/group-chat/${groupChatId}/agents`)}>
+                  <Bot className="mr-2 h-4 w-4" />
+                  {t('chat:settings.agentManage')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setLocation(`/group-chat/${groupChatId}/members`)}>
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  {t('chat:settings.userManage')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => {
+                  setLocation(`/group-chat/${groupChatId}/settings`);
+                }}>
+                  <Settings className="mr-2 h-4 w-4" />
+                  {user && (user.role === 'master_admin' || user.role === 'agent_admin') 
+                    ? t('chat:settings.manage') 
+                    : '대화방 제목 변경'}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {/* 모든 사용자가 나가기 가능 */}
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                      <LogOut className="mr-2 h-4 w-4" />
+                      <span>{t('chat:settings.leave')}</span>
+                    </DropdownMenuItem>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>{t('chat:settings.leaveConfirmTitle')}</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        {t('chat:settings.leaveConfirmDesc')}
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel className="focus:ring-0 focus:ring-offset-0">{t('chat:settings.cancel')}</AlertDialogCancel>
+                      <AlertDialogAction 
+                        onClick={() => leaveGroupChatMutation.mutate()}
+                      >
+                        {t('chat:settings.confirm')}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            )}
           </div>
         </div>
       </div>
