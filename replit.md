@@ -123,3 +123,32 @@ Performance optimization priority: Fast startup and responsive UI.
 - **Performance**: ~$0.0003 per document for embeddings (OpenAI text-embedding-3-large)
 - **Test Results**: Korean query "파리 메트로" successfully retrieves English "Paris Metro.pdf" with semantic score 4.9/10
 - **Token Optimization**: Expected 70%+ reduction in context token usage while preserving complete sentences for answer quality
+
+### Token Optimization Engine (November 2025)
+- **Goal**: Reduce API costs by 300-500 tokens per response while maintaining answer quality
+- **Strategy**: Intelligent conversation history compression and context management
+- **Architecture**:
+  * **Conversation History Compression**: AI-powered summarization of old messages (>5 turns ago) while preserving recent 2-3 messages in full
+  * **Document Compression**: Applied ONLY to RAG search results with `relevanceScore` metadata; full agent document corpus always preserved
+  * **Token Budget Management**: Dynamic context adjustment with priority-based information retention
+  * **Type Safety**: `filterSystemMessages` helper ensures compatibility with OpenAI API requirements
+- **Key Functions** (`server/tokenOptimizer.ts`):
+  * `compressConversationHistory()`: Summarizes old messages using GPT-4o-mini (100-150 token savings target)
+  * `compressDocumentChunks()`: Filters low-relevance chunks, caps at 3 chunks max, 150 tokens each (100-200 token savings)
+  * `optimizeSystemPrompt()`: Removes metadata, reduces repetition (50-100 token savings)
+  * `adjustContextToBudget()`: Enforces token budget while prioritizing recent context
+  * `optimizeTokenUsage()`: Main orchestrator that coordinates all optimization strategies
+- **Safeguards**:
+  * Agent document corpora never compressed (prevents knowledge loss)
+  * Compression only applies when `relevanceScore` exists (RAG search results)
+  * Recent messages always preserved in full (maintains conversation coherence)
+  * Budget management skipped for unscored documents
+- **Integration**:
+  * Applied to 1:1 chat (line 1469+ in `server/routes.ts`)
+  * Applied to group chat in 3 locations (multi-agent response, @mention, primary agent)
+- **Expected Savings**: 100-200 tokens per response from conversation history compression
+- **Cost Impact**: $0.000015 per compression (GPT-4o-mini API call) vs $0.0001-0.0002 saved per response (50-67% ROI)
+- **Files Modified**:
+  * `server/tokenOptimizer.ts`: New file with all optimization logic
+  * `server/routes.ts`: Integration into chat flows with type-safe message filtering
+- **Architect Reviewed**: ✅ Passed final review - preserves full agent corpora, maintains answer quality
