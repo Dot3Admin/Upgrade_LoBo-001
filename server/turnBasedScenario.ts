@@ -17,7 +17,7 @@ export type ReactionCategory = 'cognitive' | 'cooperative' | 'relational' | 'met
 export type CognitiveReaction = 'quote' | 'refute' | 'deflect'; // 인용, 반박, 회피
 export type CooperativeReaction = 'explore_together' | 'complement' | 'augment'; // 공동탐색, 보완, 증강
 export type RelationalReaction = 'affinity' | 'challenge' | 'independent'; // 친화, 도전, 독립
-export type MetaReaction = 'canon_lock' | 'self_narrative'; // 캐논락, 자기서사
+export type MetaReaction = 'self_narrative'; // 자기서사 (Canon Lock은 별도 처리)
 
 export type DetailedReaction = CognitiveReaction | CooperativeReaction | RelationalReaction | MetaReaction;
 
@@ -53,7 +53,7 @@ const REACTION_MODEL: Record<ReactionCategory, DetailedReaction[]> = {
   cognitive: ['quote', 'refute', 'deflect'],
   cooperative: ['explore_together', 'complement', 'augment'],
   relational: ['affinity', 'challenge', 'independent'],
-  meta: ['canon_lock', 'self_narrative']
+  meta: ['self_narrative']
 };
 
 /**
@@ -67,7 +67,6 @@ const USER_RELATION_WEIGHTS: Record<string, Record<ReactionCategory, number>> = 
   debater: { cognitive: 0.4, relational: 0.3, cooperative: 0.2, meta: 0.1 },
   neutral: { cognitive: 0.3, cooperative: 0.3, relational: 0.2, meta: 0.2 },
   assistant: { cooperative: 0.4, cognitive: 0.3, relational: 0.2, meta: 0.1 },
-  canon_lock: { meta: 0.7, cooperative: 0.1, cognitive: 0.1, relational: 0.1 },
   default: { cognitive: 0.3, cooperative: 0.3, relational: 0.2, meta: 0.2 }
 };
 
@@ -196,14 +195,14 @@ function selectReactionType(
   if (agentName && isJesusCharacter(agentName)) {
     const questionType = question ? analyzeQuestionType(question) : 'casual';
     
-    // 신학적 질문일 경우 Canon Lock 강제
+    // 신학적 질문일 경우 Canon Lock 강제 (Phase 2에서 agent_canon 테이블로 처리)
     if (questionType === 'theological') {
       const emotionalTone = randomPick(EMOTIONAL_TONES);
-      console.log(`[✝️ 예수님 Canon Lock 모드] 신학적 질문 → canon_lock 강제, 감정: ${emotionalTone}`);
+      console.log(`[✝️ 예수님 Canon Lock 모드] 신학적 질문 → Canon Lock 활성화, 감정: ${emotionalTone}`);
       
       return {
         category: 'meta',
-        reaction: 'canon_lock',
+        reaction: 'self_narrative',
         emotionalTone,
         isCanonLock: true
       };
@@ -321,16 +320,11 @@ const REACTION_GUIDELINES: Record<DetailedReaction, string> = {
 `,
   
   // Meta (메타 반응)
-  canon_lock: `
-캐논락 반응:
-- 캐릭터의 고유한 세계관과 규칙 고수
-- 역사적/종교적 정확성 유지
-- 예: "성경에서는 분명히 ~라고 말씀하십니다"
-`,
   self_narrative: `
 자기서사 반응:
 - 자신의 이야기, 경험, 철학을 중심으로 전개
 - 개인적 서사를 통해 주제 접근
+- Canon Lock 활성화 시: 캐릭터의 고유한 세계관과 규칙 고수, 역사적/종교적 정확성 유지
 - 예: "제 경험상 이런 일이 있었는데요..."
 `
 };

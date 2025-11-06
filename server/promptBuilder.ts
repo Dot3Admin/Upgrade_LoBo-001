@@ -46,8 +46,7 @@ function getRelationshipToneFilter(relationshipType: string): string {
     interviewer: "curious and exploratory",
     pm: "organized and goal-oriented",
     expert: "authoritative and precise",
-    native_speaker: "natural and fluent",
-    canon_lock: "reverent and humble"
+    native_speaker: "natural and fluent"
   };
   
   return filters[relationshipType] || "balanced and helpful";
@@ -119,7 +118,7 @@ export async function buildLoBoPrompt(
   
   // LifeStage 기반 응답 개인화 추가
   if (user.lifeStage) {
-    const lifeStageInstruction = getLifeStagePromptText(user.lifeStage);
+    const lifeStageInstruction = getLifeStagePromptText(user.lifeStage as any);
     if (lifeStageInstruction) {
       userContext += `${lifeStageInstruction} `;
     }

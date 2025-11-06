@@ -41,8 +41,7 @@ export const RELATIONSHIP_TYPES = [
   "interviewer",
   "pm",
   "expert",
-  "native_speaker",
-  "canon_lock"
+  "native_speaker"
 ] as const;
 
 export type RelationshipType = typeof RELATIONSHIP_TYPES[number];
