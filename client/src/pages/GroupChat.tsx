@@ -3721,13 +3721,6 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                 {t('chat:settings.userManage')}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => {
-                sessionStorage.setItem('previousPath', `/group-chat/${groupChatId}`);
-                setLocation('/personalization');
-              }}>
-                <Sparkles className="mr-2 h-4 w-4" />
-                {t('chat:settings.personalization')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => {
                 setLocation(`/group-chat/${groupChatId}/settings`);
               }}>
                 <Settings className="mr-2 h-4 w-4" />
