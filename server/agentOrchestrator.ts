@@ -1303,7 +1303,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         relationshipMatrix = []; // 오류 시 빈 배열로 초기화
       }
 
-      // 4-2. 🔒 관계 타입 맵 조회 (캐논락 모드 등)
+      // 4-2. 🔒 관계 타입 맵 조회 (말투/태도만 결정)
       const relationshipTypeMap = new Map<number, string>();
       try {
         const settings = await storage.getUserAgentSettings(groupChatId, userId);
@@ -1314,20 +1314,31 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
             }
           }
           console.log(`[🔒 관계 타입] ${relationshipTypeMap.size}개 에이전트 관계 타입 로드 완료`);
-          
-          // 캐논락 모드 디버깅
-          const canonLockAgents = Array.from(relationshipTypeMap.entries())
-            .filter(([_, type]) => type === 'canon_lock')
-            .map(([agentId, _]) => {
-              const agent = availableAgents.find(a => a.id === agentId);
-              return agent ? agent.name : `Agent#${agentId}`;
-            });
-          if (canonLockAgents.length > 0) {
-            console.log(`[🔒 캐논락 모드] 활성화된 에이전트: ${canonLockAgents.join(', ')}`);
-          }
         }
       } catch (error) {
         console.warn(`[🔒 관계 타입] 조회 실패, 빈 맵으로 진행:`, error);
+      }
+
+      // 4-3. 🔐 Canon Lock 설정 조회 (지식 근거 제한, relationship과 독립)
+      const canonEnabledMap = new Map<number, boolean>();
+      try {
+        for (const agent of availableAgents) {
+          const canonSettings = await storage.getAgentCanon(agent.id);
+          if (canonSettings?.enabled) {
+            canonEnabledMap.set(agent.id, true);
+          }
+        }
+        
+        if (canonEnabledMap.size > 0) {
+          const canonAgentNames = Array.from(canonEnabledMap.keys())
+            .map(agentId => {
+              const agent = availableAgents.find(a => a.id === agentId);
+              return agent ? agent.name : `Agent#${agentId}`;
+            });
+          console.log(`[🔐 Canon Lock] 활성화된 에이전트: ${canonAgentNames.join(', ')}`);
+        }
+      } catch (error) {
+        console.warn(`[🔐 Canon Lock] 조회 실패, 빈 맵으로 진행:`, error);
       }
 
       // 5. 🚀⚡ STAGE 3: Hybrid 병렬 그룹 처리 또는 단일 통합 호출
@@ -1398,6 +1409,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
               languageLevel,
               agentLanguageMap,
               relationshipTypeMap,
+              canonEnabledMap,
               gptModel,
               gptTemperature,
               previousGroupResponses: previousGroupResponses.length > 0 ? previousGroupResponses : undefined,
@@ -1543,6 +1555,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
           languageLevel,
           agentLanguageMap,
           relationshipTypeMap,
+          canonEnabledMap,
           gptModel,
           gptTemperature
         });
@@ -1594,7 +1607,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         }
 
         // 기존 대화 생성
-        const systemPrompt = await this.createFullScenarioPrompt(orderedAgents, languageLevel, agentLanguageMap, relationshipMatrix, relationshipTypeMap, groupChatId, userId);
+        const systemPrompt = await this.createFullScenarioPrompt(orderedAgents, languageLevel, agentLanguageMap, relationshipMatrix, relationshipTypeMap, groupChatId, userId, canonEnabledMap);
         console.log(`[🎭 대화 스트리밍] ${orderedAgents.length}명 전체 시나리오 생성 시작... (순서: ${orderedAgents.map(a => a.name).join(' → ')})`);
         allTurns = await this.streamFullScenario({
           systemPrompt,
@@ -1639,7 +1652,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
     relationshipMatrix?: any[],
     relationshipTypeMap?: Map<number, string>,
     groupChatId?: number,
-    userId?: string
+    userId?: string,
+    canonEnabledMap?: Map<number, boolean>
   ): Promise<string> {
     // 🎯 사용자 LifeStage 정보 가져오기
     let lifeStagePrompt = '';
@@ -1685,18 +1699,18 @@ ${groupChat.metaPrompt}
     const exactAgentNames = availableAgents.map(agent => agent.name);
     const agentNameList = exactAgentNames.map((name, index) => `${index + 1}. "${name}"`).join('\n');
 
-    // 🔒 캐논락 모드 프롬프트 로드
+    // 🔐 Canon Lock 모드 프롬프트 로드 (relationship과 독립적)
     let canonLockPrompts: Map<number, string> = new Map();
-    if (relationshipTypeMap) {
-      for (const [agentId, relationshipType] of Array.from(relationshipTypeMap.entries())) {
-        if (relationshipType === 'canon_lock') {
+    if (canonEnabledMap && canonEnabledMap.size > 0) {
+      for (const [agentId, isEnabled] of Array.from(canonEnabledMap.entries())) {
+        if (isEnabled) {
           const agent = availableAgents.find(a => a.id === agentId);
           if (agent) {
             try {
               const { generateCanonLockPrompt } = await import('./personaEnhancer');
               canonLockPrompts.set(agentId, generateCanonLockPrompt(agent.name));
             } catch (error) {
-              console.error(`[캐논락 모드] 로드 실패 (${agent.name}):`, error);
+              console.error(`[🔐 Canon Lock] 프롬프트 로드 실패 (${agent.name}):`, error);
             }
           }
         }
@@ -2015,6 +2029,7 @@ ${characterBriefs}
     languageLevel,
     agentLanguageMap,
     relationshipTypeMap,
+    canonEnabledMap,
     gptModel,
     gptTemperature,
     previousGroupResponses,
@@ -2030,6 +2045,7 @@ ${characterBriefs}
     languageLevel: number;
     agentLanguageMap: Map<number, string>;
     relationshipTypeMap?: Map<number, string>;
+    canonEnabledMap?: Map<number, boolean>;
     gptModel?: string;
     gptTemperature?: number;
     previousGroupResponses?: Array<{ agentName: string; content: string; }>;
@@ -2130,12 +2146,12 @@ ${characterBriefs}
         const description = agent.description || '일반적인 조력자';
         let expertiseNote = '';
         
-        // 🔒 캐논락 모드 확인 및 적용 (최우선)
-        const relationshipType = relationshipTypeMap?.get(agent.id);
-        if (relationshipType === 'canon_lock') {
-          console.log(`[🔒 캐논락 활성화] ${agent.name} - generateUnifiedScenarioResponse에서 감지 (LifeStage: ${userLifeStage || 'none'})`);
+        // 🔐 Canon Lock 모드 확인 및 적용 (relationship과 독립적)
+        const isCanonLocked = canonEnabledMap?.get(agent.id) || false;
+        if (isCanonLocked) {
+          console.log(`[🔐 Canon Lock 활성화] ${agent.name} - generateUnifiedScenarioResponse에서 감지 (LifeStage: ${userLifeStage || 'none'})`);
           
-          // 연령별 캐논락 스타일 정의
+          // 연령별 Canon Lock 스타일 정의
           let ageSpecificGuidance = '';
           if (userLifeStage === 'EC') {
             // 7-9세: 주일학교 선생님 스타일
