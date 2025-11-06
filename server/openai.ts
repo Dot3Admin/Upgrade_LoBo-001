@@ -7,6 +7,7 @@ import { z } from "zod";
 import { buildHumorTonePrompt, type ContextType } from "./utils/HumorToneController.js";
 import { logOpenAIUsage } from "./utils/tokenLogger.js";
 import { searchDocumentChunks } from "./documentProcessor";
+import type { AgentHumor } from "@shared/schema";
 
 // 사용자 요청으로 모든 모델을 GPT-4o로 변경 (안정성 및 성능 향상)
 const openai = new OpenAI({ 
@@ -899,18 +900,18 @@ interface DecodingProfile {
 }
 
 // 🎯 에이전트별 맞춤형 디코딩 파라미터 생성 (일관성 최적화)
-function generateDecodingProfile(agentName: string, chatbotType: string, humorLevel: number = 5): DecodingProfile {
-  // 🎚️ 유머 레벨에 따른 temperature 동적 조정
-  // 유머 0: 0.7 (진지하고 일관된)
-  // 유머 5: 1.0 (기본)
-  // 유머 10: 1.3 (매우 창의적이고 유머러스)
-  const humorTemperature = 0.7 + (humorLevel / 10) * 0.6; // 0.7 ~ 1.3 범위
-  console.log(`[🎚️ HUMOR TEMP] ${agentName}: humorLevel=${humorLevel} → temperature=${humorTemperature.toFixed(2)}`);
+function generateDecodingProfile(agentName: string, chatbotType: string, agentHumor?: AgentHumor | null): DecodingProfile {
+  // 🎚️ 유머 설정에 따른 temperature 동적 조정
+  // 유머 비활성화: 0.7 (진지하고 일관된)
+  // 유머 활성화: 1.0 (창의적이고 유머러스)
+  const humorEnabled = agentHumor?.enabled ?? false;
+  const humorTemperature = humorEnabled ? 1.0 : 0.7;
+  console.log(`[🎚️ HUMOR TEMP] ${agentName}: enabled=${humorEnabled} → temperature=${humorTemperature.toFixed(2)}`);
   
   // 🔄 최적화된 기본값 - Self-Consistency 강화용
   let baseProfile: DecodingProfile = {
-    temperature: humorTemperature, // 유머 레벨에 따라 동적 조정
-    top_p: 0.85 + (humorLevel / 10) * 0.1, // 0.85 ~ 0.95 범위 (유머 레벨 높을수록 다양한 선택)
+    temperature: humorTemperature, // 유머 설정에 따라 동적 조정
+    top_p: humorEnabled ? 0.95 : 0.85, // 유머 활성화 시 더 다양한 선택
     presence_penalty: 0.2, // 0.1 → 0.2로 높여서 반복 패턴 억제
     frequency_penalty: 0.15 // 0.1 → 0.15로 높여서 동일 표현 반복 억제
   };
@@ -1267,7 +1268,7 @@ function buildPersonaSystemPrompt(
   detectedAgentLanguage?: string,
   languageLevel?: number | null,
   userProfile?: UserProfile,
-  humorLevel: number = 5,
+  agentHumor?: AgentHumor | null,
   reactionIntensity: number = 5,
   context: ContextType = 'general'
 ): string {
@@ -1292,12 +1293,13 @@ function buildPersonaSystemPrompt(
   console.log(`[DEBUG 언어레벨] ${agentName}: 생성된 프롬프트 길이=${languageLevelPrompt.length}글자`);
   
   // 🎚️ 유머 톤 컨트롤러로 프롬프트 생성 (맥락 인식형)
-  console.log(`[DEBUG 유머] ${agentName}: humorLevel=${humorLevel}, reactionIntensity=${reactionIntensity}, context=${context}`);
+  const effectiveHumorLevel = agentHumor?.enabled ? 5 : 0;
+  console.log(`[DEBUG 유머] ${agentName}: enabled=${agentHumor?.enabled}, styles=${agentHumor?.styles?.join(',')}, effectiveLevel=${effectiveHumorLevel}, reactionIntensity=${reactionIntensity}, context=${context}`);
   const humorConfig = buildHumorTonePrompt(
     {
       name: agentName,
       persona: agentDescription,
-      humorLevel: humorLevel,
+      humorLevel: effectiveHumorLevel,
       reactionIntensity: reactionIntensity,
       context: context,
       language: responseLanguage
@@ -2212,7 +2214,7 @@ export async function generateChatResponse(
   languageLevel?: number | null,
   maxTokens?: number,
   userProfile?: UserProfile,
-  humorLevel: number = 5,
+  agentHumor?: AgentHumor | null,
   reactionIntensity: number = 5,
   context: ContextType = 'general',
   userId?: string,
@@ -2307,7 +2309,7 @@ export async function generateChatResponse(
       detectedAgentLanguage,
       languageLevel,
       userProfile,
-      humorLevel,
+      agentHumor,
       reactionIntensity,
       context
     );
@@ -2344,7 +2346,7 @@ export async function generateChatResponse(
 
     // 🎯 디코딩 다양화: 에이전트별 맞춤형 생성 파라미터
     const resolvedMaxTokens = maxTokens || (truncatedDocs.length > 0 ? 1000 : 800);
-    const decodingProfile = generateDecodingProfile(agentName, chatbotType, humorLevel);
+    const decodingProfile = generateDecodingProfile(agentName, chatbotType, agentHumor);
     const agentSeed = getAgentSeed(agentName);
     
     const requestStartTime = Date.now();
@@ -2480,7 +2482,7 @@ export async function generateStreamingChatResponse(
       detectedAgentLanguage,
       languageLevel,
       userProfile,
-      humorLevel,
+      agentHumor,
       reactionIntensity,
       context
     );

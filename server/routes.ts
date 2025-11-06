@@ -1446,6 +1446,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Agent not found" });
       }
 
+      // Get agent humor settings
+      const agentHumor = await storage.getAgentHumor(agent.id);
+
       // Debug log to check agent data
       console.log("FULL Agent data for chat:", agent);
       console.log("Speaking style specifically:", (agent as any).speakingStyle);
@@ -1546,7 +1549,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           languageLevel, // 🎯 언어 레벨 적용 (개인 채팅 기본값: 3)
           undefined, // maxTokens
           userProfile, // 🎯 사용자 프로필 정보 전달
-          agent.humorLevel ?? 5, // 🎚️ 유머 강도 적용
+          agentHumor, // 🎚️ 유머 설정 적용
           5, // reactionIntensity
           'general', // context
           userId, // 📊 토큰 로깅용 userId
@@ -1571,7 +1574,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           languageLevel, // 🎯 언어 레벨 적용 (개인 채팅 기본값: 3)
           undefined, // maxTokens
           userProfile, // 🎯 사용자 프로필 정보 전달
-          agent.humorLevel ?? 5, // 🎚️ 유머 강도 적용
+          agentHumor, // 🎚️ 유머 설정 적용
           5, // reactionIntensity
           'general', // context
           userId, // 📊 토큰 로깅용 userId
@@ -5096,6 +5099,9 @@ export async function setupDocumentFix(app: Express) {
                 occupation: currentUser.occupation || undefined
               } : undefined;
 
+              // Get agent humor settings
+              const agentHumor = await storage.getAgentHumor(agent.id);
+
               // 🔥 단일 에이전트는 OpenAI 직접 호출 (orchestrator 불필요)
               const response = await generateChatResponse(
                 content,                // userMessage
@@ -5113,7 +5119,7 @@ export async function setupDocumentFix(app: Express) {
                 undefined,              // languageLevel
                 undefined,              // maxTokens
                 userProfile,            // 🎯 사용자 프로필 정보 전달
-                agent.humorLevel ?? 5,  // 🎚️ 유머 강도 적용
+                agentHumor,             // 🎚️ 유머 설정 적용
                 5,                      // reactionIntensity
                 'general',              // context
                 userId,                 // 📊 토큰 로깅용 userId
@@ -5325,6 +5331,9 @@ export async function setupDocumentFix(app: Express) {
             occupation: currentUser.occupation || undefined
           } : undefined;
 
+          // Get agent humor settings
+          const targetAgentHumor = await storage.getAgentHumor(targetAgent.id);
+
           const response = await generateChatResponse(
             content,
             targetAgent.name,
@@ -5341,7 +5350,7 @@ export async function setupDocumentFix(app: Express) {
             languageLevel, // 🎯 언어 레벨 적용
             undefined, // maxTokens
             userProfile, // 🎯 사용자 프로필 정보 전달
-            targetAgent.humorLevel ?? 5, // 🎚️ 유머 강도 적용
+            targetAgentHumor, // 🎚️ 유머 설정 적용
             5, // reactionIntensity
             'general', // context
             userId, // 📊 토큰 로깅용 userId
@@ -5530,6 +5539,9 @@ export async function setupDocumentFix(app: Express) {
             occupation: currentUser.occupation || undefined
           } : undefined;
 
+          // Get agent humor settings
+          const primaryAgentHumor = await storage.getAgentHumor(primaryAgent.id);
+
           const response = await generateChatResponse(
             content,
             primaryAgent.name,
@@ -5546,7 +5558,7 @@ export async function setupDocumentFix(app: Express) {
             languageLevel, // 🎯 언어 레벨 적용
             undefined, // maxTokens
             userProfile, // 🎯 사용자 프로필 정보 전달
-            primaryAgent.humorLevel ?? 5, // 🎚️ 유머 강도 적용
+            primaryAgentHumor, // 🎚️ 유머 설정 적용
             5, // reactionIntensity
             'general', // context
             userId, // 📊 토큰 로깅용 userId
@@ -5682,6 +5694,9 @@ export async function setupDocumentFix(app: Express) {
               occupation: currentUser.occupation || undefined
             } : undefined;
 
+            // Get agent humor settings
+            const agentHumor = await storage.getAgentHumor(agent.id);
+
             const reactionResponse = await generateChatResponse(
               content,
               agent.name,
@@ -5698,7 +5713,7 @@ export async function setupDocumentFix(app: Express) {
               languageLevel, // 🎯 언어 레벨 적용
               undefined, // maxTokens
               userProfile, // 🎯 사용자 프로필 정보 전달
-              agent.humorLevel ?? 5, // 🎚️ 유머 강도 적용
+              agentHumor, // 🎚️ 유머 설정 적용
               5, // reactionIntensity
               'general', // context
               userId, // 📊 토큰 로깅용 userId
@@ -5786,6 +5801,9 @@ export async function setupDocumentFix(app: Express) {
             occupation: currentUser.occupation || undefined
           } : undefined;
 
+          // Get agent humor settings
+          const selectedAgentHumor = await storage.getAgentHumor(selectedAgent.id);
+
           const response = await generateChatResponse(
             content,
             selectedAgent.name,
@@ -5802,7 +5820,7 @@ export async function setupDocumentFix(app: Express) {
             languageLevel, // 🎯 언어 레벨 적용
             undefined, // maxTokens
             userProfile, // 🎯 사용자 프로필 정보 전달
-            selectedAgent.humorLevel ?? 5, // 🎚️ 유머 강도 적용
+            selectedAgentHumor, // 🎚️ 유머 설정 적용
             5, // reactionIntensity
             'general', // context
             userId, // 📊 토큰 로깅용 userId
