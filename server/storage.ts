@@ -26,6 +26,11 @@ import {
   boards,
   boardPosts,
   tokenUsage,
+  agentCanon,
+  agentHumor,
+  ragEntities,
+  ragEdges,
+  ragMemories,
   type User,
   type UpsertUser,
   type Agent,
@@ -71,6 +76,16 @@ import {
   type InsertBoardPost,
   type TokenUsage,
   type InsertTokenUsage,
+  type AgentCanon,
+  type InsertAgentCanon,
+  type AgentHumor,
+  type InsertAgentHumor,
+  type RagEntity,
+  type InsertRagEntity,
+  type RagEdge,
+  type InsertRagEdge,
+  type RagMemory,
+  type InsertRagMemory,
   insertGroupChatSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
@@ -272,6 +287,44 @@ export interface IStorage {
   
   // Agent Intensity Sync operations (에이전트 기본값 동기화)
   syncAgentIntensityToUsers(agentId: number, newIntensity: number): Promise<void>;
+  
+  // ========================================
+  // 🎯 토큰 절감을 위한 프롬프트 압축 엔진 Operations
+  // ========================================
+  
+  // Canon Lock operations - RAG 검색 범위 제한 도구
+  getAgentCanon(agentId: number): Promise<AgentCanon | undefined>;
+  createOrUpdateAgentCanon(agentId: number, data: Omit<InsertAgentCanon, 'agentId'>): Promise<AgentCanon>;
+  
+  // Humor settings operations - LLM 응답 길이/형식 제어 도구
+  getAgentHumor(agentId: number): Promise<AgentHumor | undefined>;
+  createOrUpdateAgentHumor(agentId: number, data: Omit<InsertAgentHumor, 'agentId'>): Promise<AgentHumor>;
+  
+  // Graph-RAG Entity operations - External Memory 시스템
+  createRagEntity(entity: InsertRagEntity): Promise<RagEntity>;
+  getRagEntity(id: number): Promise<RagEntity | undefined>;
+  getRagEntitiesByType(type: string): Promise<RagEntity[]>;
+  getRagEntityByExternalId(type: string, externalId: string): Promise<RagEntity | undefined>;
+  updateRagEntity(id: number, updates: Partial<RagEntity>): Promise<RagEntity>;
+  deleteRagEntity(id: number): Promise<void>;
+  
+  // Graph-RAG Edge operations - 관계 저장
+  createRagEdge(edge: InsertRagEdge): Promise<RagEdge>;
+  getRagEdge(id: number): Promise<RagEdge | undefined>;
+  getRagEdgesByEntity(entityId: number, direction?: 'from' | 'to' | 'both'): Promise<RagEdge[]>;
+  getRagEdgesByType(type: string): Promise<RagEdge[]>;
+  updateRagEdge(id: number, updates: Partial<RagEdge>): Promise<RagEdge>;
+  deleteRagEdge(id: number): Promise<void>;
+  
+  // Graph-RAG Memory operations - 압축된 기억 저장
+  createRagMemory(memory: InsertRagMemory): Promise<RagMemory>;
+  getRagMemory(id: number): Promise<RagMemory | undefined>;
+  getRagMemoriesByEntity(entityId: number, limit?: number): Promise<RagMemory[]>;
+  getRagMemoriesByConversation(conversationId: number): Promise<RagMemory[]>;
+  getImportantRagMemories(entityId: number, minImportance: number, limit?: number): Promise<RagMemory[]>;
+  updateRagMemory(id: number, updates: Partial<RagMemory>): Promise<RagMemory>;
+  deleteRagMemory(id: number): Promise<void>;
+  deleteExpiredRagMemories(): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3406,6 +3459,231 @@ export class DatabaseStorage implements IStorage {
       console.error('[🔥 기능별 토큰 조회 실패]:', error);
       throw error;
     }
+  }
+
+  // ========================================
+  // 🎯 토큰 절감을 위한 프롬프트 압축 엔진 구현
+  // ========================================
+
+  // Canon Lock operations
+  async getAgentCanon(agentId: number): Promise<AgentCanon | undefined> {
+    const [result] = await db
+      .select()
+      .from(agentCanon)
+      .where(eq(agentCanon.agentId, agentId));
+    return result;
+  }
+
+  async createOrUpdateAgentCanon(agentId: number, data: Omit<InsertAgentCanon, 'agentId'>): Promise<AgentCanon> {
+    const [result] = await db
+      .insert(agentCanon)
+      .values({ agentId, ...data })
+      .onConflictDoUpdate({
+        target: agentCanon.agentId,
+        set: { ...data, updatedAt: sql`NOW()` }
+      })
+      .returning();
+    return result;
+  }
+
+  // Humor settings operations
+  async getAgentHumor(agentId: number): Promise<AgentHumor | undefined> {
+    const [result] = await db
+      .select()
+      .from(agentHumor)
+      .where(eq(agentHumor.agentId, agentId));
+    return result;
+  }
+
+  async createOrUpdateAgentHumor(agentId: number, data: Omit<InsertAgentHumor, 'agentId'>): Promise<AgentHumor> {
+    const [result] = await db
+      .insert(agentHumor)
+      .values({ agentId, ...data })
+      .onConflictDoUpdate({
+        target: agentHumor.agentId,
+        set: { ...data, updatedAt: sql`NOW()` }
+      })
+      .returning();
+    return result;
+  }
+
+  // Graph-RAG Entity operations
+  async createRagEntity(entity: InsertRagEntity): Promise<RagEntity> {
+    const [result] = await db
+      .insert(ragEntities)
+      .values(entity)
+      .returning();
+    return result;
+  }
+
+  async getRagEntity(id: number): Promise<RagEntity | undefined> {
+    const [result] = await db
+      .select()
+      .from(ragEntities)
+      .where(eq(ragEntities.id, id));
+    return result;
+  }
+
+  async getRagEntitiesByType(type: string): Promise<RagEntity[]> {
+    return await db
+      .select()
+      .from(ragEntities)
+      .where(eq(ragEntities.type, type));
+  }
+
+  async getRagEntityByExternalId(type: string, externalId: string): Promise<RagEntity | undefined> {
+    const [result] = await db
+      .select()
+      .from(ragEntities)
+      .where(and(
+        eq(ragEntities.type, type),
+        eq(ragEntities.externalId, externalId)
+      ));
+    return result;
+  }
+
+  async updateRagEntity(id: number, updates: Partial<RagEntity>): Promise<RagEntity> {
+    const [result] = await db
+      .update(ragEntities)
+      .set({ ...updates, updatedAt: sql`NOW()` })
+      .where(eq(ragEntities.id, id))
+      .returning();
+    return result;
+  }
+
+  async deleteRagEntity(id: number): Promise<void> {
+    await db
+      .delete(ragEntities)
+      .where(eq(ragEntities.id, id));
+  }
+
+  // Graph-RAG Edge operations
+  async createRagEdge(edge: InsertRagEdge): Promise<RagEdge> {
+    const [result] = await db
+      .insert(ragEdges)
+      .values(edge)
+      .returning();
+    return result;
+  }
+
+  async getRagEdge(id: number): Promise<RagEdge | undefined> {
+    const [result] = await db
+      .select()
+      .from(ragEdges)
+      .where(eq(ragEdges.id, id));
+    return result;
+  }
+
+  async getRagEdgesByEntity(entityId: number, direction: 'from' | 'to' | 'both' = 'both'): Promise<RagEdge[]> {
+    if (direction === 'from') {
+      return await db
+        .select()
+        .from(ragEdges)
+        .where(eq(ragEdges.fromEntityId, entityId));
+    } else if (direction === 'to') {
+      return await db
+        .select()
+        .from(ragEdges)
+        .where(eq(ragEdges.toEntityId, entityId));
+    } else {
+      return await db
+        .select()
+        .from(ragEdges)
+        .where(sql`${ragEdges.fromEntityId} = ${entityId} OR ${ragEdges.toEntityId} = ${entityId}`);
+    }
+  }
+
+  async getRagEdgesByType(type: string): Promise<RagEdge[]> {
+    return await db
+      .select()
+      .from(ragEdges)
+      .where(eq(ragEdges.type, type));
+  }
+
+  async updateRagEdge(id: number, updates: Partial<RagEdge>): Promise<RagEdge> {
+    const [result] = await db
+      .update(ragEdges)
+      .set({ ...updates, updatedAt: sql`NOW()` })
+      .where(eq(ragEdges.id, id))
+      .returning();
+    return result;
+  }
+
+  async deleteRagEdge(id: number): Promise<void> {
+    await db
+      .delete(ragEdges)
+      .where(eq(ragEdges.id, id));
+  }
+
+  // Graph-RAG Memory operations
+  async createRagMemory(memory: InsertRagMemory): Promise<RagMemory> {
+    const [result] = await db
+      .insert(ragMemories)
+      .values(memory)
+      .returning();
+    return result;
+  }
+
+  async getRagMemory(id: number): Promise<RagMemory | undefined> {
+    const [result] = await db
+      .select()
+      .from(ragMemories)
+      .where(eq(ragMemories.id, id));
+    return result;
+  }
+
+  async getRagMemoriesByEntity(entityId: number, limit: number = 50): Promise<RagMemory[]> {
+    return await db
+      .select()
+      .from(ragMemories)
+      .where(eq(ragMemories.entityId, entityId))
+      .orderBy(desc(ragMemories.createdAt))
+      .limit(limit);
+  }
+
+  async getRagMemoriesByConversation(conversationId: number): Promise<RagMemory[]> {
+    return await db
+      .select()
+      .from(ragMemories)
+      .where(eq(ragMemories.conversationId, conversationId))
+      .orderBy(desc(ragMemories.createdAt));
+  }
+
+  async getImportantRagMemories(entityId: number, minImportance: number, limit: number = 20): Promise<RagMemory[]> {
+    return await db
+      .select()
+      .from(ragMemories)
+      .where(and(
+        eq(ragMemories.entityId, entityId),
+        sql`${ragMemories.importance} >= ${minImportance}`
+      ))
+      .orderBy(desc(ragMemories.importance), desc(ragMemories.createdAt))
+      .limit(limit);
+  }
+
+  async updateRagMemory(id: number, updates: Partial<RagMemory>): Promise<RagMemory> {
+    const [result] = await db
+      .update(ragMemories)
+      .set(updates)
+      .where(eq(ragMemories.id, id))
+      .returning();
+    return result;
+  }
+
+  async deleteRagMemory(id: number): Promise<void> {
+    await db
+      .delete(ragMemories)
+      .where(eq(ragMemories.id, id));
+  }
+
+  async deleteExpiredRagMemories(): Promise<number> {
+    const result = await db
+      .delete(ragMemories)
+      .where(and(
+        sql`${ragMemories.expiresAt} IS NOT NULL`,
+        sql`${ragMemories.expiresAt} < NOW()`
+      ));
+    return result.rowCount || 0;
   }
 }
 

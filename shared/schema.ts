@@ -12,6 +12,7 @@ import {
   numeric,
   customType,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { relations } from "drizzle-orm";
@@ -1587,3 +1588,203 @@ export const insertTokenUsageSchema = createInsertSchema(tokenUsage);
 // 타입 정의
 export type TokenUsage = typeof tokenUsage.$inferSelect;
 export type InsertTokenUsage = z.infer<typeof insertTokenUsageSchema>;
+
+// ========================================
+// 🎯 토큰 절감을 위한 프롬프트 압축 엔진 테이블
+// ========================================
+
+// 1. Canon Lock 테이블 - RAG 검색 범위 제한 도구
+export const agentCanon = pgTable("agent_canon", {
+  agentId: integer("agent_id").primaryKey().references(() => agents.id, { onDelete: 'cascade' }),
+  enabled: boolean("enabled").notNull().default(false),
+  sources: text("sources").array().notNull().default(sql`ARRAY[]::text[]`), // Canon 범위 문서 ID 또는 태그
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// 2. 유머 설정 테이블 - LLM 응답 길이/형식 제어 도구
+export const HUMOR_STYLES = [
+  "wit",                  // 재치 있는 유머
+  "reaction",            // 리액션 기반 유머
+  "wordplay",            // 말장난
+  "self_deprecating",    // 자조적 유머
+  "slapstick",           // 슬랩스틱
+  "sarcasm",             // 풍자
+  "observational"        // 관찰 기반 유머
+] as const;
+
+export type HumorStyle = typeof HUMOR_STYLES[number];
+
+export const agentHumor = pgTable("agent_humor", {
+  agentId: integer("agent_id").primaryKey().references(() => agents.id, { onDelete: 'cascade' }),
+  enabled: boolean("enabled").notNull().default(true),
+  styles: text("styles").array().notNull().default(sql`ARRAY['wit','reaction']::text[]`), // 유머 스타일 배열
+  stageDirectionMode: varchar("stage_direction_mode", { length: 20 }).default("auto"), // "auto", "always", "never"
+  maxHumorTokens: integer("max_humor_tokens").default(100), // 유머 응답 최대 토큰
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// 3. Graph-RAG: Entity 테이블 - External Memory 시스템
+export const ENTITY_TYPES = [
+  "user",      // 사용자
+  "agent",     // 에이전트
+  "document",  // 문서
+  "topic",     // 주제/개념
+  "event"      // 이벤트
+] as const;
+
+export type EntityType = typeof ENTITY_TYPES[number];
+
+export const ragEntities = pgTable("rag_entities", {
+  id: serial("id").primaryKey(),
+  type: varchar("type", { length: 20 }).notNull(), // "user", "agent", "document", "topic", "event"
+  externalId: varchar("external_id", { length: 255 }), // users.id, agents.id, documents.id 등
+  name: varchar("name", { length: 255 }).notNull(),
+  metadata: jsonb("metadata").default(sql`'{}'::jsonb`), // 추가 정보 (임베딩, 속성 등)
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_rag_entities_type").on(table.type),
+  index("idx_rag_entities_external_id").on(table.externalId),
+  uniqueIndex("idx_rag_entities_type_external_id").on(table.type, table.externalId),
+]);
+
+// 4. Graph-RAG: Edge 테이블 - 관계 저장
+export const EDGE_TYPES = [
+  "trusts",        // 신뢰
+  "knows",         // 알고 있음
+  "likes",         // 좋아함
+  "dislikes",      // 싫어함
+  "created",       // 생성함
+  "references",    // 참조함
+  "related_to"     // 관련됨
+] as const;
+
+export type EdgeType = typeof EDGE_TYPES[number];
+
+export const ragEdges = pgTable("rag_edges", {
+  id: serial("id").primaryKey(),
+  fromEntityId: integer("from_entity_id").references(() => ragEntities.id, { onDelete: 'cascade' }).notNull(),
+  toEntityId: integer("to_entity_id").references(() => ragEntities.id, { onDelete: 'cascade' }).notNull(),
+  type: varchar("type", { length: 50 }).notNull(), // "trusts", "knows", "likes", etc.
+  weight: numeric("weight", { precision: 5, scale: 2 }).default("0.50"), // 관계 강도 (0.0 ~ 1.0)
+  metadata: jsonb("metadata").default(sql`'{}'::jsonb`), // 추가 정보
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_rag_edges_from").on(table.fromEntityId),
+  index("idx_rag_edges_to").on(table.toEntityId),
+  index("idx_rag_edges_type").on(table.type),
+]);
+
+// 5. Graph-RAG: Memory 테이블 - 압축된 기억 저장
+export const ragMemories = pgTable("rag_memories", {
+  id: serial("id").primaryKey(),
+  entityId: integer("entity_id").references(() => ragEntities.id, { onDelete: 'cascade' }).notNull(),
+  conversationId: integer("conversation_id").references(() => conversations.id, { onDelete: 'cascade' }),
+  groupChatId: integer("group_chat_id").references(() => groupChats.id, { onDelete: 'cascade' }),
+  content: text("content").notNull(), // 압축된 기억 내용
+  importance: numeric("importance", { precision: 3, scale: 2 }).default("0.50"), // 중요도 (0.0 ~ 1.0)
+  metadata: jsonb("metadata").default(sql`'{}'::jsonb`), // 추가 정보 (감정, 키워드 등)
+  createdAt: timestamp("created_at").defaultNow(),
+  expiresAt: timestamp("expires_at"), // 만료 시간 (옵션)
+}, (table) => [
+  index("idx_rag_memories_entity").on(table.entityId),
+  index("idx_rag_memories_conversation").on(table.conversationId),
+  index("idx_rag_memories_importance").on(table.importance),
+  index("idx_rag_memories_entity_importance_created").on(table.entityId, sql`${table.importance} DESC`, sql`${table.createdAt} DESC`),
+]);
+
+// 관계 정의
+export const agentCanonRelations = relations(agentCanon, ({ one }) => ({
+  agent: one(agents, {
+    fields: [agentCanon.agentId],
+    references: [agents.id],
+  }),
+}));
+
+export const agentHumorRelations = relations(agentHumor, ({ one }) => ({
+  agent: one(agents, {
+    fields: [agentHumor.agentId],
+    references: [agents.id],
+  }),
+}));
+
+export const ragEntitiesRelations = relations(ragEntities, ({ many }) => ({
+  outgoingEdges: many(ragEdges, { relationName: "from" }),
+  incomingEdges: many(ragEdges, { relationName: "to" }),
+  memories: many(ragMemories),
+}));
+
+export const ragEdgesRelations = relations(ragEdges, ({ one }) => ({
+  fromEntity: one(ragEntities, {
+    fields: [ragEdges.fromEntityId],
+    references: [ragEntities.id],
+    relationName: "from"
+  }),
+  toEntity: one(ragEntities, {
+    fields: [ragEdges.toEntityId],
+    references: [ragEntities.id],
+    relationName: "to"
+  }),
+}));
+
+export const ragMemoriesRelations = relations(ragMemories, ({ one }) => ({
+  entity: one(ragEntities, {
+    fields: [ragMemories.entityId],
+    references: [ragEntities.id],
+  }),
+  conversation: one(conversations, {
+    fields: [ragMemories.conversationId],
+    references: [conversations.id],
+  }),
+  groupChat: one(groupChats, {
+    fields: [ragMemories.groupChatId],
+    references: [groupChats.id],
+  }),
+}));
+
+// Zod 스키마
+export const insertAgentCanonSchema = createInsertSchema(agentCanon).omit({ 
+  createdAt: true, 
+  updatedAt: true 
+});
+
+export const insertAgentHumorSchema = createInsertSchema(agentHumor).omit({ 
+  createdAt: true, 
+  updatedAt: true 
+});
+
+export const insertRagEntitySchema = createInsertSchema(ragEntities).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true 
+});
+
+export const insertRagEdgeSchema = createInsertSchema(ragEdges).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true 
+});
+
+export const insertRagMemorySchema = createInsertSchema(ragMemories).omit({ 
+  id: true, 
+  createdAt: true 
+});
+
+// 타입 정의
+export type AgentCanon = typeof agentCanon.$inferSelect;
+export type InsertAgentCanon = z.infer<typeof insertAgentCanonSchema>;
+
+export type AgentHumor = typeof agentHumor.$inferSelect;
+export type InsertAgentHumor = z.infer<typeof insertAgentHumorSchema>;
+
+export type RagEntity = typeof ragEntities.$inferSelect;
+export type InsertRagEntity = z.infer<typeof insertRagEntitySchema>;
+
+export type RagEdge = typeof ragEdges.$inferSelect;
+export type InsertRagEdge = z.infer<typeof insertRagEdgeSchema>;
+
+export type RagMemory = typeof ragMemories.$inferSelect;
+export type InsertRagMemory = z.infer<typeof insertRagMemorySchema>;
