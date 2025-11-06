@@ -1,6 +1,7 @@
 import type { User, Agent, RelationshipTone } from "@shared/schema";
 import { getLifeStagePromptText } from "./lifeStageConfig";
 import { storage } from "./storage";
+import { transformPromptForCanonLock } from "./canonLockTransformer";
 
 /**
  * 사용자 성향 기반 톤 수정자 생성
@@ -83,15 +84,17 @@ export function mergeTones(
  * LoBo 시스템 프롬프트 빌드
  * @param user - 사용자 정보
  * @param agent - 에이전트 정보
- * @param relationshipType - 관계 타입
+ * @param relationshipType - 관계 타입 (friend, teacher 등 - Canon Lock과 독립적)
  * @param tonePattern - 선택된 톤 패턴 (옵션)
+ * @param canonEnabled - Canon Lock 활성화 여부 (관계 타입과 독립적)
  * @returns 완성된 시스템 프롬프트
  */
 export async function buildLoBoPrompt(
   user: User,
   agent: Agent,
   relationshipType: string,
-  tonePattern?: RelationshipTone
+  tonePattern?: RelationshipTone,
+  canonEnabled?: boolean
 ): Promise<string> {
   // 사용자 성향 추출
   const userTraits = Array.isArray(user.personalityTraits) 
@@ -145,7 +148,7 @@ ${stageMode === "auto" ? "- Use stage directions only when they enhance clarity"
   }
   
   // 최종 시스템 프롬프트 조립
-  const systemPrompt = `
+  let systemPrompt = `
 [LoBo System Prompt]
 Character Name: ${agent.name}
 Relationship Type: ${relationshipType}
@@ -160,6 +163,11 @@ Character Description: ${agent.description || "A helpful assistant"}
 ${agent.additionalPrompt ? `\nAdditional Instructions:\n${agent.additionalPrompt}` : ""}
 ${humorInstructions ? `\n${humorInstructions}` : ""}
 `.trim();
+
+  // 🔒 Canon Lock 적용 (관계 타입과 독립적)
+  if (canonEnabled) {
+    systemPrompt = transformPromptForCanonLock(systemPrompt, agent.name, relationshipType, canonEnabled);
+  }
 
   return systemPrompt;
 }

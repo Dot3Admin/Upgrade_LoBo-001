@@ -128,17 +128,18 @@ export function getSpeechStyle(agentName: string): string {
 /**
  * 통합 페르소나 프롬프트 생성 (DB 패턴 우선 사용)
  * @param agent 에이전트 정보
- * @param relationshipType 관계 타입 (canon_lock 등)
+ * @param relationshipType 관계 타입 (friend, teacher 등 - Canon Lock과 독립적)
+ * @param canonEnabled Canon Lock 활성화 여부 (관계 타입과 독립적)
  * @returns 서술형 페르소나 프롬프트
  */
-export async function buildCharacterPersona(agent: Agent, relationshipType?: string): Promise<string> {
+export async function buildCharacterPersona(agent: Agent, relationshipType?: string, canonEnabled?: boolean): Promise<string> {
   const name = agent.name;
   const nature = getCharacterNature(name);
   const thinkingFlow = getThinkingFlow(name);
   const speechStyle = getSpeechStyle(name);
   
-  // 🔒 Canon Lock 모드: 1인칭 강제 규칙 최우선 적용
-  const isCanonLock = relationshipType === 'canon_lock';
+  // 🔒 Canon Lock 모드: 1인칭 강제 규칙 최우선 적용 (관계 타입과 독립적)
+  const isCanonLock = canonEnabled === true;
   const canonLockRule = isCanonLock ? `
 
 🔒🔒🔒 **CRITICAL - CANON LOCK 성경 캐릭터 규칙 (최우선 준수):**

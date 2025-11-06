@@ -8,6 +8,7 @@ import OpenAI from 'openai';
 import type { Agent } from './chatbotRouter';
 import type { RelationshipMatrix } from '@shared/schema';
 import { generateLanguageLevelPrompt } from './openai';
+import { storage } from './storage';
 
 /**
  * 🎯 반응 유형 분류 체계
@@ -179,12 +180,17 @@ function mapToLegacyReaction(detailedReaction: DetailedReaction, category: React
 }
 
 /**
- * 🎯 관계 기반 반응 유형 선택 (예수님 캐릭터 특별 처리)
+ * 🎯 관계 기반 반응 유형 선택 (Canon Lock은 relationship과 독립적)
+ * @param relationshipToUser 사용자와의 관계 타입
+ * @param agentName 에이전트 이름
+ * @param question 질문 내용
+ * @param canonEnabled Canon Lock 활성화 여부 (agent_canon 테이블에서 조회, relationship과 독립적)
  */
 function selectReactionType(
   relationshipToUser?: string,
   agentName?: string,
-  question?: string
+  question?: string,
+  canonEnabled?: boolean
 ): { 
   category: ReactionCategory; 
   reaction: DetailedReaction;
@@ -195,10 +201,10 @@ function selectReactionType(
   if (agentName && isJesusCharacter(agentName)) {
     const questionType = question ? analyzeQuestionType(question) : 'casual';
     
-    // 신학적 질문일 경우 Canon Lock 강제 (Phase 2에서 agent_canon 테이블로 처리)
-    if (questionType === 'theological') {
+    // 신학적 질문일 경우 Canon Lock 활성화 (agent_canon 테이블 설정 우선)
+    if (questionType === 'theological' && canonEnabled) {
       const emotionalTone = randomPick(EMOTIONAL_TONES);
-      console.log(`[✝️ 예수님 Canon Lock 모드] 신학적 질문 → Canon Lock 활성화, 감정: ${emotionalTone}`);
+      console.log(`[✝️ 예수님 Canon Lock 모드] 신학적 질문 + Canon Lock 활성화, 감정: ${emotionalTone}`);
       
       return {
         category: 'meta',
@@ -231,9 +237,9 @@ function selectReactionType(
   // 3단계: 감정 톤 선택 (랜덤)
   const emotionalTone = randomPick(EMOTIONAL_TONES);
   
-  console.log(`[🎯 반응 선택] 관계: ${relationshipToUser || 'default'} → 카테고리: ${category} → 반응: ${reaction} → 감정: ${emotionalTone}`);
+  console.log(`[🎯 반응 선택] 관계: ${relationshipToUser || 'default'} → 카테고리: ${category} → 반응: ${reaction} → 감정: ${emotionalTone} (Canon Lock: ${canonEnabled || false})`);
   
-  return { category, reaction, emotionalTone, isCanonLock: false };
+  return { category, reaction, emotionalTone, isCanonLock: canonEnabled || false };
 }
 
 /**
@@ -475,7 +481,7 @@ ${prevSpeaker && prevMessage ? `
 }
 
 /**
- * 🎯 턴 기반 응답 생성 (확률적 반응 선택 통합, 예수님 특별 처리)
+ * 🎯 턴 기반 응답 생성 (확률적 반응 선택 통합, Canon Lock 독립 처리)
  */
 export async function generateTurnResponse(
   context: TurnContext,
@@ -483,11 +489,22 @@ export async function generateTurnResponse(
   model: string = 'gpt-4o-mini',
   temperature: number = 1.0
 ): Promise<TurnResponse> {
-  // 1단계: 확률적으로 반응 유형 선택 (예수님 캐릭터 감지 포함)
+  // 🔒 Canon Lock 설정 조회 (relationship과 독립적)
+  let canonEnabled = false;
+  try {
+    const canonSettings = await storage.getAgentCanon(context.currentAgent.id);
+    canonEnabled = canonSettings?.enabled === true;
+    console.log(`[🔒 턴 기반 Canon Lock] ${context.currentAgentName}: ${canonEnabled ? '활성화' : '비활성화'}`);
+  } catch (error) {
+    console.warn(`[🔒 턴 기반 Canon Lock] ${context.currentAgentName}: 설정 조회 실패, 기본값(false) 사용`);
+  }
+  
+  // 1단계: 확률적으로 반응 유형 선택 (Canon Lock은 별도 전달)
   const { category, reaction, emotionalTone, isCanonLock } = selectReactionType(
     context.relationshipToUser,
     context.currentAgentName,
-    context.topicContext
+    context.topicContext,
+    canonEnabled
   );
   
   // 2단계: 선택된 반응에 맞는 프롬프트 생성
@@ -522,11 +539,12 @@ export async function generateTurnResponse(
   } catch (error) {
     console.error(`[턴 기반 생성 오류] ${context.currentAgentName}:`, error);
     
-    // 폴백 응답
+    // 폴백 응답 (canonEnabled는 이미 조회됨)
     const { category: fallbackCategory, reaction: fallbackReaction } = selectReactionType(
       context.relationshipToUser,
       context.currentAgentName,
-      context.topicContext
+      context.topicContext,
+      canonEnabled
     );
     const legacyType = mapToLegacyReaction(fallbackReaction, fallbackCategory);
     

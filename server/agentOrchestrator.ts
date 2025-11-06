@@ -751,6 +751,16 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     let enhancedProfessionalPrompt = '';
     let beforePrompt = professionalPrompt || agent.description || ''; // 🔧 try 블록 최상단에서 선언
     
+    // 🔒 Canon Lock 설정 조회 (relationship과 독립적)
+    let canonEnabled = false;
+    try {
+      const canonSettings = await storage.getAgentCanon(agent.id);
+      canonEnabled = canonSettings?.enabled === true;
+      console.log(`[🔒 Canon Lock] ${agent.name}: ${canonEnabled ? '활성화' : '비활성화'}`);
+    } catch (error) {
+      console.warn(`[🔒 Canon Lock] ${agent.name}: 설정 조회 실패, 기본값(false) 사용`, error);
+    }
+    
     try {
       // ⚡ 범용 LLM 감지: 모든 복잡한 프롬프트 생성 건너뛰기
       const isGeneralLLM = agent.name.includes('범용 LLM') || 
@@ -767,7 +777,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         const parts = [];
         
         // 1단계: 캐릭터 본질 + 사고 흐름 (서술형 페르소나)
-        const characterPersona = await buildCharacterPersona(agent as any, relationship);
+        const characterPersona = await buildCharacterPersona(agent as any, relationship, canonEnabled);
         parts.push(characterPersona);
         console.log(`[🎭 서술형 페르소나] 1단계: 캐릭터 본질 적용 (${agent.name})`);
         
@@ -805,7 +815,8 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         enhancedProfessionalPrompt = transformPromptForCanonLock(
           enhancedProfessionalPrompt, 
           agent.name, 
-          relationship
+          relationship,
+          canonEnabled
         );
       }
       
@@ -896,11 +907,14 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     // 🎭 META 정보 추출
     const { cleanContent, meta } = this.extractMetaInfo(chatResponse.message);
     
-    // 🔒 Canon Lock 응답 후처리 (자신 존칭 제거)
+    // 🔒 Canon Lock 응답 후처리 (자신 존칭 제거, relationship와 독립적)
     const finalContent = transformResponseForCanonLock(
       cleanContent,
       agent.name,
-      relationship
+      relationship,
+      null,
+      agent.name,
+      canonEnabled
     );
     
     // 응답 데이터 구성 (프롬프트에서 1인칭 처리됨)
@@ -1433,14 +1447,16 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
                   const canBroadcast = await this.broadcastTurn(groupChatId, scenarioRunId, agent.id, localOrder);
                   
                   if (canBroadcast) {
-                    // 🔒 Canon Lock 응답 변환 적용 (Hybrid 모드)
+                    // 🔒 Canon Lock 응답 변환 적용 (Hybrid 모드, relationship와 독립적)
                     const relationshipType = relationshipTypeMap?.get(agent.id);
+                    const agentCanonEnabled = canonEnabledMap?.get(agent.id) || false;
                     const transformedContent = transformResponseForCanonLock(
                       turn.content,
                       agent.name,
                       relationshipType,
                       relationshipMatrix,
-                      agent.name // speakerName
+                      agent.name, // speakerName
+                      agentCanonEnabled
                     );
                     
                     // 📝 긴 메시지 분할 처리
@@ -1489,14 +1505,16 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
               for (const turn of result.results) {
                 const agent = group.find(a => a.id === turn.agentId);
                 if (agent) {
-                  // Canon Lock 변환 후 내용 저장
+                  // Canon Lock 변환 후 내용 저장 (relationship와 독립적)
                   const relationshipType = relationshipTypeMap?.get(agent.id);
+                  const agentCanonEnabled = canonEnabledMap?.get(agent.id) || false;
                   const transformedContent = transformResponseForCanonLock(
                     turn.content,
                     agent.name,
                     relationshipType,
                     relationshipMatrix,
-                    agent.name
+                    agent.name,
+                    agentCanonEnabled
                   );
                   previousGroupResponses.push({
                     agentName: agent.name,
@@ -2812,7 +2830,8 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
           groupChatId, 
           userTurnId, 
           relationshipTypeMap, 
-          relationshipMatrix
+          relationshipMatrix,
+          canonEnabledMap
         );
         
         // 점진적 파싱 결과 + 최종 파싱 결과 병합
@@ -2933,18 +2952,28 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
     startTime?: number
   ): Promise<number | null> {
     try {
-      // Canon Lock 변환 (필요시)
+      // Canon Lock 변환 (필요시, relationship와 독립적)
       let finalContent = messageData.content;
       const agentRelationType = relationshipTypeMap?.get(messageData.agentId);
       
-      if (agentRelationType === 'canon_lock') {
+      // 🔒 Canon Lock 설정 조회 (agent_canon 테이블에서)
+      let agentCanonEnabled = false;
+      try {
+        const canonSettings = await storage.getAgentCanon(messageData.agentId);
+        agentCanonEnabled = canonSettings?.enabled === true;
+      } catch (error) {
+        // Canon Lock 설정이 없으면 기본값 false 사용
+      }
+      
+      if (agentCanonEnabled) {
         const { transformResponseForCanonLock } = await import('./canonLockTransformer');
         const transformed = transformResponseForCanonLock(
           finalContent,
           messageData.agentName,
           agentRelationType,
           relationshipMatrix || [],
-          messageData.agentName
+          messageData.agentName,
+          agentCanonEnabled
         );
         finalContent = transformed;
         console.log(`[🔒 Canon Lock] 점진적 파싱 중 변환 완료: ${messageData.agentName}`);
@@ -3333,7 +3362,8 @@ JSON 형태로 응답해주세요:
     groupChatId?: number,
     userTurnId?: string,
     relationshipTypeMap?: Map<number, string>,
-    relationshipMatrix?: any[]
+    relationshipMatrix?: any[],
+    canonEnabledMap?: Map<number, boolean>
   ): Promise<{
     success: boolean;
     results?: Array<{
@@ -3435,14 +3465,16 @@ JSON 형태로 응답해주세요:
         // 🎭 META 정보 추출
         const { cleanContent, meta } = this.extractMetaInfo(turn.message);
 
-        // 🔒 Canon Lock 응답 후처리 (자신 존칭 제거 + 논박형→보완형 + @멘션 호칭 변환)
+        // 🔒 Canon Lock 응답 후처리 (자신 존칭 제거 + 논박형→보완형 + @멘션 호칭 변환, relationship와 독립적)
         const relationshipType = relationshipTypeMap?.get(agent.id);
+        const agentCanonEnabled = canonEnabledMap?.get(agent.id) || false;
         const finalContent = transformResponseForCanonLock(
           cleanContent,
           agent.name,
           relationshipType,
           relationshipMatrix,
-          agent.name // speakerName
+          agent.name, // speakerName
+          agentCanonEnabled
         );
 
         results.push({

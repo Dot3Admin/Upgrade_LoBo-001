@@ -4683,20 +4683,30 @@ export async function setupDocumentFix(app: Express) {
               if (directResponse.responses.length > 0) {
                 const firstResponse = directResponse.responses[0];
                 
-                // 🔒 Canon Lock 변환 적용 (첫 번째 멘션 응답)
+                // 🔒 Canon Lock 변환 적용 (첫 번째 멘션 응답, relationship와 독립적)
                 const groupChatAgents = await storage.getGroupChatAgents(groupChatId);
                 const firstAgentRelation = groupChatAgents.find(gca => gca.agentId === firstResponse.agentId);
                 const relationshipType = firstAgentRelation?.relationshipType || 'companion';
                 const relationshipMatrix = await storage.getRelationshipMatrix(groupChatId);
                 
-                console.log(`[🔒 변환 준비] ${firstResponse.agentName}: relationshipType=${relationshipType}`);
+                // Canon Lock 설정 조회 (agent_canon 테이블에서)
+                let firstCanonEnabled = false;
+                try {
+                  const canonSettings = await storage.getAgentCanon(firstResponse.agentId);
+                  firstCanonEnabled = canonSettings?.enabled === true;
+                } catch (error) {
+                  // Canon Lock 설정이 없으면 기본값 false 사용
+                }
+                
+                console.log(`[🔒 변환 준비] ${firstResponse.agentName}: relationshipType=${relationshipType}, canonEnabled=${firstCanonEnabled}`);
                 
                 const transformedContent = transformResponseForCanonLock(
                   firstResponse.content,
                   firstResponse.agentName,
                   relationshipType,
                   relationshipMatrix || [],
-                  firstResponse.agentName
+                  firstResponse.agentName,
+                  firstCanonEnabled
                 );
                 
                 console.log(`[🔒 변환 결과] ${firstResponse.agentName}: 원본길이=${firstResponse.content.length}, 변환길이=${transformedContent.length}`);
@@ -4767,18 +4777,28 @@ export async function setupDocumentFix(app: Express) {
                       // 🚀 타이밍 일관성: 모든 메시지 즉시 처리 (대기 제거)
                       console.log(`[⚡ 즉시 처리] ${response.agentName} 응답 즉시 저장`);
                       
-                      // 🔒 Canon Lock 변환 적용 (나머지 멘션 응답)
+                      // 🔒 Canon Lock 변환 적용 (나머지 멘션 응답, relationship와 독립적)
                       const bgAgentRelation = groupChatAgents.find(gca => gca.agentId === response.agentId);
                       const bgRelationshipType = bgAgentRelation?.relationshipType || 'companion';
                       
-                      console.log(`[🔒 백그라운드 변환 준비] ${response.agentName}: relationshipType=${bgRelationshipType}`);
+                      // Canon Lock 설정 조회 (agent_canon 테이블에서)
+                      let bgCanonEnabled = false;
+                      try {
+                        const bgCanonSettings = await storage.getAgentCanon(response.agentId);
+                        bgCanonEnabled = bgCanonSettings?.enabled === true;
+                      } catch (error) {
+                        // Canon Lock 설정이 없으면 기본값 false 사용
+                      }
+                      
+                      console.log(`[🔒 백그라운드 변환 준비] ${response.agentName}: relationshipType=${bgRelationshipType}, canonEnabled=${bgCanonEnabled}`);
                       
                       const transformedBgContent = transformResponseForCanonLock(
                         response.content,
                         response.agentName,
                         bgRelationshipType,
                         relationshipMatrix || [],
-                        response.agentName
+                        response.agentName,
+                        bgCanonEnabled
                       );
                       
                       console.log(`[🔒 백그라운드 변환 결과] ${response.agentName}: 원본길이=${response.content.length}, 변환길이=${transformedBgContent.length}`);

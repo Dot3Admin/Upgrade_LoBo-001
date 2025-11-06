@@ -421,27 +421,33 @@ export function convertResponseToFirstPerson(response: string, characterName: st
 }
 
 /**
- * Canon Lock 모드인지 확인
- * @param relationshipType 관계 타입
- * @returns Canon Lock 모드 여부
+ * Canon Lock 모드인지 확인 (DEPRECATED: canonEnabled boolean을 직접 사용하세요)
+ * @param relationshipType 관계 타입 (사용 안 함 - relationship와 Canon Lock은 독립적)
+ * @returns 항상 false 반환 (deprecated)
  */
 export function isCanonLockMode(relationshipType?: string): boolean {
-  return relationshipType === 'canon_lock';
+  console.warn('[⚠️ DEPRECATED] isCanonLockMode is deprecated. Use canonEnabled boolean directly.');
+  return false; // Canon Lock은 이제 relationship과 독립적으로 agent_canon 테이블에서 관리됨
 }
 
 /**
  * 프롬프트 전체를 Canon Lock 모드에 맞게 변환
  * @param prompt 원본 프롬프트
  * @param characterName 캐릭터 이름
- * @param relationshipType 관계 타입
+ * @param relationshipType 관계 타입 (DEPRECATED: relationship와 Canon Lock은 독립적)
+ * @param canonEnabled Canon Lock 활성화 여부 (agent_canon 테이블에서 조회, relationship와 독립적)
  * @returns 변환된 프롬프트 (Canon Lock이 아니면 원본 반환)
  */
 export function transformPromptForCanonLock(
   prompt: string, 
   characterName: string, 
-  relationshipType?: string
+  relationshipType?: string,
+  canonEnabled?: boolean
 ): string {
-  if (!isCanonLockMode(relationshipType)) {
+  // canonEnabled가 명시적으로 전달되지 않았으면 relationshipType 체크 (하위 호환성)
+  const isCanonEnabled = canonEnabled !== undefined ? canonEnabled : (relationshipType === 'canon_lock');
+  
+  if (!isCanonEnabled) {
     return prompt;
   }
 
@@ -682,9 +688,10 @@ function correctHonorificInText(
  * 응답을 Canon Lock 모드에 맞게 변환
  * @param response 원본 응답
  * @param characterName 캐릭터 이름
- * @param relationshipType 관계 타입
+ * @param relationshipType 관계 타입 (DEPRECATED: relationship와 Canon Lock은 독립적)
  * @param relationshipMatrix 관계 매트릭스 (선택, @멘션 호칭 변환용)
  * @param speakerName 발화자 이름 (선택, 기본값은 characterName)
+ * @param canonEnabled Canon Lock 활성화 여부 (agent_canon 테이블에서 조회, relationship와 독립적)
  * @returns 변환된 응답 (Canon Lock이 아니면 원본 반환)
  */
 export function transformResponseForCanonLock(
@@ -692,9 +699,13 @@ export function transformResponseForCanonLock(
   characterName: string,
   relationshipType?: string,
   relationshipMatrix?: RelationshipMatrix | null,
-  speakerName?: string
+  speakerName?: string,
+  canonEnabled?: boolean
 ): string {
-  if (!isCanonLockMode(relationshipType)) {
+  // canonEnabled가 명시적으로 전달되지 않았으면 relationshipType 체크 (하위 호환성)
+  const isCanonEnabled = canonEnabled !== undefined ? canonEnabled : (relationshipType === 'canon_lock');
+  
+  if (!isCanonEnabled) {
     // 🧹 Canon Lock이 아니어도 리듬태그는 제거
     return removeRhythmTags(response);
   }

@@ -52,8 +52,17 @@ export async function preloadGroupChatPrompts(
         // 톤 패턴 조회
         const tonePattern = await storage.getRelationshipTone(relationshipType, "default");
         
+        // 🔒 Canon Lock 설정 조회 (relationship과 독립적)
+        let canonEnabled = false;
+        try {
+          const canonSettings = await storage.getAgentCanon(agent.id);
+          canonEnabled = canonSettings?.enabled === true;
+        } catch (error) {
+          // Canon Lock 설정이 없으면 기본값 false 사용
+        }
+        
         // 프롬프트 빌드
-        const prompt = await buildLoBoPrompt(user, agent, relationshipType, tonePattern);
+        const prompt = await buildLoBoPrompt(user, agent, relationshipType, tonePattern, canonEnabled);
         
         // 캐시에 저장
         const cacheKey = getPromptCacheKey(groupChatId, userId, agent.id);
@@ -127,7 +136,16 @@ export async function regeneratePrompt(
     
     const tonePattern = await storage.getRelationshipTone(relationshipType, "default");
     
-    const prompt = await buildLoBoPrompt(user, agent, relationshipType, tonePattern);
+    // 🔒 Canon Lock 설정 조회 (relationship과 독립적)
+    let canonEnabled = false;
+    try {
+      const canonSettings = await storage.getAgentCanon(agentId);
+      canonEnabled = canonSettings?.enabled === true;
+    } catch (error) {
+      // Canon Lock 설정이 없으면 기본값 false 사용
+    }
+    
+    const prompt = await buildLoBoPrompt(user, agent, relationshipType, tonePattern, canonEnabled);
     
     const cacheKey = getPromptCacheKey(groupChatId, userId, agentId);
     promptCache.set(cacheKey, prompt);
