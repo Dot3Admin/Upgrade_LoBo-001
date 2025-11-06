@@ -600,6 +600,11 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   const typingStartBotCountRef = useRef<number>(0); // typing_start 시점의 봇 메시지 개수
   const messagesRef = useRef<GroupChatMessage[]>([]); // 최신 messages를 ref에 저장 (closure 방지)
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const sendTimeoutRef = useRef<NodeJS.Timeout | null>(null); // 30초 전송 타임아웃
+  const questionMessageIdRef = useRef<number | null>(null); // 답변 대기 중인 질문 메시지 ID
+  const noAnswerTimeoutRef = useRef<NodeJS.Timeout | null>(null); // 답변 없는 질문 삭제 타이머
+  const lastBotResponseTimeRef = useRef<number | null>(null); // 마지막 봇 답변 시간
+  const responseIntervalTimeoutRef = useRef<NodeJS.Timeout | null>(null); // 멀티 에이전트 답변 간격 타이머
 
   // 모달 상태 관리
   const [showChatSettingsModal, setShowChatSettingsModal] = useState(false);
@@ -1189,6 +1194,11 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     // typing_end 이벤트를 받으면 조건 없이 typing indicator 제거
     // (점진적 파싱으로 메시지가 이미 도착한 상태이므로 대기 불필요)
     requestAnimationFrame(() => {
+      // 타이머 클리어
+      if (sendTimeoutRef.current) {
+        clearTimeout(sendTimeoutRef.current);
+        sendTimeoutRef.current = null;
+      }
       setIsAnyBotTyping(false);
       setIsGroupChatBusy(false);
       setTypingBotInfo(null);
@@ -1197,6 +1207,66 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       setWaitingForBotMessageId(null);
     });
   }, [shouldEndTyping]);
+
+  // ⏱️ 봇 답변 감지 및 타임아웃 처리
+  useEffect(() => {
+    if (!questionMessageIdRef.current) return;
+    
+    // 봇 메시지가 있는지 확인
+    const botMessages = messages.filter(msg => msg.agentId && msg.id > questionMessageIdRef.current!);
+    
+    if (botMessages.length > 0) {
+      console.log(`[⏱️ 봇 답변 감지] ${botMessages.length}개 답변 도착`);
+      
+      // 첫 답변이 왔으므로 "답변 없는 질문 삭제" 타이머 취소
+      if (noAnswerTimeoutRef.current) {
+        clearTimeout(noAnswerTimeoutRef.current);
+        noAnswerTimeoutRef.current = null;
+        console.log('[⏱️ 답변 감지] 질문 삭제 타이머 취소');
+      }
+      
+      // 마지막 봇 답변 시간 업데이트
+      const now = Date.now();
+      lastBotResponseTimeRef.current = now;
+      
+      // 멀티 에이전트 답변 간격 타임아웃 설정
+      // (첫 답변 이후 30초 동안 다음 답변이 없으면 대기 포기)
+      // 이전 타이머 클리어
+      if (responseIntervalTimeoutRef.current) {
+        clearTimeout(responseIntervalTimeoutRef.current);
+      }
+      
+      // 30초 답변 간격 타이머 시작 (첫 답변 이후부터)
+      responseIntervalTimeoutRef.current = setTimeout(() => {
+        console.log('[⏱️ 30초 답변 간격 타임아웃] 다음 답변 대기 포기');
+        questionMessageIdRef.current = null;
+        setIsSendingDisabled(false);
+        setIsGroupChatBusy(false);
+        setIsAnyBotTyping(false);
+        setTypingBotInfo(null);
+      }, 30000);
+      
+      console.log('[⏱️ 답변 간격 타이머 시작] 다음 답변 30초 대기');
+    }
+  }, [messages]);
+
+  // ⏱️ 타이머 cleanup (컴포넌트 unmount 시)
+  useEffect(() => {
+    return () => {
+      if (sendTimeoutRef.current) {
+        clearTimeout(sendTimeoutRef.current);
+        sendTimeoutRef.current = null;
+      }
+      if (noAnswerTimeoutRef.current) {
+        clearTimeout(noAnswerTimeoutRef.current);
+        noAnswerTimeoutRef.current = null;
+      }
+      if (responseIntervalTimeoutRef.current) {
+        clearTimeout(responseIntervalTimeoutRef.current);
+        responseIntervalTimeoutRef.current = null;
+      }
+    };
+  }, []);
 
   // ✅ Phase 2 단일 처리: uniqueMessages는 displayedIds에 포함된 messages만 표시
   const uniqueMessages = useMemo(() => {
@@ -1459,6 +1529,18 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     }) => {
       setIsSendingDisabled(true);
       
+      // ⏱️ 30초 타임아웃 설정 (응답 신호가 없으면 자동 활성화)
+      if (sendTimeoutRef.current) {
+        clearTimeout(sendTimeoutRef.current);
+      }
+      sendTimeoutRef.current = setTimeout(() => {
+        console.log('[⏱️ 30초 타임아웃] 응답 신호 없음, 전송 버튼 강제 활성화');
+        setIsSendingDisabled(false);
+        setIsGroupChatBusy(false);
+        setIsAnyBotTyping(false);
+        setTypingBotInfo(null);
+      }, 30000);
+      
       // 🚨 새 질문 시작: 이전 시나리오 데이터 정리
       localStorage.removeItem(`scenario_${groupChatId}`);
       console.log(`[🧹 데이터 정리] 이전 시나리오 데이터 삭제 완료`);
@@ -1505,6 +1587,49 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     },
     onSuccess: (response) => {
       console.log(`[✅ POST SUCCESS] 메시지 전송 성공, scenarioTurns:`, response?.scenarioTurns?.length);
+      
+      // ⏱️ 질문 메시지 ID 저장 및 30초 답변 대기 타이머 시작
+      if (response?.userMessage?.id) {
+        questionMessageIdRef.current = response.userMessage.id;
+        lastBotResponseTimeRef.current = null; // 리셋
+        
+        // 이전 타이머 클리어
+        if (noAnswerTimeoutRef.current) {
+          clearTimeout(noAnswerTimeoutRef.current);
+        }
+        if (responseIntervalTimeoutRef.current) {
+          clearTimeout(responseIntervalTimeoutRef.current);
+        }
+        
+        // 30초 후에도 답변이 없으면 질문 삭제
+        noAnswerTimeoutRef.current = setTimeout(async () => {
+          if (questionMessageIdRef.current) {
+            console.log('[⏱️ 30초 타임아웃] 답변 없음 - 질문 메시지 삭제');
+            
+            // 서버에서 질문 메시지 삭제
+            try {
+              const response = await fetch(`/api/group-chats/${groupChatId}/messages/${questionMessageIdRef.current}`, {
+                method: 'DELETE',
+                credentials: 'include',
+              });
+              
+              if (response.ok) {
+                console.log('[✅ 질문 삭제 성공]');
+              }
+            } catch (error) {
+              console.error('[❌ 질문 삭제 실패]:', error);
+            }
+            
+            questionMessageIdRef.current = null;
+            setIsSendingDisabled(false);
+            setIsGroupChatBusy(false);
+            setIsAnyBotTyping(false);
+            setTypingBotInfo(null);
+          }
+        }, 30000);
+        
+        console.log('[⏱️ 답변 대기 타이머 시작] 질문 ID:', response.userMessage.id);
+      }
       
       // 🎭 서버 응답이 새로운 한번 호출 시스템인지 확인
       if (response?.scenarioTurns?.length > 0) {
@@ -1579,6 +1704,11 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       }
     },
     onSettled: () => {
+      // 타이머 클리어
+      if (sendTimeoutRef.current) {
+        clearTimeout(sendTimeoutRef.current);
+        sendTimeoutRef.current = null;
+      }
       setIsSendingDisabled(false);
     },
   });
@@ -2814,22 +2944,28 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         // 특정 에이전트 이름 파싱
         const mentionedAgentIds: number[] = [];
         
-        // 모든 가능한 에이전트 이름으로 매칭 시도
-        groupChat?.agents?.forEach(groupAgent => {
-          const agent = groupAgent.agent;
-          if (agent && agent.name && messageRef.current.includes(`@${agent.name}`)) {
-            mentionedAgentIds.push(agent.id);
-            console.log('[클라이언트] 특정 에이전트 파싱 성공:', agent.name, agent.id);
-          }
-        });
-        
-        if (mentionedAgentIds.length > 0) {
-          targetAgentIds = mentionedAgentIds;
-          console.log('[클라이언트] 직접 입력으로 파싱된 에이전트 ID들:', targetAgentIds);
-        } else {
-          // 특정 에이전트를 찾지 못한 경우, 질문과 관련된 에이전트들이 응답하도록 함
+        // groupChat.agents가 없으면 빈 배열로 폴백 (서버에서 AI 자동 선택)
+        if (!groupChat?.agents || groupChat.agents.length === 0) {
           targetAgentIds = [];
-          console.log('[클라이언트] @멘션이지만 특정 에이전트 미발견 - 관련 에이전트들이 응답');
+          console.log('[클라이언트] @멘션 파싱 실패 - groupChat.agents 없음, 서버 AI 자동 선택 모드');
+        } else {
+          // 모든 가능한 에이전트 이름으로 매칭 시도
+          groupChat.agents.forEach(groupAgent => {
+            const agent = groupAgent.agent;
+            if (agent && agent.name && messageRef.current.includes(`@${agent.name}`)) {
+              mentionedAgentIds.push(agent.id);
+              console.log('[클라이언트] 특정 에이전트 파싱 성공:', agent.name, agent.id);
+            }
+          });
+          
+          if (mentionedAgentIds.length > 0) {
+            targetAgentIds = mentionedAgentIds;
+            console.log('[클라이언트] 직접 입력으로 파싱된 에이전트 ID들:', targetAgentIds);
+          } else {
+            // 특정 에이전트를 찾지 못한 경우, 질문과 관련된 에이전트들이 응답하도록 함
+            targetAgentIds = [];
+            console.log('[클라이언트] @멘션이지만 특정 에이전트 미발견 - 관련 에이전트들이 응답');
+          }
         }
       }
     }
