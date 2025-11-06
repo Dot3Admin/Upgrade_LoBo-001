@@ -19,10 +19,113 @@ export interface Message {
   content: string;
 }
 
+// Helper type for compatibility with generateChatResponse
+export type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+/**
+ * 시스템 메시지를 필터링하여 ChatMessage[] 타입으로 변환
+ */
+export function filterSystemMessages(messages: Message[]): ChatMessage[] {
+  return messages.filter(msg => msg.role !== "system") as ChatMessage[];
+}
+
 export interface DocumentChunk {
   filename: string;
   content: string;
   relevanceScore?: number;
+}
+
+/**
+ * 🎯 토큰 예산 관리
+ * 
+ * 각 요청에 대한 최대 토큰 예산을 설정하고 동적으로 조정
+ */
+export interface TokenBudget {
+  total: number;           // 전체 토큰 예산
+  history: number;         // 대화 히스토리용 예산
+  documents: number;       // 문서 검색용 예산
+  systemPrompt: number;    // 시스템 프롬프트용 예산
+}
+
+/**
+ * 기본 토큰 예산 (GPT-4o 컨텍스트 윈도우 128k 기준)
+ */
+export const DEFAULT_TOKEN_BUDGET: TokenBudget = {
+  total: 4000,       // 입력 전체 예산
+  history: 1500,     // 대화 히스토리 (압축된 3-5개 메시지)
+  documents: 1500,   // 문서 검색 결과 (압축된 3개 청크)
+  systemPrompt: 1000 // 시스템 프롬프트
+};
+
+/**
+ * 토큰 예산에 맞게 컨텍스트 조정
+ */
+export function adjustContextToBudget(
+  messages: Message[],
+  documentChunks: DocumentChunk[],
+  budget: TokenBudget = DEFAULT_TOKEN_BUDGET
+): {
+  adjustedMessages: Message[];
+  adjustedChunks: DocumentChunk[];
+  budgetUsed: { history: number; documents: number; total: number };
+} {
+  // 현재 토큰 사용량 추정
+  const estimateTokens = (text: string) => Math.ceil(text.length / 4);
+  
+  let adjustedMessages = [...messages];
+  let adjustedChunks = [...documentChunks];
+  
+  // 1. 대화 히스토리 조정
+  let historyTokens = messages.reduce((sum, msg) => sum + estimateTokens(msg.content), 0);
+  
+  while (historyTokens > budget.history && adjustedMessages.length > 1) {
+    // 가장 오래된 메시지 제거 (요약 메시지는 유지)
+    const toRemove = adjustedMessages.findIndex(msg => 
+      !msg.content.includes('[이전 대화 요약]')
+    );
+    if (toRemove !== -1) {
+      adjustedMessages.splice(toRemove, 1);
+      historyTokens = adjustedMessages.reduce((sum, msg) => sum + estimateTokens(msg.content), 0);
+    } else {
+      break;
+    }
+  }
+  
+  // 2. 문서 청크 조정
+  let documentTokens = documentChunks.reduce((sum, chunk) => sum + estimateTokens(chunk.content), 0);
+  
+  while (documentTokens > budget.documents && adjustedChunks.length > 0) {
+    // 관련성이 가장 낮은 청크 제거
+    const sortedChunks = adjustedChunks.sort((a, b) => 
+      (b.relevanceScore || 0) - (a.relevanceScore || 0)
+    );
+    sortedChunks.pop(); // 마지막 (가장 낮은 점수) 제거
+    adjustedChunks = sortedChunks;
+    documentTokens = adjustedChunks.reduce((sum, chunk) => sum + estimateTokens(chunk.content), 0);
+  }
+  
+  const totalUsed = historyTokens + documentTokens;
+  
+  console.log(`
+[토큰 예산 관리]
+- 예산: 히스토리 ${budget.history}, 문서 ${budget.documents}, 총 ${budget.total}
+- 사용: 히스토리 ${historyTokens}, 문서 ${documentTokens}, 총 ${totalUsed}
+- 메시지: ${messages.length} → ${adjustedMessages.length}
+- 청크: ${documentChunks.length} → ${adjustedChunks.length}
+  `);
+  
+  return {
+    adjustedMessages,
+    adjustedChunks,
+    budgetUsed: {
+      history: historyTokens,
+      documents: documentTokens,
+      total: totalUsed
+    }
+  };
 }
 
 /**
@@ -81,9 +184,9 @@ Summary:`;
     console.log(`[토큰 최적화] 대화 히스토리 압축: ${messages.length}개 → 요약 + ${maxRecentMessages}개`);
     console.log(`[토큰 최적화] 압축된 요약: ${summary.substring(0, 100)}...`);
 
-    // 요약 + 최근 메시지
+    // 요약 + 최근 메시지 (system 역할 대신 assistant 역할로 요약 추가)
     return [
-      { role: "system" as const, content: `Previous conversation summary: ${summary}` },
+      { role: "assistant" as const, content: `[이전 대화 요약] ${summary}` },
       ...recentMessages
     ];
   } catch (error) {
@@ -111,6 +214,14 @@ export function compressDocumentChunks(
 ): DocumentChunk[] {
   if (chunks.length === 0) {
     return [];
+  }
+
+  // 🚨 중요: relevanceScore가 없으면 압축하지 않음 (전체 문서 유지)
+  const hasRelevanceScores = chunks.some(chunk => chunk.relevanceScore !== undefined);
+  
+  if (!hasRelevanceScores) {
+    console.log(`[토큰 최적화] relevanceScore 없음 - 문서 압축 건너뛰기 (${chunks.length}개 문서 유지)`);
+    return chunks;
   }
 
   console.log(`[토큰 최적화] 문서 청크 압축 시작: ${chunks.length}개 청크`);
@@ -205,6 +316,7 @@ export async function optimizeTokenUsage(
     maxDocumentChunks?: number;
     maxChunkTokens?: number;
     optimizePrompt?: boolean;
+    budget?: TokenBudget;
   } = {}
 ): Promise<{
   messages: Message[];
@@ -216,7 +328,8 @@ export async function optimizeTokenUsage(
     maxRecentMessages = 3,
     maxDocumentChunks = 3,
     maxChunkTokens = 150,
-    optimizePrompt = true
+    optimizePrompt = true,
+    budget = DEFAULT_TOKEN_BUDGET
   } = options;
 
   // 원본 토큰 수 추정 (대략 4 characters = 1 token)
@@ -235,11 +348,27 @@ export async function optimizeTokenUsage(
     ? optimizeSystemPrompt(systemPrompt)
     : systemPrompt;
 
+  // 🎯 토큰 예산에 맞게 추가 조정
+  // relevanceScore가 없으면 문서 압축을 건너뜀 (에이전트 전체 문서 보존)
+  const hasRelevanceScores = compressedChunks.some(chunk => chunk.relevanceScore !== undefined);
+  
+  let adjustedMessages = compressedMessages;
+  let adjustedChunks = compressedChunks;
+  
+  if (hasRelevanceScores) {
+    // RAG 검색 결과만 예산 관리 적용
+    const adjusted = adjustContextToBudget(compressedMessages, compressedChunks, budget);
+    adjustedMessages = adjusted.adjustedMessages;
+    adjustedChunks = adjusted.adjustedChunks;
+  } else {
+    console.log(`[토큰 예산 관리] relevanceScore 없음 - 예산 관리 건너뛰기 (전체 문서 보존)`);
+  }
+
   // 압축된 토큰 수 추정
-  const compressedMessageTokens = compressedMessages.reduce((sum, msg) => 
+  const compressedMessageTokens = adjustedMessages.reduce((sum, msg) => 
     sum + Math.ceil(msg.content.length / 4), 0
   );
-  const compressedDocTokens = compressedChunks.reduce((sum, chunk) => 
+  const compressedDocTokens = adjustedChunks.reduce((sum, chunk) => 
     sum + Math.ceil(chunk.content.length / 4), 0
   );
   const compressedPromptTokens = Math.ceil(optimizedPrompt.length / 4);
@@ -261,8 +390,8 @@ export async function optimizeTokenUsage(
   `);
 
   return {
-    messages: compressedMessages,
-    documentChunks: compressedChunks,
+    messages: adjustedMessages,
+    documentChunks: adjustedChunks,
     systemPrompt: optimizedPrompt,
     savedTokens
   };

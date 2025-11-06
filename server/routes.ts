@@ -36,6 +36,7 @@ import { eq } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { smartSplit, shouldSplit } from "./utils/textSplitter";
 import { processDocument, analyzeVisualContent } from "./documentProcessor";
+import { optimizeTokenUsage, compressDocumentChunks, filterSystemMessages } from "./tokenOptimizer";
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -1460,6 +1461,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         filename: doc.originalName,
         content: doc.content || "",
       }));
+      
+      // Note: 문서 압축은 RAG 검색 결과(relevanceScore 있음)에만 적용됨
+      // 에이전트 전체 문서는 그대로 유지
 
       // 1:1 채팅을 위한 대화 맥락 생성 (conversationId를 groupChatId로 사용)
       messageQueue.enqueue({
@@ -1472,13 +1476,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const enhancedHistory = messageQueue.generateEnhancedConversationHistory(conversationId);
       
       // Prepare conversation history
-      const conversationHistory = enhancedHistory.length > 0 ? enhancedHistory : 
+      const rawConversationHistory = enhancedHistory.length > 0 ? enhancedHistory : 
         messages.slice(-10).map(msg => ({
           role: msg.isFromUser ? "user" as const : "assistant" as const,
           content: msg.content,
         }));
       
-      console.log(`[1:1 Chat] ${agent.name} 향상된 대화 맥락 사용: ${conversationHistory.length}개 메시지`);
+      // 🎯 토큰 최적화: 대화 히스토리 압축
+      const optimized = await optimizeTokenUsage(
+        rawConversationHistory,
+        documentContext,
+        "", // systemPrompt는 나중에 처리
+        { maxRecentMessages: 3, maxDocumentChunks: 3, maxChunkTokens: 150, optimizePrompt: false }
+      );
+      
+      const conversationHistory = filterSystemMessages(optimized.messages);
+      
+      console.log(`[1:1 Chat] ${agent.name} 대화 맥락: ${rawConversationHistory.length}개 → ${conversationHistory.length}개 (${optimized.savedTokens} 토큰 절감)`);
 
       // Force refresh agent data to ensure persona fields are loaded
       const refreshedAgent = await storage.getAgent(agent.id);
@@ -5079,14 +5093,26 @@ export async function setupDocumentFix(app: Express) {
                   content: doc.content as string
                 }));
               
+              // Note: 문서 압축은 RAG 검색 결과에만 적용됨 (relevanceScore 필요)
+              
               // 그룹 채팅 메시지 히스토리 가져오기
               const recentMessages = await storage.getGroupChatMessages(groupChatId);
               
               // 대화 히스토리 준비
-              const conversationHistory = recentMessages.slice(-10).map(msg => ({
+              const rawHistory = recentMessages.slice(-10).map(msg => ({
                 role: msg.senderId ? 'user' as const : 'assistant' as const,
                 content: msg.content
               }));
+              
+              // 🎯 토큰 최적화: 대화 히스토리 압축
+              const optimized = await optimizeTokenUsage(rawHistory, availableDocuments, "", { 
+                maxRecentMessages: 3, 
+                maxDocumentChunks: 3, 
+                maxChunkTokens: 150, 
+                optimizePrompt: false 
+              });
+              const conversationHistory = filterSystemMessages(optimized.messages);
+              console.log(`[그룹 채팅] ${agent.name} 토큰 절감: ${optimized.savedTokens}`);
               
               // 🎯 사용자 프로필 정보 가져오기 (AI 응답 개인화용)
               const currentUser = await storage.getUser(userId);
@@ -5308,14 +5334,23 @@ export async function setupDocumentFix(app: Express) {
               content: doc.content as string
             }));
           
+          // Note: 문서 압축은 RAG 검색 결과에만 적용됨 (relevanceScore 필요)
+          
           // 그룹 채팅 메시지 히스토리 가져오기
           const recentMessages = await storage.getGroupChatMessages(groupChatId);
           
           // 대화 히스토리 준비
-          const conversationHistory = recentMessages.slice(-10).map(msg => ({
+          const rawMentionHist = recentMessages.slice(-10).map(msg => ({
             role: msg.senderId ? 'user' as const : 'assistant' as const,
             content: msg.content
           }));
+          
+          // 🎯 토큰 최적화: 대화 히스토리 압축
+          const mentionOpt = await optimizeTokenUsage(rawMentionHist, availableDocuments, "", { 
+            maxRecentMessages: 3, maxDocumentChunks: 3, maxChunkTokens: 150, optimizePrompt: false 
+          });
+          const conversationHistory = mentionOpt.messages;
+          console.log(`[멘션] ${targetAgent.name} 토큰 절감: ${mentionOpt.savedTokens}`);
           
           // 사용자별 언어 설정 해결
           const userLanguage = await resolveUserLanguage(groupChatId, userId, targetAgent.id, content, storage, languageLevel);
@@ -5516,14 +5551,23 @@ export async function setupDocumentFix(app: Express) {
               content: doc.content as string
             }));
           
+          // Note: 문서 압축은 RAG 검색 결과에만 적용됨 (relevanceScore 필요)
+          
           // 그룹 채팅 메시지 히스토리 가져오기
           const recentMessages = await storage.getGroupChatMessages(groupChatId);
           
           // 대화 히스토리 준비
-          const conversationHistory = recentMessages.slice(-10).map(msg => ({
+          const rawPrimaryHist = recentMessages.slice(-10).map(msg => ({
             role: msg.senderId ? 'user' as const : 'assistant' as const,
             content: msg.content
           }));
+          
+          // 🎯 토큰 최적화: 대화 히스토리 압축
+          const primaryOpt = await optimizeTokenUsage(rawPrimaryHist, availableDocuments, "", { 
+            maxRecentMessages: 3, maxDocumentChunks: 3, maxChunkTokens: 150, optimizePrompt: false 
+          });
+          const conversationHistory = primaryOpt.messages;
+          console.log(`[주도권] ${primaryAgent.name} 토큰 절감: ${primaryOpt.savedTokens}`);
           
           // 사용자별 언어 설정 해결
           const userLanguage = await resolveUserLanguage(groupChatId, userId, primaryAgent.id, content, storage, languageLevel);
