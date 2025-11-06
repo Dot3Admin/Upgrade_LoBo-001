@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator 
 } from "@/components/ui/dropdown-menu";
-import { Settings, Search, ChevronDown, LogOut, User, MessageCircle, Plus, ArrowRight, Activity, Users, Bell, Heart, CreditCard } from "lucide-react";
+import { Settings, Search, ChevronDown, LogOut, User, MessageCircle, Plus, ArrowRight, Activity, Users, Bell, Heart, CreditCard, Sparkles } from "lucide-react";
 import { Agent, Conversation } from "@shared/schema";
 import AgentList from "@/components/AgentList";
 import AgentManagement from "@/components/AgentManagement";
@@ -41,7 +41,7 @@ function Home() {
   const [settingsDropdownOpen, setSettingsDropdownOpen] = useState(false);
   const { t } = useLanguage();
   const queryClient = useQueryClient();
-  const [, setLocation] = useLocation();
+  const [location, setLocation] = useLocation();
   const headerRef = useRef<HTMLElement>(null);
   const [headerHeight, setHeaderHeight] = useState(80); // 기본값 80px
 
@@ -314,6 +314,18 @@ function Home() {
                 >
                   <User className="w-4 h-4 mr-2" />
                   {t('home:accountSettings')}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="korean-text cursor-pointer"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setSettingsDropdownOpen(false);
+                    sessionStorage.setItem('previousPath', location);
+                    setLocation('/personalization');
+                  }}
+                >
+                  <Sparkles className="w-4 h-4 mr-2" />
+                  개인화 설정
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem 
