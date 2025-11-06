@@ -5,8 +5,9 @@ import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import { db } from './db';
 import { agentDocumentChunks, documents } from '../shared/schema';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { analyzeDocument, analyzePDFPageImage } from './openai';
+import { storage } from './storage';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -1295,11 +1296,38 @@ export async function searchDocumentChunks(agentId: number, query: string, limit
   try {
     console.log(`[RAG Hybrid Search] Searching for agent ${agentId}, query: "${query.substring(0, 50)}..."`);
     
-    // Get all chunks for this agent
-    const allChunks = await db
-      .select()
-      .from(agentDocumentChunks)
-      .where(eq(agentDocumentChunks.agentId, agentId));
+    // 🎯 Canon Lock: RAG 검색 범위 제한으로 토큰 절감
+    const canonSettings = await storage.getAgentCanon(agentId);
+    let allChunks: any[];
+    
+    if (canonSettings?.enabled && canonSettings.sources && canonSettings.sources.length > 0) {
+      // Canon Lock 활성화: SQL에서 지정된 문서만 검색 (성능 최적화)
+      const allowedDocIds = canonSettings.sources.map(s => parseInt(s)).filter(id => !isNaN(id));
+      
+      if (allowedDocIds.length === 0) {
+        console.log(`[🔒 Canon Lock] No valid document IDs in canon sources`);
+        return [];
+      }
+      
+      console.log(`[🔒 Canon Lock] Limiting search to ${allowedDocIds.length} documents: [${allowedDocIds.join(', ')}]`);
+      
+      allChunks = await db
+        .select()
+        .from(agentDocumentChunks)
+        .where(
+          eq(agentDocumentChunks.agentId, agentId)
+        )
+        .where(inArray(agentDocumentChunks.documentId, allowedDocIds));
+      
+      console.log(`[🔒 Canon Lock] Found ${allChunks.length} chunks from canon sources`);
+    } else {
+      // Canon Lock 비활성화: 모든 문서 검색
+      console.log(`[RAG Search] Canon Lock disabled - searching all documents`);
+      allChunks = await db
+        .select()
+        .from(agentDocumentChunks)
+        .where(eq(agentDocumentChunks.agentId, agentId));
+    }
     
     if (allChunks.length === 0) {
       console.log('[RAG Hybrid Search] No chunks found for this agent');

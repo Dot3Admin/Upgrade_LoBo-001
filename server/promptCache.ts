@@ -53,7 +53,7 @@ export async function preloadGroupChatPrompts(
         const tonePattern = await storage.getRelationshipTone(relationshipType, "default");
         
         // 프롬프트 빌드
-        const prompt = buildLoBoPrompt(user, agent, relationshipType, tonePattern);
+        const prompt = await buildLoBoPrompt(user, agent, relationshipType, tonePattern);
         
         // 캐시에 저장
         const cacheKey = getPromptCacheKey(groupChatId, userId, agent.id);
@@ -127,7 +127,7 @@ export async function regeneratePrompt(
     
     const tonePattern = await storage.getRelationshipTone(relationshipType, "default");
     
-    const prompt = buildLoBoPrompt(user, agent, relationshipType, tonePattern);
+    const prompt = await buildLoBoPrompt(user, agent, relationshipType, tonePattern);
     
     const cacheKey = getPromptCacheKey(groupChatId, userId, agentId);
     promptCache.set(cacheKey, prompt);

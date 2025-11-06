@@ -1,5 +1,6 @@
 import type { User, Agent, RelationshipTone } from "@shared/schema";
 import { getLifeStagePromptText } from "./lifeStageConfig";
+import { storage } from "./storage";
 
 /**
  * 사용자 성향 기반 톤 수정자 생성
@@ -87,12 +88,12 @@ export function mergeTones(
  * @param tonePattern - 선택된 톤 패턴 (옵션)
  * @returns 완성된 시스템 프롬프트
  */
-export function buildLoBoPrompt(
+export async function buildLoBoPrompt(
   user: User,
   agent: Agent,
   relationshipType: string,
   tonePattern?: RelationshipTone
-): string {
+): Promise<string> {
   // 사용자 성향 추출
   const userTraits = Array.isArray(user.personalityTraits) 
     ? user.personalityTraits as string[]
@@ -124,6 +125,26 @@ export function buildLoBoPrompt(
     }
   }
   
+  // 🎯 Humor 설정: 응답 길이 제어로 토큰 절감
+  const humorSettings = await storage.getAgentHumor(agent.id);
+  let humorInstructions = "";
+  
+  if (humorSettings?.enabled) {
+    const maxTokens = humorSettings.maxHumorTokens || 100;
+    const stageMode = humorSettings.stageDirectionMode || "auto";
+    const styles = humorSettings.styles || ["wit", "reaction"];
+    
+    humorInstructions = `
+Response Length Control (Token Optimization):
+- Keep responses concise and focused (max ~${maxTokens} tokens for humor)
+- Humor styles allowed: ${styles.join(", ")}
+- Stage direction mode: ${stageMode}
+${stageMode === "never" ? "- DO NOT use asterisks or stage directions" : ""}
+${stageMode === "always" ? "- Always use *actions* and stage directions" : ""}
+${stageMode === "auto" ? "- Use stage directions only when they enhance clarity" : ""}
+`.trim();
+  }
+  
   // 최종 시스템 프롬프트 조립
   const systemPrompt = `
 [LoBo System Prompt]
@@ -138,6 +159,7 @@ ${toneInstructions}
 
 Character Description: ${agent.description || "A helpful assistant"}
 ${agent.additionalPrompt ? `\nAdditional Instructions:\n${agent.additionalPrompt}` : ""}
+${humorInstructions ? `\n${humorInstructions}` : ""}
 `.trim();
 
   return systemPrompt;
