@@ -89,7 +89,8 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   const [pendingLanguageUpdates, setPendingLanguageUpdates] = useState<Record<number, boolean>>({});
   
   // Canon Lock 설정 관련 상태
-  const [agentCanonEnabled, setAgentCanonEnabled] = useState<Record<number, boolean>>({});
+  const [agentCanonMode, setAgentCanonMode] = useState<Record<number, string | null>>({});
+  const [agentCanonCustomRule, setAgentCanonCustomRule] = useState<Record<number, string>>({});
   const [pendingCanonUpdates, setPendingCanonUpdates] = useState<Record<number, boolean>>({});
   
   // 에이전트 참여 대화방 상태
@@ -233,7 +234,8 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     const loadSettings = async () => {
       const relationships: Record<number, RelationshipType> = {};
       const languages: Record<number, LanguageOption> = {};
-      const canonEnabled: Record<number, boolean> = {};
+      const canonModes: Record<number, string | null> = {};
+      const canonCustomRules: Record<number, string> = {};
       
       for (const groupAgent of groupChat.agents) {
         try {
@@ -258,13 +260,16 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
             const canonResponse = await fetch(`/api/agents/${groupAgent.agentId}/canon`);
             if (canonResponse.ok) {
               const canonData = await canonResponse.json();
-              canonEnabled[groupAgent.agentId] = canonData?.strictMode != null;
+              canonModes[groupAgent.agentId] = canonData?.strictMode || null;
+              canonCustomRules[groupAgent.agentId] = canonData?.customRule || "";
             } else {
-              canonEnabled[groupAgent.agentId] = false;
+              canonModes[groupAgent.agentId] = null;
+              canonCustomRules[groupAgent.agentId] = "";
             }
           } catch (canonError) {
             console.error(`Failed to load canon settings for agent ${groupAgent.agentId}:`, canonError);
-            canonEnabled[groupAgent.agentId] = false;
+            canonModes[groupAgent.agentId] = null;
+            canonCustomRules[groupAgent.agentId] = "";
           }
         } catch (error) {
           console.error(`Failed to load settings for agent ${groupAgent.agentId}:`, error);
@@ -276,7 +281,8 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
       
       setAgentRelationships(relationships);
       setAgentLanguages(languages);
-      setAgentCanonEnabled(canonEnabled);
+      setAgentCanonMode(canonModes);
+      setAgentCanonCustomRule(canonCustomRules);
     };
 
     loadSettings();
@@ -447,27 +453,35 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
 
   // Canon Lock 설정 업데이트 뮤테이션
   const updateCanonMutation = useMutation({
-    mutationFn: async ({ agentId, enabled }: { agentId: number; enabled: boolean }) => {
+    mutationFn: async ({ agentId, strictMode, customRule }: { agentId: number; strictMode: string | null; customRule: string }) => {
       const response = await fetch(`/api/agents/${agentId}/canon`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled }),
+        body: JSON.stringify({ strictMode, customRule }),
       });
       if (!response.ok) throw new Error('Failed to update canon lock');
       return response.json();
     },
     onSuccess: (_, variables) => {
+      const modeLabel = variables.strictMode === 'biblical' ? '성경적' :
+                        variables.strictMode === 'teacher' ? '선생님' :
+                        variables.strictMode === 'customer_service' ? '서비스 상담사' :
+                        variables.strictMode === 'custom' ? '직접 작성' : '비활성화';
       toast({
         title: "Canon Lock 저장 완료",
-        description: `Canon Lock이 ${variables.enabled ? '활성화' : '비활성화'}되었습니다.`,
+        description: `Canon Lock이 ${modeLabel} 모드로 설정되었습니다.`,
       });
       setPendingCanonUpdates(prev => ({
         ...prev,
         [variables.agentId]: false
       }));
-      setAgentCanonEnabled(prev => ({
+      setAgentCanonMode(prev => ({
         ...prev,
-        [variables.agentId]: variables.enabled
+        [variables.agentId]: variables.strictMode
+      }));
+      setAgentCanonCustomRule(prev => ({
+        ...prev,
+        [variables.agentId]: variables.customRule
       }));
     },
     onError: () => {
@@ -665,10 +679,21 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   };
 
   // Canon Lock 설정 변경 핸들러
-  const handleCanonChange = (agentId: number, enabled: boolean) => {
-    setAgentCanonEnabled(prev => ({
+  const handleCanonModeChange = (agentId: number, mode: string | null) => {
+    setAgentCanonMode(prev => ({
       ...prev,
-      [agentId]: enabled
+      [agentId]: mode
+    }));
+    setPendingCanonUpdates(prev => ({
+      ...prev,
+      [agentId]: true
+    }));
+  };
+
+  const handleCanonCustomRuleChange = (agentId: number, rule: string) => {
+    setAgentCanonCustomRule(prev => ({
+      ...prev,
+      [agentId]: rule
     }));
     setPendingCanonUpdates(prev => ({
       ...prev,
@@ -677,8 +702,9 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   };
 
   const saveCanonChange = (agentId: number) => {
-    const enabled = agentCanonEnabled[agentId] || false;
-    updateCanonMutation.mutate({ agentId, enabled });
+    const mode = agentCanonMode[agentId] || null;
+    const customRule = agentCanonCustomRule[agentId] || "";
+    updateCanonMutation.mutate({ agentId, strictMode: mode, customRule });
   };
 
   // 에이전트 편집 핸들러들
@@ -1267,32 +1293,53 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                       </div>
 
                       {/* Canon Lock 설정 */}
-                      <div className="flex items-center gap-3">
-                        <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">Canon Lock</span>
-                        <div className="flex items-center gap-2 flex-1">
-                          <label className="relative inline-flex items-center cursor-pointer">
-                            <input
-                              type="checkbox"
-                              className="sr-only peer"
-                              checked={agentCanonEnabled[groupAgent.agentId] || false}
-                              onChange={(e) => handleCanonChange(groupAgent.agentId, e.target.checked)}
-                              data-testid={`checkbox-canon-${groupAgent.agentId}`}
-                            />
-                            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600"></div>
-                          </label>
-                          <span className="text-xs text-gray-500 dark:text-gray-400">
-                            {agentCanonEnabled[groupAgent.agentId] ? 'ON' : 'OFF'}
-                          </span>
-                        </div>
-                        {pendingCanonUpdates[groupAgent.agentId] && (
-                          <Button
-                            size="sm"
-                            onClick={() => saveCanonChange(groupAgent.agentId)}
-                            disabled={updateCanonMutation.isPending}
-                            data-testid={`button-save-canon-${groupAgent.agentId}`}
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-3">
+                          <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">Canon Lock</span>
+                          <Select 
+                            value={agentCanonMode[groupAgent.agentId] || ""}
+                            onValueChange={(value) => handleCanonModeChange(groupAgent.agentId, value || null)}
                           >
-                            {t('common:button.save')}
-                          </Button>
+                            <SelectTrigger className="flex-1 max-w-xs">
+                              <SelectValue placeholder="선택안함">
+                                {agentCanonMode[groupAgent.agentId] === 'biblical' ? '성경적' :
+                                 agentCanonMode[groupAgent.agentId] === 'teacher' ? '선생님' :
+                                 agentCanonMode[groupAgent.agentId] === 'customer_service' ? '서비스 상담사' :
+                                 agentCanonMode[groupAgent.agentId] === 'custom' ? '직접 작성' : '선택안함'}
+                              </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="">선택안함</SelectItem>
+                              <SelectItem value="biblical">성경적 (목사님용)</SelectItem>
+                              <SelectItem value="teacher">선생님</SelectItem>
+                              <SelectItem value="customer_service">서비스 상담사</SelectItem>
+                              <SelectItem value="custom">📝 직접 작성</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          {pendingCanonUpdates[groupAgent.agentId] && (
+                            <Button
+                              size="sm"
+                              onClick={() => saveCanonChange(groupAgent.agentId)}
+                              disabled={updateCanonMutation.isPending}
+                              data-testid={`button-save-canon-${groupAgent.agentId}`}
+                            >
+                              {t('common:button.save')}
+                            </Button>
+                          )}
+                        </div>
+                        
+                        {/* Custom Rule 입력 필드 (custom 선택 시에만 표시) */}
+                        {agentCanonMode[groupAgent.agentId] === 'custom' && (
+                          <div className="pl-24">
+                            <textarea
+                              className="w-full px-3 py-2 text-sm border rounded-md dark:bg-gray-800 dark:border-gray-700 dark:text-gray-100"
+                              rows={3}
+                              placeholder="이 에이전트가 반드시 지켜야 할 역할의 본질을 작성하세요.&#10;예: 모든 답변은 반드시 의학적 근거를 명시하고, 병원 방문을 권장해야 함."
+                              value={agentCanonCustomRule[groupAgent.agentId] || ""}
+                              onChange={(e) => handleCanonCustomRuleChange(groupAgent.agentId, e.target.value)}
+                              data-testid={`textarea-custom-rule-${groupAgent.agentId}`}
+                            />
+                          </div>
                         )}
                       </div>
                     </div>
