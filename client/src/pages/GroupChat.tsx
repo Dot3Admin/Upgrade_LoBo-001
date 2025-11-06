@@ -587,10 +587,14 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   }, []);
   
   // ⚡ placeholder 메모이제이션
-  const inputPlaceholder = useMemo(() => 
-    selectedAgents.length > 0 ? "" : "메시지를 입력하세요... (@로 에이전트 멘션)",
-    [selectedAgents.length]
-  );
+  const inputPlaceholder = useMemo(() => {
+    if (selectedAgents.length > 0) return "";
+    
+    const isAdmin = user?.role === 'master_admin' || user?.role === 'agent_admin' || user?.role === 'operation_admin';
+    return isAdmin 
+      ? "메시지를 입력하세요... (@로 에이전트 멘션, # 캐릭터 추천)"
+      : "메시지를 입력하세요... (@로 에이전트 멘션)";
+  }, [selectedAgents.length, user?.role]);
   const [isSendingDisabled, setIsSendingDisabled] = useState(false);
   const [isGroupChatBusy, setIsGroupChatBusy] = useState(false);
   const [typingBotInfo, setTypingBotInfo] = useState<{name: string, icon: string, backgroundColor: string} | null>(null);
