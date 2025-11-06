@@ -742,6 +742,7 @@ function correctHonorificInText(
  * @param relationshipMatrix 관계 매트릭스 (선택, @멘션 호칭 변환용)
  * @param speakerName 발화자 이름 (선택, 기본값은 characterName)
  * @param canonEnabled Canon Lock 활성화 여부 (agent_canon 테이블에서 조회, relationship와 독립적)
+ * @param strictMode Strict Mode 도메인 (biblical, teacher, customer_service, custom)
  * @returns 변환된 응답 (Canon Lock이 아니면 원본 반환)
  */
 export function transformResponseForCanonLock(
@@ -750,42 +751,44 @@ export function transformResponseForCanonLock(
   relationshipType?: string,
   relationshipMatrix?: RelationshipMatrix | null,
   speakerName?: string,
-  canonEnabled?: boolean
+  canonEnabled?: boolean,
+  strictMode?: string | null
 ): string {
   // canonEnabled가 명시적으로 전달되지 않았으면 relationshipType 체크 (하위 호환성)
   const isCanonEnabled = canonEnabled !== undefined ? canonEnabled : (relationshipType === 'canon_lock');
   
-  if (!isCanonEnabled) {
+  if (!isCanonEnabled || !strictMode) {
     // 🧹 Canon Lock이 아니어도 리듬태그는 제거
     return removeRhythmTags(response);
   }
 
-  // Step 1: 3인칭 → 1인칭 변환
-  let transformed = convertResponseToFirstPerson(response, characterName);
-  
-  // Step 2: 자기 존칭 제거 ("오셨노라" → "왔노라")
-  transformed = removeSelfHonorific(transformed);
-  
-  // Step 3: 논박형 → 보완 확장형 변환 ("하지만" → "형제의 말씀을 들으니...")
-  transformed = transformApostolicTone(transformed);
-  
-  // Step 4: @멘션 호칭 변환 ("@마태님" → "마태 형제여,")
-  if (relationshipMatrix && speakerName) {
-    transformed = convertMentionToApostolicForm(transformed, relationshipMatrix, speakerName);
+  let transformed = response;
+
+  // ⚠️ CRITICAL: 1인칭 변환은 biblical 모드에만 적용
+  if (strictMode === 'biblical') {
+    // Step 1: 3인칭 → 1인칭 변환
+    transformed = convertResponseToFirstPerson(response, characterName);
+    
+    // Step 2: 자기 존칭 제거 ("오셨노라" → "왔노라")
+    transformed = removeSelfHonorific(transformed);
+    
+    // Step 3: 논박형 → 보완 확장형 변환 ("하지만" → "형제의 말씀을 들으니...")
+    transformed = transformApostolicTone(transformed);
+    
+    // Step 4: @멘션 호칭 변환 ("@마태님" → "마태 형제여,")
+    if (relationshipMatrix && speakerName) {
+      transformed = convertMentionToApostolicForm(transformed, relationshipMatrix, speakerName);
+    }
+    
+    // Step 5: 일반 텍스트 내 잘못된 호칭 자동 보정 ("모세님" → "모세 형제여")
+    if (relationshipMatrix && speakerName) {
+      transformed = correctHonorificInText(transformed, relationshipMatrix, speakerName);
+    }
+    
+    console.log(`[🔒 Canon Lock] Biblical 모드 응답 변환 완료: ${characterName}`);
   }
   
-  // Step 5: 일반 텍스트 내 잘못된 호칭 자동 보정 ("모세님" → "모세 형제여")
-  if (relationshipMatrix && speakerName) {
-    transformed = correctHonorificInText(transformed, relationshipMatrix, speakerName);
-  }
-  
-  if (transformed !== response) {
-    console.log(`[🔒 Canon Lock] 응답 변환 완료: ${characterName}`);
-    console.log(`[🔒 변환 전] ${response.substring(0, 150)}...`);
-    console.log(`[🔒 변환 후] ${transformed.substring(0, 150)}...`);
-  }
-  
-  // Step 6: 리듬태그 제거 (회상), (강조) 등
+  // Step 6: 리듬태그 제거 (회상), (강조) 등 - 모든 모드에 적용
   transformed = removeRhythmTags(transformed);
   
   return transformed;

@@ -4701,14 +4701,16 @@ export async function setupDocumentFix(app: Express) {
                 
                 // Strict Mode 설정 조회 (agent_canon 테이블에서)
                 let firstCanonEnabled = false;
+                let firstStrictMode: string | null = null;
                 try {
                   const canonSettings = await storage.getAgentCanon(firstResponse.agentId);
                   firstCanonEnabled = canonSettings?.strictMode != null; // strictMode가 설정되어 있으면 활성화
+                  firstStrictMode = canonSettings?.strictMode || null;
                 } catch (error) {
                   // Strict Mode 설정이 없으면 기본값 false 사용
                 }
                 
-                console.log(`[🔒 변환 준비] ${firstResponse.agentName}: relationshipType=${relationshipType}, canonEnabled=${firstCanonEnabled}`);
+                console.log(`[🔒 변환 준비] ${firstResponse.agentName}: relationshipType=${relationshipType}, canonEnabled=${firstCanonEnabled}, strictMode=${firstStrictMode}`);
                 
                 const transformedContent = transformResponseForCanonLock(
                   firstResponse.content,
@@ -4716,7 +4718,8 @@ export async function setupDocumentFix(app: Express) {
                   relationshipType,
                   relationshipMatrix || [],
                   firstResponse.agentName,
-                  firstCanonEnabled
+                  firstCanonEnabled,
+                  firstStrictMode
                 );
                 
                 console.log(`[🔒 변환 결과] ${firstResponse.agentName}: 원본길이=${firstResponse.content.length}, 변환길이=${transformedContent.length}`);
@@ -4793,14 +4796,16 @@ export async function setupDocumentFix(app: Express) {
                       
                       // Strict Mode 설정 조회 (agent_canon 테이블에서)
                       let bgCanonEnabled = false;
+                      let bgStrictMode: string | null = null;
                       try {
                         const bgCanonSettings = await storage.getAgentCanon(response.agentId);
                         bgCanonEnabled = bgCanonSettings?.strictMode != null; // strictMode가 설정되어 있으면 활성화
+                        bgStrictMode = bgCanonSettings?.strictMode || null;
                       } catch (error) {
                         // Strict Mode 설정이 없으면 기본값 false 사용
                       }
                       
-                      console.log(`[🔒 백그라운드 변환 준비] ${response.agentName}: relationshipType=${bgRelationshipType}, canonEnabled=${bgCanonEnabled}`);
+                      console.log(`[🔒 백그라운드 변환 준비] ${response.agentName}: relationshipType=${bgRelationshipType}, canonEnabled=${bgCanonEnabled}, strictMode=${bgStrictMode}`);
                       
                       const transformedBgContent = transformResponseForCanonLock(
                         response.content,
@@ -4808,7 +4813,8 @@ export async function setupDocumentFix(app: Express) {
                         bgRelationshipType,
                         relationshipMatrix || [],
                         response.agentName,
-                        bgCanonEnabled
+                        bgCanonEnabled,
+                        bgStrictMode
                       );
                       
                       console.log(`[🔒 백그라운드 변환 결과] ${response.agentName}: 원본길이=${response.content.length}, 변환길이=${transformedBgContent.length}`);
