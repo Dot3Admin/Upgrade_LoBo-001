@@ -1592,9 +1592,20 @@ export type InsertTokenUsage = z.infer<typeof insertTokenUsageSchema>;
 // ========================================
 
 // 1. Canon Lock 테이블 - RAG 검색 범위 제한 도구
+// Strict Mode 도메인 옵션
+export const STRICT_MODE_DOMAINS = [
+  "biblical",     // 성경적 정확성 (Canon Lock)
+  "historical",   // 역사적 정확성
+  "scientific",   // 과학적 정확성
+  "legal",        // 법적 정확성
+  "academic",     // 학술적 정확성
+] as const;
+
+export type StrictModeDomain = typeof STRICT_MODE_DOMAINS[number];
+
 export const agentCanon = pgTable("agent_canon", {
   agentId: integer("agent_id").primaryKey().references(() => agents.id, { onDelete: 'cascade' }),
-  enabled: boolean("enabled").notNull().default(false),
+  strictMode: varchar("strict_mode", { length: 50 }), // null = 비활성화, 값 = 도메인 선택
   sources: text("sources").array().notNull().default(sql`ARRAY[]::text[]`), // Canon 범위 문서 ID 또는 태그
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

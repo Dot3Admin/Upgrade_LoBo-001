@@ -3200,7 +3200,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const humor = await storage.getAgentHumor(agentId);
-      res.json({ humor: humor || null });
+      res.json(humor || { enabled: false, styles: [] });
     } catch (error) {
       console.error("Error fetching humor settings:", error);
       res.status(500).json({ message: "Failed to fetch humor settings" });
@@ -4685,13 +4685,13 @@ export async function setupDocumentFix(app: Express) {
                 const relationshipType = firstAgentRelation?.relationshipType || 'companion';
                 const relationshipMatrix = await storage.getRelationshipMatrix(groupChatId);
                 
-                // Canon Lock 설정 조회 (agent_canon 테이블에서)
+                // Strict Mode 설정 조회 (agent_canon 테이블에서)
                 let firstCanonEnabled = false;
                 try {
                   const canonSettings = await storage.getAgentCanon(firstResponse.agentId);
-                  firstCanonEnabled = canonSettings?.enabled === true;
+                  firstCanonEnabled = canonSettings?.strictMode != null; // strictMode가 설정되어 있으면 활성화
                 } catch (error) {
-                  // Canon Lock 설정이 없으면 기본값 false 사용
+                  // Strict Mode 설정이 없으면 기본값 false 사용
                 }
                 
                 console.log(`[🔒 변환 준비] ${firstResponse.agentName}: relationshipType=${relationshipType}, canonEnabled=${firstCanonEnabled}`);
@@ -4777,13 +4777,13 @@ export async function setupDocumentFix(app: Express) {
                       const bgAgentRelation = groupChatAgents.find(gca => gca.agentId === response.agentId);
                       const bgRelationshipType = bgAgentRelation?.relationshipType || 'companion';
                       
-                      // Canon Lock 설정 조회 (agent_canon 테이블에서)
+                      // Strict Mode 설정 조회 (agent_canon 테이블에서)
                       let bgCanonEnabled = false;
                       try {
                         const bgCanonSettings = await storage.getAgentCanon(response.agentId);
-                        bgCanonEnabled = bgCanonSettings?.enabled === true;
+                        bgCanonEnabled = bgCanonSettings?.strictMode != null; // strictMode가 설정되어 있으면 활성화
                       } catch (error) {
-                        // Canon Lock 설정이 없으면 기본값 false 사용
+                        // Strict Mode 설정이 없으면 기본값 false 사용
                       }
                       
                       console.log(`[🔒 백그라운드 변환 준비] ${response.agentName}: relationshipType=${bgRelationshipType}, canonEnabled=${bgCanonEnabled}`);
