@@ -1591,21 +1591,21 @@ export type InsertTokenUsage = z.infer<typeof insertTokenUsageSchema>;
 // 🎯 토큰 절감을 위한 프롬프트 압축 엔진 테이블
 // ========================================
 
-// 1. Canon Lock 테이블 - RAG 검색 범위 제한 도구
-// Strict Mode 도메인 옵션
+// 1. Canon Lock 테이블 - 역할 본질 지키기 도구
+// Strict Mode 도메인 옵션 (템플릿 + 커스텀)
 export const STRICT_MODE_DOMAINS = [
-  "biblical",     // 성경적 정확성 (Canon Lock)
-  "historical",   // 역사적 정확성
-  "scientific",   // 과학적 정확성
-  "legal",        // 법적 정확성
-  "academic",     // 학술적 정확성
+  "biblical",           // 성경적 정확성 (목사님용)
+  "teacher",            // 교육자 (선생님용)
+  "customer_service",   // 서비스 상담사
+  "custom",             // 직접 작성
 ] as const;
 
 export type StrictModeDomain = typeof STRICT_MODE_DOMAINS[number];
 
 export const agentCanon = pgTable("agent_canon", {
   agentId: integer("agent_id").primaryKey().references(() => agents.id, { onDelete: 'cascade' }),
-  strictMode: varchar("strict_mode", { length: 50 }), // null = 비활성화, 값 = 도메인 선택
+  strictMode: varchar("strict_mode", { length: 50 }), // null = 비활성화, 값 = 도메인 선택 (biblical, teacher, customer_service, custom)
+  customRule: text("custom_rule"), // strictMode="custom"일 때 사용자가 직접 작성한 규칙
   sources: text("sources").array().notNull().default(sql`ARRAY[]::text[]`), // Canon 범위 문서 ID 또는 태그
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
