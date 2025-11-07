@@ -1287,6 +1287,7 @@ async function buildPersonaSystemPrompt(
   // 🎯 Canon-Style 분리 아키텍처: Canon/Tone Profile DB 조회
   let canonProfile: any = null;
   let toneProfile: any = null;
+  let canonLockSettings: any = null;
   
   if (agentId) {
     try {
@@ -1300,6 +1301,12 @@ async function buildPersonaSystemPrompt(
       if (agent?.toneProfileId) {
         toneProfile = await storage.getToneProfile(agent.toneProfileId);
         console.log(`[🗣️ Tone Profile] ${agentName}: Tone Profile 로드 완료 - ${toneProfile?.name}`);
+      }
+      
+      // 🔒 Canon Lock 설정 로드 (커스텀 규칙 포함)
+      canonLockSettings = await storage.getAgentCanon(agentId);
+      if (canonLockSettings) {
+        console.log(`[🔒 Canon Lock] ${agentName}: Canon Lock 설정 로드 완료 - strictMode: ${canonLockSettings.strictMode}, customRule: ${canonLockSettings.customRule ? '있음' : '없음'}`);
       }
     } catch (error) {
       console.error(`[❌ Profile Load] ${agentName}: Canon/Tone Profile 로드 실패`, error);
@@ -1379,6 +1386,20 @@ ${coreBeliefs.principles.map(p => `• ${p}`).join('\n')}
 
 **💭 당신만의 신조와 철학:**
 ${coreBeliefs.mantras.map(m => `• ${m}`).join('\n')}
+`;
+  }
+
+  // 🔒 Canon Lock 커스텀 규칙 주입 (최우선순위)
+  if (canonLockSettings?.enabled && canonLockSettings.strictMode === 'custom' && canonLockSettings.customRule) {
+    console.log(`[🔒 Canon Lock Custom] ${agentName}: 커스텀 규칙 프롬프트에 주입 중 - "${canonLockSettings.customRule.substring(0, 50)}..."`);
+    systemPrompt += `
+
+⚠️ **Canon Lock: 커스텀 규칙 (최우선 - 절대 타협 불가)**
+당신은 다음 역할의 본질을 완벽하게 구현해야 합니다:
+
+"${canonLockSettings.customRule}"
+
+위 역할 정의에 충실하게 대화하세요. 이것은 당신의 정체성이며, 다른 모든 지침보다 우선합니다.
 `;
   }
 
