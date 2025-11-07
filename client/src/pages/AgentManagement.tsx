@@ -842,15 +842,23 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ 
             agentId: editingAgent.id,
-            strictMode: editForm.strictMode,
+            strictMode: editForm.strictMode === "none" ? null : editForm.strictMode,  // "선택안함" → null 변환
             sources: editForm.canonSources // 기존 sources 보존
           })
         });
         if (!canonResponse.ok) {
-          console.error('Failed to update strict mode settings');
+          const errorData = await canonResponse.json();
+          console.error('Failed to update canon settings:', errorData);
+          toast({
+            title: "Canon Lock 저장 실패",
+            description: "Canon Lock 설정 저장 중 오류가 발생했습니다.",
+            variant: "destructive",
+          });
+          throw new Error('Canon update failed');
         }
       } catch (error) {
         console.error('Failed to update strict mode settings:', error);
+        throw error;  // 에러를 상위로 전파하여 모달이 닫히지 않도록 함
       }
 
       // 유머 설정 업데이트
@@ -861,10 +869,18 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
           body: JSON.stringify(humorSettings)
         });
         if (!humorResponse.ok) {
-          console.error('Failed to update humor settings');
+          const errorData = await humorResponse.json();
+          console.error('Failed to update humor settings:', errorData);
+          toast({
+            title: "유머 설정 저장 실패",
+            description: "유머 설정 저장 중 오류가 발생했습니다.",
+            variant: "destructive",
+          });
+          throw new Error('Humor update failed');
         }
       } catch (error) {
         console.error('Failed to update humor settings:', error);
+        throw error;  // 에러를 상위로 전파하여 모달이 닫히지 않도록 함
       }
 
       setShowEditModal(false);
