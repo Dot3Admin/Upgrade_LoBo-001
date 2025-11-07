@@ -1755,6 +1755,7 @@ export const ragMemoriesRelations = relations(ragMemories, ({ one }) => ({
 
 // Zod 스키마
 export const insertAgentCanonSchema = createInsertSchema(agentCanon).omit({ 
+  agentId: true,  // agentId는 URL 파라미터로 전달되므로 제외
   createdAt: true, 
   updatedAt: true 
 });
