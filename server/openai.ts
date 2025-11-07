@@ -2454,7 +2454,7 @@ export async function generateStreamingChatResponse(
   relationship?: string,
   languageLevel?: number | null,
   userProfile?: UserProfile,
-  humorLevel: number = 5,
+  agentHumor?: AgentHumor | null,
   reactionIntensity: number = 5,
   context: ContextType = 'general'
 ): Promise<ChatResponse> {
@@ -2521,7 +2521,8 @@ export async function generateStreamingChatResponse(
 
     // 🎯 디코딩 다양화: 에이전트별 맞춤형 생성 파라미터 - 스트리밍 모드
     const resolvedMaxTokens = truncatedDocs.length > 0 ? 1000 : 800;
-    const decodingProfile = generateDecodingProfile(agentName, chatbotType, humorLevel);
+    const effectiveHumorLevel = agentHumor?.enabled ? 5 : 0;
+    const decodingProfile = generateDecodingProfile(agentName, chatbotType, effectiveHumorLevel);
     const agentSeed = getAgentSeed(agentName);
 
     const stream = await callOpenAIWithRetry(() =>

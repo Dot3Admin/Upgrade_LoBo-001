@@ -877,11 +877,9 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     const complexityMaxTokens = getMaxTokens(complexity.level);
     console.log(`[🎯 단일 토큰] ${agent.name}: ${complexity.level} 레벨 → ${complexityMaxTokens} 토큰`);
     
-    // 🎚️ 유머 톤 컨트롤러 파라미터
-    const humorLevel = (agent as any).humorLevel ?? 5;
-    const reactionIntensity = (agent as any).reactionIntensity ?? 5;
-    const context = (agent as any).context ?? 'general';
-    console.log(`[DEBUG 유머 톤] ${agent.name}: humorLevel=${humorLevel}, reactionIntensity=${reactionIntensity}, context=${context}`);
+    // 🎚️ 유머 설정 가져오기
+    const agentHumor = await storage.getAgentHumor(agent.id);
+    console.log(`[DEBUG 유머 설정] ${agent.name}: enabled=${agentHumor?.enabled}, styles=${agentHumor?.styles?.join(',')}`);
     
     const chatResponse = await generateChatResponse(
       userMessage,
@@ -899,9 +897,9 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       languageLevel,
       complexityMaxTokens, // 🎯 복잡도별 맞춤 토큰
       undefined, // userProfile
-      humorLevel, // 🎚️ 유머 강도
-      reactionIntensity, // 🎚️ 리액션 강도
-      context // 🎚️ 사용 맥락
+      agentHumor, // 🎚️ 유머 설정 객체
+      5, // reactionIntensity (기본값)
+      'general' // context (기본값)
     );
 
     // 🎭 META 정보 추출
@@ -4648,6 +4646,10 @@ ${characterBriefs}
       const langCode = getLangCode(agentLanguage);
       const userLanguage = languageConstraint ? langCode : 'ko'; // 언어 제약이 있으면 에이전트 언어 코드, 없으면 기본 한국어
 
+      // 🎚️ 유머 설정 가져오기
+      const agentHumor = await storage.getAgentHumor(agent.id);
+      console.log(`[DEBUG 유머 설정 (멘션)] ${agent.name}: enabled=${agentHumor?.enabled}, styles=${agentHumor?.styles?.join(',')}`);
+
       // 🔥 문서 지원이 포함된 generateChatResponse 사용 (관계 전달)
       // 📚 RAG 컨텍스트가 이미 professionalPrompt에 포함되었으므로 빈 배열 전달
       const chatResponse = await generateChatResponse(
@@ -4666,9 +4668,9 @@ ${characterBriefs}
         languageLevel, // 🎯 그룹 채팅 언어 레벨 적용
         undefined, // maxTokens
         undefined, // userProfile
-        (agent as any).humorLevel ?? 5, // 🎚️ 유머 강도
-        (agent as any).reactionIntensity ?? 5, // 🎚️ 리액션 강도
-        (agent as any).context ?? 'general' // 🎚️ 사용 맥락
+        agentHumor, // 🎚️ 유머 설정 객체
+        5, // reactionIntensity (기본값)
+        'general' // context (기본값)
       );
 
       console.log(`[오케스트레이터] ${agent.name} RAG 기반 응답 생성 완료:`, {
