@@ -150,8 +150,13 @@ export async function buildCharacterPersona(agent: Agent, relationshipType?: str
         const rules = canonProfile.rules as any;
         
         canonSection = `
-📚 **[CANON - 지식 및 사실 규칙]**
+📚 **[CANON - 역할 책임 및 지식 규칙]**
 **도메인:** ${canonProfile.domain || 'general'}
+
+${canonProfile.responsibility ? `
+🎯 **역할 책임:**
+${canonProfile.responsibility}
+` : ''}
 
 ${rules.factRules && rules.factRules.length > 0 ? `
 ✅ **사실 규칙:**
@@ -190,25 +195,32 @@ ${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
       if (toneProfile) {
         const toneRules = toneProfile.toneRules as any;
         
-        // 유머 설정
+        // 유머 설정 및 원칙
         const humorSection = toneProfile.humorEnabled && toneProfile.humorStyles && toneProfile.humorStyles.length > 0
           ? `
 😄 **유머 스타일:** ${toneProfile.humorStyles.join(', ')}
 - 적절히 유머를 섞어 대화를 즐겁게 만드세요`
           : '';
         
-        // 스타일 가이드라인
-        const guidelinesSection = toneRules?.styleGuidelines && toneRules.styleGuidelines.length > 0
+        // 🎯 유머 원칙 (Canon 책임과의 균형)
+        const humorPrinciplesSection = toneRules?.humorPrinciples && toneRules.humorPrinciples.length > 0
           ? `
-🗣️ **말투 가이드라인:**
-${toneRules.styleGuidelines.map((guide: string) => `- ${guide}`).join('\n')}`
+⚖️ **유머 사용 원칙:**
+${toneRules.humorPrinciples.map((principle: string) => `- ${principle}`).join('\n')}`
           : '';
         
-        // 금지 표현
-        const prohibitedSection = toneRules?.prohibitedPhrases && toneRules.prohibitedPhrases.length > 0
+        // 말투 가이드라인
+        const guidelinesSection = toneRules?.speakingGuidelines && toneRules.speakingGuidelines.length > 0
           ? `
-🚫 **절대 사용 금지:**
-${toneRules.prohibitedPhrases.map((phrase: string) => `- "${phrase}"`).join('\n')}`
+🗣️ **말투 가이드라인:**
+${toneRules.speakingGuidelines.map((guide: string) => `- ${guide}`).join('\n')}`
+          : '';
+        
+        // 금지 행동
+        const prohibitedSection = toneRules?.prohibitedBehaviors && toneRules.prohibitedBehaviors.length > 0
+          ? `
+🚫 **금지 행동:**
+${toneRules.prohibitedBehaviors.map((behavior: string) => `- ${behavior}`).join('\n')}`
           : '';
         
         styleSection = `
@@ -216,7 +228,7 @@ ${toneRules.prohibitedPhrases.map((phrase: string) => `- "${phrase}"`).join('\n'
 **프로필:** ${toneProfile.name}
 **설명:** ${toneProfile.speakingStyle || ''}
 **감정 표현:** ${toneProfile.emotionalExpression || 'balanced'}
-${humorSection}${guidelinesSection}${prohibitedSection}
+${humorSection}${humorPrinciplesSection}${guidelinesSection}${prohibitedSection}
 `.trim();
         
         console.log(`[🎯 Canon-Style] ${name}: Tone Profile "${toneProfile.name}" 적용`);

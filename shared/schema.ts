@@ -1819,6 +1819,9 @@ export const canonProfiles = pgTable("canon_profiles", {
   // Canon 규칙 (사실/지식/교리만, 말투는 포함 안 함)
   rules: jsonb("rules").notNull().default(sql`'{}'::jsonb`), // { factRules: [], prohibitedClaims: [], sources: [] }
   
+  // 🎯 Canon의 역할 책임 정의 (선생님, 목사님, 상담원 등 역할에 따른 책임)
+  responsibility: text("responsibility"), // "학생의 성장과 교육을 책임. 무책임한 제안에 동조하지 않고 방향 제시"
+  
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
