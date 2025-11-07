@@ -2298,6 +2298,23 @@ export async function generateChatResponse(
     // 🎯 정상 답변 모드 계속 진행
     console.log(`[✅ 정상 답변 모드] ${agentName}: 지식 범위 내 질문, 일반 응답 생성 진행`);
 
+    // 🎚️ 유머 톤 컨트롤러로 프롬프트 생성 (맥락 인식형) - generateChatResponse용
+    const effectiveHumorLevel = agentHumor?.enabled ? 5 : 0;
+    console.log(`[DEBUG 유머] ${agentName}: enabled=${agentHumor?.enabled}, styles=${agentHumor?.styles?.join(',')}, effectiveLevel=${effectiveHumorLevel}, reactionIntensity=${reactionIntensity}, context=${context}`);
+    const humorConfig = buildHumorTonePrompt(
+      {
+        name: agentName,
+        persona: agentDescription,
+        humorLevel: effectiveHumorLevel,
+        reactionIntensity: reactionIntensity,
+        context: context,
+        language: responseLanguage,
+        styles: agentHumor?.styles ?? []
+      },
+      'production' // 🔥 경량 모드 사용 (100 토큰)
+    );
+    console.log(`[DEBUG 유머] ${agentName}: humorPrompt 길이=${humorConfig.systemPrompt.length}글자, adjustedHumor=${humorConfig.adjustedHumorLevel}`);
+
     // 🎯 페르소나 OS: 관계별 맞춤형 시스템 프롬프트 구성
     const systemPrompt = buildPersonaSystemPrompt(
       agentName,
