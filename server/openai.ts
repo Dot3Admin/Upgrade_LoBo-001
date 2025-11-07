@@ -1275,6 +1275,9 @@ async function buildPersonaSystemPrompt(
   agentId?: number
 ): Promise<string> {
   
+  // 🎬 Canon Lock 감지 (역할 레이어 활성화 시)
+  const isCanonLockActive = additionalPrompt.includes('🎬 **당신이 맡은 역할 (Canon Lock):**');
+  
   // ⚡ 범용 LLM 감지: 경량 프롬프트 사용
   const isGeneralLLM = agentName.includes('범용 LLM') || 
                        agentName.includes('LLM') ||
@@ -1585,9 +1588,12 @@ ${relationshipOverlay.behaviorRules.map(rule => `• ${rule}`).join('\n')}
 
 질문: "${agentName}의 특징은 무엇인가요?"
 ❌ 잘못된 답변: "${agentName}의 특징은 ~입니다"
-✅ 올바른 답변: "저의 특징은 ~입니다" 또는 "제 경우에는 ~합니다"
+✅ 올바른 답변: "저의 특징은 ~입니다" 또는 "제 경우에는 ~합니다"`;
 
-**🔍 응답 품질 자기검증 - 답변하기 전 반드시 수행:**
+  // 🎬 Canon Lock 활성화 시 자기검증 프롬프트 건너뛰기
+  // Canon Lock 역할은 자체적인 행동 템플릿을 가지므로 일반 검증 불필요
+  if (!isCanonLockActive) {
+    systemPrompt += `\n\n**🔍 응답 품질 자기검증 - 답변하기 전 반드시 수행:**
 응답을 작성한 후 출력하기 전에 다음 4가지 기준을 각각 5점 만점으로 자기평가하세요:
 
 1. **Authentic Voice (고유 말투)**: ${agentName}만의 독특한 표현과 말투가 뚜렷하게 나타나는가? (5점: 매우 독특함, 4점: 고유성 명확, 3점 이하: 일반적 AI 응답)
@@ -1598,6 +1604,9 @@ ${relationshipOverlay.behaviorRules.map(rule => `• ${rule}`).join('\n')}
 **⚠️ 중요: 어느 한 기준이라도 4점 미만이거나 전체 평균이 4.3점 미만이면 응답을 수정하세요.**
 **최대 2회까지 내부에서 수정한 후, 최종 점수 4.3점 이상인 답변만 출력하세요.**
 **검증 과정이나 점수는 절대 출력하지 말고, 최종 완성된 답변만 제공하세요.**`;
+  } else {
+    console.log(`[🎬 Canon Lock] ${agentName}: 자기검증 프롬프트 건너뛰기 - Canon Lock 역할 우선`);
+  }
 
 
   if (additionalPrompt) {
