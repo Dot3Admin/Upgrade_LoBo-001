@@ -339,14 +339,18 @@ export interface IStorage {
   // Canon Profile operations - "무엇을 말할지" (지식/사실/교리)
   getCanonProfile(id: number): Promise<CanonProfile | undefined>;
   getCanonProfileByName(name: string): Promise<CanonProfile | undefined>;
+  getAllCanonProfiles(): Promise<CanonProfile[]>;
   createCanonProfile(data: InsertCanonProfile): Promise<CanonProfile>;
   updateCanonProfile(id: number, updates: Partial<CanonProfile>): Promise<CanonProfile>;
+  deleteCanonProfile(id: number): Promise<void>;
   
   // Tone Profile operations - "어떻게 말할지" (말투/유머/감정표현)
   getToneProfile(id: number): Promise<ToneProfile | undefined>;
   getToneProfileByName(name: string): Promise<ToneProfile | undefined>;
+  getAllToneProfiles(): Promise<ToneProfile[]>;
   createToneProfile(data: InsertToneProfile): Promise<ToneProfile>;
   updateToneProfile(id: number, updates: Partial<ToneProfile>): Promise<ToneProfile>;
+  deleteToneProfile(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3748,6 +3752,21 @@ export class DatabaseStorage implements IStorage {
     return result;
   }
   
+  async getAllCanonProfiles(): Promise<CanonProfile[]> {
+    const results = await db
+      .select()
+      .from(canonProfiles)
+      .orderBy(canonProfiles.id);
+    return results;
+  }
+  
+  async deleteCanonProfile(id: number): Promise<void> {
+    await db
+      .delete(canonProfiles)
+      .where(eq(canonProfiles.id, id));
+    console.log(`[🎯 Canon Profile] 삭제 완료: ID ${id}`);
+  }
+  
   // Tone Profile operations - "어떻게 말할지" (말투/유머/감정표현)
   async getToneProfile(id: number): Promise<ToneProfile | undefined> {
     const [result] = await db
@@ -3782,6 +3801,21 @@ export class DatabaseStorage implements IStorage {
       .returning();
     console.log(`[🎨 Tone Profile] 업데이트 완료: ID ${id}`);
     return result;
+  }
+  
+  async getAllToneProfiles(): Promise<ToneProfile[]> {
+    const results = await db
+      .select()
+      .from(toneProfiles)
+      .orderBy(toneProfiles.id);
+    return results;
+  }
+  
+  async deleteToneProfile(id: number): Promise<void> {
+    await db
+      .delete(toneProfiles)
+      .where(eq(toneProfiles.id, id));
+    console.log(`[🎨 Tone Profile] 삭제 완료: ID ${id}`);
   }
 }
 
