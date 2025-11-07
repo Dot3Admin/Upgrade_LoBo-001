@@ -107,6 +107,9 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   const [characterLanguages, setCharacterLanguages] = useState<Record<number, LanguageOption>>({});
   const [characterDebateIntensities, setCharacterDebateIntensities] = useState<Record<number, number>>({});
   
+  // 추천 캐릭터 검색 상태
+  const [recommendedCharacterSearch, setRecommendedCharacterSearch] = useState("");
+  
   // 캐릭터 삭제 확인 다이얼로그 상태
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [characterToDelete, setCharacterToDelete] = useState<{ id: number; name: string } | null>(null);
@@ -1463,11 +1466,53 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                 </div>
               ) : savedCharactersData?.characters && savedCharactersData.characters.length > 0 ? (
                 <div>
+                  {/* 검색 필드 */}
+                  <div className="mb-4">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+                      <Input
+                        type="text"
+                        placeholder="캐릭터 이름, 설명, 주제로 검색..."
+                        value={recommendedCharacterSearch}
+                        onChange={(e) => setRecommendedCharacterSearch(e.target.value)}
+                        className="pl-10"
+                        data-testid="input-search-recommended-characters"
+                      />
+                    </div>
+                  </div>
+                  
                   <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                    {t('chat:agentManagement.recommendedTab.totalCount', { count: savedCharactersData.characters.length })}
+                    {(() => {
+                      const filtered = savedCharactersData.characters.filter((savedChar: any) => {
+                        if (!recommendedCharacterSearch) return true;
+                        const searchLower = recommendedCharacterSearch.toLowerCase();
+                        const character = savedChar.characterData;
+                        return (
+                          character.name?.toLowerCase().includes(searchLower) ||
+                          character.description?.toLowerCase().includes(searchLower) ||
+                          savedChar.topic?.toLowerCase().includes(searchLower) ||
+                          character.expertise?.toLowerCase().includes(searchLower)
+                        );
+                      });
+                      return recommendedCharacterSearch
+                        ? `검색 결과: ${filtered.length}개 / 전체: ${savedCharactersData.characters.length}개`
+                        : t('chat:agentManagement.recommendedTab.totalCount', { count: savedCharactersData.characters.length });
+                    })()}
                   </p>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {savedCharactersData.characters.map((savedChar: any, index: number) => {
+                    {savedCharactersData.characters
+                      .filter((savedChar: any) => {
+                        if (!recommendedCharacterSearch) return true;
+                        const searchLower = recommendedCharacterSearch.toLowerCase();
+                        const character = savedChar.characterData;
+                        return (
+                          character.name?.toLowerCase().includes(searchLower) ||
+                          character.description?.toLowerCase().includes(searchLower) ||
+                          savedChar.topic?.toLowerCase().includes(searchLower) ||
+                          character.expertise?.toLowerCase().includes(searchLower)
+                        );
+                      })
+                      .map((savedChar: any, index: number) => {
                       const character = savedChar.characterData;
                       const isExpanded = expandedCharacterIds.has(savedChar.id);
                       
