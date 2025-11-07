@@ -493,8 +493,8 @@ export async function generateTurnResponse(
   let canonEnabled = false;
   try {
     const canonSettings = await storage.getAgentCanon(context.currentAgent.id);
-    canonEnabled = canonSettings?.enabled === true;
-    console.log(`[🔒 턴 기반 Canon Lock] ${context.currentAgentName}: ${canonEnabled ? '활성화' : '비활성화'}`);
+    canonEnabled = canonSettings?.strictMode !== null && canonSettings?.strictMode !== undefined;
+    console.log(`[🔒 턴 기반 Canon Lock] ${context.currentAgentName}: ${canonEnabled ? '활성화' : '비활성화'} (strictMode: ${canonSettings?.strictMode || 'null'})`);
   } catch (error) {
     console.warn(`[🔒 턴 기반 Canon Lock] ${context.currentAgentName}: 설정 조회 실패, 기본값(false) 사용`);
   }
