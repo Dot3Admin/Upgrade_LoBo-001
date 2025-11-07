@@ -2333,15 +2333,22 @@ export async function generateChatResponse(
     if (chatbotResult.shouldReturn) {
       return chatbotResult.shouldReturn;
     }
+    
+    // 🎚️ 유머 프롬프트를 시스템 프롬프트 최상단에 통합 (최우선 순위)
+    const finalSystemPromptWithHumor = humorConfig.systemPrompt 
+      ? `${humorConfig.systemPrompt}\n\n${chatbotResult.finalPrompt}`
+      : chatbotResult.finalPrompt;
+    
     const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
-      { role: "system", content: chatbotResult.finalPrompt },
+      { role: "system", content: finalSystemPromptWithHumor },
       ...conversationHistory.slice(-10),
       { role: "user", content: userMessage },
     ];
 
     // 🔍 프롬프트 로깅 (디버깅용)
     console.log(`\n========== [${agentName}] FULL PROMPT ==========`);
-    console.log(`[SYSTEM PROMPT]:\n${chatbotResult.finalPrompt}`);
+    console.log(`[HUMOR PROMPT]: ${humorConfig.systemPrompt ? '✅ 포함됨' : '❌ 없음'}`);
+    console.log(`[SYSTEM PROMPT]:\n${finalSystemPromptWithHumor}`);
     console.log(`[USER MESSAGE]: ${userMessage}`);
     console.log(`==========================================\n`);
 
@@ -2508,15 +2515,22 @@ export async function generateStreamingChatResponse(
       onChunk(chatbotResult.shouldReturn.message);
       return chatbotResult.shouldReturn;
     }
+    
+    // 🎚️ 유머 프롬프트를 시스템 프롬프트 최상단에 통합 (최우선 순위)
+    const finalSystemPromptWithHumor = humorConfig.systemPrompt 
+      ? `${humorConfig.systemPrompt}\n\n${chatbotResult.finalPrompt}`
+      : chatbotResult.finalPrompt;
+    
     const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
-      { role: "system", content: chatbotResult.finalPrompt },
+      { role: "system", content: finalSystemPromptWithHumor },
       ...conversationHistory.slice(-10),
       { role: "user", content: userMessage },
     ];
 
     // 🔍 프롬프트 로깅 (디버깅용)
     console.log(`\n========== [${agentName}] FULL PROMPT ==========`);
-    console.log(`[SYSTEM PROMPT]:\n${chatbotResult.finalPrompt}`);
+    console.log(`[HUMOR PROMPT]: ${humorConfig.systemPrompt ? '✅ 포함됨' : '❌ 없음'}`);
+    console.log(`[SYSTEM PROMPT]:\n${finalSystemPromptWithHumor}`);
     console.log(`[USER MESSAGE]: ${userMessage}`);
     console.log(`==========================================\n`);
 
