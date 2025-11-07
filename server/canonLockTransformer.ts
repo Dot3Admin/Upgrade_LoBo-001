@@ -486,6 +486,28 @@ export function transformPromptForCanonLock(
     return prompt;
   }
 
+  // Canon Lock 규칙 먼저 추가 (최우선 적용)
+  let canonRule = '';
+  if (strictMode === 'custom' && customRule) {
+    canonRule = `
+🚨 **[CANON LOCK - 최우선 규칙]** 🚨
+아래의 모든 지침보다 이 규칙이 **절대 우선**합니다.
+
+**캐릭터 핵심 정체성:**
+${customRule}
+
+⚠️ **필수 적용:**
+- 위 정체성을 **모든 답변에 일관되게 반영**하세요
+- 아래의 다른 스타일 가이드는 이 정체성과 **충돌하지 않는 범위 내에서만** 참고하세요
+- 이 정체성과 충돌하는 지침은 **무시**하세요
+
+==========================================
+`;
+    console.log(`[🔒 Canon Lock Custom] ${characterName}: 커스텀 규칙을 프롬프트 최상단에 주입 - "${customRule.substring(0, 50)}..."`);
+  } else if (CANON_LOCK_TEMPLATES[strictMode]) {
+    canonRule = `${CANON_LOCK_TEMPLATES[strictMode]}\n\n`;
+  }
+  
   // 1인칭 변환 (성경적 모드에만 적용)
   let transformed = prompt;
   if (strictMode === 'biblical') {
@@ -495,16 +517,9 @@ export function transformPromptForCanonLock(
     console.log(`[🔒 변환 후] ${transformed.substring(0, 100)}...`);
   }
   
-  // Canon Lock 규칙 추가
-  let canonRule = '';
-  if (strictMode === 'custom' && customRule) {
-    canonRule = `\n\n⚠️ Canon Lock: 커스텀 규칙\n${customRule}`;
-  } else if (CANON_LOCK_TEMPLATES[strictMode]) {
-    canonRule = `\n\n${CANON_LOCK_TEMPLATES[strictMode]}`;
-  }
-  
-  transformed += canonRule;
-  console.log(`[🔒 Canon Lock] ${strictMode} 모드 규칙 추가 완료`);
+  // 커스텀 규칙을 프롬프트 맨 앞에 배치
+  transformed = canonRule + transformed;
+  console.log(`[🔒 Canon Lock] ${strictMode} 모드 규칙 추가 완료 (위치: 프롬프트 최상단)`);
   
   return transformed;
 }
