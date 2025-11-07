@@ -1390,7 +1390,7 @@ ${coreBeliefs.mantras.map(m => `• ${m}`).join('\n')}
   }
 
   // 🔒 Canon Lock 커스텀 규칙 주입 (최우선순위)
-  if (canonLockSettings?.enabled && canonLockSettings.strictMode === 'custom' && canonLockSettings.customRule) {
+  if (canonLockSettings?.strictMode === 'custom' && canonLockSettings.customRule) {
     console.log(`[🔒 Canon Lock Custom] ${agentName}: 커스텀 규칙 프롬프트에 주입 중 - "${canonLockSettings.customRule.substring(0, 50)}..."`);
     systemPrompt += `
 
