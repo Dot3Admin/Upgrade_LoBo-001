@@ -1156,7 +1156,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "You are not authorized to manage this agent" });
       }
 
-      const { nickname, speechStyle, knowledgeArea, personality, additionalPrompt, extraPrompt } = req.body;
+      const { nickname, speechStyle, knowledgeArea, personality, additionalPrompt, extraPrompt, canonProfileId, toneProfileId } = req.body;
 
       // Update agent with complete persona data
       const updatedAgent = await storage.updateAgent(agentId, {
@@ -1165,13 +1165,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
         speechStyle,
         personality,
         additionalPrompt,
-        extraPrompt
+        extraPrompt,
+        canonProfileId: canonProfileId !== undefined ? (canonProfileId === null ? null : parseInt(canonProfileId)) : undefined,
+        toneProfileId: toneProfileId !== undefined ? (toneProfileId === null ? null : parseInt(toneProfileId)) : undefined
       });
 
       res.json(updatedAgent);
     } catch (error) {
       console.error("Error updating agent persona:", error);
       res.status(500).json({ message: "Failed to update agent persona" });
+    }
+  });
+
+  // Canon/Tone Profile 목록 조회 API
+  app.get('/api/canon-profiles', isAuthenticated, async (req, res) => {
+    try {
+      const profiles = await storage.getAllCanonProfiles();
+      res.json(profiles);
+    } catch (error) {
+      console.error("Error fetching canon profiles:", error);
+      res.status(500).json({ message: "Failed to fetch canon profiles" });
+    }
+  });
+
+  app.get('/api/tone-profiles', isAuthenticated, async (req, res) => {
+    try {
+      const profiles = await storage.getAllToneProfiles();
+      res.json(profiles);
+    } catch (error) {
+      console.error("Error fetching tone profiles:", error);
+      res.status(500).json({ message: "Failed to fetch tone profiles" });
     }
   });
 

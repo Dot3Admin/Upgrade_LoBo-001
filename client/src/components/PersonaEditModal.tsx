@@ -29,6 +29,8 @@ interface PersonaData {
   personality: string;
   additionalPrompt: string;
   extraPrompt: string;
+  canonProfileId: number | null;
+  toneProfileId: number | null;
 }
 
 interface CanonSettings {
@@ -54,7 +56,9 @@ export default function PersonaEditModal({ agent, isOpen, onClose, onSuccess, on
     knowledgeArea: agent.description || "",
     personality: agent.personality || "친절하고 전문적인 성격으로 정확한 정보를 제공",
     additionalPrompt: agent.additionalPrompt || "",
-    extraPrompt: agent.extraPrompt || ""
+    extraPrompt: agent.extraPrompt || "",
+    canonProfileId: (agent as any).canonProfileId || null,
+    toneProfileId: (agent as any).toneProfileId || null
   });
   
   const [personaData, setPersonaData] = useState<PersonaData>({
@@ -63,7 +67,9 @@ export default function PersonaEditModal({ agent, isOpen, onClose, onSuccess, on
     knowledgeArea: agent.description || "",
     personality: agent.personality || "친절하고 전문적인 성격으로 정확한 정보를 제공",
     additionalPrompt: agent.additionalPrompt || "",
-    extraPrompt: agent.extraPrompt || ""
+    extraPrompt: agent.extraPrompt || "",
+    canonProfileId: (agent as any).canonProfileId || null,
+    toneProfileId: (agent as any).toneProfileId || null
   });
 
   // Canon Lock 설정
@@ -116,6 +122,17 @@ export default function PersonaEditModal({ agent, isOpen, onClose, onSuccess, on
     enabled: isOpen
   });
 
+  // Canon/Tone Profile 목록 조회
+  const { data: canonProfiles } = useQuery<any[]>({
+    queryKey: ["/api/canon-profiles"],
+    enabled: isOpen
+  });
+
+  const { data: toneProfiles } = useQuery<any[]>({
+    queryKey: ["/api/tone-profiles"],
+    enabled: isOpen
+  });
+
   // Update form data when agent changes
   useEffect(() => {
     const newData = {
@@ -124,7 +141,9 @@ export default function PersonaEditModal({ agent, isOpen, onClose, onSuccess, on
       knowledgeArea: agent.description || "",
       personality: agent.personality || "친절하고 전문적인 성격으로 정확한 정보를 제공",
       additionalPrompt: agent.additionalPrompt || "",
-      extraPrompt: agent.extraPrompt || ""
+      extraPrompt: agent.extraPrompt || "",
+      canonProfileId: (agent as any).canonProfileId || null,
+      toneProfileId: (agent as any).toneProfileId || null
     };
     
     setOriginalData(newData);
@@ -347,6 +366,62 @@ export default function PersonaEditModal({ agent, isOpen, onClose, onSuccess, on
               className="korean-text resize-none"
               rows={3}
             />
+          </div>
+
+          {/* Canon Profile 선택 */}
+          <div className="space-y-2">
+            <Label htmlFor="canonProfile" className="korean-text">
+              Canon Profile (역할 및 책임 - 무엇을 말할지)
+            </Label>
+            <Select
+              value={personaData.canonProfileId?.toString() || "none"}
+              onValueChange={(value) => {
+                setPersonaData(prev => ({
+                  ...prev,
+                  canonProfileId: value === "none" ? null : parseInt(value)
+                }));
+              }}
+            >
+              <SelectTrigger className="korean-text" data-testid="select-canon-profile">
+                <SelectValue placeholder="Canon Profile 선택" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">기본 설정 (Profile 미사용)</SelectItem>
+                {canonProfiles?.map((profile) => (
+                  <SelectItem key={profile.id} value={profile.id.toString()}>
+                    {profile.name} - {profile.description || profile.domain}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Tone Profile 선택 */}
+          <div className="space-y-2">
+            <Label htmlFor="toneProfile" className="korean-text">
+              Tone Profile (말투 및 스타일 - 어떻게 말할지)
+            </Label>
+            <Select
+              value={personaData.toneProfileId?.toString() || "none"}
+              onValueChange={(value) => {
+                setPersonaData(prev => ({
+                  ...prev,
+                  toneProfileId: value === "none" ? null : parseInt(value)
+                }));
+              }}
+            >
+              <SelectTrigger className="korean-text" data-testid="select-tone-profile">
+                <SelectValue placeholder="Tone Profile 선택" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">기본 설정 (Profile 미사용)</SelectItem>
+                {toneProfiles?.map((profile) => (
+                  <SelectItem key={profile.id} value={profile.id.toString()}>
+                    {profile.name} - {profile.description || `강도: ${profile.intensity}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Personality */}
