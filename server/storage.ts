@@ -31,6 +31,8 @@ import {
   ragEntities,
   ragEdges,
   ragMemories,
+  canonProfiles,
+  toneProfiles,
   type User,
   type UpsertUser,
   type Agent,
@@ -86,6 +88,10 @@ import {
   type InsertRagEdge,
   type RagMemory,
   type InsertRagMemory,
+  type CanonProfile,
+  type InsertCanonProfile,
+  type ToneProfile,
+  type InsertToneProfile,
   insertGroupChatSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
@@ -325,6 +331,22 @@ export interface IStorage {
   updateRagMemory(id: number, updates: Partial<RagMemory>): Promise<RagMemory>;
   deleteRagMemory(id: number): Promise<void>;
   deleteExpiredRagMemories(): Promise<number>;
+  
+  // ========================================
+  // 🎯 Canon-Style 분리 아키텍처 Operations
+  // ========================================
+  
+  // Canon Profile operations - "무엇을 말할지" (지식/사실/교리)
+  getCanonProfile(id: number): Promise<CanonProfile | undefined>;
+  getCanonProfileByName(name: string): Promise<CanonProfile | undefined>;
+  createCanonProfile(data: InsertCanonProfile): Promise<CanonProfile>;
+  updateCanonProfile(id: number, updates: Partial<CanonProfile>): Promise<CanonProfile>;
+  
+  // Tone Profile operations - "어떻게 말할지" (말투/유머/감정표현)
+  getToneProfile(id: number): Promise<ToneProfile | undefined>;
+  getToneProfileByName(name: string): Promise<ToneProfile | undefined>;
+  createToneProfile(data: InsertToneProfile): Promise<ToneProfile>;
+  updateToneProfile(id: number, updates: Partial<ToneProfile>): Promise<ToneProfile>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -3684,6 +3706,82 @@ export class DatabaseStorage implements IStorage {
         sql`${ragMemories.expiresAt} < NOW()`
       ));
     return result.rowCount || 0;
+  }
+  
+  // ========================================
+  // 🎯 Canon-Style 분리 아키텍처 Operations
+  // ========================================
+  
+  // Canon Profile operations - "무엇을 말할지" (지식/사실/교리)
+  async getCanonProfile(id: number): Promise<CanonProfile | undefined> {
+    const [result] = await db
+      .select()
+      .from(canonProfiles)
+      .where(eq(canonProfiles.id, id));
+    return result;
+  }
+  
+  async getCanonProfileByName(name: string): Promise<CanonProfile | undefined> {
+    const [result] = await db
+      .select()
+      .from(canonProfiles)
+      .where(eq(canonProfiles.name, name));
+    return result;
+  }
+  
+  async createCanonProfile(data: InsertCanonProfile): Promise<CanonProfile> {
+    const [result] = await db
+      .insert(canonProfiles)
+      .values(data)
+      .returning();
+    console.log(`[🎯 Canon Profile] 생성 완료: ${data.name}`);
+    return result;
+  }
+  
+  async updateCanonProfile(id: number, updates: Partial<CanonProfile>): Promise<CanonProfile> {
+    const [result] = await db
+      .update(canonProfiles)
+      .set({ ...updates, updatedAt: sql`NOW()` })
+      .where(eq(canonProfiles.id, id))
+      .returning();
+    console.log(`[🎯 Canon Profile] 업데이트 완료: ID ${id}`);
+    return result;
+  }
+  
+  // Tone Profile operations - "어떻게 말할지" (말투/유머/감정표현)
+  async getToneProfile(id: number): Promise<ToneProfile | undefined> {
+    const [result] = await db
+      .select()
+      .from(toneProfiles)
+      .where(eq(toneProfiles.id, id));
+    return result;
+  }
+  
+  async getToneProfileByName(name: string): Promise<ToneProfile | undefined> {
+    const [result] = await db
+      .select()
+      .from(toneProfiles)
+      .where(eq(toneProfiles.name, name));
+    return result;
+  }
+  
+  async createToneProfile(data: InsertToneProfile): Promise<ToneProfile> {
+    const [result] = await db
+      .insert(toneProfiles)
+      .values(data)
+      .returning();
+    console.log(`[🎨 Tone Profile] 생성 완료: ${data.name}`);
+    return result;
+  }
+  
+  async updateToneProfile(id: number, updates: Partial<ToneProfile>): Promise<ToneProfile> {
+    const [result] = await db
+      .update(toneProfiles)
+      .set({ ...updates, updatedAt: sql`NOW()` })
+      .where(eq(toneProfiles.id, id))
+      .returning();
+    console.log(`[🎨 Tone Profile] 업데이트 완료: ID ${id}`);
+    return result;
   }
 }
 
