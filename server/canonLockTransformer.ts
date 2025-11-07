@@ -608,33 +608,23 @@ ${expandedRule}
     console.log(`[🔒 변환 후] ${transformed.substring(0, 100)}...`);
   }
   
-  // 🎬 Canon Lock을 역할 레이어로 추가 (기존 페르소나/유머 유지)
-  // 배우가 자신의 성격을 유지하면서 역할을 연기하는 것처럼
-  if (strictMode === 'custom' && customRule) {
-    // 커스텀 규칙을 역할 섹션으로 추가
-    const roleLayer = `
-
-🎬 **당신이 맡은 역할 (Canon Lock):**
+  // 🎬 Canon Lock: 모든 모드에서 하드코딩 제거
+  if (strictMode && canonRule) {
+    // Canon Lock 전용 프롬프트 (기존 내용 무시)
+    transformed = `🎬 **당신이 맡은 역할 (Canon Lock):**
 
 ${canonRule}
 
-**중요:** 위의 역할을 연기하되, 당신의 고유한 성격, 말투, 유머 감각은 그대로 유지하세요.
-당신은 "${characterName}"이라는 사람이 "${customRule}" 역할을 맡은 것입니다.
-`;
-    transformed = transformed + roleLayer;
-    console.log(`[🎬 Canon Lock Role Layer] ${characterName}: "${customRule}" 역할 레이어 추가 (기존 페르소나 유지)`);
-  } else if (canonRule) {
-    // 기본 Canon Lock: 역할 레이어로 추가
-    const roleLayer = `
-
-🎬 **당신이 맡은 역할 (Canon Lock):**
-
-${canonRule}
-
-**중요:** 위의 역할을 연기하되, 당신의 고유한 성격, 말투, 유머 감각은 그대로 유지하세요.
-`;
-    transformed = transformed + roleLayer;
-    console.log(`[🎬 Canon Lock Role Layer] ${characterName}: ${strictMode} 역할 레이어 추가 (기존 페르소나 유지)`);
+**중요 지침:**
+- 위의 역할 정의에만 충실하게 행동하세요
+- 역할에서 정의된 말투, 행동 패턴, 태도를 정확히 따르세요
+- 일반적인 친절함이나 예의는 역할 정의에 명시된 경우에만 사용하세요`;
+    
+    if (strictMode === 'custom' && customRule) {
+      console.log(`[🎬 Canon Lock Override] ${characterName}: 커스텀 규칙 "${customRule}" 완전 적용 (모든 하드코딩 제거)`);
+    } else {
+      console.log(`[🎬 Canon Lock Override] ${characterName}: ${strictMode} 모드 완전 적용 (모든 하드코딩 제거)`);
+    }
   }
   
   return transformed;
