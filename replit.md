@@ -34,7 +34,7 @@ Performance optimization priority: Fast startup and responsive UI.
     -   **Multi-Turn Conversation System**: Sequential orchestration with duplicate response prevention, fingerprint-based cache, and fallback mechanisms.
     -   **User Profile System**: Comprehensive profile management for personalized, culturally-aware AI interactions.
     -   **Advanced Character Orchestration**: Includes interaction probabilities, mandatory cross-character mentions, writing style libraries, strong opposition system, and a two-stage anchor system for dynamic multi-agent debates.
-    -   **Canon Lock Mode**: Ensures theologically strict responses rooted in biblical canon through a flexible hybrid system with role-specific templates and custom rules.
+    -   **Canon Lock Mode**: Ensures theologically strict responses rooted in biblical canon through a flexible hybrid system with role-specific templates and custom rules. Custom rules use a **passthrough strategy** where role names (e.g., "약장사 같은 학원 선생") are stored verbatim and injected directly into AI prompts, preserving nuanced modifiers without essence extraction.
     -   **AI Character Recommendation**: Multi-language recommendations with diversity based on Era/Reality × Perspective/Stance × Role/Position, including "Ordinary Person Characters" across a 4-level maturity system.
     -   **Descriptive Persona Architecture**: Preserves character authenticity using a priority hierarchy (character_thinking > tone_relationship > tone_intensity), prohibited phrases, and tone audit logging.
     -   **Dynamic Dialogue Template v3**: Advanced conversational rhythm and emotional connectivity system for multi-character debates.
