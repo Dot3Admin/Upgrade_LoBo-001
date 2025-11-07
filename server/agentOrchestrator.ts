@@ -758,6 +758,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       canonSettings = await storage.getAgentCanon(agent.id);
       canonEnabled = canonSettings?.strictMode !== null && canonSettings?.strictMode !== undefined;
       console.log(`[🔒 Canon Lock] ${agent.name}: ${canonEnabled ? '활성화' : '비활성화'} (strictMode: ${canonSettings?.strictMode || 'null'}, customRule: ${canonSettings?.customRule ? '있음' : '없음'})`);
+      console.log(`[🔒 Canon Lock DEBUG] canonSettings:`, JSON.stringify(canonSettings, null, 2));
     } catch (error) {
       console.warn(`[🔒 Canon Lock] ${agent.name}: 설정 조회 실패, 기본값(false) 사용`, error);
     }
