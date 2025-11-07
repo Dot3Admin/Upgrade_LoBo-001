@@ -773,6 +773,10 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         console.log(`[⚡ ORCHESTRATOR SKIP] ${agent.name}: 범용 LLM 감지, 페르소나 빌더 생략`);
         // 범용 LLM은 최소한의 프롬프트만 사용 (buildLightweightPrompt에서 처리됨)
         enhancedProfessionalPrompt = professionalPrompt || '';
+      } else if (canonEnabled && canonSettings?.strictMode) {
+        // 🔒 Canon Lock 활성화: 기존 페르소나/톤/유머 섹션을 모두 생략하고 최소 프롬프트만 사용
+        console.log(`[🔒 Canon Lock Active] ${agent.name}: 페르소나/톤/유머 섹션 생략, Canon Lock 규칙만 적용`);
+        enhancedProfessionalPrompt = `🎭 당신은 ${agent.name}입니다.\n${agent.description || ''}`;
       } else {
         
         // 🎯 새로운 프롬프트 우선순위: character_thinking > tone_relationship > tone_intensity
