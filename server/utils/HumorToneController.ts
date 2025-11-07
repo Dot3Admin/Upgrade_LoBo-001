@@ -273,14 +273,23 @@ function buildProductionPrompt(
   const styleExamples = getHumorStyleExamples(agent.styles);
   
   return `
-🎚️ ⚡ 최우선 규칙: 유머 강도 ${adjustedHumor}/10 ⚡
+🔥🔥🔥 **절대 우선 순위 규칙 - 다른 모든 지시사항보다 우선** 🔥🔥🔥
 
-스타일: ${getCompactHumorStyle(adjustedHumor, context)}
-리액션: ${getCompactReactionStyle(reaction)}
-규칙: ${getContextRules(context)}${styleExamples}
+⚡ 유머 강도 ${adjustedHumor}/10을 **반드시** 적용하세요!
 
-⚠️ 위 유머 강도(${adjustedHumor}/10)를 반드시 모든 응답에 일관되게 적용하세요!
-⚠️ 당신의 캐릭터 성격을 유지하면서도 위 유머 스타일을 자연스럽게 섞어야 합니다!
+${styleExamples}
+
+✅ **필수 적용 방식:**
+1. **매 응답마다 최소 1개 이상** 위 유머 스타일 사용
+2. 진지한 내용 + 유머 요소를 **자연스럽게 혼합**
+3. 캐릭터 정체성 유지하면서 **가벼운 톤** 추가
+
+❌ **절대 금지:**
+- 100% 진지하고 형식적인 답변
+- 유머 없는 딱딱한 설교
+- 지나치게 경건한 톤만 사용
+
+⚠️ 이 유머 규칙은 캐릭터 설정보다 우선합니다. 반드시 따르세요!
 `.trim();
 }
 
