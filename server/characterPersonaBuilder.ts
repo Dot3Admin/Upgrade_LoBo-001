@@ -158,6 +158,11 @@ ${canonProfile.responsibility ? `
 ${canonProfile.responsibility}
 ` : ''}
 
+${rules.requiredElements && rules.requiredElements.length > 0 ? `
+⭐ **필수 포함 요소 (반드시 지켜야 함):**
+${rules.requiredElements.map((elem: string) => `- ${elem}`).join('\n')}
+` : ''}
+
 ${rules.factRules && rules.factRules.length > 0 ? `
 ✅ **사실 규칙:**
 ${rules.factRules.map((rule: string) => `- ${rule}`).join('\n')}
