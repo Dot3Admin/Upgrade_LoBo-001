@@ -1317,8 +1317,7 @@ function buildPersonaSystemPrompt(
     console.log(`[DEBUG 언어레벨] ${agentName}: 프롬프트를 맨 앞에 배치 - ${languageLevelPrompt.substring(0, 100)}...`);
   }
   
-  // 유머 강도를 언어 레벨 바로 다음에 배치 (강조)
-  systemPrompt += humorConfig.systemPrompt;
+  // ⚠️ 유머 프롬프트는 generateChatResponse/generateStreamingChatResponse에서 최상단에 통합됨 (중복 방지)
   
   systemPrompt += `\n\n🎭 당신은 ${agentName}입니다.
 ${agentDescription}
