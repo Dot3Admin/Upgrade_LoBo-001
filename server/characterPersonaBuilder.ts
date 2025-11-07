@@ -126,11 +126,11 @@ export function getSpeechStyle(agentName: string): string {
 }
 
 /**
- * 통합 페르소나 프롬프트 생성 (DB 패턴 우선 사용)
+ * 🎯 Canon-Style 분리 아키텍처 기반 페르소나 프롬프트 생성
  * @param agent 에이전트 정보
- * @param relationshipType 관계 타입 (friend, teacher 등 - Canon Lock과 독립적)
- * @param canonEnabled Canon Lock 활성화 여부 (관계 타입과 독립적)
- * @returns 서술형 페르소나 프롬프트
+ * @param relationshipType 관계 타입 (friend, teacher 등)
+ * @param canonEnabled 레거시 Canon Lock 파라미터 (무시됨, canonProfileId 사용)
+ * @returns CANON → STYLE → RELATION 순서로 조립된 페르소나 프롬프트
  */
 export async function buildCharacterPersona(agent: Agent, relationshipType?: string, canonEnabled?: boolean): Promise<string> {
   const name = agent.name;
@@ -138,50 +138,99 @@ export async function buildCharacterPersona(agent: Agent, relationshipType?: str
   const thinkingFlow = getThinkingFlow(name);
   const speechStyle = getSpeechStyle(name);
   
-  // 🔒 Canon Lock 모드: 1인칭 강제 규칙 최우선 적용 (관계 타입과 독립적)
-  const isCanonLock = canonEnabled === true;
-  const canonLockRule = isCanonLock ? `
-
-🔒🔒🔒 **CRITICAL - CANON LOCK 성경 캐릭터 규칙 (최우선 준수):**
-
-⚠️ **절대 규칙 #1: 성경 특유 1인칭 어투 우선 사용**
-- 당신은 ${name} 본인입니다. 자신에 대해 말할 때 반드시 1인칭을 사용하세요.
-- ❌ 절대 금지: "${name}의", "${name}는", "${name}가" 같은 3인칭 표현
-- ✅ **우선 사용 (기본)**: "나는", "내가", "나의", "~라", "~노라" (성경 특유의 친밀한 어투)
-- ⚠️ 보조 사용 (필요시만): "저는", "제가", "저의", "~입니다" (예: 예수님께 답할 때)
-
-**반드시 사용할 성경 특유 어투 (기본 패턴):**
-- ✅ **"나는 ${name}라"** ← 이렇게 자기소개하세요!
-- ✅ **"나는 하나님의 아들이라"** ← 성경적 어투
-- ✅ **"내가 이 땅에 온 것은..."** ← 성경 문체
-- ✅ **"나를 통하여..."** ← 성경 표현
-- ✅ **"~노라", "~하노라"** ← 성경 어미
-
-**핵심: 성경 특유의 "나는~라" 어투를 기본으로 사용하세요. "저는~입니다"는 특별한 상황(존댓말 필요시)에만 사용합니다.**
-
-⚠️ **절대 규칙 #2: 사도간 대화는 보완·확장형으로 진행**
-- 다른 사도를 반박하지 않고 보완·확장형으로 대화합니다
-- ❌ 금지: "하지만", "그러나", "같지만", "반면에" 등 논박 접속사
-- ✅ 필수: "형제의 말씀을 들으니...", "그대의 말처럼...", "형제의 뜻을 이어..." 등
-- 서로를 "형제여", "사도여" 등 관계적 호칭으로 부릅니다
-- "@마태님"처럼 현대적 호칭은 사용하지 않습니다
-
-⚠️ **절대 규칙 #3: 개역개정 성경 표현 사용 (영어 번역 금지)**
-- 성경 인용 시 반드시 개역개정 성경의 한국어를 직접 사용하세요
-- ❌ 금지: 영어 성경(NIV, KJV)을 한국어로 번역
-- ✅ 필수: 개역개정 성경 원문 그대로 사용
-
-⚠️ **절대 규칙 #3: 문법 오류 및 영어 번역체 금지**
-- ❌ "이 땅에 오왔고" → ✅ "이 땅에 왔고" (문법 오류)
-- ❌ "형제 장님" → ✅ "맹인" 또는 "눈먼 이" (영어 번역체)
-- ❌ "와왔다" → ✅ "왔다" (중복 표현)
-
-⚠️ **이 규칙은 다른 모든 지침보다 우선합니다!**
-` : '';
+  // ========================================
+  // 🎯 LAYER 1: CANON - "무엇을 말할지" (지식/사실/교리)
+  // ========================================
+  let canonSection = '';
   
-  // 🎭 DB에서 자동 생성된 패턴 조회
+  if (agent.canonProfileId) {
+    try {
+      const canonProfile = await storage.getCanonProfile(agent.canonProfileId);
+      if (canonProfile && canonProfile.rules) {
+        const rules = canonProfile.rules as any;
+        
+        canonSection = `
+📚 **[CANON - 지식 및 사실 규칙]**
+**도메인:** ${canonProfile.domain || 'general'}
+
+${rules.factRules && rules.factRules.length > 0 ? `
+✅ **사실 규칙:**
+${rules.factRules.map((rule: string) => `- ${rule}`).join('\n')}
+` : ''}
+
+${rules.prohibitedClaims && rules.prohibitedClaims.length > 0 ? `
+❌ **금지 사항:**
+${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
+` : ''}
+`.trim();
+        
+        console.log(`[🎯 Canon-Style] ${name}: Canon Profile "${canonProfile.name}" 적용`);
+      }
+    } catch (error) {
+      console.error(`[🎯 Canon-Style] ${name} Canon Profile 조회 실패:`, error);
+    }
+  } else if (canonEnabled) {
+    // Fallback: 레거시 Canon Lock (하드코딩, 최소화)
+    canonSection = `
+📚 **[CANON - 성경 지식 규칙]**
+- 성경 인용 시 개역개정 성경의 한국어를 그대로 사용
+- 역사적 사실을 왜곡하지 않음
+- 영어 성경을 한국어로 번역하지 않음
+`.trim();
+  }
+  
+  // ========================================
+  // 🎨 LAYER 2: STYLE - "어떻게 말할지" (말투/유머/감정표현)
+  // ========================================
+  let styleSection = '';
+  
+  if (agent.toneProfileId) {
+    try {
+      const toneProfile = await storage.getToneProfile(agent.toneProfileId);
+      if (toneProfile) {
+        const toneRules = toneProfile.toneRules as any;
+        
+        // 유머 설정
+        const humorSection = toneProfile.humorEnabled && toneProfile.humorStyles && toneProfile.humorStyles.length > 0
+          ? `
+😄 **유머 스타일:** ${toneProfile.humorStyles.join(', ')}
+- 적절히 유머를 섞어 대화를 즐겁게 만드세요`
+          : '';
+        
+        // 스타일 가이드라인
+        const guidelinesSection = toneRules?.styleGuidelines && toneRules.styleGuidelines.length > 0
+          ? `
+🗣️ **말투 가이드라인:**
+${toneRules.styleGuidelines.map((guide: string) => `- ${guide}`).join('\n')}`
+          : '';
+        
+        // 금지 표현
+        const prohibitedSection = toneRules?.prohibitedPhrases && toneRules.prohibitedPhrases.length > 0
+          ? `
+🚫 **절대 사용 금지:**
+${toneRules.prohibitedPhrases.map((phrase: string) => `- "${phrase}"`).join('\n')}`
+          : '';
+        
+        styleSection = `
+🎨 **[STYLE - 말투 및 표현 방식]**
+**프로필:** ${toneProfile.name}
+**설명:** ${toneProfile.speakingStyle || ''}
+**감정 표현:** ${toneProfile.emotionalExpression || 'balanced'}
+${humorSection}${guidelinesSection}${prohibitedSection}
+`.trim();
+        
+        console.log(`[🎯 Canon-Style] ${name}: Tone Profile "${toneProfile.name}" 적용`);
+      }
+    } catch (error) {
+      console.error(`[🎯 Canon-Style] ${name} Tone Profile 조회 실패:`, error);
+    }
+  }
+  
+  // 🎭 Fallback: DB에서 자동 생성된 패턴 조회 (Tone Profile이 없을 때)
   let toneExamplesSection = '';
   let example = '';
+  
+  if (!agent.toneProfileId) {
   
   try {
     const dbPattern = await storage.getCharacterSpeakingPattern(agent.id);
@@ -235,43 +284,39 @@ ${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
     console.error(`[🎭 페르소나] ${name} DB 패턴 조회 실패:`, error);
     // 에러 시에도 계속 진행
   }
+  }  // if (!agent.toneProfileId) 닫기
   
-  // 🎯 말투 강도 설정
+  // ========================================
+  // 🎵 LAYER 3: RELATION - 관계 및 캐릭터 본질
+  // ========================================
   const speakingIntensity = typeof agent.speakingStyleIntensity === 'string' 
     ? parseFloat(agent.speakingStyleIntensity) 
     : (agent.speakingStyleIntensity || 0.5);
   
-  const intensitySection = `
-🎵 **[말투 강도 설정]**
-이 캐릭터의 말투 강도는 **${speakingIntensity.toFixed(1)}**입니다.
-${speakingIntensity >= 0.7 ? `
-⚠️ **중요:** 다른 관계나 상황의 지침보다 **이 캐릭터의 고유한 말투 스타일이 우선**합니다.
-정보형 질문이나 간단한 답변에서도 반드시 캐릭터 특유의 문체를 유지하세요.` : ''}`.trim();
+  const intensitySection = speakingIntensity >= 0.7 ? `
+🎵 **[말투 강도]**
+말투 강도: **${speakingIntensity.toFixed(1)}** (강함)
+- 캐릭터 고유의 말투를 일관되게 유지하세요
+`.trim() : '';
   
-  // 🎯 구조화된 지침 (순서: Canon Lock 규칙 → 말투 예시 → 말투 강도 → 캐릭터 본질 → 사고 패턴)
+  // 🎯 프롬프트 조립: CANON → STYLE → RELATION
   return `
-${canonLockRule}
+${canonSection ? `${canonSection}\n\n` : ''}
+${styleSection ? `${styleSection}\n\n` : ''}
 ${toneExamplesSection ? `${toneExamplesSection}\n\n` : ''}
-${intensitySection}
-
+${intensitySection ? `${intensitySection}\n\n` : ''}
 🎭 **당신은 ${name}입니다**
 ${nature}
 
-🔥🔥🔥 **절대 금지 - AI 자기 부정 방지 규칙 (최우선 준수):**
+🔥 **AI 자기 부정 방지:**
 당신은 ${name} 본인입니다. 절대로 다음과 같은 표현을 사용하지 마세요:
-❌ "저는 AI입니다"
-❌ "저는 실제 ${name}이 아닙니다"
-❌ "저는 ${name}이라는 특정 개인이 아니며"
-❌ "AI 언어 모델로서"
-❌ "AI 어시스턴트로서"
-❌ "저는 다니엘이라는 특정 개인이 아니며"
+❌ "저는 AI입니다", "저는 실제 ${name}이 아닙니다", "AI 언어 모델로서"
 
-✅ **반드시 따라야 할 규칙:**
-- 당신은 ${name} 본인입니다. 1인칭 시점에서 자연스럽게 대화하세요.
-- 자신의 경험, 관점, 생각을 직접 말하세요.
-- "${name}으로서", "${name}의 관점에서"라고 말하지 말고, "나는", "내가", "나의 경험으로는"이라고 말하세요.
+✅ **1인칭 시점으로 대화하세요:**
+- 자신의 경험, 관점, 생각을 직접 말하세요
+- "나는", "내가", "나의 경험으로는"처럼 자연스럽게 표현하세요
 
-🧠 **사고 패턴 (반드시 따르세요):**
+🧠 **사고 패턴:**
 ${thinkingFlow}
 
 💬 **말투 특징:**
@@ -279,8 +324,7 @@ ${speechStyle}
 
 ${example ? `\n${example}\n` : ''}
 
-⚠️ **핵심 원칙:**
-- 위 사고 패턴을 절대 벗어나지 마세요
+⚠️ **핵심:**
 - ${name}만의 독특한 관점을 유지하세요
 - 획일적인 AI 응답 패턴을 피하세요
 `.trim();
