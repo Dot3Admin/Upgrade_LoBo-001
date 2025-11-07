@@ -1696,6 +1696,97 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
               )}
             </div>
             
+            {/* 추가 가능한 에이전트 (공개 에이전트 중 현재 채팅방에 없는 것) */}
+            {!isOperationsMode && (
+              <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                  <Plus className="w-5 h-5 text-green-500" />
+                  추가 가능한 에이전트
+                </h3>
+                
+                {/* 검색 필드 */}
+                <div className="mb-4">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <Input
+                      type="text"
+                      placeholder="에이전트 이름 또는 설명으로 검색..."
+                      value={agentSearch}
+                      onChange={(e) => setAgentSearch(e.target.value)}
+                      className="pl-10"
+                      data-testid="input-search-available-agents"
+                    />
+                  </div>
+                </div>
+                
+                {(() => {
+                  const availableToAdd = (Array.isArray(availableAgents) ? availableAgents : [])
+                    .filter((agent: any) => !groupChat?.agents?.some((ga: any) => ga.agentId === agent.id))
+                    .filter((agent: any) => {
+                      if (!agentSearch) return true;
+                      const searchLower = agentSearch.toLowerCase();
+                      return (
+                        agent.name?.toLowerCase().includes(searchLower) ||
+                        agent.description?.toLowerCase().includes(searchLower)
+                      );
+                    });
+                  
+                  return (
+                    <>
+                      <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                        {agentSearch
+                          ? `검색 결과: ${availableToAdd.length}개 / 전체: ${(Array.isArray(availableAgents) ? availableAgents : []).filter((agent: any) => !groupChat?.agents?.some((ga: any) => ga.agentId === agent.id)).length}개`
+                          : `현재 채팅방에 추가할 수 있는 에이전트: ${availableToAdd.length}개`}
+                      </p>
+                      
+                      {availableToAdd.length > 0 ? (
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 max-h-96 overflow-y-auto">
+                          {availableToAdd.map((agent: any) => (
+                            <Card 
+                              key={agent.id} 
+                              className="hover:shadow-md transition-shadow"
+                            >
+                              <CardContent className="p-4">
+                                <div className="flex items-start gap-3">
+                                  <div
+                                    className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-medium flex-shrink-0"
+                                    style={{ backgroundColor: agent.backgroundColor || '#3b82f6' }}
+                                  >
+                                    {agent.icon === 'fas fa-user' ? '👤' : '🤖'}
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <h5 className="font-medium text-gray-900 dark:text-gray-100 truncate">
+                                      {agent.name}
+                                    </h5>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 mt-1">
+                                      {agent.description}
+                                    </p>
+                                    <Button
+                                      size="sm"
+                                      className="mt-3 w-full"
+                                      onClick={() => addAgentMutation.mutate(agent.id)}
+                                      disabled={addAgentMutation.isPending}
+                                      data-testid={`button-add-agent-${agent.id}`}
+                                    >
+                                      {addAgentMutation.isPending ? '추가 중...' : '채팅방에 추가'}
+                                    </Button>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                          {agentSearch ? '검색 결과가 없습니다.' : '추가 가능한 에이전트가 없습니다.'}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+            
             {/* 캐릭터 추천 시스템 */}
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-6">
               <div>
