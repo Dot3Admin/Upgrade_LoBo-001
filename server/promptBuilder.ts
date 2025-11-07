@@ -131,23 +131,32 @@ export async function buildLoBoPrompt(
     }
   }
   
-  // 🎯 Humor 설정: 응답 길이 제어로 토큰 절감
+  // 🎯 Humor 설정: 선택된 유머 스타일 적용
   const humorSettings = await storage.getAgentHumor(agent.id);
   let humorInstructions = "";
   
-  if (humorSettings?.enabled) {
-    const maxTokens = humorSettings.maxHumorTokens || 100;
-    const stageMode = humorSettings.stageDirectionMode || "auto";
-    const styles = humorSettings.styles || ["wit", "reaction"];
+  if (humorSettings?.enabled && humorSettings.styles && humorSettings.styles.length > 0) {
+    const styleDescriptions: Record<string, string> = {
+      "wit": "재치있는 한 마디 (clever wordplay)",
+      "wordplay": "언어유희/동음이의 장난 (puns and linguistic play)",
+      "reaction": "놀람/과장/상황극 반응 (exaggerated reactions)",
+      "dry": "건조하고 담백한 유머 (deadpan humor)",
+      "self_deprecating": "자조적 유머 (self-deprecating)",
+      "goofy": "허당/슬랩스틱 (slapstick)",
+      "pattern": "패턴/콜백 개그 (callback jokes)",
+      "wholesome": "훈훈/센스 (wholesome humor)"
+    };
+    
+    const activeStyles = humorSettings.styles.map(style => 
+      styleDescriptions[style] || style
+    ).join(", ");
     
     humorInstructions = `
-Response Length Control (Token Optimization):
-- Keep responses concise and focused (max ~${maxTokens} tokens for humor)
-- Humor styles allowed: ${styles.join(", ")}
-- Stage direction mode: ${stageMode}
-${stageMode === "never" ? "- DO NOT use asterisks or stage directions" : ""}
-${stageMode === "always" ? "- Always use *actions* and stage directions" : ""}
-${stageMode === "auto" ? "- Use stage directions only when they enhance clarity" : ""}
+Humor Guidelines:
+- You are encouraged to use humor in your responses
+- Preferred humor styles: ${activeStyles}
+- Keep humor natural and contextually appropriate
+- Don't force humor if it doesn't fit the conversation
 `.trim();
   }
   
