@@ -176,10 +176,9 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     queryKey: ['/api/agents/public'],
   });
 
-  // Operations mode: 본인이 만든 에이전트 조회
+  // 본인이 만든 에이전트 조회 (Operations mode + 채팅방 모드 모두 사용)
   const { data: managedAgents = [] } = useQuery<Agent[]>({
     queryKey: ['/api/agents/managed'],
-    enabled: isOperationsMode,
   });
   
   // Operations mode: 각 에이전트의 참여 대화방 정보 가져오기
@@ -1720,7 +1719,18 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                 </div>
                 
                 {(() => {
-                  const availableToAdd = (Array.isArray(availableAgents) ? availableAgents : [])
+                  // 본인이 생성한 에이전트 + 공개 에이전트를 모두 포함
+                  const allAgents = [
+                    ...(Array.isArray(managedAgents) ? managedAgents : []),
+                    ...(Array.isArray(availableAgents) ? availableAgents : [])
+                  ];
+                  
+                  // 중복 제거 (ID 기준)
+                  const uniqueAgents = allAgents.filter((agent, index, self) => 
+                    index === self.findIndex((a) => a.id === agent.id)
+                  );
+                  
+                  const availableToAdd = uniqueAgents
                     .filter((agent: any) => !groupChat?.agents?.some((ga: any) => ga.agentId === agent.id))
                     .filter((agent: any) => {
                       if (!agentSearch) return true;
@@ -1731,11 +1741,15 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                       );
                     });
                   
+                  const totalAvailableCount = uniqueAgents.filter((agent: any) => 
+                    !groupChat?.agents?.some((ga: any) => ga.agentId === agent.id)
+                  ).length;
+                  
                   return (
                     <>
                       <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
                         {agentSearch
-                          ? `검색 결과: ${availableToAdd.length}개 / 전체: ${(Array.isArray(availableAgents) ? availableAgents : []).filter((agent: any) => !groupChat?.agents?.some((ga: any) => ga.agentId === agent.id)).length}개`
+                          ? `검색 결과: ${availableToAdd.length}개 / 전체: ${totalAvailableCount}개`
                           : `현재 채팅방에 추가할 수 있는 에이전트: ${availableToAdd.length}개`}
                       </p>
                       
