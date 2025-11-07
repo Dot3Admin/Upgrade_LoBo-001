@@ -1302,7 +1302,8 @@ function buildPersonaSystemPrompt(
       humorLevel: effectiveHumorLevel,
       reactionIntensity: reactionIntensity,
       context: context,
-      language: responseLanguage
+      language: responseLanguage,
+      styles: agentHumor?.styles ?? []
     },
     'production' // 🔥 경량 모드 사용 (100 토큰)
   );

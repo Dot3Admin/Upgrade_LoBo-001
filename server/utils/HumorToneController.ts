@@ -12,6 +12,7 @@ export interface Agent {
   reactionIntensity: number;   // 0~10: 리액션 강도 (camelCase)
   context?: ContextType;       // 사용 맥락 (선택)
   language?: string;           // 언어 (기본값: 'ko')
+  styles?: string[];           // 유머 스타일 (wit, wordplay, dry 등)
 }
 
 /**
@@ -232,6 +233,35 @@ function generateParams(humor: number, reaction: number, context: ContextType): 
 }
 
 /**
+ * 유머 스타일별 구체적인 예시 생성
+ */
+function getHumorStyleExamples(styles?: string[]): string {
+  if (!styles || styles.length === 0 || !styles.some(s => s)) {
+    return '';
+  }
+  
+  const examples: Record<string, string> = {
+    wit: '재치있는 반전 ("기도는 WiFi 같아요. 연결되어 있어도 신호가 약하면 답이 안 올 수 있죠")',
+    wordplay: '언어유희 ("믿음은 믿음직스러워야 하죠")',
+    reaction: '리액션 ("아하! 그 질문 기다렸어요 😊")',
+    dry: '무표정 유머 ("기도 안 하면 됩니다. 농담이에요")',
+    self_deprecating: '자조적 유머 ("저도 완벽하지 않아요")',
+    goofy: '엉뚱한 유머 ("천국 가는 길에 톨게이트는 없어요")',
+    pattern: '패턴 깨기 ("예상과 다르게...")',
+    wholesome: '따뜻한 유머 ("하나님은 우리의 실수까지도 사랑하시죠 💝")'
+  };
+  
+  const selectedExamples = styles
+    .filter(s => s && examples[s])
+    .map(s => examples[s])
+    .slice(0, 2); // 최대 2개만
+  
+  if (selectedExamples.length === 0) return '';
+  
+  return `\n\n💡 사용할 유머 스타일:\n${selectedExamples.join('\n')}`;
+}
+
+/**
  * Production 모드 프롬프트 (초경량, ~100 토큰)
  */
 function buildProductionPrompt(
@@ -240,14 +270,17 @@ function buildProductionPrompt(
   reaction: number,
   context: ContextType
 ): string {
+  const styleExamples = getHumorStyleExamples(agent.styles);
+  
   return `
 🎚️ ⚡ 최우선 규칙: 유머 강도 ${adjustedHumor}/10 ⚡
 
 스타일: ${getCompactHumorStyle(adjustedHumor, context)}
 리액션: ${getCompactReactionStyle(reaction)}
-규칙: ${getContextRules(context)}
+규칙: ${getContextRules(context)}${styleExamples}
 
 ⚠️ 위 유머 강도(${adjustedHumor}/10)를 반드시 모든 응답에 일관되게 적용하세요!
+⚠️ 당신의 캐릭터 성격을 유지하면서도 위 유머 스타일을 자연스럽게 섞어야 합니다!
 `.trim();
 }
 
