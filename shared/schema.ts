@@ -399,6 +399,10 @@ export const agents = pgTable("agents", {
   managerId: varchar("manager_id").references(() => users.id),
   organizationId: integer("organization_id").references(() => organizations.id),
   isActive: boolean("is_active").default(true),
+  
+  // 🎯 Canon-Style 분리 아키텍처
+  canonProfileId: integer("canon_profile_id").references(() => canonProfiles.id), // Canon 프로필 참조
+  toneProfileId: integer("tone_profile_id").references(() => toneProfiles.id), // Tone 프로필 참조
 });
 
 export const conversations = pgTable("conversations", {
@@ -1800,3 +1804,78 @@ export type InsertRagEdge = z.infer<typeof insertRagEdgeSchema>;
 
 export type RagMemory = typeof ragMemories.$inferSelect;
 export type InsertRagMemory = z.infer<typeof insertRagMemorySchema>;
+
+// ========================================
+// 🎯 Canon-Style 분리 아키텍처
+// ========================================
+
+// 1. Canon Profile 테이블 - "무엇을 말할지" (지식/사실/교리)
+export const canonProfiles = pgTable("canon_profiles", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull().unique(), // 예: "Bible_Canon", "Physics_Canon"
+  description: text("description"), // Canon 설명
+  domain: varchar("domain", { length: 50 }), // "biblical", "academic", "business", "custom"
+  
+  // Canon 규칙 (사실/지식/교리만, 말투는 포함 안 함)
+  rules: jsonb("rules").notNull().default(sql`'{}'::jsonb`), // { factRules: [], prohibitedClaims: [], sources: [] }
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// 2. Tone Profile 테이블 - "어떻게 말할지" (말투/유머/감정표현)
+export const toneProfiles = pgTable("tone_profiles", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull().unique(), // 예: "Fun_Tutor", "Strict_Teacher"
+  description: text("description"), // Tone 설명
+  
+  // 말투 스타일 설정
+  speakingStyle: text("speaking_style"), // 말투 패턴 설명
+  intensity: numeric("intensity", { precision: 3, scale: 2 }).default("0.50"), // 말투 강도 (0.0~1.0)
+  
+  // 유머 설정
+  humorEnabled: boolean("humor_enabled").default(false),
+  humorStyles: text("humor_styles").array().default(sql`ARRAY[]::text[]`), // ["wit", "reaction", "dry"]
+  
+  // 감정 표현 설정
+  emotionalExpression: varchar("emotional_expression", { length: 50 }).default("balanced"), // "minimal", "balanced", "rich"
+  
+  // 톤 규칙 (예시 및 금지 표현)
+  toneRules: jsonb("tone_rules").default(sql`'{}'::jsonb`), // { examples: [], prohibitedPhrases: [], styleGuidelines: [] }
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// 3. agents 테이블에 canonProfileId, toneProfileId 추가 (migration 필요)
+// ALTER TABLE agents ADD COLUMN canon_profile_id INTEGER REFERENCES canon_profiles(id);
+// ALTER TABLE agents ADD COLUMN tone_profile_id INTEGER REFERENCES tone_profiles(id);
+
+// 관계 정의
+export const canonProfilesRelations = relations(canonProfiles, ({ many }) => ({
+  agents: many(agents),
+}));
+
+export const toneProfilesRelations = relations(toneProfiles, ({ many }) => ({
+  agents: many(agents),
+}));
+
+// Zod 스키마
+export const insertCanonProfileSchema = createInsertSchema(canonProfiles).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true 
+});
+
+export const insertToneProfileSchema = createInsertSchema(toneProfiles).omit({ 
+  id: true, 
+  createdAt: true, 
+  updatedAt: true 
+});
+
+// 타입 정의
+export type CanonProfile = typeof canonProfiles.$inferSelect;
+export type InsertCanonProfile = z.infer<typeof insertCanonProfileSchema>;
+
+export type ToneProfile = typeof toneProfiles.$inferSelect;
+export type InsertToneProfile = z.infer<typeof insertToneProfileSchema>;
