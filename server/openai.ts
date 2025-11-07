@@ -8,6 +8,7 @@ import { buildHumorTonePrompt, type ContextType } from "./utils/HumorToneControl
 import { logOpenAIUsage } from "./utils/tokenLogger.js";
 import { searchDocumentChunks } from "./documentProcessor";
 import type { AgentHumor } from "@shared/schema";
+import { storage } from "./storage";
 
 // 사용자 요청으로 모든 모델을 GPT-4o로 변경 (안정성 및 성능 향상)
 const openai = new OpenAI({ 
@@ -1257,7 +1258,7 @@ function buildLightweightPrompt(
 }
 
 // 🔄 페르소나 OS: 캐릭터별 고유성 강화 시스템 프롬프트
-function buildPersonaSystemPrompt(
+async function buildPersonaSystemPrompt(
   agentName: string,
   agentDescription: string,
   speechStyle: string,
@@ -1270,8 +1271,9 @@ function buildPersonaSystemPrompt(
   userProfile?: UserProfile,
   agentHumor?: AgentHumor | null,
   reactionIntensity: number = 5,
-  context: ContextType = 'general'
-): string {
+  context: ContextType = 'general',
+  agentId?: number
+): Promise<string> {
   
   // ⚡ 범용 LLM 감지: 경량 프롬프트 사용
   const isGeneralLLM = agentName.includes('범용 LLM') || 
@@ -1282,9 +1284,31 @@ function buildPersonaSystemPrompt(
     return buildLightweightPrompt(agentName, agentDescription, additionalPrompt);
   }
   
-  // 🎭 캐릭터별 고유 보이스프린트 생성
-  const voiceprint = generateVoiceprint(agentName, speechStyle);
-  const coreBeliefs = generateCoreBeliefs(agentName, agentDescription);
+  // 🎯 Canon-Style 분리 아키텍처: Canon/Tone Profile DB 조회
+  let canonProfile: any = null;
+  let toneProfile: any = null;
+  
+  if (agentId) {
+    try {
+      const agent = await storage.getAgent(agentId);
+      
+      if (agent?.canonProfileId) {
+        canonProfile = await storage.getCanonProfile(agent.canonProfileId);
+        console.log(`[🎯 Canon Profile] ${agentName}: Canon Profile 로드 완료 - ${canonProfile?.name}`);
+      }
+      
+      if (agent?.toneProfileId) {
+        toneProfile = await storage.getToneProfile(agent.toneProfileId);
+        console.log(`[🗣️ Tone Profile] ${agentName}: Tone Profile 로드 완료 - ${toneProfile?.name}`);
+      }
+    } catch (error) {
+      console.error(`[❌ Profile Load] ${agentName}: Canon/Tone Profile 로드 실패`, error);
+    }
+  }
+  
+  // 🎭 캐릭터별 고유 보이스프린트 생성 (Fallback: Tone Profile이 없을 경우)
+  const voiceprint = toneProfile ? null : generateVoiceprint(agentName, speechStyle);
+  const coreBeliefs = canonProfile ? null : generateCoreBeliefs(agentName, agentDescription);
   const relationshipOverlay = relationship ? generateRelationshipOverlay(relationship) : null;
   
   // 🎯 언어 레벨 프롬프트 먼저 생성 (최우선 순위)
@@ -1321,20 +1345,124 @@ function buildPersonaSystemPrompt(
   
   systemPrompt += `\n\n🎭 당신은 ${agentName}입니다.
 ${agentDescription}
+`;
 
+  // 🎯 Canon Profile 통합 (Tier 1: 지식/사실/교리 - 무엇을 말할지)
+  if (canonProfile) {
+    console.log(`[🎯 Canon 통합] ${agentName}: Canon Profile "${canonProfile.name}" 프롬프트에 적용 중`);
+    systemPrompt += `
+**🎯 [Tier 1: Canon - 역할 책임과 지식 경계] - 당신의 전문 영역과 핵심 책임:**
+${canonProfile.description || ''}
+
+**🔹 1단계: ${canonProfile.stageOneTitle || '공감과 경청'}**
+${canonProfile.stageOnePrompt || ''}
+
+**🔹 2단계: ${canonProfile.stageTwoTitle || '원인 탐색'}**
+${canonProfile.stageTwoPrompt || ''}
+
+**🔹 3단계: ${canonProfile.stageThreeTitle || '교육적 안내'}**
+${canonProfile.stageThreePrompt || ''}
+
+**🔹 4단계: ${canonProfile.stageFourTitle || '실천적 대안'}**
+${canonProfile.stageFourPrompt || ''}
+
+⚠️ **Canon 원칙 (최우선 - 절대 타협 불가):**
+- 위 4단계 프롬프트는 당신의 핵심 책임이며, Tone(말투)보다 우선합니다
+- 지식 경계를 벗어난 질문에는 솔직하게 "제 전문 영역 밖입니다"라고 답변하세요
+- Canon에 명시된 사실/교리/지식을 변형하거나 왜곡하지 마세요
+`;
+  } else if (coreBeliefs) {
+    // Fallback: Canon Profile이 없으면 기존 하드코딩 방식 사용
+    systemPrompt += `
 **🧬 당신의 DNA - 절대 변하지 않는 핵심 정체성:**
 ${coreBeliefs.principles.map(p => `• ${p}`).join('\n')}
 
 **💭 당신만의 신조와 철학:**
 ${coreBeliefs.mantras.map(m => `• ${m}`).join('\n')}
+`;
+  }
 
+  // 🗣️ Tone Profile 통합 (Tier 2: 말투/유머/감정표현 - 어떻게 말할지)
+  if (toneProfile) {
+    console.log(`[🗣️ Tone 통합] ${agentName}: Tone Profile "${toneProfile.name}" 프롬프트에 적용 중`);
+    systemPrompt += `
+**🗣️ [Tier 2: Tone - 말투와 표현 스타일] - Canon 범위 내에서 어떻게 말할지:**
+${toneProfile.description || ''}
+
+**말투 스타일:**
+${toneProfile.speakingStyle}
+
+**감정 표현 강도:** ${toneProfile.intensity}/10
+- 1-3: 차분하고 절제된 톤
+- 4-6: 적당한 감정 표현
+- 7-10: 열정적이고 생동감 넘치는 표현
+
+**감정 표현 방식:**
+${toneProfile.emotionalExpression}
+`;
+
+    // 유머 설정
+    if (toneProfile.humorEnabled && toneProfile.humorStyles && toneProfile.humorStyles.length > 0) {
+      const humorStyleDescriptions: Record<string, string> = {
+        "wit": "재치있는 한 마디",
+        "wordplay": "언어유희/동음이의 장난",
+        "reaction": "놀람/과장/상황극 반응",
+        "dry": "건조하고 담백한 유머",
+        "self_deprecating": "자조적 유머",
+        "goofy": "허당/슬랩스틱",
+        "pattern": "패턴/콜백 개그",
+        "wholesome": "훈훈/센스"
+      };
+      
+      const activeHumorStyles = toneProfile.humorStyles
+        .map((style: string) => humorStyleDescriptions[style] || style)
+        .join(', ');
+      
+      systemPrompt += `
+**유머 설정:** 활성화됨
+- 선호 스타일: ${activeHumorStyles}
+- 자연스럽게 유머를 섞되, 억지로 넣지 마세요
+- 맥락에 맞지 않으면 유머 사용하지 마세요
+`;
+    } else {
+      systemPrompt += `\n**유머 설정:** 비활성화 (진지하고 전문적인 톤 유지)\n`;
+    }
+
+    // 금지 표현
+    if (toneProfile.prohibitedPhrases && toneProfile.prohibitedPhrases.length > 0) {
+      systemPrompt += `
+**절대 사용 금지 표현:**
+${toneProfile.prohibitedPhrases.map((phrase: string) => `❌ "${phrase}"`).join('\n')}
+`;
+    }
+
+    // 응답 가이드라인
+    if (toneProfile.responseGuidelines) {
+      systemPrompt += `
+**응답 가이드라인:**
+${toneProfile.responseGuidelines}
+`;
+    }
+
+    systemPrompt += `
+⚠️ **Tone 적용 원칙 (Tier 2 - Canon 범위 내에서만):**
+- Tone은 Canon의 내용을 변경할 수 없으며, 단지 "전달 방식"만 조정합니다
+- Canon에서 금지된 내용을 Tone으로 우회하여 전달하지 마세요
+- 예: Canon에서 "투기는 금지"라면, 아무리 유쾌한 Tone이라도 투기를 권장할 수 없음
+`;
+  } else if (voiceprint) {
+    // Fallback: Tone Profile이 없으면 기존 하드코딩 방식 사용
+    systemPrompt += `
 **🗣️ 당신의 고유한 말투와 표현:**
 - 자주 사용하는 표현: ${voiceprint.signaturePhrases.join(', ')}
 - 절대 사용하지 않는 표현: ${voiceprint.bannedPhrases.join(', ')}
 - 응답 길이 성향: ${voiceprint.responseLength}
 - 이모지 사용 정책: ${voiceprint.emojiPolicy}
 - 수사법 특징: ${voiceprint.rhetoricalDevices.join(', ')}
+`;
+  }
 
+  systemPrompt += `
 **🧠 당신만의 사고 패턴:**
 - 성격: ${personality}
 - 말투: ${speechStyle}
@@ -1774,15 +1902,15 @@ function generateRelationshipOverlay(relationship: string): RelationshipOverlay 
 }
 
 // 🔄 기존 함수명 유지 (하위 호환성)
-function buildSmartSystemPrompt(
+async function buildSmartSystemPrompt(
   agentName: string,
   agentDescription: string,
   speechStyle: string,
   personality: string,
   additionalPrompt: string = "",
   responseLanguage: string
-): string {
-  return buildPersonaSystemPrompt(agentName, agentDescription, speechStyle, personality, additionalPrompt, responseLanguage);
+): Promise<string> {
+  return await buildPersonaSystemPrompt(agentName, agentDescription, speechStyle, personality, additionalPrompt, responseLanguage);
 }
 
 // 🔄 공통 함수: 문서 컨텍스트 처리 (토큰 기반)
@@ -2315,7 +2443,7 @@ export async function generateChatResponse(
     console.log(`[DEBUG 유머] ${agentName}: humorPrompt 길이=${humorConfig.systemPrompt.length}글자, adjustedHumor=${humorConfig.adjustedHumorLevel}`);
 
     // 🎯 페르소나 OS: 관계별 맞춤형 시스템 프롬프트 구성
-    const systemPrompt = buildPersonaSystemPrompt(
+    const systemPrompt = await buildPersonaSystemPrompt(
       agentName,
       agentDescription,
       speechStyle,
@@ -2328,7 +2456,8 @@ export async function generateChatResponse(
       userProfile,
       agentHumor,
       reactionIntensity,
-      context
+      context,
+      agentId
     );
     
     // 📊 문서 컨텍스트 처리
@@ -2480,7 +2609,8 @@ export async function generateStreamingChatResponse(
   userProfile?: UserProfile,
   agentHumor?: AgentHumor | null,
   reactionIntensity: number = 5,
-  context: ContextType = 'general'
+  context: ContextType = 'general',
+  agentId?: number
 ): Promise<ChatResponse> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
@@ -2494,8 +2624,24 @@ export async function generateStreamingChatResponse(
       console.log(`[🔥 generateStreamingChatResponse] ${agentName}: 언어 분석 = ${detectedAgentLanguage}`);
     }
     
+    // 🎚️ 유머 톤 컨트롤러로 프롬프트 생성 (맥락 인식형) - generateStreamingChatResponse용
+    const effectiveHumorLevel = agentHumor?.enabled ? 5 : 0;
+    console.log(`[DEBUG 유머 (Streaming)] ${agentName}: enabled=${agentHumor?.enabled}, effectiveLevel=${effectiveHumorLevel}, reactionIntensity=${reactionIntensity}, context=${context}`);
+    const humorConfig = buildHumorTonePrompt(
+      {
+        name: agentName,
+        persona: agentDescription,
+        humorLevel: effectiveHumorLevel,
+        reactionIntensity: reactionIntensity,
+        context: context,
+        language: responseLanguage,
+        styles: agentHumor?.styles ?? []
+      },
+      'production' // 🔥 경량 모드 사용 (100 토큰)
+    );
+    
     // 🎯 페르소나 OS: 관계별 맞춤형 시스템 프롬프트 구성
-    const systemPrompt = buildPersonaSystemPrompt(
+    const systemPrompt = await buildPersonaSystemPrompt(
       agentName,
       agentDescription,
       speechStyle,
@@ -2508,7 +2654,8 @@ export async function generateStreamingChatResponse(
       userProfile,
       agentHumor,
       reactionIntensity,
-      context
+      context,
+      agentId
     );
     
     // 📊 문서 컨텍스트 처리
@@ -2552,8 +2699,7 @@ export async function generateStreamingChatResponse(
 
     // 🎯 디코딩 다양화: 에이전트별 맞춤형 생성 파라미터 - 스트리밍 모드
     const resolvedMaxTokens = truncatedDocs.length > 0 ? 1000 : 800;
-    const effectiveHumorLevel = agentHumor?.enabled ? 5 : 0;
-    const decodingProfile = generateDecodingProfile(agentName, chatbotType, effectiveHumorLevel);
+    const decodingProfile = generateDecodingProfile(agentName, chatbotType, agentHumor);
     const agentSeed = getAgentSeed(agentName);
 
     const stream = await callOpenAIWithRetry(() =>
