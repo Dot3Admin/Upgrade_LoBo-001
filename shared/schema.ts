@@ -1760,6 +1760,7 @@ export const insertAgentCanonSchema = createInsertSchema(agentCanon).omit({
 });
 
 export const insertAgentHumorSchema = createInsertSchema(agentHumor).omit({ 
+  agentId: true,  // agentId는 URL 파라미터로 전달되므로 제외
   createdAt: true, 
   updatedAt: true 
 }).extend({
