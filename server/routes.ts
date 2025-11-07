@@ -3228,7 +3228,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const canon = await storage.createOrUpdateAgentCanon(agentId, validationResult.data);
+      // strictMode가 'custom'이 아닐 때 customRule을 자동으로 null로 설정
+      const canonData = { ...validationResult.data };
+      if (canonData.strictMode !== 'custom') {
+        canonData.customRule = null;
+        console.log(`[🔒 Canon Lock] strictMode=${canonData.strictMode}이므로 customRule을 null로 설정`);
+      }
+
+      const canon = await storage.createOrUpdateAgentCanon(agentId, canonData);
 
       res.json({ success: true, canon });
     } catch (error) {
