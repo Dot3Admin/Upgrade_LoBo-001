@@ -1284,6 +1284,13 @@ async function buildPersonaSystemPrompt(
     return buildLightweightPrompt(agentName, agentDescription, additionalPrompt);
   }
   
+  // 🔒 Canon Lock Strict 모드 감지: 최소 프롬프트만 생성
+  if (additionalPrompt.includes('__CANON_LOCK_STRICT__')) {
+    console.log(`[🔒 Canon Lock Bypass] ${agentName}: 페르소나/유머 빌더 건너뛰기, Canon Lock 규칙만 사용`);
+    // 마커 제거 후 반환
+    return additionalPrompt.replace('__CANON_LOCK_STRICT__', '').trim();
+  }
+  
   // 🎯 Canon-Style 분리 아키텍처: Canon/Tone Profile DB 조회
   let canonProfile: any = null;
   let toneProfile: any = null;
