@@ -76,8 +76,11 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   const { toast } = useToast();
   const { user } = useAuth();
   
-  // 탭 상태
+  // 탭 상태 (Group chat mode용)
   const [activeTab, setActiveTab] = useState("participating");
+  
+  // 통합 검색 상태 (Operations mode용)
+  const [unifiedSearch, setUnifiedSearch] = useState("");
   
   // 참여 중인 에이전트 관련 상태
   const [selectedAgentToAdd, setSelectedAgentToAdd] = useState("");
@@ -114,7 +117,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [characterToDelete, setCharacterToDelete] = useState<{ id: number; name: string } | null>(null);
   
-  // 저장된 추천 캐릭터 조회 (operations mode에서는 항상 로드)
+  // 저장된 추천 캐릭터 조회 (operations mode에서는 항상 로드, group chat mode에서는 recommended 탭 선택 시 로드)
   const { data: savedCharactersData, isLoading: isLoadingSavedCharacters } = useQuery<any>({
     queryKey: ['/api/recommended-characters'],
     enabled: isOperationsMode || activeTab === 'recommended'
@@ -228,6 +231,51 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
       agent.name.toLowerCase().includes(agentSearch.toLowerCase())
     );
   }, [availableAgents, selectedAgentsForSearch, agentSearch]);
+  
+  // 통합 검색: 모든 에이전트를 하나의 목록으로 필터링
+  const allAgentsUnified = useMemo(() => {
+    if (!isOperationsMode) return [];
+    
+    const searchLower = unifiedSearch.toLowerCase();
+    
+    // 본인이 관리하는 에이전트
+    const managed = managedAgents.filter(agent =>
+      !searchLower ||
+      agent.name.toLowerCase().includes(searchLower) ||
+      agent.description?.toLowerCase().includes(searchLower)
+    ).map(agent => ({
+      ...agent,
+      agentType: 'managed' as const,
+      groupChats: agentGroupChats[agent.id] || []
+    }));
+    
+    // 추천 캐릭터로 생성한 에이전트
+    const recommended = (savedCharactersData?.characters || [])
+      .map((char: any) => {
+        const agent = managedAgents.find(a => a.id === char.agentId);
+        if (!agent) return null;
+        const charData = char.characterData;
+        return {
+          ...agent,
+          agentType: 'recommended' as const,
+          characterData: charData,
+          groupChats: agentGroupChats[agent.id] || []
+        };
+      })
+      .filter((agent: any) => {
+        if (!agent) return false;
+        if (!searchLower) return true;
+        return agent.name.toLowerCase().includes(searchLower) ||
+               agent.description?.toLowerCase().includes(searchLower) ||
+               agent.characterData?.description?.toLowerCase().includes(searchLower);
+      });
+    
+    // 중복 제거 (추천 캐릭터가 이미 managed에 있으면 추천으로 표시)
+    const recommendedIds = new Set(recommended.map((a: any) => a.id));
+    const uniqueManaged = managed.filter(a => !recommendedIds.has(a.id));
+    
+    return [...recommended, ...uniqueManaged];
+  }, [isOperationsMode, unifiedSearch, managedAgents, savedCharactersData, agentGroupChats]);
 
   // 그룹 채팅의 각 에이전트와의 현재 관계, 언어, Canon Lock 설정 조회
   React.useEffect(() => {
@@ -1070,7 +1118,6 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
         await addAgentMutation.mutateAsync(agent.id);
       }
       setSelectedAgentsForSearch([]);
-      setActiveTab("participating"); // 참여 중인 에이전트 탭으로 이동
       toast({
         title: t('chat:agentManagement.addSuccessMultiple'),
         description: t('chat:agentManagement.addSuccessMultipleDesc', { count: selectedAgentsForSearch.length }),
@@ -1124,21 +1171,120 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
 
       {/* 메인 콘텐츠 */}
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 overflow-y-auto">
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="participating" data-testid="tab-participating-agents">
-              {t('chat:agentManagement.participating')}
-            </TabsTrigger>
-            <TabsTrigger value="recommended" data-testid="tab-recommended-agents">
-              {t('chat:agentManagement.recommended')}
-            </TabsTrigger>
-            <TabsTrigger value="search" data-testid="tab-search-agents">
-              {t('chat:agentManagement.search')}
-            </TabsTrigger>
-          </TabsList>
-          
-          {/* 참여 중인 에이전트 탭 */}
-          <TabsContent value="participating" className="space-y-6">
+        {isOperationsMode ? (
+          /* Operations mode: 통합 UI */
+          <div className="space-y-6">
+            {/* 통합 검색창 */}
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                <Input
+                  placeholder="에이전트 이름, 설명으로 검색..."
+                  value={unifiedSearch}
+                  onChange={(e) => setUnifiedSearch(e.target.value)}
+                  className="pl-10 text-base"
+                  data-testid="input-unified-search"
+                />
+              </div>
+            </div>
+            
+            {/* 통합 에이전트 목록 */}
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+              <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">
+                {allAgentsUnified.length}개의 에이전트
+              </h3>
+              
+              {allAgentsUnified.length === 0 ? (
+                <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                  {unifiedSearch ? '검색 결과가 없습니다.' : '생성한 에이전트가 없습니다.'}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {allAgentsUnified.map((agent: any) => {
+                    const mostRecentChat = agent.groupChats.length > 0 ? agent.groupChats[0] : null;
+                    const chatCount = agent.groupChats.length;
+                    
+                    return (
+                      <div key={agent.id} className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg hover:border-blue-400 dark:hover:border-blue-500 transition-colors">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3 flex-1">
+                            <div 
+                              className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0"
+                              style={{ backgroundColor: agent.backgroundColor || '#3b82f6' }}
+                            >
+                              {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) ? (
+                                <img 
+                                  src={agent.icon} 
+                                  alt={`${agent.name} icon`}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <span className="text-lg">
+                                  {agent.icon || "🤖"}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <div className="font-medium text-gray-900 dark:text-gray-100">{agent.name}</div>
+                                {agent.agentType === 'recommended' && (
+                                  <Badge variant="secondary" className="bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300">
+                                    추천됨
+                                  </Badge>
+                                )}
+                                {chatCount > 0 && (
+                                  <Badge variant="secondary" className="bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300">
+                                    참여 중 ({chatCount}개)
+                                  </Badge>
+                                )}
+                              </div>
+                              {agent.description && (
+                                <div className="text-sm text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">{agent.description}</div>
+                              )}
+                              {mostRecentChat && (
+                                <div className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                                  최근: {mostRecentChat.title || "제목 없는 대화방"}
+                                  {chatCount > 1 && (
+                                    <span className="ml-1">외 {chatCount - 1}개</span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleEditAgent(agent)}
+                            data-testid={`button-edit-agent-${agent.id}`}
+                            className="flex-shrink-0"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          /* Group chat mode: 기존 Tabs UI */
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="participating" data-testid="tab-participating-agents">
+                {t('chat:agentManagement.participating')}
+              </TabsTrigger>
+              <TabsTrigger value="recommended" data-testid="tab-recommended-agents">
+                {t('chat:agentManagement.recommended')}
+              </TabsTrigger>
+              <TabsTrigger value="search" data-testid="tab-search-agents">
+                {t('chat:agentManagement.search')}
+              </TabsTrigger>
+            </TabsList>
+            
+            {/* 참여 중인 에이전트 탭 */}
+            <TabsContent value="participating" className="space-y-6">
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-6">
               {/* 현재 참여 중인 에이전트들 */}
               <div>
@@ -1983,6 +2129,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
             </div>
           </TabsContent>
         </Tabs>
+        )}
       </div>
 
       {/* 편집 모달 */}
