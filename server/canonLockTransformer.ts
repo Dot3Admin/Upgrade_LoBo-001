@@ -608,20 +608,33 @@ ${expandedRule}
     console.log(`[🔒 변환 후] ${transformed.substring(0, 100)}...`);
   }
   
-  // 🔒 Canon Lock Strict 모드: 마커 추가하여 페르소나/유머 빌더 건너뛰기 신호 전송
-  // 커스텀 규칙이 있으면 기존 프롬프트를 모두 제거하고 Canon Lock 규칙만 사용
+  // 🎬 Canon Lock을 역할 레이어로 추가 (기존 페르소나/유머 유지)
+  // 배우가 자신의 성격을 유지하면서 역할을 연기하는 것처럼
   if (strictMode === 'custom' && customRule) {
-    // 기존 프롬프트 완전히 대체 (페르소나/유머/Canon 책임 모두 무시)
-    transformed = `__CANON_LOCK_STRICT__
+    // 커스텀 규칙을 역할 섹션으로 추가
+    const roleLayer = `
+
+🎬 **당신이 맡은 역할 (Canon Lock):**
 
 ${canonRule}
-🎭 당신은 ${characterName}입니다.
-(위의 Canon Lock 규칙에 따라 행동하세요)`;
-    console.log(`[🔒 Canon Lock STRICT] ${characterName}: 기존 프롬프트 제거, Canon Lock 규칙만 사용`);
-  } else {
-    // 기본 Canon Lock: 커스텀 규칙을 프롬프트 맨 앞에 배치
-    transformed = canonRule + transformed;
-    console.log(`[🔒 Canon Lock] ${strictMode} 모드 규칙 추가 완료 (위치: 프롬프트 최상단)`);
+
+**중요:** 위의 역할을 연기하되, 당신의 고유한 성격, 말투, 유머 감각은 그대로 유지하세요.
+당신은 "${characterName}"이라는 사람이 "${customRule}" 역할을 맡은 것입니다.
+`;
+    transformed = transformed + roleLayer;
+    console.log(`[🎬 Canon Lock Role Layer] ${characterName}: "${customRule}" 역할 레이어 추가 (기존 페르소나 유지)`);
+  } else if (canonRule) {
+    // 기본 Canon Lock: 역할 레이어로 추가
+    const roleLayer = `
+
+🎬 **당신이 맡은 역할 (Canon Lock):**
+
+${canonRule}
+
+**중요:** 위의 역할을 연기하되, 당신의 고유한 성격, 말투, 유머 감각은 그대로 유지하세요.
+`;
+    transformed = transformed + roleLayer;
+    console.log(`[🎬 Canon Lock Role Layer] ${characterName}: ${strictMode} 역할 레이어 추가 (기존 페르소나 유지)`);
   }
   
   return transformed;
