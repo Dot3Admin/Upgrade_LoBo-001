@@ -1654,9 +1654,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Only administrators can delete messages" });
       }
 
-      // Delete each message
+      // Delete each message (filter out timestamp-based temporary IDs)
+      const validMessageIds = messageIds.filter((id: number) => {
+        // PostgreSQL integer max: 2,147,483,647 (~2.1 billion)
+        // Timestamp IDs are much larger (e.g., 1762496994655)
+        return id < 2147483647;
+      });
+
+      if (validMessageIds.length === 0) {
+        console.log(`[BULK DELETE] No valid message IDs after filtering (all were temporary IDs)`);
+        return res.json({ 
+          success: true, 
+          deleted: 0,
+          message: "No permanent messages to delete (temporary messages are auto-removed)"
+        });
+      }
+
+      console.log(`[BULK DELETE] Filtered ${messageIds.length} → ${validMessageIds.length} valid IDs`);
+      
       const results = [];
-      for (const messageId of messageIds) {
+      for (const messageId of validMessageIds) {
         const result = await storage.deleteMessage(messageId, conversationId);
         results.push(result);
         
