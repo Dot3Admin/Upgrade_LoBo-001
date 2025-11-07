@@ -11,7 +11,7 @@ import { setupAuth, isAuthenticated } from "./auth";
 import { isAdmin } from "./middleware/isAdmin";
 import { setupAdminRoutes } from "./admin";
 import { cardLayoutRouter } from "./cardLayoutRouter";
-import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations, getRecommendationHistory, saveRecommendationHistory, clearRecommendationHistory, selectAgentsForQuestion, removeRhythmTags } from "./openai";
+import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations, getRecommendationHistory, saveRecommendationHistory, clearRecommendationHistory, selectAgentsForQuestion, removeRhythmTags, extractRoleEssence } from "./openai";
 import { 
   summarizeText, 
   analyzeSentiment, 
@@ -8752,6 +8752,25 @@ STYLE:
       res.status(500).json({ 
         message: "추천 캐릭터 삭제 중 오류가 발생했습니다.",
         error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // 역할에서 본질 추출
+  app.post('/api/generate-role-essence', isAuthenticated, async (req: any, res) => {
+    const { roleInput } = req.body;
+
+    if (!roleInput || typeof roleInput !== 'string') {
+      return res.status(400).json({ message: '역할 입력이 필요합니다.' });
+    }
+
+    try {
+      const essence = await extractRoleEssence(roleInput);
+      res.json({ essence });
+    } catch (error: any) {
+      console.error('[Generate Role Essence] Error:', error);
+      res.status(500).json({ 
+        message: error.message || '본질 추출 중 오류가 발생했습니다.' 
       });
     }
   });

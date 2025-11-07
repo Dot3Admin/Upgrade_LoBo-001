@@ -95,6 +95,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   const [agentCanonMode, setAgentCanonMode] = useState<Record<number, string | null>>({});
   const [agentCanonCustomRule, setAgentCanonCustomRule] = useState<Record<number, string>>({});
   const [pendingCanonUpdates, setPendingCanonUpdates] = useState<Record<number, boolean>>({});
+  const [generatingEssence, setGeneratingEssence] = useState<Record<number, boolean>>({});
   
   // 에이전트 참여 대화방 상태
   const [agentGroupChats, setAgentGroupChats] = useState<Record<number, { id: number; title: string | null; lastMessageAt: Date | null }[]>>({});
@@ -750,6 +751,47 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
       ...prev,
       [agentId]: true
     }));
+  };
+
+  // AI로 역할에서 본질 자동 추출
+  const handleGenerateEssence = async (agentId: number) => {
+    const roleInput = agentCanonCustomRule[agentId]?.trim();
+    if (!roleInput) return;
+
+    setGeneratingEssence(prev => ({ ...prev, [agentId]: true }));
+
+    try {
+      const response = await fetch('/api/generate-role-essence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roleInput })
+      });
+
+      if (!response.ok) {
+        throw new Error('본질 추출에 실패했습니다.');
+      }
+
+      const data = await response.json();
+      
+      // 추출된 본질로 업데이트
+      setAgentCanonCustomRule(prev => ({
+        ...prev,
+        [agentId]: data.essence
+      }));
+
+      toast({
+        title: "본질 추출 완료",
+        description: "역할의 본질이 자동으로 추출되었습니다. 원하시면 수정하세요.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "본질 추출 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setGeneratingEssence(prev => ({ ...prev, [agentId]: false }));
+    }
   };
 
   const saveCanonChange = (agentId: number) => {
@@ -1495,11 +1537,25 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                         
                         {/* Custom Rule 입력 필드 (custom 선택 시에만 표시) */}
                         {agentCanonMode[groupAgent.agentId] === 'custom' && (
-                          <div className="pl-24">
-                            <textarea
-                              className="w-full px-3 py-2 text-sm border rounded-md dark:bg-gray-800 dark:border-gray-700 dark:text-gray-100"
-                              rows={3}
-                              placeholder="이 에이전트가 반드시 지켜야 할 역할의 본질을 작성하세요.&#10;예: 모든 답변은 반드시 의학적 근거를 명시하고, 병원 방문을 권장해야 함."
+                          <div className="mt-3 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-sm text-gray-700 dark:text-gray-300">역할의 본질</Label>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleGenerateEssence(groupAgent.agentId)}
+                                disabled={!agentCanonCustomRule[groupAgent.agentId]?.trim() || generatingEssence[groupAgent.agentId]}
+                                className="text-xs"
+                                data-testid={`button-generate-essence-${groupAgent.agentId}`}
+                              >
+                                {generatingEssence[groupAgent.agentId] ? '추출 중...' : 'AI로 본질 추출'}
+                              </Button>
+                            </div>
+                            <Textarea
+                              className="w-full resize-none"
+                              rows={Math.min(10, Math.max(3.5, Math.ceil((agentCanonCustomRule[groupAgent.agentId]?.length || 0) / 50)))}
+                              placeholder="역할을 입력하거나 본질을 직접 작성하세요.&#10;예시 역할: 수학 학원 선생님&#10;예시 본질: 학생의 수준에 맞춰 단계적으로 설명하고, 이해를 확인하며, 격려를 아끼지 않는다."
                               value={agentCanonCustomRule[groupAgent.agentId] || ""}
                               onChange={(e) => handleCanonCustomRuleChange(groupAgent.agentId, e.target.value)}
                               data-testid={`textarea-custom-rule-${groupAgent.agentId}`}

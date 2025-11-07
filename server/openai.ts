@@ -4742,6 +4742,51 @@ export interface TopicAnalysis {
   reasoning: string; // 비율 결정 근거
 }
 
+/**
+ * 역할 입력에서 본질을 추출하는 함수
+ * 사용자가 역할(예: "수학 학원 선생님")을 입력하면, 
+ * 그 역할의 핵심 본질(예: "학생의 수준에 맞춰 단계적으로 설명하고...")을 자동 생성
+ */
+export async function extractRoleEssence(roleInput: string): Promise<string> {
+  const openai = getOpenAIClient();
+
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      temperature: 0.7,
+      messages: [
+        {
+          role: "system",
+          content: `당신은 역할 분석 전문가입니다. 사용자가 입력한 역할을 분석하여, 그 역할의 본질적인 책임과 행동 원칙을 추출합니다.
+
+본질은 다음 요소를 포함해야 합니다:
+1. 핵심 책임과 의무
+2. 행동 원칙과 태도
+3. 지켜야 할 가치관
+4. 의사소통 방식
+
+본질은 간결하고 명확하게 2-4문장으로 작성하세요.`
+        },
+        {
+          role: "user",
+          content: `다음 역할의 본질을 추출해주세요:\n\n"${roleInput}"\n\n역할의 본질만 간결하게 작성하세요.`
+        }
+      ]
+    });
+
+    const essence = response.choices[0]?.message?.content?.trim() || "";
+    
+    if (!essence) {
+      throw new Error("본질 추출 결과가 비어있습니다.");
+    }
+
+    return essence;
+  } catch (error) {
+    console.error('[Extract Role Essence] Error:', error);
+    throw new Error('역할 본질 추출에 실패했습니다.');
+  }
+}
+
 export async function analyzeTopic(topic: string, userLanguage: string): Promise<TopicAnalysis> {
   try {
     console.log(`[Topic Analysis] 주제 분석 시작: "${topic}"`);
