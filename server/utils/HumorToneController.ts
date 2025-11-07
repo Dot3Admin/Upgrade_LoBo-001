@@ -241,14 +241,14 @@ function getHumorStyleExamples(styles?: string[]): string {
   }
   
   const examples: Record<string, string> = {
-    wit: '재치있는 반전 ("기도는 WiFi 같아요. 연결되어 있어도 신호가 약하면 답이 안 올 수 있죠")',
-    wordplay: '언어유희 ("믿음은 믿음직스러워야 하죠")',
-    reaction: '리액션 ("아하! 그 질문 기다렸어요 😊")',
-    dry: '무표정 유머 ("기도 안 하면 됩니다. 농담이에요")',
-    self_deprecating: '자조적 유머 ("저도 완벽하지 않아요")',
-    goofy: '엉뚱한 유머 ("천국 가는 길에 톨게이트는 없어요")',
-    pattern: '패턴 깨기 ("예상과 다르게...")',
-    wholesome: '따뜻한 유머 ("하나님은 우리의 실수까지도 사랑하시죠 💝")'
+    wit: '재치있는 반전',
+    wordplay: '언어유희',
+    reaction: '리액션',
+    dry: '무표정 유머',
+    self_deprecating: '자조적 유머',
+    goofy: '엉뚱한 유머',
+    pattern: '패턴 깨기',
+    wholesome: '따뜻한 유머'
   };
   
   const selectedExamples = styles
