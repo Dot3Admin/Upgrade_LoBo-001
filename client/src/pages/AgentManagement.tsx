@@ -275,7 +275,8 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
           console.error(`Failed to load settings for agent ${groupAgent.agentId}:`, error);
           relationships[groupAgent.agentId] = RELATIONSHIP_TYPES[0]; // 기본값
           languages[groupAgent.agentId] = "question_language"; // 기본값
-          canonEnabled[groupAgent.agentId] = false; // 기본값
+          canonModes[groupAgent.agentId] = null; // 기본값
+          canonCustomRules[groupAgent.agentId] = ""; // 기본값
         }
       }
       
@@ -1297,8 +1298,8 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                         <div className="flex items-center gap-3">
                           <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">Canon Lock</span>
                           <Select 
-                            value={agentCanonMode[groupAgent.agentId] || ""}
-                            onValueChange={(value) => handleCanonModeChange(groupAgent.agentId, value || null)}
+                            value={agentCanonMode[groupAgent.agentId] || "none"}
+                            onValueChange={(value) => handleCanonModeChange(groupAgent.agentId, value === "none" ? null : value)}
                           >
                             <SelectTrigger className="flex-1 max-w-xs">
                               <SelectValue placeholder="선택안함">
@@ -1309,7 +1310,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                               </SelectValue>
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="">선택안함</SelectItem>
+                              <SelectItem value="none">선택안함</SelectItem>
                               <SelectItem value="biblical">성경적 (목사님용)</SelectItem>
                               <SelectItem value="teacher">선생님</SelectItem>
                               <SelectItem value="customer_service">서비스 상담사</SelectItem>
