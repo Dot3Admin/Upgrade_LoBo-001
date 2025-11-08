@@ -138,12 +138,24 @@ export async function buildCharacterPersona(agent: Agent, relationshipType?: str
   const thinkingFlow = getThinkingFlow(name);
   const speechStyle = getSpeechStyle(name);
   
+  // 🔒 Canon Lock 설정 로드 (Canon/Tone Profile 건너뛰기 여부 결정)
+  let canonLockSettings: any = null;
+  try {
+    canonLockSettings = await storage.getAgentCanon(agent.id);
+    if (canonLockSettings?.strictMode) {
+      console.log(`[🔒 Canon Lock (Persona)] ${name}: Canon Lock 활성화됨 - Canon/Tone Profile 건너뛰기`);
+    }
+  } catch (error) {
+    console.error(`[❌ Canon Lock Load (Persona)] ${name}: Canon Lock 설정 로드 실패`, error);
+  }
+  
   // ========================================
   // 🎯 LAYER 1: CANON - "무엇을 말할지" (지식/사실/교리)
   // ========================================
   let canonSection = '';
   
-  if (agent.canonProfileId) {
+  // ⚠️ Canon Lock 활성화 시 Canon Profile 건너뛰기
+  if (agent.canonProfileId && !canonLockSettings?.strictMode) {
     try {
       const canonProfile = await storage.getCanonProfile(agent.canonProfileId);
       if (canonProfile && canonProfile.rules) {
@@ -194,7 +206,8 @@ ${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
   // ========================================
   let styleSection = '';
   
-  if (agent.toneProfileId) {
+  // ⚠️ Canon Lock 활성화 시 Tone Profile 건너뛰기
+  if (agent.toneProfileId && !canonLockSettings?.strictMode) {
     try {
       const toneProfile = await storage.getToneProfile(agent.toneProfileId);
       if (toneProfile) {
