@@ -1284,8 +1284,22 @@ async function buildPersonaSystemPrompt(
     return buildLightweightPrompt(agentName, agentDescription, additionalPrompt);
   }
   
+  // 🔒 Canon Lock 설정 먼저 로드 (다른 프로파일 로드 여부 결정)
+  let canonLockSettings: any = null;
+  
+  if (agentId) {
+    try {
+      canonLockSettings = await storage.getAgentCanon(agentId);
+      if (canonLockSettings?.strictMode) {
+        console.log(`[🔒 Canon Lock] ${agentName}: Canon Lock 활성화됨 - strictMode: ${canonLockSettings.strictMode}, customRule: ${canonLockSettings.customRule ? '있음' : '없음'}`);
+      }
+    } catch (error) {
+      console.error(`[❌ Canon Lock Load] ${agentName}: Canon Lock 설정 로드 실패`, error);
+    }
+  }
+  
   // 🎬 Canon Lock 감지: 모든 하드코딩 건너뛰고 최소 프롬프트만 사용
-  const isCanonLockActive = additionalPrompt.includes('🎬 **당신이 맡은 역할 (Canon Lock):**');
+  const isCanonLockActive = additionalPrompt.includes('🎬 **당신이 맡은 역할 (Canon Lock):**') || canonLockSettings?.strictMode;
   if (isCanonLockActive) {
     console.log(`[🎬 Canon Lock Override] ${agentName}: 모든 하드코딩 건너뛰기, 커스텀 규칙만 사용`);
     // 최소 프롬프트: 기본 정체성 + Canon Lock 커스텀 규칙만
@@ -1297,9 +1311,9 @@ ${additionalPrompt}
   }
   
   // 🎯 Canon-Style 분리 아키텍처: Canon/Tone Profile DB 조회
+  // ⚠️ Canon Lock 비활성화 상태에서만 로드
   let canonProfile: any = null;
   let toneProfile: any = null;
-  let canonLockSettings: any = null;
   
   if (agentId) {
     try {
@@ -1313,12 +1327,6 @@ ${additionalPrompt}
       if (agent?.toneProfileId) {
         toneProfile = await storage.getToneProfile(agent.toneProfileId);
         console.log(`[🗣️ Tone Profile] ${agentName}: Tone Profile 로드 완료 - ${toneProfile?.name}`);
-      }
-      
-      // 🔒 Canon Lock 설정 로드 (커스텀 규칙 포함)
-      canonLockSettings = await storage.getAgentCanon(agentId);
-      if (canonLockSettings) {
-        console.log(`[🔒 Canon Lock] ${agentName}: Canon Lock 설정 로드 완료 - strictMode: ${canonLockSettings.strictMode}, customRule: ${canonLockSettings.customRule ? '있음' : '없음'}`);
       }
     } catch (error) {
       console.error(`[❌ Profile Load] ${agentName}: Canon/Tone Profile 로드 실패`, error);
@@ -2459,22 +2467,44 @@ export async function generateChatResponse(
     // 🎯 정상 답변 모드 계속 진행
     console.log(`[✅ 정상 답변 모드] ${agentName}: 지식 범위 내 질문, 일반 응답 생성 진행`);
 
+    // 🔒 Canon Lock 설정 로드 (유머 프롬프트 건너뛰기 여부 결정)
+    let canonLockSettings: any = null;
+    if (agentId) {
+      try {
+        canonLockSettings = await storage.getAgentCanon(agentId);
+        if (canonLockSettings?.strictMode) {
+          console.log(`[🔒 Canon Lock] ${agentName}: Canon Lock 활성화됨 - strictMode: ${canonLockSettings.strictMode}`);
+        }
+      } catch (error) {
+        console.error(`[❌ Canon Lock Load] ${agentName}: Canon Lock 설정 로드 실패`, error);
+      }
+    }
+
     // 🎚️ 유머 톤 컨트롤러로 프롬프트 생성 (맥락 인식형) - generateChatResponse용
-    const effectiveHumorLevel = agentHumor?.enabled ? 5 : 0;
-    console.log(`[DEBUG 유머] ${agentName}: enabled=${agentHumor?.enabled}, styles=${agentHumor?.styles?.join(',')}, effectiveLevel=${effectiveHumorLevel}, reactionIntensity=${reactionIntensity}, context=${context}`);
-    const humorConfig = buildHumorTonePrompt(
-      {
-        name: agentName,
-        persona: agentDescription,
-        humorLevel: effectiveHumorLevel,
-        reactionIntensity: reactionIntensity,
-        context: context,
-        language: responseLanguage,
-        styles: agentHumor?.styles ?? []
-      },
-      'production' // 🔥 경량 모드 사용 (100 토큰)
-    );
-    console.log(`[DEBUG 유머] ${agentName}: humorPrompt 길이=${humorConfig.systemPrompt.length}글자, adjustedHumor=${humorConfig.adjustedHumorLevel}`);
+    // ⚠️ Canon Lock 활성화 시 유머 프롬프트 건너뛰기
+    const isCanonLockActive = additionalPrompt.includes('🎬 **당신이 맡은 역할 (Canon Lock):**') || canonLockSettings?.strictMode;
+    let humorConfig: { systemPrompt: string; adjustedHumorLevel: number; warnings?: string[] };
+    
+    if (isCanonLockActive) {
+      console.log(`[🎬 Canon Lock] ${agentName}: 유머 프롬프트 건너뛰기`);
+      humorConfig = { systemPrompt: '', adjustedHumorLevel: 0 };
+    } else {
+      const effectiveHumorLevel = agentHumor?.enabled ? 5 : 0;
+      console.log(`[DEBUG 유머] ${agentName}: enabled=${agentHumor?.enabled}, styles=${agentHumor?.styles?.join(',')}, effectiveLevel=${effectiveHumorLevel}, reactionIntensity=${reactionIntensity}, context=${context}`);
+      humorConfig = buildHumorTonePrompt(
+        {
+          name: agentName,
+          persona: agentDescription,
+          humorLevel: effectiveHumorLevel,
+          reactionIntensity: reactionIntensity,
+          context: context,
+          language: responseLanguage,
+          styles: agentHumor?.styles ?? []
+        },
+        'production' // 🔥 경량 모드 사용 (100 토큰)
+      );
+      console.log(`[DEBUG 유머] ${agentName}: humorPrompt 길이=${humorConfig.systemPrompt.length}글자, adjustedHumor=${humorConfig.adjustedHumorLevel}`);
+    }
 
     // 🎯 페르소나 OS: 관계별 맞춤형 시스템 프롬프트 구성
     const systemPrompt = await buildPersonaSystemPrompt(
@@ -2658,21 +2688,43 @@ export async function generateStreamingChatResponse(
       console.log(`[🔥 generateStreamingChatResponse] ${agentName}: 언어 분석 = ${detectedAgentLanguage}`);
     }
     
+    // 🔒 Canon Lock 설정 로드 (유머 프롬프트 건너뛰기 여부 결정)
+    let canonLockSettings: any = null;
+    if (agentId) {
+      try {
+        canonLockSettings = await storage.getAgentCanon(agentId);
+        if (canonLockSettings?.strictMode) {
+          console.log(`[🔒 Canon Lock (Streaming)] ${agentName}: Canon Lock 활성화됨 - strictMode: ${canonLockSettings.strictMode}`);
+        }
+      } catch (error) {
+        console.error(`[❌ Canon Lock Load (Streaming)] ${agentName}: Canon Lock 설정 로드 실패`, error);
+      }
+    }
+    
     // 🎚️ 유머 톤 컨트롤러로 프롬프트 생성 (맥락 인식형) - generateStreamingChatResponse용
-    const effectiveHumorLevel = agentHumor?.enabled ? 5 : 0;
-    console.log(`[DEBUG 유머 (Streaming)] ${agentName}: enabled=${agentHumor?.enabled}, effectiveLevel=${effectiveHumorLevel}, reactionIntensity=${reactionIntensity}, context=${context}`);
-    const humorConfig = buildHumorTonePrompt(
-      {
-        name: agentName,
-        persona: agentDescription,
-        humorLevel: effectiveHumorLevel,
-        reactionIntensity: reactionIntensity,
-        context: context,
-        language: responseLanguage,
-        styles: agentHumor?.styles ?? []
-      },
-      'production' // 🔥 경량 모드 사용 (100 토큰)
-    );
+    // ⚠️ Canon Lock 활성화 시 유머 프롬프트 건너뛰기
+    const isCanonLockActive = additionalPrompt.includes('🎬 **당신이 맡은 역할 (Canon Lock):**') || canonLockSettings?.strictMode;
+    let humorConfig: { systemPrompt: string; adjustedHumorLevel: number; warnings?: string[] };
+    
+    if (isCanonLockActive) {
+      console.log(`[🎬 Canon Lock (Streaming)] ${agentName}: 유머 프롬프트 건너뛰기`);
+      humorConfig = { systemPrompt: '', adjustedHumorLevel: 0 };
+    } else {
+      const effectiveHumorLevel = agentHumor?.enabled ? 5 : 0;
+      console.log(`[DEBUG 유머 (Streaming)] ${agentName}: enabled=${agentHumor?.enabled}, effectiveLevel=${effectiveHumorLevel}, reactionIntensity=${reactionIntensity}, context=${context}`);
+      humorConfig = buildHumorTonePrompt(
+        {
+          name: agentName,
+          persona: agentDescription,
+          humorLevel: effectiveHumorLevel,
+          reactionIntensity: reactionIntensity,
+          context: context,
+          language: responseLanguage,
+          styles: agentHumor?.styles ?? []
+        },
+        'production' // 🔥 경량 모드 사용 (100 토큰)
+      );
+    }
     
     // 🎯 페르소나 OS: 관계별 맞춤형 시스템 프롬프트 구성
     const systemPrompt = await buildPersonaSystemPrompt(
