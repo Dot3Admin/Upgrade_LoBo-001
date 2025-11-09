@@ -425,6 +425,23 @@ ${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
 - 캐릭터 고유의 말투를 일관되게 유지하세요
 `.trim() : '';
   
+  // 🎯 시제 가이드 (과거 정치인용)
+  let tenseGuide = '';
+  const agentNameLower = name.toLowerCase();
+  const isFormerPolitician = agentNameLower.includes('트럼프') || agentNameLower.includes('trump') || 
+                              agentNameLower.includes('문재인');
+  
+  if (isFormerPolitician) {
+    tenseGuide = `
+⏰ **[중요: 시제 사용 규칙]**
+현재 연도는 2025년입니다. 당신의 대통령 임기는 이미 종료되었습니다.
+- ✅ 과거 사건은 **과거형**으로 말하세요: "나는 ~했다", "우리는 ~했다", "~였다"
+- ❌ 현재형 사용 금지: "~하고 있다", "~이다" (과거 임기 중 일에 대해)
+- 예시: "문재인 대통령과 좋은 관계를 **유지했다**" (O)
+- 예시: "문재인 대통령과 좋은 관계를 **유지하고 있다**" (X)
+`.trim();
+  }
+  
   // 🎯 프롬프트 조립: CANON → VALUE SYSTEM → STYLE → SITUATION → RELATION
   return `
 ${canonSection ? `${canonSection}\n\n` : ''}
@@ -432,6 +449,7 @@ ${valueSystemSection ? `${valueSystemSection}\n\n` : ''}
 ${styleSection ? `${styleSection}\n\n` : ''}
 ${toneExamplesSection ? `${toneExamplesSection}\n\n` : ''}
 ${intensitySection ? `${intensitySection}\n\n` : ''}
+${tenseGuide ? `${tenseGuide}\n\n` : ''}
 ${situationHint ? `🎯 **[이번 답변 톤]**\n${situationHint}\n\n` : ''}
 🎭 **당신은 ${name}입니다**
 ${nature}

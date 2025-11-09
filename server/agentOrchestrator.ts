@@ -376,6 +376,10 @@ export class AgentOrchestrator {
     if (name.includes('나폴레옹') || name.includes('napoleon')) return "18-19세기 프랑스 (1769-1821)";
     if (name.includes('셰익스피어') || name.includes('shakespeare')) return "엘리자베스 시대 (1564-1616)";
     
+    // 현대 정치인 (임기 종료)
+    if (name.includes('트럼프') || name.includes('trump')) return "미국 제45대 대통령 (2017-2021)";
+    if (name.includes('문재인')) return "대한민국 제19대 대통령 (2017-2022)";
+    
     // 현대 캐릭터들
     if (desc.includes('판매') || desc.includes('직원') || desc.includes('매장')) return "현대 (1990-2024)";
     if (desc.includes('선생님') || desc.includes('교사')) return "현대 (1980-2024)";
@@ -842,6 +846,21 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       );
       console.log(`[📚 RAG] ${agent.name}: 문서 기반 컨텍스트 검색 완료`);
       
+      // 🗞️ 뉴스 컨텍스트 추가 (뉴스 관련 질문일 때만)
+      if (this.isNewsRelatedQuestion(userMessage)) {
+        try {
+          const newsContext = await this.loadNewsContext(userMessage, userMessage, 3);
+          if (newsContext) {
+            enhancedProfessionalPrompt += '\n\n' + newsContext;
+            console.log(`[🗞️ 뉴스] ${agent.name}: 뉴스 컨텍스트 추가 완료`);
+          } else {
+            console.log(`[🗞️ 뉴스] ${agent.name}: 검색된 뉴스 없음`);
+          }
+        } catch (error) {
+          console.error(`[❌ 뉴스] ${agent.name}: 뉴스 검색 실패:`, error);
+        }
+      }
+      
       // 프롬프트 적용 후 (최종)
       const afterPrompt = enhancedProfessionalPrompt;
       
@@ -974,6 +993,10 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     if (name.includes('소크라테스')) return -399;
     if (name.includes('나폴레옹')) return 1821;
     if (name.includes('셰익스피어')) return 1616;
+    
+    // 현대 정치인 (임기 종료)
+    if (name.includes('트럼프') || name.includes('trump')) return 2021; // 대통령 임기 종료
+    if (name.includes('문재인')) return 2022; // 대통령 임기 종료
     
     // 현대 캐릭터는 2024까지 허용
     if (era.includes('현대') || era.includes('1990') || era.includes('1980')) return 2024;
@@ -4674,6 +4697,21 @@ ${characterBriefs}
         professionalPrompt
       );
       console.log(`[📚 RAG Group Chat] ${agent.name}: 문서 기반 컨텍스트 검색 완료`);
+
+      // 🗞️ 뉴스 컨텍스트 추가 (뉴스 관련 질문일 때만)
+      if (this.isNewsRelatedQuestion(question)) {
+        try {
+          const newsContext = await this.loadNewsContext(question, question, 3);
+          if (newsContext) {
+            professionalPrompt += '\n\n' + newsContext;
+            console.log(`[🗞️ 뉴스 Group Chat] ${agent.name}: 뉴스 컨텍스트 추가 완료`);
+          } else {
+            console.log(`[🗞️ 뉴스 Group Chat] ${agent.name}: 검색된 뉴스 없음`);
+          }
+        } catch (error) {
+          console.error(`[❌ 뉴스 Group Chat] ${agent.name}: 뉴스 검색 실패:`, error);
+        }
+      }
 
       // 🌍 전달받은 언어 제약 사용 및 동적 언어 감지
       const additionalLanguageInstruction = languageConstraint;
