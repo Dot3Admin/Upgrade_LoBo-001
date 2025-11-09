@@ -21,6 +21,7 @@ import { generateToneProfiles, generateToneGuidelinesPrompt } from './characterT
 import { generateTurnBasedScenario, type TurnResponse } from './turnBasedScenario';
 import { smartSplit, shouldSplit } from './utils/textSplitter';
 import { enhancePromptWithRAG } from './ragHelper';
+import { getNewsService } from './newsService';
 
 export interface OrchestrationRequest {
   question: string;
@@ -6006,6 +6007,56 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
         // 5️⃣ 알 수 없는 에러는 안전하게 재시도 (최대 3회 제한 있음)
         return true;
     }
+  }
+
+  // 🗞️ 뉴스 관련 질문 감지
+  private isNewsRelatedQuestion(question: string): boolean {
+    const newsKeywords = ['뉴스', '소식', '사건', '이슈', '보도', '기사', '트럼프', 'FOMC', '금리', '경제', '정치', '사회'];
+    return newsKeywords.some(keyword => question.includes(keyword));
+  }
+
+  // 🗞️ 뉴스 컨텍스트 로드 (DB 검색)
+  private async loadNewsContext(question: string, userMessage: string, limit: number = 3): Promise<string> {
+    try {
+      // newsService 초기화 (lazy loading)
+      const newsService = getNewsService();
+      
+      // 뉴스 검색 (키워드 추출)
+      const keywords = this.extractNewsKeywords(question);
+      const newsArticles = await newsService.searchNews(keywords, userMessage, limit);
+      
+      if (newsArticles.length === 0) {
+        return '';
+      }
+
+      // 뉴스 컨텍스트 포맷팅
+      const newsContext = newsArticles.map((article, idx) => `
+📰 **[뉴스 ${idx + 1}]: ${article.title}**
+- 출처: ${article.source}
+- 날짜: ${article.publishedAt ? new Date(article.publishedAt).toLocaleDateString('ko-KR') : '날짜 없음'}
+- 요약: ${article.summary || article.content.substring(0, 200)}...
+`).join('\n');
+
+      return `
+🗞️ **[최근 뉴스 컨텍스트]**
+다음은 질문과 관련된 최근 뉴스입니다. 이를 참고하여 답변하되, 자신의 가치관(Value System)에 기반하여 판단하세요:
+
+${newsContext}
+`.trim();
+    } catch (error) {
+      console.error('[❌ 뉴스 로드] 뉴스 컨텍스트 로드 실패:', error);
+      return '';
+    }
+  }
+
+  // 🗞️ 뉴스 검색 키워드 추출
+  private extractNewsKeywords(question: string): string {
+    // 간단한 키워드 추출 (불용어 제거 후 핵심 단어만)
+    const stopwords = ['이', '그', '저', '것', '수', '등', '들', '및', '그리고', '또는', '하지만'];
+    const words = question.split(/\s+/).filter(word => 
+      word.length > 1 && !stopwords.includes(word)
+    );
+    return words.slice(0, 3).join(' '); // 상위 3개 키워드만
   }
 }
 

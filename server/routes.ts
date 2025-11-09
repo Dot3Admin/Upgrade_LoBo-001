@@ -11,6 +11,7 @@ import { setupAuth, isAuthenticated } from "./auth";
 import { isAdmin } from "./middleware/isAdmin";
 import { setupAdminRoutes } from "./admin";
 import { cardLayoutRouter } from "./cardLayoutRouter";
+import { initNewsService } from "./newsService";
 import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations, getRecommendationHistory, saveRecommendationHistory, clearRecommendationHistory, selectAgentsForQuestion, removeRhythmTags, extractRoleEssence } from "./openai";
 import { 
   summarizeText, 
@@ -905,6 +906,14 @@ const imageUpload = multer({
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
+
+  // Initialize NewsService
+  try {
+    initNewsService(storage);
+    console.log('[📰 뉴스 서비스] 초기화 완료');
+  } catch (error) {
+    console.error('[❌ 뉴스 서비스] 초기화 실패:', error);
+  }
 
   // Initialize default agents if they don't exist
   try {

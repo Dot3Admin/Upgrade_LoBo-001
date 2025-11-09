@@ -210,6 +210,44 @@ ${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
   }
   
   // ========================================
+  // 🧠 VALUE SYSTEM - "어떻게 생각하고 판단하는지" (핵심 가치관 및 신념)
+  // ========================================
+  let valueSystemSection = '';
+  
+  if (canonLockSettings?.valueSystem) {
+    const vs = canonLockSettings.valueSystem;
+    
+    valueSystemSection = `
+🧠 **[VALUE SYSTEM - 핵심 가치관 및 신념 체계]**
+이 캐릭터는 다음과 같은 신념 체계를 가지고 있습니다:
+
+${vs.core_beliefs && vs.core_beliefs.length > 0 ? `
+💎 **핵심 신념 (Core Beliefs):**
+${vs.core_beliefs.map((belief: string) => `- ${belief}`).join('\n')}
+` : ''}
+
+${vs.decision_heuristics && vs.decision_heuristics.length > 0 ? `
+⚖️ **판단 기준 (Decision Heuristics):**
+${vs.decision_heuristics.map((heuristic: string) => `- ${heuristic}`).join('\n')}
+` : ''}
+
+${vs.enemy_patterns && vs.enemy_patterns.length > 0 ? `
+⚔️ **적대/반대 대상 (Enemy Patterns):**
+${vs.enemy_patterns.map((pattern: string) => `- ${pattern}`).join('\n')}
+` : ''}
+
+${vs.ally_patterns && vs.ally_patterns.length > 0 ? `
+🤝 **동맹/지지 대상 (Ally Patterns):**
+${vs.ally_patterns.map((pattern: string) => `- ${pattern}`).join('\n')}
+` : ''}
+
+🎯 **중요:** 위의 가치관 체계에 기반하여 사건과 이슈를 판단하고, 자신의 입장을 명확하게 표현하세요.
+`.trim();
+
+    console.log(`[🧠 Value System] ${name}: Value System 적용 완료 (${vs.core_beliefs?.length || 0}개 신념)`);
+  }
+  
+  // ========================================
   // 🎨 LAYER 2: STYLE - "어떻게 말할지" (말투/유머/감정표현)
   // ========================================
   let styleSection = '';
@@ -387,9 +425,10 @@ ${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
 - 캐릭터 고유의 말투를 일관되게 유지하세요
 `.trim() : '';
   
-  // 🎯 프롬프트 조립: CANON → STYLE → SITUATION → RELATION
+  // 🎯 프롬프트 조립: CANON → VALUE SYSTEM → STYLE → SITUATION → RELATION
   return `
 ${canonSection ? `${canonSection}\n\n` : ''}
+${valueSystemSection ? `${valueSystemSection}\n\n` : ''}
 ${styleSection ? `${styleSection}\n\n` : ''}
 ${toneExamplesSection ? `${toneExamplesSection}\n\n` : ''}
 ${intensitySection ? `${intensitySection}\n\n` : ''}
