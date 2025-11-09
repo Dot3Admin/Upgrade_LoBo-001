@@ -1664,6 +1664,7 @@ export class DatabaseStorage implements IStorage {
         updatedAt: groupChats.updatedAt,
         lastMessageAt: groupChats.lastMessageAt,
         languageLevel: groupChats.languageLevel,
+        provider: groupChats.provider,
         model: groupChats.model,
         temperature: groupChats.temperature,
         metaPrompt: groupChats.metaPrompt,
