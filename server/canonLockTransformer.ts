@@ -593,7 +593,7 @@ export function transformPromptForCanonLock(
 
   // Canon Lock 규칙 먼저 추가 (최우선 적용)
   let canonRule = '';
-  if (strictMode === 'custom' && customRule) {
+  if ((strictMode === 'custom' || strictMode === 'balanced') && customRule) {
     // 커스텀 규칙을 구체적인 행동 템플릿으로 확장
     const expandedRule = expandCanonLockRule(customRule, characterName);
     canonRule = `
