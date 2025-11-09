@@ -613,7 +613,7 @@ export default function ChatSettings() {
             </div>
 
             {/* Temperature 슬라이더 */}
-            <div>
+            <div className="mb-4">
               <label className="text-sm font-medium text-gray-700 block mb-2">
                 Temperature: {Number(newGptTemperature ?? 1.0).toFixed(2)}
               </label>
@@ -635,6 +635,22 @@ export default function ChatSettings() {
                 0.0-0.3: 사실 기반 응답, 0.7-1.0: 균형잡힌 응답, 1.5-2.0: 창의적 응답
               </p>
             </div>
+
+            {/* AI 설정 저장 버튼 */}
+            <Button 
+              onClick={() => {
+                updateAISettingsMutation.mutate({
+                  provider: newProvider,
+                  model: newGptModel,
+                  temperature: newGptTemperature
+                });
+              }}
+              disabled={updateAISettingsMutation.isPending}
+              className="w-full"
+              data-testid="button-save-ai-settings"
+            >
+              {updateAISettingsMutation.isPending ? "저장 중..." : "AI 설정 저장"}
+            </Button>
           </div>
 
           {/* 공유 설정 섹션 */}
