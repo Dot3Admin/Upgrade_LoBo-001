@@ -759,7 +759,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     let canonSettings: any = null;
     try {
       canonSettings = await storage.getAgentCanon(agent.id);
-      canonEnabled = canonSettings?.strictMode === true;
+      canonEnabled = !!canonSettings?.strictMode; // null이 아닌 값이 있으면 활성화
       console.log(`[🔒 Canon Lock] ${agent.name}: ${canonEnabled ? '활성화' : '비활성화'} (strictMode: ${canonSettings?.strictMode || 'null'}, customRule: ${canonSettings?.customRule ? '있음' : '없음'})`);
       console.log(`[🔒 Canon Lock DEBUG] canonSettings:`, JSON.stringify(canonSettings, null, 2));
     } catch (error) {
@@ -781,10 +781,16 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         // 🎯 새로운 프롬프트 우선순위: character_thinking > tone_relationship > tone_intensity
         const parts = [];
         
+        // 🎯 상황 감지 및 톤 힌트 생성 (토큰 효율적)
+        const { detectSituation, getSituationToneHint, logSituationDetection } = await import('./situationDetector');
+        const situation = detectSituation(userMessage);
+        const situationHint = getSituationToneHint(situation);
+        logSituationDetection(userMessage, situation);
+        
         // 1단계: 캐릭터 본질 + 사고 흐름 (서술형 페르소나)
-        const characterPersona = await buildCharacterPersona(agent as any, relationship, canonEnabled, conversationHistory);
+        const characterPersona = await buildCharacterPersona(agent as any, relationship, canonEnabled, conversationHistory, situationHint);
         parts.push(characterPersona);
-        console.log(`[🎭 서술형 페르소나] 1단계: 캐릭터 본질 적용 (${agent.name})`);
+        console.log(`[🎭 서술형 페르소나] 1단계: 캐릭터 본질 적용 (${agent.name}, 상황: ${situation})`);
         
         // 2단계: 관계 맥락 + 톤 강도 (이미 buildCharacterAwareTone에 포함됨)
         if (relationshipTonePrompt) {
@@ -2988,7 +2994,7 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
       let agentCanonEnabled = false;
       try {
         const canonSettings = await storage.getAgentCanon(messageData.agentId);
-        agentCanonEnabled = canonSettings?.strictMode === true;
+        agentCanonEnabled = !!canonSettings?.strictMode; // null이 아닌 값이 있으면 활성화
       } catch (error) {
         // Canon Lock 설정이 없으면 기본값 false 사용
       }
