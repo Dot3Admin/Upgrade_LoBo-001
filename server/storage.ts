@@ -970,6 +970,9 @@ export class DatabaseStorage implements IStorage {
           visibility: groupChats.visibility,
           embedEnabled: groupChats.embedEnabled,
           sharingMode: groupChats.sharingMode,
+          provider: groupChats.provider,
+          model: groupChats.model,
+          temperature: groupChats.temperature,
           createdAt: groupChats.createdAt,
           updatedAt: groupChats.updatedAt,
           lastMessageAt: groupChats.lastMessageAt
@@ -987,6 +990,9 @@ export class DatabaseStorage implements IStorage {
           visibility: groupChats.visibility,
           embedEnabled: groupChats.embedEnabled,
           sharingMode: groupChats.sharingMode,
+          provider: groupChats.provider,
+          model: groupChats.model,
+          temperature: groupChats.temperature,
           createdAt: groupChats.createdAt,
           updatedAt: groupChats.updatedAt,
           lastMessageAt: groupChats.lastMessageAt
@@ -1103,6 +1109,9 @@ export class DatabaseStorage implements IStorage {
           createdBy: groupChats.createdBy,
           visibility: groupChats.visibility,
           sharingMode: groupChats.sharingMode,
+          provider: groupChats.provider,
+          model: groupChats.model,
+          temperature: groupChats.temperature,
           createdAt: groupChats.createdAt,
           updatedAt: groupChats.updatedAt,
           lastMessageAt: groupChats.lastMessageAt
@@ -1225,6 +1234,7 @@ export class DatabaseStorage implements IStorage {
         updatedAt: groupChats.updatedAt,
         lastMessageAt: groupChats.lastMessageAt,
         languageLevel: groupChats.languageLevel,
+        provider: groupChats.provider,
         assistantId: groupChats.assistantId,
         threadId: groupChats.threadId,
         visibility: groupChats.visibility,
