@@ -6089,12 +6089,27 @@ ${newsContext}
 
   // 🗞️ 뉴스 검색 키워드 추출
   private extractNewsKeywords(question: string): string {
-    // 간단한 키워드 추출 (불용어 제거 후 핵심 단어만)
-    const stopwords = ['이', '그', '저', '것', '수', '등', '들', '및', '그리고', '또는', '하지만'];
-    const words = question.split(/\s+/).filter(word => 
-      word.length > 1 && !stopwords.includes(word)
-    );
-    return words.slice(0, 3).join(' '); // 상위 3개 키워드만
+    // @ 멘션 제거
+    let cleaned = question.replace(/@[\w가-힣]+/g, '').trim();
+    
+    // 불용어 및 일반적 질문 패턴 제거
+    const stopwords = ['이', '그', '저', '것', '수', '등', '들', '및', '그리고', '또는', '하지만', 
+                       '어떻게', '생각하시나요', '알려줘', '어때', '최근', '오늘', '지금'];
+    
+    // 핵심 키워드 추출 (한국, 정치, 경제 등)
+    const words = cleaned.split(/\s+/)
+      .filter(word => word.length > 1 && !stopwords.includes(word))
+      .slice(0, 5); // 상위 5개 키워드
+    
+    // 카테고리 키워드 우선 (정치, 경제, 사회, 국제 등)
+    const categoryKeywords = ['정치', '경제', '사회', '국제', '기술', '한국', '미국', '중국', '북한'];
+    const matchedCategories = words.filter(w => categoryKeywords.some(cat => w.includes(cat)));
+    
+    if (matchedCategories.length > 0) {
+      return matchedCategories.join(' ');
+    }
+    
+    return words.join(' ');
   }
 }
 
