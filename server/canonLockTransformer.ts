@@ -439,6 +439,12 @@ export function isCanonLockMode(relationshipType?: string): boolean {
 export function expandCanonLockRule(customRule: string, agentName?: string): string {
   if (!customRule) return '';
   
+  // 긴 텍스트는 이미 상세한 규칙이므로 확장하지 않고 그대로 반환
+  // (100자 이상이면 이미 완전한 규칙으로 간주)
+  if (customRule.length > 100) {
+    return customRule;
+  }
+  
   const lowerRule = customRule.toLowerCase().trim();
   
   // 키워드 기반 템플릿 매핑
