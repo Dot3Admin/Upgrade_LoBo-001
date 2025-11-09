@@ -3773,10 +3773,16 @@ export class DatabaseStorage implements IStorage {
   async searchNewsArticles(query: string, category?: string, limit: number = 20): Promise<NewsArticle[]> {
     const conditions = [];
     
-    // 제목 또는 내용에서 검색
-    conditions.push(
-      sql`(${newsArticles.title} ILIKE ${`%${query}%`} OR ${newsArticles.content} ILIKE ${`%${query}%`})`
-    );
+    // 키워드를 공백으로 분리하여 각각 OR 조건으로 검색
+    const keywords = query.trim().split(/\s+/).filter(k => k.length > 0);
+    
+    if (keywords.length > 0) {
+      const keywordConditions = keywords.map(keyword => 
+        sql`(${newsArticles.title} ILIKE ${`%${keyword}%`} OR ${newsArticles.content} ILIKE ${`%${keyword}%`})`
+      );
+      // 키워드 중 하나라도 매칭되면 OK
+      conditions.push(sql`(${sql.join(keywordConditions, sql` OR `)})`);
+    }
     
     // 카테고리 필터링
     if (category) {

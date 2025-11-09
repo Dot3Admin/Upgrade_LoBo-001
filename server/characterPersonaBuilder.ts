@@ -632,9 +632,9 @@ ${nature}
 🧠 **사고 패턴:**
 ${thinkingFlow}
 
-💬 **말투 특징:**
+${!canonEnabled ? `💬 **말투 특징:**
 ${speechStyle}
-
+` : ''}
 ${example ? `\n${example}\n` : ''}
 
 ⚠️ **핵심:**
