@@ -87,11 +87,12 @@ export class NewsService {
 
   /**
    * 질문 유형 판단: 실시간 검색이 필요한지 여부
-   * - 실시간 키워드: "지금", "현재", "오늘", "최근", "방금", "실시간"
-   * - 일반 키워드: "~에 대해", "~이란", "~분석", "~의견"
+   * - 실시간 키워드: "지금", "현재", "오늘", "방금", "실시간" (강한 시간성)
+   * - 일반 키워드: "최근", "~에 대해", "~이란", "~분석" (약한 시간성, DB로 충분)
    */
   isRealTimeQuery(userMessage: string): boolean {
-    const realTimeKeywords = ['지금', '현재', '오늘', '최근', '방금', '실시간', '지금까지', '현재까지', '최신'];
+    // 강한 시간성 키워드만 실시간 검색 (DB 우선 정책)
+    const realTimeKeywords = ['지금', '현재', '오늘', '방금', '실시간', '지금까지', '현재까지'];
     return realTimeKeywords.some(keyword => userMessage.includes(keyword));
   }
 
@@ -103,11 +104,19 @@ export class NewsService {
    * @returns 뉴스 리스트
    */
   async searchNews(query: string, userMessage: string, limit: number = 5): Promise<NewsArticle[]> {
+    // 일단 항상 DB 검색을 먼저 시도 (RSS 피드가 저장되어 있으므로)
+    console.log(`[📚 뉴스 DB 검색] 쿼리: "${query}"`);
+    const dbResults = await this.storage.searchNewsArticles(query, undefined, limit);
+    
+    if (dbResults.length > 0) {
+      console.log(`[✅ DB 검색] ${dbResults.length}개 뉴스 발견`);
+      return dbResults;
+    }
+    
+    // DB에 없고 실시간 키워드가 있으면 웹 검색 시도
     const isRealTime = this.isRealTimeQuery(userMessage);
-
     if (isRealTime) {
-      console.log(`[🔍 뉴스] 실시간 웹 검색 모드: "${query}"`);
-      // 실시간 웹 검색 시도
+      console.log(`[🔍 뉴스 웹 검색] DB에 결과 없음, 웹 검색 시도: "${query}"`);
       try {
         const webResults = await this.performWebSearch(query, limit);
         if (webResults.length > 0) {
@@ -115,14 +124,12 @@ export class NewsService {
           return webResults;
         }
       } catch (error) {
-        console.error(`[❌ 웹 검색] 실패, DB로 폴백:`, error);
+        console.error(`[❌ 웹 검색] 실패:`, error);
       }
-      // 웹 검색 실패 시 DB 폴백
-      return await this.storage.searchNewsArticles(query, undefined, limit);
-    } else {
-      console.log(`[📚 뉴스] DB 검색 모드: "${query}"`);
-      return await this.storage.searchNewsArticles(query, undefined, limit);
     }
+    
+    console.log(`[❌ 뉴스 검색] DB와 웹 검색 모두 결과 없음`);
+    return [];
   }
   
   /**
