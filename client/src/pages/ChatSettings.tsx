@@ -34,6 +34,7 @@ export default function ChatSettings() {
   // 설정 상태
   const [newChatTitle, setNewChatTitle] = useState("");
   const [newLanguageLevel, setNewLanguageLevel] = useState<number | null>(null);
+  const [newProvider, setNewProvider] = useState<"openai" | "gemini">("openai");
   const [newGptModel, setNewGptModel] = useState("gpt-4o-mini");
   const [newGptTemperature, setNewGptTemperature] = useState(1.0);
   const [newMetaPrompt, setNewMetaPrompt] = useState("");
@@ -84,6 +85,7 @@ export default function ChatSettings() {
     if (groupChat) {
       setNewChatTitle(groupChat.title || "");
       setNewLanguageLevel(groupChat.languageLevel ?? null);
+      setNewProvider((groupChat as any).provider || "openai");
       setNewGptModel(groupChat.model || "gpt-4o-mini");
       setNewGptTemperature(groupChat.temperature !== undefined ? groupChat.temperature : 1.0);
       setNewMetaPrompt(groupChat.metaPrompt || "");
@@ -166,7 +168,7 @@ export default function ChatSettings() {
 
   // AI 설정 업데이트 mutation
   const updateAISettingsMutation = useMutation({
-    mutationFn: async (settings: { model: string; temperature: number }) => {
+    mutationFn: async (settings: { provider: string; model: string; temperature: number }) => {
       return await apiRequest("PATCH", `/api/group-chats/${groupChatId}/ai-settings`, settings);
     },
     onSuccess: () => {
@@ -288,9 +290,10 @@ export default function ChatSettings() {
   const handleSave = async () => {
     const titleChanged = newChatTitle.trim() && newChatTitle.trim() !== (groupChat?.title || "");
     const levelChanged = newLanguageLevel !== (groupChat?.languageLevel ?? null);
+    const providerChanged = newProvider !== ((groupChat as any)?.provider || "openai");
     const modelChanged = newGptModel !== (groupChat?.model || "gpt-4o-mini");
     const temperatureChanged = newGptTemperature !== (groupChat?.temperature !== undefined ? groupChat.temperature : 1.0);
-    const aiSettingsChanged = modelChanged || temperatureChanged;
+    const aiSettingsChanged = providerChanged || modelChanged || temperatureChanged;
     
     // 공유 설정 변경 확인
     const currentVisibility = groupChat?.visibility || 'private';
@@ -329,6 +332,7 @@ export default function ChatSettings() {
       
       if (aiSettingsChanged) {
         promises.push(updateAISettingsMutation.mutateAsync({ 
+          provider: newProvider,
           model: newGptModel, 
           temperature: newGptTemperature 
         }));
@@ -478,62 +482,133 @@ export default function ChatSettings() {
               AI 설정
             </label>
             
-            {/* GPT 모델 선택 */}
+            {/* LLM 제공자 선택 */}
             <div className="mb-4">
               <label className="text-sm font-medium text-gray-700 block mb-2">
-                GPT 모델
+                LLM 제공자
+              </label>
+              <Select value={newProvider} onValueChange={(value: "openai" | "gemini") => {
+                setNewProvider(value);
+                // 제공자 변경 시 기본 모델로 설정
+                if (value === "openai") {
+                  setNewGptModel("gpt-4o-mini");
+                } else if (value === "gemini") {
+                  setNewGptModel("gemini-1.5-flash");
+                }
+              }} data-testid="select-provider">
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="제공자 선택" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="openai">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">OpenAI</span>
+                      <span className="text-xs text-gray-500">GPT-4o, GPT-4-turbo 등</span>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="gemini">
+                    <div className="flex flex-col items-start">
+                      <span className="font-medium">Google Gemini</span>
+                      <span className="text-xs text-gray-500">Gemini 1.5 Pro, Flash 등</span>
+                    </div>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-gray-500 mt-2">
+                사용할 AI 제공자를 선택하세요
+              </p>
+            </div>
+
+            {/* LLM 모델 선택 */}
+            <div className="mb-4">
+              <label className="text-sm font-medium text-gray-700 block mb-2">
+                {newProvider === "openai" ? "GPT 모델" : "Gemini 모델"}
               </label>
               <Select value={newGptModel} onValueChange={(value) => setNewGptModel(value)}>
                 <SelectTrigger className="w-full" data-testid="select-gpt-model">
                   <SelectValue placeholder="모델 선택" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="gpt-4o">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">GPT-4o</span>
-                      <span className="text-xs text-gray-500">가장 정확한 응답 (느림, 비용 높음)</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="gpt-4o-mini">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">GPT-4o-mini</span>
-                      <span className="text-xs text-gray-500">빠른 응답 (기본값, 적당한 정확도)</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="gpt-4-turbo">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">GPT-4-turbo</span>
-                      <span className="text-xs text-gray-500">빠른 GPT-4</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="gpt-4">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">GPT-4</span>
-                      <span className="text-xs text-gray-500">고품질 응답</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="gpt-3.5-turbo">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">GPT-3.5-turbo</span>
-                      <span className="text-xs text-gray-500">가장 빠름 (낮은 정확도)</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="o1-preview">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">o1-preview</span>
-                      <span className="text-xs text-gray-500">최신 reasoning 모델 (매우 느림)</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="o1-mini">
-                    <div className="flex flex-col items-start">
-                      <span className="font-medium">o1-mini</span>
-                      <span className="text-xs text-gray-500">빠른 reasoning 모델</span>
-                    </div>
-                  </SelectItem>
+                  {newProvider === "openai" ? (
+                    <>
+                      <SelectItem value="gpt-4o">
+                        <div className="flex flex-col items-start">
+                          <span className="font-medium">GPT-4o</span>
+                          <span className="text-xs text-gray-500">가장 정확한 응답 (느림, 비용 높음)</span>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="gpt-4o-mini">
+                        <div className="flex flex-col items-start">
+                          <span className="font-medium">GPT-4o-mini</span>
+                          <span className="text-xs text-gray-500">빠른 응답 (기본값, 적당한 정확도)</span>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="gpt-4-turbo">
+                        <div className="flex flex-col items-start">
+                          <span className="font-medium">GPT-4-turbo</span>
+                          <span className="text-xs text-gray-500">빠른 GPT-4</span>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="gpt-4">
+                        <div className="flex flex-col items-start">
+                          <span className="font-medium">GPT-4</span>
+                          <span className="text-xs text-gray-500">고품질 응답</span>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="gpt-3.5-turbo">
+                        <div className="flex flex-col items-start">
+                          <span className="font-medium">GPT-3.5-turbo</span>
+                          <span className="text-xs text-gray-500">가장 빠름 (낮은 정확도)</span>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="o1-preview">
+                        <div className="flex flex-col items-start">
+                          <span className="font-medium">o1-preview</span>
+                          <span className="text-xs text-gray-500">최신 reasoning 모델 (매우 느림)</span>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="o1-mini">
+                        <div className="flex flex-col items-start">
+                          <span className="font-medium">o1-mini</span>
+                          <span className="text-xs text-gray-500">빠른 reasoning 모델</span>
+                        </div>
+                      </SelectItem>
+                    </>
+                  ) : (
+                    <>
+                      <SelectItem value="gemini-2.0-flash-exp">
+                        <div className="flex flex-col items-start">
+                          <span className="font-medium">gemini-2.0-flash-exp</span>
+                          <span className="text-xs text-gray-500">최신 실험 모델</span>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="gemini-1.5-flash">
+                        <div className="flex flex-col items-start">
+                          <span className="font-medium">gemini-1.5-flash</span>
+                          <span className="text-xs text-gray-500">빠르고 효율적 (권장)</span>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="gemini-1.5-pro">
+                        <div className="flex flex-col items-start">
+                          <span className="font-medium">gemini-1.5-pro</span>
+                          <span className="text-xs text-gray-500">복잡한 추론 작업에 최적</span>
+                        </div>
+                      </SelectItem>
+                      <SelectItem value="gemini-1.0-pro">
+                        <div className="flex flex-col items-start">
+                          <span className="font-medium">gemini-1.0-pro</span>
+                          <span className="text-xs text-gray-500">안정적인 레거시 버전</span>
+                        </div>
+                      </SelectItem>
+                    </>
+                  )}
                 </SelectContent>
               </Select>
               <p className="text-xs text-gray-500 mt-2">
-                정확도가 중요하면 gpt-4o, 속도가 중요하면 gpt-4o-mini를 선택하세요
+                {newProvider === "openai" 
+                  ? "정확도가 중요하면 gpt-4o, 속도가 중요하면 gpt-4o-mini를 선택하세요"
+                  : "일반적인 사용은 gemini-1.5-flash, 복잡한 작업은 gemini-1.5-pro를 선택하세요"
+                }
               </p>
             </div>
 

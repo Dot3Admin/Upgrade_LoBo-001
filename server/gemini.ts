@@ -1,0 +1,237 @@
+import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from "@google/generative-ai";
+import type { AgentHumor } from "@shared/schema";
+import { buildHumorTonePrompt, type ContextType } from "./utils/HumorToneController.js";
+
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
+
+export interface GeminiChatMessage {
+  role: "user" | "model";
+  parts: string;
+}
+
+export interface GeminiChatOptions {
+  model?: string;
+  temperature?: number;
+  maxOutputTokens?: number;
+  topP?: number;
+  topK?: number;
+}
+
+// 안전 설정 (기본값)
+const safetySettings = [
+  {
+    category: HarmCategory.HARM_CATEGORY_HARASSMENT,
+    threshold: HarmBlockThreshold.BLOCK_NONE,
+  },
+  {
+    category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+    threshold: HarmBlockThreshold.BLOCK_NONE,
+  },
+  {
+    category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+    threshold: HarmBlockThreshold.BLOCK_NONE,
+  },
+  {
+    category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+    threshold: HarmBlockThreshold.BLOCK_NONE,
+  },
+];
+
+/**
+ * Gemini API를 사용하여 채팅 응답 생성
+ */
+export async function generateGeminiChatResponse(
+  systemPrompt: string,
+  messages: GeminiChatMessage[],
+  options: GeminiChatOptions = {}
+): Promise<string> {
+  const {
+    model = "gemini-1.5-flash",
+    temperature = 1.0,
+    maxOutputTokens = 2048,
+    topP = 0.95,
+    topK = 40,
+  } = options;
+
+  try {
+    const geminiModel = genAI.getGenerativeModel({
+      model,
+      systemInstruction: systemPrompt,
+      generationConfig: {
+        temperature,
+        maxOutputTokens,
+        topP,
+        topK,
+      },
+      safetySettings,
+    });
+
+    // 대화 히스토리 변환
+    const history = messages.slice(0, -1).map(msg => ({
+      role: msg.role,
+      parts: [{ text: msg.parts }],
+    }));
+
+    const lastMessage = messages[messages.length - 1];
+
+    // 채팅 세션 시작
+    const chat = geminiModel.startChat({
+      history,
+    });
+
+    // 메시지 전송 및 응답 받기
+    const result = await chat.sendMessage(lastMessage.parts);
+    const response = result.response;
+    
+    return response.text();
+  } catch (error: any) {
+    console.error("[Gemini API Error]", error);
+    
+    // 에러 메시지 상세 처리
+    if (error.message?.includes("quota")) {
+      throw new Error("Gemini API quota exceeded. Please check your usage limits.");
+    } else if (error.message?.includes("safety")) {
+      throw new Error("Content was blocked by Gemini safety filters.");
+    } else if (error.message?.includes("API key")) {
+      throw new Error("Invalid Gemini API key. Please check your GEMINI_API_KEY environment variable.");
+    } else {
+      throw new Error(`Gemini API error: ${error.message || "Unknown error"}`);
+    }
+  }
+}
+
+/**
+ * Gemini API를 사용하여 스트리밍 응답 생성
+ */
+export async function* generateGeminiChatResponseStream(
+  systemPrompt: string,
+  messages: GeminiChatMessage[],
+  options: GeminiChatOptions = {}
+): AsyncGenerator<string, void, unknown> {
+  const {
+    model = "gemini-1.5-flash",
+    temperature = 1.0,
+    maxOutputTokens = 2048,
+    topP = 0.95,
+    topK = 40,
+  } = options;
+
+  try {
+    const geminiModel = genAI.getGenerativeModel({
+      model,
+      systemInstruction: systemPrompt,
+      generationConfig: {
+        temperature,
+        maxOutputTokens,
+        topP,
+        topK,
+      },
+      safetySettings,
+    });
+
+    // 대화 히스토리 변환
+    const history = messages.slice(0, -1).map(msg => ({
+      role: msg.role,
+      parts: [{ text: msg.parts }],
+    }));
+
+    const lastMessage = messages[messages.length - 1];
+
+    // 채팅 세션 시작
+    const chat = geminiModel.startChat({
+      history,
+    });
+
+    // 스트리밍 응답
+    const result = await chat.sendMessageStream(lastMessage.parts);
+    
+    for await (const chunk of result.stream) {
+      const text = chunk.text();
+      if (text) {
+        yield text;
+      }
+    }
+  } catch (error: any) {
+    console.error("[Gemini Streaming Error]", error);
+    throw new Error(`Gemini streaming error: ${error.message || "Unknown error"}`);
+  }
+}
+
+/**
+ * Gemini API를 사용하여 임베딩 생성
+ */
+export async function generateGeminiEmbedding(text: string): Promise<number[]> {
+  try {
+    const model = genAI.getGenerativeModel({ model: "text-embedding-004" });
+    
+    const result = await model.embedContent(text);
+    const embedding = result.embedding;
+    
+    return embedding.values;
+  } catch (error: any) {
+    console.error("[Gemini Embedding Error]", error);
+    throw new Error(`Gemini embedding error: ${error.message || "Unknown error"}`);
+  }
+}
+
+/**
+ * Gemini 클라이언트 확인 (API 키 유효성 검증)
+ */
+export async function validateGeminiApiKey(): Promise<boolean> {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      console.error("[Gemini] API key not found in environment variables");
+      return false;
+    }
+
+    // 간단한 테스트 요청으로 API 키 유효성 확인
+    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const result = await model.generateContent("Hello");
+    const response = result.response;
+    
+    return !!response.text();
+  } catch (error: any) {
+    console.error("[Gemini] API key validation failed:", error.message);
+    return false;
+  }
+}
+
+/**
+ * Gemini를 사용한 구조화된 응답 생성 (JSON 출력)
+ */
+export async function generateGeminiStructuredResponse<T>(
+  systemPrompt: string,
+  userPrompt: string,
+  options: GeminiChatOptions = {}
+): Promise<T> {
+  const {
+    model = "gemini-1.5-flash",
+    temperature = 0.1,
+    maxOutputTokens = 2048,
+  } = options;
+
+  try {
+    const geminiModel = genAI.getGenerativeModel({
+      model,
+      systemInstruction: systemPrompt + "\n\nYou must respond with valid JSON only. Do not include any other text.",
+      generationConfig: {
+        temperature,
+        maxOutputTokens,
+        responseMimeType: "application/json",
+      },
+      safetySettings,
+    });
+
+    const result = await geminiModel.generateContent(userPrompt);
+    const response = result.response;
+    const text = response.text();
+
+    // JSON 파싱
+    const parsedData = JSON.parse(text);
+    return parsedData as T;
+  } catch (error: any) {
+    console.error("[Gemini Structured Response Error]", error);
+    throw new Error(`Gemini structured response error: ${error.message || "Unknown error"}`);
+  }
+}

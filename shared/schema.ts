@@ -418,6 +418,14 @@ export const conversations = pgTable("conversations", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// LLM 제공자 옵션 상수 정의
+export const LLM_PROVIDER_OPTIONS = [
+  "openai",
+  "gemini"
+] as const;
+
+export type LlmProviderOption = typeof LLM_PROVIDER_OPTIONS[number];
+
 // GPT 모델 옵션 상수 정의
 export const GPT_MODEL_OPTIONS = [
   "gpt-4o",           // 최신, 가장 강력, 정확성 최고
@@ -431,6 +439,16 @@ export const GPT_MODEL_OPTIONS = [
 
 export type GptModelOption = typeof GPT_MODEL_OPTIONS[number];
 
+// Gemini 모델 옵션 상수 정의
+export const GEMINI_MODEL_OPTIONS = [
+  "gemini-2.0-flash-exp",    // 최신 실험 모델
+  "gemini-1.5-flash",        // 빠르고 효율적
+  "gemini-1.5-pro",          // 복잡한 추론 작업
+  "gemini-1.0-pro"           // 레거시 안정 버전
+] as const;
+
+export type GeminiModelOption = typeof GEMINI_MODEL_OPTIONS[number];
+
 // 그룹 채팅방 테이블
 export const groupChats = pgTable("group_chats", {
   id: serial("id").primaryKey(),
@@ -440,7 +458,8 @@ export const groupChats = pgTable("group_chats", {
   currentRespondingAgent: integer("current_responding_agent"), // 현재 응답 중인 에이전트 ID
   responseStartedAt: timestamp("response_started_at"), // 응답 시간
   languageLevel: integer("language_level"), // 챗봇 언어 레벨 (null=미적용, 1-6단계)
-  model: varchar("model", { length: 50 }).default("gpt-4o-mini"), // GPT 모델 선택
+  provider: varchar("provider", { length: 20 }).default("openai"), // LLM 제공자 (openai, gemini)
+  model: varchar("model", { length: 50 }).default("gpt-4o-mini"), // 모델 선택 (provider에 따라 다름)
   temperature: numeric("temperature", { precision: 3, scale: 2 }).default("1.00"), // Temperature 설정 (0.00 ~ 2.00)
   metaPrompt: text("meta_prompt"), // 대화방별 메타 프롬프트 (시스템 프롬프트)
   customUnifiedPrompt: text("custom_unified_prompt"), // 커스텀 통합 시스템 프롬프트
