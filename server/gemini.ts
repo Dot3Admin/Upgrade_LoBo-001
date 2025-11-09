@@ -59,6 +59,7 @@ export async function generateGeminiChatResponse(
     // Google Search Tool 설정
     if (enableGoogleSearch) {
       console.log('[🔍 Gemini Search] Google Search Grounding 활성화');
+      console.log('[PRIORITY: HIGHEST] 캐릭터 페르소나 유지가 최우선 순위입니다');
     }
     
     const modelConfig: any = {
@@ -76,6 +77,7 @@ export async function generateGeminiChatResponse(
     // Google Search Tool 추가 (타입 에러 우회)
     if (enableGoogleSearch) {
       modelConfig.tools = [{ googleSearch: {} }];
+      console.log('[✅ Google Search Tool] tools 설정 완료: [{ googleSearch: {} }]');
     }
     
     const geminiModel = genAI.getGenerativeModel(modelConfig);
