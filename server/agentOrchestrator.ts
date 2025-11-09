@@ -161,6 +161,57 @@ export class AgentOrchestrator {
     });
   }
 
+  /**
+   * 🎯 단순 프롬프트 빌더 (프로젝트 초기 방식으로 회귀)
+   * 복잡한 레이어 제거, 에이전트 기본 필드 + 뉴스만 사용
+   */
+  private buildSimplePrompt(
+    agent: Agent,
+    canonEnabled: boolean,
+    newsContext?: string
+  ): string {
+    const parts: string[] = [];
+    
+    // 1. 기본 역할 선언
+    parts.push(`당신은 ${agent.name}입니다.`);
+    
+    // 2. Nature (캐릭터 본질): description 우선, 없으면 personality
+    const nature = agent.description || (agent as any).personality || '';
+    if (nature) {
+      parts.push(nature);
+    }
+    
+    // 3. ThinkingFlow (사고 패턴): personality 우선, 없으면 additionalPrompt
+    const thinking = (agent as any).personality || (agent as any).additionalPrompt || '';
+    if (thinking && thinking !== nature) { // 중복 방지
+      parts.push(`사고 방식: ${thinking}`);
+    }
+    
+    // 4. SpeechStyle (말투 특징): speechStyleTemplate 우선, 없으면 speechStyle
+    const speech = (agent as any).speechStyleTemplate || (agent as any).speechStyle || '';
+    if (speech && !canonEnabled) {
+      // Canon Lock 활성화 시 일반 말투는 생략 (customRule에 이미 포함)
+      parts.push(`말투 특징: ${speech}`);
+    }
+    
+    // 5. Canon Lock 1인칭 지침 (활성화 시만)
+    if (canonEnabled) {
+      parts.push('항상 자신을 1인칭으로 말하세요. "저는 AI입니다" 같은 표현을 절대 사용하지 마세요.');
+    }
+    
+    // 6. 뉴스 컨텍스트 (있을 경우만)
+    if (newsContext) {
+      parts.push(newsContext);
+    }
+    
+    // 7. 추가 프롬프트 (있을 경우만)
+    if ((agent as any).extraPrompt) {
+      parts.push((agent as any).extraPrompt);
+    }
+    
+    return parts.filter(p => p.trim()).join('\n\n');
+  }
+
   // 🗑️ REMOVED: generateUnifiedResponse - unified to generateScenarioBasedResponse only
 
   // 🎯 시나리오 상태 관리 메서드들
@@ -777,92 +828,13 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
                            agent.name.includes('LLM') ||
                            agent.name.toLowerCase().includes('general llm');
       
-      if (isGeneralLLM) {
-        console.log(`[⚡ ORCHESTRATOR SKIP] ${agent.name}: 범용 LLM 감지, 페르소나 빌더 생략`);
-        // 범용 LLM은 최소한의 프롬프트만 사용 (buildLightweightPrompt에서 처리됨)
-        enhancedProfessionalPrompt = professionalPrompt || '';
-      } else {
-        
-        // 🎯 새로운 프롬프트 우선순위: character_thinking > tone_relationship > tone_intensity
-        const parts = [];
-        
-        // 🎯 상황 감지 및 톤 힌트 생성 (토큰 효율적)
-        const { detectSituation, getSituationToneHint, logSituationDetection } = await import('./situationDetector');
-        const situation = detectSituation(userMessage);
-        const situationHint = getSituationToneHint(situation);
-        logSituationDetection(userMessage, situation);
-        
-        // 1단계: 캐릭터 본질 + 사고 흐름 (서술형 페르소나)
-        // 🔍 Google Search Grounding 비활성화 (오래된 정보 문제로 인해)
-        const enableGoogleSearch = false; // ❌ Google Search 비활성화 - 기존 뉴스 시스템 사용
-        const characterPersona = await buildCharacterPersona(
-          agent as any, 
-          relationship, 
-          canonEnabled, 
-          conversationHistory, 
-          situationHint,
-          enableGoogleSearch
-        );
-        parts.push(characterPersona);
-        console.log(`[🎭 서술형 페르소나] 1단계: 캐릭터 본질 적용 (${agent.name}, 상황: ${situation}, GoogleSearch: ${enableGoogleSearch})`);
-        
-        // 2단계: 관계 맥락 + 톤 강도 (이미 buildCharacterAwareTone에 포함됨)
-        if (relationshipTonePrompt) {
-          parts.push(relationshipTonePrompt);
-          console.log(`[🤝 관계 맥락] 2단계: 관계 톤 적용 (${relationship})`);
-        }
-        
-        // 3단계: 금지 표현 필터 (모든 캐릭터에 적용)
-        const prohibitedPhrases = buildProhibitedPhrasesPrompt(agent.name);
-        parts.push(prohibitedPhrases);
-        console.log(`[🚫 금지 표현] 3단계: AI 상투어 필터 적용`);
-        
-        // 4단계: 호칭 가이드라인 (관계 매트릭스 기반)
-        if (relationshipMatrix && relationshipMatrix.length > 0) {
-          const honorificGuidelines = buildHonorificGuidelines(relationshipMatrix, agent.name);
-          if (honorificGuidelines) {
-            parts.push(honorificGuidelines);
-            console.log(`[📌 호칭 규칙] 4단계: 관계별 호칭 가이드라인 적용 (${agent.name})`);
-          }
-        }
-        
-        // 5단계: 관계 매트릭스 (캐릭터 간 관계, 그룹 챗 전용)
-        if (relationshipMatrixPrompt) {
-          parts.push(`🤝 **캐릭터 간 관계:**\n${relationshipMatrixPrompt}`);
-          console.log(`[🤝 관계 매트릭스] 5단계: 챗봇 간 관계 적용`);
-        }
-        
-        enhancedProfessionalPrompt = parts.join('\n\n');
-      }
-      
-      // 🔒 Canon Lock 모드: 프롬프트 3인칭 → 1인칭 자동 변환 (범용 LLM 제외)
-      if (!isGeneralLLM) {
-        enhancedProfessionalPrompt = transformPromptForCanonLock(
-          enhancedProfessionalPrompt, 
-          agent.name, 
-          relationship,
-          canonEnabled,
-          canonSettings?.strictMode,
-          canonSettings?.customRule,
-          agent.speechStyleTemplate || null,
-          agent.policyStances || null
-        );
-      }
-      
-      // 📚 RAG 컨텍스트 추가 (업로드된 문서 기반) - 범용 LLM도 포함
-      enhancedProfessionalPrompt = await enhancePromptWithRAG(
-        agent.id,
-        userMessage,
-        enhancedProfessionalPrompt
-      );
-      console.log(`[📚 RAG] ${agent.name}: 문서 기반 컨텍스트 검색 완료`);
-      
-      // 🗞️ 뉴스 컨텍스트 추가 (Canon Lock 에이전트는 항상 검색, 일반 에이전트는 뉴스 관련 질문일 때만)
+      // 🗞️ 뉴스 컨텍스트 로드 (Canon Lock 에이전트는 항상, 일반 에이전트는 뉴스 관련 질문일 때만)
+      let newsContext = '';
       if (canonEnabled || this.isNewsRelatedQuestion(userMessage)) {
         try {
-          const newsContext = await this.loadNewsContext(userMessage, userMessage, 3);
-          if (newsContext) {
-            enhancedProfessionalPrompt += '\n\n' + newsContext;
+          const loadedNews = await this.loadNewsContext(userMessage, userMessage, 3);
+          if (loadedNews) {
+            newsContext = loadedNews;
             if (canonEnabled) {
               console.log(`[🗞️ 뉴스 Canon Lock] ${agent.name}: 최신 정보 자동 주입 완료`);
             } else {
@@ -874,6 +846,15 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         } catch (error) {
           console.error(`[❌ 뉴스] ${agent.name}: 뉴스 검색 실패:`, error);
         }
+      }
+      
+      // 🎯 단순 프롬프트 생성 (프로젝트 초기 방식)
+      if (isGeneralLLM) {
+        console.log(`[⚡ 단순 프롬프트] ${agent.name}: 범용 LLM, 최소 프롬프트 사용`);
+        enhancedProfessionalPrompt = professionalPrompt || '';
+      } else {
+        console.log(`[🎯 단순 프롬프트] ${agent.name}: buildSimplePrompt 사용 (뉴스: ${newsContext ? '있음' : '없음'})`);
+        enhancedProfessionalPrompt = this.buildSimplePrompt(agent, canonEnabled, newsContext);
       }
       
       // 프롬프트 적용 후 (최종)
