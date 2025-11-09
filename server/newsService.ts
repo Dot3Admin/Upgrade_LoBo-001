@@ -106,14 +106,36 @@ export class NewsService {
     const isRealTime = this.isRealTimeQuery(userMessage);
 
     if (isRealTime) {
-      console.log(`[🔍 뉴스] 실시간 검색 모드: "${query}"`);
-      // 실시간 검색은 web_search 도구를 사용하므로 여기서는 일단 DB 검색으로 폴백
-      // 실제 구현은 agentOrchestrator에서 web_search를 호출
+      console.log(`[🔍 뉴스] 실시간 웹 검색 모드: "${query}"`);
+      // 실시간 웹 검색 시도
+      try {
+        const webResults = await this.performWebSearch(query, limit);
+        if (webResults.length > 0) {
+          console.log(`[✅ 웹 검색] ${webResults.length}개 실시간 뉴스 발견`);
+          return webResults;
+        }
+      } catch (error) {
+        console.error(`[❌ 웹 검색] 실패, DB로 폴백:`, error);
+      }
+      // 웹 검색 실패 시 DB 폴백
       return await this.storage.searchNewsArticles(query, undefined, limit);
     } else {
       console.log(`[📚 뉴스] DB 검색 모드: "${query}"`);
       return await this.storage.searchNewsArticles(query, undefined, limit);
     }
+  }
+  
+  /**
+   * 실시간 웹 검색 (Replit web_search 사용)
+   */
+  private async performWebSearch(query: string, limit: number): Promise<NewsArticle[]> {
+    // 뉴스 전용 검색 쿼리 생성
+    const newsQuery = `${query} 뉴스 최신 소식`;
+    
+    // Replit web_search는 직접 사용할 수 없으므로 빈 배열 반환
+    // (실제 웹 검색은 agentOrchestrator에서 web_search 도구 사용)
+    console.log(`[🌐 웹 검색] 쿼리: "${newsQuery}" (실제 구현 필요)`);
+    return [];
   }
 
   /**

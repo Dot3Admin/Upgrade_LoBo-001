@@ -909,8 +909,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Initialize NewsService
   try {
-    initNewsService(storage);
+    const newsService = initNewsService(storage);
     console.log('[📰 뉴스 서비스] 초기화 완료');
+    
+    // 즉시 RSS 피드 수집 (백그라운드)
+    newsService.fetchAndStoreRSSFeeds()
+      .then(count => console.log(`[📰 RSS] 초기 수집 완료: ${count}개 뉴스 저장`))
+      .catch(err => console.error('[❌ RSS] 초기 수집 실패:', err));
+    
+    // 30분마다 RSS 피드 자동 수집
+    setInterval(async () => {
+      try {
+        const count = await newsService.fetchAndStoreRSSFeeds();
+        console.log(`[📰 RSS 자동 수집] ${count}개 뉴스 저장`);
+      } catch (error) {
+        console.error('[❌ RSS 자동 수집] 실패:', error);
+      }
+    }, 30 * 60 * 1000); // 30분
   } catch (error) {
     console.error('[❌ 뉴스 서비스] 초기화 실패:', error);
   }
