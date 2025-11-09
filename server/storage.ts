@@ -31,6 +31,7 @@ import {
   ragEntities,
   ragEdges,
   ragMemories,
+  newsArticles,
   canonProfiles,
   toneProfiles,
   type User,
@@ -88,6 +89,8 @@ import {
   type InsertRagEdge,
   type RagMemory,
   type InsertRagMemory,
+  type NewsArticle,
+  type InsertNewsArticle,
   type CanonProfile,
   type InsertCanonProfile,
   type ToneProfile,
@@ -331,6 +334,16 @@ export interface IStorage {
   updateRagMemory(id: number, updates: Partial<RagMemory>): Promise<RagMemory>;
   deleteRagMemory(id: number): Promise<void>;
   deleteExpiredRagMemories(): Promise<number>;
+  
+  // News Articles operations - 뉴스 저장 및 RAG 컨텍스트
+  createNewsArticle(article: InsertNewsArticle): Promise<NewsArticle>;
+  getNewsArticle(id: number): Promise<NewsArticle | undefined>;
+  getNewsArticlesByCategory(category: string, limit?: number): Promise<NewsArticle[]>;
+  getRecentNewsArticles(limit?: number): Promise<NewsArticle[]>;
+  searchNewsArticles(query: string, category?: string, limit?: number): Promise<NewsArticle[]>;
+  updateNewsArticle(id: number, updates: Partial<NewsArticle>): Promise<NewsArticle>;
+  deleteNewsArticle(id: number): Promise<void>;
+  deleteOldNewsArticles(daysToKeep: number): Promise<number>;
   
   // ========================================
   // 🎯 Canon-Style 분리 아키텍처 Operations
@@ -3720,6 +3733,85 @@ export class DatabaseStorage implements IStorage {
         sql`${ragMemories.expiresAt} IS NOT NULL`,
         sql`${ragMemories.expiresAt} < NOW()`
       ));
+    return result.rowCount || 0;
+  }
+  
+  // News Articles operations
+  async createNewsArticle(article: InsertNewsArticle): Promise<NewsArticle> {
+    const [result] = await db
+      .insert(newsArticles)
+      .values(article)
+      .returning();
+    return result;
+  }
+  
+  async getNewsArticle(id: number): Promise<NewsArticle | undefined> {
+    const [result] = await db
+      .select()
+      .from(newsArticles)
+      .where(eq(newsArticles.id, id));
+    return result;
+  }
+  
+  async getNewsArticlesByCategory(category: string, limit: number = 20): Promise<NewsArticle[]> {
+    return await db
+      .select()
+      .from(newsArticles)
+      .where(eq(newsArticles.category, category))
+      .orderBy(desc(newsArticles.publishedAt))
+      .limit(limit);
+  }
+  
+  async getRecentNewsArticles(limit: number = 50): Promise<NewsArticle[]> {
+    return await db
+      .select()
+      .from(newsArticles)
+      .orderBy(desc(newsArticles.publishedAt))
+      .limit(limit);
+  }
+  
+  async searchNewsArticles(query: string, category?: string, limit: number = 20): Promise<NewsArticle[]> {
+    const conditions = [];
+    
+    // 제목 또는 내용에서 검색
+    conditions.push(
+      sql`(${newsArticles.title} ILIKE ${`%${query}%`} OR ${newsArticles.content} ILIKE ${`%${query}%`})`
+    );
+    
+    // 카테고리 필터링
+    if (category) {
+      conditions.push(eq(newsArticles.category, category));
+    }
+    
+    return await db
+      .select()
+      .from(newsArticles)
+      .where(and(...conditions))
+      .orderBy(desc(newsArticles.publishedAt))
+      .limit(limit);
+  }
+  
+  async updateNewsArticle(id: number, updates: Partial<NewsArticle>): Promise<NewsArticle> {
+    const [result] = await db
+      .update(newsArticles)
+      .set(updates)
+      .where(eq(newsArticles.id, id))
+      .returning();
+    return result;
+  }
+  
+  async deleteNewsArticle(id: number): Promise<void> {
+    await db
+      .delete(newsArticles)
+      .where(eq(newsArticles.id, id));
+  }
+  
+  async deleteOldNewsArticles(daysToKeep: number = 30): Promise<number> {
+    const result = await db
+      .delete(newsArticles)
+      .where(
+        sql`${newsArticles.publishedAt} < NOW() - INTERVAL '${sql.raw(daysToKeep.toString())} days'`
+      );
     return result.rowCount || 0;
   }
   
