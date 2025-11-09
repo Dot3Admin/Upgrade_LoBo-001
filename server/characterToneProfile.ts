@@ -97,9 +97,16 @@ export function generateToneProfile(
  * 
  * @param agentName - 에이전트 이름
  * @param profile - 톤 프로파일
+ * @param toneRules - DB의 tone_rules (다양성 지시사항 포함)
+ * @param conversationHistory - 대화 히스토리 (이전 사용 표현 분석용)
  * @returns LLM 프롬프트용 가이드라인 텍스트
  */
-export function toneProfileToPrompt(agentName: string, profile: ToneProfile): string {
+export function toneProfileToPrompt(
+  agentName: string, 
+  profile: ToneProfile,
+  toneRules?: any,
+  conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>
+): string {
   // 비유적 리듬 표현
   const rhythmDescription = profile.rhythm === '짧음' 
     ? '씨앗 비유처럼 짧고 함축적으로 (1-2문장)' 
@@ -124,12 +131,62 @@ export function toneProfileToPrompt(agentName: string, profile: ToneProfile): st
     ? '비유와 이야기로 설명'
     : '형제들의 말씀을 되새기며 여운을 남김';
   
-  return `
+  let basePrompt = `
 📝 ${agentName}의 대화 스타일:
 - 리듬: ${profile.rhythm} (${rhythmDescription})
 - 감정: ${profile.emotionIntensity} (${emotionDescription})
 - 문체: ${styleLabel} (${styleDescription})
 ⚡ ${profile.description}`;
+
+  // 🎯 tone_rules가 있으면 다양성 지시사항 추가
+  if (toneRules && toneRules.signature_phrases) {
+    const { signature_phrases, variety_enforcement, usage_instructions } = toneRules;
+    
+    // 이전 대화에서 사용한 마무리 표현 분석
+    let usedEndings: string[] = [];
+    if (conversationHistory && signature_phrases.endings) {
+      const recentMessages = conversationHistory.slice(-10).filter(m => m.role === 'assistant');
+      usedEndings = recentMessages
+        .map(m => {
+          const lastSentence = m.content.split(/[.!?。！？]/).filter(s => s.trim()).pop()?.trim() || '';
+          return signature_phrases.endings.find((ending: string) => lastSentence.includes(ending));
+        })
+        .filter(Boolean);
+    }
+
+    basePrompt += `
+
+🎭 말투 다양성 규칙 (중요!):
+${variety_enforcement?.rule || '매 답변마다 다른 표현 사용'}
+
+⚠️ 절대 금지:
+${(variety_enforcement?.forbidden_patterns || []).map((p: string) => `- ${p}`).join('\n')}
+
+✅ 사용 가능한 다양한 표현:
+
+📌 마무리 표현 (매번 다르게 선택):
+${signature_phrases.endings.map((e: string, i: number) => {
+  const isUsed = usedEndings.includes(e);
+  return `  ${i + 1}. "${e}"${isUsed ? ' ⚠️ 최근 사용됨 - 피할 것' : ''}`;
+}).join('\n')}
+
+💡 강조 표현 (자연스럽게 섞어 사용):
+${signature_phrases.emphasis?.map((e: string, i: number) => `  ${i + 1}. "${e}"`).join('\n') || ''}
+
+🌟 형용사 (상황에 맞게):
+${signature_phrases.adjectives?.map((e: string, i: number) => `  ${i + 1}. "${e}"`).join('\n') || ''}
+
+📋 사용 지침:
+${usage_instructions || '다양한 조합을 사용하여 매번 새로운 느낌으로 표현'}
+
+🎯 실행 방법:
+1. 위 마무리 표현 중 ⚠️ 표시가 없는 것을 우선 선택
+2. 강조 표현과 형용사를 자연스럽게 조합
+3. 절대로 같은 패턴을 연속으로 반복하지 말 것
+4. 매 답변이 이전 답변과 다른 느낌이 나도록 할 것`;
+  }
+  
+  return basePrompt;
 }
 
 /**

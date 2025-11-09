@@ -130,9 +130,15 @@ export function getSpeechStyle(agentName: string): string {
  * @param agent 에이전트 정보
  * @param relationshipType 관계 타입 (friend, teacher 등)
  * @param canonEnabled 레거시 Canon Lock 파라미터 (무시됨, canonProfileId 사용)
+ * @param conversationHistory 대화 히스토리 (말투 다양성 분석용)
  * @returns CANON → STYLE → RELATION 순서로 조립된 페르소나 프롬프트
  */
-export async function buildCharacterPersona(agent: Agent, relationshipType?: string, canonEnabled?: boolean): Promise<string> {
+export async function buildCharacterPersona(
+  agent: Agent, 
+  relationshipType?: string, 
+  canonEnabled?: boolean,
+  conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>
+): Promise<string> {
   const name = agent.name;
   const nature = getCharacterNature(name);
   const thinkingFlow = getThinkingFlow(name);
@@ -213,6 +219,56 @@ ${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
       if (toneProfile) {
         const toneRules = toneProfile.toneRules as any;
         
+        // 🎯 다양한 말투 배치 시스템 (signature_phrases가 있을 때)
+        let varietySection = '';
+        if (toneRules?.signature_phrases) {
+          const { signature_phrases, variety_enforcement, usage_instructions } = toneRules;
+          
+          // 이전 대화에서 사용한 마무리 표현 분석
+          let usedEndings: string[] = [];
+          if (conversationHistory && signature_phrases?.endings && Array.isArray(signature_phrases.endings)) {
+            const recentMessages = conversationHistory
+              .slice(-10)
+              .filter(m => m.role === 'assistant' && m.content.includes(name));
+            
+            usedEndings = recentMessages
+              .map(m => {
+                const lastSentence = m.content.split(/[.!?。！？]/).filter(s => s.trim()).pop()?.trim() || '';
+                return signature_phrases.endings.find((ending: string) => lastSentence.includes(ending));
+              })
+              .filter(Boolean);
+          }
+          
+          varietySection = `
+
+🎭 **[말투 다양성 규칙 - 매우 중요!]**
+${variety_enforcement?.rule || '매 답변마다 다른 표현을 사용하세요'}
+
+⚠️ **절대 금지:**
+${(variety_enforcement?.forbidden_patterns || []).map((p: string) => `- ${p}`).join('\n')}
+
+✅ **사용 가능한 다양한 마무리 표현 (매번 다르게 선택):**
+${signature_phrases?.endings && Array.isArray(signature_phrases.endings) ? signature_phrases.endings.map((e: string, i: number) => {
+  const isUsed = usedEndings.includes(e);
+  return `  ${i + 1}. "${e}"${isUsed ? ' ⚠️ 최근 사용됨 - 피할 것' : ''}`;
+}).join('\n') : ''}
+
+💡 **강조 표현 (자연스럽게 섞어 사용):**
+${signature_phrases.emphasis?.map((e: string) => `- "${e}"`).join('\n') || ''}
+
+🌟 **형용사 (상황에 맞게):**
+${signature_phrases.adjectives?.map((e: string) => `- "${e}"`).join('\n') || ''}
+
+📋 **사용 지침:**
+${usage_instructions || '다양한 조합을 사용하여 매번 새로운 느낌으로 표현'}
+
+🎯 **실행 방법:**
+1. 위 마무리 표현 중 ⚠️ 표시가 없는 것을 우선 선택
+2. 강조 표현과 형용사를 자연스럽게 조합
+3. 절대로 같은 패턴을 연속으로 반복하지 말 것
+4. 매 답변이 이전 답변과 다른 느낌이 나도록 할 것`;
+        }
+        
         // 유머 설정 및 원칙
         const humorSection = toneProfile.humorEnabled && toneProfile.humorStyles && toneProfile.humorStyles.length > 0
           ? `
@@ -246,10 +302,10 @@ ${toneRules.prohibitedBehaviors.map((behavior: string) => `- ${behavior}`).join(
 **프로필:** ${toneProfile.name}
 **설명:** ${toneProfile.speakingStyle || ''}
 **감정 표현:** ${toneProfile.emotionalExpression || 'balanced'}
-${humorSection}${humorPrinciplesSection}${guidelinesSection}${prohibitedSection}
+${varietySection}${humorSection}${humorPrinciplesSection}${guidelinesSection}${prohibitedSection}
 `.trim();
         
-        console.log(`[🎯 Canon-Style] ${name}: Tone Profile "${toneProfile.name}" 적용`);
+        console.log(`[🎯 Canon-Style] ${name}: Tone Profile "${toneProfile.name}" 적용 ${varietySection ? '(다양성 규칙 포함)' : ''}`);
       }
     } catch (error) {
       console.error(`[🎯 Canon-Style] ${name} Tone Profile 조회 실패:`, error);
