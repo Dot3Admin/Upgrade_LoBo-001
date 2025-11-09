@@ -131,13 +131,15 @@ export function getSpeechStyle(agentName: string): string {
  * @param relationshipType 관계 타입 (friend, teacher 등)
  * @param canonEnabled 레거시 Canon Lock 파라미터 (무시됨, canonProfileId 사용)
  * @param conversationHistory 대화 히스토리 (말투 다양성 분석용)
+ * @param situationHint 상황별 톤 힌트 (선택 사항)
  * @returns CANON → STYLE → RELATION 순서로 조립된 페르소나 프롬프트
  */
 export async function buildCharacterPersona(
   agent: Agent, 
   relationshipType?: string, 
   canonEnabled?: boolean,
-  conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>
+  conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>,
+  situationHint?: string
 ): Promise<string> {
   const name = agent.name;
   const nature = getCharacterNature(name);
@@ -385,12 +387,13 @@ ${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
 - 캐릭터 고유의 말투를 일관되게 유지하세요
 `.trim() : '';
   
-  // 🎯 프롬프트 조립: CANON → STYLE → RELATION
+  // 🎯 프롬프트 조립: CANON → STYLE → SITUATION → RELATION
   return `
 ${canonSection ? `${canonSection}\n\n` : ''}
 ${styleSection ? `${styleSection}\n\n` : ''}
 ${toneExamplesSection ? `${toneExamplesSection}\n\n` : ''}
 ${intensitySection ? `${intensitySection}\n\n` : ''}
+${situationHint ? `🎯 **[이번 답변 톤]**\n${situationHint}\n\n` : ''}
 🎭 **당신은 ${name}입니다**
 ${nature}
 
