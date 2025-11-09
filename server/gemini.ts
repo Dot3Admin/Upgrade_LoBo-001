@@ -15,6 +15,7 @@ export interface GeminiChatOptions {
   maxOutputTokens?: number;
   topP?: number;
   topK?: number;
+  enableGoogleSearch?: boolean; // Google Search Grounding 활성화
 }
 
 // 안전 설정 (기본값)
@@ -51,10 +52,16 @@ export async function generateGeminiChatResponse(
     maxOutputTokens = 2048,
     topP = 0.95,
     topK = 40,
+    enableGoogleSearch = false,
   } = options;
 
   try {
-    const geminiModel = genAI.getGenerativeModel({
+    // Google Search Tool 설정
+    if (enableGoogleSearch) {
+      console.log('[🔍 Gemini Search] Google Search Grounding 활성화');
+    }
+    
+    const modelConfig: any = {
       model,
       systemInstruction: systemPrompt,
       generationConfig: {
@@ -64,7 +71,14 @@ export async function generateGeminiChatResponse(
         topK,
       },
       safetySettings,
-    });
+    };
+    
+    // Google Search Tool 추가 (타입 에러 우회)
+    if (enableGoogleSearch) {
+      modelConfig.tools = [{ googleSearch: {} }];
+    }
+    
+    const geminiModel = genAI.getGenerativeModel(modelConfig);
 
     // 대화 히스토리 변환
     let history = messages.slice(0, -1).map(msg => ({
@@ -118,7 +132,8 @@ export async function generateGeminiResponse(
   personality: string,
   additionalPrompt: string,
   model: string = "gemini-2.0-flash",
-  maxTokens: number = 2048
+  maxTokens: number = 2048,
+  enableGoogleSearch: boolean = false // Google Search Grounding 옵션 추가
 ): Promise<{ message: string; usedDocuments?: any[] }> {
   // 시스템 프롬프트 구성
   const systemPrompt = `You are ${agentName}. ${agentDescription}
@@ -147,7 +162,8 @@ ${additionalPrompt}`;
     {
       model,
       maxOutputTokens: maxTokens,
-      temperature: 1.0
+      temperature: 1.0,
+      enableGoogleSearch // Google Search 활성화 여부 전달
     }
   );
 

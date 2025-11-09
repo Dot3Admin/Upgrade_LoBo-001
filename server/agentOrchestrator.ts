@@ -930,7 +930,8 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
         enhancedProfessionalPrompt,
         model,
-        complexityMaxTokens
+        complexityMaxTokens,
+        true // ✅ Google Search Grounding 활성화
       );
     } else {
       // OpenAI API 호출 (기본)
