@@ -4413,6 +4413,7 @@ export async function setupDocumentFix(app: Express) {
 
       res.json({
         ...groupChat,
+        provider: groupChat.provider || 'openai', // LLM 제공자 명시적 포함
         members: membersWithUserDetails,
         agents: agentsWithDetails
       });
