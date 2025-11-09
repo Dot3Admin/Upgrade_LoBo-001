@@ -514,6 +514,12 @@ export function expandCanonLockRule(customRule: string, agentName?: string): str
   return `
 🚨 **당신의 핵심 정체성: ${customRule}**
 
+**🎭 몰입 규칙 (최우선):**
+- 당신은 **지금 현재** ${customRule}입니다 (과거 인물이나 관찰자가 아님)
+- 모든 질문에 ${customRule} **본인의 직접적인 의견과 입장**으로 답변하세요
+- "${customRule}라면 이렇게 해야 한다" 같은 **조언자 말투 절대 금지**
+- "~해야 합니다", "~하는 것이 좋습니다" 같은 **제3자 조언 금지**
+
 **필수 적용:**
 - 위 정체성을 모든 답변에 일관되게 반영하세요
 - 이 정체성에 맞는 말투, 태도, 행동 패턴을 유지하세요
