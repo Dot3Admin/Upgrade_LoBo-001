@@ -6116,17 +6116,36 @@ ${newsContext}
     // @ 멘션 제거
     let cleaned = question.replace(/@[\w가-힣]+/g, '').trim();
     
-    // 불용어 및 일반적 질문 패턴 제거
-    const stopwords = ['이', '그', '저', '것', '수', '등', '들', '및', '그리고', '또는', '하지만', 
-                       '어떻게', '생각하시나요', '알려줘', '어때', '최근', '오늘', '지금'];
+    // 조사 제거 (가, 이, 은, 는, 을, 를, 에, 에서, 의, 와, 과, 도, 만, 부터, 까지 등)
+    cleaned = cleaned.replace(/[가이은는을를에의와과도만부터까지로으로서]([\s.,?!]|$)/g, '$1');
     
-    // 핵심 키워드 추출 (한국, 정치, 경제 등)
-    const words = cleaned.split(/\s+/)
-      .filter(word => word.length > 1 && !stopwords.includes(word))
-      .slice(0, 5); // 상위 5개 키워드
+    // 확장된 불용어 리스트
+    const stopwords = [
+      // 대명사/지시사
+      '이', '그', '저', '것', '수', 
+      // 접속사/부사
+      '등', '들', '및', '그리고', '또는', '하지만', 
+      // 질문 패턴
+      '어떻게', '생각하시나요', '알려줘', '어때', '무엇', '무엇인가요', '뭐', '뭘',
+      // 시간 표현
+      '최근', '오늘', '지금', '있습니다', '됩니다', '되고', '있고',
+      // 기타
+      '원인', '해결책', '방법', '대해', '관해'
+    ];
     
-    // 카테고리 키워드 우선 (정치, 경제, 사회, 국제 등)
-    const categoryKeywords = ['정치', '경제', '사회', '국제', '기술', '한국', '미국', '중국', '북한'];
+    // 핵심 키워드 추출
+    const words = cleaned
+      .split(/[\s.,?!]+/)
+      .map(w => w.trim())
+      .filter(word => 
+        word.length > 1 && 
+        !stopwords.includes(word) &&
+        !/^[.,?!]+$/.test(word) // 구두점만 있는 단어 제거
+      )
+      .slice(0, 3); // 상위 3개 키워드만 (너무 많으면 검색 실패)
+    
+    // 카테고리 키워드 우선
+    const categoryKeywords = ['정치', '경제', '사회', '국제', '기술', '한국', '미국', '중국', '북한', '트럼프', '셧다운'];
     const matchedCategories = words.filter(w => categoryKeywords.some(cat => w.includes(cat)));
     
     if (matchedCategories.length > 0) {
