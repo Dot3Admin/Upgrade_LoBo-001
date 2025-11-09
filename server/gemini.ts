@@ -67,10 +67,16 @@ export async function generateGeminiChatResponse(
     });
 
     // 대화 히스토리 변환
-    const history = messages.slice(0, -1).map(msg => ({
+    let history = messages.slice(0, -1).map(msg => ({
       role: msg.role,
       parts: [{ text: msg.parts }],
     }));
+
+    // Gemini API 요구사항: 히스토리는 "user"로 시작해야 함
+    // "model"로 시작하는 메시지 제거
+    while (history.length > 0 && history[0].role === "model") {
+      history = history.slice(1);
+    }
 
     const lastMessage = messages[messages.length - 1];
 
@@ -181,10 +187,16 @@ export async function* generateGeminiChatResponseStream(
     });
 
     // 대화 히스토리 변환
-    const history = messages.slice(0, -1).map(msg => ({
+    let history = messages.slice(0, -1).map(msg => ({
       role: msg.role,
       parts: [{ text: msg.parts }],
     }));
+
+    // Gemini API 요구사항: 히스토리는 "user"로 시작해야 함
+    // "model"로 시작하는 메시지 제거
+    while (history.length > 0 && history[0].role === "model") {
+      history = history.slice(1);
+    }
 
     const lastMessage = messages[messages.length - 1];
 
