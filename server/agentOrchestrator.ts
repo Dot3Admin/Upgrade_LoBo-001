@@ -793,15 +793,15 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         logSituationDetection(userMessage, situation);
         
         // 1단계: 캐릭터 본질 + 사고 흐름 (서술형 페르소나)
-        // 🔍 Google Search Grounding 사용 여부 결정 (Gemini 사용 시)
-        const enableGoogleSearch = provider === 'gemini';
+        // 🔍 Google Search Grounding 비활성화 (오래된 정보 문제로 인해)
+        const enableGoogleSearch = false; // ❌ Google Search 비활성화 - 기존 뉴스 시스템 사용
         const characterPersona = await buildCharacterPersona(
           agent as any, 
           relationship, 
           canonEnabled, 
           conversationHistory, 
           situationHint,
-          enableGoogleSearch // ✅ Google Search 활성화 여부 전달
+          enableGoogleSearch
         );
         parts.push(characterPersona);
         console.log(`[🎭 서술형 페르소나] 1단계: 캐릭터 본질 적용 (${agent.name}, 상황: ${situation}, GoogleSearch: ${enableGoogleSearch})`);
@@ -940,7 +940,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         enhancedProfessionalPrompt,
         model,
         complexityMaxTokens,
-        true // ✅ Google Search Grounding 활성화
+        false // ❌ Google Search 비활성화 - 기존 뉴스 시스템 사용
       );
     } else {
       // OpenAI API 호출 (기본)
