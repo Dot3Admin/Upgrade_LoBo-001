@@ -7056,7 +7056,7 @@ export async function setupDocumentFix(app: Express) {
 
       // 입력 검증 - Model
       const validOpenAIModels = ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4', 'gpt-3.5-turbo', 'o1-preview', 'o1-mini'];
-      const validGeminiModels = ['gemini-2.0-flash-exp', 'gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-1.0-pro'];
+      const validGeminiModels = ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
       
       if (model) {
         const isValidModel = validOpenAIModels.includes(model) || validGeminiModels.includes(model);

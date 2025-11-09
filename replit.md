@@ -19,10 +19,10 @@ Performance optimization priority: Fast startup and responsive UI.
 -   **Runtime**: Node.js with Express.js (TypeScript, ES modules).
 -   **Authentication**: Replit Auth with session-based authentication.
 -   **File Processing**: Multer for file uploads (TXT, DOC, DOCX, PPT, PPTX, PDF). Tesseract OCR for scanned document text extraction.
--   **API Integration**: OpenAI GPT-4o, OpenAI Vision API (optional).
+-   **API Integration**: OpenAI GPT-4o, Google Gemini 2.0/2.5, OpenAI Vision API (optional).
 -   **Core Features**:
     -   **Agent System**: Category-based agents with custom icons/colors, multilingual support, and expertise-based @mention routing.
-    -   **Chat Interface**: Real-time messaging, document integration, message reactions, notifications, and streaming responses. Supports 1:1 and group chats.
+    -   **Chat Interface**: Real-time messaging, document integration, message reactions, notifications, and streaming responses. Supports 1:1 and group chats. Dual LLM provider support (OpenAI/Gemini) with per-room configuration.
     -   **Document Processing**: AI summarization, key point extraction, full-text indexing, and agent-linked contextual responses. OCR support for scanned PDFs (Tesseract). Optional Vision API for advanced visual content analysis.
     -   **Authentication & Authorization**: Role-based access control and secure session management.
     -   **Master Admin System**: Dashboard for system monitoring, user/agent/document/organization management, QA logs, and bulk operations.
@@ -50,6 +50,7 @@ Performance optimization priority: Fast startup and responsive UI.
 
 ## External Dependencies
 -   **OpenAI API**: For GPT-4o language models, Vision API, and embedding generation (`text-embedding-3-large`).
+-   **Google Gemini API**: For Gemini 2.5-pro, 2.5-flash, 2.0-flash, 2.0-flash-lite models.
 -   **Neon Database**: Serverless PostgreSQL hosting.
 -   **Replit Auth**: Authentication service.
 -   **TypeScript**: Primary development language.
@@ -60,3 +61,8 @@ Performance optimization priority: Fast startup and responsive UI.
 -   **Tesseract OCR**: For scanned document text extraction.
 -   **Poppler**: PDF to image conversion for OCR processing.
 -   **Sharp**: Image processing library for Vision API cost optimization.
+
+## Recent Changes (2025-11-09)
+-   **Gemini 2.0 Model Migration**: Updated all Gemini model references from deprecated 1.x versions (1.5-flash, 1.5-pro, 1.0-pro) to current 2.x models (2.5-pro, 2.5-flash, 2.0-flash, 2.0-flash-lite). Default Gemini model set to `gemini-2.0-flash`.
+-   **Multi-Provider LLM Support**: Completed dual LLM provider architecture allowing per-room selection between OpenAI and Gemini APIs with independent model and temperature configuration.
+-   **Provider Field Persistence**: Fixed critical bug in storage layer ensuring `provider` field is returned by all group chat selectors (getGroupChat, getGroupChatById, getUserGroupChats, getPublicGroupChats).

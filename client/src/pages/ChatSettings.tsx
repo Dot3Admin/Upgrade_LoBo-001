@@ -493,7 +493,7 @@ export default function ChatSettings() {
                 if (value === "openai") {
                   setNewGptModel("gpt-4o-mini");
                 } else if (value === "gemini") {
-                  setNewGptModel("gemini-1.5-flash");
+                  setNewGptModel("gemini-2.0-flash");
                 }
               }} data-testid="select-provider">
                 <SelectTrigger className="w-full">
@@ -509,7 +509,7 @@ export default function ChatSettings() {
                   <SelectItem value="gemini">
                     <div className="flex flex-col items-start">
                       <span className="font-medium">Google Gemini</span>
-                      <span className="text-xs text-gray-500">Gemini 1.5 Pro, Flash 등</span>
+                      <span className="text-xs text-gray-500">Gemini 2.5 Pro, 2.0 Flash 등</span>
                     </div>
                   </SelectItem>
                 </SelectContent>
@@ -576,28 +576,28 @@ export default function ChatSettings() {
                     </>
                   ) : (
                     <>
-                      <SelectItem value="gemini-2.0-flash-exp">
+                      <SelectItem value="gemini-2.5-pro">
                         <div className="flex flex-col items-start">
-                          <span className="font-medium">gemini-2.0-flash-exp</span>
-                          <span className="text-xs text-gray-500">최신 실험 모델</span>
+                          <span className="font-medium">gemini-2.5-pro</span>
+                          <span className="text-xs text-gray-500">가장 강력한 최신 모델</span>
                         </div>
                       </SelectItem>
-                      <SelectItem value="gemini-1.5-flash">
+                      <SelectItem value="gemini-2.5-flash">
                         <div className="flex flex-col items-start">
-                          <span className="font-medium">gemini-1.5-flash</span>
-                          <span className="text-xs text-gray-500">빠르고 효율적 (권장)</span>
+                          <span className="font-medium">gemini-2.5-flash</span>
+                          <span className="text-xs text-gray-500">빠르고 강력 (최신 버전)</span>
                         </div>
                       </SelectItem>
-                      <SelectItem value="gemini-1.5-pro">
+                      <SelectItem value="gemini-2.0-flash">
                         <div className="flex flex-col items-start">
-                          <span className="font-medium">gemini-1.5-pro</span>
-                          <span className="text-xs text-gray-500">복잡한 추론 작업에 최적</span>
+                          <span className="font-medium">gemini-2.0-flash</span>
+                          <span className="text-xs text-gray-500">안정적인 표준 모델 (권장)</span>
                         </div>
                       </SelectItem>
-                      <SelectItem value="gemini-1.0-pro">
+                      <SelectItem value="gemini-2.0-flash-lite">
                         <div className="flex flex-col items-start">
-                          <span className="font-medium">gemini-1.0-pro</span>
-                          <span className="text-xs text-gray-500">안정적인 레거시 버전</span>
+                          <span className="font-medium">gemini-2.0-flash-lite</span>
+                          <span className="text-xs text-gray-500">경량 빠른 모델</span>
                         </div>
                       </SelectItem>
                     </>
@@ -607,7 +607,7 @@ export default function ChatSettings() {
               <p className="text-xs text-gray-500 mt-2">
                 {newProvider === "openai" 
                   ? "정확도가 중요하면 gpt-4o, 속도가 중요하면 gpt-4o-mini를 선택하세요"
-                  : "일반적인 사용은 gemini-1.5-flash, 복잡한 작업은 gemini-1.5-pro를 선택하세요"
+                  : "일반적인 사용은 gemini-2.0-flash, 복잡한 작업은 gemini-2.5-pro를 선택하세요"
                 }
               </p>
             </div>

@@ -46,7 +46,7 @@ export async function generateGeminiChatResponse(
   options: GeminiChatOptions = {}
 ): Promise<string> {
   const {
-    model = "gemini-1.5-flash",
+    model = "gemini-2.0-flash",
     temperature = 1.0,
     maxOutputTokens = 2048,
     topP = 0.95,
@@ -117,7 +117,7 @@ export async function generateGeminiResponse(
   speechStyle: string,
   personality: string,
   additionalPrompt: string,
-  model: string = "gemini-1.5-flash",
+  model: string = "gemini-2.0-flash",
   maxTokens: number = 2048
 ): Promise<{ message: string; usedDocuments?: any[] }> {
   // 시스템 프롬프트 구성
@@ -166,7 +166,7 @@ export async function* generateGeminiChatResponseStream(
   options: GeminiChatOptions = {}
 ): AsyncGenerator<string, void, unknown> {
   const {
-    model = "gemini-1.5-flash",
+    model = "gemini-2.0-flash",
     temperature = 1.0,
     maxOutputTokens = 2048,
     topP = 0.95,
@@ -249,7 +249,7 @@ export async function validateGeminiApiKey(): Promise<boolean> {
     }
 
     // 간단한 테스트 요청으로 API 키 유효성 확인
-    const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
     const result = await model.generateContent("Hello");
     const response = result.response;
     
@@ -269,7 +269,7 @@ export async function generateGeminiStructuredResponse<T>(
   options: GeminiChatOptions = {}
 ): Promise<T> {
   const {
-    model = "gemini-1.5-flash",
+    model = "gemini-2.0-flash",
     temperature = 0.1,
     maxOutputTokens = 2048,
   } = options;
