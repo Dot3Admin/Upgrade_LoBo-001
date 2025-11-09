@@ -570,6 +570,8 @@ const CANON_LOCK_TEMPLATES: Record<string, string> = {
  * @param canonEnabled Canon Lock 활성화 여부 (agent_canon 테이블에서 조회, relationship와 독립적)
  * @param strictMode Strict Mode 도메인 (biblical, teacher, customer_service, custom)
  * @param customRule 직접 작성한 커스텀 규칙 (strictMode='custom'일 때 사용)
+ * @param speechStyleTemplate 구체적 말투 템플릿 (optional)
+ * @param policyStances 정책 입장/핵심 주장 (optional)
  * @returns 변환된 프롬프트 (Canon Lock이 아니면 원본 반환)
  */
 export function transformPromptForCanonLock(
@@ -578,7 +580,9 @@ export function transformPromptForCanonLock(
   relationshipType?: string,
   canonEnabled?: boolean,
   strictMode?: string | null,
-  customRule?: string | null
+  customRule?: string | null,
+  speechStyleTemplate?: string | null,
+  policyStances?: Record<string, string[]> | null
 ): string {
   // canonEnabled가 명시적으로 전달되지 않았으면 relationshipType 체크 (하위 호환성)
   const isCanonEnabled = canonEnabled !== undefined ? canonEnabled : (relationshipType === 'canon_lock');
@@ -616,10 +620,28 @@ ${expandedRule}
   
   // 🎬 Canon Lock: 모든 모드에서 하드코딩 제거
   if (strictMode && canonRule) {
-    // Canon Lock 전용 프롬프트 (기존 내용 무시)
+    // 🎯 말투 템플릿 포맷팅
+    let speechStyleSection = '';
+    if (speechStyleTemplate) {
+      speechStyleSection = `\n\n💬 **말투 지침:**\n${speechStyleTemplate}`;
+    }
+    
+    // 🎯 정책 입장 포맷팅
+    let policySection = '';
+    if (policyStances && typeof policyStances === 'object') {
+      const formattedStances = Object.entries(policyStances).map(([category, positions]) => {
+        return `**${category}:**\n${positions.map(p => `- ${p}`).join('\n')}`;
+      }).join('\n\n');
+      
+      if (formattedStances) {
+        policySection = `\n\n🎯 **핵심 입장 및 주장:**\n${formattedStances}`;
+      }
+    }
+    
+    // Canon Lock 전용 프롬프트 (enriched persona 데이터 포함)
     transformed = `🎬 **당신이 맡은 역할 (Canon Lock):**
 
-${canonRule}
+${canonRule}${policySection}${speechStyleSection}
 
 **중요 지침:**
 - 위의 역할 정의에만 충실하게 행동하세요

@@ -843,7 +843,9 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
           relationship,
           canonEnabled,
           canonSettings?.strictMode,
-          canonSettings?.customRule
+          canonSettings?.customRule,
+          agent.speechStyleTemplate || null,
+          agent.policyStances || null
         );
       }
       
@@ -855,13 +857,17 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       );
       console.log(`[📚 RAG] ${agent.name}: 문서 기반 컨텍스트 검색 완료`);
       
-      // 🗞️ 뉴스 컨텍스트 추가 (뉴스 관련 질문일 때만)
-      if (this.isNewsRelatedQuestion(userMessage)) {
+      // 🗞️ 뉴스 컨텍스트 추가 (Canon Lock 에이전트는 항상 검색, 일반 에이전트는 뉴스 관련 질문일 때만)
+      if (canonEnabled || this.isNewsRelatedQuestion(userMessage)) {
         try {
           const newsContext = await this.loadNewsContext(userMessage, userMessage, 3);
           if (newsContext) {
             enhancedProfessionalPrompt += '\n\n' + newsContext;
-            console.log(`[🗞️ 뉴스] ${agent.name}: 뉴스 컨텍스트 추가 완료`);
+            if (canonEnabled) {
+              console.log(`[🗞️ 뉴스 Canon Lock] ${agent.name}: 최신 정보 자동 주입 완료`);
+            } else {
+              console.log(`[🗞️ 뉴스] ${agent.name}: 뉴스 컨텍스트 추가 완료`);
+            }
           } else {
             console.log(`[🗞️ 뉴스] ${agent.name}: 검색된 뉴스 없음`);
           }
@@ -4708,13 +4714,21 @@ ${characterBriefs}
       );
       console.log(`[📚 RAG Group Chat] ${agent.name}: 문서 기반 컨텍스트 검색 완료`);
 
-      // 🗞️ 뉴스 컨텍스트 추가 (뉴스 관련 질문일 때만)
-      if (this.isNewsRelatedQuestion(question)) {
+      // 🗞️ 뉴스 컨텍스트 추가 (Canon Lock 에이전트는 항상 검색, 일반 에이전트는 뉴스 관련 질문일 때만)
+      // Canon Lock 여부 확인
+      const canonSettings = await storage.getAgentCanon(agent.id);
+      const groupCanonEnabled = !!canonSettings?.strictMode; // strictMode가 있으면 활성화
+      
+      if (groupCanonEnabled || this.isNewsRelatedQuestion(question)) {
         try {
           const newsContext = await this.loadNewsContext(question, question, 3);
           if (newsContext) {
             professionalPrompt += '\n\n' + newsContext;
-            console.log(`[🗞️ 뉴스 Group Chat] ${agent.name}: 뉴스 컨텍스트 추가 완료`);
+            if (groupCanonEnabled) {
+              console.log(`[🗞️ 뉴스 Canon Lock Group Chat] ${agent.name}: 최신 정보 자동 주입 완료`);
+            } else {
+              console.log(`[🗞️ 뉴스 Group Chat] ${agent.name}: 뉴스 컨텍스트 추가 완료`);
+            }
           } else {
             console.log(`[🗞️ 뉴스 Group Chat] ${agent.name}: 검색된 뉴스 없음`);
           }

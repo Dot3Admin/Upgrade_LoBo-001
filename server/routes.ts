@@ -1180,14 +1180,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "You are not authorized to manage this agent" });
       }
 
-      const { nickname, speechStyle, knowledgeArea, personality, additionalPrompt, extraPrompt, canonProfileId, toneProfileId } = req.body;
+      const { nickname, speechStyle, speechStyleTemplate, knowledgeArea, personality, policyStances, additionalPrompt, extraPrompt, canonProfileId, toneProfileId } = req.body;
 
       // Update agent with complete persona data
       const updatedAgent = await storage.updateAgent(agentId, {
         name: nickname,
         description: knowledgeArea,
         speechStyle,
+        speechStyleTemplate: speechStyleTemplate || null,
         personality,
+        policyStances: policyStances || null,
         additionalPrompt,
         extraPrompt,
         canonProfileId: canonProfileId !== undefined ? (canonProfileId === null ? null : parseInt(canonProfileId)) : undefined,

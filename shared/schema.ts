@@ -350,11 +350,13 @@ export const agents = pgTable("agents", {
   
   // 4. 역할 및 페르소나 설정
   personaNickname: varchar("persona_nickname"), // 닉네임
-  speechStyle: text("speech_style").default("공손하고 친절한 말투로 대화합니다"), // 말투 스타일
+  speechStyle: text("speech_style").default("공손하고 친절한 말투로 대화합니다"), // 말투 스타일 (legacy)
+  speechStyleTemplate: text("speech_style_template"), // 구체적 말투 템플릿 (우선순위 높음, Canon Lock용)
   speakingStyleIntensity: numeric("speaking_style_intensity", { precision: 3, scale: 2 }).default("0.50"), // 말투 강도 (0.0~1.0, 1.0=완전 유지)
   reactionIntensity: integer("reaction_intensity").default(5), // 리액션 강도 (0~10, 0=절제됨, 10=매우 풍부함)
   context: varchar("context").default("general"), // 사용 맥락 (church/education/business/healthcare/general/entertainment)
   personality: text("personality").default("친절하고 도움이 되는 성격"), // 성격특성
+  policyStances: jsonb("policy_stances"), // 정책 입장/핵심 주장 (구조화된 데이터, Canon Lock용)
   additionalPrompt: text("additional_prompt"), // 추가 프롬프트
   extraPrompt: text("extra_prompt"), // 추가 프롬프트 영역
   

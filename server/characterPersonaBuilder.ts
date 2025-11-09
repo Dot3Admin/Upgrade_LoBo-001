@@ -231,7 +231,21 @@ export async function buildCharacterPersona(
   const name = agent.name;
   const nature = getCharacterNature(name);
   const thinkingFlow = getThinkingFlow(name);
-  const speechStyle = getSpeechStyle(name);
+  // 🎯 Dynamic Speech Style: speechStyleTemplate 우선, 없으면 하드코딩된 styles로 fallback
+  const speechStyle = agent.speechStyleTemplate || getSpeechStyle(name);
+  
+  // 🎯 Policy Stances 포맷팅 (Canon Lock용 핵심 주장/입장)
+  let policySection = '';
+  if (agent.policyStances && typeof agent.policyStances === 'object') {
+    const stances = agent.policyStances as Record<string, string[]>;
+    const formattedStances = Object.entries(stances).map(([category, positions]) => {
+      return `**${category}:**\n${positions.map(p => `- ${p}`).join('\n')}`;
+    }).join('\n\n');
+    
+    if (formattedStances) {
+      policySection = `\n\n🎯 **핵심 입장 및 주장:**\n${formattedStances}\n`;
+    }
+  }
   
   // 🔒 Canon Lock 설정 로드 (Canon/Tone Profile 건너뛰기 여부 결정)
   let canonLockSettings: any = null;
@@ -592,11 +606,12 @@ ${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
     console.log(`[PRIORITY: HIGHEST] ${name}: Google Search 사용 시 페르소나 최우선 선언 추가`);
   }
   
-  // 🎯 프롬프트 조립: [최우선 선언] → CANON → VALUE SYSTEM → STYLE → FEW-SHOT → SITUATION → RELATION
+  // 🎯 프롬프트 조립: [최우선 선언] → CANON → VALUE SYSTEM → POLICY → STYLE → FEW-SHOT → SITUATION → RELATION
   return `
 ${priorityDeclaration ? `${priorityDeclaration}\n\n` : ''}
 ${canonSection ? `${canonSection}\n\n` : ''}
 ${valueSystemSection ? `${valueSystemSection}\n\n` : ''}
+${policySection || ''}
 ${styleSection ? `${styleSection}\n\n` : ''}
 ${toneExamplesSection ? `${toneExamplesSection}\n\n` : ''}
 ${fewShotSection ? `${fewShotSection}\n\n` : ''}

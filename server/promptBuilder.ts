@@ -179,7 +179,16 @@ ${humorInstructions ? `\n${humorInstructions}` : ""}
 
   // 🔒 Canon Lock 적용 (관계 타입과 독립적)
   if (canonEnabled && strictMode) {
-    systemPrompt = transformPromptForCanonLock(systemPrompt, agent.name, relationshipType, canonEnabled, strictMode, customRule);
+    systemPrompt = transformPromptForCanonLock(
+      systemPrompt, 
+      agent.name, 
+      relationshipType, 
+      canonEnabled, 
+      strictMode, 
+      customRule,
+      agent.speechStyleTemplate || null,
+      agent.policyStances || null
+    );
   }
 
   return systemPrompt;
