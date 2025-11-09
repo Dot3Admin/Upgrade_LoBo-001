@@ -101,6 +101,57 @@ export async function generateGeminiChatResponse(
 }
 
 /**
+ * Gemini API를 사용하여 에이전트 응답 생성 (OpenAI generateChatResponse와 유사한 인터페이스)
+ */
+export async function generateGeminiResponse(
+  userMessage: string,
+  agentName: string,
+  agentDescription: string,
+  conversationHistory: Array<{ role: "user" | "assistant"; content: string }>,
+  speechStyle: string,
+  personality: string,
+  additionalPrompt: string,
+  model: string = "gemini-1.5-flash",
+  maxTokens: number = 2048
+): Promise<{ message: string; usedDocuments?: any[] }> {
+  // 시스템 프롬프트 구성
+  const systemPrompt = `You are ${agentName}. ${agentDescription}
+
+Speech Style: ${speechStyle}
+Personality: ${personality}
+
+${additionalPrompt}`;
+
+  // 대화 히스토리를 Gemini 형식으로 변환
+  const geminiMessages: GeminiChatMessage[] = conversationHistory.map(msg => ({
+    role: msg.role === "user" ? "user" : "model",
+    parts: msg.content
+  }));
+
+  // 현재 사용자 메시지 추가
+  geminiMessages.push({
+    role: "user",
+    parts: userMessage
+  });
+
+  // Gemini API 호출
+  const response = await generateGeminiChatResponse(
+    systemPrompt,
+    geminiMessages,
+    {
+      model,
+      maxOutputTokens: maxTokens,
+      temperature: 1.0
+    }
+  );
+
+  return {
+    message: response,
+    usedDocuments: []
+  };
+}
+
+/**
  * Gemini API를 사용하여 스트리밍 응답 생성
  */
 export async function* generateGeminiChatResponseStream(

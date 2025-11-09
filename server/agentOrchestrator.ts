@@ -687,9 +687,12 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       content: msg.content
     }));
 
-    // 그룹 채팅 언어 레벨
+    // 그룹 채팅 언어 레벨 및 provider 확인
     const groupChat = await storage.getGroupChatById(groupChatId);
     const languageLevel = groupChat?.languageLevel ?? null;
+    const provider = (groupChat as any)?.provider || 'openai';
+    const model = groupChat?.model || 'gpt-4o-mini';
+    console.log(`[🤖 LLM Provider] ${agent.name}: provider=${provider}, model=${model}`);
 
     // 🤝 관계 매트릭스 생성 및 주입
     let relationshipMatrixPrompt = '';
@@ -885,26 +888,49 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     const agentHumor = await storage.getAgentHumor(agent.id);
     console.log(`[DEBUG 유머 설정] ${agent.name}: enabled=${agentHumor?.enabled}, styles=${agentHumor?.styles?.join(',')}`);
     
-    const chatResponse = await generateChatResponse(
-      userMessage,
-      agent.name,
-      agent.description || '',
-      conversationHistory,
-      [], // 📚 RAG 컨텍스트가 이미 enhancedProfessionalPrompt에 포함됨
-      'general', // 간단한 chatbotType
-      agent.speechStyle || '친근하고 도움이 되는 말투',
-      agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
-      enhancedProfessionalPrompt,
-      userLanguage || 'ko', // 🌍 사용자 언어 또는 기본값
-      undefined, // conversationId
-      relationship || undefined,
-      languageLevel,
-      complexityMaxTokens, // 🎯 복잡도별 맞춤 토큰
-      undefined, // userProfile
-      agentHumor, // 🎚️ 유머 설정 객체
-      5, // reactionIntensity (기본값)
-      'general' // context (기본값)
-    );
+    // 🤖 Provider에 따라 OpenAI 또는 Gemini 호출
+    let chatResponse;
+    if (provider === 'gemini') {
+      // Gemini API 호출
+      const { generateGeminiResponse } = await import('./gemini');
+      console.log(`[🤖 Gemini 호출] ${agent.name}: model=${model}`);
+      
+      chatResponse = await generateGeminiResponse(
+        userMessage,
+        agent.name,
+        agent.description || '',
+        conversationHistory,
+        agent.speechStyle || '친근하고 도움이 되는 말투',
+        agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
+        enhancedProfessionalPrompt,
+        model,
+        complexityMaxTokens
+      );
+    } else {
+      // OpenAI API 호출 (기본)
+      console.log(`[🤖 OpenAI 호출] ${agent.name}: model=${model}`);
+      
+      chatResponse = await generateChatResponse(
+        userMessage,
+        agent.name,
+        agent.description || '',
+        conversationHistory,
+        [], // 📚 RAG 컨텍스트가 이미 enhancedProfessionalPrompt에 포함됨
+        'general', // 간단한 chatbotType
+        agent.speechStyle || '친근하고 도움이 되는 말투',
+        agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
+        enhancedProfessionalPrompt,
+        userLanguage || 'ko', // 🌍 사용자 언어 또는 기본값
+        undefined, // conversationId
+        relationship || undefined,
+        languageLevel,
+        complexityMaxTokens, // 🎯 복잡도별 맞춤 토큰
+        undefined, // userProfile
+        agentHumor, // 🎚️ 유머 설정 객체
+        5, // reactionIntensity (기본값)
+        'general' // context (기본값)
+      );
+    }
 
     // 🎭 META 정보 추출
     const { cleanContent, meta } = this.extractMetaInfo(chatResponse.message);

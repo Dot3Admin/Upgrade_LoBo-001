@@ -7044,14 +7044,24 @@ export async function setupDocumentFix(app: Express) {
   app.patch('/api/group-chats/:groupChatId/ai-settings', isAuthenticated, async (req: any, res) => {
     try {
       const groupChatId = parseInt(req.params.groupChatId);
-      const { model, temperature } = req.body;
+      const { provider, model, temperature } = req.body;
       const userId = req.user.id;
 
-      // 입력 검증
-      const validModels = ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4', 'gpt-3.5-turbo', 'o1-preview', 'o1-mini'];
+      // 입력 검증 - Provider
+      const validProviders = ['openai', 'gemini'];
+      if (provider && !validProviders.includes(provider)) {
+        return res.status(400).json({ message: "유효하지 않은 LLM 제공자입니다." });
+      }
+
+      // 입력 검증 - Model
+      const validOpenAIModels = ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4', 'gpt-3.5-turbo', 'o1-preview', 'o1-mini'];
+      const validGeminiModels = ['gemini-2.0-flash-exp', 'gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-1.0-pro'];
       
-      if (model && !validModels.includes(model)) {
-        return res.status(400).json({ message: "유효하지 않은 GPT 모델입니다." });
+      if (model) {
+        const isValidModel = validOpenAIModels.includes(model) || validGeminiModels.includes(model);
+        if (!isValidModel) {
+          return res.status(400).json({ message: "유효하지 않은 모델입니다." });
+        }
       }
 
       if (temperature !== undefined) {
@@ -7083,6 +7093,7 @@ export async function setupDocumentFix(app: Express) {
 
       // 업데이트할 값 준비
       const updateData: any = {};
+      if (provider) updateData.provider = provider;
       if (model) updateData.model = model;
       if (temperature !== undefined) updateData.temperature = parseFloat(temperature);
 
@@ -7091,6 +7102,7 @@ export async function setupDocumentFix(app: Express) {
 
       // 변경 알림 메시지 생성 (시스템 메시지)
       let changeMessage = "AI 설정이 변경되었습니다:";
+      if (provider) changeMessage += ` 제공자=${provider}`;
       if (model) changeMessage += ` 모델=${model}`;
       if (temperature !== undefined) changeMessage += ` Temperature=${parseFloat(temperature).toFixed(2)}`;
       
@@ -7103,7 +7115,8 @@ export async function setupDocumentFix(app: Express) {
       });
 
       res.json({ 
-        success: true, 
+        success: true,
+        provider: provider || (groupChat as any).provider || 'openai',
         model: model || groupChat.model,
         temperature: temperature !== undefined ? parseFloat(temperature) : groupChat.temperature,
         message: "AI 설정이 변경되었습니다." 
