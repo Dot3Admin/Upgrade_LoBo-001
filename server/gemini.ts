@@ -55,7 +55,7 @@ export async function generateGeminiChatResponse(
     // 🌡️ Grounding 최적화를 위한 높은 temperature (Google 권장사항)
     // Google Search 결과를 유연하게 통합하고 캐릭터 말투에 맞게 표현
     temperature = 1.0,  // 0.5 → 1.0 (Grounding 최적화)
-    maxOutputTokens = 2048,
+    maxOutputTokens = 4096,
     topP = 0.95,        // 0.75 → 0.95 (더 creative)
     topK = 40,          // 20 → 40 (more variety)
   } = options;
@@ -156,7 +156,7 @@ export async function generateGeminiResponse(
   personality: string,
   additionalPrompt: string,
   model: string = "gemini-2.0-flash",
-  maxTokens: number = 2048
+  maxTokens: number = 4096
 ): Promise<{ message: string; usedDocuments?: any[]; sources?: Array<{ title: string; url: string }> }> {
   // 🎯 additionalPrompt가 비어있으면 간단한 템플릿 사용
   // 아니면 additionalPrompt를 전체 시스템 프롬프트로 사용 (Non-Negotiable Tone Rules 포함)
@@ -221,7 +221,7 @@ export async function* generateGeminiChatResponseStream(
     // 🌡️ Grounding 최적화를 위한 높은 temperature (Google 권장사항)
     // Google Search 결과를 유연하게 통합하고 캐릭터 말투에 맞게 표현
     temperature = 1.0,  // 0.5 → 1.0 (Grounding 최적화)
-    maxOutputTokens = 2048,
+    maxOutputTokens = 4096,
     topP = 0.95,        // 0.75 → 0.95 (더 creative)
     topK = 40,          // 20 → 40 (more variety)
   } = options;

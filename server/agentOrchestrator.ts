@@ -934,11 +934,11 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     // 🎯 복잡도별 토큰 할당 (단일 에이전트)
     const getMaxTokens = (level: string) => {
       switch (level) {
-        case 'simple': return 800;
-        case 'normal': return 1200;
-        case 'deep': return 1800;
-        case 'expert': return 2400;
-        default: return 1200;
+        case 'simple': return 2048;
+        case 'normal': return 3072;
+        case 'deep': return 3584;
+        case 'expert': return 4096;
+        default: return 3072;
       }
     };
     
