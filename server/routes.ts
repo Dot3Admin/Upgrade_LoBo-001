@@ -9742,6 +9742,127 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
 
   // ==================== END 토큰 모니터링 API ====================
 
+  // ==================== 세계관 자동 분석 API (관리자 전용) ====================
+  
+  // 배치 세계관 분석 (추천 캐릭터 → 에이전트 연결된 것들)
+  app.post("/api/admin/batch-analyze-worldview", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      console.log('[🌍 배치 세계관 분석] 시작');
+      
+      // 에이전트가 연결된 추천 캐릭터 조회
+      const characters = await storage.getRecommendedCharactersWithAgent();
+      console.log(`[🌍 배치 세계관 분석] ${characters.length}개 에이전트 발견`);
+      
+      if (characters.length === 0) {
+        return res.json({ 
+          message: "분석할 에이전트가 없습니다.",
+          total: 0,
+          analyzed: 0,
+          skipped: 0,
+          failed: 0,
+          results: []
+        });
+      }
+      
+      const results: Array<{
+        agentId: number;
+        agentName: string;
+        status: 'success' | 'skipped' | 'failed';
+        message?: string;
+        worldview?: any;
+      }> = [];
+      
+      let analyzed = 0;
+      let skipped = 0;
+      let failed = 0;
+      
+      // 각 에이전트에 대해 세계관 분석 실행
+      for (const character of characters) {
+        const agent = character.agent;
+        
+        try {
+          // 이미 Canon이 존재하는지 확인
+          const existingCanon = await storage.getAgentCanon(agent.id);
+          if (existingCanon) {
+            console.log(`[🌍 배치 세계관 분석] ${agent.name} (ID: ${agent.id}) - Canon 이미 존재, 스킵`);
+            results.push({
+              agentId: agent.id,
+              agentName: agent.name,
+              status: 'skipped',
+              message: '이미 Canon이 존재합니다'
+            });
+            skipped++;
+            continue;
+          }
+          
+          console.log(`[🌍 배치 세계관 분석] ${agent.name} (ID: ${agent.id}) - 세계관 분석 시작...`);
+          
+          // AI로 세계관 분석
+          const { analyzeCharacterWorldview } = await import("./characterWorldviewAnalyzer.js");
+          const worldview = await analyzeCharacterWorldview(
+            agent.name,
+            agent.description ?? undefined,
+            agent.personality ?? undefined
+          );
+          
+          // agentCanon에 저장
+          await storage.createOrUpdateAgentCanon(agent.id, {
+            strictMode: worldview.domain,
+            customRule: JSON.stringify({
+              worldview: worldview.worldview,
+              corePrinciples: worldview.corePrinciples,
+              prohibitedClaims: worldview.prohibitedClaims,
+              responsibility: worldview.responsibility
+            }),
+            sources: []
+          });
+          
+          console.log(`[🌍 배치 세계관 분석] ${agent.name} (ID: ${agent.id}) - 분석 완료! 도메인: ${worldview.domain}`);
+          
+          results.push({
+            agentId: agent.id,
+            agentName: agent.name,
+            status: 'success',
+            message: `도메인: ${worldview.domain}`,
+            worldview: {
+              domain: worldview.domain,
+              corePrinciples: worldview.corePrinciples,
+              worldview: worldview.worldview
+            }
+          });
+          analyzed++;
+          
+        } catch (error: any) {
+          console.error(`[🌍 배치 세계관 분석] ${agent.name} (ID: ${agent.id}) - 실패:`, error);
+          results.push({
+            agentId: agent.id,
+            agentName: agent.name,
+            status: 'failed',
+            message: error.message || '세계관 분석 실패'
+          });
+          failed++;
+        }
+      }
+      
+      console.log(`[🌍 배치 세계관 분석] 완료 - 총: ${characters.length}, 분석: ${analyzed}, 스킵: ${skipped}, 실패: ${failed}`);
+      
+      res.json({
+        message: "배치 세계관 분석 완료",
+        total: characters.length,
+        analyzed,
+        skipped,
+        failed,
+        results
+      });
+      
+    } catch (error: any) {
+      console.error('[🌍 배치 세계관 분석 실패]:', error);
+      res.status(500).json({ message: "배치 세계관 분석 중 오류가 발생했습니다.", error: error.message });
+    }
+  });
+  
+  // ==================== END 세계관 자동 분석 API ====================
+
   // 🔒 SSE endpoint for real-time updates with authentication (moved from index.ts)
   app.get('/events', isAuthenticated, (req, res) => {
     const origin = req.headers.origin || req.headers.referer;

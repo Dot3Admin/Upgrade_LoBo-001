@@ -111,7 +111,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { organizationCategories } from "@shared/schema";
-import { eq, desc, and, sql, inArray } from "drizzle-orm";
+import { eq, desc, and, sql, inArray, isNotNull } from "drizzle-orm";
 import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
@@ -259,6 +259,7 @@ export interface IStorage {
   saveRecommendedCharacters(userId: string, topic: string, characters: any[]): Promise<void>;
   getUserRecommendedCharacters(userId: string): Promise<RecommendedCharacter[]>;
   updateRecommendedCharacterAgentId(characterId: number, agentId: number): Promise<void>;
+  getRecommendedCharactersWithAgent(): Promise<Array<RecommendedCharacter & { agent: Agent }>>;
   
   // Chat Participants operations
   addChatParticipant(participantData: InsertChatParticipant): Promise<ChatParticipant>;
@@ -2396,6 +2397,32 @@ export class DatabaseStorage implements IStorage {
       console.log(`[추천 캐릭터 업데이트] 캐릭터 ${characterId}에 에이전트 ID ${agentId} 연결 완료`);
     } catch (error) {
       console.error(`[추천 캐릭터 업데이트] 에이전트 ID 업데이트 오류 (캐릭터 ${characterId}, 에이전트 ${agentId}):`, error);
+      throw error;
+    }
+  }
+
+  async getRecommendedCharactersWithAgent(): Promise<Array<RecommendedCharacter & { agent: Agent }>> {
+    try {
+      const results = await db
+        .select({
+          recommendedCharacter: recommendedCharacters,
+          agent: agents
+        })
+        .from(recommendedCharacters)
+        .innerJoin(agents, eq(recommendedCharacters.agentId, agents.id))
+        .where(isNotNull(recommendedCharacters.agentId))
+        .orderBy(desc(recommendedCharacters.createdAt));
+      
+      // 결과를 적절한 형태로 변환
+      const formatted = results.map(row => ({
+        ...row.recommendedCharacter,
+        agent: row.agent
+      }));
+      
+      console.log(`[추천 캐릭터 조회] 에이전트가 연결된 ${formatted.length}개 추천 캐릭터 조회`);
+      return formatted;
+    } catch (error) {
+      console.error('[추천 캐릭터 조회 실패]:', error);
       throw error;
     }
   }
