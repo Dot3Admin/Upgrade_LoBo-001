@@ -4785,7 +4785,8 @@ export async function setupDocumentFix(app: Express) {
                       senderType: 'agent',
                       agentName: firstResponse.agentName,
                       agentId: firstResponse.agentId,
-                      isContinuation: i > 0 // 첫 번째 메시지는 false, 나머지는 true
+                      isContinuation: i > 0, // 첫 번째 메시지는 false, 나머지는 true
+                      sources: i === 0 ? firstResponse.sources : undefined // 📰 첫 번째 메시지에만 출처 추가
                     });
                   }
                 } else {
@@ -4795,7 +4796,8 @@ export async function setupDocumentFix(app: Express) {
                     senderId: `agent_${firstResponse.agentId}`,
                     senderType: 'agent',
                     agentName: firstResponse.agentName,
-                    agentId: firstResponse.agentId
+                    agentId: firstResponse.agentId,
+                    sources: firstResponse.sources // 📰 출처 추가
                   });
                 }
                 
