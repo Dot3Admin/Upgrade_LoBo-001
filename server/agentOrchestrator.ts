@@ -1017,7 +1017,8 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       content: finalContent,
       timestamp: new Date().toISOString(),
       usedDocuments: chatResponse.usedDocuments || [],
-      ...(meta && { meta })
+      ...(meta && { meta }),
+      ...(chatResponse.sources && { sources: chatResponse.sources }) // 📰 Google Search 출처 추가
     };
   }
 
