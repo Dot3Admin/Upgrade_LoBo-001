@@ -157,7 +157,15 @@ export interface GroupChatMessage {
   agentId?: number; // 챗봇 ID 또는 null (사용자인 경우)
   targetAgentIds?: number[]; // 특정 챗봇들을 대상으로 한 메시지인 경우
   replyOrder?: number; // 여러 챗봇이 순서대로 답할 때의 순서
-  sources?: Array<{ title: string; url: string }>; // Google Search 출처
+  sources?: {
+    chunks: Array<{ title: string; url: string }>;
+    supports: Array<{
+      startIndex: number;
+      endIndex: number;
+      text: string;
+      chunkIndices: number[];
+    }>;
+  }; // Google Search 출처 (세그먼트별 매핑 포함)
   createdAt: string;
   sender?: {
     id: string;

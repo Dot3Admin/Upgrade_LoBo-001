@@ -447,7 +447,7 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
         )}
         
         {/* 📰 Sources icon - show only when sources exist */}
-        {msg.sources && msg.sources.length > 0 && (
+        {msg.sources && msg.sources.chunks && msg.sources.chunks.length > 0 && (
           <button
             onClick={() => setIsSourcesOpen(true)}
             className="ml-1 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors"
@@ -463,7 +463,7 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
     </div>
     
     {/* Sources Dialog */}
-    {msg.sources && msg.sources.length > 0 && (
+    {msg.sources && msg.sources.chunks && msg.sources.chunks.length > 0 && (
       <Dialog open={isSourcesOpen} onOpenChange={setIsSourcesOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -473,7 +473,7 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 max-h-96 overflow-y-auto">
-            {msg.sources?.map((source, index) => (
+            {msg.sources.chunks.map((source, index) => (
               <div
                 key={index}
                 className="p-3 border border-gray-200 rounded-lg hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"

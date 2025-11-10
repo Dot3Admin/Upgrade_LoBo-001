@@ -19,7 +19,15 @@ export interface GeminiChatOptions {
 
 export interface GeminiChatResponse {
   text: string;
-  sources?: Array<{ title: string; url: string }>;
+  sources?: {
+    chunks: Array<{ title: string; url: string }>;
+    supports: Array<{
+      startIndex: number;
+      endIndex: number;
+      text: string;
+      chunkIndices: number[];
+    }>;
+  };
 }
 
 // 안전 설정 (기본값)
@@ -177,7 +185,7 @@ async function _generateGeminiChatResponseInternal(
   
   // 🔍 DEBUG: Google Search 사용 여부 확인 및 출처 추출
   const candidates = (response as any).candidates;
-  let sources: Array<{ title: string; url: string }> = [];
+  let sourcesData: { chunks: Array<{ title: string; url: string }>, supports: Array<{ startIndex: number, endIndex: number, text: string, chunkIndices: number[] }> } | undefined;
   
   if (candidates && candidates[0]) {
     const groundingMetadata = candidates[0].groundingMetadata;
@@ -185,15 +193,27 @@ async function _generateGeminiChatResponseInternal(
       console.log(`[🌐 GOOGLE SEARCH USED] ${groundingMetadata.webSearchQueries?.length || 0} queries`);
       console.log(`[🌐 SEARCH QUERIES]`, groundingMetadata.webSearchQueries);
       
-      // 출처 URL 추출 (방어 로직: web.uri가 없는 청크는 제외)
-      if (groundingMetadata.groundingChunks) {
-        sources = groundingMetadata.groundingChunks
-          .filter((chunk: any) => chunk.web && chunk.web.uri) // ✅ uri 존재 확인
-          .map((chunk: any) => ({
-            title: chunk.web.title || chunk.web.uri || 'Source',
-            url: chunk.web.uri
-          }));
-        console.log(`[📰 SOURCES EXTRACTED] ${sources.length} sources`);
+      // 출처 청크 추출
+      const chunks = groundingMetadata.groundingChunks
+        ?.filter((chunk: any) => chunk.web && chunk.web.uri)
+        .map((chunk: any) => ({
+          title: chunk.web.title || chunk.web.uri || 'Source',
+          url: chunk.web.uri
+        })) || [];
+      
+      // 텍스트 세그먼트 → 출처 매핑 추출
+      const supports = groundingMetadata.groundingSupports
+        ?.map((support: any) => ({
+          startIndex: support.segment?.startIndex || 0,
+          endIndex: support.segment?.endIndex || 0,
+          text: support.segment?.text || '',
+          chunkIndices: support.groundingChunkIndices || []
+        }))
+        .filter((s: any) => s.text && s.chunkIndices.length > 0) || [];
+      
+      if (chunks.length > 0) {
+        sourcesData = { chunks, supports };
+        console.log(`[📰 SOURCES EXTRACTED] ${chunks.length} chunks, ${supports.length} segments`);
       }
     } else {
       console.log(`[⚠️ NO GOOGLE SEARCH] Model did not use Google Search for this query`);
@@ -202,7 +222,7 @@ async function _generateGeminiChatResponseInternal(
   
   return {
     text: responseText,
-    sources: sources.length > 0 ? sources : undefined
+    sources: sourcesData
   };
 }
 
@@ -232,7 +252,7 @@ export async function generateGeminiResponse(
   additionalPrompt: string,
   model: string = "gemini-2.0-flash",
   maxTokens: number = 4096
-): Promise<{ message: string; usedDocuments?: any[]; sources?: Array<{ title: string; url: string }> }> {
+): Promise<{ message: string; usedDocuments?: any[]; sources?: { chunks: Array<{ title: string; url: string }>; supports: Array<{ startIndex: number; endIndex: number; text: string; chunkIndices: number[] }> } }> {
   // 🎯 additionalPrompt가 비어있으면 간단한 템플릿 사용
   // 아니면 additionalPrompt를 전체 시스템 프롬프트로 사용 (Non-Negotiable Tone Rules 포함)
   let systemPrompt: string;
