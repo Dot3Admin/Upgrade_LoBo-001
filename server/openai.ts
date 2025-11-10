@@ -329,6 +329,7 @@ export function removeRhythmTags(text: string): string {
 export interface ChatResponse {
   message: string;
   usedDocuments: Array<{ filename: string; content: string }>;
+  sources?: Array<{ title: string; url: string }>;
 }
 
 export interface DocumentAnalysis {

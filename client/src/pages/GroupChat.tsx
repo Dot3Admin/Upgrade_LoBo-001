@@ -285,6 +285,9 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
   const isFromAgent = !!msg.agentId;
   const uniqueKey = isFromAgent ? messageKey : String(msg.id);
   
+  // 📰 Sources dialog state
+  const [isSourcesOpen, setIsSourcesOpen] = useState(false);
+  
   // 시스템 메시지 확인
   const isSystemMessage = !msg.senderId && !msg.agentId;
   
@@ -341,6 +344,7 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
   const showCheckbox = isEditMode && isAdmin && msg.id && !isSystem;
   
   return (
+    <>
     <div
       key={uniqueKey}
       className={`flex gap-2 ${
@@ -441,10 +445,59 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
             {formatMessageTime(msg.createdAt)}
           </div>
         )}
+        
+        {/* 📰 Sources icon - show only when sources exist */}
+        {msg.sources && msg.sources.length > 0 && (
+          <button
+            onClick={() => setIsSourcesOpen(true)}
+            className="ml-1 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors"
+            data-testid={`button-sources-${msg.id}`}
+            title="출처 보기"
+          >
+            📰
+          </button>
+        )}
       </div>
       </div>
       </div>
     </div>
+    
+    {/* Sources Dialog */}
+    {msg.sources && msg.sources.length > 0 && (
+      <Dialog open={isSourcesOpen} onOpenChange={setIsSourcesOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>📰 출처</DialogTitle>
+            <DialogDescription>
+              이 응답은 다음 출처를 참고했습니다.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 max-h-96 overflow-y-auto">
+            {msg.sources?.map((source, index) => (
+              <div
+                key={index}
+                className="p-3 border border-gray-200 rounded-lg hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                data-testid={`source-item-${index}`}
+              >
+                <div className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-1">
+                  {source.title}
+                </div>
+                <a
+                  href={source.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-blue-600 dark:text-blue-400 hover:underline break-all"
+                  data-testid={`source-link-${index}`}
+                >
+                  {source.url}
+                </a>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    )}
+    </>
   );
 });
 

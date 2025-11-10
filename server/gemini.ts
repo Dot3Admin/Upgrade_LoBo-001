@@ -17,6 +17,11 @@ export interface GeminiChatOptions {
   topK?: number;
 }
 
+export interface GeminiChatResponse {
+  text: string;
+  sources?: Array<{ title: string; url: string }>;
+}
+
 // 안전 설정 (기본값)
 const safetySettings = [
   {
@@ -44,7 +49,7 @@ export async function generateGeminiChatResponse(
   systemPrompt: string,
   messages: GeminiChatMessage[],
   options: GeminiChatOptions = {}
-): Promise<string> {
+): Promise<GeminiChatResponse> {
   const {
     model = "gemini-2.0-flash",
     // 🌡️ Grounding 최적화를 위한 높은 temperature (Google 권장사항)
@@ -94,19 +99,35 @@ export async function generateGeminiChatResponse(
     const result = await chat.sendMessage(lastMessage.parts);
     const response = result.response;
     
-    // 🔍 DEBUG: Google Search 사용 여부 확인
+    // 🔍 DEBUG: Google Search 사용 여부 확인 및 출처 추출
     const candidates = (response as any).candidates;
+    let sources: Array<{ title: string; url: string }> = [];
+    
     if (candidates && candidates[0]) {
       const groundingMetadata = candidates[0].groundingMetadata;
       if (groundingMetadata) {
-        console.log(`[🌐 GOOGLE SEARCH USED] ${groundingMetadata.webSearchQueries?.length || 0} queries, ${groundingMetadata.searchEntryPoint?.renderedContent?.length || 0} results`);
+        console.log(`[🌐 GOOGLE SEARCH USED] ${groundingMetadata.webSearchQueries?.length || 0} queries`);
         console.log(`[🌐 SEARCH QUERIES]`, groundingMetadata.webSearchQueries);
+        
+        // 출처 URL 추출 (방어 로직: web.uri가 없는 청크는 제외)
+        if (groundingMetadata.groundingChunks) {
+          sources = groundingMetadata.groundingChunks
+            .filter((chunk: any) => chunk.web && chunk.web.uri) // ✅ uri 존재 확인
+            .map((chunk: any) => ({
+              title: chunk.web.title || chunk.web.uri || 'Source',
+              url: chunk.web.uri
+            }));
+          console.log(`[📰 SOURCES EXTRACTED] ${sources.length} sources`);
+        }
       } else {
         console.log(`[⚠️ NO GOOGLE SEARCH] Model did not use Google Search for this query`);
       }
     }
     
-    return response.text();
+    return {
+      text: response.text(),
+      sources: sources.length > 0 ? sources : undefined
+    };
   } catch (error: any) {
     console.error("[Gemini API Error]", error);
     
@@ -136,7 +157,7 @@ export async function generateGeminiResponse(
   additionalPrompt: string,
   model: string = "gemini-2.0-flash",
   maxTokens: number = 2048
-): Promise<{ message: string; usedDocuments?: any[] }> {
+): Promise<{ message: string; usedDocuments?: any[]; sources?: Array<{ title: string; url: string }> }> {
   // 🎯 additionalPrompt가 비어있으면 간단한 템플릿 사용
   // 아니면 additionalPrompt를 전체 시스템 프롬프트로 사용 (Non-Negotiable Tone Rules 포함)
   let systemPrompt: string;
@@ -181,8 +202,9 @@ Personality: ${personality}`;
   );
 
   return {
-    message: response,
-    usedDocuments: []
+    message: response.text,
+    usedDocuments: [],
+    sources: response.sources
   };
 }
 

@@ -5217,7 +5217,8 @@ export async function setupDocumentFix(app: Express) {
                 agentName: agent.name,
                 agentId: agent.id,
                 userTurnId: userTurnId,
-                replyOrder: replyOrder ? replyOrder + 1 + i : undefined
+                replyOrder: replyOrder ? replyOrder + 1 + i : undefined,
+                sources: response.sources || null
               });
               
               // 📝 Thread에 봇 메시지 추가
