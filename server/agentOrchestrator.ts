@@ -21,7 +21,6 @@ import { generateToneProfiles, generateToneGuidelinesPrompt } from './characterT
 import { generateTurnBasedScenario, type TurnResponse } from './turnBasedScenario';
 import { smartSplit, shouldSplit } from './utils/textSplitter';
 import { enhancePromptWithRAG } from './ragHelper';
-import { getNewsService } from './newsService';
 
 export interface OrchestrationRequest {
   question: string;
@@ -159,57 +158,6 @@ export class AgentOrchestrator {
     this.openai = new OpenAI({
       apiKey: process.env.OPENAI_API_KEY,
     });
-  }
-
-  /**
-   * 🎯 단순 프롬프트 빌더 (프로젝트 초기 방식으로 회귀)
-   * 복잡한 레이어 제거, 에이전트 기본 필드 + 뉴스만 사용
-   */
-  private buildSimplePrompt(
-    agent: Agent,
-    canonEnabled: boolean,
-    newsContext?: string
-  ): string {
-    const parts: string[] = [];
-    
-    // 1. 기본 역할 선언
-    parts.push(`당신은 ${agent.name}입니다.`);
-    
-    // 2. Nature (캐릭터 본질): description 우선, 없으면 personality
-    const nature = agent.description || (agent as any).personality || '';
-    if (nature) {
-      parts.push(nature);
-    }
-    
-    // 3. ThinkingFlow (사고 패턴): personality 우선, 없으면 additionalPrompt
-    const thinking = (agent as any).personality || (agent as any).additionalPrompt || '';
-    if (thinking && thinking !== nature) { // 중복 방지
-      parts.push(`사고 방식: ${thinking}`);
-    }
-    
-    // 4. SpeechStyle (말투 특징): speechStyleTemplate 우선, 없으면 speechStyle
-    const speech = (agent as any).speechStyleTemplate || (agent as any).speechStyle || '';
-    if (speech && !canonEnabled) {
-      // Canon Lock 활성화 시 일반 말투는 생략 (customRule에 이미 포함)
-      parts.push(`말투 특징: ${speech}`);
-    }
-    
-    // 5. Canon Lock 1인칭 지침 (활성화 시만)
-    if (canonEnabled) {
-      parts.push('항상 자신을 1인칭으로 말하세요. "저는 AI입니다" 같은 표현을 절대 사용하지 마세요.');
-    }
-    
-    // 6. 뉴스 컨텍스트 (있을 경우만)
-    if (newsContext) {
-      parts.push(newsContext);
-    }
-    
-    // 7. 추가 프롬프트 (있을 경우만)
-    if ((agent as any).extraPrompt) {
-      parts.push((agent as any).extraPrompt);
-    }
-    
-    return parts.filter(p => p.trim()).join('\n\n');
   }
 
   // 🗑️ REMOVED: generateUnifiedResponse - unified to generateScenarioBasedResponse only
@@ -426,10 +374,6 @@ export class AgentOrchestrator {
     if (name.includes('소크라테스') || name.includes('socrates')) return "고대 그리스 (기원전 470-399)";
     if (name.includes('나폴레옹') || name.includes('napoleon')) return "18-19세기 프랑스 (1769-1821)";
     if (name.includes('셰익스피어') || name.includes('shakespeare')) return "엘리자베스 시대 (1564-1616)";
-    
-    // 현대 정치인 (임기 종료)
-    if (name.includes('트럼프') || name.includes('trump')) return "미국 제45대 대통령 (2017-2021)";
-    if (name.includes('문재인')) return "대한민국 제19대 대통령 (2017-2022)";
     
     // 현대 캐릭터들
     if (desc.includes('판매') || desc.includes('직원') || desc.includes('매장')) return "현대 (1990-2024)";
@@ -815,7 +759,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     let canonSettings: any = null;
     try {
       canonSettings = await storage.getAgentCanon(agent.id);
-      canonEnabled = !!canonSettings?.strictMode; // null이 아닌 값이 있으면 활성화
+      canonEnabled = canonSettings?.strictMode === true;
       console.log(`[🔒 Canon Lock] ${agent.name}: ${canonEnabled ? '활성화' : '비활성화'} (strictMode: ${canonSettings?.strictMode || 'null'}, customRule: ${canonSettings?.customRule ? '있음' : '없음'})`);
       console.log(`[🔒 Canon Lock DEBUG] canonSettings:`, JSON.stringify(canonSettings, null, 2));
     } catch (error) {
@@ -828,34 +772,68 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
                            agent.name.includes('LLM') ||
                            agent.name.toLowerCase().includes('general llm');
       
-      // 🗞️ 뉴스 컨텍스트 로드 (Canon Lock 에이전트는 항상, 일반 에이전트는 뉴스 관련 질문일 때만)
-      let newsContext = '';
-      if (canonEnabled || this.isNewsRelatedQuestion(userMessage)) {
-        try {
-          const loadedNews = await this.loadNewsContext(userMessage, userMessage, 3);
-          if (loadedNews) {
-            newsContext = loadedNews;
-            if (canonEnabled) {
-              console.log(`[🗞️ 뉴스 Canon Lock] ${agent.name}: 최신 정보 자동 주입 완료`);
-            } else {
-              console.log(`[🗞️ 뉴스] ${agent.name}: 뉴스 컨텍스트 추가 완료`);
-            }
-          } else {
-            console.log(`[🗞️ 뉴스] ${agent.name}: 검색된 뉴스 없음`);
-          }
-        } catch (error) {
-          console.error(`[❌ 뉴스] ${agent.name}: 뉴스 검색 실패:`, error);
-        }
-      }
-      
-      // 🎯 단순 프롬프트 생성 (프로젝트 초기 방식)
       if (isGeneralLLM) {
-        console.log(`[⚡ 단순 프롬프트] ${agent.name}: 범용 LLM, 최소 프롬프트 사용`);
+        console.log(`[⚡ ORCHESTRATOR SKIP] ${agent.name}: 범용 LLM 감지, 페르소나 빌더 생략`);
+        // 범용 LLM은 최소한의 프롬프트만 사용 (buildLightweightPrompt에서 처리됨)
         enhancedProfessionalPrompt = professionalPrompt || '';
       } else {
-        console.log(`[🎯 단순 프롬프트] ${agent.name}: buildSimplePrompt 사용 (뉴스: ${newsContext ? '있음' : '없음'})`);
-        enhancedProfessionalPrompt = this.buildSimplePrompt(agent, canonEnabled, newsContext);
+        
+        // 🎯 새로운 프롬프트 우선순위: character_thinking > tone_relationship > tone_intensity
+        const parts = [];
+        
+        // 1단계: 캐릭터 본질 + 사고 흐름 (서술형 페르소나)
+        const characterPersona = await buildCharacterPersona(agent as any, relationship, canonEnabled, conversationHistory);
+        parts.push(characterPersona);
+        console.log(`[🎭 서술형 페르소나] 1단계: 캐릭터 본질 적용 (${agent.name})`);
+        
+        // 2단계: 관계 맥락 + 톤 강도 (이미 buildCharacterAwareTone에 포함됨)
+        if (relationshipTonePrompt) {
+          parts.push(relationshipTonePrompt);
+          console.log(`[🤝 관계 맥락] 2단계: 관계 톤 적용 (${relationship})`);
+        }
+        
+        // 3단계: 금지 표현 필터 (모든 캐릭터에 적용)
+        const prohibitedPhrases = buildProhibitedPhrasesPrompt(agent.name);
+        parts.push(prohibitedPhrases);
+        console.log(`[🚫 금지 표현] 3단계: AI 상투어 필터 적용`);
+        
+        // 4단계: 호칭 가이드라인 (관계 매트릭스 기반)
+        if (relationshipMatrix && relationshipMatrix.length > 0) {
+          const honorificGuidelines = buildHonorificGuidelines(relationshipMatrix, agent.name);
+          if (honorificGuidelines) {
+            parts.push(honorificGuidelines);
+            console.log(`[📌 호칭 규칙] 4단계: 관계별 호칭 가이드라인 적용 (${agent.name})`);
+          }
+        }
+        
+        // 5단계: 관계 매트릭스 (캐릭터 간 관계, 그룹 챗 전용)
+        if (relationshipMatrixPrompt) {
+          parts.push(`🤝 **캐릭터 간 관계:**\n${relationshipMatrixPrompt}`);
+          console.log(`[🤝 관계 매트릭스] 5단계: 챗봇 간 관계 적용`);
+        }
+        
+        enhancedProfessionalPrompt = parts.join('\n\n');
       }
+      
+      // 🔒 Canon Lock 모드: 프롬프트 3인칭 → 1인칭 자동 변환 (범용 LLM 제외)
+      if (!isGeneralLLM) {
+        enhancedProfessionalPrompt = transformPromptForCanonLock(
+          enhancedProfessionalPrompt, 
+          agent.name, 
+          relationship,
+          canonEnabled,
+          canonSettings?.strictMode,
+          canonSettings?.customRule
+        );
+      }
+      
+      // 📚 RAG 컨텍스트 추가 (업로드된 문서 기반) - 범용 LLM도 포함
+      enhancedProfessionalPrompt = await enhancePromptWithRAG(
+        agent.id,
+        userMessage,
+        enhancedProfessionalPrompt
+      );
+      console.log(`[📚 RAG] ${agent.name}: 문서 기반 컨텍스트 검색 완료`);
       
       // 프롬프트 적용 후 (최종)
       const afterPrompt = enhancedProfessionalPrompt;
@@ -926,8 +904,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         agent.personality || '친절하고 전문적인 성격으로 정확한 정보를 제공',
         enhancedProfessionalPrompt,
         model,
-        complexityMaxTokens,
-        false // ❌ Google Search 비활성화 - 기존 뉴스 시스템 사용
+        complexityMaxTokens
       );
     } else {
       // OpenAI API 호출 (기본)
@@ -990,10 +967,6 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     if (name.includes('소크라테스')) return -399;
     if (name.includes('나폴레옹')) return 1821;
     if (name.includes('셰익스피어')) return 1616;
-    
-    // 현대 정치인 (임기 종료)
-    if (name.includes('트럼프') || name.includes('trump')) return 2021; // 대통령 임기 종료
-    if (name.includes('문재인')) return 2022; // 대통령 임기 종료
     
     // 현대 캐릭터는 2024까지 허용
     if (era.includes('현대') || era.includes('1990') || era.includes('1980')) return 2024;
@@ -3015,7 +2988,7 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
       let agentCanonEnabled = false;
       try {
         const canonSettings = await storage.getAgentCanon(messageData.agentId);
-        agentCanonEnabled = !!canonSettings?.strictMode; // null이 아닌 값이 있으면 활성화
+        agentCanonEnabled = canonSettings?.strictMode === true;
       } catch (error) {
         // Canon Lock 설정이 없으면 기본값 false 사용
       }
@@ -4695,29 +4668,6 @@ ${characterBriefs}
       );
       console.log(`[📚 RAG Group Chat] ${agent.name}: 문서 기반 컨텍스트 검색 완료`);
 
-      // 🗞️ 뉴스 컨텍스트 추가 (Canon Lock 에이전트는 항상 검색, 일반 에이전트는 뉴스 관련 질문일 때만)
-      // Canon Lock 여부 확인
-      const canonSettings = await storage.getAgentCanon(agent.id);
-      const groupCanonEnabled = !!canonSettings?.strictMode; // strictMode가 있으면 활성화
-      
-      if (groupCanonEnabled || this.isNewsRelatedQuestion(question)) {
-        try {
-          const newsContext = await this.loadNewsContext(question, question, 3);
-          if (newsContext) {
-            professionalPrompt += '\n\n' + newsContext;
-            if (groupCanonEnabled) {
-              console.log(`[🗞️ 뉴스 Canon Lock Group Chat] ${agent.name}: 최신 정보 자동 주입 완료`);
-            } else {
-              console.log(`[🗞️ 뉴스 Group Chat] ${agent.name}: 뉴스 컨텍스트 추가 완료`);
-            }
-          } else {
-            console.log(`[🗞️ 뉴스 Group Chat] ${agent.name}: 검색된 뉴스 없음`);
-          }
-        } catch (error) {
-          console.error(`[❌ 뉴스 Group Chat] ${agent.name}: 뉴스 검색 실패:`, error);
-        }
-      }
-
       // 🌍 전달받은 언어 제약 사용 및 동적 언어 감지
       const additionalLanguageInstruction = languageConstraint;
       
@@ -6050,90 +6000,6 @@ ${index + 1}. **${persona.name}** [${persona.expertiseLevel === 'expert' ? '🔥
         // 5️⃣ 알 수 없는 에러는 안전하게 재시도 (최대 3회 제한 있음)
         return true;
     }
-  }
-
-  // 🗞️ 뉴스 관련 질문 감지
-  private isNewsRelatedQuestion(question: string): boolean {
-    const newsKeywords = ['뉴스', '소식', '사건', '이슈', '보도', '기사', '트럼프', 'FOMC', '금리', '경제', '정치', '사회'];
-    return newsKeywords.some(keyword => question.includes(keyword));
-  }
-
-  // 🗞️ 뉴스 컨텍스트 로드 (DB 검색)
-  private async loadNewsContext(question: string, userMessage: string, limit: number = 3): Promise<string> {
-    try {
-      // newsService 초기화 (lazy loading)
-      const newsService = getNewsService();
-      
-      // 뉴스 검색 (키워드 추출)
-      const keywords = this.extractNewsKeywords(question);
-      const newsArticles = await newsService.searchNews(keywords, userMessage, limit);
-      
-      if (newsArticles.length === 0) {
-        return '';
-      }
-
-      // 뉴스 컨텍스트 포맷팅
-      const newsContext = newsArticles.map((article, idx) => `
-📰 **[뉴스 ${idx + 1}]: ${article.title}**
-- 출처: ${article.source}
-- 날짜: ${article.publishedAt ? new Date(article.publishedAt).toLocaleDateString('ko-KR') : '날짜 없음'}
-- 요약: ${article.summary || article.content.substring(0, 200)}...
-`).join('\n');
-
-      return `
-🗞️ **[최근 뉴스 컨텍스트]**
-다음은 질문과 관련된 최근 뉴스입니다. 이를 참고하여 답변하되, 자신의 가치관(Value System)에 기반하여 판단하세요:
-
-${newsContext}
-`.trim();
-    } catch (error) {
-      console.error('[❌ 뉴스 로드] 뉴스 컨텍스트 로드 실패:', error);
-      return '';
-    }
-  }
-
-  // 🗞️ 뉴스 검색 키워드 추출
-  private extractNewsKeywords(question: string): string {
-    // @ 멘션 제거
-    let cleaned = question.replace(/@[\w가-힣]+/g, '').trim();
-    
-    // 조사 제거 (가, 이, 은, 는, 을, 를, 에, 에서, 의, 와, 과, 도, 만, 부터, 까지 등)
-    cleaned = cleaned.replace(/[가이은는을를에의와과도만부터까지로으로서]([\s.,?!]|$)/g, '$1');
-    
-    // 확장된 불용어 리스트
-    const stopwords = [
-      // 대명사/지시사
-      '이', '그', '저', '것', '수', 
-      // 접속사/부사
-      '등', '들', '및', '그리고', '또는', '하지만', 
-      // 질문 패턴
-      '어떻게', '생각하시나요', '알려줘', '어때', '무엇', '무엇인가요', '뭐', '뭘',
-      // 시간 표현
-      '최근', '오늘', '지금', '있습니다', '됩니다', '되고', '있고',
-      // 기타
-      '원인', '해결책', '방법', '대해', '관해'
-    ];
-    
-    // 핵심 키워드 추출
-    const words = cleaned
-      .split(/[\s.,?!]+/)
-      .map(w => w.trim())
-      .filter(word => 
-        word.length > 1 && 
-        !stopwords.includes(word) &&
-        !/^[.,?!]+$/.test(word) // 구두점만 있는 단어 제거
-      )
-      .slice(0, 3); // 상위 3개 키워드만 (너무 많으면 검색 실패)
-    
-    // 카테고리 키워드 우선
-    const categoryKeywords = ['정치', '경제', '사회', '국제', '기술', '한국', '미국', '중국', '북한', '트럼프', '셧다운'];
-    const matchedCategories = words.filter(w => categoryKeywords.some(cat => w.includes(cat)));
-    
-    if (matchedCategories.length > 0) {
-      return matchedCategories.join(' ');
-    }
-    
-    return words.join(' ');
   }
 }
 

@@ -11,7 +11,6 @@ import { setupAuth, isAuthenticated } from "./auth";
 import { isAdmin } from "./middleware/isAdmin";
 import { setupAdminRoutes } from "./admin";
 import { cardLayoutRouter } from "./cardLayoutRouter";
-import { initNewsService } from "./newsService";
 import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations, getRecommendationHistory, saveRecommendationHistory, clearRecommendationHistory, selectAgentsForQuestion, removeRhythmTags, extractRoleEssence } from "./openai";
 import { 
   summarizeText, 
@@ -907,29 +906,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
 
-  // Initialize NewsService
-  try {
-    const newsService = initNewsService(storage);
-    console.log('[📰 뉴스 서비스] 초기화 완료');
-    
-    // 즉시 RSS 피드 수집 (백그라운드)
-    newsService.fetchAndStoreRSSFeeds()
-      .then(count => console.log(`[📰 RSS] 초기 수집 완료: ${count}개 뉴스 저장`))
-      .catch(err => console.error('[❌ RSS] 초기 수집 실패:', err));
-    
-    // 30분마다 RSS 피드 자동 수집
-    setInterval(async () => {
-      try {
-        const count = await newsService.fetchAndStoreRSSFeeds();
-        console.log(`[📰 RSS 자동 수집] ${count}개 뉴스 저장`);
-      } catch (error) {
-        console.error('[❌ RSS 자동 수집] 실패:', error);
-      }
-    }, 30 * 60 * 1000); // 30분
-  } catch (error) {
-    console.error('[❌ 뉴스 서비스] 초기화 실패:', error);
-  }
-
   // Initialize default agents if they don't exist
   try {
     await initializeDefaultAgents();
@@ -1180,16 +1156,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "You are not authorized to manage this agent" });
       }
 
-      const { nickname, speechStyle, speechStyleTemplate, knowledgeArea, personality, policyStances, additionalPrompt, extraPrompt, canonProfileId, toneProfileId } = req.body;
+      const { nickname, speechStyle, knowledgeArea, personality, additionalPrompt, extraPrompt, canonProfileId, toneProfileId } = req.body;
 
       // Update agent with complete persona data
       const updatedAgent = await storage.updateAgent(agentId, {
         name: nickname,
         description: knowledgeArea,
         speechStyle,
-        speechStyleTemplate: speechStyleTemplate || null,
         personality,
-        policyStances: policyStances || null,
         additionalPrompt,
         extraPrompt,
         canonProfileId: canonProfileId !== undefined ? (canonProfileId === null ? null : parseInt(canonProfileId)) : undefined,

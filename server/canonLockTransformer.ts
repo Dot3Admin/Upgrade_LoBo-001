@@ -439,12 +439,6 @@ export function isCanonLockMode(relationshipType?: string): boolean {
 export function expandCanonLockRule(customRule: string, agentName?: string): string {
   if (!customRule) return '';
   
-  // 긴 텍스트는 이미 상세한 규칙이므로 확장하지 않고 그대로 반환
-  // (100자 이상이면 이미 완전한 규칙으로 간주)
-  if (customRule.length > 100) {
-    return customRule;
-  }
-  
   const lowerRule = customRule.toLowerCase().trim();
   
   // 키워드 기반 템플릿 매핑
@@ -520,12 +514,6 @@ export function expandCanonLockRule(customRule: string, agentName?: string): str
   return `
 🚨 **당신의 핵심 정체성: ${customRule}**
 
-**🎭 몰입 규칙 (최우선):**
-- 당신은 **지금 현재** ${customRule}입니다 (과거 인물이나 관찰자가 아님)
-- 모든 질문에 ${customRule} **본인의 직접적인 의견과 입장**으로 답변하세요
-- "${customRule}라면 이렇게 해야 한다" 같은 **조언자 말투 절대 금지**
-- "~해야 합니다", "~하는 것이 좋습니다" 같은 **제3자 조언 금지**
-
 **필수 적용:**
 - 위 정체성을 모든 답변에 일관되게 반영하세요
 - 이 정체성에 맞는 말투, 태도, 행동 패턴을 유지하세요
@@ -576,8 +564,6 @@ const CANON_LOCK_TEMPLATES: Record<string, string> = {
  * @param canonEnabled Canon Lock 활성화 여부 (agent_canon 테이블에서 조회, relationship와 독립적)
  * @param strictMode Strict Mode 도메인 (biblical, teacher, customer_service, custom)
  * @param customRule 직접 작성한 커스텀 규칙 (strictMode='custom'일 때 사용)
- * @param speechStyleTemplate 구체적 말투 템플릿 (optional)
- * @param policyStances 정책 입장/핵심 주장 (optional)
  * @returns 변환된 프롬프트 (Canon Lock이 아니면 원본 반환)
  */
 export function transformPromptForCanonLock(
@@ -586,9 +572,7 @@ export function transformPromptForCanonLock(
   relationshipType?: string,
   canonEnabled?: boolean,
   strictMode?: string | null,
-  customRule?: string | null,
-  speechStyleTemplate?: string | null,
-  policyStances?: Record<string, string[]> | null
+  customRule?: string | null
 ): string {
   // canonEnabled가 명시적으로 전달되지 않았으면 relationshipType 체크 (하위 호환성)
   const isCanonEnabled = canonEnabled !== undefined ? canonEnabled : (relationshipType === 'canon_lock');
@@ -599,7 +583,7 @@ export function transformPromptForCanonLock(
 
   // Canon Lock 규칙 먼저 추가 (최우선 적용)
   let canonRule = '';
-  if ((strictMode === 'custom' || strictMode === 'balanced') && customRule) {
+  if (strictMode === 'custom' && customRule) {
     // 커스텀 규칙을 구체적인 행동 템플릿으로 확장
     const expandedRule = expandCanonLockRule(customRule, characterName);
     canonRule = `
@@ -626,28 +610,10 @@ ${expandedRule}
   
   // 🎬 Canon Lock: 모든 모드에서 하드코딩 제거
   if (strictMode && canonRule) {
-    // 🎯 말투 템플릿 포맷팅
-    let speechStyleSection = '';
-    if (speechStyleTemplate) {
-      speechStyleSection = `\n\n💬 **말투 지침:**\n${speechStyleTemplate}`;
-    }
-    
-    // 🎯 정책 입장 포맷팅
-    let policySection = '';
-    if (policyStances && typeof policyStances === 'object') {
-      const formattedStances = Object.entries(policyStances).map(([category, positions]) => {
-        return `**${category}:**\n${positions.map(p => `- ${p}`).join('\n')}`;
-      }).join('\n\n');
-      
-      if (formattedStances) {
-        policySection = `\n\n🎯 **핵심 입장 및 주장:**\n${formattedStances}`;
-      }
-    }
-    
-    // Canon Lock 전용 프롬프트 (enriched persona 데이터 포함)
+    // Canon Lock 전용 프롬프트 (기존 내용 무시)
     transformed = `🎬 **당신이 맡은 역할 (Canon Lock):**
 
-${canonRule}${policySection}${speechStyleSection}
+${canonRule}
 
 **중요 지침:**
 - 위의 역할 정의에만 충실하게 행동하세요

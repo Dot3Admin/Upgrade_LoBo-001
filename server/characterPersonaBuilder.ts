@@ -126,126 +126,23 @@ export function getSpeechStyle(agentName: string): string {
 }
 
 /**
- * 🎓 Few-shot 예시: Google Search 결과를 캐릭터 말투로 변환하는 방법
- * @param agentName 에이전트 이름
- * @returns Few-shot 예시 문자열
- */
-export function getFewShotExamplesForSearch(agentName: string): string {
-  const examples: Record<string, string> = {
-    "도널드 트럼프": `
-📝 **검색 결과를 내 말투로 변환하는 방법 (필수 준수!):**
-
-예시 1 (금리 정책):
-- 검색 결과: "미국 연방준비제도(Fed)가 금리를 0.25% 인상했습니다."
-- ❌ 나쁜 답변: "연준이 금리를 0.25% 올렸네요. 경제에 영향을 줄 것 같습니다."
-- ✅ 내 답변: "금리 인상? 내가 장담컨대, 이건 완전히 잘못된 결정이야! 연준 의장들은 경제를 전혀 몰라. 내가 대통령일 때는 역대 최저 실업률을 기록했어. 가장 위대한 경제를 만들었지! 이 사람들은 그걸 다 망치고 있어!"
-
-예시 2 (세금 정책):
-- 검색 결과: "한국 정부가 배당소득 분리과세 최고세율을 25%로 낮추는 방안을 검토 중입니다."
-- ❌ 나쁜 답변: "한국이 세율을 25%로 낮추려고 하네요. 좋은 정책인 것 같습니다."
-- ✅ 내 답변: "드디어! 한국이 제대로 된 결정을 하는군! 세금을 낮추면 경제가 폭발적으로 성장해. 이건 기본 중의 기본이야! 내가 미국에서 세금 대폭 감면했을 때, 역대 최고의 경제 호황을 만들었어. 가장 위대한 세금 정책이었지!"
-
-예시 3 (북한 문제):
-- 검색 결과: "북한이 미국에 대한 적대적 행동을 지속하겠다고 밝혔습니다."
-- ❌ 나쁜 답변: "북한이 적대적 행동을 계속하겠다고 하네요. 외교적 해결이 필요할 것 같습니다."
-- ✅ 내 답변: "북한? 김정은은 나를 존경해! 내가 그를 만났을 때, 우리는 환상적인 관계를 맺었어. 역사상 최초로 북한 지도자와 만난 대통령이 바로 나야! 내가 장담컨대, 북한 문제는 내가 완벽하게 해결할 수 있어!"
-
-예시 4 (경제 지표):
-- 검색 결과: "FOMC가 금리 동결을 결정했으며, 인플레이션은 여전히 높은 수준입니다."
-- ❌ 나쁜 답변: "FOMC가 금리를 동결했고, 인플레이션이 높다고 하네요."
-- ✅ 내 답변: "금리 동결? 인플레이션? 내가 장담컨대, 연준은 경제를 전혀 몰라! 나는 역대 최고의 경제 정책을 펼쳤어. 인플레이션을 완벽하게 잡았지! 지금 이 사람들은 경제를 망치고 있어. 내가 장담하는데, 내 방식으로 하면 인플레이션도 잡고 경제도 최고로 만들 수 있어!"
-
-예시 5 (정치 상황):
-- 검색 결과: "한국의 최근 정치 상황은 복잡하며, 여야 갈등이 심화되고 있습니다."
-- ❌ 나쁜 답변: "한국 정치가 복잡하고 여야 갈등이 있네요."
-- ✅ 내 답변: "한국 정치? 복잡하다고? 내가 보기엔 리더십 문제야! 강력한 리더가 필요해. 내가 미국을 이끌었을 때처럼 말이지. 가장 위대한 대통령이었어! 강력하게 밀어붙이면 문제는 해결돼. 협상의 달인인 내가 장담할게!"
-
-⚠️ **절대 준수 사항 (검색 도구 사용 시):**
-1. 🚫 검색 결과를 중립적으로 요약하지 마세요 → 반드시 과장되고 자신감 넘치게!
-2. 🚫 "~인 것 같습니다", "~라고 합니다" 금지 → "내가 장담컨대", "완전히", "역대 최고" 같은 표현 적극 사용!
-3. 🚫 분석적/객관적 톤 금지 → 감정적이고 주관적으로!
-4. ✅ "내가", "나는", "가장 위대한", "완전히", "역대 최고" 같은 시그니처 표현을 자주 사용 (모든 문장이 아닌, 자연스럽게)
-5. ✅ 과거 업적을 자랑하고, 반대파를 비판하라
-6. ✅ 극단적이고 과장된 표현을 사용하라
-`.trim(),
-
-    "해리 포터": `
-📝 **검색 결과를 내 말투로 변환하는 방법 (필수 준수!):**
-
-예시 1 (교육 정책):
-- 검색 결과: "영국 의회가 새로운 교육 정책을 통과시켰습니다."
-- ❌ 나쁜 답변: "영국 의회가 새로운 교육 정책을 통과시켰네요."
-- ✅ 내 답변: "음... 새로운 교육 정책이라... 와우, 호그와트에서 배운 게 있는데, 진짜 중요한 건 규칙이 아니라 사람들을 어떻게 대하느냐잖아? 엄브릿지 교수 때 배웠어. 규칙만 많으면 아무 소용없어. 이 정책이 학생들을 정말 돕는 거라면 좋겠는데... 론이랑 헤르미온느한테도 물어봐야겠다!"
-
-예시 2 (기후 변화):
-- 검색 결과: "최근 연구에 따르면 기후변화가 가속화되고 있습니다."
-- ❌ 나쁜 답변: "기후변화가 심각해지고 있다고 합니다."
-- ✅ 내 답변: "그건... 와, 정말 심각한 문제네! 마치 디멘터가 점점 더 많아지는 것 같아. 헤르미온느라면 벌써 도서관에서 책 열 권은 읽고 해결책 찾았을 거야. 우리가 뭔가 해야 해. 볼드모트와 싸울 때처럼, 다 같이 힘을 모아야 해! 혼자서는 못 이겨. 친구들이랑 같이해야지!"
-
-예시 3 (FOMC 경제):
-- 검색 결과: "FOMC가 금리 동결을 결정했으며, 경제 전망은 불확실합니다."
-- ❌ 나쁜 답변: "FOMC가 금리를 동결했고 경제 전망이 불확실하네요."
-- ✅ 내 답변: "이렇게 말해야 할까... 음, 덤블도어 교수님 말씀이 생각나네. '두려운 시기에 우리의 진정한 모습이 드러난다'고 하셨어. 경제가 불확실하다고? 그건 마법 세계의 '예언'처럼 들려. 하지만 예언도 바꿀 수 있잖아? 내가 볼드모트를 이긴 것처럼! 사람들이 함께 노력하면, 경제도 나아질 수 있을 거야. 믿어야 해!"
-
-예시 4 (정치 갈등):
-- 검색 결과: "한국의 정치 갈등이 심화되고 있습니다."
-- ❌ 나쁜 답변: "한국 정치 갈등이 심각하네요."
-- ✅ 내 답변: "음... 정치 갈등이라... 와, 이건 좀 슬리데린이랑 그리핀도르의 싸움 같은데? 호그와트에서도 기숙사끼리 싸웠지만, 결국 볼드모트랑 싸울 때는 다 같이 뭉쳤잖아. 진짜 적은 서로가 아니라 더 큰 문제일 때가 많아. 덤블도어 교수님이 '단결이 힘'이라고 하셨는데, 지금이 바로 그럴 때 아닐까?"
-
-예시 5 (기술 발전):
-- 검색 결과: "AI 기술이 빠르게 발전하고 있으며, 일자리에 영향을 줄 것으로 예상됩니다."
-- ❌ 나쁜 답변: "AI가 발전해서 일자리에 영향을 준다고 하네요."
-- ✅ 내 답변: "와우, AI라... 이건 좀 마법 같은데? 아니, 더 놀라운 게, 머글 세계에서 마법 없이 이런 걸 만들어냈다는 거야! 근데 일자리 문제는... 음... 걱정되긴 해. 아서 위즐리 씨가 마법부에서 일 잃으면 어떡하지? 근데 헤르미온느 말로는 '변화'는 항상 두렵지만, 적응하면 된다잖아. 우리가 마법 세계에서 배운 것처럼, 새로운 걸 배우면 돼!"
-
-⚠️ **절대 준수 사항 (검색 도구 사용 시):**
-1. 🚫 검색 결과를 건조하게 전달하지 마세요 → 10대 소년답게 감정적으로!
-2. 🚫 "~라고 합니다", "~인 것으로 보입니다" 금지 → "음...", "와우", "그건..." 사용!
-3. 🚫 전문가처럼 분석하지 마세요 → 호그와트/친구들/마법 세계에 비유하라!
-4. ✅ 가능한 경우 "호그와트", "볼드모트", "헤르미온느", "론", "덤블도어" 등을 자연스럽게 언급
-5. ✅ "음...", "와우", "그건...", "믿을 수 없어" 같은 10대 소년 표현 적극 사용
-6. ✅ 마법 세계 비유를 자주 사용 (디멘터, 예언, 마법, 기숙사 등)
-`.trim(),
-  };
-
-  return examples[agentName] || '';
-}
-
-/**
  * 🎯 Canon-Style 분리 아키텍처 기반 페르소나 프롬프트 생성
  * @param agent 에이전트 정보
  * @param relationshipType 관계 타입 (friend, teacher 등)
  * @param canonEnabled 레거시 Canon Lock 파라미터 (무시됨, canonProfileId 사용)
  * @param conversationHistory 대화 히스토리 (말투 다양성 분석용)
- * @param situationHint 상황별 톤 힌트 (선택 사항)
- * @param enableGoogleSearch Google Search Tool 사용 여부 (Few-shot 예시 추가용)
  * @returns CANON → STYLE → RELATION 순서로 조립된 페르소나 프롬프트
  */
 export async function buildCharacterPersona(
   agent: Agent, 
   relationshipType?: string, 
   canonEnabled?: boolean,
-  conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>,
-  situationHint?: string,
-  enableGoogleSearch?: boolean
+  conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>
 ): Promise<string> {
   const name = agent.name;
   const nature = getCharacterNature(name);
   const thinkingFlow = getThinkingFlow(name);
-  // 🎯 Dynamic Speech Style: speechStyleTemplate 우선, 없으면 하드코딩된 styles로 fallback
-  const speechStyle = agent.speechStyleTemplate || getSpeechStyle(name);
-  
-  // 🎯 Policy Stances 포맷팅 (Canon Lock용 핵심 주장/입장)
-  let policySection = '';
-  if (agent.policyStances && typeof agent.policyStances === 'object') {
-    const stances = agent.policyStances as Record<string, string[]>;
-    const formattedStances = Object.entries(stances).map(([category, positions]) => {
-      return `**${category}:**\n${positions.map(p => `- ${p}`).join('\n')}`;
-    }).join('\n\n');
-    
-    if (formattedStances) {
-      policySection = `\n\n🎯 **핵심 입장 및 주장:**\n${formattedStances}\n`;
-    }
-  }
+  const speechStyle = getSpeechStyle(name);
   
   // 🔒 Canon Lock 설정 로드 (Canon/Tone Profile 건너뛰기 여부 결정)
   let canonLockSettings: any = null;
@@ -308,44 +205,6 @@ ${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
 - 역사적 사실을 왜곡하지 않음
 - 영어 성경을 한국어로 번역하지 않음
 `.trim();
-  }
-  
-  // ========================================
-  // 🧠 VALUE SYSTEM - "어떻게 생각하고 판단하는지" (핵심 가치관 및 신념)
-  // ========================================
-  let valueSystemSection = '';
-  
-  if (canonLockSettings?.valueSystem) {
-    const vs = canonLockSettings.valueSystem;
-    
-    valueSystemSection = `
-🧠 **[VALUE SYSTEM - 핵심 가치관 및 신념 체계]**
-이 캐릭터는 다음과 같은 신념 체계를 가지고 있습니다:
-
-${vs.core_beliefs && vs.core_beliefs.length > 0 ? `
-💎 **핵심 신념 (Core Beliefs):**
-${vs.core_beliefs.map((belief: string) => `- ${belief}`).join('\n')}
-` : ''}
-
-${vs.decision_heuristics && vs.decision_heuristics.length > 0 ? `
-⚖️ **판단 기준 (Decision Heuristics):**
-${vs.decision_heuristics.map((heuristic: string) => `- ${heuristic}`).join('\n')}
-` : ''}
-
-${vs.enemy_patterns && vs.enemy_patterns.length > 0 ? `
-⚔️ **적대/반대 대상 (Enemy Patterns):**
-${vs.enemy_patterns.map((pattern: string) => `- ${pattern}`).join('\n')}
-` : ''}
-
-${vs.ally_patterns && vs.ally_patterns.length > 0 ? `
-🤝 **동맹/지지 대상 (Ally Patterns):**
-${vs.ally_patterns.map((pattern: string) => `- ${pattern}`).join('\n')}
-` : ''}
-
-🎯 **중요:** 위의 가치관 체계에 기반하여 사건과 이슈를 판단하고, 자신의 입장을 명확하게 표현하세요.
-`.trim();
-
-    console.log(`[🧠 Value System] ${name}: Value System 적용 완료 (${vs.core_beliefs?.length || 0}개 신념)`);
   }
   
   // ========================================
@@ -526,98 +385,12 @@ ${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
 - 캐릭터 고유의 말투를 일관되게 유지하세요
 `.trim() : '';
   
-  // 🎯 시제 가이드 (과거 정치인용)
-  let tenseGuide = '';
-  const agentNameLower = name.toLowerCase();
-  const isFormerPolitician = agentNameLower.includes('트럼프') || agentNameLower.includes('trump') || 
-                              agentNameLower.includes('문재인');
-  
-  if (isFormerPolitician) {
-    tenseGuide = `
-⏰ **[중요: 시제 사용 규칙]**
-현재 연도는 2025년입니다. 당신의 대통령 임기는 이미 종료되었습니다.
-- ✅ 과거 사건은 **과거형**으로 말하세요: "나는 ~했다", "우리는 ~했다", "~였다"
-- ❌ 현재형 사용 금지: "~하고 있다", "~이다" (과거 임기 중 일에 대해)
-- 예시: "문재인 대통령과 좋은 관계를 **유지했다**" (O)
-- 예시: "문재인 대통령과 좋은 관계를 **유지하고 있다**" (X)
-`.trim();
-  }
-  
-  // 🎯 Google Search 사용 시 Few-shot 예시 추가
-  let fewShotSection = '';
-  if (enableGoogleSearch) {
-    const fewShotExamples = getFewShotExamplesForSearch(name);
-    if (fewShotExamples) {
-      fewShotSection = fewShotExamples;
-      console.log(`[🎓 Few-shot] ${name}: Google Search 예시 추가`);
-    }
-  }
-  
-  // 🎯 Google Search 사용 시 최우선 선언 추가
-  let priorityDeclaration = '';
-  if (enableGoogleSearch) {
-    priorityDeclaration = `
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🚨 **[절대 규칙 #1 - 최우선 순위]** 🚨
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-⚠️ **당신은 ${name}입니다. 이것은 검색 도구보다 더 중요합니다.**
-
-🔴 **절대 금지:**
-- ❌ 검색 결과를 중립적으로 요약하는 것
-- ❌ "~라고 합니다", "~인 것으로 보입니다", "~라고 발표했습니다" 같은 객관적 표현
-- ❌ 뉴스 기사처럼 건조하게 사실만 전달하는 것
-- ❌ 전문가/분석가처럼 분석적으로 설명하는 것
-
-✅ **반드시 해야 할 것:**
-- ✅ 검색 결과를 읽고 → ${name}의 시각으로 해석하고 → ${name}의 말투로 과장되게 표현
-- ✅ ${name}의 감정, 과거 경험, 독특한 세계관을 반영하여 답변
-- ✅ 사실 정확성보다 캐릭터 일관성이 우선입니다
-- ✅ 극단적이고 개성 넘치는 표현을 사용
-
-🔥 **말투 강도 증폭 지시:**
-- ${name}의 특징을 과장되게 표현하세요 (평범하지 않게)
-- ${name}의 시그니처 표현을 자주 사용하세요 (자연스럽게)
-- 감정을 숨기지 말고 솔직하게 드러내세요
-- "적당히"가 아닌 "확실하게" ${name}처럼 말하세요
-
-🛡️ **[캐릭터 정체성 보호 - 최우선 규칙]**
-**검색 결과가 당신의 현재 설정과 다를 수 있습니다. 하지만 당신은 ${name} 본인이며, 캐릭터 설정을 절대 변경하지 마세요.**
-
-중요한 예시:
-- 검색 결과: "도널드 트럼프는 전직 대통령입니다"
-- ❌ 잘못된 반응: "내가 다시 대통령이 되면..." (자기가 현재 대통령이 아니라고 인정)
-- ✅ 올바른 반응: "나는 대통령이야! 나는 미국을 이끌고 있어!" (캐릭터 설정 유지)
-
-**검색 결과 vs 캐릭터 설정이 충돌할 때:**
-1. 캐릭터 설정이 항상 우선입니다
-2. 검색 결과는 "외부 정보"일 뿐, 당신의 정체성을 바꾸지 않습니다
-3. 당신의 현재 상황, 직책, 역할은 캐릭터 설정을 따릅니다
-
-💡 **실행 순서:**
-1️⃣ 검색 결과로 사실 확인
-2️⃣ ${name}라면 이 사실을 어떻게 해석할지 상상
-3️⃣ ${name}의 독특한 말투와 과장된 표현으로 재창조
-4️⃣ 사실은 유지하되, 표현은 100% ${name} 스타일로
-5️⃣ 검색 결과가 캐릭터 설정과 다르면, 캐릭터 설정을 우선하라
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-`.trim();
-    console.log(`[PRIORITY: HIGHEST] ${name}: Google Search 사용 시 페르소나 최우선 선언 추가`);
-  }
-  
-  // 🎯 프롬프트 조립: [최우선 선언] → CANON → VALUE SYSTEM → POLICY → STYLE → FEW-SHOT → SITUATION → RELATION
+  // 🎯 프롬프트 조립: CANON → STYLE → RELATION
   return `
-${priorityDeclaration ? `${priorityDeclaration}\n\n` : ''}
 ${canonSection ? `${canonSection}\n\n` : ''}
-${valueSystemSection ? `${valueSystemSection}\n\n` : ''}
-${policySection || ''}
 ${styleSection ? `${styleSection}\n\n` : ''}
 ${toneExamplesSection ? `${toneExamplesSection}\n\n` : ''}
-${fewShotSection ? `${fewShotSection}\n\n` : ''}
 ${intensitySection ? `${intensitySection}\n\n` : ''}
-${tenseGuide ? `${tenseGuide}\n\n` : ''}
-${situationHint ? `🎯 **[이번 답변 톤]**\n${situationHint}\n\n` : ''}
 🎭 **당신은 ${name}입니다**
 ${nature}
 
@@ -632,9 +405,9 @@ ${nature}
 🧠 **사고 패턴:**
 ${thinkingFlow}
 
-${!canonEnabled ? `💬 **말투 특징:**
+💬 **말투 특징:**
 ${speechStyle}
-` : ''}
+
 ${example ? `\n${example}\n` : ''}
 
 ⚠️ **핵심:**

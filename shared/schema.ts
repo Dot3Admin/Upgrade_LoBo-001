@@ -350,13 +350,11 @@ export const agents = pgTable("agents", {
   
   // 4. 역할 및 페르소나 설정
   personaNickname: varchar("persona_nickname"), // 닉네임
-  speechStyle: text("speech_style").default("공손하고 친절한 말투로 대화합니다"), // 말투 스타일 (legacy)
-  speechStyleTemplate: text("speech_style_template"), // 구체적 말투 템플릿 (우선순위 높음, Canon Lock용)
+  speechStyle: text("speech_style").default("공손하고 친절한 말투로 대화합니다"), // 말투 스타일
   speakingStyleIntensity: numeric("speaking_style_intensity", { precision: 3, scale: 2 }).default("0.50"), // 말투 강도 (0.0~1.0, 1.0=완전 유지)
   reactionIntensity: integer("reaction_intensity").default(5), // 리액션 강도 (0~10, 0=절제됨, 10=매우 풍부함)
   context: varchar("context").default("general"), // 사용 맥락 (church/education/business/healthcare/general/entertainment)
   personality: text("personality").default("친절하고 도움이 되는 성격"), // 성격특성
-  policyStances: jsonb("policy_stances"), // 정책 입장/핵심 주장 (구조화된 데이터, Canon Lock용)
   additionalPrompt: text("additional_prompt"), // 추가 프롬프트
   extraPrompt: text("extra_prompt"), // 추가 프롬프트 영역
   
@@ -1632,7 +1630,6 @@ export const agentCanon = pgTable("agent_canon", {
   strictMode: varchar("strict_mode", { length: 50 }), // null = 비활성화, 값 = 도메인 선택 (biblical, teacher, customer_service, custom)
   customRule: text("custom_rule"), // strictMode="custom"일 때 사용자가 직접 작성한 규칙
   sources: text("sources").array().notNull().default(sql`ARRAY[]::text[]`), // Canon 범위 문서 ID 또는 태그
-  valueSystem: jsonb("value_system"), // 가치관 시스템: core_beliefs, enemy_patterns, ally_patterns, decision_heuristics, speech_style
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -1730,38 +1727,6 @@ export const ragMemories = pgTable("rag_memories", {
   index("idx_rag_memories_entity_importance_created").on(table.entityId, sql`${table.importance} DESC`, sql`${table.createdAt} DESC`),
 ]);
 
-// 6. News Articles 테이블 - 뉴스 저장 및 RAG 컨텍스트
-export const NEWS_CATEGORIES = [
-  "politics",       // 정치
-  "economy",        // 경제
-  "technology",     // 기술
-  "society",        // 사회
-  "culture",        // 문화
-  "international",  // 국제
-  "sports",         // 스포츠
-  "general"         // 일반
-] as const;
-
-export type NewsCategory = typeof NEWS_CATEGORIES[number];
-
-export const newsArticles = pgTable("news_articles", {
-  id: serial("id").primaryKey(),
-  title: varchar("title", { length: 500 }).notNull(),
-  content: text("content").notNull(),
-  summary: text("summary"),
-  source: varchar("source", { length: 255 }).notNull(),
-  sourceUrl: varchar("source_url", { length: 1000 }),
-  category: varchar("category", { length: 50 }).notNull().default("general"),
-  publishedAt: timestamp("published_at"),
-  embedding: text("embedding"),
-  metadata: jsonb("metadata").default(sql`'{}'::jsonb`),
-  createdAt: timestamp("created_at").defaultNow(),
-}, (table) => [
-  index("idx_news_category").on(table.category),
-  index("idx_news_published").on(table.publishedAt),
-  index("idx_news_source").on(table.source),
-]);
-
 // 관계 정의
 export const agentCanonRelations = relations(agentCanon, ({ one }) => ({
   agent: one(agents, {
@@ -1843,11 +1808,6 @@ export const insertRagMemorySchema = createInsertSchema(ragMemories).omit({
   createdAt: true 
 });
 
-export const insertNewsArticleSchema = createInsertSchema(newsArticles).omit({ 
-  id: true, 
-  createdAt: true 
-});
-
 // 타입 정의
 export type AgentCanon = typeof agentCanon.$inferSelect;
 export type InsertAgentCanon = z.infer<typeof insertAgentCanonSchema>;
@@ -1863,9 +1823,6 @@ export type InsertRagEdge = z.infer<typeof insertRagEdgeSchema>;
 
 export type RagMemory = typeof ragMemories.$inferSelect;
 export type InsertRagMemory = z.infer<typeof insertRagMemorySchema>;
-
-export type NewsArticle = typeof newsArticles.$inferSelect;
-export type InsertNewsArticle = z.infer<typeof insertNewsArticleSchema>;
 
 // ========================================
 // 🎯 Canon-Style 분리 아키텍처
