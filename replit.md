@@ -62,7 +62,13 @@ Performance optimization priority: Fast startup and responsive UI.
 -   **Poppler**: PDF to image conversion for OCR processing.
 -   **Sharp**: Image processing library for Vision API cost optimization.
 
-## Recent Changes (2025-11-09)
+## Recent Changes (2025-11-10)
+-   **Google Search Grounding Optimization**: Restructured prompt hierarchy to prioritize factual accuracy over character personality ("Facts > Tone"). Implemented "Grounding First" rule in `characterPersonaBuilder.ts` ensuring search results take precedence over learned knowledge.
+-   **Temporal Context Auto-Detection**: Enhanced search query generation to automatically include "2025년/최신" keywords for present-tense questions, preventing outdated information (e.g., Trump 2025 shutdown now returns Oct 1, 2025 facts instead of 2018-2019 data).
+-   **Gemini Temperature Tuning**: Adjusted temperature from 0.5 to 1.0 for Google Search-enabled calls, following Google's grounding best practices for improved search result integration. Updated topP (0.75 → 0.95) and topK (20 → 40) for more creative response synthesis.
+-   **Search Query Enhancement**: Gemini now generates 6+ specific, temporally-aware search queries per request, enabling comprehensive fact-gathering while maintaining character authenticity.
+
+## Previous Changes (2025-11-09)
 -   **Gemini 2.0 Model Migration**: Updated all Gemini model references from deprecated 1.x versions (1.5-flash, 1.5-pro, 1.0-pro) to current 2.x models (2.5-pro, 2.5-flash, 2.0-flash, 2.0-flash-lite). Default Gemini model set to `gemini-2.0-flash`.
 -   **Multi-Provider LLM Support**: Completed dual LLM provider architecture allowing per-room selection between OpenAI and Gemini APIs with independent model and temperature configuration.
 -   **Provider Field Persistence**: Fixed critical bug in storage layer ensuring `provider` field is returned by all group chat selectors (getGroupChat, getGroupChatById, getUserGroupChats, getPublicGroupChats).
