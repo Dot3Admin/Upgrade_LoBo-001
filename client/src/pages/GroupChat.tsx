@@ -287,6 +287,7 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
   
   // 📰 Sources dialog state
   const [isSourcesOpen, setIsSourcesOpen] = useState(false);
+  const [selectedSourceIndices, setSelectedSourceIndices] = useState<number[] | null>(null);
   
   // 시스템 메시지 확인
   const isSystemMessage = !msg.senderId && !msg.agentId;
@@ -416,27 +417,93 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
             }
           }}
         >
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            components={{
-              table: ({node, ...props}) => (
-                <div className="table-scroll-container">
-                  <table className="markdown-table" {...props} />
+          {msg.sources && msg.sources.supports && msg.sources.supports.length > 0 ? (
+            // Render content with bold, clickable segments
+            (() => {
+              const content = String(msg.content);
+              const supports = msg.sources.supports;
+              const segments: Array<{ text: string; hasSource: boolean; chunkIndices?: number[] }> = [];
+              let lastIndex = 0;
+
+              // Sort supports by startIndex
+              const sortedSupports = [...supports].sort((a: any, b: any) => a.startIndex - b.startIndex);
+
+              sortedSupports.forEach((support: any) => {
+                // Add text before this segment
+                if (support.startIndex > lastIndex) {
+                  segments.push({
+                    text: content.substring(lastIndex, support.startIndex),
+                    hasSource: false
+                  });
+                }
+
+                // Add segment with source
+                segments.push({
+                  text: content.substring(support.startIndex, support.endIndex),
+                  hasSource: true,
+                  chunkIndices: support.chunkIndices
+                });
+
+                lastIndex = support.endIndex;
+              });
+
+              // Add remaining text
+              if (lastIndex < content.length) {
+                segments.push({
+                  text: content.substring(lastIndex),
+                  hasSource: false
+                });
+              }
+
+              return (
+                <div className="whitespace-pre-wrap">
+                  {segments.map((segment, index) => {
+                    if (segment.hasSource) {
+                      return (
+                        <span
+                          key={index}
+                          className="font-bold cursor-pointer hover:bg-yellow-100 dark:hover:bg-yellow-900/30 transition-colors rounded px-0.5"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedSourceIndices(segment.chunkIndices || null);
+                            setIsSourcesOpen(true);
+                          }}
+                          data-testid={`source-segment-${index}`}
+                        >
+                          {segment.text}
+                        </span>
+                      );
+                    } else {
+                      return <span key={index}>{segment.text}</span>;
+                    }
+                  })}
                 </div>
-              ),
-              th: ({node, ...props}) => (
-                <th className="markdown-table-header" {...props} />
-              ),
-              td: ({node, ...props}) => (
-                <td className="markdown-table-cell" {...props} />
-              ),
-              p: ({node, ...props}) => (
-                <p className="whitespace-pre-wrap" {...props} />
-              )
-            }}
-          >
-            {String(msg.content)}
-          </ReactMarkdown>
+              );
+            })()
+          ) : (
+            // No sources: render normally with ReactMarkdown
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={{
+                table: ({node, ...props}) => (
+                  <div className="table-scroll-container">
+                    <table className="markdown-table" {...props} />
+                  </div>
+                ),
+                th: ({node, ...props}) => (
+                  <th className="markdown-table-header" {...props} />
+                ),
+                td: ({node, ...props}) => (
+                  <td className="markdown-table-cell" {...props} />
+                ),
+                p: ({node, ...props}) => (
+                  <p className="whitespace-pre-wrap" {...props} />
+                )
+              }}
+            >
+              {String(msg.content)}
+            </ReactMarkdown>
+          )}
         </div>
         
         {/* 다른 사람 메시지: 시간을 오른쪽에 */}
@@ -445,26 +512,6 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
             {formatMessageTime(msg.createdAt)}
           </div>
         )}
-        
-        {/* 📰 Sources icon - show only when sources exist */}
-        {(() => {
-          console.log(`[SOURCES DEBUG] 메시지 ${msg.id}:`, {
-            hasSources: !!msg.sources,
-            hasChunks: !!(msg.sources && msg.sources.chunks),
-            chunksLength: msg.sources && msg.sources.chunks ? msg.sources.chunks.length : 0,
-            sources: msg.sources
-          });
-          return msg.sources && msg.sources.chunks && msg.sources.chunks.length > 0 && (
-            <button
-              onClick={() => setIsSourcesOpen(true)}
-              className="ml-1 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors"
-              data-testid={`button-sources-${msg.id}`}
-              title="출처 보기"
-            >
-              📰
-            </button>
-          );
-        })()}
       </div>
       </div>
       </div>
@@ -477,11 +524,16 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
           <DialogHeader>
             <DialogTitle>📰 출처</DialogTitle>
             <DialogDescription>
-              이 응답은 다음 출처를 참고했습니다.
+              {selectedSourceIndices 
+                ? "이 텍스트는 다음 출처를 참고했습니다."
+                : "이 응답은 다음 출처를 참고했습니다."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 max-h-96 overflow-y-auto">
-            {msg.sources.chunks.map((source, index) => (
+            {(selectedSourceIndices 
+              ? selectedSourceIndices.map(i => msg.sources?.chunks?.[i]).filter(Boolean)
+              : msg.sources?.chunks || []
+            ).map((source, index) => (
               <div
                 key={index}
                 className="p-3 border border-gray-200 rounded-lg hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
