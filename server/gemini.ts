@@ -94,6 +94,18 @@ export async function generateGeminiChatResponse(
     const result = await chat.sendMessage(lastMessage.parts);
     const response = result.response;
     
+    // 🔍 DEBUG: Google Search 사용 여부 확인
+    const candidates = (response as any).candidates;
+    if (candidates && candidates[0]) {
+      const groundingMetadata = candidates[0].groundingMetadata;
+      if (groundingMetadata) {
+        console.log(`[🌐 GOOGLE SEARCH USED] ${groundingMetadata.webSearchQueries?.length || 0} queries, ${groundingMetadata.searchEntryPoint?.renderedContent?.length || 0} results`);
+        console.log(`[🌐 SEARCH QUERIES]`, groundingMetadata.webSearchQueries);
+      } else {
+        console.log(`[⚠️ NO GOOGLE SEARCH] Model did not use Google Search for this query`);
+      }
+    }
+    
     return response.text();
   } catch (error: any) {
     console.error("[Gemini API Error]", error);
