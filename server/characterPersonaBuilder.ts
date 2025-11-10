@@ -5,6 +5,13 @@
 import type { Agent, RelationshipMatrix } from '@shared/schema';
 import { storage } from './storage.js';
 import { extractHonorific } from './canonLockTransformer.js';
+import { 
+  selectWeightedPhrases, 
+  getRecentUsedPhrases, 
+  updatePhraseUsageHistory,
+  formatSelectedPhrasesForPrompt 
+} from './phraseSelector.js';
+import type { WeightedPhrase } from './characterAnalyzer.js';
 
 /**
  * 캐릭터 본질 (Who they are)
@@ -131,13 +138,17 @@ export function getSpeechStyle(agentName: string): string {
  * @param relationshipType 관계 타입 (friend, teacher 등)
  * @param canonEnabled 레거시 Canon Lock 파라미터 (무시됨, canonProfileId 사용)
  * @param conversationHistory 대화 히스토리 (말투 다양성 분석용)
+ * @param conversationId 1:1 대화 ID (선택, phrase rotation용)
+ * @param groupChatId 그룹 채팅 ID (선택, phrase rotation용)
  * @returns CANON → STYLE → RELATION 순서로 조립된 페르소나 프롬프트
  */
 export async function buildCharacterPersona(
   agent: Agent, 
   relationshipType?: string, 
   canonEnabled?: boolean,
-  conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>
+  conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>,
+  conversationId?: number,
+  groupChatId?: number
 ): Promise<string> {
   const name = agent.name;
   const nature = getCharacterNature(name);
@@ -440,18 +451,18 @@ ${varietySection}${humorSection}${humorPrinciplesSection}${guidelinesSection}${p
     }
   }
   
-  // 🎭 Fallback: DB에서 자동 생성된 패턴 조회 (Tone Profile이 없을 때)
+  // 🎭 DB에서 캐릭터 스피킹 패턴 조회 (항상 실행)
   let toneExamplesSection = '';
   let example = '';
-  
-  if (!agent.toneProfileId) {
+  let structuralSection = '';
+  let selectedPhrasesSection = '';
   
   try {
     const dbPattern = await storage.getCharacterSpeakingPattern(agent.id);
     
     if (dbPattern) {
       // 🆕 tone_examples 우선 적용 (최상단에 배치)
-      if (dbPattern.toneExamples && dbPattern.toneExamples.length > 0) {
+      if (!agent.toneProfileId && dbPattern.toneExamples && dbPattern.toneExamples.length > 0) {
         toneExamplesSection = `
 🎭 **${name}의 말투 예시 (반드시 따르세요):**
 ${dbPattern.toneExamples.map(ex => `- "${ex}"`).join('\n')}
@@ -462,7 +473,59 @@ ${dbPattern.toneExamples.map(ex => `- "${ex}"`).join('\n')}
         console.log(`[🎭 페르소나] ${name}: tone_examples 적용 (${dbPattern.toneExamples.length}개)`);
       }
       
-      // 기존 패턴도 유지 (Few-shot 예시)
+      // 🏗️ 문장 구조 규칙 (항상 로드)
+      if (dbPattern.structuralPatterns) {
+        const patterns = dbPattern.structuralPatterns as any;
+        if (patterns.sentenceType || patterns.punctuationStyle || patterns.wordOrder || patterns.uniquePatterns) {
+          const rules: string[] = [];
+          if (patterns.sentenceType) rules.push(`**문장 유형:** ${patterns.sentenceType}`);
+          if (patterns.punctuationStyle) rules.push(`**구두점:** ${patterns.punctuationStyle}`);
+          if (patterns.wordOrder) rules.push(`**어순:** ${patterns.wordOrder}`);
+          if (patterns.uniquePatterns) rules.push(`**고유 패턴:** ${patterns.uniquePatterns}`);
+          
+          structuralSection = `
+📐 **${name}의 문장 구조 규칙 (필수 준수):**
+${rules.join('\n')}`.trim();
+          
+          console.log(`[🏗️ 문장 구조] ${name}: ${rules.length}개 규칙 적용`);
+        }
+      }
+      
+      // 🎯 가중치 기반 표현 선택 (순환 로직)
+      if (dbPattern.weightedPhrases && Array.isArray(dbPattern.weightedPhrases) && dbPattern.weightedPhrases.length > 0) {
+        try {
+          const recentPhrases = await getRecentUsedPhrases(
+            storage, 
+            agent.id, 
+            conversationId, 
+            groupChatId
+          );
+          
+          const selectedPhrases = selectWeightedPhrases(
+            dbPattern.weightedPhrases as WeightedPhrase[], 
+            recentPhrases, 
+            3  // 3개 선택
+          );
+          
+          if (selectedPhrases.length > 0) {
+            selectedPhrasesSection = formatSelectedPhrasesForPrompt(selectedPhrases, name);
+            console.log(`[🎯 표현 선택] ${name}: ${selectedPhrases.length}개 표현 선택 (제외: ${recentPhrases.length}개)`);
+            
+            // 사용 이력 업데이트 (비동기, 에러 무시)
+            updatePhraseUsageHistory(
+              storage, 
+              agent.id, 
+              selectedPhrases.map(p => p.phrase), 
+              conversationId, 
+              groupChatId
+            ).catch(err => console.error(`[❌ Phrase History] ${name}:`, err));
+          }
+        } catch (error) {
+          console.error(`[❌ Phrase Selection] ${name}:`, error);
+        }
+      }
+      
+      // 기존 패턴도 유지 (Few-shot 예시) - Tone Profile이 없을 때만
       if (dbPattern.fewShotBad && dbPattern.fewShotGood) {
         example = `
 📝 **나쁜 예 vs 좋은 예:**
@@ -498,7 +561,6 @@ ${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
     console.error(`[🎭 페르소나] ${name} DB 패턴 조회 실패:`, error);
     // 에러 시에도 계속 진행
   }
-  }  // if (!agent.toneProfileId) 닫기
   
   // ========================================
   // 🎵 LAYER 3: RELATION - 관계 및 캐릭터 본질
@@ -514,27 +576,65 @@ ${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
 `.trim() : '';
   
   // 🎯 프롬프트 조립: GROUNDING → NON-NEGOTIABLE → CANON → STYLE → RELATION
-  // 📌 최종 리마인더 생성 (Grounding + structural_traits + signature_phrases 준수 강조)
+  // 📌 최종 리마인더 생성 (Grounding + structural_traits + signature_phrases + selected_phrases 준수 강조)
   let finalReminder = '';
-  if (nonNegotiableToneSection) {
+  if (nonNegotiableToneSection || selectedPhrasesSection || structuralSection) {
+    const checks: string[] = [
+      "1. Google Search 결과가 있다면 사실을 반영했는가?"
+    ];
+    
+    if (structuralSection) {
+      checks.push("2. 문장 구조 규칙을 모두 준수했는가?");
+    }
+    
+    if (nonNegotiableToneSection) {
+      checks.push("3. Structural Traits (문장 구조) 규칙을 준수했는가?");
+      checks.push("4. Signature Phrases 중 최소 두 개 이상을 포함했는가?");
+    }
+    
+    if (selectedPhrasesSection) {
+      checks.push("5. 선택된 특수 구문을 모두 사용했는가?");
+    }
+    
     finalReminder = `
 ⚠️ **최종 확인 (응답 전 반드시 체크):**
-1. Google Search 결과가 있다면 사실을 반영했는가?
-2. Structural Traits (문장 구조) 규칙을 모두 준수했는가?
-3. Signature Phrases 중 최소 두 개 이상을 포함했는가?
-4. 의문형 어미를 사용하지 않았는가?
-5. 과장된 형용사를 충분히 사용했는가?
+${checks.join('\n')}
 
 **우선순위:** Grounding First > Non-Negotiable Tone Rules > Canon Rules > Humor Settings
 `.trim();
   }
   
+  // 🏗️ structuralSection과 selectedPhrasesSection을 NON-NEGOTIABLE에 병합
+  let enhancedNonNegotiableSection = nonNegotiableToneSection;
+  if (selectedPhrasesSection || structuralSection) {
+    // NON-NEGOTIABLE 섹션이 없으면 새로 생성
+    if (!enhancedNonNegotiableSection) {
+      enhancedNonNegotiableSection = `
+🚨 **[NON-NEGOTIABLE TONE RULES - 최우선 순위!]**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⚠️ 이 규칙들은 다른 모든 지침보다 우선합니다.`;
+    }
+    
+    // 문장 구조 규칙 추가 (Tone Profile이 structural_traits를 가지지 않을 때만 NON-NEGOTIABLE로)
+    if (structuralSection && !nonNegotiableToneSection) {
+      enhancedNonNegotiableSection += `\n\n${structuralSection}`;
+    }
+    
+    // 선택된 표현 추가
+    if (selectedPhrasesSection) {
+      enhancedNonNegotiableSection += `\n\n${selectedPhrasesSection}`;
+    }
+    
+    enhancedNonNegotiableSection += `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`;
+  }
+  
   return `
 ${groundingFirstSection}
 
-${nonNegotiableToneSection ? `${nonNegotiableToneSection}\n\n` : ''}
+${enhancedNonNegotiableSection ? `${enhancedNonNegotiableSection}\n\n` : ''}
 ${canonSection ? `${canonSection}\n\n` : ''}
 ${styleSection ? `${styleSection}\n\n` : ''}
+${structuralSection && nonNegotiableToneSection ? `\n${structuralSection}\n` : ''}
 ${toneExamplesSection ? `${toneExamplesSection}\n\n` : ''}
 ${intensitySection ? `${intensitySection}\n\n` : ''}
 🎭 **당신은 ${name}입니다**

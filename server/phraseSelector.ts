@@ -6,13 +6,13 @@ import type { IStorage } from "./storage.js";
  * @param weightedPhrases 가중치 포함 표현 목록
  * @param excludePhrases 제외할 표현들 (최근 사용한 표현)
  * @param count 선택할 개수
- * @returns 선택된 표현들
+ * @returns 선택된 WeightedPhrase 객체들
  */
 export function selectWeightedPhrases(
   weightedPhrases: WeightedPhrase[],
   excludePhrases: string[] = [],
   count: number = 2
-): string[] {
+): WeightedPhrase[] {
   if (!weightedPhrases || weightedPhrases.length === 0) {
     return [];
   }
@@ -28,7 +28,7 @@ export function selectWeightedPhrases(
     return selectWeightedPhrases(weightedPhrases, [], count);
   }
 
-  const selected: string[] = [];
+  const selected: WeightedPhrase[] = [];
   let remaining = [...candidates]; // 남은 후보들
 
   for (let i = 0; i < count && remaining.length > 0; i++) {
@@ -44,7 +44,7 @@ export function selectWeightedPhrases(
       cumulativeWeight += candidate.weight;
       
       if (random <= cumulativeWeight) {
-        selected.push(candidate.phrase);
+        selected.push(candidate);
         // 선택된 항목을 remaining 배열에서 제거
         remaining.splice(j, 1);
         break;
@@ -130,6 +130,47 @@ export async function updatePhraseUsageHistory(
 }
 
 /**
+ * 이미 선택된 표현들을 프롬프트 형식으로 포맷합니다.
+ * @param selectedPhrases 선택된 WeightedPhrase 객체들
+ * @param agentName 에이전트 이름
+ * @returns 프롬프트에 주입할 텍스트
+ */
+export function formatSelectedPhrasesForPrompt(
+  selectedPhrases: WeightedPhrase[],
+  agentName: string
+): string {
+  if (!selectedPhrases || selectedPhrases.length === 0) {
+    return "";
+  }
+
+  // 카테고리별 그룹화
+  const phrasesByCategory = selectedPhrases.reduce((acc, p) => {
+    if (!acc[p.category]) acc[p.category] = [];
+    acc[p.category].push(p);
+    return acc;
+  }, {} as Record<string, WeightedPhrase[]>);
+
+  const categoryLabels = {
+    emphasis: "강조 표현",
+    filler: "간투사",
+    signature: "시그니처 표현",
+    transition: "전환 표현",
+  };
+
+  // 프롬프트 텍스트 생성
+  let promptText = `\n⚡ **이번 응답에 반드시 포함할 ${agentName}의 특수 구문:**\n`;
+
+  for (const [category, phrases] of Object.entries(phrasesByCategory)) {
+    const label = categoryLabels[category as keyof typeof categoryLabels] || category;
+    promptText += `- ${label}: ${phrases.map((p) => `"${p.phrase}"`).join(", ")}\n`;
+  }
+
+  promptText += "\n⚠️ 위 표현을 자연스럽게 대화에 녹여 사용하세요.";
+
+  return promptText;
+}
+
+/**
  * 가중치 포함 표현을 사용하여 프롬프트에 주입할 텍스트를 생성합니다.
  * @param weightedPhrases 가중치 포함 표현 목록
  * @param recentUsed 최근 사용한 표현들
@@ -156,31 +197,6 @@ export function generatePhrasePromptInjection(
     return "";
   }
 
-  // 카테고리별 그룹화
-  const phrasesByCategory = weightedPhrases.reduce((acc, p) => {
-    if (selectedPhrases.includes(p.phrase)) {
-      if (!acc[p.category]) acc[p.category] = [];
-      acc[p.category].push(p);
-    }
-    return acc;
-  }, {} as Record<string, WeightedPhrase[]>);
-
-  const categoryLabels = {
-    emphasis: "강조 표현",
-    filler: "간투사",
-    signature: "시그니처 표현",
-    transition: "전환 표현",
-  };
-
-  // 프롬프트 텍스트 생성
-  let promptText = "\n\n**🎯 오늘 답변에 자연스럽게 사용할 표현:**\n";
-
-  for (const [category, phrases] of Object.entries(phrasesByCategory)) {
-    const label = categoryLabels[category as keyof typeof categoryLabels] || category;
-    promptText += `\n- ${label}: ${phrases.map((p) => `"${p.phrase}" (${p.usage})`).join(", ")}`;
-  }
-
-  promptText += "\n\n⚠️ 억지로 모든 표현을 쓰려 하지 말고, 맥락에 맞게 1-2개만 자연스럽게 사용하세요.";
-
-  return promptText;
+  // 선택된 표현을 포맷하여 반환
+  return formatSelectedPhrasesForPrompt(selectedPhrases, "");
 }
