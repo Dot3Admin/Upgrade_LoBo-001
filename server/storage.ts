@@ -1691,6 +1691,9 @@ export class DatabaseStorage implements IStorage {
       
       if (!groupChat) return null;
 
+      // 🔍 DEBUG: provider 필드 확인
+      console.log(`[🔍 STORAGE DEBUG] getGroupChatById(${id}): provider=${groupChat.provider}, model=${groupChat.model}`);
+
       // Get members and agents with their details
       const [members, groupAgents] = await Promise.all([
         db.select({
@@ -1708,11 +1711,16 @@ export class DatabaseStorage implements IStorage {
         .where(eq(groupChatAgents.groupChatId, id))
       ]);
 
-      return {
+      const result = {
         ...groupChat,
         members,
         agents: groupAgents
       };
+      
+      // 🔍 DEBUG: 최종 반환값 확인
+      console.log(`[🔍 STORAGE RETURN] getGroupChatById(${id}): provider=${result.provider}, model=${result.model}`);
+      
+      return result;
     } catch (error) {
       console.error('Error getting group chat by ID:', error);
       throw error;
