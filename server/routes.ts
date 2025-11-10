@@ -4786,7 +4786,7 @@ export async function setupDocumentFix(app: Express) {
                       agentName: firstResponse.agentName,
                       agentId: firstResponse.agentId,
                       isContinuation: i > 0, // 첫 번째 메시지는 false, 나머지는 true
-                      sources: i === 0 ? firstResponse.sources : undefined // 📰 첫 번째 메시지에만 출처 추가
+                      sources: firstResponse.sources // 📰 모든 분할 메시지에 출처 추가 (인라인 인용 지원)
                     });
                   }
                 } else {
