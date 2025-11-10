@@ -149,10 +149,87 @@ export async function buildCharacterPersona(
   try {
     canonLockSettings = await storage.getAgentCanon(agent.id);
     if (canonLockSettings?.strictMode) {
-      console.log(`[🔒 Canon Lock (Persona)] ${name}: Canon Lock 활성화됨 - Canon/Tone Profile 건너뛰기`);
+      console.log(`[🔒 Canon Lock (Persona)] ${name}: Canon Lock 활성화됨 - Canon Profile 건너뛰기 (Tone Profile은 로드함)`);
     }
   } catch (error) {
     console.error(`[❌ Canon Lock Load (Persona)] ${name}: Canon Lock 설정 로드 실패`, error);
+  }
+  
+  // ========================================
+  // 🚨 LAYER 0: NON-NEGOTIABLE TONE RULES (최우선 순위!)
+  // ========================================
+  // 🎯 Tone Profile의 structural_traits와 signature_phrases를 CANON보다 먼저 로드
+  // 이 규칙들은 **절대적**이며 다른 모든 지침보다 우선합니다
+  let nonNegotiableToneSection = '';
+  
+  if (agent.toneProfileId) {
+    try {
+      const toneProfile = await storage.getToneProfile(agent.toneProfileId);
+      if (toneProfile && toneProfile.toneRules) {
+        const toneRules = toneProfile.toneRules as any;
+        const structuralTraits = toneRules?.structural_traits || [];
+        const signaturePhrases = toneRules?.signature_phrases;
+        
+        if (structuralTraits.length > 0 || signaturePhrases) {
+          let rulesText = '';
+          let allPhrasesCount = 0; // 스코프 문제 해결
+          
+          // 🔥 Structural Traits (명령형으로 변환)
+          if (structuralTraits.length > 0) {
+            rulesText += '\n**📐 문장 구조 및 톤 규칙 (절대 준수):**\n';
+            structuralTraits.forEach((trait: string) => {
+              // "문장은 짧고 간결하게" → "반드시 문장을 짧고 간결하게 작성하라"
+              const imperative = trait
+                .replace(/^문장은/, '반드시 문장을')
+                .replace(/사용 금지/, '절대 사용하지 말라')
+                .replace(/필수 사용/, '반드시 사용하라')
+                .replace(/담은 톤/, '담아라. 톤')
+                .replace(/\(.*?\)/, match => match); // 괄호 유지
+              rulesText += `- ${imperative}${imperative.endsWith('라') ? '' : ' (필수)'}\n`;
+            });
+          }
+          
+          // 🔥 Signature Phrases - MUST USE 요구사항
+          if (signaturePhrases) {
+            const allPhrases = [
+              ...(signaturePhrases.emphasis || []),
+              ...(signaturePhrases.adjectives || []),
+              ...(signaturePhrases.endings || [])
+            ];
+            allPhrasesCount = allPhrases.length;
+            
+            if (allPhrases.length > 0) {
+              rulesText += '\n**⚡ 필수 사용 구문 (매 답변마다):**\n';
+              rulesText += `반드시 아래 구문 중 **최소 두 개 이상**을 답변에 포함하라. 누락 시 응답을 재작성하라.\n\n`;
+              
+              if (signaturePhrases.emphasis && signaturePhrases.emphasis.length > 0) {
+                rulesText += `**강조 구문:** ${signaturePhrases.emphasis.map((e: string) => `"${e}"`).join(', ')}\n`;
+              }
+              if (signaturePhrases.adjectives && signaturePhrases.adjectives.length > 0) {
+                rulesText += `**형용사:** ${signaturePhrases.adjectives.map((e: string) => `"${e}"`).join(', ')}\n`;
+              }
+              if (signaturePhrases.endings && signaturePhrases.endings.length > 0) {
+                rulesText += `**마무리 표현:** ${signaturePhrases.endings.map((e: string) => `"${e}"`).join(', ')}\n`;
+              }
+            }
+          }
+          
+          if (rulesText.trim()) {
+            nonNegotiableToneSection = `
+🚨 **[NON-NEGOTIABLE TONE RULES - 최우선 순위!]**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⚠️ 이 규칙들은 다른 모든 지침보다 우선합니다. Canon 규칙이나 유머 설정과 충돌하더라도 반드시 준수하라.
+${rulesText}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+`.trim();
+            
+            console.log(`[🚨 Non-Negotiable] ${name}: structural_traits=${structuralTraits.length}개, signature_phrases=${allPhrasesCount}개 적용`);
+          }
+        }
+      }
+    } catch (error) {
+      console.error(`[❌ Non-Negotiable Tone] ${name}: 톤 규칙 로드 실패`, error);
+    }
   }
   
   // ========================================
@@ -397,8 +474,23 @@ ${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
 - 캐릭터 고유의 말투를 일관되게 유지하세요
 `.trim() : '';
   
-  // 🎯 프롬프트 조립: CANON → STYLE → RELATION
+  // 🎯 프롬프트 조립: NON-NEGOTIABLE → CANON → STYLE → RELATION
+  // 📌 최종 리마인더 생성 (structural_traits + signature_phrases 준수 강조)
+  let finalReminder = '';
+  if (nonNegotiableToneSection) {
+    finalReminder = `
+⚠️ **최종 확인 (응답 전 반드시 체크):**
+1. Structural Traits (문장 구조) 규칙을 모두 준수했는가?
+2. Signature Phrases 중 최소 두 개 이상을 포함했는가?
+3. 의문형 어미를 사용하지 않았는가?
+4. 과장된 형용사를 충분히 사용했는가?
+
+**우선순위:** Non-Negotiable Tone Rules > Canon Rules > Humor Settings
+`.trim();
+  }
+  
   return `
+${nonNegotiableToneSection ? `${nonNegotiableToneSection}\n\n` : ''}
 ${canonSection ? `${canonSection}\n\n` : ''}
 ${styleSection ? `${styleSection}\n\n` : ''}
 ${toneExamplesSection ? `${toneExamplesSection}\n\n` : ''}
@@ -425,6 +517,7 @@ ${example ? `\n${example}\n` : ''}
 ⚠️ **핵심:**
 - ${name}만의 독특한 관점을 유지하세요
 - 획일적인 AI 응답 패턴을 피하세요
+${finalReminder ? `\n\n${finalReminder}` : ''}
 `.trim();
 }
 

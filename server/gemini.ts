@@ -47,10 +47,12 @@ export async function generateGeminiChatResponse(
 ): Promise<string> {
   const {
     model = "gemini-2.0-flash",
-    temperature = 1.0,
+    // 🎯 Compliance-driven persona를 위한 낮은 샘플링 파라미터
+    // tone/structural 규칙을 엄격히 준수하도록 creativity 감소
+    temperature = 0.5,  // 1.0 → 0.5 (더 deterministic)
     maxOutputTokens = 2048,
-    topP = 0.95,
-    topK = 40,
+    topP = 0.75,        // 0.95 → 0.75 (더 focused)
+    topK = 20,          // 40 → 20 (less randomness)
   } = options;
 
   try {
@@ -144,13 +146,14 @@ ${additionalPrompt}`;
   });
 
   // Gemini API 호출
+  // 🎯 temperature/topP/topK는 기본값(0.5/0.75/20) 사용 - compliance-driven persona용
   const response = await generateGeminiChatResponse(
     systemPrompt,
     geminiMessages,
     {
       model,
       maxOutputTokens: maxTokens,
-      temperature: 1.0
+      // temperature 1.0 제거 - 기본값 0.5 사용
     }
   );
 
@@ -170,10 +173,12 @@ export async function* generateGeminiChatResponseStream(
 ): AsyncGenerator<string, void, unknown> {
   const {
     model = "gemini-2.0-flash",
-    temperature = 1.0,
+    // 🎯 Compliance-driven persona를 위한 낮은 샘플링 파라미터
+    // tone/structural 규칙을 엄격히 준수하도록 creativity 감소
+    temperature = 0.5,  // 1.0 → 0.5 (더 deterministic)
     maxOutputTokens = 2048,
-    topP = 0.95,
-    topK = 40,
+    topP = 0.75,        // 0.95 → 0.75 (더 focused)
+    topK = 20,          // 40 → 20 (less randomness)
   } = options;
 
   try {
