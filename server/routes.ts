@@ -6455,6 +6455,48 @@ export async function setupDocumentFix(app: Express) {
         }
       })();
 
+      // 🌍 백그라운드에서 세계관/가치관 자동 분석 (사용자를 기다리게 하지 않음)
+      (async () => {
+        try {
+          const { analyzeCharacterWorldview } = await import("./characterWorldviewAnalyzer.js");
+          
+          // 이미 Canon이 존재하는지 확인
+          const existingCanon = await storage.getAgentCanon(newAgent.id);
+          if (existingCanon) {
+            console.log(`[🌍 세계관 분석] 에이전트 ${newAgent.id}는 이미 Canon이 존재합니다 - 스킵`);
+            return;
+          }
+          
+          console.log(`[🌍 세계관 분석] ${newAgent.name}의 세계관/가치관 자동 분석 시작...`);
+          
+          // AI로 세계관 분석
+          const worldview = await analyzeCharacterWorldview(
+            newAgent.name,
+            newAgent.description ?? undefined,
+            newAgent.personality ?? undefined
+          );
+          
+          // agentCanon에 저장 (strictMode = domain, customRule에 JSON 저장)
+          await storage.createOrUpdateAgentCanon(newAgent.id, {
+            strictMode: worldview.domain,
+            customRule: JSON.stringify({
+              worldview: worldview.worldview,
+              corePrinciples: worldview.corePrinciples,
+              prohibitedClaims: worldview.prohibitedClaims,
+              responsibility: worldview.responsibility
+            }),
+            sources: [] // 빈 배열로 초기화
+          });
+          
+          console.log(`[🌍 세계관 분석] ✅ ${newAgent.name}의 세계관 분석 및 저장 완료!`);
+          console.log(`[🌍 세계관 분석] - 도메인: ${worldview.domain}`);
+          console.log(`[🌍 세계관 분석] - 핵심 가치: ${worldview.corePrinciples.join(", ")}`);
+        } catch (error) {
+          console.error(`[🌍 세계관 분석] ⚠️ 에이전트 ${newAgent.id} 세계관 분석 실패:`, error);
+          // 실패해도 계속 진행 (Canon이 없으면 기본 동작 사용)
+        }
+      })();
+
       // 참여 알림 메시지 생성 (시스템 메시지)
       const joinMessage = `🎭 ${fullCharacter.name}이 대화방에 참여했습니다! "${fullCharacter.description}"`;
       
