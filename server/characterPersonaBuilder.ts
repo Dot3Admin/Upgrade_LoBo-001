@@ -162,6 +162,8 @@ export async function buildCharacterPersona(
   // 이 규칙들은 **절대적**이며 다른 모든 지침보다 우선합니다
   let nonNegotiableToneSection = '';
   
+  console.log(`[🚨 NON-NEGOTIABLE DEBUG] ${name}: agent.toneProfileId=${agent.toneProfileId}, agent.id=${agent.id}`);
+  
   if (agent.toneProfileId) {
     try {
       const toneProfile = await storage.getToneProfile(agent.toneProfileId);
