@@ -447,16 +447,24 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
         )}
         
         {/* 📰 Sources icon - show only when sources exist */}
-        {msg.sources && msg.sources.chunks && msg.sources.chunks.length > 0 && (
-          <button
-            onClick={() => setIsSourcesOpen(true)}
-            className="ml-1 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors"
-            data-testid={`button-sources-${msg.id}`}
-            title="출처 보기"
-          >
-            📰
-          </button>
-        )}
+        {(() => {
+          console.log(`[SOURCES DEBUG] 메시지 ${msg.id}:`, {
+            hasSources: !!msg.sources,
+            hasChunks: !!(msg.sources && msg.sources.chunks),
+            chunksLength: msg.sources && msg.sources.chunks ? msg.sources.chunks.length : 0,
+            sources: msg.sources
+          });
+          return msg.sources && msg.sources.chunks && msg.sources.chunks.length > 0 && (
+            <button
+              onClick={() => setIsSourcesOpen(true)}
+              className="ml-1 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors"
+              data-testid={`button-sources-${msg.id}`}
+              title="출처 보기"
+            >
+              📰
+            </button>
+          );
+        })()}
       </div>
       </div>
       </div>
