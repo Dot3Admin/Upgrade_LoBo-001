@@ -1275,6 +1275,18 @@ async function buildPersonaSystemPrompt(
   agentId?: number
 ): Promise<string> {
   
+  // 🎯 buildCharacterPersona() 결과 감지: 완전한 프롬프트가 전달된 경우
+  // Non-Negotiable Tone Rules, Canon, Style, Relation이 모두 포함된 경우 그대로 사용
+  const isCompletePersona = additionalPrompt.includes('NON-NEGOTIABLE TONE RULES') || 
+                            additionalPrompt.includes('🎭 당신의 본질 (Character Core Identity)') ||
+                            additionalPrompt.length > 2000; // 매우 긴 프롬프트는 buildCharacterPersona 결과로 간주
+  
+  if (isCompletePersona) {
+    console.log(`[🎯 OpenAI Prompt] ${agentName}: 완전한 프롬프트 사용 (buildCharacterPersona 결과, ${additionalPrompt.length}자)`);
+    console.log(`[🎯 OpenAI Prompt Preview] ${additionalPrompt.slice(0, 500)}...`);
+    return additionalPrompt;
+  }
+  
   // ⚡ 범용 LLM 감지: 경량 프롬프트 사용
   const isGeneralLLM = agentName.includes('범용 LLM') || 
                        agentName.includes('LLM') ||

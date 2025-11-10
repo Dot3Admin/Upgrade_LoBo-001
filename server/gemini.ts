@@ -125,13 +125,24 @@ export async function generateGeminiResponse(
   model: string = "gemini-2.0-flash",
   maxTokens: number = 2048
 ): Promise<{ message: string; usedDocuments?: any[] }> {
-  // 시스템 프롬프트 구성
-  const systemPrompt = `You are ${agentName}. ${agentDescription}
+  // 🎯 additionalPrompt가 비어있으면 간단한 템플릿 사용
+  // 아니면 additionalPrompt를 전체 시스템 프롬프트로 사용 (Non-Negotiable Tone Rules 포함)
+  let systemPrompt: string;
+  
+  if (additionalPrompt && additionalPrompt.trim().length > 0) {
+    // ✅ enhancedProfessionalPrompt가 전달된 경우 - 완전한 프롬프트 사용
+    // (Non-Negotiable Tone Rules, Canon, Style, Relation 모두 포함)
+    systemPrompt = additionalPrompt;
+    console.log(`[🎯 Gemini Prompt] ${agentName}: 완전한 프롬프트 사용 (${additionalPrompt.length}자)`);
+    console.log(`[🎯 Gemini Prompt Preview] ${systemPrompt.slice(0, 500)}...`);
+  } else {
+    // ❌ 폴백: 간단한 템플릿 사용 (레거시)
+    systemPrompt = `You are ${agentName}. ${agentDescription}
 
 Speech Style: ${speechStyle}
-Personality: ${personality}
-
-${additionalPrompt}`;
+Personality: ${personality}`;
+    console.log(`[⚠️ Gemini Prompt] ${agentName}: 폴백 템플릿 사용 (additionalPrompt 없음)`);
+  }
 
   // 대화 히스토리를 Gemini 형식으로 변환
   const geminiMessages: GeminiChatMessage[] = conversationHistory.map(msg => ({
