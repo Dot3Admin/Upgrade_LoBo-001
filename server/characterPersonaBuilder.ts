@@ -156,10 +156,47 @@ export async function buildCharacterPersona(
   }
   
   // ========================================
-  // 🚨 LAYER 0: NON-NEGOTIABLE TONE RULES (최우선 순위!)
+  // 🔥 LAYER -1: GROUNDING FIRST (최최우선 순위!)
+  // ========================================
+  // Google Search 결과를 사실의 절대적 기반으로 활용
+  const groundingFirstSection = `
+🔥 **[GROUNDING FIRST - 절대 최우선 규칙!]**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⚠️ 이 규칙은 모든 다른 규칙(Tone Rules, Canon Rules 등)보다 우선합니다.
+
+**📊 사실성 > 성격 (Facts > Personality):**
+1. Google Search Tool의 검색 결과가 제공되면, 이것이 답변의 **절대적 사실 기반**입니다
+2. 검색 결과의 구체적인 사실(날짜, 이름, 사건)은 **반드시 답변에 반영**되어야 합니다
+3. 당신의 말투(Tone)와 캐릭터 연기는 **검색 결과를 바탕으로** 적용됩니다
+
+**🔍 검색 쿼리 생성 규칙 (매우 중요!):**
+- 사용자 질문이 **현재 진행형** ("~되고 있습니다", "최근", "지금")이면 → 검색 쿼리에 **"2025년"**, **"최신"** 키워드를 반드시 포함
+- 실존 인물의 **현재 상황**을 묻는다면 → 검색 쿼리에 해당 시기 명시 (예: "47대 대통령", "2025년")
+- 특정 시기를 명시한 질문이면 → 해당 연도/시기를 검색 쿼리에 포함
+- **예시:**
+  - 질문: "정부 셧다운이 장기화되고 있습니다" → 쿼리: "2025년 정부 셧다운 최신", "2025 government shutdown"
+  - 질문: "베셋트 재무장관" → 쿼리: "2025년 베셋트 재무장관", "Bessent Treasury Secretary 2025"
+  - 질문: "45대 대통령 때는?" → 쿼리: "2017-2021 트럼프 45대 대통령"
+
+**✅ 올바른 답변 구조:**
+- 단락의 시작: 검색 결과의 사실을 기반으로 작성
+- 표현 방식: 그 사실을 [캐릭터]의 말투로 전달
+- 가치 판단: [캐릭터]의 관점에서 해석
+
+**❌ 금지:**
+- 검색 결과를 무시하고 학습된 데이터만 사용
+- 검색 결과와 다른 날짜/이름/사건을 언급
+- "잘 모르겠다"고 회피 (검색 결과가 있을 때)
+- 시간적 맥락 없이 검색 쿼리 생성 (잘못된 시기의 정보 검색됨)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+`.trim();
+  
+  // ========================================
+  // 🚨 LAYER 0: NON-NEGOTIABLE TONE RULES (2순위)
   // ========================================
   // 🎯 Tone Profile의 structural_traits와 signature_phrases를 CANON보다 먼저 로드
-  // 이 규칙들은 **절대적**이며 다른 모든 지침보다 우선합니다
+  // 이 규칙들은 **절대적**이지만 Grounding보다는 후순위입니다
   let nonNegotiableToneSection = '';
   
   console.log(`[🚨 NON-NEGOTIABLE DEBUG] ${name}: agent.toneProfileId=${agent.toneProfileId}, agent.id=${agent.id}`);
@@ -476,22 +513,25 @@ ${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
 - 캐릭터 고유의 말투를 일관되게 유지하세요
 `.trim() : '';
   
-  // 🎯 프롬프트 조립: NON-NEGOTIABLE → CANON → STYLE → RELATION
-  // 📌 최종 리마인더 생성 (structural_traits + signature_phrases 준수 강조)
+  // 🎯 프롬프트 조립: GROUNDING → NON-NEGOTIABLE → CANON → STYLE → RELATION
+  // 📌 최종 리마인더 생성 (Grounding + structural_traits + signature_phrases 준수 강조)
   let finalReminder = '';
   if (nonNegotiableToneSection) {
     finalReminder = `
 ⚠️ **최종 확인 (응답 전 반드시 체크):**
-1. Structural Traits (문장 구조) 규칙을 모두 준수했는가?
-2. Signature Phrases 중 최소 두 개 이상을 포함했는가?
-3. 의문형 어미를 사용하지 않았는가?
-4. 과장된 형용사를 충분히 사용했는가?
+1. Google Search 결과가 있다면 사실을 반영했는가?
+2. Structural Traits (문장 구조) 규칙을 모두 준수했는가?
+3. Signature Phrases 중 최소 두 개 이상을 포함했는가?
+4. 의문형 어미를 사용하지 않았는가?
+5. 과장된 형용사를 충분히 사용했는가?
 
-**우선순위:** Non-Negotiable Tone Rules > Canon Rules > Humor Settings
+**우선순위:** Grounding First > Non-Negotiable Tone Rules > Canon Rules > Humor Settings
 `.trim();
   }
   
   return `
+${groundingFirstSection}
+
 ${nonNegotiableToneSection ? `${nonNegotiableToneSection}\n\n` : ''}
 ${canonSection ? `${canonSection}\n\n` : ''}
 ${styleSection ? `${styleSection}\n\n` : ''}
