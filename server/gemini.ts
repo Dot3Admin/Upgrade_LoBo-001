@@ -164,6 +164,17 @@ async function _generateGeminiChatResponseInternal(
   const result = await chat.sendMessage(lastMessage.parts);
   const response = result.response;
   
+  // 🔍 DEBUG: 응답 텍스트 확인
+  const responseText = response.text();
+  console.log(`[🤖 GEMINI RESPONSE] Length: ${responseText.length} chars`);
+  if (responseText.length === 0) {
+    console.error(`[❌ EMPTY RESPONSE] Gemini returned empty text!`);
+    console.error(`[❌ RESPONSE DEBUG]`, JSON.stringify({
+      candidates: (response as any).candidates,
+      promptFeedback: (response as any).promptFeedback
+    }, null, 2));
+  }
+  
   // 🔍 DEBUG: Google Search 사용 여부 확인 및 출처 추출
   const candidates = (response as any).candidates;
   let sources: Array<{ title: string; url: string }> = [];
@@ -190,7 +201,7 @@ async function _generateGeminiChatResponseInternal(
   }
   
   return {
-    text: response.text(),
+    text: responseText,
     sources: sources.length > 0 ? sources : undefined
   };
 }
