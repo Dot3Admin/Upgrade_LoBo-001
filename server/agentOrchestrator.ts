@@ -428,12 +428,33 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     }
   }
 
-  // 🏛️ 역사적 인물 감지 (강건한 방식)
-  private isHistoricalFigure(agentName: string, agentDescription: string): boolean {
-    const name = agentName.toLowerCase();
-    const desc = agentDescription.toLowerCase();
+  // 🎭 캐릭터 페르소나 사용 여부 판별 (데이터 기반)
+  // tone_profile_id, canon_profile_id, category 등 DB 필드로 판별
+  private shouldUseCharacterPersona(agent: Agent): boolean {
+    const agentAny = agent as any;
     
-    // 알려진 역사적 인물들
+    // 1. Tone Profile이 있으면 → Non-Negotiable Tone Rules 적용 대상
+    if (agentAny.toneProfileId || agentAny.tone_profile_id) {
+      console.log(`[🎭 페르소나 판별] ${agent.name}: Tone Profile 존재 → buildCharacterPersona 사용`);
+      return true;
+    }
+    
+    // 2. Canon Profile이 있으면 → 가치관 기반 캐릭터
+    if (agentAny.canonProfileId || agentAny.canon_profile_id) {
+      console.log(`[🎭 페르소나 판별] ${agent.name}: Canon Profile 존재 → buildCharacterPersona 사용`);
+      return true;
+    }
+    
+    // 3. 카테고리가 "캐릭터"면 → 캐릭터 전용 프롬프트 사용
+    if (agent.category === '캐릭터' || agent.category === 'character') {
+      console.log(`[🎭 페르소나 판별] ${agent.name}: 카테고리='캐릭터' → buildCharacterPersona 사용`);
+      return true;
+    }
+    
+    // 4. additional_prompt가 있고 역사적 인물로 보이면 → 레거시 지원
+    const name = agent.name.toLowerCase();
+    const desc = (agent.description || '').toLowerCase();
+    
     const historicalNames = [
       '이순신', '도요토미 히데요시', 'toyotomi hideyoshi', '세종', '정약용',
       '소크라테스', 'socrates', '나폴레옹', 'napoleon', '셰익스피어', 'shakespeare',
@@ -441,22 +462,29 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       '연개소문', '광개토대왕', '단군', '고구려', '백제', '신라'
     ];
     
-    // 이름 기반 검사
     for (const historicalName of historicalNames) {
       if (name.includes(historicalName)) {
+        console.log(`[🎭 페르소나 판별] ${agent.name}: 역사적 인물 이름 감지 → buildCharacterPersona 사용`);
         return true;
       }
     }
     
-    // 시대 기반 검사
-    const era = this.extractAgentEra(agentName, agentDescription);
+    // 5. 시대 기반 검사
+    const era = this.extractAgentEra(agent.name, agent.description || '');
     if (era !== '시대 불명' && !era.includes('현대') && !era.includes('1980') && !era.includes('1990')) {
+      console.log(`[🎭 페르소나 판별] ${agent.name}: 시대='${era}' → buildCharacterPersona 사용`);
       return true;
     }
     
-    // 설명 기반 검사
+    // 6. 설명 기반 검사
     const historicalKeywords = ['임진왜란', '조선', '전국시대', '고대', '중세', '근세', '왕조', '황제', '장군'];
-    return historicalKeywords.some(keyword => desc.includes(keyword));
+    if (historicalKeywords.some(keyword => desc.includes(keyword))) {
+      console.log(`[🎭 페르소나 판별] ${agent.name}: 역사적 키워드 감지 → buildCharacterPersona 사용`);
+      return true;
+    }
+    
+    console.log(`[🎭 페르소나 판별] ${agent.name}: 일반 에이전트 → 기본 페르소나 시스템 사용`);
+    return false;
   }
 
   // 🎯 직접 멘션 처리: 시나리오 시스템 우회하여 간단한 1:1 응답 생성
@@ -556,9 +584,9 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     // 🎲 확률값 기반 변주 가이드 생성
     const variabilityGuide = generateVariabilityGuide(variabilityScore);
     
-    // 🎭 역사적 인물 우선 처리: 강건한 감지 로직
+    // 🎭 캐릭터 페르소나 사용 여부 판별 (데이터 기반)
     let professionalPrompt = '';
-    const isHistoricalFigure = this.isHistoricalFigure(agent.name, agent.description || '');
+    const useCharacterPersona = this.shouldUseCharacterPersona(agent);
     
     // 🎯 복잡도별 응답 깊이 지시사항 생성
     const getResponseDepthGuidance = (level: string, category: string) => {
@@ -578,10 +606,40 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     
     const depthGuidance = getResponseDepthGuidance(complexity.level, complexity.category);
 
-    if (isHistoricalFigure && agentAny.additionalPrompt) {
-      // 역사적 인물의 경우 기존 additional_prompt + extra_prompt + 복잡도 가이드 + 변주 가이드 조합
-      professionalPrompt = `${agentAny.additionalPrompt}\n${agentAny.extraPrompt || ''}${depthGuidance}\n${variabilityGuide}`;
-      console.log(`[🎭 역사 인물] ${agent.name}: additional_prompt + 복잡도 + 변주 가이드 (interaction: ${variabilityScore.interaction_probability.toFixed(2)}) 적용`);
+    if (useCharacterPersona) {
+      // 🎭 캐릭터 페르소나 사용: buildCharacterPersona 직접 호출하여 Non-Negotiable Tone Rules 생성
+      const { buildCharacterPersona } = await import('./characterPersonaBuilder');
+      
+      // 대화 히스토리 준비
+      const recentMessages = await storage.getGroupChatMessages(groupChatId);
+      const conversationHistory = recentMessages.slice(-5).map(msg => ({
+        role: msg.senderId ? 'user' as const : 'assistant' as const,
+        content: msg.content
+      }));
+      
+      // 관계 조회 (폴백: '친구')
+      const settings = await storage.getUserAgentSetting(groupChatId, userId, agent.id);
+      const relationship = settings?.relationshipType || '친구';
+      
+      // Canon Lock 설정 조회
+      let canonEnabled = false;
+      try {
+        const canonSettings = await storage.getAgentCanon(agent.id);
+        canonEnabled = canonSettings?.strictMode === true;
+      } catch (error) {
+        // Canon Lock 설정 없으면 false
+      }
+      
+      // buildCharacterPersona 호출
+      professionalPrompt = await buildCharacterPersona(
+        agent as any, 
+        relationship, 
+        canonEnabled, 
+        conversationHistory
+      );
+      
+      console.log(`[🎭 캐릭터 페르소나] ${agent.name}: buildCharacterPersona 호출 완료 (${professionalPrompt.length}자, canon=${canonEnabled})`);
+      console.log(`[🎭 프롬프트 미리보기] ${professionalPrompt.slice(0, 300)}...`);
     } else {
       // 일반 에이전트는 기존 페르소나 강화 시스템 + 복잡도 가이드 + 변주 가이드 사용
       const enhancedPersona = enhanceAgentPersona(
@@ -782,9 +840,16 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         const parts = [];
         
         // 1단계: 캐릭터 본질 + 사고 흐름 (서술형 페르소나)
-        const characterPersona = await buildCharacterPersona(agent as any, relationship, canonEnabled, conversationHistory);
+        // useCharacterPersona가 true면 이미 professionalPrompt에 buildCharacterPersona 결과 있음 (중복 방지)
+        let characterPersona: string;
+        if (useCharacterPersona && professionalPrompt) {
+          characterPersona = professionalPrompt; // 이미 생성된 프롬프트 재사용
+          console.log(`[🎭 서술형 페르소나] 1단계: 캐릭터 본질 재사용 (${agent.name}, ${professionalPrompt.length}자)`);
+        } else {
+          characterPersona = await buildCharacterPersona(agent as any, relationship, canonEnabled, conversationHistory);
+          console.log(`[🎭 서술형 페르소나] 1단계: 캐릭터 본질 생성 (${agent.name}, ${characterPersona.length}자)`);
+        }
         parts.push(characterPersona);
-        console.log(`[🎭 서술형 페르소나] 1단계: 캐릭터 본질 적용 (${agent.name})`);
         
         // 2단계: 관계 맥락 + 톤 강도 (이미 buildCharacterAwareTone에 포함됨)
         if (relationshipTonePrompt) {
@@ -889,6 +954,10 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     console.log(`[DEBUG 유머 설정] ${agent.name}: enabled=${agentHumor?.enabled}, styles=${agentHumor?.styles?.join(',')}`);
     
     // 🤖 Provider에 따라 OpenAI 또는 Gemini 호출
+    // 🔍 최종 프롬프트 디버그 로깅
+    console.log(`[📝 최종 프롬프트] ${agent.name}: ${enhancedProfessionalPrompt.length}자`);
+    console.log(`[📝 프롬프트 미리보기] ${enhancedProfessionalPrompt.slice(0, 500)}...`);
+    
     let chatResponse;
     if (provider === 'gemini') {
       // Gemini API 호출
