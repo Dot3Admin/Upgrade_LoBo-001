@@ -15,6 +15,7 @@ import {
   relationshipTones,
   scenarioSummaries,
   characterSpeakingPatterns,
+  phraseUsageHistory,
   unifiedChats,
   chatParticipants,
   chatMessages,
@@ -64,6 +65,8 @@ import {
   type InsertRelationshipTone,
   type CharacterSpeakingPattern,
   type InsertCharacterSpeakingPattern,
+  type PhraseUsageHistory,
+  type InsertPhraseUsageHistory,
   type ConversationAnalytics,
   type InsertConversationAnalytics,
   type CardFolder,
@@ -290,6 +293,11 @@ export interface IStorage {
   // Character Speaking Pattern operations (자동 생성된 말하는 방식)
   getCharacterSpeakingPattern(agentId: number): Promise<CharacterSpeakingPattern | undefined>;
   createCharacterSpeakingPattern(pattern: InsertCharacterSpeakingPattern): Promise<CharacterSpeakingPattern>;
+  updateCharacterSpeakingPattern(agentId: number, updates: Partial<CharacterSpeakingPattern>): Promise<void>;
+  
+  // Phrase Usage History operations (순환 선택용)
+  getPhraseUsageHistory(agentId: number, conversationId?: number | null, groupChatId?: number | null): Promise<PhraseUsageHistory | undefined>;
+  savePhraseUsageHistory(data: InsertPhraseUsageHistory): Promise<void>;
   
   // Agent Intensity Sync operations (에이전트 기본값 동기화)
   syncAgentIntensityToUsers(agentId: number, newIntensity: number): Promise<void>;
@@ -2642,6 +2650,82 @@ export class DatabaseStorage implements IStorage {
       return created as CharacterSpeakingPattern;
     } catch (error) {
       console.error(`[🎭 캐릭터 패턴] 생성 오류:`, error);
+      throw error;
+    }
+  }
+
+  // 🎭 캐릭터 말하는 방식 패턴 업데이트
+  async updateCharacterSpeakingPattern(agentId: number, updates: Partial<CharacterSpeakingPattern>): Promise<void> {
+    try {
+      await db
+        .update(characterSpeakingPatterns)
+        .set({ ...updates, updatedAt: new Date() })
+        .where(eq(characterSpeakingPatterns.agentId, agentId));
+      
+      console.log(`[🎭 캐릭터 패턴] 업데이트 완료 (에이전트 ${agentId})`);
+    } catch (error) {
+      console.error(`[🎭 캐릭터 패턴] 업데이트 오류:`, error);
+      throw error;
+    }
+  }
+
+  // 🔄 표현 사용 이력 조회
+  async getPhraseUsageHistory(
+    agentId: number,
+    conversationId?: number | null,
+    groupChatId?: number | null
+  ): Promise<PhraseUsageHistory | undefined> {
+    try {
+      const conditions = [eq(phraseUsageHistory.agentId, agentId)];
+      
+      if (conversationId !== undefined && conversationId !== null) {
+        conditions.push(eq(phraseUsageHistory.conversationId, conversationId));
+      } else if (groupChatId !== undefined && groupChatId !== null) {
+        conditions.push(eq(phraseUsageHistory.groupChatId, groupChatId));
+      }
+      
+      const [history] = await db
+        .select()
+        .from(phraseUsageHistory)
+        .where(and(...conditions))
+        .limit(1);
+      
+      return history as PhraseUsageHistory | undefined;
+    } catch (error) {
+      console.error(`[🔄 표현 이력] 조회 오류 (에이전트 ${agentId}):`, error);
+      return undefined;
+    }
+  }
+
+  // 🔄 표현 사용 이력 저장
+  async savePhraseUsageHistory(data: InsertPhraseUsageHistory): Promise<void> {
+    try {
+      // Upsert 로직: 기존 이력이 있으면 업데이트, 없으면 생성
+      const existing = await this.getPhraseUsageHistory(
+        data.agentId,
+        data.conversationId,
+        data.groupChatId
+      );
+
+      if (existing) {
+        await db
+          .update(phraseUsageHistory)
+          .set({
+            usedPhrases: data.usedPhrases,
+            lastUpdatedAt: new Date(),
+          })
+          .where(eq(phraseUsageHistory.id, existing.id));
+        
+        console.log(`[🔄 표현 이력] 업데이트 완료 (에이전트 ${data.agentId})`);
+      } else {
+        await db
+          .insert(phraseUsageHistory)
+          .values(data);
+        
+        console.log(`[🔄 표현 이력] 생성 완료 (에이전트 ${data.agentId})`);
+      }
+    } catch (error) {
+      console.error(`[🔄 표현 이력] 저장 오류:`, error);
       throw error;
     }
   }

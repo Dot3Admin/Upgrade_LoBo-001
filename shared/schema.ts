@@ -560,9 +560,28 @@ export const characterSpeakingPatterns = pgTable("character_speaking_patterns", 
   toneExamples: text("tone_examples").array(), // 🆕 대화형 말투 패턴 3-5개 ["그건... 고래처럼 말이에요.", "저는 우영우, 거꾸로 해도 우영우예요."]
   fewShotBad: text("few_shot_bad"), // 나쁜 예시
   fewShotGood: text("few_shot_good"), // 좋은 예시
+  
+  // 🆕 문장 구조 변형 시스템
+  structuralPatterns: jsonb("structural_patterns"), // 문장 구조 규칙 { sentenceType, punctuationStyle, wordOrder, etc. }
+  weightedPhrases: jsonb("weighted_phrases"), // 가중치 포함 표현들 [{ phrase: "아주", weight: 0.8, category: "강조" }]
+  
   createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [
   uniqueIndex("idx_character_pattern_agent").on(table.agentId),
+]);
+
+// 🔄 표현 사용 이력 (순환 선택용)
+export const phraseUsageHistory = pgTable("phrase_usage_history", {
+  id: serial("id").primaryKey(),
+  agentId: integer("agent_id").references(() => agents.id, { onDelete: 'cascade' }).notNull(),
+  conversationId: integer("conversation_id").references(() => conversations.id, { onDelete: 'cascade' }),
+  groupChatId: integer("group_chat_id").references(() => groupChats.id, { onDelete: 'cascade' }),
+  usedPhrases: text("used_phrases").array().notNull(), // 최근 5개 턴에서 사용한 표현들
+  lastUpdatedAt: timestamp("last_updated_at").defaultNow(),
+}, (table) => [
+  index("idx_phrase_history_agent_conv").on(table.agentId, table.conversationId),
+  index("idx_phrase_history_agent_group").on(table.agentId, table.groupChatId),
 ]);
 
 // 토론 주제 테이블
@@ -1359,6 +1378,11 @@ export type InsertScenarioSummary = z.infer<typeof insertScenarioSummarySchema>;
 export type CharacterSpeakingPattern = typeof characterSpeakingPatterns.$inferSelect;
 export type InsertCharacterSpeakingPattern = typeof characterSpeakingPatterns.$inferInsert;
 export const insertCharacterSpeakingPatternSchema = createInsertSchema(characterSpeakingPatterns);
+
+// 표현 사용 이력 타입들
+export type PhraseUsageHistory = typeof phraseUsageHistory.$inferSelect;
+export type InsertPhraseUsageHistory = typeof phraseUsageHistory.$inferInsert;
+export const insertPhraseUsageHistorySchema = createInsertSchema(phraseUsageHistory);
 
 // 새 템플릿 관련 타입들
 export type ResponseTemplate = typeof responseTemplates.$inferSelect;
