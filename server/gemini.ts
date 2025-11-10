@@ -43,9 +43,75 @@ const safetySettings = [
 ];
 
 /**
- * Gemini API를 사용하여 채팅 응답 생성
+ * 503 과부하 에러 체크
  */
-export async function generateGeminiChatResponse(
+function isOverloadError(error: any): boolean {
+  const errorMsg = error.message?.toLowerCase() || '';
+  const errorStatus = error.status;
+  return (
+    errorStatus === 503 || 
+    errorMsg.includes('503') || 
+    errorMsg.includes('overload') || 
+    errorMsg.includes('unavailable')
+  );
+}
+
+/**
+ * Exponential backoff를 사용한 sleep 함수
+ */
+async function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/**
+ * Gemini API 에러를 사용자 친화적 메시지로 변환
+ */
+function normalizeGeminiError(error: any): Error {
+  if (error.message?.includes("quota")) {
+    return new Error("Gemini API quota exceeded. Please check your usage limits.");
+  } else if (error.message?.includes("safety")) {
+    return new Error("Content was blocked by Gemini safety filters.");
+  } else if (error.message?.includes("API key")) {
+    return new Error("Invalid Gemini API key. Please check your GEMINI_API_KEY environment variable.");
+  } else {
+    return new Error(`Gemini API error: ${error.message || "Unknown error"}`);
+  }
+}
+
+/**
+ * 재시도 로직을 포함한 함수 실행 wrapper
+ */
+async function executeWithRetries<T>(
+  fn: () => Promise<T>,
+  maxRetries: number = 5
+): Promise<T> {
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (error: any) {
+      const isLastAttempt = attempt === maxRetries - 1;
+      const isRetryable = isOverloadError(error);
+      
+      if (isRetryable && !isLastAttempt) {
+        const waitTime = (2 ** attempt) * 1000; // 1s, 2s, 4s, 8s, 16s
+        console.log(`[🔄 RETRY] Gemini overload error (attempt ${attempt + 1}/${maxRetries}). Waiting ${waitTime}ms...`);
+        await sleep(waitTime);
+        continue;
+      }
+      
+      // 재시도 불가능한 에러거나 마지막 시도 실패
+      console.error("[Gemini API Error]", error);
+      throw normalizeGeminiError(error);
+    }
+  }
+  
+  throw new Error("Max retries exceeded");
+}
+
+/**
+ * Gemini API를 사용하여 채팅 응답 생성 (재시도 로직 없음 - 내부 함수)
+ */
+async function _generateGeminiChatResponseInternal(
   systemPrompt: string,
   messages: GeminiChatMessage[],
   options: GeminiChatOptions = {}
@@ -60,88 +126,86 @@ export async function generateGeminiChatResponse(
     topK = 40,          // 20 → 40 (more variety)
   } = options;
 
-  try {
-    const geminiModel = genAI.getGenerativeModel({
-      model,
-      systemInstruction: systemPrompt,
-      generationConfig: {
-        temperature,
-        maxOutputTokens,
-        topP,
-        topK,
-      },
-      safetySettings,
-      // 🌐 Google Search Tool 활성화 (최신 정보 접근)
-      // @ts-ignore - googleSearch 타입이 SDK 버전에 따라 다를 수 있음
-      tools: [{ googleSearch: {} }],
-    });
+  const geminiModel = genAI.getGenerativeModel({
+    model,
+    systemInstruction: systemPrompt,
+    generationConfig: {
+      temperature,
+      maxOutputTokens,
+      topP,
+      topK,
+    },
+    safetySettings,
+    // 🌐 Google Search Tool 활성화 (최신 정보 접근)
+    // @ts-ignore - googleSearch 타입이 SDK 버전에 따라 다를 수 있음
+    tools: [{ googleSearch: {} }],
+  });
 
-    // 대화 히스토리 변환
-    let history = messages.slice(0, -1).map(msg => ({
-      role: msg.role,
-      parts: [{ text: msg.parts }],
-    }));
+  // 대화 히스토리 변환
+  let history = messages.slice(0, -1).map(msg => ({
+    role: msg.role,
+    parts: [{ text: msg.parts }],
+  }));
 
-    // Gemini API 요구사항: 히스토리는 "user"로 시작해야 함
-    // "model"로 시작하는 메시지 제거
-    while (history.length > 0 && history[0].role === "model") {
-      history = history.slice(1);
-    }
+  // Gemini API 요구사항: 히스토리는 "user"로 시작해야 함
+  // "model"로 시작하는 메시지 제거
+  while (history.length > 0 && history[0].role === "model") {
+    history = history.slice(1);
+  }
 
-    const lastMessage = messages[messages.length - 1];
+  const lastMessage = messages[messages.length - 1];
 
-    // 채팅 세션 시작
-    const chat = geminiModel.startChat({
-      history,
-    });
+  // 채팅 세션 시작
+  const chat = geminiModel.startChat({
+    history,
+  });
 
-    // 메시지 전송 및 응답 받기
-    const result = await chat.sendMessage(lastMessage.parts);
-    const response = result.response;
-    
-    // 🔍 DEBUG: Google Search 사용 여부 확인 및 출처 추출
-    const candidates = (response as any).candidates;
-    let sources: Array<{ title: string; url: string }> = [];
-    
-    if (candidates && candidates[0]) {
-      const groundingMetadata = candidates[0].groundingMetadata;
-      if (groundingMetadata) {
-        console.log(`[🌐 GOOGLE SEARCH USED] ${groundingMetadata.webSearchQueries?.length || 0} queries`);
-        console.log(`[🌐 SEARCH QUERIES]`, groundingMetadata.webSearchQueries);
-        
-        // 출처 URL 추출 (방어 로직: web.uri가 없는 청크는 제외)
-        if (groundingMetadata.groundingChunks) {
-          sources = groundingMetadata.groundingChunks
-            .filter((chunk: any) => chunk.web && chunk.web.uri) // ✅ uri 존재 확인
-            .map((chunk: any) => ({
-              title: chunk.web.title || chunk.web.uri || 'Source',
-              url: chunk.web.uri
-            }));
-          console.log(`[📰 SOURCES EXTRACTED] ${sources.length} sources`);
-        }
-      } else {
-        console.log(`[⚠️ NO GOOGLE SEARCH] Model did not use Google Search for this query`);
+  // 메시지 전송 및 응답 받기
+  const result = await chat.sendMessage(lastMessage.parts);
+  const response = result.response;
+  
+  // 🔍 DEBUG: Google Search 사용 여부 확인 및 출처 추출
+  const candidates = (response as any).candidates;
+  let sources: Array<{ title: string; url: string }> = [];
+  
+  if (candidates && candidates[0]) {
+    const groundingMetadata = candidates[0].groundingMetadata;
+    if (groundingMetadata) {
+      console.log(`[🌐 GOOGLE SEARCH USED] ${groundingMetadata.webSearchQueries?.length || 0} queries`);
+      console.log(`[🌐 SEARCH QUERIES]`, groundingMetadata.webSearchQueries);
+      
+      // 출처 URL 추출 (방어 로직: web.uri가 없는 청크는 제외)
+      if (groundingMetadata.groundingChunks) {
+        sources = groundingMetadata.groundingChunks
+          .filter((chunk: any) => chunk.web && chunk.web.uri) // ✅ uri 존재 확인
+          .map((chunk: any) => ({
+            title: chunk.web.title || chunk.web.uri || 'Source',
+            url: chunk.web.uri
+          }));
+        console.log(`[📰 SOURCES EXTRACTED] ${sources.length} sources`);
       }
-    }
-    
-    return {
-      text: response.text(),
-      sources: sources.length > 0 ? sources : undefined
-    };
-  } catch (error: any) {
-    console.error("[Gemini API Error]", error);
-    
-    // 에러 메시지 상세 처리
-    if (error.message?.includes("quota")) {
-      throw new Error("Gemini API quota exceeded. Please check your usage limits.");
-    } else if (error.message?.includes("safety")) {
-      throw new Error("Content was blocked by Gemini safety filters.");
-    } else if (error.message?.includes("API key")) {
-      throw new Error("Invalid Gemini API key. Please check your GEMINI_API_KEY environment variable.");
     } else {
-      throw new Error(`Gemini API error: ${error.message || "Unknown error"}`);
+      console.log(`[⚠️ NO GOOGLE SEARCH] Model did not use Google Search for this query`);
     }
   }
+  
+  return {
+    text: response.text(),
+    sources: sources.length > 0 ? sources : undefined
+  };
+}
+
+/**
+ * Gemini API를 사용하여 채팅 응답 생성 (재시도 로직 포함)
+ */
+export async function generateGeminiChatResponse(
+  systemPrompt: string,
+  messages: GeminiChatMessage[],
+  options: GeminiChatOptions = {}
+): Promise<GeminiChatResponse> {
+  return executeWithRetries(() => 
+    _generateGeminiChatResponseInternal(systemPrompt, messages, options)
+  );
 }
 
 /**
@@ -209,7 +273,7 @@ Personality: ${personality}`;
 }
 
 /**
- * Gemini API를 사용하여 스트리밍 응답 생성
+ * Gemini API를 사용하여 스트리밍 응답 생성 (재시도 로직 포함)
  */
 export async function* generateGeminiChatResponseStream(
   systemPrompt: string,
@@ -226,7 +290,8 @@ export async function* generateGeminiChatResponseStream(
     topK = 40,          // 20 → 40 (more variety)
   } = options;
 
-  try {
+  // 스트림 생성 부분에만 재시도 로직 적용 (chunk yield 전)
+  const streamResult = await executeWithRetries(async () => {
     const geminiModel = genAI.getGenerativeModel({
       model,
       systemInstruction: systemPrompt,
@@ -261,18 +326,16 @@ export async function* generateGeminiChatResponseStream(
       history,
     });
 
-    // 스트리밍 응답
-    const result = await chat.sendMessageStream(lastMessage.parts);
-    
-    for await (const chunk of result.stream) {
-      const text = chunk.text();
-      if (text) {
-        yield text;
-      }
+    // 스트리밍 응답 (재시도 성공 시 반환)
+    return await chat.sendMessageStream(lastMessage.parts);
+  });
+  
+  // 스트림이 성공적으로 생성되면 chunk들을 yield (재시도 없음)
+  for await (const chunk of streamResult.stream) {
+    const text = chunk.text();
+    if (text) {
+      yield text;
     }
-  } catch (error: any) {
-    console.error("[Gemini Streaming Error]", error);
-    throw new Error(`Gemini streaming error: ${error.message || "Unknown error"}`);
   }
 }
 
