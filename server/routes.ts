@@ -9750,10 +9750,10 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       console.log('[🌍 배치 세계관 분석] 시작');
       
       // 에이전트가 연결된 추천 캐릭터 조회
-      const characters = await storage.getRecommendedCharactersWithAgent();
-      console.log(`[🌍 배치 세계관 분석] ${characters.length}개 에이전트 발견`);
+      const allCharacters = await storage.getRecommendedCharactersWithAgent();
+      console.log(`[🌍 배치 세계관 분석] 총 ${allCharacters.length}개 에이전트 발견`);
       
-      if (characters.length === 0) {
+      if (allCharacters.length === 0) {
         return res.json({ 
           message: "분석할 에이전트가 없습니다.",
           total: 0,
@@ -9762,6 +9762,14 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
           failed: 0,
           results: []
         });
+      }
+      
+      // 🔒 한 번에 최대 20개씩만 처리 (타임아웃 방지)
+      const BATCH_SIZE = 20;
+      const characters = allCharacters.slice(0, BATCH_SIZE);
+      
+      if (allCharacters.length > BATCH_SIZE) {
+        console.log(`[🌍 배치 세계관 분석] ${characters.length}/${allCharacters.length}개 처리 (배치 크기 제한: ${BATCH_SIZE}개)`);
       }
       
       const results: Array<{
@@ -9846,9 +9854,16 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       
       console.log(`[🌍 배치 세계관 분석] 완료 - 총: ${characters.length}, 분석: ${analyzed}, 스킵: ${skipped}, 실패: ${failed}`);
       
+      const remaining = allCharacters.length - characters.length;
+      const message = remaining > 0 
+        ? `배치 세계관 분석 완료 (${characters.length}/${allCharacters.length}개 처리, ${remaining}개 남음 - 버튼을 다시 클릭하세요)`
+        : "배치 세계관 분석 완료";
+      
       res.json({
-        message: "배치 세계관 분석 완료",
+        message,
         total: characters.length,
+        totalAvailable: allCharacters.length,
+        remaining,
         analyzed,
         skipped,
         failed,

@@ -610,12 +610,10 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       // 🎭 캐릭터 페르소나 사용: buildCharacterPersona 직접 호출하여 Non-Negotiable Tone Rules 생성
       const { buildCharacterPersona } = await import('./characterPersonaBuilder');
       
-      // 대화 히스토리 준비
+      // 대화 히스토리 준비 (주제 전환 감지 포함)
+      const { prepareConversationHistory } = await import('./topicChangeDetector');
       const recentMessages = await storage.getGroupChatMessages(groupChatId);
-      const conversationHistory = recentMessages.slice(-5).map(msg => ({
-        role: msg.senderId ? 'user' as const : 'assistant' as const,
-        content: msg.content
-      }));
+      const conversationHistory = await prepareConversationHistory(recentMessages, userMessage, 5);
       
       // 관계 조회 (폴백: '친구')
       const settings = await storage.getUserAgentSetting(groupChatId, userId, agent.id);
@@ -738,12 +736,10 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     // 📚 RAG 시스템이 enhancePromptWithRAG로 문서를 검색하므로
     // availableDocuments는 빈 배열로 유지 (중복 전송 방지)
 
-    // 최근 대화 히스토리 (최소한만)
+    // 최근 대화 히스토리 (주제 전환 감지 포함)
+    const { prepareConversationHistory } = await import('./topicChangeDetector');
     const recentMessages = await storage.getGroupChatMessages(groupChatId);
-    const conversationHistory = recentMessages.slice(-5).map(msg => ({
-      role: msg.senderId ? 'user' as const : 'assistant' as const,
-      content: msg.content
-    }));
+    const conversationHistory = await prepareConversationHistory(recentMessages, userMessage, 5);
 
     // 그룹 채팅 언어 레벨 및 provider 확인
     const groupChat = await storage.getGroupChatById(groupChatId);
