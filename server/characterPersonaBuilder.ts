@@ -212,8 +212,9 @@ ${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
   // ========================================
   let styleSection = '';
   
-  // ⚠️ Canon Lock 활성화 시 Tone Profile 건너뛰기
-  if (agent.toneProfileId && !canonLockSettings?.strictMode) {
+  // 🔧 FIXED: Canon Lock과 Tone Profile 분리 - strictMode여부와 관계없이 Tone Profile은 항상 로드
+  // Canon Lock = "무엇을 말할지" (가치관), Tone Profile = "어떻게 말할지" (말투)
+  if (agent.toneProfileId) {
     try {
       const toneProfile = await storage.getToneProfile(agent.toneProfileId);
       if (toneProfile) {
@@ -239,8 +240,19 @@ ${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
               .filter(Boolean);
           }
           
-          varietySection = `
+          // 🚨 structural_traits 추가: 문장 구조 및 톤 강제 규칙
+          const structuralTraits = toneRules?.structural_traits || [];
+          const structuralSection = structuralTraits.length > 0 
+            ? `
 
+🚨 **[문장 구조 및 톤 강제 - 최우선 순위!]**
+**당신은 반드시 다음 구조와 톤을 유지해야 합니다:**
+${structuralTraits.map((trait: string) => `- ${trait}`).join('\n')}
+`
+            : '';
+          
+          varietySection = `
+${structuralSection}
 🎭 **[말투 다양성 규칙 - 매우 중요!]**
 ${variety_enforcement?.rule || '매 답변마다 다른 표현을 사용하세요'}
 
