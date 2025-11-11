@@ -4789,16 +4789,13 @@ export async function setupDocumentFix(app: Express) {
                     if (firstResponse.sources?.supports && firstResponse.sources.supports.length > 0) {
                       const filteredSupports = firstResponse.sources.supports.filter(support => {
                         // support 범위가 현재 세그먼트와 겹치는지 확인
-                        return support.segment.startIndex < segmentEnd && support.segment.endIndex > segmentStart;
+                        return support.startIndex < segmentEnd && support.endIndex > segmentStart;
                       }).map(support => {
                         // 세그먼트 내 상대 위치로 재조정
                         return {
                           ...support,
-                          segment: {
-                            ...support.segment,
-                            startIndex: Math.max(0, support.segment.startIndex - segmentStart),
-                            endIndex: Math.min(segmentText.length, support.segment.endIndex - segmentStart)
-                          }
+                          startIndex: Math.max(0, support.startIndex - segmentStart),
+                          endIndex: Math.min(segmentText.length, support.endIndex - segmentStart)
                         };
                       });
                       
@@ -4919,15 +4916,12 @@ export async function setupDocumentFix(app: Express) {
                           let segmentSources: typeof response.sources = undefined;
                           if (response.sources?.supports && response.sources.supports.length > 0) {
                             const filteredSupports = response.sources.supports.filter(support => {
-                              return support.segment.startIndex < segmentEnd && support.segment.endIndex > segmentStart;
+                              return support.startIndex < segmentEnd && support.endIndex > segmentStart;
                             }).map(support => {
                               return {
                                 ...support,
-                                segment: {
-                                  ...support.segment,
-                                  startIndex: Math.max(0, support.segment.startIndex - segmentStart),
-                                  endIndex: Math.min(segmentText.length, support.segment.endIndex - segmentStart)
-                                }
+                                startIndex: Math.max(0, support.startIndex - segmentStart),
+                                endIndex: Math.min(segmentText.length, support.endIndex - segmentStart)
                               };
                             });
                             
