@@ -9269,7 +9269,8 @@ STYLE:
               sender: msg.sender, // 다른 사용자 이름 표시를 위한 sender 정보
               agent: msg.agent, // 에이전트 정보
               agentName: msg.agentName,
-              isBot: msg.isBot || !!msg.agentId // 봇 메시지 여부
+              isBot: msg.isBot || !!msg.agentId, // 봇 메시지 여부
+              sources: msg.sources // 📰 Google Search 인용 출처
             }));
 
           console.log(`[PRELOAD] ${chat.type}:${chat.id}(${chat.title}) - ${textMessages.length}개 메시지 로딩 완료`);
