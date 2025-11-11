@@ -425,26 +425,79 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
               const segments: Array<{ text: string; hasSource: boolean; chunkIndices?: number[] }> = [];
               let lastIndex = 0;
 
-              // Sort supports by startIndex
-              const sortedSupports = [...supports].sort((a: any, b: any) => a.startIndex - b.startIndex);
+              // Helper function: Expand to word boundary (space or newline)
+              const expandToWordBoundary = (text: string, start: number, end: number): { start: number; end: number } => {
+                // Expand start backward to nearest space/newline
+                while (start > 0 && text[start - 1] !== ' ' && text[start - 1] !== '\n' && text[start - 1] !== '.' && text[start - 1] !== ',') {
+                  start--;
+                }
+                
+                // Expand end forward to nearest space/newline
+                while (end < text.length && text[end] !== ' ' && text[end] !== '\n' && text[end] !== '.' && text[end] !== ',') {
+                  end++;
+                }
+                
+                return { start, end };
+              };
 
+              // Step 1: Merge overlapping supports before rendering
+              const mergedSupports: Array<{ startIndex: number; endIndex: number; chunkIndices: number[] }> = [];
+              const sortedSupports = [...supports].sort((a: any, b: any) => a.startIndex - b.startIndex);
+              
               sortedSupports.forEach((support: any) => {
+                if (mergedSupports.length === 0) {
+                  mergedSupports.push({
+                    startIndex: support.startIndex,
+                    endIndex: support.endIndex,
+                    chunkIndices: support.chunkIndices || []
+                  });
+                } else {
+                  const lastMerged = mergedSupports[mergedSupports.length - 1];
+                  
+                  // Check if current support overlaps with last merged support
+                  if (support.startIndex <= lastMerged.endIndex) {
+                    // Merge: extend range and combine chunkIndices
+                    lastMerged.endIndex = Math.max(lastMerged.endIndex, support.endIndex);
+                    lastMerged.chunkIndices = Array.from(new Set([
+                      ...lastMerged.chunkIndices,
+                      ...(support.chunkIndices || [])
+                    ]));
+                  } else {
+                    // No overlap: add as new merged support
+                    mergedSupports.push({
+                      startIndex: support.startIndex,
+                      endIndex: support.endIndex,
+                      chunkIndices: support.chunkIndices || []
+                    });
+                  }
+                }
+              });
+
+              // Step 2: Render merged supports with word boundary expansion
+              mergedSupports.forEach((support) => {
+                // Expand to word boundary
+                const { start: expandedStart, end: expandedEnd } = expandToWordBoundary(
+                  content, 
+                  support.startIndex, 
+                  support.endIndex
+                );
+                
                 // Add text before this segment
-                if (support.startIndex > lastIndex) {
+                if (expandedStart > lastIndex) {
                   segments.push({
-                    text: content.substring(lastIndex, support.startIndex),
+                    text: content.substring(lastIndex, expandedStart),
                     hasSource: false
                   });
                 }
 
-                // Add segment with source
+                // Add segment with source (using expanded boundaries)
                 segments.push({
-                  text: content.substring(support.startIndex, support.endIndex),
+                  text: content.substring(expandedStart, expandedEnd),
                   hasSource: true,
                   chunkIndices: support.chunkIndices
                 });
 
-                lastIndex = support.endIndex;
+                lastIndex = expandedEnd;
               });
 
               // Add remaining text

@@ -98,13 +98,6 @@ function Router() {
         
         // 프리로딩된 데이터가 더 많거나, 기존 캐시가 없으면 저장
         if (!existingData || preloadedCount > existingCount) {
-          // 🔍 sources 필드 디버깅
-          const sourcesCount = chat.messages?.filter((m: any) => m.sources).length || 0;
-          if (sourcesCount > 0 && chat.id === 227) {
-            const lastWithSources = chat.messages?.slice().reverse().find((m: any) => m.sources);
-            console.log(`🔍 [PRELOAD] ${chat.title}: ${sourcesCount}개 메시지에 sources 있음. 마지막 sources:`, lastWithSources?.sources);
-          }
-          
           queryClient.setQueryData([queryKey], chat.messages);
           console.log(`🚀 [APP PRELOAD] ${chat.type}:${chat.id}(${chat.title}) 캐시 저장 완료 - ${preloadedCount}개 메시지 (기존: ${existingCount}개)`);
         } else {
