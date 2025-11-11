@@ -4777,17 +4777,51 @@ export async function setupDocumentFix(app: Express) {
                   const splitMessages = smartSplit(transformedContent);
                   console.log(`[✂️ 메시지 분할] ${firstResponse.agentName}: ${splitMessages.length}개로 분할`);
                   
+                  // 각 분할 메시지의 시작 오프셋 계산
+                  let currentOffset = 0;
                   for (let i = 0; i < splitMessages.length; i++) {
+                    const segmentText = splitMessages[i];
+                    const segmentStart = currentOffset;
+                    const segmentEnd = currentOffset + segmentText.length;
+                    
+                    // 이 세그먼트 범위에 속하는 supports만 필터링 및 위치 재조정
+                    let segmentSources: typeof firstResponse.sources = undefined;
+                    if (firstResponse.sources?.supports && firstResponse.sources.supports.length > 0) {
+                      const filteredSupports = firstResponse.sources.supports.filter(support => {
+                        // support 범위가 현재 세그먼트와 겹치는지 확인
+                        return support.segment.startIndex < segmentEnd && support.segment.endIndex > segmentStart;
+                      }).map(support => {
+                        // 세그먼트 내 상대 위치로 재조정
+                        return {
+                          ...support,
+                          segment: {
+                            ...support.segment,
+                            startIndex: Math.max(0, support.segment.startIndex - segmentStart),
+                            endIndex: Math.min(segmentText.length, support.segment.endIndex - segmentStart)
+                          }
+                        };
+                      });
+                      
+                      if (filteredSupports.length > 0) {
+                        segmentSources = {
+                          chunks: firstResponse.sources.chunks, // 전체 chunks는 유지 (중복 제거는 프론트엔드에서)
+                          supports: filteredSupports
+                        };
+                      }
+                    }
+                    
                     await storage.createGroupChatMessage({
                       groupChatId,
-                      content: splitMessages[i],
+                      content: segmentText,
                       senderId: `agent_${firstResponse.agentId}`,
                       senderType: 'agent',
                       agentName: firstResponse.agentName,
                       agentId: firstResponse.agentId,
-                      isContinuation: i > 0, // 첫 번째 메시지는 false, 나머지는 true
-                      sources: firstResponse.sources // 📰 모든 분할 메시지에 출처 추가 (인라인 인용 지원)
+                      isContinuation: i > 0,
+                      sources: segmentSources
                     });
+                    
+                    currentOffset = segmentEnd;
                   }
                 } else {
                   await storage.createGroupChatMessage({
@@ -4874,16 +4908,49 @@ export async function setupDocumentFix(app: Express) {
                         const splitMessages = smartSplit(transformedBgContent);
                         console.log(`[✂️ 백그라운드 메시지 분할] ${response.agentName}: ${splitMessages.length}개로 분할`);
                         
+                        // 각 분할 메시지의 시작 오프셋 계산
+                        let currentOffset = 0;
                         for (let j = 0; j < splitMessages.length; j++) {
+                          const segmentText = splitMessages[j];
+                          const segmentStart = currentOffset;
+                          const segmentEnd = currentOffset + segmentText.length;
+                          
+                          // 이 세그먼트 범위에 속하는 supports만 필터링 및 위치 재조정
+                          let segmentSources: typeof response.sources = undefined;
+                          if (response.sources?.supports && response.sources.supports.length > 0) {
+                            const filteredSupports = response.sources.supports.filter(support => {
+                              return support.segment.startIndex < segmentEnd && support.segment.endIndex > segmentStart;
+                            }).map(support => {
+                              return {
+                                ...support,
+                                segment: {
+                                  ...support.segment,
+                                  startIndex: Math.max(0, support.segment.startIndex - segmentStart),
+                                  endIndex: Math.min(segmentText.length, support.segment.endIndex - segmentStart)
+                                }
+                              };
+                            });
+                            
+                            if (filteredSupports.length > 0) {
+                              segmentSources = {
+                                chunks: response.sources.chunks,
+                                supports: filteredSupports
+                              };
+                            }
+                          }
+                          
                           await storage.createGroupChatMessage({
                             groupChatId,
-                            content: splitMessages[j],
+                            content: segmentText,
                             senderId: `agent_${response.agentId}`,
                             agentName: response.agentName,
                             agentId: response.agentId,
                             userTurnId: userTurnId,
-                            isContinuation: j > 0 // 첫 번째 메시지는 false, 나머지는 true
+                            isContinuation: j > 0,
+                            sources: segmentSources
                           });
+                          
+                          currentOffset = segmentEnd;
                         }
                       } else {
                         await storage.createGroupChatMessage({
