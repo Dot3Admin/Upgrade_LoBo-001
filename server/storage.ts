@@ -1424,6 +1424,15 @@ export class DatabaseStorage implements IStorage {
         agent: r.agent
       }));
       console.log(`📊 [DB] 메시지 조회 완료: groupChatId=${groupChatId}, 반환=${flattenedResults.length}개 (limit=${limit}, offset=${offset}) [정렬: createdAt→replyOrder→id ASC]`);
+      
+      // 🔍 sources 필드 디버깅
+      const sourcesCount = flattenedResults.filter(m => m.sources).length;
+      if (sourcesCount > 0) {
+        const lastWithSources = flattenedResults.reverse().find(m => m.sources);
+        console.log(`🔍 [DB] ${sourcesCount}개 메시지에 sources 있음. 마지막 sources:`, typeof lastWithSources?.sources, lastWithSources?.sources ? JSON.stringify(lastWithSources.sources).substring(0, 200) : 'null');
+        flattenedResults.reverse();
+      }
+      
       return flattenedResults;
     } catch (error) {
       console.error('Error getting group chat messages:', error);
