@@ -438,12 +438,24 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, current
                 }
               : undefined
           }
-          onClick={() => {
+          onClick={(e) => {
+            console.log('[🔍 말풍선 클릭]', {
+              messageId: msg.id,
+              hasSources: !!msg.sources,
+              hasChunks: msg.sources?.chunks?.length,
+              showCheckbox,
+              sources: msg.sources
+            });
+            
             if (showCheckbox && onToggleMessage && msg.id) {
               onToggleMessage(msg.id);
             } else if (msg.sources && msg.sources.chunks && msg.sources.chunks.length > 0) {
+              e.stopPropagation();
+              console.log('[✅ 출처 팝업 열기]', msg.sources.chunks.length, '개 출처');
               setSelectedSourceIndices(null);
               setIsSourcesOpen(true);
+            } else {
+              console.log('[❌ 출처 없음] 팝업 표시 안함');
             }
           }}
         >
