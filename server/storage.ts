@@ -1730,8 +1730,10 @@ export class DatabaseStorage implements IStorage {
         .where(eq(groupChatAgents.groupChatId, id))
       ]);
 
+      // Normalize temperature to number (Drizzle returns numeric as string)
       const result = {
         ...groupChat,
+        temperature: groupChat.temperature != null ? Number(groupChat.temperature) : null,
         members,
         agents: groupAgents
       };
