@@ -19,7 +19,7 @@ import { logToneApplication } from './toneAuditLogger';
 import { transformPromptForCanonLock, transformResponseForCanonLock } from './canonLockTransformer';
 import { generateToneProfiles, generateToneGuidelinesPrompt } from './characterToneProfile';
 import { generateTurnBasedScenario, type TurnResponse } from './turnBasedScenario';
-import { smartSplit, shouldSplit } from './utils/textSplitter';
+import { smartSplit, shouldSplit, type MessageSegment } from './utils/textSplitter';
 import { enhancePromptWithRAG } from './ragHelper';
 
 export interface OrchestrationRequest {
@@ -1632,19 +1632,21 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
                     // 📝 긴 메시지 분할 처리
                     let lastSavedMessage;
                     if (shouldSplit(transformedContent)) {
-                      const splitMessages = smartSplit(transformedContent);
-                      console.log(`[✂️ 오케스트레이터 메시지 분할] ${agent.name}: ${splitMessages.length}개로 분할`);
+                      const splitSegments = smartSplit(transformedContent);
+                      console.log(`[✂️ 오케스트레이터 메시지 분할] ${agent.name}: ${splitSegments.length}개로 분할`);
                       
-                      for (let j = 0; j < splitMessages.length; j++) {
+                      for (let j = 0; j < splitSegments.length; j++) {
+                        const segment = splitSegments[j];
                         lastSavedMessage = await storage.createGroupChatMessage({
                           groupChatId,
-                          content: splitMessages[j],
+                          content: segment.content,
                           senderId: null,
                           agentName: agent.name,
                           agentId: agent.id,
                           userTurnId: userTurnId,
                           replyOrder: undefined,
-                          isContinuation: j > 0 // 첫 번째 메시지는 false, 나머지는 true
+                          splitType: segment.splitType, // 분할 타입 저장
+                          isContinuation: segment.splitType === 'length' // length 타입만 continuation
                         });
                       }
                     } else {
@@ -1655,7 +1657,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
                         agentName: agent.name,
                         agentId: agent.id,
                         userTurnId: userTurnId,
-                        replyOrder: undefined
+                        replyOrder: undefined,
+                        splitType: 'paragraph' // 분할하지 않은 경우 paragraph로 간주
                       });
                     }
                     

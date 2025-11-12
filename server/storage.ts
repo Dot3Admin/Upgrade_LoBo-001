@@ -1561,6 +1561,7 @@ export class DatabaseStorage implements IStorage {
           replyOrder: data.replyOrder || null,
           userTurnId: userTurnId || null,
           isContinuation: data.isContinuation || false, // 연속 메시지 플래그
+          splitType: data.splitType || 'paragraph', // 분할 타입 (기본값: paragraph)
           sources: data.sources || null, // Google Search 출처
           createdAt: messageCreatedAt
         }).returning();

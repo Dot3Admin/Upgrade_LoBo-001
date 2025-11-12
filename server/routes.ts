@@ -34,7 +34,7 @@ import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumo
 import { db } from './db';
 import { eq } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
-import { smartSplit, shouldSplit } from "./utils/textSplitter";
+import { smartSplit, shouldSplit, type MessageSegment } from "./utils/textSplitter";
 import { processDocument, analyzeVisualContent } from "./documentProcessor";
 import { optimizeTokenUsage, compressDocumentChunks, filterSystemMessages } from "./tokenOptimizer";
 
@@ -4782,23 +4782,24 @@ export async function setupDocumentFix(app: Express) {
                 
                 // 📝 긴 메시지 분할 처리 (출처가 있으면 분할하지 않음)
                 if (!hasSources && shouldSplit(transformedContent)) {
-                  const splitMessages = smartSplit(transformedContent);
-                  console.log(`[✂️ 메시지 분할] ${firstResponse.agentName}: ${splitMessages.length}개로 분할`);
+                  const splitSegments = smartSplit(transformedContent);
+                  console.log(`[✂️ 메시지 분할] ${firstResponse.agentName}: ${splitSegments.length}개로 분할`);
                   
                   // 각 분할 메시지의 시작 오프셋 계산
                   let currentOffset = 0;
-                  for (let i = 0; i < splitMessages.length; i++) {
-                    const segmentText = splitMessages[i];
+                  for (let i = 0; i < splitSegments.length; i++) {
+                    const segment = splitSegments[i];
+                    const segmentText = segment.content;
                     const segmentStart = currentOffset;
                     const segmentEnd = currentOffset + segmentText.length;
                     
                     // 이 세그먼트 범위에 속하는 supports만 필터링 및 위치 재조정
                     let segmentSources: typeof firstResponse.sources = undefined;
                     if (firstResponse.sources?.supports && firstResponse.sources.supports.length > 0) {
-                      const filteredSupports = firstResponse.sources.supports.filter(support => {
+                      const filteredSupports = firstResponse.sources.supports.filter((support: { startIndex: number; endIndex: number; text: string; chunkIndices: number[] }) => {
                         // support 범위가 현재 세그먼트와 겹치는지 확인
                         return support.startIndex < segmentEnd && support.endIndex > segmentStart;
-                      }).map(support => {
+                      }).map((support: { startIndex: number; endIndex: number; text: string; chunkIndices: number[] }) => {
                         // 세그먼트 내 상대 위치로 재조정
                         return {
                           ...support,
@@ -4822,7 +4823,8 @@ export async function setupDocumentFix(app: Express) {
                       senderType: 'agent',
                       agentName: firstResponse.agentName,
                       agentId: firstResponse.agentId,
-                      isContinuation: i > 0,
+                      splitType: segment.splitType,
+                      isContinuation: segment.splitType === 'length',
                       sources: segmentSources
                     });
                     
@@ -4918,22 +4920,23 @@ export async function setupDocumentFix(app: Express) {
                       
                       // 📝 긴 메시지 분할 처리 (백그라운드, 출처가 있으면 분할하지 않음)
                       if (!bgHasSources && shouldSplit(transformedBgContent)) {
-                        const splitMessages = smartSplit(transformedBgContent);
-                        console.log(`[✂️ 백그라운드 메시지 분할] ${response.agentName}: ${splitMessages.length}개로 분할`);
+                        const splitSegments = smartSplit(transformedBgContent);
+                        console.log(`[✂️ 백그라운드 메시지 분할] ${response.agentName}: ${splitSegments.length}개로 분할`);
                         
                         // 각 분할 메시지의 시작 오프셋 계산
                         let currentOffset = 0;
-                        for (let j = 0; j < splitMessages.length; j++) {
-                          const segmentText = splitMessages[j];
+                        for (let j = 0; j < splitSegments.length; j++) {
+                          const segment = splitSegments[j];
+                          const segmentText = segment.content;
                           const segmentStart = currentOffset;
                           const segmentEnd = currentOffset + segmentText.length;
                           
                           // 이 세그먼트 범위에 속하는 supports만 필터링 및 위치 재조정
                           let segmentSources: typeof response.sources = undefined;
                           if (response.sources?.supports && response.sources.supports.length > 0) {
-                            const filteredSupports = response.sources.supports.filter(support => {
+                            const filteredSupports = response.sources.supports.filter((support: { startIndex: number; endIndex: number; text: string; chunkIndices: number[] }) => {
                               return support.startIndex < segmentEnd && support.endIndex > segmentStart;
-                            }).map(support => {
+                            }).map((support: { startIndex: number; endIndex: number; text: string; chunkIndices: number[] }) => {
                               return {
                                 ...support,
                                 startIndex: Math.max(0, support.startIndex - segmentStart),
@@ -4956,7 +4959,8 @@ export async function setupDocumentFix(app: Express) {
                             agentName: response.agentName,
                             agentId: response.agentId,
                             userTurnId: userTurnId,
-                            isContinuation: j > 0,
+                            splitType: segment.splitType,
+                            isContinuation: segment.splitType === 'length',
                             sources: segmentSources
                           });
                           
@@ -5508,7 +5512,7 @@ export async function setupDocumentFix(app: Express) {
             content,
             targetAgent.name,
             targetAgent.description || '',
-            conversationHistory,
+            filterSystemMessages(conversationHistory),
             availableDocuments, // 🔥 에이전트 문서 전달
             targetAgent.type || 'general-llm',
             enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
@@ -5725,7 +5729,7 @@ export async function setupDocumentFix(app: Express) {
             content,
             primaryAgent.name,
             primaryAgent.description || '',
-            conversationHistory,
+            filterSystemMessages(conversationHistory),
             availableDocuments, // 🔥 에이전트 문서 전달
             primaryAgent.type || 'general-llm',
             enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
