@@ -487,7 +487,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     return false;
   }
 
-  // 🎯 직접 멘션 처리: 시나리오 시스템 우회하여 간단한 1:1 응답 생성
+  // 🎯 직접 멘션 처리: 시나리오 기반 통합 응답 생성
   async handleDirectMention(
     mentionedAgents: Agent[],
     userMessage: string,
@@ -497,48 +497,123 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     userLanguage?: string // 🌍 사용자 언어 설정 추가
   ): Promise<{ responses: any[] }> {
     
-    console.log(`[🎯 직접 멘션] ${mentionedAgents.length}명 에이전트 응답 생성`);
-    const responses = [];
-
-    for (const agent of mentionedAgents) {
+    console.log(`[🎯 직접 멘션 → 시나리오 모드] ${mentionedAgents.length}명 에이전트 통합 응답 생성`);
+    
+    try {
+      // 그룹 채팅 정보 가져오기
+      const groupChat = await storage.getGroupChatById(groupChatId);
+      const provider = (groupChat as any)?.provider || 'openai';
+      const model = groupChat?.model || 'gpt-4o-mini';
+      const temperature = (groupChat as any)?.temperature || 1.0;
+      const languageLevel = groupChat?.languageLevel ?? null;
+      
+      console.log(`[🎯 직접 멘션 설정] provider=${provider}, model=${model}, temp=${temperature}`);
+      
+      // 관계 매트릭스 가져오기
+      let relationshipMatrix: any[] = [];
       try {
-        console.log(`[🎯 멘션 응답] ${agent.name} 처리 시작`);
-        
-        // 기본 typing 상태 브로드캐스트
-        broadcastGroupChatStatus(groupChatId, 'typing_start', {
-          name: agent.name,
-          icon: (agent as any).icon ?? '🤖',
-          backgroundColor: (agent as any).backgroundColor ?? '#6B7280'
+        const matrix = await storage.getRelationshipMatrix(groupChatId);
+        if (matrix && (matrix as any).relationships) {
+          relationshipMatrix = (matrix as any).relationships;
+          console.log(`[🎭 관계 매트릭스] ${relationshipMatrix.length}개 관계 로드됨`);
+        }
+      } catch (error) {
+        console.log(`[🎭 관계 매트릭스] 없음 또는 오류:`, error);
+      }
+      
+      // 에이전트별 언어 설정 맵 생성
+      const agentLanguageMap = new Map<number, string>();
+      if (userLanguage) {
+        mentionedAgents.forEach(agent => {
+          agentLanguageMap.set(agent.id, userLanguage);
         });
-
-        // 간소화된 단일 에이전트 응답 생성
-        const response = await this.generateSingleAgentResponse(
-          agent,
-          userMessage,
-          groupChatId,
-          userId,
-          userLanguage // 🌍 사용자 언어 전달
-        );
+      }
+      
+      // 에이전트별 관계 타입 맵 생성
+      const relationshipTypeMap = new Map<number, string>();
+      const canonEnabledMap = new Map<number, boolean>();
+      
+      for (const agent of mentionedAgents) {
+        // 관계 타입 조회
+        try {
+          const conversation = await storage.getOrCreateConversation(userId, agent.id);
+          if (conversation) {
+            relationshipTypeMap.set(agent.id, conversation.relationshipType || '친구');
+          }
+        } catch (error) {
+          console.log(`[관계 조회 실패] ${agent.name}:`, error);
+        }
         
-        responses.push(response);
-        console.log(`[🎯 멘션 완료] ${agent.name}: ${response.content.slice(0, 50)}...`);
-
-      } catch (error: any) {
-        console.error(`[🎯 멘션 오류] ${agent.name}:`, error);
-        // 개발 환경에서는 디버그 정보 제공
-        responses.push({
+        // Canon Lock 설정 조회
+        try {
+          const canonSettings = await storage.getAgentCanon(agent.id);
+          canonEnabledMap.set(agent.id, !!canonSettings && canonSettings.strictMode !== 'disabled');
+        } catch (error) {
+          canonEnabledMap.set(agent.id, false);
+        }
+      }
+      
+      // 시나리오 ID 생성
+      const scenarioId = `scenario_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      // 🚀 통합 시나리오 응답 생성
+      const result = await this.generateUnifiedScenarioResponse({
+        question: userMessage,
+        availableAgents: mentionedAgents,
+        groupChatId,
+        userId,
+        scenarioId,
+        userTurnId,
+        relationshipMatrix,
+        languageLevel,
+        agentLanguageMap,
+        relationshipTypeMap,
+        canonEnabledMap,
+        gptModel: model,
+        gptTemperature: temperature
+      });
+      
+      if (result.success && result.results && result.results.length > 0) {
+        console.log(`[🎯 직접 멘션 성공] ${result.results.length}개 시나리오 기반 응답 생성됨`);
+        
+        // 응답 형식 변환 (기존 형식과 호환)
+        const responses = result.results.map(turn => ({
+          agentId: turn.agentId,
+          agentName: turn.agentName,
+          content: turn.content,
+          timestamp: new Date().toISOString(),
+          reactionType: turn.reactionType,
+          order: turn.order
+        }));
+        
+        return { responses };
+      } else {
+        console.error(`[🎯 직접 멘션 실패] 시나리오 응답 생성 실패:`, result.error);
+        
+        // 폴백: 빈 응답 반환
+        return {
+          responses: mentionedAgents.map(agent => ({
+            agentId: agent.id,
+            agentName: agent.name,
+            content: "죄송합니다. 응답 생성에 실패했습니다. 다시 시도해 주세요.",
+            timestamp: new Date().toISOString()
+          }))
+        };
+      }
+      
+    } catch (error: any) {
+      console.error(`[🎯 직접 멘션 오류]`, error);
+      
+      // 에러 발생 시 폴백
+      return {
+        responses: mentionedAgents.map(agent => ({
           agentId: agent.id,
           agentName: agent.name,
           content: "죄송합니다. 일시적인 문제가 발생했습니다. 다시 시도해 주세요.",
           timestamp: new Date().toISOString()
-        });
-      }
+        }))
+      };
     }
-
-    // 🚫 typing_end는 routes.ts에서 처리하도록 위임 (중복 발송 방지)
-    console.log(`[🎯 직접 멘션 완료] ${responses.length}개 응답 생성 (typing_end는 routes.ts에서 처리)`);
-    
-    return { responses };
   }
 
   // 🔧 단일 에이전트 응답 생성 (멘션용 간소화 버전)
@@ -623,7 +698,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       let canonEnabled = false;
       try {
         const canonSettings = await storage.getAgentCanon(agent.id);
-        canonEnabled = canonSettings?.strictMode === true;
+        canonEnabled = !!canonSettings && canonSettings.strictMode !== 'disabled';
       } catch (error) {
         // Canon Lock 설정 없으면 false
       }
@@ -3054,7 +3129,7 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
       let agentCanonEnabled = false;
       try {
         const canonSettings = await storage.getAgentCanon(messageData.agentId);
-        agentCanonEnabled = canonSettings?.strictMode === true;
+        agentCanonEnabled = !!canonSettings && canonSettings.strictMode !== 'disabled';
       } catch (error) {
         // Canon Lock 설정이 없으면 기본값 false 사용
       }
