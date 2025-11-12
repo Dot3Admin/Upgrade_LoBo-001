@@ -569,6 +569,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         agentLanguageMap,
         relationshipTypeMap,
         canonEnabledMap,
+        provider: provider as 'openai' | 'gemini',
         gptModel: model,
         gptTemperature: temperature
       });
@@ -2217,6 +2218,7 @@ ${characterBriefs}
     agentLanguageMap,
     relationshipTypeMap,
     canonEnabledMap,
+    provider,
     gptModel,
     gptTemperature,
     previousGroupResponses,
@@ -2233,6 +2235,7 @@ ${characterBriefs}
     agentLanguageMap: Map<number, string>;
     relationshipTypeMap?: Map<number, string>;
     canonEnabledMap?: Map<number, boolean>;
+    provider?: 'openai' | 'gemini';
     gptModel?: string;
     gptTemperature?: number;
     previousGroupResponses?: Array<{ agentName: string; content: string; }>;
@@ -2252,8 +2255,11 @@ ${characterBriefs}
     const startTime = Date.now();
     
     // AI 설정 기본값 적용
-    const finalGptModel = gptModel || 'gpt-4o-mini';
+    const finalProvider = provider || 'openai';
+    const finalGptModel = gptModel || (finalProvider === 'gemini' ? 'gemini-2.0-flash' : 'gpt-4o-mini');
     const finalGptTemperature = gptTemperature !== undefined ? gptTemperature : 1.0;
+    
+    console.log(`[🎯 Provider 설정] provider=${finalProvider}, model=${finalGptModel}, temp=${finalGptTemperature.toFixed(2)}`);
 
     try {
       // 🧵 Thread 컨텍스트 가져오기
@@ -2827,21 +2833,53 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
       // 🔄 멀티-에이전트 시나리오용 재시도 강화 (3→5번)
       const retryCount = availableAgents.length >= 4 ? 5 : 3; // 4명 이상일 때 재시도 증가
       
-      const stream = await this.callWithRetry(
-        () => this.openai.chat.completions.create({
-          model: finalGptModel,
-          messages: [
-            { role: 'system', content: unifiedSystemPrompt },
-            { role: 'user', content: unifiedUserPrompt }
-          ],
-          max_tokens: maxTokens, // 복잡도별 차별화된 응답 길이
-          temperature: finalGptTemperature,
-          stream: true
-        }),
-        `통합 시나리오 응답 생성 (${availableAgents.length}명)`,
-        retryCount, // 멀티-에이전트용 증가된 재시도
-        true // isStreaming
-      );
+      // 🎯 Provider별 스트림 생성 헬퍼
+      const createScenarioStream = async (): Promise<AsyncGenerator<string, void, unknown>> => {
+        if (finalProvider === 'gemini') {
+          // Gemini API 호출 (내부적으로 executeWithRetries 사용)
+          const { generateGeminiChatResponseStream } = await import('./gemini');
+          const messages = [{ role: 'user' as const, parts: unifiedUserPrompt }];
+          
+          return generateGeminiChatResponseStream(
+            unifiedSystemPrompt,
+            messages,
+            {
+              model: finalGptModel,
+              maxOutputTokens: maxTokens,
+              temperature: finalGptTemperature
+            }
+          );
+        } else {
+          // OpenAI API 호출 (기존 방식 유지)
+          const openaiStream = await this.callWithRetry(
+            () => this.openai.chat.completions.create({
+              model: finalGptModel,
+              messages: [
+                { role: 'system', content: unifiedSystemPrompt },
+                { role: 'user', content: unifiedUserPrompt }
+              ],
+              max_tokens: maxTokens,
+              temperature: finalGptTemperature,
+              stream: true
+            }),
+            `통합 시나리오 응답 생성 (${availableAgents.length}명)`,
+            retryCount,
+            true // isStreaming
+          );
+          
+          // OpenAI 스트림을 text chunks로 변환
+          async function* normalizeOpenAIStream() {
+            for await (const chunk of openaiStream) {
+              const delta = chunk.choices[0]?.delta?.content || '';
+              if (delta) yield delta;
+            }
+          }
+          
+          return normalizeOpenAIStream();
+        }
+      };
+      
+      const stream = await createScenarioStream();
 
       // 6. 🌊 스트리밍 응답 수집 + 점진적 파싱 (스마트 Hybrid)
       let buffer = '';
@@ -2857,14 +2895,13 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
         savedMessageId?: number; // 점진적 파싱에서 저장된 메시지 ID
       }> = [];
 
-      for await (const chunk of stream) {
-        const delta = chunk.choices[0]?.delta?.content || '';
-        buffer += delta;
+      for await (const textChunk of stream) {
+        buffer += textChunk;
 
         // 첫 토큰 시간 측정
-        if (!firstChunkReceived && delta) {
+        if (!firstChunkReceived && textChunk) {
           const firstTokenTime = Date.now() - startStreamTime;
-          console.log(`[🚀⚡ 통합 스트리밍] 첫 토큰 수신: ${firstTokenTime}ms`);
+          console.log(`[🚀⚡ 통합 스트리밍] 첫 토큰 수신: ${firstTokenTime}ms (provider=${finalProvider})`);
           firstChunkReceived = true;
         }
 
