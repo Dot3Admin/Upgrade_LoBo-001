@@ -299,20 +299,13 @@ interface ChatMessageProps {
   isAdmin?: boolean;
   selectedMessages?: Set<number>;
   onToggleMessage?: (id: number) => void;
+  onSourceClick?: (message: GroupChatMessage, sourceIndices: number[] | null) => void;
 }
 
-const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, currentUserId, findAgentNameById, formatMessageTime, formatTimestamp, isAgentMessage, isMyMessage, getBubbleColorForUser, isEditMode, isAdmin, selectedMessages, onToggleMessage }) => {
+const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, currentUserId, findAgentNameById, formatMessageTime, formatTimestamp, isAgentMessage, isMyMessage, getBubbleColorForUser, isEditMode, isAdmin, selectedMessages, onToggleMessage, onSourceClick }) => {
   const messageKey = makeMessageKey(msg);
   const isFromAgent = !!msg.agentId;
   const uniqueKey = isFromAgent ? messageKey : String(msg.id);
-  const { toast } = useToast();
-  
-  // 📰 Sources dialog state
-  const [isSourcesOpen, setIsSourcesOpen] = useState(false);
-  const [selectedSourceIndices, setSelectedSourceIndices] = useState<number[] | null>(null);
-  const [searchedSources, setSearchedSources] = useState<Array<{ title: string; url: string; snippet?: string }> | null>(null);
-  const [searchedMessageContent, setSearchedMessageContent] = useState<string | null>(null);
-  const [isSearching, setIsSearching] = useState(false);
   
   // 시스템 메시지 확인
   const isSystemMessage = !msg.senderId && !msg.agentId;
@@ -442,71 +435,14 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, current
                 }
               : undefined
           }
-          onClick={async (e) => {
-            console.log('[🔍 말풍선 클릭]', {
-              messageId: msg.id,
-              hasSources: !!msg.sources,
-              hasChunks: msg.sources?.chunks?.length,
-              showCheckbox,
-              sources: msg.sources
-            });
-            
+          onClick={(e) => {
             if (showCheckbox && onToggleMessage && msg.id) {
               onToggleMessage(msg.id);
               return;
             }
             
             e.stopPropagation();
-            
-            if (msg.sources && msg.sources.chunks && msg.sources.chunks.length > 0) {
-              console.log('[✅ 기존 출처 팝업 열기]', msg.sources.chunks.length, '개 출처');
-              setSelectedSourceIndices(null);
-              setSearchedSources(null);
-              setSearchedMessageContent(null);
-              setIsSourcesOpen(true);
-            } else {
-              console.log('[🔍 실시간 출처 검색 시작]');
-              setIsSearching(true);
-              setIsSourcesOpen(true);
-              setSelectedSourceIndices(null);
-              setSearchedSources(null);
-              setSearchedMessageContent(null);
-              
-              try {
-                const response = await fetch(`/api/messages/${msg.id}/search-sources?groupChatId=${groupChatId}`);
-                const data = await response.json();
-                
-                if (!response.ok) {
-                  throw new Error(data.message || 'Failed to search sources');
-                }
-                
-                if (data.success) {
-                  console.log('[✅ 검색 완료]', data.sources?.length || 0, '개 출처 발견');
-                  setSearchedSources(data.sources || []);
-                  setSearchedMessageContent(data.messageContent || null);
-                  
-                  if (!data.sources || data.sources.length === 0) {
-                    toast({
-                      title: "검색 결과 없음",
-                      description: "관련 출처를 찾지 못했습니다.",
-                      variant: "default"
-                    });
-                  }
-                } else {
-                  throw new Error(data.message || 'Search failed');
-                }
-              } catch (error: any) {
-                console.error('[❌ 검색 실패]', error);
-                setSearchedSources([]);
-                toast({
-                  title: "검색 실패",
-                  description: error.message || "출처 검색 중 오류가 발생했습니다.",
-                  variant: "destructive"
-                });
-              } finally {
-                setIsSearching(false);
-              }
-            }
+            onSourceClick?.(msg, null);
           }}
         >
           <ReactMarkdown
@@ -548,95 +484,6 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, current
       </div>
       </div>
     </div>
-    
-    {/* Sources Dialog */}
-    <Dialog open={isSourcesOpen} onOpenChange={setIsSourcesOpen}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>📰 출처 {isSearching && <span className="text-sm text-gray-500">(검색 중...)</span>}</DialogTitle>
-          <DialogDescription>
-            {isSearching 
-              ? "Google에서 관련 출처를 검색하고 있습니다..."
-              : (searchedSources !== null
-                ? (searchedSources.length > 0 
-                  ? "Google 검색으로 찾은 관련 출처입니다."
-                  : "관련 출처를 찾지 못했습니다.")
-                : (selectedSourceIndices 
-                  ? "이 텍스트는 다음 출처를 참고했습니다."
-                  : "이 응답은 다음 출처를 참고했습니다."))}
-          </DialogDescription>
-          {searchedMessageContent && (
-            <div className="mt-2 p-2 bg-gray-100 dark:bg-gray-800 rounded text-sm text-gray-600 dark:text-gray-400 border-l-2 border-blue-500">
-              <div className="font-medium text-xs text-gray-500 dark:text-gray-500 mb-1">검색한 메시지:</div>
-              "{searchedMessageContent}..."
-            </div>
-          )}
-        </DialogHeader>
-        <div className="space-y-2 max-h-96 overflow-y-auto">
-          {isSearching ? (
-            <div className="flex items-center justify-center p-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-            </div>
-          ) : searchedSources !== null ? (
-            searchedSources.length > 0 ? (
-              searchedSources.map((source, index) => (
-                <div
-                  key={index}
-                  className="p-3 border border-gray-200 rounded-lg hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
-                  data-testid={`source-item-${index}`}
-                >
-                  <div className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-1">
-                    {source.title}
-                  </div>
-                  {source.snippet && (
-                    <div className="text-xs text-gray-600 dark:text-gray-400 mb-2 line-clamp-2">
-                      {source.snippet}
-                    </div>
-                  )}
-                  <a
-                    href={source.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline break-all"
-                    data-testid={`source-link-${index}`}
-                  >
-                    {source.url}
-                  </a>
-                </div>
-              ))
-            ) : (
-              <div className="text-center p-8 text-gray-500">
-                검색 결과가 없습니다.
-              </div>
-            )
-          ) : (
-            (selectedSourceIndices 
-              ? selectedSourceIndices.map(i => msg.sources?.chunks?.[i]).filter((s): s is NonNullable<typeof s> => Boolean(s))
-              : msg.sources?.chunks || []
-            ).map((source, index) => (
-              <div
-                key={index}
-                className="p-3 border border-gray-200 rounded-lg hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
-                data-testid={`source-item-${index}`}
-              >
-                <div className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-1">
-                  {source.title}
-                </div>
-                <a
-                  href={source.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs text-blue-600 dark:text-blue-400 hover:underline break-all"
-                  data-testid={`source-link-${index}`}
-                >
-                  {source.url}
-                </a>
-              </div>
-            ))
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
     </>
   );
 });
@@ -853,6 +700,25 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   // 🚫 Phase 2: 클라이언트 중복차단 시스템 (Critical)
   const [renderedMessageIds, setRenderedMessageIds] = useState<Set<number>>(new Set());
   const renderedMessageIdsRef = useRef<Set<number>>(new Set());
+  
+  // 📰 Sources Dialog State (centralized)
+  const [sourcesDialogState, setSourcesDialogState] = useState<{
+    isOpen: boolean;
+    messageId: number | null;
+    messageContent: string | null;
+    isSearching: boolean;
+    fetchedSources: Array<{ title: string; url: string; snippet?: string }> | null;
+    selectedSourceIndices: number[] | null;
+    precomputedSources: GroupChatMessage['sources'] | null;
+  }>({
+    isOpen: false,
+    messageId: null,
+    messageContent: null,
+    isSearching: false,
+    fetchedSources: null,
+    selectedSourceIndices: null,
+    precomputedSources: null,
+  });
   
   // Keep refs in sync
   useEffect(() => {
@@ -3055,6 +2921,92 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     }
   };
 
+  // 📰 Sources Dialog Handler
+  const handleSourceClick = useCallback(async (message: GroupChatMessage, sourceIndices: number[] | null = null) => {
+    if (!message.id) return;
+    
+    // 기존 출처가 있는 경우
+    if (message.sources && message.sources.chunks && message.sources.chunks.length > 0) {
+      console.log('[✅ 기존 출처 팝업 열기]', message.sources.chunks.length, '개 출처');
+      setSourcesDialogState({
+        isOpen: true,
+        messageId: message.id,
+        messageContent: null,
+        isSearching: false,
+        fetchedSources: null,
+        selectedSourceIndices: sourceIndices,
+        precomputedSources: message.sources,
+      });
+      return;
+    }
+    
+    // 실시간 검색 시작
+    console.log('[🔍 실시간 출처 검색 시작]');
+    setSourcesDialogState({
+      isOpen: true,
+      messageId: message.id,
+      messageContent: message.content.slice(0, 100),
+      isSearching: true,
+      fetchedSources: null,
+      selectedSourceIndices: null,
+      precomputedSources: null,
+    });
+    
+    try {
+      const response = await fetch(`/api/messages/${message.id}/search-sources?groupChatId=${groupChatId}`);
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to search sources');
+      }
+      
+      if (data.success) {
+        console.log('[✅ 검색 완료]', data.sources?.length || 0, '개 출처 발견');
+        setSourcesDialogState(prev => ({
+          ...prev,
+          isSearching: false,
+          fetchedSources: data.sources || [],
+          messageContent: data.messageContent || prev.messageContent,
+        }));
+        
+        if (!data.sources || data.sources.length === 0) {
+          toast({
+            title: "검색 결과 없음",
+            description: "관련 출처를 찾지 못했습니다.",
+            variant: "default"
+          });
+        }
+      } else {
+        throw new Error(data.message || 'Search failed');
+      }
+    } catch (error: any) {
+      console.error('[❌ 검색 실패]', error);
+      setSourcesDialogState(prev => ({
+        ...prev,
+        isSearching: false,
+        fetchedSources: [],
+      }));
+      toast({
+        title: "검색 실패",
+        description: error.message || "출처 검색 중 오류가 발생했습니다.",
+        variant: "destructive"
+      });
+    }
+  }, [groupChatId, toast]);
+
+  // 📰 Dialog Close Handler
+  const handleDialogClose = useCallback(() => {
+    setSourcesDialogState({
+      isOpen: false,
+      messageId: null,
+      messageContent: null,
+      isSearching: false,
+      fetchedSources: null,
+      selectedSourceIndices: null,
+      precomputedSources: null,
+    });
+  }, []);
+
   const handleSendMessage = () => {
     if ((!messageRef.current.trim() && selectedAgents.length === 0) || isSendingDisabled) return;
 
@@ -4000,6 +3952,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                 }
                 setSelectedMessages(newSelected);
               }}
+              onSourceClick={handleSourceClick}
             />
           );
         })}
@@ -4753,6 +4706,95 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           </div>
         </div>
       )}
+
+      {/* Sources Dialog */}
+      <Dialog open={sourcesDialogState.isOpen} onOpenChange={(open) => !open && handleDialogClose()}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>📰 출처 {sourcesDialogState.isSearching && <span className="text-sm text-gray-500">(검색 중...)</span>}</DialogTitle>
+            <DialogDescription>
+              {sourcesDialogState.isSearching 
+                ? "Google에서 관련 출처를 검색하고 있습니다..."
+                : (sourcesDialogState.fetchedSources !== null
+                  ? (sourcesDialogState.fetchedSources.length > 0 
+                    ? "Google 검색으로 찾은 관련 출처입니다."
+                    : "관련 출처를 찾지 못했습니다.")
+                  : (sourcesDialogState.selectedSourceIndices 
+                    ? "이 텍스트는 다음 출처를 참고했습니다."
+                    : "이 응답은 다음 출처를 참고했습니다."))}
+            </DialogDescription>
+            {sourcesDialogState.messageContent && (
+              <div className="mt-2 p-2 bg-gray-100 dark:bg-gray-800 rounded text-sm text-gray-600 dark:text-gray-400 border-l-2 border-blue-500">
+                <div className="font-medium text-xs text-gray-500 dark:text-gray-500 mb-1">검색한 메시지:</div>
+                "{sourcesDialogState.messageContent}..."
+              </div>
+            )}
+          </DialogHeader>
+          <div className="space-y-2 max-h-96 overflow-y-auto">
+            {sourcesDialogState.isSearching ? (
+              <div className="flex items-center justify-center p-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              </div>
+            ) : sourcesDialogState.fetchedSources !== null ? (
+              sourcesDialogState.fetchedSources.length > 0 ? (
+                sourcesDialogState.fetchedSources.map((source, index) => (
+                  <div
+                    key={index}
+                    className="p-3 border border-gray-200 rounded-lg hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                    data-testid={`source-item-${index}`}
+                  >
+                    <div className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-1">
+                      {source.title}
+                    </div>
+                    {source.snippet && (
+                      <div className="text-xs text-gray-600 dark:text-gray-400 mb-2 line-clamp-2">
+                        {source.snippet}
+                      </div>
+                    )}
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline break-all"
+                      data-testid={`source-link-${index}`}
+                    >
+                      {source.url}
+                    </a>
+                  </div>
+                ))
+              ) : (
+                <div className="text-center p-8 text-gray-500">
+                  검색 결과가 없습니다.
+                </div>
+              )
+            ) : (
+              (sourcesDialogState.selectedSourceIndices 
+                ? sourcesDialogState.selectedSourceIndices.map(i => sourcesDialogState.precomputedSources?.chunks?.[i]).filter((s): s is NonNullable<typeof s> => Boolean(s))
+                : sourcesDialogState.precomputedSources?.chunks || []
+              ).map((source, index) => (
+                <div
+                  key={index}
+                  className="p-3 border border-gray-200 rounded-lg hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                  data-testid={`source-item-${index}`}
+                >
+                  <div className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-1">
+                    {source.title}
+                  </div>
+                  <a
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline break-all"
+                    data-testid={`source-link-${index}`}
+                  >
+                    {source.url}
+                  </a>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
     </div>
   );
