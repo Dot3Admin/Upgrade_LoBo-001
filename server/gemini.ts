@@ -173,8 +173,24 @@ async function _generateGeminiChatResponseInternal(
   const response = result.response;
   
   // 🔍 DEBUG: 응답 텍스트 확인
-  const responseText = response.text();
-  console.log(`[🤖 GEMINI RESPONSE] Length: ${responseText.length} chars`);
+  let responseText = response.text();
+  console.log(`[🤖 GEMINI RESPONSE] Original Length: ${responseText.length} chars`);
+  
+  // 🧹 tool_code, thought 블록 제거 (Gemini가 Google Search를 텍스트로 노출할 때)
+  const originalLength = responseText.length;
+  responseText = responseText
+    .replace(/^tool_code\s*/m, '')  // tool_code 헤더 제거
+    .replace(/^thought\s*/m, '')    // thought 헤더 제거
+    .replace(/^print\(google_search\.search\(queries=.*?\)\)\s*/gm, '')  // tool invocation 제거
+    .replace(/^Here's a plan:\s*/m, '')  // 계획 헤더 제거
+    .replace(/^\d+\.\s+\*\*[^*]+\*\*:.*$/gm, '')  // 계획 항목 제거 (예: "1. **Federal Reserve:**...")
+    .replace(/^\d+\.\s+\*\*[^*]+\*\*:.*$/gm, '')  // 계획 항목 제거 (중복 체크)
+    .trim();
+  
+  if (originalLength !== responseText.length) {
+    console.log(`[🧹 CLEANED] Removed tool invocation artifacts: ${originalLength} → ${responseText.length} chars`);
+  }
+  
   if (responseText.length === 0) {
     console.error(`[❌ EMPTY RESPONSE] Gemini returned empty text!`);
     console.error(`[❌ RESPONSE DEBUG]`, JSON.stringify({
