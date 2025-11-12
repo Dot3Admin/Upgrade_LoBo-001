@@ -4760,7 +4760,7 @@ export async function setupDocumentFix(app: Express) {
                 
                 console.log(`[🔒 변환 준비] ${firstResponse.agentName}: relationshipType=${relationshipType}, canonEnabled=${firstCanonEnabled}, strictMode=${firstStrictMode}`);
                 
-                // 📰 Google Search 출처가 있으면 Canon Lock 변환 비활성화 (출처 정확성 우선)
+                // 📰 Google Search 출처가 있으면 Canon Lock 변환 & 메시지 분할 비활성화 (출처 정확성 우선)
                 const hasSources = firstResponse.sources?.supports && firstResponse.sources.supports.length > 0;
                 let transformedContent = firstResponse.content;
                 
@@ -4777,11 +4777,11 @@ export async function setupDocumentFix(app: Express) {
                   );
                   console.log(`[🔒 변환 결과] ${firstResponse.agentName}: 원본길이=${firstResponse.content.length}, 변환길이=${transformedContent.length}`);
                 } else {
-                  console.log(`[📰 출처 보존] ${firstResponse.agentName}: Google Search 출처가 있어 Canon Lock 변환 스킵 (${firstResponse.sources.supports.length}개 citations)`);
+                  console.log(`[📰 출처 보존] ${firstResponse.agentName}: Google Search 출처가 있어 Canon Lock 변환 & 메시지 분할 스킵 (${firstResponse.sources.supports.length}개 citations)`);
                 }
                 
-                // 📝 긴 메시지 분할 처리
-                if (shouldSplit(transformedContent)) {
+                // 📝 긴 메시지 분할 처리 (출처가 있으면 분할하지 않음)
+                if (!hasSources && shouldSplit(transformedContent)) {
                   const splitMessages = smartSplit(transformedContent);
                   console.log(`[✂️ 메시지 분할] ${firstResponse.agentName}: ${splitMessages.length}개로 분할`);
                   
@@ -4896,20 +4896,28 @@ export async function setupDocumentFix(app: Express) {
                       
                       console.log(`[🔒 백그라운드 변환 준비] ${response.agentName}: relationshipType=${bgRelationshipType}, canonEnabled=${bgCanonEnabled}, strictMode=${bgStrictMode}`);
                       
-                      const transformedBgContent = transformResponseForCanonLock(
-                        response.content,
-                        response.agentName,
-                        bgRelationshipType,
-                        relationshipMatrix || [],
-                        response.agentName,
-                        bgCanonEnabled,
-                        bgStrictMode
-                      );
+                      // 📰 Google Search 출처가 있으면 Canon Lock 변환 & 메시지 분할 비활성화 (출처 정확성 우선)
+                      const bgHasSources = response.sources?.supports && response.sources.supports.length > 0;
+                      let transformedBgContent = response.content;
                       
-                      console.log(`[🔒 백그라운드 변환 결과] ${response.agentName}: 원본길이=${response.content.length}, 변환길이=${transformedBgContent.length}`);
+                      if (!bgHasSources) {
+                        // 출처 없으면 Canon Lock 변환 적용
+                        transformedBgContent = transformResponseForCanonLock(
+                          response.content,
+                          response.agentName,
+                          bgRelationshipType,
+                          relationshipMatrix || [],
+                          response.agentName,
+                          bgCanonEnabled,
+                          bgStrictMode
+                        );
+                        console.log(`[🔒 백그라운드 변환 결과] ${response.agentName}: 원본길이=${response.content.length}, 변환길이=${transformedBgContent.length}`);
+                      } else {
+                        console.log(`[📰 백그라운드 출처 보존] ${response.agentName}: Google Search 출처가 있어 Canon Lock 변환 & 메시지 분할 스킵 (${response.sources.supports.length}개 citations)`);
+                      }
                       
-                      // 📝 긴 메시지 분할 처리 (백그라운드)
-                      if (shouldSplit(transformedBgContent)) {
+                      // 📝 긴 메시지 분할 처리 (백그라운드, 출처가 있으면 분할하지 않음)
+                      if (!bgHasSources && shouldSplit(transformedBgContent)) {
                         const splitMessages = smartSplit(transformedBgContent);
                         console.log(`[✂️ 백그라운드 메시지 분할] ${response.agentName}: ${splitMessages.length}개로 분할`);
                         
@@ -4961,7 +4969,8 @@ export async function setupDocumentFix(app: Express) {
                           senderId: `agent_${response.agentId}`,
                           agentName: response.agentName,
                           agentId: response.agentId,
-                          userTurnId: userTurnId
+                          userTurnId: userTurnId,
+                          sources: response.sources // 📰 출처 추가
                         });
                       }
                       
