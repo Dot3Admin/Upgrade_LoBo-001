@@ -229,22 +229,26 @@ async function _generateGeminiChatResponseInternal(
         }))
         .filter((s: any) => s.text && s.chunkIndices.length > 0) || [];
       
-      // 🔄 supports offset 재조정 (tool_code/thought 제거로 텍스트가 짧아진 경우)
-      if (removedCharsCount > 0 && supports.length > 0) {
-        const adjustedSupports = supports.map((support: any) => ({
-          ...support,
-          startIndex: Math.max(0, support.startIndex - removedCharsCount),
-          endIndex: Math.max(0, support.endIndex - removedCharsCount)
-        })).filter((s: any) => s.endIndex <= responseText.length); // 텍스트 범위를 벗어난 supports 제거
-        
-        const removed = supports.length - adjustedSupports.length;
-        if (removed > 0) {
-          console.log(`[🔄 OFFSET ADJUSTED] ${supports.length} → ${adjustedSupports.length} supports (removed ${removed} out-of-range)`);
-        } else {
-          console.log(`[🔄 OFFSET ADJUSTED] All ${supports.length} supports shifted by -${removedCharsCount} chars`);
+      // 🔄 supports offset 재조정 및 검증
+      if (supports.length > 0) {
+        // 1단계: tool_code/thought 제거로 인한 offset 재조정
+        if (removedCharsCount > 0) {
+          supports = supports.map((support: any) => ({
+            ...support,
+            startIndex: Math.max(0, support.startIndex - removedCharsCount),
+            endIndex: Math.max(0, support.endIndex - removedCharsCount)
+          }));
+          console.log(`[🔄 OFFSET SHIFT] All ${supports.length} supports shifted by -${removedCharsCount} chars`);
         }
         
-        supports = adjustedSupports;
+        // 2단계: 메시지 길이 기준 검증 및 필터링 (항상 수행)
+        const validSupports = supports.filter((s: any) => s.endIndex <= responseText.length);
+        const invalidCount = supports.length - validSupports.length;
+        
+        if (invalidCount > 0) {
+          console.log(`[⚠️ SUPPORTS VALIDATION] ${supports.length} → ${validSupports.length} supports (removed ${invalidCount} out-of-range, text length: ${responseText.length})`);
+          supports = validSupports;
+        }
       }
       
       if (chunks.length > 0) {
