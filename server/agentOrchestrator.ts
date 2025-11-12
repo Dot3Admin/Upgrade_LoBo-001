@@ -2595,6 +2595,10 @@ ${constrainedAgents.join('\n')}
 
       const responseGuidance = getResponseGuidance(complexity.level, complexity.category);
 
+      // 🔒 Canon Lock 활성화 여부 확인 (canonEnabledMap 기반) - if-else 블록 밖으로 이동
+      const hasAnyCanonLock = Array.from(canonEnabledMap?.values() ?? []).some(Boolean);
+      console.log(`[🔒 Canon Lock 통합] hasAnyCanonLock=${hasAnyCanonLock} (에이전트 수=${availableAgents.length})`);
+
       // 🔒 Canon Lock 단순 인사 규칙 (성경 구절 생략)
       const hasCanonLock = relationshipTypeMap && Array.from(relationshipTypeMap.values()).some(type => type === 'canon_lock');
       const isSimpleGreeting = complexity.level === 'simple' && (
@@ -2744,11 +2748,11 @@ ${toneGuidelines}
    
    ⚠️ **핵심**: 발언 **내용** 인용만 금지, 캐릭터 **존재**는 자유롭게 언급!
 
-6. **💬 감정 연결어 Pool** (자연스러운 상호작용):
+${hasAnyCanonLock ? `6. **💬 감정 연결어 Pool - Canon Lock 모드** (묵상형 대화):
    이 대화는 '논쟁'이 아니라, '서로의 말씀을 듣고 마음으로 반응하는 묵상형 대화'입니다.
-   각 캐릭터는 **가끔**(매번은 아님) 이전 발언을 감정적으로 받아들이는 연결 문장을 사용합니다.
+   Canon Lock 캐릭터는 **가끔**(매번은 아님) 이전 발언을 감정적으로 받아들이는 연결 문장을 사용합니다.
    
-   💓 **감정 연결어 Pool** (LLM이 상황에 맞게 무작위 선택):
+   💓 **Canon Lock 감정 연결어 Pool** (LLM이 상황에 맞게 무작위 선택):
    - "그 말씀을 들으며 제 마음이 따뜻해졌습니다."
    - "형제의 말을 들으니 제 안에 새로운 깨달음이 생겼습니다."
    - "그 말 속에서 하나님의 뜻을 다시 생각하게 됩니다."
@@ -2758,13 +2762,29 @@ ${toneGuidelines}
    - "그 말에 제 영이 깨어나는 느낌이 있습니다."
    - "형제의 말씀이 저를 깊이 생각하게 합니다."
    
-   ⚠️ **중요**: 감정 연결어는 약 60% 확률로 사용하고, 40%는 바로 본론으로 시작하여 리듬을 자연스럽게 만드세요.
+   ⚠️ **중요**: Canon Lock 캐릭터만 감정 연결어를 약 60% 확률로 사용하고, 40%는 바로 본론으로 시작하여 리듬을 자연스럽게 만드세요.
+   ⚠️ **일반 캐릭터**: 성경 어투 없이 자신의 고유한 말투와 관점으로 자연스럽게 반응하세요.
    
-   ⛔ 피해야 할 표현:
+   ⛔ 피해야 할 표현 (Canon Lock 캐릭터):
    - "좋은 의견입니다" / "동의합니다" (너무 직접적)
    - "형제의 말씀처럼..." (매번 반복되는 패턴)
    
-7. **🎚️ 리듬 불균등화** (CRITICAL - 자연스러운 대화의 핵심):
+` : `6. **💬 자연스러운 상호작용** (일반 모드):
+   각 캐릭터는 자신의 고유한 말투와 관점으로 이전 발언에 반응합니다.
+   
+   💡 **자연스러운 반응 패턴**:
+   - "그 말을 듣고 생각해보니..." (공감형)
+   - "좋은 지적입니다만..." (반박형)
+   - "그 점에 덧붙이자면..." (보완형)
+   - "그렇다면 제 경험으로는..." (경험 공유형)
+   
+   ⚠️ **중요**: 캐릭터 고유의 말투를 유지하세요. 성경 어투나 형식적 표현은 사용하지 마세요.
+   
+   ⛔ 피해야 할 표현:
+   - "형제", "말씀", "하나님", "영" 등 성경 관련 어휘 (Canon Lock 캐릭터가 아닌 경우)
+   - "좋은 의견입니다" / "동의합니다" (너무 직접적)
+   
+`}7. **🎚️ 리듬 불균등화** (CRITICAL - 자연스러운 대화의 핵심):
    발언 길이를 일정하게 유지하지 마세요. 실제 대화처럼 변주를 만드세요:
    - 짧은 공감 (1-2문장) → 긴 설명 (4-6문장) → 중간 반응 (2-3문장) → 질문 (1-2문장)
    - 어떤 인물은 짧게, 어떤 인물은 길게 말하여 템포에 변화를 주세요
@@ -2825,13 +2845,14 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
    ${hasJesus ? '\n   ⭐ 예수 그리스도 → 반드시 마지막 순서 + 공명(resonance) 마무리 ("여러분의 말씀을 들으니...")' : ''}
 
 2. **리듬 불균등화**: 발언 길이를 다르게 (짧은 공감 → 긴 설명 → 중간 반응 → 질문)
-3. **감정 연결어 Pool 활용**: 약 60% 확률로 감정 연결어 사용, 40%는 바로 본론
-4. **집단 인식 문장**: 1-2명은 복수 캐릭터 언급 ("모세와 마태께서 말씀하신 것처럼...")
+${hasAnyCanonLock ? `3. **Canon Lock 감정 연결어 Pool 활용**: Canon Lock 캐릭터만 약 60% 확률로 성경 어투 감정 연결어 사용, 40%는 바로 본론
+   ⚠️ **일반 캐릭터는 자신의 고유한 말투로 반응** (성경 어투 절대 금지)` : `3. **자연스러운 반응**: 각 캐릭터는 자신의 고유한 말투와 관점으로 반응 (성경 어투 금지)`}
+4. **집단 인식 문장**: 1-2명은 복수 캐릭터 언급 (${hasAnyCanonLock ? '"모세와 마태께서 말씀하신 것처럼..."' : '"다른 분들이 말씀하신 대로..."'})
 5. 새로운 관점/체험 덧붙이기, 반복 금지
 6. 다양한 논리 구조 분산 (단언/질문/예시/비유/조건)
 7. Output JSON only
 
-⚡ CRITICAL: Generate EXACTLY ${availableAgents.length} responses (one per character). ${hasJesus ? '예수님 마지막 순서 + 공명 마무리 필수! ' : ''}리듬 변주, 감정 Pool 활용, 집단 인식 표현 사용.`;
+⚡ CRITICAL: Generate EXACTLY ${availableAgents.length} responses (one per character). ${hasJesus ? '예수님 마지막 순서 + 공명 마무리 필수! ' : ''}리듬 변주, ${hasAnyCanonLock ? 'Canon Lock 캐릭터는 감정 Pool 활용, 일반 캐릭터는 고유 말투 유지' : '모든 캐릭터는 고유 말투 유지'}, 집단 인식 표현 사용.`;
 
       // 5. 🔥 복잡도별 + 멀티-에이전트 맞춤 토큰 할당
       const getMaxTokens = (level: string, agentCount: number) => {
