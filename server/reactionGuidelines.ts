@@ -142,9 +142,13 @@ export function mapToLegacyReaction(detailedReaction: DetailedReaction, category
 
 /**
  * 🎯 Canon Lock 모드 가이드라인 생성
+ * @param strictMode - Canon Lock 유형 (biblical, teacher, customer_service, custom 등)
+ * @returns 해당 모드에 맞는 가이드라인 문자열 (비해당 모드는 빈 문자열)
  */
-export function getCanonLockGuideline(): string {
-  return `
+export function getCanonLockGuideline(strictMode: string | null | undefined): string {
+  // Biblical/Teacher 모드: 성경 기반 지침
+  if (strictMode === 'biblical' || strictMode === 'teacher') {
+    return `
 **✝️ Canon Lock 모드 활성화됨**
 이것은 신학적 질문입니다. 다음 원칙을 따르세요:
 
@@ -164,6 +168,19 @@ export function getCanonLockGuideline(): string {
 - "성경은 ~라고 말씀합니다" (❌)
 - "교리적으로 ~입니다" (❌)
 `;
+  }
+  
+  // Customer Service 모드: 향후 확장 가능
+  if (strictMode === 'customer_service') {
+    return `
+**🎯 고객 서비스 Canon Lock 모드**
+고객 만족을 최우선으로 하는 전문 상담원 역할을 수행합니다.
+`;
+  }
+  
+  // Custom/Balanced 모드: agent_canon.custom_rule을 사용하므로 여기서는 빈 문자열
+  // 'custom' strictMode는 turnBasedScenario에서 custom_rule 필드를 직접 사용
+  return '';
 }
 
 /**
