@@ -3070,14 +3070,16 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
           results: [
             ...allParsedResults,
             ...(finalParseResults.results || [])
-          ]
+          ],
+          progressivePersisted: true  // 🎯 점진적 파싱으로 DB 저장 완료
         };
       } else {
         // 모두 점진적으로 파싱됨
         console.log(`[✅ 점진적 파싱 완료] ${availableAgents.length}개 에이전트 모두 처리됨`);
         parsedResults = {
           success: true,
-          results: allParsedResults
+          results: allParsedResults,
+          progressivePersisted: true  // 🎯 점진적 파싱으로 DB 저장 완료
         };
       }
       
