@@ -3204,9 +3204,14 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
       
       // 🔒 Canon Lock 설정 조회 (agent_canon 테이블에서)
       let agentCanonEnabled = false;
+      let agentStrictMode: string | null = null;
       try {
         const canonSettings = await storage.getAgentCanon(messageData.agentId);
-        agentCanonEnabled = !!canonSettings && canonSettings.strictMode !== 'disabled';
+        agentStrictMode = canonSettings?.strictMode || null;
+        
+        // 🎯 Canonical modes: biblical/teacher만 Canon Lock으로 인정
+        const canonicalModes = ['biblical', 'teacher'];
+        agentCanonEnabled = !!agentStrictMode && canonicalModes.includes(agentStrictMode);
       } catch (error) {
         // Canon Lock 설정이 없으면 기본값 false 사용
       }
@@ -3219,10 +3224,11 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
           agentRelationType,
           relationshipMatrix || [],
           messageData.agentName,
-          agentCanonEnabled
+          agentCanonEnabled,
+          agentStrictMode  // 🎯 strictMode 파라미터 전달
         );
         finalContent = transformed;
-        console.log(`[🔒 Canon Lock] 점진적 파싱 중 변환 완료: ${messageData.agentName}`);
+        console.log(`[🔒 Canon Lock] 점진적 파싱 중 변환 완료: ${messageData.agentName} (strictMode=${agentStrictMode})`);
       } else {
         // 🧹 Canon Lock이 아닌 경우에도 리듬태그 제거
         finalContent = removeRhythmTags(finalContent);
