@@ -429,7 +429,7 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, current
               : isAgentMessage(msg)
               ? 'minimal-message assistant'
               : 'minimal-message other-user-colored'
-          } ${showCheckbox ? 'cursor-pointer select-none' : ''}`}
+          } ${showCheckbox || (msg.sources && msg.sources.chunks && msg.sources.chunks.length > 0) ? 'cursor-pointer select-none' : ''}`}
           style={
             !isMyMessage(msg) && !isAgentMessage(msg) && msg.senderId
               ? {
@@ -441,162 +441,33 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, current
           onClick={() => {
             if (showCheckbox && onToggleMessage && msg.id) {
               onToggleMessage(msg.id);
+            } else if (msg.sources && msg.sources.chunks && msg.sources.chunks.length > 0) {
+              setSelectedSourceIndices(null);
+              setIsSourcesOpen(true);
             }
           }}
         >
-          {msg.sources && msg.sources.supports && msg.sources.supports.length > 0 ? (
-            // Render content with bold, clickable segments
-            (() => {
-              const content = String(msg.content);
-              const supports = msg.sources.supports;
-              const segments: Array<{ text: string; hasSource: boolean; chunkIndices?: number[] }> = [];
-              let lastIndex = 0;
-
-              // Helper function: Expand to word boundary (space or newline)
-              const expandToWordBoundary = (text: string, start: number, end: number): { start: number; end: number } => {
-                // Expand start backward to nearest space/newline
-                while (start > 0 && text[start - 1] !== ' ' && text[start - 1] !== '\n' && text[start - 1] !== '.' && text[start - 1] !== ',') {
-                  start--;
-                }
-                
-                // Expand end forward to nearest space/newline
-                while (end < text.length && text[end] !== ' ' && text[end] !== '\n' && text[end] !== '.' && text[end] !== ',') {
-                  end++;
-                }
-                
-                return { start, end };
-              };
-
-              // Step 1: Merge overlapping supports before rendering
-              const mergedSupports: Array<{ startIndex: number; endIndex: number; chunkIndices: number[] }> = [];
-              const sortedSupports = [...supports].sort((a: any, b: any) => a.startIndex - b.startIndex);
-              
-              sortedSupports.forEach((support: any) => {
-                if (mergedSupports.length === 0) {
-                  mergedSupports.push({
-                    startIndex: support.startIndex,
-                    endIndex: support.endIndex,
-                    chunkIndices: support.chunkIndices || []
-                  });
-                } else {
-                  const lastMerged = mergedSupports[mergedSupports.length - 1];
-                  
-                  // Check if current support overlaps with last merged support
-                  if (support.startIndex <= lastMerged.endIndex) {
-                    // Merge: extend range and combine chunkIndices
-                    lastMerged.endIndex = Math.max(lastMerged.endIndex, support.endIndex);
-                    lastMerged.chunkIndices = Array.from(new Set([
-                      ...lastMerged.chunkIndices,
-                      ...(support.chunkIndices || [])
-                    ]));
-                  } else {
-                    // No overlap: add as new merged support
-                    mergedSupports.push({
-                      startIndex: support.startIndex,
-                      endIndex: support.endIndex,
-                      chunkIndices: support.chunkIndices || []
-                    });
-                  }
-                }
-              });
-
-              // Step 2: Render merged supports with word boundary expansion
-              mergedSupports.forEach((support, idx) => {
-                // Expand to word boundary
-                let { start: expandedStart, end: expandedEnd } = expandToWordBoundary(
-                  content, 
-                  support.startIndex, 
-                  support.endIndex
-                );
-                
-                // 🛡️ CRITICAL FIX: Prevent expansion from rewinding past lastIndex
-                // This prevents duplicate text like "있습니다있습니다"
-                if (expandedStart < lastIndex) {
-                  console.log(`[⚠️ CLAMP] Support #${idx}: ${expandedStart} → ${lastIndex} (prevented rewind)`);
-                  expandedStart = lastIndex;
-                }
-                
-                // Skip if segment is empty after clamping
-                if (expandedStart >= expandedEnd) {
-                  console.log(`[⚠️ SKIP] Support #${idx}: Empty after clamp (${expandedStart} >= ${expandedEnd})`);
-                  return;
-                }
-                
-                // Add text before this segment
-                if (expandedStart > lastIndex) {
-                  segments.push({
-                    text: content.substring(lastIndex, expandedStart),
-                    hasSource: false
-                  });
-                }
-
-                // Add segment with source (using expanded boundaries)
-                segments.push({
-                  text: content.substring(expandedStart, expandedEnd),
-                  hasSource: true,
-                  chunkIndices: support.chunkIndices
-                });
-
-                lastIndex = expandedEnd;
-              });
-
-              // Add remaining text
-              if (lastIndex < content.length) {
-                segments.push({
-                  text: content.substring(lastIndex),
-                  hasSource: false
-                });
-              }
-
-              return (
-                <div className="whitespace-pre-wrap">
-                  {segments.map((segment, index) => {
-                    if (segment.hasSource) {
-                      return (
-                        <span
-                          key={index}
-                          className="font-bold cursor-pointer hover:bg-yellow-100 dark:hover:bg-yellow-900/30 transition-colors rounded px-0.5"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedSourceIndices(segment.chunkIndices || null);
-                            setIsSourcesOpen(true);
-                          }}
-                          data-testid={`source-segment-${index}`}
-                        >
-                          {segment.text}
-                        </span>
-                      );
-                    } else {
-                      return <span key={index}>{segment.text}</span>;
-                    }
-                  })}
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            components={{
+              table: ({node, ...props}) => (
+                <div className="table-scroll-container">
+                  <table className="markdown-table" {...props} />
                 </div>
-              );
-            })()
-          ) : (
-            // No sources: render normally with ReactMarkdown
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm]}
-              components={{
-                table: ({node, ...props}) => (
-                  <div className="table-scroll-container">
-                    <table className="markdown-table" {...props} />
-                  </div>
-                ),
-                th: ({node, ...props}) => (
-                  <th className="markdown-table-header" {...props} />
-                ),
-                td: ({node, ...props}) => (
-                  <td className="markdown-table-cell" {...props} />
-                ),
-                p: ({node, ...props}) => (
-                  <p className="whitespace-pre-wrap" {...props} />
-                )
-              }}
-            >
-              {String(msg.content)}
-            </ReactMarkdown>
-          )}
+              ),
+              th: ({node, ...props}) => (
+                <th className="markdown-table-header" {...props} />
+              ),
+              td: ({node, ...props}) => (
+                <td className="markdown-table-cell" {...props} />
+              ),
+              p: ({node, ...props}) => (
+                <p className="whitespace-pre-wrap" {...props} />
+              )
+            }}
+          >
+            {String(msg.content)}
+          </ReactMarkdown>
         </div>
         
         {/* 다른 사람 메시지: 시간을 오른쪽에 */}
@@ -624,7 +495,7 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, current
           </DialogHeader>
           <div className="space-y-2 max-h-96 overflow-y-auto">
             {(selectedSourceIndices 
-              ? selectedSourceIndices.map(i => msg.sources?.chunks?.[i]).filter(Boolean)
+              ? selectedSourceIndices.map(i => msg.sources?.chunks?.[i]).filter((s): s is NonNullable<typeof s> => Boolean(s))
               : msg.sources?.chunks || []
             ).map((source, index) => (
               <div
