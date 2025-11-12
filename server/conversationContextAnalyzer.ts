@@ -127,15 +127,21 @@ export function parseConversationHistory(conversationHistory: string): ParsedTur
 }
 
 /**
- * 연속 발언 횟수 계산
+ * 연속 발언 횟수 계산 (최근 5턴 window로 제한)
+ * 
+ * 과거 streak이 아닌 최근 대화에서의 연속성을 측정하여
+ * historical dominance를 방지합니다.
  */
 export function calculateSpeakerStreak(turns: ParsedTurn[], currentSpeaker: string): number {
   if (turns.length === 0) return 0;
   
+  // 최근 5턴만 고려 (현재 턴 제외)
+  const recentWindow = turns.slice(-5);
+  
   let streak = 0;
   // 뒤에서부터 세기
-  for (let i = turns.length - 1; i >= 0; i--) {
-    if (turns[i].speaker === currentSpeaker) {
+  for (let i = recentWindow.length - 1; i >= 0; i--) {
+    if (recentWindow[i].speaker === currentSpeaker) {
       streak++;
     } else {
       break;
