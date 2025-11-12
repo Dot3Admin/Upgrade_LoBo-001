@@ -3778,7 +3778,6 @@ JSON 배열 형식으로 대화 생성:
       console.log(`[✅ Gemini 분기] Gemini API 호출 시작 - model=${model}, maxTokens=800`);
       
       const { generateGeminiChatResponseStream } = await import('./gemini');
-      const { GeminiChatMessage } = await import('./gemini');
       
       const geminiMessages: any[] = [
         { role: 'user', parts: userContent }
@@ -3797,115 +3796,32 @@ JSON 배열 형식으로 대화 생성:
       // Gemini 스트리밍 처리
       for await (const chunk of geminiStream) {
         buffer += chunk;
-
-      // 🔥 첫 토큰 수신 시간 측정
-      if (!firstChunkReceived && delta) {
-        const firstTokenTime = Date.now() - startStreamTime;
-        console.log(`[🔥 스트리밍] 첫 토큰 수신: ${firstTokenTime}ms`);
-        firstChunkReceived = true;
       }
+    } else {
+      // ✅ OpenAI 분기
+      console.log(`[✅ OpenAI 분기] OpenAI API 호출 시작 - model=${model}`);
+      
+      const stream = await this.callWithRetry(
+        () => this.openai.chat.completions.create({
+          model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userContent }
+          ],
+          max_tokens: 800,
+          temperature,
+          stream: true
+        }),
+        "풀 시나리오 스트리밍",
+        3,
+        true
+      );
 
-      // 🚀 개선된 첫 캐릭터 대사 패턴 감지 (사용자 제안 적용)
-      const firstTurnPattern = /\{"character":"[^"]+","text":"[^"]*"\}/;
-      if (!firstTurnDisplayed && firstTurnPattern.test(buffer)) {
-        const match = buffer.match(firstTurnPattern);
-        if (match) {
-          try {
-            // 🔧 안전한 JSON 파싱 with 유효성 검사
-            const firstTurnText = `[${match[0]}]`;
-            const firstTurn = JSON.parse(firstTurnText);
-            
-            // 🔍 구조 유효성 검사
-            if (Array.isArray(firstTurn) && 
-                firstTurn.length > 0 && 
-                firstTurn[0].character && 
-                typeof firstTurn[0].character === 'string' &&
-                firstTurn[0].text && 
-                typeof firstTurn[0].text === 'string') {
-              
-              console.log(`[🎯 첫 캐릭터 조기 출력] ${firstTurn[0].character}: ${firstTurn[0].text.substring(0, 60)}...`);
-            
-            // 첫 캐릭터 응답을 DB에 즉시 저장 (통일된 메시지 ID 포함)
-            // 🎯 부분 매칭 지원: "예수" → "예수 그리스도" 매칭
-            const matchingAgent = availableAgents.find(agent => {
-              const characterName = firstTurn[0].character.trim().toLowerCase();
-              const agentName = agent.name.toLowerCase();
-              return agentName === characterName || 
-                     agentName.includes(characterName) || 
-                     characterName.includes(agentName);
-            });
-            
-            if (matchingAgent) {
-              console.log(`[✅ 첫 캐릭터 매칭] "${firstTurn[0].character}" → "${matchingAgent.name}"`);
-            } else {
-              console.warn(`[❌ 첫 캐릭터 매칭 실패] "${firstTurn[0].character}" (가능한 에이전트: ${availableAgents.map(a => a.name).join(', ')})`);
-            }
-            
-            if (matchingAgent) {
-              const firstMessageId = this.generateMessageId(scenarioId, matchingAgent.id, 0);
-              
-              firstCharacterResponse = {
-                agentId: matchingAgent.id,
-                agentName: matchingAgent.name,
-                content: firstTurn[0].text,
-                reactionType: 'supportive' as const,
-                order: 1,
-                messageId: firstMessageId
-              };
-
-              console.log(`[🔍 IMMEDIATE SAVE DEBUG] userTurnId=${userTurnId}, agentId=${matchingAgent.id}`);
-              
-              // 🧹 리듬태그 제거
-              const cleanedText = removeRhythmTags(firstTurn[0].text);
-              
-              const savedMessage = await storage.createGroupChatMessage({
-                groupChatId,
-                content: cleanedText,
-                senderId: null,
-                agentName: matchingAgent.name,
-                agentId: matchingAgent.id,
-                userTurnId: userTurnId || 'unknown',
-                replyOrder: 0
-              });
-              
-              // 📡 채팅 목록 업데이트 SSE 이벤트 발송
-              try {
-                const { broadcastWithEventId } = await import('./index');
-                broadcastWithEventId('chat_list_update', { 
-                  groupChatId, 
-                  timestamp: new Date().toISOString(),
-                  lastMessage: { content: firstTurn[0].text, senderId: `agent_${matchingAgent.id}` }
-                }, `chat_list_${groupChatId}_first_${savedMessage.id}`);
-              } catch (broadcastError) {
-                console.error('📡 채팅 목록 업데이트 이벤트 발송 실패:', broadcastError);
-              }
-
-              // 📊 시나리오 진행률 업데이트 (첫 캐릭터 처리 완료)
-              // 🚀 Fast Path 검사: 다중 에이전트 시나리오인지 확인
-              const isMultiAgentScenario = availableAgents.length >= 4;
-              this.updateScenarioProgress(scenarioId, 1, isMultiAgentScenario);
-              console.log(`[🔥 첫 캐릭터 저장] ${matchingAgent.name} 메시지 저장 완료`);
-            }
-
-              firstTurnDisplayed = true;
-            } else {
-              console.warn(`[🚀 첫 캐릭터] 구조 유효성 검사 실패. 파싱된 데이터:`, firstTurn);
-            }
-          } catch (parseError) {
-            console.error("🔧 첫 캐릭터 대사 JSON 파싱 실패:", {
-              error: parseError instanceof Error ? parseError.message : String(parseError),
-              originalMatch: match[0],
-              bufferLength: buffer.length,
-              bufferSample: buffer.substring(0, 200) + '...'
-            });
-          }
-        }
+      for await (const chunk of stream) {
+        const delta = chunk.choices[0]?.delta?.content || '';
+        buffer += delta;
       }
     }
-
-    // 🎭 스트리밍 완료 - 전체 파싱
-    const streamCompleteTime = Date.now() - startStreamTime;
-    console.log(`[🔥 스트리밍] 완료: ${streamCompleteTime}ms, ${buffer.length}자 수신`);
 
     try {
       // JSON 파싱 시도

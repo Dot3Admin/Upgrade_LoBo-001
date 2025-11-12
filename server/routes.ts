@@ -5089,7 +5089,7 @@ export async function setupDocumentFix(app: Express) {
       if (finalTargetAgentIds && finalTargetAgentIds.length > 0) {
         // @모두 선택된 경우 (-1이 포함된 경우) - 문자열과 숫자 모두 처리
         if (finalTargetAgentIds.some((id: any) => Number(id) === -1)) {
-          console.log('[모든 에이전트 응답] @모두가 선택됨 - AI 응답 큐에 추가');
+          console.log('[모든 에이전트 응답] @모두가 선택됨 - 직접 멘션 처리');
           
           try {
             // 🔥 typing_start 발송
@@ -5099,41 +5099,45 @@ export async function setupDocumentFix(app: Express) {
               backgroundColor: '#6366f1'
             });
 
-            // 🎭 AI 응답 작업을 큐에 추가 (직렬화 보장)
-            const { aiResponseQueue } = await import('./aiResponseQueue');
-            aiResponseQueue.enqueue({
-              groupChatId,
-              content,
+            // 🎯 모든 에이전트에 대해 직접 멘션 처리 (provider 설정 존중)
+            const orchestrator = AgentOrchestrator.getInstance();
+            const directResponse = await orchestrator.handleDirectMention(
               availableAgents,
+              content,
+              groupChatId,
               userId,
               userTurnId,
               detectedLanguage
-            });
+            );
 
-            console.log(`[🎭 AI 큐 등록] @모두 작업 큐에 추가 완료 - 큐 워커가 순차 처리`);
-
-          } catch (error) {
-            console.error('[🎭 AI 큐 등록 오류]:', error);
+            console.log(`[🎯 @모두 처리 완료] ${directResponse.responses.length}개 응답 생성됨`);
             
-            // 오류 시 typing_end 발송 및 잠금 해제
-            try {
-              const { broadcastGroupChatStatus } = await import('./index');
-              await broadcastGroupChatStatus(groupChatId, 'typing_end');
-            } catch (broadcastError) {
-              console.error(`[🚨 typing_end 발송 실패]:`, broadcastError);
-            }
-          } finally {
-            // 🔓 그룹 채팅 잠금 해제 (큐 워커가 새로운 잠금 획득)
+            // 🔓 그룹 채팅 잠금 해제
             await storage.unlockGroupChatResponse(groupChatId);
             cleanupOldTurnIds(); // 메모리 정리
+            
+            // typing_end 발송
+            await safeTypingEnd();
+            
+            return res.json({
+              userMessage,
+              scenarioTurns: directResponse.responses
+            });
+
+          } catch (error) {
+            console.error('[🎯 @모두 처리 오류]:', error);
+            
+            // 오류 시에도 정리 작업 수행
+            await storage.unlockGroupChatResponse(groupChatId);
+            await safeTypingEnd();
+            cleanupOldTurnIds(); // 메모리 정리
+            
+            // HTTP 에러 응답 반환
+            return res.status(500).json({
+              error: '응답 생성에 실패했습니다. 다시 시도해 주세요.',
+              message: error instanceof Error ? error.message : String(error)
+            });
           }
-          
-          // 🚫 typing_end 방지: 큐 워커가 완료 시 발송하므로 여기서는 차단
-          sentTypingEnd = true;
-          console.log('[🚫 @모두 처리] typing_end는 큐 워커 완료 시 발송 - finally 블록 차단');
-          
-          // ✅ 응답은 이미 반환됨 (line 3411) - 큐 워커가 백그라운드에서 AI 응답 생성
-          return;
         }
         
         // 특정 에이전트들만 선택된 경우
