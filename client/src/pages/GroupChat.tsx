@@ -372,8 +372,12 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
       
       <div className={`flex flex-col ${isMyMessage(msg) ? 'items-end' : 'items-start'} flex-1`}>
       {/* 발신자 이름 */}
-      {!isMyMessage(msg) && !isContinuation && (
-        <div className={`text-[11px] font-medium text-gray-500 dark:text-gray-400 px-3 ${isAgentMessage(msg) ? 'mb-[6px]' : 'mb-0.5'}`}>
+      {!isMyMessage(msg) && (
+        <div className={`${
+          isContinuation 
+            ? 'text-[10px] font-normal text-gray-400 dark:text-gray-500 px-3 mb-[2px]'
+            : `text-[11px] font-medium text-gray-500 dark:text-gray-400 px-3 ${isAgentMessage(msg) ? 'mb-[6px]' : 'mb-0.5'}`
+        }`}>
           {isAgentMessage(msg) 
             ? (msg.agent?.name || 
                (msg as any).agentName || 
