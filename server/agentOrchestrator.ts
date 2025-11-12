@@ -495,7 +495,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     userId: string,
     userTurnId?: string, // 🎯 messageKey 시스템용 userTurnId 추가
     userLanguage?: string // 🌍 사용자 언어 설정 추가
-  ): Promise<{ responses: any[] }> {
+  ): Promise<{ responses: any[], progressivePersisted: boolean }> {
     
     console.log(`[🎯 직접 멘션 → 시나리오 모드] ${mentionedAgents.length}명 에이전트 통합 응답 생성`);
     
@@ -592,32 +592,36 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
           order: turn.order
         }));
         
-        return { responses };
+        // 🎯 점진적 파싱 여부 확인 (result에 progressivePersisted 플래그가 있는지 확인)
+        const progressivePersisted = (result as any).progressivePersisted || false;
+        return { responses, progressivePersisted };
       } else {
         console.error(`[🎯 직접 멘션 실패] 시나리오 응답 생성 실패:`, result.error);
         
-        // 폴백: 빈 응답 반환
+        // 폴백: 빈 응답 반환 (점진적 파싱 없음)
         return {
           responses: mentionedAgents.map(agent => ({
             agentId: agent.id,
             agentName: agent.name,
             content: "죄송합니다. 응답 생성에 실패했습니다. 다시 시도해 주세요.",
             timestamp: new Date().toISOString()
-          }))
+          })),
+          progressivePersisted: false
         };
       }
       
     } catch (error: any) {
       console.error(`[🎯 직접 멘션 오류]`, error);
       
-      // 에러 발생 시 폴백
+      // 에러 발생 시 폴백 (점진적 파싱 없음)
       return {
         responses: mentionedAgents.map(agent => ({
           agentId: agent.id,
           agentName: agent.name,
           content: "죄송합니다. 일시적인 문제가 발생했습니다. 다시 시도해 주세요.",
           timestamp: new Date().toISOString()
-        }))
+        })),
+        progressivePersisted: false
       };
     }
   }
