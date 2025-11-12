@@ -2835,7 +2835,10 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
       
       // 🎯 Provider별 스트림 생성 헬퍼
       const createScenarioStream = async (): Promise<AsyncGenerator<string, void, unknown>> => {
+        console.log(`[🔀 Provider 분기] finalProvider="${finalProvider}" (type: ${typeof finalProvider})`);
+        
         if (finalProvider === 'gemini') {
+          console.log(`[✅ Gemini 분기] Gemini API 호출 시작 - model=${finalGptModel}, maxTokens=${maxTokens}`);
           // Gemini API 호출 (내부적으로 executeWithRetries 사용)
           const { generateGeminiChatResponseStream } = await import('./gemini');
           const messages = [{ role: 'user' as const, parts: unifiedUserPrompt }];
@@ -2850,6 +2853,7 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
             }
           );
         } else {
+          console.log(`[✅ OpenAI 분기] OpenAI API 호출 시작 - model=${finalGptModel}, maxTokens=${maxTokens}`);
           // OpenAI API 호출 (기존 방식 유지)
           const openaiStream = await this.callWithRetry(
             () => this.openai.chat.completions.create({
