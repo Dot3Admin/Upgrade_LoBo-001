@@ -144,9 +144,6 @@ async function _generateGeminiChatResponseInternal(
       topK,
     },
     safetySettings,
-    // 🌐 Google Search Tool 활성화 (최신 정보 접근)
-    // @ts-ignore - googleSearch 타입이 SDK 버전에 따라 다를 수 있음
-    tools: [{ googleSearch: {} }],
   });
 
   // 대화 히스토리 변환
@@ -163,11 +160,9 @@ async function _generateGeminiChatResponseInternal(
 
   const lastMessage = messages[messages.length - 1];
 
-  // 채팅 세션 시작 (tools를 startChat에도 전달해야 SDK가 실제로 사용함)
+  // 채팅 세션 시작
   const chat = geminiModel.startChat({
     history,
-    // @ts-ignore - googleSearch 타입이 SDK 버전에 따라 다를 수 있음
-    tools: [{ googleSearch: {} }],
   });
 
   // 메시지 전송 및 응답 받기
@@ -384,9 +379,6 @@ export async function* generateGeminiChatResponseStream(
         topK,
       },
       safetySettings,
-      // 🌐 Google Search Tool 활성화 (최신 정보 접근)
-      // @ts-ignore - googleSearch 타입이 SDK 버전에 따라 다를 수 있음
-      tools: [{ googleSearch: {} }],
     });
 
     // 대화 히스토리 변환
@@ -403,11 +395,9 @@ export async function* generateGeminiChatResponseStream(
 
     const lastMessage = messages[messages.length - 1];
 
-    // 채팅 세션 시작 (tools를 startChat에도 전달해야 SDK가 실제로 사용함)
+    // 채팅 세션 시작
     const chat = geminiModel.startChat({
       history,
-      // @ts-ignore - googleSearch 타입이 SDK 버전에 따라 다를 수 있음
-      tools: [{ googleSearch: {} }],
     });
 
     // 스트리밍 응답 (재시도 성공 시 반환)
