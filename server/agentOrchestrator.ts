@@ -684,12 +684,9 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         
         console.log(`[🔒 관계 조회 성공] ${agent.name}: ${relationship} (debate강도=${debateIntensity}, 기본=${agentDefaultIntensity}, 아키타입=${characterArchetype}, 스타일=${debaterStyle})`);
         
-        // 🎭 캐릭터 에이전트 확인 (캐릭터는 관계 톤 스킵)
-        const isCharacterAgent = agent.category === 'character' || agent.category === '캐릭터';
-        
         // 🎭 관계 톤 패턴 조회 및 적용
         const tonePattern = await storage.getRelationshipTone(relationship, "default");
-        if (tonePattern && !isCharacterAgent) {
+        if (tonePattern) {
           // 🎯 응답 구조 템플릿 추출 (Dialogue Intent Layer)
           if (tonePattern.promptTemplate && tonePattern.promptTemplate.length > 0) {
             responseStructurePrompt = `📋 **응답 구조 (반드시 따를 것):**\n${tonePattern.promptTemplate.join('\n')}`;
@@ -706,8 +703,6 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
             relationship
           );
           console.log(`[🎭 관계 톤 적용 완료] ${agent.name} (${relationship}): 강도=${debateIntensity}, 스타일=${debaterStyle}`);
-        } else if (tonePattern && isCharacterAgent) {
-          console.log(`[🎭 관계 톤 스킵] ${agent.name} (${relationship}): 캐릭터 페르소나 우선 적용`);
         } else {
           console.log(`[🎭 관계 톤 없음] ${agent.name} (${relationship}): 톤 패턴 미발견`);
         }
@@ -717,12 +712,9 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         relationship = conversation?.relationshipType || '친구'; // 기본 관계
         console.log(`[관계 조회] ${agent.name}: ${relationship} (1:1 폴백, 기본 강도=${agentDefaultIntensity})`);
         
-        // 🎭 캐릭터 에이전트 확인 (캐릭터는 관계 톤 스킵)
-        const isCharacterAgent = agent.category === 'character' || agent.category === '캐릭터';
-        
-        // 🔥 폴백 시에도 톤 패턴 적용 (에이전트 기본 강도 사용, 단 캐릭터는 스킵)
+        // 🔥 폴백 시에도 톤 패턴 적용 (에이전트 기본 강도 사용)
         const tonePattern = await storage.getRelationshipTone(relationship, "default");
-        if (tonePattern && !isCharacterAgent) {
+        if (tonePattern) {
           const characterArchetype = (agent as any).characterArchetype || null;
           const debaterStyle = (agent as any).debaterStyle || null;
           
@@ -735,8 +727,6 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
             relationship
           );
           console.log(`[🎭 폴백 톤 적용] ${agent.name} (${relationship}): 강도=${debateIntensity}, 스타일=${debaterStyle}`);
-        } else if (tonePattern && isCharacterAgent) {
-          console.log(`[🎭 폴백 톤 스킵] ${agent.name} (${relationship}): 캐릭터 페르소나 우선 적용`);
         }
       }
     } catch (error) {
