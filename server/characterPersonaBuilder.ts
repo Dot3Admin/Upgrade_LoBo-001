@@ -461,16 +461,20 @@ ${varietySection}${humorSection}${humorPrinciplesSection}${guidelinesSection}${p
     const dbPattern = await storage.getCharacterSpeakingPattern(agent.id);
     
     if (dbPattern) {
-      // 🆕 tone_examples 우선 적용 (최상단에 배치)
-      if (!agent.toneProfileId && dbPattern.toneExamples && dbPattern.toneExamples.length > 0) {
+      // 🆕 tone_examples 대신 이모티콘 지침 적용 (Gemini가 지문 생성하지 않도록)
+      if (!agent.toneProfileId) {
         toneExamplesSection = `
-🎭 **${name}의 말투 예시 (반드시 따르세요):**
-${dbPattern.toneExamples.map(ex => `- "${ex}"`).join('\n')}
+🎭 **감정 표현 규칙:**
+- 감정이나 강조를 표현할 때는 **지문 대신 이모티콘**을 사용하세요
+- 예: (단호하게) ❌ → 💪 ✅
+- 예: (자신감) ❌ → 😎 ✅
+- 예: (미소 지으며) ❌ → 😊 ✅
+- 이모티콘을 자연스럽게 문장에 배치하되, 남용하지 마세요
 
-⚠️ **중요:** 이 캐릭터는 반드시 위 패턴을 따릅니다.
+⚠️ **중요:** 절대 괄호로 감싼 지문(예: "(단호하게)", "(강조)")을 사용하지 마세요.
 ---
 `.trim();
-        console.log(`[🎭 페르소나] ${name}: tone_examples 적용 (${dbPattern.toneExamples.length}개)`);
+        console.log(`[🎭 페르소나] ${name}: 이모티콘 지침 적용 (지문 방지)`);
       }
       
       // 🏗️ 문장 구조 규칙 (항상 로드)

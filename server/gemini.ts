@@ -341,8 +341,12 @@ Personality: ${personality}`;
     }
   );
 
+  // 🧹 리듬태그 제거 (사용자에게 보이지 않도록) - OpenAI와 동일
+  const { removeRhythmTags } = await import('./openai');
+  const cleanedMessage = removeRhythmTags(response.text);
+
   return {
-    message: response.text,
+    message: cleanedMessage,
     usedDocuments: [],
     sources: response.sources
   };
