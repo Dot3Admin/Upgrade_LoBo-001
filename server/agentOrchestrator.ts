@@ -260,9 +260,12 @@ export class AgentOrchestrator {
 
       // 2. 기본 설정 조회
       const groupChat = await storage.getGroupChatById(groupChatId);
+      const provider = (groupChat as any)?.provider || 'openai';
       const languageLevel = groupChat?.languageLevel ?? null;
       const gptModel = groupChat?.model || 'gpt-4o-mini';
-      const gptTemperature = parseFloat(String(groupChat?.temperature || 1.0));
+      const gptTemperature = groupChat?.temperature != null 
+        ? parseFloat(String(groupChat.temperature)) 
+        : (provider === 'gemini' ? undefined : 1.0); // Gemini: 0.35 기본값, OpenAI: 1.0
 
       // 3. 관계 매트릭스 조회
       let relationshipMatrix: any[] = [];
@@ -503,10 +506,12 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       const groupChat = await storage.getGroupChatById(groupChatId);
       const provider = (groupChat as any)?.provider || 'openai';
       const model = groupChat?.model || 'gpt-4o-mini';
-      const temperature = parseFloat((groupChat as any)?.temperature) || 1.0;
+      const temperature = (groupChat as any)?.temperature != null 
+        ? parseFloat((groupChat as any).temperature) 
+        : (provider === 'gemini' ? undefined : 1.0); // Gemini: 0.35 기본값, OpenAI: 1.0
       const languageLevel = groupChat?.languageLevel ?? null;
       
-      console.log(`[🎯 직접 멘션 설정] provider=${provider}, model=${model}, temp=${temperature.toFixed(2)}`);
+      console.log(`[🎯 직접 멘션 설정] provider=${provider}, model=${model}, temp=${temperature !== undefined ? temperature.toFixed(2) : 'default'}`);
       
       // 관계 매트릭스 가져오기
       let relationshipMatrix: any[] = [];
@@ -1448,7 +1453,9 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       const languageLevel = groupChat?.languageLevel ?? null; // null = 미적용 (제약 없음)
       const provider = groupChat?.provider || 'openai'; // 기본값: openai
       const gptModel = groupChat?.model || 'gpt-4o-mini';
-      const gptTemperature = parseFloat(String(groupChat?.temperature || 1.0));
+      const gptTemperature = groupChat?.temperature != null 
+        ? parseFloat(String(groupChat.temperature)) 
+        : (provider === 'gemini' ? undefined : 1.0); // Gemini: 0.35 기본값, OpenAI: 1.0
       
       // 🔍 Provider별 모델 설정
       const finalModel = provider === 'gemini' 
@@ -3744,7 +3751,7 @@ JSON 형태로 응답해주세요:
     // 🔀 Provider별 분기
     const finalProvider = provider || 'openai';
     const model = finalModel || gptModel || (finalProvider === 'gemini' ? 'gemini-2.0-flash' : 'gpt-4o-mini');
-    const temperature = gptTemperature !== undefined ? gptTemperature : 1.0;
+    const temperature = gptTemperature; // undefined면 gemini.ts 기본값 사용
     
     console.log(`[🔀 Provider 분기] finalProvider="${finalProvider}" (type: ${typeof finalProvider})`);
     
