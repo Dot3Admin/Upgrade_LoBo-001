@@ -2706,114 +2706,53 @@ ${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
 ${canonLockSimpleRule}
 ⚠️ CRITICAL - ONLY RESPOND AS THESE EXACT CHARACTERS:
 ${characterList}${relationshipInfo}${allHonorificGuidelines}${scenarioContext}
+
+🎤 CHARACTER VOICE CONTRACT (최우선 규칙):
+Each character MUST speak ONLY in their unique voice as defined below. Never mix character speech styles.
+
+${availableAgents.map((agent, idx) => {
+  const canonEnabled = canonEnabledMap.get(agent.id); // Use Map.get() instead of bracket notation
+  const isCanonLock = !!canonEnabled; // canonEnabledMap stores boolean values
+  
+  return `${idx + 1}. **${agent.name}**:
+   - SpeechStyle: ${agent.speechStyle || '정중하고 격식있는 표현'}
+   - Personality: ${agent.personality || '전문적이고 신중한'}
+   ${isCanonLock ? `- Canon Lock 모드: 성경적 어투 사용 가능
+   - ✅ USE: "형제", "말씀", "하나님", "영" 등 성경적 표현, 묵상형 대화 방식` : `- ⛔ FORBIDDEN: Biblical vocabulary strictly prohibited
+     · Korean: "보라", "봐라", "형제", "말씀", "하나님", "영", "여호와", "주님", "성령"
+     · English: "behold", "brother", "brethren", "the Lord", "God"
+   - ✅ USE ONLY: Character's unique speech style as defined above`}`;
+}).join('\n')}
+
 ${toneGuidelines}
 
 🎭 DIALOGUE PRINCIPLES (자연스러운 상호작용):
 1. ⚠️ MANDATORY: ONLY respond as the ${availableAgents.length} characters listed above - NO OTHER CHARACTERS ALLOWED
 2. ALL ${availableAgents.length} listed characters respond EXACTLY ONCE
 
-**🎯 동적 역할 배정 (질문과 전문성 기반):**
-3. **질문 분석 → 역할 배정**:
-   - 질문 내용과 각 캐릭터의 전문성, 관계 매트릭스를 분석
-   - 1번째 발언: 주제 제시형 (전문가가 먼저 주제 설명)
-   - 중간 발언: 반응형 (감정 연결어로 이전 발언 수용 + 새로운 관점)
-   - 마지막 발언: 공명형 (형제들의 말씀을 되새기며 깨달음의 여운으로 마무리, 분석적 정리 금지)
-   
-4. **⭐ 예수 그리스도 특례 (최우선 규칙)**:
-   - ${availableAgents.some(a => a.name === '예수 그리스도' || a.name.includes('예수')) ? '✅ 예수 그리스도가 있습니다 → 반드시 마지막 순서 + 공명(resonance) 마무리' : '(예수님 없음)'}
-   - 예수님은 형제들의 말씀을 내면에서 되새기며, 깨달음의 여운으로 대화를 마무리
-   - "여러분의 말씀을 들으니..." 같은 집단 인식 표현을 자연스럽게 사용
-   - 다른 캐릭터는 필요시 예수님께 질문하고, 예수님이 공명하며 답변
+**🎯 캐릭터 말투 우선 원칙 (최우선):**
+3. **⚠️ CRITICAL: 각 캐릭터는 자신의 고유한 말투(speechStyle)와 성격(personality)으로만 말합니다**
+   - 캐릭터의 말투가 가장 중요합니다
+   - 다른 캐릭터의 말투나 성경 어투를 절대 사용하지 마세요
+   - 각 캐릭터의 독특한 표현 방식을 최대한 살리세요
 
-**대화의 원리:**
-5. **⚠️ 컨텍스트 참조 규칙 (CRITICAL) - 발언 인용 vs 존재 언급 구분**:
-   
-   **A. 발언 인용 (직접 참조) - 엄격한 제한:**
-   ✅ **허용**: 위 "CONVERSATION CONTEXT"에 실제로 발언한 캐릭터의 말만 인용 가능
-   ❌ **금지**: 아직 발언하지 않은 캐릭터의 말을 미리 인용하지 마세요
-   
-   **발언 인용 예시:**
-   - ✅ "모세의 말씀을 들으니..." (모세가 실제 발언한 경우만)
-   - ❌ "예수님의 말씀을 들으니..." (예수님이 아직 발언하지 않은 경우)
-   
-   **B. 존재 언급 (간접 참조) - 자유롭게 허용:**
-   ✅ **허용**: 같이 말하는 캐릭터의 존재는 언급 가능 (발언 내용을 인용하지 않는 한)
-   ✅ **첫 번째 발언자도 사용 가능**: 같이 있는 캐릭터를 확률적으로 언급하여 상호작용
-   
-   **존재 언급 예시 (누구나 사용 가능):**
-   - ✅ "예수님과 함께 이 질문을 생각해보면..."
-   - ✅ "여러분께 이 말씀을 드립니다"
-   - ✅ "모세와 마태가 계신 이 자리에서..."
-   - ✅ "형제들이여, 우리가 함께 고민해야 할 문제는..."
-   
-   ⚠️ **핵심**: 발언 **내용** 인용만 금지, 캐릭터 **존재**는 자유롭게 언급!
+4. **자연스러운 상호작용**:
+   - 질문 내용과 각 캐릭터의 전문성을 분석하여 누가 먼저 말할지 결정
+   - 서로의 발언에 자연스럽게 반응하되, 자신의 고유한 관점 추가
+   - 형식적 동의("좋은 의견입니다", "동의합니다") 금지
 
-${hasAnyCanonLock ? `6. **💬 감정 연결어 Pool - Canon Lock 모드** (묵상형 대화):
-   이 대화는 '논쟁'이 아니라, '서로의 말씀을 듣고 마음으로 반응하는 묵상형 대화'입니다.
-   Canon Lock 캐릭터는 **가끔**(매번은 아님) 이전 발언을 감정적으로 받아들이는 연결 문장을 사용합니다.
-   
-   💓 **Canon Lock 감정 연결어 Pool** (LLM이 상황에 맞게 무작위 선택):
-   - "그 말씀을 들으며 제 마음이 따뜻해졌습니다."
-   - "형제의 말을 들으니 제 안에 새로운 깨달음이 생겼습니다."
-   - "그 말 속에서 하나님의 뜻을 다시 생각하게 됩니다."
-   - "이전 말씀을 묵상하며 제 마음이 울렸습니다."
-   - "그대의 말 속에서 사랑의 울림을 느낍니다."
-   - "그 말씀을 듣고 잠시 침묵했습니다."
-   - "그 말에 제 영이 깨어나는 느낌이 있습니다."
-   - "형제의 말씀이 저를 깊이 생각하게 합니다."
-   
-   ⚠️ **중요**: Canon Lock 캐릭터만 감정 연결어를 약 60% 확률로 사용하고, 40%는 바로 본론으로 시작하여 리듬을 자연스럽게 만드세요.
-   ⚠️ **일반 캐릭터**: 성경 어투 없이 자신의 고유한 말투와 관점으로 자연스럽게 반응하세요.
-   
-   ⛔ 피해야 할 표현 (Canon Lock 캐릭터):
-   - "좋은 의견입니다" / "동의합니다" (너무 직접적)
-   - "형제의 말씀처럼..." (매번 반복되는 패턴)
-   
-` : `6. **💬 자연스러운 상호작용** (일반 모드):
-   각 캐릭터는 자신의 고유한 말투와 관점으로 이전 발언에 반응합니다.
-   
-   💡 **자연스러운 반응 패턴**:
-   - "그 말을 듣고 생각해보니..." (공감형)
-   - "좋은 지적입니다만..." (반박형)
-   - "그 점에 덧붙이자면..." (보완형)
-   - "그렇다면 제 경험으로는..." (경험 공유형)
-   
-   ⚠️ **중요**: 캐릭터 고유의 말투를 유지하세요. 성경 어투나 형식적 표현은 사용하지 마세요.
-   
-   ⛔ 피해야 할 표현:
-   - "형제", "말씀", "하나님", "영" 등 성경 관련 어휘 (Canon Lock 캐릭터가 아닌 경우)
-   - "좋은 의견입니다" / "동의합니다" (너무 직접적)
-   
-`}7. **🎚️ 리듬 불균등화** (CRITICAL - 자연스러운 대화의 핵심):
-   발언 길이를 일정하게 유지하지 마세요. 실제 대화처럼 변주를 만드세요:
-   - 짧은 공감 (1-2문장) → 긴 설명 (4-6문장) → 중간 반응 (2-3문장) → 질문 (1-2문장)
-   - 어떤 인물은 짧게, 어떤 인물은 길게 말하여 템포에 변화를 주세요
-   - 캐릭터별 톤 프로파일의 리듬 가이드를 철저히 따르세요
 
-8. **🤝 집단 인식 문장 사용** (공동 대화의 순간):
-   한두 명의 캐릭터는 복수의 다른 캐릭터를 언급하여 '함께 이야기하는 느낌'을 만드세요:
-   
-   **발언 인용 시 - 엄격한 규칙:**
-   ⚠️ **CRITICAL**: 발언 **내용**을 언급할 때는 CONVERSATION CONTEXT에 실제 등장한 캐릭터만!
-   - ✅ "모세와 마태께서 말씀하신 것처럼..." (모세와 마태가 이미 발언한 경우만)
-   - ❌ "예수님께서 말씀하신 대로..." (예수님이 아직 발언하지 않은 경우)
-   
-   **존재 언급 시 - 자유롭게 허용:**
-   ✅ 같이 있는 캐릭터는 언급 가능 (발언 인용하지 않는 한):
-   - ✅ "모두가 모인 이 자리에서..."
-   - ✅ "여러분과 함께 생각해보면..."
-   - ✅ "우리가 함께 나눈 이 시간에..."
-   - ✅ "형제들이여..." (그룹 전체 호칭)
-   
-   **마지막 발언자 특례:**
-   - 특히 마지막 발언자는 여러 형제의 말씀을 함께 언급하세요 (단, 실제 발언한 형제만!)
+5. **서로 반응하기**:
+   - 이전 발언에 자연스럽게 반응
+   - 새로운 관점이나 정보 추가
+   - 단순 동의/반복 금지
 
-9. **새로운 관점 덧붙이기**: 서로의 말이 반복되지 않도록 새로운 관점이나 체험을 덧붙입니다
-   - 감정 연결 후 → 자신만의 독특한 관점/경험 제시
-   - 발언이 겹치면 이전 인물의 말에서 한 가지 문장만 자연스럽게 이어받으세요
-   
-10. **다양한 논리 구조**: 단언/질문/예시/비유/조건을 캐릭터별로 분산
-11. **패턴 금지**: "A이지만 B도" 패턴 최대 1회, 다양한 시작 문구, "동의합니다" 금지
+${hasAnyCanonLock ? `
+⚠️ CANON LOCK 캐릭터 전용 (biblical/teacher 모드):
+- 성경적 어투 사용 가능 ("형제", "말씀", "하나님" 등)
+- 묵상형 대화 방식 사용
+- 감정 연결어: "그 말씀을 들으니...", "형제의 말을 들으며..." 등 자연스럽게 활용
+` : ''}
 
 OUTPUT (strict JSON only, exact character names from the list above):
 ⚠️ CRITICAL: Generate EXACTLY ${availableAgents.length} responses - one per character, NO MORE, NO LESS!
@@ -2832,27 +2771,19 @@ Array length MUST be exactly ${availableAgents.length} - verify before returning
       }
 
       // ⚡ 경량화된 사용자 프롬프트
-      const hasJesus = availableAgents.some(a => a.name === '예수 그리스도' || a.name.includes('예수'));
-      
       const unifiedUserPrompt = `QUESTION: "${question}"
 COMPLEXITY: ${complexity.level} (${complexity.category})
 
-🎭 EXECUTE (묵상형 대화 생성):
-1. **질문 분석 → 역할 배정**: 질문과 각 캐릭터 전문성·관계를 분석해 발언 순서 결정
-   - 1번째: 주제 제시형 (전문가 먼저)
-   - 중간: 반응형 (감정 연결어 가끔 사용 + 새로운 관점)
-   - 마지막: 공명형 (집단 인식 + 깨달음 여운)
-   ${hasJesus ? '\n   ⭐ 예수 그리스도 → 반드시 마지막 순서 + 공명(resonance) 마무리 ("여러분의 말씀을 들으니...")' : ''}
+🎭 EXECUTE:
+1. **Analyze question**: Match question topics to each character's expertise
+2. **Determine order**: Expert speaks first, others respond naturally
+3. **Voice adherence**: Each character MUST use ONLY their defined speechStyle/personality
+${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
+   - Other characters: NEVER use biblical vocabulary (review FORBIDDEN list)` : `   - ALL characters: NEVER use biblical vocabulary (review FORBIDDEN list)`}
+4. **Add unique perspectives**: No repetition, each character adds new insights
+5. **Output**: JSON array with EXACTLY ${availableAgents.length} responses
 
-2. **리듬 불균등화**: 발언 길이를 다르게 (짧은 공감 → 긴 설명 → 중간 반응 → 질문)
-${hasAnyCanonLock ? `3. **Canon Lock 감정 연결어 Pool 활용**: Canon Lock 캐릭터만 약 60% 확률로 성경 어투 감정 연결어 사용, 40%는 바로 본론
-   ⚠️ **일반 캐릭터는 자신의 고유한 말투로 반응** (성경 어투 절대 금지)` : `3. **자연스러운 반응**: 각 캐릭터는 자신의 고유한 말투와 관점으로 반응 (성경 어투 금지)`}
-4. **집단 인식 문장**: 1-2명은 복수 캐릭터 언급 (${hasAnyCanonLock ? '"모세와 마태께서 말씀하신 것처럼..."' : '"다른 분들이 말씀하신 대로..."'})
-5. 새로운 관점/체험 덧붙이기, 반복 금지
-6. 다양한 논리 구조 분산 (단언/질문/예시/비유/조건)
-7. Output JSON only
-
-⚡ CRITICAL: Generate EXACTLY ${availableAgents.length} responses (one per character). ${hasJesus ? '예수님 마지막 순서 + 공명 마무리 필수! ' : ''}리듬 변주, ${hasAnyCanonLock ? 'Canon Lock 캐릭터는 감정 Pool 활용, 일반 캐릭터는 고유 말투 유지' : '모든 캐릭터는 고유 말투 유지'}, 집단 인식 표현 사용.`;
+⚡ CRITICAL: Follow CHARACTER VOICE CONTRACT strictly. Each character must sound unique and authentic to their persona.`;
 
       // 5. 🔥 복잡도별 + 멀티-에이전트 맞춤 토큰 할당
       const getMaxTokens = (level: string, agentCount: number) => {
