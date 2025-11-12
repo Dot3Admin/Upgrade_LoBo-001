@@ -2308,9 +2308,11 @@ ${characterBriefs}
     // AI 설정 기본값 적용
     const finalProvider = provider || 'openai';
     const finalGptModel = gptModel || (finalProvider === 'gemini' ? 'gemini-2.0-flash' : 'gpt-4o-mini');
-    const finalGptTemperature = gptTemperature !== undefined ? gptTemperature : 1.0;
+    const finalGptTemperature = gptTemperature !== undefined 
+      ? gptTemperature 
+      : (finalProvider === 'gemini' ? undefined : 1.0);
     
-    console.log(`[🎯 Provider 설정] provider=${finalProvider}, model=${finalGptModel}, temp=${finalGptTemperature.toFixed(2)}`);
+    console.log(`[🎯 Provider 설정] provider=${finalProvider}, model=${finalGptModel}, temp=${finalGptTemperature !== undefined ? finalGptTemperature.toFixed(2) : 'default'}`);
 
     try {
       // 🧵 Thread 컨텍스트 가져오기
