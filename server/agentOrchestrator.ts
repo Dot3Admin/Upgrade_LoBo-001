@@ -1443,11 +1443,19 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       // 1. 🎬 시나리오 초기화 (scenarioStatusMap 시스템)
       const scenarioId = this.initializeScenario(groupChatId, availableAgents.length);
 
-      // 2. 🎯 기본 설정
+      // 2. 🎯 기본 설정 (provider/model 정보 포함)
       const groupChat = await storage.getGroupChatById(groupChatId);
       const languageLevel = groupChat?.languageLevel ?? null; // null = 미적용 (제약 없음)
+      const provider = groupChat?.provider || 'openai'; // 기본값: openai
       const gptModel = groupChat?.model || 'gpt-4o-mini';
       const gptTemperature = parseFloat(String(groupChat?.temperature || 1.0));
+      
+      // 🔍 Provider별 모델 설정
+      const finalModel = provider === 'gemini' 
+        ? (gptModel.startsWith('gemini-') ? gptModel : 'gemini-2.0-flash')
+        : (gptModel.startsWith('gpt-') ? gptModel : 'gpt-4o-mini');
+      
+      console.log(`[🔍 STORAGE DEBUG] getGroupChatById(${groupChatId}): provider=${provider}, model=${gptModel}`);
 
       // 3. 🔑 사용자별 에이전트 언어 설정 해결
       const agentLanguageMap = new Map<number, string>();
@@ -1830,6 +1838,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         // 기존 대화 생성
         const systemPrompt = await this.createFullScenarioPrompt(orderedAgents, languageLevel, agentLanguageMap, relationshipMatrix, relationshipTypeMap, groupChatId, userId, canonEnabledMap);
         console.log(`[🎭 대화 스트리밍] ${orderedAgents.length}명 전체 시나리오 생성 시작... (순서: ${orderedAgents.map(a => a.name).join(' → ')})`);
+        console.log(`[📡 API 호출] 풀 시나리오 스트리밍 시작 - provider=${provider}, model=${finalModel}`);
         allTurns = await this.streamFullScenario({
           systemPrompt,
           userPrompt: question,
@@ -1838,10 +1847,12 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
           userId,
           scenarioId,
           userTurnId,
-          gptModel,
+          gptModel: finalModel, // finalModel 사용
           gptTemperature,
           relationshipMatrix,
-          relationshipTypeMap
+          relationshipTypeMap,
+          provider,
+          finalModel
         });
       }
 
@@ -3706,7 +3717,9 @@ JSON 형태로 응답해주세요:
     gptModel,
     gptTemperature,
     relationshipMatrix,
-    relationshipTypeMap
+    relationshipTypeMap,
+    provider,
+    finalModel
   }: {
     systemPrompt: string;
     userPrompt: string;
@@ -3719,6 +3732,8 @@ JSON 형태로 응답해주세요:
     gptTemperature?: number;
     relationshipMatrix?: any[];
     relationshipTypeMap?: Map<number, string>;
+    provider?: string;
+    finalModel?: string;
   }): Promise<Array<{
     agentId: number;
     agentName: string;
@@ -3726,15 +3741,24 @@ JSON 형태로 응답해주세요:
     reactionType: 'supportive' | 'questioning' | 'complementary';
     order: number;
   }>> {
-    // 🔥 한번의 스트리밍 API 호출로 전체 대화 생성
-    const stream = await this.callWithRetry(
-      () => this.openai.chat.completions.create({
-        model: gptModel || "gpt-4o-mini",
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { 
-            role: 'user', 
-            content: `USER QUESTION: "${userPrompt}"
+    // 🔀 Provider별 분기
+    const finalProvider = provider || 'openai';
+    const model = finalModel || gptModel || (finalProvider === 'gemini' ? 'gemini-2.0-flash' : 'gpt-4o-mini');
+    const temperature = gptTemperature !== undefined ? gptTemperature : 1.0;
+    
+    console.log(`[🔀 Provider 분기] finalProvider="${finalProvider}" (type: ${typeof finalProvider})`);
+    
+    // 🌊 스트리밍 응답 수집 + 첫 캐릭터 조기 출력
+    let buffer = '';
+    let firstTurnDisplayed = false;
+    const startStreamTime = Date.now();
+    let firstChunkReceived = false;
+    
+    // 첫 번째 캐릭터 응답 저장용
+    let firstCharacterResponse: any = null;
+    
+    // 🎯 공통 사용자 프롬프트
+    const userContent = `USER QUESTION: "${userPrompt}"
 
 🎯 **실행 지시:**
 질문에 적합한 캐릭터가 주도하여 자연스러운 대화를 생성하세요.
@@ -3746,30 +3770,33 @@ JSON 배열 형식으로 대화 생성:
   {"character":"Name3","text":"자연스러운 응답..."}
 ]
 - 첫 번째 캐릭터 응답을 완전히 작성한 후 계속 진행
-- 자연스러운 길이로 답변 (강제 제한 없음)` 
-          }
-        ],
-        max_tokens: 800, // 전체 시나리오 길이
-        temperature: gptTemperature !== undefined ? gptTemperature : 1.0, // 원래 설정 복구
-        stream: true // 🔥 실제 스트리밍 활성화!
-      }),
-      "풀 시나리오 스트리밍",
-      3,
-      true // isStreaming
-    );
+- 자연스러운 길이로 답변 (강제 제한 없음)`;
 
-    // 🌊 스트리밍 응답 수집 + 첫 캐릭터 조기 출력
-    let buffer = '';
-    let firstTurnDisplayed = false;
-    const startStreamTime = Date.now();
-    let firstChunkReceived = false;
-    
-    // 첫 번째 캐릭터 응답 저장용
-    let firstCharacterResponse: any = null;
-    
-    for await (const chunk of stream) {
-      const delta = chunk.choices[0]?.delta?.content || '';
-      buffer += delta;
+    // 🔥 Provider별 스트리밍 API 호출
+    if (finalProvider === 'gemini') {
+      // ✅ Gemini 분기
+      console.log(`[✅ Gemini 분기] Gemini API 호출 시작 - model=${model}, maxTokens=800`);
+      
+      const { generateGeminiChatResponseStream } = await import('./gemini');
+      const { GeminiChatMessage } = await import('./gemini');
+      
+      const geminiMessages: any[] = [
+        { role: 'user', parts: userContent }
+      ];
+      
+      const geminiStream = generateGeminiChatResponseStream(
+        systemPrompt,
+        geminiMessages,
+        {
+          model,
+          temperature,
+          maxOutputTokens: 800
+        }
+      );
+      
+      // Gemini 스트리밍 처리
+      for await (const chunk of geminiStream) {
+        buffer += chunk;
 
       // 🔥 첫 토큰 수신 시간 측정
       if (!firstChunkReceived && delta) {
