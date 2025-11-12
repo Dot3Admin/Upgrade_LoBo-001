@@ -126,10 +126,11 @@ async function _generateGeminiChatResponseInternal(
 ): Promise<GeminiChatResponse> {
   const {
     model = "gemini-2.0-flash",
-    // 🌡️ 캐릭터 응답을 위한 최적화된 temperature 설정
-    temperature = 0.7,  // 자연스러운 대화와 일관성 균형
+    // 🌡️ 사실 기반 응답을 위한 낮은 temperature 설정
+    // 학습된 구체적 정보 인용을 우선시 (창의적 재구성 억제)
+    temperature = 0.35,  // 사실 회상 최적화 (0.3~0.4 범위)
     maxOutputTokens = 4096,
-    topP = 0.9,         // 다양성과 일관성 균형
+    topP = 0.6,          // 결정론적 출력 편향 (인용문 우선)
     topK = 40,
   } = options;
 
@@ -277,10 +278,11 @@ export async function* generateGeminiChatResponseStream(
 ): AsyncGenerator<string, void, unknown> {
   const {
     model = "gemini-2.0-flash",
-    // 🌡️ 캐릭터 응답을 위한 최적화된 temperature 설정
-    temperature = 0.7,  // 자연스러운 대화와 일관성 균형
+    // 🌡️ 사실 기반 응답을 위한 낮은 temperature 설정
+    // 학습된 구체적 정보 인용을 우선시 (창의적 재구성 억제)
+    temperature = 0.35,  // 사실 회상 최적화 (0.3~0.4 범위)
     maxOutputTokens = 4096,
-    topP = 0.9,         // 다양성과 일관성 균형
+    topP = 0.6,          // 결정론적 출력 편향 (인용문 우선)
     topK = 40,
   } = options;
 
