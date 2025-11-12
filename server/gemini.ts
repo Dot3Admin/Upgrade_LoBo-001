@@ -177,6 +177,7 @@ async function _generateGeminiChatResponseInternal(
   console.log(`[🤖 GEMINI RESPONSE] Original Length: ${responseText.length} chars`);
   
   // 🧹 tool_code, thought 블록 제거 (Gemini가 Google Search를 텍스트로 노출할 때)
+  const originalText = responseText;
   const originalLength = responseText.length;
   responseText = responseText
     .replace(/^tool_code\s*/m, '')  // tool_code 헤더 제거
@@ -187,8 +188,9 @@ async function _generateGeminiChatResponseInternal(
     .replace(/^\d+\.\s+\*\*[^*]+\*\*:.*$/gm, '')  // 계획 항목 제거 (중복 체크)
     .trim();
   
-  if (originalLength !== responseText.length) {
-    console.log(`[🧹 CLEANED] Removed tool invocation artifacts: ${originalLength} → ${responseText.length} chars`);
+  const removedCharsCount = originalLength - responseText.length;
+  if (removedCharsCount > 0) {
+    console.log(`[🧹 CLEANED] Removed tool invocation artifacts: ${originalLength} → ${responseText.length} chars (${removedCharsCount} chars removed)`);
   }
   
   if (responseText.length === 0) {
@@ -218,7 +220,7 @@ async function _generateGeminiChatResponseInternal(
         })) || [];
       
       // 텍스트 세그먼트 → 출처 매핑 추출
-      const supports = groundingMetadata.groundingSupports
+      let supports = groundingMetadata.groundingSupports
         ?.map((support: any) => ({
           startIndex: support.segment?.startIndex || 0,
           endIndex: support.segment?.endIndex || 0,
@@ -227,10 +229,28 @@ async function _generateGeminiChatResponseInternal(
         }))
         .filter((s: any) => s.text && s.chunkIndices.length > 0) || [];
       
+      // 🔄 supports offset 재조정 (tool_code/thought 제거로 텍스트가 짧아진 경우)
+      if (removedCharsCount > 0 && supports.length > 0) {
+        const adjustedSupports = supports.map((support: any) => ({
+          ...support,
+          startIndex: Math.max(0, support.startIndex - removedCharsCount),
+          endIndex: Math.max(0, support.endIndex - removedCharsCount)
+        })).filter((s: any) => s.endIndex <= responseText.length); // 텍스트 범위를 벗어난 supports 제거
+        
+        const removed = supports.length - adjustedSupports.length;
+        if (removed > 0) {
+          console.log(`[🔄 OFFSET ADJUSTED] ${supports.length} → ${adjustedSupports.length} supports (removed ${removed} out-of-range)`);
+        } else {
+          console.log(`[🔄 OFFSET ADJUSTED] All ${supports.length} supports shifted by -${removedCharsCount} chars`);
+        }
+        
+        supports = adjustedSupports;
+      }
+      
       if (chunks.length > 0) {
         sourcesData = { chunks, supports };
         console.log(`[📰 SOURCES EXTRACTED] ${chunks.length} chunks, ${supports.length} segments`);
-        console.log(`[📰 SUPPORTS DETAIL]`, JSON.stringify(supports.map(s => ({
+        console.log(`[📰 SUPPORTS DETAIL]`, JSON.stringify(supports.map((s: any) => ({
           range: `${s.startIndex}-${s.endIndex}`,
           text: s.text.substring(0, 50) + (s.text.length > 50 ? '...' : ''),
           chunks: s.chunkIndices
