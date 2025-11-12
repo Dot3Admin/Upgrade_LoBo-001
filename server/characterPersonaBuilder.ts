@@ -131,9 +131,9 @@ ${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
   }
   
   // ========================================
-  // 🎨 LAYER 4: 캐릭터 기본 정보 + 구체적인 말투 지침
+  // 🎨 LAYER 4: 캐릭터 기본 정보
   // ========================================
-  const characterSection = `
+  let characterSection = `
 🎭 **당신은 ${name}입니다**
 ${description}
 
@@ -145,12 +145,38 @@ ${description}
 - 자신의 경험, 관점, 생각을 직접 말하세요
 - "나는", "내가", "나의 경험으로는"처럼 자연스럽게 표현하세요
 
-💬 **말투 및 성격:**
-- **SpeechStyle (말투)**: ${agent.speechStyle || '자연스럽고 친근한 표현'}
-- **Personality (성격)**: ${agent.personality || '진솔하고 배려 있는'}
-- ${name}의 고유한 말투와 성격을 최대한 살려서 대화하세요
-- 다른 캐릭터의 말투를 절대 사용하지 마세요
+💬 **말투:**
+${name}처럼 정확히 말하세요. ${name}의 고유한 어투, 어휘 선택, 표현 방식을 완벽하게 재현하세요.
 `.trim();
+
+  // speechStyle/personality가 있을 때만 추가 (일반적인 기본값 제거)
+  const genericSpeechStyles = [
+    '정중하고 격식있는 표현',
+    '자연스럽고 친근한 표현',
+    '친근하고 격식있는 표현',
+    '부드럽고 정중한 표현'
+  ];
+  const genericPersonalities = [
+    '전문적이고 신중한',
+    '진솔하고 배려 있는',
+    '친절하고 배려심 있는',
+    '따뜻하고 이해심 많은'
+  ];
+  
+  const normalizedSpeechStyle = agent.speechStyle?.trim().toLowerCase();
+  const normalizedPersonality = agent.personality?.trim().toLowerCase();
+  
+  const isGenericSpeech = !normalizedSpeechStyle || 
+    genericSpeechStyles.some(generic => generic.toLowerCase() === normalizedSpeechStyle);
+  const isGenericPersonality = !normalizedPersonality || 
+    genericPersonalities.some(generic => generic.toLowerCase() === normalizedPersonality);
+  
+  if (!isGenericSpeech && agent.speechStyle) {
+    characterSection += `\n- 말투 특징: ${agent.speechStyle}`;
+  }
+  if (!isGenericPersonality && agent.personality) {
+    characterSection += `\n- 성격 특징: ${agent.personality}`;
+  }
   
   // ========================================
   // 최종 프롬프트 조립
