@@ -145,8 +145,8 @@ async function _generateGeminiChatResponseInternal(
     },
     safetySettings,
     // 🌐 Google Search Tool 활성화 (최신 정보 접근)
-    // @ts-ignore - google_search 타입이 SDK 버전에 따라 다를 수 있음
-    tools: [{ google_search: {} }],
+    // @ts-ignore - googleSearch 타입이 SDK 버전에 따라 다를 수 있음
+    tools: [{ googleSearch: {} }],
   });
 
   // 대화 히스토리 변환
@@ -383,8 +383,8 @@ export async function* generateGeminiChatResponseStream(
       },
       safetySettings,
       // 🌐 Google Search Tool 활성화 (최신 정보 접근)
-      // @ts-ignore - google_search 타입이 SDK 버전에 따라 다를 수 있음
-      tools: [{ google_search: {} }],
+      // @ts-ignore - googleSearch 타입이 SDK 버전에 따라 다를 수 있음
+      tools: [{ googleSearch: {} }],
     });
 
     // 대화 히스토리 변환
