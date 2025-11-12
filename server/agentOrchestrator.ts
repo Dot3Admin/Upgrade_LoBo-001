@@ -504,10 +504,10 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       const groupChat = await storage.getGroupChatById(groupChatId);
       const provider = (groupChat as any)?.provider || 'openai';
       const model = groupChat?.model || 'gpt-4o-mini';
-      const temperature = (groupChat as any)?.temperature || 1.0;
+      const temperature = parseFloat((groupChat as any)?.temperature) || 1.0;
       const languageLevel = groupChat?.languageLevel ?? null;
       
-      console.log(`[🎯 직접 멘션 설정] provider=${provider}, model=${model}, temp=${temperature}`);
+      console.log(`[🎯 직접 멘션 설정] provider=${provider}, model=${model}, temp=${temperature.toFixed(2)}`);
       
       // 관계 매트릭스 가져오기
       let relationshipMatrix: any[] = [];
