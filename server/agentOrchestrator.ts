@@ -3072,7 +3072,7 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
             ...(finalParseResults.results || [])
           ],
           progressivePersisted: true  // 🎯 점진적 파싱으로 DB 저장 완료
-        };
+        } as any;
       } else {
         // 모두 점진적으로 파싱됨
         console.log(`[✅ 점진적 파싱 완료] ${availableAgents.length}개 에이전트 모두 처리됨`);
@@ -3080,12 +3080,12 @@ COMPLEXITY: ${complexity.level} (${complexity.category})
           success: true,
           results: allParsedResults,
           progressivePersisted: true  // 🎯 점진적 파싱으로 DB 저장 완료
-        };
+        } as any;
       }
       
       if (parsedResults.success && parsedResults.results) {
         // 🔍 사후 완전성 검증: 모든 선택된 에이전트가 응답했는지 확인
-        const respondedAgentIds = new Set(parsedResults.results.map(r => r.agentId));
+        const respondedAgentIds = new Set(parsedResults.results.map((r: any) => r.agentId));
         const missingAgents = availableAgents.filter(agent => !respondedAgentIds.has(agent.id));
         
         if (missingAgents.length > 0) {

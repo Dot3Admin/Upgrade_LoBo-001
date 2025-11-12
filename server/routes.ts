@@ -4735,6 +4735,25 @@ export async function setupDocumentFix(app: Express) {
                 userLanguage // 🌍 해결된 사용자 언어 전달
               );
 
+              // 🎯 점진적 파싱 완료 확인: 이미 DB에 저장된 경우 Phase 1/2 스킵
+              if (directResponse.progressivePersisted) {
+                console.log(`[✅ 점진적 파싱 완료] ${directResponse.responses.length}개 응답이 이미 저장됨 - Phase 1/2 스킵`);
+                
+                // 🏁 멘션 완료 통보만 전송 (typing_end)
+                await broadcastGroupChatStatus(groupChatId, 'typing_end');
+                
+                // 🎯 멘션 완료 응답 반환
+                return res.status(200).json({
+                  userMessage,
+                  chatbotResponse: {
+                    agentIds: mentionedAgents.map(a => a.id),
+                    agentNames: mentionedAgents.map(a => a.name),
+                    message: directResponse.responses.map(r => r.content).join('\n\n')
+                  },
+                  progressivePersisted: true
+                });
+              }
+
               // 🚨 이전 방식 복원: 멘션 응답도 첫 답변 즉시, 나머지는 백그라운드
               
               // ⚡ PHASE 1: 첫 번째 멘션 응답 즉시 저장
