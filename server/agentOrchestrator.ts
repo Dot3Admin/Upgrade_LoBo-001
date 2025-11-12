@@ -547,7 +547,12 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         // Canon Lock 설정 조회
         try {
           const canonSettings = await storage.getAgentCanon(agent.id);
-          canonEnabledMap.set(agent.id, !!canonSettings && canonSettings.strictMode !== 'disabled');
+          const strictMode = canonSettings?.strictMode || null;
+          
+          // 🎯 Canonical modes: biblical/teacher만 Canon Lock으로 인정
+          const canonicalModes = ['biblical', 'teacher'];
+          const isCanonEnabled = !!strictMode && canonicalModes.includes(strictMode);
+          canonEnabledMap.set(agent.id, isCanonEnabled);
         } catch (error) {
           canonEnabledMap.set(agent.id, false);
         }
@@ -699,7 +704,11 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       let canonEnabled = false;
       try {
         const canonSettings = await storage.getAgentCanon(agent.id);
-        canonEnabled = !!canonSettings && canonSettings.strictMode !== 'disabled';
+        const strictMode = canonSettings?.strictMode || null;
+        
+        // 🎯 Canonical modes: biblical/teacher만 Canon Lock으로 인정
+        const canonicalModes = ['biblical', 'teacher'];
+        canonEnabled = !!strictMode && canonicalModes.includes(strictMode);
       } catch (error) {
         // Canon Lock 설정 없으면 false
       }
@@ -1508,7 +1517,11 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       try {
         for (const agent of availableAgents) {
           const canonSettings = await storage.getAgentCanon(agent.id);
-          if (canonSettings?.strictMode) {
+          const strictMode = canonSettings?.strictMode || null;
+          
+          // 🎯 Canonical modes: biblical/teacher만 Canon Lock으로 인정
+          const canonicalModes = ['biblical', 'teacher'];
+          if (strictMode && canonicalModes.includes(strictMode)) {
             canonEnabledMap.set(agent.id, true);
           }
         }
