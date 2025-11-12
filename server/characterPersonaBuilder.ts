@@ -461,21 +461,8 @@ ${varietySection}${humorSection}${humorPrinciplesSection}${guidelinesSection}${p
     const dbPattern = await storage.getCharacterSpeakingPattern(agent.id);
     
     if (dbPattern) {
-      // 🆕 tone_examples 대신 이모티콘 지침 적용 (Gemini가 지문 생성하지 않도록)
-      if (!agent.toneProfileId) {
-        toneExamplesSection = `
-🎭 **감정 표현 규칙:**
-- 감정이나 강조를 표현할 때는 **지문 대신 이모티콘**을 사용하세요
-- 예: (단호하게) ❌ → 💪 ✅
-- 예: (자신감) ❌ → 😎 ✅
-- 예: (미소 지으며) ❌ → 😊 ✅
-- 이모티콘을 자연스럽게 문장에 배치하되, 남용하지 마세요
-
-⚠️ **중요:** 절대 괄호로 감싼 지문(예: "(단호하게)", "(강조)")을 사용하지 마세요.
----
-`.trim();
-        console.log(`[🎭 페르소나] ${name}: 이모티콘 지침 적용 (지문 방지)`);
-      }
+      // 🆕 tone_examples 제거 - removeRhythmTags로 후처리하므로 불필요
+      // Gemini가 자연스럽게 캐릭터 말투를 생성하도록 허용
       
       // 🏗️ 문장 구조 규칙 (항상 로드)
       if (dbPattern.structuralPatterns) {
