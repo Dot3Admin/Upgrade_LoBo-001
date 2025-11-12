@@ -613,6 +613,7 @@ export const groupChatMessages = pgTable("group_chat_messages", {
   replyOrder: integer("reply_order"), // 여러 챗봇이 순서대로 답할 때의 순서
   userTurnId: varchar("user_turn_id"), // 사용자 질문 턴 ID (중복 방지용)
   isContinuation: boolean("is_continuation").default(false), // 연속 메시지 여부 (긴 메시지 분할 시)
+  splitType: varchar("split_type", { length: 20 }).default("paragraph"), // 분할 타입: 'paragraph' (단락), 'length' (길이), 'topic' (주제)
   sources: jsonb("sources"), // Google Search 출처 [{title: string, url: string}]
   createdAt: timestamp("created_at").defaultNow(),
 });
