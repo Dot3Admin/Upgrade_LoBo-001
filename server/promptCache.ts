@@ -58,9 +58,12 @@ export async function preloadGroupChatPrompts(
         let customRule: string | null = null;
         try {
           const canonSettings = await storage.getAgentCanon(agent.id);
-          canonEnabled = !!canonSettings?.strictMode;
           strictMode = canonSettings?.strictMode || null;
           customRule = canonSettings?.customRule || null;
+          
+          // 🎯 Canonical modes: biblical/teacher만 Canon Lock으로 인정
+          const canonicalModes = ['biblical', 'teacher'];
+          canonEnabled = !!strictMode && canonicalModes.includes(strictMode);
         } catch (error) {
           // Canon Lock 설정이 없으면 기본값 false 사용
         }
@@ -146,9 +149,12 @@ export async function regeneratePrompt(
     let customRule: string | null = null;
     try {
       const canonSettings = await storage.getAgentCanon(agentId);
-      canonEnabled = !!canonSettings?.strictMode;
       strictMode = canonSettings?.strictMode || null;
       customRule = canonSettings?.customRule || null;
+      
+      // 🎯 Canonical modes: biblical/teacher만 Canon Lock으로 인정
+      const canonicalModes = ['biblical', 'teacher'];
+      canonEnabled = !!strictMode && canonicalModes.includes(strictMode);
     } catch (error) {
       // Canon Lock 설정이 없으면 기본값 false 사용
     }

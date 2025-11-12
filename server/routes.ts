@@ -4752,8 +4752,11 @@ export async function setupDocumentFix(app: Express) {
                 let firstStrictMode: string | null = null;
                 try {
                   const canonSettings = await storage.getAgentCanon(firstResponse.agentId);
-                  firstCanonEnabled = canonSettings?.strictMode != null; // strictMode가 설정되어 있으면 활성화
                   firstStrictMode = canonSettings?.strictMode || null;
+                  
+                  // 🎯 Canonical modes: biblical/teacher만 Canon Lock으로 인정
+                  const canonicalModes = ['biblical', 'teacher'];
+                  firstCanonEnabled = !!firstStrictMode && canonicalModes.includes(firstStrictMode);
                 } catch (error) {
                   // Strict Mode 설정이 없으면 기본값 false 사용
                 }
@@ -4890,8 +4893,11 @@ export async function setupDocumentFix(app: Express) {
                       let bgStrictMode: string | null = null;
                       try {
                         const bgCanonSettings = await storage.getAgentCanon(response.agentId);
-                        bgCanonEnabled = bgCanonSettings?.strictMode != null; // strictMode가 설정되어 있으면 활성화
                         bgStrictMode = bgCanonSettings?.strictMode || null;
+                        
+                        // 🎯 Canonical modes: biblical/teacher만 Canon Lock으로 인정
+                        const canonicalModes = ['biblical', 'teacher'];
+                        bgCanonEnabled = !!bgStrictMode && canonicalModes.includes(bgStrictMode);
                       } catch (error) {
                         // Strict Mode 설정이 없으면 기본값 false 사용
                       }
