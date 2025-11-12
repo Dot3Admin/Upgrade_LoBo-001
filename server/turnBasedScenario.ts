@@ -31,6 +31,7 @@ export interface TurnContext {
   relationshipToUser?: string;       // 사용자와의 관계 타입
   languageLevel?: number | null;     // 언어 레벨
   canonEnabled?: boolean;            // Canon Lock 활성화 여부
+  strictMode?: string | null;        // Canon Lock strictMode (biblical, teacher, custom 등)
 }
 
 export interface TurnResponse {
@@ -228,7 +229,8 @@ export function createTurnPrompt(
     relationshipMatrix,
     relationshipToUser,
     languageLevel,
-    canonEnabled
+    canonEnabled,
+    strictMode
   } = context;
 
   // 언어 레벨 제약사항
@@ -269,8 +271,8 @@ export function createTurnPrompt(
   // 반응 가이드라인 생성 (helper 함수 사용)
   const reactionGuideline = buildReactionGuideline(reactionCategory, selectedReaction, emotionalTone);
 
-  // Canon Lock 모드 특별 지침 (context.canonEnabled 사용)
-  const canonLockGuideline = canonEnabled ? getCanonLockGuideline() : '';
+  // Canon Lock 모드 특별 지침 (strictMode에 따라 다른 지침 적용)
+  const canonLockGuideline = canonEnabled ? getCanonLockGuideline(strictMode) : '';
 
   // 시스템 프롬프트
   const systemPrompt = `${languageConstraint}
@@ -340,13 +342,17 @@ export async function generateTurnResponse(
 ): Promise<TurnResponse> {
   // 🔒 Canon Lock 설정 조회 (relationship과 독립적)
   let canonEnabled = false;
+  let strictMode: string | null = null;
   try {
     const canonSettings = await storage.getAgentCanon(context.currentAgent.id);
-    // strictMode가 알려진 도메인 값일 때만 활성화 (malformed data 방지)
-    const validDomains = ['biblical', 'teacher', 'customer_service', 'custom'];
-    canonEnabled = canonSettings?.strictMode != null && 
-                   validDomains.includes(canonSettings.strictMode);
-    console.log(`[🔒 턴 기반 Canon Lock] ${context.currentAgentName}: ${canonEnabled ? '활성화' : '비활성화'} (strictMode: ${canonSettings?.strictMode || 'null'})`);
+    strictMode = canonSettings?.strictMode || null;
+    
+    // 🎯 Canonical modes: biblical/teacher만 Canon Lock으로 인정
+    // custom/balanced는 agent_canon.custom_rule을 별도로 사용
+    const canonicalModes = ['biblical', 'teacher'];
+    canonEnabled = !!strictMode && canonicalModes.includes(strictMode);
+    
+    console.log(`[🔒 턴 기반 Canon Lock] ${context.currentAgentName}: ${canonEnabled ? '활성화' : '비활성화'} (strictMode: ${strictMode || 'null'})`);
   } catch (error) {
     console.warn(`[🔒 턴 기반 Canon Lock] ${context.currentAgentName}: 설정 조회 실패, 기본값(false) 사용`);
   }
@@ -358,8 +364,8 @@ export async function generateTurnResponse(
     context.topicContext
   );
   
-  // canonEnabled를 context에 추가
-  const contextWithCanon = { ...context, canonEnabled };
+  // canonEnabled와 strictMode를 context에 추가
+  const contextWithCanon = { ...context, canonEnabled, strictMode };
   
   // 2단계: 선택된 반응에 맞는 프롬프트 생성
   const { system, user } = createTurnPrompt(contextWithCanon, reaction, category, emotionalTone);
