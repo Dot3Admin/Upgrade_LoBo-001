@@ -263,9 +263,30 @@ const normalizeMessages = (raw: Msg[]): Msg[] => {
   return uniqueMessages;
 };
 
+// 📝 splitType 기반 에이전트 이름 표시 여부 결정
+function shouldShowAgentName(
+  currentMsg: GroupChatMessage,
+  previousMsg: GroupChatMessage | undefined,
+  isMyMessage: (msg: GroupChatMessage) => boolean,
+  isAgentMessage: (msg: GroupChatMessage) => boolean
+): boolean {
+  // 사용자 메시지는 항상 이름 표시
+  if (!isAgentMessage(currentMsg)) return true;
+  
+  // splitType='length'이고 이전 메시지가 같은 에이전트일 때만 이름 숨김
+  if (currentMsg.splitType === 'length' && 
+      previousMsg?.agentId === currentMsg.agentId) {
+    return false;
+  }
+  
+  // 그 외 모든 경우 (paragraph/topic/undefined legacy, 또는 다른 에이전트의 length) 이름 표시
+  return true;
+}
+
 // ⚡ 성능 최적화: 메시지 컴포넌트 메모이제이션 (타이핑 시 리렌더링 방지)
 interface ChatMessageProps {
   msg: GroupChatMessage;
+  prevMsg?: GroupChatMessage; // 이전 메시지 (splitType 기반 이름 표시 판단용)
   groupChatId: string;
   currentUserId: string | undefined;
   findAgentNameById: (id: number) => string | null;
@@ -280,7 +301,7 @@ interface ChatMessageProps {
   onToggleMessage?: (id: number) => void;
 }
 
-const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, findAgentNameById, formatMessageTime, formatTimestamp, isAgentMessage, isMyMessage, getBubbleColorForUser, isEditMode, isAdmin, selectedMessages, onToggleMessage }) => {
+const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, currentUserId, findAgentNameById, formatMessageTime, formatTimestamp, isAgentMessage, isMyMessage, getBubbleColorForUser, isEditMode, isAdmin, selectedMessages, onToggleMessage }) => {
   const messageKey = makeMessageKey(msg);
   const isFromAgent = !!msg.agentId;
   const uniqueKey = isFromAgent ? messageKey : String(msg.id);
@@ -371,8 +392,8 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
       <div className={`flex gap-2 flex-1 ${isMyMessage(msg) ? 'flex-row-reverse' : 'flex-row'}`}>
       
       <div className={`flex flex-col ${isMyMessage(msg) ? 'items-end' : 'items-start'} flex-1`}>
-      {/* 발신자 이름 */}
-      {!isMyMessage(msg) && (
+      {/* 발신자 이름 (splitType 기반) */}
+      {!isMyMessage(msg) && shouldShowAgentName(msg, prevMsg, isMyMessage, isAgentMessage) ? (
         <div className={`${
           isContinuation 
             ? 'text-[10px] font-normal text-gray-400 dark:text-gray-500 px-3 mb-[2px]'
@@ -387,7 +408,9 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
                "알 수 없는 챗봇")
             : (msg.sender?.name || msg.sender?.username)}
         </div>
-      )}
+      ) : !isMyMessage(msg) && !shouldShowAgentName(msg, prevMsg, isMyMessage, isAgentMessage) ? (
+        <div className="h-[13px] mb-[6px]" aria-hidden data-testid="spacer-agent-name" />
+      ) : null}
       
       {/* 메시지 말풍선과 시간 */}
       <div className={`flex items-end ${isMyMessage(msg) ? 'gap-2.5' : 'gap-1'}`}>
@@ -3959,15 +3982,17 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         }}
       >
         {/* ⚡ 메모이제이션된 메시지 컴포넌트 사용 (타이핑 시 리렌더링 차단) */}
-        {uniqueMessages.map((msg) => {
+        {uniqueMessages.map((msg, index) => {
           const messageKey = makeMessageKey(msg);
           const isFromAgent = !!msg.agentId;
           const uniqueKey = isFromAgent ? messageKey : String(msg.id);
+          const prevMsg = index > 0 ? uniqueMessages[index - 1] : undefined;
           
           return (
             <ChatMessage
               key={uniqueKey}
               msg={msg}
+              prevMsg={prevMsg}
               groupChatId={groupChatId!}
               currentUserId={user?.id}
               findAgentNameById={findAgentNameById}
