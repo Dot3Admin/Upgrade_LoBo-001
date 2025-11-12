@@ -10,7 +10,7 @@ import { generateChatResponse, generateSmartFallbackResponse, checkKnowledgeBoun
 import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhancer';
 import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship, getLangCode, getLanguageName } from './languageDetector';
 import { broadcastGroupChatStatus } from './index';
-import { generateRelationshipMatrix, formatMatrixForPrompt, CharacterInfo, determineSpeakingOrder } from './relationshipMatrix';
+import { generateRelationshipMatrix, formatMatrixForPrompt, CharacterInfo, determineSpeakingOrder, generateFallbackMatrix } from './relationshipMatrix';
 import { fetchContext } from './assistantManager';
 import { getThinkingPattern, formatThinkingPatternPrompt } from './characterThinkingPatterns';
 import { buildRelationshipContext, buildToneIntensity, buildCharacterPersona, buildHonorificGuidelines } from './characterPersonaBuilder';
@@ -877,6 +877,20 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
           useCache: true,
           cacheOnly: true // 🔒 응답 시에는 재생성하지 않고 기존 매트릭스만 사용
         });
+        
+        // 🎯 관계 매트릭스가 없으면 기본 매트릭스 생성 및 저장
+        if (!relationshipMatrix || relationshipMatrix.length === 0) {
+          console.log(`[🎭 관계 매트릭스] 빈 매트릭스 감지 - 기본 매트릭스 생성 및 저장`);
+          relationshipMatrix = generateFallbackMatrix(characters);
+          
+          // DB에 저장
+          try {
+            await storage.saveRelationshipMatrix(groupChatId, relationshipMatrix);
+            console.log(`[🎭 관계 매트릭스] 기본 매트릭스 저장 완료 - ${relationshipMatrix.length}개 관계`);
+          } catch (saveError) {
+            console.error(`[🎭 관계 매트릭스] 저장 실패 (계속 진행):`, saveError);
+          }
+        }
         
         console.log(`[🎭 디버그] 관계 매트릭스 생성 완료, 관계 수: ${relationshipMatrix?.length || 0}`);
         

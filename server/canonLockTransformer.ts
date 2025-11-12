@@ -883,6 +883,12 @@ export function transformResponseForCanonLock(
     return removeRhythmTags(response);
   }
 
+  // 🎯 CRITICAL: custom strictMode는 응답 변환 완전 스킵 (캐릭터 페르소나 보존)
+  if (strictMode === 'custom') {
+    console.log(`[🔒 Canon Lock] Custom 모드: 응답 변환 스킵 (원본 페르소나 보존)`);
+    return removeRhythmTags(response);
+  }
+
   let transformed = response;
 
   // ⚠️ CRITICAL: 1인칭 변환은 biblical 모드에만 적용
