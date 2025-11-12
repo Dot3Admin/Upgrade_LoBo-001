@@ -4,28 +4,7 @@ import { useParams } from "wouter";
 import { queryClient } from "@/lib/queryClient";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { X } from "lucide-react";
-
-type GroupChatWithDetails = {
-  id: number;
-  title: string;
-  visibility: string;
-  embedCode: string;
-  allowedDomains: string[] | null;
-  members: any[];
-  agents: any[];
-};
-
-type GroupChatMessage = {
-  id: number;
-  groupChatId: number;
-  content: string;
-  senderId?: string;
-  senderName?: string;
-  agentId?: number;
-  createdAt: string;
-  sender?: any;
-  agent?: any;
-};
+import type { GroupChatMessage, GroupChatWithDetails } from "@/types/agent";
 
 export default function EmbedChat() {
   const { embedCode } = useParams<{ embedCode: string }>();
@@ -210,7 +189,7 @@ export default function EmbedChat() {
           const isBot = !!msg.agentId;
           const senderName = isBot 
             ? msg.agent?.name || '챗봇'
-            : msg.sender?.firstName || msg.senderName || '사용자';
+            : msg.sender?.name || msg.sender?.username || '사용자';
 
           return (
             <div

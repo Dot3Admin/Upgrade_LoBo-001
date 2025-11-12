@@ -166,6 +166,7 @@ export interface GroupChatMessage {
       chunkIndices: number[];
     }>;
   }; // Google Search 출처 (세그먼트별 매핑 포함)
+  splitType?: 'paragraph' | 'length' | 'topic'; // 메시지 분할 타입 (length일 때 이름 숨김)
   createdAt: string;
   sender?: {
     id: string;
@@ -174,6 +175,9 @@ export interface GroupChatMessage {
   };
   agent?: Agent;
 }
+
+// Helper type for splitType reuse
+export type SplitType = NonNullable<GroupChatMessage['splitType']>;
 
 export interface GroupChatWithDetails extends GroupChat {
   members: GroupChatMember[];
