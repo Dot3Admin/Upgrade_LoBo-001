@@ -214,6 +214,11 @@ async function _generateGeminiChatResponseInternal(
       if (chunks.length > 0) {
         sourcesData = { chunks, supports };
         console.log(`[📰 SOURCES EXTRACTED] ${chunks.length} chunks, ${supports.length} segments`);
+        console.log(`[📰 SUPPORTS DETAIL]`, JSON.stringify(supports.map(s => ({
+          range: `${s.startIndex}-${s.endIndex}`,
+          text: s.text.substring(0, 50) + (s.text.length > 50 ? '...' : ''),
+          chunks: s.chunkIndices
+        })), null, 2));
       }
     } else {
       console.log(`[⚠️ NO GOOGLE SEARCH] Model did not use Google Search for this query`);

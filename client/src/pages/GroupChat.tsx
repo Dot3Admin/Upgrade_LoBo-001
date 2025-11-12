@@ -474,13 +474,26 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
               });
 
               // Step 2: Render merged supports with word boundary expansion
-              mergedSupports.forEach((support) => {
+              mergedSupports.forEach((support, idx) => {
                 // Expand to word boundary
-                const { start: expandedStart, end: expandedEnd } = expandToWordBoundary(
+                let { start: expandedStart, end: expandedEnd } = expandToWordBoundary(
                   content, 
                   support.startIndex, 
                   support.endIndex
                 );
+                
+                // 🛡️ CRITICAL FIX: Prevent expansion from rewinding past lastIndex
+                // This prevents duplicate text like "있습니다있습니다"
+                if (expandedStart < lastIndex) {
+                  console.log(`[⚠️ CLAMP] Support #${idx}: ${expandedStart} → ${lastIndex} (prevented rewind)`);
+                  expandedStart = lastIndex;
+                }
+                
+                // Skip if segment is empty after clamping
+                if (expandedStart >= expandedEnd) {
+                  console.log(`[⚠️ SKIP] Support #${idx}: Empty after clamp (${expandedStart} >= ${expandedEnd})`);
+                  return;
+                }
                 
                 // Add text before this segment
                 if (expandedStart > lastIndex) {
