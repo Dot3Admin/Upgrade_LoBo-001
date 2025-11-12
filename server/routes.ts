@@ -1728,6 +1728,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Delete a single message (admin only)
+  app.get('/api/messages/:messageId/search-sources', isAuthenticated, async (req: any, res) => {
+    try {
+      const messageId = parseInt(req.params.messageId);
+      const userId = req.user?.id;
+      const groupChatId = parseInt(req.query.groupChatId as string);
+
+      if (isNaN(messageId)) {
+        return res.status(400).json({ success: false, message: "Invalid message ID" });
+      }
+
+      if (isNaN(groupChatId)) {
+        return res.status(400).json({ success: false, message: "Invalid group chat ID" });
+      }
+
+      // 🔒 접근 권한 체크: 그룹 채팅 멤버인지 확인
+      const groupChat = await storage.getGroupChat(groupChatId);
+      
+      if (!groupChat) {
+        return res.status(404).json({ success: false, message: "Group chat not found" });
+      }
+
+      const members = await storage.getGroupChatMembers(groupChatId);
+      const isMember = members.some(m => m.userId === userId) || userId === 'master_admin';
+      
+      if (!isMember) {
+        console.log(`[ACCESS DENIED] User ${userId} attempted to access chat ${groupChatId} without permission`);
+        return res.status(403).json({ success: false, message: "You don't have permission to access this chat" });
+      }
+
+      const messages = await storage.getGroupChatMessages(groupChatId);
+      const message = messages.find(m => m.id === messageId);
+      
+      if (!message) {
+        return res.status(404).json({ success: false, message: "Message not found" });
+      }
+
+      console.log(`[🔍 SEARCH SOURCES] User ${userId} searching for sources of message ${messageId}: "${message.content.slice(0, 50)}..."`);
+
+      const { searchMessageSources } = await import('./gemini');
+      const result = await searchMessageSources(message.content);
+
+      if (!result.success) {
+        console.error(`[SEARCH SOURCES] Search failed: ${result.error}`);
+        return res.status(500).json({ 
+          success: false, 
+          message: result.error || "Failed to search sources",
+          sources: []
+        });
+      }
+
+      console.log(`[✅ SEARCH SOURCES] Found ${result.sources?.length || 0} sources`);
+
+      res.json({
+        success: true,
+        sources: result.sources || [],
+        messageId: messageId,
+        messageContent: message.content.slice(0, 100) // 메시지 일부 반환 (UX 개선)
+      });
+    } catch (error: any) {
+      console.error("[❌ SEARCH SOURCES] Error:", error);
+      res.status(500).json({ 
+        success: false, 
+        message: error?.message || "Failed to search sources",
+        sources: []
+      });
+    }
+  });
+
   app.delete('/api/messages/:messageId', isAuthenticated, async (req, res) => {
     try {
       const messageId = parseInt(req.params.messageId);

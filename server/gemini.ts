@@ -188,6 +188,58 @@ async function _generateGeminiChatResponseInternal(
 }
 
 /**
+ * 메시지 내용으로 Google Search 수행 (실시간 출처 검색)
+ */
+export async function searchMessageSources(messageContent: string): Promise<{
+  success: boolean;
+  sources: Array<{ title: string; url: string; snippet?: string }>;
+  error?: string;
+}> {
+  try {
+    const geminiModel = genAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+      tools: [{
+        googleSearchRetrieval: {}
+      }],
+    });
+
+    const searchQuery = `"${messageContent.slice(0, 200)}" 관련 출처 검색`;
+    
+    const result = await geminiModel.generateContent({
+      contents: [{
+        role: "user",
+        parts: [{ text: searchQuery }]
+      }]
+    });
+
+    const response = result.response;
+    const groundingMetadata = (response as any).candidates?.[0]?.groundingMetadata;
+
+    if (!groundingMetadata || !groundingMetadata.groundingChunks) {
+      console.log(`[🔍 SEARCH] "${messageContent.slice(0, 50)}..." → 0개 출처 발견`);
+      return { success: true, sources: [] };
+    }
+
+    const sources = groundingMetadata.groundingChunks.map((chunk: any) => ({
+      title: chunk.web?.title || "출처",
+      url: chunk.web?.uri || "",
+      snippet: chunk.web?.snippet || ""
+    })).filter((s: any) => s.url);
+
+    console.log(`[🔍 SEARCH] "${messageContent.slice(0, 50)}..." → ${sources.length}개 출처 발견`);
+    
+    return { success: true, sources };
+  } catch (error: any) {
+    console.error("[❌ SEARCH ERROR]", error);
+    return { 
+      success: false, 
+      sources: [], 
+      error: error?.message || "Search failed" 
+    };
+  }
+}
+
+/**
  * Gemini API를 사용하여 채팅 응답 생성 (재시도 로직 포함)
  */
 export async function generateGeminiChatResponse(
