@@ -17,7 +17,6 @@ import { buildRelationshipContext, buildToneIntensity, buildCharacterPersona, bu
 import { buildProhibitedPhrasesPrompt } from './prohibitedPhrases';
 import { logToneApplication } from './toneAuditLogger';
 import { transformPromptForCanonLock, transformResponseForCanonLock } from './canonLockTransformer';
-import { generateToneProfiles, generateToneGuidelinesPrompt } from './characterToneProfile';
 import { generateTurnBasedScenario, type TurnResponse } from './turnBasedScenario';
 import { smartSplit, shouldSplit, type MessageSegment } from './utils/textSplitter';
 import { enhancePromptWithRAG } from './ragHelper';
@@ -2680,17 +2679,8 @@ ${characterStatesText}
           }
         }
 
-        // 🎨 캐릭터별 톤 프로파일 자동 생성
-        const toneProfileMap = generateToneProfiles(
-          availableAgents.map(agent => ({
-            name: agent.name,
-            characterArchetype: (agent as any).characterArchetype,
-            rolePosition: (agent as any).rolePosition,
-            personality: agent.personality || undefined
-          }))
-        );
-        const toneGuidelines = generateToneGuidelinesPrompt(toneProfileMap);
-        console.log(`[🎨 톤 프로파일] ${availableAgents.length}명의 캐릭터 톤 프로파일 생성 완료`);
+        // 🎨 단순화된 톤 가이드 (LLM의 내재된 캐릭터 지식 활용)
+        console.log(`[🎨 톤 프로파일] ${availableAgents.length}명의 캐릭터 - 단순화된 말투 시스템 사용`);
 
         // 언어 레벨 제약사항 추가 (null이 아닐 때만)
         const languageLevelConstraint = languageLevel !== null && languageLevel !== undefined 
@@ -2711,8 +2701,8 @@ ${characterList}${relationshipInfo}${allHonorificGuidelines}${scenarioContext}
 Each character MUST speak ONLY in their unique voice as defined below. Never mix character speech styles.
 
 ${availableAgents.map((agent, idx) => {
-  const canonEnabled = canonEnabledMap.get(agent.id); // Use Map.get() instead of bracket notation
-  const isCanonLock = !!canonEnabled; // canonEnabledMap stores boolean values
+  const canonEnabled = canonEnabledMap?.get(agent.id) || false; // Safe access with fallback
+  const isCanonLock = !!canonEnabled;
   
   return `${idx + 1}. **${agent.name}**:
    - SpeechStyle: ${agent.speechStyle || '정중하고 격식있는 표현'}
@@ -2723,8 +2713,6 @@ ${availableAgents.map((agent, idx) => {
      · English: "behold", "brother", "brethren", "the Lord", "God"
    - ✅ USE ONLY: Character's unique speech style as defined above`}`;
 }).join('\n')}
-
-${toneGuidelines}
 
 🎭 DIALOGUE PRINCIPLES (자연스러운 상호작용):
 1. ⚠️ MANDATORY: ONLY respond as the ${availableAgents.length} characters listed above - NO OTHER CHARACTERS ALLOWED
