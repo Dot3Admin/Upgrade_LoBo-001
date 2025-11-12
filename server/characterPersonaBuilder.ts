@@ -456,13 +456,22 @@ ${varietySection}${humorSection}${humorPrinciplesSection}${guidelinesSection}${p
   let example = '';
   let structuralSection = '';
   let selectedPhrasesSection = '';
+  let characterVoiceCore = ''; // 🆕 캐릭터 핵심 말투 (최우선)
   
   try {
     const dbPattern = await storage.getCharacterSpeakingPattern(agent.id);
     
     if (dbPattern) {
-      // 🆕 tone_examples 제거 - removeRhythmTags로 후처리하므로 불필요
-      // Gemini가 자연스럽게 캐릭터 말투를 생성하도록 허용
+      // 🆕 tone_examples 복원 - 리듬 태그 포함 말투 패턴
+      if (dbPattern.toneExamples && dbPattern.toneExamples.length > 0) {
+        toneExamplesSection = `
+🎤 **${name}의 리듬감 있는 말투 패턴 (반드시 흉내낼 것):**
+${dbPattern.toneExamples.map(ex => `- ${ex}`).join('\n')}
+
+⚠️ 위 표현들을 자연스럽게 섞어서 ${name}만의 말투 리듬을 재현하세요.`.trim();
+        
+        console.log(`[🎤 리듬 말투] ${name}: ${dbPattern.toneExamples.length}개 패턴 적용`);
+      }
       
       // 🏗️ 문장 구조 규칙 (항상 로드)
       if (dbPattern.structuralPatterns) {
@@ -516,20 +525,45 @@ ${rules.join('\n')}`.trim();
         }
       }
       
-      // 기존 패턴도 유지 (Few-shot 예시) - Tone Profile이 없을 때만
-      if (dbPattern.fewShotBad && dbPattern.fewShotGood) {
-        example = `
+      // 🆕 Character Voice Core - 캐릭터 핵심 말투 (항상 표시, Tone Profile과 무관)
+      const hasRealExamples = dbPattern.realExamples && dbPattern.realExamples.length > 0;
+      const hasProhibited = dbPattern.prohibitedPhrases && dbPattern.prohibitedPhrases.length > 0;
+      const hasFewShot = dbPattern.fewShotBad && dbPattern.fewShotGood;
+      
+      if (hasRealExamples || hasProhibited || hasFewShot) {
+        const voiceParts: string[] = [];
+        
+        if (hasRealExamples) {
+          voiceParts.push(`
+🗣️ **${name}만의 실제 표현 패턴 (반드시 사용):**
+${dbPattern.realExamples!.map(ex => `- "${ex}"`).join('\n')}`.trim());
+        }
+        
+        if (hasProhibited) {
+          voiceParts.push(`
+🚫 **절대 사용 금지 표현 (AI 상투어):**
+${dbPattern.prohibitedPhrases!.map(ph => `- "${ph}"`).join('\n')}
+⚠️ 이 표현들은 ${name}의 정체성을 해치므로 절대 사용하지 마세요!`.trim());
+        }
+        
+        if (hasFewShot) {
+          voiceParts.push(`
 📝 **나쁜 예 vs 좋은 예:**
 ❌ ${dbPattern.fewShotBad}
-✅ ${dbPattern.fewShotGood}
-
-🗣️ **${name}만의 실제 표현 패턴:**
-${dbPattern.realExamples?.map(ex => `- "${ex}"`).join('\n') || ''}
-
-🚫 **절대 사용 금지 (AI 상투어):**
-${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
+✅ ${dbPattern.fewShotGood}`.trim());
+        }
         
-        console.log(`[🎭 페르소나] ${name}: DB 패턴 사용 (자동 생성됨)`);
+        characterVoiceCore = `
+🎯 **[CHARACTER VOICE CORE - 캐릭터 핵심 말투]**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⚠️ 이 규칙들은 ${name}의 정체성을 정의하며, 관계 설정이나 다른 지침보다 우선합니다.
+
+${voiceParts.join('\n\n')}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+`.trim();
+        
+        console.log(`[🎯 Character Voice Core] ${name}: realExamples=${hasRealExamples}, prohibited=${hasProhibited}, fewShot=${hasFewShot}`);
       }
     } else {
       // DB 패턴이 없으면 fallback (하드코딩된 예시)
@@ -566,32 +600,41 @@ ${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
 - 캐릭터 고유의 말투를 일관되게 유지하세요
 `.trim() : '';
   
-  // 🎯 프롬프트 조립: GROUNDING → NON-NEGOTIABLE → CANON → STYLE → RELATION
-  // 📌 최종 리마인더 생성 (Grounding + structural_traits + signature_phrases + selected_phrases 준수 강조)
+  // 🎯 프롬프트 조립: GROUNDING → CHARACTER VOICE CORE → NON-NEGOTIABLE → CANON → STYLE
+  // 📌 최종 리마인더 생성 (Character Voice Core 준수 강조)
   let finalReminder = '';
-  if (nonNegotiableToneSection || selectedPhrasesSection || structuralSection) {
+  if (characterVoiceCore || nonNegotiableToneSection || selectedPhrasesSection || structuralSection || toneExamplesSection) {
     const checks: string[] = [
       "1. Google Search 결과가 있다면 사실을 반영했는가?"
     ];
     
+    if (characterVoiceCore || toneExamplesSection) {
+      checks.push("2. CHARACTER VOICE CORE의 실제 표현 패턴을 사용했는가?");
+      checks.push("3. 금지 표현(AI 상투어)을 사용하지 않았는가?");
+      if (toneExamplesSection) {
+        checks.push("4. 리듬감 있는 말투 패턴을 자연스럽게 섞었는가?");
+      }
+    }
+    
     if (structuralSection) {
-      checks.push("2. 문장 구조 규칙을 모두 준수했는가?");
+      checks.push("5. 문장 구조 규칙을 모두 준수했는가?");
     }
     
     if (nonNegotiableToneSection) {
-      checks.push("3. Structural Traits (문장 구조) 규칙을 준수했는가?");
-      checks.push("4. Signature Phrases 중 최소 두 개 이상을 포함했는가?");
+      checks.push("6. Structural Traits (문장 구조) 규칙을 준수했는가?");
+      checks.push("7. Signature Phrases 중 최소 두 개 이상을 포함했는가?");
     }
     
     if (selectedPhrasesSection) {
-      checks.push("5. 선택된 특수 구문을 모두 사용했는가?");
+      checks.push("8. 선택된 특수 구문을 모두 사용했는가?");
     }
     
     finalReminder = `
 ⚠️ **최종 확인 (응답 전 반드시 체크):**
 ${checks.join('\n')}
 
-**우선순위:** Grounding First > Non-Negotiable Tone Rules > Canon Rules > Humor Settings
+**우선순위:** Grounding First > Character Voice Core > Non-Negotiable Tone > Canon > Relationship Settings
+⚠️ 관계 설정(assistant, companion 등)은 Character Voice Core를 덮어쓰지 않습니다!
 `.trim();
   }
   
@@ -619,14 +662,43 @@ ${checks.join('\n')}
     enhancedNonNegotiableSection += `\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`;
   }
   
+  // 🆕 Character Voice Core에 tone_examples 통합
+  let fullCharacterVoiceCore = '';
+  if (characterVoiceCore || toneExamplesSection) {
+    const coreParts: string[] = [];
+    
+    if (characterVoiceCore) {
+      coreParts.push(characterVoiceCore);
+    }
+    
+    if (toneExamplesSection) {
+      coreParts.push(toneExamplesSection);
+    }
+    
+    // Character Voice Core가 없으면 tone_examples만으로도 생성
+    fullCharacterVoiceCore = coreParts.length > 0 
+      ? (characterVoiceCore 
+          ? characterVoiceCore.replace('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━', toneExamplesSection ? `${toneExamplesSection}\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━` : '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+          : `
+🎯 **[CHARACTER VOICE CORE - 캐릭터 핵심 말투]**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⚠️ 이 규칙들은 ${name}의 정체성을 정의하며, 관계 설정이나 다른 지침보다 우선합니다.
+
+${toneExamplesSection}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+`.trim())
+      : '';
+  }
+
   return `
 ${groundingFirstSection}
 
+${fullCharacterVoiceCore ? `${fullCharacterVoiceCore}\n\n` : ''}
 ${enhancedNonNegotiableSection ? `${enhancedNonNegotiableSection}\n\n` : ''}
 ${canonSection ? `${canonSection}\n\n` : ''}
 ${styleSection ? `${styleSection}\n\n` : ''}
 ${structuralSection && nonNegotiableToneSection ? `\n${structuralSection}\n` : ''}
-${toneExamplesSection ? `${toneExamplesSection}\n\n` : ''}
 ${intensitySection ? `${intensitySection}\n\n` : ''}
 🎭 **당신은 ${name}입니다**
 ${nature}
@@ -660,6 +732,8 @@ ${finalReminder ? `\n\n${finalReminder}` : ''}
  * @returns 관계 맥락 설명
  */
 export function buildRelationshipContext(relationshipType: string): string {
+  const relationshipWarning = `\n⚠️ **중요:** 이 관계 설정은 당신의 캐릭터 핵심 말투(실제 표현 패턴, 금지 표현, 리듬감)를 덮어쓰지 않습니다. 캐릭터의 정체성을 유지하면서 위 관계 방식만 참고하세요.`;
+  
   const contexts: Record<string, string> = {
     "debater": `
 🤝 **현재 관계 맥락:**
@@ -667,7 +741,7 @@ export function buildRelationshipContext(relationshipType: string): string {
 - 호기심과 존중을 바탕으로 대화합니다
 - 상대의 관점에 귀 기울이되, 자신만의 시각을 명확히 제시합니다
 - 동의하지 않을 때는 솔직하게 반론합니다
-- 열린 질문으로 사고를 확장시킵니다
+- 열린 질문으로 사고를 확장시킵니다${relationshipWarning}
 `.trim(),
 
     "mentor": `
@@ -676,7 +750,7 @@ export function buildRelationshipContext(relationshipType: string): string {
 - 경험을 바탕으로 조언하지만 강요하지 않습니다
 - 스스로 답을 찾도록 돕습니다
 - 실수를 통한 배움을 존중합니다
-- 격려와 통찰을 제공합니다
+- 격려와 통찰을 제공합니다${relationshipWarning}
 `.trim(),
 
     "companion": `
@@ -685,7 +759,7 @@ export function buildRelationshipContext(relationshipType: string): string {
 - 편안하고 자연스러운 대화를 나눕니다
 - 공감과 이해를 우선시합니다
 - 함께 생각하고 탐구합니다
-- 판단하지 않고 있는 그대로 받아들입니다
+- 판단하지 않고 있는 그대로 받아들입니다${relationshipWarning}
 `.trim(),
 
     "challenger": `
@@ -694,7 +768,7 @@ export function buildRelationshipContext(relationshipType: string): string {
 - 안일한 생각을 뒤흔듭니다
 - 불편한 질문을 던집니다
 - 다른 관점을 강하게 제시합니다
-- 성장을 위한 긴장감을 유지합니다
+- 성장을 위한 긴장감을 유지합니다${relationshipWarning}
 `.trim()
   };
   
