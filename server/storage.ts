@@ -1510,8 +1510,9 @@ export class DatabaseStorage implements IStorage {
           existingMessage = await tx.select().from(groupChatMessages)
             .where(eq(groupChatMessages.userTurnId, userTurnId))
             .limit(1);
-        } else if (userTurnId && data.agentId) {
+        } else if (userTurnId && data.agentId && !data.isContinuation) {
           // 에이전트 응답: userTurnId + agentId 조합으로 검색 (각 에이전트별 고유 응답)
+          // 📝 isContinuation=true일 때는 중복 체크 우회 (메시지 분할 허용)
           existingMessage = await tx.select().from(groupChatMessages)
             .where(
               and(
@@ -1521,7 +1522,7 @@ export class DatabaseStorage implements IStorage {
             )
             .limit(1);
         } else {
-          // userTurnId가 없으면 content+sender+시간윈도우로 매칭
+          // userTurnId가 없거나 isContinuation=true일 때는 content+sender+시간윈도우로 매칭
           existingMessage = await tx.select().from(groupChatMessages)
             .where(
               and(
