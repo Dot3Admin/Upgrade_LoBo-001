@@ -475,6 +475,12 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, current
               ),
               p: ({node, ...props}) => (
                 <p className="whitespace-pre-wrap" {...props} />
+              ),
+              strong: ({node, ...props}) => (
+                <span {...props} />
+              ),
+              em: ({node, ...props}) => (
+                <span {...props} />
               )
             }}
           >
