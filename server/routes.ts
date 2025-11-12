@@ -4760,17 +4760,25 @@ export async function setupDocumentFix(app: Express) {
                 
                 console.log(`[🔒 변환 준비] ${firstResponse.agentName}: relationshipType=${relationshipType}, canonEnabled=${firstCanonEnabled}, strictMode=${firstStrictMode}`);
                 
-                const transformedContent = transformResponseForCanonLock(
-                  firstResponse.content,
-                  firstResponse.agentName,
-                  relationshipType,
-                  relationshipMatrix || [],
-                  firstResponse.agentName,
-                  firstCanonEnabled,
-                  firstStrictMode
-                );
+                // 📰 Google Search 출처가 있으면 Canon Lock 변환 비활성화 (출처 정확성 우선)
+                const hasSources = firstResponse.sources?.supports && firstResponse.sources.supports.length > 0;
+                let transformedContent = firstResponse.content;
                 
-                console.log(`[🔒 변환 결과] ${firstResponse.agentName}: 원본길이=${firstResponse.content.length}, 변환길이=${transformedContent.length}`);
+                if (!hasSources) {
+                  // 출처 없으면 Canon Lock 변환 적용
+                  transformedContent = transformResponseForCanonLock(
+                    firstResponse.content,
+                    firstResponse.agentName,
+                    relationshipType,
+                    relationshipMatrix || [],
+                    firstResponse.agentName,
+                    firstCanonEnabled,
+                    firstStrictMode
+                  );
+                  console.log(`[🔒 변환 결과] ${firstResponse.agentName}: 원본길이=${firstResponse.content.length}, 변환길이=${transformedContent.length}`);
+                } else {
+                  console.log(`[📰 출처 보존] ${firstResponse.agentName}: Google Search 출처가 있어 Canon Lock 변환 스킵 (${firstResponse.sources.supports.length}개 citations)`);
+                }
                 
                 // 📝 긴 메시지 분할 처리
                 if (shouldSplit(transformedContent)) {
