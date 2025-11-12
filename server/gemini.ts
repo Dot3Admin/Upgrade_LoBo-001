@@ -126,12 +126,11 @@ async function _generateGeminiChatResponseInternal(
 ): Promise<GeminiChatResponse> {
   const {
     model = "gemini-2.0-flash",
-    // 🌡️ Grounding 최적화를 위한 높은 temperature (Google 권장사항)
-    // Google Search 결과를 유연하게 통합하고 캐릭터 말투에 맞게 표현
-    temperature = 1.0,  // 0.5 → 1.0 (Grounding 최적화)
+    // 🌡️ 캐릭터 응답을 위한 최적화된 temperature 설정
+    temperature = 0.7,  // 자연스러운 대화와 일관성 균형
     maxOutputTokens = 4096,
-    topP = 0.95,        // 0.75 → 0.95 (더 creative)
-    topK = 40,          // 20 → 40 (more variety)
+    topP = 0.9,         // 다양성과 일관성 균형
+    topK = 40,
   } = options;
 
   const geminiModel = genAI.getGenerativeModel({
@@ -169,26 +168,9 @@ async function _generateGeminiChatResponseInternal(
   const result = await chat.sendMessage(lastMessage.parts);
   const response = result.response;
   
-  // 🔍 DEBUG: 응답 텍스트 확인
-  let responseText = response.text();
-  console.log(`[🤖 GEMINI RESPONSE] Original Length: ${responseText.length} chars`);
-  
-  // 🧹 tool_code, thought 블록 제거 (Gemini가 Google Search를 텍스트로 노출할 때)
-  const originalText = responseText;
-  const originalLength = responseText.length;
-  responseText = responseText
-    .replace(/^tool_code\s*/m, '')  // tool_code 헤더 제거
-    .replace(/^thought\s*/m, '')    // thought 헤더 제거
-    .replace(/^print\(google_search\.search\(queries=.*?\)\)\s*/gm, '')  // tool invocation 제거
-    .replace(/^Here's a plan:\s*/m, '')  // 계획 헤더 제거
-    .replace(/^\d+\.\s+\*\*[^*]+\*\*:.*$/gm, '')  // 계획 항목 제거 (예: "1. **Federal Reserve:**...")
-    .replace(/^\d+\.\s+\*\*[^*]+\*\*:.*$/gm, '')  // 계획 항목 제거 (중복 체크)
-    .trim();
-  
-  const removedCharsCount = originalLength - responseText.length;
-  if (removedCharsCount > 0) {
-    console.log(`[🧹 CLEANED] Removed tool invocation artifacts: ${originalLength} → ${responseText.length} chars (${removedCharsCount} chars removed)`);
-  }
+  // 응답 텍스트 가져오기
+  const responseText = response.text();
+  console.log(`[🤖 GEMINI RESPONSE] Length: ${responseText.length} chars`);
   
   if (responseText.length === 0) {
     console.error(`[❌ EMPTY RESPONSE] Gemini returned empty text!`);
@@ -198,73 +180,9 @@ async function _generateGeminiChatResponseInternal(
     }, null, 2));
   }
   
-  // 🔍 DEBUG: Google Search 사용 여부 확인 및 출처 추출
-  const candidates = (response as any).candidates;
-  let sourcesData: { chunks: Array<{ title: string; url: string }>, supports: Array<{ startIndex: number, endIndex: number, text: string, chunkIndices: number[] }> } | undefined;
-  
-  if (candidates && candidates[0]) {
-    const groundingMetadata = candidates[0].groundingMetadata;
-    if (groundingMetadata) {
-      console.log(`[🌐 GOOGLE SEARCH USED] ${groundingMetadata.webSearchQueries?.length || 0} queries`);
-      console.log(`[🌐 SEARCH QUERIES]`, groundingMetadata.webSearchQueries);
-      
-      // 출처 청크 추출
-      const chunks = groundingMetadata.groundingChunks
-        ?.filter((chunk: any) => chunk.web && chunk.web.uri)
-        .map((chunk: any) => ({
-          title: chunk.web.title || chunk.web.uri || 'Source',
-          url: chunk.web.uri
-        })) || [];
-      
-      // 텍스트 세그먼트 → 출처 매핑 추출
-      let supports = groundingMetadata.groundingSupports
-        ?.map((support: any) => ({
-          startIndex: support.segment?.startIndex || 0,
-          endIndex: support.segment?.endIndex || 0,
-          text: support.segment?.text || '',
-          chunkIndices: support.groundingChunkIndices || []
-        }))
-        .filter((s: any) => s.text && s.chunkIndices.length > 0) || [];
-      
-      // 🔄 supports offset 재조정 및 검증
-      if (supports.length > 0) {
-        // 1단계: tool_code/thought 제거로 인한 offset 재조정
-        if (removedCharsCount > 0) {
-          supports = supports.map((support: any) => ({
-            ...support,
-            startIndex: Math.max(0, support.startIndex - removedCharsCount),
-            endIndex: Math.max(0, support.endIndex - removedCharsCount)
-          }));
-          console.log(`[🔄 OFFSET SHIFT] All ${supports.length} supports shifted by -${removedCharsCount} chars`);
-        }
-        
-        // 2단계: 메시지 길이 기준 검증 및 필터링 (항상 수행)
-        const validSupports = supports.filter((s: any) => s.endIndex <= responseText.length);
-        const invalidCount = supports.length - validSupports.length;
-        
-        if (invalidCount > 0) {
-          console.log(`[⚠️ SUPPORTS VALIDATION] ${supports.length} → ${validSupports.length} supports (removed ${invalidCount} out-of-range, text length: ${responseText.length})`);
-          supports = validSupports;
-        }
-      }
-      
-      if (chunks.length > 0) {
-        sourcesData = { chunks, supports };
-        console.log(`[📰 SOURCES EXTRACTED] ${chunks.length} chunks, ${supports.length} segments`);
-        console.log(`[📰 SUPPORTS DETAIL]`, JSON.stringify(supports.map((s: any) => ({
-          range: `${s.startIndex}-${s.endIndex}`,
-          text: s.text.substring(0, 50) + (s.text.length > 50 ? '...' : ''),
-          chunks: s.chunkIndices
-        })), null, 2));
-      }
-    } else {
-      console.log(`[⚠️ NO GOOGLE SEARCH] Model did not use Google Search for this query`);
-    }
-  }
-  
   return {
     text: responseText,
-    sources: sourcesData
+    sources: undefined  // Google Search 비활성화로 항상 undefined
   };
 }
 
@@ -359,12 +277,11 @@ export async function* generateGeminiChatResponseStream(
 ): AsyncGenerator<string, void, unknown> {
   const {
     model = "gemini-2.0-flash",
-    // 🌡️ Grounding 최적화를 위한 높은 temperature (Google 권장사항)
-    // Google Search 결과를 유연하게 통합하고 캐릭터 말투에 맞게 표현
-    temperature = 1.0,  // 0.5 → 1.0 (Grounding 최적화)
+    // 🌡️ 캐릭터 응답을 위한 최적화된 temperature 설정
+    temperature = 0.7,  // 자연스러운 대화와 일관성 균형
     maxOutputTokens = 4096,
-    topP = 0.95,        // 0.75 → 0.95 (더 creative)
-    topK = 40,          // 20 → 40 (more variety)
+    topP = 0.9,         // 다양성과 일관성 균형
+    topK = 40,
   } = options;
 
   // 스트림 생성 부분에만 재시도 로직 적용 (chunk yield 전)
