@@ -1,22 +1,19 @@
 import type { SearchChunk } from './snippetFilter';
 import { GoogleGenAI } from '@google/genai';
+import { db } from '../db';
+import { searchCache as searchCacheTable } from '@shared/schema';
+import { eq, and, gt } from 'drizzle-orm';
 
 /**
- * 검색 캐시 (메모리 기반)
+ * 캐시 TTL (30일)
  */
-const searchCache = new Map<string, {
-  results: SearchChunk[];
-  timestamp: number;
-}>();
-
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5분
+const CACHE_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 /**
- * 캐시 키 생성 (쿼리 문자열 포함)
+ * 캐시 키 생성 (쿼리 문자열 정규화)
  */
 function generateCacheKey(query: string): string {
-  // 쿼리 자체를 캐시 키로 사용 (정규화)
-  return query.toLowerCase().replace(/\s+/g, '_').substring(0, 200);
+  return query.toLowerCase().trim();
 }
 
 /**
@@ -99,7 +96,7 @@ export async function executeGoogleSearch(query: string): Promise<SearchChunk[]>
 }
 
 /**
- * 캐싱이 적용된 검색 함수
+ * 캐싱이 적용된 검색 함수 (DB 기반 영구 캐싱)
  * @param agentId 에이전트 ID (로깅용)
  * @param query 검색 쿼리
  * @param normalizedQuestion 정규화된 질문 (사용 안 함, 호환성 유지)
@@ -111,35 +108,70 @@ export async function searchWithCache(
   normalizedQuestion: string
 ): Promise<SearchChunk[]> {
   const cacheKey = generateCacheKey(query);
+  const now = new Date();
   
-  // 캐시 확인
-  const cached = searchCache.get(cacheKey);
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-    console.log(`[🔍 검색 캐시 HIT] Agent ${agentId}: ${cacheKey.substring(0, 50)}...`);
-    return cached.results;
+  try {
+    // 1. DB 캐시 조회 (만료되지 않은 캐시 확인)
+    const cachedResults = await db
+      .select()
+      .from(searchCacheTable)
+      .where(
+        and(
+          eq(searchCacheTable.query, cacheKey),
+          gt(searchCacheTable.expiresAt, now)
+        )
+      )
+      .limit(1);
+    
+    if (cachedResults.length > 0) {
+      console.log(`[💾 DB 캐시 HIT] Agent ${agentId}: ${cacheKey.substring(0, 50)}...`);
+      
+      // JSON 파싱하여 SearchChunk[] 반환
+      try {
+        const results = JSON.parse(cachedResults[0].resultContext) as SearchChunk[];
+        console.log(`[✅ 캐시에서 복원] ${results.length}개 결과`);
+        return results;
+      } catch (parseError) {
+        console.error('[❌ 캐시 파싱 실패] 캐시 데이터 손상, 재검색 수행');
+      }
+    }
+    
+    console.log(`[🔍 DB 캐시 MISS] Agent ${agentId}: ${query}`);
+    
+  } catch (dbError) {
+    console.error('[❌ DB 캐시 조회 실패]', dbError);
   }
   
-  // 캐시 미스 - 실제 검색 수행
-  console.log(`[🔍 검색 캐시 MISS] Agent ${agentId}: ${query}`);
+  // 2. 캐시 미스 - 실제 검색 수행
   const results = await executeGoogleSearch(query);
   
-  // ⚠️ 빈 결과는 캐시하지 않음 (fallback 검색 허용)
+  // 3. 검색 결과를 DB에 저장 (빈 결과는 캐시하지 않음)
   if (results.length > 0) {
-    searchCache.set(cacheKey, {
-      results,
-      timestamp: Date.now()
-    });
-    console.log(`[💾 캐시 저장] ${results.length}개 결과 저장 (TTL: 5분)`);
+    try {
+      const expiresAt = new Date();
+      expiresAt.setSeconds(expiresAt.getSeconds() + CACHE_TTL_SECONDS);
+      
+      await db
+        .insert(searchCacheTable)
+        .values({
+          query: cacheKey,
+          resultContext: JSON.stringify(results),
+          expiresAt
+        })
+        .onConflictDoUpdate({
+          target: searchCacheTable.query,
+          set: {
+            resultContext: JSON.stringify(results),
+            expiresAt
+          }
+        });
+      
+      console.log(`[💾 DB 캐시 저장] ${results.length}개 결과 저장 (TTL: 30일)`);
+    } catch (dbError) {
+      console.error('[❌ DB 캐시 저장 실패]', dbError);
+    }
   } else {
     console.log(`[⚠️ 캐시 생략] 빈 결과는 캐시하지 않음 (fallback 허용)`);
-  }
-  
-  // 캐시 정리 (10분 이상 된 항목 제거)
-  const now = Date.now();
-  for (const [key, value] of searchCache.entries()) {
-    if (now - value.timestamp > 10 * 60 * 1000) {
-      searchCache.delete(key);
-    }
   }
   
   return results;

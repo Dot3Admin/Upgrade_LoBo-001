@@ -17,12 +17,14 @@ export interface EvidenceContext {
  * @param agent 에이전트 정보
  * @param userQuestion 사용자 질문
  * @param enableSearch 검색 활성화 여부 (기본: true)
+ * @param agentNames 그룹챗 에이전트 이름 목록 (선택)
  * @returns Evidence Context
  */
 export async function prepareEvidenceContext(
   agent: { id: number; name: string; category?: string | null },
   userQuestion: string,
-  enableSearch: boolean = true
+  enableSearch: boolean = true,
+  agentNames?: string[]
 ): Promise<EvidenceContext> {
   const auditTrail: string[] = [];
   
@@ -37,12 +39,12 @@ export async function prepareEvidenceContext(
   }
   
   try {
-    // 1. 검색 쿼리 생성
+    // 1. 검색 쿼리 생성 (그룹챗 에이전트 정보 포함)
     const querySpecs = buildSearchQuery({
       agentName: agent.name,
       agentCategory: agent.category || undefined,
       userQuestion
-    });
+    }, agentNames);
     
     const primaryQuerySpec = querySpecs[0];
     auditTrail.push(`[쿼리 생성] ${primaryQuerySpec.fullQuery}`);

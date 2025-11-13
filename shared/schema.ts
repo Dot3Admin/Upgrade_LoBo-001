@@ -1930,3 +1930,20 @@ export type InsertCanonProfile = z.infer<typeof insertCanonProfileSchema>;
 
 export type ToneProfile = typeof toneProfiles.$inferSelect;
 export type InsertToneProfile = z.infer<typeof insertToneProfileSchema>;
+
+// Search Cache 테이블 - Google Search Grounding 결과 영구 캐싱
+export const searchCache = pgTable("search_cache", {
+  query: text("query").primaryKey(), // 검색 쿼리 (캐시 키)
+  resultContext: text("result_context").notNull(), // 검색 결과 컨텍스트
+  expiresAt: timestamp("expires_at", { withTimezone: true }), // 캐시 만료 시간
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(), // 생성 시간
+});
+
+// Zod 스키마
+export const insertSearchCacheSchema = createInsertSchema(searchCache).omit({
+  createdAt: true
+});
+
+// 타입 정의
+export type SearchCache = typeof searchCache.$inferSelect;
+export type InsertSearchCache = z.infer<typeof insertSearchCacheSchema>;

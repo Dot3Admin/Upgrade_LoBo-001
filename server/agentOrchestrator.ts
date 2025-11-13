@@ -2708,11 +2708,15 @@ ${characterStatesText}
         const evidenceByAgent = new Map<number, string>();
         let hasAnyEvidence = false;
         
-        console.log(`[🔍 Evidence 준비] ${availableAgents.length}개 에이전트에 대한 검색 시작...`);
+        // 그룹챗 에이전트 이름 목록 추출 (통합 검색 쿼리용)
+        const agentNames = availableAgents.map(a => a.name);
+        
+        console.log(`[🔍 Evidence 준비] ${availableAgents.length}개 에이전트에 대한 통합 검색 시작...`);
+        console.log(`[🔍 통합 쿼리] 에이전트: ${agentNames.join(', ')}`);
         
         for (const agent of availableAgents) {
           try {
-            const evidenceContext = await prepareEvidenceContext(agent, question, true);
+            const evidenceContext = await prepareEvidenceContext(agent, question, true, agentNames);
             
             if (evidenceContext.snippets.length > 0) {
               const evidencePrompt = formatEvidenceForPrompt(evidenceContext);
