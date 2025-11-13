@@ -5451,19 +5451,55 @@ export async function setupDocumentFix(app: Express) {
 
       // 1단계: 특정 챗봇 지정 확인 (@챗봇이름 형태)
       let targetAgent = null;
+      let mentionedButNotAvailable: string | null = null;
       
-      // 실제 에이전트 이름들과 정확히 매칭
-      for (const agent of availableAgents) {
-        const mentionPattern = `@${agent.name}`;
-        if (content.includes(mentionPattern)) {
-          targetAgent = agent;
-          console.log(`[특정 챗봇 지정] @${agent.name} -> 매칭 성공`);
-          break;
+      // @로 시작하는지 확인
+      if (content.includes('@')) {
+        // 모든 에이전트 이름을 길이 순으로 정렬 (긴 이름 우선 매칭 - "세베루스 스네이프" > "세베루스")
+        const sortedAgents = [...availableAgents].sort((a, b) => b.name.length - a.name.length);
+        
+        for (const agent of sortedAgents) {
+          const mentionPattern = `@${agent.name}`;
+          if (content.includes(mentionPattern)) {
+            targetAgent = agent;
+            console.log(`[특정 챗봇 지정] @${agent.name} -> 매칭 성공`);
+            break;
+          }
         }
+        
+        // @가 있지만 매칭되는 에이전트가 없는 경우 - 존재하지 않는 에이전트 호출 시도
+        if (!targetAgent) {
+          // @뒤의 텍스트 추출 (에러 메시지용)
+          const mentionMatch = content.match(/@([^\s@]+(?:\s+[^\s@]+)*)/);
+          if (mentionMatch) {
+            mentionedButNotAvailable = mentionMatch[1];
+            console.log(`[❌ 멘션 실패] @${mentionedButNotAvailable}이(가) 이 채팅방에 없습니다`);
+          }
+        }
+      } else {
+        console.log('[특정 챗봇 지정] @멘션 없음 - 일반 질문 처리');
       }
       
-      if (!targetAgent) {
-        console.log('[특정 챗봇 지정] 매칭된 에이전트 없음 - 모든 에이전트 응답');
+      // 🚨 존재하지 않는 에이전트를 호출한 경우 - 명확한 에러 메시지
+      if (mentionedButNotAvailable) {
+        try {
+          await safeTypingEnd();
+        } catch (error) {
+          console.error('[❌ safeTypingEnd 실패] 무시하고 계속 진행:', error);
+        } finally {
+          // 🔓 그룹 채팅 잠금 해제 (중요! 안 하면 채팅방이 잠긴 채로 남음)
+          await storage.unlockGroupChatResponse(groupChatId);
+          cleanupOldTurnIds();
+        }
+        
+        const errorMessage = await storage.createGroupChatMessage({
+          groupChatId,
+          content: `"@${mentionedButNotAvailable}"은(는) 이 채팅방에 참여하고 있지 않습니다.\n\n현재 이 채팅방의 멤버:\n${availableAgents.map(a => `• ${a.name} (${a.category || '일반'})`).join('\n')}`,
+          agentId: null,
+          senderId: null
+        });
+        
+        return res.json(errorMessage);
       }
       
       // 2단계: @질문 유형 판단 - 전문성 기반 차별화가 필요한 질문들
@@ -5803,6 +5839,34 @@ export async function setupDocumentFix(app: Express) {
           
           // Note: 문서 압축은 RAG 검색 결과에만 적용됨 (relevanceScore 필요)
           
+          // 📰 Evidence-based Response: 검색 스니펫 준비 (주도권 모드)
+          let evidenceSection = '';
+          try {
+            const { prepareEvidenceContext, formatEvidenceForPrompt } = await import('./search/evidenceContext');
+            
+            console.log(`[🔍 주도권 Evidence] ${primaryAgent.name}에 대한 검색 시작...`);
+            
+            const evidenceContext = await prepareEvidenceContext(
+              {
+                id: primaryAgent.id,
+                name: primaryAgent.name,
+                category: primaryAgent.category
+              },
+              content,
+              true // enableSearch
+            );
+            
+            if (evidenceContext.snippets.length > 0) {
+              evidenceSection = formatEvidenceForPrompt(evidenceContext);
+              console.log(`[✅ 주도권 Evidence] ${evidenceContext.snippets.length}개 스니펫 발견`);
+              console.log(`[📋 Audit Trail] ${evidenceContext.auditTrail.join(' → ')}`);
+            } else {
+              console.log(`[⚠️ 주도권 Evidence] 관련 스니펫 없음 - 일반 지식으로 답변`);
+            }
+          } catch (error) {
+            console.error(`[❌ 주도권 Evidence] 검색 실패:`, error);
+          }
+          
           // 그룹 채팅 메시지 히스토리 가져오기
           const recentMessages = await storage.getGroupChatMessages(groupChatId);
           
@@ -5836,6 +5900,11 @@ export async function setupDocumentFix(app: Express) {
           // Get agent humor settings
           const primaryAgentHumor = await storage.getAgentHumor(primaryAgent.id);
 
+          // 📰 Evidence를 전문성 프롬프트에 결합
+          const enhancedProfessionalPrompt = evidenceSection 
+            ? `${professionalPrompt}\n\n${evidenceSection}`
+            : professionalPrompt;
+
           const response = await generateChatResponse(
             content,
             primaryAgent.name,
@@ -5845,7 +5914,7 @@ export async function setupDocumentFix(app: Express) {
             primaryAgent.type || 'general-llm',
             enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
             enhancedPersona.personality, // 🔥 강화된 페르소나 적용
-            professionalPrompt, // 🔥 전문성 강화 프롬프트
+            enhancedProfessionalPrompt, // 🔥 Evidence 포함 프롬프트
             userLanguage, // 🌍 사용자별 언어 설정 적용
             groupChatId,
             relationship, // 🎯 페르소나 OS: 관계별 맞춤 응답
