@@ -37,14 +37,15 @@ export async function executeGoogleSearch(query: string): Promise<SearchChunk[]>
 
     console.log(`[🔍 Google Search] 검색 시작: "${query}"`);
     
-    // Google Search Grounding 활성화하여 검색 쿼리 실행
-    const groundingTool = { googleSearch: {} };
-    
+    // ✅ SDK 요구사항: contents는 배열 형식, tools는 config 내부
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
-      contents: query,
+      contents: [{
+        role: 'user',
+        parts: [{ text: query }]
+      }],
       config: {
-        tools: [groundingTool]  // ✅ Google Search Grounding 활성화
+        tools: [{ googleSearch: {} }]
       }
     });
 

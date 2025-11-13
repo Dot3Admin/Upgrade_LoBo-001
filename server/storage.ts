@@ -236,6 +236,7 @@ export interface IStorage {
   
   createGroupChatMessage(messageData: any): Promise<any>;
   getGroupChatMessages(groupChatId: number): Promise<any[]>;
+  updateGroupChatMessageSources(messageId: number, sources: any): Promise<void>;
   deleteGroupChatMessages(messageIds: number[]): Promise<void>;
   deleteAllGroupChatMessages(groupChatId: number): Promise<void>;
   markGroupChatAsRead(groupChatId: number, userId: string): Promise<void>;
@@ -1604,6 +1605,18 @@ export class DatabaseStorage implements IStorage {
       return result;
     } catch (error) {
       console.error('Error updating group chat message:', error);
+      throw error;
+    }
+  }
+
+  async updateGroupChatMessageSources(messageId: number, sources: any): Promise<void> {
+    try {
+      await db.update(groupChatMessages)
+        .set({ sources })
+        .where(eq(groupChatMessages.id, messageId));
+      console.log(`[💾 DB UPDATE] Message ${messageId} sources updated`);
+    } catch (error) {
+      console.error('Error updating group chat message sources:', error);
       throw error;
     }
   }

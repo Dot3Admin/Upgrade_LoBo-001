@@ -1794,6 +1794,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`[✅ SEARCH SOURCES] Found ${result.sources?.length || 0} sources`);
 
+      // ✅ 검색 성공 시 DB에 sources 저장
+      if (result.sources && result.sources.length > 0) {
+        const sourcesData = { chunks: result.sources };
+        await storage.updateGroupChatMessageSources(messageId, sourcesData);
+        console.log(`[💾 SOURCES SAVED] Message ${messageId}: ${result.sources.length} sources saved to DB`);
+        
+        // SSE로 메시지 업데이트 브로드캐스트 (프론트엔드 자동 반영)
+        const { broadcastWithEventId } = await import('./index');
+        broadcastWithEventId('group_chat_message', {
+          groupChatId: groupChatIdNum,
+          message: {
+            ...message,
+            sources: sourcesData
+          }
+        }, `group_msg_sources_${messageId}`);
+      }
+
       res.json({
         success: true,
         sources: result.sources || [],
