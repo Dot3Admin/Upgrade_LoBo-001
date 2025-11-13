@@ -1,4 +1,5 @@
 import type { SearchChunk } from './snippetFilter';
+import { GoogleGenAI } from '@google/genai';
 
 /**
  * 검색 캐시 (메모리 기반)
@@ -25,28 +26,71 @@ function generateCacheKey(query: string): string {
  */
 export async function executeGoogleSearch(query: string): Promise<SearchChunk[]> {
   try {
-    const { generateGeminiChatResponse } = await import('../gemini');
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      console.error('[검색 클라이언트] GEMINI_API_KEY 환경변수 없음');
+      return [];
+    }
+
+    // ✅ 새로운 @google/genai SDK 사용 (Google Search Grounding 지원)
+    const ai = new GoogleGenAI({ apiKey });
+
+    console.log(`[🔍 Google Search] 검색 시작: "${query}"`);
     
-    // Gemini Grounding API 호출 - Gemini 2.5 Flash 사용 (안정적 할당량)
-    const response = await generateGeminiChatResponse(
-      '검색 결과만 제공하세요.', // systemPrompt
-      [{ role: 'user', parts: `다음 쿼리에 대한 검색 결과만 제공해주세요: "${query}"` }], // messages
-      { 
-        model: 'gemini-2.5-flash',
-        temperature: 0.35
-      } // options
-    );
+    // Google Search Grounding 활성화하여 검색 쿼리 실행
+    const groundingTool = { googleSearch: {} };
     
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: query,
+      config: {
+        tools: [groundingTool]  // ✅ Google Search Grounding 활성화
+      }
+    });
+
     // Grounding 메타데이터에서 검색 결과 추출
-    if (response.sources && response.sources.chunks) {
-      return response.sources.chunks.map((chunk: any) => ({
-        url: chunk.url || chunk.uri || '',
-        title: chunk.title || 'Untitled',
-        snippet: chunk.snippet || chunk.text || ''
-      }));
+    const groundingMetadata = response.candidates?.[0]?.groundingMetadata;
+    
+    if (!groundingMetadata) {
+      console.log('[⚠️ 검색 결과 없음] groundingMetadata가 없습니다 (모델이 자체 지식으로 응답)');
+      return [];
+    }
+
+    console.log('[✅ Grounding Metadata 수신]');
+    console.log('  - 검색 쿼리:', groundingMetadata.webSearchQueries);
+    console.log('  - 검색 소스 개수:', groundingMetadata.groundingChunks?.length || 0);
+
+    // groundingChunks에서 검색 결과 추출
+    const chunks: SearchChunk[] = [];
+    if (groundingMetadata.groundingChunks) {
+      for (const chunk of groundingMetadata.groundingChunks) {
+        if (chunk.web) {
+          chunks.push({
+            url: chunk.web.uri || '',
+            title: chunk.web.title || 'Untitled',
+            snippet: '' // groundingSupports에서 추출 가능
+          });
+        }
+      }
+    }
+
+    // groundingSupports에서 스니펫 매핑
+    if (groundingMetadata.groundingSupports) {
+      for (const support of groundingMetadata.groundingSupports) {
+        const chunkIndex = support.groundingChunkIndices?.[0];
+        if (chunkIndex !== undefined && chunks[chunkIndex] && support.segment?.text) {
+          chunks[chunkIndex].snippet = support.segment.text;
+        }
+      }
+    }
+
+    console.log(`[✅ 검색 완료] ${chunks.length}개 결과 반환`);
+    if (chunks.length > 0) {
+      console.log('  샘플 소스:', chunks[0].title, '-', chunks[0].url);
     }
     
-    return [];
+    return chunks;
+    
   } catch (error) {
     console.error('[검색 클라이언트] Google Search 실패:', error);
     return [];
