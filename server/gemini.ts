@@ -188,9 +188,74 @@ async function _generateGeminiChatResponseInternal(
 }
 
 /**
- * 메시지 내용으로 Google Search 수행 (실시간 출처 검색)
+ * 핵심 키워드 추출 (간단한 버전)
+ * 한글 명사 패턴, 숫자, 영문 고유명사 추출
  */
-export async function searchMessageSources(messageContent: string): Promise<{
+function extractKeywords(text: string, maxKeywords: number = 5): string[] {
+  if (!text) return [];
+  
+  // 불용어 (stopwords)
+  const stopwords = new Set(['이', '그', '저', '것', '수', '등', '및', '또', '을', '를', '이를', '그를', '저를', 
+    '의', '가', '에', '에서', '으로', '와', '과', '도', '만', '뿐', '까지', '부터', '에게', '한테']);
+  
+  // 1. 한글 2글자 이상 (명사 패턴)
+  const koreanWords = text.match(/[가-힣]{2,}/g) || [];
+  
+  // 2. 영문 대문자로 시작하는 단어 (고유명사)
+  const properNouns = text.match(/[A-Z][a-z]+/g) || [];
+  
+  // 3. 숫자 포함 패턴 (연도, 날짜 등)
+  const numbers = text.match(/\d{4}년?|\d{1,2}월|\d{1,2}일/g) || [];
+  
+  // 모든 키워드 합치기
+  const allKeywords = [...koreanWords, ...properNouns, ...numbers]
+    .filter(word => !stopwords.has(word) && word.length >= 2)
+    .slice(0, maxKeywords);
+  
+  return allKeywords;
+}
+
+/**
+ * 하이브리드 쿼리 빌더
+ * Primary: agentName + userMessage + 답변 핵심 키워드
+ * Fallback: answerContent 일부
+ */
+function buildHybridQuery(params: {
+  agentName: string;
+  userMessage: string;
+  answerContent: string;
+}): { primary: string; fallback: string } {
+  const { agentName, userMessage, answerContent } = params;
+  
+  // 답변에서 핵심 키워드 추출
+  const keywords = extractKeywords(answerContent, 3);
+  
+  // Primary Query: 에이전트명 + 질문 + 핵심 키워드
+  const primaryParts = [
+    agentName,
+    userMessage.slice(0, 100),
+    ...keywords
+  ].filter(Boolean);
+  
+  const primary = primaryParts.join(' ').slice(0, 200);
+  
+  // Fallback Query: 답변 텍스트 일부
+  const fallback = `"${answerContent.slice(0, 150)}" 관련 출처`;
+  
+  console.log(`[🔨 QUERY BUILDER] Primary: "${primary.slice(0, 80)}..."`);
+  console.log(`[🔨 QUERY BUILDER] Fallback: "${fallback.slice(0, 80)}..."`);
+  
+  return { primary, fallback };
+}
+
+/**
+ * 메시지 내용으로 Google Search 수행 (하이브리드 쿼리 전략)
+ */
+export async function searchMessageSources(params: {
+  agentName: string;
+  userMessage: string;
+  answerContent: string;
+}): Promise<{
   success: boolean;
   sources: Array<{ title: string; url: string; snippet?: string }>;
   error?: string;
@@ -203,20 +268,38 @@ export async function searchMessageSources(messageContent: string): Promise<{
       }] as any,
     });
 
-    const searchQuery = `"${messageContent.slice(0, 200)}" 관련 출처 검색`;
+    // 하이브리드 쿼리 생성
+    const queries = buildHybridQuery(params);
     
-    const result = await geminiModel.generateContent({
+    // Primary Query 시도
+    console.log(`[🔍 PRIMARY SEARCH] Agent: ${params.agentName}, Query: "${queries.primary.slice(0, 50)}..."`);
+    let result = await geminiModel.generateContent({
       contents: [{
         role: "user",
-        parts: [{ text: searchQuery }]
+        parts: [{ text: queries.primary }]
       }]
     });
 
-    const response = result.response;
-    const groundingMetadata = (response as any).candidates?.[0]?.groundingMetadata;
+    let response = result.response;
+    let groundingMetadata = (response as any).candidates?.[0]?.groundingMetadata;
+
+    // Primary Query에서 출처를 못 찾으면 Fallback 시도
+    if (!groundingMetadata || !groundingMetadata.groundingChunks || groundingMetadata.groundingChunks.length === 0) {
+      console.log(`[⚠️ PRIMARY FAILED] No sources found, trying fallback query...`);
+      
+      result = await geminiModel.generateContent({
+        contents: [{
+          role: "user",
+          parts: [{ text: queries.fallback }]
+        }]
+      });
+
+      response = result.response;
+      groundingMetadata = (response as any).candidates?.[0]?.groundingMetadata;
+    }
 
     if (!groundingMetadata || !groundingMetadata.groundingChunks) {
-      console.log(`[🔍 SEARCH] "${messageContent.slice(0, 50)}..." → 0개 출처 발견`);
+      console.log(`[🔍 SEARCH] Both queries failed → 0개 출처 발견`);
       return { success: true, sources: [] };
     }
 
@@ -226,7 +309,7 @@ export async function searchMessageSources(messageContent: string): Promise<{
       snippet: chunk.web?.snippet || ""
     })).filter((s: any) => s.url);
 
-    console.log(`[🔍 SEARCH] "${messageContent.slice(0, 50)}..." → ${sources.length}개 출처 발견`);
+    console.log(`[✅ SEARCH] Found ${sources.length}개 출처`);
     
     return { success: true, sources };
   } catch (error: any) {

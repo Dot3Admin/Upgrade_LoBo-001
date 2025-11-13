@@ -2940,8 +2940,25 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       return;
     }
     
+    // 원본 질문 찾기 (현재 메시지 이전의 사용자 메시지)
+    const messageIndex = messages.findIndex(m => m.id === message.id);
+    let userMessage = '';
+    if (messageIndex > 0) {
+      // 역순으로 탐색해서 첫 번째 사용자 메시지 찾기
+      for (let i = messageIndex - 1; i >= 0; i--) {
+        if (messages[i].senderId) {
+          userMessage = messages[i].content;
+          break;
+        }
+      }
+    }
+    
     // 실시간 검색 시작
-    console.log('[🔍 실시간 출처 검색 시작]');
+    console.log('[🔍 실시간 출처 검색 시작]', {
+      agentName: message.agent?.name,
+      userMessage: userMessage.slice(0, 50),
+      answerContent: message.content.slice(0, 50)
+    });
     setSourcesDialogState({
       isOpen: true,
       messageId: message.id,
@@ -2953,7 +2970,16 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     });
     
     try {
-      const response = await fetch(`/api/messages/${message.id}/search-sources?groupChatId=${groupChatId}`);
+      const response = await fetch(`/api/messages/${message.id}/search-sources`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          groupChatId,
+          agentName: message.agent?.name || '',
+          userMessage,
+          answerContent: message.content
+        })
+      });
       const data = await response.json();
       
       if (!response.ok) {

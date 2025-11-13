@@ -1727,47 +1727,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Delete a single message (admin only)
-  app.get('/api/messages/:messageId/search-sources', isAuthenticated, async (req: any, res) => {
+  // Search sources for a message with hybrid query (agent name + user question + answer keywords)
+  app.post('/api/messages/:messageId/search-sources', isAuthenticated, async (req: any, res) => {
     try {
       const messageId = parseInt(req.params.messageId);
       const userId = req.user?.id;
-      const groupChatId = parseInt(req.query.groupChatId as string);
+      const { groupChatId, agentName, userMessage, answerContent } = req.body;
 
       if (isNaN(messageId)) {
         return res.status(400).json({ success: false, message: "Invalid message ID" });
       }
 
-      if (isNaN(groupChatId)) {
+      if (!groupChatId || isNaN(parseInt(groupChatId))) {
         return res.status(400).json({ success: false, message: "Invalid group chat ID" });
       }
 
+      const groupChatIdNum = parseInt(groupChatId);
+
       // 🔒 접근 권한 체크: 그룹 채팅 멤버인지 확인
-      const groupChat = await storage.getGroupChat(groupChatId);
+      const groupChat = await storage.getGroupChat(groupChatIdNum);
       
       if (!groupChat) {
         return res.status(404).json({ success: false, message: "Group chat not found" });
       }
 
-      const members = await storage.getGroupChatMembers(groupChatId);
+      const members = await storage.getGroupChatMembers(groupChatIdNum);
       const isMember = members.some(m => m.userId === userId) || userId === 'master_admin';
       
       if (!isMember) {
-        console.log(`[ACCESS DENIED] User ${userId} attempted to access chat ${groupChatId} without permission`);
+        console.log(`[ACCESS DENIED] User ${userId} attempted to access chat ${groupChatIdNum} without permission`);
         return res.status(403).json({ success: false, message: "You don't have permission to access this chat" });
       }
 
-      const messages = await storage.getGroupChatMessages(groupChatId);
+      // 🔒 보안: 서버 측에서 메시지 검증 (클라이언트 조작 방지)
+      const messages = await storage.getGroupChatMessages(groupChatIdNum);
       const message = messages.find(m => m.id === messageId);
       
       if (!message) {
         return res.status(404).json({ success: false, message: "Message not found" });
       }
 
-      console.log(`[🔍 SEARCH SOURCES] User ${userId} searching for sources of message ${messageId}: "${message.content.slice(0, 50)}..."`);
+      // 실제 답변 내용으로 대체 (클라이언트 전달값 무시)
+      const verifiedAnswerContent = message.content;
+
+      console.log(`[🔍 HYBRID SEARCH] Message ${messageId}:`, {
+        agentName: agentName?.slice(0, 20),
+        userMessage: userMessage?.slice(0, 50),
+        verifiedAnswerContent: verifiedAnswerContent.slice(0, 50)
+      });
 
       const { searchMessageSources } = await import('./gemini');
-      const result = await searchMessageSources(message.content);
+      const result = await searchMessageSources({
+        agentName: agentName || '',
+        userMessage: userMessage || '',
+        answerContent: verifiedAnswerContent
+      });
 
       if (!result.success) {
         console.error(`[SEARCH SOURCES] Search failed: ${result.error}`);
@@ -1784,7 +1798,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         success: true,
         sources: result.sources || [],
         messageId: messageId,
-        messageContent: message.content.slice(0, 100) // 메시지 일부 반환 (UX 개선)
+        messageContent: answerContent?.slice(0, 100) || '' // 메시지 일부 반환 (UX 개선)
       });
     } catch (error: any) {
       console.error("[❌ SEARCH SOURCES] Error:", error);
