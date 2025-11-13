@@ -25,20 +25,17 @@ function generateCacheKey(query: string): string {
  */
 export async function executeGoogleSearch(query: string): Promise<SearchChunk[]> {
   try {
-    // Gemini Grounding API는 이미 routes.ts의 POST /api/group-chats/:id/search-sources에 구현되어 있음
-    // 여기서는 해당 API를 재사용
     const { generateGeminiChatResponse } = await import('../gemini');
     
-    // Gemini에게 검색만 요청 (답변은 무시)
-    const searchPrompt = `다음 쿼리에 대한 검색 결과만 제공해주세요: "${query}"`;
-    
-    const response = await generateGeminiChatResponse({
-      messages: [{ role: 'user', content: searchPrompt }],
-      modelName: 'gemini-2.0-flash-exp',
-      temperature: 0.35,
-      systemPrompt: '검색 결과만 제공하세요.',
-      useGrounding: true // Grounding 활성화
-    });
+    // Gemini Grounding API 호출 - 올바른 형식으로 수정
+    const response = await generateGeminiChatResponse(
+      '검색 결과만 제공하세요.', // systemPrompt
+      [{ role: 'user', parts: `다음 쿼리에 대한 검색 결과만 제공해주세요: "${query}"` }], // messages
+      { 
+        model: 'gemini-2.0-flash-exp',
+        temperature: 0.35
+      } // options
+    );
     
     // Grounding 메타데이터에서 검색 결과 추출
     if (response.sources && response.sources.chunks) {
