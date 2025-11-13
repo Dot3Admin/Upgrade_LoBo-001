@@ -199,8 +199,8 @@ export async function searchMessageSources(messageContent: string): Promise<{
     const geminiModel = genAI.getGenerativeModel({
       model: "gemini-2.5-flash",
       tools: [{
-        googleSearchRetrieval: {}
-      }],
+        google_search: {}
+      }] as any,
     });
 
     const searchQuery = `"${messageContent.slice(0, 200)}" 관련 출처 검색`;
