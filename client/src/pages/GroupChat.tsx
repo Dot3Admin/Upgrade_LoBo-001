@@ -4750,16 +4750,76 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       <Dialog open={sourcesDialogState.isOpen} onOpenChange={(open) => !open && handleDialogClose()}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>💬 AI 시뮬레이션 응답</DialogTitle>
+            <DialogTitle>📰 출처 {sourcesDialogState.isSearching && <span className="text-sm text-gray-500">(검색 중...)</span>}</DialogTitle>
             <DialogDescription>
-              {sourcesDialogState.selectedSourceIndices 
-                ? "이 텍스트는 다음 출처를 참고했습니다."
-                : "이 응답에 대한 안내입니다."}
+              {sourcesDialogState.isSearching 
+                ? "Google에서 관련 출처를 검색하고 있습니다..."
+                : (sourcesDialogState.fetchedSources !== null
+                  ? (sourcesDialogState.fetchedSources.length > 0 
+                    ? "Google 검색으로 찾은 관련 출처입니다."
+                    : "관련 출처를 찾지 못했습니다.")
+                  : (sourcesDialogState.selectedSourceIndices 
+                    ? "이 텍스트는 다음 출처를 참고했습니다."
+                    : "이 응답은 다음 출처를 참고했습니다."))}
             </DialogDescription>
+            {sourcesDialogState.messageContent && (
+              <div className="mt-2 p-2 bg-gray-100 dark:bg-gray-800 rounded text-sm text-gray-600 dark:text-gray-400 border-l-2 border-blue-500">
+                <div className="font-medium text-xs text-gray-500 dark:text-gray-500 mb-1">검색한 메시지:</div>
+                "{sourcesDialogState.messageContent}..."
+              </div>
+            )}
           </DialogHeader>
           <div className="space-y-2 max-h-96 overflow-y-auto">
-            {/* 기존 출처(precomputed sources)가 있으면 표시 */}
-            {sourcesDialogState.precomputedSources?.chunks && sourcesDialogState.precomputedSources.chunks.length > 0 ? (
+            {sourcesDialogState.isSearching ? (
+              <div className="flex items-center justify-center p-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              </div>
+            ) : sourcesDialogState.fetchedSources !== null ? (
+              sourcesDialogState.fetchedSources.length > 0 ? (
+                sourcesDialogState.fetchedSources.map((source, index) => (
+                  <div
+                    key={index}
+                    className="p-3 border border-gray-200 rounded-lg hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                    data-testid={`source-item-${index}`}
+                  >
+                    <div className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-1">
+                      {source.title}
+                    </div>
+                    {source.snippet && (
+                      <div className="text-xs text-gray-600 dark:text-gray-400 mb-2 line-clamp-2">
+                        {source.snippet}
+                      </div>
+                    )}
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline break-all"
+                      data-testid={`source-link-${index}`}
+                    >
+                      {source.url}
+                    </a>
+                  </div>
+                ))
+              ) : (
+                /* 검색했지만 출처를 못 찾았을 때만 면책 문구 표시 */
+                <div className="p-6 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
+                  <div className="flex items-start gap-3">
+                    <div className="text-2xl">⚠️</div>
+                    <div className="flex-1">
+                      <h4 className="font-medium text-yellow-900 dark:text-yellow-200 mb-2">
+                        AI 시뮬레이션 응답
+                      </h4>
+                      <p className="text-sm text-yellow-800 dark:text-yellow-300 leading-relaxed">
+                        이 응답은 실제 인물의 발언이 아닙니다.<br />
+                        AI가 해당 인물의 스타일을 참고해 만든 시뮬레이션입니다.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )
+            ) : (
+              /* 기존 출처(precomputed sources) 표시 */
               (sourcesDialogState.selectedSourceIndices 
                 ? sourcesDialogState.selectedSourceIndices.map(i => sourcesDialogState.precomputedSources?.chunks?.[i]).filter((s): s is NonNullable<typeof s> => Boolean(s))
                 : sourcesDialogState.precomputedSources?.chunks || []
@@ -4783,22 +4843,6 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                   </a>
                 </div>
               ))
-            ) : (
-              /* 출처가 없으면 면책 문구 표시 */
-              <div className="p-6 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
-                <div className="flex items-start gap-3">
-                  <div className="text-2xl">⚠️</div>
-                  <div className="flex-1">
-                    <h4 className="font-medium text-yellow-900 dark:text-yellow-200 mb-2">
-                      AI 시뮬레이션 응답
-                    </h4>
-                    <p className="text-sm text-yellow-800 dark:text-yellow-300 leading-relaxed">
-                      이 응답은 실제 인물의 발언이 아닙니다.<br />
-                      AI가 해당 인물의 스타일을 참고해 만든 시뮬레이션입니다.
-                    </p>
-                  </div>
-                </div>
-              </div>
             )}
           </div>
         </DialogContent>
