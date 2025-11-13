@@ -429,7 +429,7 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, current
               : isAgentMessage(msg)
               ? 'minimal-message assistant'
               : 'minimal-message other-user-colored'
-          } cursor-pointer select-none`}
+          } ${!isMyMessage(msg) ? 'cursor-pointer' : ''} select-none`}
           style={
             !isMyMessage(msg) && !isAgentMessage(msg) && msg.senderId
               ? {
@@ -438,7 +438,7 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, current
                 }
               : undefined
           }
-          onClick={(e) => {
+          onClick={!isMyMessage(msg) ? (e) => {
             if (showCheckbox && onToggleMessage && msg.id) {
               onToggleMessage(msg.id);
               return;
@@ -446,7 +446,7 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, current
             
             e.stopPropagation();
             onSourceClick?.(msg, null);
-          }}
+          } : undefined}
         >
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
