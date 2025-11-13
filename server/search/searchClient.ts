@@ -27,12 +27,12 @@ export async function executeGoogleSearch(query: string): Promise<SearchChunk[]>
   try {
     const { generateGeminiChatResponse } = await import('../gemini');
     
-    // Gemini Grounding API 호출 - 올바른 형식으로 수정
+    // Gemini Grounding API 호출 - Gemini 2.5 Flash 사용 (안정적 할당량)
     const response = await generateGeminiChatResponse(
       '검색 결과만 제공하세요.', // systemPrompt
       [{ role: 'user', parts: `다음 쿼리에 대한 검색 결과만 제공해주세요: "${query}"` }], // messages
       { 
-        model: 'gemini-2.0-flash-exp',
+        model: 'gemini-2.5-flash',
         temperature: 0.35
       } // options
     );

@@ -441,7 +441,9 @@ export type GptModelOption = typeof GPT_MODEL_OPTIONS[number];
 
 // Gemini 모델 옵션 상수 정의
 export const GEMINI_MODEL_OPTIONS = [
-  "gemini-2.0-flash-exp",    // 최신 실험 모델
+  "gemini-2.5-flash",        // 최신 안정 모델 (권장)
+  "gemini-2.5-pro",          // 최신 고급 추론 모델
+  "gemini-2.0-flash-exp",    // 실험 모델
   "gemini-1.5-flash",        // 빠르고 효율적
   "gemini-1.5-pro",          // 복잡한 추론 작업
   "gemini-1.0-pro"           // 레거시 안정 버전
