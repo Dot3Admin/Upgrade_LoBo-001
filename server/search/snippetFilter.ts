@@ -100,19 +100,33 @@ export function filterSnippets(
   
   const { agentName, userQuestion, requiredKeywords } = context;
   
-  return snippets.filter(snippet => {
+  // 최소 보장할 스니펫 개수
+  const MIN_SNIPPETS_TO_GUARANTEE = 2;
+  
+  const filtered = snippets.filter(snippet => {
     // 1. 도메인 필터링
     if (!isAllowedDomain(snippet.url)) {
       return false;
     }
     
-    // 2. 에이전트 이름 포함 확인
-    if (!containsAgentName(snippet, agentName)) {
+    const snippetText = `${snippet.title} ${snippet.snippet || ''}`;
+    
+    // 2. 질문 키워드 추출
+    const questionKeywords = userQuestion
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(word => word.length >= 2);
+    
+    // 3. 완화된 관련성 체크: 에이전트 이름 OR 질문 키워드 중 하나라도 포함되면 OK
+    const hasAgentName = containsAgentName(snippet, agentName);
+    const hasQuestionKeyword = questionKeywords.length > 0 && 
+                               containsKeywords(snippetText, questionKeywords, 'any');
+    
+    if (!hasAgentName && !hasQuestionKeyword) {
       return false;
     }
     
-    // 3. 필수 키워드 확인 (제공된 경우)
-    const snippetText = `${snippet.title} ${snippet.snippet || ''}`;
+    // 4. 필수 키워드 확인 (제공된 경우)
     if (requiredKeywords && requiredKeywords.length > 0) {
       const mode = searchConfig.requiredKeywordsMode as 'any' | 'all';
       if (!containsKeywords(snippetText, requiredKeywords, mode)) {
@@ -120,21 +134,19 @@ export function filterSnippets(
       }
     }
     
-    // 4. 질문과의 관련성 확인 (간단한 키워드 매칭)
-    const questionKeywords = userQuestion
-      .toLowerCase()
-      .split(/\s+/)
-      .filter(word => word.length >= 2);
-    
-    if (questionKeywords.length > 0) {
-      // 질문 키워드 중 최소 1개는 포함되어야 함
-      if (!containsKeywords(snippetText, questionKeywords, 'any')) {
-        return false;
-      }
-    }
-    
     return true;
   });
+  
+  // 🛡️ 최소 스니펫 보장 안전장치
+  if (filtered.length < MIN_SNIPPETS_TO_GUARANTEE) {
+    console.warn(
+      `[⚠️ SNIPPET FILTER] 필터링 후 ${filtered.length}개만 남음! ` +
+      `원본 상위 ${MIN_SNIPPETS_TO_GUARANTEE}개를 강제 주입합니다.`
+    );
+    return snippets.slice(0, MIN_SNIPPETS_TO_GUARANTEE);
+  }
+  
+  return filtered;
 }
 
 /**
