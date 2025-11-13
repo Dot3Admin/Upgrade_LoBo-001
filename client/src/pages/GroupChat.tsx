@@ -362,6 +362,9 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, current
   const isSystem = isSystemMessage;
   const showCheckbox = isEditMode && isAdmin && msg.id && !isSystem;
   
+  // 출처 존재 여부 확인
+  const hasSources = !!(msg.sources && (msg.sources as any).chunks && (msg.sources as any).chunks.length > 0);
+  
   return (
     <>
     <div
@@ -481,6 +484,16 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, current
           </div>
         )}
       </div>
+      
+      {/* 출처 없는 에이전트 메시지에 면책 문구 표시 */}
+      {isAgentMessage(msg) && !hasSources && !isContinuation && (
+        <div 
+          className="text-[9px] text-gray-400 dark:text-gray-500 px-3 mt-1 leading-tight"
+          data-testid={`disclaimer-${msg.id}`}
+        >
+          이 응답은 실제 인물의 발언이 아닙니다. AI가 해당 인물의 스타일을 참고해 만든 시뮬레이션입니다.
+        </div>
+      )}
       </div>
       </div>
     </div>
