@@ -2702,6 +2702,63 @@ ${characterStatesText}
         // 🎨 단순화된 톤 가이드 (LLM의 내재된 캐릭터 지식 활용)
         console.log(`[🎨 톤 프로파일] ${availableAgents.length}명의 캐릭터 - 단순화된 말투 시스템 사용`);
 
+        // 📰 Evidence-based Response Generation: 각 에이전트별 검색 스니펫 준비
+        const { prepareEvidenceContext, formatEvidenceForPrompt } = await import('./search/evidenceContext');
+        
+        const evidenceByAgent = new Map<number, string>();
+        let hasAnyEvidence = false;
+        
+        console.log(`[🔍 Evidence 준비] ${availableAgents.length}개 에이전트에 대한 검색 시작...`);
+        
+        for (const agent of availableAgents) {
+          try {
+            const evidenceContext = await prepareEvidenceContext(agent, question, true);
+            
+            if (evidenceContext.snippets.length > 0) {
+              const evidencePrompt = formatEvidenceForPrompt(evidenceContext);
+              evidenceByAgent.set(agent.id, evidencePrompt);
+              hasAnyEvidence = true;
+              
+              console.log(`[✅ Evidence] ${agent.name}: ${evidenceContext.snippets.length}개 스니펫 발견`);
+              console.log(`[📋 Audit Trail] ${evidenceContext.auditTrail.join(' → ')}`);
+            } else {
+              console.log(`[⚠️ Evidence] ${agent.name}: 관련 스니펫 없음`);
+            }
+          } catch (error) {
+            console.error(`[❌ Evidence] ${agent.name} 검색 실패:`, error);
+          }
+        }
+        
+        // 모든 에이전트의 evidence를 하나의 섹션으로 통합
+        let evidenceSection = '';
+        if (hasAnyEvidence) {
+          const evidenceBlocks = Array.from(evidenceByAgent.entries())
+            .map(([agentId, evidence]) => {
+              const agent = availableAgents.find(a => a.id === agentId);
+              return `\n**${agent?.name}님을 위한 검색 결과:**\n${evidence}`;
+            })
+            .join('\n\n');
+          
+          evidenceSection = `
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+📰 **[EVIDENCE-BASED RESPONSE SYSTEM]**
+
+다음은 Google 검색으로 찾은 관련 자료입니다. **반드시 이 스니펫을 근거로 답변하세요.**
+
+${evidenceBlocks}
+
+⚠️ **중요 규칙:**
+1. 위 스니펫에 있는 내용만 사용하세요 (외부 지식 금지)
+2. 스니펫에 없는 정보는 "검색 결과에 없습니다"라고 명시
+3. 각 에이전트는 자신에게 할당된 스니펫을 우선 참조
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+`;
+          console.log(`[🎯 Evidence 통합] ${evidenceByAgent.size}개 에이전트에 대한 스니펫을 프롬프트에 주입`);
+        } else {
+          console.log(`[⚠️ Evidence 없음] 모든 에이전트에 대해 관련 스니펫을 찾지 못했습니다`);
+        }
+
         // 언어 레벨 제약사항 추가 (null이 아닐 때만)
         const languageLevelConstraint = languageLevel !== null && languageLevel !== undefined 
           ? `${generateLanguageLevelPrompt(languageLevel)}\n\n` 
@@ -2709,7 +2766,7 @@ ${characterStatesText}
 
         unifiedSystemPrompt = `${languageLevelConstraint}${lifeStagePrompt}${metaPromptSection}Multi-character dialogue orchestrator. Generate ${availableAgents.length} responses.
 ${languageConstraints}
-${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
+${evidenceSection}${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
 - Depth: ${responseGuidance.depth}
 - Length: ${responseGuidance.length}
 - Guidance: ${responseGuidance.guidance}

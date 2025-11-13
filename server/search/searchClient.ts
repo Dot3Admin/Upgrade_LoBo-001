@@ -11,10 +11,11 @@ const searchCache = new Map<string, {
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5분
 
 /**
- * 캐시 키 생성
+ * 캐시 키 생성 (쿼리 문자열 포함)
  */
-function generateCacheKey(agentId: number, normalizedQuestion: string): string {
-  return `${agentId}_${normalizedQuestion.toLowerCase().replace(/\s+/g, '_')}`;
+function generateCacheKey(query: string): string {
+  // 쿼리 자체를 캐시 키로 사용 (정규화)
+  return query.toLowerCase().replace(/\s+/g, '_').substring(0, 200);
 }
 
 /**
@@ -57,9 +58,9 @@ export async function executeGoogleSearch(query: string): Promise<SearchChunk[]>
 
 /**
  * 캐싱이 적용된 검색 함수
- * @param agentId 에이전트 ID
+ * @param agentId 에이전트 ID (로깅용)
  * @param query 검색 쿼리
- * @param normalizedQuestion 정규화된 질문 (캐시 키용)
+ * @param normalizedQuestion 정규화된 질문 (사용 안 함, 호환성 유지)
  * @returns 검색 결과 청크 배열
  */
 export async function searchWithCache(
@@ -67,24 +68,29 @@ export async function searchWithCache(
   query: string,
   normalizedQuestion: string
 ): Promise<SearchChunk[]> {
-  const cacheKey = generateCacheKey(agentId, normalizedQuestion);
+  const cacheKey = generateCacheKey(query);
   
   // 캐시 확인
   const cached = searchCache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
-    console.log(`[🔍 검색 캐시 HIT] ${cacheKey}`);
+    console.log(`[🔍 검색 캐시 HIT] Agent ${agentId}: ${cacheKey.substring(0, 50)}...`);
     return cached.results;
   }
   
   // 캐시 미스 - 실제 검색 수행
-  console.log(`[🔍 검색 캐시 MISS] ${cacheKey} - Google Search 실행`);
+  console.log(`[🔍 검색 캐시 MISS] Agent ${agentId}: ${query}`);
   const results = await executeGoogleSearch(query);
   
-  // 캐시 저장
-  searchCache.set(cacheKey, {
-    results,
-    timestamp: Date.now()
-  });
+  // ⚠️ 빈 결과는 캐시하지 않음 (fallback 검색 허용)
+  if (results.length > 0) {
+    searchCache.set(cacheKey, {
+      results,
+      timestamp: Date.now()
+    });
+    console.log(`[💾 캐시 저장] ${results.length}개 결과 저장 (TTL: 5분)`);
+  } else {
+    console.log(`[⚠️ 캐시 생략] 빈 결과는 캐시하지 않음 (fallback 허용)`);
+  }
   
   // 캐시 정리 (10분 이상 된 항목 제거)
   const now = Date.now();

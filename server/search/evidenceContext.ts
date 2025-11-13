@@ -1,4 +1,3 @@
-import type { Agent } from '@shared/schema';
 import { buildSearchQuery } from './searchQueryBuilder';
 import { filterSnippets, rankSnippets, type SearchChunk } from './snippetFilter';
 import { searchWithCache } from './searchClient';
@@ -21,7 +20,7 @@ export interface EvidenceContext {
  * @returns Evidence Context
  */
 export async function prepareEvidenceContext(
-  agent: Agent,
+  agent: { id: number; name: string; category?: string | null },
   userQuestion: string,
   enableSearch: boolean = true
 ): Promise<EvidenceContext> {
@@ -41,7 +40,7 @@ export async function prepareEvidenceContext(
     // 1. 검색 쿼리 생성
     const querySpecs = buildSearchQuery({
       agentName: agent.name,
-      agentCategory: agent.category,
+      agentCategory: agent.category || undefined,
       userQuestion
     });
     
@@ -104,7 +103,7 @@ export async function prepareEvidenceContext(
  */
 function processResults(
   rawResults: SearchChunk[],
-  agent: Agent,
+  agent: { id: number; name: string; category?: string | null },
   userQuestion: string,
   query: string,
   auditTrail: string[]
