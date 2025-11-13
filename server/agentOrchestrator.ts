@@ -2763,6 +2763,32 @@ ${evidenceBlocks}
           console.log(`[⚠️ Evidence 없음] 모든 에이전트에 대해 관련 스니펫을 찾지 못했습니다`);
         }
 
+        // 토론 상호작용성 강화 지침 (Evidence 활용 강제)
+        const debateGuidelines = `
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⚔️ **[토론 관리자 지침 - 최우선 규칙]**
+
+**📋 토론 지침 1. 발언 인지 강제 (Dialogue Flow):**
+각 에이전트의 발언은 바로 직전 발언자의 핵심 주장, 사용한 근거나 논리적 약점을 반드시 인용하거나 명시적으로 언급한 후, 이에 대한 직접적인 반응을 보이며 토론을 이어가야 한다. 독립적인 독백 형태의 발언은 금지한다.
+
+**💥 토론 지침 2. 역할 기반의 충돌 (Character Conflict):**
+각 에이전트는 자신의 고유한 관점과 성향에 맞춰 상대방의 주장에 반박해야 한다.
+- 도널드 트럼프: 상대방의 주장을 공격적이고 직설적인 언어로 즉시 깎아내리고 '미국 제일주의' 관점에서 반박해야 한다.
+- 이재명: 상대방의 주장에 대해 논리적이고 '국익 및 실용주의' 관점에서 반박해야 하며, 상대방의 주장에 대한 구체적인 대안을 제시해야 한다.
+- 기타 에이전트: 자신의 전문성과 관점에 맞춰 독자적인 주장을 펼치되, 다른 발언자의 논리를 반드시 고려해야 한다.
+
+**🌐 토론 지침 3. 증거 사용 강제 (Evidence Grounding):**
+${hasAnyEvidence 
+  ? `증거(Evidence Context)가 제공되었습니다. 해당 증거를 바탕으로 구체적인 사실과 데이터를 답변에 통합하여 주장의 신뢰도를 높여야 합니다. 증거가 불충분하더라도, LLM 지식으로 회귀하지 말고 증거에서 얻은 키워드와 관점을 확장하여 토론을 진행해야 합니다.`
+  : `증거가 제공되지 않았지만, 검색 쿼리에서 사용된 키워드("${question}")를 활용하여 토론의 초점을 유지하세요. 일반적인 지식보다는 질문의 핵심 개념에 집중한 논쟁을 펼쳐야 합니다.`
+}
+
+⚠️ **중요: 위 3가지 토론 지침은 최우선 규칙입니다. 반드시 준수하세요.**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+`;
+        console.log(`[⚔️ 토론 지침 추가] Evidence 상태: ${hasAnyEvidence ? '있음' : '없음'}`);
+
         // 언어 레벨 제약사항 추가 (null이 아닐 때만)
         const languageLevelConstraint = languageLevel !== null && languageLevel !== undefined 
           ? `${generateLanguageLevelPrompt(languageLevel)}\n\n` 
@@ -2770,7 +2796,7 @@ ${evidenceBlocks}
 
         unifiedSystemPrompt = `${languageLevelConstraint}${lifeStagePrompt}${metaPromptSection}Multi-character dialogue orchestrator. Generate ${availableAgents.length} responses.
 ${languageConstraints}
-${evidenceSection}${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
+${evidenceSection}${debateGuidelines}${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
 - Depth: ${responseGuidance.depth}
 - Length: ${responseGuidance.length}
 - Guidance: ${responseGuidance.guidance}
