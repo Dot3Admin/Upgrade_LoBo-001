@@ -4841,6 +4841,62 @@ export async function setupDocumentFix(app: Express) {
                 // 🏁 멘션 완료 통보만 전송 (typing_end)
                 await broadcastGroupChatStatus(groupChatId, 'typing_end');
                 
+                // 🔍 사후 검색: 각 응답 메시지에 대해 Google Search 실행 및 DB 저장 (백그라운드)
+                (async () => {
+                  try {
+                    const { searchMessageSources } = await import('./gemini');
+                    
+                    for (const response of directResponse.responses) {
+                      if (!response.messageId) {
+                        console.log(`[⚠️ 사후 검색 SKIP] 메시지 ID 없음: ${response.agentName}`);
+                        continue;
+                      }
+                      
+                      // sources가 이미 있으면 스킵
+                      if (response.sources?.chunks && response.sources.chunks.length > 0) {
+                        console.log(`[⚠️ 사후 검색 SKIP] 이미 sources 존재: ${response.agentName} (${response.sources.chunks.length}개)`);
+                        continue;
+                      }
+                      
+                      console.log(`[🔍 사후 검색 시작] 메시지 ${response.messageId} (${response.agentName})`);
+                      
+                      const searchResult = await searchMessageSources({
+                        agentName: response.agentName,
+                        userMessage: content,
+                        answerContent: response.content
+                      });
+                      
+                      if (searchResult.success && searchResult.sources.length > 0) {
+                        console.log(`[✅ 사후 검색 성공] ${searchResult.sources.length}개 출처 발견 - DB 저장 중...`);
+                        
+                        // DB에 sources 저장
+                        const sourcesPayload = {
+                          chunks: searchResult.sources.map((s: any) => ({
+                            url: s.url,
+                            title: s.title,
+                            snippet: s.snippet || ''
+                          }))
+                        };
+                        
+                        await storage.updateGroupChatMessageSources(response.messageId, sourcesPayload);
+                        console.log(`[💾 DB 저장 완료] 메시지 ${response.messageId}에 ${searchResult.sources.length}개 출처 저장`);
+                        
+                        // SSE 브로드캐스트: 프론트엔드 자동 업데이트
+                        // DB에서 업데이트된 메시지 조회 후 브로드캐스트
+                        const updatedMessage = await storage.getGroupChatMessage(response.messageId);
+                        if (updatedMessage) {
+                          await broadcastGroupChatMessage(groupChatId, updatedMessage);
+                          console.log(`[📡 SSE 브로드캐스트] 메시지 ${response.messageId} sources 업데이트 전송`);
+                        }
+                      } else {
+                        console.log(`[⚠️ 사후 검색 실패] 출처를 찾지 못함: ${response.agentName}`);
+                      }
+                    }
+                  } catch (error) {
+                    console.error('[❌ 사후 검색 오류]', error);
+                  }
+                })();
+                
                 // 🎯 멘션 완료 응답 반환
                 return res.status(200).json({
                   userMessage,

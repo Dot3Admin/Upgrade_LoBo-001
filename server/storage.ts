@@ -1621,6 +1621,32 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async getGroupChatMessage(messageId: number): Promise<any | null> {
+    try {
+      const result = await db.select({
+        message: groupChatMessages,
+        sender: users,
+        agent: agents
+      })
+        .from(groupChatMessages)
+        .leftJoin(users, eq(groupChatMessages.senderId, users.id))
+        .leftJoin(agents, eq(groupChatMessages.agentId, agents.id))
+        .where(eq(groupChatMessages.id, messageId))
+        .limit(1);
+      
+      if (result.length === 0) return null;
+      
+      return {
+        ...result[0].message,
+        sender: result[0].sender,
+        agent: result[0].agent
+      };
+    } catch (error) {
+      console.error(`Error getting group chat message ${messageId}:`, error);
+      throw error;
+    }
+  }
+
   // Missing Group Chat methods implementation
   async updateGroupChat(id: number, updates: any): Promise<any> {
     try {
