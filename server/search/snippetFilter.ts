@@ -103,32 +103,17 @@ export function filterSnippets(
   // 최소 보장할 스니펫 개수
   const MIN_SNIPPETS_TO_GUARANTEE = 2;
   
-  const filtered = snippets.filter(snippet => {
-    // 1. 도메인 필터링
+  // 1단계: 필수 필터 (도메인, 필수 키워드) - 반드시 통과해야 함
+  const criticalFiltered = snippets.filter(snippet => {
+    // 도메인 필터링 (필수)
     if (!isAllowedDomain(snippet.url)) {
       return false;
     }
     
-    const snippetText = `${snippet.title} ${snippet.snippet || ''}`;
-    
-    // 2. 질문 키워드 추출
-    const questionKeywords = userQuestion
-      .toLowerCase()
-      .split(/\s+/)
-      .filter(word => word.length >= 2);
-    
-    // 3. 완화된 관련성 체크: 에이전트 이름 OR 질문 키워드 중 하나라도 포함되면 OK
-    const hasAgentName = containsAgentName(snippet, agentName);
-    const hasQuestionKeyword = questionKeywords.length > 0 && 
-                               containsKeywords(snippetText, questionKeywords, 'any');
-    
-    if (!hasAgentName && !hasQuestionKeyword) {
-      return false;
-    }
-    
-    // 4. 필수 키워드 확인 (제공된 경우)
+    // 필수 키워드 확인 (제공된 경우만)
     if (requiredKeywords && requiredKeywords.length > 0) {
       const mode = searchConfig.requiredKeywordsMode as 'any' | 'all';
+      const snippetText = `${snippet.title} ${snippet.snippet || ''}`;
       if (!containsKeywords(snippetText, requiredKeywords, mode)) {
         return false;
       }
@@ -137,16 +122,40 @@ export function filterSnippets(
     return true;
   });
   
-  // 🛡️ 최소 스니펫 보장 안전장치
-  if (filtered.length < MIN_SNIPPETS_TO_GUARANTEE) {
-    console.warn(
-      `[⚠️ SNIPPET FILTER] 필터링 후 ${filtered.length}개만 남음! ` +
-      `원본 상위 ${MIN_SNIPPETS_TO_GUARANTEE}개를 강제 주입합니다.`
-    );
-    return snippets.slice(0, MIN_SNIPPETS_TO_GUARANTEE);
+  // 필수 필터 통과한 것이 없으면 빈 배열 반환 (안전성 우선)
+  if (criticalFiltered.length === 0) {
+    console.warn('[⚠️ SNIPPET FILTER] 도메인 또는 필수 키워드 필터를 통과한 스니펫이 0개입니다.');
+    return [];
   }
   
-  return filtered;
+  // 2단계: 관련성 필터 (에이전트 이름 OR 질문 키워드) - 완화
+  const fullyFiltered = criticalFiltered.filter(snippet => {
+    const snippetText = `${snippet.title} ${snippet.snippet || ''}`;
+    
+    // 질문 키워드 추출
+    const questionKeywords = userQuestion
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(word => word.length >= 2);
+    
+    // 완화된 관련성 체크: 에이전트 이름 OR 질문 키워드 중 하나라도 포함되면 OK
+    const hasAgentName = containsAgentName(snippet, agentName);
+    const hasQuestionKeyword = questionKeywords.length > 0 && 
+                               containsKeywords(snippetText, questionKeywords, 'any');
+    
+    return hasAgentName || hasQuestionKeyword;
+  });
+  
+  // 🛡️ 최소 스니펫 보장 안전장치 - 필수 필터만 통과한 스니펫에서 선택
+  if (fullyFiltered.length < MIN_SNIPPETS_TO_GUARANTEE) {
+    console.warn(
+      `[⚠️ SNIPPET FILTER] 완전 필터링 후 ${fullyFiltered.length}개만 남음! ` +
+      `필수 필터만 통과한 상위 ${MIN_SNIPPETS_TO_GUARANTEE}개를 강제 주입합니다.`
+    );
+    return criticalFiltered.slice(0, MIN_SNIPPETS_TO_GUARANTEE);
+  }
+  
+  return fullyFiltered;
 }
 
 /**
