@@ -145,6 +145,26 @@ export const VISIBILITY_OPTIONS = [
 
 export type VisibilityOption = typeof VISIBILITY_OPTIONS[number];
 
+// CallNAsk 설정 타입 정의
+export type CallNAskConfig = {
+  maxAgents: number;               // 최대 에이전트 수 (기본값: 5)
+  allowedCategories?: string[];    // 허용된 에이전트 카테고리 (선택사항)
+  rateLimitSettings?: {            // Rate limiting 설정 (선택사항)
+    messagesPerMinute?: number;
+    messagesPerDay?: number;
+  };
+};
+
+// CallNAsk 설정 Zod 스키마
+export const callnaskConfigSchema = z.object({
+  maxAgents: z.number().min(1).max(10).default(5),
+  allowedCategories: z.array(z.string()).optional(),
+  rateLimitSettings: z.object({
+    messagesPerMinute: z.number().optional(),
+    messagesPerDay: z.number().optional(),
+  }).optional(),
+});
+
 // 🤝 관계 매트릭스 타입 정의 (챗봇 간 관계)
 export type RelationshipEdge = {
   from: string;     // 발화자 (챗봇 이름)
@@ -477,6 +497,8 @@ export const groupChats = pgTable("group_chats", {
   sharingMode: varchar("sharing_mode", { length: 20 }).default("shared"), // 공유 모드: 'shared' (실제 방 공유), 'template' (설정만 공유)
   embedCode: varchar("embed_code", { length: 100 }), // 웹 임베드용 고유 코드 (UUID)
   allowedDomains: jsonb("allowed_domains"), // 임베드 허용 도메인 목록 (배열)
+  callnaskEnabled: boolean("callnask_enabled").default(false), // CallNAsk 모드 활성화 여부 (로그인 없이 캐릭터 호출 가능)
+  callnaskConfig: jsonb("callnask_config"), // CallNAsk 설정 (maxAgents, allowedCategories, rateLimitSettings)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   lastMessageAt: timestamp("last_message_at").defaultNow(),

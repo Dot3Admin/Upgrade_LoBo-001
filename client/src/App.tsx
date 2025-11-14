@@ -19,6 +19,7 @@ import ChatSettings from "@/pages/ChatSettings";
 import TabletLayout from "@/components/TabletLayout";
 import NotFound from "@/pages/not-found";
 import EmbedChat from "@/pages/EmbedChat";
+import CallNAskEmbed from "@/pages/CallNAskEmbed";
 import CardHome from "@/pages/CardHome";
 import { TokenGaugeBar } from "@/components/TokenGaugeBar";
 
@@ -115,6 +116,7 @@ function Router() {
     <Suspense fallback={<LoadingFallback />}>
       {isAuthenticated && isAdmin && <TokenGaugeBar limit={1000000} period={24} />}
       <Switch>
+        <Route path="/embed/:embedCode/callnask" component={CallNAskEmbed} />
         <Route path="/embed/:embedCode" component={EmbedChat} />
         
         {!isAuthenticated ? (

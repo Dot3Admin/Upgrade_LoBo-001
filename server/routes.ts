@@ -55,6 +55,19 @@ interface UserMessageEntry {
 const recentUserMessages = new Map<string, UserMessageEntry>();
 const MESSAGE_DUPLICATE_WINDOW_MS = 10000; // 🔧 10초로 단축 (락 해제 대기 시간 단축)
 
+// 🎭 CallNAsk Guest Token 관리
+interface GuestSession {
+  token: string;
+  embedCode: string;
+  groupChatId: number;
+  origin: string;
+  createdAt: number;
+  expiresAt: number;
+  selectedAgents: number[]; // 선택된 에이전트 ID 목록
+}
+const guestSessions = new Map<string, GuestSession>();
+const GUEST_TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24시간
+
 
 
 
@@ -4028,7 +4041,17 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/group-chats', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.id;
-      let { title, agentIds, userIds, visibility, sharingMode, allowedDomains } = req.body;
+      let { 
+        title, 
+        agentIds, 
+        userIds, 
+        visibility, 
+        sharingMode, 
+        embedEnabled, 
+        callnaskEnabled, 
+        callnaskConfig, 
+        allowedDomains 
+      } = req.body;
       
       // visibility 검증: 허용된 옵션만 사용
       const validVisibilityOptions = ['public', 'private', 'embed'];
@@ -4110,6 +4133,8 @@ export async function setupDocumentFix(app: Express) {
         visibility: groupVisibility,
         sharingMode: groupSharingMode,
         embedCode,
+        callnaskEnabled: callnaskEnabled ?? false,
+        callnaskConfig: callnaskConfig ?? null,
         allowedDomains: (groupVisibility === 'embed' && allowedDomains && Array.isArray(allowedDomains)) 
           ? allowedDomains 
           : null
@@ -4317,10 +4342,6 @@ export async function setupDocumentFix(app: Express) {
         return res.status(400).json({ message: "메시지 내용이 필요합니다." });
       }
 
-      if (!senderName || !senderName.trim()) {
-        return res.status(400).json({ message: "이름이 필요합니다." });
-      }
-
       // embedCode로 그룹 채팅 조회
       const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
       if (!groupChat) {
@@ -4332,12 +4353,44 @@ export async function setupDocumentFix(app: Express) {
         return res.status(403).json({ message: "This chat is not embeddable" });
       }
 
-      // 익명 사용자 메시지 저장 (senderId는 null, senderName만 사용)
+      // CallNAsk 모드 처리
+      let selectedAgentIds: number[] | null = null;
+      let guestToken: string | null = null;
+
+      if (groupChat.callnaskEnabled) {
+        // CallNAsk 모드: guest token 필수
+        const authHeader = req.headers.authorization;
+        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+          return res.status(401).json({ message: "Guest token required for CallNAsk mode" });
+        }
+
+        guestToken = authHeader.substring(7);
+        const guestSession = guestSessions.get(guestToken);
+
+        if (!guestSession || guestSession.embedCode !== embedCode) {
+          return res.status(401).json({ message: "Invalid or expired guest session" });
+        }
+
+        selectedAgentIds = guestSession.selectedAgentIds;
+
+        if (!selectedAgentIds || selectedAgentIds.length === 0) {
+          return res.status(400).json({ message: "No agents selected. Please select at least one agent." });
+        }
+
+        // senderName은 CallNAsk 모드에서는 선택사항 (guest session이 있으므로)
+      } else {
+        // 일반 embed 모드: senderName 필수
+        if (!senderName || !senderName.trim()) {
+          return res.status(400).json({ message: "이름이 필요합니다." });
+        }
+      }
+
+      // 익명 사용자 메시지 저장
       const message = await storage.createGroupChatMessage({
         groupChatId: groupChat.id,
         content: content.trim(),
         senderId: null, // 익명 사용자
-        senderName: senderName.trim(),
+        senderName: senderName ? senderName.trim() : (guestToken ? 'Guest' : 'Anonymous'),
         agentId: null,
         questionAsked: null,
         analysisResult: null,
@@ -4354,7 +4407,7 @@ export async function setupDocumentFix(app: Express) {
       // 🤖 백그라운드에서 AI 에이전트 자동 응답 생성
       setImmediate(async () => {
         try {
-          console.log(`[🤖 임베드 챗봇] 자동 응답 시작: groupChatId=${groupChat.id}`);
+          console.log(`[🤖 임베드 챗봇] 자동 응답 시작: groupChatId=${groupChat.id}, CallNAsk=${groupChat.callnaskEnabled}`);
           
           // 그룹 채팅의 에이전트 조회
           const groupAgents = await storage.getGroupChatAgents(groupChat.id);
@@ -4363,9 +4416,14 @@ export async function setupDocumentFix(app: Express) {
             return;
           }
 
-          // 모든 에이전트 정보 조회
+          // 에이전트 정보 조회
           const agents: Agent[] = [];
           for (const groupAgent of groupAgents) {
+            // CallNAsk 모드: selectedAgentIds에 있는 에이전트만 필터링
+            if (selectedAgentIds && !selectedAgentIds.includes(groupAgent.agentId)) {
+              continue;
+            }
+
             const agent = await storage.getAgent(groupAgent.agentId);
             if (agent) {
               agents.push(agent);
@@ -4373,19 +4431,21 @@ export async function setupDocumentFix(app: Express) {
           }
 
           if (agents.length === 0) {
-            console.log(`[🤖 임베드 챗봇] 에이전트 정보 조회 실패`);
+            console.log(`[🤖 임베드 챗봇] 에이전트 정보 조회 실패 또는 선택된 에이전트 없음`);
             return;
           }
 
-          // AgentOrchestrator를 사용하여 모든 에이전트 응답 생성
+          console.log(`[🤖 임베드 챗봇] ${agents.length}개 에이전트 응답 생성 중: ${agents.map(a => a.name).join(', ')}`);
+
+          // AgentOrchestrator를 사용하여 에이전트 응답 생성
           const { AgentOrchestrator } = await import('./agentOrchestrator');
           const orchestrator = AgentOrchestrator.getInstance();
           
           const response = await orchestrator.handleDirectMention(
-            agents, // 모든 에이전트
+            agents, // 선택된 에이전트들
             content.trim(),
             groupChat.id,
-            'anonymous', // 익명 사용자
+            guestToken || 'anonymous', // Guest token 또는 익명 사용자
             `embed_${Date.now()}`, // 임시 userTurnId
             'ko' // 기본 언어 한국어
           );
@@ -10216,6 +10276,280 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
   });
   
   // ==================== END 세계관 자동 분석 API ====================
+
+  // ==================== CallNAsk 임베드 API (로그인 없이 캐릭터 호출) ====================
+  
+  // 🔐 Origin Validation 함수
+  function validateOrigin(origin: string | undefined, allowedDomains: string[] | null): boolean {
+    if (!origin) return false;
+    if (!allowedDomains || allowedDomains.length === 0) return true; // 모든 도메인 허용
+    
+    try {
+      const originUrl = new URL(origin);
+      const hostname = originUrl.hostname;
+      
+      return allowedDomains.some(domain => {
+        // 정확히 일치하거나 서브도메인 허용
+        return hostname === domain || hostname.endsWith(`.${domain}`);
+      });
+    } catch (error) {
+      console.error('[🔐 ORIGIN VALIDATION] URL 파싱 실패:', error);
+      return false;
+    }
+  }
+  
+  // 🎭 Guest Token 생성 함수
+  function generateGuestToken(): string {
+    return `guest_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`;
+  }
+  
+  // 🎭 만료된 Guest Session 정리 함수
+  function cleanupExpiredGuestSessions() {
+    const now = Date.now();
+    for (const [token, session] of guestSessions.entries()) {
+      if (session.expiresAt < now) {
+        guestSessions.delete(token);
+        console.log(`[🧹 CLEANUP] 만료된 guest session 제거: ${token}`);
+      }
+    }
+  }
+  
+  // 주기적으로 만료된 세션 정리 (1시간마다)
+  setInterval(cleanupExpiredGuestSessions, 60 * 60 * 1000);
+  
+  // 🔐 POST /api/embed/:embedCode/session - Guest 세션 생성
+  app.post('/api/embed/:embedCode/session', async (req, res) => {
+    try {
+      const { embedCode } = req.params;
+      const origin = req.headers.origin || req.headers.referer;
+      
+      console.log('[🎭 GUEST SESSION] 세션 생성 요청:', { embedCode, origin });
+      
+      // 1. embedCode로 그룹 채팅방 조회
+      const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+      if (!groupChat) {
+        return res.status(404).json({ message: '채팅방을 찾을 수 없습니다.' });
+      }
+      
+      // 2. CallNAsk 모드 확인
+      if (!groupChat.callnaskEnabled) {
+        return res.status(403).json({ message: 'CallNAsk 모드가 비활성화되어 있습니다.' });
+      }
+      
+      // 3. 웹 임베드 활성화 확인
+      if (!groupChat.embedEnabled) {
+        return res.status(403).json({ message: '웹 임베드가 비활성화되어 있습니다.' });
+      }
+      
+      // 4. Origin validation
+      const allowedDomains = groupChat.allowedDomains as string[] | null;
+      if (!validateOrigin(origin, allowedDomains)) {
+        console.log('[🔐 ORIGIN BLOCKED]', { origin, allowedDomains });
+        return res.status(403).json({ message: '허용되지 않은 도메인입니다.' });
+      }
+      
+      // 5. Guest Token 생성
+      const guestToken = generateGuestToken();
+      const now = Date.now();
+      const expiresAt = now + GUEST_TOKEN_EXPIRY_MS;
+      
+      const guestSession: GuestSession = {
+        token: guestToken,
+        embedCode,
+        groupChatId: groupChat.id,
+        origin: origin || '',
+        createdAt: now,
+        expiresAt,
+        selectedAgents: [],
+      };
+      
+      guestSessions.set(guestToken, guestSession);
+      
+      console.log('[✅ GUEST SESSION] 생성 완료:', {
+        token: guestToken,
+        groupChatId: groupChat.id,
+        expiresIn: '24시간',
+      });
+      
+      res.json({
+        token: guestToken,
+        expiresAt,
+        groupChatId: groupChat.id,
+        title: groupChat.title || '채팅방',
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ GUEST SESSION] 생성 실패:', error);
+      res.status(500).json({ message: 'Guest 세션 생성 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // 🔍 GET /api/embed/:embedCode - CallNAsk 채팅방 정보 조회 (인증 불필요)
+  app.get('/api/embed/:embedCode', async (req, res) => {
+    try {
+      const { embedCode } = req.params;
+      
+      const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+      if (!groupChat) {
+        return res.status(404).json({ message: '채팅방을 찾을 수 없습니다.' });
+      }
+      
+      if (!groupChat.callnaskEnabled || !groupChat.embedEnabled) {
+        return res.status(403).json({ message: 'CallNAsk 모드가 비활성화되어 있습니다.' });
+      }
+      
+      // 공개 정보만 반환 (보안)
+      res.json({
+        id: groupChat.id,
+        title: groupChat.title || '채팅방',
+        callnaskConfig: groupChat.callnaskConfig || { maxAgents: 5 },
+        provider: groupChat.provider,
+        model: groupChat.model,
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ CALLNASK INFO] 조회 실패:', error);
+      res.status(500).json({ message: '채팅방 정보 조회 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // 🤖 GET /api/embed/:embedCode/agents - CallNAsk 공개 에이전트 목록 조회
+  app.get('/api/embed/:embedCode/agents', async (req, res) => {
+    try {
+      const { embedCode } = req.params;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      
+      // Guest token 검증
+      if (!guestToken) {
+        return res.status(401).json({ message: 'Guest token이 필요합니다.' });
+      }
+      
+      const guestSession = guestSessions.get(guestToken);
+      if (!guestSession) {
+        return res.status(401).json({ message: '유효하지 않은 guest token입니다.' });
+      }
+      
+      if (guestSession.expiresAt < Date.now()) {
+        guestSessions.delete(guestToken);
+        return res.status(401).json({ message: 'Guest token이 만료되었습니다.' });
+      }
+      
+      if (guestSession.embedCode !== embedCode) {
+        return res.status(403).json({ message: '다른 채팅방의 token입니다.' });
+      }
+      
+      // 공개 에이전트 목록 조회 (visibility='public'만)
+      const allAgents = await storage.getAllAgents();
+      const publicAgents = allAgents.filter((agent: any) => agent.visibility === 'public');
+      
+      // callnaskConfig의 allowedCategories 필터링 (선택사항)
+      const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+      const callnaskConfig = groupChat?.callnaskConfig as any;
+      
+      let filteredAgents = publicAgents;
+      if (callnaskConfig?.allowedCategories && callnaskConfig.allowedCategories.length > 0) {
+        filteredAgents = publicAgents.filter((agent: any) => 
+          callnaskConfig.allowedCategories.includes(agent.upperCategory) ||
+          callnaskConfig.allowedCategories.includes(agent.lowerCategory)
+        );
+      }
+      
+      // 에이전트 정보 간소화 (필요한 정보만)
+      const agents = filteredAgents.map((agent: any) => ({
+        id: agent.id,
+        name: agent.name,
+        icon: agent.icon,
+        backgroundColor: agent.backgroundColor,
+        description: agent.description,
+        upperCategory: agent.upperCategory,
+        lowerCategory: agent.lowerCategory,
+      }));
+      
+      res.json({
+        agents,
+        selectedAgents: guestSession.selectedAgents,
+        maxAgents: callnaskConfig?.maxAgents || 5,
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ CALLNASK AGENTS] 조회 실패:', error);
+      res.status(500).json({ message: '에이전트 목록 조회 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // ✨ POST /api/embed/:embedCode/agents - CallNAsk 에이전트 선택/해제
+  app.post('/api/embed/:embedCode/agents', async (req, res) => {
+    try {
+      const { embedCode } = req.params;
+      const { agentId, action } = req.body; // action: 'add' | 'remove'
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      
+      // Guest token 검증
+      if (!guestToken) {
+        return res.status(401).json({ message: 'Guest token이 필요합니다.' });
+      }
+      
+      const guestSession = guestSessions.get(guestToken);
+      if (!guestSession) {
+        return res.status(401).json({ message: '유효하지 않은 guest token입니다.' });
+      }
+      
+      if (guestSession.expiresAt < Date.now()) {
+        guestSessions.delete(guestToken);
+        return res.status(401).json({ message: 'Guest token이 만료되었습니다.' });
+      }
+      
+      if (guestSession.embedCode !== embedCode) {
+        return res.status(403).json({ message: '다른 채팅방의 token입니다.' });
+      }
+      
+      // callnaskConfig에서 maxAgents 확인
+      const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+      const callnaskConfig = groupChat?.callnaskConfig as any;
+      const maxAgents = callnaskConfig?.maxAgents || 5;
+      
+      if (action === 'add') {
+        // 이미 선택되어 있는지 확인
+        if (guestSession.selectedAgents.includes(agentId)) {
+          return res.status(400).json({ message: '이미 선택된 에이전트입니다.' });
+        }
+        
+        // 최대 개수 확인
+        if (guestSession.selectedAgents.length >= maxAgents) {
+          return res.status(400).json({ 
+            message: `최대 ${maxAgents}명까지만 선택할 수 있습니다.` 
+          });
+        }
+        
+        // 에이전트 추가
+        guestSession.selectedAgents.push(agentId);
+        console.log(`[✅ AGENT ADD] Guest ${guestToken.slice(0, 20)}... 에이전트 ${agentId} 추가`);
+        
+      } else if (action === 'remove') {
+        // 에이전트 제거
+        const index = guestSession.selectedAgents.indexOf(agentId);
+        if (index > -1) {
+          guestSession.selectedAgents.splice(index, 1);
+          console.log(`[➖ AGENT REMOVE] Guest ${guestToken.slice(0, 20)}... 에이전트 ${agentId} 제거`);
+        }
+      } else {
+        return res.status(400).json({ message: 'Invalid action. Use "add" or "remove".' });
+      }
+      
+      res.json({
+        selectedAgents: guestSession.selectedAgents,
+        maxAgents,
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ CALLNASK AGENT SELECT] 실패:', error);
+      res.status(500).json({ message: '에이전트 선택/해제 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // ==================== END CallNAsk 임베드 API ====================
 
   // 🔒 SSE endpoint for real-time updates with authentication (moved from index.ts)
   app.get('/events', isAuthenticated, (req, res) => {
