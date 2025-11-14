@@ -3123,35 +3123,17 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
                       ? partialMessage.substring(existing.content.length)
                       : partialMessage;
                     
-                    console.log(`[🔍 DEBUG] 증분 크기: ${increment.length}자, 에이전트: ${matchedAgent.name}`);
-                    
-                    // 🎯 단어 단위 분할 및 순차 브로드캐스트
+                    // 🌊 증분만 브로드캐스트
                     const { broadcastWithEventId } = await import('./index');
+                    broadcastWithEventId('agent_streaming_chunk', {
+                      groupChatId,
+                      agentId: matchedAgent.id,
+                      agentName: matchedAgent.name,
+                      partialContent: increment,  // ✅ 증분!
+                      userTurnId: userTurnId || ''
+                    }, `stream_${groupChatId}_${matchedAgent.id}_${Date.now()}`);
                     
-                    // 증분을 단어 단위로 분할 (공백, 줄바꿈 포함)
-                    const tokens = increment.split(/(\s+)/);
-                    
-                    for (let i = 0; i < tokens.length; i++) {
-                      const token = tokens[i];
-                      if (token) {
-                        broadcastWithEventId('agent_streaming_chunk', {
-                          groupChatId,
-                          agentId: matchedAgent.id,
-                          agentName: matchedAgent.name,
-                          partialContent: token,  // ✅ 단어 단위!
-                          userTurnId: userTurnId || ''
-                        }, `stream_${groupChatId}_${matchedAgent.id}_${Date.now()}_${i}`);
-                        
-                        broadcastCount++;
-                        
-                        // 단어 간 짧은 지연 (실시간 타이핑 효과)
-                        if (i < tokens.length - 1) {
-                          await new Promise(resolve => setTimeout(resolve, 15));
-                        }
-                      }
-                    }
-                    
-                    console.log(`[🌊 단어 분할] ${tokens.filter(t => t).length}개 토큰 브로드캐스트 완료`);
+                    broadcastCount++;
                     
                     partialMessages.set(matchedAgent.id, {
                       content: partialMessage,

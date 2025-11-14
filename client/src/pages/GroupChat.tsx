@@ -1231,7 +1231,18 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     }
   }, [groupChatId]);
   
-  // ⚡ agentStreaming 이벤트 리스너 (실시간 타이핑 효과)
+  // 🎬 타이핑 큐 시스템 (ChatGPT 스타일) - Ref 사용으로 closure 문제 해결
+  interface TypingQueueItem {
+    char: string;
+    agentId: number;
+    agentName: string;
+    agentIcon: string;
+    agentColor: string;
+    userTurnId: number;
+  }
+  const typingQueueRef = useRef<Record<string, TypingQueueItem[]>>({});
+  
+  // ⚡ agentStreaming 이벤트 리스너 (타이핑 큐에 추가)
   useEffect(() => {
     const handleAgentStreaming = (event: Event) => {
       const customEvent = event as CustomEvent;
@@ -1240,30 +1251,57 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       if (eventGroupChatId !== parseInt(groupChatId || '0')) return;
       
       const key = `${eventGroupChatId}:${userTurnId}:${agentId}`;
-      setStreamingByTurn(prev => {
-        // ✅ 증분 누적 (덮어쓰기 → 이어붙이기)
-        const existing = prev[key];
-        const accumulatedContent = existing 
-          ? existing.partialContent + partialContent  // 기존 + 새 증분
-          : partialContent;
-        
-        return {
-          ...prev,
-          [key]: {
-            partialContent: accumulatedContent,  // ✅ 누적된 내용
-            agentId,
-            agentName,
-            agentIcon,
-            agentColor,
-            userTurnId
-          }
-        };
-      });
+      
+      // partialContent를 글자 단위로 쪼개서 큐에 추가
+      const chars = partialContent.split('');
+      const queueItems: TypingQueueItem[] = chars.map(char => ({
+        char,
+        agentId,
+        agentName,
+        agentIcon,
+        agentColor,
+        userTurnId
+      }));
+      
+      // Ref에 직접 추가 (closure 문제 해결)
+      if (!typingQueueRef.current[key]) {
+        typingQueueRef.current[key] = [];
+      }
+      typingQueueRef.current[key].push(...queueItems);
+      
+      console.log(`[🎬 타이핑 큐] ${chars.length}자 추가 - ${agentName} (키: ${key})`);
     };
     
     window.addEventListener('agentStreaming', handleAgentStreaming);
     return () => window.removeEventListener('agentStreaming', handleAgentStreaming);
   }, [groupChatId]);
+  
+  // 🎬 타이핑 큐 처리 (15ms마다 한 글자씩)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      // Ref에서 직접 읽기 (최신 상태 보장)
+      for (const key in typingQueueRef.current) {
+        if (typingQueueRef.current[key].length > 0) {
+          const item = typingQueueRef.current[key].shift()!;
+          
+          // streamingByTurn에 글자 추가
+          setStreamingByTurn(prev => ({
+            ...prev,
+            [key]: {
+              partialContent: (prev[key]?.partialContent || '') + item.char,
+              agentId: item.agentId,
+              agentName: item.agentName,
+              agentIcon: item.agentIcon,
+              agentColor: item.agentColor,
+              userTurnId: item.userTurnId
+            }
+          }));
+        }
+      }
+    }, 15); // 15ms마다 한 글자
+    
+    return () => clearInterval(interval);
+  }, []);
   
   // 🚀 "생각 중" 인디케이터 상태 (사용자 요청 기능)
   const [thinkingIndicators, setThinkingIndicators] = useState<Array<{
@@ -1389,6 +1427,28 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     // typing_end 이벤트를 받으면 조건 없이 typing indicator 제거
     // (점진적 파싱으로 메시지가 이미 도착한 상태이므로 대기 불필요)
     requestAnimationFrame(() => {
+      // 🚀 남은 타이핑 큐 flush (즉시 표시)
+      for (const key in typingQueueRef.current) {
+        if (typingQueueRef.current[key].length > 0) {
+          const remainingChars = typingQueueRef.current[key].map(item => item.char).join('');
+          const firstItem = typingQueueRef.current[key][0];
+          
+          setStreamingByTurn(prev => ({
+            ...prev,
+            [key]: {
+              partialContent: (prev[key]?.partialContent || '') + remainingChars,
+              agentId: firstItem.agentId,
+              agentName: firstItem.agentName,
+              agentIcon: firstItem.agentIcon,
+              agentColor: firstItem.agentColor,
+              userTurnId: firstItem.userTurnId
+            }
+          }));
+          
+          console.log(`[⚡ 큐 플러시] ${remainingChars.length}자 즉시 표시 - ${firstItem.agentName}`);
+        }
+      }
+      
       // 타이머 클리어
       if (sendTimeoutRef.current) {
         clearTimeout(sendTimeoutRef.current);
@@ -1400,7 +1460,8 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       
       // ✅ 스트리밍 상태 초기화 (중복 방지)
       setStreamingByTurn({});
-      console.log(`[🧹 스트리밍 정리] typing_end 수신 - streamingByTurn 초기화`);
+      typingQueueRef.current = {}; // 타이핑 큐도 초기화
+      console.log(`[🧹 스트리밍 정리] typing_end 수신 - streamingByTurn 및 typingQueue 초기화`);
       setIsSendingDisabled(false);
       setShouldEndTyping(false);
       setWaitingForBotMessageId(null);
