@@ -1,0 +1,39 @@
+[NEW 체크] 카드 30 (타입: folder, 체크ID: 6): false, cardViews 개수: 24
+injected.js:27 [NEW 체크] 카드 37 (타입: chat, 체크ID: 37): false, cardViews 개수: 24
+injected.js:27 [NEW 체크] 카드 51 (타입: folder, 체크ID: 7): true, cardViews 개수: 24
+injected.js:27 [NEW 체크] 카드 61 (타입: chat, 체크ID: 61): false, cardViews 개수: 24
+injected.js:27 [NEW 체크] 카드 63 (타입: chat, 체크ID: 63): false, cardViews 개수: 24
+injected.js:27 [NEW 체크] 카드 64 (타입: chat, 체크ID: 64): true, cardViews 개수: 24
+injected.js:27 [NEW 체크] 카드 4 (타입: chat, 체크ID: 4): false, cardViews 개수: 24
+injected.js:27 [NEW 체크] 카드 1 (타입: folder, 체크ID: 2): true, cardViews 개수: 24
+injected.js:27 [⏱️ 큐 상태] 큐에 1개 메시지 대기 중
+injected.js:27 [🔍 typing_end 수신] 점진적 파싱 완료 - typing indicator 즉시 제거
+injected.js:27 [⚡ 큐 플러시] typing_end 수신 - 큐에 남은 1개 메시지 즉시 표시
+injected.js:27 [📤 REDUCER PROCESSING] 메시지 10914 처리 중 (seq: 3)
+injected.js:27 [🚫 REDUCER DUPLICATE] 메시지 key=230:1763146190672_user1081_9n86ct:610:1 이미 존재 - UPSERT
+injected.js:27 [⚡ 큐 플러시] 202자 즉시 표시 - 도널드 트럼프
+injected.js:27 [🧹 스트리밍 정리] typing_end 수신 - streamingByTurn 및 typingQueue 초기화
+injected.js:27 [✅ Phase 2 완료] 359개 메시지 최종 처리 (총 360개 중, 스트리밍 포함)
+injected.js:27 === 📊 프론트엔드 수신 메시지 (마지막) ===
+injected.js:27 전체 메시지 개수: 360
+injected.js:27 마지막 메시지 ID: 10914
+injected.js:27 마지막 메시지 길이: 209자
+injected.js:27 줄바꿈 개수: 0
+injected.js:27 표 포함: false
+injected.js:27 === 처음 300자 (이스케이프) ===
+injected.js:27 "기후 변화? 그거 완전 사기야! 내가 대통령일 때 파리 기후 협정에서 탈퇴한 이유가 뭔지 알아? 미국 경제에 엄청난 부담을 주기 때문이지! 우리는 미국을 다시 위대하게 만들어야 하고, 그런 쓸데없는 협정에 돈 낭비할 시간이 없어. 경제적 이익이 최우선이야. 바이든이 다시 들어와서 규제 완화를 엉망으로 만들고 있지만, 두고 봐. 내가 다시 돌아가서 전부 되돌려 놓을 테니까!"
+injected.js:27 [⏱️ 메시지 변경 감지] 총 360개 메시지, 초기로딩=false
+injected.js:27 [⏱️ 비교] 이전 메시지 360개, 현재 메시지 360개
+injected.js:27 [⏱️ 필터링] 새 메시지 0개 발견: []
+injected.js:27 [⏱️ 스킵] 새 메시지 없음
+injected.js:27 [⏱️ 봇 답변 감지] 1개 답변 도착
+injected.js:27 [⏱️ 답변 간격 타이머 시작] 다음 답변 30초 대기
+injected.js:27 [NEW 체크] 카드 30 (타입: folder, 체크ID: 6): false, cardViews 개수: 24
+injected.js:27 [NEW 체크] 카드 37 (타입: chat, 체크ID: 37): false, cardViews 개수: 24
+injected.js:27 [NEW 체크] 카드 51 (타입: folder, 체크ID: 7): true, cardViews 개수: 24
+injected.js:27 [NEW 체크] 카드 61 (타입: chat, 체크ID: 61): false, cardViews 개수: 24
+injected.js:27 [NEW 체크] 카드 63 (타입: chat, 체크ID: 63): false, cardViews 개수: 24
+injected.js:27 [NEW 체크] 카드 64 (타입: chat, 체크ID: 64): true, cardViews 개수: 24
+injected.js:27 [NEW 체크] 카드 4 (타입: chat, 체크ID: 4): false, cardViews 개수: 24
+injected.js:27 [NEW 체크] 카드 1 (타입: folder, 체크ID: 2): true, cardViews 개수: 24
+injected.js:27 [✅ Phase 2 완료] 360개 메시지 최종 처리 (총 360개 중, 스트리밍 포함)

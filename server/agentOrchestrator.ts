@@ -3129,6 +3129,8 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
                       groupChatId,
                       agentId: matchedAgent.id,
                       agentName: matchedAgent.name,
+                      agentIcon: matchedAgent.icon,
+                      agentColor: matchedAgent.background_color,
                       partialContent: increment,  // ✅ 증분!
                       userTurnId: userTurnId || ''
                     }, `stream_${groupChatId}_${matchedAgent.id}_${Date.now()}`);

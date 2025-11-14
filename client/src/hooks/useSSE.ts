@@ -103,7 +103,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
           console.log(`실시간 에이전트 아이콘 업데이트 수신됨 (에이전트 ID: ${data.agentId})`);
         } else if (data.type === 'agent_streaming_chunk') {
           // 🎬 실시간 타이핑: 부분 응답 수신
-          const { groupChatId, agentId, agentName, partialContent, userTurnId } = data;
+          const { groupChatId, agentId, agentName, agentIcon, agentColor, partialContent, userTurnId } = data;
           
           console.log(`[🎬 SSE STREAMING] ${agentName} 부분 응답: ${partialContent.length}자`);
           
@@ -113,6 +113,8 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
               groupChatId,
               agentId,
               agentName,
+              agentIcon,
+              agentColor,
               partialContent,
               userTurnId
             }
