@@ -62,11 +62,14 @@ interface CallNAskRoom {
 function CallNAskRoomsDropdown() {
   const [, setLocation] = useLocation();
   
-  const { data: rooms, isLoading } = useQuery<CallNAskRoom[]>({
+  const { data: rooms, isLoading, error } = useQuery<CallNAskRoom[]>({
     queryKey: ['/api/callnask/rooms'],
   });
 
+  console.log('[CALLNASK DROPDOWN]', { rooms, isLoading, error });
+
   if (isLoading || !rooms || rooms.length === 0) {
+    console.log('[CALLNASK DROPDOWN] 숨김:', { isLoading, hasRooms: !!rooms, count: rooms?.length });
     return null;
   }
 
@@ -75,7 +78,8 @@ function CallNAskRoomsDropdown() {
       <DropdownMenuTrigger asChild>
         <Button 
           variant="outline" 
-          className="bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm px-4 py-2"
+          size="sm"
+          className="border-gray-200 hover:bg-gray-50"
           data-testid="button-callnask-rooms"
         >
           <MessageCircle className="w-4 h-4 mr-2" />
@@ -588,38 +592,37 @@ export default function AuthPage() {
 
               
             </form>
+
+            {/* Language & CallNAsk Rooms */}
+            <div className="flex justify-center gap-3 mt-6 pb-4">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    className="border-gray-200 hover:bg-gray-50"
+                  >
+                    <Globe className="w-4 h-4 mr-2" />
+                    <span className="text-sm">{languages.find(lang => lang.code === language)?.name}</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="center" className="w-[160px]">
+                  {languages.map((lang) => (
+                    <DropdownMenuItem
+                      key={lang.code}
+                      onClick={() => setLanguage(lang.code)}
+                      className={`cursor-pointer ${language === lang.code ? 'bg-accent' : ''}`}
+                    >
+                      <span className="mr-2">{lang.flag}</span>
+                      <span>{lang.name}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              
+              <CallNAskRoomsDropdown />
+            </div>
           </div>
-        </div>
-
-        
-
-        {/* Language & CallNAsk Rooms */}
-        <div className="flex justify-center gap-3 mt-6">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button 
-                variant="outline" 
-                className="bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm px-4 py-2"
-              >
-                <Globe className="w-4 h-4 mr-2" />
-                <span className="text-sm">{languages.find(lang => lang.code === language)?.name}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="center" className="w-[160px]">
-              {languages.map((lang) => (
-                <DropdownMenuItem
-                  key={lang.code}
-                  onClick={() => setLanguage(lang.code)}
-                  className={`cursor-pointer ${language === lang.code ? 'bg-accent' : ''}`}
-                >
-                  <span className="mr-2">{lang.flag}</span>
-                  <span>{lang.name}</span>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          
-          <CallNAskRoomsDropdown />
         </div>
       </div>
 

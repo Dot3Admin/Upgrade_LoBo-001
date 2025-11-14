@@ -10322,11 +10322,10 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     try {
       const allGroupChats = await storage.getAllGroupChats();
       
-      // CallNAsk 활성화 & 웹 임베드 활성화 & embedCode 유효성 필터링
-      // visibility는 'embed' 또는 'public' 모두 허용
+      // CallNAsk 활성화 & embedCode 유효성 필터링
+      // CallNAsk는 독립적인 기능이므로 embedEnabled 조건 불필요
       const callnaskRooms = allGroupChats.filter((chat: any) => 
         chat.callnaskEnabled === true && 
-        chat.embedEnabled === true &&
         chat.embedCode != null && chat.embedCode.trim() !== ''
       );
       
@@ -10366,12 +10365,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         return res.status(403).json({ message: 'CallNAsk 모드가 비활성화되어 있습니다.' });
       }
       
-      // 3. 웹 임베드 활성화 확인
-      if (!groupChat.embedEnabled) {
-        return res.status(403).json({ message: '웹 임베드가 비활성화되어 있습니다.' });
-      }
-      
-      // 4. Origin validation
+      // 3. Origin validation
       const allowedDomains = groupChat.allowedDomains as string[] | null;
       if (!validateOrigin(origin, allowedDomains)) {
         console.log('[🔐 ORIGIN BLOCKED]', { origin, allowedDomains });
