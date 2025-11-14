@@ -10322,11 +10322,11 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     try {
       const allGroupChats = await storage.getAllGroupChats();
       
-      // CallNAsk 활성화 & 웹 임베드 활성화 & 공개 범위 & embedCode 유효성 필터링
+      // CallNAsk 활성화 & 웹 임베드 활성화 & embedCode 유효성 필터링
+      // visibility는 'embed' 또는 'public' 모두 허용
       const callnaskRooms = allGroupChats.filter((chat: any) => 
         chat.callnaskEnabled === true && 
         chat.embedEnabled === true &&
-        chat.visibility === 'public' &&
         chat.embedCode != null && chat.embedCode.trim() !== ''
       );
       
