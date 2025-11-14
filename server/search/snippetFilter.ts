@@ -122,10 +122,24 @@ export function filterSnippets(
     return true;
   });
   
-  // 필수 필터 통과한 것이 없으면 빈 배열 반환 (안전성 우선)
+  // 필수 필터 통과한 것이 없을 때 - 실용적 절충안
   if (criticalFiltered.length === 0) {
-    console.warn('[⚠️ SNIPPET FILTER] 도메인 또는 필수 키워드 필터를 통과한 스니펫이 0개입니다.');
-    return [];
+    console.warn(
+      '[⚠️ SNIPPET FILTER] 도메인 필터를 통과한 스니펫이 0개입니다. ' +
+      '원본 상위 2개를 사용합니다 (Evidence 보장 우선).'
+    );
+    // Evidence 보장을 위해 원본에서 선택 (단, 금지 도메인은 제외)
+    const deniedFiltered = snippets.filter(snippet => {
+      const hostname = new URL(snippet.url).hostname.replace('www.', '');
+      // 금지 도메인만 체크
+      for (const denied of searchConfig.deniedDomains) {
+        if (hostname.includes(denied)) {
+          return false;
+        }
+      }
+      return true;
+    });
+    return deniedFiltered.slice(0, MIN_SNIPPETS_TO_GUARANTEE);
   }
   
   // 2단계: 관련성 필터 (에이전트 이름 OR 질문 키워드) - 완화
