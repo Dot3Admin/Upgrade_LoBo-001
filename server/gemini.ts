@@ -435,27 +435,31 @@ export async function* generateGeminiChatResponseStream(
       safetySettings,
     });
 
-    // 대화 히스토리 변환
-    let history = messages.slice(0, -1).map(msg => ({
-      role: msg.role,
-      parts: [{ text: msg.parts }],
-    }));
-
-    // Gemini API 요구사항: 히스토리는 "user"로 시작해야 함
-    // "model"로 시작하는 메시지 제거
-    while (history.length > 0 && history[0].role === "model") {
-      history = history.slice(1);
+    // 🔄 대화 컨텍스트를 contents 배열로 변환 (generateContentStream 형식)
+    const contents: any[] = [];
+    
+    // 히스토리 메시지 추가
+    for (const msg of messages.slice(0, -1)) {
+      contents.push({
+        role: msg.role,
+        parts: [{ text: msg.parts }]
+      });
     }
-
+    
+    // 마지막 메시지 추가
     const lastMessage = messages[messages.length - 1];
-
-    // 채팅 세션 시작
-    const chat = geminiModel.startChat({
-      history,
+    contents.push({
+      role: lastMessage.role,
+      parts: [{ text: lastMessage.parts }]
     });
 
-    // 스트리밍 응답 (재시도 성공 시 반환)
-    return await chat.sendMessageStream(lastMessage.parts);
+    // Gemini API 요구사항: contents는 "user"로 시작해야 함
+    while (contents.length > 0 && contents[0].role === "model") {
+      contents.shift();
+    }
+
+    // ✅ generateContentStream 사용 (chat.sendMessageStream 대신)
+    return await geminiModel.generateContentStream({ contents });
   });
   
   // 스트림이 성공적으로 생성되면 chunk들을 yield (재시도 없음)
