@@ -3071,7 +3071,7 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
       // 🎬 실시간 스트리밍: 부분 응답 추적
       const partialMessages = new Map<number, { content: string; lastSent: string }>();
       let lastStreamBroadcast = Date.now();
-      const STREAM_THROTTLE_MS = 50; // 50ms마다 부분 응답 전송
+      const STREAM_THROTTLE_MS = 10; // ✅ 10ms로 단축 (50ms → 10ms)
 
       for await (const textChunk of stream) {
         buffer += textChunk;
@@ -3088,12 +3088,10 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
         if (now - lastStreamBroadcast >= STREAM_THROTTLE_MS) {
           try {
             // 🔍 개선된 스트리밍 파서: "message": "..." 필드 추출 (불완전한 JSON도 처리)
-            // Pattern 1: 완전한 speaker + message
-            // Pattern 2: speaker만 있고 message 시작
-            // Pattern 3: message 진행 중 (speaker 이미 파싱됨)
-            
             const speakerPattern = /"speaker"\s*:\s*"([^"]+)"/g;
             const speakers = Array.from(buffer.matchAll(speakerPattern));
+            
+            let broadcastCount = 0;
             
             for (const speakerMatch of speakers) {
               const speakerName = speakerMatch[1];
@@ -3120,15 +3118,22 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
                   const existing = partialMessages.get(matchedAgent.id);
                   // 새로운 내용이거나 내용이 증가했을 때만 전송
                   if (!existing || partialMessage.length > existing.content.length) {
-                    // 🌊 부분 응답 브로드캐스트
+                    // ✅ 증분만 추출 (전체가 아님!)
+                    const increment = existing 
+                      ? partialMessage.substring(existing.content.length)
+                      : partialMessage;
+                    
+                    // 🌊 증분만 브로드캐스트
                     const { broadcastWithEventId } = await import('./index');
                     broadcastWithEventId('agent_streaming_chunk', {
                       groupChatId,
                       agentId: matchedAgent.id,
                       agentName: matchedAgent.name,
-                      partialContent: partialMessage,
+                      partialContent: increment,  // ✅ 증분!
                       userTurnId: userTurnId || ''
                     }, `stream_${groupChatId}_${matchedAgent.id}_${Date.now()}`);
+                    
+                    broadcastCount++;
                     
                     partialMessages.set(matchedAgent.id, {
                       content: partialMessage,
@@ -3138,9 +3143,14 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
                 }
               }
             }
+            
+            if (broadcastCount > 0) {
+              console.log(`[🌊 스트리밍] ${broadcastCount}개 증분 브로드캐스트 (buffer: ${buffer.length}자)`);
+            }
+            
             lastStreamBroadcast = now;
           } catch (streamError) {
-            // 스트리밍 전송 실패는 무시
+            console.error(`[❌ 스트리밍 오류]`, streamError);
           }
         }
 

@@ -1240,17 +1240,25 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       if (eventGroupChatId !== parseInt(groupChatId || '0')) return;
       
       const key = `${eventGroupChatId}:${userTurnId}:${agentId}`;
-      setStreamingByTurn(prev => ({
-        ...prev,
-        [key]: {
-          partialContent,
-          agentId,
-          agentName,
-          agentIcon,
-          agentColor,
-          userTurnId
-        }
-      }));
+      setStreamingByTurn(prev => {
+        // ✅ 증분 누적 (덮어쓰기 → 이어붙이기)
+        const existing = prev[key];
+        const accumulatedContent = existing 
+          ? existing.partialContent + partialContent  // 기존 + 새 증분
+          : partialContent;
+        
+        return {
+          ...prev,
+          [key]: {
+            partialContent: accumulatedContent,  // ✅ 누적된 내용
+            agentId,
+            agentName,
+            agentIcon,
+            agentColor,
+            userTurnId
+          }
+        };
+      });
     };
     
     window.addEventListener('agentStreaming', handleAgentStreaming);
@@ -1389,6 +1397,10 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       setIsAnyBotTyping(false);
       setIsGroupChatBusy(false);
       setTypingBotInfo(null);
+      
+      // ✅ 스트리밍 상태 초기화 (중복 방지)
+      setStreamingByTurn({});
+      console.log(`[🧹 스트리밍 정리] typing_end 수신 - streamingByTurn 초기화`);
       setIsSendingDisabled(false);
       setShouldEndTyping(false);
       setWaitingForBotMessageId(null);
