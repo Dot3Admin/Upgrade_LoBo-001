@@ -2884,17 +2884,26 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
 
       // 5. 🔥 복잡도별 + 멀티-에이전트 맞춤 토큰 할당 (개선된 전략)
       const getMaxTokens = (level: string, agentCount: number, evidenceSnippetCount: number) => {
-        // 📊 단일 에이전트와 동일한 기본 토큰 (품질 유지)
-        let baseTokens: number;
-        switch (level) {
-          case 'simple': baseTokens = 2048; break;   // 단일과 동일
-          case 'normal': baseTokens = 3072; break;   // 단일과 동일
-          case 'deep': baseTokens = 3584; break;     // 단일과 동일
-          case 'expert': baseTokens = 4096; break;   // 단일과 동일 (2400→4096)
-          default: baseTokens = 3072; break;
+        // 📚 Evidence Context 버퍼 (스니펫당 ~400토큰, 최대 1200토큰)
+        const evidenceBuffer = evidenceSnippetCount > 0 ? Math.min(evidenceSnippetCount * 400, 1200) : 0;
+        const GLOBAL_MAX_TOKENS = 10000;  // 전체 상한선 (6명 expert까지 지원: 6×1500=9000)
+        
+        // 🎯 단일 에이전트: 레벨별 기본 토큰 (품질 최우선)
+        if (agentCount === 1) {
+          let baseTokens: number;
+          switch (level) {
+            case 'simple': baseTokens = 2048; break;
+            case 'normal': baseTokens = 3072; break;
+            case 'deep': baseTokens = 3584; break;
+            case 'expert': baseTokens = 4096; break;
+            default: baseTokens = 3072; break;
+          }
+          const totalTokens = Math.min(baseTokens + evidenceBuffer, GLOBAL_MAX_TOKENS);
+          return totalTokens;
         }
-
-        // 🎯 에이전트당 최소 토큰 보장 (답변 품질 유지)
+        
+        // 🎯 멀티 에이전트: 동적 할당 (최소 보장 우선)
+        // 에이전트당 최소 토큰 (품질 하한선 - 반드시 보장)
         let minTokensPerAgent: number;
         switch (level) {
           case 'simple': minTokensPerAgent = 600; break;
@@ -2904,17 +2913,55 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
           default: minTokensPerAgent = 750; break;
         }
         
-        const requiredForAgents = agentCount * minTokensPerAgent;
-        const adjustedBase = Math.max(baseTokens, requiredForAgents);
+        // 에이전트당 목표 토큰 (품질 목표)
+        let targetTokensPerAgent: number;
+        switch (level) {
+          case 'simple': targetTokensPerAgent = 1024; break;
+          case 'normal': targetTokensPerAgent = 1536; break;
+          case 'deep': targetTokensPerAgent = 1792; break;
+          case 'expert': targetTokensPerAgent = 2048; break;
+          default: targetTokensPerAgent = 1536; break;
+        }
         
-        // 📚 Evidence Context 버퍼 (스니펫당 ~400토큰, 최대 1200토큰)
-        const evidenceBuffer = evidenceSnippetCount > 0 ? Math.min(evidenceSnippetCount * 400, 1200) : 0;
+        // 🔢 단계 1: 최소 보장 먼저 확인
+        const minAllocation = agentCount * minTokensPerAgent;
         
-        // 🚀 비용 제한: min(base + evidence, agentCount × 2200, 5000)
-        const totalTokens = adjustedBase + evidenceBuffer;
-        const costLimit = Math.min(totalTokens, agentCount * 2200, 5000);
+        // 단계 2: 최소 보장이 상한선을 초과하는 경우 (드문 경우) - Exception throw
+        if (minAllocation > GLOBAL_MAX_TOKENS) {
+          const maxAgents = Math.floor(GLOBAL_MAX_TOKENS / minTokensPerAgent);
+          throw new Error(
+            `[❌ 토큰 부족] ${agentCount}명 ${level}은 최소 요구량 ${minAllocation}토큰으로 상한선 ${GLOBAL_MAX_TOKENS}을 초과합니다. ` +
+            `에이전트 수를 ${maxAgents}명 이하로 줄여주세요. (현재: ${agentCount}명, 최대: ${maxAgents}명)`
+          );
+        }
         
-        return costLimit;
+        // 단계 3: 목표 토큰 시도 (최소보다 높으면)
+        const targetAllocation = agentCount * targetTokensPerAgent;
+        const preferredAllocation = Math.min(targetAllocation, GLOBAL_MAX_TOKENS);
+        
+        // 단계 4: Evidence 버퍼 조정
+        let finalEvidenceBuffer = evidenceBuffer;
+        if (preferredAllocation + evidenceBuffer > GLOBAL_MAX_TOKENS) {
+          // Evidence 버퍼를 축소하여 에이전트 품질 우선
+          finalEvidenceBuffer = Math.max(0, GLOBAL_MAX_TOKENS - preferredAllocation);
+          console.log(
+            `[📊 Evidence 축소] ${agentCount}명 ${level}: Evidence 버퍼 ${evidenceBuffer} → ${finalEvidenceBuffer} ` +
+            `(에이전트 품질 우선)`
+          );
+        }
+        
+        // 🚀 최종 토큰
+        const totalTokens = preferredAllocation + finalEvidenceBuffer;
+        const actualPerAgent = Math.floor(preferredAllocation / agentCount);
+        
+        // 검증: 최소 보장 확인
+        if (actualPerAgent < minTokensPerAgent) {
+          console.error(
+            `[❌ 로직 오류] 실제 에이전트당 ${actualPerAgent} < 최소 ${minTokensPerAgent}`
+          );
+        }
+        
+        return totalTokens;
       };
 
       const maxTokens = getMaxTokens(complexity.level, availableAgents.length, totalEvidenceSnippets);

@@ -122,24 +122,45 @@ export function filterSnippets(
     return true;
   });
   
-  // 필수 필터 통과한 것이 없을 때 - 실용적 절충안
+  // 필수 필터 통과한 것이 없을 때 - 안전한 절충안
   if (criticalFiltered.length === 0) {
     console.warn(
       '[⚠️ SNIPPET FILTER] 도메인 필터를 통과한 스니펫이 0개입니다. ' +
-      '원본 상위 2개를 사용합니다 (Evidence 보장 우선).'
+      '키워드 필터링을 시도합니다.'
     );
-    // Evidence 보장을 위해 원본에서 선택 (단, 금지 도메인은 제외)
-    const deniedFiltered = snippets.filter(snippet => {
-      const hostname = new URL(snippet.url).hostname.replace('www.', '');
-      // 금지 도메인만 체크
-      for (const denied of searchConfig.deniedDomains) {
-        if (hostname.includes(denied)) {
-          return false;
+    
+    // 1단계: 키워드 매칭 시도 (에이전트 이름 + 질문 키워드)
+    const queryKeywords = userQuestion.toLowerCase()
+      .split(/[\s,]+/)
+      .filter(w => w.length > 2 && !['어디서', '어떻게', '왜', '무엇을', '누가'].includes(w));
+    
+    const keywordMatched = snippets.filter(snippet => {
+      // 금지 도메인 제외
+      try {
+        const hostname = new URL(snippet.url).hostname.replace('www.', '');
+        for (const denied of searchConfig.deniedDomains) {
+          if (hostname.includes(denied)) {
+            return false;
+          }
         }
+      } catch {
+        return false;
       }
-      return true;
+      
+      // 에이전트 이름 또는 질문 키워드 매칭
+      const snippetText = `${snippet.title} ${snippet.snippet || ''}`.toLowerCase();
+      return agentName.split(/\s+/).some(name => snippetText.includes(name.toLowerCase())) ||
+             queryKeywords.some(keyword => snippetText.includes(keyword));
     });
-    return deniedFiltered.slice(0, MIN_SNIPPETS_TO_GUARANTEE);
+    
+    if (keywordMatched.length > 0) {
+      console.log(`[✅ 키워드 매칭] ${keywordMatched.length}개 발견 (안전한 절충안)`);
+      return keywordMatched.slice(0, MIN_SNIPPETS_TO_GUARANTEE);
+    }
+    
+    // 2단계: 키워드 매칭도 실패하면 빈 배열 반환 (Evidence 없음)
+    console.warn('[❌ 절충안 실패] 키워드 매칭 0개 → Evidence 없음 반환');
+    return [];
   }
   
   // 2단계: 관련성 필터 (에이전트 이름 OR 질문 키워드) - 완화
