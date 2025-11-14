@@ -6,8 +6,8 @@ const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
 
-const TOKEN_LIMIT = 3000;
-const SUMMARY_TOKEN_TARGET = 500;
+const TOKEN_LIMIT = 2000;
+const SUMMARY_TOKEN_TARGET = 400;
 
 export function estimateTokenCount(text: string): number {
   const koreanCharCount = (text.match(/[\u3131-\uD79D]/g) || []).length;

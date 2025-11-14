@@ -136,8 +136,8 @@ function processResults(
   
   const rankedResults = rankSnippets(filteredResults, agent.name, questionKeywords);
   
-  // 5. 상위 3개만 반환
-  const topResults = rankedResults.slice(0, 3);
+  // 5. 상위 2개만 반환 (TTFT 최적화)
+  const topResults = rankedResults.slice(0, 2);
   auditTrail.push(`[최종 선택] 상위 ${topResults.length}개 스니펫`);
   
   return {

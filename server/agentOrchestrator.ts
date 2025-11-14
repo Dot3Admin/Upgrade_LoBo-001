@@ -1044,14 +1044,14 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       enhancedProfessionalPrompt = parts.join('\n\n');
     }
 
-    // 🎯 복잡도별 토큰 할당 (단일 에이전트)
+    // 🎯 복잡도별 토큰 할당 (단일 에이전트) - TTFT 최적화
     const getMaxTokens = (level: string) => {
       switch (level) {
         case 'simple': return 2048;
-        case 'normal': return 3072;
-        case 'deep': return 3584;
-        case 'expert': return 4096;
-        default: return 3072;
+        case 'normal': return 2500;  // 3072 → 2500
+        case 'deep': return 3000;    // 3584 → 3000
+        case 'expert': return 3500;  // 4096 → 3500
+        default: return 2500;
       }
     };
     
@@ -2920,39 +2920,39 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
         const evidenceBuffer = evidenceSnippetCount > 0 ? Math.min(evidenceSnippetCount * 400, 1200) : 0;
         const GLOBAL_MAX_TOKENS = 10000;  // 전체 상한선 (6명 expert까지 지원: 6×1500=9000)
         
-        // 🎯 단일 에이전트: 레벨별 기본 토큰 (품질 최우선)
+        // 🎯 단일 에이전트: 레벨별 기본 토큰 (TTFT 최적화)
         if (agentCount === 1) {
           let baseTokens: number;
           switch (level) {
             case 'simple': baseTokens = 2048; break;
-            case 'normal': baseTokens = 3072; break;
-            case 'deep': baseTokens = 3584; break;
-            case 'expert': baseTokens = 4096; break;
-            default: baseTokens = 3072; break;
+            case 'normal': baseTokens = 2500; break;  // 3072 → 2500
+            case 'deep': baseTokens = 3000; break;    // 3584 → 3000
+            case 'expert': baseTokens = 3500; break;  // 4096 → 3500
+            default: baseTokens = 2500; break;
           }
           const totalTokens = Math.min(baseTokens + evidenceBuffer, GLOBAL_MAX_TOKENS);
           return totalTokens;
         }
         
-        // 🎯 멀티 에이전트: 동적 할당 (최소 보장 우선)
+        // 🎯 멀티 에이전트: 동적 할당 (TTFT 최적화)
         // 에이전트당 최소 토큰 (품질 하한선 - 반드시 보장)
         let minTokensPerAgent: number;
         switch (level) {
-          case 'simple': minTokensPerAgent = 600; break;
-          case 'normal': minTokensPerAgent = 750; break;
-          case 'deep': minTokensPerAgent = 1000; break;
-          case 'expert': minTokensPerAgent = 1500; break;
-          default: minTokensPerAgent = 750; break;
+          case 'simple': minTokensPerAgent = 500; break;  // 600 → 500
+          case 'normal': minTokensPerAgent = 600; break;  // 750 → 600
+          case 'deep': minTokensPerAgent = 800; break;    // 1000 → 800
+          case 'expert': minTokensPerAgent = 1200; break; // 1500 → 1200
+          default: minTokensPerAgent = 600; break;
         }
         
         // 에이전트당 목표 토큰 (품질 목표)
         let targetTokensPerAgent: number;
         switch (level) {
-          case 'simple': targetTokensPerAgent = 1024; break;
-          case 'normal': targetTokensPerAgent = 1536; break;
-          case 'deep': targetTokensPerAgent = 1792; break;
-          case 'expert': targetTokensPerAgent = 2048; break;
-          default: targetTokensPerAgent = 1536; break;
+          case 'simple': targetTokensPerAgent = 900; break;  // 1024 → 900
+          case 'normal': targetTokensPerAgent = 1250; break; // 1536 → 1250
+          case 'deep': targetTokensPerAgent = 1500; break;   // 1792 → 1500
+          case 'expert': targetTokensPerAgent = 1750; break; // 2048 → 1750
+          default: targetTokensPerAgent = 1250; break;
         }
         
         // 🔢 단계 1: 최소 보장 먼저 확인
@@ -3068,6 +3068,11 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
         savedMessageId?: number; // 점진적 파싱에서 저장된 메시지 ID
       }> = [];
 
+      // 🎬 실시간 스트리밍: 부분 응답 추적
+      const partialMessages = new Map<number, { content: string; lastSent: string }>();
+      let lastStreamBroadcast = Date.now();
+      const STREAM_THROTTLE_MS = 50; // 50ms마다 부분 응답 전송
+
       for await (const textChunk of stream) {
         buffer += textChunk;
 
@@ -3076,6 +3081,54 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
           const firstTokenTime = Date.now() - startStreamTime;
           console.log(`[🚀⚡ 통합 스트리밍] 첫 토큰 수신: ${firstTokenTime}ms (provider=${finalProvider})`);
           firstChunkReceived = true;
+        }
+
+        // 🎬 실시간 타이핑: 부분 응답 전송
+        const now = Date.now();
+        if (now - lastStreamBroadcast >= STREAM_THROTTLE_MS) {
+          try {
+            // JSON 객체 추출 (완성 여부와 무관)
+            const speakerMessagePattern = /"speaker"\s*:\s*"([^"]+)"[\s\S]*?"message"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
+            const matches = Array.from(buffer.matchAll(speakerMessagePattern));
+            
+            for (const match of matches) {
+              const speakerName = match[1];
+              const partialMessage = match[2]
+                .replace(/\\n/g, '\n')
+                .replace(/\\"/g, '"')
+                .replace(/\\\\/g, '\\');
+              
+              // 에이전트 매칭
+              const matchedAgent = availableAgents.find(a =>
+                a.name === speakerName ||
+                a.name.includes(speakerName) ||
+                speakerName.includes(a.name)
+              );
+              
+              if (matchedAgent && partialMessage.length > 10) {
+                const existing = partialMessages.get(matchedAgent.id);
+                if (!existing || existing.lastSent !== partialMessage) {
+                  // 🌊 부분 응답 브로드캐스트
+                  const { broadcastWithEventId } = await import('./index');
+                  broadcastWithEventId('agent_streaming_chunk', {
+                    groupChatId,
+                    agentId: matchedAgent.id,
+                    agentName: matchedAgent.name,
+                    partialContent: partialMessage,
+                    userTurnId: userTurnId || ''
+                  }, `stream_${groupChatId}_${matchedAgent.id}_${Date.now()}`);
+                  
+                  partialMessages.set(matchedAgent.id, {
+                    content: partialMessage,
+                    lastSent: partialMessage
+                  });
+                }
+              }
+            }
+            lastStreamBroadcast = now;
+          } catch (streamError) {
+            // 스트리밍 전송 실패는 무시
+          }
         }
 
         // 🎯 점진적 파싱: 완성된 JSON 객체가 있는지 체크

@@ -654,6 +654,17 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   const [isAnyBotTyping, setIsAnyBotTyping] = useState(false);
   const [shouldEndTyping, setShouldEndTyping] = useState(false); // typing_end 대기 플래그
   const [waitingForBotMessageId, setWaitingForBotMessageId] = useState<number | null>(null); // 대기 중인 봇 메시지 ID
+  
+  interface StreamingState {
+    partialContent: string;
+    agentId: number;
+    agentName: string;
+    agentIcon: string;
+    agentColor: string;
+    userTurnId: number;
+  }
+  const [streamingByTurn, setStreamingByTurn] = useState<Record<string, StreamingState>>({});
+  
   const typingStartBotCountRef = useRef<number>(0); // typing_start 시점의 봇 메시지 개수
   const messagesRef = useRef<GroupChatMessage[]>([]); // 최신 messages를 ref에 저장 (closure 방지)
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -765,7 +776,42 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     const list = mergeMessages([], rawMessages || []);
     
     return list;
-  }, [rawMessages, groupChatId]); // 함수 참조 제거!
+  }, [rawMessages, groupChatId]);
+  
+  // ⚡ 스트리밍 메시지를 주입한 최종 렌더링용 메시지 목록
+  const renderedMessages = useMemo(() => {
+    const result: (GroupChatMessage | any)[] = [];
+    
+    for (const msg of messages) {
+      result.push(msg);
+      
+      // user 메시지 다음에 해당하는 스트리밍 메시지 주입
+      if (msg.role === 'user') {
+        const streamingEntries = Object.entries(streamingByTurn).filter(
+          ([key, _]) => key.startsWith(`${groupChatId}:${msg.id}:`)
+        );
+        
+        for (const [key, streamingState] of streamingEntries) {
+          const streamingMsg = {
+            id: `stream-${key}` as any,
+            groupChatId: parseInt(groupChatId || '0'),
+            agentId: streamingState.agentId,
+            userId: null,
+            content: streamingState.partialContent,
+            role: 'assistant' as const,
+            createdAt: new Date().toISOString(),
+            agentName: streamingState.agentName,
+            agentIcon: streamingState.agentIcon,
+            backgroundColor: streamingState.agentColor,
+            isStreaming: true
+          };
+          result.push(streamingMsg);
+        }
+      }
+    }
+    
+    return result;
+  }, [messages, streamingByTurn, groupChatId]);
 
   // messages를 ref에 저장하여 최신 상태 유지 (closure 방지)
   useEffect(() => {
@@ -786,6 +832,45 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       }
     }
   }, [messages]);
+  
+  // ⚡ 스트리밍 state 정리: 완성된 메시지 도착 시 streamingByTurn에서 제거
+  useEffect(() => {
+    const keysToRemove: string[] = [];
+    
+    for (const [key, streamingState] of Object.entries(streamingByTurn)) {
+      const [streamGroupChatId, userTurnIdStr, agentIdStr] = key.split(':');
+      
+      if (streamGroupChatId !== groupChatId) continue;
+      
+      const userTurnId = parseInt(userTurnIdStr);
+      const agentId = parseInt(agentIdStr);
+      
+      const userMessageIndex = messages.findIndex(msg => msg.id === userTurnId && msg.role === 'user');
+      
+      if (userMessageIndex === -1) continue;
+      
+      const nextMessages = messages.slice(userMessageIndex + 1);
+      const completedMessage = nextMessages.find(
+        msg => msg.role === 'assistant' && 
+               msg.agentId === agentId && 
+               msg.content && 
+               msg.content.length >= streamingState.partialContent.length
+      );
+      
+      if (completedMessage) {
+        keysToRemove.push(key);
+      }
+    }
+    
+    if (keysToRemove.length > 0) {
+      setStreamingByTurn(prev => {
+        const updated = { ...prev };
+        keysToRemove.forEach(key => delete updated[key]);
+        console.log(`[🧹 스트리밍 정리] ${keysToRemove.length}개 완료된 메시지 제거`);
+        return updated;
+      });
+    }
+  }, [messages, streamingByTurn, groupChatId]);
 
   // ✅ normalizeMessages가 모든 중복 처리 및 임시↔서버 매핑을 순수 계산으로 처리
   
@@ -1146,6 +1231,32 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     }
   }, [groupChatId]);
   
+  // ⚡ agentStreaming 이벤트 리스너 (실시간 타이핑 효과)
+  useEffect(() => {
+    const handleAgentStreaming = (event: Event) => {
+      const customEvent = event as CustomEvent;
+      const { groupChatId: eventGroupChatId, userTurnId, agentId, partialContent, agentName, agentIcon, agentColor } = customEvent.detail;
+      
+      if (eventGroupChatId !== parseInt(groupChatId || '0')) return;
+      
+      const key = `${eventGroupChatId}:${userTurnId}:${agentId}`;
+      setStreamingByTurn(prev => ({
+        ...prev,
+        [key]: {
+          partialContent,
+          agentId,
+          agentName,
+          agentIcon,
+          agentColor,
+          userTurnId
+        }
+      }));
+    };
+    
+    window.addEventListener('agentStreaming', handleAgentStreaming);
+    return () => window.removeEventListener('agentStreaming', handleAgentStreaming);
+  }, [groupChatId]);
+  
   // 🚀 "생각 중" 인디케이터 상태 (사용자 요청 기능)
   const [thinkingIndicators, setThinkingIndicators] = useState<Array<{
     id: string;
@@ -1344,21 +1455,22 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     };
   }, []);
 
-  // ✅ Phase 2 단일 처리: uniqueMessages는 displayedIds에 포함된 messages만 표시
+  // ✅ Phase 2 단일 처리: uniqueMessages는 displayedIds에 포함된 renderedMessages만 표시 (스트리밍 포함)
   const uniqueMessages = useMemo(() => {
     // 초기 로딩 시에는 모든 메시지 표시 (displayedIds 업데이트 전)
-    if (isInitialLoad && messages.length > 0) {
-      console.log(`[✅ Phase 2 초기] ${messages.length}개 메시지 즉시 표시`);
+    if (isInitialLoad && renderedMessages.length > 0) {
+      console.log(`[✅ Phase 2 초기] ${renderedMessages.length}개 메시지 즉시 표시 (스트리밍 포함)`);
       // 이전 대화 요약 메시지 필터링 (시스템 메시지 중 요약만 제외)
-      return messages.filter(msg => {
+      return renderedMessages.filter(msg => {
         const isSystemMessage = !msg.senderId && !msg.agentId;
         const isSummaryMessage = isSystemMessage && msg.content && typeof msg.content === 'string' && msg.content.includes('이전 대화 요약');
         return !isSummaryMessage;
       });
     }
     
-    const filtered = messages.filter(msg => {
-      // displayedIds에 포함되지 않은 메시지 제외
+    const filtered = renderedMessages.filter(msg => {
+      if (msg.isStreaming) return true;
+      
       if (!displayedIds.has(msg.id)) return false;
       
       // 이전 대화 요약 메시지 필터링 (시스템 메시지 중 요약만 제외)
@@ -1366,9 +1478,9 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       const isSummaryMessage = isSystemMessage && msg.content && typeof msg.content === 'string' && msg.content.includes('이전 대화 요약');
       return !isSummaryMessage;
     });
-    console.log(`[✅ Phase 2 완료] ${filtered.length}개 메시지 최종 처리 (총 ${messages.length}개 중)`);
+    console.log(`[✅ Phase 2 완료] ${filtered.length}개 메시지 최종 처리 (총 ${renderedMessages.length}개 중, 스트리밍 포함)`);
     return filtered;
-  }, [messages, displayedIds, isInitialLoad]);
+  }, [renderedMessages, displayedIds, isInitialLoad]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);

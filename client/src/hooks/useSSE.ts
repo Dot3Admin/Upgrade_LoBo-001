@@ -101,6 +101,23 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
           queryClient.invalidateQueries({ queryKey: ['/api/conversations'] });
           
           console.log(`실시간 에이전트 아이콘 업데이트 수신됨 (에이전트 ID: ${data.agentId})`);
+        } else if (data.type === 'agent_streaming_chunk') {
+          // 🎬 실시간 타이핑: 부분 응답 수신
+          const { groupChatId, agentId, agentName, partialContent, userTurnId } = data;
+          
+          console.log(`[🎬 SSE STREAMING] ${agentName} 부분 응답: ${partialContent.length}자`);
+          
+          // 커스텀 이벤트로 컴포넌트에 전달 (실시간 업데이트)
+          const streamingEvent = new CustomEvent('agentStreaming', {
+            detail: {
+              groupChatId,
+              agentId,
+              agentName,
+              partialContent,
+              userTurnId
+            }
+          });
+          window.dispatchEvent(streamingEvent);
         } else if (data.type === 'group_chat_message') {
           const { groupChatId, message } = data;
           

@@ -262,7 +262,7 @@ export async function searchMessageSources(params: {
 }> {
   try {
     const geminiModel = genAI.getGenerativeModel({
-      model: "gemini-2.5-flash",
+      model: "gemini-2.0-flash",
       tools: [{
         google_search: {}
       }] as any,
