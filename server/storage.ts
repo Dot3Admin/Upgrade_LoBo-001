@@ -215,6 +215,7 @@ export interface IStorage {
   getUserGroupChats(userId: string): Promise<any[]>;
   getUserGroupChatViews(userId: string): Promise<Array<{ groupChatId: number; firstViewedAt: string }>>;
   getPublicGroupChats(): Promise<any[]>;
+  getAllGroupChats(): Promise<any[]>;
   updateGroupChat(id: number, updates: any): Promise<any>;
   deleteGroupChat(id: number): Promise<void>;
   addGroupChatMember(memberData: any): Promise<any>;
@@ -1106,6 +1107,19 @@ export class DatabaseStorage implements IStorage {
       return result;
     } catch (error) {
       console.error('Error creating group chat:', error);
+      throw error;
+    }
+  }
+
+  async getAllGroupChats(): Promise<any[]> {
+    try {
+      const results = await db
+        .select()
+        .from(groupChats)
+        .orderBy(desc(groupChats.lastMessageAt));
+      return results;
+    } catch (error) {
+      console.error('Error getting all group chats:', error);
       throw error;
     }
   }

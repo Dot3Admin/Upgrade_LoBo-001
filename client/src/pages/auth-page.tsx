@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Settings, Globe, Eye, EyeOff, GraduationCap, UserCheck, Shield, User, ChevronDown } from "lucide-react";
+import { Settings, Globe, Eye, EyeOff, GraduationCap, UserCheck, Shield, User, ChevronDown, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -51,6 +51,53 @@ const languages: { code: 'ko' | 'en' | 'jp'; flag: string; name: string }[] = [
   { code: 'en', flag: '🇺🇸', name: 'English' },
   { code: 'jp', flag: '🇯🇵', name: '日本語' },
 ];
+
+interface CallNAskRoom {
+  id: number;
+  title: string;
+  embedCode: string;
+  callnaskConfig: { maxAgents: number };
+}
+
+function CallNAskRoomsDropdown() {
+  const [, setLocation] = useLocation();
+  
+  const { data: rooms, isLoading } = useQuery<CallNAskRoom[]>({
+    queryKey: ['/api/callnask/rooms'],
+  });
+
+  if (isLoading || !rooms || rooms.length === 0) {
+    return null;
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button 
+          variant="outline" 
+          className="bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm px-4 py-2"
+          data-testid="button-callnask-rooms"
+        >
+          <MessageCircle className="w-4 h-4 mr-2" />
+          <span className="text-sm">AI 채팅방</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="center" className="w-[220px]">
+        {rooms.map((room) => (
+          <DropdownMenuItem
+            key={room.embedCode}
+            onClick={() => setLocation(`/callnask/${room.embedCode}`)}
+            className="cursor-pointer"
+            data-testid={`menu-item-room-${room.embedCode}`}
+          >
+            <MessageCircle className="w-4 h-4 mr-2" />
+            <span>{room.title}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 interface TestUser {
   id: string;
@@ -546,8 +593,8 @@ export default function AuthPage() {
 
         
 
-        {/* Language Selection */}
-        <div className="flex justify-center mt-6">
+        {/* Language & CallNAsk Rooms */}
+        <div className="flex justify-center gap-3 mt-6">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button 
@@ -571,6 +618,8 @@ export default function AuthPage() {
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
+          
+          <CallNAskRoomsDropdown />
         </div>
       </div>
 

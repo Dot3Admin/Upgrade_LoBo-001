@@ -4365,13 +4365,13 @@ export async function setupDocumentFix(app: Express) {
         }
 
         guestToken = authHeader.substring(7);
-        const guestSession = guestSessions.get(guestToken);
+        const guestSession = guestToken ? guestSessions.get(guestToken) : null;
 
         if (!guestSession || guestSession.embedCode !== embedCode) {
           return res.status(401).json({ message: "Invalid or expired guest session" });
         }
 
-        selectedAgentIds = guestSession.selectedAgentIds;
+        selectedAgentIds = guestSession.selectedAgents;
 
         if (!selectedAgentIds || selectedAgentIds.length === 0) {
           return res.status(400).json({ message: "No agents selected. Please select at least one agent." });
@@ -10316,6 +10316,36 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
   
   // 주기적으로 만료된 세션 정리 (1시간마다)
   setInterval(cleanupExpiredGuestSessions, 60 * 60 * 1000);
+  
+  // 📋 GET /api/callnask/rooms - CallNAsk 활성화된 공개 채팅방 목록 조회 (인증 불필요)
+  app.get('/api/callnask/rooms', async (req, res) => {
+    try {
+      const allGroupChats = await storage.getAllGroupChats();
+      
+      // CallNAsk 활성화 & 웹 임베드 활성화 & 공개 범위 & embedCode 유효성 필터링
+      const callnaskRooms = allGroupChats.filter((chat: any) => 
+        chat.callnaskEnabled === true && 
+        chat.embedEnabled === true &&
+        chat.visibility === 'public' &&
+        chat.embedCode != null && chat.embedCode.trim() !== ''
+      );
+      
+      // 필요한 정보만 반환
+      const rooms = callnaskRooms.map((chat: any) => ({
+        id: chat.id,
+        title: chat.title || '채팅방',
+        embedCode: chat.embedCode,
+        callnaskConfig: chat.callnaskConfig || { maxAgents: 5 },
+      }));
+      
+      console.log('[📋 CALLNASK ROOMS] 조회 완료:', rooms.length, '개');
+      res.json(rooms);
+      
+    } catch (error: any) {
+      console.error('[❌ CALLNASK ROOMS] 조회 실패:', error);
+      res.status(500).json({ message: 'CallNAsk 채팅방 목록 조회 중 오류가 발생했습니다.' });
+    }
+  });
   
   // 🔐 POST /api/embed/:embedCode/session - Guest 세션 생성
   app.post('/api/embed/:embedCode/session', async (req, res) => {
