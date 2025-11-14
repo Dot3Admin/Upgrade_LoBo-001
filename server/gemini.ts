@@ -249,7 +249,20 @@ function buildHybridQuery(params: {
 }
 
 /**
+ * 타임아웃 헬퍼 함수
+ */
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error(`Timeout after ${timeoutMs}ms`)), timeoutMs)
+    )
+  ]);
+}
+
+/**
  * 메시지 내용으로 Google Search 수행 (하이브리드 쿼리 전략)
+ * ⏱️ 7초 타임아웃 강제 적용
  */
 export async function searchMessageSources(params: {
   agentName: string;
@@ -260,6 +273,8 @@ export async function searchMessageSources(params: {
   sources: Array<{ title: string; url: string; snippet?: string }>;
   error?: string;
 }> {
+  const SEARCH_TIMEOUT = 7000; // 7초 타임아웃
+  
   try {
     const geminiModel = genAI.getGenerativeModel({
       model: "gemini-2.0-flash-lite",
@@ -271,32 +286,57 @@ export async function searchMessageSources(params: {
     // 하이브리드 쿼리 생성
     const queries = buildHybridQuery(params);
     
-    // Primary Query 시도
+    // Primary Query 시도 (7초 타임아웃)
     console.log(`[🔍 PRIMARY SEARCH] Agent: ${params.agentName}, Query: "${queries.primary.slice(0, 50)}..."`);
-    let result = await geminiModel.generateContent({
-      contents: [{
-        role: "user",
-        parts: [{ text: queries.primary }]
-      }]
-    });
+    const startTime = Date.now();
+    
+    let result;
+    try {
+      result = await withTimeout(
+        geminiModel.generateContent({
+          contents: [{
+            role: "user",
+            parts: [{ text: queries.primary }]
+          }]
+        }),
+        SEARCH_TIMEOUT
+      );
+    } catch (timeoutError) {
+      console.log(`[⏱️ SEARCH TIMEOUT] Primary query timed out after ${SEARCH_TIMEOUT}ms - returning empty sources`);
+      return { success: true, sources: [] };
+    }
 
     let response = result.response;
     let groundingMetadata = (response as any).candidates?.[0]?.groundingMetadata;
 
-    // Primary Query에서 출처를 못 찾으면 Fallback 시도
+    // Primary Query에서 출처를 못 찾으면 Fallback 시도 (남은 시간만큼만 시도)
     if (!groundingMetadata || !groundingMetadata.groundingChunks || groundingMetadata.groundingChunks.length === 0) {
-      console.log(`[⚠️ PRIMARY FAILED] No sources found, trying fallback query...`);
+      const elapsed = Date.now() - startTime;
+      const remainingTime = Math.max(1000, SEARCH_TIMEOUT - elapsed); // 최소 1초 보장
       
-      result = await geminiModel.generateContent({
-        contents: [{
-          role: "user",
-          parts: [{ text: queries.fallback }]
-        }]
-      });
+      console.log(`[⚠️ PRIMARY FAILED] No sources found, trying fallback query (timeout: ${remainingTime}ms)...`);
+      
+      try {
+        result = await withTimeout(
+          geminiModel.generateContent({
+            contents: [{
+              role: "user",
+              parts: [{ text: queries.fallback }]
+            }]
+          }),
+          remainingTime
+        );
+      } catch (timeoutError) {
+        console.log(`[⏱️ SEARCH TIMEOUT] Fallback query timed out - returning empty sources`);
+        return { success: true, sources: [] };
+      }
 
       response = result.response;
       groundingMetadata = (response as any).candidates?.[0]?.groundingMetadata;
     }
+
+    const totalTime = Date.now() - startTime;
+    console.log(`[⏱️ SEARCH TIME] ${totalTime}ms`);
 
     if (!groundingMetadata || !groundingMetadata.groundingChunks) {
       console.log(`[🔍 SEARCH] Both queries failed → 0개 출처 발견`);
@@ -309,7 +349,7 @@ export async function searchMessageSources(params: {
       snippet: chunk.web?.snippet || ""
     })).filter((s: any) => s.url);
 
-    console.log(`[✅ SEARCH] Found ${sources.length}개 출처`);
+    console.log(`[✅ SEARCH] Found ${sources.length}개 출처 in ${totalTime}ms`);
     
     return { success: true, sources };
   } catch (error: any) {
