@@ -1,0 +1,119 @@
+"@이재명 @도널드 트럼프 중국의 대만 침공 시나리오에 대한 두 분의 대응 전략을 토론해 주십시오."
+injected.js:27 [⏱️ 메시지 변경 감지] 총 362개 메시지, 초기로딩=false
+injected.js:27 [⏱️ 비교] 이전 메시지 361개, 현재 메시지 362개
+injected.js:27 [⏱️ 필터링] 새 메시지 1개 발견: [1763146507375]
+injected.js:27 [⏱️ 큐 추가] 1개 새 메시지 ID를 큐에 추가
+injected.js:27 [⏱️ 큐 상태] 큐에 1개 메시지 대기 중
+injected.js:27 [📨 SSE RECEIVED] Type: group_chat_message, Event ID: 1763146414605
+injected.js:27 [🚫 SSE SKIP] 내가 보낸 사용자 메시지는 낙관적 업데이트로 이미 처리됨 - 메시지 ID: 10918, senderId: user1081
+injected.js:27 [⏱️ 큐 처리] 메시지 ID 1763146507375 표시 (1초 후): @이재명 @도널드 트럼프 중국의 대만 침공 시나리오에 ...
+injected.js:27 [✅ Phase 2 완료] 362개 메시지 최종 처리 (총 362개 중, 스트리밍 포함)
+injected.js:27 [📨 SSE RECEIVED] Type: chat_list_update, Event ID: 1763146414606
+injected.js:27 [📡 SSE CHAT LIST] 채팅방 230 목록 업데이트 수신
+injected.js:27 [✅ CHAT LIST ONLY] 메시지 목록은 SSE로만 업데이트 - 깜빡임 방지
+injected.js:27 [✅ POST SUCCESS] 메시지 전송 성공, scenarioTurns: undefined
+injected.js:27 [⏱️ 답변 대기 타이머 시작] 질문 ID: 10918
+injected.js:27 [🔄 기존 시스템] 서버에서 개별 메시지 처리
+injected.js:27 [✅ SSE만 사용] 채팅 목록은 chat_list_update SSE 이벤트로 자동 갱신
+injected.js:27 [📨 SSE RECEIVED] Type: agent_streaming_chunk, Event ID: 1763146414607
+injected.js:27 [🎬 SSE STREAMING] 이재명 부분 응답: 260자
+injected.js:27 [🎬 타이핑 큐] 260자 추가 - 이재명 (키: 230:1763146507726_user1081_6casz1:609)
+5injected.js:27 [✅ Phase 2 완료] 362개 메시지 최종 처리 (총 362개 중, 스트리밍 포함)
+injected.js:27 [📨 SSE RECEIVED] Type: group_chat_message, Event ID: 1763146414608
+injected.js:27 [🚀 SSE MESSAGE] 그룹채팅 230 - 메시지 10919 수신 (seq: 4, key: 230:1763146507726_user1081_6casz1:609:1)
+injected.js:27 [✅ Phase 2 완료] 362개 메시지 최종 처리 (총 362개 중, 스트리밍 포함)
+injected.js:27 [📤 REDUCER PROCESSING] 메시지 10919 처리 중 (seq: 4)
+injected.js:27 [✅ REDUCER ADD] 메시지 10919 캐시 추가 (seq: 4, key: 230:1763146507726_user1081_6casz1:609:1)
+injected.js:27 [📨 SSE RECEIVED] Type: group_chat_message, Event ID: 1763146414609
+injected.js:27 [🚀 SSE MESSAGE] 그룹채팅 230 - 메시지 10919 수신 (seq: 5, key: 230:1763146507726_user1081_6casz1:609:1)
+injected.js:27 [✅ Phase 2 완료] 362개 메시지 최종 처리 (총 363개 중, 스트리밍 포함)
+injected.js:27 === 📊 프론트엔드 수신 메시지 (마지막) ===
+injected.js:27 전체 메시지 개수: 363
+injected.js:27 마지막 메시지 ID: 10919
+injected.js:27 마지막 메시지 길이: 260자
+injected.js:27 줄바꿈 개수: 0
+injected.js:27 표 포함: false
+injected.js:27 === 처음 300자 (이스케이프) ===
+injected.js:27 "중국의 대만 침공 시나리오에 대한 대응은, 복잡한 지정학적 현실과 대한민국의 국익을 고려해야 할 문제입니다. 선제적으로 한미 동맹을 굳건히 하고, 주변국과의 외교적 협력을 강화하여 중국의 군사적 행동을 억제하는 것이 최우선입니다. 동시에, 경제적 제재와 국제 공조를 통해 중국이 스스로의 행동을 재고하도록 압박해야 합니다. 하지만, 무엇보다 중요한 것은 우리 스스로의 튼튼한 안보 태세를 확립하는 것입니다. 외교와 국방, 경제 모든 면에서 철저한 대비가 필요합니다."
+injected.js:27 [⏱️ 메시지 변경 감지] 총 363개 메시지, 초기로딩=false
+injected.js:27 [⏱️ 비교] 이전 메시지 362개, 현재 메시지 363개
+injected.js:27 [⏱️ 필터링] 새 메시지 1개 발견: [10919]
+injected.js:27 [⏱️ 큐 추가] 1개 새 메시지 ID를 큐에 추가
+injected.js:27 [⏱️ 봇 답변 감지] 1개 답변 도착
+injected.js:27 [⏱️ 답변 감지] 질문 삭제 타이머 취소
+injected.js:27 [⏱️ 답변 간격 타이머 시작] 다음 답변 30초 대기
+injected.js:27 [⏱️ 큐 상태] 큐에 1개 메시지 대기 중
+injected.js:27 [📤 REDUCER PROCESSING] 메시지 10919 처리 중 (seq: 5)
+injected.js:27 [🚫 REDUCER DUPLICATE] 메시지 key=230:1763146507726_user1081_6casz1:609:1 이미 존재 - UPSERT
+injected.js:27 [✅ Phase 2 완료] 362개 메시지 최종 처리 (총 363개 중, 스트리밍 포함)
+injected.js:27 === 📊 프론트엔드 수신 메시지 (마지막) ===
+injected.js:27 전체 메시지 개수: 363
+injected.js:27 마지막 메시지 ID: 10919
+injected.js:27 마지막 메시지 길이: 260자
+injected.js:27 줄바꿈 개수: 0
+injected.js:27 표 포함: false
+injected.js:27 === 처음 300자 (이스케이프) ===
+injected.js:27 "중국의 대만 침공 시나리오에 대한 대응은, 복잡한 지정학적 현실과 대한민국의 국익을 고려해야 할 문제입니다. 선제적으로 한미 동맹을 굳건히 하고, 주변국과의 외교적 협력을 강화하여 중국의 군사적 행동을 억제하는 것이 최우선입니다. 동시에, 경제적 제재와 국제 공조를 통해 중국이 스스로의 행동을 재고하도록 압박해야 합니다. 하지만, 무엇보다 중요한 것은 우리 스스로의 튼튼한 안보 태세를 확립하는 것입니다. 외교와 국방, 경제 모든 면에서 철저한 대비가 필요합니다."
+injected.js:27 [⏱️ 메시지 변경 감지] 총 363개 메시지, 초기로딩=false
+injected.js:27 [⏱️ 비교] 이전 메시지 363개, 현재 메시지 363개
+injected.js:27 [⏱️ 필터링] 새 메시지 0개 발견: []
+injected.js:27 [⏱️ 스킵] 새 메시지 없음
+injected.js:27 [⏱️ 봇 답변 감지] 1개 답변 도착
+injected.js:27 [⏱️ 답변 간격 타이머 시작] 다음 답변 30초 대기
+6injected.js:27 [✅ Phase 2 완료] 362개 메시지 최종 처리 (총 363개 중, 스트리밍 포함)
+injected.js:27 [📨 SSE RECEIVED] Type: agent_streaming_chunk, Event ID: 1763146414610
+injected.js:27 [🎬 SSE STREAMING] 도널드 트럼프 부분 응답: 234자
+injected.js:27 [🎬 타이핑 큐] 234자 추가 - 도널드 트럼프 (키: 230:1763146507726_user1081_6casz1:610)
+4injected.js:27 [✅ Phase 2 완료] 362개 메시지 최종 처리 (총 363개 중, 스트리밍 포함)
+injected.js:27 [⏱️ 큐 처리] 메시지 ID 10919 표시 (1초 후): 중국의 대만 침공 시나리오에 대한 대응은, 복잡한 지정...
+2injected.js:27 [✅ Phase 2 완료] 363개 메시지 최종 처리 (총 363개 중, 스트리밍 포함)
+injected.js:27 [📨 SSE RECEIVED] Type: group_chat_message, Event ID: 1763146414611
+injected.js:27 [🚀 SSE MESSAGE] 그룹채팅 230 - 메시지 10920 수신 (seq: 6, key: 230:1763146507726_user1081_6casz1:610:2)
+injected.js:27 [✅ Phase 2 완료] 363개 메시지 최종 처리 (총 363개 중, 스트리밍 포함)
+injected.js:27 [📤 REDUCER PROCESSING] 메시지 10920 처리 중 (seq: 6)
+injected.js:27 [✅ REDUCER ADD] 메시지 10920 캐시 추가 (seq: 6, key: 230:1763146507726_user1081_6casz1:610:2)
+injected.js:27 [📨 SSE RECEIVED] Type: group_chat_message, Event ID: 1763146414612
+injected.js:27 [🚀 SSE MESSAGE] 그룹채팅 230 - 메시지 10920 수신 (seq: 7, key: 230:1763146507726_user1081_6casz1:610:2)
+injected.js:27 [📨 SSE RECEIVED] Type: group_chat_status, Event ID: 1763146414613
+injected.js:27 [🎯 SSE STATUS] 그룹채팅 230 상태: typing_end
+injected.js:27 🎯 [CUSTOM EVENT] typing_end 이벤트 수신 - 플래그 설정
+injected.js:27 🔄 챗봇 응답 완료 - 글로벌 SSE에서 실시간 처리됨
+injected.js:27 [✅ Phase 2 완료] 363개 메시지 최종 처리 (총 364개 중, 스트리밍 포함)
+injected.js:27 === 📊 프론트엔드 수신 메시지 (마지막) ===
+injected.js:27 전체 메시지 개수: 364
+injected.js:27 마지막 메시지 ID: 10920
+injected.js:27 마지막 메시지 길이: 234자
+injected.js:27 줄바꿈 개수: 0
+injected.js:27 표 포함: false
+injected.js:27 === 처음 300자 (이스케이프) ===
+injected.js:27 "중국이 대만을 침공한다고? 두고 보라고! 그건 절대 일어나지 않을 거야. 내가 대통령으로 있는 동안에는 상상도 할 수 없는 일이지. 중국은 그런 짓을 할 배짱이 없어. 하지만 만약 그런 일이 벌어진다면, 우리는 즉각적이고 강력하게 대응할 거야. 경제 제재는 물론이고, 필요하다면 군사적 옵션도 배제하지 않을 거야. 우리는 대만을 지킬 것이고, 우리의 동맹국들을 보호할 거야. 두고 보라고, 아무도 우리를 이길 수 없어!"
+injected.js:27 [⏱️ 메시지 변경 감지] 총 364개 메시지, 초기로딩=false
+injected.js:27 [⏱️ 비교] 이전 메시지 363개, 현재 메시지 364개
+injected.js:27 [⏱️ 필터링] 새 메시지 1개 발견: [10920]
+injected.js:27 [⏱️ 큐 추가] 1개 새 메시지 ID를 큐에 추가
+injected.js:27 [⏱️ 봇 답변 감지] 2개 답변 도착
+injected.js:27 [⏱️ 답변 간격 타이머 시작] 다음 답변 30초 대기
+injected.js:27 [⏱️ 큐 상태] 큐에 1개 메시지 대기 중
+injected.js:27 [🔍 typing_end 수신] 점진적 파싱 완료 - typing indicator 즉시 제거
+injected.js:27 [⚡ 큐 플러시] typing_end 수신 - 큐에 남은 1개 메시지 즉시 표시
+injected.js:27 [📤 REDUCER PROCESSING] 메시지 10920 처리 중 (seq: 7)
+injected.js:27 [🚫 REDUCER DUPLICATE] 메시지 key=230:1763146507726_user1081_6casz1:610:2 이미 존재 - UPSERT
+injected.js:27 [✅ Phase 2 완료] 363개 메시지 최종 처리 (총 364개 중, 스트리밍 포함)
+injected.js:27 === 📊 프론트엔드 수신 메시지 (마지막) ===
+injected.js:27 전체 메시지 개수: 364
+injected.js:27 마지막 메시지 ID: 10920
+injected.js:27 마지막 메시지 길이: 234자
+injected.js:27 줄바꿈 개수: 0
+injected.js:27 표 포함: false
+injected.js:27 === 처음 300자 (이스케이프) ===
+injected.js:27 "중국이 대만을 침공한다고? 두고 보라고! 그건 절대 일어나지 않을 거야. 내가 대통령으로 있는 동안에는 상상도 할 수 없는 일이지. 중국은 그런 짓을 할 배짱이 없어. 하지만 만약 그런 일이 벌어진다면, 우리는 즉각적이고 강력하게 대응할 거야. 경제 제재는 물론이고, 필요하다면 군사적 옵션도 배제하지 않을 거야. 우리는 대만을 지킬 것이고, 우리의 동맹국들을 보호할 거야. 두고 보라고, 아무도 우리를 이길 수 없어!"
+injected.js:27 [⏱️ 메시지 변경 감지] 총 364개 메시지, 초기로딩=false
+injected.js:27 [⏱️ 비교] 이전 메시지 364개, 현재 메시지 364개
+injected.js:27 [⏱️ 필터링] 새 메시지 0개 발견: []
+injected.js:27 [⏱️ 스킵] 새 메시지 없음
+injected.js:27 [⏱️ 봇 답변 감지] 2개 답변 도착
+injected.js:27 [⏱️ 답변 간격 타이머 시작] 다음 답변 30초 대기
+injected.js:27 [⚡ 큐 플러시] 240자 즉시 표시 - 이재명
+injected.js:27 [⚡ 큐 플러시] 226자 즉시 표시 - 도널드 트럼프
+injected.js:27 [🧹 스트리밍 정리] typing_end 수신 - streamingByTurn 및 typingQueue 초기화
+injected.js:27 [✅ Phase 2 완료] 364개 메시지 최종 처리 (총 364개 중, 스트리밍 포함)

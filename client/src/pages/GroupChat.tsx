@@ -1424,48 +1424,53 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       }
     }
     
-    // typing_end 이벤트를 받으면 조건 없이 typing indicator 제거
-    // (점진적 파싱으로 메시지가 이미 도착한 상태이므로 대기 불필요)
-    requestAnimationFrame(() => {
-      // 🚀 남은 타이핑 큐 flush (즉시 표시)
-      for (const key in typingQueueRef.current) {
-        if (typingQueueRef.current[key].length > 0) {
-          const remainingChars = typingQueueRef.current[key].map(item => item.char).join('');
-          const firstItem = typingQueueRef.current[key][0];
-          
-          setStreamingByTurn(prev => ({
-            ...prev,
-            [key]: {
-              partialContent: (prev[key]?.partialContent || '') + remainingChars,
-              agentId: firstItem.agentId,
-              agentName: firstItem.agentName,
-              agentIcon: firstItem.agentIcon,
-              agentColor: firstItem.agentColor,
-              userTurnId: firstItem.userTurnId
-            }
-          }));
-          
-          console.log(`[⚡ 큐 플러시] ${remainingChars.length}자 즉시 표시 - ${firstItem.agentName}`);
+    // ⏱️ typing_end 처리를 200ms 지연시켜 interval이 일부 글자를 먼저 처리하도록 함
+    const typingEndTimer = setTimeout(() => {
+      // typing_end 이벤트를 받으면 조건 없이 typing indicator 제거
+      // (점진적 파싱으로 메시지가 이미 도착한 상태이므로 대기 불필요)
+      requestAnimationFrame(() => {
+        // 🚀 남은 타이핑 큐 flush (즉시 표시)
+        for (const key in typingQueueRef.current) {
+          if (typingQueueRef.current[key].length > 0) {
+            const remainingChars = typingQueueRef.current[key].map(item => item.char).join('');
+            const firstItem = typingQueueRef.current[key][0];
+            
+            setStreamingByTurn(prev => ({
+              ...prev,
+              [key]: {
+                partialContent: (prev[key]?.partialContent || '') + remainingChars,
+                agentId: firstItem.agentId,
+                agentName: firstItem.agentName,
+                agentIcon: firstItem.agentIcon,
+                agentColor: firstItem.agentColor,
+                userTurnId: firstItem.userTurnId
+              }
+            }));
+            
+            console.log(`[⚡ 큐 플러시] ${remainingChars.length}자 즉시 표시 - ${firstItem.agentName}`);
+          }
         }
-      }
-      
-      // 타이머 클리어
-      if (sendTimeoutRef.current) {
-        clearTimeout(sendTimeoutRef.current);
-        sendTimeoutRef.current = null;
-      }
-      setIsAnyBotTyping(false);
-      setIsGroupChatBusy(false);
-      setTypingBotInfo(null);
-      
-      // ✅ 스트리밍 상태 초기화 (중복 방지)
-      setStreamingByTurn({});
-      typingQueueRef.current = {}; // 타이핑 큐도 초기화
-      console.log(`[🧹 스트리밍 정리] typing_end 수신 - streamingByTurn 및 typingQueue 초기화`);
-      setIsSendingDisabled(false);
-      setShouldEndTyping(false);
-      setWaitingForBotMessageId(null);
-    });
+        
+        // 타이머 클리어
+        if (sendTimeoutRef.current) {
+          clearTimeout(sendTimeoutRef.current);
+          sendTimeoutRef.current = null;
+        }
+        setIsAnyBotTyping(false);
+        setIsGroupChatBusy(false);
+        setTypingBotInfo(null);
+        
+        // ✅ 스트리밍 상태 초기화 (중복 방지)
+        setStreamingByTurn({});
+        typingQueueRef.current = {}; // 타이핑 큐도 초기화
+        console.log(`[🧹 스트리밍 정리] typing_end 수신 - streamingByTurn 및 typingQueue 초기화`);
+        setIsSendingDisabled(false);
+        setShouldEndTyping(false);
+        setWaitingForBotMessageId(null);
+      });
+    }, 200);
+    
+    return () => clearTimeout(typingEndTimer);
   }, [shouldEndTyping]);
 
   // ⏱️ 봇 답변 감지 및 타임아웃 처리
