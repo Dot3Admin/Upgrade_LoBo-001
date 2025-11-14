@@ -3083,45 +3083,58 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
           firstChunkReceived = true;
         }
 
-        // 🎬 실시간 타이핑: 부분 응답 전송
+        // 🎬 실시간 타이핑: 부분 응답 전송 (개선된 파서)
         const now = Date.now();
         if (now - lastStreamBroadcast >= STREAM_THROTTLE_MS) {
           try {
-            // JSON 객체 추출 (완성 여부와 무관)
-            const speakerMessagePattern = /"speaker"\s*:\s*"([^"]+)"[\s\S]*?"message"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
-            const matches = Array.from(buffer.matchAll(speakerMessagePattern));
+            // 🔍 개선된 스트리밍 파서: "message": "..." 필드 추출 (불완전한 JSON도 처리)
+            // Pattern 1: 완전한 speaker + message
+            // Pattern 2: speaker만 있고 message 시작
+            // Pattern 3: message 진행 중 (speaker 이미 파싱됨)
             
-            for (const match of matches) {
-              const speakerName = match[1];
-              const partialMessage = match[2]
-                .replace(/\\n/g, '\n')
-                .replace(/\\"/g, '"')
-                .replace(/\\\\/g, '\\');
+            const speakerPattern = /"speaker"\s*:\s*"([^"]+)"/g;
+            const speakers = Array.from(buffer.matchAll(speakerPattern));
+            
+            for (const speakerMatch of speakers) {
+              const speakerName = speakerMatch[1];
+              const speakerEndIndex = speakerMatch.index! + speakerMatch[0].length;
               
-              // 에이전트 매칭
-              const matchedAgent = availableAgents.find(a =>
-                a.name === speakerName ||
-                a.name.includes(speakerName) ||
-                speakerName.includes(a.name)
-              );
+              // speaker 이후 message 필드 찾기 (완성되지 않아도 OK)
+              const afterSpeaker = buffer.substring(speakerEndIndex);
+              const messageMatch = afterSpeaker.match(/"message"\s*:\s*"((?:[^"\\]|\\.)*)"/);
               
-              if (matchedAgent && partialMessage.length > 10) {
-                const existing = partialMessages.get(matchedAgent.id);
-                if (!existing || existing.lastSent !== partialMessage) {
-                  // 🌊 부분 응답 브로드캐스트
-                  const { broadcastWithEventId } = await import('./index');
-                  broadcastWithEventId('agent_streaming_chunk', {
-                    groupChatId,
-                    agentId: matchedAgent.id,
-                    agentName: matchedAgent.name,
-                    partialContent: partialMessage,
-                    userTurnId: userTurnId || ''
-                  }, `stream_${groupChatId}_${matchedAgent.id}_${Date.now()}`);
-                  
-                  partialMessages.set(matchedAgent.id, {
-                    content: partialMessage,
-                    lastSent: partialMessage
-                  });
+              if (messageMatch) {
+                let partialMessage = messageMatch[1]
+                  .replace(/\\n/g, '\n')
+                  .replace(/\\"/g, '"')
+                  .replace(/\\\\/g, '\\');
+                
+                // 에이전트 매칭
+                const matchedAgent = availableAgents.find(a =>
+                  a.name === speakerName ||
+                  a.name.includes(speakerName) ||
+                  speakerName.includes(a.name)
+                );
+                
+                if (matchedAgent && partialMessage.length > 5) {
+                  const existing = partialMessages.get(matchedAgent.id);
+                  // 새로운 내용이거나 내용이 증가했을 때만 전송
+                  if (!existing || partialMessage.length > existing.content.length) {
+                    // 🌊 부분 응답 브로드캐스트
+                    const { broadcastWithEventId } = await import('./index');
+                    broadcastWithEventId('agent_streaming_chunk', {
+                      groupChatId,
+                      agentId: matchedAgent.id,
+                      agentName: matchedAgent.name,
+                      partialContent: partialMessage,
+                      userTurnId: userTurnId || ''
+                    }, `stream_${groupChatId}_${matchedAgent.id}_${Date.now()}`);
+                    
+                    partialMessages.set(matchedAgent.id, {
+                      content: partialMessage,
+                      lastSent: partialMessage
+                    });
+                  }
                 }
               }
             }
