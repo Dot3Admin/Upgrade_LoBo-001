@@ -1465,7 +1465,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
       
       // 🔍 Provider별 모델 설정
       const finalModel = provider === 'gemini' 
-        ? (gptModel.startsWith('gemini-') ? gptModel : 'gemini-2.0-flash')
+        ? (gptModel.startsWith('gemini-') ? gptModel : 'gemini-2.0-flash-lite')
         : (gptModel.startsWith('gpt-') ? gptModel : 'gpt-4o-mini');
       
       console.log(`[🔍 STORAGE DEBUG] getGroupChatById(${groupChatId}): provider=${provider}, model=${gptModel}`);
@@ -2313,7 +2313,7 @@ ${characterBriefs}
     
     // AI 설정 기본값 적용
     const finalProvider = provider || 'openai';
-    const finalGptModel = gptModel || (finalProvider === 'gemini' ? 'gemini-2.0-flash' : 'gpt-4o-mini');
+    const finalGptModel = gptModel || (finalProvider === 'gemini' ? 'gemini-2.0-flash-lite' : 'gpt-4o-mini');
     const finalGptTemperature = gptTemperature !== undefined 
       ? gptTemperature 
       : (finalProvider === 'gemini' ? undefined : 1.0);
@@ -4021,7 +4021,7 @@ JSON 형태로 응답해주세요:
   }>> {
     // 🔀 Provider별 분기
     const finalProvider = provider || 'openai';
-    const model = finalModel || gptModel || (finalProvider === 'gemini' ? 'gemini-2.0-flash' : 'gpt-4o-mini');
+    const model = finalModel || gptModel || (finalProvider === 'gemini' ? 'gemini-2.0-flash-lite' : 'gpt-4o-mini');
     const temperature = gptTemperature; // undefined면 gemini.ts 기본값 사용
     
     console.log(`[🔀 Provider 분기] finalProvider="${finalProvider}" (type: ${typeof finalProvider})`);

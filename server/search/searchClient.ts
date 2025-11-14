@@ -36,7 +36,7 @@ export async function executeGoogleSearch(query: string): Promise<SearchChunk[]>
     
     // ✅ SDK 요구사항: contents는 배열 형식, tools는 config 내부
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-2.0-flash-lite',
       contents: [{
         role: 'user',
         parts: [{ text: query }]
