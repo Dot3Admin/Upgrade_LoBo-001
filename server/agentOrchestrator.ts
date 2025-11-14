@@ -3070,7 +3070,7 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
 
       // 🎬 실시간 스트리밍: 부분 응답 추적
       const partialMessages = new Map<number, { content: string; lastSent: string }>();
-      let lastStreamBroadcast = Date.now();
+      let lastStreamBroadcast = 0; // ✅ 0으로 초기화하여 첫 청크가 무조건 처리되도록!
       const STREAM_THROTTLE_MS = 10; // ✅ 10ms로 단축 (50ms → 10ms)
 
       for await (const textChunk of stream) {
