@@ -2638,6 +2638,7 @@ ${constrainedAgents.join('\n')}
       // 4. ⚡ 최적화된 통합 프롬프트 (핵심 + 필수 스키마 유지)
       // 커스텀 프롬프트 확인 (있으면 기본 프롬프트 대신 사용)
       let unifiedSystemPrompt: string;
+      let totalEvidenceSnippets = 0;  // 토큰 계산용 (커스텀 프롬프트 경로에서는 0)
       
       if (groupChat?.customUnifiedPrompt) {
         console.log('[🎨 커스텀 프롬프트] 통합 시스템 프롬프트 커스텀 버전 사용');
@@ -2722,6 +2723,7 @@ ${characterStatesText}
               const evidencePrompt = formatEvidenceForPrompt(evidenceContext);
               evidenceByAgent.set(agent.id, evidencePrompt);
               hasAnyEvidence = true;
+              totalEvidenceSnippets += evidenceContext.snippets.length;
               
               console.log(`[✅ Evidence] ${agent.name}: ${evidenceContext.snippets.length}개 스니펫 발견`);
               console.log(`[📋 Audit Trail] ${evidenceContext.auditTrail.join(' → ')}`);
@@ -2880,36 +2882,43 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
 
 ⚡ CRITICAL: Follow CHARACTER VOICE CONTRACT strictly. Each character must sound unique and authentic to their persona.`;
 
-      // 5. 🔥 복잡도별 + 멀티-에이전트 맞춤 토큰 할당
-      const getMaxTokens = (level: string, agentCount: number) => {
-        // 기본 토큰 할당
+      // 5. 🔥 복잡도별 + 멀티-에이전트 맞춤 토큰 할당 (개선된 전략)
+      const getMaxTokens = (level: string, agentCount: number, evidenceSnippetCount: number) => {
+        // 📊 단일 에이전트와 동일한 기본 토큰 (품질 유지)
         let baseTokens: number;
         switch (level) {
-          case 'simple': baseTokens = 800; break;   // 간단한 응답
-          case 'normal': baseTokens = 1200; break;  // 기본 응답
-          case 'deep': baseTokens = 1800; break;    // 깊이 있는 응답  
-          case 'expert': baseTokens = 2400; break;  // 전문적 상세 응답
-          default: baseTokens = 1200; break;
+          case 'simple': baseTokens = 2048; break;   // 단일과 동일
+          case 'normal': baseTokens = 3072; break;   // 단일과 동일
+          case 'deep': baseTokens = 3584; break;     // 단일과 동일
+          case 'expert': baseTokens = 4096; break;   // 단일과 동일 (2400→4096)
+          default: baseTokens = 3072; break;
         }
 
-        // 🎯 멀티-에이전트 보정: 에이전트 수에 따라 토큰 증가
-        if (agentCount >= 4) {
-          // 각 에이전트당 최소 350토큰 보장 (의미 있는 응답을 위해)
-          const minTokensPerAgent = 350;
-          const requiredTokens = agentCount * minTokensPerAgent;
-          
-          // 기본 토큰과 필요 토큰 중 더 큰 값 사용
-          const adjustedTokens = Math.max(baseTokens, requiredTokens);
-          
-          // 🚀 최대 제한: API 제한 고려하여 4000토큰으로 제한
-          return Math.min(adjustedTokens, 4000);
+        // 🎯 에이전트당 최소 토큰 보장 (답변 품질 유지)
+        let minTokensPerAgent: number;
+        switch (level) {
+          case 'simple': minTokensPerAgent = 600; break;
+          case 'normal': minTokensPerAgent = 750; break;
+          case 'deep': minTokensPerAgent = 1000; break;
+          case 'expert': minTokensPerAgent = 1500; break;
+          default: minTokensPerAgent = 750; break;
         }
         
-        return baseTokens;
+        const requiredForAgents = agentCount * minTokensPerAgent;
+        const adjustedBase = Math.max(baseTokens, requiredForAgents);
+        
+        // 📚 Evidence Context 버퍼 (스니펫당 ~400토큰, 최대 1200토큰)
+        const evidenceBuffer = evidenceSnippetCount > 0 ? Math.min(evidenceSnippetCount * 400, 1200) : 0;
+        
+        // 🚀 비용 제한: min(base + evidence, agentCount × 2200, 5000)
+        const totalTokens = adjustedBase + evidenceBuffer;
+        const costLimit = Math.min(totalTokens, agentCount * 2200, 5000);
+        
+        return costLimit;
       };
 
-      const maxTokens = getMaxTokens(complexity.level, availableAgents.length);
-      console.log(`[🎯 토큰 조정] ${complexity.level} 레벨 + ${availableAgents.length}명: ${maxTokens} 토큰 할당 (에이전트당 ~${Math.round(maxTokens / availableAgents.length)}토큰)`);
+      const maxTokens = getMaxTokens(complexity.level, availableAgents.length, totalEvidenceSnippets);
+      console.log(`[🎯 토큰 조정] ${complexity.level} 레벨 + ${availableAgents.length}명 + ${totalEvidenceSnippets}개 Evidence: ${maxTokens} 토큰 할당 (에이전트당 ~${Math.round(maxTokens / availableAgents.length)}토큰)`);
 
       // 🔄 멀티-에이전트 시나리오용 재시도 강화 (3→5번)
       const retryCount = availableAgents.length >= 4 ? 5 : 3; // 4명 이상일 때 재시도 증가
