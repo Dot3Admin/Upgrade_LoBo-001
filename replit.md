@@ -3,6 +3,14 @@
 ## Overview
 LoBo is a Korean university AI chatbot system providing intelligent assistance to students and faculty. It features a modern, mobile-first React frontend with real-time chat, document analysis, and comprehensive agent management. Built as a full-stack TypeScript application, LoBo aims to provide seamless multilingual support, advanced document handling, and personalized AI interactions for an enhanced educational experience. Key capabilities include advanced character orchestration for dynamic multi-agent debates, a "Canon Lock" mode for theologically strict responses, and an intuitive card-based home layout for navigation.
 
+## Recent Changes (November 14, 2025)
+-   **CallNAsk Feature Implemented**: Complete anonymous guest chat system with embeddable widget
+    -   DB schema extended: `callnaskEnabled` (boolean), `callnaskConfig` (jsonb) in `groupChats` table
+    -   Backend APIs: Guest session management, public agent listing, agent selection, message streaming
+    -   Frontend: CallNAskEmbed page with agent selection tab and chat interface
+    -   Security: Origin validation, rate limiting, 24-hour token expiry
+    -   Known limitation: Token refresh with agent selection recovery uses localStorage (future improvement: server-side session migration endpoint)
+
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 Performance optimization priority: Fast startup and responsive UI.
@@ -37,6 +45,7 @@ Performance optimization priority: Fast startup and responsive UI.
     -   **Token Optimization Engine**: Intelligent conversation history compression, dynamic context adjustment, and optimized system prompts to reduce API costs.
     -   **Hybrid Source Search Query System**: Intelligent two-tier query strategy for accurate source retrieval for stylized agent responses.
     -   **Dialog State Centralization Architecture**: Centralized management of Dialog state for improved real-time source search.
+    -   **CallNAsk System**: Anonymous guest access system for public agent chats. Features UUID-based guest tokens with 24-hour expiry, origin validation for security, configurable max agent selection (1-10), localStorage-based token persistence, and automatic token refresh with race condition prevention. Supports embeddable chat widget for external websites.
 
 ### Database
 -   **ORM**: Drizzle ORM.
