@@ -65,6 +65,12 @@ export class AgentOrchestrator {
     scenarioId: string;
   }>();
   
+  // 🎯 복잡도 분석 캐시 (인메모리, TTL: 1시간)
+  private complexityCache = new Map<string, { 
+    result: { level: 'simple' | 'normal' | 'deep' | 'expert'; category: string; reasoning: string }; 
+    timestamp: number;
+  }>();
+  
   // 🚫 Phase 3: 싱글톤 인스턴스를 위한 정적 프로퍼티
   private static instance: AgentOrchestrator | null = null;
   
@@ -2712,28 +2718,54 @@ ${characterStatesText}
         // 그룹챗 에이전트 이름 목록 추출 (통합 검색 쿼리용)
         const agentNames = availableAgents.map(a => a.name);
         
-        console.log(`[🔍 Evidence 준비] ${availableAgents.length}개 에이전트에 대한 통합 검색 시작...`);
+        console.log(`[🔍 Evidence 준비] ${availableAgents.length}개 에이전트에 대한 통합 검색 시작... (병렬 실행)`);
         console.log(`[🔍 통합 쿼리] 에이전트: ${agentNames.join(', ')}`);
         
-        for (const agent of availableAgents) {
-          try {
+        // ⚡ 병렬 처리 (동시성 제한: 최대 3개)
+        const evidenceStartTime = Date.now();
+        const evidenceQueue = new PQueue({ concurrency: 3 });
+        
+        const evidencePromises = availableAgents.map((agent) =>
+          evidenceQueue.add(async () => {
             const evidenceContext = await prepareEvidenceContext(agent, question, true, agentNames);
+            return { agent, evidenceContext };
+          })
+        );
+        
+        const evidenceResults = await Promise.allSettled(evidencePromises);
+        
+        // 결과 처리
+        for (let i = 0; i < evidenceResults.length; i++) {
+          const result = evidenceResults[i];
+          const agent = availableAgents[i];
+          
+          if (result.status === 'rejected') {
+            console.error(`[❌ Evidence] ${agent.name} 검색 실패:`, result.reason);
+            continue;
+          }
+          
+          const { evidenceContext } = result.value;
+          
+          if (!evidenceContext) {
+            console.log(`[⚠️ Evidence] ${agent.name}: 관련 스니펫 없음`);
+            continue;
+          }
+          
+          if (evidenceContext.snippets.length > 0) {
+            const evidencePrompt = formatEvidenceForPrompt(evidenceContext);
+            evidenceByAgent.set(agent.id, evidencePrompt);
+            hasAnyEvidence = true;
+            totalEvidenceSnippets += evidenceContext.snippets.length;
             
-            if (evidenceContext.snippets.length > 0) {
-              const evidencePrompt = formatEvidenceForPrompt(evidenceContext);
-              evidenceByAgent.set(agent.id, evidencePrompt);
-              hasAnyEvidence = true;
-              totalEvidenceSnippets += evidenceContext.snippets.length;
-              
-              console.log(`[✅ Evidence] ${agent.name}: ${evidenceContext.snippets.length}개 스니펫 발견`);
-              console.log(`[📋 Audit Trail] ${evidenceContext.auditTrail.join(' → ')}`);
-            } else {
-              console.log(`[⚠️ Evidence] ${agent.name}: 관련 스니펫 없음`);
-            }
-          } catch (error) {
-            console.error(`[❌ Evidence] ${agent.name} 검색 실패:`, error);
+            console.log(`[✅ Evidence] ${agent.name}: ${evidenceContext.snippets.length}개 스니펫 발견`);
+            console.log(`[📋 Audit Trail] ${evidenceContext.auditTrail.join(' → ')}`);
+          } else {
+            console.log(`[⚠️ Evidence] ${agent.name}: 관련 스니펫 없음`);
           }
         }
+        
+        const evidenceTime = Date.now() - evidenceStartTime;
+        console.log(`[⚡ Evidence 병렬 완료] ${evidenceTime}ms, ${evidenceByAgent.size}/${availableAgents.length}개 에이전트 성공 (동시성 제한: 3)`);
         
         // 모든 에이전트의 evidence를 하나의 섹션으로 통합
         let evidenceSection = '';
@@ -3429,12 +3461,31 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
     }
   }
 
-  // 🎯 질문 복잡도 자동 분석 함수
+  // 🎯 질문 복잡도 자동 분석 함수 (캐싱 포함)
   private async analyzeQuestionComplexity(question: string): Promise<{
     level: 'simple' | 'normal' | 'deep' | 'expert';
     category: string;
     reasoning: string;
   }> {
+    // 📦 캐시 키 생성 (정규화: @멘션 제거, 공백 정리, 소문자 변환)
+    const normalizeQuestion = (q: string): string => {
+      return q
+        .replace(/@[^\s]+/g, '') // @멘션 제거
+        .replace(/\s+/g, ' ')     // 공백 정리
+        .trim()
+        .toLowerCase();
+    };
+    
+    const cacheKey = normalizeQuestion(question);
+    const CACHE_TTL = 3600000; // 1시간 (밀리초)
+    
+    // 📦 캐시 확인
+    const cached = this.complexityCache.get(cacheKey);
+    if (cached && (Date.now() - cached.timestamp) < CACHE_TTL) {
+      console.log(`[💾 캐시 HIT] 복잡도 분석 캐시 사용: ${cached.result.level} (${cached.result.category})`);
+      return cached.result;
+    }
+    
     console.log(`[🎯 복잡도 분석] 질문 분석 중: "${question}"`);
     
     try {
@@ -3484,11 +3535,20 @@ JSON 형태로 응답해주세요:
           // 🔍 응답 구조 유효성 검사
           if (analysis.level && ['simple', 'normal', 'deep', 'expert'].includes(analysis.level)) {
             console.log(`[🎯 복잡도 분석] 유효한 결과: ${analysis.level} (${analysis.category})`);
-            return {
+            const result = {
               level: analysis.level,
               category: analysis.category || '일반',
               reasoning: analysis.reasoning || '분석 완료'
             };
+            
+            // 📦 캐시 저장 (TTL: 1시간)
+            this.complexityCache.set(cacheKey, {
+              result,
+              timestamp: Date.now()
+            });
+            console.log(`[💾 캐시 저장] 복잡도 분석 결과 캐시됨 (키: ${cacheKey.substring(0, 30)}...)`);
+            
+            return result;
           } else {
             console.warn(`[🎯 복잡도 분석] 잘못된 level 값: ${analysis.level}`);
           }
