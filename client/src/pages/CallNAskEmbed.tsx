@@ -5,9 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Users, MessageCircle, Send, Check } from "lucide-react";
+import { Users, MessageCircle, Send, Check, ChevronLeft, Settings } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 interface Agent {
   id: number;
@@ -37,6 +40,7 @@ export default function CallNAskEmbed() {
   const [activeTab, setActiveTab] = useState<"select" | "chat">("select");
   const [messageInput, setMessageInput] = useState("");
   const isRefreshing = useRef(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Token 리프레시 함수 (401 에러 시 자동 호출, race condition 방지)
   const refreshToken = () => {
@@ -74,31 +78,57 @@ export default function CallNAskEmbed() {
       }
       return response.json();
     },
-    onSuccess: (data: { token: string; expiresAt: string }) => {
-      setGuestToken(data.token);
-      localStorage.setItem(`callnask_token_${embedCode}`, data.token);
-      isRefreshing.current = false;
-      console.log('[CallNAsk] New session created, expires:', data.expiresAt);
-      
-      // ✅ 저장된 에이전트 선택 복원
-      const savedSelection = localStorage.getItem(`callnask_selection_${embedCode}`);
-      if (savedSelection) {
-        try {
-          const agentIds = JSON.parse(savedSelection);
-          console.log('[CallNAsk] Recovering saved selection:', agentIds);
-          
-          // 각 에이전트를 다시 선택
-          for (const agentId of agentIds) {
-            toggleAgentMutation.mutate({ agentId, action: 'select' });
+    onSuccess: async (data: { token: string; expiresAt: string }) => {
+      try {
+        setGuestToken(data.token);
+        localStorage.setItem(`callnask_token_${embedCode}`, data.token);
+        console.log('[CallNAsk] New session created, expires:', data.expiresAt);
+        
+        // ✅ 저장된 에이전트 선택 복원 (새 토큰으로)
+        const savedSelection = localStorage.getItem(`callnask_selection_${embedCode}`);
+        if (savedSelection) {
+          try {
+            const agentIds = JSON.parse(savedSelection);
+            console.log('[CallNAsk] Recovering saved selection:', agentIds);
+            
+            // 각 에이전트를 새 토큰으로 다시 선택
+            for (const agentId of agentIds) {
+              try {
+                const response = await fetch(`/api/embed/${embedCode}/agents`, {
+                  method: 'POST',
+                  headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${data.token}`,  // 새 토큰 사용
+                    'Origin': window.location.origin
+                  },
+                  body: JSON.stringify({ agentId, action: 'select' }),
+                });
+                if (response.ok) {
+                  const result = await response.json();
+                  setSelectedAgentIds(result.selectedAgentIds);
+                } else {
+                  console.warn(`[CallNAsk] Failed to restore agent ${agentId}:`, response.status);
+                }
+              } catch (err) {
+                console.error(`[CallNAsk] Error restoring agent ${agentId}:`, err);
+                // Continue with next agent
+              }
+            }
+            
+            // 복원 완료 후 저장된 선택 삭제
+            localStorage.removeItem(`callnask_selection_${embedCode}`);
+          } catch (e) {
+            console.error('[CallNAsk] Failed to parse saved selection:', e);
           }
-        } catch (e) {
-          console.error('[CallNAsk] Failed to recover selection:', e);
         }
+        
+        // Invalidate queries to refetch with new token
+        queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
+        queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+      } finally {
+        // Always reset refresh flag, even if restoration fails
+        isRefreshing.current = false;
       }
-      
-      // Invalidate queries to refetch with new token
-      queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
-      queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
     },
     onError: () => {
       isRefreshing.current = false;
@@ -281,6 +311,19 @@ export default function CallNAskEmbed() {
     sendMessageMutation.mutate(messageInput.trim());
   };
 
+  // Auto-scroll to bottom on new messages
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const formatMessageTime = (dateString: string) => {
+    const messageDate = new Date(dateString);
+    return messageDate.toLocaleTimeString('ko-KR', { 
+      hour: '2-digit', 
+      minute: '2-digit' 
+    });
+  };
+
   if (!guestToken) {
     return (
       <div className="h-screen flex items-center justify-center bg-gray-50">
@@ -293,36 +336,45 @@ export default function CallNAskEmbed() {
   }
 
   return (
-    <div className="h-screen bg-gray-50 flex flex-col">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200 px-4 py-3 flex-shrink-0">
-        <h1 className="text-lg font-semibold">CallNAsk</h1>
-        <p className="text-sm text-gray-500">캐릭터를 선택하고 대화하세요</p>
+    <div className="h-screen flex flex-col bg-white dark:bg-gray-900">
+      {/* Header - Apple Messages Style */}
+      <div className="flex-shrink-0 bg-gradient-to-b from-gray-50 to-white dark:from-gray-800 dark:to-gray-900 border-b border-gray-200 dark:border-gray-700">
+        <div className="px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <h1 className="text-lg font-semibold text-gray-900 dark:text-white">CallNAsk</h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setActiveTab(activeTab === "select" ? "chat" : "select")}
+              className="text-xs"
+              data-testid="button-toggle-view"
+            >
+              <Users className="w-4 h-4 mr-1" />
+              {selectedAgentIds.length}/{maxAgents}명
+            </Button>
+          </div>
+        </div>
       </div>
 
-      {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "select" | "chat")} className="flex-1 flex flex-col">
-        <TabsList className="w-full rounded-none border-b bg-white">
-          <TabsTrigger value="select" className="flex-1" data-testid="tab-select-agents">
-            <Users className="w-4 h-4 mr-2" />
-            캐릭터 선택 ({selectedAgentIds.length}/{maxAgents})
-          </TabsTrigger>
-          <TabsTrigger value="chat" className="flex-1" data-testid="tab-chat">
-            <MessageCircle className="w-4 h-4 mr-2" />
-            채팅
-          </TabsTrigger>
-        </TabsList>
-
-        {/* 캐릭터 선택 탭 */}
-        <TabsContent value="select" className="flex-1 overflow-y-auto p-4 m-0">
-          <div className="space-y-3">
+      {activeTab === "select" ? (
+        /* 캐릭터 선택 화면 */
+        <div className="flex-1 overflow-y-auto p-4 bg-gray-50 dark:bg-gray-900">
+          <div className="max-w-2xl mx-auto space-y-3">
+            <div className="text-center mb-6">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">캐릭터 선택</h2>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                최대 {maxAgents}명의 캐릭터를 선택할 수 있습니다
+              </p>
+            </div>
             {agents.map((agent) => {
               const isSelected = selectedAgentIds.includes(agent.id);
               return (
                 <Card
                   key={agent.id}
                   className={`cursor-pointer transition-all ${
-                    isSelected ? 'ring-2 ring-blue-500 bg-blue-50' : ''
+                    isSelected ? 'ring-2 ring-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'hover:bg-gray-50 dark:hover:bg-gray-800'
                   }`}
                   onClick={() => handleToggleAgent(agent.id)}
                   data-testid={`agent-card-${agent.id}`}
@@ -335,7 +387,7 @@ export default function CallNAskEmbed() {
                       {agent.icon}
                     </div>
                     <div className="flex-1">
-                      <h3 className="font-medium">{agent.name}</h3>
+                      <h3 className="font-medium text-gray-900 dark:text-white">{agent.name}</h3>
                       {agent.category && (
                         <Badge variant="secondary" className="mt-1 text-xs">
                           {agent.category}
@@ -343,51 +395,88 @@ export default function CallNAskEmbed() {
                       )}
                     </div>
                     {isSelected && (
-                      <Check className="w-6 h-6 text-blue-600" data-testid={`check-icon-${agent.id}`} />
+                      <Check className="w-6 h-6 text-blue-600 dark:text-blue-400" data-testid={`check-icon-${agent.id}`} />
                     )}
                   </CardContent>
                 </Card>
               );
             })}
           </div>
-        </TabsContent>
+        </div>
+      ) : (
+        /* 채팅 화면 - Apple Messages Style */
+        <>
+          <div className="flex-1 overflow-y-auto p-4 bg-gray-50 dark:bg-gray-900">
+            <div className="max-w-4xl mx-auto space-y-6">
+              {messages.map((message, index) => {
+                const isGuest = !message.agentId;
+                const prevMessage = index > 0 ? messages[index - 1] : null;
+                const showTimestamp = !prevMessage || 
+                  new Date(message.createdAt).getTime() - new Date(prevMessage.createdAt).getTime() > 60000;
 
-        {/* 채팅 탭 */}
-        <TabsContent value="chat" className="flex-1 flex flex-col m-0">
-          {/* 메시지 목록 */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            {messages.map((message) => (
-              <div
-                key={message.id}
-                className={`flex ${message.agentId ? 'justify-start' : 'justify-end'}`}
-                data-testid={`message-${message.id}`}
-              >
-                <div
-                  className={`max-w-[80%] rounded-lg px-4 py-2 ${
-                    message.agentId
-                      ? 'bg-white border border-gray-200'
-                      : 'bg-blue-600 text-white'
-                  }`}
-                >
-                  {message.agentId && message.agent && (
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xl">{message.agent.icon}</span>
-                      <span className="font-medium text-sm">{message.agent.name}</span>
+                return (
+                  <div key={message.id} data-testid={`message-${message.id}`}>
+                    {showTimestamp && (
+                      <div className="text-center mb-2">
+                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                          {formatMessageTime(message.createdAt)}
+                        </span>
+                      </div>
+                    )}
+                    <div className={`flex ${isGuest ? 'justify-end' : 'justify-start'} mb-1`}>
+                      <div className={`max-w-[70%] ${isGuest ? 'ml-auto' : 'mr-auto'}`}>
+                        {!isGuest && message.agent && (
+                          <div className="flex items-center gap-2 mb-1 ml-2">
+                            <div
+                              className="w-6 h-6 rounded-full flex items-center justify-center text-sm"
+                              style={{ backgroundColor: message.agent.backgroundColor }}
+                            >
+                              {message.agent.icon}
+                            </div>
+                            <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
+                              {message.agent.name}
+                            </span>
+                          </div>
+                        )}
+                        <div
+                          className={`rounded-2xl px-4 py-2 ${
+                            isGuest
+                              ? 'bg-blue-500 text-white rounded-br-sm'
+                              : 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 rounded-bl-sm'
+                          }`}
+                        >
+                          <div className="text-sm leading-relaxed prose prose-sm max-w-none dark:prose-invert">
+                            <ReactMarkdown
+                              remarkPlugins={[remarkGfm]}
+                              components={{
+                                p: ({ children }) => <p className="mb-0">{children}</p>,
+                                a: ({ href, children }) => (
+                                  <a href={href} className={isGuest ? "text-blue-100 underline" : "text-blue-600 dark:text-blue-400 underline"} target="_blank" rel="noopener noreferrer">
+                                    {children}
+                                  </a>
+                                ),
+                              }}
+                            >
+                              {message.content}
+                            </ReactMarkdown>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  )}
-                  <p className="text-sm whitespace-pre-wrap">{message.content}</p>
-                </div>
-              </div>
-            ))}
+                  </div>
+                );
+              })}
+              <div ref={messagesEndRef} />
+            </div>
           </div>
 
-          {/* 메시지 입력 */}
-          <div className="border-t bg-white p-4 flex-shrink-0">
-            <div className="flex gap-2">
-              <Input
+          {/* 메시지 입력 - Apple Messages Style */}
+          <div className="flex-shrink-0 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 p-4">
+            <div className="max-w-4xl mx-auto flex gap-2 items-end">
+              <Textarea
                 value={messageInput}
                 onChange={(e) => setMessageInput(e.target.value)}
-                onKeyPress={(e) => {
+                onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     handleSendMessage();
@@ -395,19 +484,22 @@ export default function CallNAskEmbed() {
                 }}
                 placeholder="메시지를 입력하세요..."
                 disabled={sendMessageMutation.isPending}
+                className="flex-1 min-h-[44px] max-h-[120px] resize-none rounded-full px-4 py-3 bg-gray-100 dark:bg-gray-700 border-none focus:ring-2 focus:ring-blue-500"
+                rows={1}
                 data-testid="input-message"
               />
               <Button
                 onClick={handleSendMessage}
                 disabled={!messageInput.trim() || sendMessageMutation.isPending}
+                className="rounded-full w-10 h-10 p-0 flex items-center justify-center bg-blue-500 hover:bg-blue-600 text-white"
                 data-testid="button-send-message"
               >
-                <Send className="w-4 h-4" />
+                <Send className="w-5 h-5" />
               </Button>
             </div>
           </div>
-        </TabsContent>
-      </Tabs>
+        </>
+      )}
     </div>
   );
 }
