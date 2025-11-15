@@ -10773,6 +10773,33 @@ Output only valid JSON, no additional text.`;
         });
         
         console.log(`[✅ CHARACTER GEN] 새 캐릭터 생성 완료: ${safeName} (ID: ${agentToUse.id})`);
+        
+        // 🔒 Race condition 방지: 생성 후 다시 중복 확인
+        const duplicates = await db
+          .select()
+          .from(agents)
+          .where(
+            and(
+              eq(agents.category, 'CallNAsk'),
+              eq(agents.name, safeName),
+              eq(agents.isActive, true)
+            )
+          )
+          .orderBy(agents.id);
+        
+        // 중복이 2개 이상이면, 더 나중에 생성된 것 삭제하고 첫 번째 것 사용
+        if (duplicates.length > 1) {
+          const firstAgent = duplicates[0];
+          const duplicateIds = duplicates.slice(1).map(a => a.id);
+          console.log(`[⚠️ RACE CONDITION] ${duplicates.length}개 중복 감지, 첫 번째 유지: ${firstAgent.id}, 삭제: ${duplicateIds.join(', ')}`);
+          
+          // 중복된 에이전트들 삭제
+          for (const dupId of duplicateIds) {
+            await db.delete(agents).where(eq(agents.id, dupId));
+          }
+          
+          agentToUse = firstAgent;
+        }
       }
       
       // 그룹 챗에 에이전트 추가 (중복 체크)
