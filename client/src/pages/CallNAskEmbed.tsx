@@ -37,7 +37,7 @@ export default function CallNAskEmbed() {
   const queryClient = useQueryClient();
   
   const [guestToken, setGuestToken] = useState<string | null>(null);
-  const [createdAgents, setCreatedAgents] = useState<Agent[]>([]);
+  const [selectedAgentIds, setSelectedAgentIds] = useState<number[]>([]);
   const [activeTab, setActiveTab] = useState<"create" | "chat">("create");
   const [messageInput, setMessageInput] = useState("");
   const [characterInput, setCharacterInput] = useState("");
@@ -53,12 +53,6 @@ export default function CallNAskEmbed() {
     
     console.log('[CallNAsk] Token expired, refreshing...');
     isRefreshing.current = true;
-    
-    // ✅ 현재 선택된 에이전트를 localStorage에 저장 (복원용)
-    if (selectedAgentIds.length > 0) {
-      localStorage.setItem(`callnask_selection_${embedCode}`, JSON.stringify(selectedAgentIds));
-      console.log('[CallNAsk] Saved selected agents for recovery:', selectedAgentIds);
-    }
     
     localStorage.removeItem(`callnask_token_${embedCode}`);
     setGuestToken(null);
@@ -86,49 +80,12 @@ export default function CallNAskEmbed() {
         localStorage.setItem(`callnask_token_${embedCode}`, data.token);
         console.log('[CallNAsk] New session created, expires:', data.expiresAt);
         
-        // ✅ 저장된 에이전트 선택 복원 (새 토큰으로)
-        const savedSelection = localStorage.getItem(`callnask_selection_${embedCode}`);
-        if (savedSelection) {
-          try {
-            const agentIds = JSON.parse(savedSelection);
-            console.log('[CallNAsk] Recovering saved selection:', agentIds);
-            
-            // 각 에이전트를 새 토큰으로 다시 선택
-            for (const agentId of agentIds) {
-              try {
-                const response = await fetch(`/api/embed/${embedCode}/agents`, {
-                  method: 'POST',
-                  headers: { 
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${data.token}`,  // 새 토큰 사용
-                    'Origin': window.location.origin
-                  },
-                  body: JSON.stringify({ agentId, action: 'select' }),
-                });
-                if (response.ok) {
-                  const result = await response.json();
-                  setSelectedAgentIds(result.selectedAgentIds);
-                } else {
-                  console.warn(`[CallNAsk] Failed to restore agent ${agentId}:`, response.status);
-                }
-              } catch (err) {
-                console.error(`[CallNAsk] Error restoring agent ${agentId}:`, err);
-                // Continue with next agent
-              }
-            }
-            
-            // 복원 완료 후 저장된 선택 삭제
-            localStorage.removeItem(`callnask_selection_${embedCode}`);
-          } catch (e) {
-            console.error('[CallNAsk] Failed to parse saved selection:', e);
-          }
-        }
-        
         // Invalidate queries to refetch with new token
+        // Note: 생성된 캐릭터는 서버의 guestSession에 저장되므로 자동으로 복원됨
         queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
         queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
       } finally {
-        // Always reset refresh flag, even if restoration fails
+        // Always reset refresh flag
         isRefreshing.current = false;
       }
     },
@@ -196,17 +153,17 @@ export default function CallNAskEmbed() {
     retry: false,
   });
 
-  // 에이전트 선택/해제
-  const toggleAgentMutation = useMutation({
-    mutationFn: async ({ agentId, action }: { agentId: number; action: 'select' | 'deselect' }) => {
-      const response = await fetch(`/api/embed/${embedCode}/agents`, {
+  // 캐릭터 생성 mutation
+  const generateCharacterMutation = useMutation({
+    mutationFn: async (characterName: string) => {
+      const response = await fetch(`/api/embed/${embedCode}/generate-character`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${guestToken}`,
           'Origin': window.location.origin
         },
-        body: JSON.stringify({ agentId, action }),
+        body: JSON.stringify({ characterName }),
       });
       if (response.status === 401) {
         refreshToken();
@@ -214,18 +171,24 @@ export default function CallNAskEmbed() {
       }
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.message || 'Failed to toggle agent');
+        throw new Error(error.message || 'Failed to generate character');
       }
       return response.json();
     },
-    onSuccess: (data: { selectedAgentIds: number[] }) => {
+    onSuccess: (data: { agent: Agent; selectedAgentIds: number[] }) => {
       setSelectedAgentIds(data.selectedAgentIds);
+      setCharacterInput("");
+      queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
+      toast({
+        title: "캐릭터 생성 완료",
+        description: `${data.agent.name} 캐릭터가 생성되었습니다.`,
+      });
     },
     onError: (error: any) => {
       if (error.message !== 'Token expired') {
         toast({
           title: "오류",
-          description: error.message || "에이전트 선택에 실패했습니다.",
+          description: error.message || "캐릭터 생성에 실패했습니다.",
           variant: "destructive",
         });
       }
@@ -279,34 +242,16 @@ export default function CallNAskEmbed() {
     }
   }, [embedCode]);
 
-  const handleToggleAgent = (agentId: number) => {
-    const isSelected = selectedAgentIds.includes(agentId);
-    
-    if (!isSelected && selectedAgentIds.length >= maxAgents) {
-      toast({
-        title: "제한 초과",
-        description: `최대 ${maxAgents}명의 캐릭터만 선택할 수 있습니다.`,
-        variant: "destructive",
-      });
-      return;
-    }
-
-    toggleAgentMutation.mutate({
-      agentId,
-      action: isSelected ? 'deselect' : 'select'
-    });
-  };
-
   const handleSendMessage = () => {
     if (!messageInput.trim()) return;
 
     if (selectedAgentIds.length === 0) {
       toast({
         title: "캐릭터 미선택",
-        description: "최소 1명의 캐릭터를 선택해주세요.",
+        description: "최소 1명의 캐릭터를 생성해주세요.",
         variant: "destructive",
       });
-      setActiveTab("select");
+      setActiveTab("create");
       return;
     }
 
@@ -349,7 +294,7 @@ export default function CallNAskEmbed() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setActiveTab(activeTab === "select" ? "chat" : "select")}
+              onClick={() => setActiveTab(activeTab === "create" ? "chat" : "create")}
               className="text-xs"
               data-testid="button-toggle-view"
             >
@@ -360,58 +305,99 @@ export default function CallNAskEmbed() {
         </div>
       </div>
 
-      {activeTab === "select" ? (
-        /* 캐릭터 선택 화면 */
+      {activeTab === "create" ? (
+        /* 캐릭터 생성 화면 */
         <div className="flex-1 overflow-y-auto p-4 bg-gray-50 dark:bg-gray-900">
-          <div className="max-w-2xl mx-auto space-y-3">
+          <div className="max-w-2xl mx-auto space-y-4">
             <div className="text-center mb-6">
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">캐릭터 선택</h2>
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">캐릭터 생성</h2>
               <p className="text-sm text-gray-600 dark:text-gray-400">
-                최대 {maxAgents}명의 캐릭터를 선택할 수 있습니다
+                캐릭터 이름을 입력하면 AI가 자동으로 프로필을 생성합니다
               </p>
             </div>
-            {agents.map((agent) => {
-              const isSelected = selectedAgentIds.includes(agent.id);
-              const isCustomIcon = agent.icon?.startsWith('/uploads/');
-              return (
-                <Card
-                  key={agent.id}
-                  className={`cursor-pointer transition-all ${
-                    isSelected ? 'ring-2 ring-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'hover:bg-gray-50 dark:hover:bg-gray-800'
-                  }`}
-                  onClick={() => handleToggleAgent(agent.id)}
-                  data-testid={`agent-card-${agent.id}`}
+            
+            {/* 캐릭터 생성 폼 */}
+            <Card>
+              <CardContent className="p-4">
+                <div className="flex gap-2">
+                  <Input
+                    value={characterInput}
+                    onChange={(e) => setCharacterInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && characterInput.trim()) {
+                        generateCharacterMutation.mutate(characterInput.trim());
+                      }
+                    }}
+                    placeholder="캐릭터 이름 입력 (예: 공자, 아인슈타인, ...)"
+                    className="flex-1"
+                    disabled={generateCharacterMutation.isPending}
+                    data-testid="input-character-name"
+                  />
+                  <Button
+                    onClick={() => {
+                      if (characterInput.trim()) {
+                        generateCharacterMutation.mutate(characterInput.trim());
+                      }
+                    }}
+                    disabled={!characterInput.trim() || generateCharacterMutation.isPending}
+                    data-testid="button-generate-character"
+                  >
+                    {generateCharacterMutation.isPending ? "생성 중..." : "생성"}
+                  </Button>
+                </div>
+                <p className="text-xs text-gray-500 mt-2">
+                  최대 {maxAgents}명까지 생성 가능 (현재 {selectedAgentIds.length}명)
+                </p>
+              </CardContent>
+            </Card>
+            
+            {/* 생성된 캐릭터 목록 */}
+            {agents.filter(a => selectedAgentIds.includes(a.id)).length > 0 && (
+              <>
+                <div className="text-sm font-medium text-gray-700 dark:text-gray-300 mt-6 mb-2">
+                  생성된 캐릭터 ({selectedAgentIds.length}명)
+                </div>
+                {agents.filter(a => selectedAgentIds.includes(a.id)).map((agent) => {
+                  const isCustomIcon = agent.icon?.startsWith('/uploads/');
+                  return (
+                    <Card key={agent.id} data-testid={`generated-agent-${agent.id}`}>
+                      <CardContent className="p-4 flex items-center gap-3">
+                        <div
+                          className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden"
+                          style={{ backgroundColor: agent.backgroundColor }}
+                        >
+                          {isCustomIcon ? (
+                            <img 
+                              src={agent.icon} 
+                              alt={agent.name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span>{agent.icon || '🤖'}</span>
+                          )}
+                        </div>
+                        <div className="flex-1">
+                          <h3 className="font-medium text-gray-900 dark:text-white">{agent.name}</h3>
+                          {agent.description && (
+                            <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">{agent.description}</p>
+                          )}
+                        </div>
+                        <Check className="w-6 h-6 text-green-600 dark:text-green-400" />
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+                
+                <Button
+                  onClick={() => setActiveTab("chat")}
+                  className="w-full mt-4"
+                  data-testid="button-start-chat"
                 >
-                  <CardContent className="p-4 flex items-center gap-3">
-                    <div
-                      className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden"
-                      style={{ backgroundColor: agent.backgroundColor }}
-                    >
-                      {isCustomIcon ? (
-                        <img 
-                          src={agent.icon} 
-                          alt={agent.name}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <span>{agent.icon || '🤖'}</span>
-                      )}
-                    </div>
-                    <div className="flex-1">
-                      <h3 className="font-medium text-gray-900 dark:text-white">{agent.name}</h3>
-                      {agent.category && (
-                        <Badge variant="secondary" className="mt-1 text-xs">
-                          {agent.category}
-                        </Badge>
-                      )}
-                    </div>
-                    {isSelected && (
-                      <Check className="w-6 h-6 text-blue-600 dark:text-blue-400" data-testid={`check-icon-${agent.id}`} />
-                    )}
-                  </CardContent>
-                </Card>
-              );
-            })}
+                  <MessageCircle className="w-4 h-4 mr-2" />
+                  채팅 시작
+                </Button>
+              </>
+            )}
           </div>
         </div>
       ) : (
