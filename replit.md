@@ -4,12 +4,14 @@
 LoBo is a Korean university AI chatbot system providing intelligent assistance to students and faculty. It features a modern, mobile-first React frontend with real-time chat, document analysis, and comprehensive agent management. Built as a full-stack TypeScript application, LoBo aims to provide seamless multilingual support, advanced document handling, and personalized AI interactions for an enhanced educational experience. Key capabilities include advanced character orchestration for dynamic multi-agent debates, a "Canon Lock" mode for theologically strict responses, and an intuitive card-based home layout for navigation.
 
 ## Recent Changes (November 15, 2025)
--   **CallNAsk Character Auto-Generation Enhanced**: Gemini-based character creation with duplicate prevention
+-   **CallNAsk Character Auto-Generation Enhanced**: Gemini-based character creation with duplicate prevention and multilingual support
     -   Backend: Duplicate check logic - reuses existing CallNAsk characters by name instead of regenerating
     -   Backend: Character deletion API (`DELETE /api/embed/:embedCode/character/:agentId`) for removing selected characters
     -   Frontend: Character list display with delete buttons (X icon) in creation tab
-    -   UI: Real-time character count display (e.g., "최대 5명까지 생성 가능 (현재 2명)")
+    -   Frontend: UI improvements - "Call Board" title button, "Ask Room" messaging, white text in user messages
     -   Gemini API: Uses `gemini-2.0-flash-lite` model for fast, cost-effective character profile generation
+    -   Language Detection: Automatic language detection - Korean input → Korean profile, English input → English profile
+    -   UI: Real-time character count display (e.g., "최대 5명까지 생성 가능 (현재 2명)")
 
 ## Recent Changes (November 14, 2025)
 -   **CallNAsk Feature Implemented**: Complete anonymous guest chat system with embeddable widget
