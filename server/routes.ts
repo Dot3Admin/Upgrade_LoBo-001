@@ -4438,6 +4438,26 @@ export async function setupDocumentFix(app: Express) {
 
           console.log(`[🤖 임베드 챗봇] ${agents.length}개 에이전트 응답 생성 중: ${agents.map(a => a.name).join(', ')}`);
 
+          // 질문 언어 자동 감지 (기존 시스템 활용)
+          let detectedLanguage = 'ko'; // 기본값
+          try {
+            // resolveUserLanguage 사용 (더 정교한 언어 감지)
+            detectedLanguage = await resolveUserLanguage(
+              groupChat.id,
+              guestToken || 'anonymous',
+              agents[0].id,
+              content.trim(),
+              storage,
+              null // languageLevel: null이면 질문 언어 우선
+            );
+            console.log(`[🌐 언어 감지] 질문 언어: ${detectedLanguage}`);
+          } catch (error) {
+            console.error(`[🌐 언어 감지 오류]`, error);
+            // fallback: 간단한 휴리스틱
+            const koreanRegex = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/;
+            detectedLanguage = koreanRegex.test(content.trim()) ? 'ko' : 'en';
+          }
+
           // AgentOrchestrator를 사용하여 에이전트 응답 생성
           const { AgentOrchestrator } = await import('./agentOrchestrator');
           const orchestrator = AgentOrchestrator.getInstance();
@@ -4448,7 +4468,7 @@ export async function setupDocumentFix(app: Express) {
             groupChat.id,
             guestToken || 'anonymous', // Guest token 또는 익명 사용자
             `embed_${Date.now()}`, // 임시 userTurnId
-            'ko' // 기본 언어 한국어
+            detectedLanguage // 🌐 질문 언어로 답변
           );
 
           console.log(`[🤖 임베드 챗봇] ${response.responses.length}개 응답 생성됨`);
@@ -10464,21 +10484,41 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         return res.status(403).json({ message: '다른 채팅방의 token입니다.' });
       }
       
-      // 공개 에이전트 목록 조회 (visibility='public'만)
+      // 공개 에이전트 목록 조회
       const allAgents = await storage.getAllAgents();
       const publicAgents = allAgents.filter((agent: any) => agent.visibility === 'public');
       
-      // callnaskConfig의 allowedCategories 필터링 (선택사항)
+      // callnaskConfig의 allowedCategories 필터링
       const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
       const callnaskConfig = groupChat?.callnaskConfig as any;
       
-      let filteredAgents = publicAgents;
+      let filteredPublicAgents = publicAgents;
       if (callnaskConfig?.allowedCategories && callnaskConfig.allowedCategories.length > 0) {
-        filteredAgents = publicAgents.filter((agent: any) => 
+        filteredPublicAgents = publicAgents.filter((agent: any) => 
           callnaskConfig.allowedCategories.includes(agent.upperCategory) ||
           callnaskConfig.allowedCategories.includes(agent.lowerCategory)
         );
       }
+      
+      // CallNAsk 캐릭터 추가 (선택된 것만, 안전하게 접근)
+      // 디자인: callnaskEnabled=true면 CallNAsk 기능이 활성화된 것이므로
+      // 사용자가 생성한 캐릭터는 allowedCategories와 무관하게 허용
+      // (호스트가 CallNAsk를 활성화했다면 사용자 생성 캐릭터를 허용하겠다는 의도)
+      const selectedAgentIds = guestSession?.selectedAgents || [];
+      const callnaskCharacters = selectedAgentIds.length > 0 && groupChat?.callnaskEnabled
+        ? allAgents.filter((agent: any) => 
+            agent.category === 'CallNAsk' && selectedAgentIds.includes(agent.id)
+          )
+        : [];
+      
+      // 중복 제거 후 합치기 (ID 기준)
+      const agentMap = new Map();
+      [...filteredPublicAgents, ...callnaskCharacters].forEach((agent: any) => {
+        if (!agentMap.has(agent.id)) {
+          agentMap.set(agent.id, agent);
+        }
+      });
+      const filteredAgents = Array.from(agentMap.values());
       
       // 에이전트 정보 간소화 (필요한 정보만)
       const agents = filteredAgents.map((agent: any) => ({
