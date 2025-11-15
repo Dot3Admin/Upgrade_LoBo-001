@@ -10683,7 +10683,31 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
           }
         });
         
-        const prompt = `Create a concise character profile for a chatbot assistant.
+        // 언어 감지 (한글 포함 여부)
+        const isKorean = /[ㄱ-ㅎ|ㅏ-ㅣ|가-힣]/.test(characterName.trim());
+        
+        const prompt = isKorean 
+          ? `챗봇 어시스턴트를 위한 간결한 캐릭터 프로필을 생성하세요.
+
+캐릭터 이름: ${characterName.trim()}
+
+다음 JSON 형식으로 캐릭터 프로필을 생성하세요:
+{
+  "name": "캐릭터 이름 (최대 20자, 제공된 이름 사용)",
+  "description": "간결한 1-2문장 설명 (최대 180자, 누구이고 어떤 전문 분야를 가지고 있는지)",
+  "personality": "간단한 성격 요약 (1-2문장)",
+  "speechStyle": "대화 스타일 (1문장)",
+  "icon": "적절한 이모지 아이콘"
+}
+
+중요: 텍스트 필드는 짧게 유지하고 제한 범위 내로:
+- name: 최대 20자 ("${characterName.trim()}" 사용)
+- description: 최대 180자
+- personality: 간결하게
+- speechStyle: 간결하게
+
+유효한 JSON만 출력하고, 추가 텍스트는 포함하지 마세요.`
+          : `Create a concise character profile for a chatbot assistant.
 
 Character Name: ${characterName.trim()}
 
