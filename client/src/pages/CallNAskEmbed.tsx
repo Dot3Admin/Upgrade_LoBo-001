@@ -370,6 +370,7 @@ export default function CallNAskEmbed() {
             </div>
             {agents.map((agent) => {
               const isSelected = selectedAgentIds.includes(agent.id);
+              const isCustomIcon = agent.icon?.startsWith('/uploads/');
               return (
                 <Card
                   key={agent.id}
@@ -381,10 +382,18 @@ export default function CallNAskEmbed() {
                 >
                   <CardContent className="p-4 flex items-center gap-3">
                     <div
-                      className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0"
+                      className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0 overflow-hidden"
                       style={{ backgroundColor: agent.backgroundColor }}
                     >
-                      {agent.icon}
+                      {isCustomIcon ? (
+                        <img 
+                          src={agent.icon} 
+                          alt={agent.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span>{agent.icon || '🤖'}</span>
+                      )}
                     </div>
                     <div className="flex-1">
                       <h3 className="font-medium text-gray-900 dark:text-white">{agent.name}</h3>
@@ -428,10 +437,18 @@ export default function CallNAskEmbed() {
                         {!isGuest && message.agent && (
                           <div className="flex items-center gap-2 mb-1 ml-2">
                             <div
-                              className="w-6 h-6 rounded-full flex items-center justify-center text-sm"
+                              className="w-6 h-6 rounded-full flex items-center justify-center text-sm overflow-hidden"
                               style={{ backgroundColor: message.agent.backgroundColor }}
                             >
-                              {message.agent.icon}
+                              {message.agent.icon?.startsWith('/uploads/') ? (
+                                <img 
+                                  src={message.agent.icon} 
+                                  alt={message.agent.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <span className="text-xs">{message.agent.icon || '🤖'}</span>
+                              )}
                             </div>
                             <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
                               {message.agent.name}
