@@ -677,24 +677,14 @@ export default function CallNAskEmbed() {
                 onClick={() => confirmCharacterMutation.mutate(candidate)}
                 data-testid={`candidate-${currentPage * 10 + idx}`}
               >
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <h3 className="font-semibold text-gray-900 dark:text-white mb-1">
-                        {candidate.fullName}
-                      </h3>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
-                        {candidate.primaryDescriptor}
-                      </p>
-                    </div>
-                    <div className="flex flex-col items-end gap-1 ml-4">
-                      <Badge variant="secondary" className="text-xs">
-                        인지도 {candidate.notability}/10
-                      </Badge>
-                      <Badge variant="outline" className="text-xs">
-                        정확도 {Math.round(candidate.confidence * 100)}%
-                      </Badge>
-                    </div>
+                <CardContent className="p-5">
+                  <div className="space-y-2">
+                    <h3 className="font-bold text-lg text-gray-900 dark:text-white">
+                      {candidate.fullName}
+                    </h3>
+                    <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap">
+                      {candidate.primaryDescriptor}
+                    </p>
                   </div>
                 </CardContent>
               </Card>

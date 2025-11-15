@@ -10656,11 +10656,13 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       const prompt = isKorean
         ? `다음 이름으로 검색된 유명 인물 목록을 생성하세요: "${characterName.trim()}"
 
-인지도 순으로 정렬하여 최대 20명까지 JSON 배열로 반환하세요:
+**중요: 역할극에 적합한 인물만 추천하세요** (정치인, 역사적 인물, 작가, 예술가, 과학자, 사상가, 배우, 운동선수 등 명확한 캐릭터성이 있는 인물)
+
+대중적 인지도가 높은 순서로 정렬하여 최대 20명까지 JSON 배열로 반환하세요:
 [
   {
     "fullName": "전체 이름 (예: 도널드 트럼프)",
-    "primaryDescriptor": "간단한 설명 (예: 전 미국 대통령, 부동산 재벌)",
+    "primaryDescriptor": "주요 경력 및 배경을 자세히 작성 (예: 제45대 미국 대통령 (2017-2021), 트럼프 오거니제이션 회장, 리얼리티 TV 진행자, 부동산 재벌. 뉴욕 출신, 와튼 스쿨 졸업)",
     "notability": 1-10 사이의 인지도 점수,
     "confidence": 0-1 사이의 매칭 정확도,
     "isUnique": 이 이름이 유일한 고유 인물을 가리키면 true, 여러 후보가 있으면 false
@@ -10668,23 +10670,26 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
 ]
 
 규칙:
-- 인지도가 높은 순서로 정렬
+- 대중적 인지도가 높은 순서로 정렬
+- primaryDescriptor에는 주요 직책, 경력, 대표 업적, 출신, 학력 등을 구체적으로 포함 (최소 2-3개 문장 분량)
 - confidence는 입력된 이름이 해당 인물을 정확히 가리킬 확률
 - "${characterName.trim()}"이 명확히 특정 인물 1명만을 가리키면 첫 번째 항목의 isUnique=true
 - 여러 후보가 있거나 애매하면 모든 항목의 isUnique=false
 - **중요: 동일 인물은 반드시 한 번만 포함하세요**
-- **가장 대표적이거나 최근의 직함/역할을 사용하세요**
-- **한 사람의 여러 역할은 하나의 primaryDescriptor로 통합하세요** (예: "전 성남시장, 전 경기도지사, 대통령 후보")
+- **한 사람의 여러 역할은 하나의 primaryDescriptor로 통합하세요**
 - 동명이인(완전히 다른 사람)만 별도 항목으로 포함
+- **역할극에 부적합한 인물은 제외** (일반인, 범죄자만 유명한 인물, 논란만 있는 인물 등)
 - **CRITICAL: fullName은 반드시 한글로만 작성** (영어 표기 절대 금지, 예: "도널드 트럼프" ⭐ / "Donald Trump" ❌)
 - 유효한 JSON 배열만 반환, 추가 텍스트 없음`
         : `Generate a list of famous individuals matching this name: "${characterName.trim()}"
 
-Return a JSON array sorted by recognition/fame (max 20 people):
+**IMPORTANT: Only recommend people suitable for role-playing** (politicians, historical figures, writers, artists, scientists, thinkers, actors, athletes, etc. - people with clear character traits)
+
+Return a JSON array sorted by public recognition (max 20 people):
 [
   {
     "fullName": "Full name (e.g., Donald Trump)",
-    "primaryDescriptor": "Brief description (e.g., Former US President, Real estate mogul)",
+    "primaryDescriptor": "Detailed career and background (e.g., 45th President of the United States (2017-2021), Chairman of The Trump Organization, reality TV host, real estate magnate. Born in New York, Wharton School graduate)",
     "notability": Recognition score 1-10,
     "confidence": Matching accuracy 0-1,
     "isUnique": true if this name uniquely identifies one person, false if multiple candidates exist
@@ -10692,14 +10697,15 @@ Return a JSON array sorted by recognition/fame (max 20 people):
 ]
 
 Rules:
-- Sort by highest notability first
+- Sort by highest public recognition first
+- primaryDescriptor must include main positions, career highlights, major achievements, origin, education, etc. in detail (minimum 2-3 sentence length)
 - confidence = probability that "${characterName.trim()}" refers to this specific person
 - Set isUnique=true for the first item ONLY if "${characterName.trim()}" clearly identifies exactly 1 person
 - If multiple candidates or ambiguous, set isUnique=false for all items
 - **CRITICAL: Each unique real-world person must appear ONLY ONCE**
-- **Use the most prominent or recent title/role for each person**
-- **Consolidate multiple roles into a single primaryDescriptor** (e.g., "Former Mayor of Seongnam, Former Governor of Gyeonggi, Presidential candidate")
+- **Consolidate multiple roles into a single primaryDescriptor**
 - Only include genuine namesakes (completely different people) as separate entries
+- **Exclude people unsuitable for role-playing** (ordinary people, those only famous for crimes, purely controversial figures, etc.)
 - **CRITICAL: fullName MUST be in English ONLY** (No Korean/Hangul characters, e.g., "Donald Trump" ⭐ / "도널드 트럼프" ❌)
 - Return only valid JSON array, no additional text`;
       
