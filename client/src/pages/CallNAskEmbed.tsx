@@ -334,11 +334,14 @@ export default function CallNAskEmbed() {
               variant="outline"
               size="sm"
               onClick={() => setActiveTab(activeTab === "create" ? "chat" : "create")}
-              className="text-xs"
+              className="text-xs font-semibold"
               data-testid="button-toggle-view"
             >
-              <Users className="w-4 h-4 mr-1" />
-              {selectedAgentIds.length}/{maxAgents}명
+              <Users className="w-4 h-4 mr-2" />
+              <div className="flex flex-col items-start">
+                <span className="text-[10px] text-gray-500 dark:text-gray-400">Call Board</span>
+                <span>{selectedAgentIds.length}/{maxAgents}명</span>
+              </div>
             </Button>
           </div>
         </div>
@@ -443,7 +446,7 @@ export default function CallNAskEmbed() {
                   data-testid="button-start-chat"
                 >
                   <MessageCircle className="w-4 h-4 mr-2" />
-                  채팅 시작
+                  Ask Room으로 이동
                 </Button>
               </>
             )}
@@ -499,13 +502,13 @@ export default function CallNAskEmbed() {
                               : 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white border border-gray-200 dark:border-gray-700 rounded-bl-sm'
                           }`}
                         >
-                          <div className="text-sm leading-relaxed prose prose-sm max-w-none dark:prose-invert">
+                          <div className={`text-sm leading-relaxed prose prose-sm max-w-none ${isGuest ? 'prose-invert [&_*]:!text-white' : 'dark:prose-invert'}`}>
                             <ReactMarkdown
                               remarkPlugins={[remarkGfm]}
                               components={{
                                 p: ({ children }) => <p className="mb-0">{children}</p>,
                                 a: ({ href, children }) => (
-                                  <a href={href} className={isGuest ? "text-blue-100 underline" : "text-blue-600 dark:text-blue-400 underline"} target="_blank" rel="noopener noreferrer">
+                                  <a href={href} className={isGuest ? "text-white underline decoration-white/70" : "text-blue-600 dark:text-blue-400 underline"} target="_blank" rel="noopener noreferrer">
                                     {children}
                                   </a>
                                 ),
@@ -536,7 +539,7 @@ export default function CallNAskEmbed() {
                     handleSendMessage();
                   }
                 }}
-                placeholder="메시지를 입력하세요..."
+                placeholder="Ask Room에 메시지를 입력하세요..."
                 disabled={sendMessageMutation.isPending}
                 className="flex-1 min-h-[44px] max-h-[120px] resize-none rounded-full px-4 py-3 bg-gray-100 dark:bg-gray-700 border-none focus:ring-2 focus:ring-blue-500"
                 rows={1}
