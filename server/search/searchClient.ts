@@ -3,9 +3,15 @@ import { GoogleGenAI } from '@google/genai';
 import { db } from '../db';
 import { searchCache as searchCacheTable } from '@shared/schema';
 import { eq, and, gt } from 'drizzle-orm';
+import { 
+  classifyAndAnswer, 
+  hasTimeKeywords, 
+  calculateDefaultTTL,
+  type ClassificationResult 
+} from './llmClassifier.js';
 
 /**
- * 캐시 TTL (30일)
+ * 캐시 TTL (30일) - 레거시, 동적 TTL로 대체됨
  */
 const CACHE_TTL_SECONDS = 30 * 24 * 60 * 60;
 
@@ -19,9 +25,10 @@ function generateCacheKey(query: string): string {
 /**
  * Google Search API 호출 (Gemini Grounding API 활용)
  * @param query 검색 쿼리
+ * @param maxResults 최대 결과 수 (기본값: 50)
  * @returns 검색 결과 청크 배열
  */
-export async function executeGoogleSearch(query: string): Promise<SearchChunk[]> {
+export async function executeGoogleSearch(query: string, maxResults: number = 50): Promise<SearchChunk[]> {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -32,17 +39,22 @@ export async function executeGoogleSearch(query: string): Promise<SearchChunk[]>
     // ✅ 새로운 @google/genai SDK 사용 (Google Search Grounding 지원)
     const ai = new GoogleGenAI({ apiKey });
 
-    console.log(`[🔍 Google Search] 검색 시작: "${query}"`);
+    console.log(`[🔍 Google Search] 검색 시작: "${query}" (최대 ${maxResults}개)`);
+    
+    // ✅ 더 풍부한 검색 결과를 위해 확장 쿼리 생성
+    const expandedQuery = `${query} 관련 정보 인물 배경 법규 의견 상세`;
     
     // ✅ SDK 요구사항: contents는 배열 형식, tools는 config 내부
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
       contents: [{
         role: 'user',
-        parts: [{ text: query }]
+        parts: [{ text: expandedQuery }]
       }],
       config: {
-        tools: [{ googleSearch: {} }]
+        tools: [{ googleSearch: {} }],
+        temperature: 0.5,
+        maxOutputTokens: 4096 // 더 많은 컨텍스트 허용
       }
     });
 
@@ -82,12 +94,15 @@ export async function executeGoogleSearch(query: string): Promise<SearchChunk[]>
       }
     }
 
-    console.log(`[✅ 검색 완료] ${chunks.length}개 결과 반환`);
-    if (chunks.length > 0) {
-      console.log('  샘플 소스:', chunks[0].title, '-', chunks[0].url);
+    // 최대 결과 수로 제한
+    const limitedChunks = chunks.slice(0, maxResults);
+
+    console.log(`[✅ 검색 완료] ${limitedChunks.length}개 결과 반환 (요청: ${maxResults}개)`);
+    if (limitedChunks.length > 0) {
+      console.log('  샘플 소스:', limitedChunks[0].title, '-', limitedChunks[0].url);
     }
     
-    return chunks;
+    return limitedChunks;
     
   } catch (error) {
     console.error('[검색 클라이언트] Google Search 실패:', error);
@@ -175,4 +190,194 @@ export async function searchWithCache(
   }
   
   return results;
+}
+
+/**
+ * 스마트 캐싱이 적용된 검색 함수 (LLM 분류기 + 동적 TTL)
+ * @param agentId 에이전트 ID
+ * @param query 사용자 질문
+ * @returns 분류 결과 (답변 + 메타데이터)
+ */
+export async function searchWithSmartCache(
+  agentId: number,
+  query: string
+): Promise<ClassificationResult> {
+  const cacheKey = generateCacheKey(query);
+  const now = new Date();
+  
+  // 1. 시간 키워드 감지 - 강제 재검색 트리거
+  const forceRefresh = hasTimeKeywords(query);
+  if (forceRefresh) {
+    console.log(`[⏰ 시간 키워드 감지] 캐시 무시하고 최신 정보 검색: "${query}"`);
+  }
+  
+  try {
+    // 2. DB 캐시 조회 (시간 키워드가 없을 때만)
+    if (!forceRefresh) {
+      const cachedResults = await db
+        .select()
+        .from(searchCacheTable)
+        .where(
+          and(
+            eq(searchCacheTable.query, cacheKey),
+            gt(searchCacheTable.expiresAt, now)
+          )
+        )
+        .limit(1);
+      
+      if (cachedResults.length > 0) {
+        const cached = cachedResults[0];
+        console.log(`[💾 스마트 캐시 HIT] ${cached.classificationType || 'UNKNOWN'}, TTL: ${cached.ttlSeconds}초`);
+        
+        try {
+          const parsedContext = JSON.parse(cached.resultContext);
+          return {
+            classification: (cached.classificationType as any) || "LEVEL_3_TOPICAL",
+            answer: parsedContext.answer || "캐시된 답변을 불러올 수 없습니다.",
+            ttl_seconds: cached.ttlSeconds || 86400,
+          };
+        } catch (parseError) {
+          console.error('[❌ 캐시 파싱 실패]', parseError);
+        }
+      }
+    }
+    
+    console.log(`[🔍 스마트 캐시 MISS] 검색 + 분류 시작`);
+    
+  } catch (dbError) {
+    console.error('[❌ 캐시 조회 실패]', dbError);
+  }
+  
+  // 3. 캐시 미스 - Google Search + LLM 분류 수행
+  const searchResults = await executeGoogleSearch(query, 50);
+  
+  if (searchResults.length === 0) {
+    console.log('[⚠️ 검색 결과 없음] LLM 기본 지식으로 응답');
+    return {
+      classification: "LEVEL_3_TOPICAL",
+      answer: "검색 결과를 찾을 수 없습니다. 다른 방식으로 질문해주세요.",
+      ttl_seconds: 24 * 60 * 60,
+    };
+  }
+  
+  // 4. 동기 처리: 상위 10개로 즉시 답변 생성
+  const primaryResults = searchResults.slice(0, 10);
+  const extendedResults = searchResults.slice(10);
+  
+  const primaryContext = primaryResults
+    .map((r: SearchChunk, i: number) => `[${i + 1}] ${r.title}\n${r.snippet || ''}\n출처: ${r.url}`)
+    .join('\n\n');
+  
+  console.log(`[📊 검색 결과] 총 ${searchResults.length}개 (상위 10개로 즉시 답변, 나머지 ${extendedResults.length}개 비동기 처리)`);
+  
+  // 5. LLM 분류 + 답변 생성
+  const result = await classifyAndAnswer(query, primaryContext);
+  
+  // 6. 주 캐시 저장
+  try {
+    const expiresAt = new Date();
+    expiresAt.setSeconds(expiresAt.getSeconds() + result.ttl_seconds);
+    
+    await db
+      .insert(searchCacheTable)
+      .values({
+        query: cacheKey,
+        resultContext: JSON.stringify({ answer: result.answer, sources: primaryResults }),
+        classificationType: result.classification,
+        ttlSeconds: result.ttl_seconds,
+        expiresAt,
+      })
+      .onConflictDoUpdate({
+        target: searchCacheTable.query,
+        set: {
+          resultContext: JSON.stringify({ answer: result.answer, sources: primaryResults }),
+          classificationType: result.classification,
+          ttlSeconds: result.ttl_seconds,
+          expiresAt,
+        },
+      });
+    
+    console.log(`[💾 주 캐시 저장] ${result.classification}, TTL: ${result.ttl_seconds}초`);
+  } catch (dbError) {
+    console.error('[❌ 캐시 저장 실패]', dbError);
+  }
+  
+  // 7. 비동기 확장 캐싱 트리거 (백그라운드)
+  if (extendedResults.length > 0) {
+    processExtendedCacheAsync(query, extendedResults).catch(error => {
+      console.error('[❌ 비동기 확장 캐싱 실패]', error);
+    });
+  }
+  
+  return result;
+}
+
+/**
+ * 비동기 확장 캐싱 워커 (백그라운드 실행)
+ * 나머지 40개 결과를 4개 카테고리로 분류하여 가상 질문 생성 + DB 저장
+ * @param originalQuery 원본 질문
+ * @param extendedResults 확장 검색 결과 (11번째 이후)
+ */
+async function processExtendedCacheAsync(
+  originalQuery: string,
+  extendedResults: SearchChunk[]
+): Promise<void> {
+  console.log(`[🔄 비동기 확장 캐싱 시작] ${extendedResults.length}개 결과 처리`);
+  
+  // 4개 카테고리 정의
+  const categories = [
+    { name: 'person', description: '인물 정보', keywords: ['인물', '경력', '이력', '프로필'] },
+    { name: 'background', description: '배경/역사', keywords: ['배경', '역사', '맥락', '기원'] },
+    { name: 'regulation', description: '관련 법규/제도', keywords: ['법률', '제도', '규정', '정책'] },
+    { name: 'opinion', description: '반대/찬성 의견', keywords: ['의견', '반대', '찬성', '주장'] },
+  ];
+  
+  // 각 결과를 카테고리별로 분류 및 처리
+  for (let i = 0; i < extendedResults.length; i++) {
+    const chunk = extendedResults[i];
+    
+    try {
+      // 간단한 키워드 매칭으로 카테고리 분류
+      let matchedCategory = categories[i % 4]; // 기본값: 순환 분배
+      
+      for (const category of categories) {
+        if (category.keywords.some(kw => 
+          chunk.title.includes(kw) || (chunk.snippet && chunk.snippet.includes(kw))
+        )) {
+          matchedCategory = category;
+          break;
+        }
+      }
+      
+      // 가상 질문 생성 (간단한 패턴)
+      const virtualQuestion = `${originalQuery} ${matchedCategory.description}`;
+      const cacheKey = generateCacheKey(virtualQuestion);
+      
+      // 간단한 답변 생성 (chunk snippet 활용)
+      const virtualAnswer = `${chunk.snippet || chunk.title}\n출처: ${chunk.title}`;
+      
+      // DB에 저장 (기본 TTL: LEVEL_1_STATIC - 6개월)
+      const ttlSeconds = calculateDefaultTTL("LEVEL_1_STATIC");
+      const expiresAt = new Date();
+      expiresAt.setSeconds(expiresAt.getSeconds() + ttlSeconds);
+      
+      await db
+        .insert(searchCacheTable)
+        .values({
+          query: cacheKey,
+          resultContext: JSON.stringify({ answer: virtualAnswer, sources: [chunk] }),
+          classificationType: "LEVEL_1_STATIC",
+          ttlSeconds,
+          expiresAt,
+        })
+        .onConflictDoNothing(); // 이미 존재하면 스킵
+      
+      console.log(`[✅ 확장 캐시 ${i + 1}/${extendedResults.length}] ${matchedCategory.name}: "${virtualQuestion.substring(0, 40)}..."`);
+      
+    } catch (error) {
+      console.error(`[❌ 확장 캐시 처리 실패 ${i + 1}]`, error);
+    }
+  }
+  
+  console.log(`[🎉 비동기 확장 캐싱 완료] ${extendedResults.length}개 처리 완료`);
 }

@@ -1,0 +1,224 @@
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import type { ClassificationLevel } from "@shared/schema";
+
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
+
+/**
+ * LLM 분류 결과
+ */
+export interface ClassificationResult {
+  classification: ClassificationLevel;
+  answer: string;
+  ttl_seconds: number;
+}
+
+/**
+ * 시간 키워드 목록 (강제 재검색 트리거)
+ */
+const TIME_KEYWORDS = [
+  // 한국어
+  "최근", "어제", "오늘", "지금", "현재", "방금", "금일", "오전", "오후",
+  "이번주", "이번달", "이번년", "최신", "실시간", "막", "갓",
+  // 영어
+  "recent", "today", "now", "current", "latest", "just", "this week",
+  "this month", "this year", "real-time", "live"
+];
+
+/**
+ * 질문에 시간 키워드가 포함되어 있는지 확인
+ */
+export function hasTimeKeywords(query: string): boolean {
+  const lowerQuery = query.toLowerCase();
+  return TIME_KEYWORDS.some(keyword => lowerQuery.includes(keyword));
+}
+
+/**
+ * 분류 레벨에 따른 기본 TTL 계산 (초 단위)
+ */
+export function calculateDefaultTTL(classification: ClassificationLevel): number {
+  switch (classification) {
+    case "LEVEL_0_IMMUTABLE":
+      return 10 * 365 * 24 * 60 * 60; // 10년
+    case "LEVEL_1_STATIC":
+      return 6 * 30 * 24 * 60 * 60; // 6개월
+    case "LEVEL_2_EVENT_DRIVEN":
+      return 30 * 24 * 60 * 60; // 1개월
+    case "LEVEL_3_TOPICAL":
+      return 24 * 60 * 60; // 24시간
+    case "LEVEL_4_DYNAMIC":
+      return 6 * 60 * 60; // 6시간
+    default:
+      return 24 * 60 * 60; // 기본값: 24시간
+  }
+}
+
+/**
+ * LLM을 사용하여 질문 분류 + 답변 생성 동시 수행
+ * @param query 사용자 질문
+ * @param searchResults 검색 결과 컨텍스트 (상위 10개)
+ * @returns 분류 결과 (classification, answer, ttl_seconds)
+ */
+export async function classifyAndAnswer(
+  query: string,
+  searchResults: string
+): Promise<ClassificationResult> {
+  try {
+    const model = genAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+      generationConfig: {
+        temperature: 0.7,
+        maxOutputTokens: 2048,
+        responseMimeType: "application/json", // JSON 모드 활성화
+      },
+    });
+
+    // 시스템 프롬프트
+    const systemPrompt = `당신은 두 가지 작업을 동시에 수행하는 'AI 어시스턴트'입니다.
+
+**작업 1: 답변 생성**
+사용자의 [질문]에 대해 주어진 [검색 결과]를 바탕으로, 친절하고 정확한 답변을 생성합니다.
+
+**작업 2: 정보 분류**
+생성한 답변의 '정보 휘발성'을 5가지 레벨 중 하나로 분류합니다.
+
+**분류 기준:**
+- LEVEL_0_IMMUTABLE: 절대 불변 (역사적 사실, 과학 법칙, 종교 경전)
+  예: "임진왜란이 일어난 연도", "물의 끓는점", "성경 구절"
+  
+- LEVEL_1_STATIC: 거의 불변 (수도, 인구, 지리적 정보)
+  예: "프랑스의 수도", "대한민국의 인구", "회사 본사 위치"
+  
+- LEVEL_2_EVENT_DRIVEN: '완료된' 사건/결과 (경기 결과, 1심 판결, 선거 결과)
+  예: "어제 축구 경기 결과", "1심 판결 내용", "2024년 대선 결과"
+  
+- LEVEL_3_TOPICAL: 주기적 변동 (오늘 뉴스, 주가, 날씨, 최근 정책 결정)
+  예: "핵 잠수함 건조 결정", "오늘의 주요 뉴스", "영화 순위"
+  
+- LEVEL_4_DYNAMIC: '진행 중'이거나 '미래'의 일 (태풍 경로, 진행 중 재판, 행사 일정)
+  예: "진행 중인 재판 상황", "다음 FOMC 회의 일정", "태풍 이동 경로"
+
+**출력 형식:**
+반드시 다음 JSON 형식 스키마를 준수하여 응답하십시오.
+
+{
+  "classification": "분류 레벨 (예: LEVEL_3_TOPICAL)",
+  "answer": "사용자에게 보여줄 최종 답변 (2-3문장)",
+  "ttl_seconds": TTL 초 단위 숫자 (예: 86400)
+}
+
+**TTL 계산 규칙:**
+- LEVEL_0_IMMUTABLE: 315360000 (10년)
+- LEVEL_1_STATIC: 15552000 (6개월)
+- LEVEL_2_EVENT_DRIVEN: 2592000 (1개월)
+- LEVEL_3_TOPICAL: 86400 (24시간)
+- LEVEL_4_DYNAMIC: 21600 (6시간)
+
+LEVEL_4의 경우, 검색 결과에서 "다음 공판은 12월 5일" 같은 날짜/시간 정보를 찾아서 해당 시점까지의 TTL을 계산할 수 있습니다. 
+정보가 없으면 기본값 21600초(6시간)를 사용하십시오.`;
+
+    const userPrompt = `[질문]
+${query}
+
+[검색 결과]
+${searchResults}
+
+[출력]`;
+
+    const result = await model.generateContent([
+      { text: systemPrompt },
+      { text: userPrompt },
+    ]);
+
+    const responseText = result.response.text();
+    console.log(`[🤖 LLM 분류기] Raw JSON: ${responseText.substring(0, 200)}...`);
+
+    // JSON 파싱
+    const parsed = JSON.parse(responseText) as ClassificationResult;
+
+    // 유효성 검증
+    if (!parsed.classification || !parsed.answer || !parsed.ttl_seconds) {
+      console.error("[❌ LLM 분류기] 필수 필드 누락:", parsed);
+      throw new Error("LLM 분류 결과가 불완전합니다");
+    }
+
+    console.log(`[✅ LLM 분류기] 분류: ${parsed.classification}, TTL: ${parsed.ttl_seconds}초`);
+
+    return parsed;
+
+  } catch (error: any) {
+    console.error("[❌ LLM 분류기 실패]", error);
+
+    // 폴백: 안전한 기본값 반환
+    const fallbackTTL = 24 * 60 * 60; // 24시간
+    return {
+      classification: "LEVEL_3_TOPICAL",
+      answer: "죄송합니다. 현재 답변을 생성할 수 없습니다. 잠시 후 다시 시도해주세요.",
+      ttl_seconds: fallbackTTL,
+    };
+  }
+}
+
+/**
+ * 날짜/시간 문자열에서 미래 시점 추출 (LEVEL_4 동적 TTL용)
+ * 예: "다음 공판은 12월 5일" → Date 객체 반환
+ */
+export function extractFutureDate(text: string): Date | null {
+  // 간단한 패턴 매칭 (예: "12월 5일", "2025년 3월 10일")
+  const patterns = [
+    /(\d{1,2})월\s*(\d{1,2})일/,  // "12월 5일"
+    /(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일/,  // "2025년 3월 10일"
+  ];
+
+  for (const pattern of patterns) {
+    const match = text.match(pattern);
+    if (match) {
+      const now = new Date();
+      let year = now.getFullYear();
+      let month: number;
+      let day: number;
+
+      if (match.length === 4) {
+        // "2025년 3월 10일"
+        year = parseInt(match[1]);
+        month = parseInt(match[2]) - 1; // JS Date는 0-based month
+        day = parseInt(match[3]);
+      } else {
+        // "12월 5일"
+        month = parseInt(match[1]) - 1;
+        day = parseInt(match[2]);
+
+        // 이미 지난 날짜면 내년으로 설정
+        const targetDate = new Date(year, month, day);
+        if (targetDate < now) {
+          year += 1;
+        }
+      }
+
+      return new Date(year, month, day);
+    }
+  }
+
+  return null;
+}
+
+/**
+ * 동적 TTL 계산 (LEVEL_4용)
+ * 검색 결과에서 미래 날짜를 추출하여 TTL 계산
+ */
+export function calculateDynamicTTL(searchResults: string): number | null {
+  const futureDate = extractFutureDate(searchResults);
+  if (!futureDate) {
+    return null;
+  }
+
+  const now = new Date();
+  const diffMs = futureDate.getTime() - now.getTime();
+  const diffSeconds = Math.floor(diffMs / 1000);
+
+  // 음수이거나 너무 먼 미래면 null 반환
+  if (diffSeconds <= 0 || diffSeconds > 365 * 24 * 60 * 60) {
+    return null;
+  }
+
+  return diffSeconds;
+}

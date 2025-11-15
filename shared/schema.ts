@@ -1954,10 +1954,23 @@ export type InsertCanonProfile = z.infer<typeof insertCanonProfileSchema>;
 export type ToneProfile = typeof toneProfiles.$inferSelect;
 export type InsertToneProfile = z.infer<typeof insertToneProfileSchema>;
 
-// Search Cache 테이블 - Google Search Grounding 결과 영구 캐싱
+// 정보 휘발성 분류 레벨 상수 정의
+export const CLASSIFICATION_LEVELS = [
+  "LEVEL_0_IMMUTABLE",    // 절대 불변 (10년)
+  "LEVEL_1_STATIC",       // 거의 불변 (6개월)
+  "LEVEL_2_EVENT_DRIVEN", // 완료된 사건 (1개월)
+  "LEVEL_3_TOPICAL",      // 시의성 정보 (24시간)
+  "LEVEL_4_DYNAMIC"       // 진행 중/미래 (6시간 또는 동적)
+] as const;
+
+export type ClassificationLevel = typeof CLASSIFICATION_LEVELS[number];
+
+// Search Cache 테이블 - Google Search Grounding 결과 영구 캐싱 (동적 TTL)
 export const searchCache = pgTable("search_cache", {
   query: text("query").primaryKey(), // 검색 쿼리 (캐시 키)
   resultContext: text("result_context").notNull(), // 검색 결과 컨텍스트
+  classificationType: text("classification_type"), // 정보 휘발성 분류 (LEVEL_0 ~ LEVEL_4)
+  ttlSeconds: integer("ttl_seconds"), // LLM이 결정한 TTL (초 단위)
   expiresAt: timestamp("expires_at", { withTimezone: true }), // 캐시 만료 시간
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(), // 생성 시간
 });
