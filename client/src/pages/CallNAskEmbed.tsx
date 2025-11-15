@@ -7,7 +7,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Users, MessageCircle, Send, Check, ChevronLeft, Settings, X } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Users, MessageCircle, Send, Check, ChevronLeft, Settings, X, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -31,6 +32,14 @@ interface Message {
   createdAt: string;
 }
 
+interface Candidate {
+  fullName: string;
+  primaryDescriptor: string;
+  notability: number;
+  confidence: number;
+  isUnique: boolean;
+}
+
 export default function CallNAskEmbed() {
   const { embedCode } = useParams<{ embedCode: string }>();
   const { toast } = useToast();
@@ -41,6 +50,9 @@ export default function CallNAskEmbed() {
   const [activeTab, setActiveTab] = useState<"create" | "chat">("create");
   const [messageInput, setMessageInput] = useState("");
   const [characterInput, setCharacterInput] = useState("");
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [showCandidateSelection, setShowCandidateSelection] = useState(false);
+  const [currentPage, setCurrentPage] = useState(0);
   const isRefreshing = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -153,7 +165,95 @@ export default function CallNAskEmbed() {
     retry: false,
   });
 
-  // 캐릭터 생성 mutation
+  // 🔎 인물 검색 mutation (disambiguate)
+  const disambiguateMutation = useMutation({
+    mutationFn: async (characterName: string) => {
+      const response = await fetch(`/api/embed/${embedCode}/disambiguate`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${guestToken}`,
+          'Origin': window.location.origin
+        },
+        body: JSON.stringify({ characterName }),
+      });
+      if (response.status === 401) {
+        refreshToken();
+        throw new Error('Token expired');
+      }
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to disambiguate character');
+      }
+      return response.json();
+    },
+    onSuccess: (data: { status: 'unique' | 'needsSelection'; candidates: Candidate[]; query: string }) => {
+      if (data.status === 'unique' && data.candidates.length > 0) {
+        // 유일한 인물이면 바로 생성
+        confirmCharacterMutation.mutate(data.candidates[0]);
+      } else {
+        // 여러 후보가 있으면 선택 UI 표시
+        setCandidates(data.candidates);
+        setShowCandidateSelection(true);
+        setCurrentPage(0);
+      }
+    },
+    onError: (error: any) => {
+      if (error.message !== 'Token expired') {
+        toast({
+          title: "오류",
+          description: error.message || "인물 검색에 실패했습니다.",
+          variant: "destructive",
+        });
+      }
+    },
+  });
+
+  // ✅ 선택된 인물로 캐릭터 생성 mutation (confirm-character)
+  const confirmCharacterMutation = useMutation({
+    mutationFn: async (candidate: Candidate) => {
+      const response = await fetch(`/api/embed/${embedCode}/confirm-character`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${guestToken}`,
+          'Origin': window.location.origin
+        },
+        body: JSON.stringify({ candidate }),
+      });
+      if (response.status === 401) {
+        refreshToken();
+        throw new Error('Token expired');
+      }
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to confirm character');
+      }
+      return response.json();
+    },
+    onSuccess: (data: { agent: Agent; selectedAgentIds: number[] }) => {
+      setSelectedAgentIds(data.selectedAgentIds);
+      setCharacterInput("");
+      setCandidates([]);
+      setShowCandidateSelection(false);
+      queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
+      toast({
+        title: "캐릭터 생성 완료",
+        description: `${data.agent.name} 캐릭터가 생성되었습니다.`,
+      });
+    },
+    onError: (error: any) => {
+      if (error.message !== 'Token expired') {
+        toast({
+          title: "오류",
+          description: error.message || "캐릭터 생성에 실패했습니다.",
+          variant: "destructive",
+        });
+      }
+    },
+  });
+
+  // 🎭 캐릭터 생성 mutation (레거시, 하위 호환성 유지)
   const generateCharacterMutation = useMutation({
     mutationFn: async (characterName: string) => {
       const response = await fetch(`/api/embed/${embedCode}/generate-character`, {
@@ -366,26 +466,26 @@ export default function CallNAskEmbed() {
                     value={characterInput}
                     onChange={(e) => setCharacterInput(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && characterInput.trim() && !generateCharacterMutation.isPending) {
+                      if (e.key === 'Enter' && characterInput.trim() && !disambiguateMutation.isPending && !confirmCharacterMutation.isPending) {
                         e.preventDefault();
-                        generateCharacterMutation.mutate(characterInput.trim());
+                        disambiguateMutation.mutate(characterInput.trim());
                       }
                     }}
-                    placeholder="캐릭터 이름 입력 (예: 공자, 아인슈타인, ...)"
+                    placeholder="캐릭터 이름 입력 (예: 공자, 아인슈타인, 트럼프...)"
                     className="flex-1"
-                    disabled={generateCharacterMutation.isPending}
+                    disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending}
                     data-testid="input-character-name"
                   />
                   <Button
                     onClick={() => {
-                      if (characterInput.trim() && !generateCharacterMutation.isPending) {
-                        generateCharacterMutation.mutate(characterInput.trim());
+                      if (characterInput.trim() && !disambiguateMutation.isPending && !confirmCharacterMutation.isPending) {
+                        disambiguateMutation.mutate(characterInput.trim());
                       }
                     }}
-                    disabled={!characterInput.trim() || generateCharacterMutation.isPending}
+                    disabled={!characterInput.trim() || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
                     data-testid="button-generate-character"
                   >
-                    {generateCharacterMutation.isPending ? "생성 중..." : "생성"}
+                    {disambiguateMutation.isPending || confirmCharacterMutation.isPending ? "검색 중..." : "생성"}
                   </Button>
                 </div>
                 <p className="text-xs text-gray-500 mt-2">
@@ -557,6 +657,80 @@ export default function CallNAskEmbed() {
           </div>
         </>
       )}
+
+      {/* 인물 선택 Dialog */}
+      <Dialog open={showCandidateSelection} onOpenChange={setShowCandidateSelection}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>인물 선택</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              검색된 인물 중 하나를 선택해주세요
+            </p>
+            
+            {/* 페이지네이션된 후보 목록 (10개씩) */}
+            {candidates.slice(currentPage * 10, (currentPage + 1) * 10).map((candidate, idx) => (
+              <Card
+                key={idx}
+                className="cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                onClick={() => confirmCharacterMutation.mutate(candidate)}
+                data-testid={`candidate-${currentPage * 10 + idx}`}
+              >
+                <CardContent className="p-4">
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-gray-900 dark:text-white mb-1">
+                        {candidate.fullName}
+                      </h3>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        {candidate.primaryDescriptor}
+                      </p>
+                    </div>
+                    <div className="flex flex-col items-end gap-1 ml-4">
+                      <Badge variant="secondary" className="text-xs">
+                        인지도 {candidate.notability}/10
+                      </Badge>
+                      <Badge variant="outline" className="text-xs">
+                        정확도 {Math.round(candidate.confidence * 100)}%
+                      </Badge>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+            
+            {/* 페이지네이션 컨트롤 */}
+            {candidates.length > 10 && (
+              <div className="flex items-center justify-between pt-4 border-t">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(Math.max(0, currentPage - 1))}
+                  disabled={currentPage === 0}
+                  data-testid="button-prev-page"
+                >
+                  <ChevronLeft className="w-4 h-4 mr-1" />
+                  이전
+                </Button>
+                <span className="text-sm text-gray-600 dark:text-gray-400">
+                  {currentPage + 1} / {Math.ceil(candidates.length / 10)} 페이지
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCurrentPage(Math.min(Math.ceil(candidates.length / 10) - 1, currentPage + 1))}
+                  disabled={(currentPage + 1) * 10 >= candidates.length}
+                  data-testid="button-next-page"
+                >
+                  다음
+                  <ChevronRight className="w-4 h-4 ml-1" />
+                </Button>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
