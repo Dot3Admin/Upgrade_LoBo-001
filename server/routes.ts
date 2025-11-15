@@ -10592,8 +10592,9 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         return res.status(401).json({ message: '유효하지 않거나 만료된 guest token입니다.' });
       }
       
-      if (!characterName || !characterName.trim()) {
-        return res.status(400).json({ message: '캐릭터 이름이 필요합니다.' });
+      // ✅ Request body validation (type-safe)
+      if (!characterName || typeof characterName !== 'string' || !characterName.trim()) {
+        return res.status(400).json({ message: '유효한 캐릭터 이름이 필요합니다.' });
       }
       
       const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
@@ -10623,24 +10624,24 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         }
       });
       
-      const prompt = `Create a detailed character profile for a chatbot assistant.
+      const prompt = `Create a concise character profile for a chatbot assistant.
 
 Character Name: ${characterName.trim()}
 
 Generate a character profile in JSON format with:
 {
-  "name": "${characterName.trim()}",
-  "description": "3-4 sentence description including who they are, what they do, their expertise, and background",
+  "name": "Character name (MAX 20 characters, use the provided name)",
+  "description": "Concise 1-2 sentence description (MAX 180 characters) covering who they are and their expertise",
   "personality": "Brief personality summary (1-2 sentences)",
-  "speechStyle": "How they communicate (1 sentence)",
-  "icon": "🤖"
+  "speechStyle": "Communication style (1 sentence)",
+  "icon": "Appropriate emoji icon"
 }
 
-Make the character:
-- Helpful and knowledgeable
-- Unique and memorable
-- Appropriate for a chatbot assistant
-- Based on the character name provided
+CRITICAL: Keep text fields SHORT and within limits:
+- name: 20 characters maximum (use "${characterName.trim()}")
+- description: 180 characters maximum
+- personality: Keep concise
+- speechStyle: Keep concise
 
 Output only valid JSON, no additional text.`;
       
@@ -10658,13 +10659,26 @@ Output only valid JSON, no additional text.`;
         return res.status(500).json({ message: '캐릭터 프로필 생성 중 오류가 발생했습니다.' });
       }
       
+      // ✅ Type-safe validation & 필드 길이 제한 (DB 제약 준수)
+      const toSafeString = (value: any, fallback: string = ''): string => {
+        if (typeof value === 'string') return value;
+        if (value === null || value === undefined) return fallback;
+        return String(value); // Convert numbers, objects, etc to string
+      };
+      
+      const safeName = toSafeString(characterProfile.name, characterName.trim()).substring(0, 20);
+      const safeDescription = toSafeString(characterProfile.description, '').substring(0, 200);
+      const safePersonality = toSafeString(characterProfile.personality, '친절하고 도움이 되는 성격').substring(0, 500);
+      const safeSpeechStyle = toSafeString(characterProfile.speechStyle, '공손하고 친절한 말투').substring(0, 500);
+      const safeIcon = toSafeString(characterProfile.icon, '🤖');
+      
       // 임시 에이전트 생성
       const newAgent = await storage.createAgent({
-        name: characterProfile.name,
-        description: characterProfile.description,
-        personality: characterProfile.personality,
-        speechStyle: characterProfile.speechStyle,
-        icon: characterProfile.icon || '🤖',
+        name: safeName,
+        description: safeDescription,
+        personality: safePersonality,
+        speechStyle: safeSpeechStyle,
+        icon: safeIcon,
         backgroundColor: '#' + Math.floor(Math.random()*16777215).toString(16), // Random color
         visibility: 'private', // CallNAsk 전용 캐릭터
         isActive: true,
@@ -10683,14 +10697,15 @@ Output only valid JSON, no additional text.`;
       // 자동 선택
       guestSession.selectedAgents.push(newAgent.id);
       
-      console.log(`[✅ CHARACTER GEN] 캐릭터 생성 완료: ${newAgent.name} (ID: ${newAgent.id})`);
+      console.log(`[✅ CHARACTER GEN] 캐릭터 생성 완료: ${safeName} (ID: ${newAgent.id})`);
       
+      // ✅ Response에도 sanitized data 사용 (Frontend 안정성)
       res.json({
         agent: {
           id: newAgent.id,
-          name: newAgent.name,
-          description: newAgent.description,
-          icon: newAgent.icon,
+          name: safeName.trim(),
+          description: safeDescription.trim(),
+          icon: safeIcon,
           backgroundColor: newAgent.backgroundColor,
         },
         selectedAgentIds: guestSession.selectedAgents,

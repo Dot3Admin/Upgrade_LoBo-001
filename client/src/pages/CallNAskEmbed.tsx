@@ -324,7 +324,8 @@ export default function CallNAskEmbed() {
                     value={characterInput}
                     onChange={(e) => setCharacterInput(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' && characterInput.trim()) {
+                      if (e.key === 'Enter' && characterInput.trim() && !generateCharacterMutation.isPending) {
+                        e.preventDefault();
                         generateCharacterMutation.mutate(characterInput.trim());
                       }
                     }}
@@ -335,7 +336,7 @@ export default function CallNAskEmbed() {
                   />
                   <Button
                     onClick={() => {
-                      if (characterInput.trim()) {
+                      if (characterInput.trim() && !generateCharacterMutation.isPending) {
                         generateCharacterMutation.mutate(characterInput.trim());
                       }
                     }}
