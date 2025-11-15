@@ -10683,7 +10683,7 @@ Output only valid JSON, no additional text.`;
         backgroundColor: '#' + Math.floor(Math.random()*16777215).toString(16), // Random color
         visibility: 'private', // CallNAsk 전용 캐릭터
         isActive: true,
-        creatorId: 'system', // 시스템 생성 (guest는 creatorId가 필수)
+        creatorId: 'admin', // ✅ 실제 존재하는 admin 사용자
         upperCategory: 'CallNAsk',
         lowerCategory: 'Generated',
         detailCategory: embedCode,
