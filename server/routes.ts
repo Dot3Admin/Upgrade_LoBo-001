@@ -10615,7 +10615,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       // Gemini API로 캐릭터 프로필 생성
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
       const model = genAI.getGenerativeModel({ 
-        model: 'gemini-2.0-flash-exp',
+        model: 'gemini-1.5-flash',  // 안정적인 모델 사용 (할당량 충분)
         generationConfig: {
           temperature: 0.9,
           topP: 0.95,
@@ -10630,16 +10630,14 @@ Character Name: ${characterName.trim()}
 Generate a character profile in JSON format with:
 {
   "name": "${characterName.trim()}",
-  "description": "2-3 sentence description of who they are and what they do",
+  "description": "3-4 sentence description including who they are, what they do, their expertise, and background",
   "personality": "Brief personality summary (1-2 sentences)",
   "speechStyle": "How they communicate (1 sentence)",
-  "expertise": "Their main area of knowledge or skill (1 sentence)",
-  "background": "Brief backstory (2-3 sentences)",
   "icon": "🤖"
 }
 
 Make the character:
-- Helpful and knowledgeable in their expertise area
+- Helpful and knowledgeable
 - Unique and memorable
 - Appropriate for a chatbot assistant
 - Based on the character name provided
@@ -10666,13 +10664,11 @@ Output only valid JSON, no additional text.`;
         description: characterProfile.description,
         personality: characterProfile.personality,
         speechStyle: characterProfile.speechStyle,
-        expertise: characterProfile.expertise,
-        background: characterProfile.background,
         icon: characterProfile.icon || '🤖',
         backgroundColor: '#' + Math.floor(Math.random()*16777215).toString(16), // Random color
         visibility: 'private', // CallNAsk 전용 캐릭터
         isActive: true,
-        createdBy: null, // 시스템 생성
+        creatorId: 'system', // 시스템 생성 (guest는 creatorId가 필수)
         upperCategory: 'CallNAsk',
         lowerCategory: 'Generated',
         detailCategory: embedCode,
