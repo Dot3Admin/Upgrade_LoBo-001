@@ -10672,6 +10672,10 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
 - confidence는 입력된 이름이 해당 인물을 정확히 가리킬 확률
 - "${characterName.trim()}"이 명확히 특정 인물 1명만을 가리키면 첫 번째 항목의 isUnique=true
 - 여러 후보가 있거나 애매하면 모든 항목의 isUnique=false
+- **중요: 동일 인물은 반드시 한 번만 포함하세요**
+- **가장 대표적이거나 최근의 직함/역할을 사용하세요**
+- **한 사람의 여러 역할은 하나의 primaryDescriptor로 통합하세요** (예: "전 성남시장, 전 경기도지사, 대통령 후보")
+- 동명이인(완전히 다른 사람)만 별도 항목으로 포함
 - 유효한 JSON 배열만 반환, 추가 텍스트 없음`
         : `Generate a list of famous individuals matching this name: "${characterName.trim()}"
 
@@ -10691,6 +10695,10 @@ Rules:
 - confidence = probability that "${characterName.trim()}" refers to this specific person
 - Set isUnique=true for the first item ONLY if "${characterName.trim()}" clearly identifies exactly 1 person
 - If multiple candidates or ambiguous, set isUnique=false for all items
+- **CRITICAL: Each unique real-world person must appear ONLY ONCE**
+- **Use the most prominent or recent title/role for each person**
+- **Consolidate multiple roles into a single primaryDescriptor** (e.g., "Former Mayor of Seongnam, Former Governor of Gyeonggi, Presidential candidate")
+- Only include genuine namesakes (completely different people) as separate entries
 - Return only valid JSON array, no additional text`;
       
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
