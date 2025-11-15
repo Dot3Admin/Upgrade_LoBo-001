@@ -13,6 +13,17 @@ export interface ClassificationResult {
 }
 
 /**
+ * LLM 기본 지식 체크 결과
+ */
+export interface KnowledgeCheckResult {
+  canAnswer: boolean; // LLM이 자체 지식으로 답변 가능한지
+  confidence: number; // 신뢰도 (0-100)
+  answer?: string; // 답변 (가능할 경우)
+  needsSearch: boolean; // Google Search 필요 여부
+  reasoning: string; // 판단 근거
+}
+
+/**
  * 시간 키워드 목록 (강제 재검색 트리거)
  */
 const TIME_KEYWORDS = [
@@ -221,4 +232,86 @@ export function calculateDynamicTTL(searchResults: string): number | null {
   }
 
   return diffSeconds;
+}
+
+/**
+ * LLM 기본 지식 체크 (1단계 폴백)
+ * LLM이 자체 지식으로 질문에 답변할 수 있는지 확인
+ * @param query 사용자 질문
+ * @returns 지식 체크 결과
+ */
+export async function checkLLMKnowledge(query: string): Promise<KnowledgeCheckResult> {
+  try {
+    const model = genAI.getGenerativeModel({
+      model: "gemini-2.5-flash",
+      generationConfig: {
+        temperature: 0.3, // 낮은 temperature로 신뢰도 높은 답변 유도
+        maxOutputTokens: 1024,
+        responseMimeType: "application/json",
+      },
+    });
+
+    const systemPrompt = `당신은 질문에 대한 답변 가능성을 판단하는 전문가입니다.
+
+**작업: 기본 지식 확인**
+사용자의 질문을 분석하여 당신의 학습 데이터만으로 정확하게 답변할 수 있는지 판단하십시오.
+
+**판단 기준:**
+✅ **답변 가능 (canAnswer: true)**
+- 역사적 사실, 과학 법칙, 수학 공식 등 변하지 않는 지식
+- 유명한 인물, 장소, 개념에 대한 일반적인 정보
+- 언어, 철학, 종교 등 기본적인 설명
+- 예: "물의 화학식은?", "프랑스의 수도는?", "상대성 이론이란?"
+
+❌ **답변 불가 (canAnswer: false, needsSearch: true)**
+- 최신 뉴스, 현재 날씨, 실시간 정보
+- 특정 날짜의 사건, 최근 발생한 일
+- "오늘", "최근", "어제", "지금" 등 시간 키워드 포함
+- 진행 중인 이벤트, 미래 일정
+- 예: "오늘 날씨는?", "최근 뉴스는?", "다음 FOMC 일정은?"
+
+**출력 형식:**
+{
+  "canAnswer": true 또는 false,
+  "confidence": 0-100 사이 숫자 (답변 신뢰도),
+  "answer": "답변 내용 (canAnswer가 true일 경우만)",
+  "needsSearch": true 또는 false,
+  "reasoning": "판단 근거 설명"
+}`;
+
+    const userPrompt = `[질문]
+${query}
+
+[분석 및 출력]`;
+
+    const result = await model.generateContent([
+      { text: systemPrompt },
+      { text: userPrompt },
+    ]);
+
+    const responseText = result.response.text();
+    console.log(`[🧠 LLM 지식 체크] Raw JSON: ${responseText.substring(0, 200)}...`);
+
+    const parsed = JSON.parse(responseText) as KnowledgeCheckResult;
+
+    // 유효성 검증
+    if (parsed.canAnswer === undefined || parsed.confidence === undefined) {
+      throw new Error("LLM 지식 체크 결과가 불완전합니다");
+    }
+
+    console.log(`[✅ LLM 지식 체크] 답변 가능: ${parsed.canAnswer}, 신뢰도: ${parsed.confidence}%, 검색 필요: ${parsed.needsSearch}`);
+
+    return parsed;
+
+  } catch (error: any) {
+    console.error("[❌ LLM 지식 체크 실패]", error);
+
+    // 폴백: 검색이 필요하다고 가정
+    return {
+      canAnswer: false,
+      confidence: 0,
+      needsSearch: true,
+      reasoning: "LLM 지식 체크 실패, 검색으로 폴백",
+    };
+  }
 }

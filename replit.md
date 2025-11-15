@@ -4,20 +4,29 @@
 LoBo is a Korean university AI chatbot system providing intelligent assistance to students and faculty. It features a modern, mobile-first React frontend with real-time chat, document analysis, and comprehensive agent management. Built as a full-stack TypeScript application, LoBo aims to provide seamless multilingual support, advanced document handling, and personalized AI interactions for an enhanced educational experience. Key capabilities include advanced character orchestration for dynamic multi-agent debates, a "Canon Lock" mode for theologically strict responses, and an intuitive card-based home layout for navigation.
 
 ## Recent Changes (November 15, 2025)
--   **Smart Caching System with LLM-based Classification**: Intelligent Google Search caching with dynamic TTL and asynchronous expansion
-    -   **LLM as Classifier**: Gemini 2.5 Flash analyzes questions and returns {classification, answer, ttl_seconds} in single API call
-    -   **5-Level Volatility Classification**:
-        - LEVEL_0_IMMUTABLE: Absolute facts (10 years TTL) - history, scientific laws, religious texts
-        - LEVEL_1_STATIC: Nearly immutable (6 months) - capitals, population, geography
-        - LEVEL_2_EVENT_DRIVEN: Completed events (1 month) - game results, verdicts, elections
-        - LEVEL_3_TOPICAL: Periodic changes (24 hours) - news, stocks, weather, policy decisions
-        - LEVEL_4_DYNAMIC: Ongoing/future events (6 hours) - live trials, typhoon paths, schedules
-    -   **Time Keyword Detection**: Automatic cache bypass for keywords like "최근", "어제", "오늘", "latest", "today"
-    -   **Synchronous Processing**: Top 10 search results → immediate answer generation and primary caching
-    -   **Asynchronous Expansion**: Remaining 40 results → background processing into 4 categories (person/background/regulation/opinion)
-    -   **Virtual Question Generation**: Extended results converted to answerable questions and cached separately
-    -   **Cost Efficiency**: 1 Google Search call serves 3+ questions through intelligent caching
-    -   **Implementation**: `server/search/llmClassifier.ts`, `server/search/searchClient.ts`
+-   **3-Stage Fallback System with Smart Caching**: Optimized answer retrieval with LLM knowledge, DB cache, and Google Search
+    -   **✅ Stage 1 - LLM Base Knowledge**: Gemini 2.5 Flash checks if question can be answered with training data alone
+        - Confidence threshold: 70% minimum for immediate answer
+        - Returns answer instantly if available (fastest, cheapest option)
+        - Classification: LEVEL_0_IMMUTABLE with 10-year TTL for base knowledge
+        - Automatically falls back to Stage 2 if confidence is low or needs search
+    -   **✅ Stage 2 - DB Cache Lookup**: Checks cached search results before triggering Google Search
+        - Smart TTL validation: Only uses cache if not expired
+        - Returns cached {classification, answer, ttl_seconds} if available
+        - Skipped if time keywords detected ("최근", "어제", "오늘", "latest", "today")
+    -   **✅ Stage 3 - Google Search + LLM Classification**: Fresh search with intelligent caching
+        - **LLM as Classifier**: Gemini 2.5 Flash analyzes questions and returns {classification, answer, ttl_seconds} in single API call
+        - **5-Level Volatility Classification**:
+            - LEVEL_0_IMMUTABLE: Absolute facts (10 years TTL) - history, scientific laws, religious texts
+            - LEVEL_1_STATIC: Nearly immutable (6 months) - capitals, population, geography
+            - LEVEL_2_EVENT_DRIVEN: Completed events (1 month) - game results, verdicts, elections
+            - LEVEL_3_TOPICAL: Periodic changes (24 hours) - news, stocks, weather, policy decisions
+            - LEVEL_4_DYNAMIC: Ongoing/future events (6 hours) - live trials, typhoon paths, schedules
+        - **Synchronous Processing**: Top 10 search results → immediate answer generation and primary caching
+        - **Asynchronous Expansion**: Remaining 40 results → background processing into 4 categories (person/background/regulation/opinion)
+        - **Virtual Question Generation**: Extended results converted to answerable questions and cached separately
+    -   **Cost Efficiency**: 1 Google Search call serves 3+ questions through intelligent caching, LLM base knowledge skips search entirely
+    -   **Implementation**: `server/search/llmClassifier.ts` (checkLLMKnowledge, classifyAndAnswer), `server/search/searchClient.ts` (searchWithSmartCache)
     -   **DB Schema**: Extended `searchCache` table with `classificationType` and `ttlSeconds` fields
 -   **CallNAsk Character Disambiguation System**: Intelligent character search with AI-powered disambiguation and duplicate entity prevention
     -   **Backend**: Two-stage API flow for character creation

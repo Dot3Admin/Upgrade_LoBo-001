@@ -7,6 +7,7 @@ import {
   classifyAndAnswer, 
   hasTimeKeywords, 
   calculateDefaultTTL,
+  checkLLMKnowledge,
   type ClassificationResult 
 } from './llmClassifier.js';
 
@@ -205,15 +206,31 @@ export async function searchWithSmartCache(
   const cacheKey = generateCacheKey(query);
   const now = new Date();
   
-  // 1. 시간 키워드 감지 - 강제 재검색 트리거
+  // ✅ 1단계: LLM 기본 지식 체크 (가장 빠르고 저렴)
+  console.log(`[🧠 1단계] LLM 기본 지식 체크 시작...`);
+  const knowledgeCheck = await checkLLMKnowledge(query);
+  
+  if (knowledgeCheck.canAnswer && knowledgeCheck.confidence >= 70 && knowledgeCheck.answer) {
+    console.log(`[✅ 1단계 완료] LLM 자체 지식으로 답변 (신뢰도: ${knowledgeCheck.confidence}%)`);
+    return {
+      classification: "LEVEL_0_IMMUTABLE", // 기본 지식은 불변 정보
+      answer: knowledgeCheck.answer,
+      ttl_seconds: 10 * 365 * 24 * 60 * 60, // 10년 캐싱
+    };
+  }
+  
+  console.log(`[⏭️ 1단계 패스] ${knowledgeCheck.reasoning} (신뢰도: ${knowledgeCheck.confidence}%)`);
+  
+  // ✅ 2단계: 시간 키워드 감지 - 강제 재검색 트리거
   const forceRefresh = hasTimeKeywords(query);
   if (forceRefresh) {
     console.log(`[⏰ 시간 키워드 감지] 캐시 무시하고 최신 정보 검색: "${query}"`);
   }
   
   try {
-    // 2. DB 캐시 조회 (시간 키워드가 없을 때만)
+    // ✅ 2단계: DB 캐시 조회 (시간 키워드가 없을 때만)
     if (!forceRefresh) {
+      console.log(`[💾 2단계] DB 캐시 조회...`);
       const cachedResults = await db
         .select()
         .from(searchCacheTable)
@@ -227,7 +244,7 @@ export async function searchWithSmartCache(
       
       if (cachedResults.length > 0) {
         const cached = cachedResults[0];
-        console.log(`[💾 스마트 캐시 HIT] ${cached.classificationType || 'UNKNOWN'}, TTL: ${cached.ttlSeconds}초`);
+        console.log(`[✅ 2단계 완료] DB 캐시 HIT - ${cached.classificationType || 'UNKNOWN'}, TTL: ${cached.ttlSeconds}초`);
         
         try {
           const parsedContext = JSON.parse(cached.resultContext);
@@ -240,15 +257,16 @@ export async function searchWithSmartCache(
           console.error('[❌ 캐시 파싱 실패]', parseError);
         }
       }
+      
+      console.log(`[⏭️ 2단계 패스] DB 캐시 MISS`);
     }
-    
-    console.log(`[🔍 스마트 캐시 MISS] 검색 + 분류 시작`);
     
   } catch (dbError) {
     console.error('[❌ 캐시 조회 실패]', dbError);
   }
   
-  // 3. 캐시 미스 - Google Search + LLM 분류 수행
+  // ✅ 3단계: Google Search + LLM 분류 수행
+  console.log(`[🔍 3단계] Google Search + LLM 분류 시작...`);
   const searchResults = await executeGoogleSearch(query, 50);
   
   if (searchResults.length === 0) {
