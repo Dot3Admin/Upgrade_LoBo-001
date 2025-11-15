@@ -10676,6 +10676,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
 - **가장 대표적이거나 최근의 직함/역할을 사용하세요**
 - **한 사람의 여러 역할은 하나의 primaryDescriptor로 통합하세요** (예: "전 성남시장, 전 경기도지사, 대통령 후보")
 - 동명이인(완전히 다른 사람)만 별도 항목으로 포함
+- **CRITICAL: fullName은 반드시 한글로만 작성** (영어 표기 절대 금지, 예: "도널드 트럼프" ⭐ / "Donald Trump" ❌)
 - 유효한 JSON 배열만 반환, 추가 텍스트 없음`
         : `Generate a list of famous individuals matching this name: "${characterName.trim()}"
 
@@ -10699,6 +10700,7 @@ Rules:
 - **Use the most prominent or recent title/role for each person**
 - **Consolidate multiple roles into a single primaryDescriptor** (e.g., "Former Mayor of Seongnam, Former Governor of Gyeonggi, Presidential candidate")
 - Only include genuine namesakes (completely different people) as separate entries
+- **CRITICAL: fullName MUST be in English ONLY** (No Korean/Hangul characters, e.g., "Donald Trump" ⭐ / "도널드 트럼프" ❌)
 - Return only valid JSON array, no additional text`;
       
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
@@ -10729,35 +10731,50 @@ Rules:
       }
       
       // 🔧 Backend 중복 제거 (안전장치)
-      const normalizedMap = new Map<string, typeof candidates[0]>();
+      const normalizedMap = new Map<string, typeof candidates[0] & { mergedDescriptors: string[] }>();
       
       for (const candidate of candidates) {
         if (!candidate.fullName) continue;
         
-        // 이름 정규화: 소문자 + 공백/구두점 제거
+        // 이름 정규화: 소문자 + 공백/구두점/괄호 제거
         const normalized = candidate.fullName
           .toLowerCase()
-          .replace(/[\s\-\.,']/g, '')
+          .replace(/[\s\-\.,'()（）]/g, '')
+          .replace(/[ㄱ-ㅎ|ㅏ-ㅣ]/g, '') // 자음/모음만 제거
           .trim();
         
         const existing = normalizedMap.get(normalized);
         
         if (!existing) {
           // 첫 번째 항목 추가
-          normalizedMap.set(normalized, candidate);
+          normalizedMap.set(normalized, {
+            ...candidate,
+            mergedDescriptors: [candidate.primaryDescriptor],
+          });
         } else {
-          // 기존 항목과 비교: notability가 더 높은 것 유지
+          // 기존 항목과 병합
           if (candidate.notability > existing.notability) {
-            normalizedMap.set(normalized, candidate);
-            console.log(`[🔧 DEDUP] "${candidate.fullName}" 선택 (notability ${candidate.notability} > ${existing.notability})`);
+            // notability가 더 높은 것을 메인으로 사용하되, descriptor는 병합
+            console.log(`[🔧 DEDUP] "${candidate.fullName}" 병합 (notability ${candidate.notability} > ${existing.notability})`);
+            normalizedMap.set(normalized, {
+              ...candidate,
+              mergedDescriptors: [candidate.primaryDescriptor, ...existing.mergedDescriptors.filter((d: string) => d !== candidate.primaryDescriptor)],
+            });
           } else {
-            console.log(`[🔧 DEDUP] "${candidate.fullName}" 중복 제거 (notability ${candidate.notability} <= ${existing.notability})`);
+            // 기존 항목 유지하되, descriptor 추가
+            console.log(`[🔧 DEDUP] "${candidate.fullName}" descriptor 병합 (notability ${candidate.notability} <= ${existing.notability})`);
+            if (!existing.mergedDescriptors.includes(candidate.primaryDescriptor)) {
+              existing.mergedDescriptors.push(candidate.primaryDescriptor);
+            }
           }
         }
       }
       
-      // 중복 제거된 후보 목록
-      candidates = Array.from(normalizedMap.values());
+      // 중복 제거된 후보 목록 (descriptor 병합 반영)
+      candidates = Array.from(normalizedMap.values()).map(c => ({
+        ...c,
+        primaryDescriptor: c.mergedDescriptors.join(', '),
+      }));
       
       // 유일성 판단
       const isUnique = candidates.length === 1 || (candidates.length > 0 && candidates[0].isUnique === true);
