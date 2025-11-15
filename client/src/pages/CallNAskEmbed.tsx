@@ -18,6 +18,7 @@ interface Agent {
   icon: string;
   backgroundColor: string;
   category?: string;
+  description?: string;
 }
 
 interface Message {
@@ -36,9 +37,10 @@ export default function CallNAskEmbed() {
   const queryClient = useQueryClient();
   
   const [guestToken, setGuestToken] = useState<string | null>(null);
-  const [selectedAgentIds, setSelectedAgentIds] = useState<number[]>([]);
-  const [activeTab, setActiveTab] = useState<"select" | "chat">("select");
+  const [createdAgents, setCreatedAgents] = useState<Agent[]>([]);
+  const [activeTab, setActiveTab] = useState<"create" | "chat">("create");
   const [messageInput, setMessageInput] = useState("");
+  const [characterInput, setCharacterInput] = useState("");
   const isRefreshing = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
