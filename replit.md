@@ -4,6 +4,20 @@
 LoBo is a Korean university AI chatbot system providing intelligent assistance to students and faculty. It features a modern, mobile-first React frontend with real-time chat, document analysis, and comprehensive agent management. Built as a full-stack TypeScript application, LoBo aims to provide seamless multilingual support, advanced document handling, and personalized AI interactions for an enhanced educational experience. Key capabilities include advanced character orchestration for dynamic multi-agent debates, a "Canon Lock" mode for theologically strict responses, and an intuitive card-based home layout for navigation.
 
 ## Recent Changes (November 15, 2025)
+-   **CallNAsk Character Disambiguation System**: Intelligent character search with AI-powered disambiguation
+    -   **Backend**: Two-stage API flow for character creation
+        - `/api/embed/:embedCode/disambiguate` - Gemini-powered search for famous individuals matching input name
+        - Returns ranked list (max 20) by notability/recognition with confidence scores
+        - 60-second caching per embedCode+query for performance optimization
+        - Auto-detects uniqueness (e.g., "미국 대통령 도널드 트럼프" → direct creation)
+        - `/api/embed/:embedCode/confirm-character` - Confirms selected candidate and generates character profile
+    -   **Frontend**: User-friendly selection workflow
+        - Input name → LLM searches for matching individuals → displays ranked candidates (10 per page)
+        - Interactive modal with pagination for candidate selection
+        - Shows fullName, primaryDescriptor, notability score (1-10), and confidence percentage
+        - Auto-proceeds for unique matches, shows selection UI for multiple candidates
+    -   **UX Flow**: Name input → Disambiguation → Selection (if needed) → Character generation
+    -   **Edge Cases**: Empty results handling, API error recovery, duplicate click prevention during mutations
 -   **CallNAsk Character Auto-Generation Enhanced**: Gemini-based character creation with duplicate prevention and multilingual support
     -   Backend: Duplicate check logic - reuses existing CallNAsk characters by name instead of regenerating
     -   Backend: Character deletion API (`DELETE /api/embed/:embedCode/character/:agentId`) for removing selected characters
