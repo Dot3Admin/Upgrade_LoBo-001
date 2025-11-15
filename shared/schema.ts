@@ -352,6 +352,7 @@ export const agents = pgTable("agents", {
   updatedAt: timestamp("updated_at").defaultNow(),
   
   // 2. 카테고리 및 상태 정보
+  category: text("category").notNull().default("범용"), // 에이전트 카테고리 (필수)
   upperCategory: varchar("upper_category").default("전체"), // 상위 카테고리 (예: 단과대학)
   lowerCategory: varchar("lower_category").default("전체"), // 하위 카테고리 (예: 학과)
   detailCategory: varchar("detail_category").default("전체"), // 세부 카테고리
@@ -415,7 +416,6 @@ export const agents = pgTable("agents", {
   type: varchar("type").notNull().default("기능형"), // 에이전트 유형 (학교, 교수, 학생, 그룹, 기능형)
   
   // 기존 레거시 필드들 (호환성 유지)
-  category: text("category").notNull(),
   managerId: varchar("manager_id").references(() => users.id),
   organizationId: integer("organization_id").references(() => organizations.id),
   isActive: boolean("is_active").default(true),

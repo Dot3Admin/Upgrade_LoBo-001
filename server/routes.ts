@@ -10679,6 +10679,7 @@ Output only valid JSON, no additional text.`;
         personality: safePersonality,
         speechStyle: safeSpeechStyle,
         icon: safeIcon,
+        category: 'CallNAsk', // ✅ CallNAsk 전용 카테고리
         backgroundColor: '#' + Math.floor(Math.random()*16777215).toString(16), // Random color
         visibility: 'private', // CallNAsk 전용 캐릭터
         isActive: true,
