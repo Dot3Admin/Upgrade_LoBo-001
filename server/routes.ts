@@ -10614,7 +10614,359 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     }
   });
   
-  // 🎭 POST /api/embed/:embedCode/generate-character - CallNAsk 캐릭터 생성
+  // 🔍 캐시: 인물 후보 검색 결과 (60초 TTL)
+  const disambiguationCache = new Map<string, { data: any; expiresAt: number }>();
+  
+  // 🔎 POST /api/embed/:embedCode/disambiguate - 인물 후보 검색
+  app.post('/api/embed/:embedCode/disambiguate', async (req, res) => {
+    try {
+      const { embedCode } = req.params;
+      const { characterName } = req.body;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      
+      // Validation
+      if (!guestToken) {
+        return res.status(401).json({ message: 'Guest token이 필요합니다.' });
+      }
+      
+      const guestSession = guestSessions.get(guestToken);
+      if (!guestSession || guestSession.expiresAt < Date.now()) {
+        return res.status(401).json({ message: '유효하지 않거나 만료된 guest token입니다.' });
+      }
+      
+      if (!characterName || typeof characterName !== 'string' || !characterName.trim()) {
+        return res.status(400).json({ message: '유효한 캐릭터 이름이 필요합니다.' });
+      }
+      
+      const cacheKey = `${embedCode}:${characterName.trim().toLowerCase()}`;
+      const cached = disambiguationCache.get(cacheKey);
+      
+      // 캐시 확인 (60초)
+      if (cached && cached.expiresAt > Date.now()) {
+        console.log(`[💾 CACHE HIT] 인물 검색 캐시 사용: ${characterName}`);
+        return res.json(cached.data);
+      }
+      
+      console.log(`[🔎 DISAMBIGUATE] 인물 검색 시작: ${characterName}`);
+      
+      // 언어 감지
+      const isKorean = /[ㄱ-ㅎ|ㅏ-ㅣ|가-힣]/.test(characterName.trim());
+      
+      const prompt = isKorean
+        ? `다음 이름으로 검색된 유명 인물 목록을 생성하세요: "${characterName.trim()}"
+
+인지도 순으로 정렬하여 최대 20명까지 JSON 배열로 반환하세요:
+[
+  {
+    "fullName": "전체 이름 (예: 도널드 트럼프)",
+    "primaryDescriptor": "간단한 설명 (예: 전 미국 대통령, 부동산 재벌)",
+    "notability": 1-10 사이의 인지도 점수,
+    "confidence": 0-1 사이의 매칭 정확도,
+    "isUnique": 이 이름이 유일한 고유 인물을 가리키면 true, 여러 후보가 있으면 false
+  }
+]
+
+규칙:
+- 인지도가 높은 순서로 정렬
+- confidence는 입력된 이름이 해당 인물을 정확히 가리킬 확률
+- "${characterName.trim()}"이 명확히 특정 인물 1명만을 가리키면 첫 번째 항목의 isUnique=true
+- 여러 후보가 있거나 애매하면 모든 항목의 isUnique=false
+- 유효한 JSON 배열만 반환, 추가 텍스트 없음`
+        : `Generate a list of famous individuals matching this name: "${characterName.trim()}"
+
+Return a JSON array sorted by recognition/fame (max 20 people):
+[
+  {
+    "fullName": "Full name (e.g., Donald Trump)",
+    "primaryDescriptor": "Brief description (e.g., Former US President, Real estate mogul)",
+    "notability": Recognition score 1-10,
+    "confidence": Matching accuracy 0-1,
+    "isUnique": true if this name uniquely identifies one person, false if multiple candidates exist
+  }
+]
+
+Rules:
+- Sort by highest notability first
+- confidence = probability that "${characterName.trim()}" refers to this specific person
+- Set isUnique=true for the first item ONLY if "${characterName.trim()}" clearly identifies exactly 1 person
+- If multiple candidates or ambiguous, set isUnique=false for all items
+- Return only valid JSON array, no additional text`;
+      
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+      const model = genAI.getGenerativeModel({ 
+        model: 'gemini-2.0-flash-lite',
+        generationConfig: {
+          temperature: 0.3, // Lower temperature for more consistent results
+          topP: 0.9,
+          maxOutputTokens: 4096,
+        }
+      });
+      
+      const result = await model.generateContent(prompt);
+      const responseText = result.response.text();
+      
+      // JSON 파싱
+      let candidates;
+      try {
+        const jsonText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+        candidates = JSON.parse(jsonText);
+        
+        if (!Array.isArray(candidates)) {
+          throw new Error('Expected array of candidates');
+        }
+      } catch (parseError) {
+        console.error('[❌ DISAMBIGUATE PARSE] 파싱 실패:', responseText);
+        return res.status(500).json({ message: '인물 검색 중 오류가 발생했습니다.' });
+      }
+      
+      // 유일성 판단
+      const isUnique = candidates.length === 1 || (candidates.length > 0 && candidates[0].isUnique === true);
+      
+      const responseData = {
+        status: isUnique ? 'unique' : 'needsSelection',
+        candidates,
+        query: characterName.trim(),
+      };
+      
+      // 캐시 저장 (60초)
+      disambiguationCache.set(cacheKey, {
+        data: responseData,
+        expiresAt: Date.now() + 60000,
+      });
+      
+      console.log(`[✅ DISAMBIGUATE] ${candidates.length}명 검색 완료, 유일성: ${isUnique}`);
+      
+      res.json(responseData);
+      
+    } catch (error: any) {
+      console.error('[❌ DISAMBIGUATE] 실패:', error);
+      res.status(500).json({ message: '인물 검색 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // ✅ POST /api/embed/:embedCode/confirm-character - 선택된 인물로 캐릭터 생성
+  app.post('/api/embed/:embedCode/confirm-character', async (req, res) => {
+    try {
+      const { embedCode } = req.params;
+      const { candidate } = req.body;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      
+      // Validation
+      if (!guestToken) {
+        return res.status(401).json({ message: 'Guest token이 필요합니다.' });
+      }
+      
+      const guestSession = guestSessions.get(guestToken);
+      if (!guestSession || guestSession.expiresAt < Date.now()) {
+        return res.status(401).json({ message: '유효하지 않거나 만료된 guest token입니다.' });
+      }
+      
+      if (!candidate || !candidate.fullName) {
+        return res.status(400).json({ message: '유효한 후보 정보가 필요합니다.' });
+      }
+      
+      const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+      if (!groupChat) {
+        return res.status(404).json({ message: '채팅방을 찾을 수 없습니다.' });
+      }
+      
+      const callnaskConfig = groupChat.callnaskConfig as any;
+      const maxAgents = callnaskConfig?.maxAgents || 5;
+      
+      if (guestSession.selectedAgents.length >= maxAgents) {
+        return res.status(400).json({ 
+          message: `최대 ${maxAgents}명까지만 생성할 수 있습니다.` 
+        });
+      }
+      
+      const characterName = candidate.fullName.trim();
+      console.log(`[🎭 CONFIRM CHARACTER] 선택된 인물로 캐릭터 생성: ${characterName}`);
+      
+      // 중복 체크: DB에 동일한 이름의 CallNAsk 캐릭터가 있는지 확인
+      const [existingAgent] = await db
+        .select()
+        .from(agents)
+        .where(
+          and(
+            eq(agents.category, 'CallNAsk'),
+            eq(agents.name, characterName),
+            eq(agents.isActive, true)
+          )
+        )
+        .limit(1);
+      
+      let agentToUse;
+      
+      if (existingAgent) {
+        console.log(`[♻️ CHARACTER REUSE] 기존 캐릭터 재사용: ${existingAgent.name} (ID: ${existingAgent.id})`);
+        agentToUse = existingAgent;
+      } else {
+        // Gemini API로 캐릭터 프로필 생성 (선택된 후보 정보 활용)
+        const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+        const model = genAI.getGenerativeModel({ 
+          model: 'gemini-2.0-flash-lite',
+          generationConfig: {
+            temperature: 0.9,
+            topP: 0.95,
+            maxOutputTokens: 2048,
+          }
+        });
+        
+        // 언어 감지
+        const isKorean = /[ㄱ-ㅎ|ㅏ-ㅣ|가-힣]/.test(characterName);
+        
+        const prompt = isKorean 
+          ? `챗봇 어시스턴트를 위한 간결한 캐릭터 프로필을 생성하세요.
+
+캐릭터 이름: ${characterName}
+설명: ${candidate.primaryDescriptor || ''}
+
+다음 JSON 형식으로 캐릭터 프로필을 생성하세요:
+{
+  "name": "캐릭터 이름 (최대 20자, "${characterName}" 사용)",
+  "description": "간결한 1-2문장 설명 (최대 180자)",
+  "personality": "간단한 성격 요약 (1-2문장)",
+  "speechStyle": "대화 스타일 (1문장)",
+  "icon": "적절한 이모지 아이콘"
+}
+
+중요: 텍스트 필드는 짧게 유지하고 제한 범위 내로
+유효한 JSON만 출력하고, 추가 텍스트는 포함하지 마세요.`
+          : `Create a concise character profile for a chatbot assistant.
+
+Character Name: ${characterName}
+Description: ${candidate.primaryDescriptor || ''}
+
+Generate a character profile in JSON format with:
+{
+  "name": "Character name (MAX 20 characters, use "${characterName}")",
+  "description": "Concise 1-2 sentence description (MAX 180 characters)",
+  "personality": "Brief personality summary (1-2 sentences)",
+  "speechStyle": "Communication style (1 sentence)",
+  "icon": "Appropriate emoji icon"
+}
+
+CRITICAL: Keep text fields SHORT and within limits
+Output only valid JSON, no additional text.`;
+        
+        const result = await model.generateContent(prompt);
+        const responseText = result.response.text();
+        
+        // JSON 파싱
+        let characterProfile;
+        try {
+          const jsonText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+          characterProfile = JSON.parse(jsonText);
+        } catch (parseError) {
+          console.error('[❌ JSON PARSE] 파싱 실패:', responseText);
+          return res.status(500).json({ message: '캐릭터 프로필 생성 중 오류가 발생했습니다.' });
+        }
+        
+        // Type-safe validation & 필드 길이 제한
+        const toSafeString = (value: any, fallback: string = ''): string => {
+          if (typeof value === 'string') return value;
+          if (value === null || value === undefined) return fallback;
+          return String(value);
+        };
+        
+        const safeName = toSafeString(characterProfile.name, characterName).substring(0, 20);
+        const safeDescription = toSafeString(characterProfile.description, '').substring(0, 200);
+        const safePersonality = toSafeString(characterProfile.personality, '친절하고 도움이 되는 성격').substring(0, 500);
+        const safeSpeechStyle = toSafeString(characterProfile.speechStyle, '공손하고 친절한 말투').substring(0, 500);
+        const safeIcon = toSafeString(characterProfile.icon, '🤖');
+        
+        // 새 에이전트 생성
+        agentToUse = await storage.createAgent({
+          name: safeName,
+          description: safeDescription,
+          personality: safePersonality,
+          speechStyle: safeSpeechStyle,
+          icon: safeIcon,
+          category: 'CallNAsk',
+          backgroundColor: '#' + Math.floor(Math.random()*16777215).toString(16),
+          visibility: 'private',
+          isActive: true,
+          creatorId: 'admin',
+          upperCategory: 'CallNAsk',
+          lowerCategory: 'Generated',
+          detailCategory: embedCode,
+        });
+        
+        console.log(`[✅ CHARACTER GEN] 새 캐릭터 생성 완료: ${safeName} (ID: ${agentToUse.id})`);
+        
+        // Race condition 방지: 생성 후 다시 중복 확인
+        const duplicates = await db
+          .select()
+          .from(agents)
+          .where(
+            and(
+              eq(agents.category, 'CallNAsk'),
+              eq(agents.name, safeName),
+              eq(agents.isActive, true)
+            )
+          )
+          .orderBy(agents.id);
+        
+        if (duplicates.length > 1) {
+          const firstAgent = duplicates[0];
+          const duplicateIds = duplicates.slice(1).map(a => a.id);
+          console.log(`[⚠️ RACE CONDITION] ${duplicates.length}개 중복 감지, 첫 번째 유지: ${firstAgent.id}, 삭제: ${duplicateIds.join(', ')}`);
+          
+          for (const dupId of duplicateIds) {
+            await db.delete(agents).where(eq(agents.id, dupId));
+          }
+          
+          agentToUse = firstAgent;
+        }
+      }
+      
+      // 그룹 챗에 에이전트 추가 (중복 체크)
+      const existingGroupChatAgent = await db
+        .select()
+        .from(groupChatAgents)
+        .where(
+          and(
+            eq(groupChatAgents.groupChatId, groupChat.id),
+            eq(groupChatAgents.agentId, agentToUse.id)
+          )
+        )
+        .limit(1);
+      
+      if (existingGroupChatAgent.length === 0) {
+        await storage.addGroupChatAgent({
+          groupChatId: groupChat.id,
+          agentId: agentToUse.id,
+        });
+      }
+      
+      // 자동 선택 (중복 방지)
+      if (!guestSession.selectedAgents.includes(agentToUse.id)) {
+        guestSession.selectedAgents.push(agentToUse.id);
+      }
+      
+      console.log(`[✅ CHARACTER READY] 캐릭터 준비 완료: ${agentToUse.name} (ID: ${agentToUse.id})`);
+      
+      res.json({
+        agent: {
+          id: agentToUse.id,
+          name: agentToUse.name,
+          description: agentToUse.description || '',
+          icon: agentToUse.icon,
+          backgroundColor: agentToUse.backgroundColor,
+          category: agentToUse.category,
+        },
+        selectedAgentIds: guestSession.selectedAgents,
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ CONFIRM CHARACTER] 실패:', error);
+      res.status(500).json({ message: '캐릭터 생성 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // 🎭 POST /api/embed/:embedCode/generate-character - CallNAsk 캐릭터 생성 (레거시, 하위 호환성 유지)
   app.post('/api/embed/:embedCode/generate-character', async (req, res) => {
     try {
       const { embedCode } = req.params;
