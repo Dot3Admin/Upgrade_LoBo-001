@@ -4,7 +4,7 @@
 LoBo is a Korean university AI chatbot system providing intelligent assistance to students and faculty. It features a modern, mobile-first React frontend with real-time chat, document analysis, and comprehensive agent management. Built as a full-stack TypeScript application, LoBo aims to provide seamless multilingual support, advanced document handling, and personalized AI interactions for an enhanced educational experience. Key capabilities include advanced character orchestration for dynamic multi-agent debates, a "Canon Lock" mode for theologically strict responses, and an intuitive card-based home layout for navigation.
 
 ## Recent Changes (November 15, 2025)
--   **CallNAsk Character Disambiguation System**: Intelligent character search with AI-powered disambiguation
+-   **CallNAsk Character Disambiguation System**: Intelligent character search with AI-powered disambiguation and duplicate entity prevention
     -   **Backend**: Two-stage API flow for character creation
         - `/api/embed/:embedCode/disambiguate` - Gemini-powered search for famous individuals matching input name
         - Returns ranked list (max 20) by notability/recognition with confidence scores
@@ -18,6 +18,12 @@ LoBo is a Korean university AI chatbot system providing intelligent assistance t
         - Auto-proceeds for unique matches, shows selection UI for multiple candidates
     -   **UX Flow**: Name input → Disambiguation → Selection (if needed) → Character generation
     -   **Edge Cases**: Empty results handling, API error recovery, duplicate click prevention during mutations
+    -   **Duplicate Entity Prevention**: Enhanced deduplication system to prevent same person appearing with different job titles
+        - **Gemini Prompt Rules**: Explicit instructions to consolidate roles, use most prominent title, include only genuine namesakes
+        - **Language Enforcement**: Korean input → Korean-only names, English input → English-only names (eliminates cross-language duplicates)
+        - **Backend Safeguard**: Normalization (lowercase, remove punctuation/parentheses/Korean jamo) + descriptor merging
+        - **Descriptor Merging**: Aggregates multiple roles into single entry (e.g., "전 성남시장, 전 경기도지사, 대통령 후보")
+        - **Known Limitation**: Cross-language romanization variants (e.g., "Lee Jae-myung" vs "Lee Jae Myeong") may remain distinct in edge cases where Gemini doesn't follow language enforcement
 -   **CallNAsk Character Auto-Generation Enhanced**: Gemini-based character creation with duplicate prevention and multilingual support
     -   Backend: Duplicate check logic - reuses existing CallNAsk characters by name instead of regenerating
     -   Backend: Character deletion API (`DELETE /api/embed/:embedCode/character/:agentId`) for removing selected characters
