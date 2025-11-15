@@ -10730,54 +10730,10 @@ Rules:
         return res.status(500).json({ message: '인물 검색 중 오류가 발생했습니다.' });
       }
       
-      // 🔧 Backend 중복 제거 (안전장치)
-      const normalizedMap = new Map<string, typeof candidates[0] & { mergedDescriptors: string[] }>();
-      
-      for (const candidate of candidates) {
-        if (!candidate.fullName) continue;
-        
-        // 이름 정규화: 소문자 + 공백/구두점/괄호 제거
-        const normalized = candidate.fullName
-          .toLowerCase()
-          .replace(/[\s\-\.,'()（）]/g, '')
-          .replace(/[ㄱ-ㅎ|ㅏ-ㅣ]/g, '') // 자음/모음만 제거
-          .trim();
-        
-        const existing = normalizedMap.get(normalized);
-        
-        if (!existing) {
-          // 첫 번째 항목 추가
-          normalizedMap.set(normalized, {
-            ...candidate,
-            mergedDescriptors: [candidate.primaryDescriptor],
-          });
-        } else {
-          // 기존 항목과 병합
-          if (candidate.notability > existing.notability) {
-            // notability가 더 높은 것을 메인으로 사용하되, descriptor는 병합
-            console.log(`[🔧 DEDUP] "${candidate.fullName}" 병합 (notability ${candidate.notability} > ${existing.notability})`);
-            normalizedMap.set(normalized, {
-              ...candidate,
-              mergedDescriptors: [candidate.primaryDescriptor, ...existing.mergedDescriptors.filter((d: string) => d !== candidate.primaryDescriptor)],
-            });
-          } else {
-            // 기존 항목 유지하되, descriptor 추가
-            console.log(`[🔧 DEDUP] "${candidate.fullName}" descriptor 병합 (notability ${candidate.notability} <= ${existing.notability})`);
-            if (!existing.mergedDescriptors.includes(candidate.primaryDescriptor)) {
-              existing.mergedDescriptors.push(candidate.primaryDescriptor);
-            }
-          }
-        }
-      }
-      
-      // 중복 제거된 후보 목록 (descriptor 병합 반영)
-      candidates = Array.from(normalizedMap.values()).map(c => ({
-        ...c,
-        primaryDescriptor: c.mergedDescriptors.join(', '),
-      }));
-      
-      // 유일성 판단
-      const isUnique = candidates.length === 1 || (candidates.length > 0 && candidates[0].isUnique === true);
+      // 유일성 판단: Gemini가 반환한 isUnique 값과 후보 개수를 모두 고려
+      // - 후보가 1명이고 isUnique=true → 유일한 인물
+      // - 후보가 여러 명 → 사용자 선택 필요 (동명이인)
+      const isUnique = candidates.length === 1 && candidates[0].isUnique === true;
       
       const responseData = {
         status: isUnique ? 'unique' : 'needsSelection',
