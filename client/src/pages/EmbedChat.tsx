@@ -221,6 +221,23 @@ export default function EmbedChat() {
             </div>
           );
         })}
+        
+        {/* 챗봇 응답 대기 중 스피너 */}
+        {sendMessageMutation.isPending && (
+          <div className="flex justify-start">
+            <div className="max-w-[80%] rounded-2xl px-4 py-3 bg-gray-100">
+              <div className="flex items-center gap-2">
+                <div className="flex gap-1">
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                </div>
+                <span className="text-sm text-gray-500">답변을 준비하는 중...</span>
+              </div>
+            </div>
+          </div>
+        )}
+        
         {/* 스크롤 타겟 (자동 스크롤용) */}
         <div ref={messagesEndRef} />
       </div>
