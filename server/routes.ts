@@ -10728,6 +10728,37 @@ Rules:
         return res.status(500).json({ message: '인물 검색 중 오류가 발생했습니다.' });
       }
       
+      // 🔧 Backend 중복 제거 (안전장치)
+      const normalizedMap = new Map<string, typeof candidates[0]>();
+      
+      for (const candidate of candidates) {
+        if (!candidate.fullName) continue;
+        
+        // 이름 정규화: 소문자 + 공백/구두점 제거
+        const normalized = candidate.fullName
+          .toLowerCase()
+          .replace(/[\s\-\.,']/g, '')
+          .trim();
+        
+        const existing = normalizedMap.get(normalized);
+        
+        if (!existing) {
+          // 첫 번째 항목 추가
+          normalizedMap.set(normalized, candidate);
+        } else {
+          // 기존 항목과 비교: notability가 더 높은 것 유지
+          if (candidate.notability > existing.notability) {
+            normalizedMap.set(normalized, candidate);
+            console.log(`[🔧 DEDUP] "${candidate.fullName}" 선택 (notability ${candidate.notability} > ${existing.notability})`);
+          } else {
+            console.log(`[🔧 DEDUP] "${candidate.fullName}" 중복 제거 (notability ${candidate.notability} <= ${existing.notability})`);
+          }
+        }
+      }
+      
+      // 중복 제거된 후보 목록
+      candidates = Array.from(normalizedMap.values());
+      
       // 유일성 판단
       const isUnique = candidates.length === 1 || (candidates.length > 0 && candidates[0].isUnique === true);
       
