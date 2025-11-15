@@ -10615,7 +10615,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       // Gemini API로 캐릭터 프로필 생성
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
       const model = genAI.getGenerativeModel({ 
-        model: 'gemini-1.5-flash',  // 안정적인 모델 사용 (할당량 충분)
+        model: 'gemini-2.0-flash-lite',  // 안정적이고 빠른 모델
         generationConfig: {
           temperature: 0.9,
           topP: 0.95,
