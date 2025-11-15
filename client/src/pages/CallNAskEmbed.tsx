@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Users, MessageCircle, Send, Check, ChevronLeft, Settings } from "lucide-react";
+import { Users, MessageCircle, Send, Check, ChevronLeft, Settings, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -189,6 +189,45 @@ export default function CallNAskEmbed() {
         toast({
           title: "오류",
           description: error.message || "캐릭터 생성에 실패했습니다.",
+          variant: "destructive",
+        });
+      }
+    },
+  });
+
+  // 캐릭터 삭제 mutation
+  const deleteCharacterMutation = useMutation({
+    mutationFn: async (agentId: number) => {
+      const response = await fetch(`/api/embed/${embedCode}/character/${agentId}`, {
+        method: 'DELETE',
+        headers: { 
+          'Authorization': `Bearer ${guestToken}`,
+          'Origin': window.location.origin
+        },
+      });
+      if (response.status === 401) {
+        refreshToken();
+        throw new Error('Token expired');
+      }
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to delete character');
+      }
+      return response.json();
+    },
+    onSuccess: (data: { selectedAgentIds: number[] }) => {
+      setSelectedAgentIds(data.selectedAgentIds);
+      queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
+      toast({
+        title: "캐릭터 삭제",
+        description: "캐릭터가 삭제되었습니다.",
+      });
+    },
+    onError: (error: any) => {
+      if (error.message !== 'Token expired') {
+        toast({
+          title: "오류",
+          description: error.message || "캐릭터 삭제에 실패했습니다.",
           variant: "destructive",
         });
       }
@@ -383,7 +422,16 @@ export default function CallNAskEmbed() {
                             <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">{agent.description}</p>
                           )}
                         </div>
-                        <Check className="w-6 h-6 text-green-600 dark:text-green-400" />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => deleteCharacterMutation.mutate(agent.id)}
+                          disabled={deleteCharacterMutation.isPending}
+                          className="h-8 w-8 p-0 hover:bg-red-100 dark:hover:bg-red-900"
+                          data-testid={`button-delete-character-${agent.id}`}
+                        >
+                          <X className="w-4 h-4 text-red-600 dark:text-red-400" />
+                        </Button>
                       </CardContent>
                     </Card>
                   );

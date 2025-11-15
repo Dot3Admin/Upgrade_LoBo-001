@@ -3,6 +3,14 @@
 ## Overview
 LoBo is a Korean university AI chatbot system providing intelligent assistance to students and faculty. It features a modern, mobile-first React frontend with real-time chat, document analysis, and comprehensive agent management. Built as a full-stack TypeScript application, LoBo aims to provide seamless multilingual support, advanced document handling, and personalized AI interactions for an enhanced educational experience. Key capabilities include advanced character orchestration for dynamic multi-agent debates, a "Canon Lock" mode for theologically strict responses, and an intuitive card-based home layout for navigation.
 
+## Recent Changes (November 15, 2025)
+-   **CallNAsk Character Auto-Generation Enhanced**: Gemini-based character creation with duplicate prevention
+    -   Backend: Duplicate check logic - reuses existing CallNAsk characters by name instead of regenerating
+    -   Backend: Character deletion API (`DELETE /api/embed/:embedCode/character/:agentId`) for removing selected characters
+    -   Frontend: Character list display with delete buttons (X icon) in creation tab
+    -   UI: Real-time character count display (e.g., "최대 5명까지 생성 가능 (현재 2명)")
+    -   Gemini API: Uses `gemini-2.0-flash-lite` model for fast, cost-effective character profile generation
+
 ## Recent Changes (November 14, 2025)
 -   **CallNAsk Feature Implemented**: Complete anonymous guest chat system with embeddable widget
     -   DB schema extended: `callnaskEnabled` (boolean), `callnaskConfig` (jsonb) in `groupChats` table
@@ -45,7 +53,13 @@ Performance optimization priority: Fast startup and responsive UI.
     -   **Token Optimization Engine**: Intelligent conversation history compression, dynamic context adjustment, and optimized system prompts to reduce API costs.
     -   **Hybrid Source Search Query System**: Intelligent two-tier query strategy for accurate source retrieval for stylized agent responses.
     -   **Dialog State Centralization Architecture**: Centralized management of Dialog state for improved real-time source search.
-    -   **CallNAsk System**: Anonymous guest access system for public agent chats. Features UUID-based guest tokens with 24-hour expiry, origin validation for security, configurable max agent selection (1-10), localStorage-based token persistence, and automatic token refresh with race condition prevention. Supports embeddable chat widget for external websites.
+    -   **CallNAsk System**: Anonymous guest access system for public agent chats with Gemini-powered character auto-generation. Features:
+        - **AI Character Generation**: Uses Google Gemini `gemini-2.0-flash-lite` to automatically create character profiles (name, description, personality, speechStyle, icon) from user input
+        - **Duplicate Prevention**: Checks DB for existing characters by name before generating new ones, reuses existing characters to avoid redundant API calls
+        - **Character Management**: Full CRUD operations - create, list, and delete characters within guest sessions
+        - **Session Management**: UUID-based guest tokens with 24-hour expiry, origin validation, race condition prevention
+        - **Configurable Limits**: Max agent selection (1-10), localStorage-based token persistence
+        - **Embeddable Widget**: External website integration with automatic token refresh
 
 ### Database
 -   **ORM**: Drizzle ORM.

@@ -30,9 +30,9 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents } from '@shared/schema';
 import { db } from './db';
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { smartSplit, shouldSplit, type MessageSegment } from "./utils/textSplitter";
 import { processDocument, analyzeVisualContent } from "./documentProcessor";
@@ -10613,18 +10613,37 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       
       console.log(`[🎭 CHARACTER GEN] 캐릭터 생성 시작: ${characterName}`);
       
-      // Gemini API로 캐릭터 프로필 생성
-      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-      const model = genAI.getGenerativeModel({ 
-        model: 'gemini-2.0-flash-lite',  // 안정적이고 빠른 모델
-        generationConfig: {
-          temperature: 0.9,
-          topP: 0.95,
-          maxOutputTokens: 2048,
-        }
-      });
+      // 🔍 중복 체크: DB에 동일한 이름의 CallNAsk 캐릭터가 있는지 확인
+      const [existingAgent] = await db
+        .select()
+        .from(agents)
+        .where(
+          and(
+            eq(agents.category, 'CallNAsk'),
+            eq(agents.name, characterName.trim()),
+            eq(agents.isActive, true)
+          )
+        )
+        .limit(1);
       
-      const prompt = `Create a concise character profile for a chatbot assistant.
+      let agentToUse;
+      
+      if (existingAgent) {
+        console.log(`[♻️ CHARACTER REUSE] 기존 캐릭터 재사용: ${existingAgent.name} (ID: ${existingAgent.id})`);
+        agentToUse = existingAgent;
+      } else {
+        // Gemini API로 캐릭터 프로필 생성
+        const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+        const model = genAI.getGenerativeModel({ 
+          model: 'gemini-2.0-flash-lite',  // 안정적이고 빠른 모델
+          generationConfig: {
+            temperature: 0.9,
+            topP: 0.95,
+            maxOutputTokens: 2048,
+          }
+        });
+        
+        const prompt = `Create a concise character profile for a chatbot assistant.
 
 Character Name: ${characterName.trim()}
 
@@ -10644,70 +10663,88 @@ CRITICAL: Keep text fields SHORT and within limits:
 - speechStyle: Keep concise
 
 Output only valid JSON, no additional text.`;
-      
-      const result = await model.generateContent(prompt);
-      const responseText = result.response.text();
-      
-      // JSON 파싱
-      let characterProfile;
-      try {
-        // Markdown 코드 블록 제거
-        const jsonText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-        characterProfile = JSON.parse(jsonText);
-      } catch (parseError) {
-        console.error('[❌ JSON PARSE] 파싱 실패:', responseText);
-        return res.status(500).json({ message: '캐릭터 프로필 생성 중 오류가 발생했습니다.' });
+        
+        const result = await model.generateContent(prompt);
+        const responseText = result.response.text();
+        
+        // JSON 파싱
+        let characterProfile;
+        try {
+          // Markdown 코드 블록 제거
+          const jsonText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+          characterProfile = JSON.parse(jsonText);
+        } catch (parseError) {
+          console.error('[❌ JSON PARSE] 파싱 실패:', responseText);
+          return res.status(500).json({ message: '캐릭터 프로필 생성 중 오류가 발생했습니다.' });
+        }
+        
+        // ✅ Type-safe validation & 필드 길이 제한 (DB 제약 준수)
+        const toSafeString = (value: any, fallback: string = ''): string => {
+          if (typeof value === 'string') return value;
+          if (value === null || value === undefined) return fallback;
+          return String(value); // Convert numbers, objects, etc to string
+        };
+        
+        const safeName = toSafeString(characterProfile.name, characterName.trim()).substring(0, 20);
+        const safeDescription = toSafeString(characterProfile.description, '').substring(0, 200);
+        const safePersonality = toSafeString(characterProfile.personality, '친절하고 도움이 되는 성격').substring(0, 500);
+        const safeSpeechStyle = toSafeString(characterProfile.speechStyle, '공손하고 친절한 말투').substring(0, 500);
+        const safeIcon = toSafeString(characterProfile.icon, '🤖');
+        
+        // 새 에이전트 생성
+        agentToUse = await storage.createAgent({
+          name: safeName,
+          description: safeDescription,
+          personality: safePersonality,
+          speechStyle: safeSpeechStyle,
+          icon: safeIcon,
+          category: 'CallNAsk', // ✅ CallNAsk 전용 카테고리
+          backgroundColor: '#' + Math.floor(Math.random()*16777215).toString(16), // Random color
+          visibility: 'private', // CallNAsk 전용 캐릭터
+          isActive: true,
+          creatorId: 'admin', // ✅ 실제 존재하는 admin 사용자
+          upperCategory: 'CallNAsk',
+          lowerCategory: 'Generated',
+          detailCategory: embedCode,
+        });
+        
+        console.log(`[✅ CHARACTER GEN] 새 캐릭터 생성 완료: ${safeName} (ID: ${agentToUse.id})`);
       }
       
-      // ✅ Type-safe validation & 필드 길이 제한 (DB 제약 준수)
-      const toSafeString = (value: any, fallback: string = ''): string => {
-        if (typeof value === 'string') return value;
-        if (value === null || value === undefined) return fallback;
-        return String(value); // Convert numbers, objects, etc to string
-      };
+      // 그룹 챗에 에이전트 추가 (중복 체크)
+      const existingGroupChatAgent = await db
+        .select()
+        .from(groupChatAgents)
+        .where(
+          and(
+            eq(groupChatAgents.groupChatId, groupChat.id),
+            eq(groupChatAgents.agentId, agentToUse.id)
+          )
+        )
+        .limit(1);
       
-      const safeName = toSafeString(characterProfile.name, characterName.trim()).substring(0, 20);
-      const safeDescription = toSafeString(characterProfile.description, '').substring(0, 200);
-      const safePersonality = toSafeString(characterProfile.personality, '친절하고 도움이 되는 성격').substring(0, 500);
-      const safeSpeechStyle = toSafeString(characterProfile.speechStyle, '공손하고 친절한 말투').substring(0, 500);
-      const safeIcon = toSafeString(characterProfile.icon, '🤖');
+      if (existingGroupChatAgent.length === 0) {
+        await storage.addGroupChatAgent({
+          groupChatId: groupChat.id,
+          agentId: agentToUse.id,
+        });
+      }
       
-      // 임시 에이전트 생성
-      const newAgent = await storage.createAgent({
-        name: safeName,
-        description: safeDescription,
-        personality: safePersonality,
-        speechStyle: safeSpeechStyle,
-        icon: safeIcon,
-        category: 'CallNAsk', // ✅ CallNAsk 전용 카테고리
-        backgroundColor: '#' + Math.floor(Math.random()*16777215).toString(16), // Random color
-        visibility: 'private', // CallNAsk 전용 캐릭터
-        isActive: true,
-        creatorId: 'admin', // ✅ 실제 존재하는 admin 사용자
-        upperCategory: 'CallNAsk',
-        lowerCategory: 'Generated',
-        detailCategory: embedCode,
-      });
+      // 자동 선택 (중복 방지)
+      if (!guestSession.selectedAgents.includes(agentToUse.id)) {
+        guestSession.selectedAgents.push(agentToUse.id);
+      }
       
-      // 그룹 챗에 에이전트 추가
-      await storage.addGroupChatAgent({
-        groupChatId: groupChat.id,
-        agentId: newAgent.id,
-      });
+      console.log(`[✅ CHARACTER READY] 캐릭터 준비 완료: ${agentToUse.name} (ID: ${agentToUse.id})`);
       
-      // 자동 선택
-      guestSession.selectedAgents.push(newAgent.id);
-      
-      console.log(`[✅ CHARACTER GEN] 캐릭터 생성 완료: ${safeName} (ID: ${newAgent.id})`);
-      
-      // ✅ Response에도 sanitized data 사용 (Frontend 안정성)
       res.json({
         agent: {
-          id: newAgent.id,
-          name: safeName.trim(),
-          description: safeDescription.trim(),
-          icon: safeIcon,
-          backgroundColor: newAgent.backgroundColor,
+          id: agentToUse.id,
+          name: agentToUse.name,
+          description: agentToUse.description || '',
+          icon: agentToUse.icon,
+          backgroundColor: agentToUse.backgroundColor,
+          category: agentToUse.category,
         },
         selectedAgentIds: guestSession.selectedAgents,
       });
@@ -10715,6 +10752,48 @@ Output only valid JSON, no additional text.`;
     } catch (error: any) {
       console.error('[❌ CHARACTER GEN] 실패:', error);
       res.status(500).json({ message: '캐릭터 생성 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // 🗑️ DELETE /api/embed/:embedCode/character/:agentId - CallNAsk 캐릭터 삭제 (선택 해제)
+  app.delete('/api/embed/:embedCode/character/:agentId', async (req, res) => {
+    try {
+      const { embedCode, agentId } = req.params;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      
+      if (!guestToken) {
+        return res.status(401).json({ message: 'Guest token이 필요합니다.' });
+      }
+      
+      const guestSession = guestSessions.get(guestToken);
+      if (!guestSession || guestSession.expiresAt < Date.now()) {
+        return res.status(401).json({ message: '유효하지 않거나 만료된 guest token입니다.' });
+      }
+      
+      if (guestSession.embedCode !== embedCode) {
+        return res.status(403).json({ message: '다른 채팅방의 token입니다.' });
+      }
+      
+      const agentIdNum = parseInt(agentId, 10);
+      if (isNaN(agentIdNum)) {
+        return res.status(400).json({ message: '유효하지 않은 agentId입니다.' });
+      }
+      
+      // 선택 목록에서 제거
+      const index = guestSession.selectedAgents.indexOf(agentIdNum);
+      if (index > -1) {
+        guestSession.selectedAgents.splice(index, 1);
+        console.log(`[🗑️ CHARACTER DELETE] Guest ${guestToken.slice(0, 20)}... 에이전트 ${agentIdNum} 제거`);
+      }
+      
+      res.json({
+        selectedAgentIds: guestSession.selectedAgents,
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ CHARACTER DELETE] 실패:', error);
+      res.status(500).json({ message: '캐릭터 삭제 중 오류가 발생했습니다.' });
     }
   });
   
