@@ -4281,19 +4281,34 @@ export async function setupDocumentFix(app: Express) {
   app.get('/api/embed/:embedCode/messages', async (req: any, res) => {
     try {
       const embedCode = req.params.embedCode;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
       
-      // embedCode로 그룹 채팅 조회
-      const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
-      if (!groupChat) {
-        return res.status(404).json({ message: "Embed chat not found" });
+      let groupChatId: number;
+      
+      // 🎭 게스트 토큰이 있으면 해당 세션의 채팅방 ID 사용 (템플릿 모드)
+      if (guestToken) {
+        const validation = await validateGuestSession(guestToken);
+        if (validation.valid && validation.session?.groupChatId) {
+          groupChatId = validation.session.groupChatId;
+        } else {
+          // 토큰이 유효하지 않으면 원본 템플릿 채팅방 사용
+          const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+          if (!groupChat) {
+            return res.status(404).json({ message: "Embed chat not found" });
+          }
+          groupChatId = groupChat.id;
+        }
+      } else {
+        // 게스트 토큰이 없으면 embedCode로 조회 (일반 임베드 모드)
+        const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+        if (!groupChat) {
+          return res.status(404).json({ message: "Embed chat not found" });
+        }
+        groupChatId = groupChat.id;
       }
 
-      // ✅ embedEnabled 또는 callnaskEnabled가 활성화되어야 접근 가능
-      if (!groupChat.embedEnabled && !groupChat.callnaskEnabled) {
-        return res.status(403).json({ message: "This chat is not embeddable" });
-      }
-
-      const messages = await storage.getGroupChatMessages(groupChat.id);
+      const messages = await storage.getGroupChatMessages(groupChatId);
       
       // 메시지에 발신자/에이전트 정보 추가
       const messagesWithDetails = await Promise.all(
@@ -4329,34 +4344,55 @@ export async function setupDocumentFix(app: Express) {
     try {
       const embedCode = req.params.embedCode;
       const { content, senderName } = req.body;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
 
       if (!content || !content.trim()) {
         return res.status(400).json({ message: "메시지 내용이 필요합니다." });
       }
 
-      // embedCode로 그룹 채팅 조회
-      const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
-      if (!groupChat) {
-        return res.status(404).json({ message: "Embed chat not found" });
+      let groupChatId: number;
+      
+      // 🎭 게스트 토큰이 있으면 해당 세션의 채팅방 ID 사용 (템플릿 모드)
+      if (guestToken) {
+        const validation = await validateGuestSession(guestToken);
+        if (validation.valid && validation.session?.groupChatId) {
+          groupChatId = validation.session.groupChatId;
+        } else {
+          const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+          if (!groupChat) {
+            return res.status(404).json({ message: "Embed chat not found" });
+          }
+          groupChatId = groupChat.id;
+        }
+      } else {
+        const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+        if (!groupChat) {
+          return res.status(404).json({ message: "Embed chat not found" });
+        }
+        groupChatId = groupChat.id;
       }
 
       // ✅ embedEnabled 또는 callnaskEnabled가 활성화되어야 접근 가능
+      const groupChatData = await db.select().from(groupChats).where(eq(groupChats.id, groupChatId)).limit(1);
+      if (groupChatData.length === 0) {
+        return res.status(404).json({ message: "Embed chat not found" });
+      }
+      const groupChat = groupChatData[0];
+      
       if (!groupChat.embedEnabled && !groupChat.callnaskEnabled) {
         return res.status(403).json({ message: "This chat is not embeddable" });
       }
 
       // CallNAsk 모드 처리
       let selectedAgentIds: number[] | null = null;
-      let guestToken: string | null = null;
 
       if (groupChat.callnaskEnabled) {
         // CallNAsk 모드: guest token 필수
-        const authHeader = req.headers.authorization;
-        if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        if (!guestToken) {
           return res.status(401).json({ message: "Guest token required for CallNAsk mode" });
         }
 
-        guestToken = authHeader.substring(7);
         const validation = await validateGuestSession(guestToken, embedCode);
         if (!validation.valid || !validation.session) {
           return res.status(401).json({ message: validation.error || "Invalid or expired guest session" });
@@ -4378,7 +4414,7 @@ export async function setupDocumentFix(app: Express) {
 
       // 익명 사용자 메시지 저장
       const message = await storage.createGroupChatMessage({
-        groupChatId: groupChat.id,
+        groupChatId: groupChatId,
         content: content.trim(),
         senderId: null, // 익명 사용자
         senderName: senderName ? senderName.trim() : (guestToken ? 'Guest' : 'Anonymous'),
@@ -11173,8 +11209,18 @@ CRITICAL:
       }
       
       // 자동 선택 (중복 방지)
-      if (!guestSession.selectedAgents.includes(agentToUse.id)) {
-        guestSession.selectedAgents.push(agentToUse.id);
+      const updatedAgents = guestSession.selectedAgents || [];
+      if (!updatedAgents.includes(agentToUse.id)) {
+        updatedAgents.push(agentToUse.id);
+        
+        // DB 업데이트
+        await db
+          .update(guestSessions)
+          .set({ 
+            selectedAgents: updatedAgents,
+            characterSwitchCount: (guestSession.characterSwitchCount || 0) + 1,
+          })
+          .where(eq(guestSessions.token, guestToken!));
       }
       
       console.log(`[✅ CHARACTER READY] 캐릭터 준비 완료: ${agentToUse.name} (ID: ${agentToUse.id})`);
@@ -11188,7 +11234,7 @@ CRITICAL:
           backgroundColor: agentToUse.backgroundColor,
           category: agentToUse.category,
         },
-        selectedAgentIds: guestSession.selectedAgents,
+        selectedAgentIds: updatedAgents,
       });
       
     } catch (error: any) {
@@ -11446,8 +11492,18 @@ Output only valid JSON, no additional text.`;
       }
       
       // 자동 선택 (중복 방지)
-      if (!guestSession.selectedAgents.includes(agentToUse.id)) {
-        guestSession.selectedAgents.push(agentToUse.id);
+      const updatedAgents = guestSession.selectedAgents || [];
+      if (!updatedAgents.includes(agentToUse.id)) {
+        updatedAgents.push(agentToUse.id);
+        
+        // DB 업데이트
+        await db
+          .update(guestSessions)
+          .set({ 
+            selectedAgents: updatedAgents,
+            characterSwitchCount: (guestSession.characterSwitchCount || 0) + 1,
+          })
+          .where(eq(guestSessions.token, guestToken!));
       }
       
       console.log(`[✅ CHARACTER READY] 캐릭터 준비 완료: ${agentToUse.name} (ID: ${agentToUse.id})`);
@@ -11461,7 +11517,7 @@ Output only valid JSON, no additional text.`;
           backgroundColor: agentToUse.backgroundColor,
           category: agentToUse.category,
         },
-        selectedAgentIds: guestSession.selectedAgents,
+        selectedAgentIds: updatedAgents,
       });
       
     } catch (error: any) {
