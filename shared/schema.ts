@@ -1984,3 +1984,61 @@ export const insertSearchCacheSchema = createInsertSchema(searchCache).omit({
 // 타입 정의
 export type SearchCache = typeof searchCache.$inferSelect;
 export type InsertSearchCache = z.infer<typeof insertSearchCacheSchema>;
+
+// ========================================
+// 🎭 CallNAsk Guest Session & Analytics
+// ========================================
+
+// Guest Session 테이블 - 익명 사용자 세션 추적
+export const guestSessions = pgTable("guest_sessions", {
+  id: serial("id").primaryKey(),
+  token: varchar("token", { length: 255 }).notNull().unique(),
+  embedCode: varchar("embed_code", { length: 255 }).notNull(),
+  groupChatId: integer("group_chat_id").notNull().references(() => groupChats.id),
+  origin: text("origin"),
+  
+  // User metadata
+  userNumber: serial("user_number"), // 자동 증가 번호
+  ipAddress: varchar("ip_address", { length: 100 }),
+  userAgent: text("user_agent"),
+  deviceType: varchar("device_type", { length: 50 }), // mobile/desktop/tablet
+  browser: varchar("browser", { length: 100 }),
+  browserVersion: varchar("browser_version", { length: 50 }),
+  os: varchar("os", { length: 100 }),
+  osVersion: varchar("os_version", { length: 50 }),
+  country: varchar("country", { length: 100 }),
+  city: varchar("city", { length: 100 }),
+  timezone: varchar("timezone", { length: 100 }),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  selectedAgents: integer("selected_agents").array().default(sql`ARRAY[]::integer[]`),
+});
+
+// Guest Analytics 테이블 - 이벤트 트래킹
+export const guestAnalytics = pgTable("guest_analytics", {
+  id: serial("id").primaryKey(),
+  sessionId: integer("session_id").notNull().references(() => guestSessions.id),
+  eventType: varchar("event_type", { length: 50 }).notNull(), // character_created, character_deleted, message_sent, etc.
+  eventData: jsonb("event_data"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Zod 스키마
+export const insertGuestSessionSchema = createInsertSchema(guestSessions).omit({
+  id: true,
+  userNumber: true,
+  createdAt: true,
+});
+
+export const insertGuestAnalyticsSchema = createInsertSchema(guestAnalytics).omit({
+  id: true,
+  createdAt: true,
+});
+
+// 타입 정의
+export type GuestSession = typeof guestSessions.$inferSelect;
+export type InsertGuestSession = z.infer<typeof insertGuestSessionSchema>;
+
+export type GuestAnalytics = typeof guestAnalytics.$inferSelect;
+export type InsertGuestAnalytics = z.infer<typeof insertGuestAnalyticsSchema>;
