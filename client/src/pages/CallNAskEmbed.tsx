@@ -57,6 +57,7 @@ export default function CallNAskEmbed() {
   const messageCountWhenSent = useRef<number>(0); // 메시지 전송 시점의 메시지 개수
   const isRefreshing = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const lastSubmitTimeStamp = useRef<number>(0); // React StrictMode 중복 방지용
 
   // Token 리프레시 함수 (401 에러 시 자동 호출, race condition 방지)
   const refreshToken = () => {
@@ -394,7 +395,18 @@ export default function CallNAskEmbed() {
     }
   }, [embedCode]);
 
-  const handleSendMessage = () => {
+  // Form submit 핸들러 (단일 진입점) - React StrictMode 중복 방지
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault(); // 브라우저 기본 submit 동작 차단
+    
+    // StrictMode 중복 방지: 같은 timeStamp의 이벤트는 무시
+    const currentTimeStamp = e.timeStamp;
+    if (currentTimeStamp === lastSubmitTimeStamp.current) {
+      console.log('[GUARD] StrictMode 중복 이벤트 차단: timeStamp=', currentTimeStamp);
+      return;
+    }
+    lastSubmitTimeStamp.current = currentTimeStamp;
+    
     if (!messageInput.trim()) return;
 
     if (selectedAgentIds.length === 0) {
@@ -407,15 +419,9 @@ export default function CallNAskEmbed() {
       return;
     }
 
-    // Re-entry guard: 이미 전송 중이거나 응답 대기 중이면 무시
-    if (sendMessageMutation.isPending || isWaitingForResponse) {
-      console.log('[GUARD] 메시지 전송 차단: isPending=', sendMessageMutation.isPending, 'isWaiting=', isWaitingForResponse);
-      return;
-    }
-
     // 메시지 전송 전 현재 메시지 개수 저장
     messageCountWhenSent.current = messages.length;
-    console.log('[SPINNER] Sending message, current message count:', messages.length);
+    console.log('[SUBMIT] Sending message, timeStamp:', currentTimeStamp, 'count:', messages.length);
     sendMessageMutation.mutate(messageInput.trim());
   };
 
@@ -687,14 +693,14 @@ export default function CallNAskEmbed() {
 
           {/* 메시지 입력 - Apple Messages Style */}
           <div className="flex-shrink-0 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 p-4">
-            <div className="max-w-4xl mx-auto flex gap-2 items-end">
+            <form onSubmit={handleSubmit} className="max-w-4xl mx-auto flex gap-2 items-end">
               <Textarea
                 value={messageInput}
                 onChange={(e) => setMessageInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
-                    handleSendMessage();
+                    e.currentTarget.form?.requestSubmit();
                   }
                 }}
                 placeholder="Ask Room에 메시지를 입력하세요..."
@@ -704,14 +710,14 @@ export default function CallNAskEmbed() {
                 data-testid="input-message"
               />
               <Button
-                onClick={handleSendMessage}
+                type="submit"
                 disabled={!messageInput.trim() || sendMessageMutation.isPending}
                 className="rounded-full w-10 h-10 p-0 flex items-center justify-center bg-blue-500 hover:bg-blue-600 text-white"
                 data-testid="button-send-message"
               >
                 <Send className="w-5 h-5" />
               </Button>
-            </div>
+            </form>
           </div>
         </>
       )}
