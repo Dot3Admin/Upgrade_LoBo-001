@@ -30,7 +30,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users } from '@shared/schema';
 import { db } from './db';
 import { eq, and, desc } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
@@ -10694,7 +10694,15 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       const now = new Date();
       const expiresAt = new Date(now.getTime() + GUEST_TOKEN_EXPIRY_MS);
       
-      // 8. DB에 Guest Session 저장
+      // 8. users 테이블에 guest user 생성 (conversations FK 제약 조건 충족용)
+      await db.insert(users).values({
+        id: guestToken,
+        username: `Guest #${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
+        password: '', // Guest는 비밀번호 불필요
+        role: 'user',
+      }).onConflictDoNothing(); // 이미 존재하면 무시
+      
+      // 9. DB에 Guest Session 저장
       const [savedSession] = await db.insert(guestSessions).values({
         token: guestToken,
         embedCode,
@@ -10725,7 +10733,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         expiresIn: '24시간',
       });
       
-      // 9. Analytics 이벤트 기록
+      // 10. Analytics 이벤트 기록
       await db.insert(guestAnalytics).values({
         sessionId: savedSession.id,
         eventType: 'session_created',
