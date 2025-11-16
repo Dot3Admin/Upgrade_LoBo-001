@@ -399,13 +399,19 @@ export default function CallNAskEmbed() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault(); // 브라우저 기본 submit 동작 차단
     
-    // StrictMode 중복 방지: 같은 timeStamp의 이벤트는 무시
+    // Guard 1: StrictMode 중복 방지 (같은 timeStamp의 이벤트는 무시)
     const currentTimeStamp = e.timeStamp;
     if (currentTimeStamp === lastSubmitTimeStamp.current) {
       console.log('[GUARD] StrictMode 중복 이벤트 차단: timeStamp=', currentTimeStamp);
       return;
     }
     lastSubmitTimeStamp.current = currentTimeStamp;
+    
+    // Guard 2: 빠른 재전송 방지 (이미 전송 중이거나 응답 대기 중이면 무시)
+    if (sendMessageMutation.isPending || isWaitingForResponse) {
+      console.log('[GUARD] 재전송 차단: isPending=', sendMessageMutation.isPending, 'isWaiting=', isWaitingForResponse);
+      return;
+    }
     
     if (!messageInput.trim()) return;
 
