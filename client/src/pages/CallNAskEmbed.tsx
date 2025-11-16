@@ -407,6 +407,12 @@ export default function CallNAskEmbed() {
       return;
     }
 
+    // Re-entry guard: 이미 전송 중이거나 응답 대기 중이면 무시
+    if (sendMessageMutation.isPending || isWaitingForResponse) {
+      console.log('[GUARD] 메시지 전송 차단: isPending=', sendMessageMutation.isPending, 'isWaiting=', isWaitingForResponse);
+      return;
+    }
+
     // 메시지 전송 전 현재 메시지 개수 저장
     messageCountWhenSent.current = messages.length;
     console.log('[SPINNER] Sending message, current message count:', messages.length);
