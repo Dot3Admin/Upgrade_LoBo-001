@@ -396,7 +396,7 @@ export default function CallNAskEmbed() {
   }, [embedCode]);
 
   // Form submit 핸들러 (단일 진입점) - React StrictMode 중복 방지
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent | React.KeyboardEvent) => {
     e.preventDefault(); // 브라우저 기본 submit 동작 차단
     
     // Guard 1: StrictMode 중복 방지 (같은 timeStamp의 이벤트는 무시)
@@ -706,7 +706,7 @@ export default function CallNAskEmbed() {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
-                    e.currentTarget.form?.requestSubmit();
+                    handleSubmit(e);
                   }
                 }}
                 placeholder="Ask Room에 메시지를 입력하세요..."
