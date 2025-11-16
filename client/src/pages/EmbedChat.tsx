@@ -80,6 +80,7 @@ export default function EmbedChat() {
     },
     onSuccess: () => {
       setMessage("");
+      console.log('[SPINNER] Setting isWaitingForResponse = true');
       setIsWaitingForResponse(true);
       queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
     },
@@ -106,10 +107,13 @@ export default function EmbedChat() {
 
   // 봇 응답이 도착하면 스피너 숨김
   useEffect(() => {
+    console.log('[SPINNER] useEffect - messages.length:', messages.length, 'isWaitingForResponse:', isWaitingForResponse);
     if (messages.length > 0 && isWaitingForResponse) {
       const lastMessage = messages[messages.length - 1];
+      console.log('[SPINNER] lastMessage:', lastMessage, 'hasAgentId:', !!lastMessage.agentId);
       // 마지막 메시지가 봇 메시지(agentId가 있음)라면 스피너 숨김
       if (lastMessage.agentId) {
+        console.log('[SPINNER] Setting isWaitingForResponse = false (bot message received)');
         setIsWaitingForResponse(false);
       }
     }
