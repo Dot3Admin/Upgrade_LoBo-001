@@ -119,13 +119,14 @@ function Router() {
       <Switch>
         <Route path="/callnask/:embedCode" component={CallNAskPage} />
         <Route path="/public/:embedCode" component={CallNAskEmbed} />
+        <Route path="/public/:embedCode/*" component={CallNAskEmbed} />
         <Route path="/embed/:embedCode/callnask" component={CallNAskEmbed} />
         <Route path="/embed/:embedCode" component={EmbedChat} />
         
         {!isAuthenticated ? (
           <>
             <Route path="/auth" component={AuthPage} />
-            <Route path="*">
+            <Route path="/">
               {() => {
                 window.location.replace("/auth");
                 return null;
