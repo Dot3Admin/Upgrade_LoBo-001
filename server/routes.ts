@@ -10891,7 +10891,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         
         // 에이전트 추가
         updatedAgents = [...updatedAgents, agentId];
-        console.log(`[✅ AGENT ADD] Guest ${guestToken.slice(0, 20)}... 에이전트 ${agentId} 추가`);
+        console.log(`[✅ AGENT ADD] Guest ${guestToken!.slice(0, 20)}... 에이전트 ${agentId} 추가`);
         
         // Analytics 기록
         await db.insert(guestAnalytics).values({
@@ -10903,7 +10903,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       } else if (action === 'remove') {
         // 에이전트 제거
         updatedAgents = updatedAgents.filter((id: number) => id !== agentId);
-        console.log(`[➖ AGENT REMOVE] Guest ${guestToken.slice(0, 20)}... 에이전트 ${agentId} 제거`);
+        console.log(`[➖ AGENT REMOVE] Guest ${guestToken!.slice(0, 20)}... 에이전트 ${agentId} 제거`);
         
         // Analytics 기록
         await db.insert(guestAnalytics).values({
@@ -11667,7 +11667,7 @@ Output only valid JSON, no additional text.`;
       
       // 선택 목록에서 제거
       const updatedAgents = (guestSession.selectedAgents || []).filter((id: number) => id !== agentIdNum);
-      console.log(`[🗑️ CHARACTER DELETE] Guest ${guestToken.slice(0, 20)}... 에이전트 ${agentIdNum} 제거`);
+      console.log(`[🗑️ CHARACTER DELETE] Guest ${guestToken!.slice(0, 20)}... 에이전트 ${agentIdNum} 제거`);
       
       // DB 업데이트
       await db
@@ -11689,6 +11689,84 @@ Output only valid JSON, no additional text.`;
     } catch (error: any) {
       console.error('[❌ CHARACTER DELETE] 실패:', error);
       res.status(500).json({ message: '캐릭터 삭제 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // 📊 GET /api/embed/:embedCode/trending - CallNAsk 인기 관점/질문 조회
+  app.get('/api/embed/:embedCode/trending', async (req, res) => {
+    try {
+      const { embedCode } = req.params;
+      const category = req.query.category as string | undefined;
+      const limit = parseInt(req.query.limit as string) || 20;
+      
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      
+      if (!guestToken) {
+        return res.status(401).json({ message: 'Guest token required' });
+      }
+      
+      const validation = await validateGuestSession(guestToken, embedCode);
+      if (!validation.valid) {
+        return res.status(401).json({ message: validation.error });
+      }
+      
+      const topics = await storage.getTrendingTopics(category, limit);
+      res.json(topics);
+      
+    } catch (error: any) {
+      console.error('[❌ TRENDING] 실패:', error);
+      res.status(500).json({ message: '인기 관점 조회 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // 📎 GET /api/embed/:embedCode/messages/:messageId/references - 메시지 참고 자료 조회
+  app.get('/api/embed/:embedCode/messages/:messageId/references', async (req, res) => {
+    try {
+      const { embedCode, messageId } = req.params;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      
+      if (!guestToken) {
+        return res.status(401).json({ message: 'Guest token required' });
+      }
+      
+      const validation = await validateGuestSession(guestToken, embedCode);
+      if (!validation.valid) {
+        return res.status(401).json({ message: validation.error });
+      }
+      
+      const references = await storage.getMessageReferences(parseInt(messageId));
+      res.json(references);
+      
+    } catch (error: any) {
+      console.error('[❌ REFERENCES] 실패:', error);
+      res.status(500).json({ message: '참고 자료 조회 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // 💬 GET /api/embed/:embedCode/messages/:messageId/followups - 후속 질문 조회
+  app.get('/api/embed/:embedCode/messages/:messageId/followups', async (req, res) => {
+    try {
+      const { embedCode, messageId } = req.params;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      
+      if (!guestToken) {
+        return res.status(401).json({ message: 'Guest token required' });
+      }
+      
+      const validation = await validateGuestSession(guestToken, embedCode);
+      if (!validation.valid) {
+        return res.status(401).json({ message: validation.error });
+      }
+      
+      const followUps = await storage.getFollowUpQuestions(parseInt(messageId));
+      res.json(followUps);
+      
+    } catch (error: any) {
+      console.error('[❌ FOLLOWUPS] 실패:', error);
+      res.status(500).json({ message: '후속 질문 조회 중 오류가 발생했습니다.' });
     }
   });
   

@@ -2058,3 +2058,92 @@ export type InsertGuestSession = z.infer<typeof insertGuestSessionSchema>;
 
 export type GuestAnalytics = typeof guestAnalytics.$inferSelect;
 export type InsertGuestAnalytics = z.infer<typeof insertGuestAnalyticsSchema>;
+
+// ========================================
+// 🔍 CallNAsk Trending & Discovery
+// ========================================
+
+// 카테고리 상수 정의
+export const CALLNASK_CATEGORIES = [
+  "all",        // 전체
+  "philosophy", // 철학
+  "science",    // 과학
+  "art",        // 예술
+  "politics",   // 정치
+  "economy"     // 경제
+] as const;
+
+export type CallnaskCategory = typeof CALLNASK_CATEGORIES[number];
+
+// 카테고리 라벨 매핑
+export const CALLNASK_CATEGORY_LABELS: Record<CallnaskCategory, string> = {
+  all: "전체",
+  philosophy: "철학",
+  science: "과학",
+  art: "예술",
+  politics: "정치",
+  economy: "경제"
+};
+
+// Trending Topics 테이블 - 인기 관점 및 질문
+export const trendingTopics = pgTable("trending_topics", {
+  id: serial("id").primaryKey(),
+  type: varchar("type", { length: 20 }).notNull(), // "perspective" or "question"
+  title: varchar("title", { length: 200 }).notNull(), // 관점 이름 또는 질문
+  subtitle: varchar("subtitle", { length: 300 }), // 부제목 또는 설명
+  category: varchar("category", { length: 50 }).notNull(), // philosophy, science, art, politics, economy
+  iconEmoji: varchar("icon_emoji", { length: 10 }), // 아이콘 이모지
+  agentId: integer("agent_id").references(() => agents.id), // 연결된 에이전트 (있는 경우)
+  clickCount: integer("click_count").default(0), // 클릭 횟수
+  isActive: boolean("is_active").default(true), // 활성 여부
+  displayOrder: integer("display_order").default(0), // 표시 순서
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// Message References 테이블 - 답변 참고 자료
+export const messageReferences = pgTable("message_references", {
+  id: serial("id").primaryKey(),
+  messageId: integer("message_id").notNull().references(() => groupChatMessages.id),
+  title: varchar("title", { length: 300 }).notNull(), // 참고 자료 제목
+  url: text("url"), // 링크 URL (선택사항)
+  description: text("description"), // 간단한 설명
+  displayOrder: integer("display_order").default(0), // 표시 순서
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Follow-up Questions 테이블 - 후속 질문 제안
+export const followUpQuestions = pgTable("follow_up_questions", {
+  id: serial("id").primaryKey(),
+  messageId: integer("message_id").notNull().references(() => groupChatMessages.id),
+  question: varchar("question", { length: 300 }).notNull(), // 후속 질문 텍스트
+  displayOrder: integer("display_order").default(0), // 표시 순서
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Zod 스키마
+export const insertTrendingTopicSchema = createInsertSchema(trendingTopics).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMessageReferenceSchema = createInsertSchema(messageReferences).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertFollowUpQuestionSchema = createInsertSchema(followUpQuestions).omit({
+  id: true,
+  createdAt: true,
+});
+
+// 타입 정의
+export type TrendingTopic = typeof trendingTopics.$inferSelect;
+export type InsertTrendingTopic = z.infer<typeof insertTrendingTopicSchema>;
+
+export type MessageReference = typeof messageReferences.$inferSelect;
+export type InsertMessageReference = z.infer<typeof insertMessageReferenceSchema>;
+
+export type FollowUpQuestion = typeof followUpQuestions.$inferSelect;
+export type InsertFollowUpQuestion = z.infer<typeof insertFollowUpQuestionSchema>;

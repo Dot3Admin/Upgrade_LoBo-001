@@ -34,6 +34,9 @@ import {
   ragMemories,
   canonProfiles,
   toneProfiles,
+  trendingTopics,
+  messageReferences,
+  followUpQuestions,
   type User,
   type UpsertUser,
   type Agent,
@@ -95,6 +98,12 @@ import {
   type InsertCanonProfile,
   type ToneProfile,
   type InsertToneProfile,
+  type TrendingTopic,
+  type InsertTrendingTopic,
+  type MessageReference,
+  type InsertMessageReference,
+  type FollowUpQuestion,
+  type InsertFollowUpQuestion,
   insertGroupChatSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
@@ -362,6 +371,28 @@ export interface IStorage {
   createToneProfile(data: InsertToneProfile): Promise<ToneProfile>;
   updateToneProfile(id: number, updates: Partial<ToneProfile>): Promise<ToneProfile>;
   deleteToneProfile(id: number): Promise<void>;
+  
+  // ========================================
+  // 🔍 CallNAsk Trending & Discovery Operations
+  // ========================================
+  
+  // Trending Topics operations
+  getTrendingTopics(category?: string, limit?: number): Promise<TrendingTopic[]>;
+  getTrendingTopic(id: number): Promise<TrendingTopic | undefined>;
+  createTrendingTopic(data: InsertTrendingTopic): Promise<TrendingTopic>;
+  updateTrendingTopic(id: number, updates: Partial<TrendingTopic>): Promise<TrendingTopic>;
+  incrementTrendingTopicClick(id: number): Promise<void>;
+  deleteTrendingTopic(id: number): Promise<void>;
+  
+  // Message References operations
+  getMessageReferences(messageId: number): Promise<MessageReference[]>;
+  createMessageReference(data: InsertMessageReference): Promise<MessageReference>;
+  deleteMessageReferences(messageId: number): Promise<void>;
+  
+  // Follow-up Questions operations
+  getFollowUpQuestions(messageId: number): Promise<FollowUpQuestion[]>;
+  createFollowUpQuestion(data: InsertFollowUpQuestion): Promise<FollowUpQuestion>;
+  deleteFollowUpQuestions(messageId: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4019,6 +4050,112 @@ export class DatabaseStorage implements IStorage {
       .delete(toneProfiles)
       .where(eq(toneProfiles.id, id));
     console.log(`[🎨 Tone Profile] 삭제 완료: ID ${id}`);
+  }
+  
+  // ========================================
+  // 🔍 CallNAsk Trending & Discovery Operations
+  // ========================================
+  
+  async getTrendingTopics(category?: string, limit: number = 20): Promise<TrendingTopic[]> {
+    let query = db
+      .select()
+      .from(trendingTopics)
+      .where(eq(trendingTopics.isActive, true))
+      .orderBy(desc(trendingTopics.displayOrder), desc(trendingTopics.clickCount))
+      .limit(limit);
+    
+    if (category && category !== 'all') {
+      query = db
+        .select()
+        .from(trendingTopics)
+        .where(and(eq(trendingTopics.isActive, true), eq(trendingTopics.category, category)))
+        .orderBy(desc(trendingTopics.displayOrder), desc(trendingTopics.clickCount))
+        .limit(limit);
+    }
+    
+    return await query;
+  }
+  
+  async getTrendingTopic(id: number): Promise<TrendingTopic | undefined> {
+    const [result] = await db
+      .select()
+      .from(trendingTopics)
+      .where(eq(trendingTopics.id, id));
+    return result;
+  }
+  
+  async createTrendingTopic(data: InsertTrendingTopic): Promise<TrendingTopic> {
+    const [result] = await db
+      .insert(trendingTopics)
+      .values(data)
+      .returning();
+    return result;
+  }
+  
+  async updateTrendingTopic(id: number, updates: Partial<TrendingTopic>): Promise<TrendingTopic> {
+    const [result] = await db
+      .update(trendingTopics)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(trendingTopics.id, id))
+      .returning();
+    return result;
+  }
+  
+  async incrementTrendingTopicClick(id: number): Promise<void> {
+    await db
+      .update(trendingTopics)
+      .set({ clickCount: sql`${trendingTopics.clickCount} + 1` })
+      .where(eq(trendingTopics.id, id));
+  }
+  
+  async deleteTrendingTopic(id: number): Promise<void> {
+    await db
+      .delete(trendingTopics)
+      .where(eq(trendingTopics.id, id));
+  }
+  
+  async getMessageReferences(messageId: number): Promise<MessageReference[]> {
+    return await db
+      .select()
+      .from(messageReferences)
+      .where(eq(messageReferences.messageId, messageId))
+      .orderBy(messageReferences.displayOrder);
+  }
+  
+  async createMessageReference(data: InsertMessageReference): Promise<MessageReference> {
+    const [result] = await db
+      .insert(messageReferences)
+      .values(data)
+      .returning();
+    return result;
+  }
+  
+  async deleteMessageReferences(messageId: number): Promise<void> {
+    await db
+      .delete(messageReferences)
+      .where(eq(messageReferences.messageId, messageId));
+  }
+  
+  async getFollowUpQuestions(messageId: number): Promise<FollowUpQuestion[]> {
+    return await db
+      .select()
+      .from(followUpQuestions)
+      .where(eq(followUpQuestions.messageId, messageId))
+      .orderBy(followUpQuestions.displayOrder);
+  }
+  
+  async createFollowUpQuestion(data: InsertFollowUpQuestion): Promise<FollowUpQuestion> {
+    const [result] = await db
+      .insert(followUpQuestions)
+      .values(data)
+      .returning();
+    return result;
+  }
+  
+  async deleteFollowUpQuestions(messageId: number): Promise<void> {
+    await db
+      .delete(followUpQuestions)
+      .where(eq(followUpQuestions.messageId, messageId));
   }
 }
 

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useParams } from "wouter";
+import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,6 +12,8 @@ import { Users, MessageCircle, Send, Check, ChevronLeft, Settings, X, ChevronRig
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import CallNAskHome from "./CallNAskHome";
+import CallNAskChat from "./CallNAskChat";
 
 interface Agent {
   id: number;
@@ -42,11 +44,13 @@ interface Candidate {
 
 export default function CallNAskEmbed() {
   const { embedCode } = useParams<{ embedCode: string }>();
+  const [location, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
   const [guestToken, setGuestToken] = useState<string | null>(null);
   const [selectedAgentIds, setSelectedAgentIds] = useState<number[]>([]);
+  const [view, setView] = useState<"home" | "create" | "chat">("home");
   const [activeTab, setActiveTab] = useState<"create" | "chat">("create");
   const [messageInput, setMessageInput] = useState("");
   const [characterInput, setCharacterInput] = useState("");
@@ -461,6 +465,19 @@ export default function CallNAskEmbed() {
     });
   };
 
+  // Check URL for view parameter
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const viewParam = params.get('view');
+    if (viewParam === 'chat' && selectedAgentIds.length > 0) {
+      setView('chat');
+    } else if (viewParam === 'create') {
+      setView('create');
+    } else {
+      setView('home');
+    }
+  }, [selectedAgentIds.length]);
+
   if (!guestToken) {
     return (
       <div className="h-screen flex items-center justify-center bg-gray-50">
@@ -472,12 +489,47 @@ export default function CallNAskEmbed() {
     );
   }
 
+  // Show new Perplexity-style home page
+  if (view === "home") {
+    return (
+      <CallNAskHome
+        embedCode={embedCode!}
+        guestToken={guestToken}
+        onCharacterCreated={() => {
+          queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
+          setView('chat');
+        }}
+      />
+    );
+  }
+
+  // Show improved chat interface
+  if (view === "chat" && selectedAgentIds.length > 0) {
+    return (
+      <CallNAskChat
+        embedCode={embedCode!}
+        guestToken={guestToken}
+        selectedAgents={agents.filter(a => selectedAgentIds.includes(a.id))}
+        onBack={() => setView('home')}
+      />
+    );
+  }
+
+  // Fallback: Legacy character creation view
   return (
     <div className="h-screen flex flex-col bg-white dark:bg-gray-900">
       {/* Header - Apple Messages Style */}
       <div className="flex-shrink-0 bg-gradient-to-b from-gray-50 to-white dark:from-gray-800 dark:to-gray-900 border-b border-gray-200 dark:border-gray-700">
         <div className="px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setView('home')}
+              data-testid="button-back-home"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </Button>
             <h1 className="text-lg font-semibold text-gray-900 dark:text-white">CallNAsk</h1>
           </div>
           <div className="flex items-center gap-2">
