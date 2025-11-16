@@ -54,6 +54,7 @@ export default function CallNAskEmbed() {
   const [showCandidateSelection, setShowCandidateSelection] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
+  const messageCountWhenSent = useRef<number>(0); // 메시지 전송 시점의 메시지 개수
   const isRefreshing = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -397,6 +398,9 @@ export default function CallNAskEmbed() {
       return;
     }
 
+    // 메시지 전송 전 현재 메시지 개수 저장
+    messageCountWhenSent.current = messages.length;
+    console.log('[SPINNER] Sending message, current message count:', messages.length);
     sendMessageMutation.mutate(messageInput.trim());
   };
 
@@ -407,10 +411,13 @@ export default function CallNAskEmbed() {
 
   // 봇 응답이 도착하면 스피너 숨김
   useEffect(() => {
-    console.log('[SPINNER] useEffect - messages.length:', messages.length, 'isWaitingForResponse:', isWaitingForResponse);
-    if (messages.length > 0 && isWaitingForResponse) {
+    console.log('[SPINNER] useEffect - messages.length:', messages.length, 'isWaitingForResponse:', isWaitingForResponse, 'messageCountWhenSent:', messageCountWhenSent.current);
+    
+    // 스피너가 활성화되어 있고, 메시지가 추가되었을 때만 체크
+    if (isWaitingForResponse && messages.length > messageCountWhenSent.current) {
       const lastMessage = messages[messages.length - 1];
-      console.log('[SPINNER] lastMessage:', lastMessage, 'hasAgentId:', !!lastMessage.agentId);
+      console.log('[SPINNER] New message detected! lastMessage:', lastMessage, 'hasAgentId:', !!lastMessage.agentId);
+      
       // 마지막 메시지가 봇 메시지(agentId가 있음)라면 스피너 숨김
       if (lastMessage.agentId) {
         console.log('[SPINNER] Setting isWaitingForResponse = false (bot message received)');
