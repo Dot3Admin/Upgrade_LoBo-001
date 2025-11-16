@@ -2010,6 +2010,21 @@ export const guestSessions = pgTable("guest_sessions", {
   city: varchar("city", { length: 100 }),
   timezone: varchar("timezone", { length: 100 }),
   
+  // 추가 기술 메타데이터
+  screenWidth: integer("screen_width"), // 화면 너비
+  screenHeight: integer("screen_height"), // 화면 높이
+  referrer: text("referrer"), // 접속 경로 (이전 페이지 URL)
+  networkLatency: integer("network_latency"), // 네트워크 지연 (ms)
+  
+  // 세션 활동 메트릭 (집계 데이터)
+  totalMessages: integer("total_messages").default(0), // 총 메시지 수
+  averageMessageLength: integer("average_message_length").default(0), // 평균 메시지 길이
+  totalActivityTime: integer("total_activity_time").default(0), // 총 활동 시간 (초)
+  lastActivityAt: timestamp("last_activity_at"), // 마지막 활동 시간
+  characterSwitchCount: integer("character_switch_count").default(0), // 캐릭터 전환 횟수
+  errorCount: integer("error_count").default(0), // 오류 발생 횟수
+  turnCount: integer("turn_count").default(0), // 대화 턴 수 (사용자-봇 쌍)
+  
   createdAt: timestamp("created_at").defaultNow().notNull(),
   expiresAt: timestamp("expires_at").notNull(),
   selectedAgents: integer("selected_agents").array().default(sql`ARRAY[]::integer[]`),

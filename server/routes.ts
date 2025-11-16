@@ -4395,6 +4395,56 @@ export async function setupDocumentFix(app: Express) {
         lastMessageAt: new Date()
       });
 
+      // 📊 CallNAsk 모드: 세션 메트릭 업데이트 및 Analytics 기록
+      if (groupChat.callnaskEnabled && guestToken) {
+        try {
+          const validation = await validateGuestSession(guestToken, embedCode);
+          if (validation.valid && validation.session) {
+            const session = validation.session;
+            const messageLength = content.trim().length;
+            const currentTotalMessages = (session.totalMessages || 0) + 1;
+            const currentTotalLength = (session.averageMessageLength || 0) * (session.totalMessages || 0) + messageLength;
+            const newAverageLength = Math.round(currentTotalLength / currentTotalMessages);
+            
+            // 활동 시간 계산 (세션 생성부터 현재까지의 초 단위 시간)
+            const sessionStartTime = session.createdAt?.getTime() || Date.now();
+            const currentTime = Date.now();
+            const totalActivityTimeSeconds = Math.floor((currentTime - sessionStartTime) / 1000);
+            
+            // 세션 메트릭 업데이트
+            await db.update(guestSessions)
+              .set({
+                totalMessages: currentTotalMessages,
+                averageMessageLength: newAverageLength,
+                lastActivityAt: new Date(),
+                turnCount: (session.turnCount || 0) + 1, // 사용자 턴 증가
+                totalActivityTime: totalActivityTimeSeconds, // 총 활동 시간 업데이트
+              })
+              .where(eq(guestSessions.token, guestToken));
+            
+            // Analytics 이벤트 기록
+            await db.insert(guestAnalytics).values({
+              sessionId: session.id,
+              eventType: 'message_sent',
+              eventData: {
+                messageLength,
+                agentCount: selectedAgentIds?.length || 0,
+                content: content.trim().substring(0, 100), // 처음 100자만 저장
+              },
+            });
+            
+            console.log('[📊 ANALYTICS] 메시지 전송 기록:', {
+              sessionId: session.id,
+              totalMessages: currentTotalMessages,
+              avgLength: newAverageLength,
+            });
+          }
+        } catch (analyticsError) {
+          console.error('[❌ ANALYTICS] 메트릭 업데이트 실패:', analyticsError);
+          // Analytics 실패는 메시지 전송에 영향을 주지 않음
+        }
+      }
+
       // 🤖 백그라운드에서 AI 에이전트 자동 응답 생성
       setImmediate(async () => {
         try {
@@ -4510,6 +4560,37 @@ export async function setupDocumentFix(app: Express) {
       res.json(message);
     } catch (error) {
       console.error("Error sending embed chat message:", error);
+      
+      // 📊 오류 발생 시 Analytics 기록
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith('Bearer ')) {
+        const guestToken = authHeader.substring(7);
+        try {
+          const { embedCode } = req.params;
+          const validation = await validateGuestSession(guestToken, embedCode);
+          if (validation.valid && validation.session) {
+            // 세션의 errorCount 증가
+            await db.update(guestSessions)
+              .set({
+                errorCount: (validation.session.errorCount || 0) + 1,
+              })
+              .where(eq(guestSessions.token, guestToken));
+            
+            // Analytics 이벤트 기록
+            await db.insert(guestAnalytics).values({
+              sessionId: validation.session.id,
+              eventType: 'error_occurred',
+              eventData: {
+                errorType: 'message_send_failed',
+                errorMessage: error instanceof Error ? error.message : String(error),
+              },
+            });
+          }
+        } catch (analyticsError) {
+          console.error('[❌ ANALYTICS] 오류 기록 실패:', analyticsError);
+        }
+      }
+      
       res.status(500).json({ message: "Failed to send embed chat message" });
     }
   });
@@ -10404,10 +10485,19 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
   app.post('/api/embed/:embedCode/session', async (req, res) => {
     try {
       const { embedCode } = req.params;
-      const { timezone } = req.body; // 클라이언트에서 전달받은 타임존
+      const { timezone, screenWidth, screenHeight, referrer, requestStartTime } = req.body;
       const origin = req.headers.origin || req.headers.referer;
       
-      console.log('[🎭 GUEST SESSION] 세션 생성 요청:', { embedCode, origin, timezone });
+      // 네트워크 지연 계산 (서버 수신 시간 - 클라이언트 요청 시작 시간)
+      const networkLatency = requestStartTime ? Math.max(0, Date.now() - requestStartTime) : null;
+      
+      console.log('[🎭 GUEST SESSION] 세션 생성 요청:', { 
+        embedCode, 
+        origin, 
+        timezone,
+        screenResolution: `${screenWidth}x${screenHeight}`,
+        networkLatency: networkLatency ? `${networkLatency}ms` : 'N/A'
+      });
       
       // 1. embedCode로 템플릿 채팅방 조회
       const templateChat = await storage.getGroupChatByEmbedCode(embedCode);
@@ -10472,6 +10562,10 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         os: uaResult.os.name || 'Unknown',
         osVersion: uaResult.os.version || '',
         timezone: timezone || 'UTC',
+        screenWidth: screenWidth || null,
+        screenHeight: screenHeight || null,
+        referrer: referrer || null,
+        networkLatency: networkLatency || null,
         expiresAt,
         selectedAgents: [],
       }).returning();
@@ -10675,10 +10769,13 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         return res.status(400).json({ message: 'Invalid action. Use "add" or "remove".' });
       }
       
-      // DB 업데이트
+      // DB 업데이트 (캐릭터 전환 횟수 증가)
       await db
         .update(guestSessions)
-        .set({ selectedAgents: updatedAgents })
+        .set({ 
+          selectedAgents: updatedAgents,
+          characterSwitchCount: (guestSession.characterSwitchCount || 0) + 1,
+        })
         .where(eq(guestSessions.token, guestToken!));
       
       res.json({

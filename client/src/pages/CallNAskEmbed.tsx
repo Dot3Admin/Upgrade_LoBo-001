@@ -76,6 +76,8 @@ export default function CallNAskEmbed() {
   // Guest 세션 생성
   const createSessionMutation = useMutation({
     mutationFn: async () => {
+      const requestStartTime = Date.now();
+      
       const response = await fetch(`/api/embed/${embedCode}/session`, {
         method: 'POST',
         headers: { 
@@ -84,6 +86,10 @@ export default function CallNAskEmbed() {
         },
         body: JSON.stringify({
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          screenWidth: window.screen.width,
+          screenHeight: window.screen.height,
+          referrer: document.referrer || null,
+          requestStartTime, // 서버에서 latency 계산용
         }),
       });
       if (!response.ok) {
