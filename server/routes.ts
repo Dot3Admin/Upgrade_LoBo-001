@@ -30,7 +30,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema } from '@shared/schema';
 import { db } from './db';
 import { eq, and, desc } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
