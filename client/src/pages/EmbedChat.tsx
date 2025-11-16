@@ -12,6 +12,7 @@ export default function EmbedChat() {
   const [userName, setUserName] = useState("");
   const [showNamePrompt, setShowNamePrompt] = useState(false);
   const [tempName, setTempName] = useState("");
+  const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { language } = useLanguage();
 
@@ -79,6 +80,7 @@ export default function EmbedChat() {
     },
     onSuccess: () => {
       setMessage("");
+      setIsWaitingForResponse(true);
       queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
     },
   });
@@ -101,6 +103,17 @@ export default function EmbedChat() {
       messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages]);
+
+  // 봇 응답이 도착하면 스피너 숨김
+  useEffect(() => {
+    if (messages.length > 0 && isWaitingForResponse) {
+      const lastMessage = messages[messages.length - 1];
+      // 마지막 메시지가 봇 메시지(agentId가 있음)라면 스피너 숨김
+      if (lastMessage.agentId) {
+        setIsWaitingForResponse(false);
+      }
+    }
+  }, [messages, isWaitingForResponse]);
 
   useEffect(() => {
     console.log('[EMBED] embedCode:', embedCode);
@@ -223,7 +236,7 @@ export default function EmbedChat() {
         })}
         
         {/* 챗봇 응답 대기 중 스피너 */}
-        {sendMessageMutation.isPending && (
+        {isWaitingForResponse && (
           <div className="flex justify-start">
             <div className="max-w-[80%] rounded-2xl px-4 py-3 bg-gray-100">
               <div className="flex items-center gap-2">
