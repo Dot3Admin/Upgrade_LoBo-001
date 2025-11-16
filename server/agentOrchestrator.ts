@@ -1105,8 +1105,8 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         complexityMaxTokens, // 🎯 복잡도별 맞춤 토큰
         undefined, // userProfile
         undefined, // agentHumor
-        agent.reactionIntensity || 5, // reactionIntensity
-        agent.context || 'general', // context
+        (agent as any).reactionIntensity || 5, // reactionIntensity
+        (agent as any).context || 'general', // context
         undefined, // userId
         agent.id, // agentId
         undefined, // groupChatId
@@ -5101,8 +5101,8 @@ ${characterBriefs}
         undefined, // maxTokens
         undefined, // userProfile
         agentHumor, // agentHumor
-        agent.reactionIntensity || 5, // reactionIntensity
-        agent.context || 'general', // context
+        (agent as any).reactionIntensity || 5, // reactionIntensity
+        (agent as any).context || 'general', // context
         undefined, // userId
         agent.id, // agentId
         undefined, // groupChatId
