@@ -597,9 +597,12 @@ export async function checkKnowledgeBoundary(
 
 질문: "${userQuestion}"
 
-**판단 규칙:**
-- 질문이 전문 지식 영역과 **직접 관련**되면: mode="answer"
-- 질문이 전문 지식 영역과 **무관**하면: mode="refuse_out_of_domain"
+**판단 규칙 (우선순위 순서):**
+1. **캐릭터 본인과 직접 관련된 질문** (이력, 경력, 논란, 스캔들, 루머, 개인사, 평판, 입장, 변론 등): mode="answer"
+2. 질문이 전문 지식 영역과 **직접 관련**되면: mode="answer"
+3. 질문이 전문 지식 영역과 **완전히 무관**하면: mode="refuse_out_of_domain"
+
+**중요:** "당신", "본인", "귀하", 캐릭터 이름이 포함된 질문은 본인과 관련된 질문으로 간주합니다.
 
 JSON 출력:
 {
