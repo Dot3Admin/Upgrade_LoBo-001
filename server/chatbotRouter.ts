@@ -11,6 +11,7 @@ export interface Agent {
   lowerCategory?: string | null;
   speechStyle?: string | null;
   personality?: string | null;
+  knowledgeDomain?: string | null;
   type?: string | null;
   responseLanguage?: string | null;
 }
