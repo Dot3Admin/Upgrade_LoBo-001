@@ -1269,6 +1269,9 @@ export class DatabaseStorage implements IStorage {
         sharingMode: groupChats.sharingMode,
         embedCode: groupChats.embedCode,
         allowedDomains: groupChats.allowedDomains,
+        callnaskEnabled: groupChats.callnaskEnabled,
+        callnaskConfig: groupChats.callnaskConfig,
+        isCallnaskTemplate: groupChats.isCallnaskTemplate,
         model: groupChats.model,
         temperature: groupChats.temperature,
         metaPrompt: groupChats.metaPrompt
