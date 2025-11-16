@@ -3125,12 +3125,13 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
                     
                     // 🌊 증분만 브로드캐스트
                     const { broadcastWithEventId } = await import('./index');
+                    const agentAny = matchedAgent as any;
                     broadcastWithEventId('agent_streaming_chunk', {
                       groupChatId,
                       agentId: matchedAgent.id,
                       agentName: matchedAgent.name,
-                      agentIcon: matchedAgent.icon,
-                      agentColor: matchedAgent.background_color,
+                      agentIcon: agentAny.icon || '🤖',
+                      agentColor: agentAny.backgroundColor || '#808080',
                       partialContent: increment,  // ✅ 증분!
                       userTurnId: userTurnId || ''
                     }, `stream_${groupChatId}_${matchedAgent.id}_${Date.now()}`);

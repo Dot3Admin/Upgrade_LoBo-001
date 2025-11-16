@@ -376,6 +376,7 @@ export const agents = pgTable("agents", {
   reactionIntensity: integer("reaction_intensity").default(5), // 리액션 강도 (0~10, 0=절제됨, 10=매우 풍부함)
   context: varchar("context").default("general"), // 사용 맥락 (church/education/business/healthcare/general/entertainment)
   personality: text("personality").default("친절하고 도움이 되는 성격"), // 성격특성
+  knowledgeDomain: text("knowledge_domain"), // 🧠 지식 영역 (예: "투자, 경제학, 주식시장", "조선 시대 군사 전략, 해전, 리더십")
   additionalPrompt: text("additional_prompt"), // 추가 프롬프트
   extraPrompt: text("extra_prompt"), // 추가 프롬프트 영역
   

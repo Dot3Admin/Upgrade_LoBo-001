@@ -10847,11 +10847,14 @@ Rules:
   "description": "간결한 1-2문장 설명 (최대 180자)",
   "personality": "간단한 성격 요약 (1-2문장)",
   "speechStyle": "대화 스타일 (1문장)",
+  "knowledgeDomain": "전문 지식 영역 (예: '투자, 경제학, 주식시장', '물리학, 우주론, 상대성이론', '조선 시대 군사 전략, 해전, 리더십' 등 - 이 캐릭터가 전문적으로 답변할 수 있는 구체적 주제들)",
   "icon": "적절한 이모지 아이콘"
 }
 
-중요: 텍스트 필드는 짧게 유지하고 제한 범위 내로
-유효한 JSON만 출력하고, 추가 텍스트는 포함하지 마세요.`
+중요: 
+- knowledgeDomain은 해당 인물이 실제로 전문성을 가진 분야만 포함하세요
+- 텍스트 필드는 짧게 유지하고 제한 범위 내로
+- 유효한 JSON만 출력하고, 추가 텍스트는 포함하지 마세요`
           : `Create a concise character profile for a chatbot assistant.
 
 Character Name: ${characterName}
@@ -10863,11 +10866,14 @@ Generate a character profile in JSON format with:
   "description": "Concise 1-2 sentence description (MAX 180 characters)",
   "personality": "Brief personality summary (1-2 sentences)",
   "speechStyle": "Communication style (1 sentence)",
+  "knowledgeDomain": "Area of expertise (e.g., 'Investment, Economics, Stock Markets', 'Physics, Cosmology, Relativity', 'Military Strategy, Naval Warfare, Leadership' etc - specific topics this character can expertly discuss)",
   "icon": "Appropriate emoji icon"
 }
 
-CRITICAL: Keep text fields SHORT and within limits
-Output only valid JSON, no additional text.`;
+CRITICAL:
+- knowledgeDomain should only include areas where this person has real expertise
+- Keep text fields SHORT and within limits
+- Output only valid JSON, no additional text`;
         
         const result = await model.generateContent(prompt);
         const responseText = result.response.text();
@@ -10893,6 +10899,7 @@ Output only valid JSON, no additional text.`;
         const safeDescription = toSafeString(characterProfile.description, '').substring(0, 200);
         const safePersonality = toSafeString(characterProfile.personality, '친절하고 도움이 되는 성격').substring(0, 500);
         const safeSpeechStyle = toSafeString(characterProfile.speechStyle, '공손하고 친절한 말투').substring(0, 500);
+        const safeKnowledgeDomain = toSafeString(characterProfile.knowledgeDomain, '일반 지식').substring(0, 500);
         const safeIcon = toSafeString(characterProfile.icon, '🤖');
         
         // 새 에이전트 생성
@@ -10901,6 +10908,7 @@ Output only valid JSON, no additional text.`;
           description: safeDescription,
           personality: safePersonality,
           speechStyle: safeSpeechStyle,
+          knowledgeDomain: safeKnowledgeDomain,
           icon: safeIcon,
           category: 'CallNAsk',
           backgroundColor: '#' + Math.floor(Math.random()*16777215).toString(16),
@@ -11067,14 +11075,17 @@ Output only valid JSON, no additional text.`;
   "description": "간결한 1-2문장 설명 (최대 180자, 누구이고 어떤 전문 분야를 가지고 있는지)",
   "personality": "간단한 성격 요약 (1-2문장)",
   "speechStyle": "대화 스타일 (1문장)",
+  "knowledgeDomain": "전문 지식 영역 (예: '투자, 경제학, 주식시장', '물리학, 우주론, 상대성이론', '조선 시대 군사 전략, 해전, 리더십' 등 - 이 캐릭터가 전문적으로 답변할 수 있는 구체적 주제들)",
   "icon": "적절한 이모지 아이콘"
 }
 
-중요: 텍스트 필드는 짧게 유지하고 제한 범위 내로:
-- name: 최대 20자 ("${characterName.trim()}" 사용)
-- description: 최대 180자
-- personality: 간결하게
-- speechStyle: 간결하게
+중요: 
+- knowledgeDomain은 해당 인물이 실제로 전문성을 가진 분야만 포함하세요
+- 텍스트 필드는 짧게 유지하고 제한 범위 내로:
+  - name: 최대 20자 ("${characterName.trim()}" 사용)
+  - description: 최대 180자
+  - personality: 간결하게
+  - speechStyle: 간결하게
 
 유효한 JSON만 출력하고, 추가 텍스트는 포함하지 마세요.`
           : `Create a concise character profile for a chatbot assistant.
@@ -11087,14 +11098,17 @@ Generate a character profile in JSON format with:
   "description": "Concise 1-2 sentence description (MAX 180 characters) covering who they are and their expertise",
   "personality": "Brief personality summary (1-2 sentences)",
   "speechStyle": "Communication style (1 sentence)",
+  "knowledgeDomain": "Area of expertise (e.g., 'Investment, Economics, Stock Markets', 'Physics, Cosmology, Relativity', 'Military Strategy, Naval Warfare, Leadership' etc - specific topics this character can expertly discuss)",
   "icon": "Appropriate emoji icon"
 }
 
-CRITICAL: Keep text fields SHORT and within limits:
-- name: 20 characters maximum (use "${characterName.trim()}")
-- description: 180 characters maximum
-- personality: Keep concise
-- speechStyle: Keep concise
+CRITICAL:
+- knowledgeDomain should only include areas where this person has real expertise
+- Keep text fields SHORT and within limits:
+  - name: 20 characters maximum (use "${characterName.trim()}")
+  - description: 180 characters maximum
+  - personality: Keep concise
+  - speechStyle: Keep concise
 
 Output only valid JSON, no additional text.`;
         
@@ -11123,6 +11137,7 @@ Output only valid JSON, no additional text.`;
         const safeDescription = toSafeString(characterProfile.description, '').substring(0, 200);
         const safePersonality = toSafeString(characterProfile.personality, '친절하고 도움이 되는 성격').substring(0, 500);
         const safeSpeechStyle = toSafeString(characterProfile.speechStyle, '공손하고 친절한 말투').substring(0, 500);
+        const safeKnowledgeDomain = toSafeString(characterProfile.knowledgeDomain, '일반 지식').substring(0, 500);
         const safeIcon = toSafeString(characterProfile.icon, '🤖');
         
         // 새 에이전트 생성
@@ -11131,6 +11146,7 @@ Output only valid JSON, no additional text.`;
           description: safeDescription,
           personality: safePersonality,
           speechStyle: safeSpeechStyle,
+          knowledgeDomain: safeKnowledgeDomain,
           icon: safeIcon,
           category: 'CallNAsk', // ✅ CallNAsk 전용 카테고리
           backgroundColor: '#' + Math.floor(Math.random()*16777215).toString(16), // Random color

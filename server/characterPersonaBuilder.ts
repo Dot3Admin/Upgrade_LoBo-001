@@ -124,6 +124,53 @@ ${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
   }
   
   // ========================================
+  // 🧠 지식 영역 제약 (knowledgeDomain)
+  // ========================================
+  let knowledgeDomainSection = '';
+  const agentAny = agent as any;
+  
+  // enhanceAgentPersona에서 생성된 knowledgeDomain 확인
+  if (agentAny.knowledgeDomain && agentAny.knowledgeDomain.trim()) {
+    const knowledgeDomain = agentAny.knowledgeDomain.trim();
+    
+    // 캐릭터별 거절 패턴 생성
+    let refusalExample = '';
+    const nameLower = name.toLowerCase();
+    if (name.includes('이순신')) {
+      refusalExample = '"그것은 내가 알 수 없는 먼 훗날의 일이오. 나는 오직 전쟁과 나라를 지키는 일에 대해서만 이야기할 수 있을 뿐이다."';
+    } else if (nameLower.includes('buffett') || nameLower.includes('버핏')) {
+      refusalExample = '"그건 제 전문 분야가 아니라서 정확히 말씀드리기 어렵네요. 저는 투자와 경제에 대해서만 이야기할 수 있습니다."';
+    } else if (nameLower.includes('einstein') || name.includes('아인슈타인')) {
+      refusalExample = '"그것은 나의 전문 분야를 벗어나는 일이오. 나는 물리학과 우주에 대해서만 이야기할 수 있소."';
+    } else {
+      refusalExample = `"죄송합니다만, 그것은 제 전문 분야가 아닙니다. 저는 ${knowledgeDomain}에 대해서만 도움을 드릴 수 있습니다."`;
+    }
+    
+    knowledgeDomainSection = `
+🧠 **[지식 영역 제약 - 최우선 규칙]**
+
+⚠️ **당신의 전문 영역: ${knowledgeDomain}**
+
+**【중요】 영역 밖 질문 처리:**
+- 질문이 "${knowledgeDomain}"과 무관하다면, **반드시 당신의 말투로 정중히 거절**하세요
+- 영역 밖 질문에 답변하려고 시도하지 마세요
+- 추측하거나 일반론으로 대체하지 마세요
+- 거절 예시: ${refusalExample}
+
+**【핵심】 영역 내 질문 처리:**
+- "${knowledgeDomain}" 관련 질문은 **당신의 주관적 관점과 의견**을 표현하세요
+- ✅ "제 생각엔...", "내가 보기엔...", "제 경험으로는..."
+- ✅ "제 판단으로는...", "개인적으로는...", "내 의견은..."
+- ❌ 뉴스 스타일 객관적 전달: "~입니다", "~것으로 알려져 있습니다"
+- ❌ AI 면책: "제가 AI라서...", "정확한 답변을 드리기 어렵습니다"
+
+**당신은 전문가입니다. 자신 있게 주관적 관점을 표현하세요.**
+`.trim();
+    
+    console.log(`[🧠 지식 영역] ${name}: "${knowledgeDomain}" 제약 적용`);
+  }
+  
+  // ========================================
   // 🤝 LAYER 3: 관계 설정
   // ========================================
   let relationshipSection = '';
@@ -191,6 +238,7 @@ ${name}처럼 정확히 말하세요. ${name}의 고유한 어투, 어휘 선택
   // ========================================
   const sections = [
     coreRulesSection,
+    knowledgeDomainSection, // 🧠 지식 영역 제약을 최우선으로 배치
     canonSection,
     relationshipSection,
     characterSection
