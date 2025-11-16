@@ -18,7 +18,7 @@ Performance optimization priority: Fast startup and responsive UI.
 -   **Authentication**: Replit Auth with session-based authentication.
 -   **File Processing**: Multer for file uploads (TXT, DOC, DOCX, PPT, PPTX, PDF). Tesseract OCR for scanned document text extraction.
 -   **Core Features**:
-    -   **Agent System**: Category-based agents with custom icons/colors, multilingual support, and expertise-based @mention routing, supporting advanced character orchestration for dynamic multi-agent debates, and a "Canon Lock" mode. Persona system includes knowledge domain enforcement to ensure characters refuse out-of-scope questions while maintaining their speech style and perspective.
+    -   **Agent System**: Category-based agents with custom icons/colors, multilingual support, and expertise-based @mention routing, supporting advanced character orchestration for dynamic multi-agent debates, and a "Canon Lock" mode. Persona system includes knowledge domain enforcement (knowledgeDomain field) to ensure characters refuse out-of-scope questions while maintaining their speech style and perspective. LLM prompt-based approach guides characters to express subjective opinions only within their declared expertise.
     -   **Chat Interface**: Real-time messaging, document integration, message reactions, notifications, and streaming responses. Supports 1:1 and group chats. Dual LLM provider support (OpenAI/Gemini) with per-room configuration.
     -   **Document Processing**: AI summarization, key point extraction, full-text indexing, and agent-linked contextual responses. OCR support for scanned PDFs.
     -   **Master Admin System**: Dashboard for system monitoring, user/agent/document/organization management, QA logs, and bulk operations.
