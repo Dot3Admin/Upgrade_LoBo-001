@@ -30,14 +30,15 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema } from '@shared/schema';
 import { db } from './db';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, desc } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { smartSplit, shouldSplit, type MessageSegment } from "./utils/textSplitter";
 import { processDocument, analyzeVisualContent } from "./documentProcessor";
 import { optimizeTokenUsage, compressDocumentChunks, filterSystemMessages } from "./tokenOptimizer";
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { UAParser } from 'ua-parser-js';
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -56,17 +57,7 @@ interface UserMessageEntry {
 const recentUserMessages = new Map<string, UserMessageEntry>();
 const MESSAGE_DUPLICATE_WINDOW_MS = 10000; // 🔧 10초로 단축 (락 해제 대기 시간 단축)
 
-// 🎭 CallNAsk Guest Token 관리
-interface GuestSession {
-  token: string;
-  embedCode: string;
-  groupChatId: number;
-  origin: string;
-  createdAt: number;
-  expiresAt: number;
-  selectedAgents: number[]; // 선택된 에이전트 ID 목록
-}
-const guestSessions = new Map<string, GuestSession>();
+// 🎭 CallNAsk Guest Token 관리 (DB 기반)
 const GUEST_TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24시간
 
 
@@ -4366,13 +4357,12 @@ export async function setupDocumentFix(app: Express) {
         }
 
         guestToken = authHeader.substring(7);
-        const guestSession = guestToken ? guestSessions.get(guestToken) : null;
-
-        if (!guestSession || guestSession.embedCode !== embedCode) {
-          return res.status(401).json({ message: "Invalid or expired guest session" });
+        const validation = await validateGuestSession(guestToken, embedCode);
+        if (!validation.valid || !validation.session) {
+          return res.status(401).json({ message: validation.error || "Invalid or expired guest session" });
         }
 
-        selectedAgentIds = guestSession.selectedAgents;
+        selectedAgentIds = validation.session.selectedAgents || [];
 
         if (!selectedAgentIds || selectedAgentIds.length === 0) {
           return res.status(400).json({ message: "No agents selected. Please select at least one agent." });
@@ -10324,14 +10314,57 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     return `guest_${Date.now()}_${Math.random().toString(36).substring(2, 15)}`;
   }
   
-  // 🎭 만료된 Guest Session 정리 함수
-  function cleanupExpiredGuestSessions() {
-    const now = Date.now();
-    for (const [token, session] of guestSessions.entries()) {
-      if (session.expiresAt < now) {
-        guestSessions.delete(token);
-        console.log(`[🧹 CLEANUP] 만료된 guest session 제거: ${token}`);
+  // 🔍 Guest Session DB 조회 함수
+  async function getGuestSessionByToken(token: string) {
+    const [session] = await db
+      .select()
+      .from(guestSessions)
+      .where(eq(guestSessions.token, token))
+      .limit(1);
+    
+    return session || null;
+  }
+  
+  // ✅ Guest Session 검증 함수
+  async function validateGuestSession(token: string, embedCode?: string) {
+    if (!token) {
+      return { valid: false, session: null, error: 'Guest token이 필요합니다.' };
+    }
+    
+    const session = await getGuestSessionByToken(token);
+    if (!session) {
+      return { valid: false, session: null, error: '유효하지 않은 guest token입니다.' };
+    }
+    
+    // 만료 확인
+    if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
+      // 만료된 세션 삭제
+      await db.delete(guestSessions).where(eq(guestSessions.token, token));
+      return { valid: false, session: null, error: 'Guest token이 만료되었습니다.' };
+    }
+    
+    // embedCode 확인 (선택적)
+    if (embedCode && session.embedCode !== embedCode) {
+      return { valid: false, session: null, error: '다른 채팅방의 token입니다.' };
+    }
+    
+    return { valid: true, session, error: null };
+  }
+  
+  // 🎭 만료된 Guest Session 정리 함수 (DB 기반)
+  async function cleanupExpiredGuestSessions() {
+    try {
+      const now = new Date();
+      const deleted = await db
+        .delete(guestSessions)
+        .where(eq(guestSessions.expiresAt, now))
+        .returning();
+      
+      if (deleted.length > 0) {
+        console.log(`[🧹 CLEANUP] 만료된 guest session ${deleted.length}개 제거`);
       }
+    } catch (error) {
+      console.error('[❌ CLEANUP] Guest session 정리 실패:', error);
     }
   }
   
@@ -10367,60 +10400,110 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     }
   });
   
-  // 🔐 POST /api/embed/:embedCode/session - Guest 세션 생성
+  // 🔐 POST /api/embed/:embedCode/session - Guest 세션 생성 (매번 새 채팅방 생성)
   app.post('/api/embed/:embedCode/session', async (req, res) => {
     try {
       const { embedCode } = req.params;
+      const { timezone } = req.body; // 클라이언트에서 전달받은 타임존
       const origin = req.headers.origin || req.headers.referer;
       
-      console.log('[🎭 GUEST SESSION] 세션 생성 요청:', { embedCode, origin });
+      console.log('[🎭 GUEST SESSION] 세션 생성 요청:', { embedCode, origin, timezone });
       
-      // 1. embedCode로 그룹 채팅방 조회
-      const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
-      if (!groupChat) {
-        return res.status(404).json({ message: '채팅방을 찾을 수 없습니다.' });
+      // 1. embedCode로 템플릿 채팅방 조회
+      const templateChat = await storage.getGroupChatByEmbedCode(embedCode);
+      if (!templateChat) {
+        return res.status(404).json({ message: '채팅방 템플릿을 찾을 수 없습니다.' });
       }
       
       // 2. CallNAsk 모드 확인
-      if (!groupChat.callnaskEnabled) {
+      if (!templateChat.callnaskEnabled) {
         return res.status(403).json({ message: 'CallNAsk 모드가 비활성화되어 있습니다.' });
       }
       
       // 3. Origin validation
-      const allowedDomains = groupChat.allowedDomains as string[] | null;
+      const allowedDomains = templateChat.allowedDomains as string[] | null;
       if (!validateOrigin(origin, allowedDomains)) {
         console.log('[🔐 ORIGIN BLOCKED]', { origin, allowedDomains });
         return res.status(403).json({ message: '허용되지 않은 도메인입니다.' });
       }
       
-      // 5. Guest Token 생성
-      const guestToken = generateGuestToken();
-      const now = Date.now();
-      const expiresAt = now + GUEST_TOKEN_EXPIRY_MS;
+      // 4. 🆕 매번 새로운 채팅방 생성 (템플릿 기반)
+      const newGroupChat = await storage.createGroupChat({
+        title: `${templateChat.title || 'CallNAsk'} - ${new Date().toLocaleString('ko-KR')}`,
+        description: templateChat.description,
+        createdBy: 'guest',
+        callnaskEnabled: true,
+        embedEnabled: false, // 새로 만든 채팅방은 embed 비활성화
+        embedCode: null, // 새 채팅방은 embedCode 없음
+        allowedDomains: templateChat.allowedDomains,
+        callnaskConfig: templateChat.callnaskConfig,
+        provider: templateChat.provider,
+        model: templateChat.model,
+      });
       
-      const guestSession: GuestSession = {
+      console.log('[🆕 NEW ROOM] 새 채팅방 생성:', { id: newGroupChat.id, title: newGroupChat.title });
+      
+      // 5. User-Agent 파싱
+      const userAgent = req.headers['user-agent'] || '';
+      const parser = new UAParser(userAgent);
+      const uaResult = parser.getResult();
+      
+      // 6. IP 주소 수집
+      const ipAddress = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() 
+                        || req.socket.remoteAddress 
+                        || '';
+      
+      // 7. Guest Token 생성
+      const guestToken = generateGuestToken();
+      const now = new Date();
+      const expiresAt = new Date(now.getTime() + GUEST_TOKEN_EXPIRY_MS);
+      
+      // 8. DB에 Guest Session 저장
+      const [savedSession] = await db.insert(guestSessions).values({
         token: guestToken,
         embedCode,
-        groupChatId: groupChat.id,
+        groupChatId: newGroupChat.id,
         origin: origin || '',
-        createdAt: now,
+        ipAddress,
+        userAgent,
+        deviceType: uaResult.device.type || 'desktop',
+        browser: uaResult.browser.name || 'Unknown',
+        browserVersion: uaResult.browser.version || '',
+        os: uaResult.os.name || 'Unknown',
+        osVersion: uaResult.os.version || '',
+        timezone: timezone || 'UTC',
         expiresAt,
         selectedAgents: [],
-      };
-      
-      guestSessions.set(guestToken, guestSession);
+      }).returning();
       
       console.log('[✅ GUEST SESSION] 생성 완료:', {
+        sessionId: savedSession.id,
+        userNumber: savedSession.userNumber,
         token: guestToken,
-        groupChatId: groupChat.id,
+        groupChatId: newGroupChat.id,
+        device: `${uaResult.device.type || 'desktop'} / ${uaResult.browser.name} / ${uaResult.os.name}`,
         expiresIn: '24시간',
+      });
+      
+      // 9. Analytics 이벤트 기록
+      await db.insert(guestAnalytics).values({
+        sessionId: savedSession.id,
+        eventType: 'session_created',
+        eventData: {
+          ipAddress,
+          deviceType: savedSession.deviceType,
+          browser: savedSession.browser,
+          os: savedSession.os,
+          timezone,
+        },
       });
       
       res.json({
         token: guestToken,
-        expiresAt,
-        groupChatId: groupChat.id,
-        title: groupChat.title || '채팅방',
+        expiresAt: expiresAt.getTime(),
+        groupChatId: newGroupChat.id,
+        title: newGroupChat.title || '채팅방',
+        userNumber: savedSession.userNumber,
       });
       
     } catch (error: any) {
@@ -10466,23 +10549,11 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       const guestToken = authHeader?.replace('Bearer ', '');
       
       // Guest token 검증
-      if (!guestToken) {
-        return res.status(401).json({ message: 'Guest token이 필요합니다.' });
+      const validation = await validateGuestSession(guestToken || '', embedCode);
+      if (!validation.valid) {
+        return res.status(401).json({ message: validation.error });
       }
-      
-      const guestSession = guestSessions.get(guestToken);
-      if (!guestSession) {
-        return res.status(401).json({ message: '유효하지 않은 guest token입니다.' });
-      }
-      
-      if (guestSession.expiresAt < Date.now()) {
-        guestSessions.delete(guestToken);
-        return res.status(401).json({ message: 'Guest token이 만료되었습니다.' });
-      }
-      
-      if (guestSession.embedCode !== embedCode) {
-        return res.status(403).json({ message: '다른 채팅방의 token입니다.' });
-      }
+      const guestSession = validation.session!
       
       // 공개 에이전트 목록 조회
       const allAgents = await storage.getAllAgents();
@@ -10552,59 +10623,66 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       const guestToken = authHeader?.replace('Bearer ', '');
       
       // Guest token 검증
-      if (!guestToken) {
-        return res.status(401).json({ message: 'Guest token이 필요합니다.' });
+      const validation = await validateGuestSession(guestToken || '', embedCode);
+      if (!validation.valid) {
+        return res.status(401).json({ message: validation.error });
       }
-      
-      const guestSession = guestSessions.get(guestToken);
-      if (!guestSession) {
-        return res.status(401).json({ message: '유효하지 않은 guest token입니다.' });
-      }
-      
-      if (guestSession.expiresAt < Date.now()) {
-        guestSessions.delete(guestToken);
-        return res.status(401).json({ message: 'Guest token이 만료되었습니다.' });
-      }
-      
-      if (guestSession.embedCode !== embedCode) {
-        return res.status(403).json({ message: '다른 채팅방의 token입니다.' });
-      }
+      const guestSession = validation.session!;
       
       // callnaskConfig에서 maxAgents 확인
       const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
       const callnaskConfig = groupChat?.callnaskConfig as any;
       const maxAgents = callnaskConfig?.maxAgents || 5;
       
+      let updatedAgents = guestSession.selectedAgents || [];
+      
       if (action === 'add') {
         // 이미 선택되어 있는지 확인
-        if (guestSession.selectedAgents.includes(agentId)) {
+        if (updatedAgents.includes(agentId)) {
           return res.status(400).json({ message: '이미 선택된 에이전트입니다.' });
         }
         
         // 최대 개수 확인
-        if (guestSession.selectedAgents.length >= maxAgents) {
+        if (updatedAgents.length >= maxAgents) {
           return res.status(400).json({ 
             message: `최대 ${maxAgents}명까지만 선택할 수 있습니다.` 
           });
         }
         
         // 에이전트 추가
-        guestSession.selectedAgents.push(agentId);
+        updatedAgents = [...updatedAgents, agentId];
         console.log(`[✅ AGENT ADD] Guest ${guestToken.slice(0, 20)}... 에이전트 ${agentId} 추가`);
+        
+        // Analytics 기록
+        await db.insert(guestAnalytics).values({
+          sessionId: guestSession.id,
+          eventType: 'character_added',
+          eventData: { agentId },
+        });
         
       } else if (action === 'remove') {
         // 에이전트 제거
-        const index = guestSession.selectedAgents.indexOf(agentId);
-        if (index > -1) {
-          guestSession.selectedAgents.splice(index, 1);
-          console.log(`[➖ AGENT REMOVE] Guest ${guestToken.slice(0, 20)}... 에이전트 ${agentId} 제거`);
-        }
+        updatedAgents = updatedAgents.filter((id: number) => id !== agentId);
+        console.log(`[➖ AGENT REMOVE] Guest ${guestToken.slice(0, 20)}... 에이전트 ${agentId} 제거`);
+        
+        // Analytics 기록
+        await db.insert(guestAnalytics).values({
+          sessionId: guestSession.id,
+          eventType: 'character_removed',
+          eventData: { agentId },
+        });
       } else {
         return res.status(400).json({ message: 'Invalid action. Use "add" or "remove".' });
       }
       
+      // DB 업데이트
+      await db
+        .update(guestSessions)
+        .set({ selectedAgents: updatedAgents })
+        .where(eq(guestSessions.token, guestToken!));
+      
       res.json({
-        selectedAgentIds: guestSession.selectedAgents,
+        selectedAgentIds: updatedAgents,
         maxAgents,
       });
       
@@ -10626,14 +10704,11 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       const guestToken = authHeader?.replace('Bearer ', '');
       
       // Validation
-      if (!guestToken) {
-        return res.status(401).json({ message: 'Guest token이 필요합니다.' });
+      const validation = await validateGuestSession(guestToken || '');
+      if (!validation.valid) {
+        return res.status(401).json({ message: validation.error });
       }
-      
-      const guestSession = guestSessions.get(guestToken);
-      if (!guestSession || guestSession.expiresAt < Date.now()) {
-        return res.status(401).json({ message: '유효하지 않거나 만료된 guest token입니다.' });
-      }
+      const guestSession = validation.session!;
       
       if (!characterName || typeof characterName !== 'string' || !characterName.trim()) {
         return res.status(400).json({ message: '유효한 캐릭터 이름이 필요합니다.' });
@@ -10772,14 +10847,11 @@ Rules:
       const guestToken = authHeader?.replace('Bearer ', '');
       
       // Validation
-      if (!guestToken) {
-        return res.status(401).json({ message: 'Guest token이 필요합니다.' });
+      const validation = await validateGuestSession(guestToken || '');
+      if (!validation.valid) {
+        return res.status(401).json({ message: validation.error });
       }
-      
-      const guestSession = guestSessions.get(guestToken);
-      if (!guestSession || guestSession.expiresAt < Date.now()) {
-        return res.status(401).json({ message: '유효하지 않거나 만료된 guest token입니다.' });
-      }
+      const guestSession = validation.session!;
       
       if (!candidate || !candidate.fullName) {
         return res.status(400).json({ message: '유효한 후보 정보가 필요합니다.' });
@@ -10793,7 +10865,7 @@ Rules:
       const callnaskConfig = groupChat.callnaskConfig as any;
       const maxAgents = callnaskConfig?.maxAgents || 5;
       
-      if (guestSession.selectedAgents.length >= maxAgents) {
+      if ((guestSession.selectedAgents || []).length >= maxAgents) {
         return res.status(400).json({ 
           message: `최대 ${maxAgents}명까지만 생성할 수 있습니다.` 
         });
@@ -11037,14 +11109,11 @@ CRITICAL:
       const guestToken = authHeader?.replace('Bearer ', '');
       
       // Validation
-      if (!guestToken) {
-        return res.status(401).json({ message: 'Guest token이 필요합니다.' });
+      const validation = await validateGuestSession(guestToken || '');
+      if (!validation.valid) {
+        return res.status(401).json({ message: validation.error });
       }
-      
-      const guestSession = guestSessions.get(guestToken);
-      if (!guestSession || guestSession.expiresAt < Date.now()) {
-        return res.status(401).json({ message: '유효하지 않거나 만료된 guest token입니다.' });
-      }
+      const guestSession = validation.session!;
       
       // ✅ Request body validation (type-safe)
       if (!characterName || typeof characterName !== 'string' || !characterName.trim()) {
@@ -11059,7 +11128,7 @@ CRITICAL:
       const callnaskConfig = groupChat.callnaskConfig as any;
       const maxAgents = callnaskConfig?.maxAgents || 5;
       
-      if (guestSession.selectedAgents.length >= maxAgents) {
+      if ((guestSession.selectedAgents || []).length >= maxAgents) {
         return res.status(400).json({ 
           message: `최대 ${maxAgents}명까지만 생성할 수 있습니다.` 
         });
@@ -11311,18 +11380,12 @@ Output only valid JSON, no additional text.`;
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
       
-      if (!guestToken) {
-        return res.status(401).json({ message: 'Guest token이 필요합니다.' });
+      // Validation
+      const validation = await validateGuestSession(guestToken || '', embedCode);
+      if (!validation.valid) {
+        return res.status(401).json({ message: validation.error });
       }
-      
-      const guestSession = guestSessions.get(guestToken);
-      if (!guestSession || guestSession.expiresAt < Date.now()) {
-        return res.status(401).json({ message: '유효하지 않거나 만료된 guest token입니다.' });
-      }
-      
-      if (guestSession.embedCode !== embedCode) {
-        return res.status(403).json({ message: '다른 채팅방의 token입니다.' });
-      }
+      const guestSession = validation.session!;
       
       const agentIdNum = parseInt(agentId, 10);
       if (isNaN(agentIdNum)) {
@@ -11330,14 +11393,24 @@ Output only valid JSON, no additional text.`;
       }
       
       // 선택 목록에서 제거
-      const index = guestSession.selectedAgents.indexOf(agentIdNum);
-      if (index > -1) {
-        guestSession.selectedAgents.splice(index, 1);
-        console.log(`[🗑️ CHARACTER DELETE] Guest ${guestToken.slice(0, 20)}... 에이전트 ${agentIdNum} 제거`);
-      }
+      const updatedAgents = (guestSession.selectedAgents || []).filter((id: number) => id !== agentIdNum);
+      console.log(`[🗑️ CHARACTER DELETE] Guest ${guestToken.slice(0, 20)}... 에이전트 ${agentIdNum} 제거`);
+      
+      // DB 업데이트
+      await db
+        .update(guestSessions)
+        .set({ selectedAgents: updatedAgents })
+        .where(eq(guestSessions.token, guestToken!));
+      
+      // Analytics 기록
+      await db.insert(guestAnalytics).values({
+        sessionId: guestSession.id,
+        eventType: 'character_deleted',
+        eventData: { agentId: agentIdNum },
+      });
       
       res.json({
-        selectedAgentIds: guestSession.selectedAgents,
+        selectedAgentIds: updatedAgents,
       });
       
     } catch (error: any) {

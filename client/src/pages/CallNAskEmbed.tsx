@@ -82,6 +82,9 @@ export default function CallNAskEmbed() {
           'Content-Type': 'application/json',
           'Origin': window.location.origin
         },
+        body: JSON.stringify({
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
       });
       if (!response.ok) {
         throw new Error('Failed to create session');
