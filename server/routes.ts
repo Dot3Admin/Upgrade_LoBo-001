@@ -10500,12 +10500,10 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
           return false;
         }
         
-        // 복사된 세션 판별 (2단계):
-        // 1. description에 [CLONED-SESSION] 마커 (새 clone)
-        // 2. title에 " - 20" 포함 (레거시 clone, fallback)
-        const hasCloneMarker = chat.description && chat.description.startsWith('[CLONED-SESSION]');
-        const hasDateInTitle = chat.title && chat.title.includes(' - 20'); // 2020~2099년 날짜 포함
-        const isClonedSession = hasCloneMarker || hasDateInTitle;
+        // 복사된 세션 판별 (isCallnaskTemplate 기반):
+        // - Template: isCallnaskTemplate === true (복사 가능한 원본)
+        // - Clone: isCallnaskTemplate === false (사용자/게스트가 생성한 복사본)
+        const isClonedSession = !chat.isCallnaskTemplate;
         
         // 원본 템플릿은 항상 표시
         if (!isClonedSession) {
@@ -10556,16 +10554,20 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         return res.status(403).json({ message: 'CallNAsk 템플릿 채팅방이 아닙니다.' });
       }
       
-      // 3. 새로운 embedCode 생성
+      // 3. 템플릿인지 확인 (isCallnaskTemplate이 true인 원본만 복사 가능)
+      if (!originalRoom.isCallnaskTemplate) {
+        return res.status(403).json({ message: '템플릿 채팅방만 복사할 수 있습니다.' });
+      }
+      
+      // 4. 새로운 embedCode 생성
       const newEmbedCode = crypto.randomUUID();
       
-      // 4. 새 채팅방 생성 (원본 설정 복사)
-      const clonedDescription = `[CLONED-SESSION] ${originalRoom.description || ''}`;
+      // 5. 새 채팅방 생성 (원본 설정 복사, isCallnaskTemplate=false)
       const newRoom = await storage.createGroupChat({
         title: `${originalRoom.title || 'CallNAsk'} - ${new Date().toLocaleString('ko-KR')}`,
-        description: clonedDescription,
         createdBy: userId,
         callnaskEnabled: true,
+        isCallnaskTemplate: false, // Clone은 템플릿이 아님
         embedEnabled: true, // 링크로 접속 가능
         embedCode: newEmbedCode,
         allowedDomains: originalRoom.allowedDomains,

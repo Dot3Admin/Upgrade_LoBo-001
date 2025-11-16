@@ -500,6 +500,7 @@ export const groupChats = pgTable("group_chats", {
   allowedDomains: jsonb("allowed_domains"), // 임베드 허용 도메인 목록 (배열)
   callnaskEnabled: boolean("callnask_enabled").default(false), // CallNAsk 모드 활성화 여부 (로그인 없이 캐릭터 호출 가능)
   callnaskConfig: jsonb("callnask_config"), // CallNAsk 설정 (maxAgents, allowedCategories, rateLimitSettings)
+  isCallnaskTemplate: boolean("is_callnask_template").default(false), // CallNAsk 템플릿 여부 (true=복사 가능한 원본)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   lastMessageAt: timestamp("last_message_at").defaultNow(),
