@@ -1,0 +1,267 @@
+
+> rest-express@1.0.0 dev
+> NODE_ENV=development tsx server/index.ts
+
+Using PostgreSQL database storage
+[🏗️ SINGLETON] AgentOrchestrator 싱글톤 인스턴스 생성
+Using PostgreSQL database storage
+Skipping default agent initialization - using admin center managed data
+Skipping sample agents initialization - using admin center managed data
+6:49:48 AM [express] serving on port 5000
+[⏱️ TIMEOUT] HTTP 타임아웃 10분으로 설정 (멀티-에이전트 처리용)
+LoBo AI messenger now using admin center managed database files
+LoBo AI messenger integrated with admin center managed database files
+[BABEL] Note: The code generator has deoptimised the styling of /home/runner/workspace/client/src/pages/MasterAdmin.tsx as it exceeds the max of 500KB.
+6:49:57 AM [express] GET /api/user 401 in 3ms
+6:49:57 AM [express] GET /api/user 401 in 1ms
+6:49:58 AM [express] GET /api/user 401 in 1ms
+6:49:58 AM [express] GET /api/user 401 in 1ms
+[📋 CALLNASK ROOMS] 조회 완료: 2 개
+6:49:59 AM [express] GET /api/callnask/rooms 304 in 423ms :: [{"id":236,"title":"CallNAsk 템플릿모드","em…
+[📋 CALLNASK ROOMS] 조회 완료: 2 개
+6:49:59 AM [express] GET /api/callnask/rooms 304 in 479ms :: [{"id":236,"title":"CallNAsk 템플릿모드","em…
+6:51:22 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/agents 401 in 2ms :: {"mess…
+📤 POST 요청: /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/session Body: {}
+[🎭 GUEST SESSION] 세션 생성 요청: {
+  embedCode: 'dc2ae7c6-b40e-4dcb-ae99-545b452a7a16',
+  origin: 'https://b0ba8f90-12e0-422e-89e3-219f13c8b011-00-2qskjw8zma3qa.spock.replit.dev'
+}
+[✅ GUEST SESSION] 생성 완료: {
+  token: 'guest_1763275885536_0951sfyrp246',
+  groupChatId: 236,
+  expiresIn: '24시간'
+}
+6:51:25 AM [express] POST /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/session 200 in 2682ms :: {…
+6:51:26 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/agents 200 in 493ms :: {"ag…
+📤 POST 요청: /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/disambiguate Body: {
+  "characterName": "이재명"
+}
+[🔎 DISAMBIGUATE] 인물 검색 시작: 이재명
+📤 POST 요청: /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/disambiguate Body: {
+  "characterName": "이재명"
+}
+[🔎 DISAMBIGUATE] 인물 검색 시작: 이재명
+[✅ DISAMBIGUATE] 1명 검색 완료, 유일성: true
+6:51:34 AM [express] POST /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/disambiguate 200 in 1389ms…
+📤 POST 요청: /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/confirm-character Body: {
+  "candidate": {
+    "fullName": "이재명",
+    "primaryDescriptor": "대한민국의 정치인으로, 제17·19·20대 국회의원, 제35대 경기도지사를 역임했다. 성남시장 재임 시절 성남시의 부채를 줄이고, 다양한 복지 정책을 추진하여 주목받았다. 2022년 대한민국 대통령 선거에 출마했으나 낙선했다.",
+    "notability": 10,
+    "confidence": 0.99,
+    "isUnique": true
+  }
+}
+[✅ DISAMBIGUATE] 1명 검색 완료, 유일성: true
+6:51:34 AM [express] POST /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/disambiguate 200 in 1482ms…
+[🎭 CONFIRM CHARACTER] 선택된 인물로 캐릭터 생성: 이재명
+📤 POST 요청: /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/confirm-character Body: {
+  "candidate": {
+    "fullName": "이재명",
+    "primaryDescriptor": "대한민국의 정치인으로, 제17·19·20대 국회의원, 제35대 경기도지사를 역임했다. 성남시장 재임 시절 성남시의 부채를 줄이고, 다양한 복지 정책을 시행하여 주목받았다. 2022년 대한민국 대통령 선거에 출마했으나 낙선했다.",
+    "notability": 10,
+    "confidence": 1,
+    "isUnique": true
+  }
+}
+[♻️ CHARACTER REUSE] 기존 캐릭터 재사용: 이재명 (ID: 641)
+[✅ CHARACTER READY] 캐릭터 준비 완료: 이재명 (ID: 641)
+6:51:34 AM [express] POST /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/confirm-character 200 in 2…
+[🎭 CONFIRM CHARACTER] 선택된 인물로 캐릭터 생성: 이재명
+[♻️ CHARACTER REUSE] 기존 캐릭터 재사용: 이재명 (ID: 641)
+[✅ CHARACTER READY] 캐릭터 준비 완료: 이재명 (ID: 641)
+6:51:35 AM [express] POST /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/confirm-character 200 in 4…
+6:51:35 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/agents 200 in 475ms :: {"ag…
+6:51:35 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/agents 304 in 243ms :: {"ag…
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=31개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:51:38 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 2547ms :: […
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=31개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:51:41 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 359ms :: [{…
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=31개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:51:45 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 412ms :: [{…
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=31개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:51:48 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 419ms :: [{…
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=31개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:51:52 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 416ms :: [{…
+📤 POST 요청: /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages Body: {
+  "content": "2025년 미국과 한국의 기준 금리 격차 해소 방안에 대해 논해 주십시오."
+}
+[⚠️ IDEMPOTENCY] userTurnId가 없습니다 - 약한 중복 방지 사용
+[🔐 LOCK] Advisory lock 획득: 4073550693 (key=f2cd7365)
+=== 📊 DB 저장 직전 ===
+내용 길이: 41자
+줄바꿈 개수: 0
+표 포함: false
+=== 처음 300자 (이스케이프) ===
+"2025년 미국과 한국의 기준 금리 격차 해소 방안에 대해 논해 주십시오."
+[✅ CREATE] 새 메시지 생성: lockId=4073550693, turnId=undefined, ID=10985, content="2025년 미국과 한국의 기준 금리 격차 해소 방안에 대해 논해 주십시오...."
+[📡 BROADCAST START] 메시지 브로드캐스트 시작 - ID: 10985, groupChatId: 236
+[📡 BROADCAST CALLED] 타입: group_chat_message, uniqueKey: group_msg_10985, 현재 클라이언트: 0개
+[❌ BROADCAST FAILED] eventId=1763275788352, type=group_chat_message, no active clients
+[📡 BROADCAST END] 메시지 브로드캐스트 완료 - ID: 10985
+6:51:55 AM [express] POST /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 200 in 557ms :: {…
+[🤖 임베드 챗봇] 자동 응답 시작: groupChatId=236, CallNAsk=true
+[🤖 임베드 챗봇] 1개 에이전트 응답 생성 중: 이재명
+[언어 레벨 null] 복잡한 표현 레벨 - 에이전트 개별 언어 설정 사용
+[언어 레벨 null 적용] 에이전트: 이재명, 언어: ko
+[🌐 언어 감지] 질문 언어: ko
+[🎯 직접 멘션 → 시나리오 모드] 1명 에이전트 통합 응답 생성
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=32개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+[🔍 STORAGE DEBUG] getGroupChatById(236): provider=openai, model=gpt-4o-mini
+6:51:55 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 200 in 429ms :: [{…
+[🔍 STORAGE RETURN] getGroupChatById(236): provider=openai, model=gpt-4o-mini
+[🎯 직접 멘션 설정] provider=openai, model=gpt-4o-mini, temp=1.00
+[🎭 관계 매트릭스] 그룹 채팅 236에 관계 매트릭스 없음
+[관계 조회 실패] 이재명: error: insert or update on table "conversations" violates foreign key constraint "conversations_user_id_users_id_fk"
+    at file:///home/runner/workspace/node_modules/@neondatabase/serverless/index.mjs:1345:74
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async NeonPreparedQuery.execute (/home/runner/workspace/node_modules/src/neon-serverless/session.ts:102:18)
+    at async DatabaseStorage.getOrCreateConversation (/home/runner/workspace/server/storage.ts:560:31)
+    at async AgentOrchestrator.handleDirectMention (/home/runner/workspace/server/agentOrchestrator.ts:549:32)
+    at async Immediate.<anonymous> (/home/runner/workspace/server/routes.ts:4465:28) {
+  length: 319,
+  severity: 'ERROR',
+  code: '23503',
+  detail: 'Key (user_id)=(guest_1763275885536_0951sfyrp246) is not present in table "users".',
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: 'public',
+  table: 'conversations',
+  column: undefined,
+  dataType: undefined,
+  constraint: 'conversations_user_id_users_id_fk',
+  file: 'ri_triggers.c',
+  line: '2608',
+  routine: 'ri_ReportViolation'
+}
+[🚀⚡ 통합 호출] 순서 결정 + 대화 생성 동시 실행 시작
+[🎯 Provider 설정] provider=openai, model=gpt-4o-mini, temp=1.00
+[ThreadManager] No thread context available for room 236
+[🧵 Thread Context] Retrieved 0 characters from conversation history
+[🔍 STORAGE DEBUG] getGroupChatById(236): provider=openai, model=gpt-4o-mini
+[🔍 STORAGE RETURN] getGroupChatById(236): provider=openai, model=gpt-4o-mini
+[🎯 복잡도 분석] 질문 분석 중: "2025년 미국과 한국의 기준 금리 격차 해소 방안에 대해 논해 주십시오."
+[📡 API 호출] 질문 복잡도 분석 시작 
+[🎯 복잡도 분석] 원시 응답: ```json
+{
+  "level": "expert",
+  "category": "기타",
+  "reasoning": "질문은 2025년 미국과 한국의 기준 금리 격차 해소 방안에 대한 논의를 요청하고 있으며, 이는 경제학 및 금융 분야의 전문 지식이 필요한 주제입니다. 금리 정책, 국제 경제 관계, 금융 시장의 복잡한 상호작용을 이해하고 분석해야 하므로 전문적이고 깊이 있는 응답이 필요합니다."
+}
+```
+[🎯 복잡도 분석] 유효한 결과: expert (기타)
+[💾 캐시 저장] 복잡도 분석 결과 캐시됨 (키: 2025년 미국과 한국의 기준 금리 격차 해소 방안에 ...)
+[🎯 복잡도 적용] expert 레벨 (기타) - 질문은 2025년 미국과 한국의 기준 금리 격차 해소 방안에 대한 논의를 요청하고 있으며, 이는 경제학 및 금융 분야의 전문 지식이 필요한 주제입니다. 금리 정책, 국제 경제 관계, 금융 시장의 복잡한 상호작용을 이해하고 분석해야 하므로 전문적이고 깊이 있는 응답이 필요합니다.
+[🎲 통합 시나리오] 1개 에이전트 확률 계산 시작
+[🎲 세분화 확률 계산] topic: general, role: 분석형, relationship: 친구
+[🎲 세분화 결과] interaction: 0.47, performance: 0.15, length: 0.40, contradiction: 0.40
+[🎲 세분화 확률] 이재명: interaction=0.47, performance=0.15, length=0.40, contradiction=0.40
+[🔍 통합 언어 디버그] 이재명: agentLanguageMap에서 조회된 언어=ko
+[🔍 통합 언어 디버그] 이재명: 한국어 또는 언어 없음 (ko)
+[🔒 Canon Lock 통합] hasAnyCanonLock=false (에이전트 수=1)
+[🎯 시나리오 요약] 그룹 채팅 236에 요약 없음
+[🎨 톤 프로파일] 1명의 캐릭터 - 단순화된 말투 시스템 사용
+[🔍 Evidence 준비] 1개 에이전트에 대한 통합 검색 시작... (병렬 실행)
+[🔍 통합 쿼리] 에이전트: 이재명
+[🔍 검색 쿼리 빌더] 원본: "2025년 미국과 한국의 기준 금리 격차 해소 방안에 대해 논해 주십시오."
+[🔍 동의어 확장] "2025년 미국과 한국의 기준 금리 격차 해소 방안에 대해 논해 주십시오."
+[🔍 최종 쿼리] "("이재명") 미국과 한국의 기준 금리 격차 해소 방안에 대해 논해 -site:blog.naver.com -site:tistory.com -site:blogspot.com -site:namu.wiki"
+[🔍 DB 캐시 MISS] Agent 641: ("이재명") 미국과 한국의 기준 금리 격차 해소 방안에 대해 논해 -site:blog.naver.com -site:tistory.com -site:blogspot.com -site:namu.wiki
+[🔍 Google Search] 검색 시작: "("이재명") 미국과 한국의 기준 금리 격차 해소 방안에 대해 논해 -site:blog.naver.com -site:tistory.com -site:blogspot.com -site:namu.wiki" (최대 50개)
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=32개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:51:59 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 486ms :: [{…
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=32개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:52:02 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 412ms :: [{…
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=32개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:52:05 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 431ms :: [{…
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=32개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:52:09 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 428ms :: [{…
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=32개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:52:12 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 411ms :: [{…
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=32개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:52:16 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 409ms :: [{…
+[✅ Grounding Metadata 수신]
+  - 검색 쿼리: [
+  '이재명 미국 한국 기준금리 격차 해소 방안',
+  '이재명 한미 금리차 해소 정책',
+  '한미 기준금리 격차 영향 및 해소 방안',
+  '한국 기준금리 정책 방향',
+  '이재명 경제 정책 금리',
+  '한미 금리차 배경 및 규제',
+  '이재명 금리 관련 발언',
+  '-site:blog.naver.com -site:tistory.com -site:blogspot.com -site:namu.wiki'
+]
+  - 검색 소스 개수: 24
+[✅ 검색 완료] 24개 결과 반환 (요청: 50개)
+  샘플 소스: joongang.co.kr - https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGfBnCriOlKJ542La9yhs9Rn0mzbdOIpaNBy8Yj8ubpx5mvxjlugGcjGjX0VQucr2ByEYbCj_JXKNpC3Ue8jsF-c9169kZzIXrjj1DHPpFnre_sKhMOleLnaHCtxVJ_0hmMi0r0weQ=
+[💾 DB 캐시 저장] 24개 결과 저장 (TTL: 30일)
+[⚠️ SNIPPET FILTER] 도메인 필터를 통과한 스니펫이 0개입니다. 키워드 필터링을 시도합니다.
+[✅ 키워드 매칭] 2개 발견 (안전한 절충안)
+[✅ Evidence] 이재명: 2개 스니펫 발견
+[📋 Audit Trail] [쿼리 생성] ("이재명") 미국과 한국의 기준 금리 격차 해소 방안에 대해 논해 -site:blog.naver.com -site:tistory.com -site:blogspot.com -site:namu.wiki → [검색 결과] 24개 원본 결과 → [필터링 후] 2개 결과 → [최종 선택] 상위 2개 스니펫
+[⚡ Evidence 병렬 완료] 18704ms, 1/1개 에이전트 성공 (동시성 제한: 3)
+[🎯 Evidence 통합] 1개 에이전트에 대한 스니펫을 프롬프트에 주입
+[⚔️ 토론 지침 추가] Evidence 상태: 있음
+[🎯 토큰 조정] expert 레벨 + 1명 + 2개 Evidence: 4300 토큰 할당 (에이전트당 ~4300토큰)
+[🔀 Provider 분기] finalProvider="openai" (type: string)
+[✅ OpenAI 분기] OpenAI API 호출 시작 - model=gpt-4o-mini, maxTokens=4300
+[📡 API 호출] 통합 시나리오 응답 생성 (1명) 시작 
+[🌊 스트리밍] 첫 청크 수신 - 재시도 불가 지점 통과 (658ms)
+[🚀⚡ 통합 스트리밍] 첫 토큰 수신: 61ms (provider=openai)
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=32개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:52:19 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 402ms :: [{…
+[📡 BROADCAST CALLED] 타입: agent_streaming_chunk, uniqueKey: stream_236_641_1763275942513, 현재 클라이언트: 0개
+[❌ BROADCAST FAILED] eventId=1763275788353, type=agent_streaming_chunk, no active clients
+[🌊 스트리밍] 1개 증분 브로드캐스트 (buffer: 397자)
+[⚡ 점진적 파싱] 1/1번째 응답 완성 (4873ms): 이재명
+[🎉 첫 응답 완성!] 26654ms - 이재명 즉시 브로드캐스트
+[🔐 LOCK] Advisory lock 획득: 1184369594 (key=46980bba)
+=== 📊 DB 저장 직전 ===
+내용 길이: 351자
+줄바꿈 개수: 0
+표 포함: false
+=== 처음 300자 (이스케이프) ===
+"2025년 미국과 한국의 기준 금리 격차 해소 방안은 매우 중요한 문제입니다. 우선, 한국은행은 미국의 금리 인상의 움직임에 따라 신속하게 대응할 필요가 있습니다. 이는 국내 경제의 안정성을 위해 필수적입니다. 또한, 한국 정부는 경제 성장과 인플레이션 통제를 위해 골고루 균형 잡힌 정책을 추진해야 할 것입니다. 예를 들어, 2024년 하반기로 예상되는 국내 기준금리 인하 기대감을 활용하여 주택 구매 심리를 자극하고, 동시에 소득 밀집 지역의 소비 진작을 도와야 합니다. 마지막으로, 미국과의 금리 격차를 해소하기 위해서는 양국 간 "
+[✅ CREATE] 새 메시지 생성: lockId=1184369594, turnId=embed_17, ID=10986, content="2025년 미국과 한국의 기준 금리 격차 해소 방안은 매우 중요한 문제입니다. 우선, 한국..."
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=32개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+[📡 BROADCAST START] 메시지 브로드캐스트 시작 - ID: 10986, groupChatId: 236
+[📡 BROADCAST CALLED] 타입: group_chat_message, uniqueKey: group_msg_10986, 현재 클라이언트: 0개
+[❌ BROADCAST FAILED] eventId=1763275788354, type=group_chat_message, no active clients
+[📡 BROADCAST END] 메시지 브로드캐스트 완료 - ID: 10986
+6:52:23 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 465ms :: [{…
+[📡 BROADCAST CALLED] 타입: group_chat_message, uniqueKey: group_chat_message_236_10986, 현재 클라이언트: 0개
+[❌ BROADCAST FAILED] eventId=1763275788355, type=group_chat_message, no active clients
+[⚡ 즉시 브로드캐스트] 이재명 (27230ms, ID=10986): 2025년 미국과 한국의 기준 금리 격차 해소 방안은 매우 중요한 문제입니다. 우선, 한국...
+[💾 저장 완료] 이재명 - 메시지 ID: 10986
+[🚀⚡ 통합 스트리밍] 완료: 5450ms, 425자 수신, 1/1개 점진적 파싱
+[✅ 점진적 파싱 완료] 1개 에이전트 모두 처리됨
+[✅ 초기 완전성] 모든 1개 에이전트가 처음부터 응답함
+[🚀⚡ 통합 성공] 27231ms, 최종 1개 응답 생성
+[🎯 직접 멘션 성공] 1개 시나리오 기반 응답 생성됨
+[🤖 임베드 챗봇] 1개 응답 생성됨
+[⚠️ IDEMPOTENCY] userTurnId가 없습니다 - 약한 중복 방지 사용
+[🔐 LOCK] Advisory lock 획득: 1184369594 (key=46980bba)
+[🔒 IDEMPOTENCY] 중복 메시지 감지 - 기존 반환: lockId=1184369594, turnId=undefined, ID=10986, content="2025년 미국과 한국의 기준 금리 격차 해소 방안은 매우 중요한 문제입니다. 우선, 한국..."
+[📡 BROADCAST START] 메시지 브로드캐스트 시작 - ID: 10986, groupChatId: 236
+[📡 BROADCAST CALLED] 타입: group_chat_message, uniqueKey: group_msg_10986, 현재 클라이언트: 0개
+[❌ BROADCAST FAILED] eventId=1763275788356, type=group_chat_message, no active clients
+[📡 BROADCAST END] 메시지 브로드캐스트 완료 - ID: 10986
+[🤖 임베드 챗봇] 이재명 응답 저장 완료
+[🚀 MESSAGE BROADCAST] 그룹채팅 236 - 메시지 10986 실시간 전송
+[📡 BROADCAST CALLED] 타입: group_chat_message, uniqueKey: group_chat_message_236_10986, 현재 클라이언트: 0개
+[❌ BROADCAST FAILED] eventId=1763275788357, type=group_chat_message, no active clients
+[🔔 임베드 챗봇] 이재명 응답 브로드캐스트 완료
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=33개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:52:26 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 200 in 466ms :: [{…
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=33개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:52:30 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 470ms :: [{…
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=33개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:52:33 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 465ms :: [{…
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=33개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:52:37 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 474ms :: [{…
+📊 [DB] 메시지 조회 완료: groupChatId=236, 반환=33개 (limit=undefined, offset=undefined) [정렬: createdAt→replyOrder→id ASC]
+6:52:40 AM [express] GET /api/embed/dc2ae7c6-b40e-4dcb-ae99-545b452a7a16/messages 304 in 411ms :: [{…
+📊 [DB] 메시지 조회 완료: groupChatId=2
