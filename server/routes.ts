@@ -10495,10 +10495,30 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       
       // CallNAsk 활성화 & embedCode 유효성 필터링
       // CallNAsk는 독립적인 기능이므로 embedEnabled 조건 불필요
-      const callnaskRooms = allGroupChats.filter((chat: any) => 
-        chat.callnaskEnabled === true && 
-        chat.embedCode != null && chat.embedCode.trim() !== ''
-      );
+      const callnaskRooms = allGroupChats.filter((chat: any) => {
+        if (!chat.callnaskEnabled || !chat.embedCode || chat.embedCode.trim() === '') {
+          return false;
+        }
+        
+        // 복사된 세션 판별 (2단계):
+        // 1. description에 [CLONED-SESSION] 마커 (새 clone)
+        // 2. title에 " - 20" 포함 (레거시 clone, fallback)
+        const hasCloneMarker = chat.description && chat.description.startsWith('[CLONED-SESSION]');
+        const hasDateInTitle = chat.title && chat.title.includes(' - 20'); // 2020~2099년 날짜 포함
+        const isClonedSession = hasCloneMarker || hasDateInTitle;
+        
+        // 원본 템플릿은 항상 표시
+        if (!isClonedSession) {
+          return true;
+        }
+        
+        // 복사된 채팅방: 24시간 이내 생성된 것만 표시
+        const createdAt = new Date(chat.createdAt);
+        const now = new Date();
+        const hoursSinceCreation = (now.getTime() - createdAt.getTime()) / (1000 * 60 * 60);
+        
+        return hoursSinceCreation < 24;
+      });
       
       // 필요한 정보만 반환
       const rooms = callnaskRooms.map((chat: any) => ({
@@ -10514,6 +10534,64 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     } catch (error: any) {
       console.error('[❌ CALLNASK ROOMS] 조회 실패:', error);
       res.status(500).json({ message: 'CallNAsk 채팅방 목록 조회 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // 🔄 POST /api/callnask/rooms/:roomId/clone - CallNAsk 템플릿 채팅방 복사 (각 사용자마다 독립된 채팅방 생성)
+  app.post('/api/callnask/rooms/:roomId/clone', async (req, res) => {
+    try {
+      const roomId = parseInt(req.params.roomId);
+      const userId = req.user?.id || 'guest';
+      
+      console.log('[🔄 CLONE] 채팅방 복사 요청:', { roomId, userId });
+      
+      // 1. 원본 채팅방 조회
+      const originalRoom = await storage.getGroupChat(roomId);
+      if (!originalRoom) {
+        return res.status(404).json({ message: '채팅방을 찾을 수 없습니다.' });
+      }
+      
+      // 2. CallNAsk 모드 확인
+      if (!originalRoom.callnaskEnabled) {
+        return res.status(403).json({ message: 'CallNAsk 템플릿 채팅방이 아닙니다.' });
+      }
+      
+      // 3. 새로운 embedCode 생성
+      const newEmbedCode = crypto.randomUUID();
+      
+      // 4. 새 채팅방 생성 (원본 설정 복사)
+      const clonedDescription = `[CLONED-SESSION] ${originalRoom.description || ''}`;
+      const newRoom = await storage.createGroupChat({
+        title: `${originalRoom.title || 'CallNAsk'} - ${new Date().toLocaleString('ko-KR')}`,
+        description: clonedDescription,
+        createdBy: userId,
+        callnaskEnabled: true,
+        embedEnabled: true, // 링크로 접속 가능
+        embedCode: newEmbedCode,
+        allowedDomains: originalRoom.allowedDomains,
+        callnaskConfig: originalRoom.callnaskConfig,
+        selectedLlmProvider: originalRoom.selectedLlmProvider,
+        assistantId: originalRoom.assistantId,
+        threadId: originalRoom.threadId,
+        relationshipMatrix: originalRoom.relationshipMatrix,
+      });
+      
+      console.log('[✅ CLONE] 새 채팅방 생성 완료:', { 
+        originalId: roomId, 
+        newId: newRoom.id, 
+        embedCode: newEmbedCode 
+      });
+      
+      res.json({
+        id: newRoom.id,
+        title: newRoom.title,
+        embedCode: newEmbedCode,
+        callnaskConfig: newRoom.callnaskConfig || { maxAgents: 5 },
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ CLONE] 채팅방 복사 실패:', error);
+      res.status(500).json({ message: '채팅방 복사 중 오류가 발생했습니다.' });
     }
   });
   

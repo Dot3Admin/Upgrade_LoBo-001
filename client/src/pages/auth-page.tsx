@@ -61,9 +61,31 @@ interface CallNAskRoom {
 
 function CallNAskRoomsDropdown() {
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
   
   const { data: rooms, isLoading, error } = useQuery<CallNAskRoom[]>({
     queryKey: ['/api/callnask/rooms'],
+  });
+
+  const cloneMutation = useMutation({
+    mutationFn: async (roomId: number) => {
+      const response = await apiRequest(`/api/callnask/rooms/${roomId}/clone`, {
+        method: 'POST',
+      });
+      return response as CallNAskRoom;
+    },
+    onSuccess: (newRoom) => {
+      console.log('[✅ CLONE] 새 채팅방 생성 완료:', newRoom);
+      setLocation(`/callnask/${newRoom.embedCode}`);
+    },
+    onError: (error: any) => {
+      console.error('[❌ CLONE] 채팅방 복사 실패:', error);
+      toast({
+        title: '오류',
+        description: '채팅방을 생성하는 중 오류가 발생했습니다.',
+        variant: 'destructive',
+      });
+    },
   });
 
   console.log('[CALLNASK DROPDOWN]', { rooms, isLoading, error });
@@ -81,6 +103,7 @@ function CallNAskRoomsDropdown() {
           size="sm"
           className="border-gray-200 hover:bg-gray-50"
           data-testid="button-callnask-rooms"
+          disabled={cloneMutation.isPending}
         >
           <MessageCircle className="w-4 h-4 mr-2" />
           <span className="text-sm">AI 채팅방</span>
@@ -90,9 +113,10 @@ function CallNAskRoomsDropdown() {
         {rooms.map((room) => (
           <DropdownMenuItem
             key={room.embedCode}
-            onClick={() => setLocation(`/callnask/${room.embedCode}`)}
+            onClick={() => cloneMutation.mutate(room.id)}
             className="cursor-pointer"
             data-testid={`menu-item-room-${room.embedCode}`}
+            disabled={cloneMutation.isPending}
           >
             <MessageCircle className="w-4 h-4 mr-2" />
             <span>{room.title}</span>
