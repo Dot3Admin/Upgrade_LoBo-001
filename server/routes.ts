@@ -10584,6 +10584,36 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         embedCode: newEmbedCode 
       });
       
+      // 6. 원본 채팅방의 캐릭터 복사
+      const originalAgents = await storage.getGroupChatAgents(roomId);
+      console.log('[📋 CLONE] 원본 캐릭터 조회:', originalAgents.length, '개');
+      
+      for (const agentRel of originalAgents) {
+        // 중복 체크
+        const existing = await db
+          .select()
+          .from(groupChatAgents)
+          .where(
+            and(
+              eq(groupChatAgents.groupChatId, newRoom.id),
+              eq(groupChatAgents.agentId, agentRel.agentId)
+            )
+          )
+          .limit(1);
+          
+        if (existing.length === 0) {
+          await storage.addGroupChatAgent({
+            groupChatId: newRoom.id,
+            agentId: agentRel.agentId,
+          });
+          console.log('[➕ CLONE] 캐릭터 복사:', agentRel.agentId);
+        } else {
+          console.log('[⏭️ CLONE] 캐릭터 이미 존재:', agentRel.agentId);
+        }
+      }
+      
+      console.log('[✅ CLONE] 캐릭터 복사 완료:', originalAgents.length, '개');
+      
       res.json({
         id: newRoom.id,
         title: newRoom.title,
