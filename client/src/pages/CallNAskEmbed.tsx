@@ -53,6 +53,7 @@ export default function CallNAskEmbed() {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [showCandidateSelection, setShowCandidateSelection] = useState(false);
   const [currentPage, setCurrentPage] = useState(0);
+  const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
   const isRefreshing = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -358,6 +359,8 @@ export default function CallNAskEmbed() {
     },
     onSuccess: () => {
       setMessageInput("");
+      console.log('[SPINNER] Setting isWaitingForResponse = true');
+      setIsWaitingForResponse(true);
       queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
     },
     onError: (error: any) => {
@@ -401,6 +404,20 @@ export default function CallNAskEmbed() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  // 봇 응답이 도착하면 스피너 숨김
+  useEffect(() => {
+    console.log('[SPINNER] useEffect - messages.length:', messages.length, 'isWaitingForResponse:', isWaitingForResponse);
+    if (messages.length > 0 && isWaitingForResponse) {
+      const lastMessage = messages[messages.length - 1];
+      console.log('[SPINNER] lastMessage:', lastMessage, 'hasAgentId:', !!lastMessage.agentId);
+      // 마지막 메시지가 봇 메시지(agentId가 있음)라면 스피너 숨김
+      if (lastMessage.agentId) {
+        console.log('[SPINNER] Setting isWaitingForResponse = false (bot message received)');
+        setIsWaitingForResponse(false);
+      }
+    }
+  }, [messages, isWaitingForResponse]);
 
   const formatMessageTime = (dateString: string) => {
     const messageDate = new Date(dateString);
@@ -623,6 +640,25 @@ export default function CallNAskEmbed() {
                   </div>
                 );
               })}
+              
+              {/* 챗봇 응답 대기 중 스피너 */}
+              {isWaitingForResponse && (
+                <div className="flex justify-start mb-1">
+                  <div className="max-w-[70%] mr-auto">
+                    <div className="rounded-2xl px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-bl-sm">
+                      <div className="flex items-center gap-2">
+                        <div className="flex gap-1">
+                          <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                          <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                          <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                        </div>
+                        <span className="text-sm text-gray-500">답변을 준비하는 중...</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
               <div ref={messagesEndRef} />
             </div>
           </div>
