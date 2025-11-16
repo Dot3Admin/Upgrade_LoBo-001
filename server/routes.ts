@@ -11189,13 +11189,17 @@ CRITICAL:
         }
       }
       
+      // 템플릿 모드: 게스트 세션의 채팅방에 에이전트 추가
+      // 일반 모드: 원본 채팅방에 에이전트 추가
+      const targetGroupChatId = guestSession.groupChatId || groupChat.id;
+      
       // 그룹 챗에 에이전트 추가 (중복 체크)
       const existingGroupChatAgent = await db
         .select()
         .from(groupChatAgents)
         .where(
           and(
-            eq(groupChatAgents.groupChatId, groupChat.id),
+            eq(groupChatAgents.groupChatId, targetGroupChatId),
             eq(groupChatAgents.agentId, agentToUse.id)
           )
         )
@@ -11203,9 +11207,10 @@ CRITICAL:
       
       if (existingGroupChatAgent.length === 0) {
         await storage.addGroupChatAgent({
-          groupChatId: groupChat.id,
+          groupChatId: targetGroupChatId,
           agentId: agentToUse.id,
         });
+        console.log(`[➕ AGENT ADDED] 에이전트 ${agentToUse.id}를 채팅방 ${targetGroupChatId}에 추가`);
       }
       
       // 자동 선택 (중복 방지)
@@ -11472,13 +11477,17 @@ Output only valid JSON, no additional text.`;
         }
       }
       
+      // 템플릿 모드: 게스트 세션의 채팅방에 에이전트 추가
+      // 일반 모드: 원본 채팅방에 에이전트 추가
+      const targetGroupChatId = guestSession.groupChatId || groupChat.id;
+      
       // 그룹 챗에 에이전트 추가 (중복 체크)
       const existingGroupChatAgent = await db
         .select()
         .from(groupChatAgents)
         .where(
           and(
-            eq(groupChatAgents.groupChatId, groupChat.id),
+            eq(groupChatAgents.groupChatId, targetGroupChatId),
             eq(groupChatAgents.agentId, agentToUse.id)
           )
         )
@@ -11486,9 +11495,10 @@ Output only valid JSON, no additional text.`;
       
       if (existingGroupChatAgent.length === 0) {
         await storage.addGroupChatAgent({
-          groupChatId: groupChat.id,
+          groupChatId: targetGroupChatId,
           agentId: agentToUse.id,
         });
+        console.log(`[➕ AGENT ADDED] 에이전트 ${agentToUse.id}를 채팅방 ${targetGroupChatId}에 추가`);
       }
       
       // 자동 선택 (중복 방지)
