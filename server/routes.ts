@@ -10819,7 +10819,43 @@ Rules:
       
       if (existingAgent) {
         console.log(`[♻️ CHARACTER REUSE] 기존 캐릭터 재사용: ${existingAgent.name} (ID: ${existingAgent.id})`);
-        agentToUse = existingAgent;
+        
+        // knowledgeDomain이 없으면 Gemini로 생성해서 업데이트
+        if (!existingAgent.knowledgeDomain) {
+          console.log(`[🧠 DOMAIN UPDATE] knowledgeDomain 생성 중: ${existingAgent.name}`);
+          
+          try {
+            const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+            const model = genAI.getGenerativeModel({ 
+              model: 'gemini-2.0-flash-lite',
+              generationConfig: {
+                temperature: 0.7,
+                maxOutputTokens: 300,
+              }
+            });
+            
+            const isKorean = /[ㄱ-ㅎ|ㅏ-ㅣ|가-힣]/.test(characterName);
+            const domainPrompt = isKorean
+              ? `"${characterName}"이(가) 전문적으로 답변할 수 있는 지식 영역을 간단히 나열하세요 (예: "투자, 경제학, 주식시장"). 이 인물이 실제로 전문성을 가진 분야만 포함하세요. 텍스트만 출력하세요.`
+              : `List the knowledge domains that "${characterName}" can expertly discuss (e.g., "Investment, Economics, Stock Markets"). Only include areas where this person has real expertise. Output plain text only.`;
+            
+            const domainResult = await model.generateContent(domainPrompt);
+            const knowledgeDomain = domainResult.response.text().trim().substring(0, 500);
+            
+            await db
+              .update(agents)
+              .set({ knowledgeDomain })
+              .where(eq(agents.id, existingAgent.id));
+            
+            console.log(`[✅ DOMAIN UPDATE] ${knowledgeDomain}`);
+            agentToUse = { ...existingAgent, knowledgeDomain };
+          } catch (error) {
+            console.error(`[❌ DOMAIN UPDATE] 실패:`, error);
+            agentToUse = existingAgent;
+          }
+        } else {
+          agentToUse = existingAgent;
+        }
       } else {
         // Gemini API로 캐릭터 프로필 생성 (선택된 후보 정보 활용)
         const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
@@ -11048,7 +11084,43 @@ CRITICAL:
       
       if (existingAgent) {
         console.log(`[♻️ CHARACTER REUSE] 기존 캐릭터 재사용: ${existingAgent.name} (ID: ${existingAgent.id})`);
-        agentToUse = existingAgent;
+        
+        // knowledgeDomain이 없으면 Gemini로 생성해서 업데이트
+        if (!existingAgent.knowledgeDomain) {
+          console.log(`[🧠 DOMAIN UPDATE] knowledgeDomain 생성 중: ${existingAgent.name}`);
+          
+          try {
+            const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+            const model = genAI.getGenerativeModel({ 
+              model: 'gemini-2.0-flash-lite',
+              generationConfig: {
+                temperature: 0.7,
+                maxOutputTokens: 300,
+              }
+            });
+            
+            const isKorean = /[ㄱ-ㅎ|ㅏ-ㅣ|가-힣]/.test(characterName);
+            const domainPrompt = isKorean
+              ? `"${characterName}"이(가) 전문적으로 답변할 수 있는 지식 영역을 간단히 나열하세요 (예: "투자, 경제학, 주식시장"). 이 인물이 실제로 전문성을 가진 분야만 포함하세요. 텍스트만 출력하세요.`
+              : `List the knowledge domains that "${characterName}" can expertly discuss (e.g., "Investment, Economics, Stock Markets"). Only include areas where this person has real expertise. Output plain text only.`;
+            
+            const domainResult = await model.generateContent(domainPrompt);
+            const knowledgeDomain = domainResult.response.text().trim().substring(0, 500);
+            
+            await db
+              .update(agents)
+              .set({ knowledgeDomain })
+              .where(eq(agents.id, existingAgent.id));
+            
+            console.log(`[✅ DOMAIN UPDATE] ${knowledgeDomain}`);
+            agentToUse = { ...existingAgent, knowledgeDomain };
+          } catch (error) {
+            console.error(`[❌ DOMAIN UPDATE] 실패:`, error);
+            agentToUse = existingAgent;
+          }
+        } else {
+          agentToUse = existingAgent;
+        }
       } else {
         // Gemini API로 캐릭터 프로필 생성
         const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
