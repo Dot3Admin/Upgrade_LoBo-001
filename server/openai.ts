@@ -585,16 +585,64 @@ export async function checkKnowledgeBoundary(
   userQuestion: string,
   agentName: string,
   agentDescription: string,
-  contextInfo?: string
+  contextInfo?: string,
+  knowledgeDomain?: string | null
 ): Promise<KnowledgeBoundaryCheck> {
   try {
+    // 🧠 지식 영역 제약이 있으면 LLM으로 체크 (우선순위 높음)
+    if (knowledgeDomain && knowledgeDomain.trim()) {
+      console.log(`[🧠 지식 영역 체크] ${agentName}: "${knowledgeDomain}" vs "${userQuestion.slice(0, 50)}..."`);
+      
+      const domainCheckPrompt = `캐릭터 "${agentName}"의 전문 지식 영역: "${knowledgeDomain}"
+
+질문: "${userQuestion}"
+
+**판단 규칙:**
+- 질문이 전문 지식 영역과 **직접 관련**되면: mode="answer"
+- 질문이 전문 지식 영역과 **무관**하면: mode="refuse_out_of_domain"
+
+JSON 출력:
+{
+  "mode": "answer" | "refuse_out_of_domain",
+  "reason": "짧은 사유"
+}`;
+
+      const domainResponse = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: 'system', content: domainCheckPrompt },
+          { role: 'user', content: userQuestion }
+        ],
+        response_format: { type: "json_object" },
+        max_tokens: 80,
+        temperature: 0.2,
+      });
+
+      const domainResult = JSON.parse(domainResponse.choices[0].message.content || '{}');
+      
+      if (domainResult.mode === "refuse_out_of_domain") {
+        console.log(`[❌ 지식 영역 밖] ${agentName}: ${domainResult.reason}`);
+        return {
+          mode: "unknown",
+          coverage: 0.0,
+          consistency: 0.0,
+          certainty: 0.0,
+          world_guard: "out",
+          needs_clarification: false,
+          reason: domainResult.reason || "전문 영역 밖 질문"
+        };
+      }
+      
+      console.log(`[✅ 지식 영역 내] ${agentName}: ${domainResult.reason}`);
+    }
+    
     // 캐릭터별 시대적 컷오프 추출
     const characterEra = extractCharacterEra(agentName, agentDescription);
     console.log(`[🕰️ 시대 추출] ${agentName}: "${characterEra}" (desc: ${agentDescription})`);
     
-    // 🎬 현대 캐릭터는 지식 경계 우회 (2020년대 = 모든 현대 정보 허용)
+    // 🎬 현대 캐릭터는 시대 경계 우회 (2020년대 = 모든 현대 정보 허용)
     if (characterEra.includes('현대') || characterEra.includes('2020') || characterEra.includes('21세기')) {
-      console.log(`[✅ 현대 캐릭터] ${agentName}: 지식 경계 검사 우회 (모든 현대 정보 허용)`);
+      console.log(`[✅ 현대 캐릭터] ${agentName}: 시대 경계 검사 우회 (모든 현대 정보 허용)`);
       return {
         mode: "answer",
         coverage: 0.9,
@@ -2402,7 +2450,8 @@ export async function generateChatResponse(
   context: ContextType = 'general',
   userId?: string,
   agentId?: number,
-  groupChatId?: number
+  groupChatId?: number,
+  knowledgeDomain?: string | null
 ): Promise<ChatResponse> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
@@ -2440,7 +2489,8 @@ export async function generateChatResponse(
         userMessage,
         agentName,
         agentDescription,
-        `대화 맥락: ${conversationHistory.slice(-3).map(h => h.content).join(' ')}`
+        `대화 맥락: ${conversationHistory.slice(-3).map(h => h.content).join(' ')}`,
+        knowledgeDomain
       );
       
       console.log(`[🧠 지식 경계 결과] ${agentName}: mode=${boundaryCheck.mode}, certainty=${boundaryCheck.certainty}, world_guard=${boundaryCheck.world_guard}, reason="${boundaryCheck.reason}"`);

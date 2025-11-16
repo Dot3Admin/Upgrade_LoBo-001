@@ -1104,9 +1104,13 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         languageLevel,
         complexityMaxTokens, // 🎯 복잡도별 맞춤 토큰
         undefined, // userProfile
-        agentHumor, // 🎚️ 유머 설정 객체
-        5, // reactionIntensity (기본값)
-        'general' // context (기본값)
+        undefined, // agentHumor
+        agent.reactionIntensity || 5, // reactionIntensity
+        agent.context || 'general', // context
+        undefined, // userId
+        agent.id, // agentId
+        undefined, // groupChatId
+        (agent as any).knowledgeDomain || null // 🧠 지식 영역
       );
     }
 
@@ -5096,9 +5100,13 @@ ${characterBriefs}
         languageLevel, // 🎯 그룹 채팅 언어 레벨 적용
         undefined, // maxTokens
         undefined, // userProfile
-        agentHumor, // 🎚️ 유머 설정 객체
-        5, // reactionIntensity (기본값)
-        'general' // context (기본값)
+        agentHumor, // agentHumor
+        agent.reactionIntensity || 5, // reactionIntensity
+        agent.context || 'general', // context
+        undefined, // userId
+        agent.id, // agentId
+        undefined, // groupChatId
+        (agent as any).knowledgeDomain || null // 🧠 지식 영역
       );
 
       console.log(`[오케스트레이터] ${agent.name} RAG 기반 응답 생성 완료:`, {
