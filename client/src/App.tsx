@@ -117,9 +117,8 @@ function Router() {
     <Suspense fallback={<LoadingFallback />}>
       {isAuthenticated && isAdmin && <TokenGaugeBar limit={1000000} period={24} />}
       <Switch>
-        <Route path="/callnask/:embedCode" component={CallNAskPage} />
-        <Route path="/public/:embedCode" component={CallNAskEmbed} />
-        <Route path="/public/:embedCode/*" component={CallNAskEmbed} />
+        <Route path="/callnask/:embedCode" component={CallNAskEmbed} />
+        <Route path="/callnask/:embedCode/*" component={CallNAskEmbed} />
         <Route path="/embed/:embedCode/callnask" component={CallNAskEmbed} />
         <Route path="/embed/:embedCode" component={EmbedChat} />
         
