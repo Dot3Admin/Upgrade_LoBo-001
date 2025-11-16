@@ -197,18 +197,26 @@ export async function searchWithCache(
  * 스마트 캐싱이 적용된 검색 함수 (LLM 분류기 + 동적 TTL)
  * @param agentId 에이전트 ID
  * @param query 사용자 질문
+ * @param persona 캐릭터 페르소나 정보 (선택적)
  * @returns 분류 결과 (답변 + 메타데이터)
  */
 export async function searchWithSmartCache(
   agentId: number,
-  query: string
+  query: string,
+  persona?: {
+    agentName: string;
+    agentDescription: string;
+    speechStyle: string;
+    personality: string;
+    knowledgeDomain: string;
+  }
 ): Promise<ClassificationResult> {
   const cacheKey = generateCacheKey(query);
   const now = new Date();
   
   // ✅ 1단계: LLM 기본 지식 체크 (가장 빠르고 저렴)
   console.log(`[🧠 1단계] LLM 기본 지식 체크 시작...`);
-  const knowledgeCheck = await checkLLMKnowledge(query);
+  const knowledgeCheck = await checkLLMKnowledge(query, persona);
   
   if (knowledgeCheck.canAnswer && knowledgeCheck.confidence >= 70 && knowledgeCheck.answer) {
     console.log(`[✅ 1단계 완료] LLM 자체 지식으로 답변 (신뢰도: ${knowledgeCheck.confidence}%)`);
@@ -289,7 +297,7 @@ export async function searchWithSmartCache(
   console.log(`[📊 검색 결과] 총 ${searchResults.length}개 (상위 10개로 즉시 답변, 나머지 ${extendedResults.length}개 비동기 처리)`);
   
   // 5. LLM 분류 + 답변 생성
-  const result = await classifyAndAnswer(query, primaryContext);
+  const result = await classifyAndAnswer(query, primaryContext, persona);
   
   // 6. 주 캐시 저장
   try {

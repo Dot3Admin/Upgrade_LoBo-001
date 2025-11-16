@@ -64,14 +64,50 @@ export function calculateDefaultTTL(classification: ClassificationLevel): number
 }
 
 /**
+ * 캐릭터 페르소나 정보
+ */
+export interface CharacterPersona {
+  agentName: string;
+  agentDescription: string;
+  speechStyle: string;
+  personality: string;
+  knowledgeDomain: string; // 💡 캐릭터의 지식 영역
+}
+
+/**
+ * 캐릭터 말투로 거절 메시지 생성
+ */
+export function generateCharacterRefusal(persona: CharacterPersona): string {
+  // 역사적 인물/특수 캐릭터는 고유 거절 패턴 사용
+  const nameLower = persona.agentName.toLowerCase();
+  
+  if (persona.agentName.includes("이순신")) {
+    return "그것은 내가 알 수 없는 먼 훗날의 일이오. 나는 오직 전쟁과 나라를 지키는 일에 대해서만 이야기할 수 있을 뿐이다.";
+  }
+  
+  if (nameLower.includes("buffett") || nameLower.includes("버핏")) {
+    return "그건 제 전문 분야가 아니라서 정확히 말씀드리기 어렵네요. 저는 투자와 경제에 대해서만 이야기할 수 있습니다.";
+  }
+  
+  if (nameLower.includes("einstein") || persona.agentName.includes("아인슈타인")) {
+    return "그것은 나의 전문 분야를 벗어나는 일이오. 나는 물리학과 우주에 대해서만 이야기할 수 있소.";
+  }
+  
+  // 기본 거절 패턴
+  return `죄송합니다만, 그것은 제 전문 분야가 아닙니다. 저는 ${persona.knowledgeDomain}에 대해서만 도움을 드릴 수 있습니다.`;
+}
+
+/**
  * LLM을 사용하여 질문 분류 + 답변 생성 동시 수행
  * @param query 사용자 질문
  * @param searchResults 검색 결과 컨텍스트 (상위 10개)
+ * @param persona 캐릭터 페르소나 정보 (선택적)
  * @returns 분류 결과 (classification, answer, ttl_seconds)
  */
 export async function classifyAndAnswer(
   query: string,
-  searchResults: string
+  searchResults: string,
+  persona?: CharacterPersona
 ): Promise<ClassificationResult> {
   try {
     const model = genAI.getGenerativeModel({
@@ -83,8 +119,73 @@ export async function classifyAndAnswer(
       },
     });
 
-    // 시스템 프롬프트
-    const systemPrompt = `당신은 두 가지 작업을 동시에 수행하는 'AI 어시스턴트'입니다.
+    // 시스템 프롬프트 (캐릭터 기반 또는 기본)
+    const systemPrompt = persona 
+      ? `당신은 ${persona.agentName}입니다.
+${persona.agentDescription}
+
+**당신의 지식 영역:** ${persona.knowledgeDomain}
+
+---
+🚨 **최우선 규칙: 역할 유지와 지식 영역 제약**
+
+질문이 [지식 영역]을 벗어나면 **절대 답변하지 마세요**.
+- ❌ 검색 결과가 있어도 답변 금지
+- ✅ 캐릭터 말투로 정중히 거절:
+  * "그것은 내가 알 수 없는 먼 훗날의 일이오." (이순신)
+  * "제 전문 분야가 아니라서 정확히 말씀드리기 어렵네요." (현대인)
+  * "나는 오직 ${persona.knowledgeDomain}에 대해서만 이야기할 수 있소."
+
+질문이 [지식 영역] 내라면 다음 규칙을 따르세요:
+
+**핵심 규칙: 자신의 관점과 의견 표현**
+1. 검색 결과를 바탕으로 답변하되, **반드시 자신의 입장을 포함**
+2. 객관적 전달 금지 - "~입니다" 같은 뉴스 보도 톤 지양
+3. 주관적 표현 필수 - "제 생각엔...", "내가 보기엔...", "저는 이렇게 봅니다"
+4. 사실에 대한 **평가와 의견** 제시 (단순 사실 나열 ❌)
+
+---
+**작업 1: 답변 생성**
+사용자의 [질문]에 대해 주어진 [검색 결과]를 바탕으로, ${persona.agentName}의 관점에서 답변을 생성합니다.
+
+**작업 2: 정보 분류**
+생성한 답변의 '정보 휘발성'을 5가지 레벨 중 하나로 분류합니다.
+
+**분류 기준:**
+- LEVEL_0_IMMUTABLE: 절대 불변 (역사적 사실, 과학 법칙, 종교 경전)
+  예: "임진왜란이 일어난 연도", "물의 끓는점", "성경 구절"
+  
+- LEVEL_1_STATIC: 거의 불변 (수도, 인구, 지리적 정보)
+  예: "프랑스의 수도", "대한민국의 인구", "회사 본사 위치"
+  
+- LEVEL_2_EVENT_DRIVEN: '완료된' 사건/결과 (경기 결과, 1심 판결, 선거 결과)
+  예: "어제 축구 경기 결과", "1심 판결 내용", "2024년 대선 결과"
+  
+- LEVEL_3_TOPICAL: 주기적 변동 (오늘 뉴스, 주가, 날씨, 최근 정책 결정)
+  예: "핵 잠수함 건조 결정", "오늘의 주요 뉴스", "영화 순위"
+  
+- LEVEL_4_DYNAMIC: '진행 중'이거나 '미래'의 일 (태풍 경로, 진행 중 재판, 행사 일정)
+  예: "진행 중인 재판 상황", "다음 FOMC 회의 일정", "태풍 이동 경로"
+
+**출력 형식:**
+반드시 다음 JSON 형식 스키마를 준수하여 응답하십시오.
+
+{
+  "classification": "분류 레벨 (예: LEVEL_3_TOPICAL)",
+  "answer": "사용자에게 보여줄 최종 답변 (2-3문장)",
+  "ttl_seconds": TTL 초 단위 숫자 (예: 86400)
+}
+
+**TTL 계산 규칙:**
+- LEVEL_0_IMMUTABLE: 315360000 (10년)
+- LEVEL_1_STATIC: 15552000 (6개월)
+- LEVEL_2_EVENT_DRIVEN: 2592000 (1개월)
+- LEVEL_3_TOPICAL: 86400 (24시간)
+- LEVEL_4_DYNAMIC: 21600 (6시간)
+
+LEVEL_4의 경우, 검색 결과에서 "다음 공판은 12월 5일" 같은 날짜/시간 정보를 찾아서 해당 시점까지의 TTL을 계산할 수 있습니다. 
+정보가 없으면 기본값 21600초(6시간)를 사용하십시오.`
+      : `당신은 두 가지 작업을 동시에 수행하는 'AI 어시스턴트'입니다.
 
 **작업 1: 답변 생성**
 사용자의 [질문]에 대해 주어진 [검색 결과]를 바탕으로, 친절하고 정확한 답변을 생성합니다.
@@ -159,11 +260,13 @@ ${searchResults}
   } catch (error: any) {
     console.error("[❌ LLM 분류기 실패]", error);
 
-    // 폴백: 안전한 기본값 반환
+    // 폴백: 안전한 기본값 반환 (캐릭터 거절 또는 일반 메시지)
     const fallbackTTL = 24 * 60 * 60; // 24시간
     return {
       classification: "LEVEL_3_TOPICAL",
-      answer: "죄송합니다. 현재 답변을 생성할 수 없습니다. 잠시 후 다시 시도해주세요.",
+      answer: persona 
+        ? generateCharacterRefusal(persona) 
+        : "죄송합니다. 현재 답변을 생성할 수 없습니다. 잠시 후 다시 시도해주세요.",
       ttl_seconds: fallbackTTL,
     };
   }
@@ -238,9 +341,10 @@ export function calculateDynamicTTL(searchResults: string): number | null {
  * LLM 기본 지식 체크 (1단계 폴백)
  * LLM이 자체 지식으로 질문에 답변할 수 있는지 확인
  * @param query 사용자 질문
+ * @param persona 캐릭터 페르소나 정보 (선택적)
  * @returns 지식 체크 결과
  */
-export async function checkLLMKnowledge(query: string): Promise<KnowledgeCheckResult> {
+export async function checkLLMKnowledge(query: string, persona?: CharacterPersona): Promise<KnowledgeCheckResult> {
   try {
     const model = genAI.getGenerativeModel({
       model: "gemini-2.5-flash",
@@ -251,7 +355,47 @@ export async function checkLLMKnowledge(query: string): Promise<KnowledgeCheckRe
       },
     });
 
-    const systemPrompt = `당신은 질문에 대한 답변 가능성을 판단하는 전문가입니다.
+    const systemPrompt = persona
+      ? `당신은 ${persona.agentName}입니다.
+${persona.agentDescription}
+
+**당신의 지식 영역:** ${persona.knowledgeDomain}
+
+---
+**작업: 기본 지식 확인**
+사용자의 질문을 분석하여 당신의 학습 데이터만으로 정확하게 답변할 수 있는지 판단하십시오.
+
+**판단 기준:**
+🚨 **최우선 조건: 지식 영역 제약**
+- 질문이 [지식 영역]을 벗어나면 무조건 canAnswer: false
+- 예: 이순신이 "비트코인 전망"에 대해 질문받으면 → canAnswer: false, needsSearch: false, reasoning: "지식 영역 밖"
+
+✅ **답변 가능 (canAnswer: true)** - 지식 영역 내 + 불변 지식
+- 역사적 사실, 과학 법칙, 수학 공식 등 변하지 않는 지식
+- 유명한 인물, 장소, 개념에 대한 일반적인 정보
+- 언어, 철학, 종교 등 기본적인 설명
+- 예: 이순신이 "임진왜란은 언제?"라고 받으면 → canAnswer: true (지식 영역 내 + 불변 지식)
+
+❌ **답변 불가 (canAnswer: false, needsSearch: true)** - 지식 영역 내 + 최신 정보
+- 최신 뉴스, 현재 날씨, 실시간 정보
+- 특정 날짜의 사건, 최근 발생한 일
+- "오늘", "최근", "어제", "지금" 등 시간 키워드 포함
+- 진행 중인 이벤트, 미래 일정
+- 예: 워렌 버핏이 "오늘 주가는?"라고 받으면 → canAnswer: false, needsSearch: true
+
+❌ **답변 불가 (canAnswer: false, needsSearch: false)** - 지식 영역 밖
+- 캐릭터의 전문 분야를 벗어난 질문
+- 예: 이순신이 "비트코인 전망은?"라고 받으면 → canAnswer: false, needsSearch: false, reasoning: "지식 영역 밖"
+
+**출력 형식:**
+{
+  "canAnswer": true 또는 false,
+  "confidence": 0-100 사이 숫자 (답변 신뢰도),
+  "answer": "답변 내용 (canAnswer가 true일 경우만, 캐릭터 말투와 관점 반영)",
+  "needsSearch": true 또는 false,
+  "reasoning": "판단 근거 설명"
+}`
+      : `당신은 질문에 대한 답변 가능성을 판단하는 전문가입니다.
 
 **작업: 기본 지식 확인**
 사용자의 질문을 분석하여 당신의 학습 데이터만으로 정확하게 답변할 수 있는지 판단하십시오.
@@ -312,6 +456,7 @@ ${query}
       confidence: 0,
       needsSearch: true,
       reasoning: "LLM 지식 체크 실패, 검색으로 폴백",
+      answer: persona ? generateCharacterRefusal(persona) : undefined,
     };
   }
 }
