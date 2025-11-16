@@ -69,10 +69,8 @@ function CallNAskRoomsDropdown() {
 
   const cloneMutation = useMutation({
     mutationFn: async (roomId: number) => {
-      const response = await apiRequest(`/api/callnask/rooms/${roomId}/clone`, {
-        method: 'POST',
-      });
-      return response as CallNAskRoom;
+      const response = await apiRequest('POST', `/api/callnask/rooms/${roomId}/clone`);
+      return await response.json() as CallNAskRoom;
     },
     onSuccess: (newRoom) => {
       console.log('[✅ CLONE] 새 채팅방 생성 완료:', newRoom);
