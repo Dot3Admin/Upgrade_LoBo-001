@@ -27,7 +27,7 @@ Performance optimization priority: Fast startup and responsive UI.
     -   **RAG System with Semantic Search**: Embedding-based vector search using OpenAI `text-embedding-3-large` with PostgreSQL `pgvector` extension. Features hybrid search (keyword + semantic similarity), multilingual query support, and token optimization.
     -   **Token Optimization Engine**: Intelligent conversation history compression, dynamic context adjustment, and optimized system prompts to reduce API costs.
     -   **Hybrid Search and Dialog State Management**: A two-tier query strategy for accurate source retrieval for stylized agent responses and centralized management of dialog state for improved real-time source search.
-    -   **CallNAsk System**: Anonymous guest access system for public agent chats with Gemini-powered character auto-generation, disambiguation, and duplicate prevention. Features a 3-stage fallback system for answer retrieval (LLM knowledge, DB cache, Google Search with LLM classification and smart caching based on volatility).
+    -   **CallNAsk System**: Anonymous guest access system for public agent chats with Gemini-powered character auto-generation, disambiguation, and duplicate prevention. Features a 3-stage fallback system for answer retrieval (LLM knowledge, DB cache, Google Search with LLM classification and smart caching based on volatility). Template mode creates a new chat room per session with comprehensive guest tracking (IP, device, browser, OS, timezone) and analytics event logging (session_created, character_added, character_removed, character_deleted).
     -   **AI Character Recommendation**: Multi-language recommendations with diversity based on Era/Reality × Perspective/Stance × Role/Position, including "Ordinary Person Characters" across a 4-level maturity system.
     -   **Descriptive Persona Architecture**: Preserves character authenticity using a priority hierarchy, prohibited phrases, and tone audit logging.
     -   **Dynamic Dialogue Template v3**: Advanced conversational rhythm and emotional connectivity system for multi-character debates.
@@ -37,7 +37,7 @@ Performance optimization priority: Fast startup and responsive UI.
 -   **ORM**: Drizzle ORM.
 -   **Database**: PostgreSQL (Neon serverless).
 -   **Session Storage**: PostgreSQL-based.
--   **Schema**: Supports users, agents, conversations, messages, documents, card folders, and card layouts, including document embeddings for semantic search.
+-   **Schema**: Supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings for semantic search.
 
 ## External Dependencies
 -   **OpenAI API**: For GPT-4o language models, Vision API, and embedding generation (`text-embedding-3-large`).
@@ -52,3 +52,4 @@ Performance optimization priority: Fast startup and responsive UI.
 -   **Tesseract OCR**: For scanned document text extraction.
 -   **Poppler**: PDF to image conversion for OCR processing.
 -   **Sharp**: Image processing library for Vision API cost optimization.
+-   **ua-parser-js**: User-Agent parsing for device, browser, and OS detection in guest session tracking.
