@@ -60,6 +60,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
   const [activeTab, setActiveTab] = useState<"your-views" | "create-view">("your-views");
   const [createViewInput, setCreateViewInput] = useState("");
   const [quickCreateInput, setQuickCreateInput] = useState("");
+  const [showCandidatesDialog, setShowCandidatesDialog] = useState(false);
+  const [candidatesList, setCandidatesList] = useState<Candidate[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messageCountWhenSent = useRef<number>(0);
   const lastSubmitTimeStamp = useRef<number>(0);
@@ -171,12 +173,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
         if (!confirmCharacterMutation.isPending) {
           confirmCharacterMutation.mutate(data.candidates[0]);
         }
+      } else if (data.status === 'needsSelection' && data.candidates.length > 0) {
+        // needsSelection 상태일 때 후보 목록 표시
+        setCandidatesList(data.candidates);
+        setShowCandidatesDialog(true);
       } else {
-        // needsSelection 상태일 때 pendingQuestion 초기화
+        // 후보가 없는 경우
         pendingQuestionRef.current = null;
         toast({
-          title: "여러 인물 발견",
-          description: "더 구체적인 이름을 입력해 주세요.",
+          title: "인물을 찾을 수 없습니다",
+          description: "다른 이름을 시도해 주세요.",
         });
       }
     },
@@ -879,6 +885,59 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
               </div>
             </TabsContent>
           </Tabs>
+        </DialogContent>
+      </Dialog>
+
+      {/* 🆕 후보 선택 다이얼로그 */}
+      <Dialog open={showCandidatesDialog} onOpenChange={setShowCandidatesDialog}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>인물 선택</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 mt-4">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              {candidatesList.length}명의 인물을 찾았습니다. 원하는 인물을 선택하세요:
+            </p>
+            {candidatesList.map((candidate, idx) => (
+              <Card
+                key={idx}
+                className="cursor-pointer hover:border-blue-500 transition-all"
+                onClick={() => {
+                  setShowCandidatesDialog(false);
+                  confirmCharacterMutation.mutate(candidate);
+                }}
+                data-testid={`card-candidate-${idx}`}
+              >
+                <CardContent className="p-4">
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-lg text-gray-900 dark:text-white">
+                        {candidate.fullName}
+                      </h3>
+                      <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                        {candidate.primaryDescriptor}
+                      </p>
+                    </div>
+                    <Badge variant="secondary" className="ml-2">
+                      인지도 {candidate.notability}/10
+                    </Badge>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2 mt-4">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowCandidatesDialog(false);
+                pendingQuestionRef.current = null;
+              }}
+              data-testid="button-cancel-selection"
+            >
+              취소
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 
