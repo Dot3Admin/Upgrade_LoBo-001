@@ -32,7 +32,7 @@ import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
 import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users } from '@shared/schema';
 import { db } from './db';
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and, desc, sql } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { smartSplit, shouldSplit, type MessageSegment } from "./utils/textSplitter";
 import { processDocument, analyzeVisualContent } from "./documentProcessor";
@@ -10979,7 +10979,9 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       
       // 🎯 DB 확인: 이미 생성된 CallNAsk 캐릭터가 있는지 검색 (API 호출 절약)
       const trimmedName = characterName.trim();
-      const existingAgents = await db
+      
+      // 1차: 정확히 일치하는 이름 검색
+      let existingAgents = await db
         .select()
         .from(agents)
         .where(
@@ -10989,17 +10991,36 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
             eq(agents.isActive, true)
           )
         )
-        .limit(5);
+        .limit(10);
+      
+      // 2차: 정확히 일치하지 않으면 유사한 이름 검색 (ILIKE - 대소문자 무시)
+      if (existingAgents.length === 0) {
+        existingAgents = await db
+          .select()
+          .from(agents)
+          .where(
+            and(
+              eq(agents.category, 'CallNAsk'),
+              sql`LOWER(${agents.name}) LIKE LOWER(${'%' + trimmedName + '%'})`,
+              eq(agents.isActive, true)
+            )
+          )
+          .limit(10);
+        
+        if (existingAgents.length > 0) {
+          console.log(`[💾 DB 유사 검색] "${trimmedName}" → ${existingAgents.length}명 발견: ${existingAgents.map(a => a.name).join(', ')}`);
+        }
+      } else {
+        console.log(`[💾 DB 정확 일치] 기존 캐릭터 발견: ${trimmedName} (${existingAgents.length}명)`);
+      }
       
       if (existingAgents.length > 0) {
-        console.log(`[💾 DB HIT] 기존 캐릭터 발견: ${trimmedName} (${existingAgents.length}명)`);
-        
         // 기존 캐릭터를 후보 형식으로 변환
         const candidates = existingAgents.map(agent => ({
           fullName: agent.name,
           primaryDescriptor: agent.description || `${agent.name}에 대한 설명`,
           notability: 10,
-          confidence: 1.0,
+          confidence: agent.name.toLowerCase() === trimmedName.toLowerCase() ? 1.0 : 0.8,
           isUnique: existingAgents.length === 1,
         }));
         
