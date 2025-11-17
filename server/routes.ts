@@ -11086,6 +11086,16 @@ Rules:
       
     } catch (error: any) {
       console.error('[❌ DISAMBIGUATE] 실패:', error);
+      console.error('[🔍 ERROR DETAILS] status:', error.status, 'statusText:', error.statusText, 'message:', error.message);
+      
+      // 429 Rate Limit 에러 처리
+      // GoogleGenerativeAI SDK는 error.status에 HTTP 상태 코드를 직접 저장
+      if (error.status === 429 || error.statusText === 'Too Many Requests') {
+        return res.status(429).json({ 
+          message: 'API 할당량이 초과되었습니다. 잠시 후 다시 시도해주세요. (1-2분 후 재시도 권장)' 
+        });
+      }
+      
       res.status(500).json({ message: '인물 검색 중 오류가 발생했습니다.' });
     }
   });
