@@ -4,11 +4,12 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Send, ExternalLink } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { MessageReference, FollowUpQuestion, TrendingTopic } from "@shared/schema";
+import { getRandomQuestions, extractCharacterName, type SampleQuestion } from "@/data/sampleQuestions";
 
 interface Agent {
   id: number;
@@ -52,11 +53,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
   const [messageInput, setMessageInput] = useState("");
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null);
+  const [randomSampleQuestions, setRandomSampleQuestions] = useState<SampleQuestion[]>([]);
+  const [showManageModal, setShowManageModal] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messageCountWhenSent = useRef<number>(0);
   const lastSubmitTimeStamp = useRef<number>(0);
 
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
+  
+  // Initialize random sample questions on mount
+  useEffect(() => {
+    setRandomSampleQuestions(getRandomQuestions(5));
+  }, []);
 
   // Initialize selectedAgentId when agents change
   useEffect(() => {
@@ -364,18 +372,64 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       {/* 2. 중앙 영역 (Empty State / 대화 내용) */}
       <div className="flex-1 overflow-y-auto p-4">
         {!activeAgent ? (
-          /* Empty State */
-          <div className="flex flex-col items-center justify-center h-full text-center px-4">
-            <div className="max-w-md space-y-6">
-              <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
-                어떤 관점의 입장으로 들어볼까요?
-              </h2>
-              <p className="text-base text-gray-600 dark:text-gray-400">
-                아래 입력창에 관점을 추가하고 싶은 인물의 이름을 입력하세요.
-              </p>
-              <p className="text-sm text-gray-500 dark:text-gray-500">
-                예: "이재명", "트럼프", "아인슈타인"
-              </p>
+          /* Empty State - 새로운 디자인 */
+          <div className="flex flex-col items-center justify-center h-full px-4 py-8">
+            <div className="max-w-2xl w-full space-y-8">
+              {/* 상단: 제목 + 버튼 */}
+              <div className="text-center space-y-4">
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  어떤 관점의 입장으로 들어볼까요?
+                </p>
+                <Button
+                  onClick={() => setShowManageModal(true)}
+                  variant="outline"
+                  className="mx-auto"
+                  data-testid="button-manage-viewpoints"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Select / Create Viewpoint
+                </Button>
+              </div>
+
+              {/* 중앙: 메인 메시지 */}
+              <div className="text-center">
+                <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">
+                  당사자의 관점으로 세상의 숨겨진 이야기를 들어보세요
+                </h2>
+              </div>
+
+              {/* 질문 예시 카드 */}
+              {randomSampleQuestions.length > 0 && (
+                <div className="space-y-3">
+                  {randomSampleQuestions.map((sample) => (
+                    <button
+                      key={sample.id}
+                      onClick={() => handleSampleQuestionClick(sample)}
+                      className="w-full text-left p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors shadow-sm hover:shadow-md"
+                      data-testid={`sample-question-${sample.id}`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <MessageCircle className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-gray-900 dark:text-white">
+                            {sample.character}에게:
+                          </p>
+                          <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
+                            {sample.question}
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* 하단: 안내 문구 */}
+              <div className="text-center">
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  또는 아래 입력창에 직접 인물 이름을 입력하세요 (예: "아인슈타인")
+                </p>
+              </div>
             </div>
           </div>
         ) : messages.length === 0 ? (
