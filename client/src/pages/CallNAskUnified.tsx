@@ -4,11 +4,12 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Search, Send, X, ExternalLink } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Search, Send, Plus, ExternalLink, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import type { MessageReference, FollowUpQuestion } from "@shared/schema";
+import type { MessageReference, FollowUpQuestion, TrendingTopic } from "@shared/schema";
 
 interface Agent {
   id: number;
@@ -42,19 +43,22 @@ interface Candidate {
 interface CallNAskUnifiedProps {
   embedCode: string;
   guestToken: string | null;
-  selectedAgents: Agent[];
-  onAgentAdded?: () => void;
+  agents: Agent[];
+  onAgentsUpdate?: () => void;
 }
 
-export default function CallNAskUnified({ embedCode, guestToken, selectedAgents, onAgentAdded }: CallNAskUnifiedProps) {
+export default function CallNAskUnified({ embedCode, guestToken, agents, onAgentsUpdate }: CallNAskUnifiedProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [messageInput, setMessageInput] = useState("");
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
+  const [showAddModal, setShowAddModal] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messageCountWhenSent = useRef<number>(0);
   const lastSubmitTimeStamp = useRef<number>(0);
+
+  const activeAgent = agents[0];
 
   const { data: messages = [] } = useQuery<Message[]>({
     queryKey: [`/api/embed/${embedCode}/messages`],
@@ -105,6 +109,24 @@ export default function CallNAskUnified({ embedCode, guestToken, selectedAgents,
       return messagesWithExtras;
     },
     retry: false,
+  });
+
+  const { data: trendingTopics = [] } = useQuery<TrendingTopic[]>({
+    queryKey: [`/api/embed/${embedCode}/trending`],
+    enabled: !!guestToken,
+    queryFn: async () => {
+      const response = await fetch(
+        `/api/embed/${embedCode}/trending`,
+        {
+          headers: {
+            'Authorization': `Bearer ${guestToken}`,
+            'Origin': window.location.origin
+          }
+        }
+      );
+      if (!response.ok) throw new Error('Failed to fetch trending topics');
+      return response.json();
+    },
   });
 
   const disambiguateMutation = useMutation({
@@ -164,10 +186,11 @@ export default function CallNAskUnified({ embedCode, guestToken, selectedAgents,
     },
     onSuccess: async () => {
       setSearchQuery("");
-      if (onAgentAdded) {
-        await queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
-        await queryClient.refetchQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
-        onAgentAdded();
+      setShowAddModal(false);
+      await queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
+      await queryClient.refetchQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
+      if (onAgentsUpdate) {
+        onAgentsUpdate();
       }
     },
     onError: (error: any) => {
@@ -245,6 +268,10 @@ export default function CallNAskUnified({ embedCode, guestToken, selectedAgents,
     }, 100);
   };
 
+  const handleQuestionExampleClick = (example: TrendingTopic) => {
+    setMessageInput(example.title);
+  };
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
@@ -266,215 +293,254 @@ export default function CallNAskUnified({ embedCode, guestToken, selectedAgents,
     });
   };
 
+  const randomExamples = trendingTopics
+    .sort(() => Math.random() - 0.5)
+    .slice(0, 5);
+
   return (
     <div className="h-screen flex flex-col bg-white dark:bg-gray-900">
-      {/* Header with Search */}
+      {/* 1. 상단 영역 (서비스 정체성 및 관점 관리) */}
       <div className="flex-shrink-0 border-b border-gray-200 dark:border-gray-700 bg-gradient-to-b from-gray-50 to-white dark:from-gray-800 dark:to-gray-900">
-        <div className="px-4 py-4 space-y-4">
-          {/* Title */}
+        <div className="px-4 py-4 space-y-3">
+          {/* 제목/로고 */}
           <div className="text-center">
             <h1 
-              className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white"
-              data-testid="text-title"
+              className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2"
+              data-testid="text-logo"
             >
-              관점을 불러 답을 구합니다.
+              CallNAsk
             </h1>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-              누구의 관점으로도 질문할 수 있습니다
+            {/* 슬로건 */}
+            <p className="text-sm md:text-base text-gray-600 dark:text-gray-400">
+              매체의 필터를 거치지 않은, 당사자의 관점으로 세상을 이해하세요.
             </p>
           </div>
 
-          {/* Search Bar */}
-          <div className="max-w-3xl mx-auto relative">
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && searchQuery.trim()) {
-                  handleSearch(searchQuery);
-                }
-              }}
-              placeholder='캐릭터 이름을 입력하세요 (예: "이재명", "트럼프")'
-              className="h-12 pr-12 pl-4 text-base rounded-xl border-2 border-gray-200 dark:border-gray-700 focus:border-blue-500 dark:focus:border-blue-400"
-              data-testid="input-search"
-              aria-label="캐릭터 검색"
-            />
+          {/* 현재 관점 + 관점 관리 버튼 */}
+          <div className="flex items-center justify-between max-w-3xl mx-auto">
+            {activeAgent ? (
+              <div className="flex items-center gap-2">
+                <div
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-lg"
+                  style={{ backgroundColor: activeAgent.backgroundColor }}
+                >
+                  <span>{activeAgent.icon || '🤖'}</span>
+                </div>
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  현재 관점: {activeAgent.name}
+                </span>
+              </div>
+            ) : (
+              <span className="text-sm text-gray-500 dark:text-gray-400">
+                🔍 관점 없음
+              </span>
+            )}
+            
             <Button
-              size="icon"
-              className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-blue-600 hover:bg-blue-700"
-              onClick={() => handleSearch(searchQuery)}
-              disabled={!searchQuery.trim()}
-              data-testid="button-search"
-              aria-label="검색"
+              size="sm"
+              onClick={() => setShowAddModal(true)}
+              className="gap-2"
+              data-testid="button-add-perspective"
             >
-              <Search className="h-4 w-4" />
+              <Plus className="h-4 w-4" />
+              관점 추가/선택
             </Button>
           </div>
-
-          {/* Selected Agents */}
-          {selectedAgents.length > 0 && (
-            <div className="max-w-3xl mx-auto">
-              <div className="flex flex-wrap gap-2">
-                {selectedAgents.map((agent) => (
-                  <Badge
-                    key={agent.id}
-                    variant="secondary"
-                    className="px-3 py-1.5 text-sm flex items-center gap-2"
-                    data-testid={`agent-badge-${agent.id}`}
-                  >
-                    <span>{agent.icon || '🤖'}</span>
-                    <span>{agent.name}</span>
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
-      {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {selectedAgents.length === 0 ? (
-          <div className="text-center py-12">
-            <p className="text-gray-500 dark:text-gray-400">
-              먼저 캐릭터를 추가해주세요
-            </p>
-          </div>
-        ) : messages.length === 0 ? (
-          <div className="text-center py-12">
-            <p className="text-gray-500 dark:text-gray-400">
-              {selectedAgents[0]?.name}에게 질문해보세요
-            </p>
-          </div>
-        ) : (
-          messages.map((message) => {
-            const isUser = !message.agentId;
-            const agent = message.agent;
-            
-            return (
-              <div
-                key={message.id}
-                className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
-                data-testid={`message-${message.id}`}
+      {/* 2. 중앙 영역 (Empty State / 대화 내용) */}
+      <div className="flex-1 overflow-y-auto p-4">
+        {!activeAgent ? (
+          /* Empty State */
+          <div className="flex flex-col items-center justify-center h-full text-center px-4">
+            <div className="max-w-md space-y-6">
+              <h2 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
+                어떤 관점의 입장으로 들어볼까요?
+              </h2>
+              <p className="text-base text-gray-600 dark:text-gray-400">
+                관점을 선택하거나 추가하여, 그들의 시각으로 현안을 질문해 보세요.
+              </p>
+              <Button
+                size="lg"
+                onClick={() => setShowAddModal(true)}
+                className="gap-2 mt-4"
+                data-testid="button-add-new-perspective"
               >
-                <div className={`max-w-[80%] ${isUser ? 'order-2' : 'order-1'}`}>
-                  {!isUser && agent && (
-                    <div className="flex items-center gap-2 mb-2">
-                      <div
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-sm"
-                        style={{ backgroundColor: agent.backgroundColor }}
-                      >
-                        {agent.icon?.startsWith('/uploads/') ? (
-                          <img src={agent.icon} alt={agent.name} className="w-full h-full object-cover rounded-full" />
-                        ) : (
-                          <span>{agent.icon || '🤖'}</span>
-                        )}
-                      </div>
-                      <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                        {agent.name}
-                      </span>
-                      <span className="text-xs text-gray-500">
-                        {formatMessageTime(message.createdAt)}
-                      </span>
-                    </div>
-                  )}
-                  
-                  <div
-                    className={`rounded-2xl px-4 py-3 ${
-                      isUser
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white'
-                    }`}
-                  >
-                    <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                        {message.content}
-                      </ReactMarkdown>
-                    </div>
-                  </div>
-
-                  {!isUser && message.references && message.references.length > 0 && (
-                    <div className="mt-2 space-y-1">
-                      {message.references.map((ref, idx) => (
-                        <a
-                          key={ref.id}
-                          href={ref.url || '#'}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-2 text-xs text-blue-600 dark:text-blue-400 hover:underline"
-                          data-testid={`reference-${ref.id}`}
-                        >
-                          <ExternalLink className="h-3 w-3" />
-                          <span>{idx + 1}. {ref.title}</span>
-                        </a>
-                      ))}
-                    </div>
-                  )}
-
-                  {!isUser && message.followUpQuestions && message.followUpQuestions.length > 0 && (
-                    <div className="mt-3 space-y-2">
-                      <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                        이 관점에서 더 알아보기:
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {message.followUpQuestions.map((followUp) => (
-                          <Button
-                            key={followUp.id}
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleFollowUpClick(followUp.question)}
-                            className="text-xs h-auto py-2 px-3 min-h-[44px]"
-                            data-testid={`followup-${followUp.id}`}
-                          >
-                            {followUp.question}
-                          </Button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {isUser && (
-                    <div className="text-xs text-gray-500 mt-1 text-right">
-                      {formatMessageTime(message.createdAt)}
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })
-        )}
-
-        {isWaitingForResponse && (
-          <div className="flex justify-start">
-            <div className="bg-gray-100 dark:bg-gray-800 rounded-2xl px-4 py-3">
-              <div className="flex gap-1">
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
-              </div>
+                <Plus className="h-5 w-5" />
+                새로운 관점 추가
+              </Button>
             </div>
           </div>
-        )}
+        ) : messages.length === 0 ? (
+          /* 관점 선택 후 대화 전 */
+          <div className="flex flex-col items-center justify-center h-full text-center px-4">
+            <div className="max-w-md space-y-4">
+              <div
+                className="w-16 h-16 rounded-full flex items-center justify-center text-4xl mx-auto"
+                style={{ backgroundColor: activeAgent.backgroundColor }}
+              >
+                <span>{activeAgent.icon || '🤖'}</span>
+              </div>
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+                {activeAgent.name}
+              </h2>
+              {activeAgent.description && (
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  {activeAgent.description}
+                </p>
+              )}
+              <p className="text-base text-gray-700 dark:text-gray-300 mt-4">
+                이 관점에게 무엇이든 질문해보세요
+              </p>
+            </div>
+          </div>
+        ) : (
+          /* 대화 기록 */
+          <div className="space-y-4 max-w-3xl mx-auto">
+            {messages.map((message) => {
+              const isUser = !message.agentId;
+              const agent = message.agent;
+              
+              return (
+                <div
+                  key={message.id}
+                  className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
+                  data-testid={`message-${message.id}`}
+                >
+                  <div className={`max-w-[80%] ${isUser ? 'order-2' : 'order-1'}`}>
+                    {!isUser && agent && (
+                      <div className="flex items-center gap-2 mb-2">
+                        <div
+                          className="w-8 h-8 rounded-full flex items-center justify-center text-sm"
+                          style={{ backgroundColor: agent.backgroundColor }}
+                        >
+                          <span>{agent.icon || '🤖'}</span>
+                        </div>
+                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                          {agent.name}
+                        </span>
+                        <span className="text-xs text-gray-500">
+                          {formatMessageTime(message.createdAt)}
+                        </span>
+                      </div>
+                    )}
+                    
+                    <div
+                      className={`rounded-2xl px-4 py-3 ${
+                        isUser
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white'
+                      }`}
+                    >
+                      <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {message.content}
+                        </ReactMarkdown>
+                      </div>
+                    </div>
 
-        <div ref={messagesEndRef} />
+                    {!isUser && message.references && message.references.length > 0 && (
+                      <div className="mt-2 space-y-1">
+                        {message.references.map((ref, idx) => (
+                          <a
+                            key={ref.id}
+                            href={ref.url || '#'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-2 text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                            data-testid={`reference-${ref.id}`}
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            <span>{idx + 1}. {ref.title}</span>
+                          </a>
+                        ))}
+                      </div>
+                    )}
+
+                    {!isUser && message.followUpQuestions && message.followUpQuestions.length > 0 && (
+                      <div className="mt-3 space-y-2">
+                        <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
+                          이 관점에서 더 알아보기:
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {message.followUpQuestions.map((followUp) => (
+                            <Button
+                              key={followUp.id}
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleFollowUpClick(followUp.question)}
+                              className="text-xs h-auto py-2 px-3 min-h-[44px]"
+                              data-testid={`followup-${followUp.id}`}
+                            >
+                              {followUp.question}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {isUser && (
+                      <div className="text-xs text-gray-500 mt-1 text-right">
+                        {formatMessageTime(message.createdAt)}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            {isWaitingForResponse && (
+              <div className="flex justify-start">
+                <div className="bg-gray-100 dark:bg-gray-800 rounded-2xl px-4 py-3">
+                  <div className="flex gap-1">
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div ref={messagesEndRef} />
+          </div>
+        )}
       </div>
 
-      {/* Message Input */}
-      {selectedAgents.length > 0 && (
-        <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
-          <form onSubmit={handleSubmit} className="flex gap-2 max-w-3xl mx-auto">
+      {/* 3. 하단 영역 (질문 입력 및 흥미 유발) */}
+      <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
+        <div className="max-w-3xl mx-auto space-y-3">
+          {/* 흥미로운 질문 예시 */}
+          {randomExamples.length > 0 && (
+            <div className="flex flex-wrap gap-2 justify-center">
+              {randomExamples.map((example) => (
+                <button
+                  key={example.id}
+                  onClick={() => handleQuestionExampleClick(example)}
+                  className="px-3 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                  data-testid={`question-example-${example.id}`}
+                >
+                  {example.iconEmoji && <span className="mr-1">{example.iconEmoji}</span>}
+                  {example.title}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* 질문 입력창 */}
+          <form onSubmit={handleSubmit} className="flex gap-2">
             <Input
               value={messageInput}
               onChange={(e) => setMessageInput(e.target.value)}
-              placeholder="메시지를 입력하세요..."
+              placeholder={activeAgent ? "관점에게 질문을 입력하세요..." : "먼저 관점을 선택해주세요"}
               className="flex-1"
-              disabled={sendMessageMutation.isPending || isWaitingForResponse}
+              disabled={!activeAgent || sendMessageMutation.isPending || isWaitingForResponse}
               data-testid="input-message"
-              aria-label="메시지 입력"
+              aria-label="질문 입력"
             />
             <Button
               type="submit"
-              disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
+              disabled={!activeAgent || !messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
               className="min-h-[44px] min-w-[44px]"
               data-testid="button-send"
               aria-label="전송"
@@ -483,7 +549,59 @@ export default function CallNAskUnified({ embedCode, guestToken, selectedAgents,
             </Button>
           </form>
         </div>
-      )}
+      </div>
+
+      {/* 4. 고지 및 신뢰 확보 문구 (Footer) */}
+      <div className="flex-shrink-0 bg-gray-50 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 px-4 py-3">
+        <p className="text-xs text-center text-gray-600 dark:text-gray-400 max-w-4xl mx-auto">
+          CallNAsk는 방대한 데이터를 기반으로 당사자의 관점과 입장을 최적으로 재현하기 위해 노력했습니다. 
+          다만, 이 관점은 AI에 의해 생성되었으며, 실제 당사자의 현재 의견이나 공식적인 입장을 100% 대변하지 않을 수 있습니다. 
+          이 관점을 다양한 입장을 이해하는 도구로 활용해 주십시오.
+        </p>
+      </div>
+
+      {/* 관점 추가/선택 모달 */}
+      <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>새로운 관점 추가</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              추가하고 싶은 인물의 이름을 입력하세요. AI가 자동으로 관점을 생성합니다.
+            </p>
+            <div className="flex gap-2">
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && searchQuery.trim()) {
+                    handleSearch(searchQuery);
+                  }
+                }}
+                placeholder='예: "이재명", "트럼프", "아인슈타인"'
+                className="flex-1"
+                data-testid="input-character-search"
+                aria-label="캐릭터 검색"
+                disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending}
+              />
+              <Button
+                onClick={() => handleSearch(searchQuery)}
+                disabled={!searchQuery.trim() || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
+                data-testid="button-search-character"
+              >
+                <Search className="h-4 w-4" />
+              </Button>
+            </div>
+            {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) && (
+              <div className="text-center py-4">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
+                <p className="text-sm text-gray-600">관점을 생성하는 중...</p>
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
