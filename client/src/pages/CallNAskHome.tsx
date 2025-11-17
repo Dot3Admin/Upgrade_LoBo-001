@@ -77,7 +77,9 @@ export default function CallNAskHome({ embedCode, guestToken, onCharacterCreated
     },
     onSuccess: (data: { status: 'unique' | 'needsSelection'; candidates: Candidate[] }) => {
       if (data.status === 'unique' && data.candidates.length > 0) {
-        confirmCharacterMutation.mutate(data.candidates[0]);
+        if (!confirmCharacterMutation.isPending) {
+          confirmCharacterMutation.mutate(data.candidates[0]);
+        }
       } else {
         toast({
           title: "여러 인물 발견",
@@ -128,6 +130,10 @@ export default function CallNAskHome({ embedCode, guestToken, onCharacterCreated
 
   const handleSearch = (query: string) => {
     if (!query.trim()) return;
+    if (disambiguateMutation.isPending || confirmCharacterMutation.isPending) {
+      console.log('[CallNAsk] Already processing, ignoring duplicate request');
+      return;
+    }
     disambiguateMutation.mutate(query.trim());
   };
 
