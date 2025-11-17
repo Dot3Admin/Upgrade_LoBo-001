@@ -553,11 +553,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                     )}
                     
                     <div
-                      className={`rounded-2xl px-4 py-3 ${
-                        isUser
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white'
-                      }`}
+                      className={`minimal-message ${isUser ? 'user' : 'assistant'}`}
+                      style={{ marginBottom: '8px' }}
                     >
                       <div className={`${isUser ? '' : 'prose prose-sm max-w-none dark:prose-invert'} leading-relaxed`}>
                         <ReactMarkdown remarkPlugins={[remarkGfm]}>
