@@ -10524,6 +10524,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         title: chat.title || '채팅방',
         embedCode: chat.embedCode,
         callnaskConfig: chat.callnaskConfig || { maxAgents: 5 },
+        isCallnaskTemplate: chat.isCallnaskTemplate || false,
       }));
       
       console.log('[📋 CALLNASK ROOMS] 조회 완료:', rooms.length, '개');

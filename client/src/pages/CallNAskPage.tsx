@@ -18,14 +18,18 @@ export default function CallNAskPage() {
         }
 
         const rooms = await roomsResponse.json();
-        console.log('[CallNAsk 고정 URL] 템플릿 목록:', rooms);
+        console.log('[CallNAsk 고정 URL] 전체 목록:', rooms);
 
-        if (!rooms || rooms.length === 0) {
+        // 템플릿만 필터링
+        const templates = rooms.filter((room: any) => room.isCallnaskTemplate === true);
+        console.log('[CallNAsk 고정 URL] 템플릿 목록:', templates);
+
+        if (!templates || templates.length === 0) {
           throw new Error('사용 가능한 템플릿이 없습니다.');
         }
 
         // 2. 첫 번째 템플릿을 기본값으로 사용
-        const defaultTemplate = rooms[0];
+        const defaultTemplate = templates[0];
         console.log('[CallNAsk 고정 URL] 기본 템플릿 선택:', defaultTemplate);
 
         // 3. 템플릿 복제하여 새 세션 생성
