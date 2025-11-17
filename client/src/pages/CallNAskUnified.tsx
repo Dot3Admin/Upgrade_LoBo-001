@@ -58,6 +58,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messageCountWhenSent = useRef<number>(0);
   const lastSubmitTimeStamp = useRef<number>(0);
+  const pendingQuestionRef = useRef<string | null>(null);
 
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
   
@@ -226,8 +227,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
         title: "관점 추가 완료",
         description: `${data.agent.name} 관점이 활성화되었습니다.`,
       });
+      
+      // 질문 예시로부터 생성된 경우 자동으로 질문 전송
+      if (pendingQuestionRef.current) {
+        const questionToSend = pendingQuestionRef.current;
+        pendingQuestionRef.current = null;
+        
+        // 짧은 지연 후 질문 전송 (agent 선택이 완전히 완료되도록)
+        setTimeout(() => {
+          sendMessageMutation.mutate(questionToSend);
+        }, 300);
+      }
     },
     onError: (error: any) => {
+      pendingQuestionRef.current = null;
       toast({
         title: "오류",
         description: error.message || "캐릭터 생성에 실패했습니다.",
@@ -306,6 +319,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
 
   const handleQuestionExampleClick = (example: TrendingTopic) => {
     setMessageInput(example.title);
+  };
+
+  const handleSampleQuestionClick = (sample: SampleQuestion) => {
+    // 인물명 추출 및 질문 저장
+    const characterName = extractCharacterName(sample.character);
+    pendingQuestionRef.current = sample.question;
+    
+    // 관점 생성 (confirmCharacterMutation의 onSuccess에서 자동으로 질문 전송됨)
+    disambiguateMutation.mutate(characterName);
   };
 
   useEffect(() => {
