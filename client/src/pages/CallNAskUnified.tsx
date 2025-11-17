@@ -281,6 +281,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
     },
     onError: (error: any) => {
+      setIsWaitingForResponse(false);
       toast({
         title: "오류",
         description: error.message || "메시지 전송에 실패했습니다.",
@@ -409,6 +410,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       }
     }
   }, [messages, isWaitingForResponse]);
+
+  // 타임아웃 처리: 30초 이상 응답이 없으면 스피너 중지
+  useEffect(() => {
+    if (!isWaitingForResponse) return;
+    
+    const timeoutId = setTimeout(() => {
+      setIsWaitingForResponse(false);
+      toast({
+        title: "응답 시간 초과",
+        description: "AI 응답 생성 중 오류가 발생했습니다. 다시 시도해주세요.",
+        variant: "destructive",
+      });
+    }, 30000); // 30초
+    
+    return () => clearTimeout(timeoutId);
+  }, [isWaitingForResponse]);
 
   const formatMessageTime = (dateString: string) => {
     const messageDate = new Date(dateString);
