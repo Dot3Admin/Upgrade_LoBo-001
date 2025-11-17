@@ -4401,7 +4401,7 @@ export async function setupDocumentFix(app: Express) {
         selectedAgentIds = validation.session.selectedAgents || [];
 
         if (!selectedAgentIds || selectedAgentIds.length === 0) {
-          return res.status(400).json({ message: "No agents selected. Please select at least one agent." });
+          return res.status(400).json({ message: "관점을 먼저 선택해주세요. 인물 이름을 입력하거나 Hot Topic 카드를 클릭하세요." });
         }
 
         // senderName은 CallNAsk 모드에서는 선택사항 (guest session이 있으므로)
