@@ -61,6 +61,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
 
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
 
+  // Initialize selectedAgentId when agents change
+  useEffect(() => {
+    if (!selectedAgentId && agents.length > 0) {
+      setSelectedAgentId(agents[0].id);
+    }
+  }, [agents, selectedAgentId]);
+
   const { data: messages = [] } = useQuery<Message[]>({
     queryKey: [`/api/embed/${embedCode}/messages`],
     enabled: !!guestToken,
