@@ -4,7 +4,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Send, ExternalLink, Plus, MessageCircle } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Send, ExternalLink, Plus, MessageCircle, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -55,6 +57,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null);
   const [randomSampleQuestions, setRandomSampleQuestions] = useState<SampleQuestion[]>([]);
   const [showManageModal, setShowManageModal] = useState(false);
+  const [activeTab, setActiveTab] = useState<"your-views" | "create-view">("your-views");
+  const [createViewInput, setCreateViewInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messageCountWhenSent = useRef<number>(0);
   const lastSubmitTimeStamp = useRef<number>(0);
@@ -328,6 +332,55 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
     
     // 관점 생성 (confirmCharacterMutation의 onSuccess에서 자동으로 질문 전송됨)
     disambiguateMutation.mutate(characterName);
+  };
+
+  const handleSelectAgent = async (agentId: number) => {
+    try {
+      await fetch(`/api/embed/${embedCode}/select-agent`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${guestToken}`,
+          'Origin': window.location.origin
+        },
+        body: JSON.stringify({ agentId }),
+      });
+      
+      setSelectedAgentId(agentId);
+      setShowManageModal(false);
+      
+      await queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
+      if (onAgentsUpdate) {
+        onAgentsUpdate();
+      }
+      
+      const agent = agents.find(a => a.id === agentId);
+      toast({
+        title: "관점 선택 완료",
+        description: `${agent?.name} 관점으로 전환되었습니다.`,
+      });
+    } catch (error) {
+      toast({
+        title: "오류",
+        description: "관점 선택에 실패했습니다.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleCreateView = () => {
+    if (!createViewInput.trim()) {
+      toast({
+        title: "오류",
+        description: "인물 이름을 입력해주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    disambiguateMutation.mutate(createViewInput.trim());
+    setCreateViewInput("");
+    setShowManageModal(false);
   };
 
   useEffect(() => {
@@ -645,6 +698,114 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
           이 관점을 다양한 입장을 이해하는 도구로 활용해 주십시오.
         </p>
       </div>
+
+      {/* 관점 관리 모달 */}
+      <Dialog open={showManageModal} onOpenChange={setShowManageModal}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>관점 관리</DialogTitle>
+          </DialogHeader>
+          
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "your-views" | "create-view")}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="your-views" data-testid="tab-your-views">Your Views</TabsTrigger>
+              <TabsTrigger value="create-view" data-testid="tab-create-view">Create View</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="your-views" className="space-y-4 mt-4">
+              {agents.length === 0 ? (
+                <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                  <p>아직 생성된 관점이 없습니다.</p>
+                  <p className="text-sm mt-2">Create View 탭에서 새로운 관점을 만들어보세요.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {agents.map((agent) => (
+                    <button
+                      key={agent.id}
+                      onClick={() => handleSelectAgent(agent.id)}
+                      className={`p-4 rounded-lg border transition-all ${
+                        selectedAgentId === agent.id
+                          ? 'border-blue-500 bg-blue-50 dark:bg-blue-950'
+                          : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                      }`}
+                      data-testid={`agent-card-${agent.id}`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div
+                          className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0"
+                          style={{ backgroundColor: agent.backgroundColor }}
+                        >
+                          <span>{agent.icon || '🤖'}</span>
+                        </div>
+                        <div className="flex-1 text-left min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-medium text-gray-900 dark:text-white truncate">
+                              {agent.name}
+                            </h3>
+                            {selectedAgentId === agent.id && (
+                              <Check className="h-4 w-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+                            )}
+                          </div>
+                          {agent.description && (
+                            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">
+                              {agent.description}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+            
+            <TabsContent value="create-view" className="space-y-4 mt-4">
+              <div className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                    인물 이름 입력
+                  </label>
+                  <Input
+                    value={createViewInput}
+                    onChange={(e) => setCreateViewInput(e.target.value)}
+                    placeholder="예: 이재명, 트럼프, 아인슈타인"
+                    data-testid="input-create-view"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleCreateView();
+                      }
+                    }}
+                  />
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                    역사적 인물, 정치인, 과학자 등 다양한 인물의 관점을 생성할 수 있습니다.
+                  </p>
+                </div>
+                
+                <Button
+                  onClick={handleCreateView}
+                  disabled={!createViewInput.trim() || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
+                  className="w-full"
+                  data-testid="button-create-view"
+                >
+                  {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      생성 중...
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-4 w-4 mr-2" />
+                      관점 생성
+                    </>
+                  )}
+                </Button>
+              </div>
+            </TabsContent>
+          </Tabs>
+        </DialogContent>
+      </Dialog>
 
     </div>
   );
