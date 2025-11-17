@@ -4,8 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Search, Send, Plus, ExternalLink, X } from "lucide-react";
+import { Send, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -50,10 +49,8 @@ interface CallNAskUnifiedProps {
 export default function CallNAskUnified({ embedCode, guestToken, agents, onAgentsUpdate }: CallNAskUnifiedProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [searchQuery, setSearchQuery] = useState("");
   const [messageInput, setMessageInput] = useState("");
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
-  const [showAddModal, setShowAddModal] = useState(false);
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messageCountWhenSent = useRef<number>(0);
@@ -192,10 +189,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       }
       return response.json();
     },
-    onSuccess: async (data: { agent: Agent }) => {
-      setSearchQuery("");
-      setShowAddModal(false);
+    onSuccess: async (data: { agent: Agent; selectedAgentIds?: number[] }) => {
       setSelectedAgentId(data.agent.id);
+      
+      // selectedAgentIds가 백엔드에서 자동으로 업데이트되지 않은 경우 수동으로 선택
+      if (!data.selectedAgentIds || !data.selectedAgentIds.includes(data.agent.id)) {
+        try {
+          await fetch(`/api/embed/${embedCode}/select-agent`, {
+            method: 'POST',
+            headers: { 
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${guestToken}`,
+              'Origin': window.location.origin
+            },
+            body: JSON.stringify({ agentId: data.agent.id }),
+          });
+        } catch (error) {
+          console.error('Failed to auto-select agent:', error);
+        }
+      }
+      
       await queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
       await queryClient.refetchQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
       if (onAgentsUpdate) {
@@ -246,14 +259,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
     },
   });
 
-  const handleSearch = (query: string) => {
-    if (!query.trim()) return;
-    if (disambiguateMutation.isPending || confirmCharacterMutation.isPending) {
-      return;
-    }
-    disambiguateMutation.mutate(query.trim());
-  };
-
   const handleSubmit = (e: React.FormEvent | React.KeyboardEvent) => {
     e.preventDefault();
     
@@ -263,14 +268,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
     }
     lastSubmitTimeStamp.current = currentTimeStamp;
     
-    if (sendMessageMutation.isPending || isWaitingForResponse) {
+    if (sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending) {
       return;
     }
     
     if (!messageInput.trim()) return;
 
+    const input = messageInput.trim();
+
+    // 관점이 없을 때: 입력을 인물명으로 간주하고 생성
+    if (!activeAgent || agents.length === 0) {
+      disambiguateMutation.mutate(input);
+      setMessageInput("");
+      return;
+    }
+
+    // 관점이 있을 때: 메시지 전송
     messageCountWhenSent.current = messages.length;
-    sendMessageMutation.mutate(messageInput.trim());
+    sendMessageMutation.mutate(input);
   };
 
   const handleFollowUpClick = (question: string) => {
@@ -329,36 +344,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
             </p>
           </div>
 
-          {/* 현재 관점 + 관점 관리 버튼 */}
-          <div className="flex items-center justify-between max-w-3xl mx-auto">
-            {activeAgent ? (
-              <div className="flex items-center gap-2">
-                <div
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-lg"
-                  style={{ backgroundColor: activeAgent.backgroundColor }}
-                >
-                  <span>{activeAgent.icon || '🤖'}</span>
-                </div>
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  현재 관점: {activeAgent.name}
-                </span>
+          {/* 현재 관점 표시 */}
+          {activeAgent && (
+            <div className="flex items-center justify-center gap-2 max-w-3xl mx-auto">
+              <div
+                className="w-8 h-8 rounded-full flex items-center justify-center text-lg"
+                style={{ backgroundColor: activeAgent.backgroundColor }}
+              >
+                <span>{activeAgent.icon || '🤖'}</span>
               </div>
-            ) : (
-              <span className="text-sm text-gray-500 dark:text-gray-400">
-                🔍 관점 없음
+              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                {activeAgent.name}의 관점
               </span>
-            )}
-            
-            <Button
-              size="sm"
-              onClick={() => setShowAddModal(true)}
-              className="gap-2"
-              data-testid="button-add-perspective"
-            >
-              <Plus className="h-4 w-4" />
-              관점 추가/선택
-            </Button>
-          </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -372,17 +371,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                 어떤 관점의 입장으로 들어볼까요?
               </h2>
               <p className="text-base text-gray-600 dark:text-gray-400">
-                관점을 선택하거나 추가하여, 그들의 시각으로 현안을 질문해 보세요.
+                아래 입력창에 관점을 추가하고 싶은 인물의 이름을 입력하세요.
               </p>
-              <Button
-                size="lg"
-                onClick={() => setShowAddModal(true)}
-                className="gap-2 mt-4"
-                data-testid="button-add-new-perspective"
-              >
-                <Plus className="h-5 w-5" />
-                새로운 관점 추가
-              </Button>
+              <p className="text-sm text-gray-500 dark:text-gray-500">
+                예: "이재명", "트럼프", "아인슈타인"
+              </p>
             </div>
           </div>
         ) : messages.length === 0 ? (
@@ -545,20 +538,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
             <Input
               value={messageInput}
               onChange={(e) => setMessageInput(e.target.value)}
-              placeholder={activeAgent ? "관점에게 질문을 입력하세요..." : "먼저 관점을 선택해주세요"}
+              placeholder={activeAgent ? `${activeAgent.name}에게 질문하기...` : '누구의 관점으로 들어볼까요? (예: "아인슈타인")'}
               className="flex-1"
-              disabled={!activeAgent || sendMessageMutation.isPending || isWaitingForResponse}
+              disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
               data-testid="input-message"
               aria-label="질문 입력"
             />
             <Button
               type="submit"
-              disabled={!activeAgent || !messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
+              disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
               className="min-h-[44px] min-w-[44px]"
               data-testid="button-send"
               aria-label="전송"
             >
-              <Send className="h-5 w-5" />
+              {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) ? (
+                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+              ) : (
+                <Send className="h-5 w-5" />
+              )}
             </Button>
           </form>
         </div>
@@ -573,118 +570,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
         </p>
       </div>
 
-      {/* 관점 추가/선택 모달 */}
-      <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="sm:max-w-md max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>관점 선택/추가</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            {/* 기존 관점 목록 */}
-            {agents.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  기존 관점 선택
-                </p>
-                <div className="space-y-2">
-                  {agents.map((agent) => (
-                    <button
-                      key={agent.id}
-                      onClick={() => {
-                        setSelectedAgentId(agent.id);
-                        setShowAddModal(false);
-                        toast({
-                          title: "관점 변경",
-                          description: `${agent.name} 관점이 활성화되었습니다.`,
-                        });
-                      }}
-                      className={`w-full flex items-center gap-3 p-3 rounded-lg border-2 transition-all ${
-                        selectedAgentId === agent.id
-                          ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                          : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
-                      }`}
-                      data-testid={`select-agent-${agent.id}`}
-                    >
-                      <div
-                        className="w-10 h-10 rounded-full flex items-center justify-center text-lg flex-shrink-0"
-                        style={{ backgroundColor: agent.backgroundColor }}
-                      >
-                        <span>{agent.icon || '🤖'}</span>
-                      </div>
-                      <div className="flex-1 text-left">
-                        <p className="font-medium text-gray-900 dark:text-white">
-                          {agent.name}
-                        </p>
-                        {agent.description && (
-                          <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-1">
-                            {agent.description}
-                          </p>
-                        )}
-                      </div>
-                      {selectedAgentId === agent.id && (
-                        <div className="text-blue-600">
-                          <Search className="h-5 w-5" />
-                        </div>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 구분선 */}
-            {agents.length > 0 && (
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-200 dark:border-gray-700"></div>
-                </div>
-                <div className="relative flex justify-center">
-                  <span className="bg-white dark:bg-gray-900 px-2 text-sm text-gray-500">또는</span>
-                </div>
-              </div>
-            )}
-
-            {/* 새 관점 추가 */}
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                새로운 관점 추가
-              </p>
-              <p className="text-xs text-gray-600 dark:text-gray-400">
-                추가하고 싶은 인물의 이름을 입력하세요. AI가 자동으로 관점을 생성합니다.
-              </p>
-              <div className="flex gap-2">
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && searchQuery.trim()) {
-                      handleSearch(searchQuery);
-                    }
-                  }}
-                  placeholder='예: "이재명", "트럼프", "아인슈타인"'
-                  className="flex-1"
-                  data-testid="input-character-search"
-                  aria-label="캐릭터 검색"
-                  disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending}
-                />
-                <Button
-                  onClick={() => handleSearch(searchQuery)}
-                  disabled={!searchQuery.trim() || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
-                  data-testid="button-search-character"
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </div>
-              {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) && (
-                <div className="text-center py-4">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
-                  <p className="text-sm text-gray-600">관점을 생성하는 중...</p>
-                </div>
-              )}
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
