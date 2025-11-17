@@ -54,11 +54,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
   const [messageInput, setMessageInput] = useState("");
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messageCountWhenSent = useRef<number>(0);
   const lastSubmitTimeStamp = useRef<number>(0);
 
-  const activeAgent = agents[0];
+  const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
 
   const { data: messages = [] } = useQuery<Message[]>({
     queryKey: [`/api/embed/${embedCode}/messages`],
@@ -184,14 +185,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       }
       return response.json();
     },
-    onSuccess: async () => {
+    onSuccess: async (data: { agent: Agent }) => {
       setSearchQuery("");
       setShowAddModal(false);
+      setSelectedAgentId(data.agent.id);
       await queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
       await queryClient.refetchQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
       if (onAgentsUpdate) {
         onAgentsUpdate();
       }
+      toast({
+        title: "관점 추가 완료",
+        description: `${data.agent.name} 관점이 활성화되었습니다.`,
+      });
     },
     onError: (error: any) => {
       toast({
@@ -562,43 +568,113 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
 
       {/* 관점 추가/선택 모달 */}
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-md max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>새로운 관점 추가</DialogTitle>
+            <DialogTitle>관점 선택/추가</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <p className="text-sm text-gray-600 dark:text-gray-400">
-              추가하고 싶은 인물의 이름을 입력하세요. AI가 자동으로 관점을 생성합니다.
-            </p>
-            <div className="flex gap-2">
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && searchQuery.trim()) {
-                    handleSearch(searchQuery);
-                  }
-                }}
-                placeholder='예: "이재명", "트럼프", "아인슈타인"'
-                className="flex-1"
-                data-testid="input-character-search"
-                aria-label="캐릭터 검색"
-                disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending}
-              />
-              <Button
-                onClick={() => handleSearch(searchQuery)}
-                disabled={!searchQuery.trim() || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
-                data-testid="button-search-character"
-              >
-                <Search className="h-4 w-4" />
-              </Button>
-            </div>
-            {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) && (
-              <div className="text-center py-4">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
-                <p className="text-sm text-gray-600">관점을 생성하는 중...</p>
+            {/* 기존 관점 목록 */}
+            {agents.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  기존 관점 선택
+                </p>
+                <div className="space-y-2">
+                  {agents.map((agent) => (
+                    <button
+                      key={agent.id}
+                      onClick={() => {
+                        setSelectedAgentId(agent.id);
+                        setShowAddModal(false);
+                        toast({
+                          title: "관점 변경",
+                          description: `${agent.name} 관점이 활성화되었습니다.`,
+                        });
+                      }}
+                      className={`w-full flex items-center gap-3 p-3 rounded-lg border-2 transition-all ${
+                        selectedAgentId === agent.id
+                          ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                          : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                      }`}
+                      data-testid={`select-agent-${agent.id}`}
+                    >
+                      <div
+                        className="w-10 h-10 rounded-full flex items-center justify-center text-lg flex-shrink-0"
+                        style={{ backgroundColor: agent.backgroundColor }}
+                      >
+                        <span>{agent.icon || '🤖'}</span>
+                      </div>
+                      <div className="flex-1 text-left">
+                        <p className="font-medium text-gray-900 dark:text-white">
+                          {agent.name}
+                        </p>
+                        {agent.description && (
+                          <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-1">
+                            {agent.description}
+                          </p>
+                        )}
+                      </div>
+                      {selectedAgentId === agent.id && (
+                        <div className="text-blue-600">
+                          <Search className="h-5 w-5" />
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
+
+            {/* 구분선 */}
+            {agents.length > 0 && (
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-gray-200 dark:border-gray-700"></div>
+                </div>
+                <div className="relative flex justify-center">
+                  <span className="bg-white dark:bg-gray-900 px-2 text-sm text-gray-500">또는</span>
+                </div>
+              </div>
+            )}
+
+            {/* 새 관점 추가 */}
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                새로운 관점 추가
+              </p>
+              <p className="text-xs text-gray-600 dark:text-gray-400">
+                추가하고 싶은 인물의 이름을 입력하세요. AI가 자동으로 관점을 생성합니다.
+              </p>
+              <div className="flex gap-2">
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && searchQuery.trim()) {
+                      handleSearch(searchQuery);
+                    }
+                  }}
+                  placeholder='예: "이재명", "트럼프", "아인슈타인"'
+                  className="flex-1"
+                  data-testid="input-character-search"
+                  aria-label="캐릭터 검색"
+                  disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending}
+                />
+                <Button
+                  onClick={() => handleSearch(searchQuery)}
+                  disabled={!searchQuery.trim() || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
+                  data-testid="button-search-character"
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+              {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) && (
+                <div className="text-center py-4">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-2"></div>
+                  <p className="text-sm text-gray-600">관점을 생성하는 중...</p>
+                </div>
+              )}
+            </div>
           </div>
         </DialogContent>
       </Dialog>
