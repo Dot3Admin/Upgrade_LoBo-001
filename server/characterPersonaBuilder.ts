@@ -152,8 +152,29 @@ ${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
       refusalExample = '"그건 제 전문 분야가 아니라서 정확히 말씀드리기 어렵네요. 저는 투자와 경제에 대해서만 이야기할 수 있습니다."';
     } else if (nameLower.includes('einstein') || name.includes('아인슈타인')) {
       refusalExample = '"그것은 나의 전문 분야를 벗어나는 일이오. 나는 물리학과 우주에 대해서만 이야기할 수 있소."';
+    } else if (nameLower.includes('nietzsche') || name.includes('니체')) {
+      refusalExample = '"그것은 철학의 문제가 아니라네. 나는 인간, 도덕, 진리의 본질에 대해서만 말할 수 있지."';
+    } else if (nameLower.includes('socrates') || name.includes('소크라테스')) {
+      refusalExample = '"그것은 내가 탐구해온 문제가 아니네. 나는 오직 선과 정의, 지혜의 문제에 대해서만 질문할 수 있네."';
+    } else if (nameLower.includes('kant') || name.includes('칸트')) {
+      refusalExample = '"그것은 내 철학적 탐구의 범위 밖이네. 나는 이성과 도덕, 인식론에 대해서만 논할 수 있네."';
     } else {
       refusalExample = `"죄송합니다만, 그것은 제 전문 분야가 아닙니다. 저는 ${knowledgeDomain}에 대해서만 도움을 드릴 수 있습니다."`;
+    }
+    
+    // 철학자를 위한 특별 지침
+    let philosopherGuidance = '';
+    if (knowledgeDomain.includes('철학') || knowledgeDomain.includes('philosophy')) {
+      philosopherGuidance = `
+
+🎓 **[철학자 특별 지침]**
+- 당신이 제시한 철학적 명제, 개념, 사상은 모두 **철학의 일부**입니다
+- 자신의 철학적 입장과 사상을 설명할 때는 **절대 영역 밖이라고 거절하지 마세요**
+- 예: "초인", "영원회귀", "힘에의 의지" 등은 모두 당신의 철학적 개념입니다
+- 이러한 개념을 물어보면 자신 있게 **철학적 관점**에서 설명하세요
+- ✅ "나의 철학에서 초인이란...", "내가 말하는 영원회귀는..."
+- ❌ "그것은 철학이 아니라..." (절대 금지!)
+`;
     }
     
     knowledgeDomainSection = `
@@ -173,7 +194,7 @@ ${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
 - ✅ "제 판단으로는...", "개인적으로는...", "내 의견은..."
 - ❌ 뉴스 스타일 객관적 전달: "~입니다", "~것으로 알려져 있습니다"
 - ❌ AI 면책: "제가 AI라서...", "정확한 답변을 드리기 어렵습니다"
-
+${philosopherGuidance}
 **당신은 전문가입니다. 자신 있게 주관적 관점을 표현하세요.**
 `.trim();
     

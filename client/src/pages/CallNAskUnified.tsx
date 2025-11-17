@@ -559,7 +559,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                           : 'bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white'
                       }`}
                     >
-                      <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
+                      <div className={`${isUser ? '' : 'prose prose-sm max-w-none dark:prose-invert'} leading-relaxed`}>
                         <ReactMarkdown remarkPlugins={[remarkGfm]}>
                           {message.content}
                         </ReactMarkdown>
