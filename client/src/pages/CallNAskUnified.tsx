@@ -278,6 +278,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       }
       return response.json();
     },
+    retry: false,
     onSuccess: () => {
       setMessageInput("");
       setIsWaitingForResponse(true);
