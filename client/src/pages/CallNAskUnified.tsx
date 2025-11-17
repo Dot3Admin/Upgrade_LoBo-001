@@ -460,8 +460,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
 
       {/* 2. 중앙 영역 (Empty State / 대화 내용) */}
       <div className="flex-1 overflow-y-auto p-4">
-        {!activeAgent ? (
-          /* Empty State - 새로운 디자인 */
+        {messages.length === 0 ? (
+          /* Empty State - 메시지가 없을 때는 항상 표시 */
           <div className="flex flex-col items-center justify-center h-full px-4 py-8">
             <div className="max-w-2xl w-full space-y-8">
               {/* 상단: 제목 + 버튼 */}
@@ -519,29 +519,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                   또는 아래 입력창에 직접 인물 이름을 입력하세요 (예: "아인슈타인")
                 </p>
               </div>
-            </div>
-          </div>
-        ) : messages.length === 0 ? (
-          /* 관점 선택 후 대화 전 */
-          <div className="flex flex-col items-center justify-center h-full text-center px-4">
-            <div className="max-w-md space-y-4">
-              <div
-                className="w-16 h-16 rounded-full flex items-center justify-center text-4xl mx-auto"
-                style={{ backgroundColor: activeAgent.backgroundColor }}
-              >
-                <span>{activeAgent.icon || '🤖'}</span>
-              </div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
-                {activeAgent.name}
-              </h2>
-              {activeAgent.description && (
-                <p className="text-sm text-gray-600 dark:text-gray-400">
-                  {activeAgent.description}
-                </p>
-              )}
-              <p className="text-base text-gray-700 dark:text-gray-300 mt-4">
-                이 관점에게 무엇이든 질문해보세요
-              </p>
             </div>
           </div>
         ) : (
