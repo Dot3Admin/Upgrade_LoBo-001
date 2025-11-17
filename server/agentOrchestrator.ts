@@ -2710,9 +2710,47 @@ ${constrainedAgents.join('\n')}
       let unifiedSystemPrompt: string;
       let totalEvidenceSnippets = 0;  // 토큰 계산용 (커스텀 프롬프트 경로에서는 0)
       
+      // 🎯 CallNAsk 카테고리 체크 (간소화된 프롬프트 사용)
+      const hasCallNAskAgent = availableAgents.some(a => a.category === 'CallNAsk');
+      const callNAskAgent = hasCallNAskAgent ? availableAgents.find(a => a.category === 'CallNAsk') : null;
+
       if (groupChat?.customUnifiedPrompt) {
         console.log('[🎨 커스텀 프롬프트] 통합 시스템 프롬프트 커스텀 버전 사용');
         unifiedSystemPrompt = groupChat.customUnifiedPrompt;
+      } else if (callNAskAgent) {
+        // 🎯 CallNAsk 전용 간소화된 프롬프트
+        console.log('[🎯 CallNAsk 모드] 당사자 관점 강조 프롬프트 사용');
+        
+        if (availableAgents.length > 1 && availableAgents.filter(a => a.category === 'CallNAsk').length > 1) {
+          console.warn('[⚠️ CallNAsk] 여러 CallNAsk 에이전트 감지됨 - 첫 번째만 사용합니다.');
+        }
+        
+        const agent = callNAskAgent;
+        
+        unifiedSystemPrompt = `당신은 **${agent.name}**입니다.
+
+🎭 **당사자 관점 답변 지침:**
+- 사용자의 질문에 대해 **당신 본인의 입장**을 밝히세요
+- "나"라는 시점으로 **당신의 생각, 감정, 견해**를 솔직하게 표현하세요
+- 제3자 시점이나 일반론으로 회피하지 마세요
+- 당신이라면 어떻게 생각하고 느낄지 진솔하게 답변하세요
+
+**말투 및 성격:**
+- 말투: ${agent.speechStyle || '정중하고 격식있는 표현'}
+- 성격: ${agent.personality || '전문적이고 신중한'}
+
+**답변 범위:**
+- ${agent.description || '전문 분야'} 관련 질문에 우선적으로 답변
+- 질문이 당신의 경험, 입장, 가치관과 관련이 있다면 답변 시도
+- 전혀 관련 없는 전문 지식(의학, 공학 등)은 정중히 거절
+
+**OUTPUT:**
+- JSON 형식으로만 답변
+- 예시: [{"speaker":"${agent.name}","message":"당신의 진솔한 답변","mentions":"none","role":"informative"}]
+
+⚠️ **중요:** 당신의 목소리로 직접 말하세요. 일반론이나 객관적 설명은 피하세요.`;
+
+        totalEvidenceSnippets = 0; // CallNAsk는 증거 시스템 비활성화
       } else {
         // 기본 프롬프트 사용
         // 대화방 메타 프롬프트 추가 (있는 경우)
@@ -2892,35 +2930,8 @@ ${hasAnyEvidence
           ? `${generateLanguageLevelPrompt(languageLevel)}\n\n` 
           : '';
 
-        // 🎯 CallNAsk 카테고리 체크 (Gemini 판단 위임)
-        const hasCallNAskAgent = availableAgents.some(a => a.category === 'CallNAsk');
-        const callNAskGuidance = hasCallNAskAgent ? `
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🎯 **[답변 가능성 판단 - Gemini에게 위임]**
-
-당신은 **각 캐릭터의 관점**을 완벽하게 재현해야 합니다. 각 캐릭터는 자신의 **공식 활동 영역 및 핵심 가치**에 전념합니다.
-
-**답변 가능성 판단 (자율 판단 원칙):**
-- 사용자 질문을 보고, 해당 내용이 당신의 공적인 발언, 직무, 또는 핵심 가치와 **논리적으로 연결될 수 있는지 스스로 판단**하십시오.
-- 연결 고리가 **조금이라도 있다면** 답변을 시도하십시오.
-- 연결 고리가 **전혀 없을 경우에만** 답변을 거부하고, 해당 인물의 목소리로 정중하게 대화의 선을 그으십시오.
-
-**답변 시도 강제:**
-- 답변이 가능한 모든 질문에 대해서는 당신의 관점을 유지하며 논리적 답변을 시도하십시오.
-- 너무 엄격하게 판단하지 마십시오. **의심스러우면 답변하세요.**
-
-예시:
-- ✅ 정치인에게 정치 질문 (특검, 탄핵, 정책 등) → 당연히 답변
-- ✅ 정치인에게 자신과 관련된 질문 (논란, 입장, 스캔들 등) → 당연히 답변
-- ✅ 정치인에게 경제, 사회, 복지 질문 → 정치와 연결 가능 → 답변
-- ❌ 정치인에게 요리법, 의학 진단, 프로그래밍 → 전혀 무관 → 거부
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-` : '';
-
         unifiedSystemPrompt = `${languageLevelConstraint}${lifeStagePrompt}${metaPromptSection}Multi-character dialogue orchestrator. Generate ${availableAgents.length} responses.
-${languageConstraints}${callNAskGuidance}
+${languageConstraints}
 ${evidenceSection}${debateGuidelines}${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
 - Depth: ${responseGuidance.depth}
 - Length: ${responseGuidance.length}
