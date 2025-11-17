@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -53,8 +53,12 @@ function MobileHomeRouter() {
 }
 
 function Router() {
+  const [location] = useLocation();
   const { isAuthenticated, isLoading, user } = useAuth();
   const isTablet = useIsTablet();
+  
+  // CallNAsk 페이지는 인증 불필요
+  const isPublicCallNAskPage = location.startsWith('/callnask') || location.startsWith('/embed');
   
   // 운영자 권한 확인
   const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
@@ -109,7 +113,8 @@ function Router() {
     }
   }, [preloadingSuccess, preloadedChats]);
 
-  if (isLoading) {
+  // 공개 페이지는 인증 로딩 건너뛰기
+  if (isLoading && !isPublicCallNAskPage) {
     return <LoadingFallback />;
   }
 
@@ -117,11 +122,11 @@ function Router() {
     <Suspense fallback={<LoadingFallback />}>
       {isAuthenticated && isAdmin && <TokenGaugeBar limit={1000000} period={24} />}
       <Switch>
-        <Route path="/callnask" component={CallNAskPage} />
-        <Route path="/callnask/:embedCode" component={CallNAskEmbed} />
-        <Route path="/callnask/:embedCode/*" component={CallNAskEmbed} />
-        <Route path="/embed/:embedCode/callnask" component={CallNAskEmbed} />
-        <Route path="/embed/:embedCode" component={EmbedChat} />
+        <Route path="/callnask">{() => <CallNAskPage />}</Route>
+        <Route path="/callnask/:embedCode">{() => <CallNAskEmbed />}</Route>
+        <Route path="/callnask/:embedCode/*">{() => <CallNAskEmbed />}</Route>
+        <Route path="/embed/:embedCode/callnask">{() => <CallNAskEmbed />}</Route>
+        <Route path="/embed/:embedCode">{() => <EmbedChat />}</Route>
         
         {!isAuthenticated ? (
           <>
