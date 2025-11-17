@@ -10977,6 +10977,49 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       
       console.log(`[🔎 DISAMBIGUATE] 인물 검색 시작: ${characterName}`);
       
+      // 🎯 DB 확인: 이미 생성된 CallNAsk 캐릭터가 있는지 검색 (API 호출 절약)
+      const trimmedName = characterName.trim();
+      const existingAgents = await db
+        .select()
+        .from(agents)
+        .where(
+          and(
+            eq(agents.category, 'CallNAsk'),
+            eq(agents.name, trimmedName),
+            eq(agents.isActive, true)
+          )
+        )
+        .limit(5);
+      
+      if (existingAgents.length > 0) {
+        console.log(`[💾 DB HIT] 기존 캐릭터 발견: ${trimmedName} (${existingAgents.length}명)`);
+        
+        // 기존 캐릭터를 후보 형식으로 변환
+        const candidates = existingAgents.map(agent => ({
+          fullName: agent.name,
+          primaryDescriptor: agent.description || `${agent.name}에 대한 설명`,
+          notability: 10,
+          confidence: 1.0,
+          isUnique: existingAgents.length === 1,
+        }));
+        
+        const responseData = {
+          status: existingAgents.length === 1 ? 'unique' : 'needsSelection',
+          candidates,
+          query: trimmedName,
+        };
+        
+        // 캐시 저장
+        disambiguationCache.set(cacheKey, {
+          data: responseData,
+          expiresAt: Date.now() + 60000,
+        });
+        
+        return res.json(responseData);
+      }
+      
+      console.log(`[🤖 GEMINI API] DB에 없음, AI로 검색: ${trimmedName}`);
+      
       // 언어 감지
       const isKorean = /[ㄱ-ㅎ|ㅏ-ㅣ|가-힣]/.test(characterName.trim());
       
