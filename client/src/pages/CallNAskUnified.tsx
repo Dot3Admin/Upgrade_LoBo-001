@@ -59,6 +59,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
   const [showManageModal, setShowManageModal] = useState(false);
   const [activeTab, setActiveTab] = useState<"your-views" | "create-view">("your-views");
   const [createViewInput, setCreateViewInput] = useState("");
+  const [quickCreateInput, setQuickCreateInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messageCountWhenSent = useRef<number>(0);
   const lastSubmitTimeStamp = useRef<number>(0);
@@ -398,6 +399,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
     setShowManageModal(false);
   };
 
+  const handleQuickCreate = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    
+    if (!quickCreateInput.trim()) {
+      toast({
+        title: "오류",
+        description: "인물 이름을 입력해주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // 수동 생성 시 pendingQuestion 초기화 (sample question 플로우가 아님)
+    pendingQuestionRef.current = null;
+    
+    disambiguateMutation.mutate(quickCreateInput.trim());
+    setQuickCreateInput("");
+  };
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
@@ -481,20 +501,49 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
           /* Empty State - 메시지가 없을 때는 항상 표시 */
           <div className="flex flex-col items-center justify-center h-full px-4 py-8">
             <div className="max-w-2xl w-full space-y-8">
-              {/* 상단: 제목 + 버튼 */}
+              {/* 상단: 제목 + 입력창 */}
               <div className="text-center space-y-4">
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  어떤 관점의 입장으로 들어볼까요?
+                <p className="text-lg font-medium text-gray-700 dark:text-gray-300">
+                  누구에게 입장을 들어 볼까요?
                 </p>
-                <Button
-                  onClick={() => setShowManageModal(true)}
-                  variant="outline"
-                  className="mx-auto"
-                  data-testid="button-manage-viewpoints"
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Select / Create Viewpoint
-                </Button>
+                
+                {/* 인물 이름 입력창 */}
+                <form onSubmit={handleQuickCreate} className="flex gap-2 max-w-md mx-auto">
+                  <Input
+                    value={quickCreateInput}
+                    onChange={(e) => setQuickCreateInput(e.target.value)}
+                    placeholder="인물 이름을 입력하세요 (예: 이재명, 트럼프, 아인슈타인)"
+                    className="flex-1"
+                    disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending}
+                    data-testid="input-quick-create"
+                  />
+                  <Button
+                    type="submit"
+                    disabled={!quickCreateInput.trim() || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
+                    data-testid="button-quick-create"
+                  >
+                    {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) ? (
+                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                    ) : (
+                      <>
+                        <Plus className="h-4 w-4 mr-1" />
+                        생성
+                      </>
+                    )}
+                  </Button>
+                </form>
+
+                {/* 기존 관점 선택 버튼 (있는 경우만 표시) */}
+                {agents.length > 0 && (
+                  <Button
+                    onClick={() => setShowManageModal(true)}
+                    variant="outline"
+                    className="mx-auto"
+                    data-testid="button-manage-viewpoints"
+                  >
+                    기존 관점 선택
+                  </Button>
+                )}
               </div>
 
               {/* 중앙: 메인 메시지 */}
