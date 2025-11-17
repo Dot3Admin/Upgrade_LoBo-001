@@ -46,7 +46,8 @@ export default function CallNAskPage() {
         console.log('[CallNAsk 고정 URL] 새 세션 생성 완료:', newRoom);
 
         // 4. 새로운 embedCode로 리다이렉트
-        setLocation(`/callnask/${newRoom.embedCode}`);
+        console.log('[CallNAsk 고정 URL] 리다이렉트:', `/callnask/${newRoom.embedCode}`);
+        window.location.href = `/callnask/${newRoom.embedCode}`;
       } catch (err: any) {
         console.error('[CallNAsk 고정 URL] 세션 생성 실패:', err);
         setError(err.message || '세션을 생성하는 중 오류가 발생했습니다.');
