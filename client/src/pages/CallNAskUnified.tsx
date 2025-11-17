@@ -165,6 +165,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       }
       return response.json();
     },
+    retry: false,
     onSuccess: (data: { status: 'unique' | 'needsSelection'; candidates: Candidate[] }) => {
       if (data.status === 'unique' && data.candidates.length > 0) {
         if (!confirmCharacterMutation.isPending) {
@@ -207,6 +208,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       }
       return response.json();
     },
+    retry: false,
     onSuccess: async (data: { agent: Agent; selectedAgentIds?: number[] }) => {
       setSelectedAgentId(data.agent.id);
       
