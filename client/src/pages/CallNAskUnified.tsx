@@ -546,36 +546,54 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                 )}
               </div>
 
-              {/* 중앙: 메인 메시지 */}
+              {/* 중앙: Hot Topic Views 제목 */}
               <div className="text-center">
                 <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">
-                  당사자의 관점으로 세상의 숨겨진 이야기를 들어보세요
+                  🔥 지금 가장 HOT한 이슈를 관점별로 분석해보세요
                 </h2>
               </div>
 
-              {/* 질문 예시 카드 */}
-              {randomSampleQuestions.length > 0 && (
+              {/* Hot Topic Views 카드 */}
+              {trendingTopics && trendingTopics.length > 0 && (
                 <div className="space-y-3">
-                  {randomSampleQuestions.map((sample) => (
+                  {trendingTopics.slice(0, 5).map((topic: any) => (
                     <button
-                      key={sample.id}
-                      onClick={() => handleSampleQuestionClick(sample)}
-                      className="w-full text-left p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors shadow-sm hover:shadow-md"
-                      data-testid={`sample-question-${sample.id}`}
+                      key={topic.id}
+                      onClick={() => handleSampleQuestionClick({
+                        id: topic.id,
+                        character: topic.character || topic.title,
+                        question: topic.question || topic.subtitle
+                      })}
+                      className="w-full text-left p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors shadow-sm hover:shadow-md group"
+                      data-testid={`hot-topic-${topic.id}`}
                     >
                       <div className="flex items-start gap-3">
-                        <MessageCircle className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                        <div className="flex-shrink-0 mt-0.5">
+                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-red-500 to-orange-500 flex items-center justify-center text-white font-bold text-sm shadow-lg group-hover:shadow-xl transition-shadow">
+                            🔥
+                          </div>
+                        </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-gray-900 dark:text-white">
-                            {sample.character}에게:
+                          <p className="text-sm font-semibold text-gray-900 dark:text-white mb-1">
+                            {topic.character || topic.title}에게:
                           </p>
-                          <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
-                            {sample.question}
+                          <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                            {topic.question || topic.subtitle}
                           </p>
                         </div>
                       </div>
                     </button>
                   ))}
+                </div>
+              )}
+              
+              {/* 로딩 또는 데이터 없음 */}
+              {(!trendingTopics || trendingTopics.length === 0) && (
+                <div className="text-center py-8">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                  <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
+                    최신 이슈를 불러오는 중...
+                  </p>
                 </div>
               )}
 

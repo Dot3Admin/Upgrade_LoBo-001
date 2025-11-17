@@ -11711,13 +11711,10 @@ Output only valid JSON, no additional text.`;
     }
   });
   
-  // 📊 GET /api/embed/:embedCode/trending - CallNAsk 인기 관점/질문 조회
+  // 📊 GET /api/embed/:embedCode/trending - CallNAsk Hot Topic Views 조회
   app.get('/api/embed/:embedCode/trending', async (req, res) => {
     try {
       const { embedCode } = req.params;
-      const category = req.query.category as string | undefined;
-      const limit = parseInt(req.query.limit as string) || 20;
-      
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
       
@@ -11730,7 +11727,30 @@ Output only valid JSON, no additional text.`;
         return res.status(401).json({ message: validation.error });
       }
       
-      const topics = await storage.getTrendingTopics(category, limit);
+      // Hot Topic Views 로직 임포트
+      const { 
+        shouldUpdateHotTopics, 
+        updateHotTopicViews, 
+        getHotTopicViews, 
+        updateLastCalledAt 
+      } = await import('./hottopics.js');
+      
+      // lastCalledAt 업데이트 (매 요청마다)
+      await updateLastCalledAt();
+      
+      // 24시간 기반 lazy update 체크
+      const needsUpdate = await shouldUpdateHotTopics();
+      
+      if (needsUpdate) {
+        console.log('[🔥 HOT TOPICS] 업데이트 필요 - 새로운 Hot Topic Views 생성');
+        try {
+          await updateHotTopicViews();
+        } catch (updateError: any) {
+          console.error('[⚠️ HOT TOPICS] 업데이트 실패, 기존 데이터 사용:', updateError);
+        }
+      }
+      
+      const topics = await getHotTopicViews();
       res.json(topics);
       
     } catch (error: any) {

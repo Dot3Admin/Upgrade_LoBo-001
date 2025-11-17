@@ -2085,10 +2085,10 @@ export const CALLNASK_CATEGORY_LABELS: Record<CallnaskCategory, string> = {
   economy: "경제"
 };
 
-// Trending Topics 테이블 - 인기 관점 및 질문
+// Trending Topics 테이블 - Hot Topic Views (실시간 이슈 기반 관점별 질문)
 export const trendingTopics = pgTable("trending_topics", {
   id: serial("id").primaryKey(),
-  type: varchar("type", { length: 20 }).notNull(), // "perspective" or "question"
+  type: varchar("type", { length: 20 }).notNull(), // "perspective" or "question" or "hot_topic"
   title: varchar("title", { length: 200 }).notNull(), // 관점 이름 또는 질문
   subtitle: varchar("subtitle", { length: 300 }), // 부제목 또는 설명
   category: varchar("category", { length: 50 }).notNull(), // philosophy, science, art, politics, economy
@@ -2097,6 +2097,14 @@ export const trendingTopics = pgTable("trending_topics", {
   clickCount: integer("click_count").default(0), // 클릭 횟수
   isActive: boolean("is_active").default(true), // 활성 여부
   displayOrder: integer("display_order").default(0), // 표시 순서
+  
+  // Hot Topic Views 전용 필드
+  character: varchar("character", { length: 200 }), // 답변자 이름 (예: "제롬 파월 연준 의장")
+  question: text("question"), // 관점별 질문
+  expectedAnswer: text("expected_answer"), // AI 모델 참고용 예상 답변
+  lastGeneratedAt: timestamp("last_generated_at"), // 마지막 생성 시각
+  lastCalledAt: timestamp("last_called_at"), // 마지막 호출(제공) 시각
+  
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
