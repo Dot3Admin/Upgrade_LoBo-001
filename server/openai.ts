@@ -586,9 +586,24 @@ export async function checkKnowledgeBoundary(
   agentName: string,
   agentDescription: string,
   contextInfo?: string,
-  knowledgeDomain?: string | null
+  knowledgeDomain?: string | null,
+  agentCategory?: string | null
 ): Promise<KnowledgeBoundaryCheck> {
   try {
+    // 🎯 CallNAsk 캐릭터는 지식 영역 사전 체크 우회 (Gemini에게 판단 위임)
+    if (agentCategory === 'CallNAsk') {
+      console.log(`[🎯 CallNAsk 우회] ${agentName}: 지식 영역 사전 체크 건너뛰기 (Gemini가 판단)`);
+      return {
+        mode: "answer",
+        coverage: 0.9,
+        consistency: 0.9,
+        certainty: 0.9,
+        world_guard: "in",
+        needs_clarification: false,
+        reason: "CallNAsk 캐릭터 - Gemini API에게 답변 가능성 판단 위임"
+      };
+    }
+    
     // 🧠 지식 영역 제약이 있으면 LLM으로 체크 (우선순위 높음)
     if (knowledgeDomain && knowledgeDomain.trim()) {
       console.log(`[🧠 지식 영역 체크] ${agentName}: "${knowledgeDomain}" vs "${userQuestion.slice(0, 50)}..."`);

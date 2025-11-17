@@ -578,7 +578,8 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
               agent.name,
               agent.description || '',
               undefined,
-              agent.knowledgeDomain
+              agent.knowledgeDomain,
+              agent.category
             );
             
             knowledgeCheckResults.set(agent.id, boundaryCheck);
@@ -2891,8 +2892,35 @@ ${hasAnyEvidence
           ? `${generateLanguageLevelPrompt(languageLevel)}\n\n` 
           : '';
 
+        // 🎯 CallNAsk 카테고리 체크 (Gemini 판단 위임)
+        const hasCallNAskAgent = availableAgents.some(a => a.category === 'CallNAsk');
+        const callNAskGuidance = hasCallNAskAgent ? `
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎯 **[답변 가능성 판단 - Gemini에게 위임]**
+
+당신은 **각 캐릭터의 관점**을 완벽하게 재현해야 합니다. 각 캐릭터는 자신의 **공식 활동 영역 및 핵심 가치**에 전념합니다.
+
+**답변 가능성 판단 (자율 판단 원칙):**
+- 사용자 질문을 보고, 해당 내용이 당신의 공적인 발언, 직무, 또는 핵심 가치와 **논리적으로 연결될 수 있는지 스스로 판단**하십시오.
+- 연결 고리가 **조금이라도 있다면** 답변을 시도하십시오.
+- 연결 고리가 **전혀 없을 경우에만** 답변을 거부하고, 해당 인물의 목소리로 정중하게 대화의 선을 그으십시오.
+
+**답변 시도 강제:**
+- 답변이 가능한 모든 질문에 대해서는 당신의 관점을 유지하며 논리적 답변을 시도하십시오.
+- 너무 엄격하게 판단하지 마십시오. **의심스러우면 답변하세요.**
+
+예시:
+- ✅ 정치인에게 정치 질문 (특검, 탄핵, 정책 등) → 당연히 답변
+- ✅ 정치인에게 자신과 관련된 질문 (논란, 입장, 스캔들 등) → 당연히 답변
+- ✅ 정치인에게 경제, 사회, 복지 질문 → 정치와 연결 가능 → 답변
+- ❌ 정치인에게 요리법, 의학 진단, 프로그래밍 → 전혀 무관 → 거부
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+` : '';
+
         unifiedSystemPrompt = `${languageLevelConstraint}${lifeStagePrompt}${metaPromptSection}Multi-character dialogue orchestrator. Generate ${availableAgents.length} responses.
-${languageConstraints}
+${languageConstraints}${callNAskGuidance}
 ${evidenceSection}${debateGuidelines}${threadContextSection}COMPLEXITY: ${complexity.level} (${complexity.category})
 - Depth: ${responseGuidance.depth}
 - Length: ${responseGuidance.length}
