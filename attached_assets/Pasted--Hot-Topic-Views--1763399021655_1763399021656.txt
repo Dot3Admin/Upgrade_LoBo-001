@@ -1,0 +1,13 @@
+'Hot Topic Views' 목록의 목적은 단순히 최신 정보를 제공하는 것을 넘어, **사용자가 이 시스템으로 무엇을 할 수 있는지 (기능 시연)**를 보여주고 대화 참여에 대한 흥미를 유발하는 것입니다.이 목적에 맞춰 기존의 기술 명세서를 **사용자 가치(User Value)**와 기능 시연을 강조하는 형태로 다시 정리하여 Replit 개발자에게 전달하겠습니다.🚀 Replit 개발 요청: CallNASk - 관점 기반 대화 시연 시스템1. 프로젝트 개요: 기능 시연 및 흥미 유발이 시스템의 핵심 목적은 사용자가 CallNASk의 '관점(Viewpoint) 기능'을 통해 무엇을 얻을 수 있는지를 직관적으로 보여주는 것입니다.기능 시연: 클릭 한 번으로 특정 인물의 관점(Agent)을 생성하고 즉시 질문을 던질 수 있음을 시연.흥미 유발: 대중이 가장 궁금해하는 논쟁적인 이슈나 스캔들에 대해, 그 당사자에게 직접 책임을 추궁하는 질문을 던질 수 있다는 점을 강조.2. 데이터 구조 및 관리 (Schema & Automation)시스템의 비용 효율성(Cost Efficiency)과 시의성(Timeliness)을 위해 '활동 기반 지연 업데이트(Activity-Based Lazy Update)' 로직을 사용합니다.A. 데이터 스키마TypeScriptinterface HotTopicView {
+    id: number;
+    character: string;        // 답변자 (예: "제롬 파월 연준 의장")
+    question: string;         // 관점별 질문 (예: "장기간 고금리를 유지해야 하는 궁극적인 목표는?")
+    expectedAnswer: string;   // AI 모델 학습/참고용 예상 답변
+}
+
+interface UpdateStatus {
+    lastGeneratedTimestamp: number; // 마지막 생성 시각 (UNIX Timestamp)
+    lastCalledTimestamp: number;    // 마지막 호출(제공) 시각 (UNIX Timestamp)
+    data: HotTopicView[];           // 현재 저장된 Hot Topic Views 10개
+}
+B. 백엔드 핵심 로직: 비용 효율적 업데이트 (Task 1.2)클라이언트의 요청(GET /api/hottopics) 시, 다음 조건이 모두 만족될 때만 Google Search API 및 AI 모델 호출을 실행합니다.조건목적 (비용 및 효율)만료 확인lastGeneratedTimestamp가 24시간을 초과했는가? (데이터 신선도 확보)활동 확인lastCalledTimestamp가 현재 시각으로부터 24시간 이내인가? (유휴 시간 비용 낭비 방지)C. 데이터 생성 로직: 신뢰성 및 흥미 유발 (Content Constraints)새로운 HotTopicView를 생성할 때, 다음 두 가지 제약 조건을 반드시 준수해야 합니다.발언 근거 필수: 질문의 주제에 대해 인물이 **직접 발언하거나 공식적인 의견을 표명한 근거 자료(인터뷰, 공식 성명 등)**가 Google Search 결과에 반드시 포함되어야 합니다. (신뢰성)스캔들/논쟁 포함: 목록의 일정 비율(예: 30%)은 유명 인물의 행동, 결정, 또는 논란에 대한 책임을 추궁하는 질문으로 구성되어야 합니다. (흥미 유발)3. 프론트엔드 로직 명세: 기능 시연 및 즉각적인 참여 유도프론트엔드 로직은 사용자가 질문을 클릭하는 순간, 관점 생성부터 질문 입력까지의 과정을 자동화하여 CallNASk의 핵심 기능을 시연해야 합니다.A. UI 구성 (Task 2.1 ~ 2.4)제목 강조: 중앙 섹션 제목을 **"🔥 지금 가장 HOT한 이슈를 관점별로 분석해보세요"**로 설정하여 시의성과 흥미를 강조.데이터 표시: 백엔드에서 받은 데이터 중 랜덤 4~5개를 질문 카드로 표시.B. 질문 카드 클릭 핸들러 (Task 3.1 ~ 3.3)클릭 시 자동화된 3단계 프로세스를 실행합니다.관점 (Agent) 자동 생성:HotTopicView.character에서 인물 이름만 추출 (예: "제롬 파월 연준 의장" $\rightarrow$ "제롬 파월").추출된 인물 이름으로 새로운 Agent를 생성하여 세션에 설정.질문 자동 입력: 선택된 question 내용을 하단 입력창에 자동으로 채웁니다.대화 시작 유도: 커서를 입력창에 포커스하여, 사용자가 Enter 키만 누르면 바로 질문이 발송되도록 유도하여 즉각적인 참여를 끌어냅니다. (이때, Agent 정보 화면으로 전환하거나 대화 화면으로 이동)
