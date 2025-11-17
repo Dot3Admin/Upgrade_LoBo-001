@@ -495,8 +495,9 @@ export default function CallNAskEmbed() {
       <CallNAskHome
         embedCode={embedCode!}
         guestToken={guestToken}
-        onCharacterCreated={() => {
-          queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
+        onCharacterCreated={async () => {
+          await queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
+          await queryClient.refetchQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
           setView('chat');
         }}
       />
