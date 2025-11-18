@@ -11223,26 +11223,52 @@ Rules:
         return res.status(500).json({ message: '인물 검색 중 오류가 발생했습니다.' });
       }
       
-      // 🎯 DB + Gemini 결과 병합 (매우 엄격한 중복 제거 - 완전 일치만)
-      // DB 결과를 맨 앞에 배치하고, Gemini 결과 중 중복되지 않는 항목 추가
-      // "김건희 (영부인)" vs "김건희 (기업인)"은 서로 다른 인물로 처리
-      const allCandidates = [...dbCandidates];
+      // 🎯 DB + Gemini 결과 병합 (정보 업데이트 전략)
+      // 1. 같은 인물 (정규화 이름 일치): Gemini의 더 상세한 정보로 업데이트
+      // 2. 새로운 인물 (정규화 이름 다름): 추가
+      const allCandidates: typeof dbCandidates = [];
+      
+      // DB 정규화 이름 맵 (업데이트 체크용)
+      const dbNormalizedMap = new Map(
+        dbCandidates.map(c => [normalizeCharacterName(c.fullName), c])
+      );
+      
+      console.log(`[🔍 MERGE] DB 정규화 이름 목록:`, Array.from(dbNormalizedMap.keys()));
+      
+      // 먼저 Gemini 결과 처리 (DB와 비교하여 병합 또는 추가)
+      const processedDbIds = new Set<number>();
       
       for (const geminiCandidate of geminiCandidates) {
-        // fullName과 primaryDescriptor가 완전히 일치하는 경우에만 중복으로 판단
-        const isDuplicate = allCandidates.some(existing => {
-          const sameFullName = existing.fullName.trim().toLowerCase() === geminiCandidate.fullName.trim().toLowerCase();
-          const sameDescriptor = existing.primaryDescriptor?.trim().toLowerCase() === geminiCandidate.primaryDescriptor?.trim().toLowerCase();
-          
-          // 이름과 설명이 모두 완전히 일치해야 중복
-          return sameFullName && sameDescriptor;
-        });
+        const geminiNormalized = normalizeCharacterName(geminiCandidate.fullName);
+        const dbMatch = dbNormalizedMap.get(geminiNormalized);
         
-        if (!isDuplicate) {
+        if (dbMatch) {
+          // 같은 인물 발견: Gemini 정보 우선 (더 상세함)
+          // 단, DB의 dbId는 보존 (기존 데이터 연결 유지)
+          allCandidates.push({
+            ...geminiCandidate,
+            dbId: dbMatch.dbId, // DB ID 보존
+            source: 'db_updated' as const, // 업데이트 표시
+          });
+          processedDbIds.add(dbMatch.dbId!);
+          console.log(`[🔄 MERGE] DB 정보 업데이트: "${dbMatch.fullName}" → Gemini: "${geminiCandidate.fullName}"`);
+          console.log(`  - DB 설명: ${dbMatch.primaryDescriptor?.substring(0, 50)}...`);
+          console.log(`  - Gemini 설명: ${geminiCandidate.primaryDescriptor?.substring(0, 50)}...`);
+        } else {
+          // 새로운 인물: Gemini 추가
           allCandidates.push({
             ...geminiCandidate,
             source: 'gemini' as const,
           });
+          console.log(`[✅ MERGE] 새 인물 추가: "${geminiCandidate.fullName}" (정규화: "${geminiNormalized}")`);
+        }
+      }
+      
+      // DB에만 있고 Gemini에 없는 인물 추가 (보존)
+      for (const dbCandidate of dbCandidates) {
+        if (!processedDbIds.has(dbCandidate.dbId!)) {
+          allCandidates.push(dbCandidate);
+          console.log(`[📌 MERGE] DB 전용 인물 보존: "${dbCandidate.fullName}"`);
         }
       }
       
