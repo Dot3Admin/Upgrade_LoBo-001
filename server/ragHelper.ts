@@ -32,11 +32,40 @@ export async function enhancePromptWithRAG(
       return existingPrompt;
     }
     
-    // 📚 Step 3: RAG (문서 검색)
+    // 🌐 Step 3: Web (구글 검색) - 최신 정보 우선
+    // Knowledge Router가 "web"을 선택했다면 RAG를 건너뛰고 바로 Google Search 사용
     let contextData = '';
     
-    if (strategy === 'rag' || strategy === 'web') {
-      console.log(`[🎯 Waterfall] ${agentName}: 1차 시도 - RAG 검색 실행`);
+    if (strategy === 'web') {
+      console.log(`[🎯 Waterfall] ${agentName}: Web 전략 선택 - RAG 건너뛰고 바로 구글 검색 실행`);
+      
+      try {
+        const searchResults = await executeGoogleSearch(question, 5);
+        
+        if (searchResults && searchResults.length > 0) {
+          console.log(`[🌐 Google Search] ${searchResults.length}개 결과 발견`);
+          
+          const webContextParts = [
+            '다음은 구글 검색 결과입니다:',
+            '',
+            ...searchResults.slice(0, 3).map((result, index: number) => {
+              return `[검색 결과 ${index + 1}]\n제목: ${result.title}\n내용: ${result.snippet}\n출처: ${result.url}\n`;
+            }),
+            '위 최신 정보를 참고하여 답변해주세요.'
+          ];
+          
+          contextData = webContextParts.join('\n');
+        } else {
+          console.log(`[⚠️ Google Search] 검색 결과 없음`);
+        }
+      } catch (error) {
+        console.error('[❌ Google Search Error]', error);
+      }
+    }
+    
+    // 📚 Step 4: RAG (문서 검색) - "rag" 전략인 경우에만 실행
+    if (strategy === 'rag' && !contextData) {
+      console.log(`[🎯 Waterfall] ${agentName}: RAG 전략 - 문서 검색 실행`);
       
       const chunks = await searchDocumentChunks(agentId, question, 5);
       
@@ -61,43 +90,54 @@ export async function enhancePromptWithRAG(
           
           contextData = contextParts.join('\n');
         } else {
-          // RAG 품질이 낮음 → Web으로 승격
+          // RAG 품질이 낮음 → Web으로 fallback
           console.log(`[⚠️ RAG] 품질 부족 (${topScore.toFixed(2)} < ${QUALITY_THRESHOLD}) - 구글 검색으로 전환`);
-          strategy = 'web';
+          
+          try {
+            const searchResults = await executeGoogleSearch(question, 5);
+            
+            if (searchResults && searchResults.length > 0) {
+              console.log(`[🌐 Google Search Fallback] ${searchResults.length}개 결과 발견`);
+              
+              const webContextParts = [
+                '다음은 구글 검색 결과입니다:',
+                '',
+                ...searchResults.slice(0, 3).map((result, index: number) => {
+                  return `[검색 결과 ${index + 1}]\n제목: ${result.title}\n내용: ${result.snippet}\n출처: ${result.url}\n`;
+                }),
+                '위 최신 정보를 참고하여 답변해주세요.'
+              ];
+              
+              contextData = webContextParts.join('\n');
+            }
+          } catch (error) {
+            console.error('[❌ Google Search Fallback Error]', error);
+          }
         }
       } else {
-        // RAG 결과 없음 → Web으로 승격
+        // RAG 결과 없음 → Web으로 fallback
         console.log(`[⚠️ RAG] 관련 문서 없음 - 구글 검색으로 전환`);
-        strategy = 'web';
-      }
-    }
-    
-    // 🌐 Step 4: Web (구글 검색)
-    if (strategy === 'web' && !contextData) {
-      console.log(`[🎯 Waterfall] ${agentName}: 2차 시도 - 구글 검색 실행`);
-      
-      try {
-        // executeGoogleSearch는 SearchChunk[] 형태로 반환 ({ url, title, snippet })
-        const searchResults = await executeGoogleSearch(question, 5);
         
-        if (searchResults && searchResults.length > 0) {
-          console.log(`[🌐 Google Search] ${searchResults.length}개 결과 발견`);
+        try {
+          const searchResults = await executeGoogleSearch(question, 5);
           
-          const webContextParts = [
-            '다음은 구글 검색 결과입니다:',
-            '',
-            ...searchResults.slice(0, 3).map((result, index: number) => {
-              return `[검색 결과 ${index + 1}]\n제목: ${result.title}\n내용: ${result.snippet}\n출처: ${result.url}\n`;
-            }),
-            '위 최신 정보를 참고하여 답변해주세요.'
-          ];
-          
-          contextData = webContextParts.join('\n');
-        } else {
-          console.log(`[⚠️ Google Search] 검색 결과 없음`);
+          if (searchResults && searchResults.length > 0) {
+            console.log(`[🌐 Google Search Fallback] ${searchResults.length}개 결과 발견`);
+            
+            const webContextParts = [
+              '다음은 구글 검색 결과입니다:',
+              '',
+              ...searchResults.slice(0, 3).map((result, index: number) => {
+                return `[검색 결과 ${index + 1}]\n제목: ${result.title}\n내용: ${result.snippet}\n출처: ${result.url}\n`;
+              }),
+              '위 최신 정보를 참고하여 답변해주세요.'
+            ];
+            
+            contextData = webContextParts.join('\n');
+          }
+        } catch (error) {
+          console.error('[❌ Google Search Fallback Error]', error);
         }
-      } catch (error) {
-        console.error('[❌ Google Search Error]', error);
       }
     }
     
