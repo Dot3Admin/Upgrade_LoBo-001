@@ -11108,21 +11108,21 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         : '(DB에 일치하는 인물 없음)';
       
       const prompt = isKorean
-        ? `다음 이름으로 검색된 유명 인물 목록을 생성하세요: "${characterName.trim()}"
+        ? `"${characterName.trim()}"을(를) 검색하여 유명 인물 목록을 생성하세요.
 
-**🎯 CRITICAL: 동일 인물 병합 규칙 (매우 중요!)**
-- 아래 DB 기존 후보 목록을 먼저 검토하세요
-- **실제 세계에서 동일 인물(Same Real-World Entity)**은 반드시 하나의 항목으로 통합하세요
-- 이름만 같은 동명이인(Namesake, 완전히 다른 사람)만 별도 항목으로 포함하세요
-- 같은 사람의 여러 역할/직책은 하나의 primaryDescriptor로 모두 통합하세요
-- 예시: "김건희 (영부인)" + "김건희 (기업인)" → 동일 인물이면 "김건희: 대한민국 영부인, 코바나컨텐츠 대표이사, 미술 전시 기획자" 하나로 통합
-
-**DB 기존 후보 목록:**
+**🚨 중요 규칙:**
+${dbCandidatesWithId.length > 0 ? `
+1. **DB에 이미 있는 인물:**
 ${dbCandidatesList}
 
-**중요: 역할극에 적합한 인물만 추천하세요** (정치인, 역사적 인물, 작가, 예술가, 과학자, 사상가, 배우, 운동선수 등 명확한 캐릭터성이 있는 인물)
+2. **위 DB 인물이 있으면:**
+   - 그 사람과 **동일 인물이면 절대 중복 추가 금지**
+   - 동명이인(완전히 다른 사람)만 추가 가능
+   - 예: DB에 "김건희 (영부인)"이 있으면, 같은 김건희를 다시 반환하지 마세요
+` : ''}
+3. **역할극 가능한 인물만** (정치인, 예술가, 과학자 등)
 
-최종 결과를 대중적 인지도가 높은 순서로 정렬하여 최대 20명까지 JSON 배열로 반환하세요:
+**JSON 배열 반환:**
 [
   {
     "fullName": "전체 이름 (예: 도널드 트럼프)",
@@ -11145,21 +11145,21 @@ ${dbCandidatesList}
 - **역할극에 부적합한 인물은 제외** (일반인, 범죄자만 유명한 인물, 논란만 있는 인물 등)
 - **CRITICAL: fullName은 반드시 한글로만 작성** (영어 표기 절대 금지, 예: "도널드 트럼프" ⭐ / "Donald Trump" ❌)
 - 유효한 JSON 배열만 반환, 추가 텍스트 없음`
-        : `Generate a list of famous individuals matching this name: "${characterName.trim()}"
+        : `Search "${characterName.trim()}" and generate a list of famous people.
 
-**🎯 CRITICAL: Same-Person Merging Rules (VERY IMPORTANT!)**
-- First review the DB existing candidates list below
-- **Merge real-world identical entities into ONE single entry**
-- Only include genuine namesakes (completely different people) as separate entries
-- Consolidate all roles/positions of the same person into one primaryDescriptor
-- Example: "Kim Gun-hee (First Lady)" + "Kim Gun-hee (Businesswoman)" → If same person, merge to "Kim Gun-hee: First Lady of South Korea, CEO of Kobana Contents, art exhibition planner"
-
-**DB Existing Candidates:**
+**🚨 Important Rules:**
+${dbCandidatesWithId.length > 0 ? `
+1. **People already in DB:**
 ${dbCandidatesList}
 
-**IMPORTANT: Only recommend people suitable for role-playing** (politicians, historical figures, writers, artists, scientists, thinkers, actors, athletes, etc. - people with clear character traits)
+2. **If the DB person exists:**
+   - **NEVER duplicate** if same real-world entity
+   - Only add namesakes (completely different people)
+   - Example: If DB has "Kim Gun-hee (First Lady)", don't return the same Kim Gun-hee again
+` : ''}
+3. **Role-playable people only** (politicians, artists, scientists, etc.)
 
-Return final results sorted by public recognition (max 20 people):
+**Return JSON array:**
 [
   {
     "fullName": "Full name (e.g., Donald Trump)",
