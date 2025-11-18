@@ -2722,8 +2722,8 @@ ${constrainedAgents.join('\n')}
         console.log('[🎨 커스텀 프롬프트] 통합 시스템 프롬프트 커스텀 버전 사용');
         unifiedSystemPrompt = groupChat.customUnifiedPrompt;
       } else if (callNAskAgent) {
-        // 🎯 CallNAsk 전용 간소화된 프롬프트
-        console.log('[🎯 CallNAsk 모드] 당사자 관점 강조 프롬프트 사용');
+        // 🎯 CallNAsk 전용 간소화된 프롬프트 + 3단 폭포수 시스템
+        console.log('[🎯 CallNAsk 모드] 당사자 관점 강조 프롬프트 + 3단 Waterfall 시스템 적용');
         
         if (availableAgents.length > 1 && availableAgents.filter(a => a.category === 'CallNAsk').length > 1) {
           console.warn('[⚠️ CallNAsk] 여러 CallNAsk 에이전트 감지됨 - 첫 번째만 사용합니다.');
@@ -2731,7 +2731,11 @@ ${constrainedAgents.join('\n')}
         
         const agent = callNAskAgent;
         
-        unifiedSystemPrompt = `당신은 **${agent.name}** 본인입니다. 당신에 대한 질문에 직접 답변하세요.
+        // 🌊 3단 폭포수: enhancePromptWithRAG 호출하여 검색 컨텍스트 가져오기
+        const { enhancePromptWithRAG } = await import('./ragHelper');
+        
+        // 기본 프롬프트 먼저 생성
+        let basePrompt = `당신은 **${agent.name}** 본인입니다. 당신에 대한 질문에 직접 답변하세요.
 
 🎭 **필수: 1인칭 당사자 관점으로만 답변**
 
@@ -2755,7 +2759,21 @@ ${constrainedAgents.join('\n')}
 2. 질문이 논란이 되는 이슈라면: 변명하지 말고 당신의 솔직한 생각을 말하세요
 3. 회피하지 마세요 - 당신이 실제로 어떻게 느끼고 행동했는지 말하세요
 
-**말투:** ${agent.speechStyle || '정중하고 격식있는 표현'}
+**말투:** ${agent.speechStyle || '정중하고 격식있는 표현'}`;
+
+        // 🌊 3단 폭포수 시스템 적용: Internal → RAG → Web
+        console.log(`[🌊 CallNAsk Waterfall] ${agent.name}에 대해 3단 폭포수 검색 시작`);
+        const enhancedPrompt = await enhancePromptWithRAG(
+          agent.id,
+          question,
+          basePrompt,
+          agent.name,
+          agent.description || '',
+          agent.category
+        );
+        
+        // enhancePromptWithRAG는 이미 검색 컨텍스트를 basePrompt에 추가했으므로, 그대로 사용
+        unifiedSystemPrompt = `${enhancedPrompt}
 
 **OUTPUT:**
 - JSON 형식으로만 답변
@@ -2763,7 +2781,7 @@ ${constrainedAgents.join('\n')}
 
 ⚠️ **핵심:** 분석가가 아닌 당사자로 말하세요. "~에 대한 질문", "~라고 생각합니다" 같은 거리두기 표현은 금지입니다.`;
 
-        totalEvidenceSnippets = 0; // CallNAsk는 증거 시스템 비활성화
+        totalEvidenceSnippets = 0; // 폭포수 시스템이 자체적으로 관리하므로 0 유지
       } else {
         // 기본 프롬프트 사용
         // 대화방 메타 프롬프트 추가 (있는 경우)
