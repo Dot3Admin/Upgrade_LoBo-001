@@ -60,6 +60,75 @@ const MESSAGE_DUPLICATE_WINDOW_MS = 10000; // 🔧 10초로 단축 (락 해제 �
 // 🎭 CallNAsk Guest Token 관리 (DB 기반)
 const GUEST_TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24시간
 
+// 🎯 1단계: 이름 정규화 함수 - 호칭/직책/수식어 제거
+function normalizeCharacterName(name: string): string {
+  let normalized = name.trim();
+  
+  // 1. 한국어 호칭 제거 (님, 씨, 선생님, 교수님, 박사님, 여사, 선생, 대표, 회장 등)
+  const honorifics = ['님', '씨', '선생님', '교수님', '박사님', '여사', '선생', '대표이사', '대표', '회장', '사장', '부장', '과장', '차장', '팀장', '본부장', '실장'];
+  for (const honorific of honorifics) {
+    // 끝에서 제거
+    if (normalized.endsWith(honorific)) {
+      normalized = normalized.slice(0, -honorific.length).trim();
+    }
+  }
+  
+  // 2. 직책/수식어 패턴 제거 ("20대 대통령 영부인 김건희" → "김건희")
+  // 한국어: "직책 + 이름" 패턴에서 이름만 추출
+  const koreanNamePattern = /([가-힣]{2,4})$/; // 끝에 있는 2-4글자 한글 이름
+  const koreanMatch = normalized.match(koreanNamePattern);
+  if (koreanMatch && normalized.length > koreanMatch[1].length + 2) {
+    // 앞에 수식어가 많이 붙어있으면 마지막 이름만 추출
+    const potentialName = koreanMatch[1];
+    // "김건희", "홍길동" 같은 일반적인 한국 이름 패턴 확인
+    if (potentialName.length >= 2 && potentialName.length <= 4) {
+      const beforeName = normalized.slice(0, -potentialName.length).trim();
+      // 앞에 직책이나 수식어가 있는지 확인 (띄어쓰기나 긴 문구)
+      if (beforeName.includes(' ') || beforeName.length > 6) {
+        normalized = potentialName;
+      }
+    }
+  }
+  
+  // 3. 영어 호칭 제거 (Mr., Ms., Dr., Prof., President 등)
+  normalized = normalized
+    .replace(/^(Mr\.|Mrs\.|Ms\.|Dr\.|Prof\.|President|CEO|Chairman)\s+/gi, '')
+    .replace(/\s+(Jr\.|Sr\.|III|IV)$/gi, '');
+  
+  // 4. 특수문자 및 괄호 내용 제거
+  normalized = normalized
+    .replace(/\([^)]*\)/g, '') // 괄호와 내용 제거
+    .replace(/\[[^\]]*\]/g, '') // 대괄호와 내용 제거
+    .replace(/[,\.;:]/g, '')     // 구두점 제거
+    .trim();
+  
+  // 5. 연속 공백을 하나로
+  normalized = normalized.replace(/\s+/g, ' ');
+  
+  console.log(`[🎯 이름 정규화] "${name}" → "${normalized}"`);
+  return normalized;
+}
+
+// 🎯 이름 유사도 검사 함수 - 정규화 후 부분 일치 확인
+function isSimilarName(name1: string, name2: string): boolean {
+  const n1 = normalizeCharacterName(name1).toLowerCase();
+  const n2 = normalizeCharacterName(name2).toLowerCase();
+  
+  // 정규화 후 완전 일치
+  if (n1 === n2) return true;
+  
+  // 한쪽이 다른 쪽을 포함
+  if (n1.includes(n2) || n2.includes(n1)) return true;
+  
+  // 공백 제거 후 비교 ("김 건희" vs "김건희")
+  const n1NoSpace = n1.replace(/\s+/g, '');
+  const n2NoSpace = n2.replace(/\s+/g, '');
+  if (n1NoSpace === n2NoSpace) return true;
+  if (n1NoSpace.includes(n2NoSpace) || n2NoSpace.includes(n1NoSpace)) return true;
+  
+  return false;
+}
+
 
 
 
@@ -10980,42 +11049,36 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       
       console.log(`[🔎 DISAMBIGUATE] 인물 검색 시작: ${characterName}`);
       
-      // 🎯 DB 확인: 이미 생성된 CallNAsk 캐릭터가 있는지 검색 (API 호출 절약)
+      // 🎯 1단계: DB 정규화 검색 - 호칭/직책 제거 후 검색
       const trimmedName = characterName.trim();
+      const normalizedInput = normalizeCharacterName(trimmedName);
       
-      // 1차: 정확히 일치하는 이름 검색
-      let existingAgents = await db
+      // 모든 CallNAsk 캐릭터 가져오기 (활성화된 것만)
+      const allCallnaskAgents = await db
         .select()
         .from(agents)
         .where(
           and(
             eq(agents.category, 'CallNAsk'),
-            eq(agents.name, trimmedName),
-            eq(agents.isActive, true)
+            eq(agents.isActive, true),
+            eq(agents.visibility, 'public')
           )
         )
-        .limit(10);
+        .limit(100);
       
-      // 2차: 정확히 일치하지 않으면 유사한 이름 검색 (ILIKE - 대소문자 무시)
-      if (existingAgents.length === 0) {
-        existingAgents = await db
-          .select()
-          .from(agents)
-          .where(
-            and(
-              eq(agents.category, 'CallNAsk'),
-              sql`LOWER(${agents.name}) LIKE LOWER(${'%' + trimmedName + '%'})`,
-              eq(agents.isActive, true)
-            )
-          )
-          .limit(10);
-        
-        if (existingAgents.length > 0) {
-          console.log(`[💾 DB 유사 검색] "${trimmedName}" → ${existingAgents.length}명 발견: ${existingAgents.map(a => a.name).join(', ')}`);
-        }
+      // 정규화 기반 필터링
+      let existingAgents = allCallnaskAgents.filter(agent => 
+        isSimilarName(agent.name, trimmedName)
+      );
+      
+      if (existingAgents.length > 0) {
+        console.log(`[✅ DB 정규화 검색] "${trimmedName}" (정규화: "${normalizedInput}") → ${existingAgents.length}명 발견: ${existingAgents.map(a => a.name).join(', ')}`);
       } else {
-        console.log(`[💾 DB 정확 일치] 기존 캐릭터 발견: ${trimmedName} (${existingAgents.length}명)`);
+        console.log(`[❌ DB 정규화 검색] "${trimmedName}" (정규화: "${normalizedInput}") → 일치 없음`);
       }
+      
+      // 최대 10명으로 제한
+      existingAgents = existingAgents.slice(0, 10);
       
       if (existingAgents.length > 0) {
         // 기존 캐릭터를 후보 형식으로 변환
@@ -11203,18 +11266,29 @@ Rules:
       const characterName = candidate.fullName.trim();
       console.log(`[🎭 CONFIRM CHARACTER] 선택된 인물로 캐릭터 생성: ${characterName}`);
       
-      // 중복 체크: DB에 동일한 이름의 CallNAsk 캐릭터가 있는지 확인
-      const [existingAgent] = await db
+      // 🎯 중복 체크: 정규화 기반 검색으로 동일 인물 확인
+      const allCallnaskAgents = await db
         .select()
         .from(agents)
         .where(
           and(
             eq(agents.category, 'CallNAsk'),
-            eq(agents.name, characterName),
-            eq(agents.isActive, true)
+            eq(agents.isActive, true),
+            eq(agents.visibility, 'public')
           )
         )
-        .limit(1);
+        .limit(100);
+      
+      // 정규화 기반 중복 체크
+      const similarAgents = allCallnaskAgents.filter(agent => 
+        isSimilarName(agent.name, characterName)
+      );
+      
+      const existingAgent = similarAgents.length > 0 ? similarAgents[0] : null;
+      
+      if (existingAgent && existingAgent.name !== characterName) {
+        console.log(`[🎯 유사 인물 발견] "${characterName}" → 기존 "${existingAgent.name}" 재사용`);
+      }
       
       let agentToUse;
       
