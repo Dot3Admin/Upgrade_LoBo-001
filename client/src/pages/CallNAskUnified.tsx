@@ -1061,17 +1061,40 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
               </Card>
             ))}
           </div>
-          <div className="flex justify-end gap-2 mt-4">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setShowCandidatesDialog(false);
-                pendingQuestionRef.current = null;
-              }}
-              data-testid="button-cancel-selection"
-            >
-              취소
-            </Button>
+          <div className="flex justify-between items-center mt-4">
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              💡 원하는 인물이 없나요?
+            </p>
+            <div className="flex gap-2">
+              <Button
+                variant="default"
+                onClick={() => {
+                  setShowCandidatesDialog(false);
+                  setShowManageModal(true);
+                  setActiveTab("create-view");
+                  setShowDetailedSearch(true);
+                  
+                  // 캐릭터 이름 자동 입력: pendingQuestion 또는 candidatesList에서 가져오기
+                  const characterName = pendingQuestionRef.current?.characterName 
+                    || candidatesList[0]?.fullName 
+                    || '';
+                  setCreateViewInput(characterName);
+                }}
+                data-testid="button-detailed-search"
+              >
+                🔍 상세 검색
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowCandidatesDialog(false);
+                  pendingQuestionRef.current = null;
+                }}
+                data-testid="button-cancel-selection"
+              >
+                취소
+              </Button>
+            </div>
           </div>
         </DialogContent>
       </Dialog>
