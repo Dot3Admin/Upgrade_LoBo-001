@@ -1046,10 +1046,14 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       }
       
       // 📚 RAG 컨텍스트 추가 (업로드된 문서 기반) - 범용 LLM도 포함
+      // 🎯 3단 Waterfall: Internal → RAG → Web (CallNAsk 캐릭터)
       enhancedProfessionalPrompt = await enhancePromptWithRAG(
         agent.id,
         userMessage,
-        enhancedProfessionalPrompt
+        enhancedProfessionalPrompt,
+        agent.name,
+        agent.description || '',
+        agent.category
       );
       console.log(`[📚 RAG] ${agent.name}: 문서 기반 컨텍스트 검색 완료`);
       
@@ -5170,10 +5174,14 @@ ${characterBriefs}
       }
 
       // 📚 RAG 컨텍스트 추가 (임베딩 기반 검색)
+      // 🎯 3단 Waterfall: Internal → RAG → Web (CallNAsk 캐릭터)
       professionalPrompt = await enhancePromptWithRAG(
         agent.id,
         question,
-        professionalPrompt
+        professionalPrompt,
+        agent.name,
+        agent.description || '',
+        agent.category
       );
       console.log(`[📚 RAG Group Chat] ${agent.name}: 문서 기반 컨텍스트 검색 완료`);
 

@@ -1,17 +1,129 @@
 import { searchDocumentChunks } from './documentProcessor';
+import { determineSearchStrategy } from './gemini';
+import { executeGoogleSearch } from './search/searchClient';
 
+/**
+ * 🎯 3단 폭포수(Waterfall) RAG 시스템
+ * Internal (기본 지식) → RAG (문서 검색) → Web (구글 검색)
+ */
+export async function enhancePromptWithRAG(
+  agentId: number,
+  question: string,
+  existingPrompt: string,
+  agentName: string = '',
+  agentDescription: string = '',
+  agentCategory?: string | null
+): Promise<string> {
+  try {
+    // 🎯 Step 1: Knowledge Router - 검색 전략 결정
+    let strategy: "internal" | "rag" | "web" = "rag"; // 기본값
+    
+    // CallNAsk 캐릭터는 항상 Knowledge Router를 통해 전략 결정
+    if (agentCategory === 'CallNAsk' && agentName && agentDescription) {
+      strategy = await determineSearchStrategy(question, agentName, agentDescription);
+    } else {
+      // 일반 캐릭터는 RAG 검색 우선
+      console.log(`[🎯 Waterfall] ${agentName || 'Agent'}: 일반 캐릭터 - RAG 전략 사용`);
+    }
+    
+    // 🚀 Step 2: Internal (기본 지식) - 검색 없이 바로 답변
+    if (strategy === 'internal') {
+      console.log(`[🎯 Waterfall] ${agentName}: Internal 전략 - 검색 없이 기본 지식으로 답변`);
+      return existingPrompt;
+    }
+    
+    // 📚 Step 3: RAG (문서 검색)
+    let contextData = '';
+    
+    if (strategy === 'rag' || strategy === 'web') {
+      console.log(`[🎯 Waterfall] ${agentName}: 1차 시도 - RAG 검색 실행`);
+      
+      const chunks = await searchDocumentChunks(agentId, question, 5);
+      
+      if (chunks.length > 0 && chunks[0].score) {
+        const topScore = chunks[0].score;
+        const QUALITY_THRESHOLD = 3.0; // 10점 만점 기준
+        
+        console.log(`[📚 RAG] 최고 점수: ${topScore.toFixed(2)}/10.0`);
+        
+        if (topScore >= QUALITY_THRESHOLD) {
+          // RAG 품질이 충분함
+          console.log(`[✅ RAG] 품질 충분 (${topScore.toFixed(2)} >= ${QUALITY_THRESHOLD}) - RAG 정보 사용`);
+          
+          const contextParts = [
+            '다음은 업로드된 문서에서 관련 정보입니다:',
+            '',
+            ...chunks.map((chunk: any, index: number) => {
+              return `[문서 ${index + 1}] (점수: ${chunk.score?.toFixed(2) || 'N/A'})\n${chunk.content}\n`;
+            }),
+            '위 정보를 참고하여 답변해주세요.'
+          ];
+          
+          contextData = contextParts.join('\n');
+        } else {
+          // RAG 품질이 낮음 → Web으로 승격
+          console.log(`[⚠️ RAG] 품질 부족 (${topScore.toFixed(2)} < ${QUALITY_THRESHOLD}) - 구글 검색으로 전환`);
+          strategy = 'web';
+        }
+      } else {
+        // RAG 결과 없음 → Web으로 승격
+        console.log(`[⚠️ RAG] 관련 문서 없음 - 구글 검색으로 전환`);
+        strategy = 'web';
+      }
+    }
+    
+    // 🌐 Step 4: Web (구글 검색)
+    if (strategy === 'web' && !contextData) {
+      console.log(`[🎯 Waterfall] ${agentName}: 2차 시도 - 구글 검색 실행`);
+      
+      try {
+        // executeGoogleSearch는 SearchChunk[] 형태로 반환 ({ url, title, snippet })
+        const searchResults = await executeGoogleSearch(question, 5);
+        
+        if (searchResults && searchResults.length > 0) {
+          console.log(`[🌐 Google Search] ${searchResults.length}개 결과 발견`);
+          
+          const webContextParts = [
+            '다음은 구글 검색 결과입니다:',
+            '',
+            ...searchResults.slice(0, 3).map((result, index: number) => {
+              return `[검색 결과 ${index + 1}]\n제목: ${result.title}\n내용: ${result.snippet}\n출처: ${result.url}\n`;
+            }),
+            '위 최신 정보를 참고하여 답변해주세요.'
+          ];
+          
+          contextData = webContextParts.join('\n');
+        } else {
+          console.log(`[⚠️ Google Search] 검색 결과 없음`);
+        }
+      } catch (error) {
+        console.error('[❌ Google Search Error]', error);
+      }
+    }
+    
+    // 최종 프롬프트 생성
+    if (contextData) {
+      return `${existingPrompt}\n\n${contextData}`;
+    }
+    
+    return existingPrompt;
+    
+  } catch (error) {
+    console.error('[❌ Waterfall System Error]', error);
+    return existingPrompt;
+  }
+}
+
+/**
+ * Legacy function - 하위 호환성 유지
+ */
 export async function getRAGContext(agentId: number, question: string): Promise<string> {
   try {
-    console.log(`[RAG] Searching document chunks for agent ${agentId}...`);
-    
     const chunks = await searchDocumentChunks(agentId, question, 5);
     
     if (chunks.length === 0) {
-      console.log('[RAG] No relevant document chunks found');
       return '';
     }
-    
-    console.log(`[RAG] Found ${chunks.length} relevant chunks`);
     
     const contextParts = [
       '다음은 업로드된 문서에서 관련 정보입니다:',
@@ -28,18 +140,4 @@ export async function getRAGContext(agentId: number, question: string): Promise<
     console.error('[RAG] Error retrieving context:', error);
     return '';
   }
-}
-
-export async function enhancePromptWithRAG(
-  agentId: number,
-  question: string,
-  existingPrompt: string
-): Promise<string> {
-  const ragContext = await getRAGContext(agentId, question);
-  
-  if (!ragContext) {
-    return existingPrompt;
-  }
-  
-  return `${existingPrompt}\n\n${ragContext}`;
 }
