@@ -1,0 +1,110 @@
+**[기본 지식(Internal) → RAG(Vector DB) → 구글 검색(Web)]**의 3단 폭포수(Waterfall) 방식을 구현하기 위한 논리와 코드 구조를 제안해 드립니다.
+
+핵심은 CallNAsk 우회 코드를 삭제하고, **지능형 판단 로직(Knowledge Router)**을 심는 것입니다.
+
+🛠️ 해결 솔루션: "지식 판단 라우터(Knowledge Router)" 도입
+단순히 checkKnowledgeBoundary를 우회하는 것이 아니라, Gemini에게 **"이 질문을 답하기 위해 외부 정보가 필요한가?"**를 먼저 물어보는 단계가 필요합니다.
+
+다음은 server/openai.ts (또는 해당 로직이 있는 곳)를 수정하는 개념적인 코드 흐름입니다.
+
+1. 기존의 우회 코드 삭제
+가장 먼저, 문제의 원인이었던 무조건 return { mode: "answer" } 부분을 삭제하거나 주석 처리합니다.
+
+TypeScript
+
+// ❌ 삭제 또는 주석 처리
+// if (agentCategory === 'CallNAsk') {
+//   console.log(`[🎯 CallNAsk 우회] ...`);
+//   return { mode: "answer", ... };
+// }
+2. 새로운 로직: 3단 폭포수 (Waterfall) 구현
+이 로직은 비용과 속도를 고려하여 순차적으로 실행됩니다.
+
+[Step 1] Gemini에게 "검색 필요 여부" 판단 요청 (Router) 가벼운 프롬프트로 질문을 분석합니다. (Gemini Flash는 빠르고 저렴하므로 이 단계의 부담이 적습니다.)
+
+TypeScript
+
+async function determineSearchStrategy(userQuery: string, agentContext: string) {
+  // 프롬프트: 너는 검색 전략가다. 사용자의 질문이 너의 기본 지식으로 충분한지,
+  // 아니면 RAG(내부 문서)나 Web(최신 뉴스) 검색이 필요한지 판단해라.
+  const prompt = `
+    Analyze the user's query: "${userQuery}"
+    Context: The user is talking to "${agentContext}".
+
+    Determine the best strategy to answer:
+    1. "internal": If the question is greetings, philosophical, or general knowledge (e.g., "What is love?").
+    2. "rag": If the question is about specific past events, bio, or documents related to the persona (e.g., "What did you say about X?").
+    3. "web": If the question is about very recent news (last 24h), breaking news, or facts that might be missing from internal/rag.
+
+    Output ONLY one word: internal, rag, or web.
+  `;
+
+  const strategy = await callGemini(prompt); // "internal" | "rag" | "web"
+  return strategy.trim().toLowerCase();
+}
+[Step 2] 전략에 따른 분기 처리 (Waterfall)
+
+여기서 핵심은 실패 시 다음 단계로 넘어가는(Fallback) 구조입니다.
+
+TypeScript
+
+async function processQuery(userQuery: string) {
+  // 1. 전략 수립
+  let strategy = await determineSearchStrategy(userQuery, "김건희");
+  let contextData = "";
+
+  // 2. 전략 실행 및 Fallback (폭포수 로직)
+
+  // [Case A] RAG 검색이 필요하거나, Web이라고 했지만 RAG를 먼저 확인해보고 싶은 경우
+  if (strategy === 'rag' || strategy === 'web') {
+    console.log("🔍 1차 시도: RAG 검색 실행");
+    const ragResult = await searchVectorDB(userQuery);
+
+    if (ragResult && ragResult.score > 0.8) {
+      // RAG 품질이 좋으면 채택
+      contextData = ragResult.content;
+      console.log("✅ RAG 정보 충분함");
+    } else {
+      // RAG 결과가 없거나(score 낮음) 품질이 나쁘면 -> Web으로 승격
+      console.log("⚠️ RAG 정보 부족 -> 구글 검색으로 전환");
+      strategy = 'web'; 
+    }
+  }
+
+  // [Case B] Web 검색 (처음부터 Web이었거나, RAG에서 실패해서 넘어온 경우)
+  if (strategy === 'web') {
+    console.log("globe 2차 시도: 구글 검색 실행");
+    const webResult = await googleSearch(userQuery);
+    
+    if (webResult) {
+      contextData = webResult.snippet;
+    }
+  }
+
+  // 3. 최종 답변 생성 (수집된 정보가 있으면 context에 포함)
+  const finalResponse = await generatePersonaResponse(userQuery, contextData);
+  return finalResponse;
+}
+💡 로직 요약
+기본 지식(Internal):
+
+라우터가 "이건 그냥 인사말이네" 혹은 "일반적인 철학 질문이네"라고 판단하면 → 검색 없이 바로 답변. (속도 최상)
+
+RAG(Vector DB):
+
+라우터가 "구체적 사실 확인 필요"라고 판단하면 → RAG 검색.
+
+검색 결과의 **유사도(Similarity Score)**가 높으면 그것을 사용.
+
+구글 서치(Web):
+
+라우터가 "완전 최신 뉴스"라고 판단했거나,
+
+RAG를 뒤져봤는데 유사도 점수가 낮을 때(정보가 없을 때) → 구글 검색 실행.
+
+✨ 기대 효과
+비용 절감: 모든 질문에 구글 검색을 하지 않고, 내부 DB(RAG)에 있으면 구글 API 비용을 아낄 수 있습니다.
+
+정확도 향상: 김건희 여사 관련 과거 발언록(RAG)이 있다면 우선적으로 참고하되, 없는 내용(최근 이슈)은 구글에서 찾아오므로 "모른다"거나 "환각"을 말할 확률이 비약적으로 줄어듭니다.
+
+유연성: checkKnowledgeBoundary를 단순히 켜고 끄는 것이 아니라, 질문의 성격에 따라 유동적으로 대처하게 됩니다.

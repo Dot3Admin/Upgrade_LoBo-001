@@ -589,3 +589,65 @@ export async function generateGeminiStructuredResponse<T>(
     throw new Error(`Gemini structured response error: ${error.message || "Unknown error"}`);
   }
 }
+
+/**
+ * 🎯 Knowledge Router - 검색 전략 판단
+ * 3단 폭포수(Waterfall) 시스템의 첫 단계: 질문을 분석하여 검색 전략 결정
+ * @returns "internal" | "rag" | "web"
+ */
+export async function determineSearchStrategy(
+  userQuery: string,
+  agentName: string,
+  agentDescription: string
+): Promise<"internal" | "rag" | "web"> {
+  const systemPrompt = `You are a search strategy analyzer. Your job is to determine the best information retrieval strategy for answering user questions.`;
+
+  const userPrompt = `Analyze this query and determine the best strategy:
+
+**User Query:** "${userQuery}"
+
+**Agent Context:** 
+- Name: ${agentName}
+- Description: ${agentDescription}
+
+**Strategy Options:**
+1. "internal": Use for general greetings, philosophical questions, or common knowledge that doesn't require specific facts.
+   Examples: "안녕하세요", "What is love?", "Tell me about yourself"
+
+2. "rag": Use for questions about specific past events, biographical information, or documented facts about the persona.
+   Examples: "당신의 과거 발언은?", "What did you say about X?", "Tell me about your career"
+
+3. "web": Use for very recent news (last 24 hours), breaking events, current controversies, or real-time information.
+   Examples: "디올백 사건에 대한 입장은?", "What happened with the scandal?", "Recent news about you"
+
+**Decision Rules:**
+- If the question mentions specific recent events, scandals, controversies, or news → "web"
+- If the question asks about documented past facts, career, or historical statements → "rag"
+- If the question is a simple greeting, philosophical, or general → "internal"
+- When in doubt between "rag" and "web", choose "rag" first (cost-effective)
+
+Output JSON format:
+{
+  "strategy": "internal" | "rag" | "web",
+  "reason": "brief explanation in Korean"
+}`;
+
+  try {
+    const result = await generateGeminiStructuredResponse<{
+      strategy: "internal" | "rag" | "web";
+      reason: string;
+    }>(systemPrompt, userPrompt, {
+      model: "gemini-2.0-flash-lite",
+      temperature: 0.1,
+    });
+
+    console.log(`[🎯 Knowledge Router] ${agentName}: ${userQuery.slice(0, 50)}... → Strategy: ${result.strategy} (${result.reason})`);
+    
+    return result.strategy;
+  } catch (error: any) {
+    console.error("[Knowledge Router Error]", error);
+    // Fallback: 에러 시 RAG 전략 사용 (안전한 기본값)
+    console.log(`[🎯 Knowledge Router] Error occurred, defaulting to "rag" strategy`);
+    return "rag";
+  }
+}
