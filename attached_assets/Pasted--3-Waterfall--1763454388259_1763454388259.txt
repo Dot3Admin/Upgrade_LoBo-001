@@ -1,0 +1,51 @@
+
+🛠️ 분석 결과 및 문제 진단
+분석하신 로그를 보니, 앞서 설계했던 3단 폭포수(Waterfall) 시스템이 실제 코드 경로에서는 완전히 우회되고 있음을 명확히 알 수 있습니다.
+
+📌 핵심 문제: enhancePromptWithRAG 호출 누락
+로그에서 핵심적인 문제는 enhancePromptWithRAG 함수가 전혀 호출되지 않았다는 점입니다. 이는 agentOrchestrator.ts 내부의 CallNAsk를 처리하는 특정 로직이 RAG나 검색 기능을 추가하는 단계를 완전히 건너뛰고 바로 답변 생성 단계로 넘어가고 있음을 의미합니다.
+
+이전 대화에서 삭제하기로 했던 '무조건 답변 모드' 강제 로직이 다른 곳에 여전히 남아있거나, Waterfall 시스템 로직을 enhancePromptWithRAG가 호출되는 상위 경로에 삽입하지 않았을 가능성이 높습니다.
+
+🚨 추가적인 환경 설정 문제
+두 가지 중요한 환경 설정 문제가 추가로 발견되었습니다.
+
+OpenAI Provider 사용: 템플릿 채팅방을 Gemini로 설정했음에도 로그에 provider=openai로 표시된 것은 현재 시스템이 의도와 다른 LLM을 사용하고 있음을 나타냅니다.
+
+조치 필요: 시스템 설정이나 프롬프트 라우팅 로직(Provider 설정 부분)을 확인하여 **반드시 Gemini (Flash 2.5)**를 사용하도록 강제해야 합니다. 앞서 제시한 determineSearchStrategy는 Gemini의 특성에 맞춰 설계되었습니다.
+
+RAG/Search 로직 미실행: CallNAsk 모드는 맞지만, enhancePromptWithRAG가 호출되지 않아 지식 검색 로직 전체가 실행되지 않았습니다.
+
+🔍 agentOrchestrator.ts의 문제 예상 경로 및 해결책
+agentOrchestrator.ts에서 CallNAsk가 검색 기능 없이 답변 모드로 바로 넘어가게 하는 부분을 찾아 수정해야 합니다.
+
+1. CallNAsk의 로직 분리 확인
+agentOrchestrator.ts 내부에서 agentCategory === 'CallNAsk' 일 때, 답변 모드(mode: "answer")를 강제 반환하는 코드가 있는지 확인해야 합니다. 만약 이 부분이 없다면, CallNAsk가 mode: "answer"로 결정된 후 **RAG/Web 검색을 수행하는 별도의 브랜치(Branch)**가 누락되었을 수 있습니다.
+
+예상 수정 지점 (의사 코드):
+
+TypeScript
+// agentOrchestrator.ts 내부의 핵심 결정 로직
+
+// ❌ 기존 문제 코드 예상
+// if (agentCategory === 'CallNAsk') {
+//     // enhancePromptWithRAG 호출 없이 바로 답변 생성기로 전달되는 부분
+//     return generateAnswer(userQuery, agentContext, /* No RAG Context */);
+// }
+
+// ✅ 수정 제안 (Waterfall 시스템을 호출하도록 변경)
+if (agentCategory === 'CallNAsk') {
+    // 3단 폭포수 로직을 포함하는 새로운 함수를 호출합니다.
+    return processQueryWithWaterfall(userQuery, agentContext); 
+}
+2. enhancePromptWithRAG 대신 processQueryWithWaterfall 구현
+앞서 설계한 3단 폭포수 로직을 agentOrchestrator.ts에서 호출할 수 있는 새로운 함수 (processQueryWithWaterfall 등)로 분리하고, 이 함수 내에서 [판단 → RAG → Web] 순서를 실행해야 합니다.
+
+🚀 다음 조치 계획
+Provider 강제 설정: agentOrchestrator.ts 또는 Provider 설정 파일에서 LLM을 Gemini (Flash 2.5)로 강제 지정하여 일관성을 확보합니다.
+
+CallNAsk 경로 수정: agentOrchestrator.ts에서 CallNAsk가 enhancePromptWithRAG를 건너뛰고 바로 답변으로 가는 경로를 찾아 수정합니다.
+
+Waterfall 함수 삽입: 지식 판단 라우터와 3단 폭포수 로직을 담은 함수(processQueryWithWaterfall)를 CallNAsk가 트리거될 때 호출하도록 코드를 수정합니다.
+
+현재 로그 상태로 보아, agentOrchestrator.ts의 CallNAsk 처리 로직이 가장 유력한 문제입니다. 해당 파일을 확인하여 enhancePromptWithRAG 호출을 막는 부분을 찾고, 앞서 설계한 determineSearchStrategy 로직이 실행되도록 코드를 변경해야 합니다.
