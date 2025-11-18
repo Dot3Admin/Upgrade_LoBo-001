@@ -11080,32 +11080,17 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       // 최대 10명으로 제한
       existingAgents = existingAgents.slice(0, 10);
       
-      if (existingAgents.length > 0) {
-        // 기존 캐릭터를 후보 형식으로 변환
-        const candidates = existingAgents.map(agent => ({
-          fullName: agent.name,
-          primaryDescriptor: agent.description || `${agent.name}에 대한 설명`,
-          notability: 10,
-          confidence: agent.name.toLowerCase() === trimmedName.toLowerCase() ? 1.0 : 0.8,
-          isUnique: existingAgents.length === 1,
-        }));
-        
-        const responseData = {
-          status: existingAgents.length === 1 ? 'unique' : 'needsSelection',
-          candidates,
-          query: trimmedName,
-        };
-        
-        // 캐시 저장
-        disambiguationCache.set(cacheKey, {
-          data: responseData,
-          expiresAt: Date.now() + 60000,
-        });
-        
-        return res.json(responseData);
-      }
+      // DB 결과를 후보 형식으로 변환
+      const dbCandidates = existingAgents.map(agent => ({
+        fullName: agent.name,
+        primaryDescriptor: agent.description || `${agent.name}에 대한 설명`,
+        notability: 10,
+        confidence: agent.name.toLowerCase() === trimmedName.toLowerCase() ? 1.0 : 0.8,
+        isUnique: false, // 항상 Gemini 결과와 병합하므로 false
+        source: 'db' as const,
+      }));
       
-      console.log(`[🤖 GEMINI API] DB에 없음, AI로 검색: ${trimmedName}`);
+      console.log(`[🤖 GEMINI API] DB 결과 ${dbCandidates.length}명 + AI 검색 병합: ${trimmedName}`);
       
       // 언어 감지
       const isKorean = /[ㄱ-ㅎ|ㅏ-ㅣ|가-힣]/.test(characterName.trim());
@@ -11180,27 +11165,64 @@ Rules:
       const responseText = result.response.text();
       
       // JSON 파싱
-      let candidates;
+      let geminiCandidates;
       try {
         const jsonText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-        candidates = JSON.parse(jsonText);
+        geminiCandidates = JSON.parse(jsonText);
         
-        if (!Array.isArray(candidates)) {
+        if (!Array.isArray(geminiCandidates)) {
           throw new Error('Expected array of candidates');
         }
       } catch (parseError) {
         console.error('[❌ DISAMBIGUATE PARSE] 파싱 실패:', responseText);
+        // Gemini 파싱 실패 시 DB 결과만 반환
+        if (dbCandidates.length > 0) {
+          const responseData = {
+            status: dbCandidates.length === 1 ? 'unique' : 'needsSelection',
+            candidates: dbCandidates,
+            query: trimmedName,
+          };
+          disambiguationCache.set(cacheKey, {
+            data: responseData,
+            expiresAt: Date.now() + 60000,
+          });
+          return res.json(responseData);
+        }
         return res.status(500).json({ message: '인물 검색 중 오류가 발생했습니다.' });
       }
       
-      // 유일성 판단: Gemini가 반환한 isUnique 값과 후보 개수를 모두 고려
-      // - 후보가 1명이고 isUnique=true → 유일한 인물
-      // - 후보가 여러 명 → 사용자 선택 필요 (동명이인)
-      const isUnique = candidates.length === 1 && candidates[0].isUnique === true;
+      // 🎯 DB + Gemini 결과 병합 (매우 엄격한 중복 제거 - 완전 일치만)
+      // DB 결과를 맨 앞에 배치하고, Gemini 결과 중 중복되지 않는 항목 추가
+      // "김건희 (영부인)" vs "김건희 (기업인)"은 서로 다른 인물로 처리
+      const allCandidates = [...dbCandidates];
+      
+      for (const geminiCandidate of geminiCandidates) {
+        // fullName과 primaryDescriptor가 완전히 일치하는 경우에만 중복으로 판단
+        const isDuplicate = allCandidates.some(existing => {
+          const sameFullName = existing.fullName.trim().toLowerCase() === geminiCandidate.fullName.trim().toLowerCase();
+          const sameDescriptor = existing.primaryDescriptor?.trim().toLowerCase() === geminiCandidate.primaryDescriptor?.trim().toLowerCase();
+          
+          // 이름과 설명이 모두 완전히 일치해야 중복
+          return sameFullName && sameDescriptor;
+        });
+        
+        if (!isDuplicate) {
+          allCandidates.push({
+            ...geminiCandidate,
+            source: 'gemini' as const,
+          });
+        }
+      }
+      
+      // 최대 20명으로 제한
+      const finalCandidates = allCandidates.slice(0, 20);
+      
+      // 유일성 판단: DB + Gemini 병합 결과가 1명이고 유일하면 unique
+      const isUnique = finalCandidates.length === 1 && finalCandidates[0].isUnique === true;
       
       const responseData = {
         status: isUnique ? 'unique' : 'needsSelection',
-        candidates,
+        candidates: finalCandidates,
         query: characterName.trim(),
       };
       
@@ -11210,7 +11232,7 @@ Rules:
         expiresAt: Date.now() + 60000,
       });
       
-      console.log(`[✅ DISAMBIGUATE] ${candidates.length}명 검색 완료, 유일성: ${isUnique}`);
+      console.log(`[✅ DISAMBIGUATE] DB ${dbCandidates.length}명 + Gemini ${geminiCandidates.length}명 → 병합 ${finalCandidates.length}명, 유일성: ${isUnique}`);
       
       res.json(responseData);
       
