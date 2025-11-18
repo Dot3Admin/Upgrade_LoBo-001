@@ -10577,6 +10577,13 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         assistantId: originalRoom.assistantId,
         threadId: originalRoom.threadId,
         relationshipMatrix: originalRoom.relationshipMatrix,
+        // 🎯 AI 설정 복사 (provider, model, temperature)
+        // selectedLlmProvider 기반으로 provider 결정 ('gemini' or 'openai')
+        provider: (originalRoom as any).provider || 
+                  (originalRoom.selectedLlmProvider === 'gemini' ? 'gemini' : 'openai'),
+        model: originalRoom.model || 
+               (originalRoom.selectedLlmProvider === 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini'),
+        temperature: (originalRoom as any).temperature,
       });
       
       console.log('[✅ CLONE] 새 채팅방 생성 완료:', { 
