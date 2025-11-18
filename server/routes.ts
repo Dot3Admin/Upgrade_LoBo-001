@@ -11780,132 +11780,131 @@ CRITICAL:
         return res.status(404).json({ message: '캐릭터를 찾을 수 없습니다.' });
       }
       
-      // 🎯 1. conversations 이동
-      await db
-        .update(conversations)
-        .set({ agentId: targetId })
-        .where(eq(conversations.agentId, sourceId));
-      console.log(`[✅ MERGE] conversations 이동 완료`);
-      
-      // 🎯 2. group_chat_agents 이동 (중복 제거)
-      // 먼저 targetId로 이미 존재하는 group_chat_id들을 조회
-      const existingGroupChats = await db
-        .select({ groupChatId: groupChatAgents.groupChatId })
-        .from(groupChatAgents)
-        .where(eq(groupChatAgents.agentId, targetId));
-      
-      const existingGroupChatIds = new Set(existingGroupChats.map(gc => gc.groupChatId));
-      
-      // sourceId의 group_chat_agents 조회
-      const sourceGroupChats = await db
-        .select()
-        .from(groupChatAgents)
-        .where(eq(groupChatAgents.agentId, sourceId));
-      
-      // 중복되지 않는 것만 targetId로 업데이트
-      for (const gc of sourceGroupChats) {
-        if (!existingGroupChatIds.has(gc.groupChatId)) {
-          await db
-            .update(groupChatAgents)
-            .set({ agentId: targetId })
-            .where(and(
-              eq(groupChatAgents.groupChatId, gc.groupChatId),
-              eq(groupChatAgents.agentId, sourceId)
-            ));
-        } else {
-          // 중복이면 sourceId 항목 삭제
-          await db
-            .delete(groupChatAgents)
-            .where(and(
-              eq(groupChatAgents.groupChatId, gc.groupChatId),
-              eq(groupChatAgents.agentId, sourceId)
-            ));
+      // 🔐 트랜잭션으로 모든 데이터 이동 (all-or-nothing)
+      await db.transaction(async (tx) => {
+        // 🎯 1. conversations 이동
+        await tx
+          .update(conversations)
+          .set({ agentId: targetId })
+          .where(eq(conversations.agentId, sourceId));
+        console.log(`[✅ MERGE] conversations 이동 완료`);
+        
+        // 🎯 2. group_chat_agents 이동 (중복 제거)
+        const existingGroupChats = await tx
+          .select({ groupChatId: groupChatAgents.groupChatId })
+          .from(groupChatAgents)
+          .where(eq(groupChatAgents.agentId, targetId));
+        
+        const existingGroupChatIds = new Set(existingGroupChats.map(gc => gc.groupChatId));
+        
+        const sourceGroupChats = await tx
+          .select()
+          .from(groupChatAgents)
+          .where(eq(groupChatAgents.agentId, sourceId));
+        
+        for (const gc of sourceGroupChats) {
+          if (!existingGroupChatIds.has(gc.groupChatId)) {
+            await tx
+              .update(groupChatAgents)
+              .set({ agentId: targetId })
+              .where(and(
+                eq(groupChatAgents.groupChatId, gc.groupChatId),
+                eq(groupChatAgents.agentId, sourceId)
+              ));
+          } else {
+            await tx
+              .delete(groupChatAgents)
+              .where(and(
+                eq(groupChatAgents.groupChatId, gc.groupChatId),
+                eq(groupChatAgents.agentId, sourceId)
+              ));
+          }
         }
-      }
-      console.log(`[✅ MERGE] group_chat_agents 이동 완료`);
-      
-      // 🎯 3. group_chat_user_agent_settings 이동
-      await db
-        .update(groupChatUserAgentSettings)
-        .set({ agentId: targetId })
-        .where(eq(groupChatUserAgentSettings.agentId, sourceId));
-      console.log(`[✅ MERGE] group_chat_user_agent_settings 이동 완료`);
-      
-      // 🎯 4. agentStats 통합 (target이 없으면 이동, 있으면 sourceId 삭제)
-      const [sourceStats, targetStats] = await Promise.all([
-        db.select().from(agentStats).where(eq(agentStats.agentId, sourceId)).limit(1),
-        db.select().from(agentStats).where(eq(agentStats.agentId, targetId)).limit(1),
-      ]);
-      
-      if (sourceStats.length > 0 && targetStats.length === 0) {
-        await db
-          .update(agentStats)
+        console.log(`[✅ MERGE] group_chat_agents 이동 완료`);
+        
+        // 🎯 3. group_chat_user_agent_settings 이동
+        await tx
+          .update(groupChatUserAgentSettings)
           .set({ agentId: targetId })
-          .where(eq(agentStats.agentId, sourceId));
-      } else if (sourceStats.length > 0) {
-        await db.delete(agentStats).where(eq(agentStats.agentId, sourceId));
-      }
-      console.log(`[✅ MERGE] agentStats 이동 완료`);
-      
-      // 🎯 5. characterSpeakingPatterns 이동
-      await db
-        .update(characterSpeakingPatterns)
-        .set({ agentId: targetId })
-        .where(eq(characterSpeakingPatterns.agentId, sourceId));
-      console.log(`[✅ MERGE] characterSpeakingPatterns 이동 완료`);
-      
-      // 🎯 6. tokenUsage 이동
-      await db
-        .update(tokenUsage)
-        .set({ agentId: targetId })
-        .where(eq(tokenUsage.agentId, sourceId));
-      console.log(`[✅ MERGE] tokenUsage 이동 완료`);
-      
-      // 🎯 7. groupChatMessages 이동
-      await db
-        .update(groupChatMessages)
-        .set({ agentId: targetId })
-        .where(eq(groupChatMessages.agentId, sourceId));
-      console.log(`[✅ MERGE] groupChatMessages 이동 완료`);
-      
-      // 🎯 8. agentCanon 통합 (target이 없으면 이동, 있으면 sourceId 삭제)
-      const [sourceCanon, targetCanon] = await Promise.all([
-        db.select().from(agentCanon).where(eq(agentCanon.agentId, sourceId)).limit(1),
-        db.select().from(agentCanon).where(eq(agentCanon.agentId, targetId)).limit(1),
-      ]);
-      
-      if (sourceCanon.length > 0 && targetCanon.length === 0) {
-        await db
-          .update(agentCanon)
+          .where(eq(groupChatUserAgentSettings.agentId, sourceId));
+        console.log(`[✅ MERGE] group_chat_user_agent_settings 이동 완료`);
+        
+        // 🎯 4. agentStats 통합
+        const [sourceStats, targetStats] = await Promise.all([
+          tx.select().from(agentStats).where(eq(agentStats.agentId, sourceId)).limit(1),
+          tx.select().from(agentStats).where(eq(agentStats.agentId, targetId)).limit(1),
+        ]);
+        
+        if (sourceStats.length > 0 && targetStats.length === 0) {
+          await tx
+            .update(agentStats)
+            .set({ agentId: targetId })
+            .where(eq(agentStats.agentId, sourceId));
+        } else if (sourceStats.length > 0) {
+          await tx.delete(agentStats).where(eq(agentStats.agentId, sourceId));
+        }
+        console.log(`[✅ MERGE] agentStats 이동 완료`);
+        
+        // 🎯 5. characterSpeakingPatterns 이동
+        await tx
+          .update(characterSpeakingPatterns)
           .set({ agentId: targetId })
-          .where(eq(agentCanon.agentId, sourceId));
-      } else if (sourceCanon.length > 0) {
-        await db.delete(agentCanon).where(eq(agentCanon.agentId, sourceId));
-      }
-      console.log(`[✅ MERGE] agentCanon 이동 완료`);
-      
-      // 🎯 9. agentHumor 통합 (target이 없으면 이동, 있으면 sourceId 삭제)
-      const [sourceHumor, targetHumor] = await Promise.all([
-        db.select().from(agentHumor).where(eq(agentHumor.agentId, sourceId)).limit(1),
-        db.select().from(agentHumor).where(eq(agentHumor.agentId, targetId)).limit(1),
-      ]);
-      
-      if (sourceHumor.length > 0 && targetHumor.length === 0) {
-        await db
-          .update(agentHumor)
+          .where(eq(characterSpeakingPatterns.agentId, sourceId));
+        console.log(`[✅ MERGE] characterSpeakingPatterns 이동 완료`);
+        
+        // 🎯 6. tokenUsage 이동
+        await tx
+          .update(tokenUsage)
           .set({ agentId: targetId })
-          .where(eq(agentHumor.agentId, sourceId));
-      } else if (sourceHumor.length > 0) {
-        await db.delete(agentHumor).where(eq(agentHumor.agentId, sourceId));
-      }
-      console.log(`[✅ MERGE] agentHumor 이동 완료`);
-      
-      // 🎯 10. sourceId 에이전트 소프트 삭제 (isActive = false)
-      await db
-        .update(agents)
-        .set({ isActive: false })
-        .where(eq(agents.id, sourceId));
-      console.log(`[✅ MERGE] sourceId ${sourceId} 비활성화 완료`);
+          .where(eq(tokenUsage.agentId, sourceId));
+        console.log(`[✅ MERGE] tokenUsage 이동 완료`);
+        
+        // 🎯 7. groupChatMessages 이동
+        await tx
+          .update(groupChatMessages)
+          .set({ agentId: targetId })
+          .where(eq(groupChatMessages.agentId, sourceId));
+        console.log(`[✅ MERGE] groupChatMessages 이동 완료`);
+        
+        // 🎯 8. agentCanon 통합
+        const [sourceCanon, targetCanon] = await Promise.all([
+          tx.select().from(agentCanon).where(eq(agentCanon.agentId, sourceId)).limit(1),
+          tx.select().from(agentCanon).where(eq(agentCanon.agentId, targetId)).limit(1),
+        ]);
+        
+        if (sourceCanon.length > 0 && targetCanon.length === 0) {
+          await tx
+            .update(agentCanon)
+            .set({ agentId: targetId })
+            .where(eq(agentCanon.agentId, sourceId));
+        } else if (sourceCanon.length > 0) {
+          await tx.delete(agentCanon).where(eq(agentCanon.agentId, sourceId));
+        }
+        console.log(`[✅ MERGE] agentCanon 이동 완료`);
+        
+        // 🎯 9. agentHumor 통합
+        const [sourceHumor, targetHumor] = await Promise.all([
+          tx.select().from(agentHumor).where(eq(agentHumor.agentId, sourceId)).limit(1),
+          tx.select().from(agentHumor).where(eq(agentHumor.agentId, targetId)).limit(1),
+        ]);
+        
+        if (sourceHumor.length > 0 && targetHumor.length === 0) {
+          await tx
+            .update(agentHumor)
+            .set({ agentId: targetId })
+            .where(eq(agentHumor.agentId, sourceId));
+        } else if (sourceHumor.length > 0) {
+          await tx.delete(agentHumor).where(eq(agentHumor.agentId, sourceId));
+        }
+        console.log(`[✅ MERGE] agentHumor 이동 완료`);
+        
+        // 🎯 10. sourceId 에이전트 소프트 삭제 (isActive = false)
+        await tx
+          .update(agents)
+          .set({ isActive: false })
+          .where(eq(agents.id, sourceId));
+        console.log(`[✅ MERGE] sourceId ${sourceId} 비활성화 완료`);
+      });
       
       console.log(`[🎉 MERGE COMPLETE] ${sourceAgent[0].name} (ID: ${sourceId}) → ${targetAgent[0].name} (ID: ${targetId})`);
       

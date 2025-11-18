@@ -1061,11 +1061,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
               </Card>
             ))}
           </div>
-          <div className="flex justify-between items-center mt-4">
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              💡 원하는 인물이 없나요?
-            </p>
-            <div className="flex gap-2">
+          <div className="mt-4 space-y-3">
+            {/* 안내 메시지 */}
+            <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+              <p className="text-sm text-blue-900 dark:text-blue-100">
+                💡 <span className="font-semibold">다른 동명이인을 찾으시나요?</span>
+              </p>
+              <p className="text-xs text-blue-700 dark:text-blue-300 mt-1">
+                직업, 소속, 활동 시기 등 추가 정보를 입력하면 더 정확한 결과를 얻을 수 있습니다.
+              </p>
+            </div>
+            
+            {/* 버튼 */}
+            <div className="flex gap-2 justify-end">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowCandidatesDialog(false);
+                  pendingQuestionRef.current = null;
+                }}
+                data-testid="button-cancel-selection"
+              >
+                취소
+              </Button>
               <Button
                 variant="default"
                 onClick={() => {
@@ -1082,17 +1100,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                 }}
                 data-testid="button-detailed-search"
               >
-                🔍 상세 검색
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setShowCandidatesDialog(false);
-                  pendingQuestionRef.current = null;
-                }}
-                data-testid="button-cancel-selection"
-              >
-                취소
+                🔍 다른 동명이인 검색
               </Button>
             </div>
           </div>
