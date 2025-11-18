@@ -403,7 +403,7 @@ export const agents = pgTable("agents", {
   documentManagerIds: jsonb("document_manager_ids").default(JSON.stringify([])), // 문서 업로드/연결 권한자 목록
   
   // 6. 권한 및 접근 설정
-  visibility: varchar("visibility").default("private"), // "private", "custom", "group", "organization"
+  visibility: varchar("visibility").default("private"), // "private", "public", "custom", "group", "organization"
   allowedGroups: jsonb("allowed_groups").default(JSON.stringify([])), // 접근 가능한 사용자 그룹
   agentManagerIds: jsonb("agent_manager_ids").default(JSON.stringify([])), // 에이전트 관리자 목록
   agentEditorIds: jsonb("agent_editor_ids").default(JSON.stringify([])), // 에이전트 편집 가능 사용자 목록
