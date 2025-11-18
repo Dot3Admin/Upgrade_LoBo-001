@@ -517,30 +517,37 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                 </p>
                 
                 {/* 인물 이름 입력창 */}
-                <form onSubmit={handleQuickCreate} className="flex gap-2 max-w-md mx-auto">
-                  <Input
-                    value={quickCreateInput}
-                    onChange={(e) => setQuickCreateInput(e.target.value)}
-                    placeholder="인물 이름을 입력하세요 (예: 이재명, 트럼프, 아인슈타인)"
-                    className="flex-1"
-                    disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending}
-                    data-testid="input-quick-create"
-                  />
-                  <Button
-                    type="submit"
-                    disabled={!quickCreateInput.trim() || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
-                    data-testid="button-quick-create"
-                  >
-                    {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) ? (
-                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                    ) : (
-                      <>
-                        <Plus className="h-4 w-4 mr-1" />
-                        생성
-                      </>
-                    )}
-                  </Button>
-                </form>
+                <div className="max-w-md mx-auto space-y-2">
+                  <form onSubmit={handleQuickCreate} className="flex gap-2">
+                    <Input
+                      value={quickCreateInput}
+                      onChange={(e) => setQuickCreateInput(e.target.value)}
+                      placeholder="인물 이름을 입력하세요 (예: 이재명, 트럼프, 아인슈타인)"
+                      className="flex-1"
+                      disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending}
+                      data-testid="input-quick-create"
+                    />
+                    <Button
+                      type="submit"
+                      disabled={!quickCreateInput.trim() || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
+                      data-testid="button-quick-create"
+                    >
+                      {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) ? (
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                      ) : (
+                        <>
+                          <Plus className="h-4 w-4 mr-1" />
+                          생성
+                        </>
+                      )}
+                    </Button>
+                  </form>
+                  
+                  {/* 💡 3단계: 안내 문구 - 더 정확한 검색 유도 */}
+                  <p className="text-xs text-center text-gray-500 dark:text-gray-400">
+                    💡 더 정확한 결과를 위해 <span className="font-medium text-gray-700 dark:text-gray-300">직업, 소속, 활동 시기</span>를 함께 입력하세요
+                  </p>
+                </div>
 
                 {/* 기존 관점 선택 버튼 (있는 경우만 표시) */}
                 {agents.length > 0 && (

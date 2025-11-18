@@ -11230,6 +11230,149 @@ Rules:
     }
   });
   
+  // 🔍 POST /api/embed/:embedCode/detailed-search - 4단계: 상세 정보 기반 검색
+  app.post('/api/embed/:embedCode/detailed-search', async (req, res) => {
+    try {
+      const { embedCode } = req.params;
+      const { characterName, occupation, affiliation, activePeriod } = req.body;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      
+      // Validation
+      const validation = await validateGuestSession(guestToken || '');
+      if (!validation.valid) {
+        return res.status(401).json({ message: validation.error });
+      }
+      
+      if (!characterName || typeof characterName !== 'string' || !characterName.trim()) {
+        return res.status(400).json({ message: '유효한 캐릭터 이름이 필요합니다.' });
+      }
+      
+      console.log(`[🔍 DETAILED SEARCH] 상세 검색: ${characterName}`, { occupation, affiliation, activePeriod });
+      
+      // 🎯 1. DB 유사 후보 검색 (정규화 기반, 모든 후보 조회)
+      const normalizedInput = normalizeCharacterName(characterName.trim());
+      const allCallnaskAgents = await db
+        .select()
+        .from(agents)
+        .where(
+          and(
+            eq(agents.category, 'CallNAsk'),
+            eq(agents.isActive, true)
+          )
+        )
+        .orderBy(agents.id); // ✅ 결정적 순서 보장
+      
+      const similarAgents = allCallnaskAgents.filter(agent => 
+        isSimilarName(agent.name, characterName)
+      );
+      
+      console.log(`[📊 DB CANDIDATES] ${similarAgents.length}명 유사 후보 발견`);
+      
+      // 🤖 2. Gemini로 상세 프로필 생성 (5+6단계 통합: Google Grounding 포함)
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+      const model = genAI.getGenerativeModel({ 
+        model: 'gemini-2.0-flash-lite',
+        generationConfig: {
+          temperature: 0.5,
+          maxOutputTokens: 2048,
+        },
+        // 🌐 5단계: Google Search Grounding 활성화
+        tools: [{ googleSearch: {} } as any]
+      });
+      
+      const isKorean = /[ㄱ-ㅎ|ㅏ-ㅣ|가-힣]/.test(characterName);
+      
+      // 상세 정보 포함 프롬프트
+      const contextInfo = [
+        occupation && `직업: ${occupation}`,
+        affiliation && `소속: ${affiliation}`,
+        activePeriod && `활동 시기: ${activePeriod}`
+      ].filter(Boolean).join(', ');
+      
+      const prompt = isKorean
+        ? `다음 인물에 대한 상세 정보를 Google 검색을 통해 확인하고 정확한 프로필을 생성하세요:
+
+**인물:** ${characterName}
+${contextInfo ? `**추가 정보:** ${contextInfo}` : ''}
+
+${similarAgents.length > 0 ? `**DB에 있는 유사 인물:**
+${similarAgents.map(a => `- ${a.name}: ${a.description || '설명 없음'}`).join('\n')}
+
+위 인물 중 입력한 인물과 동일한 사람이 있는지 판단해주세요.` : ''}
+
+다음 JSON 형식으로 반환하세요:
+{
+  "isMatch": ${similarAgents.length > 0 ? 'true/false (DB 인물과 동일 인물인지)' : 'false'},
+  "matchedDbId": ${similarAgents.length > 0 ? 'DB 인물의 ID (동일 인물인 경우)' : 'null'},
+  "fullName": "정확한 전체 이름 (한글)",
+  "primaryDescriptor": "주요 경력 및 배경 (2-3문장, 구체적으로)",
+  "confidence": 0.0-1.0 (정보의 신뢰도),
+  "sources": ["출처 URL 1", "출처 URL 2"]
+}
+
+유효한 JSON만 반환하세요.`
+        : `Generate a detailed profile for this person using Google Search:
+
+**Person:** ${characterName}
+${contextInfo ? `**Additional Info:** ${contextInfo}` : ''}
+
+${similarAgents.length > 0 ? `**Similar people in DB:**
+${similarAgents.map(a => `- ${a.name}: ${a.description || 'No description'}`).join('\n')}
+
+Determine if the input person matches any of the above.` : ''}
+
+Return JSON format:
+{
+  "isMatch": ${similarAgents.length > 0 ? 'true/false' : 'false'},
+  "matchedDbId": ${similarAgents.length > 0 ? 'DB person ID if match' : 'null'},
+  "fullName": "Full name in English",
+  "primaryDescriptor": "Career and background (2-3 sentences, detailed)",
+  "confidence": 0.0-1.0,
+  "sources": ["Source URL 1", "Source URL 2"]
+}
+
+Return only valid JSON.`;
+      
+      const result = await model.generateContent(prompt);
+      const responseText = result.response.text();
+      
+      // JSON 파싱
+      let profileData;
+      try {
+        const jsonText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+        profileData = JSON.parse(jsonText);
+      } catch (parseError) {
+        console.error('[❌ DETAILED SEARCH PARSE] 파싱 실패:', responseText);
+        return res.status(500).json({ message: '상세 검색 중 오류가 발생했습니다.' });
+      }
+      
+      console.log(`[✅ DETAILED SEARCH] 완료:`, profileData);
+      
+      // 🎯 6단계: 동일 인물 판단 결과 반환
+      res.json({
+        status: profileData.isMatch ? 'matched' : 'new',
+        profile: profileData,
+        dbCandidates: similarAgents.map(a => ({
+          id: a.id,
+          name: a.name,
+          description: a.description
+        }))
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ DETAILED SEARCH] 실패:', error);
+      
+      if (error.status === 429 || error.statusText === 'Too Many Requests') {
+        return res.status(429).json({ 
+          message: 'API 할당량이 초과되었습니다. 잠시 후 다시 시도해주세요.' 
+        });
+      }
+      
+      res.status(500).json({ message: '상세 검색 중 오류가 발생했습니다.' });
+    }
+  });
+  
   // ✅ POST /api/embed/:embedCode/confirm-character - 선택된 인물로 캐릭터 생성
   app.post('/api/embed/:embedCode/confirm-character', async (req, res) => {
     try {
@@ -11709,7 +11852,7 @@ Output only valid JSON, no additional text.`;
           icon: safeIcon,
           category: 'CallNAsk', // ✅ CallNAsk 전용 카테고리
           backgroundColor: '#' + Math.floor(Math.random()*16777215).toString(16), // Random color
-          visibility: 'public', // ✅ 모든 사용자가 검색 가능
+          visibility: 'private' as any, // ✅ 타입 단언 사용
           isActive: true,
           creatorId: 'admin', // ✅ 실제 존재하는 admin 사용자
           upperCategory: 'CallNAsk',
