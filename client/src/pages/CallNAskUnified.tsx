@@ -62,6 +62,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
   const [quickCreateInput, setQuickCreateInput] = useState("");
   const [showCandidatesDialog, setShowCandidatesDialog] = useState(false);
   const [candidatesList, setCandidatesList] = useState<Candidate[]>([]);
+  const [showDetailedSearch, setShowDetailedSearch] = useState(false);
+  const [occupation, setOccupation] = useState("");
+  const [affiliation, setAffiliation] = useState("");
+  const [activePeriod, setActivePeriod] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messageCountWhenSent = useRef<number>(0);
   const lastSubmitTimeStamp = useRef<number>(0);
@@ -192,6 +196,64 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       toast({
         title: "오류",
         description: error.message || "인물 검색에 실패했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const detailedSearchMutation = useMutation({
+    mutationFn: async (params: { characterName: string; occupation?: string; affiliation?: string; activePeriod?: string }) => {
+      const response = await fetch(`/api/embed/${embedCode}/detailed-search`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${guestToken}`,
+          'Origin': window.location.origin
+        },
+        body: JSON.stringify(params),
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to search character details');
+      }
+      return response.json();
+    },
+    retry: false,
+    onSuccess: (data: { status: 'matched' | 'new'; profile: any; dbCandidates: any[] }) => {
+      // 초기화
+      setShowDetailedSearch(false);
+      setOccupation("");
+      setAffiliation("");
+      setActivePeriod("");
+      
+      // matched든 new든 모두 confirmCharacterMutation 호출
+      // 백엔드에서 중복 체크 후 기존 agent 재사용 or 신규 생성
+      if (data.status === 'matched') {
+        toast({
+          title: "기존 인물 발견",
+          description: `${data.profile.fullName}은(는) 이미 등록된 인물입니다. 해당 관점으로 전환합니다.`,
+        });
+      } else {
+        toast({
+          title: "신규 인물 확인",
+          description: `${data.profile.fullName}에 대한 정보를 찾았습니다. 새 캐릭터를 생성합니다.`,
+        });
+      }
+      
+      const candidate: Candidate = {
+        fullName: data.profile.fullName,
+        primaryDescriptor: data.profile.primaryDescriptor,
+        notability: 10,
+        confidence: data.profile.confidence || 1.0,
+        isUnique: true
+      };
+      
+      confirmCharacterMutation.mutate(candidate);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "오류",
+        description: error.message || "상세 검색에 실패했습니다.",
         variant: "destructive",
       });
     },
@@ -423,8 +485,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
     // 수동 생성 시 pendingQuestion 초기화 (sample question 플로우가 아님)
     pendingQuestionRef.current = null;
     
-    disambiguateMutation.mutate(quickCreateInput.trim());
-    setQuickCreateInput("");
+    // 상세 검색 모드인 경우 detailed-search API 호출
+    if (showDetailedSearch && (occupation || affiliation || activePeriod)) {
+      detailedSearchMutation.mutate({
+        characterName: quickCreateInput.trim(),
+        occupation: occupation.trim() || undefined,
+        affiliation: affiliation.trim() || undefined,
+        activePeriod: activePeriod.trim() || undefined,
+      });
+      setQuickCreateInput("");
+    } else {
+      // 기본 동명이인 검색
+      disambiguateMutation.mutate(quickCreateInput.trim());
+      setQuickCreateInput("");
+    }
   };
 
   useEffect(() => {
@@ -517,36 +591,90 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                 </p>
                 
                 {/* 인물 이름 입력창 */}
-                <div className="max-w-md mx-auto space-y-2">
-                  <form onSubmit={handleQuickCreate} className="flex gap-2">
-                    <Input
-                      value={quickCreateInput}
-                      onChange={(e) => setQuickCreateInput(e.target.value)}
-                      placeholder="인물 이름을 입력하세요 (예: 이재명, 트럼프, 아인슈타인)"
-                      className="flex-1"
-                      disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending}
-                      data-testid="input-quick-create"
-                    />
-                    <Button
-                      type="submit"
-                      disabled={!quickCreateInput.trim() || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
-                      data-testid="button-quick-create"
-                    >
-                      {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) ? (
-                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                      ) : (
-                        <>
-                          <Plus className="h-4 w-4 mr-1" />
-                          생성
-                        </>
-                      )}
-                    </Button>
+                <div className="max-w-md mx-auto space-y-3">
+                  <form onSubmit={handleQuickCreate} className="space-y-3">
+                    <div className="flex gap-2">
+                      <Input
+                        value={quickCreateInput}
+                        onChange={(e) => setQuickCreateInput(e.target.value)}
+                        placeholder="인물 이름을 입력하세요 (예: 이재명, 트럼프, 아인슈타인)"
+                        className="flex-1"
+                        disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending || detailedSearchMutation.isPending}
+                        data-testid="input-quick-create"
+                      />
+                      <Button
+                        type="submit"
+                        disabled={!quickCreateInput.trim() || disambiguateMutation.isPending || confirmCharacterMutation.isPending || detailedSearchMutation.isPending}
+                        data-testid="button-quick-create"
+                      >
+                        {(disambiguateMutation.isPending || confirmCharacterMutation.isPending || detailedSearchMutation.isPending) ? (
+                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                        ) : (
+                          <>
+                            <Plus className="h-4 w-4 mr-1" />
+                            생성
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                    
+                    {/* 상세 검색 토글 */}
+                    <div className="flex items-center justify-center gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setShowDetailedSearch(!showDetailedSearch)}
+                        className="text-xs"
+                        data-testid="button-toggle-detailed-search"
+                      >
+                        {showDetailedSearch ? '간단 검색' : '🔍 상세 검색'}
+                      </Button>
+                    </div>
+                    
+                    {/* 상세 검색 필드 */}
+                    {showDetailedSearch && (
+                      <div className="space-y-2 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+                        <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
+                          더 정확한 검색을 위해 추가 정보를 입력하세요
+                        </p>
+                        <Input
+                          value={occupation}
+                          onChange={(e) => setOccupation(e.target.value)}
+                          placeholder="직업 (예: 정치인, 과학자, 배우)"
+                          className="text-sm"
+                          disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending || detailedSearchMutation.isPending}
+                          data-testid="input-occupation"
+                        />
+                        <Input
+                          value={affiliation}
+                          onChange={(e) => setAffiliation(e.target.value)}
+                          placeholder="소속 (예: 민주당, NASA, YG엔터테인먼트)"
+                          className="text-sm"
+                          disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending || detailedSearchMutation.isPending}
+                          data-testid="input-affiliation"
+                        />
+                        <Input
+                          value={activePeriod}
+                          onChange={(e) => setActivePeriod(e.target.value)}
+                          placeholder="활동 시기 (예: 2020년대, 19세기, 현재)"
+                          className="text-sm"
+                          disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending || detailedSearchMutation.isPending}
+                          data-testid="input-active-period"
+                        />
+                      </div>
+                    )}
                   </form>
                   
-                  {/* 💡 3단계: 안내 문구 - 더 정확한 검색 유도 */}
-                  <p className="text-xs text-center text-gray-500 dark:text-gray-400">
-                    💡 더 정확한 결과를 위해 <span className="font-medium text-gray-700 dark:text-gray-300">직업, 소속, 활동 시기</span>를 함께 입력하세요
-                  </p>
+                  {/* 💡 안내 문구 */}
+                  {!showDetailedSearch && (
+                    <p className="text-xs text-center text-gray-500 dark:text-gray-400">
+                      💡 더 정확한 결과를 위해 <button
+                        onClick={() => setShowDetailedSearch(true)}
+                        className="font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                      >상세 검색</button>을 이용하세요
+                    </p>
+                  )}
                 </div>
 
                 {/* 기존 관점 선택 버튼 (있는 경우만 표시) */}
