@@ -30,7 +30,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor } from '@shared/schema';
 import { db } from './db';
 import { eq, and, desc, sql } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
@@ -11095,12 +11095,34 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       // 언어 감지
       const isKorean = /[ㄱ-ㅎ|ㅏ-ㅣ|가-힣]/.test(characterName.trim());
       
+      // DB 후보 목록을 프롬프트에 포함 (ID 포함)
+      const dbCandidatesWithId = existingAgents.map((agent, idx) => ({
+        dbId: agent.id,
+        fullName: agent.name,
+        primaryDescriptor: agent.description || `${agent.name}에 대한 설명`,
+        listIndex: idx + 1,
+      }));
+      
+      const dbCandidatesList = dbCandidatesWithId.length > 0
+        ? dbCandidatesWithId.map(c => `[DB ID: ${c.dbId}] ${c.listIndex}. ${c.fullName}: ${c.primaryDescriptor}`).join('\n')
+        : '(DB에 일치하는 인물 없음)';
+      
       const prompt = isKorean
         ? `다음 이름으로 검색된 유명 인물 목록을 생성하세요: "${characterName.trim()}"
 
+**🎯 CRITICAL: 동일 인물 병합 규칙 (매우 중요!)**
+- 아래 DB 기존 후보 목록을 먼저 검토하세요
+- **실제 세계에서 동일 인물(Same Real-World Entity)**은 반드시 하나의 항목으로 통합하세요
+- 이름만 같은 동명이인(Namesake, 완전히 다른 사람)만 별도 항목으로 포함하세요
+- 같은 사람의 여러 역할/직책은 하나의 primaryDescriptor로 모두 통합하세요
+- 예시: "김건희 (영부인)" + "김건희 (기업인)" → 동일 인물이면 "김건희: 대한민국 영부인, 코바나컨텐츠 대표이사, 미술 전시 기획자" 하나로 통합
+
+**DB 기존 후보 목록:**
+${dbCandidatesList}
+
 **중요: 역할극에 적합한 인물만 추천하세요** (정치인, 역사적 인물, 작가, 예술가, 과학자, 사상가, 배우, 운동선수 등 명확한 캐릭터성이 있는 인물)
 
-대중적 인지도가 높은 순서로 정렬하여 최대 20명까지 JSON 배열로 반환하세요:
+최종 결과를 대중적 인지도가 높은 순서로 정렬하여 최대 20명까지 JSON 배열로 반환하세요:
 [
   {
     "fullName": "전체 이름 (예: 도널드 트럼프)",
@@ -11125,9 +11147,19 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
 - 유효한 JSON 배열만 반환, 추가 텍스트 없음`
         : `Generate a list of famous individuals matching this name: "${characterName.trim()}"
 
+**🎯 CRITICAL: Same-Person Merging Rules (VERY IMPORTANT!)**
+- First review the DB existing candidates list below
+- **Merge real-world identical entities into ONE single entry**
+- Only include genuine namesakes (completely different people) as separate entries
+- Consolidate all roles/positions of the same person into one primaryDescriptor
+- Example: "Kim Gun-hee (First Lady)" + "Kim Gun-hee (Businesswoman)" → If same person, merge to "Kim Gun-hee: First Lady of South Korea, CEO of Kobana Contents, art exhibition planner"
+
+**DB Existing Candidates:**
+${dbCandidatesList}
+
 **IMPORTANT: Only recommend people suitable for role-playing** (politicians, historical figures, writers, artists, scientists, thinkers, actors, athletes, etc. - people with clear character traits)
 
-Return a JSON array sorted by public recognition (max 20 people):
+Return final results sorted by public recognition (max 20 people):
 [
   {
     "fullName": "Full name (e.g., Donald Trump)",
@@ -11233,6 +11265,10 @@ Rules:
       });
       
       console.log(`[✅ DISAMBIGUATE] DB ${dbCandidates.length}명 + Gemini ${geminiCandidates.length}명 → 병합 ${finalCandidates.length}명, 유일성: ${isUnique}`);
+      
+      // 🎯 DB 자동 병합은 제거됨 (동명이인 보호를 위해)
+      // Gemini가 UI에서만 중복을 제거하고, 실제 DB는 안전하게 유지
+      // 향후 개선: 이름 + 설명 + 기타 정보를 종합적으로 비교하여 높은 신뢰도에서만 병합
       
       res.json(responseData);
       
@@ -11680,6 +11716,183 @@ CRITICAL:
     } catch (error: any) {
       console.error('[❌ CONFIRM CHARACTER] 실패:', error);
       res.status(500).json({ message: '캐릭터 생성 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // 🔀 POST /api/embed/:embedCode/merge-characters - DB 캐릭터 통합 (중복 제거)
+  app.post('/api/embed/:embedCode/merge-characters', async (req, res) => {
+    try {
+      const { embedCode } = req.params;
+      const { sourceId, targetId } = req.body;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      
+      // Validation
+      const validation = await validateGuestSession(guestToken || '');
+      if (!validation.valid) {
+        return res.status(401).json({ message: validation.error });
+      }
+      
+      // 파라미터 검증
+      if (!sourceId || !targetId || typeof sourceId !== 'number' || typeof targetId !== 'number') {
+        return res.status(400).json({ message: '유효한 sourceId와 targetId가 필요합니다.' });
+      }
+      
+      if (sourceId === targetId) {
+        return res.status(400).json({ message: 'sourceId와 targetId는 달라야 합니다.' });
+      }
+      
+      console.log(`[🔀 MERGE START] sourceId: ${sourceId} → targetId: ${targetId}`);
+      
+      // 캐릭터 존재 확인
+      const [sourceAgent, targetAgent] = await Promise.all([
+        db.select().from(agents).where(eq(agents.id, sourceId)).limit(1),
+        db.select().from(agents).where(eq(agents.id, targetId)).limit(1),
+      ]);
+      
+      if (!sourceAgent.length || !targetAgent.length) {
+        return res.status(404).json({ message: '캐릭터를 찾을 수 없습니다.' });
+      }
+      
+      // 🎯 1. conversations 이동
+      await db
+        .update(conversations)
+        .set({ agentId: targetId })
+        .where(eq(conversations.agentId, sourceId));
+      console.log(`[✅ MERGE] conversations 이동 완료`);
+      
+      // 🎯 2. group_chat_agents 이동 (중복 제거)
+      // 먼저 targetId로 이미 존재하는 group_chat_id들을 조회
+      const existingGroupChats = await db
+        .select({ groupChatId: groupChatAgents.groupChatId })
+        .from(groupChatAgents)
+        .where(eq(groupChatAgents.agentId, targetId));
+      
+      const existingGroupChatIds = new Set(existingGroupChats.map(gc => gc.groupChatId));
+      
+      // sourceId의 group_chat_agents 조회
+      const sourceGroupChats = await db
+        .select()
+        .from(groupChatAgents)
+        .where(eq(groupChatAgents.agentId, sourceId));
+      
+      // 중복되지 않는 것만 targetId로 업데이트
+      for (const gc of sourceGroupChats) {
+        if (!existingGroupChatIds.has(gc.groupChatId)) {
+          await db
+            .update(groupChatAgents)
+            .set({ agentId: targetId })
+            .where(and(
+              eq(groupChatAgents.groupChatId, gc.groupChatId),
+              eq(groupChatAgents.agentId, sourceId)
+            ));
+        } else {
+          // 중복이면 sourceId 항목 삭제
+          await db
+            .delete(groupChatAgents)
+            .where(and(
+              eq(groupChatAgents.groupChatId, gc.groupChatId),
+              eq(groupChatAgents.agentId, sourceId)
+            ));
+        }
+      }
+      console.log(`[✅ MERGE] group_chat_agents 이동 완료`);
+      
+      // 🎯 3. group_chat_user_agent_settings 이동
+      await db
+        .update(groupChatUserAgentSettings)
+        .set({ agentId: targetId })
+        .where(eq(groupChatUserAgentSettings.agentId, sourceId));
+      console.log(`[✅ MERGE] group_chat_user_agent_settings 이동 완료`);
+      
+      // 🎯 4. agentStats 통합 (target이 없으면 이동, 있으면 sourceId 삭제)
+      const [sourceStats, targetStats] = await Promise.all([
+        db.select().from(agentStats).where(eq(agentStats.agentId, sourceId)).limit(1),
+        db.select().from(agentStats).where(eq(agentStats.agentId, targetId)).limit(1),
+      ]);
+      
+      if (sourceStats.length > 0 && targetStats.length === 0) {
+        await db
+          .update(agentStats)
+          .set({ agentId: targetId })
+          .where(eq(agentStats.agentId, sourceId));
+      } else if (sourceStats.length > 0) {
+        await db.delete(agentStats).where(eq(agentStats.agentId, sourceId));
+      }
+      console.log(`[✅ MERGE] agentStats 이동 완료`);
+      
+      // 🎯 5. characterSpeakingPatterns 이동
+      await db
+        .update(characterSpeakingPatterns)
+        .set({ agentId: targetId })
+        .where(eq(characterSpeakingPatterns.agentId, sourceId));
+      console.log(`[✅ MERGE] characterSpeakingPatterns 이동 완료`);
+      
+      // 🎯 6. tokenUsage 이동
+      await db
+        .update(tokenUsage)
+        .set({ agentId: targetId })
+        .where(eq(tokenUsage.agentId, sourceId));
+      console.log(`[✅ MERGE] tokenUsage 이동 완료`);
+      
+      // 🎯 7. groupChatMessages 이동
+      await db
+        .update(groupChatMessages)
+        .set({ agentId: targetId })
+        .where(eq(groupChatMessages.agentId, sourceId));
+      console.log(`[✅ MERGE] groupChatMessages 이동 완료`);
+      
+      // 🎯 8. agentCanon 통합 (target이 없으면 이동, 있으면 sourceId 삭제)
+      const [sourceCanon, targetCanon] = await Promise.all([
+        db.select().from(agentCanon).where(eq(agentCanon.agentId, sourceId)).limit(1),
+        db.select().from(agentCanon).where(eq(agentCanon.agentId, targetId)).limit(1),
+      ]);
+      
+      if (sourceCanon.length > 0 && targetCanon.length === 0) {
+        await db
+          .update(agentCanon)
+          .set({ agentId: targetId })
+          .where(eq(agentCanon.agentId, sourceId));
+      } else if (sourceCanon.length > 0) {
+        await db.delete(agentCanon).where(eq(agentCanon.agentId, sourceId));
+      }
+      console.log(`[✅ MERGE] agentCanon 이동 완료`);
+      
+      // 🎯 9. agentHumor 통합 (target이 없으면 이동, 있으면 sourceId 삭제)
+      const [sourceHumor, targetHumor] = await Promise.all([
+        db.select().from(agentHumor).where(eq(agentHumor.agentId, sourceId)).limit(1),
+        db.select().from(agentHumor).where(eq(agentHumor.agentId, targetId)).limit(1),
+      ]);
+      
+      if (sourceHumor.length > 0 && targetHumor.length === 0) {
+        await db
+          .update(agentHumor)
+          .set({ agentId: targetId })
+          .where(eq(agentHumor.agentId, sourceId));
+      } else if (sourceHumor.length > 0) {
+        await db.delete(agentHumor).where(eq(agentHumor.agentId, sourceId));
+      }
+      console.log(`[✅ MERGE] agentHumor 이동 완료`);
+      
+      // 🎯 10. sourceId 에이전트 소프트 삭제 (isActive = false)
+      await db
+        .update(agents)
+        .set({ isActive: false })
+        .where(eq(agents.id, sourceId));
+      console.log(`[✅ MERGE] sourceId ${sourceId} 비활성화 완료`);
+      
+      console.log(`[🎉 MERGE COMPLETE] ${sourceAgent[0].name} (ID: ${sourceId}) → ${targetAgent[0].name} (ID: ${targetId})`);
+      
+      res.json({
+        success: true,
+        message: `${sourceAgent[0].name}이(가) ${targetAgent[0].name}(으)로 통합되었습니다.`,
+        sourceId,
+        targetId,
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ MERGE CHARACTERS] 실패:', error);
+      res.status(500).json({ message: '캐릭터 통합 중 오류가 발생했습니다.' });
     }
   });
   
