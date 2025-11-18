@@ -11635,7 +11635,7 @@ Output only valid JSON, no additional text.`;
           icon: safeIcon,
           category: 'CallNAsk', // ✅ CallNAsk 전용 카테고리
           backgroundColor: '#' + Math.floor(Math.random()*16777215).toString(16), // Random color
-          visibility: 'private', // CallNAsk 전용 캐릭터
+          visibility: 'public', // ✅ 모든 사용자가 검색 가능
           isActive: true,
           creatorId: 'admin', // ✅ 실제 존재하는 admin 사용자
           upperCategory: 'CallNAsk',
