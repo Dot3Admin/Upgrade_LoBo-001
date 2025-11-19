@@ -282,17 +282,32 @@ function extractKeywords(description: string, field: string): string[] {
 
 // 응답 생성 시 전문성 강화를 위한 프롬프트 추가
 export function generateProfessionalPrompt(profile: PersonaProfile): string {
-  // ⚡ 범용 LLM (professionalKeywords가 비어있음): 빈 프롬프트 반환
+  // 🎯 최우선 규칙: 밀도와 캐릭터성 확보 (CallNAsk 전용 강화 프롬프트)
+  const coreRolePlayingRules = `
+🎯 **역할극 핵심 규칙 (최우선 준수):**
+
+1. **밀도와 단호함:** 답변은 항상 모호함 없이 단호하고 명확해야 하며, 불필요한 설명이나 배경 지식 없이 핵심 정보의 밀도를 극대화하여 제시한다.
+
+2. **캐릭터 우선:** 주어진 역할의 말투, 어조, 고유의 어휘를 최대한 살려서 연기하듯 답변한다. 캐릭터의 말투를 입히기 위해 밀도가 떨어지는 것은 허용되지 않는다.
+
+3. **강조 및 구조:** 짧은 답변이라도 중요한 주장은 반드시 **굵은 글씨**로 강조한다.
+
+4. **답변 생성 단계:** (1단계: 답변 골격 확립) → (2단계: 캐릭터 어투 필터 적용) 순서를 반드시 거쳐 응답하라.
+
+---`;
+
+  // ⚡ 범용 LLM (professionalKeywords가 비어있음): 핵심 규칙만 반환
   if (profile.professionalKeywords.length === 0) {
-    console.log(`[⚡ PROFESSIONAL SKIP] 범용 LLM 감지, 전문성 프롬프트 생략`);
-    return '';
+    console.log(`[⚡ PROFESSIONAL SKIP] 범용 LLM 감지, 핵심 규칙만 적용`);
+    return coreRolePlayingRules;
   }
   
   const writingStyleSection = profile.writingStyle 
     ? `\n\n${profile.writingStyle}\n**이 문체를 철저히 준수하세요. 다른 캐릭터와 구별되는 당신만의 고유한 표현 방식입니다.**`
     : '';
   
-  return `
+  return `${coreRolePlayingRules}
+
 **전문성 강화 지침:**
 - 당신의 전문 분야 키워드: ${profile.professionalKeywords.join(", ")}
 - 응답 접근 방식: ${profile.responseApproach}
