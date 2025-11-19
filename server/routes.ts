@@ -10645,10 +10645,10 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         assistantId: originalRoom.assistantId,
         threadId: originalRoom.threadId,
         relationshipMatrix: originalRoom.relationshipMatrix,
-        // 🎯 AI 설정 복사 (provider, model, temperature)
-        provider: originalRoom.provider || 'openai',
-        model: originalRoom.model || (originalRoom.provider === 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini'),
-        temperature: originalRoom.temperature,
+        // 🎯 CallNAsk는 무조건 Gemini 2.5 Flash 사용 (사용자 요구사항)
+        provider: 'gemini',
+        model: 'gemini-2.5-flash',
+        temperature: originalRoom.temperature ?? 0.35,
       });
       
       console.log('[✅ CLONE] 새 채팅방 생성 완료:', { 
@@ -10746,8 +10746,10 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         embedCode: null, // 새 채팅방은 embedCode 없음
         allowedDomains: templateChat.allowedDomains,
         callnaskConfig: templateChat.callnaskConfig,
-        provider: templateChat.provider,
-        model: templateChat.model,
+        // 🎯 CallNAsk는 무조건 Gemini 2.5 Flash 사용 (사용자 요구사항)
+        provider: 'gemini',
+        model: 'gemini-2.5-flash',
+        temperature: templateChat.temperature ?? 0.35,
       });
       
       console.log('[🆕 NEW ROOM] 새 채팅방 생성:', { id: newGroupChat.id, title: newGroupChat.title });
