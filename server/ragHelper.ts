@@ -142,30 +142,3 @@ export async function enhancePromptWithRAG(
   }
 }
 
-/**
- * Legacy function - 하위 호환성 유지
- */
-export async function getRAGContext(agentId: number, question: string): Promise<string> {
-  try {
-    const chunks = await searchDocumentChunks(agentId, question, 5);
-    
-    if (chunks.length === 0) {
-      return '';
-    }
-    
-    const contextParts = [
-      '다음은 업로드된 문서에서 관련 정보입니다:',
-      '',
-      ...chunks.map((chunk: any, index: number) => {
-        return `[문서 ${index + 1}]\n${chunk.content}\n`;
-      }),
-      '위 정보를 참고하여 답변해주세요.'
-    ];
-    
-    return contextParts.join('\n');
-    
-  } catch (error) {
-    console.error('[RAG] Error retrieving context:', error);
-    return '';
-  }
-}
