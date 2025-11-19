@@ -10741,7 +10741,24 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       if (templateChat.isCallnaskTemplate === false) {
         // 이미 Clone API로 복제된 채팅방 → 새로 생성하지 않고 그대로 사용
         console.log('[♻️ REUSE] 이미 복제된 채팅방 사용:', { id: templateChat.id, title: templateChat.title });
-        targetGroupChat = templateChat;
+        
+        // 🎯 CallNAsk는 무조건 Gemini 2.5 Flash 사용 - 기존 채팅방도 강제 업데이트
+        if (templateChat.provider !== 'gemini' || templateChat.model !== 'gemini-2.5-flash') {
+          console.log('[🔧 PROVIDER FIX] CallNAsk 채팅방 provider 강제 업데이트:', { 
+            before: { provider: templateChat.provider, model: templateChat.model },
+            after: { provider: 'gemini', model: 'gemini-2.5-flash' }
+          });
+          await storage.updateGroupChat(templateChat.id, {
+            provider: 'gemini',
+            model: 'gemini-2.5-flash',
+          });
+          
+          // 업데이트된 채팅방 다시 조회
+          const updated = await storage.getGroupChatById(templateChat.id);
+          targetGroupChat = updated!;
+        } else {
+          targetGroupChat = templateChat;
+        }
       } else {
         // 템플릿 채팅방 → 새로운 채팅방 생성
         targetGroupChat = await storage.createGroupChat({

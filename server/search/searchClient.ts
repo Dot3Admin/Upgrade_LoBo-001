@@ -24,6 +24,52 @@ function generateCacheKey(query: string): string {
 }
 
 /**
+ * 긴 질문을 핵심 키워드로 변환 (Google Search 최적화)
+ * @param query 원본 질문
+ * @returns 핵심 키워드 (짧고 간결한 검색어)
+ */
+async function extractSearchKeywords(query: string): Promise<string> {
+  // 짧은 질문은 그대로 사용
+  if (query.length < 50) {
+    return query;
+  }
+  
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      console.log('[⚠️ 키워드 추출] API 키 없음 - 원본 질문 사용');
+      return query;
+    }
+    
+    const ai = new GoogleGenAI({ apiKey });
+    
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: [{
+        role: 'user',
+        parts: [{ text: `다음 질문에서 Google 검색에 사용할 핵심 키워드만 추출해주세요. 3-5개의 단어로 구성된 간결한 검색어를 만들어주세요. 불필요한 조사나 어미는 제거하고 명사와 고유명사 위주로 작성하세요.
+
+질문: "${query}"
+
+검색 키워드 (예: "김건희 명품백 무속 논란"):` }]
+      }],
+      config: {
+        temperature: 0.3,
+        maxOutputTokens: 100
+      }
+    });
+    
+    const keywords = response.text?.trim() || query;
+    console.log(`[🔑 키워드 추출] "${query.substring(0, 50)}..." → "${keywords}"`);
+    return keywords;
+    
+  } catch (error) {
+    console.error('[❌ 키워드 추출 실패] 원본 질문 사용:', error);
+    return query;
+  }
+}
+
+/**
  * Google Search API 호출 (Gemini Grounding API 활용)
  * @param query 검색 쿼리
  * @param maxResults 최대 결과 수 (기본값: 50)
@@ -42,15 +88,15 @@ export async function executeGoogleSearch(query: string, maxResults: number = 50
 
     console.log(`[🔍 Google Search] 검색 시작: "${query}" (최대 ${maxResults}개)`);
     
-    // ✅ 더 풍부한 검색 결과를 위해 확장 쿼리 생성
-    const expandedQuery = `${query} 관련 정보 인물 배경 법규 의견 상세`;
+    // 🔑 긴 질문은 핵심 키워드로 변환
+    const searchQuery = await extractSearchKeywords(query);
     
     // ✅ SDK 요구사항: contents는 배열 형식, tools는 config 내부
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
       contents: [{
         role: 'user',
-        parts: [{ text: expandedQuery }]
+        parts: [{ text: searchQuery }]
       }],
       config: {
         tools: [{ googleSearch: {} }],

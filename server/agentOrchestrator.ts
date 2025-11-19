@@ -2725,6 +2725,18 @@ ${constrainedAgents.join('\n')}
         // 🎯 CallNAsk 전용 간소화된 프롬프트 + 3단 폭포수 시스템
         console.log('[🎯 CallNAsk 모드] 당사자 관점 강조 프롬프트 + 3단 Waterfall 시스템 적용');
         
+        // 🔍 Provider 검증: CallNAsk는 무조건 Gemini 사용해야 함
+        if (groupChat && groupChat.provider !== 'gemini') {
+          console.error('[❌ CALLNASK PROVIDER ERROR] CallNAsk 채팅방이 Gemini가 아닌 provider를 사용하고 있습니다!', {
+            groupChatId: groupChat.id,
+            currentProvider: groupChat.provider,
+            currentModel: groupChat.model,
+            expectedProvider: 'gemini',
+            expectedModel: 'gemini-2.5-flash'
+          });
+          console.error('[🚨 CRITICAL] 이 채팅방은 답변 품질이 떨어지고 말투가 이상할 수 있습니다. Session 엔드포인트에서 provider를 강제 설정해야 합니다.');
+        }
+        
         if (availableAgents.length > 1 && availableAgents.filter(a => a.category === 'CallNAsk').length > 1) {
           console.warn('[⚠️ CallNAsk] 여러 CallNAsk 에이전트 감지됨 - 첫 번째만 사용합니다.');
         }
