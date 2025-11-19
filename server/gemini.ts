@@ -611,20 +611,30 @@ export async function determineSearchStrategy(
 - Description: ${agentDescription}
 
 **Strategy Options:**
-1. "internal": Use for general greetings, philosophical questions, or common knowledge that doesn't require specific facts.
-   Examples: "안녕하세요", "What is love?", "Tell me about yourself"
+1. "internal": LLM의 기본 지식으로 답변 가능한 경우 (검색 불필요)
+   - 일반적인 인사, 철학적 질문, 상식적 질문
+   - 해당 인물에 대한 널리 알려진 기본 정보
+   Examples: "안녕하세요", "당신은 누구인가요?", "당신의 직업은?"
 
-2. "rag": Use for questions about specific past events, biographical information, or documented facts about the persona.
-   Examples: "당신의 과거 발언은?", "What did you say about X?", "Tell me about your career"
+2. "rag": 특정 과거 사건, 발언, 문서화된 정보가 필요한 경우
+   - 과거 논란, 스캔들, 사건에 대한 질문 (이미 보도된 것)
+   - 구체적인 발언, 경력, 이력
+   Examples: "명품백 수수 사건은?", "과거 발언에 대해", "경력 이력"
 
-3. "web": Use for very recent news (last 24 hours), breaking events, current controversies, or real-time information.
-   Examples: "디올백 사건에 대한 입장은?", "What happened with the scandal?", "Recent news about you"
+3. "web": **오직 실시간/최신 정보**가 필요한 경우만
+   - 지난 24시간 이내 뉴스
+   - "오늘", "방금", "최신" 같은 실시간 표현
+   Examples: "오늘 무슨 일이?", "방금 나온 뉴스는?", "현재 상황은?"
 
-**Decision Rules:**
-- If the question mentions specific recent events, scandals, controversies, or news → "web"
-- If the question asks about documented past facts, career, or historical statements → "rag"
-- If the question is a simple greeting, philosophical, or general → "internal"
-- When in doubt between "rag" and "web", choose "rag" first (cost-effective)
+**우선순위 (중요!):**
+1. 대부분의 질문 → "internal" (LLM이 이미 알고 있음)
+2. 특정 사건/문서 필요 → "rag" (DB 검색)
+3. 실시간 정보만 → "web" (최후의 수단, 비용 높음)
+
+**핵심 규칙:**
+- 논란, 스캔들, 과거 사건 → "rag" (이미 보도되어 DB에 있을 가능성 높음)
+- "오늘", "방금", "최신", "현재" 같은 실시간 키워드 → "web"
+- 확실하지 않으면 → "internal" 우선 (LLM이 실패하면 자동으로 rag로 fallback)
 
 Output JSON format:
 {
