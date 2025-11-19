@@ -569,47 +569,54 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       }
       
       // 🧠 knowledgeDomain 경계 체크 (우선순위 높음)
-      const knowledgeCheckResults: Map<number, any> = new Map();
-      for (const agent of mentionedAgents) {
-        if (agent.knowledgeDomain && agent.knowledgeDomain.trim()) {
-          try {
-            const boundaryCheck = await checkKnowledgeBoundary(
-              userMessage,
-              agent.name,
-              agent.description || '',
-              undefined,
-              agent.knowledgeDomain,
-              agent.category
-            );
-            
-            knowledgeCheckResults.set(agent.id, boundaryCheck);
-            
-            // 🚫 지식 영역 밖이면 즉시 거절 메시지 반환
-            if (boundaryCheck.mode === "unknown" || boundaryCheck.world_guard === "out") {
-              console.log(`[❌ 지식 영역 밖] ${agent.name}: ${boundaryCheck.reason}`);
+      // 🎯 CallNAsk 모드에서는 지식 영역 체크 스킵 (사용자가 직접 선택한 캐릭터이므로)
+      const isCallNAsk = groupChat?.callnaskEnabled || false;
+      
+      if (!isCallNAsk) {
+        const knowledgeCheckResults: Map<number, any> = new Map();
+        for (const agent of mentionedAgents) {
+          if (agent.knowledgeDomain && agent.knowledgeDomain.trim()) {
+            try {
+              const boundaryCheck = await checkKnowledgeBoundary(
+                userMessage,
+                agent.name,
+                agent.description || '',
+                undefined,
+                agent.knowledgeDomain,
+                agent.category
+              );
               
-              // 한국어 거절 메시지 (캐릭터 말투 유지)
-              const refusalMessage = userLanguage === 'ko' || !userLanguage
-                ? `죄송하지만 그 부분은 제 전문 분야가 아니라서 정확히 말씀드리기 어렵네요. 저는 ${agent.knowledgeDomain}에 대해서만 이야기할 수 있습니다.`
-                : `I'm sorry, but that's not my area of expertise. I can only discuss ${agent.knowledgeDomain}.`;
+              knowledgeCheckResults.set(agent.id, boundaryCheck);
               
-              return {
-                responses: [{
-                  agentId: agent.id,
-                  agentName: agent.name,
-                  content: refusalMessage,
-                  timestamp: new Date().toISOString()
-                }],
-                progressivePersisted: false
-              };
+              // 🚫 지식 영역 밖이면 즉시 거절 메시지 반환
+              if (boundaryCheck.mode === "unknown" || boundaryCheck.world_guard === "out") {
+                console.log(`[❌ 지식 영역 밖] ${agent.name}: ${boundaryCheck.reason}`);
+                
+                // 한국어 거절 메시지 (캐릭터 말투 유지)
+                const refusalMessage = userLanguage === 'ko' || !userLanguage
+                  ? `죄송하지만 그 부분은 제 전문 분야가 아니라서 정확히 말씀드리기 어렵네요. 저는 ${agent.knowledgeDomain}에 대해서만 이야기할 수 있습니다.`
+                  : `I'm sorry, but that's not my area of expertise. I can only discuss ${agent.knowledgeDomain}.`;
+                
+                return {
+                  responses: [{
+                    agentId: agent.id,
+                    agentName: agent.name,
+                    content: refusalMessage,
+                    timestamp: new Date().toISOString()
+                  }],
+                  progressivePersisted: false
+                };
+              }
+              
+              console.log(`[✅ 지식 영역 내] ${agent.name}: ${boundaryCheck.reason}`);
+            } catch (error) {
+              console.error(`[⚠️ knowledgeDomain 체크 실패] ${agent.name}:`, error);
+              // 체크 실패 시 계속 진행 (fail-open)
             }
-            
-            console.log(`[✅ 지식 영역 내] ${agent.name}: ${boundaryCheck.reason}`);
-          } catch (error) {
-            console.error(`[⚠️ knowledgeDomain 체크 실패] ${agent.name}:`, error);
-            // 체크 실패 시 계속 진행 (fail-open)
           }
         }
+      } else {
+        console.log(`[🎯 CallNAsk 모드] 지식 영역 체크 스킵 - 모든 ${mentionedAgents.length}개 에이전트 응답 허용`);
       }
       
       // 시나리오 ID 생성
