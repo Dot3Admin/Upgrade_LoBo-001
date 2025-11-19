@@ -659,12 +659,12 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       } else {
         console.error(`[🎯 직접 멘션 실패] 시나리오 응답 생성 실패:`, result.error);
         
-        // 폴백: 빈 응답 반환 (점진적 파싱 없음)
+        // 폴백: 자연스러운 거절 메시지 (persona-aware)
         return {
           responses: mentionedAgents.map(agent => ({
             agentId: agent.id,
             agentName: agent.name,
-            content: "죄송합니다. 응답 생성에 실패했습니다. 다시 시도해 주세요.",
+            content: "해당 질문에 대한 정보를 찾지 못했습니다. 다른 질문을 해주시겠어요?",
             timestamp: new Date().toISOString()
           })),
           progressivePersisted: false
@@ -674,12 +674,12 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
     } catch (error: any) {
       console.error(`[🎯 직접 멘션 오류]`, error);
       
-      // 에러 발생 시 폴백 (점진적 파싱 없음)
+      // 에러 발생 시 폴백: 자연스러운 거절 메시지 (점진적 파싱 없음)
       return {
         responses: mentionedAgents.map(agent => ({
           agentId: agent.id,
           agentName: agent.name,
-          content: "죄송합니다. 일시적인 문제가 발생했습니다. 다시 시도해 주세요.",
+          content: "해당 질문에 대한 정보를 찾지 못했습니다. 다른 질문을 해주시겠어요?",
           timestamp: new Date().toISOString()
         })),
         progressivePersisted: false
