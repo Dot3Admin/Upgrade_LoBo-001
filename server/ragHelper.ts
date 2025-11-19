@@ -35,93 +35,93 @@ export async function enhancePromptWithRAG(
     }
     
     // 📚 Step 3: RAG (문서 검색) - 항상 먼저 시도
-    // "rag" 또는 "web" 전략 모두 RAG를 먼저 시도하고, 실패하면 Web으로 fallback
-    let contextData = '';
+    // "rag" 전략: RAG만 시도, 실패하면 Web fallback
+    // "web" 전략: RAG 시도 후 품질 무관하게 항상 Google Search 실행
+    let ragContextData = '';
+    let webContextData = '';
     
     console.log(`[🎯 Waterfall] ${agentName}: ${strategy} 전략 - RAG 문서 검색 먼저 시도`);
     
     // RAG 검색 시도
-    if (!contextData) {
-      console.log(`[🎯 Waterfall] ${agentName}: RAG 전략 - 문서 검색 실행`);
+    const chunks = await searchDocumentChunks(agentId, question, 5);
+    
+    if (chunks.length > 0 && chunks[0].score) {
+      const topScore = chunks[0].score;
+      const QUALITY_THRESHOLD = 3.0; // 10점 만점 기준
       
-      const chunks = await searchDocumentChunks(agentId, question, 5);
+      console.log(`[📚 RAG] 최고 점수: ${topScore.toFixed(2)}/10.0`);
       
-      if (chunks.length > 0 && chunks[0].score) {
-        const topScore = chunks[0].score;
-        const QUALITY_THRESHOLD = 3.0; // 10점 만점 기준
+      if (topScore >= QUALITY_THRESHOLD) {
+        // RAG 품질이 충분함
+        console.log(`[✅ RAG] 품질 충분 (${topScore.toFixed(2)} >= ${QUALITY_THRESHOLD})`);
         
-        console.log(`[📚 RAG] 최고 점수: ${topScore.toFixed(2)}/10.0`);
+        const contextParts = [
+          '다음은 업로드된 문서에서 관련 정보입니다:',
+          '',
+          ...chunks.map((chunk: any, index: number) => {
+            return `[문서 ${index + 1}] (점수: ${chunk.score?.toFixed(2) || 'N/A'})\n${chunk.content}\n`;
+          }),
+          ''
+        ];
         
-        if (topScore >= QUALITY_THRESHOLD) {
-          // RAG 품질이 충분함
-          console.log(`[✅ RAG] 품질 충분 (${topScore.toFixed(2)} >= ${QUALITY_THRESHOLD}) - RAG 정보 사용`);
+        ragContextData = contextParts.join('\n');
+      } else {
+        console.log(`[⚠️ RAG] 품질 부족 (${topScore.toFixed(2)} < ${QUALITY_THRESHOLD})`);
+      }
+    } else {
+      console.log(`[⚠️ RAG] 관련 문서 없음`);
+    }
+    
+    // 🌐 Step 4: Web Search (Google)
+    // "web" 전략: RAG 품질 무관하게 항상 실행
+    // "rag" 전략: RAG 실패 시에만 실행
+    const shouldRunWebSearch = (strategy === 'web') || (strategy === 'rag' && !ragContextData);
+    
+    if (shouldRunWebSearch) {
+      console.log(`[🎯 Waterfall] ${agentName}: ${strategy === 'web' ? 'Web 전략 - 항상 Google Search 실행' : 'RAG 실패 - Google Search fallback'}`);
+      
+      try {
+        const searchResults = await searchWithCache(agentId, question, '');
+        
+        if (searchResults && searchResults.length > 0) {
+          console.log(`[🌐 Google Search] ${searchResults.length}개 결과 발견`);
           
-          const contextParts = [
-            '다음은 업로드된 문서에서 관련 정보입니다:',
+          const webContextParts = [
+            '다음은 구글 검색 결과입니다:',
             '',
-            ...chunks.map((chunk: any, index: number) => {
-              return `[문서 ${index + 1}] (점수: ${chunk.score?.toFixed(2) || 'N/A'})\n${chunk.content}\n`;
+            ...searchResults.slice(0, 3).map((result, index: number) => {
+              return `[검색 결과 ${index + 1}]\n제목: ${result.title}\n내용: ${result.snippet}\n출처: ${result.url}\n`;
             }),
-            '위 정보를 참고하여 답변해주세요.'
+            ''
           ];
           
-          contextData = contextParts.join('\n');
+          webContextData = webContextParts.join('\n');
         } else {
-          // RAG 품질이 낮음 → Web으로 fallback
-          console.log(`[⚠️ RAG] 품질 부족 (${topScore.toFixed(2)} < ${QUALITY_THRESHOLD}) - 캐시 우선 검색으로 전환`);
-          
-          try {
-            const searchResults = await searchWithCache(agentId, question, '');
-            
-            if (searchResults && searchResults.length > 0) {
-              console.log(`[🌐 Google Search Fallback] ${searchResults.length}개 결과 발견`);
-              
-              const webContextParts = [
-                '다음은 구글 검색 결과입니다:',
-                '',
-                ...searchResults.slice(0, 3).map((result, index: number) => {
-                  return `[검색 결과 ${index + 1}]\n제목: ${result.title}\n내용: ${result.snippet}\n출처: ${result.url}\n`;
-                }),
-                '위 최신 정보를 참고하여 답변해주세요.'
-              ];
-              
-              contextData = webContextParts.join('\n');
-            }
-          } catch (error) {
-            console.error('[❌ Google Search Fallback Error]', error);
-          }
+          console.log(`[⚠️ Google Search] 검색 결과 없음`);
         }
-      } else {
-        // RAG 결과 없음 → Web으로 fallback
-        console.log(`[⚠️ RAG] 관련 문서 없음 - 캐시 우선 검색으로 전환`);
-        
-        try {
-          const searchResults = await searchWithCache(agentId, question, '');
-          
-          if (searchResults && searchResults.length > 0) {
-            console.log(`[🌐 Google Search Fallback] ${searchResults.length}개 결과 발견`);
-            
-            const webContextParts = [
-              '다음은 구글 검색 결과입니다:',
-              '',
-              ...searchResults.slice(0, 3).map((result, index: number) => {
-                return `[검색 결과 ${index + 1}]\n제목: ${result.title}\n내용: ${result.snippet}\n출처: ${result.url}\n`;
-              }),
-              '위 최신 정보를 참고하여 답변해주세요.'
-            ];
-            
-            contextData = webContextParts.join('\n');
-          }
-        } catch (error) {
-          console.error('[❌ Google Search Fallback Error]', error);
-        }
+      } catch (error) {
+        console.error('[❌ Google Search Error]', error);
       }
     }
     
+    // Step 5: 최종 컨텍스트 결합
+    let finalContext = '';
+    
+    if (ragContextData && webContextData) {
+      // RAG + Web 모두 있음 (web 전략인 경우)
+      finalContext = `${ragContextData}\n${webContextData}위 문서 정보와 최신 검색 결과를 모두 참고하여 답변해주세요.`;
+    } else if (ragContextData) {
+      // RAG만 있음
+      finalContext = `${ragContextData}위 정보를 참고하여 답변해주세요.`;
+    } else if (webContextData) {
+      // Web만 있음
+      finalContext = `${webContextData}위 최신 정보를 참고하여 답변해주세요.`;
+    }
+    
     // 최종 프롬프트 생성
-    if (contextData) {
+    if (finalContext) {
       return { 
-        prompt: `${existingPrompt}\n\n${contextData}`, 
+        prompt: `${existingPrompt}\n\n${finalContext}`, 
         hasContext: true 
       };
     }
