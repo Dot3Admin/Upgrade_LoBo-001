@@ -34,39 +34,14 @@ export async function enhancePromptWithRAG(
       return { prompt: existingPrompt, hasContext: true }; // Internal은 LLM 기본 지식 사용
     }
     
-    // 🌐 Step 3: Web (구글 검색) - 최신 정보 우선
-    // Knowledge Router가 "web"을 선택했다면 RAG를 건너뛰고 바로 Google Search 사용
+    // 📚 Step 3: RAG (문서 검색) - 항상 먼저 시도
+    // "rag" 또는 "web" 전략 모두 RAG를 먼저 시도하고, 실패하면 Web으로 fallback
     let contextData = '';
     
-    if (strategy === 'web') {
-      console.log(`[🎯 Waterfall] ${agentName}: Web 전략 선택 - 캐시 우선 검색 실행`);
-      
-      try {
-        const searchResults = await searchWithCache(agentId, question, '');
-        
-        if (searchResults && searchResults.length > 0) {
-          console.log(`[🌐 Google Search] ${searchResults.length}개 결과 발견`);
-          
-          const webContextParts = [
-            '다음은 구글 검색 결과입니다:',
-            '',
-            ...searchResults.slice(0, 3).map((result, index: number) => {
-              return `[검색 결과 ${index + 1}]\n제목: ${result.title}\n내용: ${result.snippet}\n출처: ${result.url}\n`;
-            }),
-            '위 최신 정보를 참고하여 답변해주세요.'
-          ];
-          
-          contextData = webContextParts.join('\n');
-        } else {
-          console.log(`[⚠️ Google Search] 검색 결과 없음`);
-        }
-      } catch (error) {
-        console.error('[❌ Google Search Error]', error);
-      }
-    }
+    console.log(`[🎯 Waterfall] ${agentName}: ${strategy} 전략 - RAG 문서 검색 먼저 시도`);
     
-    // 📚 Step 4: RAG (문서 검색) - "rag" 전략인 경우에만 실행
-    if (strategy === 'rag' && !contextData) {
+    // RAG 검색 시도
+    if (!contextData) {
       console.log(`[🎯 Waterfall] ${agentName}: RAG 전략 - 문서 검색 실행`);
       
       const chunks = await searchDocumentChunks(agentId, question, 5);
