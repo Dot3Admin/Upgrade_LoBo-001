@@ -1,6 +1,6 @@
 import { searchDocumentChunks } from './documentProcessor';
 import { determineSearchStrategy } from './gemini';
-import { executeGoogleSearch } from './search/searchClient';
+import { searchWithCache } from './search/searchClient';
 
 /**
  * 🎯 3단 폭포수(Waterfall) RAG 시스템
@@ -37,10 +37,10 @@ export async function enhancePromptWithRAG(
     let contextData = '';
     
     if (strategy === 'web') {
-      console.log(`[🎯 Waterfall] ${agentName}: Web 전략 선택 - RAG 건너뛰고 바로 구글 검색 실행`);
+      console.log(`[🎯 Waterfall] ${agentName}: Web 전략 선택 - 캐시 우선 검색 실행`);
       
       try {
-        const searchResults = await executeGoogleSearch(question, 5);
+        const searchResults = await searchWithCache(agentId, question, '');
         
         if (searchResults && searchResults.length > 0) {
           console.log(`[🌐 Google Search] ${searchResults.length}개 결과 발견`);
@@ -91,10 +91,10 @@ export async function enhancePromptWithRAG(
           contextData = contextParts.join('\n');
         } else {
           // RAG 품질이 낮음 → Web으로 fallback
-          console.log(`[⚠️ RAG] 품질 부족 (${topScore.toFixed(2)} < ${QUALITY_THRESHOLD}) - 구글 검색으로 전환`);
+          console.log(`[⚠️ RAG] 품질 부족 (${topScore.toFixed(2)} < ${QUALITY_THRESHOLD}) - 캐시 우선 검색으로 전환`);
           
           try {
-            const searchResults = await executeGoogleSearch(question, 5);
+            const searchResults = await searchWithCache(agentId, question, '');
             
             if (searchResults && searchResults.length > 0) {
               console.log(`[🌐 Google Search Fallback] ${searchResults.length}개 결과 발견`);
@@ -116,10 +116,10 @@ export async function enhancePromptWithRAG(
         }
       } else {
         // RAG 결과 없음 → Web으로 fallback
-        console.log(`[⚠️ RAG] 관련 문서 없음 - 구글 검색으로 전환`);
+        console.log(`[⚠️ RAG] 관련 문서 없음 - 캐시 우선 검색으로 전환`);
         
         try {
-          const searchResults = await executeGoogleSearch(question, 5);
+          const searchResults = await searchWithCache(agentId, question, '');
           
           if (searchResults && searchResults.length > 0) {
             console.log(`[🌐 Google Search Fallback] ${searchResults.length}개 결과 발견`);

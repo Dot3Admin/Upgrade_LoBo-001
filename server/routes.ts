@@ -10736,23 +10736,31 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         return res.status(403).json({ message: '허용되지 않은 도메인입니다.' });
       }
       
-      // 4. 🆕 매번 새로운 채팅방 생성 (템플릿 기반)
-      const newGroupChat = await storage.createGroupChat({
-        title: `${templateChat.title || 'CallNAsk'} - ${new Date().toLocaleString('ko-KR')}`,
-        description: templateChat.description,
-        createdBy: 'guest',
-        callnaskEnabled: true,
-        embedEnabled: false, // 새로 만든 채팅방은 embed 비활성화
-        embedCode: null, // 새 채팅방은 embedCode 없음
-        allowedDomains: templateChat.allowedDomains,
-        callnaskConfig: templateChat.callnaskConfig,
-        // 🎯 CallNAsk는 무조건 Gemini 2.5 Flash 사용 (사용자 요구사항)
-        provider: 'gemini',
-        model: 'gemini-2.5-flash',
-        temperature: templateChat.temperature ?? 0.35,
-      });
-      
-      console.log('[🆕 NEW ROOM] 새 채팅방 생성:', { id: newGroupChat.id, title: newGroupChat.title });
+      // 4. 🔍 이미 복제된 채팅방인지 확인 (isCallnaskTemplate=false면 복제본)
+      let targetGroupChat;
+      if (templateChat.isCallnaskTemplate === false) {
+        // 이미 Clone API로 복제된 채팅방 → 새로 생성하지 않고 그대로 사용
+        console.log('[♻️ REUSE] 이미 복제된 채팅방 사용:', { id: templateChat.id, title: templateChat.title });
+        targetGroupChat = templateChat;
+      } else {
+        // 템플릿 채팅방 → 새로운 채팅방 생성
+        targetGroupChat = await storage.createGroupChat({
+          title: `${templateChat.title || 'CallNAsk'} - ${new Date().toLocaleString('ko-KR')}`,
+          description: templateChat.description,
+          createdBy: 'guest',
+          callnaskEnabled: true,
+          embedEnabled: false, // 새로 만든 채팅방은 embed 비활성화
+          embedCode: null, // 새 채팅방은 embedCode 없음
+          allowedDomains: templateChat.allowedDomains,
+          callnaskConfig: templateChat.callnaskConfig,
+          // 🎯 CallNAsk는 무조건 Gemini 2.5 Flash 사용 (사용자 요구사항)
+          provider: 'gemini',
+          model: 'gemini-2.5-flash',
+          temperature: templateChat.temperature ?? 0.35,
+        });
+        
+        console.log('[🆕 NEW ROOM] 새 채팅방 생성:', { id: targetGroupChat.id, title: targetGroupChat.title });
+      }
       
       // 5. User-Agent 파싱
       const userAgent = req.headers['user-agent'] || '';
@@ -10781,7 +10789,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       const [savedSession] = await db.insert(guestSessions).values({
         token: guestToken,
         embedCode,
-        groupChatId: newGroupChat.id,
+        groupChatId: targetGroupChat.id,
         origin: origin || '',
         ipAddress,
         userAgent,
@@ -10803,7 +10811,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         sessionId: savedSession.id,
         userNumber: savedSession.userNumber,
         token: guestToken,
-        groupChatId: newGroupChat.id,
+        groupChatId: targetGroupChat.id,
         device: `${uaResult.device.type || 'desktop'} / ${uaResult.browser.name} / ${uaResult.os.name}`,
         expiresIn: '24시간',
       });
@@ -10824,8 +10832,8 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       res.json({
         token: guestToken,
         expiresAt: expiresAt.getTime(),
-        groupChatId: newGroupChat.id,
-        title: newGroupChat.title || '채팅방',
+        groupChatId: targetGroupChat.id,
+        title: targetGroupChat.title || '채팅방',
         userNumber: savedSession.userNumber,
       });
       
