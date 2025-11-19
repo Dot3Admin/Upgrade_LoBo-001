@@ -2813,21 +2813,37 @@ ${constrainedAgents.join('\n')}
           agent.category
         );
         
-        // 🚫 CallNAsk 모드: 검색 결과가 없으면 거절 메시지 반환
+        // 🚫 CallNAsk 모드: 검색 결과가 없으면 LLM에게 "정보 없음"을 전달하여 자연스럽게 거절하도록 함
         if (!ragResult.hasContext) {
-          console.log(`[❌ CallNAsk 검색 실패] ${agent.name}: 관련 정보를 찾지 못함`);
-          return {
-            success: true,
-            results: [{
-              agentId: agent.id,
-              agentName: agent.name,
-              content: `죄송하지만 그 부분은 제가 전문 분야가 아니라서 정확히 말씀드리기 어렵네요. 저는 ${agent.knowledgeDomain}에 대해서만 이야기할 수 있습니다.`,
-              evidence: [],
-              followUps: []
-            }],
-            progressivePersisted: false
-          };
-        }
+          console.log(`[⚠️ CallNAsk 검색 실패] ${agent.name}: 관련 정보를 찾지 못함 - LLM이 자연스럽게 거절 메시지 생성`);
+          
+          // LLM에게 "검색 결과 없음" 컨텍스트 전달
+          const noResultPrompt = `${ragResult.prompt}
+
+⚠️ **중요 안내:**
+위 질문에 대한 관련 정보를 검색했지만 찾지 못했습니다.
+
+**당신의 역할:**
+당신은 ${agent.name}입니다. 당신의 말투와 성격에 맞게 자연스럽게 "잘 모르겠습니다" 또는 "정확한 정보가 없습니다"라고 답변하세요.
+
+**거절 예시:**
+- "그 부분은 제가 직접 경험하지 않아서 정확히 말씀드리기 어렵네요."
+- "죄송하지만 그에 대해서는 잘 모르겠습니다."
+- "그 질문에 대해서는 확실한 정보가 없어서 답변드리기 어렵습니다."
+
+**주의:**
+- 템플릿처럼 딱딱하게 말하지 마세요
+- 당신의 자연스러운 말투로 표현하세요
+- 거짓 정보를 만들지 마세요`;
+
+          unifiedSystemPrompt = `${noResultPrompt}
+
+**OUTPUT:**
+- JSON 형식으로만 답변
+- 예시: [{"speaker":"${agent.name}","message":"죄송하지만 그 부분은 제가 정확히 알지 못합니다.","mentions":"none","role":"apologetic"}]`;
+
+          totalEvidenceSnippets = 0;
+        } else {
         
         // enhancePromptWithRAG는 이미 검색 컨텍스트를 basePrompt에 추가했으므로, 그대로 사용
         unifiedSystemPrompt = `${ragResult.prompt}
@@ -2839,8 +2855,9 @@ ${constrainedAgents.join('\n')}
 ⚠️ **핵심:** 분석가가 아닌 당사자로 말하세요. "~에 대한 질문", "~라고 생각합니다" 같은 거리두기 표현은 금지입니다.`;
 
         totalEvidenceSnippets = 0; // 폭포수 시스템이 자체적으로 관리하므로 0 유지
+        }
       } else {
-        // 기본 프롬프트 사용
+        // 기본 프롬프트 사용 (CallNAsk가 아닌 경우)
         // 대화방 메타 프롬프트 추가 (있는 경우)
         let metaPromptSection = '';
         if (groupChat?.metaPrompt) {
