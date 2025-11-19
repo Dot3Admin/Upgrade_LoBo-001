@@ -81,13 +81,11 @@ export async function enhancePromptWithRAG(
     }
     
     // 🌐 Step 4: Web Search (Google)
-    // 하이브리드 규칙:
-    // - CallNAsk: dual source (항상 RAG + Web 실행, internal 제외)
-    // - 일반 에이전트: sequential fallback (RAG 실패 시에만 Web)
-    const isCallNAsk = agentCategory === 'CallNAsk';
-    const shouldRunWebSearch = isCallNAsk 
-      ? strategy !== 'internal'  // CallNAsk: internal 아니면 항상 Web 실행
-      : (strategy === 'web' || (strategy === 'rag' && ragQuality !== 'high'));  // 일반: sequential fallback
+    // Sequential Fallback (모든 에이전트 동일):
+    // - internal: 검색 없음 (LLM 기본 지식만)
+    // - rag: RAG 우선, 품질 낮으면 Web fallback
+    // - web: Web 검색 실행
+    const shouldRunWebSearch = strategy === 'web' || (strategy === 'rag' && ragQuality !== 'high');
     
     const webStartTime = Date.now();
     let webDuration = 0;
@@ -95,11 +93,9 @@ export async function enhancePromptWithRAG(
     
     if (shouldRunWebSearch) {
       webExecuted = true;
-      const reason = isCallNAsk
-        ? `CallNAsk Dual Source - Google Search 강제 실행 (strategy: ${strategy}, RAG: ${ragQuality})`
-        : strategy === 'web'
-          ? `Web 전략 - Google Search 실행 (RAG: ${ragQuality})`
-          : `RAG ${ragQuality} - Google Search fallback`;
+      const reason = strategy === 'web'
+        ? `Web 전략 - Google Search 실행`
+        : `RAG ${ragQuality} - Google Search fallback`;
       console.log(`[🎯 Waterfall] ${agentName}: ${reason}`);
       
       try {
@@ -134,7 +130,6 @@ export async function enhancePromptWithRAG(
     const hasWeb = webContextData.length > 0;
     const metrics = {
       agentCategory,
-      isCallNAsk,
       strategy,
       ragQuality,
       ragDuration,
@@ -143,10 +138,7 @@ export async function enhancePromptWithRAG(
       ragSuccess: hasRAG,
       webExecuted,
       webSuccess: hasWeb,
-      dualSource: hasRAG && hasWeb,
-      dualSourceEnforced: isCallNAsk && strategy !== 'internal',
-      hasContext: hasRAG || hasWeb,
-      complianceIssue: (isCallNAsk && strategy !== 'internal' && !webExecuted) ? 'CALLNASK_WEB_SKIPPED' : null
+      hasContext: hasRAG || hasWeb
     };
     console.log(`[⏱️ Waterfall Metrics]`, JSON.stringify(metrics));
     
