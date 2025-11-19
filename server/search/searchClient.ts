@@ -17,10 +17,45 @@ import {
 const CACHE_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 /**
- * 캐시 키 생성 (쿼리 문자열 정규화)
+ * 의미 기반 캐시 키 생성 (핵심 키워드 추출)
+ * 같은 주제/인물에 대한 질문은 같은 캐시 키를 사용하도록 개선
  */
 function generateCacheKey(query: string): string {
-  return query.toLowerCase().trim();
+  // 1. 검색 필터 제거 (-site:, (""..."") 등)
+  let cleaned = query
+    .replace(/-site:\S+/g, '')
+    .replace(/\(""[\s\S]*?""\)/g, '')
+    .replace(/["()]/g, '');
+  
+  // 2. 한국어 불용어 제거
+  const stopwords = new Set([
+    '에', '대해', '대한', '관한', '관련',
+    '알려줘', '말해줘', '해줘', '해주세요', 
+    '이야기', '설명', '질문',
+    '입장', '생각', '의견',
+    '어떻게', '무엇', '왜',
+    '사건', '논란', // 일반적인 단어 제거
+    'the', 'a', 'an', 'and', 'or', 'but'
+  ]);
+  
+  // 3. 의미 있는 단어만 추출 (2글자 이상, 불용어 아님)
+  const words = cleaned
+    .toLowerCase()
+    .trim()
+    .replace(/[.,!?;:'"]+/g, ' ') // 구두점 제거
+    .split(/\s+/)
+    .filter(word => 
+      word.length >= 2 && 
+      !stopwords.has(word) &&
+      !/^\d+$/.test(word) // 순수 숫자 제외
+    );
+  
+  // 4. 정렬하여 일관된 키 생성 (질문 순서 무관)
+  const semanticKey = words.sort().join(' ');
+  
+  console.log(`[🔑 의미 기반 캐시 키] "${query.substring(0, 60)}..." → "${semanticKey}"`);
+  
+  return semanticKey || query.toLowerCase().trim(); // 빈 키 방지
 }
 
 /**
