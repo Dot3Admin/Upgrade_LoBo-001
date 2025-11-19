@@ -1054,7 +1054,7 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       
       // 📚 RAG 컨텍스트 추가 (업로드된 문서 기반) - 범용 LLM도 포함
       // 🎯 3단 Waterfall: Internal → RAG → Web (CallNAsk 캐릭터)
-      enhancedProfessionalPrompt = await enhancePromptWithRAG(
+      const ragResult = await enhancePromptWithRAG(
         agent.id,
         userMessage,
         enhancedProfessionalPrompt,
@@ -1062,7 +1062,8 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         agent.description || '',
         agent.category
       );
-      console.log(`[📚 RAG] ${agent.name}: 문서 기반 컨텍스트 검색 완료`);
+      enhancedProfessionalPrompt = ragResult.prompt;
+      console.log(`[📚 RAG] ${agent.name}: 문서 기반 컨텍스트 검색 완료 (hasContext: ${ragResult.hasContext})`);
       
       // 프롬프트 적용 후 (최종)
       const afterPrompt = enhancedProfessionalPrompt;
@@ -2803,7 +2804,7 @@ ${constrainedAgents.join('\n')}
 
         // 🌊 3단 폭포수 시스템 적용: Internal → RAG → Web
         console.log(`[🌊 CallNAsk Waterfall] ${agent.name}에 대해 3단 폭포수 검색 시작`);
-        const enhancedPrompt = await enhancePromptWithRAG(
+        const ragResult = await enhancePromptWithRAG(
           agent.id,
           question,
           basePrompt,
@@ -2812,8 +2813,24 @@ ${constrainedAgents.join('\n')}
           agent.category
         );
         
+        // 🚫 CallNAsk 모드: 검색 결과가 없으면 거절 메시지 반환
+        if (!ragResult.hasContext) {
+          console.log(`[❌ CallNAsk 검색 실패] ${agent.name}: 관련 정보를 찾지 못함`);
+          return {
+            success: true,
+            results: [{
+              agentId: agent.id,
+              agentName: agent.name,
+              content: `죄송하지만 그 부분은 제가 전문 분야가 아니라서 정확히 말씀드리기 어렵네요. 저는 ${agent.knowledgeDomain}에 대해서만 이야기할 수 있습니다.`,
+              evidence: [],
+              followUps: []
+            }],
+            progressivePersisted: false
+          };
+        }
+        
         // enhancePromptWithRAG는 이미 검색 컨텍스트를 basePrompt에 추가했으므로, 그대로 사용
-        unifiedSystemPrompt = `${enhancedPrompt}
+        unifiedSystemPrompt = `${ragResult.prompt}
 
 **OUTPUT:**
 - JSON 형식으로만 답변
@@ -5233,7 +5250,7 @@ ${characterBriefs}
 
       // 📚 RAG 컨텍스트 추가 (임베딩 기반 검색)
       // 🎯 3단 Waterfall: Internal → RAG → Web (CallNAsk 캐릭터)
-      professionalPrompt = await enhancePromptWithRAG(
+      const ragResult = await enhancePromptWithRAG(
         agent.id,
         question,
         professionalPrompt,
@@ -5241,7 +5258,8 @@ ${characterBriefs}
         agent.description || '',
         agent.category
       );
-      console.log(`[📚 RAG Group Chat] ${agent.name}: 문서 기반 컨텍스트 검색 완료`);
+      professionalPrompt = ragResult.prompt;
+      console.log(`[📚 RAG Group Chat] ${agent.name}: 문서 기반 컨텍스트 검색 완료 (hasContext: ${ragResult.hasContext})`);
 
       // 🌍 전달받은 언어 제약 사용 및 동적 언어 감지
       const additionalLanguageInstruction = languageConstraint;

@@ -5,6 +5,8 @@ import { searchWithCache } from './search/searchClient';
 /**
  * 🎯 3단 폭포수(Waterfall) RAG 시스템
  * Internal (기본 지식) → RAG (문서 검색) → Web (구글 검색)
+ * 
+ * @returns { prompt: string, hasContext: boolean } - 향상된 프롬프트 + 검색 결과 존재 여부
  */
 export async function enhancePromptWithRAG(
   agentId: number,
@@ -13,7 +15,7 @@ export async function enhancePromptWithRAG(
   agentName: string = '',
   agentDescription: string = '',
   agentCategory?: string | null
-): Promise<string> {
+): Promise<{ prompt: string, hasContext: boolean }> {
   try {
     // 🎯 Step 1: Knowledge Router - 검색 전략 결정
     let strategy: "internal" | "rag" | "web" = "rag"; // 기본값
@@ -29,7 +31,7 @@ export async function enhancePromptWithRAG(
     // 🚀 Step 2: Internal (기본 지식) - 검색 없이 바로 답변
     if (strategy === 'internal') {
       console.log(`[🎯 Waterfall] ${agentName}: Internal 전략 - 검색 없이 기본 지식으로 답변`);
-      return existingPrompt;
+      return { prompt: existingPrompt, hasContext: true }; // Internal은 LLM 기본 지식 사용
     }
     
     // 🌐 Step 3: Web (구글 검색) - 최신 정보 우선
@@ -143,14 +145,25 @@ export async function enhancePromptWithRAG(
     
     // 최종 프롬프트 생성
     if (contextData) {
-      return `${existingPrompt}\n\n${contextData}`;
+      return { 
+        prompt: `${existingPrompt}\n\n${contextData}`, 
+        hasContext: true 
+      };
     }
     
-    return existingPrompt;
+    // 검색 결과 없음
+    console.log(`[⚠️ Waterfall] ${agentName}: 검색 결과 없음 - 컨텍스트 없이 반환`);
+    return { 
+      prompt: existingPrompt, 
+      hasContext: false 
+    };
     
   } catch (error) {
     console.error('[❌ Waterfall System Error]', error);
-    return existingPrompt;
+    return { 
+      prompt: existingPrompt, 
+      hasContext: false 
+    };
   }
 }
 
