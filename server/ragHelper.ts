@@ -18,6 +18,13 @@ export async function enhancePromptWithRAG(
   agentCategory?: string | null
 ): Promise<{ prompt: string, hasContext: boolean }> {
   try {
+    // 🔍 Step 0: 검색어 생성 (캐릭터 이름 + 질문)
+    const enrichedQuery = agentName 
+      ? `${agentName} ${question}`.trim()
+      : question;
+    
+    console.log(`[🔍 검색어 생성] "${question}" → "${enrichedQuery}"`);
+    
     // 🎯 Step 1: Knowledge Router - 검색 전략 결정
     let strategy: "internal" | "rag" | "web" = "rag"; // 기본값
     
@@ -45,8 +52,8 @@ export async function enhancePromptWithRAG(
     
     console.log(`[🎯 Waterfall] ${agentName}: ${strategy} 전략 - RAG 문서 검색 먼저 시도`);
     
-    // RAG 검색 시도
-    const chunks = await searchDocumentChunks(agentId, question, 5);
+    // RAG 검색 시도 (enrichedQuery 사용)
+    const chunks = await searchDocumentChunks(agentId, enrichedQuery, 5);
     const ragDuration = Date.now() - ragStartTime;
     
     if (chunks.length > 0 && chunks[0].score) {
@@ -100,7 +107,7 @@ export async function enhancePromptWithRAG(
       console.log(`[🎯 Waterfall] ${agentName}: ${reason}`);
       
       try {
-        const searchResults = await searchWithCache(agentId, question, '');
+        const searchResults = await searchWithCache(agentId, enrichedQuery, '');
         webDuration = Date.now() - webStartTime;
         
         if (searchResults && searchResults.length > 0) {
