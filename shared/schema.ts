@@ -719,6 +719,7 @@ export const documents = pgTable("documents", {
   //   benefits?: string[]               // Benefits gained after Vision processing
   // }
   updatedAt: timestamp("updated_at").defaultNow(),
+  expiresAt: timestamp("expires_at"), // Smart TTL: 날짜 기반 또는 카테고리 기반 만료 시간
 });
 
 // RAG chunks table for document-based knowledge retrieval
@@ -732,6 +733,7 @@ export const agentDocumentChunks = pgTable("agent_document_chunks", {
   metadata: jsonb("metadata").default(JSON.stringify({})), // Additional metadata (char_count, word_count, etc)
   embedding: vector("embedding"), // Vector embedding for semantic search (3072 dimensions for text-embedding-3-large)
   createdAt: timestamp("created_at").defaultNow(),
+  expiresAt: timestamp("expires_at"), // Smart TTL: 부모 문서의 만료 시간 상속
 }, (table) => [
   index("idx_chunks_document").on(table.documentId),
   index("idx_chunks_agent").on(table.agentId),

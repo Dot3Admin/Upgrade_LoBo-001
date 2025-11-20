@@ -1,6 +1,7 @@
 import { db } from './db';
 import { documents, agentDocumentChunks, type InsertDocument } from '@shared/schema';
 import { generateEmbedding } from './openai';
+import { analyzeContentExpiry, calculateSmartTTL } from './llmExpiryAnalyzer';
 
 interface WebSearchResult {
   title: string;
@@ -31,7 +32,13 @@ export async function saveWebSearchAsDocument(
       return `[출처 ${idx + 1}] ${result.title}\nURL: ${result.url}\n${result.snippet}\n`;
     }).join('\n---\n\n');
 
-    // 2. documents 테이블에 저장
+    // 2. Smart TTL 계산
+    console.log(`[🧠 Smart TTL] LLM 분석 시작...`);
+    const expiryAnalysis = await analyzeContentExpiry(combinedContent);
+    const expiresAt = calculateSmartTTL(expiryAnalysis);
+    console.log(`[✅ Smart TTL] 만료일: ${expiresAt.toISOString()}, 카테고리: ${expiryAnalysis.category}`);
+
+    // 3. documents 테이블에 저장
     const filename = `web_search_${Date.now()}.txt`;
     const originalName = `Google Search: ${query.substring(0, 50)}...`;
     
@@ -49,12 +56,13 @@ export async function saveWebSearchAsDocument(
       connectedAgents: JSON.stringify([agentId]),
       isVisibleToUsers: false, // 자동 생성 문서는 사용자에게 숨김
       isUsedForTraining: true,
+      expiresAt, // 🆕 Smart TTL 적용
     };
 
     const [createdDoc] = await db.insert(documents).values(newDocument).returning();
     console.log(`[✅ Web→Doc] 문서 생성 완료: ID=${createdDoc.id}, 크기=${combinedContent.length}자`);
 
-    // 3. 각 검색 결과를 개별 청크로 저장 + embedding 생성
+    // 4. 각 검색 결과를 개별 청크로 저장 + embedding 생성
     let embeddingCount = 0;
     for (let i = 0; i < searchResults.length; i++) {
       const result = searchResults[i];
@@ -78,6 +86,7 @@ export async function saveWebSearchAsDocument(
               query
             }),
             embedding: embedding as any, // vector 타입으로 저장
+            expiresAt, // 🆕 부모 문서의 만료 시간 상속
           });
           embeddingCount++;
         } else {

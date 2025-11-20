@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import { db } from './db';
 import { agentDocumentChunks, documents } from '../shared/schema';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, and, or, gt, isNull } from 'drizzle-orm';
 import { analyzeDocument, analyzePDFPageImage } from './openai';
 import { storage } from './storage';
 
@@ -1300,7 +1300,7 @@ export async function searchDocumentChunks(agentId: number, query: string, limit
     const canonSettings = await storage.getAgentCanon(agentId);
     let allChunks: any[];
     
-    if (canonSettings?.enabled && canonSettings.sources && canonSettings.sources.length > 0) {
+    if (canonSettings?.sources && canonSettings.sources.length > 0) {
       // Canon Lock 활성화: SQL에서 지정된 문서만 검색 (성능 최적화)
       const allowedDocIds = canonSettings.sources.map(s => parseInt(s)).filter(id => !isNaN(id));
       
@@ -1315,18 +1315,32 @@ export async function searchDocumentChunks(agentId: number, query: string, limit
         .select()
         .from(agentDocumentChunks)
         .where(
-          eq(agentDocumentChunks.agentId, agentId)
-        )
-        .where(inArray(agentDocumentChunks.documentId, allowedDocIds));
+          and(
+            eq(agentDocumentChunks.agentId, agentId),
+            inArray(agentDocumentChunks.documentId, allowedDocIds),
+            or(
+              isNull(agentDocumentChunks.expiresAt),
+              gt(agentDocumentChunks.expiresAt, new Date())
+            )
+          )
+        );
       
-      console.log(`[🔒 Canon Lock] Found ${allChunks.length} chunks from canon sources`);
+      console.log(`[🔒 Canon Lock] Found ${allChunks.length} chunks from canon sources (만료되지 않음)`);
     } else {
-      // Canon Lock 비활성화: 모든 문서 검색
+      // Canon Lock 비활성화: 모든 문서 검색 (만료되지 않은 것만)
       console.log(`[RAG Search] Canon Lock disabled - searching all documents`);
       allChunks = await db
         .select()
         .from(agentDocumentChunks)
-        .where(eq(agentDocumentChunks.agentId, agentId));
+        .where(
+          and(
+            eq(agentDocumentChunks.agentId, agentId),
+            or(
+              isNull(agentDocumentChunks.expiresAt),
+              gt(agentDocumentChunks.expiresAt, new Date())
+            )
+          )
+        );
     }
     
     if (allChunks.length === 0) {
