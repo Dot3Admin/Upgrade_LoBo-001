@@ -12,6 +12,7 @@ import { isAdmin } from "./middleware/isAdmin";
 import { setupAdminRoutes } from "./admin";
 import { cardLayoutRouter } from "./cardLayoutRouter";
 import { generateChatResponse, analyzeDocument, extractTextFromFile, suggestCharacters, suggestCharacterVariations, getRecommendationHistory, saveRecommendationHistory, clearRecommendationHistory, selectAgentsForQuestion, removeRhythmTags, extractRoleEssence } from "./openai";
+import { generateGeminiFunctionCallingResponse } from "./geminiAgentOrchestrator";
 import { 
   summarizeText, 
   analyzeSentiment, 
@@ -12425,6 +12426,57 @@ Output only valid JSON, no additional text.`;
       console.log('SSE client disconnected, remaining clients:', sseClients.size);
       clearInterval(heartbeat);
     });
+  });
+
+  // 🧪 TEST: Gemini Function Calling Test Endpoint
+  app.post('/api/test/gemini-function-calling', isAuthenticated, async (req: any, res) => {
+    try {
+      const { agentId, question } = req.body;
+
+      if (!agentId || !question) {
+        return res.status(400).json({ message: "agentId and question are required" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+      if (!agent) {
+        return res.status(404).json({ message: "Agent not found" });
+      }
+
+      console.log(`[🧪 TEST] Gemini Function Calling - Agent: ${agent.name}, Question: "${question}"`);
+
+      const result = await generateGeminiFunctionCallingResponse({
+        agentId: agent.id,
+        agentName: agent.name,
+        agentDescription: agent.description || '',
+        knowledgeDomain: agent.knowledgeDomain || '',
+        userQuestion: question,
+        conversationHistory: [],
+        userLanguage: 'ko'
+      });
+
+      console.log(`[✅ TEST] Result - Tools Used: ${result.toolsUsed.join(', ')}, Stages: ${result.stagesTaken.join(' → ')}`);
+
+      res.json({
+        success: true,
+        agent: {
+          id: agent.id,
+          name: agent.name,
+          knowledgeDomain: agent.knowledgeDomain
+        },
+        question,
+        response: result.content,
+        toolsUsed: result.toolsUsed,
+        stagesTaken: result.stagesTaken,
+        factCheckPerformed: result.factCheckPerformed
+      });
+    } catch (error) {
+      console.error("[❌ TEST] Gemini Function Calling Error:", error);
+      res.status(500).json({ 
+        success: false,
+        message: "Test failed", 
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
   });
 
 }
