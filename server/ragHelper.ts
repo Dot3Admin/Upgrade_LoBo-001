@@ -1,11 +1,13 @@
 import { searchDocumentChunks } from './documentProcessor';
-import { determineSearchStrategy } from './gemini';
 import { searchWithCache } from './search/searchClient';
 import { saveWebSearchAsDocument } from './webSearchDocumenter';
 
 /**
- * 🎯 3단 폭포수(Waterfall) RAG 시스템
- * Internal (기본 지식) → RAG (문서 검색) → Web (구글 검색)
+ * 🎯 순차적 Waterfall RAG 시스템 (Router 제거)
+ * 모든 질문에 대해 항상 동일한 순서로 실행:
+ * 1. LLM 내부 지식 (기본 제공)
+ * 2. RAG 문서 검색 (항상 시도)
+ * 3. Google Search (RAG 품질이 낮을 때만 추가)
  * 
  * @returns { prompt: string, hasContext: boolean } - 향상된 프롬프트 + 검색 결과 존재 여부
  */
@@ -25,32 +27,18 @@ export async function enhancePromptWithRAG(
     
     console.log(`[🔍 검색어 생성] "${question}" → "${enrichedQuery}"`);
     
-    // 🎯 Step 1: Knowledge Router - 검색 전략 결정
-    let strategy: "internal" | "rag" | "web" = "rag"; // 기본값
+    // 🎯 Step 1: 순차적 Waterfall 강제 (Router 제거)
+    // 항상 실행: LLM 내부 지식 → RAG 검색 → Google Search (필요 시)
+    // Knowledge Router 제거: 모든 질문에 대해 동일한 순서로 실행
+    console.log(`[🎯 Sequential Waterfall] ${agentName}: LLM → RAG → Google (필요 시)`);
     
-    // CallNAsk 캐릭터는 항상 Knowledge Router를 통해 전략 결정
-    if (agentCategory === 'CallNAsk' && agentName && agentDescription) {
-      strategy = await determineSearchStrategy(question, agentName, agentDescription);
-    } else {
-      // 일반 캐릭터는 RAG 검색 우선
-      console.log(`[🎯 Waterfall] ${agentName || 'Agent'}: 일반 캐릭터 - RAG 전략 사용`);
-    }
-    
-    // 🚀 Step 2: Internal (기본 지식) - 검색 없이 바로 답변
-    if (strategy === 'internal') {
-      console.log(`[🎯 Waterfall] ${agentName}: Internal 전략 - 검색 없이 기본 지식으로 답변`);
-      return { prompt: existingPrompt, hasContext: true }; // Internal은 LLM 기본 지식 사용
-    }
-    
-    // 📚 Step 3: RAG (문서 검색) - 항상 먼저 시도
-    // "rag" 전략: RAG만 시도, 실패하면 Web fallback
-    // "web" 전략: RAG 시도 후 품질 무관하게 항상 Google Search 실행
+    // 📚 Step 2: RAG (문서 검색) - 항상 먼저 시도
     let ragContextData = '';
     let webContextData = '';
     let ragQuality: 'high' | 'low' | 'none' = 'none';
     const ragStartTime = Date.now();
     
-    console.log(`[🎯 Waterfall] ${agentName}: ${strategy} 전략 - RAG 문서 검색 먼저 시도`);
+    console.log(`[📚 RAG Search] ${agentName}: 문서 검색 시작`);
     
     // RAG 검색 시도 (enrichedQuery 사용)
     const chunks = await searchDocumentChunks(agentId, enrichedQuery, 5);
@@ -88,12 +76,9 @@ export async function enhancePromptWithRAG(
       ragQuality = 'none';
     }
     
-    // 🌐 Step 4: Web Search (Google)
-    // Sequential Fallback (모든 에이전트 동일):
-    // - internal: 검색 없음 (LLM 기본 지식만)
-    // - rag: RAG 우선, 품질 낮으면 Web fallback
-    // - web: Web 검색 실행
-    const shouldRunWebSearch = strategy === 'web' || (strategy === 'rag' && ragQuality !== 'high');
+    // 🌐 Step 3: Web Search (Google) - RAG 품질이 불충분할 때만 실행
+    // Sequential Waterfall: RAG 품질 확인 → 불충분하면 Google Search
+    const shouldRunWebSearch = ragQuality !== 'high';
     
     const webStartTime = Date.now();
     let webDuration = 0;
@@ -101,10 +86,10 @@ export async function enhancePromptWithRAG(
     
     if (shouldRunWebSearch) {
       webExecuted = true;
-      const reason = strategy === 'web'
-        ? `Web 전략 - Google Search 실행`
-        : `RAG ${ragQuality} - Google Search fallback`;
-      console.log(`[🎯 Waterfall] ${agentName}: ${reason}`);
+      const reason = ragQuality === 'none'
+        ? 'RAG 문서 없음 - Google Search 실행'
+        : `RAG 품질 낮음 (${ragQuality}) - Google Search fallback`;
+      console.log(`[🌐 Web Search] ${agentName}: ${reason}`);
       
       try {
         const searchResults = await searchWithCache(agentId, enrichedQuery, '');
@@ -142,13 +127,13 @@ export async function enhancePromptWithRAG(
       }
     }
     
-    // 📊 Step 5: 성능 모니터링 (구조화된 메트릭)
+    // 📊 Step 4: 성능 모니터링 (구조화된 메트릭)
     const totalDuration = ragDuration + webDuration;
     const hasRAG = ragQuality === 'high';
     const hasWeb = webContextData.length > 0;
     const metrics = {
       agentCategory,
-      strategy,
+      strategy: 'sequential', // 항상 순차적 waterfall 실행
       ragQuality,
       ragDuration,
       webDuration,

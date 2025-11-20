@@ -661,3 +661,57 @@ Output JSON format:
     return "rag";
   }
 }
+
+/**
+ * 🚫 자연스러운 거절 메시지 생성
+ * 캐릭터의 말투와 페르소나를 유지하면서 전문 영역 외 질문을 거절
+ */
+export async function generateNaturalRefusal(
+  agentName: string,
+  agentDescription: string,
+  agentKnowledgeDomain: string,
+  userQuestion: string,
+  userLanguage: string = 'ko'
+): Promise<string> {
+  const systemPrompt = `당신은 캐릭터 "${agentName}"의 자연스러운 거절 메시지를 생성하는 AI입니다.
+
+캐릭터 정보:
+- 이름: ${agentName}
+- 설명: ${agentDescription}
+- 전문 영역: ${agentKnowledgeDomain}
+
+사용자 질문: "${userQuestion}"
+
+**작업:** 이 질문은 캐릭터의 전문 영역("${agentKnowledgeDomain}") 밖입니다. 캐릭터의 말투와 성격을 유지하면서 자연스럽게 거절하는 메시지를 생성하세요.
+
+**거절 메시지 가이드라인:**
+1. 캐릭터의 말투, 성격, 어조를 유지
+2. 전문 영역이 아니라는 점을 자연스럽게 전달
+3. 너무 형식적이지 않고, 캐릭터답게 표현
+4. 1-2문장으로 간결하게
+5. 언어: ${userLanguage === 'ko' ? '한국어' : 'English'}
+
+**좋은 예시:**
+- "그 부분은 제가 잘 모르는 영역이라서요. 저는 ${agentKnowledgeDomain}에 대해서만 제대로 이야기할 수 있어요."
+- "죄송하지만 그건 제 전문 분야가 아니네요. 저는 ${agentKnowledgeDomain} 쪽으로 더 잘 답변드릴 수 있습니다."
+
+**나쁜 예시:**
+- "I cannot answer that question." (너무 formal)
+- "죄송합니다. 답변드릴 수 없습니다." (캐릭터 말투 없음)
+
+거절 메시지만 출력하세요 (다른 설명 없이):`;
+
+  try {
+    const result = await model.generateContent(systemPrompt);
+    const refusalMessage = result.response?.text()?.trim() || '';
+    
+    console.log(`[🚫 자연스러운 거절] ${agentName}: "${refusalMessage}"`);
+    return refusalMessage;
+  } catch (error) {
+    console.error(`[❌ Refusal Generation Error]`, error);
+    // Fallback: 기본 거절 메시지
+    return userLanguage === 'ko'
+      ? `죄송하지만 그 부분은 제 전문 분야가 아니라서 정확히 말씀드리기 어렵네요. 저는 ${agentKnowledgeDomain}에 대해서만 이야기할 수 있습니다.`
+      : `I'm sorry, but that's not my area of expertise. I can only discuss ${agentKnowledgeDomain}.`;
+  }
+}

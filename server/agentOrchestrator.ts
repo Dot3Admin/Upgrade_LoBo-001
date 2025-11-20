@@ -569,11 +569,9 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
       }
       
       // 🧠 knowledgeDomain 경계 체크 (우선순위 높음)
-      // 🎯 CallNAsk 모드에서는 지식 영역 체크 스킵 (사용자가 직접 선택한 캐릭터이므로)
-      const isCallNAsk = groupChat?.callnaskEnabled || false;
-      
-      if (!isCallNAsk) {
-        const knowledgeCheckResults: Map<number, any> = new Map();
+      // 모든 모드에서 지식 영역 체크 강제 (CallNAsk 포함)
+      const knowledgeCheckResults: Map<number, any> = new Map();
+      {
         for (const agent of mentionedAgents) {
           if (agent.knowledgeDomain && agent.knowledgeDomain.trim()) {
             try {
@@ -592,10 +590,15 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
               if (boundaryCheck.mode === "unknown" || boundaryCheck.world_guard === "out") {
                 console.log(`[❌ 지식 영역 밖] ${agent.name}: ${boundaryCheck.reason}`);
                 
-                // 한국어 거절 메시지 (캐릭터 말투 유지)
-                const refusalMessage = userLanguage === 'ko' || !userLanguage
-                  ? `죄송하지만 그 부분은 제 전문 분야가 아니라서 정확히 말씀드리기 어렵네요. 저는 ${agent.knowledgeDomain}에 대해서만 이야기할 수 있습니다.`
-                  : `I'm sorry, but that's not my area of expertise. I can only discuss ${agent.knowledgeDomain}.`;
+                // Gemini를 사용해 자연스러운 거절 메시지 생성
+                const { generateNaturalRefusal } = await import('./gemini');
+                const refusalMessage = await generateNaturalRefusal(
+                  agent.name,
+                  agent.description || '',
+                  agent.knowledgeDomain || '',
+                  userMessage,
+                  userLanguage || 'ko'
+                );
                 
                 return {
                   responses: [{
@@ -615,8 +618,6 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
             }
           }
         }
-      } else {
-        console.log(`[🎯 CallNAsk 모드] 지식 영역 체크 스킵 - 모든 ${mentionedAgents.length}개 에이전트 응답 허용`);
       }
       
       // 시나리오 ID 생성
