@@ -1,6 +1,7 @@
 import { searchDocumentChunks } from './documentProcessor';
 import { determineSearchStrategy } from './gemini';
 import { searchWithCache } from './search/searchClient';
+import { saveWebSearchAsDocument } from './webSearchDocumenter';
 
 /**
  * 🎯 3단 폭포수(Waterfall) RAG 시스템
@@ -115,6 +116,16 @@ export async function enhancePromptWithRAG(
           ];
           
           webContextData = webContextParts.join('\n');
+          
+          // 🔄 Google Search 결과를 자동으로 문서화 (백그라운드에서 비동기 실행)
+          const webSearchResults = searchResults.map(result => ({
+            title: result.title,
+            snippet: result.snippet || '',
+            url: result.url
+          }));
+          saveWebSearchAsDocument(agentId, question, webSearchResults, 'system').catch(err => {
+            console.error('[❌ Web→Doc] 백그라운드 문서화 실패:', err);
+          });
         } else {
           console.log(`[⚠️ Google Search] 검색 결과 없음 (${webDuration}ms)`);
         }
