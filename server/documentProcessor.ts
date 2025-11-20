@@ -1311,16 +1311,34 @@ export async function searchDocumentChunks(agentId: number, query: string, limit
       
       console.log(`[🔒 Canon Lock] Limiting search to ${allowedDocIds.length} documents: [${allowedDocIds.join(', ')}]`);
       
+      // JOIN documents to check both chunk.expiresAt and document.expiresAt
       allChunks = await db
-        .select()
+        .select({
+          id: agentDocumentChunks.id,
+          documentId: agentDocumentChunks.documentId,
+          agentId: agentDocumentChunks.agentId,
+          chunkIndex: agentDocumentChunks.chunkIndex,
+          content: agentDocumentChunks.content,
+          keywords: agentDocumentChunks.keywords,
+          metadata: agentDocumentChunks.metadata,
+          embedding: agentDocumentChunks.embedding,
+          createdAt: agentDocumentChunks.createdAt,
+          expiresAt: agentDocumentChunks.expiresAt
+        })
         .from(agentDocumentChunks)
+        .innerJoin(documents, eq(agentDocumentChunks.documentId, documents.id))
         .where(
           and(
             eq(agentDocumentChunks.agentId, agentId),
             inArray(agentDocumentChunks.documentId, allowedDocIds),
+            // 청크 또는 문서 레벨에서 만료 확인 (둘 다)
             or(
               isNull(agentDocumentChunks.expiresAt),
               gt(agentDocumentChunks.expiresAt, new Date())
+            ),
+            or(
+              isNull(documents.expiresAt),
+              gt(documents.expiresAt, new Date())
             )
           )
         );
@@ -1330,14 +1348,31 @@ export async function searchDocumentChunks(agentId: number, query: string, limit
       // Canon Lock 비활성화: 모든 문서 검색 (만료되지 않은 것만)
       console.log(`[RAG Search] Canon Lock disabled - searching all documents`);
       allChunks = await db
-        .select()
+        .select({
+          id: agentDocumentChunks.id,
+          documentId: agentDocumentChunks.documentId,
+          agentId: agentDocumentChunks.agentId,
+          chunkIndex: agentDocumentChunks.chunkIndex,
+          content: agentDocumentChunks.content,
+          keywords: agentDocumentChunks.keywords,
+          metadata: agentDocumentChunks.metadata,
+          embedding: agentDocumentChunks.embedding,
+          createdAt: agentDocumentChunks.createdAt,
+          expiresAt: agentDocumentChunks.expiresAt
+        })
         .from(agentDocumentChunks)
+        .innerJoin(documents, eq(agentDocumentChunks.documentId, documents.id))
         .where(
           and(
             eq(agentDocumentChunks.agentId, agentId),
+            // 청크 또는 문서 레벨에서 만료 확인 (둘 다)
             or(
               isNull(agentDocumentChunks.expiresAt),
               gt(agentDocumentChunks.expiresAt, new Date())
+            ),
+            or(
+              isNull(documents.expiresAt),
+              gt(documents.expiresAt, new Date())
             )
           )
         );
