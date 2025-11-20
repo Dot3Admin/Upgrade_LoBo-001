@@ -185,10 +185,11 @@ export async function enhancePromptWithRAG(
       };
     }
     
-    // 검색 결과 없음
-    console.log(`[⚠️ Waterfall] ${agentName}: 검색 결과 없음 - 컨텍스트 없이 반환`);
+    // 검색 결과 없음 - 자연스러운 거절 유도
+    console.log(`[⚠️ Waterfall] ${agentName}: 검색 결과 없음 - 거절 프롬프트 추가`);
+    const refusalPrompt = `${existingPrompt}\n\n⚠️ **중요 지시사항:**\n현재 질문에 대한 정확한 최신 정보를 찾을 수 없었습니다.\n내부 지식으로 추측하거나 오래된 정보로 답변하지 마세요.\n대신, ${agentName} 캐릭터의 말투와 성격을 유지하면서 **자연스럽게 답변을 거절**하세요.\n예: "제가 지금 그 부분에 대해서는 자세히 말씀드리기 어렵습니다." 또는 "현재로서는 정확한 정보를 드릴 수 없네요."`;
     return { 
-      prompt: existingPrompt, 
+      prompt: refusalPrompt, 
       hasContext: false 
     };
     

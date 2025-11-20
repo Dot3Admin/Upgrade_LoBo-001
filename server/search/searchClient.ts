@@ -105,91 +105,123 @@ async function extractSearchKeywords(query: string): Promise<string> {
 }
 
 /**
+ * Sleep 유틸리티 (재시도용)
+ */
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/**
  * Google Search API 호출 (Gemini Grounding API 활용)
  * @param query 검색 쿼리
  * @param maxResults 최대 결과 수 (기본값: 50)
  * @returns 검색 결과 청크 배열
  */
 export async function executeGoogleSearch(query: string, maxResults: number = 50): Promise<SearchChunk[]> {
-  try {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      console.error('[검색 클라이언트] GEMINI_API_KEY 환경변수 없음');
-      return [];
-    }
-
-    // ✅ 새로운 @google/genai SDK 사용 (Google Search Grounding 지원)
-    const ai = new GoogleGenAI({ apiKey });
-
-    console.log(`[🔍 Google Search] 검색 시작: "${query}" (최대 ${maxResults}개)`);
-    
-    // 🔑 긴 질문은 핵심 키워드로 변환
-    const searchQuery = await extractSearchKeywords(query);
-    
-    // ✅ SDK 요구사항: contents는 배열 형식, tools는 config 내부
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: [{
-        role: 'user',
-        parts: [{ text: searchQuery }]
-      }],
-      config: {
-        tools: [{ googleSearch: {} }],
-        temperature: 0.5,
-        maxOutputTokens: 4096 // 더 많은 컨텍스트 허용
+  const MAX_RETRIES = 3;
+  const BASE_DELAY = 1000; // 1초
+  
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        console.error('[검색 클라이언트] GEMINI_API_KEY 환경변수 없음');
+        return [];
       }
-    });
 
-    // Grounding 메타데이터에서 검색 결과 추출
-    const groundingMetadata = response.candidates?.[0]?.groundingMetadata;
-    
-    if (!groundingMetadata) {
-      console.log('[⚠️ 검색 결과 없음] groundingMetadata가 없습니다 (모델이 자체 지식으로 응답)');
-      return [];
-    }
+      // ✅ 새로운 @google/genai SDK 사용 (Google Search Grounding 지원)
+      const ai = new GoogleGenAI({ apiKey });
 
-    console.log('[✅ Grounding Metadata 수신]');
-    console.log('  - 검색 쿼리:', groundingMetadata.webSearchQueries);
-    console.log('  - 검색 소스 개수:', groundingMetadata.groundingChunks?.length || 0);
+      console.log(`[🔍 Google Search] 검색 시작 (시도 ${attempt}/${MAX_RETRIES}): "${query}" (최대 ${maxResults}개)`);
+      
+      // 🔑 긴 질문은 핵심 키워드로 변환
+      const searchQuery = await extractSearchKeywords(query);
+      
+      // ✅ SDK 요구사항: contents는 배열 형식, tools는 config 내부
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: [{
+          role: 'user',
+          parts: [{ text: searchQuery }]
+        }],
+        config: {
+          tools: [{ googleSearch: {} }],
+          temperature: 0.5,
+          maxOutputTokens: 4096 // 더 많은 컨텍스트 허용
+        }
+      });
 
-    // groundingChunks에서 검색 결과 추출
-    const chunks: SearchChunk[] = [];
-    if (groundingMetadata.groundingChunks) {
-      for (const chunk of groundingMetadata.groundingChunks) {
-        if (chunk.web) {
-          chunks.push({
-            url: chunk.web.uri || '',
-            title: chunk.web.title || 'Untitled',
-            snippet: '' // groundingSupports에서 추출 가능
-          });
+      // Grounding 메타데이터에서 검색 결과 추출
+      const groundingMetadata = response.candidates?.[0]?.groundingMetadata;
+      
+      if (!groundingMetadata) {
+        console.log('[⚠️ 검색 결과 없음] groundingMetadata가 없습니다 (모델이 자체 지식으로 응답)');
+        return [];
+      }
+
+      console.log('[✅ Grounding Metadata 수신]');
+      console.log('  - 검색 쿼리:', groundingMetadata.webSearchQueries);
+      console.log('  - 검색 소스 개수:', groundingMetadata.groundingChunks?.length || 0);
+
+      // groundingChunks에서 검색 결과 추출
+      const chunks: SearchChunk[] = [];
+      if (groundingMetadata.groundingChunks) {
+        for (const chunk of groundingMetadata.groundingChunks) {
+          if (chunk.web) {
+            chunks.push({
+              url: chunk.web.uri || '',
+              title: chunk.web.title || 'Untitled',
+              snippet: '' // groundingSupports에서 추출 가능
+            });
+          }
         }
       }
-    }
 
-    // groundingSupports에서 스니펫 매핑
-    if (groundingMetadata.groundingSupports) {
-      for (const support of groundingMetadata.groundingSupports) {
-        const chunkIndex = support.groundingChunkIndices?.[0];
-        if (chunkIndex !== undefined && chunks[chunkIndex] && support.segment?.text) {
-          chunks[chunkIndex].snippet = support.segment.text;
+      // groundingSupports에서 스니펫 매핑
+      if (groundingMetadata.groundingSupports) {
+        for (const support of groundingMetadata.groundingSupports) {
+          const chunkIndex = support.groundingChunkIndices?.[0];
+          if (chunkIndex !== undefined && chunks[chunkIndex] && support.segment?.text) {
+            chunks[chunkIndex].snippet = support.segment.text;
+          }
         }
       }
-    }
 
-    // 최대 결과 수로 제한
-    const limitedChunks = chunks.slice(0, maxResults);
+      // 최대 결과 수로 제한
+      const limitedChunks = chunks.slice(0, maxResults);
 
-    console.log(`[✅ 검색 완료] ${limitedChunks.length}개 결과 반환 (요청: ${maxResults}개)`);
-    if (limitedChunks.length > 0) {
-      console.log('  샘플 소스:', limitedChunks[0].title, '-', limitedChunks[0].url);
+      console.log(`[✅ 검색 완료] ${limitedChunks.length}개 결과 반환 (요청: ${maxResults}개)`);
+      if (limitedChunks.length > 0) {
+        console.log('  샘플 소스:', limitedChunks[0].title, '-', limitedChunks[0].url);
+      }
+      
+      return limitedChunks;
+      
+    } catch (error: any) {
+      // 503 에러 (UNAVAILABLE) 확인
+      const is503Error = 
+        error?.status === 'UNAVAILABLE' || 
+        error?.error?.status === 'UNAVAILABLE' ||
+        error?.error?.code === 503 ||
+        (error?.message && error.message.includes('overloaded'));
+      
+      if (is503Error && attempt < MAX_RETRIES) {
+        const delay = BASE_DELAY * Math.pow(2, attempt - 1); // Exponential backoff
+        console.log(`[🔄 재시도] 503 에러 감지, ${delay}ms 후 재시도 (${attempt}/${MAX_RETRIES})`);
+        await sleep(delay);
+        continue; // 다음 루프로
+      }
+      
+      // 마지막 시도이거나 503이 아닌 에러
+      console.error(`[❌ 검색 클라이언트] Google Search 실패 (시도 ${attempt}/${MAX_RETRIES}):`, error);
+      if (attempt === MAX_RETRIES) {
+        return [];
+      }
     }
-    
-    return limitedChunks;
-    
-  } catch (error) {
-    console.error('[검색 클라이언트] Google Search 실패:', error);
-    return [];
   }
+  
+  // 모든 시도 실패
+  return [];
 }
 
 /**
