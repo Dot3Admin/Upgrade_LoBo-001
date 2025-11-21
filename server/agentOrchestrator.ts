@@ -2368,7 +2368,8 @@ ${characterBriefs}
     gptModel,
     gptTemperature,
     previousGroupResponses,
-    sharedComplexity
+    sharedComplexity,
+    knowledgeCheckResults
   }: {
     question: string;
     availableAgents: Agent[];
@@ -2386,6 +2387,7 @@ ${characterBriefs}
     gptTemperature?: number;
     previousGroupResponses?: Array<{ agentName: string; content: string; }>;
     sharedComplexity?: { level: string; category: string; reasoning: string; };
+    knowledgeCheckResults?: Map<number, any>;
   }): Promise<{
     success: boolean;
     results?: Array<{
@@ -2399,6 +2401,34 @@ ${characterBriefs}
   }> {
     console.log(`[🚀⚡ 통합 호출] 순서 결정 + 대화 생성 동시 실행 시작`);
     const startTime = Date.now();
+    
+    // 🔍 본인 관련 논란 감지 - forceWebSearch 플래그 확인 (에이전트별로 독립 처리)
+    const controversySearchByAgent = new Map<number, string>();
+    if (knowledgeCheckResults) {
+      for (const agent of availableAgents) {
+        const boundaryCheck = knowledgeCheckResults.get(agent.id);
+        if (boundaryCheck?.forceWebSearch === true) {
+          console.log(`[🔍 본인 관련 논란] ${agent.name}: Google Search 즉시 실행`);
+          
+          // Google Search 실행
+          const { performWebSearch } = await import('./webSearchDocumenter');
+          const searchQuery = `${agent.name} ${question}`;
+          const searchResults = await performWebSearch(searchQuery, groupChatId, 'ko');
+          
+          if (searchResults && searchResults.length > 0) {
+            // 상위 3개 결과만 사용하여 토큰 절약
+            const topResults = searchResults.slice(0, 3);
+            const formattedResults = topResults.map((doc: any) => 
+              `[출처: ${doc.title}]\n${doc.content.substring(0, 1000)}...`  // 각 결과 1000자로 제한
+            ).join('\n\n');
+            controversySearchByAgent.set(agent.id, formattedResults);
+            console.log(`[✅ Google Search 완료] ${agent.name}: ${topResults.length}개 결과 검색됨 (상위 3개)`);
+          } else {
+            console.log(`[❌ Google Search 실패] ${agent.name}: 검색 결과 없음`);
+          }
+        }
+      }
+    }
     
     // AI 설정 기본값 적용
     const finalProvider = provider || 'openai';
@@ -2815,16 +2845,51 @@ ${constrainedAgents.join('\n')}
 
 **말투:** ${agent.speechStyle || '정중하고 격식있는 표현'}`;
 
-        // 🌊 3단 폭포수 시스템 적용: Internal → RAG → Web
-        console.log(`[🌊 CallNAsk Waterfall] ${agent.name}에 대해 3단 폭포수 검색 시작`);
-        const ragResult = await enhancePromptWithRAG(
-          agent.id,
-          question,
-          basePrompt,
-          agent.name,
-          agent.description || '',
-          agent.category
-        );
+        // 🔍 본인 관련 논란 감지 시 Google Search 결과 우선 사용
+        let ragResult;
+        const agentControversyResults = controversySearchByAgent.get(agent.id);
+        if (agentControversyResults) {
+          console.log(`[🔍 본인 관련 논란] ${agent.name}: Google Search 결과 우선 사용 (거리두기 전략 적용)`);
+          
+          // 거리두기 전략 프롬프트 생성
+          const distancingPrompt = `${basePrompt}
+
+🚨 **본인 관련 논란/의혹 질문 감지 - 거리두기 전략 적용**
+
+**핵심 규칙:**
+1. **공식 입장만 전달**: 대통령실, 변호인단, 검찰, 법원 등 공식 발표 내용만 전달
+2. **1인칭 유지**: "나는 ~했다" 형식으로 공식 입장을 전달
+3. **감정 배제**: 억울함, 분노, 변명 등 감정적 표현 절대 금지
+4. **사실 기반**: 구체적 날짜, 장소, 상황만 언급
+5. **거리두기 표현 금지**: "~에 대해 말씀드리자면", "제가 생각하기에" 등 금지
+
+**Google Search 결과 (공식 입장 - 상위 3개 출처):**
+${agentControversyResults}
+
+**답변 예시:**
+"도이치모터스 주가 조작 의혹은 현재 재판이 진행 중입니다. 저는 2025년 8월 12일 서울중앙지방법원에서 구속영장 심사를 받았고, 이후 서울남부지검으로 이송됐습니다. 저는 이 모든 혐의에 대해 결백하다는 입장을 분명히 밝힙니다."
+
+⚠️ **주의:** 
+- 검색 결과에 없는 내용은 절대 만들지 마세요
+- 공식 발표 내용만 전달하세요
+- 출처를 명시하세요 (예: "대통령실에 따르면", "검찰 발표에 따르면")`;
+
+          ragResult = {
+            prompt: distancingPrompt,
+            hasContext: true
+          };
+        } else {
+          // 🌊 3단 폭포수 시스템 적용: Internal → RAG → Web
+          console.log(`[🌊 CallNAsk Waterfall] ${agent.name}에 대해 3단 폭포수 검색 시작`);
+          ragResult = await enhancePromptWithRAG(
+            agent.id,
+            question,
+            basePrompt,
+            agent.name,
+            agent.description || '',
+            agent.category
+          );
+        }
         
         // 🚫 CallNAsk 모드: 검색 결과가 없으면 LLM에게 "정보 없음"을 전달하여 자연스럽게 거절하도록 함
         if (!ragResult.hasContext) {
