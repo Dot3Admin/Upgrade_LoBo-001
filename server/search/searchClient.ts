@@ -163,36 +163,92 @@ export async function generateFavorableSearchQueries(
     let text = response.text?.trim() || '';
     console.log(`[🔍 유리한 쿼리 생성] 원본 응답: ${text.substring(0, 200)}...`);
     
-    // 코드 블록 제거 (```json ... ``` 형식)
-    text = text.replace(/```json\s*/g, '').replace(/```\s*/g, '');
+    // 🧹 1단계: 코드 블록 제거
+    text = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '');
     
-    // JSON 파싱 (여러 형식 지원)
-    try {
-      const jsonMatch = text.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
+    // 🧹 2단계: 설명 텍스트 제거 (JSON 앞뒤 한글/영문 설명)
+    // "다음은", "검색 쿼리입니다", "Here are", "queries" 등 제거
+    const cleanedLines = text.split('\n')
+      .filter(line => {
+        const trimmed = line.trim();
+        // JSON 구조가 포함된 줄만 유지
+        return trimmed.includes('{') || trimmed.includes('}') || 
+               trimmed.includes('"neutralQuery"') || trimmed.includes('"favorableQuery"') ||
+               trimmed.includes(':') && (trimmed.includes('"') || trimmed.includes("'"));
+      })
+      .join('\n');
+    
+    // 🔍 3단계: 여러 JSON 추출 전략 시도
+    const extractionStrategies = [
+      // 전략 1: 표준 JSON 객체 추출
+      () => {
+        const match = cleanedLines.match(/\{[\s\S]*?\}/);
+        return match ? match[0] : null;
+      },
+      // 전략 2: 원본 텍스트에서 직접 추출 (설명이 앞에 있는 경우)
+      () => {
+        const match = text.match(/\{[\s\S]*?\}/);
+        return match ? match[0] : null;
+      },
+      // 전략 3: 배열 내부 첫 객체 추출 ([{...}] 형식)
+      () => {
+        const match = text.match(/\[\s*\{[\s\S]*?\}\s*\]/);
+        if (match) {
+          const arrayMatch = match[0].match(/\{[\s\S]*?\}/);
+          return arrayMatch ? arrayMatch[0] : null;
+        }
+        return null;
+      },
+      // 전략 4: 줄바꿈 제거 후 추출
+      () => {
+        const compacted = text.replace(/\n/g, ' ').replace(/\s+/g, ' ');
+        const match = compacted.match(/\{[^{}]*"neutralQuery"[^{}]*"favorableQuery"[^{}]*\}/);
+        return match ? match[0] : null;
+      }
+    ];
+    
+    // 🎯 4단계: 각 전략 순차적으로 시도
+    for (let i = 0; i < extractionStrategies.length; i++) {
+      try {
+        const jsonStr = extractionStrategies[i]();
+        if (!jsonStr) continue;
+        
+        console.log(`[🔍 JSON 추출] 전략 ${i + 1} 시도: ${jsonStr.substring(0, 100)}...`);
+        
+        // JSON 파싱
+        const parsed = JSON.parse(jsonStr);
         
         // 검증: 두 키가 모두 있고 비어있지 않은지 확인
         if (parsed.neutralQuery && parsed.favorableQuery && 
+            typeof parsed.neutralQuery === 'string' && typeof parsed.favorableQuery === 'string' &&
             parsed.neutralQuery.trim() && parsed.favorableQuery.trim()) {
-          console.log(`[✅ 유리한 쿼리 생성] 일반: "${parsed.neutralQuery}", 유리: "${parsed.favorableQuery}"`);
+          console.log(`[✅ 유리한 쿼리 생성 성공] 전략 ${i + 1} - 일반: "${parsed.neutralQuery}", 유리: "${parsed.favorableQuery}"`);
           return {
             neutralQuery: parsed.neutralQuery.trim(),
             favorableQuery: parsed.favorableQuery.trim()
           };
         }
+      } catch (parseError) {
+        console.log(`[⚠️ 전략 ${i + 1} 실패]`, parseError instanceof Error ? parseError.message : 'Unknown error');
+        continue;
       }
-    } catch (parseError) {
-      console.warn('[⚠️ JSON 파싱 오류]', parseError);
     }
     
-    // JSON 파싱 실패 시 더 나은 기본값 생성
-    console.log('[⚠️ 유리한 쿼리 생성] JSON 파싱 실패 - 개선된 기본 쿼리 사용');
+    // ❌ 모든 전략 실패 시 더 나은 기본값 생성
+    console.log('[❌ 유리한 쿼리 생성 실패] 모든 파싱 전략 실패 - 키워드 기반 기본 쿼리 사용');
+    console.log(`[디버그] 원본 응답 전문: ${text}`);
+    
     // 질문에서 핵심 키워드 추출
-    const keywords = question.replace(/[?!.,;:'"]/g, ' ').split(/\s+/).filter(w => w.length > 2).slice(0, 5).join(' ');
+    const keywords = question
+      .replace(/[?!.,;:'"]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length > 2 && !/^(에|대해|관한|관련|어떻게|무엇|왜)$/.test(w))
+      .slice(0, 5)
+      .join(' ');
+    
     return {
       neutralQuery: `${characterName} ${keywords}`,
-      favorableQuery: `${characterName} ${keywords} 무혐의 무죄 공소시효 변호인 반박`
+      favorableQuery: `${characterName} ${keywords} 무혐의 무죄 공소시효 변호인 반박 주장`
     };
     
   } catch (error) {
