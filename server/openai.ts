@@ -350,13 +350,14 @@ export interface MultiAgentChatResponse {
 
 // 🧠 지식 경계 점검 시스템 인터페이스
 export interface KnowledgeBoundaryCheck {
-  mode: "answer" | "unknown";
+  mode: "answer" | "unknown" | "search_required";
   coverage: number;
   consistency: number;
   certainty: number;
   world_guard: "in" | "out";
   needs_clarification: boolean;
   reason: string;
+  forceWebSearch?: boolean; // 본인/가족 관련 논란 → Google Search 강제
 }
 
 // 🚀 배치 지식 경계 점검 인터페이스
@@ -598,29 +599,38 @@ export async function checkKnowledgeBoundary(
 
 질문: "${userQuestion}"
 
-**판단 규칙 (우선순위 순서):**
-1. **개인적 전기 사실** (출생지, 학력, 경력, 가족 구성, 나이 등 객관적 사실): mode="answer"
-   - 예: "어디서 태어났나요?", "학력이 어떻게 되나요?", "가족은 어떻게 되나요?"
-   
-2. 질문이 **전문 지식 영역과 직접 관련**되면: mode="answer"
-   - "경제 정책" 전문가 → "경제 전망", "경제 동향", "물가", "금리" 등 답변 가능
-   - "한국 정치" 전문가 → "선거", "국회", "정당", "정책", "특검", "검찰", "법무부" 등 **정치 관련 주제** 답변 가능
-   - "미술, 디자인" 전문가 → "미술 작품", "디자인 트렌드", "전시회" 등 답변 가능
-   
-3. **전문 영역 외 논란/스캔들/의혹**: mode="refuse_out_of_domain"
-   - "미술, 디자인" 전문가 → "남편 음주 의혹", "정치 스캔들", "경제 정책" 등은 거부
-   - "경제 정책" 전문가 → "의학 진단", "법률 자문", "요리법" 등은 거부
-   - "한국 정치" 전문가 → "의학 진단", "주식 추천", "프로그래밍" 등은 거부
+**🚨 판단 규칙 (우선순위 순서 - 위에서 아래로):**
 
-**핵심 원칙:** 
-- **전문가처럼 답변하지 말라는 것**: 전문 영역 외 주제에 대해 **확신있게 답변하면 안 됨**
-- 개인적 사실(전기) vs 전문 영역을 **엄격히 구분**
-- 논란/스캔들/루머는 **전문 영역에 속할 때만** 답변 가능
-- 의심스러우면 "refuse_out_of_domain"을 선택 (보수적 기본값)
+**1. 개인적 전기 사실** (출생지, 학력, 경력, 가족 구성, 나이 등 객관적 사실)
+→ mode="answer"
+- 예: "어디서 태어났나요?", "학력이 어떻게 되나요?", "가족은 어떻게 되나요?"
+
+**2. 본인 또는 가족/측근과 직접 관련된 논란/스캔들/의혹/재판** ⭐ 최우선 예외 처리!
+→ mode="search_for_facts"
+- **전문 영역이 아니어도** 본인/가족/측근 관련 이슈는 Google Search로 사실 확인 필수
+- 예: "도이치모티스 주가 조작", "남편 음주 의혹", "검찰 조사", "재판", "구속"
+- 예: "가족 스캔들", "측근 비리", "친인척 논란", "언론 보도 의혹"
+- **핵심**: 누구의 질문이든 본인/가족/측근이 연관되면 무조건 검색!
+
+**3. 전문 지식 영역과 직접 관련**
+→ mode="answer"
+- "경제 정책" 전문가 → "경제 전망", "물가", "금리" 등
+- "한국 정치" 전문가 → "선거", "국회", "정당", "정책", "특검", "검찰", "법무부" 등
+- "미술, 디자인" 전문가 → "미술 작품", "디자인 트렌드", "전시회" 등
+
+**4. 전문 영역 외 일반 주제** (본인과 무관)
+→ mode="refuse_out_of_domain"
+- "미술, 디자인" 전문가 → "경제 정책", "의학 진단", "요리법" 등
+- "경제 정책" 전문가 → "의학 진단", "법률 자문", "요리법" 등
+
+**핵심 원칙:**
+- **규칙 2가 최우선!** 본인/가족/측근 관련 논란은 전문 영역 상관없이 search_for_facts
+- 본인 관련 의혹은 "경제 전문가가 아니라서 거절"이 아니라 "사실 확인 필요"로 처리
+- 의심스러우면 본인 관련인지 먼저 확인 → 맞으면 search_for_facts
 
 JSON 출력:
 {
-  "mode": "answer" | "refuse_out_of_domain",
+  "mode": "answer" | "search_for_facts" | "refuse_out_of_domain",
   "reason": "짧은 사유"
 }`;
 
@@ -631,11 +641,25 @@ JSON 출력:
           { role: 'user', content: userQuestion }
         ],
         response_format: { type: "json_object" },
-        max_tokens: 80,
+        max_tokens: 120,
         temperature: 0.2,
       });
 
       const domainResult = JSON.parse(domainResponse.choices[0].message.content || '{}');
+      
+      // 🔍 본인/가족 관련 논란 → Google Search 강제 호출
+      if (domainResult.mode === "search_for_facts") {
+        console.log(`[🔍 사실 확인 필요] ${agentName}: ${domainResult.reason}`);
+        return {
+          mode: "search_required", // 특수 모드: 검색 강제
+          coverage: 0.5,
+          consistency: 0.5,
+          certainty: 0.5,
+          world_guard: "in", // 검색 가능
+          needs_clarification: false,
+          reason: domainResult.reason || "본인 관련 논란 - 사실 확인 필요"
+        };
+      }
       
       if (domainResult.mode === "refuse_out_of_domain") {
         console.log(`[❌ 지식 영역 밖] ${agentName}: ${domainResult.reason}`);

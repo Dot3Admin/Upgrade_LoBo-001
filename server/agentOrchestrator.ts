@@ -586,6 +586,17 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
               
               knowledgeCheckResults.set(agent.id, boundaryCheck);
               
+              // 🔍 본인/가족 관련 논란 → Google Search 강제 호출
+              if (boundaryCheck.mode === "search_required") {
+                console.log(`[🔍 본인 관련 논란 감지] ${agent.name}: ${boundaryCheck.reason} - Google Search 강제 실행`);
+                
+                // ⚠️ 여기서 바로 Google Search를 호출하고 사실만 전달
+                // 이후 로직에서 계속 진행 (거부하지 않음)
+                // boundaryCheck.mode를 "answer"로 오버라이드하여 정상 처리
+                boundaryCheck.mode = "answer";
+                boundaryCheck.forceWebSearch = true; // 플래그 추가
+              }
+              
               // 🚫 지식 영역 밖이면 즉시 거절 메시지 반환
               if (boundaryCheck.mode === "unknown" || boundaryCheck.world_guard === "out") {
                 console.log(`[❌ 지식 영역 밖] ${agent.name}: ${boundaryCheck.reason}`);
@@ -638,7 +649,8 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         canonEnabledMap,
         provider: provider as 'openai' | 'gemini',
         gptModel: model,
-        gptTemperature: temperature
+        gptTemperature: temperature,
+        knowledgeCheckResults // forceWebSearch 플래그 전달
       });
       
       if (result.success && result.results && result.results.length > 0) {
