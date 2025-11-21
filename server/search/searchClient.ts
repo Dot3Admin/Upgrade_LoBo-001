@@ -1,5 +1,5 @@
 import type { SearchChunk } from './snippetFilter';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 import { db } from '../db';
 import { searchCache as searchCacheTable } from '@shared/schema';
 import { eq, and, gt } from 'drizzle-orm';
@@ -76,25 +76,22 @@ async function extractSearchKeywords(query: string): Promise<string> {
       return query;
     }
     
-    const ai = new GoogleGenAI({ apiKey });
-    
-    const response = await ai.models.generateContent({
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const model = genAI.getGenerativeModel({ 
       model: 'gemini-2.5-flash',
-      contents: [{
-        role: 'user',
-        parts: [{ text: `다음 질문에서 Google 검색에 사용할 핵심 키워드만 추출해주세요. 3-5개의 단어로 구성된 간결한 검색어를 만들어주세요. 불필요한 조사나 어미는 제거하고 명사와 고유명사 위주로 작성하세요.
-
-질문: "${query}"
-
-검색 키워드 (예: "김건희 명품백 무속 논란"):` }]
-      }],
-      config: {
+      generationConfig: {
         temperature: 0.3,
         maxOutputTokens: 100
       }
     });
     
-    const keywords = response.text?.trim() || query;
+    const result = await model.generateContent(`다음 질문에서 Google 검색에 사용할 핵심 키워드만 추출해주세요. 3-5개의 단어로 구성된 간결한 검색어를 만들어주세요. 불필요한 조사나 어미는 제거하고 명사와 고유명사 위주로 작성하세요.
+
+질문: "${query}"
+
+검색 키워드 (예: "김건희 명품백 무속 논란"):`);
+    const response = result.response;
+    const keywords = response.text().trim() || query;
     console.log(`[🔑 키워드 추출] "${query.substring(0, 50)}..." → "${keywords}"`);
     return keywords;
     
@@ -124,7 +121,14 @@ export async function generateFavorableSearchQueries(
       };
     }
     
-    const ai = new GoogleGenAI({ apiKey });
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-2.5-flash',
+      generationConfig: {
+        temperature: 0.3,
+        maxOutputTokens: 200
+      }
+    });
     
     const prompt = `당신은 검색 쿼리 생성 전문가입니다. 다음 질문에 대해 2개의 Google 검색 쿼리를 생성해주세요.
 
@@ -148,19 +152,10 @@ export async function generateFavorableSearchQueries(
 }
 \`\`\``;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: [{
-        role: 'user',
-        parts: [{ text: prompt }]
-      }],
-      config: {
-        temperature: 0.3,
-        maxOutputTokens: 200
-      }
-    });
+    const result = await model.generateContent(prompt);
+    const response = result.response;
+    let text = response.text();
     
-    let text = response.text?.trim() || '';
     console.log(`[🔍 유리한 쿼리 생성] 원본 응답: ${text.substring(0, 200)}...`);
     
     // 🧹 1단계: 코드 블록 제거
@@ -290,27 +285,25 @@ export async function executeGoogleSearch(
         return [];
       }
 
-      // ✅ 새로운 @google/genai SDK 사용 (Google Search Grounding 지원)
-      const ai = new GoogleGenAI({ apiKey });
+      // ✅ @google/generative-ai SDK 사용 (Google Search Grounding 지원)
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const model = genAI.getGenerativeModel({ 
+        model: 'gemini-2.5-flash',
+        generationConfig: {
+          temperature: 0.5,
+          maxOutputTokens: 4096
+        },
+        tools: [{ googleSearch: {} }]
+      });
 
       console.log(`[🔍 Google Search] 검색 시작 (시도 ${attempt}/${MAX_RETRIES}): "${query}" (최대 ${maxResults}개, skipKeywordExtraction=${skipKeywordExtraction})`);
       
       // 🔑 LLM이 쿼리를 생성한 경우 그대로 사용, 아니면 키워드 추출
       const searchQuery = skipKeywordExtraction ? query : await extractSearchKeywords(query);
       
-      // ✅ SDK 요구사항: contents는 배열 형식, tools는 config 내부
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: [{
-          role: 'user',
-          parts: [{ text: searchQuery }]
-        }],
-        config: {
-          tools: [{ googleSearch: {} }],
-          temperature: 0.5,
-          maxOutputTokens: 4096 // 더 많은 컨텍스트 허용
-        }
-      });
+      // ✅ Grounding API 호출
+      const result = await model.generateContent(searchQuery);
+      const response = result.response;
 
       // Grounding 메타데이터에서 검색 결과 추출
       const groundingMetadata = response.candidates?.[0]?.groundingMetadata;
