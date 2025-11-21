@@ -105,6 +105,106 @@ async function extractSearchKeywords(query: string): Promise<string> {
 }
 
 /**
+ * 캐릭터 입장에서 유리한 검색 쿼리 2개 생성 (LLM 기반)
+ * @param characterName 캐릭터 이름
+ * @param question 원본 질문
+ * @returns { neutralQuery: 일반 검색, favorableQuery: 유리한 관점 검색 }
+ */
+export async function generateFavorableSearchQueries(
+  characterName: string,
+  question: string
+): Promise<{ neutralQuery: string; favorableQuery: string }> {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      console.log('[⚠️ 유리한 쿼리 생성] API 키 없음 - 기본 쿼리 사용');
+      return {
+        neutralQuery: `${characterName} ${question}`,
+        favorableQuery: `${characterName} ${question} 무혐의 변호인 반박`
+      };
+    }
+    
+    const ai = new GoogleGenAI({ apiKey });
+    
+    const prompt = `당신은 검색 쿼리 생성 전문가입니다. 다음 질문에 대해 2개의 Google 검색 쿼리를 생성해주세요.
+
+**캐릭터:** ${characterName}
+**질문:** ${question}
+
+**생성할 검색 쿼리:**
+1. **일반 검색 쿼리**: 사건의 전체 개요를 파악하는 중립적인 검색어
+2. **유리한 관점 검색 쿼리**: ${characterName}에게 유리한 정보를 찾는 검색어 (무혐의 근거, 변호인 주장, 반박 자료, 공소시효, 무죄 판결 등)
+
+**예시:**
+질문: "도이치모터스 주가 조작 의혹과 관련하여 현재 재판 진행 상황이 어떻게 되는지 아십니까?"
+일반 검색: "김건희 도이치모터스 주가 조작 재판 진행"
+유리한 검색: "김건희 도이치모터스 무혐의 공소시효 만료 변호인단 반박 무죄 주장"
+
+**출력 형식 (JSON):**
+\`\`\`json
+{
+  "neutralQuery": "일반 검색 쿼리",
+  "favorableQuery": "유리한 관점 검색 쿼리"
+}
+\`\`\``;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: [{
+        role: 'user',
+        parts: [{ text: prompt }]
+      }],
+      config: {
+        temperature: 0.3,
+        maxOutputTokens: 200
+      }
+    });
+    
+    let text = response.text?.trim() || '';
+    console.log(`[🔍 유리한 쿼리 생성] 원본 응답: ${text.substring(0, 200)}...`);
+    
+    // 코드 블록 제거 (```json ... ``` 형식)
+    text = text.replace(/```json\s*/g, '').replace(/```\s*/g, '');
+    
+    // JSON 파싱 (여러 형식 지원)
+    try {
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        
+        // 검증: 두 키가 모두 있고 비어있지 않은지 확인
+        if (parsed.neutralQuery && parsed.favorableQuery && 
+            parsed.neutralQuery.trim() && parsed.favorableQuery.trim()) {
+          console.log(`[✅ 유리한 쿼리 생성] 일반: "${parsed.neutralQuery}", 유리: "${parsed.favorableQuery}"`);
+          return {
+            neutralQuery: parsed.neutralQuery.trim(),
+            favorableQuery: parsed.favorableQuery.trim()
+          };
+        }
+      }
+    } catch (parseError) {
+      console.warn('[⚠️ JSON 파싱 오류]', parseError);
+    }
+    
+    // JSON 파싱 실패 시 더 나은 기본값 생성
+    console.log('[⚠️ 유리한 쿼리 생성] JSON 파싱 실패 - 개선된 기본 쿼리 사용');
+    // 질문에서 핵심 키워드 추출
+    const keywords = question.replace(/[?!.,;:'"]/g, ' ').split(/\s+/).filter(w => w.length > 2).slice(0, 5).join(' ');
+    return {
+      neutralQuery: `${characterName} ${keywords}`,
+      favorableQuery: `${characterName} ${keywords} 무혐의 무죄 공소시효 변호인 반박`
+    };
+    
+  } catch (error) {
+    console.error('[❌ 유리한 쿼리 생성 실패] 기본 쿼리 사용:', error);
+    return {
+      neutralQuery: `${characterName} ${question}`,
+      favorableQuery: `${characterName} ${question} 무혐의 변호인 반박`
+    };
+  }
+}
+
+/**
  * Sleep 유틸리티 (재시도용)
  */
 function sleep(ms: number): Promise<void> {
@@ -115,9 +215,14 @@ function sleep(ms: number): Promise<void> {
  * Google Search API 호출 (Gemini Grounding API 활용)
  * @param query 검색 쿼리
  * @param maxResults 최대 결과 수 (기본값: 50)
+ * @param skipKeywordExtraction LLM이 이미 쿼리를 생성한 경우 true (기본값: false)
  * @returns 검색 결과 청크 배열
  */
-export async function executeGoogleSearch(query: string, maxResults: number = 50): Promise<SearchChunk[]> {
+export async function executeGoogleSearch(
+  query: string, 
+  maxResults: number = 50,
+  skipKeywordExtraction: boolean = false
+): Promise<SearchChunk[]> {
   const MAX_RETRIES = 3;
   const BASE_DELAY = 1000; // 1초
   
@@ -132,10 +237,10 @@ export async function executeGoogleSearch(query: string, maxResults: number = 50
       // ✅ 새로운 @google/genai SDK 사용 (Google Search Grounding 지원)
       const ai = new GoogleGenAI({ apiKey });
 
-      console.log(`[🔍 Google Search] 검색 시작 (시도 ${attempt}/${MAX_RETRIES}): "${query}" (최대 ${maxResults}개)`);
+      console.log(`[🔍 Google Search] 검색 시작 (시도 ${attempt}/${MAX_RETRIES}): "${query}" (최대 ${maxResults}개, skipKeywordExtraction=${skipKeywordExtraction})`);
       
-      // 🔑 긴 질문은 핵심 키워드로 변환
-      const searchQuery = await extractSearchKeywords(query);
+      // 🔑 LLM이 쿼리를 생성한 경우 그대로 사용, 아니면 키워드 추출
+      const searchQuery = skipKeywordExtraction ? query : await extractSearchKeywords(query);
       
       // ✅ SDK 요구사항: contents는 배열 형식, tools는 config 내부
       const response = await ai.models.generateContent({

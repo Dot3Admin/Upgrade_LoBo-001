@@ -2410,19 +2410,47 @@ ${characterBriefs}
         if (boundaryCheck?.forceWebSearch === true) {
           console.log(`[🔍 본인 관련 논란] ${agent.name}: Google Search 즉시 실행`);
           
-          // Google Search 실행
-          const { executeGoogleSearch } = await import('./search/searchClient');
-          const searchQuery = `${agent.name} ${question}`;
-          const searchResults = await executeGoogleSearch(searchQuery, 10);
+          // 🧠 LLM 기반 검색 쿼리 생성 (일반 + 유리한 관점)
+          const { generateFavorableSearchQueries, executeGoogleSearch } = await import('./search/searchClient');
+          const queries = await generateFavorableSearchQueries(agent.name, question);
           
-          if (searchResults && searchResults.length > 0) {
-            // 상위 3개 결과만 사용하여 토큰 절약
-            const topResults = searchResults.slice(0, 3);
+          console.log(`[🔍 검색 쿼리 생성] 일반: "${queries.neutralQuery}", 유리: "${queries.favorableQuery}"`);
+          
+          // 🔍 양방향 검색 실행 (LLM 생성 쿼리 그대로 사용)
+          const [neutralResults, favorableResults] = await Promise.all([
+            executeGoogleSearch(queries.neutralQuery, 10, true),  // skipKeywordExtraction=true
+            executeGoogleSearch(queries.favorableQuery, 10, true) // skipKeywordExtraction=true
+          ]);
+          
+          // 🎯 결과 병합 (중복 제거, 유리한 결과 우선)
+          // 유리한 결과를 먼저 추가하고, 중복되지 않은 중립 결과를 추가
+          const urlSet = new Set<string>();
+          const uniqueResults: any[] = [];
+          
+          // 1단계: 유리한 결과 먼저 추가
+          for (const result of favorableResults) {
+            if (!urlSet.has(result.url)) {
+              uniqueResults.push(result);
+              urlSet.add(result.url);
+            }
+          }
+          
+          // 2단계: 중복되지 않은 중립 결과 추가
+          for (const result of neutralResults) {
+            if (!urlSet.has(result.url)) {
+              uniqueResults.push(result);
+              urlSet.add(result.url);
+            }
+          }
+          
+          if (uniqueResults && uniqueResults.length > 0) {
+            // 상위 5개 결과만 사용하여 토큰 절약
+            const topResults = uniqueResults.slice(0, 5);
             const formattedResults = topResults.map((result: any) => 
-              `[출처: ${result.title}]\nURL: ${result.url}\n${result.snippet?.substring(0, 500) || ''}...`  // 각 결과 500자로 제한
+              `[출처: ${result.title}]\nURL: ${result.url}\n${result.snippet?.substring(0, 400) || ''}...`  // 각 결과 400자로 제한
             ).join('\n\n');
             controversySearchByAgent.set(agent.id, formattedResults);
-            console.log(`[✅ Google Search 완료] ${agent.name}: ${topResults.length}개 결과 검색됨 (상위 3개)`);
+            console.log(`[✅ Google Search 완료] ${agent.name}: ${topResults.length}개 결과 검색됨 (일반 ${neutralResults.length}개 + 유리 ${favorableResults.length}개)`);
           } else {
             console.log(`[❌ Google Search 실패] ${agent.name}: 검색 결과 없음`);
           }
