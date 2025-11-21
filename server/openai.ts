@@ -591,6 +591,29 @@ export async function checkKnowledgeBoundary(
   agentCategory?: string | null
 ): Promise<KnowledgeBoundaryCheck> {
   try {
+    // 🔑 논란 키워드 직접 체크 (LLM 판단 전 우선 확인)
+    const controversyKeywords = [
+      "의혹", "스캔들", "논란", "불화설", "조작", "비리", "불법", 
+      "수사", "재판", "기소", "검찰", "구속", "고발", "폭로", 
+      "체포", "압수수색", "특검", "고소", "소송"
+    ];
+    
+    const hasControversyKeyword = controversyKeywords.some(keyword => userQuestion.includes(keyword));
+    
+    if (hasControversyKeyword) {
+      console.log(`[🚨 논란 키워드 감지] ${agentName}: 키워드 기반 강제 검색 실행`);
+      return {
+        mode: "search_required", // 특수 모드: 검색 강제
+        coverage: 0.5,
+        consistency: 0.5,
+        certainty: 0.5,
+        world_guard: "in",
+        needs_clarification: false,
+        reason: "논란 키워드 감지 - Google Search 필수",
+        forceWebSearch: true
+      };
+    }
+    
     // 🧠 지식 영역 제약이 있으면 LLM으로 체크 (우선순위 높음)
     if (knowledgeDomain && knowledgeDomain.trim()) {
       console.log(`[🧠 지식 영역 체크] ${agentName}: "${knowledgeDomain}" vs "${userQuestion.slice(0, 50)}..."`);
@@ -605,12 +628,16 @@ export async function checkKnowledgeBoundary(
 → mode="answer"
 - 예: "어디서 태어났나요?", "학력이 어떻게 되나요?", "가족은 어떻게 되나요?"
 
-**2. 본인 또는 가족/측근과 직접 관련된 논란/스캔들/의혹/재판** ⭐ 최우선 예외 처리!
+**2. 본인/가족/측근 관련 논란/스캔들/의혹** (키워드 필수!)
 → mode="search_for_facts"
-- **전문 영역이 아니어도** 본인/가족/측근 관련 이슈는 Google Search로 사실 확인 필수
-- 예: "도이치모티스 주가 조작", "남편 음주 의혹", "검찰 조사", "재판", "구속"
-- 예: "가족 스캔들", "측근 비리", "친인척 논란", "언론 보도 의혹"
-- **핵심**: 누구의 질문이든 본인/가족/측근이 연관되면 무조건 검색!
+- **필수 조건**: 질문에 다음 논란 키워드가 **명시적으로** 포함되어야 함:
+  "의혹", "스캔들", "논란", "불화설", "조작", "비리", "불법", "수사", "재판", "기소", "검찰", "구속", "고발", "폭로"
+- ✅ 예: "도이치모터스 주가 조작 의혹", "라커룸 불화설", "가족 스캔들"
+- ❌ 반례 (일반 질문 - answer로 처리):
+  - "공식 입장 알려주세요" → 논란 키워드 없음 → answer
+  - "생각은 어떠신가요?" → 논란 키워드 없음 → answer
+  - "어떻게 대응하셨나요?" → 논란 키워드 없음 → answer
+- **핵심**: 논란 키워드가 질문에 **명확히 포함**되어야만 search_for_facts!
 
 **3. 전문 지식 영역과 직접 관련**
 → mode="answer"
