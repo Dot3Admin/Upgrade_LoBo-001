@@ -2411,15 +2411,15 @@ ${characterBriefs}
           console.log(`[🔍 본인 관련 논란] ${agent.name}: Google Search 즉시 실행`);
           
           // Google Search 실행
-          const { performWebSearch } = await import('./webSearchDocumenter');
+          const { executeGoogleSearch } = await import('./search/searchClient');
           const searchQuery = `${agent.name} ${question}`;
-          const searchResults = await performWebSearch(searchQuery, groupChatId, 'ko');
+          const searchResults = await executeGoogleSearch(searchQuery, 10);
           
           if (searchResults && searchResults.length > 0) {
             // 상위 3개 결과만 사용하여 토큰 절약
             const topResults = searchResults.slice(0, 3);
-            const formattedResults = topResults.map((doc: any) => 
-              `[출처: ${doc.title}]\n${doc.content.substring(0, 1000)}...`  // 각 결과 1000자로 제한
+            const formattedResults = topResults.map((result: any) => 
+              `[출처: ${result.title}]\nURL: ${result.url}\n${result.snippet?.substring(0, 500) || ''}...`  // 각 결과 500자로 제한
             ).join('\n\n');
             controversySearchByAgent.set(agent.id, formattedResults);
             console.log(`[✅ Google Search 완료] ${agent.name}: ${topResults.length}개 결과 검색됨 (상위 3개)`);
