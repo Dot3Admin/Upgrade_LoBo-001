@@ -11110,6 +11110,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       
       // DB 결과를 후보 형식으로 변환
       const dbCandidates = existingAgents.map(agent => ({
+        dbId: agent.id, // DB ID 포함 (병합 시 필요)
         fullName: agent.name,
         primaryDescriptor: agent.description || `${agent.name}에 대한 설명`,
         notability: 10,
