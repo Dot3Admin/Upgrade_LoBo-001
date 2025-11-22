@@ -422,9 +422,20 @@ export async function searchWithCache(
     if (cachedResults.length > 0) {
       console.log(`[💾 DB 캐시 HIT] Agent ${agentId}: ${cacheKey.substring(0, 50)}...`);
       
-      // JSON 파싱하여 SearchChunk[] 반환
+      // JSON 파싱하여 SearchChunk[] 반환 (searchResults 우선, 없으면 resultContext)
       try {
-        const results = JSON.parse(cachedResults[0].resultContext) as SearchChunk[];
+        let results: SearchChunk[];
+        
+        if (cachedResults[0].searchResults) {
+          // 새로운 JSONB 필드 사용
+          results = typeof cachedResults[0].searchResults === 'string'
+            ? JSON.parse(cachedResults[0].searchResults)
+            : cachedResults[0].searchResults as SearchChunk[];
+        } else {
+          // 레거시 텍스트 필드 fallback
+          results = JSON.parse(cachedResults[0].resultContext) as SearchChunk[];
+        }
+        
         console.log(`[✅ 캐시에서 복원] ${results.length}개 결과`);
         return results;
       } catch (parseError) {
@@ -455,7 +466,8 @@ export async function searchWithCache(
         .insert(searchCacheTable)
         .values({
           query: cacheKey,
-          resultContext: JSON.stringify(results),
+          resultContext: JSON.stringify(results), // 레거시 호환
+          searchResults: results as any,
           classificationType,
           ttlSeconds,
           expiresAt
@@ -464,6 +476,7 @@ export async function searchWithCache(
           target: searchCacheTable.query,
           set: {
             resultContext: JSON.stringify(results),
+            searchResults: results as any,
             classificationType,
             ttlSeconds,
             expiresAt
@@ -700,4 +713,289 @@ async function processExtendedCacheAsync(
   }
   
   console.log(`[🎉 비동기 확장 캐싱 완료] ${extendedResults.length}개 처리 완료`);
+}
+
+/**
+ * 관점 기반 복합 쿼리 생성 (찬성/반대 키워드 포함)
+ * @param topic 검색 주제
+ * @returns 양쪽 관점이 포함된 복합 쿼리
+ */
+export async function generateCompositeQuery(topic: string): Promise<string> {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      console.log('[⚠️ 복합 쿼리 생성] API 키 없음 - 기본 쿼리 사용');
+      return `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`;
+    }
+    
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-2.5-flash',
+      generationConfig: {
+        temperature: 0.3,
+        maxOutputTokens: 200
+      }
+    });
+    
+    const prompt = `다음 주제에 대한 검색 쿼리를 만들어주세요. 찬성과 반대 양쪽의 관점을 모두 포함해야 합니다.
+
+주제: "${topic}"
+
+요구사항:
+1. 주제의 핵심 키워드 추출
+2. 찬성/방어 측 키워드 3~5개 (예: 무혐의, 결백, 반박, 입장, 변호)
+3. 반대/공격 측 키워드 3~5개 (예: 구형, 혐의, 공모, 유죄, 고발)
+
+출력 형식 (Google Search 쿼리):
+"핵심키워드" AND ((찬성키워드1 OR 찬성키워드2 OR ...) OR (반대키워드1 OR 반대키워드2 OR ...))
+
+예시:
+입력: "김건희 도이치모터스 의혹"
+출력: "김건희 도이치모터스" AND ((무혐의 OR 결백 OR 반박 OR 입장 OR 변호인) OR (구형 OR 혐의 OR 공모 OR 유죄 OR 고발))
+
+검색 쿼리:`;
+
+    const result = await model.generateContent(prompt);
+    const response = result.response;
+    const compositeQuery = response.text().trim();
+    
+    console.log(`[🎯 복합 쿼리 생성] "${topic}" → "${compositeQuery}"`);
+    return compositeQuery;
+    
+  } catch (error) {
+    console.error('[❌ 복합 쿼리 생성 실패] 기본 쿼리 사용:', error);
+    return `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`;
+  }
+}
+
+/**
+ * 관점 인물 데이터 타입
+ */
+export interface Perspective {
+  name: string;
+  role: string;
+  stance: string;
+  sentiment: 'SUPPORTIVE' | 'CRITICAL' | 'NEUTRAL';
+  supportive_indices: number[];
+  color?: string;
+}
+
+/**
+ * 관점 기반 검색 결과 타입
+ */
+export interface PerspectiveSearchResult {
+  query: string;
+  searchResults: SearchChunk[];
+  perspectives: Perspective[];
+  ttlSeconds: number;
+  classificationType: string;
+}
+
+/**
+ * LLM 기반 역할 캐스팅 (검색 결과에서 관점 인물 추출 + 태깅)
+ * @param query 검색 쿼리
+ * @param searchResults 검색 결과 배열 (최대 50개)
+ * @returns 관점 인물 리스트 및 각 인물별 유리한 기사 인덱스
+ */
+export async function extractPerspectives(
+  query: string,
+  searchResults: SearchChunk[]
+): Promise<Perspective[]> {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      console.log('[⚠️ 역할 캐스팅] API 키 없음 - 빈 배열 반환');
+      return [];
+    }
+    
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-2.5-flash',
+      generationConfig: {
+        temperature: 0.5,
+        maxOutputTokens: 2000,
+        responseMimeType: 'application/json'
+      }
+    });
+    
+    const resultsContext = searchResults.map((result, idx) => 
+      `[${idx}] ${result.title}\n${result.snippet || ''}`
+    ).join('\n\n');
+    
+    const prompt = `다음은 "${query}"에 대한 검색 결과입니다. 이 사건/주제와 관련된 주요 인물들을 추출하고, 각 인물별로 유리한 기사의 인덱스를 분류하십시오.
+
+# 명령 (Task)
+1. **다양한 관점 확보**: 갈등 관계에 있는 인물(검사, 고발인, 반대파)을 우선적으로 찾으십시오.
+2. **역할 정의**: 그 사람이 이 사건에서 어떤 역할을 맡고 있는지 한 단어로 정의하십시오 (예: 담당검사, 변호인, 고발인, 판사, 증인).
+3. **관점 요약**: 그 사람이 이 사건을 바라보는 관점을 한 문장으로 요약하십시오.
+4. **기사 분류**: 각 인물에게 유리한(supportive) 내용이 담긴 기사의 인덱스 번호를 찾아 배열로 반환하십시오.
+
+# 출력 형식 (JSON)
+{
+  "perspectives": [
+    {
+      "name": "인물명",
+      "role": "역할 (예: 고발인, 변호인, 검사)",
+      "stance": "관점 요약 (한 문장)",
+      "sentiment": "SUPPORTIVE|CRITICAL|NEUTRAL",
+      "supportive_indices": [인덱스 번호들],
+      "color": "green|red|yellow|blue|gray"
+    }
+  ]
+}
+
+# 색상 가이드
+- green: 주인공/피의자 (방어 측)
+- red: 고발인/검사 (공격 측)
+- yellow: 판사/법원 (중재자)
+- blue: 전문가/학자 (분석가)
+- gray: 언론/관찰자 (중립)
+
+# 검색 결과
+${resultsContext}
+
+JSON 응답:`;
+
+    const result = await model.generateContent(prompt);
+    const response = result.response;
+    const text = response.text().trim();
+    
+    const parsed = JSON.parse(text);
+    const perspectives: Perspective[] = parsed.perspectives || [];
+    
+    console.log(`[🎭 역할 캐스팅 완료] ${perspectives.length}명 추출:`, perspectives.map(p => p.name).join(', '));
+    
+    return perspectives;
+    
+  } catch (error) {
+    console.error('[❌ 역할 캐스팅 실패]', error);
+    return [];
+  }
+}
+
+/**
+ * 관점 기반 검색 (복합 쿼리 + 50개 결과 + LLM 역할 캐스팅)
+ * @param agentId 에이전트 ID
+ * @param topic 검색 주제
+ * @param normalizedQuestion 정규화된 질문
+ * @returns 검색 결과 및 관점 인물 리스트
+ */
+export async function searchWithPerspectives(
+  agentId: number,
+  topic: string,
+  normalizedQuestion: string
+): Promise<PerspectiveSearchResult> {
+  const cacheKey = generateCacheKey(topic);
+  const now = new Date();
+  
+  try {
+    // 1. DB 캐시 조회 (만료되지 않은 캐시 확인)
+    const cachedResults = await db
+      .select()
+      .from(searchCacheTable)
+      .where(
+        and(
+          eq(searchCacheTable.query, cacheKey),
+          gt(searchCacheTable.expiresAt, now)
+        )
+      )
+      .limit(1);
+    
+    if (cachedResults.length > 0 && cachedResults[0].perspectives) {
+      console.log(`[💾 관점 캐시 HIT] Agent ${agentId}: ${cacheKey.substring(0, 50)}...`);
+      
+      try {
+        const searchResults = cachedResults[0].searchResults 
+          ? (typeof cachedResults[0].searchResults === 'string' 
+              ? JSON.parse(cachedResults[0].searchResults) 
+              : cachedResults[0].searchResults)
+          : JSON.parse(cachedResults[0].resultContext);
+        
+        const perspectives = typeof cachedResults[0].perspectives === 'string'
+          ? JSON.parse(cachedResults[0].perspectives)
+          : cachedResults[0].perspectives;
+        
+        return {
+          query: cacheKey,
+          searchResults,
+          perspectives,
+          ttlSeconds: cachedResults[0].ttlSeconds || 0,
+          classificationType: cachedResults[0].classificationType || 'LEVEL_1_LONG_TERM'
+        };
+      } catch (parseError) {
+        console.error('[❌ 관점 캐시 파싱 실패] 재검색 수행', parseError);
+      }
+    }
+    
+    console.log(`[🔍 관점 캐시 MISS] Agent ${agentId}: ${topic}`);
+    
+  } catch (dbError) {
+    console.error('[❌ 관점 캐시 조회 실패]', dbError);
+  }
+  
+  // 2. 복합 쿼리 생성 (찬성/반대 키워드 포함)
+  console.log(`[🎯 1단계] 복합 쿼리 생성 중...`);
+  const compositeQuery = await generateCompositeQuery(topic);
+  
+  // 3. 50개 검색 수행
+  console.log(`[🔍 2단계] 50개 검색 수행 중...`);
+  const searchResults = await executeGoogleSearch(compositeQuery, 50, false);
+  
+  if (searchResults.length === 0) {
+    console.log(`[⚠️ 검색 결과 없음] 빈 결과 반환`);
+    return {
+      query: cacheKey,
+      searchResults: [],
+      perspectives: [],
+      ttlSeconds: 0,
+      classificationType: 'LEVEL_1_LONG_TERM'
+    };
+  }
+  
+  // 4. LLM 역할 캐스팅 (인물 추출 + 관점 태깅)
+  console.log(`[🎭 3단계] 역할 캐스팅 중... (${searchResults.length}개 결과)`);
+  const perspectives = await extractPerspectives(topic, searchResults);
+  
+  // 5. DB 저장
+  try {
+    const classificationType = "LEVEL_1_LONG_TERM";
+    const ttlSeconds = calculateDefaultTTL(classificationType);
+    const expiresAt = new Date();
+    expiresAt.setSeconds(expiresAt.getSeconds() + ttlSeconds);
+    
+    await db
+      .insert(searchCacheTable)
+      .values({
+        query: cacheKey,
+        resultContext: JSON.stringify(searchResults), // 레거시 호환
+        searchResults: searchResults as any,
+        perspectives: perspectives as any,
+        classificationType,
+        ttlSeconds,
+        expiresAt
+      })
+      .onConflictDoUpdate({
+        target: searchCacheTable.query,
+        set: {
+          resultContext: JSON.stringify(searchResults),
+          searchResults: searchResults as any,
+          perspectives: perspectives as any,
+          classificationType,
+          ttlSeconds,
+          expiresAt
+        }
+      });
+    
+    console.log(`[💾 관점 캐시 저장] ${searchResults.length}개 결과, ${perspectives.length}명 인물 저장`);
+  } catch (dbError) {
+    console.error('[❌ 관점 캐시 저장 실패]', dbError);
+  }
+  
+  return {
+    query: cacheKey,
+    searchResults,
+    perspectives,
+    ttlSeconds: calculateDefaultTTL("LEVEL_1_LONG_TERM"),
+    classificationType: "LEVEL_1_LONG_TERM"
+  };
 }

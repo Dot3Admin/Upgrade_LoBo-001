@@ -1972,7 +1972,9 @@ export type ClassificationLevel = typeof CLASSIFICATION_LEVELS[number];
 // Search Cache 테이블 - Google Search Grounding 결과 영구 캐싱 (동적 TTL)
 export const searchCache = pgTable("search_cache", {
   query: text("query").primaryKey(), // 검색 쿼리 (캐시 키)
-  resultContext: text("result_context").notNull(), // 검색 결과 컨텍스트
+  resultContext: text("result_context").notNull(), // 검색 결과 컨텍스트 (레거시)
+  searchResults: jsonb("search_results"), // 검색 결과 배열 (최대 50개)
+  perspectives: jsonb("perspectives"), // 관점 인물 리스트 및 각 인물별 유리한 기사 인덱스
   classificationType: text("classification_type"), // 정보 휘발성 분류 (LEVEL_0 ~ LEVEL_4)
   ttlSeconds: integer("ttl_seconds"), // LLM이 결정한 TTL (초 단위)
   eventDate: text("event_date"), // 이벤트 날짜 (YYYY-MM-DD 형식, 이벤트 기반 TTL용)
