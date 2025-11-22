@@ -22,6 +22,20 @@ interface Agent {
   description?: string;
 }
 
+interface PersonaMetadata {
+  name: string;
+  role: string;
+  stance: string;
+  sentiment: 'positive' | 'negative' | 'neutral' | 'critical';
+  supportive_indices: number[];
+  color: string;
+}
+
+interface PerspectiveData {
+  perspectives: PersonaMetadata[];
+  query: string;
+}
+
 interface Message {
   id: number;
   content: string;
@@ -32,6 +46,7 @@ interface Message {
   createdAt: string;
   references?: MessageReference[];
   followUpQuestions?: FollowUpQuestion[];
+  perspectives?: PersonaMetadata[];
 }
 
 interface Candidate {
@@ -70,6 +85,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
   const messageCountWhenSent = useRef<number>(0);
   const lastSubmitTimeStamp = useRef<number>(0);
   const pendingQuestionRef = useRef<{ characterName: string; question: string } | null>(null);
+  
+  // 🎭 Perspectives 상태 관리
+  const [perspectivesByMessage, setPerspectivesByMessage] = useState<Record<number, PersonaMetadata[]>>({});
+  const [loadingPerspectives, setLoadingPerspectives] = useState(false);
+  const [currentPerspective, setCurrentPerspective] = useState<Record<number, PersonaMetadata | null>>({});
 
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
   
@@ -84,6 +104,83 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       setSelectedAgentId(agents[0].id);
     }
   }, [agents, selectedAgentId]);
+  
+  // 🎭 Perspectives fetch 함수
+  const fetchPerspectives = async (topic: string, question: string, messageId: number) => {
+    console.log(`[🎭 FETCH START] Fetching perspectives for message ${messageId}`);
+    setLoadingPerspectives(true);
+    try {
+      const response = await fetch('/api/search/perspectives', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${guestToken}`,
+          'Origin': window.location.origin
+        },
+        body: JSON.stringify({ topic, question })
+      });
+      
+      if (!response.ok) throw new Error('Failed to fetch perspectives');
+      
+      const data: PerspectiveData = await response.json();
+      console.log(`[🎭 PERSPECTIVES] Fetched ${data.perspectives.length} perspectives for message ${messageId}`, data);
+      
+      setPerspectivesByMessage(prev => ({
+        ...prev,
+        [messageId]: data.perspectives
+      }));
+    } catch (error) {
+      console.error('[🎭 ERROR] Failed to fetch perspectives:', error);
+    } finally {
+      setLoadingPerspectives(false);
+    }
+  };
+  
+  // 🎭 자동 perspectives 로드 (첫 번째 에이전트 답변에 대해)
+  useEffect(() => {
+    console.log('[🎭 PERSPECTIVES DEBUG]', {
+      embedCode,
+      messagesLength: messages.length,
+      messages: messages.map(m => ({ id: m.id, agentId: m.agentId, content: m.content?.substring(0, 30) })),
+      perspectivesByMessage,
+      loadingPerspectives
+    });
+    
+    if (!embedCode || messages.length === 0) {
+      console.log('[🎭 SKIP] No embedCode or messages');
+      return;
+    }
+    
+    // 마지막 2개 메시지 확인 (사용자 질문 + 에이전트 답변)
+    if (messages.length >= 2) {
+      const lastMsg = messages[messages.length - 1];
+      const prevMsg = messages[messages.length - 2];
+      
+      console.log('[🎭 CHECK]', {
+        lastMsgId: lastMsg.id,
+        lastMsgAgentId: lastMsg.agentId,
+        prevMsgAgentId: prevMsg.agentId,
+        hasPerspectives: !!perspectivesByMessage[lastMsg.id!],
+        isLoading: loadingPerspectives
+      });
+      
+      // 에이전트 메시지이고, 이전 메시지가 사용자 메시지이며, 아직 perspectives가 없는 경우
+      if (
+        lastMsg.agentId && 
+        !prevMsg.agentId && // 이전 메시지가 사용자 메시지 (agentId 없음)
+        lastMsg.id &&
+        !perspectivesByMessage[lastMsg.id] &&
+        !loadingPerspectives
+      ) {
+        // 질문 내용에서 topic 추출 (간단하게 처음 50자 사용)
+        const question = prevMsg.content;
+        const topic = question.substring(0, 50).replace(/\?/g, '').trim();
+        
+        console.log(`[🎭 AUTO FETCH] Fetching perspectives for message ${lastMsg.id}`);
+        fetchPerspectives(topic, question, lastMsg.id);
+      }
+    }
+  }, [messages, embedCode, perspectivesByMessage, loadingPerspectives]);
 
   const { data: messages = [] } = useQuery<Message[]>({
     queryKey: [`/api/embed/${embedCode}/messages`],
@@ -828,6 +925,55 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                             </Button>
                           ))}
                         </div>
+                      </div>
+                    )}
+
+                    {!isUser && message.id && perspectivesByMessage[message.id] && perspectivesByMessage[message.id].length > 0 && (
+                      <div className="mt-3 space-y-2">
+                        <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
+                          다른 관점에서 보기:
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {perspectivesByMessage[message.id].map((persona) => (
+                            <Button
+                              key={persona.name}
+                              variant={currentPerspective[message.id]?.name === persona.name ? "default" : "outline"}
+                              size="sm"
+                              onClick={() => {
+                                setCurrentPerspective(prev => ({
+                                  ...prev,
+                                  [message.id!]: persona
+                                }));
+                                toast({
+                                  title: `${persona.name} 관점`,
+                                  description: `${persona.role} - ${persona.stance}`,
+                                });
+                              }}
+                              className="text-xs h-auto py-2 px-3 min-h-[44px]"
+                              style={{
+                                borderColor: currentPerspective[message.id]?.name === persona.name ? persona.color : undefined,
+                                backgroundColor: currentPerspective[message.id]?.name === persona.name ? `${persona.color}20` : undefined,
+                              }}
+                              data-testid={`perspective-${message.id}-${persona.name}`}
+                            >
+                              <span 
+                                className="inline-block w-2 h-2 rounded-full mr-2"
+                                style={{ backgroundColor: persona.color }}
+                              />
+                              {persona.name} ({persona.role})
+                            </Button>
+                          ))}
+                        </div>
+                        {currentPerspective[message.id] && (
+                          <div className="mt-2 p-3 rounded-lg bg-gray-50 dark:bg-gray-800 text-xs">
+                            <p className="font-medium text-gray-700 dark:text-gray-300">
+                              {currentPerspective[message.id].name} - {currentPerspective[message.id].role}
+                            </p>
+                            <p className="text-gray-600 dark:text-gray-400 mt-1">
+                              입장: {currentPerspective[message.id].stance}
+                            </p>
+                          </div>
+                        )}
                       </div>
                     )}
 
