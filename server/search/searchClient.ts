@@ -293,7 +293,8 @@ export async function executeGoogleSearch(
           temperature: 0.5,
           maxOutputTokens: 4096
         },
-        tools: [{ googleSearch: {} }]
+        // SDK 타입 정의 누락으로 인한 as any 처리
+        tools: [{ googleSearch: {} } as any]
       });
 
       console.log(`[🔍 Google Search] 검색 시작 (시도 ${attempt}/${MAX_RETRIES}): "${query}" (최대 ${maxResults}개, skipKeywordExtraction=${skipKeywordExtraction})`);
@@ -334,9 +335,11 @@ export async function executeGoogleSearch(
       // groundingSupports에서 스니펫 매핑
       if (groundingMetadata.groundingSupports) {
         for (const support of groundingMetadata.groundingSupports) {
-          const chunkIndex = support.groundingChunkIndices?.[0];
-          if (chunkIndex !== undefined && chunks[chunkIndex] && support.segment?.text) {
-            chunks[chunkIndex].snippet = support.segment.text;
+          // SDK 타입 정의 오류(오타 포함) 우회
+          const supportAny = support as any;
+          const chunkIndex = supportAny.groundingChunkIndices?.[0] || supportAny.groundingChunckIndices?.[0]; // 오타 대응
+          if (chunkIndex !== undefined && chunks[chunkIndex] && supportAny.segment?.text) {
+            chunks[chunkIndex].snippet = supportAny.segment.text;
           }
         }
       }
