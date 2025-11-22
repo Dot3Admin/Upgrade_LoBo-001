@@ -105,6 +105,57 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
     }
   }, [agents, selectedAgentId]);
   
+  const { data: messages = [] } = useQuery<Message[]>({
+    queryKey: [`/api/embed/${embedCode}/messages`],
+    enabled: !!guestToken,
+    refetchInterval: 3000,
+    queryFn: async () => {
+      const response = await fetch(`/api/embed/${embedCode}/messages`, {
+        headers: {
+          'Authorization': `Bearer ${guestToken}`,
+          'Origin': window.location.origin
+        }
+      });
+      if (!response.ok) throw new Error('Failed to fetch messages');
+      
+      const baseMessages = await response.json();
+      
+      const messagesWithExtras = await Promise.all(
+        baseMessages.map(async (msg: Message) => {
+          if (!msg.agentId) return msg;
+          
+          try {
+            const [refsRes, followUpsRes] = await Promise.all([
+              fetch(`/api/embed/${embedCode}/messages/${msg.id}/references`, {
+                headers: {
+                  'Authorization': `Bearer ${guestToken}`,
+                  'Origin': window.location.origin
+                }
+              }),
+              fetch(`/api/embed/${embedCode}/messages/${msg.id}/followups`, {
+                headers: {
+                  'Authorization': `Bearer ${guestToken}`,
+                  'Origin': window.location.origin
+                }
+              })
+            ]);
+            
+            const references = refsRes.ok ? await refsRes.json() : [];
+            const followUpQuestions = followUpsRes.ok ? await followUpsRes.json() : [];
+            
+            return { ...msg, references, followUpQuestions };
+          } catch (error) {
+            console.error('Error fetching message extras:', error);
+            return msg;
+          }
+        })
+      );
+      
+      return messagesWithExtras;
+    },
+    retry: false,
+  });
+
   // 🎭 Perspectives fetch 함수
   const fetchPerspectives = async (topic: string, question: string, messageId: number) => {
     console.log(`[🎭 FETCH START] Fetching perspectives for message ${messageId}`);
@@ -181,57 +232,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       }
     }
   }, [messages, embedCode, perspectivesByMessage, loadingPerspectives]);
-
-  const { data: messages = [] } = useQuery<Message[]>({
-    queryKey: [`/api/embed/${embedCode}/messages`],
-    enabled: !!guestToken,
-    refetchInterval: 3000,
-    queryFn: async () => {
-      const response = await fetch(`/api/embed/${embedCode}/messages`, {
-        headers: {
-          'Authorization': `Bearer ${guestToken}`,
-          'Origin': window.location.origin
-        }
-      });
-      if (!response.ok) throw new Error('Failed to fetch messages');
-      
-      const baseMessages = await response.json();
-      
-      const messagesWithExtras = await Promise.all(
-        baseMessages.map(async (msg: Message) => {
-          if (!msg.agentId) return msg;
-          
-          try {
-            const [refsRes, followUpsRes] = await Promise.all([
-              fetch(`/api/embed/${embedCode}/messages/${msg.id}/references`, {
-                headers: {
-                  'Authorization': `Bearer ${guestToken}`,
-                  'Origin': window.location.origin
-                }
-              }),
-              fetch(`/api/embed/${embedCode}/messages/${msg.id}/followups`, {
-                headers: {
-                  'Authorization': `Bearer ${guestToken}`,
-                  'Origin': window.location.origin
-                }
-              })
-            ]);
-            
-            const references = refsRes.ok ? await refsRes.json() : [];
-            const followUpQuestions = followUpsRes.ok ? await followUpsRes.json() : [];
-            
-            return { ...msg, references, followUpQuestions };
-          } catch (error) {
-            console.error('Error fetching message extras:', error);
-            return msg;
-          }
-        })
-      );
-      
-      return messagesWithExtras;
-    },
-    retry: false,
-  });
 
   const { data: trendingTopics = [] } = useQuery<TrendingTopic[]>({
     queryKey: [`/api/embed/${embedCode}/trending`],
@@ -967,10 +967,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                         {currentPerspective[message.id] && (
                           <div className="mt-2 p-3 rounded-lg bg-gray-50 dark:bg-gray-800 text-xs">
                             <p className="font-medium text-gray-700 dark:text-gray-300">
-                              {currentPerspective[message.id].name} - {currentPerspective[message.id].role}
+                              {currentPerspective[message.id]?.name} - {currentPerspective[message.id]?.role}
                             </p>
                             <p className="text-gray-600 dark:text-gray-400 mt-1">
-                              입장: {currentPerspective[message.id].stance}
+                              입장: {currentPerspective[message.id]?.stance}
                             </p>
                           </div>
                         )}
