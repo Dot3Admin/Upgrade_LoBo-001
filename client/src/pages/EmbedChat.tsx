@@ -200,8 +200,7 @@ export default function EmbedChat() {
       // 에이전트 메시지이고, 이전 메시지가 사용자 메시지이며, 아직 perspectives가 없는 경우
       if (
         lastMsg.agentId && 
-        prevMsg.senderId && 
-        !prevMsg.agentId &&
+        !prevMsg.agentId && // 이전 메시지가 사용자 메시지 (agentId 없음)
         lastMsg.id &&
         !perspectivesByMessage[lastMsg.id] &&
         !loadingPerspectives
