@@ -34,6 +34,7 @@ interface PersonaMetadata {
 interface PerspectiveData {
   perspectives: PersonaMetadata[];
   query: string;
+  sourcesReused?: boolean;
 }
 
 interface Message {
