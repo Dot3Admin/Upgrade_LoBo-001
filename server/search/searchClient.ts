@@ -383,14 +383,21 @@ export async function executeGoogleSearch(
  * @param agentId 에이전트 ID (로깅용)
  * @param query 검색 쿼리
  * @param normalizedQuestion 정규화된 질문 (사용 안 함, 호환성 유지)
+ * @param maxResults 최대 결과 개수 (기본값: 50)
+ * @param skipKeywordExtraction 키워드 추출 건너뛰기 (논란 검색용, 기본값: false)
  * @returns 검색 결과 청크 배열
  */
 export async function searchWithCache(
   agentId: number,
   query: string,
-  normalizedQuestion: string
+  normalizedQuestion: string,
+  maxResults: number = 50,
+  skipKeywordExtraction: boolean = false
 ): Promise<SearchChunk[]> {
-  const cacheKey = generateCacheKey(query);
+  // 논란 검색 시에는 원본 쿼리를 그대로 캐시 키로 사용 (neutral vs favorable 구분 필요)
+  const cacheKey = skipKeywordExtraction 
+    ? query.toLowerCase().trim() 
+    : generateCacheKey(query);
   const now = new Date();
   
   try {
@@ -419,14 +426,14 @@ export async function searchWithCache(
       }
     }
     
-    console.log(`[🔍 DB 캐시 MISS] Agent ${agentId}: ${query}`);
+    console.log(`[🔍 DB 캐시 MISS] Agent ${agentId}: ${query} (maxResults=${maxResults}, skipKeywordExtraction=${skipKeywordExtraction})`);
     
   } catch (dbError) {
     console.error('[❌ DB 캐시 조회 실패]', dbError);
   }
   
-  // 2. 캐시 미스 - 실제 검색 수행
-  const results = await executeGoogleSearch(query);
+  // 2. 캐시 미스 - 실제 검색 수행 (논란 검색 시 LLM 생성 쿼리 그대로 사용)
+  const results = await executeGoogleSearch(query, maxResults, skipKeywordExtraction);
   
   // 3. 검색 결과를 DB에 저장 (빈 결과는 캐시하지 않음)
   if (results.length > 0) {

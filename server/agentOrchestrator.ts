@@ -2411,15 +2411,15 @@ ${characterBriefs}
           console.log(`[🔍 본인 관련 논란] ${agent.name}: Google Search 즉시 실행`);
           
           // 🧠 LLM 기반 검색 쿼리 생성 (일반 + 유리한 관점)
-          const { generateFavorableSearchQueries, executeGoogleSearch } = await import('./search/searchClient');
+          const { generateFavorableSearchQueries, searchWithCache } = await import('./search/searchClient');
           const queries = await generateFavorableSearchQueries(agent.name, question);
           
           console.log(`[🔍 검색 쿼리 생성] 일반: "${queries.neutralQuery}", 유리: "${queries.favorableQuery}"`);
           
-          // 🔍 양방향 검색 실행 (LLM 생성 쿼리 그대로 사용)
+          // 🔍 양방향 검색 실행 (DB 캐싱 + LLM 생성 쿼리 그대로 사용)
           const [neutralResults, favorableResults] = await Promise.all([
-            executeGoogleSearch(queries.neutralQuery, 10, true),  // skipKeywordExtraction=true
-            executeGoogleSearch(queries.favorableQuery, 10, true) // skipKeywordExtraction=true
+            searchWithCache(agent.id, queries.neutralQuery, question, 10, true),  // maxResults=10, skipKeywordExtraction=true
+            searchWithCache(agent.id, queries.favorableQuery, question, 10, true) // maxResults=10, skipKeywordExtraction=true
           ]);
           
           // 🎯 결과 병합 (중복 제거, 유리한 결과 우선)
