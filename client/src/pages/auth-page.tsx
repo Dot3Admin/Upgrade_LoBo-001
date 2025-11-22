@@ -57,6 +57,7 @@ interface CallNAskRoom {
   title: string;
   embedCode: string;
   callnaskConfig: { maxAgents: number };
+  isCallnaskTemplate: boolean;
 }
 
 function CallNAskRoomsDropdown() {
@@ -78,9 +79,10 @@ function CallNAskRoomsDropdown() {
     },
     onError: (error: any) => {
       console.error('[❌ CLONE] 채팅방 복사 실패:', error);
+      const errorMessage = error?.message || '채팅방을 생성하는 중 오류가 발생했습니다.';
       toast({
         title: '오류',
-        description: '채팅방을 생성하는 중 오류가 발생했습니다.',
+        description: errorMessage,
         variant: 'destructive',
       });
     },
@@ -88,8 +90,11 @@ function CallNAskRoomsDropdown() {
 
   console.log('[CALLNASK DROPDOWN]', { rooms, isLoading, error });
 
-  if (isLoading || !rooms || rooms.length === 0) {
-    console.log('[CALLNASK DROPDOWN] 숨김:', { isLoading, hasRooms: !!rooms, count: rooms?.length });
+  // ✅ 템플릿 채팅방만 필터링
+  const templateRooms = rooms?.filter(room => room.isCallnaskTemplate) || [];
+
+  if (isLoading || templateRooms.length === 0) {
+    console.log('[CALLNASK DROPDOWN] 숨김:', { isLoading, hasRooms: !!rooms, templateCount: templateRooms.length });
     return null;
   }
 
@@ -108,7 +113,7 @@ function CallNAskRoomsDropdown() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="center" className="w-[220px]">
-        {rooms.map((room) => (
+        {templateRooms.map((room) => (
           <DropdownMenuItem
             key={room.embedCode}
             onClick={() => cloneMutation.mutate(room.id)}
