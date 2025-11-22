@@ -663,7 +663,8 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
           content: turn.content,
           timestamp: new Date().toISOString(),
           reactionType: turn.reactionType,
-          order: turn.order
+          order: turn.order,
+          sources: (turn as any).sources || null  // ✅ sources 필드 추가!
         }));
         
         // 🎯 점진적 파싱 여부 확인 (result에 progressivePersisted 플래그가 있는지 확인)
