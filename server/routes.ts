@@ -1902,8 +1902,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get perspectives for a topic (perspective-based search)
-  app.post('/api/search/perspectives', isAuthenticated, async (req: any, res) => {
+  // Get perspectives for a topic (perspective-based search) - PUBLIC (guest access allowed)
+  app.post('/api/search/perspectives', async (req: any, res) => {
     try {
       const { topic, question, agentId } = req.body;
 
@@ -1923,23 +1923,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // ✅ Strict validation: agentId required and must be valid integer
-      if (agentId === undefined || agentId === null) {
-        return res.status(400).json({ 
-          success: false, 
-          message: "agentId is required" 
-        });
-      }
+      // ✅ Optional agentId validation (for future use)
+      const agentIdNum = agentId !== undefined && agentId !== null 
+        ? parseInt(String(agentId), 10) 
+        : 0; // Default to 0 if not provided
 
-      const agentIdNum = parseInt(String(agentId), 10);
-      if (isNaN(agentIdNum) || agentIdNum < 0) {
+      if (agentId !== undefined && agentId !== null && (isNaN(agentIdNum) || agentIdNum < 0)) {
         return res.status(400).json({ 
           success: false, 
           message: "agentId must be a valid non-negative integer" 
         });
       }
 
-      console.log(`[🎭 PERSPECTIVES API] Agent ${agentIdNum}, Topic: ${topic.substring(0, 50)}..., Question: ${question.substring(0, 50)}...`);
+      console.log(`[🎭 PERSPECTIVES API] Agent ${agentIdNum || 'none'}, Topic: ${topic.substring(0, 50)}..., Question: ${question.substring(0, 50)}...`);
 
       const { searchWithPerspectives } = await import('./search/searchClient');
       const result = await searchWithPerspectives(agentIdNum, topic, question);
