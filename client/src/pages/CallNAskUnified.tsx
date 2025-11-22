@@ -181,10 +181,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       const data: PerspectiveData = await response.json();
       console.log(`[🎭 PERSPECTIVES] Fetched ${data.perspectives.length} perspectives for message ${messageId} (reused: ${data.sourcesReused || false})`, data);
       
-      setPerspectivesByMessage(prev => ({
-        ...prev,
-        [messageId]: data.perspectives
-      }));
+      setPerspectivesByMessage(prev => {
+        const updated = {
+          ...prev,
+          [messageId]: data.perspectives
+        };
+        
+        // ✅ 첫 번째 persona를 자동 선택하여 즉시 표시
+        if (data.perspectives.length > 0) {
+          setCurrentPerspective(prevPerspective => ({
+            ...prevPerspective,
+            [messageId]: data.perspectives[0]
+          }));
+          console.log(`[🎭 AUTO-SELECT] Selected first persona: ${data.perspectives[0].name} for message ${messageId}`);
+        }
+        
+        return updated;
+      });
     } catch (error) {
       console.error('[🎭 ERROR] Failed to fetch perspectives:', error);
     } finally {
