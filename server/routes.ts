@@ -1902,6 +1902,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get perspectives for a topic (perspective-based search)
+  app.post('/api/search/perspectives', isAuthenticated, async (req: any, res) => {
+    try {
+      const { topic, question, agentId } = req.body;
+
+      if (!topic || typeof topic !== 'string') {
+        return res.status(400).json({ 
+          success: false, 
+          message: "Topic is required" 
+        });
+      }
+
+      // Validate agentId
+      const agentIdNum = agentId ? parseInt(agentId) : 0;
+      if (agentId && isNaN(agentIdNum)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "Invalid agentId" 
+        });
+      }
+
+      // Use question if provided, otherwise fallback to topic
+      const normalizedQuestion = question && typeof question === 'string' ? question : topic;
+
+      console.log(`[🎭 PERSPECTIVES API] Topic: ${topic.substring(0, 50)}..., Question: ${normalizedQuestion.substring(0, 50)}...`);
+
+      const { searchWithPerspectives } = await import('./search/searchClient');
+      const result = await searchWithPerspectives(agentIdNum, topic, normalizedQuestion);
+
+      console.log(`[✅ PERSPECTIVES API] Found ${result.perspectives.length} perspectives, ${result.searchResults.length} articles`);
+
+      res.json({
+        success: true,
+        query: result.query,
+        searchResults: result.searchResults,
+        perspectives: result.perspectives,
+        ttlSeconds: result.ttlSeconds,
+        classificationType: result.classificationType
+      });
+    } catch (error: any) {
+      console.error("[❌ PERSPECTIVES API] Error:", error);
+      res.status(500).json({ 
+        success: false, 
+        message: error?.message || "Failed to fetch perspectives",
+        perspectives: [],
+        searchResults: []
+      });
+    }
+  });
+
   app.delete('/api/messages/:messageId', isAuthenticated, async (req, res) => {
     try {
       const messageId = parseInt(req.params.messageId);
