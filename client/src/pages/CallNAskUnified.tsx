@@ -939,7 +939,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                           다른 관점에서 보기:
                         </p>
                         <div className="flex flex-wrap gap-2">
-                          {perspectivesByMessage[message.id].map((persona) => (
+                          {perspectivesByMessage[message.id].map((persona) => {
+                            console.log(`[🎨 RENDER] Rendering perspective button: ${persona.name} for message ${message.id}`);
+                            return (
                             <Button
                               key={persona.name}
                               variant={currentPerspective[message.id]?.name === persona.name ? "default" : "outline"}
@@ -967,7 +969,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                               />
                               {persona.name} ({persona.role})
                             </Button>
-                          ))}
+                            );
+                          })}
                         </div>
                         {currentPerspective[message.id] && (
                           <div className="mt-2 p-3 rounded-lg bg-gray-50 dark:bg-gray-800 text-xs">
