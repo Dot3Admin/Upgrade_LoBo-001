@@ -48,19 +48,24 @@ export function hasTimeKeywords(query: string): boolean {
  * 분류 레벨에 따른 기본 TTL 계산 (초 단위)
  */
 export function calculateDefaultTTL(classification: ClassificationLevel): number {
+  const ONE_HOUR = 60 * 60;
+  const ONE_DAY = 24 * ONE_HOUR;
+  
   switch (classification) {
     case "LEVEL_0_IMMUTABLE":
-      return 10 * 365 * 24 * 60 * 60; // 10년
-    case "LEVEL_1_STATIC":
-      return 6 * 30 * 24 * 60 * 60; // 6개월
-    case "LEVEL_2_EVENT_DRIVEN":
-      return 30 * 24 * 60 * 60; // 1개월
-    case "LEVEL_3_TOPICAL":
-      return 24 * 60 * 60; // 24시간
-    case "LEVEL_4_DYNAMIC":
-      return 6 * 60 * 60; // 6시간
+      return ONE_DAY * 365 * 10; // 10년
+    case "LEVEL_1_LONG_TERM":
+      return ONE_DAY * 30 * 6; // 6개월
+    case "LEVEL_2_MEDIUM_TERM":
+      return ONE_DAY * 30; // 1개월
+    case "LEVEL_3_SHORT_TERM":
+      return ONE_DAY; // 24시간
+    case "LEVEL_4_REALTIME":
+      return ONE_HOUR * 6; // 6시간
     default:
-      return 24 * 60 * 60; // 기본값: 24시간
+      // 안전장치: 예상치 못한 카테고리는 짧게 (6시간)
+      console.warn(`[⚠️ TTL 경고] 예상치 못한 분류 레벨: ${classification}, 기본값 6시간 적용`);
+      return ONE_HOUR * 6;
   }
 }
 
@@ -192,23 +197,23 @@ ${persona.agentDescription}
 사용자의 [질문]에 대해 주어진 [검색 결과]를 바탕으로, ${persona.agentName}의 관점에서 답변을 생성합니다.
 
 **작업 2: 정보 분류**
-생성한 답변의 '정보 휘발성'을 5가지 레벨 중 하나로 분류합니다.
+생성한 답변의 '정보 휘발성'을 아래 5가지 레벨 중 **정확히 하나**만 선택하여 분류합니다.
 
-**분류 기준:**
-- LEVEL_0_IMMUTABLE: 절대 불변 (역사적 사실, 과학 법칙, 종교 경전)
-  예: "임진왜란이 일어난 연도", "물의 끓는점", "성경 구절"
+**분류 기준 (반드시 이 5가지 중 하나만 선택):**
+- LEVEL_0_IMMUTABLE: 불변의 진리 (역사적 기록, 과학 법칙, 이미 종료되어 확정된 과거 사건)
+  예: "임진왜란 발발 연도", "물의 끓는점", "마크 로스코 출생지"
   
-- LEVEL_1_STATIC: 거의 불변 (수도, 인구, 지리적 정보)
-  예: "프랑스의 수도", "대한민국의 인구", "회사 본사 위치"
+- LEVEL_1_LONG_TERM: 잘 변하지 않는 정보 (문화재 설명, 일반적인 지식, 기업 연혁, 스테디셀러 제품)
+  예: "에펠탑 높이", "삼성전자 창립자", "모나리자 소장 미술관"
   
-- LEVEL_2_EVENT_DRIVEN: '완료된' 사건/결과 (경기 결과, 1심 판결, 선거 결과)
-  예: "어제 축구 경기 결과", "1심 판결 내용", "2024년 대선 결과"
+- LEVEL_2_MEDIUM_TERM: 중기적으로 유효한 정보 (월간 통계, 분기별 실적, 중장기 정책)
+  예: "2024년 3분기 GDP 성장률", "2025년 예산안", "연간 판매량"
   
-- LEVEL_3_TOPICAL: 주기적 변동 (오늘 뉴스, 주가, 날씨, 최근 정책 결정)
-  예: "핵 잠수함 건조 결정", "오늘의 주요 뉴스", "영화 순위"
+- LEVEL_3_SHORT_TERM: 단기 시사 정보 (오늘 뉴스, 주가, 날씨, 최근 정책 결정)
+  예: "오늘 주요 뉴스", "어제 주가", "이번 주 날씨 예보"
   
-- LEVEL_4_DYNAMIC: '진행 중'이거나 '미래'의 일 (태풍 경로, 진행 중 재판, 행사 일정)
-  예: "진행 중인 재판 상황", "다음 FOMC 회의 일정", "태풍 이동 경로"
+- LEVEL_4_REALTIME: 실시간으로 변하는 논란/속보/미래 이벤트 (진행 중 논란, 속보, 예정된 행사)
+  예: "진행 중인 재판 상황", "태풍 이동 경로", "다음 공판 일정"
 
 **작업 3: 이벤트 날짜 추출 (스마트 TTL)**
 검색 결과에서 특정 날짜/시점이 언급되면 추출합니다:
@@ -221,43 +226,43 @@ ${persona.agentDescription}
 반드시 다음 JSON 형식 스키마를 준수하여 응답하십시오.
 
 {
-  "classification": "분류 레벨 (예: LEVEL_3_TOPICAL)",
+  "classification": "분류 레벨 (예: LEVEL_3_SHORT_TERM)",
   "answer": "사용자에게 보여줄 최종 답변 (2-3문장)",
   "eventDate": "이벤트 날짜 (YYYY-MM-DD 형식, 없으면 null)",
   "ttl_seconds": TTL 초 단위 숫자 (예: 86400)
 }
 
 **TTL 계산 규칙:**
-1. **eventDate가 있으면**: 해당 날짜까지 남은 시간 + 24시간 (이벤트 종료 후 하루 더 유효)
+1. **eventDate가 있으면**: 해당 날짜까지 남은 시간 + 48시간 (이벤트 종료 후 이틀 더 유효)
 2. **eventDate가 없으면 카테고리별 기본값**:
    - LEVEL_0_IMMUTABLE: 315360000 (10년)
-   - LEVEL_1_STATIC: 15552000 (6개월)
-   - LEVEL_2_EVENT_DRIVEN: 2592000 (1개월)
-   - LEVEL_3_TOPICAL: 86400 (24시간)
-   - LEVEL_4_DYNAMIC: 21600 (6시간)`
+   - LEVEL_1_LONG_TERM: 15552000 (6개월)
+   - LEVEL_2_MEDIUM_TERM: 2592000 (1개월)
+   - LEVEL_3_SHORT_TERM: 86400 (24시간)
+   - LEVEL_4_REALTIME: 21600 (6시간)`
       : `당신은 두 가지 작업을 동시에 수행하는 'AI 어시스턴트'입니다.
 
 **작업 1: 답변 생성**
 사용자의 [질문]에 대해 주어진 [검색 결과]를 바탕으로, 친절하고 정확한 답변을 생성합니다.
 
 **작업 2: 정보 분류**
-생성한 답변의 '정보 휘발성'을 5가지 레벨 중 하나로 분류합니다.
+생성한 답변의 '정보 휘발성'을 아래 5가지 레벨 중 **정확히 하나**만 선택하여 분류합니다.
 
-**분류 기준:**
-- LEVEL_0_IMMUTABLE: 절대 불변 (역사적 사실, 과학 법칙, 종교 경전)
-  예: "임진왜란이 일어난 연도", "물의 끓는점", "성경 구절"
+**분류 기준 (반드시 이 5가지 중 하나만 선택):**
+- LEVEL_0_IMMUTABLE: 불변의 진리 (역사적 기록, 과학 법칙, 이미 종료되어 확정된 과거 사건)
+  예: "임진왜란 발발 연도", "물의 끓는점", "마크 로스코 출생지"
   
-- LEVEL_1_STATIC: 거의 불변 (수도, 인구, 지리적 정보)
-  예: "프랑스의 수도", "대한민국의 인구", "회사 본사 위치"
+- LEVEL_1_LONG_TERM: 잘 변하지 않는 정보 (문화재 설명, 일반적인 지식, 기업 연혁, 스테디셀러 제품)
+  예: "에펠탑 높이", "삼성전자 창립자", "모나리자 소장 미술관"
   
-- LEVEL_2_EVENT_DRIVEN: '완료된' 사건/결과 (경기 결과, 1심 판결, 선거 결과)
-  예: "어제 축구 경기 결과", "1심 판결 내용", "2024년 대선 결과"
+- LEVEL_2_MEDIUM_TERM: 중기적으로 유효한 정보 (월간 통계, 분기별 실적, 중장기 정책)
+  예: "2024년 3분기 GDP 성장률", "2025년 예산안", "연간 판매량"
   
-- LEVEL_3_TOPICAL: 주기적 변동 (오늘 뉴스, 주가, 날씨, 최근 정책 결정)
-  예: "핵 잠수함 건조 결정", "오늘의 주요 뉴스", "영화 순위"
+- LEVEL_3_SHORT_TERM: 단기 시사 정보 (오늘 뉴스, 주가, 날씨, 최근 정책 결정)
+  예: "오늘 주요 뉴스", "어제 주가", "이번 주 날씨 예보"
   
-- LEVEL_4_DYNAMIC: '진행 중'이거나 '미래'의 일 (태풍 경로, 진행 중 재판, 행사 일정)
-  예: "진행 중인 재판 상황", "다음 FOMC 회의 일정", "태풍 이동 경로"
+- LEVEL_4_REALTIME: 실시간으로 변하는 논란/속보/미래 이벤트 (진행 중 논란, 속보, 예정된 행사)
+  예: "진행 중인 재판 상황", "태풍 이동 경로", "다음 공판 일정"
 
 **작업 3: 이벤트 날짜 추출 (스마트 TTL)**
 검색 결과에서 특정 날짜/시점이 언급되면 추출합니다:
@@ -270,20 +275,20 @@ ${persona.agentDescription}
 반드시 다음 JSON 형식 스키마를 준수하여 응답하십시오.
 
 {
-  "classification": "분류 레벨 (예: LEVEL_3_TOPICAL)",
+  "classification": "분류 레벨 (예: LEVEL_3_SHORT_TERM)",
   "answer": "사용자에게 보여줄 최종 답변 (2-3문장)",
   "eventDate": "이벤트 날짜 (YYYY-MM-DD 형식, 없으면 null)",
   "ttl_seconds": TTL 초 단위 숫자 (예: 86400)
 }
 
 **TTL 계산 규칙:**
-1. **eventDate가 있으면**: 해당 날짜까지 남은 시간 + 24시간 (이벤트 종료 후 하루 더 유효)
+1. **eventDate가 있으면**: 해당 날짜까지 남은 시간 + 48시간 (이벤트 종료 후 이틀 더 유효)
 2. **eventDate가 없으면 카테고리별 기본값**:
    - LEVEL_0_IMMUTABLE: 315360000 (10년)
-   - LEVEL_1_STATIC: 15552000 (6개월)
-   - LEVEL_2_EVENT_DRIVEN: 2592000 (1개월)
-   - LEVEL_3_TOPICAL: 86400 (24시간)
-   - LEVEL_4_DYNAMIC: 21600 (6시간)`;
+   - LEVEL_1_LONG_TERM: 15552000 (6개월)
+   - LEVEL_2_MEDIUM_TERM: 2592000 (1개월)
+   - LEVEL_3_SHORT_TERM: 86400 (24시간)
+   - LEVEL_4_REALTIME: 21600 (6시간)`;
 
     const userPrompt = `[질문]
 ${query}
@@ -318,9 +323,9 @@ ${searchResults}
     console.error("[❌ LLM 분류기 실패]", error);
 
     // 폴백: 안전한 기본값 반환 (캐릭터 거절 또는 일반 메시지)
-    const fallbackTTL = 24 * 60 * 60; // 24시간
+    const fallbackTTL = 6 * 60 * 60; // 6시간 (안전장치 강화)
     return {
-      classification: "LEVEL_3_TOPICAL",
+      classification: "LEVEL_3_SHORT_TERM",
       answer: persona 
         ? generateCharacterRefusal(persona) 
         : "죄송합니다. 현재 답변을 생성할 수 없습니다. 잠시 후 다시 시도해주세요.",

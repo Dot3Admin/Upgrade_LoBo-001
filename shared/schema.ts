@@ -1960,11 +1960,11 @@ export type InsertToneProfile = z.infer<typeof insertToneProfileSchema>;
 
 // 정보 휘발성 분류 레벨 상수 정의
 export const CLASSIFICATION_LEVELS = [
-  "LEVEL_0_IMMUTABLE",    // 절대 불변 (10년)
-  "LEVEL_1_STATIC",       // 거의 불변 (6개월)
-  "LEVEL_2_EVENT_DRIVEN", // 완료된 사건 (1개월)
-  "LEVEL_3_TOPICAL",      // 시의성 정보 (24시간)
-  "LEVEL_4_DYNAMIC"       // 진행 중/미래 (6시간 또는 동적)
+  "LEVEL_0_IMMUTABLE",    // 불변의 진리 (10년) - 역사적 기록, 과학 법칙, 확정된 과거
+  "LEVEL_1_LONG_TERM",    // 장기 지식 (6개월) - 잘 변하지 않는 정보, 문화재, 기업 연혁
+  "LEVEL_2_MEDIUM_TERM",  // 중기 정보 (1개월) - 월간 통계, 분기 실적, 중장기 정책
+  "LEVEL_3_SHORT_TERM",   // 단기 시사 (24시간) - 오늘 뉴스, 주가, 날씨, 최근 정책
+  "LEVEL_4_REALTIME"      // 실시간 논란 (6시간) - 진행 중 논란, 속보, 미래 이벤트
 ] as const;
 
 export type ClassificationLevel = typeof CLASSIFICATION_LEVELS[number];

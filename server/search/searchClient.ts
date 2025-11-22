@@ -444,9 +444,9 @@ export async function searchWithCache(
   // 3. 검색 결과를 DB에 저장 (빈 결과는 캐시하지 않음)
   if (results.length > 0) {
     try {
-      // 스마트 TTL: 커스텀 TTL 우선, 없으면 논란 검색은 6시간, 일반 검색은 30일
-      const ttlSeconds = customTTL || (skipKeywordExtraction ? 6 * 60 * 60 : CACHE_TTL_SECONDS);
-      const classificationType = skipKeywordExtraction ? "LEVEL_4_DYNAMIC" : "LEVEL_1_STATIC";
+      // 스마트 TTL: 커스텀 TTL 우선, 없으면 분류 레벨별 기본값
+      const classificationType = skipKeywordExtraction ? "LEVEL_4_REALTIME" : "LEVEL_1_LONG_TERM";
+      const ttlSeconds = customTTL || calculateDefaultTTL(classificationType);
       
       const expiresAt = new Date();
       expiresAt.setSeconds(expiresAt.getSeconds() + ttlSeconds);
@@ -545,7 +545,7 @@ export async function searchWithSmartCache(
         try {
           const parsedContext = JSON.parse(cached.resultContext);
           return {
-            classification: (cached.classificationType as any) || "LEVEL_3_TOPICAL",
+            classification: (cached.classificationType as any) || "LEVEL_3_SHORT_TERM",
             answer: parsedContext.answer || "캐시된 답변을 불러올 수 없습니다.",
             ttl_seconds: cached.ttlSeconds || 86400,
           };
@@ -568,9 +568,9 @@ export async function searchWithSmartCache(
   if (searchResults.length === 0) {
     console.log('[⚠️ 검색 결과 없음] LLM 기본 지식으로 응답');
     return {
-      classification: "LEVEL_3_TOPICAL",
+      classification: "LEVEL_3_SHORT_TERM",
       answer: "검색 결과를 찾을 수 없습니다. 다른 방식으로 질문해주세요.",
-      ttl_seconds: 24 * 60 * 60,
+      ttl_seconds: 6 * 60 * 60, // 안전장치: 6시간
     };
   }
   
@@ -676,8 +676,8 @@ async function processExtendedCacheAsync(
       // 간단한 답변 생성 (chunk snippet 활용)
       const virtualAnswer = `${chunk.snippet || chunk.title}\n출처: ${chunk.title}`;
       
-      // DB에 저장 (기본 TTL: LEVEL_1_STATIC - 6개월)
-      const ttlSeconds = calculateDefaultTTL("LEVEL_1_STATIC");
+      // DB에 저장 (기본 TTL: LEVEL_1_LONG_TERM - 6개월)
+      const ttlSeconds = calculateDefaultTTL("LEVEL_1_LONG_TERM");
       const expiresAt = new Date();
       expiresAt.setSeconds(expiresAt.getSeconds() + ttlSeconds);
       
@@ -686,7 +686,7 @@ async function processExtendedCacheAsync(
         .values({
           query: cacheKey,
           resultContext: JSON.stringify({ answer: virtualAnswer, sources: [chunk] }),
-          classificationType: "LEVEL_1_STATIC",
+          classificationType: "LEVEL_1_LONG_TERM",
           ttlSeconds,
           expiresAt,
         })
