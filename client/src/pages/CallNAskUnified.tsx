@@ -870,10 +870,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
             {messages.map((message) => {
               const isUser = !message.agentId;
               const agent = message.agent;
+              const hasPerspectives = message.id && perspectivesByMessage[message.id]?.length > 0;
               
               return (
                 <div
-                  key={message.id}
+                  key={`${message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}
                   className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
                   data-testid={`message-${message.id}`}
                 >
