@@ -168,13 +168,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
           'Authorization': `Bearer ${guestToken}`,
           'Origin': window.location.origin
         },
-        body: JSON.stringify({ topic, question })
+        body: JSON.stringify({ 
+          topic, 
+          question,
+          messageId // ✅ 답변 메시지의 sources 재사용
+        })
       });
       
       if (!response.ok) throw new Error('Failed to fetch perspectives');
       
       const data: PerspectiveData = await response.json();
-      console.log(`[🎭 PERSPECTIVES] Fetched ${data.perspectives.length} perspectives for message ${messageId}`, data);
+      console.log(`[🎭 PERSPECTIVES] Fetched ${data.perspectives.length} perspectives for message ${messageId} (reused: ${data.sourcesReused || false})`, data);
       
       setPerspectivesByMessage(prev => ({
         ...prev,
