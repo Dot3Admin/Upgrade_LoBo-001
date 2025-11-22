@@ -7,6 +7,7 @@ import {
   classifyAndAnswer, 
   hasTimeKeywords, 
   calculateDefaultTTL,
+  calculateSmartTTL,
   checkLLMKnowledge,
   type ClassificationResult 
 } from './llmClassifier.js';
@@ -576,10 +577,13 @@ export async function searchWithSmartCache(
   // 5. LLM 분류 + 답변 생성
   const result = await classifyAndAnswer(query, primaryContext, persona);
   
-  // 6. 주 캐시 저장
+  // 6. 스마트 TTL 계산 (이벤트 날짜 우선, 없으면 카테고리별 기본값)
+  const smartTTL = calculateSmartTTL(result.classification, result.eventDate);
+  
+  // 7. 주 캐시 저장
   try {
     const expiresAt = new Date();
-    expiresAt.setSeconds(expiresAt.getSeconds() + result.ttl_seconds);
+    expiresAt.setSeconds(expiresAt.getSeconds() + smartTTL);
     
     await db
       .insert(searchCacheTable)
@@ -587,7 +591,8 @@ export async function searchWithSmartCache(
         query: cacheKey,
         resultContext: JSON.stringify({ answer: result.answer, sources: primaryResults }),
         classificationType: result.classification,
-        ttlSeconds: result.ttl_seconds,
+        eventDate: result.eventDate || null,
+        ttlSeconds: smartTTL,
         expiresAt,
       })
       .onConflictDoUpdate({
@@ -595,12 +600,14 @@ export async function searchWithSmartCache(
         set: {
           resultContext: JSON.stringify({ answer: result.answer, sources: primaryResults }),
           classificationType: result.classification,
-          ttlSeconds: result.ttl_seconds,
+          eventDate: result.eventDate || null,
+          ttlSeconds: smartTTL,
           expiresAt,
         },
       });
     
-    console.log(`[💾 주 캐시 저장] ${result.classification}, TTL: ${result.ttl_seconds}초`);
+    const eventInfo = result.eventDate ? ` (이벤트: ${result.eventDate})` : '';
+    console.log(`[💾 주 캐시 저장] ${result.classification}, TTL: ${smartTTL}초${eventInfo}`);
   } catch (dbError) {
     console.error('[❌ 캐시 저장 실패]', dbError);
   }

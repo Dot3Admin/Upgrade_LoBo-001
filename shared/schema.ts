@@ -1975,6 +1975,7 @@ export const searchCache = pgTable("search_cache", {
   resultContext: text("result_context").notNull(), // 검색 결과 컨텍스트
   classificationType: text("classification_type"), // 정보 휘발성 분류 (LEVEL_0 ~ LEVEL_4)
   ttlSeconds: integer("ttl_seconds"), // LLM이 결정한 TTL (초 단위)
+  eventDate: text("event_date"), // 이벤트 날짜 (YYYY-MM-DD 형식, 이벤트 기반 TTL용)
   expiresAt: timestamp("expires_at", { withTimezone: true }), // 캐시 만료 시간
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(), // 생성 시간
 });

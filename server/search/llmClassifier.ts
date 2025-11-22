@@ -9,6 +9,7 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 export interface ClassificationResult {
   classification: ClassificationLevel;
   answer: string;
+  eventDate?: string | null; // 이벤트 날짜 (YYYY-MM-DD 형식)
   ttl_seconds: number;
 }
 
@@ -61,6 +62,48 @@ export function calculateDefaultTTL(classification: ClassificationLevel): number
     default:
       return 24 * 60 * 60; // 기본값: 24시간
   }
+}
+
+/**
+ * 스마트 TTL 계산: 이벤트 날짜 우선, 없으면 카테고리별 기본값
+ * @param classification 분류 레벨
+ * @param eventDate 이벤트 날짜 (YYYY-MM-DD 형식, 선택적)
+ * @returns TTL (초 단위)
+ */
+export function calculateSmartTTL(
+  classification: ClassificationLevel,
+  eventDate?: string | null
+): number {
+  // 1. 이벤트 날짜가 있으면 우선 사용
+  if (eventDate) {
+    try {
+      const eventDateTime = new Date(eventDate);
+      // 이벤트 날짜 다음 날 0시까지 + 24시간 (이벤트 종료 후 하루 더 유효)
+      eventDateTime.setDate(eventDateTime.getDate() + 2); // +1일 (다음날) + 1일 (버퍼)
+      eventDateTime.setHours(0, 0, 0, 0);
+      
+      const now = new Date();
+      const ttlSeconds = Math.floor((eventDateTime.getTime() - now.getTime()) / 1000);
+      
+      // 최소 6시간, 최대 10년
+      const minTTL = 6 * 60 * 60; // 6시간
+      const maxTTL = 10 * 365 * 24 * 60 * 60; // 10년
+      
+      if (ttlSeconds > minTTL) {
+        console.log(`[⏰ 스마트 TTL] 이벤트 날짜 기반: ${eventDate} → ${ttlSeconds}초 (${Math.floor(ttlSeconds / 86400)}일)`);
+        return Math.min(ttlSeconds, maxTTL);
+      }
+      
+      console.log(`[⚠️ 스마트 TTL] 이벤트 날짜가 너무 가까움 (${ttlSeconds}초), 카테고리 기본값 사용`);
+    } catch (error) {
+      console.error(`[❌ 스마트 TTL] 이벤트 날짜 파싱 실패: ${eventDate}`, error);
+    }
+  }
+  
+  // 2. 이벤트 날짜 없으면 카테고리별 기본값
+  const defaultTTL = calculateDefaultTTL(classification);
+  console.log(`[📅 스마트 TTL] 카테고리 기반: ${classification} → ${defaultTTL}초 (${Math.floor(defaultTTL / 86400)}일)`);
+  return defaultTTL;
 }
 
 /**
@@ -167,24 +210,31 @@ ${persona.agentDescription}
 - LEVEL_4_DYNAMIC: '진행 중'이거나 '미래'의 일 (태풍 경로, 진행 중 재판, 행사 일정)
   예: "진행 중인 재판 상황", "다음 FOMC 회의 일정", "태풍 이동 경로"
 
+**작업 3: 이벤트 날짜 추출 (스마트 TTL)**
+검색 결과에서 특정 날짜/시점이 언급되면 추출합니다:
+- "2025년 8월 12일 선고" → "2025-08-12"
+- "12월 31일까지 전시" → "2024-12-31" (연도 명시 안 되면 현재 연도 사용)
+- "다음 공판은 3월 5일" → "2025-03-05"
+- 날짜 정보 없으면 → null
+
 **출력 형식:**
 반드시 다음 JSON 형식 스키마를 준수하여 응답하십시오.
 
 {
   "classification": "분류 레벨 (예: LEVEL_3_TOPICAL)",
   "answer": "사용자에게 보여줄 최종 답변 (2-3문장)",
+  "eventDate": "이벤트 날짜 (YYYY-MM-DD 형식, 없으면 null)",
   "ttl_seconds": TTL 초 단위 숫자 (예: 86400)
 }
 
 **TTL 계산 규칙:**
-- LEVEL_0_IMMUTABLE: 315360000 (10년)
-- LEVEL_1_STATIC: 15552000 (6개월)
-- LEVEL_2_EVENT_DRIVEN: 2592000 (1개월)
-- LEVEL_3_TOPICAL: 86400 (24시간)
-- LEVEL_4_DYNAMIC: 21600 (6시간)
-
-LEVEL_4의 경우, 검색 결과에서 "다음 공판은 12월 5일" 같은 날짜/시간 정보를 찾아서 해당 시점까지의 TTL을 계산할 수 있습니다. 
-정보가 없으면 기본값 21600초(6시간)를 사용하십시오.`
+1. **eventDate가 있으면**: 해당 날짜까지 남은 시간 + 24시간 (이벤트 종료 후 하루 더 유효)
+2. **eventDate가 없으면 카테고리별 기본값**:
+   - LEVEL_0_IMMUTABLE: 315360000 (10년)
+   - LEVEL_1_STATIC: 15552000 (6개월)
+   - LEVEL_2_EVENT_DRIVEN: 2592000 (1개월)
+   - LEVEL_3_TOPICAL: 86400 (24시간)
+   - LEVEL_4_DYNAMIC: 21600 (6시간)`
       : `당신은 두 가지 작업을 동시에 수행하는 'AI 어시스턴트'입니다.
 
 **작업 1: 답변 생성**
@@ -209,24 +259,31 @@ LEVEL_4의 경우, 검색 결과에서 "다음 공판은 12월 5일" 같은 날�
 - LEVEL_4_DYNAMIC: '진행 중'이거나 '미래'의 일 (태풍 경로, 진행 중 재판, 행사 일정)
   예: "진행 중인 재판 상황", "다음 FOMC 회의 일정", "태풍 이동 경로"
 
+**작업 3: 이벤트 날짜 추출 (스마트 TTL)**
+검색 결과에서 특정 날짜/시점이 언급되면 추출합니다:
+- "2025년 8월 12일 선고" → "2025-08-12"
+- "12월 31일까지 전시" → "2024-12-31" (연도 명시 안 되면 현재 연도 사용)
+- "다음 공판은 3월 5일" → "2025-03-05"
+- 날짜 정보 없으면 → null
+
 **출력 형식:**
 반드시 다음 JSON 형식 스키마를 준수하여 응답하십시오.
 
 {
   "classification": "분류 레벨 (예: LEVEL_3_TOPICAL)",
   "answer": "사용자에게 보여줄 최종 답변 (2-3문장)",
+  "eventDate": "이벤트 날짜 (YYYY-MM-DD 형식, 없으면 null)",
   "ttl_seconds": TTL 초 단위 숫자 (예: 86400)
 }
 
 **TTL 계산 규칙:**
-- LEVEL_0_IMMUTABLE: 315360000 (10년)
-- LEVEL_1_STATIC: 15552000 (6개월)
-- LEVEL_2_EVENT_DRIVEN: 2592000 (1개월)
-- LEVEL_3_TOPICAL: 86400 (24시간)
-- LEVEL_4_DYNAMIC: 21600 (6시간)
-
-LEVEL_4의 경우, 검색 결과에서 "다음 공판은 12월 5일" 같은 날짜/시간 정보를 찾아서 해당 시점까지의 TTL을 계산할 수 있습니다. 
-정보가 없으면 기본값 21600초(6시간)를 사용하십시오.`;
+1. **eventDate가 있으면**: 해당 날짜까지 남은 시간 + 24시간 (이벤트 종료 후 하루 더 유효)
+2. **eventDate가 없으면 카테고리별 기본값**:
+   - LEVEL_0_IMMUTABLE: 315360000 (10년)
+   - LEVEL_1_STATIC: 15552000 (6개월)
+   - LEVEL_2_EVENT_DRIVEN: 2592000 (1개월)
+   - LEVEL_3_TOPICAL: 86400 (24시간)
+   - LEVEL_4_DYNAMIC: 21600 (6시간)`;
 
     const userPrompt = `[질문]
 ${query}
