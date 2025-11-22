@@ -878,12 +878,14 @@ JSON 응답:`;
  * @param agentId 에이전트 ID
  * @param topic 검색 주제
  * @param normalizedQuestion 정규화된 질문
+ * @param existingSources 기존 메시지의 sources (재사용)
  * @returns 검색 결과 및 관점 인물 리스트
  */
 export async function searchWithPerspectives(
   agentId: number,
   topic: string,
-  normalizedQuestion: string
+  normalizedQuestion: string,
+  existingSources?: any[]
 ): Promise<PerspectiveSearchResult> {
   const cacheKey = generateCacheKey(topic);
   const now = new Date();
@@ -933,13 +935,25 @@ export async function searchWithPerspectives(
     console.error('[❌ 관점 캐시 조회 실패]', dbError);
   }
   
-  // 2. 복합 쿼리 생성 (찬성/반대 키워드 포함)
-  console.log(`[🎯 1단계] 복합 쿼리 생성 중...`);
-  const compositeQuery = await generateCompositeQuery(topic);
+  // 2-3. 검색 결과 확보 (재사용 또는 새 검색)
+  let searchResults: any[] = [];
   
-  // 3. 50개 검색 수행
-  console.log(`[🔍 2단계] 50개 검색 수행 중...`);
-  const searchResults = await executeGoogleSearch(compositeQuery, 50, false);
+  if (existingSources && existingSources.length > 0) {
+    // ♻️ Option B: 기존 sources 재사용 (중복 검색 방지)
+    console.log(`[♻️ REUSE] Using ${existingSources.length} existing sources (skip search)`);
+    searchResults = existingSources.map((source: any) => ({
+      url: source.url || source.link || '',
+      title: source.title || '',
+      snippet: source.snippet || source.text || ''
+    }));
+  } else {
+    // 🔍 새 검색 수행
+    console.log(`[🎯 1단계] 복합 쿼리 생성 중...`);
+    const compositeQuery = await generateCompositeQuery(topic);
+    
+    console.log(`[🔍 2단계] 50개 검색 수행 중...`);
+    searchResults = await executeGoogleSearch(compositeQuery, 50, false);
+  }
   
   if (searchResults.length === 0) {
     console.log(`[⚠️ 검색 결과 없음] 빈 결과 반환`);

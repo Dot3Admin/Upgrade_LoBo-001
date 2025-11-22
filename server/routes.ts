@@ -1905,7 +1905,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get perspectives for a topic (perspective-based search) - PUBLIC (guest access allowed)
   app.post('/api/search/perspectives', async (req: any, res) => {
     try {
-      const { topic, question, agentId } = req.body;
+      const { topic, question, agentId, messageId } = req.body;
 
       // ✅ Strict validation: topic required
       if (!topic || typeof topic !== 'string' || topic.trim().length === 0) {
@@ -1935,12 +1935,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      console.log(`[🎭 PERSPECTIVES API] Agent ${agentIdNum || 'none'}, Topic: ${topic.substring(0, 50)}..., Question: ${question.substring(0, 50)}...`);
+      console.log(`[🎭 PERSPECTIVES API] Agent ${agentIdNum || 'none'}, MessageID: ${messageId || 'none'}, Topic: ${topic.substring(0, 50)}..., Question: ${question.substring(0, 50)}...`);
+
+      // 💡 Option B: 기존 메시지의 sources 재사용
+      let existingSources = null;
+      if (messageId) {
+        const messageIdNum = parseInt(String(messageId), 10);
+        if (!isNaN(messageIdNum) && messageIdNum > 0) {
+          try {
+            const message = await storage.getGroupChatMessage(messageIdNum);
+            if (message?.sources && Array.isArray(message.sources) && message.sources.length > 0) {
+              existingSources = message.sources;
+              console.log(`[♻️ REUSE SOURCES] Found ${existingSources.length} sources from message ${messageIdNum}`);
+            }
+          } catch (err) {
+            console.warn(`[⚠️ PERSPECTIVES] Failed to fetch message ${messageIdNum}:`, err);
+          }
+        }
+      }
 
       const { searchWithPerspectives } = await import('./search/searchClient');
-      const result = await searchWithPerspectives(agentIdNum, topic, question);
+      const result = await searchWithPerspectives(agentIdNum, topic, question, existingSources || undefined);
 
-      console.log(`[✅ PERSPECTIVES API] Found ${result.perspectives.length} perspectives, ${result.searchResults.length} articles`);
+      console.log(`[✅ PERSPECTIVES API] Found ${result.perspectives.length} perspectives, ${result.searchResults.length} articles (reused: ${existingSources ? 'yes' : 'no'})`);
 
       res.json({
         success: true,
@@ -1948,7 +1965,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         searchResults: result.searchResults,
         perspectives: result.perspectives,
         ttlSeconds: result.ttlSeconds,
-        classificationType: result.classificationType
+        classificationType: result.classificationType,
+        sourcesReused: !!existingSources
       });
     } catch (error: any) {
       console.error("[❌ PERSPECTIVES API] Error:", error);
