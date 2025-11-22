@@ -759,6 +759,12 @@ export async function generateCompositeQuery(topic: string): Promise<string> {
     const response = result.response;
     const compositeQuery = response.text().trim();
     
+    // ✅ 빈 응답 방어: fallback 사용
+    if (!compositeQuery || compositeQuery.length === 0) {
+      console.log(`[⚠️ 복합 쿼리 생성] 빈 응답 - 기본 쿼리 사용`);
+      return `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`;
+    }
+    
     console.log(`[🎯 복합 쿼리 생성] "${topic}" → "${compositeQuery}"`);
     return compositeQuery;
     

@@ -4713,10 +4713,11 @@ export async function setupDocumentFix(app: Express) {
                 analysisResult: null,
                 debateMode: null,
                 metaPromptSnapshot: null,
-                matrixSnapshot: null
+                matrixSnapshot: null,
+                sources: agentResponse.sources || null  // ✅ sources 저장!
               });
               
-              console.log(`[🤖 임베드 챗봇] ${agentResponse.agentName} 응답 저장 완료`);
+              console.log(`[🤖 임베드 챗봇] ${agentResponse.agentName} 응답 저장 완료 (sources: ${agentResponse.sources ? 'yes' : 'no'})`);
               
               // 🔔 SSE 브로드캐스트: 클라이언트에게 실시간으로 전달
               if (savedMessage) {
