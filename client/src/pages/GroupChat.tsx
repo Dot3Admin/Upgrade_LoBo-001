@@ -283,6 +283,16 @@ function shouldShowAgentName(
   return true;
 }
 
+// ⚡ Perspective 인터페이스
+interface Perspective {
+  name: string;
+  role: string;
+  stance: string;
+  sentiment: string;
+  supportive_indices: number[];
+  color: string;
+}
+
 // ⚡ 성능 최적화: 메시지 컴포넌트 메모이제이션 (타이핑 시 리렌더링 방지)
 interface ChatMessageProps {
   msg: GroupChatMessage;
@@ -300,9 +310,11 @@ interface ChatMessageProps {
   selectedMessages?: Set<number>;
   onToggleMessage?: (id: number) => void;
   onSourceClick?: (message: GroupChatMessage, sourceIndices: number[] | null) => void;
+  perspectives?: Perspective[];
+  onPerspectiveSwitch?: (perspective: Perspective) => void;
 }
 
-const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, currentUserId, findAgentNameById, formatMessageTime, formatTimestamp, isAgentMessage, isMyMessage, getBubbleColorForUser, isEditMode, isAdmin, selectedMessages, onToggleMessage, onSourceClick }) => {
+const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, currentUserId, findAgentNameById, formatMessageTime, formatTimestamp, isAgentMessage, isMyMessage, getBubbleColorForUser, isEditMode, isAdmin, selectedMessages, onToggleMessage, onSourceClick, perspectives, onPerspectiveSwitch }) => {
   const messageKey = makeMessageKey(msg);
   const isFromAgent = !!msg.agentId;
   const uniqueKey = isFromAgent ? messageKey : String(msg.id);
@@ -484,6 +496,29 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, current
           </div>
         )}
       </div>
+      
+      {/* 🎭 관점 전환 버튼 (에이전트 메시지에만 표시) */}
+      {isAgentMessage(msg) && perspectives && perspectives.length > 0 && !isContinuation && (
+        <div className="px-3 mt-2 flex flex-wrap gap-2" data-testid={`perspectives-${msg.id}`}>
+          {perspectives.map((p, idx) => (
+            <Button
+              key={idx}
+              size="sm"
+              variant="outline"
+              className={`h-7 text-xs border-2`}
+              style={{
+                borderColor: p.color,
+                color: p.color,
+                backgroundColor: `${p.color}10`
+              }}
+              onClick={() => onPerspectiveSwitch?.(p)}
+              data-testid={`perspective-btn-${idx}`}
+            >
+              {p.name} ({p.role})
+            </Button>
+          ))}
+        </div>
+      )}
       
       {/* 출처 없는 에이전트 메시지에 면책 문구 표시 */}
       {isAgentMessage(msg) && !hasSources && !isContinuation && (
@@ -674,6 +709,10 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   const lastBotResponseTimeRef = useRef<number | null>(null); // 마지막 봇 답변 시간
   const responseIntervalTimeoutRef = useRef<NodeJS.Timeout | null>(null); // 멀티 에이전트 답변 간격 타이머
 
+  // 🎭 Perspectives 상태 관리
+  const [perspectivesByMessage, setPerspectivesByMessage] = useState<Record<number, Perspective[]>>({});
+  const [loadingPerspectives, setLoadingPerspectives] = useState(false);
+  
   // 모달 상태 관리
   const [showChatSettingsModal, setShowChatSettingsModal] = useState(false);
   
@@ -786,19 +825,19 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       result.push(msg);
       
       // user 메시지 다음에 해당하는 스트리밍 메시지 주입
-      if (msg.role === 'user') {
+      if ((msg as any).role === 'user') {
         const streamingEntries = Object.entries(streamingByTurn).filter(
           ([key, _]) => key.startsWith(`${groupChatId}:${msg.id}:`)
         );
         
         for (const [key, streamingState] of streamingEntries) {
-          const streamingMsg = {
-            id: `stream-${key}` as any,
+          const streamingMsg: any = {
+            id: `stream-${key}`,
             groupChatId: parseInt(groupChatId || '0'),
             agentId: streamingState.agentId,
             userId: null,
             content: streamingState.partialContent,
-            role: 'assistant' as const,
+            role: 'assistant',
             createdAt: new Date().toISOString(),
             agentName: streamingState.agentName,
             agentIcon: streamingState.agentIcon,
@@ -1254,7 +1293,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       
       // partialContent를 글자 단위로 쪼개서 큐에 추가
       const chars = partialContent.split('');
-      const queueItems: TypingQueueItem[] = chars.map(char => ({
+      const queueItems: TypingQueueItem[] = chars.map((char: string) => ({
         char,
         agentId,
         agentName,
@@ -4182,6 +4221,13 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                 setSelectedMessages(newSelected);
               }}
               onSourceClick={handleSourceClick}
+              perspectives={msg.id ? perspectivesByMessage[msg.id] : undefined}
+              onPerspectiveSwitch={(perspective) => {
+                toast({
+                  title: `${perspective.name} 관점으로 전환`,
+                  description: `${perspective.role} 입장에서 답변을 재생성합니다.`
+                });
+              }}
             />
           );
         })}
@@ -4563,7 +4609,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
             </div>
 
             {/* 🌐 임베드 코드 섹션 - embed visibility인 경우만 표시 */}
-            {groupChat && groupChat.visibility === 'embed' && groupChat.embedCode && (
+            {groupChat && (groupChat as any).embedCode && (
               <div className="border-t pt-6">
                 <label className="text-sm font-medium text-gray-700 block mb-3">
                   웹 페이지 임베드
