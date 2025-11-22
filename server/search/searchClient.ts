@@ -890,64 +890,64 @@ export async function searchWithPerspectives(
   const cacheKey = generateCacheKey(topic);
   const now = new Date();
   
-  try {
-    // 1. DB 캐시 조회 (만료되지 않은 캐시 확인)
-    const cachedResults = await db
-      .select()
-      .from(searchCacheTable)
-      .where(
-        and(
-          eq(searchCacheTable.query, cacheKey),
-          gt(searchCacheTable.expiresAt, now)
-        )
-      )
-      .limit(1);
-    
-    if (cachedResults.length > 0 && cachedResults[0].perspectives) {
-      console.log(`[💾 관점 캐시 HIT] Agent ${agentId}: ${cacheKey.substring(0, 50)}...`);
-      
-      try {
-        const searchResults = cachedResults[0].searchResults 
-          ? (typeof cachedResults[0].searchResults === 'string' 
-              ? JSON.parse(cachedResults[0].searchResults) 
-              : cachedResults[0].searchResults)
-          : JSON.parse(cachedResults[0].resultContext);
-        
-        const perspectives = typeof cachedResults[0].perspectives === 'string'
-          ? JSON.parse(cachedResults[0].perspectives)
-          : cachedResults[0].perspectives;
-        
-        return {
-          query: cacheKey,
-          searchResults,
-          perspectives,
-          ttlSeconds: cachedResults[0].ttlSeconds || 0,
-          classificationType: cachedResults[0].classificationType || 'LEVEL_1_LONG_TERM'
-        };
-      } catch (parseError) {
-        console.error('[❌ 관점 캐시 파싱 실패] 재검색 수행', parseError);
-      }
-    }
-    
-    console.log(`[🔍 관점 캐시 MISS] Agent ${agentId}: ${topic}`);
-    
-  } catch (dbError) {
-    console.error('[❌ 관점 캐시 조회 실패]', dbError);
-  }
-  
-  // 2-3. 검색 결과 확보 (재사용 또는 새 검색)
+  // 💡 우선순위 1: existingSources 재사용 (새 검색 없음)
   let searchResults: any[] = [];
   
   if (existingSources && existingSources.length > 0) {
-    // ♻️ Option B: 기존 sources 재사용 (중복 검색 방지)
-    console.log(`[♻️ REUSE] Using ${existingSources.length} existing sources (skip search)`);
+    // ♻️ Option B: 기존 sources 재사용 (캐시 체크 스킵, 중복 검색 방지)
+    console.log(`[♻️ REUSE] Using ${existingSources.length} existing sources (skip cache & search)`);
     searchResults = existingSources.map((source: any) => ({
       url: source.url || source.link || '',
       title: source.title || '',
       snippet: source.snippet || source.text || ''
     }));
   } else {
-    // 🔍 새 검색 수행
+    // 💡 우선순위 2: DB 캐시 조회
+    try {
+      const cachedResults = await db
+        .select()
+        .from(searchCacheTable)
+        .where(
+          and(
+            eq(searchCacheTable.query, cacheKey),
+            gt(searchCacheTable.expiresAt, now)
+          )
+        )
+        .limit(1);
+      
+      if (cachedResults.length > 0 && cachedResults[0].perspectives) {
+        console.log(`[💾 관점 캐시 HIT] Agent ${agentId}: ${cacheKey.substring(0, 50)}...`);
+        
+        try {
+          const searchResults = cachedResults[0].searchResults 
+            ? (typeof cachedResults[0].searchResults === 'string' 
+                ? JSON.parse(cachedResults[0].searchResults) 
+                : cachedResults[0].searchResults)
+            : JSON.parse(cachedResults[0].resultContext);
+          
+          const perspectives = typeof cachedResults[0].perspectives === 'string'
+            ? JSON.parse(cachedResults[0].perspectives)
+            : cachedResults[0].perspectives;
+          
+          return {
+            query: cacheKey,
+            searchResults,
+            perspectives,
+            ttlSeconds: cachedResults[0].ttlSeconds || 0,
+            classificationType: cachedResults[0].classificationType || 'LEVEL_1_LONG_TERM'
+          };
+        } catch (parseError) {
+          console.error('[❌ 관점 캐시 파싱 실패] 재검색 수행', parseError);
+        }
+      }
+      
+      console.log(`[🔍 관점 캐시 MISS] Agent ${agentId}: ${topic}`);
+      
+    } catch (dbError) {
+      console.error('[❌ 관점 캐시 조회 실패]', dbError);
+    }
+    
+    // 💡 우선순위 3: 새 검색 수행
     console.log(`[🎯 1단계] 복합 쿼리 생성 중...`);
     const compositeQuery = await generateCompositeQuery(topic);
     
