@@ -32,6 +32,9 @@ interface PersonaMetadata {
 }
 
 interface PerspectiveData {
+  success?: boolean;
+  errorCode?: string;
+  message?: string;
   perspectives: PersonaMetadata[];
   query: string;
   sourcesReused?: boolean;
@@ -179,6 +182,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       if (!response.ok) throw new Error('Failed to fetch perspectives');
       
       const data: PerspectiveData = await response.json();
+      
+      // ✅ 에러 처리: success: false 응답
+      if (!data.success) {
+        console.error(`[❌ PERSPECTIVES] ${data.errorCode || 'UNKNOWN'}:`, data.message);
+        toast({
+          variant: "destructive",
+          title: "관점 분석 실패",
+          description: data.message || "관점을 찾을 수 없습니다.",
+        });
+        // ✅ 빈 배열 저장하지 않음 (재시도 가능하도록)
+        return;
+      }
+      
+      // ✅ 빈 배열 체크
+      if (!data.perspectives || data.perspectives.length === 0) {
+        console.warn(`[⚠️ PERSPECTIVES] No perspectives for message ${messageId}`);
+        toast({
+          title: "관점 없음",
+          description: "이 주제에서 다양한 관점을 찾을 수 없었습니다.",
+        });
+        return;
+      }
+      
       console.log(`[🎭 PERSPECTIVES] Fetched ${data.perspectives.length} perspectives for message ${messageId} (reused: ${data.sourcesReused || false})`, data);
       
       setPerspectivesByMessage(prev => {
@@ -200,6 +226,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       });
     } catch (error) {
       console.error('[🎭 ERROR] Failed to fetch perspectives:', error);
+      toast({
+        variant: "destructive",
+        title: "네트워크 오류",
+        description: "관점을 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
+      });
     } finally {
       setLoadingPerspectives(false);
     }
@@ -225,11 +256,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       const lastMsg = messages[messages.length - 1];
       const prevMsg = messages[messages.length - 2];
       
+      // ✅ 빈 배열 체크 수정
+      const currentPerspectives = lastMsg.id ? perspectivesByMessage[lastMsg.id] : undefined;
+      const hasPerspectives = currentPerspectives && currentPerspectives.length > 0;
+      
       console.log('[🎭 CHECK]', {
         lastMsgId: lastMsg.id,
         lastMsgAgentId: lastMsg.agentId,
         prevMsgAgentId: prevMsg.agentId,
-        hasPerspectives: !!perspectivesByMessage[lastMsg.id!],
+        hasPerspectives,
+        perspectivesCount: currentPerspectives?.length || 0,
         isLoading: loadingPerspectives
       });
       
@@ -238,7 +274,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
         lastMsg.agentId && 
         !prevMsg.agentId && // 이전 메시지가 사용자 메시지 (agentId 없음)
         lastMsg.id &&
-        !perspectivesByMessage[lastMsg.id] &&
+        !hasPerspectives && // ✅ 빈 배열 체크 수정
         !loadingPerspectives
       ) {
         // 질문 내용에서 topic 추출 (간단하게 처음 50자 사용)

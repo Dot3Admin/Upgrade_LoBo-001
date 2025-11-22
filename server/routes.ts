@@ -1957,6 +1957,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { searchWithPerspectives } = await import('./search/searchClient');
       const result = await searchWithPerspectives(agentIdNum, topic, question, existingSources || undefined);
 
+      // ✅ 검증: perspectives가 비어있으면 실패로 처리
+      if (!result.perspectives || result.perspectives.length === 0) {
+        console.error("[❌ PERSPECTIVES API] No perspectives extracted");
+        return res.status(200).json({ 
+          success: false, 
+          errorCode: 'NO_PERSPECTIVES_FOUND',
+          message: "관점을 찾을 수 없습니다. 다른 주제로 시도해주세요.",
+          query: result.query,
+          searchResults: result.searchResults,
+          perspectives: []
+        });
+      }
+
       console.log(`[✅ PERSPECTIVES API] Found ${result.perspectives.length} perspectives, ${result.searchResults.length} articles (reused: ${existingSources ? 'yes' : 'no'})`);
 
       res.json({
@@ -1970,9 +1983,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error: any) {
       console.error("[❌ PERSPECTIVES API] Error:", error);
-      res.status(500).json({ 
-        success: false, 
-        message: error?.message || "Failed to fetch perspectives",
+      res.status(200).json({ // ✅ 200으로 유지 (클라이언트가 success:false로 구분)
+        success: false,
+        errorCode: 'EXTRACTION_FAILED',
+        message: "AI가 관점을 분석하는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
         perspectives: [],
         searchResults: []
       });

@@ -819,7 +819,7 @@ export async function extractPerspectives(
       model: 'gemini-2.5-flash',
       generationConfig: {
         temperature: 0.5,
-        maxOutputTokens: 2000,
+        maxOutputTokens: 4000, // ✅ 증가: 3-5명 + 기사 분류 위해
         responseMimeType: 'application/json'
       }
     });
@@ -865,10 +865,34 @@ JSON 응답:`;
 
     const result = await model.generateContent(prompt);
     const response = result.response;
-    const text = response.text().trim();
+    let text = response.text().trim();
     
-    const parsed = JSON.parse(text);
-    const perspectives: Perspective[] = parsed.perspectives || [];
+    // ✅ 방어: Markdown 코드 블록 제거 (```json ... ```)
+    if (text.startsWith('```')) {
+      text = text.replace(/^```(?:json)?\s*\n/, '').replace(/\n```\s*$/, '');
+    }
+    
+    // ✅ 방어: JSON 파싱 + 스키마 검증
+    let parsed: any;
+    try {
+      parsed = JSON.parse(text);
+    } catch (parseError) {
+      console.error('[❌ JSON 파싱 실패] Raw response:', text.substring(0, 500));
+      throw new Error(`Invalid JSON from LLM: ${parseError.message}`);
+    }
+    
+    if (!parsed.perspectives || !Array.isArray(parsed.perspectives)) {
+      console.error('[❌ 스키마 오류] perspectives 배열 없음:', parsed);
+      throw new Error('LLM response missing "perspectives" array');
+    }
+    
+    const perspectives: Perspective[] = parsed.perspectives;
+    
+    // ✅ 최소 요구 인원 체크
+    if (perspectives.length < 3) {
+      console.warn(`[⚠️ 부족] ${perspectives.length}명만 추출됨 (최소 3명 필요)`);
+      throw new Error(`Too few perspectives: ${perspectives.length} (minimum 3 required)`);
+    }
     
     console.log(`[🎭 역할 캐스팅 완료] ${perspectives.length}명 추출:`, perspectives.map(p => p.name).join(', '));
     
@@ -876,7 +900,7 @@ JSON 응답:`;
     
   } catch (error) {
     console.error('[❌ 역할 캐스팅 실패]', error);
-    return [];
+    throw error; // ✅ 에러 전파 (빈 배열 반환 금지)
   }
 }
 
