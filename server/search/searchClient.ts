@@ -389,6 +389,7 @@ export async function executeGoogleSearch(
  * @param normalizedQuestion 정규화된 질문 (사용 안 함, 호환성 유지)
  * @param maxResults 최대 결과 개수 (기본값: 50)
  * @param skipKeywordExtraction 키워드 추출 건너뛰기 (논란 검색용, 기본값: false)
+ * @param customTTL 커스텀 TTL (초 단위, 선택적, 논란 검색용)
  * @returns 검색 결과 청크 배열
  */
 export async function searchWithCache(
@@ -396,7 +397,8 @@ export async function searchWithCache(
   query: string,
   normalizedQuestion: string,
   maxResults: number = 50,
-  skipKeywordExtraction: boolean = false
+  skipKeywordExtraction: boolean = false,
+  customTTL?: number
 ): Promise<SearchChunk[]> {
   // 논란 검색 시에는 원본 쿼리를 그대로 캐시 키로 사용 (neutral vs favorable 구분 필요)
   const cacheKey = skipKeywordExtraction 
@@ -442,25 +444,33 @@ export async function searchWithCache(
   // 3. 검색 결과를 DB에 저장 (빈 결과는 캐시하지 않음)
   if (results.length > 0) {
     try {
+      // 스마트 TTL: 커스텀 TTL 우선, 없으면 논란 검색은 6시간, 일반 검색은 30일
+      const ttlSeconds = customTTL || (skipKeywordExtraction ? 6 * 60 * 60 : CACHE_TTL_SECONDS);
+      const classificationType = skipKeywordExtraction ? "LEVEL_4_DYNAMIC" : "LEVEL_1_STATIC";
+      
       const expiresAt = new Date();
-      expiresAt.setSeconds(expiresAt.getSeconds() + CACHE_TTL_SECONDS);
+      expiresAt.setSeconds(expiresAt.getSeconds() + ttlSeconds);
       
       await db
         .insert(searchCacheTable)
         .values({
           query: cacheKey,
           resultContext: JSON.stringify(results),
+          classificationType,
+          ttlSeconds,
           expiresAt
         })
         .onConflictDoUpdate({
           target: searchCacheTable.query,
           set: {
             resultContext: JSON.stringify(results),
+            classificationType,
+            ttlSeconds,
             expiresAt
           }
         });
       
-      console.log(`[💾 DB 캐시 저장] ${results.length}개 결과 저장 (TTL: 30일)`);
+      console.log(`[💾 DB 캐시 저장] ${results.length}개 결과 저장 (분류: ${classificationType}, TTL: ${ttlSeconds}초 = ${Math.floor(ttlSeconds / 3600)}시간)`);
     } catch (dbError) {
       console.error('[❌ DB 캐시 저장 실패]', dbError);
     }
