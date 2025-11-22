@@ -190,12 +190,31 @@ export default function EmbedChat() {
   
   // 🎭 자동 perspectives 로드 (데모용 - 첫 번째 에이전트 답변에 대해)
   useEffect(() => {
-    if (!embedCode || messages.length === 0) return;
+    console.log('[🎭 PERSPECTIVES DEBUG]', {
+      embedCode,
+      messagesLength: messages.length,
+      messages: messages.map(m => ({ id: m.id, agentId: m.agentId, content: m.content?.substring(0, 30) })),
+      perspectivesByMessage,
+      loadingPerspectives
+    });
+    
+    if (!embedCode || messages.length === 0) {
+      console.log('[🎭 SKIP] No embedCode or messages');
+      return;
+    }
     
     // 마지막 2개 메시지 확인 (사용자 질문 + 에이전트 답변)
     if (messages.length >= 2) {
       const lastMsg = messages[messages.length - 1];
       const prevMsg = messages[messages.length - 2];
+      
+      console.log('[🎭 CHECK]', {
+        lastMsgId: lastMsg.id,
+        lastMsgAgentId: lastMsg.agentId,
+        prevMsgAgentId: prevMsg.agentId,
+        hasPerspectives: !!perspectivesByMessage[lastMsg.id!],
+        isLoading: loadingPerspectives
+      });
       
       // 에이전트 메시지이고, 이전 메시지가 사용자 메시지이며, 아직 perspectives가 없는 경우
       if (
