@@ -1907,29 +1907,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { topic, question, agentId } = req.body;
 
-      if (!topic || typeof topic !== 'string') {
+      // ✅ Strict validation: topic required
+      if (!topic || typeof topic !== 'string' || topic.trim().length === 0) {
         return res.status(400).json({ 
           success: false, 
-          message: "Topic is required" 
+          message: "Topic is required and must be a non-empty string" 
         });
       }
 
-      // Validate agentId
-      const agentIdNum = agentId ? parseInt(agentId) : 0;
-      if (agentId && isNaN(agentIdNum)) {
+      // ✅ Strict validation: question required
+      if (!question || typeof question !== 'string' || question.trim().length === 0) {
         return res.status(400).json({ 
           success: false, 
-          message: "Invalid agentId" 
+          message: "Question is required and must be a non-empty string" 
         });
       }
 
-      // Use question if provided, otherwise fallback to topic
-      const normalizedQuestion = question && typeof question === 'string' ? question : topic;
+      // ✅ Strict validation: agentId required and must be valid integer
+      if (agentId === undefined || agentId === null) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "agentId is required" 
+        });
+      }
 
-      console.log(`[🎭 PERSPECTIVES API] Topic: ${topic.substring(0, 50)}..., Question: ${normalizedQuestion.substring(0, 50)}...`);
+      const agentIdNum = parseInt(String(agentId), 10);
+      if (isNaN(agentIdNum) || agentIdNum < 0) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "agentId must be a valid non-negative integer" 
+        });
+      }
+
+      console.log(`[🎭 PERSPECTIVES API] Agent ${agentIdNum}, Topic: ${topic.substring(0, 50)}..., Question: ${question.substring(0, 50)}...`);
 
       const { searchWithPerspectives } = await import('./search/searchClient');
-      const result = await searchWithPerspectives(agentIdNum, topic, normalizedQuestion);
+      const result = await searchWithPerspectives(agentIdNum, topic, question);
 
       console.log(`[✅ PERSPECTIVES API] Found ${result.perspectives.length} perspectives, ${result.searchResults.length} articles`);
 

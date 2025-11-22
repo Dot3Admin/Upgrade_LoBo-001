@@ -713,6 +713,58 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   const [perspectivesByMessage, setPerspectivesByMessage] = useState<Record<number, Perspective[]>>({});
   const [loadingPerspectives, setLoadingPerspectives] = useState(false);
   
+  // 🎭 Perspectives API 호출 함수
+  const fetchPerspectives = useCallback(async (topic: string, question: string, messageId: number) => {
+    if (!groupChatId || loadingPerspectives) return;
+    
+    setLoadingPerspectives(true);
+    try {
+      const response = await fetch('/api/search/perspectives', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic: topic.trim(),
+          question: question.trim(),
+          agentId: 1 // Default agent ID
+        })
+      });
+      
+      const data = await response.json();
+      
+      if (data.success && data.perspectives) {
+        setPerspectivesByMessage(prev => ({
+          ...prev,
+          [messageId]: data.perspectives
+        }));
+        console.log(`[🎭 PERSPECTIVES] Fetched ${data.perspectives.length} perspectives for message ${messageId}`);
+      }
+    } catch (error) {
+      console.error('[❌ PERSPECTIVES] Failed to fetch:', error);
+      toast({
+        title: "관점 로드 실패",
+        description: "관점 정보를 가져올 수 없습니다.",
+        variant: "destructive"
+      });
+    } finally {
+      setLoadingPerspectives(false);
+    }
+  }, [groupChatId, loadingPerspectives, toast]);
+  
+  // 🎭 Perspective 전환 핸들러
+  const handlePerspectiveSwitch = useCallback(async (perspective: Perspective, messageId: number, originalQuestion: string) => {
+    toast({
+      title: `${perspective.name} 관점으로 전환`,
+      description: `${perspective.role} 입장에서 답변을 재생성합니다.`
+    });
+    
+    // TODO: 유리한 기사만 사용하여 답변 재생성
+    console.log('[🎭 PERSPECTIVE SWITCH]', {
+      perspective,
+      messageId,
+      supportive_indices: perspective.supportive_indices
+    });
+  }, [toast]);
+  
   // 모달 상태 관리
   const [showChatSettingsModal, setShowChatSettingsModal] = useState(false);
   
@@ -884,13 +936,13 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       const userTurnId = parseInt(userTurnIdStr);
       const agentId = parseInt(agentIdStr);
       
-      const userMessageIndex = messages.findIndex(msg => msg.id === userTurnId && msg.role === 'user');
+      const userMessageIndex = messages.findIndex(msg => msg.id === userTurnId && (msg as any).role === 'user');
       
       if (userMessageIndex === -1) continue;
       
       const nextMessages = messages.slice(userMessageIndex + 1);
       const completedMessage = nextMessages.find(
-        msg => msg.role === 'assistant' && 
+        msg => (msg as any).role === 'assistant' && 
                msg.agentId === agentId && 
                msg.content && 
                msg.content.length >= streamingState.partialContent.length
@@ -910,6 +962,34 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       });
     }
   }, [messages, streamingByTurn, groupChatId]);
+  
+  // 🎭 자동 perspectives 로드 (데모용 - 첫 번째 에이전트 답변에 대해)
+  useEffect(() => {
+    if (!groupChatId || messages.length === 0) return;
+    
+    // 마지막 2개 메시지 확인 (사용자 질문 + 에이전트 답변)
+    if (messages.length >= 2) {
+      const lastMsg = messages[messages.length - 1];
+      const prevMsg = messages[messages.length - 2];
+      
+      // 에이전트 메시지이고, 이전 메시지가 사용자 메시지이며, 아직 perspectives가 없는 경우
+      if (
+        lastMsg.agentId && 
+        prevMsg.senderId && 
+        !prevMsg.agentId &&
+        lastMsg.id &&
+        !perspectivesByMessage[lastMsg.id] &&
+        !loadingPerspectives
+      ) {
+        // 질문 내용에서 topic 추출 (간단하게 처음 50자 사용)
+        const question = prevMsg.content;
+        const topic = question.substring(0, 50).replace(/\?/g, '').trim();
+        
+        console.log(`[🎭 AUTO FETCH] Fetching perspectives for message ${lastMsg.id}`);
+        fetchPerspectives(topic, question, lastMsg.id);
+      }
+    }
+  }, [messages, groupChatId, perspectivesByMessage, loadingPerspectives, fetchPerspectives]);
 
   // ✅ normalizeMessages가 모든 중복 처리 및 임시↔서버 매핑을 순수 계산으로 처리
   
@@ -4223,10 +4303,9 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
               onSourceClick={handleSourceClick}
               perspectives={msg.id ? perspectivesByMessage[msg.id] : undefined}
               onPerspectiveSwitch={(perspective) => {
-                toast({
-                  title: `${perspective.name} 관점으로 전환`,
-                  description: `${perspective.role} 입장에서 답변을 재생성합니다.`
-                });
+                if (msg.id) {
+                  handlePerspectiveSwitch(perspective, msg.id, msg.content);
+                }
               }}
             />
           );
