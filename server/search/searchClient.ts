@@ -82,7 +82,7 @@ async function extractSearchKeywords(query: string): Promise<string> {
       model: 'gemini-2.5-flash',
       generationConfig: {
         temperature: 0.3,
-        maxOutputTokens: 100
+        maxOutputTokens: 1024  // ✅ 증가: 키워드 추출을 위한 충분한 토큰
       }
     });
     
@@ -127,7 +127,7 @@ export async function generateFavorableSearchQueries(
       model: 'gemini-2.5-flash',
       generationConfig: {
         temperature: 0.3,
-        maxOutputTokens: 200
+        maxOutputTokens: 2048  // ✅ 증가: JSON 응답을 위한 충분한 토큰
       }
     });
     
@@ -760,7 +760,7 @@ export async function generateSearchMetadata(topic: string): Promise<SearchMetad
       ],
       generationConfig: {
         temperature: 0.3,
-        maxOutputTokens: 400
+        maxOutputTokens: 8192  // ✅ 증가: 복잡한 JSON 응답을 위한 충분한 토큰 (MAX_TOKENS 오류 해결)
       }
     });
     
