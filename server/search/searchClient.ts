@@ -940,9 +940,9 @@ JSON 응답:`;
     let parsed: any;
     try {
       parsed = JSON.parse(text);
-    } catch (parseError) {
+    } catch (parseError: any) {
       console.error('[❌ JSON 파싱 실패] Raw response:', text.substring(0, 500));
-      throw new Error(`Invalid JSON from LLM: ${parseError.message}`);
+      throw new Error(`Invalid JSON from LLM: ${parseError?.message || 'Unknown error'}`);
     }
     
     if (!parsed.perspectives || !Array.isArray(parsed.perspectives)) {
