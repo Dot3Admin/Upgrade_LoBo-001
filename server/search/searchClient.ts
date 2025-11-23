@@ -401,6 +401,25 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
+ * 영어 서수 접미사 반환 (1st, 2nd, 3rd, 4th, ...)
+ */
+function getOrdinalSuffix(num: number): string {
+  const lastDigit = num % 10;
+  const lastTwoDigits = num % 100;
+  
+  if (lastTwoDigits >= 11 && lastTwoDigits <= 13) {
+    return 'th';
+  }
+  
+  switch (lastDigit) {
+    case 1: return 'st';
+    case 2: return 'nd';
+    case 3: return 'rd';
+    default: return 'th';
+  }
+}
+
+/**
  * Google Search API 호출 (Gemini Grounding API 활용)
  * @param query 검색 쿼리
  * @param maxResults 최대 결과 수 (기본값: 50)
@@ -881,6 +900,48 @@ export async function generateSearchMetadata(topic: string, agentName?: string):
       return createFallbackMetadata(topic, agentName);
     }
     
+    // 🎯 정규식으로 "n번째" 패턴 감지 (비전역 패턴 사용, 모든 숫자 지원)
+    const ordinalPattern = /(첫|두|세|넷|다섯|여섯|일곱|여덟|아홉|열|열한|열하나|십일|열두|열둘|십이|열세|열셋|십삼|열네|열넷|십사|열다섯|십오|열여섯|십육|열일곱|십칠|열여덟|십팔|열아홉|십구|스물|이십|\d+)번째|첫번째|마지막|최근|이전|다음/;
+    const hasOrdinal = ordinalPattern.test(topic);
+    
+    // 🔢 일반적인 힌트 생성 (모든 순서 숫자 지원)
+    let yearHint = '';
+    if (hasOrdinal && agentName) {
+      const currentYear = 2025;
+      
+      // ✅ 순서 숫자 추출 (아라비아 숫자 또는 한글 숫자)
+      const numberMatch = topic.match(/(\d+)번째/);
+      const koreanNumberMap: {[key: string]: number} = { 
+        '첫': 1, '두': 2, '세': 3, '넷': 4, '다섯': 5, '여섯': 6, '일곱': 7, '여덟': 8, '아홉': 9, '열': 10,
+        '열한': 11, '열하나': 11, '십일': 11,
+        '열두': 12, '열둘': 12, '십이': 12,
+        '열세': 13, '열셋': 13, '십삼': 13,
+        '열네': 14, '열넷': 14, '십사': 14,
+        '열다섯': 15, '십오': 15,
+        '열여섯': 16, '십육': 16,
+        '열일곱': 17, '십칠': 17,
+        '열여덟': 18, '십팔': 18,
+        '열아홉': 19, '십구': 19,
+        '스물': 20, '이십': 20
+      };
+      const koreanMatch = topic.match(/(첫|두|세|넷|다섯|여섯|일곱|여덟|아홉|열|열한|열하나|십일|열두|열둘|십이|열세|열셋|십삼|열네|열넷|십사|열다섯|십오|열여섯|십육|열일곱|십칠|열여덟|십팔|열아홉|십구|스물|이십)번째/);
+      
+      const ordinalNumber = numberMatch 
+        ? parseInt(numberMatch[1], 10) 
+        : (koreanMatch ? koreanNumberMap[koreanMatch[1]] : null);
+      
+      // 일반적인 지시 생성
+      if (ordinalNumber && ordinalNumber >= 1) {
+        yearHint = `\n\n🎯 HINT: '${ordinalNumber}번째' refers to the ${ordinalNumber}${getOrdinalSuffix(ordinalNumber)} occurrence. Research ${agentName}'s timeline to find the specific year—do NOT assume any year unless you have concrete evidence.`;
+      } else if (topic.match(/마지막/)) {
+        yearHint = `\n\n🎯 HINT: '마지막' likely refers to the most recent or final event. For living persons, check ${currentYear - 1} or ${currentYear}. For historical figures, find their last known activity.`;
+      } else if (topic.match(/최근/)) {
+        yearHint = `\n\n🎯 HINT: '최근' likely refers to ${currentYear - 1} or ${currentYear}.`;
+      }
+      
+      console.log(`[🔍 Ordinal Detected] "${topic}" → Hint: ${yearHint.trim().substring(0, 100)}...`);
+    }
+    
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({ 
       model: 'gemini-2.5-flash',
@@ -909,7 +970,7 @@ export async function generateSearchMetadata(topic: string, agentName?: string):
     });
     
     const agentContext = agentName 
-      ? `\n\n⚠️ CRITICAL INSTRUCTIONS - UNIVERSAL DISAMBIGUATION FOR ALL AGENTS:
+      ? `\n\n⚠️ CRITICAL INSTRUCTIONS - UNIVERSAL DISAMBIGUATION FOR ALL AGENTS:${yearHint}
 
 1️⃣ SUBJECT INJECTION (주어 명시):
 - The user is asking about "${agentName}"
@@ -919,44 +980,54 @@ export async function generateSearchMetadata(topic: string, agentName?: string):
 - Example: "당신의 의견은?" → "${agentName}의 의견은?"
 
 2️⃣ CONCRETIZE ABSTRACT TERMS (추상적 표현 구체화):
-- When the user uses relative terms like "1st/1번째", "2nd/2번째", "3rd/3번째", "last/마지막", "next/다음", "recent/최근", "previous/이전", you MUST convert them into **specific years, proper nouns, or official titles** based on the agentName's known history.
+- When the user uses relative terms like "1st/1번째", "2nd/2번째", "3rd/3번째", "last/마지막", "next/다음", "recent/최근", "previous/이전", you SHOULD convert them into **specific years, proper nouns, or official titles** based on the agentName's known history.
 - Do NOT just copy "2nd election" or "last album". Infer the actual context using your knowledge about ${agentName}.
 - If uncertain about the specific year/event, use the current year (2024-2025) for "recent" queries.
+- **Include the specific YEAR (e.g., 2024, 2020, 2016) when you can determine it with confidence. Do NOT guess if uncertain.**
 
-3️⃣ FEW-SHOT EXAMPLES (다양한 도메인):
+3️⃣ GENERATE ENGLISH QUERIES (영어 쿼리 우선):
+- **Google Search works better with English queries.**
+- Translate the topic into English and include specific years, names, and keywords.
+- Example: "3번째 선거 경쟁자" → "Donald Trump **2024** election opponent Kamala Harris"
+- Example: "최근 골 기록" → "Son Heung-min **2024 2025** goal statistics Premier League"
+
+4️⃣ FEW-SHOT EXAMPLES (다양한 도메인):
 - **Politics Example:**
   Input: Agent="Donald Trump", Query="3번째 선거 경쟁자"
-  Output: "Donald Trump **2024** election opponent Kamala Harris"
+  Output: "Donald Trump **2024** election opponent Kamala Harris presidential race"
 
 - **Music Example:**
   Input: Agent="BTS", Query="첫 번째 영어 노래"
-  Output: "BTS **Dynamite** single release reviews"
+  Output: "BTS first English song **Dynamite 2020** release Billboard"
 
 - **Business Example:**
   Input: Agent="Steve Jobs", Query="마지막으로 만든 기기"
-  Output: "Steve Jobs **iPad 2** announcement or **iPhone 4S** launch"
+  Output: "Steve Jobs final product **iPad 2 2011** or **iPhone 4S** announcement"
 
 - **Sports Example:**
   Input: Agent="손흥민", Query="최근 골 기록"
-  Output: "손흥민 **2024** goal stats Premier League"
+  Output: "Son Heung-min goal statistics **2024 2025** Tottenham Premier League"
 
-4️⃣ APPLY TO ${agentName}:
-- Now generate a search query for "${agentName}" using the same disambiguation logic as the examples above.
+5️⃣ APPLY TO ${agentName}:
+- Now generate an **ENGLISH search query** for "${agentName}" using the same disambiguation logic as the examples above.
+- Include specific years, proper nouns, and keywords.
 - This ensures search results are relevant and temporally accurate.`
       : '';
     
-    const prompt = `주제: "${topic}"${agentContext}
+    const prompt = `Current Date: 2025-11-23
 
-다음 JSON 형식으로 응답하세요:
+Topic: "${topic}"${agentContext}
+
+Respond ONLY with JSON in this format:
 
 {
-  "composite_query": "검색어 (찬성 OR 반대)",
-  "search_keywords": "핵심 단어들",
+  "composite_query": "ENGLISH search query with year + keywords",
+  "search_keywords": "key terms in English",
   "complexity": "simple",
   "topic_category": "general"
 }
 
-JSON만 출력:`;
+JSON only:`;
 
     const result = await model.generateContent(prompt);
     const response = result.response;
@@ -1170,7 +1241,7 @@ ${honorific ? `- Example phrase to use: "${honorific}께서 말씀하신...", "$
 - Clearly distinguish between past actions and current status based on search result publication dates.
 - If agentName is a former official (e.g., former president), use past-tense titles: "전직 대통령님", "당시 대통령님"
 
-당신은 토론 시나리오 작가입니다. 아래 질문에 대한 첫 번째 답변을 참고하여, 이에 반박하거나 다른 시각을 제시할 인물 **최소 3명, 최대 5명**을 캐스팅한 뒤, 각 인물의 **실제 대사(dialogue)**를 작성하세요.
+당신은 토론 시나리오 작가입니다. 아래 질문에 대한 첫 번째 답변을 참고하여, 이에 반박하거나 다른 시각을 제시할 인물 **최소 3명, 최대 4명**을 캐스팅한 뒤, 각 인물의 **실제 대사(dialogue)**를 작성하세요.
 
 # 사용자 질문
 "${query}"
@@ -1248,7 +1319,7 @@ JSON 응답:`
 - DO NOT reference outdated events (like 2022 election pledges) as current situations.
 - The provided context contains the top 20 most relevant articles with publication dates.
 
-다음은 "${query}"에 대한 검색 결과입니다. 이 사건/주제와 관련된 주요 인물들을 **최소 3명, 최대 5명** 추출하고, 각 인물별로 유리한 기사의 인덱스를 분류하십시오.
+다음은 "${query}"에 대한 검색 결과입니다. 이 사건/주제와 관련된 주요 인물들을 **최소 3명, 최대 4명** 추출하고, 각 인물별로 유리한 기사의 인덱스를 분류하십시오.
 
 ⚠️ CRITICAL CONSTRAINT - NO FICTIONAL CHARACTERS:
 - **ONLY extract real figures explicitly mentioned in the search results above**
@@ -1356,9 +1427,16 @@ JSON 응답:`;
       }
     });
     
-    console.log(`[🎭 역할 캐스팅 완료] ${perspectives.length}명 추출:`, perspectives.map(p => p.name).join(', '));
+    // ✅ 최대 4명으로 제한 (성능 최적화)
+    const limitedPerspectives = perspectives.slice(0, 4);
     
-    return perspectives;
+    if (perspectives.length > 4) {
+      console.log(`[✂️ 관점 제한] ${perspectives.length}명 → 4명으로 축소`);
+    }
+    
+    console.log(`[🎭 역할 캐스팅 완료] ${limitedPerspectives.length}명 추출:`, limitedPerspectives.map(p => p.name).join(', '));
+    
+    return limitedPerspectives;
     
   } catch (error) {
     console.error('[❌ 역할 캐스팅 실패]', error);

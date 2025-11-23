@@ -4642,7 +4642,7 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
-      // 🤖 백그라운드에서 AI 에이전트 자동 응답 생성
+      // 🤖 백그라운드에서 AI 에이전트 자동 응답 생성 + 🎭 관점 추출 (병렬 처리)
       setImmediate(async () => {
         try {
           console.log(`[🤖 임베드 챗봇] 자동 응답 시작: groupChatId=${groupChat.id}, CallNAsk=${groupChat.callnaskEnabled}`);
