@@ -422,13 +422,13 @@ function getOrdinalSuffix(num: number): string {
 /**
  * Google Search API 호출 (Gemini Grounding API 활용)
  * @param query 검색 쿼리
- * @param maxResults 최대 결과 수 (기본값: 50)
+ * @param maxResults 최대 결과 수 (기본값: 15, 속도 최적화)
  * @param skipKeywordExtraction LLM이 이미 쿼리를 생성한 경우 true (기본값: false)
  * @returns 검색 결과 청크 배열
  */
 export async function executeGoogleSearch(
   query: string, 
-  maxResults: number = 50,
+  maxResults: number = 15,
   skipKeywordExtraction: boolean = false
 ): Promise<SearchChunk[]> {
   const MAX_RETRIES = 2; // ✅ 3회 → 2회로 감소 (신뢰성 유지하면서 LLM 호출 최소화)
@@ -550,7 +550,7 @@ export async function executeGoogleSearch(
  * @param agentId 에이전트 ID (로깅용)
  * @param query 검색 쿼리
  * @param normalizedQuestion 정규화된 질문 (사용 안 함, 호환성 유지)
- * @param maxResults 최대 결과 개수 (기본값: 50)
+ * @param maxResults 최대 결과 개수 (기본값: 15, 속도 최적화)
  * @param skipKeywordExtraction 키워드 추출 건너뛰기 (논란 검색용, 기본값: false)
  * @param customTTL 커스텀 TTL (초 단위, 선택적, 논란 검색용)
  * @returns 검색 결과 청크 배열
@@ -559,7 +559,7 @@ export async function searchWithCache(
   agentId: number,
   query: string,
   normalizedQuestion: string,
-  maxResults: number = 50,
+  maxResults: number = 15,
   skipKeywordExtraction: boolean = false,
   customTTL?: number
 ): Promise<SearchChunk[]> {
@@ -1561,9 +1561,9 @@ export async function searchWithPerspectives(
       finalSearchQuery = `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`;
     }
     
-      console.log(`[🔍 2단계] 50개 검색 수행 중... (skipKeywordExtraction=true)`);
+      console.log(`[🔍 2단계] Top-15 검색 수행 중... (skipKeywordExtraction=true)`);
       // ✅ 항상 skipKeywordExtraction=true - 이미 통합 함수에서 키워드 추출 완료
-      searchResults = await executeGoogleSearch(finalSearchQuery, 50, true);
+      searchResults = await executeGoogleSearch(finalSearchQuery, 15, true);
     }
   }
   
