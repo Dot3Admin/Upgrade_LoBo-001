@@ -508,7 +508,7 @@ export async function executeGoogleSearch(
         }
       }
 
-      // 🗓️ 날짜 필터링: "최근/이번/3번째" 키워드가 있으면 2023-01-01 이후만 필터링
+      // 🗓️ 날짜 필터링: "최근/이번/3번째" 키워드가 있으면 2023-01-01 이후만 필터링 (with Fallback)
       const recentKeywords = /최근|이번|3번째|4번째|5번째|recent|current|this|latest|2024|2025/i;
       const hasRecentKeyword = recentKeywords.test(query);
       
@@ -517,7 +517,7 @@ export async function executeGoogleSearch(
         const cutoffDate = new Date('2023-01-01');
         const beforeFilterCount = chunks.length;
         
-        filteredChunks = chunks.filter(chunk => {
+        const tempFilteredChunks = chunks.filter(chunk => {
           if (!chunk.publishedTime) return true; // 날짜 정보 없으면 유지
           
           try {
@@ -548,9 +548,16 @@ export async function executeGoogleSearch(
           }
         });
         
-        const filteredCount = beforeFilterCount - filteredChunks.length;
-        if (filteredCount > 0) {
-          console.log(`[🗓️ 날짜 필터링] "${query.substring(0, 30)}..." → 2023년 이전 ${filteredCount}개 제거 (${beforeFilterCount}개 → ${filteredChunks.length}개)`);
+        // 🛡️ FALLBACK: 필터링 후 결과가 0개면 원본 사용 (빈 손으로 돌아가지 마)
+        if (tempFilteredChunks.length === 0) {
+          console.log(`[⚠️ 날짜 필터링 Fallback] "${query.substring(0, 30)}..." → 필터링 후 0개 결과, 원본 ${beforeFilterCount}개 사용`);
+          filteredChunks = chunks; // 원본 복구
+        } else {
+          filteredChunks = tempFilteredChunks;
+          const filteredCount = beforeFilterCount - filteredChunks.length;
+          if (filteredCount > 0) {
+            console.log(`[🗓️ 날짜 필터링] "${query.substring(0, 30)}..." → 2023년 이전 ${filteredCount}개 제거 (${beforeFilterCount}개 → ${filteredChunks.length}개)`);
+          }
         }
       }
       
