@@ -18,10 +18,55 @@ import {
 const CACHE_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 /**
+ * agentName에서 역할과 호칭을 추출하는 deterministic mapping
+ * @param agentName Agent 이름 (예: "윤석열", "김건희 장관", "이재명 교수")
+ * @returns { role: string, honorific: string } 역할과 호칭
+ */
+function extractHonorificFromAgentName(agentName?: string): { role: string; honorific: string } {
+  if (!agentName || agentName.trim().length === 0) {
+    return { role: '', honorific: '' };
+  }
+  
+  const name = agentName.trim();
+  
+  // 패턴 매칭 (우선순위 순)
+  // ✅ 명시적 전직 대통령 리스트 (2025년 11월 기준 - 한국만)
+  const formerPresidents = ['윤석열', '문재인', '박근혜', '이명박', '노무현', '김대중'];
+  if (formerPresidents.some(president => name.includes(president))) {
+    return { role: '전직 대통령', honorific: '전직 대통령님' };
+  }
+  // ✅ "대통령" 패턴 제거: 외국 지도자에게 한국어 호칭 오용 방지
+  // 한국 대통령이 아닌 경우 LLM이 중립 표현 사용하도록 강제
+  if (name.includes('장관')) {
+    return { role: '장관', honorific: '장관님' };
+  }
+  if (name.includes('교수')) {
+    return { role: '교수', honorific: '교수님' };
+  }
+  if (name.includes('대표') || name.includes('CEO')) {
+    return { role: '대표', honorific: '대표님' };
+  }
+  if (name.includes('판사')) {
+    return { role: '판사', honorific: '판사님' };
+  }
+  if (name.includes('의사') || name.includes('원장')) {
+    return { role: '의사', honorific: '의사 선생님' };
+  }
+  if (name.includes('선생님') || name.includes('교사')) {
+    return { role: '교사', honorific: '선생님' };
+  }
+  // ❌ "후보" 패턴 제거: 기본적으로 허용하지 않음
+  // 선거 맥락에서도 중립 표현 사용하도록 강제
+  
+  // 매칭 실패 시 빈 값 반환 (LLM이 검색 결과 기반으로 추론하되, 중립 표현 우선)
+  return { role: '', honorific: '' };
+}
+
+/**
  * 의미 기반 캐시 키 생성 (핵심 키워드 추출)
  * 같은 주제/인물에 대한 질문은 같은 캐시 키를 사용하도록 개선
  */
-function generateCacheKey(query: string): string {
+function generateCacheKey(query: string, agentName?: string): string {
   // 🔄 임시 캐시 무효화: 오늘 날짜를 포함하여 기존 캐시 무시
   const today = new Date().toISOString().split('T')[0]; // 2025-11-23
   
@@ -57,8 +102,11 @@ function generateCacheKey(query: string): string {
   // 4. 정렬하여 일관된 키 생성 (질문 순서 무관)
   const semanticKey = words.sort().join(' ');
   
+  // 🔄 agentName을 캐시 키에 포함 (다른 agent의 dialogue 재사용 방지)
+  const agentSuffix = agentName ? `:agent_${agentName.trim().toLowerCase()}` : '';
+  
   // 🔄 오늘 날짜 추가로 캐시 무효화 (기존 캐시 무시)
-  const finalKey = `${today}:${semanticKey || query.toLowerCase().trim()}`;
+  const finalKey = `${today}:${semanticKey || query.toLowerCase().trim()}${agentSuffix}`;
   
   console.log(`[🔑 의미 기반 캐시 키] "${query.substring(0, 60)}..." → "${finalKey}"`);
   
@@ -893,12 +941,14 @@ export interface PerspectiveSearchResult {
  * @param query 검색 쿼리
  * @param searchResults 검색 결과 배열 (최대 50개)
  * @param originalAnswer 메인 답변 (이에 대한 반박 대사를 생성)
+ * @param agentName 원본 답변을 작성한 Agent 이름 (Dynamic Title Recognition용)
  * @returns 관점 인물 리스트 및 각 인물별 유리한 기사 인덱스 + dialogue
  */
 export async function extractPerspectives(
   query: string,
   searchResults: SearchChunk[],
-  originalAnswer?: string
+  originalAnswer?: string,
+  agentName?: string
 ): Promise<Perspective[]> {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -909,6 +959,14 @@ export async function extractPerspectives(
     
     // 🗓️ 현재 날짜 주입 (Grounding 시간 컨텍스트 제공)
     const currentDate = new Date().toISOString().split('T')[0]; // 예: "2025-11-23"
+    
+    // 🎯 Deterministic Honorific Mapping (호칭 사전 추출)
+    const { role, honorific } = extractHonorificFromAgentName(agentName);
+    if (agentName && honorific) {
+      console.log(`[🎖️ HONORIFIC] "${agentName}" → Role: "${role}", Honorific: "${honorific}"`);
+    } else if (agentName && !honorific) {
+      console.log(`[⚠️ HONORIFIC] "${agentName}" → No pattern matched (LLM will infer from search results)`);
+    }
     
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({ 
@@ -946,15 +1004,28 @@ export async function extractPerspectives(
 
 ⚠️ DIALOGUE STYLE RULES:
 - NEVER use the term "메인 답변" or "참고 답변" in the dialogue.
-- Instead, use natural references like "후보님의 말씀", "당신의 주장", "귀하의 의견", "말씀하신 내용" etc.
 - Dialogues MUST sound like a natural conversation, not a meta-commentary.
+
+⚠️ DYNAMIC TITLE RECOGNITION (MANDATORY - NOT ADVISORY):
+${agentName ? `- The original answer was written by: "${agentName}"${honorific ? ` (Role: ${role})` : ''}` : ''}
+${honorific ? `- **STRICT REQUIREMENT**: When referencing the original speaker in dialogues, you MUST use the exact honorific: "${honorific}"` : `- **FALLBACK RULE**: When no agentName is provided or honorific cannot be determined, you MUST use neutral terms like "그분", "해당 인물", "말씀하신 내용"`}
+${honorific ? `- Example phrase to use: "${honorific}께서 말씀하신...", "${honorific}의 주장은...", "${honorific}께서는..."` : ''}
+- **STRICTLY PROHIBITED**: Do NOT use "후보님" unless the honorific explicitly confirms it as "후보님" (this should be rare).
+- **NEVER GUESS**: Do NOT invent or guess honorifics based on context. Only use the provided honorific or neutral terms.
+- If uncertain, default to "그 의견", "해당 주장", "말씀하신 내용" rather than risk using the wrong title.
+
+⚠️ TIME CONTEXT HANDLING:
+- When referencing past events (e.g., 2024 policies, 2022 elections), explicitly mention the time context naturally.
+- Example: "2024년 당시", "그 당시에는", "과거 정부에서" etc.
+- Clearly distinguish between past actions and current status based on search result publication dates.
+- If agentName is a former official (e.g., former president), use past-tense titles: "전직 대통령님", "당시 대통령님"
 
 당신은 토론 시나리오 작가입니다. 아래 질문에 대한 첫 번째 답변을 참고하여, 이에 반박하거나 다른 시각을 제시할 인물 **최소 3명, 최대 5명**을 캐스팅한 뒤, 각 인물의 **실제 대사(dialogue)**를 작성하세요.
 
 # 사용자 질문
 "${query}"
 
-# 참고 답변
+# 참고 답변${agentName ? ` (작성자: ${agentName})` : ''}
 """
 ${originalAnswer}
 """
@@ -1085,11 +1156,38 @@ JSON 응답:`;
       throw new Error(`Too few perspectives: ${perspectives.length} (minimum 3 required)`);
     }
     
-    // 🛡️ Fail-safe: dialogue에서 "메인 답변" 강제 치환
+    // 🛡️ Hard Validation Layer: 부적절한 호칭 강제 치환
     perspectives.forEach(p => {
       if (p.dialogue) {
+        const originalDialogue = p.dialogue;
+        
+        // 1. "메인 답변", "참고 답변" 치환
         p.dialogue = p.dialogue.replace(/메인\s*답변/g, '말씀하신 내용')
                                 .replace(/참고\s*답변/g, '말씀하신 내용');
+        
+        // 2. 부적절한 호칭 강제 치환
+        // "후보님" 항상 금지 (mapping에서 제거했으므로)
+        if (p.dialogue.includes('후보님')) {
+          console.warn(`[⚠️ HONORIFIC VIOLATION] "${p.name}" dialogue contains "후보님" (strictly prohibited)`);
+          p.dialogue = p.dialogue.replace(/후보님/g, '말씀하신 내용');
+        }
+        // "대통령님" 외국 지도자 오용 방지 (honorific이 "전직 대통령님"이 아닌 경우)
+        if (honorific !== '전직 대통령님' && p.dialogue.match(/\b(조|바이든|트럼프|시진핑|푸틴)\b.*대통령님/)) {
+          console.warn(`[⚠️ HONORIFIC VIOLATION] "${p.name}" dialogue applies Korean honorific to foreign leader`);
+          p.dialogue = p.dialogue.replace(/대통령님/g, '대통령');
+        }
+        
+        // 3. STRICT Enforcement: honorific 정의되었는데 dialogue에 없으면 REJECT
+        if (honorific && !p.dialogue.includes(honorific)) {
+          console.error(`[❌ MISSING HONORIFIC] "${p.name}" dialogue MUST use "${honorific}" but doesn't. Dialogue: "${p.dialogue.substring(0, 100)}..."`);
+          // ✅ 강제 주입: dialogue 앞에 honorific 추가
+          p.dialogue = `${honorific}께서 말씀하신 내용에 대해, ${p.dialogue}`;
+        }
+        
+        // 4. 로깅: 치환 발생 여부
+        if (originalDialogue !== p.dialogue) {
+          console.log(`[🛡️ DIALOGUE SANITIZED] "${p.name}": replaced prohibited terms`);
+        }
       }
     });
     
@@ -1117,9 +1215,10 @@ export async function searchWithPerspectives(
   topic: string,
   normalizedQuestion: string,
   existingSources?: any[],
-  originalAnswer?: string
+  originalAnswer?: string,
+  agentName?: string
 ): Promise<PerspectiveSearchResult> {
-  const cacheKey = generateCacheKey(topic);
+  const cacheKey = generateCacheKey(topic, agentName);
   const now = new Date();
   
   // 💡 우선순위 1: existingSources 재사용 (새 검색 없음)
@@ -1226,7 +1325,7 @@ export async function searchWithPerspectives(
   
   // 4. LLM 역할 캐스팅 + 시나리오 작성 (인물 추출 + 관점 태깅 + dialogue 생성)
   console.log(`[🎭 3단계] 역할 캐스팅${originalAnswer ? ' + 대사 생성' : ''} 중... (${searchResults.length}개 결과)`);
-  const perspectives = await extractPerspectives(topic, searchResults, originalAnswer);
+  const perspectives = await extractPerspectives(topic, searchResults, originalAnswer, agentName);
   
   // 5. DB 저장
   try {

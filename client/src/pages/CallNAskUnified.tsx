@@ -192,6 +192,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       // 🎬 시나리오 작가 모드: 메인 답변(originalAnswer) 찾기
       const message = messages.find(m => m.id === messageId);
       const originalAnswer = message?.content || '';
+      const agentName = message?.agent?.name || ''; // ✅ 답변 작성 agent 이름 추출
       
       const response = await fetch('/api/search/perspectives', {
         method: 'POST',
@@ -204,7 +205,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
           topic, 
           question,
           messageId, // ✅ 답변 메시지의 sources 재사용
-          originalAnswer // 🎬 시나리오 작가 모드: 대사 생성을 위한 메인 답변
+          originalAnswer, // 🎬 시나리오 작가 모드: 대사 생성을 위한 메인 답변
+          agentName // ✅ Dynamic Title Recognition용 agent 이름
         }),
         signal: controller.signal
       });

@@ -1905,7 +1905,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get perspectives for a topic (perspective-based search) - PUBLIC (guest access allowed)
   app.post('/api/search/perspectives', async (req: any, res) => {
     try {
-      const { topic, question, agentId, messageId, originalAnswer } = req.body;
+      const { topic, question, agentId, messageId, originalAnswer, agentName } = req.body;
 
       // ✅ Strict validation: topic required
       if (!topic || typeof topic !== 'string' || topic.trim().length === 0) {
@@ -1955,7 +1955,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const { searchWithPerspectives } = await import('./search/searchClient');
-      const result = await searchWithPerspectives(agentIdNum, topic, question, existingSources || undefined, originalAnswer);
+      const result = await searchWithPerspectives(agentIdNum, topic, question, existingSources || undefined, originalAnswer, agentName);
 
       // ✅ 검증: perspectives가 비어있으면 실패로 처리
       if (!result.perspectives || result.perspectives.length === 0) {
