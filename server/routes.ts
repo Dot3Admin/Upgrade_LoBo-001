@@ -4705,20 +4705,59 @@ export async function setupDocumentFix(app: Express) {
             detectedLanguage = koreanRegex.test(content.trim()) ? 'ko' : 'en';
           }
 
-          // AgentOrchestrator를 사용하여 에이전트 응답 생성
+          // 🚀 병렬 처리: AI 응답 생성 + 관점 추출 동시 실행 (Promise.all)
           const { AgentOrchestrator } = await import('./agentOrchestrator');
           const orchestrator = AgentOrchestrator.getInstance();
           
-          const response = await orchestrator.handleDirectMention(
-            agents, // 선택된 에이전트들
-            content.trim(),
-            groupChat.id,
-            guestToken || 'anonymous', // Guest token 또는 익명 사용자
-            `embed_${Date.now()}`, // 임시 userTurnId
-            detectedLanguage // 🌐 질문 언어로 답변
-          );
+          console.log('[🚀 병렬 처리 시작] 메인 답변 + 관점 추출 동시 실행');
+          
+          const [response, perspectivesResult] = await Promise.all([
+            // Task 1: 메인 AI 응답 생성 (기존 로직)
+            orchestrator.handleDirectMention(
+              agents, // 선택된 에이전트들
+              content.trim(),
+              groupChat.id,
+              guestToken || 'anonymous', // Guest token 또는 익명 사용자
+              `embed_${Date.now()}`, // 임시 userTurnId
+              detectedLanguage // 🌐 질문 언어로 답변
+            ),
+            
+            // Task 2: 관점 추출 (CallNAsk 모드일 때만, 병렬 실행)
+            (async () => {
+              if (!groupChat.callnaskEnabled) return null;
+              
+              try {
+                const { searchWithPerspectives } = await import('./search/searchClient');
+                const firstAgentName = agents[0]?.name;
+                
+                const perspectiveData = await searchWithPerspectives(
+                  agents[0]?.id || 0,
+                  content.trim(), // topic
+                  content.trim(), // normalizedQuestion
+                  undefined, // existingSources (will search fresh)
+                  undefined, // originalAnswer (not available yet)
+                  firstAgentName
+                );
+                
+                console.log(`[✅ 관점 병렬 추출] ${perspectiveData.perspectives.length}명 관점 생성됨`);
+                return perspectiveData;
+              } catch (perspectiveError) {
+                console.error('[⚠️ 관점 병렬 추출 실패] 메인 답변은 계속 진행:', perspectiveError);
+                return null; // 관점 실패해도 메인 답변은 진행
+              }
+            })()
+          ]);
 
-          console.log(`[🤖 임베드 챗봇] ${response.responses.length}개 응답 생성됨`);
+          console.log(`[🤖 임베드 챗봇] ${response.responses.length}개 응답 생성됨${perspectivesResult ? ` + ${perspectivesResult.perspectives.length}명 관점` : ''}`);
+          
+          // 🎭 관점 데이터를 첫 번째 메시지에 저장 (나중에 frontend가 재사용)
+          if (perspectivesResult && perspectivesResult.perspectives.length > 0) {
+            // 관점 데이터를 임시로 저장 (첫 응답 메시지에 metadata로 추가)
+            if (response.responses.length > 0) {
+              response.responses[0].perspectives = perspectivesResult.perspectives;
+              response.responses[0].perspectiveSearchResults = perspectivesResult.searchResults;
+            }
+          }
 
           // SSE 브로드캐스트를 위한 import
           const { broadcastGroupChatMessage } = await import('./index');
