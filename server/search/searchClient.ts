@@ -1387,10 +1387,12 @@ JSON 응답:`;
     
     const perspectives: Perspective[] = parsed.perspectives;
     
-    // ✅ 최소 요구 인원 체크
-    if (perspectives.length < 3) {
-      console.warn(`[⚠️ 부족] ${perspectives.length}명만 추출됨 (최소 3명 필요)`);
-      throw new Error(`Too few perspectives: ${perspectives.length} (minimum 3 required)`);
+    // ✅ 관점 개수 유연화: 2명 이상이면 허용 (0개보다 낫다)
+    if (perspectives.length < 2) {
+      console.warn(`[⚠️ 부족] ${perspectives.length}명만 추출됨 (최소 2명 필요)`);
+      throw new Error(`Too few perspectives: ${perspectives.length} (minimum 2 required)`);
+    } else if (perspectives.length < 3) {
+      console.warn(`[⚠️ 이상적이지 않음] ${perspectives.length}명 추출됨 (권장: 3-4명, 하지만 계속 진행)`);
     }
     
     // 🛡️ Hard Validation Layer: 부적절한 호칭 강제 치환
