@@ -896,7 +896,7 @@ export async function extractPerspectives(
       model: 'gemini-2.5-flash',
       generationConfig: {
         temperature: 0.5,
-        maxOutputTokens: 4000, // ✅ 증가: 3-5명 + 기사 분류 위해
+        maxOutputTokens: 8192, // ✅ 증가: 5명 관점 + 전체 JSON 생성 위해 충분한 토큰 확보
         responseMimeType: 'application/json'
       }
     });
