@@ -1,5 +1,5 @@
 import type { SearchChunk } from './snippetFilter';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
 import { db } from '../db';
 import { searchCache as searchCacheTable } from '@shared/schema';
 import { eq, and, gt } from 'drizzle-orm';
@@ -740,6 +740,24 @@ export async function generateSearchMetadata(topic: string): Promise<SearchMetad
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({ 
       model: 'gemini-2.5-flash',
+      safetySettings: [
+        {
+          category: HarmCategory.HARM_CATEGORY_HARASSMENT,
+          threshold: HarmBlockThreshold.BLOCK_NONE,
+        },
+        {
+          category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+          threshold: HarmBlockThreshold.BLOCK_NONE,
+        },
+        {
+          category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+          threshold: HarmBlockThreshold.BLOCK_NONE,
+        },
+        {
+          category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+          threshold: HarmBlockThreshold.BLOCK_NONE,
+        },
+      ],
       generationConfig: {
         temperature: 0.3,
         maxOutputTokens: 400
@@ -761,6 +779,11 @@ JSON만 출력:`;
 
     const result = await model.generateContent(prompt);
     const response = result.response;
+    
+    // 🔍 Safety Filter 디버깅
+    console.log('[🔍 Gemini Finish Reason]:', response.candidates?.[0]?.finishReason);
+    console.log('[🔍 Gemini Safety Ratings]:', JSON.stringify(response.promptFeedback?.safetyRatings));
+    
     const text = response.text().trim();
     
     console.log(`[📥 Gemini 원시 응답] (${text.length}자):\n${text.substring(0, 500)}`);
