@@ -1955,7 +1955,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const { searchWithPerspectives } = await import('./search/searchClient');
-      const result = await searchWithPerspectives(agentIdNum, topic, question, existingSources || undefined, originalAnswer, agentName);
+      
+      // ⏱️ 타임아웃 설정 (최대 15초)
+      const TIMEOUT_MS = 15000;
+      const timeoutPromise = new Promise<never>((_, reject) => 
+        setTimeout(() => reject(new Error('Perspective extraction timeout (15s)')), TIMEOUT_MS)
+      );
+      
+      const result = await Promise.race([
+        searchWithPerspectives(agentIdNum, topic, question, existingSources || undefined, originalAnswer, agentName),
+        timeoutPromise
+      ]);
 
       // ✅ 검증: perspectives가 비어있으면 실패로 처리
       if (!result.perspectives || result.perspectives.length === 0) {
