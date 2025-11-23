@@ -969,49 +969,82 @@ export async function generateSearchMetadata(topic: string, agentName?: string):
       }
     });
     
+    const currentDate = new Date().toISOString().split('T')[0]; // YYYY-MM-DD format
+    
     const agentContext = agentName 
-      ? `\n\n⚠️ CRITICAL INSTRUCTIONS - UNIVERSAL DISAMBIGUATION FOR ALL AGENTS:${yearHint}
+      ? `\n\n⚠️ CRITICAL INSTRUCTIONS - UNIVERSAL QUERY EXPANSION LOGIC:${yearHint}
 
-1️⃣ SUBJECT INJECTION (주어 명시):
-- The user is asking about "${agentName}"
-- Replace pronouns like "나" (I), "당신" (you), "본인" (oneself), "그" (he/she) with "${agentName}"
-- If the topic lacks a clear subject, prepend "${agentName}" to make it explicit
-- Example: "2번째 선거에서 경쟁자..." → "${agentName} 2번째 선거에서 경쟁자..."
-- Example: "당신의 의견은?" → "${agentName}의 의견은?"
+**Current Date: ${currentDate}** — Use this to interpret "recent", "current", "latest", "this year" etc.
 
-2️⃣ CONCRETIZE ABSTRACT TERMS (추상적 표현 구체화):
-- When the user uses relative terms like "1st/1번째", "2nd/2번째", "3rd/3번째", "last/마지막", "next/다음", "recent/최근", "previous/이전", you SHOULD convert them into **specific years, proper nouns, or official titles** based on the agentName's known history.
-- Do NOT just copy "2nd election" or "last album". Infer the actual context using your knowledge about ${agentName}.
-- If uncertain about the specific year/event, use the current year (2024-2025) for "recent" queries.
-- **Include the specific YEAR (e.g., 2024, 2020, 2016) when you can determine it with confidence. Do NOT guess if uncertain.**
+🎯 **CHAIN OF THOUGHT: Relative → Absolute Conversion**
 
-3️⃣ GENERATE ENGLISH QUERIES (영어 쿼리 우선):
-- **Google Search works better with English queries.**
-- Translate the topic into English and include specific years, names, and keywords.
-- Example: "3번째 선거 경쟁자" → "Donald Trump **2024** election opponent Kamala Harris"
-- Example: "최근 골 기록" → "Son Heung-min **2024 2025** goal statistics Premier League"
+**Step 1: ANALYZE the question for relative terms**
+Detect: "1st/첫", "2nd/두번째", "3rd/3번째", "last/마지막", "next/다음", "recent/최근", "this/이번", "current/현재"
 
-4️⃣ FEW-SHOT EXAMPLES (다양한 도메인):
-- **Politics Example:**
-  Input: Agent="Donald Trump", Query="3번째 선거 경쟁자"
-  Output: "Donald Trump **2024** election opponent Kamala Harris presidential race"
+**Step 2: USE YOUR INTERNAL KNOWLEDGE about "${agentName}"**
+- Research ${agentName}'s timeline, history, and known events
+- Match the relative term to SPECIFIC YEARS or PROPER NOUNS
+- Do NOT repeat vague terms like "3rd election" — convert to "2024 election"
 
-- **Music Example:**
-  Input: Agent="BTS", Query="첫 번째 영어 노래"
-  Output: "BTS first English song **Dynamite 2020** release Billboard"
+**Step 3: CONVERT to ABSOLUTE TERMS**
+- "3rd election" → Determine which year that was (e.g., 2024)
+- "last album" → Find the actual album name and year
+- "recent goals" → Use current date to determine "2024-2025 season"
+- "next product" → Use knowledge to predict (e.g., "iPhone 17")
 
-- **Business Example:**
-  Input: Agent="Steve Jobs", Query="마지막으로 만든 기기"
-  Output: "Steve Jobs final product **iPad 2 2011** or **iPhone 4S** announcement"
+**Step 4: GENERATE ENGLISH QUERY with SPECIFICS**
+- Include the EXACT YEAR whenever possible
+- Include PROPER NOUNS (names, titles, locations)
+- Use English for better search results
 
-- **Sports Example:**
-  Input: Agent="손흥민", Query="최근 골 기록"
-  Output: "Son Heung-min goal statistics **2024 2025** Tottenham Premier League"
+---
 
-5️⃣ APPLY TO ${agentName}:
-- Now generate an **ENGLISH search query** for "${agentName}" using the same disambiguation logic as the examples above.
-- Include specific years, proper nouns, and keywords.
-- This ensures search results are relevant and temporally accurate.`
+📚 **FEW-SHOT EXAMPLES (Universal Template)**
+
+**Example 1 - Politics:**
+- Agent: "Donald Trump"
+- User Query: "3번째 선거 경쟁자"
+- **Chain of Thought:**
+  * "3번째" = 3rd occurrence
+  * Trump ran in 2016 (1st), 2020 (2nd), 2024 (3rd)
+  * 3rd election = 2024
+  * 2024 opponent = Kamala Harris
+- **Output Query:** "Donald Trump 2024 presidential election opponent Kamala Harris"
+
+**Example 2 - Technology:**
+- Agent: "Apple"
+- User Query: "다음 아이폰 모델"
+- **Chain of Thought:**
+  * "다음" = next model
+  * Current latest = iPhone 16 (2024)
+  * Next = iPhone 17 (expected 2025)
+- **Output Query:** "iPhone 17 rumors features release 2025"
+
+**Example 3 - Sports:**
+- Agent: "Son Heung-min"
+- User Query: "이번 시즌 득점"
+- **Chain of Thought:**
+  * "이번 시즌" = current season
+  * Current date = ${currentDate}
+  * Season = 2024-2025 Premier League
+- **Output Query:** "Son Heung-min goals 2024-2025 season Tottenham Premier League statistics"
+
+**Example 4 - Music:**
+- Agent: "BTS"
+- User Query: "첫 번째 영어 노래"
+- **Chain of Thought:**
+  * "첫 번째" = first occurrence
+  * BTS first English single = "Dynamite" (2020)
+- **Output Query:** "BTS first English song Dynamite 2020 release Billboard"
+
+---
+
+🎯 **NOW APPLY THIS LOGIC TO "${agentName}":**
+
+1. Analyze the user's question for relative terms
+2. Use your knowledge about ${agentName} to convert them to SPECIFIC years/names
+3. Generate an ENGLISH search query with absolute terms
+4. **CRITICAL:** Include the EXACT YEAR whenever you can determine it (do NOT guess if uncertain)`
       : '';
     
     const prompt = `Current Date: 2025-11-23
