@@ -22,6 +22,9 @@ const CACHE_TTL_SECONDS = 30 * 24 * 60 * 60;
  * 같은 주제/인물에 대한 질문은 같은 캐시 키를 사용하도록 개선
  */
 function generateCacheKey(query: string): string {
+  // 🔄 임시 캐시 무효화: 오늘 날짜를 포함하여 기존 캐시 무시
+  const today = new Date().toISOString().split('T')[0]; // 2025-11-23
+  
   // 1. 검색 필터 제거 (-site:, (""..."") 등)
   let cleaned = query
     .replace(/-site:\S+/g, '')
@@ -54,9 +57,12 @@ function generateCacheKey(query: string): string {
   // 4. 정렬하여 일관된 키 생성 (질문 순서 무관)
   const semanticKey = words.sort().join(' ');
   
-  console.log(`[🔑 의미 기반 캐시 키] "${query.substring(0, 60)}..." → "${semanticKey}"`);
+  // 🔄 오늘 날짜 추가로 캐시 무효화 (기존 캐시 무시)
+  const finalKey = `${today}:${semanticKey || query.toLowerCase().trim()}`;
   
-  return semanticKey || query.toLowerCase().trim(); // 빈 키 방지
+  console.log(`[🔑 의미 기반 캐시 키] "${query.substring(0, 60)}..." → "${finalKey}"`);
+  
+  return finalKey;
 }
 
 /**
@@ -929,6 +935,7 @@ export async function extractPerspectives(
       ? `Current Date: ${currentDate}
 
 ⚠️ CRITICAL INSTRUCTIONS - GROUNDING ENFORCEMENT:
+- Current Date: ${currentDate}
 - You MUST prioritize the provided "Search Results" over your internal training data.
 - If the search results contain recent news (2024-2025), you MUST use that information.
 - DO NOT reference outdated events (like 2022 election pledges, 2021 policy announcements) as current situations.
@@ -936,6 +943,11 @@ export async function extractPerspectives(
 - Each dialogue MUST be grounded in the specific facts from the search results.
 - Cite specific article indices like "[5]번 기사" and mention concrete dates/events from 2024-2025.
 - If all search results are old (pre-2024), explicitly state "최근 보도에 따르면" without specific years.
+
+⚠️ DIALOGUE STYLE RULES:
+- NEVER use the term "메인 답변" or "참고 답변" in the dialogue.
+- Instead, use natural references like "후보님의 말씀", "당신의 주장", "귀하의 의견", "말씀하신 내용" etc.
+- Dialogues MUST sound like a natural conversation, not a meta-commentary.
 
 당신은 토론 시나리오 작가입니다. 아래 질문에 대한 첫 번째 답변을 참고하여, 이에 반박하거나 다른 시각을 제시할 인물 **최소 3명, 최대 5명**을 캐스팅한 뒤, 각 인물의 **실제 대사(dialogue)**를 작성하세요.
 
@@ -1072,6 +1084,14 @@ JSON 응답:`;
       console.warn(`[⚠️ 부족] ${perspectives.length}명만 추출됨 (최소 3명 필요)`);
       throw new Error(`Too few perspectives: ${perspectives.length} (minimum 3 required)`);
     }
+    
+    // 🛡️ Fail-safe: dialogue에서 "메인 답변" 강제 치환
+    perspectives.forEach(p => {
+      if (p.dialogue) {
+        p.dialogue = p.dialogue.replace(/메인\s*답변/g, '말씀하신 내용')
+                                .replace(/참고\s*답변/g, '말씀하신 내용');
+      }
+    });
     
     console.log(`[🎭 역할 캐스팅 완료] ${perspectives.length}명 추출:`, perspectives.map(p => p.name).join(', '));
     
