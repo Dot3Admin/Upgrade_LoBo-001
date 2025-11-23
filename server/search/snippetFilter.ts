@@ -7,6 +7,7 @@ export interface SearchChunk {
   url: string;
   title: string;
   snippet?: string;
+  publishedTime?: string; // 🗓️ 기사 발행 날짜 (Grounding용)
 }
 
 /**

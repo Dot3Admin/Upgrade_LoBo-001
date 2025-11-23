@@ -894,6 +894,9 @@ export async function extractPerspectives(
       return [];
     }
     
+    // 🗓️ 현재 날짜 주입 (Grounding 시간 컨텍스트 제공)
+    const currentDate = new Date().toISOString().split('T')[0]; // 예: "2025-11-23"
+    
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({ 
       model: 'gemini-2.5-flash',
@@ -904,15 +907,29 @@ export async function extractPerspectives(
       }
     });
     
-    const resultsContext = searchResults.map((result, idx) => 
-      `[${idx}] ${result.title}\n${result.snippet || ''}`
+    // 🎯 토큰 최적화: 검색은 50개 수집했지만, 프롬프트에는 상위 20개만 전달
+    const topResults = searchResults.slice(0, 20);
+    
+    // 📅 날짜 정보 포함하여 컨텍스트 구성
+    const resultsContext = topResults.map((result, idx) => 
+      `[${idx}] ${result.title} (Date: ${result.publishedTime || 'Unknown'})\n${result.snippet || ''}`
     ).join('\n\n');
     
     // 🎬 시나리오 작가 모드: originalAnswer가 있으면 dialogue까지 생성
     const hasOriginalAnswer = originalAnswer && originalAnswer.trim().length > 0;
     
     const prompt = hasOriginalAnswer
-      ? `당신은 토론 시나리오 작가입니다. 아래 질문에 대한 "메인 답변"을 분석하고, 이에 반박하거나 다른 시각을 제시할 인물 **최소 3명, 최대 5명**을 캐스팅한 뒤, 각 인물의 **실제 대사(dialogue)**를 작성하세요.
+      ? `Current Date: ${currentDate}
+
+⚠️ CRITICAL INSTRUCTIONS - GROUNDING ENFORCEMENT:
+- You MUST prioritize the provided "Search Results" over your internal training data.
+- If the search results contain recent news (2024-2025), you MUST use that information.
+- DO NOT reference outdated events (like 2022 election pledges) as current situations.
+- The provided context contains the top 20 most relevant articles with publication dates.
+- Each dialogue MUST be grounded in the specific facts from the search results.
+- Mention concrete recent events, dates, or statistics from the articles.
+
+당신은 토론 시나리오 작가입니다. 아래 질문에 대한 "메인 답변"을 분석하고, 이에 반박하거나 다른 시각을 제시할 인물 **최소 3명, 최대 5명**을 캐스팅한 뒤, 각 인물의 **실제 대사(dialogue)**를 작성하세요.
 
 # 사용자 질문
 "${query}"
@@ -934,7 +951,8 @@ ${resultsContext}
 6. **대사 작성 (dialogue)**: 각 인물이 **메인 답변을 읽고** 반박하거나 코멘트하는 대사를 작성하십시오.
    - **1인칭 화법 필수** ("저는", "우리는", "저희 OOO는")
    - **3인칭 서술 금지** ("~라고 주장합니다" 같은 표현 X)
-   - **구체적인 근거 제시** (검색 결과 또는 논리적 반박)
+   - **검색 결과의 최신 팩트 기반** (제공된 기사의 구체적 날짜/수치/사건 언급 필수)
+   - **과거 이벤트를 현재 상황으로 언급 금지** (예: 2022년 공약을 현재 정책으로 말하지 말 것)
    - **대화하듯 자연스러운 존댓말**
    - **2~3문장, 임팩트 있게**
 
@@ -960,8 +978,26 @@ ${resultsContext}
 - blue: 전문가/학자 (분석가)
 - gray: 언론/관찰자 (중립)
 
+# Grounding 예시 (One-Shot Example)
+Query: "Recent interest rate policy"
+Search Result: "[Central Bank News] (Date: 2025-11-01): The base rate was lowered to 2.5% yesterday."
+
+❌ BAD Output (Internal knowledge hallucination):
+"dialogue": "금리는 계속 상승하고 있습니다." (Ignores search results)
+
+✅ GOOD Output (Grounded in search results):
+"dialogue": "바로 어제 11월 1일, 기준금리가 드디어 2.5%로 인하되었습니다. 저희 중앙은행은 이 결정이 경제 회복에 긍정적 영향을 미칠 것으로 기대합니다."
+
 JSON 응답:`
-      : `다음은 "${query}"에 대한 검색 결과입니다. 이 사건/주제와 관련된 주요 인물들을 **최소 3명, 최대 5명** 추출하고, 각 인물별로 유리한 기사의 인덱스를 분류하십시오.
+      : `Current Date: ${currentDate}
+
+⚠️ CRITICAL INSTRUCTIONS - GROUNDING ENFORCEMENT:
+- You MUST prioritize the provided "Search Results" over your internal training data.
+- If the search results contain recent news (2024-2025), you MUST use that information.
+- DO NOT reference outdated events (like 2022 election pledges) as current situations.
+- The provided context contains the top 20 most relevant articles with publication dates.
+
+다음은 "${query}"에 대한 검색 결과입니다. 이 사건/주제와 관련된 주요 인물들을 **최소 3명, 최대 5명** 추출하고, 각 인물별로 유리한 기사의 인덱스를 분류하십시오.
 
 # 명령 (Task)
 1. **필수 인원**: 최소 3명, 최대 5명의 인물을 찾으십시오. 검색 결과에 명시된 인물이 부족하면 관련 전문가, 언론인, 학자, 조직 대표, 비평가 등을 추론하여 포함하십시오.
