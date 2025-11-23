@@ -69,6 +69,20 @@ interface CallNAskUnifiedProps {
   onAgentsUpdate?: () => void;
 }
 
+// 🎨 CSS 색상 이름 → rgba 변환 함수
+const getColorWithOpacity = (color: string, opacity: number): string => {
+  const colorMap: Record<string, string> = {
+    red: '220, 38, 38',
+    blue: '37, 99, 235',
+    green: '22, 163, 74',
+    yellow: '202, 138, 4',
+    gray: '75, 85, 99'
+  };
+  
+  const rgb = colorMap[color.toLowerCase()] || '75, 85, 99'; // fallback to gray
+  return `rgba(${rgb}, ${opacity})`;
+};
+
 export default function CallNAskUnified({ embedCode, guestToken, agents, onAgentsUpdate }: CallNAskUnifiedProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -169,6 +183,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
   const fetchPerspectives = async (topic: string, question: string, messageId: number) => {
     console.log(`[🎭 FETCH START] Fetching perspectives for message ${messageId}`);
     setLoadingPerspectives(true);
+    
+    // 🕐 타임아웃 60초로 설정 (dialogue 생성 시간 고려)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 60000);
+    
     try {
       // 🎬 시나리오 작가 모드: 메인 답변(originalAnswer) 찾기
       const message = messages.find(m => m.id === messageId);
@@ -186,8 +205,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
           question,
           messageId, // ✅ 답변 메시지의 sources 재사용
           originalAnswer // 🎬 시나리오 작가 모드: 대사 생성을 위한 메인 답변
-        })
+        }),
+        signal: controller.signal
       });
+      
+      clearTimeout(timeoutId);
       
       if (!response.ok) throw new Error('Failed to fetch perspectives');
       
@@ -244,17 +266,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
         
         return updated;
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('[🎭 ERROR] Failed to fetch perspectives:', error);
       
       // 🛑 네트워크 오류도 실패로 추적 (불변 배열)
       setFailedPerspectiveIds(prev => prev.includes(messageId) ? prev : [...prev, messageId]);
       
+      // 🕐 타임아웃 에러 구분
+      const isTimeout = error?.name === 'AbortError';
+      
       toast({
         variant: "destructive",
-        title: "네트워크 오류",
-        description: "관점을 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
+        title: isTimeout ? "응답 시간 초과" : "네트워크 오류",
+        description: isTimeout 
+          ? "AI가 답변을 생성하는데 시간이 너무 오래 걸렸습니다. 잠시 후 다시 시도해주세요."
+          : "관점을 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
       });
+      
+      clearTimeout(timeoutId);
     } finally {
       setLoadingPerspectives(false);
     }
@@ -1079,25 +1108,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                     )}
 
                     {!isUser && message.id && perspectiveReplies[message.id] && perspectiveReplies[message.id].length > 0 && (
-                      <div className="mt-3 space-y-2">
+                      <div className="mt-4 space-y-3 w-full">
                         {perspectiveReplies[message.id].map((reply, idx) => (
                           <div 
                             key={`${reply.persona}-${idx}`} 
-                            className="flex items-start gap-2 p-3 rounded-lg bg-gray-50 dark:bg-gray-800 border-l-4"
-                            style={{ borderLeftColor: reply.color }}
+                            className="flex items-start gap-3 w-full"
                           >
-                            <div className="flex-shrink-0 text-lg">↳</div>
-                            <div className="flex-1 text-sm">
-                              <div className="flex items-center gap-2 mb-1">
+                            <div className="flex-shrink-0 text-2xl mt-1">↳</div>
+                            <div 
+                              className="flex-1 min-w-0 p-4 rounded-xl shadow-sm border"
+                              style={{ 
+                                backgroundColor: getColorWithOpacity(reply.color, 0.03),
+                                borderColor: getColorWithOpacity(reply.color, 0.3)
+                              }}
+                            >
+                              <div className="flex items-center gap-2 mb-2">
                                 <span 
-                                  className="inline-block w-2 h-2 rounded-full"
+                                  className="inline-block w-2.5 h-2.5 rounded-full"
                                   style={{ backgroundColor: reply.color }}
                                 />
-                                <span className="font-semibold text-gray-800 dark:text-gray-200">
-                                  {reply.persona} ({reply.role})
+                                <span className="font-bold text-sm text-gray-700 dark:text-gray-300">
+                                  {reply.persona}의 반박
+                                </span>
+                                <span className="text-xs text-gray-500 dark:text-gray-400">
+                                  ({reply.role})
                                 </span>
                               </div>
-                              <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                              <p className="text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-wrap break-words">
                                 {reply.reply}
                               </p>
                             </div>
