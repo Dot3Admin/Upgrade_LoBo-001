@@ -508,8 +508,54 @@ export async function executeGoogleSearch(
         }
       }
 
+      // 🗓️ 날짜 필터링: "최근/이번/3번째" 키워드가 있으면 2023-01-01 이후만 필터링
+      const recentKeywords = /최근|이번|3번째|4번째|5번째|recent|current|this|latest|2024|2025/i;
+      const hasRecentKeyword = recentKeywords.test(query);
+      
+      let filteredChunks = chunks;
+      if (hasRecentKeyword) {
+        const cutoffDate = new Date('2023-01-01');
+        const beforeFilterCount = chunks.length;
+        
+        filteredChunks = chunks.filter(chunk => {
+          if (!chunk.publishedTime) return true; // 날짜 정보 없으면 유지
+          
+          try {
+            // publishedTime을 Date 객체로 변환 (다양한 형식 지원)
+            const dateStr = chunk.publishedTime;
+            let parsedDate: Date | null = null;
+            
+            // Format 1: "2024-11-23" or "2024.11.23"
+            const isoMatch = dateStr.match(/(\d{4})[\-\.](\d{1,2})[\-\.](\d{1,2})/);
+            if (isoMatch) {
+              parsedDate = new Date(`${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`);
+            }
+            
+            // Format 2: "2024년 11월 23일"
+            const koreanMatch = dateStr.match(/(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일/);
+            if (koreanMatch) {
+              parsedDate = new Date(`${koreanMatch[1]}-${koreanMatch[2].padStart(2, '0')}-${koreanMatch[3].padStart(2, '0')}`);
+            }
+            
+            if (parsedDate && parsedDate >= cutoffDate) {
+              return true; // 2023-01-01 이후 → 유지
+            }
+            
+            // 파싱 실패하거나 2023년 이전 → 제거
+            return false;
+          } catch (err) {
+            return true; // 파싱 에러 시 유지 (안전성)
+          }
+        });
+        
+        const filteredCount = beforeFilterCount - filteredChunks.length;
+        if (filteredCount > 0) {
+          console.log(`[🗓️ 날짜 필터링] "${query.substring(0, 30)}..." → 2023년 이전 ${filteredCount}개 제거 (${beforeFilterCount}개 → ${filteredChunks.length}개)`);
+        }
+      }
+      
       // 최대 결과 수로 제한
-      const limitedChunks = chunks.slice(0, maxResults);
+      const limitedChunks = filteredChunks.slice(0, maxResults);
 
       console.log(`[✅ 검색 완료] ${limitedChunks.length}개 결과 반환 (요청: ${maxResults}개)`);
       if (limitedChunks.length > 0) {
