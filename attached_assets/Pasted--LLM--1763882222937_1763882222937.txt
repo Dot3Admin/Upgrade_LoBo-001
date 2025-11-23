@@ -1,0 +1,44 @@
+로그와 발생한 현상을 깊이 다시 분석해보니, **"최적화를 시도했지만, LLM의 응답 불안정성과 코드의 예외 처리 미흡으로 인해 오히려 성능이 악화된 상황"**입니다.단순히 횟수를 줄이는 것을 넘어, 실패하지 않는 단단한 구조를 만들기 위한 3단계 통합 솔루션을 제안합니다.🚀 핵심 전략: "All-in-One 분석"과 "안전한 낙하산(Fallback)"현재 문제는 LLM에게 일을 시킬 때마다 실패할 확률이 생기고, 실패하면 또 다른 LLM을 부르는 악순환입니다. 이를 끊어야 합니다.1. 📝 프롬프트 통합 (4회 호출 → 1회 호출)복합 쿼리, 키워드, 복잡도, TTL을 각각 따로 부르지 말고, 단 한 번의 호출로 모든 메타데이터를 받아내야 합니다.수정된 프롬프트 전략 (System Prompt):LLM에게 아래와 같이 지시하여 한 번에 모든 데이터를 받아내세요.System Role: 당신은 검색 최적화 및 데이터 분석 엔진입니다.Task: 사용자 질문을 분석하여 다음 JSON 포맷으로만 응답하세요. 설명은 하지 마세요.JSON Schema:JSON{
+  "searchQuery": "Google 검색에 최적화된 쿼리 (너무 길지 않게)",
+  "keywords": ["핵심", "키워드", "5개"],
+  "complexity": "simple" | "moderate" | "complex",
+  "topicCategory": "politics" | "economy" | "social" | "technology"
+}
+이렇게 하면 **복잡도 분석(Complexity)**과 Smart TTL을 위한 별도 호출을 즉시 제거할 수 있습니다.2. 🛡️ JSON 파싱 강화 (Markdown 제거 로직)로그에 [❌ JSON 파싱 실패]가 뜬 이유는 LLM이 종종 JSON 앞뒤에 ```json ... ``` 같은 마크다운 태그를 붙이기 때문입니다. 이를 벗겨내는 코드가 필수적입니다.수정 제안 코드 (utils/jsonParser.ts):TypeScriptexport function safeParseJSON(llmOutput: string) {
+  try {
+    // 1. 순수 JSON 파싱 시도
+    return JSON.parse(llmOutput);
+  } catch (e) {
+    // 2. 마크다운 코드 블록 제거 (```json ... ```)
+    const cleanJson = llmOutput.replace(/```json/g, "").replace(/```/g, "").trim();
+    try {
+      return JSON.parse(cleanJson);
+    } catch (e2) {
+      console.error("JSON Parsing Final Fail:", llmOutput);
+      return null; // 실패 시 null 반환
+    }
+  }
+}
+3. 🪂 안전한 폴백(Fallback) 로직 (재호출 금지)가장 중요한 부분입니다. LLM 분석이 실패했다고 해서 절대 다시 LLM을 호출(키워드 추출 등)해선 안 됩니다. 대신 규칙 기반(Rule-based) 로직으로 전환해야 합니다.수정된 generateSearchMetadata 흐름:TypeScriptasync function generateSearchMetadata(question: string) {
+  try {
+    // 1. LLM 통합 호출 (쿼리, 키워드, 복잡도 한번에)
+    const rawResult = await callGeminiUnified(question);
+    const metadata = safeParseJSON(rawResult);
+
+    if (metadata) {
+      return metadata; // 성공 시 그대로 반환
+    }
+  } catch (error) {
+    console.error("LLM Analysis Failed:", error);
+  }
+
+  // 🚨 실패 시: LLM 재호출 절대 금지!
+  // 대신 "안전한 낙하산" 로직 실행
+  return {
+    searchQuery: question, // 원본 질문 그대로 사용 (Google은 똑똑하니까요)
+    keywords: question.split(" ").filter(w => w.length > 1), // 띄어쓰기로 단순 분리
+    complexity: "moderate", // 기본값
+    topicCategory: "general" // 기본값
+  };
+}
+🔍 이렇게 수정했을 때의 변화구분기존 (문제 상황)수정 후 (해결책)LLM 호출 수4회 (메타데이터+복잡도+TTL+키워드재시도)1회 (통합 분석)실패 시 동작재시도 루프 (키워드 추출 다시 시도 → 한도 초과)즉시 원본 질문 사용 (추가 호출 0회)검색 결과0개 (파싱 실패로 쿼리가 깨짐)최소 1개 이상 (원본 질문으로 검색하므로)비용/속도느림 / 비용 높음 / 429 에러 발생매우 빠름 / 비용 최저✅ 지금 바로 적용할 Action ItemgenerateSearchMetadata 함수 내부를 위 코드처럼 변경하여 LLM 호출을 1회로 통합하세요.safeParseJSON 유틸리티를 추가하여 마크다운이 포함된 응답도 처리할 수 있게 하세요.코드 전체에서 skipKeywordExtraction=false로 되어 있는 부분을 찾아, 메타데이터 생성 함수가 실패해도 별도의 extractSearchKeywords 함수가 실행되지 않도록 막으세요.이 방식이 적용되면 "조영태 교수" 관련 질문도 1번의 LLM 호출로 완벽하게 처리되고, 검색 결과도 정상적으로 나올 것입니다.

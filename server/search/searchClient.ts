@@ -720,15 +720,21 @@ async function processExtendedCacheAsync(
  * @param topic 검색 주제
  * @returns { composite_query: 복합 쿼리, search_keywords: 핵심 키워드 }
  */
-export async function generateSearchMetadata(topic: string): Promise<{ compositeQuery: string; searchKeywords: string }> {
+export interface SearchMetadata {
+  compositeQuery: string;
+  searchKeywords: string;
+  complexity?: 'simple' | 'moderate' | 'complex' | 'expert';
+  topicCategory?: 'politics' | 'economy' | 'social' | 'technology' | 'general';
+}
+
+export async function generateSearchMetadata(topic: string): Promise<SearchMetadata> {
+  const { safeParseJSON } = await import('../utils/jsonParser');
+  
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      console.log('[⚠️ 검색 메타데이터 생성] API 키 없음 - 기본값 사용');
-      return {
-        compositeQuery: `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`,
-        searchKeywords: topic
-      };
+      console.log('[⚠️ 검색 메타데이터 생성] API 키 없음 - Fallback 사용');
+      return createFallbackMetadata(topic);
     }
     
     const genAI = new GoogleGenerativeAI(apiKey);
@@ -736,68 +742,92 @@ export async function generateSearchMetadata(topic: string): Promise<{ composite
       model: 'gemini-2.5-flash',
       generationConfig: {
         temperature: 0.3,
-        maxOutputTokens: 300,
+        maxOutputTokens: 400,
         responseMimeType: 'application/json'
       }
     });
     
-    const prompt = `당신은 Google 검색 최적화 전문가입니다. 다음 주제에 대해 검색에 필요한 메타데이터를 JSON 형식으로 생성하세요.
+    const prompt = `당신은 검색 최적화 전문가입니다. 다음 주제를 분석하여 JSON으로 출력하세요.
 
 주제: "${topic}"
 
-출력 요구사항:
-1. **composite_query**: 찬성/반대 양쪽 관점을 포함하는 복합 검색 쿼리
-   - 찬성/방어 측 키워드 (예: 무혐의, 결백, 반박, 입장, 변호)
-   - 반대/공격 측 키워드 (예: 구형, 혐의, 공모, 유죄, 고발)
-   - 형식: "핵심키워드" AND ((찬성키워드1 OR 찬성키워드2) OR (반대키워드1 OR 반대키워드2))
-
-2. **search_keywords**: Google 검색에 최적화된 간결한 키워드 (3-5개 단어)
-   - 불필요한 조사/어미 제거
-   - 명사와 고유명사 위주
-
-예시:
-입력: "김건희 도이치모터스 주가 조작 의혹에 대한 재판 진행 상황"
-출력:
+출력 형식 (반드시 유효한 JSON):
 {
-  "composite_query": "김건희 도이치모터스" AND ((무혐의 OR 결백 OR 반박 OR 입장 OR 변호인) OR (구형 OR 혐의 OR 공모 OR 유죄 OR 고발))",
-  "search_keywords": "김건희 도이치모터스 주가 조작 재판"
+  "composite_query": "Google 검색 쿼리 (찬성/반대 키워드 포함, 50자 이내)",
+  "search_keywords": "핵심 키워드 3-5개 (명사만)",
+  "complexity": "simple|moderate|complex|expert",
+  "topic_category": "politics|economy|social|technology|general"
 }
 
-JSON 응답:`;
+예시:
+입력: "이재명 대장동 개발 의혹"
+출력:
+{
+  "composite_query": "이재명 대장동 (무혐의 OR 결백 OR 반박) OR (혐의 OR 구형 OR 고발)",
+  "search_keywords": "이재명 대장동 개발 의혹",
+  "complexity": "complex",
+  "topic_category": "politics"
+}
+
+JSON만 출력하세요 (설명 없이):`;
 
     const result = await model.generateContent(prompt);
     const response = result.response;
-    let text = response.text().trim();
+    const text = response.text().trim();
     
-    // 🧹 코드 블록 제거
-    text = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '');
+    const parsed = safeParseJSON<any>(text);
     
-    try {
-      const parsed = JSON.parse(text);
-      
-      // ✅ 빈 응답 방어
-      const compositeQuery = parsed.composite_query || parsed.compositeQuery || `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`;
+    if (parsed) {
+      // ✅ 필드 매핑 (snake_case → camelCase)
+      const compositeQuery = parsed.composite_query || parsed.compositeQuery || `${topic} (찬성 OR 반대)`;
       const searchKeywords = parsed.search_keywords || parsed.searchKeywords || topic;
+      const complexity = normalizeComplexity(parsed.complexity);
+      const topicCategory = normalizeCategory(parsed.topic_category || parsed.topicCategory);
       
-      console.log(`[🎯 검색 메타데이터] "${topic}"\n  → 복합 쿼리: "${compositeQuery}"\n  → 키워드: "${searchKeywords}"`);
+      console.log(`[🎯 통합 메타데이터] "${topic}"\n  → 쿼리: "${compositeQuery}"\n  → 키워드: "${searchKeywords}"\n  → 복잡도: ${complexity}\n  → 카테고리: ${topicCategory}`);
       
-      return { compositeQuery, searchKeywords };
-      
-    } catch (parseError: any) {
-      console.error('[❌ JSON 파싱 실패] 기본값 사용:', text.substring(0, 200));
-      return {
-        compositeQuery: `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`,
-        searchKeywords: topic
-      };
+      return { compositeQuery, searchKeywords, complexity, topicCategory };
+    } else {
+      console.warn('[⚠️ JSON 파싱 실패] Fallback 사용');
+      return createFallbackMetadata(topic);
     }
     
   } catch (error) {
-    console.error('[❌ 검색 메타데이터 생성 실패] 기본값 사용:', error);
-    return {
-      compositeQuery: `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`,
-      searchKeywords: topic
-    };
+    console.error('[❌ 메타데이터 생성 실패] Fallback 사용:', error);
+    return createFallbackMetadata(topic);
   }
+}
+
+// 🪂 안전한 Fallback (LLM 재호출 금지)
+function createFallbackMetadata(topic: string): SearchMetadata {
+  return {
+    compositeQuery: `${topic} (찬성 OR 반대)`,
+    searchKeywords: topic
+      .split(/\s+/)
+      .filter(w => w.length > 1)
+      .slice(0, 5)
+      .join(' '),
+    complexity: 'moderate',
+    topicCategory: 'general'
+  };
+}
+
+// 복잡도 정규화
+function normalizeComplexity(value: any): 'simple' | 'moderate' | 'complex' | 'expert' {
+  const normalized = String(value).toLowerCase();
+  if (['simple', 'moderate', 'complex', 'expert'].includes(normalized)) {
+    return normalized as 'simple' | 'moderate' | 'complex' | 'expert';
+  }
+  return 'moderate';
+}
+
+// 카테고리 정규화
+function normalizeCategory(value: any): 'politics' | 'economy' | 'social' | 'technology' | 'general' {
+  const normalized = String(value).toLowerCase();
+  if (['politics', 'economy', 'social', 'technology', 'general'].includes(normalized)) {
+    return normalized as 'politics' | 'economy' | 'social' | 'technology' | 'general';
+  }
+  return 'general';
 }
 
 /**
