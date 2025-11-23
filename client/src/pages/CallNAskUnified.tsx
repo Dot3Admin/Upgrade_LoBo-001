@@ -95,6 +95,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
   const [loadingPerspectives, setLoadingPerspectives] = useState(false);
   const [currentPerspective, setCurrentPerspective] = useState<Record<number, PersonaMetadata | null>>({});
   const [failedPerspectiveIds, setFailedPerspectiveIds] = useState<number[]>([]); // ✅ Set 대신 배열 사용
+  
+  // 🗣️ Perspective replies (1인칭 토론 답변)
+  const [perspectiveReplies, setPerspectiveReplies] = useState<Record<number, Array<{persona: string, role: string, reply: string, color: string}>>>({});
+  const [loadingPerspectiveReply, setLoadingPerspectiveReply] = useState<Record<number, string | null>>({});
 
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
   
@@ -248,6 +252,81 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       });
     } finally {
       setLoadingPerspectives(false);
+    }
+  };
+  
+  // 🗣️ Generate perspective reply (1인칭 토론 답변)
+  const generatePerspectiveReply = async (messageId: number, persona: PersonaMetadata, originalAnswer: string, question: string) => {
+    console.log(`[🗣️ GENERATE REPLY] Generating reply for ${persona.name} on message ${messageId}`);
+    
+    // Mark as loading
+    setLoadingPerspectiveReply(prev => ({
+      ...prev,
+      [messageId]: persona.name
+    }));
+    
+    try {
+      // Get supportive evidence
+      const message = messages.find(m => m.id === messageId);
+      const evidenceArticles = message?.references?.filter((_, idx) => 
+        persona.supportive_indices.includes(idx)
+      ) || [];
+      
+      const response = await fetch('/api/generate/perspective-reply', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${guestToken}`,
+          'Origin': window.location.origin
+        },
+        body: JSON.stringify({
+          originalAnswer,
+          targetPersona: persona.name,
+          personaData: {
+            role: persona.role,
+            stance: persona.stance
+          },
+          evidence: evidenceArticles,
+          question
+        })
+      });
+      
+      if (!response.ok) throw new Error('Failed to generate perspective reply');
+      
+      const data = await response.json();
+      
+      if (!data.success) {
+        throw new Error(data.message || 'Failed to generate reply');
+      }
+      
+      console.log(`[✅ REPLY GENERATED] ${data.reply.length} chars for ${persona.name}`);
+      
+      // Add reply to perspectiveReplies
+      setPerspectiveReplies(prev => ({
+        ...prev,
+        [messageId]: [
+          ...(prev[messageId] || []),
+          {
+            persona: persona.name,
+            role: persona.role,
+            reply: data.reply,
+            color: persona.color
+          }
+        ]
+      }));
+      
+    } catch (error) {
+      console.error('[❌ REPLY ERROR]', error);
+      toast({
+        variant: "destructive",
+        title: "답변 생성 실패",
+        description: "관점 답변을 생성하는 중 오류가 발생했습니다.",
+      });
+    } finally {
+      setLoadingPerspectiveReply(prev => ({
+        ...prev,
+        [messageId]: null
+      }));
     }
   };
   
@@ -1011,47 +1090,81 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                         <div className="flex flex-wrap gap-2">
                           {perspectivesByMessage[message.id].map((persona) => {
                             console.log(`[🎨 RENDER] Rendering perspective button: ${persona.name} for message ${message.id}`);
+                            
+                            // Check if already replied
+                            const hasReplied = perspectiveReplies[message.id]?.some(r => r.persona === persona.name);
+                            const isLoading = loadingPerspectiveReply[message.id] === persona.name;
+                            
                             return (
                             <Button
                               key={persona.name}
-                              variant={currentPerspective[message.id]?.name === persona.name ? "default" : "outline"}
+                              variant={hasReplied ? "default" : "outline"}
                               size="sm"
                               onClick={() => {
+                                // Always update current perspective for visual feedback
                                 setCurrentPerspective(prev => ({
                                   ...prev,
                                   [message.id!]: persona
                                 }));
-                                toast({
-                                  title: `${persona.name} 관점`,
-                                  description: `${persona.role} - ${persona.stance}`,
-                                });
+                                
+                                // Generate reply if not already replied
+                                if (!hasReplied && !isLoading) {
+                                  // Get user question
+                                  const msgIndex = messages.findIndex(m => m.id === message.id);
+                                  const userQuestion = msgIndex > 0 ? messages[msgIndex - 1].content : '';
+                                  
+                                  generatePerspectiveReply(message.id!, persona, message.content, userQuestion);
+                                }
                               }}
+                              disabled={isLoading}
                               className="text-xs h-auto py-2 px-3 min-h-[44px]"
                               style={{
-                                borderColor: currentPerspective[message.id]?.name === persona.name ? persona.color : undefined,
-                                backgroundColor: currentPerspective[message.id]?.name === persona.name ? `${persona.color}20` : undefined,
+                                borderColor: hasReplied ? persona.color : undefined,
+                                backgroundColor: hasReplied ? `${persona.color}20` : undefined,
                               }}
                               data-testid={`perspective-${message.id}-${persona.name}`}
                             >
-                              <span 
-                                className="inline-block w-2 h-2 rounded-full mr-2"
-                                style={{ backgroundColor: persona.color }}
-                              />
+                              {isLoading ? (
+                                <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-current mr-2"></div>
+                              ) : (
+                                <span 
+                                  className="inline-block w-2 h-2 rounded-full mr-2"
+                                  style={{ backgroundColor: persona.color }}
+                                />
+                              )}
                               {persona.name} ({persona.role})
                             </Button>
                             );
                           })}
                         </div>
-                        {currentPerspective[message.id] && (
-                          <div className="mt-2 p-3 rounded-lg bg-gray-50 dark:bg-gray-800 text-xs">
-                            <p className="font-medium text-gray-700 dark:text-gray-300">
-                              {currentPerspective[message.id]?.name} - {currentPerspective[message.id]?.role}
-                            </p>
-                            <p className="text-gray-600 dark:text-gray-400 mt-1">
-                              입장: {currentPerspective[message.id]?.stance}
-                            </p>
+                      </div>
+                    )}
+
+                    {!isUser && message.id && perspectiveReplies[message.id] && perspectiveReplies[message.id].length > 0 && (
+                      <div className="mt-3 space-y-2">
+                        {perspectiveReplies[message.id].map((reply, idx) => (
+                          <div 
+                            key={`${reply.persona}-${idx}`} 
+                            className="flex items-start gap-2 p-3 rounded-lg bg-gray-50 dark:bg-gray-800 border-l-4"
+                            style={{ borderLeftColor: reply.color }}
+                          >
+                            <div className="flex-shrink-0 text-lg">↳</div>
+                            <div className="flex-1 text-sm">
+                              <div className="flex items-center gap-2 mb-1">
+                                <span 
+                                  className="inline-block w-2 h-2 rounded-full"
+                                  style={{ backgroundColor: reply.color }}
+                                />
+                                <span className="font-semibold text-gray-800 dark:text-gray-200">
+                                  {reply.persona} ({reply.role})
+                                </span>
+                              </div>
+                              <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                                {reply.reply}
+                              </p>
+                            </div>
                           </div>
-                        )}
+                        ))}
                       </div>
                     )}
 
