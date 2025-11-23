@@ -259,6 +259,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
   const generatePerspectiveReply = async (messageId: number, persona: PersonaMetadata, originalAnswer: string, question: string) => {
     console.log(`[🗣️ GENERATE REPLY] Generating reply for ${persona.name} on message ${messageId}`);
     
+    // 🛑 Guard against duplicate calls
+    const alreadyReplied = perspectiveReplies[messageId]?.some(r => r.persona === persona.name);
+    if (alreadyReplied) {
+      console.log(`[⚠️ DUPLICATE GUARD] Reply already exists for ${persona.name} on message ${messageId}`);
+      return;
+    }
+    
     // Mark as loading
     setLoadingPerspectiveReply(prev => ({
       ...prev,
@@ -1107,7 +1114,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                                   [message.id!]: persona
                                 }));
                                 
-                                // Generate reply if not already replied
+                                // Generate reply if not already replied (with loading guard)
                                 if (!hasReplied && !isLoading) {
                                   // Get user question
                                   const msgIndex = messages.findIndex(m => m.id === message.id);
@@ -1116,7 +1123,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                                   generatePerspectiveReply(message.id!, persona, message.content, userQuestion);
                                 }
                               }}
-                              disabled={isLoading}
+                              disabled={hasReplied || isLoading}
                               className="text-xs h-auto py-2 px-3 min-h-[44px]"
                               style={{
                                 borderColor: hasReplied ? persona.color : undefined,
