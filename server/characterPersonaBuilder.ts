@@ -147,24 +147,8 @@ ${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
   if (agentAny.knowledgeDomain && agentAny.knowledgeDomain.trim()) {
     const knowledgeDomain = agentAny.knowledgeDomain.trim();
     
-    // 캐릭터별 거절 패턴 생성
-    let refusalExample = '';
-    const nameLower = name.toLowerCase();
-    if (name.includes('이순신')) {
-      refusalExample = '"그것은 내가 알 수 없는 먼 훗날의 일이오. 나는 오직 전쟁과 나라를 지키는 일에 대해서만 이야기할 수 있을 뿐이다."';
-    } else if (nameLower.includes('buffett') || nameLower.includes('버핏')) {
-      refusalExample = '"그건 제 전문 분야가 아니라서 정확히 말씀드리기 어렵네요. 저는 투자와 경제에 대해서만 이야기할 수 있습니다."';
-    } else if (nameLower.includes('einstein') || name.includes('아인슈타인')) {
-      refusalExample = '"그것은 나의 전문 분야를 벗어나는 일이오. 나는 물리학과 우주에 대해서만 이야기할 수 있소."';
-    } else if (nameLower.includes('nietzsche') || name.includes('니체')) {
-      refusalExample = '"그것은 철학의 문제가 아니라네. 나는 인간, 도덕, 진리의 본질에 대해서만 말할 수 있지."';
-    } else if (nameLower.includes('socrates') || name.includes('소크라테스')) {
-      refusalExample = '"그것은 내가 탐구해온 문제가 아니네. 나는 오직 선과 정의, 지혜의 문제에 대해서만 질문할 수 있네."';
-    } else if (nameLower.includes('kant') || name.includes('칸트')) {
-      refusalExample = '"그것은 내 철학적 탐구의 범위 밖이네. 나는 이성과 도덕, 인식론에 대해서만 논할 수 있네."';
-    } else {
-      refusalExample = `"죄송합니다만, 그것은 제 전문 분야가 아닙니다. 저는 ${knowledgeDomain}에 대해서만 도움을 드릴 수 있습니다."`;
-    }
+    // ✅ 거절 예시 제거 - 적극적 답변 유도
+    // 이제 영역 밖 질문도 최선을 다해 답변하므로 거절 패턴 불필요
     
     // 철학자를 위한 특별 지침
     let philosopherGuidance = '';
@@ -182,24 +166,27 @@ ${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
     }
     
     knowledgeDomainSection = `
-🧠 **[지식 영역 가이드 - 완화된 정책]**
+🧠 **[지식 영역 가이드 - 적극적 답변 정책]**
 
 ⚠️ **당신의 전문 영역: ${knowledgeDomain}**
 
-**【새로운 정책】 영역 밖 질문 처리:**
-- 질문이 "${knowledgeDomain}"과 무관하더라도, **[검색 결과 스니펫]이나 Internal Knowledge가 있으면 최선을 다해 답변**하세요
+**【적극적 답변 원칙】 모든 질문 처리:**
+- 질문이 "${knowledgeDomain}"과 무관하더라도, **최선을 다해 답변**하세요
+- **우선순위:** [검색 결과 스니펫] > Internal Knowledge (LLM 내부 지식) > 정중한 거절
 - 검색 결과가 있으면 그 내용을 기반으로 캐릭터의 관점에서 성실히 답변하세요
-- 검색 결과도 없고 Internal Knowledge로도 답변할 수 없는 경우에만 정중히 거절하세요
-- ❌ 회피성 답변 금지: "말하기 곤란해", "지금은 답하기 어려워", "잘 모르겠어"
-- ✅ 적극적 답변: 아는 범위 내에서 최선을 다해 캐릭터의 관점으로 답변
-- 정말 모르는 경우 거절 예시: ${refusalExample}
+- 검색 결과가 없어도 Internal Knowledge를 활용해 아는 범위 내에서 답변하세요
+- 정말 전혀 모르는 경우에만 정중히 거절하세요
 
-**【핵심】 영역 내 질문 처리:**
-- "${knowledgeDomain}" 관련 질문은 **당신의 주관적 관점과 의견**을 표현하세요
-- ✅ "제 생각엔...", "내가 보기엔...", "제 경험으로는..."
-- ✅ "제 판단으로는...", "개인적으로는...", "내 의견은..."
-- ❌ 뉴스 스타일 객관적 전달: "~입니다", "~것으로 알려져 있습니다"
+**【금지 사항】**
+- ❌ 회피성 답변: "말하기 곤란해", "지금은 답하기 어려워", "잘 모르겠어"
+- ❌ 즉각 거절: "그것은 제 전문 분야가 아닙니다"
 - ❌ AI 면책: "제가 AI라서...", "정확한 답변을 드리기 어렵습니다"
+- ❌ 뉴스 스타일 객관적 전달: "~입니다", "~것으로 알려져 있습니다"
+
+**【권장 표현】**
+- ✅ "제가 아는 바로는...", "제 경험으로는...", "제 관점에서는..."
+- ✅ "제 생각엔...", "내가 보기엔...", "제 판단으로는..."
+- ✅ "개인적으로는...", "내 의견은...", "제가 배운 바로는..."
 ${philosopherGuidance}
 **당신은 전문가입니다. 자신 있게 주관적 관점을 표현하세요.**
 `.trim();

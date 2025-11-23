@@ -568,10 +568,14 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
         }
       }
       
-      // 🧠 knowledgeDomain 경계 체크 (완화된 버전)
-      // ✅ 검색 결과가 있거나 Internal Knowledge 사용 가능하면 knowledgeDomain 무시
+      // 🧠 knowledgeDomain 경계 체크 (CallNAsk 모드에서는 비활성화)
+      // ✅ CallNAsk: 모든 질문에 답변 (프롬프트 레벨에서 처리)
+      // ✅ 일반 모드: 본인 관련 논란만 Google Search 강제 호출
       const knowledgeCheckResults: Map<number, any> = new Map();
-      {
+      const isCallNAsk = !!(groupChat as any)?.callnaskConfig || !!(groupChat as any)?.isCallnaskTemplate;
+      
+      if (!isCallNAsk) {
+        // 일반 모드에서만 knowledgeDomain 체크 (본인 논란 감지용)
         for (const agent of mentionedAgents) {
           if (agent.knowledgeDomain && agent.knowledgeDomain.trim()) {
             try {
@@ -597,20 +601,6 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
                 boundaryCheck.forceWebSearch = true; // 플래그 추가
               }
               
-              // ✅ 새로운 정책: knowledgeDomain 밖이더라도 답변 시도
-              // - 검색 결과가 있으면 → 검색 결과 기반 답변
-              // - 검색 결과가 없어도 → LLM Internal Knowledge로 최선의 답변
-              // - 거절은 "진짜 전혀 모르는 질문"일 때만 (예: 전문 용어, 미래 예측 등)
-              if (boundaryCheck.mode === "unknown" || boundaryCheck.world_guard === "out") {
-                console.log(`[⚠️ 지식 영역 밖] ${agent.name}: ${boundaryCheck.reason}`);
-                console.log(`[💡 새 정책] knowledgeDomain 밖이지만 답변 시도 (검색 또는 Internal Knowledge 활용)`);
-                
-                // ❌ 즉시 거절하지 않고, LLM이 스스로 판단하게 함
-                // LLM에게 "전문 영역 밖이지만 최선을 다해 답변하라"는 지침 전달
-                boundaryCheck.mode = "answer_with_caution"; // 새로운 모드
-                boundaryCheck.reason = `${boundaryCheck.reason} (⚠️ 전문 영역 밖이지만 답변 시도)`;
-              }
-              
               console.log(`[✅ 답변 진행] ${agent.name}: ${boundaryCheck.reason}`);
             } catch (error) {
               console.error(`[⚠️ knowledgeDomain 체크 실패] ${agent.name}:`, error);
@@ -618,6 +608,8 @@ ${debateIntensity >= 0.7 ? '강하게' : debateIntensity >= 0.5 ? '균형있게'
             }
           }
         }
+      } else {
+        console.log(`[🎯 CallNAsk 모드] knowledgeDomain 체크 건너뛰기 - 모든 질문 답변 허용`);
       }
       
       // 시나리오 ID 생성
