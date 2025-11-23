@@ -13,6 +13,63 @@ import {
 } from './llmClassifier.js';
 
 /**
+ * 🚦 Smart Router: 검색 필요성 판단 (비용 절감 최적화)
+ * @param question 사용자 질문
+ * @returns "SEARCH_REQUIRED" | "DIRECT_ANSWER"
+ */
+async function determineSearchNecessity(question: string): Promise<string> {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      console.warn('[⚠️ Smart Router] GEMINI_API_KEY 없음 - SEARCH_REQUIRED로 Fallback');
+      return 'SEARCH_REQUIRED';
+    }
+    
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-1.5-flash', // ✅ 가장 빠른 모델 사용
+      generationConfig: {
+        temperature: 0,
+        maxOutputTokens: 5, // ✅ 단어 하나만 생성 (SEARCH_REQUIRED 또는 DIRECT_ANSWER)
+      }
+    });
+    
+    const prompt = `You are a Search Intent Classifier. Determine if the user's query requires an external Google Search.
+
+Return \`SEARCH_REQUIRED\` if:
+- The query asks for recent news, current events (2024-2025), or real-time data.
+- The query is about specific factual verification or controversial modern topics.
+
+Return \`DIRECT_ANSWER\` if:
+- The query is about general knowledge, history, philosophy, or concepts.
+- The query is a greeting or simple conversation.
+
+Output ONLY the classification string.
+
+Query: "${question}"
+
+Classification:`;
+    
+    const result = await model.generateContent(prompt);
+    const response = result.response.text().trim().toUpperCase();
+    
+    // ✅ 응답 정규화 (SEARCH_REQUIRED 또는 DIRECT_ANSWER만 허용)
+    if (response.includes('SEARCH_REQUIRED')) {
+      return 'SEARCH_REQUIRED';
+    } else if (response.includes('DIRECT_ANSWER')) {
+      return 'DIRECT_ANSWER';
+    } else {
+      console.warn(`[⚠️ Smart Router] 예상 밖 응답: "${response}" - SEARCH_REQUIRED로 Fallback`);
+      return 'SEARCH_REQUIRED';
+    }
+  } catch (error) {
+    console.error('[❌ Smart Router] 에러 발생:', error);
+    // 🛡️ Fail-safe: 에러 시 무조건 검색 수행 (정보 누락 방지)
+    return 'SEARCH_REQUIRED';
+  }
+}
+
+/**
  * 캐시 TTL (30일) - 레거시, 동적 TTL로 대체됨
  */
 const CACHE_TTL_SECONDS = 30 * 24 * 60 * 60;
@@ -994,13 +1051,16 @@ export async function extractPerspectives(
 
 ⚠️ CRITICAL INSTRUCTIONS - GROUNDING ENFORCEMENT:
 - Current Date: ${currentDate}
-- You MUST prioritize the provided "Search Results" over your internal training data.
+${searchResults.length > 0 ? `- You MUST prioritize the provided "Search Results" over your internal training data.
 - If the search results contain recent news (2024-2025), you MUST use that information.
 - DO NOT reference outdated events (like 2022 election pledges, 2021 policy announcements) as current situations.
 - The provided context contains the top 20 most relevant articles with publication dates.
 - Each dialogue MUST be grounded in the specific facts from the search results.
 - Cite specific article indices like "[5]번 기사" and mention concrete dates/events from 2024-2025.
-- If all search results are old (pre-2024), explicitly state "최근 보도에 따르면" without specific years.
+- If all search results are old (pre-2024), explicitly state "최근 보도에 따르면" without specific years.` : `- **DIRECT_ANSWER MODE**: No search results provided. Generate perspectives based on your Internal Knowledge.
+- Even without search results, you MUST still generate diverse perspectives (minimum 3, maximum 5) relevant to the topic.
+- Use general knowledge, historical context, and philosophical viewpoints to create meaningful debates.
+- Do NOT claim to have specific news or data - frame responses as general analysis or historical patterns.`}
 
 ⚠️ DIALOGUE STYLE RULES:
 - NEVER use the term "메인 답변" or "참고 답변" in the dialogue.
@@ -1235,7 +1295,16 @@ export async function searchWithPerspectives(
       snippet: source.snippet || source.text || ''
     }));
   } else {
-    // 💡 우선순위 2: DB 캐시 조회
+    // 🚦 Smart Router: 검색 필요성 판단 (비용 절감)
+    const searchIntent = await determineSearchNecessity(normalizedQuestion);
+    console.log(`[🚦 Smart Router] Intent: ${searchIntent} (Question: "${normalizedQuestion.substring(0, 50)}...")`);
+    
+    if (searchIntent === 'DIRECT_ANSWER') {
+      console.log('[💡 Smart Router] 검색 스킵 - 일반 지식 질문으로 판단됨 (비용 절감)');
+      searchResults = []; // 빈 배열 → extractPerspectives에서 Internal Knowledge 사용
+    } else {
+      // SEARCH_REQUIRED인 경우에만 캐시 조회 및 검색 수행
+      // 💡 우선순위 2: DB 캐시 조회
     try {
       const cachedResults = await db
         .select()
@@ -1309,13 +1378,20 @@ export async function searchWithPerspectives(
       finalSearchQuery = `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`;
     }
     
-    console.log(`[🔍 2단계] 50개 검색 수행 중... (skipKeywordExtraction=true)`);
-    // ✅ 항상 skipKeywordExtraction=true - 이미 통합 함수에서 키워드 추출 완료
-    searchResults = await executeGoogleSearch(finalSearchQuery, 50, true);
+      console.log(`[🔍 2단계] 50개 검색 수행 중... (skipKeywordExtraction=true)`);
+      // ✅ 항상 skipKeywordExtraction=true - 이미 통합 함수에서 키워드 추출 완료
+      searchResults = await executeGoogleSearch(finalSearchQuery, 50, true);
+    }
   }
   
-  if (searchResults.length === 0) {
-    console.log(`[⚠️ 검색 결과 없음] 빈 결과 반환`);
+  // 4. LLM 역할 캐스팅 + 시나리오 작성 (인물 추출 + 관점 태깅 + dialogue 생성)
+  // searchResults가 빈 배열이어도 extractPerspectives는 Internal Knowledge로 처리
+  console.log(`[🎭 3단계] 역할 캐스팅${originalAnswer ? ' + 대사 생성' : ''} 중... (${searchResults.length}개 결과${searchResults.length === 0 ? ' - Internal Knowledge 사용' : ''})`);
+  const perspectives = await extractPerspectives(topic, searchResults, originalAnswer, agentName);
+  
+  // ✅ perspectives가 비어있으면 에러 반환
+  if (perspectives.length === 0) {
+    console.log(`[⚠️ 관점 추출 실패] 빈 결과 반환`);
     return {
       query: cacheKey,
       searchResults: [],
@@ -1324,10 +1400,6 @@ export async function searchWithPerspectives(
       classificationType: 'LEVEL_1_LONG_TERM'
     };
   }
-  
-  // 4. LLM 역할 캐스팅 + 시나리오 작성 (인물 추출 + 관점 태깅 + dialogue 생성)
-  console.log(`[🎭 3단계] 역할 캐스팅${originalAnswer ? ' + 대사 생성' : ''} 중... (${searchResults.length}개 결과)`);
-  const perspectives = await extractPerspectives(topic, searchResults, originalAnswer, agentName);
   
   // 5. DB 저장
   try {
