@@ -27,7 +27,7 @@ async function determineSearchNecessity(question: string): Promise<string> {
     
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({ 
-      model: 'gemini-1.5-flash', // ✅ 안정 버전 사용 (404 에러 방지)
+      model: 'gemini-1.5-flash-latest', // ✅ Google API v1beta에서 지원하는 안정 버전
       generationConfig: {
         temperature: 0,
         maxOutputTokens: 5, // ✅ 단어 하나만 생성 (SEARCH_REQUIRED 또는 DIRECT_ANSWER)
