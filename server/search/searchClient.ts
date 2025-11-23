@@ -333,7 +333,7 @@ export async function executeGoogleSearch(
         }
       }
 
-      // groundingSupports에서 스니펫 매핑
+      // groundingSupports에서 스니펫 매핑 + 날짜 파싱
       if (groundingMetadata.groundingSupports) {
         for (const support of groundingMetadata.groundingSupports) {
           // SDK 타입 정의 오류(오타 포함) 우회
@@ -341,6 +341,13 @@ export async function executeGoogleSearch(
           const chunkIndex = supportAny.groundingChunkIndices?.[0] || supportAny.groundingChunckIndices?.[0]; // 오타 대응
           if (chunkIndex !== undefined && chunks[chunkIndex] && supportAny.segment?.text) {
             chunks[chunkIndex].snippet = supportAny.segment.text;
+            
+            // 🗓️ snippet에서 날짜 파싱 시도 (정규식)
+            const snippet = supportAny.segment.text;
+            const dateMatch = snippet.match(/(\d{4})[년\-\.](\d{1,2})[월\-\.](\d{1,2})[일\-\.]?|\d{4}\-\d{2}\-\d{2}|20\d{2}년 \d{1,2}월 \d{1,2}일/);
+            if (dateMatch) {
+              chunks[chunkIndex].publishedTime = dateMatch[0];
+            }
           }
         }
       }
@@ -924,17 +931,18 @@ export async function extractPerspectives(
 ⚠️ CRITICAL INSTRUCTIONS - GROUNDING ENFORCEMENT:
 - You MUST prioritize the provided "Search Results" over your internal training data.
 - If the search results contain recent news (2024-2025), you MUST use that information.
-- DO NOT reference outdated events (like 2022 election pledges) as current situations.
+- DO NOT reference outdated events (like 2022 election pledges, 2021 policy announcements) as current situations.
 - The provided context contains the top 20 most relevant articles with publication dates.
 - Each dialogue MUST be grounded in the specific facts from the search results.
-- Mention concrete recent events, dates, or statistics from the articles.
+- Cite specific article indices like "[5]번 기사" and mention concrete dates/events from 2024-2025.
+- If all search results are old (pre-2024), explicitly state "최근 보도에 따르면" without specific years.
 
-당신은 토론 시나리오 작가입니다. 아래 질문에 대한 "메인 답변"을 분석하고, 이에 반박하거나 다른 시각을 제시할 인물 **최소 3명, 최대 5명**을 캐스팅한 뒤, 각 인물의 **실제 대사(dialogue)**를 작성하세요.
+당신은 토론 시나리오 작가입니다. 아래 질문에 대한 첫 번째 답변을 참고하여, 이에 반박하거나 다른 시각을 제시할 인물 **최소 3명, 최대 5명**을 캐스팅한 뒤, 각 인물의 **실제 대사(dialogue)**를 작성하세요.
 
 # 사용자 질문
 "${query}"
 
-# 메인 답변 (Original Answer)
+# 참고 답변
 """
 ${originalAnswer}
 """
@@ -948,11 +956,13 @@ ${resultsContext}
 3. **역할 정의**: 그 사람이 이 사건/주제에서 어떤 역할을 맡고 있는지 한 단어로 정의하십시오.
 4. **관점 요약**: 그 사람이 이 사건/주제를 바라보는 관점을 한 문장으로 요약하십시오.
 5. **기사 분류**: 각 인물에게 유리한(supportive) 내용이 담긴 기사의 인덱스 번호를 찾아 배열로 반환하십시오.
-6. **대사 작성 (dialogue)**: 각 인물이 **메인 답변을 읽고** 반박하거나 코멘트하는 대사를 작성하십시오.
+6. **대사 작성 (dialogue)**: 각 인물이 **위 답변에 대해** 반박하거나 코멘트하는 대사를 작성하십시오.
    - **1인칭 화법 필수** ("저는", "우리는", "저희 OOO는")
    - **3인칭 서술 금지** ("~라고 주장합니다" 같은 표현 X)
-   - **검색 결과의 최신 팩트 기반** (제공된 기사의 구체적 날짜/수치/사건 언급 필수)
-   - **과거 이벤트를 현재 상황으로 언급 금지** (예: 2022년 공약을 현재 정책으로 말하지 말 것)
+   - **검색 결과의 최신 팩트 기반 필수** (제공된 기사의 구체적 날짜/수치/사건 언급)
+   - **검색 결과 인용** ("[5]번 기사에 따르면", "[12]번 보도에서는" 등 출처 명시)
+   - **과거 이벤트를 현재 상황으로 언급 절대 금지** (2022년 공약, 2021년 정책을 현재형으로 말하지 말 것)
+   - **"메인 답변", "참고 답변" 같은 메타 용어 사용 금지** (대화에 자연스럽게 녹여서 표현)
    - **대화하듯 자연스러운 존댓말**
    - **2~3문장, 임팩트 있게**
 
