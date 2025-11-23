@@ -94,6 +94,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
   const [perspectivesByMessage, setPerspectivesByMessage] = useState<Record<number, PersonaMetadata[]>>({});
   const [loadingPerspectives, setLoadingPerspectives] = useState(false);
   const [currentPerspective, setCurrentPerspective] = useState<Record<number, PersonaMetadata | null>>({});
+  const [failedPerspectiveIds, setFailedPerspectiveIds] = useState<number[]>([]); // ✅ Set 대신 배열 사용
 
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
   
@@ -186,18 +187,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       // ✅ 에러 처리: success: false 응답
       if (!data.success) {
         console.error(`[❌ PERSPECTIVES] ${data.errorCode || 'UNKNOWN'}:`, data.message);
+        
+        // 🛑 실패한 메시지 ID 추적하여 무한 루프 방지 (불변 배열)
+        setFailedPerspectiveIds(prev => prev.includes(messageId) ? prev : [...prev, messageId]);
+        
         toast({
           variant: "destructive",
           title: "관점 분석 실패",
           description: data.message || "관점을 찾을 수 없습니다.",
         });
-        // ✅ 빈 배열 저장하지 않음 (재시도 가능하도록)
         return;
       }
       
       // ✅ 빈 배열 체크
       if (!data.perspectives || data.perspectives.length === 0) {
         console.warn(`[⚠️ PERSPECTIVES] No perspectives for message ${messageId}`);
+        
+        // 🛑 빈 배열도 실패로 추적 (불변 배열)
+        setFailedPerspectiveIds(prev => prev.includes(messageId) ? prev : [...prev, messageId]);
+        
         toast({
           title: "관점 없음",
           description: "이 주제에서 다양한 관점을 찾을 수 없었습니다.",
@@ -206,6 +214,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       }
       
       console.log(`[🎭 PERSPECTIVES] Fetched ${data.perspectives.length} perspectives for message ${messageId} (reused: ${data.sourcesReused || false})`, data);
+      
+      // ✅ 성공 시 실패 목록에서 제거 (일시적 오류 복구)
+      setFailedPerspectiveIds(prev => prev.filter(id => id !== messageId));
       
       setPerspectivesByMessage(prev => {
         const updated = {
@@ -226,6 +237,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       });
     } catch (error) {
       console.error('[🎭 ERROR] Failed to fetch perspectives:', error);
+      
+      // 🛑 네트워크 오류도 실패로 추적 (불변 배열)
+      setFailedPerspectiveIds(prev => prev.includes(messageId) ? prev : [...prev, messageId]);
+      
       toast({
         variant: "destructive",
         title: "네트워크 오류",
@@ -260,22 +275,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       const currentPerspectives = lastMsg.id ? perspectivesByMessage[lastMsg.id] : undefined;
       const hasPerspectives = currentPerspectives && currentPerspectives.length > 0;
       
+      // 🛑 이미 실패한 메시지는 재시도하지 않음
+      const hasFailed = lastMsg.id && failedPerspectiveIds.includes(lastMsg.id);
+      
       console.log('[🎭 CHECK]', {
         lastMsgId: lastMsg.id,
         lastMsgAgentId: lastMsg.agentId,
         prevMsgAgentId: prevMsg.agentId,
         hasPerspectives,
         perspectivesCount: currentPerspectives?.length || 0,
-        isLoading: loadingPerspectives
+        isLoading: loadingPerspectives,
+        hasFailed // ✅ 실패 여부 추가
       });
       
-      // 에이전트 메시지이고, 이전 메시지가 사용자 메시지이며, 아직 perspectives가 없는 경우
+      // 에이전트 메시지이고, 이전 메시지가 사용자 메시지이며, 아직 perspectives가 없고, 실패하지 않은 경우
       if (
         lastMsg.agentId && 
         !prevMsg.agentId && // 이전 메시지가 사용자 메시지 (agentId 없음)
         lastMsg.id &&
         !hasPerspectives && // ✅ 빈 배열 체크 수정
-        !loadingPerspectives
+        !loadingPerspectives &&
+        !hasFailed // 🛑 실패한 메시지 제외
       ) {
         // 질문 내용에서 topic 추출 (간단하게 처음 50자 사용)
         const question = prevMsg.content;
@@ -285,7 +305,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
         fetchPerspectives(topic, question, lastMsg.id);
       }
     }
-  }, [messages, embedCode, perspectivesByMessage, loadingPerspectives]);
+  }, [messages, embedCode, perspectivesByMessage, loadingPerspectives, failedPerspectiveIds]);
 
   const { data: trendingTopics = [] } = useQuery<TrendingTopic[]>({
     queryKey: [`/api/embed/${embedCode}/trending`],

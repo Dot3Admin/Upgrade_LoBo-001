@@ -275,7 +275,7 @@ export async function executeGoogleSearch(
   maxResults: number = 50,
   skipKeywordExtraction: boolean = false
 ): Promise<SearchChunk[]> {
-  const MAX_RETRIES = 3;
+  const MAX_RETRIES = 2; // ✅ 3회 → 2회로 감소 (신뢰성 유지하면서 LLM 호출 최소화)
   const BASE_DELAY = 1000; // 1초
   
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
@@ -716,16 +716,19 @@ async function processExtendedCacheAsync(
 }
 
 /**
- * 관점 기반 복합 쿼리 생성 (찬성/반대 키워드 포함)
+ * 🎯 통합 검색 메타데이터 생성 (복합 쿼리 + 키워드 추출을 단일 LLM 호출로 처리)
  * @param topic 검색 주제
- * @returns 양쪽 관점이 포함된 복합 쿼리
+ * @returns { composite_query: 복합 쿼리, search_keywords: 핵심 키워드 }
  */
-export async function generateCompositeQuery(topic: string): Promise<string> {
+export async function generateSearchMetadata(topic: string): Promise<{ compositeQuery: string; searchKeywords: string }> {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      console.log('[⚠️ 복합 쿼리 생성] API 키 없음 - 기본 쿼리 사용');
-      return `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`;
+      console.log('[⚠️ 검색 메타데이터 생성] API 키 없음 - 기본값 사용');
+      return {
+        compositeQuery: `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`,
+        searchKeywords: topic
+      };
     }
     
     const genAI = new GoogleGenerativeAI(apiKey);
@@ -733,45 +736,76 @@ export async function generateCompositeQuery(topic: string): Promise<string> {
       model: 'gemini-2.5-flash',
       generationConfig: {
         temperature: 0.3,
-        maxOutputTokens: 200
+        maxOutputTokens: 300,
+        responseMimeType: 'application/json'
       }
     });
     
-    const prompt = `다음 주제에 대한 검색 쿼리를 만들어주세요. 찬성과 반대 양쪽의 관점을 모두 포함해야 합니다.
+    const prompt = `당신은 Google 검색 최적화 전문가입니다. 다음 주제에 대해 검색에 필요한 메타데이터를 JSON 형식으로 생성하세요.
 
 주제: "${topic}"
 
-요구사항:
-1. 주제의 핵심 키워드 추출
-2. 찬성/방어 측 키워드 3~5개 (예: 무혐의, 결백, 반박, 입장, 변호)
-3. 반대/공격 측 키워드 3~5개 (예: 구형, 혐의, 공모, 유죄, 고발)
+출력 요구사항:
+1. **composite_query**: 찬성/반대 양쪽 관점을 포함하는 복합 검색 쿼리
+   - 찬성/방어 측 키워드 (예: 무혐의, 결백, 반박, 입장, 변호)
+   - 반대/공격 측 키워드 (예: 구형, 혐의, 공모, 유죄, 고발)
+   - 형식: "핵심키워드" AND ((찬성키워드1 OR 찬성키워드2) OR (반대키워드1 OR 반대키워드2))
 
-출력 형식 (Google Search 쿼리):
-"핵심키워드" AND ((찬성키워드1 OR 찬성키워드2 OR ...) OR (반대키워드1 OR 반대키워드2 OR ...))
+2. **search_keywords**: Google 검색에 최적화된 간결한 키워드 (3-5개 단어)
+   - 불필요한 조사/어미 제거
+   - 명사와 고유명사 위주
 
 예시:
-입력: "김건희 도이치모터스 의혹"
-출력: "김건희 도이치모터스" AND ((무혐의 OR 결백 OR 반박 OR 입장 OR 변호인) OR (구형 OR 혐의 OR 공모 OR 유죄 OR 고발))
+입력: "김건희 도이치모터스 주가 조작 의혹에 대한 재판 진행 상황"
+출력:
+{
+  "composite_query": "김건희 도이치모터스" AND ((무혐의 OR 결백 OR 반박 OR 입장 OR 변호인) OR (구형 OR 혐의 OR 공모 OR 유죄 OR 고발))",
+  "search_keywords": "김건희 도이치모터스 주가 조작 재판"
+}
 
-검색 쿼리:`;
+JSON 응답:`;
 
     const result = await model.generateContent(prompt);
     const response = result.response;
-    const compositeQuery = response.text().trim();
+    let text = response.text().trim();
     
-    // ✅ 빈 응답 방어: fallback 사용
-    if (!compositeQuery || compositeQuery.length === 0) {
-      console.log(`[⚠️ 복합 쿼리 생성] 빈 응답 - 기본 쿼리 사용`);
-      return `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`;
+    // 🧹 코드 블록 제거
+    text = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '');
+    
+    try {
+      const parsed = JSON.parse(text);
+      
+      // ✅ 빈 응답 방어
+      const compositeQuery = parsed.composite_query || parsed.compositeQuery || `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`;
+      const searchKeywords = parsed.search_keywords || parsed.searchKeywords || topic;
+      
+      console.log(`[🎯 검색 메타데이터] "${topic}"\n  → 복합 쿼리: "${compositeQuery}"\n  → 키워드: "${searchKeywords}"`);
+      
+      return { compositeQuery, searchKeywords };
+      
+    } catch (parseError: any) {
+      console.error('[❌ JSON 파싱 실패] 기본값 사용:', text.substring(0, 200));
+      return {
+        compositeQuery: `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`,
+        searchKeywords: topic
+      };
     }
     
-    console.log(`[🎯 복합 쿼리 생성] "${topic}" → "${compositeQuery}"`);
-    return compositeQuery;
-    
   } catch (error) {
-    console.error('[❌ 복합 쿼리 생성 실패] 기본 쿼리 사용:', error);
-    return `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`;
+    console.error('[❌ 검색 메타데이터 생성 실패] 기본값 사용:', error);
+    return {
+      compositeQuery: `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`,
+      searchKeywords: topic
+    };
   }
+}
+
+/**
+ * @deprecated 레거시 함수 - generateSearchMetadata 사용 권장
+ */
+export async function generateCompositeQuery(topic: string): Promise<string> {
+  const { compositeQuery } = await generateSearchMetadata(topic);
+  return compositeQuery;
 }
 
 /**
@@ -979,11 +1013,37 @@ export async function searchWithPerspectives(
     }
     
     // 💡 우선순위 3: 새 검색 수행
-    console.log(`[🎯 1단계] 복합 쿼리 생성 중...`);
-    const compositeQuery = await generateCompositeQuery(topic);
+    console.log(`[🎯 1단계] 검색 메타데이터 생성 중... (통합 LLM 호출)`);
     
-    console.log(`[🔍 2단계] 50개 검색 수행 중...`);
-    searchResults = await executeGoogleSearch(compositeQuery, 50, false);
+    // ✅ 항상 skipKeywordExtraction=true (통합 함수에서 이미 처리)
+    let finalSearchQuery = `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`; // 기본값
+    
+    try {
+      const { compositeQuery, searchKeywords } = await generateSearchMetadata(topic);
+      
+      // compositeQuery는 이미 완전한 검색 쿼리이므로 그대로 사용
+      // searchKeywords는 백업용 (compositeQuery가 비어있을 경우)
+      finalSearchQuery = compositeQuery || `${searchKeywords} (찬성 OR 반대 OR 무혐의 OR 혐의)`;
+      
+      console.log(`[✅ 메타데이터 성공]\n  복합 쿼리: "${compositeQuery}"\n  키워드: "${searchKeywords}"\n  최종 쿼리: "${finalSearchQuery}"`);
+      
+    } catch (metadataError: any) {
+      // ✅ 429 오류 등 LLM 실패 시 원본 주제 사용
+      const is429Error = metadataError?.status === 429 || 
+        (metadataError?.message && metadataError.message.includes('quota'));
+      
+      if (is429Error) {
+        console.warn(`[⚠️ 429 에러] 메타데이터 생성 스킵, 원본 주제 사용: "${topic}"`);
+      } else {
+        console.error(`[❌ 메타데이터 실패] 원본 주제 사용:`, metadataError);
+      }
+      
+      finalSearchQuery = `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`;
+    }
+    
+    console.log(`[🔍 2단계] 50개 검색 수행 중... (skipKeywordExtraction=true)`);
+    // ✅ 항상 skipKeywordExtraction=true - 이미 통합 함수에서 키워드 추출 완료
+    searchResults = await executeGoogleSearch(finalSearchQuery, 50, true);
   }
   
   if (searchResults.length === 0) {
