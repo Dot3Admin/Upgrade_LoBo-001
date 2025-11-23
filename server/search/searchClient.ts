@@ -775,6 +775,8 @@ JSON만 출력하세요 (설명 없이):`;
     const response = result.response;
     const text = response.text().trim();
     
+    console.log(`[📥 Gemini 원시 응답] (${text.length}자):\n${text.substring(0, 500)}`);
+    
     const parsed = safeParseJSON<any>(text);
     
     if (parsed) {
@@ -788,7 +790,7 @@ JSON만 출력하세요 (설명 없이):`;
       
       return { compositeQuery, searchKeywords, complexity, topicCategory };
     } else {
-      console.warn('[⚠️ JSON 파싱 실패] Fallback 사용');
+      console.error(`[⚠️ JSON 파싱 실패] safeParseJSON returned null. Raw text:\n${text}`);
       return createFallbackMetadata(topic);
     }
     
