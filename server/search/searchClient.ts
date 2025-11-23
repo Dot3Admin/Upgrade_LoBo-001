@@ -1300,7 +1300,49 @@ ${resultsContext}
 - blue: 전문가/학자 (분석가)
 - gray: 언론/관찰자 (중립)
 
-# Grounding 예시 (One-Shot Example)
+# Few-Shot Examples (실제 케이스 예시)
+
+## Example 1: Political Election (정치 선거)
+Query: "트럼프 3번째 선거에서 맞붙은 경쟁자"
+Search Results:
+[0] Donald Trump wins 2024 presidential election against Kamala Harris (Date: 2024-11-06)
+[1] Harris concedes defeat, calls for peaceful transition (Date: 2024-11-06)
+[2] Republican sweep: Trump secures both White House and Congress (Date: 2024-11-07)
+
+✅ GOOD Output (3-4 diverse perspectives):
+{
+  "perspectives": [
+    {
+      "name": "Kamala Harris",
+      "role": "민주당 후보",
+      "stance": "선거 결과를 수용하며 평화적 권력 이양을 강조",
+      "sentiment": "CRITICAL",
+      "supportive_indices": [1],
+      "color": "blue",
+      "dialogue": "[1]번 보도처럼 저는 패배를 인정하고 평화적 권력 이양을 약속했습니다. 하지만 우리가 싸운 가치들은 계속될 것입니다."
+    },
+    {
+      "name": "Republican Party Leadership",
+      "role": "여당",
+      "stance": "역사적 승리를 축하하며 정책 실행 준비",
+      "sentiment": "SUPPORTIVE",
+      "supportive_indices": [0, 2],
+      "color": "red",
+      "dialogue": "[2]번 기사에 나온 것처럼 우리는 백악관과 의회를 모두 장악했습니다. 이제 미국을 다시 위대하게 만들 시간입니다."
+    },
+    {
+      "name": "Political Analysts",
+      "role": "분석가",
+      "stance": "양극화 심화와 향후 정치 지형 변화 주시",
+      "sentiment": "NEUTRAL",
+      "supportive_indices": [2],
+      "color": "gray",
+      "dialogue": "이번 선거는 단순한 승패를 넘어 미국 정치의 패러다임 전환을 의미합니다. 향후 4년간 정책 방향을 면밀히 분석해야 합니다."
+    }
+  ]
+}
+
+## Example 2: Interest Rate Policy (금리 정책)
 Query: "Recent interest rate policy"
 Search Result: "[Central Bank News] (Date: 2025-11-01): The base rate was lowered to 2.5% yesterday."
 
@@ -1309,6 +1351,8 @@ Search Result: "[Central Bank News] (Date: 2025-11-01): The base rate was lowere
 
 ✅ GOOD Output (Grounded in search results):
 "dialogue": "바로 어제 11월 1일, 기준금리가 드디어 2.5%로 인하되었습니다. 저희 중앙은행은 이 결정이 경제 회복에 긍정적 영향을 미칠 것으로 기대합니다."
+
+⚠️ KEY TAKEAWAY: ALWAYS generate 3-4 perspectives with diverse viewpoints, grounded in search results with specific dates and facts.
 
 JSON 응답:`
       : `Current Date: ${currentDate}
