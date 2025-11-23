@@ -1010,7 +1010,10 @@ export async function extractPerspectives(
 ${agentName ? `- The original answer was written by: "${agentName}"${honorific ? ` (Role: ${role})` : ''}` : ''}
 ${honorific ? `- **STRICT REQUIREMENT**: When referencing the original speaker in dialogues, you MUST use the exact honorific: "${honorific}"` : `- **FALLBACK RULE**: When no agentName is provided or honorific cannot be determined, you MUST use neutral terms like "그분", "해당 인물", "말씀하신 내용"`}
 ${honorific ? `- Example phrase to use: "${honorific}께서 말씀하신...", "${honorific}의 주장은...", "${honorific}께서는..."` : ''}
-- **STRICTLY PROHIBITED**: Do NOT use "후보님" unless the honorific explicitly confirms it as "후보님" (this should be rare).
+- **CONDITIONAL TITLE USAGE - '후보님' (Candidate)**:
+  - Use '후보님' ONLY IF the search results explicitly mention that the person is currently running for an election (e.g., 'running for office', 'candidate', 'campaign').
+  - Check the date of the search result. Do NOT use 'Candidate' based on outdated news (e.g., news from 2022 if the current date is ${currentDate}).
+  - If the person is an incumbent official (e.g., President, Governor) or holding a specific office, use that title instead (e.g., '대통령님', '지사님').
 - **NEVER GUESS**: Do NOT invent or guess honorifics based on context. Only use the provided honorific or neutral terms.
 - If uncertain, default to "그 의견", "해당 주장", "말씀하신 내용" rather than risk using the wrong title.
 
@@ -1161,17 +1164,11 @@ JSON 응답:`;
       if (p.dialogue) {
         const originalDialogue = p.dialogue;
         
-        // 1. "메인 답변", "참고 답변" 치환
+        // 1. "메인 답변", "참고 답변" 치환 (메타 용어 금지)
         p.dialogue = p.dialogue.replace(/메인\s*답변/g, '말씀하신 내용')
                                 .replace(/참고\s*답변/g, '말씀하신 내용');
         
-        // 2. 부적절한 호칭 강제 치환
-        // "후보님" 항상 금지 (mapping에서 제거했으므로)
-        if (p.dialogue.includes('후보님')) {
-          console.warn(`[⚠️ HONORIFIC VIOLATION] "${p.name}" dialogue contains "후보님" (strictly prohibited)`);
-          p.dialogue = p.dialogue.replace(/후보님/g, '말씀하신 내용');
-        }
-        // "대통령님" 외국 지도자 오용 방지 (honorific이 "전직 대통령님"이 아닌 경우)
+        // 2. "대통령님" 외국 지도자 오용 방지 (honorific이 "전직 대통령님"이 아닌 경우)
         if (honorific !== '전직 대통령님' && p.dialogue.match(/\b(조|바이든|트럼프|시진핑|푸틴)\b.*대통령님/)) {
           console.warn(`[⚠️ HONORIFIC VIOLATION] "${p.name}" dialogue applies Korean honorific to foreign leader`);
           p.dialogue = p.dialogue.replace(/대통령님/g, '대통령');
@@ -1182,6 +1179,11 @@ JSON 응답:`;
           console.error(`[❌ MISSING HONORIFIC] "${p.name}" dialogue MUST use "${honorific}" but doesn't. Dialogue: "${p.dialogue.substring(0, 100)}..."`);
           // ✅ 강제 주입: dialogue 앞에 honorific 추가
           p.dialogue = `${honorific}께서 말씀하신 내용에 대해, ${p.dialogue}`;
+        }
+        
+        // 4. "후보님" 로깅 (조건부 사용 허용, 강제 치환하지 않음)
+        if (p.dialogue.includes('후보님')) {
+          console.log(`[ℹ️ CONDITIONAL TITLE] "${p.name}" dialogue uses "후보님" (context-aware usage allowed)`);
         }
         
         // 4. 로깅: 치환 발생 여부
