@@ -925,11 +925,12 @@ async function processExtendedCacheAsync(
 }
 
 /**
- * 🎯 통합 검색 메타데이터 생성 (복합 쿼리 + 키워드 추출을 단일 LLM 호출로 처리)
+ * 🎯 통합 검색 메타데이터 생성 (Agentic RAG 패턴 - Reasoning → Query)
  * @param topic 검색 주제
- * @returns { composite_query: 복합 쿼리, search_keywords: 핵심 키워드 }
+ * @returns { reasoning: CoT 추론 과정, composite_query: 복합 쿼리, search_keywords: 핵심 키워드 }
  */
 export interface SearchMetadata {
+  reasoning?: string;  // 🧠 CoT: LLM의 추론 과정 (디버깅 및 품질 검증용)
   compositeQuery: string;
   searchKeywords: string;
   complexity?: 'simple' | 'moderate' | 'complex' | 'expert';
@@ -990,7 +991,7 @@ export async function generateSearchMetadata(topic: string, agentName?: string):
     
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({ 
-      model: 'gemini-2.5-flash',
+      model: 'gemini-1.5-flash',  // 🛡️ 안정적인 모델 사용 (실험적 모델 회피)
       safetySettings: [
         {
           category: HarmCategory.HARM_CATEGORY_HARASSMENT,
@@ -1010,8 +1011,8 @@ export async function generateSearchMetadata(topic: string, agentName?: string):
         },
       ],
       generationConfig: {
-        temperature: 0.3,
-        maxOutputTokens: 8192  // ✅ 증가: 복잡한 JSON 응답을 위한 충분한 토큰 (MAX_TOKENS 오류 해결)
+        temperature: 0.2,  // 🎯 더 낮은 temperature로 일관성 향상
+        maxOutputTokens: 8192
       }
     });
     
@@ -1093,20 +1094,56 @@ Detect: "1st/첫", "2nd/두번째", "3rd/3번째", "last/마지막", "next/다�
 4. **CRITICAL:** Include the EXACT YEAR whenever you can determine it (do NOT guess if uncertain)`
       : '';
     
-    const prompt = `Current Date: 2025-11-23
+    const prompt = `🤖 **AGENTIC RAG SYSTEM - Chain of Thought Query Generation**
+
+Current Date: ${currentDate}
 
 Topic: "${topic}"${agentContext}
 
-Respond ONLY with JSON in this format:
+---
+
+⚠️ **CRITICAL INSTRUCTION: YOU MUST OUTPUT IN THIS EXACT ORDER**
+
+1️⃣ **FIRST: Output "reasoning" field** - Explain your thought process step-by-step
+2️⃣ **SECOND: Output query fields** - Generate the search queries based on your reasoning
+
+---
+
+🎯 **STRICT JSON FORMAT (NO MARKDOWN, NO EXPLANATIONS OUTSIDE JSON):**
 
 {
-  "composite_query": "ENGLISH search query with year + keywords",
+  "reasoning": "Step 1: Analyze the question... Step 2: Identify entity... Step 3: Convert relative to absolute... Step 4: Generate query...",
+  "composite_query": "ENGLISH search query with EXACT YEAR + PROPER NOUNS",
   "search_keywords": "key terms in English",
   "complexity": "simple",
   "topic_category": "general"
 }
 
-JSON only:`;
+---
+
+🚨 **ABSOLUTE REQUIREMENTS:**
+- ✅ Output PURE JSON STRING only (no markdown code blocks like \`\`\`json)
+- ✅ reasoning field MUST come first in the JSON
+- ✅ Convert ALL relative terms ("3rd", "recent", "next") to absolute terms (years, names)
+- ✅ Include EXACT YEAR whenever possible (e.g., "2024", "2025")
+- ✅ Use ENGLISH for better search results
+- ❌ NO conversational text before/after JSON
+- ❌ NO markdown formatting
+- ❌ NO vague terms like "recent election" - specify "2024 election"
+
+---
+
+📝 **EXAMPLE OUTPUT:**
+
+{
+  "reasoning": "User asked about '3rd election'. The agent is Donald Trump. Trump's elections: 2016 (1st), 2020 (2nd), 2024 (3rd). Current year is 2025. The 3rd election refers to 2024. The opponent in 2024 was Kamala Harris.",
+  "composite_query": "Donald Trump 2024 presidential election opponent Kamala Harris results",
+  "search_keywords": "Trump 2024 election Kamala Harris",
+  "complexity": "moderate",
+  "topic_category": "politics"
+}
+
+NOW GENERATE THE JSON:`;
 
     const result = await model.generateContent(prompt);
     const response = result.response;
@@ -1123,14 +1160,17 @@ JSON only:`;
     
     if (parsed) {
       // ✅ 필드 매핑 (snake_case → camelCase)
+      const reasoning = parsed.reasoning || '(no reasoning provided)';
       const compositeQuery = parsed.composite_query || parsed.compositeQuery || `${topic} (찬성 OR 반대)`;
       const searchKeywords = parsed.search_keywords || parsed.searchKeywords || topic;
       const complexity = normalizeComplexity(parsed.complexity);
       const topicCategory = normalizeCategory(parsed.topic_category || parsed.topicCategory);
       
+      // 🧠 CoT Reasoning 로깅 (디버깅 및 품질 검증용)
+      console.log(`[🧠 CoT REASONING] "${topic}"\n  → ${reasoning}`);
       console.log(`[🎯 통합 메타데이터] "${topic}"\n  → 쿼리: "${compositeQuery}"\n  → 키워드: "${searchKeywords}"\n  → 복잡도: ${complexity}\n  → 카테고리: ${topicCategory}`);
       
-      return { compositeQuery, searchKeywords, complexity, topicCategory };
+      return { reasoning, compositeQuery, searchKeywords, complexity, topicCategory };
     } else {
       console.error(`[⚠️ JSON 파싱 실패] safeParseJSON returned null. Raw text:\n${text}`);
       return createFallbackMetadata(topic);
