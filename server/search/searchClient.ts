@@ -909,7 +909,40 @@ export async function generateSearchMetadata(topic: string, agentName?: string):
     });
     
     const agentContext = agentName 
-      ? `\n\n⚠️ CRITICAL INSTRUCTION - SUBJECT REPLACEMENT:\n- The user is asking about "${agentName}"\n- Replace pronouns like "나" (I), "당신" (you), "본인" (oneself), "그" (he/she) with "${agentName}"\n- If the topic lacks a clear subject, prepend "${agentName}" to make it explicit\n- Example: "2번째 선거에서 경쟁자..." → "${agentName} 2번째 선거에서 경쟁자..."\n- Example: "당신의 의견은?" → "${agentName}의 의견은?"\n- This ensures search results are relevant to the actual person being discussed.`
+      ? `\n\n⚠️ CRITICAL INSTRUCTIONS - UNIVERSAL DISAMBIGUATION FOR ALL AGENTS:
+
+1️⃣ SUBJECT INJECTION (주어 명시):
+- The user is asking about "${agentName}"
+- Replace pronouns like "나" (I), "당신" (you), "본인" (oneself), "그" (he/she) with "${agentName}"
+- If the topic lacks a clear subject, prepend "${agentName}" to make it explicit
+- Example: "2번째 선거에서 경쟁자..." → "${agentName} 2번째 선거에서 경쟁자..."
+- Example: "당신의 의견은?" → "${agentName}의 의견은?"
+
+2️⃣ CONCRETIZE ABSTRACT TERMS (추상적 표현 구체화):
+- When the user uses relative terms like "1st/1번째", "2nd/2번째", "3rd/3번째", "last/마지막", "next/다음", "recent/최근", "previous/이전", you MUST convert them into **specific years, proper nouns, or official titles** based on the agentName's known history.
+- Do NOT just copy "2nd election" or "last album". Infer the actual context using your knowledge about ${agentName}.
+- If uncertain about the specific year/event, use the current year (2024-2025) for "recent" queries.
+
+3️⃣ FEW-SHOT EXAMPLES (다양한 도메인):
+- **Politics Example:**
+  Input: Agent="Donald Trump", Query="3번째 선거 경쟁자"
+  Output: "Donald Trump **2024** election opponent Kamala Harris"
+
+- **Music Example:**
+  Input: Agent="BTS", Query="첫 번째 영어 노래"
+  Output: "BTS **Dynamite** single release reviews"
+
+- **Business Example:**
+  Input: Agent="Steve Jobs", Query="마지막으로 만든 기기"
+  Output: "Steve Jobs **iPad 2** announcement or **iPhone 4S** launch"
+
+- **Sports Example:**
+  Input: Agent="손흥민", Query="최근 골 기록"
+  Output: "손흥민 **2024** goal stats Premier League"
+
+4️⃣ APPLY TO ${agentName}:
+- Now generate a search query for "${agentName}" using the same disambiguation logic as the examples above.
+- This ensures search results are relevant and temporally accurate.`
       : '';
     
     const prompt = `주제: "${topic}"${agentContext}
