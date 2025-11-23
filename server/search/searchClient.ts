@@ -861,6 +861,7 @@ export interface Perspective {
   sentiment: 'SUPPORTIVE' | 'CRITICAL' | 'NEUTRAL';
   supportive_indices: number[];
   color?: string;
+  dialogue?: string; // 1인칭 반박 대사 (시나리오 작가 모드)
 }
 
 /**
@@ -875,14 +876,16 @@ export interface PerspectiveSearchResult {
 }
 
 /**
- * LLM 기반 역할 캐스팅 (검색 결과에서 관점 인물 추출 + 태깅)
+ * LLM 기반 역할 캐스팅 + 시나리오 작성 (검색 결과에서 관점 인물 추출 + 반박 대사 생성)
  * @param query 검색 쿼리
  * @param searchResults 검색 결과 배열 (최대 50개)
- * @returns 관점 인물 리스트 및 각 인물별 유리한 기사 인덱스
+ * @param originalAnswer 메인 답변 (이에 대한 반박 대사를 생성)
+ * @returns 관점 인물 리스트 및 각 인물별 유리한 기사 인덱스 + dialogue
  */
 export async function extractPerspectives(
   query: string,
-  searchResults: SearchChunk[]
+  searchResults: SearchChunk[],
+  originalAnswer?: string
 ): Promise<Perspective[]> {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -905,7 +908,60 @@ export async function extractPerspectives(
       `[${idx}] ${result.title}\n${result.snippet || ''}`
     ).join('\n\n');
     
-    const prompt = `다음은 "${query}"에 대한 검색 결과입니다. 이 사건/주제와 관련된 주요 인물들을 **최소 3명, 최대 5명** 추출하고, 각 인물별로 유리한 기사의 인덱스를 분류하십시오.
+    // 🎬 시나리오 작가 모드: originalAnswer가 있으면 dialogue까지 생성
+    const hasOriginalAnswer = originalAnswer && originalAnswer.trim().length > 0;
+    
+    const prompt = hasOriginalAnswer
+      ? `당신은 토론 시나리오 작가입니다. 아래 질문에 대한 "메인 답변"을 분석하고, 이에 반박하거나 다른 시각을 제시할 인물 **최소 3명, 최대 5명**을 캐스팅한 뒤, 각 인물의 **실제 대사(dialogue)**를 작성하세요.
+
+# 사용자 질문
+"${query}"
+
+# 메인 답변 (Original Answer)
+"""
+${originalAnswer}
+"""
+
+# 검색 결과 (각 인물의 입장을 뒷받침할 근거)
+${resultsContext}
+
+# 명령 (Task)
+1. **필수 인원**: 최소 3명, 최대 5명의 인물을 찾으십시오. 검색 결과에 명시된 인물이 부족하면 관련 전문가, 언론인, 학자, 조직 대표, 비평가 등을 추론하여 포함하십시오.
+2. **다양한 관점 확보**: 갈등 관계에 있는 인물(찬성/반대, 검사/변호인, 고발인/피고발인, 지지자/비판자)을 우선적으로 찾으십시오.
+3. **역할 정의**: 그 사람이 이 사건/주제에서 어떤 역할을 맡고 있는지 한 단어로 정의하십시오.
+4. **관점 요약**: 그 사람이 이 사건/주제를 바라보는 관점을 한 문장으로 요약하십시오.
+5. **기사 분류**: 각 인물에게 유리한(supportive) 내용이 담긴 기사의 인덱스 번호를 찾아 배열로 반환하십시오.
+6. **대사 작성 (dialogue)**: 각 인물이 **메인 답변을 읽고** 반박하거나 코멘트하는 대사를 작성하십시오.
+   - **1인칭 화법 필수** ("저는", "우리는", "저희 OOO는")
+   - **3인칭 서술 금지** ("~라고 주장합니다" 같은 표현 X)
+   - **구체적인 근거 제시** (검색 결과 또는 논리적 반박)
+   - **대화하듯 자연스러운 존댓말**
+   - **2~3문장, 임팩트 있게**
+
+# 출력 형식 (JSON)
+{
+  "perspectives": [
+    {
+      "name": "검찰",
+      "role": "수사기관",
+      "stance": "증거에 기반한 수사를 진행하며, 법과 원칙에 따라 책임을 묻겠다는 입장",
+      "sentiment": "CRITICAL",
+      "supportive_indices": [1, 3, 5],
+      "color": "red",
+      "dialogue": "피의자는 정치 탄압을 주장하지만, 확보된 물증은 거짓말을 하지 않습니다. 대장동 개발 이익이 어디로 흘러갔는지 계좌 추적 결과가 명백히 말해주고 있습니다. 저희는 법과 원칙에 따라 끝까지 책임을 물을 것입니다."
+    }
+  ]
+}
+
+# 색상 가이드
+- green: 주인공/피의자 (방어 측)
+- red: 고발인/검사 (공격 측)
+- yellow: 판사/법원 (중재자)
+- blue: 전문가/학자 (분석가)
+- gray: 언론/관찰자 (중립)
+
+JSON 응답:`
+      : `다음은 "${query}"에 대한 검색 결과입니다. 이 사건/주제와 관련된 주요 인물들을 **최소 3명, 최대 5명** 추출하고, 각 인물별로 유리한 기사의 인덱스를 분류하십시오.
 
 # 명령 (Task)
 1. **필수 인원**: 최소 3명, 최대 5명의 인물을 찾으십시오. 검색 결과에 명시된 인물이 부족하면 관련 전문가, 언론인, 학자, 조직 대표, 비평가 등을 추론하여 포함하십시오.
@@ -982,18 +1038,20 @@ JSON 응답:`;
 }
 
 /**
- * 관점 기반 검색 (복합 쿼리 + 50개 결과 + LLM 역할 캐스팅)
+ * 관점 기반 검색 (복합 쿼리 + 50개 결과 + LLM 역할 캐스팅 + 시나리오 작성)
  * @param agentId 에이전트 ID
  * @param topic 검색 주제
  * @param normalizedQuestion 정규화된 질문
  * @param existingSources 기존 메시지의 sources (재사용)
- * @returns 검색 결과 및 관점 인물 리스트
+ * @param originalAnswer 메인 답변 (시나리오 작가 모드용)
+ * @returns 검색 결과 및 관점 인물 리스트 + dialogue
  */
 export async function searchWithPerspectives(
   agentId: number,
   topic: string,
   normalizedQuestion: string,
-  existingSources?: any[]
+  existingSources?: any[],
+  originalAnswer?: string
 ): Promise<PerspectiveSearchResult> {
   const cacheKey = generateCacheKey(topic);
   const now = new Date();
@@ -1100,9 +1158,9 @@ export async function searchWithPerspectives(
     };
   }
   
-  // 4. LLM 역할 캐스팅 (인물 추출 + 관점 태깅)
-  console.log(`[🎭 3단계] 역할 캐스팅 중... (${searchResults.length}개 결과)`);
-  const perspectives = await extractPerspectives(topic, searchResults);
+  // 4. LLM 역할 캐스팅 + 시나리오 작성 (인물 추출 + 관점 태깅 + dialogue 생성)
+  console.log(`[🎭 3단계] 역할 캐스팅${originalAnswer ? ' + 대사 생성' : ''} 중... (${searchResults.length}개 결과)`);
+  const perspectives = await extractPerspectives(topic, searchResults, originalAnswer);
   
   // 5. DB 저장
   try {

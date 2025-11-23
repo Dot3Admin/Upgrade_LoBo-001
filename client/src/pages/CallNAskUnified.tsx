@@ -29,6 +29,7 @@ interface PersonaMetadata {
   sentiment: 'positive' | 'negative' | 'neutral' | 'critical';
   supportive_indices: number[];
   color: string;
+  dialogue?: string; // 🎬 시나리오 작가 모드: 1인칭 반박 대사
 }
 
 interface PerspectiveData {
@@ -96,9 +97,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
   const [currentPerspective, setCurrentPerspective] = useState<Record<number, PersonaMetadata | null>>({});
   const [failedPerspectiveIds, setFailedPerspectiveIds] = useState<number[]>([]); // ✅ Set 대신 배열 사용
   
-  // 🗣️ Perspective replies (1인칭 토론 답변)
+  // 🗣️ Perspective replies (1인칭 토론 답변) - 🎬 시나리오 작가 모드: dialogue 즉시 표시
   const [perspectiveReplies, setPerspectiveReplies] = useState<Record<number, Array<{persona: string, role: string, reply: string, color: string}>>>({});
-  const [loadingPerspectiveReply, setLoadingPerspectiveReply] = useState<Record<number, string | null>>({});
 
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
   
@@ -170,6 +170,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
     console.log(`[🎭 FETCH START] Fetching perspectives for message ${messageId}`);
     setLoadingPerspectives(true);
     try {
+      // 🎬 시나리오 작가 모드: 메인 답변(originalAnswer) 찾기
+      const message = messages.find(m => m.id === messageId);
+      const originalAnswer = message?.content || '';
+      
       const response = await fetch('/api/search/perspectives', {
         method: 'POST',
         headers: {
@@ -180,7 +184,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
         body: JSON.stringify({ 
           topic, 
           question,
-          messageId // ✅ 답변 메시지의 sources 재사용
+          messageId, // ✅ 답변 메시지의 sources 재사용
+          originalAnswer // 🎬 시나리오 작가 모드: 대사 생성을 위한 메인 답변
         })
       });
       
@@ -256,86 +261,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
   };
   
   // 🗣️ Generate perspective reply (1인칭 토론 답변)
-  const generatePerspectiveReply = async (messageId: number, persona: PersonaMetadata, originalAnswer: string, question: string) => {
-    console.log(`[🗣️ GENERATE REPLY] Generating reply for ${persona.name} on message ${messageId}`);
-    
-    // 🛑 Guard against duplicate calls
-    const alreadyReplied = perspectiveReplies[messageId]?.some(r => r.persona === persona.name);
-    if (alreadyReplied) {
-      console.log(`[⚠️ DUPLICATE GUARD] Reply already exists for ${persona.name} on message ${messageId}`);
-      return;
-    }
-    
-    // Mark as loading
-    setLoadingPerspectiveReply(prev => ({
-      ...prev,
-      [messageId]: persona.name
-    }));
-    
-    try {
-      // Get supportive evidence
-      const message = messages.find(m => m.id === messageId);
-      const evidenceArticles = message?.references?.filter((_, idx) => 
-        persona.supportive_indices.includes(idx)
-      ) || [];
-      
-      const response = await fetch('/api/generate/perspective-reply', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${guestToken}`,
-          'Origin': window.location.origin
-        },
-        body: JSON.stringify({
-          originalAnswer,
-          targetPersona: persona.name,
-          personaData: {
-            role: persona.role,
-            stance: persona.stance
-          },
-          evidence: evidenceArticles,
-          question
-        })
-      });
-      
-      if (!response.ok) throw new Error('Failed to generate perspective reply');
-      
-      const data = await response.json();
-      
-      if (!data.success) {
-        throw new Error(data.message || 'Failed to generate reply');
-      }
-      
-      console.log(`[✅ REPLY GENERATED] ${data.reply.length} chars for ${persona.name}`);
-      
-      // Add reply to perspectiveReplies
-      setPerspectiveReplies(prev => ({
-        ...prev,
-        [messageId]: [
-          ...(prev[messageId] || []),
-          {
-            persona: persona.name,
-            role: persona.role,
-            reply: data.reply,
-            color: persona.color
-          }
-        ]
-      }));
-      
-    } catch (error) {
-      console.error('[❌ REPLY ERROR]', error);
-      toast({
-        variant: "destructive",
-        title: "답변 생성 실패",
-        description: "관점 답변을 생성하는 중 오류가 발생했습니다.",
-      });
-    } finally {
-      setLoadingPerspectiveReply(prev => ({
-        ...prev,
-        [messageId]: null
-      }));
-    }
-  };
   
   // 🎭 자동 perspectives 로드 (첫 번째 에이전트 답변에 대해)
   useEffect(() => {
@@ -1095,12 +1020,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                           다른 관점에서 보기:
                         </p>
                         <div className="flex flex-wrap gap-2">
-                          {perspectivesByMessage[message.id].map((persona) => {
+                          {perspectivesByMessage[message.id]
+                            .filter(persona => persona.dialogue) // 🎬 시나리오 작가 모드: dialogue 없는 persona 제외
+                            .map((persona) => {
                             console.log(`[🎨 RENDER] Rendering perspective button: ${persona.name} for message ${message.id}`);
                             
                             // Check if already replied
                             const hasReplied = perspectiveReplies[message.id]?.some(r => r.persona === persona.name);
-                            const isLoading = loadingPerspectiveReply[message.id] === persona.name;
                             
                             return (
                             <Button
@@ -1114,16 +1040,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                                   [message.id!]: persona
                                 }));
                                 
-                                // Generate reply if not already replied (with loading guard)
-                                if (!hasReplied && !isLoading) {
-                                  // Get user question
-                                  const msgIndex = messages.findIndex(m => m.id === message.id);
-                                  const userQuestion = msgIndex > 0 ? messages[msgIndex - 1].content : '';
+                                // 🎬 시나리오 작가 모드: dialogue 즉시 표시 (API 재호출 없음)
+                                if (!hasReplied && persona.dialogue) {
+                                  console.log(`[💬 INSTANT REPLY] Showing pre-generated dialogue for ${persona.name}`);
                                   
-                                  generatePerspectiveReply(message.id!, persona, message.content, userQuestion);
+                                  setPerspectiveReplies(prev => ({
+                                    ...prev,
+                                    [message.id!]: [
+                                      ...(prev[message.id!] || []),
+                                      {
+                                        persona: persona.name,
+                                        role: persona.role,
+                                        reply: persona.dialogue || '',
+                                        color: persona.color
+                                      }
+                                    ]
+                                  }));
                                 }
                               }}
-                              disabled={hasReplied || isLoading}
+                              disabled={hasReplied}
                               className="text-xs h-auto py-2 px-3 min-h-[44px]"
                               style={{
                                 borderColor: hasReplied ? persona.color : undefined,
@@ -1131,14 +1066,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                               }}
                               data-testid={`perspective-${message.id}-${persona.name}`}
                             >
-                              {isLoading ? (
-                                <div className="animate-spin rounded-full h-3 w-3 border-b-2 border-current mr-2"></div>
-                              ) : (
-                                <span 
-                                  className="inline-block w-2 h-2 rounded-full mr-2"
-                                  style={{ backgroundColor: persona.color }}
-                                />
-                              )}
+                              <span 
+                                className="inline-block w-2 h-2 rounded-full mr-2"
+                                style={{ backgroundColor: persona.color }}
+                              />
                               {persona.name} ({persona.role})
                             </Button>
                             );

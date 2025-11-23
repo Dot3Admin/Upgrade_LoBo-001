@@ -1905,7 +1905,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get perspectives for a topic (perspective-based search) - PUBLIC (guest access allowed)
   app.post('/api/search/perspectives', async (req: any, res) => {
     try {
-      const { topic, question, agentId, messageId } = req.body;
+      const { topic, question, agentId, messageId, originalAnswer } = req.body;
 
       // ✅ Strict validation: topic required
       if (!topic || typeof topic !== 'string' || topic.trim().length === 0) {
@@ -1955,7 +1955,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const { searchWithPerspectives } = await import('./search/searchClient');
-      const result = await searchWithPerspectives(agentIdNum, topic, question, existingSources || undefined);
+      const result = await searchWithPerspectives(agentIdNum, topic, question, existingSources || undefined, originalAnswer);
 
       // ✅ 검증: perspectives가 비어있으면 실패로 처리
       if (!result.perspectives || result.perspectives.length === 0) {
@@ -1989,133 +1989,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: "AI가 관점을 분석하는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
         perspectives: [],
         searchResults: []
-      });
-    }
-  });
-
-  // Generate 1st-person perspective reply (debate-style chat) - PUBLIC
-  app.post('/api/generate/perspective-reply', async (req: any, res) => {
-    try {
-      const { originalAnswer, targetPersona, personaData, evidence, question } = req.body;
-
-      // Validation
-      if (!originalAnswer || typeof originalAnswer !== 'string') {
-        return res.status(400).json({ 
-          success: false, 
-          message: "originalAnswer is required" 
-        });
-      }
-
-      if (!targetPersona || typeof targetPersona !== 'string') {
-        return res.status(400).json({ 
-          success: false, 
-          message: "targetPersona is required" 
-        });
-      }
-
-      if (!personaData || !personaData.role || !personaData.stance) {
-        return res.status(400).json({ 
-          success: false, 
-          message: "personaData (role, stance) is required" 
-        });
-      }
-
-      console.log(`[🗣️ PERSPECTIVE REPLY] Generating reply for: ${targetPersona} (${personaData.role})`);
-
-      // Import Gemini
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        throw new Error('GEMINI_API_KEY not found');
-      }
-
-      const { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } = await import('@google/generative-ai');
-      const genAI = new GoogleGenerativeAI(apiKey);
-      const model = genAI.getGenerativeModel({ 
-        model: 'gemini-2.5-flash',
-        safetySettings: [
-          {
-            category: HarmCategory.HARM_CATEGORY_HARASSMENT,
-            threshold: HarmBlockThreshold.BLOCK_NONE,
-          },
-          {
-            category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
-            threshold: HarmBlockThreshold.BLOCK_NONE,
-          },
-          {
-            category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
-            threshold: HarmBlockThreshold.BLOCK_NONE,
-          },
-          {
-            category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
-            threshold: HarmBlockThreshold.BLOCK_NONE,
-          },
-        ],
-        generationConfig: {
-          temperature: 0.7, // 약간의 창의성 허용
-          maxOutputTokens: 500
-        }
-      });
-
-      // Build evidence text
-      const evidenceText = evidence && evidence.length > 0
-        ? evidence.map((e: any, i: number) => 
-            `[자료 ${i + 1}] ${e.title || '출처'}\n${e.snippet || e.url || ''}`.trim()
-          ).join('\n\n')
-        : '(증거 자료 없음)';
-
-      // Craft prompt for role-playing
-      const prompt = `당신은 지금부터 **${targetPersona}** 그 자체입니다.
-
-당신의 역할: ${personaData.role}
-당신의 입장: ${personaData.stance}
-
-사용자 질문: "${question || '정치적 이슈에 대한 질문'}"
-
-상대방의 답변:
-"""
-${originalAnswer}
-"""
-
-참고 자료 (당신의 입장을 뒷받침하는 증거):
-${evidenceText}
-
-**Task:**
-상대방의 답변을 읽고, 당신의 입장에서 **직접 대화하듯이** 반박하거나 코멘트하세요.
-
-**절대 금지:**
-- "~라고 주장합니다" 같은 3인칭 서술 금지
-- "~의 입장은 ~입니다" 같은 객관적 요약 금지
-
-**반드시 지켜야 할 것:**
-- 1인칭 화법 사용 ("저는 ~", "우리는 ~", "저희 ${targetPersona}는 ~")
-- 상대방의 논리를 직접 지적하거나 반박
-- 대화하듯 자연스러운 말투 (존댓말 사용)
-- 감정이 드러나도 OK (단, 논리적 근거 유지)
-- 3-5문장 이내로 간결하게
-
-Output Example:
-"${targetPersona}의 입장에서 말씀드리겠습니다. 상대방은 ~라고 주장하지만, 이는 사실과 다릅니다. 저희가 확보한 증거에 따르면 ~이며, 이는 명백히 ~을 의미합니다. 따라서 법과 원칙에 따라 책임을 물을 것입니다."
-
-이제 ${targetPersona}으로서 직접 반박하세요:`;
-
-      const result = await model.generateContent(prompt);
-      const response = result.response;
-      const text = response.text().trim();
-
-      console.log(`[✅ PERSPECTIVE REPLY] Generated ${text.length} chars for ${targetPersona}`);
-
-      res.status(200).json({ 
-        success: true, 
-        reply: text,
-        persona: targetPersona,
-        role: personaData.role
-      });
-
-    } catch (error: any) {
-      console.error('[❌ PERSPECTIVE REPLY ERROR]', error);
-      res.status(500).json({ 
-        success: false, 
-        message: error.message || 'Failed to generate perspective reply' 
       });
     }
   });
