@@ -742,8 +742,7 @@ export async function generateSearchMetadata(topic: string): Promise<SearchMetad
       model: 'gemini-2.5-flash',
       generationConfig: {
         temperature: 0.3,
-        maxOutputTokens: 400,
-        responseMimeType: 'application/json'
+        maxOutputTokens: 400
       }
     });
     
