@@ -998,7 +998,7 @@ export async function generateSearchMetadata(topic: string, agentName?: string):
     
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({ 
-      model: 'gemini-1.5-flash',  // 🛡️ 안정적인 모델 사용 (실험적 모델 회피)
+      model: 'gemini-1.5-flash-latest',  // ✅ Google API v1beta에서 지원하는 안정 버전
       safetySettings: [
         {
           category: HarmCategory.HARM_CATEGORY_HARASSMENT,
