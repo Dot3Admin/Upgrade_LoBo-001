@@ -746,29 +746,18 @@ export async function generateSearchMetadata(topic: string): Promise<SearchMetad
       }
     });
     
-    const prompt = `당신은 검색 최적화 전문가입니다. 다음 주제를 분석하여 JSON으로 출력하세요.
+    const prompt = `주제: "${topic}"
 
-주제: "${topic}"
+다음 JSON 형식으로 응답하세요:
 
-출력 형식 (반드시 유효한 JSON):
 {
-  "composite_query": "Google 검색 쿼리 (찬성/반대 키워드 포함, 50자 이내)",
-  "search_keywords": "핵심 키워드 3-5개 (명사만)",
-  "complexity": "simple|moderate|complex|expert",
-  "topic_category": "politics|economy|social|technology|general"
+  "composite_query": "검색어 (찬성 OR 반대)",
+  "search_keywords": "핵심 단어들",
+  "complexity": "simple",
+  "topic_category": "general"
 }
 
-예시:
-입력: "이재명 대장동 개발 의혹"
-출력:
-{
-  "composite_query": "이재명 대장동 (무혐의 OR 결백 OR 반박) OR (혐의 OR 구형 OR 고발)",
-  "search_keywords": "이재명 대장동 개발 의혹",
-  "complexity": "complex",
-  "topic_category": "politics"
-}
-
-JSON만 출력하세요 (설명 없이):`;
+JSON만 출력:`;
 
     const result = await model.generateContent(prompt);
     const response = result.response;
