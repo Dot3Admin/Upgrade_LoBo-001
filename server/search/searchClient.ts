@@ -87,13 +87,41 @@ function extractHonorificFromAgentName(agentName?: string): { role: string; hono
   const name = agentName.trim();
   
   // 패턴 매칭 (우선순위 순)
+  
+  // ✅ 외국 전직 대통령 (2025년 11월 기준)
+  const foreignFormerPresidents = [
+    'Trump', 'Donald Trump', '트럼프', '도널드 트럼프',
+    'Biden', 'Joe Biden', '바이든', '조 바이든',
+    'Obama', 'Barack Obama', '오바마', '버락 오바마',
+    'Bush', 'George Bush', '부시', '조지 부시',
+    'Clinton', 'Bill Clinton', '클린턴', '빌 클린턴',
+    'Macron', 'Emmanuel Macron', '마크롱', '에마뉘엘 마크롱',
+    'Putin', 'Vladimir Putin', '푸틴', '블라디미르 푸틴',
+    'Xi Jinping', '시진핑', '习近平',
+    'Merkel', 'Angela Merkel', '메르켈', '앙겔라 메르켈'
+  ];
+  
+  if (foreignFormerPresidents.some(president => name.includes(president))) {
+    // 외국 인물은 중립 표현 사용 (한국식 호칭 오용 방지)
+    return { role: 'former_president', honorific: '' };
+  }
+  
   // ✅ 명시적 전직 대통령 리스트 (2025년 11월 기준 - 한국만)
-  const formerPresidents = ['윤석열', '문재인', '박근혜', '이명박', '노무현', '김대중'];
-  if (formerPresidents.some(president => name.includes(president))) {
+  const koreanFormerPresidents = ['윤석열', '문재인', '박근혜', '이명박', '노무현', '김대중'];
+  if (koreanFormerPresidents.some(president => name.includes(president))) {
     return { role: '전직 대통령', honorific: '전직 대통령님' };
   }
-  // ✅ "대통령" 패턴 제거: 외국 지도자에게 한국어 호칭 오용 방지
-  // 한국 대통령이 아닌 경우 LLM이 중립 표현 사용하도록 강제
+  
+  // ✅ 영어 이름 감지 (한국식 호칭 오용 방지)
+  // 영문이 50% 이상이면 외국 인물로 간주
+  const englishChars = name.match(/[a-zA-Z]/g) || [];
+  const totalChars = name.replace(/\s/g, '').length;
+  if (totalChars > 0 && englishChars.length / totalChars > 0.5) {
+    console.log(`[🌍 외국 인물 감지] "${name}" → 중립 표현 사용`);
+    return { role: '', honorific: '' };
+  }
+  
+  // 한국 인물 패턴
   if (name.includes('장관')) {
     return { role: '장관', honorific: '장관님' };
   }
@@ -112,8 +140,6 @@ function extractHonorificFromAgentName(agentName?: string): { role: string; hono
   if (name.includes('선생님') || name.includes('교사')) {
     return { role: '교사', honorific: '선생님' };
   }
-  // ❌ "후보" 패턴 제거: 기본적으로 허용하지 않음
-  // 선거 맥락에서도 중립 표현 사용하도록 강제
   
   // 매칭 실패 시 빈 값 반환 (LLM이 검색 결과 기반으로 추론하되, 중립 표현 우선)
   return { role: '', honorific: '' };
@@ -845,14 +871,14 @@ export interface SearchMetadata {
   topicCategory?: 'politics' | 'economy' | 'social' | 'technology' | 'general';
 }
 
-export async function generateSearchMetadata(topic: string): Promise<SearchMetadata> {
+export async function generateSearchMetadata(topic: string, agentName?: string): Promise<SearchMetadata> {
   const { safeParseJSON } = await import('../utils/jsonParser');
   
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       console.log('[⚠️ 검색 메타데이터 생성] API 키 없음 - Fallback 사용');
-      return createFallbackMetadata(topic);
+      return createFallbackMetadata(topic, agentName);
     }
     
     const genAI = new GoogleGenerativeAI(apiKey);
@@ -882,7 +908,11 @@ export async function generateSearchMetadata(topic: string): Promise<SearchMetad
       }
     });
     
-    const prompt = `주제: "${topic}"
+    const agentContext = agentName 
+      ? `\n\n⚠️ CRITICAL INSTRUCTION - SUBJECT REPLACEMENT:\n- The user is asking about "${agentName}"\n- Replace pronouns like "나" (I), "당신" (you), "본인" (oneself), "그" (he/she) with "${agentName}"\n- If the topic lacks a clear subject, prepend "${agentName}" to make it explicit\n- Example: "2번째 선거에서 경쟁자..." → "${agentName} 2번째 선거에서 경쟁자..."\n- Example: "당신의 의견은?" → "${agentName}의 의견은?"\n- This ensures search results are relevant to the actual person being discussed.`
+      : '';
+    
+    const prompt = `주제: "${topic}"${agentContext}
 
 다음 JSON 형식으로 응답하세요:
 
@@ -930,10 +960,32 @@ JSON만 출력:`;
 }
 
 // 🪂 안전한 Fallback (LLM 재호출 금지)
-function createFallbackMetadata(topic: string): SearchMetadata {
+function createFallbackMetadata(topic: string, agentName?: string): SearchMetadata {
+  // ✅ agentName이 있으면 대명사 치환 및 주어 추가 (LLM 없이 간단 처리)
+  let enrichedTopic = topic;
+  if (agentName) {
+    // 대명사 치환 (확장 버전 - 격조사 포함)
+    enrichedTopic = topic
+      // 주격: 나는, 당신은, 그는, 그녀는
+      .replace(/\b(나|당신|본인|그|그분|그녀)(은|는|이|가)\b/g, `${agentName}$2`)
+      // 목적격: 나를, 당신을, 그를, 그녀를
+      .replace(/\b(나|당신|본인|그|그분|그녀)(을|를)\b/g, `${agentName}$2`)
+      // 소유격: 나의, 당신의, 그의, 그녀의
+      .replace(/\b(나|당신|본인|그|그분|그녀)(의)\b/g, `${agentName}$2`)
+      // 단독 대명사 (격조사 없음)
+      .replace(/\b(나|당신|본인|그|그분|그녀)\b/g, agentName)
+      .trim();
+    
+    // 주어가 명시적으로 없으면 무조건 앞에 추가 (타원된 주어 처리)
+    // agentName이 이미 포함되지 않았거나, 문장 시작이 아니면 추가
+    if (!enrichedTopic.startsWith(agentName)) {
+      enrichedTopic = `${agentName} ${enrichedTopic}`;
+    }
+  }
+  
   return {
-    compositeQuery: `${topic} (찬성 OR 반대)`,
-    searchKeywords: topic
+    compositeQuery: `${enrichedTopic} (찬성 OR 반대)`,
+    searchKeywords: enrichedTopic
       .split(/\s+/)
       .filter(w => w.length > 1)
       .slice(0, 5)
@@ -964,8 +1016,8 @@ function normalizeCategory(value: any): 'politics' | 'economy' | 'social' | 'tec
 /**
  * @deprecated 레거시 함수 - generateSearchMetadata 사용 권장
  */
-export async function generateCompositeQuery(topic: string): Promise<string> {
-  const { compositeQuery } = await generateSearchMetadata(topic);
+export async function generateCompositeQuery(topic: string, agentName?: string): Promise<string> {
+  const { compositeQuery } = await generateSearchMetadata(topic, agentName);
   return compositeQuery;
 }
 
@@ -1058,7 +1110,9 @@ ${searchResults.length > 0 ? `- You MUST prioritize the provided "Search Results
 - Each dialogue MUST be grounded in the specific facts from the search results.
 - Cite specific article indices like "[5]번 기사" and mention concrete dates/events from 2024-2025.
 - If all search results are old (pre-2024), explicitly state "최근 보도에 따르면" without specific years.` : `- **DIRECT_ANSWER MODE**: No search results provided. Generate perspectives based on your Internal Knowledge.
-- Even without search results, you MUST still generate diverse perspectives (minimum 3, maximum 5) relevant to the topic.
+- **CRITICAL CONSTRAINT**: ONLY select well-known, historically verifiable figures (e.g., real politicians, scholars, experts mentioned in public records).
+- DO NOT invent unnamed experts, fictional analysts, or create personas with generic names like "정치 평론가 김민준".
+- If you cannot find sufficient real figures, explicitly state the shortage instead of fabricating personas.
 - Use general knowledge, historical context, and philosophical viewpoints to create meaningful debates.
 - Do NOT claim to have specific news or data - frame responses as general analysis or historical patterns.`}
 
@@ -1096,8 +1150,16 @@ ${originalAnswer}
 # 검색 결과 (각 인물의 입장을 뒷받침할 근거)
 ${resultsContext}
 
+⚠️ CRITICAL CONSTRAINT - NO FICTIONAL CHARACTERS:
+- **ONLY extract real figures explicitly mentioned in the search results above**
+- **DO NOT create fictional characters** like "정치 평론가 김민준", "박선영", "이지은" with generic Korean names
+- **DO NOT infer or imagine** people who are not directly referenced in the search results
+- If search results don't match the query context (e.g., Korean election news for a Trump question), **explicitly acknowledge the mismatch** and use Internal Knowledge to generate relevant perspectives
+- Example FORBIDDEN output: "정치 평론가 김민준" (fictional analyst with generic Korean name)
+- Example CORRECT output: "Kamala Harris" (real person mentioned in search results about Trump)
+
 # 명령 (Task)
-1. **필수 인원**: 최소 3명, 최대 5명의 인물을 찾으십시오. 검색 결과에 명시된 인물이 부족하면 관련 전문가, 언론인, 학자, 조직 대표, 비평가 등을 추론하여 포함하십시오.
+1. **실제 인물만 추출**: 검색 결과에 **실제로 명시된 인물**만 찾으십시오. 이름이 명확하게 언급된 인물만 허용됩니다. 검색 결과가 질문과 맞지 않으면 Internal Knowledge를 사용하여 적절한 실제 인물을 생성하십시오.
 2. **다양한 관점 확보**: 갈등 관계에 있는 인물(찬성/반대, 검사/변호인, 고발인/피고발인, 지지자/비판자)을 우선적으로 찾으십시오.
 3. **역할 정의**: 그 사람이 이 사건/주제에서 어떤 역할을 맡고 있는지 한 단어로 정의하십시오.
 4. **관점 요약**: 그 사람이 이 사건/주제를 바라보는 관점을 한 문장으로 요약하십시오.
@@ -1155,8 +1217,16 @@ JSON 응답:`
 
 다음은 "${query}"에 대한 검색 결과입니다. 이 사건/주제와 관련된 주요 인물들을 **최소 3명, 최대 5명** 추출하고, 각 인물별로 유리한 기사의 인덱스를 분류하십시오.
 
+⚠️ CRITICAL CONSTRAINT - NO FICTIONAL CHARACTERS:
+- **ONLY extract real figures explicitly mentioned in the search results above**
+- **DO NOT create fictional characters** like "정치 평론가 김민준", "박선영", "이지은" with generic Korean names
+- **DO NOT infer or imagine** people who are not directly referenced in the search results
+- If search results don't match the query context (e.g., Korean election news for a Trump question), **explicitly acknowledge the mismatch** and use Internal Knowledge to generate relevant perspectives
+- Example FORBIDDEN output: "정치 평론가 김민준" (fictional analyst with generic Korean name)
+- Example CORRECT output: "Kamala Harris" (real person mentioned in search results about Trump)
+
 # 명령 (Task)
-1. **필수 인원**: 최소 3명, 최대 5명의 인물을 찾으십시오. 검색 결과에 명시된 인물이 부족하면 관련 전문가, 언론인, 학자, 조직 대표, 비평가 등을 추론하여 포함하십시오.
+1. **실제 인물만 추출**: 검색 결과에 **실제로 명시된 인물**만 찾으십시오. 이름이 명확하게 언급된 인물만 허용됩니다. 검색 결과가 질문과 맞지 않으면 Internal Knowledge를 사용하여 적절한 실제 인물을 생성하십시오.
 2. **다양한 관점 확보**: 갈등 관계에 있는 인물(찬성/반대, 검사/변호인, 고발인/피고발인, 지지자/비판자)을 우선적으로 찾으십시오.
 3. **역할 정의**: 그 사람이 이 사건/주제에서 어떤 역할을 맡고 있는지 한 단어로 정의하십시오 (예: CEO, 담당검사, 변호인, 고발인, 판사, 전문가, 비평가, 지지자).
 4. **관점 요약**: 그 사람이 이 사건/주제를 바라보는 관점을 한 문장으로 요약하십시오.
@@ -1356,13 +1426,13 @@ export async function searchWithPerspectives(
     let finalSearchQuery = `${topic} (찬성 OR 반대 OR 무혐의 OR 혐의)`; // 기본값
     
     try {
-      const { compositeQuery, searchKeywords } = await generateSearchMetadata(topic);
+      const { compositeQuery, searchKeywords } = await generateSearchMetadata(topic, agentName);
       
       // compositeQuery는 이미 완전한 검색 쿼리이므로 그대로 사용
       // searchKeywords는 백업용 (compositeQuery가 비어있을 경우)
       finalSearchQuery = compositeQuery || `${searchKeywords} (찬성 OR 반대 OR 무혐의 OR 혐의)`;
       
-      console.log(`[✅ 메타데이터 성공]\n  복합 쿼리: "${compositeQuery}"\n  키워드: "${searchKeywords}"\n  최종 쿼리: "${finalSearchQuery}"`);
+      console.log(`[✅ 메타데이터 성공]${agentName ? ` (Agent: ${agentName})` : ''}\n  복합 쿼리: "${compositeQuery}"\n  키워드: "${searchKeywords}"\n  최종 쿼리: "${finalSearchQuery}"`);
       
     } catch (metadataError: any) {
       // ✅ 429 오류 등 LLM 실패 시 원본 주제 사용
