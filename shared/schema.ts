@@ -1992,6 +1992,43 @@ export type SearchCache = typeof searchCache.$inferSelect;
 export type InsertSearchCache = z.infer<typeof insertSearchCacheSchema>;
 
 // ========================================
+// 🧠 Entity Profile - 인물/조직 정보 자산화
+// ========================================
+
+// Volatility Level 상수
+export const VOLATILITY_LEVELS = [
+  "HIGH",     // 시사/선거/단기 - 1~6시간 TTL
+  "MEDIUM",   // 일반 뉴스/동향 - 1~7일 TTL
+  "LOW"       // 역사/인물 정보/과학 - 7~30일 TTL
+] as const;
+
+export type VolatilityLevel = typeof VOLATILITY_LEVELS[number];
+
+// Entity Profile 테이블 - 인물/조직 정보 축적
+export const entityProfiles = pgTable("entity_profiles", {
+  agentName: varchar("agent_name", { length: 200 }).primaryKey(), // 인물/조직 이름 (정규화됨)
+  bioSummary: text("bio_summary").notNull(), // 인물 기본 정보 요약 (LLM 생성)
+  tags: jsonb("tags").default(JSON.stringify([])), // 카테고리 태그: ["정치인", "기업인", "연예인" 등]
+  lastUpdated: timestamp("last_updated", { withTimezone: true }).defaultNow(), // 최신성 관리
+  volatility: varchar("volatility", { length: 20 }).default("MEDIUM"), // HIGH/MEDIUM/LOW
+  source: text("source"), // 정보 출처 (검색 쿼리 또는 URL)
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+}, (table) => [
+  index("idx_entity_last_updated").on(table.lastUpdated),
+  index("idx_entity_volatility").on(table.volatility),
+]);
+
+// Zod 스키마
+export const insertEntityProfileSchema = createInsertSchema(entityProfiles).omit({
+  createdAt: true,
+  lastUpdated: true
+});
+
+// 타입 정의
+export type EntityProfile = typeof entityProfiles.$inferSelect;
+export type InsertEntityProfile = z.infer<typeof insertEntityProfileSchema>;
+
+// ========================================
 // 🎭 CallNAsk Guest Session & Analytics
 // ========================================
 

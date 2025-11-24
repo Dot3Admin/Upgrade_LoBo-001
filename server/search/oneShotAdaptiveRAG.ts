@@ -1,0 +1,258 @@
+import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
+import { db } from '../db';
+import { entityProfiles, type InsertEntityProfile, type VolatilityLevel } from '@shared/schema';
+import { eq } from 'drizzle-orm';
+
+/**
+ * 🏛️ One-Shot Adaptive RAG Architecture
+ * 
+ * 목표: 1 Search + 1 LLM Call로 모든 것을 생성
+ * - 메인 답변 (페르소나 기반)
+ * - 관점 시나리오 (3~4명의 대화)
+ * - 인물 정보 (Entity DB 저장용)
+ * - Volatility 판단 (TTL 결정용)
+ */
+
+export interface PerspectiveDialogue {
+  name: string;
+  role: string;
+  dialogue: string;
+}
+
+export interface EntityInfo {
+  summary: string;
+  tags: string[];
+}
+
+export interface UltimateResponse {
+  reasoning: string;          // CoT 추론 과정
+  main_answer: string;        // 1인칭 페르소나 답변
+  perspectives: PerspectiveDialogue[];  // 반박/옹호 시나리오
+  entity_info: EntityInfo | null;       // 인물 정보 (DB 저장용)
+  volatility: VolatilityLevel;         // HIGH/MEDIUM/LOW
+}
+
+/**
+ * 🧠 검색 결과 기반 통합 응답 생성 (All-in-One)
+ * 
+ * @param agentName 에이전트 이름 (예: "Donald Trump", "윤석열")
+ * @param userQuestion 사용자 질문
+ * @param searchContext 검색 결과 컨텍스트
+ * @param entityContext Entity DB에서 가져온 기존 정보 (있는 경우)
+ * @returns UltimateResponse
+ */
+export async function generateUltimateResponse(
+  agentName: string,
+  userQuestion: string,
+  searchContext: string,
+  entityContext?: string
+): Promise<UltimateResponse> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY가 설정되지 않았습니다.');
+  }
+
+  const genAI = new GoogleGenerativeAI(apiKey);
+  const model = genAI.getGenerativeModel({
+    model: 'gemini-1.5-flash', // ✅ 안정 버전 (v1 API)
+    generationConfig: {
+      temperature: 0.2, // 일관성을 위해 낮은 temperature
+      maxOutputTokens: 4000,
+      responseMimeType: 'application/json',
+    },
+    safetySettings: [
+      {
+        category: HarmCategory.HARM_CATEGORY_HARASSMENT,
+        threshold: HarmBlockThreshold.BLOCK_NONE,
+      },
+      {
+        category: HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+        threshold: HarmBlockThreshold.BLOCK_NONE,
+      },
+      {
+        category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+        threshold: HarmBlockThreshold.BLOCK_NONE,
+      },
+      {
+        category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+        threshold: HarmBlockThreshold.BLOCK_NONE,
+      },
+    ],
+  });
+
+  const currentDate = '2025-11-24'; // ✅ 하드코드된 현재 날짜
+  
+  const entityPrompt = entityContext 
+    ? `\n\n[기존 인물 정보]\n${entityContext}\n`
+    : '';
+
+  const systemPrompt = `You are an expert analyst engine. Your goal is to generate a persona-based answer, diverse perspectives, and entity profile data in ONE pass.
+
+CURRENT DATE: ${currentDate}
+
+**Step 1: Reasoning & Disambiguation (Chain-of-Thought)**
+Analyze relative terms in the user's question (e.g., "3rd election", "last album", "recent scandal") and convert them to **absolute years/names** based on the agent's known history and the current date.
+
+Example:
+- "Trump's 3rd election" (asked on 2025-11-24) → "2024 US Presidential Election"
+- "Kim Gun-hee's recent scandal" → Identify the actual year and event name from search results
+
+**Step 2: Content Generation**
+
+Generate ALL of the following in a single JSON response:
+
+1. **main_answer**: A first-person persona-based response from ${agentName}'s perspective.
+   - DO NOT use "Candidate" unless actively running for office.
+   - Use dynamic honorifics: "President", "CEO", "Former President", etc.
+   - Speak naturally as if ${agentName} is directly answering.
+
+2. **perspectives**: Array of 3-4 opposing/supporting viewpoints.
+   - Each perspective should be a dialogue snippet from a different person.
+   - Include their name, role, and a direct quote/rebuttal.
+   
+3. **entity_info**: Summary of ${agentName} for database storage.
+   - "summary": Brief bio (2-3 sentences)
+   - "tags": Array of categories (e.g., ["Politics", "US President"])
+   - Return null if the query is not about a specific person/organization
+
+4. **volatility**: Classify the topic's information volatility:
+   - "HIGH": Current events, elections, breaking news (TTL: 1-6 hours)
+   - "MEDIUM": General news, recent developments (TTL: 1-7 days)
+   - "LOW": Historical facts, biographies, scientific knowledge (TTL: 7-30 days)
+
+**JSON Output Schema** (strict):
+{
+  "reasoning": "Your thought process about the query, dates, and disambiguation...",
+  "main_answer": "${agentName}'s first-person response...",
+  "perspectives": [
+    { "name": "Person Name", "role": "Their Role", "dialogue": "Direct quote or rebuttal..." }
+  ],
+  "entity_info": { "summary": "Bio summary...", "tags": ["Tag1", "Tag2"] } | null,
+  "volatility": "HIGH" | "MEDIUM" | "LOW"
+}`;
+
+  const userPrompt = `**User Question:** ${userQuestion}
+
+**Search Results:**
+${searchContext}
+${entityPrompt}
+
+Generate the complete response as a JSON object following the schema above.`;
+
+  try {
+    console.log(`[🧠 One-Shot RAG] Generating for ${agentName}: "${userQuestion.slice(0, 50)}..."`);
+    
+    const result = await model.generateContent([systemPrompt, userPrompt]);
+
+    const responseText = result.response.text();
+    const response = JSON.parse(responseText) as UltimateResponse;
+
+    console.log(`[✅ One-Shot RAG] Generated. Volatility: ${response.volatility}, Entity: ${response.entity_info ? 'Yes' : 'No'}`);
+
+    return response;
+  } catch (error: any) {
+    console.error('[❌ One-Shot RAG] 생성 실패:', error);
+    throw new Error(`One-Shot RAG 생성 실패: ${error.message}`);
+  }
+}
+
+/**
+ * 🗃️ Entity Profile 업데이트/저장 (Upsert)
+ * 
+ * @param agentName 인물/조직 이름 (정규화됨)
+ * @param entityInfo 인물 정보
+ * @param volatility Volatility 레벨
+ * @param source 정보 출처 (검색 쿼리)
+ */
+export async function upsertEntityProfile(
+  agentName: string,
+  entityInfo: EntityInfo,
+  volatility: VolatilityLevel,
+  source: string
+): Promise<void> {
+  try {
+    const normalizedName = agentName.trim();
+    
+    const profileData: InsertEntityProfile = {
+      agentName: normalizedName,
+      bioSummary: entityInfo.summary,
+      tags: entityInfo.tags,
+      volatility,
+      source,
+    };
+
+    const now = new Date();
+
+    // Upsert: 있으면 업데이트, 없으면 삽입
+    await db
+      .insert(entityProfiles)
+      .values(profileData)
+      .onConflictDoUpdate({
+        target: entityProfiles.agentName,
+        set: {
+          bioSummary: profileData.bioSummary,
+          tags: profileData.tags,
+          volatility: profileData.volatility,
+          source: profileData.source,
+          lastUpdated: now,
+        },
+      });
+
+    console.log(`[💾 Entity DB] Upserted: ${normalizedName} (${volatility})`);
+  } catch (error: any) {
+    console.error('[❌ Entity DB] Upsert 실패:', error);
+  }
+}
+
+/**
+ * 🔍 Entity Profile 조회
+ * 
+ * @param agentName 인물/조직 이름
+ * @returns Entity 정보 또는 null
+ */
+export async function getEntityProfile(agentName: string): Promise<string | null> {
+  try {
+    const normalizedName = agentName.trim();
+    const result = await db
+      .select()
+      .from(entityProfiles)
+      .where(eq(entityProfiles.agentName, normalizedName))
+      .limit(1);
+
+    if (result.length === 0) {
+      console.log(`[🔍 Entity DB] Not found: ${normalizedName}`);
+      return null;
+    }
+
+    const profile = result[0];
+    const entityContext = `Name: ${profile.agentName}
+Summary: ${profile.bioSummary}
+Tags: ${JSON.stringify(profile.tags)}
+Last Updated: ${profile.lastUpdated?.toISOString() || 'Unknown'}`;
+
+    console.log(`[✅ Entity DB] Found: ${normalizedName}`);
+    return entityContext;
+  } catch (error: any) {
+    console.error('[❌ Entity DB] 조회 실패:', error);
+    return null;
+  }
+}
+
+/**
+ * 📅 Adaptive TTL 계산
+ * 
+ * @param volatility Volatility 레벨
+ * @returns TTL (초 단위)
+ */
+export function calculateAdaptiveTTL(volatility: VolatilityLevel): number {
+  switch (volatility) {
+    case 'HIGH':
+      return 6 * 60 * 60; // 6시간
+    case 'MEDIUM':
+      return 3 * 24 * 60 * 60; // 3일
+    case 'LOW':
+      return 14 * 24 * 60 * 60; // 14일
+    default:
+      return 7 * 24 * 60 * 60; // 기본값: 7일
+  }
+}

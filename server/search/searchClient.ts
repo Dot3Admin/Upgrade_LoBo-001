@@ -11,6 +11,13 @@ import {
   checkLLMKnowledge,
   type ClassificationResult 
 } from './llmClassifier.js';
+import {
+  generateUltimateResponse,
+  getEntityProfile,
+  upsertEntityProfile,
+  calculateAdaptiveTTL,
+  type UltimateResponse
+} from './oneShotAdaptiveRAG.js';
 
 /**
  * 🚦 Smart Router: 검색 필요성 판단 (비용 절감 최적화)
@@ -1796,4 +1803,141 @@ export async function searchWithPerspectives(
     ttlSeconds: calculateDefaultTTL("LEVEL_1_LONG_TERM"),
     classificationType: "LEVEL_1_LONG_TERM"
   };
+}
+
+/**
+ * 🏛️ One-Shot Adaptive RAG Workflow
+ * 
+ * 완전히 새로운 아키텍처: Cache → Entity DB → Search → Generate (All-in-One) → Save
+ * 
+ * @param agentName 에이전트 이름 (예: "Donald Trump", "김건희")
+ * @param userQuestion 사용자 질문
+ * @param agentId 에이전트 ID (로깅용)
+ * @returns UltimateResponse (main_answer, perspectives, entity_info, volatility)
+ */
+export async function executeOneShotAdaptiveRAG(
+  agentName: string,
+  userQuestion: string,
+  agentId: number
+): Promise<UltimateResponse> {
+  console.log(`[🏛️ One-Shot RAG] 시작: ${agentName} - "${userQuestion.slice(0, 50)}..."`);
+  
+  const cacheKey = generateCacheKey(userQuestion, agentName);
+  
+  // ✅ 1단계: 캐시 확인 (Fast Return)
+  try {
+    const now = new Date();
+    const cached = await db
+      .select()
+      .from(searchCacheTable)
+      .where(
+        and(
+          eq(searchCacheTable.query, cacheKey),
+          gt(searchCacheTable.expiresAt, now)
+        )
+      )
+      .limit(1);
+    
+    if (cached.length > 0 && cached[0].searchResults) {
+      console.log(`[✅ Cache Hit] "${cacheKey}" - TTL 유효, 캐시된 응답 사용`);
+      
+      // 캐시된 데이터로 UltimateResponse 재구성
+      const searchResults = cached[0].searchResults as any[];
+      const perspectives = cached[0].perspectives as any[] || [];
+      
+      const searchContext = searchResults
+        .map((r, i) => `[${i + 1}] ${r.title}\n${r.snippet || ''}`)
+        .join('\n\n');
+      
+      // Entity DB에서 정보 가져오기 (보완용)
+      const entityContext = await getEntityProfile(agentName);
+      
+      // LLM 호출하여 최종 응답 생성 (캐시된 검색 결과 활용)
+      const response = await generateUltimateResponse(
+        agentName,
+        userQuestion,
+        searchContext,
+        entityContext || undefined
+      );
+      
+      return response;
+    }
+  } catch (cacheError) {
+    console.error('[⚠️ Cache 조회 실패] 검색 진행:', cacheError);
+  }
+  
+  // ✅ 2단계: Entity DB 확인 (Context Enrichment)
+  const entityContext = await getEntityProfile(agentName);
+  
+  if (entityContext) {
+    console.log(`[✅ Entity DB Hit] ${agentName} - 기존 프로필 발견, 검색 보완 진행`);
+  } else {
+    console.log(`[🔍 Entity DB Miss] ${agentName} - 신규 인물, 검색 후 프로필 생성 예정`);
+  }
+  
+  // ✅ 3단계: Google Search 수행 (날짜 필터링 적용)
+  const searchQuery = `${agentName} ${userQuestion}`;
+  const searchResults = await executeGoogleSearch(searchQuery, 15, false);
+  
+  if (searchResults.length === 0) {
+    console.log('[⚠️ 검색 결과 없음] LLM 내부 지식으로 응답 생성');
+  }
+  
+  const searchContext = searchResults
+    .map((r, i) => `[${i + 1}] ${r.title}\n${r.snippet || ''}\nURL: ${r.url}`)
+    .join('\n\n');
+  
+  // ✅ 4단계: One-Shot Generation (CoT + Main Answer + Perspectives + Entity Info + Volatility)
+  const response = await generateUltimateResponse(
+    agentName,
+    userQuestion,
+    searchContext || 'No search results available. Use your internal knowledge.',
+    entityContext || undefined
+  );
+  
+  console.log(`[✅ One-Shot 생성 완료] Volatility: ${response.volatility}, Entity: ${response.entity_info ? 'Yes' : 'No'}`);
+  
+  // ✅ 5단계: Entity DB 업데이트 (Data Assetization)
+  if (response.entity_info) {
+    await upsertEntityProfile(
+      agentName,
+      response.entity_info,
+      response.volatility,
+      searchQuery
+    );
+  }
+  
+  // ✅ 6단계: 캐시 저장 (Adaptive TTL)
+  const ttlSeconds = calculateAdaptiveTTL(response.volatility);
+  const expiresAt = new Date(Date.now() + ttlSeconds * 1000);
+  
+  try {
+    await db
+      .insert(searchCacheTable)
+      .values({
+        query: cacheKey,
+        resultContext: searchContext.slice(0, 10000), // 레거시 필드
+        searchResults: searchResults as any,
+        perspectives: response.perspectives as any,
+        classificationType: null,
+        ttlSeconds,
+        expiresAt
+      })
+      .onConflictDoUpdate({
+        target: searchCacheTable.query,
+        set: {
+          resultContext: searchContext.slice(0, 10000),
+          searchResults: searchResults as any,
+          perspectives: response.perspectives as any,
+          ttlSeconds,
+          expiresAt
+        }
+      });
+    
+    console.log(`[💾 캐시 저장] TTL: ${ttlSeconds}초 (${response.volatility}), 만료: ${expiresAt.toISOString()}`);
+  } catch (saveError) {
+    console.error('[❌ 캐시 저장 실패]', saveError);
+  }
+  
+  return response;
 }
