@@ -1362,7 +1362,8 @@ ${searchResults.length > 0 ? `- You MUST prioritize the provided "Search Results
 - DO NOT reference outdated events (like 2022 election pledges, 2021 policy announcements) as current situations.
 - The provided context contains the top 20 most relevant articles with publication dates.
 - Each dialogue MUST be grounded in the specific facts from the search results.
-- Cite specific article indices like "[5]번 기사" and mention concrete dates/events from 2024-2025.
+- **CRITICAL**: DO NOT use citation numbers like "[1]번 기사", "[5]번 보도" in dialogues. Instead, naturally reference the facts using phrases like "최근 보도에 따르면", "당시 상황을 보면", "실제로 일어난 일은" etc.
+- Mention concrete dates/events from 2024-2025 naturally without citing article numbers.
 - If all search results are old (pre-2024), explicitly state "최근 보도에 따르면" without specific years.` : `- **DIRECT_ANSWER MODE**: No search results provided. Generate perspectives based on your Internal Knowledge.
 - **CRITICAL CONSTRAINT**: ONLY select well-known, historically verifiable figures (e.g., real politicians, scholars, experts mentioned in public records).
 - DO NOT invent unnamed experts, fictional analysts, or create personas with generic names like "정치 평론가 김민준".
@@ -1422,7 +1423,7 @@ ${resultsContext}
    - **1인칭 화법 필수** ("저는", "우리는", "저희 OOO는")
    - **3인칭 서술 금지** ("~라고 주장합니다" 같은 표현 X)
    - **검색 결과의 최신 팩트 기반 필수** (제공된 기사의 구체적 날짜/수치/사건 언급)
-   - **검색 결과 인용** ("[5]번 기사에 따르면", "[12]번 보도에서는" 등 출처 명시)
+   - **CRITICAL: Citation 번호 사용 절대 금지** - "[1]번 기사", "[5]번 보도" 같은 표현 절대 금지. 대신 "최근 보도에 따르면", "당시 상황을 보면", "실제로" 같은 자연스러운 표현 사용
    - **과거 이벤트를 현재 상황으로 언급 절대 금지** (2022년 공약, 2021년 정책을 현재형으로 말하지 말 것)
    - **"메인 답변", "참고 답변" 같은 메타 용어 사용 금지** (대화에 자연스럽게 녹여서 표현)
    - **대화하듯 자연스러운 존댓말**
@@ -1469,7 +1470,7 @@ Search Results:
       "sentiment": "CRITICAL",
       "supportive_indices": [1],
       "color": "blue",
-      "dialogue": "[1]번 보도처럼 저는 패배를 인정하고 평화적 권력 이양을 약속했습니다. 하지만 우리가 싸운 가치들은 계속될 것입니다."
+      "dialogue": "저는 패배를 인정하고 평화적 권력 이양을 약속했습니다. 하지만 우리가 싸운 민주주의와 평등의 가치들은 계속될 것이며, 이는 단순한 선거의 끝이 아닙니다."
     },
     {
       "name": "Republican Party Leadership",
@@ -1478,7 +1479,7 @@ Search Results:
       "sentiment": "SUPPORTIVE",
       "supportive_indices": [0, 2],
       "color": "red",
-      "dialogue": "[2]번 기사에 나온 것처럼 우리는 백악관과 의회를 모두 장악했습니다. 이제 미국을 다시 위대하게 만들 시간입니다."
+      "dialogue": "우리는 백악관과 의회를 모두 장악했습니다. 이제 미국을 다시 위대하게 만들 시간이며, 국민들이 원하는 변화를 실현할 준비가 되어 있습니다."
     },
     {
       "name": "Political Analysts",
