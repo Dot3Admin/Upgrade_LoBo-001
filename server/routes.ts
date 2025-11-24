@@ -4705,60 +4705,131 @@ export async function setupDocumentFix(app: Express) {
             detectedLanguage = koreanRegex.test(content.trim()) ? 'ko' : 'en';
           }
 
-          // 🚀 병렬 처리: AI 응답 생성 + 관점 추출 동시 실행 (Promise.allSettled로 안전성 보장)
-          const { AgentOrchestrator } = await import('./agentOrchestrator');
-          const orchestrator = AgentOrchestrator.getInstance();
+          // 🏛️ One-Shot Adaptive RAG: 1 Search + 1 LLM Call로 모든 것을 생성
+          console.log('[🏛️ One-Shot RAG] 통합 응답 생성 시작');
           
-          console.log('[🚀 병렬 처리 시작] 메인 답변 + 관점 추출 동시 실행');
+          let response: any = null;
+          let perspectivesResult: any = null;
+          let oneShotSuccess = false;
           
-          const results = await Promise.allSettled([
-            // Task 1: 메인 AI 응답 생성 (기존 로직)
-            orchestrator.handleDirectMention(
-              agents, // 선택된 에이전트들
-              content.trim(),
-              groupChat.id,
-              guestToken || 'anonymous', // Guest token 또는 익명 사용자
-              `embed_${Date.now()}`, // 임시 userTurnId
-              detectedLanguage // 🌐 질문 언어로 답변
-            ),
+          // CallNAsk 모드일 때만 One-Shot RAG 시도
+          if (groupChat.callnaskEnabled && agents.length > 0) {
+            const { executeOneShotAdaptiveRAG } = await import('./search/searchClient');
+            const firstAgent = agents[0];
             
-            // Task 2: 관점 추출 (CallNAsk 모드일 때만, 병렬 실행)
-            (async () => {
-              if (!groupChat.callnaskEnabled) return null;
-              
-              const { searchWithPerspectives } = await import('./search/searchClient');
-              const firstAgentName = agents[0]?.name;
-              
-              const perspectiveData = await searchWithPerspectives(
-                agents[0]?.id || 0,
-                content.trim(), // topic
-                content.trim(), // normalizedQuestion
-                undefined, // existingSources (will search fresh)
-                undefined, // originalAnswer (not available yet)
-                firstAgentName
+            try {
+              const oneShotResult = await executeOneShotAdaptiveRAG(
+                firstAgent.name,
+                content.trim(),
+                firstAgent.id
               );
               
-              console.log(`[✅ 관점 병렬 추출] ${perspectiveData.perspectives.length}명 관점 생성됨`);
-              return perspectiveData;
-            })()
-          ]);
-
-          // 🛡️ 복원력: 각 작업 결과 개별 처리
-          const response = results[0].status === 'fulfilled' ? results[0].value : null;
-          const perspectivesResult = results[1].status === 'fulfilled' ? results[1].value : null;
-
-          // 메인 응답 실패 시 백그라운드 작업 종료 (복구 불가)
-          if (!response || !response.responses || response.responses.length === 0) {
-            console.error('[❌ 임베드 챗봇] 메인 AI 응답 생성 실패, 백그라운드 작업 종료');
-            if (results[0].status === 'rejected') {
-              console.error('[❌ 메인 응답 실패 원인]', results[0].reason);
+              console.log(`[✅ One-Shot RAG 완료] Volatility: ${oneShotResult.volatility}, Perspectives: ${oneShotResult.perspectives.length}명`);
+              
+              // ✅ Guard: perspectives가 비어있으면 경고 로그
+              if (oneShotResult.perspectives.length === 0) {
+                console.warn('[⚠️ One-Shot RAG] No perspectives generated, UI may show empty buttons');
+              }
+              
+              // 기존 형식에 맞춰 변환
+              response = {
+                responses: [{
+                  agentId: firstAgent.id,
+                  agentName: firstAgent.name,
+                  content: oneShotResult.main_answer,
+                  sources: oneShotResult.searchResults || [] // ✅ Citation 데이터 보존
+                }]
+              };
+              
+              // Perspectives 데이터를 기존 형식으로 변환
+              perspectivesResult = {
+                perspectives: oneShotResult.perspectives.map(p => ({
+                  name: p.name,
+                  role: p.role,
+                  stance: p.dialogue,
+                  sentiment: 'NEUTRAL',
+                  color: 'blue',
+                  supportive_indices: []
+                })),
+                searchResults: oneShotResult.searchResults || [], // ✅ Citation 데이터 보존
+                query: content.trim(),
+                ttlSeconds: 0,
+                classificationType: null
+              };
+              
+              oneShotSuccess = true;
+              
+            } catch (oneShotError) {
+              console.error('[❌ One-Shot RAG 실패, Fallback 시작]', oneShotError);
+              // ✅ Fallback: response를 null로 유지하여 아래 블록 실행
+              response = null;
+              perspectivesResult = null;
+              oneShotSuccess = false;
             }
-            return;
           }
+          
+          // Fallback: 기존 병렬 처리 방식 (One-Shot 실패 시 또는 비-CallNAsk 모드)
+          if (!response) {
+            console.log('[🔄 Fallback] 기존 병렬 처리 방식 사용');
+            
+            const { AgentOrchestrator } = await import('./agentOrchestrator');
+            const orchestrator = AgentOrchestrator.getInstance();
+            
+            const results = await Promise.allSettled([
+              // Task 1: 메인 AI 응답 생성 (기존 로직)
+              orchestrator.handleDirectMention(
+                agents, // 선택된 에이전트들
+                content.trim(),
+                groupChat.id,
+                guestToken || 'anonymous', // Guest token 또는 익명 사용자
+                `embed_${Date.now()}`, // 임시 userTurnId
+                detectedLanguage // 🌐 질문 언어로 답변
+              ),
+              
+              // Task 2: 관점 추출 (CallNAsk 모드일 때만, 병렬 실행)
+              (async () => {
+                if (!groupChat.callnaskEnabled) return null;
+                
+                const { searchWithPerspectives } = await import('./search/searchClient');
+                const firstAgentName = agents[0]?.name;
+                
+                const perspectiveData = await searchWithPerspectives(
+                  agents[0]?.id || 0,
+                  content.trim(), // topic
+                  content.trim(), // normalizedQuestion
+                  undefined, // existingSources (will search fresh)
+                  undefined, // originalAnswer (not available yet)
+                  firstAgentName
+                );
+                
+                console.log(`[✅ 관점 병렬 추출] ${perspectiveData.perspectives.length}명 관점 생성됨`);
+                return perspectiveData;
+              })()
+            ]);
 
-          // 관점 추출 실패 로깅 (메인 응답은 계속 진행)
-          if (results[1].status === 'rejected') {
-            console.error('[⚠️ 관점 병렬 추출 실패, 메인 답변은 계속 진행]', results[1].reason);
+            // 🛡️ 복원력: 각 작업 결과 개별 처리
+            response = results[0].status === 'fulfilled' ? results[0].value : null;
+            perspectivesResult = results[1].status === 'fulfilled' ? results[1].value : null;
+            
+            // 메인 응답 실패 시 백그라운드 작업 종료 (복구 불가)
+            if (!response || !response.responses || response.responses.length === 0) {
+              console.error('[❌ 임베드 챗봇] 메인 AI 응답 생성 실패, 백그라운드 작업 종료');
+              if (results[0].status === 'rejected') {
+                console.error('[❌ 메인 응답 실패 원인]', results[0].reason);
+              }
+              return;
+            }
+
+            // 관점 추출 실패 로깅 (메인 응답은 계속 진행)
+            if (results[1].status === 'rejected') {
+              console.error('[⚠️ 관점 병렬 추출 실패, 메인 답변은 계속 진행]', results[1].reason);
+            }
+          }
+          
+          // One-Shot RAG 성공 시에도 응답 체크
+          if (!response || !response.responses || response.responses.length === 0) {
+            console.error('[❌ 임베드 챗봇] 응답 생성 실패, 백그라운드 작업 종료');
+            return;
           }
 
           console.log(`[🤖 임베드 챗봇] ${response.responses.length}개 응답 생성됨${perspectivesResult ? ` + ${perspectivesResult.perspectives.length}명 관점` : ''}`);

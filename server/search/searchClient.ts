@@ -33,8 +33,12 @@ async function determineSearchNecessity(question: string): Promise<string> {
     }
     
     const genAI = new GoogleGenerativeAI(apiKey);
+    
+    // ✅ 모델 fallback: 환경변수 우선, 없으면 기본값
+    const modelName = process.env.SMART_ROUTER_MODEL || 'gemini-1.5-flash-001';
+    
     const model = genAI.getGenerativeModel({ 
-      model: 'gemini-1.5-flash', // ✅ 안정 버전 (v1 API)
+      model: modelName,
       generationConfig: {
         temperature: 0,
         maxOutputTokens: 5, // ✅ 단어 하나만 생성 (SEARCH_REQUIRED 또는 DIRECT_ANSWER)
@@ -1895,7 +1899,10 @@ export async function executeOneShotAdaptiveRAG(
     entityContext || undefined
   );
   
-  console.log(`[✅ One-Shot 생성 완료] Volatility: ${response.volatility}, Entity: ${response.entity_info ? 'Yes' : 'No'}`);
+  // ✅ searchResults를 response에 첨부 (citation용)
+  response.searchResults = searchResults;
+  
+  console.log(`[✅ One-Shot 생성 완료] Volatility: ${response.volatility}, Entity: ${response.entity_info ? 'Yes' : 'No'}, Sources: ${searchResults.length}개`);
   
   // ✅ 5단계: Entity DB 업데이트 (Data Assetization)
   if (response.entity_info) {

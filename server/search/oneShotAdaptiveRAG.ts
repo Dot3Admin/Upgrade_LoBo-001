@@ -30,6 +30,7 @@ export interface UltimateResponse {
   perspectives: PerspectiveDialogue[];  // 반박/옹호 시나리오
   entity_info: EntityInfo | null;       // 인물 정보 (DB 저장용)
   volatility: VolatilityLevel;         // HIGH/MEDIUM/LOW
+  searchResults?: any[];     // ✅ Google 검색 결과 (citation용)
 }
 
 /**
@@ -53,8 +54,13 @@ export async function generateUltimateResponse(
   }
 
   const genAI = new GoogleGenerativeAI(apiKey);
+  
+  // ✅ 모델 fallback 체인: 안정성 최우선
+  const modelName = process.env.ONE_SHOT_RAG_MODEL || 'gemini-1.5-flash-001';
+  console.log(`[🏛️ One-Shot RAG] Using model: ${modelName}`);
+  
   const model = genAI.getGenerativeModel({
-    model: 'gemini-1.5-flash', // ✅ 안정 버전 (v1 API)
+    model: modelName,
     generationConfig: {
       temperature: 0.2, // 일관성을 위해 낮은 temperature
       maxOutputTokens: 4000,

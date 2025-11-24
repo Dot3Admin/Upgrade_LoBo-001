@@ -751,9 +751,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
     });
   };
 
-  const randomExamples = trendingTopics
-    .sort(() => Math.random() - 0.5)
-    .slice(0, 5);
+  // 🎭 하단 버튼: Perspectives 우선, 없으면 Trending Topics 표시
+  const lastMessage = messages[messages.length - 1];
+  const lastMessagePerspectives = lastMessage?.id && lastMessage.agentId 
+    ? perspectivesByMessage[lastMessage.id] 
+    : undefined;
+  
+  // ✅ Guard: perspectives가 비어있거나 undefined면 trending topics로 fallback
+  const randomExamples = (lastMessagePerspectives && lastMessagePerspectives.length > 0)
+    ? lastMessagePerspectives.map(p => ({
+        id: `perspective-${p.name}`,
+        title: `${p.name} (${p.role})`,
+        iconEmoji: '', // Perspectives에는 이모지 없음
+        persona: p
+      }))
+    : trendingTopics
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 5);
 
   return (
     <div className="h-screen flex flex-col bg-white dark:bg-gray-900">
@@ -1175,20 +1189,53 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       {/* 3. 하단 영역 (질문 입력 및 흥미 유발) */}
       <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
         <div className="max-w-3xl mx-auto space-y-3">
-          {/* 흥미로운 질문 예시 */}
+          {/* 흥미로운 질문 예시 OR Perspectives */}
           {randomExamples.length > 0 && (
             <div className="flex flex-wrap gap-2 justify-center">
-              {randomExamples.map((example) => (
-                <button
-                  key={example.id}
-                  onClick={() => handleQuestionExampleClick(example)}
-                  className="px-3 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                  data-testid={`question-example-${example.id}`}
-                >
-                  {example.iconEmoji && <span className="mr-1">{example.iconEmoji}</span>}
-                  {example.title}
-                </button>
-              ))}
+              {randomExamples.map((example: any) => {
+                // Perspective 버튼인지 확인
+                const isPerspective = 'persona' in example && example.persona;
+                
+                return (
+                  <button
+                    key={example.id}
+                    onClick={() => {
+                      if (isPerspective && lastMessage?.id) {
+                        // Perspective 클릭: dialogue 표시
+                        const persona = example.persona;
+                        const hasReplied = perspectiveReplies[lastMessage.id]?.some(
+                          r => r.persona === persona.name
+                        );
+                        
+                        if (!hasReplied && persona.dialogue) {
+                          console.log(`[💬 BOTTOM CLICK] Showing dialogue for ${persona.name}`);
+                          
+                          setPerspectiveReplies(prev => ({
+                            ...prev,
+                            [lastMessage.id!]: [
+                              ...(prev[lastMessage.id!] || []),
+                              {
+                                persona: persona.name,
+                                role: persona.role,
+                                reply: persona.dialogue || '',
+                                color: persona.color
+                              }
+                            ]
+                          }));
+                        }
+                      } else {
+                        // Trending Topic 클릭: 기존 핸들러
+                        handleQuestionExampleClick(example);
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                    data-testid={`question-example-${example.id}`}
+                  >
+                    {example.iconEmoji && <span className="mr-1">{example.iconEmoji}</span>}
+                    {example.title}
+                  </button>
+                );
+              })}
             </div>
           )}
 
