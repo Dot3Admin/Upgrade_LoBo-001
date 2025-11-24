@@ -89,18 +89,33 @@ export async function generateUltimateResponse(
   const currentDate = '2025-11-24'; // ✅ 하드코드된 현재 날짜
   
   const entityPrompt = entityContext 
-    ? `\n\n[기존 인물 정보]\n${entityContext}\n`
+    ? `\n\n[기존 인물 정보 - Use this to verify timeline/dates]\n${entityContext}\n`
     : '';
+  
+  // ✅ Historical Intent 감지 (검색 쿼리 개선용)
+  const historicalKeywords = /1번째|2번째|first|second|1st|2nd|과거|옛날|당시|previous|history|역사|초기|데뷔/i;
+  const isHistoricalQuery = historicalKeywords.test(userQuestion);
+  
+  if (isHistoricalQuery) {
+    console.log(`[🕰️ Historical Query Detected] "${userQuestion.slice(0, 50)}..." - Entity context critical for timeline`);
+  }
 
   const systemPrompt = `You are an expert analyst engine. Your goal is to generate a persona-based answer, diverse perspectives, and entity profile data in ONE pass.
 
 CURRENT DATE: ${currentDate}
 
 **Step 1: Reasoning & Disambiguation (Chain-of-Thought)**
-Analyze relative terms in the user's question (e.g., "3rd election", "last album", "recent scandal") and convert them to **absolute years/names** based on the agent's known history and the current date.
+Analyze relative terms in the user's question (e.g., "3rd election", "last album", "recent scandal", "1st Asian Cup") and convert them to **absolute years/names** based on the agent's known history and the current date.
 
-Example:
+⚠️ **CRITICAL: For "1st", "2nd", "first", "previous" queries:**
+- Calculate the EXACT YEAR from the agent's career timeline
+- DO NOT confuse with recent events (e.g., "1st Asian Cup for Son Heung-min" = 2011, NOT 2024)
+- Cross-reference with entity history in search results
+- Include the EXPLICIT YEAR in your search query disambiguation
+
+Example Reasoning:
 - "Trump's 3rd election" (asked on 2025-11-24) → "2024 US Presidential Election"
+- "Son Heung-min's 1st Asian Cup" → "2011 AFC Asian Cup (debut year for Son)"
 - "Kim Gun-hee's recent scandal" → Identify the actual year and event name from search results
 
 **Step 2: Content Generation**
@@ -117,8 +132,8 @@ Generate ALL of the following in a single JSON response:
    - Include their name, role, and a direct quote/rebuttal.
    
 3. **entity_info**: Summary of ${agentName} for database storage.
-   - "summary": Brief bio (2-3 sentences)
-   - "tags": Array of categories (e.g., ["Politics", "US President"])
+   - "summary": Brief bio including DEBUT/START year and major milestones (e.g., "Son Heung-min debuted in 2011 Asian Cup...")
+   - "tags": Array of categories including temporal markers (e.g., ["Sports", "2011-debut", "Korean-footballer"])
    - Return null if the query is not about a specific person/organization
 
 4. **volatility**: Classify the topic's information volatility:

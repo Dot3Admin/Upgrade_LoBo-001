@@ -519,14 +519,21 @@ export async function executeGoogleSearch(
         }
       }
 
-      // 🗓️ 날짜 필터링: "최근/이번/3번째" 키워드가 있으면 2023-01-01 이후만 필터링 (with Fallback)
-      const recentKeywords = /최근|이번|3번째|4번째|5번째|recent|current|this|latest|2024|2025/i;
+      // 🕰️ Historical Intent Detection: 과거 시점을 묻는 질문인지 감지
+      const historicalKeywords = /1번째|2번째|first|second|1st|2nd|과거|옛날|당시|previous|history|역사|초기|데뷔/i;
+      const isHistoricalQuery = historicalKeywords.test(query);
+      
+      // 🗓️ 날짜 필터링: "최근/이번" 키워드가 있으면 2023-01-01 이후만 필터링 (with Fallback)
+      // ✅ 단, Historical Query는 날짜 필터링 스킵 (과거 데이터가 필요하므로)
+      const recentKeywords = /최근|이번|recent|current|this|latest|2024|2025/i;
       const hasRecentKeyword = recentKeywords.test(query);
       
       let filteredChunks = chunks;
-      if (hasRecentKeyword) {
+      if (hasRecentKeyword && !isHistoricalQuery) {
         const cutoffDate = new Date('2023-01-01');
         const beforeFilterCount = chunks.length;
+        
+        console.log(`[🕰️ Query Type] Recent: ${hasRecentKeyword}, Historical: ${isHistoricalQuery} → Date filter: ${!isHistoricalQuery}`);
         
         const tempFilteredChunks = chunks.filter(chunk => {
           if (!chunk.publishedTime) return true; // 날짜 정보 없으면 유지
@@ -1879,12 +1886,71 @@ export async function executeOneShotAdaptiveRAG(
     console.log(`[🔍 Entity DB Miss] ${agentName} - 신규 인물, 검색 후 프로필 생성 예정`);
   }
   
-  // ✅ 3단계: Google Search 수행 (날짜 필터링 적용)
-  const searchQuery = `${agentName} ${userQuestion}`;
+  // ✅ 3단계: Historical Query 연도 추출 (검색 정확도 향상)
+  const historicalKeywords = /1번째|2번째|first|second|1st|2nd|과거|옛날|당시|previous|초기|데뷔/i;
+  const isHistoricalQuery = historicalKeywords.test(userQuestion);
+  
+  let searchQuery = `${agentName} ${userQuestion}`;
+  
+  if (isHistoricalQuery) {
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (apiKey) {
+        const genAI = new GoogleGenerativeAI(apiKey);
+        const model = genAI.getGenerativeModel({ 
+          model: 'gemini-1.5-flash-001',
+          generationConfig: {
+            temperature: 0,
+            maxOutputTokens: 50,
+          }
+        });
+        
+        const yearPrompt = `Extract the EXACT YEAR for this historical question about ${agentName}:
+Question: "${userQuestion}"
+${entityContext ? `\nKnown info: ${entityContext}` : ''}
+
+Return ONLY the 4-digit year (e.g., "2011"). If uncertain, return "UNKNOWN".
+Year:`;
+        
+        const result = await model.generateContent(yearPrompt);
+        const extractedYear = result.response.text().trim().match(/\b(19|20)\d{2}\b/)?.[0];
+        
+        if (extractedYear) {
+          searchQuery = `${agentName} ${userQuestion} ${extractedYear}`;
+          console.log(`[🕰️ Historical Year Extraction] "${userQuestion}" → Year: ${extractedYear} → Enhanced query: "${searchQuery}"`);
+        } else {
+          console.log(`[⚠️ Year Extraction Failed] Using original query: "${searchQuery}"`);
+        }
+      }
+    } catch (yearError) {
+      console.error('[❌ Year Extraction Error]', yearError);
+      // Fallback: 원래 쿼리 사용
+    }
+  }
+  
+  // ✅ Google Search 수행 (날짜 필터링 적용)
   const searchResults = await executeGoogleSearch(searchQuery, 15, false);
   
   if (searchResults.length === 0) {
     console.log('[⚠️ 검색 결과 없음] LLM 내부 지식으로 응답 생성');
+  }
+  
+  // ✅ Post-Search Validation: Historical query에 대해 검색 결과 연도 검증
+  if (isHistoricalQuery && searchResults.length > 0) {
+    const extractedYear = searchQuery.match(/\b(19|20)\d{2}\b/)?.[0];
+    if (extractedYear) {
+      const yearMentionCount = searchResults.filter(r => 
+        r.title?.includes(extractedYear) || r.snippet?.includes(extractedYear)
+      ).length;
+      
+      const yearCoverage = (yearMentionCount / searchResults.length) * 100;
+      
+      if (yearCoverage < 30) {
+        console.warn(`[⚠️ Timeline Validation] Only ${yearCoverage.toFixed(0)}% of results mention year ${extractedYear} - May contain recent data contamination`);
+      } else {
+        console.log(`[✅ Timeline Validation] ${yearCoverage.toFixed(0)}% of results mention year ${extractedYear} - Good historical coverage`);
+      }
+    }
   }
   
   const searchContext = searchResults
