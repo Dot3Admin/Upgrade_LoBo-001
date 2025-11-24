@@ -110,20 +110,32 @@ export async function generateUltimateResponse(
   const systemPrompt = `You are an expert analyst engine. Your goal is to generate a persona-based answer, diverse perspectives, and entity profile data in ONE pass.
 
 CURRENT DATE: ${currentDate}
+${entityContext ? `\n🔐 **EXISTING ENTITY DATA (AUTHORITATIVE SOURCE - MUST USE FOR ORDINAL QUERIES):**\n${entityContext}\n` : ''}
 
 **Step 1: Reasoning & Disambiguation (Chain-of-Thought)**
-Analyze relative terms in the user's question (e.g., "3rd election", "last album", "recent scandal", "1st Asian Cup") and convert them to **absolute years/names** based on the agent's known history and the current date.
+Analyze relative terms in the user's question (e.g., "3rd election", "last album", "recent scandal", "2nd World Cup") and convert them to **absolute years/names** based on the agent's known history.
 
-⚠️ **CRITICAL: For "1st", "2nd", "first", "previous" queries:**
-- Calculate the EXACT YEAR from the agent's career timeline
-- DO NOT confuse with recent events (e.g., "1st Asian Cup for Son Heung-min" = 2011, NOT 2024)
-- Cross-reference with entity history in search results
-- Include the EXPLICIT YEAR in your search query disambiguation
+⚠️ **CRITICAL RULE FOR ORDINAL QUERIES ("1번째", "2번째", "1st", "2nd", "first", "second"):**
+${entityContext ? `
+1. **MANDATORY**: The existing entity data above contains timeline_data. YOU MUST extract the year from it.
+2. **ZERO GUESSING**: Do NOT infer or calculate. Use the exact year from timeline_data["major_events"].
+3. **Example**: If timeline_data shows {"2nd_world_cup": 2018}, and user asks "2nd World Cup", your answer MUST be about 2018.
+4. **Consistency Check**: After generating main_answer, verify it matches the extracted year. If mismatch, regenerate.
+` : `
+1. **FALLBACK**: No existing timeline_data. Extract the EXACT YEAR from search results.
+2. **DO NOT CONFUSE**: "1st Asian Cup for Son" = 2011 (debut), NOT 2024 (recent).
+3. **VERIFY**: Cross-reference multiple search results to confirm the year.
+`}
 
-Example Reasoning:
-- "Trump's 3rd election" (asked on 2025-11-24) → "2024 US Presidential Election"
-- "Son Heung-min's 1st Asian Cup" → "2011 AFC Asian Cup (debut year for Son)"
-- "Kim Gun-hee's recent scandal" → Identify the actual year and event name from search results
+Example Reasoning (with timeline_data):
+- User asks: "Son Heung-min's 2nd World Cup"
+- timeline_data shows: {"1st_world_cup": 2014, "2nd_world_cup": 2018, "3rd_world_cup": 2022}
+- **CORRECT**: "The 2nd World Cup refers to 2018 Russia World Cup"
+- **WRONG**: "The 2nd World Cup refers to 2022 Qatar World Cup" (This is 3rd!)
+
+Example Reasoning (without timeline_data):
+- Search results mention: "Son Heung-min's World Cup history: 2014 Brazil (1st), 2018 Russia (2nd), 2022 Qatar (3rd)"
+- **CORRECT**: "2nd World Cup = 2018 Russia"
 
 **Step 2: Content Generation**
 
@@ -141,11 +153,17 @@ Generate ALL of the following in a single JSON response:
 3. **entity_info**: Summary of ${agentName} for database storage.
    - "summary": Brief bio including DEBUT/START year and major milestones (e.g., "Son Heung-min debuted in 2011 Asian Cup...")
    - "tags": Array of categories including temporal markers (e.g., ["Sports", "2011-debut", "Korean-footballer"])
-   - "timeline_data": **CRITICAL** - Extract structured timeline information:
+   - "timeline_data": **MANDATORY FIELD - NEVER OMIT** - Extract structured timeline information from search results:
+     * **RULE 1**: ALWAYS include this field if the query is about a person/organization
+     * **RULE 2**: Extract ALL ordinal events (1st, 2nd, 3rd) with EXACT years
+     * **RULE 3**: Use normalized keys: "1st_world_cup", "2nd_world_cup", "3rd_election", etc.
      * "debut": Debut/start year (number, e.g., 2010)
      * "birth": Birth year (number, e.g., 1992)
-     * "major_events": Key milestones with exact years (e.g., {"1st_asian_cup": 2011, "3rd_election": 2024})
-   - Return null if the query is not about a specific person/organization
+     * "major_events": **CRITICAL** - Key milestones with exact years
+       Examples:
+       - Son Heung-min: {"1st_world_cup": 2014, "2nd_world_cup": 2018, "3rd_world_cup": 2022}
+       - Trump: {"1st_election": 2016, "2nd_election": 2020, "3rd_election": 2024}
+   - Return null ONLY if the query is abstract/conceptual (not about a specific person/organization)
 
 4. **volatility**: Classify the topic's information volatility:
    - "HIGH": Current events, elections, breaking news (TTL: 1-6 hours)
