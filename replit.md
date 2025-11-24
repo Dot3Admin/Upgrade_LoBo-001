@@ -38,6 +38,7 @@ Performance optimization priority: Fast startup and responsive UI.
 -   **Database**: PostgreSQL (Neon serverless).
 -   **Session Storage**: PostgreSQL-based.
 -   **Schema**: Supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings for semantic search.
+-   **Structured Timeline Data (2024-11-24)**: Entity Profile table extended with `timeline_data` (JSONB) field for deterministic historical query disambiguation. Stores structured timeline information: `{"debut": 2010, "birth": 1992, "major_events": {"1st_asian_cup": 2011, "3rd_election": 2024}}`. Implements Lazy Migration strategy (nullable field, gradual population). Features 2-tier year extraction: (1) Deterministic DB lookup for cached timelines, (2) LLM fallback for missing data. Prevents historical query hallucinations by appending explicit years to search queries. Critical safeguard: upsert logic preserves existing timeline_data when LLM omits field, ensuring knowledge base accumulation. Monitoring logs track timeline extraction success/failure for prompt compliance.
 
 ## External Dependencies
 -   **OpenAI API**: For GPT-4o language models, Vision API, and embedding generation (`text-embedding-3-large`).
