@@ -35,7 +35,7 @@ async function determineSearchNecessity(question: string): Promise<string> {
     const genAI = new GoogleGenerativeAI(apiKey);
     
     // ✅ 모델 fallback: 환경변수 우선, 없으면 기본값
-    const modelName = process.env.SMART_ROUTER_MODEL || 'gemini-1.5-flash-001';
+    const modelName = process.env.SMART_ROUTER_MODEL || 'gemini-1.5-flash';
     
     const model = genAI.getGenerativeModel({ 
       model: modelName,
@@ -1943,7 +1943,7 @@ export async function executeOneShotAdaptiveRAG(
         if (apiKey) {
           const genAI = new GoogleGenerativeAI(apiKey);
           const model = genAI.getGenerativeModel({ 
-            model: 'gemini-1.5-flash-001',
+            model: 'gemini-1.5-flash',
             generationConfig: {
               temperature: 0,
               maxOutputTokens: 50,
@@ -2028,6 +2028,14 @@ Year:`;
       response.volatility,
       searchQuery
     );
+    
+    console.log(`\n🎯 ========================================`);
+    console.log(`✅ ONE-SHOT RAG SUCCESS - Cost Optimized!`);
+    console.log(`📊 Entity DB Saved: ${agentName}`);
+    console.log(`🕰️  Timeline Data: ${response.entity_info.timeline_data ? 'YES' : 'NO'}`);
+    console.log(`💾 Volatility: ${response.volatility} (TTL: ${calculateAdaptiveTTL(response.volatility)}s)`);
+    console.log(`🔍 API Calls: 1 Search + 1 LLM = Total 2 calls`);
+    console.log(`🎯 ========================================\n`);
   }
   
   // ✅ 6단계: 캐시 저장 (Adaptive TTL)
