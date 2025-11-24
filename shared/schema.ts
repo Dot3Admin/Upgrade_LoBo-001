@@ -2009,6 +2009,8 @@ export const entityProfiles = pgTable("entity_profiles", {
   agentName: varchar("agent_name", { length: 200 }).primaryKey(), // 인물/조직 이름 (정규화됨)
   bioSummary: text("bio_summary").notNull(), // 인물 기본 정보 요약 (LLM 생성)
   tags: jsonb("tags").default(JSON.stringify([])), // 카테고리 태그: ["정치인", "기업인", "연예인" 등]
+  timelineData: jsonb("timeline_data"), // 구조화된 시간축 데이터 (Lazy Migration - nullable)
+  // 예: {"debut": 2010, "birth": 1992, "major_events": {"1st_asian_cup": 2011, "3rd_election": 2024}}
   lastUpdated: timestamp("last_updated", { withTimezone: true }).defaultNow(), // 최신성 관리
   volatility: varchar("volatility", { length: 20 }).default("MEDIUM"), // HIGH/MEDIUM/LOW
   source: text("source"), // 정보 출처 (검색 쿼리 또는 URL)

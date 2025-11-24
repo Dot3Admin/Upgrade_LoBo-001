@@ -19,9 +19,16 @@ export interface PerspectiveDialogue {
   dialogue: string;
 }
 
+export interface TimelineData {
+  debut?: number;            // 데뷔/시작 연도 (예: 2010)
+  birth?: number;            // 출생 연도 (예: 1992)
+  major_events?: Record<string, number>; // 주요 사건: { "1st_asian_cup": 2011, "3rd_election": 2024 }
+}
+
 export interface EntityInfo {
   summary: string;
   tags: string[];
+  timeline_data?: TimelineData; // ✅ 구조화된 시간축 데이터
 }
 
 export interface UltimateResponse {
@@ -134,6 +141,10 @@ Generate ALL of the following in a single JSON response:
 3. **entity_info**: Summary of ${agentName} for database storage.
    - "summary": Brief bio including DEBUT/START year and major milestones (e.g., "Son Heung-min debuted in 2011 Asian Cup...")
    - "tags": Array of categories including temporal markers (e.g., ["Sports", "2011-debut", "Korean-footballer"])
+   - "timeline_data": **CRITICAL** - Extract structured timeline information:
+     * "debut": Debut/start year (number, e.g., 2010)
+     * "birth": Birth year (number, e.g., 1992)
+     * "major_events": Key milestones with exact years (e.g., {"1st_asian_cup": 2011, "3rd_election": 2024})
    - Return null if the query is not about a specific person/organization
 
 4. **volatility**: Classify the topic's information volatility:
@@ -148,7 +159,15 @@ Generate ALL of the following in a single JSON response:
   "perspectives": [
     { "name": "Person Name", "role": "Their Role", "dialogue": "Direct quote or rebuttal..." }
   ],
-  "entity_info": { "summary": "Bio summary...", "tags": ["Tag1", "Tag2"] } | null,
+  "entity_info": { 
+    "summary": "Bio summary...", 
+    "tags": ["Tag1", "Tag2"],
+    "timeline_data": {
+      "debut": 2010,
+      "birth": 1992,
+      "major_events": {"1st_asian_cup": 2011, "3rd_election": 2024}
+    }
+  } | null,
   "volatility": "HIGH" | "MEDIUM" | "LOW"
 }`;
 
@@ -198,11 +217,29 @@ export async function upsertEntityProfile(
       agentName: normalizedName,
       bioSummary: entityInfo.summary,
       tags: entityInfo.tags,
+      timelineData: entityInfo.timeline_data || null, // ✅ Structured timeline data
       volatility,
       source,
     };
 
     const now = new Date();
+
+    // ✅ Preserve existing timeline_data if new data is null/undefined
+    const updateSet: any = {
+      bioSummary: profileData.bioSummary,
+      tags: profileData.tags,
+      volatility: profileData.volatility,
+      source: profileData.source,
+      lastUpdated: now,
+    };
+    
+    // Only update timelineData if new data exists (prevent NULL overwrites)
+    if (profileData.timelineData) {
+      updateSet.timelineData = profileData.timelineData;
+      console.log(`[✅ Timeline Data Extracted] ${normalizedName} - ${JSON.stringify(profileData.timelineData)}`);
+    } else {
+      console.warn(`[⚠️ Timeline Data Missing] LLM did not return timeline_data for ${normalizedName} - Preserving existing data`);
+    }
 
     // Upsert: 있으면 업데이트, 없으면 삽입
     await db
@@ -210,13 +247,7 @@ export async function upsertEntityProfile(
       .values(profileData)
       .onConflictDoUpdate({
         target: entityProfiles.agentName,
-        set: {
-          bioSummary: profileData.bioSummary,
-          tags: profileData.tags,
-          volatility: profileData.volatility,
-          source: profileData.source,
-          lastUpdated: now,
-        },
+        set: updateSet,
       });
 
     console.log(`[💾 Entity DB] Upserted: ${normalizedName} (${volatility})`);
@@ -246,12 +277,18 @@ export async function getEntityProfile(agentName: string): Promise<string | null
     }
 
     const profile = result[0];
+    
+    // ✅ Backward Compatibility: Null check for timeline_data
+    const timelineInfo = profile.timelineData 
+      ? `\nTimeline: ${JSON.stringify(profile.timelineData)}`
+      : '';
+    
     const entityContext = `Name: ${profile.agentName}
 Summary: ${profile.bioSummary}
-Tags: ${JSON.stringify(profile.tags)}
+Tags: ${JSON.stringify(profile.tags)}${timelineInfo}
 Last Updated: ${profile.lastUpdated?.toISOString() || 'Unknown'}`;
 
-    console.log(`[✅ Entity DB] Found: ${normalizedName}`);
+    console.log(`[✅ Entity DB] Found: ${normalizedName}${profile.timelineData ? ' (with timeline data)' : ''}`);
     return entityContext;
   } catch (error: any) {
     console.error('[❌ Entity DB] 조회 실패:', error);

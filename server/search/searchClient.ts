@@ -1,7 +1,7 @@
 import type { SearchChunk } from './snippetFilter';
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
 import { db } from '../db';
-import { searchCache as searchCacheTable } from '@shared/schema';
+import { searchCache as searchCacheTable, entityProfiles } from '@shared/schema';
 import { eq, and, gt } from 'drizzle-orm';
 import { 
   classifyAndAnswer, 
@@ -1893,38 +1893,88 @@ export async function executeOneShotAdaptiveRAG(
   let searchQuery = `${agentName} ${userQuestion}`;
   
   if (isHistoricalQuery) {
+    let extractedYear: string | undefined;
+    
+    // 🎯 Step 1: Entity DB에서 timeline_data 먼저 확인 (Deterministic Approach)
     try {
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (apiKey) {
-        const genAI = new GoogleGenerativeAI(apiKey);
-        const model = genAI.getGenerativeModel({ 
-          model: 'gemini-1.5-flash-001',
-          generationConfig: {
-            temperature: 0,
-            maxOutputTokens: 50,
-          }
-        });
+      const profileResult = await db
+        .select()
+        .from(entityProfiles)
+        .where(eq(entityProfiles.agentName, agentName.trim()))
+        .limit(1);
+      
+      if (profileResult.length > 0 && profileResult[0].timelineData) {
+        const timelineData = profileResult[0].timelineData as any;
         
-        const yearPrompt = `Extract the EXACT YEAR for this historical question about ${agentName}:
+        // 데뷔 연도 확인 (1번째, first, 데뷔 등)
+        if ((/1번째|first|1st|데뷔|초기/i.test(userQuestion)) && timelineData.debut) {
+          extractedYear = String(timelineData.debut);
+          console.log(`[✅ Timeline DB Hit] Debut year found: ${extractedYear}`);
+        }
+        
+        // major_events에서 매칭되는 이벤트 찾기
+        if (!extractedYear && timelineData.major_events) {
+          const events = timelineData.major_events as Record<string, number>;
+          
+          // "1st asian cup", "3rd election" 등의 키워드 매칭
+          const eventKeywords = Object.keys(events);
+          for (const eventKey of eventKeywords) {
+            const normalizedKey = eventKey.toLowerCase().replace(/_/g, ' ');
+            const normalizedQuestion = userQuestion.toLowerCase();
+            
+            // 부분 매칭 (예: "1st_asian_cup" matches "1번째 아시안컵")
+            if (normalizedQuestion.includes(normalizedKey) || 
+                normalizedKey.includes('asian') && normalizedQuestion.includes('아시안')) {
+              extractedYear = String(events[eventKey]);
+              console.log(`[✅ Timeline DB Hit] Event "${eventKey}" found: ${extractedYear}`);
+              break;
+            }
+          }
+        }
+      }
+    } catch (dbError) {
+      console.error('[⚠️ Timeline DB Query Error]', dbError);
+    }
+    
+    // 🤖 Step 2: Timeline DB에 없으면 LLM으로 추출 (Fallback)
+    if (!extractedYear) {
+      try {
+        const apiKey = process.env.GEMINI_API_KEY;
+        if (apiKey) {
+          const genAI = new GoogleGenerativeAI(apiKey);
+          const model = genAI.getGenerativeModel({ 
+            model: 'gemini-1.5-flash-001',
+            generationConfig: {
+              temperature: 0,
+              maxOutputTokens: 50,
+            }
+          });
+          
+          const yearPrompt = `Extract the EXACT YEAR for this historical question about ${agentName}:
 Question: "${userQuestion}"
 ${entityContext ? `\nKnown info: ${entityContext}` : ''}
 
 Return ONLY the 4-digit year (e.g., "2011"). If uncertain, return "UNKNOWN".
 Year:`;
-        
-        const result = await model.generateContent(yearPrompt);
-        const extractedYear = result.response.text().trim().match(/\b(19|20)\d{2}\b/)?.[0];
-        
-        if (extractedYear) {
-          searchQuery = `${agentName} ${userQuestion} ${extractedYear}`;
-          console.log(`[🕰️ Historical Year Extraction] "${userQuestion}" → Year: ${extractedYear} → Enhanced query: "${searchQuery}"`);
-        } else {
-          console.log(`[⚠️ Year Extraction Failed] Using original query: "${searchQuery}"`);
+          
+          const result = await model.generateContent(yearPrompt);
+          extractedYear = result.response.text().trim().match(/\b(19|20)\d{2}\b/)?.[0];
+          
+          if (extractedYear) {
+            console.log(`[🤖 LLM Year Extraction] "${userQuestion}" → Year: ${extractedYear}`);
+          } else {
+            console.log(`[⚠️ Year Extraction Failed] Using original query`);
+          }
         }
+      } catch (yearError) {
+        console.error('[❌ Year Extraction Error]', yearError);
       }
-    } catch (yearError) {
-      console.error('[❌ Year Extraction Error]', yearError);
-      // Fallback: 원래 쿼리 사용
+    }
+    
+    // ✅ 연도가 추출되었으면 검색 쿼리에 추가
+    if (extractedYear) {
+      searchQuery = `${agentName} ${userQuestion} ${extractedYear}`;
+      console.log(`[🕰️ Enhanced Historical Query] "${searchQuery}"`);
     }
   }
   
