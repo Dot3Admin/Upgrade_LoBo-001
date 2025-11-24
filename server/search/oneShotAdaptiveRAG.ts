@@ -62,8 +62,8 @@ export async function generateUltimateResponse(
 
   const genAI = new GoogleGenerativeAI(apiKey);
   
-  // ✅ 모델 fallback 체인: 안정성 최우선
-  const modelName = process.env.ONE_SHOT_RAG_MODEL || 'gemini-1.5-flash';
+  // ✅ 모델 fallback 체인: Gemini 1.5 retired (Nov 2024) → 2.5 migration
+  const modelName = process.env.ONE_SHOT_RAG_MODEL || 'gemini-2.5-flash';
   console.log(`[🏛️ One-Shot RAG] Using model: ${modelName}`);
   
   const model = genAI.getGenerativeModel({

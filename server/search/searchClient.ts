@@ -34,8 +34,8 @@ async function determineSearchNecessity(question: string): Promise<string> {
     
     const genAI = new GoogleGenerativeAI(apiKey);
     
-    // ✅ 모델 fallback: 환경변수 우선, 없으면 기본값
-    const modelName = process.env.SMART_ROUTER_MODEL || 'gemini-1.5-flash';
+    // ✅ 모델 fallback: 환경변수 우선, 없으면 기본값 (Gemini 1.5 retired → 2.5)
+    const modelName = process.env.SMART_ROUTER_MODEL || 'gemini-2.5-flash';
     
     const model = genAI.getGenerativeModel({ 
       model: modelName,
@@ -1016,7 +1016,7 @@ export async function generateSearchMetadata(topic: string, agentName?: string):
     
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({ 
-      model: 'gemini-1.5-flash',  // ✅ 안정 버전 (v1 API)
+      model: 'gemini-2.5-flash',  // ✅ Gemini 1.5 retired (Nov 2024) → 2.5 migration
       safetySettings: [
         {
           category: HarmCategory.HARM_CATEGORY_HARASSMENT,
@@ -1186,10 +1186,16 @@ NOW GENERATE THE JSON:`;
     if (parsed) {
       // ✅ 필드 매핑 (snake_case → camelCase)
       const reasoning = parsed.reasoning || '(no reasoning provided)';
-      const compositeQuery = parsed.composite_query || parsed.compositeQuery || `${topic} (찬성 OR 반대)`;
+      let compositeQuery = parsed.composite_query || parsed.compositeQuery || `${topic} (찬성 OR 반대)`;
       const searchKeywords = parsed.search_keywords || parsed.searchKeywords || topic;
       const complexity = normalizeComplexity(parsed.complexity);
       const topicCategory = normalizeCategory(parsed.topic_category || parsed.topicCategory);
+      
+      // 🚨 CRITICAL FIX: 검색 쿼리에 반드시 agentName 포함 (컨텍스트 손실 방지)
+      if (agentName && !compositeQuery.toLowerCase().includes(agentName.toLowerCase())) {
+        compositeQuery = `${agentName} ${compositeQuery}`;
+        console.log(`[🔧 Query Fix] agentName 강제 추가: "${compositeQuery}"`);
+      }
       
       // 🧠 CoT Reasoning 로깅 (디버깅 및 품질 검증용)
       console.log(`[🧠 CoT REASONING] "${topic}"\n  → ${reasoning}`);
