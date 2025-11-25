@@ -4988,100 +4988,58 @@ export async function setupDocumentFix(app: Express) {
         lastMessageAt: new Date()
       });
 
-      // 🎬 백그라운드에서 시나리오 생성
+      // 🎬 백그라운드에서 Multi-turn Debate 시나리오 생성
       setImmediate(async () => {
         try {
-          console.log(`[🎬 VERDICT 시나리오] 생성 시작: question="${question.trim()}", mainCharacter="${mainCharacter || '자동추출'}"`);
+          console.log(`[🎭 VERDICT DEBATE] 시나리오 생성 시작: question="${question.trim()}"`);
           
-          // 질문 언어 자동 감지
-          const koreanRegex = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/;
-          const detectedLanguage = koreanRegex.test(question.trim()) ? 'ko' : 'en';
+          // Multi-turn Debate 시나리오 생성
+          const { generateDebateScenario } = await import('./search/searchClient');
+          const debateScenario = await generateDebateScenario(question.trim());
           
-          // One-Shot Adaptive RAG로 시나리오 생성
-          const { executeOneShotAdaptiveRAG } = await import('./search/searchClient');
-          
-          // 메인 인물 추출 (질문에서 자동 추출 또는 명시적 지정)
-          let extractedCharacter = mainCharacter || '';
-          
-          // "인물에게:" 형식에서 인물 추출
-          const characterMatch = question.match(/^(.+?)에게\s*[:\：]/);
-          if (characterMatch) {
-            extractedCharacter = characterMatch[1].trim();
-          }
-          
-          // 추출된 인물이 없으면 질문에서 유명인 이름 추출 시도
-          if (!extractedCharacter) {
-            // 간단한 휴리스틱: 따옴표 안의 이름, 또는 첫 번째 고유명사
-            const quotedName = question.match(/[""''](.+?)[""'']/);
-            if (quotedName) {
-              extractedCharacter = quotedName[1];
-            } else {
-              // 기본값: 질문 내용 그대로 사용 (AI가 알아서 해석)
-              extractedCharacter = 'AI 분석가';
-            }
-          }
-          
-          console.log(`[🎬 VERDICT 시나리오] 메인 인물: ${extractedCharacter}`);
-          
-          // One-Shot RAG 실행
-          const oneShotResult = await executeOneShotAdaptiveRAG(
-            extractedCharacter,
-            question.trim(),
-            0 // agentId는 동적으로 생성되므로 0
-          );
-          
-          console.log(`[✅ VERDICT 시나리오] 완료 - Volatility: ${oneShotResult.volatility}, Perspectives: ${oneShotResult.perspectives.length}명`);
+          console.log(`[✅ VERDICT DEBATE] 완료 - 당사자: ${debateScenario.protagonist}, 턴 수: ${debateScenario.turns.length}`);
           
           // SSE 브로드캐스트를 위한 import
           const { broadcastGroupChatMessage } = await import('./index');
           
-          // 1. 메인 인물 답변 저장 및 브로드캐스트
-          const mainAnswerMessage = await storage.createGroupChatMessage({
-            groupChatId: groupChat.id,
-            content: oneShotResult.main_answer,
-            senderId: null,
-            senderName: null,
-            agentId: null,
-            agentName: extractedCharacter,
-            questionAsked: question.trim(),
-            analysisResult: null,
-            debateMode: null,
-            metaPromptSnapshot: null,
-            matrixSnapshot: null,
-            sources: oneShotResult.searchResults || null
-          });
-          
-          if (mainAnswerMessage) {
-            await broadcastGroupChatMessage(groupChat.id, mainAnswerMessage);
-            console.log(`[🔔 VERDICT 시나리오] 메인 답변 브로드캐스트 완료: ${extractedCharacter}`);
-          }
-          
-          // 2. 다른 관점들 답변 저장 및 브로드캐스트
-          for (const perspective of oneShotResult.perspectives) {
+          // 각 턴을 순차적으로 저장 및 브로드캐스트
+          for (let i = 0; i < debateScenario.turns.length; i++) {
+            const turn = debateScenario.turns[i];
+            
+            // 🛡️ null 체크
+            if (!turn || !turn.speaker || !turn.message) {
+              console.warn(`[⚠️ VERDICT DEBATE] 턴 ${i + 1} 스킵 - 필수 필드 누락`);
+              continue;
+            }
+            
             try {
-              const perspectiveContent = `**[${perspective.role}]**\n\n${perspective.dialogue}`;
+              // role에 따른 라벨 생성
+              const roleLabel = turn.role === '당사자' ? '[당사자]' : 
+                               turn.role === '반대' ? '[반대]' : '[옹호]';
               
-              const perspectiveMessage = await storage.createGroupChatMessage({
+              const turnContent = `**${roleLabel}**\n\n${turn.message}`;
+              
+              const turnMessage = await storage.createGroupChatMessage({
                 groupChatId: groupChat.id,
-                content: perspectiveContent,
+                content: turnContent,
                 senderId: null,
                 senderName: null,
                 agentId: null,
-                agentName: perspective.name,
-                questionAsked: null,
+                agentName: turn.speaker,
+                questionAsked: i === 0 ? question.trim() : null,
                 analysisResult: null,
-                debateMode: null,
+                debateMode: turn.role,
                 metaPromptSnapshot: null,
                 matrixSnapshot: null,
-                sources: null
+                sources: i === 0 ? debateScenario.searchResults : null
               });
               
-              if (perspectiveMessage) {
-                await broadcastGroupChatMessage(groupChat.id, perspectiveMessage);
-                console.log(`[🔔 VERDICT 시나리오] 관점 브로드캐스트 완료: ${perspective.name}`);
+              if (turnMessage) {
+                await broadcastGroupChatMessage(groupChat.id, turnMessage);
+                console.log(`[🔔 VERDICT DEBATE] 턴 ${i + 1} 브로드캐스트: ${turn.speaker} (${turn.role})`);
               }
-            } catch (perspectiveError) {
-              console.error(`[❌ VERDICT 시나리오] 관점 저장 실패: ${perspective.name}`, perspectiveError);
+            } catch (turnError) {
+              console.error(`[❌ VERDICT DEBATE] 턴 ${i + 1} 저장 실패:`, turnError);
             }
           }
           
@@ -5090,10 +5048,10 @@ export async function setupDocumentFix(app: Express) {
             lastMessageAt: new Date()
           });
           
-          console.log(`[🎬 VERDICT 시나리오] 전체 완료: 메인 + ${oneShotResult.perspectives.length}개 관점`);
+          console.log(`[🎭 VERDICT DEBATE] 전체 완료: ${debateScenario.turns.length}턴`);
           
         } catch (error) {
-          console.error(`[❌ VERDICT 시나리오] 생성 오류:`, error);
+          console.error(`[❌ VERDICT DEBATE] 생성 오류:`, error);
         }
       });
 

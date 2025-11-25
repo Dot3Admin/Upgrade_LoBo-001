@@ -2079,3 +2079,199 @@ Year:`;
   
   return response;
 }
+
+/**
+ * 🎭 Multi-turn Debate Scenario Generator
+ * 당사자 → 반대자 → 옹호자 순서로 치열한 토론 시나리오 생성
+ */
+
+export interface DebateTurn {
+  speaker: string;
+  role: "당사자" | "반대" | "옹호";
+  message: string;
+}
+
+export interface DebateScenario {
+  protagonist: string;
+  protagonistDescription: string;
+  oppositionMembers: { name: string; description: string }[];
+  supporterMembers: { name: string; description: string }[];
+  turns: DebateTurn[];
+  searchResults?: any[];
+}
+
+export async function generateDebateScenario(
+  question: string
+): Promise<DebateScenario> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is required');
+  }
+
+  const genAI = new GoogleGenerativeAI(apiKey);
+  const modelName = process.env.DEBATE_MODEL || 'gemini-2.0-flash';
+  
+  console.log(`[🎭 DEBATE] 시나리오 생성 시작: "${question}"`);
+  
+  // 1단계: Google Search로 관련 정보 수집
+  const searchResults = await executeGoogleSearch(question, 10, false);
+  const searchContext = searchResults
+    .map((r, i) => `[${i + 1}] ${r.title}\n${r.snippet || ''}\nURL: ${r.url}`)
+    .join('\n\n');
+  
+  console.log(`[🎭 DEBATE] 검색 결과: ${searchResults.length}개`);
+  
+  // 2단계: 토론 시나리오 생성 프롬프트
+  const model = genAI.getGenerativeModel({
+    model: modelName,
+    generationConfig: {
+      temperature: 0.7,
+      maxOutputTokens: 4096,
+      responseMimeType: 'application/json'
+    },
+    safetySettings: [
+      { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
+    ]
+  });
+
+  const debatePrompt = `당신은 논쟁적인 이슈에 대해 다양한 관점의 인물들이 토론하는 시나리오를 작성하는 시나리오 작가입니다.
+
+## 사용자 질문
+"${question}"
+
+## 검색 결과 (참고 자료)
+${searchContext || '검색 결과 없음. 일반 지식으로 답변하세요.'}
+
+## 지시사항
+1. 질문에서 핵심 당사자(protagonist)를 식별하세요.
+2. 반대 입장(opposition)의 인물 2-3명을 식별하세요 (검찰, 비판자, 피해자, 상대당 등).
+3. 옹호 입장(supporters)의 인물 2-3명을 식별하세요 (지지자, 변호인, 같은 편 등).
+4. 당사자가 먼저 발언하고, 반대자와 옹호자가 번갈아가며 토론하는 시나리오를 작성하세요.
+5. 최소 8턴 이상의 대화를 생성하세요.
+6. 각 발언은 해당 인물의 실제 입장과 말투를 반영해야 합니다.
+
+## 출력 형식 (JSON)
+{
+  "protagonist": "당사자 이름",
+  "protagonistDescription": "당사자에 대한 간단한 설명",
+  "oppositionMembers": [
+    { "name": "반대자1 이름", "description": "설명" },
+    { "name": "반대자2 이름", "description": "설명" }
+  ],
+  "supporterMembers": [
+    { "name": "옹호자1 이름", "description": "설명" },
+    { "name": "옹호자2 이름", "description": "설명" }
+  ],
+  "turns": [
+    { "speaker": "당사자 이름", "role": "당사자", "message": "발언 내용" },
+    { "speaker": "반대자1 이름", "role": "반대", "message": "발언 내용" },
+    { "speaker": "옹호자1 이름", "role": "옹호", "message": "발언 내용" },
+    ...
+  ]
+}
+
+## 규칙
+- "당사자"는 반드시 첫 번째 발언자여야 합니다.
+- "반대"와 "옹호" 역할은 번갈아가며 등장해야 합니다.
+- 각 인물은 여러 번 발언할 수 있습니다.
+- 서로의 발언을 언급하며 반박/옹호하는 것이 좋습니다.
+- 발언 내용은 해당 인물의 실제 입장을 반영해야 합니다.
+
+JSON 형식으로만 응답하세요.`;
+
+  try {
+    const result = await model.generateContent(debatePrompt);
+    const responseText = result.response.text().trim();
+    
+    // JSON 파싱
+    let scenario: DebateScenario;
+    try {
+      // JSON 블록 추출 (```json ... ``` 형식 처리)
+      const jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/) || 
+                        responseText.match(/```\s*([\s\S]*?)\s*```/);
+      const jsonStr = jsonMatch ? jsonMatch[1] : responseText;
+      scenario = JSON.parse(jsonStr);
+    } catch (parseError) {
+      console.error('[❌ DEBATE] JSON 파싱 실패:', parseError);
+      console.log('[❌ DEBATE] 원본 응답:', responseText.slice(0, 500));
+      throw new Error('Failed to parse debate scenario JSON');
+    }
+    
+    // 검색 결과 첨부
+    scenario.searchResults = searchResults;
+    
+    // 🛡️ 시나리오 검증 및 수정
+    // 1. protagonist 존재 확인
+    if (!scenario.protagonist || scenario.protagonist.trim() === '') {
+      scenario.protagonist = '당사자';
+      scenario.protagonistDescription = '사건의 중심 인물';
+    }
+    
+    // 2. oppositionMembers/supporterMembers 빈 배열 처리
+    if (!scenario.oppositionMembers || scenario.oppositionMembers.length === 0) {
+      scenario.oppositionMembers = [{ name: '비판자', description: '반대 입장' }];
+    }
+    if (!scenario.supporterMembers || scenario.supporterMembers.length === 0) {
+      scenario.supporterMembers = [{ name: '옹호자', description: '지지 입장' }];
+    }
+    
+    // 3. turns 배열 검증
+    if (!scenario.turns || scenario.turns.length === 0) {
+      throw new Error('시나리오 턴이 생성되지 않았습니다');
+    }
+    
+    // 4. 첫 번째 턴이 당사자인지 확인, 아니면 수정
+    if (scenario.turns[0].role !== '당사자') {
+      console.warn('[⚠️ DEBATE] 첫 번째 턴이 당사자가 아님 - 수정 중...');
+      // 당사자 턴을 찾아서 맨 앞으로 이동
+      const protagonistTurnIndex = scenario.turns.findIndex(t => t.role === '당사자');
+      if (protagonistTurnIndex > 0) {
+        const protagonistTurn = scenario.turns.splice(protagonistTurnIndex, 1)[0];
+        scenario.turns.unshift(protagonistTurn);
+      } else {
+        // 당사자 턴이 없으면 추가
+        scenario.turns.unshift({
+          speaker: scenario.protagonist,
+          role: '당사자',
+          message: '이 사안에 대해 말씀드리겠습니다.'
+        });
+      }
+    }
+    
+    // 5. 각 턴의 필수 필드 검증
+    scenario.turns = scenario.turns.filter(turn => {
+      if (!turn.speaker || !turn.role || !turn.message) {
+        console.warn('[⚠️ DEBATE] 불완전한 턴 제거:', turn);
+        return false;
+      }
+      return true;
+    });
+    
+    // 6. 최소 턴 수 확인
+    if (scenario.turns.length < 3) {
+      console.warn('[⚠️ DEBATE] 턴 수가 너무 적음:', scenario.turns.length);
+    }
+    
+    // 데이터 구조 로그 출력
+    console.log(`\n${'='.repeat(60)}`);
+    console.log(`[🎭 DEBATE SCENARIO] 생성 완료!`);
+    console.log(`${'='.repeat(60)}`);
+    console.log(`당사자: ${scenario.protagonist}`);
+    console.log(`반대측: ${scenario.oppositionMembers.map(m => m.name).join(', ')}`);
+    console.log(`옹호측: ${scenario.supporterMembers.map(m => m.name).join(', ')}`);
+    console.log(`\n[📜 TURNS - 시간순 대화 배열]`);
+    scenario.turns.forEach((turn, index) => {
+      console.log(`  [${index + 1}] { speaker: "${turn.speaker}", role: "${turn.role}", message: "${turn.message.slice(0, 50)}..." }`);
+    });
+    console.log(`${'='.repeat(60)}\n`);
+    
+    return scenario;
+    
+  } catch (error) {
+    console.error('[❌ DEBATE] 시나리오 생성 실패:', error);
+    throw error;
+  }
+}
