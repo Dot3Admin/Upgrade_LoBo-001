@@ -5006,18 +5006,20 @@ export async function setupDocumentFix(app: Express) {
           for (let i = 0; i < debateScenario.turns.length; i++) {
             const turn = debateScenario.turns[i];
             
-            // 🛡️ null 체크
-            if (!turn || !turn.speaker || !turn.message) {
+            // 🛡️ null 체크 (새 데이터 구조: role, name, message)
+            if (!turn || !turn.name || !turn.message || !turn.role) {
               console.warn(`[⚠️ VERDICT DEBATE] 턴 ${i + 1} 스킵 - 필수 필드 누락`);
               continue;
             }
             
             try {
-              // role에 따른 라벨 생성
-              const roleLabel = turn.role === '당사자' ? '[당사자]' : 
-                               turn.role === '반대' ? '[반대]' : '[옹호]';
+              // role에 따른 색상 구분용 라벨 (코드용)
+              // 화면에는 구체적인 이름(turn.name)이 표시됨
+              const roleEmoji = turn.role === 'protagonist' ? '👤' : 
+                               turn.role === 'oppose' ? '🔴' : '🔵';
               
-              const turnContent = `**${roleLabel}**\n\n${turn.message}`;
+              // 메시지 내용: 발언자 이름 + 역할 표시 + 메시지
+              const turnContent = `**${roleEmoji} ${turn.name}**\n\n${turn.message}`;
               
               const turnMessage = await storage.createGroupChatMessage({
                 groupChatId: groupChat.id,
@@ -5025,10 +5027,10 @@ export async function setupDocumentFix(app: Express) {
                 senderId: null,
                 senderName: null,
                 agentId: null,
-                agentName: turn.speaker,
+                agentName: turn.name,  // 구체적 페르소나 이름
                 questionAsked: i === 0 ? question.trim() : null,
                 analysisResult: null,
-                debateMode: turn.role,
+                debateMode: turn.role,  // 색상 구분용: protagonist, oppose, support
                 metaPromptSnapshot: null,
                 matrixSnapshot: null,
                 sources: i === 0 ? debateScenario.searchResults : null
@@ -5036,7 +5038,7 @@ export async function setupDocumentFix(app: Express) {
               
               if (turnMessage) {
                 await broadcastGroupChatMessage(groupChat.id, turnMessage);
-                console.log(`[🔔 VERDICT DEBATE] 턴 ${i + 1} 브로드캐스트: ${turn.speaker} (${turn.role})`);
+                console.log(`[🔔 VERDICT DEBATE] 턴 ${i + 1} 브로드캐스트: ${turn.name} (${turn.role})`);
               }
             } catch (turnError) {
               console.error(`[❌ VERDICT DEBATE] 턴 ${i + 1} 저장 실패:`, turnError);

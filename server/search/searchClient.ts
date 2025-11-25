@@ -2081,21 +2081,21 @@ Year:`;
 }
 
 /**
- * 🎭 Multi-turn Debate Scenario Generator
- * 당사자 → 반대자 → 옹호자 순서로 치열한 토론 시나리오 생성
+ * 🎭 Multi-turn Debate Scenario Generator (VERDICT)
+ * 구체적 페르소나 + 논리적 근거 기반의 치열한 토론 시나리오 생성
  */
 
 export interface DebateTurn {
-  speaker: string;
-  role: "당사자" | "반대" | "옹호";
-  message: string;
+  role: "protagonist" | "oppose" | "support";  // 코드용 (색상 구분)
+  name: string;                                 // 화면 표시용 (구체적 페르소나)
+  message: string;                              // 발언 내용 (근거 포함)
 }
 
 export interface DebateScenario {
   protagonist: string;
   protagonistDescription: string;
-  oppositionMembers: { name: string; description: string }[];
-  supporterMembers: { name: string; description: string }[];
+  oppositionMembers: { name: string; title: string; speakingStyle: string }[];
+  supporterMembers: { name: string; title: string; speakingStyle: string }[];
   turns: DebateTurn[];
   searchResults?: any[];
 }
@@ -2137,48 +2137,76 @@ export async function generateDebateScenario(
     ]
   });
 
-  const debatePrompt = `당신은 논쟁적인 이슈에 대해 다양한 관점의 인물들이 토론하는 시나리오를 작성하는 시나리오 작가입니다.
+  const debatePrompt = `당신은 한국의 논쟁적인 이슈에 대해 **실제 인물 또는 구체적인 직책을 가진 페르소나**들이 치열하게 토론하는 시나리오를 작성하는 전문 시나리오 작가입니다.
 
 ## 사용자 질문
 "${question}"
 
-## 검색 결과 (참고 자료)
+## 검색 결과 (참고 자료 - 반드시 구체적 사실을 인용하세요)
 ${searchContext || '검색 결과 없음. 일반 지식으로 답변하세요.'}
 
-## 지시사항
-1. 질문에서 핵심 당사자(protagonist)를 식별하세요.
-2. 반대 입장(opposition)의 인물 2-3명을 식별하세요 (검찰, 비판자, 피해자, 상대당 등).
-3. 옹호 입장(supporters)의 인물 2-3명을 식별하세요 (지지자, 변호인, 같은 편 등).
-4. 당사자가 먼저 발언하고, 반대자와 옹호자가 번갈아가며 토론하는 시나리오를 작성하세요.
-5. 최소 8턴 이상의 대화를 생성하세요.
-6. 각 발언은 해당 인물의 실제 입장과 말투를 반영해야 합니다.
+## 🚫 절대 금지사항
+- "[당사자]", "[반대]", "[옹호]", "반대측", "옹호측" 같은 **추상적/일반적 명사 금지**
+- 모든 발언자는 **구체적인 이름 또는 직책**으로 표시해야 함
+  - 좋은 예: "김건희 여사", "서울중앙지검 3차장검사", "야당 법사위원", "국민의힘 대변인", "참여연대 사무처장"
+  - 나쁜 예: "당사자", "반대자", "옹호자", "비판측", "지지측"
+
+## ✅ 필수 요구사항
+
+### 1. 구체적 페르소나 지정
+- protagonist: 사건의 핵심 당사자 (실명 또는 구체적 직책)
+- oppositionMembers: 반대/비판하는 인물 2-3명
+  - 각각 name(표시이름), title(직책), speakingStyle(말투 특성) 포함
+  - 예: { "name": "야당 법사위원", "title": "더불어민주당 법제사법위원회 위원", "speakingStyle": "공격적이고 정치적인 수사" }
+- supporterMembers: 옹호/지지하는 인물 2-3명
+  - 예: { "name": "대통령실 대변인", "title": "대통령실 부대변인", "speakingStyle": "방어적이고 공식적인 어조" }
+
+### 2. 논거 기반의 설득력 있는 발언 (핵심!)
+모든 발언에는 **구체적인 근거** 중 최소 1개 이상을 반드시 포함:
+- 📜 법률/조문: "형법 제129조 뇌물수수죄", "청탁금지법 제8조"
+- 📅 날짜/시점: "2022년 9월 13일", "지난 대선 직전"
+- 📊 숫자/통계: "300만원 상당", "지지율 32%", "3시간 동안"
+- 📰 과거 발언/사건: "당시 기자회견에서 '전혀 몰랐다'고 했는데..."
+- 🔗 비교 사례: "노무현 전 대통령 시절에도 비슷한..."
+
+### 3. 역할별 말투 차별화
+- **법조인 (검사, 변호사, 판사)**: 건조하고 논리적. 법률 용어 사용. "~에 의거하여", "~로 판단됩니다"
+- **정치인**: 감정에 호소. 강렬한 수사. "국민을 우롱하는!", "역사가 심판할 것"
+- **시민단체**: 도덕적 분노 + 객관적 자료 병행. "시민사회는 묵과할 수 없습니다"
+- **당사자**: 해명 + 약간의 변명 + 공격자 비판
+
+### 4. 토론 구조
+- 최소 9턴 이상
+- 당사자(protagonist)가 첫 발언
+- 이후 oppose(반대) ↔ support(옹호) 번갈아 발언
+- 같은 인물이 여러 번 발언 가능 (티키타카)
+- 마지막은 당사자가 마무리
 
 ## 출력 형식 (JSON)
 {
-  "protagonist": "당사자 이름",
-  "protagonistDescription": "당사자에 대한 간단한 설명",
+  "protagonist": "김건희 여사",
+  "protagonistDescription": "윤석열 대통령의 배우자",
   "oppositionMembers": [
-    { "name": "반대자1 이름", "description": "설명" },
-    { "name": "반대자2 이름", "description": "설명" }
+    { "name": "서울중앙지검 3차장검사", "title": "서울중앙지방검찰청 3차장검사", "speakingStyle": "법률적이고 단정적인 어조" },
+    { "name": "야당 법사위원", "title": "더불어민주당 법제사법위원회 간사", "speakingStyle": "정치적 공세와 도덕적 비난" }
   ],
   "supporterMembers": [
-    { "name": "옹호자1 이름", "description": "설명" },
-    { "name": "옹호자2 이름", "description": "설명" }
+    { "name": "대통령실 대변인", "title": "대통령실 부대변인", "speakingStyle": "공식적이고 방어적인 해명" },
+    { "name": "여당 원내대변인", "title": "국민의힘 원내대변인", "speakingStyle": "반격과 프레임 전환" }
   ],
   "turns": [
-    { "speaker": "당사자 이름", "role": "당사자", "message": "발언 내용" },
-    { "speaker": "반대자1 이름", "role": "반대", "message": "발언 내용" },
-    { "speaker": "옹호자1 이름", "role": "옹호", "message": "발언 내용" },
-    ...
+    { "role": "protagonist", "name": "김건희 여사", "message": "2022년 9월 당시 상황을 설명드리면..." },
+    { "role": "oppose", "name": "서울중앙지검 3차장검사", "message": "청탁금지법 제8조에 따르면 100만원 초과 선물 수수는..." },
+    { "role": "support", "name": "대통령실 대변인", "message": "검찰은 이미 2024년 4월 '혐의없음' 결론을..." },
+    { "role": "oppose", "name": "야당 법사위원", "message": "국민의 70%가 재수사를 원한다는 여론조사 결과가..." }
   ]
 }
 
-## 규칙
-- "당사자"는 반드시 첫 번째 발언자여야 합니다.
-- "반대"와 "옹호" 역할은 번갈아가며 등장해야 합니다.
-- 각 인물은 여러 번 발언할 수 있습니다.
-- 서로의 발언을 언급하며 반박/옹호하는 것이 좋습니다.
-- 발언 내용은 해당 인물의 실제 입장을 반영해야 합니다.
+## 규칙 요약
+1. role 값: "protagonist", "oppose", "support" 중 하나 (영어, 소문자)
+2. name 값: 반드시 구체적인 이름/직책 (추상적 단어 금지)
+3. message: 반드시 구체적 근거(법률/날짜/통계/사례) 1개 이상 포함
+4. 말투: 역할에 맞게 차별화
 
 JSON 형식으로만 응답하세요.`;
 
@@ -2206,16 +2234,19 @@ JSON 형식으로만 응답하세요.`;
     // 🛡️ 시나리오 검증 및 수정
     // 1. protagonist 존재 확인
     if (!scenario.protagonist || scenario.protagonist.trim() === '') {
+      console.warn('[⚠️ DEBATE] protagonist 누락 - 기본값 사용');
       scenario.protagonist = '당사자';
       scenario.protagonistDescription = '사건의 중심 인물';
     }
     
     // 2. oppositionMembers/supporterMembers 빈 배열 처리
     if (!scenario.oppositionMembers || scenario.oppositionMembers.length === 0) {
-      scenario.oppositionMembers = [{ name: '비판자', description: '반대 입장' }];
+      console.warn('[⚠️ DEBATE] oppositionMembers 누락');
+      scenario.oppositionMembers = [{ name: '비판자', title: '반대 입장', speakingStyle: '비판적' }];
     }
     if (!scenario.supporterMembers || scenario.supporterMembers.length === 0) {
-      scenario.supporterMembers = [{ name: '옹호자', description: '지지 입장' }];
+      console.warn('[⚠️ DEBATE] supporterMembers 누락');
+      scenario.supporterMembers = [{ name: '옹호자', title: '지지 입장', speakingStyle: '옹호적' }];
     }
     
     // 3. turns 배열 검증
@@ -2223,28 +2254,31 @@ JSON 형식으로만 응답하세요.`;
       throw new Error('시나리오 턴이 생성되지 않았습니다');
     }
     
-    // 4. 첫 번째 턴이 당사자인지 확인, 아니면 수정
-    if (scenario.turns[0].role !== '당사자') {
-      console.warn('[⚠️ DEBATE] 첫 번째 턴이 당사자가 아님 - 수정 중...');
-      // 당사자 턴을 찾아서 맨 앞으로 이동
-      const protagonistTurnIndex = scenario.turns.findIndex(t => t.role === '당사자');
+    // 4. 첫 번째 턴이 당사자(protagonist)인지 확인
+    if (scenario.turns[0].role !== 'protagonist') {
+      console.warn('[⚠️ DEBATE] 첫 번째 턴이 protagonist가 아님 - 수정 중...');
+      const protagonistTurnIndex = scenario.turns.findIndex(t => t.role === 'protagonist');
       if (protagonistTurnIndex > 0) {
         const protagonistTurn = scenario.turns.splice(protagonistTurnIndex, 1)[0];
         scenario.turns.unshift(protagonistTurn);
       } else {
-        // 당사자 턴이 없으면 추가
         scenario.turns.unshift({
-          speaker: scenario.protagonist,
-          role: '당사자',
+          role: 'protagonist',
+          name: scenario.protagonist,
           message: '이 사안에 대해 말씀드리겠습니다.'
         });
       }
     }
     
-    // 5. 각 턴의 필수 필드 검증
+    // 5. 각 턴의 필수 필드 검증 (role, name, message)
     scenario.turns = scenario.turns.filter(turn => {
-      if (!turn.speaker || !turn.role || !turn.message) {
+      if (!turn.name || !turn.role || !turn.message) {
         console.warn('[⚠️ DEBATE] 불완전한 턴 제거:', turn);
+        return false;
+      }
+      // role 값 검증
+      if (!['protagonist', 'oppose', 'support'].includes(turn.role)) {
+        console.warn('[⚠️ DEBATE] 잘못된 role 값:', turn.role);
         return false;
       }
       return true;
@@ -2255,18 +2289,33 @@ JSON 형식으로만 응답하세요.`;
       console.warn('[⚠️ DEBATE] 턴 수가 너무 적음:', scenario.turns.length);
     }
     
-    // 데이터 구조 로그 출력
-    console.log(`\n${'='.repeat(60)}`);
-    console.log(`[🎭 DEBATE SCENARIO] 생성 완료!`);
-    console.log(`${'='.repeat(60)}`);
-    console.log(`당사자: ${scenario.protagonist}`);
-    console.log(`반대측: ${scenario.oppositionMembers.map(m => m.name).join(', ')}`);
-    console.log(`옹호측: ${scenario.supporterMembers.map(m => m.name).join(', ')}`);
-    console.log(`\n[📜 TURNS - 시간순 대화 배열]`);
-    scenario.turns.forEach((turn, index) => {
-      console.log(`  [${index + 1}] { speaker: "${turn.speaker}", role: "${turn.role}", message: "${turn.message.slice(0, 50)}..." }`);
+    // 📊 데이터 구조 상세 로그 출력
+    console.log(`\n${'='.repeat(80)}`);
+    console.log(`[🎭 VERDICT DEBATE SCENARIO] 생성 완료!`);
+    console.log(`${'='.repeat(80)}`);
+    console.log(`\n📌 당사자: ${scenario.protagonist}`);
+    console.log(`   설명: ${scenario.protagonistDescription}`);
+    
+    console.log(`\n🔴 반대측 (oppose):`);
+    scenario.oppositionMembers.forEach((m, i) => {
+      console.log(`   [${i + 1}] ${m.name} - ${m.title} (${m.speakingStyle})`);
     });
-    console.log(`${'='.repeat(60)}\n`);
+    
+    console.log(`\n🔵 옹호측 (support):`);
+    scenario.supporterMembers.forEach((m, i) => {
+      console.log(`   [${i + 1}] ${m.name} - ${m.title} (${m.speakingStyle})`);
+    });
+    
+    console.log(`\n📜 TURNS (${scenario.turns.length}턴) - 시간순 대화:`);
+    console.log(`${'─'.repeat(80)}`);
+    scenario.turns.forEach((turn, index) => {
+      const roleEmoji = turn.role === 'protagonist' ? '👤' : turn.role === 'oppose' ? '🔴' : '🔵';
+      const roleLabel = turn.role === 'protagonist' ? 'PROTAGONIST' : turn.role === 'oppose' ? 'OPPOSE' : 'SUPPORT';
+      console.log(`  [${String(index + 1).padStart(2, '0')}] ${roleEmoji} ${roleLabel.padEnd(11)} | ${turn.name}`);
+      console.log(`       💬 "${turn.message.slice(0, 100)}${turn.message.length > 100 ? '...' : ''}"`);
+      console.log(`${'─'.repeat(80)}`);
+    });
+    console.log(`${'='.repeat(80)}\n`);
     
     return scenario;
     
