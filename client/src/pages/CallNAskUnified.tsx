@@ -575,6 +575,40 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
     },
   });
 
+  // 🎬 시나리오 기반 질문 처리 Mutation
+  const scenarioMutation = useMutation({
+    mutationFn: async ({ question, mainCharacter }: { question: string; mainCharacter?: string }) => {
+      const response = await fetch(`/api/embed/${embedCode}/scenario`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${guestToken}`,
+          'Origin': window.location.origin
+        },
+        body: JSON.stringify({ question, mainCharacter }),
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to generate scenario');
+      }
+      return response.json();
+    },
+    retry: false,
+    onSuccess: () => {
+      setMessageInput("");
+      setIsWaitingForResponse(true);
+      queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+    },
+    onError: (error: any) => {
+      setIsWaitingForResponse(false);
+      toast({
+        title: "시나리오 생성 실패",
+        description: error.message || "시나리오를 생성하는 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSubmit = (e: React.FormEvent | React.KeyboardEvent) => {
     e.preventDefault();
     
@@ -584,7 +618,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
     }
     lastSubmitTimeStamp.current = currentTimeStamp;
     
-    if (sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending) {
+    if (sendMessageMutation.isPending || isWaitingForResponse || scenarioMutation.isPending || disambiguateMutation.isPending || confirmCharacterMutation.isPending) {
       return;
     }
     
@@ -592,16 +626,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
 
     const input = messageInput.trim();
 
-    // 관점이 없을 때: 입력을 인물명으로 간주하고 생성
-    if (!activeAgent || agents.length === 0) {
-      disambiguateMutation.mutate(input);
-      setMessageInput("");
-      return;
-    }
-
-    // 관점이 있을 때: 메시지 전송
+    // 🎬 VERDICT 방식: 질문 우선 - 시나리오 기반 처리
+    // 질문을 분석하여 메인 인물을 추출하고, 다양한 관점의 시나리오를 생성
     messageCountWhenSent.current = messages.length;
-    sendMessageMutation.mutate(input);
+    scenarioMutation.mutate({ question: input });
   };
 
   const handleFollowUpClick = (question: string) => {
@@ -626,6 +654,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
     
     // 관점 생성 (confirmCharacterMutation의 onSuccess에서 자동으로 질문 전송됨)
     disambiguateMutation.mutate(characterName);
+  };
+
+  // 🎬 Hot Topic 클릭 - 시나리오 기반 질문 처리
+  const handleHotTopicClick = (topic: any) => {
+    const characterName = topic.character || topic.title;
+    const question = topic.question || topic.subtitle;
+    
+    // 전체 질문 포맷: "인물에게: 질문"
+    const fullQuestion = `${characterName}에게: ${question}`;
+    
+    // 시나리오 생성 API 호출
+    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName });
   };
 
   const handleSelectAgent = async (agentId: number) => {
@@ -780,11 +820,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
               className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2"
               data-testid="text-logo"
             >
-              CallNAsk
+              VERDICT
             </h1>
             {/* 슬로건 */}
             <p className="text-sm md:text-base text-gray-600 dark:text-gray-400">
-              매체의 필터를 거치지 않은, 당사자의 관점으로 세상을 이해하세요.
+              질문하면, 다양한 관점의 인물들이 시나리오로 답합니다.
             </p>
           </div>
 
@@ -808,113 +848,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       {/* 2. 중앙 영역 (Empty State / 대화 내용) */}
       <div className="flex-1 overflow-y-auto p-4">
         {messages.length === 0 ? (
-          /* Empty State - 메시지가 없을 때는 항상 표시 */
+          /* Empty State - 질문 우선 방식 */
           <div className="flex flex-col items-center justify-center h-full px-4 py-8">
             <div className="max-w-2xl w-full space-y-8">
-              {/* 상단: 제목 + 입력창 */}
+              {/* 상단: 질문 입력 안내 */}
               <div className="text-center space-y-4">
                 <p className="text-lg font-medium text-gray-700 dark:text-gray-300">
-                  누구에게 입장을 들어 볼까요?
+                  무엇이 궁금하신가요?
                 </p>
-                
-                {/* 인물 이름 입력창 */}
-                <div className="max-w-md mx-auto space-y-3">
-                  <form onSubmit={handleQuickCreate} className="space-y-3">
-                    <div className="flex gap-2">
-                      <Input
-                        value={quickCreateInput}
-                        onChange={(e) => setQuickCreateInput(e.target.value)}
-                        placeholder="인물 이름을 입력하세요 (예: 이재명, 트럼프, 아인슈타인)"
-                        className="flex-1"
-                        disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending || detailedSearchMutation.isPending}
-                        data-testid="input-quick-create"
-                      />
-                      <Button
-                        type="submit"
-                        disabled={!quickCreateInput.trim() || disambiguateMutation.isPending || confirmCharacterMutation.isPending || detailedSearchMutation.isPending}
-                        data-testid="button-quick-create"
-                      >
-                        {(disambiguateMutation.isPending || confirmCharacterMutation.isPending || detailedSearchMutation.isPending) ? (
-                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                        ) : (
-                          <>
-                            <Plus className="h-4 w-4 mr-1" />
-                            생성
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                    
-                    {/* 상세 검색 토글 */}
-                    <div className="flex items-center justify-center gap-2">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setShowDetailedSearch(!showDetailedSearch)}
-                        className="text-xs"
-                        data-testid="button-toggle-detailed-search"
-                      >
-                        {showDetailedSearch ? '간단 검색' : '🔍 상세 검색'}
-                      </Button>
-                    </div>
-                    
-                    {/* 상세 검색 필드 */}
-                    {showDetailedSearch && (
-                      <div className="space-y-2 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-                        <p className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-2">
-                          더 정확한 검색을 위해 추가 정보를 입력하세요
-                        </p>
-                        <Input
-                          value={occupation}
-                          onChange={(e) => setOccupation(e.target.value)}
-                          placeholder="직업 (예: 정치인, 과학자, 배우)"
-                          className="text-sm"
-                          disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending || detailedSearchMutation.isPending}
-                          data-testid="input-occupation"
-                        />
-                        <Input
-                          value={affiliation}
-                          onChange={(e) => setAffiliation(e.target.value)}
-                          placeholder="소속 (예: 민주당, NASA, YG엔터테인먼트)"
-                          className="text-sm"
-                          disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending || detailedSearchMutation.isPending}
-                          data-testid="input-affiliation"
-                        />
-                        <Input
-                          value={activePeriod}
-                          onChange={(e) => setActivePeriod(e.target.value)}
-                          placeholder="활동 시기 (예: 2020년대, 19세기, 현재)"
-                          className="text-sm"
-                          disabled={disambiguateMutation.isPending || confirmCharacterMutation.isPending || detailedSearchMutation.isPending}
-                          data-testid="input-active-period"
-                        />
-                      </div>
-                    )}
-                  </form>
-                  
-                  {/* 💡 안내 문구 */}
-                  {!showDetailedSearch && (
-                    <p className="text-xs text-center text-gray-500 dark:text-gray-400">
-                      💡 더 정확한 결과를 위해 <button
-                        onClick={() => setShowDetailedSearch(true)}
-                        className="font-medium text-blue-600 dark:text-blue-400 hover:underline"
-                      >상세 검색</button>을 이용하세요
-                    </p>
-                  )}
-                </div>
-
-                {/* 기존 관점 선택 버튼 (있는 경우만 표시) */}
-                {agents.length > 0 && (
-                  <Button
-                    onClick={() => setShowManageModal(true)}
-                    variant="outline"
-                    className="mx-auto"
-                    data-testid="button-manage-viewpoints"
-                  >
-                    기존 관점 선택
-                  </Button>
-                )}
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  질문을 입력하면, 관련 인물들이 시나리오 형식으로 답변합니다.
+                </p>
               </div>
 
               {/* 중앙: Hot Topic Views 제목 */}
@@ -924,19 +868,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                 </h2>
               </div>
 
-              {/* Hot Topic Views 카드 */}
+              {/* Hot Topic Views 카드 - 질문 형식으로 표시 */}
               {trendingTopics && trendingTopics.length > 0 && (
                 <div className="space-y-3">
                   {trendingTopics.slice(0, 5).map((topic: any) => (
                     <button
                       key={topic.id}
-                      onClick={() => handleSampleQuestionClick({
-                        id: topic.id,
-                        character: topic.character || topic.title,
-                        question: topic.question || topic.subtitle
-                      })}
+                      onClick={() => handleHotTopicClick(topic)}
                       className="w-full text-left p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors shadow-sm hover:shadow-md group"
                       data-testid={`hot-topic-${topic.id}`}
+                      disabled={sendMessageMutation.isPending || isWaitingForResponse}
                     >
                       <div className="flex items-start gap-3">
                         <div className="flex-shrink-0 mt-0.5">
@@ -971,7 +912,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
               {/* 하단: 안내 문구 */}
               <div className="text-center">
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  또는 아래 입력창에 직접 인물 이름을 입력하세요 (예: "아인슈타인")
+                  또는 아래 입력창에 직접 질문을 입력하세요 (예: "AI 시대에 인간의 자유의지는 존재할까요?")
                 </p>
               </div>
             </div>
@@ -1244,7 +1185,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
             <Input
               value={messageInput}
               onChange={(e) => setMessageInput(e.target.value)}
-              placeholder={activeAgent ? `${activeAgent.name}에게 질문하기...` : '누구의 관점으로 들어볼까요? (예: "아인슈타인")'}
+              placeholder="무엇이 궁금하신가요? 질문을 입력하면 다양한 관점의 시나리오가 생성됩니다."
               className="flex-1"
               disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
               data-testid="input-message"
@@ -1270,7 +1211,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
       {/* 4. 고지 및 신뢰 확보 문구 (Footer) */}
       <div className="flex-shrink-0 bg-gray-50 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 px-4 py-3">
         <p className="text-xs text-center text-gray-600 dark:text-gray-400 max-w-4xl mx-auto">
-          CallNAsk는 방대한 데이터를 기반으로 당사자의 관점과 입장을 최적으로 재현하기 위해 노력했습니다. 
+          VERDICT는 방대한 데이터를 기반으로 당사자의 관점과 입장을 최적으로 재현하기 위해 노력했습니다. 
           다만, 이 관점은 AI에 의해 생성되었으며, 실제 당사자의 현재 의견이나 공식적인 입장을 100% 대변하지 않을 수 있습니다. 
           이 관점을 다양한 입장을 이해하는 도구로 활용해 주십시오.
         </p>

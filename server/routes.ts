@@ -4923,6 +4923,191 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 🎬 VERDICT 시나리오 생성 API - 질문 우선 방식
+  // 질문을 분석하여 메인 인물을 추출하고, 다양한 관점의 시나리오를 생성
+  app.post('/api/embed/:embedCode/scenario', async (req: any, res) => {
+    try {
+      const embedCode = req.params.embedCode;
+      const { question, mainCharacter } = req.body;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+
+      if (!question || !question.trim()) {
+        return res.status(400).json({ message: "질문 내용이 필요합니다." });
+      }
+
+      let groupChatId: number;
+      
+      // 🎭 게스트 토큰이 있으면 해당 세션의 채팅방 ID 사용
+      if (guestToken) {
+        const validation = await validateGuestSession(guestToken);
+        if (validation.valid && validation.session?.groupChatId) {
+          groupChatId = validation.session.groupChatId;
+        } else {
+          const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+          if (!groupChat) {
+            return res.status(404).json({ message: "Embed chat not found" });
+          }
+          groupChatId = groupChat.id;
+        }
+      } else {
+        const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+        if (!groupChat) {
+          return res.status(404).json({ message: "Embed chat not found" });
+        }
+        groupChatId = groupChat.id;
+      }
+
+      // 그룹 채팅 정보 조회
+      const groupChatData = await db.select().from(groupChats).where(eq(groupChats.id, groupChatId)).limit(1);
+      if (groupChatData.length === 0) {
+        return res.status(404).json({ message: "Embed chat not found" });
+      }
+      const groupChat = groupChatData[0];
+      
+      if (!groupChat.embedEnabled && !groupChat.callnaskEnabled) {
+        return res.status(403).json({ message: "This chat is not embeddable" });
+      }
+
+      // 사용자 질문 메시지 저장
+      const userMessage = await storage.createGroupChatMessage({
+        groupChatId: groupChatId,
+        content: question.trim(),
+        senderId: null,
+        senderName: guestToken ? 'Guest' : 'Anonymous',
+        agentId: null,
+        questionAsked: null,
+        analysisResult: null,
+        debateMode: null,
+        metaPromptSnapshot: null,
+        matrixSnapshot: null
+      });
+
+      // lastMessageAt 업데이트
+      await storage.updateGroupChat(groupChat.id, {
+        lastMessageAt: new Date()
+      });
+
+      // 🎬 백그라운드에서 시나리오 생성
+      setImmediate(async () => {
+        try {
+          console.log(`[🎬 VERDICT 시나리오] 생성 시작: question="${question.trim()}", mainCharacter="${mainCharacter || '자동추출'}"`);
+          
+          // 질문 언어 자동 감지
+          const koreanRegex = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/;
+          const detectedLanguage = koreanRegex.test(question.trim()) ? 'ko' : 'en';
+          
+          // One-Shot Adaptive RAG로 시나리오 생성
+          const { executeOneShotAdaptiveRAG } = await import('./search/searchClient');
+          
+          // 메인 인물 추출 (질문에서 자동 추출 또는 명시적 지정)
+          let extractedCharacter = mainCharacter || '';
+          
+          // "인물에게:" 형식에서 인물 추출
+          const characterMatch = question.match(/^(.+?)에게\s*[:\：]/);
+          if (characterMatch) {
+            extractedCharacter = characterMatch[1].trim();
+          }
+          
+          // 추출된 인물이 없으면 질문에서 유명인 이름 추출 시도
+          if (!extractedCharacter) {
+            // 간단한 휴리스틱: 따옴표 안의 이름, 또는 첫 번째 고유명사
+            const quotedName = question.match(/[""''](.+?)[""'']/);
+            if (quotedName) {
+              extractedCharacter = quotedName[1];
+            } else {
+              // 기본값: 질문 내용 그대로 사용 (AI가 알아서 해석)
+              extractedCharacter = 'AI 분석가';
+            }
+          }
+          
+          console.log(`[🎬 VERDICT 시나리오] 메인 인물: ${extractedCharacter}`);
+          
+          // One-Shot RAG 실행
+          const oneShotResult = await executeOneShotAdaptiveRAG(
+            extractedCharacter,
+            question.trim(),
+            0 // agentId는 동적으로 생성되므로 0
+          );
+          
+          console.log(`[✅ VERDICT 시나리오] 완료 - Volatility: ${oneShotResult.volatility}, Perspectives: ${oneShotResult.perspectives.length}명`);
+          
+          // SSE 브로드캐스트를 위한 import
+          const { broadcastGroupChatMessage } = await import('./index');
+          
+          // 1. 메인 인물 답변 저장 및 브로드캐스트
+          const mainAnswerMessage = await storage.createGroupChatMessage({
+            groupChatId: groupChat.id,
+            content: oneShotResult.main_answer,
+            senderId: null,
+            senderName: null,
+            agentId: null,
+            agentName: extractedCharacter,
+            questionAsked: question.trim(),
+            analysisResult: null,
+            debateMode: null,
+            metaPromptSnapshot: null,
+            matrixSnapshot: null,
+            sources: oneShotResult.searchResults || null
+          });
+          
+          if (mainAnswerMessage) {
+            await broadcastGroupChatMessage(groupChat.id, mainAnswerMessage);
+            console.log(`[🔔 VERDICT 시나리오] 메인 답변 브로드캐스트 완료: ${extractedCharacter}`);
+          }
+          
+          // 2. 다른 관점들 답변 저장 및 브로드캐스트
+          for (const perspective of oneShotResult.perspectives) {
+            try {
+              const perspectiveContent = `**[${perspective.role}]**\n\n${perspective.dialogue}`;
+              
+              const perspectiveMessage = await storage.createGroupChatMessage({
+                groupChatId: groupChat.id,
+                content: perspectiveContent,
+                senderId: null,
+                senderName: null,
+                agentId: null,
+                agentName: perspective.name,
+                questionAsked: null,
+                analysisResult: null,
+                debateMode: null,
+                metaPromptSnapshot: null,
+                matrixSnapshot: null,
+                sources: null
+              });
+              
+              if (perspectiveMessage) {
+                await broadcastGroupChatMessage(groupChat.id, perspectiveMessage);
+                console.log(`[🔔 VERDICT 시나리오] 관점 브로드캐스트 완료: ${perspective.name}`);
+              }
+            } catch (perspectiveError) {
+              console.error(`[❌ VERDICT 시나리오] 관점 저장 실패: ${perspective.name}`, perspectiveError);
+            }
+          }
+          
+          // lastMessageAt 다시 업데이트
+          await storage.updateGroupChat(groupChat.id, {
+            lastMessageAt: new Date()
+          });
+          
+          console.log(`[🎬 VERDICT 시나리오] 전체 완료: 메인 + ${oneShotResult.perspectives.length}개 관점`);
+          
+        } catch (error) {
+          console.error(`[❌ VERDICT 시나리오] 생성 오류:`, error);
+        }
+      });
+
+      res.json({ 
+        message: userMessage,
+        status: 'processing',
+        info: '시나리오 생성 중입니다. 잠시 후 답변이 표시됩니다.'
+      });
+    } catch (error) {
+      console.error("Error generating scenario:", error);
+      res.status(500).json({ message: "Failed to generate scenario" });
+    }
+  });
+
   // 특정 그룹 채팅 정보 조회
   app.get('/api/group-chats/:groupChatId', isAuthenticated, checkGroupChatAccess, async (req: any, res) => {
     try {

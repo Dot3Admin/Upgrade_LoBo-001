@@ -61,7 +61,7 @@ export default function CallNAskEmbed() {
       try {
         setGuestToken(data.token);
         localStorage.setItem(`callnask_token_${embedCode}`, data.token);
-        console.log('[CallNAsk] New session created, expires:', data.expiresAt);
+        console.log('[VERDICT] New session created, expires:', data.expiresAt);
         
         queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
         queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
