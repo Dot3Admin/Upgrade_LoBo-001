@@ -2189,11 +2189,37 @@ export async function generateDebateScenario(
   console.log(`[🎬 VERDICT v3] Showrunner PD 모드 시작: "${question}"`);
   console.log(`[🎭 6-STEP CoT] Universe → Casting → Style → Timeline → Chaos Rhythm → Sharp Fact`);
   
-  // 1단계: Google Search로 관련 정보 수집
-  const searchResults = await executeGoogleSearch(question, 10, false);
-  const searchContext = searchResults
-    .map((r, i) => `[${i + 1}] ${r.title}\n${r.snippet || ''}\nURL: ${r.url}`)
+  // 1단계: Google Search로 관련 정보 수집 (Recency-Biased Search)
+  // ⚠️ 현재 연도/월을 동적으로 추가하여 최신 정보 우선 검색
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
+  const recencyKeywords = ['최신', 'latest', '판결', '현재', 'update'];
+  
+  // 쿼리에 이미 연도/월이 포함되어 있는지 확인
+  const hasYearInQuery = /\b20\d{2}\b/.test(question);
+  const hasRecencyKeyword = recencyKeywords.some(kw => question.toLowerCase().includes(kw.toLowerCase()));
+  
+  // Recency-Biased Query 생성
+  let recencyBiasedQuery = question;
+  if (!hasYearInQuery) {
+    recencyBiasedQuery = `${question} ${currentYear}년 ${currentMonth}월 최신`;
+  } else if (!hasRecencyKeyword) {
+    recencyBiasedQuery = `${question} 최신 판결 현재상황`;
+  }
+  
+  console.log(`[🕐 RECENCY] 원본 쿼리: "${question}"`);
+  console.log(`[🕐 RECENCY] 최신성 강화 쿼리: "${recencyBiasedQuery}"`);
+  
+  const searchResults = await executeGoogleSearch(recencyBiasedQuery, 10, false);
+  
+  // 🚀 성능 최적화: 상위 5개 결과만 컨텍스트로 사용 (응답 속도 향상)
+  const topResults = searchResults.slice(0, 5);
+  const searchContext = topResults
+    .map((r, i) => `[${i + 1}] ${r.title}\n${r.snippet || ''}\n출처: ${r.url}`)
     .join('\n\n');
+  
+  console.log(`[🚀 PERF] 검색 결과 ${searchResults.length}개 중 상위 ${topResults.length}개만 사용`);
   
   console.log(`[🔍 SEARCH] 검색 결과: ${searchResults.length}개`);
   
@@ -2248,16 +2274,42 @@ Universe 목록:
 
 **Role Archetypes (필수 역할군)**:
 
-| 역할 | 설명 | 예시 |
-|------|------|------|
-| **protagonist** | 주인공/논란의 핵 | 일론 머스크, 민희진 |
-| **antagonist** | 대항마/공격수 | 조 바이든, SEC 위원장, 방시혁 |
-| **jester** | 풍자꾼/독설가 (사이다 발언!) | 트럼프, 대중문화 평론가 |
-| **authority** | 심판관/팩트체커 (마지막 발언) | 미 연방법원, 서울중앙지법, 공정위 |
+| 역할 | 설명 |
+|------|------|
+| **protagonist** | 주인공/논란의 핵심 인물 |
+| **antagonist** | 대항마/반대편 인물 |
+| **jester** | 풍자꾼/독설가 (사이다 발언!) |
+| **authority** | 심판관/팩트체커 (마지막 발언) |
 
 ⚠️ **Jester 필수!**: 분위기를 비꼬거나 사이다 발언으로 웃음을 유발하는 캐릭터 반드시 포함!
 
-**🎭 Personality Archetype (성격 원형)**: 각 인물에게 성격 유형을 부여하라:
+═══════════════════════════════════════════════════════════════════════════════
+[Step 2.1: 🧠 Dynamic Style Extraction (동적 스타일 추출)]
+═══════════════════════════════════════════════════════════════════════════════
+
+🔴 **[중요] 특정 인물을 하드코딩(미리 정의)하지 마라!**
+
+검색 결과와 너의 사전 지식(Pre-trained Knowledge)을 분석하여 각 등장인물의 스타일을 **실시간으로 추출**하라.
+
+**Dynamic Extraction Rule (필수 수행)**:
+1. **공개된 이미지(Public Image)** 분석: 언론에 비친 이미지, 평판, 역할
+2. **말투 특징(Speech Pattern)** 분석: 자주 쓰는 단어, 연설 스타일, 감정 표현 방식
+3. **시그니처 행동(Signature Actions)** 분석: 특유의 제스처, 습관, 소통 방식
+
+**스타일 추출 예시**:
+| 인물 유형 | 분석해서 추출할 특징 |
+|----------|---------------------|
+| 정치인/리더 | 자주 쓰는 단어(자유, 민생, 미래), 연설 톤, 제스처(어퍼컷, 손짓) |
+| 은둔형 경영자 | 직접 말하기 피함, 공식 입장문/대변인 활용, 침묵 지문 |
+| 쇼맨십 인물 | "절대 포기하지 않는다", "Fake News!" 같은 시그니처 화법 |
+| 예술가/창작자 | 감성적 표현, 작품에 대한 애착, 열정적 어조 |
+| 운동선수 | 겸손한 태도, 팀워크 강조, 결과로 증명하겠다는 발언 |
+| 기자/평론가 | 비꼬는 질문, 숨겨진 팩트 언급, 도발적 표현 |
+
+🔴 **Action 동적 생성**: 분석된 특징을 바탕으로 대사 앞에 **지문(Action)**을 생성하라!
+- 예: (수줍게 웃으며), (책상을 내려치며), (담담하게), (비아냥거리며)
+
+**🎭 Personality Archetype (성격 원형)**: 분석 결과를 바탕으로 성격 유형을 부여하라:
 
 | 유형 | 특징 | 예시 인물 |
 |------|------|----------|
@@ -2392,15 +2444,25 @@ Universe 목록:
 | Long (폭로) | 100자+ | 1~2개 | 결정적 증거 제시 |
 
 ═══════════════════════════════════════════════════════════════════════════════
-[Step 6: 🎯 Sharp Fact Injection (송곳 팩트)]
+[Step 6: 🎯 Fact-Embedding (정보 밀도 강화)]
 ═══════════════════════════════════════════════════════════════════════════════
 
-🔴 **두루뭉술한 표현 절대 금지!** 검색 결과에서 숫자, 고유명사, 조항을 반드시 추출해서 대사에 삽입!
+🔴🔴🔴 **[CRITICAL] 모든 대사에 최소 1개의 [Fact Keyword] 필수!** 🔴🔴🔴
 
-🔴 **Sharp Fact 필수 규칙 (MANDATORY)**:
-- **전체 dialogue_sequence에서 최소 5개**의 볼드체 팩트(\*\*...\*\*)가 포함되어야 함!
-- protagonist/antagonist 턴에서 **각각 최소 1개** 이상의 구체적 숫자/법률 용어 사용!
-- 검색 결과에서 발견된 **구체적 금액, 날짜, 법률 조항, 퍼센트** 등을 우선 사용!
+**Empty Talk (감정 배설) 절대 금지!** 정보 없는 감정만 담긴 대사는 삭제하라!
+
+| ❌ Bad (Empty Talk) | ✅ Good (Fact-Embedded) |
+|---------------------|------------------------|
+| "말이 됩니까? 너무 비싸요!" | "판사님! **1조 3,808억 원**이라니요? 이건 SK그룹 **65년** 역사를 부정하는 판결입니다!" |
+| "정말 화가 나요..." | "**2심에서 2배** 늘었어요. **664억 → 1,380억**! 이게 정의인가요?!" |
+| "이건 아닌데..." | "**대법원 상고심** 청구했습니다. **2025년 상반기** 판결 예정입니다." |
+
+🔴 **Fact-Embedding 필수 규칙 (MANDATORY)**:
+- **Normal/Long 대사(30자 이상)**에는 반드시 최소 1개의 구체적 정보(금액/날짜/퍼센트/법안명) 포함!
+- **Short Burst (15자 이내) 턴은 예외**: "그래서요?", "해봐요!" 같은 짧은 반응은 팩트 없이 감정만 OK
+- **전체 dialogue_sequence에서 최소 7개**의 볼드체 팩트(\*\*...\*\*)가 포함되어야 함!
+- protagonist/antagonist의 **Normal/Long 턴에서 각각 최소 2개** 이상의 구체적 숫자/법률 용어 사용!
+- 검색 결과에서 발견된 **최신 금액, 판결 날짜, 법률 조항, 퍼센트** 등을 우선 사용!
 
 **Bad vs Good 예시**:
 
