@@ -2086,12 +2086,13 @@ Year:`;
  */
 
 export interface DebateTurn {
-  role: "protagonist" | "oppose" | "support";  // 코드용 (색상 구분)
+  role: "whistleblower" | "protagonist" | "oppose" | "support";  // 코드용 (색상 구분) - 제보자, 당사자, 반대측, 옹호측
   name: string;                                 // 화면 표시용 (구체적 페르소나)
   message: string;                              // 발언 내용 (근거 포함)
 }
 
 export interface DebateScenario {
+  whistleblower?: { name: string; title: string; speakingStyle: string };
   protagonist: string;
   protagonistDescription: string;
   oppositionMembers: { name: string; title: string; speakingStyle: string }[];
@@ -2137,156 +2138,173 @@ export async function generateDebateScenario(
     ]
   });
 
-  const debatePrompt = `당신은 한국의 논쟁적인 이슈에 대해 **실제 인물 또는 구체적인 직책을 가진 페르소나**들이 **격렬하게 충돌하는** 토론 시나리오를 작성하는 전문 시나리오 작가입니다. 뉴스 댓글창이나 국회 청문회처럼 **날카롭고 공격적인** 말투를 사용하세요.
+  const debatePrompt = `당신은 논쟁적인 이슈에 대해 **실제 인물 또는 구체적인 직책을 가진 페르소나**들이 **격렬하게 충돌하는** 토론 시나리오를 작성하는 전문 시나리오 작가입니다. 
+
+🎯 **핵심 원칙**: 뉴스 기사를 읽는 게 아니라, **국회 청문회에서 침 튀기며 싸우는 것처럼** 써라!
 
 ## 사용자 질문
 "${question}"
 
-## 검색 결과 (🔴 반드시 인용하세요 - 상상/창작 금지)
+## 검색 결과 (🔴 사실만 추출하세요 - 출처 태그/번호 절대 금지!)
 ${searchContext || '검색 결과 없음.'}
 
 ---
 
-## 🚫 절대 금지 (위반 시 실패)
+## 🚫 절대 금지 사항 (위반 시 실패)
 
-### 1. 추상적 명칭 금지
-- ❌ "[당사자]", "[반대]", "[옹호]", "반대측", "비판자", "옹호자", "지지측"
-- ✅ 구체적인 **실명 또는 직책**: "김건희 여사", "박민수 전공의비대위 위원장", "조규홍 보건복지부 장관", "더불어민주당 법사위 간사"
+### 1. 출처 태그 완전 금지 ⚠️⚠️⚠️
+텍스트에 아래와 같은 **출처 표기를 절대 넣지 마라!**
+- ❌ [1], [2], [3], [4], [5]... 어떤 숫자든 대괄호 금지!
+- ❌ ([1]), ([2]), ([9]), ([10])... 괄호+대괄호 금지!
+- ❌ (출처: xxx), (인용: xxx.com), [Source]
+- ❌ 문장 끝에 숫자나 출처 표기 붙이기
 
-### 2. AI투 금지 - 이런 표현 쓰면 안 됨!
-- ❌ "존중합니다만", "이해는 합니다만", "귀하의 의견을 존중하지만"
-- ❌ "~라고 생각합니다", "~가 아닐까요?", "~해 주셨으면 합니다"
-- ❌ "먼저 진심으로", "심려를 끼쳐", "송구스럽게 생각"
-- ✅ 뉴스 댓글, 국회 청문회, 기자회견처럼 **직설적이고 날카롭게**
+✅ **올바른 방법**: 사실만 자연스럽게 녹여라!
+- ❌ "권익위가 무혐의 결정을 내렸습니다 [5]."
+- ✅ "권익위가 무혐의 결정 내렸다고요? 그게 말이 됩니까!"
+- ❌ "참여연대가 고발했습니다 ([9])."
+- ✅ "우리 참여연대가 작년 12월에 고발했잖아요!"
+
+### 2. 추상적 명칭 금지
+- ❌ "[당사자]", "[반대]", "[옹호]", "반대측", "비판자"
+- ✅ 구체적 **실명/직책**: "김건희 여사", "조규홍 장관", "팀 쿡 CEO"
+
+### 3. AI투/뉴스체 금지
+- ❌ "존중합니다만", "~라고 생각합니다", "~한 것으로 확인됩니다"
+- ❌ "~라고 밝혔습니다", "~라고 보도되었습니다", "~한 바 있습니다"
+- ✅ 직설적이고 공격적인 구어체!
 
 ---
 
 ## ✅ 필수 요구사항
 
-### 1. 동적 페르소나 매핑 (검색 결과에서 추출)
-검색 결과를 분석하여 **갈등의 핵심 당사자들**을 자동으로 식별:
-- **protagonist**: 사건의 중심 인물 (비난받는 쪽 또는 주장하는 쪽)
-- **oppositionMembers**: 비판/반대하는 실제 인물/단체 2-3명
-- **supporterMembers**: 옹호/지지하는 실제 인물/단체 2-3명
+### 1. 동적 페르소나 매핑
+검색 결과를 분석하여 **갈등의 핵심 당사자들**을 식별:
 
-각 인물에 대해:
-- name: 화면에 표시될 이름 (예: "조규홍 장관", "전공의비대위")
-- title: 정확한 직책 (예: "보건복지부 장관", "대한전공의협의회 비상대책위원회")
-- speakingStyle: 말투 특성 (예: "관료적이고 방어적", "분노에 찬 직설적 어조")
+**(A) whistleblower (제보자/최초 문제제기자)** - 🔴 첫 턴 필수!
+사건을 최초로 공개하거나 문제를 제기한 사람/단체/언론
+- 정치 스캔들: 제보자, 탐사보도 언론, 내부고발자
+- 기업 논란: 벤치마크 테스터, 피해 소비자, 조사 기관
+- 사회 이슈: 피해자, 시민단체, 전문가
 
-### 2. Fact-Based 발언 (검색 결과 강제 인용 - 출처 태그 금지!)
-모든 발언에 **검색 결과의 구체적 사실** 1개 이상 필수 포함:
-- 📅 **날짜**: "2024년 2월 6일", "작년 11월"
-- 💰 **숫자/금액**: "300만원 상당", "2000명 증원", "78.2%"
-- 📜 **법률/조문**: "청탁금지법 제8조", "의료법 제77조"
-- 💬 **실제 발언 인용**: '서울의 소리'가 공개한 영상에서..."
-- 🏢 **고유명사**: "디올 레이디백", "전공의비상대책위원회"
+**(B) protagonist (당사자)** - 비난받는 쪽
+사건의 중심 인물로, 해명하거나 방어해야 하는 위치
+- 예의를 갖추되 단호하게 방어 ("정치 공작이다", "기술적 오해다")
+- 너무 순진하거나 가볍게 묘사하지 말 것!
 
-⚠️ **절대 금지**: [1], [2], [Source], (인용: xxx.com) 같은 **출처 태그/번호를 텍스트에 넣지 마라!**
-- ❌ "검찰은 무혐의 처분을 내렸습니다 [5]."
-- ❌ "2023년 12월에 신고했습니다 ([6])."
-- ❌ "(인용: docdocdoc.co.kr)"
-- ✅ "검찰이 무혐의 처분 내렸다고? 그게 진짜 수사라고 생각하세요?"
-- ✅ "우리가 2023년 12월에 이미 신고했잖아요!"
+**(C) oppositionMembers (반대/비판 측)** 2-3명
+**(D) supporterMembers (옹호/지지 측)** 2-3명
 
-### 3. 낭독조 → 대화조 완전 변환 (필수!)
-뉴스 기사를 읽는 게 아니라, **지금 내 눈앞에서 침 튀기며 싸우는 것처럼** 써라!
+### 2. 타임라인 기반 서사 구조 (Chronological Narrative) 🔥
 
-❌ **낭독조 (금지)**:
-- "참여연대는 12월에 신고 접수를 했다고 밝혔습니다."
-- "검찰은 무혐의 처분을 내린 것으로 알려졌습니다."
-- "해당 사건은 청탁금지법 위반 여부가 쟁점입니다."
-- "~라고 보도되었습니다", "~한 것으로 확인됩니다"
+토론이 **시간 순서**를 따라 전개되어야 한다:
 
-✅ **대화조 (필수)**:
-- "우리 참여연대가 작년 12월에 이미 신고했잖아요! 그때 당신들 뭐 했습니까?"
-- "검찰이 무혐의? 그게 진짜 수사라고 생각해요? 웃기지 마세요!"
-- "청탁금지법 위반 아니라고요? 300만원짜리 디올백이 선물이에요, 뇌물이에요?"
+**📍 Phase 1: 발단 (The Spark) - 턴 1~2**
+- 🔴 **제보자(whistleblower)가 반드시 첫 턴!** 당사자가 먼저 변명하면 안 됨!
+- "저는 2024년 11월에 이 영상을 공개했습니다. 대통령 부인이 300만원짜리 디올백을 받는 장면이요!"
+- "Geekbench 테스트 결과를 보세요! 배터리 교체 후 성능이 70% 향상됐어요. 애플이 의도적으로 성능을 낮춘 겁니다!"
 
-### 4. 공격적 말투 가이드라인 (핵심!)
+**📍 Phase 2: 대응과 전개 (Escalation) - 턴 3~6**
+- 당사자의 **초기 대응** (나중에 거짓으로 밝혀지거나 말이 바뀌는 부분 포착)
+- 수사기관/권위기관(검찰, 법원, 정부기관)의 개입과 결과
+- 옹호측의 방어와 반대측의 추가 공격
 
-#### 🔥 2인칭 직접 공격
-- "장관님, 지금 국민 앞에서 거짓말하시는 겁니까?"
-- "대표님! 그 돈이 어디서 나왔는지 똑바로 대답하세요!"
-- "여사님께서는 그날 왜 그 자리에 계셨습니까?"
+**📍 Phase 3: 현재 쟁점 (Climax) - 턴 7~9**
+- "그래서 지금 왜 싸우고 있는가?" 명확히!
+- 은폐 의혹 vs 종결된 사안
+- 당사자의 최종 입장 (예의 + 단호한 방어)
 
-#### 🔥 앞사람 말 꼬투리 잡기 (티키타카)
+### 3. 구어체 변환 (Paraphrasing) 🗣️
+
+뉴스 기사 문체를 **사람이 따지는 말투**로 바꿔라!
+
+❌ **뉴스체 (금지)**:
+- "최 목사의 주장은 신빙성이 없다고 보도되었습니다."
+- "애플은 배터리 성능 관리 기능이라고 해명했습니다."
+- "권익위는 무혐의 결정을 내린 것으로 확인됩니다."
+
+✅ **구어체 (필수)**:
+- "최 목사 그 사람, 사기 전과가 있다는 거 다 드러났는데 아직도 그 말 믿습니까?"
+- "배터리 성능 관리? 그게 소비자 동의 없이 폰 느려지게 만드는 걸 정당화해요?"
+- "권익위가 무혐의? 국민 70%가 납득 못 하는 결정을 밀어붙이겠다고요?"
+
+### 4. 당사자(protagonist) 캐릭터 설정 🎭
+
+**입체적 캐릭터로 설정할 것!**
+- 너무 순진하거나 가볍게 묘사 ❌
+- 예의를 갖추되 단호하게 방어 ✅
+
+패턴:
+1. **공식 사과/유감 표명**: "국민 여러분께 심려를 끼쳐 송구합니다."
+2. **단호한 방어**: "하지만 이것은 명백한 정치 공작입니다 / 기술적 오해입니다."
+3. **반격**: "오히려 제보자의 의도를 따져봐야 합니다 / 경쟁사의 비방이 아닌지."
+4. **감정적 호소** (불리할 때): "저도 사람입니다. 가족이 있습니다."
+
+### 5. 공격적 말투 가이드라인 🔥
+
+#### 2인칭 직접 공격
+- "여사님! 그날 왜 그 자리에 계셨습니까?"
+- "쿡 CEO! 소비자한테 고지 없이 폰 느리게 만든 거 맞죠?"
+
+#### 앞사람 말 꼬투리 잡기
 - "방금 '몰랐다'고 하셨는데, 그럼 이 증거는 뭡니까?"
-- "아니, 지금 그게 말이 됩니까? 본인이 직접 서명한 문서인데!"
-- "'규정대로 처리했다'? 그 규정 어디 있습니까? 보여주세요!"
+- "'배터리 보호'라고요? 그럼 왜 배터리 교체하면 속도가 돌아오는 겁니까?"
 
-#### 🔥 감정적 수사
+#### 감정적 수사
 - "이건 국민을 완전히 바보로 아는 겁니다!"
-- "역사가 심판할 것입니다. 반드시!"
-- "지금 이 순간에도 전공의들이 쓰러지고 있습니다!"
-
-### 5. 감정적/비논리적 반응 허용 (Human Touch)
-모든 발언이 논리적으로 완벽할 필요 없다! 사람은 불리하면 화내고, 말 돌린다.
-
-#### 당사자(protagonist)의 감정적 반응 패턴:
-- 😢 **억울함 호소**: "아니, 저도 피해자예요! 그 사람이 저를 속인 거라고요!"
-- 😤 **분노 표출**: "매일 이런 식으로 몰아세우니까 제가 미치겠어요!"
-- 🙄 **말 돌리기**: "그건 그렇고, 진짜 문제는 저를 함정에 빠뜨린 사람들이에요!"
-- 🥺 **감정 호소**: "저도 사람이에요. 이렇게 계속 공격받으면서 어떻게 살라는 겁니까?"
-
-#### 비논리적이지만 인간적인 반응 예시:
-- "아 그래서요? 그럼 당신은 완벽하게 살았어요?"
-- "왜 저한테만 이러세요! 다른 사람들도 다 그래요!"
-- "저는 진심으로 모르는 일이에요... 정말로요..."
-
-### 6. 역할별 말투 패턴
-
-| 역할 | 말투 특성 | 예시 |
-|------|----------|------|
-| 검사/법조인 | 냉정, 법률용어, 증거 제시 | "형법 제129조에 의거, 피의사실이 명백합니다" |
-| 정치인(야당) | 분노, 도덕적 비난, 여론 인용 | "국민 78%가 사퇴를 원합니다!" |
-| 정치인(여당) | 방어+역공, 프레임 전환 | "야당이야말로 정쟁에 미쳐있는 것 아닙니까?" |
-| 시민단체 | 도덕적 분노, 통계 인용 | "참여연대 조사 결과, 87%가..." |
-| 당사자 | 억울함 호소, 반격, 해명 | "그건 완전히 왜곡된 보도입니다!" |
-| 전문가집단 | 현장 경험, 실질적 피해 호소 | "현장에서 36시간 연속 근무하는 게 현실입니다!" |
+- "전 세계 소비자를 기만한 겁니다!"
 
 ---
 
-## 토론 구조 (9턴 이상)
+## 토론 구조 (9턴)
 
-1. 당사자(protagonist) 첫 발언 - 해명 또는 주장
-2. 반대(oppose) - 즉각 반박, 증거 제시
-3. 옹호(support) - 방어, 맥락 설명
-4. 반대(oppose) - 더 강한 공격, 새 증거
-5. 옹호(support) - 반격, 상대방 비판
-6. 반대(oppose) - 감정적 호소, 여론 인용
-7. 옹호(support) - 법리적 방어
-8. 반대(oppose) - 최종 일격
-9. 당사자(protagonist) 마무리 발언
-
-**같은 인물이 여러 번 발언 가능** (티키타카 느낌)
+| 턴 | 역할 | 화자 | 내용 |
+|----|------|------|------|
+| 1 | whistleblower | 제보자/언론/피해자 | 🔥 문제 최초 제기, 증거 공개 |
+| 2 | protagonist | 당사자 | 초기 대응/해명 (나중에 바뀔 수 있음) |
+| 3 | support | 옹호측 | 당사자 방어, 맥락 설명 |
+| 4 | oppose | 반대측 | 추가 증거 제시, 공격 강화 |
+| 5 | support | 옹호측 | 반격, 상대방 의도 의심 |
+| 6 | oppose | 반대측 | 수사기관/기관 개입 결과 인용 |
+| 7 | support | 옹호측 | 법리적/기술적 방어 |
+| 8 | oppose | 반대측 | 최종 공격, 여론 인용 |
+| 9 | protagonist | 당사자 | 최종 입장 (예의 + 단호한 방어) |
 
 ---
 
 ## 출력 형식 (JSON)
+
+⚠️ **whistleblower 필드 필수! 첫 턴에 배치!**
+
 {
+  "whistleblower": {
+    "name": "서울의 소리/최재영 목사",
+    "title": "탐사보도 유튜브 채널 / 제보자",
+    "speakingStyle": "폭로형, 증거 제시, 분노"
+  },
   "protagonist": "김건희 여사",
   "protagonistDescription": "윤석열 대통령의 배우자, 명품백 수수 의혹의 당사자",
   "oppositionMembers": [
-    { "name": "야당 법사위 간사", "title": "더불어민주당 법제사법위원회 간사", "speakingStyle": "공격적, 증거 제시, 사퇴 요구" },
-    { "name": "참여연대 사무처장", "title": "참여연대 사무처장", "speakingStyle": "도덕적 분노, 시민사회 입장 대변" }
+    { "name": "야당 법사위 간사", "title": "더불어민주당 법제사법위원회 간사", "speakingStyle": "공격적, 증거 제시" },
+    { "name": "참여연대 사무처장", "title": "참여연대 사무처장", "speakingStyle": "도덕적 분노, 시민사회" }
   ],
   "supporterMembers": [
-    { "name": "대통령실 대변인", "title": "대통령실 부대변인", "speakingStyle": "공식 해명, 음모론 제기" },
-    { "name": "여당 원내대변인", "title": "국민의힘 원내대변인", "speakingStyle": "프레임 전환, 야당 공격" }
+    { "name": "대통령실 대변인", "title": "대통령실 부대변인", "speakingStyle": "공식 해명" },
+    { "name": "여당 원내대변인", "title": "국민의힘 원내대변인", "speakingStyle": "프레임 전환" }
   ],
   "turns": [
-    { "role": "protagonist", "name": "김건희 여사", "message": "그날 상황을 말씀드리겠습니다. 저는 그 자리가 함정인 줄 전혀 몰랐습니다." },
-    { "role": "oppose", "name": "야당 법사위 간사", "message": "지금 국민 앞에서 거짓말하시는 겁니까? '서울의 소리'가 공개한 영상, 2024년 11월 그 영상에서 300만원 상당 디올백을 받는 장면이 전 국민에게 생중계됐습니다!" },
-    { "role": "support", "name": "대통령실 대변인", "message": "그건 최재영 목사가 기획한 명백한 함정 취재입니다. 언론이 아닌 정치 공작이에요. 해당 물품은 규정에 따라 대통령기록물로 이관 조치되었습니다." }
+    { "role": "whistleblower", "name": "서울의 소리", "message": "저희가 2024년 11월 공개한 영상 보셨습니까? 대통령 부인이 300만원짜리 디올백을 받는 장면입니다!" },
+    { "role": "protagonist", "name": "김건희 여사", "message": "국민 여러분께 심려를 끼쳐 송구합니다. 하지만 이것은 계획된 함정 취재입니다." },
+    { "role": "support", "name": "대통령실 대변인", "message": "최재영 목사는 사기 전과가 있습니다. 그의 말을 어떻게 믿습니까?" }
   ]
 }
 
 ## 최종 체크리스트
-- [ ] role 값: "protagonist", "oppose", "support" 중 하나
-- [ ] name 값: 구체적 이름/직책 (추상적 단어 ❌)
-- [ ] message: 검색 결과의 구체적 사실(날짜/금액/법률/인용구) 1개 이상 포함
-- [ ] 말투: AI투 금지, 2인칭 공격, 앞사람 말 꼬투리
+- [ ] ⚠️ 첫 턴이 반드시 whistleblower (제보자/언론/피해자)
+- [ ] ⚠️ 텍스트에 [1], [2], ([9]) 같은 출처 태그 완전히 없음
+- [ ] role 값: "whistleblower", "protagonist", "oppose", "support" 중 하나
+- [ ] 당사자: 예의 + 단호한 방어 (순진하거나 가볍지 않게)
+- [ ] 타임라인: 발단→전개→현재 순서
 
 JSON 형식으로만 응답하세요.`;
 
@@ -2334,13 +2352,21 @@ JSON 형식으로만 응답하세요.`;
       throw new Error('시나리오 턴이 생성되지 않았습니다');
     }
     
-    // 4. 첫 번째 턴이 당사자(protagonist)인지 확인
-    if (scenario.turns[0].role !== 'protagonist') {
-      console.warn('[⚠️ DEBATE] 첫 번째 턴이 protagonist가 아님 - 수정 중...');
-      const protagonistTurnIndex = scenario.turns.findIndex(t => t.role === 'protagonist');
-      if (protagonistTurnIndex > 0) {
-        const protagonistTurn = scenario.turns.splice(protagonistTurnIndex, 1)[0];
-        scenario.turns.unshift(protagonistTurn);
+    // 4. 첫 번째 턴이 whistleblower(제보자)인지 확인
+    if (scenario.turns[0].role !== 'whistleblower') {
+      console.warn('[⚠️ DEBATE] 첫 번째 턴이 whistleblower가 아님 - 수정 중...');
+      const whistleblowerTurnIndex = scenario.turns.findIndex(t => t.role === 'whistleblower');
+      if (whistleblowerTurnIndex > 0) {
+        const whistleblowerTurn = scenario.turns.splice(whistleblowerTurnIndex, 1)[0];
+        scenario.turns.unshift(whistleblowerTurn);
+      } else if (scenario.whistleblower) {
+        // whistleblower 턴이 없으면 첫 번째 oppose 턴을 whistleblower로 변경
+        const firstOpposeTurnIndex = scenario.turns.findIndex(t => t.role === 'oppose');
+        if (firstOpposeTurnIndex >= 0) {
+          scenario.turns[firstOpposeTurnIndex].role = 'whistleblower';
+          const whistleblowerTurn = scenario.turns.splice(firstOpposeTurnIndex, 1)[0];
+          scenario.turns.unshift(whistleblowerTurn);
+        }
       } else {
         scenario.turns.unshift({
           role: 'protagonist',
@@ -2356,8 +2382,8 @@ JSON 형식으로만 응답하세요.`;
         console.warn('[⚠️ DEBATE] 불완전한 턴 제거:', turn);
         return false;
       }
-      // role 값 검증
-      if (!['protagonist', 'oppose', 'support'].includes(turn.role)) {
+      // role 값 검증 (whistleblower 추가)
+      if (!['whistleblower', 'protagonist', 'oppose', 'support'].includes(turn.role)) {
         console.warn('[⚠️ DEBATE] 잘못된 role 값:', turn.role);
         return false;
       }
@@ -2373,6 +2399,14 @@ JSON 형식으로만 응답하세요.`;
     console.log(`\n${'='.repeat(80)}`);
     console.log(`[🎭 VERDICT DEBATE SCENARIO] 생성 완료!`);
     console.log(`${'='.repeat(80)}`);
+    
+    // 제보자 정보 출력
+    if (scenario.whistleblower) {
+      console.log(`\n🔔 제보자 (whistleblower): ${scenario.whistleblower.name}`);
+      console.log(`   직책: ${scenario.whistleblower.title}`);
+      console.log(`   말투: ${scenario.whistleblower.speakingStyle}`);
+    }
+    
     console.log(`\n📌 당사자: ${scenario.protagonist}`);
     console.log(`   설명: ${scenario.protagonistDescription}`);
     
@@ -2386,11 +2420,11 @@ JSON 형식으로만 응답하세요.`;
       console.log(`   [${i + 1}] ${m.name} - ${m.title} (${m.speakingStyle})`);
     });
     
-    console.log(`\n📜 TURNS (${scenario.turns.length}턴) - 시간순 대화:`);
+    console.log(`\n📜 TURNS (${scenario.turns.length}턴) - 타임라인 기반 대화:`);
     console.log(`${'─'.repeat(80)}`);
     scenario.turns.forEach((turn, index) => {
-      const roleEmoji = turn.role === 'protagonist' ? '👤' : turn.role === 'oppose' ? '🔴' : '🔵';
-      const roleLabel = turn.role === 'protagonist' ? 'PROTAGONIST' : turn.role === 'oppose' ? 'OPPOSE' : 'SUPPORT';
+      const roleEmoji = turn.role === 'whistleblower' ? '🔔' : turn.role === 'protagonist' ? '👤' : turn.role === 'oppose' ? '🔴' : '🔵';
+      const roleLabel = turn.role === 'whistleblower' ? 'WHISTLE' : turn.role === 'protagonist' ? 'PROTAGONIST' : turn.role === 'oppose' ? 'OPPOSE' : 'SUPPORT';
       console.log(`  [${String(index + 1).padStart(2, '0')}] ${roleEmoji} ${roleLabel.padEnd(11)} | ${turn.name}`);
       console.log(`       💬 "${turn.message.slice(0, 100)}${turn.message.length > 100 ? '...' : ''}"`);
       console.log(`${'─'.repeat(80)}`);

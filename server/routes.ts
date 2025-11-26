@@ -5015,7 +5015,8 @@ export async function setupDocumentFix(app: Express) {
             try {
               // role에 따른 색상 구분용 라벨 (코드용)
               // 화면에는 구체적인 이름(turn.name)이 표시됨
-              const roleEmoji = turn.role === 'protagonist' ? '👤' : 
+              const roleEmoji = turn.role === 'whistleblower' ? '🔔' :
+                               turn.role === 'protagonist' ? '👤' : 
                                turn.role === 'oppose' ? '🔴' : '🔵';
               
               // 메시지 내용: 발언자 이름 + 역할 표시 + 메시지
