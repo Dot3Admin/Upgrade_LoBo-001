@@ -183,6 +183,45 @@ export async function generateFavorableSearchQueries(
 }
 
 /**
+ * 🕰️ Temporal Intent Detector - 질문의 시제 분석
+ * Timeline Paradox 방지를 위해 질문이 미래/현재/과거 중 무엇을 묻는지 감지
+ */
+export type TemporalIntent = 'FUTURE' | 'PRESENT' | 'PAST' | 'MIXED';
+
+export function detectTemporalIntent(question: string): { intent: TemporalIntent; recencyWindowDays: number } {
+  // 미래/현재 키워드 (한국어 + 영어)
+  const futurePresent = /언제|다시|복귀|예정|곧|향후|앞으로|지금|현재|요즘|최신|latest|as of|today|status|comeback|when|will|upcoming|current|now|recently|이번|올해|내년|2025|2026/i;
+  
+  // 과거 키워드
+  const past = /과거|당시|옛날|처음|첫|이전|예전|했었|였나|했나|history|previously|originally|back then|used to|was|were|first time|initially|데뷔|1번째|2번째|1st|2nd|역사|초기/i;
+  
+  const hasFuturePresent = futurePresent.test(question);
+  const hasPast = past.test(question);
+  
+  let intent: TemporalIntent;
+  let recencyWindowDays: number;
+  
+  if (hasFuturePresent && hasPast) {
+    intent = 'MIXED';
+    recencyWindowDays = 365; // 1년
+  } else if (hasFuturePresent) {
+    intent = 'PRESENT'; // 미래/현재 질문 → 최신 정보 필요
+    recencyWindowDays = 365; // 1년 내 소스만
+  } else if (hasPast) {
+    intent = 'PAST';
+    recencyWindowDays = 0; // 필터링 안 함 (과거 데이터 필요)
+  } else {
+    // 기본값: 시제 키워드 없으면 PRESENT로 간주 (안전한 기본값)
+    intent = 'PRESENT';
+    recencyWindowDays = 365;
+  }
+  
+  console.log(`[🕰️ Temporal Intent] "${question.substring(0, 40)}..." → ${intent} (recency: ${recencyWindowDays}일)`);
+  
+  return { intent, recencyWindowDays };
+}
+
+/**
  * Sleep 유틸리티 (재시도용)
  */
 function sleep(ms: number): Promise<void> {
@@ -243,10 +282,10 @@ export async function executeGoogleSearch(
         tools: [{ googleSearch: {} } as any]
       });
 
-      console.log(`[🔍 Google Search] 검색 시작 (시도 ${attempt}/${MAX_RETRIES}): "${query}" (최대 ${maxResults}개, skipKeywordExtraction=${skipKeywordExtraction})`);
+      console.log(`[🔍 Google Search] 검색 시작 (시도 ${attempt}/${MAX_RETRIES}): "${query}" (최대 ${maxResults}개)`);
       
-      // 🔑 LLM이 쿼리를 생성한 경우 그대로 사용, 아니면 키워드 추출
-      const searchQuery = skipKeywordExtraction ? query : await extractSearchKeywords(query);
+      // ✅ v4.0: Google Search Grounding이 자동으로 키워드 추출하므로 원본 쿼리 그대로 사용
+      const searchQuery = query;
       
       // ✅ Grounding API 호출
       const result = await model.generateContent(searchQuery);
@@ -297,62 +336,102 @@ export async function executeGoogleSearch(
         }
       }
 
-      // 🕰️ Historical Intent Detection: 과거 시점을 묻는 질문인지 감지
-      const historicalKeywords = /1번째|2번째|first|second|1st|2nd|과거|옛날|당시|previous|history|역사|초기|데뷔/i;
-      const isHistoricalQuery = historicalKeywords.test(query);
+      // 🕰️ Temporal Intent Detection: 질문의 시제 분석 (Timeline Paradox 방지)
+      const { intent: temporalIntent, recencyWindowDays } = detectTemporalIntent(query);
       
-      // 🗓️ 날짜 필터링: "최근/이번" 키워드가 있으면 2023-01-01 이후만 필터링 (with Fallback)
-      // ✅ 단, Historical Query는 날짜 필터링 스킵 (과거 데이터가 필요하므로)
-      const recentKeywords = /최근|이번|recent|current|this|latest|2024|2025/i;
-      const hasRecentKeyword = recentKeywords.test(query);
+      // 과거 질문인지 감지 (이전 로직과 호환)
+      const isHistoricalQuery = temporalIntent === 'PAST';
       
+      // 🗓️ 날짜 필터링: PRESENT/FUTURE 질문은 최근 데이터만 사용
+      // ✅ recencyWindowDays가 0보다 크면 필터링 적용
       let filteredChunks = chunks;
-      if (hasRecentKeyword && !isHistoricalQuery) {
-        const cutoffDate = new Date('2023-01-01');
+      if (recencyWindowDays > 0 && !isHistoricalQuery) {
+        const cutoffDate = new Date();
+        cutoffDate.setDate(cutoffDate.getDate() - recencyWindowDays); // 오늘 기준 N일 전
         const beforeFilterCount = chunks.length;
         
-        console.log(`[🕰️ Query Type] Recent: ${hasRecentKeyword}, Historical: ${isHistoricalQuery} → Date filter: ${!isHistoricalQuery}`);
+        console.log(`[🕰️ Temporal Filter] Intent: ${temporalIntent}, Cutoff: ${cutoffDate.toISOString().split('T')[0]} (${recencyWindowDays}일 전)`);
         
         const tempFilteredChunks = chunks.filter(chunk => {
-          if (!chunk.publishedTime) return true; // 날짜 정보 없으면 유지
-          
           try {
+            // 🔍 날짜 추출 시도: publishedTime, title, snippet, URL에서 시도
+            let dateStr = chunk.publishedTime || '';
+            
+            // Title과 snippet에서도 날짜 추출 시도
+            if (!dateStr) {
+              const titleDateMatch = chunk.title?.match(/20\d{2}[년\-\.\/]\s*\d{1,2}[월\-\.\/]\s*\d{1,2}|20\d{2}\-\d{2}\-\d{2}/);
+              if (titleDateMatch) dateStr = titleDateMatch[0];
+            }
+            if (!dateStr) {
+              const snippetDateMatch = chunk.snippet?.match(/20\d{2}[년\-\.\/]\s*\d{1,2}[월\-\.\/]\s*\d{1,2}|20\d{2}\-\d{2}\-\d{2}/);
+              if (snippetDateMatch) dateStr = snippetDateMatch[0];
+            }
+            if (!dateStr) {
+              // URL에서 날짜 추출 (예: /2024/11/23/, /20241123/)
+              const urlDateMatch = chunk.url?.match(/\/20(\d{2})\/(\d{1,2})\/(\d{1,2})|\/20(\d{2})(\d{2})(\d{2})/);
+              if (urlDateMatch) {
+                const y = urlDateMatch[1] || urlDateMatch[4];
+                const m = urlDateMatch[2] || urlDateMatch[5];
+                const d = urlDateMatch[3] || urlDateMatch[6];
+                dateStr = `20${y}-${m}-${d}`;
+              }
+            }
+            
+            // ⚠️ PRESENT/MIXED 질문에서 날짜 없는 결과는 LOW-TRUST → 제거
+            if (!dateStr) {
+              if (temporalIntent === 'PRESENT' || temporalIntent === 'MIXED') {
+                console.log(`[🚫 Unknown Date] "${chunk.title?.substring(0, 30)}..." → PRESENT 질문, 날짜 없는 소스 제거`);
+                return false; // 날짜 없으면 제거 (Timeline Paradox 방지)
+              }
+              return true; // PAST 질문은 날짜 없어도 유지
+            }
+            
             // publishedTime을 Date 객체로 변환 (다양한 형식 지원)
-            const dateStr = chunk.publishedTime;
             let parsedDate: Date | null = null;
             
-            // Format 1: "2024-11-23" or "2024.11.23"
-            const isoMatch = dateStr.match(/(\d{4})[\-\.](\d{1,2})[\-\.](\d{1,2})/);
+            // Format 1: "2024-11-23" or "2024.11.23" or "2024/11/23"
+            const isoMatch = dateStr.match(/(\d{4})[\-\.\/](\d{1,2})[\-\.\/](\d{1,2})/);
             if (isoMatch) {
               parsedDate = new Date(`${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`);
             }
             
             // Format 2: "2024년 11월 23일"
-            const koreanMatch = dateStr.match(/(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일/);
-            if (koreanMatch) {
+            const koreanMatch = dateStr.match(/(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일?/);
+            if (!parsedDate && koreanMatch) {
               parsedDate = new Date(`${koreanMatch[1]}-${koreanMatch[2].padStart(2, '0')}-${koreanMatch[3].padStart(2, '0')}`);
             }
             
             if (parsedDate && parsedDate >= cutoffDate) {
-              return true; // 2023-01-01 이후 → 유지
+              return true; // cutoff 이후 → 유지
             }
             
-            // 파싱 실패하거나 2023년 이전 → 제거
+            // 파싱 실패하거나 cutoff 이전 → 제거
             return false;
           } catch (err) {
-            return true; // 파싱 에러 시 유지 (안전성)
+            // PRESENT/MIXED에서 에러 시 제거 (안전성)
+            if (temporalIntent === 'PRESENT' || temporalIntent === 'MIXED') {
+              return false;
+            }
+            return true;
           }
         });
         
-        // 🛡️ FALLBACK: 필터링 후 결과가 0개면 원본 사용 (빈 손으로 돌아가지 마)
+        // 🛡️ PRESENT/FUTURE 질문: 과거 데이터 fallback 금지 (Timeline Paradox 방지)
         if (tempFilteredChunks.length === 0) {
-          console.log(`[⚠️ 날짜 필터링 Fallback] "${query.substring(0, 30)}..." → 필터링 후 0개 결과, 원본 ${beforeFilterCount}개 사용`);
-          filteredChunks = chunks; // 원본 복구
+          if (temporalIntent === 'PRESENT' || temporalIntent === 'MIXED') {
+            // ❌ PRESENT/FUTURE 질문에서 최신 소스가 없으면 과거 데이터로 대체하지 않음
+            console.log(`[🚫 Timeline Guard] "${query.substring(0, 30)}..." → PRESENT 질문이지만 최신 소스 없음, 빈 결과 반환 (과거 데이터 fallback 금지)`);
+            filteredChunks = []; // 빈 배열 → 프롬프트에서 "공식 업데이트 없음" 생성
+          } else {
+            // PAST 질문은 과거 데이터 허용
+            console.log(`[⚠️ 날짜 필터링 Fallback] "${query.substring(0, 30)}..." → PAST 질문, 원본 ${beforeFilterCount}개 사용`);
+            filteredChunks = chunks;
+          }
         } else {
           filteredChunks = tempFilteredChunks;
           const filteredCount = beforeFilterCount - filteredChunks.length;
           if (filteredCount > 0) {
-            console.log(`[🗓️ 날짜 필터링] "${query.substring(0, 30)}..." → 2023년 이전 ${filteredCount}개 제거 (${beforeFilterCount}개 → ${filteredChunks.length}개)`);
+            console.log(`[🗓️ 날짜 필터링] "${query.substring(0, 30)}..." → ${recencyWindowDays}일 이전 ${filteredCount}개 제거 (${beforeFilterCount}개 → ${filteredChunks.length}개)`);
           }
         }
       }
@@ -1451,14 +1530,12 @@ export async function searchWithPerspectives(
       snippet: source.snippet || source.text || ''
     }));
   } else {
-    // 🚦 Smart Router: 검색 필요성 판단 (비용 절감)
-    const searchIntent = await determineSearchNecessity(normalizedQuestion);
-    console.log(`[🚦 Smart Router] Intent: ${searchIntent} (Question: "${normalizedQuestion.substring(0, 50)}...")`);
+    // ✅ v4.0: Smart Router 스킵 - VERDICT에서 Google Search Grounding이 자동 판단
+    // 시사 질문은 항상 검색 필요하므로 바로 검색 수행
+    const { intent: temporalIntent } = detectTemporalIntent(normalizedQuestion);
+    console.log(`[🚦 v4.0] Temporal Intent: ${temporalIntent} (Question: "${normalizedQuestion.substring(0, 50)}...")`);
     
-    if (searchIntent === 'DIRECT_ANSWER') {
-      console.log('[💡 Smart Router] 검색 스킵 - 일반 지식 질문으로 판단됨 (비용 절감)');
-      searchResults = []; // 빈 배열 → extractPerspectives에서 Internal Knowledge 사용
-    } else {
+    {
       // SEARCH_REQUIRED인 경우에만 캐시 조회 및 검색 수행
       // 💡 우선순위 2: DB 캐시 조회
     try {
@@ -2266,7 +2343,42 @@ ${firewallHeader}
 
 ${languageHeader}
 
-📅 **[TIMELINE ALIGNMENT]** Google Search 결과를 날짜순으로 정렬하고 Past/Present를 구분하라!
+📅 **[TIMELINE ALIGNMENT + TEMPORAL EVIDENCE GATE]** 🔴🔴🔴
+
+### 1️⃣ 질문의 시제를 먼저 분석하라!
+| 시제 | 키워드 예시 | 답변 규칙 |
+|------|-------------|-----------|
+| **FUTURE/PRESENT** | "언제", "다시", "복귀", "예정", "지금", "현재", "요즘" | **오늘 기준(${currentDateKorean})의 최신 정보로만 답변!** |
+| **PAST** | "과거", "당시", "옛날", "처음", "역사" | 과거 데이터 사용 가능 |
+
+### 2️⃣ FUTURE/PRESENT 질문은 반드시 "오늘 기준"으로 시작!
+✅ **올바른 답변 패턴**:
+\`\`\`
+**오늘 기준(${currentDateKorean})**: [최신 상황 요약]
+- [최신 뉴스 1] (출처: [날짜])
+- [최신 뉴스 2] (출처: [날짜])
+\`\`\`
+
+❌ **금지 패턴 (Timeline Paradox)**:
+- "2024년 4월 기자회견에서..."로 시작 (과거 데이터가 메인이 됨)
+- 2024년 사건을 현재 상황처럼 묘사
+
+### 3️⃣ 과거 정보는 배경으로만 사용!
+FUTURE/PRESENT 질문에서 과거 정보가 필요하면:
+\`\`\`
+(과거 배경: 2024년 4월, 민희진은 기자회견에서... [한 줄 요약])
+\`\`\`
+→ **과거 정보는 한 줄로 압축하고, 현재 상황이 메인이 되어야 함!**
+
+### 4️⃣ 최신 소스 없으면 솔직히 말해라!
+❌ 2024년 데이터로 2025년 상황을 추측하지 마라!
+✅ "공식 발표된 복귀 일정은 아직 없습니다 (${currentDateKorean} 기준)"
+
+🔴 **핵심**: "언제 다시 볼 수 있어?" → **2025년 11월 기준 최신 정보로만 답변!** 2024년 기자회견 내용을 메인으로 쓰면 Timeline Paradox!
+
+---
+
+📅 **[TIMELINE ALIGNMENT 기본 규칙]**
 - **이미 종결된 사건(Past)**은 "~했다", "~달성했다"로 표현
 - **진행 중인 사건(Present)**은 "~진행 중", "~예정"으로 표현
 - **오늘 날짜 (${currentDateKorean}) 기준**으로 판단!
