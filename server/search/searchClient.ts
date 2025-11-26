@@ -20,65 +20,10 @@ import {
 } from './oneShotAdaptiveRAG.js';
 
 /**
- * 🚦 Smart Router: 검색 필요성 판단 (비용 절감 최적화)
- * @param question 사용자 질문
- * @returns "SEARCH_REQUIRED" | "DIRECT_ANSWER"
+ * @deprecated VERDICT v4.0 Single Call Architecture에서 더 이상 사용되지 않음
+ * Google Search Grounding (Native Tool Use)가 검색 필요성을 자동 판단
  */
-async function determineSearchNecessity(question: string): Promise<string> {
-  try {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      console.warn('[⚠️ Smart Router] GEMINI_API_KEY 없음 - SEARCH_REQUIRED로 Fallback');
-      return 'SEARCH_REQUIRED';
-    }
-    
-    const genAI = new GoogleGenerativeAI(apiKey);
-    
-    // ✅ 모델 fallback: 환경변수 우선, 없으면 기본값 (Gemini 1.5 retired → 2.5)
-    const modelName = process.env.SMART_ROUTER_MODEL || 'gemini-2.5-flash';
-    
-    const model = genAI.getGenerativeModel({ 
-      model: modelName,
-      generationConfig: {
-        temperature: 0,
-        maxOutputTokens: 5, // ✅ 단어 하나만 생성 (SEARCH_REQUIRED 또는 DIRECT_ANSWER)
-      }
-    });
-    
-    const prompt = `You are a Search Intent Classifier. Determine if the user's query requires an external Google Search.
-
-Return \`SEARCH_REQUIRED\` if:
-- The query asks for recent news, current events (2024-2025), or real-time data.
-- The query is about specific factual verification or controversial modern topics.
-
-Return \`DIRECT_ANSWER\` if:
-- The query is about general knowledge, history, philosophy, or concepts.
-- The query is a greeting or simple conversation.
-
-Output ONLY the classification string.
-
-Query: "${question}"
-
-Classification:`;
-    
-    const result = await model.generateContent(prompt);
-    const response = result.response.text().trim().toUpperCase();
-    
-    // ✅ 응답 정규화 (SEARCH_REQUIRED 또는 DIRECT_ANSWER만 허용)
-    if (response.includes('SEARCH_REQUIRED')) {
-      return 'SEARCH_REQUIRED';
-    } else if (response.includes('DIRECT_ANSWER')) {
-      return 'DIRECT_ANSWER';
-    } else {
-      console.warn(`[⚠️ Smart Router] 예상 밖 응답: "${response}" - SEARCH_REQUIRED로 Fallback`);
-      return 'SEARCH_REQUIRED';
-    }
-  } catch (error) {
-    console.error('[❌ Smart Router] 에러 발생:', error);
-    // 🛡️ Fail-safe: 에러 시 무조건 검색 수행 (정보 누락 방지)
-    return 'SEARCH_REQUIRED';
-  }
-}
+// async function determineSearchNecessity(question: string): Promise<string> { ... }
 
 /**
  * 캐시 TTL (30일) - 레거시, 동적 TTL로 대체됨
@@ -208,200 +153,33 @@ function generateCacheKey(query: string, agentName?: string): string {
 }
 
 /**
- * 긴 질문을 핵심 키워드로 변환 (Google Search 최적화)
- * @param query 원본 질문
- * @returns 핵심 키워드 (짧고 간결한 검색어)
+ * @deprecated VERDICT v4.0 Single Call Architecture에서 더 이상 사용되지 않음
+ * Google Search Grounding이 모델 내부에서 자동으로 검색 키워드를 추출함
  */
-async function extractSearchKeywords(query: string): Promise<string> {
-  // 짧은 질문은 그대로 사용
-  if (query.length < 50) {
-    return query;
-  }
-  
-  try {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      console.log('[⚠️ 키워드 추출] API 키 없음 - 원본 질문 사용');
-      return query;
-    }
-    
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ 
-      model: 'gemini-2.5-flash',
-      generationConfig: {
-        temperature: 0.3,
-        maxOutputTokens: 1024  // ✅ 증가: 키워드 추출을 위한 충분한 토큰
-      }
-    });
-    
-    const result = await model.generateContent(`다음 질문에서 Google 검색에 사용할 핵심 키워드만 추출해주세요. 3-5개의 단어로 구성된 간결한 검색어를 만들어주세요. 불필요한 조사나 어미는 제거하고 명사와 고유명사 위주로 작성하세요.
-
-질문: "${query}"
-
-검색 키워드 (예: "김건희 명품백 무속 논란"):`);
-    const response = result.response;
-    const keywords = response.text().trim() || query;
-    console.log(`[🔑 키워드 추출] "${query.substring(0, 50)}..." → "${keywords}"`);
-    return keywords;
-    
-  } catch (error) {
-    console.error('[❌ 키워드 추출 실패] 원본 질문 사용:', error);
-    return query;
-  }
-}
+// async function extractSearchKeywords(query: string): Promise<string> { ... }
 
 /**
- * 캐릭터 입장에서 유리한 검색 쿼리 2개 생성 (LLM 기반)
- * @param characterName 캐릭터 이름
- * @param question 원본 질문
- * @returns { neutralQuery: 일반 검색, favorableQuery: 유리한 관점 검색 }
+ * @deprecated VERDICT v4.0 Single Call Architecture에서 더 이상 LLM 호출 안함
+ * Google Search Grounding이 모델 내부에서 유리한 관점 검색을 자동 수행
+ * 호환성을 위해 기본값만 반환
  */
 export async function generateFavorableSearchQueries(
   characterName: string,
   question: string
 ): Promise<{ neutralQuery: string; favorableQuery: string }> {
-  try {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      console.log('[⚠️ 유리한 쿼리 생성] API 키 없음 - 기본 쿼리 사용');
-      return {
-        neutralQuery: `${characterName} ${question}`,
-        favorableQuery: `${characterName} ${question} 무혐의 변호인 반박`
-      };
-    }
-    
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ 
-      model: 'gemini-2.5-flash',
-      generationConfig: {
-        temperature: 0.3,
-        maxOutputTokens: 2048  // ✅ 증가: JSON 응답을 위한 충분한 토큰
-      }
-    });
-    
-    const prompt = `당신은 검색 쿼리 생성 전문가입니다. 다음 질문에 대해 2개의 Google 검색 쿼리를 생성해주세요.
-
-**캐릭터:** ${characterName}
-**질문:** ${question}
-
-**생성할 검색 쿼리:**
-1. **일반 검색 쿼리**: 사건의 전체 개요를 파악하는 중립적인 검색어
-2. **유리한 관점 검색 쿼리**: ${characterName}에게 유리한 정보를 찾는 검색어 (무혐의 근거, 변호인 주장, 반박 자료, 공소시효, 무죄 판결 등)
-
-**예시:**
-질문: "도이치모터스 주가 조작 의혹과 관련하여 현재 재판 진행 상황이 어떻게 되는지 아십니까?"
-일반 검색: "김건희 도이치모터스 주가 조작 재판 진행"
-유리한 검색: "김건희 도이치모터스 무혐의 공소시효 만료 변호인단 반박 무죄 주장"
-
-**출력 형식 (JSON):**
-\`\`\`json
-{
-  "neutralQuery": "일반 검색 쿼리",
-  "favorableQuery": "유리한 관점 검색 쿼리"
-}
-\`\`\``;
-
-    const result = await model.generateContent(prompt);
-    const response = result.response;
-    let text = response.text();
-    
-    console.log(`[🔍 유리한 쿼리 생성] 원본 응답: ${text.substring(0, 200)}...`);
-    
-    // 🧹 1단계: 코드 블록 제거
-    text = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '');
-    
-    // 🧹 2단계: 설명 텍스트 제거 (JSON 앞뒤 한글/영문 설명)
-    // "다음은", "검색 쿼리입니다", "Here are", "queries" 등 제거
-    const cleanedLines = text.split('\n')
-      .filter(line => {
-        const trimmed = line.trim();
-        // JSON 구조가 포함된 줄만 유지
-        return trimmed.includes('{') || trimmed.includes('}') || 
-               trimmed.includes('"neutralQuery"') || trimmed.includes('"favorableQuery"') ||
-               trimmed.includes(':') && (trimmed.includes('"') || trimmed.includes("'"));
-      })
-      .join('\n');
-    
-    // 🔍 3단계: 여러 JSON 추출 전략 시도
-    const extractionStrategies = [
-      // 전략 1: 표준 JSON 객체 추출
-      () => {
-        const match = cleanedLines.match(/\{[\s\S]*?\}/);
-        return match ? match[0] : null;
-      },
-      // 전략 2: 원본 텍스트에서 직접 추출 (설명이 앞에 있는 경우)
-      () => {
-        const match = text.match(/\{[\s\S]*?\}/);
-        return match ? match[0] : null;
-      },
-      // 전략 3: 배열 내부 첫 객체 추출 ([{...}] 형식)
-      () => {
-        const match = text.match(/\[\s*\{[\s\S]*?\}\s*\]/);
-        if (match) {
-          const arrayMatch = match[0].match(/\{[\s\S]*?\}/);
-          return arrayMatch ? arrayMatch[0] : null;
-        }
-        return null;
-      },
-      // 전략 4: 줄바꿈 제거 후 추출
-      () => {
-        const compacted = text.replace(/\n/g, ' ').replace(/\s+/g, ' ');
-        const match = compacted.match(/\{[^{}]*"neutralQuery"[^{}]*"favorableQuery"[^{}]*\}/);
-        return match ? match[0] : null;
-      }
-    ];
-    
-    // 🎯 4단계: 각 전략 순차적으로 시도
-    for (let i = 0; i < extractionStrategies.length; i++) {
-      try {
-        const jsonStr = extractionStrategies[i]();
-        if (!jsonStr) continue;
-        
-        console.log(`[🔍 JSON 추출] 전략 ${i + 1} 시도: ${jsonStr.substring(0, 100)}...`);
-        
-        // JSON 파싱
-        const parsed = JSON.parse(jsonStr);
-        
-        // 검증: 두 키가 모두 있고 비어있지 않은지 확인
-        if (parsed.neutralQuery && parsed.favorableQuery && 
-            typeof parsed.neutralQuery === 'string' && typeof parsed.favorableQuery === 'string' &&
-            parsed.neutralQuery.trim() && parsed.favorableQuery.trim()) {
-          console.log(`[✅ 유리한 쿼리 생성 성공] 전략 ${i + 1} - 일반: "${parsed.neutralQuery}", 유리: "${parsed.favorableQuery}"`);
-          return {
-            neutralQuery: parsed.neutralQuery.trim(),
-            favorableQuery: parsed.favorableQuery.trim()
-          };
-        }
-      } catch (parseError) {
-        console.log(`[⚠️ 전략 ${i + 1} 실패]`, parseError instanceof Error ? parseError.message : 'Unknown error');
-        continue;
-      }
-    }
-    
-    // ❌ 모든 전략 실패 시 더 나은 기본값 생성
-    console.log('[❌ 유리한 쿼리 생성 실패] 모든 파싱 전략 실패 - 키워드 기반 기본 쿼리 사용');
-    console.log(`[디버그] 원본 응답 전문: ${text}`);
-    
-    // 질문에서 핵심 키워드 추출
-    const keywords = question
-      .replace(/[?!.,;:'"]/g, ' ')
-      .split(/\s+/)
-      .filter(w => w.length > 2 && !/^(에|대해|관한|관련|어떻게|무엇|왜)$/.test(w))
-      .slice(0, 5)
-      .join(' ');
-    
-    return {
-      neutralQuery: `${characterName} ${keywords}`,
-      favorableQuery: `${characterName} ${keywords} 무혐의 무죄 공소시효 변호인 반박 주장`
-    };
-    
-  } catch (error) {
-    console.error('[❌ 유리한 쿼리 생성 실패] 기본 쿼리 사용:', error);
-    return {
-      neutralQuery: `${characterName} ${question}`,
-      favorableQuery: `${characterName} ${question} 무혐의 변호인 반박`
-    };
-  }
+  console.log('[⚠️ DEPRECATED] generateFavorableSearchQueries는 v4.0에서 더 이상 LLM을 호출하지 않습니다');
+  
+  const keywords = question
+    .replace(/[?!.,;:'"]/g, ' ')
+    .split(/\s+/)
+    .filter(w => w.length > 2)
+    .slice(0, 5)
+    .join(' ');
+  
+  return {
+    neutralQuery: `${characterName} ${keywords}`,
+    favorableQuery: `${characterName} ${keywords}`
+  };
 }
 
 /**
@@ -2280,6 +2058,20 @@ ${presentEvents.length > 0 ? `\n현재 진행: ${presentEvents.slice(0, 2).join(
   return { past: pastEvents, present: presentEvents, timeline };
 }
 
+/**
+ * 🚀 VERDICT v4.0: Single Call Architecture with Native Tool Use (Google Search Grounding)
+ * 
+ * 이전 버전 (v3.5): 5회 API 호출 (determineSearchNecessity → extractSearchKeywords → 
+ *                   generateFavorableSearchQueries → executeGoogleSearch → generateDebateScenario)
+ * 
+ * 현재 버전 (v4.0): 1회 API 호출 (generateDebateScenario with tools: [{ googleSearch: {} }])
+ * 
+ * 핵심 변경사항:
+ * - 모든 검색 관련 함수 제거 (Native Tool Use가 자동 처리)
+ * - gemini-2.0-flash 단일 모델 사용 (2.5 혼용 금지)
+ * - Current Date 주입으로 시간 인식 강화
+ * - 검색 트리거 강화 프롬프트로 검색 강제
+ */
 export async function generateDebateScenario(
   question: string
 ): Promise<DebateScenario> {
@@ -2289,80 +2081,53 @@ export async function generateDebateScenario(
   }
 
   const genAI = new GoogleGenerativeAI(apiKey);
-  const modelName = process.env.DEBATE_MODEL || 'gemini-2.0-flash';
   
-  console.log(`[🎬 VERDICT v3.5] Showrunner PD 모드 시작: "${question}"`);
-  console.log(`[🎭 11-STEP CoT] Universe → Firewall → Casting → Style → Timeline → Chaos → Fact → Language → TimeAnchor → Archetype → LogicalFlow`);
+  // 🔒 v4.0: gemini-2.0-flash 단일 모델 강제 (2.5 혼용 금지)
+  const modelName = 'gemini-2.0-flash';
+  
+  // 📅 v4.0: Current Date 주입 (필수)
+  const now = new Date();
+  const currentDateISO = now.toISOString();
+  const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
+  
+  console.log(`[🎬 VERDICT v4.0] Single Call Architecture 시작: "${question}"`);
+  console.log(`[🚀 v4.0] Native Tool Use (Google Search Grounding) 활성화`);
+  console.log(`[📅 v4.0] Current Date: ${currentDateKorean} (${currentDateISO})`);
+  console.log(`[🔧 v4.0] Model: ${modelName} (Single Model, No 2.5 Mixing)`);
   
   // ═══════════════════════════════════════════════════════════════════════════════
-  // 🛡️ Step 8-A: Context Firewall - 새 질문마다 캐스팅 캐시 초기화 (코드 레벨)
+  // 🛡️ Context Firewall - 새 질문마다 캐스팅 캐시 초기화
   // ═══════════════════════════════════════════════════════════════════════════════
   const topicKeywords = extractTopicKeywords(question);
   console.log(`[🛡️ FIREWALL] 토픽 키워드: [${topicKeywords.join(', ')}]`);
   
   // ═══════════════════════════════════════════════════════════════════════════════
-  // 🌐 Step 8-B: Language Sync - 소스 언어 감지
+  // 🌐 Language Sync - 소스 언어 감지
   // ═══════════════════════════════════════════════════════════════════════════════
   const sourceLanguage = detectSourceLanguage(question);
   console.log(`[🌐 LANG SYNC] 소스 언어: ${sourceLanguage}`);
   
-  // 1단계: Google Search로 관련 정보 수집 (Recency-Biased Search + Date Filter)
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
-  
-  // 📅 6개월 전 날짜 계산 (after:YYYY-MM 형식)
-  let afterYear = currentYear;
-  let afterMonth = currentMonth - 6;
-  if (afterMonth <= 0) {
-    afterMonth += 12;
-    afterYear -= 1;
-  }
-  const afterDateFilter = `after:${afterYear}-${String(afterMonth).padStart(2, '0')}`;
-  
-  // 🚀 검색어에 날짜 필터 강제 적용 (최신 뉴스만 검색)
-  const recencyBiasedQuery = `${question} ${afterDateFilter}`;
-  
-  console.log(`[🕐 RECENCY] 원본 쿼리: "${question}"`);
-  console.log(`[🕐 RECENCY] 날짜 필터 적용: "${afterDateFilter}" (6개월 이내)`);
-  console.log(`[🕐 RECENCY] 최종 쿼리: "${recencyBiasedQuery}"`);
-  
-  const searchResults = await executeGoogleSearch(recencyBiasedQuery, 10, false);
-  
-  // 🚀 성능 최적화: 상위 3개 결과만 사용 (sparse 시 5개 폴백)
-  const minResults = searchResults.length < 3 ? 5 : 3;
-  const topResults = searchResults.slice(0, minResults);
-  
   // ═══════════════════════════════════════════════════════════════════════════════
-  // 📅 Step 8-C: Timeline Alignment - 검색 결과 날짜순 정렬 + Past/Present 구분
+  // 🚀 v4.0: Single Call Model 설정 - Native Tool Use (Google Search Grounding)
   // ═══════════════════════════════════════════════════════════════════════════════
-  const timelineInfo = alignTimelineFromResults(searchResults);
-  console.log(`[📅 TIMELINE] Past: ${timelineInfo.past.length}건, Present: ${timelineInfo.present.length}건`);
-  
-  const searchContext = topResults
-    .map((r, i) => `[${i + 1}] ${r.title}\n${r.snippet || ''}\n출처: ${r.url}`)
-    .join('\n\n');
-  
-  console.log(`[🚀 PERF] 검색 결과 ${searchResults.length}개 중 상위 ${topResults.length}개만 사용`);
-  console.log(`[🔍 SEARCH] 검색 결과: ${searchResults.length}개`);
-  
-  // 2단계: Showrunner PD 모델 설정
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: {
-      temperature: 0.85,  // 풍자적 창의성 강화
+      temperature: 0.85,
       maxOutputTokens: 8000,
-      responseMimeType: 'application/json'
+      responseMimeType: 'application/json'  // JSON Mode 강제
     },
     safetySettings: [
       { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
       { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
       { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
       { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
-    ]
+    ],
+    // 🔑 v4.0 핵심: Native Tool Use (Google Search Grounding)
+    tools: [{ googleSearch: {} } as any]
   });
 
-  // 🎬 VERDICT v3.5: Showrunner PD + Global Time Anchor + Persona Archetype + Logical Flow
+  // 🎬 VERDICT v4.0: Showrunner PD + Native Search + Current Date Injection
   // Language Sync 절대 규칙 헤더 생성 (Universe보다 우선!)
   const languageHeader = sourceLanguage === 'korean' 
     ? `🌐🔴 **[LANGUAGE SYNC - 절대 규칙]** 🔴🌐
@@ -2387,14 +2152,6 @@ export async function generateDebateScenario(
        - "바이트댄스? **Sell it or ban it!** 그게 전부야!"`
     : `🌐 **[LANGUAGE SYNC]** User asked in **${sourceLanguage}**. ALL characters must respond in the same language.`;
   
-  // Timeline Alignment 헤더 생성
-  const timelineHeader = `📅 **[TIMELINE ALIGNMENT]** 검색된 정보를 날짜순으로 정렬하고 Past/Present를 구분하라!
-${timelineInfo.timeline}
-- **이미 종결된 사건(Past)**은 "~했다", "~달성했다"로 표현
-- **진행 중인 사건(Present)**은 "~진행 중", "~예정"으로 표현
-- ❌ Bad: "오타니가 50-50을 노리고 있다" (이미 달성한 과거)
-- ✅ Good: "50-50은 **2024년 9월 19일** 달성, 통역사 수감은 **2024년 12월** 확정"`;
-  
   // Context Firewall 헤더 생성
   const firewallHeader = `🛡️ **[CONTEXT FIREWALL]** 이전 대화 캐스팅 완전 초기화! 이 질문과 무관한 인물 등장 금지!
 📌 **질문 키워드**: [${topicKeywords.join(', ')}]
@@ -2402,7 +2159,19 @@ ${timelineInfo.timeline}
 - ❌ Bad: 국민연금 토론에 영부인/연예인/재벌 등장
 - ✅ Good: 국민연금 → 복지부장관, 연금공단 이사장, 국회 복지위원, 세대별 대표(2030/은퇴자)`;
   
-  const debatePrompt = `너는 단순한 챗봇이 아니다. 너는 **"글로벌 이슈 풍자 토크쇼의 총괄 PD(Showrunner)"**이다.
+  // 🔑 v4.0: Current Date + Search Trigger 강화 시스템 프롬프트
+  const debatePrompt = `## 🕐 SYSTEM TIME ANCHOR (필수 참조)
+**Today is ${currentDateISO}** (${currentDateKorean})
+이 날짜를 기준으로 "최신", "현재", "진행 중" 여부를 판단하라.
+
+## 🔍 GOOGLE SEARCH MANDATORY (검색 도구 사용 필수)
+🔴🔴🔴 **이 서비스는 시사 풍자 봇이므로, 구체적인 사실(날짜, 금액, 판결, 인물 발언) 확인을 위해 반드시 Google Search 도구를 사용해야 한다!** 🔴🔴🔴
+
+- 질문과 관련된 **최신 뉴스, 사건 진행 상황, 법원 판결, 공식 발표**를 검색하라
+- 검색 없이 사전 학습된 지식만으로 답변하면 **시간 착오(Timeline Paradox)** 발생!
+- 검색된 결과(Grounding Metadata)를 활용하되, 시나리오 형식(JSON/Dialog)에 맞춰 출력하라
+
+너는 단순한 챗봇이 아니다. 너는 **"글로벌 이슈 풍자 토크쇼의 총괄 PD(Showrunner)"**이다.
 사용자의 질문이 들어오면, 무조건 텍스트를 생성하지 말고 다음 **8단계 사고 과정(Chain of Thought)**을 거쳐 JSON으로 출력하라.
 
 ═══════════════════════════════════════════════════════════════════════════════
@@ -2413,7 +2182,10 @@ ${firewallHeader}
 
 ${languageHeader}
 
-${timelineHeader}
+📅 **[TIMELINE ALIGNMENT]** Google Search 결과를 날짜순으로 정렬하고 Past/Present를 구분하라!
+- **이미 종결된 사건(Past)**은 "~했다", "~달성했다"로 표현
+- **진행 중인 사건(Present)**은 "~진행 중", "~예정"으로 표현
+- **오늘 날짜 (${currentDateKorean}) 기준**으로 판단!
 
 🔗 **[LOGICAL REACTION CHAIN]** 대화 흐름은 반드시 [주장] → [반박] → [재반박]!
 - 상대가 잘못 인정하면 → "이제야 인정하시네요" (❌ "증거 있어요?" 금지)
@@ -2901,8 +2673,9 @@ Universe 목록:
 ## 📋 사용자 질문
 "${question}"
 
-## 🔍 검색 결과 (팩트만 추출 - 출처 태그 금지!)
-${searchContext || '검색 결과 없음.'}
+## 🔍 검색 지시 (Google Search Grounding 사용)
+위 질문에 대해 **Google Search 도구를 사용**하여 최신 팩트(날짜, 금액, 판결, 발언)를 검색하고 시나리오에 반영하라.
+검색된 정보의 출처 태그([1], [2] 등)는 최종 JSON에 포함하지 마라.
 
 ═══════════════════════════════════════════════════════════════════════════════
 
@@ -3061,8 +2834,28 @@ ${searchContext || '검색 결과 없음.'}
 JSON 형식으로만 응답하세요.`;
 
   try {
+    console.log(`[🔄 v4.0] Single API Call 시작...`);
     const result = await model.generateContent(debatePrompt);
     const responseText = result.response.text().trim();
+    
+    // 🔍 v4.0: Grounding Metadata 추출 (검색 결과 로깅용)
+    const groundingMetadata = result.response.candidates?.[0]?.groundingMetadata;
+    const groundingChunks = (groundingMetadata as any)?.groundingChunks || [];
+    const searchEntryPoint = (groundingMetadata as any)?.searchEntryPoint;
+    
+    console.log(`[🔍 v4.0] Grounding Metadata: ${groundingChunks.length}개 청크`);
+    if (searchEntryPoint?.renderedContent) {
+      console.log(`[🔍 v4.0] Search Entry Point 감지 - 검색 수행됨`);
+    }
+    
+    // Grounding Chunks를 SearchChunk 형식으로 변환 (호환성 유지)
+    const searchResults: SearchChunk[] = groundingChunks.map((chunk: any, index: number) => ({
+      title: chunk.web?.title || `검색 결과 ${index + 1}`,
+      url: chunk.web?.uri || '',
+      snippet: chunk.web?.description || ''
+    }));
+    
+    console.log(`[✅ v4.0] Single Call 완료! 검색 결과: ${searchResults.length}개`);
     
     // JSON 파싱
     let rawScenario: any;
@@ -3072,17 +2865,17 @@ JSON 형식으로만 응답하세요.`;
       const jsonStr = jsonMatch ? jsonMatch[1] : responseText;
       rawScenario = JSON.parse(jsonStr);
     } catch (parseError) {
-      console.error('[❌ VERDICT v3] JSON 파싱 실패:', parseError);
-      console.log('[❌ VERDICT v3] 원본 응답:', responseText.slice(0, 500));
+      console.error('[❌ VERDICT v4.0] JSON 파싱 실패:', parseError);
+      console.log('[❌ VERDICT v4.0] 원본 응답:', responseText.slice(0, 500));
       throw new Error('Failed to parse debate scenario JSON');
     }
     
-    // 🎬 V3 구조 처리: dialogue_sequence → turns 변환
+    // 🎬 V4 구조 처리: dialogue_sequence → turns 변환
     let scenario: DebateScenario;
     
-    // V3 응답인 경우 (dialogue_sequence 존재)
+    // V4 응답인 경우 (dialogue_sequence 존재)
     if (rawScenario.dialogue_sequence && Array.isArray(rawScenario.dialogue_sequence)) {
-      console.log(`[🎬 VERDICT v3] Showrunner PD 구조 감지!`);
+      console.log(`[🎬 VERDICT v4.0] Showrunner PD 구조 감지!`);
       
       // dialogue_sequence를 turns로 변환 (speaker_icon 포함)
       const turns: DebateTurn[] = rawScenario.dialogue_sequence.map((turn: any) => ({
@@ -3092,15 +2885,15 @@ JSON 형식으로만 응답하세요.`;
         action: turn.action,
         time_marker: turn.time_marker,
         tone_style: turn.tone_style,
-        speaker_icon: turn.speaker_icon,  // 🎭 V3: 직업/역할 기반 이모지
-        personality: turn.personality     // 🎭 V3: Showman/Strategist/Diplomat/Provocateur
+        speaker_icon: turn.speaker_icon,
+        personality: turn.personality
       }));
       
       scenario = {
         analysis: rawScenario.analysis || {
           topic_category: rawScenario.meta_info?.universe || 'Unknown',
           identified_authority: rawScenario.authority?.name || '전문가',
-          reasoning: 'Showrunner PD 분석'
+          reasoning: 'Showrunner PD 분석 (v4.0 Single Call)'
         },
         target: rawScenario.target || '당사자',
         targetDescription: rawScenario.targetDescription || '',
@@ -3109,19 +2902,19 @@ JSON 형식으로만 응답하세요.`;
         oppositionMembers: rawScenario.oppositionMembers || [],
         supporterMembers: rawScenario.supporterMembers || [],
         turns,
-        searchResults,
+        searchResults,  // v4.0: Grounding Metadata에서 추출
         meta_info: rawScenario.meta_info,
         cast: rawScenario.cast
       };
     } else {
-      // 레거시 V2 응답
+      // 레거시 응답
       scenario = rawScenario as DebateScenario;
       scenario.searchResults = searchResults;
     }
     
-    // 🌍 V3 Universe 로그
+    // 🌍 V4 Universe 로그
     console.log(`\n${'═'.repeat(80)}`);
-    console.log(`[🎬 VERDICT v3] Showrunner PD 시나리오 완료!`);
+    console.log(`[🎬 VERDICT v4.0] Single Call Architecture 시나리오 완료!`);
     console.log(`${'═'.repeat(80)}`);
     
     if (scenario.meta_info) {
@@ -3140,7 +2933,7 @@ JSON 형식으로만 응답하세요.`;
       console.log(`   ⚖️ Authority: ${scenario.analysis.identified_authority}`);
       console.log(`   💭 Reasoning: ${scenario.analysis.reasoning}`);
     } else {
-      console.warn('[⚠️ VERDICT v3] analysis 필드 누락 - 기본값 사용');
+      console.warn('[⚠️ VERDICT v4.0] analysis 필드 누락 - 기본값 사용');
       scenario.analysis = {
         topic_category: 'Unknown',
         identified_authority: '전문가',
@@ -3169,7 +2962,7 @@ JSON 형식으로만 응답하세요.`;
     // 마지막 턴이 authority인지 확인
     const lastTurn = scenario.turns[scenario.turns.length - 1];
     if (lastTurn.role !== 'authority') {
-      console.warn('[⚠️ VERDICT v3] 마지막 턴이 authority가 아님 - 수정 중...');
+      console.warn('[⚠️ VERDICT v4.0] 마지막 턴이 authority가 아님 - 수정 중...');
       const authorityTurnIndex = scenario.turns.findIndex(t => t.role === 'authority');
       if (authorityTurnIndex >= 0 && authorityTurnIndex !== scenario.turns.length - 1) {
         const authorityTurn = scenario.turns.splice(authorityTurnIndex, 1)[0];
@@ -3177,21 +2970,21 @@ JSON 형식으로만 응답하세요.`;
       }
     }
     
-    // 각 턴의 필수 필드 검증 (V3 role 포함)
+    // 각 턴의 필수 필드 검증
     scenario.turns = scenario.turns.filter(turn => {
       if (!turn.name || !turn.role || !turn.message) {
-        console.warn('[⚠️ VERDICT v3] 불완전한 턴 제거:', turn);
+        console.warn('[⚠️ VERDICT v4.0] 불완전한 턴 제거:', turn);
         return false;
       }
       const validRoles = ['initiator', 'target', 'oppose', 'support', 'authority', 'protagonist', 'antagonist', 'jester'];
       if (!validRoles.includes(turn.role)) {
-        console.warn('[⚠️ VERDICT v3] 잘못된 role 값:', turn.role);
+        console.warn('[⚠️ VERDICT v4.0] 잘못된 role 값:', turn.role);
         return false;
       }
       return true;
     });
     
-    // 📜 턴 로그 (V3 스타일)
+    // 📜 턴 로그
     console.log(`\n📜 DIALOGUE SEQUENCE (${scenario.turns.length}턴):`);
     console.log(`${'─'.repeat(80)}`);
     scenario.turns.forEach((turn, index) => {
@@ -3228,12 +3021,12 @@ JSON 형식으로만 응답하세요.`;
       console.log(`[🎭 JESTER] 풍자꾼 역할 포함됨!`);
     }
     
-    console.log(`[✅ VERDICT v3] 완료 - Universe: ${scenario.meta_info?.universe || 'N/A'}, Authority: ${scenario.analysis.identified_authority}, 턴 수: ${scenario.turns.length}`);
+    console.log(`[✅ VERDICT v4.0] Single Call 완료 - Universe: ${scenario.meta_info?.universe || 'N/A'}, Authority: ${scenario.analysis.identified_authority}, 턴 수: ${scenario.turns.length}, 검색 결과: ${searchResults.length}개`);
     
     return scenario;
     
   } catch (error) {
-    console.error('[❌ VERDICT v3] 시나리오 생성 실패:', error);
+    console.error('[❌ VERDICT v4.0] 시나리오 생성 실패:', error);
     throw error;
   }
 }
