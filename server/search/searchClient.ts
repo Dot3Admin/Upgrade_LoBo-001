@@ -2109,13 +2109,13 @@ export async function generateDebateScenario(
   
   // ═══════════════════════════════════════════════════════════════════════════════
   // 🚀 v4.0: Single Call Model 설정 - Native Tool Use (Google Search Grounding)
+  // ⚠️ responseMimeType: 'application/json' 제거! (Google Search Grounding과 충돌)
   // ═══════════════════════════════════════════════════════════════════════════════
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: {
       temperature: 0.85,
-      maxOutputTokens: 8000,
-      responseMimeType: 'application/json'  // JSON Mode 강제
+      maxOutputTokens: 16384  // 응답 잘림 방지 (8K → 16K)
     },
     safetySettings: [
       { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
@@ -2857,16 +2857,46 @@ JSON 형식으로만 응답하세요.`;
     
     console.log(`[✅ v4.0] Single Call 완료! 검색 결과: ${searchResults.length}개`);
     
-    // JSON 파싱
+    // JSON 파싱 (v4.0 개선: 다양한 마크다운 형식 처리)
     let rawScenario: any;
     try {
-      const jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/) || 
-                        responseText.match(/```\s*([\s\S]*?)\s*```/);
-      const jsonStr = jsonMatch ? jsonMatch[1] : responseText;
+      // 1순위: ```json ... ``` 형태
+      let jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/);
+      
+      // 2순위: ``` ... ``` 형태 (json 키워드 없음)
+      if (!jsonMatch) {
+        jsonMatch = responseText.match(/```\s*([\s\S]*?)\s*```/);
+      }
+      
+      // 3순위: ```{ 로 시작하는 경우 (마지막 ``` 없을 수 있음)
+      if (!jsonMatch) {
+        jsonMatch = responseText.match(/```\s*(\{[\s\S]*)/);
+        if (jsonMatch) {
+          // 마지막 ``` 제거 시도
+          let extracted = jsonMatch[1];
+          const endMatch = extracted.lastIndexOf('```');
+          if (endMatch > 0) {
+            extracted = extracted.substring(0, endMatch);
+          }
+          jsonMatch = [jsonMatch[0], extracted.trim()];
+        }
+      }
+      
+      // 4순위: 순수 JSON (마크다운 없음, { 로 시작)
+      let jsonStr = jsonMatch ? jsonMatch[1] : responseText;
+      
+      // JSON 문자열 정리
+      jsonStr = jsonStr.trim();
+      if (jsonStr.startsWith('```')) {
+        jsonStr = jsonStr.replace(/^```\w*\s*/, '').replace(/\s*```$/, '');
+      }
+      
       rawScenario = JSON.parse(jsonStr);
     } catch (parseError) {
       console.error('[❌ VERDICT v4.0] JSON 파싱 실패:', parseError);
-      console.log('[❌ VERDICT v4.0] 원본 응답:', responseText.slice(0, 500));
+      console.log('[❌ VERDICT v4.0] 원본 응답 길이:', responseText.length);
+      console.log('[❌ VERDICT v4.0] 원본 응답 (처음 800자):', responseText.slice(0, 800));
+      console.log('[❌ VERDICT v4.0] 원본 응답 (마지막 200자):', responseText.slice(-200));
       throw new Error('Failed to parse debate scenario JSON');
     }
     
