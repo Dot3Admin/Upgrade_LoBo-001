@@ -5013,19 +5013,25 @@ export async function setupDocumentFix(app: Express) {
             }
             
             try {
-              // role에 따른 색상 구분용 이모지 (Step 3.5: 새 역할 체계)
-              // initiator(🔔), target(👤), oppose(🔴), support(🔵), authority(⚖️)
-              const roleEmojiMap: Record<string, string> = {
+              // 🎭 VERDICT v3: speaker_icon 우선 사용, 없으면 role 기반 fallback
+              // speaker_icon: LLM이 직접 지정한 직업/역할 기반 이모지
+              // role fallback: protagonist(⭐), antagonist(👊), jester(🎭), authority(⚖️)
+              const roleFallbackMap: Record<string, string> = {
+                'protagonist': '⭐',
+                'antagonist': '👊',
+                'jester': '🎭',
+                'authority': '⚖️',
                 'initiator': '🔔',
                 'target': '👤',
                 'oppose': '🔴',
-                'support': '🔵',
-                'authority': '⚖️'
+                'support': '🔵'
               };
-              const roleEmoji = roleEmojiMap[turn.role] || '❓';
               
-              // 메시지 내용: 발언자 이름 + 역할 표시 + 메시지
-              const turnContent = `**${roleEmoji} ${turn.name}**\n\n${turn.message}`;
+              // speaker_icon 필드가 있으면 우선 사용, 없으면 role 기반 fallback
+              const speakerIcon = turn.speaker_icon || roleFallbackMap[turn.role] || '💬';
+              
+              // 메시지 내용: 발언자 이름 + 아이콘 + 메시지
+              const turnContent = `**${speakerIcon} ${turn.name}**\n\n${turn.message}`;
               
               const turnMessage = await storage.createGroupChatMessage({
                 groupChatId: groupChat.id,

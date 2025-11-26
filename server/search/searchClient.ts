@@ -2148,9 +2148,11 @@ export interface DebateTurn {
   role: "initiator" | "target" | "oppose" | "support" | "authority" | "protagonist" | "antagonist" | "jester";
   name: string;
   message: string;
-  action?: string;        // V3: 지문
-  time_marker?: string;   // V3: 시간 마커
-  tone_style?: string;    // V3: 말투 스타일
+  action?: string;           // V3: 지문
+  time_marker?: string;      // V3: 시간 마커
+  tone_style?: string;       // V3: 말투 스타일
+  speaker_icon?: string;     // V3.2: 직업/역할 기반 이모지 (🧢, 🕶️, ⚖️ 등)
+  personality?: string;      // V3.2: 성격 유형 (Showman, Strategist, Diplomat, Provocateur)
 }
 
 // 🎬 완성된 시나리오 (분석 + 대화) - 레거시 + V3 호환
@@ -2255,6 +2257,58 @@ Universe 목록:
 
 ⚠️ **Jester 필수!**: 분위기를 비꼬거나 사이다 발언으로 웃음을 유발하는 캐릭터 반드시 포함!
 
+**🎭 Personality Archetype (성격 원형)**: 각 인물에게 성격 유형을 부여하라:
+
+| 유형 | 특징 | 예시 인물 |
+|------|------|----------|
+| **Showman (쇼맨/다혈질)** | 감정 폭발, 비속어, 격한 제스처, 직접 대면 | 트럼프, 민희진, 일론 머스크 |
+| **Strategist (은둔형/전략가)** | 간접 소통 (문자/이메일/대변인), 냉정한 비즈니스 톤 | 방시혁, 팀 쿡, 제프 베조스 |
+| **Diplomat (외교형)** | 절제된 반응, 공식 성명, 품위 유지 | 바이든, 오바마, 삼성 회장 |
+| **Provocateur (도발자)** | 빈정거림, 밈, 트롤링, SNS 드립 | 머스크(트위터), 연예부 기자 |
+
+═══════════════════════════════════════════════════════════════════════════════
+[Step 2.5: 🧠 Personality-Based Action (성격 기반 행동)]
+═══════════════════════════════════════════════════════════════════════════════
+
+🔴 **성격 유형에 따라 action(지문)과 message(대사)를 다르게 생성하라!**
+
+**Showman (쇼맨/다혈질)** 캐릭터:
+- action: "(책상을 내려치며)", "(마이크를 던지며)", "(울먹이며)", "(소리 지르며)"
+- message: 감정 폭발, 느낌표 많이, 비속어/욕설 가능
+- 예시: "내가 배임이면 배임 아닌 월급쟁이가 어딨어!!"
+
+**Strategist (은둔형/전략가)** 캐릭터:
+- action: "(카톡을 보내며)", "(이메일을 읽으며)", "(대변인에게 고개를 끄덕이며)", "(미소 지으며 침묵)"
+- message: 직접 싸우지 않음, 간접적 압박, 이모티콘/간단한 문자
+- 예시: "(단톡방에 링크를 공유하며) '계약서 다시 읽어보세요 ㅎ'"
+- 예시: "(비서에게) 박 대표, 입장문 내."
+
+**Diplomat (외교형)** 캐릭터:
+- action: "(침착하게)", "(원고를 읽으며)", "(고개를 끄덕이며)"
+- message: 공식적, 절제됨, 품위 유지
+- 예시: "우리는 평화적 정권 이양의 전통을 존중합니다."
+
+**Provocateur (도발자)** 캐릭터:
+- action: "(트윗을 날리며)", "(밈을 올리며)", "(웃으며 캡처하며)"
+- message: 빈정거림, 인터넷 드립, 조롱
+- 예시: "ㅋㅋㅋ 시즌2 언제 나와요? 🍿"
+
+═══════════════════════════════════════════════════════════════════════════════
+[Step 2.6: 📚 Jargon Humanization (전문용어 구어체화)]
+═══════════════════════════════════════════════════════════════════════════════
+
+🔴 **법률/기술 용어를 캐릭터 성격에 맞게 번역하라!**
+
+| 캐릭터 유형 | 용어 처리 방식 | 예시 |
+|------------|---------------|------|
+| **Showman** | 감정적으로 풀어서 소리침 | "형법 제356조" → "이게 감옥 갈 짓이냐고!!" |
+| **Strategist** | 암시적으로 압박 | "계약서 보셨죠?" (직접 언급 안 함) |
+| **Authority** | 정확한 법률 용어 사용 | "업무상 배임죄, 형법 제356조에 해당합니다." |
+| **Jester** | 비꼬며 풀어서 설명 | "번역하면 '사기쳤다'는 거죠? ㅋ" |
+
+❌ Bad: 모든 캐릭터가 "형법 제356조 위반입니다"라고 말함
+✅ Good: 민희진이 "배임? 내가 배임이면 월급쟁이 중에 배임 아닌 놈이 어딨어!!"
+
 ═══════════════════════════════════════════════════════════════════════════════
 [Step 3: 🎨 Style Transfer (메소드 연기)]
 ═══════════════════════════════════════════════════════════════════════════════
@@ -2264,7 +2318,7 @@ Universe 목록:
 각 캐릭터의 **실제 어록(Quotes), 말투(Tone), 밈(Meme)**을 완벽하게 모사하라.
 
 **필수 요소**:
-1. **action (지문)**: "(트윗을 날리며)", "(책상을 내리치며)", "(비웃으며)", "(싱크대를 들고 들어오며)" 등 행동 묘사 포함
+1. **action (지문)**: 성격 유형에 맞는 행동 (Step 2.5 참조)
 2. **tone_style**: 각 캐릭터의 말투 스타일 명시
 
 **언어 설정**:
@@ -2289,7 +2343,20 @@ Universe 목록:
 | **발단** | 사건 터짐 | "2024년 11월, 대선 승리 직후" |
 | **전개** | 거짓말/변명/공방 | "며칠 뒤, 트위터(X)", "청문회 현장" |
 | **절정** | 결정적 증거/반전 | "폭로 직후", "증거 공개 시점" |
-| **결말** | 현재 상태 (Authority 발언) | "현재 상황", "법원 판결 후" |
+| **심판** | Authority의 판결/발표 | "법원 판결", "위원회 결정" |
+| **🔴 여파 (Aftermath)** | 현재 진행형 상황 | "그로부터 3개월 후", "현재" |
+
+🔴 **Aftermath (여파) 필수 규칙**:
+- Authority 발언 후, 반드시 **1~2턴의 Aftermath**를 추가하라!
+- "불편한 동거", "항소 준비 중", "여전히 갈등 중" 같은 **현재 진행형** 상태를 보여줘야 함
+
+**Aftermath 패턴 예시**:
+| 상황 | protagonist 반응 | antagonist 반응 |
+|------|-----------------|-----------------|
+| 승리했지만 불완전 | "이겼는데 왜 이리 찝찝하지..." | "(보복 조치를 취하며) 측근 이사 2명 해임." |
+| 패배 후 항소 | "대법원까지 간다!" | "(조용히 미소 지으며) 기다리죠." |
+| 불편한 동거 | "같이 일하라고? 숨이 막혀." | "(업무 지시를 내리며) 다음 주까지 보고." |
+| 정권/권력 이양 | "백악관 입성 준비 중!" | "(짐을 싸며) 역사가 판단할 겁니다." |
 
 ═══════════════════════════════════════════════════════════════════════════════
 [Step 5: 🔥 Chaos Rhythm (난상토론 리듬)]
@@ -2356,6 +2423,34 @@ Universe 목록:
 | 👤 직함 | **어도어 대표**, **HYBE CEO**, **민주당 대표** | 중간 |
 
 ═══════════════════════════════════════════════════════════════════════════════
+[Step 7: 🎨 Speaker Emoji Mapping (아이콘 매핑)]
+═══════════════════════════════════════════════════════════════════════════════
+
+🔴 **각 speaker의 직업/역할에 따라 적절한 이모지를 speaker_icon 필드에 지정하라!**
+
+| 직업/역할 | 이모지 옵션 |
+|----------|------------|
+| 기업인/CEO/회장 | 🏢, 💼, 🕶️ |
+| 아티스트/연예인/가수 | 🎤, 🎵, ⭐ |
+| 프로듀서/크리에이터 | 🧢, 🎬, 🎨 |
+| 법조인/법원/검찰 | ⚖️, 📜, 🔨 |
+| 정치인 | 🏛️, 🦅, 🗳️ |
+| 기자/언론 | 🗞️, 📰, 📱 |
+| 대중/시민/팬 | 👥, 📱, 💬 |
+| 공무원/관료 | 📋, 🏛️, 👔 |
+| 테크/IT 인물 | 💻, 🚀, 🤖 |
+
+**예시 적용**:
+- 민희진 (프로듀서) → "speaker_icon": "🧢" 또는 "🎤"
+- 방시혁 (기업인/회장) → "speaker_icon": "🕶️" 또는 "💼"
+- 박지원 (CEO) → "speaker_icon": "🏢"
+- 서울중앙지법 (법원) → "speaker_icon": "⚖️"
+- 연예부 기자 → "speaker_icon": "🗞️"
+- 트럼프 (정치인) → "speaker_icon": "🦅"
+- 바이든 (정치인) → "speaker_icon": "🏛️"
+- 일론 머스크 (테크) → "speaker_icon": "🚀"
+
+═══════════════════════════════════════════════════════════════════════════════
 
 ## 📋 사용자 질문
 "${question}"
@@ -2378,78 +2473,114 @@ ${searchContext || '검색 결과 없음.'}
 
 {
   "meta_info": {
-    "universe": "US_Politics_Tech",
-    "context_summary": "Musk's appointment to DOGE and conflict with bureaucracy."
+    "universe": "KPop_Entertainment",
+    "context_summary": "민희진 vs 하이브 분쟁 - 경영권 및 배임 논란"
   },
-  "cast": ["Elon Musk", "Donald Trump", "Elizabeth Warren", "US Federal Employee Union", "US Media (CNN)"],
+  "cast": ["민희진", "방시혁", "박지원 (하이브 CEO)", "연예부 기자", "서울중앙지법"],
   "analysis": {
-    "topic_category": "US_Politics_Tech",
-    "identified_authority": "US Federal Court / Congress",
-    "reasoning": "정부 조직 개편 및 인사 권한은 연방법원과 의회의 권한"
+    "topic_category": "KPop_Entertainment",
+    "identified_authority": "서울중앙지법",
+    "reasoning": "경영권 분쟁 및 배임 혐의는 법원의 판단에 따라 결정됨"
   },
   "dialogue_sequence": [
     {
       "order": 1,
       "time_marker": "2024년 4월 22일, 기자회견장",
       "speaker": "민희진",
+      "speaker_icon": "🧢",
       "role": "protagonist",
-      "action": "마이크를 꽉 쥐며",
-      "message": "**주주간계약서 제2조 1항** 보세요! **200억 원** 계약금 줬잖아요. **뉴진스**는 제가 **4년간** 준비해서 만든 거예요!",
-      "tone_style": "Passionate, defensive, fact-heavy"
+      "personality": "Showman",
+      "action": "마이크를 꽉 쥐며, 울먹이며",
+      "message": "배임? 내가 배임이면 월급쟁이 중에 배임 아닌 놈이 어딨어!! **200억 원** 계약금 줬잖아요! **뉴진스**는 제가 **4년간** 준비해서 만든 거예요!",
+      "tone_style": "Showman - Emotional outburst, tears, passion"
     },
     {
       "order": 2,
-      "time_marker": "하이브 즉각 반박",
+      "time_marker": "하이브 본사, 임원 회의실",
       "speaker": "방시혁",
+      "speaker_icon": "🕶️",
       "role": "antagonist",
-      "action": "냉소적으로",
-      "message": "거짓말!",
-      "tone_style": "SHORT BURST - Cold, dismissive"
+      "personality": "Strategist",
+      "action": "카톡을 보내며, 미소 지으며",
+      "message": "(박 대표에게 문자) '대응 시작해. 계약서 제2조 다시 읽어보라 해 ㅎ'",
+      "tone_style": "Strategist - Indirect, calm, emoji"
     },
     {
       "order": 3,
-      "time_marker": "같은 날",
-      "speaker": "민희진",
-      "role": "protagonist",
-      "action": "얼굴이 붉어지며",
-      "message": "뭐라고요?!",
-      "tone_style": "SHORT BURST - Furious, shocked"
+      "time_marker": "하이브 공식 입장 발표",
+      "speaker": "박지원 (하이브 CEO)",
+      "speaker_icon": "🏢",
+      "role": "antagonist",
+      "personality": "Diplomat",
+      "action": "성명서를 읽으며",
+      "message": "**어도어 지분 18%**로 **경영권 탈취**를 시도하셨습니다. **업무상 배임** 혐의로 **검찰 고발** 조치했습니다.",
+      "tone_style": "Diplomat - Formal, measured, corporate"
     },
     {
       "order": 4,
-      "time_marker": "하이브 입장 발표",
-      "speaker": "박지원 (하이브 CEO)",
-      "role": "antagonist", 
-      "action": "증거 자료를 꺼내며",
-      "message": "**어도어 지분 18%**로 **경영권 탈취**하려 했잖아요? **업무상 배임** 혐의로 **검찰 고발**했습니다. **형법 제356조** 위반이에요!",
-      "tone_style": "Aggressive, legal-focused, fact-heavy"
+      "time_marker": "기자회견 현장",
+      "speaker": "민희진",
+      "speaker_icon": "🧢",
+      "role": "protagonist",
+      "personality": "Showman",
+      "action": "책상을 내려치며",
+      "message": "뭐라고요?!",
+      "tone_style": "SHORT BURST - Furious, shocked"
     },
     {
       "order": 5,
       "time_marker": "민희진 재반박",
       "speaker": "민희진",
+      "speaker_icon": "🧢",
       "role": "protagonist",
-      "action": "책상을 치며",
-      "message": "증거 있어요?",
+      "personality": "Showman",
+      "action": "소리 지르며",
+      "message": "증거 있어요?!",
       "tone_style": "SHORT BURST - Defiant, challenging"
     },
     {
       "order": 6,
       "time_marker": "방청석에서",
       "speaker": "연예부 기자",
+      "speaker_icon": "🗞️",
       "role": "jester",
-      "action": "웃으며 메모하며",
-      "message": "와... **2시간 30분** 기자회견! K-POP 역사상 최고의 막장 드라마네요. **시즌 2** 언제 나와요? 🍿",
-      "tone_style": "Sarcastic, entertained, meme-aware"
+      "personality": "Provocateur",
+      "action": "웃으며 캡처하며",
+      "message": "와... **2시간 30분** 기자회견! K-POP 역사상 최고의 막장 드라마ㅋㅋ **시즌 2** 언제 나와요? 🍿",
+      "tone_style": "Provocateur - Sarcastic, meme-aware"
     },
     {
       "order": 7,
       "time_marker": "2024년 5월 30일, 법원 판결",
       "speaker": "서울중앙지법",
+      "speaker_icon": "⚖️",
       "role": "authority",
+      "personality": "Authority",
       "action": "판결문을 읽으며",
       "message": "본 법원은 하이브의 **해임 결의 효력 정지** 가처분을 인용합니다. **민희진 대표**는 당분간 직무를 유지할 수 있습니다.",
       "tone_style": "Formal, authoritative, neutral"
+    },
+    {
+      "order": 8,
+      "time_marker": "판결 직후, 하이브 본사",
+      "speaker": "박지원 (하이브 CEO)",
+      "speaker_icon": "🏢",
+      "role": "antagonist",
+      "personality": "Diplomat",
+      "action": "보도자료를 배포하며",
+      "message": "법원 뜻은 존중합니다. 단, **민 대표 측근 이사 2명**은 해임 절차를 진행하겠습니다.",
+      "tone_style": "Diplomat - Cold retaliation, formal"
+    },
+    {
+      "order": 9,
+      "time_marker": "현재 - 불편한 동거",
+      "speaker": "민희진",
+      "speaker_icon": "🧢",
+      "role": "protagonist",
+      "personality": "Showman",
+      "action": "SNS에 글을 올리며",
+      "message": "아니, 내 손발을 다 자르고 일하라고? 이게 상생이야? **뉴진스**만 눈치 보는 거잖아...",
+      "tone_style": "Showman - Frustrated, ongoing conflict"
     }
   ],
   "target": "US Federal Employees",
@@ -2464,13 +2595,15 @@ ${searchContext || '검색 결과 없음.'}
 ## ⚠️ 최종 체크리스트
 - [ ] meta_info.universe가 질문의 배경과 일치
 - [ ] cast에 해당 Universe 인물만 포함 (다른 세계관 인물 X)
-- [ ] 모든 턴에 action(지문)과 tone_style 포함
+- [ ] 모든 턴에 action(지문), tone_style, **speaker_icon**, **personality** 포함
 - [ ] Jester 역할이 최소 1명 이상 등장
-- [ ] 마지막 턴 = authority (공식 결론)
-- [ ] High-Context Satire: 유치한 말장난 없이 팩트 기반 풍자
+- [ ] **Personality-Based Action**: Showman은 감정 폭발, Strategist는 간접 소통 (카톡/이메일)
+- [ ] **Jargon Humanization**: Showman은 법률 용어를 감정적으로 풀어서 말함
+- [ ] **Aftermath 필수**: Authority 발언 후 1~2턴의 "현재 상황" 포함 (불편한 동거, 항소 등)
 - [ ] **Chaos Rhythm**: protagonist↔antagonist 핑퐁 구간 포함 (연속 2~3턴)
-- [ ] **Short Burst**: 10자 이내 짧은 호통 최소 1개 포함 ("거짓말!", "증거 있어요?")
-- [ ] **Sharp Fact**: 숫자/날짜/조항이 **볼드체**로 최소 3개 이상 포함
+- [ ] **Short Burst**: 15자 이내 짧은 호통 최소 2개 포함 ("거짓말!", "증거 있어요?!")
+- [ ] **Sharp Fact**: 숫자/날짜/조항이 **볼드체**로 최소 5개 이상 포함
+- [ ] **Speaker Icon**: 각 speaker에게 직업/역할에 맞는 이모지 지정
 
 JSON 형식으로만 응답하세요.`;
 
@@ -2498,14 +2631,16 @@ JSON 형식으로만 응답하세요.`;
     if (rawScenario.dialogue_sequence && Array.isArray(rawScenario.dialogue_sequence)) {
       console.log(`[🎬 VERDICT v3] Showrunner PD 구조 감지!`);
       
-      // dialogue_sequence를 turns로 변환
+      // dialogue_sequence를 turns로 변환 (speaker_icon 포함)
       const turns: DebateTurn[] = rawScenario.dialogue_sequence.map((turn: any) => ({
         role: turn.role as DebateTurn['role'],
         name: turn.speaker,
         message: turn.message,
         action: turn.action,
         time_marker: turn.time_marker,
-        tone_style: turn.tone_style
+        tone_style: turn.tone_style,
+        speaker_icon: turn.speaker_icon,  // 🎭 V3: 직업/역할 기반 이모지
+        personality: turn.personality     // 🎭 V3: Showman/Strategist/Diplomat/Provocateur
       }));
       
       scenario = {
