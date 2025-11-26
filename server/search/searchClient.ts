@@ -2081,25 +2081,45 @@ Year:`;
 }
 
 /**
- * 🎭 Multi-turn Debate Scenario Generator (VERDICT)
- * 구체적 페르소나 + 논리적 근거 기반의 치열한 토론 시나리오 생성
+ * 🎭 Multi-turn Debate Scenario Generator (VERDICT v2)
+ * Single-Call 기반 동적 역할 배정 + Chain of Thought 분석
+ * 
+ * 핵심 변경사항 (Step 3.5):
+ * - LLM이 검색 결과를 분석하여 '결정권자(Authority)'를 자동 추출
+ * - Authority가 마지막 턴에서 공식 결론을 내림
+ * - 한 번의 API 호출로 분석 + 시나리오 생성 동시 처리
  */
 
+// 🎯 동적 역할 분석 결과
+export interface DynamicRoleAnalysis {
+  topic_category: string;        // "Political Scandal", "Entertainment", "Corporate/Tech"
+  identified_authority: string;  // "검찰", "HYBE", "Apple 본사" 등
+  reasoning: string;             // Authority 선정 이유
+}
+
+// 🎭 토론 턴 (역할 확장)
 export interface DebateTurn {
-  role: "whistleblower" | "protagonist" | "oppose" | "support";  // 코드용 (색상 구분) - 제보자, 당사자, 반대측, 옹호측
+  role: "initiator" | "target" | "oppose" | "support" | "authority";  // 문제제기자, 당사자, 반대측, 옹호측, 결정권자
   name: string;                                 // 화면 표시용 (구체적 페르소나)
   message: string;                              // 발언 내용 (근거 포함)
 }
 
+// 🎬 완성된 시나리오 (분석 + 대화)
 export interface DebateScenario {
-  whistleblower?: { name: string; title: string; speakingStyle: string };
-  protagonist: string;
-  protagonistDescription: string;
+  analysis: DynamicRoleAnalysis;               // 동적 역할 분석 결과
+  initiator?: { name: string; title: string; speakingStyle: string };
+  target: string;
+  targetDescription: string;
+  authority?: { name: string; title: string; speakingStyle: string };
   oppositionMembers: { name: string; title: string; speakingStyle: string }[];
   supporterMembers: { name: string; title: string; speakingStyle: string }[];
   turns: DebateTurn[];
   searchResults?: any[];
 }
+
+// 기존 호환성을 위한 별칭
+export type { DebateTurn as VerdictTurn };
+export type { DebateScenario as VerdictScenario };
 
 export async function generateDebateScenario(
   question: string
@@ -2112,7 +2132,8 @@ export async function generateDebateScenario(
   const genAI = new GoogleGenerativeAI(apiKey);
   const modelName = process.env.DEBATE_MODEL || 'gemini-2.0-flash';
   
-  console.log(`[🎭 DEBATE] 시나리오 생성 시작: "${question}"`);
+  console.log(`[🎭 VERDICT v2] 시나리오 생성 시작: "${question}"`);
+  console.log(`[🧠 DYNAMIC ROLE] Single-Call CoT 분석 + 시나리오 생성 모드`);
   
   // 1단계: Google Search로 관련 정보 수집
   const searchResults = await executeGoogleSearch(question, 10, false);
@@ -2120,14 +2141,14 @@ export async function generateDebateScenario(
     .map((r, i) => `[${i + 1}] ${r.title}\n${r.snippet || ''}\nURL: ${r.url}`)
     .join('\n\n');
   
-  console.log(`[🎭 DEBATE] 검색 결과: ${searchResults.length}개`);
+  console.log(`[🔍 SEARCH] 검색 결과: ${searchResults.length}개`);
   
-  // 2단계: 토론 시나리오 생성 프롬프트
+  // 2단계: Single-Call Chain of Thought 프롬프트
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: {
       temperature: 0.7,
-      maxOutputTokens: 4096,
+      maxOutputTokens: 6000,
       responseMimeType: 'application/json'
     },
     safetySettings: [
@@ -2138,173 +2159,139 @@ export async function generateDebateScenario(
     ]
   });
 
-  const debatePrompt = `당신은 논쟁적인 이슈에 대해 **실제 인물 또는 구체적인 직책을 가진 페르소나**들이 **격렬하게 충돌하는** 토론 시나리오를 작성하는 전문 시나리오 작가입니다. 
+  // 🎯 Step 3.5: Single-Call Chain of Thought 프롬프트
+  const debatePrompt = `당신은 **동적 역할 분석가** 겸 **토론 시나리오 작가**입니다.
+이 한 번의 API 호출에서 **분석(Analysis)**과 **시나리오 생성(Generation)**을 동시에 수행합니다.
 
-🎯 **핵심 원칙**: 뉴스 기사를 읽는 게 아니라, **국회 청문회에서 침 튀기며 싸우는 것처럼** 써라!
+## 🎯 Single-Call 프로세스 (Think-and-Generate)
+
+### Step 1: 🧠 THINKING (내부 분석) - analysis 필드에 기록
+검색된 Context를 읽고 다음을 파악하세요:
+
+1. **topic_category**: 이 주제의 카테고리 분류
+   - "Political Scandal" (정치 스캔들, 부패, 선거 관련)
+   - "Entertainment/Kpop" (연예, 아이돌, 드라마, 영화)
+   - "Corporate/Tech" (기업, IT, 제품 논란)
+   - "Sports" (스포츠 선수, 팀, 대회)
+   - "Social Issue" (사회 문제, 시민 운동)
+
+2. **identified_authority**: 이 주제에서 **공식적인 결론/답변**을 내릴 수 있는 **결정권자(Authority)**
+   
+   🔍 **Authority 선정 가이드**:
+   - 정치/범죄/수사 → 검찰, 법원, 권익위, 선관위, 국회 특위
+   - 기업/제품 → 해당 기업 CEO/본사, 공정위, 소비자보호원
+   - 연예/아이돌 → **소속사** (HYBE, SM, JYP 등), 공연 주최측
+   - 스포츠 → 구단, 협회, FIFA/KBO/KFA 등
+   - 사회 이슈 → 해당 정부 부처, 전문 위원회
+   
+   ⚠️ **중요**: 연예/아이돌 질문에 검찰/법원이 Authority로 나오면 실패!
+   예: "BTS 컴백 시기" → Authority = "HYBE/빅히트뮤직" (O), "검찰" (X)
+
+3. **reasoning**: Authority를 선정한 이유 (1-2문장)
+
+### Step 2: 🎬 ACTION (시나리오 생성) - 나머지 필드에 기록
+분석된 Authority를 **마지막 턴(Turn 9)**에 배치하여 공식 결론을 내리게 하세요.
+
+---
 
 ## 사용자 질문
 "${question}"
 
-## 검색 결과 (🔴 사실만 추출하세요 - 출처 태그/번호 절대 금지!)
+## 검색 결과 (🔴 사실만 추출 - 출처 태그/번호 절대 금지!)
 ${searchContext || '검색 결과 없음.'}
 
 ---
 
-## 🚫 절대 금지 사항 (위반 시 실패)
+## 🚫 절대 금지 사항
 
-### 1. 출처 태그 완전 금지 ⚠️⚠️⚠️
-텍스트에 아래와 같은 **출처 표기를 절대 넣지 마라!**
-- ❌ [1], [2], [3], [4], [5]... 어떤 숫자든 대괄호 금지!
-- ❌ ([1]), ([2]), ([9]), ([10])... 괄호+대괄호 금지!
-- ❌ (출처: xxx), (인용: xxx.com), [Source]
-- ❌ 문장 끝에 숫자나 출처 표기 붙이기
-
-✅ **올바른 방법**: 사실만 자연스럽게 녹여라!
-- ❌ "권익위가 무혐의 결정을 내렸습니다 [5]."
-- ✅ "권익위가 무혐의 결정 내렸다고요? 그게 말이 됩니까!"
-- ❌ "참여연대가 고발했습니다 ([9])."
-- ✅ "우리 참여연대가 작년 12월에 고발했잖아요!"
+### 1. 출처 태그 완전 금지
+- ❌ [1], [2], ([9]), (출처: xxx), [Source]
+- ✅ 사실만 자연스럽게 녹여라
 
 ### 2. 추상적 명칭 금지
-- ❌ "[당사자]", "[반대]", "[옹호]", "반대측", "비판자"
-- ✅ 구체적 **실명/직책**: "김건희 여사", "조규홍 장관", "팀 쿡 CEO"
+- ❌ "[당사자]", "반대측"
+- ✅ 구체적 실명/직책: "김건희 여사", "하이브 관계자"
 
 ### 3. AI투/뉴스체 금지
-- ❌ "존중합니다만", "~라고 생각합니다", "~한 것으로 확인됩니다"
-- ❌ "~라고 밝혔습니다", "~라고 보도되었습니다", "~한 바 있습니다"
-- ✅ 직설적이고 공격적인 구어체!
+- ❌ "~라고 밝혔습니다", "~한 것으로 확인됩니다"
+- ✅ 직설적 구어체: "그게 말이 됩니까?", "뻔히 보이는데!"
 
 ---
 
-## ✅ 필수 요구사항
+## ✅ 역할 배정 (Dynamic Role Assignment)
 
-### 1. 동적 페르소나 매핑
-검색 결과를 분석하여 **갈등의 핵심 당사자들**을 식별:
+### (A) Initiator (문제 제기자) - 🔔 첫 턴 필수!
+- 사건을 최초로 폭로하거나 질문을 던진 주체
+- 정치: 제보자, 탐사보도 언론
+- 기업: 벤치마크 테스터, 피해 소비자
+- 연예: 팬덤, 기자, 인사이더
 
-**(A) whistleblower (제보자/최초 문제제기자)** - 🔴 첫 턴 필수!
-사건을 최초로 공개하거나 문제를 제기한 사람/단체/언론
-- 정치 스캔들: 제보자, 탐사보도 언론, 내부고발자
-- 기업 논란: 벤치마크 테스터, 피해 소비자, 조사 기관
-- 사회 이슈: 피해자, 시민단체, 전문가
+### (B) Target (당사자) - 비난받거나 질문받는 쪽
+- 예의를 갖추되 단호하게 방어
+- 너무 순진하거나 가볍게 묘사 금지!
 
-**(B) protagonist (당사자)** - 비난받는 쪽
-사건의 중심 인물로, 해명하거나 방어해야 하는 위치
-- 예의를 갖추되 단호하게 방어 ("정치 공작이다", "기술적 오해다")
-- 너무 순진하거나 가볍게 묘사하지 말 것!
-
-**(C) oppositionMembers (반대/비판 측)** 2-3명
-**(D) supporterMembers (옹호/지지 측)** 2-3명
-
-### 2. 타임라인 기반 서사 구조 (Chronological Narrative) 🔥
-
-토론이 **시간 순서**를 따라 전개되어야 한다:
-
-**📍 Phase 1: 발단 (The Spark) - 턴 1~2**
-- 🔴 **제보자(whistleblower)가 반드시 첫 턴!** 당사자가 먼저 변명하면 안 됨!
-- "저는 2024년 11월에 이 영상을 공개했습니다. 대통령 부인이 300만원짜리 디올백을 받는 장면이요!"
-- "Geekbench 테스트 결과를 보세요! 배터리 교체 후 성능이 70% 향상됐어요. 애플이 의도적으로 성능을 낮춘 겁니다!"
-
-**📍 Phase 2: 대응과 전개 (Escalation) - 턴 3~6**
-- 당사자의 **초기 대응** (나중에 거짓으로 밝혀지거나 말이 바뀌는 부분 포착)
-- 수사기관/권위기관(검찰, 법원, 정부기관)의 개입과 결과
-- 옹호측의 방어와 반대측의 추가 공격
-
-**📍 Phase 3: 현재 쟁점 (Climax) - 턴 7~9**
-- "그래서 지금 왜 싸우고 있는가?" 명확히!
-- 은폐 의혹 vs 종결된 사안
-- 당사자의 최종 입장 (예의 + 단호한 방어)
-
-### 3. 구어체 변환 (Paraphrasing) 🗣️
-
-뉴스 기사 문체를 **사람이 따지는 말투**로 바꿔라!
-
-❌ **뉴스체 (금지)**:
-- "최 목사의 주장은 신빙성이 없다고 보도되었습니다."
-- "애플은 배터리 성능 관리 기능이라고 해명했습니다."
-- "권익위는 무혐의 결정을 내린 것으로 확인됩니다."
-
-✅ **구어체 (필수)**:
-- "최 목사 그 사람, 사기 전과가 있다는 거 다 드러났는데 아직도 그 말 믿습니까?"
-- "배터리 성능 관리? 그게 소비자 동의 없이 폰 느려지게 만드는 걸 정당화해요?"
-- "권익위가 무혐의? 국민 70%가 납득 못 하는 결정을 밀어붙이겠다고요?"
-
-### 4. 당사자(protagonist) 캐릭터 설정 🎭
-
-**입체적 캐릭터로 설정할 것!**
-- 너무 순진하거나 가볍게 묘사 ❌
-- 예의를 갖추되 단호하게 방어 ✅
-
-패턴:
-1. **공식 사과/유감 표명**: "국민 여러분께 심려를 끼쳐 송구합니다."
-2. **단호한 방어**: "하지만 이것은 명백한 정치 공작입니다 / 기술적 오해입니다."
-3. **반격**: "오히려 제보자의 의도를 따져봐야 합니다 / 경쟁사의 비방이 아닌지."
-4. **감정적 호소** (불리할 때): "저도 사람입니다. 가족이 있습니다."
-
-### 5. 공격적 말투 가이드라인 🔥
-
-#### 2인칭 직접 공격
-- "여사님! 그날 왜 그 자리에 계셨습니까?"
-- "쿡 CEO! 소비자한테 고지 없이 폰 느리게 만든 거 맞죠?"
-
-#### 앞사람 말 꼬투리 잡기
-- "방금 '몰랐다'고 하셨는데, 그럼 이 증거는 뭡니까?"
-- "'배터리 보호'라고요? 그럼 왜 배터리 교체하면 속도가 돌아오는 겁니까?"
-
-#### 감정적 수사
-- "이건 국민을 완전히 바보로 아는 겁니다!"
-- "전 세계 소비자를 기만한 겁니다!"
+### (C) Authority (결정권자/심판관) - ⚖️ 마지막 턴 필수!
+- analysis에서 식별한 결정권자
+- 감정적 싸움보다 **공식적인 팩트(판결문, 공식 입장문, 기술적 결론)**로 상황 정리
 
 ---
 
-## 토론 구조 (9턴)
+## 토론 구조 (9턴) - Authority가 마지막!
 
-| 턴 | 역할 | 화자 | 내용 |
-|----|------|------|------|
-| 1 | whistleblower | 제보자/언론/피해자 | 🔥 문제 최초 제기, 증거 공개 |
-| 2 | protagonist | 당사자 | 초기 대응/해명 (나중에 바뀔 수 있음) |
-| 3 | support | 옹호측 | 당사자 방어, 맥락 설명 |
-| 4 | oppose | 반대측 | 추가 증거 제시, 공격 강화 |
-| 5 | support | 옹호측 | 반격, 상대방 의도 의심 |
-| 6 | oppose | 반대측 | 수사기관/기관 개입 결과 인용 |
-| 7 | support | 옹호측 | 법리적/기술적 방어 |
-| 8 | oppose | 반대측 | 최종 공격, 여론 인용 |
-| 9 | protagonist | 당사자 | 최종 입장 (예의 + 단호한 방어) |
+| 턴 | 역할 | 설명 |
+|----|------|------|
+| 1 | initiator | 🔔 문제 최초 제기, 증거/질문 공개 |
+| 2 | target | 당사자 초기 대응/해명 |
+| 3 | support | 옹호측 방어 |
+| 4 | oppose | 반대측 추가 공격 |
+| 5 | support | 옹호측 반격 |
+| 6 | oppose | 반대측 핵심 공격 |
+| 7 | support | 옹호측 법리적/기술적 방어 |
+| 8 | oppose | 반대측 최종 공격 |
+| 9 | authority | ⚖️ **결정권자 공식 결론!** |
 
 ---
 
-## 출력 형식 (JSON)
-
-⚠️ **whistleblower 필드 필수! 첫 턴에 배치!**
+## 📋 출력 형식 (JSON)
 
 {
-  "whistleblower": {
-    "name": "서울의 소리/최재영 목사",
-    "title": "탐사보도 유튜브 채널 / 제보자",
-    "speakingStyle": "폭로형, 증거 제시, 분노"
+  "analysis": {
+    "topic_category": "Entertainment/Kpop",
+    "identified_authority": "HYBE/빅히트뮤직 공식 관계자",
+    "reasoning": "아이돌 컴백 일정은 소속사가 공식 발표하는 사안이므로"
   },
-  "protagonist": "김건희 여사",
-  "protagonistDescription": "윤석열 대통령의 배우자, 명품백 수수 의혹의 당사자",
+  "initiator": {
+    "name": "아미(ARMY) 팬덤 대표",
+    "title": "BTS 글로벌 팬클럽",
+    "speakingStyle": "간절함, 궁금증, 열정적"
+  },
+  "target": "BTS 멤버들",
+  "targetDescription": "현재 군 복무 중인 글로벌 K-pop 그룹",
+  "authority": {
+    "name": "HYBE 공식 관계자",
+    "title": "HYBE 레이블즈 대표",
+    "speakingStyle": "신중함, 공식적, 계획 중심"
+  },
   "oppositionMembers": [
-    { "name": "야당 법사위 간사", "title": "더불어민주당 법제사법위원회 간사", "speakingStyle": "공격적, 증거 제시" },
-    { "name": "참여연대 사무처장", "title": "참여연대 사무처장", "speakingStyle": "도덕적 분노, 시민사회" }
+    { "name": "음악 평론가 A", "title": "대중음악평론가협회", "speakingStyle": "분석적, 우려" }
   ],
   "supporterMembers": [
-    { "name": "대통령실 대변인", "title": "대통령실 부대변인", "speakingStyle": "공식 해명" },
-    { "name": "여당 원내대변인", "title": "국민의힘 원내대변인", "speakingStyle": "프레임 전환" }
+    { "name": "K-pop 전문 기자", "title": "빌보드 코리아 기자", "speakingStyle": "낙관적, 정보 제공" }
   ],
   "turns": [
-    { "role": "whistleblower", "name": "서울의 소리", "message": "저희가 2024년 11월 공개한 영상 보셨습니까? 대통령 부인이 300만원짜리 디올백을 받는 장면입니다!" },
-    { "role": "protagonist", "name": "김건희 여사", "message": "국민 여러분께 심려를 끼쳐 송구합니다. 하지만 이것은 계획된 함정 취재입니다." },
-    { "role": "support", "name": "대통령실 대변인", "message": "최재영 목사는 사기 전과가 있습니다. 그의 말을 어떻게 믿습니까?" }
+    { "role": "initiator", "name": "아미 팬덤 대표", "message": "..." },
+    { "role": "target", "name": "BTS 측 관계자", "message": "..." },
+    ...
+    { "role": "authority", "name": "HYBE 공식 관계자", "message": "공식 입장을 말씀드리겠습니다..." }
   ]
 }
 
 ## 최종 체크리스트
-- [ ] ⚠️ 첫 턴이 반드시 whistleblower (제보자/언론/피해자)
-- [ ] ⚠️ 텍스트에 [1], [2], ([9]) 같은 출처 태그 완전히 없음
-- [ ] role 값: "whistleblower", "protagonist", "oppose", "support" 중 하나
-- [ ] 당사자: 예의 + 단호한 방어 (순진하거나 가볍지 않게)
-- [ ] 타임라인: 발단→전개→현재 순서
+- [ ] ⚠️ analysis.identified_authority가 주제에 맞는 결정권자
+- [ ] ⚠️ 첫 턴 = initiator, 마지막 턴 = authority
+- [ ] ⚠️ 연예 질문에 검찰/법원 Authority 금지!
+- [ ] 출처 태그 [1], ([9]) 완전 제거
+- [ ] role 값: "initiator", "target", "oppose", "support", "authority" 중 하나
 
 JSON 형식으로만 응답하세요.`;
 
@@ -2315,35 +2302,53 @@ JSON 형식으로만 응답하세요.`;
     // JSON 파싱
     let scenario: DebateScenario;
     try {
-      // JSON 블록 추출 (```json ... ``` 형식 처리)
       const jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/) || 
                         responseText.match(/```\s*([\s\S]*?)\s*```/);
       const jsonStr = jsonMatch ? jsonMatch[1] : responseText;
       scenario = JSON.parse(jsonStr);
     } catch (parseError) {
-      console.error('[❌ DEBATE] JSON 파싱 실패:', parseError);
-      console.log('[❌ DEBATE] 원본 응답:', responseText.slice(0, 500));
+      console.error('[❌ VERDICT v2] JSON 파싱 실패:', parseError);
+      console.log('[❌ VERDICT v2] 원본 응답:', responseText.slice(0, 500));
       throw new Error('Failed to parse debate scenario JSON');
     }
     
     // 검색 결과 첨부
     scenario.searchResults = searchResults;
     
+    // 🧠 Step 3.5: Analysis 결과 로그
+    console.log(`\n${'='.repeat(80)}`);
+    console.log(`[🧠 DYNAMIC ROLE ANALYSIS] 동적 역할 분석 완료!`);
+    console.log(`${'='.repeat(80)}`);
+    
+    if (scenario.analysis) {
+      console.log(`\n📊 ANALYSIS (Single-Call CoT 결과):`);
+      console.log(`   📂 Topic Category: ${scenario.analysis.topic_category}`);
+      console.log(`   ⚖️ Identified Authority: ${scenario.analysis.identified_authority}`);
+      console.log(`   💭 Reasoning: ${scenario.analysis.reasoning}`);
+    } else {
+      console.warn('[⚠️ VERDICT v2] analysis 필드 누락 - 기본값 사용');
+      scenario.analysis = {
+        topic_category: 'Unknown',
+        identified_authority: '전문가',
+        reasoning: 'LLM이 분석을 생성하지 않음'
+      };
+    }
+    
     // 🛡️ 시나리오 검증 및 수정
-    // 1. protagonist 존재 확인
-    if (!scenario.protagonist || scenario.protagonist.trim() === '') {
-      console.warn('[⚠️ DEBATE] protagonist 누락 - 기본값 사용');
-      scenario.protagonist = '당사자';
-      scenario.protagonistDescription = '사건의 중심 인물';
+    // 1. target (당사자) 존재 확인
+    if (!scenario.target || scenario.target.trim() === '') {
+      console.warn('[⚠️ VERDICT v2] target 누락 - 기본값 사용');
+      scenario.target = '당사자';
+      scenario.targetDescription = '사건의 중심 인물';
     }
     
     // 2. oppositionMembers/supporterMembers 빈 배열 처리
     if (!scenario.oppositionMembers || scenario.oppositionMembers.length === 0) {
-      console.warn('[⚠️ DEBATE] oppositionMembers 누락');
+      console.warn('[⚠️ VERDICT v2] oppositionMembers 누락');
       scenario.oppositionMembers = [{ name: '비판자', title: '반대 입장', speakingStyle: '비판적' }];
     }
     if (!scenario.supporterMembers || scenario.supporterMembers.length === 0) {
-      console.warn('[⚠️ DEBATE] supporterMembers 누락');
+      console.warn('[⚠️ VERDICT v2] supporterMembers 누락');
       scenario.supporterMembers = [{ name: '옹호자', title: '지지 입장', speakingStyle: '옹호적' }];
     }
     
@@ -2352,63 +2357,74 @@ JSON 형식으로만 응답하세요.`;
       throw new Error('시나리오 턴이 생성되지 않았습니다');
     }
     
-    // 4. 첫 번째 턴이 whistleblower(제보자)인지 확인
-    if (scenario.turns[0].role !== 'whistleblower') {
-      console.warn('[⚠️ DEBATE] 첫 번째 턴이 whistleblower가 아님 - 수정 중...');
-      const whistleblowerTurnIndex = scenario.turns.findIndex(t => t.role === 'whistleblower');
-      if (whistleblowerTurnIndex > 0) {
-        const whistleblowerTurn = scenario.turns.splice(whistleblowerTurnIndex, 1)[0];
-        scenario.turns.unshift(whistleblowerTurn);
-      } else if (scenario.whistleblower) {
-        // whistleblower 턴이 없으면 첫 번째 oppose 턴을 whistleblower로 변경
-        const firstOpposeTurnIndex = scenario.turns.findIndex(t => t.role === 'oppose');
-        if (firstOpposeTurnIndex >= 0) {
-          scenario.turns[firstOpposeTurnIndex].role = 'whistleblower';
-          const whistleblowerTurn = scenario.turns.splice(firstOpposeTurnIndex, 1)[0];
-          scenario.turns.unshift(whistleblowerTurn);
-        }
-      } else {
-        scenario.turns.unshift({
-          role: 'protagonist',
-          name: scenario.protagonist,
-          message: '이 사안에 대해 말씀드리겠습니다.'
+    // 4. 첫 번째 턴이 initiator(문제 제기자)인지 확인
+    if (scenario.turns[0].role !== 'initiator') {
+      console.warn('[⚠️ VERDICT v2] 첫 번째 턴이 initiator가 아님 - 수정 중...');
+      const initiatorTurnIndex = scenario.turns.findIndex(t => t.role === 'initiator');
+      if (initiatorTurnIndex > 0) {
+        const initiatorTurn = scenario.turns.splice(initiatorTurnIndex, 1)[0];
+        scenario.turns.unshift(initiatorTurn);
+      }
+    }
+    
+    // 5. 마지막 턴이 authority(결정권자)인지 확인
+    const lastTurn = scenario.turns[scenario.turns.length - 1];
+    if (lastTurn.role !== 'authority') {
+      console.warn('[⚠️ VERDICT v2] 마지막 턴이 authority가 아님 - 수정 중...');
+      const authorityTurnIndex = scenario.turns.findIndex(t => t.role === 'authority');
+      if (authorityTurnIndex >= 0 && authorityTurnIndex !== scenario.turns.length - 1) {
+        const authorityTurn = scenario.turns.splice(authorityTurnIndex, 1)[0];
+        scenario.turns.push(authorityTurn);
+      } else if (authorityTurnIndex === -1 && scenario.authority) {
+        // authority 턴이 없으면 생성
+        scenario.turns.push({
+          role: 'authority',
+          name: scenario.authority.name,
+          message: `${scenario.analysis.identified_authority}로서 공식 입장을 말씀드리겠습니다. 현재까지 파악된 사실을 바탕으로 결론을 내리자면...`
         });
       }
     }
     
-    // 5. 각 턴의 필수 필드 검증 (role, name, message)
+    // 6. 각 턴의 필수 필드 검증 (새로운 role 체계)
     scenario.turns = scenario.turns.filter(turn => {
       if (!turn.name || !turn.role || !turn.message) {
-        console.warn('[⚠️ DEBATE] 불완전한 턴 제거:', turn);
+        console.warn('[⚠️ VERDICT v2] 불완전한 턴 제거:', turn);
         return false;
       }
-      // role 값 검증 (whistleblower 추가)
-      if (!['whistleblower', 'protagonist', 'oppose', 'support'].includes(turn.role)) {
-        console.warn('[⚠️ DEBATE] 잘못된 role 값:', turn.role);
+      // role 값 검증 (새 역할 체계)
+      if (!['initiator', 'target', 'oppose', 'support', 'authority'].includes(turn.role)) {
+        console.warn('[⚠️ VERDICT v2] 잘못된 role 값:', turn.role);
         return false;
       }
       return true;
     });
     
-    // 6. 최소 턴 수 확인
+    // 7. 최소 턴 수 확인
     if (scenario.turns.length < 3) {
-      console.warn('[⚠️ DEBATE] 턴 수가 너무 적음:', scenario.turns.length);
+      console.warn('[⚠️ VERDICT v2] 턴 수가 너무 적음:', scenario.turns.length);
     }
     
     // 📊 데이터 구조 상세 로그 출력
     console.log(`\n${'='.repeat(80)}`);
-    console.log(`[🎭 VERDICT DEBATE SCENARIO] 생성 완료!`);
+    console.log(`[🎭 VERDICT v2 SCENARIO] 시나리오 생성 완료!`);
     console.log(`${'='.repeat(80)}`);
     
-    // 제보자 정보 출력
-    if (scenario.whistleblower) {
-      console.log(`\n🔔 제보자 (whistleblower): ${scenario.whistleblower.name}`);
-      console.log(`   직책: ${scenario.whistleblower.title}`);
-      console.log(`   말투: ${scenario.whistleblower.speakingStyle}`);
+    // 문제 제기자 정보 출력
+    if (scenario.initiator) {
+      console.log(`\n🔔 Initiator (문제 제기자): ${scenario.initiator.name}`);
+      console.log(`   직책: ${scenario.initiator.title}`);
+      console.log(`   말투: ${scenario.initiator.speakingStyle}`);
     }
     
-    console.log(`\n📌 당사자: ${scenario.protagonist}`);
-    console.log(`   설명: ${scenario.protagonistDescription}`);
+    console.log(`\n📌 Target (당사자): ${scenario.target}`);
+    console.log(`   설명: ${scenario.targetDescription}`);
+    
+    // Authority 정보 출력 (핵심!)
+    if (scenario.authority) {
+      console.log(`\n⚖️ Authority (결정권자): ${scenario.authority.name}`);
+      console.log(`   직책: ${scenario.authority.title}`);
+      console.log(`   말투: ${scenario.authority.speakingStyle}`);
+    }
     
     console.log(`\n🔴 반대측 (oppose):`);
     scenario.oppositionMembers.forEach((m, i) => {
@@ -2420,21 +2436,35 @@ JSON 형식으로만 응답하세요.`;
       console.log(`   [${i + 1}] ${m.name} - ${m.title} (${m.speakingStyle})`);
     });
     
-    console.log(`\n📜 TURNS (${scenario.turns.length}턴) - 타임라인 기반 대화:`);
+    console.log(`\n📜 TURNS (${scenario.turns.length}턴) - Dynamic Role 기반 대화:`);
     console.log(`${'─'.repeat(80)}`);
     scenario.turns.forEach((turn, index) => {
-      const roleEmoji = turn.role === 'whistleblower' ? '🔔' : turn.role === 'protagonist' ? '👤' : turn.role === 'oppose' ? '🔴' : '🔵';
-      const roleLabel = turn.role === 'whistleblower' ? 'WHISTLE' : turn.role === 'protagonist' ? 'PROTAGONIST' : turn.role === 'oppose' ? 'OPPOSE' : 'SUPPORT';
+      const roleEmoji = {
+        'initiator': '🔔',
+        'target': '👤',
+        'oppose': '🔴',
+        'support': '🔵',
+        'authority': '⚖️'
+      }[turn.role] || '❓';
+      const roleLabel = {
+        'initiator': 'INITIATOR',
+        'target': 'TARGET',
+        'oppose': 'OPPOSE',
+        'support': 'SUPPORT',
+        'authority': 'AUTHORITY'
+      }[turn.role] || 'UNKNOWN';
       console.log(`  [${String(index + 1).padStart(2, '0')}] ${roleEmoji} ${roleLabel.padEnd(11)} | ${turn.name}`);
       console.log(`       💬 "${turn.message.slice(0, 100)}${turn.message.length > 100 ? '...' : ''}"`);
       console.log(`${'─'.repeat(80)}`);
     });
     console.log(`${'='.repeat(80)}\n`);
     
+    console.log(`[✅ VERDICT v2] 완료 - Authority: ${scenario.analysis.identified_authority}, 턴 수: ${scenario.turns.length}`);
+    
     return scenario;
     
   } catch (error) {
-    console.error('[❌ DEBATE] 시나리오 생성 실패:', error);
+    console.error('[❌ VERDICT v2] 시나리오 생성 실패:', error);
     throw error;
   }
 }
