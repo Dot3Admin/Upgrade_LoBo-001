@@ -26,7 +26,7 @@ import {
 } from "./ai-services";
 import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
-import { sseClients, getNextEventId, broadcastGroupChatMessage, type SSEClient } from "./index";
+import { sseClients, getNextEventId, broadcastGroupChatMessage, type SSEClient } from "./broadcast";
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
@@ -1777,7 +1777,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Broadcast each deletion via SSE
         if (result.success) {
-          const { broadcastWithEventId } = await import('./index');
+          const { broadcastWithEventId } = await import('./broadcast');
           broadcastWithEventId('message_deleted', {
             conversationId: result.conversationId,
             groupChatId: result.groupChatId,
@@ -1876,7 +1876,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`[💾 SOURCES SAVED] Message ${messageId}: ${result.sources.length} sources saved to DB`);
         
         // SSE로 메시지 업데이트 브로드캐스트 (프론트엔드 자동 반영)
-        const { broadcastWithEventId } = await import('./index');
+        const { broadcastWithEventId } = await import('./broadcast');
         broadcastWithEventId('group_chat_message', {
           groupChatId: groupChatIdNum,
           message: {
@@ -2038,7 +2038,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[DELETE MESSAGE] Successfully deleted ${result.messageType} message ${messageId}`);
 
       // Broadcast message deletion via SSE
-      const { broadcastWithEventId } = await import('./index');
+      const { broadcastWithEventId } = await import('./broadcast');
       broadcastWithEventId('message_deleted', {
         conversationId: result.conversationId,
         groupChatId: result.groupChatId,
@@ -2416,7 +2416,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Import the appropriate Vision function based on file type
       const { extractAndAnalyzeImagesWithGrid, analyzeImageFile } = await import('./documentProcessor');
-      const { broadcastWithEventId } = await import('./index');
+      const { broadcastWithEventId } = await import('./broadcast');
       
       // Progress callback to send SSE updates
       const onProgress = (step: string, details?: any) => {
@@ -4835,7 +4835,7 @@ export async function setupDocumentFix(app: Express) {
           console.log(`[🤖 임베드 챗봇] ${response.responses.length}개 응답 생성됨${perspectivesResult ? ` + ${perspectivesResult.perspectives.length}명 관점` : ''}`);
           
           // SSE 브로드캐스트를 위한 import
-          const { broadcastGroupChatMessage } = await import('./index');
+          const { broadcastGroupChatMessage } = await import('./broadcast');
 
           // 모든 에이전트 응답을 메시지로 저장하고 브로드캐스트
           for (let i = 0; i < response.responses.length; i++) {
@@ -5000,7 +5000,7 @@ export async function setupDocumentFix(app: Express) {
           console.log(`[✅ VERDICT v2] 완료 - Authority: ${debateScenario.analysis?.identified_authority}, 턴 수: ${debateScenario.turns.length}`);
           
           // SSE 브로드캐스트를 위한 import
-          const { broadcastGroupChatMessage } = await import('./index');
+          const { broadcastGroupChatMessage } = await import('./broadcast');
           
           // 각 턴을 순차적으로 저장 및 브로드캐스트
           for (let i = 0; i < debateScenario.turns.length; i++) {
@@ -5219,7 +5219,7 @@ export async function setupDocumentFix(app: Express) {
       }
       sentTypingEnd = true;
       try {
-        const { broadcastGroupChatStatus } = await import('./index');
+        const { broadcastGroupChatStatus } = await import('./broadcast');
         broadcastGroupChatStatus(groupChatId, 'typing_end');
         console.log(`[🚫 SAFE] typing_end 발송 완료 (중복 방지)`);
       } catch (error) {
@@ -5258,7 +5258,7 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
-      const { broadcastGroupChatStatus } = await import('./index');
+      const { broadcastGroupChatStatus } = await import('./broadcast');
 
       // 메시지를 큐에 추가하여 대화 맥락 업데이트
       messageQueue.enqueue({
@@ -5317,7 +5317,7 @@ export async function setupDocumentFix(app: Express) {
       });
       
       // 📡 채팅 목록 업데이트 SSE 이벤트 발송
-      const { broadcastWithEventId } = await import('./index');
+      const { broadcastWithEventId } = await import('./broadcast');
       broadcastWithEventId('chat_list_update', { 
         groupChatId, 
         timestamp: new Date().toISOString(),
@@ -5664,7 +5664,7 @@ export async function setupDocumentFix(app: Express) {
                 }
                 
                 // 📡 채팅 목록 업데이트 SSE 이벤트 발송
-                const { broadcastWithEventId } = await import('./index');
+                const { broadcastWithEventId } = await import('./broadcast');
                 broadcastWithEventId('chat_list_update', { 
                   groupChatId, 
                   timestamp: new Date().toISOString(),
@@ -5803,7 +5803,7 @@ export async function setupDocumentFix(app: Express) {
                       }
                       
                       // 📡 채팅 목록 업데이트 SSE 이벤트 발송
-                      const { broadcastWithEventId } = await import('./index');
+                      const { broadcastWithEventId } = await import('./broadcast');
                       broadcastWithEventId('chat_list_update', { 
                         groupChatId, 
                         timestamp: new Date().toISOString(),
@@ -5830,7 +5830,7 @@ export async function setupDocumentFix(app: Express) {
                     
                     console.log(statusMessage);
                     try {
-                      const { broadcastGroupChatStatus } = await import('./index');
+                      const { broadcastGroupChatStatus } = await import('./broadcast');
                       await broadcastGroupChatStatus(groupChatId, 'typing_end');
                       console.log(`[✅ 타이핑 종료] typing_end 발송 성공 (백그라운드 ${backgroundProcessingSuccess ? '완료' : '오류 복구'})`);
                     } catch (endError) {
@@ -5842,7 +5842,7 @@ export async function setupDocumentFix(app: Express) {
                 // 🔥 멘션이 1개만 있을 때 즉시 typing_end 발송
                 setImmediate(async () => {
                   try {
-                    const { broadcastGroupChatStatus } = await import('./index');
+                    const { broadcastGroupChatStatus } = await import('./broadcast');
                     await broadcastGroupChatStatus(groupChatId, 'typing_end');
                     console.log(`[✅ 단일 멘션 완료] typing_end 발송 성공`);
                   } catch (endError) {
@@ -5967,7 +5967,7 @@ export async function setupDocumentFix(app: Express) {
               
               // 오류 시 typing_end 발송
               try {
-                const { broadcastGroupChatStatus } = await import('./index');
+                const { broadcastGroupChatStatus } = await import('./broadcast');
                 await broadcastGroupChatStatus(groupChatId, 'typing_end');
               } catch (broadcastError) {
                 console.error(`[🚨 typing_end 발송 실패]:`, broadcastError);
@@ -6460,7 +6460,7 @@ export async function setupDocumentFix(app: Express) {
             
             // 오류 시 typing_end 발송
             try {
-              const { broadcastGroupChatStatus } = await import('./index');
+              const { broadcastGroupChatStatus } = await import('./broadcast');
               await broadcastGroupChatStatus(groupChatId, 'typing_end');
             } catch (broadcastError) {
               console.error(`[🚨 typing_end 발송 실패]:`, broadcastError);
@@ -6930,7 +6930,7 @@ export async function setupDocumentFix(app: Express) {
       
       // 🔥 예외 발생해도 SSE 브로드캐스트 강제 실행 (클라이언트 무한 대기 방지)
       try {
-        const { broadcastGroupChatStatus } = await import('./index');
+        const { broadcastGroupChatStatus } = await import('./broadcast');
         await broadcastGroupChatStatus(groupChatId, 'typing_end');
         console.log("🚨 [EMERGENCY SSE] typing_end 강제 발송 완료 (예외 복구)");
       } catch (sseError) {
@@ -7821,7 +7821,7 @@ export async function setupDocumentFix(app: Express) {
       await storage.deleteGroupChatMessages([messageId]);
 
       // SSE 브로드캐스트
-      const { broadcastWithEventId } = await import('./index');
+      const { broadcastWithEventId } = await import('./broadcast');
       broadcastWithEventId('message_deleted', {
         groupChatId,
         messageId,
@@ -8033,7 +8033,7 @@ export async function setupDocumentFix(app: Express) {
       });
 
       // 📡 시스템 메시지 실시간 전송 (group_chat_message 이벤트)
-      const { broadcastWithEventId } = await import('./index');
+      const { broadcastWithEventId } = await import('./broadcast');
       broadcastWithEventId('group_chat_message', {
         groupChatId,
         message: systemMessage,

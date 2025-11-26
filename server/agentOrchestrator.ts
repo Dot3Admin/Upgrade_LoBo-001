@@ -9,7 +9,7 @@ import { storage } from './storage';
 import { generateChatResponse, generateSmartFallbackResponse, checkKnowledgeBoundary, generateCuriosityResponse, checkKnowledgeBoundaryBatch, BatchKnowledgeBoundaryCheck, generateLanguageLevelPrompt, removeRhythmTags } from './openai';
 import { enhanceAgentPersona, generateProfessionalPrompt } from './personaEnhancer';
 import { analyzeAgentLanguage, generateLanguageInstruction, isForeignLanguageRelationship, getLangCode, getLanguageName } from './languageDetector';
-import { broadcastGroupChatStatus } from './index';
+import { broadcastGroupChatStatus } from './broadcast';
 import { generateRelationshipMatrix, formatMatrixForPrompt, CharacterInfo, determineSpeakingOrder, generateFallbackMatrix } from './relationshipMatrix';
 import { fetchContext } from './assistantManager';
 import { getThinkingPattern, formatThinkingPatternPrompt } from './characterThinkingPatterns';
@@ -1721,7 +1721,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
               console.log(`[⚡ 그룹 ${groupIndex + 1}] 완료 (${groupTime}ms / 총 ${totalElapsed}ms): ${result.results.length}개 응답 → 즉시 저장 시작`);
               
               // 🔥 완료된 즉시 DB 저장 + 브로드캐스트 (백그라운드 아님!)
-              const { broadcastGroupChatMessage } = await import('./index');
+              const { broadcastGroupChatMessage } = await import('./broadcast');
               
               let localOrder = startOrder;
               for (let i = 0; i < result.results.length; i++) {
@@ -1837,7 +1837,7 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
         console.log(`[🎉 HYBRID 완료] 총 ${hybridTotalTime}ms, ${successCount}/${agentGroups.length}개 그룹 성공`);
         
         // 🔥 typing_end 발송 (Hybrid 모드에서는 직접 처리)
-        const { broadcastGroupChatStatus } = await import('./index');
+        const { broadcastGroupChatStatus } = await import('./broadcast');
         await broadcastGroupChatStatus(groupChatId, 'typing_end');
         console.log(`[🏁 HYBRID typing_end] 모든 그룹 처리 완료`);
         
@@ -3424,7 +3424,7 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
                       : partialMessage;
                     
                     // 🌊 증분만 브로드캐스트
-                    const { broadcastWithEventId } = await import('./index');
+                    const { broadcastWithEventId } = await import('./broadcast');
                     const agentAny = matchedAgent as any;
                     broadcastWithEventId('agent_streaming_chunk', {
                       groupChatId,
@@ -3768,7 +3768,7 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
       const agent = await storage.getAgent(messageData.agentId);
 
       // 즉시 브로드캐스트 (agent 정보 포함)
-      const { broadcastWithEventId } = await import('./index');
+      const { broadcastWithEventId } = await import('./broadcast');
       broadcastWithEventId('group_chat_message', {
         groupChatId: groupChatId,
         message: {
@@ -3823,7 +3823,7 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
       });
 
       // 채팅 목록 업데이트 브로드캐스트 (프리뷰용)
-      const { broadcastWithEventId } = await import('./index');
+      const { broadcastWithEventId } = await import('./broadcast');
       broadcastWithEventId('chat_list_update', {
         groupChatId: groupChatId,
         latestMessage: {
@@ -4927,7 +4927,7 @@ ${characterBriefs}
             
             // 📡 채팅 목록 업데이트 SSE 이벤트 발송
             try {
-              const { broadcastWithEventId } = await import('./index');
+              const { broadcastWithEventId } = await import('./broadcast');
               broadcastWithEventId('chat_list_update', { 
                 groupChatId, 
                 timestamp: new Date().toISOString(),
