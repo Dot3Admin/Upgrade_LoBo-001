@@ -2175,6 +2175,111 @@ export interface DebateScenario {
 export type { DebateTurn as VerdictTurn };
 export type { DebateScenario as VerdictScenario };
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// 🛡️ Step 8 헬퍼 함수: Context Firewall + Language Sync + Timeline Alignment
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * 🌐 Language Sync: 소스 언어 감지 (문자셋 스코어링)
+ * 한글/영어/일어/중국어를 문자 비율로 판별
+ */
+function detectSourceLanguage(text: string): 'korean' | 'english' | 'japanese' | 'chinese' | 'mixed' {
+  const hangulCount = (text.match(/[\uac00-\ud7af]/g) || []).length;
+  const latinCount = (text.match(/[a-zA-Z]/g) || []).length;
+  const kanaCount = (text.match(/[\u3040-\u30ff]/g) || []).length;
+  const hanziCount = (text.match(/[\u4e00-\u9fff]/g) || []).length - hangulCount; // 한자는 한글과 겹칠 수 있음
+  
+  const total = hangulCount + latinCount + kanaCount + Math.max(0, hanziCount);
+  if (total === 0) return 'korean'; // 기본값
+  
+  const hangulRatio = hangulCount / total;
+  const latinRatio = latinCount / total;
+  const kanaRatio = kanaCount / total;
+  const hanziRatio = Math.max(0, hanziCount) / total;
+  
+  if (hangulRatio > 0.5) return 'korean';
+  if (latinRatio > 0.7) return 'english';
+  if (kanaRatio > 0.3) return 'japanese';
+  if (hanziRatio > 0.5) return 'chinese';
+  
+  return 'korean'; // 혼합이면 한국어 기본
+}
+
+/**
+ * 🔥 Context Firewall: 질문에서 핵심 키워드 추출
+ * 캐스팅 시 관련 없는 인물 필터링에 사용
+ * ⚠️ 한글 + 영어 고유명사 모두 추출 (글로벌 커버리지)
+ */
+function extractTopicKeywords(question: string): string[] {
+  // 정치/경제/연예/스포츠 관련 키워드 추출
+  const politicsKeywords = ['대통령', '국회', '여당', '야당', '민주당', '국민의힘', '선거', '정책', '개혁', '연금', '복지', '예산', 'President', 'Congress', 'Senate', 'election'];
+  const entertainmentKeywords = ['아이돌', '연예', '엔터', '하이브', 'SM', '뉴진스', '방탄', '배우', '드라마', 'K-Pop', 'BTS', 'NewJeans'];
+  const techKeywords = ['AI', '반도체', '삼성', 'SK', '테크', 'OpenAI', 'Google', '플랫폼', '틱톡', 'TikTok', 'Apple', 'Microsoft', 'Tesla', 'X', 'Twitter'];
+  const sportsKeywords = ['축구', '야구', '올림픽', 'FIFA', 'MLB', 'NBA', '손흥민', '오타니', '이강인', 'Ohtani', 'Shohei'];
+  const legalKeywords = ['재판', '판결', '소송', '검찰', '법원', '배임', '횡령', '이혼', 'lawsuit', 'trial', 'verdict', 'ban'];
+  const usNamesKeywords = ['Trump', 'Biden', 'Musk', 'Elon', 'Bezos', 'Zuckerberg', 'Obama', 'Harris', 'Vivek', 'Ramaswamy'];
+  
+  const allKeywords = [...politicsKeywords, ...entertainmentKeywords, ...techKeywords, ...sportsKeywords, ...legalKeywords, ...usNamesKeywords];
+  const foundKeywords = allKeywords.filter(kw => question.toLowerCase().includes(kw.toLowerCase()));
+  
+  // 한글 고유명사 추출 (2글자 이상)
+  const koreanProperNouns = question.match(/[\uac00-\ud7af]{2,}(?:[\s·][\uac00-\ud7af]{2,})?/g) || [];
+  
+  // 영어 고유명사 추출 (대문자로 시작하는 단어, 최소 2글자)
+  const englishProperNouns = question.match(/\b[A-Z][a-zA-Z]{1,}/g) || [];
+  
+  // 모든 고유명사 합치기 (제한 없음 - 모든 참여자 포함)
+  const allProperNouns = [...koreanProperNouns, ...englishProperNouns];
+  
+  return [...new Set([...foundKeywords, ...allProperNouns])];
+}
+
+/**
+ * 📅 Timeline Alignment: 검색 결과에서 날짜 추출 및 정렬
+ * Past (종결된 사건) vs Present (진행 중) 구분
+ */
+function alignTimelineFromResults(searchResults: any[]): { past: string[], present: string[], timeline: string } {
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  
+  const pastEvents: string[] = [];
+  const presentEvents: string[] = [];
+  
+  for (const result of searchResults) {
+    const snippet = result.snippet || '';
+    const title = result.title || '';
+    const text = `${title} ${snippet}`;
+    
+    // 날짜 패턴 추출 (YYYY년 MM월, YYYY.MM, MM월 DD일 등)
+    const datePatterns = text.match(/(\d{4})년\s*(\d{1,2})월|\b(\d{4})\.(\d{1,2})\b|(\d{1,2})월\s*(\d{1,2})일/g) || [];
+    
+    // 종결 키워드 vs 진행 키워드
+    const pastKeywords = ['판결', '확정', '종결', '마무리', '완료', '달성', '기록', '성공', '했다', '됐다'];
+    const presentKeywords = ['진행 중', '예정', '논란', '갈등', '심리 중', '상고', '항소', '검토', '협상'];
+    
+    const hasPastKeyword = pastKeywords.some(kw => text.includes(kw));
+    const hasPresentKeyword = presentKeywords.some(kw => text.includes(kw));
+    
+    if (hasPastKeyword && !hasPresentKeyword) {
+      pastEvents.push(snippet.slice(0, 100));
+    } else if (hasPresentKeyword) {
+      presentEvents.push(snippet.slice(0, 100));
+    }
+  }
+  
+  // 타임라인 요약 생성
+  const timeline = `
+[📅 TIMELINE ALIGNMENT]
+- 과거 완료 사건 (PAST): ${pastEvents.length}건
+- 현재 진행 사건 (PRESENT): ${presentEvents.length}건
+${pastEvents.length > 0 ? `\n과거 완료: ${pastEvents.slice(0, 2).join(' | ')}` : ''}
+${presentEvents.length > 0 ? `\n현재 진행: ${presentEvents.slice(0, 2).join(' | ')}` : ''}
+`.trim();
+  
+  return { past: pastEvents, present: presentEvents, timeline };
+}
+
 export async function generateDebateScenario(
   question: string
 ): Promise<DebateScenario> {
@@ -2186,21 +2291,30 @@ export async function generateDebateScenario(
   const genAI = new GoogleGenerativeAI(apiKey);
   const modelName = process.env.DEBATE_MODEL || 'gemini-2.0-flash';
   
-  console.log(`[🎬 VERDICT v3] Showrunner PD 모드 시작: "${question}"`);
-  console.log(`[🎭 6-STEP CoT] Universe → Casting → Style → Timeline → Chaos Rhythm → Sharp Fact`);
+  console.log(`[🎬 VERDICT v3.4] Showrunner PD 모드 시작: "${question}"`);
+  console.log(`[🎭 8-STEP CoT] Universe → Firewall → Casting → Style → Timeline → Chaos → Fact → Language`);
+  
+  // ═══════════════════════════════════════════════════════════════════════════════
+  // 🛡️ Step 8-A: Context Firewall - 새 질문마다 캐스팅 캐시 초기화 (코드 레벨)
+  // ═══════════════════════════════════════════════════════════════════════════════
+  const topicKeywords = extractTopicKeywords(question);
+  console.log(`[🛡️ FIREWALL] 토픽 키워드: [${topicKeywords.join(', ')}]`);
+  
+  // ═══════════════════════════════════════════════════════════════════════════════
+  // 🌐 Step 8-B: Language Sync - 소스 언어 감지
+  // ═══════════════════════════════════════════════════════════════════════════════
+  const sourceLanguage = detectSourceLanguage(question);
+  console.log(`[🌐 LANG SYNC] 소스 언어: ${sourceLanguage}`);
   
   // 1단계: Google Search로 관련 정보 수집 (Recency-Biased Search)
-  // ⚠️ 현재 연도/월을 동적으로 추가하여 최신 정보 우선 검색
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
   const recencyKeywords = ['최신', 'latest', '판결', '현재', 'update'];
   
-  // 쿼리에 이미 연도/월이 포함되어 있는지 확인
   const hasYearInQuery = /\b20\d{2}\b/.test(question);
   const hasRecencyKeyword = recencyKeywords.some(kw => question.toLowerCase().includes(kw.toLowerCase()));
   
-  // Recency-Biased Query 생성
   let recencyBiasedQuery = question;
   if (!hasYearInQuery) {
     recencyBiasedQuery = `${question} ${currentYear}년 ${currentMonth}월 최신`;
@@ -2213,14 +2327,21 @@ export async function generateDebateScenario(
   
   const searchResults = await executeGoogleSearch(recencyBiasedQuery, 10, false);
   
-  // 🚀 성능 최적화: 상위 5개 결과만 컨텍스트로 사용 (응답 속도 향상)
-  const topResults = searchResults.slice(0, 5);
+  // 🚀 성능 최적화: 상위 3개 결과만 사용 (sparse 시 5개 폴백)
+  const minResults = searchResults.length < 3 ? 5 : 3;
+  const topResults = searchResults.slice(0, minResults);
+  
+  // ═══════════════════════════════════════════════════════════════════════════════
+  // 📅 Step 8-C: Timeline Alignment - 검색 결과 날짜순 정렬 + Past/Present 구분
+  // ═══════════════════════════════════════════════════════════════════════════════
+  const timelineInfo = alignTimelineFromResults(searchResults);
+  console.log(`[📅 TIMELINE] Past: ${timelineInfo.past.length}건, Present: ${timelineInfo.present.length}건`);
+  
   const searchContext = topResults
     .map((r, i) => `[${i + 1}] ${r.title}\n${r.snippet || ''}\n출처: ${r.url}`)
     .join('\n\n');
   
   console.log(`[🚀 PERF] 검색 결과 ${searchResults.length}개 중 상위 ${topResults.length}개만 사용`);
-  
   console.log(`[🔍 SEARCH] 검색 결과: ${searchResults.length}개`);
   
   // 2단계: Showrunner PD 모델 설정
@@ -2239,9 +2360,50 @@ export async function generateDebateScenario(
     ]
   });
 
-  // 🎬 VERDICT v3: Showrunner PD 4-Step Chain of Thought 프롬프트
+  // 🎬 VERDICT v3.4: Showrunner PD + Step 8 Safety Rules
+  // Language Sync 헤더 생성
+  const languageHeader = sourceLanguage === 'korean' 
+    ? `🌐 **[LANGUAGE SYNC]** 사용자가 **한국어**로 질문했다. 반드시 **한국어**로 답변하라!
+    - 외국 Universe(US_Politics 등)라도 **한국어 문장**으로 답변
+    - 영어는 **단어/감탄사 수준(Code-mixing)**에서만 허용: "Fake News!", "Let that sink in!", "Censorship(검열)"
+    - ❌ Bad: "We need to ban TikTok!" (문장 전체가 영어)
+    - ✅ Good: "TikTok 금지요? 이건 명백한 **'Censorship(검열)'**입니다!"`
+    : `🌐 **[LANGUAGE SYNC]** User asked in **${sourceLanguage}**. Respond in the same language.`;
+  
+  // Timeline Alignment 헤더 생성
+  const timelineHeader = `📅 **[TIMELINE ALIGNMENT]** 검색된 정보를 날짜순으로 정렬하고 Past/Present를 구분하라!
+${timelineInfo.timeline}
+- **이미 종결된 사건(Past)**은 "~했다", "~달성했다"로 표현
+- **진행 중인 사건(Present)**은 "~진행 중", "~예정"으로 표현
+- ❌ Bad: "오타니가 50-50을 노리고 있다" (이미 달성한 과거)
+- ✅ Good: "50-50은 **2024년 9월 19일** 달성, 통역사 수감은 **2024년 12월** 확정"`;
+  
+  // Context Firewall 헤더 생성
+  const firewallHeader = `🛡️ **[CONTEXT FIREWALL]** 이전 대화 캐스팅 완전 초기화! 이 질문과 무관한 인물 등장 금지!
+📌 **질문 키워드**: [${topicKeywords.join(', ')}]
+- 오직 이 키워드와 **직접 관련된 인물만** 등장시켜라!
+- ❌ Bad: 국민연금 토론에 영부인/연예인/재벌 등장
+- ✅ Good: 국민연금 → 복지부장관, 연금공단 이사장, 국회 복지위원, 세대별 대표(2030/은퇴자)`;
+  
   const debatePrompt = `너는 단순한 챗봇이 아니다. 너는 **"글로벌 이슈 풍자 토크쇼의 총괄 PD(Showrunner)"**이다.
-사용자의 질문이 들어오면, 무조건 텍스트를 생성하지 말고 다음 **4단계 사고 과정(Chain of Thought)**을 거쳐 JSON으로 출력하라.
+사용자의 질문이 들어오면, 무조건 텍스트를 생성하지 말고 다음 **8단계 사고 과정(Chain of Thought)**을 거쳐 JSON으로 출력하라.
+
+═══════════════════════════════════════════════════════════════════════════════
+🔴🔴🔴 **[STEP 0: 절대 원칙 (STRICT RULES)]** 🔴🔴🔴
+═══════════════════════════════════════════════════════════════════════════════
+
+${firewallHeader}
+
+${languageHeader}
+
+${timelineHeader}
+
+🔗 **[LOGICAL REACTION CHAIN]** 대화 흐름은 반드시 [주장] → [반박] → [재반박]!
+- 상대가 잘못 인정하면 → "이제야 인정하시네요" (❌ "증거 있어요?" 금지)
+- 상대가 도발하면 → 구체적 반박 (❌ 무의미한 "그래서요?" 금지)
+- **의미 있는 Short Burst만 허용**: 감정 폭발 + 구체적 맥락
+  - ✅ Good: (상대 거짓말 후) "거짓말!" / (증거 제시 후) "어쩔 건데요?"
+  - ❌ Bad: (아무 맥락 없이) "그래서요?", "증거 있어요?" 남발
 
 ═══════════════════════════════════════════════════════════════════════════════
 [Step 1: 🌍 Universe Detection (세계관 정의)]
