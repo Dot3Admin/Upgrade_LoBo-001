@@ -74,7 +74,7 @@ class AIResponseQueue {
       // 필요한 모듈 임포트
       const { AgentOrchestrator } = await import('./agentOrchestrator');
       const storageModule = await import('./storage');
-      const { broadcastGroupChatMessage, broadcastGroupChatStatus } = await import('./index');
+      const { broadcastGroupChatMessage, broadcastGroupChatStatus } = await import('./broadcast');
       const { appendMessageToThread } = await import('./assistantManager');
       
       const orchestrator = AgentOrchestrator.getInstance();
@@ -200,7 +200,7 @@ class AIResponseQueue {
       
       // 오류 발생 시 typing_end 발송
       try {
-        const { broadcastGroupChatStatus } = await import('./index');
+        const { broadcastGroupChatStatus } = await import('./broadcast');
         await broadcastGroupChatStatus(groupChatId, 'typing_end');
         console.log(`[🚨 AI 큐 복구] typing_end 발송으로 오류 복구`);
       } catch (broadcastError) {

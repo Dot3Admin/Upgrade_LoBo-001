@@ -7757,7 +7757,7 @@ export async function setupDocumentFix(app: Express) {
         await storage.deleteGroupChat(groupChatId);
         
         // 삭제 알림 브로드캐스트 (나간 사용자에게)
-        const { broadcastGroupChatDeleted } = await import('./index.js');
+        const { broadcastGroupChatDeleted } = await import('./broadcast');
         broadcastGroupChatDeleted(groupChatId, [targetUserId]);
         
         return res.json({ success: true, deleted: true });
@@ -7903,7 +7903,7 @@ export async function setupDocumentFix(app: Express) {
       await storage.deleteGroupChat(groupChatId);
 
       // 모든 멤버에게 실시간 삭제 알림 브로드캐스트
-      const { broadcastGroupChatDeleted } = await import('./index.js');
+      const { broadcastGroupChatDeleted } = await import('./broadcast');
       broadcastGroupChatDeleted(groupChatId, memberIds);
 
       res.json({ success: true });
@@ -7958,7 +7958,7 @@ export async function setupDocumentFix(app: Express) {
       });
 
       // 모든 멤버에게 제목 변경 알림 브로드캐스트
-      const { broadcastWithEventId } = await import('./index.js');
+      const { broadcastWithEventId } = await import('./broadcast');
       
       // chat_list_update 이벤트 전송 (채팅 목록 갱신)
       broadcastWithEventId('chat_list_update', {

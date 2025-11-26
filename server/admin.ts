@@ -635,7 +635,7 @@ export function setupAdminRoutes(app: Express) {
 
       // Broadcast agent icon update to all connected clients
       try {
-        const { broadcastAgentUpdate } = await import('./index');
+        const { broadcastAgentUpdate } = await import('./broadcast');
         broadcastAgentUpdate(agentId, {
           type: 'icon_update',
           agentId: agentId,
