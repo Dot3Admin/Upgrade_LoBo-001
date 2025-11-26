@@ -1,0 +1,260 @@
+
+
+
+
+
+VERDICT-01
+
+
+
+Access
+
+Republish
+
+
+Files
+
+
+
+Commands
+Search
+Packager files
+Config files
+
+
+
+/auth
+
+
+
+
+npm run dev
+
+Ask Agent…
+40m
+ • 
+40 minutes ago
+
+
+Overview
+
+Logs
+
+Analytics
+
+Resources
+
+Domains
+
+Manage
+Search
+
+
+Errors only
+
+Date
+Time
+Deployment
+Source
+Log
+2025-11-26 06:24:18.89
+44bac3b4
+User
+[⚠️ IDEMPOTENCY] userTurnId가 없습니다 - 약한 중복 방지 사용
+2025-11-26 06:24:19.12
+44bac3b4
+User
+at async file:///home/runner/workspace/dist/index.js:34727:27
+2025-11-26 06:24:19.12
+44bac3b4
+User
+at file:///home/runner/workspace/dist/index.js:3333:103
+2025-11-26 06:24:19.12
+44bac3b4
+User
+at file:///home/runner/workspace/dist/index.js:7:9
+2025-11-26 06:24:19.12
+44bac3b4
+User
+at file:///home/runner/workspace/dist/index.js:3333:103
+2025-11-26 06:24:19.12
+44bac3b4
+User
+at async DatabaseStorage.createGroupChatMessage (file:///home/runner/workspace/dist/index.js:3333:67)
+2025-11-26 06:24:19.12
+44bac3b4
+User
+at async file:///home/runner/workspace/dist/index.js:34727:27
+2025-11-26 06:24:19.12
+44bac3b4
+User
+at async DatabaseStorage.createGroupChatMessage (file:///home/runner/workspace/dist/index.js:3333:67)
+2025-11-26 06:24:19.12
+44bac3b4
+User
+Error generating scenario: Error: Dynamic require of "dotenv" is not supported
+2025-11-26 06:24:19.12
+44bac3b4
+User
+at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+2025-11-26 06:24:19.12
+44bac3b4
+User
+at server/index.js (file:///home/runner/workspace/dist/index.js:2271:5)
+
+2025-11-26 06:24:19.12
+44bac3b4
+User
+at server/index.js (file:///home/runner/workspace/dist/index.js:2271:5)
+2025-11-26 06:24:19.12
+44bac3b4
+User
+Error creating group chat message: Error: Dynamic require of "dotenv" is not supported
+2025-11-26 06:24:19.12
+44bac3b4
+User
+at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+2025-11-26 06:24:19.12
+44bac3b4
+User
+at __init (file:///home/runner/workspace/dist/index.js:10:56)
+2025-11-26 06:24:19.12
+44bac3b4
+User
+at file:///home/runner/workspace/dist/index.js:7:9
+2025-11-26 06:24:19.12
+44bac3b4
+User
+at __init (file:///home/runner/workspace/dist/index.js:10:56)
+2025-11-26 06:25:19.39
+44bac3b4
+User
+[⚠️ IDEMPOTENCY] userTurnId가 없습니다 - 약한 중복 방지 사용
+2025-11-26 06:25:19.59
+44bac3b4
+User
+at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+2025-11-26 06:25:19.59
+44bac3b4
+User
+at async file:///home/runner/workspace/dist/index.js:34727:27
+2025-11-26 06:25:19.59
+44bac3b4
+User
+at DatabaseStorage.createGroupChatMessage (file:///home/runner/workspace/dist/index.js:3334:11)
+2025-11-26 06:25:19.59
+44bac3b4
+User
+Error creating group chat message: TypeError: broadcastWithEventId2 is not a function
+2025-11-26 06:25:19.59
+44bac3b4
+User
+Error generating scenario: TypeError: broadcastWithEventId2 is not a function
+2025-11-26 06:25:19.59
+44bac3b4
+User
+at DatabaseStorage.createGroupChatMessage (file:///home/runner/workspace/dist/index.js:3334:11)
+2025-11-26 06:25:19.59
+44bac3b4
+User
+at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+2025-11-26 06:25:19.59
+44bac3b4
+User
+at async file:///home/runner/workspace/dist/index.js:34727:27
+2025-11-26 06:26:21.12
+44bac3b4
+User
+[⚠️ IDEMPOTENCY] userTurnId가 없습니다 - 약한 중복 방지 사용
+2025-11-26 06:26:21.31
+44bac3b4
+User
+at DatabaseStorage.createGroupChatMessage (file:///home/runner/workspace/dist/index.js:3334:11)
+2025-11-26 06:26:21.31
+44bac3b4
+User
+at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+2025-11-26 06:26:21.31
+44bac3b4
+User
+Error creating group chat message: TypeError: broadcastWithEventId2 is not a function
+2025-11-26 06:26:21.31
+44bac3b4
+User
+at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+2025-11-26 06:26:21.31
+44bac3b4
+User
+at async file:///home/runner/workspace/dist/index.js:34727:27
+2025-11-26 06:26:21.31
+44bac3b4
+User
+Error generating scenario: TypeError: broadcastWithEventId2 is not a function
+2025-11-26 06:26:21.31
+44bac3b4
+User
+at DatabaseStorage.createGroupChatMessage (file:///home/runner/workspace/dist/index.js:3334:11)
+2025-11-26 06:26:21.31
+44bac3b4
+User
+at async file:///home/runner/workspace/dist/index.js:34727:27
+2025-11-26 06:26:30.12
+44bac3b4
+User
+[⚠️ IDEMPOTENCY] userTurnId가 없습니다 - 약한 중복 방지 사용
+2025-11-26 06:26:30.32
+44bac3b4
+User
+at DatabaseStorage.createGroupChatMessage (file:///home/runner/workspace/dist/index.js:3334:11)
+2025-11-26 06:26:30.32
+44bac3b4
+User
+at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+2025-11-26 06:26:30.32
+44bac3b4
+User
+at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+2025-11-26 06:26:30.32
+44bac3b4
+User
+at async file:///home/runner/workspace/dist/index.js:34727:27
+2025-11-26 06:26:30.32
+44bac3b4
+User
+at DatabaseStorage.createGroupChatMessage (file:///home/runner/workspace/dist/index.js:3334:11)
+2025-11-26 06:26:30.32
+44bac3b4
+User
+at async file:///home/runner/workspace/dist/index.js:34727:27
+2025-11-26 06:26:30.32
+44bac3b4
+User
+Error creating group chat message: TypeError: broadcastWithEventId2 is not a function
+2025-11-26 06:26:30.32
+44bac3b4
+User
+Error generating scenario: TypeError: broadcastWithEventId2 is not a function
+2025-11-26 06:26:57.40
+44bac3b4
+User
+[⚠️ IDEMPOTENCY] userTurnId가 없습니다 - 약한 중복 방지 사용
+2025-11-26 06:26:57.59
+44bac3b4
+User
+at async file:///home/runner/workspace/dist/index.js:34727:27
+2025-11-26 06:26:57.59
+44bac3b4
+User
+at async file:///home/runner/workspace/dist/index.js:34727:27
+2025-11-26 06:26:57.59
+44bac3b4
+User
+at DatabaseStorage.createGroupChatMessage (file:///home/runner/workspace/dist/index.js:3334:11)
+2025-11-26 06:26:57.59
+44bac3b4
+User
+Error generating scenario: TypeError: broadcastWithEventId2 is not a function
+2025-11-26 06:26:57.59
+44bac3b4
+User
+at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
