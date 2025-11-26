@@ -20,6 +20,14 @@ import { transformPromptForCanonLock, transformResponseForCanonLock } from './ca
 import { generateTurnBasedScenario, type TurnResponse } from './turnBasedScenario';
 import { smartSplit, shouldSplit, type MessageSegment } from './utils/textSplitter';
 import { enhancePromptWithRAG } from './ragHelper';
+import { 
+  executeTrinityPipeline, 
+  type TrinityScenario, 
+  type SearchResult as TrinitySearchResult,
+  type TrinityRequest,
+  isTrinityAvailable
+} from './trinityEngine';
+import { executeGoogleSearch } from './search/searchClient';
 
 export interface OrchestrationRequest {
   question: string;
@@ -121,6 +129,166 @@ export class AgentOrchestrator {
     this.processedTurnIds.clear();
     this.processedMessageIds.clear();
     console.log(`[🧹 턴 정리] ${clearedCount}개 processedTurnIds, ${clearedMessageCount}개 processedMessageIds 정리 완료`);
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 🔱 TRINITY ENGINE INTEGRATION
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * 🔱 Trinity Engine 활성화 여부 확인
+   * - USE_TRINITY=true 환경변수 필요
+   * - GEMINI_API_KEY 필수
+   */
+  private isTrinityEnabled(): boolean {
+    const envEnabled = process.env.USE_TRINITY === 'true';
+    const apiKeyAvailable = isTrinityAvailable();
+    
+    if (envEnabled && !apiKeyAvailable) {
+      console.warn('[🔱 TRINITY] USE_TRINITY=true이지만 GEMINI_API_KEY가 없어 비활성화됨');
+    }
+    
+    return envEnabled && apiKeyAvailable;
+  }
+
+  /**
+   * 🔱 에이전트 역할 휴리스틱 판단
+   */
+  private inferAgentRole(name: string, description?: string): 'organization' | 'individual' | 'expert' | 'media' | 'authority' {
+    const lowerName = (name || '').toLowerCase();
+    const lowerDesc = (description || '').toLowerCase();
+    const combined = `${lowerName} ${lowerDesc}`;
+
+    // 기업/조직
+    if (/주식회사|전자|하이브|어도어|정부|청와대|기획재정부|삼성|애플|구글|마이크로소프트|현대|lg|sk|ceo|cto|대표|관계자/.test(combined)) {
+      return 'organization';
+    }
+    
+    // 권위 기관
+    if (/법원|판사|재판|검찰|위원회|청|부|국회|의원|대통령|총리|장관|의장/.test(combined)) {
+      return 'authority';
+    }
+    
+    // 미디어
+    if (/기자|뉴스|신문|언론|방송|앵커|리포터|연예부/.test(combined)) {
+      return 'media';
+    }
+    
+    // 전문가
+    if (/분석가|교수|박사|전문가|연구원|애널리스트|economist|analyst|professor/.test(combined)) {
+      return 'expert';
+    }
+    
+    // 개인
+    return 'individual';
+  }
+
+  /**
+   * 🔱 검색 결과를 Trinity 형식으로 변환
+   */
+  private mapSearchResultsForTrinity(searchResults: any[]): TrinitySearchResult[] {
+    return searchResults.map(r => ({
+      title: r.title || '',
+      snippet: r.snippet || r.content || '',
+      url: r.url || '',
+      publishedTime: r.publishedTime || r.date || undefined
+    }));
+  }
+
+  /**
+   * 🔱 Trinity Engine을 사용한 시나리오 생성
+   */
+  public async generateScenarioWithTrinity(
+    question: string,
+    availableAgents: Agent[],
+    groupChatId: number
+  ): Promise<TrinityScenario | null> {
+    console.log(`\n${'═'.repeat(60)}`);
+    console.log(`🔱 [TRINITY] 시나리오 생성 시작`);
+    console.log(`❓ Question: ${question}`);
+    console.log(`👥 Agents: ${availableAgents.length}명`);
+    console.log(`${'═'.repeat(60)}\n`);
+
+    try {
+      // 1. Google Search 실행 (skipKeywordExtraction = true for direct query)
+      const searchResults = await executeGoogleSearch(question, 5, true);
+      
+      console.log(`[🔱 Trinity] 검색 결과 ${searchResults.length}개 획득`);
+
+      // 2. 검색 결과 변환
+      const trinitySearchResults = this.mapSearchResultsForTrinity(searchResults);
+
+      // 3. 캐릭터 정보 구성
+      const characters = availableAgents.map(agent => ({
+        name: agent.name,
+        icon: (agent as any).icon || '👤',
+        role: this.inferAgentRole(agent.name, agent.description || undefined)
+      }));
+
+      // 4. Trinity Pipeline 실행
+      const trinityRequest: TrinityRequest = {
+        query: question,
+        searchResults: trinitySearchResults,
+        characters,
+        targetTurns: Math.min(availableAgents.length * 2, 10) // 에이전트당 2턴, 최대 10턴
+      };
+
+      const scenario = await executeTrinityPipeline(trinityRequest);
+      
+      console.log(`[🔱 Trinity] 시나리오 생성 완료: ${scenario.turns.length}턴`);
+      return scenario;
+    } catch (error) {
+      console.error('[🔱 Trinity] 시나리오 생성 실패:', error);
+      return null;
+    }
+  }
+
+  /**
+   * 🔱 Trinity 시나리오를 레거시 형식으로 변환
+   */
+  public convertTrinityToLegacyFormat(
+    scenario: TrinityScenario,
+    availableAgents: Agent[]
+  ): Array<{
+    agentId: number;
+    agentName: string;
+    content: string;
+    reactionType: 'supportive' | 'questioning' | 'complementary';
+    order: number;
+    detailedReaction?: string;
+    reactionCategory?: string;
+    emotionalTone?: string;
+  }> {
+    return scenario.turns.map((turn, index) => {
+      // 에이전트 ID 매칭
+      const matchedAgent = availableAgents.find(a => 
+        a.name === turn.speakerName || 
+        a.name.includes(turn.speakerName) ||
+        turn.speakerName.includes(a.name)
+      );
+      
+      const agentId = matchedAgent?.id || index + 1;
+      
+      // 반응 타입 추론
+      let reactionType: 'supportive' | 'questioning' | 'complementary' = 'complementary';
+      const content = turn.content.toLowerCase();
+      if (content.includes('동의') || content.includes('맞습니다') || content.includes('지지')) {
+        reactionType = 'supportive';
+      } else if (content.includes('?') || content.includes('의문') || content.includes('반박')) {
+        reactionType = 'questioning';
+      }
+      
+      return {
+        agentId,
+        agentName: turn.speakerName,
+        content: turn.content,
+        reactionType,
+        order: index,
+        detailedReaction: turn.action,
+        reactionCategory: 'trinity',
+        emotionalTone: turn.emotion
+      };
+    });
   }
 
   // 🚫 Phase 1: 사용자 제안 - broadcastTurn 함수 (중복 브로드캐스트 차단)
@@ -317,7 +485,33 @@ export class AgentOrchestrator {
         console.warn(`[🔑 관계 타입] 조회 실패, 빈 맵으로 진행:`, error);
       }
 
-      // 5. 턴 기반 응답 생성 (관계 정보 포함)
+      // 🔱 TRINITY ENGINE: 활성화 시 새로운 아키텍처 사용
+      if (this.isTrinityEnabled()) {
+        console.log(`[🔱 TRINITY] Trinity Engine 활성화됨 - 새로운 아키텍처 사용`);
+        
+        const trinityScenario = await this.generateScenarioWithTrinity(
+          question,
+          availableAgents,
+          groupChatId
+        );
+        
+        if (trinityScenario && trinityScenario.turns.length > 0) {
+          const results = this.convertTrinityToLegacyFormat(trinityScenario, availableAgents);
+          
+          // 시나리오 완료
+          this.completeScenario(scenarioId, groupChatId);
+          
+          const elapsed = Date.now() - startTime;
+          console.log(`[🔱 TRINITY 완료] ${results.length}개 응답, ${elapsed}ms 소요`);
+          console.log(`[🔱 시간적 맥락] ${trinityScenario.summary.temporalContext}`);
+          
+          return results;
+        } else {
+          console.warn(`[🔱 TRINITY] 시나리오 생성 실패, 레거시 폴백`);
+        }
+      }
+
+      // 5. 턴 기반 응답 생성 (관계 정보 포함) - 레거시 경로
       const turnResponses = await generateTurnBasedScenario(
         question,
         availableAgents,
@@ -2383,6 +2577,41 @@ ${characterBriefs}
   }> {
     console.log(`[🚀⚡ 통합 호출] 순서 결정 + 대화 생성 동시 실행 시작`);
     const startTime = Date.now();
+
+    // ═══════════════════════════════════════════════════════════════════════════
+    // 🔱 TRINITY ENGINE: 활성화 시 새로운 3단계 아키텍처 사용
+    // ═══════════════════════════════════════════════════════════════════════════
+    if (this.isTrinityEnabled()) {
+      console.log(`[🔱 TRINITY] Trinity Engine 활성화됨 - 3단계 아키텍처 실행`);
+      
+      try {
+        const trinityScenario = await this.generateScenarioWithTrinity(
+          question,
+          availableAgents,
+          groupChatId
+        );
+        
+        if (trinityScenario && trinityScenario.turns.length > 0) {
+          const results = this.convertTrinityToLegacyFormat(trinityScenario, availableAgents);
+          
+          const elapsed = Date.now() - startTime;
+          console.log(`[🔱 TRINITY 완료] ${results.length}개 응답 생성, ${elapsed}ms 소요`);
+          console.log(`[🔱 시간적 맥락] ${trinityScenario.summary.temporalContext}`);
+          console.log(`[🔱 핵심 갈등] ${trinityScenario.summary.keyConflicts.join(', ')}`);
+          
+          return {
+            success: true,
+            results
+          };
+        } else {
+          console.warn(`[🔱 TRINITY] 시나리오 생성 실패, 레거시 경로로 폴백`);
+        }
+      } catch (error) {
+        console.error(`[🔱 TRINITY 오류]`, error);
+        console.log(`[🔱 TRINITY] 레거시 경로로 폴백`);
+      }
+    }
+    // ═══════════════════════════════════════════════════════════════════════════
     
     // 🔍 본인 관련 논란 감지 - forceWebSearch 플래그 확인 (에이전트별로 독립 처리)
     const controversySearchByAgent = new Map<number, string>();
