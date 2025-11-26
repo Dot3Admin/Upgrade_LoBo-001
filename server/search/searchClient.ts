@@ -2306,24 +2306,26 @@ export async function generateDebateScenario(
   const sourceLanguage = detectSourceLanguage(question);
   console.log(`[🌐 LANG SYNC] 소스 언어: ${sourceLanguage}`);
   
-  // 1단계: Google Search로 관련 정보 수집 (Recency-Biased Search)
+  // 1단계: Google Search로 관련 정보 수집 (Recency-Biased Search + Date Filter)
   const now = new Date();
   const currentYear = now.getFullYear();
-  const currentMonth = String(now.getMonth() + 1).padStart(2, '0');
-  const recencyKeywords = ['최신', 'latest', '판결', '현재', 'update'];
+  const currentMonth = now.getMonth() + 1;
   
-  const hasYearInQuery = /\b20\d{2}\b/.test(question);
-  const hasRecencyKeyword = recencyKeywords.some(kw => question.toLowerCase().includes(kw.toLowerCase()));
-  
-  let recencyBiasedQuery = question;
-  if (!hasYearInQuery) {
-    recencyBiasedQuery = `${question} ${currentYear}년 ${currentMonth}월 최신`;
-  } else if (!hasRecencyKeyword) {
-    recencyBiasedQuery = `${question} 최신 판결 현재상황`;
+  // 📅 6개월 전 날짜 계산 (after:YYYY-MM 형식)
+  let afterYear = currentYear;
+  let afterMonth = currentMonth - 6;
+  if (afterMonth <= 0) {
+    afterMonth += 12;
+    afterYear -= 1;
   }
+  const afterDateFilter = `after:${afterYear}-${String(afterMonth).padStart(2, '0')}`;
+  
+  // 🚀 검색어에 날짜 필터 강제 적용 (최신 뉴스만 검색)
+  const recencyBiasedQuery = `${question} ${afterDateFilter}`;
   
   console.log(`[🕐 RECENCY] 원본 쿼리: "${question}"`);
-  console.log(`[🕐 RECENCY] 최신성 강화 쿼리: "${recencyBiasedQuery}"`);
+  console.log(`[🕐 RECENCY] 날짜 필터 적용: "${afterDateFilter}" (6개월 이내)`);
+  console.log(`[🕐 RECENCY] 최종 쿼리: "${recencyBiasedQuery}"`);
   
   const searchResults = await executeGoogleSearch(recencyBiasedQuery, 10, false);
   
