@@ -2361,14 +2361,29 @@ export async function generateDebateScenario(
   });
 
   // 🎬 VERDICT v3.4: Showrunner PD + Step 8 Safety Rules
-  // Language Sync 헤더 생성
+  // Language Sync 절대 규칙 헤더 생성 (Universe보다 우선!)
   const languageHeader = sourceLanguage === 'korean' 
-    ? `🌐 **[LANGUAGE SYNC]** 사용자가 **한국어**로 질문했다. 반드시 **한국어**로 답변하라!
-    - 외국 Universe(US_Politics 등)라도 **한국어 문장**으로 답변
-    - 영어는 **단어/감탄사 수준(Code-mixing)**에서만 허용: "Fake News!", "Let that sink in!", "Censorship(검열)"
-    - ❌ Bad: "We need to ban TikTok!" (문장 전체가 영어)
-    - ✅ Good: "TikTok 금지요? 이건 명백한 **'Censorship(검열)'**입니다!"`
-    : `🌐 **[LANGUAGE SYNC]** User asked in **${sourceLanguage}**. Respond in the same language.`;
+    ? `🌐🔴 **[LANGUAGE SYNC - 절대 규칙]** 🔴🌐
+    
+    ⚠️ **이 규칙은 Universe 설정보다 우선한다! 무조건 지켜라!**
+    
+    📌 사용자가 **한국어**로 질문했다.
+    📌 **모든 캐릭터(트럼프, 바이든, 머스크 포함)**가 **한국어 문장**으로 답변해야 한다!
+    📌 Universe가 US_Politics라도, 캐릭터는 **한국어로 말한다**.
+    
+    ✅ **영어 허용 범위**: 오직 **단어/감탄사/숙어**만! (1~3개 단어)
+       - "Fake News!", "Let that sink in!", "Censorship(검열)", "No way!"
+    
+    ❌ **절대 금지**: 영어 문장 전체 사용
+       - ❌ "TikTok is a threat to our national security!" 
+       - ❌ "We need to ban TikTok!"
+       - ❌ "They are all the same, aren't they?"
+    
+    ✅ **올바른 예시** (트럼프가 한국어로 말하는 방식):
+       - "틱톡은 **National Security(국가 안보)**에 위협입니다! 우리는 중국을 막아야 해요!"
+       - "이건 명백한 **Censorship(검열)**이에요! **Fake News!**"
+       - "바이트댄스? **Sell it or ban it!** 그게 전부야!"`
+    : `🌐 **[LANGUAGE SYNC]** User asked in **${sourceLanguage}**. ALL characters must respond in the same language.`;
   
   // Timeline Alignment 헤더 생성
   const timelineHeader = `📅 **[TIMELINE ALIGNMENT]** 검색된 정보를 날짜순으로 정렬하고 Past/Present를 구분하라!

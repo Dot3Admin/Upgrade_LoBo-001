@@ -184,9 +184,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
     console.log(`[🎭 FETCH START] Fetching perspectives for message ${messageId}`);
     setLoadingPerspectives(true);
     
-    // 🕐 타임아웃 60초로 설정 (dialogue 생성 시간 고려)
+    // 🕐 타임아웃 120초로 설정 (심층 검색 + 분석 시간 고려)
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 60000);
+    const timeoutId = setTimeout(() => controller.abort(), 120000);
     
     try {
       // 🎬 시나리오 작가 모드: 메인 답변(originalAnswer) 찾기
