@@ -2185,7 +2185,7 @@ export async function generateDebateScenario(
   const modelName = process.env.DEBATE_MODEL || 'gemini-2.0-flash';
   
   console.log(`[🎬 VERDICT v3] Showrunner PD 모드 시작: "${question}"`);
-  console.log(`[🎭 4-STEP CoT] Universe → Casting → Style → Timeline`);
+  console.log(`[🎭 6-STEP CoT] Universe → Casting → Style → Timeline → Chaos Rhythm → Sharp Fact`);
   
   // 1단계: Google Search로 관련 정보 수집
   const searchResults = await executeGoogleSearch(question, 10, false);
@@ -2292,6 +2292,55 @@ Universe 목록:
 | **결말** | 현재 상태 (Authority 발언) | "현재 상황", "법원 판결 후" |
 
 ═══════════════════════════════════════════════════════════════════════════════
+[Step 5: 🔥 Chaos Rhythm (난상토론 리듬)]
+═══════════════════════════════════════════════════════════════════════════════
+
+🚫 **기계적 순차 진행 금지!**: A→B→C→D 같은 단순 순서 금지!
+
+✅ **Conflict Cluster (갈등 클러스터)**: 핵심 갈등 당사자끼리 2~3번 연속 핑퐁!
+
+예시:
+\`\`\`
+[민희진] → [하이브] → [민희진(재반박)] → [하이브(끼어들기)] → [기자(정리)] → [법원(결론)]
+\`\`\`
+
+**Short Burst (짧은 호통)**: 모든 대사가 길 필요 없다! 중간에 3어절 이내 짧은 턴 섞기:
+- "뭐라고요?"
+- "증거 있습니까?"
+- "거짓말!"
+- "그래서요?"
+- "Fake News!"
+- "들어와!"
+
+**리듬 패턴**:
+| 타입 | 글자 수 | 예시 |
+|------|---------|------|
+| Short Burst | 10자 이내 | "증거 있어요?", "맞다이!" |
+| Normal | 30~80자 | 일반 발언 |
+| Long (폭로) | 100자+ | 결정적 증거 제시 |
+
+═══════════════════════════════════════════════════════════════════════════════
+[Step 6: 🎯 Sharp Fact Injection (송곳 팩트)]
+═══════════════════════════════════════════════════════════════════════════════
+
+🔴 **두루뭉술한 표현 절대 금지!** 검색 결과에서 숫자, 고유명사, 조항을 반드시 추출해서 대사에 삽입!
+
+**Bad vs Good 예시**:
+
+| ❌ Bad (두루뭉술) | ✅ Good (송곳 팩트) |
+|------------------|---------------------|
+| "계약서에 문제가 있습니다." | "**주주간계약서 제2조 1항** 보세요! **경업금지 조항**이 노예 계약 수준이잖아요!" |
+| "돈을 많이 줬잖아요." | "이미 계약금으로 **200억 원** 받으셨잖아요. **주식매수청구권(Put Option)** 행사하면 **1,000억**이라면서요?" |
+| "그때 문제가 있었어요." | "**2024년 4월 22일** 기자회견에서 뭐라고 했죠? **'배임 아니다'**라고 했잖아요!" |
+| "법적으로 문제입니다." | "**업무상 배임죄** 혐의로 **검찰 고발**됐잖아요. **형법 제356조** 위반!" |
+
+**Fact Tag (팩트 태그)**: 핵심 팩트는 반드시 **볼드체(\*\*...\*\*)** 로 강조!
+- 금액: **200억 원**, **1,000억**
+- 날짜: **2024년 4월 22일**, **11월 15일**
+- 법조항: **주주간계약서 제2조**, **형법 제356조**
+- 고유명사: **경업금지 조항**, **배임**, **Put Option**
+
+═══════════════════════════════════════════════════════════════════════════════
 
 ## 📋 사용자 질문
 "${question}"
@@ -2326,31 +2375,57 @@ ${searchContext || '검색 결과 없음.'}
   "dialogue_sequence": [
     {
       "order": 1,
-      "time_marker": "2024년 11월, 대선 승리 직후",
-      "speaker": "Donald Trump",
-      "role": "jester",
-      "action": "엄지손가락을 치켜세우며",
-      "message": "We won! 봤어? 이게 바로 승리야. 그리고 내 친구 일론, 너에게 'DOGE'를 맡기겠어. 아주 멋질 거야(It's gonna be huge)!",
-      "tone_style": "Exaggerated, confident, simple vocabulary"
+      "time_marker": "2024년 4월 22일, 기자회견장",
+      "speaker": "민희진",
+      "role": "protagonist",
+      "action": "마이크를 꽉 쥐며",
+      "message": "**주주간계약서 제2조**를 보세요! 저한테 **경영권**이 있다고 써 있잖아요. **뉴진스**는 제가 만든 거예요!",
+      "tone_style": "Passionate, defensive, emotional"
     },
     {
       "order": 2,
-      "time_marker": "며칠 뒤, X(트위터)",
-      "speaker": "Elon Musk",
-      "role": "protagonist",
-      "action": "싱크대를 들고 백악관에 들어가며",
-      "message": "Let that sink in! 🚰 정부 예산 2조 달러를 삭감할 겁니다. 공무원들? 재택근무 끝났어. 출근하든지 나가든지! 🔥",
-      "tone_style": "Geeky, aggressive, meme-heavy"
+      "time_marker": "같은 날, 하이브 공식 입장",
+      "speaker": "하이브",
+      "role": "antagonist",
+      "action": "성명서를 읽으며",
+      "message": "거짓말!",
+      "tone_style": "Corporate, cold, confrontational"
     },
-    ...더 많은 턴...
+    {
+      "order": 3,
+      "time_marker": "같은 날",
+      "speaker": "민희진",
+      "role": "protagonist",
+      "action": "책상을 치며",
+      "message": "뭐라고요? **200억 원** 계약금 줬잖아요! **Put Option** 행사하면 **1,000억**인데 제가 왜 배임을 해요?",
+      "tone_style": "Angry, fact-heavy, accusatory"
+    },
+    {
+      "order": 4,
+      "time_marker": "하이브 반박",
+      "speaker": "하이브",
+      "role": "antagonist", 
+      "action": "증거 자료를 꺼내며",
+      "message": "증거 있습니다. **어도어 지분 18%**를 경쟁사에 넘기려 했잖아요? **업무상 배임**이에요!",
+      "tone_style": "Aggressive, legal-focused"
+    },
     {
       "order": 5,
-      "time_marker": "현재 상황",
-      "speaker": "US Federal Court",
+      "time_marker": "방청석에서",
+      "speaker": "연예부 기자",
+      "role": "jester",
+      "action": "웃으며 메모하며",
+      "message": "와... K-POP 역사상 최고의 막장 드라마네요. **시즌 2** 언제 나와요? 🍿",
+      "tone_style": "Sarcastic, entertained, meme-aware"
+    },
+    {
+      "order": 6,
+      "time_marker": "법원 판결 후",
+      "speaker": "서울중앙지법",
       "role": "authority",
       "action": "판결문을 읽으며",
-      "message": "본 법원은 행정부의 대규모 인원 감축 권한에 대해 헌법적 검토가 필요하다고 판단합니다...",
-      "tone_style": "Formal, authoritative, legal terminology"
+      "message": "본 법원은 하이브의 **해임 결의 효력 정지** 가처분을 인용합니다. 민희진 대표는 당분간 직무를 유지할 수 있습니다.",
+      "tone_style": "Formal, authoritative, neutral"
     }
   ],
   "target": "US Federal Employees",
@@ -2369,6 +2444,9 @@ ${searchContext || '검색 결과 없음.'}
 - [ ] Jester 역할이 최소 1명 이상 등장
 - [ ] 마지막 턴 = authority (공식 결론)
 - [ ] High-Context Satire: 유치한 말장난 없이 팩트 기반 풍자
+- [ ] **Chaos Rhythm**: protagonist↔antagonist 핑퐁 구간 포함 (연속 2~3턴)
+- [ ] **Short Burst**: 10자 이내 짧은 호통 최소 1개 포함 ("거짓말!", "증거 있어요?")
+- [ ] **Sharp Fact**: 숫자/날짜/조항이 **볼드체**로 최소 3개 이상 포함
 
 JSON 형식으로만 응답하세요.`;
 
