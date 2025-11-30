@@ -12,6 +12,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { MessageReference, FollowUpQuestion, TrendingTopic } from "@shared/schema";
 import { getRandomQuestions, extractCharacterName, type SampleQuestion } from "@/data/sampleQuestions";
+import { EmotionAvatar, extractCharacterNameFromMessage, mapEmotionalToneToEmotion, type AvatarEmotionType } from "@/components/EmotionAvatar";
 
 interface Agent {
   id: number;
@@ -66,6 +67,7 @@ interface CallNAskUnifiedProps {
   embedCode: string;
   guestToken: string | null;
   agents: Agent[];
+  groupChatId?: number;
   onAgentsUpdate?: () => void;
 }
 
@@ -83,7 +85,7 @@ const getColorWithOpacity = (color: string, opacity: number): string => {
   return `rgba(${rgb}, ${opacity})`;
 };
 
-export default function CallNAskUnified({ embedCode, guestToken, agents, onAgentsUpdate }: CallNAskUnifiedProps) {
+export default function CallNAskUnified({ embedCode, guestToken, agents, groupChatId, onAgentsUpdate }: CallNAskUnifiedProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [messageInput, setMessageInput] = useState("");
@@ -921,7 +923,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
           /* 대화 기록 */
           <div className="space-y-4 max-w-3xl mx-auto">
             {messages.map((message) => {
-              const isUser = !message.agentId;
+              const verdictCharacterName = !message.senderName ? extractCharacterNameFromMessage(message.content) : null;
+              const isVerdictMessage = !!verdictCharacterName;
+              const isUser = !message.agentId && !isVerdictMessage;
               const agent = message.agent;
               const hasPerspectives = message.id && perspectivesByMessage[message.id]?.length > 0;
               
@@ -932,7 +936,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, onAgent
                   data-testid={`message-${message.id}`}
                 >
                   <div className={`max-w-[80%] ${isUser ? 'order-2' : 'order-1'}`}>
-                    {!isUser && agent && (
+                    {/* VERDICT 캐릭터 헤더 with EmotionAvatar */}
+                    {isVerdictMessage && verdictCharacterName && (
+                      <div className="flex items-center gap-2 mb-2">
+                        <EmotionAvatar
+                          groupChatId={groupChatId}
+                          characterName={verdictCharacterName}
+                          emotion="neutral"
+                          size="md"
+                          className="flex-shrink-0"
+                        />
+                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                          {verdictCharacterName}
+                        </span>
+                        <span className="text-xs text-gray-500">
+                          {formatMessageTime(message.createdAt)}
+                        </span>
+                      </div>
+                    )}
+                    
+                    {/* 일반 에이전트 메시지 헤더 */}
+                    {!isUser && !isVerdictMessage && agent && (
                       <div className="flex items-center gap-2 mb-2">
                         <div
                           className="w-8 h-8 rounded-full flex items-center justify-center text-sm"

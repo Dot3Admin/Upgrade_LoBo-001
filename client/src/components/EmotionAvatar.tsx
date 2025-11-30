@@ -17,6 +17,7 @@ interface AvatarsApiResponse {
 
 interface EmotionAvatarProps {
   agentId?: number;
+  groupChatId?: number;
   characterId?: string;
   characterName?: string;
   emotion?: AvatarEmotionType | string | null;
@@ -55,6 +56,7 @@ function normalizeCharacterId(name: string): string {
 
 export function EmotionAvatar({ 
   agentId = 0,
+  groupChatId,
   characterId, 
   characterName,
   emotion = 'neutral',
@@ -65,6 +67,7 @@ export function EmotionAvatar({
 }: EmotionAvatarProps) {
   const [imageError, setImageError] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [generationAttempted, setGenerationAttempted] = useState(false);
   const queryClient = useQueryClient();
   
   const normalizedEmotion: AvatarEmotionType = 
@@ -73,10 +76,13 @@ export function EmotionAvatar({
       : 'neutral';
 
   const effectiveCharacterId = characterId || (characterName ? normalizeCharacterId(characterName) : undefined);
+  
+  const effectiveId = groupChatId || agentId;
+  const isEnabled = effectiveId > 0;
 
   const { data: response } = useQuery<AvatarsApiResponse>({
-    queryKey: ['/api/avatars', agentId],
-    enabled: agentId > 0,
+    queryKey: ['/api/avatars', effectiveId],
+    enabled: isEnabled,
     staleTime: 1000 * 60 * 5,
     retry: false
   });
@@ -95,6 +101,28 @@ export function EmotionAvatar({
     
     return characterAvatar.avatars[normalizedEmotion];
   }, [response, effectiveCharacterId, characterName, normalizedEmotion]);
+
+  useEffect(() => {
+    if (autoGenerate && !avatarUrl && !generationAttempted && characterName && effectiveId > 0 && !isGenerating) {
+      setIsGenerating(true);
+      setGenerationAttempted(true);
+      
+      apiRequest('POST', '/api/avatars/generate-single', {
+        agentId: effectiveId,
+        characterId: effectiveCharacterId,
+        characterName: characterName
+      })
+        .then(() => {
+          queryClient.invalidateQueries({ queryKey: ['/api/avatars', effectiveId] });
+        })
+        .catch((error) => {
+          console.error('[EmotionAvatar] Auto-generate failed:', error);
+        })
+        .finally(() => {
+          setIsGenerating(false);
+        });
+    }
+  }, [autoGenerate, avatarUrl, generationAttempted, characterName, effectiveId, effectiveCharacterId, isGenerating, queryClient]);
 
   useEffect(() => {
     setImageError(false);
@@ -178,16 +206,11 @@ export function EmotionBadge({
 }
 
 export function extractCharacterNameFromMessage(content: string): string | null {
-  const patterns = [
-    /^\*\*[🚀💼📰📊⚖️🎭👊⭐🎯📢🔥💡🌟🎪🎬🎤🎵🎸🎹🎺🎻🎼🎧📻📺📷📹📱💻🖥️⌨️🖱️🖨️💾💿📀🔌💡🔦🕯️🏮📦📫📬📭📮📪📥📤📨📧📧🌐🌍🌎🌏📍🗺️🧭🏔️⛰️🌋🗻🏕️🏖️🏜️🏝️🏞️🏟️🏛️🏗️🧱🏘️🏚️🏠🏡🏢🏣🏤🏥🏦🏨🏩🏪🏫🏬🏭🏯🏰💒🗼🗽⛪🕌🕍⛩️🕋⛲⛺🌁🌃🏙️🌄🌅🌆🌇🌉🎠🎡🎢💈🎪🚂🚃🚄🚅🚆🚇🚈🚉🚊🚝🚞🚋🚌🚍🚎🚐🚑🚒🚓🚔🚕🚖🚗🚘🚙🚚🚛🚜🏎️🏍️🛵🦽🦼🛺🚲🛴🛹🚏🛣️🛤️⛽🚨🚥🚦🛑🚧⚓⛵🛶🚤🛳️⛴️🛥️🚢✈️🛩️🛫🛬🪂💺🚁🚟🚠🚡🛰️🚀🛸🌠🌌⭐🌟💫✨☄️🌙🌖🌗🌘🌑🌒🌓🌔🌕🪐🌍🌎🌏🌑🌒🌓🌔🌕🌖🌗🌘🌙🌚🌛🌜☀️🌝🌞🪴🌻🌼🌷🌹🥀🌺🌸💐🌾🌲🌳🌴🌵🌱🌿☘️🍀🍁🍂🍃🍄🐚🪨🌊🌬️🌀🌈☁️⛅⛈️🌤️🌥️🌦️🌧️🌨️🌩️🌪️❄️☃️⛄💨💧💦☔☂️🌊🍇🍈🍉🍊🍋🍌🍍🥭🍎🍏🍐🍑🍒🍓🫐🥝🍅🫒🥥🥑🍆🥔🥕🌽🌶️🫑🥒🥬🥦🧄🧅🍄🥜🌰🍞🥐🥖🫓🥨🥯🥞🧇🧀🍖🍗🥩🥓🍔🍟🍕🌭🥪🌮🌯🫔🥙🧆🥚🍳🥘🍲🫕🥣🥗🍿🧈🧂🥫🍱🍘🍙🍚🍛🍜🍝🍠🍢🍣🍤🍥🥮🍡🥟🥠🥡🦀🦞🦐🦑🦪🍦🍧🍨🍩🍪🎂🍰🧁🥧🍫🍬🍭🍮🍯🍼🥛☕🫖🍵🍶🍾🍷🍸🍹🍺🍻🥂🥃🥤🧋🧃🧉🧊🥢🍽️🍴🥄🔪🏺]?\s*([\w가-힣\s]+)\*\*/,
-    /^\*\*\s*([\w가-힣\s]+)\*\*/
-  ];
+  const verdictPattern = /^\*\*[🚀💼📰📊⚖️🎭👊⭐🎯📢🔥💡🌟🎪🎬🎤🏛️🗳️🎵🎸🎹🎺🎻🎼🎧📻📺📷📹📱💻🖥️⌨️🖱️🖨️💾💿📀🔌🔦🕯️🏮📦📫📬📭📮📪📥📤📨📧🌐🌍🌎🌏📍🗺️🧭🏔️⛰️🌋🗻🏕️🏖️🏜️🏝️🏞️🏟️🏗️🧱🏘️🏚️🏠🏡🏢🏣🏤🏥🏦🏨🏩🏪🏫🏬🏭🏯🏰💒🗼🗽⛪🕌🕍⛩️🕋⛲⛺🌁🌃🏙️🌄🌅🌆🌇🌉🎠🎡🎢💈🚂🚃🚄🚅🚆🚇🚈🚉🚊🚝🚞🚋🚌🚍🚎🚐🚑🚒🚓🚔🚕🚖🚗🚘🚙🚚🚛🚜🏎️🏍️🛵🦽🦼🛺🚲🛴🛹🚏🛣️🛤️⛽🚨🚥🚦🛑🚧⚓⛵🛶🚤🛳️⛴️🛥️🚢✈️🛩️🛫🛬🪂💺🚁🚟🚠🚡🛰️🛸🌠🌌💫✨☄️🌙🌖🌗🌘🌑🌒🌓🌔🌕🪐🌚🌛🌜☀️🌝🌞🪴🌻🌼🌷🌹🥀🌺🌸💐🌾🌲🌳🌴🌵🌱🌿☘️🍀🍁🍂🍃🍄🐚🪨🌊🌬️🌀🌈☁️⛅⛈️🌤️🌥️🌦️🌧️🌨️🌩️🌪️❄️☃️⛄💨💧💦☔☂️🍇🍈🍉🍊🍋🍌🍍🥭🍎🍏🍐🍑🍒🍓🫐🥝🍅🫒🥥🥑🍆🥔🥕🌽🌶️🫑🥒🥬🥦🧄🧅🥜🌰🍞🥐🥖🫓🥨🥯🥞🧇🧀🍖🍗🥩🥓🍔🍟🍕🌭🥪🌮🌯🫔🥙🧆🥚🍳🥘🍲🫕🥣🥗🍿🧈🧂🥫🍱🍘🍙🍚🍛🍜🍝🍠🍢🍣🍤🍥🥮🍡🥟🥠🥡🦀🦞🦐🦑🦪🍦🍧🍨🍩🍪🎂🍰🧁🥧🍫🍬🍭🍮🍯🍼🥛☕🫖🍵🍶🍾🍷🍸🍹🍺🍻🥂🥃🥤🧋🧃🧉🧊🥢🍽️🍴🥄🔪🏺]\s*([\w가-힣\s]+)\*\*/;
   
-  for (const pattern of patterns) {
-    const match = content.match(pattern);
-    if (match) {
-      return match[1].trim();
-    }
+  const match = content.match(verdictPattern);
+  if (match) {
+    return match[1].trim();
   }
   
   return null;

@@ -19,6 +19,7 @@ export default function CallNAskEmbed() {
   const queryClient = useQueryClient();
   
   const [guestToken, setGuestToken] = useState<string | null>(null);
+  const [groupChatId, setGroupChatId] = useState<number | null>(null);
   const isRefreshing = useRef(false);
 
   // Token 리프레시 함수
@@ -57,11 +58,13 @@ export default function CallNAskEmbed() {
       }
       return response.json();
     },
-    onSuccess: async (data: { token: string; expiresAt: string }) => {
+    onSuccess: async (data: { token: string; expiresAt: string; groupChatId: number }) => {
       try {
         setGuestToken(data.token);
+        setGroupChatId(data.groupChatId);
         localStorage.setItem(`callnask_token_${embedCode}`, data.token);
-        console.log('[VERDICT] New session created, expires:', data.expiresAt);
+        localStorage.setItem(`callnask_groupChatId_${embedCode}`, String(data.groupChatId));
+        console.log('[VERDICT] New session created, groupChatId:', data.groupChatId, 'expires:', data.expiresAt);
         
         queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
         queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
@@ -105,8 +108,12 @@ export default function CallNAskEmbed() {
   // 초기 세션 복원
   useEffect(() => {
     const savedToken = localStorage.getItem(`callnask_token_${embedCode}`);
+    const savedGroupChatId = localStorage.getItem(`callnask_groupChatId_${embedCode}`);
     if (savedToken) {
       setGuestToken(savedToken);
+      if (savedGroupChatId) {
+        setGroupChatId(parseInt(savedGroupChatId, 10));
+      }
     } else {
       createSessionMutation.mutate();
     }
@@ -128,6 +135,7 @@ export default function CallNAskEmbed() {
       embedCode={embedCode!}
       guestToken={guestToken}
       agents={agents}
+      groupChatId={groupChatId || undefined}
       onAgentsUpdate={() => {
         queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
       }}
