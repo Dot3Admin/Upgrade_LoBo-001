@@ -21,7 +21,8 @@ export interface CharacterConfig {
 }
 
 export interface SpriteSheetGenerationRequest {
-  agentId: number;
+  agentId?: number;
+  groupChatId?: number;
   characters: CharacterConfig[];
   customPromptStyle?: string;
 }
@@ -40,7 +41,10 @@ export interface SpriteSheetGenerationResult {
 export async function generateSpriteSheet(
   request: SpriteSheetGenerationRequest
 ): Promise<SpriteSheetGenerationResult> {
-  const { agentId, characters, customPromptStyle } = request;
+  const { agentId, groupChatId, characters, customPromptStyle } = request;
+  
+  const effectiveId = groupChatId || agentId || 0;
+  const idPrefix = groupChatId ? `gc_${groupChatId}` : `agent_${agentId}`;
   
   if (characters.length === 0 || characters.length > 4) {
     return {
@@ -66,7 +70,7 @@ Style: ${customPromptStyle || defaultStyle}
 Important: Make sure each character is clearly distinguishable and the emotions are clearly visible in their facial expressions.`;
 
   try {
-    console.log(`[🎭 아바타 생성] Gemini Imagen으로 스프라이트 시트 생성 시작 - ${characterNames}`);
+    console.log(`[🎭 아바타 생성] Gemini Imagen으로 스프라이트 시트 생성 시작 - ${characterNames} (${idPrefix})`);
     
     const response = await ai.models.generateContent({
       model: "gemini-2.0-flash-exp-image-generation",
@@ -91,16 +95,16 @@ Important: Make sure each character is clearly distinguishable and the emotions 
 
     const imageBuffer = Buffer.from(imagePart.inlineData.data, "base64");
     
-    const uploadsDir = path.join(process.cwd(), "uploads", "avatars", String(agentId));
+    const uploadsDir = path.join(process.cwd(), "uploads", "avatars", idPrefix);
     if (!fs.existsSync(uploadsDir)) {
       fs.mkdirSync(uploadsDir, { recursive: true });
     }
     
     const spriteSheetPath = path.join(uploadsDir, "sprite_sheet.png");
     await fs.promises.writeFile(spriteSheetPath, imageBuffer);
-    const spriteSheetUrl = `/uploads/avatars/${agentId}/sprite_sheet.png`;
+    const spriteSheetUrl = `/uploads/avatars/${idPrefix}/sprite_sheet.png`;
     
-    const slicedAvatars = await sliceSpriteSheetFromBuffer(imageBuffer, agentId, characters);
+    const slicedAvatars = await sliceSpriteSheetFromBuffer(imageBuffer, idPrefix, characters);
     
     if (!slicedAvatars.success) {
       return {
@@ -110,10 +114,16 @@ Important: Make sure each character is clearly distinguishable and the emotions 
     }
 
     for (const avatar of slicedAvatars.avatars!) {
-      const existingAvatar = await storage.getCharacterAvatar(agentId, avatar.characterId);
+      let existingAvatar;
+      if (groupChatId) {
+        existingAvatar = await storage.getCharacterAvatarByGroupChat(groupChatId, avatar.characterId);
+      } else if (agentId) {
+        existingAvatar = await storage.getCharacterAvatar(agentId, avatar.characterId);
+      }
       
       const avatarData: InsertCharacterAvatar = {
-        agentId,
+        agentId: agentId || null,
+        groupChatId: groupChatId || null,
         characterId: avatar.characterId,
         characterName: avatar.characterName,
         spriteSheetUrl: spriteSheetUrl,
@@ -132,7 +142,7 @@ Important: Make sure each character is clearly distinguishable and the emotions 
       }
     }
 
-    console.log(`[🎭 아바타 생성] 완료 - ${characters.length}명 캐릭터의 아바타 저장됨`);
+    console.log(`[🎭 아바타 생성] 완료 - ${characters.length}명 캐릭터의 아바타 저장됨 (${idPrefix})`);
 
     return {
       success: true,
@@ -151,7 +161,7 @@ Important: Make sure each character is clearly distinguishable and the emotions 
 
 async function sliceSpriteSheetFromBuffer(
   imageBuffer: Buffer,
-  agentId: number,
+  idPrefix: string,
   characters: CharacterConfig[]
 ): Promise<{
   success: boolean;
@@ -164,7 +174,7 @@ async function sliceSpriteSheetFromBuffer(
   error?: string;
 }> {
   try {
-    const uploadsDir = path.join(process.cwd(), "uploads", "avatars", String(agentId));
+    const uploadsDir = path.join(process.cwd(), "uploads", "avatars", idPrefix);
     if (!fs.existsSync(uploadsDir)) {
       fs.mkdirSync(uploadsDir, { recursive: true });
     }
@@ -213,7 +223,7 @@ async function sliceSpriteSheetFromBuffer(
         
         await fs.promises.writeFile(filePath, slicedBuffer);
         
-        emotions[emotion] = `/uploads/avatars/${agentId}/${filename}`;
+        emotions[emotion] = `/uploads/avatars/${idPrefix}/${filename}`;
       }
 
       avatars.push({
@@ -239,7 +249,7 @@ async function sliceSpriteSheetFromBuffer(
 
 async function sliceSpriteSheet(
   imageUrl: string,
-  agentId: number,
+  idPrefix: string,
   characters: CharacterConfig[]
 ): Promise<{
   success: boolean;
@@ -258,7 +268,7 @@ async function sliceSpriteSheet(
     }
     
     const imageBuffer = Buffer.from(await response.arrayBuffer());
-    return sliceSpriteSheetFromBuffer(imageBuffer, agentId, characters);
+    return sliceSpriteSheetFromBuffer(imageBuffer, idPrefix, characters);
 
   } catch (error) {
     console.error("[🎭 슬라이싱] 오류:", error);
@@ -314,11 +324,91 @@ export async function getCharacterAvatarsByAgent(
   }));
 }
 
+export async function getCharacterAvatarsByGroupChat(
+  groupChatId: number
+): Promise<Array<{
+  characterId: string;
+  characterName: string;
+  avatars: Record<AvatarEmotionType, string | null>;
+}>> {
+  const avatars = await storage.getCharacterAvatarsByGroupChat(groupChatId);
+  
+  return avatars.map(avatar => ({
+    characterId: avatar.characterId,
+    characterName: avatar.characterName,
+    avatars: {
+      happy: avatar.happyImageUrl,
+      angry: avatar.angryImageUrl,
+      sad: avatar.sadImageUrl,
+      neutral: avatar.neutralImageUrl
+    }
+  }));
+}
+
+function normalizeCharacterId(name: string): string {
+  return name.toLowerCase()
+    .replace(/[^a-z0-9가-힣]/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '');
+}
+
+export async function generateAvatarsForGroupChat(
+  groupChatId: number,
+  characterNames: string[]
+): Promise<SpriteSheetGenerationResult> {
+  if (characterNames.length === 0) {
+    return { success: false, error: "No characters to generate avatars for" };
+  }
+
+  console.log(`[🎭 PARALLEL AVATAR] 그룹채팅 ${groupChatId}에 대해 ${characterNames.length}명 캐릭터 아바타 병렬 생성 시작`);
+  console.log(`[🎭 PARALLEL AVATAR] 캐릭터 목록: ${characterNames.join(", ")}`);
+
+  const characters: CharacterConfig[] = characterNames.map((name, index) => ({
+    characterId: normalizeCharacterId(name),
+    characterName: name,
+    rowIndex: index
+  }));
+
+  if (characters.length <= 4) {
+    return await generateSpriteSheet({
+      groupChatId,
+      characters
+    });
+  }
+
+  const results: SpriteSheetGenerationResult[] = [];
+  for (let i = 0; i < characters.length; i += 4) {
+    const batch = characters.slice(i, i + 4).map((c, idx) => ({
+      ...c,
+      rowIndex: idx
+    }));
+    
+    const result = await generateSpriteSheet({
+      groupChatId,
+      characters: batch
+    });
+    results.push(result);
+  }
+
+  const allSuccessful = results.every(r => r.success);
+  const allAvatars = results.flatMap(r => r.avatars || []);
+  
+  return {
+    success: allSuccessful,
+    avatars: allAvatars,
+    error: allSuccessful ? undefined : "Some avatar batches failed"
+  };
+}
+
 export async function generateSingleCharacterAvatar(
-  agentId: number,
+  idOrOptions: number | { agentId?: number; groupChatId?: number },
   characterId: string,
   characterName: string
 ): Promise<SpriteSheetGenerationResult> {
+  const agentId = typeof idOrOptions === 'number' ? idOrOptions : idOrOptions.agentId;
+  const groupChatId = typeof idOrOptions === 'object' ? idOrOptions.groupChatId : undefined;
+  const idPrefix = groupChatId ? `gc_${groupChatId}` : `agent_${agentId}`;
+  
   const prompt = `Create 4 emotion portraits for the character "${characterName}" in a horizontal row layout.
 
 Layout: 4 square images side by side (1024x256 total, each cell 256x256 pixels)
@@ -332,7 +422,7 @@ Style: Flat vector illustration, minimalist design, thick clean black outlines, 
 Important: The character must be instantly recognizable as "${characterName}" with their well-known features.`;
 
   try {
-    console.log(`[🎭 단일 캐릭터] Gemini로 ${characterName} 아바타 생성 시작`);
+    console.log(`[🎭 단일 캐릭터] Gemini로 ${characterName} 아바타 생성 시작 (${idPrefix})`);
     
     const response = await ai.models.generateContent({
       model: "gemini-2.0-flash-exp-image-generation",
@@ -354,7 +444,7 @@ Important: The character must be instantly recognizable as "${characterName}" wi
 
     const imageBuffer = Buffer.from(imagePart.inlineData.data, "base64");
     
-    const uploadsDir = path.join(process.cwd(), "uploads", "avatars", String(agentId));
+    const uploadsDir = path.join(process.cwd(), "uploads", "avatars", idPrefix);
     if (!fs.existsSync(uploadsDir)) {
       fs.mkdirSync(uploadsDir, { recursive: true });
     }
@@ -362,7 +452,7 @@ Important: The character must be instantly recognizable as "${characterName}" wi
     const spriteFilename = `${characterId}_sprite.png`;
     const spriteFilePath = path.join(uploadsDir, spriteFilename);
     await fs.promises.writeFile(spriteFilePath, imageBuffer);
-    const spriteSheetUrl = `/uploads/avatars/${agentId}/${spriteFilename}`;
+    const spriteSheetUrl = `/uploads/avatars/${idPrefix}/${spriteFilename}`;
 
     const metadata = await sharp(imageBuffer).metadata();
     const actualWidth = metadata.width || 1024;
@@ -398,13 +488,19 @@ Important: The character must be instantly recognizable as "${characterName}" wi
       
       await fs.promises.writeFile(filePath, slicedBuffer);
       
-      emotions[emotion] = `/uploads/avatars/${agentId}/${filename}`;
+      emotions[emotion] = `/uploads/avatars/${idPrefix}/${filename}`;
     }
 
-    const existingAvatar = await storage.getCharacterAvatar(agentId, characterId);
+    let existingAvatar;
+    if (groupChatId) {
+      existingAvatar = await storage.getCharacterAvatarByGroupChat(groupChatId, characterId);
+    } else if (agentId) {
+      existingAvatar = await storage.getCharacterAvatar(agentId, characterId);
+    }
     
     const avatarData: InsertCharacterAvatar = {
-      agentId,
+      agentId: agentId || null,
+      groupChatId: groupChatId || null,
       characterId,
       characterName,
       spriteSheetUrl: spriteSheetUrl,
@@ -422,7 +518,7 @@ Important: The character must be instantly recognizable as "${characterName}" wi
       await storage.createCharacterAvatar(avatarData);
     }
 
-    console.log(`[🎭 단일 캐릭터] ${characterName} 아바타 저장 완료`);
+    console.log(`[🎭 단일 캐릭터] ${characterName} 아바타 저장 완료 (${idPrefix})`);
 
     return {
       success: true,

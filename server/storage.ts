@@ -403,11 +403,14 @@ export interface IStorage {
   // ========================================
   
   getCharacterAvatars(agentId: number): Promise<CharacterAvatar[]>;
+  getCharacterAvatarsByGroupChat(groupChatId: number): Promise<CharacterAvatar[]>;
   getCharacterAvatar(agentId: number, characterId: string): Promise<CharacterAvatar | undefined>;
+  getCharacterAvatarByGroupChat(groupChatId: number, characterId: string): Promise<CharacterAvatar | undefined>;
   createCharacterAvatar(data: InsertCharacterAvatar): Promise<CharacterAvatar>;
   updateCharacterAvatar(id: number, updates: Partial<CharacterAvatar>): Promise<CharacterAvatar>;
   deleteCharacterAvatar(id: number): Promise<void>;
   deleteCharacterAvatarsByAgent(agentId: number): Promise<void>;
+  deleteCharacterAvatarsByGroupChat(groupChatId: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4225,6 +4228,33 @@ export class DatabaseStorage implements IStorage {
     await db
       .delete(characterAvatars)
       .where(eq(characterAvatars.agentId, agentId));
+  }
+  
+  async getCharacterAvatarsByGroupChat(groupChatId: number): Promise<CharacterAvatar[]> {
+    return await db
+      .select()
+      .from(characterAvatars)
+      .where(eq(characterAvatars.groupChatId, groupChatId))
+      .orderBy(characterAvatars.rowIndex);
+  }
+  
+  async getCharacterAvatarByGroupChat(groupChatId: number, characterId: string): Promise<CharacterAvatar | undefined> {
+    const [result] = await db
+      .select()
+      .from(characterAvatars)
+      .where(
+        and(
+          eq(characterAvatars.groupChatId, groupChatId),
+          eq(characterAvatars.characterId, characterId)
+        )
+      );
+    return result;
+  }
+  
+  async deleteCharacterAvatarsByGroupChat(groupChatId: number): Promise<void> {
+    await db
+      .delete(characterAvatars)
+      .where(eq(characterAvatars.groupChatId, groupChatId));
   }
 }
 

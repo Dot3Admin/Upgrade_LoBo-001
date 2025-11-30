@@ -641,7 +641,8 @@ export const debateTopics = pgTable("debate_topics", {
 // 🎭 캐릭터 아바타 테이블 - 멀티모달 감정 표현 아바타 시스템
 export const characterAvatars = pgTable("character_avatars", {
   id: serial("id").primaryKey(),
-  agentId: integer("agent_id").references(() => agents.id, { onDelete: 'cascade' }).notNull(),
+  agentId: integer("agent_id").references(() => agents.id, { onDelete: 'cascade' }),
+  groupChatId: integer("group_chat_id").references(() => groupChats.id, { onDelete: 'cascade' }), // CallNAsk 용 그룹채팅 ID
   characterId: varchar("character_id", { length: 50 }).notNull(), // 캐릭터 식별자 (예: yoon, lee, trump, kim)
   characterName: varchar("character_name", { length: 100 }).notNull(), // 캐릭터 표시 이름 (예: 윤석열, 이재명)
   spriteSheetUrl: varchar("sprite_sheet_url", { length: 500 }), // 원본 1024x1024 스프라이트 시트 URL
@@ -656,7 +657,9 @@ export const characterAvatars = pgTable("character_avatars", {
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [
   index("idx_character_avatars_agent").on(table.agentId),
+  index("idx_character_avatars_group_chat").on(table.groupChatId),
   uniqueIndex("idx_character_avatars_agent_char").on(table.agentId, table.characterId),
+  uniqueIndex("idx_character_avatars_group_char").on(table.groupChatId, table.characterId),
 ]);
 
 // 그룹 채팅 메시지 테이블

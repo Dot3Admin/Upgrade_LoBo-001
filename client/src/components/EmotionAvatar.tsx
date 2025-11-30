@@ -27,9 +27,9 @@ interface EmotionAvatarProps {
   autoGenerate?: boolean;
 }
 
-const EMOTION_EMOJI_MAP: Record<AvatarEmotionType, string> = {
+const EMOTION_INITIALS_MAP: Record<AvatarEmotionType, string> = {
   happy: '😊',
-  angry: '😠',
+  angry: '😠', 
   sad: '😢',
   neutral: '😐'
 };
@@ -78,12 +78,23 @@ export function EmotionAvatar({
   const effectiveCharacterId = characterId || (characterName ? normalizeCharacterId(characterName) : undefined);
   
   const effectiveId = groupChatId || agentId;
+  const isGroupChat = !!groupChatId;
   const isEnabled = effectiveId > 0;
 
-  const { data: response } = useQuery<AvatarsApiResponse>({
-    queryKey: ['/api/avatars', effectiveId],
+  const queryUrl = isGroupChat 
+    ? `/api/avatars/${effectiveId}?type=groupChat`
+    : `/api/avatars/${effectiveId}`;
+
+  const { data: response, isLoading } = useQuery<AvatarsApiResponse>({
+    queryKey: ['/api/avatars', effectiveId, isGroupChat ? 'groupChat' : 'agent'],
+    queryFn: async () => {
+      const res = await fetch(queryUrl);
+      if (!res.ok) throw new Error('Failed to fetch avatars');
+      return res.json();
+    },
     enabled: isEnabled,
     staleTime: 1000 * 60 * 5,
+    refetchInterval: isGenerating ? 3000 : false,
     retry: false
   });
 
@@ -107,13 +118,15 @@ export function EmotionAvatar({
       setIsGenerating(true);
       setGenerationAttempted(true);
       
-      apiRequest('POST', '/api/avatars/generate-single', {
-        agentId: effectiveId,
-        characterId: effectiveCharacterId,
-        characterName: characterName
-      })
+      const requestBody = isGroupChat 
+        ? { groupChatId: effectiveId, characterId: effectiveCharacterId, characterName }
+        : { agentId: effectiveId, characterId: effectiveCharacterId, characterName };
+      
+      apiRequest('POST', '/api/avatars/generate-single', requestBody)
         .then(() => {
-          queryClient.invalidateQueries({ queryKey: ['/api/avatars', effectiveId] });
+          queryClient.invalidateQueries({ 
+            queryKey: ['/api/avatars', effectiveId, isGroupChat ? 'groupChat' : 'agent'] 
+          });
         })
         .catch((error) => {
           console.error('[EmotionAvatar] Auto-generate failed:', error);
@@ -122,7 +135,7 @@ export function EmotionAvatar({
           setIsGenerating(false);
         });
     }
-  }, [autoGenerate, avatarUrl, generationAttempted, characterName, effectiveId, effectiveCharacterId, isGenerating, queryClient]);
+  }, [autoGenerate, avatarUrl, generationAttempted, characterName, effectiveId, effectiveCharacterId, isGenerating, isGroupChat, queryClient]);
 
   useEffect(() => {
     setImageError(false);
@@ -130,7 +143,15 @@ export function EmotionAvatar({
 
   const sizeClass = SIZE_MAP[size];
   const emotionColorClass = EMOTION_COLOR_MAP[normalizedEmotion];
-  const emoji = fallbackIcon || EMOTION_EMOJI_MAP[normalizedEmotion];
+  
+  const getCharacterInitial = useCallback((name?: string) => {
+    if (!name) return '?';
+    const cleanName = name.replace(/[^\w가-힣]/g, '').trim();
+    if (!cleanName) return '?';
+    const koreanMatch = cleanName.match(/[가-힣]/);
+    if (koreanMatch) return koreanMatch[0];
+    return cleanName.charAt(0).toUpperCase();
+  }, []);
 
   if (avatarUrl && !imageError) {
     return (
@@ -140,7 +161,7 @@ export function EmotionAvatar({
       >
         <img 
           src={avatarUrl} 
-          alt={`${normalizedEmotion} emotion`}
+          alt={`${characterName || 'Character'} - ${normalizedEmotion}`}
           className="w-full h-full object-cover"
           onError={() => setImageError(true)}
         />
@@ -148,25 +169,41 @@ export function EmotionAvatar({
     );
   }
 
-  if (isGenerating) {
+  if (isGenerating || isLoading) {
     return (
       <div 
-        className={`rounded-full border-2 flex items-center justify-center flex-shrink-0 animate-pulse ${emotionColorClass} ${sizeClass} ${className}`}
+        className={`rounded-full border-2 flex items-center justify-center flex-shrink-0 animate-pulse bg-gradient-to-br from-purple-200 to-blue-200 dark:from-purple-800 dark:to-blue-800 ${sizeClass} ${className}`}
         data-testid={`emotion-avatar-generating`}
         title="아바타 생성 중..."
       >
-        <span className="animate-spin">⏳</span>
+        <span className="text-purple-600 dark:text-purple-300 font-bold">
+          {getCharacterInitial(characterName)}
+        </span>
+      </div>
+    );
+  }
+
+  if (fallbackIcon) {
+    return (
+      <div 
+        className={`rounded-full border-2 flex items-center justify-center flex-shrink-0 ${emotionColorClass} ${sizeClass} ${className}`}
+        data-testid={`emotion-avatar-fallback-${normalizedEmotion}`}
+        title={characterName || '캐릭터'}
+      >
+        <span>{fallbackIcon}</span>
       </div>
     );
   }
 
   return (
     <div 
-      className={`rounded-full border-2 flex items-center justify-center flex-shrink-0 ${emotionColorClass} ${sizeClass} ${className}`}
-      data-testid={`emotion-avatar-fallback-${normalizedEmotion}`}
-      title={`감정: ${normalizedEmotion}`}
+      className={`rounded-full border-2 flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-800 dark:to-purple-800 border-indigo-300 dark:border-indigo-600 ${sizeClass} ${className}`}
+      data-testid={`emotion-avatar-initial-${normalizedEmotion}`}
+      title={characterName || '캐릭터'}
     >
-      <span>{emoji}</span>
+      <span className="text-indigo-600 dark:text-indigo-300 font-bold">
+        {getCharacterInitial(characterName)}
+      </span>
     </div>
   );
 }
@@ -190,7 +227,7 @@ export function EmotionBadge({
     neutral: '평온'
   };
 
-  const emoji = EMOTION_EMOJI_MAP[normalizedEmotion];
+  const emoji = EMOTION_INITIALS_MAP[normalizedEmotion];
   const label = EMOTION_LABELS[normalizedEmotion];
   const colorClass = EMOTION_COLOR_MAP[normalizedEmotion];
 
@@ -206,7 +243,7 @@ export function EmotionBadge({
 }
 
 export function extractCharacterNameFromMessage(content: string): string | null {
-  const verdictPattern = /^\*\*[🚀💼📰📊⚖️🎭👊⭐🎯📢🔥💡🌟🎪🎬🎤🏛️🗳️🎵🎸🎹🎺🎻🎼🎧📻📺📷📹📱💻🖥️⌨️🖱️🖨️💾💿📀🔌🔦🕯️🏮📦📫📬📭📮📪📥📤📨📧🌐🌍🌎🌏📍🗺️🧭🏔️⛰️🌋🗻🏕️🏖️🏜️🏝️🏞️🏟️🏗️🧱🏘️🏚️🏠🏡🏢🏣🏤🏥🏦🏨🏩🏪🏫🏬🏭🏯🏰💒🗼🗽⛪🕌🕍⛩️🕋⛲⛺🌁🌃🏙️🌄🌅🌆🌇🌉🎠🎡🎢💈🚂🚃🚄🚅🚆🚇🚈🚉🚊🚝🚞🚋🚌🚍🚎🚐🚑🚒🚓🚔🚕🚖🚗🚘🚙🚚🚛🚜🏎️🏍️🛵🦽🦼🛺🚲🛴🛹🚏🛣️🛤️⛽🚨🚥🚦🛑🚧⚓⛵🛶🚤🛳️⛴️🛥️🚢✈️🛩️🛫🛬🪂💺🚁🚟🚠🚡🛰️🛸🌠🌌💫✨☄️🌙🌖🌗🌘🌑🌒🌓🌔🌕🪐🌚🌛🌜☀️🌝🌞🪴🌻🌼🌷🌹🥀🌺🌸💐🌾🌲🌳🌴🌵🌱🌿☘️🍀🍁🍂🍃🍄🐚🪨🌊🌬️🌀🌈☁️⛅⛈️🌤️🌥️🌦️🌧️🌨️🌩️🌪️❄️☃️⛄💨💧💦☔☂️🍇🍈🍉🍊🍋🍌🍍🥭🍎🍏🍐🍑🍒🍓🫐🥝🍅🫒🥥🥑🍆🥔🥕🌽🌶️🫑🥒🥬🥦🧄🧅🥜🌰🍞🥐🥖🫓🥨🥯🥞🧇🧀🍖🍗🥩🥓🍔🍟🍕🌭🥪🌮🌯🫔🥙🧆🥚🍳🥘🍲🫕🥣🥗🍿🧈🧂🥫🍱🍘🍙🍚🍛🍜🍝🍠🍢🍣🍤🍥🥮🍡🥟🥠🥡🦀🦞🦐🦑🦪🍦🍧🍨🍩🍪🎂🍰🧁🥧🍫🍬🍭🍮🍯🍼🥛☕🫖🍵🍶🍾🍷🍸🍹🍺🍻🥂🥃🥤🧋🧃🧉🧊🥢🍽️🍴🥄🔪🏺]\s*([\w가-힣\s]+)\*\*/;
+  const verdictPattern = /^\*\*[🚀💼📰📊⚖️🎭👊⭐🎯📢🔥💡🌟🎪🎬🎤🏛️🗳️🎵🎸🎹🎺🎻🎼🎧📻📺📷📹📱💻🖥️⌨️🖱️🖨️💾💿📀🔌🔦🕯️🏮📦📫📬📭📮📪📥📤📨📧🌐🌍🌎🌏📍🗺️🧭🏔️⛰️🌋🗻🏕️🏖️🏜️🏝️🏞️🏟️🏗️🧱🏘️🏚️🏠🏡🏢🏣🏤🏥🏦🏨🏩🏪🏫🏬🏭🏯🏰💒🗼🗽⛪🕌🕍⛩️🕋⛲⛺🌁🌃🏙️🌄🌅🌆🌇🌉🎠🎡🎢💈🚂🚃🚄🚅🚆🚇🚈🚉🚊🚝🚞🚋🚌🚍🚎🚐🚑🚒🚓🚔🚕🚖🚗🚘🚙🚚🚛🚜🏎️🏍️🛵🦽🦼🛺🚲🛴🛹🚏🛣️🛤️⛽🚨🚥🚦🛑🚧⚓⛵🛶🚤🛳️⛴️🛥️🚢✈️🛩️🛫🛬🪂💺🚁🚟🚠🚡🛰️🛸🌠🌌💫✨☄️🌙🌖🌗🌘🌑🌒🌓🌔🌕🪐🌚🌛🌜☀️🌝🌞🪴🌻🌼🌷🌹🥀🌺🌸💐🌾🌲🌳🌴🌵🌱🌿☘️🍀🍁🍂🍃🍄🐚🪨🌊🌬️🌀🌈☁️⛅⛈️🌤️🌥️🌦️🌧️🌨️🌩️🌪️❄️☃️⛄💨💧💦☔☂️🍇🍈🍉🍊🍋🍌🍍🥭🍎🍏🍐🍑🍒🍓🫐🥝🍅🫒🥥🥑🍆🥔🥕🌽🌶️🫑🥒🥬🥦🧄🧅🥜🌰🍞🥐🥖🫓🥨🥯🥞🧇🧀🍖🍗🥩🥓🍔🍟🍕🌭🥪🌮🌯🫔🥙🧆🥚🍳🥘🍲🫕🥣🥗🍿🧈🧂🥫🍱🍘🍙🍚🍛🍜🍝🍠🍢🍣🍤🍥🥮🍡🥟🥠🥡🦀🦞🦐🦑🦪🍦🍧🍨🍩🍪🎂🍰🧁🥧🍫🍬🍭🍮🍯🍼🥛☕🫖🍵🍶🍾🍷🍸🍹🍺🍻🥂🥃🥤🧋🧃🧉🧊🥢🍽️🍴🥄🔪🏺🗞️📝✍️📋👔👨‍💼👩‍💼🧑‍💼👨‍⚖️👩‍⚖️🧑‍⚖️🎖️🏆🥇🥈🥉🔔📣📯🪖⚔️🛡️💣🔫🪃🏹⚒️🔨⛏️🪓🔧🪛🔩⚙️🗜️⚗️🔬🔭📡💉🩺💊🩹🩼🩻🧬🦠🧫🧪🌡️🧹🧺🧻🪣🧼🪥🧽🧴🛎️🔑🗝️🚪🪑🛋️🛏️🛒🎁🎀🪄🪅🎈🎏🎐🎀🧧🎃🎄🎋🎍🎎🎑🧨]\s*([\w가-힣\s]+)\*\*/;
   
   const match = content.match(verdictPattern);
   if (match) {

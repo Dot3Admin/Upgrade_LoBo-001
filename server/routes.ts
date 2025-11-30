@@ -35,7 +35,7 @@ import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumo
 import { db } from './db';
 import { eq, and, desc, sql } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
-import { generateSpriteSheet, generateSingleCharacterAvatar, getCharacterAvatarsByAgent, getCharacterAvatarUrl, type SpriteSheetGenerationRequest } from "./avatarGenerator";
+import { generateSpriteSheet, generateSingleCharacterAvatar, getCharacterAvatarsByAgent, getCharacterAvatarsByGroupChat, getCharacterAvatarUrl, generateAvatarsForGroupChat, type SpriteSheetGenerationRequest } from "./avatarGenerator";
 import { smartSplit, shouldSplit, type MessageSegment } from "./utils/textSplitter";
 import { processDocument, analyzeVisualContent } from "./documentProcessor";
 import { optimizeTokenUsage, compressDocumentChunks, filterSystemMessages } from "./tokenOptimizer";
@@ -4999,6 +4999,25 @@ export async function setupDocumentFix(app: Express) {
           const debateScenario = await generateDebateScenario(question.trim());
           
           console.log(`[✅ VERDICT v2] 완료 - Authority: ${debateScenario.analysis?.identified_authority}, 턴 수: ${debateScenario.turns.length}`);
+          
+          // 🎭 PARALLEL AVATAR: 캐릭터 목록 추출 및 병렬 아바타 생성 트리거
+          const characterNames = [...new Set(debateScenario.turns.map(t => t.name).filter((n): n is string => !!n))];
+          if (characterNames.length > 0) {
+            console.log(`[🎭 PARALLEL AVATAR] 시나리오에서 ${characterNames.length}명 캐릭터 추출: ${characterNames.join(", ")}`);
+            
+            // 비동기로 아바타 생성 시작 (응답 지연 방지)
+            generateAvatarsForGroupChat(groupChat.id, characterNames)
+              .then(result => {
+                if (result.success) {
+                  console.log(`[🎭 PARALLEL AVATAR] ✅ 아바타 생성 완료: ${result.avatars?.length || 0}개`);
+                } else {
+                  console.warn(`[🎭 PARALLEL AVATAR] ⚠️ 아바타 생성 실패: ${result.error}`);
+                }
+              })
+              .catch(err => {
+                console.error(`[🎭 PARALLEL AVATAR] ❌ 아바타 생성 오류:`, err);
+              });
+          }
           
           // SSE 브로드캐스트를 위한 import
           const { broadcastGroupChatMessage } = await import('./broadcast');
@@ -10078,16 +10097,24 @@ STYLE:
     }
   });
   
-  // 에이전트의 모든 캐릭터 아바타 조회
-  app.get('/api/avatars/:agentId', async (req: any, res) => {
+  // 에이전트의 모든 캐릭터 아바타 조회 (agentId 또는 groupChatId 지원)
+  app.get('/api/avatars/:id', async (req: any, res) => {
     try {
-      const agentId = parseInt(req.params.agentId);
+      const id = parseInt(req.params.id);
+      const type = req.query.type || 'agent'; // 'agent' or 'groupChat'
       
-      if (isNaN(agentId)) {
-        return res.status(400).json({ message: "유효한 에이전트 ID가 필요합니다." });
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "유효한 ID가 필요합니다." });
       }
       
-      const avatars = await getCharacterAvatarsByAgent(agentId);
+      let avatars;
+      if (type === 'groupChat') {
+        avatars = await getCharacterAvatarsByGroupChat(id);
+        console.log(`[🎭 아바타 API] groupChatId=${id} 조회: ${avatars.length}개 아바타`);
+      } else {
+        avatars = await getCharacterAvatarsByAgent(id);
+        console.log(`[🎭 아바타 API] agentId=${id} 조회: ${avatars.length}개 아바타`);
+      }
       
       res.json({
         success: true,
@@ -10102,19 +10129,58 @@ STYLE:
     }
   });
   
+  // 그룹채팅 캐릭터 병렬 아바타 생성 (VERDICT용)
+  app.post('/api/avatars/generate-batch', async (req: any, res) => {
+    try {
+      const { groupChatId, characterNames } = req.body;
+      
+      if (!groupChatId || !characterNames || !Array.isArray(characterNames)) {
+        return res.status(400).json({ 
+          message: "groupChatId와 characterNames 배열이 필요합니다." 
+        });
+      }
+
+      console.log(`[🎭 배치 아바타] groupChatId=${groupChatId}, 캐릭터: ${characterNames.join(", ")}`);
+      
+      const result = await generateAvatarsForGroupChat(groupChatId, characterNames);
+      
+      if (!result.success) {
+        return res.status(500).json({ 
+          message: result.error || "배치 아바타 생성 실패"
+        });
+      }
+      
+      res.json({
+        success: true,
+        avatars: result.avatars
+      });
+    } catch (error) {
+      console.error("[🎭 배치 아바타] 생성 오류:", error);
+      res.status(500).json({ 
+        message: "배치 아바타 생성 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+  
   // 단일 캐릭터 아바타 생성 (on-demand)
   app.post('/api/avatars/generate-single', async (req: any, res) => {
     try {
-      const { agentId, characterId, characterName } = req.body;
+      const { agentId, groupChatId, characterId, characterName } = req.body;
       
-      if (!agentId || !characterId || !characterName) {
+      if ((!agentId && !groupChatId) || !characterId || !characterName) {
         return res.status(400).json({ 
-          message: "agentId, characterId, characterName이 필요합니다." 
+          message: "(agentId 또는 groupChatId), characterId, characterName이 필요합니다." 
         });
       }
 
       // 이미 존재하는지 확인
-      const existingAvatars = await getCharacterAvatarsByAgent(parseInt(agentId));
+      let existingAvatars;
+      if (groupChatId) {
+        existingAvatars = await getCharacterAvatarsByGroupChat(parseInt(groupChatId));
+      } else {
+        existingAvatars = await getCharacterAvatarsByAgent(parseInt(agentId));
+      }
       const existing = existingAvatars.find(a => a.characterId === characterId);
       
       if (existing && existing.avatars.neutral) {
@@ -10128,7 +10194,7 @@ STYLE:
       console.log(`[🎭 단일 아바타] ${characterName} (${characterId}) 생성 요청`);
       
       const result = await generateSingleCharacterAvatar(
-        parseInt(agentId),
+        groupChatId ? { groupChatId: parseInt(groupChatId) } : parseInt(agentId),
         characterId,
         characterName
       );
