@@ -41,7 +41,8 @@ export interface TurnResponse {
   reactionType: DetailedReaction;
   reactionCategory: ReactionCategory;
   legacyReactionType: LegacyReactionType; // 기존 시스템 호환용
-  emotionalTone?: string; // 선택적 감정 톤
+  emotionalTone?: string; // 선택적 감정 톤 (한국어 12가지)
+  avatarEmotion?: 'happy' | 'angry' | 'sad' | 'neutral'; // 🎭 아바타 감정 (4가지)
 }
 
 /**
@@ -99,6 +100,44 @@ const EMOTIONAL_TONES = [
   '호기심', '열정', '차분함', '우려', '기쁨', '놀람', 
   '사려깊음', '확신', '의문', '공감', '흥분', '신중함'
 ];
+
+/**
+ * 🎭 아바타 감정 타입 (멀티모달 아바타용)
+ */
+export type AvatarEmotionType = 'happy' | 'angry' | 'sad' | 'neutral';
+
+/**
+ * 🎭 emotionalTone → avatarEmotion 매핑
+ * 12가지 한국어 감정 톤을 4가지 아바타 감정으로 변환
+ */
+const EMOTION_TO_AVATAR_MAP: Record<string, AvatarEmotionType> = {
+  // 긍정적/행복 감정 → happy
+  '기쁨': 'happy',
+  '흥분': 'happy',
+  '열정': 'happy',
+  '놀람': 'happy',
+  
+  // 부정적/분노 감정 → angry  
+  '우려': 'angry',
+  '확신': 'angry', // 강한 주장, 반박시 분노와 연결
+  
+  // 슬픈/걱정 감정 → sad
+  '공감': 'sad', // 슬픔에 공감
+  '의문': 'sad', // 혼란, 걱정
+  
+  // 중립적/차분 감정 → neutral
+  '호기심': 'neutral',
+  '차분함': 'neutral',
+  '사려깊음': 'neutral',
+  '신중함': 'neutral'
+};
+
+/**
+ * 🎭 emotionalTone을 아바타 감정으로 변환
+ */
+export function mapEmotionalToneToAvatarEmotion(emotionalTone: string): AvatarEmotionType {
+  return EMOTION_TO_AVATAR_MAP[emotionalTone] || 'neutral';
+}
 
 /**
  * 🎯 가중치 기반 랜덤 선택
@@ -309,8 +348,15 @@ ${canonEnabled ? '6. Canon Lock 모드: 비유와 이야기로 성경적 진리�
 **출력 형식:**
 JSON 객체 하나만 반환:
 {
-  "content": "실제 발언 내용"
+  "content": "실제 발언 내용",
+  "emotion": "happy | angry | sad | neutral 중 하나 (발언의 감정 상태)"
 }
+
+※ emotion은 반드시 다음 4가지 중 하나여야 합니다:
+- "happy": 기쁨, 흥분, 열정, 놀람
+- "angry": 분노, 짜증, 우려, 강한 확신
+- "sad": 슬픔, 공감, 걱정, 의문
+- "neutral": 차분함, 사려깊음, 호기심, 신중함
 `;
 
   // 사용자 프롬프트
@@ -386,6 +432,18 @@ export async function generateTurnResponse(
 
     // 레거시 시스템 호환을 위한 매핑
     const legacyType = mapToLegacyReaction(reaction, category);
+    
+    // 🎭 아바타 감정 결정: LLM이 반환한 emotion 우선, 없으면 emotionalTone에서 매핑
+    const validEmotions = ['happy', 'angry', 'sad', 'neutral'];
+    let avatarEmotion: 'happy' | 'angry' | 'sad' | 'neutral';
+    
+    if (parsed.emotion && validEmotions.includes(parsed.emotion)) {
+      avatarEmotion = parsed.emotion;
+    } else {
+      avatarEmotion = mapEmotionalToneToAvatarEmotion(emotionalTone);
+    }
+    
+    console.log(`[🎭 아바타 감정] ${context.currentAgentName}: emotionalTone=${emotionalTone}, avatarEmotion=${avatarEmotion}`);
 
     return {
       agentId: context.currentAgent.id,
@@ -394,7 +452,8 @@ export async function generateTurnResponse(
       reactionType: reaction,
       reactionCategory: category,
       legacyReactionType: legacyType,
-      emotionalTone
+      emotionalTone,
+      avatarEmotion
     };
   } catch (error) {
     console.error(`[턴 기반 생성 오류] ${context.currentAgentName}:`, error);
@@ -416,7 +475,8 @@ export async function generateTurnResponse(
       reactionType: fallbackReaction,
       reactionCategory: fallbackCategory,
       legacyReactionType: legacyType,
-      emotionalTone: '차분함'
+      emotionalTone: '차분함',
+      avatarEmotion: 'neutral' // 폴백 시 기본 감정
     };
   }
 }

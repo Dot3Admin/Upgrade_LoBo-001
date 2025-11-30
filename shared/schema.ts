@@ -83,6 +83,16 @@ export const DEBATER_STYLES = [
 
 export type DebaterStyle = typeof DEBATER_STYLES[number];
 
+// 🎭 멀티모달 감정 표현 아바타 - 감정 타입 (희/노/애/락)
+export const AVATAR_EMOTION_TYPES = [
+  "happy",    // 희 (기쁨)
+  "angry",    // 노 (분노)
+  "sad",      // 애 (슬픔)
+  "neutral"   // 락 (평온/중립)
+] as const;
+
+export type AvatarEmotionType = typeof AVATAR_EMOTION_TYPES[number];
+
 // 연령 단계 (LifeStage) 상수 정의
 export const LIFE_STAGES = [
   "EC",   // 아동 전기 (Early Childhood) 7-9세
@@ -628,6 +638,27 @@ export const debateTopics = pgTable("debate_topics", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// 🎭 캐릭터 아바타 테이블 - 멀티모달 감정 표현 아바타 시스템
+export const characterAvatars = pgTable("character_avatars", {
+  id: serial("id").primaryKey(),
+  agentId: integer("agent_id").references(() => agents.id, { onDelete: 'cascade' }).notNull(),
+  characterId: varchar("character_id", { length: 50 }).notNull(), // 캐릭터 식별자 (예: yoon, lee, trump, kim)
+  characterName: varchar("character_name", { length: 100 }).notNull(), // 캐릭터 표시 이름 (예: 윤석열, 이재명)
+  spriteSheetUrl: varchar("sprite_sheet_url", { length: 500 }), // 원본 1024x1024 스프라이트 시트 URL
+  happyImageUrl: varchar("happy_image_url", { length: 500 }), // 기쁨 256x256 이미지 URL
+  angryImageUrl: varchar("angry_image_url", { length: 500 }), // 분노 256x256 이미지 URL
+  sadImageUrl: varchar("sad_image_url", { length: 500 }), // 슬픔 256x256 이미지 URL
+  neutralImageUrl: varchar("neutral_image_url", { length: 500 }), // 평온 256x256 이미지 URL
+  rowIndex: integer("row_index").default(0), // 스프라이트 시트에서의 행 인덱스 (0-3)
+  promptUsed: text("prompt_used"), // 이미지 생성에 사용된 프롬프트
+  generatedAt: timestamp("generated_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_character_avatars_agent").on(table.agentId),
+  uniqueIndex("idx_character_avatars_agent_char").on(table.agentId, table.characterId),
+]);
+
 // 그룹 채팅 메시지 테이블
 export const groupChatMessages = pgTable("group_chat_messages", {
   id: serial("id").primaryKey(),
@@ -642,6 +673,7 @@ export const groupChatMessages = pgTable("group_chat_messages", {
   isContinuation: boolean("is_continuation").default(false), // 연속 메시지 여부 (긴 메시지 분할 시)
   splitType: varchar("split_type", { length: 20 }).default("paragraph"), // 분할 타입: 'paragraph' (단락), 'length' (길이), 'topic' (주제)
   sources: jsonb("sources"), // Google Search 출처 [{title: string, url: string}]
+  emotion: varchar("emotion", { length: 20 }).default("neutral"), // 🎭 감정 태그: happy, angry, sad, neutral
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -1215,6 +1247,14 @@ export const insertDebateTopicSchema = createInsertSchema(debateTopics).omit({
   updatedAt: true,
 });
 
+// 🎭 캐릭터 아바타 Insert Schema
+export const insertCharacterAvatarSchema = createInsertSchema(characterAvatars).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  generatedAt: true,
+});
+
 // 통합 채팅 시스템 Insert Schemas
 export const insertUnifiedChatSchema = createInsertSchema(unifiedChats).omit({
   id: true,
@@ -1401,6 +1441,10 @@ export type DebateTopic = typeof debateTopics.$inferSelect;
 export type InsertDebateTopic = z.infer<typeof insertDebateTopicSchema>;
 export type GroupChatMessage = typeof groupChatMessages.$inferSelect;
 export type InsertGroupChatMessage = z.infer<typeof insertGroupChatMessageSchema>;
+
+// 🎭 캐릭터 아바타 타입들
+export type CharacterAvatar = typeof characterAvatars.$inferSelect;
+export type InsertCharacterAvatar = z.infer<typeof insertCharacterAvatarSchema>;
 
 // 시나리오 요약 타입들
 export type ScenarioSummaryRecord = typeof scenarioSummaries.$inferSelect;

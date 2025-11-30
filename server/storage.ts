@@ -37,6 +37,7 @@ import {
   trendingTopics,
   messageReferences,
   followUpQuestions,
+  characterAvatars,
   type User,
   type UpsertUser,
   type Agent,
@@ -104,7 +105,10 @@ import {
   type InsertMessageReference,
   type FollowUpQuestion,
   type InsertFollowUpQuestion,
+  type CharacterAvatar,
+  type InsertCharacterAvatar,
   insertGroupChatSchema,
+  insertCharacterAvatarSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
   insertGroupChatUserAgentSettingsSchema,
@@ -393,6 +397,17 @@ export interface IStorage {
   getFollowUpQuestions(messageId: number): Promise<FollowUpQuestion[]>;
   createFollowUpQuestion(data: InsertFollowUpQuestion): Promise<FollowUpQuestion>;
   deleteFollowUpQuestions(messageId: number): Promise<void>;
+  
+  // ========================================
+  // 🎭 Character Avatar Operations (멀티모달 감정 표현 아바타)
+  // ========================================
+  
+  getCharacterAvatars(agentId: number): Promise<CharacterAvatar[]>;
+  getCharacterAvatar(agentId: number, characterId: string): Promise<CharacterAvatar | undefined>;
+  createCharacterAvatar(data: InsertCharacterAvatar): Promise<CharacterAvatar>;
+  updateCharacterAvatar(id: number, updates: Partial<CharacterAvatar>): Promise<CharacterAvatar>;
+  deleteCharacterAvatar(id: number): Promise<void>;
+  deleteCharacterAvatarsByAgent(agentId: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4156,6 +4171,60 @@ export class DatabaseStorage implements IStorage {
     await db
       .delete(followUpQuestions)
       .where(eq(followUpQuestions.messageId, messageId));
+  }
+  
+  // ========================================
+  // 🎭 Character Avatar Operations (멀티모달 감정 표현 아바타)
+  // ========================================
+  
+  async getCharacterAvatars(agentId: number): Promise<CharacterAvatar[]> {
+    return await db
+      .select()
+      .from(characterAvatars)
+      .where(eq(characterAvatars.agentId, agentId))
+      .orderBy(characterAvatars.rowIndex);
+  }
+  
+  async getCharacterAvatar(agentId: number, characterId: string): Promise<CharacterAvatar | undefined> {
+    const [result] = await db
+      .select()
+      .from(characterAvatars)
+      .where(
+        and(
+          eq(characterAvatars.agentId, agentId),
+          eq(characterAvatars.characterId, characterId)
+        )
+      );
+    return result;
+  }
+  
+  async createCharacterAvatar(data: InsertCharacterAvatar): Promise<CharacterAvatar> {
+    const [result] = await db
+      .insert(characterAvatars)
+      .values(data)
+      .returning();
+    return result;
+  }
+  
+  async updateCharacterAvatar(id: number, updates: Partial<CharacterAvatar>): Promise<CharacterAvatar> {
+    const [result] = await db
+      .update(characterAvatars)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(characterAvatars.id, id))
+      .returning();
+    return result;
+  }
+  
+  async deleteCharacterAvatar(id: number): Promise<void> {
+    await db
+      .delete(characterAvatars)
+      .where(eq(characterAvatars.id, id));
+  }
+  
+  async deleteCharacterAvatarsByAgent(agentId: number): Promise<void> {
+    await db
+      .delete(characterAvatars)
+      .where(eq(characterAvatars.agentId, agentId));
   }
 }
 

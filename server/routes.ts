@@ -35,6 +35,7 @@ import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumo
 import { db } from './db';
 import { eq, and, desc, sql } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
+import { generateSpriteSheet, getCharacterAvatarsByAgent, getCharacterAvatarUrl, type SpriteSheetGenerationRequest } from "./avatarGenerator";
 import { smartSplit, shouldSplit, type MessageSegment } from "./utils/textSplitter";
 import { processDocument, analyzeVisualContent } from "./documentProcessor";
 import { optimizeTokenUsage, compressDocumentChunks, filterSystemMessages } from "./tokenOptimizer";
@@ -10012,6 +10013,126 @@ STYLE:
       console.error("이미지 생성 오류:", error);
       res.status(500).json({ 
         message: "이미지 생성 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
+  // ========================================
+  // 🎭 캐릭터 아바타 API (멀티모달 감정 표현 아바타)
+  // ========================================
+  
+  // 스프라이트 시트 생성 API - 4x4 그리드 이미지 생성 및 슬라이싱
+  app.post('/api/avatars/generate', isAuthenticated, async (req: any, res) => {
+    try {
+      const { agentId, characters, customPromptStyle } = req.body;
+      
+      if (!agentId || typeof agentId !== 'number') {
+        return res.status(400).json({ message: "에이전트 ID가 필요합니다." });
+      }
+      
+      if (!characters || !Array.isArray(characters) || characters.length === 0) {
+        return res.status(400).json({ message: "캐릭터 목록이 필요합니다 (최대 4명)." });
+      }
+      
+      if (characters.length > 4) {
+        return res.status(400).json({ message: "캐릭터는 최대 4명까지만 지원됩니다." });
+      }
+      
+      // 캐릭터 설정 유효성 검사
+      for (const char of characters) {
+        if (!char.characterId || !char.characterName || char.rowIndex === undefined) {
+          return res.status(400).json({ 
+            message: "각 캐릭터에는 characterId, characterName, rowIndex가 필요합니다." 
+          });
+        }
+      }
+      
+      const request: SpriteSheetGenerationRequest = {
+        agentId,
+        characters,
+        customPromptStyle
+      };
+      
+      console.log(`[🎭 아바타 API] 스프라이트 시트 생성 요청 - agentId: ${agentId}, characters: ${characters.length}명`);
+      
+      const result = await generateSpriteSheet(request);
+      
+      if (!result.success) {
+        return res.status(500).json({ 
+          message: result.error || "스프라이트 시트 생성 실패"
+        });
+      }
+      
+      res.json({
+        success: true,
+        spriteSheetUrl: result.spriteSheetUrl,
+        avatars: result.avatars
+      });
+    } catch (error) {
+      console.error("[🎭 아바타 API] 스프라이트 시트 생성 오류:", error);
+      res.status(500).json({ 
+        message: "스프라이트 시트 생성 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+  
+  // 에이전트의 모든 캐릭터 아바타 조회
+  app.get('/api/avatars/:agentId', async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.agentId);
+      
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "유효한 에이전트 ID가 필요합니다." });
+      }
+      
+      const avatars = await getCharacterAvatarsByAgent(agentId);
+      
+      res.json({
+        success: true,
+        avatars
+      });
+    } catch (error) {
+      console.error("[🎭 아바타 API] 아바타 조회 오류:", error);
+      res.status(500).json({ 
+        message: "아바타 조회 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+  
+  // 특정 캐릭터의 특정 감정 아바타 URL 조회
+  app.get('/api/avatars/:agentId/:characterId/:emotion', async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.agentId);
+      const { characterId, emotion } = req.params;
+      
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "유효한 에이전트 ID가 필요합니다." });
+      }
+      
+      const validEmotions = ['happy', 'angry', 'sad', 'neutral'];
+      if (!validEmotions.includes(emotion)) {
+        return res.status(400).json({ 
+          message: `유효한 감정이 필요합니다: ${validEmotions.join(', ')}` 
+        });
+      }
+      
+      const avatarUrl = await getCharacterAvatarUrl(agentId, characterId, emotion as any);
+      
+      if (!avatarUrl) {
+        return res.status(404).json({ message: "해당 아바타를 찾을 수 없습니다." });
+      }
+      
+      res.json({
+        success: true,
+        avatarUrl
+      });
+    } catch (error) {
+      console.error("[🎭 아바타 API] 아바타 URL 조회 오류:", error);
+      res.status(500).json({ 
+        message: "아바타 URL 조회 중 오류가 발생했습니다.",
         error: process.env.NODE_ENV === 'development' ? String(error) : undefined
       });
     }

@@ -424,6 +424,7 @@ export class AgentOrchestrator {
     detailedReaction?: string; // 세부 반응 타입 (선택적)
     reactionCategory?: string; // 반응 카테고리 (선택적)
     emotionalTone?: string; // 감정 톤 (선택적)
+    avatarEmotion?: 'happy' | 'angry' | 'sad' | 'neutral'; // 🎭 아바타 감정
   }>> {
     console.log(`[🎭 턴 기반 시나리오] ${availableAgents.length}명의 에이전트로 순차 생성 시작`);
     const startTime = Date.now();
@@ -534,7 +535,8 @@ export class AgentOrchestrator {
         order: index,
         detailedReaction: turn.reactionType, // 세부 반응 타입 저장
         reactionCategory: turn.reactionCategory, // 카테고리 저장
-        emotionalTone: turn.emotionalTone // 감정 톤 저장
+        emotionalTone: turn.emotionalTone, // 감정 톤 저장
+        avatarEmotion: turn.avatarEmotion // 🎭 아바타 감정 저장
       }));
 
       // 7. 시나리오 완료
@@ -1954,7 +1956,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
                           userTurnId: userTurnId,
                           replyOrder: undefined,
                           splitType: segment.splitType, // 분할 타입 저장
-                          isContinuation: segment.splitType === 'length' // length 타입만 continuation
+                          isContinuation: segment.splitType === 'length', // length 타입만 continuation
+                          emotion: (turn as any).avatarEmotion || 'neutral' // 🎭 아바타 감정 저장
                         });
                       }
                     } else {
@@ -1966,7 +1969,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
                         agentId: agent.id,
                         userTurnId: userTurnId,
                         replyOrder: undefined,
-                        splitType: 'paragraph' // 분할하지 않은 경우 paragraph로 간주
+                        splitType: 'paragraph', // 분할하지 않은 경우 paragraph로 간주
+                        emotion: (turn as any).avatarEmotion || 'neutral' // 🎭 아바타 감정 저장
                       });
                     }
                     
