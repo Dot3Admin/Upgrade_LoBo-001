@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useState, useEffect, useMemo, useCallback } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 
 export type AvatarEmotionType = 'happy' | 'angry' | 'sad' | 'neutral';
 
@@ -17,10 +18,12 @@ interface AvatarsApiResponse {
 interface EmotionAvatarProps {
   agentId?: number;
   characterId?: string;
+  characterName?: string;
   emotion?: AvatarEmotionType | string | null;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
   fallbackIcon?: string;
+  autoGenerate?: boolean;
 }
 
 const EMOTION_EMOJI_MAP: Record<AvatarEmotionType, string> = {
@@ -43,24 +46,37 @@ const SIZE_MAP = {
   lg: 'w-12 h-12 text-base'
 };
 
+function normalizeCharacterId(name: string): string {
+  return name.toLowerCase()
+    .replace(/[^a-z0-9가-힣]/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_|_$/g, '');
+}
+
 export function EmotionAvatar({ 
-  agentId, 
+  agentId = 0,
   characterId, 
+  characterName,
   emotion = 'neutral',
   size = 'sm',
   className = '',
-  fallbackIcon
+  fallbackIcon,
+  autoGenerate = false
 }: EmotionAvatarProps) {
   const [imageError, setImageError] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const queryClient = useQueryClient();
   
   const normalizedEmotion: AvatarEmotionType = 
     (emotion && ['happy', 'angry', 'sad', 'neutral'].includes(emotion)) 
       ? emotion as AvatarEmotionType 
       : 'neutral';
 
+  const effectiveCharacterId = characterId || (characterName ? normalizeCharacterId(characterName) : undefined);
+
   const { data: response } = useQuery<AvatarsApiResponse>({
     queryKey: ['/api/avatars', agentId],
-    enabled: !!agentId,
+    enabled: agentId > 0,
     staleTime: 1000 * 60 * 5,
     retry: false
   });
@@ -68,14 +84,17 @@ export function EmotionAvatar({
   const avatarUrl = useMemo(() => {
     if (!response?.success || !response?.avatars) return null;
     
-    const characterAvatar = response.avatars.find(
-      a => characterId ? a.characterId === characterId : true
-    );
+    const characterAvatar = response.avatars.find(a => {
+      if (effectiveCharacterId && a.characterId === effectiveCharacterId) return true;
+      if (characterName && a.characterName === characterName) return true;
+      if (!effectiveCharacterId && !characterName) return true;
+      return false;
+    });
     
     if (!characterAvatar) return null;
     
     return characterAvatar.avatars[normalizedEmotion];
-  }, [response, characterId, normalizedEmotion]);
+  }, [response, effectiveCharacterId, characterName, normalizedEmotion]);
 
   useEffect(() => {
     setImageError(false);
@@ -97,6 +116,18 @@ export function EmotionAvatar({
           className="w-full h-full object-cover"
           onError={() => setImageError(true)}
         />
+      </div>
+    );
+  }
+
+  if (isGenerating) {
+    return (
+      <div 
+        className={`rounded-full border-2 flex items-center justify-center flex-shrink-0 animate-pulse ${emotionColorClass} ${sizeClass} ${className}`}
+        data-testid={`emotion-avatar-generating`}
+        title="아바타 생성 중..."
+      >
+        <span className="animate-spin">⏳</span>
       </div>
     );
   }
@@ -144,4 +175,46 @@ export function EmotionBadge({
       {showLabel && <span className="text-gray-700 dark:text-gray-300">{label}</span>}
     </span>
   );
+}
+
+export function extractCharacterNameFromMessage(content: string): string | null {
+  const patterns = [
+    /^\*\*[🚀💼📰📊⚖️🎭👊⭐🎯📢🔥💡🌟🎪🎬🎤🎵🎸🎹🎺🎻🎼🎧📻📺📷📹📱💻🖥️⌨️🖱️🖨️💾💿📀🔌💡🔦🕯️🏮📦📫📬📭📮📪📥📤📨📧📧🌐🌍🌎🌏📍🗺️🧭🏔️⛰️🌋🗻🏕️🏖️🏜️🏝️🏞️🏟️🏛️🏗️🧱🏘️🏚️🏠🏡🏢🏣🏤🏥🏦🏨🏩🏪🏫🏬🏭🏯🏰💒🗼🗽⛪🕌🕍⛩️🕋⛲⛺🌁🌃🏙️🌄🌅🌆🌇🌉🎠🎡🎢💈🎪🚂🚃🚄🚅🚆🚇🚈🚉🚊🚝🚞🚋🚌🚍🚎🚐🚑🚒🚓🚔🚕🚖🚗🚘🚙🚚🚛🚜🏎️🏍️🛵🦽🦼🛺🚲🛴🛹🚏🛣️🛤️⛽🚨🚥🚦🛑🚧⚓⛵🛶🚤🛳️⛴️🛥️🚢✈️🛩️🛫🛬🪂💺🚁🚟🚠🚡🛰️🚀🛸🌠🌌⭐🌟💫✨☄️🌙🌖🌗🌘🌑🌒🌓🌔🌕🪐🌍🌎🌏🌑🌒🌓🌔🌕🌖🌗🌘🌙🌚🌛🌜☀️🌝🌞🪴🌻🌼🌷🌹🥀🌺🌸💐🌾🌲🌳🌴🌵🌱🌿☘️🍀🍁🍂🍃🍄🐚🪨🌊🌬️🌀🌈☁️⛅⛈️🌤️🌥️🌦️🌧️🌨️🌩️🌪️❄️☃️⛄💨💧💦☔☂️🌊🍇🍈🍉🍊🍋🍌🍍🥭🍎🍏🍐🍑🍒🍓🫐🥝🍅🫒🥥🥑🍆🥔🥕🌽🌶️🫑🥒🥬🥦🧄🧅🍄🥜🌰🍞🥐🥖🫓🥨🥯🥞🧇🧀🍖🍗🥩🥓🍔🍟🍕🌭🥪🌮🌯🫔🥙🧆🥚🍳🥘🍲🫕🥣🥗🍿🧈🧂🥫🍱🍘🍙🍚🍛🍜🍝🍠🍢🍣🍤🍥🥮🍡🥟🥠🥡🦀🦞🦐🦑🦪🍦🍧🍨🍩🍪🎂🍰🧁🥧🍫🍬🍭🍮🍯🍼🥛☕🫖🍵🍶🍾🍷🍸🍹🍺🍻🥂🥃🥤🧋🧃🧉🧊🥢🍽️🍴🥄🔪🏺]?\s*([\w가-힣\s]+)\*\*/,
+    /^\*\*\s*([\w가-힣\s]+)\*\*/
+  ];
+  
+  for (const pattern of patterns) {
+    const match = content.match(pattern);
+    if (match) {
+      return match[1].trim();
+    }
+  }
+  
+  return null;
+}
+
+export function mapEmotionalToneToEmotion(tone: string | null | undefined): AvatarEmotionType {
+  if (!tone) return 'neutral';
+  
+  const toneMap: Record<string, AvatarEmotionType> = {
+    '호기심': 'happy',
+    '열정': 'happy',
+    '기쁨': 'happy',
+    '유머러스': 'happy',
+    '진지': 'neutral',
+    '차분함': 'neutral',
+    '중립': 'neutral',
+    '분노': 'angry',
+    '짜증': 'angry',
+    '비판': 'angry',
+    '슬픔': 'sad',
+    '걱정': 'sad',
+    '불안': 'sad',
+    'happy': 'happy',
+    'angry': 'angry',
+    'sad': 'sad',
+    'neutral': 'neutral'
+  };
+  
+  return toneMap[tone] || 'neutral';
 }

@@ -83,7 +83,7 @@ import { RELATIONSHIP_TYPES, RelationshipType, LANGUAGE_OPTIONS, type LanguageOp
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { apiRequest } from "@/lib/queryClient";
-import { EmotionAvatar, EmotionBadge, type AvatarEmotionType } from "@/components/EmotionAvatar";
+import { EmotionAvatar, EmotionBadge, extractCharacterNameFromMessage, type AvatarEmotionType } from "@/components/EmotionAvatar";
 import { Link } from "wouter";
 import { useIsTablet } from "@/hooks/use-tablet";
 import type { 
@@ -428,14 +428,18 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, current
       {/* 메시지 말풍선과 시간 */}
       <div className={`flex items-end ${isMyMessage(msg) ? 'gap-2.5' : 'gap-1.5'}`}>
         {/* 🎭 에이전트 메시지: 감정 아바타 표시 */}
-        {isAgentMessage(msg) && !isContinuation && (
-          <EmotionAvatar
-            agentId={msg.agentId ?? undefined}
-            emotion={(msg as any).emotion as AvatarEmotionType}
-            size="sm"
-            className="mb-0.5"
-          />
-        )}
+        {isAgentMessage(msg) && !isContinuation && (() => {
+          const characterName = extractCharacterNameFromMessage(msg.content);
+          return (
+            <EmotionAvatar
+              agentId={msg.agentId ?? 0}
+              characterName={characterName || undefined}
+              emotion={(msg as any).emotion as AvatarEmotionType}
+              size="sm"
+              className="mb-0.5"
+            />
+          );
+        })()}
         
         {/* 사용자 메시지: 시간을 왼쪽에 */}
         {isMyMessage(msg) && (

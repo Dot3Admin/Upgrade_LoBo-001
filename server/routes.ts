@@ -35,7 +35,7 @@ import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumo
 import { db } from './db';
 import { eq, and, desc, sql } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
-import { generateSpriteSheet, getCharacterAvatarsByAgent, getCharacterAvatarUrl, type SpriteSheetGenerationRequest } from "./avatarGenerator";
+import { generateSpriteSheet, generateSingleCharacterAvatar, getCharacterAvatarsByAgent, getCharacterAvatarUrl, type SpriteSheetGenerationRequest } from "./avatarGenerator";
 import { smartSplit, shouldSplit, type MessageSegment } from "./utils/textSplitter";
 import { processDocument, analyzeVisualContent } from "./documentProcessor";
 import { optimizeTokenUsage, compressDocumentChunks, filterSystemMessages } from "./tokenOptimizer";
@@ -10102,6 +10102,57 @@ STYLE:
     }
   });
   
+  // 단일 캐릭터 아바타 생성 (on-demand)
+  app.post('/api/avatars/generate-single', async (req: any, res) => {
+    try {
+      const { agentId, characterId, characterName } = req.body;
+      
+      if (!agentId || !characterId || !characterName) {
+        return res.status(400).json({ 
+          message: "agentId, characterId, characterName이 필요합니다." 
+        });
+      }
+
+      // 이미 존재하는지 확인
+      const existingAvatars = await getCharacterAvatarsByAgent(parseInt(agentId));
+      const existing = existingAvatars.find(a => a.characterId === characterId);
+      
+      if (existing && existing.avatars.neutral) {
+        return res.json({
+          success: true,
+          cached: true,
+          avatars: existing.avatars
+        });
+      }
+
+      console.log(`[🎭 단일 아바타] ${characterName} (${characterId}) 생성 요청`);
+      
+      const result = await generateSingleCharacterAvatar(
+        parseInt(agentId),
+        characterId,
+        characterName
+      );
+      
+      if (!result.success) {
+        return res.status(500).json({ 
+          message: result.error || "아바타 생성 실패"
+        });
+      }
+      
+      res.json({
+        success: true,
+        cached: false,
+        avatars: result.avatars?.[0]?.emotions
+      });
+    } catch (error) {
+      console.error("[🎭 단일 아바타] 생성 오류:", error);
+      res.status(500).json({ 
+        message: "아바타 생성 중 오류가 발생했습니다.",
+        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      });
+    }
+  });
+
   // 특정 캐릭터의 특정 감정 아바타 URL 조회
   app.get('/api/avatars/:agentId/:characterId/:emotion', async (req: any, res) => {
     try {

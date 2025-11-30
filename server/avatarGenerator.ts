@@ -1,12 +1,12 @@
-import OpenAI from "openai";
+import { GoogleGenAI, Modality } from "@google/genai";
 import sharp from "sharp";
 import fs from "fs";
 import path from "path";
 import { storage } from "./storage";
 import type { InsertCharacterAvatar, AvatarEmotionType } from "@shared/schema";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY || ""
 });
 
 const EMOTION_ORDER: AvatarEmotionType[] = ["happy", "angry", "sad", "neutral"];
@@ -66,28 +66,41 @@ Style: ${customPromptStyle || defaultStyle}
 Important: Make sure each character is clearly distinguishable and the emotions are clearly visible in their facial expressions.`;
 
   try {
-    console.log(`[🎭 아바타 생성] 스프라이트 시트 생성 시작 - ${characterNames}`);
+    console.log(`[🎭 아바타 생성] Gemini Imagen으로 스프라이트 시트 생성 시작 - ${characterNames}`);
     
-    const response = await openai.images.generate({
-      model: "dall-e-3",
-      prompt: prompt,
-      n: 1,
-      size: "1024x1024",
-      quality: "standard",
+    const response = await ai.models.generateContent({
+      model: "gemini-2.0-flash-exp-image-generation",
+      contents: prompt,
+      config: {
+        responseModalities: [Modality.TEXT, Modality.IMAGE],
+      },
     });
 
-    const imageUrl = response.data?.[0]?.url;
+    const candidate = response.candidates?.[0];
+    const imagePart = candidate?.content?.parts?.find((part: any) => part.inlineData);
     
-    if (!imageUrl) {
+    if (!imagePart?.inlineData?.data) {
+      console.error("[🎭 아바타 생성] 이미지 데이터 없음:", JSON.stringify(response, null, 2));
       return {
         success: false,
-        error: "Failed to generate image from DALL-E 3"
+        error: "No image data in Gemini response"
       };
     }
 
-    console.log(`[🎭 아바타 생성] DALL-E 3 이미지 생성 완료, 슬라이싱 시작...`);
+    console.log(`[🎭 아바타 생성] Gemini 이미지 생성 완료, 슬라이싱 시작...`);
 
-    const slicedAvatars = await sliceSpriteSheet(imageUrl, agentId, characters);
+    const imageBuffer = Buffer.from(imagePart.inlineData.data, "base64");
+    
+    const uploadsDir = path.join(process.cwd(), "uploads", "avatars", String(agentId));
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
+    
+    const spriteSheetPath = path.join(uploadsDir, "sprite_sheet.png");
+    await fs.promises.writeFile(spriteSheetPath, imageBuffer);
+    const spriteSheetUrl = `/uploads/avatars/${agentId}/sprite_sheet.png`;
+    
+    const slicedAvatars = await sliceSpriteSheetFromBuffer(imageBuffer, agentId, characters);
     
     if (!slicedAvatars.success) {
       return {
@@ -103,7 +116,7 @@ Important: Make sure each character is clearly distinguishable and the emotions 
         agentId,
         characterId: avatar.characterId,
         characterName: avatar.characterName,
-        spriteSheetUrl: imageUrl,
+        spriteSheetUrl: spriteSheetUrl,
         happyImageUrl: avatar.emotions.happy,
         angryImageUrl: avatar.emotions.angry,
         sadImageUrl: avatar.emotions.sad,
@@ -123,7 +136,7 @@ Important: Make sure each character is clearly distinguishable and the emotions 
 
     return {
       success: true,
-      spriteSheetUrl: imageUrl,
+      spriteSheetUrl: spriteSheetUrl,
       avatars: slicedAvatars.avatars
     };
 
@@ -132,6 +145,94 @@ Important: Make sure each character is clearly distinguishable and the emotions 
     return {
       success: false,
       error: `Avatar generation failed: ${(error as Error).message}`
+    };
+  }
+}
+
+async function sliceSpriteSheetFromBuffer(
+  imageBuffer: Buffer,
+  agentId: number,
+  characters: CharacterConfig[]
+): Promise<{
+  success: boolean;
+  avatars?: Array<{
+    characterId: string;
+    characterName: string;
+    rowIndex: number;
+    emotions: Record<AvatarEmotionType, string>;
+  }>;
+  error?: string;
+}> {
+  try {
+    const uploadsDir = path.join(process.cwd(), "uploads", "avatars", String(agentId));
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
+    
+    const metadata = await sharp(imageBuffer).metadata();
+    const actualWidth = metadata.width || SPRITE_SIZE;
+    const actualHeight = metadata.height || SPRITE_SIZE;
+    
+    const cellWidth = Math.floor(actualWidth / GRID_SIZE);
+    const cellHeight = Math.floor(actualHeight / GRID_SIZE);
+
+    const avatars: Array<{
+      characterId: string;
+      characterName: string;
+      rowIndex: number;
+      emotions: Record<AvatarEmotionType, string>;
+    }> = [];
+
+    for (const character of characters) {
+      const { characterId, characterName, rowIndex } = character;
+      const emotions: Record<AvatarEmotionType, string> = {
+        happy: "",
+        angry: "",
+        sad: "",
+        neutral: ""
+      };
+
+      for (let colIndex = 0; colIndex < EMOTION_ORDER.length; colIndex++) {
+        const emotion = EMOTION_ORDER[colIndex];
+        const left = colIndex * cellWidth;
+        const top = rowIndex * cellHeight;
+
+        const slicedBuffer = await sharp(imageBuffer)
+          .extract({
+            left,
+            top,
+            width: cellWidth,
+            height: cellHeight
+          })
+          .resize(AVATAR_SIZE, AVATAR_SIZE)
+          .png()
+          .toBuffer();
+
+        const filename = `${characterId}_${emotion}.png`;
+        const filePath = path.join(uploadsDir, filename);
+        
+        await fs.promises.writeFile(filePath, slicedBuffer);
+        
+        emotions[emotion] = `/uploads/avatars/${agentId}/${filename}`;
+      }
+
+      avatars.push({
+        characterId,
+        characterName,
+        rowIndex,
+        emotions
+      });
+
+      console.log(`[🎭 슬라이싱] ${characterName} (${characterId}) - 4개 감정 이미지 저장 완료`);
+    }
+
+    return { success: true, avatars };
+
+  } catch (error) {
+    console.error("[🎭 슬라이싱] 오류:", error);
+    return {
+      success: false,
+      error: `Image slicing failed: ${(error as Error).message}`
     };
   }
 }
@@ -157,62 +258,7 @@ async function sliceSpriteSheet(
     }
     
     const imageBuffer = Buffer.from(await response.arrayBuffer());
-    
-    const uploadsDir = path.join(process.cwd(), "uploads", "avatars", String(agentId));
-    if (!fs.existsSync(uploadsDir)) {
-      fs.mkdirSync(uploadsDir, { recursive: true });
-    }
-
-    const avatars: Array<{
-      characterId: string;
-      characterName: string;
-      rowIndex: number;
-      emotions: Record<AvatarEmotionType, string>;
-    }> = [];
-
-    for (const character of characters) {
-      const { characterId, characterName, rowIndex } = character;
-      const emotions: Record<AvatarEmotionType, string> = {
-        happy: "",
-        angry: "",
-        sad: "",
-        neutral: ""
-      };
-
-      for (let colIndex = 0; colIndex < EMOTION_ORDER.length; colIndex++) {
-        const emotion = EMOTION_ORDER[colIndex];
-        const left = colIndex * AVATAR_SIZE;
-        const top = rowIndex * AVATAR_SIZE;
-
-        const slicedBuffer = await sharp(imageBuffer)
-          .extract({
-            left,
-            top,
-            width: AVATAR_SIZE,
-            height: AVATAR_SIZE
-          })
-          .png()
-          .toBuffer();
-
-        const filename = `${characterId}_${emotion}.png`;
-        const filePath = path.join(uploadsDir, filename);
-        
-        await fs.promises.writeFile(filePath, slicedBuffer);
-        
-        emotions[emotion] = `/uploads/avatars/${agentId}/${filename}`;
-      }
-
-      avatars.push({
-        characterId,
-        characterName,
-        rowIndex,
-        emotions
-      });
-
-      console.log(`[🎭 슬라이싱] ${characterName} (${characterId}) - 4개 감정 이미지 저장 완료`);
-    }
-
-    return { success: true, avatars };
+    return sliceSpriteSheetFromBuffer(imageBuffer, agentId, characters);
 
   } catch (error) {
     console.error("[🎭 슬라이싱] 오류:", error);
@@ -266,4 +312,132 @@ export async function getCharacterAvatarsByAgent(
       neutral: avatar.neutralImageUrl
     }
   }));
+}
+
+export async function generateSingleCharacterAvatar(
+  agentId: number,
+  characterId: string,
+  characterName: string
+): Promise<SpriteSheetGenerationResult> {
+  const prompt = `Create 4 emotion portraits for the character "${characterName}" in a horizontal row layout.
+
+Layout: 4 square images side by side (1024x256 total, each cell 256x256 pixels)
+Emotions from left to right: Happy (smiling), Angry (furious), Sad (crying/dejected), Neutral (calm/expressionless)
+
+Character should have consistent features across all emotions - same hair, clothing, distinctive features.
+Only the facial expression changes between each portrait.
+
+Style: Flat vector illustration, minimalist design, thick clean black outlines, satirical caricature style, 2D game asset, vibrant colors, no shadows, no gradients, white background per cell.
+
+Important: The character must be instantly recognizable as "${characterName}" with their well-known features.`;
+
+  try {
+    console.log(`[🎭 단일 캐릭터] Gemini로 ${characterName} 아바타 생성 시작`);
+    
+    const response = await ai.models.generateContent({
+      model: "gemini-2.0-flash-exp-image-generation",
+      contents: prompt,
+      config: {
+        responseModalities: [Modality.TEXT, Modality.IMAGE],
+      },
+    });
+
+    const candidate = response.candidates?.[0];
+    const imagePart = candidate?.content?.parts?.find((part: any) => part.inlineData);
+    
+    if (!imagePart?.inlineData?.data) {
+      return {
+        success: false,
+        error: "No image data in Gemini response for single character"
+      };
+    }
+
+    const imageBuffer = Buffer.from(imagePart.inlineData.data, "base64");
+    
+    const uploadsDir = path.join(process.cwd(), "uploads", "avatars", String(agentId));
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
+
+    const spriteFilename = `${characterId}_sprite.png`;
+    const spriteFilePath = path.join(uploadsDir, spriteFilename);
+    await fs.promises.writeFile(spriteFilePath, imageBuffer);
+    const spriteSheetUrl = `/uploads/avatars/${agentId}/${spriteFilename}`;
+
+    const metadata = await sharp(imageBuffer).metadata();
+    const actualWidth = metadata.width || 1024;
+    const actualHeight = metadata.height || 256;
+    
+    const cellWidth = Math.floor(actualWidth / 4);
+    const cellHeight = actualHeight;
+
+    const emotions: Record<AvatarEmotionType, string> = {
+      happy: "",
+      angry: "",
+      sad: "",
+      neutral: ""
+    };
+
+    for (let colIndex = 0; colIndex < EMOTION_ORDER.length; colIndex++) {
+      const emotion = EMOTION_ORDER[colIndex];
+      const left = colIndex * cellWidth;
+
+      const slicedBuffer = await sharp(imageBuffer)
+        .extract({
+          left,
+          top: 0,
+          width: cellWidth,
+          height: cellHeight
+        })
+        .resize(AVATAR_SIZE, AVATAR_SIZE)
+        .png()
+        .toBuffer();
+
+      const filename = `${characterId}_${emotion}.png`;
+      const filePath = path.join(uploadsDir, filename);
+      
+      await fs.promises.writeFile(filePath, slicedBuffer);
+      
+      emotions[emotion] = `/uploads/avatars/${agentId}/${filename}`;
+    }
+
+    const existingAvatar = await storage.getCharacterAvatar(agentId, characterId);
+    
+    const avatarData: InsertCharacterAvatar = {
+      agentId,
+      characterId,
+      characterName,
+      spriteSheetUrl: spriteSheetUrl,
+      happyImageUrl: emotions.happy,
+      angryImageUrl: emotions.angry,
+      sadImageUrl: emotions.sad,
+      neutralImageUrl: emotions.neutral,
+      rowIndex: 0,
+      promptUsed: prompt,
+    };
+
+    if (existingAvatar) {
+      await storage.updateCharacterAvatar(existingAvatar.id, avatarData);
+    } else {
+      await storage.createCharacterAvatar(avatarData);
+    }
+
+    console.log(`[🎭 단일 캐릭터] ${characterName} 아바타 저장 완료`);
+
+    return {
+      success: true,
+      avatars: [{
+        characterId,
+        characterName,
+        emotions
+      }]
+    };
+
+  } catch (error) {
+    console.error("[🎭 단일 캐릭터] 오류:", error);
+    return {
+      success: false,
+      error: `Single character avatar generation failed: ${(error as Error).message}`
+    };
+  }
 }
