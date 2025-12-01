@@ -314,11 +314,18 @@ async function generateImageWithImagen3(prompt: string): Promise<Buffer | null> 
     const client = await auth.getClient();
     console.log("[🎨 Imagen 3] 클라이언트 타입:", client.constructor.name);
     
-    console.log("[🎨 Imagen 3] 요청 헤더 가져오는 중...");
-    const headers = await client.getRequestHeaders();
-    const authHeader = (headers as Record<string, string>).Authorization || (headers as Record<string, string>).authorization;
-    console.log("[🎨 Imagen 3] Authorization 헤더 존재:", !!authHeader);
-    console.log("[🎨 Imagen 3] Authorization 헤더 시작:", authHeader?.substring(0, 30) + "...");
+    // JWT 클라이언트에서 명시적으로 액세스 토큰 가져오기
+    console.log("[🎨 Imagen 3] 액세스 토큰 가져오는 중...");
+    const accessToken = await client.getAccessToken();
+    const token = typeof accessToken === 'string' ? accessToken : accessToken?.token;
+    
+    console.log("[🎨 Imagen 3] 액세스 토큰 존재:", !!token);
+    console.log("[🎨 Imagen 3] 액세스 토큰 시작:", token?.substring(0, 30) + "...");
+    
+    if (!token) {
+      console.error("[🎨 Imagen 3] 액세스 토큰을 가져올 수 없습니다");
+      return null;
+    }
     
     const endpoint = `https://${GCP_LOCATION}-aiplatform.googleapis.com/v1/projects/${GCP_PROJECT_ID}/locations/${GCP_LOCATION}/publishers/google/models/${IMAGEN_MODEL}:predict`;
     
@@ -328,7 +335,7 @@ async function generateImageWithImagen3(prompt: string): Promise<Buffer | null> 
     const response = await fetch(endpoint, {
       method: "POST",
       headers: {
-        ...headers,
+        "Authorization": `Bearer ${token}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
