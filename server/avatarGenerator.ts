@@ -172,7 +172,7 @@ English name:`,
   return koreanName;
 }
 
-// 인물의 상세한 외모 묘사 생성 (이름 없이 특징만) - 캐싱 지원
+// 인물의 레고 스타일 특징 묘사 생성 (이름 절대 사용 금지) - 캐싱 지원
 async function generatePhysicalDescription(personName: string): Promise<string> {
   // 정규화된 이름으로 캐시 키 생성
   const normalizedName = normalizeCharacterName(personName);
@@ -180,53 +180,56 @@ async function generatePhysicalDescription(personName: string): Promise<string> 
   
   // 캐시에 있으면 재사용
   if (physicalDescriptionCache.has(cacheKey)) {
-    console.log(`[🎨 외모 분석] ${personName} 캐시 사용`);
+    console.log(`[🧱 레고 분석] ${personName} 캐시 사용`);
     return physicalDescriptionCache.get(cacheKey)!;
   }
   
   try {
-    console.log(`[🎨 외모 분석] ${personName} 특징 분석 중...`);
+    console.log(`[🧱 레고 분석] ${personName} 특징 분석 중...`);
     
     const response = await geminiClient.models.generateContent({
       model: "gemini-2.0-flash",
-      contents: `You are an expert at describing people's physical appearance for character illustration.
+      contents: `You are an expert at creating LEGO minifigure character descriptions.
 
-Given this person's name, provide a DETAILED physical description that would allow an artist to draw a recognizable caricature/cartoon version WITHOUT using the person's name.
+Given this person's name, describe their distinctive features for a cute LEGO minifigure ID photo WITHOUT EVER using their name.
 
 Person: ${personName}
 
-Describe the following in detail (in English):
-1. Face shape (round, oval, square, heart-shaped, etc.)
-2. Hair (color, style, length, texture, any distinctive features like balding, parting)
-3. Eyes (shape, size, color, distinctive features)
-4. Nose (shape, size)
-5. Mouth and lips
-6. Skin tone
-7. Facial hair if any (beard, mustache style)
-8. Any distinctive features (glasses, wrinkles, dimples, moles, etc.)
-9. Approximate age appearance
-10. Overall vibe/personality that shows in their face
+Describe (in English):
+1. Hair style and color (for LEGO hair piece)
+2. Skin tone (for LEGO minifigure)
+3. Most iconic facial feature (glasses, beard, mustache, etc.)
+4. Signature outfit/clothing element (suit color, tie, uniform, etc.)
+5. Any signature accessory or object they're known for
+6. Signature pose or gesture they often make
+7. Overall personality vibe (serious, friendly, stern, etc.)
 
-FORMAT YOUR RESPONSE as a single descriptive paragraph that an illustrator could use. Do NOT include the person's name anywhere in the description. Be specific and detailed.
+RULES:
+- NEVER mention the person's name
+- Focus on what makes them INSTANTLY recognizable
+- Think about what a LEGO designer would emphasize
+- Be specific about colors and styles
 
-Example format: "A middle-aged man with a round face, thinning grey hair combed to the side, warm brown eyes behind rectangular silver-framed glasses, a broad friendly smile, clean-shaven with visible laugh lines..."
+FORMAT: Write a concise paragraph (2-3 sentences) describing the LEGO minifigure version of this person.
 
-Physical description:`,
+Example: "A LEGO minifigure with swept-back grey hair piece, warm tan skin, wearing a crisp navy blue suit with red tie. The figure holds a small briefcase and has a confident, slightly stern expression with bushy grey eyebrows."
+
+LEGO description:`,
     });
 
     const description = response.text?.trim();
-    if (description && description.length > 50) {
-      console.log(`[🎨 외모 분석] ${personName} 완료 (${description.length}자):\n${description}`);
+    if (description && description.length > 30) {
+      console.log(`[🧱 레고 분석] ${personName} 완료 (${description.length}자):\n${description}`);
       // 캐시에 저장
       physicalDescriptionCache.set(cacheKey, description);
       return description;
     }
   } catch (error) {
-    console.error(`[🎨 외모 분석] ${personName} 실패:`, error);
+    console.error(`[🧱 레고 분석] ${personName} 실패:`, error);
   }
 
   // 실패 시 기본 묘사 반환 (캐시하지 않음)
-  const fallbackDesc = "a professional-looking person with distinctive features";
+  const fallbackDesc = "a LEGO minifigure with professional attire and friendly expression";
   return fallbackDesc;
 }
 
@@ -396,57 +399,75 @@ async function generateImageWithImagen3(prompt: string): Promise<Buffer | null> 
   }
 }
 
-// 단일 감정 프롬프트 생성 (캐릭터 1명, 감정 1개) - 사용자 제안 형식
-// 외모 묘사 기반 프롬프트 생성 (이름 대신 상세 외모 사용)
+// 단일 감정 프롬프트 생성 (캐릭터 1명, 감정 1개) - 레고 미니피규어 스타일
+// 외모 묘사 기반 프롬프트 생성 (이름 대신 특징 사용)
 function buildSingleEmotionPromptWithDescription(physicalDescription: string, emotion: AvatarEmotionType, customStyle?: string): string {
   const emotionDesc = EMOTION_DESCRIPTIONS[emotion].en;
   
-  // 첨부 이미지 스타일: 따뜻한 캐리커처/카툰 스타일
-  // - 단순화된 but 인식 가능한 얼굴
-  // - 따뜻한 자연스러운 피부톤과 부드러운 쉐이딩
-  // - 깔끔한 라인
-  // - 흰 배경
-  return `Create a portrait icon for a chat application.
+  // 레고 블록 미니피규어 증명사진 스타일
+  return `Create a cute LEGO minifigure ID photo portrait.
 
-Subject: ${physicalDescription}
+Character: ${physicalDescription}
 
-Art Style: Clean cartoon caricature illustration with warm natural skin tones and soft shading. Simplified but recognizable facial features. Smooth clean lines without harsh outlines. Warm friendly aesthetic similar to editorial cartoon portraits.
+Art Style: Simple, adorable LEGO block minifigure style. 
+- Classic LEGO minifigure proportions (cylindrical head, C-shaped hands)
+- Bright, clean colors typical of LEGO sets
+- Smooth plastic-like shading
+- Cute and friendly appearance
 
-Composition: Head-only portrait, facing slightly forward, centered in frame.
+Composition: 
+- Head and upper torso only (like an ID badge photo)
+- Facing forward, centered
+- Close-up framing
 
 Expression: ${emotionDesc}
+- Adapt the expression to LEGO minifigure face style (simple painted features)
 
-Background: Pure white background, no gradients or patterns.
+Background: Pure white background, clean and simple.
 
-Constraints: No photorealistic rendering. Focus on capturing the distinctive facial features and expression clearly. The face should fill most of the frame.`;
+IMPORTANT:
+- This is a LEGO minifigure, not a real person
+- Keep the cute, toy-like aesthetic
+- The face should be the classic LEGO minifigure yellow/tan with simple painted features
+- No realistic textures, keep it plastic and toy-like`;
 }
 
-// 이름 기반 프롬프트 생성 (폴백용)
+// 이름 기반 프롬프트 생성 (폴백용) - 레고 스타일
 function buildSingleEmotionPrompt(characterName: string, emotion: AvatarEmotionType, customStyle?: string): string {
   const emotionDesc = EMOTION_DESCRIPTIONS[emotion].en;
   
-  return `Create a portrait icon for a chat application.
+  return `Create a cute LEGO minifigure ID photo portrait.
 
-Subject: ${characterName}
+Character: A LEGO minifigure representing a professional person.
 
-Art Style: Clean cartoon caricature illustration with warm natural skin tones and soft shading. Simplified but recognizable facial features. Smooth clean lines without harsh outlines. Warm friendly aesthetic similar to editorial cartoon portraits.
+Art Style: Simple, adorable LEGO block minifigure style. 
+- Classic LEGO minifigure proportions (cylindrical head, C-shaped hands)
+- Bright, clean colors typical of LEGO sets
+- Smooth plastic-like shading
+- Cute and friendly appearance
 
-Composition: Head-only portrait, facing slightly forward, centered in frame.
+Composition: 
+- Head and upper torso only (like an ID badge photo)
+- Facing forward, centered
+- Close-up framing
 
 Expression: ${emotionDesc}
 
-Background: Pure white background, no gradients or patterns.
+Background: Pure white background, clean and simple.
 
-Constraints: No photorealistic rendering. Focus on capturing the distinctive facial features and expression clearly. The face should fill most of the frame.`;
+IMPORTANT:
+- This is a LEGO minifigure, not a real person
+- Keep the cute, toy-like aesthetic`;
 }
 
 // 핵심 감정 4개 (비용 최적화용 - 다른 감정은 neutral 재사용)
 const CORE_EMOTIONS: AvatarEmotionType[] = ["neutral", "happy", "angry", "thinking"];
 
-// 우선순위 감정 8개 (중요도 순)
+// 우선순위 감정 12개 (중요도 순) - 레고 스타일용
 const PRIORITY_EMOTIONS: AvatarEmotionType[] = [
   "neutral", "happy", "angry", "thinking", 
-  "sad", "surprised", "confident", "worried"
+  "sad", "surprised", "confident", "worried",
+  "listening", "questioning", "determined", "embarrassed"
 ];
 
 // 4x4 그리드 16감정 프롬프트 생성 (캐릭터 1명) - 외모 묘사 기반 (이름 없음)
