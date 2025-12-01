@@ -4255,39 +4255,52 @@ export class DatabaseStorage implements IStorage {
   async findAvatarByNormalizedName(normalizedName: string): Promise<CharacterAvatar | undefined> {
     if (!normalizedName) return undefined;
     
-    // 1단계: 정확히 일치하는 이름 검색
-    let results = await db
-      .select()
-      .from(characterAvatars)
-      .where(eq(characterAvatars.characterName, normalizedName))
-      .orderBy(desc(characterAvatars.createdAt))
-      .limit(1);
+    console.log(`[🔍 아바타 검색] 정규화된 이름: "${normalizedName}"`);
     
-    if (results.length > 0) return results[0];
-    
-    // 2단계: 정규화된 이름이 캐릭터 이름에 포함되어 있는지 검색 (예: "윤석열 대통령" contains "윤석열")
-    results = await db
-      .select()
-      .from(characterAvatars)
-      .where(ilike(characterAvatars.characterName, `%${normalizedName}%`))
-      .orderBy(desc(characterAvatars.createdAt))
-      .limit(1);
-    
-    if (results.length > 0) return results[0];
-    
-    // 3단계: 캐릭터 이름이 정규화된 이름에 포함되어 있는지 검색
-    // (드물지만 DB에 "윤석열"만 있고 검색이 "윤석열 대통령"으로 들어온 경우)
+    // 모든 아바타 가져오기 (수동 업로드 우선)
     const allAvatars = await db
       .select()
       .from(characterAvatars)
-      .orderBy(desc(characterAvatars.createdAt));
+      .where(isNotNull(characterAvatars.neutralImageUrl))
+      .orderBy(characterAvatars.promptUsed); // NULL (수동 업로드)이 먼저 오도록
     
+    // 1단계: 수동 업로드된 아바타 중에서 이름 매칭 (가장 우선)
     for (const avatar of allAvatars) {
-      if (avatar.characterName && normalizedName.includes(avatar.characterName)) {
+      if (!avatar.promptUsed || avatar.promptUsed === '') {
+        // 수동 업로드된 아바타
+        const avatarName = avatar.characterName || '';
+        // 괄호 제거 후 핵심 이름 추출
+        const avatarCoreName = avatarName.replace(/\s*[\(\[][^\)\]]*[\)\]]\s*/g, '').trim().split(/\s+/)[0];
+        
+        if (avatarCoreName && (
+          normalizedName.includes(avatarCoreName) || 
+          avatarCoreName.includes(normalizedName) ||
+          avatarName.includes(normalizedName)
+        )) {
+          console.log(`[🔍 아바타 검색] ✅ 수동 업로드 아바타 발견: "${avatar.characterName}" (ID: ${avatar.id})`);
+          return avatar;
+        }
+      }
+    }
+    
+    // 2단계: 모든 아바타 중에서 정확한 이름 매칭
+    for (const avatar of allAvatars) {
+      if (avatar.characterName === normalizedName) {
+        console.log(`[🔍 아바타 검색] ✅ 정확히 일치: "${avatar.characterName}" (ID: ${avatar.id})`);
         return avatar;
       }
     }
     
+    // 3단계: 부분 매칭 (정규화된 이름이 캐릭터 이름에 포함)
+    for (const avatar of allAvatars) {
+      const avatarName = avatar.characterName || '';
+      if (avatarName.includes(normalizedName) || normalizedName.includes(avatarName.split(/[\s\(\[]/)[0])) {
+        console.log(`[🔍 아바타 검색] ✅ 부분 매칭: "${avatar.characterName}" (ID: ${avatar.id})`);
+        return avatar;
+      }
+    }
+    
+    console.log(`[🔍 아바타 검색] ❌ 매칭되는 아바타 없음`);
     return undefined;
   }
   
