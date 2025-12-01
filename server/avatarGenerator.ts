@@ -1,10 +1,14 @@
 import { GoogleAuth } from "google-auth-library";
 import OpenAI from "openai";
+import { GoogleGenAI } from "@google/genai";
 import sharp from "sharp";
 import fs from "fs";
 import path from "path";
 import { storage } from "./storage";
 import type { InsertCharacterAvatar, AvatarEmotionType } from "@shared/schema";
+
+// Gemini 클라이언트 (이름 번역용)
+const geminiClient = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
 
 // Vertex AI Imagen 3 클라이언트 설정
 const GCP_PROJECT_ID = process.env.GCP_PROJECT_ID || "";
@@ -72,6 +76,36 @@ const AVATAR_SIZE = 128; // 최종 아바타 크기
 
 // 플랫 벡터 아이콘 스타일 (모바일 앱 아바타용)
 const FLAT_VECTOR_STYLE = `A flat vector icon portrait, minimalist design, thick clean black outlines, no shadows, no gradients, isolated on white background. The art style is simple, clean, and icon-like, suitable for a mobile app avatar.`;
+
+// 한글 이름을 영어로 번역 (유명인/공인 인식용)
+async function translateNameToEnglish(koreanName: string): Promise<string> {
+  // 이미 영어인 경우 그대로 반환
+  if (/^[a-zA-Z\s\-\.]+$/.test(koreanName.trim())) {
+    return koreanName;
+  }
+
+  try {
+    const response = await geminiClient.models.generateContent({
+      model: "gemini-2.0-flash-lite",
+      contents: `Translate this Korean name to English. If it's a famous person, politician, celebrity, or public figure, provide their commonly known English name. Only respond with the English name, nothing else.
+
+Korean name: ${koreanName}
+
+English name:`,
+    });
+
+    const englishName = response.text?.trim();
+    if (englishName && englishName.length > 0) {
+      console.log(`[🎨 이름 번역] ${koreanName} → ${englishName}`);
+      return englishName;
+    }
+  } catch (error) {
+    console.error(`[🎨 이름 번역] 실패:`, error);
+  }
+
+  // 번역 실패 시 원본 반환
+  return koreanName;
+}
 
 // 16가지 감정별 표정 설명 (상세하고 과장된)
 const EMOTION_DESCRIPTIONS: Record<AvatarEmotionType, { en: string; ko: string }> = {
@@ -357,16 +391,20 @@ async function generateAllEmotionsForCharacter(
 ): Promise<Record<AvatarEmotionType, string>> {
   let imageBuffer: Buffer | null = null;
   
+  // 한글 이름을 영어로 번역 (AI가 인식할 수 있도록)
+  const englishName = await translateNameToEnglish(characterName);
+  console.log(`[🎨] ${characterName} → ${englishName} 아바타 생성 시작`);
+  
   // Imagen 3 시도 → 실패시 DALL-E 폴백
   if (provider === "imagen") {
-    imageBuffer = await generate4x4GridWithImagen3(characterName, customStyle);
+    imageBuffer = await generate4x4GridWithImagen3(englishName, customStyle);
     
     if (!imageBuffer) {
-      console.log(`[🎨] ${characterName} Imagen 3 실패 - DALL-E로 폴백`);
-      imageBuffer = await generate4x4GridWithDalle(characterName, customStyle);
+      console.log(`[🎨] ${englishName} Imagen 3 실패 - DALL-E로 폴백`);
+      imageBuffer = await generate4x4GridWithDalle(englishName, customStyle);
     }
   } else {
-    imageBuffer = await generate4x4GridWithDalle(characterName, customStyle);
+    imageBuffer = await generate4x4GridWithDalle(englishName, customStyle);
   }
   
   if (!imageBuffer) {
