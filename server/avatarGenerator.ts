@@ -538,11 +538,19 @@ export async function generateSpriteSheet(
   const { agentId, groupChatId, characters, customPromptStyle } = request;
   const idPrefix = groupChatId ? `gc_${groupChatId}` : `agent_${agentId}`;
   
-  if (characters.length === 0 || characters.length > 4) {
+  // 캐릭터가 4명을 초과하면 상위 4명만 처리 (비용 최적화)
+  const MAX_CHARACTERS = 4;
+  const limitedCharacters = characters.slice(0, MAX_CHARACTERS);
+  
+  if (limitedCharacters.length === 0) {
     return {
       success: false,
-      error: "Characters must be between 1 and 4"
+      error: "No characters provided"
     };
+  }
+  
+  if (characters.length > MAX_CHARACTERS) {
+    console.log(`[🎭 아바타 생성] ${characters.length}명 중 상위 ${MAX_CHARACTERS}명만 처리: ${limitedCharacters.map(c => c.characterName).join(", ")}`);
   }
 
   const uploadsDir = path.join(process.cwd(), "uploads", "avatars", idPrefix);
@@ -550,7 +558,7 @@ export async function generateSpriteSheet(
     fs.mkdirSync(uploadsDir, { recursive: true });
   }
 
-  console.log(`[🎭 아바타 생성] ${characters.length}명 캐릭터 16감정 아바타 생성 시작 (${idPrefix})`);
+  console.log(`[🎭 아바타 생성] ${limitedCharacters.length}명 캐릭터 16감정 아바타 생성 시작 (${idPrefix})`);
 
   const allAvatars: Array<{
     characterId: string;
@@ -558,7 +566,7 @@ export async function generateSpriteSheet(
     emotions: Record<AvatarEmotionType, string>;
   }> = [];
 
-  for (const character of characters) {
+  for (const character of limitedCharacters) {
     console.log(`[🎨] ${character.characterName} 16감정 개별 생성 시작...`);
     
     const emotions = await generateAllEmotionsForCharacter(
@@ -624,7 +632,7 @@ export async function generateSpriteSheet(
     }
   }
 
-  console.log(`[🎭 아바타 생성] 완료 - ${allAvatars.length}/${characters.length}명 캐릭터 아바타 저장됨`);
+  console.log(`[🎭 아바타 생성] 완료 - ${allAvatars.length}/${limitedCharacters.length}명 캐릭터 아바타 저장됨`);
 
   return {
     success: allAvatars.length > 0,
