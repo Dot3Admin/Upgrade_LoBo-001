@@ -1,8 +1,22 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { useQueryClient } from "@tanstack/react-query";
 
-export type AvatarEmotionType = 'happy' | 'angry' | 'sad' | 'neutral';
+// 16가지 감정 타입
+export type AvatarEmotionType = 
+  | 'neutral' | 'happy' | 'sad' | 'angry' 
+  | 'determined' | 'worried' | 'thinking' | 'questioning'
+  | 'listening' | 'surprised' | 'shocked' | 'embarrassed'
+  | 'flustered' | 'confident' | 'arrogant' | 'tired';
+
+// 모든 16 감정 목록
+export const ALL_EMOTIONS: AvatarEmotionType[] = [
+  'neutral', 'happy', 'sad', 'angry',
+  'determined', 'worried', 'thinking', 'questioning',
+  'listening', 'surprised', 'shocked', 'embarrassed',
+  'flustered', 'confident', 'arrogant', 'tired'
+];
 
 interface CharacterAvatarResponse {
   characterId: string;
@@ -27,18 +41,80 @@ interface EmotionAvatarProps {
   autoGenerate?: boolean;
 }
 
+// 16감정 이모지 매핑
 const EMOTION_INITIALS_MAP: Record<AvatarEmotionType, string> = {
+  neutral: '😐',
   happy: '😊',
-  angry: '😠', 
   sad: '😢',
-  neutral: '😐'
+  angry: '😠',
+  determined: '😤',
+  worried: '😟',
+  thinking: '🤔',
+  questioning: '🧐',
+  listening: '👂',
+  surprised: '😮',
+  shocked: '😱',
+  embarrassed: '😳',
+  flustered: '😰',
+  confident: '😏',
+  arrogant: '😒',
+  tired: '😴'
 };
 
+// 16감정 컬러 매핑
 const EMOTION_COLOR_MAP: Record<AvatarEmotionType, string> = {
+  neutral: 'bg-gray-100 dark:bg-gray-800 border-gray-300 dark:border-gray-600',
   happy: 'bg-yellow-100 dark:bg-yellow-900/30 border-yellow-300 dark:border-yellow-700',
-  angry: 'bg-red-100 dark:bg-red-900/30 border-red-300 dark:border-red-700',
   sad: 'bg-blue-100 dark:bg-blue-900/30 border-blue-300 dark:border-blue-700',
-  neutral: 'bg-gray-100 dark:bg-gray-800 border-gray-300 dark:border-gray-600'
+  angry: 'bg-red-100 dark:bg-red-900/30 border-red-300 dark:border-red-700',
+  determined: 'bg-orange-100 dark:bg-orange-900/30 border-orange-300 dark:border-orange-700',
+  worried: 'bg-purple-100 dark:bg-purple-900/30 border-purple-300 dark:border-purple-700',
+  thinking: 'bg-indigo-100 dark:bg-indigo-900/30 border-indigo-300 dark:border-indigo-700',
+  questioning: 'bg-cyan-100 dark:bg-cyan-900/30 border-cyan-300 dark:border-cyan-700',
+  listening: 'bg-teal-100 dark:bg-teal-900/30 border-teal-300 dark:border-teal-700',
+  surprised: 'bg-amber-100 dark:bg-amber-900/30 border-amber-300 dark:border-amber-700',
+  shocked: 'bg-rose-100 dark:bg-rose-900/30 border-rose-300 dark:border-rose-700',
+  embarrassed: 'bg-pink-100 dark:bg-pink-900/30 border-pink-300 dark:border-pink-700',
+  flustered: 'bg-fuchsia-100 dark:bg-fuchsia-900/30 border-fuchsia-300 dark:border-fuchsia-700',
+  confident: 'bg-emerald-100 dark:bg-emerald-900/30 border-emerald-300 dark:border-emerald-700',
+  arrogant: 'bg-slate-100 dark:bg-slate-800/50 border-slate-300 dark:border-slate-600',
+  tired: 'bg-stone-100 dark:bg-stone-800/50 border-stone-300 dark:border-stone-600'
+};
+
+// 한글 → 영어 감정 매핑
+const EMOTION_KO_EN_MAP: Record<string, AvatarEmotionType> = {
+  "기본": "neutral",
+  "중립": "neutral",
+  "기쁨": "happy",
+  "행복": "happy",
+  "슬픔": "sad",
+  "우울": "sad",
+  "화남": "angry",
+  "분노": "angry",
+  "단호": "determined",
+  "결연": "determined",
+  "고민": "worried",
+  "걱정": "worried",
+  "생각중": "thinking",
+  "사색": "thinking",
+  "물음": "questioning",
+  "의문": "questioning",
+  "경청": "listening",
+  "귀기울임": "listening",
+  "놀람": "surprised",
+  "놀라움": "surprised",
+  "충격": "shocked",
+  "경악": "shocked",
+  "부끄러움": "embarrassed",
+  "수줍음": "embarrassed",
+  "당황": "flustered",
+  "혼란": "flustered",
+  "자신감": "confident",
+  "확신": "confident",
+  "거만": "arrogant",
+  "오만": "arrogant",
+  "피곤": "tired",
+  "지침": "tired"
 };
 
 const SIZE_MAP = {
@@ -53,6 +129,30 @@ function normalizeCharacterId(name: string): string {
     .replace(/[^a-z0-9가-힣]/g, '_')
     .replace(/_+/g, '_')
     .replace(/^_|_$/g, '');
+}
+
+// 감정 문자열을 AvatarEmotionType으로 변환
+function normalizeEmotion(emotion: string | null | undefined): AvatarEmotionType {
+  if (!emotion) return 'neutral';
+  
+  // 이미 영어 감정인 경우
+  if (ALL_EMOTIONS.includes(emotion as AvatarEmotionType)) {
+    return emotion as AvatarEmotionType;
+  }
+  
+  // 한글 감정 → 영어로 변환
+  const koEmotion = EMOTION_KO_EN_MAP[emotion];
+  if (koEmotion) return koEmotion;
+  
+  // 부분 매칭 시도
+  const lowerEmotion = emotion.toLowerCase();
+  for (const [ko, en] of Object.entries(EMOTION_KO_EN_MAP)) {
+    if (emotion.includes(ko) || lowerEmotion.includes(ko)) {
+      return en;
+    }
+  }
+  
+  return 'neutral';
 }
 
 export function EmotionAvatar({ 
@@ -71,11 +171,7 @@ export function EmotionAvatar({
   const [generationAttempted, setGenerationAttempted] = useState(false);
   const queryClient = useQueryClient();
   
-  const normalizedEmotion: AvatarEmotionType = 
-    (emotion && ['happy', 'angry', 'sad', 'neutral'].includes(emotion)) 
-      ? emotion as AvatarEmotionType 
-      : 'neutral';
-
+  const normalizedEmotion = normalizeEmotion(emotion);
   const effectiveCharacterId = characterId || (characterName ? normalizeCharacterId(characterName) : undefined);
   
   const effectiveId = groupChatId || agentId;
@@ -124,7 +220,15 @@ export function EmotionAvatar({
     
     if (!characterAvatar) return null;
     
-    return characterAvatar.avatars[normalizedEmotion];
+    // 요청된 감정의 URL 찾기
+    const emotionUrl = characterAvatar.avatars[normalizedEmotion];
+    
+    // 요청된 감정이 없으면 neutral 폴백
+    if (!emotionUrl && normalizedEmotion !== 'neutral') {
+      return characterAvatar.avatars['neutral'];
+    }
+    
+    return emotionUrl;
   }, [response, effectiveCharacterId, characterName, normalizedEmotion]);
 
   useEffect(() => {
@@ -229,16 +333,25 @@ export function EmotionBadge({
   emotion?: AvatarEmotionType | string | null;
   showLabel?: boolean;
 }) {
-  const normalizedEmotion: AvatarEmotionType = 
-    (emotion && ['happy', 'angry', 'sad', 'neutral'].includes(emotion)) 
-      ? emotion as AvatarEmotionType 
-      : 'neutral';
+  const normalizedEmotion = normalizeEmotion(emotion);
 
   const EMOTION_LABELS: Record<AvatarEmotionType, string> = {
+    neutral: '기본',
     happy: '기쁨',
-    angry: '분노',
     sad: '슬픔',
-    neutral: '평온'
+    angry: '화남',
+    determined: '단호',
+    worried: '고민',
+    thinking: '생각중',
+    questioning: '물음',
+    listening: '경청',
+    surprised: '놀람',
+    shocked: '충격',
+    embarrassed: '부끄러움',
+    flustered: '당황',
+    confident: '자신감',
+    arrogant: '거만',
+    tired: '피곤'
   };
 
   const emoji = EMOTION_INITIALS_MAP[normalizedEmotion];
@@ -271,27 +384,40 @@ export function extractCharacterNameFromMessage(content: string): string | null 
 }
 
 export function mapEmotionalToneToEmotion(tone: string | null | undefined): AvatarEmotionType {
-  if (!tone) return 'neutral';
+  return normalizeEmotion(tone);
+}
+
+// 감정 분석 함수 - 메시지 내용에서 감정 추출
+export function analyzeEmotionFromContent(content: string): AvatarEmotionType {
+  const lowerContent = content.toLowerCase();
   
-  const toneMap: Record<string, AvatarEmotionType> = {
-    '호기심': 'happy',
-    '열정': 'happy',
-    '기쁨': 'happy',
-    '유머러스': 'happy',
-    '진지': 'neutral',
-    '차분함': 'neutral',
-    '중립': 'neutral',
-    '분노': 'angry',
-    '짜증': 'angry',
-    '비판': 'angry',
-    '슬픔': 'sad',
-    '걱정': 'sad',
-    '불안': 'sad',
-    'happy': 'happy',
-    'angry': 'angry',
-    'sad': 'sad',
-    'neutral': 'neutral'
+  // 키워드 기반 감정 분석
+  const emotionKeywords: Record<AvatarEmotionType, string[]> = {
+    happy: ['기쁨', '행복', '웃', '좋', '감사', '축하', 'happy', 'joy', 'glad', '^^', ':)', '😊', '😄'],
+    sad: ['슬픔', '우울', '아쉽', '안타깝', '눈물', 'sad', 'sorry', '😢', '😭'],
+    angry: ['화', '분노', '열받', '짜증', '빡', 'angry', 'mad', 'furious', '😠', '😡'],
+    determined: ['단호', '결연', '반드시', '꼭', '의지', 'determined', 'resolute'],
+    worried: ['걱정', '고민', '불안', '염려', 'worried', 'anxious', 'concerned'],
+    thinking: ['생각', '고려', '검토', '분석', 'think', 'consider', '🤔'],
+    questioning: ['왜', '어떻게', '무엇', '?', 'why', 'how', 'what', '🧐'],
+    listening: ['듣', '경청', '이해', 'listen', 'understand'],
+    surprised: ['놀라', '깜짝', '세상에', 'surprised', 'wow', '😮'],
+    shocked: ['충격', '경악', '믿을 수 없', 'shocked', 'unbelievable', '😱'],
+    embarrassed: ['부끄', '창피', '쑥스', 'embarrassed', 'shy', '😳'],
+    flustered: ['당황', '혼란', '어쩔', 'flustered', 'confused', '😰'],
+    confident: ['자신', '확신', '당연', 'confident', 'sure', '😏'],
+    arrogant: ['거만', '오만', '잘난', 'arrogant', '😒'],
+    tired: ['피곤', '지침', '힘들', 'tired', 'exhausted', '😴'],
+    neutral: []
   };
   
-  return toneMap[tone] || 'neutral';
+  for (const [emotion, keywords] of Object.entries(emotionKeywords)) {
+    for (const keyword of keywords) {
+      if (lowerContent.includes(keyword)) {
+        return emotion as AvatarEmotionType;
+      }
+    }
+  }
+  
+  return 'neutral';
 }

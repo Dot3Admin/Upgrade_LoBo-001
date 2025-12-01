@@ -83,15 +83,63 @@ export const DEBATER_STYLES = [
 
 export type DebaterStyle = typeof DEBATER_STYLES[number];
 
-// 🎭 멀티모달 감정 표현 아바타 - 감정 타입 (희/노/애/락)
+// 🎭 멀티모달 감정 표현 아바타 - 16가지 감정 타입
 export const AVATAR_EMOTION_TYPES = [
-  "happy",    // 희 (기쁨)
-  "angry",    // 노 (분노)
-  "sad",      // 애 (슬픔)
-  "neutral"   // 락 (평온/중립)
+  "neutral",      // 기본 (중립)
+  "happy",        // 기쁨
+  "sad",          // 슬픔
+  "angry",        // 화남
+  "determined",   // 단호
+  "worried",      // 고민
+  "thinking",     // 생각중
+  "questioning",  // 물음 (?)
+  "listening",    // 경청
+  "surprised",    // 놀람
+  "shocked",      // 충격
+  "embarrassed",  // 부끄러움
+  "flustered",    // 당황
+  "confident",    // 자신감
+  "arrogant",     // 거만
+  "tired"         // 피곤
 ] as const;
 
 export type AvatarEmotionType = typeof AVATAR_EMOTION_TYPES[number];
+
+// 감정 한글-영어 매핑
+export const EMOTION_KO_EN_MAP: Record<string, AvatarEmotionType> = {
+  "기본": "neutral",
+  "중립": "neutral",
+  "기쁨": "happy",
+  "행복": "happy",
+  "슬픔": "sad",
+  "우울": "sad",
+  "화남": "angry",
+  "분노": "angry",
+  "단호": "determined",
+  "결연": "determined",
+  "고민": "worried",
+  "걱정": "worried",
+  "생각중": "thinking",
+  "사색": "thinking",
+  "물음": "questioning",
+  "의문": "questioning",
+  "경청": "listening",
+  "귀기울임": "listening",
+  "놀람": "surprised",
+  "놀라움": "surprised",
+  "충격": "shocked",
+  "경악": "shocked",
+  "부끄러움": "embarrassed",
+  "수줍음": "embarrassed",
+  "당황": "flustered",
+  "혼란": "flustered",
+  "자신감": "confident",
+  "확신": "confident",
+  "거만": "arrogant",
+  "오만": "arrogant",
+  "피곤": "tired",
+  "지침": "tired"
+};
 
 // 연령 단계 (LifeStage) 상수 정의
 export const LIFE_STAGES = [
@@ -645,11 +693,24 @@ export const characterAvatars = pgTable("character_avatars", {
   groupChatId: integer("group_chat_id").references(() => groupChats.id, { onDelete: 'cascade' }), // CallNAsk 용 그룹채팅 ID
   characterId: varchar("character_id", { length: 50 }).notNull(), // 캐릭터 식별자 (예: yoon, lee, trump, kim)
   characterName: varchar("character_name", { length: 100 }).notNull(), // 캐릭터 표시 이름 (예: 윤석열, 이재명)
-  spriteSheetUrl: varchar("sprite_sheet_url", { length: 500 }), // 원본 1024x1024 스프라이트 시트 URL
-  happyImageUrl: varchar("happy_image_url", { length: 500 }), // 기쁨 256x256 이미지 URL
-  angryImageUrl: varchar("angry_image_url", { length: 500 }), // 분노 256x256 이미지 URL
-  sadImageUrl: varchar("sad_image_url", { length: 500 }), // 슬픔 256x256 이미지 URL
-  neutralImageUrl: varchar("neutral_image_url", { length: 500 }), // 평온 256x256 이미지 URL
+  spriteSheetUrl: varchar("sprite_sheet_url", { length: 500 }), // 원본 4x4 스프라이트 시트 URL (16감정)
+  // 16가지 감정 이미지 URL (4x4 그리드 슬라이싱)
+  neutralImageUrl: varchar("neutral_image_url", { length: 500 }),     // 기본/중립
+  happyImageUrl: varchar("happy_image_url", { length: 500 }),         // 기쁨
+  sadImageUrl: varchar("sad_image_url", { length: 500 }),             // 슬픔
+  angryImageUrl: varchar("angry_image_url", { length: 500 }),         // 화남
+  determinedImageUrl: varchar("determined_image_url", { length: 500 }), // 단호
+  worriedImageUrl: varchar("worried_image_url", { length: 500 }),     // 고민
+  thinkingImageUrl: varchar("thinking_image_url", { length: 500 }),   // 생각중
+  questioningImageUrl: varchar("questioning_image_url", { length: 500 }), // 물음
+  listeningImageUrl: varchar("listening_image_url", { length: 500 }), // 경청
+  surprisedImageUrl: varchar("surprised_image_url", { length: 500 }), // 놀람
+  shockedImageUrl: varchar("shocked_image_url", { length: 500 }),     // 충격
+  embarrassedImageUrl: varchar("embarrassed_image_url", { length: 500 }), // 부끄러움
+  flusteredImageUrl: varchar("flustered_image_url", { length: 500 }), // 당황
+  confidentImageUrl: varchar("confident_image_url", { length: 500 }), // 자신감
+  arrogantImageUrl: varchar("arrogant_image_url", { length: 500 }),   // 거만
+  tiredImageUrl: varchar("tired_image_url", { length: 500 }),         // 피곤
   rowIndex: integer("row_index").default(0), // 스프라이트 시트에서의 행 인덱스 (0-3)
   promptUsed: text("prompt_used"), // 이미지 생성에 사용된 프롬프트
   generatedAt: timestamp("generated_at").defaultNow(),

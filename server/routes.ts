@@ -10194,7 +10194,8 @@ STYLE:
       console.log(`[🎭 단일 아바타] ${characterName} (${characterId}) 생성 요청`);
       
       const result = await generateSingleCharacterAvatar(
-        groupChatId ? { groupChatId: parseInt(groupChatId) } : parseInt(agentId),
+        agentId ? parseInt(agentId) : null,
+        groupChatId ? parseInt(groupChatId) : null,
         characterId,
         characterName
       );
@@ -10229,7 +10230,12 @@ STYLE:
         return res.status(400).json({ message: "유효한 에이전트 ID가 필요합니다." });
       }
       
-      const validEmotions = ['happy', 'angry', 'sad', 'neutral'];
+      const validEmotions = [
+        'neutral', 'happy', 'sad', 'angry',
+        'determined', 'worried', 'thinking', 'questioning',
+        'listening', 'surprised', 'shocked', 'embarrassed',
+        'flustered', 'confident', 'arrogant', 'tired'
+      ];
       if (!validEmotions.includes(emotion)) {
         return res.status(400).json({ 
           message: `유효한 감정이 필요합니다: ${validEmotions.join(', ')}` 
