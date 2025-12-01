@@ -49,7 +49,7 @@ let currentProvider: ImageProvider = "imagen";
 const EMOTION_ORDER: AvatarEmotionType[] = ["happy", "angry", "sad", "neutral"];
 const GRID_SIZE = 4;
 const SPRITE_SIZE = 1024;
-const AVATAR_SIZE = 256;
+const AVATAR_SIZE = 128;
 
 export interface CharacterConfig {
   characterId: string;

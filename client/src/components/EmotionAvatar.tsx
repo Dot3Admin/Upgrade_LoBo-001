@@ -45,7 +45,7 @@ const SIZE_MAP = {
   sm: 'w-6 h-6 text-xs',
   md: 'w-8 h-8 text-sm',
   lg: 'w-12 h-12 text-base',
-  xl: 'w-32 h-32 text-xl'
+  xl: 'w-[128px] h-[128px] text-xl'
 };
 
 function normalizeCharacterId(name: string): string {
@@ -170,13 +170,13 @@ export function EmotionAvatar({
   if (avatarUrl && !imageError) {
     return (
       <div 
-        className={`rounded-full overflow-hidden border-2 flex-shrink-0 ${emotionColorClass} ${sizeClass} ${className}`}
+        className={`rounded-lg overflow-hidden border-2 flex-shrink-0 ${emotionColorClass} ${sizeClass} ${className}`}
         data-testid={`emotion-avatar-${normalizedEmotion}`}
       >
         <img 
           src={avatarUrl} 
           alt={`${characterName || 'Character'} - ${normalizedEmotion}`}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-contain"
           onError={() => setImageError(true)}
         />
       </div>
@@ -186,7 +186,7 @@ export function EmotionAvatar({
   if (isGenerating || isLoading) {
     return (
       <div 
-        className={`rounded-full border-2 flex items-center justify-center flex-shrink-0 animate-pulse bg-gradient-to-br from-purple-200 to-blue-200 dark:from-purple-800 dark:to-blue-800 ${sizeClass} ${className}`}
+        className={`rounded-lg border-2 flex items-center justify-center flex-shrink-0 animate-pulse bg-gradient-to-br from-purple-200 to-blue-200 dark:from-purple-800 dark:to-blue-800 ${sizeClass} ${className}`}
         data-testid={`emotion-avatar-generating`}
         title="아바타 생성 중..."
       >
@@ -200,7 +200,7 @@ export function EmotionAvatar({
   if (fallbackIcon) {
     return (
       <div 
-        className={`rounded-full border-2 flex items-center justify-center flex-shrink-0 ${emotionColorClass} ${sizeClass} ${className}`}
+        className={`rounded-lg border-2 flex items-center justify-center flex-shrink-0 ${emotionColorClass} ${sizeClass} ${className}`}
         data-testid={`emotion-avatar-fallback-${normalizedEmotion}`}
         title={characterName || '캐릭터'}
       >
@@ -211,7 +211,7 @@ export function EmotionAvatar({
 
   return (
     <div 
-      className={`rounded-full border-2 flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-800 dark:to-purple-800 border-indigo-300 dark:border-indigo-600 ${sizeClass} ${className}`}
+      className={`rounded-lg border-2 flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-800 dark:to-purple-800 border-indigo-300 dark:border-indigo-600 ${sizeClass} ${className}`}
       data-testid={`emotion-avatar-initial-${normalizedEmotion}`}
       title={characterName || '캐릭터'}
     >
