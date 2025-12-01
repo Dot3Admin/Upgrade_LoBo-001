@@ -152,7 +152,7 @@ async function generateAvatarsWithDalle(
   const { agentId, groupChatId, characters, customPromptStyle } = request;
   const idPrefix = groupChatId ? `gc_${groupChatId}` : `agent_${agentId}`;
   
-  const defaultStyle = "Flat vector illustration style, minimalist design, thick clean black outlines, satirical caricature style, 2D game asset, vibrant colors, no shadows, no gradients, white background";
+  const defaultStyle = "Modern 2D game asset, high-quality vector, cel-shaded, thick clean outlines, expressive caricature, vibrant, isolated on white.";
   const style = customPromptStyle || defaultStyle;
   
   const uploadsDir = path.join(process.cwd(), "uploads", "avatars", idPrefix);
@@ -250,7 +250,7 @@ export async function generateSpriteSheet(
   }
 
   const characterNames = characters.map(c => c.characterName).join(", ");
-  const defaultStyle = "Flat vector illustration style, minimalist design, thick clean black outlines, satirical caricature style, 2D game asset, no shadows, no gradients, isolated on white background";
+  const defaultStyle = "Modern 2D game asset, high-quality vector, cel-shaded, thick clean outlines, expressive caricature, vibrant, isolated on white.";
   
   const prompt = `Create a 4x4 grid sprite sheet (1024x1024 pixels total, each cell 256x256 pixels).
 
@@ -639,7 +639,7 @@ Emotions from left to right: Happy (smiling), Angry (furious), Sad (crying/dejec
 Character should have consistent features across all emotions - same hair, clothing, distinctive features.
 Only the facial expression changes between each portrait.
 
-Style: Flat vector illustration, minimalist design, thick clean black outlines, satirical caricature style, 2D game asset, vibrant colors, no shadows, no gradients, white background per cell.
+Style: Modern 2D game asset, high-quality vector, cel-shaded, thick clean outlines, expressive caricature, vibrant, isolated on white.
 
 Important: The character must be instantly recognizable as "${characterName}" with their well-known features.`;
 
