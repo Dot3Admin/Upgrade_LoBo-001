@@ -172,7 +172,17 @@ English name:`,
   return koreanName;
 }
 
-// 인물의 레고 스타일 특징 묘사 생성 (이름 절대 사용 금지) - 캐싱 지원
+// 레고 미니피규어 특징 구조화된 데이터
+interface LegoCharacterFeatures {
+  genderAge: string;        // 성별/연령대: "a middle-aged male figure"
+  facialFeatures: string;   // 얼굴 특징: "black rectangular framed glasses"
+  defaultExpression: string; // 기본 표정: "a confident printed smile"
+  hairColor: string;        // 머리 색상: "dark brown"
+  hairStyle: string;        // 머리 스타일: "neat, short side-parted hair"
+  outfit: string;           // 의상: "a dark charcoal suit printed over a light blue shirt with a dark navy tie"
+}
+
+// 인물의 레고 스타일 특징 묘사 생성 (이름 절대 사용 금지) - 구조화된 JSON 형식
 async function generatePhysicalDescription(personName: string): Promise<string> {
   // 정규화된 이름으로 캐시 키 생성
   const normalizedName = normalizeCharacterName(personName);
@@ -191,46 +201,73 @@ async function generatePhysicalDescription(personName: string): Promise<string> 
       model: "gemini-2.0-flash",
       contents: `You are an expert at creating LEGO minifigure character descriptions.
 
-Given this person's name, describe their distinctive features for a cute LEGO minifigure ID photo WITHOUT EVER using their name.
+Given this person's name, analyze their distinctive features for a classic LEGO minifigure WITHOUT EVER using their name.
 
 Person: ${personName}
 
-Describe (in English):
-1. Hair style and color (for LEGO hair piece)
-2. Skin tone (for LEGO minifigure)
-3. Most iconic facial feature (glasses, beard, mustache, etc.)
-4. Signature outfit/clothing element (suit color, tie, uniform, etc.)
-5. Any signature accessory or object they're known for
-6. Signature pose or gesture they often make
-7. Overall personality vibe (serious, friendly, stern, etc.)
+Respond in JSON format with these exact fields:
+{
+  "genderAge": "gender and age description (e.g., 'a middle-aged male figure', 'a young female figure', 'an elderly male figure')",
+  "facialFeatures": "distinctive facial features for LEGO printed face (e.g., 'black rectangular framed glasses', 'thick blonde eyebrows', 'a distinct printed mustache')",
+  "defaultExpression": "default expression style (e.g., 'a slight, confident printed smile', 'a neutral stern mouth line', 'a gentle printed smile')",
+  "hairColor": "hair color for LEGO hair piece (e.g., 'dark brown', 'bright blonde', 'silver grey')",
+  "hairStyle": "hair style description (e.g., 'neat, short side-parted hair', 'voluminous swept-back hair with volume', 'a chin-length bob cut')",
+  "outfit": "outfit description for LEGO torso print (e.g., 'a dark charcoal suit printed over a light blue shirt with a dark navy tie', 'a tailored blue jacket printed over a white top')"
+}
 
 RULES:
-- NEVER mention the person's name
-- Focus on what makes them INSTANTLY recognizable
-- Think about what a LEGO designer would emphasize
-- Be specific about colors and styles
+- NEVER mention the person's name anywhere
+- Focus on what makes them INSTANTLY recognizable as a LEGO minifigure
+- Be specific about colors (dark brown, bright blonde, navy blue, etc.)
+- Think like a LEGO designer creating an official minifigure
+- Use "printed" for face/torso details (LEGO style)
 
-FORMAT: Write a concise paragraph (2-3 sentences) describing the LEGO minifigure version of this person.
-
-Example: "A LEGO minifigure with swept-back grey hair piece, warm tan skin, wearing a crisp navy blue suit with red tie. The figure holds a small briefcase and has a confident, slightly stern expression with bushy grey eyebrows."
-
-LEGO description:`,
+Respond ONLY with valid JSON, no other text:`,
     });
 
-    const description = response.text?.trim();
-    if (description && description.length > 30) {
-      console.log(`[🧱 레고 분석] ${personName} 완료 (${description.length}자):\n${description}`);
-      // 캐시에 저장
-      physicalDescriptionCache.set(cacheKey, description);
-      return description;
+    const responseText = response.text?.trim();
+    if (responseText) {
+      // JSON 파싱 시도
+      try {
+        // JSON 블록 추출 (```json ... ``` 형식 처리)
+        let jsonStr = responseText;
+        const jsonMatch = responseText.match(/```(?:json)?\s*([\s\S]*?)```/);
+        if (jsonMatch) {
+          jsonStr = jsonMatch[1].trim();
+        }
+        
+        const features: LegoCharacterFeatures = JSON.parse(jsonStr);
+        
+        // 구조화된 데이터를 새 템플릿 형식의 문자열로 변환
+        const structuredDescription = JSON.stringify(features);
+        
+        console.log(`[🧱 레고 분석] ${personName} 완료:`, features);
+        // 캐시에 저장
+        physicalDescriptionCache.set(cacheKey, structuredDescription);
+        return structuredDescription;
+      } catch (parseError) {
+        console.log(`[🧱 레고 분석] JSON 파싱 실패, 원본 텍스트 사용`);
+        // JSON 파싱 실패 시 기존 방식의 텍스트 묘사로 폴백
+        if (responseText.length > 30) {
+          physicalDescriptionCache.set(cacheKey, responseText);
+          return responseText;
+        }
+      }
     }
   } catch (error) {
     console.error(`[🧱 레고 분석] ${personName} 실패:`, error);
   }
 
   // 실패 시 기본 묘사 반환 (캐시하지 않음)
-  const fallbackDesc = "a LEGO minifigure with professional attire and friendly expression";
-  return fallbackDesc;
+  const fallbackFeatures: LegoCharacterFeatures = {
+    genderAge: "a professional figure",
+    facialFeatures: "simple printed features",
+    defaultExpression: "a neutral printed expression",
+    hairColor: "dark brown",
+    hairStyle: "neat short hair",
+    outfit: "a dark suit printed over a white shirt with a tie"
+  };
+  return JSON.stringify(fallbackFeatures);
 }
 
 // 16가지 감정별 표정 설명 (상세하고 과장된)
@@ -399,65 +436,89 @@ async function generateImageWithImagen3(prompt: string): Promise<Buffer | null> 
   }
 }
 
-// 단일 감정 프롬프트 생성 (캐릭터 1명, 감정 1개) - 레고 미니피규어 스타일
+// 레고 표정 설명 (printed 스타일) - 감정별로 다른 표현
+const LEGO_EXPRESSION_DESCRIPTIONS: Record<AvatarEmotionType, string> = {
+  neutral: "a calm, neutral printed expression",
+  happy: "a wide, joyful printed smile with curved happy eyes",
+  sad: "a downturned printed mouth with droopy sad eyes",
+  angry: "furrowed printed eyebrows with a stern frowning mouth",
+  determined: "a firm, resolute printed expression with focused eyes",
+  worried: "raised printed eyebrows with a concerned mouth line",
+  thinking: "a thoughtful printed expression, eyes looking upward",
+  questioning: "one raised printed eyebrow with a curious expression",
+  listening: "an attentive printed expression with alert eyes",
+  surprised: "wide open printed eyes with an O-shaped mouth",
+  shocked: "extremely wide printed eyes with dropped jaw",
+  embarrassed: "printed blush marks on cheeks with a shy smile",
+  flustered: "printed sweat drops with a nervous expression",
+  confident: "a self-assured printed smirk with proud eyes",
+  arrogant: "a condescending printed sneer with half-closed eyes",
+  tired: "droopy printed eyelids with a yawning mouth"
+};
+
+// 단일 감정 프롬프트 생성 (캐릭터 1명, 감정 1개) - 새 구조화된 템플릿
 // 외모 묘사 기반 프롬프트 생성 (이름 대신 특징 사용)
 function buildSingleEmotionPromptWithDescription(physicalDescription: string, emotion: AvatarEmotionType, customStyle?: string): string {
-  const emotionDesc = EMOTION_DESCRIPTIONS[emotion].en;
+  // 레고 스타일 표정 설명
+  const expressionDesc = LEGO_EXPRESSION_DESCRIPTIONS[emotion];
   
-  // 레고 블록 미니피규어 증명사진 스타일
-  return `Create a cute LEGO minifigure ID photo portrait.
+  // JSON 형식인지 확인하고 파싱
+  let features: LegoCharacterFeatures;
+  try {
+    features = JSON.parse(physicalDescription);
+  } catch {
+    // JSON이 아닌 경우 기존 텍스트 묘사 방식으로 폴백
+    return buildLegacyPrompt(physicalDescription, emotion);
+  }
+  
+  // 새 구조화된 템플릿 사용
+  return `A clean, studio photograph of a standard LEGO minifigure representing ${features.genderAge}.
 
-Character: ${physicalDescription}
+The visual style must be strictly identical to the classic minifigure appearance.
 
-Art Style: Simple, adorable LEGO block minifigure style. 
-- Classic LEGO minifigure proportions (cylindrical head, C-shaped hands)
-- Bright, clean colors typical of LEGO sets
-- Smooth plastic-like shading
-- Cute and friendly appearance
+**Key Features:**
+* **Head:** Standard yellow cylindrical LEGO head.
+* **Face:** Simple printed face featuring standard black dot eyes and ${features.facialFeatures}. The expression is ${expressionDesc}.
+* **Hair:** A standard LEGO hair piece in ${features.hairColor} color, styled as ${features.hairStyle}.
+* **Torso & Legs:** Standard LEGO torso and legs wearing ${features.outfit}.
 
-Composition: 
-- Head and upper torso only (like an ID badge photo)
-- Facing forward, centered
-- Close-up framing
-
-Expression: ${emotionDesc}
-- Adapt the expression to LEGO minifigure face style (simple painted features)
-
-Background: Pure white background, clean and simple.
-
-IMPORTANT:
-- This is a LEGO minifigure, not a real person
-- Keep the cute, toy-like aesthetic
-- The face should be the classic LEGO minifigure yellow/tan with simple painted features
-- No realistic textures, keep it plastic and toy-like`;
+**Environment:** Plain, smooth plastic texture. Neutral, simple studio background with even lighting, like an ID photo.`;
 }
 
-// 이름 기반 프롬프트 생성 (폴백용) - 레고 스타일
-function buildSingleEmotionPrompt(characterName: string, emotion: AvatarEmotionType, customStyle?: string): string {
+// 기존 텍스트 묘사 방식 폴백 함수
+function buildLegacyPrompt(physicalDescription: string, emotion: AvatarEmotionType): string {
   const emotionDesc = EMOTION_DESCRIPTIONS[emotion].en;
   
-  return `Create a cute LEGO minifigure ID photo portrait.
+  return `A clean, studio photograph of a standard LEGO minifigure.
 
-Character: A LEGO minifigure representing a professional person.
+The visual style must be strictly identical to the classic minifigure appearance.
 
-Art Style: Simple, adorable LEGO block minifigure style. 
-- Classic LEGO minifigure proportions (cylindrical head, C-shaped hands)
-- Bright, clean colors typical of LEGO sets
-- Smooth plastic-like shading
-- Cute and friendly appearance
+**Character:** ${physicalDescription}
 
-Composition: 
-- Head and upper torso only (like an ID badge photo)
-- Facing forward, centered
-- Close-up framing
+**Key Features:**
+* **Head:** Standard yellow cylindrical LEGO head.
+* **Face:** Simple printed face featuring standard black dot eyes. The expression is ${emotionDesc}.
+* **Hair:** A standard LEGO hair piece matching the character description.
+* **Torso & Legs:** Standard LEGO torso and legs matching the character outfit.
 
-Expression: ${emotionDesc}
+**Environment:** Plain, smooth plastic texture. Neutral, simple studio background with even lighting, like an ID photo.`;
+}
 
-Background: Pure white background, clean and simple.
+// 이름 기반 프롬프트 생성 (폴백용) - 새 구조화된 템플릿
+function buildSingleEmotionPrompt(characterName: string, emotion: AvatarEmotionType, customStyle?: string): string {
+  const expressionDesc = LEGO_EXPRESSION_DESCRIPTIONS[emotion];
+  
+  return `A clean, studio photograph of a standard LEGO minifigure representing a professional figure.
 
-IMPORTANT:
-- This is a LEGO minifigure, not a real person
-- Keep the cute, toy-like aesthetic`;
+The visual style must be strictly identical to the classic minifigure appearance.
+
+**Key Features:**
+* **Head:** Standard yellow cylindrical LEGO head.
+* **Face:** Simple printed face featuring standard black dot eyes. The expression is ${expressionDesc}.
+* **Hair:** A standard LEGO hair piece in dark brown color, styled as neat short hair.
+* **Torso & Legs:** Standard LEGO torso and legs wearing a dark suit printed over a white shirt with a tie.
+
+**Environment:** Plain, smooth plastic texture. Neutral, simple studio background with even lighting, like an ID photo.`;
 }
 
 // 핵심 감정 4개 (비용 최적화용 - 다른 감정은 neutral 재사용)

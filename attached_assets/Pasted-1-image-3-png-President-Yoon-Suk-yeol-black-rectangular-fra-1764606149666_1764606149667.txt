@@ -1,0 +1,42 @@
+1. 윤석열 대통령 (image_3.png 스타일 적용)
+[인물 이름]: President Yoon Suk-yeol [구체적인 얼굴 특징]: black rectangular framed glasses printed on the face [표정]: a slight, confident printed smile [색상] / [헤어스타일 묘사]: dark brown / neat, short side-parted hair [의상 묘사]: a dark charcoal suit printed over a light blue shirt with a dark navy tie
+
+완성된 프롬프트:
+
+Markdown
+
+A clean, studio photograph of a standard LEGO minifigure representing President Yoon Suk-yeol. The visual style must be identical to the classic minifigure appearance shown in image_3.png.
+Key Features:
+* Head: Standard yellow cylindrical LEGO head.
+* Face: Simple printed face featuring standard black dot eyes and black rectangular framed glasses printed on the face. The expression is a slight, confident printed smile.
+* Hair: A standard LEGO hair piece in dark brown color, styled as neat, short side-parted hair.
+* Torso & Legs: Standard LEGO torso and legs wearing a dark charcoal suit printed over a light blue shirt with a dark navy tie.
+Environment: Simple, smooth plastic texture. Neutral, plain studio background with even lighting.
+2. 김건희 여사
+[인물 이름]: First Lady Kim Keon-hee [구체적인 얼굴 특징]: simple eyelashes and faint cheek lines [표정]: a gentle printed smile [색상] / [헤어스타일 묘사]: dark brown / a styled, chin-length bob haircut [의상 묘사]: a tailored blue jacket printed over a white top, accessorized with a blue scarf piece around the neck
+
+완성된 프롬프트:
+
+Markdown
+
+A clean, studio photograph of a standard LEGO minifigure representing First Lady Kim Keon-hee. The visual style must be identical to the classic minifigure appearance shown in image_3.png.
+Key Features:
+* Head: Standard yellow cylindrical LEGO head.
+* Face: Simple printed face featuring standard black dot eyes, simple eyelashes and faint cheek lines. The expression is a gentle printed smile.
+* Hair: A standard LEGO hair piece in dark brown color, styled as a styled, chin-length bob haircut.
+* Torso & Legs: Standard LEGO torso and legs wearing a tailored blue jacket printed over a white top, accessorized with a blue scarf piece around the neck.
+Environment: Simple, smooth plastic texture. Neutral, plain studio background with even lighting.
+3. 도널드 트럼프 전 대통령
+[인물 이름]: Donald Trump [구체적인 얼굴 특징]: distinct light eyebrows and faint lines under the eyes [표정]: a neutral, determined mouth line [색상] / [헤어스타일 묘사]: bright blonde / distinct, uniquely swept-back hair with volume [의상 묘사]: a dark navy blue suit printed over a crisp white shirt with a long, bright red tie
+
+완성된 프롬프트:
+
+Markdown
+
+A clean, studio photograph of a standard LEGO minifigure representing Donald Trump. The visual style must be identical to the classic minifigure appearance shown in image_3.png.
+Key Features:
+* Head: Standard yellow cylindrical LEGO head.
+* Face: Simple printed face featuring standard black dot eyes, distinct light eyebrows and faint lines under the eyes. The expression is a neutral, determined mouth line.
+* Hair: A standard LEGO hair piece in bright blonde color, styled as distinct, uniquely swept-back hair with volume.
+* Torso & Legs: Standard LEGO torso and legs wearing a dark navy blue suit printed over a crisp white shirt with a long, bright red tie.
+Environment: Simple, smooth plastic texture. Neutral, plain studio background with even lighting.
