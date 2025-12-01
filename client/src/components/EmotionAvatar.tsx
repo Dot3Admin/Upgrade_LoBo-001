@@ -121,7 +121,7 @@ const SIZE_MAP = {
   sm: 'w-6 h-6 text-xs',
   md: 'w-8 h-8 text-sm',
   lg: 'w-12 h-12 text-base',
-  xl: 'w-[128px] h-[128px] text-xl'
+  xl: 'w-auto h-auto max-w-[200px] max-h-[200px] text-xl'  // 이미지에 맞게 자동 조절
 };
 
 function normalizeCharacterId(name: string): string {
@@ -387,37 +387,52 @@ export function mapEmotionalToneToEmotion(tone: string | null | undefined): Avat
   return normalizeEmotion(tone);
 }
 
-// 감정 분석 함수 - 메시지 내용에서 감정 추출
+// 감정 분석 함수 - 메시지 내용에서 감정 추출 (VERDICT 토론에 최적화)
 export function analyzeEmotionFromContent(content: string): AvatarEmotionType {
   const lowerContent = content.toLowerCase();
   
-  // 키워드 기반 감정 분석
-  const emotionKeywords: Record<AvatarEmotionType, string[]> = {
-    happy: ['기쁨', '행복', '웃', '좋', '감사', '축하', 'happy', 'joy', 'glad', '^^', ':)', '😊', '😄'],
-    sad: ['슬픔', '우울', '아쉽', '안타깝', '눈물', 'sad', 'sorry', '😢', '😭'],
-    angry: ['화', '분노', '열받', '짜증', '빡', 'angry', 'mad', 'furious', '😠', '😡'],
-    determined: ['단호', '결연', '반드시', '꼭', '의지', 'determined', 'resolute'],
-    worried: ['걱정', '고민', '불안', '염려', 'worried', 'anxious', 'concerned'],
-    thinking: ['생각', '고려', '검토', '분석', 'think', 'consider', '🤔'],
-    questioning: ['왜', '어떻게', '무엇', '?', 'why', 'how', 'what', '🧐'],
-    listening: ['듣', '경청', '이해', 'listen', 'understand'],
-    surprised: ['놀라', '깜짝', '세상에', 'surprised', 'wow', '😮'],
-    shocked: ['충격', '경악', '믿을 수 없', 'shocked', 'unbelievable', '😱'],
-    embarrassed: ['부끄', '창피', '쑥스', 'embarrassed', 'shy', '😳'],
-    flustered: ['당황', '혼란', '어쩔', 'flustered', 'confused', '😰'],
-    confident: ['자신', '확신', '당연', 'confident', 'sure', '😏'],
-    arrogant: ['거만', '오만', '잘난', 'arrogant', '😒'],
-    tired: ['피곤', '지침', '힘들', 'tired', 'exhausted', '😴'],
-    neutral: []
-  };
+  // 감정 키워드 - 우선순위순 (더 구체적인 것부터)
+  const emotionPatterns: { emotion: AvatarEmotionType; keywords: string[]; weight: number }[] = [
+    // 억울함, 강변 = flustered (당황) 또는 determined (단호)
+    { emotion: 'flustered', keywords: ['억울', '누명', '모함', '무고', '오해', '아니', '아닙니다', '아니에요', '절대', '결코'], weight: 10 },
+    { emotion: 'determined', keywords: ['단호', '분명히', '명백히', '확실히', '반드시', '절대로', '강력히', '단언', '주장', '해명'], weight: 9 },
+    { emotion: 'angry', keywords: ['분노', '화가', '열받', '짜증', '빡', '격분', '기가 막혀', '어이없', '황당', '말도 안'], weight: 9 },
+    { emotion: 'confident', keywords: ['자신있', '확신', '당연', '물론', '증거', '팩트', '사실', '진실', '명확', '증명'], weight: 8 },
+    { emotion: 'questioning', keywords: ['왜', '어떻게', '무엇', '뭐가', '어디', '누가', '언제', '의문', '질문', '묻', '?'], weight: 7 },
+    { emotion: 'worried', keywords: ['걱정', '고민', '불안', '염려', '우려', '심각', '문제', '위험', '위기'], weight: 6 },
+    { emotion: 'shocked', keywords: ['충격', '경악', '믿을 수 없', '놀랍', '세상에', '어머나', '헐', '대박'], weight: 6 },
+    { emotion: 'sad', keywords: ['슬픔', '우울', '아쉽', '안타깝', '눈물', '슬프', '유감', '가슴 아프'], weight: 5 },
+    { emotion: 'embarrassed', keywords: ['부끄', '창피', '쑥스', '민망', '죄송', '미안', '송구'], weight: 5 },
+    { emotion: 'arrogant', keywords: ['거만', '오만', '잘난', '뭘 알아', '모르면', '내가', '나는'], weight: 4 },
+    { emotion: 'thinking', keywords: ['생각', '고려', '검토', '분석', '판단', '보면', '보자면'], weight: 3 },
+    { emotion: 'happy', keywords: ['기쁨', '행복', '좋', '감사', '축하', '다행', '좋습니다', '환영'], weight: 3 },
+    { emotion: 'surprised', keywords: ['놀라', '깜짝', '예상치 못', '의외'], weight: 3 },
+    { emotion: 'tired', keywords: ['피곤', '지침', '힘들', '지겹'], weight: 2 },
+    { emotion: 'listening', keywords: ['듣', '경청', '이해', '알겠', '네', '그렇군'], weight: 1 },
+  ];
   
-  for (const [emotion, keywords] of Object.entries(emotionKeywords)) {
-    for (const keyword of keywords) {
+  let bestMatch: { emotion: AvatarEmotionType; score: number } = { emotion: 'neutral', score: 0 };
+  
+  for (const pattern of emotionPatterns) {
+    let matchCount = 0;
+    for (const keyword of pattern.keywords) {
       if (lowerContent.includes(keyword)) {
-        return emotion as AvatarEmotionType;
+        matchCount++;
+      }
+    }
+    
+    if (matchCount > 0) {
+      const score = matchCount * pattern.weight;
+      if (score > bestMatch.score) {
+        bestMatch = { emotion: pattern.emotion, score };
       }
     }
   }
   
-  return 'neutral';
+  // 디버그 로그
+  if (bestMatch.emotion !== 'neutral') {
+    console.log(`[EmotionAvatar] 감정 분석: "${content.substring(0, 50)}..." → ${bestMatch.emotion} (score: ${bestMatch.score})`);
+  }
+  
+  return bestMatch.emotion;
 }

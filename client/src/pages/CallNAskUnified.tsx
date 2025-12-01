@@ -12,7 +12,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { MessageReference, FollowUpQuestion, TrendingTopic } from "@shared/schema";
 import { getRandomQuestions, extractCharacterName, type SampleQuestion } from "@/data/sampleQuestions";
-import { EmotionAvatar, extractCharacterNameFromMessage, mapEmotionalToneToEmotion, type AvatarEmotionType } from "@/components/EmotionAvatar";
+import { EmotionAvatar, extractCharacterNameFromMessage, mapEmotionalToneToEmotion, analyzeEmotionFromContent, type AvatarEmotionType } from "@/components/EmotionAvatar";
 
 interface Agent {
   id: number;
@@ -944,7 +944,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           <EmotionAvatar
                             groupChatId={groupChatId}
                             characterName={verdictCharacterName}
-                            emotion="neutral"
+                            emotion={analyzeEmotionFromContent(message.content)}
                             size="xl"
                             className="flex-shrink-0 shadow-lg"
                           />
