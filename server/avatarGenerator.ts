@@ -126,8 +126,8 @@ const EMOTION_ORDER: AvatarEmotionType[] = [
 
 const AVATAR_SIZE = 128; // 최종 아바타 크기
 
-// 웹툰 캐릭터 스타일 (특정인을 닮은 캐릭터로 정책 우회)
-const VECTOR_ILLUSTRATION_STYLE = `2D flat vector art style, clean geometric shapes, bold solid colors, minimal shading, thick black outlines, simple but expressive cartoon face, corporate mascot style, Adobe Illustrator aesthetic.`;
+// 플랫 벡터 일러스트 스타일 (풍자 캐리커쳐)
+const VECTOR_ILLUSTRATION_STYLE = `Flat vector illustration style, minimalist design, thick clean black outlines, satirical caricature style, bold solid colors, minimal shading, simple but expressive cartoon face, exaggerated distinctive features for instant recognition, clean geometric shapes.`;
 
 // 한글 이름을 영어로 번역 (유명인/공인 인식용)
 async function translateNameToEnglish(koreanName: string): Promise<string> {
