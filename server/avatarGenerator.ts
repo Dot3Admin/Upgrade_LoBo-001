@@ -266,6 +266,129 @@ function buildSingleEmotionPrompt(characterName: string, emotion: AvatarEmotionT
 The person must be INSTANTLY RECOGNIZABLE as ${characterName}. Capture their distinctive facial features accurately.`;
 }
 
+// 4x4 그리드 16감정 프롬프트 생성 (캐릭터 1명) - 사실적 스타일
+function build4x4GridPrompt(characterName: string, customStyle?: string): string {
+  const style = customStyle || PHOTOREALISTIC_STYLE;
+  
+  const emotionGrid = [
+    ["NEUTRAL", "HAPPY (smiling)", "SAD (tearful)", "ANGRY (furious)"],
+    ["DETERMINED", "WORRIED", "THINKING", "QUESTIONING"],
+    ["LISTENING", "SURPRISED", "SHOCKED", "EMBARRASSED"],
+    ["FLUSTERED", "CONFIDENT", "ARROGANT", "TIRED"]
+  ];
+
+  return `Create a 4x4 grid image showing 16 different facial expressions of ${characterName}.
+
+GRID LAYOUT (4 rows x 4 columns, evenly spaced):
+Row 1: ${emotionGrid[0].join(" | ")}
+Row 2: ${emotionGrid[1].join(" | ")}
+Row 3: ${emotionGrid[2].join(" | ")}
+Row 4: ${emotionGrid[3].join(" | ")}
+
+CRITICAL REQUIREMENTS:
+1. ${characterName} must be INSTANTLY RECOGNIZABLE in EVERY cell - this is THE MOST IMPORTANT requirement
+2. All 16 cells show the SAME person (${characterName}) with CONSISTENT appearance
+3. Only the FACIAL EXPRESSION changes between cells
+4. Each cell is the same size, evenly distributed in a perfect 4x4 grid
+5. Face only, centered in each cell
+6. White background in each cell, NO grid lines needed
+
+STYLE: ${style}
+
+The portrait must clearly look like ${characterName} - their iconic face, features, and characteristics should be unmistakable.`;
+}
+
+// DALL-E 3로 4x4 그리드 생성
+async function generate4x4GridWithDalle(characterName: string, customStyle?: string): Promise<Buffer | null> {
+  const prompt = build4x4GridPrompt(characterName, customStyle);
+  
+  try {
+    console.log(`[🎨 DALL-E] ${characterName} 16감정 4x4 그리드 생성 중...`);
+    
+    const response = await openai.images.generate({
+      model: "dall-e-3",
+      prompt: prompt,
+      n: 1,
+      size: "1024x1024",
+      quality: "hd",
+      response_format: "b64_json"
+    });
+
+    if (response.data?.[0]?.b64_json) {
+      console.log(`[🎨 DALL-E] ${characterName} 16감정 그리드 생성 완료`);
+      return Buffer.from(response.data[0].b64_json, "base64");
+    }
+    return null;
+  } catch (error) {
+    console.error(`[🎨 DALL-E] ${characterName} 그리드 생성 실패:`, error);
+    return null;
+  }
+}
+
+// Imagen 3로 4x4 그리드 생성
+async function generate4x4GridWithImagen3(characterName: string, customStyle?: string): Promise<Buffer | null> {
+  const prompt = build4x4GridPrompt(characterName, customStyle);
+  
+  console.log(`[🎨 Imagen 3] ${characterName} 16감정 4x4 그리드 생성 중...`);
+  const result = await generateImageWithImagen3(prompt);
+  
+  if (result) {
+    console.log(`[🎨 Imagen 3] ${characterName} 16감정 그리드 생성 완료`);
+  }
+  
+  return result;
+}
+
+// 4x4 그리드 이미지를 16개 감정으로 슬라이싱
+async function slice4x4GridToEmotions(
+  imageBuffer: Buffer,
+  uploadsDir: string,
+  characterId: string
+): Promise<Record<AvatarEmotionType, string>> {
+  const emotions: Record<AvatarEmotionType, string> = {
+    neutral: "", happy: "", sad: "", angry: "",
+    determined: "", worried: "", thinking: "", questioning: "",
+    listening: "", surprised: "", shocked: "", embarrassed: "",
+    flustered: "", confident: "", arrogant: "", tired: ""
+  };
+
+  const metadata = await sharp(imageBuffer).metadata();
+  const width = metadata.width || 1024;
+  const height = metadata.height || 1024;
+  const cellWidth = Math.floor(width / 4);
+  const cellHeight = Math.floor(height / 4);
+
+  for (let i = 0; i < EMOTION_ORDER.length; i++) {
+    const emotion = EMOTION_ORDER[i];
+    const row = Math.floor(i / 4);
+    const col = i % 4;
+    
+    try {
+      const slicedBuffer = await sharp(imageBuffer)
+        .extract({
+          left: col * cellWidth,
+          top: row * cellHeight,
+          width: cellWidth,
+          height: cellHeight
+        })
+        .resize(AVATAR_SIZE, AVATAR_SIZE)
+        .png()
+        .toBuffer();
+
+      const filename = `${characterId}_${emotion}.png`;
+      const filePath = path.join(uploadsDir, filename);
+      await fs.promises.writeFile(filePath, slicedBuffer);
+      
+      emotions[emotion] = `/uploads/avatars/${path.basename(uploadsDir)}/${filename}`;
+      console.log(`[🎨] ${characterId} ${emotion} 슬라이싱 완료`);
+    } catch (err) {
+      console.error(`[🎨] ${characterId} ${emotion} 슬라이싱 실패:`, err);
+    }
+  }
+
+  return emotions;
+}
+
 // DALL-E 3로 단일 감정 이미지 생성
 async function generateSingleEmotionWithDalle(characterName: string, emotion: AvatarEmotionType, customStyle?: string): Promise<Buffer | null> {
   const prompt = buildSingleEmotionPrompt(characterName, emotion, customStyle);
@@ -308,7 +431,7 @@ async function generateSingleEmotionWithImagen3(characterName: string, emotion: 
 }
 
 
-// 캐릭터 1명의 16감정 아바타 생성 (개별 감정별 생성)
+// 캐릭터 1명의 16감정 아바타 생성 (4x4 그리드 → 슬라이싱, 사실적 스타일)
 async function generateAllEmotionsForCharacter(
   characterName: string,
   characterId: string,
@@ -316,50 +439,42 @@ async function generateAllEmotionsForCharacter(
   uploadsDir: string,
   provider: ImageProvider = "imagen"
 ): Promise<Record<AvatarEmotionType, string>> {
-  const emotions: Record<AvatarEmotionType, string> = {
-    neutral: "", happy: "", sad: "", angry: "",
-    determined: "", worried: "", thinking: "", questioning: "",
-    listening: "", surprised: "", shocked: "", embarrassed: "",
-    flustered: "", confident: "", arrogant: "", tired: ""
-  };
+  let imageBuffer: Buffer | null = null;
   
   // 한글 이름을 영어로 번역 (AI가 인식할 수 있도록)
   const englishName = await translateNameToEnglish(characterName);
-  console.log(`[🎨] ${characterName} → ${englishName} 16개 감정 개별 생성 시작`);
+  console.log(`[🎨] ${characterName} → ${englishName} 4x4 그리드 생성 시작 (사실적 스타일)`);
   
-  // 16개 감정을 순차적으로 생성
-  for (const emotion of EMOTION_ORDER) {
-    let imageBuffer: Buffer | null = null;
+  // Imagen 3 시도 → 실패시 DALL-E 폴백
+  if (provider === "imagen") {
+    imageBuffer = await generate4x4GridWithImagen3(englishName, customStyle);
     
-    // Imagen 3 시도 → 실패시 DALL-E 폴백
-    if (provider === "imagen") {
-      imageBuffer = await generateSingleEmotionWithImagen3(englishName, emotion, customStyle);
-      
-      if (!imageBuffer) {
-        console.log(`[🎨] ${englishName} ${emotion} Imagen 3 실패 - DALL-E로 폴백`);
-        imageBuffer = await generateSingleEmotionWithDalle(englishName, emotion, customStyle);
-      }
-    } else {
-      imageBuffer = await generateSingleEmotionWithDalle(englishName, emotion, customStyle);
+    if (!imageBuffer) {
+      console.log(`[🎨] ${englishName} Imagen 3 실패 - DALL-E로 폴백`);
+      imageBuffer = await generate4x4GridWithDalle(englishName, customStyle);
     }
-    
-    if (imageBuffer) {
-      // 128x128로 리사이즈하여 저장
-      const resizedBuffer = await sharp(imageBuffer)
-        .resize(AVATAR_SIZE, AVATAR_SIZE)
-        .png()
-        .toBuffer();
-      
-      const filename = `${characterId}_${emotion}.png`;
-      const filePath = path.join(uploadsDir, filename);
-      await fs.promises.writeFile(filePath, resizedBuffer);
-      
-      emotions[emotion] = `/uploads/avatars/${path.basename(uploadsDir)}/${filename}`;
-      console.log(`[🎨] ${characterId} ${emotion} 저장 완료`);
-    } else {
-      console.error(`[🎨] ${characterId} ${emotion} 생성 실패`);
-    }
+  } else {
+    imageBuffer = await generate4x4GridWithDalle(englishName, customStyle);
   }
+  
+  if (!imageBuffer) {
+    console.error(`[🎨] ${characterName} 모든 제공자 실패`);
+    return {
+      neutral: "", happy: "", sad: "", angry: "",
+      determined: "", worried: "", thinking: "", questioning: "",
+      listening: "", surprised: "", shocked: "", embarrassed: "",
+      flustered: "", confident: "", arrogant: "", tired: ""
+    };
+  }
+  
+  // 원본 스프라이트 시트 저장
+  const spriteFilename = `${characterId}_spritesheet.png`;
+  const spriteFilePath = path.join(uploadsDir, spriteFilename);
+  await fs.promises.writeFile(spriteFilePath, imageBuffer);
+  console.log(`[🎨] ${characterName} 스프라이트 시트 저장: ${spriteFilename}`);
+  
+  // 4x4 그리드 슬라이싱
+  const emotions = await slice4x4GridToEmotions(imageBuffer, uploadsDir, characterId);
   
   return emotions;
 }
