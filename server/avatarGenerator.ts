@@ -70,8 +70,8 @@ const GRID_SIZE = 4; // 4x4 grid
 const SPRITE_SIZE = 1024; // 1024x1024 원본 이미지
 const AVATAR_SIZE = 128; // 최종 아바타 크기
 
-// 캐리커처 스타일 (풍자 만화 스타일)
-const CARICATURE_STYLE = `Highly exaggerated satirical caricature art style, reminiscent of traditional boardwalk or editorial cartoons. Extremely distorted and amplified facial features, especially expressive elements. Smooth airbrushed skin texture with soft blended shading and warm saturated skin tones. Hair rendered with soft flowing shapes and highlights. Plain neutral background with no shadows or elements. Humorous, expressive, hand-drawn with digital tools aesthetic.`;
+// 플랫 벡터 아이콘 스타일 (모바일 앱 아바타용)
+const FLAT_VECTOR_STYLE = `A flat vector icon portrait, minimalist design, thick clean black outlines, no shadows, no gradients, isolated on white background. The art style is simple, clean, and icon-like, suitable for a mobile app avatar.`;
 
 // 16가지 감정별 표정 설명 (상세하고 과장된)
 const EMOTION_DESCRIPTIONS: Record<AvatarEmotionType, { en: string; ko: string }> = {
@@ -226,34 +226,34 @@ async function generateImageWithImagen3(prompt: string): Promise<Buffer | null> 
 
 // 4x4 그리드 16감정 프롬프트 생성 (캐릭터 1명)
 function build4x4GridPrompt(characterName: string, customStyle?: string): string {
-  const style = customStyle || CARICATURE_STYLE;
+  const style = customStyle || FLAT_VECTOR_STYLE;
   
   const emotionGrid = [
-    ["NEUTRAL (calm)", "HAPPY (big smile)", "SAD (tearful)", "ANGRY (furious)"],
-    ["DETERMINED (resolute)", "WORRIED (anxious)", "THINKING (contemplative)", "QUESTIONING (curious)"],
-    ["LISTENING (attentive)", "SURPRISED (astonished)", "SHOCKED (stunned)", "EMBARRASSED (blushing)"],
-    ["FLUSTERED (panicked)", "CONFIDENT (proud)", "ARROGANT (condescending)", "TIRED (exhausted)"]
+    ["NEUTRAL", "HAPPY (smiling)", "SAD (tearful)", "ANGRY (furious)"],
+    ["DETERMINED", "WORRIED", "THINKING", "QUESTIONING"],
+    ["LISTENING", "SURPRISED", "SHOCKED", "EMBARRASSED"],
+    ["FLUSTERED", "CONFIDENT", "ARROGANT", "TIRED"]
   ];
 
-  return `Create a 4x4 grid image showing 16 different emotions of ${characterName} in caricature style.
+  return `Create a 4x4 grid image showing 16 different facial expressions of ${characterName}.
 
-Grid layout (4 rows x 4 columns):
-Row 1: ${emotionGrid[0].join(", ")}
-Row 2: ${emotionGrid[1].join(", ")}
-Row 3: ${emotionGrid[2].join(", ")}
-Row 4: ${emotionGrid[3].join(", ")}
+GRID LAYOUT (4 rows x 4 columns, evenly spaced):
+Row 1: ${emotionGrid[0].join(" | ")}
+Row 2: ${emotionGrid[1].join(" | ")}
+Row 3: ${emotionGrid[2].join(" | ")}
+Row 4: ${emotionGrid[3].join(" | ")}
 
 CRITICAL REQUIREMENTS:
-1. Make ${characterName} INSTANTLY RECOGNIZABLE - capture their most distinctive facial features (face shape, eyes, nose, mouth, hair style, wrinkles, any unique characteristics that make them famous)
-2. ALL 16 panels show the SAME person with CONSISTENT appearance
-3. Only FACIAL EXPRESSION changes between panels
-4. Each cell should be clearly separated with visible grid lines
-5. Head and shoulders portrait only, centered in each cell
-6. Plain white/neutral background in each cell
+1. ${characterName} must be INSTANTLY RECOGNIZABLE in EVERY cell - capture their most distinctive features
+2. All 16 cells show the SAME person (${characterName}) with CONSISTENT appearance
+3. Only the FACIAL EXPRESSION changes between cells
+4. Each cell is the same size, evenly distributed in a perfect 4x4 grid
+5. Face only, centered in each cell
+6. White background in each cell, NO grid lines needed
 
-Art Style: ${style}
+ART STYLE: ${style}
 
-IMPORTANT: The subject must be immediately identifiable as ${characterName} - exaggerate their most iconic physical traits in the caricature style while keeping them recognizable.`;
+The portrait must clearly look like ${characterName} - their iconic face, features, and characteristics should be unmistakable.`;
 }
 
 // DALL-E 3로 4x4 그리드 생성
