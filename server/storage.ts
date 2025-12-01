@@ -4253,13 +4253,42 @@ export class DatabaseStorage implements IStorage {
   }
   
   async findAvatarByNormalizedName(normalizedName: string): Promise<CharacterAvatar | undefined> {
-    const results = await db
+    if (!normalizedName) return undefined;
+    
+    // 1단계: 정확히 일치하는 이름 검색
+    let results = await db
+      .select()
+      .from(characterAvatars)
+      .where(eq(characterAvatars.characterName, normalizedName))
+      .orderBy(desc(characterAvatars.createdAt))
+      .limit(1);
+    
+    if (results.length > 0) return results[0];
+    
+    // 2단계: 정규화된 이름이 캐릭터 이름에 포함되어 있는지 검색 (예: "윤석열 대통령" contains "윤석열")
+    results = await db
       .select()
       .from(characterAvatars)
       .where(ilike(characterAvatars.characterName, `%${normalizedName}%`))
       .orderBy(desc(characterAvatars.createdAt))
       .limit(1);
-    return results[0];
+    
+    if (results.length > 0) return results[0];
+    
+    // 3단계: 캐릭터 이름이 정규화된 이름에 포함되어 있는지 검색
+    // (드물지만 DB에 "윤석열"만 있고 검색이 "윤석열 대통령"으로 들어온 경우)
+    const allAvatars = await db
+      .select()
+      .from(characterAvatars)
+      .orderBy(desc(characterAvatars.createdAt));
+    
+    for (const avatar of allAvatars) {
+      if (avatar.characterName && normalizedName.includes(avatar.characterName)) {
+        return avatar;
+      }
+    }
+    
+    return undefined;
   }
   
   async deleteCharacterAvatarsByGroupChat(groupChatId: number): Promise<void> {

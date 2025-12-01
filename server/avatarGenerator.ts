@@ -55,33 +55,50 @@ export function normalizeCharacterName(name: string): string {
   // 괄호 및 괄호 안 내용 제거
   let normalized = name.replace(/\s*[\(\[][^\)\]]*[\)\]]\s*/g, '').trim();
   
-  // 일반적인 직함/접미사 제거 (한국어)
+  // 1단계: 복합 직함 구문 먼저 제거 (순서 중요: 긴 것부터)
+  const multiWordPhrases = [
+    '전 대통령', '현 대통령', '대통령 후보', '전직 대통령',
+    '국민의힘 대표', '더불어민주당 대표', '민주당 대표',
+    '전 총리', '전 장관', '전 의원', '전 검찰총장',
+    'Former President', 'Vice President', 'Prime Minister'
+  ];
+  
+  for (const phrase of multiWordPhrases) {
+    normalized = normalized.replace(new RegExp(phrase, 'gi'), '').trim();
+  }
+  
+  // 2단계: 단일 직함 토큰 제거
   const koreanTitles = [
-    '대통령', '전 대통령', '대통령실', '여사', '의장', '국회의장', '대표', '총리', '장관',
+    '대통령', '대통령실', '여사', '의장', '국회의장', '대표', '총리', '장관',
     '위원장', '비서실장', '수석', '차관', '검사', '판사', '변호사', '교수', '박사',
     '의원', '시장', '도지사', '군수', '구청장', '회장', '사장', '이사장', '원장',
     '대사', '총장', '청장', '처장', '실장', '팀장', '부장', '과장', '계장',
     '더불어민주당', '국민의힘', '민주당', '한나라당', '새누리당', '자유한국당',
-    '관계자', '측근', '참모', '보좌관'
+    '관계자', '측근', '참모', '보좌관', '전'
   ];
   
-  // 영어 직함 제거
   const englishTitles = [
-    'President', 'Former President', 'Vice President', 'Prime Minister',
+    'President', 'Former', 'Vice', 'Prime', 'Minister',
     'Senator', 'Congressman', 'Governor', 'Mayor', 'CEO', 'Chairman',
-    'Dr.', 'Prof.', 'Mr.', 'Mrs.', 'Ms.', 'Sir', 'Lady'
+    'Dr', 'Prof', 'Mr', 'Mrs', 'Ms', 'Sir', 'Lady'
   ];
   
-  for (const title of koreanTitles) {
-    normalized = normalized.replace(new RegExp(`\\s*${title}\\s*`, 'gi'), ' ').trim();
-  }
+  const tokens = normalized.split(/\s+/);
+  const filteredTokens = tokens.filter(token => {
+    const cleanToken = token.replace(/[.,]/g, '');
+    return !koreanTitles.includes(cleanToken) && 
+           !englishTitles.some(t => t.toLowerCase() === cleanToken.toLowerCase());
+  });
   
-  for (const title of englishTitles) {
-    normalized = normalized.replace(new RegExp(`\\s*${title}\\.?\\s*`, 'gi'), ' ').trim();
-  }
+  normalized = filteredTokens.join(' ').trim();
   
   // 여러 공백을 하나로
   normalized = normalized.replace(/\s+/g, ' ').trim();
+  
+  // 빈 결과면 원래 이름에서 첫 번째 의미있는 부분 추출
+  if (!normalized) {
+    normalized = name.split(/[\s\(\[]/)[0].trim();
+  }
   
   console.log(`[🎭 이름 정규화] "${name}" → "${normalized}"`);
   return normalized;
