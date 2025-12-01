@@ -96,8 +96,18 @@ export function EmotionAvatar({
       return data;
     },
     enabled: isEnabled,
-    staleTime: 1000 * 60 * 5,
-    refetchInterval: isGenerating ? 3000 : false,
+    staleTime: 1000 * 30,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      const hasNoAvatars = !data?.avatars || data.avatars.length === 0;
+      const hasNoMatchingAvatar = data?.avatars && characterName && 
+        !data.avatars.some((a: CharacterAvatarResponse) => a.characterName === characterName);
+      if (hasNoAvatars || hasNoMatchingAvatar) {
+        console.log('[EmotionAvatar] Polling for avatars (none found yet)');
+        return 3000;
+      }
+      return false;
+    },
     retry: false
   });
 
