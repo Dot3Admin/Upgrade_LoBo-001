@@ -28,6 +28,15 @@ function initGoogleAuth(): GoogleAuth {
   
   try {
     const credentials = JSON.parse(serviceAccountKey);
+    
+    // 디버그: 자격 증명 확인
+    console.log("[🎨 Imagen 3] 자격 증명 파싱 성공:");
+    console.log(`  - project_id: ${credentials.project_id}`);
+    console.log(`  - client_email: ${credentials.client_email}`);
+    console.log(`  - private_key 존재: ${!!credentials.private_key}`);
+    console.log(`  - private_key 길이: ${credentials.private_key?.length || 0}`);
+    console.log(`  - private_key 시작: ${credentials.private_key?.substring(0, 50)}...`);
+    
     googleAuthClient = new GoogleAuth({
       credentials,
       scopes: ["https://www.googleapis.com/auth/cloud-platform"],
@@ -35,6 +44,7 @@ function initGoogleAuth(): GoogleAuth {
     console.log("[🎨 Imagen 3] Google Auth 클라이언트 초기화 완료");
     return googleAuthClient;
   } catch (error) {
+    console.error("[🎨 Imagen 3] JSON 파싱 오류:", error);
     throw new Error(`Failed to parse GCP_SERVICE_ACCOUNT_KEY: ${(error as Error).message}`);
   }
 }
@@ -300,12 +310,20 @@ export interface SpriteSheetGenerationResult {
 async function generateImageWithImagen3(prompt: string): Promise<Buffer | null> {
   try {
     const auth = initGoogleAuth();
+    console.log("[🎨 Imagen 3] 클라이언트 가져오는 중...");
     const client = await auth.getClient();
+    console.log("[🎨 Imagen 3] 클라이언트 타입:", client.constructor.name);
+    
+    console.log("[🎨 Imagen 3] 요청 헤더 가져오는 중...");
     const headers = await client.getRequestHeaders();
+    const authHeader = (headers as Record<string, string>).Authorization || (headers as Record<string, string>).authorization;
+    console.log("[🎨 Imagen 3] Authorization 헤더 존재:", !!authHeader);
+    console.log("[🎨 Imagen 3] Authorization 헤더 시작:", authHeader?.substring(0, 30) + "...");
     
     const endpoint = `https://${GCP_LOCATION}-aiplatform.googleapis.com/v1/projects/${GCP_PROJECT_ID}/locations/${GCP_LOCATION}/publishers/google/models/${IMAGEN_MODEL}:predict`;
     
     console.log(`[🎨 Imagen 3] API 호출 시작: ${GCP_LOCATION}/${IMAGEN_MODEL}`);
+    console.log(`[🎨 Imagen 3] Endpoint: ${endpoint}`);
     
     const response = await fetch(endpoint, {
       method: "POST",
