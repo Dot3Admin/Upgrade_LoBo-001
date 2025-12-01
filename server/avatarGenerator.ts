@@ -380,15 +380,22 @@ async function generateImageWithImagen3(prompt: string): Promise<Buffer | null> 
   }
 }
 
-// 단일 감정 프롬프트 생성 (캐릭터 1명, 감정 1개)
+// 단일 감정 프롬프트 생성 (캐릭터 1명, 감정 1개) - 사용자 제안 형식
 function buildSingleEmotionPrompt(characterName: string, emotion: AvatarEmotionType, customStyle?: string): string {
-  const style = customStyle || VECTOR_ILLUSTRATION_STYLE;
   const emotionDesc = EMOTION_DESCRIPTIONS[emotion].en;
   
-  return `A 2D vector character who looks like ${characterName}, ${emotionDesc}. ${style}
-
-This character should be instantly recognizable as resembling ${characterName} with their distinctive features captured in vector art style.`;
+  // 사용자 제안 프롬프트 형식: 단순하고 명확한 프로필 아이콘 스타일
+  return `Instruction: Create a profile icon for a chat application. Subject: ${characterName}. Style: Minimalist flat vector illustration, thick clean black outlines, satirical caricature style, 2D game asset icon. Composition: A simple head-and-shoulders portrait facing forward. Expression: ${emotionDesc}. Background: Solid white background. Constraint: No realistic shading, no 3D effects, no complex details. Keep it simple and iconic like an emoji or app icon.`;
 }
+
+// 핵심 감정 4개 (비용 최적화용 - 다른 감정은 neutral 재사용)
+const CORE_EMOTIONS: AvatarEmotionType[] = ["neutral", "happy", "angry", "thinking"];
+
+// 우선순위 감정 8개 (중요도 순)
+const PRIORITY_EMOTIONS: AvatarEmotionType[] = [
+  "neutral", "happy", "angry", "thinking", 
+  "sad", "surprised", "confident", "worried"
+];
 
 // 4x4 그리드 16감정 프롬프트 생성 (캐릭터 1명) - 외모 묘사 기반 (이름 없음)
 function build4x4GridPromptWithDescription(physicalDescription: string, customStyle?: string): string {
@@ -724,7 +731,7 @@ async function generateSingleEmotionWithImagen3(characterName: string, emotion: 
 }
 
 
-// 캐릭터 1명의 16감정 아바타 생성 (4x4 그리드 → 슬라이싱, 외모 묘사 기반)
+// 캐릭터 1명의 16감정 아바타 생성 (개별 초상화 방식 - 인물 인식률 향상)
 async function generateAllEmotionsForCharacter(
   characterName: string,
   characterId: string,
@@ -732,71 +739,115 @@ async function generateAllEmotionsForCharacter(
   uploadsDir: string,
   provider: ImageProvider = "imagen"
 ): Promise<Record<AvatarEmotionType, string>> {
-  let imageBuffer: Buffer | null = null;
+  // 빈 결과 템플릿
+  const emptyResult: Record<AvatarEmotionType, string> = {
+    neutral: "", happy: "", sad: "", angry: "",
+    determined: "", worried: "", thinking: "", questioning: "",
+    listening: "", surprised: "", shocked: "", embarrassed: "",
+    flustered: "", confident: "", arrogant: "", tired: ""
+  };
   
-  // 1단계: 한글 이름을 영어로 번역
-  const englishName = await translateNameToEnglish(characterName);
-  console.log(`[🎨] ${characterName} → ${englishName}`);
+  // 이름 번역 없이 원본 사용 - 한글 이름도 그대로 프롬프트에 전달
+  // Gemini/DALL-E는 한글 이름으로도 유명인 인식 가능
+  console.log(`[🎨] ${characterName} 개별 초상화 방식으로 감정 아바타 생성 시작 (원본 이름 사용)`);
   
-  // 2단계: Gemini로 상세한 외모 묘사 생성 (이름 없이 특징만)
-  const physicalDescription = await generatePhysicalDescription(englishName);
-  console.log(`[🎨] ${characterName} 외모 묘사 완료, 4x4 그리드 생성 시작 (이름 제거, 묘사만 사용)`);
+  const results: Record<AvatarEmotionType, string> = { ...emptyResult };
   
-  // 3단계: 외모 묘사만으로 이미지 생성 (이름 없음 → 정책 우회)
-  if (provider === "imagen") {
-    imageBuffer = await generate4x4GridWithImagen3(physicalDescription, characterName, customStyle);
+  // 생성할 감정 목록 - 우선순위 8개 생성 (비용과 품질의 균형)
+  const emotionsToGenerate = PRIORITY_EMOTIONS; // neutral, happy, angry, thinking, sad, surprised, confident, worried
+  
+  for (const emotion of emotionsToGenerate) {
+    console.log(`[🎨] ${characterName} ${emotion} 생성 중...`);
     
-    if (!imageBuffer) {
-      console.log(`[🎨] ${characterName} Imagen 3 실패 - DALL-E로 폴백`);
-      imageBuffer = await generate4x4GridWithDalle(physicalDescription, characterName, customStyle);
+    // 프롬프트 생성 (사용자 제안 형식 - 원본 이름 사용)
+    const prompt = buildSingleEmotionPrompt(characterName, emotion, customStyle);
+    console.log(`[📝 프롬프트] ${prompt.substring(0, 150)}...`);
+    
+    let imageBuffer: Buffer | null = null;
+    
+    // Imagen 3 시도
+    if (provider === "imagen") {
+      imageBuffer = await generateImageWithImagen3(prompt);
+      
+      if (!imageBuffer) {
+        console.log(`[🎨] ${characterName} ${emotion} - Imagen 3 실패, DALL-E 폴백`);
+        // DALL-E 3 폴백
+        try {
+          const response = await openai.images.generate({
+            model: "dall-e-3",
+            prompt: prompt,
+            n: 1,
+            size: "1024x1024",
+            quality: "standard",
+            response_format: "b64_json"
+          });
+          
+          if (response.data?.[0]?.b64_json) {
+            imageBuffer = Buffer.from(response.data[0].b64_json, "base64");
+            console.log(`[🎨 DALL-E] ${characterName} ${emotion} 생성 완료`);
+          }
+        } catch (dalleError) {
+          console.error(`[🎨 DALL-E] ${characterName} ${emotion} 실패:`, dalleError);
+        }
+      }
+    } else {
+      // DALL-E 직접 사용
+      try {
+        const response = await openai.images.generate({
+          model: "dall-e-3",
+          prompt: prompt,
+          n: 1,
+          size: "1024x1024",
+          quality: "standard",
+          response_format: "b64_json"
+        });
+        
+        if (response.data?.[0]?.b64_json) {
+          imageBuffer = Buffer.from(response.data[0].b64_json, "base64");
+        }
+      } catch (dalleError) {
+        console.error(`[🎨 DALL-E] ${characterName} ${emotion} 실패:`, dalleError);
+      }
     }
-  } else {
-    imageBuffer = await generate4x4GridWithDalle(physicalDescription, characterName, customStyle);
-  }
-  
-  if (!imageBuffer) {
-    console.error(`[🎨] ${characterName} 모든 제공자 실패`);
-    return {
-      neutral: "", happy: "", sad: "", angry: "",
-      determined: "", worried: "", thinking: "", questioning: "",
-      listening: "", surprised: "", shocked: "", embarrassed: "",
-      flustered: "", confident: "", arrogant: "", tired: ""
-    };
-  }
-  
-  // 4단계: 생성된 이미지가 실제 4x4 그리드인지 검증
-  const gridValidation = await validateGridImage(imageBuffer);
-  console.log(`[🔍] ${characterName} 그리드 검증: ${gridValidation.isGrid ? '✅ 그리드' : '❌ 단일 초상화'} (${gridValidation.reason})`);
-  
-  // 검증 실패 시 슬라이싱 중단 - 잘못된 이미지로 아바타 생성 방지
-  if (!gridValidation.isGrid && gridValidation.confidence > 60) {
-    console.error(`[❌] ${characterName} 단일 초상화 감지됨 - 4x4 그리드가 아니므로 슬라이싱 중단`);
-    console.error(`[💡] Imagen 3가 그리드를 생성하지 못했습니다. 다시 시도하거나 프롬프트를 조정해주세요.`);
     
-    // 실패한 이미지는 디버깅용으로 저장
-    const failedFilename = `${characterId}_FAILED_NOT_GRID.png`;
-    const failedFilePath = path.join(uploadsDir, failedFilename);
-    await fs.promises.writeFile(failedFilePath, imageBuffer);
-    console.log(`[📁] 실패한 이미지 저장: ${failedFilename} (디버깅용)`);
+    if (imageBuffer) {
+      // 이미지를 128x128로 리사이즈 후 저장
+      const resizedBuffer = await sharp(imageBuffer)
+        .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: "cover", position: "center" })
+        .png()
+        .toBuffer();
+      
+      const filename = `${characterId}_${emotion}.png`;
+      const filePath = path.join(uploadsDir, filename);
+      await fs.promises.writeFile(filePath, resizedBuffer);
+      
+      const urlPath = `/uploads/avatars/${path.basename(uploadsDir)}/${filename}`;
+      results[emotion] = urlPath;
+      console.log(`[✅] ${characterName} ${emotion} 저장 완료: ${filename}`);
+    } else {
+      console.error(`[❌] ${characterName} ${emotion} 생성 실패`);
+    }
     
-    return {
-      neutral: "", happy: "", sad: "", angry: "",
-      determined: "", worried: "", thinking: "", questioning: "",
-      listening: "", surprised: "", shocked: "", embarrassed: "",
-      flustered: "", confident: "", arrogant: "", tired: ""
-    };
+    // API 속도 제한 방지 (1초 대기)
+    await new Promise(resolve => setTimeout(resolve, 1000));
   }
   
-  // 원본 스프라이트 시트 저장
-  const spriteFilename = `${characterId}_spritesheet.png`;
-  const spriteFilePath = path.join(uploadsDir, spriteFilename);
-  await fs.promises.writeFile(spriteFilePath, imageBuffer);
-  console.log(`[🎨] ${characterName} 스프라이트 시트 저장: ${spriteFilename}`);
+  // 3단계: 생성되지 않은 감정은 neutral 이미지 재사용
+  const neutralUrl = results.neutral;
+  if (neutralUrl) {
+    for (const emotion of EMOTION_ORDER) {
+      if (!results[emotion]) {
+        results[emotion] = neutralUrl;
+        console.log(`[♻️] ${characterName} ${emotion} → neutral 재사용`);
+      }
+    }
+  }
   
-  // 4x4 그리드 슬라이싱
-  const emotions = await slice4x4GridToEmotions(imageBuffer, uploadsDir, characterId);
+  // 최소 1개 이상 생성 성공 확인
+  const successCount = Object.values(results).filter(url => url !== "").length;
+  console.log(`[🎨] ${characterName} 아바타 생성 완료: ${successCount}/16 감정`);
   
-  return emotions;
+  return results;
 }
 
 // 메인 아바타 생성 함수
