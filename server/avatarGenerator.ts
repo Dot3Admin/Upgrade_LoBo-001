@@ -216,7 +216,7 @@ Physical description:`,
 
     const description = response.text?.trim();
     if (description && description.length > 50) {
-      console.log(`[🎨 외모 분석] ${personName} 완료: ${description.substring(0, 100)}...`);
+      console.log(`[🎨 외모 분석] ${personName} 완료 (${description.length}자):\n${description}`);
       // 캐시에 저장
       physicalDescriptionCache.set(cacheKey, description);
       return description;
@@ -804,7 +804,7 @@ async function generateAllEmotionsForCharacter(
   // 1단계: Gemini로 상세 외모 묘사 생성 (모든 감정에 동일하게 사용)
   console.log(`[🎨] ${characterName} 외모 묘사 생성 중...`);
   const physicalDescription = await generatePhysicalDescription(characterName);
-  console.log(`[📝 외모 묘사] ${physicalDescription.substring(0, 200)}...`);
+  console.log(`[📝 외모 묘사] (${physicalDescription.length}자):\n${physicalDescription}`);
   
   const results: Record<AvatarEmotionType, string> = { ...emptyResult };
   
@@ -816,7 +816,7 @@ async function generateAllEmotionsForCharacter(
     
     // 외모 묘사 기반 프롬프트 생성 (이름 대신 상세 특징 사용)
     const prompt = buildSingleEmotionPromptWithDescription(physicalDescription, emotion, customStyle);
-    console.log(`[📝 프롬프트] ${prompt.substring(0, 200)}...`);
+    console.log(`[📝 프롬프트] (${prompt.length}자):\n${prompt}`);
     
     let imageBuffer: Buffer | null = null;
     
