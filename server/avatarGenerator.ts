@@ -394,29 +394,43 @@ This character should be instantly recognizable as resembling ${characterName} w
 function build4x4GridPromptWithDescription(physicalDescription: string, customStyle?: string): string {
   const style = customStyle || VECTOR_ILLUSTRATION_STYLE;
 
-  return `EMOJI SPRITE SHEET: Create a 4x4 grid of 16 emotion icons featuring ONE cartoon character.
+  return `CHARACTER EXPRESSION REFERENCE SHEET - 4x4 TILED GRID LAYOUT
 
-CHARACTER (same person in all 16 squares):
+⚠️ CRITICAL: This is a TILED GRID IMAGE, NOT a single portrait!
+Create exactly 16 SEPARATE small character icons arranged in a 4×4 uniform grid.
+
+GRID STRUCTURE (4 columns × 4 rows = 16 tiles):
+┌─────────┬─────────┬─────────┬─────────┐
+│ Neutral │  Happy  │   Sad   │  Angry  │
+├─────────┼─────────┼─────────┼─────────┤
+│Determined│ Worried │Thinking │Questioning│
+├─────────┼─────────┼─────────┼─────────┤
+│Listening│Surprised│ Shocked │Embarrassed│
+├─────────┼─────────┼─────────┼─────────┤
+│Flustered│Confident│ Arrogant│  Tired  │
+└─────────┴─────────┴─────────┴─────────┘
+
+CHARACTER APPEARANCE (same in ALL 16 tiles):
 ${physicalDescription}
 
-STRICT 4x4 GRID FORMAT - 16 EQUAL SQUARES:
-[😐 Neutral] [😊 Happy] [😢 Sad] [😠 Angry]
-[😤 Determined] [😟 Worried] [🤔 Thinking] [🧐 Questioning]
-[👂 Listening] [😮 Surprised] [😱 Shocked] [😳 Embarrassed]
-[😰 Flustered] [😏 Confident] [😒 Arrogant] [😴 Tired]
+MANDATORY REQUIREMENTS:
+1. EXACTLY 16 separate small squares/tiles in a 4×4 grid
+2. Each tile shows ONE complete head+shoulders portrait
+3. Each tile has PLAIN WHITE or LIGHT GRAY background
+4. The SAME character appears in every tile (identical hair, face shape, clothing)
+5. ONLY the facial expression changes between tiles
+6. Tiles should be clearly separated (like a contact sheet or sprite sheet)
+7. NO text, NO labels, NO borders between tiles
 
-MANDATORY RULES:
-- EXACTLY 16 squares arranged 4 columns × 4 rows
-- Each square contains ONLY the character's HEAD and SHOULDERS
-- Each square has WHITE or LIGHT GRAY background
-- The SAME character with IDENTICAL features in every square
-- Only the FACIAL EXPRESSION changes between squares
-- NO text, labels, or borders between squares
-- Clean separation between each square
+DO NOT:
+- Create a single large portrait
+- Show a full body shot
+- Merge the tiles into one image
+- Add any decorative elements
 
 ART STYLE: ${style}
 
-Think of this like creating 16 emoji stickers of the same person showing different emotions.`;
+This is like creating a video game character emotion sprite sheet or emoji sticker pack - 16 small separate icons of the same person with different expressions, arranged in a grid.`;
 }
 
 // DALL-E 3로 4x4 그리드 생성 (외모 묘사 기반)
@@ -458,6 +472,164 @@ async function generate4x4GridWithImagen3(physicalDescription: string, character
   }
   
   return result;
+}
+
+// 이미지가 실제 4x4 그리드인지 검증 (단일 초상화가 아닌지 확인)
+// 강화된 검증: 에지 감지 + 셀 간 유사도 분석 + 그리드라인 검출
+async function validateGridImage(imageBuffer: Buffer): Promise<{ isGrid: boolean; confidence: number; reason: string }> {
+  try {
+    const metadata = await sharp(imageBuffer).metadata();
+    const width = metadata.width || 1024;
+    const height = metadata.height || 1024;
+    const cellWidth = Math.floor(width / 4);
+    const cellHeight = Math.floor(height / 4);
+    
+    // 1. 각 셀의 중앙 영역 샘플링 (16개 셀)
+    const cellSamples: Buffer[] = [];
+    const cellCentroids: { r: number; g: number; b: number }[] = [];
+    
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 4; col++) {
+        // 셀 중앙의 작은 영역 추출
+        const sampleBuffer = await sharp(imageBuffer)
+          .extract({
+            left: col * cellWidth + Math.floor(cellWidth * 0.25),
+            top: row * cellHeight + Math.floor(cellHeight * 0.25),
+            width: Math.floor(cellWidth * 0.5),
+            height: Math.floor(cellHeight * 0.5)
+          })
+          .resize(16, 16) // 16x16 샘플링
+          .raw()
+          .toBuffer();
+        
+        cellSamples.push(sampleBuffer);
+        
+        // 평균 색상 계산
+        let rSum = 0, gSum = 0, bSum = 0;
+        for (let i = 0; i < sampleBuffer.length; i += 3) {
+          rSum += sampleBuffer[i];
+          gSum += sampleBuffer[i + 1];
+          bSum += sampleBuffer[i + 2];
+        }
+        const pixelCount = sampleBuffer.length / 3;
+        cellCentroids.push({
+          r: rSum / pixelCount,
+          g: gSum / pixelCount,
+          b: bSum / pixelCount
+        });
+      }
+    }
+    
+    // 2. 그리드라인 검출 - 셀 경계 부근의 픽셀 밝기 변화 분석
+    // 그리드라면 셀 경계에서 급격한 색상 변화가 있음
+    let gridlineScore = 0;
+    
+    // 수직 그리드라인 검출 (3개 위치)
+    for (let lineIdx = 1; lineIdx <= 3; lineIdx++) {
+      const x = lineIdx * cellWidth;
+      const lineBuffer = await sharp(imageBuffer)
+        .extract({ left: Math.max(0, x - 2), top: 0, width: 4, height: height })
+        .greyscale()
+        .raw()
+        .toBuffer();
+      
+      // 라인을 따라 픽셀 밝기의 표준편차 계산
+      let sum = 0, sqSum = 0;
+      for (let i = 0; i < lineBuffer.length; i++) {
+        sum += lineBuffer[i];
+        sqSum += lineBuffer[i] * lineBuffer[i];
+      }
+      const mean = sum / lineBuffer.length;
+      const variance = (sqSum / lineBuffer.length) - (mean * mean);
+      const stdDev = Math.sqrt(Math.max(0, variance));
+      
+      // 그리드라인이 있으면 표준편차가 높음 (밝은 배경과 그리드라인의 대비)
+      if (stdDev > 30) gridlineScore++;
+    }
+    
+    // 수평 그리드라인 검출 (3개 위치)
+    for (let lineIdx = 1; lineIdx <= 3; lineIdx++) {
+      const y = lineIdx * cellHeight;
+      const lineBuffer = await sharp(imageBuffer)
+        .extract({ left: 0, top: Math.max(0, y - 2), width: width, height: 4 })
+        .greyscale()
+        .raw()
+        .toBuffer();
+      
+      let sum = 0, sqSum = 0;
+      for (let i = 0; i < lineBuffer.length; i++) {
+        sum += lineBuffer[i];
+        sqSum += lineBuffer[i] * lineBuffer[i];
+      }
+      const mean = sum / lineBuffer.length;
+      const variance = (sqSum / lineBuffer.length) - (mean * mean);
+      const stdDev = Math.sqrt(Math.max(0, variance));
+      
+      if (stdDev > 30) gridlineScore++;
+    }
+    
+    // 3. 셀 간 유사도 분석 - 그리드라면 모든 셀이 "얼굴"이므로 비슷한 구조를 가짐
+    // 단일 초상화라면 상단 셀(머리)과 하단 셀(몸)이 매우 다름
+    let crossCellSimilarity = 0;
+    let comparisonCount = 0;
+    
+    // 대각선 셀 비교 (0,0 vs 3,3), (0,3 vs 3,0), etc.
+    const diagonalPairs = [[0, 15], [3, 12], [5, 10], [6, 9]];
+    for (const [a, b] of diagonalPairs) {
+      const diff = Math.abs(cellCentroids[a].r - cellCentroids[b].r) +
+                   Math.abs(cellCentroids[a].g - cellCentroids[b].g) +
+                   Math.abs(cellCentroids[a].b - cellCentroids[b].b);
+      if (diff < 100) crossCellSimilarity++;
+      comparisonCount++;
+    }
+    
+    // 4. 수직 연속성 분석 - 단일 초상화는 수직으로 연속적인 구조
+    // 그리드는 각 행이 독립적
+    let verticalContinuity = 0;
+    for (let col = 0; col < 4; col++) {
+      for (let row = 0; row < 3; row++) {
+        const idx1 = row * 4 + col;
+        const idx2 = (row + 1) * 4 + col;
+        const diff = Math.abs(cellCentroids[idx1].r - cellCentroids[idx2].r) +
+                     Math.abs(cellCentroids[idx1].g - cellCentroids[idx2].g) +
+                     Math.abs(cellCentroids[idx1].b - cellCentroids[idx2].b);
+        if (diff < 50) verticalContinuity++;
+      }
+    }
+    
+    // 5. 배경 밝기 분석 - 그리드의 각 셀은 밝은 배경을 가져야 함
+    let brightCellCount = 0;
+    for (const centroid of cellCentroids) {
+      const brightness = (centroid.r + centroid.g + centroid.b) / 3;
+      if (brightness > 180) brightCellCount++;
+    }
+    
+    // 종합 판정
+    // - 그리드라인 점수: 6개 중 몇 개 감지 (높을수록 그리드)
+    // - 대각선 유사도: 4개 중 몇 개 유사 (높을수록 그리드)
+    // - 수직 연속성: 12개 중 몇 개 연속 (높을수록 단일 초상화)
+    // - 밝은 셀: 16개 중 몇 개 (높을수록 그리드)
+    
+    const gridScore = (gridlineScore * 10) + (crossCellSimilarity * 15) + (brightCellCount * 3);
+    const portraitScore = verticalContinuity * 8;
+    
+    const isLikelyGrid = gridScore > portraitScore + 20;
+    const confidence = isLikelyGrid ? 
+      Math.min(100, 50 + (gridScore - portraitScore) / 2) :
+      Math.max(0, 50 - (portraitScore - gridScore) / 2);
+    
+    const details = `그리드라인=${gridlineScore}/6, 대각선유사=${crossCellSimilarity}/4, 수직연속=${verticalContinuity}/12, 밝은셀=${brightCellCount}/16`;
+    console.log(`[🔍 그리드 검증] ${details}, 점수: 그리드${gridScore} vs 초상화${portraitScore}`);
+    
+    if (isLikelyGrid) {
+      return { isGrid: true, confidence, reason: `그리드 확인 - ${details}` };
+    } else {
+      return { isGrid: false, confidence: 100 - confidence, reason: `단일 초상화 의심 - ${details}` };
+    }
+  } catch (error) {
+    console.error("[🔍 그리드 검증] 오류:", error);
+    return { isGrid: true, confidence: 50, reason: "검증 실패 - 기본 통과" };
+  }
 }
 
 // 4x4 그리드 이미지를 16개 감정으로 슬라이싱
@@ -584,6 +756,29 @@ async function generateAllEmotionsForCharacter(
   
   if (!imageBuffer) {
     console.error(`[🎨] ${characterName} 모든 제공자 실패`);
+    return {
+      neutral: "", happy: "", sad: "", angry: "",
+      determined: "", worried: "", thinking: "", questioning: "",
+      listening: "", surprised: "", shocked: "", embarrassed: "",
+      flustered: "", confident: "", arrogant: "", tired: ""
+    };
+  }
+  
+  // 4단계: 생성된 이미지가 실제 4x4 그리드인지 검증
+  const gridValidation = await validateGridImage(imageBuffer);
+  console.log(`[🔍] ${characterName} 그리드 검증: ${gridValidation.isGrid ? '✅ 그리드' : '❌ 단일 초상화'} (${gridValidation.reason})`);
+  
+  // 검증 실패 시 슬라이싱 중단 - 잘못된 이미지로 아바타 생성 방지
+  if (!gridValidation.isGrid && gridValidation.confidence > 60) {
+    console.error(`[❌] ${characterName} 단일 초상화 감지됨 - 4x4 그리드가 아니므로 슬라이싱 중단`);
+    console.error(`[💡] Imagen 3가 그리드를 생성하지 못했습니다. 다시 시도하거나 프롬프트를 조정해주세요.`);
+    
+    // 실패한 이미지는 디버깅용으로 저장
+    const failedFilename = `${characterId}_FAILED_NOT_GRID.png`;
+    const failedFilePath = path.join(uploadsDir, failedFilename);
+    await fs.promises.writeFile(failedFilePath, imageBuffer);
+    console.log(`[📁] 실패한 이미지 저장: ${failedFilename} (디버깅용)`);
+    
     return {
       neutral: "", happy: "", sad: "", angry: "",
       determined: "", worried: "", thinking: "", questioning: "",
