@@ -936,22 +936,46 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   data-testid={`message-${message.id}`}
                 >
                   <div className={`max-w-[80%] ${isUser ? 'order-2' : 'order-1'}`}>
-                    {/* VERDICT 캐릭터 헤더 with EmotionAvatar */}
+                    {/* VERDICT 캐릭터 메시지 - 메신저 스타일 */}
                     {isVerdictMessage && verdictCharacterName && (
-                      <div className="flex items-center gap-2 mb-2">
-                        <EmotionAvatar
-                          groupChatId={groupChatId}
-                          characterName={verdictCharacterName}
-                          emotion="neutral"
-                          size="md"
-                          className="flex-shrink-0"
-                        />
-                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                          {verdictCharacterName}
-                        </span>
-                        <span className="text-xs text-gray-500">
-                          {formatMessageTime(message.createdAt)}
-                        </span>
+                      <div className="flex items-start gap-4">
+                        {/* 아바타 영역 */}
+                        <div className="flex flex-col items-center flex-shrink-0">
+                          <EmotionAvatar
+                            groupChatId={groupChatId}
+                            characterName={verdictCharacterName}
+                            emotion="neutral"
+                            size="xl"
+                            className="flex-shrink-0 shadow-lg"
+                          />
+                          <span className="mt-2 text-sm font-semibold text-gray-800 dark:text-gray-200 text-center max-w-[128px]">
+                            {verdictCharacterName}
+                          </span>
+                          <span className="text-xs text-gray-500 dark:text-gray-400">
+                            {formatMessageTime(message.createdAt)}
+                          </span>
+                        </div>
+                        
+                        {/* 말풍선 영역 */}
+                        <div className="flex-1 relative">
+                          {/* 말풍선 꼬리 */}
+                          <div className="absolute left-0 top-8 w-0 h-0 border-t-[10px] border-t-transparent border-b-[10px] border-b-transparent border-r-[12px] border-r-gray-100 dark:border-r-gray-800 -translate-x-full"></div>
+                          <div
+                            className="bg-gray-100 dark:bg-gray-800 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm"
+                          >
+                            <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
+                              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                {(() => {
+                                  // 말풍선 안의 화자 이름과 이모지 제거 (예: **🏛️ 윤석열**)
+                                  let cleanContent = message.content;
+                                  // 첫 줄의 **이모지 캐릭터이름** 패턴 제거
+                                  cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
+                                  return cleanContent.trim();
+                                })()}
+                              </ReactMarkdown>
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     )}
                     
@@ -973,16 +997,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       </div>
                     )}
                     
-                    <div
-                      className={`minimal-message ${isUser ? 'user' : 'assistant'}`}
-                      style={{ marginBottom: '8px' }}
-                    >
-                      <div className={`${isUser ? '' : 'prose prose-sm max-w-none dark:prose-invert'} leading-relaxed`}>
-                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                          {message.content}
-                        </ReactMarkdown>
+                    {/* 일반 메시지 (VERDICT이 아닌 경우) */}
+                    {!isVerdictMessage && (
+                      <div
+                        className={`minimal-message ${isUser ? 'user' : 'assistant'}`}
+                        style={{ marginBottom: '8px' }}
+                      >
+                        <div className={`${isUser ? '' : 'prose prose-sm max-w-none dark:prose-invert'} leading-relaxed`}>
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                            {message.content}
+                          </ReactMarkdown>
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {!isUser && message.references && message.references.length > 0 && (
                       <div className="mt-2 space-y-1">

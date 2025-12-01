@@ -21,7 +21,7 @@ interface EmotionAvatarProps {
   characterId?: string;
   characterName?: string;
   emotion?: AvatarEmotionType | string | null;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
   fallbackIcon?: string;
   autoGenerate?: boolean;
@@ -44,7 +44,8 @@ const EMOTION_COLOR_MAP: Record<AvatarEmotionType, string> = {
 const SIZE_MAP = {
   sm: 'w-6 h-6 text-xs',
   md: 'w-8 h-8 text-sm',
-  lg: 'w-12 h-12 text-base'
+  lg: 'w-12 h-12 text-base',
+  xl: 'w-32 h-32 text-xl'
 };
 
 function normalizeCharacterId(name: string): string {
