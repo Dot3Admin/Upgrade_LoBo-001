@@ -1,4 +1,4 @@
-import { GoogleGenAI, Modality } from "@google/genai";
+import { GoogleAuth } from "google-auth-library";
 import OpenAI from "openai";
 import sharp from "sharp";
 import fs from "fs";
@@ -6,20 +6,45 @@ import path from "path";
 import { storage } from "./storage";
 import type { InsertCharacterAvatar, AvatarEmotionType } from "@shared/schema";
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY || ""
-});
+// Vertex AI Imagen 3 클라이언트 설정
+const GCP_PROJECT_ID = process.env.GCP_PROJECT_ID || "";
+const GCP_LOCATION = process.env.GCP_LOCATION || "us-central1";
+const IMAGEN_MODEL = "imagen-3.0-generate-001";
 
-// OpenAI DALL-E 3 클라이언트 (Gemini 폴백용)
+// 서비스 계정 인증을 위한 GoogleAuth 클라이언트
+let googleAuthClient: GoogleAuth | null = null;
+
+function initGoogleAuth(): GoogleAuth {
+  if (googleAuthClient) return googleAuthClient;
+  
+  const serviceAccountKey = process.env.GCP_SERVICE_ACCOUNT_KEY;
+  if (!serviceAccountKey) {
+    throw new Error("GCP_SERVICE_ACCOUNT_KEY environment variable is not set");
+  }
+  
+  try {
+    const credentials = JSON.parse(serviceAccountKey);
+    googleAuthClient = new GoogleAuth({
+      credentials,
+      scopes: ["https://www.googleapis.com/auth/cloud-platform"],
+    });
+    console.log("[🎨 Imagen 3] Google Auth 클라이언트 초기화 완료");
+    return googleAuthClient;
+  } catch (error) {
+    throw new Error(`Failed to parse GCP_SERVICE_ACCOUNT_KEY: ${(error as Error).message}`);
+  }
+}
+
+// OpenAI DALL-E 3 클라이언트 (Imagen 3 폴백용)
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY || ""
 });
 
 // 이미지 생성 제공자 타입
-type ImageProvider = "gemini" | "dalle";
+type ImageProvider = "imagen" | "dalle";
 
 // 현재 사용할 제공자 (할당량 초과 시 자동 전환)
-let currentProvider: ImageProvider = "gemini";
+let currentProvider: ImageProvider = "imagen";
 
 const EMOTION_ORDER: AvatarEmotionType[] = ["happy", "angry", "sad", "neutral"];
 const GRID_SIZE = 4;
@@ -145,6 +170,234 @@ async function sliceDalleGridToEmotions(
   return emotions;
 }
 
+// Vertex AI Imagen 3 API 호출 함수
+async function generateImageWithImagen3(prompt: string): Promise<Buffer | null> {
+  try {
+    const auth = initGoogleAuth();
+    const client = await auth.getClient();
+    
+    // getRequestHeaders()를 사용하여 올바른 Authorization 헤더 얻기
+    const headers = await client.getRequestHeaders();
+    
+    const endpoint = `https://${GCP_LOCATION}-aiplatform.googleapis.com/v1/projects/${GCP_PROJECT_ID}/locations/${GCP_LOCATION}/publishers/google/models/${IMAGEN_MODEL}:predict`;
+    
+    console.log(`[🎨 Imagen 3] API 호출 시작: ${GCP_LOCATION}/${IMAGEN_MODEL}`);
+    
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        ...headers,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        instances: [{ prompt }],
+        parameters: {
+          sampleCount: 1,
+          aspectRatio: "1:1",
+        },
+      }),
+    });
+    
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`[🎨 Imagen 3] API 오류 (${response.status}):`, errorText);
+      
+      // 할당량 초과 시 DALL-E로 폴백
+      if (response.status === 429 || errorText.includes("RESOURCE_EXHAUSTED")) {
+        console.log("[🎨 Imagen 3] 할당량 초과 - DALL-E로 폴백");
+        currentProvider = "dalle";
+      }
+      return null;
+    }
+    
+    const data = await response.json();
+    
+    // Imagen 3 응답에서 base64 이미지 추출
+    const predictions = data.predictions;
+    if (!predictions || predictions.length === 0) {
+      console.error("[🎨 Imagen 3] 응답에 이미지 없음");
+      return null;
+    }
+    
+    const base64Image = predictions[0].bytesBase64Encoded;
+    if (!base64Image) {
+      console.error("[🎨 Imagen 3] base64 이미지 데이터 없음");
+      return null;
+    }
+    
+    console.log("[🎨 Imagen 3] 이미지 생성 완료");
+    return Buffer.from(base64Image, "base64");
+    
+  } catch (error) {
+    console.error("[🎨 Imagen 3] 오류:", error);
+    return null;
+  }
+}
+
+// Imagen 3로 캐릭터 4개 감정을 2x2 그리드로 생성
+async function generateCharacterEmotionsWithImagen3(
+  characterName: string,
+  style: string
+): Promise<Buffer | null> {
+  const prompt = `Create a 2x2 grid image showing 4 different emotions of ${characterName}:
+- Top-left: HAPPY - smiling warmly, bright eyes, genuine joy
+- Top-right: ANGRY - furious expression, furrowed brows, intense gaze  
+- Bottom-left: SAD - downcast eyes, sorrowful expression, melancholic
+- Bottom-right: NEUTRAL - calm and composed, relaxed features
+
+Style: ${style}
+Important: 
+- Same character in all 4 panels with consistent appearance (hair, clothing, distinctive features)
+- Only facial expression changes between panels
+- Clear 2x2 grid layout with visible divisions
+- Make ${characterName} instantly recognizable with their well-known features
+- Square format (1024x1024), each cell approximately 512x512`;
+
+  console.log(`[🎨 Imagen 3] ${characterName} 4감정 그리드 생성 중...`);
+  const result = await generateImageWithImagen3(prompt);
+  
+  if (result) {
+    console.log(`[🎨 Imagen 3] ${characterName} 4감정 그리드 생성 완료`);
+  }
+  
+  return result;
+}
+
+// Imagen 3 기반 캐릭터별 4감정 그리드 생성 (캐릭터당 1회 API 호출)
+async function generateAvatarsWithImagen3(
+  request: SpriteSheetGenerationRequest
+): Promise<SpriteSheetGenerationResult> {
+  const { agentId, groupChatId, characters, customPromptStyle } = request;
+  const idPrefix = groupChatId ? `gc_${groupChatId}` : `agent_${agentId}`;
+  
+  const defaultStyle = "Modern 2D game asset, high-quality vector, cel-shaded, thick clean outlines, expressive caricature, vibrant, isolated on white.";
+  const style = customPromptStyle || defaultStyle;
+  
+  const uploadsDir = path.join(process.cwd(), "uploads", "avatars", idPrefix);
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+
+  console.log(`[🎨 Imagen 3] ${characters.length}명 캐릭터 아바타 생성 시작 (${idPrefix})`);
+
+  const allAvatars: Array<{
+    characterId: string;
+    characterName: string;
+    emotions: Record<AvatarEmotionType, string>;
+  }> = [];
+
+  for (const character of characters) {
+    // Imagen 3로 4개 감정을 2x2 그리드로 생성
+    const gridBuffer = await generateCharacterEmotionsWithImagen3(character.characterName, style);
+    
+    if (gridBuffer) {
+      // 2x2 그리드 슬라이싱 (DALL-E와 동일한 함수 재사용)
+      const emotions = await sliceDalleGridToEmotions(gridBuffer, uploadsDir, character.characterId);
+      
+      // 스프라이트 시트도 저장
+      const spriteFilename = `${character.characterId}_grid.png`;
+      const spriteFilePath = path.join(uploadsDir, spriteFilename);
+      await fs.promises.writeFile(spriteFilePath, gridBuffer);
+      const spriteSheetUrl = `/uploads/avatars/${idPrefix}/${spriteFilename}`;
+      
+      // 하나라도 성공한 경우에만 DB에 저장
+      if (Object.values(emotions).some(url => url !== "")) {
+        let existingAvatar;
+        if (groupChatId) {
+          existingAvatar = await storage.getCharacterAvatarByGroupChat(groupChatId, character.characterId);
+        } else if (agentId) {
+          existingAvatar = await storage.getCharacterAvatar(agentId, character.characterId);
+        }
+        
+        const avatarData: InsertCharacterAvatar = {
+          agentId: agentId || null,
+          groupChatId: groupChatId || null,
+          characterId: character.characterId,
+          characterName: character.characterName,
+          spriteSheetUrl: spriteSheetUrl,
+          happyImageUrl: emotions.happy || null,
+          angryImageUrl: emotions.angry || null,
+          sadImageUrl: emotions.sad || null,
+          neutralImageUrl: emotions.neutral || null,
+          rowIndex: character.rowIndex,
+          promptUsed: `Imagen 3 (2x2 grid): ${style}`,
+        };
+
+        if (existingAvatar) {
+          await storage.updateCharacterAvatar(existingAvatar.id, avatarData);
+        } else {
+          await storage.createCharacterAvatar(avatarData);
+        }
+
+        allAvatars.push({
+          characterId: character.characterId,
+          characterName: character.characterName,
+          emotions
+        });
+        
+        console.log(`[🎨 Imagen 3] ${character.characterName} 4감정 아바타 저장 완료`);
+      }
+    } else {
+      console.warn(`[🎨 Imagen 3] ${character.characterName} 그리드 생성 실패 - DALL-E로 폴백 시도`);
+      // 개별 캐릭터 실패 시 DALL-E로 폴백
+      const dalleBuffer = await generateCharacterEmotionsWithDalle(character.characterName, style);
+      if (dalleBuffer) {
+        const emotions = await sliceDalleGridToEmotions(dalleBuffer, uploadsDir, character.characterId);
+        
+        const spriteFilename = `${character.characterId}_grid.png`;
+        const spriteFilePath = path.join(uploadsDir, spriteFilename);
+        await fs.promises.writeFile(spriteFilePath, dalleBuffer);
+        const spriteSheetUrl = `/uploads/avatars/${idPrefix}/${spriteFilename}`;
+        
+        if (Object.values(emotions).some(url => url !== "")) {
+          let existingAvatar;
+          if (groupChatId) {
+            existingAvatar = await storage.getCharacterAvatarByGroupChat(groupChatId, character.characterId);
+          } else if (agentId) {
+            existingAvatar = await storage.getCharacterAvatar(agentId, character.characterId);
+          }
+          
+          const avatarData: InsertCharacterAvatar = {
+            agentId: agentId || null,
+            groupChatId: groupChatId || null,
+            characterId: character.characterId,
+            characterName: character.characterName,
+            spriteSheetUrl: spriteSheetUrl,
+            happyImageUrl: emotions.happy || null,
+            angryImageUrl: emotions.angry || null,
+            sadImageUrl: emotions.sad || null,
+            neutralImageUrl: emotions.neutral || null,
+            rowIndex: character.rowIndex,
+            promptUsed: `DALL-E 3 fallback (2x2 grid): ${style}`,
+          };
+
+          if (existingAvatar) {
+            await storage.updateCharacterAvatar(existingAvatar.id, avatarData);
+          } else {
+            await storage.createCharacterAvatar(avatarData);
+          }
+
+          allAvatars.push({
+            characterId: character.characterId,
+            characterName: character.characterName,
+            emotions
+          });
+          
+          console.log(`[🎨 DALL-E 폴백] ${character.characterName} 4감정 아바타 저장 완료`);
+        }
+      }
+    }
+  }
+
+  console.log(`[🎨 Imagen 3] 완료 - ${allAvatars.length}/${characters.length}명 캐릭터 아바타 저장됨`);
+
+  return {
+    success: allAvatars.length > 0,
+    avatars: allAvatars,
+    error: allAvatars.length === 0 ? "Avatar generation failed for all characters" : undefined
+  };
+}
+
 // DALL-E 기반 캐릭터별 4감정 그리드 생성 (비용 최적화: 캐릭터당 1회 API 호출)
 async function generateAvatarsWithDalle(
   request: SpriteSheetGenerationRequest
@@ -250,134 +503,14 @@ export async function generateSpriteSheet(
   }
 
   const characterNames = characters.map(c => c.characterName).join(", ");
-  const defaultStyle = "Modern 2D game asset, high-quality vector, cel-shaded, thick clean outlines, expressive caricature, vibrant, isolated on white.";
-  
-  const prompt = `Create a 4x4 grid sprite sheet (1024x1024 pixels total, each cell 256x256 pixels).
 
-Layout:
-- 4 rows (one for each character): ${characterNames}
-- 4 columns (emotions in order): Happy, Angry, Sad, Neutral
-
-Each character should have consistent features across all 4 emotions, only the facial expression changes.
-Keep a clear grid layout with visible divisions between cells.
-
-Style: ${customPromptStyle || defaultStyle}
-
-Important: Make sure each character is clearly distinguishable and the emotions are clearly visible in their facial expressions.`;
-
-  // Gemini 할당량 초과 시 DALL-E로 폴백
-  if (currentProvider === "dalle") {
-    console.log(`[🎭 아바타 생성] DALL-E 모드 활성화 (Gemini 할당량 초과)`);
+  // Imagen 3 사용 (기본) 또는 DALL-E 폴백
+  if (currentProvider === "imagen") {
+    console.log(`[🎭 아바타 생성] Imagen 3로 아바타 생성 시작 - ${characterNames} (${idPrefix})`);
+    return generateAvatarsWithImagen3(request);
+  } else {
+    console.log(`[🎭 아바타 생성] DALL-E 모드 활성화 (Imagen 3 할당량 초과)`);
     return generateAvatarsWithDalle(request);
-  }
-
-  try {
-    console.log(`[🎭 아바타 생성] Gemini Imagen으로 스프라이트 시트 생성 시작 - ${characterNames} (${idPrefix})`);
-    
-    const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash-exp-image-generation",
-      contents: prompt,
-      config: {
-        responseModalities: [Modality.TEXT, Modality.IMAGE],
-      },
-    });
-
-    const candidate = response.candidates?.[0];
-    const imagePart = candidate?.content?.parts?.find((part: any) => part.inlineData);
-    
-    if (!imagePart?.inlineData?.data) {
-      console.error("[🎭 아바타 생성] 이미지 데이터 없음:", JSON.stringify(response, null, 2));
-      return {
-        success: false,
-        error: "No image data in Gemini response"
-      };
-    }
-
-    console.log(`[🎭 아바타 생성] Gemini 이미지 생성 완료, 슬라이싱 시작...`);
-
-    const imageBuffer = Buffer.from(imagePart.inlineData.data, "base64");
-    
-    const uploadsDir = path.join(process.cwd(), "uploads", "avatars", idPrefix);
-    if (!fs.existsSync(uploadsDir)) {
-      fs.mkdirSync(uploadsDir, { recursive: true });
-    }
-    
-    const spriteSheetPath = path.join(uploadsDir, "sprite_sheet.png");
-    await fs.promises.writeFile(spriteSheetPath, imageBuffer);
-    const spriteSheetUrl = `/uploads/avatars/${idPrefix}/sprite_sheet.png`;
-    
-    const slicedAvatars = await sliceSpriteSheetFromBuffer(imageBuffer, idPrefix, characters);
-    
-    if (!slicedAvatars.success) {
-      return {
-        success: false,
-        error: slicedAvatars.error
-      };
-    }
-
-    for (const avatar of slicedAvatars.avatars!) {
-      let existingAvatar;
-      if (groupChatId) {
-        existingAvatar = await storage.getCharacterAvatarByGroupChat(groupChatId, avatar.characterId);
-      } else if (agentId) {
-        existingAvatar = await storage.getCharacterAvatar(agentId, avatar.characterId);
-      }
-      
-      const avatarData: InsertCharacterAvatar = {
-        agentId: agentId || null,
-        groupChatId: groupChatId || null,
-        characterId: avatar.characterId,
-        characterName: avatar.characterName,
-        spriteSheetUrl: spriteSheetUrl,
-        happyImageUrl: avatar.emotions.happy,
-        angryImageUrl: avatar.emotions.angry,
-        sadImageUrl: avatar.emotions.sad,
-        neutralImageUrl: avatar.emotions.neutral,
-        rowIndex: avatar.rowIndex,
-        promptUsed: prompt,
-      };
-
-      if (existingAvatar) {
-        await storage.updateCharacterAvatar(existingAvatar.id, avatarData);
-      } else {
-        await storage.createCharacterAvatar(avatarData);
-      }
-    }
-
-    console.log(`[🎭 아바타 생성] 완료 - ${characters.length}명 캐릭터의 아바타 저장됨 (${idPrefix})`);
-
-    return {
-      success: true,
-      spriteSheetUrl: spriteSheetUrl,
-      avatars: slicedAvatars.avatars
-    };
-
-  } catch (error: any) {
-    console.error("[🎭 아바타 생성] 오류:", error);
-    
-    // 429 할당량 초과 에러 감지 시 DALL-E로 자동 전환
-    // Google API 에러는 대문자 "Quota"로 시작하고, status가 문자열일 수 있음
-    const errorMessage = (error?.message || "").toLowerCase();
-    const errorStatus = error?.status;
-    const isQuotaError = 
-      errorStatus === 429 || 
-      errorStatus === "RESOURCE_EXHAUSTED" ||
-      errorMessage.includes("quota") || 
-      errorMessage.includes("resource_exhausted") ||
-      errorMessage.includes("rate limit") ||
-      errorMessage.includes("exceeded");
-    
-    if (isQuotaError) {
-      console.log(`[🎭 아바타 생성] ⚠️ Gemini 할당량 초과 감지 - DALL-E로 폴백 전환`);
-      console.log(`[🎭 아바타 생성] 에러 상세: status=${errorStatus}, message="${error?.message?.substring(0, 100)}..."`);
-      currentProvider = "dalle";
-      return generateAvatarsWithDalle(request);
-    }
-    
-    return {
-      success: false,
-      error: `Avatar generation failed: ${(error as Error).message}`
-    };
   }
 }
 
@@ -631,87 +764,55 @@ export async function generateSingleCharacterAvatar(
   const groupChatId = typeof idOrOptions === 'object' ? idOrOptions.groupChatId : undefined;
   const idPrefix = groupChatId ? `gc_${groupChatId}` : `agent_${agentId}`;
   
-  const prompt = `Create 4 emotion portraits for the character "${characterName}" in a horizontal row layout.
-
-Layout: 4 square images side by side (1024x256 total, each cell 256x256 pixels)
-Emotions from left to right: Happy (smiling), Angry (furious), Sad (crying/dejected), Neutral (calm/expressionless)
-
-Character should have consistent features across all emotions - same hair, clothing, distinctive features.
-Only the facial expression changes between each portrait.
-
-Style: Modern 2D game asset, high-quality vector, cel-shaded, thick clean outlines, expressive caricature, vibrant, isolated on white.
-
-Important: The character must be instantly recognizable as "${characterName}" with their well-known features.`;
-
-  try {
-    console.log(`[🎭 단일 캐릭터] Gemini로 ${characterName} 아바타 생성 시작 (${idPrefix})`);
-    
-    const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash-exp-image-generation",
-      contents: prompt,
-      config: {
-        responseModalities: [Modality.TEXT, Modality.IMAGE],
-      },
-    });
-
-    const candidate = response.candidates?.[0];
-    const imagePart = candidate?.content?.parts?.find((part: any) => part.inlineData);
-    
-    if (!imagePart?.inlineData?.data) {
+  const defaultStyle = "Modern 2D game asset, high-quality vector, cel-shaded, thick clean outlines, expressive caricature, vibrant, isolated on white.";
+  
+  console.log(`[🎭 단일 캐릭터] ${characterName} 아바타 생성 시작 (${idPrefix})`);
+  
+  // Imagen 3로 2x2 그리드 생성
+  const gridBuffer = await generateCharacterEmotionsWithImagen3(characterName, defaultStyle);
+  
+  if (!gridBuffer) {
+    console.log(`[🎭 단일 캐릭터] Imagen 3 실패 - DALL-E로 폴백`);
+    // DALL-E 폴백
+    const dalleBuffer = await generateCharacterEmotionsWithDalle(characterName, defaultStyle);
+    if (!dalleBuffer) {
       return {
         success: false,
-        error: "No image data in Gemini response for single character"
+        error: "Avatar generation failed with both Imagen 3 and DALL-E"
       };
     }
-
-    const imageBuffer = Buffer.from(imagePart.inlineData.data, "base64");
     
+    // DALL-E 결과 처리
+    return processAvatarGrid(dalleBuffer, agentId, groupChatId, idPrefix, characterId, characterName, `DALL-E 3 (2x2 grid): ${defaultStyle}`);
+  }
+  
+  // Imagen 3 결과 처리
+  return processAvatarGrid(gridBuffer, agentId, groupChatId, idPrefix, characterId, characterName, `Imagen 3 (2x2 grid): ${defaultStyle}`);
+}
+
+async function processAvatarGrid(
+  gridBuffer: Buffer,
+  agentId: number | undefined,
+  groupChatId: number | undefined,
+  idPrefix: string,
+  characterId: string,
+  characterName: string,
+  promptUsed: string
+): Promise<SpriteSheetGenerationResult> {
+  try {
     const uploadsDir = path.join(process.cwd(), "uploads", "avatars", idPrefix);
     if (!fs.existsSync(uploadsDir)) {
       fs.mkdirSync(uploadsDir, { recursive: true });
     }
-
-    const spriteFilename = `${characterId}_sprite.png`;
-    const spriteFilePath = path.join(uploadsDir, spriteFilename);
-    await fs.promises.writeFile(spriteFilePath, imageBuffer);
-    const spriteSheetUrl = `/uploads/avatars/${idPrefix}/${spriteFilename}`;
-
-    const metadata = await sharp(imageBuffer).metadata();
-    const actualWidth = metadata.width || 1024;
-    const actualHeight = metadata.height || 256;
     
-    const cellWidth = Math.floor(actualWidth / 4);
-    const cellHeight = actualHeight;
-
-    const emotions: Record<AvatarEmotionType, string> = {
-      happy: "",
-      angry: "",
-      sad: "",
-      neutral: ""
-    };
-
-    for (let colIndex = 0; colIndex < EMOTION_ORDER.length; colIndex++) {
-      const emotion = EMOTION_ORDER[colIndex];
-      const left = colIndex * cellWidth;
-
-      const slicedBuffer = await sharp(imageBuffer)
-        .extract({
-          left,
-          top: 0,
-          width: cellWidth,
-          height: cellHeight
-        })
-        .resize(AVATAR_SIZE, AVATAR_SIZE)
-        .png()
-        .toBuffer();
-
-      const filename = `${characterId}_${emotion}.png`;
-      const filePath = path.join(uploadsDir, filename);
-      
-      await fs.promises.writeFile(filePath, slicedBuffer);
-      
-      emotions[emotion] = `/uploads/avatars/${idPrefix}/${filename}`;
-    }
+    // 2x2 그리드 슬라이싱
+    const emotions = await sliceDalleGridToEmotions(gridBuffer, uploadsDir, characterId);
+    
+    // 스프라이트 시트도 저장
+    const spriteFilename = `${characterId}_grid.png`;
+    const spriteFilePath = path.join(uploadsDir, spriteFilename);
+    await fs.promises.writeFile(spriteFilePath, gridBuffer);
+    const spriteSheetUrl = `/uploads/avatars/${idPrefix}/${spriteFilename}`;
 
     let existingAvatar;
     if (groupChatId) {
@@ -726,12 +827,12 @@ Important: The character must be instantly recognizable as "${characterName}" wi
       characterId,
       characterName,
       spriteSheetUrl: spriteSheetUrl,
-      happyImageUrl: emotions.happy,
-      angryImageUrl: emotions.angry,
-      sadImageUrl: emotions.sad,
-      neutralImageUrl: emotions.neutral,
+      happyImageUrl: emotions.happy || null,
+      angryImageUrl: emotions.angry || null,
+      sadImageUrl: emotions.sad || null,
+      neutralImageUrl: emotions.neutral || null,
       rowIndex: 0,
-      promptUsed: prompt,
+      promptUsed,
     };
 
     if (existingAvatar) {
