@@ -124,7 +124,7 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { organizationCategories } from "@shared/schema";
-import { eq, desc, and, sql, inArray, isNotNull } from "drizzle-orm";
+import { eq, desc, and, sql, inArray, isNotNull, ilike } from "drizzle-orm";
 import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
@@ -406,6 +406,7 @@ export interface IStorage {
   getCharacterAvatarsByGroupChat(groupChatId: number): Promise<CharacterAvatar[]>;
   getCharacterAvatar(agentId: number, characterId: string): Promise<CharacterAvatar | undefined>;
   getCharacterAvatarByGroupChat(groupChatId: number, characterId: string): Promise<CharacterAvatar | undefined>;
+  findAvatarByNormalizedName(normalizedName: string): Promise<CharacterAvatar | undefined>;
   createCharacterAvatar(data: InsertCharacterAvatar): Promise<CharacterAvatar>;
   updateCharacterAvatar(id: number, updates: Partial<CharacterAvatar>): Promise<CharacterAvatar>;
   deleteCharacterAvatar(id: number): Promise<void>;
@@ -4249,6 +4250,16 @@ export class DatabaseStorage implements IStorage {
         )
       );
     return result;
+  }
+  
+  async findAvatarByNormalizedName(normalizedName: string): Promise<CharacterAvatar | undefined> {
+    const results = await db
+      .select()
+      .from(characterAvatars)
+      .where(ilike(characterAvatars.characterName, `%${normalizedName}%`))
+      .orderBy(desc(characterAvatars.createdAt))
+      .limit(1);
+    return results[0];
   }
   
   async deleteCharacterAvatarsByGroupChat(groupChatId: number): Promise<void> {

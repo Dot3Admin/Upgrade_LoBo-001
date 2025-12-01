@@ -50,6 +50,43 @@ type ImageProvider = "imagen" | "dalle";
 // 현재 사용할 제공자 (할당량 초과 시 자동 전환)
 let currentProvider: ImageProvider = "imagen";
 
+// 캐릭터 이름 정규화 (직함/괄호/접미사 제거하여 핵심 이름만 추출)
+export function normalizeCharacterName(name: string): string {
+  // 괄호 및 괄호 안 내용 제거
+  let normalized = name.replace(/\s*[\(\[][^\)\]]*[\)\]]\s*/g, '').trim();
+  
+  // 일반적인 직함/접미사 제거 (한국어)
+  const koreanTitles = [
+    '대통령', '전 대통령', '대통령실', '여사', '의장', '국회의장', '대표', '총리', '장관',
+    '위원장', '비서실장', '수석', '차관', '검사', '판사', '변호사', '교수', '박사',
+    '의원', '시장', '도지사', '군수', '구청장', '회장', '사장', '이사장', '원장',
+    '대사', '총장', '청장', '처장', '실장', '팀장', '부장', '과장', '계장',
+    '더불어민주당', '국민의힘', '민주당', '한나라당', '새누리당', '자유한국당',
+    '관계자', '측근', '참모', '보좌관'
+  ];
+  
+  // 영어 직함 제거
+  const englishTitles = [
+    'President', 'Former President', 'Vice President', 'Prime Minister',
+    'Senator', 'Congressman', 'Governor', 'Mayor', 'CEO', 'Chairman',
+    'Dr.', 'Prof.', 'Mr.', 'Mrs.', 'Ms.', 'Sir', 'Lady'
+  ];
+  
+  for (const title of koreanTitles) {
+    normalized = normalized.replace(new RegExp(`\\s*${title}\\s*`, 'gi'), ' ').trim();
+  }
+  
+  for (const title of englishTitles) {
+    normalized = normalized.replace(new RegExp(`\\s*${title}\\.?\\s*`, 'gi'), ' ').trim();
+  }
+  
+  // 여러 공백을 하나로
+  normalized = normalized.replace(/\s+/g, ' ').trim();
+  
+  console.log(`[🎭 이름 정규화] "${name}" → "${normalized}"`);
+  return normalized;
+}
+
 // 16가지 감정 순서 (4x4 그리드 배치)
 const EMOTION_ORDER: AvatarEmotionType[] = [
   "neutral",      // Row 0, Col 0 - 기본
@@ -561,6 +598,82 @@ export async function generateSpriteSheet(
   }> = [];
 
   for (const character of limitedCharacters) {
+    // 1단계: 이름 정규화 후 기존 아바타 검색
+    const normalizedName = normalizeCharacterName(character.characterName);
+    const existingGlobalAvatar = await storage.findAvatarByNormalizedName(normalizedName);
+    
+    // 기존 아바타가 있고, 이미지가 있으면 재사용
+    if (existingGlobalAvatar && existingGlobalAvatar.neutralImageUrl) {
+      console.log(`[🎨 재사용] ${character.characterName} → 기존 아바타 발견 (ID: ${existingGlobalAvatar.id}, 원본: ${existingGlobalAvatar.characterName})`);
+      
+      // 현재 groupChatId에 이미 있는지 확인
+      let currentAvatar;
+      if (groupChatId) {
+        currentAvatar = await storage.getCharacterAvatarByGroupChat(groupChatId, character.characterId);
+      } else if (agentId) {
+        currentAvatar = await storage.getCharacterAvatar(agentId, character.characterId);
+      }
+      
+      // 현재 채팅에 아바타가 없으면 기존 아바타 정보로 새 레코드 생성
+      if (!currentAvatar) {
+        const reuseData: InsertCharacterAvatar = {
+          agentId: agentId || null,
+          groupChatId: groupChatId || null,
+          characterId: character.characterId,
+          characterName: character.characterName,
+          spriteSheetUrl: existingGlobalAvatar.spriteSheetUrl,
+          neutralImageUrl: existingGlobalAvatar.neutralImageUrl,
+          happyImageUrl: existingGlobalAvatar.happyImageUrl,
+          sadImageUrl: existingGlobalAvatar.sadImageUrl,
+          angryImageUrl: existingGlobalAvatar.angryImageUrl,
+          determinedImageUrl: existingGlobalAvatar.determinedImageUrl,
+          worriedImageUrl: existingGlobalAvatar.worriedImageUrl,
+          thinkingImageUrl: existingGlobalAvatar.thinkingImageUrl,
+          questioningImageUrl: existingGlobalAvatar.questioningImageUrl,
+          listeningImageUrl: existingGlobalAvatar.listeningImageUrl,
+          surprisedImageUrl: existingGlobalAvatar.surprisedImageUrl,
+          shockedImageUrl: existingGlobalAvatar.shockedImageUrl,
+          embarrassedImageUrl: existingGlobalAvatar.embarrassedImageUrl,
+          flusteredImageUrl: existingGlobalAvatar.flusteredImageUrl,
+          confidentImageUrl: existingGlobalAvatar.confidentImageUrl,
+          arrogantImageUrl: existingGlobalAvatar.arrogantImageUrl,
+          tiredImageUrl: existingGlobalAvatar.tiredImageUrl,
+          rowIndex: character.rowIndex,
+          promptUsed: `reused from avatar ID ${existingGlobalAvatar.id}`,
+        };
+        await storage.createCharacterAvatar(reuseData);
+        console.log(`[🎨 재사용] ${character.characterName} 새 그룹챗에 연결 완료`);
+      }
+      
+      // 감정 URL 추출하여 반환
+      const reusedEmotions: Record<AvatarEmotionType, string> = {
+        neutral: existingGlobalAvatar.neutralImageUrl || "",
+        happy: existingGlobalAvatar.happyImageUrl || "",
+        sad: existingGlobalAvatar.sadImageUrl || "",
+        angry: existingGlobalAvatar.angryImageUrl || "",
+        determined: existingGlobalAvatar.determinedImageUrl || "",
+        worried: existingGlobalAvatar.worriedImageUrl || "",
+        thinking: existingGlobalAvatar.thinkingImageUrl || "",
+        questioning: existingGlobalAvatar.questioningImageUrl || "",
+        listening: existingGlobalAvatar.listeningImageUrl || "",
+        surprised: existingGlobalAvatar.surprisedImageUrl || "",
+        shocked: existingGlobalAvatar.shockedImageUrl || "",
+        embarrassed: existingGlobalAvatar.embarrassedImageUrl || "",
+        flustered: existingGlobalAvatar.flusteredImageUrl || "",
+        confident: existingGlobalAvatar.confidentImageUrl || "",
+        arrogant: existingGlobalAvatar.arrogantImageUrl || "",
+        tired: existingGlobalAvatar.tiredImageUrl || ""
+      };
+      
+      allAvatars.push({
+        characterId: character.characterId,
+        characterName: character.characterName,
+        emotions: reusedEmotions
+      });
+      continue; // 다음 캐릭터로
+    }
+    
+    // 2단계: 기존 아바타가 없으면 새로 생성
     console.log(`[🎨] ${character.characterName} 16감정 개별 생성 시작...`);
     
     const emotions = await generateAllEmotionsForCharacter(
