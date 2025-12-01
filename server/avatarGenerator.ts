@@ -7,8 +7,11 @@ import path from "path";
 import { storage } from "./storage";
 import type { InsertCharacterAvatar, AvatarEmotionType } from "@shared/schema";
 
-// Gemini 클라이언트 (이름 번역용)
+// Gemini 클라이언트 (이름 번역 및 외모 묘사용)
 const geminiClient = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "" });
+
+// 외모 묘사 캐시 (동일 캐릭터 재요청 방지)
+const physicalDescriptionCache = new Map<string, string>();
 
 // Vertex AI Imagen 3 클라이언트 설정
 const GCP_PROJECT_ID = process.env.GCP_PROJECT_ID || "";
@@ -169,8 +172,18 @@ English name:`,
   return koreanName;
 }
 
-// 인물의 상세한 외모 묘사 생성 (이름 없이 특징만)
+// 인물의 상세한 외모 묘사 생성 (이름 없이 특징만) - 캐싱 지원
 async function generatePhysicalDescription(personName: string): Promise<string> {
+  // 정규화된 이름으로 캐시 키 생성
+  const normalizedName = normalizeCharacterName(personName);
+  const cacheKey = normalizedName.toLowerCase().trim();
+  
+  // 캐시에 있으면 재사용
+  if (physicalDescriptionCache.has(cacheKey)) {
+    console.log(`[🎨 외모 분석] ${personName} 캐시 사용`);
+    return physicalDescriptionCache.get(cacheKey)!;
+  }
+  
   try {
     console.log(`[🎨 외모 분석] ${personName} 특징 분석 중...`);
     
@@ -204,14 +217,17 @@ Physical description:`,
     const description = response.text?.trim();
     if (description && description.length > 50) {
       console.log(`[🎨 외모 분석] ${personName} 완료: ${description.substring(0, 100)}...`);
+      // 캐시에 저장
+      physicalDescriptionCache.set(cacheKey, description);
       return description;
     }
   } catch (error) {
     console.error(`[🎨 외모 분석] ${personName} 실패:`, error);
   }
 
-  // 실패 시 기본 묘사 반환
-  return "a professional-looking person with distinctive features";
+  // 실패 시 기본 묘사 반환 (캐시하지 않음)
+  const fallbackDesc = "a professional-looking person with distinctive features";
+  return fallbackDesc;
 }
 
 // 16가지 감정별 표정 설명 (상세하고 과장된)
@@ -381,11 +397,47 @@ async function generateImageWithImagen3(prompt: string): Promise<Buffer | null> 
 }
 
 // 단일 감정 프롬프트 생성 (캐릭터 1명, 감정 1개) - 사용자 제안 형식
+// 외모 묘사 기반 프롬프트 생성 (이름 대신 상세 외모 사용)
+function buildSingleEmotionPromptWithDescription(physicalDescription: string, emotion: AvatarEmotionType, customStyle?: string): string {
+  const emotionDesc = EMOTION_DESCRIPTIONS[emotion].en;
+  
+  // 첨부 이미지 스타일: 따뜻한 캐리커처/카툰 스타일
+  // - 단순화된 but 인식 가능한 얼굴
+  // - 따뜻한 자연스러운 피부톤과 부드러운 쉐이딩
+  // - 깔끔한 라인
+  // - 흰 배경
+  return `Create a portrait icon for a chat application.
+
+Subject: ${physicalDescription}
+
+Art Style: Clean cartoon caricature illustration with warm natural skin tones and soft shading. Simplified but recognizable facial features. Smooth clean lines without harsh outlines. Warm friendly aesthetic similar to editorial cartoon portraits.
+
+Composition: Head-only portrait, facing slightly forward, centered in frame.
+
+Expression: ${emotionDesc}
+
+Background: Pure white background, no gradients or patterns.
+
+Constraints: No photorealistic rendering. Focus on capturing the distinctive facial features and expression clearly. The face should fill most of the frame.`;
+}
+
+// 이름 기반 프롬프트 생성 (폴백용)
 function buildSingleEmotionPrompt(characterName: string, emotion: AvatarEmotionType, customStyle?: string): string {
   const emotionDesc = EMOTION_DESCRIPTIONS[emotion].en;
   
-  // 사용자 제안 프롬프트 형식: 단순하고 명확한 프로필 아이콘 스타일
-  return `Instruction: Create a profile icon for a chat application. Subject: ${characterName}. Style: Minimalist flat vector illustration, thick clean black outlines, satirical caricature style, 2D game asset icon. Composition: A simple head-and-shoulders portrait facing forward. Expression: ${emotionDesc}. Background: Solid white background. Constraint: No realistic shading, no 3D effects, no complex details. Keep it simple and iconic like an emoji or app icon.`;
+  return `Create a portrait icon for a chat application.
+
+Subject: ${characterName}
+
+Art Style: Clean cartoon caricature illustration with warm natural skin tones and soft shading. Simplified but recognizable facial features. Smooth clean lines without harsh outlines. Warm friendly aesthetic similar to editorial cartoon portraits.
+
+Composition: Head-only portrait, facing slightly forward, centered in frame.
+
+Expression: ${emotionDesc}
+
+Background: Pure white background, no gradients or patterns.
+
+Constraints: No photorealistic rendering. Focus on capturing the distinctive facial features and expression clearly. The face should fill most of the frame.`;
 }
 
 // 핵심 감정 4개 (비용 최적화용 - 다른 감정은 neutral 재사용)
@@ -747,9 +799,12 @@ async function generateAllEmotionsForCharacter(
     flustered: "", confident: "", arrogant: "", tired: ""
   };
   
-  // 이름 번역 없이 원본 사용 - 한글 이름도 그대로 프롬프트에 전달
-  // Gemini/DALL-E는 한글 이름으로도 유명인 인식 가능
-  console.log(`[🎨] ${characterName} 개별 초상화 방식으로 감정 아바타 생성 시작 (원본 이름 사용)`);
+  console.log(`[🎨] ${characterName} 개별 초상화 방식으로 감정 아바타 생성 시작`);
+  
+  // 1단계: Gemini로 상세 외모 묘사 생성 (모든 감정에 동일하게 사용)
+  console.log(`[🎨] ${characterName} 외모 묘사 생성 중...`);
+  const physicalDescription = await generatePhysicalDescription(characterName);
+  console.log(`[📝 외모 묘사] ${physicalDescription.substring(0, 200)}...`);
   
   const results: Record<AvatarEmotionType, string> = { ...emptyResult };
   
@@ -759,9 +814,9 @@ async function generateAllEmotionsForCharacter(
   for (const emotion of emotionsToGenerate) {
     console.log(`[🎨] ${characterName} ${emotion} 생성 중...`);
     
-    // 프롬프트 생성 (사용자 제안 형식 - 원본 이름 사용)
-    const prompt = buildSingleEmotionPrompt(characterName, emotion, customStyle);
-    console.log(`[📝 프롬프트] ${prompt.substring(0, 150)}...`);
+    // 외모 묘사 기반 프롬프트 생성 (이름 대신 상세 특징 사용)
+    const prompt = buildSingleEmotionPromptWithDescription(physicalDescription, emotion, customStyle);
+    console.log(`[📝 프롬프트] ${prompt.substring(0, 200)}...`);
     
     let imageBuffer: Buffer | null = null;
     
