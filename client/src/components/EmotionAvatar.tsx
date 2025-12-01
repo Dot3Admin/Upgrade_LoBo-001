@@ -88,9 +88,12 @@ export function EmotionAvatar({
   const { data: response, isLoading } = useQuery<AvatarsApiResponse>({
     queryKey: ['/api/avatars', effectiveId, isGroupChat ? 'groupChat' : 'agent'],
     queryFn: async () => {
+      console.log('[EmotionAvatar] Fetching avatars:', queryUrl);
       const res = await fetch(queryUrl);
       if (!res.ok) throw new Error('Failed to fetch avatars');
-      return res.json();
+      const data = await res.json();
+      console.log('[EmotionAvatar] Avatars response:', data);
+      return data;
     },
     enabled: isEnabled,
     staleTime: 1000 * 60 * 5,
@@ -243,13 +246,16 @@ export function EmotionBadge({
 }
 
 export function extractCharacterNameFromMessage(content: string): string | null {
-  const verdictPattern = /^\*\*[🚀💼📰📊⚖️🎭👊⭐🎯📢🔥💡🌟🎪🎬🎤🏛️🗳️🎵🎸🎹🎺🎻🎼🎧📻📺📷📹📱💻🖥️⌨️🖱️🖨️💾💿📀🔌🔦🕯️🏮📦📫📬📭📮📪📥📤📨📧🌐🌍🌎🌏📍🗺️🧭🏔️⛰️🌋🗻🏕️🏖️🏜️🏝️🏞️🏟️🏗️🧱🏘️🏚️🏠🏡🏢🏣🏤🏥🏦🏨🏩🏪🏫🏬🏭🏯🏰💒🗼🗽⛪🕌🕍⛩️🕋⛲⛺🌁🌃🏙️🌄🌅🌆🌇🌉🎠🎡🎢💈🚂🚃🚄🚅🚆🚇🚈🚉🚊🚝🚞🚋🚌🚍🚎🚐🚑🚒🚓🚔🚕🚖🚗🚘🚙🚚🚛🚜🏎️🏍️🛵🦽🦼🛺🚲🛴🛹🚏🛣️🛤️⛽🚨🚥🚦🛑🚧⚓⛵🛶🚤🛳️⛴️🛥️🚢✈️🛩️🛫🛬🪂💺🚁🚟🚠🚡🛰️🛸🌠🌌💫✨☄️🌙🌖🌗🌘🌑🌒🌓🌔🌕🪐🌚🌛🌜☀️🌝🌞🪴🌻🌼🌷🌹🥀🌺🌸💐🌾🌲🌳🌴🌵🌱🌿☘️🍀🍁🍂🍃🍄🐚🪨🌊🌬️🌀🌈☁️⛅⛈️🌤️🌥️🌦️🌧️🌨️🌩️🌪️❄️☃️⛄💨💧💦☔☂️🍇🍈🍉🍊🍋🍌🍍🥭🍎🍏🍐🍑🍒🍓🫐🥝🍅🫒🥥🥑🍆🥔🥕🌽🌶️🫑🥒🥬🥦🧄🧅🥜🌰🍞🥐🥖🫓🥨🥯🥞🧇🧀🍖🍗🥩🥓🍔🍟🍕🌭🥪🌮🌯🫔🥙🧆🥚🍳🥘🍲🫕🥣🥗🍿🧈🧂🥫🍱🍘🍙🍚🍛🍜🍝🍠🍢🍣🍤🍥🥮🍡🥟🥠🥡🦀🦞🦐🦑🦪🍦🍧🍨🍩🍪🎂🍰🧁🥧🍫🍬🍭🍮🍯🍼🥛☕🫖🍵🍶🍾🍷🍸🍹🍺🍻🥂🥃🥤🧋🧃🧉🧊🥢🍽️🍴🥄🔪🏺🗞️📝✍️📋👔👨‍💼👩‍💼🧑‍💼👨‍⚖️👩‍⚖️🧑‍⚖️🎖️🏆🥇🥈🥉🔔📣📯🪖⚔️🛡️💣🔫🪃🏹⚒️🔨⛏️🪓🔧🪛🔩⚙️🗜️⚗️🔬🔭📡💉🩺💊🩹🩼🩻🧬🦠🧫🧪🌡️🧹🧺🧻🪣🧼🪥🧽🧴🛎️🔑🗝️🚪🪑🛋️🛏️🛒🎁🎀🪄🪅🎈🎏🎐🎀🧧🎃🎄🎋🎍🎎🎑🧨]\s*([\w가-힣\s]+)\*\*/;
+  const verdictPattern = /^\*\*[^\s\*]+\s+([\w가-힣\s()]+)\*\*/;
   
   const match = content.match(verdictPattern);
   if (match) {
-    return match[1].trim();
+    const name = match[1].trim();
+    console.log('[EmotionAvatar] Character name extracted:', name);
+    return name;
   }
   
+  console.log('[EmotionAvatar] No character name found in:', content.substring(0, 50));
   return null;
 }
 
