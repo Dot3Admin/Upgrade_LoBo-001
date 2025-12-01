@@ -121,7 +121,7 @@ const SIZE_MAP = {
   sm: 'w-6 h-6 text-xs',
   md: 'w-8 h-8 text-sm',
   lg: 'w-12 h-12 text-base',
-  xl: 'w-auto h-auto max-w-[200px] max-h-[200px] text-xl'  // 이미지에 맞게 자동 조절
+  xl: 'w-[100px] h-[100px] text-xl'  // 고정 100x100 프레임
 };
 
 function normalizeCharacterId(name: string): string {
@@ -280,7 +280,7 @@ export function EmotionAvatar({
         <img 
           src={avatarUrl} 
           alt={`${characterName || 'Character'} - ${normalizedEmotion}`}
-          className="w-full h-full object-contain"
+          className="w-full h-full object-cover"
           onError={() => setImageError(true)}
         />
       </div>
