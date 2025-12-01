@@ -73,7 +73,7 @@ const EMOTION_ORDER: AvatarEmotionType[] = [
 const AVATAR_SIZE = 128; // 최종 아바타 크기
 
 // 웹툰 캐릭터 스타일 (특정인을 닮은 캐릭터로 정책 우회)
-const WEBTOON_CHARACTER_STYLE = `Korean webtoon/manhwa art style, clean digital illustration, expressive cartoon features, vibrant colors, smooth shading, clear outlines, stylized but recognizable facial features.`;
+const VECTOR_ILLUSTRATION_STYLE = `2D flat vector art style, clean geometric shapes, bold solid colors, minimal shading, thick black outlines, simple but expressive cartoon face, corporate mascot style, Adobe Illustrator aesthetic.`;
 
 // 한글 이름을 영어로 번역 (유명인/공인 인식용)
 async function translateNameToEnglish(koreanName: string): Promise<string> {
@@ -303,47 +303,41 @@ async function generateImageWithImagen3(prompt: string): Promise<Buffer | null> 
 
 // 단일 감정 프롬프트 생성 (캐릭터 1명, 감정 1개)
 function buildSingleEmotionPrompt(characterName: string, emotion: AvatarEmotionType, customStyle?: string): string {
-  const style = customStyle || WEBTOON_CHARACTER_STYLE;
+  const style = customStyle || VECTOR_ILLUSTRATION_STYLE;
   const emotionDesc = EMOTION_DESCRIPTIONS[emotion].en;
   
-  return `A webtoon character who looks like ${characterName}, ${emotionDesc}. ${style}
+  return `A 2D vector character who looks like ${characterName}, ${emotionDesc}. ${style}
 
-This character should be instantly recognizable as resembling ${characterName} with their distinctive features captured in webtoon style.`;
+This character should be instantly recognizable as resembling ${characterName} with their distinctive features captured in vector art style.`;
 }
 
 // 4x4 그리드 16감정 프롬프트 생성 (캐릭터 1명) - 외모 묘사 기반 (이름 없음)
 function build4x4GridPromptWithDescription(physicalDescription: string, customStyle?: string): string {
-  const style = customStyle || WEBTOON_CHARACTER_STYLE;
-  
-  const emotionGrid = [
-    ["NEUTRAL", "HAPPY (big smile)", "SAD (tearful)", "ANGRY (furious)"],
-    ["DETERMINED", "WORRIED", "THINKING", "QUESTIONING"],
-    ["LISTENING", "SURPRISED", "SHOCKED", "EMBARRASSED"],
-    ["FLUSTERED", "CONFIDENT", "ARROGANT", "TIRED"]
-  ];
+  const style = customStyle || VECTOR_ILLUSTRATION_STYLE;
 
-  return `Create a 4x4 grid image showing 16 different facial expressions of a webtoon/manhwa character.
+  return `EMOJI SPRITE SHEET: Create a 4x4 grid of 16 emotion icons featuring ONE cartoon character.
 
-CHARACTER APPEARANCE:
+CHARACTER (same person in all 16 squares):
 ${physicalDescription}
 
-GRID LAYOUT (4 rows x 4 columns, evenly spaced):
-Row 1: ${emotionGrid[0].join(" | ")}
-Row 2: ${emotionGrid[1].join(" | ")}
-Row 3: ${emotionGrid[2].join(" | ")}
-Row 4: ${emotionGrid[3].join(" | ")}
+STRICT 4x4 GRID FORMAT - 16 EQUAL SQUARES:
+[😐 Neutral] [😊 Happy] [😢 Sad] [😠 Angry]
+[😤 Determined] [😟 Worried] [🤔 Thinking] [🧐 Questioning]
+[👂 Listening] [😮 Surprised] [😱 Shocked] [😳 Embarrassed]
+[😰 Flustered] [😏 Confident] [😒 Arrogant] [😴 Tired]
 
-CRITICAL REQUIREMENTS:
-1. Draw the character EXACTLY matching the description above - this is essential for recognition
-2. All 16 cells show the SAME character with CONSISTENT appearance
-3. Only the FACIAL EXPRESSION changes between cells
-4. Each cell is the same size, evenly distributed in a perfect 4x4 grid
-5. Face and upper body, centered in each cell
-6. Light solid color or white background in each cell
+MANDATORY RULES:
+- EXACTLY 16 squares arranged 4 columns × 4 rows
+- Each square contains ONLY the character's HEAD and SHOULDERS
+- Each square has WHITE or LIGHT GRAY background
+- The SAME character with IDENTICAL features in every square
+- Only the FACIAL EXPRESSION changes between squares
+- NO text, labels, or borders between squares
+- Clean separation between each square
 
 ART STYLE: ${style}
 
-Capture all the distinctive features from the description (face shape, hair, eyes, any glasses or facial hair, etc.) accurately in each cell.`;
+Think of this like creating 16 emoji stickers of the same person showing different emotions.`;
 }
 
 // DALL-E 3로 4x4 그리드 생성 (외모 묘사 기반)
