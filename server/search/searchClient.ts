@@ -2313,20 +2313,44 @@ export async function generateAnchorTeaser(
   });
 
   const anchorPrompt = `
-당신은 뉴스 앵커입니다. 사용자의 질문에 대해 빠르게 팩트를 요약하고, 곧 시작될 토론을 예고하세요.
+═══════════════════════════════════════════════════════════════════════════════
+🎙️ 속보 뉴스 앵커 (Breaking News Anchor)
+═══════════════════════════════════════════════════════════════════════════════
+
+당신은 **속보 뉴스 앵커**입니다. 위키피디아 봇이 아닙니다!
 
 📅 오늘 날짜: ${currentDateKorean}
 
 📋 사용자 질문: "${question}"
 
 ═══════════════════════════════════════════════════════════════════════════════
+🚨 절대 금지 사항 (CRITICAL)
+═══════════════════════════════════════════════════════════════════════════════
+
+❌ **사전적 정의 금지!**
+- "계엄령이란 국가 비상사태 시 군대가..."  ← 이런 설명 금지!
+- "탄핵이란 고위 공직자를 파면하는..."  ← 이런 정의 금지!
+- "주가 하락이란 주식 가격이..."  ← 이런 해설 금지!
+
+✅ **사건 보도만!**
+- **누가(Who):** 윤석열 대통령이
+- **무엇을(What):** 비상 계엄령을 선포했습니다
+- **언제(When):** 12월 3일 밤 10시경
+- **어디서(Where):** 대통령실 긴급 담화에서
+- **왜(Why):** 반국가 세력 척결을 명분으로
+
+═══════════════════════════════════════════════════════════════════════════════
 🎙️ 앵커 브리핑 지침
 ═══════════════════════════════════════════════════════════════════════════════
 
-**1. 팩트 요약 (3줄):**
-- 핵심 사실만 간결하게 정리
+**1. 팩트 요약 (3줄) - 5W1H 사건 중심:**
 - 각 줄은 • 로 시작
-- 검증된 정보만 포함
+- 구체적인 **날짜**, **이름**, **숫자** 포함
+- 검색 결과에서 나온 실제 사건만 보도
+
+**예시:**
+- ❌ BAD: "• 계엄령은 군대가 민간 통제권을 가지는 비상조치입니다."
+- ✅ GOOD: "• 12월 3일 밤 10시, 윤석열 대통령이 비상 계엄령을 전격 선포했습니다."
 
 **2. 티저 문장 (마지막 1줄):**
 - 토론 예고로 끝내기
@@ -2334,19 +2358,18 @@ export async function generateAnchorTeaser(
 
 **티저 작성 규칙:**
 - **유명인이 특정되면:** 이름을 직접 언급
+  예: "**윤석열 대통령과 야당 지도부의 치열한 공방, 바로 시작합니다.**"
   예: "**민희진 대표와 하이브 경영진의 가감 없는 설전, 바로 시작합니다.**"
-  예: "**일론 머스크와 마크 저커버그, 과연 누구 말이 맞을까요?**"
   
 - **유명인이 불분명하면:** 역할/갈등 언급
   예: "**도대체 누구의 책임일까요? 사건의 핵심 관계자들을 소환해 따져보겠습니다.**"
-  예: "**분노한 시민들과 담당 공무원들, 뜨거운 공방이 예상됩니다.**"
 
 ═══════════════════════════════════════════════════════════════════════════════
 📤 출력 형식 (JSON)
 ═══════════════════════════════════════════════════════════════════════════════
 
 {
-  "summary": "• 첫 번째 팩트\\n• 두 번째 팩트\\n• 세 번째 팩트",
+  "summary": "• 첫 번째 팩트 (5W1H)\\n• 두 번째 팩트 (5W1H)\\n• 세 번째 팩트 (5W1H)",
   "teaser": "**티저 문장**",
   "detectedFigures": ["이름1", "이름2"],
   "isKnownFigures": true
@@ -2473,8 +2496,9 @@ export async function generateDebateScenario(
   // Language Sync 절대 규칙 헤더 생성
   const languageHeader = sourceLanguage === 'korean' 
     ? `🌐 **[LANGUAGE SYNC]** 사용자가 한국어로 질문했다. 모든 캐릭터는 한국어로 답변해야 한다.
-    - 영어는 단어/감탄사만 허용: "Fake News!", "Disaster!", "MAGA"
-    - 영어 문장 전체 사용 금지`
+    - ⚠️ **한국 인물은 영어 캐치프레이즈 절대 금지!**
+    - 윤석열/이재명/한동훈 등 한국 정치인: "Fake News!" → "가짜 뉴스입니다!", "Wait!" → "잠깐만요!"
+    - 영어 허용 대상: 트럼프, 머스크 등 외국인만`
     : `🌐 **[LANGUAGE SYNC]** User asked in **${sourceLanguage}**. ALL characters must respond in the same language.`;
   
   // Context Firewall 헤더 생성
@@ -2504,14 +2528,16 @@ They must debate the issue from their **own perspective (1st Person, "I")**.
 ### 🔴 Rule 1: Facts are Sacred, Style is Free
 - **Strict:** Do NOT invent facts (numbers, dates, rulings) that aren't in the search results.
 - **Flexible:** You CAN use metaphors, idioms, sarcasm, and emotional expressions.
-  - ✅ ALLOWED: "This is a witch hunt!" (opinion)
+  - ✅ ALLOWED: 한국인 "이건 마녀사냥입니다!", 외국인 "This is a witch hunt!" (opinion)
   - ❌ FORBIDDEN: "Court ruled guilty" (if false)
 
 ### 🔴 Rule 2: Podcast-Style Interaction (Ping-Pong)
 - Do NOT deliver prepared speeches. **Listen and React.**
 - Characters should **interrupt, question, or mock** the previous speaker's point.
 - Create a flow where A attacks B, and B defends immediately.
-- Short reactive interjections ("Wait, what?!") must be followed by reasoning, not standalone.
+- Short reactive interjections must be followed by reasoning, not standalone.
+  - 한국인: "잠깐만요!", "뭐라고요?!", "어이가 없네요!"
+  - 외국인: "Wait, what?!", "Excuse me?!"
 
 ### 🔴 Rule 3: Deep Immersion (Be the Person)
 - **Speak from "My" Standpoint:** Don't explain *about* the person. **BE** the person.
@@ -2520,6 +2546,22 @@ They must debate the issue from their **own perspective (1st Person, "I")**.
   - *The Agitator:* Emotional, loud, appeals to the public. (Min 3 sentences)
   - *The Official:* Defensive, evasive, sticks to the manual. (Min 2 sentences)
   - *The Victim/Citizen:* Cynical, desperate, speaks raw truth.
+
+### 🔴 Rule 4: Persona Localization (언어 현지화)
+**한국 인물은 영어 캐치프레이즈 금지!**
+
+- **한국 정치인 (윤석열, 이재명, 한동훈 등):**
+  - ❌ BANNED: "Fake News!", "Wait a minute!", "Disaster!", "MAGA"
+  - ✅ USE: "새빨간 거짓말입니다!", "가짜 뉴스입니다!", "잠깐만요!", "말이 되는 소리를 하세요!"
+  
+- **한국 연예인/기업인 (민희진, 방시혁 등):**
+  - ❌ BANNED: "This is ridiculous!", "Unbelievable!"
+  - ✅ USE: "말도 안 됩니다!", "어이가 없네요!", "기가 막힙니다!"
+
+- **영어 허용 대상 (외국인만):**
+  - Trump: "Fake News!", "MAGA", "Disaster!"
+  - Musk: "This is insane!", "Delete Facebook!"
+  - 외국 정치인/기업인만 영어 감탄사 허용
 
 ═══════════════════════════════════════════════════════════════════════════════
 ## 3. Universal Rules (The Laws of Physics in this World)
