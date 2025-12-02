@@ -44,29 +44,31 @@ function extractHonorificFromAgentName(agentName?: string): { role: string; hono
   
   // 패턴 매칭 (우선순위 순)
   
-  // ✅ 외국 전직 대통령 (2025년 11월 기준)
-  const foreignFormerPresidents = [
-    'Trump', 'Donald Trump', '트럼프', '도널드 트럼프',
-    'Biden', 'Joe Biden', '바이든', '조 바이든',
+  // 🔴 Step 23: Default Incumbent Rule (현직 유지 원칙)
+  // 검색 결과에서 명시적으로 "사임/해임/탄핵"이 확인되지 않으면 현직으로 표시
+  // 하드코딩된 "전직" 리스트 삭제! 검색 결과 기반으로만 직책 판단
+  
+  // ✅ 확실한 전직자만 표시 (역사적 사실로 확정된 경우만)
+  const confirmedFormerPresidents = [
+    // 미국 - 확실한 전직자
     'Obama', 'Barack Obama', '오바마', '버락 오바마',
     'Bush', 'George Bush', '부시', '조지 부시',
     'Clinton', 'Bill Clinton', '클린턴', '빌 클린턴',
-    'Macron', 'Emmanuel Macron', '마크롱', '에마뉘엘 마크롱',
-    'Putin', 'Vladimir Putin', '푸틴', '블라디미르 푸틴',
-    'Xi Jinping', '시진핑', '习近平',
+    // 한국 - 확실한 전직자
+    '문재인', '박근혜', '이명박', '노무현', '김대중',
+    // 독일
     'Merkel', 'Angela Merkel', '메르켈', '앙겔라 메르켈'
   ];
   
-  if (foreignFormerPresidents.some(president => name.includes(president))) {
-    // 외국 인물은 중립 표현 사용 (한국식 호칭 오용 방지)
+  if (confirmedFormerPresidents.some(president => name.includes(president))) {
+    // 확실한 전직자만 "전직" 표시
     return { role: 'former_president', honorific: '' };
   }
   
-  // ✅ 명시적 전직 대통령 리스트 (2025년 11월 기준 - 한국만)
-  const koreanFormerPresidents = ['윤석열', '문재인', '박근혜', '이명박', '노무현', '김대중'];
-  if (koreanFormerPresidents.some(president => name.includes(president))) {
-    return { role: '전직 대통령', honorific: '전직 대통령님' };
-  }
+  // 🔴 현직자는 DEFAULT INCUMBENT 적용 - "전직" 표시하지 않음!
+  // 윤석열, 트럼프, 바이든, 푸틴, 시진핑, 마크롱 등은 검색 결과에서 
+  // 명시적 사임/해임이 나오지 않는 한 현직으로 취급
+  // (이 함수는 직책을 결정하지 않음 - 검색 결과가 결정)
   
   // ✅ 영어 이름 감지 (한국식 호칭 오용 방지)
   // 영문이 50% 이상이면 외국 인물로 간주
@@ -2181,8 +2183,11 @@ ${presentEvents.length > 0 ? `\n현재 진행: ${presentEvents.slice(0, 2).join(
 }
 
 /**
- * 🔗 Step 21: Context-Aware Block Merge - 짧은 메시지 확장
+ * 🔗 Step 23: Context-Aware Block Merge - 짧은 메시지 확장 (앵무새 버그 수정)
  * 30자 미만 짧은 대화를 역할과 맥락에 맞게 확장
+ * 
+ * 🔴 핵심 수정: context(topic_summary)를 대사에 복사하지 않음!
+ * 캐릭터의 감정(Emotion)과 논리(Argument)만 사용하여 새로운 문장 생성
  * 
  * Archetype 매핑:
  * - Type A (Showman): protagonist, antagonist, initiator - 감정적, Rally Mode (3-5문장)
@@ -2194,7 +2199,7 @@ function expandShortMessage(
   speakerName: string,
   role: string,
   action: string,
-  context: string,
+  context: string,  // 🔴 Step 23: context는 참조용! 대사에 복사 금지!
   prevMessage: string
 ): string {
   // Role → Archetype 매핑
@@ -2211,42 +2216,47 @@ function expandShortMessage(
   
   const archetype = roleToArchetype[role] || 'C';
   
-  // Archetype별 확장 템플릿
-  const archetypeExpanders: Record<'A' | 'B' | 'C', (msg: string, name: string, ctx: string, prev: string, r: string) => string> = {
+  // 🔴 Step 23: context 복사 대신 감정 기반 확장 템플릿
+  // BAD: "${ctx.slice(0,50)}..." 같은 복사 금지!
+  // GOOD: 캐릭터 감정과 논리적 주장으로 새 문장 생성
+  
+  const archetypeExpanders: Record<'A' | 'B' | 'C', (msg: string, name: string, prev: string, r: string) => string> = {
     // Type A: Showman - 감정적, 공격적, Rally Mode (3-5문장)
-    'A': (msg, name, ctx, prev, r) => {
-      const emotionalOpeners = [
-        '이게 말이 되나?!',
-        '도대체 뭐라는 거야!',
-        '진짜 웃기네!'
+    'A': (msg, name, prev, r) => {
+      const emotionalResponses = [
+        '정부가 국민을 속이고 있습니다! 이게 바로 그 증거예요!',
+        '이런 엉터리 정책을 누가 책임질 건가요?!',
+        '완전히 잘못된 방향으로 가고 있어요! 지금 바로잡아야 해요!',
+        '국민들이 뭘 원하는지 알기나 해요?! 현장의 목소리를 들어야 합니다!'
       ];
-      const opener = emotionalOpeners[Math.floor(Math.random() * emotionalOpeners.length)];
+      const response = emotionalResponses[Math.floor(Math.random() * emotionalResponses.length)];
       
       if (msg.length < 10) {
-        return `${msg} ${opener} ${prev ? '방금 한 말 다 들었어! 완전히 틀렸어!' : '왜 이런 상황이 된 건지 설명해봐!'} ${ctx.slice(0, 50)}... 누가 책임질 거야?`;
+        return `${msg} (격앙되어) ${response} ${prev ? '방금 하신 말씀, 전혀 동의할 수 없습니다!' : '왜 이 지경이 됐는지 명확히 밝혀야 합니다!'}`;
       }
-      return `${msg} ${prev ? '지금 뭐라고 했어? 그게 말이 돼?' : '이 문제에 대해 분명히 말해야겠어!'} 진실을 밝혀야 한다고!`;
+      return `${msg} ${prev ? '지금 뭐라고 하셨습니까? 그게 말이 됩니까?' : '이 문제에 대해 분명히 말씀드리겠습니다!'} 진실을 밝혀야 합니다!`;
     },
     
     // Type B: Official - 격식체, Statement Mode (2-4문장)
-    'B': (msg, name, ctx, prev, r) => {
+    'B': (msg, name, prev, r) => {
       if (r === 'authority') {
-        return `${msg} 본 건에 대해 면밀히 검토한 결과입니다. ${ctx.slice(0, 40)}에 관한 법적 판단을 내리게 되었습니다. 선례와 법리를 고려한 결정입니다.`;
+        return `${msg} 본 건에 대해 면밀히 검토한 결과를 말씀드립니다. 법적 검토와 선례를 고려하여 신중하게 판단하였습니다. 추가적인 논의가 필요한 부분은 후속 조치로 다루겠습니다.`;
       }
       const stance = r === 'support' ? '지지' : '반대';
-      return `${msg} 저는 이 입장을 ${stance}합니다. ${prev ? '앞서 언급된 부분에 대해' : '근거를 말씀드리자면,'} ${ctx.slice(0, 35)}에 관한 명확한 사실이 있습니다.`;
+      return `${msg} 저희 입장을 분명히 ${stance}드립니다. ${prev ? '앞선 발언에 대해 입장을 정리하자면,' : '근거를 말씀드리자면,'} 충분한 검토를 거친 결정입니다.`;
     },
     
     // Type C: Observer - 브리핑/중립 스타일 (3-5문장)
-    'C': (msg, name, ctx, prev, r) => {
+    'C': (msg, name, prev, r) => {
       if (r === 'jester') {
-        return `[속보] ${msg} — 아, 이거 정말 흥미롭네요! ${prev ? '저쪽에서 한 말 들으셨어요?' : '상황이 점점 재밌어집니다.'} ${ctx.slice(0, 30)}... 앞으로 어떻게 될지 두고 봐야겠네요!`;
+        return `[속보] ${msg} — 이거 정말 흥미로운 전개네요! ${prev ? '저쪽 말씀 들으셨나요? 상황이 점점 복잡해지고 있습니다.' : '앞으로 어떻게 전개될지 지켜봐야겠네요.'} 여러분의 생각은 어떠신가요?`;
       }
       return `${msg} ${prev ? '그런 식으로 말씀하시면 곤란합니다.' : '제 입장을 분명히 하겠습니다.'} 이 상황에 대해 직접 설명드리겠습니다. 오해가 없길 바랍니다.`;
     }
   };
   
-  const expandedMessage = archetypeExpanders[archetype](shortMessage, speakerName, context, prevMessage, role);
+  // 🔴 Step 23: context 파라미터를 전달하지 않음! (앵무새 버그 방지)
+  const expandedMessage = archetypeExpanders[archetype](shortMessage, speakerName, prevMessage, role);
   
   console.log(`[🔗 Block Merge] Role: ${role} → Type ${archetype}, Original: ${shortMessage.length}자 → Expanded: ${expandedMessage.length}자`);
   
