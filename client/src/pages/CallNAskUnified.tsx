@@ -603,6 +603,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     onError: (error: any) => {
       setIsWaitingForResponse(false);
+      messageCountWhenSent.current = 0; // Step 27-4: 에러 시 ref 리셋
       toast({
         title: "시나리오 생성 실패",
         description: error.message || "시나리오를 생성하는 중 오류가 발생했습니다.",
@@ -760,47 +761,41 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // Step 25: 마지막 메시지가 AI 응답이고 모든 mutation이 완료되면 로딩 종료
+  // Step 27: Fire-and-Forget 비동기 패턴 - 새 AI 메시지 도착 시 로딩 종료
+  // 핵심: messages.length > messageCountWhenSent (새 메시지 추가됨) AND 마지막이 AI 응답
   useEffect(() => {
     if (isWaitingForResponse) {
       const lastMessage = messages[messages.length - 1];
-      // 모든 mutation 경로를 커버: scenario, sendMessage, disambiguate, confirmCharacter
-      const allMutationsComplete = 
-        !scenarioMutation.isPending && 
-        !sendMessageMutation.isPending &&
-        !disambiguateMutation.isPending &&
-        !confirmCharacterMutation.isPending;
+      const storedCount = messageCountWhenSent.current;
+      
+      // 새 메시지가 추가되었는지 확인 (질문 전송 시점 대비)
+      const hasNewMessages = messages.length > storedCount;
       
       // AI 응답 확인: agentId 또는 agentName이 있으면 AI 메시지 (시나리오 메시지는 agentName만 있음)
       const isAIResponse = lastMessage?.agentId || lastMessage?.agentName;
       
-      // 마지막 메시지가 AI 응답이고, 모든 mutation이 완료되었으면 로딩 종료
-      if (isAIResponse && allMutationsComplete) {
-        console.log('[🔄 LOADING END] Last message is AI response, all mutations completed');
+      // 새 AI 메시지가 도착하면 로딩 종료 (mutation 상태와 무관하게!)
+      if (hasNewMessages && isAIResponse) {
+        console.log(`[🔄 LOADING END] Step 27: New AI message arrived! (${storedCount} → ${messages.length})`);
         setIsWaitingForResponse(false);
+        messageCountWhenSent.current = 0; // 리셋
       }
     }
-  }, [
-    messages, 
-    isWaitingForResponse, 
-    scenarioMutation.isPending, 
-    sendMessageMutation.isPending,
-    disambiguateMutation.isPending,
-    confirmCharacterMutation.isPending
-  ]);
+  }, [messages, isWaitingForResponse]);
 
-  // 타임아웃 처리: 180초(3분) 이상 응답이 없으면 스피너 중지 (Step 24: Insight Engine 완료 대기)
+  // 타임아웃 처리: 60초 이상 응답이 없으면 스피너 중지 (Step 27: Fire-and-Forget이므로 60초면 충분)
   useEffect(() => {
     if (!isWaitingForResponse) return;
     
     const timeoutId = setTimeout(() => {
       setIsWaitingForResponse(false);
+      messageCountWhenSent.current = 0; // Step 27-4: ref 리셋
       toast({
         title: "응답 시간 초과",
         description: "AI 응답 생성 중 오류가 발생했습니다. 다시 시도해주세요.",
         variant: "destructive",
       });
-    }, 180000); // 180초 (3분) - Insight Engine 심층 분석 대기
+    }, 60000); // 60초 - Fire-and-Forget 패턴에서는 첫 응답까지 최대 1분
     
     return () => clearTimeout(timeoutId);
   }, [isWaitingForResponse]);

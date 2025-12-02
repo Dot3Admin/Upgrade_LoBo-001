@@ -2401,14 +2401,21 @@ Who is the Victim vs. Who is the Beneficiary?
 - Character names MUST come from Google Search results (Snippets), NOT from memory!
 - If search shows "조규홍 장관" → Use "조규홍"
 - If memory suggests "정은경" but search doesn't show it → ❌ Forbidden!
+- **For US-China Tech/Policy:** MUST search for specific names like "Gina Raimondo (Commerce Secretary)", "Jake Sullivan (NSA)", "Jensen Huang (NVIDIA CEO)"
 
 🔴 **Rule 2: "Unknown = Generic"**
 - If name not found in search → Use Generic Title instead of guessing!
 - ❌ BAD: "정은경" (guessing) → ✅ GOOD: "보건복지부 관계자"
+- ❌ BAD: "US Official" → ✅ GOOD: Search first, then "Commerce Department Official" if truly not found
 
 🔴 **Rule 3: "Status Quo Principle"**
 - If search does NOT explicitly mention "Resigned" or "Impeached" → Assume Incumbent!
 - ❌ BAD: "윤석열 (전 대통령)" → ✅ GOOD: "윤석열 (대통령)"
+
+🔴 **Rule 4: "Architect Search Mandatory"**
+- For any policy/regulation topic, you MUST search for who authored/designed it!
+- US Chip Export Ban → Search: "who designed chip export control"
+- Korea Short Selling Ban → Search: "공매도 금지 결정 누가"
 
 ═══════════════════════════════════════════════════════════════════════════════
 ## 5. Output Style
@@ -2442,10 +2449,12 @@ If you cannot find specific names or facts:
 - Fake court rulings for ongoing cases
 
 ✅ **REQUIRED:**
+- **MINIMUM 8 TURNS** in dialogue_sequence (Step 27: No timeout pressure!)
 - Every turn has: speaker, speaker_icon, role, personality, action, message, tone_style
 - Minimum 5 bolded facts (**...**) in dialogue_sequence
 - Jester role for sarcastic commentary
 - Aftermath turn after Authority judgment
+- **STRUCTURE:** protagonist(2-3) → antagonist(2) → jester(1) → authority(1-2) → aftermath(1-2)
 
 ═══════════════════════════════════════════════════════════════════════════════
 ## 📋 User Question
