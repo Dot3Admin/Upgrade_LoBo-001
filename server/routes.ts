@@ -5039,8 +5039,15 @@ export async function setupDocumentFix(app: Express) {
               // speaker_icon 필드가 있으면 우선 사용, 없으면 role 기반 fallback
               const speakerIcon = turn.speaker_icon || roleFallbackMap[turn.role] || '💬';
               
-              // 메시지 내용: 발언자 이름 + 아이콘 + 메시지
-              const turnContent = `**${speakerIcon} ${turn.name}**\n\n${turn.message}`;
+              // speaker_title: 직책/자격 (예: "중국 외교부 대변인", "더불어민주당 대표")
+              const speakerTitle = turn.speaker_title || '';
+              
+              // 메시지 내용: 발언자 이름 + 직책 + 아이콘 + 메시지
+              // 직책이 있으면 "이름 (직책)" 형식, 없으면 이름만
+              const speakerDisplay = speakerTitle 
+                ? `${turn.name} (${speakerTitle})`
+                : turn.name;
+              const turnContent = `**${speakerIcon} ${speakerDisplay}**\n\n${turn.message}`;
               
               const turnMessage = await storage.createGroupChatMessage({
                 groupChatId: groupChat.id,

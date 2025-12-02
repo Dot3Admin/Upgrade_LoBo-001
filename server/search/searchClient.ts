@@ -2055,6 +2055,7 @@ export interface DebateTurn {
   tone_style?: string;       // V3: 말투 스타일
   speaker_icon?: string;     // V3.2: 직업/역할 기반 이모지 (🧢, 🕶️, ⚖️ 등)
   personality?: string;      // V3.2: 성격 유형 (Showman, Strategist, Diplomat, Provocateur)
+  speaker_title?: string;    // V6.0: 직책/자격 (예: "중국 외교부 대변인", "더불어민주당 대표")
 }
 
 // 🎬 완성된 시나리오 (분석 + 대화) - 레거시 + V3 호환
@@ -2507,6 +2508,7 @@ Do NOT include citation tags ([1], [2]) in the final JSON output.
       "order": 1,
       "time_marker": "시점",
       "speaker": "발화자 이름",
+      "speaker_title": "직책/자격 (예: 중국 외교부 대변인, 더불어민주당 대표, IAEA 사무총장)",
       "speaker_icon": "🏛️",
       "role": "protagonist|antagonist|jester|authority",
       "personality": "Showman|Official|Observer|Strategist|Provocateur",
@@ -2625,7 +2627,7 @@ JSON 형식으로만 응답하세요.`;
     if (rawScenario.dialogue_sequence && Array.isArray(rawScenario.dialogue_sequence)) {
       console.log(`[🎬 VERDICT v4.0] Showrunner PD 구조 감지!`);
       
-      // dialogue_sequence를 turns로 변환 (speaker_icon 포함)
+      // dialogue_sequence를 turns로 변환 (speaker_icon, speaker_title 포함)
       const turns: DebateTurn[] = rawScenario.dialogue_sequence.map((turn: any) => ({
         role: turn.role as DebateTurn['role'],
         name: turn.speaker,
@@ -2634,7 +2636,8 @@ JSON 형식으로만 응답하세요.`;
         time_marker: turn.time_marker,
         tone_style: turn.tone_style,
         speaker_icon: turn.speaker_icon,
-        personality: turn.personality
+        personality: turn.personality,
+        speaker_title: turn.speaker_title  // V6.0: 직책/자격
       }));
       
       scenario = {
