@@ -771,8 +771,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         !disambiguateMutation.isPending &&
         !confirmCharacterMutation.isPending;
       
+      // AI 응답 확인: agentId 또는 agentName이 있으면 AI 메시지 (시나리오 메시지는 agentName만 있음)
+      const isAIResponse = lastMessage?.agentId || lastMessage?.agentName;
+      
       // 마지막 메시지가 AI 응답이고, 모든 mutation이 완료되었으면 로딩 종료
-      if (lastMessage?.agentId && allMutationsComplete) {
+      if (isAIResponse && allMutationsComplete) {
         console.log('[🔄 LOADING END] Last message is AI response, all mutations completed');
         setIsWaitingForResponse(false);
       }
