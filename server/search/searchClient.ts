@@ -2470,6 +2470,8 @@ If you cannot find specific names or facts:
 - Citation tags: [1], [2], (출처: xxx)
 - AI-speak: "~라고 밝혔습니다"
 - Fake court rulings for ongoing cases
+- **NON-TARGET LANGUAGES:** Cyrillic (Russian), Mongolian, Arabic, Hebrew - DO NOT use any!
+- **REPETITION LOOPS:** Never repeat the same phrase more than once in a message!
 
 ✅ **REQUIRED:**
 - **MINIMUM 8 TURNS** in dialogue_sequence (Step 27: No timeout pressure!)

@@ -5022,6 +5022,61 @@ export async function setupDocumentFix(app: Express) {
             }
             
             try {
+              // 🛡️ V6.0 Sanitization: 무한 루프 감지 + 언어 오염 필터링
+              // 짧은 유효 메시지("동의합니다.")는 보존, 오염된 메시지만 정화
+              const sanitizeMessage = (text: string): string => {
+                const originalLength = text.length;
+                
+                // 1. 언어 오염 필터링: 키릴 문자(러시아어), 몽골어 등 비허용 문자 제거
+                const cyrillicPattern = /[\u0400-\u04FF]/g;  // 러시아어/키릴 문자
+                const mongolianPattern = /[\u1800-\u18AF]/g; // 몽골어
+                const otherNonAllowed = /[\u0600-\u06FF\u0750-\u077F\u0590-\u05FF]/g; // 아랍어, 히브리어 등
+                
+                let cleaned = text
+                  .replace(cyrillicPattern, '')
+                  .replace(mongolianPattern, '')
+                  .replace(otherNonAllowed, '');
+                
+                // 괄호 안 번역 패턴 제거 "(피로감)에 젖어" 등
+                cleaned = cleaned.replace(/\s*\([^)]*\)\s*에 젖어\s*/g, ' ');
+                
+                // 2. 무한 루프 감지: 같은 패턴이 3번 이상 반복되면 첫 번째만 유지
+                const loopPattern = /(.{10,}?)\1{2,}/g;
+                cleaned = cleaned.replace(loopPattern, '$1');
+                
+                // 짧은 패턴 반복도 체크 (5자 이상, 4회 이상 반복)
+                const shortLoopPattern = /(.{5,}?)\1{3,}/g;
+                cleaned = cleaned.replace(shortLoopPattern, '$1');
+                
+                // 연속 공백 정리
+                cleaned = cleaned.replace(/\s{2,}/g, ' ').trim();
+                
+                // 🛡️ 안전 장치: 정화 후 메시지가 너무 짧아졌다면
+                if (cleaned.length < 10 && originalLength > 50) {
+                  // 오염된 부분 이전까지만 추출
+                  const sentences = text.split(/[.!?。！？]/);
+                  for (const sentence of sentences) {
+                    const cleanSentence = sentence
+                      .replace(cyrillicPattern, '')
+                      .replace(mongolianPattern, '')
+                      .replace(otherNonAllowed, '')
+                      .trim();
+                    if (cleanSentence.length >= 10) {
+                      return cleanSentence + '.';
+                    }
+                  }
+                  // 모든 문장이 오염됐으면 기본 메시지
+                  return '[응답 생성 중 오류가 발생했습니다]';
+                }
+                
+                return cleaned;
+              };
+              
+              // 메시지 정화 (짧은 원본 메시지는 그대로 유지)
+              const sanitizedMessage = turn.message.length <= 50 
+                ? turn.message  // 짧은 메시지는 정화 없이 유지
+                : sanitizeMessage(turn.message);
+              
               // 🎭 VERDICT v3: speaker_icon 우선 사용, 없으면 role 기반 fallback
               // speaker_icon: LLM이 직접 지정한 직업/역할 기반 이모지
               // role fallback: protagonist(⭐), antagonist(👊), jester(🎭), authority(⚖️)
@@ -5042,12 +5097,12 @@ export async function setupDocumentFix(app: Express) {
               // speaker_title: 직책/자격 (예: "중국 외교부 대변인", "더불어민주당 대표")
               const speakerTitle = turn.speaker_title || '';
               
-              // 메시지 내용: 발언자 이름 + 직책 + 아이콘 + 메시지
+              // 메시지 내용: 발언자 이름 + 직책 + 아이콘 + 메시지 (정화된 버전)
               // 직책이 있으면 "이름 (직책)" 형식, 없으면 이름만
               const speakerDisplay = speakerTitle 
                 ? `${turn.name} (${speakerTitle})`
                 : turn.name;
-              const turnContent = `**${speakerIcon} ${speakerDisplay}**\n\n${turn.message}`;
+              const turnContent = `**${speakerIcon} ${speakerDisplay}**\n\n${sanitizedMessage}`;
               
               const turnMessage = await storage.createGroupChatMessage({
                 groupChatId: groupChat.id,
