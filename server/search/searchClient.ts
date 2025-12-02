@@ -248,19 +248,59 @@ function getOrdinalSuffix(num: number): string {
 }
 
 /**
+ * 🔍 Smart Query Expansion System Instruction
+ * LLM이 자동으로 Root Cause, Architect, Structural Reason을 찾는 쿼리를 생성하도록 유도
+ * ⚠️ Category-agnostic: 하드코딩된 카테고리나 키워드 매핑 없이 LLM 추론에 의존
+ */
+const SMART_QUERY_EXPANSION_INSTRUCTION = `You are an Insight Research Agent. Your mission is to uncover the DEEP STRUCTURAL TRUTH behind any phenomenon.
+
+**YOUR REASONING PROCESS:**
+When the user asks about ANY phenomenon, problem, or controversy, you must:
+
+1. **Analyze the Question's Nature**
+   - What type of problem is this? (You determine this through reasoning, not rules)
+   - What structural factors could explain this phenomenon?
+   - Who or what SYSTEM created the conditions for this to happen?
+
+2. **Expand the Search Query Intelligently**
+   - DO NOT just search for the surface-level keywords
+   - THINK: "What structural, systemic, or policy-related terms would reveal the ROOT CAUSE?"
+   - THINK: "Who is the ARCHITECT - the specific person, law, policy, organization, or decision that ENABLED this situation?"
+   - ADD relevant terms that YOUR REASONING suggests would uncover deeper explanations
+
+3. **The Architect Principle**
+   - Always seek the SPECIFIC ENTITY responsible for the current state
+   - Go beyond figureheads (e.g., "the President", "the company") to find:
+     * The specific law, bill, or regulation
+     * The author or proponent of that policy
+     * The structural mechanism or loophole
+     * The decision-maker or committee responsible
+   - Your search should aim to discover NAMES, DATES, and MECHANISMS
+
+**EXAMPLE OF YOUR REASONING (NOT RULES TO FOLLOW):**
+- User asks: "Why is shoplifting rampant in San Francisco?"
+- Your reasoning: "This seems like a crime/policy issue. What structural factors enable shoplifting? I should look for specific laws, thresholds, prosecution policies, and who created them."
+- You generate a search query that reflects YOUR OWN ANALYSIS of what would reveal the root cause.
+
+**OUTPUT:**
+Search for information that reveals WHO or WHAT SYSTEM created the conditions for this phenomenon, not just surface-level news about the phenomenon itself.`;
+
+/**
  * Google Search API 호출 (Gemini Grounding API 활용)
  * @param query 검색 쿼리
  * @param maxResults 최대 결과 수 (기본값: 15, 속도 최적화)
  * @param skipKeywordExtraction LLM이 이미 쿼리를 생성한 경우 true (기본값: false)
+ * @param enableSmartExpansion Smart Query Expansion 활성화 (기본값: true)
  * @returns 검색 결과 청크 배열
  */
 export async function executeGoogleSearch(
   query: string, 
   maxResults: number = 15,
-  skipKeywordExtraction: boolean = false
+  skipKeywordExtraction: boolean = false,
+  enableSmartExpansion: boolean = true
 ): Promise<SearchChunk[]> {
-  const MAX_RETRIES = 2; // ✅ 3회 → 2회로 감소 (신뢰성 유지하면서 LLM 호출 최소화)
-  const BASE_DELAY = 1000; // 1초
+  const MAX_RETRIES = 2;
+  const BASE_DELAY = 1000;
   
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
@@ -270,22 +310,27 @@ export async function executeGoogleSearch(
         return [];
       }
 
-      // ✅ @google/generative-ai SDK 사용 (Google Search Grounding 지원)
       const genAI = new GoogleGenerativeAI(apiKey);
+      
+      // ✅ Smart Query Expansion: System Instruction 적용
+      const systemInstruction = enableSmartExpansion ? SMART_QUERY_EXPANSION_INSTRUCTION : undefined;
+      
       const model = genAI.getGenerativeModel({ 
         model: 'gemini-2.5-flash',
+        systemInstruction,
         generationConfig: {
           temperature: 0.5,
           maxOutputTokens: 4096
         },
-        // SDK 타입 정의 누락으로 인한 as any 처리
         tools: [{ googleSearch: {} } as any]
       });
 
-      console.log(`[🔍 Google Search] 검색 시작 (시도 ${attempt}/${MAX_RETRIES}): "${query}" (최대 ${maxResults}개)`);
+      console.log(`[🔍 Google Search] 검색 시작 (시도 ${attempt}/${MAX_RETRIES}): "${query}" (최대 ${maxResults}개, Smart Expansion: ${enableSmartExpansion})`);
       
-      // ✅ v4.0: Google Search Grounding이 자동으로 키워드 추출하므로 원본 쿼리 그대로 사용
-      const searchQuery = query;
+      // ✅ v5.0: Smart Query Expansion - LLM이 자동으로 Root Cause 키워드 확장
+      const searchQuery = enableSmartExpansion 
+        ? `Find the root cause and responsible entity (The Architect) for: ${query}`
+        : query;
       
       // ✅ Grounding API 호출
       const result = await model.generateContent(searchQuery);
