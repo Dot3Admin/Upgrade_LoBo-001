@@ -103,7 +103,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [affiliation, setAffiliation] = useState("");
   const [activePeriod, setActivePeriod] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const messageCountWhenSent = useRef<number>(0);
+  const lastMessageIdWhenSent = useRef<number>(-1); // Step 28: ID 기반 로딩 종료 (-1 = 미설정)
   const lastSubmitTimeStamp = useRef<number>(0);
   const pendingQuestionRef = useRef<{ characterName: string; question: string } | null>(null);
   
@@ -563,8 +563,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     retry: false,
     onMutate: () => {
-      // Step 27: mutation 호출 직전에 ref 설정 (네트워크 에러 전에 저장)
-      messageCountWhenSent.current = messages.length;
+      // Step 28: 마지막 메시지 ID 저장 (빈 대화면 0, 이후 ID > 0 체크로 새 메시지 감지)
+      const lastMsg = messages[messages.length - 1];
+      lastMessageIdWhenSent.current = lastMsg?.id ?? 0;
     },
     onSuccess: () => {
       setMessageInput("");
@@ -573,7 +574,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     onError: (error: any) => {
       setIsWaitingForResponse(false);
-      messageCountWhenSent.current = 0; // Step 27: 에러 시 ref 리셋
+      lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
       toast({
         title: "오류",
         description: error.message || "메시지 전송에 실패했습니다.",
@@ -602,8 +603,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     retry: false,
     onMutate: () => {
-      // Step 27: mutation 호출 직전에 ref 설정 (네트워크 에러 전에 저장)
-      messageCountWhenSent.current = messages.length;
+      // Step 28: 마지막 메시지 ID 저장 (빈 대화면 0, 이후 ID > 0 체크로 새 메시지 감지)
+      const lastMsg = messages[messages.length - 1];
+      lastMessageIdWhenSent.current = lastMsg?.id ?? 0;
     },
     onSuccess: () => {
       setMessageInput("");
@@ -612,7 +614,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     onError: (error: any) => {
       setIsWaitingForResponse(false);
-      messageCountWhenSent.current = 0; // Step 27-4: 에러 시 ref 리셋
+      lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
       toast({
         title: "시나리오 생성 실패",
         description: error.message || "시나리오를 생성하는 중 오류가 발생했습니다.",
@@ -640,7 +642,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
     // 🎬 VERDICT 방식: 질문 우선 - 시나리오 기반 처리
     // 질문을 분석하여 메인 인물을 추출하고, 다양한 관점의 시나리오를 생성
-    // Note: messageCountWhenSent.current는 onMutate에서 설정됨 (Step 27)
+    // Note: lastMessageIdWhenSent.current는 onMutate에서 마지막 메시지 ID로 설정됨 (Step 28)
     scenarioMutation.mutate({ question: input });
   };
 
@@ -770,35 +772,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // Step 27: Fire-and-Forget 비동기 패턴 - 새 AI 메시지 도착 시 로딩 종료
-  // 핵심: messages.length > messageCountWhenSent (새 메시지 추가됨) AND 마지막이 AI 응답
+  // Step 28: ID 기반 로딩 종료 - 저장된 ID보다 큰 AI 메시지가 도착하면 로딩 종료
+  // 핵심: lastMessage.id > lastMessageIdWhenSent AND 마지막이 AI 응답
+  // 장점: 시계 동기화 불필요, 서버 ID는 항상 순차적으로 증가
+  // 초기값 -1: 빈 대화에서 첫 질문 시에도 정상 작동 (0 > -1 = true)
   useEffect(() => {
-    if (isWaitingForResponse) {
+    if (isWaitingForResponse && lastMessageIdWhenSent.current >= 0) {
       const lastMessage = messages[messages.length - 1];
-      const storedCount = messageCountWhenSent.current;
       
-      // 새 메시지가 추가되었는지 확인 (질문 전송 시점 대비)
-      const hasNewMessages = messages.length > storedCount;
-      
-      // AI 응답 확인: agentId 또는 agentName이 있으면 AI 메시지 (시나리오 메시지는 agentName만 있음)
+      // AI 응답 확인: agentId 또는 agentName이 있으면 AI 메시지
       const isAIResponse = lastMessage?.agentId || lastMessage?.agentName;
       
-      // 새 AI 메시지가 도착하면 로딩 종료 (mutation 상태와 무관하게!)
-      if (hasNewMessages && isAIResponse) {
-        console.log(`[🔄 LOADING END] Step 27: New AI message arrived! (${storedCount} → ${messages.length})`);
+      // 저장된 ID보다 큰 새 AI 메시지가 도착했으면 로딩 종료
+      if (isAIResponse && lastMessage?.id && lastMessage.id > lastMessageIdWhenSent.current) {
+        console.log(`[🔄 LOADING END] Step 28: New AI message! (storedId: ${lastMessageIdWhenSent.current}, newId: ${lastMessage.id})`);
         setIsWaitingForResponse(false);
-        messageCountWhenSent.current = 0; // 리셋
+        lastMessageIdWhenSent.current = -1; // 리셋 (-1 = 미설정)
       }
     }
   }, [messages, isWaitingForResponse]);
 
-  // 타임아웃 처리: 180초 이상 응답이 없으면 스피너 중지 (Step 24 복원 - 심층 분석 시간 확보)
+  // 타임아웃 처리: 180초 이상 응답이 없으면 스피너 중지
   useEffect(() => {
     if (!isWaitingForResponse) return;
     
     const timeoutId = setTimeout(() => {
       setIsWaitingForResponse(false);
-      messageCountWhenSent.current = 0; // Step 27-4: ref 리셋
+      lastMessageIdWhenSent.current = -1; // Step 28: 타임아웃 시 리셋 (-1 = 미설정)
       toast({
         title: "응답 시간 초과",
         description: "AI 응답 생성 중 오류가 발생했습니다. 다시 시도해주세요.",
