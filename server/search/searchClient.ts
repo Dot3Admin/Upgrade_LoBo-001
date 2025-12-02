@@ -2264,6 +2264,142 @@ function expandShortMessage(
   return expandedMessage;
 }
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// 🎙️ Step 35: Dynamic Anchor Teaser - Phase 1 (빠른 응답)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+export interface AnchorTeaserResult {
+  summary: string;           // 3줄 팩트 요약
+  teaser: string;            // 토론 예고 티저
+  detectedFigures: string[]; // 감지된 유명인 이름들
+  isKnownFigures: boolean;   // 유명인이 감지되었는지
+}
+
+/**
+ * 🎙️ Step 35: generateAnchorTeaser - Phase 1 빠른 앵커 요약 + 티저
+ * 
+ * 목적: 토론 생성(15-20초) 전에 빠른 응답(3-5초)을 제공
+ * 
+ * 출력 형식:
+ * - Known Figures: "...논란이 뜨겁습니다. **민희진 대표와 하이브 경영진의 가감 없는 설전, 바로 시작합니다.**"
+ * - Unknown Figures: "...원인을 두고 공방이 치열합니다. **도대체 누구의 책임일까요? 사건의 핵심 관계자들을 소환해 따져보겠습니다.**"
+ */
+export async function generateAnchorTeaser(
+  question: string
+): Promise<AnchorTeaserResult> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is required');
+  }
+
+  const genAI = new GoogleGenerativeAI(apiKey);
+  
+  // 빠른 응답을 위해 flash-lite 모델 사용
+  const modelName = 'gemini-2.0-flash-lite';
+  
+  const now = new Date();
+  const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
+  
+  console.log(`[🎙️ Step 35] Anchor Teaser 생성 시작: "${question}"`);
+  console.log(`[🎙️ Step 35] Model: ${modelName} (Fast Response)`);
+  
+  const model = genAI.getGenerativeModel({
+    model: modelName,
+    generationConfig: {
+      temperature: 0.7,
+      maxOutputTokens: 1024
+    },
+    tools: [{ googleSearch: {} } as any]
+  });
+
+  const anchorPrompt = `
+당신은 뉴스 앵커입니다. 사용자의 질문에 대해 빠르게 팩트를 요약하고, 곧 시작될 토론을 예고하세요.
+
+📅 오늘 날짜: ${currentDateKorean}
+
+📋 사용자 질문: "${question}"
+
+═══════════════════════════════════════════════════════════════════════════════
+🎙️ 앵커 브리핑 지침
+═══════════════════════════════════════════════════════════════════════════════
+
+**1. 팩트 요약 (3줄):**
+- 핵심 사실만 간결하게 정리
+- 각 줄은 • 로 시작
+- 검증된 정보만 포함
+
+**2. 티저 문장 (마지막 1줄):**
+- 토론 예고로 끝내기
+- **굵은 글씨**로 강조
+
+**티저 작성 규칙:**
+- **유명인이 특정되면:** 이름을 직접 언급
+  예: "**민희진 대표와 하이브 경영진의 가감 없는 설전, 바로 시작합니다.**"
+  예: "**일론 머스크와 마크 저커버그, 과연 누구 말이 맞을까요?**"
+  
+- **유명인이 불분명하면:** 역할/갈등 언급
+  예: "**도대체 누구의 책임일까요? 사건의 핵심 관계자들을 소환해 따져보겠습니다.**"
+  예: "**분노한 시민들과 담당 공무원들, 뜨거운 공방이 예상됩니다.**"
+
+═══════════════════════════════════════════════════════════════════════════════
+📤 출력 형식 (JSON)
+═══════════════════════════════════════════════════════════════════════════════
+
+{
+  "summary": "• 첫 번째 팩트\\n• 두 번째 팩트\\n• 세 번째 팩트",
+  "teaser": "**티저 문장**",
+  "detectedFigures": ["이름1", "이름2"],
+  "isKnownFigures": true
+}
+
+JSON 형식으로만 응답하세요.`;
+
+  try {
+    console.log(`[🎙️ Step 35] API 호출 시작...`);
+    const startTime = Date.now();
+    
+    const result = await model.generateContent(anchorPrompt);
+    const responseText = result.response.text().trim();
+    
+    const elapsed = Date.now() - startTime;
+    console.log(`[🎙️ Step 35] API 응답 완료 (${elapsed}ms)`);
+    
+    // JSON 파싱
+    let parsed: AnchorTeaserResult;
+    try {
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        parsed = JSON.parse(jsonMatch[0]);
+      } else {
+        throw new Error('JSON not found in response');
+      }
+    } catch (parseError) {
+      console.error('[🎙️ Step 35] JSON 파싱 실패, 폴백 응답 생성');
+      parsed = {
+        summary: `• ${question}에 대한 정보를 수집 중입니다.\n• 잠시 후 자세한 내용을 전해드리겠습니다.\n• 관련 전문가들의 의견을 들어보겠습니다.`,
+        teaser: '**곧 핵심 관계자들의 뜨거운 토론이 시작됩니다.**',
+        detectedFigures: [],
+        isKnownFigures: false
+      };
+    }
+    
+    console.log(`[🎙️ Step 35] 완료 - Figures: [${parsed.detectedFigures?.join(', ') || 'none'}], Known: ${parsed.isKnownFigures}`);
+    
+    return parsed;
+    
+  } catch (error) {
+    console.error('[🎙️ Step 35] 오류:', error);
+    
+    // 폴백 응답
+    return {
+      summary: `• ${question}에 대해 알아보겠습니다.\n• 관련 정보를 검색하고 있습니다.\n• 다양한 시각에서 분석해 드리겠습니다.`,
+      teaser: '**잠시 후 전문가들의 토론이 시작됩니다.**',
+      detectedFigures: [],
+      isKnownFigures: false
+    };
+  }
+}
+
 /**
  * 🚀 VERDICT v4.0: Single Call Architecture with Native Tool Use (Google Search Grounding)
  * 

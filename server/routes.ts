@@ -4989,13 +4989,70 @@ export async function setupDocumentFix(app: Express) {
         lastMessageAt: new Date()
       });
 
-      // 🎬 백그라운드에서 Multi-turn Debate 시나리오 생성
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 🎙️ Step 35: Phase 1 - Anchor Teaser (빠른 응답, 3-5초)
+      // ═══════════════════════════════════════════════════════════════════════════════
+      console.log(`[🎙️ Step 35] Phase 1 시작: Anchor Teaser 생성...`);
+      const phase1StartTime = Date.now();
+      
+      const { generateAnchorTeaser, generateDebateScenario } = await import('./search/searchClient');
+      const { broadcastGroupChatMessage } = await import('./broadcast');
+      
+      let anchorTeaser;
+      try {
+        anchorTeaser = await generateAnchorTeaser(question.trim());
+      } catch (error) {
+        console.error('[🎙️ Step 35] Anchor Teaser 생성 실패, 폴백 사용:', error);
+        anchorTeaser = {
+          summary: `• ${question.trim()}에 대해 알아보겠습니다.\n• 관련 정보를 검색하고 있습니다.\n• 다양한 시각에서 분석해 드리겠습니다.`,
+          teaser: '**잠시 후 전문가들의 토론이 시작됩니다.**',
+          detectedFigures: [],
+          isKnownFigures: false
+        };
+      }
+      
+      const phase1Elapsed = Date.now() - phase1StartTime;
+      console.log(`[🎙️ Step 35] Phase 1 완료 (${phase1Elapsed}ms)`);
+      
+      // 앵커 메시지 저장
+      const anchorContent = `📺 **속보 브리핑**\n\n${anchorTeaser.summary}\n\n${anchorTeaser.teaser}`;
+      
+      const anchorMessage = await storage.createGroupChatMessage({
+        groupChatId: groupChatId,
+        content: anchorContent,
+        senderId: null,
+        senderName: null,
+        agentId: null,
+        agentName: '📺 뉴스 앵커',
+        questionAsked: null,
+        analysisResult: null,
+        debateMode: null,
+        metaPromptSnapshot: null,
+        matrixSnapshot: null
+      });
+      
+      // 앵커 메시지 브로드캐스트
+      broadcastGroupChatMessage(groupChatId, {
+        id: anchorMessage.id,
+        groupChatId: groupChatId,
+        content: anchorContent,
+        senderId: null,
+        senderName: null,
+        agentId: null,
+        agentName: '📺 뉴스 앵커',
+        createdAt: anchorMessage.createdAt
+      });
+      
+      console.log(`[🎙️ Step 35] Phase 1 앵커 메시지 저장 및 브로드캐스트 완료 (ID: ${anchorMessage.id})`);
+
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 🎬 Step 35: Phase 2 - 백그라운드에서 Multi-turn Debate 시나리오 생성
+      // ═══════════════════════════════════════════════════════════════════════════════
       setImmediate(async () => {
         try {
-          console.log(`[🎭 VERDICT DEBATE] 시나리오 생성 시작: question="${question.trim()}"`);
+          console.log(`[🎭 VERDICT DEBATE] Phase 2 시나리오 생성 시작: question="${question.trim()}"`);
           
-          // Multi-turn Debate 시나리오 생성
-          const { generateDebateScenario } = await import('./search/searchClient');
+          // Multi-turn Debate 시나리오 생성 (Phase 1의 detectedFigures는 참조용, 강제 아님)
           const debateScenario = await generateDebateScenario(question.trim());
           
           console.log(`[✅ VERDICT v2] 완료 - Authority: ${debateScenario.analysis?.identified_authority}, 턴 수: ${debateScenario.turns.length}`);
@@ -5005,13 +5062,9 @@ export async function setupDocumentFix(app: Express) {
           const characterNames = [...new Set(debateScenario.turns.map(t => t.name).filter((n): n is string => !!n))];
           if (characterNames.length > 0) {
             console.log(`[🎭 AVATAR DISABLED] 시나리오에서 ${characterNames.length}명 캐릭터 추출 - 아바타 생성 비활성화됨`);
-            // generateAvatarsForGroupChat 호출 비활성화
           }
           
-          // SSE 브로드캐스트를 위한 import
-          const { broadcastGroupChatMessage } = await import('./broadcast');
-          
-          // 각 턴을 순차적으로 저장 및 브로드캐스트
+          // 각 턴을 순차적으로 저장 및 브로드캐스트 (broadcastGroupChatMessage는 Phase 1에서 이미 import됨)
           for (let i = 0; i < debateScenario.turns.length; i++) {
             const turn = debateScenario.turns[i];
             
