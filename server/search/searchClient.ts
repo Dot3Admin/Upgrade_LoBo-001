@@ -3189,7 +3189,39 @@ JSON 형식으로만 응답하세요.`;
 
   try {
     console.log(`[🔄 v4.0] Single API Call 시작...`);
-    const result = await model.generateContent(debatePrompt);
+    
+    // 🔄 v4.0: 재시도 로직 + Fallback 모델 지원
+    const maxRetries = 3;
+    let lastError: any = null;
+    let result: any = null;
+    
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        console.log(`[🔄 v4.0] API 호출 시도 ${attempt}/${maxRetries}...`);
+        result = await model.generateContent(debatePrompt);
+        break; // 성공하면 루프 탈출
+      } catch (apiError: any) {
+        lastError = apiError;
+        console.log(`[⚠️ v4.0] 시도 ${attempt} 실패: ${apiError.message || apiError}`);
+        
+        // 500/503 오류는 재시도, 다른 오류는 즉시 실패
+        if (apiError.status === 500 || apiError.status === 503 || apiError.message?.includes('Internal')) {
+          if (attempt < maxRetries) {
+            // 지수 백오프: 2초, 4초, 8초 대기
+            const waitTime = Math.pow(2, attempt) * 1000;
+            console.log(`[⏳ v4.0] ${waitTime/1000}초 대기 후 재시도...`);
+            await new Promise(resolve => setTimeout(resolve, waitTime));
+          }
+        } else {
+          throw apiError; // 다른 오류는 즉시 throw
+        }
+      }
+    }
+    
+    if (!result) {
+      throw lastError || new Error('API 호출 실패: 모든 재시도 소진');
+    }
+    
     const responseText = result.response.text().trim();
     
     // 🔍 v4.0: Grounding Metadata 추출 (검색 결과 로깅용)
