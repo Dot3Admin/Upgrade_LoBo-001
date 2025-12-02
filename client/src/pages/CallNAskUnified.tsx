@@ -769,7 +769,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [messages, isWaitingForResponse]);
 
-  // 타임아웃 처리: 30초 이상 응답이 없으면 스피너 중지
+  // 타임아웃 처리: 180초(3분) 이상 응답이 없으면 스피너 중지 (Step 24: Insight Engine 완료 대기)
   useEffect(() => {
     if (!isWaitingForResponse) return;
     
@@ -780,7 +780,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         description: "AI 응답 생성 중 오류가 발생했습니다. 다시 시도해주세요.",
         variant: "destructive",
       });
-    }, 30000); // 30초
+    }, 180000); // 180초 (3분) - Insight Engine 심층 분석 대기
     
     return () => clearTimeout(timeoutId);
   }, [isWaitingForResponse]);
@@ -1163,11 +1163,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
             {isWaitingForResponse && (
               <div className="flex justify-start">
-                <div className="bg-gray-100 dark:bg-gray-800 rounded-2xl px-4 py-3">
-                  <div className="flex gap-1">
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-750 rounded-2xl px-5 py-4 shadow-sm border border-blue-100 dark:border-gray-700">
+                  <div className="flex items-center gap-3">
+                    <div className="flex gap-1">
+                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                    </div>
+                    <div className="text-sm text-gray-700 dark:text-gray-300">
+                      <span className="font-medium text-blue-600 dark:text-blue-400">심층 분석 중입니다...</span>
+                      <span className="block text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                        (관련 법안 및 책임자 검색 중)
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
