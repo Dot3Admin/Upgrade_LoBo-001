@@ -760,14 +760,31 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  // Step 25: 마지막 메시지가 AI 응답이고 모든 mutation이 완료되면 로딩 종료
   useEffect(() => {
-    if (isWaitingForResponse && messages.length > messageCountWhenSent.current) {
+    if (isWaitingForResponse) {
       const lastMessage = messages[messages.length - 1];
-      if (lastMessage.agentId) {
+      // 모든 mutation 경로를 커버: scenario, sendMessage, disambiguate, confirmCharacter
+      const allMutationsComplete = 
+        !scenarioMutation.isPending && 
+        !sendMessageMutation.isPending &&
+        !disambiguateMutation.isPending &&
+        !confirmCharacterMutation.isPending;
+      
+      // 마지막 메시지가 AI 응답이고, 모든 mutation이 완료되었으면 로딩 종료
+      if (lastMessage?.agentId && allMutationsComplete) {
+        console.log('[🔄 LOADING END] Last message is AI response, all mutations completed');
         setIsWaitingForResponse(false);
       }
     }
-  }, [messages, isWaitingForResponse]);
+  }, [
+    messages, 
+    isWaitingForResponse, 
+    scenarioMutation.isPending, 
+    sendMessageMutation.isPending,
+    disambiguateMutation.isPending,
+    confirmCharacterMutation.isPending
+  ]);
 
   // 타임아웃 처리: 180초(3분) 이상 응답이 없으면 스피너 중지 (Step 24: Insight Engine 완료 대기)
   useEffect(() => {
