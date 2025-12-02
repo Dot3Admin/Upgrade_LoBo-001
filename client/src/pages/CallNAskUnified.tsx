@@ -530,6 +530,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         
         // 짧은 지연 후 질문 전송 (agent 선택이 완전히 완료되도록)
         setTimeout(() => {
+          // Step 28: mutation 호출 전에 직접 ID 설정 (stale closure 방지)
+          const lastMsg = messages[messages.length - 1];
+          lastMessageIdWhenSent.current = lastMsg?.id ?? 0;
+          console.log(`[🔄 LOADING START] Step 28: Stored lastMessageId=${lastMessageIdWhenSent.current}`);
+          
           sendMessageMutation.mutate(questionToSend);
         }, 300);
       }
@@ -562,11 +567,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return response.json();
     },
     retry: false,
-    onMutate: () => {
-      // Step 28: 마지막 메시지 ID 저장 (빈 대화면 0, 이후 ID > 0 체크로 새 메시지 감지)
-      const lastMsg = messages[messages.length - 1];
-      lastMessageIdWhenSent.current = lastMsg?.id ?? 0;
-    },
     onSuccess: () => {
       setMessageInput("");
       setIsWaitingForResponse(true);
@@ -602,11 +602,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return response.json();
     },
     retry: false,
-    onMutate: () => {
-      // Step 28: 마지막 메시지 ID 저장 (빈 대화면 0, 이후 ID > 0 체크로 새 메시지 감지)
-      const lastMsg = messages[messages.length - 1];
-      lastMessageIdWhenSent.current = lastMsg?.id ?? 0;
-    },
     onSuccess: () => {
       setMessageInput("");
       setIsWaitingForResponse(true);
@@ -641,8 +636,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     const input = messageInput.trim();
 
     // 🎬 VERDICT 방식: 질문 우선 - 시나리오 기반 처리
-    // 질문을 분석하여 메인 인물을 추출하고, 다양한 관점의 시나리오를 생성
-    // Note: lastMessageIdWhenSent.current는 onMutate에서 마지막 메시지 ID로 설정됨 (Step 28)
+    // Step 28: mutation 호출 전에 직접 ID 설정 (stale closure 방지)
+    const lastMsg = messages[messages.length - 1];
+    lastMessageIdWhenSent.current = lastMsg?.id ?? 0;
+    console.log(`[🔄 LOADING START] Step 28: Stored lastMessageId=${lastMessageIdWhenSent.current}`);
+    
     scenarioMutation.mutate({ question: input });
   };
 
@@ -677,6 +675,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 전체 질문 포맷: "인물에게: 질문"
     const fullQuestion = `${characterName}에게: ${question}`;
+    
+    // Step 28: mutation 호출 전에 직접 ID 설정 (stale closure 방지)
+    const lastMsg = messages[messages.length - 1];
+    lastMessageIdWhenSent.current = lastMsg?.id ?? 0;
+    console.log(`[🔄 LOADING START] Step 28: Stored lastMessageId=${lastMessageIdWhenSent.current}`);
     
     // 시나리오 생성 API 호출
     scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName });
