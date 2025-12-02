@@ -10042,59 +10042,14 @@ STYLE:
   // ========================================
   
   // 스프라이트 시트 생성 API - 4x4 그리드 이미지 생성 및 슬라이싱
+  // ⚠️ 아바타 생성 기능 비활성화됨 (2024-12-02)
   app.post('/api/avatars/generate', isAuthenticated, async (req: any, res) => {
-    try {
-      const { agentId, characters, customPromptStyle } = req.body;
-      
-      if (!agentId || typeof agentId !== 'number') {
-        return res.status(400).json({ message: "에이전트 ID가 필요합니다." });
-      }
-      
-      if (!characters || !Array.isArray(characters) || characters.length === 0) {
-        return res.status(400).json({ message: "캐릭터 목록이 필요합니다 (최대 4명)." });
-      }
-      
-      if (characters.length > 4) {
-        return res.status(400).json({ message: "캐릭터는 최대 4명까지만 지원됩니다." });
-      }
-      
-      // 캐릭터 설정 유효성 검사
-      for (const char of characters) {
-        if (!char.characterId || !char.characterName || char.rowIndex === undefined) {
-          return res.status(400).json({ 
-            message: "각 캐릭터에는 characterId, characterName, rowIndex가 필요합니다." 
-          });
-        }
-      }
-      
-      const request: SpriteSheetGenerationRequest = {
-        agentId,
-        characters,
-        customPromptStyle
-      };
-      
-      console.log(`[🎭 아바타 API] 스프라이트 시트 생성 요청 - agentId: ${agentId}, characters: ${characters.length}명`);
-      
-      const result = await generateSpriteSheet(request);
-      
-      if (!result.success) {
-        return res.status(500).json({ 
-          message: result.error || "스프라이트 시트 생성 실패"
-        });
-      }
-      
-      res.json({
-        success: true,
-        spriteSheetUrl: result.spriteSheetUrl,
-        avatars: result.avatars
-      });
-    } catch (error) {
-      console.error("[🎭 아바타 API] 스프라이트 시트 생성 오류:", error);
-      res.status(500).json({ 
-        message: "스프라이트 시트 생성 중 오류가 발생했습니다.",
-        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
-      });
-    }
+    console.log(`[🎭 아바타 API] 스프라이트 시트 생성 요청 - 비활성화됨`);
+    return res.status(503).json({ 
+      success: false,
+      message: "아바타 생성 기능이 현재 비활성화되어 있습니다.",
+      disabled: true
+    });
   });
   
   // 에이전트의 모든 캐릭터 아바타 조회 (agentId 또는 groupChatId 지원)
@@ -10130,94 +10085,50 @@ STYLE:
   });
   
   // 그룹채팅 캐릭터 병렬 아바타 생성 (VERDICT용)
+  // ⚠️ 아바타 생성 기능 비활성화됨 (2024-12-02)
   app.post('/api/avatars/generate-batch', async (req: any, res) => {
-    try {
-      const { groupChatId, characterNames } = req.body;
-      
-      if (!groupChatId || !characterNames || !Array.isArray(characterNames)) {
-        return res.status(400).json({ 
-          message: "groupChatId와 characterNames 배열이 필요합니다." 
-        });
-      }
-
-      console.log(`[🎭 배치 아바타] groupChatId=${groupChatId}, 캐릭터: ${characterNames.join(", ")}`);
-      
-      const result = await generateAvatarsForGroupChat(groupChatId, characterNames);
-      
-      if (!result.success) {
-        return res.status(500).json({ 
-          message: result.error || "배치 아바타 생성 실패"
-        });
-      }
-      
-      res.json({
-        success: true,
-        avatars: result.avatars
-      });
-    } catch (error) {
-      console.error("[🎭 배치 아바타] 생성 오류:", error);
-      res.status(500).json({ 
-        message: "배치 아바타 생성 중 오류가 발생했습니다.",
-        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
-      });
-    }
+    console.log(`[🎭 배치 아바타] 생성 요청 - 비활성화됨`);
+    return res.status(503).json({ 
+      success: false,
+      message: "아바타 생성 기능이 현재 비활성화되어 있습니다.",
+      disabled: true
+    });
   });
   
   // 단일 캐릭터 아바타 생성 (on-demand)
+  // ⚠️ 아바타 생성 기능 비활성화됨 (2024-12-02)
   app.post('/api/avatars/generate-single', async (req: any, res) => {
+    const { agentId, groupChatId, characterId, characterName } = req.body;
+    
+    // 이미 존재하는 아바타는 반환 (조회만 허용)
     try {
-      const { agentId, groupChatId, characterId, characterName } = req.body;
-      
-      if ((!agentId && !groupChatId) || !characterId || !characterName) {
-        return res.status(400).json({ 
-          message: "(agentId 또는 groupChatId), characterId, characterName이 필요합니다." 
-        });
-      }
-
-      // 이미 존재하는지 확인
       let existingAvatars;
       if (groupChatId) {
         existingAvatars = await getCharacterAvatarsByGroupChat(parseInt(groupChatId));
-      } else {
+      } else if (agentId) {
         existingAvatars = await getCharacterAvatarsByAgent(parseInt(agentId));
       }
-      const existing = existingAvatars.find(a => a.characterId === characterId);
       
-      if (existing && existing.avatars.neutral) {
-        return res.json({
-          success: true,
-          cached: true,
-          avatars: existing.avatars
-        });
+      if (existingAvatars) {
+        const existing = existingAvatars.find(a => a.characterId === characterId);
+        if (existing && existing.avatars.neutral) {
+          return res.json({
+            success: true,
+            cached: true,
+            avatars: existing.avatars
+          });
+        }
       }
-
-      console.log(`[🎭 단일 아바타] ${characterName} (${characterId}) 생성 요청`);
-      
-      const result = await generateSingleCharacterAvatar(
-        agentId ? parseInt(agentId) : null,
-        groupChatId ? parseInt(groupChatId) : null,
-        characterId,
-        characterName
-      );
-      
-      if (!result.success) {
-        return res.status(500).json({ 
-          message: result.error || "아바타 생성 실패"
-        });
-      }
-      
-      res.json({
-        success: true,
-        cached: false,
-        avatars: result.avatars?.[0]?.emotions
-      });
-    } catch (error) {
-      console.error("[🎭 단일 아바타] 생성 오류:", error);
-      res.status(500).json({ 
-        message: "아바타 생성 중 오류가 발생했습니다.",
-        error: process.env.NODE_ENV === 'development' ? String(error) : undefined
-      });
+    } catch (err) {
+      // 조회 오류는 무시하고 비활성화 메시지 반환
     }
+    
+    console.log(`[🎭 단일 아바타] ${characterName || 'unknown'} 생성 요청 - 비활성화됨`);
+    return res.status(503).json({ 
+      success: false,
+      message: "아바타 생성 기능이 현재 비활성화되어 있습니다.",
+      disabled: true
+    });
   });
 
   // 특정 캐릭터의 특정 감정 아바타 URL 조회

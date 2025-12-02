@@ -1,0 +1,35 @@
+Subject: [Step 21 Revised: Universal 'Dynamic Fact & Architect' Extraction]
+
+The previous instruction was too specific to the "Shoplifting" case.
+We need a **Universal Logic** that applies to ANY topic (Medical Quotas, Tax Reform, Tech Specs, etc.).
+
+Do not hard-code specific numbers or names. Instead, implement the following **Dynamic Extraction Rules**:
+
+### 1. Dynamic 'Key Metric' Extraction (The "Magic Number")
+* **Logic:** In every controversy, there is usually a specific **Number, Date, or Threshold** at the center of the debate.
+* **Instruction:** Analyze search results to identify the **"Most Frequently Mentioned Metric."**
+    * *If Topic = "California Theft"* -> AI detects **"$950"** (Threshold).
+    * *If Topic = "Medical School"* -> AI detects **"2,000 students"** (Quota).
+    * *If Topic = "Inheritance Tax"* -> AI detects **"50%"** or **"Maximum Rate"**.
+* **Constraint:** The dialogue MUST include this detected metric to ensure precision.
+
+### 2. Universal 'Architect' Discovery (The "Root Cause Person")
+* **Logic:** Instead of searching for a specific person, search for the **"Role"** responsible for the policy/product.
+* **Instruction:** Dynamically generate a search query for the **Originator**.
+    * *Query Template:* `Who [authored/designed/decided] [Topic Keyword]?`
+    * *If Tech:* "Who decided GOS optimization?" -> Finds **"TM Roh (Mobile Chief)"**.
+    * *If Policy:* "Who authored Prop 47?" -> Finds **"George Gascón"**.
+* **Casting:** Cast this identified person as the [Target] or [Authority] character.
+
+### 3. 'Context-Aware' Block Merge (Universal Speech Fix)
+* **Logic:** Prevent short/fragmented speech for ALL characters universally.
+* **Rule:** If a generated message is under 30 characters, **automatically trigger an LLM expansion** using the context.
+    * *Input:* "Liar!"
+    * *Context:* Trump discussing tariffs.
+    * *Expansion:* "**Liar! (Slamming the podium) You are twisting the facts! My tariffs are bringing billions back to America!**"
+
+### [Universal Test Request]
+Apply this logic to **THREE different topics** to prove universality:
+1. **(Crime)** California Shoplifting -> Expect: **"$950"** & **"George Gascón"**.
+2. **(Social)** Korean Medical School Quota -> Expect: **"2,000 students"** & **"Minister of Health/President"**.
+3. **(Tech)** iPhone Battery Slowdown (Batterygate) -> Expect: **"Peak Performance Capability"** or **"iOS Update"** & **"Apple Management"**.
