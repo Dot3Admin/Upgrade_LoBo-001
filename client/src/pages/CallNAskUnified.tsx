@@ -562,6 +562,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return response.json();
     },
     retry: false,
+    onMutate: () => {
+      // Step 27: mutation 호출 직전에 ref 설정 (네트워크 에러 전에 저장)
+      messageCountWhenSent.current = messages.length;
+    },
     onSuccess: () => {
       setMessageInput("");
       setIsWaitingForResponse(true);
@@ -569,6 +573,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     onError: (error: any) => {
       setIsWaitingForResponse(false);
+      messageCountWhenSent.current = 0; // Step 27: 에러 시 ref 리셋
       toast({
         title: "오류",
         description: error.message || "메시지 전송에 실패했습니다.",
@@ -596,6 +601,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return response.json();
     },
     retry: false,
+    onMutate: () => {
+      // Step 27: mutation 호출 직전에 ref 설정 (네트워크 에러 전에 저장)
+      messageCountWhenSent.current = messages.length;
+    },
     onSuccess: () => {
       setMessageInput("");
       setIsWaitingForResponse(true);
@@ -631,7 +640,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
     // 🎬 VERDICT 방식: 질문 우선 - 시나리오 기반 처리
     // 질문을 분석하여 메인 인물을 추출하고, 다양한 관점의 시나리오를 생성
-    messageCountWhenSent.current = messages.length;
+    // Note: messageCountWhenSent.current는 onMutate에서 설정됨 (Step 27)
     scenarioMutation.mutate({ question: input });
   };
 
@@ -783,7 +792,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [messages, isWaitingForResponse]);
 
-  // 타임아웃 처리: 60초 이상 응답이 없으면 스피너 중지 (Step 27: Fire-and-Forget이므로 60초면 충분)
+  // 타임아웃 처리: 180초 이상 응답이 없으면 스피너 중지 (Step 24 복원 - 심층 분석 시간 확보)
   useEffect(() => {
     if (!isWaitingForResponse) return;
     
@@ -795,7 +804,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         description: "AI 응답 생성 중 오류가 발생했습니다. 다시 시도해주세요.",
         variant: "destructive",
       });
-    }, 60000); // 60초 - Fire-and-Forget 패턴에서는 첫 응답까지 최대 1분
+    }, 180000); // 180초 - 심층 분석 시 Google Search + AI 처리 시간
     
     return () => clearTimeout(timeoutId);
   }, [isWaitingForResponse]);
