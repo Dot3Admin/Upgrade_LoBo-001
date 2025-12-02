@@ -45,7 +45,9 @@ interface PerspectiveData {
 interface Message {
   id: number;
   content: string;
+  senderId?: number | null;  // Step 32: AI 메시지 구분용
   senderName?: string;
+  sender?: { id: number; username: string } | null;  // Step 32: API 응답의 sender 객체
   agentId?: number;
   agentName?: string;
   agent?: Agent;
@@ -775,20 +777,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // Step 28: ID 기반 로딩 종료 - 저장된 ID보다 큰 AI 메시지가 도착하면 로딩 종료
+  // Step 28+32: ID 기반 로딩 종료 - 저장된 ID보다 큰 AI 메시지가 도착하면 로딩 종료
   // 핵심: lastMessage.id > lastMessageIdWhenSent AND 마지막이 AI 응답
   // 장점: 시계 동기화 불필요, 서버 ID는 항상 순차적으로 증가
   // 초기값 -1: 빈 대화에서 첫 질문 시에도 정상 작동 (0 > -1 = true)
+  // Step 32 수정: VERDICT 시나리오는 agentId/agentName 없이 senderId=null로 AI 메시지 구분
   useEffect(() => {
     if (isWaitingForResponse && lastMessageIdWhenSent.current >= 0) {
       const lastMessage = messages[messages.length - 1];
       
-      // AI 응답 확인: agentId 또는 agentName이 있으면 AI 메시지
-      const isAIResponse = lastMessage?.agentId || lastMessage?.agentName;
+      // AI 응답 확인: 
+      // 1. agentId 또는 agentName이 있으면 AI 메시지 (일반 채팅)
+      // 2. sender가 null/undefined이고 content에 캐릭터 형식(**이모지 이름**)이 있으면 VERDICT 시나리오 메시지
+      const isNormalAIResponse = lastMessage?.agentId || lastMessage?.agentName;
+      const isScenarioMessage = !lastMessage?.sender && 
+                                 !lastMessage?.senderName && 
+                                 lastMessage?.content?.startsWith('**');
+      const isAIResponse = isNormalAIResponse || isScenarioMessage;
       
       // 저장된 ID보다 큰 새 AI 메시지가 도착했으면 로딩 종료
       if (isAIResponse && lastMessage?.id && lastMessage.id > lastMessageIdWhenSent.current) {
-        console.log(`[🔄 LOADING END] Step 28: New AI message! (storedId: ${lastMessageIdWhenSent.current}, newId: ${lastMessage.id})`);
+        console.log(`[🔄 LOADING END] Step 32: New AI message! (storedId: ${lastMessageIdWhenSent.current}, newId: ${lastMessage.id}, isScenario: ${isScenarioMessage})`);
         setIsWaitingForResponse(false);
         lastMessageIdWhenSent.current = -1; // 리셋 (-1 = 미설정)
       }
