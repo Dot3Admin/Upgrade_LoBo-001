@@ -2181,6 +2181,79 @@ ${presentEvents.length > 0 ? `\n현재 진행: ${presentEvents.slice(0, 2).join(
 }
 
 /**
+ * 🔗 Step 21: Context-Aware Block Merge - 짧은 메시지 확장
+ * 30자 미만 짧은 대화를 역할과 맥락에 맞게 확장
+ * 
+ * Archetype 매핑:
+ * - Type A (Showman): protagonist, antagonist, initiator - 감정적, Rally Mode (3-5문장)
+ * - Type B (Official): authority, support, oppose - 격식체, Statement Mode (2-4문장)
+ * - Type C (Observer): jester, target - 브리핑/중립 스타일
+ */
+function expandShortMessage(
+  shortMessage: string,
+  speakerName: string,
+  role: string,
+  action: string,
+  context: string,
+  prevMessage: string
+): string {
+  // Role → Archetype 매핑
+  const roleToArchetype: Record<string, 'A' | 'B' | 'C'> = {
+    'protagonist': 'A',
+    'antagonist': 'A', 
+    'initiator': 'A',
+    'authority': 'B',
+    'support': 'B',
+    'oppose': 'B',
+    'jester': 'C',
+    'target': 'C'
+  };
+  
+  const archetype = roleToArchetype[role] || 'C';
+  
+  // Archetype별 확장 템플릿
+  const archetypeExpanders: Record<'A' | 'B' | 'C', (msg: string, name: string, ctx: string, prev: string, r: string) => string> = {
+    // Type A: Showman - 감정적, 공격적, Rally Mode (3-5문장)
+    'A': (msg, name, ctx, prev, r) => {
+      const emotionalOpeners = [
+        '이게 말이 되나?!',
+        '도대체 뭐라는 거야!',
+        '진짜 웃기네!'
+      ];
+      const opener = emotionalOpeners[Math.floor(Math.random() * emotionalOpeners.length)];
+      
+      if (msg.length < 10) {
+        return `${msg} ${opener} ${prev ? '방금 한 말 다 들었어! 완전히 틀렸어!' : '왜 이런 상황이 된 건지 설명해봐!'} ${ctx.slice(0, 50)}... 누가 책임질 거야?`;
+      }
+      return `${msg} ${prev ? '지금 뭐라고 했어? 그게 말이 돼?' : '이 문제에 대해 분명히 말해야겠어!'} 진실을 밝혀야 한다고!`;
+    },
+    
+    // Type B: Official - 격식체, Statement Mode (2-4문장)
+    'B': (msg, name, ctx, prev, r) => {
+      if (r === 'authority') {
+        return `${msg} 본 건에 대해 면밀히 검토한 결과입니다. ${ctx.slice(0, 40)}에 관한 법적 판단을 내리게 되었습니다. 선례와 법리를 고려한 결정입니다.`;
+      }
+      const stance = r === 'support' ? '지지' : '반대';
+      return `${msg} 저는 이 입장을 ${stance}합니다. ${prev ? '앞서 언급된 부분에 대해' : '근거를 말씀드리자면,'} ${ctx.slice(0, 35)}에 관한 명확한 사실이 있습니다.`;
+    },
+    
+    // Type C: Observer - 브리핑/중립 스타일 (3-5문장)
+    'C': (msg, name, ctx, prev, r) => {
+      if (r === 'jester') {
+        return `[속보] ${msg} — 아, 이거 정말 흥미롭네요! ${prev ? '저쪽에서 한 말 들으셨어요?' : '상황이 점점 재밌어집니다.'} ${ctx.slice(0, 30)}... 앞으로 어떻게 될지 두고 봐야겠네요!`;
+      }
+      return `${msg} ${prev ? '그런 식으로 말씀하시면 곤란합니다.' : '제 입장을 분명히 하겠습니다.'} 이 상황에 대해 직접 설명드리겠습니다. 오해가 없길 바랍니다.`;
+    }
+  };
+  
+  const expandedMessage = archetypeExpanders[archetype](shortMessage, speakerName, context, prevMessage, role);
+  
+  console.log(`[🔗 Block Merge] Role: ${role} → Type ${archetype}, Original: ${shortMessage.length}자 → Expanded: ${expandedMessage.length}자`);
+  
+  return expandedMessage;
+}
+
+/**
  * 🚀 VERDICT v4.0: Single Call Architecture with Native Tool Use (Google Search Grounding)
  * 
  * 이전 버전 (v3.5): 5회 API 호출 (determineSearchNecessity → extractSearchKeywords → 
@@ -3254,6 +3327,41 @@ JSON 형식으로만 응답하세요.`;
       }
       return true;
     });
+    
+    // 🔗 Step 21: Context-Aware Block Merge (30자 미만 짧은 대화 자동 확장)
+    const MIN_MESSAGE_LENGTH = 30;
+    const shortTurns = scenario.turns.filter(t => t.message.length < MIN_MESSAGE_LENGTH);
+    
+    if (shortTurns.length > 0) {
+      console.log(`[🔗 Step 21 Block Merge] ${shortTurns.length}개 짧은 메시지 감지 - 확장 중...`);
+      
+      scenario.turns = scenario.turns.map((turn, idx) => {
+        if (turn.message.length >= MIN_MESSAGE_LENGTH) return turn;
+        
+        // 이전/이후 턴의 맥락 추출
+        const prevTurn = idx > 0 ? scenario.turns[idx - 1] : null;
+        const nextTurn = idx < scenario.turns.length - 1 ? scenario.turns[idx + 1] : null;
+        const context = scenario.meta_info?.context_summary || question;
+        
+        // 짧은 메시지 확장 (역할과 맥락 기반)
+        const expandedMessage = expandShortMessage(
+          turn.message, 
+          turn.name, 
+          turn.role,
+          turn.action || '',
+          context,
+          prevTurn?.message || ''
+        );
+        
+        console.log(`  [${idx + 1}] ${turn.name}: "${turn.message}" → "${expandedMessage.slice(0, 50)}..."`);
+        
+        return {
+          ...turn,
+          message: expandedMessage,
+          action: turn.action || `(${turn.name}의 감정이 격해지며)`
+        };
+      });
+    }
     
     // 📜 턴 로그
     console.log(`\n📜 DIALOGUE SEQUENCE (${scenario.turns.length}턴):`);

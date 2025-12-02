@@ -298,67 +298,286 @@ Generate the complete response as a JSON object following the schema above.`;
 }
 
 /**
- * 🔍 검색 결과에서 추출된 구체적 아키텍트 정보
+ * 🔍 Step 21: Universal Dynamic Facts & Architect Extraction
+ * 모든 주제에 적용 가능한 범용 추출 시스템
  */
 interface ExtractedArchitect {
-  policies: string[];      // Proposition 47, Bill SB-123 등
-  thresholds: string[];    // $950, $1000 등
-  years: string[];         // 2014, 1978 등
-  authors: string[];       // George Gascón, Howard Jarvis 등
-  mechanisms: string[];    // threshold, loophole 등
+  // Key Metrics (빈도 기반 동적 추출)
+  keyMetrics: KeyMetric[];           // 가장 빈번하게 언급되는 숫자/퍼센트/금액
+  
+  // Architect Discovery (범용 책임자 추출)  
+  architects: ArchitectPerson[];      // 정책/제품 책임자들
+  
+  // Legacy fields (하위 호환성)
+  policies: string[];
+  thresholds: string[];
+  years: string[];
+  authors: string[];
+  mechanisms: string[];
+}
+
+interface KeyMetric {
+  value: string;           // "$950", "2,000명", "50%", "iOS 10.2.1"
+  type: 'currency' | 'percentage' | 'count' | 'version' | 'date' | 'other';
+  frequency: number;       // 검색 결과 내 언급 횟수
+  context: string;         // 해당 숫자가 언급된 문맥 (30자)
+}
+
+interface ArchitectPerson {
+  name: string;            // "George Gascón", "Tim Cook", "보건복지부 장관"
+  role: string;            // "DA", "CEO", "Minister"
+  action: string;          // "authored", "decided", "announced"
+  confidence: number;      // 0-1 신뢰도
 }
 
 /**
- * 🔬 검색 컨텍스트에서 구체적 아키텍트 정보 추출
+ * 🔬 Step 21: Universal Dynamic Key Metric Extraction
+ * 검색 결과에서 가장 빈번하게 언급되는 "Magic Number"를 동적으로 추출
+ */
+function extractDynamicKeyMetrics(searchContext: string): KeyMetric[] {
+  const metrics: Map<string, KeyMetric> = new Map();
+  const contextLower = searchContext.toLowerCase();
+  
+  // 1. 금액 추출 ($950, $1,000, etc.)
+  const currencyMatches = searchContext.match(/\$[\d,]+(?:\.\d{2})?(?:\s*(?:billion|million|thousand))?/gi) || [];
+  currencyMatches.forEach(match => {
+    const normalized = match.trim();
+    const existing = metrics.get(normalized);
+    if (existing) {
+      existing.frequency++;
+    } else {
+      const idx = searchContext.indexOf(match);
+      metrics.set(normalized, {
+        value: normalized,
+        type: 'currency',
+        frequency: 1,
+        context: searchContext.slice(Math.max(0, idx - 15), idx + match.length + 15).trim()
+      });
+    }
+  });
+  
+  // 2. 퍼센트 추출 (50%, 10.5%, etc.)
+  const percentMatches = searchContext.match(/\d+(?:\.\d+)?%/g) || [];
+  percentMatches.forEach(match => {
+    const existing = metrics.get(match);
+    if (existing) {
+      existing.frequency++;
+    } else {
+      const idx = searchContext.indexOf(match);
+      metrics.set(match, {
+        value: match,
+        type: 'percentage',
+        frequency: 1,
+        context: searchContext.slice(Math.max(0, idx - 15), idx + match.length + 15).trim()
+      });
+    }
+  });
+  
+  // 3. 인원/수량 추출 (2,000명, 1000 students, etc.)
+  const countMatches = searchContext.match(/[\d,]+\s*(?:명|people|students|seats|users|employees|doctors|patients)/gi) || [];
+  countMatches.forEach(match => {
+    const normalized = match.trim();
+    const existing = metrics.get(normalized);
+    if (existing) {
+      existing.frequency++;
+    } else {
+      const idx = searchContext.indexOf(match);
+      metrics.set(normalized, {
+        value: normalized,
+        type: 'count',
+        frequency: 1,
+        context: searchContext.slice(Math.max(0, idx - 15), idx + match.length + 15).trim()
+      });
+    }
+  });
+  
+  // 4. 버전 번호 추출 (iOS 10.2.1, v2.0, Version 3.5, etc.)
+  const versionMatches = searchContext.match(/(?:iOS|Android|version|v|Ver\.?)\s*[\d.]+/gi) || [];
+  versionMatches.forEach(match => {
+    const normalized = match.trim();
+    const existing = metrics.get(normalized);
+    if (existing) {
+      existing.frequency++;
+    } else {
+      const idx = searchContext.indexOf(match);
+      metrics.set(normalized, {
+        value: normalized,
+        type: 'version',
+        frequency: 1,
+        context: searchContext.slice(Math.max(0, idx - 15), idx + match.length + 15).trim()
+      });
+    }
+  });
+  
+  // 5. 연도 추출 (2014, 2023, etc.)
+  const yearMatches = searchContext.match(/\b(19[89]\d|20[0-2]\d)\b/g) || [];
+  yearMatches.forEach(match => {
+    const existing = metrics.get(match);
+    if (existing) {
+      existing.frequency++;
+    } else {
+      const idx = searchContext.indexOf(match);
+      metrics.set(match, {
+        value: match,
+        type: 'date',
+        frequency: 1,
+        context: searchContext.slice(Math.max(0, idx - 15), idx + match.length + 15).trim()
+      });
+    }
+  });
+  
+  // 빈도순 정렬 후 상위 5개 반환
+  return Array.from(metrics.values())
+    .sort((a, b) => b.frequency - a.frequency)
+    .slice(0, 5);
+}
+
+/**
+ * 🔬 Step 21: Universal Architect Discovery
+ * "Who authored/designed/decided [Topic]?" 패턴으로 책임자 동적 추출
+ */
+function extractUniversalArchitects(searchContext: string): ArchitectPerson[] {
+  const architects: ArchitectPerson[] = [];
+  const contextLower = searchContext.toLowerCase();
+  
+  // 범용 책임자 패턴 (영어)
+  const englishPatterns = [
+    /(?:authored|written|drafted|proposed|sponsored|introduced|championed)\s+by\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})/gi,
+    /(?:designed|created|developed|built)\s+by\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})/gi,
+    /(?:decided|announced|declared|ordered)\s+by\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})/gi,
+    /(?:led|headed|directed|managed)\s+by\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})/gi,
+    /(?:CEO|CFO|CTO|President|Minister|Secretary|Director|Chief|Chairman)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})/gi,
+    /([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}),?\s+(?:the\s+)?(?:CEO|CFO|CTO|President|Minister|Secretary|Director|Chief)/gi,
+    /(?:DA|District\s+Attorney)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/gi,
+    /(?:Governor|Senator|Mayor|Congressman|Representative)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/gi,
+  ];
+  
+  // 범용 책임자 패턴 (한국어)
+  const koreanPatterns = [
+    /([가-힣]{2,4})\s*(?:대통령|장관|총리|위원장|의원|시장|지사|청장)/g,
+    /(?:대통령|장관|총리|위원장|의원|시장|지사|청장)\s*([가-힣]{2,4})/g,
+    /([가-힣]{2,4})\s*(?:CEO|대표|사장|회장|이사)/g,
+  ];
+  
+  // 영어 패턴 매칭
+  englishPatterns.forEach((pattern, idx) => {
+    let match;
+    while ((match = pattern.exec(searchContext)) !== null) {
+      const name = match[1]?.trim();
+      if (name && name.length > 2 && name.length < 40) {
+        // 역할 추론
+        let role = 'Unknown';
+        let action = 'involved with';
+        
+        if (idx === 0) { action = 'authored'; role = 'Author'; }
+        if (idx === 1) { action = 'designed'; role = 'Designer'; }
+        if (idx === 2) { action = 'decided'; role = 'Decision Maker'; }
+        if (idx === 3) { action = 'led'; role = 'Leader'; }
+        if (idx >= 4) { 
+          const roleMatch = match[0].match(/CEO|CFO|CTO|President|Minister|Secretary|Director|Chief|Chairman|DA|Governor|Senator|Mayor/i);
+          role = roleMatch ? roleMatch[0] : 'Executive';
+          action = 'serves as';
+        }
+        
+        // 중복 체크
+        if (!architects.some(a => a.name.toLowerCase() === name.toLowerCase())) {
+          architects.push({
+            name,
+            role,
+            action,
+            confidence: 0.8
+          });
+        }
+      }
+    }
+  });
+  
+  // 한국어 패턴 매칭
+  koreanPatterns.forEach(pattern => {
+    let match;
+    while ((match = pattern.exec(searchContext)) !== null) {
+      const name = match[1]?.trim();
+      if (name && name.length >= 2 && name.length <= 4) {
+        const roleMatch = match[0].match(/대통령|장관|총리|위원장|의원|시장|지사|청장|CEO|대표|사장|회장|이사/);
+        const role = roleMatch ? roleMatch[0] : '책임자';
+        
+        if (!architects.some(a => a.name === name)) {
+          architects.push({
+            name,
+            role,
+            action: '담당',
+            confidence: 0.7
+          });
+        }
+      }
+    }
+  });
+  
+  return architects.slice(0, 5);
+}
+
+/**
+ * 🔬 Step 21: Combined Dynamic Fact & Architect Extraction
+ * 기존 extractArchitectDetails를 범용 시스템으로 업그레이드
  */
 function extractArchitectDetails(searchContext: string): ExtractedArchitect {
-  const result: ExtractedArchitect = {
-    policies: [],
-    thresholds: [],
-    years: [],
-    authors: [],
-    mechanisms: []
-  };
+  // Step 21 Dynamic Extraction
+  const keyMetrics = extractDynamicKeyMetrics(searchContext);
+  const architects = extractUniversalArchitects(searchContext);
   
-  // 정책/법률 추출
-  const policyMatches = searchContext.match(/proposition\s+\d+|bill\s+[A-Z0-9\-]+|(?:[A-Z][a-z]+\s+)+Act/gi) || [];
-  result.policies = [...new Set(policyMatches.map(m => m.trim()))];
+  // Legacy extraction for backward compatibility
+  const policyMatches = searchContext.match(/proposition\s+\d+|bill\s+[A-Z0-9\-]+|(?:[A-Z][a-z]+\s+)+Act|법안|조례|규정/gi) || [];
+  const policies = [...new Set(policyMatches.map(m => m.trim()))];
   
-  // 금액 임계값 추출
-  const thresholdMatches = searchContext.match(/\$\d{1,3}(?:,\d{3})*(?:\s*(?:threshold|limit))?/gi) || [];
-  result.thresholds = [...new Set(thresholdMatches.map(m => m.trim()))];
+  // Key Metrics에서 thresholds 추출 (currency/percentage 타입)
+  const thresholds = keyMetrics
+    .filter(m => m.type === 'currency' || m.type === 'percentage')
+    .map(m => m.value);
   
-  // 연도 추출 (2000년대만)
-  const yearMatches = searchContext.match(/\b20\d{2}\b|\b19[789]\d\b/g) || [];
-  result.years = [...new Set(yearMatches)].slice(0, 3); // 최대 3개
+  // Key Metrics에서 years 추출
+  const years = keyMetrics
+    .filter(m => m.type === 'date')
+    .map(m => m.value)
+    .slice(0, 3);
   
-  // 저자/책임자 추출
-  const authorMatches = searchContext.match(/(?:authored|proposed|sponsored|passed)\s+by\s+([A-Za-z\s]+?)(?:\.|,|$)/gi) || [];
-  result.authors = authorMatches.map(m => m.replace(/(?:authored|proposed|sponsored|passed)\s+by\s+/i, '').trim())
-    .filter(a => a.length > 2 && a.length < 50);
+  // Architects에서 authors 추출
+  const authors = architects.map(a => a.name);
   
-  // DA 추출
-  const daMatches = searchContext.match(/(?:DA|District\s+Attorney)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/gi) || [];
-  result.authors.push(...daMatches.map(m => m.trim()));
-  result.authors = [...new Set(result.authors)].slice(0, 2);
-  
-  // 메커니즘 추출
-  const mechanismKeywords = ['threshold', 'limit', 'loophole', 'exemption', 'misdemeanor', 'felony', 'prosecution'];
-  result.mechanisms = mechanismKeywords.filter(kw => 
-    searchContext.toLowerCase().includes(kw)
+  // 메커니즘 키워드 (범용)
+  const mechanismKeywords = [
+    'threshold', 'limit', 'loophole', 'exemption', 'cap', 'quota', 'restriction',
+    'misdemeanor', 'felony', 'prosecution', 'penalty',
+    'throttling', 'slowdown', 'optimization', 'update', 'patch',
+    '정원', '할당', '제한', '상한', '하한', '기준'
+  ];
+  const mechanisms = mechanismKeywords.filter(kw => 
+    searchContext.toLowerCase().includes(kw.toLowerCase())
   );
   
-  return result;
+  // 로깅
+  console.log(`[🔬 Step 21 Dynamic Extraction]`);
+  console.log(`  - Key Metrics (Top 5): ${keyMetrics.map(m => `${m.value}(${m.frequency}x)`).join(', ') || 'none'}`);
+  console.log(`  - Architects: ${architects.map(a => `${a.name}(${a.role})`).join(', ') || 'none'}`);
+  console.log(`  - Policies: ${policies.join(', ') || 'none'}`);
+  
+  return {
+    keyMetrics,
+    architects,
+    policies,
+    thresholds,
+    years,
+    authors,
+    mechanisms
+  };
 }
 
 /**
- * 🔍 main_answer에 구체적 Architect(책임 주체) 언급 여부 확인
- * extractedArchitect의 정보가 main_answer에 포함되어 있는지 검증
+ * 🔍 Step 21: Universal Validation for main_answer
+ * Key Metric + Architect 정보가 main_answer에 포함되어 있는지 검증
  * 
- * 최고 엄격 조건 (Step 20 명세): 
- * - 정책명 필수 (Proposition 47, Bill X 등)
- * - 금액 임계값 필수 ($950 등) - 발견된 경우
- * - 단순 메커니즘 키워드만으로는 불충분
+ * 범용 조건:
+ * - Top Key Metric 필수 (가장 빈번하게 언급된 숫자/금액/퍼센트)
+ * - 정책명 OR Architect 중 하나 이상 필수
  */
 function checkArchitectInMainAnswer(
   mainAnswer: string, 
@@ -366,114 +585,124 @@ function checkArchitectInMainAnswer(
 ): boolean {
   const answerLower = mainAnswer.toLowerCase();
   
-  // 1. 정책명 언급 확인 (WHAT policy - 필수)
+  // 1. Top Key Metric 언급 확인 (Step 21: Magic Number)
+  const topMetric = extractedArchitect.keyMetrics[0];
+  let hasKeyMetric = false;
+  if (topMetric) {
+    // 다양한 형식 지원
+    const metricValue = topMetric.value;
+    const numericOnly = metricValue.match(/[\d,.]+/)?.[0] || '';
+    const numericNoComma = numericOnly.replace(/,/g, '');
+    
+    hasKeyMetric = mainAnswer.includes(metricValue) || 
+                   (numericOnly !== '' && mainAnswer.includes(numericOnly)) ||
+                   (numericNoComma !== '' && numericNoComma !== numericOnly && mainAnswer.includes(numericNoComma));
+  }
+  
+  // 2. 정책/법안 언급 확인
   const hasPolicy = extractedArchitect.policies.some(p => answerLower.includes(p.toLowerCase()));
   
-  // 2. 금액 임계값 언급 확인 (필수 - 발견된 경우)
-  // 다양한 형식 지원: "$950", "950", "$950 threshold" 등
+  // 3. Architect (책임자) 언급 확인
+  const hasArchitect = extractedArchitect.architects.some(a => 
+    answerLower.includes(a.name.toLowerCase())
+  );
+  
+  // 4. Legacy thresholds 체크 (하위 호환성)
   const hasThreshold = extractedArchitect.thresholds.some(t => {
-    // 원본 형식 검사 (예: "$950")
-    const originalAmount = t.replace(/\s.*/, ''); // "$950 threshold" -> "$950"
+    const originalAmount = t.replace(/\s.*/, '');
     if (mainAnswer.includes(originalAmount)) return true;
-    
-    // 숫자만 추출하여 검사 (예: "950")
     const amountOnly = t.match(/\$?([\d,]+)/)?.[1] || '';
     if (amountOnly && mainAnswer.includes(amountOnly)) return true;
-    
-    // 쉼표 제거 후 검사 (예: "1,000" -> "1000")
     const amountNoComma = amountOnly.replace(/,/g, '');
     if (amountNoComma && amountNoComma !== amountOnly && mainAnswer.includes(amountNoComma)) return true;
-    
     return false;
   });
   
-  // 3. 저자 언급 확인 (보너스)
-  const hasAuthor = extractedArchitect.authors.some(a => answerLower.includes(a.toLowerCase()));
-  
   // 로깅
-  console.log(`[🔍 Architect Check] STRICT validation (Step 20 spec):`);
-  console.log(`  - Has Policy (REQUIRED): ${hasPolicy}`);
-  console.log(`  - Has Threshold (REQUIRED if found): ${hasThreshold} (found: ${extractedArchitect.thresholds.length > 0})`);
-  console.log(`  - Has Author (BONUS): ${hasAuthor}`);
-  console.log(`  - Policies found: ${extractedArchitect.policies.join(', ') || 'none'}`);
-  console.log(`  - Thresholds found: ${extractedArchitect.thresholds.join(', ') || 'none'}`);
-  console.log(`  - Authors found: ${extractedArchitect.authors.join(', ') || 'none'}`);
+  console.log(`[🔍 Step 21 Validation] Universal check:`);
+  console.log(`  - Has Key Metric (REQUIRED): ${hasKeyMetric} (top: ${topMetric?.value || 'none'})`);
+  console.log(`  - Has Policy: ${hasPolicy}`);
+  console.log(`  - Has Architect: ${hasArchitect}`);
+  console.log(`  - Has Threshold (legacy): ${hasThreshold}`);
+  console.log(`  - Key Metrics: ${extractedArchitect.keyMetrics.map(m => m.value).join(', ') || 'none'}`);
+  console.log(`  - Architects: ${extractedArchitect.architects.map(a => a.name).join(', ') || 'none'}`);
   
-  // 최고 엄격 조건:
-  // - 정책명 필수
-  // - 금액 임계값이 검색 결과에 있으면 반드시 언급해야 함
-  const thresholdRequired = extractedArchitect.thresholds.length > 0;
-  let passesStrictCheck: boolean;
+  // 범용 조건:
+  // - Key Metric이 있으면 반드시 언급해야 함
+  // - 정책 OR Architect 중 하나 이상 언급해야 함
+  const hasMetricOrThreshold = hasKeyMetric || hasThreshold;
+  const hasPolicyOrArchitect = hasPolicy || hasArchitect;
   
-  if (thresholdRequired) {
-    // 정책 + 임계값 모두 필수
-    passesStrictCheck = hasPolicy && hasThreshold;
+  // Key Metric이 발견되었으면 필수, 아니면 정책/아키텍트만 체크
+  let passesCheck: boolean;
+  if (extractedArchitect.keyMetrics.length > 0) {
+    passesCheck = hasMetricOrThreshold && hasPolicyOrArchitect;
+  } else if (extractedArchitect.policies.length > 0 || extractedArchitect.architects.length > 0) {
+    passesCheck = hasPolicyOrArchitect;
   } else {
-    // 임계값 없으면 정책 + (저자 OR 메커니즘) 필요
-    const hasMechanism = extractedArchitect.mechanisms.some(m => answerLower.includes(m));
-    passesStrictCheck = hasPolicy && (hasAuthor || hasMechanism);
+    // 추출된 정보가 없으면 통과
+    passesCheck = true;
   }
   
-  console.log(`[🔍 Architect Check] Result: ${passesStrictCheck ? '✅ PASS' : '❌ FAIL'} (threshold required: ${thresholdRequired})`);
+  console.log(`[🔍 Step 21 Validation] Result: ${passesCheck ? '✅ PASS' : '❌ FAIL'}`);
   
-  return passesStrictCheck;
+  return passesCheck;
 }
 
 /**
- * 🛠️ main_answer에 구체적 Architect 정보 주입
- * policyDetails가 sparse해도 extractedArchitect에서 직접 구체적 정보 주입
+ * 🛠️ Step 21: Universal Architect Info Injection
+ * Key Metrics와 Architects 정보를 main_answer에 주입
  */
 function enhanceMainAnswerWithArchitect(
   mainAnswer: string,
   policyDetails: { specificDialogue: string; foundPolicy: boolean },
   extractedArchitect?: ExtractedArchitect
 ): string {
-  // extractedArchitect가 없거나 빈 경우 원본 반환
   if (!extractedArchitect) return mainAnswer;
   
-  // extractedArchitect에서 직접 구체적 정보 구성 (policyDetails 의존 제거)
-  const hasArchitectInfo = extractedArchitect.policies.length > 0 || 
-                           extractedArchitect.thresholds.length > 0 ||
-                           extractedArchitect.authors.length > 0;
+  // Step 21: Key Metrics와 Architects 우선 사용
+  const hasInfo = extractedArchitect.keyMetrics.length > 0 || 
+                  extractedArchitect.architects.length > 0 ||
+                  extractedArchitect.policies.length > 0;
                            
-  if (!hasArchitectInfo) {
-    console.log(`[🛠️ Enhance] No architect info available to inject`);
+  if (!hasInfo) {
+    console.log(`[🛠️ Step 21 Enhance] No dynamic facts available to inject`);
     return mainAnswer;
   }
   
-  // 구체적인 아키텍트 정보 구성 (필수 요소 포함)
   const architectParts: string[] = [];
   
-  // 1. 정책명 (필수 우선)
+  // 1. Top Key Metric (Magic Number) - 가장 중요
+  if (extractedArchitect.keyMetrics.length > 0) {
+    const topMetric = extractedArchitect.keyMetrics[0];
+    architectParts.push(`**Key Metric: ${topMetric.value}** (mentioned ${topMetric.frequency}x in sources)`);
+  }
+  
+  // 2. Architect (책임자)
+  if (extractedArchitect.architects.length > 0) {
+    const topArchitect = extractedArchitect.architects[0];
+    architectParts.push(`**${topArchitect.name}** (${topArchitect.role}) ${topArchitect.action} this`);
+  }
+  
+  // 3. 정책명 (있으면)
   if (extractedArchitect.policies.length > 0) {
-    architectParts.push(`**${extractedArchitect.policies[0]}**`);
+    architectParts.push(`related to **${extractedArchitect.policies[0]}**`);
   }
   
-  // 2. 연도
+  // 4. 연도 (있으면)
   if (extractedArchitect.years.length > 0) {
-    architectParts.push(`passed in ${extractedArchitect.years[0]}`);
+    architectParts.push(`(${extractedArchitect.years[0]})`);
   }
   
-  // 3. 저자/책임자
-  if (extractedArchitect.authors.length > 0) {
-    architectParts.push(`championed by **${extractedArchitect.authors[0]}**`);
-  }
-  
-  // 4. 임계값 (핵심 메커니즘)
-  if (extractedArchitect.thresholds.length > 0) {
-    architectParts.push(`established the **${extractedArchitect.thresholds[0]} threshold**`);
-  }
-  
-  // 5. 메커니즘 키워드
+  // 5. 메커니즘 (있으면)
   if (extractedArchitect.mechanisms.length > 0) {
     const mechanismList = extractedArchitect.mechanisms.slice(0, 2).join('/');
-    architectParts.push(`creating a ${mechanismList} system that enabled this situation`);
+    architectParts.push(`through a ${mechanismList} mechanism`);
   }
   
-  // 반드시 주입 (정보가 있으면)
   if (architectParts.length >= 1) {
-    const architectNote = `\n\n**[The Architect]** ${architectParts.join(', ')}. This is the structural root cause—not surface-level political blame. Understanding WHO designed these rules and WHAT mechanism they established is essential.`;
-    console.log(`[🛠️ Enhance] Injecting architect info: ${architectParts.length} parts`);
+    const architectNote = `\n\n**[Dynamic Facts & Architect]** ${architectParts.join(', ')}. This identifies the structural root cause and the specific decision-maker behind it.`;
+    console.log(`[🛠️ Step 21 Enhance] Injecting ${architectParts.length} dynamic facts`);
     return mainAnswer + architectNote;
   }
   
