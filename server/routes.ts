@@ -5000,23 +5000,12 @@ export async function setupDocumentFix(app: Express) {
           
           console.log(`[✅ VERDICT v2] 완료 - Authority: ${debateScenario.analysis?.identified_authority}, 턴 수: ${debateScenario.turns.length}`);
           
-          // 🎭 PARALLEL AVATAR: 캐릭터 목록 추출 및 병렬 아바타 생성 트리거
+          // 🎭 PARALLEL AVATAR: 비활성화됨 (2024-12-02)
+          // 아바타 생성 기능이 비활성화되었습니다. Imagen 3 할당량 문제로 인해 일시 중지.
           const characterNames = [...new Set(debateScenario.turns.map(t => t.name).filter((n): n is string => !!n))];
           if (characterNames.length > 0) {
-            console.log(`[🎭 PARALLEL AVATAR] 시나리오에서 ${characterNames.length}명 캐릭터 추출: ${characterNames.join(", ")}`);
-            
-            // 비동기로 아바타 생성 시작 (응답 지연 방지)
-            generateAvatarsForGroupChat(groupChat.id, characterNames)
-              .then(result => {
-                if (result.success) {
-                  console.log(`[🎭 PARALLEL AVATAR] ✅ 아바타 생성 완료: ${result.avatars?.length || 0}개`);
-                } else {
-                  console.warn(`[🎭 PARALLEL AVATAR] ⚠️ 아바타 생성 실패: ${result.error}`);
-                }
-              })
-              .catch(err => {
-                console.error(`[🎭 PARALLEL AVATAR] ❌ 아바타 생성 오류:`, err);
-              });
+            console.log(`[🎭 AVATAR DISABLED] 시나리오에서 ${characterNames.length}명 캐릭터 추출 - 아바타 생성 비활성화됨`);
+            // generateAvatarsForGroupChat 호출 비활성화
           }
           
           // SSE 브로드캐스트를 위한 import
