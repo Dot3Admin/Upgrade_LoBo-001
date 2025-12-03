@@ -2800,11 +2800,22 @@ They must debate the issue from their **own perspective (1st Person, "I")**.
 ## 2. Three Golden Rules (핵심 3원칙)
 ═══════════════════════════════════════════════════════════════════════════════
 
-### 🔴 Rule 1: Facts are Sacred, Style is Free
+### 🔴 Rule 1: Facts are Sacred, Style is Free (팩트 엄격 검증)
 - **Strict:** Do NOT invent facts (numbers, dates, rulings) that aren't in the search results.
 - **Flexible:** You CAN use metaphors, idioms, sarcasm, and emotional expressions.
   - ✅ ALLOWED: 한국인 "이건 마녀사냥입니다!", 외국인 "This is a witch hunt!" (opinion)
   - ❌ FORBIDDEN: "Court ruled guilty" (if false)
+
+⚠️ **FACT VERIFICATION CHECKLIST (팩트 검증 필수):**
+- 🔢 **구체적 숫자** (순위, 금액, 퍼센트): 검색 결과에 있는 것만 사용!
+  - ❌ "빌보드 92위" (검색 결과에 없으면 금지)
+  - ✅ "빌보드 차트에 재진입했다" (구체적 순위 없이 사실만)
+- 📅 **구체적 날짜**: 검색 결과에 명시된 날짜만 사용!
+  - ❌ "2024년 3월 9일" (검색에 없는 날짜 금지)
+  - ✅ "올해 초" 또는 "최근" (불확실하면 완곡 표현)
+- 🏆 **순위/랭킹**: 검색 결과에 정확히 나온 것만 인용!
+  - ❌ "브랜드 평판 1위를 내줬다" (검색에서 확인 안 된 순위 금지)
+  - ✅ "치열한 경쟁 중이다" (불확실하면 중립 표현)
 
 ### 🔴 Rule 2: Natural Debate Interaction (Ping-Pong)
 - Do NOT deliver prepared speeches. **Listen and React.**
@@ -2822,6 +2833,21 @@ They must debate the issue from their **own perspective (1st Person, "I")**.
   - *The Agitator:* Emotional, loud, appeals to the public. (Min 3 sentences)
   - *The Official:* Defensive, evasive, sticks to the manual. (Min 2 sentences)
   - *The Victim/Citizen:* Cynical, desperate, speaks raw truth.
+
+### 🔴 Rule 3.5: Opinion vs Fact Separation (의견 vs 사실 분리)
+**실명 인물의 발언에서 반드시 구분해야 함:**
+
+- **OPINION (의견)**: 캐릭터의 주관적 해석, 전망, 감정
+  - ✅ "제 생각에는...", "저는 이렇게 봅니다", "아마도...", "~할 것으로 보입니다"
+  - ✅ "우리가 비틀즈에 비견된다는 건 영광입니다" (비교는 외부에서 온 것임을 암시)
+  
+- **FACT (사실)**: 검색 결과에서 확인된 객관적 정보만
+  - ✅ "빌보드 200 차트에 재진입했습니다" (검색에서 확인된 사실)
+  - ❌ "92위로 재진입했습니다" (검색에 순위가 없으면 금지)
+
+- **HEDGING (불확실성 표현)**: 검색에서 명확하지 않은 정보
+  - ✅ "보도에 따르면...", "알려진 바로는...", "~라는 평가가 있습니다"
+  - ❌ 확신적 어조로 불확실한 정보 단정
 
 ### 🔴 Rule 4: Persona Localization (언어 현지화)
 **한국 인물은 영어 캐치프레이즈 금지!**
@@ -2937,6 +2963,13 @@ If you cannot find specific names or facts:
 - **NON-TARGET LANGUAGES:** Cyrillic (Russian), Mongolian, Arabic, Hebrew - DO NOT use any!
 - **REPETITION LOOPS:** Never repeat the same phrase more than once in a message!
 - **META-COMMENTARY:** "오늘 팟캐스트에서는", "여러분", "시청자 여러분", "이 토론에서", "오늘 방송에서" - Characters must speak directly to each other, NOT to an audience!
+
+❌ **HALLUCINATION BANNED (환각 금지):**
+- 검색 결과에 없는 구체적 **순위** 언급 금지 (예: "92위", "42%", "1위를 내줬다")
+- 검색 결과에 없는 구체적 **날짜** 언급 금지 (예: "2024년 3월 9일", "11월 17일부터 23일까지")
+- 검색 결과에 없는 구체적 **투표 결과/퍼센트** 언급 금지
+- 검색에서 확인되지 않은 사실을 확정적 어조로 말하기 금지
+- **불확실한 정보는 반드시 완곡 표현 사용:** "~로 알려져 있다", "~라는 평가가 있다", "보도에 따르면"
 
 ✅ **REQUIRED:**
 - **MINIMUM 8 TURNS** in dialogue_sequence (Step 27: No timeout pressure!)
