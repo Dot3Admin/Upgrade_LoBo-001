@@ -126,6 +126,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const queryClient = useQueryClient();
   const [messageInput, setMessageInput] = useState("");
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
+  const [loadingMessage, setLoadingMessage] = useState("심층 분석 중입니다...");
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null);
   const [randomSampleQuestions, setRandomSampleQuestions] = useState<SampleQuestion[]>([]);
   const [showManageModal, setShowManageModal] = useState(false);
@@ -218,6 +219,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   useEffect(() => {
     setRandomSampleQuestions(getRandomQuestions(5));
   }, []);
+
+  // 🎯 랜덤 스폰서 로딩 메시지 (로딩 시작 시 변경)
+  useEffect(() => {
+    if (isWaitingForResponse) {
+      const sponsorMessages = [
+        "이 답변은 나이키의 지원으로 생성되고 있습니다.",
+        "답변을 기다리는 동안 쿠팡 특가 확인해보세요.",
+        "잠시만요, 스타벅스 커피 한 잔 마시고 생각 좀 해볼게요.."
+      ];
+      const randomIndex = Math.floor(Math.random() * sponsorMessages.length);
+      setLoadingMessage(sponsorMessages[randomIndex]);
+    }
+  }, [isWaitingForResponse]);
 
   // Initialize selectedAgentId when agents change
   useEffect(() => {
@@ -1650,7 +1664,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
                     </div>
                     <div className="text-sm text-gray-700 dark:text-gray-300">
-                      <span className="font-medium text-blue-600 dark:text-blue-400">심층 분석 중입니다...</span>
+                      <span className="font-medium text-blue-600 dark:text-blue-400">{loadingMessage}</span>
                       <span className="block text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                         (관련 법안 및 책임자 검색 중)
                       </span>
