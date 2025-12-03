@@ -109,6 +109,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const lastSubmitTimeStamp = useRef<number>(0);
   const pendingQuestionRef = useRef<{ characterName: string; question: string } | null>(null);
   
+  // 🎬 Step 44: 순차 메시지 표시 (메신저 스타일 말풍선)
+  const [displayedMessages, setDisplayedMessages] = useState<Message[]>([]);
+  const messageQueueRef = useRef<Message[]>([]);
+  const isProcessingQueueRef = useRef<boolean>(false);
+  const lastDisplayedIdRef = useRef<number>(0);
+  
   // 🎭 Perspectives 상태 관리
   const [perspectivesByMessage, setPerspectivesByMessage] = useState<Record<number, PersonaMetadata[]>>({});
   const [loadingPerspectives, setLoadingPerspectives] = useState(false);
@@ -182,6 +188,136 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     retry: false,
   });
+
+  // 🎬 Step 44: 순차 메시지 표시 로직 (메신저 스타일)
+  // 새 메시지가 여러 개 도착하면 1.5~2초 간격으로 하나씩 표시
+  const queuedIdsRef = useRef<Set<number>>(new Set()); // 🔧 Fix: 이미 큐에 추가된 ID 추적
+  const lastMessageIdsRef = useRef<string>(''); // 🔧 Fix3: 전체 메시지 ID 시그니처 추적
+  
+  useEffect(() => {
+    // 🔧 Fix3: 메시지 ID 시그니처로 변경 감지 (방 전환, 삭제, 클리어 모두 처리)
+    const currentIdsSignature = messages.map(m => m.id).join(',');
+    const prevIdsSignature = lastMessageIdsRef.current;
+    
+    // 메시지가 비어있으면 UI 클리어
+    if (!messages || messages.length === 0) {
+      if (displayedMessages.length > 0 || messageQueueRef.current.length > 0) {
+        console.log(`[🎬 Step 44] 메시지 클리어 감지, UI 리셋`);
+        setDisplayedMessages([]);
+        messageQueueRef.current = [];
+        queuedIdsRef.current.clear();
+        isProcessingQueueRef.current = false;
+        lastDisplayedIdRef.current = 0;
+      }
+      lastMessageIdsRef.current = '';
+      return;
+    }
+    
+    // 🔧 Fix3: 메시지가 삭제되거나 방이 바뀌면 displayedMessages를 서버 상태와 동기화
+    // 시그니처가 변경되고, 새 메시지 중 displayedMessages에 없는 것이 없으면 = 삭제 발생
+    const serverIds = new Set(messages.map(m => m.id));
+    const displayedIds = new Set(displayedMessages.map(m => m.id));
+    
+    // displayedMessages에 있지만 서버에 없는 메시지 = 삭제됨
+    const deletedFromDisplay = displayedMessages.filter(m => !serverIds.has(m.id));
+    
+    // 방 전환 감지: 첫 메시지 ID가 완전히 다르면 완전 리셋
+    const currentFirstId = messages[0]?.id;
+    const displayedFirstId = displayedMessages[0]?.id;
+    const isRoomSwitch = displayedFirstId && currentFirstId && 
+      displayedFirstId !== currentFirstId && 
+      !serverIds.has(displayedFirstId);
+    
+    if (isRoomSwitch) {
+      console.log(`[🎬 Step 44] 방 전환 감지: ${displayedFirstId} → ${currentFirstId}, 완전 리셋`);
+      setDisplayedMessages([]);
+      messageQueueRef.current = [];
+      queuedIdsRef.current.clear();
+      isProcessingQueueRef.current = false;
+      lastDisplayedIdRef.current = 0;
+      lastMessageIdsRef.current = currentIdsSignature;
+      return;
+    }
+    
+    // 삭제된 메시지가 있으면 displayedMessages에서 제거
+    if (deletedFromDisplay.length > 0) {
+      console.log(`[🎬 Step 44] ${deletedFromDisplay.length}개 메시지 삭제 감지, UI 동기화`);
+      setDisplayedMessages(prev => prev.filter(m => serverIds.has(m.id)));
+      deletedFromDisplay.forEach(m => queuedIdsRef.current.delete(m.id));
+    }
+    
+    // 🔧 Fix: 큐에서 서버에 없는 메시지 필터링 + queuedIdsRef에서도 제거
+    const queuedButDeleted = messageQueueRef.current.filter(m => !serverIds.has(m.id));
+    if (queuedButDeleted.length > 0) {
+      console.log(`[🎬 Step 44] 큐에서 ${queuedButDeleted.length}개 삭제된 메시지 제거`);
+      messageQueueRef.current = messageQueueRef.current.filter(m => serverIds.has(m.id));
+      queuedButDeleted.forEach(m => queuedIdsRef.current.delete(m.id));
+    }
+    
+    lastMessageIdsRef.current = currentIdsSignature;
+    
+    // 🔧 Fix: 이미 표시됐거나 큐에 있는 메시지는 제외
+    const newMessages = messages.filter(m => 
+      !displayedIds.has(m.id) && !queuedIdsRef.current.has(m.id)
+    );
+    
+    if (newMessages.length === 0) return;
+    
+    console.log(`[🎬 Step 44] 새 메시지 ${newMessages.length}개 발견, 큐에 추가`);
+    
+    // 새 메시지를 큐에 추가 (ID 순서로 정렬)
+    const sortedNew = [...newMessages].sort((a, b) => a.id - b.id);
+    sortedNew.forEach(m => queuedIdsRef.current.add(m.id)); // 🔧 Fix: 큐에 추가된 ID 기록
+    messageQueueRef.current = [...messageQueueRef.current, ...sortedNew];
+    
+    // 큐 처리 시작
+    const processQueue = () => {
+      if (isProcessingQueueRef.current) return;
+      if (messageQueueRef.current.length === 0) return;
+      
+      isProcessingQueueRef.current = true;
+      
+      const processNext = () => {
+        if (messageQueueRef.current.length === 0) {
+          isProcessingQueueRef.current = false;
+          return;
+        }
+        
+        const nextMessage = messageQueueRef.current.shift()!;
+        const isUserMessage = !nextMessage.agentId && (nextMessage.senderId || nextMessage.sender);
+        
+        // 메시지 추가
+        setDisplayedMessages(prev => {
+          // 중복 체크
+          if (prev.some(m => m.id === nextMessage.id)) return prev;
+          lastDisplayedIdRef.current = nextMessage.id;
+          return [...prev, nextMessage];
+        });
+        
+        // 🔧 Fix: 처리 완료된 ID를 queuedIdsRef에서 제거
+        queuedIdsRef.current.delete(nextMessage.id);
+        
+        console.log(`[🎬 Step 44] 메시지 표시: ID=${nextMessage.id}, isUser=${isUserMessage}`);
+        
+        // 다음 메시지 처리 (사용자 메시지는 즉시, AI 답변은 간격 두기)
+        if (messageQueueRef.current.length > 0) {
+          if (isUserMessage) {
+            // 사용자 메시지 다음의 첫 답변: 1.5초 대기
+            setTimeout(processNext, 1500);
+          } else {
+            // AI 답변 사이: 2초 대기
+            setTimeout(processNext, 2000);
+          }
+        } else {
+          isProcessingQueueRef.current = false;
+        }
+      };
+      
+      processNext();
+    };
+    
+    processQueue();
+  }, [messages]);
 
   // 🎭 Perspectives fetch 함수
   const fetchPerspectives = async (topic: string, question: string, messageId: number) => {
@@ -773,9 +909,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   };
 
+  // 🎬 Step 44 Fix: displayedMessages 변경 시 스크롤 (순차 표시와 연동)
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [displayedMessages]);
 
   // Step 28+32: ID 기반 로딩 종료 - 저장된 ID보다 큰 AI 메시지가 도착하면 로딩 종료
   // 핵심: lastMessage.id > lastMessageIdWhenSent AND 마지막이 AI 응답
@@ -885,7 +1022,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
       {/* 2. 중앙 영역 (Empty State / 대화 내용) */}
       <div className="flex-1 overflow-y-auto p-4">
-        {messages.length === 0 ? (
+        {displayedMessages.length === 0 ? (
           /* Empty State - 질문 우선 방식 */
           <div className="flex flex-col items-center justify-center h-full px-4 py-8">
             <div className="max-w-2xl w-full space-y-8">
@@ -956,9 +1093,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           </div>
         ) : (
-          /* 대화 기록 */
+          /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
           <div className="space-y-4 max-w-3xl mx-auto">
-            {messages.map((message) => {
+            {displayedMessages.map((message) => {
               const verdictCharacterName = !message.senderName ? extractCharacterNameFromMessage(message.content) : null;
               const isVerdictMessage = !!verdictCharacterName;
               const isUser = !message.agentId && !isVerdictMessage;
