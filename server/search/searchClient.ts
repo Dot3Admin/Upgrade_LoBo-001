@@ -3540,7 +3540,7 @@ ${!isFirstAppearance ? `- Rule 3.6: Paraphrase vs Fabrication - PRESERVE origina
       model: modelName,
       generationConfig: {
         temperature: 0.8,
-        maxOutputTokens: 1024,
+        maxOutputTokens: 2048,  // 🔧 증가: 응답이 잘리지 않도록
         responseMimeType: "application/json"
       }
     });
@@ -3554,7 +3554,51 @@ ${!isFirstAppearance ? `- Rule 3.6: Paraphrase vs Fabrication - PRESERVE origina
       text = text.replace(/^```(?:json)?\s*\n/, '').replace(/\n```\s*$/, '');
     }
     
-    const parsed = JSON.parse(text) as ExpandedSpeakerResponse;
+    // 🔧 Step 46 Fix: 배열 응답 및 잘린 JSON 처리
+    let parsed: ExpandedSpeakerResponse;
+    
+    try {
+      const jsonData = JSON.parse(text);
+      
+      // 배열로 응답이 온 경우 첫 번째 요소 추출
+      if (Array.isArray(jsonData)) {
+        console.log(`[⚠️ EXPAND SPEAKER] Array response detected, extracting first element`);
+        parsed = jsonData[0] as ExpandedSpeakerResponse;
+      } else {
+        parsed = jsonData as ExpandedSpeakerResponse;
+      }
+    } catch (jsonError) {
+      // JSON 파싱 실패 - 잘린 응답 복구 시도
+      console.log(`[⚠️ EXPAND SPEAKER] JSON parse failed, attempting recovery...`);
+      
+      // 배열 형태로 시작했는지 확인
+      if (text.startsWith('[')) {
+        text = text.slice(1).trim(); // 첫 [ 제거
+      }
+      
+      // 불완전한 JSON 복구: 마지막 완전한 필드까지 추출
+      const messageMatch = text.match(/"message"\s*:\s*"([^"]*(?:\\.[^"]*)*)"/);
+      const nameMatch = text.match(/"name"\s*:\s*"([^"]+)"/);
+      const titleMatch = text.match(/"title"\s*:\s*"([^"]+)"/);
+      const roleMatch = text.match(/"role"\s*:\s*"([^"]+)"/);
+      
+      if (messageMatch && messageMatch[1]) {
+        // 필수 필드가 있으면 수동으로 객체 생성
+        parsed = {
+          name: nameMatch ? nameMatch[1] : speakerName,
+          title: titleMatch ? titleMatch[1] : speakerTitle,
+          role: roleMatch ? roleMatch[1] : 'authority',
+          message: messageMatch[1],
+          action: '발언하며',
+          tone_style: '진지한',
+          speaker_icon: '🎤'
+        };
+        console.log(`[✅ EXPAND SPEAKER] Recovered from truncated JSON`);
+      } else {
+        console.error('[❌ EXPAND SPEAKER] Cannot recover JSON:', text.slice(0, 300));
+        throw new Error('LLM response could not be parsed or recovered');
+      }
+    }
     
     // 🛡️ Validate parsed response
     if (!parsed || !parsed.message) {
