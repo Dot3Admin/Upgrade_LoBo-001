@@ -3227,6 +3227,7 @@ JSON 형식으로만 응답하세요.`;
       let validatedChips: SuggestionChip[] = [];
       if (rawScenario.suggestion_chips && Array.isArray(rawScenario.suggestion_chips)) {
         const dialogueSpeakers = new Set(rawScenario.dialogue_sequence.map((t: any) => t.speaker?.toLowerCase()));
+        const dialogueSpeakersText = rawScenario.dialogue_sequence.map((t: any) => t.speaker?.toLowerCase() || '').join(' ');
         
         // 글로벌 유명인 블랙리스트
         const blacklist = new Set([
@@ -3235,6 +3236,22 @@ JSON 형식으로만 응답하세요.`;
           '교황', 'pope', '빌 게이츠', 'bill gates', '마크 저커버그',
           '워렌 버핏', '팀 쿡', '제프 베조스', '손정의'
         ]);
+        
+        // 🔒 스폰서 경쟁사 배제 로직 (Rule 6 강화)
+        const sponsorCompetitorMap: Record<string, string[]> = {
+          '도미노': ['피자헛', 'pizza hut', '미스터피자', 'mr.pizza', '파파존스', "papa john's", '피자마루', '7번가피자', '피자나라', '피자스쿨', '반올림피자'],
+          '나이키': ['아디다스', 'adidas', '퓨마', 'puma', '뉴발란스', 'new balance', '리복', 'reebok', '아식스', 'asics', '언더아머', 'under armour', '호카', 'hoka'],
+          '쿠팡': ['네이버', 'naver', '11번가', 'ssg', 'gmarket', '옥션', '위메프', '티몬', '마켓컬리'],
+          '스타벅스': ['투썸플레이스', '이디야', 'ediya', '폴바셋', '블루보틀', 'blue bottle', '커피빈', 'coffee bean', '할리스', 'hollys', '빽다방', '메가커피', '컴포즈커피']
+        };
+        
+        // 현재 대화에 포함된 스폰서 브랜드 확인
+        for (const [sponsor, competitors] of Object.entries(sponsorCompetitorMap)) {
+          if (dialogueSpeakersText.includes(sponsor)) {
+            competitors.forEach(comp => blacklist.add(comp.toLowerCase()));
+            console.log(`[🔒 SPONSOR] ${sponsor} 등장 → 경쟁사 ${competitors.length}개 차단`);
+          }
+        }
         
         validatedChips = rawScenario.suggestion_chips
           .filter((chip: any) => {
