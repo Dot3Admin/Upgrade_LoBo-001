@@ -4924,6 +4924,39 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 🏠 새 대화 시작 (기존 메시지 삭제) - CallNAsk 전용
+  app.delete('/api/embed/:embedCode/messages', async (req: any, res) => {
+    try {
+      const embedCode = req.params.embedCode;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+
+      if (!guestToken) {
+        return res.status(401).json({ message: "Guest token required" });
+      }
+
+      // 게스트 세션 검증
+      const validation = await validateGuestSession(guestToken, embedCode);
+      if (!validation.valid || !validation.session) {
+        return res.status(401).json({ message: validation.error || "Invalid guest session" });
+      }
+
+      const groupChatId = validation.session.groupChatId;
+      if (!groupChatId) {
+        return res.status(400).json({ message: "No chat session found" });
+      }
+
+      // 해당 그룹 채팅의 모든 메시지 삭제
+      await storage.deleteAllGroupChatMessages(groupChatId);
+
+      console.log(`[🏠 NEW CHAT] ✅ Deleted all messages from group chat ${groupChatId} for guest session`);
+      res.json({ success: true, message: "대화가 초기화되었습니다." });
+    } catch (error) {
+      console.error("Error resetting embed chat:", error);
+      res.status(500).json({ message: "Failed to reset chat" });
+    }
+  });
+
   // 🎬 VERDICT 시나리오 생성 API - 질문 우선 방식
   // 질문을 분석하여 메인 인물을 추출하고, 다양한 관점의 시나리오를 생성
   app.post('/api/embed/:embedCode/scenario', async (req: any, res) => {

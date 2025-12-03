@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Send, ExternalLink, Plus, MessageCircle, Check } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -150,6 +150,46 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [perspectiveReplies, setPerspectiveReplies] = useState<Record<number, Array<{persona: string, role: string, reply: string, color: string}>>>({});
 
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
+  
+  // 🏠 새 대화 시작 mutation
+  const resetChatMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch(`/api/embed/${embedCode}/messages`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${guestToken}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      if (!response.ok) throw new Error('Failed to reset chat');
+      return response.json();
+    },
+    onSuccess: () => {
+      // 클라이언트 상태 초기화
+      setDisplayedMessages([]);
+      messageQueueRef.current = [];
+      queuedIdsRef.current.clear();
+      isProcessingQueueRef.current = false;
+      lastDisplayedIdRef.current = 0;
+      // 캐릭터 색상 캐시도 초기화
+      Object.keys(characterColorCache).forEach(key => delete characterColorCache[key]);
+      colorIndex = 0;
+      // 쿼리 무효화
+      queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+      toast({
+        title: "새 대화 시작",
+        description: "대화가 초기화되었습니다. 새로운 질문을 입력해보세요!",
+      });
+    },
+    onError: (error) => {
+      console.error('Reset chat error:', error);
+      toast({
+        title: "오류",
+        description: "대화 초기화에 실패했습니다.",
+        variant: "destructive"
+      });
+    }
+  });
   
   // Initialize random sample questions on mount
   useEffect(() => {
@@ -1029,8 +1069,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       {/* 1. 상단 영역 (서비스 정체성 및 관점 관리) */}
       <div className="flex-shrink-0 border-b border-gray-200 dark:border-gray-700 bg-gradient-to-b from-gray-50 to-white dark:from-gray-800 dark:to-gray-900">
         <div className="px-4 py-4 space-y-3">
-          {/* 제목/로고 */}
-          <div className="text-center">
+          {/* 제목/로고 + 새 대화 버튼 */}
+          <div className="text-center relative">
+            {/* 🏠 새 대화 버튼 - 대화가 있을 때만 표시 */}
+            {displayedMessages.length > 0 && (
+              <button
+                onClick={() => resetChatMutation.mutate()}
+                disabled={resetChatMutation.isPending}
+                className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                data-testid="button-new-chat"
+              >
+                {resetChatMutation.isPending ? (
+                  <RotateCcw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Home className="w-4 h-4" />
+                )}
+                <span className="hidden sm:inline">새 대화</span>
+              </button>
+            )}
             <h1 
               className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2"
               data-testid="text-logo"
