@@ -2312,7 +2312,30 @@ export async function generateAnchorTeaser(
   const now = new Date();
   const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
   
+  // [Step 44] 동적 감정+전략 조합 시스템 - 반복 방지
+  const emotions = [
+    "격분한(Outraged) - 분노와 의문이 가득한",
+    "비꼬는(Sarcastic) - 냉소적이고 날카로운",
+    "안타까워하는(Sympathetic) - 걱정과 우려가 담긴",
+    "호기심 가득한(Curious) - 흥미진진하게 파고드는",
+    "냉철하고 분석적인(Analytical) - 차분하게 본질을 파악하는"
+  ];
+  
+  const strategies = [
+    "청중에게 도발적인 질문을 던지며 시작할 것 (예: '과연 이게 말이 됩니까?')",
+    "충격적인 통계나 숫자를 강조하며 시작할 것 (예: '무려 5조원입니다')",
+    "한숨을 쉬거나 무겁게 시작할 것 (예: '아이고... 이 상황이 어쩌다가...')",
+    "속보를 전하듯 다급한 목소리로 시작할 것 (예: '방금 들어온 소식입니다!')",
+    "유명한 속담이나 격언을 비유적으로 인용하며 시작할 것 (예: '소 잃고 외양간 고친다고...')"
+  ];
+  
+  // 랜덤 선택
+  const selectedEmotion = emotions[Math.floor(Math.random() * emotions.length)];
+  const selectedStrategy = strategies[Math.floor(Math.random() * strategies.length)];
+  
   console.log(`[🎙️ Step 38] Anchor Teaser 생성 시작: "${question}"`);
+  console.log(`[🎙️ Step 44] 선택된 감정: ${selectedEmotion}`);
+  console.log(`[🎙️ Step 44] 선택된 전략: ${selectedStrategy}`);
   console.log(`[🎙️ Step 38] Model: ${modelName} (Fast Response, NO SEARCH)`);
   
   // [Step 38] Google Search 제거 - 빠른 응답을 위해 검색 없이 질문 분석만
@@ -2331,31 +2354,54 @@ export async function generateAnchorTeaser(
   // - "Bridge" 기법: 사실 요약 대신 갈등 프레이밍
   // - 짧고 펀치있는 문단 (2-3문장)
   
+  // [Step 44] 동적 감정+전략 주입 프롬프트
   const anchorPrompt = `You are a charismatic live debate show host. Your job is to give a quick, punchy intro (2-3 sentences) that frames the conflict and invites characters to speak.
 
 TODAY: ${currentDateKorean}
 TOPIC: "${question}"
 
 ═══════════════════════════════════════════════════════════════════════════════
+🎭 YOUR CURRENT STATE (MANDATORY - Step 44)
+═══════════════════════════════════════════════════════════════════════════════
+
+**감정 상태**: ${selectedEmotion}
+**오프닝 전략**: ${selectedStrategy}
+
+⚠️ CRITICAL: 위 감정과 전략을 반드시 반영하여 인트로를 생성하세요!
+- 지정된 감정 톤으로 말하세요
+- 지정된 전략 방식으로 시작하세요
+- 매번 완전히 새로운 문장을 생성하세요 (예시 문장 그대로 사용 금지!)
+
+═══════════════════════════════════════════════════════════════════════════════
 STYLE RULES (CRITICAL)
 ═══════════════════════════════════════════════════════════════════════════════
 
-1. **NO META-LABELS**: Never use headers like "Breaking News", "Subject:", "Briefing:", "속보:", "주제:" etc.
+1. **NO META-LABELS**: Never use "Breaking News", "Subject:", "속보:", "주제:" etc.
 
-2. **NO REPETITION**: Never start with the same phrase. Vary your openings:
-   - "와, 이거 뜨거운 감자네요!"
-   - "아니, 이 상황 진짜?"  
-   - "오늘 주제 장난 아니네요."
-   - "이건 좀 파헤쳐 봐야겠는데요."
-   - "자, 바로 본론으로 가시죠!"
-   
-3. **BRIDGE TECHNIQUE**: Don't summarize facts. Frame the CONFLICT.
-   ❌ BAD: "손정의 회장이 5조원을 투자했습니다. 다음은 토론입니다."
-   ✅ GOOD: "5조? 누군 선견지명이라 하고, 누군 도박이라 하죠. 과연 누가 맞을까요?"
+2. **BRIDGE TECHNIQUE**: Don't summarize facts. Frame the CONFLICT.
+   ❌ BAD: "손정의 회장이 5조원을 투자했습니다."
+   ✅ GOOD: "5조를 쏟아부었는데, 선견지명일까요 도박일까요?"
 
-4. **BE A HOST, NOT A NEWS ANCHOR**: You're starting a lively conversation, not reading a teleprompter.
+3. **BE A HOST, NOT A NEWS ANCHOR**: You're starting a lively conversation.
 
-5. **LANGUAGE**: Always respond in Korean (한국어).
+4. **LANGUAGE**: Always respond in Korean (한국어).
+
+═══════════════════════════════════════════════════════════════════════════════
+❌ BANNED PHRASES (Step 44) - 절대 사용 금지!
+═══════════════════════════════════════════════════════════════════════════════
+
+다음 문구들은 너무 반복되어 금지합니다:
+- "오늘 주제 장난 아니네요"
+- "와, 이거 흥미로운 주제네요"
+- "의견이 분분하네요"
+- "어떤 시각들이 있는지 들어볼까요"
+- "전문가들 모셔서 직접 들어보겠습니다"
+- "관련해서 의견이 분분합니다"
+- "뜨거운 감자네요"
+- "이 상황 진짜?"
+- "파헤쳐 봐야겠는데요"
+
+위 문구 중 하나라도 사용하면 FAIL입니다. 완전히 새로운 표현을 창작하세요!
 
 ═══════════════════════════════════════════════════════════════════════════════
 YOUR TASK
@@ -2363,55 +2409,29 @@ YOUR TASK
 
 1. **Extract key figures** from the topic (people, companies, organizations)
 2. **Write intro** (2-3 sentences max):
-   - Acknowledge the topic with enthusiasm
+   - Use the assigned EMOTION and STRATEGY above!
    - Frame the core conflict/debate angle
-   - Naturally invite characters to speak (don't say "loading...")
-3. **Keep it SHORT and PUNCHY**. The user should feel like they walked into a lively conversation.
+   - Naturally invite characters to speak
+3. **Keep it SHORT and PUNCHY**
 
 ═══════════════════════════════════════════════════════════════════════════════
-🧠 INTELLIGENT STRATEGY SELECTION (Step 42) - FOR UNKNOWN/UNFAMILIAR TOPICS
+OUTPUT FORMAT (STRICT JSON)
 ═══════════════════════════════════════════════════════════════════════════════
-
-If you don't recognize the topic, DON'T randomly guess. Instead, analyze the **emotional VIBE** of the keywords:
-
-**CONDITION A: Danger / Negative / Crime / Scandal**
-  * Triggers: Words like "crash", "war", "drug", "ban", "crisis", "fraud", "collapse", "폭락", "위기", "스캔들", "논란", "붕괴", "범죄"
-  * Strategy: **GUT INSTINCT** - Show concern
-  * Example: "음... 뭔가 심상치 않은 냄새가 나는데요. 좋지 않은 소식 같군요."
-
-**CONDITION B: Niche / Technical / Slang / Trivial**
-  * Triggers: Jargon, meme names, obscure people, or things that sound unimportant
-  * Strategy: **HIGH-STATUS CHALLENGE** - Demand justification
-  * Example: "솔직히 처음 듣는 얘기인데요. 왜 이게 중요한 건지 설명해 주실 분?"
-
-**CONDITION C: Polarizing / Political / Money / Debate**
-  * Triggers: Elections, gender issues, crypto, real estate, rivals, investments, "투자", "선거", "부동산", "코인"
-  * Strategy: **CHAOS FORECAST** - Predict heated debate
-  * Example: "어휴, 이 주제요? 피 터지는 싸움 예감입니다. 다들 차분하게 가시죠."
-
-**[DEFAULT RULE]**
-If unsure of the vibe, use **CONDITION B (Challenge)**. It's the safest way to maintain host authority.
-
-═══════════════════════════════════════════════════════════════════════════════
-OUTPUT FORMAT (STRICT JSON - REQUIRED)
-═══════════════════════════════════════════════════════════════════════════════
-
-You MUST respond with ONLY this exact JSON structure, no other text:
 
 {
-  "summary": "와, 이거 흥미로운 주제네요! [2-3 문장 자연스러운 인트로]",
-  "teaser": "[핵심 인물]의 입장을 직접 들어보시죠!",
+  "summary": "[감정+전략을 반영한 2-3문장 인트로. 금지 문구 절대 사용 금지!]",
+  "teaser": "[핵심 인물]과 함께 따져보시죠!",
   "detectedFigures": ["인물1", "인물2"],
   "isKnownFigures": true
 }
 
 FIELD RULES:
-- "summary": Your charismatic 2-3 sentence intro in Korean. NO bullet points (•), NO headers (###). Just natural speech.
-- "teaser": A short closing hook that invites characters (e.g., "손정의 회장의 입장을 직접 들어보시죠!" or "전문가들 모셔서 직접 들어보겠습니다!")
-- "detectedFigures": Array of key person/organization names found in the topic
-- "isKnownFigures": true if figures are famous/recognizable, false otherwise
+- "summary": 지정된 감정/전략을 반영한 인트로. NO bullet points (•), NO headers (###).
+- "teaser": 짧은 마무리 hook (예: "손정의 회장과 직접 따져봅시다!")
+- "detectedFigures": 토픽에서 발견된 인물/조직 이름 배열
+- "isKnownFigures": 유명인이면 true, 아니면 false
 
-CRITICAL: Output ONLY the JSON object. No markdown, no explanations, no extra text.`;
+CRITICAL: Output ONLY the JSON object. No markdown, no extra text.`;
 
   // [Step 38] 8초 타임아웃 추가
   const TIMEOUT_MS = 8000;
