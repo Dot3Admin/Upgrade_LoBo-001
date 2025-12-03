@@ -3340,3 +3340,250 @@ JSON 형식으로만 응답하세요.`;
     throw error;
   }
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// 🎭 Step 46: Interactive Speaker Expansion - 인물 추가 발언 생성
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * 🎭 인물 확장 발언 생성
+ * 사용자가 인물을 클릭하면 해당 인물이 추가 발언을 합니다.
+ * 
+ * @param speakerName 발언자 이름
+ * @param speakerTitle 발언자 직책 (선택)
+ * @param previousContext 이전 대화 맥락 (요약)
+ * @param originalQuestion 원래 질문
+ * @param hasSpokenBefore 이전에 발언한 적 있는지 여부
+ * @param searchContext 검색 결과 컨텍스트 (선택)
+ */
+export interface ExpandedSpeakerResponse {
+  name: string;
+  title: string;
+  role: string;
+  message: string;
+  action: string;
+  tone_style: string;
+  speaker_icon: string;
+}
+
+export async function generateExpandedSpeakerResponse(
+  speakerName: string,
+  speakerTitle: string,
+  previousContext: string,
+  originalQuestion: string,
+  hasSpokenBefore: boolean,
+  searchContext?: string
+): Promise<ExpandedSpeakerResponse> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is required');
+  }
+
+  const genAI = new GoogleGenerativeAI(apiKey);
+  const modelName = 'gemini-2.0-flash';
+  
+  const now = new Date();
+  const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
+  
+  console.log(`[🎭 EXPAND SPEAKER] ${speakerName} (${speakerTitle}) - hasSpokenBefore: ${hasSpokenBefore}`);
+  
+  const speakerContext = hasSpokenBefore
+    ? `이전에 이 토론에서 발언한 적이 있습니다. 이번에는 추가로 말하지 못했던 내용, 더 구체적인 사례, 또는 반박을 제시합니다.`
+    : `이 토론에 새로 참여합니다. ${speakerTitle}로서의 고유한 관점에서 이 주제에 대해 처음으로 의견을 제시합니다.`;
+  
+  const systemPrompt = `You are a character simulation engine generating additional dialogue for "${speakerName}" (${speakerTitle}).
+
+📅 CURRENT DATE: ${currentDateKorean}
+
+🎭 CHARACTER CONTEXT:
+${speakerContext}
+
+📋 ORIGINAL QUESTION: "${originalQuestion}"
+
+📜 PREVIOUS DIALOGUE CONTEXT:
+${previousContext}
+
+${searchContext ? `📰 SEARCH RESULTS FOR CONTEXT:\n${searchContext}\n` : ''}
+
+🎬 YOUR TASK:
+Generate an ADDITIONAL response from "${speakerName}" that:
+1. ${hasSpokenBefore ? 'Expands on their previous points with MORE DETAILS or REBUTTALS' : 'Introduces their unique perspective on this topic'}
+2. Uses their authentic speaking style and personality
+3. Is 3-5 sentences long (substantial but not overwhelming)
+4. Maintains factual accuracy based on search results
+5. Responds naturally to the conversation flow
+
+⚠️ CRITICAL RULES:
+- Rule 3.6: Paraphrase vs Fabrication (의역 vs 조작)
+  - ALLOWED: Changing search results into conversational style while PRESERVING original meaning
+  - BANNED: Generating content OPPOSITE to or exaggerating the search result's position
+  - If search says "A expressed concerns" → Character must maintain concerned tone
+  - Direction of position (pro/con/neutral) must NEVER be changed
+- NEVER invent quotes or statements not found in search results
+- Use first-person "I" perspective as if ${speakerName} is speaking directly
+- Korean figures must use Korean catchphrases only
+- English flavor text allowed only for foreign figures
+
+📤 OUTPUT FORMAT (JSON):
+{
+  "name": "${speakerName}",
+  "title": "${speakerTitle}",
+  "role": "support" | "oppose" | "authority" | "jester",
+  "message": "3-5 sentences of substantial dialogue in first-person perspective",
+  "action": "Stage direction (e.g., 서류를 정리하며, 한숨을 쉬며)",
+  "tone_style": "Speaking style description",
+  "speaker_icon": "Appropriate emoji for their role (e.g., ⚖️, 📊, 🎤)"
+}`;
+
+  try {
+    const model = genAI.getGenerativeModel({ 
+      model: modelName,
+      generationConfig: {
+        temperature: 0.8,
+        maxOutputTokens: 1024,
+        responseMimeType: "application/json"
+      }
+    });
+    
+    const result = await model.generateContent(systemPrompt);
+    const response = result.response;
+    let text = response.text().trim();
+    
+    // Markdown 코드 블록 제거
+    if (text.startsWith('```')) {
+      text = text.replace(/^```(?:json)?\s*\n/, '').replace(/\n```\s*$/, '');
+    }
+    
+    const parsed = JSON.parse(text) as ExpandedSpeakerResponse;
+    
+    console.log(`[✅ EXPAND SPEAKER] ${speakerName}: "${parsed.message.slice(0, 50)}..."`);
+    
+    return parsed;
+  } catch (error) {
+    console.error('[❌ EXPAND SPEAKER] 생성 실패:', error);
+    throw error;
+  }
+}
+
+/**
+ * 🎭 관련 인물 추천 생성
+ * 토론 참여자와 관련된 추가 인물들을 추천합니다.
+ * 
+ * @param question 원래 질문
+ * @param existingSpeakers 이미 발언한 인물들
+ * @param searchResults 검색 결과
+ */
+export interface RecommendedSpeaker {
+  name: string;
+  title: string;
+  reason: string;
+  stance: 'support' | 'oppose' | 'neutral' | 'authority';
+  speaker_icon: string;
+  isExisting: boolean;
+}
+
+export async function generateRecommendedSpeakers(
+  question: string,
+  existingSpeakers: Array<{ name: string; title: string; role: string }>,
+  searchResults: any[]
+): Promise<RecommendedSpeaker[]> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is required');
+  }
+
+  const genAI = new GoogleGenerativeAI(apiKey);
+  const modelName = 'gemini-2.0-flash-lite'; // 빠른 응답을 위해 lite 모델 사용
+  
+  const now = new Date();
+  const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
+  
+  const existingNames = existingSpeakers.map(s => s.name).join(', ');
+  const searchContext = searchResults
+    .slice(0, 5)
+    .map(r => `- ${r.title}: ${r.snippet?.slice(0, 150) || ''}`)
+    .join('\n');
+  
+  console.log(`[🎭 RECOMMEND SPEAKERS] Question: "${question.slice(0, 50)}..." - Existing: ${existingNames}`);
+  
+  const systemPrompt = `You are a debate producer finding ADDITIONAL SPEAKERS for a discussion.
+
+📅 CURRENT DATE: ${currentDateKorean}
+
+📋 TOPIC: "${question}"
+
+👥 EXISTING SPEAKERS (Already in the debate):
+${existingSpeakers.map(s => `- ${s.name} (${s.title}) - ${s.role}`).join('\n')}
+
+📰 SEARCH CONTEXT:
+${searchContext}
+
+🎬 YOUR TASK:
+1. List the EXISTING speakers first (isExisting: true)
+2. Then suggest 2-3 NEW speakers who could add valuable perspectives (isExisting: false)
+
+NEW speakers should be:
+- REAL people mentioned in search results or known experts on this topic
+- Different from existing speakers in perspective or expertise
+- Relevant to the Korean/global context of the topic
+- Could include: policy experts, affected parties, critics, supporters, industry insiders
+
+⚠️ CRITICAL RULES - Rule 3.6 (Paraphrase vs Fabrication):
+- ONLY suggest people who are ACTUALLY mentioned in search results or are WELL-KNOWN public figures
+- NEVER fabricate or invent names that don't exist
+- Verify names against the search context before suggesting
+
+📤 OUTPUT FORMAT (JSON array):
+[
+  { "name": "기존 인물", "title": "직책", "reason": "추가 발언 가능", "stance": "support", "speaker_icon": "🎤", "isExisting": true },
+  { "name": "새 인물", "title": "직책", "reason": "이 관점에서 중요한 인물", "stance": "oppose", "speaker_icon": "📊", "isExisting": false }
+]
+
+Stances: "support", "oppose", "neutral", "authority"
+Icons: Use appropriate emoji (⚖️ authority, 📊 analyst, 🎤 spokesperson, 👔 executive, 🏛️ politician, etc.)`;
+
+  try {
+    const model = genAI.getGenerativeModel({ 
+      model: modelName,
+      generationConfig: {
+        temperature: 0.7,
+        maxOutputTokens: 1024,
+        responseMimeType: "application/json"
+      }
+    });
+    
+    const result = await model.generateContent(systemPrompt);
+    const response = result.response;
+    let text = response.text().trim();
+    
+    // Markdown 코드 블록 제거
+    if (text.startsWith('```')) {
+      text = text.replace(/^```(?:json)?\s*\n/, '').replace(/\n```\s*$/, '');
+    }
+    
+    const parsed = JSON.parse(text) as RecommendedSpeaker[];
+    
+    // 기존 발언자 isExisting 플래그 강제 설정
+    const existingNamesSet = new Set(existingSpeakers.map(s => s.name.toLowerCase()));
+    const correctedSpeakers = parsed.map(speaker => ({
+      ...speaker,
+      isExisting: existingNamesSet.has(speaker.name.toLowerCase())
+    }));
+    
+    console.log(`[✅ RECOMMEND SPEAKERS] ${correctedSpeakers.filter(s => s.isExisting).length} existing, ${correctedSpeakers.filter(s => !s.isExisting).length} new`);
+    
+    return correctedSpeakers;
+  } catch (error) {
+    console.error('[❌ RECOMMEND SPEAKERS] 생성 실패:', error);
+    
+    // Fallback: 기존 발언자만 반환
+    return existingSpeakers.map(s => ({
+      name: s.name,
+      title: s.title,
+      reason: '토론에 참여한 인물',
+      stance: s.role as 'support' | 'oppose' | 'neutral' | 'authority',
+      speaker_icon: '🎤',
+      isExisting: true
+    }));
+  }
+}

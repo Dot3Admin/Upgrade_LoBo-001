@@ -2004,6 +2004,245 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ═══════════════════════════════════════════════════════════════════════════════
+  // 🎭 Step 46: Interactive Speaker Expansion APIs
+  // ═══════════════════════════════════════════════════════════════════════════════
+
+  // Get recommended speakers for a debate (existing + suggested new)
+  app.post('/api/verdict/speakers', async (req: any, res) => {
+    try {
+      const { groupChatId, question } = req.body;
+
+      if (!groupChatId) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "groupChatId is required" 
+        });
+      }
+
+      const groupChatIdNum = parseInt(String(groupChatId), 10);
+      if (isNaN(groupChatIdNum)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "groupChatId must be a valid number" 
+        });
+      }
+
+      console.log(`[🎭 SPEAKERS API] Fetching speakers for groupChat ${groupChatIdNum}`);
+
+      // 최근 메시지에서 발언자 추출
+      const messages = await storage.getGroupChatMessages(groupChatIdNum, 50);
+      
+      // VERDICT 메시지에서 발언자 정보 추출 (** 이모지 이름** 패턴)
+      const speakerPattern = /^\*\*([^\s\*]+)\s+([^*]+)\*\*/;
+      const titlePattern = /\(([^)]+)\)/;
+      
+      const existingSpeakers: Array<{ name: string; title: string; role: string; messageCount: number }> = [];
+      const speakerCounts: Record<string, number> = {};
+      
+      let originalQuestion = question || '';
+      let searchResults: any[] = [];
+      
+      for (const msg of messages) {
+        const content = msg.content || '';
+        const match = content.match(speakerPattern);
+        
+        if (match) {
+          const icon = match[1];
+          const nameWithTitle = match[2].trim();
+          const titleMatch = nameWithTitle.match(titlePattern);
+          
+          let name = nameWithTitle;
+          let title = '';
+          
+          if (titleMatch) {
+            title = titleMatch[1];
+            name = nameWithTitle.replace(titlePattern, '').trim();
+          }
+          
+          // 이미 추가된 발언자인지 확인
+          const existing = existingSpeakers.find(s => s.name === name);
+          if (existing) {
+            speakerCounts[name] = (speakerCounts[name] || 1) + 1;
+            existing.messageCount = speakerCounts[name];
+          } else {
+            speakerCounts[name] = 1;
+            existingSpeakers.push({
+              name,
+              title: title || msg.agentName || '',
+              role: msg.debateMode || 'support',
+              messageCount: 1
+            });
+          }
+        }
+        
+        // 원래 질문 찾기
+        if (msg.questionAsked && !originalQuestion) {
+          originalQuestion = msg.questionAsked;
+        }
+        
+        // 검색 결과 찾기
+        if (msg.sources && Array.isArray(msg.sources) && msg.sources.length > 0) {
+          searchResults = msg.sources;
+        }
+      }
+      
+      console.log(`[🎭 SPEAKERS API] Found ${existingSpeakers.length} existing speakers`);
+      
+      // 추천 발언자 생성
+      if (existingSpeakers.length > 0 && originalQuestion) {
+        const { generateRecommendedSpeakers } = await import('./search/searchClient');
+        
+        const recommended = await generateRecommendedSpeakers(
+          originalQuestion,
+          existingSpeakers.map(s => ({ name: s.name, title: s.title, role: s.role })),
+          searchResults
+        );
+        
+        res.json({
+          success: true,
+          speakers: recommended,
+          originalQuestion,
+          groupChatId: groupChatIdNum
+        });
+      } else {
+        // 발언자가 없으면 빈 배열 반환
+        res.json({
+          success: true,
+          speakers: [],
+          originalQuestion: originalQuestion || '',
+          groupChatId: groupChatIdNum,
+          message: 'No speakers found in this conversation'
+        });
+      }
+    } catch (error: any) {
+      console.error("[❌ SPEAKERS API] Error:", error);
+      res.status(500).json({ 
+        success: false, 
+        message: error?.message || "Failed to get speakers",
+        speakers: []
+      });
+    }
+  });
+
+  // Generate expanded response from a specific speaker
+  app.post('/api/verdict/expand-speaker', async (req: any, res) => {
+    try {
+      const { 
+        groupChatId, 
+        speakerName, 
+        speakerTitle, 
+        isExisting,
+        question 
+      } = req.body;
+
+      if (!groupChatId || !speakerName) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "groupChatId and speakerName are required" 
+        });
+      }
+
+      const groupChatIdNum = parseInt(String(groupChatId), 10);
+      if (isNaN(groupChatIdNum)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "groupChatId must be a valid number" 
+        });
+      }
+
+      console.log(`[🎭 EXPAND SPEAKER API] ${speakerName} (${speakerTitle}) for groupChat ${groupChatIdNum}`);
+
+      // 이전 대화 맥락 가져오기
+      const messages = await storage.getGroupChatMessages(groupChatIdNum, 20);
+      
+      let originalQuestion = question || '';
+      let searchContext = '';
+      const previousDialogue: string[] = [];
+      
+      for (const msg of messages) {
+        // 원래 질문 찾기
+        if (msg.questionAsked && !originalQuestion) {
+          originalQuestion = msg.questionAsked;
+        }
+        
+        // 검색 결과 가져오기
+        if (msg.sources && Array.isArray(msg.sources)) {
+          const sources = msg.sources as any[];
+          searchContext = sources
+            .slice(0, 5)
+            .map((s: any) => `- ${s.title || ''}: ${(s.snippet || '').slice(0, 150)}`)
+            .join('\n');
+        }
+        
+        // 대화 맥락 수집 (최근 5개)
+        if (msg.content && previousDialogue.length < 5) {
+          const content = msg.content;
+          // VERDICT 메시지에서 이름 추출
+          const match = content.match(/^\*\*[^\*]+\*\*/);
+          if (match) {
+            previousDialogue.push(content.slice(0, 200));
+          }
+        }
+      }
+      
+      const previousContext = previousDialogue.join('\n\n');
+      
+      // 확장 발언 생성
+      const { generateExpandedSpeakerResponse } = await import('./search/searchClient');
+      
+      const expandedResponse = await generateExpandedSpeakerResponse(
+        speakerName,
+        speakerTitle || '',
+        previousContext,
+        originalQuestion,
+        isExisting !== false, // 기본적으로 기존 발언자로 취급
+        searchContext
+      );
+      
+      // 메시지 형식화
+      const speakerDisplay = expandedResponse.title 
+        ? `${expandedResponse.name} (${expandedResponse.title})`
+        : expandedResponse.name;
+      const turnContent = `**${expandedResponse.speaker_icon} ${speakerDisplay}**\n\n${expandedResponse.message}`;
+      
+      // DB에 저장
+      const savedMessage = await storage.createGroupChatMessage({
+        groupChatId: groupChatIdNum,
+        content: turnContent,
+        senderId: null,
+        senderName: null,
+        agentId: null,
+        agentName: expandedResponse.name,
+        questionAsked: null,
+        analysisResult: null,
+        debateMode: expandedResponse.role,
+        metaPromptSnapshot: null,
+        matrixSnapshot: null
+      });
+      
+      // 브로드캐스트
+      const { broadcastGroupChatMessage } = await import('./broadcast');
+      if (savedMessage) {
+        await broadcastGroupChatMessage(groupChatIdNum, savedMessage);
+      }
+      
+      console.log(`[✅ EXPAND SPEAKER API] ${speakerName} expanded response saved (ID: ${savedMessage?.id})`);
+      
+      res.json({
+        success: true,
+        message: savedMessage,
+        response: expandedResponse
+      });
+    } catch (error: any) {
+      console.error("[❌ EXPAND SPEAKER API] Error:", error);
+      res.status(500).json({ 
+        success: false, 
+        message: error?.message || "Failed to generate expanded response"
+      });
+    }
+  });
+
   app.delete('/api/messages/:messageId', isAuthenticated, async (req, res) => {
     try {
       const messageId = parseInt(req.params.messageId);

@@ -149,6 +149,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🗣️ Perspective replies (1인칭 토론 답변) - 🎬 시나리오 작가 모드: dialogue 즉시 표시
   const [perspectiveReplies, setPerspectiveReplies] = useState<Record<number, Array<{persona: string, role: string, reply: string, color: string}>>>({});
 
+  // 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물
+  interface RecommendedSpeaker {
+    name: string;
+    title: string;
+    reason: string;
+    stance: 'support' | 'oppose' | 'neutral' | 'authority';
+    speaker_icon: string;
+    isExisting: boolean;
+  }
+  const [speakerChips, setSpeakerChips] = useState<RecommendedSpeaker[]>([]);
+  const [loadingSpeakers, setLoadingSpeakers] = useState(false);
+  const [expandingSpeaker, setExpandingSpeaker] = useState<string | null>(null);
+  const speakersLoadedRef = useRef(false);
+
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
   
   // 🏠 새 대화 시작 mutation
@@ -836,6 +850,105 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
   });
 
+  // 🎭 Step 46: Speaker Chips - 발언자 목록 가져오기
+  const fetchSpeakersMutation = useMutation({
+    mutationFn: async () => {
+      if (!groupChatId) return { speakers: [] };
+      
+      const response = await fetch(`/api/verdict/speakers`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${guestToken}`,
+          'Origin': window.location.origin
+        },
+        body: JSON.stringify({ groupChatId }),
+      });
+      if (!response.ok) throw new Error('Failed to fetch speakers');
+      return response.json();
+    },
+    onSuccess: (data) => {
+      setLoadingSpeakers(false);
+      if (data.speakers && data.speakers.length > 0) {
+        setSpeakerChips(data.speakers);
+        console.log(`[🎭 Step 46] Loaded ${data.speakers.length} speakers`);
+      }
+    },
+    onError: (error) => {
+      setLoadingSpeakers(false);
+      console.error('[🎭 Step 46] Failed to fetch speakers:', error);
+    }
+  });
+
+  // 🎭 Step 46: Speaker Expansion - 인물 추가 발언 생성
+  const expandSpeakerMutation = useMutation({
+    mutationFn: async (speaker: RecommendedSpeaker) => {
+      if (!groupChatId) throw new Error('No group chat ID');
+      
+      const response = await fetch(`/api/verdict/expand-speaker`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${guestToken}`,
+          'Origin': window.location.origin
+        },
+        body: JSON.stringify({ 
+          groupChatId,
+          speakerName: speaker.name,
+          speakerTitle: speaker.title,
+          isExisting: speaker.isExisting
+        }),
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Failed to expand speaker');
+      }
+      return response.json();
+    },
+    onSuccess: (data) => {
+      setExpandingSpeaker(null);
+      queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+      toast({
+        title: `${data.response.name}의 추가 발언`,
+        description: "새로운 관점이 추가되었습니다.",
+      });
+    },
+    onError: (error: any) => {
+      setExpandingSpeaker(null);
+      toast({
+        title: "발언 생성 실패",
+        description: error.message || "추가 발언을 생성하는 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    }
+  });
+
+  // 🎭 Step 46: 토론 완료 후 발언자 목록 자동 로드
+  useEffect(() => {
+    // 새 대화 시작 시 리셋
+    if (messages.length === 0) {
+      speakersLoadedRef.current = false;
+      return;
+    }
+    
+    // 메시지가 있고, 로딩 중이 아니고, 아직 로드하지 않았을 때
+    if (groupChatId && messages.length > 3 && !isWaitingForResponse && !loadingSpeakers && !speakersLoadedRef.current) {
+      // AI 응답이 포함되어 있으면
+      const hasAIMessages = messages.some(m => m.agentName && !m.senderId);
+      if (hasAIMessages && speakerChips.length === 0) {
+        speakersLoadedRef.current = true;
+        setLoadingSpeakers(true);
+        fetchSpeakersMutation.mutate();
+      }
+    }
+  }, [messages.length, isWaitingForResponse, groupChatId]);
+
+  const handleSpeakerChipClick = (speaker: RecommendedSpeaker) => {
+    if (expandSpeakerMutation.isPending) return;
+    setExpandingSpeaker(speaker.name);
+    expandSpeakerMutation.mutate(speaker);
+  };
+
   const handleSubmit = (e: React.FormEvent | React.KeyboardEvent) => {
     e.preventDefault();
     
@@ -858,6 +971,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     const lastMsg = messages[messages.length - 1];
     lastMessageIdWhenSent.current = lastMsg?.id ?? 0;
     console.log(`[🔄 LOADING START] Step 28: Stored lastMessageId=${lastMessageIdWhenSent.current}`);
+    
+    // 새 질문 시 speaker chips 초기화
+    setSpeakerChips([]);
+    speakersLoadedRef.current = false;
     
     scenarioMutation.mutate({ question: input });
   };
@@ -1472,6 +1589,57 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       {/* 3. 하단 영역 (질문 입력 및 흥미 유발) */}
       <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
         <div className="max-w-3xl mx-auto space-y-3">
+          {/* 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물 */}
+          {speakerChips.length > 0 && !isWaitingForResponse && (
+            <div className="space-y-2">
+              <p className="text-xs text-center text-gray-500 dark:text-gray-400">
+                다른 관점을 듣고 싶으신가요? 아래 인물을 클릭하세요
+              </p>
+              <div className="flex flex-wrap gap-2 justify-center">
+                {speakerChips.map((speaker, idx) => {
+                  const isExpanding = expandingSpeaker === speaker.name;
+                  const stanceColors: Record<string, { bg: string; border: string; text: string }> = {
+                    'support': { bg: 'bg-blue-50 dark:bg-blue-900/20', border: 'border-blue-200 dark:border-blue-700', text: 'text-blue-700 dark:text-blue-300' },
+                    'oppose': { bg: 'bg-red-50 dark:bg-red-900/20', border: 'border-red-200 dark:border-red-700', text: 'text-red-700 dark:text-red-300' },
+                    'neutral': { bg: 'bg-gray-50 dark:bg-gray-800', border: 'border-gray-200 dark:border-gray-600', text: 'text-gray-700 dark:text-gray-300' },
+                    'authority': { bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-700', text: 'text-purple-700 dark:text-purple-300' }
+                  };
+                  const colors = stanceColors[speaker.stance] || stanceColors['neutral'];
+                  
+                  return (
+                    <button
+                      key={`speaker-${idx}-${speaker.name}`}
+                      onClick={() => handleSpeakerChipClick(speaker)}
+                      disabled={expandSpeakerMutation.isPending}
+                      className={`
+                        inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium
+                        border transition-all duration-200
+                        ${colors.bg} ${colors.border} ${colors.text}
+                        ${speaker.isExisting 
+                          ? 'ring-2 ring-offset-1 ring-opacity-50 ring-current' 
+                          : 'opacity-80 hover:opacity-100'}
+                        hover:shadow-md hover:scale-105 active:scale-95
+                        disabled:opacity-50 disabled:cursor-not-allowed
+                      `}
+                      data-testid={`speaker-chip-${idx}`}
+                      title={speaker.reason}
+                    >
+                      {isExpanding ? (
+                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <span>{speaker.speaker_icon}</span>
+                      )}
+                      <span className="max-w-[120px] truncate">{speaker.name}</span>
+                      {speaker.isExisting && (
+                        <span className="text-xs opacity-70">✓</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* 흥미로운 질문 예시 OR Perspectives */}
           {randomExamples.length > 0 && (
             <div className="flex flex-wrap gap-2 justify-center">
