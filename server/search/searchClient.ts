@@ -3485,7 +3485,8 @@ export interface RecommendedSpeaker {
 export async function generateRecommendedSpeakers(
   question: string,
   existingSpeakers: Array<{ name: string; title: string; role: string }>,
-  searchResults: any[]
+  searchResults: any[],
+  debateDialogue: string[] = [] // 실제 토론 대화 내용
 ): Promise<RecommendedSpeaker[]> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -3504,43 +3505,48 @@ export async function generateRecommendedSpeakers(
     .map(r => `- ${r.title}: ${r.snippet?.slice(0, 150) || ''}`)
     .join('\n');
   
-  console.log(`[🎭 RECOMMEND SPEAKERS] Question: "${question.slice(0, 50)}..." - Existing: ${existingNames}`);
+  // 토론 대화 요약 (최대 800자)
+  const dialogueSummary = debateDialogue.slice(0, 5).join('\n---\n').slice(0, 800);
   
-  const systemPrompt = `You are a debate producer finding ADDITIONAL SPEAKERS for a discussion.
+  console.log(`[🎭 RECOMMEND SPEAKERS] Question: "${question.slice(0, 50)}..." - Existing: ${existingNames}, Dialogue: ${debateDialogue.length} lines`);
+  
+  const systemPrompt = `You are a debate producer finding ADDITIONAL SPEAKERS for a discussion about: "${question}"
 
 📅 CURRENT DATE: ${currentDateKorean}
 
-📋 TOPIC: "${question}"
+👥 CURRENT DEBATE PARTICIPANTS (Must include these first):
+${existingSpeakers.map(s => `- ${s.name} (${s.title}) - ${s.role}`).join('\n') || '(없음)'}
 
-👥 EXISTING SPEAKERS (Already in the debate):
-${existingSpeakers.map(s => `- ${s.name} (${s.title}) - ${s.role}`).join('\n')}
+💬 DEBATE CONTEXT (Actual discussion content):
+${dialogueSummary || '(대화 없음)'}
 
-📰 SEARCH CONTEXT:
-${searchContext}
+📰 SEARCH/NEWS CONTEXT:
+${searchContext || '(검색 결과 없음)'}
 
 🎬 YOUR TASK:
-1. List the EXISTING speakers first (isExisting: true)
-2. Then suggest 2-3 NEW speakers who could add valuable perspectives (isExisting: false)
+1. FIRST: List ALL existing debate participants (isExisting: true)
+2. THEN: Suggest 2-3 NEW speakers DIRECTLY RELATED to the topic (isExisting: false)
 
-NEW speakers should be:
-- REAL people mentioned in search results or known experts on this topic
-- Different from existing speakers in perspective or expertise
-- Relevant to the Korean/global context of the topic
-- Could include: policy experts, affected parties, critics, supporters, industry insiders
+⚠️ CRITICAL RULES - Topic Relevance:
+- NEW speakers MUST be directly related to the debate topic "${question}"
+- If topic is about Korean politics → suggest Korean politicians, legal experts, journalists
+- If topic is about economy → suggest economists, business leaders related to the topic
+- If topic is about technology → suggest tech experts related to the specific topic
+- ❌ NEVER suggest random famous people unrelated to the topic (No Elon Musk for Korean politics!)
+- ❌ NEVER suggest generic celebrities or global figures unless directly mentioned in search results
 
-⚠️ CRITICAL RULES - Rule 3.6 (Paraphrase vs Fabrication):
-- ONLY suggest people who are ACTUALLY mentioned in search results or are WELL-KNOWN public figures
-- NEVER fabricate or invent names that don't exist
-- Verify names against the search context before suggesting
+⚠️ Rule 3.6 (Paraphrase vs Fabrication):
+- ONLY suggest real people who are mentioned in search results OR well-known experts ON THIS SPECIFIC TOPIC
+- NEVER fabricate names or suggest irrelevant figures
 
 📤 OUTPUT FORMAT (JSON array):
 [
-  { "name": "기존 인물", "title": "직책", "reason": "추가 발언 가능", "stance": "support", "speaker_icon": "🎤", "isExisting": true },
-  { "name": "새 인물", "title": "직책", "reason": "이 관점에서 중요한 인물", "stance": "oppose", "speaker_icon": "📊", "isExisting": false }
+  { "name": "기존 인물", "title": "직책", "reason": "토론 참여자", "stance": "support", "speaker_icon": "🎤", "isExisting": true },
+  { "name": "주제 관련 전문가", "title": "직책", "reason": "이 주제의 전문가/관계자", "stance": "neutral", "speaker_icon": "📊", "isExisting": false }
 ]
 
 Stances: "support", "oppose", "neutral", "authority"
-Icons: Use appropriate emoji (⚖️ authority, 📊 analyst, 🎤 spokesperson, 👔 executive, 🏛️ politician, etc.)`;
+Icons: ⚖️ (authority/법조), 📊 (analyst), 🎤 (spokesperson), 👔 (executive), 🏛️ (politician), 📰 (journalist)`;
 
   try {
     const model = genAI.getGenerativeModel({ 

@@ -869,6 +869,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     onSuccess: (data) => {
       setLoadingSpeakers(false);
+      // 🎭 Step 46: Stale-response 가드 - 새 응답 생성 중이면 무시
+      // speakersLoadedRef가 false이면 이미 새 질문이 시작되었다는 의미
+      if (!speakersLoadedRef.current) {
+        console.log('[🎭 Step 46] Stale response - ignoring speakers (new question started)');
+        return;
+      }
       if (data.speakers && data.speakers.length > 0) {
         setSpeakerChips(data.speakers);
         console.log(`[🎭 Step 46] Loaded ${data.speakers.length} speakers`);
@@ -923,25 +929,55 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   });
 
-  // 🎭 Step 46: 토론 완료 후 발언자 목록 자동 로드
+  // 🎭 Step 46-1: 응답 생성 중에는 스피커 칩 즉시 숨김
+  useEffect(() => {
+    if (isWaitingForResponse || sendMessageMutation.isPending || scenarioMutation.isPending) {
+      // 응답 대기 시작 → 즉시 칩 숨기기 및 리셋
+      if (speakerChips.length > 0) {
+        console.log('[🎭 Step 46] Response pending - hiding speaker chips');
+        setSpeakerChips([]);
+        speakersLoadedRef.current = false;
+      }
+    }
+  }, [isWaitingForResponse, sendMessageMutation.isPending, scenarioMutation.isPending]);
+
+  // 🎭 Step 46-2: 토론 완료 후 발언자 목록 자동 로드
+  // 토론 완료 판단: AI 메시지가 최소 4개 이상 && 로딩 중이 아님 && 마지막 메시지가 사용자 메시지가 아님
   useEffect(() => {
     // 새 대화 시작 시 리셋
     if (messages.length === 0) {
       speakersLoadedRef.current = false;
+      setSpeakerChips([]);
       return;
     }
     
-    // 메시지가 있고, 로딩 중이 아니고, 아직 로드하지 않았을 때
-    if (groupChatId && messages.length > 3 && !isWaitingForResponse && !loadingSpeakers && !speakersLoadedRef.current) {
-      // AI 응답이 포함되어 있으면
-      const hasAIMessages = messages.some(m => m.agentName && !m.senderId);
-      if (hasAIMessages && speakerChips.length === 0) {
-        speakersLoadedRef.current = true;
-        setLoadingSpeakers(true);
-        fetchSpeakersMutation.mutate();
-      }
+    // 응답 대기 중이면 로드 안함
+    if (isWaitingForResponse || sendMessageMutation.isPending || scenarioMutation.isPending) {
+      return;
     }
-  }, [messages.length, isWaitingForResponse, groupChatId]);
+    
+    // 이미 로드했거나 로딩 중이면 스킵
+    if (speakersLoadedRef.current || loadingSpeakers) {
+      return;
+    }
+    
+    // AI 메시지 카운트 (토론 완료 판단 기준: 최소 4개 이상의 AI 응답)
+    const aiMessages = messages.filter(m => m.agentName && !m.senderId && m.content && m.content.length > 50);
+    const lastMessage = messages[messages.length - 1];
+    
+    // 마지막 메시지가 AI 응답이고, AI 메시지가 4개 이상이면 토론 완료로 판단
+    const isDebateComplete = aiMessages.length >= 4 && 
+                              lastMessage?.agentName && 
+                              !lastMessage?.senderId &&
+                              lastMessage?.content?.length > 50;
+    
+    if (groupChatId && isDebateComplete && speakerChips.length === 0) {
+      console.log(`[🎭 Step 46] Debate complete detected: ${aiMessages.length} AI messages`);
+      speakersLoadedRef.current = true;
+      setLoadingSpeakers(true);
+      fetchSpeakersMutation.mutate();
+    }
+  }, [messages, isWaitingForResponse, groupChatId, sendMessageMutation.isPending, scenarioMutation.isPending]);
 
   const handleSpeakerChipClick = (speaker: RecommendedSpeaker) => {
     if (expandSpeakerMutation.isPending) return;

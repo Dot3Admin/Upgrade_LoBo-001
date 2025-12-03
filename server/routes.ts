@@ -2042,6 +2042,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       let originalQuestion = question || '';
       let searchResults: any[] = [];
+      const debateDialogue: string[] = []; // 실제 토론 대화 내용 수집
       
       for (const msg of messages) {
         const content = msg.content || '';
@@ -2085,9 +2086,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (msg.sources && Array.isArray(msg.sources) && msg.sources.length > 0) {
           searchResults = msg.sources;
         }
+        
+        // 대화 내용 수집 (최대 10개, 앞부분 300자)
+        if (content && content.length > 50 && debateDialogue.length < 10) {
+          debateDialogue.push(content.slice(0, 300));
+        }
       }
       
-      console.log(`[🎭 SPEAKERS API] Found ${existingSpeakers.length} existing speakers`);
+      console.log(`[🎭 SPEAKERS API] Found ${existingSpeakers.length} existing speakers, ${debateDialogue.length} dialogue lines`);
       
       // 추천 발언자 생성
       if (existingSpeakers.length > 0 && originalQuestion) {
@@ -2096,7 +2102,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const recommended = await generateRecommendedSpeakers(
           originalQuestion,
           existingSpeakers.map(s => ({ name: s.name, title: s.title, role: s.role })),
-          searchResults
+          searchResults,
+          debateDialogue // 실제 토론 대화 내용 전달
         );
         
         res.json({
