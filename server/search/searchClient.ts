@@ -3571,14 +3571,91 @@ Icons: ⚖️ (authority/법조), 📊 (analyst), 🎤 (spokesperson), 👔 (exe
     
     // 기존 발언자 isExisting 플래그 강제 설정
     const existingNamesSet = new Set(existingSpeakers.map(s => s.name.toLowerCase()));
-    const correctedSpeakers = parsed.map(speaker => ({
-      ...speaker,
-      isExisting: existingNamesSet.has(speaker.name.toLowerCase())
-    }));
     
-    console.log(`[✅ RECOMMEND SPEAKERS] ${correctedSpeakers.filter(s => s.isExisting).length} existing, ${correctedSpeakers.filter(s => !s.isExisting).length} new`);
+    // 🔴 Step 46 FIX: 검색 결과에서 언급된 이름 추출 (후처리 검증용)
+    const searchMentionedNames = new Set<string>();
+    const dialogueMentionedNames = new Set<string>();
     
-    return correctedSpeakers;
+    // 검색 결과에서 이름 추출
+    for (const result of searchResults) {
+      const text = `${result.title || ''} ${result.snippet || ''}`;
+      // 한글 이름 패턴 (2-4자)
+      const koreanNames = text.match(/[가-힣]{2,4}(?:\s?(?:대통령|총리|의원|장관|대표|의장|변호사|교수|기자|검찰|판사|재판관))?/g) || [];
+      koreanNames.forEach(name => searchMentionedNames.add(name.trim()));
+    }
+    
+    // 토론 대화에서 이름 추출
+    for (const dialogue of debateDialogue) {
+      // **이모지 이름 (직책)** 패턴
+      const match = dialogue.match(/\*\*[^\s]+\s+([^*]+)\*\*/);
+      if (match) {
+        const nameWithTitle = match[1].trim();
+        const name = nameWithTitle.replace(/\([^)]+\)/, '').trim();
+        dialogueMentionedNames.add(name);
+      }
+    }
+    
+    console.log(`[🔍 SPEAKER FILTER] Search names: ${[...searchMentionedNames].slice(0, 10).join(', ')}`);
+    console.log(`[🔍 SPEAKER FILTER] Dialogue names: ${[...dialogueMentionedNames].join(', ')}`);
+    
+    // 🔴 글로벌 유명인 블랙리스트 (한국 정치 주제와 무관한 인물들)
+    const globalCelebrityBlacklist = new Set([
+      '일론 머스크', 'elon musk', '일론머스크',
+      '유발 하라리', 'yuval harari', '유발하라리',
+      '샘 올트먼', 'sam altman', '샘올트먼',
+      '제롬 파월', 'jerome powell', '제롬파월',
+      '손정의', '마크 저커버그', '빌 게이츠', '제프 베조스',
+      '워렌 버핏', '팀 쿡', '잭 도시', '마윈',
+    ]);
+    
+    // 후처리: 새 추천 인물 검증
+    const validatedSpeakers = parsed.filter(speaker => {
+      const nameLower = speaker.name.toLowerCase();
+      
+      // 1. 기존 발언자는 항상 허용
+      if (existingNamesSet.has(nameLower)) {
+        speaker.isExisting = true;
+        return true;
+      }
+      
+      // 2. 블랙리스트에 있으면 제거
+      if (globalCelebrityBlacklist.has(nameLower)) {
+        console.log(`[🚫 BLOCKED] ${speaker.name} - global celebrity blacklist`);
+        return false;
+      }
+      
+      // 3. 검색 결과나 대화에 언급된 이름인지 확인
+      const isInSearch = [...searchMentionedNames].some(n => 
+        n.includes(speaker.name) || speaker.name.includes(n)
+      );
+      const isInDialogue = [...dialogueMentionedNames].some(n => 
+        n.includes(speaker.name) || speaker.name.includes(n)
+      );
+      
+      if (!isInSearch && !isInDialogue) {
+        console.log(`[🚫 BLOCKED] ${speaker.name} - not found in search/dialogue context`);
+        return false;
+      }
+      
+      speaker.isExisting = false;
+      return true;
+    });
+    
+    console.log(`[✅ RECOMMEND SPEAKERS] ${validatedSpeakers.filter(s => s.isExisting).length} existing, ${validatedSpeakers.filter(s => !s.isExisting).length} new (${parsed.length - validatedSpeakers.length} filtered)`);
+    
+    // 만약 새 추천이 모두 필터링되면 기존 발언자만 반환
+    if (validatedSpeakers.length === 0) {
+      return existingSpeakers.map(s => ({
+        name: s.name,
+        title: s.title,
+        reason: '토론에 참여한 인물',
+        stance: s.role as 'support' | 'oppose' | 'neutral' | 'authority',
+        speaker_icon: '🎤',
+        isExisting: true
+      }));
+    }
+    
+    return validatedSpeakers;
   } catch (error) {
     console.error('[❌ RECOMMEND SPEAKERS] 생성 실패:', error);
     
