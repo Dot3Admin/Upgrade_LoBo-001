@@ -2168,32 +2168,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const previousDialogue: string[] = [];
       
       for (const msg of messages) {
-        // 원래 질문 찾기
-        if (msg.questionAsked && !originalQuestion) {
-          originalQuestion = msg.questionAsked;
+        // 원래 질문 찾기 (사용자 메시지에서도 추출)
+        if (!originalQuestion) {
+          if (msg.questionAsked) {
+            originalQuestion = msg.questionAsked;
+          } else if (msg.senderId && !msg.agentName && msg.content) {
+            // 사용자 메시지에서 질문 추출
+            originalQuestion = msg.content.slice(0, 200);
+          }
         }
         
-        // 검색 결과 가져오기
+        // 검색 결과 가져오기 (URL만 있는 경우 대화 맥락에서 보완)
         if (msg.sources && Array.isArray(msg.sources)) {
           const sources = msg.sources as any[];
-          searchContext = sources
+          const validSources = sources
+            .filter((s: any) => s.title || s.snippet)
             .slice(0, 5)
-            .map((s: any) => `- ${s.title || ''}: ${(s.snippet || '').slice(0, 150)}`)
-            .join('\n');
+            .map((s: any) => `- ${s.title || ''}: ${(s.snippet || '').slice(0, 150)}`);
+          if (validSources.length > 0) {
+            searchContext = validSources.join('\n');
+          }
         }
         
-        // 대화 맥락 수집 (최근 5개)
-        if (msg.content && previousDialogue.length < 5) {
+        // 대화 맥락 수집 (최근 5개 - VERDICT 응답 메시지)
+        if (msg.content && msg.agentName && previousDialogue.length < 5) {
           const content = msg.content;
           // VERDICT 메시지에서 이름 추출
           const match = content.match(/^\*\*[^\*]+\*\*/);
           if (match) {
-            previousDialogue.push(content.slice(0, 200));
+            previousDialogue.push(content.slice(0, 250));
           }
         }
       }
       
+      // 🛡️ Fallback: 질문이 없으면 대화 내용에서 첫 사용자 메시지 사용
+      if (!originalQuestion && previousDialogue.length > 0) {
+        originalQuestion = "이 주제에 대한 토론";
+      }
+      
       const previousContext = previousDialogue.join('\n\n');
+      
+      console.log(`[🎭 EXPAND SPEAKER] ${speakerName} (${speakerTitle}) - hasSpokenBefore: ${isExisting !== false}, question: "${originalQuestion?.slice(0, 50) || 'N/A'}...", context: ${previousDialogue.length} messages`);
+      
+      // 🛡️ 필수 컨텍스트 검증
+      if (!previousContext || previousDialogue.length === 0) {
+        console.error('[❌ EXPAND SPEAKER] No dialogue context found');
+        return res.status(400).json({
+          success: false,
+          message: "대화 맥락을 찾을 수 없습니다. 토론이 먼저 시작되어야 합니다."
+        });
+      }
       
       // 확장 발언 생성
       const { generateExpandedSpeakerResponse } = await import('./search/searchClient');

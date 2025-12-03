@@ -3539,6 +3539,12 @@ Generate an ADDITIONAL response from "${speakerName}" that:
     
     const parsed = JSON.parse(text) as ExpandedSpeakerResponse;
     
+    // 🛡️ Validate parsed response
+    if (!parsed || !parsed.message) {
+      console.error('[❌ EXPAND SPEAKER] Invalid response - missing message field:', text.slice(0, 200));
+      throw new Error('LLM response missing required message field');
+    }
+    
     console.log(`[✅ EXPAND SPEAKER] ${speakerName}: "${parsed.message.slice(0, 50)}..."`);
     
     return parsed;
