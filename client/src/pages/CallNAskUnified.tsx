@@ -256,19 +256,34 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     lastMessageIdsRef.current = currentIdsSignature;
     
+    // 🔧 Fix4: displayedIds를 삭제 동기화 후 다시 계산 (레이스 컨디션 방지)
+    // 이렇게 해야 삭제 후 다시 나타난 메시지를 올바르게 처리
+    const updatedDisplayedIds = new Set(
+      displayedMessages.filter(m => serverIds.has(m.id)).map(m => m.id)
+    );
+    
     // 🔧 Fix: 이미 표시됐거나 큐에 있는 메시지는 제외
     const newMessages = messages.filter(m => 
-      !displayedIds.has(m.id) && !queuedIdsRef.current.has(m.id)
+      !updatedDisplayedIds.has(m.id) && !queuedIdsRef.current.has(m.id)
     );
     
     if (newMessages.length === 0) return;
     
     console.log(`[🎬 Step 44] 새 메시지 ${newMessages.length}개 발견, 큐에 추가`);
     
-    // 새 메시지를 큐에 추가 (ID 순서로 정렬)
-    const sortedNew = [...newMessages].sort((a, b) => a.id - b.id);
-    sortedNew.forEach(m => queuedIdsRef.current.add(m.id)); // 🔧 Fix: 큐에 추가된 ID 기록
-    messageQueueRef.current = [...messageQueueRef.current, ...sortedNew];
+    // 새 메시지 ID 기록
+    newMessages.forEach(m => queuedIdsRef.current.add(m.id));
+    
+    // 🔧 Fix5: 서버 순서 유지 - 전체 큐를 서버(messages) 순서대로 재정렬
+    // 일시 삭제 후 복원된 메시지도 올바른 위치에 삽입됨
+    const serverOrderMap = new Map(messages.map((m, idx) => [m.id, idx]));
+    const combinedQueue = [...messageQueueRef.current, ...newMessages];
+    const sortedQueue = combinedQueue.sort((a, b) => {
+      const aIdx = serverOrderMap.get(a.id) ?? Number.MAX_SAFE_INTEGER;
+      const bIdx = serverOrderMap.get(b.id) ?? Number.MAX_SAFE_INTEGER;
+      return aIdx - bIdx;
+    });
+    messageQueueRef.current = sortedQueue;
     
     // 큐 처리 시작
     const processQueue = () => {
