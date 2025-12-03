@@ -900,6 +900,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     mutationFn: async (speaker: RecommendedSpeaker) => {
       if (!groupChatId) throw new Error('No group chat ID');
       
+      // 🎭 Step 46 Fix: chat_history를 함께 전송 (백엔드에서 대화 맥락 파악용)
+      const chatHistory = displayedMessages.map(msg => ({
+        id: msg.id,
+        content: msg.content,
+        agentName: msg.agentName || null,
+        senderId: msg.senderId || null,
+        createdAt: msg.createdAt
+      }));
+      
       const response = await fetch(`/api/verdict/expand-speaker`, {
         method: 'POST',
         headers: { 
@@ -911,7 +920,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           groupChatId,
           speakerName: speaker.name,
           speakerTitle: speaker.title,
-          isExisting: speaker.isExisting
+          isExisting: speaker.isExisting,
+          chatHistory  // 🎭 대화 히스토리 전송
         }),
       });
       if (!response.ok) {

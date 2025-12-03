@@ -2140,7 +2140,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         speakerName, 
         speakerTitle, 
         isExisting,
-        question 
+        question,
+        chatHistory  // 🎭 Step 46 Fix: 프론트엔드에서 전송한 대화 히스토리
       } = req.body;
 
       if (!groupChatId || !speakerName) {
@@ -2160,8 +2161,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`[🎭 EXPAND SPEAKER API] ${speakerName} (${speakerTitle}) for groupChat ${groupChatIdNum}`);
 
-      // 이전 대화 맥락 가져오기
-      const messages = await storage.getGroupChatMessages(groupChatIdNum, 20);
+      // 🎭 Step 46 Fix: chatHistory가 있으면 프론트엔드에서 받은 것 사용, 없으면 DB에서 조회
+      let messages: any[] = [];
+      if (chatHistory && Array.isArray(chatHistory) && chatHistory.length > 0) {
+        messages = chatHistory;
+        console.log(`[🎭 EXPAND SPEAKER] Using frontend chatHistory: ${chatHistory.length} messages`);
+      } else {
+        messages = await storage.getGroupChatMessages(groupChatIdNum, 20);
+        console.log(`[🎭 EXPAND SPEAKER] Fetched from DB: ${messages.length} messages`);
+      }
       
       let originalQuestion = question || '';
       let searchContext = '';
@@ -2190,13 +2198,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
         
-        // 대화 맥락 수집 (최근 5개 - VERDICT 응답 메시지)
-        if (msg.content && msg.agentName && previousDialogue.length < 5) {
+        // 대화 맥락 수집 (최근 8개 - VERDICT 응답 메시지)
+        if (msg.content && previousDialogue.length < 8) {
           const content = msg.content;
-          // VERDICT 메시지에서 이름 추출
-          const match = content.match(/^\*\*[^\*]+\*\*/);
-          if (match) {
-            previousDialogue.push(content.slice(0, 250));
+          // VERDICT 메시지에서 이름 추출 또는 모든 AI 메시지 수집
+          if (msg.agentName || content.match(/^\*\*[^\*]+\*\*/)) {
+            previousDialogue.push(content.slice(0, 300));
           }
         }
       }
@@ -2206,18 +2213,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         originalQuestion = "이 주제에 대한 토론";
       }
       
-      const previousContext = previousDialogue.join('\n\n');
+      const previousContext = previousDialogue.join('\n\n---\n\n');
       
       console.log(`[🎭 EXPAND SPEAKER] ${speakerName} (${speakerTitle}) - hasSpokenBefore: ${isExisting !== false}, question: "${originalQuestion?.slice(0, 50) || 'N/A'}...", context: ${previousDialogue.length} messages`);
       
-      // 🛡️ 필수 컨텍스트 검증
-      if (!previousContext || previousDialogue.length === 0) {
-        console.error('[❌ EXPAND SPEAKER] No dialogue context found');
-        return res.status(400).json({
-          success: false,
-          message: "대화 맥락을 찾을 수 없습니다. 토론이 먼저 시작되어야 합니다."
-        });
-      }
+      // 🎭 Step 46 Fix: 대화 맥락이 없어도 "첫 등장 자기소개" 모드로 진행
+      const isFirstAppearance = previousDialogue.length === 0;
       
       // 확장 발언 생성
       const { generateExpandedSpeakerResponse } = await import('./search/searchClient');
@@ -2228,7 +2229,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         previousContext,
         originalQuestion,
         isExisting !== false, // 기본적으로 기존 발언자로 취급
-        searchContext
+        searchContext,
+        isFirstAppearance  // 🎭 Step 46 Fix: 첫 등장 자기소개 모드
       );
       
       // 메시지 형식화

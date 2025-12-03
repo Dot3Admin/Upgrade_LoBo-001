@@ -3438,6 +3438,7 @@ JSON 형식으로만 응답하세요.`;
  * @param originalQuestion 원래 질문
  * @param hasSpokenBefore 이전에 발언한 적 있는지 여부
  * @param searchContext 검색 결과 컨텍스트 (선택)
+ * @param isFirstAppearance 첫 등장 자기소개 모드 (대화 맥락 없을 때)
  */
 export interface ExpandedSpeakerResponse {
   name: string;
@@ -3455,7 +3456,8 @@ export async function generateExpandedSpeakerResponse(
   previousContext: string,
   originalQuestion: string,
   hasSpokenBefore: boolean,
-  searchContext?: string
+  searchContext?: string,
+  isFirstAppearance: boolean = false  // 🎭 Step 46 Fix: 첫 등장 자기소개 모드
 ): Promise<ExpandedSpeakerResponse> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -3468,52 +3470,67 @@ export async function generateExpandedSpeakerResponse(
   const now = new Date();
   const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
   
-  console.log(`[🎭 EXPAND SPEAKER] ${speakerName} (${speakerTitle}) - hasSpokenBefore: ${hasSpokenBefore}`);
+  console.log(`[🎭 EXPAND SPEAKER] ${speakerName} (${speakerTitle}) - hasSpokenBefore: ${hasSpokenBefore}, isFirstAppearance: ${isFirstAppearance}`);
   
-  const speakerContext = hasSpokenBefore
-    ? `이전에 이 토론에서 발언한 적이 있습니다. 이번에는 추가로 말하지 못했던 내용, 더 구체적인 사례, 또는 반박을 제시합니다.`
-    : `이 토론에 새로 참여합니다. ${speakerTitle}로서의 고유한 관점에서 이 주제에 대해 처음으로 의견을 제시합니다.`;
+  // 🎭 Step 46 Fix: 첫 등장 자기소개 모드 처리
+  let speakerContext: string;
+  let taskDescription: string;
   
-  const systemPrompt = `You are a character simulation engine generating additional dialogue for "${speakerName}" (${speakerTitle}).
+  if (isFirstAppearance) {
+    // 대화 맥락이 없을 때: 자기소개 모드
+    speakerContext = `처음 등장하는 인물입니다. ${speakerTitle}로서 자신을 소개하고, 자신의 전문성과 관점을 청중에게 알려야 합니다.`;
+    taskDescription = `1. Introduce yourself as ${speakerName} - explain who you are and your expertise
+2. Share your general stance and perspective on topics related to your field
+3. Make it personal and engaging - what drives your passion for this work
+4. Keep it 3-4 sentences, conversational but informative`;
+  } else if (hasSpokenBefore) {
+    speakerContext = `이전에 이 토론에서 발언한 적이 있습니다. 이번에는 추가로 말하지 못했던 내용, 더 구체적인 사례, 또는 반박을 제시합니다.`;
+    taskDescription = `1. Expand on your previous points with MORE DETAILS or REBUTTALS
+2. Respond to what others have said in the conversation
+3. Is 3-5 sentences long (substantial but not overwhelming)
+4. Responds naturally to the conversation flow`;
+  } else {
+    speakerContext = `이 토론에 새로 참여합니다. ${speakerTitle}로서의 고유한 관점에서 이 주제에 대해 처음으로 의견을 제시합니다.`;
+    taskDescription = `1. Introduce your unique perspective on this topic
+2. React to what has been discussed so far
+3. Is 3-5 sentences long (substantial but not overwhelming)
+4. Responds naturally to the conversation flow`;
+  }
+  
+  const systemPrompt = `You are a character simulation engine generating ${isFirstAppearance ? 'a SELF-INTRODUCTION' : 'additional dialogue'} for "${speakerName}" (${speakerTitle}).
 
 📅 CURRENT DATE: ${currentDateKorean}
 
 🎭 CHARACTER CONTEXT:
 ${speakerContext}
 
-📋 ORIGINAL QUESTION: "${originalQuestion}"
+${!isFirstAppearance && originalQuestion ? `📋 ORIGINAL QUESTION: "${originalQuestion}"\n` : ''}
 
-📜 PREVIOUS DIALOGUE CONTEXT:
-${previousContext}
+${!isFirstAppearance && previousContext ? `📜 PREVIOUS DIALOGUE CONTEXT:\n${previousContext}\n` : ''}
 
 ${searchContext ? `📰 SEARCH RESULTS FOR CONTEXT:\n${searchContext}\n` : ''}
 
 🎬 YOUR TASK:
-Generate an ADDITIONAL response from "${speakerName}" that:
-1. ${hasSpokenBefore ? 'Expands on their previous points with MORE DETAILS or REBUTTALS' : 'Introduces their unique perspective on this topic'}
-2. Uses their authentic speaking style and personality
-3. Is 3-5 sentences long (substantial but not overwhelming)
-4. Maintains factual accuracy based on search results
-5. Responds naturally to the conversation flow
+Generate ${isFirstAppearance ? 'a SELF-INTRODUCTION' : 'an ADDITIONAL response'} from "${speakerName}" that:
+${taskDescription}
+- Uses their authentic speaking style and personality
+- Maintains factual accuracy
 
 ⚠️ CRITICAL RULES:
-- Rule 3.6: Paraphrase vs Fabrication (의역 vs 조작)
-  - ALLOWED: Changing search results into conversational style while PRESERVING original meaning
-  - BANNED: Generating content OPPOSITE to or exaggerating the search result's position
-  - If search says "A expressed concerns" → Character must maintain concerned tone
-  - Direction of position (pro/con/neutral) must NEVER be changed
-- NEVER invent quotes or statements not found in search results
-- Use first-person "I" perspective as if ${speakerName} is speaking directly
-- Korean figures must use Korean catchphrases only
+- Use first-person "I/나/저" perspective as if ${speakerName} is speaking directly
+- Korean figures must use Korean language and Korean catchphrases only
 - English flavor text allowed only for foreign figures
+${!isFirstAppearance ? `- Rule 3.6: Paraphrase vs Fabrication - PRESERVE original meaning of any facts
+- Direction of position (pro/con/neutral) must NEVER be changed
+- NEVER invent quotes or statements not found in search results` : ''}
 
 📤 OUTPUT FORMAT (JSON):
 {
   "name": "${speakerName}",
   "title": "${speakerTitle}",
-  "role": "support" | "oppose" | "authority" | "jester",
-  "message": "3-5 sentences of substantial dialogue in first-person perspective",
-  "action": "Stage direction (e.g., 서류를 정리하며, 한숨을 쉬며)",
+  "role": "${isFirstAppearance ? 'introduction' : '"support" | "oppose" | "authority" | "jester"'}",
+  "message": "${isFirstAppearance ? '3-4 sentences self-introduction in first-person Korean' : '3-5 sentences of substantial dialogue in first-person perspective'}",
+  "action": "Stage direction (e.g., 자신감 있게 등장하며, 마이크를 잡으며)",
   "tone_style": "Speaking style description",
   "speaker_icon": "Appropriate emoji for their role (e.g., ⚖️, 📊, 🎤)"
 }`;
