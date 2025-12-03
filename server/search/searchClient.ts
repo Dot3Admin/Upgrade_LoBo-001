@@ -2671,8 +2671,12 @@ function createFallbackTeaser(question: string, figures: string[]): AnchorTeaser
   // [Step 44] 동사 풀
   const verbs = ['따져보다', '들어보다', '확인하다', '검증하다', '대질하다'];
   
-  // [Step 44] 시작 감탄사 풀 - 스타벅스 스폰서 버전
-  const interjections = ['잠시만요, 스타벅스 커피 한 잔 마시고 생각 좀 해볼게요..'];
+  // [Step 44] 시작 감탄사 풀 - 스폰서 버전 (3개 중 랜덤)
+  const interjections = [
+    '이 답변은 나이키의 지원으로 생성되고 있습니다.',
+    '답변을.. 기다리는 동안 쿠팡 특가 확인해보세요.',
+    '잠시만요, 스타벅스 커피 한 잔 마시고 생각 좀 해볼게요..'
+  ];
   
   // 랜덤 선택
   const tone = tones[Math.floor(Math.random() * tones.length)];
