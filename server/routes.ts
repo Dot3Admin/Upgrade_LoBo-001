@@ -5003,9 +5003,11 @@ export async function setupDocumentFix(app: Express) {
         anchorTeaser = await generateAnchorTeaser(question.trim());
       } catch (error) {
         console.error('[🎙️ Step 35] Anchor Teaser 생성 실패, 폴백 사용:', error);
+        // [Step 39] 폴백도 자연스러운 호스트 스타일로
+        const shortQ = question.trim().length > 30 ? question.trim().substring(0, 30) + '...' : question.trim();
         anchorTeaser = {
-          summary: `• ${question.trim()}에 대해 알아보겠습니다.\n• 관련 정보를 검색하고 있습니다.\n• 다양한 시각에서 분석해 드리겠습니다.`,
-          teaser: '**잠시 후 전문가들의 토론이 시작됩니다.**',
+          summary: `오늘 주제 장난 아니네요! ${shortQ} 관련해서 의견이 분분한데요. 어떤 시각들이 있는지 들어볼까요?`,
+          teaser: '전문가들 모셔서 직접 들어보겠습니다!',
           detectedFigures: [],
           isKnownFigures: false
         };
@@ -5014,8 +5016,11 @@ export async function setupDocumentFix(app: Express) {
       const phase1Elapsed = Date.now() - phase1StartTime;
       console.log(`[🎙️ Step 35] Phase 1 완료 (${phase1Elapsed}ms)`);
       
-      // 앵커 메시지 저장
-      const anchorContent = `📺 **속보 브리핑**\n\n${anchorTeaser.summary}\n\n${anchorTeaser.teaser}`;
+      // [Step 39] 앵커 메시지 저장 - 메타 라벨 없이 자연스러운 호스트 스타일
+      // summary와 teaser를 자연스럽게 연결 (teaser가 있으면 추가)
+      const anchorContent = anchorTeaser.teaser 
+        ? `${anchorTeaser.summary}\n\n${anchorTeaser.teaser}`
+        : anchorTeaser.summary;
       
       const anchorMessage = await storage.createGroupChatMessage({
         groupChatId: groupChatId,
@@ -5023,7 +5028,7 @@ export async function setupDocumentFix(app: Express) {
         senderId: null,
         senderName: null,
         agentId: null,
-        agentName: '📺 뉴스 앵커',
+        agentName: '🎙️ 진행자',
         questionAsked: null,
         analysisResult: null,
         debateMode: null,
@@ -5039,7 +5044,7 @@ export async function setupDocumentFix(app: Express) {
         senderId: null,
         senderName: null,
         agentId: null,
-        agentName: '📺 뉴스 앵커',
+        agentName: '🎙️ 진행자',
         createdAt: anchorMessage.createdAt
       });
       
