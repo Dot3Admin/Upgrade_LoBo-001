@@ -5068,6 +5068,9 @@ export async function setupDocumentFix(app: Express) {
       
       console.log(`[🎙️ Step 35] Phase 1 앵커 메시지 저장 및 브로드캐스트 완료 (ID: ${anchorMessage.id})`);
       
+      // 🎬 Step 43 Fix: 앵커 메시지 후 1초 대기 (말풍선이 순차적으로 나타나는 느낌)
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
       // 🎬 Step 43: Phase 2 로딩 인디케이터 (Bridge)
       broadcastGroupChatStatus(groupChatId, 'typing_start', {
         name: '전문가 패널',
@@ -5225,9 +5228,10 @@ export async function setupDocumentFix(app: Express) {
                 console.log(`[🎭 VERDICT v2] 턴 ${i + 1} 브로드캐스트: ${turn.name} (${turn.role})`);
               }
               
-              // 턴 사이 약간의 간격 (자연스러운 대화 흐름)
+              // 🎬 Step 43 Fix: 턴 사이 충분한 간격 (말풍선이 하나씩 나타나는 느낌)
+              // 사용자가 메시지를 읽을 시간을 주고 다음 메시지 표시
               if (i < debateScenario.turns.length - 1) {
-                await new Promise(resolve => setTimeout(resolve, 300));
+                await new Promise(resolve => setTimeout(resolve, 2000)); // 2초 대기
               }
             } catch (turnError) {
               console.error(`[❌ VERDICT v2] 턴 ${i + 1} 저장 실패:`, turnError);
