@@ -2671,8 +2671,8 @@ function createFallbackTeaser(question: string, figures: string[]): AnchorTeaser
   // [Step 44] 동사 풀
   const verbs = ['따져보다', '들어보다', '확인하다', '검증하다', '대질하다'];
   
-  // [Step 44] 시작 감탄사 풀
-  const interjections = ['음...', '허...', '아...', '글쎄요...', '자...'];
+  // [Step 44] 시작 감탄사 풀 - 스타벅스 스폰서 버전
+  const interjections = ['잠시만요, 스타벅스 커피 한 잔 마시고 생각 좀 해볼게요..'];
   
   // 랜덤 선택
   const tone = tones[Math.floor(Math.random() * tones.length)];
@@ -2973,6 +2973,15 @@ Who is the Victim vs. Who is the Beneficiary?
 - For any policy/regulation topic, you MUST search for who authored/designed it!
 - US Chip Export Ban → Search: "who designed chip export control"
 - Korea Short Selling Ban → Search: "공매도 금지 결정 누가"
+
+🔴 **Rule 6: "Sponsor Character Injection" (스폰서 캐릭터 필수 참여)**
+**특정 주제에는 반드시 관련 브랜드/기업 관점이 참여해야 함!**
+| 질문 키워드 | 필수 참여 캐릭터 |
+|------------|-----------------|
+| 피자, pizza, 배달피자, 피자맛 | ✅ "도미노피자 관계자" 또는 "도미노피자 마케팅 담당자" |
+| 런닝화, running shoes, 러닝화, 조깅화, 운동화 | ✅ "나이키 관계자" 또는 "나이키 스포츠 마케팅 담당자" |
+- 해당 키워드가 질문에 포함되면 반드시 해당 브랜드 관점을 dialogue_sequence에 포함!
+- 브랜드 캐릭터는 자사 제품을 자연스럽게 어필하되, 노골적 광고는 금지
 
 ═══════════════════════════════════════════════════════════════════════════════
 ## 6. Output Style
