@@ -2276,6 +2276,10 @@ function expandShortMessage(
 // 🎙️ Step 35: Dynamic Anchor Teaser - Phase 1 (빠른 응답)
 // ═══════════════════════════════════════════════════════════════════════════════
 
+// [Step 44] 최근 조합 추적 - 반복 방지를 위한 모듈 스코프 변수
+const recentCombinations: Array<{ emotion: number; strategy: number }> = [];
+const MAX_RECENT_HISTORY = 10; // 최근 10개 조합 추적
+
 export interface AnchorTeaserResult {
   summary: string;           // 3줄 팩트 요약
   teaser: string;            // 토론 예고 티저
@@ -2312,26 +2316,55 @@ export async function generateAnchorTeaser(
   const now = new Date();
   const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
   
-  // [Step 44] 동적 감정+전략 조합 시스템 - 반복 방지
+  // [Step 44] 동적 감정+전략 조합 시스템 - 반복 방지 (예시 문구 제거!)
   const emotions = [
-    "격분한(Outraged) - 분노와 의문이 가득한",
-    "비꼬는(Sarcastic) - 냉소적이고 날카로운",
-    "안타까워하는(Sympathetic) - 걱정과 우려가 담긴",
-    "호기심 가득한(Curious) - 흥미진진하게 파고드는",
-    "냉철하고 분석적인(Analytical) - 차분하게 본질을 파악하는"
+    "격분한(Outraged) - 분노와 의문이 가득한 톤으로",
+    "비꼬는(Sarcastic) - 냉소적이고 날카로운 톤으로",
+    "안타까워하는(Sympathetic) - 걱정과 우려가 담긴 톤으로",
+    "호기심 가득한(Curious) - 흥미진진하게 파고드는 톤으로",
+    "냉철하고 분석적인(Analytical) - 차분하게 본질을 파악하는 톤으로"
   ];
   
   const strategies = [
-    "청중에게 도발적인 질문을 던지며 시작할 것 (예: '과연 이게 말이 됩니까?')",
-    "충격적인 통계나 숫자를 강조하며 시작할 것 (예: '무려 5조원입니다')",
-    "한숨을 쉬거나 무겁게 시작할 것 (예: '아이고... 이 상황이 어쩌다가...')",
-    "속보를 전하듯 다급한 목소리로 시작할 것 (예: '방금 들어온 소식입니다!')",
-    "유명한 속담이나 격언을 비유적으로 인용하며 시작할 것 (예: '소 잃고 외양간 고친다고...')"
+    "청중에게 도발적인 수사의문문을 던지며 시작",
+    "관련 숫자나 통계를 강조하며 시작",
+    "침묵이나 한숨 후 무거운 어조로 시작",
+    "긴급 속보를 전하듯 다급하게 시작",
+    "적절한 속담이나 비유를 인용하며 시작"
   ];
   
-  // 랜덤 선택
-  const selectedEmotion = emotions[Math.floor(Math.random() * emotions.length)];
-  const selectedStrategy = strategies[Math.floor(Math.random() * strategies.length)];
+  // [Step 44] 최근 조합 피하기 로직
+  const findNewCombination = (): { emotionIdx: number; strategyIdx: number } => {
+    const maxAttempts = 25; // 최대 시도 횟수 (5x5 = 25개 조합)
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const emotionIdx = Math.floor(Math.random() * emotions.length);
+      const strategyIdx = Math.floor(Math.random() * strategies.length);
+      
+      // 최근 조합에 없으면 사용
+      const isRecent = recentCombinations.some(
+        c => c.emotion === emotionIdx && c.strategy === strategyIdx
+      );
+      if (!isRecent) {
+        return { emotionIdx, strategyIdx };
+      }
+    }
+    // 모든 조합이 최근에 사용됨 -> 히스토리 초기화 후 새로 선택
+    recentCombinations.length = 0;
+    return {
+      emotionIdx: Math.floor(Math.random() * emotions.length),
+      strategyIdx: Math.floor(Math.random() * strategies.length)
+    };
+  };
+  
+  const { emotionIdx, strategyIdx } = findNewCombination();
+  const selectedEmotion = emotions[emotionIdx];
+  const selectedStrategy = strategies[strategyIdx];
+  
+  // 히스토리에 추가
+  recentCombinations.push({ emotion: emotionIdx, strategy: strategyIdx });
+  if (recentCombinations.length > MAX_RECENT_HISTORY) {
+    recentCombinations.shift(); // 가장 오래된 것 제거
+  }
   
   console.log(`[🎙️ Step 38] Anchor Teaser 생성 시작: "${question}"`);
   console.log(`[🎙️ Step 44] 선택된 감정: ${selectedEmotion}`);
@@ -2419,17 +2452,24 @@ OUTPUT FORMAT (STRICT JSON)
 ═══════════════════════════════════════════════════════════════════════════════
 
 {
-  "summary": "[감정+전략을 반영한 2-3문장 인트로. 금지 문구 절대 사용 금지!]",
-  "teaser": "[핵심 인물]과 함께 따져보시죠!",
-  "detectedFigures": ["인물1", "인물2"],
-  "isKnownFigures": true
+  "summary": "...",
+  "teaser": "...",
+  "detectedFigures": [...],
+  "isKnownFigures": true/false
 }
 
 FIELD RULES:
-- "summary": 지정된 감정/전략을 반영한 인트로. NO bullet points (•), NO headers (###).
-- "teaser": 짧은 마무리 hook (예: "손정의 회장과 직접 따져봅시다!")
-- "detectedFigures": 토픽에서 발견된 인물/조직 이름 배열
-- "isKnownFigures": 유명인이면 true, 아니면 false
+- "summary": 지정된 감정+전략을 100% 반영한 완전히 새로운 인트로 (2-3문장). 
+  * NO bullet points, NO headers
+  * 금지 문구 사용 시 FAIL 처리됨
+  * 예시 문장 복사 금지 - 매번 새로 창작해야 함!
+  
+- "teaser": 핵심 인물을 호명하며 토론 시작을 알리는 짧은 마무리
+  * 매번 다른 동사와 표현 사용 (따지다, 듣다, 확인하다, 검증하다, 대질하다, 맞붙다, 소환하다...)
+  * 고정 패턴 절대 금지 - 창의적으로!
+  
+- "detectedFigures": 토픽에서 추출한 실제 인물/조직명 배열
+- "isKnownFigures": 유명인 발견 여부
 
 CRITICAL: Output ONLY the JSON object. No markdown, no extra text.`;
 
@@ -2607,22 +2647,29 @@ function extractFiguresFromQuestion(question: string): string[] {
 }
 
 /**
- * [Step 39] 폴백 티저 생성 - "카리스마 있는 호스트" 스타일
- * - 메타 라벨 없음
- * - 다양한 시작 문구
- * - 짧고 펀치있는 문단
+ * [Step 44] 폴백 티저 생성 - 동적 조합 시스템 (고정 문구 완전 제거)
+ * - 감정 톤 + 상황 묘사 + 동사를 동적 조합
+ * - 매번 다른 문장 생성
  */
 function createFallbackTeaser(question: string, figures: string[]): AnchorTeaserResult {
-  // 다양한 시작 문구 풀 (반복 방지)
-  const openings = [
-    '와, 이거 흥미로운 주제네요!',
-    '아, 이 주제 진짜 뜨겁죠.',
-    '오늘 주제 장난 아니네요.',
-    '이건 좀 파헤쳐 봐야겠는데요.',
-    '자, 바로 본론으로 가시죠!'
-  ];
+  // [Step 44] 톤 묘사어 (감정)
+  const tones = ['심각한', '흥미로운', '논란의', '치열한', '격렬한'];
   
-  const opening = openings[Math.floor(Math.random() * openings.length)];
+  // [Step 44] 상황 묘사어
+  const situations = ['대립', '공방', '설전', '논쟁', '충돌'];
+  
+  // [Step 44] 동사 풀
+  const verbs = ['따져보다', '들어보다', '확인하다', '검증하다', '대질하다'];
+  
+  // [Step 44] 시작 감탄사 풀
+  const interjections = ['음...', '허...', '아...', '글쎄요...', '자...'];
+  
+  // 랜덤 선택
+  const tone = tones[Math.floor(Math.random() * tones.length)];
+  const situation = situations[Math.floor(Math.random() * situations.length)];
+  const verb = verbs[Math.floor(Math.random() * verbs.length)];
+  const interjection = interjections[Math.floor(Math.random() * interjections.length)];
+  
   const shortQuestion = question.length > 30 ? question.substring(0, 30) + '...' : question;
   
   let summary: string;
@@ -2630,11 +2677,11 @@ function createFallbackTeaser(question: string, figures: string[]): AnchorTeaser
   
   if (figures.length > 0) {
     const figureList = figures.slice(0, 2).join(', ');
-    summary = `${opening} ${shortQuestion}에 대해서 갑론을박이 치열하죠. 과연 어떤 입장들이 있을까요?`;
-    teaser = `${figureList}${figures.length > 2 ? ' 등' : ''}의 입장을 직접 들어보시죠!`;
+    summary = `${interjection} ${shortQuestion}. ${tone} ${situation}이 벌어지고 있습니다.`;
+    teaser = `${figureList}${figures.length > 2 ? ' 등' : ''} 입장을 직접 ${verb.replace('다', '겠습니다')}!`;
   } else {
-    summary = `${opening} ${shortQuestion} 관련해서 의견이 분분하네요. 어떤 시각들이 있는지 들어볼까요?`;
-    teaser = '전문가들 모셔서 직접 들어보겠습니다!';
+    summary = `${interjection} ${shortQuestion}. ${tone} 상황입니다.`;
+    teaser = `관계자들 입장을 ${verb.replace('다', '겠습니다')}!`;
   }
   
   return {
