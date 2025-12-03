@@ -2067,6 +2067,14 @@ export interface DebateTurn {
 }
 
 // 🎬 완성된 시나리오 (분석 + 대화) - 레거시 + V3 호환
+// 🎭 Step 46: Suggestion Chip 타입 정의
+export interface SuggestionChip {
+  name: string;
+  title: string;
+  action: 'more_info' | 'new_entry';
+  desc: string;
+}
+
 export interface DebateScenario {
   analysis: DynamicRoleAnalysis;
   initiator?: { name: string; title: string; speakingStyle: string };
@@ -2080,6 +2088,8 @@ export interface DebateScenario {
   // V3 확장 필드
   meta_info?: VerdictMetaInfo;
   cast?: string[];
+  // 🎭 Step 46: 추천 화자 칩
+  suggestion_chips?: SuggestionChip[];
 }
 
 // 기존 호환성을 위한 별칭
@@ -3040,8 +3050,34 @@ Do NOT include citation tags ([1], [2]) in the final JSON output.
       "message": "대사 (최소 1개 **볼드 팩트** 포함)",
       "tone_style": "말투 스타일 설명"
     }
+  ],
+  "suggestion_chips": [
+    {"name": "이미 발언한 인물", "title": "직책", "action": "more_info", "desc": "더 깊은 발언 듣기"},
+    {"name": "새로운 관계자", "title": "직책", "action": "new_entry", "desc": "새 관점 청취"}
   ]
 }
+
+═══════════════════════════════════════════════════════════════════════════════
+## 🎭 suggestion_chips 규칙 (STRICT)
+═══════════════════════════════════════════════════════════════════════════════
+
+**suggestion_chips는 사용자가 클릭하여 추가 발언을 요청할 수 있는 인물 목록!**
+
+🔴 **action: "more_info"** (기존 발언자)
+- dialogue_sequence에서 이미 말한 인물만!
+- 클릭하면 더 깊은 내용(Deep Dive) 또는 반박 제공
+
+🔴 **action: "new_entry"** (새 관계자)
+- dialogue_sequence에 아직 없는 인물!
+- ⚠️ **주제와 직접 관련된 인물만** (정치 주제면 해당 정치인/기자/법조인)
+- ❌ 금지: 일론 머스크, 유발 하라리, 제롬 파월 등 주제 무관 글로벌 유명인
+- ✅ 허용: 검색 결과에 언급된 인물 또는 해당 분야 전문가
+
+🔴 **규칙:**
+- 총 4-6개 칩 생성 (more_info 2-3개 + new_entry 2-3개)
+- more_info 인물은 dialogue_sequence에 반드시 존재해야 함!
+- new_entry 인물은 주제 관련성 검증 필수!
+- 중복 금지 (같은 이름 2번 불가)
 
 JSON 형식으로만 응답하세요.`;
 
@@ -3164,6 +3200,52 @@ JSON 형식으로만 응답하세요.`;
         speaker_title: turn.speaker_title  // V6.0: 직책/자격
       }));
       
+      // 🎭 Step 46: suggestion_chips 추출 및 검증
+      let validatedChips: SuggestionChip[] = [];
+      if (rawScenario.suggestion_chips && Array.isArray(rawScenario.suggestion_chips)) {
+        const dialogueSpeakers = new Set(rawScenario.dialogue_sequence.map((t: any) => t.speaker?.toLowerCase()));
+        
+        // 글로벌 유명인 블랙리스트
+        const blacklist = new Set([
+          '일론 머스크', 'elon musk', '유발 하라리', 'yuval harari',
+          '샘 올트먼', 'sam altman', '제롬 파월', 'jerome powell',
+          '교황', 'pope', '빌 게이츠', 'bill gates', '마크 저커버그',
+          '워렌 버핏', '팀 쿡', '제프 베조스', '손정의'
+        ]);
+        
+        validatedChips = rawScenario.suggestion_chips
+          .filter((chip: any) => {
+            if (!chip.name || !chip.action) return false;
+            const nameLower = chip.name.toLowerCase();
+            
+            // 블랙리스트 체크
+            if (blacklist.has(nameLower)) {
+              console.log(`[🎭 CHIPS] Blocked: ${chip.name} (blacklist)`);
+              return false;
+            }
+            
+            // more_info 액션은 dialogue_sequence에 있어야 함
+            if (chip.action === 'more_info') {
+              const inDialogue = dialogueSpeakers.has(nameLower);
+              if (!inDialogue) {
+                console.log(`[🎭 CHIPS] Blocked more_info: ${chip.name} (not in dialogue)`);
+                return false;
+              }
+            }
+            
+            return true;
+          })
+          .slice(0, 6) // 최대 6개
+          .map((chip: any) => ({
+            name: chip.name,
+            title: chip.title || '',
+            action: chip.action as 'more_info' | 'new_entry',
+            desc: chip.desc || ''
+          }));
+        
+        console.log(`[🎭 CHIPS] Valid: ${validatedChips.length} / ${rawScenario.suggestion_chips.length}`);
+      }
+      
       scenario = {
         analysis: rawScenario.analysis || {
           topic_category: rawScenario.meta_info?.universe || 'Unknown',
@@ -3179,7 +3261,8 @@ JSON 형식으로만 응답하세요.`;
         turns,
         searchResults,  // v4.0: Grounding Metadata에서 추출
         meta_info: rawScenario.meta_info,
-        cast: rawScenario.cast
+        cast: rawScenario.cast,
+        suggestion_chips: validatedChips  // 🎭 Step 46: 검증된 칩 추가
       };
     } else {
       // 레거시 응답

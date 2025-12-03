@@ -5487,6 +5487,12 @@ export async function setupDocumentFix(app: Express) {
                 { chunkSize: 12, delayMs: 20 } // 자연스러운 타이핑 속도
               );
               
+              // 🎭 Step 46: 마지막 턴에 suggestion_chips 추가
+              const isLastTurn = i === debateScenario.turns.length - 1;
+              const suggestionChipsData = isLastTurn && debateScenario.suggestion_chips?.length 
+                ? debateScenario.suggestion_chips 
+                : null;
+              
               const turnMessage = await storage.createGroupChatMessage({
                 groupChatId: groupChat.id,
                 content: turnContent,
@@ -5499,7 +5505,8 @@ export async function setupDocumentFix(app: Express) {
                 debateMode: turn.role,  // 색상 구분용: initiator, target, oppose, support, authority
                 metaPromptSnapshot: null,
                 matrixSnapshot: null,
-                sources: i === 0 ? debateScenario.searchResults : null
+                sources: i === 0 ? debateScenario.searchResults : null,
+                suggestionChips: suggestionChipsData  // 🎭 Step 46: 마지막 턴에 칩 데이터 저장
               });
               
               if (turnMessage) {

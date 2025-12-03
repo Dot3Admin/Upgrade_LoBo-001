@@ -1634,6 +1634,7 @@ export class DatabaseStorage implements IStorage {
           isContinuation: data.isContinuation || false, // 연속 메시지 플래그
           splitType: data.splitType || 'paragraph', // 분할 타입 (기본값: paragraph)
           sources: data.sources || null, // Google Search 출처
+          suggestionChips: data.suggestionChips || null, // 🎭 Step 46: 추천 화자 칩
           createdAt: messageCreatedAt
         }).returning();
 

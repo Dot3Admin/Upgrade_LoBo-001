@@ -42,6 +42,14 @@ interface PerspectiveData {
   sourcesReused?: boolean;
 }
 
+// 🎭 Step 46: SuggestionChip 인터페이스
+interface SuggestionChip {
+  name: string;
+  title: string;
+  action: 'more_info' | 'new_entry';
+  desc: string;
+}
+
 interface Message {
   id: number;
   content: string;
@@ -55,6 +63,7 @@ interface Message {
   references?: MessageReference[];
   followUpQuestions?: FollowUpQuestion[];
   perspectives?: PersonaMetadata[];
+  suggestionChips?: SuggestionChip[];  // 🎭 Step 46: VERDICT에서 생성한 추천 화자 칩
 }
 
 interface Candidate {
@@ -941,8 +950,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [isWaitingForResponse, sendMessageMutation.isPending, scenarioMutation.isPending]);
 
-  // 🎭 Step 46-2: 토론 완료 후 발언자 목록 자동 로드
-  // 토론 완료 판단: AI 메시지가 최소 4개 이상 && 로딩 중이 아님 && 마지막 메시지가 사용자 메시지가 아님
+  // 🎭 Step 46-2 Refactored: 메시지에서 직접 suggestionChips 읽기 (API 호출 불필요)
+  // 토론 완료 판단: AI 메시지가 최소 4개 이상 && 마지막 메시지에 suggestionChips가 있음
   useEffect(() => {
     // 새 대화 시작 시 리셋
     if (messages.length === 0) {
@@ -956,23 +965,47 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return;
     }
     
-    // 이미 로드했거나 로딩 중이면 스킵
-    if (speakersLoadedRef.current || loadingSpeakers) {
+    // 이미 로드했으면 스킵
+    if (speakersLoadedRef.current) {
       return;
     }
     
     // AI 메시지 카운트 (토론 완료 판단 기준: 최소 4개 이상의 AI 응답)
     const aiMessages = messages.filter(m => m.agentName && !m.senderId && m.content && m.content.length > 50);
-    const lastMessage = messages[messages.length - 1];
     
+    // 🎭 Step 46 New: 마지막 AI 메시지에서 suggestionChips 찾기 (역순 탐색)
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const msg = messages[i];
+      // 메시지에 suggestionChips가 있으면 사용
+      if (msg.suggestionChips && Array.isArray(msg.suggestionChips) && msg.suggestionChips.length > 0) {
+        console.log(`[🎭 Step 46] Found suggestionChips in message ${msg.id}: ${msg.suggestionChips.length} chips`);
+        
+        // suggestionChips를 RecommendedSpeaker 형식으로 변환
+        const convertedSpeakers: RecommendedSpeaker[] = msg.suggestionChips.map((chip: any) => ({
+          name: chip.name,
+          title: chip.title,
+          reason: chip.desc || '',
+          stance: chip.action === 'more_info' ? 'neutral' : 'authority',
+          speaker_icon: chip.action === 'more_info' ? '💬' : '🆕',
+          isExisting: chip.action === 'more_info'
+        }));
+        
+        setSpeakerChips(convertedSpeakers);
+        speakersLoadedRef.current = true;
+        return;
+      }
+    }
+    
+    // Fallback: suggestionChips가 없는 경우 기존 API 호출 (backwards compatibility)
     // 마지막 메시지가 AI 응답이고, AI 메시지가 4개 이상이면 토론 완료로 판단
+    const lastMessage = messages[messages.length - 1];
     const isDebateComplete = aiMessages.length >= 4 && 
                               lastMessage?.agentName && 
                               !lastMessage?.senderId &&
                               lastMessage?.content?.length > 50;
     
     if (groupChatId && isDebateComplete && speakerChips.length === 0) {
-      console.log(`[🎭 Step 46] Debate complete detected: ${aiMessages.length} AI messages`);
+      console.log(`[🎭 Step 46] No embedded chips, fallback to API: ${aiMessages.length} AI messages`);
       speakersLoadedRef.current = true;
       setLoadingSpeakers(true);
       fetchSpeakersMutation.mutate();
