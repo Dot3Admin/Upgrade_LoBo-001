@@ -2276,7 +2276,11 @@ export interface AnchorTeaserResult {
 }
 
 /**
- * 🎙️ Step 35: generateAnchorTeaser - Phase 1 빠른 앵커 요약 + 티저
+ * 🎙️ Step 38: generateAnchorTeaser - Phase 1 빠른 앵커 요약 + 티저
+ * 
+ * [Step 38 Critical Fix] Google Search Grounding 제거!
+ * - 문제: Google Search가 50초 지연 + 토픽 드리프트 유발
+ * - 해결: 질문 분석만으로 빠른 응답 (목표: ~3초)
  * 
  * 목적: 토론 생성(15-20초) 전에 빠른 응답(3-5초)을 제공
  * 
@@ -2300,92 +2304,83 @@ export async function generateAnchorTeaser(
   const now = new Date();
   const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
   
-  console.log(`[🎙️ Step 35] Anchor Teaser 생성 시작: "${question}"`);
-  console.log(`[🎙️ Step 35] Model: ${modelName} (Fast Response)`);
+  console.log(`[🎙️ Step 38] Anchor Teaser 생성 시작: "${question}"`);
+  console.log(`[🎙️ Step 38] Model: ${modelName} (Fast Response, NO SEARCH)`);
   
+  // [Step 38] Google Search 제거 - 빠른 응답을 위해 검색 없이 질문 분석만
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: {
-      temperature: 0.7,
-      maxOutputTokens: 1024
-    },
-    tools: [{ googleSearch: {} } as any]
+      temperature: 0.5,
+      maxOutputTokens: 512
+    }
+    // ⚠️ tools 옵션 제거 - Google Search Grounding 비활성화
   });
 
+  // [Step 38] 프롬프트 수정 - 질문 분석 기반 (검색 결과 불필요)
   const anchorPrompt = `
 ═══════════════════════════════════════════════════════════════════════════════
-🎙️ 속보 뉴스 앵커 (Breaking News Anchor)
+🎙️ 토론 예고 앵커 (Debate Anchor - Quick Intro)
 ═══════════════════════════════════════════════════════════════════════════════
 
-당신은 **속보 뉴스 앵커**입니다. 위키피디아 봇이 아닙니다!
+당신은 **토론 프로그램 앵커**입니다. 질문을 분석하여 빠른 인트로를 작성하세요.
 
 📅 오늘 날짜: ${currentDateKorean}
-
 📋 사용자 질문: "${question}"
 
 ═══════════════════════════════════════════════════════════════════════════════
-🚨 절대 금지 사항 (CRITICAL)
+📋 작업 지침
 ═══════════════════════════════════════════════════════════════════════════════
 
-❌ **사전적 정의 금지!**
-- "계엄령이란 국가 비상사태 시 군대가..."  ← 이런 설명 금지!
-- "탄핵이란 고위 공직자를 파면하는..."  ← 이런 정의 금지!
-- "주가 하락이란 주식 가격이..."  ← 이런 해설 금지!
+**1. 질문에서 핵심 인물/조직 추출:**
+- 질문에 명시된 이름, 회사, 기관 추출
+- 예: "손정의 소프트뱅크 투자" → ["손정의", "소프트뱅크"]
+- 예: "윤석열 계엄령" → ["윤석열"]
+- 예: "민희진 하이브 분쟁" → ["민희진", "하이브"]
 
-✅ **사건 보도만!**
-- **누가(Who):** 윤석열 대통령이
-- **무엇을(What):** 비상 계엄령을 선포했습니다
-- **언제(When):** 12월 3일 밤 10시경
-- **어디서(Where):** 대통령실 긴급 담화에서
-- **왜(Why):** 반국가 세력 척결을 명분으로
-
-═══════════════════════════════════════════════════════════════════════════════
-🎙️ 앵커 브리핑 지침
-═══════════════════════════════════════════════════════════════════════════════
-
-**1. 팩트 요약 (3줄) - 5W1H 사건 중심:**
+**2. 인트로 작성 (3줄):**
+- 질문의 핵심 쟁점을 요약
 - 각 줄은 • 로 시작
-- 구체적인 **날짜**, **이름**, **숫자** 포함
-- 검색 결과에서 나온 실제 사건만 보도
+- 질문에 언급된 인물/조직 중심으로 작성
+- 추가 검색 없이 질문 내용만 활용
 
-**예시:**
-- ❌ BAD: "• 계엄령은 군대가 민간 통제권을 가지는 비상조치입니다."
-- ✅ GOOD: "• 12월 3일 밤 10시, 윤석열 대통령이 비상 계엄령을 전격 선포했습니다."
-
-**2. 티저 문장 (마지막 1줄):**
-- 토론 예고로 끝내기
-- **굵은 글씨**로 강조
-
-**티저 작성 규칙:**
-- **유명인이 특정되면:** 이름을 직접 언급
-  예: "**윤석열 대통령과 야당 지도부의 치열한 공방, 바로 시작합니다.**"
-  예: "**민희진 대표와 하이브 경영진의 가감 없는 설전, 바로 시작합니다.**"
-  
-- **유명인이 불분명하면:** 역할/갈등 언급
-  예: "**도대체 누구의 책임일까요? 사건의 핵심 관계자들을 소환해 따져보겠습니다.**"
+**3. 티저 문장:**
+- 추출된 인물이 있으면 이름 직접 언급
+- 예: "**손정의 회장과 투자 전문가들의 뜨거운 토론, 바로 시작합니다.**"
+- 인물 불명확시: "**핵심 관계자들을 소환해 따져보겠습니다.**"
 
 ═══════════════════════════════════════════════════════════════════════════════
 📤 출력 형식 (JSON)
 ═══════════════════════════════════════════════════════════════════════════════
 
 {
-  "summary": "• 첫 번째 팩트 (5W1H)\\n• 두 번째 팩트 (5W1H)\\n• 세 번째 팩트 (5W1H)",
+  "summary": "• 질문 핵심 요약 1\\n• 질문 핵심 요약 2\\n• 질문 핵심 요약 3",
   "teaser": "**티저 문장**",
-  "detectedFigures": ["이름1", "이름2"],
+  "detectedFigures": ["추출된 인물1", "추출된 인물2"],
   "isKnownFigures": true
 }
 
 JSON 형식으로만 응답하세요.`;
 
+  // [Step 38] 8초 타임아웃 추가
+  const TIMEOUT_MS = 8000;
+  
   try {
-    console.log(`[🎙️ Step 35] API 호출 시작...`);
+    console.log(`[🎙️ Step 38] API 호출 시작 (타임아웃: ${TIMEOUT_MS}ms)...`);
     const startTime = Date.now();
     
-    const result = await model.generateContent(anchorPrompt);
+    // 타임아웃 래퍼
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error('Phase 1 timeout exceeded')), TIMEOUT_MS);
+    });
+    
+    const resultPromise = model.generateContent(anchorPrompt);
+    const result = await Promise.race([resultPromise, timeoutPromise]);
+    
     const responseText = result.response.text().trim();
     
     const elapsed = Date.now() - startTime;
-    console.log(`[🎙️ Step 35] API 응답 완료 (${elapsed}ms)`);
+    console.log(`[🎙️ Step 38] API 응답 완료 (${elapsed}ms)`);
     
     // JSON 파싱
     let parsed: AnchorTeaserResult;
@@ -2397,30 +2392,168 @@ JSON 형식으로만 응답하세요.`;
         throw new Error('JSON not found in response');
       }
     } catch (parseError) {
-      console.error('[🎙️ Step 35] JSON 파싱 실패, 폴백 응답 생성');
-      parsed = {
-        summary: `• ${question}에 대한 정보를 수집 중입니다.\n• 잠시 후 자세한 내용을 전해드리겠습니다.\n• 관련 전문가들의 의견을 들어보겠습니다.`,
-        teaser: '**곧 핵심 관계자들의 뜨거운 토론이 시작됩니다.**',
-        detectedFigures: [],
-        isKnownFigures: false
-      };
+      console.error('[🎙️ Step 38] JSON 파싱 실패, 폴백 응답 생성');
+      // 질문에서 직접 인물 추출 시도
+      const figures = extractFiguresFromQuestion(question);
+      parsed = createFallbackTeaser(question, figures);
     }
     
-    console.log(`[🎙️ Step 35] 완료 - Figures: [${parsed.detectedFigures?.join(', ') || 'none'}], Known: ${parsed.isKnownFigures}`);
+    // 감지된 인물 검증 - 완전히 무관한 인물만 제거 (유연한 매칭)
+    if (parsed.detectedFigures && parsed.detectedFigures.length > 0) {
+      const validFigures = parsed.detectedFigures.filter(fig => {
+        // 1. 정확히 일치
+        if (question.includes(fig)) return true;
+        // 2. 대소문자 무시
+        if (question.toLowerCase().includes(fig.toLowerCase())) return true;
+        // 3. 부분 일치 (이름의 일부가 질문에 있는지) - 2글자 이상
+        const nameParts = fig.split(/[\s]/);
+        for (const part of nameParts) {
+          if (part.length >= 2 && question.includes(part)) return true;
+        }
+        // 4. 조직→인물 연관성 (소프트뱅크→손정의 등)
+        const orgToFigure: Record<string, string[]> = {
+          '소프트뱅크': ['손정의'],
+          '하이브': ['방시혁', '민희진'],
+          '삼성': ['이재용', '이건희'],
+          '현대': ['정의선'],
+          '테슬라': ['머스크', '일론 머스크'],
+          'OpenAI': ['샘 올트먼', '올트먼'],
+          '오픈AI': ['샘 올트먼', '올트먼']
+        };
+        for (const [org, figures] of Object.entries(orgToFigure)) {
+          if (question.includes(org) && figures.some(f => fig.includes(f) || f.includes(fig))) {
+            return true;
+          }
+        }
+        return false;
+      });
+      
+      // 완전히 무관한 인물만 있으면 (예: 윤석열이 질문에 없는데 감지됨)
+      // 기존 감지 결과가 완전히 틀린 경우에만 재추출
+      if (validFigures.length === 0) {
+        // LLM이 질문과 완전히 무관한 인물만 감지한 경우 → 질문에서 직접 추출
+        const extracted = extractFiguresFromQuestion(question);
+        if (extracted.length > 0) {
+          parsed.detectedFigures = extracted;
+          parsed.isKnownFigures = true;
+          console.log(`[🎙️ Step 38] 인물 재추출: [${extracted.join(', ')}]`);
+        } else {
+          // 추출도 실패하면 LLM 결과 유지 (암시된 인물일 수 있음)
+          console.log(`[🎙️ Step 38] 인물 추출 실패, LLM 결과 유지: [${parsed.detectedFigures.join(', ')}]`);
+        }
+      } else {
+        parsed.detectedFigures = validFigures;
+      }
+    }
+    
+    console.log(`[🎙️ Step 38] 완료 - Figures: [${parsed.detectedFigures?.join(', ') || 'none'}], Known: ${parsed.isKnownFigures}`);
     
     return parsed;
     
   } catch (error) {
-    console.error('[🎙️ Step 35] 오류:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    console.error(`[🎙️ Step 38] 오류: ${errorMessage}`);
     
-    // 폴백 응답
-    return {
-      summary: `• ${question}에 대해 알아보겠습니다.\n• 관련 정보를 검색하고 있습니다.\n• 다양한 시각에서 분석해 드리겠습니다.`,
-      teaser: '**잠시 후 전문가들의 토론이 시작됩니다.**',
-      detectedFigures: [],
-      isKnownFigures: false
-    };
+    // 타임아웃 또는 오류 시 질문 기반 폴백
+    const figures = extractFiguresFromQuestion(question);
+    return createFallbackTeaser(question, figures);
   }
+}
+
+/**
+ * [Step 38] 질문에서 인물/조직 이름 추출 (정규식 기반)
+ * - 존칭, 별명, 영문 이름 지원
+ * - 조직→인물 자동 연관
+ */
+function extractFiguresFromQuestion(question: string): string[] {
+  const figures: string[] = [];
+  
+  // 유명인 직접 언급 패턴 (별명, 존칭 포함)
+  const famousNamesWithAliases: Array<{ name: string; aliases: string[] }> = [
+    { name: '손정의', aliases: ['손 회장', '손정의 회장', 'Son'] },
+    { name: '이재용', aliases: ['이 부회장', '이재용 부회장'] },
+    { name: '정의선', aliases: ['정 회장', '정의선 회장'] },
+    { name: '최태원', aliases: ['최 회장', '최태원 회장'] },
+    { name: '구광모', aliases: ['구 회장', '구광모 회장'] },
+    { name: '민희진', aliases: ['민 대표', '민희진 대표'] },
+    { name: '방시혁', aliases: ['방 의장', '방시혁 의장'] },
+    { name: '윤석열', aliases: ['윤 대통령', '윤석열 대통령'] },
+    { name: '이재명', aliases: ['이 대표', '이재명 대표'] },
+    { name: '한동훈', aliases: ['한 대표', '한동훈 대표'] },
+    { name: '일론 머스크', aliases: ['머스크', 'Musk', 'Elon'] },
+    { name: '트럼프', aliases: ['Trump', '도널드 트럼프'] },
+    { name: '바이든', aliases: ['Biden', '조 바이든'] },
+    { name: '샘 올트먼', aliases: ['올트먼', 'Altman', 'Sam Altman'] },
+    { name: '김건희', aliases: ['김 여사', '김건희 여사'] }
+  ];
+  
+  for (const { name, aliases } of famousNamesWithAliases) {
+    const allVariants = [name, ...aliases];
+    for (const variant of allVariants) {
+      if (question.includes(variant) && !figures.includes(name)) {
+        figures.push(name);
+        break;
+      }
+    }
+  }
+  
+  // 한국어 이름 패턴 (2-4글자 성명 + 직함)
+  const koreanNamePattern = /([가-힣]{2,4})\s*(대통령|회장|대표|의원|장관|총리|사장|CEO|CFO|COO|이사|교수|박사|여사|선생|작가)/g;
+  let match;
+  while ((match = koreanNamePattern.exec(question)) !== null) {
+    if (!figures.includes(match[1])) {
+      figures.push(match[1]);
+    }
+  }
+  
+  // 조직명 → 연관 인물 자동 추가
+  const orgToFigure: Record<string, string> = {
+    '소프트뱅크': '손정의',
+    '하이브': '방시혁',
+    '삼성': '이재용',
+    '현대': '정의선',
+    '테슬라': '일론 머스크',
+    'OpenAI': '샘 올트먼',
+    '오픈AI': '샘 올트먼'
+  };
+  
+  for (const [org, figure] of Object.entries(orgToFigure)) {
+    if (question.includes(org) && !figures.includes(figure)) {
+      figures.push(figure);
+    }
+  }
+  
+  // 조직명도 추출 (인물 없을 경우 대비)
+  const orgPatterns = ['소프트뱅크', '하이브', '삼성', '현대', 'LG', 'SK', 'OpenAI', '구글', '애플', '테슬라', '아마존', '마이크로소프트', '카카오', '네이버', '쿠팡'];
+  
+  for (const org of orgPatterns) {
+    if (question.includes(org) && !figures.includes(org)) {
+      figures.push(org);
+    }
+  }
+  
+  return figures.slice(0, 4); // 최대 4개
+}
+
+/**
+ * [Step 38] 폴백 티저 생성
+ */
+function createFallbackTeaser(question: string, figures: string[]): AnchorTeaserResult {
+  const shortQuestion = question.length > 50 ? question.substring(0, 50) + '...' : question;
+  
+  let teaser: string;
+  if (figures.length > 0) {
+    teaser = `**${figures[0]}${figures.length > 1 ? ' 외 ' + (figures.length - 1) + '인' : ''}의 입장을 들어보겠습니다. 토론이 곧 시작됩니다.**`;
+  } else {
+    teaser = '**핵심 관계자들의 뜨거운 토론이 곧 시작됩니다.**';
+  }
+  
+  return {
+    summary: `• ${shortQuestion}에 대해 살펴보겠습니다.\n• 다양한 관점에서 분석이 진행됩니다.\n• 전문가들의 의견을 들어보겠습니다.`,
+    teaser,
+    detectedFigures: figures,
+    isKnownFigures: figures.length > 0
+  };
 }
 
 /**
