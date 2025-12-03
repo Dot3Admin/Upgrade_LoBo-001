@@ -87,6 +87,31 @@ const getColorWithOpacity = (color: string, opacity: number): string => {
   return `rgba(${rgb}, ${opacity})`;
 };
 
+// 🎨 Step 45: 캐릭터별 고유 색상 생성 (통일된 포맷 + 색상 차별화)
+const CHARACTER_COLORS = [
+  { primary: '#3B82F6', light: 'rgba(59, 130, 246, 0.08)', border: 'rgba(59, 130, 246, 0.3)' },  // Blue
+  { primary: '#10B981', light: 'rgba(16, 185, 129, 0.08)', border: 'rgba(16, 185, 129, 0.3)' },  // Emerald
+  { primary: '#F59E0B', light: 'rgba(245, 158, 11, 0.08)', border: 'rgba(245, 158, 11, 0.3)' },  // Amber
+  { primary: '#EF4444', light: 'rgba(239, 68, 68, 0.08)', border: 'rgba(239, 68, 68, 0.3)' },    // Red
+  { primary: '#8B5CF6', light: 'rgba(139, 92, 246, 0.08)', border: 'rgba(139, 92, 246, 0.3)' },  // Violet
+  { primary: '#EC4899', light: 'rgba(236, 72, 153, 0.08)', border: 'rgba(236, 72, 153, 0.3)' },  // Pink
+  { primary: '#06B6D4', light: 'rgba(6, 182, 212, 0.08)', border: 'rgba(6, 182, 212, 0.3)' },    // Cyan
+  { primary: '#84CC16', light: 'rgba(132, 204, 22, 0.08)', border: 'rgba(132, 204, 22, 0.3)' },  // Lime
+];
+
+const characterColorCache: Record<string, typeof CHARACTER_COLORS[0]> = {};
+let colorIndex = 0;
+
+const getCharacterColor = (characterName: string) => {
+  if (characterColorCache[characterName]) {
+    return characterColorCache[characterName];
+  }
+  const color = CHARACTER_COLORS[colorIndex % CHARACTER_COLORS.length];
+  characterColorCache[characterName] = color;
+  colorIndex++;
+  return color;
+};
+
 export default function CallNAskUnified({ embedCode, guestToken, agents, groupChatId, onAgentsUpdate }: CallNAskUnifiedProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -1124,48 +1149,62 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   data-testid={`message-${message.id}`}
                 >
                   <div className={`max-w-[80%] ${isUser ? 'order-2' : 'order-1'}`}>
-                    {/* VERDICT 캐릭터 메시지 - 메신저 스타일 */}
-                    {isVerdictMessage && verdictCharacterName && (
-                      <div className="flex items-start gap-4">
-                        {/* 아바타 영역 */}
-                        <div className="flex flex-col items-center flex-shrink-0">
-                          <EmotionAvatar
-                            groupChatId={groupChatId}
-                            characterName={verdictCharacterName}
-                            emotion={analyzeEmotionFromContent(message.content)}
-                            size="xl"
-                            className="flex-shrink-0 shadow-lg"
-                          />
-                          <span className="mt-2 text-sm font-semibold text-gray-800 dark:text-gray-200 text-center max-w-[128px]">
-                            {verdictCharacterName}
-                          </span>
-                          <span className="text-xs text-gray-500 dark:text-gray-400">
-                            {formatMessageTime(message.createdAt)}
-                          </span>
-                        </div>
-                        
-                        {/* 말풍선 영역 */}
-                        <div className="flex-1 relative">
-                          {/* 말풍선 꼬리 */}
-                          <div className="absolute left-0 top-8 w-0 h-0 border-t-[10px] border-t-transparent border-b-[10px] border-b-transparent border-r-[12px] border-r-gray-100 dark:border-r-gray-800 -translate-x-full"></div>
-                          <div
-                            className="bg-gray-100 dark:bg-gray-800 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm"
-                          >
-                            <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
-                              <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                {(() => {
-                                  // 말풍선 안의 화자 이름과 이모지 제거 (예: **🏛️ 윤석열**)
-                                  let cleanContent = message.content;
-                                  // 첫 줄의 **이모지 캐릭터이름** 패턴 제거
-                                  cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
-                                  return cleanContent.trim();
-                                })()}
-                              </ReactMarkdown>
+                    {/* VERDICT 캐릭터 메시지 - Step 45: 통일된 포맷 + 캐릭터별 색상 */}
+                    {isVerdictMessage && verdictCharacterName && (() => {
+                      const charColor = getCharacterColor(verdictCharacterName);
+                      return (
+                        <div className="flex items-start gap-3">
+                          {/* 아바타 영역 - 통일된 포맷 */}
+                          <div className="flex flex-col items-center flex-shrink-0 w-16">
+                            {/* 색상 테두리가 있는 아바타 */}
+                            <div 
+                              className="w-14 h-14 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
+                              style={{ 
+                                backgroundColor: charColor.primary,
+                                border: `3px solid ${charColor.primary}`
+                              }}
+                            >
+                              {verdictCharacterName.charAt(0)}
+                            </div>
+                            <span 
+                              className="mt-1.5 text-xs font-medium text-center leading-tight"
+                              style={{ color: charColor.primary }}
+                            >
+                              {verdictCharacterName}
+                            </span>
+                            <span className="text-[10px] text-gray-400 dark:text-gray-500">
+                              {formatMessageTime(message.createdAt)}
+                            </span>
+                          </div>
+                          
+                          {/* 말풍선 영역 - 캐릭터별 색상 */}
+                          <div className="flex-1 relative">
+                            {/* 말풍선 꼬리 */}
+                            <div 
+                              className="absolute left-0 top-5 w-0 h-0 border-t-[8px] border-t-transparent border-b-[8px] border-b-transparent border-r-[10px] -translate-x-full"
+                              style={{ borderRightColor: charColor.light }}
+                            />
+                            <div
+                              className="rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm border"
+                              style={{ 
+                                backgroundColor: charColor.light,
+                                borderColor: charColor.border
+                              }}
+                            >
+                              <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
+                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                  {(() => {
+                                    let cleanContent = message.content;
+                                    cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
+                                    return cleanContent.trim();
+                                  })()}
+                                </ReactMarkdown>
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                     
                     {/* 일반 에이전트 메시지 헤더 */}
                     {!isUser && !isVerdictMessage && agent && (
