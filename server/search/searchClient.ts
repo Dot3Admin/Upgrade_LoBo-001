@@ -2815,7 +2815,17 @@ Who is the Victim vs. Who is the Beneficiary?
 - If search does NOT explicitly mention "Resigned" or "Impeached" → Assume Incumbent!
 - ❌ BAD: "윤석열 (전 대통령)" → ✅ GOOD: "윤석열 (대통령)"
 
-🔴 **Rule 4: "Architect Search Mandatory"**
+🔴 **Rule 4: speaker_title 우선순위 (CRITICAL)**
+- **1순위**: 사용자 질문에서 언급된 역할 그대로 사용!
+  - 질문: "이재명 대통령의..." → speaker_title: "대통령" (❌ 더불어민주당 대표)
+  - 질문: "윤석열 전 대통령이..." → speaker_title: "전 대통령"
+- **2순위**: 가장 대중적으로 알려진 대표 호칭 (현재 직함과 무관)
+  - 오바마: "전 대통령" (❌ 재단 이사장, ❌ Obama Foundation Chair)
+  - 박근혜: "전 대통령" (❌ 무직)
+  - 빌 게이츠: "마이크로소프트 창업자" (❌ 재단 공동의장)
+- **금지**: 일반에게 생소한 현재 직함 사용 금지!
+
+🔴 **Rule 5: "Architect Search Mandatory"**
 - For any policy/regulation topic, you MUST search for who authored/designed it!
 - US Chip Export Ban → Search: "who designed chip export control"
 - Korea Short Selling Ban → Search: "공매도 금지 결정 누가"
@@ -2890,7 +2900,7 @@ Do NOT include citation tags ([1], [2]) in the final JSON output.
       "order": 1,
       "time_marker": "시점",
       "speaker": "발화자 이름",
-      "speaker_title": "직책/자격 (예: 중국 외교부 대변인, 더불어민주당 대표, IAEA 사무총장)",
+      "speaker_title": "질문에서 언급된 역할 또는 대표 호칭 (예: 대통령, 전 대통령, 장관, CEO, 창업자)",
       "speaker_icon": "🏛️",
       "role": "protagonist|antagonist|jester|authority",
       "personality": "Showman|Official|Observer|Strategist|Provocateur",
