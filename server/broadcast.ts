@@ -154,3 +154,120 @@ export function broadcastGroupChatMessage(groupChatId: number, messageData: any)
     message: messageData
   }, messageKey);
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// 🎬 Step 43: Streaming Chunk Broadcast (타이핑 효과)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/**
+ * 스트리밍 청크 브로드캐스트 - 타이핑 효과를 위해 텍스트를 청크 단위로 전송
+ * 프론트엔드의 agentStreaming 이벤트 핸들러와 연동
+ */
+export function broadcastStreamingChunk(
+  groupChatId: number,
+  data: {
+    agentId: number | null;
+    agentName: string;
+    agentIcon?: string;
+    agentColor?: string;
+    partialContent: string;
+    userTurnId: number;
+  }
+) {
+  // agentId가 null이면 가상 ID 부여 (앵커용)
+  const effectiveAgentId = data.agentId ?? -1; // -1 = 앵커/진행자
+  
+  return broadcastWithEventId('agent_streaming_chunk', {
+    groupChatId,
+    agentId: effectiveAgentId,
+    agentName: data.agentName,
+    agentIcon: data.agentIcon || '🎙️',
+    agentColor: data.agentColor || '#6B7280',
+    partialContent: data.partialContent,
+    userTurnId: data.userTurnId
+  });
+  // uniqueKey 생략 - 스트리밍은 중복 체크 불필요
+}
+
+/**
+ * 텍스트를 청크 단위로 스트리밍 전송 (누적 텍스트 방식)
+ * 
+ * 🎬 Step 43 Fix: 각 청크마다 **누적된 전체 텍스트**를 전송
+ * - 순서 보장: 프론트엔드는 단순히 partialContent를 교체하면 됨
+ * - 깜빡임 방지: 누락된 청크가 있어도 문제 없음
+ * 
+ * @param text 전송할 전체 텍스트
+ * @param chunkSize 청크 크기 (기본: 10자)
+ * @param delayMs 청크 간 딜레이 (기본: 30ms)
+ */
+export async function streamTextToClient(
+  groupChatId: number,
+  text: string,
+  agentInfo: {
+    agentId: number | null;
+    agentName: string;
+    agentIcon?: string;
+    agentColor?: string;
+    userTurnId: number;
+  },
+  options: { chunkSize?: number; delayMs?: number } = {}
+): Promise<void> {
+  const { chunkSize = 10, delayMs = 30 } = options;
+  
+  // 청크 개수 계산
+  const totalChunks = Math.ceil(text.length / chunkSize);
+  
+  console.log(`[🎬 STREAM] 시작: ${text.length}자 → ${totalChunks}개 청크 (${chunkSize}자씩, ${delayMs}ms 딜레이)`);
+  
+  // 🎬 누적 방식: 매번 전체 텍스트를 0부터 현재까지 전송
+  for (let i = 0; i < totalChunks; i++) {
+    const endIndex = Math.min((i + 1) * chunkSize, text.length);
+    const cumulativeText = text.slice(0, endIndex);
+    
+    broadcastStreamingChunk(groupChatId, {
+      ...agentInfo,
+      partialContent: cumulativeText  // 누적된 전체 텍스트
+    });
+    
+    // 마지막 청크가 아니면 딜레이
+    if (i < totalChunks - 1 && delayMs > 0) {
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    }
+  }
+  
+  console.log(`[🎬 STREAM] 완료: ${agentInfo.agentName}`);
+  
+  // 🎬 Step 43 Fix: 스트리밍 완료 신호 발송
+  broadcastStreamingComplete(groupChatId, {
+    agentId: agentInfo.agentId,
+    agentName: agentInfo.agentName,
+    userTurnId: agentInfo.userTurnId,
+    finalLength: text.length
+  });
+}
+
+/**
+ * 🎬 Step 43: 스트리밍 완료 신호
+ * 특정 에이전트의 스트리밍이 완료되었음을 알림 (프론트엔드에서 streamingByTurn 정리용)
+ */
+export function broadcastStreamingComplete(
+  groupChatId: number,
+  data: {
+    agentId: number | null;
+    agentName: string;
+    userTurnId: number;
+    finalLength: number;
+  }
+) {
+  const effectiveAgentId = data.agentId ?? -1;
+  
+  console.log(`[🎬 STREAM COMPLETE] ${data.agentName} (${data.finalLength}자)`);
+  
+  return broadcastWithEventId('agent_streaming_complete', {
+    groupChatId,
+    agentId: effectiveAgentId,
+    agentName: data.agentName,
+    userTurnId: data.userTurnId,
+    finalLength: data.finalLength
+  });
+}

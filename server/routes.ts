@@ -4990,13 +4990,16 @@ export async function setupDocumentFix(app: Express) {
       });
 
       // ═══════════════════════════════════════════════════════════════════════════════
-      // 🎙️ Step 35: Phase 1 - Anchor Teaser (빠른 응답, 3-5초)
+      // 🎙️ Step 35 + Step 43: Phase 1 - Anchor Teaser (빠른 응답 + 스트리밍)
       // ═══════════════════════════════════════════════════════════════════════════════
       console.log(`[🎙️ Step 35] Phase 1 시작: Anchor Teaser 생성...`);
       const phase1StartTime = Date.now();
       
       const { generateAnchorTeaser, generateDebateScenario } = await import('./search/searchClient');
-      const { broadcastGroupChatMessage } = await import('./broadcast');
+      const { broadcastGroupChatMessage, streamTextToClient, broadcastGroupChatStatus } = await import('./broadcast');
+      
+      // 🎬 Step 43: userTurnId 생성 (스트리밍 추적용)
+      const userTurnId = userMessage.id;
       
       let anchorTeaser;
       try {
@@ -5022,6 +5025,21 @@ export async function setupDocumentFix(app: Express) {
         ? `${anchorTeaser.summary}\n\n${anchorTeaser.teaser}`
         : anchorTeaser.summary;
       
+      // 🎬 Step 43: Phase 1 스트리밍 전송 (타이핑 효과)
+      console.log(`[🎬 Step 43] Phase 1 스트리밍 시작: ${anchorContent.length}자`);
+      await streamTextToClient(
+        groupChatId,
+        anchorContent,
+        {
+          agentId: null,
+          agentName: '🎙️ 진행자',
+          agentIcon: '🎙️',
+          agentColor: '#6B7280',
+          userTurnId
+        },
+        { chunkSize: 8, delayMs: 25 } // 빠른 타이핑 효과
+      );
+      
       const anchorMessage = await storage.createGroupChatMessage({
         groupChatId: groupChatId,
         content: anchorContent,
@@ -5036,7 +5054,7 @@ export async function setupDocumentFix(app: Express) {
         matrixSnapshot: null
       });
       
-      // 앵커 메시지 브로드캐스트
+      // 최종 메시지 브로드캐스트 (스트리밍 완료 후)
       broadcastGroupChatMessage(groupChatId, {
         id: anchorMessage.id,
         groupChatId: groupChatId,
@@ -5049,6 +5067,13 @@ export async function setupDocumentFix(app: Express) {
       });
       
       console.log(`[🎙️ Step 35] Phase 1 앵커 메시지 저장 및 브로드캐스트 완료 (ID: ${anchorMessage.id})`);
+      
+      // 🎬 Step 43: Phase 2 로딩 인디케이터 (Bridge)
+      broadcastGroupChatStatus(groupChatId, 'typing_start', {
+        name: '전문가 패널',
+        icon: '👥',
+        backgroundColor: '#4B5563'
+      });
 
       // ═══════════════════════════════════════════════════════════════════════════════
       // 🎬 Step 35: Phase 2 - 백그라운드에서 Multi-turn Debate 시나리오 생성
@@ -5162,6 +5187,24 @@ export async function setupDocumentFix(app: Express) {
                 : turn.name;
               const turnContent = `**${speakerIcon} ${speakerDisplay}**\n\n${sanitizedMessage}`;
               
+              // 🎬 Step 43 Fix: Phase 2 스트리밍 - 각 턴에 고유 ID 부여
+              // 앵커: -1, 턴1: -2, 턴2: -3, ... (음수 인덱스로 고유성 보장)
+              const turnAgentId = -(i + 2);  // -2, -3, -4, ...
+              
+              console.log(`[🎬 Step 43] 턴 ${i + 1} 스트리밍: ${turn.name} (${sanitizedMessage.length}자) agentId: ${turnAgentId}`);
+              await streamTextToClient(
+                groupChat.id,
+                turnContent,
+                {
+                  agentId: turnAgentId,  // 고유한 음수 ID
+                  agentName: turn.name,
+                  agentIcon: speakerIcon,
+                  agentColor: turn.role === 'oppose' ? '#EF4444' : turn.role === 'support' ? '#3B82F6' : '#6B7280',
+                  userTurnId
+                },
+                { chunkSize: 12, delayMs: 20 } // 자연스러운 타이핑 속도
+              );
+              
               const turnMessage = await storage.createGroupChatMessage({
                 groupChatId: groupChat.id,
                 content: turnContent,
@@ -5181,10 +5224,22 @@ export async function setupDocumentFix(app: Express) {
                 await broadcastGroupChatMessage(groupChat.id, turnMessage);
                 console.log(`[🎭 VERDICT v2] 턴 ${i + 1} 브로드캐스트: ${turn.name} (${turn.role})`);
               }
+              
+              // 턴 사이 약간의 간격 (자연스러운 대화 흐름)
+              if (i < debateScenario.turns.length - 1) {
+                await new Promise(resolve => setTimeout(resolve, 300));
+              }
             } catch (turnError) {
               console.error(`[❌ VERDICT v2] 턴 ${i + 1} 저장 실패:`, turnError);
             }
           }
+          
+          // 🎬 Step 43: Phase 2 완료 - 타이핑 인디케이터 종료
+          broadcastGroupChatStatus(groupChat.id, 'typing_end', {
+            name: '전문가 패널',
+            icon: '👥',
+            backgroundColor: '#4B5563'
+          });
           
           // lastMessageAt 다시 업데이트
           await storage.updateGroupChat(groupChat.id, {

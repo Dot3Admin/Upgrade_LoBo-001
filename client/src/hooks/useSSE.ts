@@ -120,6 +120,23 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
             }
           });
           window.dispatchEvent(streamingEvent);
+        } else if (data.type === 'agent_streaming_complete') {
+          // 🎬 Step 43: 스트리밍 완료 신호 - streamingByTurn 정리
+          const { groupChatId, agentId, agentName, userTurnId, finalLength } = data;
+          
+          console.log(`[🎬 SSE COMPLETE] ${agentName} 스트리밍 완료 (${finalLength}자)`);
+          
+          // 커스텀 이벤트로 컴포넌트에 전달 (스트리밍 정리)
+          const completeEvent = new CustomEvent('agentStreamingComplete', {
+            detail: {
+              groupChatId,
+              agentId,
+              agentName,
+              userTurnId,
+              finalLength
+            }
+          });
+          window.dispatchEvent(completeEvent);
         } else if (data.type === 'group_chat_message') {
           const { groupChatId, message } = data;
           

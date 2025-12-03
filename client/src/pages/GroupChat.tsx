@@ -885,23 +885,27 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   }, [rawMessages, groupChatId]);
   
   // ⚡ 스트리밍 메시지를 주입한 최종 렌더링용 메시지 목록
+  // 🎬 Step 43: 사용자 메시지(senderId 있음) 다음에 스트리밍 메시지 주입
   const renderedMessages = useMemo(() => {
     const result: (GroupChatMessage | any)[] = [];
     
     for (const msg of messages) {
       result.push(msg);
       
-      // user 메시지 다음에 해당하는 스트리밍 메시지 주입
-      if ((msg as any).role === 'user') {
+      // 🎬 Step 43: 사용자 메시지 판별 (senderId가 있고 agentId가 없는 메시지)
+      const isUserMessage = msg.senderId && !msg.agentId;
+      
+      if (isUserMessage) {
         const streamingEntries = Object.entries(streamingByTurn).filter(
           ([key, _]) => key.startsWith(`${groupChatId}:${msg.id}:`)
         );
         
         for (const [key, streamingState] of streamingEntries) {
+          // 🎬 Step 43: 스트리밍 중인 메시지 렌더링 (타이핑 효과)
           const streamingMsg: any = {
             id: `stream-${key}`,
             groupChatId: parseInt(groupChatId || '0'),
-            agentId: streamingState.agentId,
+            agentId: streamingState.agentId === -1 ? null : streamingState.agentId, // -1은 앵커용
             userId: null,
             content: streamingState.partialContent,
             role: 'assistant',
@@ -939,44 +943,9 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     }
   }, [messages]);
   
-  // ⚡ 스트리밍 state 정리: 완성된 메시지 도착 시 streamingByTurn에서 제거
-  useEffect(() => {
-    const keysToRemove: string[] = [];
-    
-    for (const [key, streamingState] of Object.entries(streamingByTurn)) {
-      const [streamGroupChatId, userTurnIdStr, agentIdStr] = key.split(':');
-      
-      if (streamGroupChatId !== groupChatId) continue;
-      
-      const userTurnId = parseInt(userTurnIdStr);
-      const agentId = parseInt(agentIdStr);
-      
-      const userMessageIndex = messages.findIndex(msg => msg.id === userTurnId && (msg as any).role === 'user');
-      
-      if (userMessageIndex === -1) continue;
-      
-      const nextMessages = messages.slice(userMessageIndex + 1);
-      const completedMessage = nextMessages.find(
-        msg => (msg as any).role === 'assistant' && 
-               msg.agentId === agentId && 
-               msg.content && 
-               msg.content.length >= streamingState.partialContent.length
-      );
-      
-      if (completedMessage) {
-        keysToRemove.push(key);
-      }
-    }
-    
-    if (keysToRemove.length > 0) {
-      setStreamingByTurn(prev => {
-        const updated = { ...prev };
-        keysToRemove.forEach(key => delete updated[key]);
-        console.log(`[🧹 스트리밍 정리] ${keysToRemove.length}개 완료된 메시지 제거`);
-        return updated;
-      });
-    }
-  }, [messages, streamingByTurn, groupChatId]);
+  // 🎬 Step 43 Fix: 스트리밍 정리는 `agentStreamingComplete` 이벤트에만 의존
+  // (length 비교 기반 정리 로직 제거 - 백엔드에서 명시적으로 완료 신호 발송)
+  // `handleStreamingComplete`가 streamingByTurn에서 항목을 제거함
   
   // 🎭 자동 perspectives 로드 (데모용 - 첫 번째 에이전트 답변에 대해)
   useEffect(() => {
@@ -1365,77 +1334,84 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     }
   }, [groupChatId]);
   
-  // 🎬 타이핑 큐 시스템 (ChatGPT 스타일) - Ref 사용으로 closure 문제 해결
-  interface TypingQueueItem {
-    char: string;
-    agentId: number;
-    agentName: string;
-    agentIcon: string;
-    agentColor: string;
-    userTurnId: number;
-  }
-  const typingQueueRef = useRef<Record<string, TypingQueueItem[]>>({});
+  // 🎬 Step 43: 누적 텍스트 스트리밍 (백엔드에서 딜레이 처리)
+  // 백엔드에서 청크마다 누적된 전체 텍스트를 보내므로, 프론트엔드는 단순히 교체만 함
+  // 타이핑 효과는 백엔드의 delayMs로 구현됨
   
-  // ⚡ agentStreaming 이벤트 리스너 (타이핑 큐에 추가)
+  // ⚡ agentStreaming 이벤트 리스너 (누적 방식 + 단조 증가 보장)
   useEffect(() => {
+    // 🎬 Step 43 Fix: agentId 정규화 - null을 -1로 변환 (백엔드와 일치)
+    const normalizeAgentId = (agentId: number | null | undefined): number => {
+      return agentId ?? -1;
+    };
+    
     const handleAgentStreaming = (event: Event) => {
       const customEvent = event as CustomEvent;
-      const { groupChatId: eventGroupChatId, userTurnId, agentId, partialContent, agentName, agentIcon, agentColor } = customEvent.detail;
+      const { groupChatId: eventGroupChatId, userTurnId, agentId: rawAgentId, partialContent, agentName, agentIcon, agentColor } = customEvent.detail;
       
       if (eventGroupChatId !== parseInt(groupChatId || '0')) return;
       
+      // 🎬 Step 43 Fix: agentId 정규화
+      const agentId = normalizeAgentId(rawAgentId);
       const key = `${eventGroupChatId}:${userTurnId}:${agentId}`;
       
-      // partialContent를 글자 단위로 쪼개서 큐에 추가
-      const chars = partialContent.split('');
-      const queueItems: TypingQueueItem[] = chars.map((char: string) => ({
-        char,
-        agentId,
-        agentName,
-        agentIcon,
-        agentColor,
-        userTurnId
-      }));
+      // 🎬 Step 43 Fix: 단조 증가 보장 - 더 짧은 청크는 무시 (같은 길이는 허용)
+      setStreamingByTurn(prev => {
+        const currentLength = prev[key]?.partialContent?.length || 0;
+        
+        // 새 청크가 기존보다 짧으면 무시 (순서 문제 방지)
+        // 같은 길이는 허용 (마지막 청크 중복 문제 방지)
+        if (partialContent.length < currentLength) {
+          return prev;  // 상태 변경 없음
+        }
+        
+        return {
+          ...prev,
+          [key]: {
+            partialContent,  // 누적된 전체 텍스트
+            agentId,
+            agentName,
+            agentIcon,
+            agentColor,
+            userTurnId
+          }
+        };
+      });
       
-      // Ref에 직접 추가 (closure 문제 해결)
-      if (!typingQueueRef.current[key]) {
-        typingQueueRef.current[key] = [];
+      // 디버그 로그 (매 청크마다 출력하면 스팸이 되므로 간략화)
+      if (partialContent.length <= 10 || partialContent.length % 50 === 0) {
+        console.log(`[🎬 STREAM] ${agentName}: ${partialContent.length}자`);
       }
-      typingQueueRef.current[key].push(...queueItems);
+    };
+    
+    // 🎬 Step 43 Fix: 스트리밍 완료 이벤트 처리 (streamingByTurn 정리)
+    const handleStreamingComplete = (event: Event) => {
+      const customEvent = event as CustomEvent;
+      const { groupChatId: eventGroupChatId, userTurnId, agentId: rawAgentId, agentName, finalLength } = customEvent.detail;
       
-      console.log(`[🎬 타이핑 큐] ${chars.length}자 추가 - ${agentName} (키: ${key})`);
+      if (eventGroupChatId !== parseInt(groupChatId || '0')) return;
+      
+      // 🎬 Step 43 Fix: agentId 정규화 (스트리밍과 동일하게)
+      const agentId = normalizeAgentId(rawAgentId);
+      const key = `${eventGroupChatId}:${userTurnId}:${agentId}`;
+      
+      console.log(`[🎬 STREAM COMPLETE] ${agentName} 정리 (${finalLength}자) - key: ${key}`);
+      
+      // 해당 스트리밍 상태 제거 (메시지가 브로드캐스트되면 대체됨)
+      setStreamingByTurn(prev => {
+        const { [key]: removed, ...rest } = prev;
+        return rest;
+      });
     };
     
     window.addEventListener('agentStreaming', handleAgentStreaming);
-    return () => window.removeEventListener('agentStreaming', handleAgentStreaming);
-  }, [groupChatId]);
-  
-  // 🎬 타이핑 큐 처리 (15ms마다 한 글자씩)
-  useEffect(() => {
-    const interval = setInterval(() => {
-      // Ref에서 직접 읽기 (최신 상태 보장)
-      for (const key in typingQueueRef.current) {
-        if (typingQueueRef.current[key].length > 0) {
-          const item = typingQueueRef.current[key].shift()!;
-          
-          // streamingByTurn에 글자 추가
-          setStreamingByTurn(prev => ({
-            ...prev,
-            [key]: {
-              partialContent: (prev[key]?.partialContent || '') + item.char,
-              agentId: item.agentId,
-              agentName: item.agentName,
-              agentIcon: item.agentIcon,
-              agentColor: item.agentColor,
-              userTurnId: item.userTurnId
-            }
-          }));
-        }
-      }
-    }, 15); // 15ms마다 한 글자
+    window.addEventListener('agentStreamingComplete', handleStreamingComplete);
     
-    return () => clearInterval(interval);
-  }, []);
+    return () => {
+      window.removeEventListener('agentStreaming', handleAgentStreaming);
+      window.removeEventListener('agentStreamingComplete', handleStreamingComplete);
+    };
+  }, [groupChatId]);
   
   // 🚀 "생각 중" 인디케이터 상태 (사용자 요청 기능)
   const [thinkingIndicators, setThinkingIndicators] = useState<Array<{
@@ -1558,33 +1534,9 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       }
     }
     
-    // ⏱️ typing_end 처리를 200ms 지연시켜 interval이 일부 글자를 먼저 처리하도록 함
+    // 🎬 Step 43: typing_end 처리 (누적 방식에서는 큐 플러시 불필요)
     const typingEndTimer = setTimeout(() => {
-      // typing_end 이벤트를 받으면 조건 없이 typing indicator 제거
-      // (점진적 파싱으로 메시지가 이미 도착한 상태이므로 대기 불필요)
       requestAnimationFrame(() => {
-        // 🚀 남은 타이핑 큐 flush (즉시 표시)
-        for (const key in typingQueueRef.current) {
-          if (typingQueueRef.current[key].length > 0) {
-            const remainingChars = typingQueueRef.current[key].map(item => item.char).join('');
-            const firstItem = typingQueueRef.current[key][0];
-            
-            setStreamingByTurn(prev => ({
-              ...prev,
-              [key]: {
-                partialContent: (prev[key]?.partialContent || '') + remainingChars,
-                agentId: firstItem.agentId,
-                agentName: firstItem.agentName,
-                agentIcon: firstItem.agentIcon,
-                agentColor: firstItem.agentColor,
-                userTurnId: firstItem.userTurnId
-              }
-            }));
-            
-            console.log(`[⚡ 큐 플러시] ${remainingChars.length}자 즉시 표시 - ${firstItem.agentName}`);
-          }
-        }
-        
         // 타이머 클리어
         if (sendTimeoutRef.current) {
           clearTimeout(sendTimeoutRef.current);
@@ -1596,8 +1548,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         
         // ✅ 스트리밍 상태 초기화 (중복 방지)
         setStreamingByTurn({});
-        typingQueueRef.current = {}; // 타이핑 큐도 초기화
-        console.log(`[🧹 스트리밍 정리] typing_end 수신 - streamingByTurn 및 typingQueue 초기화`);
+        console.log(`[🧹 스트리밍 정리] typing_end 수신 - streamingByTurn 초기화`);
         setIsSendingDisabled(false);
         setShouldEndTyping(false);
         setWaitingForBotMessageId(null);
