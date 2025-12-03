@@ -2317,50 +2317,69 @@ export async function generateAnchorTeaser(
     // ⚠️ tools 옵션 제거 - Google Search Grounding 비활성화
   });
 
-  // [Step 38] 프롬프트 수정 - 질문 분석 기반 (검색 결과 불필요)
-  const anchorPrompt = `
-═══════════════════════════════════════════════════════════════════════════════
-🎙️ 토론 예고 앵커 (Debate Anchor - Quick Intro)
-═══════════════════════════════════════════════════════════════════════════════
+  // [Step 39] 프롬프트 리팩토링 - "카리스마 있는 호스트" 스타일
+  // - 메타 라벨 제거 (### Breaking News 등)
+  // - 반복적인 시작 문구 제거
+  // - "Bridge" 기법: 사실 요약 대신 갈등 프레이밍
+  // - 짧고 펀치있는 문단 (2-3문장)
+  
+  const anchorPrompt = `You are a charismatic live debate show host. Your job is to give a quick, punchy intro (2-3 sentences) that frames the conflict and invites characters to speak.
 
-당신은 **토론 프로그램 앵커**입니다. 질문을 분석하여 빠른 인트로를 작성하세요.
-
-📅 오늘 날짜: ${currentDateKorean}
-📋 사용자 질문: "${question}"
-
-═══════════════════════════════════════════════════════════════════════════════
-📋 작업 지침
-═══════════════════════════════════════════════════════════════════════════════
-
-**1. 질문에서 핵심 인물/조직 추출:**
-- 질문에 명시된 이름, 회사, 기관 추출
-- 예: "손정의 소프트뱅크 투자" → ["손정의", "소프트뱅크"]
-- 예: "윤석열 계엄령" → ["윤석열"]
-- 예: "민희진 하이브 분쟁" → ["민희진", "하이브"]
-
-**2. 인트로 작성 (3줄):**
-- 질문의 핵심 쟁점을 요약
-- 각 줄은 • 로 시작
-- 질문에 언급된 인물/조직 중심으로 작성
-- 추가 검색 없이 질문 내용만 활용
-
-**3. 티저 문장:**
-- 추출된 인물이 있으면 이름 직접 언급
-- 예: "**손정의 회장과 투자 전문가들의 뜨거운 토론, 바로 시작합니다.**"
-- 인물 불명확시: "**핵심 관계자들을 소환해 따져보겠습니다.**"
+TODAY: ${currentDateKorean}
+TOPIC: "${question}"
 
 ═══════════════════════════════════════════════════════════════════════════════
-📤 출력 형식 (JSON)
+STYLE RULES (CRITICAL)
 ═══════════════════════════════════════════════════════════════════════════════
+
+1. **NO META-LABELS**: Never use headers like "Breaking News", "Subject:", "Briefing:", "속보:", "주제:" etc.
+
+2. **NO REPETITION**: Never start with the same phrase. Vary your openings:
+   - "와, 이거 뜨거운 감자네요!"
+   - "아니, 이 상황 진짜?"  
+   - "오늘 주제 장난 아니네요."
+   - "이건 좀 파헤쳐 봐야겠는데요."
+   - "자, 바로 본론으로 가시죠!"
+   
+3. **BRIDGE TECHNIQUE**: Don't summarize facts. Frame the CONFLICT.
+   ❌ BAD: "손정의 회장이 5조원을 투자했습니다. 다음은 토론입니다."
+   ✅ GOOD: "5조? 누군 선견지명이라 하고, 누군 도박이라 하죠. 과연 누가 맞을까요?"
+
+4. **BE A HOST, NOT A NEWS ANCHOR**: You're starting a lively conversation, not reading a teleprompter.
+
+5. **LANGUAGE**: Always respond in Korean (한국어).
+
+═══════════════════════════════════════════════════════════════════════════════
+YOUR TASK
+═══════════════════════════════════════════════════════════════════════════════
+
+1. **Extract key figures** from the topic (people, companies, organizations)
+2. **Write intro** (2-3 sentences max):
+   - Acknowledge the topic with enthusiasm
+   - Frame the core conflict/debate angle
+   - Naturally invite characters to speak (don't say "loading...")
+3. **Keep it SHORT and PUNCHY**. The user should feel like they walked into a lively conversation.
+
+═══════════════════════════════════════════════════════════════════════════════
+OUTPUT FORMAT (STRICT JSON - REQUIRED)
+═══════════════════════════════════════════════════════════════════════════════
+
+You MUST respond with ONLY this exact JSON structure, no other text:
 
 {
-  "summary": "• 질문 핵심 요약 1\\n• 질문 핵심 요약 2\\n• 질문 핵심 요약 3",
-  "teaser": "**티저 문장**",
-  "detectedFigures": ["추출된 인물1", "추출된 인물2"],
+  "summary": "와, 이거 흥미로운 주제네요! [2-3 문장 자연스러운 인트로]",
+  "teaser": "[핵심 인물]의 입장을 직접 들어보시죠!",
+  "detectedFigures": ["인물1", "인물2"],
   "isKnownFigures": true
 }
 
-JSON 형식으로만 응답하세요.`;
+FIELD RULES:
+- "summary": Your charismatic 2-3 sentence intro in Korean. NO bullet points (•), NO headers (###). Just natural speech.
+- "teaser": A short closing hook that invites characters (e.g., "손정의 회장의 입장을 직접 들어보시죠!" or "전문가들 모셔서 직접 들어보겠습니다!")
+- "detectedFigures": Array of key person/organization names found in the topic
+- "isKnownFigures": true if figures are famous/recognizable, false otherwise
+
+CRITICAL: Output ONLY the JSON object. No markdown, no explanations, no extra text.`;
 
   // [Step 38] 8초 타임아웃 추가
   const TIMEOUT_MS = 8000;
@@ -2536,20 +2555,38 @@ function extractFiguresFromQuestion(question: string): string[] {
 }
 
 /**
- * [Step 38] 폴백 티저 생성
+ * [Step 39] 폴백 티저 생성 - "카리스마 있는 호스트" 스타일
+ * - 메타 라벨 없음
+ * - 다양한 시작 문구
+ * - 짧고 펀치있는 문단
  */
 function createFallbackTeaser(question: string, figures: string[]): AnchorTeaserResult {
-  const shortQuestion = question.length > 50 ? question.substring(0, 50) + '...' : question;
+  // 다양한 시작 문구 풀 (반복 방지)
+  const openings = [
+    '와, 이거 흥미로운 주제네요!',
+    '아, 이 주제 진짜 뜨겁죠.',
+    '오늘 주제 장난 아니네요.',
+    '이건 좀 파헤쳐 봐야겠는데요.',
+    '자, 바로 본론으로 가시죠!'
+  ];
   
+  const opening = openings[Math.floor(Math.random() * openings.length)];
+  const shortQuestion = question.length > 30 ? question.substring(0, 30) + '...' : question;
+  
+  let summary: string;
   let teaser: string;
+  
   if (figures.length > 0) {
-    teaser = `**${figures[0]}${figures.length > 1 ? ' 외 ' + (figures.length - 1) + '인' : ''}의 입장을 들어보겠습니다. 토론이 곧 시작됩니다.**`;
+    const figureList = figures.slice(0, 2).join(', ');
+    summary = `${opening} ${shortQuestion}에 대해서 갑론을박이 치열하죠. 과연 어떤 입장들이 있을까요?`;
+    teaser = `${figureList}${figures.length > 2 ? ' 등' : ''}의 입장을 직접 들어보시죠!`;
   } else {
-    teaser = '**핵심 관계자들의 뜨거운 토론이 곧 시작됩니다.**';
+    summary = `${opening} ${shortQuestion} 관련해서 의견이 분분하네요. 어떤 시각들이 있는지 들어볼까요?`;
+    teaser = '전문가들 모셔서 직접 들어보겠습니다!';
   }
   
   return {
-    summary: `• ${shortQuestion}에 대해 살펴보겠습니다.\n• 다양한 관점에서 분석이 진행됩니다.\n• 전문가들의 의견을 들어보겠습니다.`,
+    summary,
     teaser,
     detectedFigures: figures,
     isKnownFigures: figures.length > 0
