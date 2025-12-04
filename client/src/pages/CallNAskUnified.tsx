@@ -1809,16 +1809,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 다른 관점을 듣고 싶으신가요? 아래 인물을 클릭하세요
               </p>
               {/* 가로 스크롤 가능한 한 행 - 좌우 드래그 */}
-              <div className="relative -mx-4">
+              <div className="relative -mx-4 overflow-hidden">
                 <div 
-                  className="overflow-x-auto scrollbar-hide px-4 pb-2"
+                  className="overflow-x-auto scrollbar-hide px-4 pt-2 pb-2"
                   style={{ 
                     WebkitOverflowScrolling: 'touch',
                     scrollbarWidth: 'none',
-                    msOverflowStyle: 'none'
+                    msOverflowStyle: 'none',
+                    cursor: 'grab'
                   }}
                 >
-                  <div className="flex gap-3 min-w-max">
+                  <div className="flex gap-3 min-w-max pr-4">
                     {speakerChips.map((speaker, idx) => {
                       const isExpanding = expandingSpeaker === speaker.name;
                       const stanceColors: Record<string, { bg: string; border: string; text: string }> = {
