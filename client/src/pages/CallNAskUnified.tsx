@@ -262,36 +262,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [expandingSpeaker, setExpandingSpeaker] = useState<string | null>(null);
   const speakersLoadedRef = useRef(false);
   
-  // 🖱️ 드래그 스크롤을 위한 ref와 상태
+  // 🖱️ 스피커 칩 드래그 스크롤 (마우스 전용, 터치는 네이티브 스크롤 사용)
   const speakerChipsRef = useRef<HTMLDivElement>(null);
   const dragStateRef = useRef({
-    isDragging: false,
+    isMouseDown: false,
     hasDragged: false,
     startX: 0,
     scrollStartX: 0
   });
-  const [, forceUpdate] = useState(0); // 커서 업데이트용
   
-  // 드래그 스크롤 핸들러 - Pointer Events 사용
-  const handlePointerDown = (e: React.PointerEvent) => {
+  const handleSpeakerChipsMouseDown = (e: React.MouseEvent) => {
     const container = speakerChipsRef.current;
     if (!container) return;
     
     dragStateRef.current = {
-      isDragging: true,
+      isMouseDown: true,
       hasDragged: false,
       startX: e.clientX,
       scrollStartX: container.scrollLeft
     };
-    
-    container.setPointerCapture(e.pointerId);
-    container.style.cursor = 'grabbing';
-    forceUpdate(n => n + 1);
   };
   
-  const handlePointerMove = (e: React.PointerEvent) => {
+  const handleSpeakerChipsMouseMove = (e: React.MouseEvent) => {
     const state = dragStateRef.current;
-    if (!state.isDragging) return;
+    if (!state.isMouseDown) return;
     
     const container = speakerChipsRef.current;
     if (!container) return;
@@ -301,25 +295,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 5px 이상 이동하면 드래그로 판단
     if (Math.abs(deltaX) > 5) {
       state.hasDragged = true;
+      container.scrollLeft = state.scrollStartX + deltaX;
     }
-    
-    container.scrollLeft = state.scrollStartX + deltaX;
   };
   
-  const handlePointerUp = (e: React.PointerEvent) => {
-    const container = speakerChipsRef.current;
-    if (container) {
-      container.releasePointerCapture(e.pointerId);
-      container.style.cursor = 'grab';
-    }
-    
-    // hasDragged 상태를 잠시 유지하여 클릭 방지
+  const handleSpeakerChipsMouseUp = () => {
     setTimeout(() => {
-      dragStateRef.current.isDragging = false;
+      dragStateRef.current.isMouseDown = false;
       dragStateRef.current.hasDragged = false;
-    }, 100);
-    
-    forceUpdate(n => n + 1);
+    }, 50);
+  };
+  
+  const handleSpeakerChipsMouseLeave = () => {
+    dragStateRef.current.isMouseDown = false;
+    dragStateRef.current.hasDragged = false;
   };
 
   // 📰 Google News 상태
@@ -1953,13 +1942,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   style={{ 
                     WebkitOverflowScrolling: 'touch',
                     scrollbarWidth: 'none',
-                    msOverflowStyle: 'none',
-                    cursor: dragStateRef.current.isDragging ? 'grabbing' : 'grab'
+                    msOverflowStyle: 'none'
                   }}
-                  onPointerDown={handlePointerDown}
-                  onPointerMove={handlePointerMove}
-                  onPointerUp={handlePointerUp}
-                  onPointerCancel={handlePointerUp}
+                  onMouseDown={handleSpeakerChipsMouseDown}
+                  onMouseMove={handleSpeakerChipsMouseMove}
+                  onMouseUp={handleSpeakerChipsMouseUp}
+                  onMouseLeave={handleSpeakerChipsMouseLeave}
                 >
                   <div className="flex gap-3 min-w-max pr-4">
                     {speakerChips.map((speaker, idx) => {
