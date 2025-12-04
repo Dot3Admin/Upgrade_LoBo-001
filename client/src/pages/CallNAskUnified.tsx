@@ -340,195 +340,36 @@ interface CitationContentProps {
 }
 
 const CitationContent = ({ content, sources }: CitationContentProps) => {
-  // sources를 정규화: 배열 형식이면 {chunks: [...]} 형식으로 변환
-  const normalizedSources = (() => {
-    if (!sources) return null;
-    if (Array.isArray(sources)) {
-      // 레거시 형식: [{url, title, snippet}] -> {chunks: [...]}
-      return { chunks: sources, supports: undefined };
-    }
-    // 새 형식: {chunks: [...], supports: [...]}
-    return sources;
+  // 단순화: sources 배열 정규화
+  const sourcesList: SourceChunk[] = (() => {
+    if (!sources) return [];
+    if (Array.isArray(sources)) return sources;
+    if (sources.chunks && Array.isArray(sources.chunks)) return sources.chunks;
+    return [];
   })();
 
-  // sources가 없거나 chunks가 없으면 일반 마크다운으로 렌더링
-  if (!normalizedSources?.chunks?.length) {
-    return (
-      <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
-        <ReactMarkdown remarkPlugins={[remarkGfm]}>
-          {content}
-        </ReactMarkdown>
-      </div>
-    );
-  }
-
-  const chunks = normalizedSources.chunks;
-  const supports = normalizedSources.supports;
-
-  // 사용된 chunk indices 수집 (중복 제거, 순서 유지)
-  const usedChunkIndices = new Set<number>();
-  if (supports?.length) {
-    supports.forEach((support: SourceSupport) => {
-      support.chunkIndices.forEach((idx: number) => {
-        if (chunks[idx]) {
-          usedChunkIndices.add(idx);
-        }
-      });
-    });
-  } else {
-    // supports가 없으면 모든 chunks 사용
-    chunks.forEach((_: SourceChunk, idx: number) => usedChunkIndices.add(idx));
-  }
-
-  // chunk index -> 표시 번호 매핑 (1부터 시작)
-  const chunkNumberMap = new Map<number, number>();
-  let num = 1;
-  usedChunkIndices.forEach(idx => {
-    chunkNumberMap.set(idx, num++);
-  });
-
-  // 사용된 chunks 배열 (표시 순서대로)
-  const usedChunks = Array.from(usedChunkIndices).map(idx => ({
-    index: idx,
-    number: chunkNumberMap.get(idx)!,
-    chunk: chunks[idx]
-  }));
-
-  // remark 플러그인: AST의 마지막 인라인 노드에 인용 배지 마커 텍스트 추가
-  // ReactMarkdown이 커스텀 노드 타입을 인식하지 못하므로, 특수 마커 텍스트를 삽입하고
-  // 렌더링 시 text 컴포넌트에서 이를 배지로 교체
-  const CITATION_MARKER = '\u200B{{CITE_BADGES}}\u200B'; // Zero-width space로 감싸서 고유성 보장
-  
-  const remarkCitationPlugin = () => {
-    return (tree: any) => {
-      // 인라인 컨텐츠를 포함할 수 있는 모든 블록 타입
-      const inlineContainerTypes = ['paragraph', 'heading', 'tableCell'];
-      
-      // AST의 마지막 인라인 컨테이너 찾기
-      const findLastInlineContainer = (node: any): any => {
-        if (!node.children || node.children.length === 0) return null;
-        
-        // 마지막 자식부터 역순으로 검색
-        for (let i = node.children.length - 1; i >= 0; i--) {
-          const child = node.children[i];
-          
-          // 인라인 컨텐츠를 포함하는 노드
-          if (inlineContainerTypes.includes(child.type)) {
-            return child;
-          }
-          
-          // list, blockquote 등 중첩 구조 재귀 검색
-          if (child.children) {
-            const found = findLastInlineContainer(child);
-            if (found) return found;
-          }
-        }
-        return null;
-      };
-      
-      const lastContainer = findLastInlineContainer(tree);
-      if (lastContainer && lastContainer.children) {
-        // 마커 텍스트 노드 추가
-        lastContainer.children.push({
-          type: 'text',
-          value: CITATION_MARKER
-        });
-      }
-    };
-  };
-
-  // 텍스트 노드에서 마커를 인용 배지로 교체하는 헬퍼 함수
-  // Fragment를 사용하여 불필요한 span 래퍼 제거
-  const processNode = (node: any, key?: number): any => {
-    if (node === null || node === undefined) return node;
-    
-    // 문자열 노드: 마커 포함 시 배지로 교체
-    if (typeof node === 'string') {
-      if (node.includes(CITATION_MARKER)) {
-        const parts = node.split(CITATION_MARKER);
-        return (
-          <>
-            {parts[0]}
-            <span className="inline-flex flex-wrap gap-0.5 ml-0.5 align-super" key="cite-badges">
-              {usedChunks.map(({ number, chunk }) => (
+  return (
+    <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
+      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+        {content}
+      </ReactMarkdown>
+      {/* 📚 Sources 표시 - 말풍선 하단에 간단하게 */}
+      {sourcesList.length > 0 && (
+        <div className="mt-3 pt-2 border-t-2 border-blue-300 dark:border-blue-600 bg-blue-50 dark:bg-blue-900/30 rounded-b p-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">📚 Sources ({sourcesList.length}):</span>
+            <span className="inline-flex flex-wrap gap-1">
+              {sourcesList.map((chunk, idx) => (
                 <CitationBadge 
-                  key={`cite-${number}`} 
-                  number={number} 
+                  key={`cite-${idx}`} 
+                  number={idx + 1} 
                   chunk={chunk} 
                 />
               ))}
             </span>
-            {parts.slice(1).join('')}
-          </>
-        );
-      }
-      return node;
-    }
-    
-    // 배열: Fragment로 감싸서 반환 (span 래퍼 제거)
-    if (Array.isArray(node)) {
-      let hasChanges = false;
-      const processed = node.map((n, i) => {
-        const result = processNode(n, i);
-        if (result !== n) hasChanges = true;
-        return result;
-      });
-      return hasChanges ? processed : node;
-    }
-    
-    // React element: cloneElement 사용하여 children만 교체
-    if (node?.props?.children !== undefined && node?.type) {
-      const processed = processNode(node.props.children);
-      if (processed !== node.props.children) {
-        // React.cloneElement 대신 직접 복사 (타입 안전성)
-        return { ...node, props: { ...node.props, children: processed } };
-      }
-    }
-    
-    return node;
-  };
-
-  // HOC: 모든 인라인 컨테이너에 마커 처리 적용
-  const withCitationProcessing = (Tag: string) => ({ children, ...props }: any) => {
-    const processedChildren = processNode(children);
-    const Component = Tag as any;
-    return <Component {...props}>{processedChildren}</Component>;
-  };
-
-  // ReactMarkdown 커스텀 컴포넌트 - 모든 인라인 컨테이너에 마커 처리 적용
-  const components = {
-    p: withCitationProcessing('p'),
-    h1: withCitationProcessing('h1'),
-    h2: withCitationProcessing('h2'),
-    h3: withCitationProcessing('h3'),
-    h4: withCitationProcessing('h4'),
-    h5: withCitationProcessing('h5'),
-    h6: withCitationProcessing('h6'),
-    li: withCitationProcessing('li'),
-    td: withCitationProcessing('td'),
-    th: withCitationProcessing('th'),
-    blockquote: withCitationProcessing('blockquote'),
-  };
-
-  return (
-    <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed border-2 border-red-500">
-      <ReactMarkdown 
-        remarkPlugins={[remarkGfm, remarkCitationPlugin]}
-        components={components}
-      >
-        {content}
-      </ReactMarkdown>
-      {/* 📚 인용 출처 - 마크다운 아래 별도 영역에 표시 (remark 플러그인 대체) */}
-      <div className="mt-2 inline-flex flex-wrap gap-1 bg-yellow-200">
-        <span className="text-red-600 text-xs">SOURCES: {usedChunks.length}</span>
-        {usedChunks.map(({ number, chunk }) => (
-          <CitationBadge 
-            key={`cite-fallback-${number}`} 
-            number={number} 
-            chunk={chunk} 
-          />
-        ))}
-      </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -909,13 +750,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     });
     messageQueueRef.current = sortedQueue;
     
-    // 큐 처리 시작
-    const processQueue = () => {
-      if (isProcessingQueueRef.current) return;
-      if (messageQueueRef.current.length === 0) return;
-      
-      isProcessingQueueRef.current = true;
-      
+    // 🔧 Step 44 Fix: 초기 로드시 모든 메시지 즉시 표시, 새 메시지만 순차 표시
+    // 페이지 로드 시 이미 DB에 있던 메시지는 바로 표시하고
+    // 이후 새로 추가되는 메시지만 순차적으로 표시
+    const isInitialLoad = displayedMessages.length === 0 && newMessages.length > 1;
+    
+    if (isInitialLoad) {
+      // 초기 로드: 모든 메시지 즉시 표시 (sources 포함)
+      console.log(`[🎬 Step 44] 초기 로드: ${newMessages.length}개 메시지 즉시 표시`);
+      setDisplayedMessages(messages);
+      messageQueueRef.current = [];
+      newMessages.forEach(m => queuedIdsRef.current.delete(m.id));
+      isProcessingQueueRef.current = false;
+    } else {
+      // 새 메시지 도착: 순차 표시
       const processNext = () => {
         if (messageQueueRef.current.length === 0) {
           isProcessingQueueRef.current = false;
@@ -925,37 +773,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         const nextMessage = messageQueueRef.current.shift()!;
         const isUserMessage = !nextMessage.agentId && (nextMessage.senderId || nextMessage.sender);
         
-        // 메시지 추가
+        // 메시지 추가 (sources 보존)
         setDisplayedMessages(prev => {
-          // 중복 체크
           if (prev.some(m => m.id === nextMessage.id)) return prev;
           lastDisplayedIdRef.current = nextMessage.id;
           return [...prev, nextMessage];
         });
         
-        // 🔧 Fix: 처리 완료된 ID를 queuedIdsRef에서 제거
         queuedIdsRef.current.delete(nextMessage.id);
+        console.log(`[🎬 Step 44] 메시지 표시: ID=${nextMessage.id}, sources=${!!nextMessage.sources}`);
         
-        console.log(`[🎬 Step 44] 메시지 표시: ID=${nextMessage.id}, isUser=${isUserMessage}`);
-        
-        // 다음 메시지 처리 (사용자 메시지는 즉시, AI 답변은 간격 두기)
         if (messageQueueRef.current.length > 0) {
-          if (isUserMessage) {
-            // 사용자 메시지 다음의 첫 답변: 1.5초 대기
-            setTimeout(processNext, 1500);
-          } else {
-            // AI 답변 사이: 2초 대기
-            setTimeout(processNext, 2000);
-          }
+          const delay = isUserMessage ? 500 : 1500; // 새 메시지는 빠르게
+          setTimeout(processNext, delay);
         } else {
           isProcessingQueueRef.current = false;
         }
       };
       
-      processNext();
-    };
-    
-    processQueue();
+      if (!isProcessingQueueRef.current && messageQueueRef.current.length > 0) {
+        isProcessingQueueRef.current = true;
+        processNext();
+      }
+    }
   }, [messages]);
 
   // 🎭 Perspectives fetch 함수
@@ -1972,6 +1812,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
           <div className="flex-1 overflow-y-auto px-4 py-4">
           <div className="space-y-4 max-w-3xl mx-auto">
+            {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
             {displayedMessages.map((message) => {
               const verdictCharacterName = !message.senderName ? extractCharacterNameFromMessage(message.content) : null;
               const isVerdictMessage = !!verdictCharacterName;
@@ -2046,12 +1887,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 borderColor: charColor.border
                               }}
                             >
-                              {/* 📚 Debug: Show if sources exist */}
-                              {message.sources && (
-                                <div className="bg-red-500 text-white text-xs p-1 mb-2">
-                                  SOURCES EXIST: {Array.isArray(message.sources) ? message.sources.length : 'object'}
-                                </div>
-                              )}
                               {/* 📚 Perplexity 스타일 인용 지원 */}
                               <CitationContent
                                 content={(() => {
