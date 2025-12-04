@@ -1522,7 +1522,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             {displayedMessages.map((message) => {
               const verdictCharacterName = !message.senderName ? extractCharacterNameFromMessage(message.content) : null;
               const isVerdictMessage = !!verdictCharacterName;
-              const isUser = !message.agentId && !isVerdictMessage;
+              
+              // 앵커 티저 패턴 감지 (첫 번째 AI 답변)
+              const isAnchorTeaser = !message.agentId && !isVerdictMessage && (
+                message.content.includes('답변을') ||
+                message.content.includes('기다리는 동안') ||
+                message.content.includes('따져보겠습니다') ||
+                message.content.includes('격렬한 상황입니다') ||
+                message.content.includes('입장을 들어보겠습니다') ||
+                message.content.includes('시작합니다') ||
+                message.content.includes('알아보겠습니다') ||
+                message.content.includes('검증하겠습니다') ||
+                message.content.includes('흥미로운 상황입니다') ||
+                message.content.includes('잠시만요') ||
+                message.content.includes('관계자들 입장')
+              );
+              
+              const isUser = !message.agentId && !isVerdictMessage && !isAnchorTeaser;
               const agent = message.agent;
               const hasPerspectives = message.id && perspectivesByMessage[message.id]?.length > 0;
               
