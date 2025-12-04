@@ -324,6 +324,59 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   // 📰 Google News 상태
   const [selectedNewsSection, setSelectedNewsSection] = useState<string>('home');
+  
+  // 🖱️ 뉴스 섹션 탭 드래그 스크롤
+  const newsSectionRef = useRef<HTMLDivElement>(null);
+  const newsSectionDragRef = useRef({
+    isDragging: false,
+    hasDragged: false,
+    startX: 0,
+    scrollStartX: 0
+  });
+  
+  const handleNewsSectionPointerDown = (e: React.PointerEvent) => {
+    const container = newsSectionRef.current;
+    if (!container) return;
+    
+    newsSectionDragRef.current = {
+      isDragging: true,
+      hasDragged: false,
+      startX: e.clientX,
+      scrollStartX: container.scrollLeft
+    };
+    
+    container.setPointerCapture(e.pointerId);
+    container.style.cursor = 'grabbing';
+  };
+  
+  const handleNewsSectionPointerMove = (e: React.PointerEvent) => {
+    const state = newsSectionDragRef.current;
+    if (!state.isDragging) return;
+    
+    const container = newsSectionRef.current;
+    if (!container) return;
+    
+    const deltaX = state.startX - e.clientX;
+    
+    if (Math.abs(deltaX) > 5) {
+      state.hasDragged = true;
+    }
+    
+    container.scrollLeft = state.scrollStartX + deltaX;
+  };
+  
+  const handleNewsSectionPointerUp = (e: React.PointerEvent) => {
+    const container = newsSectionRef.current;
+    if (container) {
+      container.releasePointerCapture(e.pointerId);
+      container.style.cursor = 'grab';
+    }
+    
+    setTimeout(() => {
+      newsSectionDragRef.current.isDragging = false;
+      newsSectionDragRef.current.hasDragged = false;
+    }, 100);
+  };
 
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
   
@@ -1502,13 +1555,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 )}
               </div>
 
-              {/* 섹션 탭 (스크롤 가능) */}
-              <div className="overflow-x-auto scrollbar-hide -mx-4 px-4">
+              {/* 섹션 탭 (드래그 스크롤 가능) */}
+              <div 
+                ref={newsSectionRef}
+                className="overflow-x-auto scrollbar-hide -mx-4 px-4 select-none"
+                style={{ cursor: 'grab' }}
+                onPointerDown={handleNewsSectionPointerDown}
+                onPointerMove={handleNewsSectionPointerMove}
+                onPointerUp={handleNewsSectionPointerUp}
+                onPointerLeave={handleNewsSectionPointerUp}
+              >
                 <div className="flex gap-2 min-w-max pb-1 max-w-2xl mx-auto">
                   {newsData?.sections && Object.entries(newsData.sections).map(([key, name]) => (
                     <button
                       key={key}
-                      onClick={() => setSelectedNewsSection(key)}
+                      onClick={() => {
+                        if (!newsSectionDragRef.current.hasDragged) {
+                          setSelectedNewsSection(key);
+                        }
+                      }}
                       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
                         selectedNewsSection === key
                           ? 'bg-blue-600 text-white shadow-md'
