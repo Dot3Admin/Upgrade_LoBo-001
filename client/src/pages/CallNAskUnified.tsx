@@ -325,33 +325,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 📰 Google News 상태
   const [selectedNewsSection, setSelectedNewsSection] = useState<string>('home');
   
-  // 🖱️ 뉴스 섹션 탭 드래그 스크롤
+  // 🖱️ 뉴스 섹션 탭 드래그 스크롤 (마우스 전용, 터치는 네이티브 스크롤 사용)
   const newsSectionRef = useRef<HTMLDivElement>(null);
   const newsSectionDragRef = useRef({
-    isDragging: false,
+    isMouseDown: false,
     hasDragged: false,
     startX: 0,
     scrollStartX: 0
   });
   
-  const handleNewsSectionPointerDown = (e: React.PointerEvent) => {
+  const handleNewsSectionMouseDown = (e: React.MouseEvent) => {
     const container = newsSectionRef.current;
     if (!container) return;
     
     newsSectionDragRef.current = {
-      isDragging: true,
+      isMouseDown: true,
       hasDragged: false,
       startX: e.clientX,
       scrollStartX: container.scrollLeft
     };
-    
-    container.setPointerCapture(e.pointerId);
-    container.style.cursor = 'grabbing';
   };
   
-  const handleNewsSectionPointerMove = (e: React.PointerEvent) => {
+  const handleNewsSectionMouseMove = (e: React.MouseEvent) => {
     const state = newsSectionDragRef.current;
-    if (!state.isDragging) return;
+    if (!state.isMouseDown) return;
     
     const container = newsSectionRef.current;
     if (!container) return;
@@ -360,22 +357,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     if (Math.abs(deltaX) > 5) {
       state.hasDragged = true;
+      container.scrollLeft = state.scrollStartX + deltaX;
     }
-    
-    container.scrollLeft = state.scrollStartX + deltaX;
   };
   
-  const handleNewsSectionPointerUp = (e: React.PointerEvent) => {
-    const container = newsSectionRef.current;
-    if (container) {
-      container.releasePointerCapture(e.pointerId);
-      container.style.cursor = 'grab';
-    }
-    
+  const handleNewsSectionMouseUp = () => {
     setTimeout(() => {
-      newsSectionDragRef.current.isDragging = false;
+      newsSectionDragRef.current.isMouseDown = false;
       newsSectionDragRef.current.hasDragged = false;
-    }, 100);
+    }, 50);
+  };
+  
+  const handleNewsSectionMouseLeave = () => {
+    newsSectionDragRef.current.isMouseDown = false;
+    newsSectionDragRef.current.hasDragged = false;
   };
 
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
@@ -1558,12 +1553,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {/* 섹션 탭 (드래그 스크롤 가능) */}
               <div 
                 ref={newsSectionRef}
-                className="overflow-x-auto scrollbar-hide -mx-4 px-4 select-none"
-                style={{ cursor: 'grab' }}
-                onPointerDown={handleNewsSectionPointerDown}
-                onPointerMove={handleNewsSectionPointerMove}
-                onPointerUp={handleNewsSectionPointerUp}
-                onPointerLeave={handleNewsSectionPointerUp}
+                className="overflow-x-auto scrollbar-hide -mx-4 px-4"
+                onMouseDown={handleNewsSectionMouseDown}
+                onMouseMove={handleNewsSectionMouseMove}
+                onMouseUp={handleNewsSectionMouseUp}
+                onMouseLeave={handleNewsSectionMouseLeave}
               >
                 <div className="flex gap-2 min-w-max pb-1 max-w-2xl mx-auto">
                   {newsData?.sections && Object.entries(newsData.sections).map(([key, name]) => (
