@@ -1403,39 +1403,42 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
               {/* 📰 Google News 섹션 */}
               <div className="space-y-4">
-                {/* 섹션 헤더 */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Newspaper className="w-5 h-5 text-blue-600" />
-                    <h2 className="text-xl font-bold text-gray-900 dark:text-white">
-                      오늘의 뉴스
-                    </h2>
+                {/* 고정 섹션 프레임 */}
+                <div className="sticky top-0 z-10 bg-white dark:bg-gray-900 -mx-4 px-4 py-3 border-b border-gray-200 dark:border-gray-700 shadow-sm">
+                  {/* 섹션 헤더 */}
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <Newspaper className="w-5 h-5 text-blue-600" />
+                      <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                        오늘의 뉴스
+                      </h2>
+                    </div>
+                    {newsData?.cacheStatus?.lastUpdated && (
+                      <span className="text-xs text-gray-400">
+                        업데이트: {new Date(newsData.cacheStatus.lastUpdated).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    )}
                   </div>
-                  {newsData?.cacheStatus?.lastUpdated && (
-                    <span className="text-xs text-gray-400">
-                      업데이트: {new Date(newsData.cacheStatus.lastUpdated).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  )}
-                </div>
 
-                {/* 섹션 탭 (스크롤 가능) */}
-                <div className="overflow-x-auto -mx-4 px-4">
-                  <div className="flex gap-2 min-w-max">
-                    {newsData?.sections && Object.entries(newsData.sections).map(([key, name]) => (
-                      <button
-                        key={key}
-                        onClick={() => setSelectedNewsSection(key)}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
-                          selectedNewsSection === key
-                            ? 'bg-blue-600 text-white shadow-md'
-                            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                        }`}
-                        data-testid={`news-section-${key}`}
-                      >
-                        {NEWS_SECTION_ICONS[key]}
-                        {name}
-                      </button>
-                    ))}
+                  {/* 섹션 탭 (스크롤 가능) */}
+                  <div className="overflow-x-auto -mx-4 px-4 scrollbar-hide">
+                    <div className="flex gap-2 min-w-max pb-1">
+                      {newsData?.sections && Object.entries(newsData.sections).map(([key, name]) => (
+                        <button
+                          key={key}
+                          onClick={() => setSelectedNewsSection(key)}
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
+                            selectedNewsSection === key
+                              ? 'bg-blue-600 text-white shadow-md'
+                              : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                          }`}
+                          data-testid={`news-section-${key}`}
+                        >
+                          {NEWS_SECTION_ICONS[key]}
+                          {name}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 

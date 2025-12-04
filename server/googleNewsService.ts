@@ -16,11 +16,11 @@ const NEWS_FEEDS: Record<string, string> = {
 // 섹션 이름 (한글)
 export const SECTION_NAMES: Record<string, string> = {
   home: '홈',
-  recommended: '과학',
+  recommended: '추천',
   korea: '대한민국',
   world: '세계',
   business: '비즈니스',
-  technology: '기술',
+  technology: '과학&기술',
   entertainment: '엔터테인먼트',
   sports: '스포츠',
   health: '건강'
