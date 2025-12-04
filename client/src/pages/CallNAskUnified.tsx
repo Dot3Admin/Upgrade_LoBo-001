@@ -1408,61 +1408,52 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       </div>
 
       {/* 2. 중앙 영역 (Empty State / 대화 내용) */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 flex flex-col overflow-hidden">
         {displayedMessages.length === 0 ? (
-          /* Empty State - 질문 우선 방식 */
-          <div className="flex flex-col px-4 py-4">
-            <div className="max-w-2xl w-full mx-auto space-y-6">
-              {/* 상단: 질문 입력 안내 */}
-              <div className="text-center space-y-2 pt-2">
-                <p className="text-lg font-medium text-gray-700 dark:text-gray-300">
-                  무엇이 궁금하신가요?
-                </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  질문을 입력하면, 관련 인물들이 시나리오 형식으로 답변합니다.
-                </p>
+          /* Empty State - 뉴스 섹션 */
+          <div className="flex flex-col flex-1 overflow-hidden">
+            {/* 📰 고정 프레임: 뉴스 헤더 + 섹션 탭 */}
+            <div className="flex-shrink-0 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 px-4 pt-4 pb-3">
+              {/* 섹션 헤더 */}
+              <div className="flex items-center justify-between mb-3 max-w-2xl mx-auto">
+                <div className="flex items-center gap-2">
+                  <Newspaper className="w-5 h-5 text-blue-600" />
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                    오늘의 뉴스
+                  </h2>
+                </div>
+                {newsData?.cacheStatus?.lastUpdated && (
+                  <span className="text-xs text-gray-400">
+                    업데이트: {new Date(newsData.cacheStatus.lastUpdated).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                )}
               </div>
 
-              {/* 📰 Google News 섹션 - 헤더와 탭 */}
-              <div className="bg-white dark:bg-gray-900 rounded-lg">
-                {/* 섹션 헤더 */}
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <Newspaper className="w-5 h-5 text-blue-600" />
-                    <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                      오늘의 뉴스
-                    </h2>
-                  </div>
-                  {newsData?.cacheStatus?.lastUpdated && (
-                    <span className="text-xs text-gray-400">
-                      업데이트: {new Date(newsData.cacheStatus.lastUpdated).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  )}
+              {/* 섹션 탭 (스크롤 가능) */}
+              <div className="overflow-x-auto scrollbar-hide -mx-4 px-4">
+                <div className="flex gap-2 min-w-max pb-1 max-w-2xl mx-auto">
+                  {newsData?.sections && Object.entries(newsData.sections).map(([key, name]) => (
+                    <button
+                      key={key}
+                      onClick={() => setSelectedNewsSection(key)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
+                        selectedNewsSection === key
+                          ? 'bg-blue-600 text-white shadow-md'
+                          : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                      }`}
+                      data-testid={`news-section-${key}`}
+                    >
+                      {NEWS_SECTION_ICONS[key]}
+                      {name}
+                    </button>
+                  ))}
                 </div>
+              </div>
+            </div>
 
-                {/* 섹션 탭 (스크롤 가능) */}
-                <div className="overflow-x-auto scrollbar-hide -mx-4 px-4 mb-4">
-                  <div className="flex gap-2 min-w-max pb-1">
-                    {newsData?.sections && Object.entries(newsData.sections).map(([key, name]) => (
-                      <button
-                        key={key}
-                        onClick={() => setSelectedNewsSection(key)}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
-                          selectedNewsSection === key
-                            ? 'bg-blue-600 text-white shadow-md'
-                            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                        }`}
-                        data-testid={`news-section-${key}`}
-                      >
-                        {NEWS_SECTION_ICONS[key]}
-                        {name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 구분선 - 탭과 뉴스 목록 사이 */}
-                <div className="border-t border-gray-200 dark:border-gray-700 -mx-4 mb-4"></div>
+            {/* 스크롤 가능한 뉴스 목록 영역 */}
+            <div className="flex-1 overflow-y-auto px-4 py-4">
+              <div className="max-w-2xl mx-auto">
 
                 {/* 뉴스 목록 */}
                 {isNewsLoading ? (
@@ -1509,13 +1500,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <p className="text-sm">이 섹션에 뉴스가 없습니다.</p>
                   </div>
                 )}
-              </div>
-
-              {/* 하단: 안내 문구 */}
-              <div className="text-center">
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  또는 아래 입력창에 직접 질문을 입력하세요 (예: "AI 시대에 인간의 자유의지는 존재할까요?")
-                </p>
               </div>
             </div>
           </div>
