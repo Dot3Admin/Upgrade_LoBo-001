@@ -53,7 +53,7 @@ interface SuggestionChip {
 
 // 📚 Perplexity 스타일 인용 출처 인터페이스
 interface SourceChunk {
-  title: string;
+  title?: string;
   url: string;
   snippet?: string;
 }
@@ -65,10 +65,12 @@ interface SourceSupport {
   chunkIndices: number[];
 }
 
-interface MessageSources {
-  chunks: SourceChunk[];
-  supports: SourceSupport[];
-}
+// MessageSources는 두 가지 형식을 지원:
+// 1. 새 형식: {chunks: [...], supports: [...]}
+// 2. 레거시 형식: [{url, title, snippet}] (flat array)
+type MessageSources = 
+  | { chunks: SourceChunk[]; supports?: SourceSupport[] }
+  | SourceChunk[];
 
 interface Message {
   id: number;
@@ -338,8 +340,19 @@ interface CitationContentProps {
 }
 
 const CitationContent = ({ content, sources }: CitationContentProps) => {
+  // sources를 정규화: 배열 형식이면 {chunks: [...]} 형식으로 변환
+  const normalizedSources = (() => {
+    if (!sources) return null;
+    if (Array.isArray(sources)) {
+      // 레거시 형식: [{url, title, snippet}] -> {chunks: [...]}
+      return { chunks: sources, supports: undefined };
+    }
+    // 새 형식: {chunks: [...], supports: [...]}
+    return sources;
+  })();
+
   // sources가 없거나 chunks가 없으면 일반 마크다운으로 렌더링
-  if (!sources?.chunks?.length) {
+  if (!normalizedSources?.chunks?.length) {
     return (
       <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
         <ReactMarkdown remarkPlugins={[remarkGfm]}>
@@ -349,19 +362,22 @@ const CitationContent = ({ content, sources }: CitationContentProps) => {
     );
   }
 
+  const chunks = normalizedSources.chunks;
+  const supports = normalizedSources.supports;
+
   // 사용된 chunk indices 수집 (중복 제거, 순서 유지)
   const usedChunkIndices = new Set<number>();
-  if (sources.supports?.length) {
-    sources.supports.forEach(support => {
-      support.chunkIndices.forEach(idx => {
-        if (sources.chunks[idx]) {
+  if (supports?.length) {
+    supports.forEach((support: SourceSupport) => {
+      support.chunkIndices.forEach((idx: number) => {
+        if (chunks[idx]) {
           usedChunkIndices.add(idx);
         }
       });
     });
   } else {
     // supports가 없으면 모든 chunks 사용
-    sources.chunks.forEach((_, idx) => usedChunkIndices.add(idx));
+    chunks.forEach((_: SourceChunk, idx: number) => usedChunkIndices.add(idx));
   }
 
   // chunk index -> 표시 번호 매핑 (1부터 시작)
@@ -375,7 +391,7 @@ const CitationContent = ({ content, sources }: CitationContentProps) => {
   const usedChunks = Array.from(usedChunkIndices).map(idx => ({
     index: idx,
     number: chunkNumberMap.get(idx)!,
-    chunk: sources.chunks[idx]
+    chunk: chunks[idx]
   }));
 
   // remark 플러그인: AST의 마지막 인라인 노드에 인용 배지 마커 텍스트 추가
@@ -495,13 +511,24 @@ const CitationContent = ({ content, sources }: CitationContentProps) => {
   };
 
   return (
-    <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
+    <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed border-2 border-red-500">
       <ReactMarkdown 
         remarkPlugins={[remarkGfm, remarkCitationPlugin]}
         components={components}
       >
         {content}
       </ReactMarkdown>
+      {/* 📚 인용 출처 - 마크다운 아래 별도 영역에 표시 (remark 플러그인 대체) */}
+      <div className="mt-2 inline-flex flex-wrap gap-1 bg-yellow-200">
+        <span className="text-red-600 text-xs">SOURCES: {usedChunks.length}</span>
+        {usedChunks.map(({ number, chunk }) => (
+          <CitationBadge 
+            key={`cite-fallback-${number}`} 
+            number={number} 
+            chunk={chunk} 
+          />
+        ))}
+      </div>
     </div>
   );
 };
@@ -733,12 +760,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       const response = await fetch(`/api/embed/${embedCode}/messages`, {
         headers: {
           'Authorization': `Bearer ${guestToken}`,
-          'Origin': window.location.origin
+          'Origin': window.location.origin,
+          'Cache-Control': 'no-cache'
         }
       });
       if (!response.ok) throw new Error('Failed to fetch messages');
       
       const baseMessages = await response.json();
+      
+      // 🔍 Debug: Check sources in messages
+      const sourcesCheck = baseMessages.filter((m: Message) => m.sources);
+      if (sourcesCheck.length > 0) {
+        console.log('[📚 SOURCES CHECK] Messages with sources:', sourcesCheck.length);
+        sourcesCheck.forEach((m: Message) => {
+          console.log(`  - Message ${m.id}: sources type=${typeof m.sources}, isArray=${Array.isArray(m.sources)}`, m.sources);
+        });
+      }
       
       const messagesWithExtras = await Promise.all(
         baseMessages.map(async (msg: Message) => {
@@ -1044,6 +1081,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       perspectivesByMessage,
       loadingPerspectives
     });
+    
+    // 📚 Debug: Check sources in messages here (definitely runs)
+    const msgsWithSources = messages.filter(m => m.sources);
+    if (msgsWithSources.length > 0) {
+      console.log(`[📚 SOURCES EFFECT] Found ${msgsWithSources.length} messages with sources:`);
+      msgsWithSources.forEach(m => {
+        console.log(`  - Message ${m.id}: sources=`, m.sources);
+      });
+    } else if (messages.length > 0) {
+      console.log(`[📚 SOURCES EFFECT] No sources found in ${messages.length} messages`);
+    }
     
     if (!embedCode || messages.length === 0) {
       console.log('[🎭 SKIP] No embedCode or messages');
@@ -1998,6 +2046,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 borderColor: charColor.border
                               }}
                             >
+                              {/* 📚 Debug: Show if sources exist */}
+                              {message.sources && (
+                                <div className="bg-red-500 text-white text-xs p-1 mb-2">
+                                  SOURCES EXIST: {Array.isArray(message.sources) ? message.sources.length : 'object'}
+                                </div>
+                              )}
                               {/* 📚 Perplexity 스타일 인용 지원 */}
                               <CitationContent
                                 content={(() => {

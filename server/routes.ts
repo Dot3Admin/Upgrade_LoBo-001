@@ -4836,6 +4836,17 @@ export async function setupDocumentFix(app: Express) {
         })
       );
 
+      // 📚 Debug: Log sources in API response
+      const withSources = messagesWithDetails.filter(m => m.sources);
+      if (withSources.length > 0) {
+        console.log(`[📚 API] Returning ${withSources.length} messages with sources:`, 
+          withSources.map(m => ({ id: m.id, sourcesType: typeof m.sources, sourcesLength: Array.isArray(m.sources) ? m.sources.length : (m.sources?.chunks?.length || 0) }))
+        );
+      }
+
+      // 📚 Disable caching to ensure fresh sources data
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('ETag', `"${Date.now()}"`);  // Force new ETag every time
       res.json(messagesWithDetails);
     } catch (error) {
       console.error("Error fetching embed chat messages:", error);
