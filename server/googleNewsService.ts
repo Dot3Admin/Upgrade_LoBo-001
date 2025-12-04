@@ -1,4 +1,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { db } from './db';
+import { newsCache as newsCacheTable, newsCacheMeta } from '../shared/schema';
+import { eq } from 'drizzle-orm';
 
 // Google News RSS 피드 URL (카테고리별) - 한국어 뉴스
 // 참고: https://news.google.com/rss/headlines/section/topic/{TOPIC}?hl=ko&gl=KR&ceid=KR:ko
@@ -348,20 +351,170 @@ export function getCacheStatus(): {
   };
 }
 
-// 서버 시작 시 초기화 (fast mode로 빠르게 캐싱)
+// ============================================================================
+// DB 저장/로드 함수 - 하이브리드 아키텍처 (DB 영구 저장 + 메모리 캐시)
+// ============================================================================
+
+// DB에서 뉴스 캐시 로드
+async function loadNewsFromDB(): Promise<boolean> {
+  try {
+    console.log('[GoogleNews] Loading news cache from DB...');
+    const startTime = Date.now();
+    
+    // 메타 정보 조회 - 데이터가 있는지 확인
+    const metaRows = await db.select().from(newsCacheMeta);
+    if (metaRows.length === 0) {
+      console.log('[GoogleNews] No cache data in DB');
+      return false;
+    }
+    
+    // 뉴스 아이템 조회
+    const newsRows = await db.select().from(newsCacheTable);
+    if (newsRows.length === 0) {
+      console.log('[GoogleNews] No news items in DB');
+      return false;
+    }
+    
+    // 메모리 캐시에 로드
+    const nextUpdate = getNextUpdateTime();
+    for (const meta of metaRows) {
+      const sectionItems = newsRows
+        .filter(row => row.section === meta.section)
+        .map(row => ({
+          id: row.newsId,
+          title: row.title,
+          verdictQuestion: row.verdictQuestion,
+          source: row.source || '뉴스',
+          link: row.link,
+          pubDate: row.pubDate || '',
+          section: row.section
+        }));
+      
+      if (sectionItems.length > 0) {
+        newsCache[meta.section] = {
+          items: sectionItems,
+          lastUpdated: meta.lastUpdated.toISOString(),
+          nextUpdate: nextUpdate.toISOString()
+        };
+      }
+    }
+    
+    const elapsed = Date.now() - startTime;
+    console.log(`[GoogleNews] Loaded ${newsRows.length} items from DB in ${elapsed}ms`);
+    return Object.keys(newsCache).length > 0;
+  } catch (error) {
+    console.error('[GoogleNews] Failed to load from DB:', error);
+    return false;
+  }
+}
+
+// DB에 뉴스 캐시 저장
+async function saveNewsToDB(): Promise<void> {
+  try {
+    console.log('[GoogleNews] Saving news cache to DB...');
+    const startTime = Date.now();
+    
+    const sections = Object.keys(newsCache);
+    if (sections.length === 0) {
+      console.log('[GoogleNews] No cache to save');
+      return;
+    }
+    
+    // 기존 데이터 삭제 후 새로 삽입 (간단한 전략)
+    await db.delete(newsCacheTable);
+    await db.delete(newsCacheMeta);
+    
+    // 뉴스 아이템 삽입
+    const allItems: { 
+      section: string; 
+      newsId: string; 
+      title: string; 
+      verdictQuestion: string; 
+      source: string | null; 
+      link: string; 
+      pubDate: string | null; 
+    }[] = [];
+    
+    for (const section of sections) {
+      const cached = newsCache[section];
+      if (!cached) continue;
+      
+      for (const item of cached.items) {
+        allItems.push({
+          section: item.section,
+          newsId: item.id,
+          title: item.title,
+          verdictQuestion: item.verdictQuestion,
+          source: item.source,
+          link: item.link,
+          pubDate: item.pubDate
+        });
+      }
+      
+      // 메타 정보 저장
+      await db.insert(newsCacheMeta).values({
+        section,
+        lastUpdated: new Date(cached.lastUpdated),
+        nextUpdate: new Date(cached.nextUpdate),
+        itemCount: cached.items.length
+      });
+    }
+    
+    // 뉴스 아이템 일괄 삽입
+    if (allItems.length > 0) {
+      await db.insert(newsCacheTable).values(allItems);
+    }
+    
+    const elapsed = Date.now() - startTime;
+    console.log(`[GoogleNews] Saved ${allItems.length} items to DB in ${elapsed}ms`);
+  } catch (error) {
+    console.error('[GoogleNews] Failed to save to DB:', error);
+  }
+}
+
+// 서버 시작 시 초기화 (하이브리드: DB 우선 → RSS 폴백)
 export async function initializeNewsCache(): Promise<void> {
   if (cacheInitializationPromise) {
     console.log('[GoogleNews] Cache initialization already in progress, waiting...');
     return cacheInitializationPromise;
   }
   
-  console.log('[GoogleNews] Initializing news cache (fast mode)...');
+  console.log('[GoogleNews] Initializing news cache (hybrid mode)...');
   
   cacheInitializationPromise = (async () => {
     try {
-      // Fast mode: LLM 변환 없이 빠르게 초기화 (약 30초 이내)
-      await getAllNews(true, true);
-      console.log('[GoogleNews] News cache initialized (fast mode)');
+      // 1단계: DB에서 로드 시도 (즉시 사용 가능)
+      const loadedFromDB = await loadNewsFromDB();
+      
+      if (loadedFromDB) {
+        cacheInitialized = true;
+        lastFetchTime = Date.now();
+        console.log('[GoogleNews] News cache loaded from DB (instant ready)');
+        
+        // 백그라운드에서 RSS 갱신 필요 여부 확인
+        if (shouldUpdate()) {
+          console.log('[GoogleNews] Scheduling background RSS refresh...');
+          // 비동기로 RSS 갱신 (사용자 대기 없음)
+          setTimeout(async () => {
+            try {
+              await getAllNews(true, true);
+              await saveNewsToDB();
+              console.log('[GoogleNews] Background refresh completed');
+            } catch (error) {
+              console.error('[GoogleNews] Background refresh failed:', error);
+            }
+          }, 1000);
+        }
+      } else {
+        // 2단계: DB에 데이터 없으면 RSS에서 가져오기
+        console.log('[GoogleNews] No DB cache, fetching from RSS (fast mode)...');
+        await getAllNews(true, true);
+        cacheInitialized = true;
+        
+        // DB에 저장
+        await saveNewsToDB();
+        console.log('[GoogleNews] News cache initialized from RSS and saved to DB');
+      }
     } catch (error) {
       console.error('[GoogleNews] Cache initialization failed:', error);
       throw error;
