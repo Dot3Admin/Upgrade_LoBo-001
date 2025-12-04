@@ -1256,23 +1256,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     });
   };
 
-  // 🎭 하단 버튼: Perspectives 우선, 없으면 Trending Topics 표시
+  // 🎭 하단 버튼: Perspectives만 표시 (trending topics fallback 제거)
   const lastMessage = messages[messages.length - 1];
   const lastMessagePerspectives = lastMessage?.id && lastMessage.agentId 
     ? perspectivesByMessage[lastMessage.id] 
     : undefined;
   
-  // ✅ Guard: perspectives가 비어있거나 undefined면 trending topics로 fallback
+  // ✅ perspectives가 있을 때만 표시 (trending topics로 fallback 안함)
   const randomExamples = (lastMessagePerspectives && lastMessagePerspectives.length > 0)
     ? lastMessagePerspectives.map(p => ({
         id: `perspective-${p.name}`,
         title: `${p.name} (${p.role})`,
-        iconEmoji: '', // Perspectives에는 이모지 없음
+        iconEmoji: '',
         persona: p
       }))
-    : trendingTopics
-        .sort(() => Math.random() - 0.5)
-        .slice(0, 5);
+    : []; // trending topics 제거 - suggestion_chips만 사용
 
   return (
     <div className="h-screen flex flex-col bg-white dark:bg-gray-900">
@@ -1733,8 +1731,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
 
-          {/* 흥미로운 질문 예시 OR Perspectives - 질문 후에만 표시 */}
-          {displayedMessages.length > 0 && randomExamples.length > 0 && (
+          {/* Perspectives - 질문 후 & 응답 완료 후에만 표시 */}
+          {displayedMessages.length > 0 && !isWaitingForResponse && randomExamples.length > 0 && (
             <div className="flex flex-wrap gap-2 justify-center">
               {randomExamples.map((example: any) => {
                 // Perspective 버튼인지 확인
