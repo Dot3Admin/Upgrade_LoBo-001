@@ -163,6 +163,40 @@ const getCharacterColor = (characterName: string) => {
   return color;
 };
 
+// 🎭 캐릭터 이름 파싱: 아바타 표시용 이름과 역할 추출
+// 예: "쿠팡 관계자 (관계자)" → { displayName: "쿠팡", role: "관계자" }
+// 예: "박상혁 (더불어민주당 의원)" → { displayName: "박상혁", role: "더불어민주당 의원" }
+// 예: "Jester" → { displayName: "Jester", role: "" }
+const parseCharacterForAvatar = (fullName: string): { displayName: string; role: string } => {
+  // 괄호 안의 역할 추출
+  const roleMatch = fullName.match(/\(([^)]+)\)/);
+  const role = roleMatch ? roleMatch[1] : '';
+  
+  // 괄호 제거한 이름
+  const nameWithoutRole = fullName.replace(/\s*\([^)]+\)\s*/g, '').trim();
+  
+  // 한글 이름인지 확인 (한글이 포함되어 있으면)
+  const isKorean = /[\uAC00-\uD7AF]/.test(nameWithoutRole);
+  
+  if (isKorean) {
+    // 한글 이름: 첫 번째 단어를 displayName으로 사용
+    // "쿠팡 관계자" → "쿠팡", "박상혁" → "박상혁", "남동일" → "남동일"
+    const parts = nameWithoutRole.split(/\s+/);
+    const firstName = parts[0];
+    
+    // 2-3글자 이름이면 그대로 사용 (인명)
+    // 그 외에는 첫 단어 사용 (기관명, 브랜드명)
+    if (firstName.length <= 4) {
+      return { displayName: firstName, role };
+    }
+    return { displayName: firstName.slice(0, 4), role };
+  } else {
+    // 영문 이름: 전체 이름 사용 (최대 8자)
+    const displayName = nameWithoutRole.length > 8 ? nameWithoutRole.slice(0, 8) : nameWithoutRole;
+    return { displayName, role };
+  }
+};
+
 export default function CallNAskUnified({ embedCode, guestToken, agents, groupChatId, onAgentsUpdate }: CallNAskUnifiedProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -1353,7 +1387,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 ) : (
                   <Home className="w-4 h-4" />
                 )}
-                <span className="hidden sm:inline">새 대화</span>
+                <span className="hidden sm:inline">홈으로</span>
               </button>
             )}
             <h1 
@@ -1522,27 +1556,32 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     {/* VERDICT 캐릭터 메시지 - Step 45: 통일된 포맷 + 캐릭터별 색상 */}
                     {isVerdictMessage && verdictCharacterName && (() => {
                       const charColor = getCharacterColor(verdictCharacterName);
+                      const { displayName, role } = parseCharacterForAvatar(verdictCharacterName);
                       return (
                         <div className="flex items-start gap-3">
-                          {/* 아바타 영역 - 통일된 포맷 */}
-                          <div className="flex flex-col items-center flex-shrink-0 w-16">
-                            {/* 색상 테두리가 있는 아바타 */}
+                          {/* 아바타 영역 - 이름 + 역할 표시 */}
+                          <div className="flex flex-col items-center flex-shrink-0 w-20">
+                            {/* 색상 테두리가 있는 아바타 - 이름 표시 */}
                             <div 
-                              className="w-14 h-14 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
+                              className="w-14 h-14 rounded-full flex items-center justify-center text-white font-bold shadow-md px-1"
                               style={{ 
                                 backgroundColor: charColor.primary,
-                                border: `3px solid ${charColor.primary}`
+                                border: `3px solid ${charColor.primary}`,
+                                fontSize: displayName.length <= 2 ? '1.1rem' : displayName.length <= 4 ? '0.75rem' : '0.65rem'
                               }}
                             >
-                              {verdictCharacterName.charAt(0)}
+                              {displayName}
                             </div>
-                            <span 
-                              className="mt-1.5 text-xs font-medium text-center leading-tight"
-                              style={{ color: charColor.primary }}
-                            >
-                              {verdictCharacterName}
-                            </span>
-                            <span className="text-[10px] text-gray-400 dark:text-gray-500">
+                            {/* 역할 표시 */}
+                            {role && (
+                              <span 
+                                className="mt-1 text-[10px] font-medium text-center leading-tight max-w-[80px] line-clamp-2"
+                                style={{ color: charColor.primary }}
+                              >
+                                {role}
+                              </span>
+                            )}
+                            <span className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">
                               {formatMessageTime(message.createdAt)}
                             </span>
                           </div>
