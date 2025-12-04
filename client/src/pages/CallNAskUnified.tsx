@@ -1581,9 +1581,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 {role}
                               </span>
                             )}
-                            <span className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">
-                              {formatMessageTime(message.createdAt)}
-                            </span>
                           </div>
                           
                           {/* 말풍선 영역 - 캐릭터별 색상 */}
@@ -1831,47 +1828,59 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               <p className="text-xs text-center text-gray-500 dark:text-gray-400">
                 다른 관점을 듣고 싶으신가요? 아래 인물을 클릭하세요
               </p>
-              <div className="flex flex-wrap gap-2 justify-center">
-                {speakerChips.map((speaker, idx) => {
-                  const isExpanding = expandingSpeaker === speaker.name;
-                  const stanceColors: Record<string, { bg: string; border: string; text: string }> = {
-                    'support': { bg: 'bg-blue-50 dark:bg-blue-900/20', border: 'border-blue-200 dark:border-blue-700', text: 'text-blue-700 dark:text-blue-300' },
-                    'oppose': { bg: 'bg-red-50 dark:bg-red-900/20', border: 'border-red-200 dark:border-red-700', text: 'text-red-700 dark:text-red-300' },
-                    'neutral': { bg: 'bg-gray-50 dark:bg-gray-800', border: 'border-gray-200 dark:border-gray-600', text: 'text-gray-700 dark:text-gray-300' },
-                    'authority': { bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-700', text: 'text-purple-700 dark:text-purple-300' }
-                  };
-                  const colors = stanceColors[speaker.stance] || stanceColors['neutral'];
-                  
-                  return (
-                    <button
-                      key={`speaker-${idx}-${speaker.name}`}
-                      onClick={() => handleSpeakerChipClick(speaker)}
-                      disabled={expandSpeakerMutation.isPending}
-                      className={`
-                        inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium
-                        border transition-all duration-200
-                        ${colors.bg} ${colors.border} ${colors.text}
-                        ${speaker.isExisting 
-                          ? 'ring-2 ring-offset-1 ring-opacity-50 ring-current' 
-                          : 'opacity-80 hover:opacity-100'}
-                        hover:shadow-md hover:scale-105 active:scale-95
-                        disabled:opacity-50 disabled:cursor-not-allowed
-                      `}
-                      data-testid={`speaker-chip-${idx}`}
-                      title={speaker.reason}
-                    >
-                      {isExpanding ? (
-                        <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                      ) : (
-                        <span>{speaker.speaker_icon}</span>
-                      )}
-                      <span className="max-w-[120px] truncate">{speaker.name}</span>
-                      {speaker.isExisting && (
-                        <span className="text-xs opacity-70">✓</span>
-                      )}
-                    </button>
-                  );
-                })}
+              {/* 가로 스크롤 가능한 한 행 */}
+              <div className="overflow-x-auto scrollbar-hide -mx-4 px-4">
+                <div className="flex gap-2 min-w-max pb-1">
+                  {speakerChips.map((speaker, idx) => {
+                    const isExpanding = expandingSpeaker === speaker.name;
+                    const stanceColors: Record<string, { bg: string; border: string; text: string }> = {
+                      'support': { bg: 'bg-blue-50 dark:bg-blue-900/20', border: 'border-blue-200 dark:border-blue-700', text: 'text-blue-700 dark:text-blue-300' },
+                      'oppose': { bg: 'bg-red-50 dark:bg-red-900/20', border: 'border-red-200 dark:border-red-700', text: 'text-red-700 dark:text-red-300' },
+                      'neutral': { bg: 'bg-gray-50 dark:bg-gray-800', border: 'border-gray-200 dark:border-gray-600', text: 'text-gray-700 dark:text-gray-300' },
+                      'authority': { bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-700', text: 'text-purple-700 dark:text-purple-300' }
+                    };
+                    const colors = stanceColors[speaker.stance] || stanceColors['neutral'];
+                    
+                    return (
+                      <button
+                        key={`speaker-${idx}-${speaker.name}`}
+                        onClick={() => handleSpeakerChipClick(speaker)}
+                        disabled={expandSpeakerMutation.isPending}
+                        className={`
+                          flex flex-col items-center px-4 py-2 rounded-xl text-sm
+                          border transition-all duration-200 min-w-[100px]
+                          ${colors.bg} ${colors.border}
+                          ${speaker.isExisting 
+                            ? 'ring-2 ring-offset-1 ring-opacity-50 ring-current' 
+                            : 'opacity-80 hover:opacity-100'}
+                          hover:shadow-md hover:scale-105 active:scale-95
+                          disabled:opacity-50 disabled:cursor-not-allowed
+                        `}
+                        data-testid={`speaker-chip-${idx}`}
+                        title={speaker.reason}
+                      >
+                        {isExpanding ? (
+                          <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                        ) : (
+                          <>
+                            {/* 이름 (위) */}
+                            <span className={`font-medium ${colors.text} flex items-center gap-1`}>
+                              {speaker.speaker_icon}
+                              <span className="max-w-[100px] truncate">{speaker.name}</span>
+                              {speaker.isExisting && <span className="text-xs opacity-70">✓</span>}
+                            </span>
+                            {/* 직책 (아래) */}
+                            {speaker.title && (
+                              <span className="text-[10px] text-gray-500 dark:text-gray-400 max-w-[100px] truncate">
+                                {speaker.title}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}
