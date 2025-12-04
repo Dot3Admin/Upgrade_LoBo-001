@@ -6,7 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -50,6 +51,25 @@ interface SuggestionChip {
   desc: string;
 }
 
+// 📚 Perplexity 스타일 인용 출처 인터페이스
+interface SourceChunk {
+  title: string;
+  url: string;
+  snippet?: string;
+}
+
+interface SourceSupport {
+  startIndex: number;
+  endIndex: number;
+  text: string;
+  chunkIndices: number[];
+}
+
+interface MessageSources {
+  chunks: SourceChunk[];
+  supports: SourceSupport[];
+}
+
 interface Message {
   id: number;
   content: string;
@@ -64,6 +84,7 @@ interface Message {
   followUpQuestions?: FollowUpQuestion[];
   perspectives?: PersonaMetadata[];
   suggestionChips?: SuggestionChip[];  // 🎭 Step 46: VERDICT에서 생성한 추천 화자 칩
+  sources?: MessageSources;  // 📚 Perplexity 스타일 인용 출처
 }
 
 interface Candidate {
@@ -208,6 +229,281 @@ const parseCharacterForAvatar = (fullName: string): { displayName: string; role:
     const displayName = nameWithoutRole.length > 8 ? nameWithoutRole.slice(0, 8) : nameWithoutRole;
     return { displayName, role };
   }
+};
+
+// 📚 Perplexity 스타일 인라인 인용 컴포넌트
+// URL에서 도메인 이름 추출 (예: https://www.hani.co.kr/... → 한겨레)
+const extractDomainName = (url: string): string => {
+  try {
+    const hostname = new URL(url).hostname.replace('www.', '');
+    // 한국 뉴스 도메인 매핑
+    const domainMap: Record<string, string> = {
+      'hani.co.kr': '한겨레',
+      'chosun.com': '조선일보',
+      'donga.com': '동아일보',
+      'joongang.co.kr': '중앙일보',
+      'khan.co.kr': '경향신문',
+      'yna.co.kr': '연합뉴스',
+      'yonhapnews.co.kr': '연합뉴스',
+      'news.sbs.co.kr': 'SBS',
+      'news.kbs.co.kr': 'KBS',
+      'imnews.imbc.com': 'MBC',
+      'news.jtbc.co.kr': 'JTBC',
+      'newsis.com': '뉴시스',
+      'news1.kr': '뉴스1',
+      'mk.co.kr': '매일경제',
+      'hankyung.com': '한국경제',
+      'sedaily.com': '서울경제',
+      'mt.co.kr': '머니투데이',
+      'edaily.co.kr': '이데일리',
+      'biz.chosun.com': '조선비즈',
+      'nocutnews.co.kr': 'CBS노컷',
+      'hankookilbo.com': '한국일보',
+      'sisain.co.kr': '시사인',
+      'ohmynews.com': '오마이뉴스',
+      'mediatoday.co.kr': '미디어오늘',
+      'pressian.com': '프레시안',
+    };
+    return domainMap[hostname] || hostname.split('.')[0];
+  } catch {
+    return '출처';
+  }
+};
+
+// 인용 번호 뱃지 컴포넌트
+interface CitationBadgeProps {
+  number: number;
+  chunk: SourceChunk;
+}
+
+const CitationBadge = ({ number, chunk }: CitationBadgeProps) => {
+  const [open, setOpen] = useState(false);
+  const sourceName = extractDomainName(chunk.url);
+  
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          className="inline-flex items-center justify-center w-4 h-4 text-[10px] font-medium bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 rounded-sm hover:bg-blue-200 dark:hover:bg-blue-800/60 transition-colors ml-0.5 align-super cursor-pointer"
+          data-testid={`citation-badge-${number}`}
+        >
+          {number}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent 
+        className="w-72 p-0 shadow-lg" 
+        side="top" 
+        sideOffset={5}
+      >
+        <a
+          href={chunk.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block p-3 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors rounded-lg"
+          onClick={() => setOpen(false)}
+          data-testid={`citation-link-${number}`}
+        >
+          <div className="flex items-start gap-2">
+            <div className="flex-shrink-0 w-6 h-6 bg-blue-100 dark:bg-blue-900/30 rounded flex items-center justify-center">
+              <Link2 className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className="text-[10px] font-medium text-blue-600 dark:text-blue-400 px-1.5 py-0.5 bg-blue-50 dark:bg-blue-900/20 rounded">
+                  {sourceName}
+                </span>
+                <ExternalLink className="w-3 h-3 text-gray-400" />
+              </div>
+              <p className="text-sm font-medium text-gray-900 dark:text-gray-100 line-clamp-2 leading-snug">
+                {chunk.title}
+              </p>
+              {chunk.snippet && (
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">
+                  {chunk.snippet}
+                </p>
+              )}
+            </div>
+          </div>
+        </a>
+      </PopoverContent>
+    </Popover>
+  );
+};
+
+// 메시지 내용에 인용 번호를 삽입하는 컴포넌트 (Perplexity 스타일)
+// 마크다운을 한 번만 렌더링하고, 내용 끝에 인용 배지들을 인라인으로 추가
+interface CitationContentProps {
+  content: string;
+  sources?: MessageSources;
+}
+
+const CitationContent = ({ content, sources }: CitationContentProps) => {
+  // sources가 없거나 chunks가 없으면 일반 마크다운으로 렌더링
+  if (!sources?.chunks?.length) {
+    return (
+      <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
+        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+          {content}
+        </ReactMarkdown>
+      </div>
+    );
+  }
+
+  // 사용된 chunk indices 수집 (중복 제거, 순서 유지)
+  const usedChunkIndices = new Set<number>();
+  if (sources.supports?.length) {
+    sources.supports.forEach(support => {
+      support.chunkIndices.forEach(idx => {
+        if (sources.chunks[idx]) {
+          usedChunkIndices.add(idx);
+        }
+      });
+    });
+  } else {
+    // supports가 없으면 모든 chunks 사용
+    sources.chunks.forEach((_, idx) => usedChunkIndices.add(idx));
+  }
+
+  // chunk index -> 표시 번호 매핑 (1부터 시작)
+  const chunkNumberMap = new Map<number, number>();
+  let num = 1;
+  usedChunkIndices.forEach(idx => {
+    chunkNumberMap.set(idx, num++);
+  });
+
+  // 사용된 chunks 배열 (표시 순서대로)
+  const usedChunks = Array.from(usedChunkIndices).map(idx => ({
+    index: idx,
+    number: chunkNumberMap.get(idx)!,
+    chunk: sources.chunks[idx]
+  }));
+
+  // remark 플러그인: AST의 마지막 인라인 노드에 인용 배지 마커 텍스트 추가
+  // ReactMarkdown이 커스텀 노드 타입을 인식하지 못하므로, 특수 마커 텍스트를 삽입하고
+  // 렌더링 시 text 컴포넌트에서 이를 배지로 교체
+  const CITATION_MARKER = '\u200B{{CITE_BADGES}}\u200B'; // Zero-width space로 감싸서 고유성 보장
+  
+  const remarkCitationPlugin = () => {
+    return (tree: any) => {
+      // 인라인 컨텐츠를 포함할 수 있는 모든 블록 타입
+      const inlineContainerTypes = ['paragraph', 'heading', 'tableCell'];
+      
+      // AST의 마지막 인라인 컨테이너 찾기
+      const findLastInlineContainer = (node: any): any => {
+        if (!node.children || node.children.length === 0) return null;
+        
+        // 마지막 자식부터 역순으로 검색
+        for (let i = node.children.length - 1; i >= 0; i--) {
+          const child = node.children[i];
+          
+          // 인라인 컨텐츠를 포함하는 노드
+          if (inlineContainerTypes.includes(child.type)) {
+            return child;
+          }
+          
+          // list, blockquote 등 중첩 구조 재귀 검색
+          if (child.children) {
+            const found = findLastInlineContainer(child);
+            if (found) return found;
+          }
+        }
+        return null;
+      };
+      
+      const lastContainer = findLastInlineContainer(tree);
+      if (lastContainer && lastContainer.children) {
+        // 마커 텍스트 노드 추가
+        lastContainer.children.push({
+          type: 'text',
+          value: CITATION_MARKER
+        });
+      }
+    };
+  };
+
+  // 텍스트 노드에서 마커를 인용 배지로 교체하는 헬퍼 함수
+  // Fragment를 사용하여 불필요한 span 래퍼 제거
+  const processNode = (node: any, key?: number): any => {
+    if (node === null || node === undefined) return node;
+    
+    // 문자열 노드: 마커 포함 시 배지로 교체
+    if (typeof node === 'string') {
+      if (node.includes(CITATION_MARKER)) {
+        const parts = node.split(CITATION_MARKER);
+        return (
+          <>
+            {parts[0]}
+            <span className="inline-flex flex-wrap gap-0.5 ml-0.5 align-super" key="cite-badges">
+              {usedChunks.map(({ number, chunk }) => (
+                <CitationBadge 
+                  key={`cite-${number}`} 
+                  number={number} 
+                  chunk={chunk} 
+                />
+              ))}
+            </span>
+            {parts.slice(1).join('')}
+          </>
+        );
+      }
+      return node;
+    }
+    
+    // 배열: Fragment로 감싸서 반환 (span 래퍼 제거)
+    if (Array.isArray(node)) {
+      let hasChanges = false;
+      const processed = node.map((n, i) => {
+        const result = processNode(n, i);
+        if (result !== n) hasChanges = true;
+        return result;
+      });
+      return hasChanges ? processed : node;
+    }
+    
+    // React element: cloneElement 사용하여 children만 교체
+    if (node?.props?.children !== undefined && node?.type) {
+      const processed = processNode(node.props.children);
+      if (processed !== node.props.children) {
+        // React.cloneElement 대신 직접 복사 (타입 안전성)
+        return { ...node, props: { ...node.props, children: processed } };
+      }
+    }
+    
+    return node;
+  };
+
+  // HOC: 모든 인라인 컨테이너에 마커 처리 적용
+  const withCitationProcessing = (Tag: string) => ({ children, ...props }: any) => {
+    const processedChildren = processNode(children);
+    const Component = Tag as any;
+    return <Component {...props}>{processedChildren}</Component>;
+  };
+
+  // ReactMarkdown 커스텀 컴포넌트 - 모든 인라인 컨테이너에 마커 처리 적용
+  const components = {
+    p: withCitationProcessing('p'),
+    h1: withCitationProcessing('h1'),
+    h2: withCitationProcessing('h2'),
+    h3: withCitationProcessing('h3'),
+    h4: withCitationProcessing('h4'),
+    h5: withCitationProcessing('h5'),
+    h6: withCitationProcessing('h6'),
+    li: withCitationProcessing('li'),
+    td: withCitationProcessing('td'),
+    th: withCitationProcessing('th'),
+    blockquote: withCitationProcessing('blockquote'),
+  };
+
+  return (
+    <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
+      <ReactMarkdown 
+        remarkPlugins={[remarkGfm, remarkCitationPlugin]}
+        components={components}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
+  );
 };
 
 export default function CallNAskUnified({ embedCode, guestToken, agents, groupChatId, onAgentsUpdate }: CallNAskUnifiedProps) {
@@ -1702,15 +1998,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 borderColor: charColor.border
                               }}
                             >
-                              <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
-                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                  {(() => {
-                                    let cleanContent = message.content;
-                                    cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
-                                    return cleanContent.trim();
-                                  })()}
-                                </ReactMarkdown>
-                              </div>
+                              {/* 📚 Perplexity 스타일 인용 지원 */}
+                              <CitationContent
+                                content={(() => {
+                                  let cleanContent = message.content;
+                                  cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
+                                  return cleanContent.trim();
+                                })()}
+                                sources={message.sources}
+                              />
                             </div>
                           </div>
                         </div>
@@ -1742,9 +2038,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         style={{ marginBottom: '8px' }}
                       >
                         <div className={`${isUser ? '' : 'prose prose-sm max-w-none dark:prose-invert'} leading-relaxed`}>
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                            {message.content}
-                          </ReactMarkdown>
+                          {/* 📚 사용자 메시지가 아닌 경우 Perplexity 스타일 인용 지원 */}
+                          {isUser ? (
+                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                              {message.content}
+                            </ReactMarkdown>
+                          ) : (
+                            <CitationContent
+                              content={message.content}
+                              sources={message.sources}
+                            />
+                          )}
                         </div>
                       </div>
                     )}
