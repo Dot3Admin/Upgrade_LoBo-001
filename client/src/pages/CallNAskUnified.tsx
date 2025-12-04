@@ -1102,24 +1102,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     expandSpeakerMutation.mutate(speaker);
   };
 
-  const handleSubmit = (e: React.FormEvent | React.KeyboardEvent) => {
-    e.preventDefault();
-    
-    const currentTimeStamp = 'timeStamp' in e ? e.timeStamp : Date.now();
-    if (currentTimeStamp === lastSubmitTimeStamp.current) {
-      return;
-    }
-    lastSubmitTimeStamp.current = currentTimeStamp;
-    
+  // 📰 Step 47: 핵심 제출 로직 추출 (직접 호출 가능)
+  const submitQuestion = (question: string) => {
     if (sendMessageMutation.isPending || isWaitingForResponse || scenarioMutation.isPending || disambiguateMutation.isPending || confirmCharacterMutation.isPending) {
       return;
     }
     
-    if (!messageInput.trim()) return;
+    if (!question.trim()) return;
 
-    const input = messageInput.trim();
+    const input = question.trim();
 
-    // 🎬 VERDICT 방식: 질문 우선 - 시나리오 기반 처리
     // Step 28: mutation 호출 전에 직접 ID 설정 (stale closure 방지)
     const lastMsg = messages[messages.length - 1];
     lastMessageIdWhenSent.current = lastMsg?.id ?? 0;
@@ -1132,12 +1124,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     scenarioMutation.mutate({ question: input });
   };
 
+  const handleSubmit = (e: React.FormEvent | React.KeyboardEvent) => {
+    e.preventDefault();
+    
+    const currentTimeStamp = 'timeStamp' in e ? e.timeStamp : Date.now();
+    if (currentTimeStamp === lastSubmitTimeStamp.current) {
+      return;
+    }
+    lastSubmitTimeStamp.current = currentTimeStamp;
+    
+    submitQuestion(messageInput);
+  };
+
   const handleFollowUpClick = (question: string) => {
     setMessageInput(question);
-    setTimeout(() => {
-      const fakeEvent = { preventDefault: () => {}, timeStamp: Date.now() } as any;
-      handleSubmit(fakeEvent);
-    }, 100);
+    submitQuestion(question);
   };
 
   const handleQuestionExampleClick = (example: TrendingTopic) => {
@@ -1453,7 +1454,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         key={news.id}
                         onClick={() => {
                           setMessageInput(news.verdictQuestion);
-                          handleSubmit(new Event('submit') as any, news.verdictQuestion);
+                          submitQuestion(news.verdictQuestion);
                         }}
                         className="w-full text-left p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-blue-50 dark:hover:bg-gray-750 transition-colors shadow-sm hover:shadow-md group"
                         data-testid={`news-item-${news.id}`}

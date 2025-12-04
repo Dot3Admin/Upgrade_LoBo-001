@@ -3,11 +3,11 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 // Google News RSS 피드 URL (카테고리별)
 const NEWS_FEEDS: Record<string, string> = {
   home: 'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko',
-  recommended: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGRqTVhZU0FtdHZHZ0pMVWlnQVAB?hl=ko&gl=KR&ceid=KR:ko',
+  recommended: 'https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=ko&gl=KR&ceid=KR:ko',
   korea: 'https://news.google.com/rss/topics/CAAqIQgKIhtDQkFTRGdvSUwyMHZNRE55YXpBU0FtdHZLQUFQAQ?hl=ko&gl=KR&ceid=KR:ko',
   world: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx1YlY4U0FtdHZHZ0pMVWlnQVAB?hl=ko&gl=KR&ceid=KR:ko',
   business: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx6TVdZU0FtdHZHZ0pMVWlnQVAB?hl=ko&gl=KR&ceid=KR:ko',
-  technology: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGRqTVhZU0FtdHZHZ0pMVWlnQVAB?hl=ko&gl=KR&ceid=KR:ko',
+  technology: 'https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=ko&gl=KR&ceid=KR:ko',
   entertainment: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNREpxYW5RU0FtdHZHZ0pMVWlnQVAB?hl=ko&gl=KR&ceid=KR:ko',
   sports: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRFp1ZEdvU0FtdHZHZ0pMVWlnQVAB?hl=ko&gl=KR&ceid=KR:ko',
   health: 'https://news.google.com/rss/topics/CAAqIQgKIhtDQkFTRGdvSUwyMHZNR3QwTlRFU0FtdHZLQUFQAQ?hl=ko&gl=KR&ceid=KR:ko'
@@ -16,11 +16,11 @@ const NEWS_FEEDS: Record<string, string> = {
 // 섹션 이름 (한글)
 export const SECTION_NAMES: Record<string, string> = {
   home: '홈',
-  recommended: '추천',
+  recommended: '과학',
   korea: '대한민국',
   world: '세계',
   business: '비즈니스',
-  technology: '과학&기술',
+  technology: '기술',
   entertainment: '엔터테인먼트',
   sports: '스포츠',
   health: '건강'
