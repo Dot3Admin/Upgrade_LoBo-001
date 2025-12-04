@@ -261,6 +261,55 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [loadingSpeakers, setLoadingSpeakers] = useState(false);
   const [expandingSpeaker, setExpandingSpeaker] = useState<string | null>(null);
   const speakersLoadedRef = useRef(false);
+  
+  // 🖱️ 드래그 스크롤을 위한 ref와 상태
+  const speakerChipsRef = useRef<HTMLDivElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [hasDragged, setHasDragged] = useState(false); // 실제 드래그 발생 여부
+  const [dragStartX, setDragStartX] = useState(0);
+  const [scrollStartX, setScrollStartX] = useState(0);
+  
+  // 드래그 스크롤 핸들러
+  const handleDragStart = (e: React.MouseEvent | React.TouchEvent) => {
+    const container = speakerChipsRef.current;
+    if (!container) return;
+    
+    setIsDragging(true);
+    setHasDragged(false);
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    setDragStartX(clientX);
+    setScrollStartX(container.scrollLeft);
+    container.style.cursor = 'grabbing';
+    container.style.userSelect = 'none';
+  };
+  
+  const handleDragMove = (e: React.MouseEvent | React.TouchEvent) => {
+    if (!isDragging) return;
+    const container = speakerChipsRef.current;
+    if (!container) return;
+    
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const deltaX = dragStartX - clientX;
+    
+    // 5px 이상 이동하면 드래그로 판단
+    if (Math.abs(deltaX) > 5) {
+      setHasDragged(true);
+      e.preventDefault();
+    }
+    
+    container.scrollLeft = scrollStartX + deltaX;
+  };
+  
+  const handleDragEnd = () => {
+    const container = speakerChipsRef.current;
+    if (container) {
+      container.style.cursor = 'grab';
+      container.style.userSelect = '';
+    }
+    setIsDragging(false);
+    // hasDragged는 클릭 핸들러에서 리셋
+    setTimeout(() => setHasDragged(false), 50);
+  };
 
   // 📰 Google News 상태
   const [selectedNewsSection, setSelectedNewsSection] = useState<string>('home');
@@ -1829,13 +1878,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {/* 가로 스크롤 가능한 한 행 - 좌우 드래그 */}
               <div className="relative -mx-4 overflow-hidden">
                 <div 
+                  ref={speakerChipsRef}
                   className="overflow-x-auto scrollbar-hide px-4 pt-2 pb-2"
                   style={{ 
                     WebkitOverflowScrolling: 'touch',
                     scrollbarWidth: 'none',
                     msOverflowStyle: 'none',
-                    cursor: 'grab'
+                    cursor: isDragging ? 'grabbing' : 'grab'
                   }}
+                  onMouseDown={handleDragStart}
+                  onMouseMove={handleDragMove}
+                  onMouseUp={handleDragEnd}
+                  onMouseLeave={handleDragEnd}
+                  onTouchStart={handleDragStart}
+                  onTouchMove={handleDragMove}
+                  onTouchEnd={handleDragEnd}
                 >
                   <div className="flex gap-3 min-w-max pr-4">
                     {speakerChips.map((speaker, idx) => {
@@ -1851,7 +1908,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       return (
                         <button
                           key={`speaker-${idx}-${speaker.name}`}
-                          onClick={() => handleSpeakerChipClick(speaker)}
+                          onClick={(e) => {
+                            if (hasDragged) {
+                              e.preventDefault();
+                              return;
+                            }
+                            handleSpeakerChipClick(speaker);
+                          }}
                           disabled={expandSpeakerMutation.isPending}
                           className={`
                             flex-shrink-0 flex flex-col items-center px-4 py-2 rounded-xl text-sm
