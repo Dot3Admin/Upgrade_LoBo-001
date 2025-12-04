@@ -1473,7 +1473,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     </p>
                   </div>
                 ) : currentSectionNews.length > 0 ? (
-                  <div className="space-y-3">
+                  <div className="space-y-2">
                     {currentSectionNews.map((news) => (
                       <button
                         key={news.id}
@@ -1481,22 +1481,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           setMessageInput(news.verdictQuestion);
                           submitQuestion(news.verdictQuestion);
                         }}
-                        className="w-full text-left p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-blue-50 dark:hover:bg-gray-750 transition-colors shadow-sm hover:shadow-md group"
+                        className="w-full text-left px-3 py-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-blue-50 dark:hover:bg-gray-750 transition-colors hover:shadow-sm group"
                         data-testid={`news-item-${news.id}`}
                         disabled={sendMessageMutation.isPending || isWaitingForResponse}
                       >
                         <div className="flex items-start gap-3">
                           <div className="flex-shrink-0 mt-0.5">
-                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center text-white shadow-lg group-hover:shadow-xl transition-shadow">
-                              {NEWS_SECTION_ICONS[news.section] || <Newspaper className="w-5 h-5" />}
+                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center text-white">
+                              {NEWS_SECTION_ICONS[news.section] || <Newspaper className="w-4 h-4" />}
                             </div>
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-1">
-                              <Badge variant="outline" className="text-xs px-1.5 py-0 text-gray-500">
-                                {news.source}
-                              </Badge>
-                            </div>
                             <p className="text-sm font-medium text-gray-900 dark:text-white mb-1 line-clamp-2">
                               {news.title}
                             </p>
