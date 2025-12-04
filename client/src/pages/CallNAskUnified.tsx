@@ -1518,6 +1518,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </div>
         ) : (
           /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
+          <div className="flex-1 overflow-y-auto px-4 py-4">
           <div className="space-y-4 max-w-3xl mx-auto">
             {displayedMessages.map((message) => {
               const verdictCharacterName = !message.senderName ? extractCharacterNameFromMessage(message.content) : null;
@@ -1811,6 +1812,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             )}
 
             <div ref={messagesEndRef} />
+          </div>
           </div>
         )}
       </div>
