@@ -1408,13 +1408,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       </div>
 
       {/* 2. 중앙 영역 (Empty State / 대화 내용) */}
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto">
         {displayedMessages.length === 0 ? (
           /* Empty State - 질문 우선 방식 */
-          <div className="flex flex-col items-center justify-center h-full px-4 py-8">
-            <div className="max-w-2xl w-full space-y-8">
+          <div className="flex flex-col px-4 py-4">
+            <div className="max-w-2xl w-full mx-auto space-y-6">
               {/* 상단: 질문 입력 안내 */}
-              <div className="text-center space-y-4">
+              <div className="text-center space-y-2 pt-2">
                 <p className="text-lg font-medium text-gray-700 dark:text-gray-300">
                   무엇이 궁금하신가요?
                 </p>
@@ -1423,46 +1423,46 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </p>
               </div>
 
-              {/* 📰 Google News 섹션 */}
-              <div className="space-y-4">
-                {/* 고정 섹션 프레임 */}
-                <div className="sticky top-0 z-10 bg-white dark:bg-gray-900 -mx-4 px-4 py-3 border-b border-gray-200 dark:border-gray-700 shadow-sm">
-                  {/* 섹션 헤더 */}
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <Newspaper className="w-5 h-5 text-blue-600" />
-                      <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                        오늘의 뉴스
-                      </h2>
-                    </div>
-                    {newsData?.cacheStatus?.lastUpdated && (
-                      <span className="text-xs text-gray-400">
-                        업데이트: {new Date(newsData.cacheStatus.lastUpdated).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    )}
+              {/* 📰 Google News 섹션 - 헤더와 탭 */}
+              <div className="bg-white dark:bg-gray-900 rounded-lg">
+                {/* 섹션 헤더 */}
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Newspaper className="w-5 h-5 text-blue-600" />
+                    <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                      오늘의 뉴스
+                    </h2>
                   </div>
+                  {newsData?.cacheStatus?.lastUpdated && (
+                    <span className="text-xs text-gray-400">
+                      업데이트: {new Date(newsData.cacheStatus.lastUpdated).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  )}
+                </div>
 
-                  {/* 섹션 탭 (스크롤 가능) */}
-                  <div className="overflow-x-auto -mx-4 px-4 scrollbar-hide">
-                    <div className="flex gap-2 min-w-max pb-1">
-                      {newsData?.sections && Object.entries(newsData.sections).map(([key, name]) => (
-                        <button
-                          key={key}
-                          onClick={() => setSelectedNewsSection(key)}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
-                            selectedNewsSection === key
-                              ? 'bg-blue-600 text-white shadow-md'
-                              : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
-                          }`}
-                          data-testid={`news-section-${key}`}
-                        >
-                          {NEWS_SECTION_ICONS[key]}
-                          {name}
-                        </button>
-                      ))}
-                    </div>
+                {/* 섹션 탭 (스크롤 가능) */}
+                <div className="overflow-x-auto scrollbar-hide -mx-4 px-4 mb-4">
+                  <div className="flex gap-2 min-w-max pb-1">
+                    {newsData?.sections && Object.entries(newsData.sections).map(([key, name]) => (
+                      <button
+                        key={key}
+                        onClick={() => setSelectedNewsSection(key)}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
+                          selectedNewsSection === key
+                            ? 'bg-blue-600 text-white shadow-md'
+                            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                        }`}
+                        data-testid={`news-section-${key}`}
+                      >
+                        {NEWS_SECTION_ICONS[key]}
+                        {name}
+                      </button>
+                    ))}
                   </div>
                 </div>
+
+                {/* 구분선 - 탭과 뉴스 목록 사이 */}
+                <div className="border-t border-gray-200 dark:border-gray-700 -mx-4 mb-4"></div>
 
                 {/* 뉴스 목록 */}
                 {isNewsLoading ? (
@@ -1816,58 +1816,67 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               <p className="text-xs text-center text-gray-500 dark:text-gray-400">
                 다른 관점을 듣고 싶으신가요? 아래 인물을 클릭하세요
               </p>
-              {/* 가로 스크롤 가능한 한 행 */}
-              <div className="overflow-x-auto scrollbar-hide -mx-4 px-4">
-                <div className="flex gap-2 min-w-max pb-1">
-                  {speakerChips.map((speaker, idx) => {
-                    const isExpanding = expandingSpeaker === speaker.name;
-                    const stanceColors: Record<string, { bg: string; border: string; text: string }> = {
-                      'support': { bg: 'bg-blue-50 dark:bg-blue-900/20', border: 'border-blue-200 dark:border-blue-700', text: 'text-blue-700 dark:text-blue-300' },
-                      'oppose': { bg: 'bg-red-50 dark:bg-red-900/20', border: 'border-red-200 dark:border-red-700', text: 'text-red-700 dark:text-red-300' },
-                      'neutral': { bg: 'bg-gray-50 dark:bg-gray-800', border: 'border-gray-200 dark:border-gray-600', text: 'text-gray-700 dark:text-gray-300' },
-                      'authority': { bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-700', text: 'text-purple-700 dark:text-purple-300' }
-                    };
-                    const colors = stanceColors[speaker.stance] || stanceColors['neutral'];
-                    
-                    return (
-                      <button
-                        key={`speaker-${idx}-${speaker.name}`}
-                        onClick={() => handleSpeakerChipClick(speaker)}
-                        disabled={expandSpeakerMutation.isPending}
-                        className={`
-                          flex flex-col items-center px-4 py-2 rounded-xl text-sm
-                          border transition-all duration-200 min-w-[100px]
-                          ${colors.bg} ${colors.border}
-                          ${speaker.isExisting 
-                            ? 'ring-2 ring-offset-1 ring-opacity-50 ring-current' 
-                            : 'opacity-80 hover:opacity-100'}
-                          hover:shadow-md hover:scale-105 active:scale-95
-                          disabled:opacity-50 disabled:cursor-not-allowed
-                        `}
-                        data-testid={`speaker-chip-${idx}`}
-                        title={speaker.reason}
-                      >
-                        {isExpanding ? (
-                          <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                        ) : (
-                          <>
-                            {/* 이름 (위) */}
-                            <span className={`font-medium ${colors.text} flex items-center gap-1`}>
-                              {speaker.speaker_icon}
-                              <span className="max-w-[100px] truncate">{speaker.name}</span>
-                              {speaker.isExisting && <span className="text-xs opacity-70">✓</span>}
-                            </span>
-                            {/* 직책 (아래) */}
-                            {speaker.title && (
-                              <span className="text-[10px] text-gray-500 dark:text-gray-400 max-w-[100px] truncate">
-                                {speaker.title}
+              {/* 가로 스크롤 가능한 한 행 - 좌우 드래그 */}
+              <div className="relative -mx-4">
+                <div 
+                  className="overflow-x-auto scrollbar-hide px-4 pb-2"
+                  style={{ 
+                    WebkitOverflowScrolling: 'touch',
+                    scrollbarWidth: 'none',
+                    msOverflowStyle: 'none'
+                  }}
+                >
+                  <div className="flex gap-3 min-w-max">
+                    {speakerChips.map((speaker, idx) => {
+                      const isExpanding = expandingSpeaker === speaker.name;
+                      const stanceColors: Record<string, { bg: string; border: string; text: string }> = {
+                        'support': { bg: 'bg-blue-50 dark:bg-blue-900/20', border: 'border-blue-200 dark:border-blue-700', text: 'text-blue-700 dark:text-blue-300' },
+                        'oppose': { bg: 'bg-red-50 dark:bg-red-900/20', border: 'border-red-200 dark:border-red-700', text: 'text-red-700 dark:text-red-300' },
+                        'neutral': { bg: 'bg-gray-50 dark:bg-gray-800', border: 'border-gray-200 dark:border-gray-600', text: 'text-gray-700 dark:text-gray-300' },
+                        'authority': { bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-700', text: 'text-purple-700 dark:text-purple-300' }
+                      };
+                      const colors = stanceColors[speaker.stance] || stanceColors['neutral'];
+                      
+                      return (
+                        <button
+                          key={`speaker-${idx}-${speaker.name}`}
+                          onClick={() => handleSpeakerChipClick(speaker)}
+                          disabled={expandSpeakerMutation.isPending}
+                          className={`
+                            flex-shrink-0 flex flex-col items-center px-4 py-2 rounded-xl text-sm
+                            border transition-all duration-200 min-w-[90px]
+                            ${colors.bg} ${colors.border}
+                            ${speaker.isExisting 
+                              ? 'ring-2 ring-offset-1 ring-opacity-50 ring-current' 
+                              : 'opacity-80 hover:opacity-100'}
+                            hover:shadow-md active:scale-95
+                            disabled:opacity-50 disabled:cursor-not-allowed
+                          `}
+                          data-testid={`speaker-chip-${idx}`}
+                          title={speaker.reason}
+                        >
+                          {isExpanding ? (
+                            <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                          ) : (
+                            <>
+                              {/* 이름 (위) */}
+                              <span className={`font-medium ${colors.text} flex items-center gap-1 whitespace-nowrap`}>
+                                {speaker.speaker_icon}
+                                <span>{speaker.name}</span>
+                                {speaker.isExisting && <span className="text-xs opacity-70">✓</span>}
                               </span>
-                            )}
-                          </>
-                        )}
-                      </button>
-                    );
-                  })}
+                              {/* 직책 (아래) */}
+                              {speaker.title && (
+                                <span className="text-[10px] text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                                  {speaker.title}
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>
