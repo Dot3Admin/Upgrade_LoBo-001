@@ -16,6 +16,7 @@ const NEWS_FEEDS: Record<string, string> = {
 
 // 캐시 초기화 완료 플래그
 let cacheInitialized = false;
+let cacheInitializationPromise: Promise<void> | null = null;
 
 // 섹션 이름 (한글)
 export const SECTION_NAMES: Record<string, string> = {
@@ -118,8 +119,8 @@ VERDICT는 다양한 관점의 인물들이 토론하는 서비스입니다.
   }
 }
 
-// 특정 섹션의 뉴스 가져오기
-async function fetchNewsForSection(section: string): Promise<NewsItem[]> {
+// 특정 섹션의 뉴스 가져오기 (LLM 변환 없이 빠르게)
+async function fetchNewsForSection(section: string, skipLLM: boolean = false): Promise<NewsItem[]> {
   const feedUrl = NEWS_FEEDS[section];
   if (!feedUrl) {
     console.error(`[GoogleNews] Unknown section: ${section}`);
@@ -128,13 +129,21 @@ async function fetchNewsForSection(section: string): Promise<NewsItem[]> {
   
   try {
     console.log(`[GoogleNews] Fetching ${section} from: ${feedUrl}`);
+    
+    // AbortController로 30초 타임아웃 설정
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    
     const response = await fetch(feedUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'application/rss+xml, application/xml, text/xml, */*',
         'Accept-Language': 'ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7'
-      }
+      },
+      signal: controller.signal
     });
+    
+    clearTimeout(timeoutId);
     
     if (!response.ok) {
       console.error(`[GoogleNews] HTTP error for ${section}: ${response.status}`);
@@ -145,6 +154,21 @@ async function fetchNewsForSection(section: string): Promise<NewsItem[]> {
     console.log(`[GoogleNews] ${section} XML length: ${xml.length}, contains items: ${xml.includes('<item>')}`);
     const rawItems = parseRSSXML(xml);
     console.log(`[GoogleNews] ${section} parsed ${rawItems.length} raw items`);
+    
+    // 빠른 초기화 모드: LLM 변환 없이 기본 질문 형식 사용
+    if (skipLLM) {
+      const items = rawItems.slice(0, 15).map((item, idx) => ({
+        id: `${section}-${idx}-${Date.now()}`,
+        title: item.title,
+        verdictQuestion: `${item.title}에 대해 당사자들은 어떤 입장일까요?`,
+        source: item.source,
+        link: item.link,
+        pubDate: item.pubDate,
+        section
+      }));
+      console.log(`[GoogleNews] Fast-fetched ${items.length} items for ${section}`);
+      return items;
+    }
     
     // LLM으로 질문 변환 (병렬 처리, 최대 15개)
     const items: NewsItem[] = [];
@@ -218,14 +242,14 @@ function shouldUpdate(): boolean {
 }
 
 // 모든 섹션 뉴스 가져오기 (캐싱 포함)
-export async function getAllNews(forceRefresh: boolean = false): Promise<Record<string, CachedNews>> {
+export async function getAllNews(forceRefresh: boolean = false, fastMode: boolean = false): Promise<Record<string, CachedNews>> {
   // 강제 새로고침이 아니고 캐시 초기화 완료됐고 업데이트가 필요없으면 캐시 반환
   if (!forceRefresh && cacheInitialized && !shouldUpdate() && Object.keys(newsCache).length > 0) {
     console.log('[GoogleNews] Returning cached news');
     return newsCache;
   }
   
-  console.log('[GoogleNews] Fetching all sections...');
+  console.log(`[GoogleNews] Fetching all sections... (fastMode: ${fastMode})`);
   lastFetchTime = Date.now();
   
   const sections = Object.keys(NEWS_FEEDS);
@@ -234,15 +258,16 @@ export async function getAllNews(forceRefresh: boolean = false): Promise<Record<
   // 섹션별로 순차 처리 (API 부하 방지)
   for (const section of sections) {
     try {
-      const items = await fetchNewsForSection(section);
+      // fastMode: LLM 변환 스킵하여 빠르게 캐싱
+      const items = await fetchNewsForSection(section, fastMode);
       newsCache[section] = {
         items,
         lastUpdated: new Date().toISOString(),
         nextUpdate: nextUpdate.toISOString()
       };
       
-      // 각 섹션 간 500ms 대기 (rate limiting)
-      await new Promise(resolve => setTimeout(resolve, 500));
+      // 각 섹션 간 300ms 대기 (rate limiting - fast mode에서는 더 빠르게)
+      await new Promise(resolve => setTimeout(resolve, fastMode ? 300 : 500));
     } catch (error) {
       console.error(`[GoogleNews] Error fetching ${section}:`, error);
     }
@@ -256,6 +281,26 @@ export async function getAllNews(forceRefresh: boolean = false): Promise<Record<
 // 캐시 초기화 상태 확인
 export function isCacheReady(): boolean {
   return cacheInitialized;
+}
+
+// 캐시 초기화가 완료될 때까지 대기
+export async function waitForCacheReady(timeoutMs: number = 60000): Promise<boolean> {
+  if (cacheInitialized) return true;
+  
+  if (cacheInitializationPromise) {
+    try {
+      await Promise.race([
+        cacheInitializationPromise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Cache init timeout')), timeoutMs))
+      ]);
+      return cacheInitialized;
+    } catch (error) {
+      console.error('[GoogleNews] Wait for cache timeout:', error);
+      return false;
+    }
+  }
+  
+  return false;
 }
 
 // 특정 섹션 뉴스만 가져오기
@@ -303,9 +348,25 @@ export function getCacheStatus(): {
   };
 }
 
-// 서버 시작 시 초기화
+// 서버 시작 시 초기화 (fast mode로 빠르게 캐싱)
 export async function initializeNewsCache(): Promise<void> {
-  console.log('[GoogleNews] Initializing news cache...');
-  await getAllNews(true);
-  console.log('[GoogleNews] News cache initialized');
+  if (cacheInitializationPromise) {
+    console.log('[GoogleNews] Cache initialization already in progress, waiting...');
+    return cacheInitializationPromise;
+  }
+  
+  console.log('[GoogleNews] Initializing news cache (fast mode)...');
+  
+  cacheInitializationPromise = (async () => {
+    try {
+      // Fast mode: LLM 변환 없이 빠르게 초기화 (약 30초 이내)
+      await getAllNews(true, true);
+      console.log('[GoogleNews] News cache initialized (fast mode)');
+    } catch (error) {
+      console.error('[GoogleNews] Cache initialization failed:', error);
+      throw error;
+    }
+  })();
+  
+  return cacheInitializationPromise;
 }
