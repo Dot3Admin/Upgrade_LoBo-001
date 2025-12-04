@@ -1397,25 +1397,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               VERDICT
             </h1>
             {/* 슬로건 */}
-            <p className="text-sm md:text-base text-gray-600 dark:text-gray-400">
-              질문하면, 다양한 관점의 인물들이 시나리오로 답합니다.
+            <p className="text-sm md:text-base font-semibold text-gray-700 dark:text-gray-300 tracking-wide">
+              KILL SEARCH
+            </p>
+            <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400 italic">
+              From Information to Judgment.
             </p>
           </div>
-
-          {/* 현재 관점 표시 */}
-          {activeAgent && (
-            <div className="flex items-center justify-center gap-2 max-w-3xl mx-auto">
-              <div
-                className="w-8 h-8 rounded-full flex items-center justify-center text-lg"
-                style={{ backgroundColor: activeAgent.backgroundColor }}
-              >
-                <span>{activeAgent.icon || '🤖'}</span>
-              </div>
-              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                {activeAgent.name}의 관점
-              </span>
-            </div>
-          )}
         </div>
       </div>
 
