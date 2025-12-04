@@ -41,6 +41,7 @@ import { processDocument, analyzeVisualContent } from "./documentProcessor";
 import { optimizeTokenUsage, compressDocumentChunks, filterSystemMessages } from "./tokenOptimizer";
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { UAParser } from 'ua-parser-js';
+import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, SECTION_NAMES } from './googleNewsService';
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -994,6 +995,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Setup document fix endpoint
   setupDocumentFix(app);
+
+  // Initialize Google News cache (background, non-blocking)
+  initializeNewsCache().catch(err => {
+    console.error('[GoogleNews] Failed to initialize cache:', err);
+  });
+
+  // 📰 Google News API Routes (공개 - 인증 불필요)
+  app.get('/api/news', async (req, res) => {
+    try {
+      const forceRefresh = req.query.refresh === 'true';
+      const news = await getAllNews(forceRefresh);
+      res.json({
+        success: true,
+        sections: SECTION_NAMES,
+        news,
+        cacheStatus: getCacheStatus()
+      });
+    } catch (error) {
+      console.error('[GoogleNews] API error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch news' });
+    }
+  });
+
+  app.get('/api/news/:section', async (req, res) => {
+    try {
+      const { section } = req.params;
+      const sectionNews = await getNewsBySection(section);
+      
+      if (!sectionNews) {
+        return res.status(404).json({ success: false, error: 'Section not found' });
+      }
+      
+      res.json({
+        success: true,
+        section,
+        sectionName: SECTION_NAMES[section] || section,
+        ...sectionNews
+      });
+    } catch (error) {
+      console.error(`[GoogleNews] API error for section ${req.params.section}:`, error);
+      res.status(500).json({ success: false, error: 'Failed to fetch section news' });
+    }
+  });
+
+  app.get('/api/news-status', async (req, res) => {
+    res.json(getCacheStatus());
+  });
 
   // Note: Auth routes are now handled in setupAuth() function
 
