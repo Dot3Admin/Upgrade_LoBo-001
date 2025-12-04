@@ -440,6 +440,27 @@
   border-bottom-left-radius: 10px;
 }
 
+/* 사용자 질문 - 말풍선 없는 심플 스타일 */
+.user-question {
+  max-width: 100%;
+  width: 100%;
+  text-align: center;
+  padding: 16px 24px;
+  margin: 16px 0 24px 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #1a1a1a;
+  line-height: 1.6;
+  word-break: keep-all;
+  border-bottom: 2px solid #e5e5ea;
+  background: transparent;
+}
+
+.dark .user-question {
+  color: #ffffff;
+  border-bottom-color: #3A3A3C;
+}
+
 /* AI 메시지 - Apple Messages 스타일 */
 .minimal-message.assistant {
   background: #e5e5ea;

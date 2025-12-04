@@ -1529,10 +1529,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               return (
                 <div
                   key={`${message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}
-                  className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
+                  className={`flex ${isUser ? 'justify-center' : 'justify-start'}`}
                   data-testid={`message-${message.id}`}
                 >
-                  <div className={`max-w-[80%] ${isUser ? 'order-2' : 'order-1'}`}>
+                  <div className={`${isUser ? 'w-full' : 'max-w-[80%]'} ${isUser ? '' : 'order-1'}`}>
                     {/* VERDICT 캐릭터 메시지 - Step 45: 통일된 포맷 + 캐릭터별 색상 */}
                     {isVerdictMessage && verdictCharacterName && (() => {
                       const charColor = getCharacterColor(verdictCharacterName);
@@ -1613,7 +1613,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     {/* 일반 메시지 (VERDICT이 아닌 경우) */}
                     {!isVerdictMessage && (
                       <div
-                        className={`minimal-message ${isUser ? 'user' : 'assistant'}`}
+                        className={isUser ? 'user-question' : 'minimal-message assistant'}
                         style={{ marginBottom: '8px' }}
                       >
                         <div className={`${isUser ? '' : 'prose prose-sm max-w-none dark:prose-invert'} leading-relaxed`}>
@@ -1765,7 +1765,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     )}
 
                     {isUser && (
-                      <div className="text-xs text-gray-500 mt-1 text-right">
+                      <div className="text-xs text-gray-400 dark:text-gray-500 mt-1 text-center">
                         {formatMessageTime(message.createdAt)}
                       </div>
                     )}
