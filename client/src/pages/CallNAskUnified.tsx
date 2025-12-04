@@ -124,6 +124,19 @@ const NEWS_SECTION_ICONS: Record<string, JSX.Element> = {
   health: <Heart className="w-4 h-4" />
 };
 
+// 📰 뉴스 제목 정리 함수 - 출처와 불필요한 태그 제거
+const cleanNewsTitle = (title: string): string => {
+  let cleaned = title;
+  
+  // 1. 끝부분의 출처 제거 (- 경향신문, - 조선일보, - 한겨레 등)
+  cleaned = cleaned.replace(/\s*[-–]\s*[가-힣A-Za-z0-9\s]+$/, '');
+  
+  // 2. 앞부분의 태그 제거 ([르포], [속보], [단독], [인터뷰], [기획] 등)
+  cleaned = cleaned.replace(/^\s*\[[^\]]+\]\s*/g, '');
+  
+  return cleaned.trim();
+};
+
 // 🎨 CSS 색상 이름 → rgba 변환 함수
 const getColorWithOpacity = (color: string, opacity: number): string => {
   const colorMap: Record<string, string> = {
@@ -1484,7 +1497,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           </div>
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-medium text-gray-900 dark:text-white mb-1 line-clamp-2">
-                              {news.title}
+                              {cleanNewsTitle(news.title)}
                             </p>
                             <p className="text-sm text-blue-600 dark:text-blue-400 leading-relaxed line-clamp-1">
                               "{news.verdictQuestion}"
