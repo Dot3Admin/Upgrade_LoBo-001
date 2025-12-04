@@ -41,7 +41,7 @@ import { processDocument, analyzeVisualContent } from "./documentProcessor";
 import { optimizeTokenUsage, compressDocumentChunks, filterSystemMessages } from "./tokenOptimizer";
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { UAParser } from 'ua-parser-js';
-import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, SECTION_NAMES } from './googleNewsService';
+import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, isCacheReady, SECTION_NAMES } from './googleNewsService';
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -1005,7 +1005,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/news', async (req, res) => {
     try {
       const forceRefresh = req.query.refresh === 'true';
-      const news = await getAllNews(forceRefresh);
+      
+      // 캐시가 준비되지 않았으면 강제 새로고침
+      const news = await getAllNews(forceRefresh || !isCacheReady());
+      
       res.json({
         success: true,
         sections: SECTION_NAMES,

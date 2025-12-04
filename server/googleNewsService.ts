@@ -1,17 +1,21 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
-// Google News RSS 피드 URL (카테고리별)
+// Google News RSS 피드 URL (카테고리별) - 한국어 뉴스
+// 참고: https://news.google.com/rss/headlines/section/topic/{TOPIC}?hl=ko&gl=KR&ceid=KR:ko
 const NEWS_FEEDS: Record<string, string> = {
   home: 'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko',
   recommended: 'https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=ko&gl=KR&ceid=KR:ko',
-  korea: 'https://news.google.com/rss/topics/CAAqIQgKIhtDQkFTRGdvSUwyMHZNRE55YXpBU0FtdHZLQUFQAQ?hl=ko&gl=KR&ceid=KR:ko',
-  world: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx1YlY4U0FtdHZHZ0pMVWlnQVAB?hl=ko&gl=KR&ceid=KR:ko',
-  business: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx6TVdZU0FtdHZHZ0pMVWlnQVAB?hl=ko&gl=KR&ceid=KR:ko',
+  korea: 'https://news.google.com/rss/search?q=South+Korea+politics+society&hl=ko&gl=KR&ceid=KR:ko', // 대한민국 정치/사회
+  world: 'https://news.google.com/rss/headlines/section/topic/WORLD?hl=ko&gl=KR&ceid=KR:ko',
+  business: 'https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=ko&gl=KR&ceid=KR:ko',
   technology: 'https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=ko&gl=KR&ceid=KR:ko',
-  entertainment: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNREpxYW5RU0FtdHZHZ0pMVWlnQVAB?hl=ko&gl=KR&ceid=KR:ko',
-  sports: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRFp1ZEdvU0FtdHZHZ0pMVWlnQVAB?hl=ko&gl=KR&ceid=KR:ko',
-  health: 'https://news.google.com/rss/topics/CAAqIQgKIhtDQkFTRGdvSUwyMHZNR3QwTlRFU0FtdHZLQUFQAQ?hl=ko&gl=KR&ceid=KR:ko'
+  entertainment: 'https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=ko&gl=KR&ceid=KR:ko',
+  sports: 'https://news.google.com/rss/headlines/section/topic/SPORTS?hl=ko&gl=KR&ceid=KR:ko',
+  health: 'https://news.google.com/rss/headlines/section/topic/HEALTH?hl=ko&gl=KR&ceid=KR:ko'
 };
+
+// 캐시 초기화 완료 플래그
+let cacheInitialized = false;
 
 // 섹션 이름 (한글)
 export const SECTION_NAMES: Record<string, string> = {
@@ -54,7 +58,7 @@ function parseRSSXML(xml: string): { title: string; link: string; pubDate: strin
   const itemMatches = xml.match(/<item>([\s\S]*?)<\/item>/g);
   if (!itemMatches) return items;
   
-  for (const itemXml of itemMatches.slice(0, 15)) { // 최대 15개
+  for (const itemXml of itemMatches.slice(0, 20)) { // 최대 20개
     const titleMatch = itemXml.match(/<title><!\[CDATA\[(.*?)\]\]><\/title>|<title>(.*?)<\/title>/);
     const linkMatch = itemXml.match(/<link>(.*?)<\/link>/);
     const pubDateMatch = itemXml.match(/<pubDate>(.*?)<\/pubDate>/);
@@ -123,25 +127,30 @@ async function fetchNewsForSection(section: string): Promise<NewsItem[]> {
   }
   
   try {
-    console.log(`[GoogleNews] Fetching ${section}...`);
+    console.log(`[GoogleNews] Fetching ${section} from: ${feedUrl}`);
     const response = await fetch(feedUrl, {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; VERDICT/1.0)'
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'application/rss+xml, application/xml, text/xml, */*',
+        'Accept-Language': 'ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7'
       }
     });
     
     if (!response.ok) {
+      console.error(`[GoogleNews] HTTP error for ${section}: ${response.status}`);
       throw new Error(`HTTP ${response.status}`);
     }
     
     const xml = await response.text();
+    console.log(`[GoogleNews] ${section} XML length: ${xml.length}, contains items: ${xml.includes('<item>')}`);
     const rawItems = parseRSSXML(xml);
+    console.log(`[GoogleNews] ${section} parsed ${rawItems.length} raw items`);
     
-    // LLM으로 질문 변환 (병렬 처리, 최대 10개)
+    // LLM으로 질문 변환 (병렬 처리, 최대 15개)
     const items: NewsItem[] = [];
     const batchSize = 5;
     
-    for (let i = 0; i < Math.min(rawItems.length, 10); i += batchSize) {
+    for (let i = 0; i < Math.min(rawItems.length, 15); i += batchSize) {
       const batch = rawItems.slice(i, i + batchSize);
       const transformedBatch = await Promise.all(
         batch.map(async (item, idx) => {
@@ -210,8 +219,8 @@ function shouldUpdate(): boolean {
 
 // 모든 섹션 뉴스 가져오기 (캐싱 포함)
 export async function getAllNews(forceRefresh: boolean = false): Promise<Record<string, CachedNews>> {
-  // 강제 새로고침이 아니고 업데이트가 필요없으면 캐시 반환
-  if (!forceRefresh && !shouldUpdate() && Object.keys(newsCache).length > 0) {
+  // 강제 새로고침이 아니고 캐시 초기화 완료됐고 업데이트가 필요없으면 캐시 반환
+  if (!forceRefresh && cacheInitialized && !shouldUpdate() && Object.keys(newsCache).length > 0) {
     console.log('[GoogleNews] Returning cached news');
     return newsCache;
   }
@@ -232,15 +241,21 @@ export async function getAllNews(forceRefresh: boolean = false): Promise<Record<
         nextUpdate: nextUpdate.toISOString()
       };
       
-      // 각 섹션 간 1초 대기 (rate limiting)
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // 각 섹션 간 500ms 대기 (rate limiting)
+      await new Promise(resolve => setTimeout(resolve, 500));
     } catch (error) {
       console.error(`[GoogleNews] Error fetching ${section}:`, error);
     }
   }
   
+  cacheInitialized = true;
   console.log('[GoogleNews] All sections fetched');
   return newsCache;
+}
+
+// 캐시 초기화 상태 확인
+export function isCacheReady(): boolean {
+  return cacheInitialized;
 }
 
 // 특정 섹션 뉴스만 가져오기
