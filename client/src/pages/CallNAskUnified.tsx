@@ -1682,8 +1682,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       {/* 3. 하단 영역 (질문 입력 및 흥미 유발) */}
       <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
         <div className="max-w-3xl mx-auto space-y-3">
-          {/* 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물 */}
-          {speakerChips.length > 0 && !isWaitingForResponse && (
+          {/* 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물 (질문 후에만 표시) */}
+          {displayedMessages.length > 0 && speakerChips.length > 0 && !isWaitingForResponse && (
             <div className="space-y-2">
               <p className="text-xs text-center text-gray-500 dark:text-gray-400">
                 다른 관점을 듣고 싶으신가요? 아래 인물을 클릭하세요
@@ -1733,8 +1733,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
 
-          {/* 흥미로운 질문 예시 OR Perspectives */}
-          {randomExamples.length > 0 && (
+          {/* 흥미로운 질문 예시 OR Perspectives - 질문 후에만 표시 */}
+          {displayedMessages.length > 0 && randomExamples.length > 0 && (
             <div className="flex flex-wrap gap-2 justify-center">
               {randomExamples.map((example: any) => {
                 // Perspective 버튼인지 확인
