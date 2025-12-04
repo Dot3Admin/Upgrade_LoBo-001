@@ -1781,13 +1781,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
 
-          {/* 질문 입력창 */}
-          <form onSubmit={handleSubmit} className="flex gap-2">
+          {/* 질문 입력창 - 강조된 스타일 */}
+          <form onSubmit={handleSubmit} className="flex gap-3 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-750 rounded-xl border-2 border-blue-200 dark:border-blue-800 shadow-lg">
             <Input
               value={messageInput}
               onChange={(e) => setMessageInput(e.target.value)}
-              placeholder="무엇이 궁금하신가요? 질문을 입력하면 다양한 관점의 시나리오가 생성됩니다."
-              className="flex-1"
+              placeholder="무엇이 궁금하신가요? 질문을 입력하세요..."
+              className="flex-1 h-12 text-base bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800"
               disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
               data-testid="input-message"
               aria-label="질문 입력"
@@ -1795,7 +1795,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             <Button
               type="submit"
               disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
-              className="min-h-[44px] min-w-[44px]"
+              className="h-12 px-6 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-md hover:shadow-lg transition-all"
               data-testid="button-send"
               aria-label="전송"
             >
