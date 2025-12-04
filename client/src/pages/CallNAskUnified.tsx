@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -81,6 +81,48 @@ interface CallNAskUnifiedProps {
   groupChatId?: number;
   onAgentsUpdate?: () => void;
 }
+
+// 📰 Google News 인터페이스
+interface NewsItem {
+  id: string;
+  title: string;
+  verdictQuestion: string;
+  source: string;
+  link: string;
+  pubDate: string;
+  section: string;
+}
+
+interface CachedNews {
+  items: NewsItem[];
+  lastUpdated: string;
+  nextUpdate: string;
+}
+
+interface NewsResponse {
+  success: boolean;
+  sections: Record<string, string>;
+  news: Record<string, CachedNews>;
+  cacheStatus: {
+    sections: string[];
+    lastUpdated: string | null;
+    nextUpdate: string;
+    itemCount: number;
+  };
+}
+
+// 📰 뉴스 섹션 아이콘 매핑
+const NEWS_SECTION_ICONS: Record<string, JSX.Element> = {
+  home: <Home className="w-4 h-4" />,
+  recommended: <Star className="w-4 h-4" />,
+  korea: <TrendingUp className="w-4 h-4" />,
+  world: <Globe className="w-4 h-4" />,
+  business: <Building2 className="w-4 h-4" />,
+  technology: <Laptop className="w-4 h-4" />,
+  entertainment: <Tv className="w-4 h-4" />,
+  sports: <Trophy className="w-4 h-4" />,
+  health: <Heart className="w-4 h-4" />
+};
 
 // 🎨 CSS 색상 이름 → rgba 변환 함수
 const getColorWithOpacity = (color: string, opacity: number): string => {
@@ -172,6 +214,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [loadingSpeakers, setLoadingSpeakers] = useState(false);
   const [expandingSpeaker, setExpandingSpeaker] = useState<string | null>(null);
   const speakersLoadedRef = useRef(false);
+
+  // 📰 Google News 상태
+  const [selectedNewsSection, setSelectedNewsSection] = useState<string>('home');
 
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
   
@@ -623,6 +668,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return response.json();
     },
   });
+
+  // 📰 Google News 쿼리
+  const { data: newsData, isLoading: isNewsLoading } = useQuery<NewsResponse>({
+    queryKey: ['/api/news'],
+    queryFn: async () => {
+      const response = await fetch('/api/news');
+      if (!response.ok) throw new Error('Failed to fetch news');
+      return response.json();
+    },
+    staleTime: 5 * 60 * 1000, // 5분 캐싱
+    refetchInterval: 10 * 60 * 1000, // 10분마다 새로고침
+  });
+
+  // 📰 현재 선택된 섹션의 뉴스 가져오기
+  const currentSectionNews = newsData?.news?.[selectedNewsSection]?.items || [];
 
   const disambiguateMutation = useMutation({
     mutationFn: async (characterName: string) => {
@@ -1340,53 +1400,95 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </p>
               </div>
 
-              {/* 중앙: Hot Topic Views 제목 */}
-              <div className="text-center">
-                <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">
-                  🔥 지금 가장 HOT한 이슈를 관점별로 분석해보세요
-                </h2>
-              </div>
+              {/* 📰 Google News 섹션 */}
+              <div className="space-y-4">
+                {/* 섹션 헤더 */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Newspaper className="w-5 h-5 text-blue-600" />
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+                      오늘의 뉴스
+                    </h2>
+                  </div>
+                  {newsData?.cacheStatus?.lastUpdated && (
+                    <span className="text-xs text-gray-400">
+                      업데이트: {new Date(newsData.cacheStatus.lastUpdated).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  )}
+                </div>
 
-              {/* Hot Topic Views 카드 - 질문 형식으로 표시 */}
-              {trendingTopics && trendingTopics.length > 0 && (
-                <div className="space-y-3">
-                  {trendingTopics.slice(0, 5).map((topic: any) => (
-                    <button
-                      key={topic.id}
-                      onClick={() => handleHotTopicClick(topic)}
-                      className="w-full text-left p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors shadow-sm hover:shadow-md group"
-                      data-testid={`hot-topic-${topic.id}`}
-                      disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="flex-shrink-0 mt-0.5">
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-red-500 to-orange-500 flex items-center justify-center text-white font-bold text-sm shadow-lg group-hover:shadow-xl transition-shadow">
-                            🔥
+                {/* 섹션 탭 (스크롤 가능) */}
+                <div className="overflow-x-auto -mx-4 px-4">
+                  <div className="flex gap-2 min-w-max">
+                    {newsData?.sections && Object.entries(newsData.sections).map(([key, name]) => (
+                      <button
+                        key={key}
+                        onClick={() => setSelectedNewsSection(key)}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
+                          selectedNewsSection === key
+                            ? 'bg-blue-600 text-white shadow-md'
+                            : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                        }`}
+                        data-testid={`news-section-${key}`}
+                      >
+                        {NEWS_SECTION_ICONS[key]}
+                        {name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 뉴스 목록 */}
+                {isNewsLoading ? (
+                  <div className="text-center py-8">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                    <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
+                      뉴스를 불러오는 중...
+                    </p>
+                  </div>
+                ) : currentSectionNews.length > 0 ? (
+                  <div className="space-y-3">
+                    {currentSectionNews.map((news) => (
+                      <button
+                        key={news.id}
+                        onClick={() => {
+                          setMessageInput(news.verdictQuestion);
+                          handleSubmit(new Event('submit') as any, news.verdictQuestion);
+                        }}
+                        className="w-full text-left p-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-blue-50 dark:hover:bg-gray-750 transition-colors shadow-sm hover:shadow-md group"
+                        data-testid={`news-item-${news.id}`}
+                        disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="flex-shrink-0 mt-0.5">
+                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center text-white shadow-lg group-hover:shadow-xl transition-shadow">
+                              {NEWS_SECTION_ICONS[news.section] || <Newspaper className="w-5 h-5" />}
+                            </div>
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <Badge variant="outline" className="text-xs px-1.5 py-0 text-gray-500">
+                                {news.source}
+                              </Badge>
+                            </div>
+                            <p className="text-sm font-medium text-gray-900 dark:text-white mb-1 line-clamp-2">
+                              {news.title}
+                            </p>
+                            <p className="text-sm text-blue-600 dark:text-blue-400 leading-relaxed line-clamp-1">
+                              "{news.verdictQuestion}"
+                            </p>
                           </div>
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-gray-900 dark:text-white mb-1">
-                            {topic.character || topic.title}에게:
-                          </p>
-                          <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
-                            {topic.question || topic.subtitle}
-                          </p>
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-              
-              {/* 로딩 또는 데이터 없음 */}
-              {(!trendingTopics || trendingTopics.length === 0) && (
-                <div className="text-center py-8">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-                  <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
-                    최신 이슈를 불러오는 중...
-                  </p>
-                </div>
-              )}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                    <Newspaper className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                    <p className="text-sm">이 섹션에 뉴스가 없습니다.</p>
+                  </div>
+                )}
+              </div>
 
               {/* 하단: 안내 문구 */}
               <div className="text-center">
