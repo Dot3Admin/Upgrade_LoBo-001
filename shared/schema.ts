@@ -875,6 +875,44 @@ export const qaImprovementComments = pgTable("qa_improvement_comments", {
 });
 
 // ============================================================================
+// 뉴스 캐시 시스템 - Google News RSS Cache
+// ============================================================================
+
+// 뉴스 캐시 테이블 - RSS 피드 데이터 영구 저장
+export const newsCache = pgTable("news_cache", {
+  id: serial("id").primaryKey(),
+  section: varchar("section", { length: 50 }).notNull(), // home, korea, world, business, etc.
+  newsId: varchar("news_id", { length: 100 }).notNull(), // 뉴스 고유 ID
+  title: text("title").notNull(),
+  verdictQuestion: text("verdict_question").notNull(),
+  source: varchar("source", { length: 100 }),
+  link: text("link").notNull(),
+  pubDate: varchar("pub_date", { length: 100 }),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => ({
+  sectionIdx: index("news_cache_section_idx").on(table.section),
+  newsIdIdx: uniqueIndex("news_cache_news_id_idx").on(table.newsId),
+}));
+
+// 뉴스 캐시 메타 정보 - 섹션별 업데이트 시간 관리
+export const newsCacheMeta = pgTable("news_cache_meta", {
+  id: serial("id").primaryKey(),
+  section: varchar("section", { length: 50 }).notNull().unique(),
+  lastUpdated: timestamp("last_updated").notNull(),
+  nextUpdate: timestamp("next_update").notNull(),
+  itemCount: integer("item_count").default(0),
+});
+
+export const insertNewsCacheSchema = createInsertSchema(newsCache).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertNewsCache = z.infer<typeof insertNewsCacheSchema>;
+export type NewsCache = typeof newsCache.$inferSelect;
+
+export const insertNewsCacheMetaSchema = createInsertSchema(newsCacheMeta).omit({ id: true });
+export type InsertNewsCacheMeta = z.infer<typeof insertNewsCacheMetaSchema>;
+export type NewsCacheMeta = typeof newsCacheMeta.$inferSelect;
+
+// ============================================================================
 // 통합된 채팅 시스템 - Unified Chat System
 // ============================================================================
 
