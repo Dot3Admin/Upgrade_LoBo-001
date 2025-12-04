@@ -355,21 +355,42 @@ export function getCacheStatus(): {
 // DB 저장/로드 함수 - 하이브리드 아키텍처 (DB 영구 저장 + 메모리 캐시)
 // ============================================================================
 
-// DB에서 뉴스 캐시 로드
+// DB에서 뉴스 캐시 로드 (테이블이 없으면 gracefully fail)
 async function loadNewsFromDB(): Promise<boolean> {
   try {
     console.log('[GoogleNews] Loading news cache from DB...');
     const startTime = Date.now();
     
     // 메타 정보 조회 - 데이터가 있는지 확인
-    const metaRows = await db.select().from(newsCacheMeta);
+    let metaRows;
+    let newsRows;
+    
+    try {
+      metaRows = await db.select().from(newsCacheMeta);
+    } catch (tableError: any) {
+      // 테이블이 없으면 (relation does not exist) 정상적으로 false 반환
+      if (tableError?.message?.includes('does not exist') || tableError?.code === '42P01') {
+        console.log('[GoogleNews] news_cache_meta table not found, skipping DB load');
+        return false;
+      }
+      throw tableError;
+    }
+    
     if (metaRows.length === 0) {
       console.log('[GoogleNews] No cache data in DB');
       return false;
     }
     
-    // 뉴스 아이템 조회
-    const newsRows = await db.select().from(newsCacheTable);
+    try {
+      newsRows = await db.select().from(newsCacheTable);
+    } catch (tableError: any) {
+      if (tableError?.message?.includes('does not exist') || tableError?.code === '42P01') {
+        console.log('[GoogleNews] news_cache table not found, skipping DB load');
+        return false;
+      }
+      throw tableError;
+    }
+    
     if (newsRows.length === 0) {
       console.log('[GoogleNews] No news items in DB');
       return false;
@@ -408,7 +429,7 @@ async function loadNewsFromDB(): Promise<boolean> {
   }
 }
 
-// DB에 뉴스 캐시 저장
+// DB에 뉴스 캐시 저장 (테이블이 없으면 skip)
 async function saveNewsToDB(): Promise<void> {
   try {
     console.log('[GoogleNews] Saving news cache to DB...');
@@ -421,8 +442,17 @@ async function saveNewsToDB(): Promise<void> {
     }
     
     // 기존 데이터 삭제 후 새로 삽입 (간단한 전략)
-    await db.delete(newsCacheTable);
-    await db.delete(newsCacheMeta);
+    try {
+      await db.delete(newsCacheTable);
+      await db.delete(newsCacheMeta);
+    } catch (tableError: any) {
+      // 테이블이 없으면 저장 skip (프로덕션에서 마이그레이션 전)
+      if (tableError?.message?.includes('does not exist') || tableError?.code === '42P01') {
+        console.log('[GoogleNews] DB tables not found, skipping save (using memory-only mode)');
+        return;
+      }
+      throw tableError;
+    }
     
     // 뉴스 아이템 삽입
     const allItems: { 
