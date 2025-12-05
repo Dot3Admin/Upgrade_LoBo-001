@@ -5394,6 +5394,43 @@ export async function setupDocumentFix(app: Express) {
       });
 
       // ═══════════════════════════════════════════════════════════════════════════════
+      // 🧠 Step 51: Knowledge Pool 초기화 - Phase 1과 병렬 실행
+      // ═══════════════════════════════════════════════════════════════════════════════
+      const { 
+        initializeKnowledgePool, 
+        getKnowledgePool, 
+        getPoolAsSearchChunks,
+        checkAndPerformDeepSearch,
+        canAgentSpeak,
+        handleAgentLifecycle,
+        checkRepetition,
+        deleteKnowledgePool,
+        incrementTurnCount
+      } = await import('./search/knowledgePool');
+      
+      // 세션별 턴 카운트 관리 (메모리 캐시)
+      const sessionTurnKey = `verdict_turn_${groupChatId}`;
+      const sessionPoolKey = `verdict_pool_${groupChatId}`;
+      
+      // @ts-ignore - 글로벌 캐시 사용
+      if (!global.verdictSessionCache) {
+        // @ts-ignore
+        global.verdictSessionCache = new Map<string, any>();
+      }
+      // @ts-ignore
+      const sessionCache = global.verdictSessionCache as Map<string, any>;
+      
+      // 현재 세션의 턴 카운트 가져오기 (없으면 0)
+      const currentTurnCount = sessionCache.get(sessionTurnKey) || 0;
+      const newTurnCount = currentTurnCount + 1;
+      sessionCache.set(sessionTurnKey, newTurnCount);
+      
+      console.log(`[🧠 Step 51] 세션 턴 카운트: ${newTurnCount} (이전: ${currentTurnCount})`);
+      
+      // 기존 풀 ID 가져오기 (세션 지속)
+      let poolId = sessionCache.get(sessionPoolKey);
+      
+      // ═══════════════════════════════════════════════════════════════════════════════
       // 🎙️ Step 35 + Step 43: Phase 1 - Anchor Teaser (빠른 응답 + 스트리밍)
       // ═══════════════════════════════════════════════════════════════════════════════
       console.log(`[🎙️ Step 35] Phase 1 시작: Anchor Teaser 생성...`);
@@ -5401,6 +5438,22 @@ export async function setupDocumentFix(app: Express) {
       
       const { generateAnchorTeaser, generateDebateScenario } = await import('./search/searchClient');
       const { broadcastGroupChatMessage, streamTextToClient, broadcastGroupChatStatus } = await import('./broadcast');
+      
+      // 🧠 Step 51: Phase 1과 병렬로 Knowledge Pool 초기화 시작
+      // 첫 턴이거나 기존 풀이 없으면 새로 생성
+      let knowledgePoolPromise: Promise<any> | null = null;
+      if (!poolId || newTurnCount === 1) {
+        console.log(`[🧠 Step 51] Knowledge Pool 초기화 시작 (Phase 1과 병렬)`);
+        knowledgePoolPromise = initializeKnowledgePool(question.trim()).then(result => {
+          poolId = result.pool.id;
+          sessionCache.set(sessionPoolKey, poolId);
+          console.log(`[🧠 Step 51] Knowledge Pool 완료: ${result.totalChunks}개 청크 (${result.searchTimeMs}ms)`);
+          return result;
+        }).catch(err => {
+          console.error(`[🧠 Step 51] Knowledge Pool 초기화 실패:`, err);
+          return null;
+        });
+      }
       
       // 🎬 Step 43: userTurnId 생성 (스트리밍 추적용)
       const userTurnId = userMessage.id;
@@ -5489,8 +5542,76 @@ export async function setupDocumentFix(app: Express) {
         try {
           console.log(`[🎭 VERDICT DEBATE] Phase 2 시나리오 생성 시작: question="${question.trim()}"`);
           
-          // Multi-turn Debate 시나리오 생성 (Phase 1의 detectedFigures는 참조용, 강제 아님)
-          const debateScenario = await generateDebateScenario(question.trim());
+          // 🧠 Step 51: Knowledge Pool 완료 대기 (병렬 실행 결과)
+          let knowledgeContext: string[] = [];
+          let activePoolId: string | null = null;
+          
+          if (knowledgePoolPromise) {
+            try {
+              const poolResult = await knowledgePoolPromise;
+              if (poolResult && poolResult.pool && poolResult.pool.id) {
+                const resultPoolId: string = poolResult.pool.id;
+                activePoolId = resultPoolId;
+                const chunks = getPoolAsSearchChunks(resultPoolId);
+                knowledgeContext = chunks.slice(0, 15).map(c => `[${c.title}] ${c.snippet}`);
+                console.log(`[🧠 Step 51] Knowledge Pool 준비 완료: poolId=${resultPoolId}, ${knowledgeContext.length}개 청크`);
+              } else {
+                console.warn(`[🧠 Step 51] Knowledge Pool 초기화 결과 없음 - Native Search로 진행`);
+              }
+            } catch (poolError) {
+              console.error(`[🧠 Step 51] Knowledge Pool 대기 중 오류:`, poolError);
+              activePoolId = null;
+            }
+          } else if (poolId) {
+            // 기존 세션에서 poolId가 있는 경우
+            const existingPoolId: string = poolId;
+            activePoolId = existingPoolId;
+            const pool = getKnowledgePool(existingPoolId);
+            if (pool) {
+              const chunks = getPoolAsSearchChunks(existingPoolId);
+              knowledgeContext = chunks.slice(0, 15).map(c => `[${c.title}] ${c.snippet}`);
+              console.log(`[🧠 Step 51] 기존 Knowledge Pool 사용: poolId=${existingPoolId}, ${knowledgeContext.length}개 청크`);
+            }
+          }
+          
+          // 🧠 Step 51: 질문마다 pool.turnCount 증가 (한 번만)
+          // 이 카운트는 cooldown 로직에 사용됨
+          if (activePoolId) {
+            incrementTurnCount(activePoolId);
+          }
+          
+          // 🧠 Step 51: Fast Mode vs Deep Search Mode 결정
+          // NOTE: 세션별 턴 카운트를 사용하여 Deep Search 트리거 결정 (세션 시작 시 초기화됨)
+          // turnCount: 1, 2, 3 = Fast Mode, 4, 8, 12... = Deep Search Mode
+          if (activePoolId) {
+            // 턴 4, 8, 12... 에서 Deep Search 트리거 (질문 단위)
+            // newTurnCount는 이 질문이 몇 번째인지 (세션 캐시에서 관리)
+            const shouldDeepSearch = newTurnCount > 1 && newTurnCount % 4 === 0;
+            
+            if (shouldDeepSearch) {
+              console.log(`[🧠 Step 51] 🔍 Deep Search Mode 트리거 (질문 ${newTurnCount}번째)`);
+              const deepSearchResult = await checkAndPerformDeepSearch(
+                activePoolId,
+                'VERDICT',
+                question.trim()
+              );
+              if (deepSearchResult.newChunks.length > 0) {
+                const newChunkTexts = deepSearchResult.newChunks.slice(0, 5).map(c => `[NEW] [${c.title}] ${c.snippet}`);
+                knowledgeContext = [...newChunkTexts, ...knowledgeContext.slice(0, 10)];
+                console.log(`[🧠 Step 51] Deep Search 완료: ${deepSearchResult.newChunks.length}개 새 청크 추가`);
+              }
+            } else {
+              console.log(`[🧠 Step 51] ⚡ Fast Mode (질문 ${newTurnCount}번째) - Knowledge Pool만 사용`);
+            }
+          } else {
+            console.log(`[🧠 Step 51] ⚠️ No active pool - Native Google Search만 사용`);
+          }
+          
+          // Multi-turn Debate 시나리오 생성 (Knowledge Pool 컨텍스트 포함)
+          const debateScenario = await generateDebateScenario(
+            question.trim(),
+            knowledgeContext.length > 0 ? knowledgeContext : undefined
+          );
           
           console.log(`[✅ VERDICT v2] 완료 - Authority: ${debateScenario.analysis?.identified_authority}, 턴 수: ${debateScenario.turns.length}`);
           
@@ -5509,6 +5630,37 @@ export async function setupDocumentFix(app: Express) {
             if (!turn || !turn.name || !turn.message || !turn.role) {
               console.warn(`[⚠️ VERDICT v2] 턴 ${i + 1} 스킵 - 필수 필드 누락`);
               continue;
+            }
+            
+            // 🧠 Step 51: Agent Lifecycle Check - 세션 질문 카운트 기반 Cooldown 확인
+            // NOTE: newTurnCount는 세션의 질문 번호 (1, 2, 3, 4...)
+            // Cooldown은 질문 단위로 관리됨 (턴 단위 X)
+            if (activePoolId) {
+              const canSpeak = canAgentSpeak(activePoolId, turn.name);
+              if (!canSpeak) {
+                console.log(`[🧠 Step 51] ⏸️ Agent "${turn.name}" is in cooldown/deactivated (question ${newTurnCount}) - skipping turn`);
+                continue;
+              }
+              
+              // 🧠 Step 51: 반복 감지 - 이전 대화 히스토리와 비교
+              const previousMessages = debateScenario.turns
+                .slice(0, i)
+                .map(t => t.message)
+                .join(' ');
+              
+              const repetitionCheck = checkRepetition(activePoolId, turn.name, turn.message, previousMessages);
+              if (repetitionCheck.isRepetitive && repetitionCheck.similarity > 0.7) {
+                console.log(`[🧠 Step 51] 🔄 High repetition detected for "${turn.name}" (${(repetitionCheck.similarity * 100).toFixed(1)}%) - applying lifecycle management`);
+                
+                // 핵심 페르소나(protagonist, antagonist, authority)는 Cooldown, 그 외는 Deactivate
+                const isKeyPersona = ['protagonist', 'antagonist', 'authority'].includes(turn.role);
+                handleAgentLifecycle(activePoolId, turn.name, isKeyPersona);
+                
+                if (!isKeyPersona) {
+                  console.log(`[🧠 Step 51] ❌ Side persona "${turn.name}" deactivated - skipping turn`);
+                  continue;
+                }
+              }
             }
             
             try {

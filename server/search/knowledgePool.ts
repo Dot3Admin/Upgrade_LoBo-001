@@ -229,7 +229,8 @@ export function getRelevantChunks(
 
 /**
  * Phase B: Cyclic Deep-Dive (Every 4 turns)
- * Check if deep search should be triggered and perform it
+ * Performs deep search to add new knowledge chunks
+ * NOTE: Does NOT modify turnCount - caller should use incrementTurnCount separately
  */
 export async function checkAndPerformDeepSearch(
   poolId: string,
@@ -239,39 +240,19 @@ export async function checkAndPerformDeepSearch(
   const pool = activePools.get(poolId);
   if (!pool) return { shouldSearch: false, newChunks: [] };
   
-  pool.turnCount++;
+  // NOTE: turnCount is managed by incrementTurnCount() called from routes.ts
+  // This function just performs the deep search
   
-  let agentState = pool.agentStates.get(agentName);
-  if (!agentState) {
-    agentState = {
-      name: agentName,
-      consecutiveTurnCount: 0,
-      status: 'active'
-    };
-    pool.agentStates.set(agentName, agentState);
-  }
+  console.log(`[🧠 Knowledge Pool] Deep Search Mode 실행 (Pool turnCount: ${pool.turnCount})`);
   
-  agentState.consecutiveTurnCount++;
-  agentState.lastSpokenAt = new Date();
-  
-  const shouldSearch = agentState.consecutiveTurnCount > 0 && 
-                       agentState.consecutiveTurnCount % 4 === 0;
-  
-  if (!shouldSearch) {
-    console.log(`[🧠 Knowledge Pool] Turn ${agentState.consecutiveTurnCount}: Fast Mode (Pool만 사용)`);
-    return { shouldSearch: false, newChunks: [] };
-  }
-  
-  console.log(`[🧠 Knowledge Pool] Turn ${agentState.consecutiveTurnCount}: Deep Search Mode 트리거!`);
-  
-  const deepQuery = `${pool.topic} ${agentName} 최신 심층 분석 통계 2025`;
+  const deepQuery = `${pool.topic} ${currentContext} 최신 심층 분석 통계 2025`;
   
   try {
     const rawChunks = await executeGoogleSearch(deepQuery, 8, true, false);
     const newChunks: KnowledgeChunk[] = rawChunks.map(c => ({
       ...c,
       queryType: 'vertical',
-      queryContext: `Deep Search Turn ${agentState.consecutiveTurnCount}`,
+      queryContext: `Deep Search (turnCount: ${pool.turnCount})`,
       addedAt: new Date()
     }));
     
@@ -367,6 +348,31 @@ export function canAgentSpeak(poolId: string, agentName: string): boolean {
   }
   
   return true;
+}
+
+/**
+ * Increment the pool's turn count for every processed turn
+ * This should be called for EVERY turn, not just deep search turns
+ */
+export function incrementTurnCount(poolId: string): number {
+  const pool = activePools.get(poolId);
+  if (!pool) return 0;
+  
+  pool.turnCount++;
+  pool.lastUpdatedAt = new Date();
+  console.log(`[🧠 Knowledge Pool] 턴 카운트 증가: ${pool.turnCount}`);
+  return pool.turnCount;
+}
+
+/**
+ * Check if deep search should be triggered based on current turn count
+ */
+export function shouldTriggerDeepSearch(poolId: string): boolean {
+  const pool = activePools.get(poolId);
+  if (!pool) return false;
+  
+  // Deep search every 4th turn (turn 4, 8, 12, ...)
+  return pool.turnCount > 0 && pool.turnCount % 4 === 0;
 }
 
 /**

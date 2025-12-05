@@ -2734,7 +2734,8 @@ function createFallbackTeaser(question: string, figures: string[]): AnchorTeaser
  * - 검색 트리거 강화 프롬프트로 검색 강제
  */
 export async function generateDebateScenario(
-  question: string
+  question: string,
+  knowledgeContext?: string[]
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -2800,6 +2801,18 @@ export async function generateDebateScenario(
   // Context Firewall 헤더 생성
   const firewallHeader = `🛡️ **[CONTEXT FIREWALL]** 질문 키워드: [${topicKeywords.join(', ')}]
 - 이 키워드와 직접 관련된 인물만 등장시켜라!`;
+
+  // 🧠 Step 51: Knowledge Pool 컨텍스트 헤더 (있으면 추가)
+  const knowledgePoolHeader = knowledgeContext && knowledgeContext.length > 0
+    ? `\n📚 **[KNOWLEDGE POOL - Pre-searched Context]** 
+다음은 사전에 수집된 관련 정보입니다. 이 정보를 토론의 근거로 활용하세요:
+${knowledgeContext.map((c, i) => `${i + 1}. ${c}`).join('\n')}
+`
+    : '';
+  
+  if (knowledgeContext && knowledgeContext.length > 0) {
+    console.log(`[🧠 Step 51] Knowledge Pool 컨텍스트 프롬프트에 주입: ${knowledgeContext.length}개 항목`);
+  }
   
   // 🔑 VERDICT v6.0: The Verdict Constitution - Natural Debate Style
   const debatePrompt = `
@@ -2998,7 +3011,7 @@ Who is the Victim vs. Who is the Beneficiary?
 ${languageHeader}
 
 ${firewallHeader}
-
+${knowledgePoolHeader}
 - **Format:** JSON with dialogue_sequence array
 - **Tone:** Sarcastic, sharp, and highly realistic. Not educational.
 - **Facts:** Every Normal/Long turn must include at least 1 bolded fact (**금액**, **날짜**, **퍼센트**)
