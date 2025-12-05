@@ -5717,9 +5717,14 @@ export async function setupDocumentFix(app: Express) {
                   console.log(`[🎯 Step 49 v3] 턴 ${i + 1} "${turn.name}": 매칭 없음 → 상위 ${turnSources.length}개 sources 사용`);
                 }
               } else {
-                // fallback: 전체 sources 공유 (이전 동작)
-                turnSources = debateScenario.searchResults || null;
-                console.log(`[🎯 Step 49 v3] 턴 ${i + 1}: groundingSupports 없음, 전체 sources 사용`);
+                // fallback: groundingSupports 없어도 searchResults에서 상위 3개 할당
+                if (debateScenario.searchResults && debateScenario.searchResults.length > 0) {
+                  turnSources = debateScenario.searchResults.slice(0, 3);
+                  console.log(`[🎯 Step 49 v3] 턴 ${i + 1}: groundingSupports 없음 → 상위 ${turnSources.length}개 sources 할당`);
+                } else {
+                  turnSources = null;
+                  console.log(`[🎯 Step 49 v3] 턴 ${i + 1}: groundingSupports 없음, searchResults도 없음`);
+                }
               }
               
               const turnMessage = await storage.createGroupChatMessage({
