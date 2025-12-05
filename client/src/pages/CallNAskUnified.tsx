@@ -1175,6 +1175,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           lastMessageIdWhenSent.current = lastMsg?.id ?? 0;
           console.log(`[🔄 LOADING START] Step 28: Stored lastMessageId=${lastMessageIdWhenSent.current}`);
           
+          // 🔧 Fix: mutation 호출 전에 로딩 상태 설정
+          setIsWaitingForResponse(true);
+          
           sendMessageMutation.mutate(questionToSend);
         }, 300);
       }
@@ -1209,7 +1212,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     retry: false,
     onSuccess: () => {
       setMessageInput("");
-      setIsWaitingForResponse(true);
+      // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
       queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
     },
     onError: (error: any) => {
@@ -1244,7 +1247,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     retry: false,
     onSuccess: () => {
       setMessageInput("");
-      setIsWaitingForResponse(true);
+      // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
       queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
     },
     onError: (error: any) => {
@@ -1466,6 +1469,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setSpeakerChips([]);
     speakersLoadedRef.current = false;
     
+    // 🔧 Fix: mutation 호출 전에 로딩 상태 설정 (onSuccess에서 제거)
+    setIsWaitingForResponse(true);
+    
     scenarioMutation.mutate({ question: input });
   };
 
@@ -1514,6 +1520,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     const lastMsg = messages[messages.length - 1];
     lastMessageIdWhenSent.current = lastMsg?.id ?? 0;
     console.log(`[🔄 LOADING START] Step 28: Stored lastMessageId=${lastMessageIdWhenSent.current}`);
+    
+    // 🔧 Fix: mutation 호출 전에 로딩 상태 설정
+    setIsWaitingForResponse(true);
     
     // 시나리오 생성 API 호출
     scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName });
