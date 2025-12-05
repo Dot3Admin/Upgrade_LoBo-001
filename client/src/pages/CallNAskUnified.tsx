@@ -353,20 +353,17 @@ const CitationContent = ({ content, sources }: CitationContentProps) => {
       <ReactMarkdown remarkPlugins={[remarkGfm]}>
         {content}
       </ReactMarkdown>
-      {/* 📚 Sources 표시 - 말풍선 하단에 간단하게 */}
+      {/* 📚 Sources 표시 - 번호 뱃지만 표시 (헤더 없음) */}
       {sourcesList.length > 0 && (
-        <div className="mt-3 pt-2 border-t-2 border-blue-300 dark:border-blue-600 bg-blue-50 dark:bg-blue-900/30 rounded-b p-2">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">📚 Sources ({sourcesList.length}):</span>
-            <span className="inline-flex flex-wrap gap-1">
-              {sourcesList.map((chunk, idx) => (
-                <CitationBadge 
-                  key={`cite-${idx}`} 
-                  number={idx + 1} 
-                  chunk={chunk} 
-                />
-              ))}
-            </span>
+        <div className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-700">
+          <div className="inline-flex flex-wrap gap-1.5">
+            {sourcesList.map((chunk, idx) => (
+              <CitationBadge 
+                key={`cite-${idx}`} 
+                number={idx + 1} 
+                chunk={chunk} 
+              />
+            ))}
           </div>
         </div>
       )}
