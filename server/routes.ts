@@ -5590,10 +5590,54 @@ export async function setupDocumentFix(app: Express) {
                 ? debateScenario.suggestion_chips 
                 : null;
               
-              // 🎯 Step 48: 각 턴에 sources 분배 (모든 메시지에 출처 표시)
-              // debateScenario.searchResults에서 해당 턴의 sources만 추출
-              // 현재는 전체 sources를 공유 (향후 supports.chunkIndices로 분배 가능)
-              const turnSources = debateScenario.searchResults || null;
+              // 🎯 Step 49: 턴별 출처 필터링 (groundingSupports 기반)
+              // 각 턴의 message가 전체 응답 텍스트 내에서 어디에 위치하는지 찾아서
+              // 해당 범위에 속하는 supports만 필터링
+              let turnSources: any[] | null = null;
+              
+              if (debateScenario.groundingSupports && 
+                  debateScenario.fullResponseText && 
+                  debateScenario.searchResults) {
+                
+                // 이 턴의 message가 전체 응답에서 어디에 있는지 찾기
+                const fullText = debateScenario.fullResponseText;
+                const turnMessageText = turn.message;
+                
+                // 메시지 텍스트의 시작/끝 위치 찾기
+                const turnStartIndex = fullText.indexOf(turnMessageText);
+                const turnEndIndex = turnStartIndex >= 0 ? turnStartIndex + turnMessageText.length : -1;
+                
+                if (turnStartIndex >= 0) {
+                  // 이 턴 범위에 겹치는 supports 찾기
+                  const matchingSupports = debateScenario.groundingSupports.filter(support => {
+                    // support의 범위가 턴 범위와 겹치는지 확인
+                    return support.startIndex < turnEndIndex && support.endIndex > turnStartIndex;
+                  });
+                  
+                  if (matchingSupports.length > 0) {
+                    // 해당 supports가 참조하는 chunk indices 수집 (중복 제거)
+                    const usedChunkIndices = new Set<number>();
+                    matchingSupports.forEach(support => {
+                      support.chunkIndices.forEach((idx: number) => usedChunkIndices.add(idx));
+                    });
+                    
+                    // 해당 인덱스에 해당하는 searchResults만 필터링
+                    turnSources = Array.from(usedChunkIndices)
+                      .filter(idx => idx < debateScenario.searchResults!.length)
+                      .map(idx => debateScenario.searchResults![idx]);
+                    
+                    console.log(`[🎯 Step 49] 턴 ${i + 1} "${turn.name}": ${matchingSupports.length}개 supports → ${turnSources.length}개 sources`);
+                  } else {
+                    console.log(`[🎯 Step 49] 턴 ${i + 1} "${turn.name}": 매칭 supports 없음`);
+                  }
+                } else {
+                  console.log(`[🎯 Step 49] 턴 ${i + 1} "${turn.name}": 메시지 위치 찾기 실패`);
+                }
+              } else {
+                // fallback: 전체 sources 공유 (이전 동작)
+                turnSources = debateScenario.searchResults || null;
+                console.log(`[🎯 Step 49] 턴 ${i + 1}: groundingSupports 없음, 전체 sources 사용`);
+              }
               
               const turnMessage = await storage.createGroupChatMessage({
                 groupChatId: groupChat.id,
