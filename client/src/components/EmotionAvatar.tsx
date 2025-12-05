@@ -370,7 +370,9 @@ export function EmotionBadge({
 }
 
 export function extractCharacterNameFromMessage(content: string): string | null {
-  const verdictPattern = /^\*\*[^\s\*]+\s+([\w가-힣\s()]+)\*\*/;
+  // 유럽 특수문자 지원: è, é, ê, ë, š, č, ž, ñ, ü, ö, ä 등
+  // [^*\n]+ 로 변경하여 asterisk와 줄바꿈을 제외한 모든 문자 허용
+  const verdictPattern = /^\*\*[^\s\*]+\s+([^*\n]+)\*\*/;
   
   const match = content.match(verdictPattern);
   if (match) {
