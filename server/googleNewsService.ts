@@ -54,6 +54,55 @@ export interface CachedNews {
 const newsCache: Record<string, CachedNews> = {};
 let lastFetchTime: number = 0;
 
+/**
+ * 뉴스 제목에서 언론사명 제거
+ * RSS source 필드와 비교하여 확실한 언론사명만 제거
+ * 
+ * @param rawTitle 원본 제목 (예: "제목 - 경향신문")
+ * @param source RSS source 필드 (예: "경향신문")
+ */
+function cleanNewsTitle(rawTitle: string, source?: string): string {
+  if (!rawTitle) return '';
+  
+  let cleaned = rawTitle.trim();
+  
+  // source가 없으면 원본 그대로 반환 (안전 우선)
+  if (!source || source.length === 0) {
+    return cleaned;
+  }
+  
+  const sourceLower = source.toLowerCase().trim();
+  const delimiters = [' - ', ' – ', ' — ', ' | ', ' · ', ' / '];
+  
+  for (const delimiter of delimiters) {
+    const lastIndex = cleaned.lastIndexOf(delimiter);
+    
+    if (lastIndex > 0) {
+      const content = cleaned.substring(0, lastIndex).trim();
+      const suffix = cleaned.substring(lastIndex + delimiter.length).trim();
+      const suffixLower = suffix.toLowerCase();
+      
+      // source 필드와 일치하거나 포함 관계인 경우만 제거
+      // 예: source="경향신문", suffix="경향신문" 또는 "경향신" (잘린 경우)
+      const isMatchingSource = 
+        suffixLower === sourceLower ||                    // 완전 일치
+        sourceLower.startsWith(suffixLower) ||            // suffix가 source의 앞부분
+        suffixLower.startsWith(sourceLower) ||            // source가 suffix의 앞부분
+        (suffix.length >= 2 && sourceLower.includes(suffixLower)); // source에 suffix 포함
+      
+      if (isMatchingSource && content.length >= 5) {
+        cleaned = content;
+        break;
+      }
+    }
+  }
+  
+  // 끝에 남은 특수문자 정리
+  cleaned = cleaned.replace(/[\s\-–—|·/]+$/, '').trim();
+  
+  return cleaned || rawTitle.trim();
+}
+
 // RSS XML 파싱 (간단한 정규식 사용)
 function parseRSSXML(xml: string): { title: string; link: string; pubDate: string; source: string }[] {
   const items: { title: string; link: string; pubDate: string; source: string }[] = [];
@@ -68,10 +117,11 @@ function parseRSSXML(xml: string): { title: string; link: string; pubDate: strin
     const pubDateMatch = itemXml.match(/<pubDate>(.*?)<\/pubDate>/);
     const sourceMatch = itemXml.match(/<source.*?>(.*?)<\/source>/);
     
-    const title = titleMatch ? (titleMatch[1] || titleMatch[2] || '').trim() : '';
+    const rawTitle = titleMatch ? (titleMatch[1] || titleMatch[2] || '').trim() : '';
     const link = linkMatch ? linkMatch[1].trim() : '';
     const pubDate = pubDateMatch ? pubDateMatch[1].trim() : '';
     const source = sourceMatch ? sourceMatch[1].trim() : '뉴스';
+    const title = cleanNewsTitle(rawTitle, source); // source와 비교하여 언론사명 제거
     
     if (title && link) {
       items.push({ title, link, pubDate, source });
