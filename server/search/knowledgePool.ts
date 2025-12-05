@@ -231,6 +231,8 @@ export function getRelevantChunks(
  * Phase B: Cyclic Deep-Dive (Every 4 turns)
  * Performs deep search to add new knowledge chunks
  * NOTE: Does NOT modify turnCount - caller should use incrementTurnCount separately
+ * 
+ * 🔄 Static Search Fix: 쿼리를 현재 사용자 질문에 맞게 동적으로 생성
  */
 export async function checkAndPerformDeepSearch(
   poolId: string,
@@ -245,7 +247,53 @@ export async function checkAndPerformDeepSearch(
   
   console.log(`[🧠 Knowledge Pool] Deep Search Mode 실행 (Pool turnCount: ${pool.turnCount})`);
   
-  const deepQuery = `${pool.topic} ${currentContext} 최신 심층 분석 통계 2025`;
+  // 🔄 Static Search Fix: 현재 질문에서 키워드 추출하여 동적 쿼리 생성
+  // 초기 주제(pool.topic)와 현재 질문(currentContext)을 결합
+  const extractKeywords = (text: string): string[] => {
+    // 2글자 이상 단어 추출 (한글, 영어 모두)
+    const words = text.match(/[가-힣a-zA-Z]{2,}/g) || [];
+    // 불용어 제거
+    const stopwords = ['으로', '에서', '입니다', '합니다', '있습니다', '하는', '하고', '되는', '것이', '이런', '저런', '어떤', 'the', 'is', 'are', 'what', 'how'];
+    return words.filter(w => !stopwords.includes(w.toLowerCase())).slice(0, 5);
+  };
+  
+  const currentKeywords = extractKeywords(currentContext);
+  const topicKeywords = extractKeywords(pool.topic);
+  
+  // 키워드 결합 (현재 질문 우선, 초기 주제 보조)
+  const combinedKeywords = [...new Set([...currentKeywords.slice(0, 3), ...topicKeywords.slice(0, 2)])];
+  
+  // 🔄 Fallback v2: 키워드가 비어있으면 원본 텍스트 사용 (공백/이모지만 있는 경우도 처리)
+  let deepQuery: string;
+  
+  // 유효한 텍스트인지 확인 (공백, 이모지만 있는 경우 무효)
+  const hasValidContent = (text: string): boolean => {
+    if (!text) return false;
+    // 한글, 영어, 숫자가 최소 2글자 이상 있어야 유효
+    const validChars = text.match(/[가-힣a-zA-Z0-9]{2,}/g);
+    return validChars !== null && validChars.length > 0;
+  };
+  
+  if (combinedKeywords.length === 0) {
+    // 키워드 추출 실패 시 원본 텍스트 사용
+    const fallbackText = hasValidContent(currentContext) 
+      ? currentContext.slice(0, 50).trim()
+      : hasValidContent(pool.topic)
+        ? pool.topic.slice(0, 50).trim()
+        : null;
+    
+    if (!fallbackText) {
+      // 원본 텍스트도 유효하지 않으면 검색 건너뛰기
+      console.log(`[🧠 Knowledge Pool] ⚠️ No valid query content - skipping Deep Search`);
+      return { shouldSearch: false, newChunks: [] };
+    }
+    
+    deepQuery = `${fallbackText} 최신 심층 분석 통계 2025`;
+    console.log(`[🧠 Knowledge Pool] ⚠️ Keyword extraction failed - using fallback: "${deepQuery}"`);
+  } else {
+    deepQuery = `${combinedKeywords.join(' ')} 최신 심층 분석 통계 2025`;
+    console.log(`[🧠 Knowledge Pool] Dynamic Deep Query: "${deepQuery}" (from current: "${currentContext.slice(0, 50)}...")`);
+  }
   
   try {
     const rawChunks = await executeGoogleSearch(deepQuery, 8, true, false);

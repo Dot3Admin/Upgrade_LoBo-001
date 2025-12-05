@@ -2733,9 +2733,16 @@ function createFallbackTeaser(question: string, figures: string[]): AnchorTeaser
  * - Current Date 주입으로 시간 인식 강화
  * - 검색 트리거 강화 프롬프트로 검색 강제
  */
+export interface ConversationTurn {
+  role: 'user' | 'assistant';
+  content: string;
+  speaker?: string;
+}
+
 export async function generateDebateScenario(
   question: string,
-  knowledgeContext?: string[]
+  knowledgeContext?: string[],
+  conversationHistory?: ConversationTurn[]
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -2777,7 +2784,9 @@ export async function generateDebateScenario(
     model: modelName,
     generationConfig: {
       temperature: 0.85,
-      maxOutputTokens: 16384  // 응답 잘림 방지 (8K → 16K)
+      maxOutputTokens: 16384,  // 응답 잘림 방지 (8K → 16K)
+      // 🔄 Repetition Penalty: 반복 표현 억제 (Gemini presencePenalty는 미지원, frequencyPenalty 대체)
+      // Note: Gemini API에서는 presencePenalty 대신 temperature 조절로 다양성 확보
     },
     safetySettings: [
       { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
@@ -2812,6 +2821,30 @@ ${knowledgeContext.map((c, i) => `${i + 1}. ${c}`).join('\n')}
   
   if (knowledgeContext && knowledgeContext.length > 0) {
     console.log(`[🧠 Step 51] Knowledge Pool 컨텍스트 프롬프트에 주입: ${knowledgeContext.length}개 항목`);
+  }
+  
+  // 🔄 Context Amnesia Fix: 대화 히스토리 주입
+  const conversationContextHeader = conversationHistory && conversationHistory.length > 0
+    ? `\n🔄 **[CONVERSATION CONTEXT - Previous Discussion]**
+⚠️ CRITICAL: This is a CONTINUATION of an ongoing debate! You are in turn #${conversationHistory.length + 1}.
+Characters must NOT introduce themselves again. Reference previous points explicitly.
+
+Previous conversation (last ${Math.min(conversationHistory.length, 10)} turns):
+${conversationHistory.slice(-10).map((turn, i) => {
+  const speaker = turn.speaker || (turn.role === 'user' ? '사용자' : 'AI');
+  return `[Turn ${i + 1}] ${speaker}: ${turn.content.slice(0, 200)}${turn.content.length > 200 ? '...' : ''}`;
+}).join('\n')}
+
+Rules for continuation:
+- Do NOT say "안녕하세요", "반갑습니다", or any greeting!
+- Start directly with arguments referencing previous points
+- Use phrases like "앞서 말씀하신 것처럼...", "거기에 덧붙이자면...", "그 점에 대해..."
+- Acknowledge what other speakers said before adding new points
+`
+    : '';
+  
+  if (conversationHistory && conversationHistory.length > 0) {
+    console.log(`[🔄 CONTEXT FIX] 대화 히스토리 주입: ${conversationHistory.length}개 턴`);
   }
   
   // 🔑 VERDICT v6.0: The Verdict Constitution - Natural Debate Style
@@ -3012,6 +3045,7 @@ ${languageHeader}
 
 ${firewallHeader}
 ${knowledgePoolHeader}
+${conversationContextHeader}
 - **Format:** JSON with dialogue_sequence array
 - **Tone:** Sarcastic, sharp, and highly realistic. Not educational.
 - **Facts:** Every Normal/Long turn must include at least 1 bolded fact (**금액**, **날짜**, **퍼센트**)
@@ -3037,6 +3071,25 @@ If you cannot find specific names or facts:
 - **NON-TARGET LANGUAGES:** Cyrillic (Russian), Mongolian, Arabic, Hebrew - DO NOT use any!
 - **REPETITION LOOPS:** Never repeat the same phrase more than once in a message!
 - **META-COMMENTARY:** "오늘 팟캐스트에서는", "여러분", "시청자 여러분", "이 토론에서", "오늘 방송에서" - Characters must speak directly to each other, NOT to an audience!
+- **GREETING BANNED (인사 금지):** 
+  - ❌ "안녕하세요", "반갑습니다", "처음 뵙겠습니다", "...의 입장을 이해합니다" (모든 인사 금지!)
+  - ❌ "익명의 교통 전문가님의 우려를 이해합니다" 같은 반복 패턴 금지!
+  - ✅ 이미 진행 중인 토론이므로 바로 주장/반박으로 시작!
+  - ✅ "거기에 덧붙이자면...", "앞서 말씀하신 것처럼...", "그 점에 대해 말씀드리면..."
+
+- **SELF-INTRODUCTION/ROLE RESTATEMENT BANNED (자기소개/역할 반복 금지):**
+  - ❌ "저는 교통 전문가로서...", "저는 익명의 기자로서...", "저의 입장에서..." (매 턴 역할 재언급 금지!)
+  - ❌ "~의 관점에서 말씀드리면..." (첫 턴 이후 역할 재확인 불필요)
+  - ❌ "~님께서 말씀하셨듯이 저도..." (동의+자기소개 패턴 금지!)
+  - ✅ 바로 주장/반박/데이터로 시작! 역할은 이미 알려져 있음
+  - ✅ "그건 사실과 다릅니다...", "거기에 핵심 포인트가 빠졌는데...", "하지만 데이터를 보면..."
+
+- **CATCHPHRASE/TAGLINE REPETITION BANNED (상투적 문구/태그라인 반복 금지):**
+  - ❌ 같은 캐릭터가 같은 시그니처 문구를 2번 이상 사용 금지!
+  - ❌ "~의 우려를 이해합니다", "~님의 입장에서 보면" (반복 패턴!)
+  - ❌ 같은 존칭/호칭 반복: "익명의 전문가님", "교통 전문가님" (한 번만 사용!)
+  - ✅ 첫 언급 후에는 "그 분", "앞서 말씀하신 분", "그 입장" 으로 대체
+  - ✅ 매 턴 새로운 표현과 어휘 사용! 다양성이 핵심!
 
 ❌ **HALLUCINATION BANNED (환각 금지):**
 - 검색 결과에 없는 구체적 **순위** 언급 금지 (예: "92위", "42%", "1위를 내줬다")

@@ -5607,10 +5607,77 @@ export async function setupDocumentFix(app: Express) {
             console.log(`[🧠 Step 51] ⚠️ No active pool - Native Google Search만 사용`);
           }
           
-          // Multi-turn Debate 시나리오 생성 (Knowledge Pool 컨텍스트 포함)
+          // 🔄 Context Amnesia Fix v3: 이전 대화 히스토리 가져오기
+          // ⚠️ 보수적 역할 판별: 명확히 user인 경우만 user, 나머지는 모두 assistant (토론 컨텍스트에 적합)
+          let conversationHistory: { role: 'user' | 'assistant'; content: string; speaker?: string }[] = [];
+          try {
+            const previousMessages = await storage.getGroupChatMessages(groupChatId, 20);
+            conversationHistory = previousMessages
+              .filter(m => m.content && m.content.trim())
+              .filter(m => {
+                // system 메시지 및 내부 브로드캐스트 제외
+                const senderType = (m as any).senderType;
+                const content = m.content.toLowerCase();
+                
+                // system 타입 제외
+                if (senderType === 'system') return false;
+                
+                // 시스템 상태 메시지 패턴 제외 (Knowledge Pool, 로딩 등)
+                if (content.includes('[knowledge pool]') || 
+                    content.includes('[🧠') || 
+                    content.includes('typing_start') ||
+                    content.includes('typing_end')) {
+                  return false;
+                }
+                
+                return true;
+              })
+              .slice(-10) // 최근 10개 메시지만
+              .map(m => {
+                // 🔄 Fix v3: 보수적 역할 판별 - 명확히 user인 경우만 user
+                // user 조건: senderType === 'user' AND (senderName 존재 OR senderId 존재) AND agentName 없음
+                // 그 외 모든 경우: assistant (토론 컨텍스트에서 안전)
+                const senderType = (m as any).senderType;
+                const hasSenderName = !!(m.senderName && m.senderName.trim());
+                const hasSenderId = !!(m.senderId);
+                const hasAgentName = !!(m.agentName);
+                const hasAgentId = !!(m.agentId);
+                
+                // 명확히 user인 경우:
+                // 1) senderType이 명시적으로 'user'이고
+                // 2) senderName 또는 senderId가 있고
+                // 3) agentName이 없는 경우
+                const isConfirmedUser = (
+                  senderType === 'user' &&
+                  (hasSenderName || hasSenderId) &&
+                  !hasAgentName &&
+                  !hasAgentId
+                );
+                
+                const role = isConfirmedUser ? 'user' as const : 'assistant' as const;
+                const speaker = m.agentName || m.senderName || (isConfirmedUser ? '사용자' : 'AI');
+                
+                return {
+                  role,
+                  content: m.content,
+                  speaker
+                };
+              });
+            
+            if (conversationHistory.length > 0) {
+              const userCount = conversationHistory.filter(h => h.role === 'user').length;
+              const assistantCount = conversationHistory.filter(h => h.role === 'assistant').length;
+              console.log(`[🔄 CONTEXT FIX v3] 대화 히스토리 ${conversationHistory.length}개 턴 수집 (user: ${userCount}, assistant: ${assistantCount})`);
+            }
+          } catch (historyError) {
+            console.warn(`[🔄 CONTEXT FIX] 대화 히스토리 가져오기 실패:`, historyError);
+          }
+          
+          // Multi-turn Debate 시나리오 생성 (Knowledge Pool 컨텍스트 + 대화 히스토리 포함)
           const debateScenario = await generateDebateScenario(
             question.trim(),
-            knowledgeContext.length > 0 ? knowledgeContext : undefined
+            knowledgeContext.length > 0 ? knowledgeContext : undefined,
+            conversationHistory.length > 0 ? conversationHistory : undefined
           );
           
           console.log(`[✅ VERDICT v2] 완료 - Authority: ${debateScenario.analysis?.identified_authority}, 턴 수: ${debateScenario.turns.length}`);
