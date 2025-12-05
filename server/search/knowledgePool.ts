@@ -24,6 +24,10 @@ export interface KnowledgePool {
   chunks: KnowledgeChunk[];
   turnCount: number;
   agentStates: Map<string, AgentState>;
+  // 지수적 검색 간격 추적 (2, 4, 8, 16...)
+  nextSearchInterval: number;  // 다음 검색까지 필요한 턴 수
+  nextSearchTurn: number;      // 다음 검색이 트리거될 턴 번호
+  searchCount: number;         // 지금까지 수행한 deep search 횟수
 }
 
 export interface AgentState {
@@ -157,7 +161,11 @@ export async function initializeKnowledgePool(
     lastUpdatedAt: new Date(),
     chunks: uniqueChunks,
     turnCount: 0,
-    agentStates: new Map()
+    agentStates: new Map(),
+    // 지수적 검색: 첫 검색은 2턴 후, 이후 4, 8, 16...
+    nextSearchInterval: 2,
+    nextSearchTurn: 2,
+    searchCount: 0
   };
   
   activePools.set(poolId, pool);
@@ -413,14 +421,39 @@ export function incrementTurnCount(poolId: string): number {
 }
 
 /**
- * Check if deep search should be triggered based on current turn count
+ * Check if deep search should be triggered based on exponential interval
+ * Pattern: 2턴 → 6턴(+4) → 14턴(+8) → 30턴(+16) ...
  */
 export function shouldTriggerDeepSearch(poolId: string): boolean {
   const pool = activePools.get(poolId);
   if (!pool) return false;
   
-  // Deep search every 4th turn (turn 4, 8, 12, ...)
-  return pool.turnCount > 0 && pool.turnCount % 4 === 0;
+  // 지수적 간격: 현재 턴이 다음 검색 턴과 일치하면 트리거
+  const shouldTrigger = pool.turnCount > 0 && pool.turnCount === pool.nextSearchTurn;
+  
+  console.log(`[🔍 Exponential] 체크: 현재 턴=${pool.turnCount}, 다음 검색=${pool.nextSearchTurn}, 트리거=${shouldTrigger}`);
+  
+  if (shouldTrigger) {
+    console.log(`[🔍 Exponential Search] 🎯 트리거! 턴 ${pool.turnCount}, 검색 횟수 ${pool.searchCount + 1}번째`);
+  }
+  
+  return shouldTrigger;
+}
+
+/**
+ * Advance to next exponential search interval after a search is completed
+ * Called after deep search is performed
+ */
+export function advanceSearchInterval(poolId: string): void {
+  const pool = activePools.get(poolId);
+  if (!pool) return;
+  
+  pool.searchCount++;
+  const currentInterval = pool.nextSearchInterval;
+  pool.nextSearchInterval = currentInterval * 2; // 2 → 4 → 8 → 16...
+  pool.nextSearchTurn = pool.turnCount + pool.nextSearchInterval;
+  
+  console.log(`[🔍 Exponential Search] 다음 검색: ${pool.nextSearchTurn}턴 (간격: ${pool.nextSearchInterval}턴)`);
 }
 
 /**

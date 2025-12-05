@@ -5405,7 +5405,9 @@ export async function setupDocumentFix(app: Express) {
         handleAgentLifecycle,
         checkRepetition,
         deleteKnowledgePool,
-        incrementTurnCount
+        incrementTurnCount,
+        shouldTriggerDeepSearch,
+        advanceSearchInterval
       } = await import('./search/knowledgePool');
       
       // 세션별 턴 카운트 관리 (메모리 캐시)
@@ -5581,15 +5583,13 @@ export async function setupDocumentFix(app: Express) {
           }
           
           // 🧠 Step 51: Fast Mode vs Deep Search Mode 결정
-          // NOTE: 세션별 턴 카운트를 사용하여 Deep Search 트리거 결정 (세션 시작 시 초기화됨)
-          // turnCount: 1, 2, 3 = Fast Mode, 4, 8, 12... = Deep Search Mode
+          // 🔍 지수적 간격: 2턴 → 6턴(+4) → 14턴(+8) → 30턴(+16) ...
           if (activePoolId) {
-            // 턴 4, 8, 12... 에서 Deep Search 트리거 (질문 단위)
-            // newTurnCount는 이 질문이 몇 번째인지 (세션 캐시에서 관리)
-            const shouldDeepSearch = newTurnCount > 1 && newTurnCount % 4 === 0;
+            // 지수적 간격 기반 Deep Search 트리거 결정
+            const shouldDeepSearch = shouldTriggerDeepSearch(activePoolId);
             
             if (shouldDeepSearch) {
-              console.log(`[🧠 Step 51] 🔍 Deep Search Mode 트리거 (질문 ${newTurnCount}번째)`);
+              console.log(`[🧠 Step 51] 🔍 Deep Search Mode 트리거 (질문 ${newTurnCount}번째, 지수적 간격)`);
               const deepSearchResult = await checkAndPerformDeepSearch(
                 activePoolId,
                 'VERDICT',
@@ -5600,6 +5600,8 @@ export async function setupDocumentFix(app: Express) {
                 knowledgeContext = [...newChunkTexts, ...knowledgeContext.slice(0, 10)];
                 console.log(`[🧠 Step 51] Deep Search 완료: ${deepSearchResult.newChunks.length}개 새 청크 추가`);
               }
+              // 🔍 다음 지수적 간격으로 진행 (2→4→8→16...)
+              advanceSearchInterval(activePoolId);
             } else {
               console.log(`[🧠 Step 51] ⚡ Fast Mode (질문 ${newTurnCount}번째) - Knowledge Pool만 사용`);
             }
