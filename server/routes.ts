@@ -5681,9 +5681,9 @@ export async function setupDocumentFix(app: Express) {
                   return { support, score };
                 });
                 
-                // 점수가 1 이상인 모든 supports 포함 (기준 대폭 완화)
+                // 점수가 2 이상인 supports 포함 (키워드 2개 이상 또는 이름 1개 매칭)
                 const matchingSupports = scoredSupports
-                  .filter(s => s.score >= 1)
+                  .filter(s => s.score >= 2)
                   .sort((a, b) => b.score - a.score);
                 
                 if (matchingSupports.length > 0) {
