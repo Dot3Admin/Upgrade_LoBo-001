@@ -2234,6 +2234,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let originalQuestion = question || '';
       let searchContext = '';
       const previousDialogue: string[] = [];
+      let collectedSources: any[] = []; // 🎯 Step 49 v3 Fix: 출처 수집
       
       for (const msg of messages) {
         // 원래 질문 찾기 (사용자 메시지에서도 추출)
@@ -2249,6 +2250,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // 검색 결과 가져오기 (URL만 있는 경우 대화 맥락에서 보완)
         if (msg.sources && Array.isArray(msg.sources)) {
           const sources = msg.sources as any[];
+          
+          // 🎯 Step 49 v3 Fix: 원본 출처 객체 수집 (중복 제거)
+          for (const src of sources) {
+            if (src.url && !collectedSources.some(s => s.url === src.url)) {
+              collectedSources.push(src);
+            }
+          }
+          
           const validSources = sources
             .filter((s: any) => s.title || s.snippet)
             .slice(0, 5)
@@ -2267,6 +2276,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
         }
       }
+      
+      console.log(`[🎭 EXPAND SPEAKER] Collected ${collectedSources.length} sources from conversation`);
       
       // 🛡️ Fallback: 질문이 없으면 대화 내용에서 첫 사용자 메시지 사용
       if (!originalQuestion && previousDialogue.length > 0) {
@@ -2299,6 +2310,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         : expandedResponse.name;
       const turnContent = `**${expandedResponse.speaker_icon} ${speakerDisplay}**\n\n${expandedResponse.message}`;
       
+      // 🎯 Step 49 v3 Fix: 확장 발언에 출처 추가 (수집된 출처 중 상위 3개)
+      const expandedSources = collectedSources.length > 0 
+        ? collectedSources.slice(0, 3)  // 최대 3개 출처 포함
+        : null;
+      
       // DB에 저장
       const savedMessage = await storage.createGroupChatMessage({
         groupChatId: groupChatIdNum,
@@ -2311,8 +2327,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         analysisResult: null,
         debateMode: expandedResponse.role,
         metaPromptSnapshot: null,
-        matrixSnapshot: null
+        matrixSnapshot: null,
+        sources: expandedSources  // 🎯 Step 49 v3 Fix: 출처 포함
       });
+      
+      console.log(`[🎭 EXPAND SPEAKER] Saved with ${expandedSources?.length || 0} sources`);
       
       // 브로드캐스트
       const { broadcastGroupChatMessage } = await import('./broadcast');
