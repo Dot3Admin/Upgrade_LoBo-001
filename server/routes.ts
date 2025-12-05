@@ -5590,9 +5590,9 @@ export async function setupDocumentFix(app: Express) {
                 ? debateScenario.suggestion_chips 
                 : null;
               
-              // 🎯 Step 49 v2: 턴별 출처 필터링 (텍스트 콘텐츠 매칭 방식)
-              // groundingSupports의 text 필드 내용이 턴 메시지와 관련있는지 확인
-              // 오프셋 기반 매칭 대신 콘텐츠 기반 매칭 사용 (더 안정적)
+              // 🎯 Step 49 v3: 턴별 출처 필터링 (완화된 매칭 - Perplexity 스타일)
+              // 사용자가 다양한 출처를 확인할 수 있도록 적극적으로 출처 표시
+              // 조금이라도 연관성(Overlap)이 있으면 포함
               let turnSources: any[] | null = null;
               
               if (debateScenario.groundingSupports && 
@@ -5601,48 +5601,67 @@ export async function setupDocumentFix(app: Express) {
                   debateScenario.searchResults.length > 0) {
                 
                 const turnMessageText = turn.message;
+                const turnMessageLower = turnMessageText.toLowerCase();
                 
-                // 메시지에서 핵심 키워드 추출 (3글자 이상 단어)
+                // 메시지에서 키워드 추출 (2글자 이상, 더 많은 단어 포함)
                 const messageWords = turnMessageText
-                  .replace(/[!?.,"\n]/g, ' ')
+                  .replace(/[!?.,"\n\-\(\)]/g, ' ')
                   .split(/\s+/)
-                  .filter((w: string) => w.length >= 3)
+                  .filter((w: string) => w.length >= 2)
                   .map((w: string) => w.toLowerCase());
                 
-                // 각 support의 text가 이 턴 메시지와 관련있는지 확인
-                const matchingSupports = debateScenario.groundingSupports.filter(support => {
+                // 숫자/통계 추출 (날짜, 금액, 퍼센트 등)
+                const messageNumbers: string[] = turnMessageText.match(/\d+(?:,\d{3})*(?:\.\d+)?(?:억|만|원|%|년|월|일|명)?/g) || [];
+                
+                // 각 support에 관련성 점수 부여 (점수가 0보다 크면 매칭)
+                const scoredSupports = debateScenario.groundingSupports.map(support => {
                   if (!support.text || !support.chunkIndices || support.chunkIndices.length === 0) {
-                    return false;
+                    return { support, score: 0 };
                   }
                   
                   const supportTextLower = support.text.toLowerCase();
+                  let score = 0;
                   
-                  // 방법 1: support.text가 turn.message에 포함되어 있는지 (직접 인용)
-                  if (turnMessageText.toLowerCase().includes(supportTextLower)) {
-                    return true;
+                  // 점수 1: 직접 인용 (support.text가 message에 포함) - 높은 점수
+                  if (turnMessageLower.includes(supportTextLower)) {
+                    score += 10;
                   }
                   
-                  // 방법 2: 공통 키워드가 2개 이상 있는지 (의미적 연관성)
-                  const commonWords = messageWords.filter((word: string) => supportTextLower.includes(word));
-                  if (commonWords.length >= 2) {
-                    return true;
+                  // 점수 2: 역방향 포함 (message 일부가 support.text에 포함)
+                  if (supportTextLower.includes(turnMessageLower.slice(0, 30))) {
+                    score += 5;
                   }
                   
-                  // 방법 3: 숫자/통계 데이터 매칭 (숫자가 같으면 관련성 높음)
-                  const messageNumbers: string[] = turnMessageText.match(/\d+(?:,\d{3})*(?:\.\d+)?(?:억|만|원|%|년|월|일)?/g) || [];
-                  const supportNumbers: string[] = support.text.match(/\d+(?:,\d{3})*(?:\.\d+)?(?:억|만|원|%|년|월|일)?/g) || [];
+                  // 점수 3: 공통 키워드 (1개 이상이면 점수 부여) - 기준 완화
+                  const commonWords = messageWords.filter((word: string) => 
+                    word.length >= 2 && supportTextLower.includes(word)
+                  );
+                  score += commonWords.length; // 각 공통 단어마다 1점
+                  
+                  // 점수 4: 숫자/통계 매칭 (같은 숫자가 있으면 높은 점수)
+                  const supportNumbers: string[] = support.text.match(/\d+(?:,\d{3})*(?:\.\d+)?(?:억|만|원|%|년|월|일|명)?/g) || [];
                   const commonNumbers = messageNumbers.filter(n => supportNumbers.includes(n));
-                  if (commonNumbers.length >= 1 && messageNumbers.length > 0) {
-                    return true;
-                  }
+                  score += commonNumbers.length * 3; // 숫자 매칭은 중요하므로 3점
                   
-                  return false;
+                  // 점수 5: 고유명사/이름 매칭 (한글 이름 2글자 이상)
+                  const namePattern = /[가-힣]{2,4}(?:씨|님|대표|장관|의원|사장|회장)?/g;
+                  const messageNames: string[] = turnMessageText.match(namePattern) || [];
+                  const supportNames: string[] = support.text.match(namePattern) || [];
+                  const commonNames = messageNames.filter(n => supportNames.includes(n));
+                  score += commonNames.length * 2; // 이름 매칭은 2점
+                  
+                  return { support, score };
                 });
+                
+                // 점수가 1 이상인 모든 supports 포함 (기준 대폭 완화)
+                const matchingSupports = scoredSupports
+                  .filter(s => s.score >= 1)
+                  .sort((a, b) => b.score - a.score);
                 
                 if (matchingSupports.length > 0) {
                   // 해당 supports가 참조하는 chunk indices 수집 (중복 제거)
                   const usedChunkIndices = new Set<number>();
-                  matchingSupports.forEach(support => {
+                  matchingSupports.forEach(({ support }) => {
                     if (Array.isArray(support.chunkIndices)) {
                       support.chunkIndices.forEach((idx: number) => usedChunkIndices.add(idx));
                     }
@@ -5653,16 +5672,26 @@ export async function setupDocumentFix(app: Express) {
                     .filter(idx => idx < debateScenario.searchResults!.length)
                     .map(idx => debateScenario.searchResults![idx]);
                   
-                  console.log(`[🎯 Step 49 v2] 턴 ${i + 1} "${turn.name}": ${matchingSupports.length}개 supports → ${turnSources.length}개 sources`);
+                  console.log(`[🎯 Step 49 v3] 턴 ${i + 1} "${turn.name}": ${matchingSupports.length}개 매칭 (최고점: ${matchingSupports[0]?.score}) → ${turnSources.length}개 sources`);
+                  
+                  // 🎯 추가 보강: 매칭된 출처가 2개 미만이면 전체에서 추가 (최소 3개 보장)
+                  if (turnSources.length < 3 && debateScenario.searchResults.length > turnSources.length) {
+                    const existingUrls = new Set(turnSources.map(s => s.url));
+                    const additionalSources = debateScenario.searchResults
+                      .filter(s => !existingUrls.has(s.url))
+                      .slice(0, 3 - turnSources.length);
+                    turnSources = [...turnSources, ...additionalSources];
+                    console.log(`[🎯 Step 49 v3] 턴 ${i + 1}: 보강하여 ${turnSources.length}개 sources`);
+                  }
                 } else {
-                  // 매칭 supports가 없으면 null (출처 없음)
-                  turnSources = null;
-                  console.log(`[🎯 Step 49 v2] 턴 ${i + 1} "${turn.name}": 매칭 supports 없음 → 출처 없음`);
+                  // 매칭되는 게 없어도 전체 sources 중 일부 표시 (Perplexity 스타일)
+                  turnSources = debateScenario.searchResults.slice(0, 3);
+                  console.log(`[🎯 Step 49 v3] 턴 ${i + 1} "${turn.name}": 매칭 없음 → 상위 ${turnSources.length}개 sources 사용`);
                 }
               } else {
                 // fallback: 전체 sources 공유 (이전 동작)
                 turnSources = debateScenario.searchResults || null;
-                console.log(`[🎯 Step 49 v2] 턴 ${i + 1}: groundingSupports 없거나 비어있음, 전체 sources 사용`);
+                console.log(`[🎯 Step 49 v3] 턴 ${i + 1}: groundingSupports 없음, 전체 sources 사용`);
               }
               
               const turnMessage = await storage.createGroupChatMessage({
