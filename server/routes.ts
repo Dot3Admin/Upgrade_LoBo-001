@@ -5596,6 +5596,7 @@ export async function setupDocumentFix(app: Express) {
               let turnSources: any[] | null = null;
               
               if (debateScenario.groundingSupports && 
+                  debateScenario.groundingSupports.length > 0 &&
                   debateScenario.fullResponseText && 
                   debateScenario.searchResults) {
                 
@@ -5603,22 +5604,41 @@ export async function setupDocumentFix(app: Express) {
                 const fullText = debateScenario.fullResponseText;
                 const turnMessageText = turn.message;
                 
-                // 메시지 텍스트의 시작/끝 위치 찾기
-                const turnStartIndex = fullText.indexOf(turnMessageText);
+                // 🎯 Step 49 Fix: JSON 이스케이프 처리
+                // fullResponseText는 JSON 형식이므로 turn.message를 JSON으로 이스케이프하여 검색
+                const escapedMessage = JSON.stringify(turnMessageText).slice(1, -1); // 앞뒤 따옴표 제거
+                
+                // 메시지 텍스트의 시작/끝 위치 찾기 (이스케이프된 형태로 검색)
+                let turnStartIndex = fullText.indexOf(escapedMessage);
+                
+                // 첫 50자로 부분 매칭 시도 (긴 메시지는 정확한 매칭이 어려울 수 있음)
+                if (turnStartIndex < 0 && escapedMessage.length > 50) {
+                  const partialText = escapedMessage.substring(0, 50);
+                  turnStartIndex = fullText.indexOf(partialText);
+                }
+                
+                // 원본 텍스트로도 한 번 더 시도 (일부 경우 이스케이프 없이 들어갈 수 있음)
+                if (turnStartIndex < 0) {
+                  turnStartIndex = fullText.indexOf(turnMessageText);
+                }
+                
                 const turnEndIndex = turnStartIndex >= 0 ? turnStartIndex + turnMessageText.length : -1;
                 
                 if (turnStartIndex >= 0) {
                   // 이 턴 범위에 겹치는 supports 찾기
                   const matchingSupports = debateScenario.groundingSupports.filter(support => {
                     // support의 범위가 턴 범위와 겹치는지 확인
-                    return support.startIndex < turnEndIndex && support.endIndex > turnStartIndex;
+                    const overlaps = support.startIndex < turnEndIndex && support.endIndex > turnStartIndex;
+                    return overlaps && support.chunkIndices && support.chunkIndices.length > 0;
                   });
                   
                   if (matchingSupports.length > 0) {
                     // 해당 supports가 참조하는 chunk indices 수집 (중복 제거)
                     const usedChunkIndices = new Set<number>();
                     matchingSupports.forEach(support => {
-                      support.chunkIndices.forEach((idx: number) => usedChunkIndices.add(idx));
+                      if (Array.isArray(support.chunkIndices)) {
+                        support.chunkIndices.forEach((idx: number) => usedChunkIndices.add(idx));
+                      }
                     });
                     
                     // 해당 인덱스에 해당하는 searchResults만 필터링
@@ -5626,17 +5646,22 @@ export async function setupDocumentFix(app: Express) {
                       .filter(idx => idx < debateScenario.searchResults!.length)
                       .map(idx => debateScenario.searchResults![idx]);
                     
-                    console.log(`[🎯 Step 49] 턴 ${i + 1} "${turn.name}": ${matchingSupports.length}개 supports → ${turnSources.length}개 sources`);
+                    console.log(`[🎯 Step 49] 턴 ${i + 1} "${turn.name}": ${matchingSupports.length}개 supports → ${turnSources.length}개 sources (indices: ${Array.from(usedChunkIndices).join(',')})`);
                   } else {
-                    console.log(`[🎯 Step 49] 턴 ${i + 1} "${turn.name}": 매칭 supports 없음`);
+                    // 매칭 supports가 없으면 null (출처 없음)
+                    turnSources = null;
+                    console.log(`[🎯 Step 49] 턴 ${i + 1} "${turn.name}": 매칭 supports 없음 → 출처 없음`);
                   }
                 } else {
-                  console.log(`[🎯 Step 49] 턴 ${i + 1} "${turn.name}": 메시지 위치 찾기 실패`);
+                  // 🎯 Step 49 Fix: 메시지 위치를 찾지 못하면 출처 없음으로 처리
+                  // 이전 fallback은 모든 sources를 표시해서 목적에 맞지 않았음
+                  turnSources = null;
+                  console.log(`[🎯 Step 49] 턴 ${i + 1} "${turn.name}": 위치 못찾음 → 출처 없음`);
                 }
               } else {
                 // fallback: 전체 sources 공유 (이전 동작)
                 turnSources = debateScenario.searchResults || null;
-                console.log(`[🎯 Step 49] 턴 ${i + 1}: groundingSupports 없음, 전체 sources 사용`);
+                console.log(`[🎯 Step 49] 턴 ${i + 1}: groundingSupports 없거나 비어있음, 전체 sources 사용`);
               }
               
               const turnMessage = await storage.createGroupChatMessage({
