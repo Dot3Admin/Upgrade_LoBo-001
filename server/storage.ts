@@ -1626,8 +1626,10 @@ export class DatabaseStorage implements IStorage {
           groupChatId: data.groupChatId,
           content: normalizedContent,
           senderId: data.senderId || null,
+          senderName: data.senderName || null, // Step 48: 사용자 이름
           senderType: data.agentId ? 'agent' : 'user', // agentId가 있으면 agent, 없으면 user
           agentId: data.agentId || null,
+          agentName: data.agentName || null, // Step 48: 에이전트 이름 (앵커 등 가상 화자)
           targetAgentIds: data.targetAgentIds || null,
           replyOrder: data.replyOrder || null,
           userTurnId: userTurnId || null,

@@ -729,7 +729,9 @@ export const groupChatMessages = pgTable("group_chat_messages", {
   groupChatId: integer("group_chat_id").references(() => groupChats.id).notNull(),
   content: text("content").notNull(),
   senderId: varchar("sender_id"), // 사용자 ID 또는 null (챗봇인 경우)
+  senderName: varchar("sender_name"), // Step 48: 사용자 이름 (게스트 채팅용)
   agentId: integer("agent_id"), // 챗봇 ID 또는 null (사용자인 경우)
+  agentName: varchar("agent_name"), // Step 48: 에이전트 이름 (앵커 등 가상 화자용)
   senderType: varchar("sender_type").default("user"), // 'user', 'agent', 'system'
   targetAgentIds: jsonb("target_agent_ids").default("[]"), // 특정 챗봇들을 대상으로 한 메시지인 경우
   replyOrder: integer("reply_order"), // 여러 챗봇이 순서대로 답할 때의 순서

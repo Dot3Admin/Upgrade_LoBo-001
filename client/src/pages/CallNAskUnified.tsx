@@ -1814,20 +1814,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               const verdictCharacterName = !message.senderName ? extractCharacterNameFromMessage(message.content) : null;
               const isVerdictMessage = !!verdictCharacterName;
               
-              // 앵커 티저 패턴 감지 (첫 번째 AI 답변)
-              const isAnchorTeaser = !message.agentId && !isVerdictMessage && (
-                message.content.includes('답변을') ||
-                message.content.includes('기다리는 동안') ||
-                message.content.includes('따져보겠습니다') ||
-                message.content.includes('격렬한 상황입니다') ||
-                message.content.includes('입장을 들어보겠습니다') ||
-                message.content.includes('시작합니다') ||
-                message.content.includes('알아보겠습니다') ||
-                message.content.includes('검증하겠습니다') ||
-                message.content.includes('흥미로운 상황입니다') ||
-                message.content.includes('잠시만요') ||
-                message.content.includes('관계자들 입장')
-              );
+              // 🎙️ Step 48: 앵커 티저 감지 - 하이브리드 방식
+              // 앵커는 agentName='🎙️ 진행자'로 식별 (새 메시지)
+              // 레거시 메시지는 content 휴리스틱으로 감지 (senderId/agentId 없음)
+              const hasAnchorMetadata = message.agentName === '🎙️ 진행자';
+              // 레거시: agentName 없고, 사용자 아님(senderId 없음), 에이전트 아님(agentId 없음)
+              const isLegacyAnchorPattern = !message.agentName && !message.senderId && !message.agentId &&
+                message.content && (
+                  message.content.includes('시작합니다') ||
+                  message.content.includes('알아보겠습니다') ||
+                  message.content.includes('따져보겠습니다') ||
+                  message.content.includes('입장을 들어보겠습니다') ||
+                  message.content.includes('검증하겠습니다') ||
+                  message.content.includes('흥미로운 상황입니다') ||
+                  message.content.includes('답변을') ||
+                  message.content.includes('관계자들 입장')
+                );
+              // 새 메시지: agentName 메타데이터로 확정 감지
+              // 레거시: content 패턴 + 메타데이터 부재로 감지
+              const isAnchorTeaser = !isVerdictMessage && 
+                (hasAnchorMetadata || isLegacyAnchorPattern);
               
               const isUser = !message.agentId && !isVerdictMessage && !isAnchorTeaser;
               const agent = message.agent;
@@ -1899,8 +1905,50 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       );
                     })()}
                     
+                    {/* 🎙️ 앵커 티저 메시지 - VERDICT 캐릭터와 유사한 스타일 */}
+                    {isAnchorTeaser && (
+                      <div className="flex items-start gap-3">
+                        {/* 아바타 영역 - 진행자 */}
+                        <div className="flex flex-col items-center flex-shrink-0 w-20">
+                          <div 
+                            className="w-14 h-14 rounded-full flex items-center justify-center text-white font-bold shadow-md"
+                            style={{ 
+                              backgroundColor: '#6B7280',
+                              border: '3px solid #6B7280',
+                              fontSize: '1.5rem'
+                            }}
+                          >
+                            🎙️
+                          </div>
+                          <span 
+                            className="mt-1 text-[10px] font-medium text-center leading-tight"
+                            style={{ color: '#6B7280' }}
+                          >
+                            진행자
+                          </span>
+                        </div>
+                        
+                        {/* 말풍선 영역 */}
+                        <div className="flex-1 relative">
+                          {/* 말풍선 꼬리 */}
+                          <div 
+                            className="absolute left-0 top-5 w-0 h-0 border-t-[8px] border-t-transparent border-b-[8px] border-b-transparent border-r-[10px] -translate-x-full"
+                            style={{ borderRightColor: '#F3F4F6' }}
+                          />
+                          <div
+                            className="rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm border bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+                          >
+                            <CitationContent
+                              content={message.content}
+                              sources={message.sources}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    
                     {/* 일반 에이전트 메시지 헤더 */}
-                    {!isUser && !isVerdictMessage && agent && (
+                    {!isUser && !isVerdictMessage && !isAnchorTeaser && agent && (
                       <div className="flex items-center gap-2 mb-2">
                         <div
                           className="w-8 h-8 rounded-full flex items-center justify-center text-sm"
@@ -1917,8 +1965,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       </div>
                     )}
                     
-                    {/* 일반 메시지 (VERDICT이 아닌 경우) */}
-                    {!isVerdictMessage && (
+                    {/* 일반 메시지 (VERDICT이 아닌 경우, 앵커 티저도 아닌 경우) */}
+                    {!isVerdictMessage && !isAnchorTeaser && (
                       <div
                         className={isUser ? 'user-question' : 'minimal-message assistant'}
                         style={{ marginBottom: '8px' }}

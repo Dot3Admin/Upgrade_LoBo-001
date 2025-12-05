@@ -5590,6 +5590,11 @@ export async function setupDocumentFix(app: Express) {
                 ? debateScenario.suggestion_chips 
                 : null;
               
+              // 🎯 Step 48: 각 턴에 sources 분배 (모든 메시지에 출처 표시)
+              // debateScenario.searchResults에서 해당 턴의 sources만 추출
+              // 현재는 전체 sources를 공유 (향후 supports.chunkIndices로 분배 가능)
+              const turnSources = debateScenario.searchResults || null;
+              
               const turnMessage = await storage.createGroupChatMessage({
                 groupChatId: groupChat.id,
                 content: turnContent,
@@ -5602,7 +5607,7 @@ export async function setupDocumentFix(app: Express) {
                 debateMode: turn.role,  // 색상 구분용: initiator, target, oppose, support, authority
                 metaPromptSnapshot: null,
                 matrixSnapshot: null,
-                sources: i === 0 ? debateScenario.searchResults : null,
+                sources: turnSources,  // 🎯 Step 48: 모든 턴에 sources 분배
                 suggestionChips: suggestionChipsData  // 🎭 Step 46: 마지막 턴에 칩 데이터 저장
               });
               
