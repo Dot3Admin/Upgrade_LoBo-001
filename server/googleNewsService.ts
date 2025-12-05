@@ -281,15 +281,61 @@ function getNextUpdateTime(): Date {
   return new Date(kstDate.getTime() - (kstOffset * 60000));
 }
 
+// 마지막 업데이트 이후 예정된 업데이트 시간(9시/19시)을 지났는지 확인
+function hasPassedScheduledTime(lastFetch: number): boolean {
+  const now = Date.now();
+  
+  // 현재 시간을 KST로 변환하여 오늘 날짜 파악
+  const KST_OFFSET = 9 * 60 * 60 * 1000; // 9시간 in ms
+  const kstNow = new Date(now + KST_OFFSET);
+  
+  // KST 기준 오늘 자정 (UTC 타임스탬프)
+  // 예: KST 2025-12-05 22:33 → KST 자정 = 2025-12-05 00:00 KST = 2025-12-04 15:00 UTC
+  const kstMidnightUTC = Date.UTC(
+    kstNow.getUTCFullYear(),
+    kstNow.getUTCMonth(),
+    kstNow.getUTCDate()
+  ) - KST_OFFSET;
+  
+  // 예정된 업데이트 시간들 (UTC 타임스탬프)
+  const today9amKST = kstMidnightUTC + (9 * 60 * 60 * 1000);   // 오늘 KST 9시
+  const today7pmKST = kstMidnightUTC + (19 * 60 * 60 * 1000);  // 오늘 KST 19시
+  const yesterday7pmKST = today7pmKST - (24 * 60 * 60 * 1000); // 어제 KST 19시
+  
+  const scheduledTimes = [yesterday7pmKST, today9amKST, today7pmKST];
+  
+  for (const scheduled of scheduledTimes) {
+    // 예정 시간이 마지막 업데이트 이후이고, 현재 시간 이전(또는 같음)이면 업데이트 필요
+    if (scheduled > lastFetch && scheduled <= now) {
+      const kstHour = new Date(scheduled + KST_OFFSET).getUTCHours();
+      console.log(`[GoogleNews] Scheduled update time passed: KST ${kstHour}:00`);
+      return true;
+    }
+  }
+  
+  return false;
+}
+
 // 업데이트가 필요한지 확인
 function shouldUpdate(): boolean {
   const now = Date.now();
-  const nextUpdate = getNextUpdateTime().getTime();
   
-  // 캐시가 없거나, 다음 업데이트 시간이 지났거나, 마지막 fetch 후 12시간 이상 경과
-  if (Object.keys(newsCache).length === 0) return true;
-  if (now >= nextUpdate && lastFetchTime < nextUpdate) return true;
-  if (now - lastFetchTime > 12 * 60 * 60 * 1000) return true; // 12시간 failsafe
+  // 캐시가 없으면 업데이트 필요
+  if (Object.keys(newsCache).length === 0) {
+    console.log('[GoogleNews] Cache empty, update needed');
+    return true;
+  }
+  
+  // 마지막 업데이트 이후 예정된 시간(9시/19시)을 지났으면 업데이트
+  if (hasPassedScheduledTime(lastFetchTime)) {
+    return true;
+  }
+  
+  // 12시간 failsafe
+  if (now - lastFetchTime > 12 * 60 * 60 * 1000) {
+    console.log('[GoogleNews] 12-hour failsafe triggered');
+    return true;
+  }
   
   return false;
 }
