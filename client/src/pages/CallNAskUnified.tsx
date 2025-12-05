@@ -1624,6 +1624,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 장점: 시계 동기화 불필요, 서버 ID는 항상 순차적으로 증가
   // 초기값 -1: 빈 대화에서 첫 질문 시에도 정상 작동 (0 > -1 = true)
   // Step 32 수정: VERDICT 시나리오는 agentId/agentName 없이 senderId=null로 AI 메시지 구분
+  // 🔧 Fix: 앵커 티저(🎙️ 진행자)는 Phase 1이므로 로딩 유지, Phase 2 토론 턴이 도착해야 종료
   useEffect(() => {
     if (isWaitingForResponse && lastMessageIdWhenSent.current >= 0) {
       const lastMessage = messages[messages.length - 1];
@@ -1637,11 +1638,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                  lastMessage?.content?.startsWith('**');
       const isAIResponse = isNormalAIResponse || isScenarioMessage;
       
-      // 저장된 ID보다 큰 새 AI 메시지가 도착했으면 로딩 종료
-      if (isAIResponse && lastMessage?.id && lastMessage.id > lastMessageIdWhenSent.current) {
+      // 🔧 Fix: 앵커 티저(🎙️ 진행자)가 도착한 경우 로딩 유지 (Phase 2 대기)
+      // agentName이 "🎙️ 진행자"이면 아직 토론 턴이 오지 않은 것
+      const isAnchorTeaser = lastMessage?.agentName === '🎙️ 진행자';
+      
+      // 저장된 ID보다 큰 새 AI 메시지가 도착했으면 로딩 종료 (앵커 티저 제외)
+      if (isAIResponse && !isAnchorTeaser && lastMessage?.id && lastMessage.id > lastMessageIdWhenSent.current) {
         console.log(`[🔄 LOADING END] Step 32: New AI message! (storedId: ${lastMessageIdWhenSent.current}, newId: ${lastMessage.id}, isScenario: ${isScenarioMessage})`);
         setIsWaitingForResponse(false);
         lastMessageIdWhenSent.current = -1; // 리셋 (-1 = 미설정)
+      } else if (isAnchorTeaser && lastMessage?.id && lastMessage.id > lastMessageIdWhenSent.current) {
+        console.log(`[🔄 LOADING CONTINUE] Anchor teaser arrived, waiting for Phase 2 debate turns...`);
       }
     }
   }, [messages, isWaitingForResponse]);
