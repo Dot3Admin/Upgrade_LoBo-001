@@ -1905,44 +1905,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       );
                     })()}
                     
-                    {/* 🎙️ 앵커 티저 메시지 - VERDICT 캐릭터와 유사한 스타일 */}
+                    {/* 🎙️ 앵커 티저 메시지 - 이름 없이 말풍선만 표시 */}
                     {isAnchorTeaser && (
-                      <div className="flex items-start gap-3">
-                        {/* 아바타 영역 - 진행자 */}
-                        <div className="flex flex-col items-center flex-shrink-0 w-20">
-                          <div 
-                            className="w-14 h-14 rounded-full flex items-center justify-center text-white font-bold shadow-md"
-                            style={{ 
-                              backgroundColor: '#6B7280',
-                              border: '3px solid #6B7280',
-                              fontSize: '1.5rem'
-                            }}
-                          >
-                            🎙️
-                          </div>
-                          <span 
-                            className="mt-1 text-[10px] font-medium text-center leading-tight"
-                            style={{ color: '#6B7280' }}
-                          >
-                            진행자
-                          </span>
-                        </div>
-                        
-                        {/* 말풍선 영역 */}
-                        <div className="flex-1 relative">
-                          {/* 말풍선 꼬리 */}
-                          <div 
-                            className="absolute left-0 top-5 w-0 h-0 border-t-[8px] border-t-transparent border-b-[8px] border-b-transparent border-r-[10px] -translate-x-full"
-                            style={{ borderRightColor: '#F3F4F6' }}
+                      <div
+                        className="rounded-2xl px-4 py-3 shadow-sm border bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+                        style={{ marginBottom: '8px' }}
+                      >
+                        <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
+                          <CitationContent
+                            content={message.content}
+                            sources={message.sources}
                           />
-                          <div
-                            className="rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm border bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700"
-                          >
-                            <CitationContent
-                              content={message.content}
-                              sources={message.sources}
-                            />
-                          </div>
                         </div>
                       </div>
                     )}
