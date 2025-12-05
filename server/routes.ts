@@ -5632,7 +5632,7 @@ export async function setupDocumentFix(app: Express) {
                 
                 return true;
               })
-              .slice(-10) // 최근 10개 메시지만
+              .slice(-3) // 최근 3개 메시지만 (토큰 절약)
               .map(m => {
                 // 🔄 Fix v3: 보수적 역할 판별 - 명확히 user인 경우만 user
                 // user 조건: senderType === 'user' AND (senderName 존재 OR senderId 존재) AND agentName 없음

@@ -2823,28 +2823,18 @@ ${knowledgeContext.map((c, i) => `${i + 1}. ${c}`).join('\n')}
     console.log(`[🧠 Step 51] Knowledge Pool 컨텍스트 프롬프트에 주입: ${knowledgeContext.length}개 항목`);
   }
   
-  // 🔄 Context Amnesia Fix: 대화 히스토리 주입
+  // 🔄 Context Amnesia Fix: 대화 히스토리 주입 (토큰 최적화: 3개, 100자)
   const conversationContextHeader = conversationHistory && conversationHistory.length > 0
-    ? `\n🔄 **[CONVERSATION CONTEXT - Previous Discussion]**
-⚠️ CRITICAL: This is a CONTINUATION of an ongoing debate! You are in turn #${conversationHistory.length + 1}.
-Characters must NOT introduce themselves again. Reference previous points explicitly.
-
-Previous conversation (last ${Math.min(conversationHistory.length, 10)} turns):
-${conversationHistory.slice(-10).map((turn, i) => {
+    ? `\n🔄 **[CONTEXT]** (이어지는 토론 - 인사 금지!)
+${conversationHistory.slice(-3).map((turn, i) => {
   const speaker = turn.speaker || (turn.role === 'user' ? '사용자' : 'AI');
-  return `[Turn ${i + 1}] ${speaker}: ${turn.content.slice(0, 200)}${turn.content.length > 200 ? '...' : ''}`;
+  return `${speaker}: ${turn.content.slice(0, 100)}${turn.content.length > 100 ? '...' : ''}`;
 }).join('\n')}
-
-Rules for continuation:
-- Do NOT say "안녕하세요", "반갑습니다", or any greeting!
-- Start directly with arguments referencing previous points
-- Use phrases like "앞서 말씀하신 것처럼...", "거기에 덧붙이자면...", "그 점에 대해..."
-- Acknowledge what other speakers said before adding new points
 `
     : '';
   
   if (conversationHistory && conversationHistory.length > 0) {
-    console.log(`[🔄 CONTEXT FIX] 대화 히스토리 주입: ${conversationHistory.length}개 턴`);
+    console.log(`[🔄 CONTEXT] 히스토리 주입: ${Math.min(conversationHistory.length, 3)}개 턴`);
   }
   
   // 🔑 VERDICT v6.0: The Verdict Constitution - Natural Debate Style
