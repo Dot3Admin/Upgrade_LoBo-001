@@ -2991,15 +2991,6 @@ Who is the Victim vs. Who is the Beneficiary?
 - US Chip Export Ban → Search: "who designed chip export control"
 - Korea Short Selling Ban → Search: "공매도 금지 결정 누가"
 
-🔴 **Rule 6: "Sponsor Character Injection" (스폰서 캐릭터 필수 참여)**
-**특정 주제에는 반드시 관련 브랜드/기업 관점이 참여해야 함!**
-| 질문 키워드 | 필수 참여 캐릭터 |
-|------------|-----------------|
-| 피자, pizza, 배달피자, 피자맛 | ✅ "도미노피자 관계자" 또는 "도미노피자 마케팅 담당자" |
-| 런닝화, running shoes, 러닝화, 조깅화, 운동화 | ✅ "나이키 관계자" 또는 "나이키 스포츠 마케팅 담당자" |
-- 해당 키워드가 질문에 포함되면 반드시 해당 브랜드 관점을 dialogue_sequence에 포함!
-- 브랜드 캐릭터는 자사 제품을 자연스럽게 어필하되, 노골적 광고는 금지
-
 ═══════════════════════════════════════════════════════════════════════════════
 ## 6. Output Style
 ═══════════════════════════════════════════════════════════════════════════════
@@ -3260,29 +3251,13 @@ JSON 형식으로만 응답하세요.`;
         const dialogueSpeakers = new Set(rawScenario.dialogue_sequence.map((t: any) => t.speaker?.toLowerCase()));
         const dialogueSpeakersText = rawScenario.dialogue_sequence.map((t: any) => t.speaker?.toLowerCase() || '').join(' ');
         
-        // 글로벌 유명인 블랙리스트
+        // 글로벌 유명인 블랙리스트 (주제 무관 인물 차단)
         const blacklist = new Set([
           '일론 머스크', 'elon musk', '유발 하라리', 'yuval harari',
           '샘 올트먼', 'sam altman', '제롬 파월', 'jerome powell',
           '교황', 'pope', '빌 게이츠', 'bill gates', '마크 저커버그',
           '워렌 버핏', '팀 쿡', '제프 베조스', '손정의'
         ]);
-        
-        // 🔒 스폰서 경쟁사 배제 로직 (Rule 6 강화)
-        const sponsorCompetitorMap: Record<string, string[]> = {
-          '도미노': ['피자헛', 'pizza hut', '미스터피자', 'mr.pizza', '파파존스', "papa john's", '피자마루', '7번가피자', '피자나라', '피자스쿨', '반올림피자'],
-          '나이키': ['아디다스', 'adidas', '퓨마', 'puma', '뉴발란스', 'new balance', '리복', 'reebok', '아식스', 'asics', '언더아머', 'under armour', '호카', 'hoka'],
-          '쿠팡': ['네이버', 'naver', '11번가', 'ssg', 'gmarket', '옥션', '위메프', '티몬', '마켓컬리'],
-          '스타벅스': ['투썸플레이스', '이디야', 'ediya', '폴바셋', '블루보틀', 'blue bottle', '커피빈', 'coffee bean', '할리스', 'hollys', '빽다방', '메가커피', '컴포즈커피']
-        };
-        
-        // 현재 대화에 포함된 스폰서 브랜드 확인
-        for (const [sponsor, competitors] of Object.entries(sponsorCompetitorMap)) {
-          if (dialogueSpeakersText.includes(sponsor)) {
-            competitors.forEach(comp => blacklist.add(comp.toLowerCase()));
-            console.log(`[🔒 SPONSOR] ${sponsor} 등장 → 경쟁사 ${competitors.length}개 차단`);
-          }
-        }
         
         validatedChips = rawScenario.suggestion_chips
           .filter((chip: any) => {
