@@ -2053,6 +2053,14 @@ export interface DynamicRoleAnalysis {
   reasoning: string;
 }
 
+// 🎯 Step 49: 턴별 출처 매핑을 위한 GroundingSupport 타입
+export interface GroundingSupport {
+  startIndex: number;
+  endIndex: number;
+  text: string;
+  chunkIndices: number[];
+}
+
 // 🎭 토론 턴 (역할 확장) - 레거시 + V3 호환
 export interface DebateTurn {
   role: "initiator" | "target" | "oppose" | "support" | "authority" | "protagonist" | "antagonist" | "jester";
@@ -2064,6 +2072,7 @@ export interface DebateTurn {
   speaker_icon?: string;     // V3.2: 직업/역할 기반 이모지 (🧢, 🕶️, ⚖️ 등)
   personality?: string;      // V3.2: 성격 유형 (Showman, Strategist, Diplomat, Provocateur)
   speaker_title?: string;    // V6.0: 직책/자격 (예: "중국 외교부 대변인", "더불어민주당 대표")
+  turnSources?: any[];       // 🎯 Step 49: 해당 턴이 참조한 출처만 (chunkIndices 기반 필터링)
 }
 
 // 🎬 완성된 시나리오 (분석 + 대화) - 레거시 + V3 호환
@@ -2090,6 +2099,10 @@ export interface DebateScenario {
   cast?: string[];
   // 🎭 Step 46: 추천 화자 칩
   suggestion_chips?: SuggestionChip[];
+  // 🎯 Step 49: Grounding Supports (턴별 출처 매핑용)
+  groundingSupports?: GroundingSupport[];
+  // 🎯 Step 49: 전체 응답 텍스트 (오프셋 계산용)
+  fullResponseText?: string;
 }
 
 // 기존 호환성을 위한 별칭
@@ -3155,7 +3168,16 @@ JSON 형식으로만 응답하세요.`;
     const groundingChunks = (groundingMetadata as any)?.groundingChunks || [];
     const searchEntryPoint = (groundingMetadata as any)?.searchEntryPoint;
     
-    console.log(`[🔍 v4.0] Grounding Metadata: ${groundingChunks.length}개 청크`);
+    // 🎯 Step 49: groundingSupports 추출 (턴별 출처 매핑용)
+    const rawGroundingSupports = (groundingMetadata as any)?.groundingSupports || [];
+    const groundingSupports: GroundingSupport[] = rawGroundingSupports.map((support: any) => ({
+      startIndex: support.segment?.startIndex || 0,
+      endIndex: support.segment?.endIndex || 0,
+      text: support.segment?.text || '',
+      chunkIndices: support.groundingChunkIndices || []
+    }));
+    
+    console.log(`[🔍 v4.0] Grounding Metadata: ${groundingChunks.length}개 청크, ${groundingSupports.length}개 supports`);
     if (searchEntryPoint?.renderedContent) {
       console.log(`[🔍 v4.0] Search Entry Point 감지 - 검색 수행됨`);
     }
@@ -3167,7 +3189,7 @@ JSON 형식으로만 응답하세요.`;
       snippet: chunk.web?.description || ''
     }));
     
-    console.log(`[✅ v4.0] Single Call 완료! 검색 결과: ${searchResults.length}개`);
+    console.log(`[✅ v4.0] Single Call 완료! 검색 결과: ${searchResults.length}개, supports: ${groundingSupports.length}개`);
     
     // JSON 파싱 (v4.0 개선: 다양한 마크다운 형식 처리)
     let rawScenario: any;
@@ -3311,12 +3333,16 @@ JSON 형식으로만 응답하세요.`;
         searchResults,  // v4.0: Grounding Metadata에서 추출
         meta_info: rawScenario.meta_info,
         cast: rawScenario.cast,
-        suggestion_chips: validatedChips  // 🎭 Step 46: 검증된 칩 추가
+        suggestion_chips: validatedChips,  // 🎭 Step 46: 검증된 칩 추가
+        groundingSupports,  // 🎯 Step 49: 턴별 출처 매핑용
+        fullResponseText: responseText  // 🎯 Step 49: 오프셋 계산용
       };
     } else {
       // 레거시 응답
       scenario = rawScenario as DebateScenario;
       scenario.searchResults = searchResults;
+      scenario.groundingSupports = groundingSupports;
+      scenario.fullResponseText = responseText;
     }
     
     // 🌍 V4 Universe 로그
