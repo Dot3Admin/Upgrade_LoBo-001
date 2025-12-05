@@ -5590,78 +5590,79 @@ export async function setupDocumentFix(app: Express) {
                 ? debateScenario.suggestion_chips 
                 : null;
               
-              // 🎯 Step 49: 턴별 출처 필터링 (groundingSupports 기반)
-              // 각 턴의 message가 전체 응답 텍스트 내에서 어디에 위치하는지 찾아서
-              // 해당 범위에 속하는 supports만 필터링
+              // 🎯 Step 49 v2: 턴별 출처 필터링 (텍스트 콘텐츠 매칭 방식)
+              // groundingSupports의 text 필드 내용이 턴 메시지와 관련있는지 확인
+              // 오프셋 기반 매칭 대신 콘텐츠 기반 매칭 사용 (더 안정적)
               let turnSources: any[] | null = null;
               
               if (debateScenario.groundingSupports && 
                   debateScenario.groundingSupports.length > 0 &&
-                  debateScenario.fullResponseText && 
-                  debateScenario.searchResults) {
+                  debateScenario.searchResults &&
+                  debateScenario.searchResults.length > 0) {
                 
-                // 이 턴의 message가 전체 응답에서 어디에 있는지 찾기
-                const fullText = debateScenario.fullResponseText;
                 const turnMessageText = turn.message;
                 
-                // 🎯 Step 49 Fix: JSON 이스케이프 처리
-                // fullResponseText는 JSON 형식이므로 turn.message를 JSON으로 이스케이프하여 검색
-                const escapedMessage = JSON.stringify(turnMessageText).slice(1, -1); // 앞뒤 따옴표 제거
+                // 메시지에서 핵심 키워드 추출 (3글자 이상 단어)
+                const messageWords = turnMessageText
+                  .replace(/[!?.,"\n]/g, ' ')
+                  .split(/\s+/)
+                  .filter((w: string) => w.length >= 3)
+                  .map((w: string) => w.toLowerCase());
                 
-                // 메시지 텍스트의 시작/끝 위치 찾기 (이스케이프된 형태로 검색)
-                let turnStartIndex = fullText.indexOf(escapedMessage);
+                // 각 support의 text가 이 턴 메시지와 관련있는지 확인
+                const matchingSupports = debateScenario.groundingSupports.filter(support => {
+                  if (!support.text || !support.chunkIndices || support.chunkIndices.length === 0) {
+                    return false;
+                  }
+                  
+                  const supportTextLower = support.text.toLowerCase();
+                  
+                  // 방법 1: support.text가 turn.message에 포함되어 있는지 (직접 인용)
+                  if (turnMessageText.toLowerCase().includes(supportTextLower)) {
+                    return true;
+                  }
+                  
+                  // 방법 2: 공통 키워드가 2개 이상 있는지 (의미적 연관성)
+                  const commonWords = messageWords.filter((word: string) => supportTextLower.includes(word));
+                  if (commonWords.length >= 2) {
+                    return true;
+                  }
+                  
+                  // 방법 3: 숫자/통계 데이터 매칭 (숫자가 같으면 관련성 높음)
+                  const messageNumbers: string[] = turnMessageText.match(/\d+(?:,\d{3})*(?:\.\d+)?(?:억|만|원|%|년|월|일)?/g) || [];
+                  const supportNumbers: string[] = support.text.match(/\d+(?:,\d{3})*(?:\.\d+)?(?:억|만|원|%|년|월|일)?/g) || [];
+                  const commonNumbers = messageNumbers.filter(n => supportNumbers.includes(n));
+                  if (commonNumbers.length >= 1 && messageNumbers.length > 0) {
+                    return true;
+                  }
+                  
+                  return false;
+                });
                 
-                // 첫 50자로 부분 매칭 시도 (긴 메시지는 정확한 매칭이 어려울 수 있음)
-                if (turnStartIndex < 0 && escapedMessage.length > 50) {
-                  const partialText = escapedMessage.substring(0, 50);
-                  turnStartIndex = fullText.indexOf(partialText);
-                }
-                
-                // 원본 텍스트로도 한 번 더 시도 (일부 경우 이스케이프 없이 들어갈 수 있음)
-                if (turnStartIndex < 0) {
-                  turnStartIndex = fullText.indexOf(turnMessageText);
-                }
-                
-                const turnEndIndex = turnStartIndex >= 0 ? turnStartIndex + turnMessageText.length : -1;
-                
-                if (turnStartIndex >= 0) {
-                  // 이 턴 범위에 겹치는 supports 찾기
-                  const matchingSupports = debateScenario.groundingSupports.filter(support => {
-                    // support의 범위가 턴 범위와 겹치는지 확인
-                    const overlaps = support.startIndex < turnEndIndex && support.endIndex > turnStartIndex;
-                    return overlaps && support.chunkIndices && support.chunkIndices.length > 0;
+                if (matchingSupports.length > 0) {
+                  // 해당 supports가 참조하는 chunk indices 수집 (중복 제거)
+                  const usedChunkIndices = new Set<number>();
+                  matchingSupports.forEach(support => {
+                    if (Array.isArray(support.chunkIndices)) {
+                      support.chunkIndices.forEach((idx: number) => usedChunkIndices.add(idx));
+                    }
                   });
                   
-                  if (matchingSupports.length > 0) {
-                    // 해당 supports가 참조하는 chunk indices 수집 (중복 제거)
-                    const usedChunkIndices = new Set<number>();
-                    matchingSupports.forEach(support => {
-                      if (Array.isArray(support.chunkIndices)) {
-                        support.chunkIndices.forEach((idx: number) => usedChunkIndices.add(idx));
-                      }
-                    });
-                    
-                    // 해당 인덱스에 해당하는 searchResults만 필터링
-                    turnSources = Array.from(usedChunkIndices)
-                      .filter(idx => idx < debateScenario.searchResults!.length)
-                      .map(idx => debateScenario.searchResults![idx]);
-                    
-                    console.log(`[🎯 Step 49] 턴 ${i + 1} "${turn.name}": ${matchingSupports.length}개 supports → ${turnSources.length}개 sources (indices: ${Array.from(usedChunkIndices).join(',')})`);
-                  } else {
-                    // 매칭 supports가 없으면 null (출처 없음)
-                    turnSources = null;
-                    console.log(`[🎯 Step 49] 턴 ${i + 1} "${turn.name}": 매칭 supports 없음 → 출처 없음`);
-                  }
+                  // 해당 인덱스에 해당하는 searchResults만 필터링
+                  turnSources = Array.from(usedChunkIndices)
+                    .filter(idx => idx < debateScenario.searchResults!.length)
+                    .map(idx => debateScenario.searchResults![idx]);
+                  
+                  console.log(`[🎯 Step 49 v2] 턴 ${i + 1} "${turn.name}": ${matchingSupports.length}개 supports → ${turnSources.length}개 sources`);
                 } else {
-                  // 🎯 Step 49 Fix: 메시지 위치를 찾지 못하면 출처 없음으로 처리
-                  // 이전 fallback은 모든 sources를 표시해서 목적에 맞지 않았음
+                  // 매칭 supports가 없으면 null (출처 없음)
                   turnSources = null;
-                  console.log(`[🎯 Step 49] 턴 ${i + 1} "${turn.name}": 위치 못찾음 → 출처 없음`);
+                  console.log(`[🎯 Step 49 v2] 턴 ${i + 1} "${turn.name}": 매칭 supports 없음 → 출처 없음`);
                 }
               } else {
                 // fallback: 전체 sources 공유 (이전 동작)
                 turnSources = debateScenario.searchResults || null;
-                console.log(`[🎯 Step 49] 턴 ${i + 1}: groundingSupports 없거나 비어있음, 전체 sources 사용`);
+                console.log(`[🎯 Step 49 v2] 턴 ${i + 1}: groundingSupports 없거나 비어있음, 전체 sources 사용`);
               }
               
               const turnMessage = await storage.createGroupChatMessage({

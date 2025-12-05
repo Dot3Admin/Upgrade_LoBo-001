@@ -1359,8 +1359,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [isWaitingForResponse, sendMessageMutation.isPending, scenarioMutation.isPending]);
 
-  // 🎭 Step 46-2 Refactored: 메시지에서 직접 suggestionChips 읽기 (API 호출 불필요)
-  // 토론 완료 판단: AI 메시지가 최소 4개 이상 && 마지막 메시지에 suggestionChips가 있음
+  // 🎭 Step 46-2 v2: 메시지에서 직접 suggestionChips 읽기 (마지막 사용자 질문 이후만 검색)
+  // 토론 완료 판단: 마지막 사용자 질문 이후 AI 메시지가 4개 이상
   useEffect(() => {
     // 새 대화 시작 시 리셋
     if (messages.length === 0) {
@@ -1375,19 +1375,34 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
     
     // 🎭 Step 46 Fix: 현재 로드된 칩이 있으면 스킵 (speakersLoadedRef 대신 실제 칩 상태 확인)
-    // 이전에는 speakersLoadedRef.current가 API fallback에서도 true로 설정되어
-    // 이후 메시지에 suggestionChips가 도착해도 무시되는 버그가 있었음
     if (speakerChips.length > 0) {
       return;
     }
     
-    // AI 메시지 카운트 (토론 완료 판단 기준: 최소 4개 이상의 AI 응답)
-    const aiMessages = messages.filter(m => m.agentName && !m.senderId && m.content && m.content.length > 50);
-    
-    console.log(`[🎭 Step 46 DEBUG] Messages: ${messages.length}, AI: ${aiMessages.length}, speakerChips: ${speakerChips.length}`);
-    
-    // 🎭 Step 46 New: 마지막 AI 메시지에서 suggestionChips 찾기 (역순 탐색)
+    // 🎭 Step 50 Fix: 마지막 사용자 메시지 찾기 (senderId가 있는 메시지 = 사용자 질문)
+    // 후속 질문 시 이전 질문의 칩이 아닌 새 질문의 칩만 찾도록 함
+    let lastUserMessageIndex = -1;
     for (let i = messages.length - 1; i >= 0; i--) {
+      // 사용자 메시지: senderId가 있거나 guestToken이 있고 agentName이 없는 경우
+      if (messages[i].senderId || (messages[i].senderName && !messages[i].agentName)) {
+        lastUserMessageIndex = i;
+        break;
+      }
+    }
+    
+    // 마지막 사용자 메시지 이후의 AI 메시지만 카운트
+    const messagesAfterLastQuestion = lastUserMessageIndex >= 0 
+      ? messages.slice(lastUserMessageIndex + 1) 
+      : messages;
+    
+    const aiMessagesAfterQuestion = messagesAfterLastQuestion.filter(
+      m => m.agentName && !m.senderId && m.content && m.content.length > 50
+    );
+    
+    console.log(`[🎭 Step 46 v2] lastUserIdx: ${lastUserMessageIndex}, AI after: ${aiMessagesAfterQuestion.length}, speakerChips: ${speakerChips.length}`);
+    
+    // 🎭 Step 46 New: 마지막 사용자 질문 이후의 메시지에서만 suggestionChips 찾기
+    for (let i = messages.length - 1; i > lastUserMessageIndex; i--) {
       const msg = messages[i];
       // 메시지에 suggestionChips가 있으면 사용
       if (msg.suggestionChips && Array.isArray(msg.suggestionChips) && msg.suggestionChips.length > 0) {
@@ -1410,17 +1425,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
     
     // Fallback: suggestionChips가 없는 경우 기존 API 호출 (backwards compatibility)
-    // 마지막 메시지가 AI 응답이고, AI 메시지가 4개 이상이면 토론 완료로 판단
+    // 마지막 사용자 질문 이후 AI 메시지가 4개 이상이면 토론 완료로 판단
     const lastMessage = messages[messages.length - 1];
-    const isDebateComplete = aiMessages.length >= 4 && 
+    const isDebateComplete = aiMessagesAfterQuestion.length >= 4 && 
                               lastMessage?.agentName && 
                               !lastMessage?.senderId &&
                               lastMessage?.content?.length > 50;
     
     // 🎭 Step 46 Fix: speakersLoadedRef 대신 !loadingSpeakers 사용
-    // API 호출 중이 아닐 때만 fallback 시도
     if (groupChatId && isDebateComplete && !loadingSpeakers && !speakersLoadedRef.current) {
-      console.log(`[🎭 Step 46] No embedded chips, fallback to API: ${aiMessages.length} AI messages`);
+      console.log(`[🎭 Step 46] No embedded chips, fallback to API: ${aiMessagesAfterQuestion.length} AI messages`);
       speakersLoadedRef.current = true;
       setLoadingSpeakers(true);
       fetchSpeakersMutation.mutate();
