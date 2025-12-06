@@ -885,7 +885,8 @@ export const newsCache = pgTable("news_cache", {
   id: serial("id").primaryKey(),
   section: varchar("section", { length: 50 }).notNull(), // home, korea, world, business, etc.
   newsId: varchar("news_id", { length: 100 }).notNull(), // 뉴스 고유 ID
-  title: text("title").notNull(),
+  title: text("title").notNull(), // 원본 RSS 제목
+  transformedTitle: text("transformed_title"), // AI가 재작성한 VERDICT 스타일 제목
   verdictQuestion: text("verdict_question").notNull(),
   source: varchar("source", { length: 100 }),
   link: text("link").notNull(),

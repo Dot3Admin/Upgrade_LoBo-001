@@ -108,7 +108,8 @@ interface CallNAskUnifiedProps {
 // 📰 Google News 인터페이스
 interface NewsItem {
   id: string;
-  title: string;
+  title: string;  // 원본 RSS 제목
+  transformedTitle?: string;  // AI가 재작성한 VERDICT 스타일 제목
   verdictQuestion: string;
   source: string;
   link: string;
@@ -1837,9 +1838,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           
                           {/* 카드 바디 */}
                           <div className="px-4 py-3">
-                            {/* 제목 */}
+                            {/* AI 재작성 제목 (transformedTitle 우선, 없으면 원본 title 사용) */}
                             <p className="text-sm font-medium text-slate-100 mb-3 line-clamp-2 leading-relaxed">
-                              {cleanNewsTitle(news.title)}
+                              {news.transformedTitle || cleanNewsTitle(news.title)}
                             </p>
                             
                             {/* Conflict 타입: Side A vs B */}

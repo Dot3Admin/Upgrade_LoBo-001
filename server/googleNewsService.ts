@@ -36,7 +36,8 @@ export const SECTION_NAMES: Record<string, string> = {
 
 export interface NewsItem {
   id: string;
-  title: string;
+  title: string;  // 원본 RSS 제목
+  transformedTitle?: string;  // AI가 재작성한 VERDICT 스타일 제목
   verdictQuestion: string;  // VERDICT용 질문 형식
   source: string;
   link: string;
@@ -137,6 +138,7 @@ function parseRSSXML(xml: string): { title: string; link: string; pubDate: strin
 
 // 뉴스 분류 결과 인터페이스
 interface VerdictMetadata {
+  transformedTitle: string; // AI가 재작성한 VERDICT 스타일 제목
   verdictQuestion: string;
   titleType: 'conflict' | 'insight';
   sideA?: string;
@@ -153,6 +155,7 @@ async function enrichNewsWithVerdictMetadata(title: string): Promise<VerdictMeta
   if (!apiKey) {
     // API 키 없으면 기본값 반환
     return {
+      transformedTitle: cleanTitle,
       verdictQuestion: `${cleanTitle}라는 소식이야. 이 상황에서 당사자들은 어떻게 생각할까?`,
       titleType: 'insight',
       insightContext: cleanTitle
@@ -166,51 +169,55 @@ async function enrichNewsWithVerdictMetadata(title: string): Promise<VerdictMeta
       const genAI = new GoogleGenerativeAI(apiKey);
       const model = genAI.getGenerativeModel({ model: modelName });
       
-      const prompt = `뉴스 헤드라인을 분석하여 **챗봇에게 하는 질문**으로 변환해주세요.
+      const prompt = `당신은 'VERDICT'라는 토론 인텔리전스 플랫폼의 편집장입니다.
+뉴스 헤드라인을 분석하여 **클릭을 유발하는 VERDICT 스타일 제목**과 **토론용 질문**을 작성해주세요.
 
-뉴스 헤드라인: "${title}"
+## 원본 뉴스 헤드라인:
+"${title}"
 
-## 핵심 원칙:
-이 질문은 챗봇이 답변하기 위한 것이므로 **구체적인 맥락이 포함**되어야 합니다.
-헤드라인은 기사의 요약이고, 우리가 만드는 것은 **당사자들을 불러내서 토론시키는 질문**입니다.
+## 🎯 핵심 미션: Dynamic Title Strategy
+원본 제목을 그대로 사용하지 마세요. 완전히 새로 작성하세요.
 
-## 분류 기준:
+### 분류 기준:
 1. **conflict** (논쟁형): 명확히 대립하는 두 세력/관점이 있는 경우
 2. **insight** (인사이트형): 트렌드, 이슈, 사건 보도로 명확한 대립 구도가 없는 경우
 
-## verdictQuestion 작성 규칙:
-1. **핵심 사실 포함**: 숫자, 날짜, 이름, 금액 등 구체적인 정보를 질문에 녹여넣기
-2. **당사자 호명**: "~측은", "~는", "~입장에서는" 등으로 이해관계자를 직접 언급
-3. **대화체 질문**: 딱딱한 형식이 아닌 자연스러운 대화 스타일
-4. **다양한 표현**: 매번 다른 패턴 사용
+### transformedTitle 작성 규칙:
 
-## 질문 패턴 예시 (다양하게 섞어서 사용):
-- "~가 ~했는데, 왜 그럴까? ~측은 어떻게 볼까?"
-- "~인 상황에서 ~는 뭐라고 할까? ~측 입장은?"
-- "~라는데, ~는 억울할까? ~측은 어떻게 반응할까?"
-- "~가 ~을 결정했어. ~측은 어떻게 대응할까?"
-- "~인데, 과연 ~는 어떻게 생각할까?"
+**[Conflict 타입인 경우]**
+- 형식: "[Side A] vs [Side B]: [핵심 질문]?"
+- 예시:
+  - "정부 vs 의사: 의대 증원, 정말 필요한가?"
+  - "쿠팡 vs 공정위: 독점 논란, 누가 옳은가?"
+  - "윤석열 vs 이재명: 대선주자 지지율 역전?"
 
-## 좋은 예시:
-헤드라인: "'징역 15년 구형' 김건희, 오늘도 '진술 거부' 일관···특검, 11일 재차 출석 통보"
-→ verdictQuestion: "김건희 여사가 징역 15년 구형을 받고도 계속 진술을 거부하고 있어. 왜 그럴까? 특검이 11일 재출석을 통보했는데, 어떻게 될 것 같아?"
+**[Insight 타입인 경우]**
+- 형식: "[핵심 키워드]: [원인/영향에 대한 통찰 질문]?"
+- 예시:
+  - "엔비디아 폭락: AI 버블 붕괴의 시작인가?"
+  - "삼성 AI연구소: 30대 상무가 이끄는 반격"
+  - "수능 역대급 불수능: 왜 이렇게 어려워졌나?"
 
-헤드라인: "쿠팡에만 철퇴...SKT·KT 형평성 논란"
-→ verdictQuestion: "정부가 쿠팡에만 철퇴를 내렸는데, SKT·KT는 비슷한 사고에도 처벌이 가벼웠대. 쿠팡 입장에선 억울할까? 정부는 뭐라고 할까?"
+### verdictQuestion 작성 규칙 (챗봇 질문):
+- 구체적인 사실 포함 (숫자, 이름, 날짜)
+- 자연스러운 대화체
+- 당사자 관점 언급
 
-## 출력 형식 (JSON):
+## 출력 형식 (JSON만):
 {
   "titleType": "conflict" 또는 "insight",
+  "transformedTitle": "VERDICT 스타일로 재작성한 제목 (25자 내외)",
   "verdictQuestion": "맥락이 포함된 자연스러운 한국어 질문 (80자 내외)",
-  "sideA": "conflict일 때만: 첫 번째 당사자 (예: 쿠팡, 김건희 측)",
-  "sideB": "conflict일 때만: 두 번째 당사자 (예: 정부, 특검)",
+  "sideA": "conflict일 때만: 첫 번째 당사자",
+  "sideB": "conflict일 때만: 두 번째 당사자",
   "insightContext": "insight일 때만: 핵심 사실 요약"
 }
 
-중요: 
-- 억지로 conflict로 만들지 마세요. 명확한 대립 구도가 없으면 insight로 분류.
-- verdictQuestion에 반드시 헤드라인의 핵심 사실을 포함하세요.
-- JSON만 출력하세요.`;
+## 주의사항:
+- 원본 제목을 그대로 쓰면 안 됩니다. 반드시 재작성하세요.
+- 도발적이고 클릭을 유발하는 톤 (Click-worthy)
+- 한국어로 작성
+- JSON만 출력`;
 
       const result = await model.generateContent(prompt);
       const responseText = result.response.text().trim();
@@ -220,7 +227,8 @@ async function enrichNewsWithVerdictMetadata(title: string): Promise<VerdictMeta
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
         return {
-          verdictQuestion: parsed.verdictQuestion || `${title}에 대해 어떻게 생각하시나요?`,
+          transformedTitle: parsed.transformedTitle || cleanTitle,
+          verdictQuestion: parsed.verdictQuestion || `${cleanTitle}에 대해 어떻게 생각하시나요?`,
           titleType: parsed.titleType === 'conflict' ? 'conflict' : 'insight',
           sideA: parsed.titleType === 'conflict' ? parsed.sideA : undefined,
           sideB: parsed.titleType === 'conflict' ? parsed.sideB : undefined,
@@ -230,9 +238,10 @@ async function enrichNewsWithVerdictMetadata(title: string): Promise<VerdictMeta
       
       // JSON 파싱 실패 시 기본값
       return {
-        verdictQuestion: `${title}에 대해 당사자들은 어떤 입장일까요?`,
+        transformedTitle: cleanTitle,
+        verdictQuestion: `${cleanTitle}에 대해 당사자들은 어떤 입장일까요?`,
         titleType: 'insight',
-        insightContext: title
+        insightContext: cleanTitle
       };
       
     } catch (error: any) {
@@ -250,9 +259,10 @@ async function enrichNewsWithVerdictMetadata(title: string): Promise<VerdictMeta
   // 모든 모델 실패 시 기본값
   console.log('[GoogleNews] All models failed, using default metadata');
   return {
-    verdictQuestion: `${title}에 대해 당사자들은 어떤 입장일까요?`,
+    transformedTitle: cleanTitle,
+    verdictQuestion: `${cleanTitle}에 대해 당사자들은 어떤 입장일까요?`,
     titleType: 'insight',
-    insightContext: title
+    insightContext: cleanTitle
   };
 }
 
@@ -306,6 +316,7 @@ async function fetchNewsForSection(section: string, skipLLM: boolean = false): P
         return {
           id: `${section}-${idx}-${Date.now()}`,
           title: item.title,
+          transformedTitle: cleanTitle, // 빠른 모드에서는 clean된 원본 제목 사용
           verdictQuestion: `${cleanTitle}라는 소식이야. 이 상황에서 당사자들은 어떻게 생각할까?`,
           source: item.source,
           link: item.link,
@@ -331,6 +342,7 @@ async function fetchNewsForSection(section: string, skipLLM: boolean = false): P
           return {
             id: `${section}-${i + idx}-${Date.now()}`,
             title: item.title,
+            transformedTitle: metadata.transformedTitle,
             verdictQuestion: metadata.verdictQuestion,
             source: item.source,
             link: item.link,
@@ -599,9 +611,12 @@ async function loadNewsFromDB(): Promise<boolean> {
         .filter(row => row.section === meta.section)
         .map(row => {
           const isConflict = row.titleType === 'conflict';
+          // 레거시 데이터: transformedTitle 없으면 title에서 언론사 제거한 버전 사용
+          const cleanTitle = row.title.replace(/\s*-\s*[^-]+$/, '').trim();
           return {
             id: row.newsId,
             title: row.title,
+            transformedTitle: row.transformedTitle || cleanTitle, // 레거시 데이터 백필
             verdictQuestion: row.verdictQuestion,
             source: row.source || '뉴스',
             link: row.link,
@@ -663,6 +678,7 @@ async function saveNewsToDB(): Promise<void> {
       section: string; 
       newsId: string; 
       title: string; 
+      transformedTitle: string | null;
       verdictQuestion: string; 
       source: string | null; 
       link: string; 
@@ -682,6 +698,7 @@ async function saveNewsToDB(): Promise<void> {
           section: item.section,
           newsId: item.id,
           title: item.title,
+          transformedTitle: item.transformedTitle || null,
           verdictQuestion: item.verdictQuestion,
           source: item.source,
           link: item.link,
@@ -735,27 +752,39 @@ export async function initializeNewsCache(): Promise<void> {
         
         // 백그라운드에서 RSS 갱신 필요 여부 확인
         if (shouldUpdate()) {
-          console.log('[GoogleNews] Scheduling background RSS refresh...');
-          // 비동기로 RSS 갱신 (사용자 대기 없음)
+          console.log('[GoogleNews] Scheduling background RSS refresh with LLM...');
+          // 비동기로 RSS 갱신 (사용자 대기 없음) - LLM으로 제목 변환
           setTimeout(async () => {
             try {
-              await getAllNews(true, true);
+              await getAllNews(true, false); // fastMode=false로 LLM 제목 변환 활성화
               await saveNewsToDB();
-              console.log('[GoogleNews] Background refresh completed');
+              console.log('[GoogleNews] Background refresh completed with AI titles');
             } catch (error) {
               console.error('[GoogleNews] Background refresh failed:', error);
             }
           }, 1000);
         }
       } else {
-        // 2단계: DB에 데이터 없으면 RSS에서 가져오기
-        console.log('[GoogleNews] No DB cache, fetching from RSS (fast mode)...');
+        // 2단계: DB에 데이터 없으면 RSS에서 가져오기 (빠른 모드로 즉시 표시)
+        console.log('[GoogleNews] No DB cache, fetching from RSS (fast mode for immediate display)...');
         await getAllNews(true, true);
         cacheInitialized = true;
         
-        // DB에 저장
+        // 빠른 버전 먼저 DB에 저장
         await saveNewsToDB();
-        console.log('[GoogleNews] News cache initialized from RSS and saved to DB');
+        console.log('[GoogleNews] Fast news cache saved to DB');
+        
+        // 백그라운드에서 LLM으로 AI 제목 생성
+        setTimeout(async () => {
+          try {
+            console.log('[GoogleNews] Background LLM enrichment starting...');
+            await getAllNews(true, false); // LLM으로 제목 변환
+            await saveNewsToDB();
+            console.log('[GoogleNews] AI titles generated and saved to DB');
+          } catch (error) {
+            console.error('[GoogleNews] Background LLM enrichment failed:', error);
+          }
+        }, 2000);
       }
     } catch (error) {
       console.error('[GoogleNews] Cache initialization failed:', error);
