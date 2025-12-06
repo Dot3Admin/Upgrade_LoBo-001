@@ -2322,6 +2322,27 @@ export const followUpQuestions = pgTable("follow_up_questions", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// VERDICT Conflicts 테이블 - AI가 분석한 논쟁 주제
+export const verdictConflicts = pgTable("verdict_conflicts", {
+  id: serial("id").primaryKey(),
+  originalTitle: text("original_title"), // 원본 뉴스 제목
+  conflictTitle: text("conflict_title").notNull(), // "Subject: Side A vs Side B?" 형식
+  sideA: text("side_a"), // Side A 라벨
+  sideB: text("side_b"), // Side B 라벨
+  summary: text("summary"), // 2문장 요약
+  sourceUrl: text("source_url").unique(), // 원본 뉴스 URL (중복 방지)
+  category: varchar("category", { length: 50 }), // tech, business, society 등
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertVerdictConflictSchema = createInsertSchema(verdictConflicts).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type VerdictConflict = typeof verdictConflicts.$inferSelect;
+export type InsertVerdictConflict = z.infer<typeof insertVerdictConflictSchema>;
+
 // Zod 스키마
 export const insertTrendingTopicSchema = createInsertSchema(trendingTopics).omit({
   id: true,
