@@ -1995,21 +1995,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               style={{ borderRightColor: charColor.light }}
                             />
                             <div
-                              className="rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm border"
+                              className="rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm border text-slate-100"
                               style={{ 
                                 backgroundColor: charColor.light,
                                 borderColor: charColor.border
                               }}
                             >
                               {/* 📚 Perplexity 스타일 인용 지원 */}
-                              <CitationContent
-                                content={(() => {
-                                  let cleanContent = message.content;
-                                  cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
-                                  return cleanContent.trim();
-                                })()}
-                                sources={message.sources}
-                              />
+                              <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100">
+                                <CitationContent
+                                  content={(() => {
+                                    let cleanContent = message.content;
+                                    cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
+                                    return cleanContent.trim();
+                                  })()}
+                                  sources={message.sources}
+                                />
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -2019,10 +2021,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     {/* 🎙️ 앵커 티저 메시지 - 이름 없이 말풍선만 표시 */}
                     {isAnchorTeaser && (
                       <div
-                        className="rounded-2xl px-4 py-3 shadow-sm border bg-gray-100 dark:bg-gray-800 border-gray-200 dark:border-gray-700"
+                        className="rounded-2xl px-4 py-3 shadow-sm border bg-slate-800/80 border-slate-700 text-slate-100"
                         style={{ marginBottom: '8px' }}
                       >
-                        <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
+                        <div className="prose prose-sm max-w-none leading-relaxed [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100">
                           <CitationContent
                             content={message.content}
                             sources={message.sources}
