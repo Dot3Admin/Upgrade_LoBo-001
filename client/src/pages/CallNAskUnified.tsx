@@ -354,7 +354,7 @@ const CitationContent = ({ content, sources }: CitationContentProps) => {
   })();
 
   return (
-    <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
+    <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit">
       <ReactMarkdown remarkPlugins={[remarkGfm]}>
         {content}
       </ReactMarkdown>
