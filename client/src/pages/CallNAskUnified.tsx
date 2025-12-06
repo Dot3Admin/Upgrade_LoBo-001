@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -1693,10 +1693,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     : []; // trending topics 제거 - suggestion_chips만 사용
 
   return (
-    <div className="h-screen flex flex-col bg-white dark:bg-gray-900">
-      {/* 1. 상단 영역 (서비스 정체성 및 관점 관리) */}
-      <div className="flex-shrink-0 border-b border-gray-200 dark:border-gray-700 bg-gradient-to-b from-gray-50 to-white dark:from-gray-800 dark:to-gray-900">
-        <div className="px-4 py-4 space-y-3">
+    <div className="h-screen flex flex-col bg-slate-950">
+      {/* 1. 상단 Hero 영역 - Terminal Style */}
+      <div className="flex-shrink-0 border-b border-slate-800 bg-slate-900">
+        <div className="px-4 py-6 space-y-4 max-w-6xl mx-auto">
           {/* 제목/로고 + 새 대화 버튼 */}
           <div className="text-center relative">
             {/* 🏠 새 대화 버튼 - 대화가 있을 때만 표시 */}
@@ -1704,7 +1704,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               <button
                 onClick={() => resetChatMutation.mutate()}
                 disabled={resetChatMutation.isPending}
-                className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 data-testid="button-new-chat"
               >
                 {resetChatMutation.isPending ? (
@@ -1716,16 +1716,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </button>
             )}
             <h1 
-              className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2"
+              className="text-3xl md:text-4xl font-bold text-white tracking-tight mb-1"
               data-testid="text-logo"
             >
               VERDICT
             </h1>
-            {/* 슬로건 */}
-            <p className="text-sm md:text-base font-semibold text-gray-700 dark:text-gray-300 tracking-wide">
-              KILL SEARCH
+            {/* 슬로건 - Terminal Style */}
+            <p className="text-sm md:text-base font-mono font-medium text-cyan-500 tracking-widest uppercase">
+              Kill Search
             </p>
-            <p className="text-xs md:text-sm text-gray-500 dark:text-gray-400 italic">
+            <p className="text-xs md:text-sm font-mono text-slate-500 mt-1">
               From Information to Judgment.
             </p>
           </div>
@@ -1735,26 +1735,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       {/* 2. 중앙 영역 (Empty State / 대화 내용) */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {displayedMessages.length === 0 ? (
-          /* Empty State - 뉴스 섹션 */
-          <div className="flex flex-col flex-1 overflow-hidden">
-            {/* 📰 고정 프레임: 뉴스 헤더 + 섹션 탭 */}
-            <div className="flex-shrink-0 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 px-4 pt-4 pb-3">
-              {/* 섹션 헤더 */}
-              <div className="flex items-center justify-between mb-3 max-w-2xl mx-auto">
+          /* Empty State - VERDICT Dashboard (Trading App Style) */
+          <div className="flex flex-col flex-1 overflow-hidden bg-slate-950">
+            {/* 📰 고정 프레임: 섹션 탭 (Hero는 상단 헤더에 이미 있음) */}
+            <div className="flex-shrink-0 bg-slate-900 border-b border-slate-800 px-4 pt-4 pb-3">
+              {/* 섹션 헤더 - 미니멀 */}
+              <div className="flex items-center justify-between mb-3 max-w-6xl mx-auto">
                 <div className="flex items-center gap-2">
-                  <Newspaper className="w-5 h-5 text-blue-600" />
-                  <h2 className="text-lg font-bold text-gray-900 dark:text-white">
-                    오늘의 뉴스
-                  </h2>
+                  <div className="w-2 h-2 rounded-full bg-cyan-500"></div>
+                  <span className="text-xs font-mono uppercase tracking-widest text-slate-400">
+                    Live Topics
+                  </span>
                 </div>
                 {newsData?.cacheStatus?.lastUpdated && (
-                  <span className="text-xs text-gray-400">
-                    업데이트: {new Date(newsData.cacheStatus.lastUpdated).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                  <span className="text-xs font-mono text-slate-500">
+                    {new Date(newsData.cacheStatus.lastUpdated).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 )}
               </div>
 
-              {/* 섹션 탭 (드래그 스크롤 가능) */}
+              {/* 섹션 탭 (드래그 스크롤 가능) - 플랫 디자인 */}
               <div 
                 ref={newsSectionRef}
                 className="overflow-x-auto scrollbar-hide -mx-4 px-4"
@@ -1763,7 +1763,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 onMouseUp={handleNewsSectionMouseUp}
                 onMouseLeave={handleNewsSectionMouseLeave}
               >
-                <div className="flex gap-2 min-w-max pb-1 max-w-2xl mx-auto">
+                <div className="flex gap-1 min-w-max pb-1 max-w-6xl mx-auto">
                   {newsData?.sections && Object.entries(newsData.sections).map(([key, name]) => (
                     <button
                       key={key}
@@ -1772,10 +1772,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           setSelectedNewsSection(key);
                         }
                       }}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
+                      className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap border-b-2 ${
                         selectedNewsSection === key
-                          ? 'bg-blue-600 text-white shadow-md'
-                          : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                          ? 'border-cyan-500 text-cyan-400 bg-slate-800/50'
+                          : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
                       }`}
                       data-testid={`news-section-${key}`}
                     >
@@ -1787,20 +1787,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </div>
             </div>
 
-            {/* 스크롤 가능한 뉴스 목록 영역 */}
-            <div className="flex-1 overflow-y-auto px-4 py-4">
-              <div className="max-w-2xl mx-auto">
+            {/* 스크롤 가능한 뉴스 그리드 영역 */}
+            <div className="flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
+              <div className="max-w-6xl mx-auto">
 
-                {/* 뉴스 목록 */}
+                {/* 뉴스 그리드 */}
                 {isNewsLoading ? (
-                  <div className="text-center py-8">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-                    <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
-                      뉴스를 불러오는 중...
+                  <div className="text-center py-12">
+                    <div className="animate-spin rounded-full h-8 w-8 border-2 border-cyan-500 border-t-transparent mx-auto"></div>
+                    <p className="mt-4 text-sm font-mono text-slate-500">
+                      Loading topics...
                     </p>
                   </div>
                 ) : currentSectionNews.length > 0 ? (
-                  <div className="space-y-2">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {currentSectionNews.map((news) => {
                       const isConflict = news.titleType === 'conflict';
                       return (
@@ -1810,63 +1810,71 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             setMessageInput(news.verdictQuestion);
                             submitQuestion(news.verdictQuestion);
                           }}
-                          className={`w-full text-left px-3 py-3 rounded-lg border transition-colors hover:shadow-sm group ${
-                            isConflict 
-                              ? 'border-cyan-200 dark:border-cyan-800 bg-gradient-to-r from-cyan-50/50 to-blue-50/50 dark:from-cyan-950/30 dark:to-blue-950/30 hover:from-cyan-100/50 hover:to-blue-100/50 dark:hover:from-cyan-900/30 dark:hover:to-blue-900/30'
-                              : 'border-amber-200 dark:border-amber-800 bg-gradient-to-r from-amber-50/50 to-orange-50/50 dark:from-amber-950/30 dark:to-orange-950/30 hover:from-amber-100/50 hover:to-orange-100/50 dark:hover:from-amber-900/30 dark:hover:to-orange-900/30'
+                          className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 hover:border-slate-700 hover:bg-slate-800/50 ${
+                            isConflict ? 'border-l-2 border-l-cyan-500' : 'border-l-2 border-l-amber-500'
                           }`}
                           data-testid={`news-item-${news.id}`}
                           disabled={sendMessageMutation.isPending || isWaitingForResponse}
                         >
-                          <div className="flex items-start gap-3">
-                            <div className="flex-shrink-0 mt-0.5">
-                              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white ${
-                                isConflict 
-                                  ? 'bg-gradient-to-br from-cyan-500 to-blue-500'
-                                  : 'bg-gradient-to-br from-amber-500 to-orange-500'
+                          {/* 카드 헤더 - 타입 인디케이터 */}
+                          <div className={`px-4 py-2 border-b border-slate-800 flex items-center justify-between ${
+                            isConflict ? 'bg-slate-900' : 'bg-slate-900'
+                          }`}>
+                            <div className="flex items-center gap-2">
+                              {isConflict ? (
+                                <Swords className="w-3.5 h-3.5 text-cyan-500" />
+                              ) : (
+                                <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+                              )}
+                              <span className={`text-xs font-mono uppercase tracking-wider ${
+                                isConflict ? 'text-cyan-500' : 'text-amber-500'
                               }`}>
-                                {isConflict ? <Swords className="w-4 h-4" /> : <Lightbulb className="w-4 h-4" />}
+                                {isConflict ? 'Debate' : 'Insight'}
+                              </span>
+                            </div>
+                            <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-slate-400 transition-colors" />
+                          </div>
+                          
+                          {/* 카드 바디 */}
+                          <div className="px-4 py-3">
+                            {/* 제목 */}
+                            <p className="text-sm font-medium text-slate-100 mb-3 line-clamp-2 leading-relaxed">
+                              {cleanNewsTitle(news.title)}
+                            </p>
+                            
+                            {/* Conflict 타입: Side A vs B */}
+                            {isConflict && news.sideA && news.sideB && (
+                              <div className="flex items-center gap-2 mb-3">
+                                <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-slate-800 text-cyan-400 border border-slate-700">
+                                  {news.sideA}
+                                </span>
+                                <span className="text-xs font-bold text-slate-500">VS</span>
+                                <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-slate-800 text-cyan-400 border border-slate-700">
+                                  {news.sideB}
+                                </span>
                               </div>
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm font-medium text-gray-900 dark:text-white mb-1 line-clamp-2">
-                                {cleanNewsTitle(news.title)}
-                              </p>
-                              {/* Conflict 타입: Side A vs B 배지 표시 */}
-                              {isConflict && news.sideA && news.sideB && (
-                                <div className="flex items-center gap-2 mb-1">
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-cyan-100 dark:bg-cyan-900/50 text-cyan-700 dark:text-cyan-300">
-                                    {news.sideA}
-                                  </span>
-                                  <span className="text-xs text-gray-400">vs</span>
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300">
-                                    {news.sideB}
-                                  </span>
-                                </div>
-                              )}
-                              {/* Insight 타입: 배경 설명 표시 (없으면 제목 사용) */}
-                              {!isConflict && (
-                                <p className="text-xs text-amber-600 dark:text-amber-400 mb-1 line-clamp-1">
-                                  {news.insightContext || cleanNewsTitle(news.title)}
-                                </p>
-                              )}
-                              <p className={`text-sm leading-relaxed line-clamp-1 ${
-                                isConflict 
-                                  ? 'text-cyan-600 dark:text-cyan-400'
-                                  : 'text-amber-700 dark:text-amber-400'
-                              }`}>
-                                "{news.verdictQuestion}"
-                              </p>
-                            </div>
+                            )}
+                            
+                            {/* 질문 미리보기 */}
+                            <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                              {news.verdictQuestion}
+                            </p>
+                          </div>
+                          
+                          {/* 카드 푸터 - 소스 */}
+                          <div className="px-4 py-2 border-t border-slate-800 bg-slate-900/50">
+                            <span className="text-xs font-mono text-slate-500">
+                              {news.source}
+                            </span>
                           </div>
                         </button>
                       );
                     })}
                   </div>
                 ) : (
-                  <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                    <Newspaper className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                    <p className="text-sm">이 섹션에 뉴스가 없습니다.</p>
+                  <div className="text-center py-16 text-slate-500">
+                    <Newspaper className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                    <p className="text-sm font-mono">No topics available</p>
                   </div>
                 )}
               </div>
@@ -2179,15 +2187,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
             {isWaitingForResponse && (
               <div className="flex justify-start">
-                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-750 rounded-2xl px-5 py-4 shadow-sm border border-blue-100 dark:border-gray-700">
+                <div className="bg-slate-800 rounded-lg px-5 py-4 border border-slate-700">
                   <div className="flex items-center gap-3">
                     <div className="flex gap-1">
-                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                      <div className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                      <div className="w-2 h-2 bg-cyan-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                      <div className="w-2 h-2 bg-cyan-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                      <div className="w-2 h-2 bg-cyan-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
                     </div>
-                    <div className="text-sm text-gray-700 dark:text-gray-300">
-                      <span className="font-medium text-blue-600 dark:text-blue-400">{loadingMessage}</span>
+                    <div className="text-sm text-slate-300">
+                      <span className="font-mono text-cyan-400">{loadingMessage}</span>
                     </div>
                   </div>
                 </div>
@@ -2201,12 +2209,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       </div>
 
       {/* 3. 하단 영역 (질문 입력 및 흥미 유발) */}
-      <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
-        <div className="max-w-3xl mx-auto space-y-3">
+      <div className="flex-shrink-0 border-t border-slate-800 bg-slate-900 p-4">
+        <div className="max-w-6xl mx-auto space-y-3">
           {/* 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물 (질문 후에만 표시) */}
           {displayedMessages.length > 0 && speakerChips.length > 0 && !isWaitingForResponse && (
             <div className="space-y-2">
-              <p className="text-xs text-center text-gray-500 dark:text-gray-400">
+              <p className="text-xs text-center text-slate-500 font-mono">
                 다른 관점을 듣고 싶으신가요? 아래 인물을 클릭하세요
               </p>
               {/* 가로 스크롤 가능한 한 행 - 좌우 드래그 */}
@@ -2338,13 +2346,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
 
-          {/* 질문 입력창 - 강조된 스타일 */}
-          <form onSubmit={handleSubmit} className="flex gap-3 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-750 rounded-xl border-2 border-blue-200 dark:border-blue-800 shadow-lg">
+          {/* 질문 입력창 - Terminal Style */}
+          <form onSubmit={handleSubmit} className="flex gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700">
             <Input
               value={messageInput}
               onChange={(e) => setMessageInput(e.target.value)}
-              placeholder="무엇이 궁금하신가요? 질문을 입력하세요..."
-              className="flex-1 h-12 text-base bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-600 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800"
+              placeholder="토론 주제를 입력하세요..."
+              className="flex-1 h-12 text-base font-mono bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20"
               disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
               data-testid="input-message"
               aria-label="질문 입력"
@@ -2352,12 +2360,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             <Button
               type="submit"
               disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
-              className="h-12 px-6 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-md hover:shadow-lg transition-all"
+              className="h-12 px-6 bg-cyan-600 hover:bg-cyan-500 text-white font-medium transition-colors"
               data-testid="button-send"
               aria-label="전송"
             >
               {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) ? (
-                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
               ) : (
                 <Send className="h-5 w-5" />
               )}
@@ -2367,11 +2375,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       </div>
 
       {/* 4. 고지 및 신뢰 확보 문구 (Footer) */}
-      <div className="flex-shrink-0 bg-gray-50 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 px-4 py-3">
-        <p className="text-xs text-center text-gray-600 dark:text-gray-400 max-w-4xl mx-auto">
-          VERDICT는 방대한 데이터를 기반으로 당사자의 관점과 입장을 최적으로 재현하기 위해 노력했습니다. 
-          다만, 이 관점은 AI에 의해 생성되었으며, 실제 당사자의 현재 의견이나 공식적인 입장을 100% 대변하지 않을 수 있습니다. 
-          이 관점을 다양한 입장을 이해하는 도구로 활용해 주십시오.
+      <div className="flex-shrink-0 bg-slate-900 border-t border-slate-800 px-4 py-3">
+        <p className="text-xs text-center text-slate-500 max-w-4xl mx-auto font-mono">
+          VERDICT는 AI 기반 관점 재현 도구입니다. 실제 당사자의 공식 입장과 다를 수 있습니다.
         </p>
       </div>
 
