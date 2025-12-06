@@ -291,7 +291,7 @@ const CitationBadge = ({ number, chunk }: CitationBadgeProps) => {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
-          className="inline-flex items-center justify-center w-4 h-4 text-[10px] font-medium bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 rounded-sm hover:bg-blue-200 dark:hover:bg-blue-800/60 transition-colors ml-0.5 align-super cursor-pointer"
+          className="inline-flex items-center justify-center w-4 h-4 text-[9px] font-normal bg-slate-700/50 dark:bg-slate-700/40 text-slate-400 dark:text-slate-500 rounded-sm hover:bg-slate-600/60 dark:hover:bg-slate-600/50 hover:text-slate-300 transition-colors ml-0.5 align-super cursor-pointer"
           data-testid={`citation-badge-${number}`}
         >
           {number}
