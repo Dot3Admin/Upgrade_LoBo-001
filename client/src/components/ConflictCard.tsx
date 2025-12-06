@@ -1,0 +1,197 @@
+import { motion } from 'framer-motion';
+
+export interface ConflictData {
+  id: number;
+  originalTitle: string | null;
+  conflictTitle: string;
+  sideA: string | null;
+  sideB: string | null;
+  summary: string | null;
+  sourceUrl: string | null;
+  category: string | null;
+  createdAt: string;
+}
+
+interface ConflictCardProps {
+  conflict: ConflictData;
+  onClick?: (conflict: ConflictData) => void;
+}
+
+export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
+  const handleClick = () => {
+    console.log('Selected topic:', conflict.conflictTitle);
+    onClick?.(conflict);
+  };
+
+  const getCategoryColor = (category: string | null) => {
+    switch (category) {
+      case 'tech':
+        return 'from-cyan-500/20 to-blue-500/20 border-cyan-500/50';
+      case 'business':
+        return 'from-amber-500/20 to-orange-500/20 border-amber-500/50';
+      case 'society':
+        return 'from-purple-500/20 to-pink-500/20 border-purple-500/50';
+      default:
+        return 'from-gray-500/20 to-gray-600/20 border-gray-500/50';
+    }
+  };
+
+  const getCategoryLabel = (category: string | null) => {
+    switch (category) {
+      case 'tech':
+        return '테크';
+      case 'business':
+        return '비즈니스';
+      case 'society':
+        return '사회';
+      default:
+        return '일반';
+    }
+  };
+
+  return (
+    <motion.div
+      data-testid={`conflict-card-${conflict.id}`}
+      onClick={handleClick}
+      whileHover={{ scale: 1.02, y: -4 }}
+      whileTap={{ scale: 0.98 }}
+      className={`
+        relative cursor-pointer overflow-hidden rounded-xl
+        bg-gradient-to-br ${getCategoryColor(conflict.category)}
+        border-2 backdrop-blur-sm
+        p-5 transition-all duration-300
+        hover:shadow-lg hover:shadow-cyan-500/20
+        dark:bg-gray-900/80
+      `}
+    >
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent opacity-0 hover:opacity-100 transition-opacity duration-500" />
+      
+      <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-cyan-400 to-transparent opacity-50" />
+      <div className="absolute bottom-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-purple-400 to-transparent opacity-50" />
+      
+      <div className="relative z-10 space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-mono uppercase tracking-wider text-cyan-400/80 bg-cyan-950/50 px-2 py-0.5 rounded">
+            {getCategoryLabel(conflict.category)}
+          </span>
+          <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">
+            {new Date(conflict.createdAt).toLocaleDateString('ko-KR')}
+          </span>
+        </div>
+        
+        <h3 
+          data-testid={`conflict-title-${conflict.id}`}
+          className="text-lg font-bold text-white leading-tight tracking-tight"
+          style={{ textShadow: '0 0 20px rgba(6, 182, 212, 0.3)' }}
+        >
+          {conflict.conflictTitle}
+        </h3>
+        
+        <div className="flex gap-2 flex-wrap">
+          {conflict.sideA && (
+            <span 
+              data-testid={`side-a-badge-${conflict.id}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold
+                bg-blue-500/20 text-blue-300 border border-blue-500/30"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
+              {conflict.sideA}
+            </span>
+          )}
+          <span className="text-gray-500 font-bold self-center">vs</span>
+          {conflict.sideB && (
+            <span 
+              data-testid={`side-b-badge-${conflict.id}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold
+                bg-red-500/20 text-red-300 border border-red-500/30"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
+              {conflict.sideB}
+            </span>
+          )}
+        </div>
+        
+        {conflict.summary && (
+          <p 
+            data-testid={`conflict-summary-${conflict.id}`}
+            className="text-sm text-gray-300 leading-relaxed line-clamp-2"
+          >
+            {conflict.summary}
+          </p>
+        )}
+        
+        <div className="flex items-center justify-between pt-2 border-t border-gray-700/50">
+          <span className="text-xs text-cyan-400 font-mono tracking-wider uppercase">
+            Tap to Debate
+          </span>
+          <motion.div
+            animate={{ x: [0, 4, 0] }}
+            transition={{ duration: 1.5, repeat: Infinity }}
+            className="text-cyan-400"
+          >
+            →
+          </motion.div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+interface ConflictCardGridProps {
+  conflicts: ConflictData[];
+  onConflictClick?: (conflict: ConflictData) => void;
+  isLoading?: boolean;
+}
+
+export function ConflictCardGrid({ conflicts, onConflictClick, isLoading }: ConflictCardGridProps) {
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {[...Array(6)].map((_, i) => (
+          <div
+            key={i}
+            className="h-48 rounded-xl bg-gray-800/50 animate-pulse border border-gray-700/50"
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (conflicts.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <div className="text-4xl mb-4">🎯</div>
+        <h3 className="text-lg font-semibold text-gray-300 mb-2">
+          No Conflicts Yet
+        </h3>
+        <p className="text-sm text-gray-500">
+          Trigger ingestion to populate debate topics
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <motion.div 
+      data-testid="conflict-card-grid"
+      className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.5 }}
+    >
+      {conflicts.map((conflict, index) => (
+        <motion.div
+          key={conflict.id}
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: index * 0.1 }}
+        >
+          <ConflictCard
+            conflict={conflict}
+            onClick={onConflictClick}
+          />
+        </motion.div>
+      ))}
+    </motion.div>
+  );
+}

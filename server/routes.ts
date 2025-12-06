@@ -42,6 +42,7 @@ import { optimizeTokenUsage, compressDocumentChunks, filterSystemMessages } from
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { UAParser } from 'ua-parser-js';
 import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, isCacheReady, waitForCacheReady, SECTION_NAMES } from './googleNewsService';
+import { aiNewsService } from './services/aiNewsService';
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -1053,6 +1054,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/news-status', async (req, res) => {
     res.json(getCacheStatus());
+  });
+
+  // 🎯 VERDICT Conflict Routes (공개 - 인증 불필요)
+  app.post('/api/ingest', async (req, res) => {
+    try {
+      const { category, limit } = req.body;
+      
+      if (category && !['tech', 'business', 'society'].includes(category)) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'Invalid category. Use: tech, business, or society' 
+        });
+      }
+      
+      let result;
+      if (category) {
+        const count = await aiNewsService.ingestFromRSS(category, limit || 5);
+        result = { total: count, byCategory: { [category]: count } };
+      } else {
+        result = await aiNewsService.ingestAll(limit || 3);
+      }
+      
+      res.json({
+        success: true,
+        message: `Ingested ${result.total} conflicts`,
+        ...result
+      });
+    } catch (error) {
+      console.error('[VERDICT] Ingest error:', error);
+      res.status(500).json({ 
+        success: false, 
+        error: 'Failed to ingest news conflicts' 
+      });
+    }
+  });
+
+  app.get('/api/conflicts', async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 10;
+      const conflicts = await aiNewsService.getLatestConflicts(limit);
+      
+      res.json({
+        success: true,
+        count: conflicts.length,
+        conflicts
+      });
+    } catch (error) {
+      console.error('[VERDICT] Get conflicts error:', error);
+      res.status(500).json({ 
+        success: false, 
+        error: 'Failed to fetch conflicts' 
+      });
+    }
   });
 
   // Note: Auth routes are now handled in setupAuth() function
