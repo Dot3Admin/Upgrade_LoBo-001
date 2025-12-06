@@ -42,6 +42,7 @@ The backend uses Node.js with Express.js (TypeScript) and Replit Auth for sessio
 -   **Sponsor Character Injection Removal (Step 51)**: Removed forced injection of irrelevant brand characters, casting based purely on topic relevance.
 -   **Two-Phase Loading Fix (Step 51)**: Correctly waits for Phase 2 debate turns, preventing premature loading termination after Phase 1.
 -   **Perplexity-Style Inline Citations**: Simplified display below message content with `CitationContent` and `CitationBadge` components, showing source details in popovers.
+-   **Dynamic Title Strategy (Step 53)**: AI-powered headline transformation using Gemini 2.0-flash-lite. Converts raw Google News RSS headlines into engaging VERDICT-style titles. Two formats: **Conflict** uses "[Side A] vs [Side B]: [핵심 질문]?" and **Insight** uses "[키워드]: [통찰 질문]?". Features two-phase initialization: fast mode for immediate display, followed by background LLM enrichment for AI-generated titles. Titles are stored in `news_cache.transformed_title` column for persistence across restarts.
 
 ### System Design Choices
 The database uses PostgreSQL (Neon serverless) with Drizzle ORM. The schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings. Structured Timeline Data is stored in a `timeline_data` (JSONB) field.
