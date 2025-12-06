@@ -42,6 +42,10 @@ export interface NewsItem {
   link: string;
   pubDate: string;
   section: string;
+  titleType?: 'conflict' | 'insight';  // 콘텐츠 유형 (기본: insight)
+  sideA?: string;  // conflict 타입일 때 Side A 레이블
+  sideB?: string;  // conflict 타입일 때 Side B 레이블
+  insightContext?: string;  // insight 타입일 때 배경 설명
 }
 
 export interface CachedNews {
@@ -131,45 +135,109 @@ function parseRSSXML(xml: string): { title: string; link: string; pubDate: strin
   return items;
 }
 
-// 뉴스 제목을 VERDICT 질문으로 변환 (LLM 사용)
-async function transformToVerdictQuestion(title: string): Promise<string> {
+// 뉴스 분류 결과 인터페이스
+interface VerdictMetadata {
+  verdictQuestion: string;
+  titleType: 'conflict' | 'insight';
+  sideA?: string;
+  sideB?: string;
+  insightContext?: string;
+}
+
+// 뉴스 제목을 VERDICT 메타데이터로 변환 (통합된 분류 + 질문 생성)
+async function enrichNewsWithVerdictMetadata(title: string): Promise<VerdictMetadata> {
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    // API 키 없으면 기본 변환
-    return `${title}에 대해 당사자들은 어떤 입장일까요?`;
+    // API 키 없으면 기본값 반환
+    return {
+      verdictQuestion: `${title}에 대해 당사자들은 어떤 입장일까요?`,
+      titleType: 'insight',
+      insightContext: title
+    };
   }
   
-  try {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
-    
-    const prompt = `뉴스 제목을 VERDICT 토론 서비스에 적합한 질문으로 변환해주세요.
-VERDICT는 다양한 관점의 인물들이 토론하는 서비스입니다.
+  const models = ['gemini-2.0-flash-lite', 'gemini-1.5-flash'];
+  
+  for (const modelName of models) {
+    try {
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const model = genAI.getGenerativeModel({ model: modelName });
+      
+      const prompt = `뉴스 헤드라인을 분석하여 VERDICT 토론 서비스에 적합한 형식으로 변환해주세요.
 
-뉴스 제목: "${title}"
+뉴스 헤드라인: "${title}"
 
-규칙:
-1. 질문 형식으로 변환 (예: "~에 대해 어떻게 생각하시나요?", "~의 진실은 무엇일까요?")
-2. 논쟁점이나 다양한 관점이 있을 수 있는 방향으로 작성
-3. 당사자나 관계자의 입장을 물어보는 형식 선호
-4. 한국어로 자연스럽게
-5. 질문만 출력 (다른 설명 없이)
+## 분류 기준:
+1. **conflict** (논쟁형): 명확히 대립하는 두 세력/관점이 있는 경우
+   - 예: 정부 vs 야당, 노동자 vs 기업, 찬성 vs 반대
+   - 예시 헤드라인: "최저임금 인상 논란...기업 '부담' vs 노동계 '부족'"
+   
+2. **insight** (인사이트형): 트렌드, 이슈, 사건 보도로 명확한 대립 구도가 없는 경우
+   - 예: 신기술 동향, 사건 사고, 정책 발표, 인물 동정
+   - 예시 헤드라인: "EU, AI 규제 강화 나선다", "테슬라 신모델 공개"
 
-질문:`;
+## 출력 형식 (JSON):
+{
+  "titleType": "conflict" 또는 "insight",
+  "verdictQuestion": "한국어 질문 형식 (50자 이내)",
+  "sideA": "conflict일 때만: Side A 레이블 (예: 정부, 찬성측)",
+  "sideB": "conflict일 때만: Side B 레이블 (예: 야당, 반대측)",
+  "insightContext": "insight일 때만: 뉴스 배경 한 줄 요약"
+}
 
-    const result = await model.generateContent(prompt);
-    const response = result.response.text().trim();
-    
-    // 질문이 너무 짧거나 이상하면 기본 변환
-    if (response.length < 10 || response.length > 150) {
-      return `${title}에 대해 당사자들은 어떤 입장일까요?`;
+중요: 
+- 억지로 conflict로 만들지 마세요. 명확한 대립 구도가 없으면 insight로 분류하세요.
+- verdictQuestion은 자연스러운 한국어 질문이어야 합니다.
+- JSON만 출력하세요.`;
+
+      const result = await model.generateContent(prompt);
+      const responseText = result.response.text().trim();
+      
+      // JSON 파싱
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        return {
+          verdictQuestion: parsed.verdictQuestion || `${title}에 대해 어떻게 생각하시나요?`,
+          titleType: parsed.titleType === 'conflict' ? 'conflict' : 'insight',
+          sideA: parsed.titleType === 'conflict' ? parsed.sideA : undefined,
+          sideB: parsed.titleType === 'conflict' ? parsed.sideB : undefined,
+          insightContext: parsed.titleType === 'insight' ? parsed.insightContext : undefined
+        };
+      }
+      
+      // JSON 파싱 실패 시 기본값
+      return {
+        verdictQuestion: `${title}에 대해 당사자들은 어떤 입장일까요?`,
+        titleType: 'insight',
+        insightContext: title
+      };
+      
+    } catch (error: any) {
+      // 429 에러 (Rate limit)인 경우 다음 모델로 폴백
+      if (error?.status === 429 || error?.message?.includes('429') || error?.message?.includes('quota')) {
+        console.log(`[GoogleNews] ${modelName} rate limited, trying fallback...`);
+        continue;
+      }
+      console.error(`[GoogleNews] ${modelName} 분류 실패:`, error);
+      // 다른 에러는 다음 모델로 시도
+      continue;
     }
-    
-    return response;
-  } catch (error) {
-    console.error('[GoogleNews] LLM 변환 실패:', error);
-    return `${title}에 대해 당사자들은 어떤 입장일까요?`;
   }
+  
+  // 모든 모델 실패 시 기본값
+  console.log('[GoogleNews] All models failed, using default metadata');
+  return {
+    verdictQuestion: `${title}에 대해 당사자들은 어떤 입장일까요?`,
+    titleType: 'insight',
+    insightContext: title
+  };
+}
+
+// 기존 transformToVerdictQuestion은 하위 호환성을 위해 유지 (enrichNewsWithVerdictMetadata 래핑)
+async function transformToVerdictQuestion(title: string): Promise<string> {
+  const metadata = await enrichNewsWithVerdictMetadata(title);
+  return metadata.verdictQuestion;
 }
 
 // 특정 섹션의 뉴스 가져오기 (LLM 변환 없이 빠르게)
@@ -217,13 +285,15 @@ async function fetchNewsForSection(section: string, skipLLM: boolean = false): P
         source: item.source,
         link: item.link,
         pubDate: item.pubDate,
-        section
+        section,
+        titleType: 'insight' as const,
+        insightContext: item.title
       }));
       console.log(`[GoogleNews] Fast-fetched ${items.length} items for ${section}`);
       return items;
     }
     
-    // LLM으로 질문 변환 (병렬 처리, 최대 15개)
+    // LLM으로 분류 및 질문 변환 (병렬 처리, 최대 15개)
     const items: NewsItem[] = [];
     const batchSize = 5;
     
@@ -231,15 +301,19 @@ async function fetchNewsForSection(section: string, skipLLM: boolean = false): P
       const batch = rawItems.slice(i, i + batchSize);
       const transformedBatch = await Promise.all(
         batch.map(async (item, idx) => {
-          const verdictQuestion = await transformToVerdictQuestion(item.title);
+          const metadata = await enrichNewsWithVerdictMetadata(item.title);
           return {
             id: `${section}-${i + idx}-${Date.now()}`,
             title: item.title,
-            verdictQuestion,
+            verdictQuestion: metadata.verdictQuestion,
             source: item.source,
             link: item.link,
             pubDate: item.pubDate,
-            section
+            section,
+            titleType: metadata.titleType,
+            sideA: metadata.sideA,
+            sideB: metadata.sideB,
+            insightContext: metadata.insightContext
           };
         })
       );
@@ -492,20 +566,28 @@ async function loadNewsFromDB(): Promise<boolean> {
       return false;
     }
     
-    // 메모리 캐시에 로드
+    // 메모리 캐시에 로드 (새 필드 포함 + 레거시 데이터 백필)
     const nextUpdate = getNextUpdateTime();
     for (const meta of metaRows) {
       const sectionItems = newsRows
         .filter(row => row.section === meta.section)
-        .map(row => ({
-          id: row.newsId,
-          title: row.title,
-          verdictQuestion: row.verdictQuestion,
-          source: row.source || '뉴스',
-          link: row.link,
-          pubDate: row.pubDate || '',
-          section: row.section
-        }));
+        .map(row => {
+          const isConflict = row.titleType === 'conflict';
+          return {
+            id: row.newsId,
+            title: row.title,
+            verdictQuestion: row.verdictQuestion,
+            source: row.source || '뉴스',
+            link: row.link,
+            pubDate: row.pubDate || '',
+            section: row.section,
+            titleType: (row.titleType as 'conflict' | 'insight') || 'insight',
+            sideA: isConflict ? (row.sideA || undefined) : undefined,
+            sideB: isConflict ? (row.sideB || undefined) : undefined,
+            // 레거시 데이터: insightContext 없으면 title로 대체
+            insightContext: !isConflict ? (row.insightContext || row.title) : undefined
+          };
+        });
       
       if (sectionItems.length > 0) {
         newsCache[meta.section] = {
@@ -550,7 +632,7 @@ async function saveNewsToDB(): Promise<void> {
       throw tableError;
     }
     
-    // 뉴스 아이템 삽입
+    // 뉴스 아이템 삽입 (새 필드 포함)
     const allItems: { 
       section: string; 
       newsId: string; 
@@ -558,7 +640,11 @@ async function saveNewsToDB(): Promise<void> {
       verdictQuestion: string; 
       source: string | null; 
       link: string; 
-      pubDate: string | null; 
+      pubDate: string | null;
+      titleType: string | null;
+      sideA: string | null;
+      sideB: string | null;
+      insightContext: string | null;
     }[] = [];
     
     for (const section of sections) {
@@ -573,7 +659,11 @@ async function saveNewsToDB(): Promise<void> {
           verdictQuestion: item.verdictQuestion,
           source: item.source,
           link: item.link,
-          pubDate: item.pubDate
+          pubDate: item.pubDate,
+          titleType: item.titleType || 'insight',
+          sideA: item.sideA || null,
+          sideB: item.sideB || null,
+          insightContext: item.insightContext || null
         });
       }
       

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2 } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -114,6 +114,10 @@ interface NewsItem {
   link: string;
   pubDate: string;
   section: string;
+  titleType?: 'conflict' | 'insight';  // 콘텐츠 유형 (기본: insight)
+  sideA?: string;  // conflict 타입일 때 Side A 레이블
+  sideB?: string;  // conflict 타입일 때 Side B 레이블
+  insightContext?: string;  // insight 타입일 때 배경 설명
 }
 
 interface CachedNews {
@@ -1797,34 +1801,67 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </div>
                 ) : currentSectionNews.length > 0 ? (
                   <div className="space-y-2">
-                    {currentSectionNews.map((news) => (
-                      <button
-                        key={news.id}
-                        onClick={() => {
-                          setMessageInput(news.verdictQuestion);
-                          submitQuestion(news.verdictQuestion);
-                        }}
-                        className="w-full text-left px-3 py-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:bg-blue-50 dark:hover:bg-gray-750 transition-colors hover:shadow-sm group"
-                        data-testid={`news-item-${news.id}`}
-                        disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                      >
-                        <div className="flex items-start gap-3">
-                          <div className="flex-shrink-0 mt-0.5">
-                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center text-white">
-                              {NEWS_SECTION_ICONS[news.section] || <Newspaper className="w-4 h-4" />}
+                    {currentSectionNews.map((news) => {
+                      const isConflict = news.titleType === 'conflict';
+                      return (
+                        <button
+                          key={news.id}
+                          onClick={() => {
+                            setMessageInput(news.verdictQuestion);
+                            submitQuestion(news.verdictQuestion);
+                          }}
+                          className={`w-full text-left px-3 py-3 rounded-lg border transition-colors hover:shadow-sm group ${
+                            isConflict 
+                              ? 'border-cyan-200 dark:border-cyan-800 bg-gradient-to-r from-cyan-50/50 to-blue-50/50 dark:from-cyan-950/30 dark:to-blue-950/30 hover:from-cyan-100/50 hover:to-blue-100/50 dark:hover:from-cyan-900/30 dark:hover:to-blue-900/30'
+                              : 'border-amber-200 dark:border-amber-800 bg-gradient-to-r from-amber-50/50 to-orange-50/50 dark:from-amber-950/30 dark:to-orange-950/30 hover:from-amber-100/50 hover:to-orange-100/50 dark:hover:from-amber-900/30 dark:hover:to-orange-900/30'
+                          }`}
+                          data-testid={`news-item-${news.id}`}
+                          disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className="flex-shrink-0 mt-0.5">
+                              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white ${
+                                isConflict 
+                                  ? 'bg-gradient-to-br from-cyan-500 to-blue-500'
+                                  : 'bg-gradient-to-br from-amber-500 to-orange-500'
+                              }`}>
+                                {isConflict ? <Swords className="w-4 h-4" /> : <Lightbulb className="w-4 h-4" />}
+                              </div>
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium text-gray-900 dark:text-white mb-1 line-clamp-2">
+                                {cleanNewsTitle(news.title)}
+                              </p>
+                              {/* Conflict 타입: Side A vs B 배지 표시 */}
+                              {isConflict && news.sideA && news.sideB && (
+                                <div className="flex items-center gap-2 mb-1">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-cyan-100 dark:bg-cyan-900/50 text-cyan-700 dark:text-cyan-300">
+                                    {news.sideA}
+                                  </span>
+                                  <span className="text-xs text-gray-400">vs</span>
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300">
+                                    {news.sideB}
+                                  </span>
+                                </div>
+                              )}
+                              {/* Insight 타입: 배경 설명 표시 (없으면 제목 사용) */}
+                              {!isConflict && (
+                                <p className="text-xs text-amber-600 dark:text-amber-400 mb-1 line-clamp-1">
+                                  {news.insightContext || cleanNewsTitle(news.title)}
+                                </p>
+                              )}
+                              <p className={`text-sm leading-relaxed line-clamp-1 ${
+                                isConflict 
+                                  ? 'text-cyan-600 dark:text-cyan-400'
+                                  : 'text-amber-700 dark:text-amber-400'
+                              }`}>
+                                "{news.verdictQuestion}"
+                              </p>
                             </div>
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-gray-900 dark:text-white mb-1 line-clamp-2">
-                              {cleanNewsTitle(news.title)}
-                            </p>
-                            <p className="text-sm text-blue-600 dark:text-blue-400 leading-relaxed line-clamp-1">
-                              "{news.verdictQuestion}"
-                            </p>
-                          </div>
-                        </div>
-                      </button>
-                    ))}
+                        </button>
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="text-center py-8 text-gray-500 dark:text-gray-400">

@@ -890,6 +890,10 @@ export const newsCache = pgTable("news_cache", {
   source: varchar("source", { length: 100 }),
   link: text("link").notNull(),
   pubDate: varchar("pub_date", { length: 100 }),
+  titleType: varchar("title_type", { length: 20 }).default("insight"), // 'conflict' | 'insight'
+  sideA: text("side_a"), // conflict 타입일 때 Side A 레이블 (e.g., "정부")
+  sideB: text("side_b"), // conflict 타입일 때 Side B 레이블 (e.g., "야당")
+  insightContext: text("insight_context"), // insight 타입일 때 배경 설명
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => ({
