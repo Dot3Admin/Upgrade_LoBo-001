@@ -1,11 +1,14 @@
 import { motion } from 'framer-motion';
+import { Lightbulb, Swords } from 'lucide-react';
 
 export interface ConflictData {
   id: number;
   originalTitle: string | null;
+  titleType: 'conflict' | 'insight';
   conflictTitle: string;
   sideA: string | null;
   sideB: string | null;
+  insightContext: string | null;
   summary: string | null;
   sourceUrl: string | null;
   category: string | null;
@@ -49,6 +52,8 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
     }
   };
 
+  const isInsight = conflict.titleType === 'insight';
+  
   return (
     <motion.div
       data-testid={`conflict-card-${conflict.id}`}
@@ -60,20 +65,27 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
         bg-gradient-to-br ${getCategoryColor(conflict.category)}
         border-2 backdrop-blur-sm
         p-5 transition-all duration-300
-        hover:shadow-lg hover:shadow-cyan-500/20
+        hover:shadow-lg ${isInsight ? 'hover:shadow-amber-500/20' : 'hover:shadow-cyan-500/20'}
         dark:bg-gray-900/80
       `}
     >
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent opacity-0 hover:opacity-100 transition-opacity duration-500" />
       
-      <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-cyan-400 to-transparent opacity-50" />
-      <div className="absolute bottom-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-purple-400 to-transparent opacity-50" />
+      <div className={`absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent ${isInsight ? 'via-amber-400' : 'via-cyan-400'} to-transparent opacity-50`} />
+      <div className={`absolute bottom-0 left-0 w-full h-px bg-gradient-to-r from-transparent ${isInsight ? 'via-orange-400' : 'via-purple-400'} to-transparent opacity-50`} />
       
       <div className="relative z-10 space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-mono uppercase tracking-wider text-cyan-400/80 bg-cyan-950/50 px-2 py-0.5 rounded">
-            {getCategoryLabel(conflict.category)}
-          </span>
+          <div className="flex items-center gap-2">
+            {isInsight ? (
+              <Lightbulb className="w-3.5 h-3.5 text-amber-400" />
+            ) : (
+              <Swords className="w-3.5 h-3.5 text-cyan-400" />
+            )}
+            <span className={`text-xs font-mono uppercase tracking-wider ${isInsight ? 'text-amber-400/80 bg-amber-950/50' : 'text-cyan-400/80 bg-cyan-950/50'} px-2 py-0.5 rounded`}>
+              {getCategoryLabel(conflict.category)}
+            </span>
+          </div>
           <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">
             {new Date(conflict.createdAt).toLocaleDateString('ko-KR')}
           </span>
@@ -82,34 +94,47 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
         <h3 
           data-testid={`conflict-title-${conflict.id}`}
           className="text-lg font-bold text-white leading-tight tracking-tight"
-          style={{ textShadow: '0 0 20px rgba(6, 182, 212, 0.3)' }}
+          style={{ textShadow: isInsight ? '0 0 20px rgba(251, 191, 36, 0.3)' : '0 0 20px rgba(6, 182, 212, 0.3)' }}
         >
           {conflict.conflictTitle}
         </h3>
         
-        <div className="flex gap-2 flex-wrap">
-          {conflict.sideA && (
-            <span 
-              data-testid={`side-a-badge-${conflict.id}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold
-                bg-blue-500/20 text-blue-300 border border-blue-500/30"
+        {isInsight ? (
+          conflict.insightContext && (
+            <div 
+              data-testid={`insight-context-${conflict.id}`}
+              className="flex items-start gap-2 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/20"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-              {conflict.sideA}
-            </span>
-          )}
-          <span className="text-gray-500 font-bold self-center">vs</span>
-          {conflict.sideB && (
-            <span 
-              data-testid={`side-b-badge-${conflict.id}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold
-                bg-red-500/20 text-red-300 border border-red-500/30"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
-              {conflict.sideB}
-            </span>
-          )}
-        </div>
+              <span className="text-sm text-amber-200/90 leading-relaxed">
+                {conflict.insightContext}
+              </span>
+            </div>
+          )
+        ) : (
+          <div className="flex gap-2 flex-wrap">
+            {conflict.sideA && (
+              <span 
+                data-testid={`side-a-badge-${conflict.id}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold
+                  bg-blue-500/20 text-blue-300 border border-blue-500/30"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
+                {conflict.sideA}
+              </span>
+            )}
+            <span className="text-gray-500 font-bold self-center">vs</span>
+            {conflict.sideB && (
+              <span 
+                data-testid={`side-b-badge-${conflict.id}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold
+                  bg-red-500/20 text-red-300 border border-red-500/30"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
+                {conflict.sideB}
+              </span>
+            )}
+          </div>
+        )}
         
         {conflict.summary && (
           <p 
@@ -121,13 +146,13 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
         )}
         
         <div className="flex items-center justify-between pt-2 border-t border-gray-700/50">
-          <span className="text-xs text-cyan-400 font-mono tracking-wider uppercase">
-            Tap to Debate
+          <span className={`text-xs ${isInsight ? 'text-amber-400' : 'text-cyan-400'} font-mono tracking-wider uppercase`}>
+            {isInsight ? '자세히 보기' : '토론 시작'}
           </span>
           <motion.div
             animate={{ x: [0, 4, 0] }}
             transition={{ duration: 1.5, repeat: Infinity }}
-            className="text-cyan-400"
+            className={isInsight ? 'text-amber-400' : 'text-cyan-400'}
           >
             →
           </motion.div>

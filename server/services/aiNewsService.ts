@@ -1,27 +1,30 @@
 import Parser from 'rss-parser';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { db } from '../db';
-import { verdictConflicts, InsertVerdictConflict } from '@shared/schema';
+import { verdictConflicts, InsertVerdictConflict, VerdictTitleType } from '@shared/schema';
 import { eq } from 'drizzle-orm';
 
 const parser = new Parser();
 
-interface GeminiConflictResponse {
-  conflict_title: string;
-  side_a: string;
-  side_b: string;
+interface GeminiDynamicResponse {
+  title_type: 'conflict' | 'insight';
+  title: string;
+  side_a?: string;
+  side_b?: string;
+  insight_context?: string;
   summary: string;
 }
 
 const GOOGLE_NEWS_RSS_FEEDS = {
-  tech: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGRqTVhZU0FtdHZHZ0pMVWlnQVAB?hl=ko&gl=KR&ceid=KR:ko',
-  business: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx6TVdZU0FtdHZHZ0pMVWlnQVAB?hl=ko&gl=KR&ceid=KR:ko',
-  society: 'https://news.google.com/rss/topics/CAAqIQgKIhtDQkFTRGdvSUwyMHZNRFZ4WldjU0FtdHZLQUFQAQ?hl=ko&gl=KR&ceid=KR:ko',
+  tech: 'https://news.google.com/rss/search?q=' + encodeURIComponent('기술 OR IT OR AI') + '&hl=ko&gl=KR&ceid=KR:ko',
+  business: 'https://news.google.com/rss/search?q=' + encodeURIComponent('경제 OR 금융 OR 주식') + '&hl=ko&gl=KR&ceid=KR:ko',
+  society: 'https://news.google.com/rss/search?q=' + encodeURIComponent('사회 OR 정치 OR 이슈') + '&hl=ko&gl=KR&ceid=KR:ko',
 };
 
 export class AiNewsService {
   private genAI: GoogleGenerativeAI;
   private model: any;
+  private fallbackModel: any;
 
   constructor() {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -29,8 +32,20 @@ export class AiNewsService {
       throw new Error('GEMINI_API_KEY is required');
     }
     this.genAI = new GoogleGenerativeAI(apiKey);
+    
+    // Primary model
     this.model = this.genAI.getGenerativeModel({ 
       model: 'gemini-2.0-flash-lite',
+      generationConfig: {
+        temperature: 0.7,
+        maxOutputTokens: 500,
+        responseMimeType: 'application/json',
+      }
+    });
+    
+    // Fallback model for 429 errors
+    this.fallbackModel = this.genAI.getGenerativeModel({ 
+      model: 'gemini-1.5-flash',
       generationConfig: {
         temperature: 0.7,
         maxOutputTokens: 500,
@@ -52,41 +67,67 @@ export class AiNewsService {
     return new Promise(resolve => setTimeout(resolve, ms));
   }
 
-  async transformToConflict(title: string, description: string, retries: number = 3): Promise<GeminiConflictResponse | null> {
-    const systemPrompt = `You are an editor for a Cyberpunk debate platform called "VERDICT".
-Analyze the news headline and create a compelling debate topic.
+  async transformToConflict(title: string, description: string, retries: number = 3): Promise<GeminiDynamicResponse | null> {
+    const systemPrompt = `You are an editor for the Korean debate platform "VERDICT".
+First, classify the news type, then create an engaging Korean title.
 
-Output JSON only with this exact structure:
+**Classification Rules:**
+- "conflict": News with clear opposing sides, debates, controversies (정치 대립, 찬반 논쟁, 갈등)
+- "insight": Trends, events, analysis, updates without clear binary opposition (트렌드, 분석, 속보, 정책 발표)
+
+**Output JSON based on type:**
+
+For "conflict" type:
 {
-  "conflict_title": "Subject: Side A vs Side B?",
-  "side_a": "Label A (max 3 words)",
-  "side_b": "Label B (max 3 words)",
-  "summary": "2 sentence summary of the debate topic"
+  "title_type": "conflict",
+  "title": "주제: A vs B?",
+  "side_a": "측A (3단어 이내)",
+  "side_b": "측B (3단어 이내)",
+  "summary": "논쟁 요약 2문장"
 }
 
-Example output:
+For "insight" type:
 {
-  "conflict_title": "EV Subsidy Cut: Fiscal Responsibility vs Green Retreat?",
-  "side_a": "Fiscal Hawks",
-  "side_b": "Green Advocates",
-  "summary": "Government considers cutting EV subsidies to balance budget. Environmental groups warn this could slow the green transition."
+  "title_type": "insight",
+  "title": "왜 X가 일어나는가?" or "X의 영향은?" or "X, 어떻게 될까?",
+  "insight_context": "배경 맥락 설명 1-2문장",
+  "summary": "핵심 포인트 요약 2문장"
 }
 
-Rules:
-- conflict_title must be provocative and engaging
-- Both sides should be framed neutrally (no bias)
-- Summary must be factual and concise
-- Output ONLY valid JSON, no markdown or explanation`;
+**Examples:**
+
+Conflict example (정치 대립):
+{
+  "title_type": "conflict",
+  "title": "탄핵 정국: 조기 퇴진 vs 임기 유지?",
+  "side_a": "야권",
+  "side_b": "여권",
+  "summary": "야당이 대통령 탄핵을 추진하며 조기 퇴진을 요구. 여당은 임기 유지를 주장하며 맞서고 있다."
+}
+
+Insight example (트렌드):
+{
+  "title_type": "insight",
+  "title": "수도권 폭설, 왜 이렇게 많이 내렸나?",
+  "insight_context": "기록적 한파와 함께 수도권에 대설 특보가 발효됐다.",
+  "summary": "50년 만의 폭설로 교통이 마비됐다. 기상청은 추가 적설을 예보했다."
+}
+
+**Rules:**
+- Write ALL content in Korean
+- Title must be engaging and concise
+- Do not force conflict where none exists
+- Output ONLY valid JSON`;
 
     for (let attempt = 0; attempt < retries; attempt++) {
       try {
         const result = await this.model.generateContent([
           { text: systemPrompt },
-          { text: `News headline: ${title}\nDescription: ${description || 'No description available'}` }
+          { text: `뉴스 헤드라인: ${title}\n설명: ${description || '설명 없음'}` }
         ]);
         
         let response = result.response.text().trim();
-        console.log(`[AiNewsService] Raw Gemini response: ${response.substring(0, 200)}...`);
+        console.log(`[AiNewsService] Raw Gemini response: ${response.substring(0, 300)}...`);
         
         // Remove markdown fencing if present
         response = response.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
@@ -103,26 +144,70 @@ Rules:
           return null;
         }
 
-        const parsed = JSON.parse(jsonMatch[0]) as GeminiConflictResponse;
+        const parsed = JSON.parse(jsonMatch[0]);
         
-        if (!parsed.conflict_title) {
-          console.error('[AiNewsService] Missing conflict_title:', parsed);
+        if (!parsed.title || !parsed.title_type) {
+          console.error('[AiNewsService] Missing required fields:', parsed);
           return null;
         }
 
-        // Set defaults for optional fields
-        return {
-          conflict_title: parsed.conflict_title,
-          side_a: parsed.side_a || 'Side A',
-          side_b: parsed.side_b || 'Side B',
+        // Validate and normalize response based on title_type
+        const titleType = parsed.title_type === 'insight' ? 'insight' : 'conflict';
+        
+        const result_obj: GeminiDynamicResponse = {
+          title_type: titleType,
+          title: parsed.title,
           summary: parsed.summary || ''
         };
+
+        if (titleType === 'conflict') {
+          result_obj.side_a = parsed.side_a || '찬성측';
+          result_obj.side_b = parsed.side_b || '반대측';
+        } else {
+          result_obj.insight_context = parsed.insight_context || '';
+        }
+
+        console.log(`[AiNewsService] Parsed ${titleType} type: ${result_obj.title}`);
+        return result_obj;
       } catch (error: any) {
-        if (error?.status === 429 && attempt < retries - 1) {
-          const waitTime = Math.pow(2, attempt + 1) * 1000;
-          console.log(`[AiNewsService] Rate limited, retrying in ${waitTime}ms... (attempt ${attempt + 1}/${retries})`);
-          await this.delay(waitTime);
-          continue;
+        if (error?.status === 429) {
+          // Try fallback model on rate limit
+          console.log(`[AiNewsService] Rate limited on primary, trying fallback model...`);
+          try {
+            const fallbackResult = await this.fallbackModel.generateContent([
+              { text: systemPrompt },
+              { text: `뉴스 헤드라인: ${title}\n설명: ${description || '설명 없음'}` }
+            ]);
+            
+            let response = fallbackResult.response.text().trim();
+            response = response.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+            const jsonMatch = response.match(/\{[\s\S]*\}/);
+            
+            if (jsonMatch) {
+              const parsed = JSON.parse(jsonMatch[0]);
+              if (parsed.title && parsed.title_type) {
+                const titleType = parsed.title_type === 'insight' ? 'insight' : 'conflict';
+                console.log(`[AiNewsService] Fallback success: ${parsed.title}`);
+                return {
+                  title_type: titleType,
+                  title: parsed.title,
+                  side_a: titleType === 'conflict' ? (parsed.side_a || '찬성측') : undefined,
+                  side_b: titleType === 'conflict' ? (parsed.side_b || '반대측') : undefined,
+                  insight_context: titleType === 'insight' ? (parsed.insight_context || '') : undefined,
+                  summary: parsed.summary || ''
+                };
+              }
+            }
+          } catch (fallbackError: any) {
+            console.error('[AiNewsService] Fallback model also failed:', fallbackError?.message || fallbackError);
+          }
+          
+          if (attempt < retries - 1) {
+            const waitTime = Math.pow(2, attempt + 1) * 1000;
+            console.log(`[AiNewsService] Retrying in ${waitTime}ms... (attempt ${attempt + 1}/${retries})`);
+            await this.delay(waitTime);
+            continue;
+          }
         }
         console.error('[AiNewsService] Gemini processing error:', error);
         if (attempt < retries - 1) {
@@ -176,9 +261,11 @@ Rules:
       try {
         const insertData: InsertVerdictConflict = {
           originalTitle: item.title || null,
-          conflictTitle: conflict.conflict_title,
-          sideA: conflict.side_a,
-          sideB: conflict.side_b,
+          titleType: conflict.title_type,
+          conflictTitle: conflict.title,
+          sideA: conflict.title_type === 'conflict' ? conflict.side_a : null,
+          sideB: conflict.title_type === 'conflict' ? conflict.side_b : null,
+          insightContext: conflict.title_type === 'insight' ? conflict.insight_context : null,
           summary: conflict.summary,
           sourceUrl: item.link,
           category: category,
@@ -186,7 +273,7 @@ Rules:
 
         await db.insert(verdictConflicts).values(insertData);
         processed++;
-        console.log(`[AiNewsService] Inserted: ${conflict.conflict_title}`);
+        console.log(`[AiNewsService] Inserted [${conflict.title_type}]: ${conflict.title}`);
       } catch (dbError) {
         console.error('[AiNewsService] DB insert error:', dbError);
       }

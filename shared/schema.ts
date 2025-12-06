@@ -2322,13 +2322,19 @@ export const followUpQuestions = pgTable("follow_up_questions", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// VERDICT 제목 유형 정의
+export const VERDICT_TITLE_TYPES = ["conflict", "insight"] as const;
+export type VerdictTitleType = typeof VERDICT_TITLE_TYPES[number];
+
 // VERDICT Conflicts 테이블 - AI가 분석한 논쟁 주제
 export const verdictConflicts = pgTable("verdict_conflicts", {
   id: serial("id").primaryKey(),
   originalTitle: text("original_title"), // 원본 뉴스 제목
-  conflictTitle: text("conflict_title").notNull(), // "Subject: Side A vs Side B?" 형식
-  sideA: text("side_a"), // Side A 라벨
-  sideB: text("side_b"), // Side B 라벨
+  titleType: varchar("title_type", { length: 20 }).default("conflict").notNull(), // conflict | insight
+  conflictTitle: text("conflict_title").notNull(), // conflict: "Subject: A vs B?" | insight: "질문형 제목"
+  sideA: text("side_a"), // Side A 라벨 (conflict만)
+  sideB: text("side_b"), // Side B 라벨 (conflict만)
+  insightContext: text("insight_context"), // insight: 배경/맥락 설명
   summary: text("summary"), // 2문장 요약
   sourceUrl: text("source_url").unique(), // 원본 뉴스 URL (중복 방지)
   category: varchar("category", { length: 50 }), // tech, business, society 등
