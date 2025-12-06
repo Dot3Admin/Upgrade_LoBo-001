@@ -466,7 +466,7 @@
 }
 
 .dark .user-question {
-  color: #ffffff;
+  color: #22d3ee; /* cyan-400 - 밝은 시안 색상으로 변경 */
   border-bottom-color: #3A3A3C;
 }
 
