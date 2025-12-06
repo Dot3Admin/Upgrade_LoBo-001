@@ -1693,19 +1693,64 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }))
     : []; // trending topics 제거 - suggestion_chips만 사용
 
+  // 검색 입력 폼 컴포넌트 (재사용)
+  const SearchInputForm = () => (
+    <form onSubmit={handleSubmit} className="flex gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700">
+      <Input
+        value={messageInput}
+        onChange={(e) => setMessageInput(e.target.value)}
+        placeholder="토론 주제를 입력하세요..."
+        className="flex-1 h-12 text-base font-mono bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20"
+        disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
+        data-testid="input-message"
+        aria-label="질문 입력"
+      />
+      <Button
+        type="submit"
+        disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
+        className="h-12 px-6 bg-cyan-600 hover:bg-cyan-500 text-white font-medium transition-colors"
+        data-testid="button-send"
+        aria-label="전송"
+      >
+        {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) ? (
+          <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
+        ) : (
+          <Send className="h-5 w-5" />
+        )}
+      </Button>
+    </form>
+  );
+
   return (
     <div className="h-screen flex flex-col bg-slate-950">
       {/* 1. 상단 Hero 영역 - Terminal Style */}
       <div className="flex-shrink-0 border-b border-slate-800 bg-slate-900">
-        <div className="px-4 py-6 space-y-4 max-w-6xl mx-auto">
-          {/* 제목/로고 + 새 대화 버튼 */}
-          <div className="text-center relative">
-            {/* 🏠 새 대화 버튼 - 대화가 있을 때만 표시 */}
-            {displayedMessages.length > 0 && (
+        <div className="px-4 py-4 space-y-4 max-w-6xl mx-auto">
+          {/* 랜딩 페이지: 로고 + 검색창 */}
+          {displayedMessages.length === 0 ? (
+            <>
+              {/* 로고 영역 */}
+              <div className="text-center">
+                <h1 
+                  className="text-3xl md:text-4xl font-bold text-white tracking-tight mb-1"
+                  data-testid="text-logo"
+                >
+                  SUMMON
+                </h1>
+                <p className="text-sm md:text-base font-mono font-medium text-cyan-500 tracking-widest uppercase">
+                  DON'T SEARCH
+                </p>
+              </div>
+              {/* 검색창 */}
+              <SearchInputForm />
+            </>
+          ) : (
+            /* 채팅 화면: 홈 버튼 + 검색창 (로고 없음) */
+            <div className="flex items-center gap-3">
               <button
                 onClick={() => resetChatMutation.mutate()}
                 disabled={resetChatMutation.isPending}
-                className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 data-testid="button-new-chat"
               >
                 {resetChatMutation.isPending ? (
@@ -1715,21 +1760,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 )}
                 <span className="hidden sm:inline">홈으로</span>
               </button>
-            )}
-            <h1 
-              className="text-3xl md:text-4xl font-bold text-white tracking-tight mb-1"
-              data-testid="text-logo"
-            >
-              VERDICT
-            </h1>
-            {/* 슬로건 - Terminal Style */}
-            <p className="text-sm md:text-base font-mono font-medium text-cyan-500 tracking-widest uppercase">
-              Kill Search
-            </p>
-            <p className="text-xs md:text-sm font-mono text-slate-500 mt-1">
-              From Information to Judgment.
-            </p>
-          </div>
+              <div className="flex-1">
+                <SearchInputForm />
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -2347,38 +2382,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
 
-          {/* 질문 입력창 - Terminal Style */}
-          <form onSubmit={handleSubmit} className="flex gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700">
-            <Input
-              value={messageInput}
-              onChange={(e) => setMessageInput(e.target.value)}
-              placeholder="토론 주제를 입력하세요..."
-              className="flex-1 h-12 text-base font-mono bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20"
-              disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
-              data-testid="input-message"
-              aria-label="질문 입력"
-            />
-            <Button
-              type="submit"
-              disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
-              className="h-12 px-6 bg-cyan-600 hover:bg-cyan-500 text-white font-medium transition-colors"
-              data-testid="button-send"
-              aria-label="전송"
-            >
-              {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) ? (
-                <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
-              ) : (
-                <Send className="h-5 w-5" />
-              )}
-            </Button>
-          </form>
         </div>
       </div>
 
       {/* 4. 고지 및 신뢰 확보 문구 (Footer) */}
       <div className="flex-shrink-0 bg-slate-900 border-t border-slate-800 px-4 py-3">
         <p className="text-xs text-center text-slate-500 max-w-4xl mx-auto font-mono">
-          VERDICT는 AI 기반 관점 재현 도구입니다. 실제 당사자의 공식 입장과 다를 수 있습니다.
+          SUMMON은 AI 기반 관점 재현 도구입니다. 실제 당사자의 공식 입장과 다를 수 있습니다.
         </p>
       </div>
 
