@@ -26,6 +26,7 @@ import { TokenGaugeBar } from "@/components/TokenGaugeBar";
 
 const MasterAdmin = lazy(() => import("@/pages/MasterAdmin"));
 const CardLayoutEditor = lazy(() => import("@/pages/CardLayoutEditor"));
+const VerdictConflicts = lazy(() => import("@/pages/VerdictConflicts"));
 const BoardList = lazy(() => import("@/pages/BoardList"));
 const BoardDetail = lazy(() => import("@/pages/BoardDetail"));
 const BoardPostDetail = lazy(() => import("@/pages/BoardPostDetail"));
@@ -57,8 +58,8 @@ function Router() {
   const { isAuthenticated, isLoading, user } = useAuth();
   const isTablet = useIsTablet();
   
-  // CallNAsk 페이지는 인증 불필요
-  const isPublicCallNAskPage = location.startsWith('/callnask') || location.startsWith('/embed');
+  // CallNAsk, VERDICT 페이지는 인증 불필요
+  const isPublicCallNAskPage = location.startsWith('/callnask') || location.startsWith('/embed') || location.startsWith('/verdict');
   
   // 운영자 권한 확인
   const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
@@ -122,6 +123,7 @@ function Router() {
     <Suspense fallback={<LoadingFallback />}>
       {isAuthenticated && isAdmin && <TokenGaugeBar limit={1000000} period={24} />}
       <Switch>
+        <Route path="/verdict">{() => <VerdictConflicts />}</Route>
         <Route path="/callnask">{() => <CallNAskPage />}</Route>
         <Route path="/callnask/:embedCode">{() => <CallNAskEmbed />}</Route>
         <Route path="/callnask/:embedCode/*">{() => <CallNAskEmbed />}</Route>

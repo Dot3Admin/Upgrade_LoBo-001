@@ -30,10 +30,11 @@ export class AiNewsService {
     }
     this.genAI = new GoogleGenerativeAI(apiKey);
     this.model = this.genAI.getGenerativeModel({ 
-      model: 'gemini-1.5-flash',
+      model: 'gemini-2.0-flash-lite',
       generationConfig: {
         temperature: 0.7,
         maxOutputTokens: 500,
+        responseMimeType: 'application/json',
       }
     });
   }
@@ -47,7 +48,11 @@ export class AiNewsService {
     return existing.length > 0;
   }
 
-  async transformToConflict(title: string, description: string): Promise<GeminiConflictResponse | null> {
+  private async delay(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  async transformToConflict(title: string, description: string, retries: number = 3): Promise<GeminiConflictResponse | null> {
     const systemPrompt = `You are an editor for a Cyberpunk debate platform called "VERDICT".
 Analyze the news headline and create a compelling debate topic.
 
@@ -73,32 +78,61 @@ Rules:
 - Summary must be factual and concise
 - Output ONLY valid JSON, no markdown or explanation`;
 
-    try {
-      const result = await this.model.generateContent([
-        { text: systemPrompt },
-        { text: `News headline: ${title}\nDescription: ${description || 'No description available'}` }
-      ]);
-      
-      const response = result.response.text();
-      const jsonMatch = response.match(/\{[\s\S]*\}/);
-      
-      if (!jsonMatch) {
-        console.error('[AiNewsService] No JSON found in response:', response);
+    for (let attempt = 0; attempt < retries; attempt++) {
+      try {
+        const result = await this.model.generateContent([
+          { text: systemPrompt },
+          { text: `News headline: ${title}\nDescription: ${description || 'No description available'}` }
+        ]);
+        
+        let response = result.response.text().trim();
+        console.log(`[AiNewsService] Raw Gemini response: ${response.substring(0, 200)}...`);
+        
+        // Remove markdown fencing if present
+        response = response.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+        
+        // Try to extract JSON object
+        const jsonMatch = response.match(/\{[\s\S]*\}/);
+        
+        if (!jsonMatch) {
+          console.error('[AiNewsService] No JSON found in response:', response);
+          if (attempt < retries - 1) {
+            await this.delay(1000);
+            continue;
+          }
+          return null;
+        }
+
+        const parsed = JSON.parse(jsonMatch[0]) as GeminiConflictResponse;
+        
+        if (!parsed.conflict_title) {
+          console.error('[AiNewsService] Missing conflict_title:', parsed);
+          return null;
+        }
+
+        // Set defaults for optional fields
+        return {
+          conflict_title: parsed.conflict_title,
+          side_a: parsed.side_a || 'Side A',
+          side_b: parsed.side_b || 'Side B',
+          summary: parsed.summary || ''
+        };
+      } catch (error: any) {
+        if (error?.status === 429 && attempt < retries - 1) {
+          const waitTime = Math.pow(2, attempt + 1) * 1000;
+          console.log(`[AiNewsService] Rate limited, retrying in ${waitTime}ms... (attempt ${attempt + 1}/${retries})`);
+          await this.delay(waitTime);
+          continue;
+        }
+        console.error('[AiNewsService] Gemini processing error:', error);
+        if (attempt < retries - 1) {
+          await this.delay(2000);
+          continue;
+        }
         return null;
       }
-
-      const parsed = JSON.parse(jsonMatch[0]) as GeminiConflictResponse;
-      
-      if (!parsed.conflict_title || !parsed.side_a || !parsed.side_b) {
-        console.error('[AiNewsService] Invalid response structure:', parsed);
-        return null;
-      }
-
-      return parsed;
-    } catch (error) {
-      console.error('[AiNewsService] Gemini processing error:', error);
-      return null;
     }
+    return null;
   }
 
   async ingestFromRSS(category: keyof typeof GOOGLE_NEWS_RSS_FEEDS = 'tech', limit: number = 5): Promise<number> {
@@ -126,6 +160,9 @@ Rules:
         continue;
       }
 
+      // Add delay between items to prevent rate limiting
+      await this.delay(1500);
+      
       const conflict = await this.transformToConflict(
         item.title || 'Unknown Title',
         item.contentSnippet || item.content || ''
