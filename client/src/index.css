@@ -466,7 +466,7 @@
 }
 
 .dark .user-question {
-  color: #67e8f9; /* cyan-300 - 더 밝은 시안 색상으로 변경 */
+  color: #a5f3fc; /* cyan-200 - 가장 밝은 시안 색상 */
   border-bottom-color: #475569; /* slate-600 */
 }
 
@@ -514,22 +514,22 @@
 
 /* 다크모드에서 채팅 응답 텍스트 더 밝게 */
 .dark .prose-invert {
-  --tw-prose-body: #e2e8f0 !important; /* slate-200 */
-  --tw-prose-headings: #f8fafc !important; /* slate-50 */
-  --tw-prose-bold: #f8fafc !important;
-  --tw-prose-links: #67e8f9 !important; /* cyan-300 */
+  --tw-prose-body: #f1f5f9 !important; /* slate-100 - 가장 밝게 */
+  --tw-prose-headings: #ffffff !important; /* white */
+  --tw-prose-bold: #ffffff !important;
+  --tw-prose-links: #a5f3fc !important; /* cyan-200 */
 }
 
 .dark .prose-invert p,
 .dark .prose-invert li,
 .dark .prose-invert span {
-  color: #e2e8f0 !important; /* slate-200 - 더 밝은 텍스트 */
+  color: #f1f5f9 !important; /* slate-100 - 가장 밝은 텍스트 */
 }
 
 /* 앵커/진행자 티저 메시지 밝게 */
 .dark [class*="bg-gray-800"] .prose-invert,
 .dark [class*="bg-gray-100"] .prose-invert {
-  color: #e2e8f0 !important;
+  color: #f1f5f9 !important;
 }
 
 /* 다크모드 AI 메시지 tail 색상 */
