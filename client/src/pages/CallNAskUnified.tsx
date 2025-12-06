@@ -2055,9 +2055,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     {!isVerdictMessage && !isAnchorTeaser && (
                       <div
                         className={isUser ? 'user-question' : 'minimal-message assistant'}
-                        style={{ marginBottom: '8px' }}
+                        style={{ marginBottom: '8px', color: isUser ? '#a5f3fc' : undefined }}
                       >
-                        <div className={`${isUser ? '' : 'prose prose-sm max-w-none dark:prose-invert'} leading-relaxed`}>
+                        <div className={`${isUser ? '[&_p]:text-cyan-200 [&_*]:text-cyan-200' : 'prose prose-sm max-w-none dark:prose-invert'} leading-relaxed`}>
                           {/* 📚 사용자 메시지가 아닌 경우 Perplexity 스타일 인용 지원 */}
                           {isUser ? (
                             <ReactMarkdown remarkPlugins={[remarkGfm]}>
