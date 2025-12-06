@@ -477,7 +477,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   };
 
   // 📰 Google News 상태
-  const [selectedNewsSection, setSelectedNewsSection] = useState<string>('home');
+  const [selectedNewsSection, setSelectedNewsSection] = useState<string>('recommended');
   
   // 🖱️ 뉴스 섹션 탭 드래그 스크롤 (마우스 전용, 터치는 네이티브 스크롤 사용)
   const newsSectionRef = useRef<HTMLDivElement>(null);
