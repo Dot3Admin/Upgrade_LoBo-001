@@ -1897,6 +1897,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             </p>
                           </div>
                           
+                          {/* 카드 푸터 - 소스 */}
+                          <div className="px-4 py-2 border-t border-slate-800 bg-slate-900/50">
+                            <span className="text-xs font-mono text-slate-500">
+                              {news.source}
+                            </span>
+                          </div>
                         </button>
                       );
                     })}
