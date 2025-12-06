@@ -147,12 +147,15 @@ interface VerdictMetadata {
 // 뉴스 제목을 VERDICT 메타데이터로 변환 (통합된 분류 + 질문 생성)
 async function enrichNewsWithVerdictMetadata(title: string): Promise<VerdictMetadata> {
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
+  // 제목에서 출처 제거 (- 뒤의 언론사명)
+  const cleanTitle = title.replace(/\s*-\s*[^-]+$/, '').trim();
+  
   if (!apiKey) {
     // API 키 없으면 기본값 반환
     return {
-      verdictQuestion: `${title}에 대해 당사자들은 어떤 입장일까요?`,
+      verdictQuestion: `${cleanTitle}라는 소식이야. 이 상황에서 당사자들은 어떻게 생각할까?`,
       titleType: 'insight',
-      insightContext: title
+      insightContext: cleanTitle
     };
   }
   
@@ -163,31 +166,50 @@ async function enrichNewsWithVerdictMetadata(title: string): Promise<VerdictMeta
       const genAI = new GoogleGenerativeAI(apiKey);
       const model = genAI.getGenerativeModel({ model: modelName });
       
-      const prompt = `뉴스 헤드라인을 분석하여 VERDICT 토론 서비스에 적합한 형식으로 변환해주세요.
+      const prompt = `뉴스 헤드라인을 분석하여 **챗봇에게 하는 질문**으로 변환해주세요.
 
 뉴스 헤드라인: "${title}"
 
+## 핵심 원칙:
+이 질문은 챗봇이 답변하기 위한 것이므로 **구체적인 맥락이 포함**되어야 합니다.
+헤드라인은 기사의 요약이고, 우리가 만드는 것은 **당사자들을 불러내서 토론시키는 질문**입니다.
+
 ## 분류 기준:
 1. **conflict** (논쟁형): 명확히 대립하는 두 세력/관점이 있는 경우
-   - 예: 정부 vs 야당, 노동자 vs 기업, 찬성 vs 반대
-   - 예시 헤드라인: "최저임금 인상 논란...기업 '부담' vs 노동계 '부족'"
-   
 2. **insight** (인사이트형): 트렌드, 이슈, 사건 보도로 명확한 대립 구도가 없는 경우
-   - 예: 신기술 동향, 사건 사고, 정책 발표, 인물 동정
-   - 예시 헤드라인: "EU, AI 규제 강화 나선다", "테슬라 신모델 공개"
+
+## verdictQuestion 작성 규칙:
+1. **핵심 사실 포함**: 숫자, 날짜, 이름, 금액 등 구체적인 정보를 질문에 녹여넣기
+2. **당사자 호명**: "~측은", "~는", "~입장에서는" 등으로 이해관계자를 직접 언급
+3. **대화체 질문**: 딱딱한 형식이 아닌 자연스러운 대화 스타일
+4. **다양한 표현**: 매번 다른 패턴 사용
+
+## 질문 패턴 예시 (다양하게 섞어서 사용):
+- "~가 ~했는데, 왜 그럴까? ~측은 어떻게 볼까?"
+- "~인 상황에서 ~는 뭐라고 할까? ~측 입장은?"
+- "~라는데, ~는 억울할까? ~측은 어떻게 반응할까?"
+- "~가 ~을 결정했어. ~측은 어떻게 대응할까?"
+- "~인데, 과연 ~는 어떻게 생각할까?"
+
+## 좋은 예시:
+헤드라인: "'징역 15년 구형' 김건희, 오늘도 '진술 거부' 일관···특검, 11일 재차 출석 통보"
+→ verdictQuestion: "김건희 여사가 징역 15년 구형을 받고도 계속 진술을 거부하고 있어. 왜 그럴까? 특검이 11일 재출석을 통보했는데, 어떻게 될 것 같아?"
+
+헤드라인: "쿠팡에만 철퇴...SKT·KT 형평성 논란"
+→ verdictQuestion: "정부가 쿠팡에만 철퇴를 내렸는데, SKT·KT는 비슷한 사고에도 처벌이 가벼웠대. 쿠팡 입장에선 억울할까? 정부는 뭐라고 할까?"
 
 ## 출력 형식 (JSON):
 {
   "titleType": "conflict" 또는 "insight",
-  "verdictQuestion": "한국어 질문 형식 (50자 이내)",
-  "sideA": "conflict일 때만: Side A 레이블 (예: 정부, 찬성측)",
-  "sideB": "conflict일 때만: Side B 레이블 (예: 야당, 반대측)",
-  "insightContext": "insight일 때만: 뉴스 배경 한 줄 요약"
+  "verdictQuestion": "맥락이 포함된 자연스러운 한국어 질문 (80자 내외)",
+  "sideA": "conflict일 때만: 첫 번째 당사자 (예: 쿠팡, 김건희 측)",
+  "sideB": "conflict일 때만: 두 번째 당사자 (예: 정부, 특검)",
+  "insightContext": "insight일 때만: 핵심 사실 요약"
 }
 
 중요: 
-- 억지로 conflict로 만들지 마세요. 명확한 대립 구도가 없으면 insight로 분류하세요.
-- verdictQuestion은 자연스러운 한국어 질문이어야 합니다.
+- 억지로 conflict로 만들지 마세요. 명확한 대립 구도가 없으면 insight로 분류.
+- verdictQuestion에 반드시 헤드라인의 핵심 사실을 포함하세요.
 - JSON만 출력하세요.`;
 
       const result = await model.generateContent(prompt);
@@ -278,17 +300,21 @@ async function fetchNewsForSection(section: string, skipLLM: boolean = false): P
     
     // 빠른 초기화 모드: LLM 변환 없이 기본 질문 형식 사용
     if (skipLLM) {
-      const items = rawItems.slice(0, 15).map((item, idx) => ({
-        id: `${section}-${idx}-${Date.now()}`,
-        title: item.title,
-        verdictQuestion: `${item.title}에 대해 당사자들은 어떤 입장일까요?`,
-        source: item.source,
-        link: item.link,
-        pubDate: item.pubDate,
-        section,
-        titleType: 'insight' as const,
-        insightContext: item.title
-      }));
+      const items = rawItems.slice(0, 15).map((item, idx) => {
+        // 제목에서 출처 제거 (- 뒤의 언론사명)
+        const cleanTitle = item.title.replace(/\s*-\s*[^-]+$/, '').trim();
+        return {
+          id: `${section}-${idx}-${Date.now()}`,
+          title: item.title,
+          verdictQuestion: `${cleanTitle}라는 소식이야. 이 상황에서 당사자들은 어떻게 생각할까?`,
+          source: item.source,
+          link: item.link,
+          pubDate: item.pubDate,
+          section,
+          titleType: 'insight' as const,
+          insightContext: cleanTitle
+        };
+      });
       console.log(`[GoogleNews] Fast-fetched ${items.length} items for ${section}`);
       return items;
     }
