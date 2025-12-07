@@ -1260,6 +1260,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         console.log(`[🧠 Step 51] Knowledge Pool ID 저장: ${data.poolId}`);
       }
       
+      // 🎯 Step 59: 증거 없는 인물 요청 - 소환 거부 처리
+      if (data?.declined === true && data?.declinedCharacter) {
+        setIsWaitingForResponse(false);
+        lastMessageIdWhenSent.current = -1;
+        // 인물이 해당 주제에 대해 발언한 기록이 없음
+        toast({
+          title: "소환 응답 없음",
+          description: `${data.declinedCharacter} 님은 이 주제에 대해 발언한 기록이 없어 소환에 응하지 않았습니다.`,
+          variant: "default",
+        });
+        console.log(`[🎯 Step 59] Character "${data.declinedCharacter}" declined - no verified statement`);
+        // 메시지 새로고침 (거부 메시지가 브로드캐스트되었을 수 있음)
+        queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+        return;
+      }
+      
       // 🎭 Step 57 + Step 58: 관련 없는 질문 감지 - 몰입감 있는 메시지
       if (data?.success === false && data?.errorCode === 'NO_PERSPECTIVES_FOUND') {
         setIsWaitingForResponse(false);
@@ -1537,8 +1553,39 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       console.log(`[🎯 Step 58] Follow-up question: "${input}" (original: "${currentOriginalTopic}")`);
     }
     
+    // 🎯 Step 59: 질문에서 인물명 추출 (첫 질문에서도 증거 검증 가능하도록)
+    // 더 유연한 패턴: "X의 Y 의견은?", "X대통령 의견", "X에게 물어볼게" 등
+    const characterPatterns = [
+      // "트럼프의 BTS 의견은?" - 이름 + 소유격 + 중간단어 허용 + 키워드
+      /^([가-힣a-zA-Z]{2,20})(의|가|는|은)\s.{0,30}(의견|생각|입장|견해|말|반응|어떻게|뭐라고)/,
+      // "트럼프 BTS 의견" - 이름으로 시작 + 키워드 어딘가에
+      /^([가-힣a-zA-Z]{2,20})\s+.{0,40}(의견|생각|입장|견해)/,
+      // "트럼프대통령 의견" - 이름 + 직함 + 키워드
+      /^([가-힣a-zA-Z]{2,15})(대통령|장관|대표|의원|교수|박사|사장|회장|총리|위원장).*?(의견|생각|입장)/,
+      // "X에게 물어볼게" 패턴
+      /([가-힣a-zA-Z]{2,20})\s*에게\s*(물어|질문)/,
+      // "X한테 물어봐" 패턴
+      /([가-힣a-zA-Z]{2,20})\s*한테\s*(물어|질문)/
+    ];
+    
+    let extractedMainCharacter: string | undefined;
+    for (const pattern of characterPatterns) {
+      const match = input.match(pattern);
+      if (match) {
+        // 추출된 이름이 너무 일반적인 단어가 아닌지 확인
+        const name = match[1].trim();
+        const commonWords = ['어떻게', '무엇', '왜', '언제', '어디', '누가', '뭐가', '이것', '저것', '그것'];
+        if (!commonWords.includes(name) && name.length >= 2) {
+          extractedMainCharacter = name;
+          console.log(`[🎯 Step 59] Extracted mainCharacter from question: "${extractedMainCharacter}"`);
+          break;
+        }
+      }
+    }
+    
     scenarioMutation.mutate({ 
       question: input,
+      mainCharacter: extractedMainCharacter,
       originalTopic: currentOriginalTopic,
       isFollowUp: isFollowUpQuestion
     });

@@ -5595,6 +5595,71 @@ export async function setupDocumentFix(app: Express) {
       
       const { generateAnchorTeaser, generateDebateScenario } = await import('./search/searchClient');
       const { broadcastGroupChatMessage, streamTextToClient, broadcastGroupChatStatus } = await import('./broadcast');
+      const { fetchCharacterStatementEvidence } = await import('./search/knowledgePool');
+      
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 🎯 Step 59: Evidence-Gated Casting - 특정 인물 요청 시 증거 검증
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 조건: mainCharacter가 명시적으로 제공된 경우 (첫 질문이든 후속 질문이든)
+      // 검증 주제: 후속 질문이면 originalTopic, 아니면 현재 question 사용
+      const verificationTopic = isFollowUp && originalTopic ? originalTopic : question.trim();
+      
+      if (mainCharacter) {
+        console.log(`[🎯 Step 59] Specific character requested: "${mainCharacter}" on "${verificationTopic}" (isFollowUp: ${isFollowUp})`);
+        
+        // 해당 인물이 주제에 대해 실제 발언한 기록이 있는지 검증
+        const evidence = await fetchCharacterStatementEvidence(mainCharacter, verificationTopic, poolId);
+        
+        if (!evidence.hasVerifiedStatement) {
+          console.log(`[🎯 Step 59] ❌ No verified statement from "${mainCharacter}" on "${verificationTopic}" - declining`);
+          
+          // 🎭 몰입감 있는 거부 메시지 생성
+          const declineContent = `${mainCharacter} 님은 이 주제에 대해 발언한 기록을 찾지 못했습니다. 소환에 응하지 않았습니다.`;
+          
+          // 거부 메시지 저장
+          const declineMessage = await storage.createGroupChatMessage({
+            groupChatId: groupChatId,
+            content: declineContent,
+            senderId: null,
+            senderName: null,
+            agentId: null,
+            agentName: '🎙️ 진행자',
+            questionAsked: null,
+            analysisResult: null,
+            debateMode: null,
+            metaPromptSnapshot: null,
+            matrixSnapshot: null
+          });
+          
+          // 브로드캐스트
+          broadcastGroupChatMessage(groupChatId, {
+            id: declineMessage.id,
+            groupChatId: groupChatId,
+            content: declineContent,
+            senderId: null,
+            senderName: null,
+            agentId: null,
+            agentName: '🎙️ 진행자',
+            createdAt: declineMessage.createdAt
+          });
+          
+          // 성공으로 반환하되, 캐릭터가 거부했음을 표시
+          return res.json({
+            success: true,
+            declined: true,
+            declinedCharacter: mainCharacter,
+            reason: 'no_verified_statement',
+            messageId: declineMessage.id,
+            poolId: poolId
+          });
+        } else {
+          console.log(`[🎯 Step 59] ✅ Found ${evidence.evidenceSnippets.length} verified statements from "${mainCharacter}"`);
+          // 검증된 증거를 후속 컨텍스트에 추가
+          if (followUpContext) {
+            (followUpContext as any).verifiedEvidence = evidence.evidenceSnippets.slice(0, 3);
+          }
+        }
+      }
       
       // 🧠 Step 51: Phase 1과 병렬로 Knowledge Pool 초기화 시작
       // 첫 턴이거나 기존 풀이 없으면 새로 생성

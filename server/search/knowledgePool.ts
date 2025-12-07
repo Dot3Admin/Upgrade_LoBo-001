@@ -1079,3 +1079,183 @@ export function getBackgroundSearchStatus(poolId: string): {
     preloadedNumbers: completedNumbers
   };
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 Step 59: Evidence-Gated Casting - 실제 발언 검증 시스템
+// ═══════════════════════════════════════════════════════════════════════════
+
+export interface CharacterEvidence {
+  characterName: string;
+  topic: string;
+  hasVerifiedStatement: boolean;
+  evidenceSnippets: Array<{
+    quote: string;
+    source: string;
+    url: string;
+  }>;
+  searchQueries: string[];
+  searchTimeMs: number;
+}
+
+/**
+ * 🎯 Step 59: Fetch verified statements by a specific character on a topic
+ * 
+ * This function searches for ACTUAL QUOTES/STATEMENTS from the character
+ * to prevent hallucination of fabricated quotes.
+ * 
+ * @param characterName - The person/character to verify (e.g., "트럼프", "일론 머스크")
+ * @param topic - The topic to verify statements about (e.g., "BTS 전망")
+ * @param poolId - Optional: Check existing Knowledge Pool first
+ * @returns Evidence object with verified statements or empty if none found
+ */
+export async function fetchCharacterStatementEvidence(
+  characterName: string,
+  topic: string,
+  poolId?: string
+): Promise<CharacterEvidence> {
+  const startTime = Date.now();
+  console.log(`[🎯 Step 59] Fetching evidence for "${characterName}" on "${topic}"`);
+  
+  // Clean up character name and topic
+  const cleanName = characterName.replace(/[님씨]$/g, '').trim();
+  const cleanTopic = topic.replace(/[?!.。？！]/g, '').trim();
+  
+  // Generate search queries for character-specific statements
+  const searchQueries = [
+    `"${cleanName}" ${cleanTopic} 발언`,
+    `"${cleanName}" ${cleanTopic} 언급`,
+    `${cleanName} ${cleanTopic} 인터뷰 발언`,
+    `${cleanName} ${cleanTopic} 말 코멘트`
+  ];
+  
+  const evidenceSnippets: Array<{quote: string; source: string; url: string}> = [];
+  
+  // 1️⃣ First, check existing Knowledge Pool if available
+  if (poolId) {
+    const pool = activePools.get(poolId);
+    if (pool) {
+      const poolMatches = pool.chunks.filter(chunk => {
+        const content = `${chunk.title} ${chunk.snippet}`.toLowerCase();
+        const nameMatch = content.includes(cleanName.toLowerCase());
+        // Check for actual quote indicators
+        const hasQuoteIndicator = content.includes('말했') || 
+                                   content.includes('밝혔') || 
+                                   content.includes('언급') ||
+                                   content.includes('발언') ||
+                                   content.includes('said') ||
+                                   content.includes('stated') ||
+                                   content.includes('"');
+        return nameMatch && hasQuoteIndicator;
+      });
+      
+      if (poolMatches.length > 0) {
+        console.log(`[🎯 Step 59] Found ${poolMatches.length} potential evidence from Knowledge Pool`);
+        poolMatches.forEach(match => {
+          evidenceSnippets.push({
+            quote: match.snippet || '',
+            source: match.title || '',
+            url: match.url || ''
+          });
+        });
+      }
+    }
+  }
+  
+  // 2️⃣ If not enough evidence from pool, search Google
+  if (evidenceSnippets.length < 2) {
+    console.log(`[🎯 Step 59] Pool evidence insufficient (${evidenceSnippets.length}), searching Google...`);
+    
+    try {
+      // Search with the first 2 queries (most specific)
+      const searchPromises = searchQueries.slice(0, 2).map(query =>
+        executeGoogleSearch(query, 5, true, false)
+          .catch(err => {
+            console.error(`[🎯 Step 59] Search failed for "${query}":`, err);
+            return [];
+          })
+      );
+      
+      const results = await Promise.all(searchPromises);
+      
+      for (const chunks of results) {
+        for (const chunk of chunks) {
+          const content = `${chunk.title} ${chunk.snippet}`.toLowerCase();
+          const nameMatch = content.includes(cleanName.toLowerCase());
+          const hasQuoteIndicator = content.includes('말했') || 
+                                     content.includes('밝혔') || 
+                                     content.includes('언급') ||
+                                     content.includes('발언') ||
+                                     content.includes('said') ||
+                                     content.includes('stated') ||
+                                     content.includes('"') ||
+                                     content.includes('인터뷰');
+          
+          if (nameMatch && hasQuoteIndicator) {
+            evidenceSnippets.push({
+              quote: chunk.snippet || '',
+              source: chunk.title || '',
+              url: chunk.url || ''
+            });
+          }
+        }
+      }
+    } catch (error) {
+      console.error(`[🎯 Step 59] Google search error:`, error);
+    }
+  }
+  
+  // Deduplicate evidence
+  const seenUrls = new Set<string>();
+  const uniqueEvidence = evidenceSnippets.filter(e => {
+    if (seenUrls.has(e.url)) return false;
+    seenUrls.add(e.url);
+    return true;
+  });
+  
+  const searchTimeMs = Date.now() - startTime;
+  const hasVerifiedStatement = uniqueEvidence.length > 0;
+  
+  console.log(`[🎯 Step 59] Evidence result for "${cleanName}": ${hasVerifiedStatement ? `✅ ${uniqueEvidence.length} verified` : '❌ NONE FOUND'} (${searchTimeMs}ms)`);
+  
+  return {
+    characterName: cleanName,
+    topic: cleanTopic,
+    hasVerifiedStatement,
+    evidenceSnippets: uniqueEvidence,
+    searchQueries,
+    searchTimeMs
+  };
+}
+
+/**
+ * 🎯 Step 59: Batch verify multiple characters at once
+ * For efficiency when checking multiple debate participants
+ */
+export async function batchVerifyCharacterEvidence(
+  characters: string[],
+  topic: string,
+  poolId?: string
+): Promise<Map<string, CharacterEvidence>> {
+  console.log(`[🎯 Step 59] Batch verifying ${characters.length} characters for topic: "${topic}"`);
+  
+  const evidenceMap = new Map<string, CharacterEvidence>();
+  
+  // Run verifications in parallel (max 3 at a time to avoid rate limits)
+  const batchSize = 3;
+  for (let i = 0; i < characters.length; i += batchSize) {
+    const batch = characters.slice(i, i + batchSize);
+    const results = await Promise.all(
+      batch.map(char => fetchCharacterStatementEvidence(char, topic, poolId))
+    );
+    
+    results.forEach(result => {
+      evidenceMap.set(result.characterName, result);
+    });
+  }
+  
+  // Log summary
+  const verified = Array.from(evidenceMap.values()).filter(e => e.hasVerifiedStatement);
+  console.log(`[🎯 Step 59] Batch result: ${verified.length}/${characters.length} characters have verified statements`);
+  
+  return evidenceMap;
+}
