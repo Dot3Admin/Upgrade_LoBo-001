@@ -1729,9 +1729,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }))
     : []; // trending topics 제거 - suggestion_chips만 사용
 
-  // 검색 입력 폼 컴포넌트 (재사용)
+  // 검색 입력 폼 렌더링 함수 (컴포넌트 아닌 함수로 변경하여 포커스 유지)
   // isFollowUp: true이면 채팅 중 추가 질문 모드
-  const SearchInputForm = ({ isFollowUp = false }: { isFollowUp?: boolean }) => (
+  const renderSearchInputForm = (isFollowUp: boolean) => (
     <form onSubmit={handleSubmit} className="flex gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700">
       <Input
         value={messageInput}
@@ -1781,7 +1781,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </p>
               </div>
               {/* 검색창 - 랜딩 페이지 */}
-              <SearchInputForm isFollowUp={false} />
+              {renderSearchInputForm(false)}
             </>
           ) : (
             /* 채팅 화면: 홈 버튼 + 검색창 (로고 없음) */
@@ -1800,7 +1800,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <span className="hidden sm:inline">홈으로</span>
               </button>
               <div className="flex-1">
-                <SearchInputForm isFollowUp={true} />
+                {renderSearchInputForm(true)}
               </div>
             </div>
           )}
