@@ -1709,16 +1709,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     : []; // trending topics 제거 - suggestion_chips만 사용
 
   // 검색 입력 폼 컴포넌트 (재사용)
-  const SearchInputForm = () => (
+  // isFollowUp: true이면 채팅 중 추가 질문 모드
+  const SearchInputForm = ({ isFollowUp = false }: { isFollowUp?: boolean }) => (
     <form onSubmit={handleSubmit} className="flex gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700">
       <Input
         value={messageInput}
         onChange={(e) => setMessageInput(e.target.value)}
-        placeholder="토론 주제를 입력하세요..."
+        placeholder={isFollowUp 
+          ? "현재 주제를 심화하거나 확장할 추가 질문..." 
+          : "토론 주제를 입력하세요..."}
         className="flex-1 h-12 text-base font-mono bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20"
         disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
         data-testid="input-message"
-        aria-label="질문 입력"
+        aria-label={isFollowUp ? "추가 질문 입력" : "질문 입력"}
       />
       <Button
         type="submit"
@@ -1756,8 +1759,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   DON'T SEARCH
                 </p>
               </div>
-              {/* 검색창 */}
-              <SearchInputForm />
+              {/* 검색창 - 랜딩 페이지 */}
+              <SearchInputForm isFollowUp={false} />
             </>
           ) : (
             /* 채팅 화면: 홈 버튼 + 검색창 (로고 없음) */
@@ -1776,7 +1779,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <span className="hidden sm:inline">홈으로</span>
               </button>
               <div className="flex-1">
-                <SearchInputForm />
+                <SearchInputForm isFollowUp={true} />
               </div>
             </div>
           )}
