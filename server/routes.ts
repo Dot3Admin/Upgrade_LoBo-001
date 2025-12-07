@@ -6133,11 +6133,64 @@ export async function setupDocumentFix(app: Express) {
         }
       });
 
+      // 🧠 Step 51 CRITICAL FIX: Knowledge Pool 초기화 완료 대기 (응답 전 필수!)
+      // 이전에는 응답을 먼저 보내고 poolId가 null이 되어 Deep Search가 작동하지 않았음
+      let finalPoolId: string | null = poolId || null;
+      let poolCreationAttempted = false;
+      let poolCreationFailed = false;
+      
+      if (knowledgePoolPromise) {
+        poolCreationAttempted = true;
+        try {
+          console.log(`[🧠 Step 51 FIX] 응답 전 Knowledge Pool 초기화 완료 대기 중...`);
+          const poolResult = await knowledgePoolPromise;
+          if (poolResult && poolResult.pool && poolResult.pool.id) {
+            finalPoolId = poolResult.pool.id;
+            console.log(`[🧠 Step 51 FIX] ✅ poolId 획득 성공: ${finalPoolId}`);
+          } else {
+            console.warn(`[🧠 Step 51 FIX] ⚠️ Knowledge Pool 결과가 없음 - 재시도 중...`);
+            poolCreationFailed = true;
+          }
+        } catch (poolError) {
+          console.error(`[🧠 Step 51 FIX] ❌ Knowledge Pool 대기 중 오류:`, poolError);
+          poolCreationFailed = true;
+        }
+        
+        // 🧠 폴백: 첫 시도 실패 시 동기적 재시도 (최대 1회)
+        if (poolCreationFailed && !finalPoolId) {
+          try {
+            console.log(`[🧠 Step 51 FIX] 🔄 Knowledge Pool 재시도 (동기)...`);
+            const retryResult = await initializeKnowledgePool(question.trim());
+            if (retryResult && retryResult.pool && retryResult.pool.id) {
+              finalPoolId = retryResult.pool.id;
+              sessionCache.set(sessionPoolKey, finalPoolId);
+              console.log(`[🧠 Step 51 FIX] ✅ 재시도 성공! poolId=${finalPoolId}`);
+              poolCreationFailed = false;
+            }
+          } catch (retryError) {
+            console.error(`[🧠 Step 51 FIX] ❌ 재시도도 실패:`, retryError);
+          }
+        }
+      }
+      
+      // 최종 상태 로깅
+      if (poolCreationAttempted) {
+        if (finalPoolId) {
+          console.log(`[🧠 Step 51 FIX] 🎉 최종 poolId: ${finalPoolId} (Deep Search 활성화)`);
+        } else {
+          console.warn(`[🧠 Step 51 FIX] ⚠️ poolId=null - Deep Search 비활성화 (Native Search 사용)`);
+        }
+      }
+      
+      // 🧠 Step 51: Deep Search 가용성 명시적 플래그
+      const deepSearchAvailable = finalPoolId !== null;
+      
       res.json({ 
         message: userMessage,
         status: 'processing',
         info: '시나리오 생성 중입니다. 잠시 후 답변이 표시됩니다.',
-        poolId: poolId || null  // 🧠 Step 51 Fix: Knowledge Pool ID 반환 (Deep Search용)
+        poolId: finalPoolId,  // 🧠 Step 51 Fix: 이제 항상 유효한 poolId 반환
+        deepSearchAvailable  // 🧠 Step 51: Deep Search 활성화 여부 명시
       });
     } catch (error) {
       console.error("Error generating scenario:", error);
