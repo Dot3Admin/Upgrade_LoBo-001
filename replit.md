@@ -44,6 +44,7 @@ The backend uses Node.js with Express.js (TypeScript) and Replit Auth for sessio
     - **Vertical Expansion**: Searches for root causes, historical background, and statistical data
     - **Scaling Volume**: Increases search results with each iteration (8→12→16→20)
     - **Perspective Mining**: Automatically extracts new debate characters from search results (academics, lawyers, politicians, organizations) and injects them into ongoing debates
+    - **Expand-Speaker Deep Search Integration**: Speaker expansion requests now trigger Deep Search, poolId flows from scenario response → frontend state → expand-speaker request for continuous knowledge expansion
 -   **Sponsor Character Injection Removal (Step 51)**: Removed forced injection of irrelevant brand characters, casting based purely on topic relevance.
 -   **Two-Phase Loading Fix (Step 51)**: Correctly waits for Phase 2 debate turns, preventing premature loading termination after Phase 1.
 -   **Perplexity-Style Inline Citations**: Simplified display below message content with `CitationContent` and `CitationBadge` components, showing source details in popovers.

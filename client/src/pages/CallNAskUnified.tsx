@@ -426,6 +426,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [speakerChips, setSpeakerChips] = useState<RecommendedSpeaker[]>([]);
   const [loadingSpeakers, setLoadingSpeakers] = useState(false);
   const [expandingSpeaker, setExpandingSpeaker] = useState<string | null>(null);
+  const [knowledgePoolId, setKnowledgePoolId] = useState<string | null>(null); // 🧠 Step 51 Fix: Deep Search용 Pool ID
+  const [lastDebateQuestion, setLastDebateQuestion] = useState<string | null>(null); // 🧠 Step 51 Fix: Deep Search용 원래 질문
   const speakersLoadedRef = useRef(false);
   
   // 🖱️ 스피커 칩 드래그 스크롤 (마우스 전용, 터치는 네이티브 스크롤 사용)
@@ -1244,8 +1246,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return response.json();
     },
     retry: false,
-    onSuccess: () => {
+    onSuccess: (data) => {
       setMessageInput("");
+      // 🧠 Step 51 Fix: poolId 저장 (Deep Search용)
+      if (data?.poolId) {
+        setKnowledgePoolId(data.poolId);
+        console.log(`[🧠 Step 51] Knowledge Pool ID 저장: ${data.poolId}`);
+      }
       // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
       queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
     },
@@ -1322,7 +1329,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           speakerName: speaker.name,
           speakerTitle: speaker.title,
           isExisting: speaker.isExisting,
-          chatHistory  // 🎭 대화 히스토리 전송
+          chatHistory,  // 🎭 대화 히스토리 전송
+          poolId: knowledgePoolId,  // 🧠 Step 51 Fix: Deep Search용 Pool ID 전달
+          question: lastDebateQuestion  // 🧠 Step 51 Fix: Deep Search용 원래 질문 전달
         }),
       });
       if (!response.ok) {
@@ -1471,6 +1480,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🔧 Fix: mutation 호출 전에 로딩 상태 설정 (onSuccess에서 제거)
     setIsWaitingForResponse(true);
     
+    // 🧠 Step 51 Fix: Deep Search를 위해 원래 질문 저장
+    setLastDebateQuestion(input);
+    
     scenarioMutation.mutate({ question: input });
   };
 
@@ -1522,6 +1534,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 🔧 Fix: mutation 호출 전에 로딩 상태 설정
     setIsWaitingForResponse(true);
+    
+    // 🧠 Step 51 Fix: Deep Search를 위해 원래 질문 저장
+    setLastDebateQuestion(fullQuestion);
     
     // 시나리오 생성 API 호출
     scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName });

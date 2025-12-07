@@ -2255,7 +2255,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         speakerTitle, 
         isExisting,
         question,
-        chatHistory  // 🎭 Step 46 Fix: 프론트엔드에서 전송한 대화 히스토리
+        chatHistory,  // 🎭 Step 46 Fix: 프론트엔드에서 전송한 대화 히스토리
+        poolId  // 🧠 Step 51 Fix: Knowledge Pool ID for Deep Search
       } = req.body;
 
       if (!groupChatId || !speakerName) {
@@ -2273,7 +2274,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      console.log(`[🎭 EXPAND SPEAKER API] ${speakerName} (${speakerTitle}) for groupChat ${groupChatIdNum}`);
+      console.log(`[🎭 EXPAND SPEAKER API] ${speakerName} (${speakerTitle}) for groupChat ${groupChatIdNum}, poolId=${poolId || 'none'}`);
+      
+      // 🧠 Step 51 Fix: Knowledge Pool Deep Search 로직
+      let knowledgeContext: string[] = [];
+      let discoveredPerspectives: any[] = [];
+      
+      if (poolId) {
+        try {
+          const { 
+            getKnowledgePool, 
+            getPoolAsSearchChunks,
+            checkAndPerformDeepSearch,
+            incrementTurnCount,
+            shouldTriggerDeepSearch,
+            advanceSearchInterval
+          } = await import('./search/knowledgePool');
+          
+          const pool = getKnowledgePool(poolId);
+          if (pool) {
+            // 턴 카운트 증가
+            const newTurnCount = incrementTurnCount(poolId);
+            console.log(`[🧠 EXPAND SPEAKER] 턴 카운트 증가: ${newTurnCount}`);
+            
+            // 기존 Knowledge 컨텍스트 로드
+            const chunks = getPoolAsSearchChunks(poolId);
+            knowledgeContext = chunks.slice(0, 10).map(c => `[${c.title}] ${c.snippet}`);
+            
+            // Deep Search 트리거 체크
+            const shouldDeepSearch = shouldTriggerDeepSearch(poolId);
+            
+            if (shouldDeepSearch) {
+              console.log(`[🧠 EXPAND SPEAKER] 🔍 Deep Search Mode 트리거 (턴 ${newTurnCount})`);
+              const deepSearchResult = await checkAndPerformDeepSearch(
+                poolId,
+                'VERDICT',
+                question || speakerName
+              );
+              
+              if (deepSearchResult.newChunks.length > 0) {
+                const newChunkTexts = deepSearchResult.newChunks.slice(0, 8).map(c => `[NEW] [${c.title}] ${c.snippet}`);
+                knowledgeContext = [...newChunkTexts, ...knowledgeContext.slice(0, 10)];
+                console.log(`[🧠 EXPAND SPEAKER] Deep Search 완료: ${deepSearchResult.newChunks.length}개 새 청크 추가`);
+              }
+              
+              if (deepSearchResult.perspectiveSeeds && deepSearchResult.perspectiveSeeds.length > 0) {
+                discoveredPerspectives = deepSearchResult.perspectiveSeeds;
+                console.log(`[🎭 EXPAND SPEAKER] ${discoveredPerspectives.length}개 새 관점 발견`);
+              }
+              
+              // 다음 지수적 간격으로 진행
+              advanceSearchInterval(poolId);
+            } else {
+              console.log(`[🧠 EXPAND SPEAKER] ⚡ Fast Mode (턴 ${newTurnCount}) - Knowledge Pool만 사용`);
+            }
+          }
+        } catch (poolError) {
+          console.error('[🧠 EXPAND SPEAKER] Knowledge Pool 처리 중 오류:', poolError);
+        }
+      }
 
       // 🎭 Step 46 Fix: chatHistory가 있으면 프론트엔드에서 받은 것 사용, 없으면 DB에서 조회
       let messages: any[] = [];
@@ -6077,7 +6136,8 @@ export async function setupDocumentFix(app: Express) {
       res.json({ 
         message: userMessage,
         status: 'processing',
-        info: '시나리오 생성 중입니다. 잠시 후 답변이 표시됩니다.'
+        info: '시나리오 생성 중입니다. 잠시 후 답변이 표시됩니다.',
+        poolId: poolId || null  // 🧠 Step 51 Fix: Knowledge Pool ID 반환 (Deep Search용)
       });
     } catch (error) {
       console.error("Error generating scenario:", error);
