@@ -1319,10 +1319,46 @@ export async function fetchCharacterStatementEvidence(
   const topicKeywords = coreKeywords.toLowerCase().split(/\s+/).filter(k => k.length >= 2);
   console.log(`[🎯 Step 63] Topic keywords for alignment: [${topicKeywords.join(', ')}]`);
   
+  // 🎯 Step 67: 동의어 확장 - 주요 용어의 다양한 표현 매핑
+  const synonymMap: Record<string, string[]> = {
+    'bts': ['bts', '방탄소년단', '방탄', 'bangtan', '비티에스'],
+    '전망': ['전망', '미래', '앞으로', '향후', '예상', '예측', '내년', '2026', '2025'],
+    '아미': ['아미', 'army', '팬', '팬덤'],
+    '블링크': ['블링크', 'blink', '팬', '팬덤'],
+    '컴백': ['컴백', '복귀', '활동재개', '컴', '돌아온'],
+    '활동': ['활동', '투어', '공연', '콘서트', '앨범', '음반'],
+  };
+  
+  // 토픽 키워드 확장 (동의어 추가)
+  const expandedKeywords: string[] = [];
+  for (const keyword of topicKeywords) {
+    expandedKeywords.push(keyword);
+    // 동의어가 있으면 추가
+    if (synonymMap[keyword]) {
+      expandedKeywords.push(...synonymMap[keyword]);
+    }
+  }
+  const uniqueExpandedKeywords = [...new Set(expandedKeywords)];
+  
   // Helper function to check topical alignment
   const hasTopicalAlignment = (content: string): boolean => {
     const lowerContent = content.toLowerCase();
-    // At least one topic keyword must be present in the evidence
+    
+    // 🎯 Step 67: 집단 엔티티의 경우 토픽 정렬 검사 완화
+    // 팬덤 관련 콘텐츠는 해당 아티스트 관련 컨텐츠일 가능성 높음
+    if (isCollectiveEntity) {
+      // 집단 엔티티용 - 확장된 키워드 중 하나라도 매칭되면 OK
+      const matchedKeywords = uniqueExpandedKeywords.filter(keyword => lowerContent.includes(keyword));
+      const aligned = matchedKeywords.length > 0;
+      if (!aligned && uniqueExpandedKeywords.length > 0) {
+        console.log(`[🎯 Step 63] ❌ Collective topical check: none of [${uniqueExpandedKeywords.slice(0, 10).join(', ')}${uniqueExpandedKeywords.length > 10 ? '...' : ''}] found`);
+      } else if (aligned) {
+        console.log(`[🎯 Step 63] ✅ Collective match: [${matchedKeywords.join(', ')}]`);
+      }
+      return aligned;
+    }
+    
+    // 개인 엔티티용 - 원래 키워드 중 하나 이상 매칭 필요
     const matchedKeywords = topicKeywords.filter(keyword => lowerContent.includes(keyword));
     const aligned = matchedKeywords.length > 0;
     if (!aligned && topicKeywords.length > 0) {
