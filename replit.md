@@ -44,6 +44,9 @@ The backend uses Node.js with Express.js (TypeScript) and Replit Auth. Core feat
 - **Preemptive Background Search (Step 56)**: Zero-wait Deep Search architecture that eliminates user delays by triggering searches immediately after Phase 2 completion and preemptively at halfway points to next intervals, using `Promise.allSettled` and preloaded results cache.
 - **Context-Aware Follow-up UX (Step 57)**: Enhanced chat interface for follow-up questions with differentiated input placeholders, "No Characters Available" messaging, and graceful error recovery.
 - **Follow-up Question Context Preservation (Step 58)**: End-to-end context flow for follow-up questions by tracking original topic, synthesizing contextual questions, and using an "AI Anchor Follow-Up Mode" prompt.
+- **Evidence-Gated Keyword Extraction (Step 59)**: Token-based Korean keyword extraction that properly handles Hangul particles (의/에/년 등), with Timeline Guard bypass for evidence search to find undated sources.
+- **Strict Evidence-Gated Casting (Step 60a)**: Follow-up questions now require verified statement evidence for NEW speakers. Hosts/anchors/reporters are blocked from giving debate opinions. Extended taxonomy filters journalist roles (진행자, 앵커, 기자, 해설위원, etc.).
+- **Temporal Context Injection (Step 60b)**: AI responses now include temporal context for past statements. Evidence snippets are fetched for all speakers, with prompts including phrases like "이전에 제가 언급한 적 있는데..." to prevent presenting past statements as current.
 
 ### System Design Choices
 The database uses PostgreSQL (Neon serverless) with Drizzle ORM. The schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.
