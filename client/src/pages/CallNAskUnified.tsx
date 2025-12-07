@@ -1443,6 +1443,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   });
 
+  // 🎯 Step 69 Fix: 채팅방(세션) 변경 시 스피커 칩 상태 완전 리셋
+  // 이전 세션의 speakersLoadedRef가 남아있으면 새 세션에서 칩이 로드되지 않는 버그 수정
+  useEffect(() => {
+    console.log(`[🎯 Step 69] groupChatId changed to ${groupChatId} - resetting speaker chips state`);
+    speakersLoadedRef.current = false;
+    setSpeakerChips([]);
+  }, [groupChatId]);
+
   // 🎭 Step 46-1: 응답 생성 중에는 로드 플래그만 리셋 (칩은 Step 69에서 보존)
   useEffect(() => {
     if (isWaitingForResponse || sendMessageMutation.isPending || scenarioMutation.isPending) {
