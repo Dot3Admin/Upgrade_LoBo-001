@@ -1253,15 +1253,36 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         setKnowledgePoolId(data.poolId);
         console.log(`[🧠 Step 51] Knowledge Pool ID 저장: ${data.poolId}`);
       }
+      
+      // 🎭 Step 57: 관련 없는 질문 감지 - 캐릭터 캐스팅 실패 시 메시지 표시
+      if (data?.success === false && data?.errorCode === 'NO_PERSPECTIVES_FOUND') {
+        setIsWaitingForResponse(false);
+        lastMessageIdWhenSent.current = -1;
+        toast({
+          title: "소환 실패",
+          description: "이 질문과 관련해 소환할 인물이 없습니다. 다른 주제나 구체적인 질문을 시도해주세요.",
+          variant: "default",
+        });
+        console.log('[🎭 Step 57] No perspectives found - showing fallback message');
+        return;
+      }
+      
       // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
       queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
     },
     onError: (error: any) => {
       setIsWaitingForResponse(false);
       lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
+      
+      // 🎭 Step 57: 에러 메시지 세분화
+      const errorMessage = error.message || "시나리오를 생성하는 중 오류가 발생했습니다.";
+      const isNoCharactersError = errorMessage.includes('관점') || errorMessage.includes('인물') || errorMessage.includes('perspective');
+      
       toast({
-        title: "시나리오 생성 실패",
-        description: error.message || "시나리오를 생성하는 중 오류가 발생했습니다.",
+        title: isNoCharactersError ? "소환 실패" : "시나리오 생성 실패",
+        description: isNoCharactersError 
+          ? "해당 인물이 소환에 응하지 않았습니다. 다른 질문을 시도해주세요."
+          : errorMessage,
         variant: "destructive",
       });
     },
