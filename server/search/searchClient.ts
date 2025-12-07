@@ -3691,6 +3691,15 @@ export interface ExpandedSpeakerResponse {
   speaker_icon: string;
 }
 
+// 🚫 Step 60 Strict Fact-Check: SUMMON_FAILED response
+export interface SummonFailedResponse {
+  status: "SUMMON_FAILED";
+  name: string;
+  reason: string;
+}
+
+export type ExpandedSpeakerResult = ExpandedSpeakerResponse | SummonFailedResponse;
+
 export async function generateExpandedSpeakerResponse(
   speakerName: string,
   speakerTitle: string,
@@ -3699,8 +3708,9 @@ export async function generateExpandedSpeakerResponse(
   hasSpokenBefore: boolean,
   searchContext?: string,
   isFirstAppearance: boolean = false,  // 🎭 Step 46 Fix: 첫 등장 자기소개 모드
-  evidenceContext?: string  // 🎯 Step 60b: Verified evidence with temporal context
-): Promise<ExpandedSpeakerResponse> {
+  evidenceContext?: string,  // 🎯 Step 60b: Verified evidence with temporal context
+  requiresEvidence: boolean = false  // 🚫 Step 60 Strict Fact-Check: 새 발언자는 증거 필수
+): Promise<ExpandedSpeakerResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is required');
@@ -3712,7 +3722,22 @@ export async function generateExpandedSpeakerResponse(
   const now = new Date();
   const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
   
-  console.log(`[🎭 EXPAND SPEAKER] ${speakerName} (${speakerTitle}) - hasSpokenBefore: ${hasSpokenBefore}, isFirstAppearance: ${isFirstAppearance}`);
+  console.log(`[🎭 EXPAND SPEAKER] ${speakerName} (${speakerTitle}) - hasSpokenBefore: ${hasSpokenBefore}, isFirstAppearance: ${isFirstAppearance}, requiresEvidence: ${requiresEvidence}`);
+  
+  // 🚫 Step 60 Strict Fact-Check: 새 발언자는 증거가 없으면 SUMMON_FAILED
+  if (requiresEvidence && !hasSpokenBefore) {
+    const hasValidEvidence = evidenceContext && evidenceContext.trim().length > 50;
+    
+    if (!hasValidEvidence) {
+      console.log(`[🚫 SUMMON_FAILED] ${speakerName} - No verified evidence found for this topic`);
+      return {
+        status: "SUMMON_FAILED",
+        name: speakerName,
+        reason: "No relevant public record found."
+      };
+    }
+    console.log(`[✅ Evidence Found] ${speakerName} - Proceeding with verified statements`);
+  }
   
   // 🎭 Step 46 Fix: 첫 등장 자기소개 모드 처리
   let speakerContext: string;

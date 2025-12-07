@@ -2514,7 +2514,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .join('\n');
       }
       
-      const expandedResponse = await generateExpandedSpeakerResponse(
+      const expandedResult = await generateExpandedSpeakerResponse(
         speakerName,
         speakerTitle || '',
         previousContext,
@@ -2522,8 +2522,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
         isExisting !== false, // 기본적으로 기존 발언자로 취급
         searchContext,
         isFirstAppearance,  // 🎭 Step 46 Fix: 첫 등장 자기소개 모드
-        evidenceContext     // 🎯 Step 60b: Temporal context from verified evidence
+        evidenceContext,    // 🎯 Step 60b: Temporal context from verified evidence
+        isNewSpeaker        // 🚫 Step 60 Strict Fact-Check: 새 발언자는 증거 필수
       );
+      
+      // 🚫 Step 60 Strict Fact-Check: Handle SUMMON_FAILED response
+      if ('status' in expandedResult && expandedResult.status === 'SUMMON_FAILED') {
+        console.log(`[🚫 SUMMON_FAILED] ${expandedResult.name} - ${expandedResult.reason}`);
+        return res.status(200).json({
+          success: false,
+          status: 'SUMMON_FAILED',
+          name: expandedResult.name,
+          reason: expandedResult.reason
+        });
+      }
+      
+      // Type assertion: at this point we know it's ExpandedSpeakerResponse
+      const expandedResponse = expandedResult as { name: string; title: string; role: string; message: string; action: string; tone_style: string; speaker_icon: string };
       
       // 메시지 형식화
       const speakerDisplay = expandedResponse.title 

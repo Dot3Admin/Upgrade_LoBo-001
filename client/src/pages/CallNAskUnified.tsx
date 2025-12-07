@@ -1401,9 +1401,35 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     onSuccess: (data) => {
       setExpandingSpeaker(null);
+      
+      // 🚫 Step 60 Strict Fact-Check: Handle SUMMON_FAILED
+      if (data.status === 'SUMMON_FAILED') {
+        const failedName = data.name || '해당 인물';
+        // Add system message to chat
+        const systemMessage = {
+          id: Date.now(),
+          content: `🚫 ${failedName}님이 소환에 응하지 않았습니다.`,
+          createdAt: new Date().toISOString(),
+          agentName: 'System',
+          senderId: null,
+          senderName: null,
+          groupChatId: groupChatId,
+          sources: null,
+          debateMode: 'system'
+        };
+        // Add to displayedMessages
+        setDisplayedMessages(prev => [...prev, systemMessage as any]);
+        toast({
+          title: "소환 실패",
+          description: `${failedName}님의 해당 주제에 대한 발언 기록이 없습니다.`,
+          variant: "destructive",
+        });
+        return;
+      }
+      
       queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
       toast({
-        title: `${data.response.name}의 추가 발언`,
+        title: `${data.response?.name || '인물'}의 추가 발언`,
         description: "새로운 관점이 추가되었습니다.",
       });
     },
@@ -2075,7 +2101,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               const isAnchorTeaser = !isVerdictMessage && 
                 (hasAnchorMetadata || isLegacyAnchorPattern);
               
-              const isUser = !message.agentId && !isVerdictMessage && !isAnchorTeaser;
+              // 🚫 Step 60: SUMMON_FAILED 시스템 메시지 감지
+              const isSystemMessage = message.agentName === 'System' || 
+                (message.content && message.content.startsWith('🚫'));
+              
+              const isUser = !message.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage;
               const agent = message.agent;
               const hasPerspectives = message.id && perspectivesByMessage[message.id]?.length > 0;
               
@@ -2162,8 +2192,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       </div>
                     )}
                     
+                    {/* 🚫 Step 60: SUMMON_FAILED 시스템 메시지 - 회색/빨간 스타일 */}
+                    {isSystemMessage && (
+                      <div
+                        className="rounded-xl px-4 py-3 shadow-sm border bg-slate-700/50 border-red-800/50 text-slate-400"
+                        style={{ marginBottom: '8px' }}
+                        data-testid="system-message-summon-failed"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm text-slate-400 italic">
+                            {message.content}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                    
                     {/* 일반 에이전트 메시지 헤더 */}
-                    {!isUser && !isVerdictMessage && !isAnchorTeaser && agent && (
+                    {!isUser && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && agent && (
                       <div className="flex items-center gap-2 mb-2">
                         <div
                           className="w-8 h-8 rounded-full flex items-center justify-center text-sm"
@@ -2180,8 +2225,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       </div>
                     )}
                     
-                    {/* 일반 메시지 (VERDICT이 아닌 경우, 앵커 티저도 아닌 경우) */}
-                    {!isVerdictMessage && !isAnchorTeaser && (
+                    {/* 일반 메시지 (VERDICT이 아닌 경우, 앵커 티저도 아닌 경우, 시스템 메시지도 아닌 경우) */}
+                    {!isVerdictMessage && !isAnchorTeaser && !isSystemMessage && (
                       <div
                         className={isUser ? 'user-question' : 'minimal-message assistant'}
                         style={{ marginBottom: '8px', color: isUser ? '#a5f3fc' : undefined }}
