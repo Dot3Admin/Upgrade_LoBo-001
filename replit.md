@@ -50,6 +50,12 @@ The backend uses Node.js with Express.js (TypeScript) and Replit Auth for sessio
 -   **Perplexity-Style Inline Citations**: Simplified display below message content with `CitationContent` and `CitationBadge` components, showing source details in popovers.
 -   **Dynamic Title Strategy (Step 53)**: AI-powered headline transformation using Gemini 2.0-flash-lite. Converts raw Google News RSS headlines into engaging SUMMON-style titles. Two formats: **Conflict** uses "[Side A] vs [Side B]: [핵심 질문]?" and **Insight** uses "[키워드]: [통찰 질문]?". Features two-phase initialization: fast mode for immediate display, followed by background LLM enrichment for AI-generated titles. Titles are stored in `news_cache.transformed_title` column for persistence across restarts.
 -   **UI Improvements (Step 54)**: Search bar repositioned to top of page on both landing and chat views. Chat view removes service title while keeping home button for navigation. Brighter text colors for user questions (cyan-300) and AI responses (slate-200) in dark mode. Citation badges made less prominent with subdued styling.
+-   **Intent-Based Casting Guardrails (Step 55)**: Context-aware character casting to prevent "Context Hijacking" where politicians were incorrectly cast for pure science topics. Features:
+    - **Intent Classification**: Detects query type (Pure Technical / Science+Policy / Social/Ethics) and routes to appropriate cast
+    - **Domain Strictness Rule**: Pure science queries → Scientists only (politicians banned)
+    - **Search Noise Filtering**: Ignores political side-effects (e.g., "R&D Budget" articles) in technical queries
+    - **Technical Expertise Validation**: Verifies each character can discuss the core question before finalizing
+    - **Stakeholder Mandate**: Requires citizen representatives for social impact topics (taxes, housing, education)
 
 ### System Design Choices
 The database uses PostgreSQL (Neon serverless) with Drizzle ORM. The schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings. Structured Timeline Data is stored in a `timeline_data` (JSONB) field.

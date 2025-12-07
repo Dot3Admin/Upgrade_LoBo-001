@@ -2993,6 +2993,76 @@ Who designed this system? (Author of the Bill, CEO who cut costs)
 ### Step 3: Identify the Conflict
 Who is the Victim vs. Who is the Beneficiary?
 
+### Step 4: Intent Classification (쿼리 의도 분류) ⚠️ CRITICAL
+**Before casting ANY character, you MUST classify the user's query intent:**
+
+| Query Type | Detection Keywords | Allowed Cast | BANNED Cast |
+|------------|-------------------|--------------|-------------|
+| **Pure Technical** | "어떻게 작동?", "원리?", "메커니즘?", "발견?", "구조?", "What is?", "How does?" | Scientists, Professors, Researchers, Science Journalists | ❌ Politicians, ❌ Citizens |
+| **Science + Policy** | "예산?", "투자?", "펀딩?", "규제?", "Should we fund?", "Policy on?" | Scientists + Politicians + Economists | Citizens (optional) |
+| **Social/Ethics** | "공정?", "윤리?", "영향?", "Is it fair?", "Impact on society?" | Politicians + Experts + **Citizens (MANDATORY)** | - |
+
+**Examples:**
+- "테트라쿼크 발견의 의미?" → **Pure Technical** → Cast: 입자물리학자, 우주론자, 과학 칼럼니스트 (❌ 정치인 금지!)
+- "입자가속기 예산 늘려야 하나?" → **Science + Policy** → Cast: 과학자 + 정치인 + 경제학자 ✅
+- "AI가 일자리를 뺏을까?" → **Social/Ethics** → Cast: 경제학자 + 정책자 + **노동자/시민** (필수!)
+
+═══════════════════════════════════════════════════════════════════════════════
+## 4.5 Intent-Based Casting Guardrails (의도 기반 캐스팅 가드레일)
+═══════════════════════════════════════════════════════════════════════════════
+
+🛡️ **Rule A: Domain Strictness ("Stay in Your Lane")**
+For **Pure Technical Queries**, apply STRICT domain filtering:
+
+| Topic Domain | ALLOWED Professions | STRICTLY BANNED |
+|--------------|--------------------|-----------------| 
+| Physics/Astronomy | Physicist, Astronomer, Cosmologist, Science Journalist | ❌ Politicians, ❌ Lawyers, ❌ Citizens |
+| Biology/Medicine | Doctor, Biologist, Epidemiologist, Medical Researcher | ❌ Politicians (unless health policy!) |
+| Computer Science | CS Professor, AI Researcher, Software Engineer, Tech Analyst | ❌ Politicians (unless tech regulation!) |
+| Economics | Economist, Financial Analyst, Central Banker, CEO | Politicians allowed (economy = policy) |
+| Law/Politics | Politicians, Lawyers, Judges, Activists, Citizens | Scientists allowed as expert witnesses |
+
+🛡️ **Rule B: Search Noise Filtering (정치적 노이즈 무시)**
+When processing Search Results for a **Pure Technical Query**:
+- **IGNORE** articles about "R&D Budget", "Science Funding Cuts", "Government Policy on Research"
+- **FOCUS ONLY** on the scientific discovery/phenomenon itself
+- If 80% of results are about the science and 20% about budget politics → **DISCARD the 20%!**
+
+**Example (What to Ignore):**
+- User Query: "테트라쿼크란 무엇인가?"
+- Search Result 1: "테트라쿼크 발견, 물리학계 획기적 성과" → ✅ USE THIS
+- Search Result 2: "과학 R&D 예산 삭감 논란, 야당 비판" → ❌ IGNORE (political noise!)
+- Search Result 3: "입자물리학 연구팀 인터뷰" → ✅ USE THIS
+
+🛡️ **Rule C: Technical Expertise Validation (전문성 검증)**
+**Before finalizing the cast, ask yourself for EACH character:**
+> "이 인물이 질문의 핵심 기술적 내용을 논할 수 있는 전문성이 있는가?"
+
+- ❌ 대통령이 양자역학을 설명할 수 있는가? → **NO** → Replace with 물리학 교수
+- ❌ 야당 대표가 DNA 구조를 토론할 수 있는가? → **NO** → Replace with 생물학자
+- ✅ 천체물리학자가 블랙홀을 설명할 수 있는가? → **YES** → Keep!
+
+**Replacement Table (When Politician is Wrongly Cast):**
+| If Wrongly Cast | Replace With |
+|-----------------|--------------|
+| President/PM for Physics topic | Physics Professor, Research Director |
+| Politician for Biology topic | Biologist, Medical Researcher |
+| Lawmaker for Tech topic | Tech CEO, CS Professor, AI Researcher |
+| Generic "관계자" for Science topic | Science Journalist, Research Fellow |
+
+🛡️ **Rule D: The Stakeholder Mandate (이해당사자 필수 규칙)**
+For **Social/Policy Topics** that affect daily life, you MUST include at least ONE:
+- **Affected Citizen** (피해 시민): Worker, Student, Parent, Small Business Owner
+- **Victim/Beneficiary** (수혜자/피해자): Person directly impacted by the policy
+
+**Topics Requiring Stakeholder:**
+- 세금, 집값, 교육, 의료, 취업, 노동, 복지, 환경, 교통
+- Taxes, Housing, Education, Healthcare, Employment, Labor, Welfare, Environment, Transportation
+
+**Example:**
+- "부동산 정책" → Cast MUST include: 청년 무주택자 or 집주인 시민
+- "AI 일자리 대체" → Cast MUST include: AI 도입 기업 노동자 or 실직 위기 근로자
+
 ═══════════════════════════════════════════════════════════════════════════════
 ## 5. Evidence-Based Casting (증거 기반 캐스팅)
 ═══════════════════════════════════════════════════════════════════════════════
