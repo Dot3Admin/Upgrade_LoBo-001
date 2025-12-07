@@ -236,95 +236,254 @@ export function getRelevantChunks(
 }
 
 /**
- * Phase B: Cyclic Deep-Dive (Every 4 turns)
- * Performs deep search to add new knowledge chunks
- * NOTE: Does NOT modify turnCount - caller should use incrementTurnCount separately
+ * 🎯 Perspective Seed: 검색 결과에서 추출된 잠재적 새 관점
+ */
+export interface PerspectiveSeed {
+  name: string;           // 인물/조직 이름
+  role: string;           // 역할 (예: "법조계 전문가", "관련 단체")
+  stance: 'supporting' | 'opposing' | 'neutral';
+  evidenceSnippet: string;
+  sourceUrl: string;
+}
+
+/**
+ * Phase B: Progressive Deep-Dive with Horizontal/Vertical Expansion
  * 
- * 🔄 Static Search Fix: 쿼리를 현재 사용자 질문에 맞게 동적으로 생성
+ * 🔄 v2.0 Enhanced Features:
+ * - 수평 확장: 관련 조직, 인물, 분야로 검색 확장
+ * - 수직 확장: 근본 원인, 심층 분석으로 깊이 확장
+ * - 스케일링 볼륨: searchCount에 따라 검색량 증가 (8 → 12 → 16 → 20)
+ * - 관점 추출: 검색 결과에서 새로운 토론 참여자 후보 추출
  */
 export async function checkAndPerformDeepSearch(
   poolId: string,
   agentName: string,
   currentContext: string
-): Promise<{ shouldSearch: boolean; newChunks: KnowledgeChunk[] }> {
+): Promise<{ 
+  shouldSearch: boolean; 
+  newChunks: KnowledgeChunk[]; 
+  perspectiveSeeds: PerspectiveSeed[];
+}> {
   const pool = activePools.get(poolId);
-  if (!pool) return { shouldSearch: false, newChunks: [] };
+  if (!pool) return { shouldSearch: false, newChunks: [], perspectiveSeeds: [] };
   
-  // NOTE: turnCount is managed by incrementTurnCount() called from routes.ts
-  // This function just performs the deep search
+  const searchCount = pool.searchCount + 1; // 이번이 몇 번째 검색인지
+  console.log(`[🧠 Knowledge Pool] 🔍 Progressive Deep Search #${searchCount} 실행 (turnCount: ${pool.turnCount})`);
   
-  console.log(`[🧠 Knowledge Pool] Deep Search Mode 실행 (Pool turnCount: ${pool.turnCount})`);
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 📊 스케일링 볼륨: searchCount에 따라 검색량 증가
+  // ═══════════════════════════════════════════════════════════════════════════
+  const baseResults = 8;
+  const scalingFactor = Math.min(searchCount, 4); // 최대 4배까지
+  const maxResultsPerQuery = baseResults + (scalingFactor - 1) * 4; // 8 → 12 → 16 → 20
+  console.log(`[📊 Scaling] 검색량: ${maxResultsPerQuery}개/쿼리 (검색 횟수: ${searchCount})`);
   
-  // 🔄 Static Search Fix: 현재 질문에서 키워드 추출하여 동적 쿼리 생성
-  // 초기 주제(pool.topic)와 현재 질문(currentContext)을 결합
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 🔑 키워드 추출
+  // ═══════════════════════════════════════════════════════════════════════════
   const extractKeywords = (text: string): string[] => {
-    // 2글자 이상 단어 추출 (한글, 영어 모두)
     const words = text.match(/[가-힣a-zA-Z]{2,}/g) || [];
-    // 불용어 제거
-    const stopwords = ['으로', '에서', '입니다', '합니다', '있습니다', '하는', '하고', '되는', '것이', '이런', '저런', '어떤', 'the', 'is', 'are', 'what', 'how'];
-    return words.filter(w => !stopwords.includes(w.toLowerCase())).slice(0, 5);
+    const stopwords = ['으로', '에서', '입니다', '합니다', '있습니다', '하는', '하고', '되는', '것이', '이런', '저런', '어떤', 'the', 'is', 'are', 'what', 'how', '대해', '대한', '관해', '무엇'];
+    return words.filter(w => !stopwords.includes(w.toLowerCase()));
+  };
+  
+  const extractEntities = (text: string): string[] => {
+    // 인명 패턴 (2-4글자 한글 이름)
+    const koreanNames = text.match(/[가-힣]{2,4}(?=\s|$|씨|님|대통령|총리|장관|의원|교수|박사|변호사|기자|대표|회장|사장)/g) || [];
+    // 조직명 패턴
+    const orgs = text.match(/[가-힣]+(?:교|당|부|청|원|회|단체|그룹|재단|협회|연구소|센터|학교|대학)/g) || [];
+    return [...new Set([...koreanNames, ...orgs])];
   };
   
   const currentKeywords = extractKeywords(currentContext);
   const topicKeywords = extractKeywords(pool.topic);
+  const entities = extractEntities(pool.topic + ' ' + currentContext);
   
-  // 키워드 결합 (현재 질문 우선, 초기 주제 보조)
-  const combinedKeywords = [...new Set([...currentKeywords.slice(0, 3), ...topicKeywords.slice(0, 2)])];
+  const coreKeywords = [...new Set([...currentKeywords.slice(0, 3), ...topicKeywords.slice(0, 2)])];
   
-  // 🔄 Fallback v2: 키워드가 비어있으면 원본 텍스트 사용 (공백/이모지만 있는 경우도 처리)
-  let deepQuery: string;
-  
-  // 유효한 텍스트인지 확인 (공백, 이모지만 있는 경우 무효)
-  const hasValidContent = (text: string): boolean => {
-    if (!text) return false;
-    // 한글, 영어, 숫자가 최소 2글자 이상 있어야 유효
-    const validChars = text.match(/[가-힣a-zA-Z0-9]{2,}/g);
-    return validChars !== null && validChars.length > 0;
-  };
-  
-  if (combinedKeywords.length === 0) {
-    // 키워드 추출 실패 시 원본 텍스트 사용
-    const fallbackText = hasValidContent(currentContext) 
-      ? currentContext.slice(0, 50).trim()
-      : hasValidContent(pool.topic)
-        ? pool.topic.slice(0, 50).trim()
-        : null;
-    
-    if (!fallbackText) {
-      // 원본 텍스트도 유효하지 않으면 검색 건너뛰기
-      console.log(`[🧠 Knowledge Pool] ⚠️ No valid query content - skipping Deep Search`);
-      return { shouldSearch: false, newChunks: [] };
-    }
-    
-    deepQuery = `${fallbackText} 최신 심층 분석 통계 2025`;
-    console.log(`[🧠 Knowledge Pool] ⚠️ Keyword extraction failed - using fallback: "${deepQuery}"`);
-  } else {
-    deepQuery = `${combinedKeywords.join(' ')} 최신 심층 분석 통계 2025`;
-    console.log(`[🧠 Knowledge Pool] Dynamic Deep Query: "${deepQuery}" (from current: "${currentContext.slice(0, 50)}...")`);
+  if (coreKeywords.length === 0) {
+    console.log(`[🧠 Knowledge Pool] ⚠️ No valid keywords - skipping Deep Search`);
+    return { shouldSearch: false, newChunks: [], perspectiveSeeds: [] };
   }
+  
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 🌐 수평 확장 쿼리 (관련 조직, 인물, 분야)
+  // ═══════════════════════════════════════════════════════════════════════════
+  const horizontalQueries: string[] = [];
+  
+  // 관련 조직/단체 검색
+  if (entities.length > 0) {
+    horizontalQueries.push(`${entities[0]} 관련 조직 단체 배경 2025`);
+  }
+  horizontalQueries.push(`${coreKeywords.join(' ')} 관련 인물 전문가 입장`);
+  horizontalQueries.push(`${coreKeywords.join(' ')} 반대 의견 비판 논란`);
+  
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 📉 수직 확장 쿼리 (근본 원인, 심층 분석)
+  // ═══════════════════════════════════════════════════════════════════════════
+  const verticalQueries: string[] = [];
+  
+  verticalQueries.push(`${coreKeywords.join(' ')} 근본 원인 배경 역사`);
+  verticalQueries.push(`${coreKeywords.join(' ')} 심층 분석 통계 데이터 2025`);
+  verticalQueries.push(`${coreKeywords.join(' ')} 전문가 분석 해설 의견`);
+  
+  console.log(`[🌐 Horizontal] ${horizontalQueries.length}개 쿼리: ${horizontalQueries.map(q => q.slice(0, 30)).join(' | ')}`);
+  console.log(`[📉 Vertical] ${verticalQueries.length}개 쿼리: ${verticalQueries.map(q => q.slice(0, 30)).join(' | ')}`);
+  
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 🚀 병렬 검색 실행
+  // ═══════════════════════════════════════════════════════════════════════════
+  const existingUrls = new Set(pool.chunks.map(c => c.url));
+  const allNewChunks: KnowledgeChunk[] = [];
   
   try {
-    const rawChunks = await executeGoogleSearch(deepQuery, 8, true, false);
-    const newChunks: KnowledgeChunk[] = rawChunks.map(c => ({
-      ...c,
-      queryType: 'vertical',
-      queryContext: `Deep Search (turnCount: ${pool.turnCount})`,
-      addedAt: new Date()
-    }));
+    // 수평 검색 (병렬)
+    const horizontalPromises = horizontalQueries.map(async (query) => {
+      try {
+        const chunks = await executeGoogleSearch(query, maxResultsPerQuery, true, false);
+        return chunks.map(c => ({
+          ...c,
+          queryType: 'horizontal' as const,
+          queryContext: `Horizontal Deep Search #${searchCount}: ${query.slice(0, 30)}`,
+          addedAt: new Date()
+        }));
+      } catch (err) {
+        console.error(`[🌐 Horizontal] 검색 실패: ${query}`, err);
+        return [];
+      }
+    });
     
-    const existingUrls = new Set(pool.chunks.map(c => c.url));
-    const uniqueNewChunks = newChunks.filter(c => !existingUrls.has(c.url));
+    // 수직 검색 (병렬)
+    const verticalPromises = verticalQueries.map(async (query) => {
+      try {
+        const chunks = await executeGoogleSearch(query, maxResultsPerQuery, true, false);
+        return chunks.map(c => ({
+          ...c,
+          queryType: 'vertical' as const,
+          queryContext: `Vertical Deep Search #${searchCount}: ${query.slice(0, 30)}`,
+          addedAt: new Date()
+        }));
+      } catch (err) {
+        console.error(`[📉 Vertical] 검색 실패: ${query}`, err);
+        return [];
+      }
+    });
     
-    pool.chunks.push(...uniqueNewChunks);
+    // 모든 검색 완료 대기 (15초 타임아웃)
+    const timeoutPromise = new Promise<KnowledgeChunk[][]>((_, reject) => 
+      setTimeout(() => reject(new Error('Deep Search timeout')), 15000)
+    );
+    
+    const allResults = await Promise.race([
+      Promise.all([...horizontalPromises, ...verticalPromises]),
+      timeoutPromise
+    ]);
+    
+    // 결과 수집 및 중복 제거
+    for (const chunks of allResults) {
+      for (const chunk of chunks) {
+        if (!existingUrls.has(chunk.url)) {
+          existingUrls.add(chunk.url);
+          allNewChunks.push(chunk);
+        }
+      }
+    }
+    
+    // Pool에 추가
+    pool.chunks.push(...allNewChunks);
     pool.lastUpdatedAt = new Date();
     
-    console.log(`[🧠 Knowledge Pool] Deep Search 완료: ${uniqueNewChunks.length}개 새 청크 추가 (전체: ${pool.chunks.length})`);
+    const horizontalCount = allNewChunks.filter(c => c.queryType === 'horizontal').length;
+    const verticalCount = allNewChunks.filter(c => c.queryType === 'vertical').length;
     
-    return { shouldSearch: true, newChunks: uniqueNewChunks };
+    console.log(`[🧠 Knowledge Pool] Deep Search #${searchCount} 완료: ${allNewChunks.length}개 새 청크 (H=${horizontalCount}, V=${verticalCount})`);
+    console.log(`[🧠 Knowledge Pool] 전체 청크 수: ${pool.chunks.length}개`);
+    
   } catch (error) {
-    console.error('[🧠 Knowledge Pool] Deep Search 실패:', error);
-    return { shouldSearch: true, newChunks: [] };
+    console.error('[🧠 Knowledge Pool] Progressive Deep Search 실패:', error);
   }
+  
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 🎭 관점 추출 (Perspective Mining)
+  // ═══════════════════════════════════════════════════════════════════════════
+  const perspectiveSeeds = extractPerspectivesFromChunks(allNewChunks, pool.topic);
+  
+  if (perspectiveSeeds.length > 0) {
+    console.log(`[🎭 Perspective Mining] ${perspectiveSeeds.length}개 새 관점 후보 발견:`);
+    perspectiveSeeds.forEach((p, i) => {
+      console.log(`  ${i + 1}. ${p.name} (${p.role}) - ${p.stance}`);
+    });
+  }
+  
+  return { shouldSearch: true, newChunks: allNewChunks, perspectiveSeeds };
+}
+
+/**
+ * 🎭 검색 결과에서 새로운 관점(토론 참여자) 후보 추출
+ */
+function extractPerspectivesFromChunks(
+  chunks: KnowledgeChunk[], 
+  topic: string
+): PerspectiveSeed[] {
+  const perspectives: PerspectiveSeed[] = [];
+  const seenNames = new Set<string>();
+  
+  // 역할 키워드 매핑
+  const rolePatterns: { pattern: RegExp; role: string }[] = [
+    { pattern: /([가-힣]{2,4})\s*(교수|박사|연구원)/, role: '학계 전문가' },
+    { pattern: /([가-힣]{2,4})\s*(변호사|판사|검사)/, role: '법조계 전문가' },
+    { pattern: /([가-힣]{2,4})\s*(의원|장관|차관|국장)/, role: '정치인/관료' },
+    { pattern: /([가-힣]{2,4})\s*(대표|회장|사장|이사)/, role: '기업/조직 대표' },
+    { pattern: /([가-힣]{2,4})\s*(기자|PD|앵커)/, role: '언론인' },
+    { pattern: /([가-힣]+(?:교|당|부|청|회|단체|재단|협회))\s*(?:측|관계자)?/, role: '관련 단체' },
+  ];
+  
+  // 입장 키워드
+  const supportKeywords = ['지지', '찬성', '옹호', '긍정', '환영', '동의'];
+  const opposeKeywords = ['반대', '비판', '우려', '부정', '규탄', '의혹', '논란'];
+  
+  for (const chunk of chunks) {
+    const content = `${chunk.title} ${chunk.snippet || ''}`;
+    
+    for (const { pattern, role } of rolePatterns) {
+      const matches = content.match(pattern);
+      if (matches && matches[1]) {
+        const name = matches[1];
+        
+        // 중복 체크
+        if (seenNames.has(name) || name.length < 2) continue;
+        
+        // 주제와 관련 있는지 확인 (최소한의 연관성)
+        const topicWords = topic.match(/[가-힣a-zA-Z]{2,}/g) || [];
+        const isRelevant = topicWords.some(w => content.includes(w));
+        if (!isRelevant) continue;
+        
+        // 입장 판별
+        let stance: 'supporting' | 'opposing' | 'neutral' = 'neutral';
+        if (supportKeywords.some(kw => content.includes(kw))) {
+          stance = 'supporting';
+        } else if (opposeKeywords.some(kw => content.includes(kw))) {
+          stance = 'opposing';
+        }
+        
+        seenNames.add(name);
+        perspectives.push({
+          name,
+          role,
+          stance,
+          evidenceSnippet: chunk.snippet?.slice(0, 100) || chunk.title,
+          sourceUrl: chunk.url
+        });
+        
+        // 최대 5개까지만
+        if (perspectives.length >= 5) break;
+      }
+    }
+    
+    if (perspectives.length >= 5) break;
+  }
+  
+  return perspectives;
 }
 
 /**

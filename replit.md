@@ -38,7 +38,12 @@ The backend uses Node.js with Express.js (TypeScript) and Replit Auth for sessio
 -   **Embedded Suggestion Chips (Step 46)**: Context-preserving speaker recommendations generated directly within the VERDICT debate response JSON output, eliminating separate API calls.
 -   **Google News Integration (Step 47)**: Real-time news discovery for SUMMON debates with 9 category tabs, fetching from Google News RSS feeds with caching and scheduled updates. Supports "Fast Mode" for initial cache.
 -   **SUMMON Context-Aware News Ingestion (Step 52)**: AI-powered news classification integrated into `googleNewsService.ts` using Gemini 2.0-flash-lite (with gemini-1.5-flash fallback). Classifies news as "conflict" (A vs B debates) or "insight" (trend/event questions) via `enrichNewsWithVerdictMetadata()`. Extended `news_cache` table with `titleType`, `sideA`, `sideB`, `insightContext` columns. Conflict items use "주제: A vs B?" format with cyan UI; insight items use question format with amber UI. Legacy data backfill ensures backward compatibility.
--   **Knowledge Pool System (Step 51)**: Hybrid Knowledge Strategy foundation for VERDICT debates, using pre-chat batch search to build a knowledge base, turn-count tracking for Fast/Deep Search Modes, and agent lifecycle management (repetition detection, cooldown, deactivation).
+-   **Knowledge Pool System (Step 51)**: Hybrid Knowledge Strategy foundation for VERDICT debates, using pre-chat batch search to build a knowledge base, turn-count tracking for Fast/Deep Search Modes, and agent lifecycle management (repetition detection, cooldown, deactivation). Features **Progressive Deep Search v2.0** with:
+    - **Exponential Search Intervals**: Triggers at 2, 6, 14, 30 turns (2→+4→+8→+16...)
+    - **Horizontal Expansion**: Searches for related organizations, opposing views, and expert opinions
+    - **Vertical Expansion**: Searches for root causes, historical background, and statistical data
+    - **Scaling Volume**: Increases search results with each iteration (8→12→16→20)
+    - **Perspective Mining**: Automatically extracts new debate characters from search results (academics, lawyers, politicians, organizations) and injects them into ongoing debates
 -   **Sponsor Character Injection Removal (Step 51)**: Removed forced injection of irrelevant brand characters, casting based purely on topic relevance.
 -   **Two-Phase Loading Fix (Step 51)**: Correctly waits for Phase 2 debate turns, preventing premature loading termination after Phase 1.
 -   **Perplexity-Style Inline Citations**: Simplified display below message content with `CitationContent` and `CitationBadge` components, showing source details in popovers.

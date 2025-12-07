@@ -5464,6 +5464,9 @@ export async function setupDocumentFix(app: Express) {
         advanceSearchInterval
       } = await import('./search/knowledgePool');
       
+      // 🎭 새 관점 저장소 (Deep Search에서 발견된 관점)
+      let discoveredPerspectives: { name: string; role: string; stance: string; evidenceSnippet: string; sourceUrl: string }[] = [];
+      
       // 세션별 턴 카운트 관리 (메모리 캐시)
       const sessionTurnKey = `verdict_turn_${groupChatId}`;
       const sessionPoolKey = `verdict_pool_${groupChatId}`;
@@ -5650,10 +5653,20 @@ export async function setupDocumentFix(app: Express) {
                 question.trim()
               );
               if (deepSearchResult.newChunks.length > 0) {
-                const newChunkTexts = deepSearchResult.newChunks.slice(0, 5).map(c => `[NEW] [${c.title}] ${c.snippet}`);
+                const newChunkTexts = deepSearchResult.newChunks.slice(0, 8).map(c => `[NEW] [${c.title}] ${c.snippet}`);
                 knowledgeContext = [...newChunkTexts, ...knowledgeContext.slice(0, 10)];
                 console.log(`[🧠 Step 51] Deep Search 완료: ${deepSearchResult.newChunks.length}개 새 청크 추가`);
               }
+              
+              // 🎭 새 관점 누적 저장 (여러 deep search에서 발견된 관점들 모두 유지)
+              if (deepSearchResult.perspectiveSeeds && deepSearchResult.perspectiveSeeds.length > 0) {
+                // 기존 관점과 중복되지 않는 새 관점만 추가
+                const existingNames = new Set(discoveredPerspectives.map(p => p.name));
+                const newPerspectives = deepSearchResult.perspectiveSeeds.filter(p => !existingNames.has(p.name));
+                discoveredPerspectives = [...discoveredPerspectives, ...newPerspectives];
+                console.log(`[🎭 Step 51] ${newPerspectives.length}개 새 관점 추가 (누적: ${discoveredPerspectives.length}개) - 토론에 주입 예정`);
+              }
+              
               // 🔍 다음 지수적 간격으로 진행 (2→4→8→16...)
               advanceSearchInterval(activePoolId);
             } else {
@@ -5729,7 +5742,16 @@ export async function setupDocumentFix(app: Express) {
             console.warn(`[🔄 CONTEXT FIX] 대화 히스토리 가져오기 실패:`, historyError);
           }
           
-          // Multi-turn Debate 시나리오 생성 (Knowledge Pool 컨텍스트 + 대화 히스토리 포함)
+          // 🎭 새 관점을 Knowledge Context에 주입 (토론에서 새 캐릭터로 등장)
+          if (discoveredPerspectives.length > 0) {
+            const perspectiveContext = discoveredPerspectives.map(p => 
+              `[NEW PERSPECTIVE] ${p.name} (${p.role}, ${p.stance}): ${p.evidenceSnippet}`
+            );
+            knowledgeContext = [...perspectiveContext, ...knowledgeContext];
+            console.log(`[🎭 Perspective Injection] ${discoveredPerspectives.length}개 새 관점을 토론 컨텍스트에 주입`);
+          }
+          
+          // Multi-turn Debate 시나리오 생성 (Knowledge Pool 컨텍스트 + 대화 히스토리 + 새 관점 포함)
           const debateScenario = await generateDebateScenario(
             question.trim(),
             knowledgeContext.length > 0 ? knowledgeContext : undefined,
