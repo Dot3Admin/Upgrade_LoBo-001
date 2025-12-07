@@ -1443,15 +1443,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   });
 
-  // 🎭 Step 46-1: 응답 생성 중에는 스피커 칩 즉시 숨김
+  // 🎭 Step 46-1: 응답 생성 중에는 로드 플래그만 리셋 (칩은 Step 69에서 보존)
   useEffect(() => {
     if (isWaitingForResponse || sendMessageMutation.isPending || scenarioMutation.isPending) {
-      // 응답 대기 시작 → 즉시 칩 숨기기 및 리셋
-      if (speakerChips.length > 0) {
-        console.log('[🎭 Step 46] Response pending - hiding speaker chips');
-        setSpeakerChips([]);
-        speakersLoadedRef.current = false;
-      }
+      // 🎯 Step 69: 응답 대기 시 칩 삭제하지 않음 - 팔로업 시 기존 칩 보존
+      // 로드 플래그만 리셋하여 새 칩이 추가될 수 있도록 함
+      speakersLoadedRef.current = false;
     }
   }, [isWaitingForResponse, sendMessageMutation.isPending, scenarioMutation.isPending]);
 
@@ -1470,8 +1467,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return;
     }
     
-    // 🎭 Step 46 Fix: 현재 로드된 칩이 있으면 스킵 (speakersLoadedRef 대신 실제 칩 상태 확인)
-    if (speakerChips.length > 0) {
+    // 🎯 Step 69: speakersLoadedRef만 확인 - 칩이 있어도 새 칩 누적 가능하도록 함
+    // (기존: speakerChips.length > 0이면 스킵했지만, 이제 누적 허용)
+    if (speakersLoadedRef.current) {
       return;
     }
     
@@ -1514,7 +1512,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           isExisting: chip.action === 'more_info'
         }));
         
-        setSpeakerChips(convertedSpeakers);
+        // 🎯 Step 69: 새 칩을 기존 칩에 누적 추가 (중복 제거)
+        setSpeakerChips(prev => {
+          const existingNames = new Set(prev.map(s => s.name));
+          const newChips = convertedSpeakers.filter(s => !existingNames.has(s.name));
+          if (newChips.length > 0) {
+            console.log(`[🎭 Step 69] Adding ${newChips.length} new chips to existing ${prev.length} chips`);
+            return [...prev, ...newChips];
+          }
+          return prev.length > 0 ? prev : convertedSpeakers;
+        });
         speakersLoadedRef.current = true;
         return;
       }
@@ -1559,8 +1566,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     lastMessageIdWhenSent.current = lastMsg?.id ?? 0;
     console.log(`[🔄 LOADING START] Step 28: Stored lastMessageId=${lastMessageIdWhenSent.current}`);
     
-    // 새 질문 시 speaker chips 초기화
-    setSpeakerChips([]);
+    // 🎯 Step 69: 팔로업 질문 시 기존 speaker chips 보존
+    // 첫 질문이면 초기화, 팔로업 질문이면 기존 칩 유지 (SUMMON_FAILED 대비)
+    const isFollowUp = displayedMessages.length > 0;
+    if (!isFollowUp) {
+      setSpeakerChips([]);
+    }
+    // speakersLoadedRef는 리셋하여 새 칩 로드 허용
     speakersLoadedRef.current = false;
     
     // 🔧 Fix: mutation 호출 전에 로딩 상태 설정 (onSuccess에서 제거)
