@@ -1446,10 +1446,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎯 Step 69 Fix: 채팅방(세션) 변경 시 스피커 칩 상태 완전 리셋
   // 이전 세션의 speakersLoadedRef가 남아있으면 새 세션에서 칩이 로드되지 않는 버그 수정
   useEffect(() => {
-    console.log(`[🎯 Step 69] groupChatId changed to ${groupChatId} - resetting speaker chips state`);
+    console.log(`[🎯 Step 69] groupChatId changed to ${groupChatId} - resetting speaker chips state, current loadedRef=${speakersLoadedRef.current}`);
     speakersLoadedRef.current = false;
     setSpeakerChips([]);
   }, [groupChatId]);
+  
+  // 🎯 Step 70 Fix: 컴포넌트 마운트 시 speakersLoadedRef 리셋
+  // HMR이나 페이지 새로고침 후에도 칩이 로드되도록 함
+  useEffect(() => {
+    console.log(`[🎯 Step 70] Component mounted - resetting speakersLoadedRef`);
+    speakersLoadedRef.current = false;
+    // 마운트 시에는 칩을 비우지 않음 - 이미 있는 칩이 있을 수 있음
+  }, []);
 
   // 🎭 Step 46-1: 응답 생성 중에는 로드 플래그만 리셋 (칩은 Step 69에서 보존)
   useEffect(() => {
@@ -1461,23 +1469,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }, [isWaitingForResponse, sendMessageMutation.isPending, scenarioMutation.isPending]);
 
   // 🎭 Step 46-2 v2: 메시지에서 직접 suggestionChips 읽기 (마지막 사용자 질문 이후만 검색)
-  // 토론 완료 판단: 마지막 사용자 질문 이후 AI 메시지가 4개 이상
+  // 🎯 Step 70 Fix: speakersLoadedRef 의존성 제거 - 메시지 suggestionChips 직접 비교
   useEffect(() => {
+    console.log(`[🎭 Step 46 ENTRY] messages=${messages.length}, isWaiting=${isWaitingForResponse}, sendPending=${sendMessageMutation.isPending}, scenarioPending=${scenarioMutation.isPending}, chips=${speakerChips.length}`);
+    
     // 새 대화 시작 시 리셋
     if (messages.length === 0) {
-      speakersLoadedRef.current = false;
+      console.log(`[🎭 Step 46] GUARD: messages empty, resetting`);
       setSpeakerChips([]);
       return;
     }
     
     // 응답 대기 중이면 로드 안함
     if (isWaitingForResponse || sendMessageMutation.isPending || scenarioMutation.isPending) {
-      return;
-    }
-    
-    // 🎯 Step 69: speakersLoadedRef만 확인 - 칩이 있어도 새 칩 누적 가능하도록 함
-    // (기존: speakerChips.length > 0이면 스킵했지만, 이제 누적 허용)
-    if (speakersLoadedRef.current) {
+      console.log(`[🎭 Step 46] GUARD: waiting for response, skipping`);
       return;
     }
     
@@ -1520,17 +1525,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           isExisting: chip.action === 'more_info'
         }));
         
-        // 🎯 Step 69: 새 칩을 기존 칩에 누적 추가 (중복 제거)
+        // 🎯 Step 70 Fix: 현재 칩과 새 칩을 직접 비교하여 동기화
+        // speakersLoadedRef 없이 현재 speakerChips가 비어있거나 새 칩이 있으면 업데이트
         setSpeakerChips(prev => {
           const existingNames = new Set(prev.map(s => s.name));
           const newChips = convertedSpeakers.filter(s => !existingNames.has(s.name));
+          
+          // 현재 칩이 비어있으면 전체 설정, 새 칩이 있으면 누적
+          if (prev.length === 0) {
+            console.log(`[🎭 Step 70] Setting ${convertedSpeakers.length} chips (was empty)`);
+            return convertedSpeakers;
+          }
           if (newChips.length > 0) {
             console.log(`[🎭 Step 69] Adding ${newChips.length} new chips to existing ${prev.length} chips`);
             return [...prev, ...newChips];
           }
-          return prev.length > 0 ? prev : convertedSpeakers;
+          return prev;
         });
-        speakersLoadedRef.current = true;
         return;
       }
     }
@@ -1543,10 +1554,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               !lastMessage?.senderId &&
                               lastMessage?.content?.length > 50;
     
-    // 🎭 Step 46 Fix: speakersLoadedRef 대신 !loadingSpeakers 사용
-    if (groupChatId && isDebateComplete && !loadingSpeakers && !speakersLoadedRef.current) {
+    // 🎯 Step 70 Fix: speakerChips가 비어있고 로딩 중이 아니면 API fallback 호출
+    if (groupChatId && isDebateComplete && !loadingSpeakers && speakerChips.length === 0) {
       console.log(`[🎭 Step 46] No embedded chips, fallback to API: ${aiMessagesAfterQuestion.length} AI messages`);
-      speakersLoadedRef.current = true;
       setLoadingSpeakers(true);
       fetchSpeakersMutation.mutate();
     }
