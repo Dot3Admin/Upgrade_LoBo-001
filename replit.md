@@ -63,6 +63,11 @@ The backend uses Node.js with Express.js (TypeScript) and Replit Auth for sessio
     - **Promise.allSettled**: Uses partial results approach instead of all-or-nothing timeout, allowing recovery from individual query failures
     - **Failed Search Retry**: Automatically retries failed background searches on next request
     - **Preloaded Results Cache**: Stores completed search results for instant retrieval when user asks follow-up questions
+-   **Context-Aware Follow-up UX (Step 57)**: Enhanced chat interface for follow-up questions. Features:
+    - **Differentiated Input Placeholders**: Landing page shows "토론 주제를 입력하세요..." while chat view shows "현재 주제를 심화하거나 확장할 추가 질문..."
+    - **No Characters Available Messaging**: When AI fails to cast relevant characters, shows toast "이 질문과 관련해 소환할 인물이 없습니다"
+    - **Character Declined Messaging**: For character-related errors, shows toast "해당 인물이 소환에 응하지 않았습니다"
+    - **Graceful Error Recovery**: Properly resets loading state on failure to allow immediate retry
 
 ### System Design Choices
 The database uses PostgreSQL (Neon serverless) with Drizzle ORM. The schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings. Structured Timeline Data is stored in a `timeline_data` (JSONB) field.
