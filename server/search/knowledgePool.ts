@@ -630,6 +630,30 @@ export function deleteKnowledgePool(poolId: string): boolean {
 }
 
 /**
+ * 🎯 Step 59 Fix: Reset Deep Search intervals after user direct input
+ * 
+ * When user submits a new direct question (not speaker chip follow-up),
+ * reset the search intervals to start fresh while preserving existing chunks.
+ * This ensures the search logic restarts from the beginning.
+ */
+export function resetDeepSearchIntervals(poolId: string): void {
+  const pool = activePools.get(poolId);
+  if (!pool) {
+    console.log(`[🔄 Deep Search Reset] Pool not found: ${poolId}`);
+    return;
+  }
+  
+  // Reset turn count and search intervals to initial values
+  pool.turnCount = 0;
+  pool.nextSearchInterval = 2;  // Start at 2-turn interval
+  pool.nextSearchTurn = 2;      // Next trigger at turn 2
+  pool.searchCount = 0;
+  pool.lastUpdatedAt = new Date();
+  
+  console.log(`[🔄 Deep Search Reset] Pool ${poolId} reset: turnCount=0, nextSearchTurn=2, chunks preserved=${pool.chunks.length}`);
+}
+
+/**
  * Get all chunks as SearchChunk format (for compatibility)
  */
 export function getPoolAsSearchChunks(poolId: string): SearchChunk[] {
@@ -1084,6 +1108,88 @@ export function getBackgroundSearchStatus(poolId: string): {
 // 🎯 Step 59: Evidence-Gated Casting - 실제 발언 검증 시스템
 // ═══════════════════════════════════════════════════════════════════════════
 
+/**
+ * 🎯 Step 59 Fix: Extract core keywords from user question
+ * 
+ * Removes question suffixes, particles, and keeps only nouns/concepts
+ * Example: "2026년 BTS 전망에 대해 어떻게 생각해?" → "BTS 전망"
+ * Example: "민희진은 뭐라고 했어?" → "민희진" (NOT empty)
+ */
+function extractCoreKeywords(question: string): string {
+  let cleaned = question;
+  
+  // 1️⃣ Remove question suffixes (질문어미) - expanded patterns
+  const questionSuffixes = [
+    /어떻게\s*생각해\??$/,
+    /어떻게\s*봐\??$/,
+    /뭐라고\s*했어\??$/,
+    /뭐라고\s*말했어\??$/,
+    /뭐라\s*발언했나\??$/,
+    /뭐라고\s*발언\??$/,
+    /한\s*적\s*있어\??$/,
+    /어때\??$/,
+    /뭐야\??$/,
+    /있어\??$/,
+    /할까\??$/,
+    /인가\??$/,
+    /일까\??$/,
+    /했나\??$/,
+    /했어\??$/,
+    /했니\??$/,
+  ];
+  for (const suffix of questionSuffixes) {
+    cleaned = cleaned.replace(suffix, '');
+  }
+  
+  // 2️⃣ Remove connective particles (연결 조사)
+  const particles = [
+    /에\s*대해서?/g,
+    /에\s*대한/g,
+    /에\s*관해서?/g,
+    /에\s*관한/g,
+    /은\s*어떻게/g,
+    /는\s*어떻게/g,
+    /을\s*어떻게/g,
+    /를\s*어떻게/g,
+  ];
+  for (const particle of particles) {
+    cleaned = cleaned.replace(particle, ' ');
+  }
+  
+  // 3️⃣ Remove years (연도) - optional, but keeps search focused
+  cleaned = cleaned.replace(/\b(19|20)\d{2}년?\b/g, '');
+  
+  // 4️⃣ Remove punctuation and extra whitespace
+  cleaned = cleaned.replace(/[?!.。？！,，]/g, '').trim();
+  cleaned = cleaned.replace(/\s+/g, ' ').trim();
+  
+  // 5️⃣ Strip trailing subject particles from nouns (은/는/이/가)
+  // "트럼프는" → "트럼프", "민희진은" → "민희진"
+  cleaned = cleaned.replace(/(은|는|이|가|을|를)(\s|$)/g, ' ').trim();
+  cleaned = cleaned.replace(/\s+/g, ' ').trim();
+  
+  // 6️⃣ If result is too short, extract nouns from original question
+  if (cleaned.length < 2) {
+    // Fallback: split original by particles and take noun chunks
+    const nounChunks = question
+      .replace(/[?!.。？！,，]/g, '')
+      .split(/(은|는|이|가|을|를|에게|한테|에서|으로|로|의)/)
+      .filter(chunk => chunk.length >= 2 && !['은', '는', '이', '가', '을', '를', '에게', '한테', '에서', '으로', '로', '의'].includes(chunk))
+      .map(s => s.trim())
+      .filter(s => s.length >= 2);
+    
+    if (nounChunks.length > 0) {
+      cleaned = nounChunks.join(' ');
+    } else {
+      // Last resort: just clean the original
+      cleaned = question.replace(/[?!.。？！]/g, '').trim();
+    }
+  }
+  
+  console.log(`[🎯 Step 59] Keyword extraction: "${question}" → "${cleaned}"`);
+  return cleaned;
+}
+
 export interface CharacterEvidence {
   characterName: string;
   topic: string;
@@ -1117,15 +1223,21 @@ export async function fetchCharacterStatementEvidence(
   console.log(`[🎯 Step 59] Fetching evidence for "${characterName}" on "${topic}"`);
   
   // Clean up character name and topic
-  const cleanName = characterName.replace(/[님씨]$/g, '').trim();
-  const cleanTopic = topic.replace(/[?!.。？！]/g, '').trim();
+  const cleanName = characterName.replace(/[님씨대표]$/g, '').trim();
   
-  // Generate search queries for character-specific statements
+  // 🎯 Step 59 Fix: Extract core keywords from topic (not full question)
+  const coreKeywords = extractCoreKeywords(topic);
+  console.log(`[🎯 Step 59] Using core keywords for search: "${coreKeywords}"`);
+  
+  // Generate search queries with diversified patterns
+  // Use shorter, more focused queries that Google can match
   const searchQueries = [
-    `"${cleanName}" ${cleanTopic} 발언`,
-    `"${cleanName}" ${cleanTopic} 언급`,
-    `${cleanName} ${cleanTopic} 인터뷰 발언`,
-    `${cleanName} ${cleanTopic} 말 코멘트`
+    `"${cleanName}" ${coreKeywords} 발언`,
+    `"${cleanName}" ${coreKeywords} 언급`,
+    `${cleanName} ${coreKeywords} 말했다`,
+    `${cleanName} ${coreKeywords} 인터뷰`,
+    // Fallback: character-only query if core keywords are still too specific
+    `"${cleanName}" 발언 인터뷰`
   ];
   
   const evidenceSnippets: Array<{quote: string; source: string; url: string}> = [];
@@ -1219,7 +1331,7 @@ export async function fetchCharacterStatementEvidence(
   
   return {
     characterName: cleanName,
-    topic: cleanTopic,
+    topic: coreKeywords,
     hasVerifiedStatement,
     evidenceSnippets: uniqueEvidence,
     searchQueries,

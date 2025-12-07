@@ -1230,11 +1230,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   // 🎬 시나리오 기반 질문 처리 Mutation
   const scenarioMutation = useMutation({
-    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp }: { 
+    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip }: { 
       question: string; 
       mainCharacter?: string;
       originalTopic?: string | null;  // 🎯 Step 58: 첫 질문 (후속 질문 맥락용)
       isFollowUp?: boolean;           // 🎯 Step 58: 후속 질문 여부
+      isFromSpeakerChip?: boolean;    // 🎯 Step 59: 스피커 칩에서 온 질문 여부
     }) => {
       const response = await fetch(`/api/embed/${embedCode}/scenario`, {
         method: 'POST',
@@ -1243,7 +1244,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           'Authorization': `Bearer ${guestToken}`,
           'Origin': window.location.origin
         },
-        body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp }),
+        body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip }),
       });
       if (!response.ok) {
         const error = await response.json();
@@ -1517,7 +1518,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   };
 
   // 📰 Step 47: 핵심 제출 로직 추출 (직접 호출 가능)
-  const submitQuestion = (question: string) => {
+  // 🎯 Step 59 Fix: isFromSpeakerChip 플래그 추가 - 스피커 칩에서 온 질문은 Deep Search 리셋 안함
+  const submitQuestion = (question: string, isFromSpeakerChip: boolean = false) => {
     if (sendMessageMutation.isPending || isWaitingForResponse || scenarioMutation.isPending || disambiguateMutation.isPending || confirmCharacterMutation.isPending) {
       return;
     }
@@ -1587,7 +1589,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       question: input,
       mainCharacter: extractedMainCharacter,
       originalTopic: currentOriginalTopic,
-      isFollowUp: isFollowUpQuestion
+      isFollowUp: isFollowUpQuestion,
+      isFromSpeakerChip: isFromSpeakerChip
     });
   };
 
@@ -1600,12 +1603,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
     lastSubmitTimeStamp.current = currentTimeStamp;
     
+    // 사용자 직접 입력 = isFromSpeakerChip: false (기본값)
     submitQuestion(messageInput);
   };
 
   const handleFollowUpClick = (question: string) => {
     setMessageInput(question);
-    submitQuestion(question);
+    // 🎯 Step 59 Fix: 스피커 칩에서 온 질문은 Deep Search 리셋 안함
+    submitQuestion(question, true);
   };
 
   const handleQuestionExampleClick = (example: TrendingTopic) => {
@@ -1644,7 +1649,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setLastDebateQuestion(fullQuestion);
     
     // 시나리오 생성 API 호출
-    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName });
+    // 🎯 Step 59: Hot Topic은 시스템 생성 질문이므로 Deep Search 리셋 안함
+    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName, isFromSpeakerChip: true });
   };
 
   const handleSelectAgent = async (agentId: number) => {

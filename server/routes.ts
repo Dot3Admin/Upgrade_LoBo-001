@@ -5464,7 +5464,7 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/embed/:embedCode/scenario', async (req: any, res) => {
     try {
       const embedCode = req.params.embedCode;
-      const { question, mainCharacter, originalTopic, isFollowUp } = req.body;
+      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip } = req.body;
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
 
@@ -5559,7 +5559,9 @@ export async function setupDocumentFix(app: Express) {
         triggerImmediateBackgroundSearch,
         checkAndStartPreemptiveSearch,
         performDeepSearchWithPreload,
-        getBackgroundSearchStatus
+        getBackgroundSearchStatus,
+        // 🎯 Step 59 Fix: Deep Search 리셋
+        resetDeepSearchIntervals
       } = await import('./search/knowledgePool');
       
       // 🎭 새 관점 저장소 (Deep Search에서 발견된 관점)
@@ -5586,6 +5588,17 @@ export async function setupDocumentFix(app: Express) {
       
       // 기존 풀 ID 가져오기 (세션 지속)
       let poolId = sessionCache.get(sessionPoolKey);
+      
+      // 🎯 Step 59 Fix: 사용자가 직접 입력한 질문의 경우에만 Deep Search 리셋
+      // 스피커 칩에서 온 질문은 리셋하지 않음 (프로그레시브 검색 유지)
+      if (mainCharacter && poolId && !isFromSpeakerChip) {
+        console.log(`[🔄 Step 59] User directly typed character "${mainCharacter}" - resetting Deep Search intervals`);
+        resetDeepSearchIntervals(poolId);
+        // 턴 카운트도 리셋
+        sessionCache.set(sessionTurnKey, 0);
+      } else if (mainCharacter && isFromSpeakerChip) {
+        console.log(`[🔄 Step 59] Speaker chip follow-up for "${mainCharacter}" - preserving Deep Search state`);
+      }
       
       // ═══════════════════════════════════════════════════════════════════════════════
       // 🎙️ Step 35 + Step 43: Phase 1 - Anchor Teaser (빠른 응답 + 스트리밍)
