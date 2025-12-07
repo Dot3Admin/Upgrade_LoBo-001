@@ -299,7 +299,8 @@ export async function executeGoogleSearch(
   query: string, 
   maxResults: number = 15,
   skipKeywordExtraction: boolean = false,
-  enableSmartExpansion: boolean = true
+  enableSmartExpansion: boolean = true,
+  skipTemporalFilter: boolean = false  // 🎯 Step 59: Skip strict temporal filtering for evidence search
 ): Promise<SearchChunk[]> {
   const MAX_RETRIES = 2;
   const BASE_DELAY = 1000;
@@ -392,7 +393,8 @@ export async function executeGoogleSearch(
       // 🗓️ 날짜 필터링: PRESENT/FUTURE 질문은 최근 데이터만 사용
       // ✅ recencyWindowDays가 0보다 크면 필터링 적용
       let filteredChunks = chunks;
-      if (recencyWindowDays > 0 && !isHistoricalQuery) {
+      // 🎯 Step 59: Skip temporal filtering for evidence search
+      if (recencyWindowDays > 0 && !isHistoricalQuery && !skipTemporalFilter) {
         const cutoffDate = new Date();
         cutoffDate.setDate(cutoffDate.getDate() - recencyWindowDays); // 오늘 기준 N일 전
         const beforeFilterCount = chunks.length;

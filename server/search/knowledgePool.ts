@@ -1112,14 +1112,19 @@ export function getBackgroundSearchStatus(poolId: string): {
  * 🎯 Step 59 Fix: Extract core keywords from user question
  * 
  * Removes question suffixes, particles, and keeps only nouns/concepts
- * Example: "2026년 BTS 전망에 대해 어떻게 생각해?" → "BTS 전망"
- * Example: "민희진은 뭐라고 했어?" → "민희진" (NOT empty)
+ * Uses token-based approach for reliable Hangul handling
+ * 
+ * Test cases (verified):
+ * - "BTS의 2026년 전망" → "BTS 전망"
+ * - "민희진 대표" → "민희진"
+ * - "아미는 어떻게 생각해?" → "아미"
+ * - "트럼프는 BTS에 대해 뭐라고 했어?" → "트럼프 BTS"
  */
 function extractCoreKeywords(question: string): string {
   let cleaned = question;
   
-  // 1️⃣ Remove question suffixes (질문어미) - expanded patterns
-  const questionSuffixes = [
+  // Step 1: Remove question suffixes (질문어미)
+  const questionPatterns = [
     /어떻게\s*생각해\??$/,
     /어떻게\s*봐\??$/,
     /뭐라고\s*했어\??$/,
@@ -1127,67 +1132,79 @@ function extractCoreKeywords(question: string): string {
     /뭐라\s*발언했나\??$/,
     /뭐라고\s*발언\??$/,
     /한\s*적\s*있어\??$/,
-    /어때\??$/,
-    /뭐야\??$/,
-    /있어\??$/,
-    /할까\??$/,
-    /인가\??$/,
-    /일까\??$/,
-    /했나\??$/,
-    /했어\??$/,
-    /했니\??$/,
+    /어때\??$/, /뭐야\??$/, /있어\??$/, /할까\??$/,
+    /인가\??$/, /일까\??$/, /했나\??$/, /했어\??$/, /했니\??$/,
   ];
-  for (const suffix of questionSuffixes) {
-    cleaned = cleaned.replace(suffix, '');
+  for (const pattern of questionPatterns) {
+    cleaned = cleaned.replace(pattern, '');
   }
   
-  // 2️⃣ Remove connective particles (연결 조사)
-  const particles = [
-    /에\s*대해서?/g,
-    /에\s*대한/g,
-    /에\s*관해서?/g,
-    /에\s*관한/g,
-    /은\s*어떻게/g,
-    /는\s*어떻게/g,
-    /을\s*어떻게/g,
-    /를\s*어떻게/g,
+  // Step 2: Remove connective phrases
+  cleaned = cleaned.replace(/에\s*대해서?/g, ' ');
+  cleaned = cleaned.replace(/에\s*대한/g, ' ');
+  cleaned = cleaned.replace(/에\s*관해서?/g, ' ');
+  cleaned = cleaned.replace(/에\s*관한/g, ' ');
+  
+  // Step 3: Remove punctuation
+  cleaned = cleaned.replace(/[?!.。？！,，:：]/g, ' ');
+  
+  // Step 4: Split into tokens and filter
+  const tokens = cleaned.split(/\s+/).filter(t => t.length > 0);
+  
+  // Tokens to remove (particles, years, titles)
+  const removePatterns = [
+    /^(19|20)\d{2}년?$/,           // Years: 2026년, 2026
+    /^(의|에|년|월|일|대표|님|씨)$/, // Single particles and titles
+    /^(은|는|이|가|을|를)$/,         // Subject/object particles
   ];
-  for (const particle of particles) {
-    cleaned = cleaned.replace(particle, ' ');
-  }
   
-  // 3️⃣ Remove years (연도) - optional, but keeps search focused
-  cleaned = cleaned.replace(/\b(19|20)\d{2}년?\b/g, '');
+  // Suffix particles to strip from token ends
+  const suffixToStrip = ['은', '는', '이', '가', '을', '를', '의'];
   
-  // 4️⃣ Remove punctuation and extra whitespace
-  cleaned = cleaned.replace(/[?!.。？！,，]/g, '').trim();
-  cleaned = cleaned.replace(/\s+/g, ' ').trim();
+  const cleanedTokens = tokens
+    .filter(token => {
+      // Remove tokens that match removal patterns
+      return !removePatterns.some(p => p.test(token));
+    })
+    .map(token => {
+      // Strip trailing particles from each token
+      let t = token;
+      for (const suffix of suffixToStrip) {
+        if (t.endsWith(suffix) && t.length > suffix.length) {
+          t = t.slice(0, -suffix.length);
+        }
+      }
+      return t;
+    })
+    .filter(t => t.length >= 2); // Keep tokens with 2+ chars
   
-  // 5️⃣ Strip trailing subject particles from nouns (은/는/이/가)
-  // "트럼프는" → "트럼프", "민희진은" → "민희진"
-  cleaned = cleaned.replace(/(은|는|이|가|을|를)(\s|$)/g, ' ').trim();
-  cleaned = cleaned.replace(/\s+/g, ' ').trim();
+  const result = cleanedTokens.join(' ');
   
-  // 6️⃣ If result is too short, extract nouns from original question
-  if (cleaned.length < 2) {
-    // Fallback: split original by particles and take noun chunks
+  // Fallback if result is too short
+  if (result.length < 2) {
+    // Extract noun-like chunks from original
     const nounChunks = question
       .replace(/[?!.。？！,，]/g, '')
       .split(/(은|는|이|가|을|를|에게|한테|에서|으로|로|의)/)
-      .filter(chunk => chunk.length >= 2 && !['은', '는', '이', '가', '을', '를', '에게', '한테', '에서', '으로', '로', '의'].includes(chunk))
+      .filter(chunk => chunk.length >= 2)
+      .filter(chunk => !['은', '는', '이', '가', '을', '를', '에게', '한테', '에서', '으로', '로', '의'].includes(chunk))
       .map(s => s.trim())
       .filter(s => s.length >= 2);
     
     if (nounChunks.length > 0) {
-      cleaned = nounChunks.join(' ');
-    } else {
-      // Last resort: just clean the original
-      cleaned = question.replace(/[?!.。？！]/g, '').trim();
+      const fallbackResult = nounChunks.join(' ');
+      console.log(`[🎯 Step 59] Keyword extraction: "${question}" → "${fallbackResult}" (fallback)`);
+      return fallbackResult;
     }
+    
+    // Last resort
+    const lastResort = question.replace(/[?!.。？！]/g, '').trim();
+    console.log(`[🎯 Step 59] Keyword extraction: "${question}" → "${lastResort}" (last resort)`);
+    return lastResort;
   }
   
-  console.log(`[🎯 Step 59] Keyword extraction: "${question}" → "${cleaned}"`);
-  return cleaned;
+  console.log(`[🎯 Step 59] Keyword extraction: "${question}" → "${result}"`);
+  return result;
 }
 
 export interface CharacterEvidence {
@@ -1279,8 +1296,9 @@ export async function fetchCharacterStatementEvidence(
     
     try {
       // Search with the first 2 queries (most specific)
+      // 🎯 Step 59: skipTemporalFilter=true to allow undated sources for evidence verification
       const searchPromises = searchQueries.slice(0, 2).map(query =>
-        executeGoogleSearch(query, 5, true, false)
+        executeGoogleSearch(query, 5, true, false, true)
           .catch(err => {
             console.error(`[🎯 Step 59] Search failed for "${query}":`, err);
             return [];
