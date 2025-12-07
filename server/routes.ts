@@ -5789,10 +5789,50 @@ export async function setupDocumentFix(app: Express) {
       // 🎬 Step 43: userTurnId 생성 (스트리밍 추적용)
       const userTurnId = userMessage.id;
       
+      // 🎯 Step 62: 앵커 티저 전에 Evidence 수집 (하이브리드 접근)
+      // 시간에 민감한 사실 오류 방지 (예: BTS 재결합 vs 흩어짐)
+      console.log(`[🎯 Step 62] Evidence 수집 시작...`);
+      let evidenceSnippets: string[] = [];
+      
+      // Strategy 1: 기존 캐시된 풀이 있으면 즉시 사용 (후속 질문 시)
+      if (poolId && !knowledgePoolPromise) {
+        try {
+          const chunks = getPoolAsSearchChunks(poolId);
+          if (chunks && chunks.length > 0) {
+            evidenceSnippets = chunks.slice(0, 10).map(c => `[${c.title}] ${c.snippet}`);
+            console.log(`[🎯 Step 62] 캐시된 풀 사용: ${evidenceSnippets.length}개 스니펫`);
+          }
+        } catch (cacheError) {
+          console.log(`[🎯 Step 62] 캐시된 풀 접근 실패, 중립 표현 진행`);
+        }
+      }
+      // Strategy 2: 새 풀이 초기화 중이면 짧은 대기 후 타임아웃
+      else if (knowledgePoolPromise) {
+        try {
+          const EVIDENCE_TIMEOUT_MS = 3000; // 3초 타임아웃 (빠른 응답 우선)
+          const timeoutPromise = new Promise<null>((resolve) => {
+            setTimeout(() => resolve(null), EVIDENCE_TIMEOUT_MS);
+          });
+          
+          const poolResult = await Promise.race([knowledgePoolPromise, timeoutPromise]);
+          if (poolResult && poolResult.pool && poolResult.pool.id) {
+            const chunks = getPoolAsSearchChunks(poolResult.pool.id);
+            evidenceSnippets = chunks.slice(0, 10).map(c => `[${c.title}] ${c.snippet}`);
+            console.log(`[🎯 Step 62] Evidence 수집 완료: ${evidenceSnippets.length}개 스니펫`);
+          } else {
+            console.log(`[🎯 Step 62] Evidence 수집 타임아웃 - 중립 표현으로 진행`);
+          }
+        } catch (evidenceError) {
+          console.error(`[🎯 Step 62] Evidence 수집 실패:`, evidenceError);
+        }
+      } else {
+        console.log(`[🎯 Step 62] 풀 없음 - 중립 표현으로 진행`);
+      }
+      
       let anchorTeaser;
       try {
-        // 🎯 Step 58: 후속 질문 맥락 전달
-        anchorTeaser = await generateAnchorTeaser(contextualQuestion, followUpContext);
+        // 🎯 Step 58 + Step 62: 후속 질문 맥락 + 증거 스니펫 전달
+        anchorTeaser = await generateAnchorTeaser(contextualQuestion, followUpContext, evidenceSnippets);
       } catch (error) {
         console.error('[🎙️ Step 35] Anchor Teaser 생성 실패, 폴백 사용:', error);
         // [Step 39] 폴백도 자연스러운 호스트 스타일로

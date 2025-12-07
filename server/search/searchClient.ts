@@ -2327,7 +2327,8 @@ export interface AnchorTeaserResult {
  */
 export async function generateAnchorTeaser(
   question: string,
-  followUpContext?: { originalTopic: string; followUpQuestion: string } | null
+  followUpContext?: { originalTopic: string; followUpQuestion: string } | null,
+  evidenceSnippets?: string[] // 🎯 Step 62: 증거 기반 팩트 검증을 위한 검색 결과
 ): Promise<AnchorTeaserResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -2448,11 +2449,41 @@ export async function generateAnchorTeaser(
 - isKnownFigures를 false로 설정하세요
 ` : '';
 
+  // 🎯 Step 62: 증거 기반 팩트 섹션 생성
+  const hasEvidence = evidenceSnippets && evidenceSnippets.length > 0;
+  const evidenceSection = hasEvidence ? `
+═══════════════════════════════════════════════════════════════════════════════
+🔬 VERIFIED EVIDENCE (Step 62) - 이 정보만 사실로 인용 가능!
+═══════════════════════════════════════════════════════════════════════════════
+
+**아래 검색 결과는 ${currentDateKorean} 기준 최신 정보입니다:**
+
+${evidenceSnippets!.slice(0, 10).map((s, i) => `[${i + 1}] ${s}`).join('\n')}
+
+⚠️ CRITICAL EVIDENCE RULES:
+1. 위 검색 결과에서 확인된 사실만 언급하세요
+2. 검색 결과에 없는 정보는 추측하지 마세요
+3. 시간에 민감한 주제(현재 상태, 활동 여부 등)는 반드시 증거 기반으로!
+4. 예: "해체했다/흩어졌다" vs "재결합했다" 같은 현재 상태는 증거 필수
+5. 증거가 불충분하면 "현재 상황을 두고 의견이 분분합니다" 같은 중립 표현 사용
+` : `
+═══════════════════════════════════════════════════════════════════════════════
+⚠️ NO EVIDENCE AVAILABLE (Step 62)
+═══════════════════════════════════════════════════════════════════════════════
+
+검색 결과가 없습니다. 다음 규칙을 따르세요:
+1. 시간에 민감한 사실(현재 상태, 활동 여부 등)을 단정짓지 마세요
+2. 과거 사건이나 일반적인 사실만 언급하세요
+3. "~에 대한 논란이 뜨겁습니다", "~를 두고 의견이 분분합니다" 같은 중립 표현 사용
+4. 절대로 "흩어진", "해체된", "은퇴한" 같은 현재 상태 단정 금지!
+`;
+
   // [Step 44] 동적 감정+전략 주입 프롬프트
   const anchorPrompt = `You are a charismatic live debate show host. Your job is to give a quick, punchy intro (2-3 sentences) that frames the conflict and invites characters to speak.
 
 TODAY: ${currentDateKorean}
 TOPIC: "${question}"
+${evidenceSection}
 ${followUpSection}
 
 ═══════════════════════════════════════════════════════════════════════════════
