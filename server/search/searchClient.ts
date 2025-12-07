@@ -2324,7 +2324,8 @@ export interface AnchorTeaserResult {
  * - Unknown Figures: "...원인을 두고 공방이 치열합니다. **도대체 누구의 책임일까요? 사건의 핵심 관계자들을 소환해 따져보겠습니다.**"
  */
 export async function generateAnchorTeaser(
-  question: string
+  question: string,
+  followUpContext?: { originalTopic: string; followUpQuestion: string } | null
 ): Promise<AnchorTeaserResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -2389,7 +2390,13 @@ export async function generateAnchorTeaser(
     recentCombinations.shift(); // 가장 오래된 것 제거
   }
   
+  // 🎯 Step 58: 후속 질문 여부 확인
+  const isFollowUp = followUpContext !== null && followUpContext !== undefined;
+  
   console.log(`[🎙️ Step 38] Anchor Teaser 생성 시작: "${question}"`);
+  if (isFollowUp) {
+    console.log(`[🎯 Step 58] 후속 질문 모드 - 원래 주제: "${followUpContext!.originalTopic}"`);
+  }
   console.log(`[🎙️ Step 44] 선택된 감정: ${selectedEmotion}`);
   console.log(`[🎙️ Step 44] 선택된 전략: ${selectedStrategy}`);
   console.log(`[🎙️ Step 38] Model: ${modelName} (Fast Response, NO SEARCH)`);
@@ -2410,11 +2417,41 @@ export async function generateAnchorTeaser(
   // - "Bridge" 기법: 사실 요약 대신 갈등 프레이밍
   // - 짧고 펀치있는 문단 (2-3문장)
   
+  // 🎯 Step 58: 후속 질문용 특별 섹션 추가
+  const followUpSection = isFollowUp ? `
+═══════════════════════════════════════════════════════════════════════════════
+🎯 FOLLOW-UP QUESTION MODE (Step 58) - 중요!
+═══════════════════════════════════════════════════════════════════════════════
+
+이것은 **후속 질문**입니다. 완전히 새로운 토론이 아닙니다!
+
+📌 원래 주제: "${followUpContext!.originalTopic}"
+📌 후속 질문: "${followUpContext!.followUpQuestion}"
+📌 결합된 의미: "${followUpContext!.originalTopic}에 대한 ${followUpContext!.followUpQuestion}"
+
+**후속 질문 규칙 (CRITICAL)**:
+1. 과장된 새 오프닝 금지! 이미 토론이 진행 중입니다.
+2. 자연스러운 전환: "앞서 [원래 주제]에 대해 이야기했는데, [후속 질문]은 어떨까요?"
+3. 새로운 인물이 언급되면: "[인물명] 님의 의견도 들어볼까요?"
+4. 1-2문장으로 짧게! 새 토론 시작처럼 길게 하지 마세요.
+
+**예시 (참고만, 그대로 복사 금지!)**:
+- "BTS 전망에 대해 열띤 토론 중인데요, 민희진 대표 입장도 궁금하네요."
+- "자, 이번엔 민희진 대표 생각을 들어볼까요?"
+- "민희진 대표는 이 상황을 어떻게 보실까요?"
+
+⚠️ 만약 후속 질문의 인물이 원래 주제와 전혀 관련 없다면:
+- 억지로 답변을 만들지 마세요
+- summary에 "죄송합니다, [인물명] 님은 [원래 주제]에 관한 의견이 없어 소환에 응하지 않았습니다." 형태로 응답하세요
+- isKnownFigures를 false로 설정하세요
+` : '';
+
   // [Step 44] 동적 감정+전략 주입 프롬프트
   const anchorPrompt = `You are a charismatic live debate show host. Your job is to give a quick, punchy intro (2-3 sentences) that frames the conflict and invites characters to speak.
 
 TODAY: ${currentDateKorean}
 TOPIC: "${question}"
+${followUpSection}
 
 ═══════════════════════════════════════════════════════════════════════════════
 🎭 YOUR CURRENT STATE (MANDATORY - Step 44)

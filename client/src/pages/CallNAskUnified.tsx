@@ -428,6 +428,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [expandingSpeaker, setExpandingSpeaker] = useState<string | null>(null);
   const [knowledgePoolId, setKnowledgePoolId] = useState<string | null>(null); // 🧠 Step 51 Fix: Deep Search용 Pool ID
   const [lastDebateQuestion, setLastDebateQuestion] = useState<string | null>(null); // 🧠 Step 51 Fix: Deep Search용 원래 질문
+  const [originalTopic, setOriginalTopic] = useState<string | null>(null); // 🎯 Step 58: 첫 질문 (후속 질문 맥락 유지용)
   const speakersLoadedRef = useRef(false);
   
   // 🖱️ 스피커 칩 드래그 스크롤 (마우스 전용, 터치는 네이티브 스크롤 사용)
@@ -1229,7 +1230,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   // 🎬 시나리오 기반 질문 처리 Mutation
   const scenarioMutation = useMutation({
-    mutationFn: async ({ question, mainCharacter }: { question: string; mainCharacter?: string }) => {
+    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp }: { 
+      question: string; 
+      mainCharacter?: string;
+      originalTopic?: string | null;  // 🎯 Step 58: 첫 질문 (후속 질문 맥락용)
+      isFollowUp?: boolean;           // 🎯 Step 58: 후속 질문 여부
+    }) => {
       const response = await fetch(`/api/embed/${embedCode}/scenario`, {
         method: 'POST',
         headers: { 
@@ -1237,7 +1243,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           'Authorization': `Bearer ${guestToken}`,
           'Origin': window.location.origin
         },
-        body: JSON.stringify({ question, mainCharacter }),
+        body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp }),
       });
       if (!response.ok) {
         const error = await response.json();
@@ -1254,16 +1260,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         console.log(`[🧠 Step 51] Knowledge Pool ID 저장: ${data.poolId}`);
       }
       
-      // 🎭 Step 57: 관련 없는 질문 감지 - 캐릭터 캐스팅 실패 시 메시지 표시
+      // 🎭 Step 57 + Step 58: 관련 없는 질문 감지 - 몰입감 있는 메시지
       if (data?.success === false && data?.errorCode === 'NO_PERSPECTIVES_FOUND') {
         setIsWaitingForResponse(false);
         lastMessageIdWhenSent.current = -1;
+        // 🎯 Step 58: 후속 질문 여부에 따라 다른 메시지
+        const isFollowUpError = displayedMessages.length > 0;
         toast({
-          title: "소환 실패",
-          description: "이 질문과 관련해 소환할 인물이 없습니다. 다른 주제나 구체적인 질문을 시도해주세요.",
+          title: "소환 불가",
+          description: isFollowUpError 
+            ? "이 후속 질문에 답변할 인물이 없습니다. 다른 질문을 시도해주세요."
+            : "이 주제로 소환할 인물을 찾지 못했습니다. 다른 질문을 시도해주세요.",
           variant: "default",
         });
-        console.log('[🎭 Step 57] No perspectives found - showing fallback message');
+        console.log('[🎭 Step 58] No perspectives found - immersive message shown');
         return;
       }
       
@@ -1274,15 +1284,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setIsWaitingForResponse(false);
       lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
       
-      // 🎭 Step 57: 에러 메시지 세분화
+      // 🎭 Step 57 + Step 58: 몰입감 있는 에러 메시지
       const errorMessage = error.message || "시나리오를 생성하는 중 오류가 발생했습니다.";
-      const isNoCharactersError = errorMessage.includes('관점') || errorMessage.includes('인물') || errorMessage.includes('perspective');
+      const isNoCharactersError = errorMessage.includes('관점') || errorMessage.includes('인물') || errorMessage.includes('perspective') || errorMessage.includes('소환');
+      
+      // 특정 인물명 추출 시도 (후속 질문에서 인물명이 있을 경우)
+      const characterMatch = errorMessage.match(/([가-힣a-zA-Z\s]+)(?:님|씨|대표|교수)?은?\s/);
+      const characterName = characterMatch ? characterMatch[1].trim() : null;
+      
+      let description: string;
+      if (isNoCharactersError && characterName) {
+        description = `${characterName} 님은 이 질문에 할 말이 없어 소환에 응하지 않았습니다.`;
+      } else if (isNoCharactersError) {
+        description = "해당 인물이 이 질문에 할 말이 없어 소환에 응하지 않았습니다.";
+      } else {
+        description = errorMessage;
+      }
       
       toast({
-        title: isNoCharactersError ? "소환 실패" : "시나리오 생성 실패",
-        description: isNoCharactersError 
-          ? "해당 인물이 소환에 응하지 않았습니다. 다른 질문을 시도해주세요."
-          : errorMessage,
+        title: isNoCharactersError ? "소환 거부" : "시나리오 생성 실패",
+        description,
         variant: "destructive",
       });
     },
@@ -1504,7 +1525,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🧠 Step 51 Fix: Deep Search를 위해 원래 질문 저장
     setLastDebateQuestion(input);
     
-    scenarioMutation.mutate({ question: input });
+    // 🎯 Step 58: 후속 질문 맥락 유지
+    const isFollowUpQuestion = displayedMessages.length > 0;
+    const currentOriginalTopic = isFollowUpQuestion ? originalTopic : null;
+    
+    // 첫 질문이면 originalTopic으로 저장
+    if (!isFollowUpQuestion) {
+      setOriginalTopic(input);
+      console.log(`[🎯 Step 58] First question, setting originalTopic: ${input}`);
+    } else {
+      console.log(`[🎯 Step 58] Follow-up question: "${input}" (original: "${currentOriginalTopic}")`);
+    }
+    
+    scenarioMutation.mutate({ 
+      question: input,
+      originalTopic: currentOriginalTopic,
+      isFollowUp: isFollowUpQuestion
+    });
   };
 
   const handleSubmit = (e: React.FormEvent | React.KeyboardEvent) => {

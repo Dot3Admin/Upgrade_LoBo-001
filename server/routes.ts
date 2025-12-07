@@ -5464,12 +5464,27 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/embed/:embedCode/scenario', async (req: any, res) => {
     try {
       const embedCode = req.params.embedCode;
-      const { question, mainCharacter } = req.body;
+      const { question, mainCharacter, originalTopic, isFollowUp } = req.body;
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
 
       if (!question || !question.trim()) {
         return res.status(400).json({ message: "질문 내용이 필요합니다." });
+      }
+      
+      // 🎯 Step 58: 후속 질문 맥락 유지
+      // 후속 질문이면 원래 주제와 결합하여 맥락 있는 질문 생성
+      let contextualQuestion = question.trim();
+      let followUpContext: { originalTopic: string; followUpQuestion: string } | null = null;
+      
+      if (isFollowUp && originalTopic) {
+        followUpContext = {
+          originalTopic: originalTopic,
+          followUpQuestion: question.trim()
+        };
+        // 맥락 결합: "BTS 전망" + "민희진의 의견" → "BTS 전망에 대한 민희진의 의견"
+        contextualQuestion = `${originalTopic}에 대한 ${question.trim()}`;
+        console.log(`[🎯 Step 58] Follow-up detected: "${question}" → contextual: "${contextualQuestion}"`);
       }
 
       let groupChatId: number;
@@ -5602,14 +5617,22 @@ export async function setupDocumentFix(app: Express) {
       
       let anchorTeaser;
       try {
-        anchorTeaser = await generateAnchorTeaser(question.trim());
+        // 🎯 Step 58: 후속 질문 맥락 전달
+        anchorTeaser = await generateAnchorTeaser(contextualQuestion, followUpContext);
       } catch (error) {
         console.error('[🎙️ Step 35] Anchor Teaser 생성 실패, 폴백 사용:', error);
         // [Step 39] 폴백도 자연스러운 호스트 스타일로
-        const shortQ = question.trim().length > 30 ? question.trim().substring(0, 30) + '...' : question.trim();
+        // 🎯 Step 58: 후속 질문이면 자연스러운 전환 폴백
+        let fallbackSummary: string;
+        if (followUpContext) {
+          fallbackSummary = `${followUpContext.originalTopic}에 대해 이야기했는데요, ${followUpContext.followUpQuestion}도 궁금하시죠?`;
+        } else {
+          const shortQ = question.trim().length > 30 ? question.trim().substring(0, 30) + '...' : question.trim();
+          fallbackSummary = `오늘 주제 장난 아니네요! ${shortQ} 관련해서 의견이 분분한데요. 어떤 시각들이 있는지 들어볼까요?`;
+        }
         anchorTeaser = {
-          summary: `오늘 주제 장난 아니네요! ${shortQ} 관련해서 의견이 분분한데요. 어떤 시각들이 있는지 들어볼까요?`,
-          teaser: '전문가들 모셔서 직접 들어보겠습니다!',
+          summary: fallbackSummary,
+          teaser: followUpContext ? '' : '전문가들 모셔서 직접 들어보겠습니다!',
           detectedFigures: [],
           isKnownFigures: false
         };
@@ -5847,8 +5870,9 @@ export async function setupDocumentFix(app: Express) {
           }
           
           // Multi-turn Debate 시나리오 생성 (Knowledge Pool 컨텍스트 + 대화 히스토리 + 새 관점 포함)
+          // 🎯 Step 58: 후속 질문이면 contextualQuestion 사용 (맥락 결합된 질문)
           const debateScenario = await generateDebateScenario(
-            question.trim(),
+            contextualQuestion,
             knowledgeContext.length > 0 ? knowledgeContext : undefined,
             conversationHistory.length > 0 ? conversationHistory : undefined
           );
