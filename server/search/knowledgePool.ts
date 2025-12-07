@@ -1367,6 +1367,50 @@ export async function fetchCharacterStatementEvidence(
     return aligned;
   };
   
+  // 🎯 Step 68: 집단 엔티티 이름 동의어 매핑
+  const collectiveNameSynonyms: Record<string, string[]> = {
+    '아미': ['아미', 'army', '팬', '팬덤', '팬들', 'fan', 'fans', 'fandom'],
+    '블링크': ['블링크', 'blink', '팬', '팬덤', '팬들', 'fan', 'fans', 'fandom'],
+    '엑소엘': ['엑소엘', 'exo-l', 'exol', '팬', '팬덤', '팬들'],
+    '캐럿': ['캐럿', 'carat', '팬', '팬덤', '팬들'],
+    '원스': ['원스', 'once', '팬', '팬덤', '팬들'],
+    '네티즌': ['네티즌', 'netizen', '누리꾼', '댓글', '반응'],
+    '대중': ['대중', '여론', '국민', '시민'],
+    '팬덤': ['팬덤', 'fandom', '팬', '팬들', '팬층'],
+    '팬들': ['팬들', '팬', 'fans', '팬덤'],
+  };
+  
+  // Helper to check if content matches collective entity name or its synonyms
+  const hasNameMatch = (content: string, entityName: string): boolean => {
+    const lowerContent = content.toLowerCase();
+    const lowerName = entityName.toLowerCase();
+    
+    // 개인 엔티티 - 정확한 이름 매칭
+    if (!isCollectiveEntity) {
+      return lowerContent.includes(lowerName);
+    }
+    
+    // 🎯 Step 68: 집단 엔티티 - 동의어 확장 매칭
+    // 먼저 정확한 이름 체크
+    if (lowerContent.includes(lowerName)) {
+      return true;
+    }
+    
+    // 동의어 매핑에서 찾기
+    const synonyms = collectiveNameSynonyms[lowerName];
+    if (synonyms) {
+      const matched = synonyms.some(syn => lowerContent.includes(syn.toLowerCase()));
+      if (matched) {
+        console.log(`[🎯 Step 68] ✅ Collective name matched via synonym for "${entityName}"`);
+      }
+      return matched;
+    }
+    
+    // 일반 집단 키워드로 폴백 (팬덤, 팬들 등이 포함된 경우)
+    const genericCollectiveKeywords = ['팬', 'fan', '팬덤', 'fandom', '반응', '의견'];
+    return genericCollectiveKeywords.some(kw => lowerContent.includes(kw));
+  };
+  
   // 🎯 Step 65: 집단 vs 개인에 따라 다른 인용 지표 사용
   const getQuoteIndicators = (content: string): boolean => {
     if (isCollectiveEntity) {
@@ -1405,7 +1449,8 @@ export async function fetchCharacterStatementEvidence(
     if (pool) {
       const poolMatches = pool.chunks.filter(chunk => {
         const content = `${chunk.title} ${chunk.snippet}`.toLowerCase();
-        const nameMatch = content.includes(cleanName.toLowerCase());
+        // 🎯 Step 68: Use synonym-aware name matching for collective entities
+        const nameMatch = hasNameMatch(content, cleanName);
         // 🎯 Step 65: Use entity-specific quote indicators
         const hasQuoteIndicator = getQuoteIndicators(content);
         // 🎯 Step 63: Add topical alignment check
@@ -1446,7 +1491,8 @@ export async function fetchCharacterStatementEvidence(
       for (const chunks of results) {
         for (const chunk of chunks) {
           const content = `${chunk.title} ${chunk.snippet}`.toLowerCase();
-          const nameMatch = content.includes(cleanName.toLowerCase());
+          // 🎯 Step 68: Use synonym-aware name matching for collective entities
+          const nameMatch = hasNameMatch(content, cleanName);
           // 🎯 Step 65: Use entity-specific quote indicators for Google results
           const hasQuoteIndicator = getQuoteIndicators(content);
           // 🎯 Step 63: Add topical alignment check for Google search results too
