@@ -1242,20 +1242,75 @@ export async function fetchCharacterStatementEvidence(
   // Clean up character name and topic
   const cleanName = characterName.replace(/[님씨대표]$/g, '').trim();
   
+  // 🎯 Step 65: 집단 엔티티 감지 (팬덤, 대중, 네티즌 등)
+  // 정규식 + 키워드 기반 하이브리드 감지
+  const collectiveExactPatterns = [
+    /^(아미|army)s?$/i,           // BTS 팬덤
+    /^(블링크|blink)s?$/i,        // BLACKPINK 팬덤
+    /^(엑소엘|exo-?l)s?$/i,       // EXO 팬덤
+    /^(캐럿|carat)s?$/i,          // SEVENTEEN 팬덤
+    /^(원스|once)s?$/i,           // TWICE 팬덤
+    /^(네티즌|netizen)s?들?$/i,   // 네티즌, 네티즌들
+    /^대중$/,                      // 대중
+    /^여론$/,                      // 여론
+    /^누리꾼(들)?$/,               // 누리꾼
+  ];
+  
+  // 키워드 기반 감지 - 부분 매칭
+  const collectiveKeywords = [
+    '팬덤',      // XX 팬덤, 국내 팬덤
+    '팬들',      // XX 팬들, 한국 팬들
+    '팬 들',     // 팬 들 (띄어쓰기)
+    '시청자',    // 시청자, 시청자들
+    '구독자',    // 구독자, 구독자들
+    '대중',      // 대중, 일반 대중
+    '커뮤니티',  // XX커뮤니티
+    '갤러리',    // XX갤러리
+    '팬층',      // 팬층
+    '독자',      // 독자, 독자들
+    '유저',      // 유저, 유저들
+    '이용자',    // 이용자, 이용자들
+    '청중',      // 청중
+    '관객',      // 관객, 관객들
+  ];
+  
+  const cleanNameLower = cleanName.toLowerCase();
+  const isCollectiveByPattern = collectiveExactPatterns.some(p => p.test(cleanName));
+  const isCollectiveByKeyword = collectiveKeywords.some(kw => cleanNameLower.includes(kw));
+  const isCollectiveEntity = isCollectiveByPattern || isCollectiveByKeyword;
+  
+  console.log(`[🎯 Step 65] Entity type: ${isCollectiveEntity ? '집단(Collective)' : '개인(Individual)'} - "${cleanName}" (pattern: ${isCollectiveByPattern}, keyword: ${isCollectiveByKeyword})`);
+  
   // 🎯 Step 59 Fix: Extract core keywords from topic (not full question)
   const coreKeywords = extractCoreKeywords(topic);
   console.log(`[🎯 Step 59] Using core keywords for search: "${coreKeywords}"`);
   
-  // Generate search queries with diversified patterns
-  // Use shorter, more focused queries that Google can match
-  const searchQueries = [
-    `"${cleanName}" ${coreKeywords} 발언`,
-    `"${cleanName}" ${coreKeywords} 언급`,
-    `${cleanName} ${coreKeywords} 말했다`,
-    `${cleanName} ${coreKeywords} 인터뷰`,
-    // Fallback: character-only query if core keywords are still too specific
-    `"${cleanName}" 발언 인터뷰`
-  ];
+  // 🎯 Step 65: 집단 vs 개인에 따라 다른 검색 쿼리 패턴 사용
+  let searchQueries: string[];
+  
+  if (isCollectiveEntity) {
+    // 집단 엔티티용 검색 패턴 - 반응, 의견, 분위기 등
+    searchQueries = [
+      `${cleanName} ${coreKeywords} 반응`,
+      `${cleanName} ${coreKeywords} 의견`,
+      `${cleanName} ${coreKeywords} 분위기`,
+      `${cleanName} ${coreKeywords} 목소리`,
+      `${cleanName} ${coreKeywords} 들끓`,  // 들끓다, 들끓고 등
+      `${cleanName} ${coreKeywords} 환호`,
+      `${cleanName} ${coreKeywords} 기대`,
+    ];
+    console.log(`[🎯 Step 65] Using COLLECTIVE search patterns for "${cleanName}"`);
+  } else {
+    // 개인용 검색 패턴 - 발언, 언급, 인터뷰 등
+    searchQueries = [
+      `"${cleanName}" ${coreKeywords} 발언`,
+      `"${cleanName}" ${coreKeywords} 언급`,
+      `${cleanName} ${coreKeywords} 말했다`,
+      `${cleanName} ${coreKeywords} 인터뷰`,
+      // Fallback: character-only query if core keywords are still too specific
+      `"${cleanName}" 발언 인터뷰`
+    ];
+  }
   
   const evidenceSnippets: Array<{quote: string; source: string; url: string}> = [];
   
@@ -1276,6 +1331,38 @@ export async function fetchCharacterStatementEvidence(
     return aligned;
   };
   
+  // 🎯 Step 65: 집단 vs 개인에 따라 다른 인용 지표 사용
+  const getQuoteIndicators = (content: string): boolean => {
+    if (isCollectiveEntity) {
+      // 집단용 인용 지표 - 반응, 의견, 분위기 등
+      return content.includes('반응') || 
+             content.includes('의견') || 
+             content.includes('목소리') ||
+             content.includes('분위기') ||
+             content.includes('들끓') ||
+             content.includes('환호') ||
+             content.includes('기대') ||
+             content.includes('열광') ||
+             content.includes('흥분') ||
+             content.includes('실망') ||
+             content.includes('분노') ||
+             content.includes('응원') ||
+             content.includes('축하') ||
+             content.includes('댓글') ||
+             content.includes('트윗') ||
+             content.includes('포스트');
+    } else {
+      // 개인용 인용 지표 - 발언, 언급, 인터뷰 등
+      return content.includes('말했') || 
+             content.includes('밝혔') || 
+             content.includes('언급') ||
+             content.includes('발언') ||
+             content.includes('said') ||
+             content.includes('stated') ||
+             content.includes('"');
+    }
+  };
+  
   // 1️⃣ First, check existing Knowledge Pool if available
   if (poolId) {
     const pool = activePools.get(poolId);
@@ -1283,14 +1370,8 @@ export async function fetchCharacterStatementEvidence(
       const poolMatches = pool.chunks.filter(chunk => {
         const content = `${chunk.title} ${chunk.snippet}`.toLowerCase();
         const nameMatch = content.includes(cleanName.toLowerCase());
-        // Check for actual quote indicators
-        const hasQuoteIndicator = content.includes('말했') || 
-                                   content.includes('밝혔') || 
-                                   content.includes('언급') ||
-                                   content.includes('발언') ||
-                                   content.includes('said') ||
-                                   content.includes('stated') ||
-                                   content.includes('"');
+        // 🎯 Step 65: Use entity-specific quote indicators
+        const hasQuoteIndicator = getQuoteIndicators(content);
         // 🎯 Step 63: Add topical alignment check
         const topicAligned = hasTopicalAlignment(content);
         return nameMatch && hasQuoteIndicator && topicAligned;
@@ -1330,14 +1411,8 @@ export async function fetchCharacterStatementEvidence(
         for (const chunk of chunks) {
           const content = `${chunk.title} ${chunk.snippet}`.toLowerCase();
           const nameMatch = content.includes(cleanName.toLowerCase());
-          const hasQuoteIndicator = content.includes('말했') || 
-                                     content.includes('밝혔') || 
-                                     content.includes('언급') ||
-                                     content.includes('발언') ||
-                                     content.includes('said') ||
-                                     content.includes('stated') ||
-                                     content.includes('"') ||
-                                     content.includes('인터뷰');
+          // 🎯 Step 65: Use entity-specific quote indicators for Google results
+          const hasQuoteIndicator = getQuoteIndicators(content);
           // 🎯 Step 63: Add topical alignment check for Google search results too
           const topicAligned = hasTopicalAlignment(content);
           
