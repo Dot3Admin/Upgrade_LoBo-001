@@ -1498,6 +1498,11 @@ export async function fetchCharacterStatementEvidence(
           // 🎯 Step 63: Add topical alignment check for Google search results too
           const topicAligned = hasTopicalAlignment(content);
           
+          // 🎯 Step 68 Debug: Log each condition for collective entities
+          if (isCollectiveEntity) {
+            console.log(`[🎯 Step 68 Debug] nameMatch=${nameMatch}, quoteIndicator=${hasQuoteIndicator}, topicAligned=${topicAligned} | snippet: "${content.substring(0, 80)}..."`);
+          }
+          
           if (nameMatch && hasQuoteIndicator && topicAligned) {
             evidenceSnippets.push({
               quote: chunk.snippet || '',
