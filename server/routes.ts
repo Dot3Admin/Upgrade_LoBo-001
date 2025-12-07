@@ -5722,8 +5722,12 @@ export async function setupDocumentFix(app: Express) {
         if (!evidence.hasVerifiedStatement) {
           console.log(`[🎯 Step 59] ❌ No verified statement from "${mainCharacter}" on "${verificationTopic}" - declining`);
           
-          // 🎭 몰입감 있는 거부 메시지 생성
-          const declineContent = `${mainCharacter} 님은 이 주제에 대해 발언한 기록을 찾지 못했습니다. 소환에 응하지 않았습니다.`;
+          // 🎯 Step 63: 개선된 SUMMON_FAILED 메시지 형식
+          // 형식: "[이름] 님이 소환에 응하지 않았습니다. ([주제]에 대해 공개적으로 언급하신 내용이 없습니다.)"
+          const shortTopic = verificationTopic.length > 30 
+            ? verificationTopic.substring(0, 30) + '...' 
+            : verificationTopic;
+          const declineContent = `${mainCharacter} 님이 소환에 응하지 않았습니다. (${shortTopic}에 대해 공개적으로 언급하신 내용이 없습니다.)`;
           
           // 거부 메시지 저장
           const declineMessage = await storage.createGroupChatMessage({
@@ -6092,6 +6096,27 @@ export async function setupDocumentFix(app: Express) {
           );
           
           console.log(`[✅ VERDICT v2] 완료 - Authority: ${debateScenario.analysis?.identified_authority}, 턴 수: ${debateScenario.turns.length}`);
+          
+          // 🎯 Step 63: 후속 질문에서 특정 인물만 요청한 경우 필터링
+          // "민희진 대표는 어떻게 생각해?" 같은 질문에서 민희진만 응답
+          if (isFollowUp && mainCharacter) {
+            const cleanMainChar = mainCharacter.replace(/[님씨대표]$/g, '').trim().toLowerCase();
+            const beforeCount = debateScenario.turns.length;
+            
+            debateScenario.turns = debateScenario.turns.filter(turn => {
+              if (!turn.name) return false;
+              const turnName = turn.name.toLowerCase();
+              // 이름이 mainCharacter를 포함하거나 mainCharacter가 이름을 포함하면 매칭
+              return turnName.includes(cleanMainChar) || cleanMainChar.includes(turnName.replace(/[님씨대표]/g, '').trim());
+            });
+            
+            console.log(`[🎯 Step 63] 후속 질문 필터링: "${mainCharacter}" → ${beforeCount}개 → ${debateScenario.turns.length}개 턴`);
+            
+            // 필터링 후 턴이 없으면 - 이미 SUMMON_FAILED 되어야 했는데 통과한 경우
+            if (debateScenario.turns.length === 0) {
+              console.warn(`[🎯 Step 63] ⚠️ 필터링 후 턴 없음 - 시나리오에서 "${mainCharacter}" 찾지 못함`);
+            }
+          }
           
           // 🎭 PARALLEL AVATAR: 비활성화됨 (2024-12-02)
           // 아바타 생성 기능이 비활성화되었습니다. Imagen 3 할당량 문제로 인해 일시 중지.

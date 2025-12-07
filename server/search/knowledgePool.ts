@@ -1259,6 +1259,23 @@ export async function fetchCharacterStatementEvidence(
   
   const evidenceSnippets: Array<{quote: string; source: string; url: string}> = [];
   
+  // 🎯 Step 63: Extract topical keywords for alignment check
+  // 주제 정렬 체크 - 증거가 실제 주제와 관련있는지 확인
+  const topicKeywords = coreKeywords.toLowerCase().split(/\s+/).filter(k => k.length >= 2);
+  console.log(`[🎯 Step 63] Topic keywords for alignment: [${topicKeywords.join(', ')}]`);
+  
+  // Helper function to check topical alignment
+  const hasTopicalAlignment = (content: string): boolean => {
+    const lowerContent = content.toLowerCase();
+    // At least one topic keyword must be present in the evidence
+    const matchedKeywords = topicKeywords.filter(keyword => lowerContent.includes(keyword));
+    const aligned = matchedKeywords.length > 0;
+    if (!aligned && topicKeywords.length > 0) {
+      console.log(`[🎯 Step 63] ❌ Topical misalignment: none of [${topicKeywords.join(', ')}] found in snippet`);
+    }
+    return aligned;
+  };
+  
   // 1️⃣ First, check existing Knowledge Pool if available
   if (poolId) {
     const pool = activePools.get(poolId);
@@ -1274,7 +1291,9 @@ export async function fetchCharacterStatementEvidence(
                                    content.includes('said') ||
                                    content.includes('stated') ||
                                    content.includes('"');
-        return nameMatch && hasQuoteIndicator;
+        // 🎯 Step 63: Add topical alignment check
+        const topicAligned = hasTopicalAlignment(content);
+        return nameMatch && hasQuoteIndicator && topicAligned;
       });
       
       if (poolMatches.length > 0) {
@@ -1319,8 +1338,10 @@ export async function fetchCharacterStatementEvidence(
                                      content.includes('stated') ||
                                      content.includes('"') ||
                                      content.includes('인터뷰');
+          // 🎯 Step 63: Add topical alignment check for Google search results too
+          const topicAligned = hasTopicalAlignment(content);
           
-          if (nameMatch && hasQuoteIndicator) {
+          if (nameMatch && hasQuoteIndicator && topicAligned) {
             evidenceSnippets.push({
               quote: chunk.snippet || '',
               source: chunk.title || '',
