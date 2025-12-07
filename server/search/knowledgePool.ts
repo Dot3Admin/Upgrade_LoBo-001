@@ -638,3 +638,444 @@ export function getPoolAsSearchChunks(poolId: string): SearchChunk[] {
   
   return pool.chunks.map(({ queryType, queryContext, addedAt, relevanceScore, ...searchChunk }) => searchChunk);
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// 🚀 PREEMPTIVE BACKGROUND SEARCH SYSTEM v1.0
+// 
+// Architecture:
+// - Turn 1 (after first answer) → Immediately start 2nd search in background
+// - Turn reaches halfway to next trigger → Start next search preemptively
+// - When user asks follow-up → Instantly use pre-loaded results (0s wait)
+// 
+// Trigger Pattern:
+//   Current triggers: 2 → 6 → 14 → 30
+//   Preemptive starts: 1 → 3 → 9 → 22 (halfway points)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+interface PreemptiveSearchResult {
+  searchNumber: number;
+  chunks: KnowledgeChunk[];
+  perspectiveSeeds: PerspectiveSeed[];
+  completedAt: Date;
+  status: 'pending' | 'running' | 'completed' | 'failed';
+}
+
+interface BackgroundSearchState {
+  poolId: string;
+  preloadedResults: Map<number, PreemptiveSearchResult>;  // searchNumber → result
+  currentSearchNumber: number;
+  isSearchRunning: boolean;
+  lastContext: string;
+}
+
+const backgroundSearchStates = new Map<string, BackgroundSearchState>();
+
+/**
+ * 🚀 Initialize background search state for a pool
+ * Called after initializeKnowledgePool completes
+ */
+export function initBackgroundSearch(poolId: string): void {
+  backgroundSearchStates.set(poolId, {
+    poolId,
+    preloadedResults: new Map(),
+    currentSearchNumber: 0,
+    isSearchRunning: false,
+    lastContext: ''
+  });
+  console.log(`[🚀 Preemptive] Background search state initialized for pool: ${poolId}`);
+}
+
+/**
+ * 🎯 Start preemptive background search (non-blocking)
+ * This runs in background and stores results for later use
+ */
+export async function startPreemptiveSearch(
+  poolId: string,
+  context: string,
+  targetSearchNumber: number
+): Promise<void> {
+  const state = backgroundSearchStates.get(poolId);
+  if (!state) {
+    console.log(`[🚀 Preemptive] No state found for pool: ${poolId}`);
+    return;
+  }
+  
+  // 🔧 Step 56 Fix: Only skip if COMPLETED, allow retry for failed searches
+  const existingResult = state.preloadedResults.get(targetSearchNumber);
+  if (existingResult) {
+    if (existingResult.status === 'completed') {
+      console.log(`[🚀 Preemptive] Search #${targetSearchNumber} already completed, skipping`);
+      return;
+    }
+    if (existingResult.status === 'running') {
+      console.log(`[🚀 Preemptive] Search #${targetSearchNumber} already running, skipping`);
+      return;
+    }
+    // If 'failed', delete and retry
+    if (existingResult.status === 'failed') {
+      console.log(`[🚀 Preemptive] Search #${targetSearchNumber} previously failed, retrying...`);
+      state.preloadedResults.delete(targetSearchNumber);
+    }
+  }
+  
+  if (state.isSearchRunning) {
+    console.log(`[🚀 Preemptive] Another search already running, skipping`);
+    return;
+  }
+  
+  state.isSearchRunning = true;
+  state.lastContext = context;
+  
+  console.log(`[🚀 Preemptive] 🔥 Starting background Deep Search #${targetSearchNumber}`);
+  const startTime = Date.now();
+  
+  // Mark as pending
+  state.preloadedResults.set(targetSearchNumber, {
+    searchNumber: targetSearchNumber,
+    chunks: [],
+    perspectiveSeeds: [],
+    completedAt: new Date(),
+    status: 'running'
+  });
+  
+  try {
+    // Run deep search (this is the actual search logic)
+    const result = await performPreemptiveDeepSearch(poolId, context, targetSearchNumber);
+    
+    const elapsed = Date.now() - startTime;
+    
+    // Store result
+    state.preloadedResults.set(targetSearchNumber, {
+      searchNumber: targetSearchNumber,
+      chunks: result.chunks,
+      perspectiveSeeds: result.perspectiveSeeds,
+      completedAt: new Date(),
+      status: 'completed'
+    });
+    
+    console.log(`[🚀 Preemptive] ✅ Background Search #${targetSearchNumber} completed in ${elapsed}ms`);
+    console.log(`[🚀 Preemptive] 📦 Preloaded: ${result.chunks.length} chunks, ${result.perspectiveSeeds.length} perspectives`);
+    
+  } catch (error) {
+    console.error(`[🚀 Preemptive] ❌ Background Search #${targetSearchNumber} failed:`, error);
+    state.preloadedResults.set(targetSearchNumber, {
+      searchNumber: targetSearchNumber,
+      chunks: [],
+      perspectiveSeeds: [],
+      completedAt: new Date(),
+      status: 'failed'
+    });
+  } finally {
+    state.isSearchRunning = false;
+  }
+}
+
+/**
+ * 🔍 Perform the actual preemptive deep search
+ * Similar to checkAndPerformDeepSearch but without modifying pool state
+ */
+async function performPreemptiveDeepSearch(
+  poolId: string,
+  currentContext: string,
+  searchNumber: number
+): Promise<{ chunks: KnowledgeChunk[]; perspectiveSeeds: PerspectiveSeed[] }> {
+  const pool = activePools.get(poolId);
+  if (!pool) return { chunks: [], perspectiveSeeds: [] };
+  
+  console.log(`[🚀 Preemptive] 🔍 Executing Deep Search #${searchNumber}`);
+  
+  // Scaling volume based on search number
+  const baseResults = 8;
+  const scalingFactor = Math.min(searchNumber, 4);
+  const maxResultsPerQuery = baseResults + (scalingFactor - 1) * 4;
+  
+  // Extract keywords
+  const extractKeywords = (text: string): string[] => {
+    const words = text.match(/[가-힣a-zA-Z]{2,}/g) || [];
+    const stopwords = ['으로', '에서', '입니다', '합니다', '있습니다', '하는', '하고', '되는', '것이', '이런', '저런', '어떤', 'the', 'is', 'are', 'what', 'how', '대해', '대한', '관해', '무엇'];
+    return words.filter(w => !stopwords.includes(w.toLowerCase()));
+  };
+  
+  const currentKeywords = extractKeywords(currentContext);
+  const topicKeywords = extractKeywords(pool.topic);
+  const coreKeywords = [...new Set([...currentKeywords.slice(0, 3), ...topicKeywords.slice(0, 2)])];
+  
+  if (coreKeywords.length === 0) {
+    return { chunks: [], perspectiveSeeds: [] };
+  }
+  
+  // Horizontal queries
+  const horizontalQueries = [
+    `${coreKeywords.join(' ')} 관련 인물 전문가 입장`,
+    `${coreKeywords.join(' ')} 반대 의견 비판 논란`,
+    `${coreKeywords.join(' ')} 관련 조직 단체 2025`
+  ];
+  
+  // Vertical queries
+  const verticalQueries = [
+    `${coreKeywords.join(' ')} 근본 원인 배경 역사`,
+    `${coreKeywords.join(' ')} 심층 분석 통계 데이터 2025`,
+    `${coreKeywords.join(' ')} 전문가 분석 해설 의견`
+  ];
+  
+  const existingUrls = new Set(pool.chunks.map(c => c.url));
+  const allNewChunks: KnowledgeChunk[] = [];
+  
+  try {
+    // Use Promise.allSettled for partial results (no global timeout failure)
+    const allPromises = [
+      ...horizontalQueries.map(async (query) => {
+        try {
+          const chunks = await Promise.race([
+            executeGoogleSearch(query, maxResultsPerQuery, true, false),
+            new Promise<SearchChunk[]>((_, reject) => 
+              setTimeout(() => reject(new Error('Query timeout')), 20000)
+            )
+          ]);
+          return chunks.map(c => ({
+            ...c,
+            queryType: 'horizontal' as const,
+            queryContext: `Preemptive #${searchNumber}: ${query.slice(0, 30)}`,
+            addedAt: new Date()
+          }));
+        } catch {
+          return [];
+        }
+      }),
+      ...verticalQueries.map(async (query) => {
+        try {
+          const chunks = await Promise.race([
+            executeGoogleSearch(query, maxResultsPerQuery, true, false),
+            new Promise<SearchChunk[]>((_, reject) => 
+              setTimeout(() => reject(new Error('Query timeout')), 20000)
+            )
+          ]);
+          return chunks.map(c => ({
+            ...c,
+            queryType: 'vertical' as const,
+            queryContext: `Preemptive #${searchNumber}: ${query.slice(0, 30)}`,
+            addedAt: new Date()
+          }));
+        } catch {
+          return [];
+        }
+      })
+    ];
+    
+    // Use allSettled to get partial results even if some fail
+    const results = await Promise.allSettled(allPromises);
+    
+    for (const result of results) {
+      if (result.status === 'fulfilled') {
+        for (const chunk of result.value) {
+          if (!existingUrls.has(chunk.url)) {
+            existingUrls.add(chunk.url);
+            allNewChunks.push(chunk);
+          }
+        }
+      }
+    }
+    
+    console.log(`[🚀 Preemptive] Collected ${allNewChunks.length} new chunks`);
+    
+  } catch (error) {
+    console.error('[🚀 Preemptive] Search execution error:', error);
+  }
+  
+  // Extract perspectives
+  const perspectiveSeeds = extractPerspectivesFromChunks(allNewChunks, pool.topic);
+  
+  return { chunks: allNewChunks, perspectiveSeeds };
+}
+
+/**
+ * 📦 Get preloaded search results and apply to pool
+ * Returns true if preloaded results were available
+ */
+export function applyPreloadedResults(
+  poolId: string,
+  searchNumber: number
+): { applied: boolean; chunks: KnowledgeChunk[]; perspectiveSeeds: PerspectiveSeed[] } {
+  const state = backgroundSearchStates.get(poolId);
+  const pool = activePools.get(poolId);
+  
+  if (!state || !pool) {
+    return { applied: false, chunks: [], perspectiveSeeds: [] };
+  }
+  
+  const preloaded = state.preloadedResults.get(searchNumber);
+  
+  if (!preloaded || preloaded.status !== 'completed') {
+    console.log(`[🚀 Preemptive] No preloaded results for Search #${searchNumber} (status: ${preloaded?.status || 'none'})`);
+    return { applied: false, chunks: [], perspectiveSeeds: [] };
+  }
+  
+  // Apply chunks to pool (deduplicated)
+  const existingUrls = new Set(pool.chunks.map(c => c.url));
+  const newChunks: KnowledgeChunk[] = [];
+  
+  for (const chunk of preloaded.chunks) {
+    if (!existingUrls.has(chunk.url)) {
+      existingUrls.add(chunk.url);
+      newChunks.push(chunk);
+      pool.chunks.push(chunk);
+    }
+  }
+  
+  pool.lastUpdatedAt = new Date();
+  
+  // Remove from preloaded cache (already applied)
+  state.preloadedResults.delete(searchNumber);
+  
+  console.log(`[🚀 Preemptive] ✅ Applied preloaded Search #${searchNumber}: ${newChunks.length} new chunks added`);
+  console.log(`[🚀 Preemptive] 📊 Total pool chunks: ${pool.chunks.length}`);
+  
+  return { 
+    applied: true, 
+    chunks: newChunks, 
+    perspectiveSeeds: preloaded.perspectiveSeeds 
+  };
+}
+
+/**
+ * 🎯 Check and trigger preemptive search based on turn count
+ * 
+ * Logic:
+ * - Turn 1: Start search for interval #1 (normally triggers at turn 2)
+ * - Turn reaches halfway to next trigger: Start next search
+ * 
+ * Example with intervals 2→6→14→30:
+ * - Turn 1: Start search #1 (halfwayTarget = 2/2 = 1)
+ * - Turn 3: Start search #2 (halfwayTarget = 6/2 = 3, since we're at turn 3)
+ * - Turn 9: Start search #3 (halfwayTarget = 14/2 ~= 7-9)
+ */
+export function checkAndStartPreemptiveSearch(
+  poolId: string,
+  context: string
+): void {
+  const pool = activePools.get(poolId);
+  const state = backgroundSearchStates.get(poolId);
+  
+  if (!pool || !state) return;
+  
+  const currentTurn = pool.turnCount;
+  const nextSearchTurn = pool.nextSearchTurn;
+  const nextSearchNumber = pool.searchCount + 1;
+  
+  // Calculate halfway point
+  // For first search: if nextSearchTurn is 2, halfway is 1
+  // For second search: if nextSearchTurn is 6, halfway is 3
+  const halfwayTurn = Math.floor(nextSearchTurn / 2);
+  
+  console.log(`[🚀 Preemptive] Turn check: current=${currentTurn}, nextTrigger=${nextSearchTurn}, halfway=${halfwayTurn}`);
+  
+  // Trigger preemptive search if we're at or past halfway
+  if (currentTurn >= halfwayTurn && !state.preloadedResults.has(nextSearchNumber)) {
+    console.log(`[🚀 Preemptive] 🎯 Halfway trigger! Starting preemptive Search #${nextSearchNumber}`);
+    
+    // Start in background (non-blocking)
+    startPreemptiveSearch(poolId, context, nextSearchNumber)
+      .catch(err => console.error('[🚀 Preemptive] Background search error:', err));
+  }
+}
+
+/**
+ * 🚀 Trigger immediate background search after first answer
+ * Called at the end of Phase 2 debate generation
+ */
+export function triggerImmediateBackgroundSearch(
+  poolId: string,
+  context: string
+): void {
+  const pool = activePools.get(poolId);
+  if (!pool) return;
+  
+  // Initialize background state if needed
+  if (!backgroundSearchStates.has(poolId)) {
+    initBackgroundSearch(poolId);
+  }
+  
+  console.log(`[🚀 Preemptive] 🔥 Immediate trigger after first answer`);
+  
+  // Start search #1 immediately (normally would wait until turn 2)
+  startPreemptiveSearch(poolId, context, 1)
+    .catch(err => console.error('[🚀 Preemptive] Immediate search error:', err));
+}
+
+/**
+ * 🔍 Enhanced deep search that uses preloaded results if available
+ * This replaces direct calls to checkAndPerformDeepSearch
+ */
+export async function performDeepSearchWithPreload(
+  poolId: string,
+  agentName: string,
+  currentContext: string
+): Promise<{ 
+  shouldSearch: boolean; 
+  newChunks: KnowledgeChunk[]; 
+  perspectiveSeeds: PerspectiveSeed[];
+  wasPreloaded: boolean;
+}> {
+  const pool = activePools.get(poolId);
+  if (!pool) return { shouldSearch: false, newChunks: [], perspectiveSeeds: [], wasPreloaded: false };
+  
+  const searchNumber = pool.searchCount + 1;
+  
+  // Try to use preloaded results first
+  const preloaded = applyPreloadedResults(poolId, searchNumber);
+  
+  if (preloaded.applied) {
+    console.log(`[🧠 Knowledge Pool] ⚡ Using preloaded Deep Search #${searchNumber} (0s wait!)`);
+    
+    // Advance search interval
+    advanceSearchInterval(poolId);
+    
+    // Start next preemptive search
+    checkAndStartPreemptiveSearch(poolId, currentContext);
+    
+    return {
+      shouldSearch: true,
+      newChunks: preloaded.chunks,
+      perspectiveSeeds: preloaded.perspectiveSeeds,
+      wasPreloaded: true
+    };
+  }
+  
+  // Fallback to regular deep search if no preloaded results
+  console.log(`[🧠 Knowledge Pool] No preloaded results, performing regular Deep Search #${searchNumber}`);
+  
+  const result = await checkAndPerformDeepSearch(poolId, agentName, currentContext);
+  
+  if (result.shouldSearch) {
+    advanceSearchInterval(poolId);
+    
+    // Start next preemptive search
+    checkAndStartPreemptiveSearch(poolId, currentContext);
+  }
+  
+  return { ...result, wasPreloaded: false };
+}
+
+/**
+ * Get background search status for debugging
+ */
+export function getBackgroundSearchStatus(poolId: string): {
+  isRunning: boolean;
+  preloadedCount: number;
+  preloadedNumbers: number[];
+} {
+  const state = backgroundSearchStates.get(poolId);
+  if (!state) {
+    return { isRunning: false, preloadedCount: 0, preloadedNumbers: [] };
+  }
+  
+  const completedNumbers = Array.from(state.preloadedResults.entries())
+    .filter(([_, r]) => r.status === 'completed')
+    .map(([num, _]) => num);
+  
+  return {
+    isRunning: state.isSearchRunning,
+    preloadedCount: completedNumbers.length,
+    preloadedNumbers: completedNumbers
+  };
+}

@@ -2285,14 +2285,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const { 
             getKnowledgePool, 
             getPoolAsSearchChunks,
-            checkAndPerformDeepSearch,
             incrementTurnCount,
             shouldTriggerDeepSearch,
-            advanceSearchInterval
+            // 🚀 Step 56: Preemptive Background Search
+            performDeepSearchWithPreload,
+            checkAndStartPreemptiveSearch,
+            initBackgroundSearch,
+            getBackgroundSearchStatus
           } = await import('./search/knowledgePool');
           
           const pool = getKnowledgePool(poolId);
           if (pool) {
+            // Initialize background search state if needed
+            initBackgroundSearch(poolId);
+            
             // 턴 카운트 증가
             const newTurnCount = incrementTurnCount(poolId);
             console.log(`[🧠 EXPAND SPEAKER] 턴 카운트 증가: ${newTurnCount}`);
@@ -2301,16 +2307,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const chunks = getPoolAsSearchChunks(poolId);
             knowledgeContext = chunks.slice(0, 10).map(c => `[${c.title}] ${c.snippet}`);
             
+            // 🚀 Step 56: Check if preemptive search is ready
+            const bgStatus = getBackgroundSearchStatus(poolId);
+            console.log(`[🚀 Step 56] Background Search Status: running=${bgStatus.isRunning}, preloaded=${bgStatus.preloadedCount}`);
+            
             // Deep Search 트리거 체크
             const shouldDeepSearch = shouldTriggerDeepSearch(poolId);
             
             if (shouldDeepSearch) {
               console.log(`[🧠 EXPAND SPEAKER] 🔍 Deep Search Mode 트리거 (턴 ${newTurnCount})`);
-              const deepSearchResult = await checkAndPerformDeepSearch(
+              
+              // 🚀 Step 56: Use preloaded results if available (0s wait!)
+              const deepSearchResult = await performDeepSearchWithPreload(
                 poolId,
                 'VERDICT',
                 question || speakerName
               );
+              
+              if (deepSearchResult.wasPreloaded) {
+                console.log(`[🚀 Step 56] ⚡ Preloaded 결과 사용! (대기 시간: 0초)`);
+              }
               
               if (deepSearchResult.newChunks.length > 0) {
                 const newChunkTexts = deepSearchResult.newChunks.slice(0, 8).map(c => `[NEW] [${c.title}] ${c.snippet}`);
@@ -2323,10 +2339,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 console.log(`[🎭 EXPAND SPEAKER] ${discoveredPerspectives.length}개 새 관점 발견`);
               }
               
-              // 다음 지수적 간격으로 진행
-              advanceSearchInterval(poolId);
+              // Note: advanceSearchInterval is now called inside performDeepSearchWithPreload
             } else {
               console.log(`[🧠 EXPAND SPEAKER] ⚡ Fast Mode (턴 ${newTurnCount}) - Knowledge Pool만 사용`);
+              
+              // 🚀 Step 56: Check and start preemptive search for next interval
+              checkAndStartPreemptiveSearch(poolId, question || speakerName);
             }
           }
         } catch (poolError) {
@@ -5520,7 +5538,13 @@ export async function setupDocumentFix(app: Express) {
         deleteKnowledgePool,
         incrementTurnCount,
         shouldTriggerDeepSearch,
-        advanceSearchInterval
+        advanceSearchInterval,
+        // 🚀 Preemptive Background Search (Step 56)
+        initBackgroundSearch,
+        triggerImmediateBackgroundSearch,
+        checkAndStartPreemptiveSearch,
+        performDeepSearchWithPreload,
+        getBackgroundSearchStatus
       } = await import('./search/knowledgePool');
       
       // 🎭 새 관점 저장소 (Deep Search에서 발견된 관점)
@@ -5701,16 +5725,26 @@ export async function setupDocumentFix(app: Express) {
           // 🧠 Step 51: Fast Mode vs Deep Search Mode 결정
           // 🔍 지수적 간격: 2턴 → 6턴(+4) → 14턴(+8) → 30턴(+16) ...
           if (activePoolId) {
+            // 🚀 Step 56: Initialize background search state
+            initBackgroundSearch(activePoolId);
+            
             // 지수적 간격 기반 Deep Search 트리거 결정
             const shouldDeepSearch = shouldTriggerDeepSearch(activePoolId);
             
             if (shouldDeepSearch) {
               console.log(`[🧠 Step 51] 🔍 Deep Search Mode 트리거 (질문 ${newTurnCount}번째, 지수적 간격)`);
-              const deepSearchResult = await checkAndPerformDeepSearch(
+              
+              // 🚀 Step 56: Use preemptive search with preloaded results
+              const deepSearchResult = await performDeepSearchWithPreload(
                 activePoolId,
                 'VERDICT',
                 question.trim()
               );
+              
+              if (deepSearchResult.wasPreloaded) {
+                console.log(`[🚀 Step 56] ⚡ Preloaded 결과 사용! (대기 시간: 0초)`);
+              }
+              
               if (deepSearchResult.newChunks.length > 0) {
                 const newChunkTexts = deepSearchResult.newChunks.slice(0, 8).map(c => `[NEW] [${c.title}] ${c.snippet}`);
                 knowledgeContext = [...newChunkTexts, ...knowledgeContext.slice(0, 10)];
@@ -5726,10 +5760,12 @@ export async function setupDocumentFix(app: Express) {
                 console.log(`[🎭 Step 51] ${newPerspectives.length}개 새 관점 추가 (누적: ${discoveredPerspectives.length}개) - 토론에 주입 예정`);
               }
               
-              // 🔍 다음 지수적 간격으로 진행 (2→4→8→16...)
-              advanceSearchInterval(activePoolId);
+              // Note: advanceSearchInterval is now called inside performDeepSearchWithPreload
             } else {
               console.log(`[🧠 Step 51] ⚡ Fast Mode (질문 ${newTurnCount}번째) - Knowledge Pool만 사용`);
+              
+              // 🚀 Step 56: Check and start preemptive search for next interval
+              checkAndStartPreemptiveSearch(activePoolId, question.trim());
             }
           } else {
             console.log(`[🧠 Step 51] ⚠️ No active pool - Native Google Search만 사용`);
@@ -6127,6 +6163,21 @@ export async function setupDocumentFix(app: Express) {
           });
           
           console.log(`[🎭 VERDICT v2] 전체 완료: ${debateScenario.turns.length}턴, Authority: ${debateScenario.analysis?.identified_authority}`);
+          
+          // ═══════════════════════════════════════════════════════════════════════════════
+          // 🚀 Step 56: Preemptive Background Search - 첫 답변 완료 후 즉시 2차 검색 시작
+          // ═══════════════════════════════════════════════════════════════════════════════
+          if (poolId) {
+            console.log(`[🚀 Step 56] Phase 2 완료 → 백그라운드 검색 트리거`);
+            
+            // Initialize background search state if not exists
+            initBackgroundSearch(poolId);
+            
+            // Trigger immediate background search for next round
+            triggerImmediateBackgroundSearch(poolId, question.trim());
+            
+            console.log(`[🚀 Step 56] ✅ 백그라운드 Deep Search 시작됨 - 사용자 대기 시간 0초!`);
+          }
           
         } catch (error) {
           console.error(`[❌ VERDICT v2] 생성 오류:`, error);

@@ -56,6 +56,13 @@ The backend uses Node.js with Express.js (TypeScript) and Replit Auth for sessio
     - **Search Noise Filtering**: Ignores political side-effects (e.g., "R&D Budget" articles) in technical queries
     - **Technical Expertise Validation**: Verifies each character can discuss the core question before finalizing
     - **Stakeholder Mandate**: Requires citizen representatives for social impact topics (taxes, housing, education)
+-   **Preemptive Background Search (Step 56)**: Zero-wait Deep Search architecture that eliminates 15-second user delays. Features:
+    - **Immediate Background Trigger**: Starts 2nd Deep Search immediately after Phase 2 completion (turn 1)
+    - **Halfway Trigger Logic**: Preemptively starts next search when current turn reaches halfway to next trigger interval
+    - **Trigger Pattern**: Original triggers at 2→6→14→30, preemptive starts at 1→3→9→22 (halfway points)
+    - **Promise.allSettled**: Uses partial results approach instead of all-or-nothing timeout, allowing recovery from individual query failures
+    - **Failed Search Retry**: Automatically retries failed background searches on next request
+    - **Preloaded Results Cache**: Stores completed search results for instant retrieval when user asks follow-up questions
 
 ### System Design Choices
 The database uses PostgreSQL (Neon serverless) with Drizzle ORM. The schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings. Structured Timeline Data is stored in a `timeline_data` (JSONB) field.
