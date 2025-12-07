@@ -5713,6 +5713,11 @@ export async function setupDocumentFix(app: Express) {
       // 검증 주제: 후속 질문이면 originalTopic, 아니면 현재 question 사용
       const verificationTopic = isFollowUp && originalTopic ? originalTopic : question.trim();
       
+      // 🎯 Step 63 Fix: 증거 검증 상태 플래그 (Phase 2에서 확인)
+      let evidenceVerificationFailed = false;
+      let failedCharacterName = '';
+      let failedTopic = '';
+      
       if (mainCharacter) {
         console.log(`[🎯 Step 59] Specific character requested: "${mainCharacter}" on "${verificationTopic}" (isFollowUp: ${isFollowUp})`);
         
@@ -5721,6 +5726,11 @@ export async function setupDocumentFix(app: Express) {
         
         if (!evidence.hasVerifiedStatement) {
           console.log(`[🎯 Step 59] ❌ No verified statement from "${mainCharacter}" on "${verificationTopic}" - declining`);
+          
+          // 🎯 Step 63 Fix: 플래그 설정 (Phase 2에서 조기 종료용)
+          evidenceVerificationFailed = true;
+          failedCharacterName = mainCharacter;
+          failedTopic = verificationTopic;
           
           // 🎯 Step 63: 개선된 SUMMON_FAILED 메시지 형식
           // 형식: "[이름] 님이 소환에 응하지 않았습니다. ([주제]에 대해 공개적으로 언급하신 내용이 없습니다.)"
@@ -5923,6 +5933,13 @@ export async function setupDocumentFix(app: Express) {
       // ═══════════════════════════════════════════════════════════════════════════════
       setImmediate(async () => {
         try {
+          // 🎯 Step 63 Fix: 증거 검증 실패 시 Phase 2 조기 종료
+          if (evidenceVerificationFailed) {
+            console.log(`[🎯 Step 63] ⛔ Phase 2 스킵 - 증거 검증 실패: "${failedCharacterName}" on "${failedTopic}"`);
+            broadcastGroupChatStatus(groupChatId, 'typing_end');
+            return; // Phase 2 완전 종료
+          }
+          
           console.log(`[🎭 VERDICT DEBATE] Phase 2 시나리오 생성 시작: question="${question.trim()}"`);
           
           // 🧠 Step 51: Knowledge Pool 완료 대기 (병렬 실행 결과)
