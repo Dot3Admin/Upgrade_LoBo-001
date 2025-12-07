@@ -2428,11 +2428,91 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log(`[🎭 EXPAND SPEAKER] ${speakerName} (${speakerTitle}) - hasSpokenBefore: ${isExisting !== false}, question: "${originalQuestion?.slice(0, 50) || 'N/A'}...", context: ${previousDialogue.length} messages`);
       
+      // 🎯 Step 60a: Evidence-gated casting for new speakers (follow-up questions)
+      // Treat undefined/null as "new speaker" - only explicit true means existing
+      // This ensures we verify evidence for any speaker not explicitly marked as existing
+      const isNewSpeaker = isExisting !== true;
+      
+      // 🚫 Step 60a: Filter out hosts/anchors/reporters - they shouldn't have debate opinions
+      // Extended taxonomy to catch various journalist/host roles
+      const hostPatterns = [
+        '진행자', '앵커', 'MC', '사회자', 'host', 'anchor', '아나운서',
+        '뉴스룸', '뉴스', '기자', '해설위원', '해설', '보도', '캐스터',
+        '리포터', 'reporter', 'journalist', 'correspondent', '특파원'
+      ];
+      const combinedText = `${speakerName} ${speakerTitle || ''}`.toLowerCase();
+      const isHost = hostPatterns.some(pattern => combinedText.includes(pattern.toLowerCase()));
+      
+      if (isHost) {
+        console.log(`[🚫 Step 60a] Blocked host/anchor: ${speakerName} (${speakerTitle}) - hosts shouldn't have debate opinions`);
+        return res.status(400).json({
+          success: false,
+          message: `진행자/앵커는 토론에서 의견을 제시할 수 없습니다. 다른 인물을 선택해주세요.`,
+          errorCode: 'HOST_BLOCKED'
+        });
+      }
+      
+      // 🎯 Step 60b: Store evidence for temporal context injection
+      let verifiedEvidence: Array<{ quote: string; source: string; url: string }> = [];
+      
+      // 🎯 Step 60a/60b: Fetch evidence for ALL speakers (verification for new, temporal context for all)
+      if (originalQuestion) {
+        console.log(`[🎯 Step 60] Fetching evidence for ${isNewSpeaker ? 'NEW' : 'existing'} speaker: ${speakerName}`);
+        
+        try {
+          const { fetchCharacterStatementEvidence } = await import('./search/knowledgePool');
+          
+          const evidence = await fetchCharacterStatementEvidence(
+            speakerName,
+            originalQuestion,
+            poolId || undefined
+          );
+          
+          // 🎯 Step 60a: Block new speakers without verified statements
+          if (isNewSpeaker && !evidence.hasVerifiedStatement) {
+            console.log(`[🚫 Step 60a] No verified statement for NEW speaker ${speakerName} on topic "${originalQuestion.slice(0, 30)}..."`);
+            return res.status(400).json({
+              success: false,
+              message: `${speakerName}님의 해당 주제에 대한 발언 기록을 찾을 수 없습니다. 검증된 발언이 있는 인물만 토론에 참여할 수 있습니다.`,
+              errorCode: 'NO_VERIFIED_STATEMENT',
+              speakerName,
+              topic: originalQuestion.slice(0, 50)
+            });
+          }
+          
+          // 🎯 Step 60b: Store evidence for temporal context (for all speakers)
+          if (evidence.hasVerifiedStatement) {
+            verifiedEvidence = evidence.evidenceSnippets;
+            console.log(`[✅ Step 60] Found ${evidence.evidenceSnippets.length} verified statements for ${speakerName}`);
+          }
+        } catch (err) {
+          // 🎯 Step 60a Fix: Fail hard for new speakers if evidence check fails
+          if (isNewSpeaker) {
+            console.error(`[❌ Step 60a] Evidence check failed for NEW speaker, blocking:`, err);
+            return res.status(500).json({
+              success: false,
+              message: `${speakerName}님의 발언 검증 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.`,
+              errorCode: 'EVIDENCE_CHECK_FAILED'
+            });
+          }
+          console.warn(`[⚠️ Step 60] Evidence check failed for existing speaker, allowing:`, err);
+        }
+      }
+      
       // 🎭 Step 46 Fix: 대화 맥락이 없어도 "첫 등장 자기소개" 모드로 진행
       const isFirstAppearance = previousDialogue.length === 0;
       
       // 확장 발언 생성
       const { generateExpandedSpeakerResponse } = await import('./search/searchClient');
+      
+      // 🎯 Step 60b: Build evidence context string for temporal context injection
+      let evidenceContext = '';
+      if (verifiedEvidence.length > 0) {
+        evidenceContext = verifiedEvidence
+          .slice(0, 3)
+          .map((e, i) => `📰 발언 ${i+1}: "${e.quote.slice(0, 200)}..." (출처: ${e.source})`)
+          .join('\n');
+      }
       
       const expandedResponse = await generateExpandedSpeakerResponse(
         speakerName,
@@ -2441,7 +2521,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         originalQuestion,
         isExisting !== false, // 기본적으로 기존 발언자로 취급
         searchContext,
-        isFirstAppearance  // 🎭 Step 46 Fix: 첫 등장 자기소개 모드
+        isFirstAppearance,  // 🎭 Step 46 Fix: 첫 등장 자기소개 모드
+        evidenceContext     // 🎯 Step 60b: Temporal context from verified evidence
       );
       
       // 메시지 형식화

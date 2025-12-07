@@ -3698,7 +3698,8 @@ export async function generateExpandedSpeakerResponse(
   originalQuestion: string,
   hasSpokenBefore: boolean,
   searchContext?: string,
-  isFirstAppearance: boolean = false  // 🎭 Step 46 Fix: 첫 등장 자기소개 모드
+  isFirstAppearance: boolean = false,  // 🎭 Step 46 Fix: 첫 등장 자기소개 모드
+  evidenceContext?: string  // 🎯 Step 60b: Verified evidence with temporal context
 ): Promise<ExpandedSpeakerResponse> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -3750,6 +3751,16 @@ ${!isFirstAppearance && originalQuestion ? `📋 ORIGINAL QUESTION: "${originalQ
 ${!isFirstAppearance && previousContext ? `📜 PREVIOUS DIALOGUE CONTEXT:\n${previousContext}\n` : ''}
 
 ${searchContext ? `📰 SEARCH RESULTS FOR CONTEXT:\n${searchContext}\n` : ''}
+
+${evidenceContext ? `📋 VERIFIED STATEMENTS BY ${speakerName.toUpperCase()}:
+${evidenceContext}
+
+⏰ TEMPORAL CONTEXT RULE:
+- If these statements were made in the past, you MUST acknowledge the time context
+- Use phrases like "이전에 제가 언급한 적 있는데..." or "그때 당시에는..."
+- Do NOT present past statements as if they were made just now
+- If statement was before a major event (군입대, 사임, 선거 등), mention that context
+` : ''}
 
 🎬 YOUR TASK:
 Generate ${isFirstAppearance ? 'a SELF-INTRODUCTION' : 'an ADDITIONAL response'} from "${speakerName}" that:
