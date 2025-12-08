@@ -306,8 +306,54 @@ export async function executeGoogleSearch(
   maxResults: number = 15,
   skipKeywordExtraction: boolean = false,
   enableSmartExpansion: boolean = true,
-  skipTemporalFilter: boolean = false  // 🎯 Step 59: Skip strict temporal filtering for evidence search
+  skipTemporalFilter: boolean = false,  // 🎯 Step 59: Skip strict temporal filtering for evidence search
+  skipCache: boolean = false  // 🔄 SWR 백그라운드 갱신용 캐시 우회
 ): Promise<SearchChunk[]> {
+  // ============================================
+  // 0단계: 영구 공유 캐시 조회 (Knowledge Pool)
+  // ============================================
+  if (!skipCache) {
+    try {
+      const cachedData = await getCachedResults(query);
+      if (cachedData && cachedData.results.length > 0) {
+        const cachedResults: SearchChunk[] = cachedData.results.map(r => ({
+          url: r.url,
+          title: r.title,
+          snippet: r.snippet,
+          publishedTime: r.publishedAt?.toISOString()
+        }));
+        
+        console.log(`[🌐 공유 캐시 HIT] "${query.substring(0, 40)}..." (${cachedData.hitCount}회 사용, stale: ${cachedData.isStale})`);
+        
+        // Stale-While-Revalidate: stale면 백그라운드 갱신 트리거
+        if (cachedData.isStale) {
+          console.log(`[🔄 SWR] Stale 캐시 감지, 백그라운드 갱신 시작`);
+          setTimeout(async () => {
+            try {
+              // skipCache=true로 재귀 호출 방지
+              const freshResults = await executeGoogleSearch(query, maxResults, skipKeywordExtraction, enableSmartExpansion, skipTemporalFilter, true);
+              if (freshResults.length > 0) {
+                await refreshStaleCache(cachedData.id, freshResults.map(r => ({
+                  url: r.url,
+                  title: r.title,
+                  snippet: r.snippet || '',
+                  publishedAt: r.publishedTime ? new Date(r.publishedTime) : undefined
+                })));
+                console.log(`[🔄 SWR] 백그라운드 갱신 완료: ${freshResults.length}개 결과`);
+              }
+            } catch (err) {
+              console.error('[❌ SWR 백그라운드 갱신 실패]', err);
+            }
+          }, 100);
+        }
+        
+        return cachedResults;
+      }
+    } catch (cacheError) {
+      console.error('[⚠️ 캐시 조회 실패, 직접 검색 진행]', cacheError);
+    }
+  }
+
   const MAX_RETRIES = 2;
   const BASE_DELAY = 1000;
   
@@ -497,6 +543,16 @@ export async function executeGoogleSearch(
       console.log(`[✅ 검색 완료] ${limitedChunks.length}개 결과 반환 (요청: ${maxResults}개)`);
       if (limitedChunks.length > 0) {
         console.log('  샘플 소스:', limitedChunks[0].title, '-', limitedChunks[0].url);
+        
+        // 영구 공유 캐시에 저장 (비동기, 응답 지연 없음)
+        cacheSearchResults(query, limitedChunks.map(r => ({
+          url: r.url,
+          title: r.title,
+          snippet: r.snippet || '',
+          publishedAt: r.publishedTime ? new Date(r.publishedTime) : undefined
+        })), skipKeywordExtraction ? 'news' : 'general').catch(err => {
+          console.error('[⚠️ 캐시 저장 실패]', err);
+        });
       }
       
       return limitedChunks;
