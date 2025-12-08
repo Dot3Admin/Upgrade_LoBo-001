@@ -5701,13 +5701,16 @@ export async function setupDocumentFix(app: Express) {
         const { streamTextToClient, broadcastGroupChatMessage, broadcastGroupChatStatus } = await import('./broadcast');
         
         // 캐시된 메시지들을 순차적으로 스트리밍
-        for (let i = 0; i < cachedDebate.messages.length; i++) {
-          const msg = cachedDebate.messages[i];
+        const validMessages = cachedDebate.messages.filter(m => m && m.content);
+        console.log(`[🎭 Step 84] 유효 메시지: ${validMessages.length}/${cachedDebate.messages.length}`);
+        
+        for (let i = 0; i < validMessages.length; i++) {
+          const msg = validMessages[i];
           
           // 메시지 저장
           const savedMessage = await storage.createGroupChatMessage({
             groupChatId: groupChatId,
-            content: msg.content,
+            content: msg.content || '',
             senderId: null,
             senderName: null,
             agentId: msg.agentId || null,
@@ -5722,7 +5725,7 @@ export async function setupDocumentFix(app: Express) {
           });
           
           // 스트리밍 효과 (사용자 경험 유지)
-          const displayContent = msg.content;
+          const displayContent = msg.content || '';
           const chunkSize = 12;
           const chunks = [];
           for (let j = 0; j < displayContent.length; j += chunkSize) {
@@ -5753,12 +5756,12 @@ export async function setupDocumentFix(app: Express) {
           });
           
           // 턴 간 짧은 딜레이
-          if (i < cachedDebate.messages.length - 1) {
+          if (i < validMessages.length - 1) {
             await new Promise(r => setTimeout(r, 100));
           }
         }
         
-        console.log(`[🎭 Step 84] ✅ Cached debate delivered: ${cachedDebate.messages.length}턴 in ~${cachedDebate.messages.length * 0.5}s`);
+        console.log(`[🎭 Step 84] ✅ Cached debate delivered: ${validMessages.length}턴 in ~${validMessages.length * 0.5}s`);
         
         return res.json({
           success: true,
