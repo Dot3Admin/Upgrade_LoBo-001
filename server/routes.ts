@@ -5568,6 +5568,34 @@ export async function setupDocumentFix(app: Express) {
       // 해당 그룹 채팅의 모든 메시지 삭제
       await storage.deleteAllGroupChatMessages(groupChatId);
 
+      // 🎯 Step 80 Fix: verdictSessionCache 정확한 키 리셋 - 유령 데이터 참조 방지
+      // 메시지 삭제 시 해당 groupChatId의 정확한 세션 키만 삭제하여 다음 질문이 새 Knowledge Pool로 시작하도록 함
+      // @ts-ignore - 글로벌 캐시 접근
+      if (global.verdictSessionCache) {
+        // @ts-ignore
+        const sessionCache = global.verdictSessionCache as Map<string, any>;
+        
+        // 정확한 키 이름 사용 (서브스트링 매칭 대신)
+        const sessionTurnKey = `verdict_turn_${groupChatId}`;
+        const sessionPoolKey = `verdict_pool_${groupChatId}`;
+        
+        // poolId를 먼저 가져와서 관련 리소스 정리에 사용
+        const oldPoolId = sessionCache.get(sessionPoolKey);
+        
+        // 세션 캐시 키 삭제
+        const turnDeleted = sessionCache.delete(sessionTurnKey);
+        const poolDeleted = sessionCache.delete(sessionPoolKey);
+        
+        if (turnDeleted || poolDeleted) {
+          console.log(`[🏠 NEW CHAT] 🧹 Session cache cleared for groupChatId=${groupChatId}`);
+          console.log(`[🏠 NEW CHAT] 🧹 Deleted: turnKey=${turnDeleted}, poolKey=${poolDeleted}, oldPoolId=${oldPoolId || 'none'}`);
+        } else {
+          console.log(`[🏠 NEW CHAT] ℹ️ No session cache found for groupChatId=${groupChatId}`);
+        }
+      } else {
+        console.log(`[🏠 NEW CHAT] ℹ️ verdictSessionCache not initialized yet`);
+      }
+
       console.log(`[🏠 NEW CHAT] ✅ Deleted all messages from group chat ${groupChatId} for guest session`);
       res.json({ success: true, message: "대화가 초기화되었습니다." });
     } catch (error) {
