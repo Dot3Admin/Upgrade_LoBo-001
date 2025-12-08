@@ -18,6 +18,12 @@ import {
   calculateAdaptiveTTL,
   type UltimateResponse
 } from './oneShotAdaptiveRAG.js';
+import {
+  getCachedResults,
+  cacheSearchResults,
+  refreshStaleCache,
+  type CachedSearchResult
+} from './persistentKnowledgePool.js';
 
 /**
  * @deprecated VERDICT v4.0 Single Call Architecture에서 더 이상 사용되지 않음
@@ -523,7 +529,7 @@ export async function executeGoogleSearch(
 }
 
 /**
- * 캐싱이 적용된 검색 함수 (DB 기반 영구 캐싱)
+ * 캐싱이 적용된 검색 함수 (DB 기반 영구 캐싱 + 사용자 간 공유)
  * @param agentId 에이전트 ID (로깅용)
  * @param query 검색 쿼리
  * @param normalizedQuestion 정규화된 질문 (사용 안 함, 호환성 유지)
@@ -540,14 +546,57 @@ export async function searchWithCache(
   skipKeywordExtraction: boolean = false,
   customTTL?: number
 ): Promise<SearchChunk[]> {
-  // 논란 검색 시에는 원본 쿼리를 그대로 캐시 키로 사용 (neutral vs favorable 구분 필요)
   const cacheKey = skipKeywordExtraction 
     ? query.toLowerCase().trim() 
     : generateCacheKey(query);
   const now = new Date();
   
+  // ============================================
+  // 1단계: 영구 공유 캐시 조회 (Knowledge Pool)
+  // ============================================
   try {
-    // 1. DB 캐시 조회 (만료되지 않은 캐시 확인)
+    const sharedCache = await getCachedResults(query);
+    
+    if (sharedCache && sharedCache.results.length > 0) {
+      const results: SearchChunk[] = sharedCache.results.map(r => ({
+        url: r.url,
+        title: r.title,
+        snippet: r.snippet,
+        publishedTime: r.publishedAt?.toISOString()
+      }));
+      
+      console.log(`[🌐 공유 캐시 HIT] "${query.substring(0, 40)}..." (${sharedCache.hitCount}회 사용, stale: ${sharedCache.isStale})`);
+      
+      // Stale-While-Revalidate: stale 데이터면 백그라운드 갱신 트리거
+      if (sharedCache.isStale) {
+        console.log(`[🔄 백그라운드 갱신 시작] queryId=${sharedCache.id}`);
+        setTimeout(async () => {
+          try {
+            const freshResults = await executeGoogleSearch(query, maxResults, skipKeywordExtraction);
+            if (freshResults.length > 0) {
+              await refreshStaleCache(sharedCache.id, freshResults.map(r => ({
+                url: r.url,
+                title: r.title,
+                snippet: r.snippet || '',
+                publishedAt: r.publishedTime ? new Date(r.publishedTime) : undefined
+              })));
+            }
+          } catch (err) {
+            console.error('[❌ 백그라운드 갱신 실패]', err);
+          }
+        }, 100);
+      }
+      
+      return results;
+    }
+  } catch (poolError) {
+    console.error('[⚠️ 공유 캐시 조회 실패, fallback]', poolError);
+  }
+  
+  // ============================================
+  // 2단계: 레거시 캐시 조회 (searchCache 테이블)
+  // ============================================
+  try {
     const cachedResults = await db
       .select()
       .from(searchCacheTable)
@@ -560,42 +609,55 @@ export async function searchWithCache(
       .limit(1);
     
     if (cachedResults.length > 0) {
-      console.log(`[💾 DB 캐시 HIT] Agent ${agentId}: ${cacheKey.substring(0, 50)}...`);
+      console.log(`[💾 레거시 캐시 HIT] Agent ${agentId}: ${cacheKey.substring(0, 50)}...`);
       
-      // JSON 파싱하여 SearchChunk[] 반환 (searchResults 우선, 없으면 resultContext)
       try {
         let results: SearchChunk[];
         
         if (cachedResults[0].searchResults) {
-          // 새로운 JSONB 필드 사용
           results = typeof cachedResults[0].searchResults === 'string'
             ? JSON.parse(cachedResults[0].searchResults)
             : cachedResults[0].searchResults as SearchChunk[];
         } else {
-          // 레거시 텍스트 필드 fallback
           results = JSON.parse(cachedResults[0].resultContext) as SearchChunk[];
         }
         
-        console.log(`[✅ 캐시에서 복원] ${results.length}개 결과`);
+        console.log(`[✅ 레거시 캐시에서 복원] ${results.length}개 결과`);
         return results;
       } catch (parseError) {
-        console.error('[❌ 캐시 파싱 실패] 캐시 데이터 손상, 재검색 수행');
+        console.error('[❌ 레거시 캐시 파싱 실패]');
       }
     }
     
-    console.log(`[🔍 DB 캐시 MISS] Agent ${agentId}: ${query} (maxResults=${maxResults}, skipKeywordExtraction=${skipKeywordExtraction})`);
+    console.log(`[🔍 캐시 MISS] Agent ${agentId}: ${query.substring(0, 50)}...`);
     
   } catch (dbError) {
-    console.error('[❌ DB 캐시 조회 실패]', dbError);
+    console.error('[❌ 레거시 캐시 조회 실패]', dbError);
   }
   
-  // 2. 캐시 미스 - 실제 검색 수행 (논란 검색 시 LLM 생성 쿼리 그대로 사용)
+  // ============================================
+  // 3단계: 실제 검색 수행
+  // ============================================
   const results = await executeGoogleSearch(query, maxResults, skipKeywordExtraction);
   
-  // 3. 검색 결과를 DB에 저장 (빈 결과는 캐시하지 않음)
+  // ============================================
+  // 4단계: 결과 저장 (양쪽 캐시에 저장)
+  // ============================================
   if (results.length > 0) {
+    // 영구 공유 캐시에 저장
     try {
-      // 스마트 TTL: 커스텀 TTL 우선, 없으면 분류 레벨별 기본값
+      await cacheSearchResults(query, results.map(r => ({
+        url: r.url,
+        title: r.title,
+        snippet: r.snippet || '',
+        publishedAt: r.publishedTime ? new Date(r.publishedTime) : undefined
+      })), skipKeywordExtraction ? 'news' : 'general');
+    } catch (poolError) {
+      console.error('[⚠️ 공유 캐시 저장 실패]', poolError);
+    }
+    
+    // 레거시 캐시에도 저장 (호환성)
+    try {
       const classificationType = skipKeywordExtraction ? "LEVEL_4_REALTIME" : "LEVEL_1_LONG_TERM";
       const ttlSeconds = customTTL || calculateDefaultTTL(classificationType);
       
@@ -606,7 +668,7 @@ export async function searchWithCache(
         .insert(searchCacheTable)
         .values({
           query: cacheKey,
-          resultContext: JSON.stringify(results), // 레거시 호환
+          resultContext: JSON.stringify(results),
           searchResults: results as any,
           classificationType,
           ttlSeconds,
@@ -623,12 +685,12 @@ export async function searchWithCache(
           }
         });
       
-      console.log(`[💾 DB 캐시 저장] ${results.length}개 결과 저장 (분류: ${classificationType}, TTL: ${ttlSeconds}초 = ${Math.floor(ttlSeconds / 3600)}시간)`);
+      console.log(`[💾 캐시 저장 완료] ${results.length}개 결과 (TTL: ${Math.floor(ttlSeconds / 3600)}시간)`);
     } catch (dbError) {
-      console.error('[❌ DB 캐시 저장 실패]', dbError);
+      console.error('[❌ 레거시 캐시 저장 실패]', dbError);
     }
   } else {
-    console.log(`[⚠️ 캐시 생략] 빈 결과는 캐시하지 않음 (fallback 허용)`);
+    console.log(`[⚠️ 캐시 생략] 빈 결과는 캐시하지 않음`);
   }
   
   return results;
