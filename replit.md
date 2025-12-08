@@ -36,6 +36,8 @@ Key features and system designs include:
 - **Preemptive Background Search**: Zero-wait Deep Search architecture that triggers searches immediately to eliminate user delays.
 - **Evidence-Gated Keyword Extraction & Casting**: Token-based Korean keyword extraction, with strict evidence requirements for new speakers in follow-up questions, preventing hosts/anchors from providing debate opinions.
 - **Collective Entity Detection**: Differentiates between individual characters and collective entities (e.g., fandoms), using entity-specific search patterns and synonym matching for evidence discovery and topical alignment.
+- **Synchronized Host/Anchor Filter (Step 75)**: Added host/anchor/reporter filtering to `generateRecommendedSpeakers` to prevent blocked figures from appearing in recommendation chips. Uses same `hostPatterns` array as expand-speaker API.
+- **Archetype Evidence-Based Grounding (Step 76)**: Implemented conditional grounded/inferred detection for archetype characters (일반 시민, 네티즌, 투자자 등). Uses `CITIZEN_EVIDENCE_PATTERNS` to detect interviews, comments, surveys in search context. If evidence found, response is marked `grounded` with citations. If no evidence, marked `inferred` with "AI 추론" badge and sources removed.
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.

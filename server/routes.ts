@@ -2538,7 +2538,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Type assertion: at this point we know it's ExpandedSpeakerResponse
-      const expandedResponse = expandedResult as { name: string; title: string; role: string; message: string; action: string; tone_style: string; speaker_icon: string };
+      const expandedResponse = expandedResult as { 
+        name: string; 
+        title: string; 
+        role: string; 
+        message: string; 
+        action: string; 
+        tone_style: string; 
+        speaker_icon: string;
+        metadata?: { type: 'grounded' | 'inferred'; confidence?: number; evidenceSnippet?: string };  // 🎯 Step 76
+      };
       
       // 메시지 형식화
       const speakerDisplay = expandedResponse.title 
@@ -2550,6 +2559,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const expandedSources = collectedSources.length > 0 
         ? collectedSources.slice(0, 3)  // 최대 3개 출처 포함
         : null;
+      
+      // 🎯 Step 76: Inferred일 때는 sources 제거 (인용 번호 표시 방지)
+      const finalSources = expandedResponse.metadata?.type === 'inferred' ? null : expandedSources;
       
       // DB에 저장
       const savedMessage = await storage.createGroupChatMessage({
@@ -2564,10 +2576,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         debateMode: expandedResponse.role,
         metaPromptSnapshot: null,
         matrixSnapshot: null,
-        sources: expandedSources  // 🎯 Step 49 v3 Fix: 출처 포함
+        sources: finalSources  // 🎯 Step 76: Inferred일 때는 sources 제거
       });
       
-      console.log(`[🎭 EXPAND SPEAKER] Saved with ${expandedSources?.length || 0} sources`);
+      console.log(`[🎭 EXPAND SPEAKER] Saved with ${finalSources?.length || 0} sources, metadata: ${expandedResponse.metadata?.type || 'none'}`);
       
       // 브로드캐스트
       const { broadcastGroupChatMessage } = await import('./broadcast');
@@ -2577,10 +2589,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log(`[✅ EXPAND SPEAKER API] ${speakerName} expanded response saved (ID: ${savedMessage?.id})`);
       
+      // 🎯 Step 76: savedMessage에 metadata 첨부 (DB에는 저장 안 되지만 응답에 포함)
+      const messageWithMetadata = savedMessage ? {
+        ...savedMessage,
+        metadata: expandedResponse.metadata
+      } : savedMessage;
+      
       res.json({
         success: true,
-        message: savedMessage,
-        response: expandedResponse
+        message: messageWithMetadata,
+        response: expandedResponse,
+        metadata: expandedResponse.metadata  // 🎯 Step 76: 별도 필드로도 제공
       });
     } catch (error: any) {
       console.error("[❌ EXPAND SPEAKER API] Error:", error);

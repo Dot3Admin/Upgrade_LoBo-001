@@ -3774,6 +3774,86 @@ export interface ExpandedSpeakerResponse {
   action: string;
   tone_style: string;
   speaker_icon: string;
+  metadata?: TurnMetadata;  // 🎯 Step 76: Grounded vs Inferred for Archetypes
+}
+
+// 🎯 Step 76: Archetype 패턴 정의 (가상 페르소나) - 대소문자 무관
+const ARCHETYPE_PATTERNS = [
+  '가상 인물', '일반 시민', '시민 a', '시민 b', '시민 c', '네티즌', '대중', '여론', '국민',
+  '투자자 a', '투자자 b', '투자자', '전문가 a', '산업 전문가', '환경운동가', '피해자', '활동가',
+  'general public', 'citizen', 'netizen', 'investor', 'expert', 'activist',
+  '익명', '누군가', '대표 시민', 'anonymous', '가상', '아저씨', '아줌마', '주민'
+];
+
+// 🎯 Step 76: 시민 증거 패턴 (인터뷰, 댓글, 여론조사 등) - 대소문자 무관 플래그 추가
+const CITIZEN_EVIDENCE_PATTERNS = [
+  // 인터뷰/발언 인용
+  /[A-Za-z가-힣]+\s*(씨|님|군|양)?\s*(은|는|이|가)?\s*[""]?.*[""]?\s*(라고|고)\s*(말했|밝혔|전했|언급|답변|응답)/i,
+  /시민\s+[A-Za-z가-힣]+\s*씨/i,
+  /[""].*[""].*라고\s+(말했|밝혔|전했)/i,
+  // 네티즌/댓글 반응
+  /네티즌\s*(들|반응|댓글|의견)/i,
+  /댓글\s*(반응|창|에서)/i,
+  /누리꾼\s*(들|반응|의견)/i,
+  /온라인\s*(반응|여론|댓글)/i,
+  /sns\s*(반응|여론)/i,
+  // 여론조사/통계
+  /여론조사\s*(결과|에서|에\s*따르면)/i,
+  /응답자\s*(의|중|가|들)/i,
+  /(\d+)\s*%\s*(가|가량|이상|이하|의|이)/i,
+  /설문\s*(조사|결과)/i,
+  /국민\s*(\d+)\s*%/i,
+  // 팬/관객 반응
+  /팬\s*(들|반응|의견)/i,
+  /팬덤\s*(반응|의견)/i,
+  /관객\s*(반응|평가)/i,
+  // 커뮤니티 반응
+  /커뮤니티\s*(반응|에서)/i,
+  /게시판\s*(반응|에서)/i,
+  // 영문 패턴 추가
+  /citizen\s*(said|says|reaction|reactions)/i,
+  /netizen\s*(reaction|reactions|response|responses)/i,
+  /public\s*(opinion|reaction|response)/i,
+  /survey\s*(result|shows|found)/i,
+  /poll\s*(result|shows|found)/i,
+  /(\d+)\s*percent/i
+];
+
+/**
+ * 🎯 Step 76: Archetype 캐릭터 여부 감지 (대소문자 무관 + 공백 정규화)
+ */
+function isArchetypeCharacter(speakerName: string, speakerTitle: string): boolean {
+  // 정규화: 소문자 + 공백 압축
+  const combined = `${speakerName} ${speakerTitle || ''}`.toLowerCase().replace(/\s+/g, ' ').trim();
+  return ARCHETYPE_PATTERNS.some(pattern => combined.includes(pattern.toLowerCase()));
+}
+
+/**
+ * 🎯 Step 76: 검색 컨텍스트에서 시민 증거 탐지 (정규화 포함)
+ */
+function detectCitizenEvidence(searchContext: string): { hasEvidence: boolean; evidenceSnippet?: string } {
+  if (!searchContext || searchContext.trim().length < 20) {
+    return { hasEvidence: false };
+  }
+  
+  // 정규화: 공백 압축, 소문자 변환
+  const normalizedContext = searchContext.replace(/\s+/g, ' ').trim();
+  
+  for (const pattern of CITIZEN_EVIDENCE_PATTERNS) {
+    const match = normalizedContext.match(pattern);
+    if (match) {
+      // 매칭된 부분 주변 컨텍스트 추출 (최대 150자)
+      const matchIndex = normalizedContext.indexOf(match[0]);
+      const start = Math.max(0, matchIndex - 30);
+      const end = Math.min(normalizedContext.length, matchIndex + match[0].length + 120);
+      const snippet = normalizedContext.slice(start, end).trim();
+      
+      console.log(`[🎯 Step 76] Citizen evidence found: "${match[0].slice(0, 50)}..."`);
+      return { hasEvidence: true, evidenceSnippet: snippet };
+    }
+  }
+  
+  return { hasEvidence: false };
 }
 
 // 🚫 Step 60 Strict Fact-Check: SUMMON_FAILED response
@@ -3968,7 +4048,46 @@ ${!isFirstAppearance ? `- Rule 3.6: Paraphrase vs Fabrication - PRESERVE origina
       throw new Error('LLM response missing required message field');
     }
     
-    console.log(`[✅ EXPAND SPEAKER] ${speakerName}: "${parsed.message.slice(0, 50)}..."`);
+    // 🎯 Step 76: Archetype 캐릭터 metadata 설정
+    const isArchetype = isArchetypeCharacter(speakerName, speakerTitle);
+    
+    if (isArchetype) {
+      // Archetype일 때: searchContext에서 시민 증거 탐지
+      const allContext = `${searchContext || ''} ${evidenceContext || ''} ${previousContext || ''}`;
+      const { hasEvidence, evidenceSnippet } = detectCitizenEvidence(allContext);
+      
+      if (hasEvidence) {
+        parsed.metadata = {
+          type: 'grounded',
+          confidence: 0.7,
+          evidenceSnippet: evidenceSnippet
+        };
+        console.log(`[🎯 Step 76] Archetype "${speakerName}" → GROUNDED (evidence: "${evidenceSnippet?.slice(0, 50)}...")`);
+      } else {
+        parsed.metadata = {
+          type: 'inferred',
+          confidence: 0.5
+        };
+        console.log(`[🎯 Step 76] Archetype "${speakerName}" → INFERRED (no citizen evidence found)`);
+      }
+    } else {
+      // 실제 인물일 때: evidenceContext 유무로 판단
+      if (evidenceContext && evidenceContext.trim().length > 50) {
+        parsed.metadata = {
+          type: 'grounded',
+          confidence: 0.9,
+          evidenceSnippet: evidenceContext.slice(0, 200)
+        };
+      } else {
+        parsed.metadata = {
+          type: 'inferred',
+          confidence: 0.6
+        };
+      }
+      console.log(`[🎯 Step 76] Real person "${speakerName}" → ${parsed.metadata.type.toUpperCase()}`);
+    }
+    
+    console.log(`[✅ EXPAND SPEAKER] ${speakerName}: "${parsed.message.slice(0, 50)}..." | metadata: ${parsed.metadata?.type}`);
     
     return parsed;
   } catch (error) {
