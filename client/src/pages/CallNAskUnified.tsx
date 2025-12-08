@@ -121,6 +121,7 @@ interface NewsItem {
   verdictQuestion: string;
   source: string;
   link: string;
+  sourceUrl?: string;  // 🎯 Step 82: DB 컬럼명 (URL 기반 캐싱용)
   pubDate: string;
   section: string;
   titleType?: 'conflict' | 'insight';  // 콘텐츠 유형 (기본: insight)
@@ -2106,8 +2107,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           key={news.id}
                           onClick={() => {
                             setMessageInput(news.verdictQuestion);
-                            // 🎯 Step 82: URL 기반 캐싱을 위해 news.link 전달
-                            submitQuestion(news.verdictQuestion, false, news.link);
+                            // 🎯 Step 82: URL 기반 캐싱을 위해 news.sourceUrl 전달 (DB 컬럼명: source_url)
+                            submitQuestion(news.verdictQuestion, false, news.sourceUrl);
                           }}
                           className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 hover:border-slate-700 hover:bg-slate-800/50 ${
                             isConflict ? 'border-l-2 border-l-cyan-500' : 'border-l-2 border-l-amber-500'
