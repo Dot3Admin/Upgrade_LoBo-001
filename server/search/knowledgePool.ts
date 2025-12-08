@@ -8,6 +8,11 @@
 
 import { executeGoogleSearch } from './searchClient';
 import type { SearchChunk } from './snippetFilter';
+import { 
+  getOriginalQueryCache, 
+  saveOriginalQueryCache,
+  type CachedSearchResult 
+} from './persistentKnowledgePool';
 
 export interface KnowledgeChunk extends SearchChunk {
   queryType: 'horizontal' | 'vertical';
@@ -797,6 +802,11 @@ export async function startPreemptiveSearch(
 /**
  * 🔍 Perform the actual preemptive deep search
  * Similar to checkAndPerformDeepSearch but without modifying pool state
+ * 
+ * 🎯 v2.0: 원본 질문 단위 캐싱 추가
+ * - 첫 번째 검색(#1)에서 pool.topic을 키로 캐시 체크
+ * - 캐시 HIT 시 즉시 반환 (수 초 → 밀리초)
+ * - 캐시 MISS 시 검색 후 저장
  */
 async function performPreemptiveDeepSearch(
   poolId: string,
@@ -807,6 +817,36 @@ async function performPreemptiveDeepSearch(
   if (!pool) return { chunks: [], perspectiveSeeds: [] };
   
   console.log(`[🚀 Preemptive] 🔍 Executing Deep Search #${searchNumber}`);
+  
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 🎯 원본 질문 단위 캐시 체크 (첫 번째 검색에서만)
+  // ═══════════════════════════════════════════════════════════════════════════
+  if (searchNumber === 1) {
+    const originalQuery = pool.topic;
+    const cached = await getOriginalQueryCache(originalQuery);
+    
+    if (cached && !cached.isStale) {
+      console.log(`[🎯 Original Cache] ⚡ HIT! 즉시 반환 (${cached.results.length}개 결과)`);
+      
+      // 캐시된 결과를 KnowledgeChunk 형식으로 변환
+      const cachedChunks: KnowledgeChunk[] = cached.results.map(r => ({
+        url: r.url,
+        title: r.title,
+        snippet: r.snippet,
+        publishedTime: r.publishedAt?.toISOString(),
+        queryType: 'horizontal' as const,
+        queryContext: `Cached: ${originalQuery.slice(0, 30)}`,
+        addedAt: new Date()
+      }));
+      
+      // 캐시된 결과에서도 관점 추출
+      const perspectiveSeeds = extractPerspectivesFromChunks(cachedChunks, pool.topic);
+      
+      return { chunks: cachedChunks, perspectiveSeeds };
+    }
+    
+    console.log(`[🎯 Original Cache] MISS - 검색 진행`);
+  }
   
   // Scaling volume based on search number
   const baseResults = 8;
@@ -908,6 +948,30 @@ async function performPreemptiveDeepSearch(
   
   // Extract perspectives
   const perspectiveSeeds = extractPerspectivesFromChunks(allNewChunks, pool.topic);
+  
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 🎯 원본 질문 단위 캐시 저장 (첫 번째 검색에서만)
+  // ═══════════════════════════════════════════════════════════════════════════
+  if (searchNumber === 1 && allNewChunks.length > 0) {
+    const originalQuery = pool.topic;
+    
+    // 비동기로 저장 (응답 지연 방지)
+    saveOriginalQueryCache(
+      originalQuery,
+      allNewChunks.map(c => ({
+        url: c.url,
+        title: c.title,
+        snippet: c.snippet || '',
+        publishedAt: c.publishedTime ? new Date(c.publishedTime) : undefined
+      }))
+    ).then(queryId => {
+      if (queryId) {
+        console.log(`[🎯 Original Cache] ✅ Saved for "${originalQuery.slice(0, 40)}..." (${allNewChunks.length} results)`);
+      }
+    }).catch(err => {
+      console.error('[🎯 Original Cache] Save failed:', err);
+    });
+  }
   
   return { chunks: allNewChunks, perspectiveSeeds };
 }

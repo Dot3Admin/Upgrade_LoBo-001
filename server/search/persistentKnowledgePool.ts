@@ -258,6 +258,176 @@ export async function cleanupExpiredCache(): Promise<number> {
   }
 }
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// 🎯 원본 질문 단위 캐싱 (Deep Search 전체 결과)
+// 
+// sub-query별 캐싱과 별개로, 사용자의 원본 질문 전체를 키로
+// Deep Search 결과를 통째로 저장하여 동일 질문 시 즉시 반환
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const ORIGINAL_QUERY_TTL_HOURS = 6; // 원본 질문 캐시 TTL: 6시간
+
+export interface OriginalQueryCacheResult {
+  id: number;
+  originalQuery: string;
+  results: CachedSearchResult[];
+  hitCount: number;
+  createdAt: Date;
+  expiresAt: Date;
+  isStale: boolean;
+}
+
+/**
+ * 원본 질문으로 캐시된 Deep Search 결과 조회
+ */
+export async function getOriginalQueryCache(originalQuery: string): Promise<OriginalQueryCacheResult | null> {
+  try {
+    const normalized = normalizeQuery(originalQuery);
+    const hash = hashQuery(`original:${normalized}`); // 'original:' prefix로 sub-query와 구분
+    const now = new Date();
+    
+    const cached = await db
+      .select()
+      .from(searchQueries)
+      .where(
+        and(
+          eq(searchQueries.queryHash, hash),
+          eq(searchQueries.category, 'original_deep_search')
+        )
+      )
+      .limit(1);
+    
+    if (cached.length === 0) {
+      console.log(`[🔍 Original Cache] MISS: "${originalQuery.substring(0, 40)}..."`);
+      return null;
+    }
+    
+    const queryRecord = cached[0];
+    const isStale = queryRecord.expiresAt < now;
+    
+    // 히트 카운트 업데이트
+    await db
+      .update(searchQueries)
+      .set({
+        hitCount: sql`${searchQueries.hitCount} + 1`,
+        lastHitAt: now,
+      })
+      .where(eq(searchQueries.id, queryRecord.id));
+    
+    // 결과 조회
+    const results = await db
+      .select()
+      .from(searchResults)
+      .where(eq(searchResults.queryId, queryRecord.id))
+      .orderBy(searchResults.resultRank);
+    
+    console.log(`[🔍 Original Cache] HIT: "${originalQuery.substring(0, 40)}..." (hits: ${queryRecord.hitCount + 1}, stale: ${isStale})`);
+    
+    return {
+      id: queryRecord.id,
+      originalQuery: queryRecord.rawQuery,
+      results: results.map(r => ({
+        url: r.url,
+        title: r.title,
+        snippet: r.snippet || '',
+        source: r.source || undefined,
+        publishedAt: r.publishedAt || undefined,
+      })),
+      hitCount: queryRecord.hitCount + 1,
+      createdAt: queryRecord.createdAt,
+      expiresAt: queryRecord.expiresAt,
+      isStale,
+    };
+  } catch (error) {
+    console.error('[🔍 Original Cache] Lookup error:', error);
+    return null;
+  }
+}
+
+/**
+ * 원본 질문 + Deep Search 전체 결과를 캐시에 저장
+ */
+export async function saveOriginalQueryCache(
+  originalQuery: string,
+  results: Array<{ url: string; title: string; snippet?: string; source?: string; publishedAt?: Date }>
+): Promise<number | null> {
+  try {
+    const normalized = normalizeQuery(originalQuery);
+    const hash = hashQuery(`original:${normalized}`);
+    
+    const expiresAt = new Date();
+    expiresAt.setHours(expiresAt.getHours() + ORIGINAL_QUERY_TTL_HOURS);
+    
+    // 기존 캐시 확인
+    const existing = await db
+      .select({ id: searchQueries.id })
+      .from(searchQueries)
+      .where(
+        and(
+          eq(searchQueries.queryHash, hash),
+          eq(searchQueries.category, 'original_deep_search')
+        )
+      )
+      .limit(1);
+    
+    let queryId: number;
+    
+    if (existing.length > 0) {
+      // 기존 캐시 업데이트
+      queryId = existing[0].id;
+      
+      await db
+        .update(searchQueries)
+        .set({
+          expiresAt,
+          lastHitAt: new Date(),
+        })
+        .where(eq(searchQueries.id, queryId));
+      
+      // 기존 결과 삭제 후 새로 저장
+      await db
+        .delete(searchResults)
+        .where(eq(searchResults.queryId, queryId));
+    } else {
+      // 새 캐시 생성
+      const inserted = await db
+        .insert(searchQueries)
+        .values({
+          rawQuery: originalQuery,
+          normalizedQuery: normalized,
+          queryHash: hash,
+          category: 'original_deep_search',
+          expiresAt,
+        })
+        .returning({ id: searchQueries.id });
+      
+      queryId = inserted[0].id;
+    }
+    
+    // 결과 저장 (최대 50개까지)
+    if (results.length > 0) {
+      const resultRows = results.slice(0, 50).map((r, idx) => ({
+        queryId,
+        resultRank: idx + 1,
+        url: r.url,
+        title: r.title,
+        snippet: r.snippet || null,
+        source: r.source || null,
+        publishedAt: r.publishedAt || null,
+        rawPayload: r as unknown as Record<string, unknown>,
+      }));
+      
+      await db.insert(searchResults).values(resultRows);
+    }
+    
+    console.log(`[🔍 Original Cache] Saved: "${originalQuery.substring(0, 40)}..." (${results.length} results, expires: ${expiresAt.toISOString()})`);
+    return queryId;
+  } catch (error) {
+    console.error('[🔍 Original Cache] Save error:', error);
+    return null;
+  }
+}
+
 export async function getCacheStats(): Promise<{
   totalQueries: number;
   totalResults: number;
