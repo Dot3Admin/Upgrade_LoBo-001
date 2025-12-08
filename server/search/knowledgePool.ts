@@ -126,6 +126,11 @@ export async function initializeKnowledgePool(
       
       activePools.set(poolId, pool);
       
+      // 🎯 Step 79 Fix: 캐시 HIT 시에도 Background Search 초기화 필수
+      // Phase 2 토론 생성이 backgroundSearchStates를 참조하므로 반드시 초기화해야 함
+      initBackgroundSearch(poolId, topic);
+      console.log(`[🎯 Step 79] Background Search 초기화 완료 (캐시 HIT 경로)`);
+      
       const searchTimeMs = Date.now() - startTime;
       console.log(`[🎯 Step 78] 캐시 풀 생성 완료: ${cachedChunks.length}개 청크 in ${searchTimeMs}ms`);
       
