@@ -54,6 +54,29 @@ export interface BatchSearchResult {
 const activePools = new Map<string, KnowledgePool>();
 
 /**
+ * 🎯 Step 81: 통합 검색 쿼리 생성
+ * 8개 병렬 API 호출을 1개 통합 쿼리로 변경하여 429 에러 방지
+ * Gemini가 자동으로 여러 검색 쿼리를 확장하여 실행함
+ */
+function generateUnifiedQuery(topic: string): string {
+  const cleanTopic = topic.replace(/[?!.。？！]/g, '').trim();
+  
+  // 통합 프롬프트: Gemini가 자동으로 여러 검색 쿼리를 생성하도록 유도
+  return `"${cleanTopic}"에 대해 다음 관점을 모두 포함하여 종합적으로 검색해주세요:
+1. 찬성 의견과 지지 논점
+2. 반대 의견과 비판 문제점  
+3. 전문가 분석 및 평가
+4. 대중 여론과 반응
+5. 관련 통계, 수치, 데이터 (2024-2025)
+6. 법적/제도적 배경
+7. 관련 인물 발언 및 인터뷰
+8. 역사적 사례 및 유사 사건
+
+모든 관점에서 균형 잡힌 정보를 찾아주세요.`;
+}
+
+/**
+ * @deprecated Step 81에서 generateUnifiedQuery로 대체됨
  * Generate diverse search queries for a topic
  * - Horizontal: Different stakeholder perspectives (3-4 queries)
  * - Vertical: Deep factual data (3-4 queries)
@@ -128,7 +151,7 @@ export async function initializeKnowledgePool(
       
       // 🎯 Step 79 Fix: 캐시 HIT 시에도 Background Search 초기화 필수
       // Phase 2 토론 생성이 backgroundSearchStates를 참조하므로 반드시 초기화해야 함
-      initBackgroundSearch(poolId, topic);
+      initBackgroundSearch(poolId);
       console.log(`[🎯 Step 79] Background Search 초기화 완료 (캐시 HIT 경로)`);
       
       const searchTimeMs = Date.now() - startTime;
@@ -147,69 +170,68 @@ export async function initializeKnowledgePool(
     console.error('[🎯 Step 78] 캐시 조회 오류 (검색 진행):', cacheError);
   }
   
-  const queries = generateBatchQueries(topic);
-  console.log(`[🧠 Knowledge Pool] 생성된 쿼리: H=${queries.horizontal.length}, V=${queries.vertical.length}`);
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 🎯 Step 81: 통합 검색 (8개 병렬 → 1개 통합)
+  // API 호출 87.5% 감소로 429 에러 방지
+  // ═══════════════════════════════════════════════════════════════════════════
+  const unifiedQuery = generateUnifiedQuery(topic);
+  console.log(`[🧠 Step 81] 통합 검색 시작: "${topic.slice(0, 40)}..."`);
+  onProgress?.('다양한 관점에서 정보를 수집하고 있습니다...');
   
   const allChunks: KnowledgeChunk[] = [];
   
-  const progressMessages = [
-    '다양한 관점을 수집하고 있습니다...',
-    '관련 통계와 데이터를 확인 중입니다...',
-    '전문가 의견을 검토하고 있습니다...',
-    '법적/제도적 배경을 조사 중입니다...'
-  ];
-  
-  const horizontalPromises = queries.horizontal.map((query, idx) => 
-    executeGoogleSearch(query, 10, true, false)
-      .then(chunks => {
-        onProgress?.(progressMessages[idx] || '정보를 수집 중입니다...');
-        return chunks.map(c => ({
-          ...c,
-          queryType: 'horizontal' as const,
-          queryContext: query,
-          addedAt: new Date()
-        }));
-      })
-      .catch(err => {
-        console.error(`[🧠 Knowledge Pool] Horizontal 검색 실패: ${query}`, err);
-        return [];
-      })
-  );
-  
-  const verticalPromises = queries.vertical.map((query, idx) =>
-    executeGoogleSearch(query, 10, true, false)
-      .then(chunks => {
-        onProgress?.(progressMessages[idx] || '심층 데이터를 확인 중입니다...');
-        return chunks.map(c => ({
-          ...c,
-          queryType: 'vertical' as const,
-          queryContext: query,
-          addedAt: new Date()
-        }));
-      })
-      .catch(err => {
-        console.error(`[🧠 Knowledge Pool] Vertical 검색 실패: ${query}`, err);
-        return [];
-      })
-  );
-  
-  const allPromises = [...horizontalPromises, ...verticalPromises];
-  
-  const timeoutPromise = new Promise<KnowledgeChunk[][]>((_, reject) => 
-    setTimeout(() => reject(new Error('Batch search timeout')), 15000)
-  );
-  
   try {
-    const results = await Promise.race([
-      Promise.all(allPromises),
-      timeoutPromise
+    // 단일 API 호출로 모든 관점 검색
+    const searchResults = await Promise.race([
+      executeGoogleSearch(unifiedQuery, 20, true, true), // maxResults 증가, Smart Expansion 활성화
+      new Promise<never>((_, reject) => 
+        setTimeout(() => reject(new Error('Unified search timeout')), 15000)
+      )
     ]);
     
-    for (const chunks of results) {
-      allChunks.push(...chunks);
+    // 검색 결과를 KnowledgeChunk로 변환 (절반은 vertical로 분류하여 다양성 유지)
+    const halfIndex = Math.floor(searchResults.length / 2);
+    for (let i = 0; i < searchResults.length; i++) {
+      const chunk = searchResults[i];
+      allChunks.push({
+        ...chunk,
+        queryType: i < halfIndex ? 'horizontal' as const : 'vertical' as const,
+        queryContext: unifiedQuery.slice(0, 50),
+        addedAt: new Date()
+      });
     }
+    
+    console.log(`[🧠 Step 81] 통합 검색 완료: ${allChunks.length}개 결과`);
+    onProgress?.(`${allChunks.length}개의 관련 정보를 수집했습니다.`);
   } catch (error) {
-    console.error('[🧠 Knowledge Pool] Batch 검색 타임아웃 또는 오류:', error);
+    console.error('[🧠 Step 81] 통합 검색 오류:', error);
+    
+    // Fallback: 기존 병렬 검색 (에러 시에만)
+    console.log('[🧠 Step 81] Fallback: 기존 병렬 검색으로 전환');
+    const queries = generateBatchQueries(topic);
+    
+    try {
+      const fallbackResults = await Promise.allSettled(
+        [...queries.horizontal, ...queries.vertical].map(query =>
+          executeGoogleSearch(query, 8, true, false)
+        )
+      );
+      
+      for (const result of fallbackResults) {
+        if (result.status === 'fulfilled') {
+          for (const chunk of result.value) {
+            allChunks.push({
+              ...chunk,
+              queryType: 'horizontal' as const,
+              queryContext: 'fallback',
+              addedAt: new Date()
+            });
+          }
+        }
+      }
+    } catch (fallbackError) {
+      console.error('[🧠 Step 81] Fallback 검색도 실패:', fallbackError);
+    }
   }
   
   const uniqueChunks = deduplicateChunks(allChunks);
@@ -944,82 +966,82 @@ async function performPreemptiveDeepSearch(
     return { chunks: [], perspectiveSeeds: [] };
   }
   
-  // Horizontal queries
-  const horizontalQueries = [
-    `${coreKeywords.join(' ')} 관련 인물 전문가 입장`,
-    `${coreKeywords.join(' ')} 반대 의견 비판 논란`,
-    `${coreKeywords.join(' ')} 관련 조직 단체 2025`
-  ];
-  
-  // Vertical queries
-  const verticalQueries = [
-    `${coreKeywords.join(' ')} 근본 원인 배경 역사`,
-    `${coreKeywords.join(' ')} 심층 분석 통계 데이터 2025`,
-    `${coreKeywords.join(' ')} 전문가 분석 해설 의견`
-  ];
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 🎯 Step 81: 통합 검색 (6개 병렬 → 1개 통합)
+  // API 호출 83% 감소로 429 에러 방지
+  // ═══════════════════════════════════════════════════════════════════════════
+  const unifiedDeepQuery = `"${coreKeywords.join(' ')}"에 대해 심층 검색해주세요:
+1. 관련 인물 및 전문가 입장
+2. 반대 의견과 비판 논란
+3. 관련 조직 및 단체 (2025)
+4. 근본 원인과 배경 역사
+5. 심층 분석, 통계 데이터
+6. 전문가 해설 및 의견
+
+균형 잡힌 정보를 찾아주세요.`;
   
   const existingUrls = new Set(pool.chunks.map(c => c.url));
   const allNewChunks: KnowledgeChunk[] = [];
   
   try {
-    // Use Promise.allSettled for partial results (no global timeout failure)
-    const allPromises = [
-      ...horizontalQueries.map(async (query) => {
-        try {
-          const chunks = await Promise.race([
-            executeGoogleSearch(query, maxResultsPerQuery, true, false),
-            new Promise<SearchChunk[]>((_, reject) => 
-              setTimeout(() => reject(new Error('Query timeout')), 20000)
-            )
-          ]);
-          return chunks.map(c => ({
-            ...c,
-            queryType: 'horizontal' as const,
-            queryContext: `Preemptive #${searchNumber}: ${query.slice(0, 30)}`,
-            addedAt: new Date()
-          }));
-        } catch {
-          return [];
-        }
-      }),
-      ...verticalQueries.map(async (query) => {
-        try {
-          const chunks = await Promise.race([
-            executeGoogleSearch(query, maxResultsPerQuery, true, false),
-            new Promise<SearchChunk[]>((_, reject) => 
-              setTimeout(() => reject(new Error('Query timeout')), 20000)
-            )
-          ]);
-          return chunks.map(c => ({
-            ...c,
-            queryType: 'vertical' as const,
-            queryContext: `Preemptive #${searchNumber}: ${query.slice(0, 30)}`,
-            addedAt: new Date()
-          }));
-        } catch {
-          return [];
-        }
-      })
-    ];
+    console.log(`[🚀 Step 81] 통합 Deep Search 시작 (키워드: ${coreKeywords.join(', ')})`);
     
-    // Use allSettled to get partial results even if some fail
-    const results = await Promise.allSettled(allPromises);
+    // 단일 API 호출로 모든 관점 검색
+    const searchResults = await Promise.race([
+      executeGoogleSearch(unifiedDeepQuery, maxResultsPerQuery * 2, true, true), // 결과 수 증가
+      new Promise<SearchChunk[]>((_, reject) => 
+        setTimeout(() => reject(new Error('Unified deep search timeout')), 20000)
+      )
+    ]);
     
-    for (const result of results) {
-      if (result.status === 'fulfilled') {
-        for (const chunk of result.value) {
-          if (!existingUrls.has(chunk.url)) {
-            existingUrls.add(chunk.url);
-            allNewChunks.push(chunk);
-          }
-        }
+    for (const chunk of searchResults) {
+      if (!existingUrls.has(chunk.url)) {
+        existingUrls.add(chunk.url);
+        allNewChunks.push({
+          ...chunk,
+          queryType: 'horizontal' as const,
+          queryContext: `Preemptive #${searchNumber}: Unified Deep Search`,
+          addedAt: new Date()
+        });
       }
     }
     
-    console.log(`[🚀 Preemptive] Collected ${allNewChunks.length} new chunks`);
+    console.log(`[🚀 Step 81] 통합 Deep Search 완료: ${allNewChunks.length}개 새 결과`);
     
   } catch (error) {
-    console.error('[🚀 Preemptive] Search execution error:', error);
+    console.error('[🚀 Step 81] 통합 Deep Search 오류, Fallback 시도:', error);
+    
+    // Fallback: 기존 병렬 검색 (에러 시에만)
+    const horizontalQueries = [
+      `${coreKeywords.join(' ')} 관련 인물 전문가 입장`,
+      `${coreKeywords.join(' ')} 반대 의견 비판 논란`
+    ];
+    
+    try {
+      const fallbackResults = await Promise.allSettled(
+        horizontalQueries.map(query =>
+          executeGoogleSearch(query, maxResultsPerQuery, true, false)
+        )
+      );
+      
+      for (const result of fallbackResults) {
+        if (result.status === 'fulfilled') {
+          for (const chunk of result.value) {
+            if (!existingUrls.has(chunk.url)) {
+              existingUrls.add(chunk.url);
+              allNewChunks.push({
+                ...chunk,
+                queryType: 'horizontal' as const,
+                queryContext: `Preemptive #${searchNumber}: fallback`,
+                addedAt: new Date()
+              });
+            }
+          }
+        }
+      }
+    } catch (fallbackError) {
+      console.error('[🚀 Step 81] Fallback 검색도 실패:', fallbackError);
+    }
   }
   
   // Extract perspectives

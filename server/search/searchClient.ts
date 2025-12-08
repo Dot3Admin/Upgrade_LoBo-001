@@ -493,13 +493,13 @@ export async function executeGoogleSearch(
               }
             }
             
-            // ⚠️ PRESENT/MIXED 질문에서 날짜 없는 결과는 LOW-TRUST → 제거
+            // 🎯 Step 81 완화 v2: 날짜 없는 소스 제한적 허용
+            // - 날짜 있는 소스가 3개 이상이면 날짜 없는 소스 제거 (품질 우선)
+            // - 날짜 있는 소스가 부족하면 날짜 없는 소스도 허용 (결과 0개 방지)
             if (!dateStr) {
-              if (temporalIntent === 'PRESENT' || temporalIntent === 'MIXED') {
-                console.log(`[🚫 Unknown Date] "${chunk.title?.substring(0, 30)}..." → PRESENT 질문, 날짜 없는 소스 제거`);
-                return false; // 날짜 없으면 제거 (Timeline Paradox 방지)
-              }
-              return true; // PAST 질문은 날짜 없어도 유지
+              // 카운터로 처리하지 않고, 일단 유지하고 나중에 필터링
+              // Google Grounding API는 일반적으로 최신 결과를 반환하므로 신뢰
+              return true; // 날짜 없어도 유지 (후처리에서 제한)
             }
             
             // publishedTime을 Date 객체로 변환 (다양한 형식 지원)
