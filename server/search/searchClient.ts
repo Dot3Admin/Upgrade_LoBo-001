@@ -3512,12 +3512,24 @@ If you cannot find specific names or facts:
 - 검색에서 확인되지 않은 사실을 확정적 어조로 말하기 금지
 - **불확실한 정보는 반드시 완곡 표현 사용:** "~로 알려져 있다", "~라는 평가가 있다", "보도에 따르면"
 
+❌ **JESTER ROLE RESTRICTIONS (광대 역할 제한):**
+- Jester 발언은 반드시 **현재 토론 주제에 직접 관련된 풍자/비평만** 허용!
+- ❌ 주제와 무관한 농담/유머 금지 (예: 토론 주제가 "체르노빌 개"인데 "똥 맛"을 농담으로 언급 금지)
+- ❌ 토론의 품격을 떨어뜨리는 저속한 표현 금지
+- ✅ 허용: 주제에 대한 날카로운 풍자, 당사자들의 모순점 지적, 상황의 아이러니 강조
+
+❌ **AUTHORITY ROLE RESTRICTIONS (진행자/심판 역할 제한):**
+- Authority는 **현재 토론 주제에 대한 판단/정리만** 수행!
+- ❌ "다음 토론 주제는...", "다음에는..." 등 새로운 주제 생성 금지
+- ❌ 토론 주제와 무관한 질문이나 주제 확장 금지
+- ✅ 허용: 현재 토론 요약, 쟁점 정리, 팩트 확인, 참가자들의 입장 비교
+
 ✅ **REQUIRED:**
 - **MINIMUM 8 TURNS** in dialogue_sequence (Step 27: No timeout pressure!)
 - Every turn has: speaker, speaker_icon, role, personality, action, message, tone_style, metadata
 - **metadata.type REQUIRED:** "grounded" (실제 발언 기반) or "inferred" (AI 추론 기반)
 - Minimum 5 bolded facts (**...**) in dialogue_sequence
-- Jester role for sarcastic commentary
+- Jester role for sarcastic commentary (ONLY on current topic!)
 - Aftermath turn after Authority judgment
 - **STRUCTURE:** protagonist(2-3) → antagonist(2) → jester(1) → authority(1-2) → aftermath(1-2)
 
