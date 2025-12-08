@@ -1302,12 +1302,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   // 🎬 시나리오 기반 질문 처리 Mutation
   const scenarioMutation = useMutation({
-    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip }: { 
+    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl }: { 
       question: string; 
       mainCharacter?: string;
       originalTopic?: string | null;  // 🎯 Step 58: 첫 질문 (후속 질문 맥락용)
       isFollowUp?: boolean;           // 🎯 Step 58: 후속 질문 여부
       isFromSpeakerChip?: boolean;    // 🎯 Step 59: 스피커 칩에서 온 질문 여부
+      sourceUrl?: string;             // 🎯 Step 82: URL 기반 캐싱용 뉴스 원본 URL
     }) => {
       const response = await fetch(`/api/embed/${embedCode}/scenario`, {
         method: 'POST',
@@ -1316,7 +1317,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           'Authorization': `Bearer ${guestToken}`,
           'Origin': window.location.origin
         },
-        body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip }),
+        body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl }),
       });
       if (!response.ok) {
         const error = await response.json();
@@ -1642,7 +1643,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   // 📰 Step 47: 핵심 제출 로직 추출 (직접 호출 가능)
   // 🎯 Step 59 Fix: isFromSpeakerChip 플래그 추가 - 스피커 칩에서 온 질문은 Deep Search 리셋 안함
-  const submitQuestion = (question: string, isFromSpeakerChip: boolean = false) => {
+  // 🎯 Step 82: sourceUrl 추가 - URL 기반 캐싱용 뉴스 원본 URL
+  const submitQuestion = (question: string, isFromSpeakerChip: boolean = false, sourceUrl?: string) => {
     if (sendMessageMutation.isPending || isWaitingForResponse || scenarioMutation.isPending || disambiguateMutation.isPending || confirmCharacterMutation.isPending) {
       return;
     }
@@ -1720,7 +1722,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       mainCharacter: extractedMainCharacter,
       originalTopic: currentOriginalTopic,
       isFollowUp: isFollowUpQuestion,
-      isFromSpeakerChip: isFromSpeakerChip
+      isFromSpeakerChip: isFromSpeakerChip,
+      sourceUrl: sourceUrl  // 🎯 Step 82: URL 기반 캐싱용
     });
   };
 
@@ -2103,7 +2106,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           key={news.id}
                           onClick={() => {
                             setMessageInput(news.verdictQuestion);
-                            submitQuestion(news.verdictQuestion);
+                            // 🎯 Step 82: URL 기반 캐싱을 위해 news.link 전달
+                            submitQuestion(news.verdictQuestion, false, news.link);
                           }}
                           className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 hover:border-slate-700 hover:bg-slate-800/50 ${
                             isConflict ? 'border-l-2 border-l-cyan-500' : 'border-l-2 border-l-amber-500'

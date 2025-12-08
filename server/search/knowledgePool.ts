@@ -106,26 +106,33 @@ function generateBatchQueries(topic: string): { horizontal: string[]; vertical: 
 }
 
 /**
- * Phase A: Pre-Chat Batch Search
+ * 🎯 Step 83: Phase A - Pre-Chat Batch Search
  * Execute 6-8 parallel searches before conversation starts
+ * 
+ * @param topic 사용자 질문 또는 뉴스 제목
+ * @param onProgress 진행 상황 콜백
+ * @param sourceUrl 뉴스 기사 URL (있으면 URL 기반 캐싱, 없으면 질문 텍스트 기반)
  */
 export async function initializeKnowledgePool(
   topic: string,
-  onProgress?: (message: string) => void
+  onProgress?: (message: string) => void,
+  sourceUrl?: string
 ): Promise<BatchSearchResult> {
   const startTime = Date.now();
   const poolId = `pool_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
   
-  console.log(`[🧠 Knowledge Pool] 초기화 시작: "${topic}"`);
+  console.log(`[🧠 Knowledge Pool] 초기화 시작: "${topic.slice(0, 50)}..."${sourceUrl ? ` (URL: ${sourceUrl.slice(0, 50)}...)` : ''}`);
   onProgress?.('주제를 분석하고 있습니다...');
   
   // ═══════════════════════════════════════════════════════════════════════════
-  // 🎯 Step 78: 원본 질문 캐시 체크 (검색 전 최우선)
+  // 🎯 Step 83: URL 기반 캐시 체크 (검색 전 최우선)
+  // - sourceUrl이 있으면 URL 기반 캐시 조회 (동일 뉴스 = 동일 캐시)
+  // - 없으면 기존처럼 질문 텍스트로 조회
   // ═══════════════════════════════════════════════════════════════════════════
   try {
-    const cached = await getOriginalQueryCache(topic);
+    const cached = await getOriginalQueryCache(topic, sourceUrl);
     if (cached && !cached.isStale && cached.results.length > 0) {
-      console.log(`[🎯 Step 78] ⚡ CACHE HIT! "${topic.slice(0, 30)}..." → ${cached.results.length}개 결과 즉시 반환`);
+      console.log(`[🎯 Step 83] ⚡ CACHE HIT! ${sourceUrl ? 'URL' : '질문'} 기반 → ${cached.results.length}개 결과 즉시 반환`);
       onProgress?.(`캐시된 ${cached.results.length}개 정보를 불러왔습니다 (즉시 응답)`);
       
       const cachedChunks: KnowledgeChunk[] = cached.results.map(r => ({
@@ -272,7 +279,7 @@ export async function initializeKnowledgePool(
   onProgress?.(`${uniqueChunks.length}개의 관련 정보를 수집했습니다.`);
   
   // ═══════════════════════════════════════════════════════════════════════════
-  // 🎯 Step 78: 검색 결과 캐시 저장 (비동기, 응답 지연 방지)
+  // 🎯 Step 83: 검색 결과 캐시 저장 (URL 기반 우선, 비동기)
   // ═══════════════════════════════════════════════════════════════════════════
   if (uniqueChunks.length > 0) {
     saveOriginalQueryCache(
@@ -282,13 +289,14 @@ export async function initializeKnowledgePool(
         title: c.title,
         snippet: c.snippet || '',
         publishedAt: c.publishedTime ? new Date(c.publishedTime) : undefined
-      }))
+      })),
+      sourceUrl // 🎯 Step 83: URL 기반 캐싱 지원
     ).then(queryId => {
       if (queryId) {
-        console.log(`[🎯 Step 78] ✅ CACHE SAVED: "${topic.slice(0, 40)}..." (${uniqueChunks.length} results)`);
+        console.log(`[🎯 Step 83] ✅ CACHE SAVED: ${sourceUrl ? 'URL' : '질문'} 기반 (${uniqueChunks.length} results)`);
       }
     }).catch(err => {
-      console.error('[🎯 Step 78] 캐시 저장 오류:', err);
+      console.error('[🎯 Step 83] 캐시 저장 오류:', err);
     });
   }
   

@@ -5609,9 +5609,14 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/embed/:embedCode/scenario', async (req: any, res) => {
     try {
       const embedCode = req.params.embedCode;
-      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip } = req.body;
+      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl } = req.body;
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
+      
+      // 🎯 Step 83: 뉴스 URL 로깅 (캐시 키로 활용)
+      if (sourceUrl) {
+        console.log(`[🔗 Step 83] News URL received: "${sourceUrl.substring(0, 80)}..."`);
+      }
 
       if (!question || !question.trim()) {
         return res.status(400).json({ message: "질문 내용이 필요합니다." });
@@ -5833,12 +5838,13 @@ export async function setupDocumentFix(app: Express) {
         }
       }
       
-      // 🧠 Step 51: Phase 1과 병렬로 Knowledge Pool 초기화 시작
-      // 첫 턴이거나 기존 풀이 없으면 새로 생성
+      // 🧠 Step 51 + Step 83: Phase 1과 병렬로 Knowledge Pool 초기화 시작
+      // 첫 턴이거나 기존 풀이 없으면 새로 생성 (URL 기반 캐싱 지원)
       let knowledgePoolPromise: Promise<any> | null = null;
       if (!poolId || newTurnCount === 1) {
-        console.log(`[🧠 Step 51] Knowledge Pool 초기화 시작 (Phase 1과 병렬)`);
-        knowledgePoolPromise = initializeKnowledgePool(question.trim()).then(result => {
+        console.log(`[🧠 Step 51] Knowledge Pool 초기화 시작 (Phase 1과 병렬)${sourceUrl ? ' [URL 기반 캐싱]' : ''}`);
+        // 🎯 Step 83: sourceUrl이 있으면 URL 기반 캐싱, 없으면 질문 텍스트 기반
+        knowledgePoolPromise = initializeKnowledgePool(question.trim(), undefined, sourceUrl).then(result => {
           poolId = result.pool.id;
           sessionCache.set(sessionPoolKey, poolId);
           console.log(`[🧠 Step 51] Knowledge Pool 완료: ${result.totalChunks}개 청크 (${result.searchTimeMs}ms)`);
@@ -6540,7 +6546,8 @@ export async function setupDocumentFix(app: Express) {
         if (poolCreationFailed && !finalPoolId) {
           try {
             console.log(`[🧠 Step 51 FIX] 🔄 Knowledge Pool 재시도 (동기)...`);
-            const retryResult = await initializeKnowledgePool(question.trim());
+            // 🎯 Step 83: sourceUrl 전달
+            const retryResult = await initializeKnowledgePool(question.trim(), undefined, sourceUrl);
             if (retryResult && retryResult.pool && retryResult.pool.id) {
               finalPoolId = retryResult.pool.id;
               sessionCache.set(sessionPoolKey, finalPoolId);

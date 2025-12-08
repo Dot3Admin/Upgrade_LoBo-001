@@ -34,6 +34,53 @@ function normalizeQuery(query: string): string {
     .replace(/[?!.,;:'"]/g, '');
 }
 
+/**
+ * 🎯 Step 83: URL 정규화 함수
+ * - utm 파라미터 등 불필요한 쿼리스트링 제거
+ * - 순수 URL을 캐시 키로 사용
+ */
+export function normalizeUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    
+    // 제거할 파라미터 패턴들
+    const paramsToRemove = [
+      'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
+      'fbclid', 'gclid', 'ref', 'source', 'from', 'mc_cid', 'mc_eid',
+      '_ga', '_gid', 'pk_campaign', 'pk_kwd', 'pk_source', 'pk_medium'
+    ];
+    
+    paramsToRemove.forEach(param => {
+      parsed.searchParams.delete(param);
+    });
+    
+    // 정규화된 URL 반환 (쿼리스트링이 비어있으면 제거)
+    const cleanUrl = parsed.origin + parsed.pathname + (parsed.searchParams.toString() ? '?' + parsed.searchParams.toString() : '');
+    
+    return cleanUrl.toLowerCase().replace(/\/+$/, ''); // 후행 슬래시 제거
+  } catch (e) {
+    // URL 파싱 실패 시 원본 그대로 반환 (소문자 변환만)
+    return url.toLowerCase().trim();
+  }
+}
+
+/**
+ * 🎯 Step 83: 캐시 키 생성 (URL 우선, fallback으로 질문 텍스트)
+ * - sourceUrl이 있으면 정규화된 URL 사용
+ * - 없으면 기존처럼 질문 텍스트 사용
+ */
+export function generateCacheKey(query: string, sourceUrl?: string): string {
+  if (sourceUrl && sourceUrl.startsWith('http')) {
+    const normalizedUrl = normalizeUrl(sourceUrl);
+    console.log(`[🔑 CacheKey] URL 기반: "${normalizedUrl.substring(0, 60)}..."`);
+    return `url:${normalizedUrl}`;
+  }
+  
+  const normalized = normalizeQuery(query);
+  console.log(`[🔑 CacheKey] 질문 기반: "${normalized.substring(0, 60)}..."`);
+  return `original:${normalized}`;
+}
+
 function hashQuery(normalizedQuery: string): string {
   return crypto.createHash('sha256').update(normalizedQuery).digest('hex');
 }
@@ -278,12 +325,14 @@ export interface OriginalQueryCacheResult {
 }
 
 /**
- * 원본 질문으로 캐시된 Deep Search 결과 조회
+ * 🎯 Step 83: 원본 질문 또는 뉴스 URL로 캐시된 Deep Search 결과 조회
+ * - sourceUrl이 있으면 URL 기반 캐시 조회 (우선)
+ * - 없으면 기존처럼 질문 텍스트로 조회 (Fallback)
  */
-export async function getOriginalQueryCache(originalQuery: string): Promise<OriginalQueryCacheResult | null> {
+export async function getOriginalQueryCache(originalQuery: string, sourceUrl?: string): Promise<OriginalQueryCacheResult | null> {
   try {
-    const normalized = normalizeQuery(originalQuery);
-    const hash = hashQuery(`original:${normalized}`); // 'original:' prefix로 sub-query와 구분
+    const cacheKey = generateCacheKey(originalQuery, sourceUrl);
+    const hash = hashQuery(cacheKey);
     const now = new Date();
     
     const cached = await db
@@ -345,15 +394,19 @@ export async function getOriginalQueryCache(originalQuery: string): Promise<Orig
 }
 
 /**
- * 원본 질문 + Deep Search 전체 결과를 캐시에 저장
+ * 🎯 Step 83: 원본 질문 또는 뉴스 URL + Deep Search 전체 결과를 캐시에 저장
+ * - sourceUrl이 있으면 URL 기반 캐시 키 사용
+ * - 없으면 기존처럼 질문 텍스트 사용 (Fallback)
  */
 export async function saveOriginalQueryCache(
   originalQuery: string,
-  results: Array<{ url: string; title: string; snippet?: string; source?: string; publishedAt?: Date }>
+  results: Array<{ url: string; title: string; snippet?: string; source?: string; publishedAt?: Date }>,
+  sourceUrl?: string
 ): Promise<number | null> {
   try {
-    const normalized = normalizeQuery(originalQuery);
-    const hash = hashQuery(`original:${normalized}`);
+    const cacheKey = generateCacheKey(originalQuery, sourceUrl);
+    const hash = hashQuery(cacheKey);
+    const normalized = sourceUrl ? normalizeUrl(sourceUrl) : normalizeQuery(originalQuery);
     
     const expiresAt = new Date();
     expiresAt.setHours(expiresAt.getHours() + ORIGINAL_QUERY_TTL_HOURS);
