@@ -3889,24 +3889,43 @@ export async function generateExpandedSpeakerResponse(
   
   console.log(`[🎭 EXPAND SPEAKER] ${speakerName} (${speakerTitle}) - hasSpokenBefore: ${hasSpokenBefore}, isFirstAppearance: ${isFirstAppearance}, requiresEvidence: ${requiresEvidence}`);
   
-  // 🚫 Step 60 Strict Fact-Check: 새 발언자는 증거가 없으면 SUMMON_FAILED
+  // 🎯 Step 77: 증거 없어도 Inference Mode로 fallback (SUMMON_FAILED 제거)
+  let useInferenceMode = false;
+  
   if (requiresEvidence && !hasSpokenBefore) {
     const hasValidEvidence = evidenceContext && evidenceContext.trim().length > 50;
     
     if (!hasValidEvidence) {
-      console.log(`[🚫 SUMMON_FAILED] ${speakerName} - No verified evidence found for this topic`);
-      return {
-        status: "SUMMON_FAILED",
-        name: speakerName,
-        reason: "No relevant public record found."
-      };
+      // 🎯 Step 77: 에러 대신 Inference Mode 활성화
+      useInferenceMode = true;
+      console.log(`[🎯 Step 77 INFERENCE] ${speakerName} - No direct evidence, activating Inference Mode`);
+    } else {
+      console.log(`[✅ Evidence Found] ${speakerName} - Proceeding with verified statements`);
     }
-    console.log(`[✅ Evidence Found] ${speakerName} - Proceeding with verified statements`);
   }
   
   // 🎭 Step 46 Fix: 첫 등장 자기소개 모드 처리
   let speakerContext: string;
   let taskDescription: string;
+  
+  // 🎯 Step 77: Inference Mode - 가정법 톤 지시사항
+  let inferenceInstructions = '';
+  if (useInferenceMode) {
+    inferenceInstructions = `
+⚠️ INFERENCE MODE ACTIVE - NO DIRECT EVIDENCE FOUND
+This person has NOT made any verified public statements about this topic.
+You MUST generate a response based on:
+1. Their known relationship to the topic/people involved (e.g., spouse, colleague, expert in related field)
+2. Their general public persona and known values
+3. Use SUBJUNCTIVE MOOD (가정법) throughout - speak hypothetically, not as fact
+
+MANDATORY TONE RULES FOR INFERENCE MODE:
+- Start with a softener like: "제 입장에서 말씀드리자면..." or "아내/남편으로서 느끼는 점은..."
+- Use phrases like: "저라면...", "만약 제가 말할 수 있다면...", "개인적인 생각으로는..."
+- NEVER present as fact: Do NOT say "저는 이렇게 말했습니다" - say "저라면 이렇게 말하고 싶어요"
+- Acknowledge uncertainty: "정확한 입장은 아직 밝히지 않았지만..."
+`;
+  }
   
   if (isFirstAppearance) {
     // 대화 맥락이 없을 때: 자기소개 모드
@@ -3915,6 +3934,14 @@ export async function generateExpandedSpeakerResponse(
 2. Share your general stance and perspective on topics related to your field
 3. Make it personal and engaging - what drives your passion for this work
 4. Keep it 3-4 sentences, conversational but informative`;
+  } else if (useInferenceMode) {
+    // 🎯 Step 77: Inference Mode - 증거 없이 관계/배경 기반 추론
+    speakerContext = `이 토론에 새로 참여합니다. 공식적인 발언 기록은 없지만, ${speakerTitle}로서의 관계와 배경을 바탕으로 추론된 관점을 제시합니다.`;
+    taskDescription = `1. Speak from your relationship/background perspective (NOT from verified quotes)
+2. Use SUBJUNCTIVE mood - "저라면...", "만약...", "개인적으로는..."
+3. Is 3-5 sentences long - thoughtful but clearly hypothetical
+4. Acknowledge you haven't spoken publicly about this specific topic
+5. React to what has been discussed with empathy and personal insight`;
   } else if (hasSpokenBefore) {
     speakerContext = `이전에 이 토론에서 발언한 적이 있습니다. 이번에는 추가로 말하지 못했던 내용, 더 구체적인 사례, 또는 반박을 제시합니다.`;
     taskDescription = `1. Expand on your previous points with MORE DETAILS or REBUTTALS
@@ -3929,10 +3956,10 @@ export async function generateExpandedSpeakerResponse(
 4. Responds naturally to the conversation flow`;
   }
   
-  const systemPrompt = `You are a character simulation engine generating ${isFirstAppearance ? 'a SELF-INTRODUCTION' : 'additional dialogue'} for "${speakerName}" (${speakerTitle}).
+  const systemPrompt = `You are a character simulation engine generating ${isFirstAppearance ? 'a SELF-INTRODUCTION' : useInferenceMode ? 'an INFERRED response' : 'additional dialogue'} for "${speakerName}" (${speakerTitle}).
 
 📅 CURRENT DATE: ${currentDateKorean}
-
+${inferenceInstructions}
 🎭 CHARACTER CONTEXT:
 ${speakerContext}
 
@@ -3953,18 +3980,20 @@ ${evidenceContext}
 ` : ''}
 
 🎬 YOUR TASK:
-Generate ${isFirstAppearance ? 'a SELF-INTRODUCTION' : 'an ADDITIONAL response'} from "${speakerName}" that:
+Generate ${isFirstAppearance ? 'a SELF-INTRODUCTION' : useInferenceMode ? 'an INFERRED response based on relationship/background' : 'an ADDITIONAL response'} from "${speakerName}" that:
 ${taskDescription}
 - Uses their authentic speaking style and personality
-- Maintains factual accuracy
+${useInferenceMode ? '- Speaks HYPOTHETICALLY using subjunctive mood (가정법)' : '- Maintains factual accuracy'}
 
 ⚠️ CRITICAL RULES:
 - Use first-person "I/나/저" perspective as if ${speakerName} is speaking directly
 - Korean figures must use Korean language and Korean catchphrases only
 - English flavor text allowed only for foreign figures
-${!isFirstAppearance ? `- Rule 3.6: Paraphrase vs Fabrication - PRESERVE original meaning of any facts
+${useInferenceMode ? `- INFERENCE MODE: Use subjunctive/hypothetical language ("저라면...", "만약 제가...")
+- Do NOT claim to have made official statements on this topic
+- Express personal feelings/perspective based on your known relationship to the topic` : (!isFirstAppearance ? `- Rule 3.6: Paraphrase vs Fabrication - PRESERVE original meaning of any facts
 - Direction of position (pro/con/neutral) must NEVER be changed
-- NEVER invent quotes or statements not found in search results` : ''}
+- NEVER invent quotes or statements not found in search results` : '')}
 
 📤 OUTPUT FORMAT (JSON):
 {
@@ -4048,43 +4077,52 @@ ${!isFirstAppearance ? `- Rule 3.6: Paraphrase vs Fabrication - PRESERVE origina
       throw new Error('LLM response missing required message field');
     }
     
-    // 🎯 Step 76: Archetype 캐릭터 metadata 설정
-    const isArchetype = isArchetypeCharacter(speakerName, speakerTitle);
-    
-    if (isArchetype) {
-      // Archetype일 때: searchContext에서 시민 증거 탐지
-      const allContext = `${searchContext || ''} ${evidenceContext || ''} ${previousContext || ''}`;
-      const { hasEvidence, evidenceSnippet } = detectCitizenEvidence(allContext);
-      
-      if (hasEvidence) {
-        parsed.metadata = {
-          type: 'grounded',
-          confidence: 0.7,
-          evidenceSnippet: evidenceSnippet
-        };
-        console.log(`[🎯 Step 76] Archetype "${speakerName}" → GROUNDED (evidence: "${evidenceSnippet?.slice(0, 50)}...")`);
-      } else {
-        parsed.metadata = {
-          type: 'inferred',
-          confidence: 0.5
-        };
-        console.log(`[🎯 Step 76] Archetype "${speakerName}" → INFERRED (no citizen evidence found)`);
-      }
+    // 🎯 Step 77: Inference Mode일 때 강제로 inferred 설정
+    if (useInferenceMode) {
+      parsed.metadata = {
+        type: 'inferred',
+        confidence: 0.5
+      };
+      console.log(`[🎯 Step 77] INFERENCE MODE: "${speakerName}" → INFERRED (no evidence, relationship-based)`);
     } else {
-      // 실제 인물일 때: evidenceContext 유무로 판단
-      if (evidenceContext && evidenceContext.trim().length > 50) {
-        parsed.metadata = {
-          type: 'grounded',
-          confidence: 0.9,
-          evidenceSnippet: evidenceContext.slice(0, 200)
-        };
+      // 🎯 Step 76: Archetype 캐릭터 metadata 설정
+      const isArchetype = isArchetypeCharacter(speakerName, speakerTitle);
+      
+      if (isArchetype) {
+        // Archetype일 때: searchContext에서 시민 증거 탐지
+        const allContext = `${searchContext || ''} ${evidenceContext || ''} ${previousContext || ''}`;
+        const { hasEvidence, evidenceSnippet } = detectCitizenEvidence(allContext);
+        
+        if (hasEvidence) {
+          parsed.metadata = {
+            type: 'grounded',
+            confidence: 0.7,
+            evidenceSnippet: evidenceSnippet
+          };
+          console.log(`[🎯 Step 76] Archetype "${speakerName}" → GROUNDED (evidence: "${evidenceSnippet?.slice(0, 50)}...")`);
+        } else {
+          parsed.metadata = {
+            type: 'inferred',
+            confidence: 0.5
+          };
+          console.log(`[🎯 Step 76] Archetype "${speakerName}" → INFERRED (no citizen evidence found)`);
+        }
       } else {
-        parsed.metadata = {
-          type: 'inferred',
-          confidence: 0.6
-        };
+        // 실제 인물일 때: evidenceContext 유무로 판단
+        if (evidenceContext && evidenceContext.trim().length > 50) {
+          parsed.metadata = {
+            type: 'grounded',
+            confidence: 0.9,
+            evidenceSnippet: evidenceContext.slice(0, 200)
+          };
+        } else {
+          parsed.metadata = {
+            type: 'inferred',
+            confidence: 0.6
+          };
+        }
+        console.log(`[🎯 Step 76] Real person "${speakerName}" → ${parsed.metadata.type.toUpperCase()}`);
       }
-      console.log(`[🎯 Step 76] Real person "${speakerName}" → ${parsed.metadata.type.toUpperCase()}`);
     }
     
     console.log(`[✅ EXPAND SPEAKER] ${speakerName}: "${parsed.message.slice(0, 50)}..." | metadata: ${parsed.metadata?.type}`);
