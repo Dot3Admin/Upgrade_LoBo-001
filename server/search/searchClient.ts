@@ -4118,23 +4118,48 @@ Icons: ⚖️ (authority/법조), 📊 (analyst), 🎤 (spokesperson), 👔 (exe
     // AI가 이미 3-Priority 시스템과 Relevance Validation을 통해 필터링했으므로
     // 후처리는 기존 발언자 플래그 설정과 로깅만 수행
     
-    const validatedSpeakers = parsed.map(speaker => {
-      const nameLower = speaker.name.toLowerCase();
-      const speakerWithFlags = { ...speaker };
-      
-      // 1. 기존 발언자 플래그 강제 설정
-      if (existingNamesSet.has(nameLower)) {
-        speakerWithFlags.isExisting = true;
-      }
-      
-      // 2. Priority 로깅
-      const priority = speaker.priority || (speaker.isExisting ? 1 : (speaker.isArchetype ? 3 : 2));
-      const priorityLabel = priority === 1 ? 'Explicit' : priority === 2 ? 'High-Relevance' : 'Archetype';
-      
-      console.log(`[🎭 SPEAKER P${priority}] ${speaker.name} (${speaker.title}) - ${priorityLabel}${speaker.relevanceJustification ? ` | Reason: ${speaker.relevanceJustification}` : ''}`);
-      
-      return speakerWithFlags;
-    });
+    // 🚫 Step 60a 동기화: 진행자/앵커/기자 필터 (expand-speaker와 동일)
+    const hostPatterns = [
+      '진행자', '앵커', 'MC', '사회자', 'host', 'anchor', '아나운서',
+      '뉴스룸', '뉴스', '기자', '해설위원', '해설', '보도', '캐스터',
+      '리포터', 'reporter', 'journalist', 'correspondent', '특파원'
+    ];
+    
+    const validatedSpeakers = parsed
+      .filter(speaker => {
+        // 기존 발언자는 필터링하지 않음 (이미 발언한 사람)
+        const nameLower = speaker.name.toLowerCase();
+        if (existingNamesSet.has(nameLower)) {
+          return true;
+        }
+        
+        // 진행자/앵커/기자 패턴 체크
+        const combinedText = `${speaker.name} ${speaker.title || ''}`.toLowerCase();
+        const isHost = hostPatterns.some(pattern => combinedText.includes(pattern.toLowerCase()));
+        
+        if (isHost) {
+          console.log(`[🚫 FILTER] Excluded host/anchor/reporter from recommendations: ${speaker.name} (${speaker.title})`);
+          return false;
+        }
+        return true;
+      })
+      .map(speaker => {
+        const nameLower = speaker.name.toLowerCase();
+        const speakerWithFlags = { ...speaker };
+        
+        // 1. 기존 발언자 플래그 강제 설정
+        if (existingNamesSet.has(nameLower)) {
+          speakerWithFlags.isExisting = true;
+        }
+        
+        // 2. Priority 로깅
+        const priority = speaker.priority || (speaker.isExisting ? 1 : (speaker.isArchetype ? 3 : 2));
+        const priorityLabel = priority === 1 ? 'Explicit' : priority === 2 ? 'High-Relevance' : 'Archetype';
+        
+        console.log(`[🎭 SPEAKER P${priority}] ${speaker.name} (${speaker.title}) - ${priorityLabel}${speaker.relevanceJustification ? ` | Reason: ${speaker.relevanceJustification}` : ''}`);
+        
+        return speakerWithFlags;
+      });
     
     console.log(`[✅ RECOMMEND SPEAKERS] ${validatedSpeakers.filter(s => s.isExisting).length} existing, ${validatedSpeakers.filter(s => !s.isExisting).length} new (${parsed.length - validatedSpeakers.length} filtered)`);
     
