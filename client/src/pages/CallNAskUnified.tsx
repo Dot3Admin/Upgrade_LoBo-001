@@ -2105,8 +2105,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </div>
         ) : (
           /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
-          <div className="flex-1 overflow-y-auto px-4 py-4">
-          <div className="space-y-4 max-w-3xl mx-auto">
+          <div className="flex-1 overflow-y-auto px-2 sm:px-4 py-4">
+          <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
             {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
             {displayedMessages.map((message) => {
               const verdictCharacterName = !message.senderName ? extractCharacterNameFromMessage(message.content) : null;
@@ -2147,22 +2147,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   className={`flex ${isUser ? 'justify-center' : 'justify-start'}`}
                   data-testid={`message-${message.id}`}
                 >
-                  <div className={`${isUser ? 'w-full' : 'max-w-[80%]'} ${isUser ? '' : 'order-1'}`}>
+                  <div className={`${isUser ? 'w-full' : 'max-w-[95%] sm:max-w-[85%]'} ${isUser ? '' : 'order-1'}`}>
                     {/* VERDICT 캐릭터 메시지 - Step 45: 통일된 포맷 + 캐릭터별 색상 */}
                     {isVerdictMessage && verdictCharacterName && (() => {
                       const charColor = getCharacterColor(verdictCharacterName);
                       const { displayName, role } = parseCharacterForAvatar(verdictCharacterName);
                       return (
-                        <div className="flex items-start gap-3">
+                        <div className="flex items-start gap-2 sm:gap-3">
                           {/* 아바타 영역 - 이름 + 역할 표시 */}
-                          <div className="flex flex-col items-center flex-shrink-0 w-20">
+                          <div className="flex flex-col items-center flex-shrink-0 w-16 sm:w-20">
                             {/* 색상 테두리가 있는 아바타 - 이름 표시 */}
                             <div 
-                              className="w-14 h-14 rounded-full flex items-center justify-center text-white font-bold shadow-md px-1"
+                              className="w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-white font-bold shadow-md px-1"
                               style={{ 
                                 backgroundColor: charColor.primary,
                                 border: `3px solid ${charColor.primary}`,
-                                fontSize: displayName.length <= 2 ? '1.1rem' : displayName.length <= 4 ? '0.75rem' : '0.65rem'
+                                fontSize: displayName.length <= 2 ? '1rem' : displayName.length <= 4 ? '0.7rem' : '0.6rem'
                               }}
                             >
                               {displayName}
@@ -2170,7 +2170,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             {/* 역할 표시 */}
                             {role && (
                               <span 
-                                className="mt-1 text-[10px] font-medium text-center leading-tight max-w-[80px] line-clamp-2"
+                                className="mt-1 text-[9px] sm:text-[10px] font-medium text-center leading-tight max-w-[64px] sm:max-w-[80px] line-clamp-2"
                                 style={{ color: charColor.primary }}
                               >
                                 {role}
@@ -2186,14 +2186,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               style={{ borderRightColor: charColor.light }}
                             />
                             <div
-                              className="rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm border text-slate-100"
+                              className="rounded-2xl rounded-tl-sm px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100"
                               style={{ 
                                 backgroundColor: charColor.light,
                                 borderColor: charColor.border
                               }}
                             >
                               {/* 📚 Perplexity 스타일 인용 지원 */}
-                              <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100">
+                              <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[15px] sm:text-base leading-relaxed">
                                 <CitationContent
                                   content={(() => {
                                     let cleanContent = message.content;
@@ -2212,10 +2212,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     {/* 🎙️ 앵커 티저 메시지 - 이름 없이 말풍선만 표시 */}
                     {isAnchorTeaser && (
                       <div
-                        className="rounded-2xl px-4 py-3 shadow-sm border bg-slate-800/80 border-slate-700 text-slate-100"
+                        className="rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border bg-slate-800/80 border-slate-700 text-slate-100"
                         style={{ marginBottom: '8px' }}
                       >
-                        <div className="prose prose-sm max-w-none leading-relaxed [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100">
+                        <div className="max-w-none leading-relaxed [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[15px] sm:text-base">
                           <CitationContent
                             content={message.content}
                             sources={message.sources}
