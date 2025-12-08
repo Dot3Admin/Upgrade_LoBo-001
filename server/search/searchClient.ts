@@ -25,6 +25,76 @@ import {
   type CachedSearchResult
 } from './persistentKnowledgePool.js';
 
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 Step 82 v4: 공유 Rate Limiter (searchClient 레벨)
+// 모든 Gemini API 호출을 중앙에서 제어
+// ═══════════════════════════════════════════════════════════════════════════
+interface RateLimiterState {
+  lastCallTime: number;
+  consecutiveErrors: number;
+  backoffUntil: number;
+}
+
+const geminiRateLimiter: RateLimiterState = {
+  lastCallTime: 0,
+  consecutiveErrors: 0,
+  backoffUntil: 0
+};
+
+const GEMINI_MIN_CALL_INTERVAL_MS = 1000; // 최소 1초 간격
+const GEMINI_BASE_BACKOFF_MS = 2000; // 기본 백오프 2초
+const GEMINI_MAX_BACKOFF_MS = 30000; // 최대 백오프 30초
+
+/**
+ * 🎯 Rate Limiter 적용 - 모든 Gemini API 호출 전 호출
+ * - 최소 1초 간격 보장
+ * - 429 에러 시 지수적 백오프
+ */
+async function applyRateLimiting(): Promise<void> {
+  const now = Date.now();
+  
+  // 백오프 중인지 확인
+  if (now < geminiRateLimiter.backoffUntil) {
+    const waitTime = geminiRateLimiter.backoffUntil - now;
+    console.log(`[⏳ RateLimiter] 백오프 대기 중: ${waitTime}ms`);
+    await new Promise(resolve => setTimeout(resolve, waitTime));
+  }
+  
+  // 최소 간격 보장
+  const timeSinceLastCall = Date.now() - geminiRateLimiter.lastCallTime;
+  if (timeSinceLastCall < GEMINI_MIN_CALL_INTERVAL_MS) {
+    const waitTime = GEMINI_MIN_CALL_INTERVAL_MS - timeSinceLastCall;
+    console.log(`[⏳ RateLimiter] 최소 간격 대기: ${waitTime}ms`);
+    await new Promise(resolve => setTimeout(resolve, waitTime));
+  }
+  
+  geminiRateLimiter.lastCallTime = Date.now();
+}
+
+/**
+ * 🎯 Rate Limiter 성공 처리 - API 호출 성공 시 호출
+ */
+function onRateLimitSuccess(): void {
+  geminiRateLimiter.consecutiveErrors = 0;
+  geminiRateLimiter.backoffUntil = 0;
+}
+
+/**
+ * 🎯 Rate Limiter 에러 처리 - 429 에러 시 호출
+ */
+function onRateLimitError(error: any): void {
+  // 429 에러 감지
+  if (error?.status === 429 || error?.message?.includes('429')) {
+    geminiRateLimiter.consecutiveErrors++;
+    const backoffTime = Math.min(
+      GEMINI_BASE_BACKOFF_MS * Math.pow(2, geminiRateLimiter.consecutiveErrors - 1),
+      GEMINI_MAX_BACKOFF_MS
+    );
+    geminiRateLimiter.backoffUntil = Date.now() + backoffTime;
+    console.log(`[⚠️ RateLimiter] 429 에러! 백오프 ${backoffTime}ms (연속 ${geminiRateLimiter.consecutiveErrors}회)`);
+  }
+}
+
 /**
  * 안전한 날짜 파싱 헬퍼 - Invalid Date 시 undefined 반환
  * "2 days ago", "Dec 2024" 등 파싱 불가 형식에서도 에러 없이 처리
@@ -374,6 +444,9 @@ export async function executeGoogleSearch(
   
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
+      // 🎯 Step 82 v4: Rate Limiter 적용 (모든 Gemini API 호출에 자동 적용)
+      await applyRateLimiting();
+      
       const apiKey = process.env.GEMINI_API_KEY;
       if (!apiKey) {
         console.error('[검색 클라이언트] GEMINI_API_KEY 환경변수 없음');
@@ -556,6 +629,10 @@ export async function executeGoogleSearch(
       const limitedChunks = filteredChunks.slice(0, maxResults);
 
       console.log(`[✅ 검색 완료] ${limitedChunks.length}개 결과 반환 (요청: ${maxResults}개)`);
+      
+      // 🎯 Step 82 v4: Rate Limiter 성공 처리
+      onRateLimitSuccess();
+      
       if (limitedChunks.length > 0) {
         console.log('  샘플 소스:', limitedChunks[0].title, '-', limitedChunks[0].url);
         
@@ -573,6 +650,9 @@ export async function executeGoogleSearch(
       return limitedChunks;
       
     } catch (error: any) {
+      // 🎯 Step 82 v4: Rate Limiter 에러 처리
+      onRateLimitError(error);
+      
       // 503 에러 (UNAVAILABLE) 확인
       const is503Error = 
         error?.status === 'UNAVAILABLE' || 
@@ -580,14 +660,22 @@ export async function executeGoogleSearch(
         error?.error?.code === 503 ||
         (error?.message && error.message.includes('overloaded'));
       
-      if (is503Error && attempt < MAX_RETRIES) {
-        const delay = BASE_DELAY * Math.pow(2, attempt - 1); // Exponential backoff
-        console.log(`[🔄 재시도] 503 에러 감지, ${delay}ms 후 재시도 (${attempt}/${MAX_RETRIES})`);
+      // 429 에러 (Too Many Requests) 확인
+      const is429Error =
+        error?.status === 429 ||
+        error?.message?.includes('429') ||
+        error?.message?.includes('Resource exhausted');
+      
+      if ((is503Error || is429Error) && attempt < MAX_RETRIES) {
+        const delay = is429Error 
+          ? GEMINI_BASE_BACKOFF_MS * Math.pow(2, attempt) // 429는 더 긴 대기
+          : BASE_DELAY * Math.pow(2, attempt - 1); // Exponential backoff
+        console.log(`[🔄 재시도] ${is429Error ? '429' : '503'} 에러 감지, ${delay}ms 후 재시도 (${attempt}/${MAX_RETRIES})`);
         await sleep(delay);
         continue; // 다음 루프로
       }
       
-      // 마지막 시도이거나 503이 아닌 에러
+      // 마지막 시도이거나 다른 에러
       console.error(`[❌ 검색 클라이언트] Google Search 실패 (시도 ${attempt}/${MAX_RETRIES}):`, error);
       if (attempt === MAX_RETRIES) {
         return [];
