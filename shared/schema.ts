@@ -2380,3 +2380,73 @@ export type InsertMessageReference = z.infer<typeof insertMessageReferenceSchema
 
 export type FollowUpQuestion = typeof followUpQuestions.$inferSelect;
 export type InsertFollowUpQuestion = z.infer<typeof insertFollowUpQuestionSchema>;
+
+// ============================================
+// 영구 Knowledge Pool - 검색 결과 캐싱
+// ============================================
+
+// 검색 쿼리 캐시 테이블
+export const searchQueries = pgTable("search_queries", {
+  id: serial("id").primaryKey(),
+  rawQuery: text("raw_query").notNull(), // 원본 검색어
+  normalizedQuery: text("normalized_query").notNull(), // 정규화된 검색어 (소문자, 공백 정리)
+  queryHash: varchar("query_hash", { length: 64 }).notNull().unique(), // SHA256 해시 (빠른 조회용)
+  category: varchar("category", { length: 50 }), // 검색 카테고리 (news, general 등)
+  hitCount: integer("hit_count").default(1).notNull(), // 캐시 히트 횟수
+  lastHitAt: timestamp("last_hit_at").defaultNow().notNull(), // 마지막 사용 시간
+  expiresAt: timestamp("expires_at").notNull(), // TTL 만료 시간
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  queryHashIdx: uniqueIndex("search_queries_hash_idx").on(table.queryHash),
+  normalizedQueryIdx: index("search_queries_normalized_idx").on(table.normalizedQuery),
+  expiresAtIdx: index("search_queries_expires_idx").on(table.expiresAt),
+}));
+
+// 검색 결과 캐시 테이블
+export const searchResults = pgTable("search_results", {
+  id: serial("id").primaryKey(),
+  queryId: integer("query_id").notNull().references(() => searchQueries.id, { onDelete: "cascade" }),
+  resultRank: integer("result_rank").notNull(), // 결과 순위 (1, 2, 3...)
+  url: text("url").notNull(), // 결과 URL
+  title: text("title").notNull(), // 결과 제목
+  snippet: text("snippet"), // 결과 스니펫/요약
+  source: varchar("source", { length: 100 }), // 출처 (예: google, naver)
+  publishedAt: timestamp("published_at"), // 원본 콘텐츠 발행일
+  rawPayload: jsonb("raw_payload"), // 전체 원본 응답 (JSON)
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  queryIdIdx: index("search_results_query_idx").on(table.queryId),
+  urlIdx: index("search_results_url_idx").on(table.url),
+}));
+
+// Relations
+export const searchQueriesRelations = relations(searchQueries, ({ many }) => ({
+  results: many(searchResults),
+}));
+
+export const searchResultsRelations = relations(searchResults, ({ one }) => ({
+  query: one(searchQueries, {
+    fields: [searchResults.queryId],
+    references: [searchQueries.id],
+  }),
+}));
+
+// Zod 스키마
+export const insertSearchQuerySchema = createInsertSchema(searchQueries).omit({
+  id: true,
+  hitCount: true,
+  lastHitAt: true,
+  createdAt: true,
+});
+
+export const insertSearchResultSchema = createInsertSchema(searchResults).omit({
+  id: true,
+  createdAt: true,
+});
+
+// 타입 정의
+export type SearchQuery = typeof searchQueries.$inferSelect;
+export type InsertSearchQuery = z.infer<typeof insertSearchQuerySchema>;
+
+export type SearchResult = typeof searchResults.$inferSelect;
+export type InsertSearchResult = z.infer<typeof insertSearchResultSchema>;
