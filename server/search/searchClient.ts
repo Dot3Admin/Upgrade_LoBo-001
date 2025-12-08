@@ -26,6 +26,21 @@ import {
 } from './persistentKnowledgePool.js';
 
 /**
+ * 안전한 날짜 파싱 헬퍼 - Invalid Date 시 undefined 반환
+ * "2 days ago", "Dec 2024" 등 파싱 불가 형식에서도 에러 없이 처리
+ */
+function safeParseDate(dateStr: string | undefined): Date | undefined {
+  if (!dateStr || dateStr.trim() === '') return undefined;
+  try {
+    const parsed = new Date(dateStr);
+    if (isNaN(parsed.getTime())) return undefined;
+    return parsed;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * @deprecated VERDICT v4.0 Single Call Architecture에서 더 이상 사용되지 않음
  * Google Search Grounding (Native Tool Use)가 검색 필요성을 자동 판단
  */
@@ -337,7 +352,7 @@ export async function executeGoogleSearch(
                   url: r.url,
                   title: r.title,
                   snippet: r.snippet || '',
-                  publishedAt: r.publishedTime ? new Date(r.publishedTime) : undefined
+                  publishedAt: safeParseDate(r.publishedTime)
                 })));
                 console.log(`[🔄 SWR] 백그라운드 갱신 완료: ${freshResults.length}개 결과`);
               }
@@ -549,7 +564,7 @@ export async function executeGoogleSearch(
           url: r.url,
           title: r.title,
           snippet: r.snippet || '',
-          publishedAt: r.publishedTime ? new Date(r.publishedTime) : undefined
+          publishedAt: safeParseDate(r.publishedTime)
         })), skipKeywordExtraction ? 'news' : 'general').catch(err => {
           console.error('[⚠️ 캐시 저장 실패]', err);
         });
@@ -634,7 +649,7 @@ export async function searchWithCache(
                 url: r.url,
                 title: r.title,
                 snippet: r.snippet || '',
-                publishedAt: r.publishedTime ? new Date(r.publishedTime) : undefined
+                publishedAt: safeParseDate(r.publishedTime)
               })));
             }
           } catch (err) {
@@ -706,7 +721,7 @@ export async function searchWithCache(
         url: r.url,
         title: r.title,
         snippet: r.snippet || '',
-        publishedAt: r.publishedTime ? new Date(r.publishedTime) : undefined
+        publishedAt: safeParseDate(r.publishedTime)
       })), skipKeywordExtraction ? 'news' : 'general');
     } catch (poolError) {
       console.error('[⚠️ 공유 캐시 저장 실패]', poolError);
