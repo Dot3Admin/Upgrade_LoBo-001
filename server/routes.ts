@@ -2468,16 +2468,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             poolId || undefined
           );
           
-          // 🎯 Step 60a: Block new speakers without verified statements
+          // 🎯 Step 77: 증거 없어도 차단하지 않음 - Inference Mode로 fallback
           if (isNewSpeaker && !evidence.hasVerifiedStatement) {
-            console.log(`[🚫 Step 60a] No verified statement for NEW speaker ${speakerName} on topic "${originalQuestion.slice(0, 30)}..."`);
-            return res.status(400).json({
-              success: false,
-              message: `${speakerName}님의 해당 주제에 대한 발언 기록을 찾을 수 없습니다. 검증된 발언이 있는 인물만 토론에 참여할 수 있습니다.`,
-              errorCode: 'NO_VERIFIED_STATEMENT',
-              speakerName,
-              topic: originalQuestion.slice(0, 50)
-            });
+            console.log(`[🎯 Step 77] No verified statement for NEW speaker ${speakerName} - will use INFERENCE MODE`);
+            // 차단하지 않고 계속 진행 - generateExpandedSpeakerResponse에서 Inference Mode 활성화
           }
           
           // 🎯 Step 60b: Store evidence for temporal context (for all speakers)
@@ -2486,16 +2480,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             console.log(`[✅ Step 60] Found ${evidence.evidenceSnippets.length} verified statements for ${speakerName}`);
           }
         } catch (err) {
-          // 🎯 Step 60a Fix: Fail hard for new speakers if evidence check fails
-          if (isNewSpeaker) {
-            console.error(`[❌ Step 60a] Evidence check failed for NEW speaker, blocking:`, err);
-            return res.status(500).json({
-              success: false,
-              message: `${speakerName}님의 발언 검증 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.`,
-              errorCode: 'EVIDENCE_CHECK_FAILED'
-            });
-          }
-          console.warn(`[⚠️ Step 60] Evidence check failed for existing speaker, allowing:`, err);
+          // 🎯 Step 77: 증거 체크 실패해도 차단하지 않음 - Inference Mode로 진행
+          console.warn(`[⚠️ Step 77] Evidence check failed, proceeding with INFERENCE MODE:`, err);
+          // 에러 발생해도 계속 진행 - Inference Mode로 응답 생성
         }
       }
       
@@ -2514,6 +2501,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .join('\n');
       }
       
+      // 🎯 Step 77: 증거 없는 새 발언자는 Inference Mode로 진행
+      // requiresEvidence를 false로 설정하면 generateExpandedSpeakerResponse에서 inference 모드 활성화
+      const shouldRequireEvidence = isNewSpeaker && evidenceContext.length > 0;
+      if (isNewSpeaker && evidenceContext.length === 0) {
+        console.log(`[🎯 Step 77] ${speakerName}: No evidence found → INFERENCE MODE activated (requiresEvidence=false)`);
+      }
+      
       const expandedResult = await generateExpandedSpeakerResponse(
         speakerName,
         speakerTitle || '',
@@ -2523,7 +2517,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         searchContext,
         isFirstAppearance,  // 🎭 Step 46 Fix: 첫 등장 자기소개 모드
         evidenceContext,    // 🎯 Step 60b: Temporal context from verified evidence
-        isNewSpeaker        // 🚫 Step 60 Strict Fact-Check: 새 발언자는 증거 필수
+        shouldRequireEvidence  // 🎯 Step 77: 증거 없으면 false → Inference Mode
       );
       
       // 🚫 Step 60 Strict Fact-Check: Handle SUMMON_FAILED response

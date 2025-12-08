@@ -3891,17 +3891,15 @@ export async function generateExpandedSpeakerResponse(
   
   // 🎯 Step 77: 증거 없어도 Inference Mode로 fallback (SUMMON_FAILED 제거)
   let useInferenceMode = false;
+  const hasValidEvidence = evidenceContext && evidenceContext.trim().length > 50;
   
-  if (requiresEvidence && !hasSpokenBefore) {
-    const hasValidEvidence = evidenceContext && evidenceContext.trim().length > 50;
-    
-    if (!hasValidEvidence) {
-      // 🎯 Step 77: 에러 대신 Inference Mode 활성화
-      useInferenceMode = true;
-      console.log(`[🎯 Step 77 INFERENCE] ${speakerName} - No direct evidence, activating Inference Mode`);
-    } else {
-      console.log(`[✅ Evidence Found] ${speakerName} - Proceeding with verified statements`);
-    }
+  // 🎯 Step 77 Complete: 새 발언자(hasSpokenBefore=false)이고 증거 없으면 Inference Mode
+  // requiresEvidence 파라미터와 무관하게 evidenceContext 기반으로 판단
+  if (!hasSpokenBefore && !hasValidEvidence) {
+    useInferenceMode = true;
+    console.log(`[🎯 Step 77 INFERENCE] ${speakerName} - No direct evidence, activating Inference Mode (requiresEvidence=${requiresEvidence})`);
+  } else if (hasValidEvidence) {
+    console.log(`[✅ Evidence Found] ${speakerName} - Proceeding with verified statements`);
   }
   
   // 🎭 Step 46 Fix: 첫 등장 자기소개 모드 처리
@@ -4071,10 +4069,39 @@ ${useInferenceMode ? `- INFERENCE MODE: Use subjunctive/hypothetical language ("
       }
     }
     
-    // 🛡️ Validate parsed response
+    // 🎯 Step 77 Guard: SUMMON_FAILED가 반환되어도 Inference Mode면 변환 (validation 전에 체크)
+    if (useInferenceMode && parsed && 'status' in parsed && (parsed as any).status === 'SUMMON_FAILED') {
+      console.log(`[🎯 Step 77 GUARD] LLM returned SUMMON_FAILED in Inference Mode - converting to inferred response`);
+      // SUMMON_FAILED를 기본 inferred 응답으로 변환
+      parsed = {
+        name: speakerName,
+        title: speakerTitle,
+        role: 'authority',
+        message: `저라면... 이 상황에서 제 입장을 말씀드리고 싶네요. 아직 공식적으로 밝힌 적은 없지만, ${speakerTitle}로서 개인적인 생각을 나누자면...`,
+        action: '조심스럽게 말하며',
+        tone_style: '신중한',
+        speaker_icon: '💭'
+      };
+    }
+    
+    // 🛡️ Validate parsed response (Step 77 Guard 이후에 체크)
     if (!parsed || !parsed.message) {
-      console.error('[❌ EXPAND SPEAKER] Invalid response - missing message field:', text.slice(0, 200));
-      throw new Error('LLM response missing required message field');
+      // 🎯 Step 77: Inference Mode에서는 message 없어도 기본 응답 생성
+      if (useInferenceMode) {
+        console.log(`[🎯 Step 77 FALLBACK] Missing message in Inference Mode - generating default response`);
+        parsed = {
+          name: speakerName,
+          title: speakerTitle,
+          role: 'authority',
+          message: `제 입장에서 말씀드리자면... 이 주제에 대해 공식적으로 언급한 적은 없지만, 개인적으로는 깊은 관심을 가지고 있습니다.`,
+          action: '신중하게 말하며',
+          tone_style: '사려 깊은',
+          speaker_icon: '💭'
+        };
+      } else {
+        console.error('[❌ EXPAND SPEAKER] Invalid response - missing message field:', text.slice(0, 200));
+        throw new Error('LLM response missing required message field');
+      }
     }
     
     // 🎯 Step 77: Inference Mode일 때 강제로 inferred 설정
@@ -4209,11 +4236,20 @@ ${searchContext || '(검색 결과 없음)'}
   • Topic: "Apple AI Strategy" → Include "Tim Cook" (CEO, direct decision maker)
   • Topic: "Korean Semiconductor Industry" → Include "Lee Jae-yong" (Samsung heir, industry leader)
   • Topic: "BTS Military Service" → Include "BTS members" or "Bang Si-hyuk" (direct stakeholders)
+  • Topic: "박미선 유방암 투병" → Include "이봉원" (spouse, direct family member)
 - ❌ ANTI-PATTERN (CRITICAL - MUST AVOID):
   • Topic: "China Science Technology" → ❌ DO NOT include sports players (Son Heung-min, Kim Yeon-koung)
   • Topic: "Korean Politics" → ❌ DO NOT include K-pop idols or athletes
   • Topic: "AI Regulations" → ❌ DO NOT include random celebrities
   • RULE: "Famous" ≠ "Relevant". Only include if they have DIRECT LOGICAL CONNECTION to the topic.
+
+⚠️ CRITICAL NAMING RULE: ALWAYS USE REAL NAMES, NOT DESCRIPTIVE TITLES
+- ✅ CORRECT: "이봉원" (박미선의 남편 → 실명 사용)
+- ❌ WRONG: "박미선 남편" (관계만으로 익명화 금지)
+- ✅ CORRECT: "홍진경" (박미선의 친구 → 실명 사용)
+- ❌ WRONG: "박미선의 절친" (관계로 익명화 금지)
+- Use descriptive titles (Archetypes) ONLY for truly anonymous figures (e.g., "일반 시민", "투자자 A")
+- If you know the person's real name, ALWAYS use it in the "name" field.
 
 📌 PRIORITY 3: ARCHETYPES (가상 페르소나)
 - If fewer than 4 real figures found from Priority 1 & 2, add fictional archetypes.
