@@ -3026,10 +3026,65 @@ export interface ConversationTurn {
   speaker?: string;
 }
 
+/**
+ * 🎯 Step 84: 주제 복잡도 분석 및 동적 턴 수 결정
+ * - 간단한 주제 (단일 이슈): 4-5턴
+ * - 보통 주제 (2-3개 관점): 6턴
+ * - 복잡한 주제 (다각적 논쟁): 7-8턴
+ */
+function analyzeTopicComplexity(question: string): { turnCount: number; structure: string; reason: string; includeJester: boolean } {
+  const questionLower = question.toLowerCase();
+  const questionLength = question.length;
+  
+  // 복잡한 주제 키워드 (다각적 논쟁) - lowercase 사용
+  const complexKeywords = ['논란', '갈등', '대립', '반발', '비판', '공방', 'vs', 'conflict', '충돌', '분쟁', '진실', '거짓'];
+  const hasComplexKeyword = complexKeywords.some(k => questionLower.includes(k.toLowerCase()));
+  
+  // 정치/법률 관련 (보통 복잡함)
+  const politicalKeywords = ['대통령', '국회', '정당', '판결', '재판', '검찰', '탄핵', '선거'];
+  const isPolitical = politicalKeywords.some(k => questionLower.includes(k));
+  
+  // 간단한 주제 패턴
+  const simplePatterns = ['어떻게 생각', '의견', '반응', '입장'];
+  const isSimple = simplePatterns.some(p => questionLower.includes(p)) && questionLength < 50;
+  
+  // 다중 인물/관점 요청
+  const multiPersonKeywords = ['당사자들', '관계자들', '양측', '모든', '각자'];
+  const hasMultiPerson = multiPersonKeywords.some(k => questionLower.includes(k));
+  
+  // Step 84.1: 정확한 턴 구조 정의 (범위 제거, 정확한 수)
+  if (isSimple && !hasComplexKeyword && !isPolitical) {
+    return {
+      turnCount: 5,
+      structure: 'protagonist(2) → antagonist(1) → authority(1) → aftermath(1)',
+      reason: '단순 의견/반응 질문',
+      includeJester: false
+    };
+  }
+  
+  if (hasComplexKeyword || isPolitical || hasMultiPerson) {
+    return {
+      turnCount: 8,
+      structure: 'protagonist(3) → antagonist(2) → jester(1) → authority(1) → aftermath(1)',
+      reason: '다각적 논쟁 주제',
+      includeJester: true
+    };
+  }
+  
+  // 기본값: 6턴
+  return {
+    turnCount: 6,
+    structure: 'protagonist(2) → antagonist(1) → jester(1) → authority(1) → aftermath(1)',
+    reason: '일반 주제',
+    includeJester: true
+  };
+}
+
 export async function generateDebateScenario(
   question: string,
   knowledgeContext?: string[],
-  conversationHistory?: ConversationTurn[]
+  conversationHistory?: ConversationTurn[],
+  options?: { forceMaxTurns?: number }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -3046,10 +3101,15 @@ export async function generateDebateScenario(
   const currentDateISO = now.toISOString();
   const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
   
+  // 🎯 Step 84: 동적 턴 수 결정
+  const complexity = analyzeTopicComplexity(question);
+  const targetTurnCount = options?.forceMaxTurns || complexity.turnCount;
+  
   console.log(`[🎬 VERDICT v4.0] Single Call Architecture 시작: "${question}"`);
   console.log(`[🚀 v4.0] Native Tool Use (Google Search Grounding) 활성화`);
   console.log(`[📅 v4.0] Current Date: ${currentDateKorean} (${currentDateISO})`);
   console.log(`[🔧 v4.0] Model: ${modelName} (Single Model, No 2.5 Mixing)`);
+  console.log(`[🎯 Step 84] 동적 턴 수: ${targetTurnCount}턴 (${complexity.reason}) → ${complexity.structure}`);
   
   // ═══════════════════════════════════════════════════════════════════════════════
   // 🛡️ Context Firewall - 새 질문마다 캐스팅 캐시 초기화
@@ -3525,13 +3585,13 @@ If you cannot find specific names or facts:
 - ✅ 허용: 현재 토론 요약, 쟁점 정리, 팩트 확인, 참가자들의 입장 비교
 
 ✅ **REQUIRED:**
-- **MINIMUM 8 TURNS** in dialogue_sequence (Step 27: No timeout pressure!)
+- **EXACTLY ${targetTurnCount} TURNS** in dialogue_sequence (Step 84: Dynamic Turn Count)
 - Every turn has: speaker, speaker_icon, role, personality, action, message, tone_style, metadata
 - **metadata.type REQUIRED:** "grounded" (실제 발언 기반) or "inferred" (AI 추론 기반)
-- Minimum 5 bolded facts (**...**) in dialogue_sequence
-- Jester role for sarcastic commentary (ONLY on current topic!)
-- Aftermath turn after Authority judgment
-- **STRUCTURE:** protagonist(2-3) → antagonist(2) → jester(1) → authority(1-2) → aftermath(1-2)
+- Minimum ${Math.max(3, Math.floor(targetTurnCount * 0.6))} bolded facts (**...**) in dialogue_sequence
+${complexity.includeJester ? '- Jester role for sarcastic commentary (ONLY on current topic!)' : '- **NO jester role** for this simple topic - skip jester completely'}
+- Authority turn for summary/judgment
+- **EXACT STRUCTURE:** ${complexity.structure}
 
 ═══════════════════════════════════════════════════════════════════════════════
 ## 📋 User Question

@@ -43,6 +43,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { UAParser } from 'ua-parser-js';
 import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, isUpdating, SECTION_NAMES } from './googleNewsService';
 import { aiNewsService } from './services/aiNewsService';
+import { debateCacheService } from './services/debateCacheService';
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -5690,6 +5691,86 @@ export async function setupDocumentFix(app: Express) {
       });
 
       // ═══════════════════════════════════════════════════════════════════════════════
+      // 🎭 Step 84: 토론 결과 캐싱 - 캐시 HIT 시 즉시 반환
+      // ═══════════════════════════════════════════════════════════════════════════════
+      const cachedDebate = await debateCacheService.get(sourceUrl || null, question.trim());
+      
+      if (cachedDebate && !isFollowUp && !mainCharacter) {
+        console.log(`[🎭 Step 84] ⚡ DEBATE CACHE HIT! ${cachedDebate.turnCount}턴, hits: ${cachedDebate.hitCount}`);
+        
+        const { streamTextToClient, broadcastGroupChatMessage, broadcastGroupChatStatus } = await import('./broadcast');
+        
+        // 캐시된 메시지들을 순차적으로 스트리밍
+        for (let i = 0; i < cachedDebate.messages.length; i++) {
+          const msg = cachedDebate.messages[i];
+          
+          // 메시지 저장
+          const savedMessage = await storage.createGroupChatMessage({
+            groupChatId: groupChatId,
+            content: msg.content,
+            senderId: null,
+            senderName: null,
+            agentId: msg.agentId || null,
+            agentName: null,
+            questionAsked: null,
+            analysisResult: null,
+            debateMode: null,
+            metaPromptSnapshot: null,
+            matrixSnapshot: null,
+            sources: msg.sources || null,
+            isGrounded: msg.isGrounded || null
+          });
+          
+          // 스트리밍 효과 (사용자 경험 유지)
+          const displayContent = msg.content;
+          const chunkSize = 12;
+          const chunks = [];
+          for (let j = 0; j < displayContent.length; j += chunkSize) {
+            chunks.push(displayContent.substring(j, j + chunkSize));
+          }
+          
+          // 빠른 스트리밍 (캐시이므로 더 빠르게)
+          for (const chunk of chunks) {
+            await streamTextToClient(groupChatId, chunk, {
+              agentId: msg.agentId || null,
+              agentName: '캐시',
+              userTurnId: savedMessage.id
+            }, { chunkSize: 12, delayMs: 8 });
+          }
+          
+          // 메시지 브로드캐스트
+          broadcastGroupChatMessage(groupChatId, {
+            id: savedMessage.id,
+            groupChatId: groupChatId,
+            content: msg.content,
+            senderId: null,
+            senderName: null,
+            agentId: msg.agentId || null,
+            agentName: null,
+            createdAt: savedMessage.createdAt,
+            sources: msg.sources || null,
+            isGrounded: msg.isGrounded || null
+          });
+          
+          // 턴 간 짧은 딜레이
+          if (i < cachedDebate.messages.length - 1) {
+            await new Promise(r => setTimeout(r, 100));
+          }
+        }
+        
+        console.log(`[🎭 Step 84] ✅ Cached debate delivered: ${cachedDebate.messages.length}턴 in ~${cachedDebate.messages.length * 0.5}s`);
+        
+        return res.json({
+          success: true,
+          cached: true,
+          turnCount: cachedDebate.turnCount,
+          speakers: cachedDebate.speakerNames,
+          hitCount: cachedDebate.hitCount,
+          poolId: null
+        });
+      }
+
+      // ═══════════════════════════════════════════════════════════════════════════════
       // 🧠 Step 51: Knowledge Pool 초기화 - Phase 1과 병렬 실행
       // ═══════════════════════════════════════════════════════════════════════════════
       const { 
@@ -6498,6 +6579,36 @@ export async function setupDocumentFix(app: Express) {
           });
           
           console.log(`[🎭 VERDICT v2] 전체 완료: ${debateScenario.turns.length}턴, Authority: ${debateScenario.analysis?.identified_authority}`);
+          
+          // ═══════════════════════════════════════════════════════════════════════════════
+          // 🎭 Step 84: 토론 결과 캐싱 - 첫 질문(후속 질문 아님)만 캐싱
+          // ═══════════════════════════════════════════════════════════════════════════════
+          if (!isFollowUp && !mainCharacter) {
+            try {
+              // 토론 메시지 수집 (Anchor 포함)
+              const debateMessages = debateScenario.turns.map((turn: any) => ({
+                role: turn.role || 'assistant',
+                content: turn.content,
+                agentId: turn.agentId || null,
+                sources: turn.sources || [],
+                isGrounded: turn.isGrounded || false
+              }));
+              
+              // 발언자 이름 추출
+              const speakerNames = [...new Set(debateScenario.turns.map((turn: any) => turn.name || turn.role).filter(Boolean))] as string[];
+              
+              // 캐시 저장
+              await debateCacheService.save(
+                sourceUrl || null,
+                question.trim(),
+                debateMessages,
+                speakerNames,
+                24 // 24시간 TTL
+              );
+            } catch (cacheError) {
+              console.error(`[🎭 Step 84] Cache save error:`, cacheError);
+            }
+          }
           
           // ═══════════════════════════════════════════════════════════════════════════════
           // 🚀 Step 56: Preemptive Background Search - 첫 답변 완료 후 즉시 2차 검색 시작

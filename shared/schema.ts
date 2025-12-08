@@ -2450,3 +2450,37 @@ export type InsertSearchQuery = z.infer<typeof insertSearchQuerySchema>;
 
 export type SearchResult = typeof searchResults.$inferSelect;
 export type InsertSearchResult = z.infer<typeof insertSearchResultSchema>;
+
+// ============================================================
+// Step 84: 토론 결과 캐싱 테이블
+// ============================================================
+export const debateCache = pgTable("debate_cache", {
+  id: serial("id").primaryKey(),
+  urlHash: varchar("url_hash", { length: 64 }).notNull(), // SHA256 해시 (URL 기반)
+  questionHash: varchar("question_hash", { length: 64 }).notNull(), // SHA256 해시 (질문 기반)
+  originalUrl: text("original_url"), // 원본 URL (디버깅용)
+  originalQuestion: text("original_question").notNull(), // 원본 질문
+  debateResult: jsonb("debate_result").notNull(), // 토론 결과 (메시지 배열 JSON)
+  turnCount: integer("turn_count").notNull(), // 토론 턴 수
+  speakerNames: text("speaker_names").array(), // 참여 발언자 이름 목록
+  hitCount: integer("hit_count").default(1).notNull(), // 캐시 히트 횟수
+  lastHitAt: timestamp("last_hit_at").defaultNow().notNull(), // 마지막 사용 시간
+  expiresAt: timestamp("expires_at").notNull(), // 캐시 만료 시간 (24시간 기본)
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  urlHashIdx: index("debate_cache_url_hash_idx").on(table.urlHash),
+  questionHashIdx: index("debate_cache_question_hash_idx").on(table.questionHash),
+  expiresAtIdx: index("debate_cache_expires_idx").on(table.expiresAt),
+}));
+
+// Zod 스키마
+export const insertDebateCacheSchema = createInsertSchema(debateCache).omit({
+  id: true,
+  hitCount: true,
+  lastHitAt: true,
+  createdAt: true,
+});
+
+// 타입 정의
+export type DebateCache = typeof debateCache.$inferSelect;
+export type InsertDebateCache = z.infer<typeof insertDebateCacheSchema>;
