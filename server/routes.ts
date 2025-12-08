@@ -41,7 +41,7 @@ import { processDocument, analyzeVisualContent } from "./documentProcessor";
 import { optimizeTokenUsage, compressDocumentChunks, filterSystemMessages } from "./tokenOptimizer";
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { UAParser } from 'ua-parser-js';
-import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, isCacheReady, waitForCacheReady, SECTION_NAMES } from './googleNewsService';
+import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, isUpdating, SECTION_NAMES } from './googleNewsService';
 import { aiNewsService } from './services/aiNewsService';
 
 // ES 모듈에서 __dirname 대체
@@ -1003,27 +1003,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // 📰 Google News API Routes (공개 - 인증 불필요)
+  // Stale-While-Revalidate 패턴: 기존 캐시 즉시 반환, 백그라운드에서 업데이트
   app.get('/api/news', async (req, res) => {
     try {
       const forceRefresh = req.query.refresh === 'true';
+      const cacheStatus = getCacheStatus();
+      const updating = isUpdating();
       
-      // 캐시가 준비되지 않았으면 초기화 완료까지 대기 (최대 90초)
-      if (!isCacheReady()) {
-        console.log('[GoogleNews] Cache not ready, waiting for initialization...');
-        const ready = await waitForCacheReady(90000);
-        if (!ready) {
-          console.log('[GoogleNews] Cache initialization timeout, fetching fresh...');
-        }
+      // Stale-While-Revalidate: 캐시가 있으면 즉시 반환 (대기 없음)
+      if (cacheStatus.itemCount === 0 && updating) {
+        // 캐시가 완전히 비어있고 업데이트 중인 경우에만 빈 상태 반환
+        console.log('[GoogleNews] Cache empty, returning empty state with isUpdating=true');
+        return res.json({
+          success: true,
+          sections: SECTION_NAMES,
+          news: {},
+          cacheStatus,
+          isUpdating: true
+        });
       }
       
-      // 캐시가 준비되지 않았으면 강제 새로고침
-      const news = await getAllNews(forceRefresh || !isCacheReady());
+      // 기존 캐시 즉시 반환 (업데이트 중이어도 기존 데이터 표시)
+      const news = await getAllNews(forceRefresh);
       
       res.json({
         success: true,
         sections: SECTION_NAMES,
         news,
-        cacheStatus: getCacheStatus()
+        cacheStatus: getCacheStatus(),
+        isUpdating: updating
       });
     } catch (error) {
       console.error('[GoogleNews] API error:', error);

@@ -21,6 +21,14 @@ const NEWS_FEEDS: Record<string, string> = {
 let cacheInitialized = false;
 let cacheInitializationPromise: Promise<void> | null = null;
 
+// 백그라운드 업데이트 진행 중 플래그 (Stale-While-Revalidate)
+let isBackgroundUpdating = false;
+
+// 백그라운드 업데이트 상태 확인
+export function isUpdating(): boolean {
+  return isBackgroundUpdating;
+}
+
 // 섹션 이름 (한글)
 export const SECTION_NAMES: Record<string, string> = {
   home: '홈',
@@ -452,28 +460,94 @@ function shouldUpdate(): boolean {
   return false;
 }
 
-// 모든 섹션 뉴스 가져오기 (캐싱 포함)
+// 스냅샷 반환: 현재 캐시의 복사본 (mid-refresh 변경 방지)
+function getSnapshotCopy(): Record<string, CachedNews> {
+  // JSON 직렬화를 통한 deep copy (HTTP 응답 안전성)
+  return JSON.parse(JSON.stringify(newsCache));
+}
+
+// 모든 섹션 뉴스 가져오기 (Stale-While-Revalidate 패턴)
 export async function getAllNews(forceRefresh: boolean = false, fastMode: boolean = false): Promise<Record<string, CachedNews>> {
-  // 강제 새로고침이 아니고 캐시 초기화 완료됐고 업데이트가 필요없으면 캐시 반환
-  if (!forceRefresh && cacheInitialized && !shouldUpdate() && Object.keys(newsCache).length > 0) {
-    console.log('[GoogleNews] Returning cached news');
-    return newsCache;
+  const hasCachedData = Object.keys(newsCache).length > 0;
+  
+  // 1. 강제 새로고침 요청: 동기적으로 처리 (사용자가 명시적으로 요청한 경우)
+  if (forceRefresh) {
+    console.log('[GoogleNews] Force refresh requested, fetching synchronously');
+    isBackgroundUpdating = true;
+    try {
+      await fetchAllSectionsInternal(fastMode);
+      return getSnapshotCopy();
+    } finally {
+      isBackgroundUpdating = false;
+    }
   }
   
+  // 2. 백그라운드 업데이트 중 + 캐시 있음: stale 스냅샷 즉시 반환
+  if (isBackgroundUpdating && hasCachedData) {
+    console.log('[GoogleNews] Background update in progress, returning stale snapshot');
+    return getSnapshotCopy();
+  }
+  
+  // 3. 캐시가 있고 초기화 완료: 스냅샷 반환 + 필요시 백그라운드 갱신 트리거
+  if (cacheInitialized && hasCachedData) {
+    if (shouldUpdate() && !isBackgroundUpdating) {
+      console.log('[GoogleNews] Stale cache, triggering background refresh');
+      triggerBackgroundRefresh();
+    }
+    console.log('[GoogleNews] Returning cached news snapshot');
+    return getSnapshotCopy();
+  }
+  
+  // 4. 캐시 없음: 동기적으로 가져오기 (최초 로드)
+  console.log('[GoogleNews] No cache available, fetching synchronously');
+  isBackgroundUpdating = true;
+  try {
+    await fetchAllSectionsInternal(fastMode);
+    return getSnapshotCopy();
+  } finally {
+    isBackgroundUpdating = false;
+  }
+}
+
+// 백그라운드 갱신 트리거 (블로킹 없음)
+function triggerBackgroundRefresh(): void {
+  if (isBackgroundUpdating) return; // 이미 진행 중이면 스킵
+  
+  // isBackgroundUpdating를 callback 진입 시점에 설정 (pre-fetch 에러 방지)
+  setTimeout(async () => {
+    if (isBackgroundUpdating) return; // 다시 체크 (race condition 방지)
+    isBackgroundUpdating = true;
+    try {
+      await fetchAllSectionsInternal(false);
+      await saveNewsToDB();
+      console.log('[GoogleNews] Background refresh completed');
+    } catch (error) {
+      console.error('[GoogleNews] Background refresh failed:', error);
+    } finally {
+      isBackgroundUpdating = false;
+    }
+  }, 100);
+}
+
+// 내부 함수: 모든 섹션 가져오기 (실제 fetch 수행) - Atomic Swap 패턴
+async function fetchAllSectionsInternal(fastMode: boolean): Promise<Record<string, CachedNews>> {
   console.log(`[GoogleNews] Fetching all sections... (fastMode: ${fastMode})`);
-  lastFetchTime = Date.now();
   
   const sections = Object.keys(NEWS_FEEDS);
   const nextUpdate = getNextUpdateTime();
+  const timestamp = new Date().toISOString();
+  
+  // 임시 버퍼에 새 데이터 수집 (기존 캐시 건드리지 않음)
+  const tempBuffer: Record<string, CachedNews> = {};
   
   // 섹션별로 순차 처리 (API 부하 방지)
   for (const section of sections) {
     try {
       // fastMode: LLM 변환 스킵하여 빠르게 캐싱
       const items = await fetchNewsForSection(section, fastMode);
-      newsCache[section] = {
+      tempBuffer[section] = {
         items,
-        lastUpdated: new Date().toISOString(),
+        lastUpdated: timestamp,
         nextUpdate: nextUpdate.toISOString()
       };
       
@@ -481,11 +555,25 @@ export async function getAllNews(forceRefresh: boolean = false, fastMode: boolea
       await new Promise(resolve => setTimeout(resolve, fastMode ? 300 : 500));
     } catch (error) {
       console.error(`[GoogleNews] Error fetching ${section}:`, error);
+      // 실패한 섹션은 기존 캐시에서 복사 (있으면)
+      if (newsCache[section]) {
+        tempBuffer[section] = newsCache[section];
+      }
     }
   }
   
-  cacheInitialized = true;
-  console.log('[GoogleNews] All sections fetched');
+  // Atomic Swap: 모든 섹션 완료 후 한 번에 교체
+  // 최소 1개 이상 섹션이 성공해야 swap
+  if (Object.keys(tempBuffer).length > 0) {
+    Object.keys(newsCache).forEach(key => delete newsCache[key]);
+    Object.assign(newsCache, tempBuffer);
+    lastFetchTime = Date.now();
+    cacheInitialized = true;
+    console.log(`[GoogleNews] Atomic swap completed: ${Object.keys(tempBuffer).length} sections updated`);
+  } else {
+    console.warn('[GoogleNews] No sections fetched, keeping existing cache');
+  }
+  
   return newsCache;
 }
 
@@ -731,14 +819,14 @@ async function saveNewsToDB(): Promise<void> {
   }
 }
 
-// 서버 시작 시 초기화 (하이브리드: DB 우선 → RSS 폴백)
+// 서버 시작 시 초기화 (Stale-While-Revalidate: DB 우선 → 백그라운드 RSS 갱신)
 export async function initializeNewsCache(): Promise<void> {
   if (cacheInitializationPromise) {
     console.log('[GoogleNews] Cache initialization already in progress, waiting...');
     return cacheInitializationPromise;
   }
   
-  console.log('[GoogleNews] Initializing news cache (hybrid mode)...');
+  console.log('[GoogleNews] Initializing news cache (Stale-While-Revalidate mode)...');
   
   cacheInitializationPromise = (async () => {
     try {
@@ -753,6 +841,7 @@ export async function initializeNewsCache(): Promise<void> {
         // 백그라운드에서 RSS 갱신 필요 여부 확인
         if (shouldUpdate()) {
           console.log('[GoogleNews] Scheduling background RSS refresh with LLM...');
+          isBackgroundUpdating = true;
           // 비동기로 RSS 갱신 (사용자 대기 없음) - LLM으로 제목 변환
           setTimeout(async () => {
             try {
@@ -761,33 +850,48 @@ export async function initializeNewsCache(): Promise<void> {
               console.log('[GoogleNews] Background refresh completed with AI titles');
             } catch (error) {
               console.error('[GoogleNews] Background refresh failed:', error);
+            } finally {
+              isBackgroundUpdating = false;
             }
           }, 1000);
         }
       } else {
-        // 2단계: DB에 데이터 없으면 RSS에서 가져오기 (빠른 모드로 즉시 표시)
-        console.log('[GoogleNews] No DB cache, fetching from RSS (fast mode for immediate display)...');
-        await getAllNews(true, true);
-        cacheInitialized = true;
+        // 2단계: DB에 데이터 없으면 즉시 초기화 완료 표시 후 백그라운드에서 가져오기
+        // Stale-While-Revalidate: 빈 상태라도 즉시 반환, 백그라운드에서 로드
+        console.log('[GoogleNews] No DB cache, initializing with empty state (background fetch starting)...');
+        cacheInitialized = true; // 즉시 초기화 완료 (빈 상태)
+        isBackgroundUpdating = true;
         
-        // 빠른 버전 먼저 DB에 저장
-        await saveNewsToDB();
-        console.log('[GoogleNews] Fast news cache saved to DB');
-        
-        // 백그라운드에서 LLM으로 AI 제목 생성
+        // 백그라운드에서 RSS 가져오기 시작 (사용자 대기 없음)
         setTimeout(async () => {
           try {
-            console.log('[GoogleNews] Background LLM enrichment starting...');
-            await getAllNews(true, false); // LLM으로 제목 변환
+            console.log('[GoogleNews] Background: Fetching from RSS (fast mode)...');
+            await getAllNews(true, true); // 빠른 모드로 가져오기
             await saveNewsToDB();
-            console.log('[GoogleNews] AI titles generated and saved to DB');
+            console.log('[GoogleNews] Background: Fast news cache saved to DB');
+            
+            // 추가로 LLM 제목 생성 (더 나은 제목)
+            setTimeout(async () => {
+              try {
+                console.log('[GoogleNews] Background LLM enrichment starting...');
+                await getAllNews(true, false); // LLM으로 제목 변환
+                await saveNewsToDB();
+                console.log('[GoogleNews] AI titles generated and saved to DB');
+              } catch (error) {
+                console.error('[GoogleNews] Background LLM enrichment failed:', error);
+              } finally {
+                isBackgroundUpdating = false;
+              }
+            }, 2000);
           } catch (error) {
-            console.error('[GoogleNews] Background LLM enrichment failed:', error);
+            console.error('[GoogleNews] Background fetch failed:', error);
+            isBackgroundUpdating = false;
           }
-        }, 2000);
+        }, 100); // 빠르게 백그라운드 시작
       }
     } catch (error) {
       console.error('[GoogleNews] Cache initialization failed:', error);
+      cacheInitialized = true; // 에러 시에도 초기화 완료 처리 (빈 상태)
       throw error;
     }
   })();
