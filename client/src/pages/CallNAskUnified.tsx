@@ -2061,7 +2061,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           {/* 카드 바디 */}
                           <div className="px-4 py-3">
                             {/* AI 재작성 제목 (transformedTitle 우선, 없으면 원본 title 사용) */}
-                            <p className="text-sm font-medium text-slate-100 mb-3 line-clamp-2 leading-relaxed">
+                            <p className="text-[16px] font-medium text-slate-100 mb-3 line-clamp-2 leading-[1.6]">
                               {news.transformedTitle || cleanNewsTitle(news.title)}
                             </p>
                             
@@ -2079,7 +2079,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             )}
                             
                             {/* 질문 미리보기 */}
-                            <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                            <p className="text-[16px] text-slate-400 line-clamp-2 leading-[1.6]">
                               {news.verdictQuestion}
                             </p>
                           </div>
@@ -2170,7 +2170,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             {/* 역할 표시 */}
                             {role && (
                               <span 
-                                className="mt-1 text-[9px] sm:text-[10px] font-medium text-center leading-tight max-w-[64px] sm:max-w-[80px] line-clamp-2"
+                                className="mt-1 text-[16px] font-medium text-center leading-tight max-w-[80px] sm:max-w-[100px] line-clamp-2"
                                 style={{ color: charColor.primary }}
                               >
                                 {role}
@@ -2193,7 +2193,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               }}
                             >
                               {/* 📚 Perplexity 스타일 인용 지원 */}
-                              <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[15px] sm:text-base leading-relaxed">
+                              <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
                                 <CitationContent
                                   content={(() => {
                                     let cleanContent = message.content;
@@ -2215,7 +2215,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         className="rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border bg-slate-800/80 border-slate-700 text-slate-100"
                         style={{ marginBottom: '8px' }}
                       >
-                        <div className="max-w-none leading-relaxed [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[15px] sm:text-base">
+                        <div className="max-w-none leading-[1.6] [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px]">
                           <CitationContent
                             content={message.content}
                             sources={message.sources}
@@ -2263,7 +2263,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         className={isUser ? 'user-question' : 'minimal-message assistant'}
                         style={{ marginBottom: '8px', color: isUser ? '#a5f3fc' : undefined }}
                       >
-                        <div className={`${isUser ? '[&_p]:text-cyan-200 [&_*]:text-cyan-200' : 'prose prose-sm max-w-none dark:prose-invert'} leading-relaxed`}>
+                        <div className={`${isUser ? '[&_p]:text-cyan-200 [&_*]:text-cyan-200' : 'prose prose-sm max-w-none dark:prose-invert'} leading-[1.6] text-[16px]`}>
                           {/* 📚 사용자 메시지가 아닌 경우 Perplexity 스타일 인용 지원 */}
                           {isUser ? (
                             <ReactMarkdown remarkPlugins={[remarkGfm]}>
