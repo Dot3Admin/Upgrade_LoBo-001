@@ -26,49 +26,37 @@ import {
 } from './persistentKnowledgePool.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 🎯 Step 82 v4: 공유 Rate Limiter (searchClient 레벨)
-// 모든 Gemini API 호출을 중앙에서 제어
+// 🎯 Step 82 v5: Reactive Rate Limiter (사전 대기 없음, 429 발생 시에만 백오프)
+// 첫 검색부터 즉시 실행, 429 에러 발생 시에만 지수적 백오프 적용
 // ═══════════════════════════════════════════════════════════════════════════
 interface RateLimiterState {
-  lastCallTime: number;
   consecutiveErrors: number;
   backoffUntil: number;
 }
 
 const geminiRateLimiter: RateLimiterState = {
-  lastCallTime: 0,
   consecutiveErrors: 0,
   backoffUntil: 0
 };
 
-const GEMINI_MIN_CALL_INTERVAL_MS = 1000; // 최소 1초 간격
 const GEMINI_BASE_BACKOFF_MS = 2000; // 기본 백오프 2초
 const GEMINI_MAX_BACKOFF_MS = 30000; // 최대 백오프 30초
 
 /**
- * 🎯 Rate Limiter 적용 - 모든 Gemini API 호출 전 호출
- * - 최소 1초 간격 보장
- * - 429 에러 시 지수적 백오프
+ * 🎯 Reactive Rate Limiter - 429 에러 후 백오프 중일 때만 대기
+ * - 사전 대기 없음 (첫 검색 즉시 실행)
+ * - 429 에러 발생 시에만 백오프 대기
  */
 async function applyRateLimiting(): Promise<void> {
   const now = Date.now();
   
-  // 백오프 중인지 확인
+  // 백오프 중인지 확인 (429 에러 후에만 설정됨)
   if (now < geminiRateLimiter.backoffUntil) {
     const waitTime = geminiRateLimiter.backoffUntil - now;
-    console.log(`[⏳ RateLimiter] 백오프 대기 중: ${waitTime}ms`);
+    console.log(`[⏳ RateLimiter] 429 백오프 대기 중: ${waitTime}ms`);
     await new Promise(resolve => setTimeout(resolve, waitTime));
   }
-  
-  // 최소 간격 보장
-  const timeSinceLastCall = Date.now() - geminiRateLimiter.lastCallTime;
-  if (timeSinceLastCall < GEMINI_MIN_CALL_INTERVAL_MS) {
-    const waitTime = GEMINI_MIN_CALL_INTERVAL_MS - timeSinceLastCall;
-    console.log(`[⏳ RateLimiter] 최소 간격 대기: ${waitTime}ms`);
-    await new Promise(resolve => setTimeout(resolve, waitTime));
-  }
-  
-  geminiRateLimiter.lastCallTime = Date.now();
+  // 사전 대기 없음 - 즉시 실행
 }
 
 /**
