@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -72,6 +72,13 @@ type MessageSources =
   | { chunks: SourceChunk[]; supports?: SourceSupport[] }
   | SourceChunk[];
 
+// 🎯 Step 74: 발언 유형 메타데이터 (Grounded vs Inferred)
+interface TurnMetadata {
+  type: 'grounded' | 'inferred';
+  confidence?: number;
+  evidenceSnippet?: string;
+}
+
 interface Message {
   id: number;
   content: string;
@@ -87,6 +94,7 @@ interface Message {
   perspectives?: PersonaMetadata[];
   suggestionChips?: SuggestionChip[];  // 🎭 Step 46: VERDICT에서 생성한 추천 화자 칩
   sources?: MessageSources;  // 📚 Perplexity 스타일 인용 출처
+  metadata?: TurnMetadata;   // 🎯 Step 74: Grounded vs Inferred 표시
 }
 
 interface Candidate {
@@ -337,14 +345,58 @@ const CitationBadge = ({ number, chunk }: CitationBadgeProps) => {
   );
 };
 
+// 🎯 Step 74: AI 추론 배지 컴포넌트
+interface InferredBadgeProps {
+  onShowDisclaimer: () => void;
+}
+
+const InferredBadge = ({ onShowDisclaimer }: InferredBadgeProps) => {
+  const [showTooltip, setShowTooltip] = useState(false);
+  
+  return (
+    <Popover open={showTooltip} onOpenChange={setShowTooltip}>
+      <PopoverTrigger asChild>
+        <button
+          className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium bg-slate-600/40 dark:bg-slate-600/30 text-slate-400 dark:text-slate-500 rounded hover:bg-slate-500/50 dark:hover:bg-slate-500/40 hover:text-slate-300 transition-colors cursor-pointer"
+          data-testid="inferred-badge"
+          onClick={onShowDisclaimer}
+        >
+          <Sparkles className="w-3 h-3" />
+          AI 추론
+        </button>
+      </PopoverTrigger>
+      <PopoverContent 
+        className="w-72 p-3 shadow-lg bg-slate-800 border-slate-700" 
+        side="top" 
+        sideOffset={5}
+      >
+        <div className="flex items-start gap-2">
+          <div className="flex-shrink-0 w-6 h-6 bg-amber-500/20 rounded flex items-center justify-center">
+            <Sparkles className="w-3 h-3 text-amber-400" />
+          </div>
+          <div className="flex-1">
+            <p className="text-xs font-medium text-slate-200 mb-1">AI 추론 발언</p>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              실제 발언이 아닙니다. 인물의 데이터와 성향을 분석하여 AI가 재구성한 답변입니다.
+            </p>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+};
+
 // 메시지 내용에 인용 번호를 삽입하는 컴포넌트 (Perplexity 스타일)
 // 마크다운을 한 번만 렌더링하고, 내용 끝에 인용 배지들을 인라인으로 추가
 interface CitationContentProps {
   content: string;
   sources?: MessageSources;
+  metadata?: TurnMetadata;  // 🎯 Step 74: Grounded vs Inferred
 }
 
-const CitationContent = ({ content, sources }: CitationContentProps) => {
+const CitationContent = ({ content, sources, metadata }: CitationContentProps) => {
+  const { toast } = useToast();
+  
   // 단순화: sources 배열 정규화
   const sourcesList: SourceChunk[] = (() => {
     if (!sources) return [];
@@ -353,13 +405,26 @@ const CitationContent = ({ content, sources }: CitationContentProps) => {
     return [];
   })();
 
+  const handleShowDisclaimer = () => {
+    toast({
+      title: "AI 추론 발언",
+      description: "실제 발언이 아닙니다. 인물의 데이터와 성향을 분석하여 AI가 재구성한 답변입니다.",
+      duration: 5000,
+    });
+  };
+
+  // 🎯 Step 74: metadata.type에 따른 분기 렌더링
+  const isInferred = metadata?.type === 'inferred';
+  const isGrounded = metadata?.type === 'grounded';
+
   return (
     <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit">
       <ReactMarkdown remarkPlugins={[remarkGfm]}>
         {content}
       </ReactMarkdown>
-      {/* 📚 Sources 표시 - 번호 뱃지만 표시 (헤더 없음) */}
-      {sourcesList.length > 0 && (
+      
+      {/* 🎯 Step 74: Grounded (사실 기반) - 인용 번호 배지 표시 */}
+      {(isGrounded || (!metadata && sourcesList.length > 0)) && sourcesList.length > 0 && (
         <div className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-700">
           <div className="inline-flex flex-wrap gap-1.5">
             {sourcesList.map((chunk, idx) => (
@@ -370,6 +435,13 @@ const CitationContent = ({ content, sources }: CitationContentProps) => {
               />
             ))}
           </div>
+        </div>
+      )}
+      
+      {/* 🎯 Step 74: Inferred (AI 추론) - "AI 추론" 배지 표시 */}
+      {isInferred && (
+        <div className="mt-3 pt-2 border-t border-slate-700/50">
+          <InferredBadge onShowDisclaimer={handleShowDisclaimer} />
         </div>
       )}
     </div>
@@ -2201,6 +2273,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     return cleanContent.trim();
                                   })()}
                                   sources={message.sources}
+                                  metadata={message.metadata}
                                 />
                               </div>
                             </div>
@@ -2219,6 +2292,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           <CitationContent
                             content={message.content}
                             sources={message.sources}
+                            metadata={message.metadata}
                           />
                         </div>
                       </div>
@@ -2273,6 +2347,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             <CitationContent
                               content={message.content}
                               sources={message.sources}
+                              metadata={message.metadata}
                             />
                           )}
                         </div>

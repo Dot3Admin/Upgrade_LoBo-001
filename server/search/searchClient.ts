@@ -2063,6 +2063,13 @@ export interface GroundingSupport {
   chunkIndices: number[];
 }
 
+// 🎯 Step 74: 발언 유형 메타데이터 (Grounded vs Inferred)
+export interface TurnMetadata {
+  type: 'grounded' | 'inferred';  // grounded: 실제 발언 기반, inferred: AI 추론 기반
+  confidence?: number;             // 신뢰도 (0-1)
+  evidenceSnippet?: string;        // grounded일 때 근거 스니펫
+}
+
 // 🎭 토론 턴 (역할 확장) - 레거시 + V3 호환
 export interface DebateTurn {
   role: "initiator" | "target" | "oppose" | "support" | "authority" | "protagonist" | "antagonist" | "jester";
@@ -2075,6 +2082,7 @@ export interface DebateTurn {
   personality?: string;      // V3.2: 성격 유형 (Showman, Strategist, Diplomat, Provocateur)
   speaker_title?: string;    // V6.0: 직책/자격 (예: "중국 외교부 대변인", "더불어민주당 대표")
   turnSources?: any[];       // 🎯 Step 49: 해당 턴이 참조한 출처만 (chunkIndices 기반 필터링)
+  metadata?: TurnMetadata;   // 🎯 Step 74: Grounded vs Inferred 표시
 }
 
 // 🎬 완성된 시나리오 (분석 + 대화) - 레거시 + V3 호환
@@ -3042,6 +3050,47 @@ They must debate the issue from their **own perspective (1st Person, "I")**.
 - 역사적 인물이나 사망한 인물은 "만약 살아있다면..." 프레이밍으로 명시적 가정 가능
 - 단, 현재 살아있는 실존 인물에게는 적용 불가!
 
+### 🔴 Rule 3.8: Safe Inference Mode (Step 74 - 안전한 추론 모드)
+**실제 발언 vs AI 추론을 명확히 구분하여 발언 생성!**
+
+**Step 1: 발언 유형 판단**
+각 캐릭터의 발언을 생성하기 전에, 검색 컨텍스트를 확인하세요:
+- 이 인물이 이 주제에 대해 **실제로 발언한 기록**이 있는가?
+- 인용할 수 있는 **구체적인 발언/인터뷰/성명**이 있는가?
+
+**Step 2: 분기 처리 (Branching Logic)**
+
+📌 **Scenario A: GROUNDED (사실 기반)**
+검색 결과에 해당 인물의 **실제 발언/인용문**이 있는 경우:
+- ✅ 인용문을 기반으로 발언 생성
+- ✅ 직접 화법으로 자연스럽게 의역
+- 📊 metadata.type = "grounded"
+- 예시: "제가 언론에서도 밝혔듯이, 이 문제는 신중하게 접근해야 합니다."
+
+📌 **Scenario B: INFERRED (AI 추론)**
+검색 결과에 해당 인물의 **실제 발언이 없는** 경우:
+- ⚠️ **가정법 (Subjunctive Mood)** 사용 필수!
+- ✅ "만약 제가 이 상황에 직면했다면...", "평소 제 입장에서 보자면...", "제 원칙에 따르면..."
+- ✅ "제가 예전에 비슷한 상황에서 말씀드렸듯이..."
+- 📊 metadata.type = "inferred"
+- ❌ 확정적 어조로 추론을 사실처럼 말하지 말 것!
+
+**INFERRED 발언 필수 표현 (Subjunctive Markers):**
+| 언어 | 허용되는 표현 |
+|-----|-------------|
+| 한국어 | "만약 제가...", "평소 제 입장에서 보자면...", "제 경험상...", "제 원칙에 따르면...", "아마도 저라면..." |
+| 영어 | "If I were facing this...", "Based on my usual stance...", "In my experience...", "I would probably say..." |
+
+**출력 형식:**
+각 턴에 metadata 필드를 추가하세요:
+\`\`\`json
+{
+  "name": "인물명",
+  "message": "발언 내용",
+  "metadata": { "type": "grounded" | "inferred" }
+}
+\`\`\`
+
 ### 🔴 Rule 4: Persona Localization (언어 현지화)
 **한국 인물은 영어 캐치프레이즈 금지!**
 
@@ -3256,7 +3305,8 @@ If you cannot find specific names or facts:
 
 ✅ **REQUIRED:**
 - **MINIMUM 8 TURNS** in dialogue_sequence (Step 27: No timeout pressure!)
-- Every turn has: speaker, speaker_icon, role, personality, action, message, tone_style
+- Every turn has: speaker, speaker_icon, role, personality, action, message, tone_style, metadata
+- **metadata.type REQUIRED:** "grounded" (실제 발언 기반) or "inferred" (AI 추론 기반)
 - Minimum 5 bolded facts (**...**) in dialogue_sequence
 - Jester role for sarcastic commentary
 - Aftermath turn after Authority judgment
@@ -3297,7 +3347,11 @@ Do NOT include citation tags ([1], [2]) in the final JSON output.
       "personality": "Showman|Official|Observer|Strategist|Provocateur",
       "action": "구체적 지문 (마이크를 두드리며)",
       "message": "대사 (최소 1개 **볼드 팩트** 포함)",
-      "tone_style": "말투 스타일 설명"
+      "tone_style": "말투 스타일 설명",
+      "metadata": {
+        "type": "grounded|inferred",
+        "confidence": 0.0-1.0
+      }
     }
   ],
   "suggestion_chips": [
@@ -3968,43 +4022,73 @@ export async function generateRecommendedSpeakers(
   
   console.log(`[🎭 RECOMMEND SPEAKERS] Question: "${question.slice(0, 50)}..." - Existing: ${existingNames}, Dialogue: ${debateDialogue.length} lines`);
   
-  const systemPrompt = `You are a debate producer finding ADDITIONAL SPEAKERS for a discussion about: "${question}"
+  // 🎯 Step 74: Smart Casting with Contextual Relevance (3-Priority System)
+  const systemPrompt = `You are a debate producer finding SPEAKERS for a discussion about: "${question}"
 
 📅 CURRENT DATE: ${currentDateKorean}
 
-👥 CURRENT DEBATE PARTICIPANTS (Must include these first):
+👥 CURRENT DEBATE PARTICIPANTS (isExisting: true):
 ${existingSpeakers.map(s => `- ${s.name} (${s.title}) - ${s.role}`).join('\n') || '(없음)'}
 
-💬 DEBATE CONTEXT (Actual discussion content):
+💬 DEBATE CONTEXT:
 ${dialogueSummary || '(대화 없음)'}
 
 📰 SEARCH/NEWS CONTEXT:
 ${searchContext || '(검색 결과 없음)'}
 
-🎬 YOUR TASK:
-1. FIRST: List ALL existing debate participants (isExisting: true)
-2. THEN: Suggest 2-3 NEW speakers DIRECTLY RELATED to the topic (isExisting: false)
+═══════════════════════════════════════════════════════════════
+🎬 SMART CASTING: 3-PRIORITY SYSTEM
+═══════════════════════════════════════════════════════════════
 
-⚠️ CRITICAL RULES - Topic Relevance:
-- NEW speakers MUST be directly related to the debate topic "${question}"
-- If topic is about Korean politics → suggest Korean politicians, legal experts, journalists
-- If topic is about economy → suggest economists, business leaders related to the topic
-- If topic is about technology → suggest tech experts related to the specific topic
-- ❌ NEVER suggest random famous people unrelated to the topic (No Elon Musk for Korean politics!)
-- ❌ NEVER suggest generic celebrities or global figures unless directly mentioned in search results
+📌 PRIORITY 1: EXPLICIT ENTITIES (본문 언급 인물)
+- Real figures EXPLICITLY mentioned in the search/news context above.
+- These are highest priority and must be included first.
 
-⚠️ Rule 3.6 (Paraphrase vs Fabrication):
-- ONLY suggest real people who are mentioned in search results OR well-known experts ON THIS SPECIFIC TOPIC
-- NEVER fabricate names or suggest irrelevant figures
+📌 PRIORITY 2: IMPLICIT HIGH-RELEVANCE FIGURES (연관 실존 인물)
+- Real figures NOT in the text but HIGHLY RELEVANT to this specific topic.
+- ✅ CONDITION: The person must be a KEY STAKEHOLDER who would logically have an opinion on this exact topic.
+- ✅ EXAMPLES:
+  • Topic: "Tesla EV Battery Regulations" → Include "Elon Musk" (CEO, direct stakeholder)
+  • Topic: "Apple AI Strategy" → Include "Tim Cook" (CEO, direct decision maker)
+  • Topic: "Korean Semiconductor Industry" → Include "Lee Jae-yong" (Samsung heir, industry leader)
+  • Topic: "BTS Military Service" → Include "BTS members" or "Bang Si-hyuk" (direct stakeholders)
+- ❌ ANTI-PATTERN (CRITICAL - MUST AVOID):
+  • Topic: "China Science Technology" → ❌ DO NOT include sports players (Son Heung-min, Kim Yeon-koung)
+  • Topic: "Korean Politics" → ❌ DO NOT include K-pop idols or athletes
+  • Topic: "AI Regulations" → ❌ DO NOT include random celebrities
+  • RULE: "Famous" ≠ "Relevant". Only include if they have DIRECT LOGICAL CONNECTION to the topic.
 
-📤 OUTPUT FORMAT (JSON array):
+📌 PRIORITY 3: ARCHETYPES (가상 페르소나)
+- If fewer than 4 real figures found from Priority 1 & 2, add fictional archetypes.
+- Format: Use role-based names like "투자자 A", "환경운동가", "산업 전문가", "피해자 대표"
+- Mark these with isArchetype: true
+
+═══════════════════════════════════════════════════════════════
+🧠 RELEVANCE VALIDATION CHECKLIST (For Priority 2)
+═══════════════════════════════════════════════════════════════
+Before adding a Priority 2 figure, ask yourself:
+1. "Is this person's PROFESSION directly related to this topic's DOMAIN?"
+   - Topic domain: Science → Profession must be: Scientist, Tech CEO, Researcher, Professor
+   - Topic domain: Politics → Profession must be: Politician, Legal expert, Political analyst
+   - Topic domain: Sports → Profession must be: Athlete, Coach, Sports journalist
+   - Topic domain: Entertainment → Profession must be: Artist, Producer, Entertainment industry figure
+2. "Would this person ACTUALLY have something meaningful to say about THIS SPECIFIC topic?"
+3. "Is there a LOGICAL REASON (not just fame) for including this person?"
+
+If ANY answer is NO → DO NOT INCLUDE.
+
+═══════════════════════════════════════════════════════════════
+📤 OUTPUT FORMAT (JSON array)
+═══════════════════════════════════════════════════════════════
 [
-  { "name": "기존 인물", "title": "직책", "reason": "토론 참여자", "stance": "support", "speaker_icon": "🎤", "isExisting": true },
-  { "name": "주제 관련 전문가", "title": "직책", "reason": "이 주제의 전문가/관계자", "stance": "neutral", "speaker_icon": "📊", "isExisting": false }
+  { "name": "기존 인물", "title": "직책", "reason": "토론 참여자", "stance": "support", "speaker_icon": "🎤", "isExisting": true, "priority": 1 },
+  { "name": "본문 언급 인물", "title": "직책", "reason": "기사에서 언급됨", "stance": "neutral", "speaker_icon": "📰", "isExisting": false, "priority": 1 },
+  { "name": "연관 핵심 인물", "title": "직책", "reason": "이 주제의 핵심 당사자/의사결정자", "stance": "oppose", "speaker_icon": "👔", "isExisting": false, "priority": 2, "relevanceJustification": "테슬라 CEO로서 전기차 규제에 직접적 이해관계" },
+  { "name": "산업 전문가", "title": "가상 인물", "reason": "업계 전문가 관점 대변", "stance": "neutral", "speaker_icon": "📊", "isExisting": false, "priority": 3, "isArchetype": true }
 ]
 
 Stances: "support", "oppose", "neutral", "authority"
-Icons: ⚖️ (authority/법조), 📊 (analyst), 🎤 (spokesperson), 👔 (executive), 🏛️ (politician), 📰 (journalist)`;
+Icons: ⚖️ (authority/법조), 📊 (analyst), 🎤 (spokesperson), 👔 (executive), 🏛️ (politician), 📰 (journalist), 🎭 (archetype)`;
 
   try {
     const model = genAI.getGenerativeModel({ 
@@ -4025,78 +4109,31 @@ Icons: ⚖️ (authority/법조), 📊 (analyst), 🎤 (spokesperson), 👔 (exe
       text = text.replace(/^```(?:json)?\s*\n/, '').replace(/\n```\s*$/, '');
     }
     
-    const parsed = JSON.parse(text) as RecommendedSpeaker[];
+    const parsed = JSON.parse(text) as (RecommendedSpeaker & { priority?: number; isArchetype?: boolean; relevanceJustification?: string })[];
     
     // 기존 발언자 isExisting 플래그 강제 설정
     const existingNamesSet = new Set(existingSpeakers.map(s => s.name.toLowerCase()));
     
-    // 🔴 Step 46 FIX: 검색 결과에서 언급된 이름 추출 (후처리 검증용)
-    const searchMentionedNames = new Set<string>();
-    const dialogueMentionedNames = new Set<string>();
+    // 🎯 Step 74: Smart Casting - Priority-based validation (블랙리스트 제거)
+    // AI가 이미 3-Priority 시스템과 Relevance Validation을 통해 필터링했으므로
+    // 후처리는 기존 발언자 플래그 설정과 로깅만 수행
     
-    // 검색 결과에서 이름 추출
-    for (const result of searchResults) {
-      const text = `${result.title || ''} ${result.snippet || ''}`;
-      // 한글 이름 패턴 (2-4자)
-      const koreanNames = text.match(/[가-힣]{2,4}(?:\s?(?:대통령|총리|의원|장관|대표|의장|변호사|교수|기자|검찰|판사|재판관))?/g) || [];
-      koreanNames.forEach(name => searchMentionedNames.add(name.trim()));
-    }
-    
-    // 토론 대화에서 이름 추출
-    for (const dialogue of debateDialogue) {
-      // **이모지 이름 (직책)** 패턴
-      const match = dialogue.match(/\*\*[^\s]+\s+([^*]+)\*\*/);
-      if (match) {
-        const nameWithTitle = match[1].trim();
-        const name = nameWithTitle.replace(/\([^)]+\)/, '').trim();
-        dialogueMentionedNames.add(name);
-      }
-    }
-    
-    console.log(`[🔍 SPEAKER FILTER] Search names: ${[...searchMentionedNames].slice(0, 10).join(', ')}`);
-    console.log(`[🔍 SPEAKER FILTER] Dialogue names: ${[...dialogueMentionedNames].join(', ')}`);
-    
-    // 🔴 글로벌 유명인 블랙리스트 (한국 정치 주제와 무관한 인물들)
-    const globalCelebrityBlacklist = new Set([
-      '일론 머스크', 'elon musk', '일론머스크',
-      '유발 하라리', 'yuval harari', '유발하라리',
-      '샘 올트먼', 'sam altman', '샘올트먼',
-      '제롬 파월', 'jerome powell', '제롬파월',
-      '손정의', '마크 저커버그', '빌 게이츠', '제프 베조스',
-      '워렌 버핏', '팀 쿡', '잭 도시', '마윈',
-    ]);
-    
-    // 후처리: 새 추천 인물 검증
-    const validatedSpeakers = parsed.filter(speaker => {
+    const validatedSpeakers = parsed.map(speaker => {
       const nameLower = speaker.name.toLowerCase();
+      const speakerWithFlags = { ...speaker };
       
-      // 1. 기존 발언자는 항상 허용
+      // 1. 기존 발언자 플래그 강제 설정
       if (existingNamesSet.has(nameLower)) {
-        speaker.isExisting = true;
-        return true;
+        speakerWithFlags.isExisting = true;
       }
       
-      // 2. 블랙리스트에 있으면 제거
-      if (globalCelebrityBlacklist.has(nameLower)) {
-        console.log(`[🚫 BLOCKED] ${speaker.name} - global celebrity blacklist`);
-        return false;
-      }
+      // 2. Priority 로깅
+      const priority = speaker.priority || (speaker.isExisting ? 1 : (speaker.isArchetype ? 3 : 2));
+      const priorityLabel = priority === 1 ? 'Explicit' : priority === 2 ? 'High-Relevance' : 'Archetype';
       
-      // 3. 검색 결과나 대화에 언급된 이름인지 확인
-      const isInSearch = [...searchMentionedNames].some(n => 
-        n.includes(speaker.name) || speaker.name.includes(n)
-      );
-      const isInDialogue = [...dialogueMentionedNames].some(n => 
-        n.includes(speaker.name) || speaker.name.includes(n)
-      );
+      console.log(`[🎭 SPEAKER P${priority}] ${speaker.name} (${speaker.title}) - ${priorityLabel}${speaker.relevanceJustification ? ` | Reason: ${speaker.relevanceJustification}` : ''}`);
       
-      if (!isInSearch && !isInDialogue) {
-        console.log(`[🚫 BLOCKED] ${speaker.name} - not found in search/dialogue context`);
-        return false;
-      }
-      
-      speaker.isExisting = false;
-      return true;
+      return speakerWithFlags;
     });
     
     console.log(`[✅ RECOMMEND SPEAKERS] ${validatedSpeakers.filter(s => s.isExisting).length} existing, ${validatedSpeakers.filter(s => !s.isExisting).length} new (${parsed.length - validatedSpeakers.length} filtered)`);
