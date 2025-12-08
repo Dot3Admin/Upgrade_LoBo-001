@@ -92,6 +92,56 @@ export async function initializeKnowledgePool(
   console.log(`[🧠 Knowledge Pool] 초기화 시작: "${topic}"`);
   onProgress?.('주제를 분석하고 있습니다...');
   
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 🎯 Step 78: 원본 질문 캐시 체크 (검색 전 최우선)
+  // ═══════════════════════════════════════════════════════════════════════════
+  try {
+    const cached = await getOriginalQueryCache(topic);
+    if (cached && !cached.isStale && cached.results.length > 0) {
+      console.log(`[🎯 Step 78] ⚡ CACHE HIT! "${topic.slice(0, 30)}..." → ${cached.results.length}개 결과 즉시 반환`);
+      onProgress?.(`캐시된 ${cached.results.length}개 정보를 불러왔습니다 (즉시 응답)`);
+      
+      const cachedChunks: KnowledgeChunk[] = cached.results.map(r => ({
+        url: r.url,
+        title: r.title,
+        snippet: r.snippet,
+        publishedTime: r.publishedAt?.toISOString(),
+        queryType: 'horizontal' as const,
+        queryContext: `Cached: ${topic.slice(0, 30)}`,
+        addedAt: new Date()
+      }));
+      
+      const pool: KnowledgePool = {
+        id: poolId,
+        topic,
+        createdAt: new Date(),
+        lastUpdatedAt: new Date(),
+        chunks: cachedChunks,
+        turnCount: 0,
+        agentStates: new Map(),
+        nextSearchInterval: 2,
+        nextSearchTurn: 2,
+        searchCount: 0
+      };
+      
+      activePools.set(poolId, pool);
+      
+      const searchTimeMs = Date.now() - startTime;
+      console.log(`[🎯 Step 78] 캐시 풀 생성 완료: ${cachedChunks.length}개 청크 in ${searchTimeMs}ms`);
+      
+      return {
+        pool,
+        horizontalCount: cachedChunks.length,
+        verticalCount: 0,
+        totalChunks: cachedChunks.length,
+        searchTimeMs
+      };
+    }
+    console.log(`[🎯 Step 78] CACHE MISS - 새 검색 진행`);
+  } catch (cacheError) {
+    console.error('[🎯 Step 78] 캐시 조회 오류 (검색 진행):', cacheError);
+  }
+  
   const queries = generateBatchQueries(topic);
   console.log(`[🧠 Knowledge Pool] 생성된 쿼리: H=${queries.horizontal.length}, V=${queries.vertical.length}`);
   
@@ -181,6 +231,27 @@ export async function initializeKnowledgePool(
   
   console.log(`[🧠 Knowledge Pool] 초기화 완료: ${uniqueChunks.length}개 청크 (H=${horizontalCount}, V=${verticalCount}) in ${searchTimeMs}ms`);
   onProgress?.(`${uniqueChunks.length}개의 관련 정보를 수집했습니다.`);
+  
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 🎯 Step 78: 검색 결과 캐시 저장 (비동기, 응답 지연 방지)
+  // ═══════════════════════════════════════════════════════════════════════════
+  if (uniqueChunks.length > 0) {
+    saveOriginalQueryCache(
+      topic,
+      uniqueChunks.map(c => ({
+        url: c.url,
+        title: c.title,
+        snippet: c.snippet || '',
+        publishedAt: c.publishedTime ? new Date(c.publishedTime) : undefined
+      }))
+    ).then(queryId => {
+      if (queryId) {
+        console.log(`[🎯 Step 78] ✅ CACHE SAVED: "${topic.slice(0, 40)}..." (${uniqueChunks.length} results)`);
+      }
+    }).catch(err => {
+      console.error('[🎯 Step 78] 캐시 저장 오류:', err);
+    });
+  }
   
   return {
     pool,
