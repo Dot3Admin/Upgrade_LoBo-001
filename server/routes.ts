@@ -2566,6 +2566,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // 🎯 Step 76: Inferred일 때는 sources 제거 (인용 번호 표시 방지)
       const finalSources = expandedResponse.metadata?.type === 'inferred' ? null : expandedSources;
       
+      // 🎯 Step 85: isGrounded 필드 결정 (metadata.type 기반)
+      const isGrounded = expandedResponse.metadata?.type === 'grounded' ? true : 
+                         expandedResponse.metadata?.type === 'inferred' ? false : null;
+      
       // DB에 저장
       const savedMessage = await storage.createGroupChatMessage({
         groupChatId: groupChatIdNum,
@@ -2579,10 +2583,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         debateMode: expandedResponse.role,
         metaPromptSnapshot: null,
         matrixSnapshot: null,
-        sources: finalSources  // 🎯 Step 76: Inferred일 때는 sources 제거
+        sources: finalSources,  // 🎯 Step 76: Inferred일 때는 sources 제거
+        isGrounded: isGrounded  // 🎯 Step 85: AI 추론 배지 표시용
       });
       
-      console.log(`[🎭 EXPAND SPEAKER] Saved with ${finalSources?.length || 0} sources, metadata: ${expandedResponse.metadata?.type || 'none'}`);
+      console.log(`[🎭 EXPAND SPEAKER] Saved with ${finalSources?.length || 0} sources, metadata: ${expandedResponse.metadata?.type || 'none'}, isGrounded: ${isGrounded}`);
       
       // 브로드캐스트
       const { broadcastGroupChatMessage } = await import('./broadcast');
