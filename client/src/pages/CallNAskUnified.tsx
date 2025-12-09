@@ -2099,7 +2099,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   SUMMON
                 </h1>
                 <p className="text-sm md:text-base font-mono font-medium text-cyan-500 tracking-widest uppercase">
-                  DON'T SEARCH
+                  이슈를 소환해 플레이하라. 팩트 서바이벌
                 </p>
               </div>
               {/* 검색창 - 랜딩 페이지 */}
