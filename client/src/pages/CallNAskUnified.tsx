@@ -2774,7 +2774,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       {/* 4. 고지 및 신뢰 확보 문구 (Footer) */}
       <div className="flex-shrink-0 bg-slate-900 border-t border-slate-800 px-4 py-3">
         <p className="text-xs text-center text-slate-500 max-w-4xl mx-auto font-mono">
-          SUMMON은 AI 기반 관점 재현 도구입니다. 실제 당사자의 공식 입장과 다를 수 있습니다.
+          SUMMON은 공개된 뉴스를 기반으로 인물의 관점을 시뮬레이션하는 AI 도구입니다. 생성된 대화는 실제 사실과 다를 수 있으며, 법적 효력이 없습니다.
         </p>
       </div>
 
