@@ -504,6 +504,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [originalTopic, setOriginalTopic] = useState<string | null>(null); // 🎯 Step 58: 첫 질문 (후속 질문 맥락 유지용)
   const speakersLoadedRef = useRef(false);
   
+  // 🛑 Step 86: 네비게이션 시 스트리밍 취소를 위한 AbortController Set
+  // 여러 개의 병렬 요청을 동시에 추적하고, 네비게이션 시에만 모두 취소
+  const activeControllersRef = useRef<Set<AbortController>>(new Set());
+  const isComponentMountedRef = useRef<boolean>(true);
+  
+  // 새 요청 시작 시 controller 등록
+  const registerAbortController = () => {
+    const controller = new AbortController();
+    activeControllersRef.current.add(controller);
+    return controller;
+  };
+  
+  // 요청 완료 시 controller 제거
+  const unregisterAbortController = (controller: AbortController) => {
+    activeControllersRef.current.delete(controller);
+  };
+  
+  // 네비게이션 시 모든 요청 취소
+  const abortAllRequests = () => {
+    console.log(`[🛑 ABORT ALL] Cancelling ${activeControllersRef.current.size} in-progress requests`);
+    activeControllersRef.current.forEach(controller => controller.abort());
+    activeControllersRef.current.clear();
+  };
+  
   // 🖱️ 스피커 칩 드래그 스크롤 (마우스 전용, 터치는 네이티브 스크롤 사용)
   const speakerChipsRef = useRef<HTMLDivElement>(null);
   const dragStateRef = useRef({
@@ -609,6 +633,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🏠 새 대화 시작 mutation
   const resetChatMutation = useMutation({
     mutationFn: async () => {
+      // 🛑 Step 86: 진행 중인 모든 스트리밍 요청 취소
+      abortAllRequests();
+      
       const response = await fetch(`/api/embed/${embedCode}/messages`, {
         method: 'DELETE',
         headers: {
@@ -626,6 +653,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       queuedIdsRef.current.clear();
       isProcessingQueueRef.current = false;
       lastDisplayedIdRef.current = 0;
+      // 🛑 Step 86: 스트리밍 관련 상태도 초기화
+      setIsWaitingForResponse(false);
+      setLoadingPerspectives(false);
+      setExpandingSpeaker(null);
+      setSpeakerChips([]);
+      speakersLoadedRef.current = false;
       // 캐릭터 색상 캐시도 초기화
       Object.keys(characterColorCache).forEach(key => delete characterColorCache[key]);
       colorIndex = 0;
@@ -645,6 +678,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       });
     }
   });
+  
+  // 🛑 Step 86: Component unmount cleanup
+  useEffect(() => {
+    isComponentMountedRef.current = true;
+    
+    return () => {
+      isComponentMountedRef.current = false;
+      // 진행 중인 모든 스트리밍 요청 취소
+      abortAllRequests();
+    };
+  }, []);
   
   // Initialize random sample questions on mount
   useEffect(() => {
@@ -875,8 +919,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     console.log(`[🎭 FETCH START] Fetching perspectives for message ${messageId}`);
     setLoadingPerspectives(true);
     
+    // 🛑 Step 86: 병렬 요청 지원 AbortController
+    const controller = registerAbortController();
+    
     // 🕐 타임아웃 180초로 설정 (Step 10 Texturing + 심층 검색 + 분석 시간 고려)
-    const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 180000);
     
     try {
@@ -960,25 +1006,32 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         return updated;
       });
     } catch (error: any) {
+      clearTimeout(timeoutId);
+      
+      // 🛑 Step 86: AbortError는 무시 (사용자가 네비게이션으로 취소한 경우)
+      if (error?.name === 'AbortError') {
+        console.log('[🛑 ABORTED] fetchPerspectives cancelled by user navigation');
+        return;
+      }
+      
       console.error('[🎭 ERROR] Failed to fetch perspectives:', error);
+      
+      // 🛑 컴포넌트 언마운트 후에는 상태 업데이트 하지 않음
+      if (!isComponentMountedRef.current) return;
       
       // 🛑 네트워크 오류도 실패로 추적 (불변 배열)
       setFailedPerspectiveIds(prev => prev.includes(messageId) ? prev : [...prev, messageId]);
       
-      // 🕐 타임아웃 에러 구분
-      const isTimeout = error?.name === 'AbortError';
-      
       toast({
         variant: "destructive",
-        title: isTimeout ? "응답 시간 초과" : "네트워크 오류",
-        description: isTimeout 
-          ? "AI가 답변을 생성하는데 시간이 너무 오래 걸렸습니다. 잠시 후 다시 시도해주세요."
-          : "관점을 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
+        title: "네트워크 오류",
+        description: "관점을 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
       });
-      
-      clearTimeout(timeoutId);
     } finally {
-      setLoadingPerspectives(false);
+      unregisterAbortController(controller);
+      if (isComponentMountedRef.current) {
+        setLoadingPerspectives(false);
+      }
     }
   };
   
@@ -1269,30 +1322,44 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   const sendMessageMutation = useMutation({
     mutationFn: async (content: string) => {
-      const response = await fetch(`/api/embed/${embedCode}/messages`, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${guestToken}`,
-          'Origin': window.location.origin
-        },
-        body: JSON.stringify({ content }),
-      });
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Failed to send message');
+      // 🛑 Step 86: 병렬 요청 지원 AbortController
+      const controller = registerAbortController();
+      
+      try {
+        const response = await fetch(`/api/embed/${embedCode}/messages`, {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${guestToken}`,
+            'Origin': window.location.origin
+          },
+          body: JSON.stringify({ content }),
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.message || 'Failed to send message');
+        }
+        return response.json();
+      } finally {
+        unregisterAbortController(controller);
       }
-      return response.json();
     },
     retry: false,
     onSuccess: () => {
+      if (!isComponentMountedRef.current) return; // 🛑 Step 86: 마운트 체크
       setMessageInput("");
-      // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
       queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
     },
     onError: (error: any) => {
+      // 🛑 Step 86: AbortError는 무시 (사용자가 네비게이션으로 취소한 경우)
+      if (error.name === 'AbortError') {
+        console.log('[🛑 ABORTED] sendMessageMutation cancelled by user navigation');
+        return;
+      }
+      if (!isComponentMountedRef.current) return;
       setIsWaitingForResponse(false);
-      lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
+      lastMessageIdWhenSent.current = -1;
       toast({
         title: "오류",
         description: error.message || "메시지 전송에 실패했습니다.",
@@ -1311,23 +1378,32 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       isFromSpeakerChip?: boolean;    // 🎯 Step 59: 스피커 칩에서 온 질문 여부
       sourceUrl?: string;             // 🎯 Step 82: URL 기반 캐싱용 뉴스 원본 URL
     }) => {
-      const response = await fetch(`/api/embed/${embedCode}/scenario`, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${guestToken}`,
-          'Origin': window.location.origin
-        },
-        body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl }),
-      });
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Failed to generate scenario');
+      // 🛑 Step 86: 병렬 요청 지원 AbortController
+      const controller = registerAbortController();
+      
+      try {
+        const response = await fetch(`/api/embed/${embedCode}/scenario`, {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${guestToken}`,
+            'Origin': window.location.origin
+          },
+          body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl }),
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.message || 'Failed to generate scenario');
+        }
+        return response.json();
+      } finally {
+        unregisterAbortController(controller);
       }
-      return response.json();
     },
     retry: false,
     onSuccess: (data) => {
+      if (!isComponentMountedRef.current) return; // 🛑 Step 86: 마운트 체크
       setMessageInput("");
       // 🧠 Step 51 Fix: poolId 저장 (Deep Search용)
       if (data?.poolId) {
@@ -1372,6 +1448,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
     },
     onError: (error: any) => {
+      // 🛑 Step 86: AbortError는 무시 (사용자가 네비게이션으로 취소한 경우)
+      if (error.name === 'AbortError') {
+        console.log('[🛑 ABORTED] scenarioMutation cancelled by user navigation');
+        return;
+      }
+      if (!isComponentMountedRef.current) return;
+      
       setIsWaitingForResponse(false);
       lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
       
@@ -1441,39 +1524,48 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     mutationFn: async (speaker: RecommendedSpeaker) => {
       if (!groupChatId) throw new Error('No group chat ID');
       
-      // 🎭 Step 46 Fix: chat_history를 함께 전송 (백엔드에서 대화 맥락 파악용)
-      const chatHistory = displayedMessages.map(msg => ({
-        id: msg.id,
-        content: msg.content,
-        agentName: msg.agentName || null,
-        senderId: msg.senderId || null,
-        createdAt: msg.createdAt
-      }));
+      // 🛑 Step 86: 병렬 요청 지원 AbortController
+      const controller = registerAbortController();
       
-      const response = await fetch(`/api/verdict/expand-speaker`, {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${guestToken}`,
-          'Origin': window.location.origin
-        },
-        body: JSON.stringify({ 
-          groupChatId,
-          speakerName: speaker.name,
-          speakerTitle: speaker.title,
-          isExisting: speaker.isExisting,
-          chatHistory,  // 🎭 대화 히스토리 전송
-          poolId: knowledgePoolId,  // 🧠 Step 51 Fix: Deep Search용 Pool ID 전달
-          question: lastDebateQuestion  // 🧠 Step 51 Fix: Deep Search용 원래 질문 전달
-        }),
-      });
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || 'Failed to expand speaker');
+      try {
+        // 🎭 Step 46 Fix: chat_history를 함께 전송 (백엔드에서 대화 맥락 파악용)
+        const chatHistory = displayedMessages.map(msg => ({
+          id: msg.id,
+          content: msg.content,
+          agentName: msg.agentName || null,
+          senderId: msg.senderId || null,
+          createdAt: msg.createdAt
+        }));
+        
+        const response = await fetch(`/api/verdict/expand-speaker`, {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${guestToken}`,
+            'Origin': window.location.origin
+          },
+          body: JSON.stringify({ 
+            groupChatId,
+            speakerName: speaker.name,
+            speakerTitle: speaker.title,
+            isExisting: speaker.isExisting,
+            chatHistory,  // 🎭 대화 히스토리 전송
+            poolId: knowledgePoolId,  // 🧠 Step 51 Fix: Deep Search용 Pool ID 전달
+            question: lastDebateQuestion  // 🧠 Step 51 Fix: Deep Search용 원래 질문 전달
+          }),
+          signal: controller.signal,
+        });
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.message || 'Failed to expand speaker');
+        }
+        return response.json();
+      } finally {
+        unregisterAbortController(controller);
       }
-      return response.json();
     },
     onSuccess: (data) => {
+      if (!isComponentMountedRef.current) return; // 🛑 Step 86: 마운트 체크
       setExpandingSpeaker(null);
       
       // 🚫 Step 60 Strict Fact-Check: Handle SUMMON_FAILED
@@ -1508,6 +1600,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       });
     },
     onError: (error: any) => {
+      // 🛑 Step 86: AbortError는 무시 (사용자가 네비게이션으로 취소한 경우)
+      if (error.name === 'AbortError') {
+        console.log('[🛑 ABORTED] expandSpeakerMutation cancelled by user navigation');
+        return;
+      }
+      if (!isComponentMountedRef.current) return;
       setExpandingSpeaker(null);
       toast({
         title: "발언 생성 실패",
