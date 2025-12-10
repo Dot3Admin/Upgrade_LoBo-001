@@ -3762,15 +3762,14 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
   }
 
   // ═══════════════════════════════════════════════════════════════════════════════
-  // 🚀 v5.0: Gemini 모델 설정 (Grounding 제거 - Custom Search로 대체)
+  // 🚀 Step 100b: Raw Text 모드 (JSON 제거 - 스트리밍과 일관성 유지)
   // ═══════════════════════════════════════════════════════════════════════════════
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: {
       temperature: 0.85,
-      maxOutputTokens: 16384,  // 응답 잘림 방지 (8K → 16K)
-      // JSON 모드 활성화 (Grounding 없이 가능)
-      responseMimeType: 'application/json'
+      maxOutputTokens: 16384
+      // 🚀 Step 100b: responseMimeType 제거 → Raw Text로 응답
     },
     safetySettings: [
       { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
@@ -3778,8 +3777,6 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
       { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
       { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
     ]
-    // 🔑 Step 95: Grounding 제거 - Custom Search API로 대체
-    // tools: [{ googleSearch: {} } as any] - REMOVED
   });
 
   // 🎬 VERDICT v5.0: The Verdict Constitution - Unified Master Prompt
@@ -4237,80 +4234,25 @@ ${complexity.includeJester ? '- Jester role for sarcastic commentary (ONLY on cu
 
 ## 🔍 Search Instruction (Google Search Grounding)
 Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes) and reflect them in the scenario.
-Do NOT include citation tags ([1], [2]) in the final JSON output.
 
 ═══════════════════════════════════════════════════════════════════════════════
-## 📋 Output Format (JSON)
+## 📋 Output Format (Raw Text - "|||" 구분자)
 ═══════════════════════════════════════════════════════════════════════════════
 
-{
-  "meta_info": {
-    "universe": "Korea_Politics|US_Politics_Tech|KPop_Entertainment|Global_Tech|Sports|Social_Issue",
-    "context_summary": "한 줄 상황 요약"
-  },
-  "cast": ["인물1", "인물2", "인물3", "인물4"],
-  "analysis": {
-    "topic_category": "분류",
-    "key_metric": "핵심 숫자/금액",
-    "architect": "정책/사건 설계자",
-    "conflict": "피해자 vs 수혜자"
-  },
-  "dialogue_sequence": [
-    {
-      "order": 1,
-      "time_marker": "시점",
-      "speaker": "발화자 이름",
-      "speaker_title": "질문에서 언급된 역할 또는 대표 호칭 (예: 대통령, 전 대통령, 장관, CEO, 창업자)",
-      "speaker_icon": "🏛️",
-      "role": "protagonist|antagonist|jester|authority",
-      "personality": "Showman|Official|Observer|Strategist|Provocateur",
-      "action": "구체적 지문 (마이크를 두드리며)",
-      "message": "대사 (최소 1개 **볼드 팩트** 포함)",
-      "tone_style": "말투 스타일 설명",
-      "metadata": {
-        "type": "grounded|inferred",
-        "confidence": 0.0-1.0
-      }
-    }
-  ],
-  "suggestion_chips": [
-    {"name": "이미 발언한 인물", "title": "직책", "action": "more_info", "desc": "더 깊은 발언 듣기"},
-    {"name": "새로운 관계자", "title": "직책", "action": "new_entry", "desc": "새 관점 청취"}
-  ]
-}
+🚨 **JSON 사용 금지! Raw Text로만 응답하세요.**
 
-═══════════════════════════════════════════════════════════════════════════════
-## 🎭 suggestion_chips 규칙 (STRICT)
-═══════════════════════════════════════════════════════════════════════════════
+각 발언을 아래 형식으로 출력하고, 발언이 끝나면 반드시 "|||"로 구분하세요:
 
-**suggestion_chips는 사용자가 클릭하여 추가 발언을 요청할 수 있는 인물 목록!**
+[이름::직책::아이콘::역할] 발언 내용 |||
 
-🔴 **action: "more_info"** (기존 발언자)
-- dialogue_sequence에서 이미 말한 인물만!
-- 클릭하면 더 깊은 내용(Deep Dive) 또는 반박 제공
+예시:
+[윤석열::대통령::🏛️::protagonist] 국민 여러분, 이번 사안에 대해 명확히 말씀드리겠습니다. 정부는 법과 원칙에 따라 처리할 것입니다. |||
+[이재명::더불어민주당 대표::⚖️::antagonist] 대통령의 발언은 책임 회피입니다. 국민들에게 진실을 말해야 합니다. |||
+[한동훈::국민의힘 대표::🔵::authority] 양측 모두 냉정하게 팩트에 집중해야 합니다. 감정적 대응은 도움이 안 됩니다. |||
 
-🔴 **action: "new_entry"** (새 관계자)
-- dialogue_sequence에 아직 없는 인물!
-- ⚠️ **주제와 직접 관련된 인물만** (정치 주제면 해당 정치인/기자/법조인)
-- ❌ 금지: 일론 머스크, 유발 하라리, 제롬 파월 등 주제 무관 글로벌 유명인
-- ✅ 허용: 검색 결과에 언급된 인물 또는 해당 분야 전문가
+역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
-🔴 **new_entry 우선순위 (많이 추천!):**
-1. **그룹 멤버**: 아이돌 그룹 관련 주제면 해당 그룹 멤버 중 발언한 인물 (예: 뉴진스 → 해린, 민지, 하니, 다니엘, 혜인)
-2. **가족/친인척**: 당사자의 가족 중 발언한 인물
-3. **소속사 관계자**: 매니저, 대표, 법무팀 등
-4. **팬덤 대표**: 팬클럽 회장, 팬사이트 운영자
-5. **업계 동료**: 같은 분야 종사자 중 코멘트한 인물
-6. **기자/전문가**: 해당 분야 취재 기자, 평론가
-
-🔴 **규칙:**
-- 총 8-12개 칩 생성 (more_info 3-4개 + new_entry 5-8개)
-- more_info 인물은 dialogue_sequence에 반드시 존재해야 함!
-- new_entry 인물은 주제 관련성 검증 필수!
-- 중복 금지 (같은 이름 2번 불가)
-- **가능한 많은 관련 인물 추천** (사용자가 다양한 관점 탐색 가능)
-
-JSON 형식으로만 응답하세요.`;
+지금 바로 ${targetTurnCount}개의 발언으로 토론을 시작하세요. 각 발언 끝에 "|||"를 반드시 붙이세요!`;
 
   try {
     console.log(`[🔄 v4.0] Single API Call 시작...`);
@@ -4362,143 +4304,135 @@ JSON 형식으로만 응답하세요.`;
     
     console.log(`[✅ Step 95] 응답 생성 완료! Custom Search: ${searchResults.length}개 결과`);
     
-    // JSON 파싱 (v4.0 개선: 다양한 마크다운 형식 처리)
-    let rawScenario: any;
-    try {
-      // 1순위: ```json ... ``` 형태
-      let jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/);
+    // 🚀 Step 100b: Raw Text 파싱 - "|||" 구분자로 턴 분리 (JSON 제거)
+    console.log(`[🚀 Step 100b] Raw Text 파싱 시작...`);
+    const rawTurns = responseText.split('|||').map((t: string) => t.trim()).filter((t: string) => t.length > 0);
+    console.log(`[📝 Step 100b] Raw 턴 파싱: ${rawTurns.length}개 발견`);
+    
+    const turns: DebateTurn[] = [];
+    const roleMapping: { [key: string]: DebateTurn['role'] } = {
+      'protagonist': 'protagonist',
+      'antagonist': 'antagonist', 
+      'jester': 'jester',
+      'authority': 'authority'
+    };
+    
+    for (const rawTurn of rawTurns) {
+      const trimmed = rawTurn.trim();
+      if (!trimmed) continue;
       
-      // 2순위: ``` ... ``` 형태 (json 키워드 없음)
-      if (!jsonMatch) {
-        jsonMatch = responseText.match(/```\s*([\s\S]*?)\s*```/);
+      // 패턴 1: [이름::직책::아이콘::역할] 형식 (4개 필드 모두)
+      const fullMatch = trimmed.match(/^\[([^:\]]+)::([^:\]]+)::([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
+      if (fullMatch) {
+        const [, name, title, icon, role, message] = fullMatch;
+        turns.push({
+          role: roleMapping[role.trim()] || 'protagonist',
+          name: name.trim(),
+          message: message.trim(),
+          speaker_icon: icon.trim() || '💬',
+          speaker_title: title.trim(),
+          metadata: { type: 'grounded' }
+        });
+        continue;
       }
       
-      // 3순위: ```{ 로 시작하는 경우 (마지막 ``` 없을 수 있음)
-      if (!jsonMatch) {
-        jsonMatch = responseText.match(/```\s*(\{[\s\S]*)/);
-        if (jsonMatch) {
-          // 마지막 ``` 제거 시도
-          let extracted = jsonMatch[1];
-          const endMatch = extracted.lastIndexOf('```');
-          if (endMatch > 0) {
-            extracted = extracted.substring(0, endMatch);
-          }
-          jsonMatch = [jsonMatch[0], extracted.trim()];
+      // 패턴 2: [이름::직책::역할] 형식 (3개 필드)
+      const threeFieldMatch = trimmed.match(/^\[([^:\]]+)::([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
+      if (threeFieldMatch) {
+        const [, name, titleOrIcon, role, message] = threeFieldMatch;
+        const hasEmoji = /[\p{Emoji}]/u.test(titleOrIcon);
+        turns.push({
+          role: roleMapping[role.trim()] || 'protagonist',
+          name: name.trim(),
+          message: message.trim(),
+          speaker_icon: hasEmoji ? titleOrIcon.trim() : '💬',
+          speaker_title: hasEmoji ? '' : titleOrIcon.trim(),
+          metadata: { type: 'grounded' }
+        });
+        continue;
+      }
+      
+      // 패턴 3: [이름::역할] 형식 (2개 필드)
+      const twoFieldMatch = trimmed.match(/^\[([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
+      if (twoFieldMatch) {
+        const [, name, role, message] = twoFieldMatch;
+        turns.push({
+          role: roleMapping[role.trim()] || 'protagonist',
+          name: name.trim(),
+          message: message.trim(),
+          speaker_icon: '💬',
+          metadata: { type: 'grounded' }
+        });
+        continue;
+      }
+      
+      // 패턴 4: [이름] 형식 (이름만)
+      const nameOnlyMatch = trimmed.match(/^\[([^\]]+)\]\s*(.+)$/s);
+      if (nameOnlyMatch) {
+        turns.push({
+          role: 'protagonist',
+          name: nameOnlyMatch[1].trim(),
+          message: nameOnlyMatch[2].trim(),
+          speaker_icon: '💬',
+          metadata: { type: 'grounded' }
+        });
+        continue;
+      }
+      
+      // 패턴 5: "이름: 내용" 형식 (심플)
+      const simpleMatch = trimmed.match(/^([^:]{1,30}):\s*(.*)$/s);
+      if (simpleMatch) {
+        const messagePart = simpleMatch[2].trim();
+        if (messagePart) {
+          turns.push({
+            role: 'protagonist',
+            name: simpleMatch[1].trim(),
+            message: messagePart,
+            speaker_icon: '💬',
+            metadata: { type: 'grounded' }
+          });
+          continue;
         }
       }
       
-      // 4순위: 순수 JSON (마크다운 없음, { 로 시작)
-      let jsonStr = jsonMatch ? jsonMatch[1] : responseText;
-      
-      // JSON 문자열 정리
-      jsonStr = jsonStr.trim();
-      if (jsonStr.startsWith('```')) {
-        jsonStr = jsonStr.replace(/^```\w*\s*/, '').replace(/\s*```$/, '');
-      }
-      
-      rawScenario = JSON.parse(jsonStr);
-    } catch (parseError) {
-      console.error('[❌ VERDICT v4.0] JSON 파싱 실패:', parseError);
-      console.log('[❌ VERDICT v4.0] 원본 응답 길이:', responseText.length);
-      console.log('[❌ VERDICT v4.0] 원본 응답 (처음 800자):', responseText.slice(0, 800));
-      console.log('[❌ VERDICT v4.0] 원본 응답 (마지막 200자):', responseText.slice(-200));
-      throw new Error('Failed to parse debate scenario JSON');
+      // 패턴 6: 파싱 실패 시 raw text로 저장
+      console.log(`[⚠️ Step 100b] 파싱 실패, raw 텍스트로 저장: ${trimmed.substring(0, 50)}...`);
+      turns.push({
+        role: 'protagonist',
+        name: '💬 토론자',
+        message: trimmed,
+        speaker_icon: '💬',
+        metadata: { type: 'grounded' }
+      });
     }
     
-    // 🎬 V4 구조 처리: dialogue_sequence → turns 변환
-    let scenario: DebateScenario;
+    console.log(`[✅ Step 100b] 파싱 완료: ${turns.length}개 턴`);
     
-    // V4 응답인 경우 (dialogue_sequence 존재)
-    if (rawScenario.dialogue_sequence && Array.isArray(rawScenario.dialogue_sequence)) {
-      console.log(`[🎬 VERDICT v4.0] Showrunner PD 구조 감지!`);
-      
-      // dialogue_sequence를 turns로 변환 (speaker_icon, speaker_title 포함)
-      const turns: DebateTurn[] = rawScenario.dialogue_sequence.map((turn: any) => ({
-        role: turn.role as DebateTurn['role'],
-        name: turn.speaker,
-        message: turn.message,
-        action: turn.action,
-        time_marker: turn.time_marker,
-        tone_style: turn.tone_style,
-        speaker_icon: turn.speaker_icon,
-        personality: turn.personality,
-        speaker_title: turn.speaker_title  // V6.0: 직책/자격
-      }));
-      
-      // 🎭 Step 46: suggestion_chips 추출 및 검증
-      let validatedChips: SuggestionChip[] = [];
-      if (rawScenario.suggestion_chips && Array.isArray(rawScenario.suggestion_chips)) {
-        const dialogueSpeakers = new Set(rawScenario.dialogue_sequence.map((t: any) => t.speaker?.toLowerCase()));
-        const dialogueSpeakersText = rawScenario.dialogue_sequence.map((t: any) => t.speaker?.toLowerCase() || '').join(' ');
-        
-        // 글로벌 유명인 블랙리스트 (주제 무관 인물 차단)
-        const blacklist = new Set([
-          '일론 머스크', 'elon musk', '유발 하라리', 'yuval harari',
-          '샘 올트먼', 'sam altman', '제롬 파월', 'jerome powell',
-          '교황', 'pope', '빌 게이츠', 'bill gates', '마크 저커버그',
-          '워렌 버핏', '팀 쿡', '제프 베조스', '손정의'
-        ]);
-        
-        validatedChips = rawScenario.suggestion_chips
-          .filter((chip: any) => {
-            if (!chip.name || !chip.action) return false;
-            const nameLower = chip.name.toLowerCase();
-            
-            // 블랙리스트 체크
-            if (blacklist.has(nameLower)) {
-              console.log(`[🎭 CHIPS] Blocked: ${chip.name} (blacklist)`);
-              return false;
-            }
-            
-            // more_info 액션은 dialogue_sequence에 있어야 함
-            if (chip.action === 'more_info') {
-              const inDialogue = dialogueSpeakers.has(nameLower);
-              if (!inDialogue) {
-                console.log(`[🎭 CHIPS] Blocked more_info: ${chip.name} (not in dialogue)`);
-                return false;
-              }
-            }
-            
-            return true;
-          })
-          .slice(0, 12) // 최대 12개 (관련 인물 더 많이 표시)
-          .map((chip: any) => ({
-            name: chip.name,
-            title: chip.title || '',
-            action: chip.action as 'more_info' | 'new_entry',
-            desc: chip.desc || ''
-          }));
-        
-        console.log(`[🎭 CHIPS] Valid: ${validatedChips.length} / ${rawScenario.suggestion_chips.length}`);
-      }
-      
-      scenario = {
-        analysis: rawScenario.analysis || {
-          topic_category: rawScenario.meta_info?.universe || 'Unknown',
-          identified_authority: rawScenario.authority?.name || '전문가',
-          reasoning: 'Showrunner PD 분석 (v4.0 Single Call)'
-        },
-        target: rawScenario.target || '당사자',
-        targetDescription: rawScenario.targetDescription || '',
-        initiator: rawScenario.initiator,
-        authority: rawScenario.authority,
-        oppositionMembers: rawScenario.oppositionMembers || [],
-        supporterMembers: rawScenario.supporterMembers || [],
-        turns,
-        searchResults,  // v4.0: Grounding Metadata에서 추출
-        meta_info: rawScenario.meta_info,
-        cast: rawScenario.cast,
-        suggestion_chips: validatedChips,  // 🎭 Step 46: 검증된 칩 추가
-        groundingSupports,  // 🎯 Step 49: 턴별 출처 매핑용
-        fullResponseText: responseText  // 🎯 Step 49: 오프셋 계산용
-      };
-    } else {
-      // 레거시 응답
-      scenario = rawScenario as DebateScenario;
-      scenario.searchResults = searchResults;
-      scenario.groundingSupports = groundingSupports;
-      scenario.fullResponseText = responseText;
-    }
+    // Cast 추출
+    const extractedCast = [...new Set(turns.map(t => t.name).filter(Boolean))];
+    
+    // 시나리오 구성
+    const scenario: DebateScenario = {
+      analysis: {
+        topic_category: 'Unknown',
+        identified_authority: '전문가',
+        reasoning: 'Step 100b Raw Text Mode'
+      },
+      target: '당사자',
+      targetDescription: '',
+      oppositionMembers: [],
+      supporterMembers: [],
+      turns,
+      searchResults,
+      meta_info: {
+        universe: 'Other' as UniverseType,
+        context_summary: question
+      },
+      cast: extractedCast,
+      suggestion_chips: [],
+      groundingSupports,
+      fullResponseText: responseText
+    };
     
     // 🌍 V4 Universe 로그
     console.log(`\n${'═'.repeat(80)}`);
