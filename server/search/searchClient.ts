@@ -24,6 +24,7 @@ import {
   refreshStaleCache,
   type CachedSearchResult
 } from './persistentKnowledgePool.js';
+import { getTranslations } from '../services/translationService.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 🎯 Step 82 v5: Reactive Rate Limiter (사전 대기 없음, 429 발생 시에만 백오프)
@@ -2545,12 +2546,16 @@ export interface AnchorTeaserResult {
 export async function generateAnchorTeaser(
   question: string,
   followUpContext?: { originalTopic: string; followUpQuestion: string } | null,
-  evidenceSnippets?: string[] // 🎯 Step 62: 증거 기반 팩트 검증을 위한 검색 결과
+  evidenceSnippets?: string[], // 🎯 Step 62: 증거 기반 팩트 검증을 위한 검색 결과
+  languageCode: string = 'ko' // 🌐 Step 91: 로컬라이즈 지원
 ): Promise<AnchorTeaserResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is required');
   }
+
+  // 🌐 Step 91: 번역 가져오기 (폴백용)
+  const translations = await getTranslations(languageCode);
 
   const genAI = new GoogleGenerativeAI(apiKey);
   
@@ -2816,7 +2821,7 @@ CRITICAL: Output ONLY the JSON object. No markdown, no extra text.`;
       console.error('[🎙️ Step 38] JSON 파싱 실패, 폴백 응답 생성');
       // 질문에서 직접 인물 추출 시도
       const figures = extractFiguresFromQuestion(question);
-      parsed = createFallbackTeaser(question, figures);
+      parsed = createFallbackTeaser(question, figures, translations, languageCode);
     }
     
     // 감지된 인물 검증 - 완전히 무관한 인물만 제거 (유연한 매칭)
@@ -2877,7 +2882,7 @@ CRITICAL: Output ONLY the JSON object. No markdown, no extra text.`;
     
     // 타임아웃 또는 오류 시 질문 기반 폴백
     const figures = extractFiguresFromQuestion(question);
-    return createFallbackTeaser(question, figures);
+    return createFallbackTeaser(question, figures, translations, languageCode);
   }
 }
 
@@ -2960,28 +2965,35 @@ function extractFiguresFromQuestion(question: string): string[] {
  * [Step 44] 폴백 티저 생성 - 동적 조합 시스템 (고정 문구 완전 제거)
  * - 감정 톤 + 상황 묘사 + 동사를 동적 조합
  * - 매번 다른 문장 생성
+ * 🌐 Step 91: 다국어 지원
  */
-function createFallbackTeaser(question: string, figures: string[]): AnchorTeaserResult {
-  // [Step 44] 톤 묘사어 (감정)
-  const tones = ['심각한', '흥미로운', '논란의', '치열한', '격렬한'];
+function createFallbackTeaser(question: string, figures: string[], translations: Record<string, string> = {}, languageCode: string = 'ko'): AnchorTeaserResult {
+  const isKorean = languageCode === 'ko';
   
-  // [Step 44] 상황 묘사어
+  // [Step 44] 톤 묘사어 (감정) - 번역 지원
+  const tones = isKorean 
+    ? ['심각한', '흥미로운', '논란의', '치열한', '격렬한']
+    : (translations.teaserTones?.split(',') || ['serious', 'interesting', 'controversial', 'heated', 'intense']);
+  
+  // [Step 44] 상황 묘사어 - 한국어만 사용 (영어는 다른 문장 구조)
   const situations = ['대립', '공방', '설전', '논쟁', '충돌'];
   
-  // [Step 44] 동사 풀
-  const verbs = ['따져보다', '들어보다', '확인하다', '검증하다', '대질하다'];
-  
-  // [Step 44] 시작 감탄사 풀 - 스폰서 버전 (3개 중 랜덤)
-  const interjections = [
-    '이 답변은 나이키의 지원으로 생성되고 있습니다.',
-    '답변을.. 기다리는 동안 쿠팡 특가 확인해보세요.',
-    '잠시만요, 스타벅스 커피 한 잔 마시고 생각 좀 해볼게요..'
-  ];
+  // [Step 44] 시작 감탄사 풀 - 스폰서 버전 (번역 지원)
+  const interjections = isKorean 
+    ? [
+        '이 답변은 나이키의 지원으로 생성되고 있습니다.',
+        '답변을.. 기다리는 동안 쿠팡 특가 확인해보세요.',
+        '잠시만요, 스타벅스 커피 한 잔 마시고 생각 좀 해볼게요..'
+      ]
+    : [
+        translations.teaserSponsor1 || 'This answer is brought to you by Nike.',
+        translations.teaserSponsor2 || 'While waiting... check out Amazon deals.',
+        translations.teaserSponsor3 || 'Hold on, let me grab a Starbucks coffee and think about this..'
+      ];
   
   // 랜덤 선택
   const tone = tones[Math.floor(Math.random() * tones.length)];
   const situation = situations[Math.floor(Math.random() * situations.length)];
-  const verb = verbs[Math.floor(Math.random() * verbs.length)];
   const interjection = interjections[Math.floor(Math.random() * interjections.length)];
   
   const shortQuestion = question.length > 30 ? question.substring(0, 30) + '...' : question;
@@ -2989,13 +3001,36 @@ function createFallbackTeaser(question: string, figures: string[]): AnchorTeaser
   let summary: string;
   let teaser: string;
   
-  if (figures.length > 0) {
-    const figureList = figures.slice(0, 2).join(', ');
-    summary = `${interjection} ${shortQuestion}. ${tone} ${situation}이 벌어지고 있습니다.`;
-    teaser = `${figureList}${figures.length > 2 ? ' 등' : ''} 입장을 직접 ${verb.replace('다', '겠습니다')}!`;
+  if (isKorean) {
+    // 한국어 문장 구조
+    const verbs = ['따져보다', '들어보다', '확인하다', '검증하다', '대질하다'];
+    const verb = verbs[Math.floor(Math.random() * verbs.length)];
+    
+    if (figures.length > 0) {
+      const figureList = figures.slice(0, 2).join(', ');
+      summary = `${interjection} ${shortQuestion}. ${tone} ${situation}이 벌어지고 있습니다.`;
+      teaser = `${figureList}${figures.length > 2 ? ' 등' : ''} 입장을 직접 ${verb.replace('다', '겠습니다')}!`;
+    } else {
+      summary = `${interjection} ${shortQuestion}. ${tone} 상황입니다.`;
+      teaser = `관계자들 입장을 ${verb.replace('다', '겠습니다')}!`;
+    }
   } else {
-    summary = `${interjection} ${shortQuestion}. ${tone} 상황입니다.`;
-    teaser = `관계자들 입장을 ${verb.replace('다', '겠습니다')}!`;
+    // 영어/기타 언어 문장 구조
+    const teaserVerb = translations.teaserVerb || "Let's hear";
+    const teaserEtc = translations.teaserEtc || 'and others';
+    const teaserStakeholders = translations.teaserStakeholders || "Let's cross-examine the stakeholders!";
+    const teaserSituation = translations.teaserSituation || 'situation.';
+    const teaserConflict = translations.teaserConflict || 'is unfolding.';
+    const teaserPosition = translations.teaserPosition || "'s position directly!";
+    
+    if (figures.length > 0) {
+      const figureList = figures.slice(0, 2).join(', ');
+      summary = `${interjection} ${shortQuestion}. A ${tone} conflict ${teaserConflict}`;
+      teaser = `${teaserVerb} ${figureList}${figures.length > 2 ? ` ${teaserEtc}` : ''}${teaserPosition}`;
+    } else {
+      summary = `${interjection} ${shortQuestion}. A ${tone} ${teaserSituation}`;
+      teaser = teaserStakeholders;
+    }
   }
   
   return {

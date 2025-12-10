@@ -6026,22 +6026,31 @@ export async function setupDocumentFix(app: Express) {
       
       let anchorTeaser;
       try {
-        // 🎯 Step 58 + Step 62: 후속 질문 맥락 + 증거 스니펫 전달
-        anchorTeaser = await generateAnchorTeaser(contextualQuestion, followUpContext, evidenceSnippets);
+        // 🎯 Step 58 + Step 62 + Step 91: 후속 질문 맥락 + 증거 스니펫 + 언어 코드 전달
+        anchorTeaser = await generateAnchorTeaser(contextualQuestion, followUpContext, evidenceSnippets, languageCode || 'ko');
       } catch (error) {
         console.error('[🎙️ Step 35] Anchor Teaser 생성 실패, 폴백 사용:', error);
-        // [Step 39] 폴백도 자연스러운 호스트 스타일로
-        // 🎯 Step 58: 후속 질문이면 자연스러운 전환 폴백
+        // [Step 39 + Step 91] 폴백도 자연스러운 호스트 스타일로 (로컬라이즈 지원)
+        const isKorean = (languageCode || 'ko') === 'ko';
         let fallbackSummary: string;
+        let fallbackTeaser: string;
         if (followUpContext) {
-          fallbackSummary = `${followUpContext.originalTopic}에 대해 이야기했는데요, ${followUpContext.followUpQuestion}도 궁금하시죠?`;
+          fallbackSummary = isKorean 
+            ? `${followUpContext.originalTopic}에 대해 이야기했는데요, ${followUpContext.followUpQuestion}도 궁금하시죠?`
+            : `We were discussing ${followUpContext.originalTopic}, and now you're curious about ${followUpContext.followUpQuestion}?`;
+          fallbackTeaser = '';
         } else {
           const shortQ = question.trim().length > 30 ? question.trim().substring(0, 30) + '...' : question.trim();
-          fallbackSummary = `오늘 주제 장난 아니네요! ${shortQ} 관련해서 의견이 분분한데요. 어떤 시각들이 있는지 들어볼까요?`;
+          fallbackSummary = isKorean 
+            ? `오늘 주제 장난 아니네요! ${shortQ} 관련해서 의견이 분분한데요. 어떤 시각들이 있는지 들어볼까요?`
+            : `Today's topic is no joke! There are diverse opinions about ${shortQ}. Let's hear different perspectives!`;
+          fallbackTeaser = isKorean 
+            ? '전문가들 모셔서 직접 들어보겠습니다!'
+            : "Let's hear directly from the experts!";
         }
         anchorTeaser = {
           summary: fallbackSummary,
-          teaser: followUpContext ? '' : '전문가들 모셔서 직접 들어보겠습니다!',
+          teaser: fallbackTeaser,
           detectedFigures: [],
           isKnownFigures: false
         };

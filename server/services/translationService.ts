@@ -24,6 +24,15 @@ const INITIAL_TRANSLATIONS: InsertTranslation[] = [
   { key: 'errorGenerating', languageCode: 'ko', value: 'AI 응답 생성 중 오류가 발생했습니다. 다시 시도해주세요.', category: 'ui' },
   { key: 'otherPerspectives', languageCode: 'ko', value: '다른 관점을 듣고 싶으신가요? 아래 인물을 클릭하세요.', category: 'ui' },
   { key: 'locale', languageCode: 'ko', value: 'ko-KR', category: 'system' },
+  // Anchor Teaser - Korean
+  { key: 'teaserSponsor1', languageCode: 'ko', value: '이 답변은 나이키의 지원으로 생성되고 있습니다.', category: 'teaser' },
+  { key: 'teaserSponsor2', languageCode: 'ko', value: '답변을.. 기다리는 동안 쿠팡 특가 확인해보세요.', category: 'teaser' },
+  { key: 'teaserSponsor3', languageCode: 'ko', value: '잠시만요, 스타벅스 커피 한 잔 마시고 생각 좀 해볼게요..', category: 'teaser' },
+  { key: 'teaserSituation', languageCode: 'ko', value: '상황입니다.', category: 'teaser' },
+  { key: 'teaserConflict', languageCode: 'ko', value: '이 벌어지고 있습니다.', category: 'teaser' },
+  { key: 'teaserStakeholders', languageCode: 'ko', value: '관계자들 입장을', category: 'teaser' },
+  { key: 'teaserEtc', languageCode: 'ko', value: '등', category: 'teaser' },
+  { key: 'teaserPosition', languageCode: 'ko', value: '입장을 직접', category: 'teaser' },
 
   // English (en)
   { key: 'tagline', languageCode: 'en', value: 'Summon the issue and play. Fact Survival SUMMON', category: 'ui' },
@@ -46,6 +55,17 @@ const INITIAL_TRANSLATIONS: InsertTranslation[] = [
   { key: 'errorGenerating', languageCode: 'en', value: 'Error generating AI response. Please try again.', category: 'ui' },
   { key: 'otherPerspectives', languageCode: 'en', value: 'Want to hear other perspectives? Click on a person below.', category: 'ui' },
   { key: 'locale', languageCode: 'en', value: 'en-US', category: 'system' },
+  // Anchor Teaser - English
+  { key: 'teaserSponsor1', languageCode: 'en', value: 'This answer is brought to you by Nike.', category: 'teaser' },
+  { key: 'teaserSponsor2', languageCode: 'en', value: 'While waiting... check out Amazon deals.', category: 'teaser' },
+  { key: 'teaserSponsor3', languageCode: 'en', value: 'Hold on, let me grab a Starbucks coffee and think about this..', category: 'teaser' },
+  { key: 'teaserSituation', languageCode: 'en', value: 'situation.', category: 'teaser' },
+  { key: 'teaserConflict', languageCode: 'en', value: 'is unfolding.', category: 'teaser' },
+  { key: 'teaserStakeholders', languageCode: 'en', value: "Let's cross-examine the stakeholders!", category: 'teaser' },
+  { key: 'teaserEtc', languageCode: 'en', value: 'and others', category: 'teaser' },
+  { key: 'teaserPosition', languageCode: 'en', value: "'s position directly!", category: 'teaser' },
+  { key: 'teaserTones', languageCode: 'en', value: 'serious,interesting,controversial,heated,intense', category: 'teaser' },
+  { key: 'teaserVerb', languageCode: 'en', value: "Let's hear", category: 'teaser' },
 
   // Japanese (ja)
   { key: 'tagline', languageCode: 'ja', value: 'イシューを召喚してプレイせよ。ファクトサバイバル SUMMON', category: 'ui' },
@@ -68,6 +88,17 @@ const INITIAL_TRANSLATIONS: InsertTranslation[] = [
   { key: 'errorGenerating', languageCode: 'ja', value: 'AI応答の生成中にエラーが発生しました。再試行してください。', category: 'ui' },
   { key: 'otherPerspectives', languageCode: 'ja', value: '他の視点を聞きたいですか？下の人物をクリックしてください。', category: 'ui' },
   { key: 'locale', languageCode: 'ja', value: 'ja-JP', category: 'system' },
+  // Anchor Teaser - Japanese
+  { key: 'teaserSponsor1', languageCode: 'ja', value: 'この回答はナイキの提供でお届けしています。', category: 'teaser' },
+  { key: 'teaserSponsor2', languageCode: 'ja', value: 'お待ちの間に...Amazonセールをチェック。', category: 'teaser' },
+  { key: 'teaserSponsor3', languageCode: 'ja', value: 'ちょっと待って、スタバのコーヒーを飲みながら考えさせて..', category: 'teaser' },
+  { key: 'teaserSituation', languageCode: 'ja', value: '状況です。', category: 'teaser' },
+  { key: 'teaserConflict', languageCode: 'ja', value: 'が繰り広げられています。', category: 'teaser' },
+  { key: 'teaserStakeholders', languageCode: 'ja', value: '関係者の立場を検証します！', category: 'teaser' },
+  { key: 'teaserEtc', languageCode: 'ja', value: 'など', category: 'teaser' },
+  { key: 'teaserPosition', languageCode: 'ja', value: 'の立場を直接聞いてみましょう！', category: 'teaser' },
+  { key: 'teaserTones', languageCode: 'ja', value: '深刻な,興味深い,物議を醸す,白熱した,激しい', category: 'teaser' },
+  { key: 'teaserVerb', languageCode: 'ja', value: '聞いてみましょう', category: 'teaser' },
 
   // Chinese (zh)
   { key: 'tagline', languageCode: 'zh', value: '召唤议题，开始对战。事实生存战 SUMMON', category: 'ui' },
@@ -90,6 +121,17 @@ const INITIAL_TRANSLATIONS: InsertTranslation[] = [
   { key: 'errorGenerating', languageCode: 'zh', value: 'AI响应生成过程中发生错误，请重试。', category: 'ui' },
   { key: 'otherPerspectives', languageCode: 'zh', value: '想听听其他观点吗？点击下方人物。', category: 'ui' },
   { key: 'locale', languageCode: 'zh', value: 'zh-CN', category: 'system' },
+  // Anchor Teaser - Chinese
+  { key: 'teaserSponsor1', languageCode: 'zh', value: '本回答由耐克赞助播出。', category: 'teaser' },
+  { key: 'teaserSponsor2', languageCode: 'zh', value: '等待期间...看看淘宝特惠吧。', category: 'teaser' },
+  { key: 'teaserSponsor3', languageCode: 'zh', value: '稍等，让我喝杯星巴克咖啡想一想..', category: 'teaser' },
+  { key: 'teaserSituation', languageCode: 'zh', value: '的局面。', category: 'teaser' },
+  { key: 'teaserConflict', languageCode: 'zh', value: '正在上演。', category: 'teaser' },
+  { key: 'teaserStakeholders', languageCode: 'zh', value: '让我们来听听相关人士的立场！', category: 'teaser' },
+  { key: 'teaserEtc', languageCode: 'zh', value: '等人', category: 'teaser' },
+  { key: 'teaserPosition', languageCode: 'zh', value: '的立场！', category: 'teaser' },
+  { key: 'teaserTones', languageCode: 'zh', value: '严峻的,有趣的,争议性的,激烈的,紧张的', category: 'teaser' },
+  { key: 'teaserVerb', languageCode: 'zh', value: '让我们来听听', category: 'teaser' },
 ];
 
 const translationCache = new Map<string, Record<string, string>>();
