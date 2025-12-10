@@ -125,7 +125,7 @@ async function _generateGeminiChatResponseInternal(
   options: GeminiChatOptions = {}
 ): Promise<GeminiChatResponse> {
   const {
-    model = "gemini-2.0-flash-lite",
+    model = "gemini-2.0-flash", // 🚀 Step 92: 유료 API - 60 RPM 한도
     // 🌡️ 사실 기반 응답을 위한 낮은 temperature 설정
     // 학습된 구체적 정보 인용을 우선시 (창의적 재구성 억제)
     temperature = 0.35,  // 사실 회상 최적화 (0.3~0.4 범위)
@@ -277,7 +277,7 @@ export async function searchMessageSources(params: {
   
   try {
     const geminiModel = genAI.getGenerativeModel({
-      model: "gemini-2.0-flash-lite",
+      model: "gemini-2.0-flash", // 🚀 Step 92: 유료 API - 60 RPM 한도
       tools: [{
         google_search: {}
       }] as any,
@@ -452,7 +452,7 @@ export async function* generateGeminiChatResponseStream(
   options: GeminiChatOptions = {}
 ): AsyncGenerator<string, void, unknown> {
   const {
-    model = "gemini-2.0-flash-lite",
+    model = "gemini-2.0-flash", // 🚀 Step 92: 유료 API - 60 RPM 한도
     // 🌡️ 사실 기반 응답을 위한 낮은 temperature 설정
     // 학습된 구체적 정보 인용을 우선시 (창의적 재구성 억제)
     temperature = 0.35,  // 사실 회상 최적화 (0.3~0.4 범위)
@@ -540,7 +540,7 @@ export async function validateGeminiApiKey(): Promise<boolean> {
     }
 
     // 간단한 테스트 요청으로 API 키 유효성 확인
-    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash-lite" });
+    const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" }); // 🚀 Step 92
     const result = await model.generateContent("Hello");
     const response = result.response;
     
@@ -560,7 +560,7 @@ export async function generateGeminiStructuredResponse<T>(
   options: GeminiChatOptions = {}
 ): Promise<T> {
   const {
-    model = "gemini-2.0-flash-lite",
+    model = "gemini-2.0-flash", // 🚀 Step 92: 유료 API - 60 RPM 한도
     temperature = 0.1,
     maxOutputTokens = 2048,
   } = options;
@@ -647,7 +647,7 @@ Output JSON format:
       strategy: "internal" | "rag" | "web";
       reason: string;
     }>(systemPrompt, userPrompt, {
-      model: "gemini-2.0-flash-lite",
+      model: "gemini-2.0-flash", // 🚀 Step 92: 유료 API - 60 RPM 한도
       temperature: 0.1,
     });
 

@@ -2559,8 +2559,8 @@ export async function generateAnchorTeaser(
 
   const genAI = new GoogleGenerativeAI(apiKey);
   
-  // 빠른 응답을 위해 flash-lite 모델 사용
-  const modelName = 'gemini-2.0-flash-lite';
+  // 🚀 Step 92: 유료 API 사용 시 flash 모델로 업그레이드 (15 RPM → 60 RPM)
+  const modelName = 'gemini-2.0-flash';
   
   const now = new Date();
   const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
@@ -4507,7 +4507,7 @@ export async function generateRecommendedSpeakers(
   }
 
   const genAI = new GoogleGenerativeAI(apiKey);
-  const modelName = 'gemini-2.0-flash-lite'; // 빠른 응답을 위해 lite 모델 사용
+  const modelName = 'gemini-2.0-flash'; // 🚀 Step 92: 유료 API - 60 RPM 한도
   
   const now = new Date();
   const langCode = languageCode.split('-')[0]; // 'en-US' -> 'en'
