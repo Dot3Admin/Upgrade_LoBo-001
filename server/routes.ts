@@ -6374,41 +6374,164 @@ export async function setupDocumentFix(app: Express) {
           let debateScenario: any;
           
           try {
-            // 🚀 스트리밍 청크를 WebSocket으로 즉시 전송
+            // 🚀 Step 100b: Raw Text Streaming - "|||" 구분자로 실시간 턴 파싱
             let accumulatedText = '';
             let chunkCount = 0;
+            let streamedTurnCount = 0;
+            let pendingText = ''; // 현재 파싱 중인 미완성 턴
             const streamStartTime = Date.now();
+            
+            // 턴 파싱 헬퍼 함수 (유연한 파싱 - 다양한 형식 지원, 길이 제한 없음)
+            const parseTurn = (rawTurn: string) => {
+              const trimmed = rawTurn.trim();
+              // 빈 문자열이나 공백만 있는 경우만 스킵
+              if (!trimmed) return null;
+              
+              // 패턴 1: [이름::직책::아이콘::역할] 형식 (4개 필드 모두)
+              const fullMatch = trimmed.match(/^\[([^:\]]+)::([^:\]]+)::([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
+              if (fullMatch) {
+                const [, name, title, icon, role, message] = fullMatch;
+                return {
+                  name: name.trim(),
+                  title: title.trim(),
+                  icon: icon.trim() || '💬',
+                  role: role.trim() || 'protagonist',
+                  message: message.trim()
+                };
+              }
+              
+              // 패턴 2: [이름::직책::역할] 형식 (3개 필드, 아이콘 생략)
+              const threeFieldMatch = trimmed.match(/^\[([^:\]]+)::([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
+              if (threeFieldMatch) {
+                const [, name, titleOrIcon, roleOrTitle, message] = threeFieldMatch;
+                const hasEmoji = /[\p{Emoji}]/u.test(titleOrIcon);
+                return {
+                  name: name.trim(),
+                  title: hasEmoji ? '' : titleOrIcon.trim(),
+                  icon: hasEmoji ? titleOrIcon.trim() : '💬',
+                  role: roleOrTitle.trim() || 'protagonist',
+                  message: message.trim()
+                };
+              }
+              
+              // 패턴 3: [이름::역할] 형식 (2개 필드)
+              const twoFieldMatch = trimmed.match(/^\[([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
+              if (twoFieldMatch) {
+                const [, name, role, message] = twoFieldMatch;
+                return {
+                  name: name.trim(),
+                  title: '',
+                  icon: '💬',
+                  role: role.trim() || 'protagonist',
+                  message: message.trim()
+                };
+              }
+              
+              // 패턴 4: [이름] 형식 (이름만)
+              const nameOnlyMatch = trimmed.match(/^\[([^\]]+)\]\s*(.+)$/s);
+              if (nameOnlyMatch) {
+                return {
+                  name: nameOnlyMatch[1].trim(),
+                  title: '',
+                  icon: '💬',
+                  role: 'protagonist',
+                  message: nameOnlyMatch[2].trim()
+                };
+              }
+              
+              // 패턴 5: "이름: 내용" 형식 (심플) - 길이 제한 제거
+              const simpleMatch = trimmed.match(/^([^:]{1,30}):\s*(.*)$/s);
+              if (simpleMatch) {
+                const messagePart = simpleMatch[2].trim();
+                // 메시지가 있으면 무조건 반환 (짧은 답변도 허용)
+                if (messagePart) {
+                  return {
+                    name: simpleMatch[1].trim(),
+                    title: '',
+                    icon: '💬',
+                    role: 'protagonist',
+                    message: messagePart
+                  };
+                }
+              }
+              
+              // 패턴 6: 어떤 형식도 매칭되지 않으면 raw text로 반환
+              // UI 연속성 유지를 위해 파싱 실패해도 모든 비어있지 않은 텍스트 브로드캐스트
+              console.log(`[⚠️ Step 100b] 파싱 실패, raw 텍스트로 전송: ${trimmed.substring(0, 50)}...`);
+              return {
+                name: '💬 토론자',
+                title: '',
+                icon: '💬',
+                role: 'protagonist',
+                message: trimmed
+              };
+            };
+            
+            // 역할별 색상 매핑
+            const roleColors: { [key: string]: string } = {
+              protagonist: '#3B82F6', // blue
+              antagonist: '#EF4444', // red
+              jester: '#F59E0B', // amber
+              authority: '#10B981' // green
+            };
             
             debateScenario = await generateDebateScenarioStream(
               contextualQuestion,
               (chunkDelta: string) => {
-                // 델타를 누적하여 전체 텍스트 유지
                 accumulatedText += chunkDelta;
+                pendingText += chunkDelta;
                 chunkCount++;
                 
                 // 첫 번째 청크 로깅
                 if (chunkCount === 1) {
                   const ttft = Date.now() - streamStartTime;
-                  console.log(`[🚀 Step 100] 🎯 Frontend TTFT: ${ttft}ms`);
+                  console.log(`[🚀 Step 100b] 🎯 Frontend TTFT: ${ttft}ms`);
                 }
                 
-                // 청크가 생성될 때마다 WebSocket으로 즉시 브로드캐스트
-                // partialContent는 누적된 전체 텍스트 (프론트엔드에서 교체 방식으로 렌더링)
-                broadcastStreamingChunk(groupChatId, {
-                  agentId: null,
-                  agentName: '🎙️ 토론 진행중...',
-                  agentIcon: '🎙️',
-                  agentColor: '#6B7280',
-                  partialContent: accumulatedText,
-                  userTurnId: -100 // 임시 ID (스트리밍 중)
-                });
+                // "|||" 구분자 감지하여 완성된 턴 즉시 브로드캐스트
+                while (pendingText.includes('|||')) {
+                  const delimiterIndex = pendingText.indexOf('|||');
+                  const completedTurn = pendingText.substring(0, delimiterIndex);
+                  pendingText = pendingText.substring(delimiterIndex + 3); // "|||" 길이 = 3
+                  
+                  const parsedTurn = parseTurn(completedTurn);
+                  if (parsedTurn) {
+                    streamedTurnCount++;
+                    console.log(`[🎤 Step 100b] 턴 #${streamedTurnCount} 실시간 전송: ${parsedTurn.name}`);
+                    
+                    // 완성된 턴을 즉시 개별 메시지로 브로드캐스트
+                    broadcastStreamingChunk(groupChatId, {
+                      agentId: null,
+                      agentName: `${parsedTurn.icon} ${parsedTurn.name}`,
+                      agentIcon: parsedTurn.icon,
+                      agentColor: roleColors[parsedTurn.role] || '#6B7280',
+                      partialContent: parsedTurn.message,
+                      userTurnId: -100 - streamedTurnCount // 각 턴에 고유 임시 ID
+                    });
+                  }
+                }
+                
+                // 미완성 턴 진행 상황 브로드캐스트 (타이핑 효과)
+                if (pendingText.length > 5) {
+                  const partialParsed = parseTurn(pendingText);
+                  if (partialParsed) {
+                    broadcastStreamingChunk(groupChatId, {
+                      agentId: null,
+                      agentName: `${partialParsed.icon} ${partialParsed.name} (입력 중...)`,
+                      agentIcon: partialParsed.icon,
+                      agentColor: roleColors[partialParsed.role] || '#6B7280',
+                      partialContent: partialParsed.message,
+                      userTurnId: -1 // 진행 중인 턴
+                    });
+                  }
+                }
               },
               knowledgeContext.length > 0 ? knowledgeContext : undefined,
               conversationHistory.length > 0 ? conversationHistory : undefined
             );
             
             const streamElapsed = Date.now() - streamStartTime;
-            console.log(`[✅ Step 100] Native Streaming 완료 - ${debateScenario.turns.length}턴, ${chunkCount}개 청크 (${streamElapsed}ms)`);
+            console.log(`[✅ Step 100b] Raw Text Streaming 완료 - ${debateScenario.turns.length}턴 (실시간 전송: ${streamedTurnCount}개), ${chunkCount}개 청크 (${streamElapsed}ms)`);
           } catch (streamError) {
             // 🔄 폴백: 스트리밍 실패 시 기존 generateDebateScenario 사용
             console.warn(`[⚠️ Step 100] 스트리밍 실패, 폴백 실행:`, streamError);

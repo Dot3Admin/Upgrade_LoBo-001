@@ -3423,50 +3423,14 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 `
     : '';
 
-  // 🚀 Step 100: 스트리밍 모드용 모델 설정
-  // JSON 모드 + responseSchema로 구조화된 스트리밍 출력
-  const debateResponseSchema = {
-    type: 'object' as const,
-    properties: {
-      meta_info: {
-        type: 'object' as const,
-        properties: {
-          universe: { type: 'string' as const },
-          context_summary: { type: 'string' as const }
-        },
-        required: ['universe', 'context_summary']
-      },
-      cast: {
-        type: 'array' as const,
-        items: { type: 'string' as const }
-      },
-      dialogue_sequence: {
-        type: 'array' as const,
-        items: {
-          type: 'object' as const,
-          properties: {
-            order: { type: 'number' as const },
-            speaker: { type: 'string' as const },
-            speaker_title: { type: 'string' as const },
-            speaker_icon: { type: 'string' as const },
-            role: { type: 'string' as const, enum: ['protagonist', 'antagonist', 'jester', 'authority'] },
-            message: { type: 'string' as const },
-            action: { type: 'string' as const }
-          },
-          required: ['speaker', 'role', 'message']
-        }
-      }
-    },
-    required: ['dialogue_sequence']
-  };
-  
+  // 🚀 Step 100b: Raw Text Streaming - JSON 스키마 제거하여 최대 속도 달성
+  // responseSchema 없이 plain text로 스트리밍하여 Gemini Flash 최고 속도(150 tokens/sec) 활용
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: {
       temperature: 0.85,
-      maxOutputTokens: 16384,
-      responseMimeType: 'application/json',
-      responseSchema: debateResponseSchema
+      maxOutputTokens: 16384
+      // responseMimeType, responseSchema 제거 → pure text streaming
     },
     safetySettings: [
       { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
@@ -3498,7 +3462,7 @@ ${conversationHistory.slice(-3).map(turn => {
 `
     : '';
 
-  // 간소화된 프롬프트 (스트리밍용)
+  // 🚀 Step 100b: Raw Text 프롬프트 - JSON 대신 구분자(|||) 사용
   const streamingPrompt = `# VERDICT DEBATE SIMULATOR
 ${languageHeader}
 ${firewallHeader}
@@ -3511,32 +3475,24 @@ ${conversationContextHeader}
 📋 질문: "${question}"
 
 ## 규칙
-1. 검색 결과에 있는 **실제 인물**이 발언 (언급된 정치인, 전문가, 관계자 등)
+1. 검색 결과에 있는 **실제 인물**이 발언
 2. 검색에 없는 사실은 만들지 말 것
 3. 1인칭 화법으로 자연스럽게 발언
 4. ${targetTurnCount}명의 발언자가 순서대로 토론
 
-## 출력 형식 (JSON)
-\`\`\`json
-{
-  "meta_info": { "universe": "분류", "context_summary": "요약" },
-  "cast": ["인물1", "인물2", ...],
-  "dialogue_sequence": [
-    {
-      "order": 1,
-      "speaker": "발언자 이름",
-      "speaker_title": "직책",
-      "speaker_icon": "🏛️",
-      "role": "protagonist|antagonist|jester|authority",
-      "message": "발언 내용 (2-3문장)",
-      "action": "행동 묘사",
-      "metadata": { "type": "grounded|inferred" }
-    }
-  ]
-}
-\`\`\`
+## 🚨 출력 형식 (Raw Text - 엄격 준수!)
+각 발언을 아래 형식으로 출력하고, 발언이 끝나면 반드시 "|||"로 구분하세요:
 
-JSON으로만 응답하세요.`;
+[이름::직책::아이콘::역할] 발언 내용 |||
+
+예시:
+[윤석열::대통령::🏛️::protagonist] 국민 여러분, 이번 사안에 대해 명확히 말씀드리겠습니다. 정부는 법과 원칙에 따라 처리할 것입니다. |||
+[이재명::더불어민주당 대표::⚖️::antagonist] 대통령의 발언은 책임 회피입니다. 국민들에게 진실을 말해야 합니다. |||
+[한동훈::국민의힘 대표::🔵::authority] 양측 모두 냉정하게 팩트에 집중해야 합니다. 감정적 대응은 도움이 안 됩니다. |||
+
+역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
+
+지금 바로 토론을 시작하세요. 각 발언 끝에 "|||"를 반드시 붙이세요!`;
 
   try {
     console.log(`[🚀 Step 100] Gemini streamGenerateContent 호출...`);
@@ -3592,57 +3548,121 @@ JSON으로만 응답하세요.`;
     }
     
     const totalTime = Date.now() - startTime;
-    console.log(`[✅ Step 100] 스트리밍 완료: 총 ${chunkCount}청크 (텍스트: ${textChunkCount}개), ${totalTime}ms (TTFT: ${firstChunkTime}ms)`);
+    console.log(`[✅ Step 100b] Raw Text 스트리밍 완료: 총 ${chunkCount}청크 (텍스트: ${textChunkCount}개), ${totalTime}ms (TTFT: ${firstChunkTime}ms)`);
     
-    // JSON 파싱 (여러 형식 시도)
-    let jsonStr = fullText.trim();
+    // 🚀 Step 100b: Raw Text 파싱 - "|||" 구분자로 턴 분리
+    // 형식: [이름::직책::아이콘::역할] 발언 내용 |||
+    const rawTurns = fullText.split('|||').map(t => t.trim()).filter(t => t.length > 0);
+    console.log(`[📝 Step 100b] Raw 턴 파싱: ${rawTurns.length}개 발견`);
     
-    // 마크다운 코드 블록 제거
-    const jsonMatch = jsonStr.match(/```json\s*([\s\S]*?)\s*```/) || 
-                      jsonStr.match(/```\s*([\s\S]*?)\s*```/);
-    if (jsonMatch) {
-      jsonStr = jsonMatch[1].trim();
+    const turns: DebateTurn[] = [];
+    const roleMapping: { [key: string]: DebateTurn['role'] } = {
+      'protagonist': 'protagonist',
+      'antagonist': 'antagonist', 
+      'jester': 'jester',
+      'authority': 'authority'
+    };
+    
+    for (const rawTurn of rawTurns) {
+      const trimmed = rawTurn.trim();
+      // 빈 문자열이나 공백만 있는 경우만 스킵
+      if (!trimmed) continue;
+      
+      // 패턴 1: [이름::직책::아이콘::역할] 형식 (4개 필드 모두)
+      const fullMatch = trimmed.match(/^\[([^:\]]+)::([^:\]]+)::([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
+      if (fullMatch) {
+        const [, name, title, icon, role, message] = fullMatch;
+        turns.push({
+          role: roleMapping[role.trim()] || 'protagonist',
+          name: name.trim(),
+          message: message.trim(),
+          speaker_icon: icon.trim() || '💬',
+          speaker_title: title.trim(),
+          metadata: { type: 'grounded' }
+        });
+        continue;
+      }
+      
+      // 패턴 2: [이름::직책::역할] 형식 (3개 필드)
+      const threeFieldMatch = trimmed.match(/^\[([^:\]]+)::([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
+      if (threeFieldMatch) {
+        const [, name, titleOrIcon, role, message] = threeFieldMatch;
+        const hasEmoji = /[\p{Emoji}]/u.test(titleOrIcon);
+        turns.push({
+          role: roleMapping[role.trim()] || 'protagonist',
+          name: name.trim(),
+          message: message.trim(),
+          speaker_icon: hasEmoji ? titleOrIcon.trim() : '💬',
+          speaker_title: hasEmoji ? '' : titleOrIcon.trim(),
+          metadata: { type: 'grounded' }
+        });
+        continue;
+      }
+      
+      // 패턴 3: [이름::역할] 형식 (2개 필드)
+      const twoFieldMatch = trimmed.match(/^\[([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
+      if (twoFieldMatch) {
+        const [, name, role, message] = twoFieldMatch;
+        turns.push({
+          role: roleMapping[role.trim()] || 'protagonist',
+          name: name.trim(),
+          message: message.trim(),
+          speaker_icon: '💬',
+          metadata: { type: 'grounded' }
+        });
+        continue;
+      }
+      
+      // 패턴 4: [이름] 형식 (이름만)
+      const nameOnlyMatch = trimmed.match(/^\[([^\]]+)\]\s*(.+)$/s);
+      if (nameOnlyMatch) {
+        turns.push({
+          role: 'protagonist',
+          name: nameOnlyMatch[1].trim(),
+          message: nameOnlyMatch[2].trim(),
+          speaker_icon: '💬',
+          metadata: { type: 'grounded' }
+        });
+        continue;
+      }
+      
+      // 패턴 5: "이름: 내용" 형식 (심플) - 길이 제한 제거
+      const simpleMatch = trimmed.match(/^([^:]{1,30}):\s*(.*)$/s);
+      if (simpleMatch) {
+        const messagePart = simpleMatch[2].trim();
+        if (messagePart) {
+          turns.push({
+            role: 'protagonist',
+            name: simpleMatch[1].trim(),
+            message: messagePart,
+            speaker_icon: '💬',
+            metadata: { type: 'grounded' }
+          });
+          continue;
+        }
+      }
+      
+      // 패턴 6: 모든 비어있지 않은 텍스트는 raw로 저장 (길이 제한 없음)
+      console.log(`[⚠️ Step 100b] 파싱 실패, raw 텍스트로 저장: ${trimmed.substring(0, 50)}...`);
+      turns.push({
+        role: 'protagonist',
+        name: '💬 토론자',
+        message: trimmed,
+        speaker_icon: '💬',
+        metadata: { type: 'grounded' }
+      });
     }
     
-    // { 로 시작하지 않으면 첫 { 부터 추출
-    const firstBrace = jsonStr.indexOf('{');
-    if (firstBrace > 0) {
-      jsonStr = jsonStr.substring(firstBrace);
-    }
+    console.log(`[✅ Step 100b] 파싱 완료: ${turns.length}개 턴`);
     
-    // 마지막 } 이후 제거
-    const lastBrace = jsonStr.lastIndexOf('}');
-    if (lastBrace > 0 && lastBrace < jsonStr.length - 1) {
-      jsonStr = jsonStr.substring(0, lastBrace + 1);
-    }
-    
-    let rawScenario: any;
-    try {
-      rawScenario = JSON.parse(jsonStr);
-    } catch (parseError) {
-      console.error(`[❌ Step 100] JSON 파싱 실패, 원본:`, jsonStr.substring(0, 500));
-      throw new Error(`JSON parsing failed: ${parseError}`);
-    }
-    
-    // dialogue_sequence → turns 변환
-    const turns: DebateTurn[] = (rawScenario.dialogue_sequence || []).map((turn: any) => ({
-      role: turn.role as DebateTurn['role'],
-      name: turn.speaker,
-      message: turn.message,
-      action: turn.action,
-      time_marker: turn.time_marker,
-      tone_style: turn.tone_style,
-      speaker_icon: turn.speaker_icon,
-      personality: turn.personality,
-      speaker_title: turn.speaker_title,
-      metadata: turn.metadata
-    }));
+    // 🚀 Step 100b: Raw Text에서 cast 추출
+    const extractedCast = turns.map(t => t.name);
     
     const scenario: DebateScenario = {
-      analysis: rawScenario.analysis || {
-        topic_category: rawScenario.meta_info?.universe || 'Unknown',
-        identified_authority: '전문가',
-        reasoning: 'Native Streaming (Step 100)'
+      analysis: {
+        topic_category: 'Discussion',
+        identified_authority: turns[0]?.name || '전문가',
+        reasoning: 'Raw Text Streaming (Step 100b)'
       },
       target: '당사자',
       targetDescription: '',
@@ -3650,8 +3670,11 @@ JSON으로만 응답하세요.`;
       supporterMembers: [],
       turns,
       searchResults: customSearchResults,
-      meta_info: rawScenario.meta_info,
-      cast: rawScenario.cast,
+      meta_info: {
+        universe: 'Other' as UniverseType,
+        context_summary: question
+      },
+      cast: extractedCast,
       suggestion_chips: [],
       groundingSupports: customSearchResults.map((r: any, i: number) => ({
         startIndex: 0,
