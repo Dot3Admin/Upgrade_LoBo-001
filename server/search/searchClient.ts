@@ -651,15 +651,12 @@ export async function executeGoogleSearch(
         
       const beforeFilterCount = allChunks.length;
       
-      // 🛡️ PRESENT/FUTURE 질문: 과거 데이터 fallback 금지 (Timeline Paradox 방지)
+      // 🛡️ Step 95 v3: Timeline Guard 완화 - 결과 0개면 항상 원본 사용
+      // PRESENT 질문이어도 검색 결과가 있으면 반환 (빈 결과 방지)
       if (tempFilteredChunks.length === 0) {
-        if (temporalIntent === 'PRESENT' || temporalIntent === 'MIXED') {
-          console.log(`[🚫 Timeline Guard] "${query.substring(0, 30)}..." → PRESENT 질문이지만 최신 소스 없음, 빈 결과 반환`);
-          filteredChunks = [];
-        } else {
-          console.log(`[⚠️ 날짜 필터링 Fallback] "${query.substring(0, 30)}..." → PAST 질문, 원본 ${beforeFilterCount}개 사용`);
-          filteredChunks = allChunks;
-        }
+        // 🔧 수정: PRESENT/MIXED도 결과 0개면 원본 fallback 허용
+        console.log(`[⚠️ Timeline Guard Fallback] "${query.substring(0, 30)}..." → 필터 후 0개, 원본 ${beforeFilterCount}개 사용`);
+        filteredChunks = allChunks;
       } else {
         filteredChunks = tempFilteredChunks;
         const filteredCount = beforeFilterCount - filteredChunks.length;

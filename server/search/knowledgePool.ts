@@ -192,11 +192,11 @@ export async function initializeKnowledgePool(
   const allChunks: KnowledgeChunk[] = [];
   
   try {
-    // 🚀 Step 93: 타임아웃 12초로 단축 (30초 → 12초)
+    // 🚀 Step 95 v3: 타임아웃 5초로 단축 (Custom Search API는 1-2초면 충분)
     const searchResults = await Promise.race([
       executeGoogleSearch(unifiedQuery, 20, true, true),
       new Promise<never>((_, reject) => 
-        setTimeout(() => reject(new Error('Unified search timeout')), 12000)
+        setTimeout(() => reject(new Error('Unified search timeout')), 5000)
       )
     ]);
     
@@ -231,7 +231,7 @@ export async function initializeKnowledgePool(
       const results = await Promise.race([
         executeGoogleSearch(integratedQuery, 16, true, true),
         new Promise<never>((_, reject) => 
-          setTimeout(() => reject(new Error('Fallback search timeout')), 10000)
+          setTimeout(() => reject(new Error('Fallback search timeout')), 5000)
         )
       ]);
       
@@ -1003,11 +1003,11 @@ async function performPreemptiveDeepSearch(
   try {
     console.log(`[🚀 Step 81] 통합 Deep Search 시작 (키워드: ${coreKeywords.join(', ')})`);
     
-    // 🚀 Step 93: 타임아웃 12초로 단축 (30초 → 12초)
+    // 🚀 Step 95 v3: 타임아웃 5초로 단축 (Custom Search API는 1-2초면 충분)
     const searchResults = await Promise.race([
       executeGoogleSearch(unifiedDeepQuery, maxResultsPerQuery * 2, true, true),
       new Promise<SearchChunk[]>((_, reject) => 
-        setTimeout(() => reject(new Error('Unified deep search timeout')), 12000)
+        setTimeout(() => reject(new Error('Unified deep search timeout')), 5000)
       )
     ]);
     
@@ -1040,7 +1040,7 @@ async function performPreemptiveDeepSearch(
       const results = await Promise.race([
         executeGoogleSearch(integratedDeepQuery, maxResultsPerQuery * 2, true, true),
         new Promise<SearchChunk[]>((_, reject) => 
-          setTimeout(() => reject(new Error('Deep fallback timeout')), 10000)
+          setTimeout(() => reject(new Error('Deep fallback timeout')), 5000)
         )
       ]);
       
