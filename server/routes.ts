@@ -44,6 +44,7 @@ import { UAParser } from 'ua-parser-js';
 import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, isUpdating, SECTION_NAMES, fetchInternationalNews } from './googleNewsService';
 import { aiNewsService } from './services/aiNewsService';
 import { debateCacheService } from './services/debateCacheService';
+import { seedTranslations, getTranslations, getAllTranslations, upsertTranslation, deleteTranslation, clearTranslationCache } from './services/translationService';
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -1001,6 +1002,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Initialize Google News cache (background, non-blocking)
   initializeNewsCache().catch(err => {
     console.error('[GoogleNews] Failed to initialize cache:', err);
+  });
+
+  // Initialize translations (seed if empty)
+  seedTranslations().catch(err => {
+    console.error('[Translations] Failed to seed translations:', err);
+  });
+
+  // 🌐 Translations API Routes (공개 - 인증 불필요)
+  app.get('/api/translations/:languageCode', async (req, res) => {
+    try {
+      const { languageCode } = req.params;
+      const translations = await getTranslations(languageCode);
+      res.json({ success: true, translations, languageCode });
+    } catch (error) {
+      console.error('[Translations] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch translations' });
+    }
   });
 
   // 📰 Google News API Routes (공개 - 인증 불필요)
