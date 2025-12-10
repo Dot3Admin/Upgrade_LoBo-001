@@ -6846,6 +6846,10 @@ export async function setupDocumentFix(app: Express) {
                 }
               }
               
+              // 🔧 Step 105: turn 객체에 sources 할당 (캐시 저장 시 사용)
+              (turn as any).sources = turnSources;
+              (turn as any).isGrounded = turnSources && turnSources.length > 0;
+              
               const turnMessage = await storage.createGroupChatMessage({
                 groupChatId: groupChat.id,
                 content: turnContent,
