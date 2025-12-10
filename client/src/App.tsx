@@ -21,6 +21,7 @@ import NotFound from "@/pages/not-found";
 import EmbedChat from "@/pages/EmbedChat";
 import CallNAskEmbed from "@/pages/CallNAskEmbed";
 import CallNAskPage from "@/pages/CallNAskPage";
+import CallNAskFork from "@/pages/CallNAskFork";
 import SharePage from "@/pages/SharePage";
 import CardHome from "@/pages/CardHome";
 import { TokenGaugeBar } from "@/components/TokenGaugeBar";
@@ -127,6 +128,7 @@ function Router() {
         <Route path="/verdict">{() => <VerdictConflicts />}</Route>
         <Route path="/share/:groupChatId">{() => <SharePage />}</Route>
         <Route path="/callnask">{() => <CallNAskPage />}</Route>
+        <Route path="/callnask/fork/:embedCode">{() => <CallNAskFork />}</Route>
         <Route path="/callnask/:embedCode">{() => <CallNAskEmbed />}</Route>
         <Route path="/callnask/:embedCode/*">{() => <CallNAskEmbed />}</Route>
         <Route path="/embed/:embedCode/callnask">{() => <CallNAskEmbed />}</Route>

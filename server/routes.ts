@@ -13220,6 +13220,112 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     }
   });
   
+  // 🔀 POST /api/callnask/fork/:embedCode - 토론 세션 Fork (메시지 포함 독립 복사)
+  // 공유 링크로 들어온 사람이 자신만의 독립 세션을 생성할 수 있도록 함
+  app.post('/api/callnask/fork/:embedCode', async (req, res) => {
+    try {
+      const { embedCode } = req.params;
+      
+      console.log('[🔀 FORK] 세션 Fork 요청:', { embedCode });
+      
+      // 1. 원본 채팅방 조회
+      const originalRoom = await storage.getGroupChatByEmbedCode(embedCode);
+      if (!originalRoom) {
+        return res.status(404).json({ message: '원본 채팅방을 찾을 수 없습니다.' });
+      }
+      
+      // 2. 원본 메시지 조회
+      const originalMessages = await storage.getGroupChatMessages(originalRoom.id);
+      console.log('[🔀 FORK] 원본 메시지:', originalMessages.length, '개');
+      
+      // 3. 새로운 embedCode 생성
+      const newEmbedCode = crypto.randomUUID();
+      
+      // 4. 새 채팅방 생성
+      const newRoom = await storage.createGroupChat({
+        title: `${originalRoom.title || 'SUMMON'} (Fork) - ${new Date().toLocaleString('ko-KR')}`,
+        createdBy: 'fork',
+        callnaskEnabled: true,
+        isCallnaskTemplate: false,
+        embedEnabled: true,
+        embedCode: newEmbedCode,
+        allowedDomains: originalRoom.allowedDomains,
+        callnaskConfig: originalRoom.callnaskConfig,
+        assistantId: originalRoom.assistantId,
+        threadId: null, // 새 스레드
+        relationshipMatrix: originalRoom.relationshipMatrix,
+        provider: 'gemini',
+        model: 'gemini-2.5-flash',
+        temperature: originalRoom.temperature ?? 0.35,
+      });
+      
+      console.log('[🔀 FORK] 새 채팅방 생성:', { 
+        originalId: originalRoom.id, 
+        newId: newRoom.id, 
+        newEmbedCode 
+      });
+      
+      // 5. 원본 메시지들을 새 채팅방에 복사
+      for (const msg of originalMessages) {
+        await storage.createGroupChatMessage({
+          groupChatId: newRoom.id,
+          content: msg.content,
+          senderId: msg.senderId,
+          senderName: msg.senderName,
+          agentId: msg.agentId,
+          agentName: msg.agentName,
+          questionAsked: msg.questionAsked,
+          analysisResult: msg.analysisResult,
+          debateMode: msg.debateMode,
+          metaPromptSnapshot: msg.metaPromptSnapshot,
+          matrixSnapshot: msg.matrixSnapshot,
+          sources: msg.sources,
+          isGrounded: msg.isGrounded,
+        });
+      }
+      
+      console.log('[✅ FORK] 메시지 복사 완료:', originalMessages.length, '개');
+      
+      // 6. 원본 캐릭터 복사 (있는 경우)
+      const originalAgents = await storage.getGroupChatAgents(originalRoom.id);
+      for (const agentRel of originalAgents) {
+        const existing = await db
+          .select()
+          .from(groupChatAgents)
+          .where(
+            and(
+              eq(groupChatAgents.groupChatId, newRoom.id),
+              eq(groupChatAgents.agentId, agentRel.agentId)
+            )
+          )
+          .limit(1);
+          
+        if (existing.length === 0) {
+          await storage.addGroupChatAgent({
+            groupChatId: newRoom.id,
+            agentId: agentRel.agentId,
+          });
+        }
+      }
+      
+      console.log('[✅ FORK] 세션 Fork 완료:', { 
+        originalMessages: originalMessages.length,
+        newEmbedCode 
+      });
+      
+      res.json({
+        success: true,
+        id: newRoom.id,
+        embedCode: newEmbedCode,
+        messageCount: originalMessages.length,
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ FORK] 세션 Fork 실패:', error);
+      res.status(500).json({ message: '세션 Fork 중 오류가 발생했습니다.' });
+    }
+  });
+  
   // 🔐 POST /api/embed/:embedCode/session - Guest 세션 생성 (매번 새 채팅방 생성)
   app.post('/api/embed/:embedCode/session', async (req, res) => {
     try {

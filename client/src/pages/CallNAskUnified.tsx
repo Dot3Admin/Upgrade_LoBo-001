@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Eye, GitFork } from "lucide-react";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
@@ -2234,29 +2234,52 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 )}
                 <span className="hidden sm:inline">{t('home')}</span>
               </button>
-              {/* 공유 버튼 */}
-              <button
-                onClick={() => {
-                  const shareUrl = `${window.location.origin}/share/${groupChatId}`;
-                  navigator.clipboard.writeText(shareUrl).then(() => {
-                    toast({
-                      title: t('share'),
-                      description: t('shareCopied'),
-                    });
-                  }).catch(() => {
-                    toast({
-                      title: t('share'),
-                      description: shareUrl,
-                      variant: "destructive",
-                    });
-                  });
-                }}
-                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors"
-                data-testid="button-share"
-              >
-                <Share2 className="w-4 h-4" />
-                <span className="hidden sm:inline">{t('share')}</span>
-              </button>
+              {/* 공유 드롭다운 메뉴 */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors"
+                    data-testid="button-share"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    <span className="hidden sm:inline">{t('share')}</span>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="bg-slate-800 border-slate-700">
+                  <DropdownMenuItem
+                    onClick={() => {
+                      const shareUrl = `${window.location.origin}/share/${groupChatId}`;
+                      navigator.clipboard.writeText(shareUrl).then(() => {
+                        toast({
+                          title: "읽기 전용 공유",
+                          description: "링크가 복사되었습니다. 상대방은 대화 내용만 볼 수 있습니다.",
+                        });
+                      });
+                    }}
+                    className="text-slate-300 hover:bg-slate-700 cursor-pointer"
+                    data-testid="share-readonly"
+                  >
+                    <Eye className="w-4 h-4 mr-2" />
+                    읽기 전용 공유
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      const forkUrl = `${window.location.origin}/callnask/fork/${embedCode}`;
+                      navigator.clipboard.writeText(forkUrl).then(() => {
+                        toast({
+                          title: "Fork 링크 복사",
+                          description: "링크가 복사되었습니다. 상대방은 독립적인 세션에서 추가 질문할 수 있습니다.",
+                        });
+                      });
+                    }}
+                    className="text-cyan-400 hover:bg-cyan-900/30 cursor-pointer"
+                    data-testid="share-fork"
+                  >
+                    <GitFork className="w-4 h-4 mr-2" />
+                    Fork 링크 (추가 질문 가능)
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <div className="flex-1">
                 {renderSearchInputForm(true)}
               </div>
