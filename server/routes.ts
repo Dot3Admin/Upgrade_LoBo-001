@@ -5893,12 +5893,30 @@ export async function setupDocumentFix(app: Express) {
       // 검증 주제: 후속 질문이면 originalTopic, 아니면 현재 question 사용
       const verificationTopic = isFollowUp && originalTopic ? originalTopic : question.trim();
       
+      // 🎯 Step 96: 복수형 패턴 감지 - "당사자들", "관계자들" 등 복수 대상 질문
+      // 복수형 질문일 경우 특정 인물 증거 검증을 스킵하고 VERDICT 토론 모드로 진행
+      const pluralPatterns = [
+        '당사자들', '관계자들', '당사자는', '관계자는', '당사자의', '관계자의',
+        '양측', '양쪽', '여러', '다양한', '각자', '각각',
+        '어떤 입장', '입장은', '입장일까', '입장들', '반응은', '반응들',
+        '의견은', '의견들', '생각은', '생각들', '견해는', '견해들'
+      ];
+      
+      const isPluralQuestion = pluralPatterns.some(pattern => question.includes(pattern));
+      
+      // 🎯 Step 96: 복수형 질문이면 mainCharacter 무시 → VERDICT 토론 모드로 진행
+      let effectiveMainCharacter = mainCharacter;
+      if (isPluralQuestion && mainCharacter) {
+        console.log(`[🎯 Step 96] Plural pattern detected ("${pluralPatterns.find(p => question.includes(p))}") - skipping individual evidence verification for "${mainCharacter}"`);
+        effectiveMainCharacter = null;  // VERDICT 토론 모드로 진행
+      }
+      
       // 🎯 Step 63 Fix: 증거 검증 상태 플래그 (Phase 2에서 확인)
       let evidenceVerificationFailed = false;
       let failedCharacterName = '';
       let failedTopic = '';
       
-      if (mainCharacter) {
+      if (effectiveMainCharacter) {
         console.log(`[🎯 Step 59] Specific character requested: "${mainCharacter}" on "${verificationTopic}" (isFollowUp: ${isFollowUp})`);
         
         // 해당 인물이 주제에 대해 실제 발언한 기록이 있는지 검증
