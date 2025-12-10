@@ -6545,7 +6545,8 @@ export async function setupDocumentFix(app: Express) {
                 }
               },
               knowledgeContext.length > 0 ? knowledgeContext : undefined,
-              conversationHistory.length > 0 ? conversationHistory : undefined
+              conversationHistory.length > 0 ? conversationHistory : undefined,
+              { languageCode }  // 🌍 Step 106: 국가별 언어 설정 전달
             );
             
             const streamElapsed = Date.now() - streamStartTime;
@@ -6557,7 +6558,8 @@ export async function setupDocumentFix(app: Express) {
             debateScenario = await generateDebateScenario(
               contextualQuestion,
               knowledgeContext.length > 0 ? knowledgeContext : undefined,
-              conversationHistory.length > 0 ? conversationHistory : undefined
+              conversationHistory.length > 0 ? conversationHistory : undefined,
+              { languageCode }  // 🌍 Step 106: 국가별 언어 설정 전달
             );
             
             console.log(`[✅ Step 100 Fallback] 기존 방식 완료 - ${debateScenario.turns.length}턴`);

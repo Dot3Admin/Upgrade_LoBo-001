@@ -3385,7 +3385,7 @@ export async function generateDebateScenarioStream(
   onChunk: (chunk: string) => void,
   knowledgeContext?: string[],
   conversationHistory?: ConversationTurn[],
-  options?: { forceMaxTurns?: number }
+  options?: { forceMaxTurns?: number; languageCode?: string }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -3406,7 +3406,10 @@ export async function generateDebateScenarioStream(
   const targetTurnCount = options?.forceMaxTurns || complexity.turnCount;
   
   const topicKeywords = extractTopicKeywords(question);
-  const sourceLanguage = detectSourceLanguage(question);
+  const detectedLanguage = detectSourceLanguage(question);
+  // 🌍 Step 106: languageCode가 명시적으로 제공되면 우선 사용, 없으면 질문에서 감지
+  const effectiveLanguage = options?.languageCode || detectedLanguage;
+  console.log(`[🌍 Step 106] Language: provided="${options?.languageCode || 'none'}", detected="${detectedLanguage}", using="${effectiveLanguage}"`);
   
   // Custom Search API로 검색 수행
   const searchStartTime = Date.now();
@@ -3440,9 +3443,23 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
     ]
   });
 
-  const languageHeader = sourceLanguage === 'korean' 
-    ? `🌐 **[LANGUAGE SYNC]** 사용자가 한국어로 질문했다. 모든 캐릭터는 한국어로 답변해야 한다.`
-    : `🌐 **[LANGUAGE SYNC]** User asked in **${sourceLanguage}**. ALL characters must respond in the same language.`;
+  // 🌍 Step 106: 언어 코드에 따른 응답 언어 설정
+  const languageNames: Record<string, string> = {
+    ko: 'Korean (한국어)',
+    en: 'English',
+    ja: 'Japanese (日本語)',
+    zh: 'Chinese (中文)',
+    de: 'German (Deutsch)',
+    fr: 'French (Français)',
+    es: 'Spanish (Español)',
+    korean: 'Korean (한국어)',
+    english: 'English'
+  };
+  const targetLanguageName = languageNames[effectiveLanguage] || effectiveLanguage;
+  
+  const languageHeader = effectiveLanguage === 'ko' || effectiveLanguage === 'korean'
+    ? `🌐 **[LANGUAGE SYNC]** 모든 캐릭터는 반드시 한국어로 답변해야 한다.`
+    : `🌐 **[LANGUAGE SYNC]** ALL characters MUST respond in **${targetLanguageName}**. Do NOT use Korean.`;
   
   const firewallHeader = `🛡️ **[CONTEXT FIREWALL]** 질문 키워드: [${topicKeywords.join(', ')}]
 - 이 키워드와 직접 관련된 인물만 등장시켜라!`;
@@ -3696,7 +3713,7 @@ export async function generateDebateScenario(
   question: string,
   knowledgeContext?: string[],
   conversationHistory?: ConversationTurn[],
-  options?: { forceMaxTurns?: number }
+  options?: { forceMaxTurns?: number; languageCode?: string }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -3730,10 +3747,11 @@ export async function generateDebateScenario(
   console.log(`[🛡️ FIREWALL] 토픽 키워드: [${topicKeywords.join(', ')}]`);
   
   // ═══════════════════════════════════════════════════════════════════════════════
-  // 🌐 Language Sync - 소스 언어 감지
+  // 🌐 Language Sync - 소스 언어 감지 + Step 106: 명시적 languageCode 우선
   // ═══════════════════════════════════════════════════════════════════════════════
-  const sourceLanguage = detectSourceLanguage(question);
-  console.log(`[🌐 LANG SYNC] 소스 언어: ${sourceLanguage}`);
+  const detectedLanguage = detectSourceLanguage(question);
+  const effectiveLanguage = options?.languageCode || detectedLanguage;
+  console.log(`[🌍 Step 106] Language: provided="${options?.languageCode || 'none'}", detected="${detectedLanguage}", using="${effectiveLanguage}"`);
   
   // ═══════════════════════════════════════════════════════════════════════════════
   // 🚀 Step 95: Custom Search API로 사전 검색 (Grounding 대체)
@@ -3780,13 +3798,29 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
   });
 
   // 🎬 VERDICT v5.0: The Verdict Constitution - Unified Master Prompt
-  // Language Sync 절대 규칙 헤더 생성
-  const languageHeader = sourceLanguage === 'korean' 
-    ? `🌐 **[LANGUAGE SYNC]** 사용자가 한국어로 질문했다. 모든 캐릭터는 한국어로 답변해야 한다.
+  // 🌍 Step 106: 언어 코드에 따른 응답 언어 설정
+  const languageNames: Record<string, string> = {
+    ko: 'Korean (한국어)',
+    en: 'English',
+    ja: 'Japanese (日本語)',
+    zh: 'Chinese (中文)',
+    de: 'German (Deutsch)',
+    fr: 'French (Français)',
+    es: 'Spanish (Español)',
+    korean: 'Korean (한국어)',
+    english: 'English'
+  };
+  const targetLanguageName = languageNames[effectiveLanguage] || effectiveLanguage;
+  
+  const languageHeader = effectiveLanguage === 'ko' || effectiveLanguage === 'korean'
+    ? `🌐 **[LANGUAGE SYNC]** 모든 캐릭터는 반드시 한국어로 답변해야 한다.
     - ⚠️ **한국 인물은 영어 캐치프레이즈 절대 금지!**
     - 윤석열/이재명/한동훈 등 한국 정치인: "Fake News!" → "가짜 뉴스입니다!", "Wait!" → "잠깐만요!"
     - 영어 허용 대상: 트럼프, 머스크 등 외국인만`
-    : `🌐 **[LANGUAGE SYNC]** User asked in **${sourceLanguage}**. ALL characters must respond in the same language.`;
+    : `🌐 **[LANGUAGE SYNC]** ALL characters MUST respond in **${targetLanguageName}**. Do NOT use Korean.
+    - ⚠️ **All responses must be in ${targetLanguageName} ONLY!**
+    - English speakers (Trump, Musk, etc.): Respond naturally in English
+    - Non-English speakers: Respond in ${targetLanguageName} translation`;
   
   // Context Firewall 헤더 생성
   const firewallHeader = `🛡️ **[CONTEXT FIREWALL]** 질문 키워드: [${topicKeywords.join(', ')}]
