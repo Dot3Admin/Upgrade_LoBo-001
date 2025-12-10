@@ -114,11 +114,34 @@ export class DebateCacheService {
   }
 
   async get(url: string | null, question: string): Promise<CachedDebate | null> {
-    if (url) {
-      const urlResult = await this.getByUrl(url);
-      if (urlResult) return urlResult;
+    // 🎯 Step 99 v3: 캐시 조회에 5초 타임아웃 추가
+    // - 타임아웃 발생 시 즉시 null 반환 (pending 쿼리는 무시됨)
+    const CACHE_TIMEOUT_MS = 5000;
+    
+    try {
+      const cachePromise = (async () => {
+        if (url) {
+          const urlResult = await this.getByUrl(url);
+          if (urlResult) return urlResult;
+        }
+        return this.getByQuestion(question);
+      })();
+      
+      const timeoutPromise = new Promise<null>((_, reject) => {
+        setTimeout(() => {
+          reject(new Error('CACHE_TIMEOUT'));
+        }, CACHE_TIMEOUT_MS);
+      });
+      
+      return await Promise.race([cachePromise, timeoutPromise]);
+    } catch (error: any) {
+      if (error?.message === 'CACHE_TIMEOUT') {
+        console.warn(`[🎭 Step 99] ⚠️ Debate cache lookup TIMEOUT (${CACHE_TIMEOUT_MS}ms) - proceeding without cache`);
+        return null;
+      }
+      console.error(`[🎭 Step 99] ❌ Debate cache lookup ERROR:`, error);
+      return null;
     }
-    return this.getByQuestion(question);
   }
 
   async save(

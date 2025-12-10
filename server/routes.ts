@@ -5726,93 +5726,139 @@ export async function setupDocumentFix(app: Express) {
       });
 
       // ═══════════════════════════════════════════════════════════════════════════════
-      // 🎭 Step 84: 토론 결과 캐싱 - 캐시 HIT 시 즉시 반환
+      // 🎭 Step 84 + Step 99: 토론 결과 캐싱 - 캐시 HIT 시 즉시 반환 (타임아웃 및 에러 핸들링 추가)
       // ═══════════════════════════════════════════════════════════════════════════════
-      const cachedDebate = await debateCacheService.get(sourceUrl || null, question.trim());
-      
-      if (cachedDebate && !isFollowUp && !mainCharacter) {
-        console.log(`[🎭 Step 84] ⚡ DEBATE CACHE HIT! ${cachedDebate.turnCount}턴, hits: ${cachedDebate.hitCount}`);
+      let skipCache = false;
+      try {
+        const cachedDebate = await debateCacheService.get(sourceUrl || null, question.trim());
         
-        const { streamTextToClient, broadcastGroupChatMessage, broadcastGroupChatStatus } = await import('./broadcast');
-        
-        // 캐시된 메시지들을 순차적으로 스트리밍
-        const validMessages = cachedDebate.messages.filter(m => m && m.content);
-        console.log(`[🎭 Step 84] 유효 메시지: ${validMessages.length}/${cachedDebate.messages.length}`);
-        
-        // 🔧 Fix: 유효 메시지가 0개면 캐시 무시하고 새로 생성
-        if (validMessages.length === 0) {
-          console.log(`[🎭 Step 84] ⚠️ Cache corrupted (0 valid messages) - regenerating fresh...`);
-          // 캐시 무시하고 아래 일반 흐름으로 계속 진행
-        } else {
-          // 유효한 캐시 메시지가 있을 때만 스트리밍
-          for (let i = 0; i < validMessages.length; i++) {
-            const msg = validMessages[i];
+        if (cachedDebate && !isFollowUp && !mainCharacter) {
+          console.log(`[🎭 Step 84] ⚡ DEBATE CACHE HIT! ${cachedDebate.turnCount}턴, hits: ${cachedDebate.hitCount}`);
+          
+          const { streamTextToClient, broadcastGroupChatMessage, broadcastGroupChatStatus } = await import('./broadcast');
+          
+          // 캐시된 메시지들을 순차적으로 스트리밍
+          const validMessages = cachedDebate.messages.filter(m => m && m.content);
+          console.log(`[🎭 Step 84] 유효 메시지: ${validMessages.length}/${cachedDebate.messages.length}`);
+          
+          // 🔧 Fix: 유효 메시지가 0개면 캐시 무시하고 새로 생성
+          if (validMessages.length === 0) {
+            console.log(`[🎭 Step 84] ⚠️ Cache corrupted (0 valid messages) - regenerating fresh...`);
+            skipCache = true;
+          } else {
+            // 🎯 Step 99: 캐시 스트리밍에 30초 전체 타임아웃 추가
+            const CACHE_STREAM_TIMEOUT_MS = 30000;
+            const cacheStreamStart = Date.now();
             
-            // 메시지 저장
-            const savedMessage = await storage.createGroupChatMessage({
-              groupChatId: groupChatId,
-              content: msg.content || '',
-              senderId: null,
-              senderName: null,
-              agentId: msg.agentId || null,
-              agentName: null,
-              questionAsked: null,
-              analysisResult: null,
-              debateMode: null,
-              metaPromptSnapshot: null,
-              matrixSnapshot: null,
-              sources: msg.sources || null,
-              isGrounded: msg.isGrounded || null
-            });
+            // 🎯 Step 99 v4: 타임아웃 발생 시 부분 결과 반환 (중복 방지)
+            let cacheStreamingTimedOut = false;
+            let deliveredCount = 0;
             
-            // 스트리밍 효과 (사용자 경험 유지)
-            const displayContent = msg.content || '';
-            const chunkSize = 12;
-            const chunks = [];
-            for (let j = 0; j < displayContent.length; j += chunkSize) {
-              chunks.push(displayContent.substring(j, j + chunkSize));
-            }
-            
-            // 빠른 스트리밍 (캐시이므로 더 빠르게)
-            for (const chunk of chunks) {
-              await streamTextToClient(groupChatId, chunk, {
+            // 유효한 캐시 메시지가 있을 때만 스트리밍
+            for (let i = 0; i < validMessages.length; i++) {
+              // 🎯 Step 99: 타임아웃 체크 → 부분 결과만 반환 (재생성 시 중복 발생 방지)
+              if (Date.now() - cacheStreamStart > CACHE_STREAM_TIMEOUT_MS) {
+                console.warn(`[🎭 Step 99] ⚠️ Cache streaming TIMEOUT at turn ${i + 1}/${validMessages.length} - returning partial (${deliveredCount} turns delivered)`);
+                cacheStreamingTimedOut = true;
+                // 타이핑 상태 종료 알림
+                broadcastGroupChatStatus(groupChatId, 'typing_end');
+                break;
+              }
+              
+              const msg = validMessages[i];
+              
+              // 메시지 저장
+              const savedMessage = await storage.createGroupChatMessage({
+                groupChatId: groupChatId,
+                content: msg.content || '',
+                senderId: null,
+                senderName: null,
                 agentId: msg.agentId || null,
-                agentName: '캐시',
-                userTurnId: savedMessage.id
-              }, { chunkSize: 12, delayMs: 8 });
+                agentName: null,
+                questionAsked: null,
+                analysisResult: null,
+                debateMode: null,
+                metaPromptSnapshot: null,
+                matrixSnapshot: null,
+                sources: msg.sources || null,
+                isGrounded: msg.isGrounded || null
+              });
+              
+              // 스트리밍 효과 (사용자 경험 유지)
+              const displayContent = msg.content || '';
+              const chunkSize = 12;
+              const chunks = [];
+              for (let j = 0; j < displayContent.length; j += chunkSize) {
+                chunks.push(displayContent.substring(j, j + chunkSize));
+              }
+              
+              // 빠른 스트리밍 (캐시이므로 더 빠르게)
+              for (const chunk of chunks) {
+                await streamTextToClient(groupChatId, chunk, {
+                  agentId: msg.agentId || null,
+                  agentName: '캐시',
+                  userTurnId: savedMessage.id
+                }, { chunkSize: 12, delayMs: 8 });
+              }
+              
+              // 메시지 브로드캐스트
+              broadcastGroupChatMessage(groupChatId, {
+                id: savedMessage.id,
+                groupChatId: groupChatId,
+                content: msg.content,
+                senderId: null,
+                senderName: null,
+                agentId: msg.agentId || null,
+                agentName: null,
+                createdAt: savedMessage.createdAt,
+                sources: msg.sources || null,
+                isGrounded: msg.isGrounded || null
+              });
+              
+              // 🎯 Step 99 v4: 전송 완료 카운트 증가
+              deliveredCount++;
+              
+              // 턴 간 짧은 딜레이
+              if (i < validMessages.length - 1) {
+                await new Promise(r => setTimeout(r, 100));
+              }
             }
             
-            // 메시지 브로드캐스트
-            broadcastGroupChatMessage(groupChatId, {
-              id: savedMessage.id,
-              groupChatId: groupChatId,
-              content: msg.content,
-              senderId: null,
-              senderName: null,
-              agentId: msg.agentId || null,
-              agentName: null,
-              createdAt: savedMessage.createdAt,
-              sources: msg.sources || null,
-              isGrounded: msg.isGrounded || null
+            // 🎯 Step 99 v4: 타임아웃 시에도 부분 결과 반환 (중복 방지)
+            // 이미 전송된 메시지가 있으므로 재생성하지 않음
+            if (cacheStreamingTimedOut) {
+              console.log(`[🎭 Step 84] ⚠️ Cache streaming partial: ${deliveredCount}/${validMessages.length}턴 delivered before timeout`);
+              return res.json({
+                success: true,
+                cached: true,
+                partial: true,
+                turnCount: deliveredCount,
+                speakers: cachedDebate.speakerNames,
+                hitCount: cachedDebate.hitCount,
+                poolId: null
+              });
+            }
+            
+            console.log(`[🎭 Step 84] ✅ Cached debate delivered: ${validMessages.length}턴 in ~${validMessages.length * 0.5}s`);
+            
+            return res.json({
+              success: true,
+              cached: true,
+              turnCount: cachedDebate.turnCount,
+              speakers: cachedDebate.speakerNames,
+              hitCount: cachedDebate.hitCount,
+              poolId: null
             });
-            
-            // 턴 간 짧은 딜레이
-            if (i < validMessages.length - 1) {
-              await new Promise(r => setTimeout(r, 100));
-            }
           }
-          
-          console.log(`[🎭 Step 84] ✅ Cached debate delivered: ${validMessages.length}턴 in ~${validMessages.length * 0.5}s`);
-          
-          return res.json({
-            success: true,
-            cached: true,
-            turnCount: cachedDebate.turnCount,
-            speakers: cachedDebate.speakerNames,
-            hitCount: cachedDebate.hitCount,
-            poolId: null
-          });
         }
+      } catch (cacheError) {
+        console.error(`[🎭 Step 99] ❌ Cache processing ERROR - regenerating fresh:`, cacheError);
+        skipCache = true;
+      }
+      
+      // 🎯 Step 99: skipCache가 true면 캐시 무시하고 새로 생성
+      if (skipCache) {
+        console.log(`[🎭 Step 99] ⏭️ Skipping cache, proceeding with fresh generation`);
       }
 
       // ═══════════════════════════════════════════════════════════════════════════════

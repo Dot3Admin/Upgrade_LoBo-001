@@ -476,6 +476,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const lastMessageIdWhenSent = useRef<number>(-1); // Step 28: ID 기반 로딩 종료 (-1 = 미설정)
   const lastSubmitTimeStamp = useRef<number>(0);
+  const hasShownTimeoutWarning = useRef<boolean>(false); // Step 99: 타임아웃 경고 중복 방지
   const pendingQuestionRef = useRef<{ characterName: string; question: string } | null>(null);
   
   // 🎬 Step 44: 순차 메시지 표시 (메신저 스타일 말풍선)
@@ -2067,21 +2068,43 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [messages, isWaitingForResponse]);
 
-  // 타임아웃 처리: 180초 이상 응답이 없으면 스피너 중지
+  // 🎯 Step 99 v3: 개선된 타임아웃 처리 (백엔드와 동기화)
+  // - 60초: "응답이 지연되고 있습니다" 경고 표시 (요청당 1회만)
+  // - 120초: 최종 타임아웃 (백엔드 처리 시간 고려)
   useEffect(() => {
-    if (!isWaitingForResponse) return;
+    if (!isWaitingForResponse) {
+      // 로딩 종료 시 경고 플래그 리셋
+      hasShownTimeoutWarning.current = false;
+      return;
+    }
     
+    // 60초 후 경고 메시지 (요청당 1회만 표시)
+    const warningId = setTimeout(() => {
+      if (!hasShownTimeoutWarning.current) {
+        hasShownTimeoutWarning.current = true;
+        toast({
+          title: t('responseDelayed') || "Response Delayed",
+          description: t('pleaseWait') || "The AI is processing your request. Please wait a moment...",
+        });
+      }
+    }, 60000);
+    
+    // 120초 후 최종 타임아웃 (백엔드 처리 시간 고려)
     const timeoutId = setTimeout(() => {
       setIsWaitingForResponse(false);
       lastMessageIdWhenSent.current = -1; // Step 28: 타임아웃 시 리셋 (-1 = 미설정)
+      hasShownTimeoutWarning.current = false;
       toast({
         title: "Timeout",
         description: t('errorGenerating'),
         variant: "destructive",
       });
-    }, 180000); // 180초 - 심층 분석 시 Google Search + AI 처리 시간
+    }, 120000); // 120초 (Step 99 v3)
     
-    return () => clearTimeout(timeoutId);
+    return () => {
+      clearTimeout(warningId);
+      clearTimeout(timeoutId);
+    };
   }, [isWaitingForResponse]);
 
   const formatMessageTime = (dateString: string) => {
