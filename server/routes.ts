@@ -6359,15 +6359,68 @@ export async function setupDocumentFix(app: Express) {
             console.log(`[🎭 Perspective Injection] ${discoveredPerspectives.length}개 새 관점을 토론 컨텍스트에 주입`);
           }
           
-          // Multi-turn Debate 시나리오 생성 (Knowledge Pool 컨텍스트 + 대화 히스토리 + 새 관점 포함)
-          // 🎯 Step 58: 후속 질문이면 contextualQuestion 사용 (맥락 결합된 질문)
-          const debateScenario = await generateDebateScenario(
-            contextualQuestion,
-            knowledgeContext.length > 0 ? knowledgeContext : undefined,
-            conversationHistory.length > 0 ? conversationHistory : undefined
-          );
+          // ═══════════════════════════════════════════════════════════════════════════════
+          // 🚀 Step 100: Native Streaming - Gemini streamGenerateContent 사용
+          // 첫 토큰이 2초 내에 나타나도록 함
+          // ═══════════════════════════════════════════════════════════════════════════════
+          const { generateDebateScenarioStream, generateDebateScenario } = await import('./search/searchClient');
+          const { broadcastStreamingChunk } = await import('./broadcast');
           
-          console.log(`[✅ VERDICT v2] 완료 - Authority: ${debateScenario.analysis?.identified_authority}, 턴 수: ${debateScenario.turns.length}`);
+          console.log(`[🚀 Step 100] Native Streaming 모드 활성화`);
+          
+          // 타이핑 시작 알림
+          broadcastGroupChatStatus(groupChatId, 'typing_start');
+          
+          let debateScenario: any;
+          
+          try {
+            // 🚀 스트리밍 청크를 WebSocket으로 즉시 전송
+            let accumulatedText = '';
+            let chunkCount = 0;
+            const streamStartTime = Date.now();
+            
+            debateScenario = await generateDebateScenarioStream(
+              contextualQuestion,
+              (chunkDelta: string) => {
+                // 델타를 누적하여 전체 텍스트 유지
+                accumulatedText += chunkDelta;
+                chunkCount++;
+                
+                // 첫 번째 청크 로깅
+                if (chunkCount === 1) {
+                  const ttft = Date.now() - streamStartTime;
+                  console.log(`[🚀 Step 100] 🎯 Frontend TTFT: ${ttft}ms`);
+                }
+                
+                // 청크가 생성될 때마다 WebSocket으로 즉시 브로드캐스트
+                // partialContent는 누적된 전체 텍스트 (프론트엔드에서 교체 방식으로 렌더링)
+                broadcastStreamingChunk(groupChatId, {
+                  agentId: null,
+                  agentName: '🎙️ 토론 진행중...',
+                  agentIcon: '🎙️',
+                  agentColor: '#6B7280',
+                  partialContent: accumulatedText,
+                  userTurnId: -100 // 임시 ID (스트리밍 중)
+                });
+              },
+              knowledgeContext.length > 0 ? knowledgeContext : undefined,
+              conversationHistory.length > 0 ? conversationHistory : undefined
+            );
+            
+            const streamElapsed = Date.now() - streamStartTime;
+            console.log(`[✅ Step 100] Native Streaming 완료 - ${debateScenario.turns.length}턴, ${chunkCount}개 청크 (${streamElapsed}ms)`);
+          } catch (streamError) {
+            // 🔄 폴백: 스트리밍 실패 시 기존 generateDebateScenario 사용
+            console.warn(`[⚠️ Step 100] 스트리밍 실패, 폴백 실행:`, streamError);
+            
+            debateScenario = await generateDebateScenario(
+              contextualQuestion,
+              knowledgeContext.length > 0 ? knowledgeContext : undefined,
+              conversationHistory.length > 0 ? conversationHistory : undefined
+            );
+            
+            console.log(`[✅ Step 100 Fallback] 기존 방식 완료 - ${debateScenario.turns.length}턴`);
+          }
           
           // 🎯 Step 63: 후속 질문에서 특정 인물만 요청한 경우 필터링
           // "민희진 대표는 어떻게 생각해?" 같은 질문에서 민희진만 응답

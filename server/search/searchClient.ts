@@ -3369,6 +3369,306 @@ function analyzeTopicComplexity(question: string): { turnCount: number; structur
   };
 }
 
+/**
+ * 🚀 Step 100: Native Streaming Debate Generation
+ * Gemini의 streamGenerateContent를 사용하여 첫 토큰이 2초 내에 나타나도록 함
+ * 
+ * @param question 사용자 질문
+ * @param onChunk 청크가 생성될 때마다 호출되는 콜백
+ * @param knowledgeContext Knowledge Pool 컨텍스트
+ * @param conversationHistory 대화 히스토리
+ * @param options 옵션
+ * @returns 완성된 DebateScenario
+ */
+export async function generateDebateScenarioStream(
+  question: string,
+  onChunk: (chunk: string) => void,
+  knowledgeContext?: string[],
+  conversationHistory?: ConversationTurn[],
+  options?: { forceMaxTurns?: number }
+): Promise<DebateScenario> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is required');
+  }
+
+  const startTime = Date.now();
+  console.log(`[🚀 Step 100] Native Streaming 시작...`);
+
+  const genAI = new GoogleGenerativeAI(apiKey);
+  const modelName = 'gemini-2.0-flash';
+  
+  const now = new Date();
+  const currentDateISO = now.toISOString();
+  const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
+  
+  const complexity = analyzeTopicComplexity(question);
+  const targetTurnCount = options?.forceMaxTurns || complexity.turnCount;
+  
+  const topicKeywords = extractTopicKeywords(question);
+  const sourceLanguage = detectSourceLanguage(question);
+  
+  // Custom Search API로 검색 수행
+  const searchStartTime = Date.now();
+  const customSearchResults = await executeCustomSearch(question, 10);
+  const searchElapsed = Date.now() - searchStartTime;
+  console.log(`[✅ Step 100] Custom Search 완료: ${customSearchResults.length}개 결과 (${searchElapsed}ms)`);
+  
+  const searchContext = customSearchResults.length > 0
+    ? `\n📰 **[REAL-TIME SEARCH RESULTS]** (${new Date().toISOString().split('T')[0]})
+아래는 실시간 웹 검색 결과입니다. 이 정보를 토론의 근거로 활용하세요:
+${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
+   URL: ${r.url}
+   ${r.snippet}${r.publishedTime ? ` (${r.publishedTime})` : ''}`).join('\n\n')}
+`
+    : '';
+
+  // 🚀 Step 100: 스트리밍 모드용 모델 설정
+  // JSON 모드 + responseSchema로 구조화된 스트리밍 출력
+  const debateResponseSchema = {
+    type: 'object' as const,
+    properties: {
+      meta_info: {
+        type: 'object' as const,
+        properties: {
+          universe: { type: 'string' as const },
+          context_summary: { type: 'string' as const }
+        },
+        required: ['universe', 'context_summary']
+      },
+      cast: {
+        type: 'array' as const,
+        items: { type: 'string' as const }
+      },
+      dialogue_sequence: {
+        type: 'array' as const,
+        items: {
+          type: 'object' as const,
+          properties: {
+            order: { type: 'number' as const },
+            speaker: { type: 'string' as const },
+            speaker_title: { type: 'string' as const },
+            speaker_icon: { type: 'string' as const },
+            role: { type: 'string' as const, enum: ['protagonist', 'antagonist', 'jester', 'authority'] },
+            message: { type: 'string' as const },
+            action: { type: 'string' as const }
+          },
+          required: ['speaker', 'role', 'message']
+        }
+      }
+    },
+    required: ['dialogue_sequence']
+  };
+  
+  const model = genAI.getGenerativeModel({
+    model: modelName,
+    generationConfig: {
+      temperature: 0.85,
+      maxOutputTokens: 16384,
+      responseMimeType: 'application/json',
+      responseSchema: debateResponseSchema
+    },
+    safetySettings: [
+      { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
+    ]
+  });
+
+  const languageHeader = sourceLanguage === 'korean' 
+    ? `🌐 **[LANGUAGE SYNC]** 사용자가 한국어로 질문했다. 모든 캐릭터는 한국어로 답변해야 한다.`
+    : `🌐 **[LANGUAGE SYNC]** User asked in **${sourceLanguage}**. ALL characters must respond in the same language.`;
+  
+  const firewallHeader = `🛡️ **[CONTEXT FIREWALL]** 질문 키워드: [${topicKeywords.join(', ')}]
+- 이 키워드와 직접 관련된 인물만 등장시켜라!`;
+
+  const knowledgePoolHeader = knowledgeContext && knowledgeContext.length > 0
+    ? `\n📚 **[KNOWLEDGE POOL]** 
+${knowledgeContext.slice(0, 5).map((c, i) => `${i + 1}. ${c}`).join('\n')}
+`
+    : '';
+
+  const conversationContextHeader = conversationHistory && conversationHistory.length > 0
+    ? `\n🔄 **[CONTEXT]** (이어지는 토론)
+${conversationHistory.slice(-3).map(turn => {
+  const speaker = turn.speaker || (turn.role === 'user' ? '사용자' : 'AI');
+  return `${speaker}: ${turn.content.slice(0, 100)}${turn.content.length > 100 ? '...' : ''}`;
+}).join('\n')}
+`
+    : '';
+
+  // 간소화된 프롬프트 (스트리밍용)
+  const streamingPrompt = `# VERDICT DEBATE SIMULATOR
+${languageHeader}
+${firewallHeader}
+
+📅 오늘: ${currentDateKorean}
+${searchContext}
+${knowledgePoolHeader}
+${conversationContextHeader}
+
+📋 질문: "${question}"
+
+## 규칙
+1. 검색 결과에 있는 **실제 인물**이 발언 (언급된 정치인, 전문가, 관계자 등)
+2. 검색에 없는 사실은 만들지 말 것
+3. 1인칭 화법으로 자연스럽게 발언
+4. ${targetTurnCount}명의 발언자가 순서대로 토론
+
+## 출력 형식 (JSON)
+\`\`\`json
+{
+  "meta_info": { "universe": "분류", "context_summary": "요약" },
+  "cast": ["인물1", "인물2", ...],
+  "dialogue_sequence": [
+    {
+      "order": 1,
+      "speaker": "발언자 이름",
+      "speaker_title": "직책",
+      "speaker_icon": "🏛️",
+      "role": "protagonist|antagonist|jester|authority",
+      "message": "발언 내용 (2-3문장)",
+      "action": "행동 묘사",
+      "metadata": { "type": "grounded|inferred" }
+    }
+  ]
+}
+\`\`\`
+
+JSON으로만 응답하세요.`;
+
+  try {
+    console.log(`[🚀 Step 100] Gemini streamGenerateContent 호출...`);
+    
+    // 🚀 Native Streaming: generateContentStream 사용
+    const result = await model.generateContentStream(streamingPrompt);
+    
+    let fullText = '';
+    let firstChunkTime = 0;
+    let chunkCount = 0;
+    let textChunkCount = 0;
+    
+    // 청크를 하나씩 처리
+    for await (const chunk of result.stream) {
+      chunkCount++;
+      
+      // candidates[0].content.parts에서 직접 텍스트 추출
+      let chunkText = '';
+      try {
+        // 방법 1: chunk.text() 시도
+        chunkText = chunk.text();
+      } catch (textError) {
+        // 방법 2: candidates에서 직접 추출
+        try {
+          const candidates = (chunk as any).candidates;
+          if (candidates && candidates[0]?.content?.parts) {
+            chunkText = candidates[0].content.parts
+              .map((p: any) => p.text || '')
+              .join('');
+          }
+        } catch (candidateError) {
+          continue;
+        }
+      }
+      
+      // 실제 텍스트가 있는 청크만 처리
+      if (chunkText && chunkText.length > 0) {
+        if (textChunkCount === 0) {
+          firstChunkTime = Date.now() - startTime;
+          console.log(`[🚀 Step 100] 🎯 TTFT (Time To First Token): ${firstChunkTime}ms`);
+        }
+        
+        fullText += chunkText;
+        textChunkCount++;
+        
+        // 콜백을 통해 델타만 전송 (누적 아님)
+        try {
+          onChunk(chunkText);
+        } catch (callbackError) {
+          console.warn(`[⚠️ Step 100] 청크 콜백 에러 (무시):`, callbackError);
+        }
+      }
+    }
+    
+    const totalTime = Date.now() - startTime;
+    console.log(`[✅ Step 100] 스트리밍 완료: 총 ${chunkCount}청크 (텍스트: ${textChunkCount}개), ${totalTime}ms (TTFT: ${firstChunkTime}ms)`);
+    
+    // JSON 파싱 (여러 형식 시도)
+    let jsonStr = fullText.trim();
+    
+    // 마크다운 코드 블록 제거
+    const jsonMatch = jsonStr.match(/```json\s*([\s\S]*?)\s*```/) || 
+                      jsonStr.match(/```\s*([\s\S]*?)\s*```/);
+    if (jsonMatch) {
+      jsonStr = jsonMatch[1].trim();
+    }
+    
+    // { 로 시작하지 않으면 첫 { 부터 추출
+    const firstBrace = jsonStr.indexOf('{');
+    if (firstBrace > 0) {
+      jsonStr = jsonStr.substring(firstBrace);
+    }
+    
+    // 마지막 } 이후 제거
+    const lastBrace = jsonStr.lastIndexOf('}');
+    if (lastBrace > 0 && lastBrace < jsonStr.length - 1) {
+      jsonStr = jsonStr.substring(0, lastBrace + 1);
+    }
+    
+    let rawScenario: any;
+    try {
+      rawScenario = JSON.parse(jsonStr);
+    } catch (parseError) {
+      console.error(`[❌ Step 100] JSON 파싱 실패, 원본:`, jsonStr.substring(0, 500));
+      throw new Error(`JSON parsing failed: ${parseError}`);
+    }
+    
+    // dialogue_sequence → turns 변환
+    const turns: DebateTurn[] = (rawScenario.dialogue_sequence || []).map((turn: any) => ({
+      role: turn.role as DebateTurn['role'],
+      name: turn.speaker,
+      message: turn.message,
+      action: turn.action,
+      time_marker: turn.time_marker,
+      tone_style: turn.tone_style,
+      speaker_icon: turn.speaker_icon,
+      personality: turn.personality,
+      speaker_title: turn.speaker_title,
+      metadata: turn.metadata
+    }));
+    
+    const scenario: DebateScenario = {
+      analysis: rawScenario.analysis || {
+        topic_category: rawScenario.meta_info?.universe || 'Unknown',
+        identified_authority: '전문가',
+        reasoning: 'Native Streaming (Step 100)'
+      },
+      target: '당사자',
+      targetDescription: '',
+      oppositionMembers: [],
+      supporterMembers: [],
+      turns,
+      searchResults: customSearchResults,
+      meta_info: rawScenario.meta_info,
+      cast: rawScenario.cast,
+      suggestion_chips: [],
+      groundingSupports: customSearchResults.map((r: any, i: number) => ({
+        startIndex: 0,
+        endIndex: (r.snippet || '').length,
+        text: r.snippet || '',
+        chunkIndices: [i]
+      })),
+      fullResponseText: fullText
+    };
+    
+    return scenario;
+  } catch (error) {
+    console.error(`[❌ Step 100] 스트리밍 실패:`, error);
+    throw error;
+  }
+}
+
 export async function generateDebateScenario(
   question: string,
   knowledgeContext?: string[],
