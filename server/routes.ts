@@ -5735,10 +5735,11 @@ export async function setupDocumentFix(app: Express) {
         if (cachedDebate && !isFollowUp && !mainCharacter) {
           console.log(`[🎭 Step 84] ⚡ DEBATE CACHE HIT! ${cachedDebate.turnCount}턴, hits: ${cachedDebate.hitCount}`);
           
-          const { streamTextToClient, broadcastGroupChatMessage, broadcastGroupChatStatus } = await import('./broadcast');
+          // 🎯 Step 100b Fix: broadcastStreamingChunk + broadcastStreamingComplete 사용으로 동일한 UI 형식 유지
+          const { broadcastStreamingChunk, broadcastStreamingComplete, broadcastGroupChatStatus } = await import('./broadcast');
           
           // 캐시된 메시지들을 순차적으로 스트리밍
-          const validMessages = cachedDebate.messages.filter(m => m && m.content);
+          const validMessages = cachedDebate.messages.filter((m: any) => m && m.content);
           console.log(`[🎭 Step 84] 유효 메시지: ${validMessages.length}/${cachedDebate.messages.length}`);
           
           // 🔧 Fix: 유효 메시지가 0개면 캐시 무시하고 새로 생성
@@ -5746,6 +5747,14 @@ export async function setupDocumentFix(app: Express) {
             console.log(`[🎭 Step 84] ⚠️ Cache corrupted (0 valid messages) - regenerating fresh...`);
             skipCache = true;
           } else {
+            // 🎯 Step 100b Fix: 역할별 색상 매핑 (실시간 스트리밍과 동일)
+            const roleColors: { [key: string]: string } = {
+              'protagonist': '#3B82F6',
+              'antagonist': '#EF4444',
+              'jester': '#F59E0B',
+              'authority': '#8B5CF6'
+            };
+            
             // 🎯 Step 99: 캐시 스트리밍에 30초 전체 타임아웃 추가
             const CACHE_STREAM_TIMEOUT_MS = 30000;
             const cacheStreamStart = Date.now();
@@ -5754,18 +5763,24 @@ export async function setupDocumentFix(app: Express) {
             let cacheStreamingTimedOut = false;
             let deliveredCount = 0;
             
+            // 🎯 Step 100b Fix: 타이핑 시작 알림
+            broadcastGroupChatStatus(groupChatId, 'typing_start');
+            
             // 유효한 캐시 메시지가 있을 때만 스트리밍
             for (let i = 0; i < validMessages.length; i++) {
               // 🎯 Step 99: 타임아웃 체크 → 부분 결과만 반환 (재생성 시 중복 발생 방지)
               if (Date.now() - cacheStreamStart > CACHE_STREAM_TIMEOUT_MS) {
                 console.warn(`[🎭 Step 99] ⚠️ Cache streaming TIMEOUT at turn ${i + 1}/${validMessages.length} - returning partial (${deliveredCount} turns delivered)`);
                 cacheStreamingTimedOut = true;
-                // 타이핑 상태 종료 알림
                 broadcastGroupChatStatus(groupChatId, 'typing_end');
                 break;
               }
               
               const msg = validMessages[i];
+              const speakerIcon = msg.speaker_icon || '💬';
+              const speakerName = msg.name || '토론자';
+              const speakerTitle = msg.speaker_title || '';
+              const displayName = speakerTitle ? `${speakerName} (${speakerTitle})` : speakerName;
               
               // 메시지 저장
               const savedMessage = await storage.createGroupChatMessage({
@@ -5774,7 +5789,7 @@ export async function setupDocumentFix(app: Express) {
                 senderId: null,
                 senderName: null,
                 agentId: msg.agentId || null,
-                agentName: null,
+                agentName: `${speakerIcon} ${displayName}`,
                 questionAsked: null,
                 analysisResult: null,
                 debateMode: null,
@@ -5784,48 +5799,38 @@ export async function setupDocumentFix(app: Express) {
                 isGrounded: msg.isGrounded || null
               });
               
-              // 스트리밍 효과 (사용자 경험 유지)
-              const displayContent = msg.content || '';
-              const chunkSize = 12;
-              const chunks = [];
-              for (let j = 0; j < displayContent.length; j += chunkSize) {
-                chunks.push(displayContent.substring(j, j + chunkSize));
-              }
-              
-              // 빠른 스트리밍 (캐시이므로 더 빠르게)
-              for (const chunk of chunks) {
-                await streamTextToClient(groupChatId, chunk, {
-                  agentId: msg.agentId || null,
-                  agentName: '캐시',
-                  userTurnId: savedMessage.id
-                }, { chunkSize: 12, delayMs: 8 });
-              }
-              
-              // 메시지 브로드캐스트
-              broadcastGroupChatMessage(groupChatId, {
-                id: savedMessage.id,
-                groupChatId: groupChatId,
-                content: msg.content,
-                senderId: null,
-                senderName: null,
+              // 🎯 Step 100b Fix: broadcastStreamingChunk로 동일한 형식 유지
+              const turnId = -100 - i; // 실시간 스트리밍과 동일한 ID 패턴
+              broadcastStreamingChunk(groupChatId, {
                 agentId: msg.agentId || null,
-                agentName: null,
-                createdAt: savedMessage.createdAt,
-                sources: msg.sources || null,
-                isGrounded: msg.isGrounded || null
+                agentName: `${speakerIcon} ${displayName}`,
+                agentIcon: speakerIcon,
+                agentColor: roleColors[msg.role] || '#6B7280',
+                partialContent: msg.content || '',
+                userTurnId: turnId
+              });
+              
+              // 🎯 Step 100b Fix: 각 턴에 대해 스트리밍 완료 신호 전송
+              broadcastStreamingComplete(groupChatId, {
+                agentId: msg.agentId || null,
+                agentName: `${speakerIcon} ${displayName}`,
+                userTurnId: turnId,
+                finalLength: (msg.content || '').length
               });
               
               // 🎯 Step 99 v4: 전송 완료 카운트 증가
               deliveredCount++;
               
-              // 턴 간 짧은 딜레이
+              // 턴 간 짧은 딜레이 (캐시이므로 더 빠르게)
               if (i < validMessages.length - 1) {
-                await new Promise(r => setTimeout(r, 100));
+                await new Promise(r => setTimeout(r, 150));
               }
             }
             
+            // 🎯 Step 100b Fix: 타이핑 종료 알림 (항상 전송)
+            broadcastGroupChatStatus(groupChatId, 'typing_end');
+            
             // 🎯 Step 99 v4: 타임아웃 시에도 부분 결과 반환 (중복 방지)
-            // 이미 전송된 메시지가 있으므로 재생성하지 않음
             if (cacheStreamingTimedOut) {
               console.log(`[🎭 Step 84] ⚠️ Cache streaming partial: ${deliveredCount}/${validMessages.length}턴 delivered before timeout`);
               return res.json({
@@ -5839,7 +5844,7 @@ export async function setupDocumentFix(app: Express) {
               });
             }
             
-            console.log(`[🎭 Step 84] ✅ Cached debate delivered: ${validMessages.length}턴 in ~${validMessages.length * 0.5}s`);
+            console.log(`[🎭 Step 84] ✅ Cached debate delivered: ${validMessages.length}턴`);
             
             return res.json({
               success: true,
@@ -6881,10 +6886,13 @@ export async function setupDocumentFix(app: Express) {
           if (!isFollowUp && !mainCharacter) {
             try {
               // 🔧 Step 94 Fix: turn.message → content로 변환 (캐시 호환성)
+              // 🎯 Step 100b Fix: 캐시에 새로운 턴 구조 저장 (speaker_icon, speaker_title 포함)
               const debateMessages = debateScenario.turns.map((turn: any) => ({
                 role: turn.role || 'assistant',
                 content: turn.message || turn.content || '', // message가 실제 필드
                 name: turn.name || '',
+                speaker_icon: turn.speaker_icon || '💬',
+                speaker_title: turn.speaker_title || '',
                 agentId: turn.agentId || null,
                 sources: turn.sources || [],
                 isGrounded: turn.isGrounded ?? null

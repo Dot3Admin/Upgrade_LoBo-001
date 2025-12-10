@@ -6,6 +6,9 @@ import crypto from "crypto";
 interface DebateMessage {
   role: string;
   content: string;
+  name?: string;
+  speaker_icon?: string;
+  speaker_title?: string;
   agentId?: number;
   sources?: any[];
   isGrounded?: boolean;
