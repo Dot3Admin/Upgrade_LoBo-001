@@ -81,7 +81,13 @@ export default function SharePage() {
         <div className="px-4 py-4 max-w-4xl mx-auto">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <h1 className="text-xl font-bold text-white">SUMMON</h1>
+              <h1 
+                className="text-xl font-bold text-white cursor-pointer hover:text-cyan-400 transition-colors"
+                onClick={handleStartNew}
+                data-testid="link-summon-home"
+              >
+                SUMMON
+              </h1>
               <span className="text-xs font-mono text-slate-500 bg-slate-800 px-2 py-1 rounded">
                 공유된 대화
               </span>
