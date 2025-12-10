@@ -460,7 +460,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   });
   const [messageInput, setMessageInput] = useState("");
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
-  const [loadingMessage, setLoadingMessage] = useState("데이터 수집 중... 인물 관점 시뮬레이션 생성 중");
+  const [loadingMessage, setLoadingMessage] = useState("");
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null);
   const [randomSampleQuestions, setRandomSampleQuestions] = useState<SampleQuestion[]>([]);
   const [showManageModal, setShowManageModal] = useState(false);
@@ -704,7 +704,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎯 로딩 메시지 설정 (로딩 시작 시)
   useEffect(() => {
     if (isWaitingForResponse) {
-      setLoadingMessage("데이터 수집 중... 인물 관점 시뮬레이션 생성 중");
+      setLoadingMessage(t('loadingMessage'));
     }
   }, [isWaitingForResponse]);
 
@@ -1387,13 +1387,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   // 🎬 시나리오 기반 질문 처리 Mutation
   const scenarioMutation = useMutation({
-    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl }: { 
+    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode }: { 
       question: string; 
       mainCharacter?: string;
       originalTopic?: string | null;  // 🎯 Step 58: 첫 질문 (후속 질문 맥락용)
       isFollowUp?: boolean;           // 🎯 Step 58: 후속 질문 여부
       isFromSpeakerChip?: boolean;    // 🎯 Step 59: 스피커 칩에서 온 질문 여부
       sourceUrl?: string;             // 🎯 Step 82: URL 기반 캐싱용 뉴스 원본 URL
+      languageCode?: string;          // 🌍 Step 89: 국가별 언어 설정
     }) => {
       // 🛑 Step 86: 병렬 요청 지원 AbortController
       const controller = registerAbortController();
@@ -1406,7 +1407,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             'Authorization': `Bearer ${guestToken}`,
             'Origin': window.location.origin
           },
-          body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl }),
+          body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode }),
           signal: controller.signal,
         });
         if (!response.ok) {
@@ -1839,7 +1840,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       originalTopic: currentOriginalTopic,
       isFollowUp: isFollowUpQuestion,
       isFromSpeakerChip: isFromSpeakerChip,
-      sourceUrl: sourceUrl  // 🎯 Step 82: URL 기반 캐싱용
+      sourceUrl: sourceUrl,  // 🎯 Step 82: URL 기반 캐싱용
+      languageCode: countryConfig.languageCode  // 🌍 Step 89: 국가별 언어 설정
     });
   };
 
@@ -1899,7 +1901,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 시나리오 생성 API 호출
     // 🎯 Step 59: Hot Topic은 시스템 생성 질문이므로 Deep Search 리셋 안함
-    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName, isFromSpeakerChip: true });
+    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName, isFromSpeakerChip: true, languageCode: countryConfig.languageCode });
   };
 
   const handleSelectAgent = async (agentId: number) => {
@@ -2035,8 +2037,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setIsWaitingForResponse(false);
       lastMessageIdWhenSent.current = -1; // Step 28: 타임아웃 시 리셋 (-1 = 미설정)
       toast({
-        title: "응답 시간 초과",
-        description: "AI 응답 생성 중 오류가 발생했습니다. 다시 시도해주세요.",
+        title: "Timeout",
+        description: t('errorGenerating'),
         variant: "destructive",
       });
     }, 180000); // 180초 - 심층 분석 시 Google Search + AI 처리 시간
@@ -2046,7 +2048,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   const formatMessageTime = (dateString: string) => {
     const messageDate = new Date(dateString);
-    return messageDate.toLocaleTimeString('ko-KR', { 
+    return messageDate.toLocaleTimeString(t('locale'), { 
       hour: '2-digit', 
       minute: '2-digit' 
     });
@@ -2076,8 +2078,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         value={messageInput}
         onChange={(e) => setMessageInput(e.target.value)}
         placeholder={isFollowUp 
-          ? "현재 주제를 심화하거나 확장할 추가 질문..." 
-          : "토론 주제를 입력하세요..."}
+          ? t('followUpPlaceholder')
+          : t('placeholder')}
         className="flex-1 h-12 text-base font-mono bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20"
         disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
         data-testid="input-message"
@@ -2167,7 +2169,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 ) : (
                   <Home className="w-4 h-4" />
                 )}
-                <span className="hidden sm:inline">홈으로</span>
+                <span className="hidden sm:inline">{t('home')}</span>
               </button>
               {/* 공유 버튼 */}
               <button
@@ -2175,13 +2177,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   const shareUrl = `${window.location.origin}/share/${groupChatId}`;
                   navigator.clipboard.writeText(shareUrl).then(() => {
                     toast({
-                      title: "링크 복사 완료",
-                      description: "공유 링크가 클립보드에 복사되었습니다.",
+                      title: t('share'),
+                      description: t('shareCopied'),
                     });
                   }).catch(() => {
                     toast({
-                      title: "복사 실패",
-                      description: "링크 복사에 실패했습니다. 직접 복사해주세요: " + shareUrl,
+                      title: t('share'),
+                      description: shareUrl,
                       variant: "destructive",
                     });
                   });
@@ -2190,7 +2192,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 data-testid="button-share"
               >
                 <Share2 className="w-4 h-4" />
-                <span className="hidden sm:inline">공유</span>
+                <span className="hidden sm:inline">{t('share')}</span>
               </button>
               <div className="flex-1">
                 {renderSearchInputForm(true)}
@@ -2217,7 +2219,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </div>
                 {newsData?.cacheStatus?.lastUpdated && (
                   <span className="text-xs font-mono text-slate-500">
-                    {new Date(newsData.cacheStatus.lastUpdated).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}
+                    {new Date(newsData.cacheStatus.lastUpdated).toLocaleTimeString(t('locale'), { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 )}
               </div>
@@ -2845,7 +2847,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       {/* 4. 고지 및 신뢰 확보 문구 (Footer) */}
       <div className="flex-shrink-0 bg-slate-900 border-t border-slate-800 px-4 py-3">
         <p className="text-xs text-center text-slate-500 max-w-4xl mx-auto font-mono">
-          SUMMON은 공개된 뉴스를 기반으로 인물의 관점을 시뮬레이션하는 AI 도구입니다. 생성된 대화는 실제 사실과 다를 수 있으며, 법적 효력이 없습니다.
+          {t('disclaimer')}
         </p>
       </div>
 
