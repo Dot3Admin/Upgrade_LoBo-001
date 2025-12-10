@@ -2484,3 +2484,31 @@ export const insertDebateCacheSchema = createInsertSchema(debateCache).omit({
 // 타입 정의
 export type DebateCache = typeof debateCache.$inferSelect;
 export type InsertDebateCache = z.infer<typeof insertDebateCacheSchema>;
+
+// ============================================================
+// Step 89: 다국어 번역 테이블 (DB 기반 로컬라이즈)
+// ============================================================
+export const translations = pgTable("translations", {
+  id: serial("id").primaryKey(),
+  key: varchar("key", { length: 100 }).notNull(), // 번역 키 (예: 'home', 'share')
+  languageCode: varchar("language_code", { length: 10 }).notNull(), // 언어 코드 (예: 'ko', 'en', 'ja')
+  value: text("value").notNull(), // 번역된 텍스트
+  category: varchar("category", { length: 50 }).default('general'), // 카테고리 (예: 'ui', 'error', 'debate')
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  keyLangIdx: uniqueIndex("translations_key_lang_idx").on(table.key, table.languageCode),
+  langIdx: index("translations_lang_idx").on(table.languageCode),
+  categoryIdx: index("translations_category_idx").on(table.category),
+}));
+
+// Zod 스키마
+export const insertTranslationSchema = createInsertSchema(translations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// 타입 정의
+export type Translation = typeof translations.$inferSelect;
+export type InsertTranslation = z.infer<typeof insertTranslationSchema>;
