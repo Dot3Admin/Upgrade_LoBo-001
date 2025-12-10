@@ -940,10 +940,12 @@ export async function initializeNewsCache(): Promise<void> {
 export async function fetchInternationalNews(hl: string, gl: string, ceid: string) {
   const langCode = hl.split('-')[0]; // 'en-US' -> 'en'
   
-  // 국제 뉴스용 섹션별 RSS URL 생성
-  const sections = ['home', 'world', 'business', 'technology', 'entertainment', 'sports', 'health'];
+  // 국제 뉴스용 섹션별 RSS URL 생성 (recommended, nation 포함)
+  const sections = ['home', 'recommended', 'nation', 'world', 'business', 'technology', 'entertainment', 'sports', 'health'];
   const sectionTopics: Record<string, string> = {
     home: '',
+    recommended: 'SCIENCE',
+    nation: 'NATION',
     world: 'WORLD',
     business: 'BUSINESS',
     technology: 'TECHNOLOGY',
