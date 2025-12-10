@@ -5787,6 +5787,7 @@ export async function setupDocumentFix(app: Express) {
               const formattedContent = `**${speakerIcon} ${displayName}**\n\n${msg.content || ''}`;
               
               // 메시지 저장
+              // 🎯 Step 100b Fix: 첫 번째 메시지에 questionAsked 설정 (speakers API에서 originalQuestion 찾기 위해)
               const savedMessage = await storage.createGroupChatMessage({
                 groupChatId: groupChatId,
                 content: formattedContent,
@@ -5794,7 +5795,7 @@ export async function setupDocumentFix(app: Express) {
                 senderName: null,
                 agentId: msg.agentId || null,
                 agentName: `${speakerIcon} ${displayName}`,
-                questionAsked: null,
+                questionAsked: i === 0 ? question.trim() : null, // 첫 번째 메시지에만 질문 저장
                 analysisResult: null,
                 debateMode: null,
                 metaPromptSnapshot: null,
