@@ -2719,6 +2719,24 @@ ${evidenceSnippets!.slice(0, 10).map((s, i) => `[${i + 1}] ${s}`).join('\n')}
 4. 절대로 "흩어진", "해체된", "은퇴한" 같은 현재 상태 단정 금지!
 `;
 
+  // 🌍 Step 106: 언어 코드에 따른 응답 언어 설정
+  const languageNames: Record<string, string> = {
+    ko: 'Korean (한국어)',
+    en: 'English',
+    ja: 'Japanese (日本語)',
+    zh: 'Chinese (中文)',
+    de: 'German (Deutsch)',
+    fr: 'French (Français)',
+    es: 'Spanish (Español)'
+  };
+  const targetLanguageName = languageNames[languageCode] || languageCode;
+  const isKorean = languageCode === 'ko';
+  console.log(`[🌍 Step 106] Anchor Teaser language: ${languageCode} (${targetLanguageName})`);
+  
+  const languageInstruction = isKorean
+    ? `4. **LANGUAGE**: Always respond in Korean (한국어). 반드시 한국어로 응답하세요.`
+    : `4. **LANGUAGE**: You MUST respond in **${targetLanguageName}** ONLY. Do NOT use Korean at all.`;
+
   // [Step 44] 동적 감정+전략 주입 프롬프트
   const anchorPrompt = `You are a charismatic live debate show host. Your job is to give a quick, punchy intro (2-3 sentences) that frames the conflict and invites characters to speak.
 
@@ -2751,7 +2769,7 @@ STYLE RULES (CRITICAL)
 
 3. **BE A HOST, NOT A NEWS ANCHOR**: You're starting a lively conversation.
 
-4. **LANGUAGE**: Always respond in Korean (한국어).
+${languageInstruction}
 
 ═══════════════════════════════════════════════════════════════════════════════
 ❌ BANNED PHRASES (Step 44) - 절대 사용 금지!
