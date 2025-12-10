@@ -138,6 +138,21 @@ export async function executeCustomSearch(
   query: string,
   numResults: number = 10
 ): Promise<SearchChunk[]> {
+  return executeCustomSearchWithStart(query, numResults, 1);
+}
+
+/**
+ * 🚀 Google Custom Search API with start index (페이지네이션)
+ * @param query 검색 쿼리
+ * @param numResults 결과 개수 (최대 10)
+ * @param startIndex 시작 인덱스 (1-based)
+ * @returns SearchChunk 배열
+ */
+export async function executeCustomSearchWithStart(
+  query: string,
+  numResults: number = 10,
+  startIndex: number = 1
+): Promise<SearchChunk[]> {
   const apiKey = process.env.GOOGLE_CUSTOM_SEARCH_API_KEY;
   const searchEngineId = process.env.GOOGLE_CUSTOM_SEARCH_ENGINE_ID;
   
@@ -154,8 +169,9 @@ export async function executeCustomSearch(
     url.searchParams.set('cx', searchEngineId);
     url.searchParams.set('q', query);
     url.searchParams.set('num', Math.min(numResults, 10).toString());
-    
-    console.log(`[🔍 Custom Search] 검색 시작: "${query.substring(0, 50)}..."`);
+    if (startIndex > 1) {
+      url.searchParams.set('start', startIndex.toString());
+    }
     
     const response = await fetch(url.toString());
     const data: CustomSearchResponse = await response.json();
@@ -166,7 +182,9 @@ export async function executeCustomSearch(
     }
     
     const elapsed = Date.now() - startTime;
-    console.log(`[✅ Custom Search] ${data.items?.length || 0}개 결과 (${elapsed}ms)`);
+    if (startIndex === 1) {
+      console.log(`[🔍 Custom Search] "${query.substring(0, 50)}..." → ${data.items?.length || 0}개 (${elapsed}ms)`);
+    }
     
     if (!data.items || data.items.length === 0) {
       return [];
@@ -477,11 +495,15 @@ When the user asks about ANY phenomenon, problem, or controversy, you must:
 Search for information that reveals WHO or WHAT SYSTEM created the conditions for this phenomenon, not just surface-level news about the phenomenon itself.`;
 
 /**
- * Google Search API 호출 (Gemini Grounding API 활용)
+ * 🚀 Step 95 v2: Google Search API - Custom Search API 직접 사용 (Grounding 대체)
+ * - Vertex AI Grounding: $35/1K, 10-12초
+ * - Google Custom Search: $5/1K, 1-2초
  * @param query 검색 쿼리
- * @param maxResults 최대 결과 수 (기본값: 15, 속도 최적화)
- * @param skipKeywordExtraction LLM이 이미 쿼리를 생성한 경우 true (기본값: false)
- * @param enableSmartExpansion Smart Query Expansion 활성화 (기본값: true)
+ * @param maxResults 최대 결과 수 (기본값: 15)
+ * @param skipKeywordExtraction 사용 안함 (하위 호환성)
+ * @param enableSmartExpansion 사용 안함 (하위 호환성)
+ * @param skipTemporalFilter 시간 필터 스킵 여부
+ * @param skipCache 캐시 우회 여부
  * @returns 검색 결과 청크 배열
  */
 export async function executeGoogleSearch(
@@ -489,8 +511,8 @@ export async function executeGoogleSearch(
   maxResults: number = 15,
   skipKeywordExtraction: boolean = false,
   enableSmartExpansion: boolean = true,
-  skipTemporalFilter: boolean = false,  // 🎯 Step 59: Skip strict temporal filtering for evidence search
-  skipCache: boolean = false  // 🔄 SWR 백그라운드 갱신용 캐시 우회
+  skipTemporalFilter: boolean = false,
+  skipCache: boolean = false
 ): Promise<SearchChunk[]> {
   // ============================================
   // 0단계: 영구 공유 캐시 조회 (Knowledge Pool)
@@ -513,7 +535,6 @@ export async function executeGoogleSearch(
           console.log(`[🔄 SWR] Stale 캐시 감지, 백그라운드 갱신 시작`);
           setTimeout(async () => {
             try {
-              // skipCache=true로 재귀 호출 방지
               const freshResults = await executeGoogleSearch(query, maxResults, skipKeywordExtraction, enableSmartExpansion, skipTemporalFilter, true);
               if (freshResults.length > 0) {
                 await refreshStaleCache(cachedData.id, freshResults.map(r => ({
@@ -537,252 +558,142 @@ export async function executeGoogleSearch(
     }
   }
 
-  const MAX_RETRIES = 2;
-  const BASE_DELAY = 1000;
+  // ============================================
+  // 🚀 Step 95 v2: Custom Search API 직접 호출 (Grounding 대체)
+  // ============================================
+  const startTime = Date.now();
+  console.log(`[🔍 Custom Search] 검색 시작: "${query.substring(0, 60)}..." (최대 ${maxResults}개)`);
   
-  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-    try {
-      // 🎯 Step 82 v4: Rate Limiter 적용 (모든 Gemini API 호출에 자동 적용)
-      await applyRateLimiting();
+  try {
+    // Custom Search API는 한 번에 최대 10개만 반환
+    // 더 많은 결과가 필요하면 여러 번 호출 (start 파라미터 사용)
+    const allChunks: SearchChunk[] = [];
+    const numCalls = Math.ceil(Math.min(maxResults, 20) / 10);
+    
+    for (let i = 0; i < numCalls; i++) {
+      const startIndex = i * 10 + 1;
+      const results = await executeCustomSearchWithStart(query, 10, startIndex);
+      allChunks.push(...results);
       
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
-        console.error('[검색 클라이언트] GEMINI_API_KEY 환경변수 없음');
-        return [];
-      }
-
-      const genAI = new GoogleGenerativeAI(apiKey);
+      if (results.length < 10) break; // 더 이상 결과 없음
+    }
+    
+    const elapsed = Date.now() - startTime;
+    console.log(`[✅ Custom Search 완료] ${allChunks.length}개 결과 (${elapsed}ms)`);
+    
+    if (allChunks.length === 0) {
+      console.log('[⚠️ Custom Search 결과 없음]');
+      return [];
+    }
+    
+    // 🕰️ Temporal Intent Detection
+    const { intent: temporalIntent, recencyWindowDays } = detectTemporalIntent(query);
+    const isHistoricalQuery = temporalIntent === 'PAST';
+    
+    let filteredChunks = allChunks;
+    
+    if (recencyWindowDays > 0 && !isHistoricalQuery && !skipTemporalFilter) {
+      const cutoffDate = new Date();
+      cutoffDate.setDate(cutoffDate.getDate() - recencyWindowDays);
       
-      // ✅ Smart Query Expansion: System Instruction 적용
-      const systemInstruction = enableSmartExpansion ? SMART_QUERY_EXPANSION_INSTRUCTION : undefined;
+      console.log(`[🕰️ Temporal Filter] Intent: ${temporalIntent}, Cutoff: ${cutoffDate.toISOString().split('T')[0]} (${recencyWindowDays}일 전)`);
       
-      const model = genAI.getGenerativeModel({ 
-        model: 'gemini-2.5-flash',
-        systemInstruction,
-        generationConfig: {
-          temperature: 0.5,
-          maxOutputTokens: 4096
-        },
-        tools: [{ googleSearch: {} } as any]
-      });
-
-      console.log(`[🔍 Google Search] 검색 시작 (시도 ${attempt}/${MAX_RETRIES}): "${query}" (최대 ${maxResults}개, Smart Expansion: ${enableSmartExpansion})`);
-      
-      // ✅ v5.0: Smart Query Expansion - LLM이 자동으로 Root Cause 키워드 확장
-      const searchQuery = enableSmartExpansion 
-        ? `Find the root cause and responsible entity (The Architect) for: ${query}`
-        : query;
-      
-      // ✅ Grounding API 호출
-      const result = await model.generateContent(searchQuery);
-      const response = result.response;
-
-      // Grounding 메타데이터에서 검색 결과 추출
-      const groundingMetadata = response.candidates?.[0]?.groundingMetadata;
-      
-      if (!groundingMetadata) {
-        console.log('[⚠️ 검색 결과 없음] groundingMetadata가 없습니다 (모델이 자체 지식으로 응답)');
-        return [];
-      }
-
-      console.log('[✅ Grounding Metadata 수신]');
-      console.log('  - 검색 쿼리:', groundingMetadata.webSearchQueries);
-      console.log('  - 검색 소스 개수:', groundingMetadata.groundingChunks?.length || 0);
-
-      // groundingChunks에서 검색 결과 추출
-      const chunks: SearchChunk[] = [];
-      if (groundingMetadata.groundingChunks) {
-        for (const chunk of groundingMetadata.groundingChunks) {
-          if (chunk.web) {
-            chunks.push({
-              url: chunk.web.uri || '',
-              title: chunk.web.title || 'Untitled',
-              snippet: '' // groundingSupports에서 추출 가능
-            });
+      const tempFilteredChunks = allChunks.filter(chunk => {
+        try {
+          let dateStr = chunk.publishedTime || '';
+          
+          if (!dateStr) {
+            const titleDateMatch = chunk.title?.match(/20\d{2}[년\-\.\/]\s*\d{1,2}[월\-\.\/]\s*\d{1,2}|20\d{2}\-\d{2}\-\d{2}/);
+            if (titleDateMatch) dateStr = titleDateMatch[0];
           }
-        }
-      }
-
-      // groundingSupports에서 스니펫 매핑 + 날짜 파싱
-      if (groundingMetadata.groundingSupports) {
-        for (const support of groundingMetadata.groundingSupports) {
-          // SDK 타입 정의 오류(오타 포함) 우회
-          const supportAny = support as any;
-          const chunkIndex = supportAny.groundingChunkIndices?.[0] || supportAny.groundingChunckIndices?.[0]; // 오타 대응
-          if (chunkIndex !== undefined && chunks[chunkIndex] && supportAny.segment?.text) {
-            chunks[chunkIndex].snippet = supportAny.segment.text;
-            
-            // 🗓️ snippet에서 날짜 파싱 시도 (정규식)
-            const snippet = supportAny.segment.text;
-            const dateMatch = snippet.match(/(\d{4})[년\-\.](\d{1,2})[월\-\.](\d{1,2})[일\-\.]?|\d{4}\-\d{2}\-\d{2}|20\d{2}년 \d{1,2}월 \d{1,2}일/);
-            if (dateMatch) {
-              chunks[chunkIndex].publishedTime = dateMatch[0];
+          if (!dateStr) {
+            const snippetDateMatch = chunk.snippet?.match(/20\d{2}[년\-\.\/]\s*\d{1,2}[월\-\.\/]\s*\d{1,2}|20\d{2}\-\d{2}\-\d{2}/);
+            if (snippetDateMatch) dateStr = snippetDateMatch[0];
+          }
+          if (!dateStr) {
+            const urlDateMatch = chunk.url?.match(/\/20(\d{2})\/(\d{1,2})\/(\d{1,2})|\/20(\d{2})(\d{2})(\d{2})/);
+            if (urlDateMatch) {
+              const y = urlDateMatch[1] || urlDateMatch[4];
+              const m = urlDateMatch[2] || urlDateMatch[5];
+              const d = urlDateMatch[3] || urlDateMatch[6];
+              dateStr = `20${y}-${m}-${d}`;
             }
           }
-        }
-      }
-
-      // 🕰️ Temporal Intent Detection: 질문의 시제 분석 (Timeline Paradox 방지)
-      const { intent: temporalIntent, recencyWindowDays } = detectTemporalIntent(query);
-      
-      // 과거 질문인지 감지 (이전 로직과 호환)
-      const isHistoricalQuery = temporalIntent === 'PAST';
-      
-      // 🗓️ 날짜 필터링: PRESENT/FUTURE 질문은 최근 데이터만 사용
-      // ✅ recencyWindowDays가 0보다 크면 필터링 적용
-      let filteredChunks = chunks;
-      // 🎯 Step 59: Skip temporal filtering for evidence search
-      if (recencyWindowDays > 0 && !isHistoricalQuery && !skipTemporalFilter) {
-        const cutoffDate = new Date();
-        cutoffDate.setDate(cutoffDate.getDate() - recencyWindowDays); // 오늘 기준 N일 전
-        const beforeFilterCount = chunks.length;
-        
-        console.log(`[🕰️ Temporal Filter] Intent: ${temporalIntent}, Cutoff: ${cutoffDate.toISOString().split('T')[0]} (${recencyWindowDays}일 전)`);
-        
-        const tempFilteredChunks = chunks.filter(chunk => {
-          try {
-            // 🔍 날짜 추출 시도: publishedTime, title, snippet, URL에서 시도
-            let dateStr = chunk.publishedTime || '';
-            
-            // Title과 snippet에서도 날짜 추출 시도
-            if (!dateStr) {
-              const titleDateMatch = chunk.title?.match(/20\d{2}[년\-\.\/]\s*\d{1,2}[월\-\.\/]\s*\d{1,2}|20\d{2}\-\d{2}\-\d{2}/);
-              if (titleDateMatch) dateStr = titleDateMatch[0];
-            }
-            if (!dateStr) {
-              const snippetDateMatch = chunk.snippet?.match(/20\d{2}[년\-\.\/]\s*\d{1,2}[월\-\.\/]\s*\d{1,2}|20\d{2}\-\d{2}\-\d{2}/);
-              if (snippetDateMatch) dateStr = snippetDateMatch[0];
-            }
-            if (!dateStr) {
-              // URL에서 날짜 추출 (예: /2024/11/23/, /20241123/)
-              const urlDateMatch = chunk.url?.match(/\/20(\d{2})\/(\d{1,2})\/(\d{1,2})|\/20(\d{2})(\d{2})(\d{2})/);
-              if (urlDateMatch) {
-                const y = urlDateMatch[1] || urlDateMatch[4];
-                const m = urlDateMatch[2] || urlDateMatch[5];
-                const d = urlDateMatch[3] || urlDateMatch[6];
-                dateStr = `20${y}-${m}-${d}`;
-              }
-            }
-            
-            // 🎯 Step 81 완화 v2: 날짜 없는 소스 제한적 허용
-            // - 날짜 있는 소스가 3개 이상이면 날짜 없는 소스 제거 (품질 우선)
-            // - 날짜 있는 소스가 부족하면 날짜 없는 소스도 허용 (결과 0개 방지)
-            if (!dateStr) {
-              // 카운터로 처리하지 않고, 일단 유지하고 나중에 필터링
-              // Google Grounding API는 일반적으로 최신 결과를 반환하므로 신뢰
-              return true; // 날짜 없어도 유지 (후처리에서 제한)
-            }
-            
-            // publishedTime을 Date 객체로 변환 (다양한 형식 지원)
-            let parsedDate: Date | null = null;
-            
-            // Format 1: "2024-11-23" or "2024.11.23" or "2024/11/23"
-            const isoMatch = dateStr.match(/(\d{4})[\-\.\/](\d{1,2})[\-\.\/](\d{1,2})/);
-            if (isoMatch) {
-              parsedDate = new Date(`${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`);
-            }
-            
-            // Format 2: "2024년 11월 23일"
-            const koreanMatch = dateStr.match(/(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일?/);
-            if (!parsedDate && koreanMatch) {
-              parsedDate = new Date(`${koreanMatch[1]}-${koreanMatch[2].padStart(2, '0')}-${koreanMatch[3].padStart(2, '0')}`);
-            }
-            
-            if (parsedDate && parsedDate >= cutoffDate) {
-              return true; // cutoff 이후 → 유지
-            }
-            
-            // 파싱 실패하거나 cutoff 이전 → 제거
-            return false;
-          } catch (err) {
-            // PRESENT/MIXED에서 에러 시 제거 (안전성)
-            if (temporalIntent === 'PRESENT' || temporalIntent === 'MIXED') {
-              return false;
-            }
+          
+          if (!dateStr) {
+            return true; // 날짜 없어도 유지
+          }
+          
+          let parsedDate: Date | null = null;
+          
+          const isoMatch = dateStr.match(/(\d{4})[\-\.\/](\d{1,2})[\-\.\/](\d{1,2})/);
+          if (isoMatch) {
+            parsedDate = new Date(`${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`);
+          }
+          
+          const koreanMatch = dateStr.match(/(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일?/);
+          if (!parsedDate && koreanMatch) {
+            parsedDate = new Date(`${koreanMatch[1]}-${koreanMatch[2].padStart(2, '0')}-${koreanMatch[3].padStart(2, '0')}`);
+          }
+          
+          if (parsedDate && parsedDate >= cutoffDate) {
             return true;
           }
-        });
-        
-        // 🛡️ PRESENT/FUTURE 질문: 과거 데이터 fallback 금지 (Timeline Paradox 방지)
-        if (tempFilteredChunks.length === 0) {
+          
+          return false;
+        } catch (err) {
           if (temporalIntent === 'PRESENT' || temporalIntent === 'MIXED') {
-            // ❌ PRESENT/FUTURE 질문에서 최신 소스가 없으면 과거 데이터로 대체하지 않음
-            console.log(`[🚫 Timeline Guard] "${query.substring(0, 30)}..." → PRESENT 질문이지만 최신 소스 없음, 빈 결과 반환 (과거 데이터 fallback 금지)`);
-            filteredChunks = []; // 빈 배열 → 프롬프트에서 "공식 업데이트 없음" 생성
-          } else {
-            // PAST 질문은 과거 데이터 허용
-            console.log(`[⚠️ 날짜 필터링 Fallback] "${query.substring(0, 30)}..." → PAST 질문, 원본 ${beforeFilterCount}개 사용`);
-            filteredChunks = chunks;
+            return false;
           }
+          return true;
+        }
+      });
+        
+      const beforeFilterCount = allChunks.length;
+      
+      // 🛡️ PRESENT/FUTURE 질문: 과거 데이터 fallback 금지 (Timeline Paradox 방지)
+      if (tempFilteredChunks.length === 0) {
+        if (temporalIntent === 'PRESENT' || temporalIntent === 'MIXED') {
+          console.log(`[🚫 Timeline Guard] "${query.substring(0, 30)}..." → PRESENT 질문이지만 최신 소스 없음, 빈 결과 반환`);
+          filteredChunks = [];
         } else {
-          filteredChunks = tempFilteredChunks;
-          const filteredCount = beforeFilterCount - filteredChunks.length;
-          if (filteredCount > 0) {
-            console.log(`[🗓️ 날짜 필터링] "${query.substring(0, 30)}..." → ${recencyWindowDays}일 이전 ${filteredCount}개 제거 (${beforeFilterCount}개 → ${filteredChunks.length}개)`);
-          }
+          console.log(`[⚠️ 날짜 필터링 Fallback] "${query.substring(0, 30)}..." → PAST 질문, 원본 ${beforeFilterCount}개 사용`);
+          filteredChunks = allChunks;
+        }
+      } else {
+        filteredChunks = tempFilteredChunks;
+        const filteredCount = beforeFilterCount - filteredChunks.length;
+        if (filteredCount > 0) {
+          console.log(`[🗓️ 날짜 필터링] "${query.substring(0, 30)}..." → ${recencyWindowDays}일 이전 ${filteredCount}개 제거 (${beforeFilterCount}개 → ${filteredChunks.length}개)`);
         }
       }
-      
-      // 최대 결과 수로 제한
-      const limitedChunks = filteredChunks.slice(0, maxResults);
-
-      console.log(`[✅ 검색 완료] ${limitedChunks.length}개 결과 반환 (요청: ${maxResults}개)`);
-      
-      // 🎯 Step 82 v4: Rate Limiter 성공 처리
-      onRateLimitSuccess();
-      
-      if (limitedChunks.length > 0) {
-        console.log('  샘플 소스:', limitedChunks[0].title, '-', limitedChunks[0].url);
-        
-        // 영구 공유 캐시에 저장 (비동기, 응답 지연 없음)
-        cacheSearchResults(query, limitedChunks.map(r => ({
-          url: r.url,
-          title: r.title,
-          snippet: r.snippet || '',
-          publishedAt: safeParseDate(r.publishedTime)
-        })), skipKeywordExtraction ? 'news' : 'general').catch(err => {
-          console.error('[⚠️ 캐시 저장 실패]', err);
-        });
-      }
-      
-      return limitedChunks;
-      
-    } catch (error: any) {
-      // 🎯 Step 82 v4: Rate Limiter 에러 처리
-      onRateLimitError(error);
-      
-      // 503 에러 (UNAVAILABLE) 확인
-      const is503Error = 
-        error?.status === 'UNAVAILABLE' || 
-        error?.error?.status === 'UNAVAILABLE' ||
-        error?.error?.code === 503 ||
-        (error?.message && error.message.includes('overloaded'));
-      
-      // 429 에러 (Too Many Requests) 확인
-      const is429Error =
-        error?.status === 429 ||
-        error?.message?.includes('429') ||
-        error?.message?.includes('Resource exhausted');
-      
-      if ((is503Error || is429Error) && attempt < MAX_RETRIES) {
-        const delay = is429Error 
-          ? GEMINI_BASE_BACKOFF_MS * Math.pow(2, attempt) // 429는 더 긴 대기
-          : BASE_DELAY * Math.pow(2, attempt - 1); // Exponential backoff
-        console.log(`[🔄 재시도] ${is429Error ? '429' : '503'} 에러 감지, ${delay}ms 후 재시도 (${attempt}/${MAX_RETRIES})`);
-        await sleep(delay);
-        continue; // 다음 루프로
-      }
-      
-      // 마지막 시도이거나 다른 에러
-      console.error(`[❌ 검색 클라이언트] Google Search 실패 (시도 ${attempt}/${MAX_RETRIES}):`, error);
-      if (attempt === MAX_RETRIES) {
-        return [];
-      }
     }
+    
+    // 최대 결과 수로 제한
+    const limitedChunks = filteredChunks.slice(0, maxResults);
+
+    console.log(`[✅ 검색 완료] ${limitedChunks.length}개 결과 반환 (요청: ${maxResults}개)`);
+    
+    if (limitedChunks.length > 0) {
+      console.log('  샘플 소스:', limitedChunks[0].title, '-', limitedChunks[0].url);
+      
+      // 영구 공유 캐시에 저장 (비동기, 응답 지연 없음)
+      cacheSearchResults(query, limitedChunks.map(r => ({
+        url: r.url,
+        title: r.title,
+        snippet: r.snippet || '',
+        publishedAt: safeParseDate(r.publishedTime)
+      })), 'general').catch(err => {
+        console.error('[⚠️ 캐시 저장 실패]', err);
+      });
+    }
+    
+    return limitedChunks;
+    
+  } catch (error: any) {
+    console.error(`[❌ Custom Search 실패]:`, error);
+    return [];
   }
-  
-  // 모든 시도 실패
-  return [];
 }
 
 /**
