@@ -1776,9 +1776,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
     
     // Fallback: suggestionChips가 없는 경우 기존 API 호출 (backwards compatibility)
-    // 마지막 사용자 질문 이후 AI 메시지가 4개 이상이면 토론 완료로 판단
+    // 🎯 Step 100c Fix: 마지막 사용자 질문 이후 AI 메시지가 2개 이상이면 토론 완료로 판단 (기존 4개 → 2개로 완화)
     const lastMessage = messages[messages.length - 1];
-    const isDebateComplete = aiMessagesAfterQuestion.length >= 4 && 
+    const isDebateComplete = aiMessagesAfterQuestion.length >= 2 && 
                               lastMessage?.agentName && 
                               !lastMessage?.senderId &&
                               lastMessage?.content?.length > 50;

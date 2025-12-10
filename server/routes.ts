@@ -2250,7 +2250,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
       
-      console.log(`[🎭 SPEAKERS API] Found ${existingSpeakers.length} existing speakers, ${debateDialogue.length} dialogue lines`);
+      console.log(`[🎭 SPEAKERS API] Found ${existingSpeakers.length} existing speakers, ${debateDialogue.length} dialogue lines, originalQuestion: "${originalQuestion?.substring(0, 50)}..."`);
       
       // 추천 발언자 생성
       if (existingSpeakers.length > 0 && originalQuestion) {
