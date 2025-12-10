@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -2106,8 +2106,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {renderSearchInputForm(false)}
             </>
           ) : (
-            /* 채팅 화면: 홈 버튼 + 검색창 (로고 없음) */
-            <div className="flex items-center gap-3">
+            /* 채팅 화면: 홈 버튼 + 공유 버튼 + 검색창 (로고 없음) */
+            <div className="flex items-center gap-2">
               <button
                 onClick={() => resetChatMutation.mutate()}
                 disabled={resetChatMutation.isPending}
@@ -2120,6 +2120,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <Home className="w-4 h-4" />
                 )}
                 <span className="hidden sm:inline">홈으로</span>
+              </button>
+              {/* 공유 버튼 */}
+              <button
+                onClick={() => {
+                  const shareUrl = `${window.location.origin}/share/${groupChatId}`;
+                  navigator.clipboard.writeText(shareUrl).then(() => {
+                    toast({
+                      title: "링크 복사 완료",
+                      description: "공유 링크가 클립보드에 복사되었습니다.",
+                    });
+                  }).catch(() => {
+                    toast({
+                      title: "복사 실패",
+                      description: "링크 복사에 실패했습니다. 직접 복사해주세요: " + shareUrl,
+                      variant: "destructive",
+                    });
+                  });
+                }}
+                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors"
+                data-testid="button-share"
+              >
+                <Share2 className="w-4 h-4" />
+                <span className="hidden sm:inline">공유</span>
               </button>
               <div className="flex-1">
                 {renderSearchInputForm(true)}
