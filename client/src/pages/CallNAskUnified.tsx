@@ -1786,6 +1786,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🎯 Step 70 Fix: speakerChips가 비어있고 로딩 중이 아니면 API fallback 호출
     if (groupChatId && isDebateComplete && !loadingSpeakers && speakerChips.length === 0) {
       console.log(`[🎭 Step 46] No embedded chips, fallback to API: ${aiMessagesAfterQuestion.length} AI messages`);
+      // 🎯 Step 100c Fix: API 호출 전에 로드 플래그 설정 (stale-response 가드 통과용)
+      speakersLoadedRef.current = true;
       setLoadingSpeakers(true);
       fetchSpeakersMutation.mutate();
     }
