@@ -192,12 +192,11 @@ export async function initializeKnowledgePool(
   const allChunks: KnowledgeChunk[] = [];
   
   try {
-    // 🎯 Step 82 v4: Rate-limited 검색 사용
-    // 타임아웃 30초, 최소 1초 간격 보장, 429 시 지수적 백오프
+    // 🚀 Step 93: 타임아웃 12초로 단축 (30초 → 12초)
     const searchResults = await Promise.race([
-      executeGoogleSearch(unifiedQuery, 20, true, true), // Rate Limiter는 searchClient 내장
+      executeGoogleSearch(unifiedQuery, 20, true, true),
       new Promise<never>((_, reject) => 
-        setTimeout(() => reject(new Error('Unified search timeout')), 30000)
+        setTimeout(() => reject(new Error('Unified search timeout')), 12000)
       )
     ]);
     
@@ -218,38 +217,36 @@ export async function initializeKnowledgePool(
   } catch (error) {
     console.error('[🧠 Step 81] 통합 검색 오류:', error);
     
-    // 🎯 Step 82 v2: Fallback을 4개 순차 검색으로 변경 (병렬 8개 → 순차 4개)
-    // API 호출 간 600ms 지연으로 429 에러 방지, horizontal/vertical 균형 유지
-    console.log('[🧠 Step 82] Fallback: 4개 순차 검색으로 전환 (API 보호 + 다양성 유지)');
-    const queries = generateBatchQueries(topic);
+    // 🚀 Step 93: 4개 순차 검색 → 1개 통합 프롬프트로 개선 (40초 → 10초)
+    console.log('[🧠 Step 93] Fallback: 통합 프롬프트 검색으로 전환');
     
     try {
-      // 핵심 쿼리 4개 순차 실행 (H2 + V2로 균형 유지)
-      const coreQueries = [
-        { query: queries.horizontal[0], type: 'horizontal' as const },
-        { query: queries.horizontal[1] || queries.horizontal[0], type: 'horizontal' as const },
-        { query: queries.vertical[0], type: 'vertical' as const },
-        { query: queries.vertical[1] || queries.vertical[0], type: 'vertical' as const }
-      ].filter(q => q.query);
+      // 🎯 Step 93: 하나의 통합 프롬프트로 다각도 검색
+      const integratedQuery = `"${topic}"에 대해 다각도로 검색해주세요:
+1. 찬성/지지 입장과 근거
+2. 반대/비판 입장과 문제점
+3. 관련 통계, 수치, 데이터
+4. 법적/제도적 배경 및 전문가 의견`;
       
-      for (const { query, type } of coreQueries) {
-        try {
-          // 🎯 Step 82 v4: Rate-limited 검색 사용 (자동 간격 조절 + 백오프)
-          const results = await executeGoogleSearch(query, 8, true, false);
-          for (const chunk of results) {
-            allChunks.push({
-              ...chunk,
-              queryType: type,
-              queryContext: `fallback-${type}`,
-              addedAt: new Date()
-            });
-          }
-        } catch (queryError) {
-          console.error(`[🧠 Step 82] Fallback 쿼리 실패: ${query.slice(0, 30)}...`, queryError);
-        }
+      const results = await Promise.race([
+        executeGoogleSearch(integratedQuery, 16, true, true),
+        new Promise<never>((_, reject) => 
+          setTimeout(() => reject(new Error('Fallback search timeout')), 10000)
+        )
+      ]);
+      
+      const halfIdx = Math.floor(results.length / 2);
+      for (let i = 0; i < results.length; i++) {
+        allChunks.push({
+          ...results[i],
+          queryType: i < halfIdx ? 'horizontal' as const : 'vertical' as const,
+          queryContext: 'integrated-fallback',
+          addedAt: new Date()
+        });
       }
+      console.log(`[🧠 Step 93] 통합 Fallback 완료: ${results.length}개 결과`);
     } catch (fallbackError) {
-      console.error('[🧠 Step 82] Fallback 검색도 실패:', fallbackError);
+      console.error('[🧠 Step 93] Fallback 검색도 실패:', fallbackError);
     }
   }
   
@@ -1006,12 +1003,11 @@ async function performPreemptiveDeepSearch(
   try {
     console.log(`[🚀 Step 81] 통합 Deep Search 시작 (키워드: ${coreKeywords.join(', ')})`);
     
-    // 🎯 Step 82 v4: Rate-limited 검색 사용
-    // 타임아웃 30초, 최소 1초 간격 보장, 429 시 지수적 백오프
+    // 🚀 Step 93: 타임아웃 12초로 단축 (30초 → 12초)
     const searchResults = await Promise.race([
-      executeGoogleSearch(unifiedDeepQuery, maxResultsPerQuery * 2, true, true), // Rate Limiter는 searchClient 내장
+      executeGoogleSearch(unifiedDeepQuery, maxResultsPerQuery * 2, true, true),
       new Promise<SearchChunk[]>((_, reject) => 
-        setTimeout(() => reject(new Error('Unified deep search timeout')), 30000)
+        setTimeout(() => reject(new Error('Unified deep search timeout')), 12000)
       )
     ]);
     
@@ -1032,38 +1028,36 @@ async function performPreemptiveDeepSearch(
   } catch (error) {
     console.error('[🚀 Step 81] 통합 Deep Search 오류, Fallback 시도:', error);
     
-    // 🎯 Step 82 v4: Fallback을 Rate-limited 검색으로 변경
-    // 자동 간격 조절 + 429 시 지수적 백오프
-    console.log(`[🚀 Step 82] Deep Search Fallback: Rate-limited 2개 검색`);
-    
-    const fallbackQueries = [
-      { query: `${coreKeywords.join(' ')} 전문가 의견 분석`, type: 'horizontal' as const },
-      { query: `${coreKeywords.join(' ')} 심층 배경 원인`, type: 'vertical' as const }
-    ];
+    // 🚀 Step 93: 2개 순차 검색 → 1개 통합 프롬프트로 개선
+    console.log(`[🚀 Step 93] Deep Search Fallback: 통합 프롬프트 검색`);
     
     try {
-      for (const { query, type } of fallbackQueries) {
-        try {
-          // 🎯 Step 82 v4: Rate-limited 검색 사용 (자동 간격 조절 + 백오프)
-          const results = await executeGoogleSearch(query, maxResultsPerQuery, true, false);
-          
-          for (const chunk of results) {
-            if (!existingUrls.has(chunk.url)) {
-              existingUrls.add(chunk.url);
-              allNewChunks.push({
-                ...chunk,
-                queryType: type,
-                queryContext: `Preemptive #${searchNumber}: fallback-${type}`,
-                addedAt: new Date()
-              });
-            }
-          }
-        } catch (queryError) {
-          console.error(`[🚀 Step 82] Deep Search Fallback 쿼리 실패:`, queryError);
+      const integratedDeepQuery = `"${coreKeywords.join(' ')}"에 대해 심층 검색해주세요:
+1. 전문가 의견 및 분석
+2. 심층 배경과 원인
+3. 관련 사례 및 영향`;
+      
+      const results = await Promise.race([
+        executeGoogleSearch(integratedDeepQuery, maxResultsPerQuery * 2, true, true),
+        new Promise<SearchChunk[]>((_, reject) => 
+          setTimeout(() => reject(new Error('Deep fallback timeout')), 10000)
+        )
+      ]);
+      
+      for (const chunk of results) {
+        if (!existingUrls.has(chunk.url)) {
+          existingUrls.add(chunk.url);
+          allNewChunks.push({
+            ...chunk,
+            queryType: 'horizontal' as const,
+            queryContext: `Preemptive #${searchNumber}: integrated-fallback`,
+            addedAt: new Date()
+          });
         }
       }
+      console.log(`[🚀 Step 93] Deep Fallback 완료: ${allNewChunks.length}개 새 결과`);
     } catch (fallbackError) {
-      console.error('[🚀 Step 82] Fallback 검색도 실패:', fallbackError);
+      console.error('[🚀 Step 93] Fallback 검색도 실패:', fallbackError);
     }
   }
   
