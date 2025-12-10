@@ -3061,6 +3061,241 @@ function createFallbackTeaser(question: string, figures: string[], translations:
 }
 
 /**
+ * 🚀 Step 100: Progressive Debate Generation - 첫 번째 턴 빠른 생성
+ * 
+ * 목표: 첫 응답 22초 → 5초로 단축
+ * 방법: 첫 번째 패널 응답만 별도로 빠르게 생성하여 즉시 스트리밍
+ * 
+ * @param question 사용자 질문
+ * @param searchResults 이미 완료된 검색 결과
+ * @param knowledgeContext Knowledge Pool 컨텍스트
+ * @returns 첫 번째 턴 (DebateTurn)
+ */
+export async function generateFirstDebateTurn(
+  question: string,
+  searchResults: SearchChunk[],
+  knowledgeContext?: string[]
+): Promise<{ turn: DebateTurn; searchContext: string }> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is required');
+  }
+
+  const startTime = Date.now();
+  console.log(`[🚀 Step 100] generateFirstDebateTurn 시작...`);
+
+  const genAI = new GoogleGenerativeAI(apiKey);
+  const modelName = 'gemini-2.0-flash';
+  
+  const now = new Date();
+  const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
+  
+  // 검색 결과를 컨텍스트로 변환
+  const searchContext = searchResults.length > 0
+    ? searchResults.map((r, i) => `[${i + 1}] ${r.title}\n   ${r.snippet}${r.publishedTime ? ` (${r.publishedTime})` : ''}`).join('\n\n')
+    : '';
+  
+  // Knowledge Pool 컨텍스트
+  const knowledgePoolContext = knowledgeContext && knowledgeContext.length > 0
+    ? `\n📚 사전 수집 정보:\n${knowledgeContext.slice(0, 3).join('\n')}`
+    : '';
+
+  // 간소화된 프롬프트 (빠른 응답 목표)
+  const prompt = `당신은 토론 시뮬레이터입니다. 아래 질문에 대해 **가장 적절한 첫 번째 발언자**의 응답을 생성하세요.
+
+📅 오늘: ${currentDateKorean}
+
+📰 검색 결과:
+${searchContext}
+${knowledgePoolContext}
+
+📋 질문: "${question}"
+
+⚠️ 규칙:
+1. 검색 결과에 있는 **실제 인물**이 발언해야 함 (언급된 정치인, 전문가, 관계자 등)
+2. 검색에 없는 사실은 만들지 말 것
+3. 1인칭 화법으로 자연스럽게 발언
+4. 한국어 질문이면 한국어로 답변
+
+JSON 형식으로만 응답:
+{
+  "speaker": "발언자 이름",
+  "speaker_title": "직책/역할",
+  "speaker_icon": "🏛️",
+  "role": "protagonist",
+  "message": "발언 내용 (2-3문장, 핵심 팩트 포함)",
+  "action": "짧은 행동 묘사",
+  "metadata": { "type": "grounded" }
+}`;
+
+  const model = genAI.getGenerativeModel({
+    model: modelName,
+    generationConfig: {
+      temperature: 0.7,
+      maxOutputTokens: 1024,  // 토큰 제한으로 빠른 응답
+      responseMimeType: 'application/json'
+    },
+    safetySettings: [
+      { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
+    ]
+  });
+
+  try {
+    const result = await model.generateContent(prompt);
+    const responseText = result.response.text().trim();
+    
+    // JSON 파싱
+    let jsonStr = responseText;
+    const jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/) || 
+                      responseText.match(/```\s*([\s\S]*?)\s*```/);
+    if (jsonMatch) {
+      jsonStr = jsonMatch[1];
+    }
+    
+    const parsed = JSON.parse(jsonStr);
+    
+    const turn: DebateTurn = {
+      role: parsed.role || 'protagonist',
+      name: parsed.speaker,
+      message: parsed.message,
+      action: parsed.action,
+      speaker_icon: parsed.speaker_icon,
+      speaker_title: parsed.speaker_title,
+      metadata: parsed.metadata
+    };
+    
+    const elapsed = Date.now() - startTime;
+    console.log(`[✅ Step 100] 첫 번째 턴 생성 완료: ${turn.name} (${elapsed}ms)`);
+    
+    return { turn, searchContext };
+  } catch (error) {
+    console.error(`[❌ Step 100] 첫 번째 턴 생성 실패:`, error);
+    throw error;
+  }
+}
+
+/**
+ * 🚀 Step 100: 나머지 턴 생성 (백그라운드)
+ * 첫 번째 턴 이후의 나머지 패널 응답들을 생성
+ */
+export async function generateRemainingDebateTurns(
+  question: string,
+  firstTurn: DebateTurn,
+  searchResults: SearchChunk[],
+  knowledgeContext?: string[],
+  targetTurnCount: number = 5
+): Promise<DebateTurn[]> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY is required');
+  }
+
+  const startTime = Date.now();
+  console.log(`[🚀 Step 100] generateRemainingDebateTurns 시작 (목표: ${targetTurnCount - 1}턴 추가)...`);
+
+  const genAI = new GoogleGenerativeAI(apiKey);
+  const modelName = 'gemini-2.0-flash';
+  
+  const now = new Date();
+  const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
+  
+  // 검색 결과를 컨텍스트로 변환
+  const searchContext = searchResults.length > 0
+    ? searchResults.map((r, i) => `[${i + 1}] ${r.title}\n   ${r.snippet}`).join('\n\n')
+    : '';
+  
+  const knowledgePoolContext = knowledgeContext && knowledgeContext.length > 0
+    ? `\n📚 사전 정보:\n${knowledgeContext.slice(0, 5).join('\n')}`
+    : '';
+
+  const remainingCount = targetTurnCount - 1;
+  
+  const prompt = `당신은 토론 시뮬레이터입니다. 첫 번째 발언에 이어서 **${remainingCount}명의 추가 발언자**를 생성하세요.
+
+📅 오늘: ${currentDateKorean}
+
+📰 검색 결과:
+${searchContext}
+${knowledgePoolContext}
+
+📋 질문: "${question}"
+
+🎤 첫 번째 발언 (이미 완료):
+${firstTurn.name} (${firstTurn.speaker_title}): "${firstTurn.message}"
+
+⚠️ 규칙:
+1. 첫 번째 발언자와 **다른 관점**을 가진 인물들 캐스팅 (반대측, 전문가, 시민 등)
+2. 검색 결과에 있는 실제 인물 우선
+3. 마지막 발언자는 **authority** 역할 (전문가/분석가)
+4. 각 발언은 이전 발언을 참조하며 토론 형태로
+
+JSON 형식으로만 응답:
+{
+  "turns": [
+    {
+      "speaker": "발언자 이름",
+      "speaker_title": "직책",
+      "speaker_icon": "🎤",
+      "role": "antagonist|jester|authority",
+      "message": "발언 내용",
+      "action": "행동 묘사",
+      "metadata": { "type": "grounded|inferred" }
+    }
+  ]
+}`;
+
+  const model = genAI.getGenerativeModel({
+    model: modelName,
+    generationConfig: {
+      temperature: 0.85,
+      maxOutputTokens: 8192,
+      responseMimeType: 'application/json'
+    },
+    safetySettings: [
+      { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+      { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
+    ]
+  });
+
+  try {
+    const result = await model.generateContent(prompt);
+    const responseText = result.response.text().trim();
+    
+    let jsonStr = responseText;
+    const jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/) || 
+                      responseText.match(/```\s*([\s\S]*?)\s*```/);
+    if (jsonMatch) {
+      jsonStr = jsonMatch[1];
+    }
+    
+    const parsed = JSON.parse(jsonStr);
+    
+    const turns: DebateTurn[] = (parsed.turns || []).map((t: any) => ({
+      role: t.role || 'antagonist',
+      name: t.speaker,
+      message: t.message,
+      action: t.action,
+      speaker_icon: t.speaker_icon,
+      speaker_title: t.speaker_title,
+      metadata: t.metadata
+    }));
+    
+    const elapsed = Date.now() - startTime;
+    console.log(`[✅ Step 100] 나머지 ${turns.length}턴 생성 완료 (${elapsed}ms)`);
+    
+    return turns;
+  } catch (error) {
+    console.error(`[❌ Step 100] 나머지 턴 생성 실패:`, error);
+    return [];
+  }
+}
+
+/**
  * 🚀 VERDICT v4.0: Single Call Architecture with Native Tool Use (Google Search Grounding)
  * 
  * 이전 버전 (v3.5): 5회 API 호출 (determineSearchNecessity → extractSearchKeywords → 
