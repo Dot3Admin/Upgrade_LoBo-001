@@ -640,12 +640,14 @@ export async function executeGoogleSearch(
             return true;
           }
           
-          return false;
-        } catch (err) {
-          if (temporalIntent === 'PRESENT' || temporalIntent === 'MIXED') {
-            return false;
+          // 🔧 Step 95 v4: 날짜 파싱 실패 시에도 포함 (Google 검색은 기본적으로 최신 우선)
+          if (!parsedDate) {
+            return true;  // 파싱 실패 = 날짜 불명확 → 최신으로 간주
           }
-          return true;
+          
+          return false;  // 날짜 확인됨 & 오래됨 → 제외
+        } catch (err) {
+          return true;  // 예외 발생 시에도 포함 (안전한 기본값)
         }
       });
         
