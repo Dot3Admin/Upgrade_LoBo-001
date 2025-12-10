@@ -2230,8 +2230,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         
         // 원래 질문 찾기
-        if (msg.questionAsked && !originalQuestion) {
-          originalQuestion = msg.questionAsked;
+        if (!originalQuestion) {
+          if (msg.questionAsked) {
+            originalQuestion = msg.questionAsked;
+          } else if (msg.senderId && !msg.agentName && msg.content) {
+            // 🎯 Step 100b Fix: 사용자 메시지에서 질문 추출 (fallback)
+            originalQuestion = msg.content.slice(0, 200);
+          }
         }
         
         // 검색 결과 찾기
