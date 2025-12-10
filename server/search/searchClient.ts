@@ -3475,12 +3475,20 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
   };
   const targetLanguageName = languageNames[effectiveLanguage] || effectiveLanguage;
   
-  const languageHeader = effectiveLanguage === 'ko' || effectiveLanguage === 'korean'
-    ? `🌐 **[LANGUAGE SYNC]** 모든 캐릭터는 반드시 한국어로 답변해야 한다.`
-    : `🌐 **[LANGUAGE SYNC]** ALL characters MUST respond in **${targetLanguageName}**. Do NOT use Korean.`;
+  const isKoreanLang = effectiveLanguage === 'ko' || effectiveLanguage === 'korean';
   
-  const firewallHeader = `🛡️ **[CONTEXT FIREWALL]** 질문 키워드: [${topicKeywords.join(', ')}]
-- 이 키워드와 직접 관련된 인물만 등장시켜라!`;
+  const languageHeader = isKoreanLang
+    ? `🌐 **[LANGUAGE SYNC]** 모든 캐릭터는 반드시 한국어로 답변해야 한다.`
+    : `🌐 **[MANDATORY LANGUAGE RULE]** 
+⚠️ CRITICAL: ALL characters MUST respond ONLY in **${targetLanguageName}**. 
+❌ NEVER use Korean (한국어) for any response content.
+✅ Use ${targetLanguageName} for ALL speaker dialogue.`;
+  
+  const firewallHeader = isKoreanLang
+    ? `🛡️ **[CONTEXT FIREWALL]** 질문 키워드: [${topicKeywords.join(', ')}]
+- 이 키워드와 직접 관련된 인물만 등장시켜라!`
+    : `🛡️ **[CONTEXT FIREWALL]** Topic keywords: [${topicKeywords.join(', ')}]
+- Only include people directly related to these keywords!`;
 
   const knowledgePoolHeader = knowledgeContext && knowledgeContext.length > 0
     ? `\n📚 **[KNOWLEDGE POOL]** 
@@ -3489,16 +3497,17 @@ ${knowledgeContext.slice(0, 5).map((c, i) => `${i + 1}. ${c}`).join('\n')}
     : '';
 
   const conversationContextHeader = conversationHistory && conversationHistory.length > 0
-    ? `\n🔄 **[CONTEXT]** (이어지는 토론)
+    ? `\n🔄 **[CONTEXT]** ${isKoreanLang ? '(이어지는 토론)' : '(Continuing debate)'}
 ${conversationHistory.slice(-3).map(turn => {
-  const speaker = turn.speaker || (turn.role === 'user' ? '사용자' : 'AI');
+  const speaker = turn.speaker || (turn.role === 'user' ? (isKoreanLang ? '사용자' : 'User') : 'AI');
   return `${speaker}: ${turn.content.slice(0, 100)}${turn.content.length > 100 ? '...' : ''}`;
 }).join('\n')}
 `
     : '';
 
-  // 🚀 Step 100b: Raw Text 프롬프트 - JSON 대신 구분자(|||) 사용
-  const streamingPrompt = `# VERDICT DEBATE SIMULATOR
+  // 🚀 Step 100b & Step 106: Language-aware Raw Text Prompt
+  const streamingPrompt = isKoreanLang 
+    ? `# VERDICT DEBATE SIMULATOR
 ${languageHeader}
 ${firewallHeader}
 
@@ -3527,7 +3536,39 @@ ${conversationContextHeader}
 
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
-지금 바로 토론을 시작하세요. 각 발언 끝에 "|||"를 반드시 붙이세요!`;
+지금 바로 토론을 시작하세요. 각 발언 끝에 "|||"를 반드시 붙이세요!`
+    : `# VERDICT DEBATE SIMULATOR
+${languageHeader}
+${firewallHeader}
+
+📅 Today: ${currentDateISO.split('T')[0]}
+${searchContext}
+${knowledgePoolHeader}
+${conversationContextHeader}
+
+📋 Question: "${question}"
+
+## Rules
+1. Only REAL people from search results can speak
+2. Do NOT invent facts not in the search results
+3. Use first-person perspective naturally
+4. ${targetTurnCount} speakers debate in sequence
+
+## 🚨 Output Format (Raw Text - STRICT!)
+Output each statement in this format, ending with "|||":
+
+[Name::Title::Icon::Role] Statement content |||
+
+Example:
+[Tim Cook::Apple CEO::🍎::protagonist] I believe our products represent the future of technology. Innovation drives everything we do. |||
+[Sundar Pichai::Google CEO::🔵::antagonist] While I respect Apple's approach, we see a different path forward with AI integration. |||
+[Mary Meeker::Tech Analyst::📊::authority] Both companies have valid strategies, but the market will ultimately decide the winner. |||
+
+Role types: protagonist(advocate), antagonist(critic), jester(humor/satire), authority(expert/mediator)
+
+⚠️ REMINDER: Write ALL dialogue in **${targetLanguageName}** ONLY. No Korean text.
+
+Start the debate now. Always end each statement with "|||"!`;
 
   try {
     console.log(`[🚀 Step 100] Gemini streamGenerateContent 호출...`);
@@ -3830,24 +3871,31 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
   };
   const targetLanguageName = languageNames[effectiveLanguage] || effectiveLanguage;
   
-  const languageHeader = effectiveLanguage === 'ko' || effectiveLanguage === 'korean'
+  const isKoreanLangFallback = effectiveLanguage === 'ko' || effectiveLanguage === 'korean';
+  
+  const languageHeader = isKoreanLangFallback
     ? `🌐 **[LANGUAGE SYNC]** 모든 캐릭터는 반드시 한국어로 답변해야 한다.
     - ⚠️ **한국 인물은 영어 캐치프레이즈 절대 금지!**
     - 윤석열/이재명/한동훈 등 한국 정치인: "Fake News!" → "가짜 뉴스입니다!", "Wait!" → "잠깐만요!"
     - 영어 허용 대상: 트럼프, 머스크 등 외국인만`
-    : `🌐 **[LANGUAGE SYNC]** ALL characters MUST respond in **${targetLanguageName}**. Do NOT use Korean.
-    - ⚠️ **All responses must be in ${targetLanguageName} ONLY!**
-    - English speakers (Trump, Musk, etc.): Respond naturally in English
-    - Non-English speakers: Respond in ${targetLanguageName} translation`;
+    : `🌐 **[MANDATORY LANGUAGE RULE]**
+⚠️ CRITICAL: ALL characters MUST respond ONLY in **${targetLanguageName}**. 
+❌ NEVER use Korean (한국어) for any dialogue or response content.
+✅ Use ${targetLanguageName} for ALL speaker statements without exception.
+- English speakers (Trump, Musk, etc.): Respond naturally in English
+- Non-English speakers: Respond in ${targetLanguageName} translation`;
   
-  // Context Firewall 헤더 생성
-  const firewallHeader = `🛡️ **[CONTEXT FIREWALL]** 질문 키워드: [${topicKeywords.join(', ')}]
-- 이 키워드와 직접 관련된 인물만 등장시켜라!`;
+  // Context Firewall 헤더 생성 - 언어별 분기
+  const firewallHeader = isKoreanLangFallback
+    ? `🛡️ **[CONTEXT FIREWALL]** 질문 키워드: [${topicKeywords.join(', ')}]
+- 이 키워드와 직접 관련된 인물만 등장시켜라!`
+    : `🛡️ **[CONTEXT FIREWALL]** Topic keywords: [${topicKeywords.join(', ')}]
+- Only include people directly related to these keywords!`;
 
   // 🧠 Step 51: Knowledge Pool 컨텍스트 헤더 (있으면 추가)
   const knowledgePoolHeader = knowledgeContext && knowledgeContext.length > 0
     ? `\n📚 **[KNOWLEDGE POOL - Pre-searched Context]** 
-다음은 사전에 수집된 관련 정보입니다. 이 정보를 토론의 근거로 활용하세요:
+${isKoreanLangFallback ? '다음은 사전에 수집된 관련 정보입니다. 이 정보를 토론의 근거로 활용하세요:' : 'The following is pre-collected relevant information. Use this as evidence for the debate:'}
 ${knowledgeContext.map((c, i) => `${i + 1}. ${c}`).join('\n')}
 `
     : '';
@@ -3858,9 +3906,9 @@ ${knowledgeContext.map((c, i) => `${i + 1}. ${c}`).join('\n')}
   
   // 🔄 Context Amnesia Fix: 대화 히스토리 주입 (토큰 최적화: 3개, 100자)
   const conversationContextHeader = conversationHistory && conversationHistory.length > 0
-    ? `\n🔄 **[CONTEXT]** (이어지는 토론 - 인사 금지!)
+    ? `\n🔄 **[CONTEXT]** ${isKoreanLangFallback ? '(이어지는 토론 - 인사 금지!)' : '(Continuing debate - No greetings!)'}
 ${conversationHistory.slice(-3).map((turn, i) => {
-  const speaker = turn.speaker || (turn.role === 'user' ? '사용자' : 'AI');
+  const speaker = turn.speaker || (turn.role === 'user' ? (isKoreanLangFallback ? '사용자' : 'User') : 'AI');
   return `${speaker}: ${turn.content.slice(0, 100)}${turn.content.length > 100 ? '...' : ''}`;
 }).join('\n')}
 `
