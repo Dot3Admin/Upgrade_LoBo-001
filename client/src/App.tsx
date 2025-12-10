@@ -21,6 +21,7 @@ import NotFound from "@/pages/not-found";
 import EmbedChat from "@/pages/EmbedChat";
 import CallNAskEmbed from "@/pages/CallNAskEmbed";
 import CallNAskPage from "@/pages/CallNAskPage";
+import SharePage from "@/pages/SharePage";
 import CardHome from "@/pages/CardHome";
 import { TokenGaugeBar } from "@/components/TokenGaugeBar";
 
@@ -58,8 +59,8 @@ function Router() {
   const { isAuthenticated, isLoading, user } = useAuth();
   const isTablet = useIsTablet();
   
-  // CallNAsk, VERDICT 페이지는 인증 불필요
-  const isPublicCallNAskPage = location.startsWith('/callnask') || location.startsWith('/embed') || location.startsWith('/verdict');
+  // CallNAsk, VERDICT, Share 페이지는 인증 불필요
+  const isPublicCallNAskPage = location.startsWith('/callnask') || location.startsWith('/embed') || location.startsWith('/verdict') || location.startsWith('/share');
   
   // 운영자 권한 확인
   const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
@@ -124,6 +125,7 @@ function Router() {
       {isAuthenticated && isAdmin && <TokenGaugeBar limit={1000000} period={24} />}
       <Switch>
         <Route path="/verdict">{() => <VerdictConflicts />}</Route>
+        <Route path="/share/:groupChatId">{() => <SharePage />}</Route>
         <Route path="/callnask">{() => <CallNAskPage />}</Route>
         <Route path="/callnask/:embedCode">{() => <CallNAskEmbed />}</Route>
         <Route path="/callnask/:embedCode/*">{() => <CallNAskEmbed />}</Route>
