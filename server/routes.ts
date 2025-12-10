@@ -2233,8 +2233,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!originalQuestion) {
           if (msg.questionAsked) {
             originalQuestion = msg.questionAsked;
-          } else if (msg.senderId && !msg.agentName && msg.content) {
-            // 🎯 Step 100b Fix: 사용자 메시지에서 질문 추출 (fallback)
+          } else if ((msg.senderId || msg.senderName) && !msg.agentName && msg.content) {
+            // 🎯 Step 100c Fix: 사용자 메시지에서 질문 추출 (fallback)
+            // senderId 또는 senderName이 있고 agentName이 없으면 사용자 메시지
             originalQuestion = msg.content.slice(0, 200);
           }
         }
