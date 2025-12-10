@@ -6639,26 +6639,33 @@ export async function setupDocumentFix(app: Express) {
           // ═══════════════════════════════════════════════════════════════════════════════
           if (!isFollowUp && !mainCharacter) {
             try {
-              // 토론 메시지 수집 (Anchor 포함)
+              // 🔧 Step 94 Fix: turn.message → content로 변환 (캐시 호환성)
               const debateMessages = debateScenario.turns.map((turn: any) => ({
                 role: turn.role || 'assistant',
-                content: turn.content,
+                content: turn.message || turn.content || '', // message가 실제 필드
+                name: turn.name || '',
                 agentId: turn.agentId || null,
                 sources: turn.sources || [],
-                isGrounded: turn.isGrounded || false
+                isGrounded: turn.isGrounded ?? null
               }));
+              
+              // 🔧 유효한 메시지만 저장 (빈 content 제외)
+              const validDebateMessages = debateMessages.filter(m => m.content && m.content.length > 0);
+              console.log(`[🎭 Step 94] 캐시 저장 준비: ${validDebateMessages.length}/${debateMessages.length}개 유효`);
               
               // 발언자 이름 추출
               const speakerNames = [...new Set(debateScenario.turns.map((turn: any) => turn.name || turn.role).filter(Boolean))] as string[];
               
-              // 캐시 저장
-              await debateCacheService.save(
-                sourceUrl || null,
-                question.trim(),
-                debateMessages,
-                speakerNames,
-                24 // 24시간 TTL
-              );
+              // 캐시 저장 (유효한 메시지만)
+              if (validDebateMessages.length > 0) {
+                await debateCacheService.save(
+                  sourceUrl || null,
+                  question.trim(),
+                  validDebateMessages,
+                  speakerNames,
+                  24 // 24시간 TTL
+                );
+              }
             } catch (cacheError) {
               console.error(`[🎭 Step 84] Cache save error:`, cacheError);
             }
