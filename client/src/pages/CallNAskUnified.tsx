@@ -1551,7 +1551,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           'Authorization': `Bearer ${guestToken}`,
           'Origin': window.location.origin
         },
-        body: JSON.stringify({ groupChatId }),
+        body: JSON.stringify({ groupChatId, languageCode: COUNTRY_CONFIGS[selectedCountry]?.languageCode || 'ko' }),
       });
       if (!response.ok) throw new Error('Failed to fetch speakers');
       return response.json();
@@ -2748,7 +2748,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           {displayedMessages.length > 0 && speakerChips.length > 0 && !isWaitingForResponse && (
             <div className="space-y-2">
               <p className="text-xs text-center text-slate-500 font-mono">
-                다른 관점을 듣고 싶으신가요? 아래 인물을 클릭하세요
+                {t('otherPerspectives')}
               </p>
               {/* 가로 스크롤 가능한 한 행 - 좌우 드래그 */}
               <div className="relative -mx-4 overflow-hidden">

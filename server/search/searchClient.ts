@@ -4463,7 +4463,8 @@ export async function generateRecommendedSpeakers(
   question: string,
   existingSpeakers: Array<{ name: string; title: string; role: string }>,
   searchResults: any[],
-  debateDialogue: string[] = [] // 실제 토론 대화 내용
+  debateDialogue: string[] = [], // 실제 토론 대화 내용
+  languageCode: string = 'ko' // 🌍 Step 89: 언어 코드 (ko, en, ja, zh 등)
 ): Promise<RecommendedSpeaker[]> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -4474,7 +4475,25 @@ export async function generateRecommendedSpeakers(
   const modelName = 'gemini-2.0-flash-lite'; // 빠른 응답을 위해 lite 모델 사용
   
   const now = new Date();
-  const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
+  const langCode = languageCode.split('-')[0]; // 'en-US' -> 'en'
+  
+  // 🌍 Step 89: 언어별 날짜 포맷 및 지시사항
+  const dateFormats: Record<string, string> = {
+    ko: `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`,
+    en: `${now.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}`,
+    ja: `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`,
+    zh: `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`,
+  };
+  const currentDate = dateFormats[langCode] || dateFormats['en'];
+  
+  // 🌍 Step 89: 언어별 title/reason 지시사항
+  const languageInstructions: Record<string, string> = {
+    ko: 'title과 reason 필드는 반드시 한국어로 작성하세요. 예: "CEO", "투자 분석가", "정치 평론가"',
+    en: 'Write title and reason fields in English. Examples: "CEO", "Investment Analyst", "Political Commentator"',
+    ja: 'title과 reason 필드는 일본어로 작성하세요. 例: "CEO", "投資アナリスト", "政治評論家"',
+    zh: 'title과 reason 필드는 중국어로 작성하세요. 例: "CEO", "投资分析师", "政治评论员"',
+  };
+  const langInstruction = languageInstructions[langCode] || languageInstructions['en'];
   
   const existingNames = existingSpeakers.map(s => s.name).join(', ');
   const searchContext = searchResults
@@ -4490,7 +4509,8 @@ export async function generateRecommendedSpeakers(
   // 🎯 Step 74: Smart Casting with Contextual Relevance (3-Priority System)
   const systemPrompt = `You are a debate producer finding SPEAKERS for a discussion about: "${question}"
 
-📅 CURRENT DATE: ${currentDateKorean}
+📅 CURRENT DATE: ${currentDate}
+🌐 LANGUAGE: ${langInstruction}
 
 👥 CURRENT DEBATE PARTICIPANTS (isExisting: true):
 ${existingSpeakers.map(s => `- ${s.name} (${s.title}) - ${s.role}`).join('\n') || '(없음)'}

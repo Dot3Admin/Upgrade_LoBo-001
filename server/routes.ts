@@ -2163,7 +2163,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Get recommended speakers for a debate (existing + suggested new)
   app.post('/api/verdict/speakers', async (req: any, res) => {
     try {
-      const { groupChatId, question } = req.body;
+      const { groupChatId, question, languageCode } = req.body;
 
       if (!groupChatId) {
         return res.status(400).json({ 
@@ -2255,7 +2255,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           originalQuestion,
           existingSpeakers.map(s => ({ name: s.name, title: s.title, role: s.role })),
           searchResults,
-          debateDialogue // 실제 토론 대화 내용 전달
+          debateDialogue, // 실제 토론 대화 내용 전달
+          languageCode || 'ko' // 🌍 Step 89: 언어 코드 전달
         );
         
         res.json({
