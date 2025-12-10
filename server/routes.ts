@@ -5620,6 +5620,7 @@ export async function setupDocumentFix(app: Express) {
         // 정확한 키 이름 사용 (서브스트링 매칭 대신)
         const sessionTurnKey = `verdict_turn_${groupChatId}`;
         const sessionPoolKey = `verdict_pool_${groupChatId}`;
+        const sessionInferredKey = `verdict_inferred_${groupChatId}`; // 🔧 Step 105b
         
         // poolId를 먼저 가져와서 관련 리소스 정리에 사용
         const oldPoolId = sessionCache.get(sessionPoolKey);
@@ -5627,10 +5628,11 @@ export async function setupDocumentFix(app: Express) {
         // 세션 캐시 키 삭제
         const turnDeleted = sessionCache.delete(sessionTurnKey);
         const poolDeleted = sessionCache.delete(sessionPoolKey);
+        const inferredDeleted = sessionCache.delete(sessionInferredKey); // 🔧 Step 105b
         
-        if (turnDeleted || poolDeleted) {
+        if (turnDeleted || poolDeleted || inferredDeleted) {
           console.log(`[🏠 NEW CHAT] 🧹 Session cache cleared for groupChatId=${groupChatId}`);
-          console.log(`[🏠 NEW CHAT] 🧹 Deleted: turnKey=${turnDeleted}, poolKey=${poolDeleted}, oldPoolId=${oldPoolId || 'none'}`);
+          console.log(`[🏠 NEW CHAT] 🧹 Deleted: turnKey=${turnDeleted}, poolKey=${poolDeleted}, inferredKey=${inferredDeleted}, oldPoolId=${oldPoolId || 'none'}`);
         } else {
           console.log(`[🏠 NEW CHAT] ℹ️ No session cache found for groupChatId=${groupChatId}`);
         }
@@ -6733,9 +6735,39 @@ export async function setupDocumentFix(app: Express) {
               
               // 🎭 Step 46: 마지막 턴에 suggestion_chips 추가
               const isLastTurn = i === debateScenario.turns.length - 1;
-              const suggestionChipsData = isLastTurn && debateScenario.suggestion_chips?.length 
+              
+              // 🔧 Step 105b: 추론 화자 필터링 (Inference Loop 방지)
+              // 집합체 화자 패턴 (시민, 네티즌, 팬덤 등) - 이들은 추론 루프 예외
+              const collectiveEntityPatterns = [
+                /시민/, /국민/, /네티즌/, /누리꾼/, /팬/, /팬덤/, /대중/, /여론/, 
+                /반응/, /의견/, /목소리/, /투자자/, /소비자/, /사용자/, /유저/,
+                /전문가 그룹/, /업계 관계자/, /관계자/, /일반인/, /구독자/
+              ];
+              const isCollectiveEntity = (name: string) => collectiveEntityPatterns.some(p => p.test(name));
+              
+              // @ts-ignore
+              const sessionInferredKey = `verdict_inferred_${groupChatId}`;
+              // @ts-ignore
+              const inferredSpeakers = sessionCache.get(sessionInferredKey) as Set<string> | undefined;
+              
+              let suggestionChipsData = isLastTurn && debateScenario.suggestion_chips?.length 
                 ? debateScenario.suggestion_chips 
                 : null;
+              
+              // 마지막 턴에서 추론 화자 필터링 (집합체 예외)
+              if (suggestionChipsData && inferredSpeakers && inferredSpeakers.size > 0) {
+                const beforeCount = suggestionChipsData.length;
+                suggestionChipsData = suggestionChipsData.filter((chip: any) => {
+                  const chipName = chip.name || '';
+                  // 집합체 화자는 유지
+                  if (isCollectiveEntity(chipName)) return true;
+                  // 추론 화자는 제외
+                  return !inferredSpeakers.has(chipName);
+                });
+                if (suggestionChipsData.length < beforeCount) {
+                  console.log(`[🔧 Step 105b] 추론 화자 필터링: ${beforeCount} → ${suggestionChipsData.length}개 칩`);
+                }
+              }
               
               // 🎯 Step 49 v3: 턴별 출처 필터링 (완화된 매칭 - Perplexity 스타일)
               // 사용자가 다양한 출처를 확인할 수 있도록 적극적으로 출처 표시
@@ -6849,6 +6881,21 @@ export async function setupDocumentFix(app: Express) {
               // 🔧 Step 105: turn 객체에 sources 할당 (캐시 저장 시 사용)
               (turn as any).sources = turnSources;
               (turn as any).isGrounded = turnSources && turnSources.length > 0;
+              
+              // 🔧 Step 105b: 추론 화자 추적 (Inference Loop 방지)
+              // sources가 없는 화자를 세션에 기록하여 다음 추천에서 제외
+              // sessionInferredKey는 위에서 이미 선언됨
+              if (!turnSources || turnSources.length === 0) {
+                // @ts-ignore
+                if (!sessionCache.has(sessionInferredKey)) {
+                  // @ts-ignore
+                  sessionCache.set(sessionInferredKey, new Set<string>());
+                }
+                // @ts-ignore
+                const inferredSet = sessionCache.get(sessionInferredKey) as Set<string>;
+                inferredSet.add(turn.name);
+                console.log(`[🔧 Step 105b] 추론 화자 추가: "${turn.name}" (총 ${inferredSet.size}명)`);
+              }
               
               const turnMessage = await storage.createGroupChatMessage({
                 groupChatId: groupChat.id,
