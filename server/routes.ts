@@ -5782,10 +5782,14 @@ export async function setupDocumentFix(app: Express) {
               const speakerTitle = msg.speaker_title || '';
               const displayName = speakerTitle ? `${speakerName} (${speakerTitle})` : speakerName;
               
+              // 🎯 Step 100b Fix: 라이브 스트리밍과 동일한 VERDICT 형식으로 content 포맷팅
+              // 프론트엔드가 **아이콘 이름 (역할)** 형식을 보고 말풍선 스타일로 렌더링함
+              const formattedContent = `**${speakerIcon} ${displayName}**\n\n${msg.content || ''}`;
+              
               // 메시지 저장
               const savedMessage = await storage.createGroupChatMessage({
                 groupChatId: groupChatId,
-                content: msg.content || '',
+                content: formattedContent,
                 senderId: null,
                 senderName: null,
                 agentId: msg.agentId || null,
@@ -5806,7 +5810,7 @@ export async function setupDocumentFix(app: Express) {
                 agentName: `${speakerIcon} ${displayName}`,
                 agentIcon: speakerIcon,
                 agentColor: roleColors[msg.role] || '#6B7280',
-                partialContent: msg.content || '',
+                partialContent: formattedContent, // VERDICT 형식으로 전송
                 userTurnId: turnId
               });
               
@@ -5815,7 +5819,7 @@ export async function setupDocumentFix(app: Express) {
                 agentId: msg.agentId || null,
                 agentName: `${speakerIcon} ${displayName}`,
                 userTurnId: turnId,
-                finalLength: (msg.content || '').length
+                finalLength: formattedContent.length
               });
               
               // 🎯 Step 99 v4: 전송 완료 카운트 증가
