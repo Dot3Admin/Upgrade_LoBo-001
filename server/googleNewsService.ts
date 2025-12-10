@@ -17,6 +17,43 @@ const NEWS_FEEDS: Record<string, string> = {
   health: 'https://news.google.com/rss/headlines/section/topic/HEALTH?hl=ko&gl=KR&ceid=KR:ko'
 };
 
+// 🌍 국제 뉴스 섹션 이름 (언어별)
+const INTERNATIONAL_SECTION_NAMES: Record<string, Record<string, string>> = {
+  en: {
+    home: 'Home',
+    recommended: 'Recommended',
+    nation: 'Nation',
+    world: 'World',
+    business: 'Business',
+    technology: 'Technology',
+    entertainment: 'Entertainment',
+    sports: 'Sports',
+    health: 'Health'
+  },
+  ja: {
+    home: 'ホーム',
+    recommended: 'おすすめ',
+    nation: '日本',
+    world: '世界',
+    business: 'ビジネス',
+    technology: 'テクノロジー',
+    entertainment: 'エンタメ',
+    sports: 'スポーツ',
+    health: '健康'
+  },
+  zh: {
+    home: '首页',
+    recommended: '推荐',
+    nation: '国内',
+    world: '国际',
+    business: '财经',
+    technology: '科技',
+    entertainment: '娱乐',
+    sports: '体育',
+    health: '健康'
+  }
+};
+
 // 캐시 초기화 완료 플래그
 let cacheInitialized = false;
 let cacheInitializationPromise: Promise<void> | null = null;
@@ -898,3 +935,81 @@ export async function initializeNewsCache(): Promise<void> {
   
   return cacheInitializationPromise;
 }
+
+// 🌍 국제 뉴스 가져오기 (실시간, 캐시 없음)
+export async function fetchInternationalNews(hl: string, gl: string, ceid: string) {
+  const langCode = hl.split('-')[0]; // 'en-US' -> 'en'
+  
+  // 국제 뉴스용 섹션별 RSS URL 생성
+  const sections = ['home', 'world', 'business', 'technology', 'entertainment', 'sports', 'health'];
+  const sectionTopics: Record<string, string> = {
+    home: '',
+    world: 'WORLD',
+    business: 'BUSINESS',
+    technology: 'TECHNOLOGY',
+    entertainment: 'ENTERTAINMENT',
+    sports: 'SPORTS',
+    health: 'HEALTH'
+  };
+  
+  const news: Record<string, { items: NewsItem[]; lastUpdated: string }> = {};
+  const sectionNames = INTERNATIONAL_SECTION_NAMES[langCode] || INTERNATIONAL_SECTION_NAMES['en'];
+  
+  console.log(`[GoogleNews] Fetching international news for ${gl} (${hl})`);
+  
+  // 병렬로 모든 섹션 가져오기
+  await Promise.all(sections.map(async (section) => {
+    try {
+      let url: string;
+      if (section === 'home') {
+        url = `https://news.google.com/rss?hl=${hl}&gl=${gl}&ceid=${ceid}`;
+      } else {
+        url = `https://news.google.com/rss/headlines/section/topic/${sectionTopics[section]}?hl=${hl}&gl=${gl}&ceid=${ceid}`;
+      }
+      
+      const response = await fetch(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+        }
+      });
+      
+      if (!response.ok) {
+        console.error(`[GoogleNews] Failed to fetch ${section} for ${gl}: ${response.status}`);
+        return;
+      }
+      
+      const xml = await response.text();
+      const items = parseRSSXML(xml);
+      
+      news[section] = {
+        items: items.slice(0, 10).map((item, index) => ({
+          id: `${section}-${gl}-${index}`,
+          title: item.title,
+          verdictQuestion: item.title,
+          source: item.source,
+          link: item.link,
+          pubDate: item.pubDate,
+          section,
+          titleType: 'insight' as const
+        })),
+        lastUpdated: new Date().toISOString()
+      };
+    } catch (error) {
+      console.error(`[GoogleNews] Error fetching ${section} for ${gl}:`, error);
+    }
+  }));
+  
+  console.log(`[GoogleNews] International news fetched for ${gl}: ${Object.keys(news).length} sections`);
+  
+  return {
+    success: true,
+    sections: sectionNames,
+    news,
+    cacheStatus: {
+      itemCount: Object.values(news).reduce((acc, s) => acc + s.items.length, 0),
+      lastUpdated: new Date().toISOString()
+    },
+    isUpdating: false
+  };
+}
+

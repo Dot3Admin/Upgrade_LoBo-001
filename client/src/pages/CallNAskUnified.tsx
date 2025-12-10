@@ -7,7 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown } from "lucide-react";
+import { COUNTRY_CONFIGS, getSummonText, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -452,6 +454,10 @@ const CitationContent = ({ content, sources, metadata }: CitationContentProps) =
 export default function CallNAskUnified({ embedCode, guestToken, agents, groupChatId, onAgentsUpdate }: CallNAskUnifiedProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [selectedCountry, setSelectedCountry] = useState<CountryCode>(() => {
+    const saved = localStorage.getItem('summon_country');
+    return (saved as CountryCode) || 'kr';
+  });
   const [messageInput, setMessageInput] = useState("");
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState("데이터 수집 중... 인물 관점 시뮬레이션 생성 중");
@@ -1122,11 +1128,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
   });
 
-  // 📰 Google News 쿼리
+  // 🌍 국가 변경 핸들러
+  const handleCountryChange = (country: CountryCode) => {
+    setSelectedCountry(country);
+    localStorage.setItem('summon_country', country);
+    queryClient.invalidateQueries({ queryKey: ['/api/news'] });
+  };
+  
+  const countryConfig = COUNTRY_CONFIGS[selectedCountry];
+  const t = (key: string) => getSummonText(countryConfig.languageCode, key);
+
+  // 📰 Google News 쿼리 (국가별)
   const { data: newsData, isLoading: isNewsLoading } = useQuery<NewsResponse>({
-    queryKey: ['/api/news'],
+    queryKey: ['/api/news', selectedCountry],
     queryFn: async () => {
-      const response = await fetch('/api/news');
+      const { hl, gl, ceid } = countryConfig.googleNewsParams;
+      const response = await fetch(`/api/news?hl=${hl}&gl=${gl}&ceid=${ceid}`);
       if (!response.ok) throw new Error('Failed to fetch news');
       return response.json();
     },
@@ -2090,17 +2107,48 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           {/* 랜딩 페이지: 로고 + 검색창 */}
           {displayedMessages.length === 0 ? (
             <>
-              {/* 로고 영역 */}
-              <div className="text-center">
-                <h1 
-                  className="text-3xl md:text-4xl font-bold text-white tracking-tight mb-1"
-                  data-testid="text-logo"
-                >
-                  SUMMON
-                </h1>
-                <p className="text-xs font-mono font-medium text-cyan-500 tracking-tight" style={{ wordSpacing: '-0.15em' }}>
-                  이슈를 소환해 플레이하라. 팩트 서바이벌 SUMMON
-                </p>
+              {/* 로고 영역 + 국가 선택 */}
+              <div className="flex items-start justify-between">
+                <div className="flex-1" /> {/* Spacer */}
+                <div className="text-center flex-shrink-0">
+                  <h1 
+                    className="text-3xl md:text-4xl font-bold text-white tracking-tight mb-1"
+                    data-testid="text-logo"
+                  >
+                    SUMMON
+                  </h1>
+                  <p className="text-xs font-mono font-medium text-cyan-500 tracking-tight" style={{ wordSpacing: '-0.15em' }}>
+                    {t('tagline')}
+                  </p>
+                </div>
+                <div className="flex-1 flex justify-end">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
+                        data-testid="dropdown-country"
+                      >
+                        <span className="text-lg">{countryConfig.flag}</span>
+                        <ChevronDown className="w-3 h-3 text-slate-400" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700">
+                      {Object.values(COUNTRY_CONFIGS).map((country) => (
+                        <DropdownMenuItem
+                          key={country.code}
+                          onClick={() => handleCountryChange(country.code)}
+                          className={`flex items-center gap-2 cursor-pointer ${
+                            selectedCountry === country.code ? 'bg-cyan-900/30 text-cyan-400' : 'text-slate-300 hover:bg-slate-700'
+                          }`}
+                          data-testid={`country-option-${country.code}`}
+                        >
+                          <span className="text-lg">{country.flag}</span>
+                          <span>{country.name}</span>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               </div>
               {/* 검색창 - 랜딩 페이지 */}
               {renderSearchInputForm(false)}

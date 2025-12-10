@@ -41,7 +41,7 @@ import { processDocument, analyzeVisualContent } from "./documentProcessor";
 import { optimizeTokenUsage, compressDocumentChunks, filterSystemMessages } from "./tokenOptimizer";
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { UAParser } from 'ua-parser-js';
-import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, isUpdating, SECTION_NAMES } from './googleNewsService';
+import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, isUpdating, SECTION_NAMES, fetchInternationalNews } from './googleNewsService';
 import { aiNewsService } from './services/aiNewsService';
 import { debateCacheService } from './services/debateCacheService';
 
@@ -1008,32 +1008,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/news', async (req, res) => {
     try {
       const forceRefresh = req.query.refresh === 'true';
-      const cacheStatus = getCacheStatus();
-      const updating = isUpdating();
+      const hl = req.query.hl as string || 'ko';
+      const gl = req.query.gl as string || 'KR';
+      const ceid = req.query.ceid as string || 'KR:ko';
       
-      // Stale-While-Revalidate: 캐시가 있으면 즉시 반환 (대기 없음)
-      if (cacheStatus.itemCount === 0 && updating) {
-        // 캐시가 완전히 비어있고 업데이트 중인 경우에만 빈 상태 반환
-        console.log('[GoogleNews] Cache empty, returning empty state with isUpdating=true');
-        return res.json({
+      // 🌍 국가별 뉴스 지원
+      const isKorea = gl === 'KR' && hl === 'ko';
+      
+      if (isKorea) {
+        // 한국 뉴스: 기존 캐시 시스템 사용
+        const cacheStatus = getCacheStatus();
+        const updating = isUpdating();
+        
+        if (cacheStatus.itemCount === 0 && updating) {
+          console.log('[GoogleNews] Cache empty, returning empty state with isUpdating=true');
+          return res.json({
+            success: true,
+            sections: SECTION_NAMES,
+            news: {},
+            cacheStatus,
+            isUpdating: true
+          });
+        }
+        
+        const news = await getAllNews(forceRefresh);
+        
+        res.json({
           success: true,
           sections: SECTION_NAMES,
-          news: {},
-          cacheStatus,
-          isUpdating: true
+          news,
+          cacheStatus: getCacheStatus(),
+          isUpdating: updating
         });
+      } else {
+        // 🌍 다른 국가: 실시간 RSS 가져오기
+        const internationalNews = await fetchInternationalNews(hl, gl, ceid);
+        res.json(internationalNews);
       }
-      
-      // 기존 캐시 즉시 반환 (업데이트 중이어도 기존 데이터 표시)
-      const news = await getAllNews(forceRefresh);
-      
-      res.json({
-        success: true,
-        sections: SECTION_NAMES,
-        news,
-        cacheStatus: getCacheStatus(),
-        isUpdating: updating
-      });
     } catch (error) {
       console.error('[GoogleNews] API error:', error);
       res.status(500).json({ success: false, error: 'Failed to fetch news' });
