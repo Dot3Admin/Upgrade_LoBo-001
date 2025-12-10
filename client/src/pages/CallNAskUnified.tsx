@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown } from "lucide-react";
-import { COUNTRY_CONFIGS, getSummonText, type CountryCode } from "@/lib/countryConfig";
+import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -1136,7 +1136,45 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   };
   
   const countryConfig = COUNTRY_CONFIGS[selectedCountry];
-  const t = (key: string) => getSummonText(countryConfig.languageCode, key);
+  
+  // 🌐 DB 기반 번역 로드 (Step 89)
+  const { data: translationsData } = useQuery<{ success: boolean; translations: Record<string, string> }>({
+    queryKey: ['/api/translations', countryConfig.languageCode],
+    queryFn: async () => {
+      const response = await fetch(`/api/translations/${countryConfig.languageCode}`);
+      if (!response.ok) throw new Error('Failed to fetch translations');
+      return response.json();
+    },
+    staleTime: 5 * 60 * 1000, // 5분 캐싱
+  });
+  
+  // fallback 번역 (DB 로드 전 또는 실패 시)
+  const fallbackTranslations: Record<string, string> = {
+    tagline: 'Summon the issue and play. Fact Survival SUMMON',
+    placeholder: 'Enter a debate topic...',
+    followUpPlaceholder: 'Ask a follow-up question to deepen the discussion...',
+    send: 'Send',
+    home: 'Home',
+    share: 'Share',
+    liveTopics: 'Live Topics',
+    insight: 'INSIGHT',
+    recommended: 'Recommended',
+    disclaimer: 'SUMMON is an AI tool that simulates perspectives based on public news. Generated conversations may differ from actual facts and have no legal effect.',
+    aiInference: 'AI Inference',
+    sources: 'Sources',
+    loading: 'Loading...',
+    selectCountry: 'Select Country',
+    loadingMessage: 'Collecting data... Generating perspective simulation',
+    generating: 'Generating...',
+    shareCopied: 'Share link copied to clipboard.',
+    errorGenerating: 'Error generating AI response. Please try again.',
+    otherPerspectives: 'Want to hear other perspectives? Click on a person below.',
+    locale: 'en-US',
+  };
+  
+  const t = (key: string): string => {
+    return translationsData?.translations?.[key] || fallbackTranslations[key] || key;
+  };
 
   // 📰 Google News 쿼리 (국가별)
   const { data: newsData, isLoading: isNewsLoading } = useQuery<NewsResponse>({
