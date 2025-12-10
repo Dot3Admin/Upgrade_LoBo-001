@@ -99,6 +99,115 @@ function safeParseDate(dateStr: string | undefined): Date | undefined {
   }
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 Step 95: Google Custom Search API ($5/1K, ~1-2s vs Grounding $35/1K, ~10-12s)
+// 빠르고 저렴한 검색으로 SUMMON 첫 응답 시간 단축
+// ═══════════════════════════════════════════════════════════════════════════
+
+interface CustomSearchResult {
+  title: string;
+  link: string;
+  snippet: string;
+  displayLink?: string;
+  pagemap?: {
+    metatags?: Array<{ [key: string]: string }>;
+    cse_image?: Array<{ src: string }>;
+  };
+}
+
+interface CustomSearchResponse {
+  items?: CustomSearchResult[];
+  searchInformation?: {
+    totalResults: string;
+    searchTime: number;
+  };
+  error?: {
+    code: number;
+    message: string;
+  };
+}
+
+/**
+ * 🚀 Google Custom Search API - 빠르고 저렴한 웹 검색
+ * Vertex AI Grounding 대비: 비용 1/7, 속도 5-8배 빠름
+ * @param query 검색 쿼리
+ * @param numResults 결과 개수 (최대 10)
+ * @returns SearchChunk 배열
+ */
+export async function executeCustomSearch(
+  query: string,
+  numResults: number = 10
+): Promise<SearchChunk[]> {
+  const apiKey = process.env.GOOGLE_CUSTOM_SEARCH_API_KEY;
+  const searchEngineId = process.env.GOOGLE_CUSTOM_SEARCH_ENGINE_ID;
+  
+  if (!apiKey || !searchEngineId) {
+    console.error('[❌ Custom Search] API 키 또는 Search Engine ID 없음');
+    return [];
+  }
+  
+  const startTime = Date.now();
+  
+  try {
+    const url = new URL('https://www.googleapis.com/customsearch/v1');
+    url.searchParams.set('key', apiKey);
+    url.searchParams.set('cx', searchEngineId);
+    url.searchParams.set('q', query);
+    url.searchParams.set('num', Math.min(numResults, 10).toString());
+    
+    console.log(`[🔍 Custom Search] 검색 시작: "${query.substring(0, 50)}..."`);
+    
+    const response = await fetch(url.toString());
+    const data: CustomSearchResponse = await response.json();
+    
+    if (data.error) {
+      console.error(`[❌ Custom Search] API 에러: ${data.error.code} - ${data.error.message}`);
+      return [];
+    }
+    
+    const elapsed = Date.now() - startTime;
+    console.log(`[✅ Custom Search] ${data.items?.length || 0}개 결과 (${elapsed}ms)`);
+    
+    if (!data.items || data.items.length === 0) {
+      return [];
+    }
+    
+    const results: SearchChunk[] = data.items.map(item => {
+      let publishedTime: string | undefined;
+      
+      // 메타태그에서 날짜 추출 시도
+      const metatags = item.pagemap?.metatags?.[0];
+      if (metatags) {
+        publishedTime = metatags['article:published_time'] 
+          || metatags['og:published_time']
+          || metatags['datePublished']
+          || metatags['date'];
+      }
+      
+      // URL에서 날짜 추출 시도 (fallback)
+      if (!publishedTime) {
+        const urlDateMatch = item.link.match(/\/(\d{4})\/(\d{1,2})\/(\d{1,2})\//);
+        if (urlDateMatch) {
+          publishedTime = `${urlDateMatch[1]}-${urlDateMatch[2].padStart(2, '0')}-${urlDateMatch[3].padStart(2, '0')}`;
+        }
+      }
+      
+      return {
+        url: item.link,
+        title: item.title,
+        snippet: item.snippet,
+        publishedTime
+      };
+    });
+    
+    return results;
+    
+  } catch (error) {
+    console.error('[❌ Custom Search] 요청 실패:', error);
+    return [];
+  }
+}
+
 /**
  * @deprecated VERDICT v4.0 Single Call Architecture에서 더 이상 사용되지 않음
  * Google Search Grounding (Native Tool Use)가 검색 필요성을 자동 판단
@@ -3159,25 +3268,50 @@ export async function generateDebateScenario(
   console.log(`[🌐 LANG SYNC] 소스 언어: ${sourceLanguage}`);
   
   // ═══════════════════════════════════════════════════════════════════════════════
-  // 🚀 v4.0: Single Call Model 설정 - Native Tool Use (Google Search Grounding)
-  // ⚠️ responseMimeType: 'application/json' 제거! (Google Search Grounding과 충돌)
+  // 🚀 Step 95: Custom Search API로 사전 검색 (Grounding 대체)
+  // Vertex AI Grounding ($35/1K, 10-12s) → Custom Search ($5/1K, 1-2s)
+  // ═══════════════════════════════════════════════════════════════════════════════
+  const searchStartTime = Date.now();
+  console.log(`[🔍 Step 95] Custom Search API 시작: "${question.substring(0, 50)}..."`);
+  
+  // Custom Search API로 검색 수행
+  const customSearchResults = await executeCustomSearch(question, 10);
+  const searchElapsed = Date.now() - searchStartTime;
+  console.log(`[✅ Step 95] Custom Search 완료: ${customSearchResults.length}개 결과 (${searchElapsed}ms)`);
+  
+  // 검색 결과를 컨텍스트로 변환
+  const searchContext = customSearchResults.length > 0
+    ? `\n📰 **[REAL-TIME SEARCH RESULTS]** (${new Date().toISOString().split('T')[0]})
+아래는 실시간 웹 검색 결과입니다. 이 정보를 토론의 근거로 활용하세요:
+${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
+   URL: ${r.url}
+   ${r.snippet}${r.publishedTime ? ` (${r.publishedTime})` : ''}`).join('\n\n')}
+`
+    : '';
+  
+  if (customSearchResults.length > 0) {
+    console.log(`[🔍 Step 95] 검색 컨텍스트 주입: ${customSearchResults.length}개 결과`);
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════════
+  // 🚀 v5.0: Gemini 모델 설정 (Grounding 제거 - Custom Search로 대체)
   // ═══════════════════════════════════════════════════════════════════════════════
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: {
       temperature: 0.85,
       maxOutputTokens: 16384,  // 응답 잘림 방지 (8K → 16K)
-      // 🔄 Repetition Penalty: 반복 표현 억제 (Gemini presencePenalty는 미지원, frequencyPenalty 대체)
-      // Note: Gemini API에서는 presencePenalty 대신 temperature 조절로 다양성 확보
+      // JSON 모드 활성화 (Grounding 없이 가능)
+      responseMimeType: 'application/json'
     },
     safetySettings: [
       { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
       { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
       { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
       { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
-    ],
-    // 🔑 v4.0 핵심: Native Tool Use (Google Search Grounding)
-    tools: [{ googleSearch: {} } as any]
+    ]
+    // 🔑 Step 95: Grounding 제거 - Custom Search API로 대체
+    // tools: [{ googleSearch: {} } as any] - REMOVED
   });
 
   // 🎬 VERDICT v5.0: The Verdict Constitution - Unified Master Prompt
@@ -3554,6 +3688,7 @@ ${languageHeader}
 
 ${firewallHeader}
 ${knowledgePoolHeader}
+${searchContext}
 ${conversationContextHeader}
 - **Format:** JSON with dialogue_sequence array
 - **Tone:** Sarcastic, sharp, and highly realistic. Not educational.
@@ -3746,33 +3881,18 @@ JSON 형식으로만 응답하세요.`;
     
     const responseText = result.response.text().trim();
     
-    // 🔍 v4.0: Grounding Metadata 추출 (검색 결과 로깅용)
-    const groundingMetadata = result.response.candidates?.[0]?.groundingMetadata;
-    const groundingChunks = (groundingMetadata as any)?.groundingChunks || [];
-    const searchEntryPoint = (groundingMetadata as any)?.searchEntryPoint;
+    // 🔍 Step 95: Custom Search 결과를 searchResults로 사용 (Grounding 대체)
+    const searchResults: SearchChunk[] = customSearchResults;
     
-    // 🎯 Step 49: groundingSupports 추출 (턴별 출처 매핑용)
-    const rawGroundingSupports = (groundingMetadata as any)?.groundingSupports || [];
-    const groundingSupports: GroundingSupport[] = rawGroundingSupports.map((support: any) => ({
-      startIndex: support.segment?.startIndex || 0,
-      endIndex: support.segment?.endIndex || 0,
-      text: support.segment?.text || '',
-      chunkIndices: support.groundingChunkIndices || []
+    // 🎯 Step 95: groundingSupports를 Custom Search 결과에서 생성 (호환성 유지)
+    const groundingSupports: GroundingSupport[] = customSearchResults.map((r, i) => ({
+      startIndex: 0,
+      endIndex: (r.snippet || '').length,
+      text: r.snippet || '',
+      chunkIndices: [i]
     }));
     
-    console.log(`[🔍 v4.0] Grounding Metadata: ${groundingChunks.length}개 청크, ${groundingSupports.length}개 supports`);
-    if (searchEntryPoint?.renderedContent) {
-      console.log(`[🔍 v4.0] Search Entry Point 감지 - 검색 수행됨`);
-    }
-    
-    // Grounding Chunks를 SearchChunk 형식으로 변환 (호환성 유지)
-    const searchResults: SearchChunk[] = groundingChunks.map((chunk: any, index: number) => ({
-      title: chunk.web?.title || `검색 결과 ${index + 1}`,
-      url: chunk.web?.uri || '',
-      snippet: chunk.web?.description || ''
-    }));
-    
-    console.log(`[✅ v4.0] Single Call 완료! 검색 결과: ${searchResults.length}개, supports: ${groundingSupports.length}개`);
+    console.log(`[✅ Step 95] 응답 생성 완료! Custom Search: ${searchResults.length}개 결과`);
     
     // JSON 파싱 (v4.0 개선: 다양한 마크다운 형식 처리)
     let rawScenario: any;

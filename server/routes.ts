@@ -6108,8 +6108,9 @@ export async function setupDocumentFix(app: Express) {
       
       console.log(`[🎙️ Step 35] Phase 1 앵커 메시지 저장 및 브로드캐스트 완료 (ID: ${anchorMessage.id})`);
       
-      // 🎬 Step 43 Fix: 앵커 메시지 후 1초 대기 (말풍선이 순차적으로 나타나는 느낌)
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // 🚀 Step 95: 앵커 메시지 후 딜레이 최소화
+      // 기존: 1초 대기 → 변경: 300ms (자연스러운 전환용)
+      await new Promise(resolve => setTimeout(resolve, 300));
       
       // 🎬 Step 43: Phase 2 로딩 인디케이터 (Bridge)
       broadcastGroupChatStatus(groupChatId, 'typing_start', {
@@ -6610,10 +6611,10 @@ export async function setupDocumentFix(app: Express) {
                 console.log(`[🎭 VERDICT v2] 턴 ${i + 1} 브로드캐스트: ${turn.name} (${turn.role})`);
               }
               
-              // 🎬 Step 43 Fix: 턴 사이 충분한 간격 (말풍선이 하나씩 나타나는 느낌)
-              // 사용자가 메시지를 읽을 시간을 주고 다음 메시지 표시
+              // 🚀 Step 95: 인위적 딜레이 제거 - 스트리밍이 자연스러운 페이싱 제공
+              // 기존: 2초 대기 → 변경: 200ms (WebSocket 버퍼 플러시용)
               if (i < debateScenario.turns.length - 1) {
-                await new Promise(resolve => setTimeout(resolve, 2000)); // 2초 대기
+                await new Promise(resolve => setTimeout(resolve, 200)); // 최소 딜레이만 유지
               }
             } catch (turnError) {
               console.error(`[❌ VERDICT v2] 턴 ${i + 1} 저장 실패:`, turnError);
@@ -12716,8 +12717,13 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     
     // 만료 확인
     if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
-      // 만료된 세션 삭제
-      await db.delete(guestSessions).where(eq(guestSessions.token, token));
+      // 만료된 세션 삭제 - FK 제약조건을 위해 analytics 먼저 삭제
+      try {
+        await db.delete(guestAnalytics).where(eq(guestAnalytics.sessionId, session.id));
+        await db.delete(guestSessions).where(eq(guestSessions.token, token));
+      } catch (deleteError) {
+        console.error('[🗑️ DELETE] 만료 세션 삭제 중 오류:', deleteError);
+      }
       return { valid: false, session: null, error: 'Guest token이 만료되었습니다.' };
     }
     
@@ -12733,13 +12739,22 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
   async function cleanupExpiredGuestSessions() {
     try {
       const now = new Date();
-      const deleted = await db
-        .delete(guestSessions)
-        .where(eq(guestSessions.expiresAt, now))
-        .returning();
       
-      if (deleted.length > 0) {
-        console.log(`[🧹 CLEANUP] 만료된 guest session ${deleted.length}개 제거`);
+      // 먼저 만료된 세션 조회
+      const expiredSessions = await db
+        .select()
+        .from(guestSessions)
+        .where(sql`${guestSessions.expiresAt} < ${now}`);
+      
+      if (expiredSessions.length > 0) {
+        // FK 제약조건을 위해 analytics 먼저 삭제
+        const sessionIds = expiredSessions.map(s => s.id);
+        await db.delete(guestAnalytics).where(sql`${guestAnalytics.sessionId} IN (${sql.join(sessionIds, sql`, `)})`);
+        
+        // 그 다음 세션 삭제
+        await db.delete(guestSessions).where(sql`${guestSessions.expiresAt} < ${now}`);
+        
+        console.log(`[🧹 CLEANUP] 만료된 guest session ${expiredSessions.length}개 제거`);
       }
     } catch (error) {
       console.error('[❌ CLEANUP] Guest session 정리 실패:', error);
