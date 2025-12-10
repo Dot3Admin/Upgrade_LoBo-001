@@ -417,8 +417,9 @@ const CitationContent = ({ content, sources, metadata }: CitationContentProps) =
   };
 
   // 🎯 Step 74: metadata.type에 따른 분기 렌더링
-  const isInferred = metadata?.type === 'inferred';
-  const isGrounded = metadata?.type === 'grounded';
+  // 🔧 Step 104 Fix: metadata가 없고 sources도 없으면 AI 추론으로 간주
+  const isInferred = metadata?.type === 'inferred' || (!metadata && sourcesList.length === 0);
+  const isGrounded = metadata?.type === 'grounded' || (!metadata && sourcesList.length > 0);
 
   return (
     <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit">
