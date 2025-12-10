@@ -5832,9 +5832,9 @@ export async function setupDocumentFix(app: Express) {
               // 🎯 Step 99 v4: 전송 완료 카운트 증가
               deliveredCount++;
               
-              // 턴 간 짧은 딜레이 (캐시이므로 더 빠르게)
+              // 🎯 Step 100d: 캐시 재생 시 1.5초 간격으로 말풍선 표시 (사용자 요청)
               if (i < validMessages.length - 1) {
-                await new Promise(r => setTimeout(r, 150));
+                await new Promise(r => setTimeout(r, 1500));
               }
             }
             
