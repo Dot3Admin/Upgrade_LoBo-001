@@ -1135,7 +1135,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // 🌍 IP-based country detection
-      let countryCode = (req.query.country as string)?.toUpperCase() || null;
+      // Accept both 'country' and 'gl' parameters (frontend uses gl=XX)
+      let countryCode = (req.query.country as string)?.toUpperCase() 
+        || (req.query.gl as string)?.toUpperCase() 
+        || null;
       
       // If no country specified, detect from IP using internal geo API
       if (!countryCode) {

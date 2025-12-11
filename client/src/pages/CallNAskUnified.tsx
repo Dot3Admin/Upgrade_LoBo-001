@@ -1359,7 +1359,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const handleCountryChange = (country: CountryCode) => {
     setSelectedCountry(country);
     localStorage.setItem('summon_country', country);
+    // Invalidate all news queries to force refetch with new country
     queryClient.invalidateQueries({ queryKey: ['/api/news'] });
+    queryClient.invalidateQueries({ queryKey: ['/api/news/category'] });
   };
   
   const countryConfig = COUNTRY_CONFIGS[selectedCountry];
