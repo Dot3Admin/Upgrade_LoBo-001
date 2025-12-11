@@ -30,7 +30,7 @@ import FloatingChatWidget from "@/components/FloatingChatWidget";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 
 const createLoginSchema = (t: (key: string) => string) => z.object({
   username: z.string().min(1, t('auth.usernameRequired') || "Username is required"),
@@ -93,40 +93,18 @@ function CallNAskRoomsDropdown() {
   // ✅ 템플릿 채팅방만 필터링
   const templateRooms = rooms?.filter(room => room.isCallnaskTemplate) || [];
 
-  if (isLoading || templateRooms.length === 0) {
-    console.log('[CALLNASK DROPDOWN] 숨김:', { isLoading, hasRooms: !!rooms, templateCount: templateRooms.length });
-    return null;
-  }
-
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button 
-          variant="outline" 
-          size="sm"
-          className="border-gray-200 hover:bg-gray-50"
-          data-testid="button-callnask-rooms"
-          disabled={cloneMutation.isPending}
-        >
-          <MessageCircle className="w-4 h-4 mr-2" />
-          <span className="text-sm">SUMMON</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="center" className="w-[220px]">
-        {templateRooms.map((room) => (
-          <DropdownMenuItem
-            key={room.embedCode}
-            onClick={() => cloneMutation.mutate(room.id)}
-            className="cursor-pointer"
-            data-testid={`menu-item-room-${room.embedCode}`}
-            disabled={cloneMutation.isPending}
-          >
-            <MessageCircle className="w-4 h-4 mr-2" />
-            <span>{room.title}</span>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Link href="/callnask">
+      <Button 
+        variant="outline" 
+        size="sm"
+        className="border-gray-200 hover:bg-gray-50"
+        data-testid="button-summon"
+      >
+        <MessageCircle className="w-4 h-4 mr-2" />
+        <span className="text-sm">SUMMON</span>
+      </Button>
+    </Link>
   );
 }
 
