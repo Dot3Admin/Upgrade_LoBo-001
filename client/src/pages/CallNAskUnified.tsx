@@ -2450,7 +2450,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             // 🎯 Step 82: URL 기반 캐싱 - sourceUrl (DB) 또는 link (RSS) 사용
                             submitQuestion(news.verdictQuestion, false, news.sourceUrl || news.link);
                           }}
-                          className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 hover:border-slate-700 hover:bg-slate-800/50 ${
+                          className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 
+                            hover:border-slate-600 hover:bg-slate-800/70 hover:shadow-lg hover:shadow-slate-900/50 hover:-translate-y-0.5
+                            active:scale-[0.98] active:shadow-md active:translate-y-0 active:bg-slate-800
+                            focus:outline-none focus:ring-2 focus:ring-cyan-500/50
+                            disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none ${
                             isConflict ? 'border-l-2 border-l-cyan-500' : 'border-l-2 border-l-amber-500'
                           }`}
                           data-testid={`news-item-${news.id}`}
@@ -2784,7 +2788,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 }
                               }}
                               disabled={hasReplied}
-                              className="text-xs h-auto py-2 px-3 min-h-[44px]"
+                              className={`text-xs h-auto py-2 px-3 min-h-[44px] transition-all duration-150
+                                ${!hasReplied ? 'hover:scale-[1.02] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] active:translate-y-0 active:shadow-sm' : ''}
+                              `}
                               style={{
                                 borderColor: hasReplied ? persona.color : undefined,
                                 backgroundColor: hasReplied ? `${persona.color}20` : undefined,
