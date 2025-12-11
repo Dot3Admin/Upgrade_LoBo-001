@@ -19,18 +19,22 @@ export interface NewsCategoryConfig {
   emoji: string;
   label: string;
   labelKo: string;
-  query: string;
+  topic?: string; // Google News topic ID (TECHNOLOGY, ENTERTAINMENT, SPORTS, BUSINESS, etc.)
+  query?: string; // Fallback query for search-based categories
   timeRange: string; // when:24h, when:7d, etc.
   needsLocalization: boolean; // For ARENA category
 }
 
+// 🌍 Topic-based RSS URLs for localized news in each country's language
+// Using Google News topics instead of English keyword searches
+// Topics: TECHNOLOGY, ENTERTAINMENT, SPORTS, BUSINESS, WORLD, SCIENCE, HEALTH, NATION
 export const NEWS_CATEGORIES: NewsCategoryConfig[] = [
   {
     id: 'now',
     emoji: '🔥',
     label: 'NOW',
     labelKo: '지금',
-    query: '', // Top Stories (default RSS)
+    topic: '', // Top Stories (default RSS homepage)
     timeRange: 'when:24h',
     needsLocalization: false
   },
@@ -39,7 +43,7 @@ export const NEWS_CATEGORIES: NewsCategoryConfig[] = [
     emoji: '🎮',
     label: 'GAME',
     labelKo: '게임',
-    query: '(League of Legends OR GTA 6 OR Faker OR Console OR PlayStation OR Nintendo)',
+    topic: 'TECHNOLOGY', // Uses Technology topic for gaming news
     timeRange: 'when:7d',
     needsLocalization: false
   },
@@ -48,7 +52,7 @@ export const NEWS_CATEGORIES: NewsCategoryConfig[] = [
     emoji: '🍿',
     label: 'POPCORN',
     labelKo: '팝콘',
-    query: '(BTS OR NewJeans OR Netflix OR K-Drama OR K-Pop OR Movie)',
+    topic: 'ENTERTAINMENT', // Uses Entertainment topic
     timeRange: 'when:7d',
     needsLocalization: false
   },
@@ -57,7 +61,7 @@ export const NEWS_CATEGORIES: NewsCategoryConfig[] = [
     emoji: '💸',
     label: 'MONEY',
     labelKo: '머니',
-    query: '(Bitcoin OR NVDA OR TSLA OR Stock Market OR Cryptocurrency OR Fed)',
+    topic: 'BUSINESS', // Uses Business topic for finance/market news
     timeRange: 'when:24h',
     needsLocalization: false
   },
@@ -66,7 +70,7 @@ export const NEWS_CATEGORIES: NewsCategoryConfig[] = [
     emoji: '🏟️',
     label: 'ARENA',
     labelKo: '아레나',
-    query: '(Protest OR Debate OR Scandal OR Controversy OR Politics)',
+    topic: 'NATION', // Uses Nation topic for local politics/society
     timeRange: 'when:7d',
     needsLocalization: true // Uses gl= parameter for localization
   }
@@ -1054,23 +1058,19 @@ export async function initializeLiveNews(): Promise<void> {
 }
 
 // Build RSS URL for a category
+// 🌍 Now uses topic-based URLs for localized news in each country's language
 function buildCategoryRSSUrl(category: NewsCategoryConfig, countryCode: string = 'KR', langCode: string = 'ko'): string {
   const baseUrl = 'https://news.google.com/rss';
+  const locParams = `hl=${langCode}&gl=${countryCode}&ceid=${countryCode}:${langCode}`;
   
   // NOW category: Use default top stories RSS (headlines, not search)
-  if (category.id === 'now') {
-    return `${baseUrl}?hl=${langCode}&gl=${countryCode}&ceid=${countryCode}:${langCode}`;
+  if (category.id === 'now' || !category.topic) {
+    return `${baseUrl}?${locParams}`;
   }
   
-  // ARENA category: Localized based on user's country
-  if (category.id === 'arena' && category.needsLocalization) {
-    const query = `${category.query} ${category.timeRange}`;
-    return `${baseUrl}/search?q=${encodeURIComponent(query)}&hl=${langCode}&gl=${countryCode}&ceid=${countryCode}:${langCode}`;
-  }
-  
-  // Other categories: Global search
-  const query = `${category.query} ${category.timeRange}`;
-  return `${baseUrl}/search?q=${encodeURIComponent(query)}&hl=${langCode}&gl=${countryCode}&ceid=${countryCode}:${langCode}`;
+  // Topic-based RSS URL (TECHNOLOGY, ENTERTAINMENT, BUSINESS, NATION, etc.)
+  // This automatically returns news in the user's language based on hl= parameter
+  return `${baseUrl}/headlines/section/topic/${category.topic}?${locParams}`;
 }
 
 // Legacy NEWS_FEEDS for backward compatibility (maps to new categories)
