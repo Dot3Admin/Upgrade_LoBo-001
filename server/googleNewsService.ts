@@ -4,88 +4,143 @@ import { newsCache as newsCacheTable, newsCacheMeta } from '../shared/schema';
 import { eq } from 'drizzle-orm';
 
 // ============================================================
-// 📰 SUMMON 6-Category News System
+// 📰 SUMMON 6-Category News System - Configuration-Driven Architecture
 // ============================================================
-// 🔥 NOW - Top Stories (24h)
-// 🎮 GAME - Gaming News (search-based for actual games)
-// 💻 TECH - AI, Technology Companies (TECHNOLOGY topic)
-// 🍿 POPCORN - Entertainment & K-POP (7d)
-// 💸 MONEY - Stocks, Crypto, Finance (BUSINESS topic)
-// 🏟️ ARENA - Local Politics & Society (IP-based)
+// Master configuration separates SETTINGS from LOGIC
+// All category behavior is defined here - no hardcoded switches elsewhere
 // ============================================================
 
-// Category configuration with display info
+// Ranking strategy types
+type RankingStrategy = 'FAST' | 'SLOW';
+// FAST: Weight: Recency (50%) > Volume (30%) > Impact (20%) - for breaking news
+// SLOW: Weight: Volume (40%) + Impact (40%) > Recency (20%) - for evergreen content
+
+// Master configuration interface
+interface NewsConfigEntry {
+  label: string;           // Display label with emoji
+  labelKo: string;         // Korean label
+  keywords: string[];      // Empty = Top Stories, otherwise search query keywords
+  topic?: string;          // Google News topic ID (TECHNOLOGY, ENTERTAINMENT, etc.)
+  timeWindow: string;      // 24h, 48h, 7d
+  rankingStrategy: RankingStrategy;
+  needsLocalization: boolean; // For IP-based localization (ARENA)
+}
+
+// ============================================================
+// 🎛️ MASTER NEWS_CONFIG - Single Source of Truth
+// ============================================================
+// To add/modify categories: ONLY edit this object
+// Everything else auto-generates from this config
+// ============================================================
+export const NEWS_CONFIG: Record<string, NewsConfigEntry> = {
+  now: {
+    label: '🔥 NOW',
+    labelKo: '🔥 지금',
+    keywords: [], // Empty = Fetch Top Stories (Headlines)
+    timeWindow: '24h',
+    rankingStrategy: 'FAST', // Weight: Recency (50%) > Volume (30%)
+    needsLocalization: false
+  },
+  game: {
+    label: '🎮 GAME',
+    labelKo: '🎮 게임',
+    keywords: ['League of Legends', 'GTA 6', 'Faker', 'PlayStation', 'Nintendo', 'Xbox', 'Steam', 'esports', 'video game'],
+    timeWindow: '7d', // Longer shelf life for reviews/issues
+    rankingStrategy: 'SLOW', // Weight: Volume (40%) + Impact (40%) > Recency (20%)
+    needsLocalization: false
+  },
+  tech: {
+    label: '💻 TECH',
+    labelKo: '💻 테크',
+    keywords: [], // Uses TECHNOLOGY topic instead
+    topic: 'TECHNOLOGY', // AI, tech companies, startups
+    timeWindow: '24h',
+    rankingStrategy: 'FAST',
+    needsLocalization: false
+  },
+  popcorn: {
+    label: '🍿 POPCORN',
+    labelKo: '🍿 팝콘',
+    keywords: ['K-POP', 'BTS', 'NewJeans', 'Netflix', 'K-Drama', 'celebrity', 'entertainment'],
+    topic: 'ENTERTAINMENT', // Fallback to Entertainment topic
+    timeWindow: '7d',
+    rankingStrategy: 'SLOW',
+    needsLocalization: false
+  },
+  money: {
+    label: '💸 MONEY',
+    labelKo: '💸 머니',
+    keywords: ['$BTC', '$TSLA', '$NVDA', 'Stock Market', 'Economy', 'Fed', 'crypto', 'Bitcoin'],
+    topic: 'BUSINESS', // Fallback to Business topic
+    timeWindow: '24h',
+    rankingStrategy: 'FAST',
+    needsLocalization: false
+  },
+  arena: {
+    label: '🏟️ ARENA',
+    labelKo: '🏟️ 아레나',
+    keywords: ['Protest', 'Debate', 'Policy', 'Scandal'], // Combined with IP-based Location
+    topic: 'NATION', // Uses Nation topic for local politics/society
+    timeWindow: '48h',
+    rankingStrategy: 'FAST',
+    needsLocalization: true // Uses gl= parameter for localization
+  }
+};
+
+// ============================================================
+// 🔄 AUTO-GENERATED: NEWS_CATEGORIES from NEWS_CONFIG
+// ============================================================
+// Do NOT edit this directly - modify NEWS_CONFIG instead
+// ============================================================
 export interface NewsCategoryConfig {
   id: string;
   emoji: string;
   label: string;
   labelKo: string;
-  topic?: string; // Google News topic ID (TECHNOLOGY, ENTERTAINMENT, SPORTS, BUSINESS, etc.)
-  query?: string; // Search query for categories that need specific content (e.g., gaming)
-  timeRange: string; // when:24h, when:7d, etc.
-  needsLocalization: boolean; // For ARENA category
+  topic?: string;
+  query?: string;
+  timeRange: string;
+  needsLocalization: boolean;
+  rankingStrategy: RankingStrategy;
 }
 
-// 🌍 Topic-based RSS URLs for localized news in each country's language
-// Using Google News topics instead of English keyword searches
-// Topics: TECHNOLOGY, ENTERTAINMENT, SPORTS, BUSINESS, WORLD, SCIENCE, HEALTH, NATION
-export const NEWS_CATEGORIES: NewsCategoryConfig[] = [
-  {
-    id: 'now',
-    emoji: '🔥',
-    label: 'NOW',
-    labelKo: '지금',
-    topic: '', // Top Stories (default RSS homepage)
-    timeRange: 'when:24h',
-    needsLocalization: false
-  },
-  {
-    id: 'game',
-    emoji: '🎮',
-    label: 'GAME',
-    labelKo: '게임',
-    // Gaming-specific search: actual games, consoles, esports - NOT tech/AI/crypto
-    query: 'PlayStation OR Nintendo OR Xbox OR "League of Legends" OR GTA OR "video game" OR esports OR gaming',
-    timeRange: 'when:7d',
-    needsLocalization: false
-  },
-  {
-    id: 'tech',
-    emoji: '💻',
-    label: 'TECH',
-    labelKo: '테크',
-    topic: 'TECHNOLOGY', // AI, tech companies, startups
-    timeRange: 'when:24h',
-    needsLocalization: false
-  },
-  {
-    id: 'popcorn',
-    emoji: '🍿',
-    label: 'POPCORN',
-    labelKo: '팝콘',
-    topic: 'ENTERTAINMENT', // Uses Entertainment topic
-    timeRange: 'when:7d',
-    needsLocalization: false
-  },
-  {
-    id: 'money',
-    emoji: '💸',
-    label: 'MONEY',
-    labelKo: '머니',
-    topic: 'BUSINESS', // Stocks, crypto, finance, Fed, economy
-    timeRange: 'when:24h',
-    needsLocalization: false
-  },
-  {
-    id: 'arena',
-    emoji: '🏟️',
-    label: 'ARENA',
-    labelKo: '아레나',
-    topic: 'NATION', // Uses Nation topic for local politics/society
-    timeRange: 'when:7d',
-    needsLocalization: true // Uses gl= parameter for localization
+// Auto-generate NEWS_CATEGORIES from NEWS_CONFIG
+export const NEWS_CATEGORIES: NewsCategoryConfig[] = Object.entries(NEWS_CONFIG).map(([id, config]) => {
+  // Extract emoji from label (first character/emoji)
+  const emojiMatch = config.label.match(/^[\p{Emoji}\u200d]+/u);
+  const emoji = emojiMatch ? emojiMatch[0] : '';
+  const label = config.label.replace(/^[\p{Emoji}\u200d]+\s*/u, '').trim();
+  
+  // Build query from keywords array (if not empty and no topic)
+  let query: string | undefined;
+  if (config.keywords.length > 0 && !config.topic) {
+    // Join keywords with OR for broad search
+    query = config.keywords.map(k => k.includes(' ') ? `"${k}"` : k).join(' OR ');
   }
-];
+  
+  return {
+    id,
+    emoji,
+    label,
+    labelKo: config.labelKo.replace(/^[\p{Emoji}\u200d]+\s*/u, '').trim(),
+    topic: config.topic,
+    query,
+    timeRange: `when:${config.timeWindow}`,
+    needsLocalization: config.needsLocalization,
+    rankingStrategy: config.rankingStrategy
+  };
+});
+
+// Helper to get ranking weights for a category
+export function getRankingWeights(categoryId: string): { recency: number; volume: number; impact: number } {
+  const config = NEWS_CONFIG[categoryId];
+  if (!config || config.rankingStrategy === 'FAST') {
+    // FAST: Breaking news - prioritize recency
+    return { recency: 0.5, volume: 0.3, impact: 0.2 };
+  }
+  // SLOW: Evergreen content - prioritize volume and impact
+  return { recency: 0.2, volume: 0.4, impact: 0.4 };
+}
 
 // ============================================================
 // 🔥 AI Viral Hook Generator (Gemini Flash)
