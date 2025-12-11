@@ -35,10 +35,15 @@ Key features include:
 - **Enhanced RSS News Card Quality**: Improved news card generation with RSS descriptions, 10 category-based templates for `transformedTitle`, and `verdictQuestion` generation for chatbots. Supports 6 international countries with multilingual prompts.
 - **5-Category News System**: Restructured news from 9 topic-based feeds to 5 query-based categories (🔥 NOW, 🎮 GAME, 🍿 POPCORN, 💸 MONEY, 🏟️ ARENA) with tabbed navigation UI and category-specific RSS queries.
 - **AI Viral Hook Generator**: Uses Gemini 2.0 Flash Lite to transform boring RSS titles into provocative 40-character Korean hooks (반말 tone). Features:
-  - `generateViralHook()` - Single title transformation with 3-second timeout
+  - `generateViralHook()` - Single title transformation with 8-second timeout
   - `generateViralHooksForItems()` - Parallel processing via Promise.allSettled (10 hooks in ~800ms)
-  - Integrated into `getNewsByCategory()` with fallback to clean title on failure
-  - Cached with stale-while-revalidate pattern (Gemini called once per cache cycle)
+  - Fallback to cleanTitle on AI failure
+- **Scheduled News Update System**: Zero-downtime background updates twice daily:
+  - `liveNewsData` global variable - Atomic swap for instant API responses (0ms latency)
+  - `runScheduledNewsUpdate()` - Fetches all 5 categories in parallel with AI hook generation
+  - `initializeLiveNews()` - Initializes data on server startup
+  - node-cron schedules at 08:00 & 20:00 KST (23:00 & 11:00 UTC)
+  - `/api/news/category/:categoryId` serves pre-computed data instantly (no Gemini call)
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.
