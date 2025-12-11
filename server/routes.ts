@@ -15168,6 +15168,48 @@ Output only valid JSON, no additional text.`;
     'card_click', 'query_search', 'followup_search', 'perspective_click', 'share_click'
   ] as const;
 
+  // 🌍 IP 기반 지역 정보 캐시 (메모리 캐시로 API 호출 최소화)
+  const geoCache = new Map<string, { country: string; countryCode: string; city: string; expiry: number }>();
+  
+  // 🌍 IP에서 지역 정보 가져오기 (무료 API 사용)
+  const getGeoFromIP = async (ip: string): Promise<{ country: string | null; countryCode: string | null; city: string | null }> => {
+    try {
+      // 로컬/프라이빗 IP는 스킵
+      if (!ip || ip === '127.0.0.1' || ip === '::1' || ip.startsWith('192.168.') || ip.startsWith('10.')) {
+        return { country: null, countryCode: null, city: null };
+      }
+      
+      // 캐시 확인 (5분간 유효)
+      const cached = geoCache.get(ip);
+      if (cached && cached.expiry > Date.now()) {
+        return { country: cached.country, countryCode: cached.countryCode, city: cached.city };
+      }
+      
+      // ip-api.com 무료 API (분당 45회 제한)
+      const response = await fetch(`http://ip-api.com/json/${ip}?fields=status,country,countryCode,city`, {
+        signal: AbortSignal.timeout(2000) // 2초 타임아웃
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        if (data.status === 'success') {
+          const result = { 
+            country: data.country || null, 
+            countryCode: data.countryCode || null, 
+            city: data.city || null 
+          };
+          // 캐시에 저장 (5분)
+          geoCache.set(ip, { ...result, country: result.country || '', countryCode: result.countryCode || '', city: result.city || '', expiry: Date.now() + 300000 });
+          return result;
+        }
+      }
+    } catch (error) {
+      // 지역 정보 실패해도 계속 진행 (비차단)
+      console.log('[📊 Geo] IP lookup failed (non-blocking):', ip);
+    }
+    return { country: null, countryCode: null, city: null };
+  };
+
   // 이벤트 트래킹 API - 프론트엔드에서 이벤트 기록
   app.post('/api/summon/analytics/track', async (req, res) => {
     try {
@@ -15184,6 +15226,26 @@ Output only valid JSON, no additional text.`;
         return res.status(400).json({ message: `Invalid eventType. Allowed: ${ALLOWED_EVENT_TYPES.join(', ')}` });
       }
 
+      // 🌍 IP 기반 지역 정보 감지 (클라이언트가 보내지 않은 경우)
+      let finalCountry = country;
+      let finalCountryCode = countryCode;
+      let finalCity = city;
+      
+      if (!city) {
+        // 클라이언트 IP 추출 (프록시 헤더 우선)
+        const clientIP = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() 
+          || (req.headers['x-real-ip'] as string) 
+          || req.ip 
+          || req.socket?.remoteAddress;
+        
+        if (clientIP) {
+          const geoInfo = await getGeoFromIP(clientIP);
+          if (!finalCountry && geoInfo.country) finalCountry = geoInfo.country;
+          if (!finalCountryCode && geoInfo.countryCode) finalCountryCode = geoInfo.countryCode;
+          if (!finalCity && geoInfo.city) finalCity = geoInfo.city;
+        }
+      }
+
       // 문자열 필드 정제 (최대 길이 제한)
       const sanitize = (val: any, maxLen: number): string | null => {
         if (!val || typeof val !== 'string') return null;
@@ -15196,9 +15258,9 @@ Output only valid JSON, no additional text.`;
         eventType,
         eventData: eventData ? JSON.stringify(eventData).slice(0, 1000) : null,
         topic: sanitize(topic, 200),
-        country: sanitize(country, 100),
-        countryCode: sanitize(countryCode, 10),
-        city: sanitize(city, 100),
+        country: sanitize(finalCountry, 100),
+        countryCode: sanitize(finalCountryCode, 10),
+        city: sanitize(finalCity, 100),
         deviceType: sanitize(deviceType, 50),
         browser: sanitize(browser, 50),
         os: sanitize(os, 50),
@@ -15217,9 +15279,9 @@ Output only valid JSON, no additional text.`;
         await db.insert(summonSessions).values({
           visitorId,
           sessionId,
-          country: country || null,
-          countryCode: countryCode || null,
-          city: city || null,
+          country: finalCountry || null,
+          countryCode: finalCountryCode || null,
+          city: finalCity || null,
           deviceType: deviceType || null,
           browser: browser || null,
           os: os || null,

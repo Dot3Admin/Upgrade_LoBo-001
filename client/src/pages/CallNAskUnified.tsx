@@ -452,26 +452,81 @@ const CitationContent = ({ content, sources, metadata }: CitationContentProps) =
   );
 };
 
-// 📊 Step 107: Analytics Tracking Helper
-const generateVisitorId = (): string => {
-  let visitorId = localStorage.getItem('summon_visitor_id');
+// ============================================================
+// 📊 Step 107: Analytics Session Manager (Centralized Lifecycle)
+// ============================================================
+
+// Session Storage Keys
+const VISITOR_ID_KEY = 'summon_visitor_id';
+const SESSION_ID_KEY = 'summon_session_id';
+const SESSION_START_KEY = 'summon_session_start';
+const SESSION_START_SENT_KEY = 'summon_session_start_sent'; // Tracks if session_start was already sent
+
+// Get or create visitor ID (persists in localStorage)
+const getVisitorId = (): string => {
+  let visitorId = localStorage.getItem(VISITOR_ID_KEY);
   if (!visitorId) {
     visitorId = 'v_' + crypto.randomUUID();
-    localStorage.setItem('summon_visitor_id', visitorId);
+    localStorage.setItem(VISITOR_ID_KEY, visitorId);
   }
   return visitorId;
 };
 
-const generateSessionId = (): string => {
-  let sessionId = sessionStorage.getItem('summon_session_id');
+// Get or create session (creates new if none exists)
+const getOrCreateSession = (): string => {
+  let sessionId = sessionStorage.getItem(SESSION_ID_KEY);
   if (!sessionId) {
     sessionId = 's_' + crypto.randomUUID();
-    sessionStorage.setItem('summon_session_id', sessionId);
-    sessionStorage.setItem('summon_session_start', Date.now().toString());
+    sessionStorage.setItem(SESSION_ID_KEY, sessionId);
+    sessionStorage.setItem(SESSION_START_KEY, Date.now().toString());
+    sessionStorage.removeItem(SESSION_START_SENT_KEY); // New session, not sent yet
   }
   return sessionId;
 };
 
+// Check if session_start was already sent this session
+const isSessionStartSent = (): boolean => {
+  return sessionStorage.getItem(SESSION_START_SENT_KEY) === 'true';
+};
+
+// Mark session_start as sent
+const markSessionStartSent = (): void => {
+  sessionStorage.setItem(SESSION_START_SENT_KEY, 'true');
+};
+
+// Clear entire session (call before session_end)
+const clearSession = (): void => {
+  sessionStorage.removeItem(SESSION_ID_KEY);
+  sessionStorage.removeItem(SESSION_START_KEY);
+  sessionStorage.removeItem(SESSION_START_SENT_KEY);
+};
+
+// 📊 Session end tracking - Module-level (persists across SPA navigation)
+let sessionEndListenerRegistered = false;
+const registerSessionEndListener = () => {
+  if (sessionEndListenerRegistered || typeof window === 'undefined') return;
+  sessionEndListenerRegistered = true;
+  
+  window.addEventListener('beforeunload', () => {
+    const sessionStart = sessionStorage.getItem(SESSION_START_KEY);
+    const sessionId = sessionStorage.getItem(SESSION_ID_KEY);
+    if (sessionStart && sessionId) {
+      const durationSeconds = Math.floor((Date.now() - parseInt(sessionStart)) / 1000);
+      if (durationSeconds > 0) {
+        navigator.sendBeacon('/api/summon/analytics/end-session', JSON.stringify({
+          sessionId,
+          durationSeconds,
+        }));
+        // Clear session so new tab/refresh creates new session
+        clearSession();
+      }
+    }
+  });
+};
+// Register immediately at module load
+registerSessionEndListener();
+
+// Core analytics tracking function
 const trackAnalyticsEvent = async (
   eventType: string,
   options?: {
@@ -483,8 +538,16 @@ const trackAnalyticsEvent = async (
   }
 ) => {
   try {
-    const visitorId = generateVisitorId();
-    const sessionId = generateSessionId();
+    const visitorId = getVisitorId();
+    const sessionId = getOrCreateSession();
+    
+    // session_start: Only send ONCE per session
+    if (eventType === 'session_start') {
+      if (isSessionStartSent()) {
+        return; // Already sent this session, skip
+      }
+      markSessionStartSent(); // Mark as sent before sending
+    }
     
     await fetch('/api/summon/analytics/track', {
       method: 'POST',
@@ -812,35 +875,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   useEffect(() => {
     isComponentMountedRef.current = true;
     
-    // 📊 Step 107: Page View & Session Start Tracking
-    trackAnalyticsEvent('page_view', {
-      pageUrl: window.location.pathname,
-    });
+    // 📊 Step 107: Session Start & Page View Tracking - with country info
+    // session_start FIRST (only fires once per session due to SESSION_START_SENT_KEY)
     trackAnalyticsEvent('session_start', {
       pageUrl: window.location.pathname,
+      country: countryConfig.name,
+      countryCode: countryConfig.code,
+    });
+    // page_view SECOND (fires on every component mount)
+    trackAnalyticsEvent('page_view', {
+      pageUrl: window.location.pathname,
+      country: countryConfig.name,
+      countryCode: countryConfig.code,
     });
     
-    // Session end tracking on page unload
-    const handleUnload = () => {
-      const sessionStart = sessionStorage.getItem('summon_session_start');
-      if (sessionStart) {
-        const durationSeconds = Math.floor((Date.now() - parseInt(sessionStart)) / 1000);
-        const sessionId = sessionStorage.getItem('summon_session_id');
-        if (sessionId) {
-          navigator.sendBeacon('/api/summon/analytics/end-session', JSON.stringify({
-            sessionId,
-            durationSeconds,
-          }));
-        }
-      }
-    };
-    window.addEventListener('beforeunload', handleUnload);
+    // Note: Session end tracking is handled at module level (registerSessionEndListener)
+    // This ensures the listener persists across SPA navigation
     
     return () => {
       isComponentMountedRef.current = false;
       // 진행 중인 모든 스트리밍 요청 취소
       abortAllRequests();
-      window.removeEventListener('beforeunload', handleUnload);
     };
   }, []);
   
