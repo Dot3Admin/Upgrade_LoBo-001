@@ -33,14 +33,19 @@ Key features include:
 - **Country-Based Response Language**: Explicit `languageCode` parameter for localized AI responses.
 - **SUMMON Analytics Dashboard**: Comprehensive user engagement tracking with PostgreSQL (`summon_analytics`, `summon_sessions` tables), including page views, card clicks, search queries, and visitor fingerprinting. Accessible via obscure URLs for security.
 - **Enhanced RSS News Card Quality**: Improved news card generation with RSS descriptions, 10 category-based templates for `transformedTitle`, and `verdictQuestion` generation for chatbots. Supports 6 international countries with multilingual prompts.
-- **6-Category News System**: Restructured news with 6 categories (🔥 NOW, 🎮 GAME, 💻 TECH, 🍿 POPCORN, 💸 MONEY, 🏟️ ARENA). GAME uses gaming-specific search queries (PlayStation, Nintendo, Xbox, League of Legends, esports). TECH uses TECHNOLOGY topic for AI/tech company news. MONEY uses BUSINESS topic for stocks, crypto, and finance news. Tabbed navigation UI with category-specific RSS queries.
+- **6-Category News System (Config-Driven Architecture)**: Restructured with master `NEWS_CONFIG` object separating settings from logic. Categories: 🔥 NOW (headlines), 🎮 GAME (keyword search: PlayStation, Nintendo, esports), 💻 TECH (TECHNOLOGY topic), 🍿 POPCORN (ENTERTAINMENT topic), 💸 MONEY (BUSINESS topic), 🏟️ ARENA (NATION topic + IP localization). Features:
+  - `NEWS_CONFIG` - Single source of truth with keywords[], timeWindow, rankingStrategy (FAST/SLOW)
+  - `NEWS_CATEGORIES` - Auto-generated from config for frontend compatibility
+  - `buildCategoryRSSUrl()` - Config-driven URL generation with timeWindow support
+  - `getRankingWeights()` - FAST (recency 50%, volume 30%) vs SLOW (volume 40%, impact 40%)
+  - API endpoint `/api/news/categories` exposes config for frontend sync
 - **AI Viral Hook Generator**: Uses Gemini 2.0 Flash Lite to transform boring RSS titles into provocative 40-character Korean hooks (반말 tone). Features:
   - `generateViralHook()` - Single title transformation with 8-second timeout
   - `generateViralHooksForItems()` - Parallel processing via Promise.allSettled (10 hooks in ~800ms)
   - Fallback to cleanTitle on AI failure
 - **Scheduled News Update System**: Zero-downtime background updates twice daily:
   - `liveNewsData` global variable - Atomic swap for instant API responses (0ms latency)
-  - `runScheduledNewsUpdate()` - Fetches all 5 categories in parallel with AI hook generation
+  - `runScheduledNewsUpdate()` - Fetches all 6 categories in parallel with AI hook generation
   - `initializeLiveNews()` - Initializes data on server startup
   - node-cron schedules at 08:00 & 20:00 KST (23:00 & 11:00 UTC)
   - `/api/news/category/:categoryId` serves pre-computed data instantly (no Gemini call)

@@ -1123,30 +1123,33 @@ export async function initializeLiveNews(): Promise<void> {
   await runScheduledNewsUpdate();
 }
 
-// Build RSS URL for a category
-// 🌍 Now uses topic-based URLs for localized news in each country's language
+// ============================================================
+// 🔗 Build RSS URL - Config-Driven, No Hardcoded Category Logic
+// ============================================================
+// URL generation is purely based on config fields:
+// - keywords[] empty + no topic = Top Stories (headlines)
+// - keywords[] non-empty = Search query with timeWindow
+// - topic set = Topic-based headlines
+// ============================================================
 function buildCategoryRSSUrl(category: NewsCategoryConfig, countryCode: string = 'KR', langCode: string = 'ko'): string {
   const baseUrl = 'https://news.google.com/rss';
   const locParams = `hl=${langCode}&gl=${countryCode}&ceid=${countryCode}:${langCode}`;
   
-  // NOW category: Use default top stories RSS (headlines, not search)
-  if (category.id === 'now') {
-    return `${baseUrl}?${locParams}`;
-  }
-  
-  // Query-based search (for categories like GAME that need specific keywords)
-  if (category.query) {
-    const encodedQuery = encodeURIComponent(category.query);
+  // Config-driven: Check if category has keywords (query-based search)
+  if (category.query && category.query.length > 0) {
+    // Query-based search: Use keywords + timeWindow
+    const timeClause = category.timeRange ? ` ${category.timeRange}` : '';
+    const fullQuery = `${category.query}${timeClause}`;
+    const encodedQuery = encodeURIComponent(fullQuery);
     return `${baseUrl}/search?q=${encodedQuery}&${locParams}`;
   }
   
-  // Topic-based RSS URL (TECHNOLOGY, ENTERTAINMENT, BUSINESS, NATION, etc.)
-  // This automatically returns news in the user's language based on hl= parameter
-  if (category.topic) {
+  // Config-driven: Check if category has a topic (topic-based headlines)
+  if (category.topic && category.topic.length > 0) {
     return `${baseUrl}/headlines/section/topic/${category.topic}?${locParams}`;
   }
   
-  // Fallback to top stories
+  // Default: Top Stories (no keywords, no topic = headlines)
   return `${baseUrl}?${locParams}`;
 }
 
