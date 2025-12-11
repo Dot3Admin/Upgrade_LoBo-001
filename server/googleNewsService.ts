@@ -314,11 +314,14 @@ async function enrichNewsWithVerdictMetadata(title: string, description: string 
 }
 
 ## ⚠️ 필수 규칙:
-1. 원본 제목을 그대로 쓰면 안 됩니다. 반드시 재작성!
-2. 후킹 제목은 짧고 도발적으로
-3. 질문은 검색 키워드와 분석 지시를 반드시 포함
-4. 법적 방어: 단정형 표현 대신 '~인가?', '논란', '시나리오' 등 사용
-5. JSON만 출력`;
+1. **저작권 보호**: 원본 제목의 단어나 문장 구조를 절대 사용하지 마세요!
+   - 원본: "삼성전자 4분기 영업이익 2조원 달성" → ❌ "삼성전자 4분기 실적 2조원"
+   - 원본: "삼성전자 4분기 영업이익 2조원 달성" → ✅ "[저울] 반도체 회복세, 진짜인가 착시인가?"
+2. 사실만 추출하여 완전히 새로운 SUMMON 스타일로 재창작
+3. 후킹 제목은 짧고 도발적으로 (원본과 완전히 다른 표현)
+4. 질문은 검색 키워드와 분석 지시를 반드시 포함
+5. 법적 방어: 단정형 표현 대신 '~인가?', '논란', '시나리오' 등 사용
+6. JSON만 출력`;
 
       const result = await model.generateContent(prompt);
       const responseText = result.response.text().trim();
@@ -1049,11 +1052,14 @@ Search for latest market data and analyst opinions. Analyze both bull and bear c
 }
 
 ## Rules:
-1. Never use the original title as-is
-2. Make the hook title provocative and click-worthy
-3. Question must include search keywords and analysis instructions
-4. Use "?" instead of assertions for legal safety
-5. Output ONLY valid JSON`,
+1. **COPYRIGHT PROTECTION**: Never use words or sentence structures from the original title!
+   - Original: "Samsung Q4 earnings 2 trillion won" → ❌ "Samsung Q4 profits 2 trillion"
+   - Original: "Samsung Q4 earnings 2 trillion won" → ✅ "Chip Recovery: Real Rebound or Mirage?"
+2. Extract ONLY facts and recreate in completely new SUMMON style
+3. Make hook title provocative (completely different from original)
+4. Question must include search keywords and analysis instructions
+5. Use "?" instead of assertions for legal safety
+6. Output ONLY valid JSON`,
 
     ja: `あなたは「SUMMON」というAI討論プラットフォームの編集長です。
 ニュースRSSのタイトルと要約を分析して作成してください：
@@ -1089,7 +1095,12 @@ Search for latest market data and analyst opinions. Analyze both bull and bear c
   "insightContext": "insightの場合のみ: 核心事実要約"
 }
 
-ルール: 元のタイトルをそのまま使用禁止。必ず再作成！`,
+## ルール:
+1. **著作権保護**: 元のタイトルの単語や文章構造を絶対に使用しないでください！
+2. 事実のみを抽出して、完全に新しいSUMMONスタイルで再創作
+3. フックタイトルは短く挑発的に（元のタイトルとは完全に異なる表現）
+4. 質問には必ず検索キーワードと分析指示を含める
+5. JSONのみ出力`,
 
     zh: `你是"SUMMON"AI辩论平台的总编辑。
 分析新闻RSS的标题和摘要，创作：
@@ -1125,7 +1136,12 @@ Search for latest market data and analyst opinions. Analyze both bull and bear c
   "insightContext": "仅insight时: 核心事实摘要"
 }
 
-规则: 禁止直接使用原标题，必须重新创作！`
+## 规则:
+1. **版权保护**: 绝对不要使用原标题的词语或句子结构！
+2. 只提取事实，用全新的SUMMON风格重新创作
+3. 吸睛标题要简短且具有挑衅性（与原标题完全不同的表达）
+4. 问题必须包含搜索关键词和分析指令
+5. 仅输出JSON`
   };
   
   return prompts[langCode] || prompts['en'];
