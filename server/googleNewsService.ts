@@ -553,7 +553,7 @@ Generate synthesis:`;
     const result = await Promise.race([
       model.generateContent(prompt),
       new Promise<never>((_, reject) => 
-        setTimeout(() => reject(new Error('Synthesis timeout')), 10000)
+        setTimeout(() => reject(new Error('Synthesis timeout')), 15000)  // 15s timeout for parallel processing
       )
     ]);
 
@@ -594,17 +594,18 @@ Generate synthesis:`;
 }
 
 // Batch synthesize multiple clusters in parallel
+// Uses smaller batches + delay to avoid Gemini rate limiting
 async function synthesizeClusters(
   clusters: ArticleCluster[],
   langCode: string = 'ko',
-  maxParallel: number = 5
+  maxParallel: number = 3  // Reduced from 5 to avoid 429 errors
 ): Promise<Map<string, ClusterSynthesis>> {
   console.log(`[🤖 Synthesis] Processing ${clusters.length} clusters (${langCode})...`);
   const startTime = Date.now();
   
   const synthesisMap = new Map<string, ClusterSynthesis>();
   
-  // Process in batches to avoid rate limiting
+  // Process in smaller batches with delay to avoid rate limiting
   for (let i = 0; i < clusters.length; i += maxParallel) {
     const batch = clusters.slice(i, i + maxParallel);
     const promises = batch.map(cluster => 
@@ -618,6 +619,11 @@ async function synthesizeClusters(
         synthesisMap.set(result.value.id, result.value.result);
       }
     });
+    
+    // Small delay between batches to avoid rate limiting (except for last batch)
+    if (i + maxParallel < clusters.length) {
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
   }
   
   console.log(`[🤖 Synthesis] Completed ${synthesisMap.size}/${clusters.length} in ${Date.now() - startTime}ms`);
@@ -845,10 +851,23 @@ async function fetchAndProcessCategory(
     // ============================================================
     // 🤖 Step 3: AI SYNTHESIS per Cluster
     // ============================================================
-    // Process top 15 clusters max to limit AI calls
-    const clustersToProcess = clusters.slice(0, 15);
-    const synthesisMap = await synthesizeClusters(clustersToProcess, langCode, 5);
-    console.log(`[🤖 Step 3] Synthesized ${synthesisMap.size}/${clustersToProcess.length} clusters`);
+    // Pre-sort clusters by priority (volume + recency) BEFORE slicing
+    // This ensures we synthesize the most newsworthy clusters, not just first in RSS order
+    const now = Date.now();
+    const preSortedClusters = [...clusters].sort((a, b) => {
+      // Priority score: Volume (60%) + Recency (40%)
+      const aRecency = (now - new Date(a.latestPubDate).getTime()) / (24 * 60 * 60 * 1000); // days old
+      const bRecency = (now - new Date(b.latestPubDate).getTime()) / (24 * 60 * 60 * 1000);
+      const aScore = (a.volume * 0.6) + (Math.max(0, 7 - aRecency) * 0.4); // Newer = higher score
+      const bScore = (b.volume * 0.6) + (Math.max(0, 7 - bRecency) * 0.4);
+      return bScore - aScore;
+    });
+    
+    // Process top 10 clusters max to limit API calls (reduces 429 errors)
+    const MAX_CLUSTERS_TO_SYNTHESIZE = 10;
+    const clustersToProcess = preSortedClusters.slice(0, MAX_CLUSTERS_TO_SYNTHESIZE);
+    const synthesisMap = await synthesizeClusters(clustersToProcess, langCode, 3);
+    console.log(`[🤖 Step 3] Synthesized ${synthesisMap.size}/${clustersToProcess.length} clusters (pre-sorted by priority)`);
     
     // ============================================================
     // 📈 Step 4: WEIGHTED RANKING (Volume 50%, Recency 30%, Impact 20%)
@@ -863,11 +882,16 @@ async function fetchAndProcessCategory(
       const { cluster, synthesis, score, breakdown } = ranked;
       const representative = cluster.articles[0];  // Newest article
       
+      // Generate contextual blurb for debate UI (backward compatible)
+      const contextBlurb = cluster.volume > 1 
+        ? `${cluster.volume} sources reporting: ${cluster.keywords.slice(0, 3).join(', ')}`
+        : representative.cleanTitle;
+      
       return {
         id: `${category.id}-${idx}-${Date.now()}`,
         // Core display fields
         title: representative.title,  // Original for reference
-        transformedTitle: synthesis.aiHook,  // 🔥 displayTitle: AI provocative hook
+        transformedTitle: synthesis.aiHook,  // 🔥 displayTitle: AI provocative hook for UI
         verdictQuestion: synthesis.chatQuestion,  // 💬 Debate-sparking question
         // Search and context fields
         source: representative.source,
@@ -875,7 +899,8 @@ async function fetchAndProcessCategory(
         pubDate: cluster.latestPubDate,  // Newest in cluster
         section: category.id,
         titleType: 'insight' as const,
-        insightContext: synthesis.searchQuery,  // 🔍 searchQuery: Original title for factual search
+        insightContext: contextBlurb,  // 📝 Contextual blurb for debate UI (backward compatible)
+        searchQuery: synthesis.searchQuery,  // 🔍 Original title for factual Google Search
         // Category metadata
         categoryEmoji: category.emoji,
         categoryLabel: category.label,
@@ -1148,10 +1173,11 @@ export interface NewsItem {
   titleType?: 'conflict' | 'insight';  // 콘텐츠 유형 (기본: insight)
   sideA?: string;  // conflict 타입일 때 Side A 레이블
   sideB?: string;  // conflict 타입일 때 Side B 레이블
-  insightContext?: string;  // 🔍 searchQuery: Original title for factual search (NOT the AI hook)
+  insightContext?: string;  // 📝 Contextual blurb for the debate UI (kept for backward compatibility)
   categoryEmoji?: string;  // Category emoji (🔥, 🎮, etc.)
   categoryLabel?: string;  // Category label (NOW, GAME, etc.)
   // 🆕 Pipeline Metadata (from integrated 5-step process)
+  searchQuery?: string;  // 🔍 Original title for factual Google Search (NOT the AI hook)
   clusterSize?: number;  // Number of sources covering this story (Volume)
   controversyScore?: number;  // 1-10 impact rating from AI synthesis
   rankingScore?: number;  // Weighted priority score (Volume 50%, Recency 30%, Impact 20%)
