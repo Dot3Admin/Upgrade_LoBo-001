@@ -46,9 +46,19 @@ Key features include:
 - **Scheduled News Update System**: Zero-downtime background updates twice daily:
   - `liveNewsData` global variable - Atomic swap for instant API responses (0ms latency)
   - `runScheduledNewsUpdate()` - Fetches all 6 categories in parallel with AI hook generation
-  - `initializeLiveNews()` - Initializes data on server startup
+  - `initializeLiveNews()` - Initializes data on server startup with DB cache fallback
   - node-cron schedules at 08:00 & 20:00 KST (23:00 & 11:00 UTC)
   - `/api/news/category/:categoryId` serves pre-computed data instantly (no Gemini call)
+- **Live News DB Cache (Cold Start Support)**: Persists `liveNewsData` to PostgreSQL for instant availability on production cold starts:
+  - `live_news_cache` table stores full multi-country news data as JSONB (~360 items)
+  - `saveLiveNewsToDB()` - Auto-saves after each scheduled update (non-blocking)
+  - `loadLiveNewsFromDB()` - Loads cached data on server startup (~0.8s vs 17s fresh fetch)
+  - Stale-While-Revalidate pattern: Serves DB cache immediately, refreshes in background
+  - Solves "No news found" issue on production deployments after cold starts
+- **Category Content Filtering**: `excludeKeywords` field in `NEWS_CONFIG` filters off-topic articles:
+  - TECH category excludes game keywords (Nintendo, PlayStation, 마비노기) and finance keywords (FOMC, 금리, Bitcoin, XRP)
+  - Step 1.5 filter runs after RSS fetch, before clustering
+  - Logs filtered count: `[🚫 Step 1.5] Filtered N off-topic articles from {category}`
 - **News Card Snapshot System**: Preserves original news card context for shared conversation rooms:
   - `newsCardSnapshot` JSONB column in `groupChats` table stores full news card data (viralHook, cleanTitle, originalUrl, pubDate, etc.)
   - Double-guarded persistence: Frontend only sends snapshot on first question (`displayedMessages.length === 0`), backend only saves if snapshot is null
