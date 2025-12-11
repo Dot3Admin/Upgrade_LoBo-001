@@ -452,6 +452,65 @@ const CitationContent = ({ content, sources, metadata }: CitationContentProps) =
   );
 };
 
+// 📊 Step 107: Analytics Tracking Helper
+const generateVisitorId = (): string => {
+  let visitorId = localStorage.getItem('summon_visitor_id');
+  if (!visitorId) {
+    visitorId = 'v_' + crypto.randomUUID();
+    localStorage.setItem('summon_visitor_id', visitorId);
+  }
+  return visitorId;
+};
+
+const generateSessionId = (): string => {
+  let sessionId = sessionStorage.getItem('summon_session_id');
+  if (!sessionId) {
+    sessionId = 's_' + crypto.randomUUID();
+    sessionStorage.setItem('summon_session_id', sessionId);
+    sessionStorage.setItem('summon_session_start', Date.now().toString());
+  }
+  return sessionId;
+};
+
+const trackAnalyticsEvent = async (
+  eventType: string,
+  options?: {
+    topic?: string;
+    eventData?: any;
+    country?: string;
+    countryCode?: string;
+    pageUrl?: string;
+  }
+) => {
+  try {
+    const visitorId = generateVisitorId();
+    const sessionId = generateSessionId();
+    
+    await fetch('/api/summon/analytics/track', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        visitorId,
+        sessionId,
+        eventType,
+        eventData: options?.eventData || null,
+        topic: options?.topic || null,
+        country: options?.country || null,
+        countryCode: options?.countryCode || null,
+        pageUrl: options?.pageUrl || window.location.pathname,
+        deviceType: /Mobile|Android|iPhone/i.test(navigator.userAgent) ? 'mobile' : 'desktop',
+        browser: navigator.userAgent.includes('Chrome') ? 'Chrome' : 
+                 navigator.userAgent.includes('Firefox') ? 'Firefox' :
+                 navigator.userAgent.includes('Safari') ? 'Safari' : 'Other',
+        os: navigator.platform,
+        referrer: document.referrer || null,
+      }),
+    });
+  } catch (error) {
+    console.log('[📊 Analytics] Tracking failed (non-blocking):', error);
+  }
+};
+
 export default function CallNAskUnified({ embedCode, guestToken, agents, groupChatId, onAgentsUpdate }: CallNAskUnifiedProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -687,14 +746,39 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   });
   
-  // 🛑 Step 86: Component unmount cleanup
+  // 🛑 Step 86: Component unmount cleanup + 📊 Step 107: Analytics Session Tracking
   useEffect(() => {
     isComponentMountedRef.current = true;
+    
+    // 📊 Step 107: Page View & Session Start Tracking
+    trackAnalyticsEvent('page_view', {
+      pageUrl: window.location.pathname,
+    });
+    trackAnalyticsEvent('session_start', {
+      pageUrl: window.location.pathname,
+    });
+    
+    // Session end tracking on page unload
+    const handleUnload = () => {
+      const sessionStart = sessionStorage.getItem('summon_session_start');
+      if (sessionStart) {
+        const durationSeconds = Math.floor((Date.now() - parseInt(sessionStart)) / 1000);
+        const sessionId = sessionStorage.getItem('summon_session_id');
+        if (sessionId) {
+          navigator.sendBeacon('/api/summon/analytics/end-session', JSON.stringify({
+            sessionId,
+            durationSeconds,
+          }));
+        }
+      }
+    };
+    window.addEventListener('beforeunload', handleUnload);
     
     return () => {
       isComponentMountedRef.current = false;
       // 진행 중인 모든 스트리밍 요청 취소
       abortAllRequests();
+      window.removeEventListener('beforeunload', handleUnload);
     };
   }, []);
   
@@ -1876,6 +1960,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }
     }
     
+    // 📊 Step 107: Analytics Tracking
+    trackAnalyticsEvent(isFollowUpQuestion ? 'followup_search' : 'query_search', {
+      topic: input.slice(0, 100),
+      country: countryConfig.name,
+      countryCode: countryConfig.code,
+    });
+    
     scenarioMutation.mutate({ 
       question: input,
       mainCharacter: extractedMainCharacter,
@@ -1940,6 +2031,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 🧠 Step 51 Fix: Deep Search를 위해 원래 질문 저장
     setLastDebateQuestion(fullQuestion);
+    
+    // 📊 Step 107: Analytics Tracking - Hot Topic / Speaker Chip Click
+    trackAnalyticsEvent('perspective_click', {
+      topic: fullQuestion.slice(0, 100),
+      country: countryConfig.name,
+      countryCode: countryConfig.code,
+    });
     
     // 시나리오 생성 API 호출
     // 🎯 Step 59: Hot Topic은 시스템 생성 질문이므로 Deep Search 리셋 안함
@@ -2341,6 +2439,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         <button
                           key={news.id}
                           onClick={() => {
+                            // 📊 Step 107: Analytics Tracking - News Card Click
+                            trackAnalyticsEvent('card_click', {
+                              topic: (news.transformedTitle || news.title).slice(0, 100),
+                              country: countryConfig.name,
+                              countryCode: countryConfig.code,
+                            });
+                            
                             setMessageInput(news.verdictQuestion);
                             // 🎯 Step 82: URL 기반 캐싱 - sourceUrl (DB) 또는 link (RSS) 사용
                             submitQuestion(news.verdictQuestion, false, news.sourceUrl || news.link);

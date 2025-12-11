@@ -15162,29 +15162,48 @@ Output only valid JSON, no additional text.`;
   // 📊 Step 107: SUMMON Analytics Dashboard APIs
   // ============================================================
 
+  // 허용된 이벤트 타입 enum
+  const ALLOWED_EVENT_TYPES = [
+    'page_view', 'session_start', 'session_end',
+    'card_click', 'query_search', 'followup_search', 'perspective_click', 'share_click'
+  ] as const;
+
   // 이벤트 트래킹 API - 프론트엔드에서 이벤트 기록
   app.post('/api/summon/analytics/track', async (req, res) => {
     try {
       const { visitorId, sessionId, eventType, eventData, topic, country, countryCode, city, deviceType, browser, os, referrer, pageUrl } = req.body;
 
-      if (!visitorId || !sessionId || !eventType) {
-        return res.status(400).json({ message: "visitorId, sessionId, and eventType are required" });
+      // 필수 필드 검증
+      if (!visitorId || typeof visitorId !== 'string' || visitorId.length > 100) {
+        return res.status(400).json({ message: "Invalid visitorId" });
+      }
+      if (!sessionId || typeof sessionId !== 'string' || sessionId.length > 100) {
+        return res.status(400).json({ message: "Invalid sessionId" });
+      }
+      if (!eventType || !ALLOWED_EVENT_TYPES.includes(eventType)) {
+        return res.status(400).json({ message: `Invalid eventType. Allowed: ${ALLOWED_EVENT_TYPES.join(', ')}` });
       }
 
+      // 문자열 필드 정제 (최대 길이 제한)
+      const sanitize = (val: any, maxLen: number): string | null => {
+        if (!val || typeof val !== 'string') return null;
+        return val.slice(0, maxLen);
+      };
+
       await db.insert(summonAnalytics).values({
-        visitorId,
-        sessionId,
+        visitorId: visitorId.slice(0, 100),
+        sessionId: sessionId.slice(0, 100),
         eventType,
-        eventData: eventData || null,
-        topic: topic || null,
-        country: country || null,
-        countryCode: countryCode || null,
-        city: city || null,
-        deviceType: deviceType || null,
-        browser: browser || null,
-        os: os || null,
-        referrer: referrer || null,
-        pageUrl: pageUrl || null,
+        eventData: eventData ? JSON.stringify(eventData).slice(0, 1000) : null,
+        topic: sanitize(topic, 200),
+        country: sanitize(country, 100),
+        countryCode: sanitize(countryCode, 10),
+        city: sanitize(city, 100),
+        deviceType: sanitize(deviceType, 50),
+        browser: sanitize(browser, 50),
+        os: sanitize(os, 50),
+        referrer: sanitize(referrer, 500),
+        pageUrl: sanitize(pageUrl, 500),
       });
 
       // 세션 통계 업데이트
@@ -15242,16 +15261,29 @@ Output only valid JSON, no additional text.`;
     try {
       const { sessionId, durationSeconds } = req.body;
 
-      if (!sessionId) {
-        return res.status(400).json({ message: "sessionId is required" });
+      // 세션 ID 검증
+      if (!sessionId || typeof sessionId !== 'string' || sessionId.length > 100) {
+        return res.status(400).json({ message: "Invalid sessionId" });
       }
 
-      await db.update(summonSessions)
-        .set({
-          endedAt: new Date(),
-          durationSeconds: durationSeconds || 0,
-        })
-        .where(eq(summonSessions.sessionId, sessionId));
+      // 세션 존재 확인 후 업데이트 (존재하지 않으면 무시)
+      const existingSession = await db.select({ id: summonSessions.id })
+        .from(summonSessions)
+        .where(eq(summonSessions.sessionId, sessionId))
+        .limit(1);
+
+      if (existingSession.length > 0) {
+        const duration = typeof durationSeconds === 'number' && durationSeconds >= 0 
+          ? Math.min(durationSeconds, 86400) // 최대 24시간
+          : 0;
+
+        await db.update(summonSessions)
+          .set({
+            endedAt: new Date(),
+            durationSeconds: duration,
+          })
+          .where(eq(summonSessions.sessionId, sessionId));
+      }
 
       res.json({ success: true });
     } catch (error) {
