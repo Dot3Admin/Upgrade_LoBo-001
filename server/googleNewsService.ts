@@ -1,6 +1,6 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { db } from './db';
-import { newsCache as newsCacheTable, newsCacheMeta } from '../shared/schema';
+import { newsCache as newsCacheTable, newsCacheMeta, liveNewsCache } from '../shared/schema';
 import { eq } from 'drizzle-orm';
 
 // ============================================================
@@ -870,6 +870,94 @@ export function getAvailableCountries(): string[] {
 }
 
 // ============================================================
+// 💾 LIVE NEWS DB PERSISTENCE (Cold Start Support)
+// ============================================================
+// Save/Load liveNewsData to DB for instant availability on cold start
+// ============================================================
+
+// Save liveNewsData to DB
+async function saveLiveNewsToDB(): Promise<void> {
+  if (!liveNewsData) {
+    console.log('[LiveNews DB] No data to save');
+    return;
+  }
+  
+  try {
+    console.log('[LiveNews DB] Saving liveNewsData to DB...');
+    const startTime = Date.now();
+    
+    // Count total items across all countries
+    let totalItems = 0;
+    for (const countryCode of Object.keys(liveNewsData.byCountry)) {
+      const countryData = liveNewsData.byCountry[countryCode];
+      for (const categoryId of Object.keys(countryData.categories)) {
+        totalItems += countryData.categories[categoryId].items.length;
+      }
+    }
+    
+    // Upsert: Delete existing and insert new
+    try {
+      await db.delete(liveNewsCache).where(eq(liveNewsCache.dataKey, 'live_news'));
+    } catch (tableError: any) {
+      // Table might not exist yet (first run before migration)
+      if (tableError?.message?.includes('does not exist') || tableError?.code === '42P01') {
+        console.log('[LiveNews DB] Table not found, skipping save (run db:push to create)');
+        return;
+      }
+      throw tableError;
+    }
+    
+    await db.insert(liveNewsCache).values({
+      dataKey: 'live_news',
+      data: liveNewsData,
+      lastUpdated: new Date(liveNewsData.lastUpdated),
+      nextUpdate: liveNewsData.nextUpdate ? new Date(liveNewsData.nextUpdate) : null,
+      itemCount: totalItems
+    });
+    
+    console.log(`[LiveNews DB] ✅ Saved ${totalItems} items in ${Date.now() - startTime}ms`);
+  } catch (error) {
+    console.error('[LiveNews DB] ❌ Failed to save:', error);
+  }
+}
+
+// Load liveNewsData from DB (for cold start)
+async function loadLiveNewsFromDB(): Promise<boolean> {
+  try {
+    console.log('[LiveNews DB] Loading liveNewsData from DB...');
+    const startTime = Date.now();
+    
+    let rows;
+    try {
+      rows = await db.select().from(liveNewsCache).where(eq(liveNewsCache.dataKey, 'live_news'));
+    } catch (tableError: any) {
+      // Table might not exist yet
+      if (tableError?.message?.includes('does not exist') || tableError?.code === '42P01') {
+        console.log('[LiveNews DB] Table not found, skipping load');
+        return false;
+      }
+      throw tableError;
+    }
+    
+    if (rows.length === 0) {
+      console.log('[LiveNews DB] No cached data in DB');
+      return false;
+    }
+    
+    const cached = rows[0];
+    
+    // Restore liveNewsData from JSON
+    liveNewsData = cached.data as LiveNewsData;
+    
+    console.log(`[LiveNews DB] ✅ Loaded ${cached.itemCount} items in ${Date.now() - startTime}ms`);
+    return true;
+  } catch (error) {
+    console.error('[LiveNews DB] ❌ Failed to load:', error);
+    return false;
+  }
+}
+
+// ============================================================
 // 🚀 FINAL INTEGRATED NEWS PIPELINE (5-Step Process)
 // ============================================================
 // Replaces the old simple fetch → hook approach with:
@@ -1133,6 +1221,10 @@ export async function runScheduledNewsUpdate(): Promise<boolean> {
       };
       
       console.log(`[ScheduledNews] ✅ Multi-country update complete! ${countriesWithData}/${SUPPORTED_COUNTRIES.length} countries, ${totalSuccessCount} total categories, ${Date.now() - startTime}ms`);
+      
+      // 💾 Save to DB for cold start support (non-blocking)
+      saveLiveNewsToDB().catch(err => console.error('[ScheduledNews] DB save failed:', err));
+      
       return true;
     } else {
       console.error('[ScheduledNews] ❌ No countries fetched, keeping old data');
@@ -1154,6 +1246,24 @@ export async function initializeLiveNews(): Promise<void> {
   }
   
   console.log('[ScheduledNews] 🚀 Initializing live news data...');
+  
+  // 1단계: DB에서 로드 시도 (콜드 스타트 시 즉시 사용 가능)
+  const loadedFromDB = await loadLiveNewsFromDB();
+  
+  if (loadedFromDB && isLiveNewsReady()) {
+    console.log('[ScheduledNews] ✅ Loaded from DB cache (instant ready)');
+    
+    // 백그라운드에서 fresh 데이터 fetch (사용자 대기 없음)
+    setTimeout(async () => {
+      console.log('[ScheduledNews] 🔄 Background refresh starting...');
+      await runScheduledNewsUpdate();
+    }, 2000); // 2초 후 백그라운드 refresh
+    
+    return;
+  }
+  
+  // 2단계: DB에 캐시가 없으면 동기적으로 fetch (최초 실행)
+  console.log('[ScheduledNews] No DB cache, fetching fresh data...');
   await runScheduledNewsUpdate();
 }
 

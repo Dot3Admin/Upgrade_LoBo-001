@@ -921,6 +921,23 @@ export type InsertNewsCacheMeta = z.infer<typeof insertNewsCacheMetaSchema>;
 export type NewsCacheMeta = typeof newsCacheMeta.$inferSelect;
 
 // ============================================================================
+// 라이브 뉴스 캐시 - Multi-Country Live News Cache (for cold start)
+// ============================================================================
+// liveNewsData 전체를 JSON으로 저장 (6개국 × 6카테고리 = ~360개 뉴스 아이템)
+export const liveNewsCache = pgTable("live_news_cache", {
+  id: serial("id").primaryKey(),
+  dataKey: varchar("data_key", { length: 50 }).notNull().unique().default("live_news"), // Always "live_news"
+  data: jsonb("data").notNull(), // Full liveNewsData JSON
+  lastUpdated: timestamp("last_updated").notNull(),
+  nextUpdate: timestamp("next_update"),
+  itemCount: integer("item_count").default(0), // Total news items across all countries
+});
+
+export const insertLiveNewsCacheSchema = createInsertSchema(liveNewsCache).omit({ id: true });
+export type InsertLiveNewsCache = z.infer<typeof insertLiveNewsCacheSchema>;
+export type LiveNewsCache = typeof liveNewsCache.$inferSelect;
+
+// ============================================================================
 // 통합된 채팅 시스템 - Unified Chat System
 // ============================================================================
 
