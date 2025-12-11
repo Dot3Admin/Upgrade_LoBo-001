@@ -13333,8 +13333,9 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     try {
       const roomId = parseInt(req.params.roomId);
       const userId = req.user?.id || 'guest';
+      const { newsCardSnapshot } = req.body; // 📸 뉴스 카드 스냅샷 (선택적)
       
-      console.log('[🔄 CLONE] 채팅방 복사 요청:', { roomId, userId });
+      console.log('[🔄 CLONE] 채팅방 복사 요청:', { roomId, userId, hasNewsSnapshot: !!newsCardSnapshot });
       
       // 1. 원본 채팅방 조회
       const originalRoom = await storage.getGroupChat(roomId);
@@ -13372,6 +13373,8 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         provider: 'gemini',
         model: 'gemini-2.5-flash',
         temperature: originalRoom.temperature ?? 0.35,
+        // 📸 뉴스 카드 스냅샷 저장 (뉴스 업데이트 후에도 원본 컨텍스트 유지)
+        newsCardSnapshot: newsCardSnapshot || null,
       });
       
       console.log('[✅ CLONE] 새 채팅방 생성 완료:', { 
