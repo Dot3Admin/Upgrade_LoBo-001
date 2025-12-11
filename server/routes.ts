@@ -5786,9 +5786,14 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/embed/:embedCode/scenario', async (req: any, res) => {
     try {
       const embedCode = req.params.embedCode;
-      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery } = req.body;
+      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot } = req.body;
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
+      
+      // 📸 뉴스 카드 스냅샷 로깅
+      if (newsCardSnapshot) {
+        console.log(`[📸 Snapshot] News card snapshot received: viralHook="${(newsCardSnapshot.transformedTitle || '').substring(0, 40)}..."`);
+      }
       
       // 🎯 Step 83: 뉴스 URL 로깅 (캐시 키로 활용)
       if (sourceUrl) {
@@ -5853,6 +5858,20 @@ export async function setupDocumentFix(app: Express) {
       
       if (!groupChat.embedEnabled && !groupChat.callnaskEnabled) {
         return res.status(403).json({ message: "This chat is not embeddable" });
+      }
+      
+      // 📸 뉴스 카드 스냅샷 저장 (첫 질문일 때만, 이미 저장되어 있으면 스킵)
+      // 스냅샷은 공유 URL에서 뉴스 업데이트 후에도 원본 컨텍스트 유지하기 위해 사용
+      if (newsCardSnapshot && !isFollowUp && !groupChat.newsCardSnapshot) {
+        try {
+          await storage.updateGroupChat(groupChat.id, {
+            newsCardSnapshot: newsCardSnapshot
+          });
+          console.log(`[📸 Snapshot] ✅ Saved news card snapshot to group chat ${groupChat.id}`);
+        } catch (snapshotError) {
+          console.error(`[📸 Snapshot] ⚠️ Failed to save snapshot:`, snapshotError);
+          // 스냅샷 저장 실패해도 토론은 계속 진행
+        }
       }
 
       // 사용자 질문 메시지 저장
