@@ -285,6 +285,409 @@ async function generateViralHooksForItems(
 }
 
 // ============================================================
+// 🧠 FINAL INTEGRATED NEWS PIPELINE (5-Step Process)
+// ============================================================
+// Step 1: Fetch 40-50 RSS items (The Pool)
+// Step 2: Cluster by similarity > 0.65, 2+ shared keywords
+// Step 3: AI Synthesis per cluster (aiHook, chatQuestion, controversyScore)
+// Step 4: Weighted Ranking (Volume 50%, Recency 30%, Impact 20%)
+// Step 5: Return Top 10-12 clusters
+
+// ============================================================
+// 📊 Step 2: Article Clustering Algorithm
+// ============================================================
+
+interface RawArticle {
+  title: string;
+  cleanTitle: string;
+  source: string;
+  link: string;
+  pubDate: string;
+}
+
+interface ArticleCluster {
+  id: string;
+  articles: RawArticle[];
+  representativeTitle: string;  // Original title for search
+  keywords: string[];
+  latestPubDate: string;
+  volume: number;  // Number of articles in cluster
+}
+
+// Extract keywords from a title (simple tokenization)
+function extractKeywords(title: string): string[] {
+  // Remove common stop words and extract meaningful words
+  const stopWords = new Set([
+    'the', 'a', 'an', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
+    'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could', 'should',
+    'may', 'might', 'must', 'shall', 'can', 'of', 'at', 'by', 'for', 'with',
+    'about', 'against', 'between', 'into', 'through', 'during', 'before', 'after',
+    'above', 'below', 'to', 'from', 'up', 'down', 'in', 'out', 'on', 'off',
+    'over', 'under', 'again', 'further', 'then', 'once', 'here', 'there', 'when',
+    'where', 'why', 'how', 'all', 'each', 'few', 'more', 'most', 'other', 'some',
+    'such', 'no', 'nor', 'not', 'only', 'own', 'same', 'so', 'than', 'too', 'very',
+    'just', 'and', 'but', 'if', 'or', 'because', 'as', 'until', 'while', 'that',
+    'this', 'these', 'those', 'what', 'which', 'who', 'whom', 'whose',
+    // Korean stop words
+    '이', '그', '저', '것', '수', '등', '및', '또', '는', '은', '을', '를', '의', '가',
+    // News source indicators
+    'news', 'report', 'update', 'breaking', 'exclusive', 'live', 'latest'
+  ]);
+  
+  // Clean and tokenize
+  const cleaned = title
+    .toLowerCase()
+    .replace(/[^\w\s가-힣ぁ-んァ-ン一-龯]/g, ' ')  // Keep letters, numbers, Korean, Japanese
+    .replace(/\s+/g, ' ')
+    .trim();
+  
+  const words = cleaned.split(' ').filter(word => 
+    word.length > 2 && !stopWords.has(word) && !/^\d+$/.test(word)
+  );
+  
+  return [...new Set(words)];  // Remove duplicates
+}
+
+// Calculate title similarity using Jaccard coefficient + keyword overlap
+function calculateSimilarity(title1: string, title2: string): { similarity: number; sharedKeywords: number } {
+  const kw1 = extractKeywords(title1);
+  const kw2 = extractKeywords(title2);
+  
+  if (kw1.length === 0 || kw2.length === 0) {
+    return { similarity: 0, sharedKeywords: 0 };
+  }
+  
+  const set1 = new Set(kw1);
+  const set2 = new Set(kw2);
+  
+  // Calculate intersection
+  const intersection = [...set1].filter(kw => set2.has(kw));
+  const union = new Set([...set1, ...set2]);
+  
+  // Jaccard similarity
+  const jaccardSimilarity = intersection.length / union.size;
+  
+  return {
+    similarity: jaccardSimilarity,
+    sharedKeywords: intersection.length
+  };
+}
+
+// Cluster articles based on similarity threshold
+function clusterArticles(articles: RawArticle[]): ArticleCluster[] {
+  console.log(`[🧩 Clustering] Starting with ${articles.length} articles...`);
+  
+  const clusters: ArticleCluster[] = [];
+  const assigned = new Set<number>();
+  
+  for (let i = 0; i < articles.length; i++) {
+    if (assigned.has(i)) continue;
+    
+    const cluster: RawArticle[] = [articles[i]];
+    assigned.add(i);
+    
+    for (let j = i + 1; j < articles.length; j++) {
+      if (assigned.has(j)) continue;
+      
+      const { similarity, sharedKeywords } = calculateSimilarity(
+        articles[i].cleanTitle,
+        articles[j].cleanTitle
+      );
+      
+      // Strict grouping: similarity > 0.65 AND 2+ shared keywords
+      if (similarity > 0.65 && sharedKeywords >= 2) {
+        cluster.push(articles[j]);
+        assigned.add(j);
+      }
+    }
+    
+    // Sort cluster by pubDate (newest first)
+    cluster.sort((a, b) => 
+      new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime()
+    );
+    
+    // Representative = newest article (most up-to-date)
+    const representative = cluster[0];
+    const allKeywords = cluster.flatMap(a => extractKeywords(a.cleanTitle));
+    const uniqueKeywords = [...new Set(allKeywords)];
+    
+    clusters.push({
+      id: `cluster-${i}-${Date.now()}`,
+      articles: cluster,
+      representativeTitle: representative.cleanTitle,
+      keywords: uniqueKeywords.slice(0, 10),
+      latestPubDate: representative.pubDate,
+      volume: cluster.length
+    });
+  }
+  
+  console.log(`[🧩 Clustering] Created ${clusters.length} clusters from ${articles.length} articles`);
+  return clusters;
+}
+
+// ============================================================
+// 🤖 Step 3: AI Synthesis per Cluster (Gemini)
+// ============================================================
+
+interface ClusterSynthesis {
+  aiHook: string;           // Viral provocative title (max 40 chars)
+  chatQuestion: string;     // Debate-sparking question
+  controversyScore: number; // 1-10 intensity rating
+  searchQuery: string;      // Original title for factual search
+}
+
+// Language-specific synthesis prompts
+const SYNTHESIS_PROMPTS: Record<string, string> = {
+  ko: `You are a witty news analyst. Given a cluster of related news articles, synthesize them into a single provocative summary.
+
+OUTPUT FORMAT (JSON only):
+{
+  "aiHook": "40자 이내의 자극적인 한국어 제목 (반말, 도발적)",
+  "chatQuestion": "찬반 토론을 유발하는 질문 (50자 이내)",
+  "controversyScore": 1-10 (사회적 파급력/논란 정도)
+}
+
+RULES:
+- aiHook: 반말 사용, 자극적이고 호기심 유발, 40자 이내
+- chatQuestion: "~일까?", "~vs ~?" 형식
+- controversyScore: 1=일상, 5=화제, 10=대란
+- Output ONLY valid JSON, no explanation`,
+
+  en: `You are a witty news analyst. Given a cluster of related news articles, synthesize them into a single provocative summary.
+
+OUTPUT FORMAT (JSON only):
+{
+  "aiHook": "Provocative English title under 50 chars (casual, edgy)",
+  "chatQuestion": "Debate-sparking question under 80 chars",
+  "controversyScore": 1-10 (social impact/controversy level)
+}
+
+RULES:
+- aiHook: Casual tone, provocative, curiosity-inducing, under 50 chars
+- chatQuestion: Format like "Is X really...?" or "X vs Y: who wins?"
+- controversyScore: 1=mundane, 5=trending, 10=explosive
+- Output ONLY valid JSON, no explanation`,
+
+  ja: `あなたは機知に富んだニュースアナリストです。関連ニュース記事のクラスターを1つの刺激的な要約に統合してください。
+
+OUTPUT FORMAT (JSON only):
+{
+  "aiHook": "35文字以内の刺激的な日本語タイトル（カジュアル）",
+  "chatQuestion": "議論を誘発する質問（50文字以内）",
+  "controversyScore": 1-10 (社会的影響度)
+}
+
+RULES:
+- aiHook: カジュアルなトーン、挑発的、好奇心を刺激、35文字以内
+- chatQuestion: 「〜なのか？」「〜vs〜」形式
+- controversyScore: 1=日常、5=話題、10=大騒動
+- 有効なJSONのみ出力`,
+
+  de: `Du bist ein witziger Nachrichtenanalyst. Fasse einen Cluster verwandter Nachrichtenartikel zu einer provokativen Zusammenfassung zusammen.
+
+OUTPUT FORMAT (JSON only):
+{
+  "aiHook": "Provokativer deutscher Titel unter 50 Zeichen (lässig)",
+  "chatQuestion": "Debatte auslösende Frage unter 80 Zeichen",
+  "controversyScore": 1-10 (gesellschaftliche Auswirkung)
+}
+
+RULES:
+- aiHook: Lässiger Ton, provokant, neugierig machend, unter 50 Zeichen
+- controversyScore: 1=alltäglich, 5=trending, 10=explosiv
+- Gib NUR gültiges JSON aus`,
+
+  fr: `Tu es un analyste d'actualités sarcastique. Synthétise un groupe d'articles connexes en un résumé provocant.
+
+OUTPUT FORMAT (JSON only):
+{
+  "aiHook": "Titre français provocant de moins de 50 caractères (familier)",
+  "chatQuestion": "Question déclenchant le débat de moins de 80 caractères",
+  "controversyScore": 1-10 (impact social/niveau de controverse)
+}
+
+RULES:
+- aiHook: Ton décontracté, provocant, suscitant la curiosité, moins de 50 caractères
+- controversyScore: 1=banal, 5=tendance, 10=explosif
+- Ne produis QUE du JSON valide`
+};
+
+// Synthesize a cluster using Gemini AI
+async function synthesizeCluster(
+  cluster: ArticleCluster,
+  langCode: string = 'ko'
+): Promise<ClusterSynthesis | null> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    console.warn('[Synthesis] No GEMINI_API_KEY');
+    return null;
+  }
+
+  try {
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-2.0-flash-lite',
+      generationConfig: {
+        maxOutputTokens: 200,
+        temperature: 0.8,
+      }
+    });
+
+    const systemPrompt = SYNTHESIS_PROMPTS[langCode] || SYNTHESIS_PROMPTS['en'];
+    
+    // Prepare article summaries for the cluster
+    const articleSummaries = cluster.articles
+      .slice(0, 5)  // Max 5 articles to keep prompt size manageable
+      .map((a, i) => `${i + 1}. [${a.source}] ${a.cleanTitle} (${a.pubDate})`)
+      .join('\n');
+
+    const prompt = `${systemPrompt}
+
+CLUSTER (${cluster.volume} related articles, newest first):
+${articleSummaries}
+
+KEYWORDS: ${cluster.keywords.join(', ')}
+
+Generate synthesis:`;
+
+    const result = await Promise.race([
+      model.generateContent(prompt),
+      new Promise<never>((_, reject) => 
+        setTimeout(() => reject(new Error('Synthesis timeout')), 10000)
+      )
+    ]);
+
+    if (!result || typeof result === 'string') {
+      return null;
+    }
+
+    const response = await result.response;
+    const text = response.text().trim();
+    
+    // Parse JSON response
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      console.warn('[Synthesis] Failed to parse JSON from:', text.substring(0, 100));
+      return null;
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]);
+    
+    return {
+      aiHook: parsed.aiHook || cluster.representativeTitle.substring(0, 40),
+      chatQuestion: parsed.chatQuestion || `${cluster.representativeTitle}. What do you think?`,
+      controversyScore: Math.min(10, Math.max(1, parsed.controversyScore || 5)),
+      searchQuery: cluster.representativeTitle  // Original title for factual search
+    };
+  } catch (error) {
+    console.warn(`[Synthesis] Failed for cluster ${cluster.id}:`, 
+      error instanceof Error ? error.message : 'Unknown error');
+    
+    // Fallback synthesis
+    return {
+      aiHook: cluster.representativeTitle.substring(0, 40),
+      chatQuestion: `${cluster.representativeTitle}. What do you think?`,
+      controversyScore: 5,
+      searchQuery: cluster.representativeTitle
+    };
+  }
+}
+
+// Batch synthesize multiple clusters in parallel
+async function synthesizeClusters(
+  clusters: ArticleCluster[],
+  langCode: string = 'ko',
+  maxParallel: number = 5
+): Promise<Map<string, ClusterSynthesis>> {
+  console.log(`[🤖 Synthesis] Processing ${clusters.length} clusters (${langCode})...`);
+  const startTime = Date.now();
+  
+  const synthesisMap = new Map<string, ClusterSynthesis>();
+  
+  // Process in batches to avoid rate limiting
+  for (let i = 0; i < clusters.length; i += maxParallel) {
+    const batch = clusters.slice(i, i + maxParallel);
+    const promises = batch.map(cluster => 
+      synthesizeCluster(cluster, langCode).then(result => ({ id: cluster.id, result }))
+    );
+    
+    const results = await Promise.allSettled(promises);
+    
+    results.forEach(result => {
+      if (result.status === 'fulfilled' && result.value.result) {
+        synthesisMap.set(result.value.id, result.value.result);
+      }
+    });
+  }
+  
+  console.log(`[🤖 Synthesis] Completed ${synthesisMap.size}/${clusters.length} in ${Date.now() - startTime}ms`);
+  return synthesisMap;
+}
+
+// ============================================================
+// 📈 Step 4: Weighted Ranking Algorithm
+// ============================================================
+
+interface RankedCluster {
+  cluster: ArticleCluster;
+  synthesis: ClusterSynthesis;
+  score: number;
+  breakdown: {
+    volumeScore: number;      // 50% weight
+    recencyScore: number;     // 30% weight
+    impactScore: number;      // 20% weight
+  };
+}
+
+function rankClusters(
+  clusters: ArticleCluster[],
+  synthesisMap: Map<string, ClusterSynthesis>,
+  topN: number = 12
+): RankedCluster[] {
+  console.log(`[📈 Ranking] Scoring ${clusters.length} clusters...`);
+  
+  // Calculate max values for normalization
+  const maxVolume = Math.max(...clusters.map(c => c.volume), 1);
+  const now = Date.now();
+  const oldestTime = Math.min(...clusters.map(c => new Date(c.latestPubDate).getTime()));
+  const timeRange = now - oldestTime || 1;
+  
+  const rankedClusters: RankedCluster[] = clusters
+    .filter(cluster => synthesisMap.has(cluster.id))
+    .map(cluster => {
+      const synthesis = synthesisMap.get(cluster.id)!;
+      
+      // Volume Score (50%): More coverage = higher score
+      const volumeScore = (cluster.volume / maxVolume) * 50;
+      
+      // Recency Score (30%): Newer = higher score
+      const articleTime = new Date(cluster.latestPubDate).getTime();
+      const recencyScore = ((articleTime - oldestTime) / timeRange) * 30;
+      
+      // Impact Score (20%): Higher controversy = higher score
+      const impactScore = (synthesis.controversyScore / 10) * 20;
+      
+      const totalScore = volumeScore + recencyScore + impactScore;
+      
+      return {
+        cluster,
+        synthesis,
+        score: totalScore,
+        breakdown: {
+          volumeScore: Math.round(volumeScore * 10) / 10,
+          recencyScore: Math.round(recencyScore * 10) / 10,
+          impactScore: Math.round(impactScore * 10) / 10
+        }
+      };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, topN);
+  
+  console.log(`[📈 Ranking] Selected top ${rankedClusters.length} clusters`);
+  return rankedClusters;
+}
+
+// ============================================================
 // 📅 Scheduled News Update System (Twice Daily)
 // ============================================================
 // Zero-downtime background updates at 08:00 and 20:00 KST
@@ -379,19 +782,28 @@ export function getAvailableCountries(): string[] {
   return Object.keys(liveNewsData.byCountry);
 }
 
-// Fetch and process a single category (internal helper)
+// ============================================================
+// 🚀 FINAL INTEGRATED NEWS PIPELINE (5-Step Process)
+// ============================================================
+// Replaces the old simple fetch → hook approach with:
+// Fetch 40-50 → Cluster → AI Synthesis → Rank → Top 10-12
+
 async function fetchAndProcessCategory(
   category: NewsCategoryConfig,
   countryCode: string = 'KR',
   langCode: string = 'ko'
 ): Promise<CachedNews> {
   const feedUrl = buildCategoryRSSUrl(category, countryCode, langCode);
-  console.log(`[ScheduledNews] Fetching ${category.id}...`);
+  const pipelineStart = Date.now();
+  console.log(`[🚀 Pipeline] Starting ${category.id} for ${countryCode}...`);
   
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 30000);
   
   try {
+    // ============================================================
+    // 📥 Step 1: FETCH 40-50 RSS Items (The Pool)
+    // ============================================================
     const response = await fetch(feedUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -410,50 +822,73 @@ async function fetchAndProcessCategory(
     const xml = await response.text();
     const rawItems = parseRSSXML(xml);
     
-    // Prepare items for hook generation
-    const slicedItems = rawItems.slice(0, 15);
-    const itemsForHooks = slicedItems.map(item => ({
+    // Take 40-50 items for clustering (instead of 10-15)
+    const POOL_SIZE = 45;
+    const poolItems = rawItems.slice(0, POOL_SIZE);
+    console.log(`[📥 Step 1] Fetched ${poolItems.length} items for ${category.id}`);
+    
+    // Convert to RawArticle format for clustering
+    const articles: RawArticle[] = poolItems.map(item => ({
       title: item.title,
-      cleanTitle: item.title.replace(/\s*-\s*[^-]+$/, '').trim()
+      cleanTitle: item.title.replace(/\s*-\s*[^-]+$/, '').trim(),
+      source: item.source,
+      link: item.link,
+      pubDate: item.pubDate
     }));
     
-    // Generate AI viral hooks in parallel (with language-specific prompts)
-    let hookMap: Map<string, string> = new Map();
-    try {
-      hookMap = await generateViralHooksForItems(itemsForHooks, 10, langCode);
-    } catch (hookError) {
-      console.warn(`[ScheduledNews] Hook generation failed for ${category.id} (${langCode}), using fallback`);
-    }
+    // ============================================================
+    // 🧩 Step 2: CLUSTER Articles (Strict Grouping)
+    // ============================================================
+    const clusters = clusterArticles(articles);
+    console.log(`[🧩 Step 2] Created ${clusters.length} clusters from ${articles.length} articles`);
     
-    // 🌍 Language-specific verdict question templates
-    const verdictTemplates: Record<string, (title: string) => string> = {
-      ko: (t) => `${t}. 이 상황에서 찬성측과 반대측은 어떻게 생각할까?`,
-      en: (t) => `${t}. What do the supporters and critics think?`,
-      ja: (t) => `${t}。賛成派と反対派はどう考えているのか？`,
-      de: (t) => `${t}. Was denken Befürworter und Kritiker?`,
-      fr: (t) => `${t}. Qu'en pensent les partisans et les opposants ?`
-    };
-    const getVerdictQuestion = verdictTemplates[langCode] || verdictTemplates['en'];
+    // ============================================================
+    // 🤖 Step 3: AI SYNTHESIS per Cluster
+    // ============================================================
+    // Process top 15 clusters max to limit AI calls
+    const clustersToProcess = clusters.slice(0, 15);
+    const synthesisMap = await synthesizeClusters(clustersToProcess, langCode, 5);
+    console.log(`[🤖 Step 3] Synthesized ${synthesisMap.size}/${clustersToProcess.length} clusters`);
     
-    // Transform items with AI hooks
-    const items: NewsItem[] = slicedItems.map((item, idx) => {
-      const cleanTitle = item.title.replace(/\s*-\s*[^-]+$/, '').trim();
-      const aiHook = hookMap.get(item.title) || cleanTitle;
+    // ============================================================
+    // 📈 Step 4: WEIGHTED RANKING (Volume 50%, Recency 30%, Impact 20%)
+    // ============================================================
+    const rankedClusters = rankClusters(clustersToProcess, synthesisMap, 12);
+    console.log(`[📈 Step 4] Ranked top ${rankedClusters.length} clusters`);
+    
+    // ============================================================
+    // 📦 Step 5: FRONTEND DATA MAPPING
+    // ============================================================
+    const items: NewsItem[] = rankedClusters.map((ranked, idx) => {
+      const { cluster, synthesis, score, breakdown } = ranked;
+      const representative = cluster.articles[0];  // Newest article
+      
       return {
         id: `${category.id}-${idx}-${Date.now()}`,
-        title: item.title,
-        transformedTitle: aiHook,
-        verdictQuestion: getVerdictQuestion(cleanTitle),
-        source: item.source,
-        link: item.link,
-        pubDate: item.pubDate,
+        // Core display fields
+        title: representative.title,  // Original for reference
+        transformedTitle: synthesis.aiHook,  // 🔥 displayTitle: AI provocative hook
+        verdictQuestion: synthesis.chatQuestion,  // 💬 Debate-sparking question
+        // Search and context fields
+        source: representative.source,
+        link: representative.link,
+        pubDate: cluster.latestPubDate,  // Newest in cluster
         section: category.id,
         titleType: 'insight' as const,
-        insightContext: cleanTitle,
+        insightContext: synthesis.searchQuery,  // 🔍 searchQuery: Original title for factual search
+        // Category metadata
         categoryEmoji: category.emoji,
-        categoryLabel: category.label
+        categoryLabel: category.label,
+        // 🆕 New pipeline metadata
+        clusterSize: cluster.volume,  // Number of sources covering this story
+        controversyScore: synthesis.controversyScore,  // 1-10 impact rating
+        rankingScore: Math.round(score * 10) / 10,  // Weighted priority score
+        rankBreakdown: breakdown  // Volume/Recency/Impact breakdown
       };
     });
+    
+    const pipelineTime = Date.now() - pipelineStart;
+    console.log(`[🚀 Pipeline] Completed ${category.id}: ${items.length} items in ${pipelineTime}ms`);
     
     return {
       items,
@@ -462,7 +897,7 @@ async function fetchAndProcessCategory(
     };
   } catch (error) {
     clearTimeout(timeoutId);
-    console.error(`[ScheduledNews] Failed to fetch ${category.id}:`, error);
+    console.error(`[🚀 Pipeline] Failed for ${category.id}:`, error);
     return {
       items: [],
       lastUpdated: new Date().toISOString(),
@@ -704,8 +1139,8 @@ export const SECTION_NAMES: Record<string, string> = {
 export interface NewsItem {
   id: string;
   title: string;  // 원본 RSS 제목
-  transformedTitle?: string;  // AI가 재작성한 VERDICT 스타일 제목
-  verdictQuestion: string;  // VERDICT용 질문 형식
+  transformedTitle?: string;  // AI가 재작성한 VERDICT 스타일 제목 (displayTitle for UI)
+  verdictQuestion: string;  // VERDICT용 질문 형식 (chatQuestion for debates)
   source: string;
   link: string;
   pubDate: string;
@@ -713,7 +1148,18 @@ export interface NewsItem {
   titleType?: 'conflict' | 'insight';  // 콘텐츠 유형 (기본: insight)
   sideA?: string;  // conflict 타입일 때 Side A 레이블
   sideB?: string;  // conflict 타입일 때 Side B 레이블
-  insightContext?: string;  // insight 타입일 때 배경 설명
+  insightContext?: string;  // 🔍 searchQuery: Original title for factual search (NOT the AI hook)
+  categoryEmoji?: string;  // Category emoji (🔥, 🎮, etc.)
+  categoryLabel?: string;  // Category label (NOW, GAME, etc.)
+  // 🆕 Pipeline Metadata (from integrated 5-step process)
+  clusterSize?: number;  // Number of sources covering this story (Volume)
+  controversyScore?: number;  // 1-10 impact rating from AI synthesis
+  rankingScore?: number;  // Weighted priority score (Volume 50%, Recency 30%, Impact 20%)
+  rankBreakdown?: {  // Detailed score breakdown
+    volumeScore: number;
+    recencyScore: number;
+    impactScore: number;
+  };
 }
 
 export interface CachedNews {
