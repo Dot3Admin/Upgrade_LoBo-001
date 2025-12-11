@@ -146,11 +146,22 @@ function Router() {
         <Route path="/callnask/:embedCode/*">{() => <CallNAskEmbed />}</Route>
         <Route path="/embed/:embedCode/callnask">{() => <CallNAskEmbed />}</Route>
         <Route path="/embed/:embedCode">{() => <EmbedChat />}</Route>
-        <Route path="/summon-analytics">{() => <Suspense fallback={<LoadingFallback />}><SummonAnalyticsDashboard /></Suspense>}</Route>
+        
+        {/* 비밀 분석 페이지 경로 - 항상 접근 가능 */}
+        <Route path="/z3v6b8c1w5y9r2">{() => <Suspense fallback={<LoadingFallback />}><SummonAnalyticsDashboard /></Suspense>}</Route>
+        
+        {/* 기존 분석 페이지 경로 - summonchat.com에서는 404, 다른 도메인에서는 접근 가능 */}
+        <Route path="/summon-analytics">{() => 
+          isSummonDomain ? <NotFound /> : <Suspense fallback={<LoadingFallback />}><SummonAnalyticsDashboard /></Suspense>
+        }</Route>
+        
+        {/* 비밀 로그인 페이지 경로 - 항상 접근 가능 */}
+        <Route path="/x7k9m2q4f8n3p1" component={AuthPage} />
         
         {!isAuthenticated ? (
           <>
-            <Route path="/auth" component={AuthPage} />
+            {/* 기존 로그인 경로 - summonchat.com에서는 404 */}
+            <Route path="/auth">{() => isSummonDomain ? <NotFound /> : <AuthPage />}</Route>
             <Route path="/">
               {() => {
                 // summonchat.com 도메인에서는 /callnask로 리다이렉트 (로그인 필요 없음)
@@ -220,7 +231,8 @@ function Router() {
           )}
         </>
       )}
-        <Route path="/auth" component={AuthPage} />
+        {/* 기존 로그인 경로 (인증된 사용자용) - summonchat.com에서는 404 */}
+        <Route path="/auth">{() => isSummonDomain ? <NotFound /> : <AuthPage />}</Route>
         <Route component={NotFound} />
       </Switch>
     </Suspense>
