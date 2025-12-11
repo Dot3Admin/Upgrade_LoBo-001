@@ -1115,11 +1115,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Get news by category - INSTANT (0ms latency, no Gemini call)
   // Uses pre-computed liveNewsData from scheduled updates (twice daily)
+  // 🌍 Supports IP-based country detection for localized news
   app.get('/api/news/category/:categoryId', async (req, res) => {
     try {
       const { categoryId } = req.params;
       
-      const { getLiveNewsByCategory, getNewsCategories, isLiveNewsReady, getAllLiveNews } = await import('./googleNewsService');
+      const { getLiveNewsByCategory, getNewsCategories, isLiveNewsReady, getAllLiveNews, SUPPORTED_COUNTRIES, DEFAULT_COUNTRY } = await import('./googleNewsService');
       
       // Validate category exists
       const categories = getNewsCategories();
@@ -1133,6 +1134,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
+      // 🌍 IP-based country detection
+      let countryCode = (req.query.country as string)?.toUpperCase() || null;
+      
+      // If no country specified, detect from IP
+      if (!countryCode) {
+        const clientIP = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() 
+          || (req.headers['x-real-ip'] as string) 
+          || req.ip 
+          || req.socket?.remoteAddress;
+        
+        if (clientIP) {
+          // Use existing geoCache if available
+          const cached = geoCache.get(clientIP);
+          if (cached && cached.expiry > Date.now() && cached.countryCode) {
+            countryCode = cached.countryCode.toUpperCase();
+          } else {
+            // Simple IP-to-country detection using external API (non-blocking)
+            try {
+              const geoInfo = await getGeoFromIP(clientIP);
+              if (geoInfo.countryCode) {
+                countryCode = geoInfo.countryCode.toUpperCase();
+              }
+            } catch (geoError) {
+              console.log(`[🌍 News] IP geo lookup failed, using default`);
+            }
+          }
+        }
+      }
+      
+      // Validate country code is supported, fallback to default
+      const supportedCodes = SUPPORTED_COUNTRIES.map((c: { code: string }) => c.code);
+      if (!countryCode || !supportedCodes.includes(countryCode)) {
+        countryCode = DEFAULT_COUNTRY;
+      }
+      
+      console.log(`[🌍 News] Category ${categoryId} for country: ${countryCode}`);
+      
       // Check if live data is ready
       if (!isLiveNewsReady()) {
         return res.status(503).json({
@@ -1142,37 +1180,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      // Get pre-computed news from liveNewsData (instant)
-      const result = getLiveNewsByCategory(categoryId);
+      // Get pre-computed news from liveNewsData (instant) - with country code
+      const newsResult = getLiveNewsByCategory(categoryId, countryCode);
       const liveData = getAllLiveNews();
       
-      if (!result) {
+      if (!newsResult.data) {
         return res.status(500).json({ 
           success: false, 
-          error: 'Failed to fetch category news' 
+          error: 'Failed to fetch category news',
+          requestedCountry: countryCode
         });
       }
       
       // Empty state handling
-      if (result.items.length === 0) {
+      if (newsResult.data.items.length === 0) {
         return res.json({
           success: true,
           category,
           items: [],
           isEmpty: true,
           emptyMessage: '현재 싸움 구경 중입니다... (No news found)',
-          lastUpdated: liveData?.lastUpdated || result.lastUpdated,
-          nextUpdate: liveData?.nextUpdate || result.nextUpdate
+          countryCode: newsResult.usedCountry,
+          isFallback: newsResult.isFallback,
+          lastUpdated: liveData?.lastUpdated || newsResult.data.lastUpdated,
+          nextUpdate: liveData?.nextUpdate || newsResult.data.nextUpdate
         });
       }
       
       res.json({
         success: true,
         category,
-        items: result.items,
+        items: newsResult.data.items,
         isEmpty: false,
-        lastUpdated: liveData?.lastUpdated || result.lastUpdated,
-        nextUpdate: liveData?.nextUpdate || result.nextUpdate
+        countryCode: newsResult.usedCountry,  // 🌍 Actual country used (may be fallback)
+        requestedCountry: countryCode,  // 🌍 Original requested country
+        isFallback: newsResult.isFallback,  // 🌍 True if fallback to default country
+        lastUpdated: liveData?.lastUpdated || newsResult.data.lastUpdated,
+        nextUpdate: liveData?.nextUpdate || newsResult.data.nextUpdate
       });
     } catch (error) {
       console.error(`[GoogleNews] Category API error for ${req.params.categoryId}:`, error);

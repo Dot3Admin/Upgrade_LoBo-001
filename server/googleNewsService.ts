@@ -76,8 +76,11 @@ export const NEWS_CATEGORIES: NewsCategoryConfig[] = [
 // 🔥 AI Viral Hook Generator (Gemini Flash)
 // ============================================================
 // Transforms boring news titles into provocative social media hooks
+// 🌍 Multi-language support based on country
 
-const VIRAL_HOOK_SYSTEM_PROMPT = `You are a cynical, witty community commentator (Cyber Wrecker).
+// Language-specific prompt templates
+const VIRAL_HOOK_PROMPTS: Record<string, string> = {
+  ko: `You are a cynical, witty community commentator (Cyber Wrecker).
 Your task is to rewrite a boring news title into a short, provocative 'Hook' (Max 40 chars).
 Tone: Korean 'Banmal' (informal), Sarcastic, Questioning, or FOMO-inducing.
 Do NOT be polite. Be catchy and spark debate or curiosity.
@@ -98,10 +101,99 @@ IMPORTANT:
 - Output ONLY the rewritten hook, nothing else
 - Maximum 40 characters
 - Use Korean 'Banmal' (반말) only
-- Be provocative but not offensive`;
+- Be provocative but not offensive`,
+
+  en: `You are a cynical, witty community commentator (like a sarcastic Twitter user).
+Your task is to rewrite a boring news title into a short, provocative 'Hook' (Max 50 chars).
+Tone: Casual, Sarcastic, Questioning, or FOMO-inducing.
+Be edgy but not offensive. Spark debate or curiosity.
+
+[Examples]
+Input: 'Apple announces record quarterly profits'
+Output: 'Apple printing money again... but where's my raise?'
+Input: 'Fed raises interest rates again'
+Output: 'RIP savings accounts. Thanks Fed! 💀'
+Input: 'Elon Musk tweets about cryptocurrency'
+Output: 'Elon tweets, markets move. Normal day 🤷'
+Input: 'Government announces new tax plan'
+Output: 'New tax plan = more taxes for who exactly?'
+Input: 'Stock market hits all-time high'
+Output: 'Stonks go brr... but for how long? 📈'
+
+IMPORTANT:
+- Output ONLY the rewritten hook, nothing else
+- Maximum 50 characters
+- Use casual English (NOT formal)
+- Be provocative but not offensive`,
+
+  ja: `あなたは皮肉で機知に富んだネットユーザーです。
+つまらないニュースタイトルを、短くて刺激的な「フック」（最大35文字）に書き換えてください。
+トーン：カジュアル、皮肉、疑問形、またはFOMO誘発型。
+礼儀正しくする必要はありません。議論や好奇心を喚起してください。
+
+[例]
+Input: 'トヨタが新型EV発表'
+Output: 'トヨタがEV本気出した？テスラ涙目w'
+Input: '日銀が金利据え置き決定'
+Output: 'また据え置きかよ...円安地獄続く'
+Input: '政府が新たな経済対策発表'
+Output: 'バラマキ政策キタ━━━━━'
+Input: '株価が過去最高値更新'
+Output: '株爆上げ！でも庶民には関係ない説'
+
+IMPORTANT:
+- 書き換えたフックのみを出力
+- 最大35文字
+- カジュアルな日本語を使用
+- 刺激的だが攻撃的でないこと`,
+
+  de: `Du bist ein zynischer, witziger Community-Kommentator.
+Deine Aufgabe: Langweilige Nachrichtentitel in kurze, provokante 'Hooks' umschreiben (Max 50 Zeichen).
+Ton: Lässig, sarkastisch, fragend oder FOMO-auslösend.
+Sei nicht höflich. Entfache Debatte oder Neugier.
+
+[Beispiele]
+Input: 'Regierung beschließt neue Steuerreform'
+Output: 'Neue Steuern? Wen trifft's diesmal... uns!'
+Input: 'DAX erreicht Rekordhoch'
+Output: 'DAX-Rekord! Aber mein Konto sagt nein 😅'
+Input: 'Inflation steigt weiter an'
+Output: 'Inflation goes brr... Rente ade!'
+
+IMPORTANT:
+- Gib NUR den umgeschriebenen Hook aus
+- Maximum 50 Zeichen
+- Lässiges Deutsch (NICHT formell)
+- Provokant aber nicht beleidigend`,
+
+  fr: `Tu es un commentateur cynique et sarcastique (style Twitter français).
+Ta mission: réécrire un titre d'actualité ennuyeux en un 'Hook' provocant (Max 50 caractères).
+Ton: Décontracté, sarcastique, questionnant ou créant du FOMO.
+Ne sois pas poli. Déclenche le débat ou la curiosité.
+
+[Exemples]
+Input: 'Le gouvernement annonce une nouvelle réforme'
+Output: 'Encore une réforme ? On y croit moyen...'
+Input: 'La bourse atteint un record historique'
+Output: 'Bourse en feu ! Mais mon compte en banque pleure'
+Input: 'Inflation: les prix continuent d'augmenter'
+Output: 'Inflation sans fin... RIP le pouvoir d'achat'
+
+IMPORTANT:
+- Donne UNIQUEMENT le hook réécrit
+- Maximum 50 caractères
+- Français familier (PAS formel)
+- Provocant mais pas offensant`
+};
+
+// Default to English if language not found
+const getViralHookPrompt = (langCode: string): string => {
+  return VIRAL_HOOK_PROMPTS[langCode] || VIRAL_HOOK_PROMPTS['en'];
+};
 
 // Generate a viral hook from a news title using Gemini Flash
-async function generateViralHook(title: string, timeoutMs: number = 8000): Promise<string | null> {
+// 🌍 Now supports multiple languages
+async function generateViralHook(title: string, timeoutMs: number = 8000, langCode: string = 'ko'): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.warn('[ViralHook] No GEMINI_API_KEY, skipping AI generation');
@@ -118,7 +210,8 @@ async function generateViralHook(title: string, timeoutMs: number = 8000): Promi
       }
     });
 
-    const prompt = `${VIRAL_HOOK_SYSTEM_PROMPT}\n\nInput: '${title}'\nOutput:`;
+    const systemPrompt = getViralHookPrompt(langCode);
+    const prompt = `${systemPrompt}\n\nInput: '${title}'\nOutput:`;
     
     // Create abort controller for timeout
     const controller = new AbortController();
@@ -159,20 +252,22 @@ async function generateViralHook(title: string, timeoutMs: number = 8000): Promi
 }
 
 // Batch generate viral hooks for multiple items (parallel processing)
+// 🌍 Now supports multiple languages
 async function generateViralHooksForItems(
   items: Array<{ title: string; cleanTitle: string }>,
-  maxItems: number = 10
+  maxItems: number = 10,
+  langCode: string = 'ko'
 ): Promise<Map<string, string>> {
   const hookMap = new Map<string, string>();
   
   // Process only top N items to limit API calls
   const itemsToProcess = items.slice(0, maxItems);
   
-  console.log(`[ViralHook] Generating ${itemsToProcess.length} hooks in parallel...`);
+  console.log(`[ViralHook] Generating ${itemsToProcess.length} hooks in parallel (${langCode})...`);
   const startTime = Date.now();
   
   const hookPromises = itemsToProcess.map(async (item) => {
-    const hook = await generateViralHook(item.title);
+    const hook = await generateViralHook(item.title, 8000, langCode);
     return { title: item.title, hook };
   });
   
@@ -193,9 +288,27 @@ async function generateViralHooksForItems(
 // 📅 Scheduled News Update System (Twice Daily)
 // ============================================================
 // Zero-downtime background updates at 08:00 and 20:00 KST
+// 🌍 Multi-country support: KR, US, JP, GB, DE, FR
+
+// Supported countries with their language codes
+export const SUPPORTED_COUNTRIES: { code: string; lang: string; name: string }[] = [
+  { code: 'KR', lang: 'ko', name: 'Korea' },
+  { code: 'US', lang: 'en', name: 'USA' },
+  { code: 'JP', lang: 'ja', name: 'Japan' },
+  { code: 'GB', lang: 'en', name: 'UK' },
+  { code: 'DE', lang: 'de', name: 'Germany' },
+  { code: 'FR', lang: 'fr', name: 'France' }
+];
+
+// Default country fallback
+export const DEFAULT_COUNTRY = 'KR';
 
 interface LiveNewsData {
-  categories: Record<string, CachedNews>;
+  // 🌍 Multi-country structure: { 'KR': { categories: {...} }, 'US': { categories: {...} }, ... }
+  byCountry: Record<string, {
+    categories: Record<string, CachedNews>;
+    lastUpdated: string;
+  }>;
   lastUpdated: string;
   nextUpdate: string;
 }
@@ -206,20 +319,64 @@ let isScheduledUpdateRunning = false;
 
 // Check if liveNewsData is ready
 export function isLiveNewsReady(): boolean {
-  return liveNewsData !== null && Object.keys(liveNewsData.categories).length > 0;
+  return liveNewsData !== null && Object.keys(liveNewsData.byCountry).length > 0;
 }
 
-// Get live news for a category (instant, no Gemini call)
-export function getLiveNewsByCategory(categoryId: string): CachedNews | null {
-  if (!liveNewsData || !liveNewsData.categories[categoryId]) {
-    return null;
+// Get live news for a category by country (instant, no Gemini call)
+// Returns { data, usedCountry, isFallback } to let caller know if fallback was used
+export interface LiveNewsResult {
+  data: CachedNews | null;
+  usedCountry: string;
+  isFallback: boolean;
+}
+
+export function getLiveNewsByCategory(categoryId: string, countryCode: string = 'KR'): LiveNewsResult {
+  if (!liveNewsData) {
+    return { data: null, usedCountry: countryCode, isFallback: false };
   }
-  return liveNewsData.categories[categoryId];
+  
+  // Normalize country code
+  const normalizedCountry = countryCode.toUpperCase();
+  
+  // Check if requested country exists
+  const hasRequestedCountry = !!liveNewsData.byCountry[normalizedCountry]?.categories[categoryId];
+  
+  // Determine target country and fallback status
+  let targetCountry = normalizedCountry;
+  let isFallback = false;
+  
+  if (!hasRequestedCountry) {
+    // Try fallback to default country
+    if (liveNewsData.byCountry[DEFAULT_COUNTRY]?.categories[categoryId]) {
+      targetCountry = DEFAULT_COUNTRY;
+      isFallback = true;
+      console.log(`[🌍 News] Country ${normalizedCountry} not available for ${categoryId}, falling back to ${DEFAULT_COUNTRY}`);
+    } else {
+      return { data: null, usedCountry: normalizedCountry, isFallback: false };
+    }
+  }
+  
+  const countryData = liveNewsData.byCountry[targetCountry];
+  if (!countryData || !countryData.categories[categoryId]) {
+    return { data: null, usedCountry: targetCountry, isFallback };
+  }
+  
+  return { 
+    data: countryData.categories[categoryId], 
+    usedCountry: targetCountry, 
+    isFallback 
+  };
 }
 
 // Get all live news data
 export function getAllLiveNews(): LiveNewsData | null {
   return liveNewsData;
+}
+
+// Get list of available countries
+export function getAvailableCountries(): string[] {
+  if (!liveNewsData) return [];
+  return Object.keys(liveNewsData.byCountry);
 }
 
 // Fetch and process a single category (internal helper)
@@ -260,13 +417,23 @@ async function fetchAndProcessCategory(
       cleanTitle: item.title.replace(/\s*-\s*[^-]+$/, '').trim()
     }));
     
-    // Generate AI viral hooks in parallel
+    // Generate AI viral hooks in parallel (with language-specific prompts)
     let hookMap: Map<string, string> = new Map();
     try {
-      hookMap = await generateViralHooksForItems(itemsForHooks, 10);
+      hookMap = await generateViralHooksForItems(itemsForHooks, 10, langCode);
     } catch (hookError) {
-      console.warn(`[ScheduledNews] Hook generation failed for ${category.id}, using fallback`);
+      console.warn(`[ScheduledNews] Hook generation failed for ${category.id} (${langCode}), using fallback`);
     }
+    
+    // 🌍 Language-specific verdict question templates
+    const verdictTemplates: Record<string, (title: string) => string> = {
+      ko: (t) => `${t}. 이 상황에서 찬성측과 반대측은 어떻게 생각할까?`,
+      en: (t) => `${t}. What do the supporters and critics think?`,
+      ja: (t) => `${t}。賛成派と反対派はどう考えているのか？`,
+      de: (t) => `${t}. Was denken Befürworter und Kritiker?`,
+      fr: (t) => `${t}. Qu'en pensent les partisans et les opposants ?`
+    };
+    const getVerdictQuestion = verdictTemplates[langCode] || verdictTemplates['en'];
     
     // Transform items with AI hooks
     const items: NewsItem[] = slicedItems.map((item, idx) => {
@@ -276,7 +443,7 @@ async function fetchAndProcessCategory(
         id: `${category.id}-${idx}-${Date.now()}`,
         title: item.title,
         transformedTitle: aiHook,
-        verdictQuestion: `${cleanTitle}. 이 상황에서 찬성측과 반대측은 어떻게 생각할까?`,
+        verdictQuestion: getVerdictQuestion(cleanTitle),
         source: item.source,
         link: item.link,
         pubDate: item.pubDate,
@@ -328,6 +495,7 @@ function getNextScheduledUpdate(): Date {
 }
 
 // Background update function - runs twice daily (zero downtime)
+// 🌍 Fetches news for ALL supported countries in parallel
 export async function runScheduledNewsUpdate(): Promise<boolean> {
   if (isScheduledUpdateRunning) {
     console.log('[ScheduledNews] Update already in progress, skipping...');
@@ -335,44 +503,75 @@ export async function runScheduledNewsUpdate(): Promise<boolean> {
   }
   
   isScheduledUpdateRunning = true;
-  console.log('[ScheduledNews] 🔄 Starting scheduled news update...');
+  console.log('[ScheduledNews] 🔄 Starting scheduled news update for ALL countries...');
   const startTime = Date.now();
   
   try {
-    // Fetch all 5 categories in parallel (with AI hooks)
-    const categoryPromises = NEWS_CATEGORIES.map(category => 
-      fetchAndProcessCategory(category, 'KR', 'ko')
-        .then(result => ({ categoryId: category.id, result }))
-    );
-    
-    const results = await Promise.allSettled(categoryPromises);
-    
-    // Build temporary data object
-    const tempData: Record<string, CachedNews> = {};
-    let successCount = 0;
-    
-    results.forEach(result => {
-      if (result.status === 'fulfilled') {
-        tempData[result.value.categoryId] = result.value.result;
-        if (result.value.result.items.length > 0) {
-          successCount++;
+    // 🌍 Fetch news for each country in parallel
+    const countryPromises = SUPPORTED_COUNTRIES.map(async (country) => {
+      console.log(`[ScheduledNews] 🌍 Fetching news for ${country.name} (${country.code})...`);
+      
+      // Fetch all 5 categories for this country in parallel
+      const categoryPromises = NEWS_CATEGORIES.map(category => 
+        fetchAndProcessCategory(category, country.code, country.lang)
+          .then(result => ({ categoryId: category.id, result }))
+      );
+      
+      const results = await Promise.allSettled(categoryPromises);
+      
+      // Build category data for this country
+      const categoryData: Record<string, CachedNews> = {};
+      let successCount = 0;
+      
+      results.forEach(result => {
+        if (result.status === 'fulfilled') {
+          categoryData[result.value.categoryId] = result.value.result;
+          if (result.value.result.items.length > 0) {
+            successCount++;
+          }
         }
+      });
+      
+      return {
+        countryCode: country.code,
+        categories: categoryData,
+        successCount,
+        lastUpdated: new Date().toISOString()
+      };
+    });
+    
+    const countryResults = await Promise.allSettled(countryPromises);
+    
+    // Build multi-country data structure
+    const byCountry: Record<string, { categories: Record<string, CachedNews>; lastUpdated: string }> = {};
+    let totalSuccessCount = 0;
+    let countriesWithData = 0;
+    
+    countryResults.forEach(result => {
+      if (result.status === 'fulfilled') {
+        const { countryCode, categories, successCount, lastUpdated } = result.value;
+        byCountry[countryCode] = { categories, lastUpdated };
+        totalSuccessCount += successCount;
+        if (successCount > 0) {
+          countriesWithData++;
+        }
+        console.log(`[ScheduledNews] ✅ ${countryCode}: ${successCount}/5 categories fetched`);
       }
     });
     
     // Only update if we got at least some data
-    if (successCount > 0) {
+    if (countriesWithData > 0) {
       // Atomic swap - zero downtime
       liveNewsData = {
-        categories: tempData,
+        byCountry,
         lastUpdated: new Date().toISOString(),
         nextUpdate: getNextScheduledUpdate().toISOString()
       };
       
-      console.log(`[ScheduledNews] ✅ Update complete! ${successCount}/5 categories, ${Date.now() - startTime}ms`);
+      console.log(`[ScheduledNews] ✅ Multi-country update complete! ${countriesWithData}/${SUPPORTED_COUNTRIES.length} countries, ${totalSuccessCount} total categories, ${Date.now() - startTime}ms`);
       return true;
     } else {
-      console.error('[ScheduledNews] ❌ No categories fetched, keeping old data');
+      console.error('[ScheduledNews] ❌ No countries fetched, keeping old data');
       return false;
     }
   } catch (error) {
