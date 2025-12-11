@@ -1689,7 +1689,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎬 시나리오 기반 질문 처리 Mutation
   // 🎯 Dual-Track: displayTopic (AI Hook) + searchQuery (Original Title) 분리
   const scenarioMutation = useMutation({
-    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery }: { 
+    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot }: { 
       question: string; 
       mainCharacter?: string;
       originalTopic?: string | null;  // 🎯 Step 58: 첫 질문 (후속 질문 맥락용)
@@ -1699,6 +1699,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       languageCode?: string;          // 🌍 Step 89: 국가별 언어 설정
       displayTopic?: string;          // 🎯 Dual-Track: AI Hook for UI/Persona
       searchQuery?: string;           // 🎯 Dual-Track: Original Title for Search
+      newsCardSnapshot?: NewsItem;    // 📸 뉴스 카드 스냅샷 (뉴스 업데이트 후에도 원본 컨텍스트 유지)
     }) => {
       // 🛑 Step 86: 병렬 요청 지원 AbortController
       const controller = registerAbortController();
@@ -1711,7 +1712,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             'Authorization': `Bearer ${guestToken}`,
             'Origin': window.location.origin
           },
-          body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery }),
+          body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot }),
           signal: controller.signal,
         });
         if (!response.ok) {
@@ -2068,7 +2069,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎯 Step 59 Fix: isFromSpeakerChip 플래그 추가 - 스피커 칩에서 온 질문은 Deep Search 리셋 안함
   // 🎯 Step 82: sourceUrl 추가 - URL 기반 캐싱용 뉴스 원본 URL
   // 🎯 Dual-Track: displayTopic (AI Hook for Persona) + searchQuery (Original Title for Search)
-  const submitQuestion = (question: string, isFromSpeakerChip: boolean = false, sourceUrl?: string, displayTopic?: string, searchQuery?: string) => {
+  // 📸 newsCardSnapshot: 뉴스 카드 전체 스냅샷 (공유 URL에서 원본 컨텍스트 유지용)
+  const submitQuestion = (question: string, isFromSpeakerChip: boolean = false, sourceUrl?: string, displayTopic?: string, searchQuery?: string, newsCardSnapshot?: NewsItem) => {
     if (sendMessageMutation.isPending || isWaitingForResponse || scenarioMutation.isPending || disambiguateMutation.isPending || confirmCharacterMutation.isPending) {
       return;
     }
@@ -2158,7 +2160,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       sourceUrl: sourceUrl,  // 🎯 Step 82: URL 기반 캐싱용
       languageCode: countryConfig.languageCode,  // 🌍 Step 89: 국가별 언어 설정
       displayTopic: displayTopic,  // 🎯 Dual-Track: AI Hook for Persona
-      searchQuery: searchQuery     // 🎯 Dual-Track: Original Title for Search
+      searchQuery: searchQuery,    // 🎯 Dual-Track: Original Title for Search
+      newsCardSnapshot: newsCardSnapshot  // 📸 뉴스 카드 스냅샷 (첫 질문일 때만 저장)
     });
   };
 
@@ -2640,12 +2643,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             // 🎯 Dual-Track: Search with Facts, Talk with Attitude
                             // displayTopic: AI Hook (transformedTitle) - for UI Title & Chat Persona
                             // searchQuery: Original RSS Title - for Google Search (accurate results)
+                            // 📸 newsCardSnapshot: 전체 뉴스 카드 저장 (공유 URL에서 원본 컨텍스트 유지)
                             submitQuestion(
                               news.transformedTitle || cleanNewsTitle(news.title),  // question (shown as user message)
                               false,
                               news.sourceUrl || news.link,
                               news.transformedTitle || cleanNewsTitle(news.title),  // displayTopic (AI Hook for persona)
-                              news.title  // searchQuery (Original RSS title for search)
+                              news.title,  // searchQuery (Original RSS title for search)
+                              news  // 📸 전체 뉴스 카드 스냅샷
                             );
                           }}
                           className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 
