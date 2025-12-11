@@ -72,6 +72,123 @@ export const NEWS_CATEGORIES: NewsCategoryConfig[] = [
   }
 ];
 
+// ============================================================
+// 🔥 AI Viral Hook Generator (Gemini Flash)
+// ============================================================
+// Transforms boring news titles into provocative social media hooks
+
+const VIRAL_HOOK_SYSTEM_PROMPT = `You are a cynical, witty community commentator (Cyber Wrecker).
+Your task is to rewrite a boring news title into a short, provocative 'Hook' (Max 40 chars).
+Tone: Korean 'Banmal' (informal), Sarcastic, Questioning, or FOMO-inducing.
+Do NOT be polite. Be catchy and spark debate or curiosity.
+
+[Examples]
+Input: 'Samsung Electronics profit falls by 30%'
+Output: '삼성전자 반토막? 지금이 줍줍 기회 vs 나락행?'
+Input: 'Government announces new real estate regulations'
+Output: '또 규제? 강남 집값 더 오르겠네 ㅋㅋ'
+Input: 'Faker wins World Championship again'
+Output: '대상혁 또 우승! 숭배하라 신상혁 ㄷㄷ'
+Input: 'New iPhone released with minor updates'
+Output: '아이폰16 혁신 1도 없네 vs 그래도 산다?'
+Input: 'Stock market crashes due to inflation fears'
+Output: '공포장 왔다 ㄷㄷ 지금 사면 바보? 천재?'
+
+IMPORTANT:
+- Output ONLY the rewritten hook, nothing else
+- Maximum 40 characters
+- Use Korean 'Banmal' (반말) only
+- Be provocative but not offensive`;
+
+// Generate a viral hook from a news title using Gemini Flash
+async function generateViralHook(title: string, timeoutMs: number = 3000): Promise<string | null> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    console.warn('[ViralHook] No GEMINI_API_KEY, skipping AI generation');
+    return null;
+  }
+
+  try {
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-2.0-flash-lite',
+      generationConfig: {
+        maxOutputTokens: 100,
+        temperature: 0.9,
+      }
+    });
+
+    const prompt = `${VIRAL_HOOK_SYSTEM_PROMPT}\n\nInput: '${title}'\nOutput:`;
+    
+    // Create abort controller for timeout
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    
+    const result = await Promise.race([
+      model.generateContent(prompt),
+      new Promise<never>((_, reject) => 
+        setTimeout(() => reject(new Error('Gemini timeout')), timeoutMs)
+      )
+    ]);
+    
+    clearTimeout(timeoutId);
+    
+    if (!result || typeof result === 'string') {
+      return null;
+    }
+    
+    const response = await result.response;
+    const hook = response.text().trim();
+    
+    // Validate: must be under 60 chars (with some buffer for Korean)
+    if (hook && hook.length <= 60 && hook.length > 0) {
+      return hook;
+    }
+    
+    // If too long, truncate
+    if (hook && hook.length > 60) {
+      return hook.substring(0, 57) + '...';
+    }
+    
+    return null;
+  } catch (error) {
+    console.warn(`[ViralHook] Failed for "${title.substring(0, 30)}...":`, 
+      error instanceof Error ? error.message : 'Unknown error');
+    return null;
+  }
+}
+
+// Batch generate viral hooks for multiple items (parallel processing)
+async function generateViralHooksForItems(
+  items: Array<{ title: string; cleanTitle: string }>,
+  maxItems: number = 10
+): Promise<Map<string, string>> {
+  const hookMap = new Map<string, string>();
+  
+  // Process only top N items to limit API calls
+  const itemsToProcess = items.slice(0, maxItems);
+  
+  console.log(`[ViralHook] Generating ${itemsToProcess.length} hooks in parallel...`);
+  const startTime = Date.now();
+  
+  const hookPromises = itemsToProcess.map(async (item) => {
+    const hook = await generateViralHook(item.title);
+    return { title: item.title, hook };
+  });
+  
+  const results = await Promise.allSettled(hookPromises);
+  
+  results.forEach((result, idx) => {
+    if (result.status === 'fulfilled' && result.value.hook) {
+      hookMap.set(result.value.title, result.value.hook);
+    }
+  });
+  
+  console.log(`[ViralHook] Generated ${hookMap.size}/${itemsToProcess.length} hooks in ${Date.now() - startTime}ms`);
+  
+  return hookMap;
+}
+
 // Build RSS URL for a category
 function buildCategoryRSSUrl(category: NewsCategoryConfig, countryCode: string = 'KR', langCode: string = 'ko'): string {
   const baseUrl = 'https://news.google.com/rss';
@@ -881,13 +998,29 @@ export async function getNewsByCategory(
     const rawItems = parseRSSXML(xml);
     console.log(`[GoogleNews] Category ${categoryId} parsed ${rawItems.length} raw items`);
     
-    // Transform items (fast mode - no LLM)
-    const items: NewsItem[] = rawItems.slice(0, 15).map((item, idx) => {
+    // Prepare items for hook generation
+    const slicedItems = rawItems.slice(0, 15);
+    const itemsForHooks = slicedItems.map(item => ({
+      title: item.title,
+      cleanTitle: item.title.replace(/\s*-\s*[^-]+$/, '').trim()
+    }));
+    
+    // Generate AI viral hooks in parallel (only for top 10 items)
+    let hookMap: Map<string, string> = new Map();
+    try {
+      hookMap = await generateViralHooksForItems(itemsForHooks, 10);
+    } catch (hookError) {
+      console.warn(`[GoogleNews] Failed to generate hooks, using fallback:`, hookError);
+    }
+    
+    // Transform items with AI hooks (fallback to cleanTitle if hook fails)
+    const items: NewsItem[] = slicedItems.map((item, idx) => {
       const cleanTitle = item.title.replace(/\s*-\s*[^-]+$/, '').trim();
+      const aiHook = hookMap.get(item.title) || cleanTitle;
       return {
         id: `${categoryId}-${idx}-${Date.now()}`,
         title: item.title,
-        transformedTitle: cleanTitle,
+        transformedTitle: aiHook, // AI-generated viral hook
         verdictQuestion: `${cleanTitle}. 이 상황에서 찬성측과 반대측은 어떻게 생각할까?`,
         source: item.source,
         link: item.link,
@@ -895,7 +1028,6 @@ export async function getNewsByCategory(
         section: categoryId,
         titleType: 'insight' as const,
         insightContext: cleanTitle,
-        // Add category metadata
         categoryEmoji: category.emoji,
         categoryLabel: category.label
       };
