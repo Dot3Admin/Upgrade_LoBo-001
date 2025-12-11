@@ -31,9 +31,9 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions } from '@shared/schema';
 import { db } from './db';
-import { eq, and, desc, sql } from 'drizzle-orm';
+import { eq, and, desc, sql, gte, lt, isNotNull } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { generateSpriteSheet, generateSingleCharacterAvatar, getCharacterAvatarsByAgent, getCharacterAvatarsByGroupChat, getCharacterAvatarUrl, generateAvatarsForGroupChat, type SpriteSheetGenerationRequest } from "./avatarGenerator";
 import { smartSplit, shouldSplit, type MessageSegment } from "./utils/textSplitter";
@@ -15155,6 +15155,342 @@ Output only valid JSON, no additional text.`;
         message: "Test failed", 
         error: error instanceof Error ? error.message : String(error)
       });
+    }
+  });
+
+  // ============================================================
+  // 📊 Step 107: SUMMON Analytics Dashboard APIs
+  // ============================================================
+
+  // 이벤트 트래킹 API - 프론트엔드에서 이벤트 기록
+  app.post('/api/summon/analytics/track', async (req, res) => {
+    try {
+      const { visitorId, sessionId, eventType, eventData, topic, country, countryCode, city, deviceType, browser, os, referrer, pageUrl } = req.body;
+
+      if (!visitorId || !sessionId || !eventType) {
+        return res.status(400).json({ message: "visitorId, sessionId, and eventType are required" });
+      }
+
+      await db.insert(summonAnalytics).values({
+        visitorId,
+        sessionId,
+        eventType,
+        eventData: eventData || null,
+        topic: topic || null,
+        country: country || null,
+        countryCode: countryCode || null,
+        city: city || null,
+        deviceType: deviceType || null,
+        browser: browser || null,
+        os: os || null,
+        referrer: referrer || null,
+        pageUrl: pageUrl || null,
+      });
+
+      // 세션 통계 업데이트
+      const existingSession = await db.select().from(summonSessions).where(eq(summonSessions.sessionId, sessionId)).limit(1);
+      
+      if (existingSession.length === 0) {
+        // 새 세션 생성
+        const previousVisits = await db.select({ count: sql<number>`count(*)` }).from(summonSessions).where(eq(summonSessions.visitorId, visitorId));
+        const visitNumber = (previousVisits[0]?.count || 0) + 1;
+        
+        await db.insert(summonSessions).values({
+          visitorId,
+          sessionId,
+          country: country || null,
+          countryCode: countryCode || null,
+          city: city || null,
+          deviceType: deviceType || null,
+          browser: browser || null,
+          os: os || null,
+          referrer: referrer || null,
+          entryPage: pageUrl || null,
+          isReturning: visitNumber > 1,
+          visitNumber,
+        });
+      } else {
+        // 기존 세션 업데이트
+        const updateData: any = {
+          totalInteractions: sql`${summonSessions.totalInteractions} + 1`,
+        };
+        
+        if (eventType === 'card_click') {
+          updateData.cardClicks = sql`${summonSessions.cardClicks} + 1`;
+        } else if (eventType === 'query_search') {
+          updateData.querySearches = sql`${summonSessions.querySearches} + 1`;
+        } else if (eventType === 'followup_search') {
+          updateData.followupSearches = sql`${summonSessions.followupSearches} + 1`;
+        } else if (eventType === 'perspective_click') {
+          updateData.perspectiveClicks = sql`${summonSessions.perspectiveClicks} + 1`;
+        }
+
+        await db.update(summonSessions)
+          .set(updateData)
+          .where(eq(summonSessions.sessionId, sessionId));
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("[❌ Analytics Track Error]:", error);
+      res.status(500).json({ message: "Failed to track event" });
+    }
+  });
+
+  // 세션 종료 API
+  app.post('/api/summon/analytics/end-session', async (req, res) => {
+    try {
+      const { sessionId, durationSeconds } = req.body;
+
+      if (!sessionId) {
+        return res.status(400).json({ message: "sessionId is required" });
+      }
+
+      await db.update(summonSessions)
+        .set({
+          endedAt: new Date(),
+          durationSeconds: durationSeconds || 0,
+        })
+        .where(eq(summonSessions.sessionId, sessionId));
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("[❌ End Session Error]:", error);
+      res.status(500).json({ message: "Failed to end session" });
+    }
+  });
+
+  // 분석 요약 API
+  app.get('/api/summon/analytics/summary', async (req, res) => {
+    try {
+      const dateRange = req.query.dateRange as string || '30d';
+      const days = dateRange === '7d' ? 7 : dateRange === '90d' ? 90 : 30;
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - days);
+
+      // 총 방문자 수 (고유 visitorId)
+      const totalVisitorsResult = await db.select({ count: sql<number>`count(distinct ${summonSessions.visitorId})` })
+        .from(summonSessions)
+        .where(gte(summonSessions.startedAt, startDate));
+      const totalVisitors = totalVisitorsResult[0]?.count || 0;
+
+      // 총 세션 수
+      const totalSessionsResult = await db.select({ count: sql<number>`count(*)` })
+        .from(summonSessions)
+        .where(gte(summonSessions.startedAt, startDate));
+      const totalSessions = totalSessionsResult[0]?.count || 0;
+
+      // 총 인터랙션 수
+      const totalInteractionsResult = await db.select({ sum: sql<number>`coalesce(sum(${summonSessions.totalInteractions}), 0)` })
+        .from(summonSessions)
+        .where(gte(summonSessions.startedAt, startDate));
+      const totalInteractions = totalInteractionsResult[0]?.sum || 0;
+
+      // 평균 세션 체류 시간
+      const avgDurationResult = await db.select({ avg: sql<number>`coalesce(avg(${summonSessions.durationSeconds}), 0)` })
+        .from(summonSessions)
+        .where(and(gte(summonSessions.startedAt, startDate), isNotNull(summonSessions.durationSeconds)));
+      const avgSessionDuration = avgDurationResult[0]?.avg || 0;
+
+      // 재방문률
+      const returningResult = await db.select({ count: sql<number>`count(*)` })
+        .from(summonSessions)
+        .where(and(gte(summonSessions.startedAt, startDate), eq(summonSessions.isReturning, true)));
+      const returningCount = returningResult[0]?.count || 0;
+      const returningVisitorRate = totalSessions > 0 ? (returningCount / totalSessions) * 100 : 0;
+
+      // 오늘 방문자
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const todayVisitorsResult = await db.select({ count: sql<number>`count(distinct ${summonSessions.visitorId})` })
+        .from(summonSessions)
+        .where(gte(summonSessions.startedAt, today));
+      const todayVisitors = todayVisitorsResult[0]?.count || 0;
+
+      // 주간 성장률 (이번 주 vs 지난 주)
+      const thisWeekStart = new Date();
+      thisWeekStart.setDate(thisWeekStart.getDate() - 7);
+      const lastWeekStart = new Date();
+      lastWeekStart.setDate(lastWeekStart.getDate() - 14);
+
+      const thisWeekResult = await db.select({ count: sql<number>`count(distinct ${summonSessions.visitorId})` })
+        .from(summonSessions)
+        .where(gte(summonSessions.startedAt, thisWeekStart));
+      const thisWeekVisitors = thisWeekResult[0]?.count || 0;
+
+      const lastWeekResult = await db.select({ count: sql<number>`count(distinct ${summonSessions.visitorId})` })
+        .from(summonSessions)
+        .where(and(gte(summonSessions.startedAt, lastWeekStart), lt(summonSessions.startedAt, thisWeekStart)));
+      const lastWeekVisitors = lastWeekResult[0]?.count || 0;
+
+      const weeklyGrowth = lastWeekVisitors > 0 ? ((thisWeekVisitors - lastWeekVisitors) / lastWeekVisitors) * 100 : 0;
+
+      res.json({
+        totalVisitors,
+        totalSessions,
+        totalInteractions,
+        avgSessionDuration,
+        returningVisitorRate,
+        todayVisitors,
+        weeklyGrowth,
+      });
+    } catch (error) {
+      console.error("[❌ Analytics Summary Error]:", error);
+      res.status(500).json({ message: "Failed to get analytics summary" });
+    }
+  });
+
+  // 일별 방문자 추이 API
+  app.get('/api/summon/analytics/daily', async (req, res) => {
+    try {
+      const dateRange = req.query.dateRange as string || '30d';
+      const days = dateRange === '7d' ? 7 : dateRange === '90d' ? 90 : 30;
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - days);
+
+      const dailyData = await db.select({
+        date: sql<string>`to_char(${summonSessions.startedAt}::date, 'MM/DD')`,
+        visitors: sql<number>`count(distinct ${summonSessions.visitorId})`,
+        sessions: sql<number>`count(*)`,
+        interactions: sql<number>`coalesce(sum(${summonSessions.totalInteractions}), 0)`,
+      })
+        .from(summonSessions)
+        .where(gte(summonSessions.startedAt, startDate))
+        .groupBy(sql`${summonSessions.startedAt}::date`)
+        .orderBy(sql`${summonSessions.startedAt}::date`);
+
+      res.json(dailyData);
+    } catch (error) {
+      console.error("[❌ Analytics Daily Error]:", error);
+      res.status(500).json({ message: "Failed to get daily analytics" });
+    }
+  });
+
+  // 국가별 분포 API
+  app.get('/api/summon/analytics/countries', async (req, res) => {
+    try {
+      const dateRange = req.query.dateRange as string || '30d';
+      const days = dateRange === '7d' ? 7 : dateRange === '90d' ? 90 : 30;
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - days);
+
+      const countryData = await db.select({
+        country: sql<string>`coalesce(${summonSessions.country}, 'Unknown')`,
+        countryCode: sql<string>`coalesce(${summonSessions.countryCode}, 'XX')`,
+        visitors: sql<number>`count(distinct ${summonSessions.visitorId})`,
+      })
+        .from(summonSessions)
+        .where(gte(summonSessions.startedAt, startDate))
+        .groupBy(summonSessions.country, summonSessions.countryCode)
+        .orderBy(sql`count(distinct ${summonSessions.visitorId}) desc`)
+        .limit(10);
+
+      const total = countryData.reduce((sum, c) => sum + (c.visitors || 0), 0);
+      const result = countryData.map(c => ({
+        ...c,
+        percentage: total > 0 ? ((c.visitors || 0) / total) * 100 : 0,
+      }));
+
+      res.json(result);
+    } catch (error) {
+      console.error("[❌ Analytics Countries Error]:", error);
+      res.status(500).json({ message: "Failed to get country analytics" });
+    }
+  });
+
+  // 도시별 분포 API
+  app.get('/api/summon/analytics/cities', async (req, res) => {
+    try {
+      const dateRange = req.query.dateRange as string || '30d';
+      const days = dateRange === '7d' ? 7 : dateRange === '90d' ? 90 : 30;
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - days);
+
+      const cityData = await db.select({
+        city: sql<string>`coalesce(${summonSessions.city}, 'Unknown')`,
+        country: sql<string>`coalesce(${summonSessions.country}, 'Unknown')`,
+        visitors: sql<number>`count(distinct ${summonSessions.visitorId})`,
+      })
+        .from(summonSessions)
+        .where(gte(summonSessions.startedAt, startDate))
+        .groupBy(summonSessions.city, summonSessions.country)
+        .orderBy(sql`count(distinct ${summonSessions.visitorId}) desc`)
+        .limit(10);
+
+      res.json(cityData);
+    } catch (error) {
+      console.error("[❌ Analytics Cities Error]:", error);
+      res.status(500).json({ message: "Failed to get city analytics" });
+    }
+  });
+
+  // 인터랙션 유형별 분석 API
+  app.get('/api/summon/analytics/interactions', async (req, res) => {
+    try {
+      const dateRange = req.query.dateRange as string || '30d';
+      const days = dateRange === '7d' ? 7 : dateRange === '90d' ? 90 : 30;
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - days);
+
+      const interactionLabels: Record<string, string> = {
+        page_view: '페이지 뷰',
+        card_click: '뉴스 카드 클릭',
+        query_search: '직접 검색',
+        followup_search: '추가 질문',
+        perspective_click: '관점 추천 클릭',
+        share_click: '공유 클릭',
+        session_start: '세션 시작',
+        session_end: '세션 종료',
+      };
+
+      const interactionData = await db.select({
+        eventType: summonAnalytics.eventType,
+        count: sql<number>`count(*)`,
+      })
+        .from(summonAnalytics)
+        .where(gte(summonAnalytics.createdAt, startDate))
+        .groupBy(summonAnalytics.eventType)
+        .orderBy(sql`count(*) desc`);
+
+      const result = interactionData.map(i => ({
+        eventType: i.eventType,
+        count: i.count || 0,
+        label: interactionLabels[i.eventType] || i.eventType,
+      }));
+
+      res.json(result);
+    } catch (error) {
+      console.error("[❌ Analytics Interactions Error]:", error);
+      res.status(500).json({ message: "Failed to get interaction analytics" });
+    }
+  });
+
+  // 인기 검색 주제 API
+  app.get('/api/summon/analytics/topics', async (req, res) => {
+    try {
+      const dateRange = req.query.dateRange as string || '30d';
+      const days = dateRange === '7d' ? 7 : dateRange === '90d' ? 90 : 30;
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - days);
+
+      const topicData = await db.select({
+        topic: summonAnalytics.topic,
+        count: sql<number>`count(*)`,
+      })
+        .from(summonAnalytics)
+        .where(and(
+          gte(summonAnalytics.createdAt, startDate),
+          isNotNull(summonAnalytics.topic),
+          sql`${summonAnalytics.topic} != ''`
+        ))
+        .groupBy(summonAnalytics.topic)
+        .orderBy(sql`count(*) desc`)
+        .limit(20);
+
+      res.json(topicData);
+    } catch (error) {
+      console.error("[❌ Analytics Topics Error]:", error);
+      res.status(500).json({ message: "Failed to get topic analytics" });
     }
   });
 

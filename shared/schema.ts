@@ -2512,3 +2512,119 @@ export const insertTranslationSchema = createInsertSchema(translations).omit({
 // 타입 정의
 export type Translation = typeof translations.$inferSelect;
 export type InsertTranslation = z.infer<typeof insertTranslationSchema>;
+
+// ============================================================
+// Step 107: SUMMON 분석 대시보드용 테이블
+// ============================================================
+
+// SUMMON 이벤트 유형 상수
+export const SUMMON_EVENT_TYPES = [
+  'page_view',           // 페이지 방문
+  'card_click',          // 뉴스 카드 클릭
+  'query_search',        // 직접 검색
+  'followup_search',     // 추가 질문 검색
+  'perspective_click',   // 관점 추천 칩 클릭
+  'share_click',         // 공유 버튼 클릭
+  'session_start',       // 세션 시작
+  'session_end',         // 세션 종료
+] as const;
+
+export type SummonEventType = typeof SUMMON_EVENT_TYPES[number];
+
+// SUMMON 분석 테이블 - 상세 이벤트 트래킹
+export const summonAnalytics = pgTable("summon_analytics", {
+  id: serial("id").primaryKey(),
+  
+  // 사용자 식별 (익명)
+  visitorId: varchar("visitor_id", { length: 64 }).notNull(), // 브라우저 핑거프린트
+  sessionId: varchar("session_id", { length: 64 }).notNull(), // 세션 ID
+  
+  // 이벤트 정보
+  eventType: varchar("event_type", { length: 50 }).notNull(), // page_view, card_click, query_search, etc.
+  eventData: jsonb("event_data"), // 추가 데이터 (topic, newsUrl, etc.)
+  
+  // 주제/토픽
+  topic: text("topic"), // 검색 주제 또는 뉴스 제목
+  
+  // 지역 정보
+  country: varchar("country", { length: 100 }),
+  countryCode: varchar("country_code", { length: 10 }),
+  city: varchar("city", { length: 100 }),
+  
+  // 디바이스 정보
+  deviceType: varchar("device_type", { length: 50 }), // mobile/desktop/tablet
+  browser: varchar("browser", { length: 100 }),
+  os: varchar("os", { length: 100 }),
+  
+  // 참조 경로
+  referrer: text("referrer"),
+  pageUrl: text("page_url"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  visitorIdx: index("summon_analytics_visitor_idx").on(table.visitorId),
+  sessionIdx: index("summon_analytics_session_idx").on(table.sessionId),
+  eventTypeIdx: index("summon_analytics_event_type_idx").on(table.eventType),
+  createdAtIdx: index("summon_analytics_created_at_idx").on(table.createdAt),
+  countryIdx: index("summon_analytics_country_idx").on(table.country),
+}));
+
+// SUMMON 세션 집계 테이블 - 세션별 요약 데이터
+export const summonSessions = pgTable("summon_sessions", {
+  id: serial("id").primaryKey(),
+  
+  // 사용자 식별
+  visitorId: varchar("visitor_id", { length: 64 }).notNull(),
+  sessionId: varchar("session_id", { length: 64 }).notNull().unique(),
+  
+  // 세션 시간
+  startedAt: timestamp("started_at").defaultNow().notNull(),
+  endedAt: timestamp("ended_at"),
+  durationSeconds: integer("duration_seconds").default(0),
+  
+  // 인터랙션 카운트
+  cardClicks: integer("card_clicks").default(0),
+  querySearches: integer("query_searches").default(0),
+  followupSearches: integer("followup_searches").default(0),
+  perspectiveClicks: integer("perspective_clicks").default(0),
+  totalInteractions: integer("total_interactions").default(0),
+  
+  // 지역 정보
+  country: varchar("country", { length: 100 }),
+  countryCode: varchar("country_code", { length: 10 }),
+  city: varchar("city", { length: 100 }),
+  
+  // 방문 정보
+  isReturning: boolean("is_returning").default(false), // 재방문 여부
+  visitNumber: integer("visit_number").default(1), // 방문 횟수 (이 사용자의 n번째 방문)
+  
+  // 디바이스 정보
+  deviceType: varchar("device_type", { length: 50 }),
+  browser: varchar("browser", { length: 100 }),
+  os: varchar("os", { length: 100 }),
+  
+  // 참조 경로
+  referrer: text("referrer"),
+  entryPage: text("entry_page"), // 첫 접속 페이지
+}, (table) => ({
+  visitorIdx: index("summon_sessions_visitor_idx").on(table.visitorId),
+  startedAtIdx: index("summon_sessions_started_at_idx").on(table.startedAt),
+  countryIdx: index("summon_sessions_country_idx").on(table.country),
+  isReturningIdx: index("summon_sessions_is_returning_idx").on(table.isReturning),
+}));
+
+// Zod 스키마
+export const insertSummonAnalyticsSchema = createInsertSchema(summonAnalytics).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertSummonSessionSchema = createInsertSchema(summonSessions).omit({
+  id: true,
+});
+
+// 타입 정의
+export type SummonAnalytics = typeof summonAnalytics.$inferSelect;
+export type InsertSummonAnalytics = z.infer<typeof insertSummonAnalyticsSchema>;
+export type SummonSession = typeof summonSessions.$inferSelect;
+export type InsertSummonSession = z.infer<typeof insertSummonSessionSchema>;

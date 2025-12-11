@@ -39,6 +39,7 @@ const UserManagement = lazy(() => import("@/pages/UserManagement"));
 const PersonalizationSettings = lazy(() => import("@/pages/PersonalizationSettings"));
 const ConversationAnalytics = lazy(() => import("@/pages/ConversationAnalytics"));
 const StyleDemo = lazy(() => import("@/components/StyleDemo"));
+const SummonAnalyticsDashboard = lazy(() => import("@/pages/SummonAnalyticsDashboard"));
 
 const LoadingFallback = () => (
   <div className="flex items-center justify-center min-h-screen">
@@ -133,6 +134,7 @@ function Router() {
         <Route path="/callnask/:embedCode/*">{() => <CallNAskEmbed />}</Route>
         <Route path="/embed/:embedCode/callnask">{() => <CallNAskEmbed />}</Route>
         <Route path="/embed/:embedCode">{() => <EmbedChat />}</Route>
+        <Route path="/summon-analytics">{() => <Suspense fallback={<LoadingFallback />}><SummonAnalyticsDashboard /></Suspense>}</Route>
         
         {!isAuthenticated ? (
           <>

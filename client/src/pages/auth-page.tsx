@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Settings, Globe, Eye, EyeOff, GraduationCap, UserCheck, Shield, User, ChevronDown, MessageCircle } from "lucide-react";
+import { Settings, Globe, Eye, EyeOff, GraduationCap, UserCheck, Shield, User, ChevronDown, MessageCircle, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -620,8 +620,8 @@ export default function AuthPage() {
               
             </form>
 
-            {/* Language & CallNAsk Rooms */}
-            <div className="flex justify-center gap-3 mt-6 pb-4">
+            {/* Language & CallNAsk Rooms & Analytics */}
+            <div className="flex justify-center gap-3 mt-6 pb-4 flex-wrap">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button 
@@ -648,6 +648,18 @@ export default function AuthPage() {
               </DropdownMenu>
               
               <CallNAskRoomsDropdown />
+              
+              {/* SUMMON Analytics Button */}
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-gray-200 hover:bg-gray-50"
+                onClick={() => window.location.href = '/summon-analytics'}
+                data-testid="button-summon-analytics"
+              >
+                <BarChart3 className="w-4 h-4 mr-2" />
+                <span className="text-sm">SUMMON 분석</span>
+              </Button>
             </div>
           </div>
         </div>
