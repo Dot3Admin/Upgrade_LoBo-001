@@ -1094,6 +1094,83 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(getCacheStatus());
   });
 
+  // ============================================================
+  // 📰 NEW: Category-based News API (5-tab system)
+  // ============================================================
+  
+  // Get all available categories
+  app.get('/api/news/categories', async (req, res) => {
+    try {
+      const { getNewsCategories } = await import('./googleNewsService');
+      const categories = getNewsCategories();
+      res.json({
+        success: true,
+        categories
+      });
+    } catch (error) {
+      console.error('[GoogleNews] Categories API error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch categories' });
+    }
+  });
+  
+  // Get news by category with localization support
+  app.get('/api/news/category/:categoryId', async (req, res) => {
+    try {
+      const { categoryId } = req.params;
+      const countryCode = (req.query.gl as string) || 'KR';
+      const langCode = (req.query.hl as string) || 'ko';
+      const forceRefresh = req.query.refresh === 'true';
+      
+      const { getNewsByCategory, getNewsCategories } = await import('./googleNewsService');
+      
+      // Validate category exists
+      const categories = getNewsCategories();
+      const category = categories.find(c => c.id === categoryId);
+      
+      if (!category) {
+        return res.status(404).json({ 
+          success: false, 
+          error: `Category not found: ${categoryId}`,
+          availableCategories: categories.map(c => c.id)
+        });
+      }
+      
+      const result = await getNewsByCategory(categoryId, countryCode, langCode, forceRefresh);
+      
+      if (!result) {
+        return res.status(500).json({ 
+          success: false, 
+          error: 'Failed to fetch category news' 
+        });
+      }
+      
+      // Empty state handling
+      if (result.items.length === 0) {
+        return res.json({
+          success: true,
+          category,
+          items: [],
+          isEmpty: true,
+          emptyMessage: '현재 싸움 구경 중입니다... (No news found)',
+          lastUpdated: result.lastUpdated,
+          nextUpdate: result.nextUpdate
+        });
+      }
+      
+      res.json({
+        success: true,
+        category,
+        items: result.items,
+        isEmpty: false,
+        lastUpdated: result.lastUpdated,
+        nextUpdate: result.nextUpdate
+      });
+    } catch (error) {
+      console.error(`[GoogleNews] Category API error for ${req.params.categoryId}:`, error);
+      res.status(500).json({ success: false, error: 'Failed to fetch category news' });
+    }
+  });
+
   // 🎯 VERDICT Conflict Routes (공개 - 인증 불필요)
   app.post('/api/ingest', async (req, res) => {
     try {

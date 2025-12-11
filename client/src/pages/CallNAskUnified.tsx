@@ -150,8 +150,32 @@ interface NewsResponse {
   };
 }
 
-// 📰 뉴스 섹션 아이콘 매핑
+// ============================================================
+// 📰 NEW: 5-Category News System
+// ============================================================
+interface NewsCategoryConfig {
+  id: string;
+  emoji: string;
+  label: string;
+  labelKo: string;
+}
+
+const NEWS_CATEGORIES: NewsCategoryConfig[] = [
+  { id: 'now', emoji: '🔥', label: 'NOW', labelKo: '지금' },
+  { id: 'game', emoji: '🎮', label: 'GAME', labelKo: '게임' },
+  { id: 'popcorn', emoji: '🍿', label: 'POPCORN', labelKo: '팝콘' },
+  { id: 'money', emoji: '💸', label: 'MONEY', labelKo: '머니' },
+  { id: 'arena', emoji: '🏟️', label: 'ARENA', labelKo: '아레나' },
+];
+
+// Legacy icon mapping (still used for backward compatibility)
 const NEWS_SECTION_ICONS: Record<string, JSX.Element> = {
+  now: <span className="text-base">🔥</span>,
+  game: <span className="text-base">🎮</span>,
+  popcorn: <span className="text-base">🍿</span>,
+  money: <span className="text-base">💸</span>,
+  arena: <span className="text-base">🏟️</span>,
+  // Legacy
   home: <Home className="w-4 h-4" />,
   recommended: <Star className="w-4 h-4" />,
   korea: <TrendingUp className="w-4 h-4" />,
@@ -770,7 +794,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   };
 
   // 📰 Google News 상태
-  const [selectedNewsSection, setSelectedNewsSection] = useState<string>('recommended');
+  const [selectedNewsSection, setSelectedNewsSection] = useState<string>('now'); // Default to 🔥 NOW
   
   // 🖱️ 뉴스 섹션 탭 드래그 스크롤 (마우스 전용, 터치는 네이티브 스크롤 사용)
   const newsSectionRef = useRef<HTMLDivElement>(null);
@@ -1379,7 +1403,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     return translationsData?.translations?.[key] || fallbackTranslations[key] || key;
   };
 
-  // 📰 Google News 쿼리 (국가별)
+  // 📰 Legacy Google News 쿼리 (fallback용)
   const { data: newsData, isLoading: isNewsLoading } = useQuery<NewsResponse>({
     queryKey: ['/api/news', selectedCountry],
     queryFn: async () => {
@@ -1388,12 +1412,38 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       if (!response.ok) throw new Error('Failed to fetch news');
       return response.json();
     },
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 10 * 60 * 1000,
+    enabled: false, // Disabled - using category-based API
+  });
+
+  // 📰 NEW: Category-based news query
+  interface CategoryNewsResponse {
+    success: boolean;
+    category: NewsCategoryConfig;
+    items: NewsItem[];
+    isEmpty: boolean;
+    emptyMessage?: string;
+    lastUpdated: string;
+    nextUpdate: string;
+  }
+
+  const { data: categoryNewsData, isLoading: isCategoryNewsLoading } = useQuery<CategoryNewsResponse>({
+    queryKey: ['/api/news/category', selectedNewsSection, selectedCountry],
+    queryFn: async () => {
+      const { hl, gl } = countryConfig.googleNewsParams;
+      const response = await fetch(`/api/news/category/${selectedNewsSection}?hl=${hl}&gl=${gl}`);
+      if (!response.ok) throw new Error('Failed to fetch category news');
+      return response.json();
+    },
     staleTime: 5 * 60 * 1000, // 5분 캐싱
     refetchInterval: 10 * 60 * 1000, // 10분마다 새로고침
   });
 
-  // 📰 현재 선택된 섹션의 뉴스 가져오기
-  const currentSectionNews = newsData?.news?.[selectedNewsSection]?.items || [];
+  // 📰 현재 선택된 카테고리의 뉴스 가져오기
+  const currentSectionNews = categoryNewsData?.items || [];
+  const isEmptyCategory = categoryNewsData?.isEmpty || false;
+  const emptyMessage = categoryNewsData?.emptyMessage || '현재 싸움 구경 중입니다... (No news found)';
 
   const disambiguateMutation = useMutation({
     mutationFn: async (characterName: string) => {
@@ -2503,7 +2553,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 )}
               </div>
 
-              {/* 섹션 탭 (드래그 스크롤 가능) - 플랫 디자인 */}
+              {/* 📰 NEW: 5-Category Tabs */}
               <div 
                 ref={newsSectionRef}
                 className="overflow-x-auto scrollbar-hide -mx-4 px-4"
@@ -2513,23 +2563,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 onMouseLeave={handleNewsSectionMouseLeave}
               >
                 <div className="flex gap-1 min-w-max pb-1 max-w-6xl mx-auto">
-                  {newsData?.sections && Object.entries(newsData.sections).map(([key, name]) => (
+                  {NEWS_CATEGORIES.map((category) => (
                     <button
-                      key={key}
+                      key={category.id}
                       onClick={() => {
                         if (!newsSectionDragRef.current.hasDragged) {
-                          setSelectedNewsSection(key);
+                          setSelectedNewsSection(category.id);
                         }
                       }}
-                      className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap border-b-2 ${
-                        selectedNewsSection === key
+                      className={`flex items-center gap-1.5 px-4 py-2 text-sm font-bold transition-colors whitespace-nowrap border-b-2 ${
+                        selectedNewsSection === category.id
                           ? 'border-cyan-500 text-cyan-400 bg-slate-800/50'
                           : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
                       }`}
-                      data-testid={`news-section-${key}`}
+                      data-testid={`news-section-${category.id}`}
                     >
-                      {NEWS_SECTION_ICONS[key]}
-                      {name}
+                      <span className="text-base">{category.emoji}</span>
+                      {category.label}
                     </button>
                   ))}
                 </div>
@@ -2541,17 +2591,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               <div className="max-w-6xl mx-auto">
 
                 {/* 뉴스 그리드 */}
-                {isNewsLoading ? (
+                {isCategoryNewsLoading ? (
                   <div className="text-center py-12">
                     <div className="animate-spin rounded-full h-8 w-8 border-2 border-cyan-500 border-t-transparent mx-auto"></div>
                     <p className="mt-4 text-sm font-mono text-slate-500">
                       Loading topics...
                     </p>
                   </div>
+                ) : isEmptyCategory || currentSectionNews.length === 0 ? (
+                  <div className="text-center py-16 text-slate-500">
+                    <Newspaper className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                    <p className="text-sm font-mono">{emptyMessage}</p>
+                  </div>
                 ) : currentSectionNews.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {currentSectionNews.map((news) => {
                       const isConflict = news.titleType === 'conflict';
+                      const currentCategory = NEWS_CATEGORIES.find(c => c.id === selectedNewsSection);
                       return (
                         <button
                           key={news.id}
@@ -2571,26 +2627,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             hover:border-slate-600 hover:bg-slate-800/70 hover:shadow-lg hover:shadow-slate-900/50 hover:-translate-y-0.5
                             active:scale-[0.98] active:shadow-md active:translate-y-0 active:bg-slate-800
                             focus:outline-none focus:ring-2 focus:ring-cyan-500/50
-                            disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none ${
-                            isConflict ? 'border-l-2 border-l-cyan-500' : 'border-l-2 border-l-amber-500'
-                          }`}
+                            disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none
+                            border-l-2 border-l-cyan-500
+                          `}
                           data-testid={`news-item-${news.id}`}
                           disabled={sendMessageMutation.isPending || isWaitingForResponse}
                         >
-                          {/* 카드 헤더 - 타입 인디케이터 */}
-                          <div className={`px-4 py-2 border-b border-slate-800 flex items-center justify-between ${
-                            isConflict ? 'bg-slate-900' : 'bg-slate-900'
-                          }`}>
+                          {/* 카드 헤더 - 📰 Category Badge */}
+                          <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between bg-slate-900">
                             <div className="flex items-center gap-2">
-                              {isConflict ? (
-                                <Swords className="w-3.5 h-3.5 text-cyan-500" />
-                              ) : (
-                                <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
-                              )}
-                              <span className={`text-xs font-mono uppercase tracking-wider ${
-                                isConflict ? 'text-cyan-500' : 'text-amber-500'
-                              }`}>
-                                {isConflict ? 'Debate' : 'Insight'}
+                              <span className="text-sm">{currentCategory?.emoji || '🔥'}</span>
+                              <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
+                                {currentCategory?.label || 'NOW'}
                               </span>
                             </div>
                             <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-slate-400 transition-colors" />
@@ -2626,12 +2674,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       );
                     })}
                   </div>
-                ) : (
-                  <div className="text-center py-16 text-slate-500">
-                    <Newspaper className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                    <p className="text-sm font-mono">No topics available</p>
-                  </div>
-                )}
+                ) : null}
               </div>
             </div>
           </div>

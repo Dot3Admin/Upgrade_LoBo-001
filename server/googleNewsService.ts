@@ -3,12 +3,106 @@ import { db } from './db';
 import { newsCache as newsCacheTable, newsCacheMeta } from '../shared/schema';
 import { eq } from 'drizzle-orm';
 
-// Google News RSS 피드 URL (카테고리별) - 한국어 뉴스
-// 참고: https://news.google.com/rss/headlines/section/topic/{TOPIC}?hl=ko&gl=KR&ceid=KR:ko
+// ============================================================
+// 📰 SUMMON 5-Category News System
+// ============================================================
+// 🔥 NOW - Top Stories (24h)
+// 🎮 GAME - Global Gaming News (7d)
+// 🍿 POPCORN - Entertainment & K-POP (7d)
+// 💸 MONEY - Global Finance & Crypto (24h)
+// 🏟️ ARENA - Local Politics & Society (IP-based)
+// ============================================================
+
+// Category configuration with display info
+export interface NewsCategoryConfig {
+  id: string;
+  emoji: string;
+  label: string;
+  labelKo: string;
+  query: string;
+  timeRange: string; // when:24h, when:7d, etc.
+  needsLocalization: boolean; // For ARENA category
+}
+
+export const NEWS_CATEGORIES: NewsCategoryConfig[] = [
+  {
+    id: 'now',
+    emoji: '🔥',
+    label: 'NOW',
+    labelKo: '지금',
+    query: '', // Top Stories (default RSS)
+    timeRange: 'when:24h',
+    needsLocalization: false
+  },
+  {
+    id: 'game',
+    emoji: '🎮',
+    label: 'GAME',
+    labelKo: '게임',
+    query: '(League of Legends OR GTA 6 OR Faker OR Console OR PlayStation OR Nintendo)',
+    timeRange: 'when:7d',
+    needsLocalization: false
+  },
+  {
+    id: 'popcorn',
+    emoji: '🍿',
+    label: 'POPCORN',
+    labelKo: '팝콘',
+    query: '(BTS OR NewJeans OR Netflix OR K-Drama OR K-Pop OR Movie)',
+    timeRange: 'when:7d',
+    needsLocalization: false
+  },
+  {
+    id: 'money',
+    emoji: '💸',
+    label: 'MONEY',
+    labelKo: '머니',
+    query: '(Bitcoin OR NVDA OR TSLA OR Stock Market OR Cryptocurrency OR Fed)',
+    timeRange: 'when:24h',
+    needsLocalization: false
+  },
+  {
+    id: 'arena',
+    emoji: '🏟️',
+    label: 'ARENA',
+    labelKo: '아레나',
+    query: '(Protest OR Debate OR Scandal OR Controversy OR Politics)',
+    timeRange: 'when:7d',
+    needsLocalization: true // Uses gl= parameter for localization
+  }
+];
+
+// Build RSS URL for a category
+function buildCategoryRSSUrl(category: NewsCategoryConfig, countryCode: string = 'KR', langCode: string = 'ko'): string {
+  const baseUrl = 'https://news.google.com/rss';
+  
+  // NOW category: Use default top stories RSS (headlines, not search)
+  if (category.id === 'now') {
+    return `${baseUrl}?hl=${langCode}&gl=${countryCode}&ceid=${countryCode}:${langCode}`;
+  }
+  
+  // ARENA category: Localized based on user's country
+  if (category.id === 'arena' && category.needsLocalization) {
+    const query = `${category.query} ${category.timeRange}`;
+    return `${baseUrl}/search?q=${encodeURIComponent(query)}&hl=${langCode}&gl=${countryCode}&ceid=${countryCode}:${langCode}`;
+  }
+  
+  // Other categories: Global search
+  const query = `${category.query} ${category.timeRange}`;
+  return `${baseUrl}/search?q=${encodeURIComponent(query)}&hl=${langCode}&gl=${countryCode}&ceid=${countryCode}:${langCode}`;
+}
+
+// Legacy NEWS_FEEDS for backward compatibility (maps to new categories)
 const NEWS_FEEDS: Record<string, string> = {
+  now: buildCategoryRSSUrl(NEWS_CATEGORIES[0], 'KR', 'ko'),
+  game: buildCategoryRSSUrl(NEWS_CATEGORIES[1], 'KR', 'ko'),
+  popcorn: buildCategoryRSSUrl(NEWS_CATEGORIES[2], 'KR', 'ko'),
+  money: buildCategoryRSSUrl(NEWS_CATEGORIES[3], 'KR', 'ko'),
+  arena: buildCategoryRSSUrl(NEWS_CATEGORIES[4], 'KR', 'ko'),
+  // Keep old sections for backward compatibility during transition
   home: 'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko',
   recommended: 'https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=ko&gl=KR&ceid=KR:ko',
-  korea: 'https://news.google.com/rss/search?q=South+Korea+politics+society&hl=ko&gl=KR&ceid=KR:ko', // 대한민국 정치/사회
+  korea: 'https://news.google.com/rss/search?q=South+Korea+politics+society&hl=ko&gl=KR&ceid=KR:ko',
   world: 'https://news.google.com/rss/headlines/section/topic/WORLD?hl=ko&gl=KR&ceid=KR:ko',
   business: 'https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=ko&gl=KR&ceid=KR:ko',
   technology: 'https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=ko&gl=KR&ceid=KR:ko',
@@ -66,8 +160,15 @@ export function isUpdating(): boolean {
   return isBackgroundUpdating;
 }
 
-// 섹션 이름 (한글)
+// 섹션 이름 (한글) - New 5-category system + legacy
 export const SECTION_NAMES: Record<string, string> = {
+  // New 5-category system
+  now: '🔥 NOW',
+  game: '🎮 GAME',
+  popcorn: '🍿 POPCORN',
+  money: '💸 MONEY',
+  arena: '🏟️ ARENA',
+  // Legacy sections for backward compatibility
   home: '홈',
   recommended: '추천',
   korea: '대한민국',
@@ -718,6 +819,121 @@ export async function getNewsBySection(section: string): Promise<CachedNews | nu
   };
   
   return newsCache[section];
+}
+
+// ============================================================
+// 📰 NEW: Category-based news fetching with localization
+// ============================================================
+
+// Cache for category-based news (separate from legacy section cache)
+const categoryCache: Record<string, CachedNews> = {};
+
+// Get news by category ID (now, game, popcorn, money, arena)
+export async function getNewsByCategory(
+  categoryId: string,
+  countryCode: string = 'KR',
+  langCode: string = 'ko',
+  forceRefresh: boolean = false
+): Promise<CachedNews | null> {
+  const category = NEWS_CATEGORIES.find(c => c.id === categoryId);
+  if (!category) {
+    console.error(`[GoogleNews] Unknown category: ${categoryId}`);
+    return null;
+  }
+  
+  // Cache key includes country for ARENA category (localized)
+  const cacheKey = category.needsLocalization 
+    ? `${categoryId}_${countryCode}` 
+    : categoryId;
+  
+  // Return cached data if valid and not forcing refresh
+  if (!forceRefresh && categoryCache[cacheKey] && !shouldUpdate()) {
+    console.log(`[GoogleNews] Returning cached ${categoryId} (${countryCode})`);
+    return categoryCache[cacheKey];
+  }
+  
+  try {
+    // Build the RSS URL with localization
+    const feedUrl = buildCategoryRSSUrl(category, countryCode, langCode);
+    console.log(`[GoogleNews] Fetching category ${categoryId} from: ${feedUrl}`);
+    
+    // Fetch RSS
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    
+    const response = await fetch(feedUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'application/rss+xml, application/xml, text/xml, */*',
+        'Accept-Language': `${langCode}-${countryCode},${langCode};q=0.9,en-US;q=0.8,en;q=0.7`
+      },
+      signal: controller.signal
+    });
+    
+    clearTimeout(timeoutId);
+    
+    if (!response.ok) {
+      console.error(`[GoogleNews] HTTP error for category ${categoryId}: ${response.status}`);
+      throw new Error(`HTTP ${response.status}`);
+    }
+    
+    const xml = await response.text();
+    const rawItems = parseRSSXML(xml);
+    console.log(`[GoogleNews] Category ${categoryId} parsed ${rawItems.length} raw items`);
+    
+    // Transform items (fast mode - no LLM)
+    const items: NewsItem[] = rawItems.slice(0, 15).map((item, idx) => {
+      const cleanTitle = item.title.replace(/\s*-\s*[^-]+$/, '').trim();
+      return {
+        id: `${categoryId}-${idx}-${Date.now()}`,
+        title: item.title,
+        transformedTitle: cleanTitle,
+        verdictQuestion: `${cleanTitle}. 이 상황에서 찬성측과 반대측은 어떻게 생각할까?`,
+        source: item.source,
+        link: item.link,
+        pubDate: item.pubDate,
+        section: categoryId,
+        titleType: 'insight' as const,
+        insightContext: cleanTitle,
+        // Add category metadata
+        categoryEmoji: category.emoji,
+        categoryLabel: category.label
+      };
+    });
+    
+    const nextUpdate = getNextUpdateTime();
+    const result: CachedNews = {
+      items,
+      lastUpdated: new Date().toISOString(),
+      nextUpdate: nextUpdate.toISOString()
+    };
+    
+    // Cache the result
+    categoryCache[cacheKey] = result;
+    console.log(`[GoogleNews] Cached ${items.length} items for category ${categoryId}`);
+    
+    return result;
+  } catch (error) {
+    console.error(`[GoogleNews] Failed to fetch category ${categoryId}:`, error);
+    
+    // Return cached data if available (stale but better than nothing)
+    if (categoryCache[cacheKey]) {
+      console.log(`[GoogleNews] Returning stale cache for ${categoryId}`);
+      return categoryCache[cacheKey];
+    }
+    
+    // Return empty result instead of null (for error handling)
+    return {
+      items: [],
+      lastUpdated: new Date().toISOString(),
+      nextUpdate: new Date(Date.now() + 30 * 60 * 1000).toISOString()
+    };
+  }
+}
+
+// Get all categories config (for frontend)
+export function getNewsCategories(): NewsCategoryConfig[] {
+  return NEWS_CATEGORIES;
 }
 
 // 캐시 상태 확인
