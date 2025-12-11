@@ -5736,16 +5736,25 @@ export async function setupDocumentFix(app: Express) {
 
   // 🎬 VERDICT 시나리오 생성 API - 질문 우선 방식
   // 질문을 분석하여 메인 인물을 추출하고, 다양한 관점의 시나리오를 생성
+  // 🎯 Dual-Track: displayTopic (AI Hook for Persona) + searchQuery (Original Title for Search)
   app.post('/api/embed/:embedCode/scenario', async (req: any, res) => {
     try {
       const embedCode = req.params.embedCode;
-      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode } = req.body;
+      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery } = req.body;
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
       
       // 🎯 Step 83: 뉴스 URL 로깅 (캐시 키로 활용)
       if (sourceUrl) {
         console.log(`[🔗 Step 83] News URL received: "${sourceUrl.substring(0, 80)}..."`);
+      }
+      
+      // 🎯 Dual-Track: Search with Facts, Talk with Attitude
+      // displayTopic: AI Hook (provocative) - for UI Title & Chat Persona tone
+      // searchQuery: Original RSS Title (factual) - for Google Search accuracy
+      if (displayTopic || searchQuery) {
+        console.log(`[🎯 Dual-Track] displayTopic: "${displayTopic?.substring(0, 50)}..."`);
+        console.log(`[🎯 Dual-Track] searchQuery: "${searchQuery?.substring(0, 50)}..."`);
       }
 
       if (!question || !question.trim()) {
@@ -6579,6 +6588,7 @@ export async function setupDocumentFix(app: Express) {
               authority: '#10B981' // green
             };
             
+            // 🎯 Dual-Track: searchQuery for Google Search, displayTopic for Persona
             debateScenario = await generateDebateScenarioStream(
               contextualQuestion,
               (chunkDelta: string) => {
@@ -6632,7 +6642,11 @@ export async function setupDocumentFix(app: Express) {
               },
               knowledgeContext.length > 0 ? knowledgeContext : undefined,
               conversationHistory.length > 0 ? conversationHistory : undefined,
-              { languageCode }  // 🌍 Step 106: 국가별 언어 설정 전달
+              { 
+                languageCode,
+                searchQuery: searchQuery || undefined,  // 🎯 Dual-Track: Use original title for search
+                displayTopic: displayTopic || undefined  // 🎯 Dual-Track: Use AI hook for persona
+              }
             );
             
             const streamElapsed = Date.now() - streamStartTime;
@@ -6645,7 +6659,11 @@ export async function setupDocumentFix(app: Express) {
               contextualQuestion,
               knowledgeContext.length > 0 ? knowledgeContext : undefined,
               conversationHistory.length > 0 ? conversationHistory : undefined,
-              { languageCode }  // 🌍 Step 106: 국가별 언어 설정 전달
+              { 
+                languageCode,
+                searchQuery: searchQuery || undefined,
+                displayTopic: displayTopic || undefined
+              }
             );
             
             console.log(`[✅ Step 100 Fallback] 기존 방식 완료 - ${debateScenario.turns.length}턴`);

@@ -3403,7 +3403,12 @@ export async function generateDebateScenarioStream(
   onChunk: (chunk: string) => void,
   knowledgeContext?: string[],
   conversationHistory?: ConversationTurn[],
-  options?: { forceMaxTurns?: number; languageCode?: string }
+  options?: { 
+    forceMaxTurns?: number; 
+    languageCode?: string;
+    searchQuery?: string;    // 🎯 Dual-Track: Original RSS Title for Google Search
+    displayTopic?: string;   // 🎯 Dual-Track: AI Hook for Persona/Tone
+  }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -3429,9 +3434,19 @@ export async function generateDebateScenarioStream(
   const effectiveLanguage = options?.languageCode || detectedLanguage;
   console.log(`[🌍 Step 106] Language: provided="${options?.languageCode || 'none'}", detected="${detectedLanguage}", using="${effectiveLanguage}"`);
   
-  // Custom Search API로 검색 수행
+  // 🎯 Dual-Track: Use searchQuery (original title) for Google Search if provided
+  // This produces better factual results than searching with the AI Hook (provocative/slang)
+  const actualSearchQuery = options?.searchQuery || question;
+  const displayTopicForPersona = options?.displayTopic || question;
+  
+  if (options?.searchQuery) {
+    console.log(`[🎯 Dual-Track] 🔍 Searching with ORIGINAL title: "${actualSearchQuery.substring(0, 60)}..."`);
+    console.log(`[🎯 Dual-Track] 🎭 Persona tone from AI Hook: "${displayTopicForPersona.substring(0, 40)}..."`);
+  }
+  
+  // Custom Search API로 검색 수행 (🎯 Dual-Track: Always use original title for accuracy)
   const searchStartTime = Date.now();
-  const customSearchResults = await executeCustomSearch(question, 10);
+  const customSearchResults = await executeCustomSearch(actualSearchQuery, 10);
   const searchElapsed = Date.now() - searchStartTime;
   console.log(`[✅ Step 100] Custom Search 완료: ${customSearchResults.length}개 결과 (${searchElapsed}ms)`);
   
@@ -3505,18 +3520,45 @@ ${conversationHistory.slice(-3).map(turn => {
 `
     : '';
 
+  // 🎯 Dual-Track: Persona instruction if displayTopic is different from question
+  const dualTrackPersonaHeader = (options?.displayTopic && options?.searchQuery && options.displayTopic !== options.searchQuery)
+    ? isKoreanLang
+      ? `🎭 **[PERSONA MODE]** 
+⚡ 주제의 톤/분위기: "${displayTopicForPersona}"
+📰 사실적 근거: 위 검색 결과 참조
+📌 지시사항:
+1. 검색 결과의 사실적 정보를 기반으로 논거를 구성하라
+2. "${displayTopicForPersona}"의 도발적이고 냉소적인 톤을 채택하라
+3. 다른 검색어로 찾았다는 사실을 언급하지 마라 - 자연스럽게 토론하라
+4. 2025년 현재 시점 기준으로 직책/상황을 반영하라`
+      : `🎭 **[PERSONA MODE]** 
+⚡ Topic Tone/Vibe: "${displayTopicForPersona}"
+📰 Factual Basis: Refer to search results above
+📌 Instructions:
+1. Base your arguments on factual information from search results
+2. Adopt the provocative/cynical tone from the topic vibe
+3. Do NOT mention that you searched using different terms - act naturally
+4. Use CURRENT titles/positions as of 2025`
+    : '';
+
   // 🚀 Step 100b & Step 106: Language-aware Raw Text Prompt
   const streamingPrompt = isKoreanLang 
     ? `# VERDICT DEBATE SIMULATOR
 ${languageHeader}
 ${firewallHeader}
+${dualTrackPersonaHeader}
 
-📅 오늘: ${currentDateKorean}
+📅 오늘: ${currentDateKorean} (2025년 현재)
 ${searchContext}
 ${knowledgePoolHeader}
 ${conversationContextHeader}
 
 📋 질문: "${question}"
+
+## 🚨 중요: 2025년 현재 시점 기준!
+- 현재 대한민국 대통령: 이재명 (더불어민주당)
+- 과거 대통령: 윤석열, 문재인, 박근혜 등은 "전 대통령"으로 표기
+- 직책이 변경된 인물은 반드시 현재 직책 사용
 
 ## 규칙
 1. 검색 결과에 있는 **실제 인물**이 발언
@@ -3530,9 +3572,9 @@ ${conversationContextHeader}
 [이름::직책::아이콘::역할] 발언 내용 |||
 
 예시:
-[윤석열::대통령::🏛️::protagonist] 국민 여러분, 이번 사안에 대해 명확히 말씀드리겠습니다. 정부는 법과 원칙에 따라 처리할 것입니다. |||
-[이재명::더불어민주당 대표::⚖️::antagonist] 대통령의 발언은 책임 회피입니다. 국민들에게 진실을 말해야 합니다. |||
-[한동훈::국민의힘 대표::🔵::authority] 양측 모두 냉정하게 팩트에 집중해야 합니다. 감정적 대응은 도움이 안 됩니다. |||
+[이재명::대통령::🏛️::protagonist] 국민 여러분, 이번 사안에 대해 명확히 말씀드리겠습니다. 정부는 법과 원칙에 따라 처리할 것입니다. |||
+[한동훈::국민의힘 대표::⚖️::antagonist] 대통령의 발언은 책임 회피입니다. 국민들에게 진실을 말해야 합니다. |||
+[김문수::고용노동부 장관::🔵::authority] 양측 모두 냉정하게 팩트에 집중해야 합니다. 감정적 대응은 도움이 안 됩니다. |||
 
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
@@ -3540,13 +3582,19 @@ ${conversationContextHeader}
     : `# VERDICT DEBATE SIMULATOR
 ${languageHeader}
 ${firewallHeader}
+${dualTrackPersonaHeader}
 
-📅 Today: ${currentDateISO.split('T')[0]}
+📅 Today: ${currentDateISO.split('T')[0]} (Current Year: 2025)
 ${searchContext}
 ${knowledgePoolHeader}
 ${conversationContextHeader}
 
 📋 Question: "${question}"
+
+## 🚨 IMPORTANT: Use 2025 current context!
+- Use CURRENT titles and positions of all persons as of 2025
+- Former presidents should be labeled as "Former President"
+- Always verify current political landscape before assigning titles
 
 ## Rules
 1. Only REAL people from search results can speak
@@ -3772,7 +3820,12 @@ export async function generateDebateScenario(
   question: string,
   knowledgeContext?: string[],
   conversationHistory?: ConversationTurn[],
-  options?: { forceMaxTurns?: number; languageCode?: string }
+  options?: { 
+    forceMaxTurns?: number; 
+    languageCode?: string;
+    searchQuery?: string;    // 🎯 Dual-Track: Original RSS Title for Google Search
+    displayTopic?: string;   // 🎯 Dual-Track: AI Hook for Persona/Tone
+  }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -3816,11 +3869,21 @@ export async function generateDebateScenario(
   // 🚀 Step 95: Custom Search API로 사전 검색 (Grounding 대체)
   // Vertex AI Grounding ($35/1K, 10-12s) → Custom Search ($5/1K, 1-2s)
   // ═══════════════════════════════════════════════════════════════════════════════
-  const searchStartTime = Date.now();
-  console.log(`[🔍 Step 95] Custom Search API 시작: "${question.substring(0, 50)}..."`);
   
-  // Custom Search API로 검색 수행
-  const customSearchResults = await executeCustomSearch(question, 10);
+  // 🎯 Dual-Track: Use searchQuery (original title) for Google Search if provided
+  const actualSearchQuery = options?.searchQuery || question;
+  const displayTopicForPersona = options?.displayTopic || question;
+  
+  if (options?.searchQuery) {
+    console.log(`[🎯 Dual-Track Fallback] 🔍 Searching with ORIGINAL title: "${actualSearchQuery.substring(0, 60)}..."`);
+    console.log(`[🎯 Dual-Track Fallback] 🎭 Persona tone from AI Hook: "${displayTopicForPersona.substring(0, 40)}..."`);
+  }
+  
+  const searchStartTime = Date.now();
+  console.log(`[🔍 Step 95] Custom Search API 시작: "${actualSearchQuery.substring(0, 50)}..."`);
+  
+  // Custom Search API로 검색 수행 (🎯 Dual-Track: Always use original title for accuracy)
+  const customSearchResults = await executeCustomSearch(actualSearchQuery, 10);
   const searchElapsed = Date.now() - searchStartTime;
   console.log(`[✅ Step 95] Custom Search 완료: ${customSearchResults.length}개 결과 (${searchElapsed}ms)`);
   
