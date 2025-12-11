@@ -515,8 +515,70 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [selectedCountry, setSelectedCountry] = useState<CountryCode>(() => {
+    // 1. 저장된 국가가 있으면 우선 사용
     const saved = localStorage.getItem('summon_country');
-    return (saved as CountryCode) || 'kr';
+    if (saved && ['kr', 'us', 'jp', 'in', 'cn', 'eu'].includes(saved)) {
+      return saved as CountryCode;
+    }
+    
+    // 2. 브라우저 언어 기반 국가 감지
+    const browserLang = navigator.language.toLowerCase();
+    const langToCountry: Record<string, CountryCode> = {
+      'ko': 'kr', 'ko-kr': 'kr',
+      'ja': 'jp', 'ja-jp': 'jp',
+      'zh': 'cn', 'zh-cn': 'cn', 'zh-hans': 'cn', 'zh-tw': 'cn', 'zh-hk': 'cn',
+      'hi': 'in', 'hi-in': 'in', 'en-in': 'in',
+      'de': 'eu', 'de-de': 'eu', 'de-at': 'eu', 'de-ch': 'eu',
+      'fr': 'eu', 'fr-fr': 'eu', 'fr-be': 'eu', 'fr-ch': 'eu',
+      'es': 'eu', 'es-es': 'eu',
+      'it': 'eu', 'it-it': 'eu',
+      'nl': 'eu', 'nl-nl': 'eu', 'nl-be': 'eu',
+      'pt': 'eu', 'pt-pt': 'eu',
+      'pl': 'eu', 'pl-pl': 'eu',
+      'en-gb': 'eu', 'en-ie': 'eu',
+    };
+    
+    // 정확한 매칭 시도
+    if (langToCountry[browserLang]) {
+      return langToCountry[browserLang];
+    }
+    
+    // 언어 코드만으로 매칭 시도 (예: 'ko-KR' -> 'ko')
+    const langCode = browserLang.split('-')[0];
+    if (langToCountry[langCode]) {
+      return langToCountry[langCode];
+    }
+    
+    // 3. 타임존 기반 국가 감지
+    try {
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const tzToCountry: Record<string, CountryCode> = {
+        'Asia/Seoul': 'kr',
+        'Asia/Tokyo': 'jp',
+        'Asia/Shanghai': 'cn', 'Asia/Chongqing': 'cn', 'Asia/Hong_Kong': 'cn',
+        'Asia/Kolkata': 'in', 'Asia/Mumbai': 'in', 'Asia/Calcutta': 'in',
+        'Europe/London': 'eu', 'Europe/Paris': 'eu', 'Europe/Berlin': 'eu',
+        'Europe/Rome': 'eu', 'Europe/Madrid': 'eu', 'Europe/Amsterdam': 'eu',
+        'Europe/Brussels': 'eu', 'Europe/Vienna': 'eu', 'Europe/Warsaw': 'eu',
+        'Europe/Stockholm': 'eu', 'Europe/Oslo': 'eu', 'Europe/Copenhagen': 'eu',
+        'Europe/Helsinki': 'eu', 'Europe/Dublin': 'eu', 'Europe/Lisbon': 'eu',
+        'Europe/Athens': 'eu', 'Europe/Zurich': 'eu', 'Europe/Prague': 'eu',
+      };
+      
+      if (tzToCountry[timezone]) {
+        return tzToCountry[timezone];
+      }
+      
+      // 유럽 타임존 패턴 매칭
+      if (timezone.startsWith('Europe/')) {
+        return 'eu';
+      }
+    } catch (e) {
+      // 타임존 감지 실패 시 무시
+    }
+    
+    // 4. 기본값: 미국
+    return 'us';
   });
   const [messageInput, setMessageInput] = useState("");
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
