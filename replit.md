@@ -33,7 +33,7 @@ Key features include:
 - **Country-Based Response Language**: Explicit `languageCode` parameter for localized AI responses.
 - **SUMMON Analytics Dashboard**: Comprehensive user engagement tracking with PostgreSQL (`summon_analytics`, `summon_sessions` tables), including page views, card clicks, search queries, and visitor fingerprinting. Accessible via obscure URLs for security.
 - **Enhanced RSS News Card Quality**: Improved news card generation with RSS descriptions, 10 category-based templates for `transformedTitle`, and `verdictQuestion` generation for chatbots. Supports 6 international countries with multilingual prompts.
-- **5-Category News System**: Restructured news from 9 topic-based feeds to 5 query-based categories (🔥 NOW, 🎮 GAME, 🍿 POPCORN, 💸 MONEY, 🏟️ ARENA) with tabbed navigation UI and category-specific RSS queries.
+- **6-Category News System**: Restructured news with 6 categories (🔥 NOW, 🎮 GAME, 💻 TECH, 🍿 POPCORN, 💸 MONEY, 🏟️ ARENA). GAME uses gaming-specific search queries (PlayStation, Nintendo, Xbox, League of Legends, esports). TECH uses TECHNOLOGY topic for AI/tech company news. MONEY uses BUSINESS topic for stocks, crypto, and finance news. Tabbed navigation UI with category-specific RSS queries.
 - **AI Viral Hook Generator**: Uses Gemini 2.0 Flash Lite to transform boring RSS titles into provocative 40-character Korean hooks (반말 tone). Features:
   - `generateViralHook()` - Single title transformation with 8-second timeout
   - `generateViralHooksForItems()` - Parallel processing via Promise.allSettled (10 hooks in ~800ms)
