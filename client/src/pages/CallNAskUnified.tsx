@@ -2643,14 +2643,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             // 🎯 Dual-Track: Search with Facts, Talk with Attitude
                             // displayTopic: AI Hook (transformedTitle) - for UI Title & Chat Persona
                             // searchQuery: Original RSS Title - for Google Search (accurate results)
-                            // 📸 newsCardSnapshot: 전체 뉴스 카드 저장 (공유 URL에서 원본 컨텍스트 유지)
+                            // 📸 newsCardSnapshot: 첫 질문일 때만 전달 (displayedMessages가 비어있을 때만)
+                            // 이미 대화가 시작된 경우 스냅샷은 서버에 저장되어 있으므로 다시 보내지 않음
+                            const isFirstQuestion = displayedMessages.length === 0;
                             submitQuestion(
                               news.transformedTitle || cleanNewsTitle(news.title),  // question (shown as user message)
                               false,
                               news.sourceUrl || news.link,
                               news.transformedTitle || cleanNewsTitle(news.title),  // displayTopic (AI Hook for persona)
                               news.title,  // searchQuery (Original RSS title for search)
-                              news  // 📸 전체 뉴스 카드 스냅샷
+                              isFirstQuestion ? news : undefined  // 📸 첫 질문일 때만 스냅샷 전달
                             );
                           }}
                           className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 
