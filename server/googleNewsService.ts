@@ -235,7 +235,7 @@ async function enrichNewsWithVerdictMetadata(title: string, description: string 
     };
   }
   
-  const models = ['gemini-2.0-flash-lite', 'gemini-1.5-flash'];
+  const models = ['gemini-2.0-flash-lite', 'gemini-2.0-flash'];
   
   for (const modelName of models) {
     try {
@@ -1165,7 +1165,7 @@ async function enrichInternationalNewsWithAI(
     };
   }
   
-  const models = ['gemini-2.0-flash-lite', 'gemini-1.5-flash'];
+  const models = ['gemini-2.0-flash-lite', 'gemini-2.0-flash'];
   
   for (const modelName of models) {
     try {
