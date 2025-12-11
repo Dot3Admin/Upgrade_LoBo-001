@@ -24,6 +24,7 @@ interface NewsConfigEntry {
   timeWindow: string;      // 24h, 48h, 7d
   rankingStrategy: RankingStrategy;
   needsLocalization: boolean; // For IP-based localization (ARENA)
+  excludeKeywords?: string[]; // Keywords to filter out from this category
 }
 
 // ============================================================
@@ -56,7 +57,17 @@ export const NEWS_CONFIG: Record<string, NewsConfigEntry> = {
     topic: 'TECHNOLOGY', // AI, tech companies, startups
     timeWindow: '24h',
     rankingStrategy: 'FAST',
-    needsLocalization: false
+    needsLocalization: false,
+    excludeKeywords: [
+      // 게임 관련 (GAME 카테고리로 이동해야 함)
+      'Nintendo', 'PlayStation', 'Xbox', 'Steam', 'esports', '게임', '닌텐도', '플스', '스팀',
+      'Mabinogi', '마비노기', 'LoL', '리그오브레전드', 'Valorant', '발로란트', 'Pokemon', '포켓몬',
+      'Switch', '스위치', 'PS5', 'PS6', 'GTA', 'Zelda', '젤다', 'Minecraft', '마인크래프트',
+      // 금융/암호화폐 관련 (MONEY 카테고리로 이동해야 함)
+      'FOMC', '금리', '인하', '인상', 'Fed', '연준', 'Bitcoin', '비트코인', 'BTC', 'XRP', '리플',
+      'Ethereum', '이더리움', 'ETH', 'crypto', '코인', '암호화폐', '증시', '주식', 'Stock',
+      '달러', '환율', '금값', 'S&P', 'NASDAQ', '나스닥', '사토시', 'Satoshi'
+    ]
   },
   popcorn: {
     label: '🍿 POPCORN',
@@ -904,13 +915,36 @@ async function fetchAndProcessCategory(
     console.log(`[📥 Step 1] Fetched ${poolItems.length} items for ${category.id}`);
     
     // Convert to RawArticle format for clustering
-    const articles: RawArticle[] = poolItems.map(item => ({
+    let articles: RawArticle[] = poolItems.map(item => ({
       title: item.title,
       cleanTitle: item.title.replace(/\s*-\s*[^-]+$/, '').trim(),
       source: item.source,
       link: item.link,
       pubDate: item.pubDate
     }));
+    
+    // ============================================================
+    // 🚫 Step 1.5: FILTER by excludeKeywords (Category Deduplication)
+    // ============================================================
+    // Filter out articles that belong to other categories (e.g., game/money from tech)
+    const configEntry = NEWS_CONFIG[category.id];
+    if (configEntry?.excludeKeywords && configEntry.excludeKeywords.length > 0) {
+      const excludePatterns = configEntry.excludeKeywords.map(kw => kw.toLowerCase());
+      const beforeCount = articles.length;
+      articles = articles.filter(article => {
+        const titleLower = article.title.toLowerCase();
+        const cleanTitleLower = article.cleanTitle.toLowerCase();
+        // Check if any exclude keyword is found in title
+        const hasExcluded = excludePatterns.some(pattern => 
+          titleLower.includes(pattern) || cleanTitleLower.includes(pattern)
+        );
+        return !hasExcluded;
+      });
+      const filtered = beforeCount - articles.length;
+      if (filtered > 0) {
+        console.log(`[🚫 Step 1.5] Filtered ${filtered} off-topic articles from ${category.id} (${articles.length} remaining)`);
+      }
+    }
     
     // ============================================================
     // 🧩 Step 2: CLUSTER Articles (Strict Grouping)
