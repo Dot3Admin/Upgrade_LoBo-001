@@ -49,6 +49,11 @@ Key features include:
   - `initializeLiveNews()` - Initializes data on server startup
   - node-cron schedules at 08:00 & 20:00 KST (23:00 & 11:00 UTC)
   - `/api/news/category/:categoryId` serves pre-computed data instantly (no Gemini call)
+- **News Card Snapshot System**: Preserves original news card context for shared conversation rooms:
+  - `newsCardSnapshot` JSONB column in `groupChats` table stores full news card data (viralHook, cleanTitle, originalUrl, pubDate, etc.)
+  - Double-guarded persistence: Frontend only sends snapshot on first question (`displayedMessages.length === 0`), backend only saves if snapshot is null
+  - Ensures shared links display original news context even after twice-daily cache updates
+  - Snapshot lifecycle: Saved on first news-triggered message, immutable thereafter
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.
