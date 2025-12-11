@@ -57,12 +57,24 @@ function MobileHomeRouter() {
 }
 
 function Router() {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const { isAuthenticated, isLoading, user } = useAuth();
   const isTablet = useIsTablet();
   
+  // summonchat.com 도메인 체크 - 이 도메인에서는 로그인 없이 바로 SUMMON으로 이동
+  const isSummonDomain = typeof window !== 'undefined' && 
+    (window.location.hostname === 'summonchat.com' || 
+     window.location.hostname === 'www.summonchat.com');
+  
   // CallNAsk, VERDICT, Share 페이지는 인증 불필요
   const isPublicCallNAskPage = location.startsWith('/callnask') || location.startsWith('/embed') || location.startsWith('/verdict') || location.startsWith('/share');
+  
+  // summonchat.com 도메인에서 루트로 접속하면 /callnask로 리다이렉트
+  useEffect(() => {
+    if (isSummonDomain && location === '/') {
+      setLocation('/callnask');
+    }
+  }, [isSummonDomain, location, setLocation]);
   
   // 운영자 권한 확인
   const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
@@ -141,7 +153,12 @@ function Router() {
             <Route path="/auth" component={AuthPage} />
             <Route path="/">
               {() => {
-                window.location.replace("/auth");
+                // summonchat.com 도메인에서는 /callnask로 리다이렉트 (로그인 필요 없음)
+                if (isSummonDomain) {
+                  window.location.replace("/callnask");
+                } else {
+                  window.location.replace("/auth");
+                }
                 return null;
               }}
             </Route>
