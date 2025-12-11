@@ -109,7 +109,7 @@ function CallNAskRoomsDropdown() {
           disabled={cloneMutation.isPending}
         >
           <MessageCircle className="w-4 h-4 mr-2" />
-          <span className="text-sm">AI 채팅방</span>
+          <span className="text-sm">SUMMON</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="center" className="w-[220px]">
