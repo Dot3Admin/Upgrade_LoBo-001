@@ -101,7 +101,7 @@ IMPORTANT:
 - Be provocative but not offensive`;
 
 // Generate a viral hook from a news title using Gemini Flash
-async function generateViralHook(title: string, timeoutMs: number = 3000): Promise<string | null> {
+async function generateViralHook(title: string, timeoutMs: number = 8000): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.warn('[ViralHook] No GEMINI_API_KEY, skipping AI generation');
