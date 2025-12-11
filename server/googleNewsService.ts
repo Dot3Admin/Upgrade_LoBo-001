@@ -153,9 +153,18 @@ function cleanNewsTitle(rawTitle: string, source?: string): string {
   return cleaned || rawTitle.trim();
 }
 
-// RSS XML 파싱 (간단한 정규식 사용)
-function parseRSSXML(xml: string): { title: string; link: string; pubDate: string; source: string }[] {
-  const items: { title: string; link: string; pubDate: string; source: string }[] = [];
+// RSS 아이템 인터페이스 (description 포함)
+interface RSSParsedItem {
+  title: string;
+  link: string;
+  pubDate: string;
+  source: string;
+  description: string; // 2-3줄 요약 (Google News RSS에서 제공)
+}
+
+// RSS XML 파싱 (간단한 정규식 사용) - description 필드 추가
+function parseRSSXML(xml: string): RSSParsedItem[] {
+  const items: RSSParsedItem[] = [];
   
   // <item> 블록 추출
   const itemMatches = xml.match(/<item>([\s\S]*?)<\/item>/g);
@@ -166,6 +175,8 @@ function parseRSSXML(xml: string): { title: string; link: string; pubDate: strin
     const linkMatch = itemXml.match(/<link>(.*?)<\/link>/);
     const pubDateMatch = itemXml.match(/<pubDate>(.*?)<\/pubDate>/);
     const sourceMatch = itemXml.match(/<source.*?>(.*?)<\/source>/);
+    // description 추출 (CDATA 또는 일반 텍스트)
+    const descMatch = itemXml.match(/<description><!\[CDATA\[([\s\S]*?)\]\]><\/description>|<description>([\s\S]*?)<\/description>/);
     
     const rawTitle = titleMatch ? (titleMatch[1] || titleMatch[2] || '').trim() : '';
     const link = linkMatch ? linkMatch[1].trim() : '';
@@ -173,8 +184,25 @@ function parseRSSXML(xml: string): { title: string; link: string; pubDate: strin
     const source = sourceMatch ? sourceMatch[1].trim() : '뉴스';
     const title = cleanNewsTitle(rawTitle, source); // source와 비교하여 언론사명 제거
     
+    // description에서 HTML 태그 제거하고 텍스트만 추출
+    let description = '';
+    if (descMatch) {
+      const rawDesc = (descMatch[1] || descMatch[2] || '').trim();
+      // HTML 태그 제거 및 엔티티 디코딩
+      description = rawDesc
+        .replace(/<[^>]+>/g, ' ')  // HTML 태그 제거
+        .replace(/&nbsp;/g, ' ')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/\s+/g, ' ')      // 연속 공백 정리
+        .trim();
+    }
+    
     if (title && link) {
-      items.push({ title, link, pubDate, source });
+      items.push({ title, link, pubDate, source, description });
     }
   }
   
@@ -183,16 +211,16 @@ function parseRSSXML(xml: string): { title: string; link: string; pubDate: strin
 
 // 뉴스 분류 결과 인터페이스
 interface VerdictMetadata {
-  transformedTitle: string; // AI가 재작성한 VERDICT 스타일 제목
-  verdictQuestion: string;
+  transformedTitle: string; // AI가 재작성한 SUMMON 스타일 제목 (후킹용)
+  verdictQuestion: string;  // 챗봇에게 전달할 맥락 있는 질문
   titleType: 'conflict' | 'insight';
   sideA?: string;
   sideB?: string;
   insightContext?: string;
 }
 
-// 뉴스 제목을 VERDICT 메타데이터로 변환 (통합된 분류 + 질문 생성)
-async function enrichNewsWithVerdictMetadata(title: string): Promise<VerdictMetadata> {
+// 뉴스 제목+요약을 SUMMON 메타데이터로 변환 (10가지 카테고리 템플릿 적용)
+async function enrichNewsWithVerdictMetadata(title: string, description: string = ''): Promise<VerdictMetadata> {
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
   // 제목에서 출처 제거 (- 뒤의 언론사명)
   const cleanTitle = title.replace(/\s*-\s*[^-]+$/, '').trim();
@@ -214,55 +242,83 @@ async function enrichNewsWithVerdictMetadata(title: string): Promise<VerdictMeta
       const genAI = new GoogleGenerativeAI(apiKey);
       const model = genAI.getGenerativeModel({ model: modelName });
       
-      const prompt = `당신은 'VERDICT'라는 토론 인텔리전스 플랫폼의 편집장입니다.
-뉴스 헤드라인을 분석하여 **클릭을 유발하는 VERDICT 스타일 제목**과 **토론용 질문**을 작성해주세요.
+      const prompt = `당신은 'SUMMON'이라는 AI 토론 플랫폼의 수석 편집장입니다.
+뉴스 RSS의 제목과 요약을 분석하여:
+1. **후킹 제목** (UI 카드용): 클릭을 유발하는 짧고 자극적인 제목
+2. **맥락 질문** (챗봇용): AI가 검색하고 분석할 수 있는 충분한 정보가 담긴 질문
 
-## 원본 뉴스 헤드라인:
-"${title}"
+## 📰 원본 뉴스:
+제목: "${title}"
+요약: "${description || '요약 없음'}"
 
-## 🎯 핵심 미션: Dynamic Title Strategy
-원본 제목을 그대로 사용하지 마세요. 완전히 새로 작성하세요.
+## 🎯 10가지 카테고리별 제목 스타일
 
-### 분류 기준:
-1. **conflict** (논쟁형): 명확히 대립하는 두 세력/관점이 있는 경우
-2. **insight** (인사이트형): 트렌드, 이슈, 사건 보도로 명확한 대립 구도가 없는 경우
+### 1. INSIDER (연예/가십) - 내부자형
+형식: "[인물] [상황] 논란: [영향]과 [시나리오]"
+예시: "블랙핑크 리사 재계약 논란: YG 주가 영향과 향후 행보 시나리오"
 
-### transformedTitle 작성 규칙:
+### 2. VERSUS (스포츠) - 대결형
+형식: "[A] vs [B]: [관점1] vs [관점2]"
+예시: "PL 한일 윙어 자존심 대결: 손흥민의 '결정력' vs 미토마의 '드리블'"
 
-**[Conflict 타입인 경우]**
-- 형식: "[Side A] vs [Side B]: [핵심 질문]?"
-- 예시:
-  - "정부 vs 의사: 의대 증원, 정말 필요한가?"
-  - "쿠팡 vs 공정위: 독점 논란, 누가 옳은가?"
-  - "윤석열 vs 이재명: 대선주자 지지율 역전?"
+### 3. JUDGE (영화/OTT) - 판사형
+형식: "[작품명] [성과]: '[비판]'인가 '[찬사]'인가"
+예시: "[관객 평점] 영화 '파묘' 천만 흥행: '용두사미'인가 '오컬트 명작'인가"
 
-**[Insight 타입인 경우]**
-- 형식: "[핵심 키워드]: [원인/영향에 대한 통찰 질문]?"
-- 예시:
-  - "엔비디아 폭락: AI 버블 붕괴의 시작인가?"
-  - "삼성 AI연구소: 30대 상무가 이끄는 반격"
-  - "수능 역대급 불수능: 왜 이렇게 어려워졌나?"
+### 4. SURVIVOR (날씨/재난) - 생존형
+형식: "[재난] 임박: [실용적 가이드]"
+예시: "초강력 태풍 상륙 임박: 내 차와 집을 지키는 '안전 체크리스트'"
 
-### verdictQuestion 작성 규칙 (챗봇 질문):
-- 구체적인 사실 포함 (숫자, 이름, 날짜)
-- 자연스러운 대화체
-- 당사자 관점 언급
+### 5. BALANCE (라이프스타일) - 밸런스게임형
+형식: "[이슈] 논란: '[관점A]' vs '[관점B]'"
+예시: "한국형 팁 문화 논란: '감사의 표시' vs '사실상의 가격 인상'"
+
+### 6. ORACLE (건강/다이어트) - 예언형
+형식: "[트렌드]의 배신: [긍정]인가, [부정]인가?"
+예시: "제로 슈거(Zero Sugar) 열풍의 배신: 다이어트의 구세주인가, 건강의 적인가?"
+
+### 7. DETECTIVE (사건/의혹) - 탐정형
+형식: "[인물/조직] [사태]: 제기된 의혹의 팩트와 향후 파장"
+예시: "유튜버 A씨 채널 중단 사태: 제기된 의혹의 팩트와 향후 파장"
+
+### 8. VISIONARY (IT/게임) - 공상과학형
+형식: "[신기술/제품]과 [미래]: [상상력 자극 질문]?"
+예시: "GTA 6 공개와 메타버스: 게임이 현실을 대체하는 날이 올까?"
+
+### 9. SUMMON (문학/책) - 빙의형
+형식: "[가상 북토크] [작가명]: \"[주제]에 대하여\""
+예시: "[가상 북토크] 무라카미 하루키: \"나의 신작, 그리고 상실에 대하여\""
+
+### 10. HISTORIAN (역사/문화) - 역사학자형
+형식: "[현상]의 귀환: [일시적]인가, [근본적]인가?"
+예시: "Y2K 패션의 귀환: 일시적 복고 유행인가, 세대론적 현상인가?"
+
+## 📝 verdictQuestion 작성 규칙 (챗봇 질문)
+
+반드시 아래 형식을 따르세요:
+"검색 키워드: '[키워드1]', '[키워드2]'.
+[검색 지시] [분석 지시] [관점 요청]"
+
+예시:
+"검색 키워드: '손흥민 시즌 공격포인트', '미토마 카오루 최근 평점'.
+두 선수의 최신 스탯과 현지 매체 평가를 검색해. 단순 기록 비교를 넘어, 팀 내 영향력과 플레이 스타일의 장단점을 양측 팬 입장에서 치열하게 비교 분석해."
 
 ## 출력 형식 (JSON만):
 {
   "titleType": "conflict" 또는 "insight",
-  "transformedTitle": "VERDICT 스타일로 재작성한 제목 (25자 내외)",
-  "verdictQuestion": "맥락이 포함된 자연스러운 한국어 질문 (80자 내외)",
-  "sideA": "conflict일 때만: 첫 번째 당사자",
-  "sideB": "conflict일 때만: 두 번째 당사자",
-  "insightContext": "insight일 때만: 핵심 사실 요약"
+  "transformedTitle": "위 10가지 스타일 중 적합한 형식으로 작성 (20-35자)",
+  "verdictQuestion": "검색 키워드 + 분석 지시가 포함된 상세한 질문 (150자 이상)",
+  "sideA": "conflict일 때만: 첫 번째 당사자 (3단어 이내)",
+  "sideB": "conflict일 때만: 두 번째 당사자 (3단어 이내)",
+  "insightContext": "insight일 때만: 핵심 사실 1문장"
 }
 
-## 주의사항:
-- 원본 제목을 그대로 쓰면 안 됩니다. 반드시 재작성하세요.
-- 도발적이고 클릭을 유발하는 톤 (Click-worthy)
-- 한국어로 작성
-- JSON만 출력`;
+## ⚠️ 필수 규칙:
+1. 원본 제목을 그대로 쓰면 안 됩니다. 반드시 재작성!
+2. 후킹 제목은 짧고 도발적으로
+3. 질문은 검색 키워드와 분석 지시를 반드시 포함
+4. 법적 방어: 단정형 표현 대신 '~인가?', '논란', '시나리오' 등 사용
+5. JSON만 출력`;
 
       const result = await model.generateContent(prompt);
       const responseText = result.response.text().trim();
@@ -312,8 +368,8 @@ async function enrichNewsWithVerdictMetadata(title: string): Promise<VerdictMeta
 }
 
 // 기존 transformToVerdictQuestion은 하위 호환성을 위해 유지 (enrichNewsWithVerdictMetadata 래핑)
-async function transformToVerdictQuestion(title: string): Promise<string> {
-  const metadata = await enrichNewsWithVerdictMetadata(title);
+async function transformToVerdictQuestion(title: string, description: string = ''): Promise<string> {
+  const metadata = await enrichNewsWithVerdictMetadata(title, description);
   return metadata.verdictQuestion;
 }
 
@@ -376,6 +432,7 @@ async function fetchNewsForSection(section: string, skipLLM: boolean = false): P
     }
     
     // LLM으로 분류 및 질문 변환 (병렬 처리, 최대 15개)
+    // description을 함께 전달하여 더 풍부한 제목과 질문 생성
     const items: NewsItem[] = [];
     const batchSize = 5;
     
@@ -383,7 +440,8 @@ async function fetchNewsForSection(section: string, skipLLM: boolean = false): P
       const batch = rawItems.slice(i, i + batchSize);
       const transformedBatch = await Promise.all(
         batch.map(async (item, idx) => {
-          const metadata = await enrichNewsWithVerdictMetadata(item.title);
+          // description을 함께 전달하여 AI가 맥락을 파악할 수 있게 함
+          const metadata = await enrichNewsWithVerdictMetadata(item.title, item.description);
           return {
             id: `${section}-${i + idx}-${Date.now()}`,
             title: item.title,
@@ -936,8 +994,212 @@ export async function initializeNewsCache(): Promise<void> {
   return cacheInitializationPromise;
 }
 
-// 🌍 국제 뉴스 가져오기 (실시간, 캐시 없음)
-export async function fetchInternationalNews(hl: string, gl: string, ceid: string) {
+// 🌍 국제 뉴스용 다국어 AI 프롬프트 생성
+function getInternationalPrompt(langCode: string, title: string, description: string): string {
+  const prompts: Record<string, string> = {
+    en: `You are the chief editor of 'SUMMON', an AI debate platform.
+Analyze the news RSS title and summary to create:
+1. **Hook Title** (UI card): Short, provocative title that drives clicks
+2. **Context Question** (chatbot): Detailed question with enough info for AI to search and analyze
+
+## 📰 Original News:
+Title: "${title}"
+Summary: "${description || 'No summary'}"
+
+## 🎯 Title Style Templates
+
+### VERSUS (Sports/Politics) - Rivalry
+Format: "[A] vs [B]: [Aspect1] vs [Aspect2]"
+Example: "Premier League Showdown: Son's Clinical Finishing vs Mitoma's Dribbling"
+
+### VISIONARY (Tech/Science) - Futuristic
+Format: "[New Tech] and [Future]: [Imagination-provoking question]?"
+Example: "GTA 6 and the Metaverse: Will Games Replace Reality?"
+
+### ORACLE (Health/Economy) - Predictive
+Format: "[Trend]'s Dark Side: [Positive] or [Negative]?"
+Example: "Zero Sugar Craze: Diet Savior or Health Hazard?"
+
+### DETECTIVE (Scandal/Investigation) - Investigative
+Format: "[Subject] Crisis: Facts Behind the Allegations"
+Example: "Tech Giant's Data Breach: What We Know and What's at Stake"
+
+### BALANCE (Social Issues) - Debate
+Format: "[Issue] Debate: '[View A]' vs '[View B]'"
+Example: "AI Art Controversy: 'Creative Revolution' vs 'Artists' Nightmare'"
+
+## 📝 verdictQuestion Format
+
+Must follow this format:
+"Search keywords: '[keyword1]', '[keyword2]'.
+[Search instruction] [Analysis instruction] [Perspective request]"
+
+Example:
+"Search keywords: 'Tesla stock price', 'EV market trends 2024'.
+Search for latest market data and analyst opinions. Analyze both bull and bear cases, then present the key factors that will determine Tesla's trajectory."
+
+## Output (JSON only):
+{
+  "titleType": "conflict" or "insight",
+  "transformedTitle": "Hook title using above styles (40 chars max)",
+  "verdictQuestion": "Detailed question with search keywords (150+ chars)",
+  "sideA": "For conflict only: first party",
+  "sideB": "For conflict only: second party",
+  "insightContext": "For insight only: key fact summary"
+}
+
+## Rules:
+1. Never use the original title as-is
+2. Make the hook title provocative and click-worthy
+3. Question must include search keywords and analysis instructions
+4. Use "?" instead of assertions for legal safety
+5. Output ONLY valid JSON`,
+
+    ja: `あなたは「SUMMON」というAI討論プラットフォームの編集長です。
+ニュースRSSのタイトルと要約を分析して作成してください：
+1. **フックタイトル**（UIカード用）：クリックを誘発する短く刺激的なタイトル
+2. **コンテキスト質問**（チャットボット用）：AIが検索・分析できる十分な情報を含む質問
+
+## 📰 元のニュース：
+タイトル: "${title}"
+要約: "${description || '要約なし'}"
+
+## 🎯 タイトルスタイル
+
+### VERSUS（スポーツ）- 対決型
+形式: "[A] vs [B]: [観点1] vs [観点2]"
+
+### VISIONARY（IT/テクノロジー）- SF型
+形式: "[新技術]と[未来]: [想像力を刺激する質問]?"
+
+### ORACLE（健康/経済）- 予言型
+形式: "[トレンド]の裏切り: [肯定]か、[否定]か?"
+
+## 📝 verdictQuestion形式
+"検索キーワード: '[キーワード1]', '[キーワード2]'.
+[検索指示] [分析指示] [観点要求]"
+
+## 出力（JSONのみ）:
+{
+  "titleType": "conflict" または "insight",
+  "transformedTitle": "フックタイトル（35文字以内）",
+  "verdictQuestion": "検索キーワード+分析指示を含む詳細な質問（150文字以上）",
+  "sideA": "conflictの場合のみ: 一方の当事者",
+  "sideB": "conflictの場合のみ: 他方の当事者",
+  "insightContext": "insightの場合のみ: 核心事実要約"
+}
+
+ルール: 元のタイトルをそのまま使用禁止。必ず再作成！`,
+
+    zh: `你是"SUMMON"AI辩论平台的总编辑。
+分析新闻RSS的标题和摘要，创作：
+1. **吸睛标题**（UI卡片用）：简短、刺激、引人点击的标题
+2. **上下文问题**（聊天机器人用）：包含足够信息供AI搜索分析的详细问题
+
+## 📰 原始新闻：
+标题: "${title}"
+摘要: "${description || '无摘要'}"
+
+## 🎯 标题风格模板
+
+### VERSUS（体育/政治）- 对决型
+格式: "[A] vs [B]: [观点1] vs [观点2]"
+
+### VISIONARY（科技）- 未来型
+格式: "[新技术]与[未来]: [激发想象的问题]?"
+
+### ORACLE（健康/经济）- 预言型
+格式: "[趋势]的背叛: [正面]还是[负面]?"
+
+## 📝 verdictQuestion格式
+"搜索关键词: '[关键词1]', '[关键词2]'.
+[搜索指令] [分析指令] [观点要求]"
+
+## 输出（仅JSON）:
+{
+  "titleType": "conflict" 或 "insight",
+  "transformedTitle": "吸睛标题（35字以内）",
+  "verdictQuestion": "包含搜索关键词+分析指令的详细问题（150字以上）",
+  "sideA": "仅conflict时: 第一方",
+  "sideB": "仅conflict时: 第二方",
+  "insightContext": "仅insight时: 核心事实摘要"
+}
+
+规则: 禁止直接使用原标题，必须重新创作！`
+  };
+  
+  return prompts[langCode] || prompts['en'];
+}
+
+// 🌍 국제 뉴스용 AI 변환 (언어별)
+async function enrichInternationalNewsWithAI(
+  title: string, 
+  description: string, 
+  langCode: string
+): Promise<VerdictMetadata> {
+  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
+  const cleanTitle = title.replace(/\s*-\s*[^-]+$/, '').trim();
+  
+  if (!apiKey) {
+    return {
+      transformedTitle: cleanTitle,
+      verdictQuestion: cleanTitle,
+      titleType: 'insight',
+      insightContext: cleanTitle
+    };
+  }
+  
+  const models = ['gemini-2.0-flash-lite', 'gemini-1.5-flash'];
+  
+  for (const modelName of models) {
+    try {
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const model = genAI.getGenerativeModel({ model: modelName });
+      const prompt = getInternationalPrompt(langCode, title, description);
+      
+      const result = await model.generateContent(prompt);
+      const responseText = result.response.text().trim();
+      
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        return {
+          transformedTitle: parsed.transformedTitle || cleanTitle,
+          verdictQuestion: parsed.verdictQuestion || cleanTitle,
+          titleType: parsed.titleType === 'conflict' ? 'conflict' : 'insight',
+          sideA: parsed.titleType === 'conflict' ? parsed.sideA : undefined,
+          sideB: parsed.titleType === 'conflict' ? parsed.sideB : undefined,
+          insightContext: parsed.titleType === 'insight' ? parsed.insightContext : undefined
+        };
+      }
+      
+      return {
+        transformedTitle: cleanTitle,
+        verdictQuestion: cleanTitle,
+        titleType: 'insight',
+        insightContext: cleanTitle
+      };
+      
+    } catch (error: any) {
+      if (error?.status === 429 || error?.message?.includes('429')) {
+        console.log(`[GoogleNews] ${modelName} rate limited for international, trying fallback...`);
+        continue;
+      }
+      console.error(`[GoogleNews] International ${modelName} failed:`, error);
+      continue;
+    }
+  }
+  
+  return {
+    transformedTitle: cleanTitle,
+    verdictQuestion: cleanTitle,
+    titleType: 'insight',
+    insightContext: cleanTitle
+  };
+}
+
+// 🌍 국제 뉴스 가져오기 (AI 제목/질문 생성 포함)
+export async function fetchInternationalNews(hl: string, gl: string, ceid: string, useAI: boolean = true) {
   const langCode = hl.split('-')[0]; // 'en-US' -> 'en'
   
   // 국제 뉴스용 섹션별 RSS URL 생성 (recommended, nation 포함)
@@ -957,7 +1219,7 @@ export async function fetchInternationalNews(hl: string, gl: string, ceid: strin
   const news: Record<string, { items: NewsItem[]; lastUpdated: string }> = {};
   const sectionNames = INTERNATIONAL_SECTION_NAMES[langCode] || INTERNATIONAL_SECTION_NAMES['en'];
   
-  console.log(`[GoogleNews] Fetching international news for ${gl} (${hl})`);
+  console.log(`[GoogleNews] Fetching international news for ${gl} (${hl}), AI: ${useAI}`);
   
   // 병렬로 모든 섹션 가져오기
   await Promise.all(sections.map(async (section) => {
@@ -981,21 +1243,66 @@ export async function fetchInternationalNews(hl: string, gl: string, ceid: strin
       }
       
       const xml = await response.text();
-      const items = parseRSSXML(xml);
+      const parsedItems = parseRSSXML(xml);
       
-      news[section] = {
-        items: items.slice(0, 10).map((item, index) => ({
-          id: `${section}-${gl}-${index}`,
-          title: item.title,
-          verdictQuestion: item.title,
-          source: item.source,
-          link: item.link,
-          pubDate: item.pubDate,
-          section,
-          titleType: 'insight' as const
-        })),
-        lastUpdated: new Date().toISOString()
-      };
+      // AI 제목/질문 생성 (useAI가 true이고, 첫 번째 섹션들만)
+      const itemsToProcess = parsedItems.slice(0, 10);
+      
+      if (useAI && itemsToProcess.length > 0) {
+        // 배치로 AI 변환 (병렬 처리, 최대 5개씩)
+        const batchSize = 3;
+        const processedItems: NewsItem[] = [];
+        
+        for (let i = 0; i < itemsToProcess.length; i += batchSize) {
+          const batch = itemsToProcess.slice(i, i + batchSize);
+          const transformedBatch = await Promise.all(
+            batch.map(async (item, idx) => {
+              const metadata = await enrichInternationalNewsWithAI(item.title, item.description, langCode);
+              return {
+                id: `${section}-${gl}-${i + idx}`,
+                title: item.title,
+                transformedTitle: metadata.transformedTitle,
+                verdictQuestion: metadata.verdictQuestion,
+                source: item.source,
+                link: item.link,
+                pubDate: item.pubDate,
+                section,
+                titleType: metadata.titleType,
+                sideA: metadata.sideA,
+                sideB: metadata.sideB,
+                insightContext: metadata.insightContext
+              };
+            })
+          );
+          processedItems.push(...transformedBatch);
+          
+          // Rate limit 방지를 위한 대기
+          if (i + batchSize < itemsToProcess.length) {
+            await new Promise(resolve => setTimeout(resolve, 300));
+          }
+        }
+        
+        news[section] = {
+          items: processedItems,
+          lastUpdated: new Date().toISOString()
+        };
+      } else {
+        // AI 없이 빠르게 처리
+        news[section] = {
+          items: itemsToProcess.map((item, index) => ({
+            id: `${section}-${gl}-${index}`,
+            title: item.title,
+            transformedTitle: item.title,
+            verdictQuestion: item.title,
+            source: item.source,
+            link: item.link,
+            pubDate: item.pubDate,
+            section,
+            titleType: 'insight' as const
+          })),
+          lastUpdated: new Date().toISOString()
+        };
+      }
     } catch (error) {
       console.error(`[GoogleNews] Error fetching ${section} for ${gl}:`, error);
     }
