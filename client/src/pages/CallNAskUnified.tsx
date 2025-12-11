@@ -163,6 +163,7 @@ interface NewsCategoryConfig {
 const NEWS_CATEGORIES: NewsCategoryConfig[] = [
   { id: 'now', emoji: '🔥', label: 'NOW', labelKo: '지금' },
   { id: 'game', emoji: '🎮', label: 'GAME', labelKo: '게임' },
+  { id: 'tech', emoji: '💻', label: 'TECH', labelKo: '테크' },
   { id: 'popcorn', emoji: '🍿', label: 'POPCORN', labelKo: '팝콘' },
   { id: 'money', emoji: '💸', label: 'MONEY', labelKo: '머니' },
   { id: 'arena', emoji: '🏟️', label: 'ARENA', labelKo: '아레나' },
@@ -172,6 +173,7 @@ const NEWS_CATEGORIES: NewsCategoryConfig[] = [
 const NEWS_SECTION_ICONS: Record<string, JSX.Element> = {
   now: <span className="text-base">🔥</span>,
   game: <span className="text-base">🎮</span>,
+  tech: <span className="text-base">💻</span>,
   popcorn: <span className="text-base">🍿</span>,
   money: <span className="text-base">💸</span>,
   arena: <span className="text-base">🏟️</span>,

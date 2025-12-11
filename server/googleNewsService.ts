@@ -4,12 +4,13 @@ import { newsCache as newsCacheTable, newsCacheMeta } from '../shared/schema';
 import { eq } from 'drizzle-orm';
 
 // ============================================================
-// 📰 SUMMON 5-Category News System
+// 📰 SUMMON 6-Category News System
 // ============================================================
 // 🔥 NOW - Top Stories (24h)
-// 🎮 GAME - Global Gaming News (7d)
+// 🎮 GAME - Gaming News (search-based for actual games)
+// 💻 TECH - AI, Technology Companies (TECHNOLOGY topic)
 // 🍿 POPCORN - Entertainment & K-POP (7d)
-// 💸 MONEY - Global Finance & Crypto (24h)
+// 💸 MONEY - Stocks, Crypto, Finance (BUSINESS topic)
 // 🏟️ ARENA - Local Politics & Society (IP-based)
 // ============================================================
 
@@ -20,7 +21,7 @@ export interface NewsCategoryConfig {
   label: string;
   labelKo: string;
   topic?: string; // Google News topic ID (TECHNOLOGY, ENTERTAINMENT, SPORTS, BUSINESS, etc.)
-  query?: string; // Fallback query for search-based categories
+  query?: string; // Search query for categories that need specific content (e.g., gaming)
   timeRange: string; // when:24h, when:7d, etc.
   needsLocalization: boolean; // For ARENA category
 }
@@ -43,8 +44,18 @@ export const NEWS_CATEGORIES: NewsCategoryConfig[] = [
     emoji: '🎮',
     label: 'GAME',
     labelKo: '게임',
-    topic: 'TECHNOLOGY', // Uses Technology topic for gaming news
+    // Gaming-specific search: actual games, consoles, esports - NOT tech/AI/crypto
+    query: 'PlayStation OR Nintendo OR Xbox OR "League of Legends" OR GTA OR "video game" OR esports OR gaming',
     timeRange: 'when:7d',
+    needsLocalization: false
+  },
+  {
+    id: 'tech',
+    emoji: '💻',
+    label: 'TECH',
+    labelKo: '테크',
+    topic: 'TECHNOLOGY', // AI, tech companies, startups
+    timeRange: 'when:24h',
     needsLocalization: false
   },
   {
@@ -61,7 +72,7 @@ export const NEWS_CATEGORIES: NewsCategoryConfig[] = [
     emoji: '💸',
     label: 'MONEY',
     labelKo: '머니',
-    topic: 'BUSINESS', // Uses Business topic for finance/market news
+    topic: 'BUSINESS', // Stocks, crypto, finance, Fed, economy
     timeRange: 'when:24h',
     needsLocalization: false
   },
@@ -1064,22 +1075,34 @@ function buildCategoryRSSUrl(category: NewsCategoryConfig, countryCode: string =
   const locParams = `hl=${langCode}&gl=${countryCode}&ceid=${countryCode}:${langCode}`;
   
   // NOW category: Use default top stories RSS (headlines, not search)
-  if (category.id === 'now' || !category.topic) {
+  if (category.id === 'now') {
     return `${baseUrl}?${locParams}`;
+  }
+  
+  // Query-based search (for categories like GAME that need specific keywords)
+  if (category.query) {
+    const encodedQuery = encodeURIComponent(category.query);
+    return `${baseUrl}/search?q=${encodedQuery}&${locParams}`;
   }
   
   // Topic-based RSS URL (TECHNOLOGY, ENTERTAINMENT, BUSINESS, NATION, etc.)
   // This automatically returns news in the user's language based on hl= parameter
-  return `${baseUrl}/headlines/section/topic/${category.topic}?${locParams}`;
+  if (category.topic) {
+    return `${baseUrl}/headlines/section/topic/${category.topic}?${locParams}`;
+  }
+  
+  // Fallback to top stories
+  return `${baseUrl}?${locParams}`;
 }
 
 // Legacy NEWS_FEEDS for backward compatibility (maps to new categories)
 const NEWS_FEEDS: Record<string, string> = {
   now: buildCategoryRSSUrl(NEWS_CATEGORIES[0], 'KR', 'ko'),
   game: buildCategoryRSSUrl(NEWS_CATEGORIES[1], 'KR', 'ko'),
-  popcorn: buildCategoryRSSUrl(NEWS_CATEGORIES[2], 'KR', 'ko'),
-  money: buildCategoryRSSUrl(NEWS_CATEGORIES[3], 'KR', 'ko'),
-  arena: buildCategoryRSSUrl(NEWS_CATEGORIES[4], 'KR', 'ko'),
+  tech: buildCategoryRSSUrl(NEWS_CATEGORIES[2], 'KR', 'ko'),
+  popcorn: buildCategoryRSSUrl(NEWS_CATEGORIES[3], 'KR', 'ko'),
+  money: buildCategoryRSSUrl(NEWS_CATEGORIES[4], 'KR', 'ko'),
+  arena: buildCategoryRSSUrl(NEWS_CATEGORIES[5], 'KR', 'ko'),
   // Keep old sections for backward compatibility during transition
   home: 'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko',
   recommended: 'https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=ko&gl=KR&ceid=KR:ko',
