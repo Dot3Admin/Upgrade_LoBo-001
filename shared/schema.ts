@@ -559,6 +559,7 @@ export const groupChats = pgTable("group_chats", {
   callnaskEnabled: boolean("callnask_enabled").default(false), // CallNAsk 모드 활성화 여부 (로그인 없이 캐릭터 호출 가능)
   callnaskConfig: jsonb("callnask_config"), // CallNAsk 설정 (maxAgents, allowedCategories, rateLimitSettings)
   isCallnaskTemplate: boolean("is_callnask_template").default(false), // CallNAsk 템플릿 여부 (true=복사 가능한 원본)
+  newsCardSnapshot: jsonb("news_card_snapshot"), // 뉴스 카드 스냅샷 (viralHook, cleanTitle, originalUrl 등 - 뉴스 업데이트 후에도 원본 컨텍스트 유지)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   lastMessageAt: timestamp("last_message_at").defaultNow(),
