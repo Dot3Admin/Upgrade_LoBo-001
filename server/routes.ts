@@ -1113,15 +1113,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  // Get news by category with localization support
+  // Get news by category - INSTANT (0ms latency, no Gemini call)
+  // Uses pre-computed liveNewsData from scheduled updates (twice daily)
   app.get('/api/news/category/:categoryId', async (req, res) => {
     try {
       const { categoryId } = req.params;
-      const countryCode = (req.query.gl as string) || 'KR';
-      const langCode = (req.query.hl as string) || 'ko';
-      const forceRefresh = req.query.refresh === 'true';
       
-      const { getNewsByCategory, getNewsCategories } = await import('./googleNewsService');
+      const { getLiveNewsByCategory, getNewsCategories, isLiveNewsReady, getAllLiveNews } = await import('./googleNewsService');
       
       // Validate category exists
       const categories = getNewsCategories();
@@ -1135,7 +1133,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      const result = await getNewsByCategory(categoryId, countryCode, langCode, forceRefresh);
+      // Check if live data is ready
+      if (!isLiveNewsReady()) {
+        return res.status(503).json({
+          success: false,
+          error: 'News data is initializing, please try again shortly',
+          retryAfter: 5
+        });
+      }
+      
+      // Get pre-computed news from liveNewsData (instant)
+      const result = getLiveNewsByCategory(categoryId);
+      const liveData = getAllLiveNews();
       
       if (!result) {
         return res.status(500).json({ 
@@ -1152,8 +1161,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           items: [],
           isEmpty: true,
           emptyMessage: '현재 싸움 구경 중입니다... (No news found)',
-          lastUpdated: result.lastUpdated,
-          nextUpdate: result.nextUpdate
+          lastUpdated: liveData?.lastUpdated || result.lastUpdated,
+          nextUpdate: liveData?.nextUpdate || result.nextUpdate
         });
       }
       
@@ -1162,8 +1171,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         category,
         items: result.items,
         isEmpty: false,
-        lastUpdated: result.lastUpdated,
-        nextUpdate: result.nextUpdate
+        lastUpdated: liveData?.lastUpdated || result.lastUpdated,
+        nextUpdate: liveData?.nextUpdate || result.nextUpdate
       });
     } catch (error) {
       console.error(`[GoogleNews] Category API error for ${req.params.categoryId}:`, error);

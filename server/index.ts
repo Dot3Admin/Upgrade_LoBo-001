@@ -1,10 +1,12 @@
 import express, { type Request, Response, NextFunction } from "express";
 import compression from "compression";
+import cron from "node-cron";
 import { registerRoutes } from "./routes";
 import { isAuthenticated } from "./auth";
 import { setupVite, serveStatic, log } from "./vite";
 import { initializeSampleAgents } from "./initialize-sample-agents";
 import { initializeSampleUsers, initializeSampleOrganizations } from "./initialize-sample-users";
+import { initializeLiveNews, runScheduledNewsUpdate } from "./googleNewsService";
 
 // 🚀 Re-export broadcast functions from separate module (순환 참조 방지)
 export {
@@ -143,3 +145,33 @@ if (app.get("env") === "development") {
 
 // Skip all sample data initialization - using admin center managed database files only
 console.log("LoBo AI messenger integrated with admin center managed database files");
+
+// ============================================================
+// 📅 Scheduled News Updates (Twice Daily at 08:00 & 20:00 KST)
+// ============================================================
+
+// Initialize live news on server startup
+(async () => {
+  console.log('[📅 CRON] Initializing news scheduler...');
+  
+  // Initialize news data immediately if empty
+  await initializeLiveNews();
+  
+  // Schedule updates at 08:00 KST (23:00 UTC previous day) and 20:00 KST (11:00 UTC)
+  // KST = UTC+9, so 08:00 KST = 23:00 UTC (previous day), 20:00 KST = 11:00 UTC
+  cron.schedule('0 23 * * *', async () => {
+    console.log('[📅 CRON] Running 08:00 KST scheduled news update...');
+    await runScheduledNewsUpdate();
+  }, {
+    timezone: 'UTC'
+  });
+  
+  cron.schedule('0 11 * * *', async () => {
+    console.log('[📅 CRON] Running 20:00 KST scheduled news update...');
+    await runScheduledNewsUpdate();
+  }, {
+    timezone: 'UTC'
+  });
+  
+  console.log('[📅 CRON] News scheduler active - updates at 08:00 & 20:00 KST');
+})();

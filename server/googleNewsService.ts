@@ -189,6 +189,211 @@ async function generateViralHooksForItems(
   return hookMap;
 }
 
+// ============================================================
+// 📅 Scheduled News Update System (Twice Daily)
+// ============================================================
+// Zero-downtime background updates at 08:00 and 20:00 KST
+
+interface LiveNewsData {
+  categories: Record<string, CachedNews>;
+  lastUpdated: string;
+  nextUpdate: string;
+}
+
+// Global live news data - always served to users (0ms latency)
+let liveNewsData: LiveNewsData | null = null;
+let isScheduledUpdateRunning = false;
+
+// Check if liveNewsData is ready
+export function isLiveNewsReady(): boolean {
+  return liveNewsData !== null && Object.keys(liveNewsData.categories).length > 0;
+}
+
+// Get live news for a category (instant, no Gemini call)
+export function getLiveNewsByCategory(categoryId: string): CachedNews | null {
+  if (!liveNewsData || !liveNewsData.categories[categoryId]) {
+    return null;
+  }
+  return liveNewsData.categories[categoryId];
+}
+
+// Get all live news data
+export function getAllLiveNews(): LiveNewsData | null {
+  return liveNewsData;
+}
+
+// Fetch and process a single category (internal helper)
+async function fetchAndProcessCategory(
+  category: NewsCategoryConfig,
+  countryCode: string = 'KR',
+  langCode: string = 'ko'
+): Promise<CachedNews> {
+  const feedUrl = buildCategoryRSSUrl(category, countryCode, langCode);
+  console.log(`[ScheduledNews] Fetching ${category.id}...`);
+  
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
+  
+  try {
+    const response = await fetch(feedUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Accept': 'application/rss+xml, application/xml, text/xml, */*',
+        'Accept-Language': `${langCode}-${countryCode},${langCode};q=0.9`
+      },
+      signal: controller.signal
+    });
+    
+    clearTimeout(timeoutId);
+    
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    
+    const xml = await response.text();
+    const rawItems = parseRSSXML(xml);
+    
+    // Prepare items for hook generation
+    const slicedItems = rawItems.slice(0, 15);
+    const itemsForHooks = slicedItems.map(item => ({
+      title: item.title,
+      cleanTitle: item.title.replace(/\s*-\s*[^-]+$/, '').trim()
+    }));
+    
+    // Generate AI viral hooks in parallel
+    let hookMap: Map<string, string> = new Map();
+    try {
+      hookMap = await generateViralHooksForItems(itemsForHooks, 10);
+    } catch (hookError) {
+      console.warn(`[ScheduledNews] Hook generation failed for ${category.id}, using fallback`);
+    }
+    
+    // Transform items with AI hooks
+    const items: NewsItem[] = slicedItems.map((item, idx) => {
+      const cleanTitle = item.title.replace(/\s*-\s*[^-]+$/, '').trim();
+      const aiHook = hookMap.get(item.title) || cleanTitle;
+      return {
+        id: `${category.id}-${idx}-${Date.now()}`,
+        title: item.title,
+        transformedTitle: aiHook,
+        verdictQuestion: `${cleanTitle}. 이 상황에서 찬성측과 반대측은 어떻게 생각할까?`,
+        source: item.source,
+        link: item.link,
+        pubDate: item.pubDate,
+        section: category.id,
+        titleType: 'insight' as const,
+        insightContext: cleanTitle,
+        categoryEmoji: category.emoji,
+        categoryLabel: category.label
+      };
+    });
+    
+    return {
+      items,
+      lastUpdated: new Date().toISOString(),
+      nextUpdate: getNextScheduledUpdate().toISOString()
+    };
+  } catch (error) {
+    clearTimeout(timeoutId);
+    console.error(`[ScheduledNews] Failed to fetch ${category.id}:`, error);
+    return {
+      items: [],
+      lastUpdated: new Date().toISOString(),
+      nextUpdate: getNextScheduledUpdate().toISOString()
+    };
+  }
+}
+
+// Get next scheduled update time (08:00 or 20:00 KST)
+function getNextScheduledUpdate(): Date {
+  const now = new Date();
+  const kstOffset = 9 * 60; // KST is UTC+9
+  const kstNow = new Date(now.getTime() + kstOffset * 60 * 1000);
+  const kstHour = kstNow.getUTCHours();
+  
+  let nextUpdate = new Date(kstNow);
+  nextUpdate.setUTCMinutes(0, 0, 0);
+  
+  if (kstHour < 8) {
+    nextUpdate.setUTCHours(8);
+  } else if (kstHour < 20) {
+    nextUpdate.setUTCHours(20);
+  } else {
+    nextUpdate.setUTCDate(nextUpdate.getUTCDate() + 1);
+    nextUpdate.setUTCHours(8);
+  }
+  
+  // Convert back to UTC
+  return new Date(nextUpdate.getTime() - kstOffset * 60 * 1000);
+}
+
+// Background update function - runs twice daily (zero downtime)
+export async function runScheduledNewsUpdate(): Promise<boolean> {
+  if (isScheduledUpdateRunning) {
+    console.log('[ScheduledNews] Update already in progress, skipping...');
+    return false;
+  }
+  
+  isScheduledUpdateRunning = true;
+  console.log('[ScheduledNews] 🔄 Starting scheduled news update...');
+  const startTime = Date.now();
+  
+  try {
+    // Fetch all 5 categories in parallel (with AI hooks)
+    const categoryPromises = NEWS_CATEGORIES.map(category => 
+      fetchAndProcessCategory(category, 'KR', 'ko')
+        .then(result => ({ categoryId: category.id, result }))
+    );
+    
+    const results = await Promise.allSettled(categoryPromises);
+    
+    // Build temporary data object
+    const tempData: Record<string, CachedNews> = {};
+    let successCount = 0;
+    
+    results.forEach(result => {
+      if (result.status === 'fulfilled') {
+        tempData[result.value.categoryId] = result.value.result;
+        if (result.value.result.items.length > 0) {
+          successCount++;
+        }
+      }
+    });
+    
+    // Only update if we got at least some data
+    if (successCount > 0) {
+      // Atomic swap - zero downtime
+      liveNewsData = {
+        categories: tempData,
+        lastUpdated: new Date().toISOString(),
+        nextUpdate: getNextScheduledUpdate().toISOString()
+      };
+      
+      console.log(`[ScheduledNews] ✅ Update complete! ${successCount}/5 categories, ${Date.now() - startTime}ms`);
+      return true;
+    } else {
+      console.error('[ScheduledNews] ❌ No categories fetched, keeping old data');
+      return false;
+    }
+  } catch (error) {
+    console.error('[ScheduledNews] ❌ Update failed:', error);
+    return false;
+  } finally {
+    isScheduledUpdateRunning = false;
+  }
+}
+
+// Initialize live news on server startup
+export async function initializeLiveNews(): Promise<void> {
+  if (isLiveNewsReady()) {
+    console.log('[ScheduledNews] Live news already initialized');
+    return;
+  }
+  
+  console.log('[ScheduledNews] 🚀 Initializing live news data...');
+  await runScheduledNewsUpdate();
+}
+
 // Build RSS URL for a category
 function buildCategoryRSSUrl(category: NewsCategoryConfig, countryCode: string = 'KR', langCode: string = 'ko'): string {
   const baseUrl = 'https://news.google.com/rss';
