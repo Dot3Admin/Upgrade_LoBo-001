@@ -1137,7 +1137,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // 🌍 IP-based country detection
       let countryCode = (req.query.country as string)?.toUpperCase() || null;
       
-      // If no country specified, detect from IP
+      // If no country specified, detect from IP using internal geo API
       if (!countryCode) {
         const clientIP = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() 
           || (req.headers['x-real-ip'] as string) 
@@ -1145,20 +1145,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
           || req.socket?.remoteAddress;
         
         if (clientIP) {
-          // Use existing geoCache if available
-          const cached = geoCache.get(clientIP);
-          if (cached && cached.expiry > Date.now() && cached.countryCode) {
-            countryCode = cached.countryCode.toUpperCase();
-          } else {
-            // Simple IP-to-country detection using external API (non-blocking)
-            try {
-              const geoInfo = await getGeoFromIP(clientIP);
-              if (geoInfo.countryCode) {
-                countryCode = geoInfo.countryCode.toUpperCase();
+          // Use ip-api.com for geo detection (non-blocking, with 2s timeout)
+          try {
+            const response = await fetch(`http://ip-api.com/json/${clientIP}?fields=countryCode`, {
+              signal: AbortSignal.timeout(2000)
+            });
+            if (response.ok) {
+              const data = await response.json();
+              if (data.countryCode) {
+                countryCode = data.countryCode.toUpperCase();
               }
-            } catch (geoError) {
-              console.log(`[🌍 News] IP geo lookup failed, using default`);
             }
+          } catch (geoError) {
+            // Silent fallback - geo detection is non-blocking
           }
         }
       }
