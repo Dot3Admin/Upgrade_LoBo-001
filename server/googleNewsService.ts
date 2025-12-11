@@ -1150,25 +1150,10 @@ function buildCategoryRSSUrl(category: NewsCategoryConfig, countryCode: string =
   return `${baseUrl}?${locParams}`;
 }
 
-// Legacy NEWS_FEEDS for backward compatibility (maps to new categories)
-const NEWS_FEEDS: Record<string, string> = {
-  now: buildCategoryRSSUrl(NEWS_CATEGORIES[0], 'KR', 'ko'),
-  game: buildCategoryRSSUrl(NEWS_CATEGORIES[1], 'KR', 'ko'),
-  tech: buildCategoryRSSUrl(NEWS_CATEGORIES[2], 'KR', 'ko'),
-  popcorn: buildCategoryRSSUrl(NEWS_CATEGORIES[3], 'KR', 'ko'),
-  money: buildCategoryRSSUrl(NEWS_CATEGORIES[4], 'KR', 'ko'),
-  arena: buildCategoryRSSUrl(NEWS_CATEGORIES[5], 'KR', 'ko'),
-  // Keep old sections for backward compatibility during transition
-  home: 'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko',
-  recommended: 'https://news.google.com/rss/headlines/section/topic/SCIENCE?hl=ko&gl=KR&ceid=KR:ko',
-  korea: 'https://news.google.com/rss/search?q=South+Korea+politics+society&hl=ko&gl=KR&ceid=KR:ko',
-  world: 'https://news.google.com/rss/headlines/section/topic/WORLD?hl=ko&gl=KR&ceid=KR:ko',
-  business: 'https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=ko&gl=KR&ceid=KR:ko',
-  technology: 'https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=ko&gl=KR&ceid=KR:ko',
-  entertainment: 'https://news.google.com/rss/headlines/section/topic/ENTERTAINMENT?hl=ko&gl=KR&ceid=KR:ko',
-  sports: 'https://news.google.com/rss/headlines/section/topic/SPORTS?hl=ko&gl=KR&ceid=KR:ko',
-  health: 'https://news.google.com/rss/headlines/section/topic/HEALTH?hl=ko&gl=KR&ceid=KR:ko'
-};
+// Auto-generated NEWS_FEEDS from NEWS_CATEGORIES (config-driven)
+const NEWS_FEEDS: Record<string, string> = Object.fromEntries(
+  NEWS_CATEGORIES.map(cat => [cat.id, buildCategoryRSSUrl(cat, 'KR', 'ko')])
+);
 
 // 🌍 국제 뉴스 섹션 이름 (언어별)
 const INTERNATIONAL_SECTION_NAMES: Record<string, Record<string, string>> = {

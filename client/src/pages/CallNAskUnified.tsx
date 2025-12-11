@@ -160,6 +160,12 @@ interface NewsCategoryConfig {
   labelKo: string;
 }
 
+// ============================================================
+// 📰 NEWS CATEGORIES - Synced with Backend NEWS_CONFIG
+// ============================================================
+// To modify categories: Update NEWS_CONFIG in server/googleNewsService.ts
+// This frontend config must match the backend for consistency
+// ============================================================
 const NEWS_CATEGORIES: NewsCategoryConfig[] = [
   { id: 'now', emoji: '🔥', label: 'NOW', labelKo: '지금' },
   { id: 'game', emoji: '🎮', label: 'GAME', labelKo: '게임' },
