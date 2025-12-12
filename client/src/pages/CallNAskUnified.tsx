@@ -721,6 +721,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [bettingNews, setBettingNews] = useState<{ newsId: string; newsTitle: string; sideA: string; sideB: string; initialChoice: "A" | "B" } | null>(null);
   const [showBetHistory, setShowBetHistory] = useState(false);
   const [newsOddsCache, setNewsOddsCache] = useState<Record<string, NewsOdds>>({});
+  const [currentNewsForBetting, setCurrentNewsForBetting] = useState<NewsItem | null>(null);
 
   // 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물
   interface RecommendedSpeaker {
@@ -2656,6 +2657,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               countryCode: countryConfig.code,
                             });
                             
+                            // 🎯 Store news for betting in conversation view
+                            setCurrentNewsForBetting(news);
+                            
                             setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
                             // 🎯 Dual-Track: Search with Facts, Talk with Attitude
                             // displayTopic: AI Hook (transformedTitle) - for UI Title & Chat Persona
@@ -3097,6 +3101,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </div>
         )}
       </div>
+      
+      {/* 🎯 Floating Betting Button for News Conversations */}
+      {currentNewsForBetting && (currentNewsForBetting.controversyScore ?? 0) >= 6 && displayedMessages.length > 0 && (
+        <div className="fixed bottom-24 right-4 z-40">
+          <button
+            onClick={() => setBettingNews({
+              newsId: currentNewsForBetting.id,
+              newsTitle: currentNewsForBetting.transformedTitle || currentNewsForBetting.title,
+              sideA: currentNewsForBetting.sideA || "찬성",
+              sideB: currentNewsForBetting.sideB || "반대",
+              initialChoice: "A"
+            })}
+            className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-green-500 to-cyan-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
+            data-testid="floating-bet-button"
+          >
+            <Zap className="w-5 h-5" />
+            🎯 예측 배팅하기
+          </button>
+        </div>
+      )}
 
       {/* 3. 하단 영역 (질문 입력 및 흥미 유발) */}
       <div className="flex-shrink-0 border-t border-slate-800 bg-slate-900 p-4">
