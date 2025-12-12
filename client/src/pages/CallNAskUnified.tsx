@@ -19,7 +19,7 @@ import { EmotionAvatar, extractCharacterNameFromMessage, mapEmotionalToneToEmoti
 import { useGhostWallet, formatPoints, NewsOdds } from "@/hooks/useGhostWallet";
 import { getTierByPoints } from "@/utils/tierSystem";
 import { GhostWalletHeader } from "@/components/GhostWalletHeader";
-import { BettingModal } from "@/components/BettingModal";
+import { PredictionModal } from "@/components/PredictionModal";
 import { BetHistoryModal } from "@/components/BetHistoryModal";
 
 interface Agent {
@@ -135,6 +135,7 @@ interface NewsItem {
   sideA?: string;  // conflict 타입일 때 Side A 레이블
   sideB?: string;  // conflict 타입일 때 Side B 레이블
   insightContext?: string;  // insight 타입일 때 배경 설명
+  controversyScore?: number;  // 🎯 Prediction eligibility score (0-10)
 }
 
 interface CachedNews {
@@ -3102,7 +3103,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         )}
       </div>
       
-      {/* 🎯 Floating Betting Button for News Conversations */}
+      {/* 🎯 Floating Prediction Button for News Conversations */}
       {currentNewsForBetting && (currentNewsForBetting.controversyScore ?? 0) >= 6 && displayedMessages.length > 0 && (
         <div className="fixed bottom-24 right-4 z-40">
           <button
@@ -3113,11 +3114,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               sideB: currentNewsForBetting.sideB || "반대",
               initialChoice: "A"
             })}
-            className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-green-500 to-cyan-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
-            data-testid="floating-bet-button"
+            className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
+            data-testid="floating-predict-button"
           >
-            <Zap className="w-5 h-5" />
-            🎯 예측 배팅하기
+            <Target className="w-5 h-5" />
+            🎯 내 예측 등록
           </button>
         </div>
       )}
@@ -3462,20 +3463,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </DialogContent>
       </Dialog>
 
-      {/* 🎰 Betting Modal */}
+      {/* 🎯 Prediction Modal */}
       {bettingNews && (
-        <BettingModal
+        <PredictionModal
           isOpen={!!bettingNews}
           onClose={() => setBettingNews(null)}
           newsId={bettingNews.newsId}
           newsTitle={bettingNews.newsTitle}
           sideA={bettingNews.sideA}
           sideB={bettingNews.sideB}
+          sourceUrl={currentNewsForBetting?.link}
           initialChoice={bettingNews.initialChoice}
         />
       )}
       
-      {/* 🎰 Bet History Modal */}
+      {/* 📊 Prediction History Modal */}
       <BetHistoryModal
         isOpen={showBetHistory}
         onClose={() => setShowBetHistory(false)}

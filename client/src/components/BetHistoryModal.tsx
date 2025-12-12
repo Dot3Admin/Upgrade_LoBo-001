@@ -68,7 +68,7 @@ export function BetHistoryModal({ isOpen, onClose }: BetHistoryModalProps) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
             <History className="w-5 h-5 text-purple-400" />
-            Bet History
+            Prediction History
           </DialogTitle>
         </DialogHeader>
 
@@ -79,15 +79,15 @@ export function BetHistoryModal({ isOpen, onClose }: BetHistoryModalProps) {
           </div>
           <div className="text-center">
             <p className="text-xl font-bold text-green-400">{stats.totalWins}</p>
-            <p className="text-xs text-gray-400">Wins</p>
+            <p className="text-xs text-gray-400">Accurate</p>
           </div>
           <div className="text-center">
             <p className="text-xl font-bold text-red-400">{stats.totalLosses}</p>
-            <p className="text-xs text-gray-400">Losses</p>
+            <p className="text-xs text-gray-400">Inaccurate</p>
           </div>
           <div className="text-center">
             <p className="text-xl font-bold text-yellow-400">{winRate}%</p>
-            <p className="text-xs text-gray-400">Win Rate</p>
+            <p className="text-xs text-gray-400">Accuracy</p>
           </div>
         </div>
 
@@ -114,11 +114,11 @@ export function BetHistoryModal({ isOpen, onClose }: BetHistoryModalProps) {
             </TabsTrigger>
             <TabsTrigger value="won" className="text-xs">
               <Trophy className="w-3 h-3 mr-1" />
-              Won
+              Accurate
             </TabsTrigger>
             <TabsTrigger value="lost" className="text-xs">
               <Skull className="w-3 h-3 mr-1" />
-              Lost
+              Inaccurate
             </TabsTrigger>
           </TabsList>
 
@@ -131,7 +131,7 @@ export function BetHistoryModal({ isOpen, onClose }: BetHistoryModalProps) {
               ) : filteredBets.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-32 text-gray-400">
                   <History className="w-8 h-8 mb-2 opacity-50" />
-                  <p>No bets yet</p>
+                  <p>No predictions yet</p>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -181,7 +181,7 @@ function BetHistoryItem({ bet }: { bet: Bet }) {
               {bet.choice}
             </Badge>
             <span className="text-xs text-gray-500">
-              x{parseFloat(bet.odds).toFixed(2)}
+              {(parseFloat(bet.odds) * 100).toFixed(0)}% return
             </span>
             <span className="text-xs text-gray-500">
               {formatDistanceToNow(new Date(bet.createdAt), { addSuffix: true })}
@@ -207,7 +207,7 @@ function BetHistoryItem({ bet }: { bet: Bet }) {
           </div>
           {bet.status === "PENDING" && (
             <span className="text-xs text-gray-500">
-              Win: +{bet.potentialWin.toLocaleString()}
+              Projected: +{bet.potentialWin.toLocaleString()}
             </span>
           )}
         </div>

@@ -80,15 +80,15 @@ export function GhostWalletHeader({ onHistoryClick }: GhostWalletHeaderProps) {
             <div className="grid grid-cols-3 gap-2 text-center pt-2 border-t border-gray-700">
               <div>
                 <p className="text-lg font-bold text-white">{user.totalBets}</p>
-                <p className="text-xs text-gray-400">Bets</p>
+                <p className="text-xs text-gray-400">Predictions</p>
               </div>
               <div>
                 <p className="text-lg font-bold text-green-400">{user.totalWins}</p>
-                <p className="text-xs text-gray-400">Wins</p>
+                <p className="text-xs text-gray-400">Accurate</p>
               </div>
               <div>
                 <p className="text-lg font-bold text-red-400">{user.totalLosses}</p>
-                <p className="text-xs text-gray-400">Losses</p>
+                <p className="text-xs text-gray-400">Inaccurate</p>
               </div>
             </div>
 
@@ -100,7 +100,7 @@ export function GhostWalletHeader({ onHistoryClick }: GhostWalletHeaderProps) {
                 data-testid="view-history-button"
               >
                 <History className="w-4 h-4 mr-2" />
-                View Bet History
+                View Prediction History
               </Button>
             )}
           </div>
