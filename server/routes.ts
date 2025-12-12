@@ -15343,43 +15343,156 @@ Output only valid JSON, no additional text.`;
   // 🌍 IP 기반 지역 정보 캐시 (메모리 캐시로 API 호출 최소화)
   const geoCache = new Map<string, { country: string; countryCode: string; city: string; expiry: number }>();
   
-  // 🌍 IP에서 지역 정보 가져오기 (무료 API 사용)
-  const getGeoFromIP = async (ip: string): Promise<{ country: string | null; countryCode: string | null; city: string | null }> => {
+  // 🌍 Accept-Language 헤더에서 국가 코드 추론
+  const inferCountryFromLanguage = (acceptLanguage: string | undefined): { country: string; countryCode: string } | null => {
+    if (!acceptLanguage) return null;
+    
+    // Accept-Language: ko-KR,ko;q=0.9,en-US;q=0.8 형식 파싱
+    const primaryLang = acceptLanguage.split(',')[0]?.toLowerCase().trim();
+    if (!primaryLang) return null;
+    
+    // 언어 코드 → 국가 매핑 (주요 언어)
+    const langToCountry: Record<string, { country: string; countryCode: string }> = {
+      'ko': { country: '대한민국', countryCode: 'KR' },
+      'ko-kr': { country: '대한민국', countryCode: 'KR' },
+      'ja': { country: '日本', countryCode: 'JP' },
+      'ja-jp': { country: '日本', countryCode: 'JP' },
+      'en-us': { country: 'United States', countryCode: 'US' },
+      'en-gb': { country: 'United Kingdom', countryCode: 'GB' },
+      'en-au': { country: 'Australia', countryCode: 'AU' },
+      'en-ca': { country: 'Canada', countryCode: 'CA' },
+      'en': { country: 'United States', countryCode: 'US' },
+      'de': { country: 'Deutschland', countryCode: 'DE' },
+      'de-de': { country: 'Deutschland', countryCode: 'DE' },
+      'de-at': { country: 'Österreich', countryCode: 'AT' },
+      'de-ch': { country: 'Schweiz', countryCode: 'CH' },
+      'fr': { country: 'France', countryCode: 'FR' },
+      'fr-fr': { country: 'France', countryCode: 'FR' },
+      'fr-ca': { country: 'Canada', countryCode: 'CA' },
+      'zh': { country: '中国', countryCode: 'CN' },
+      'zh-cn': { country: '中国', countryCode: 'CN' },
+      'zh-tw': { country: '台灣', countryCode: 'TW' },
+      'zh-hk': { country: '香港', countryCode: 'HK' },
+      'es': { country: 'España', countryCode: 'ES' },
+      'es-es': { country: 'España', countryCode: 'ES' },
+      'es-mx': { country: 'México', countryCode: 'MX' },
+      'pt': { country: 'Portugal', countryCode: 'PT' },
+      'pt-br': { country: 'Brasil', countryCode: 'BR' },
+      'it': { country: 'Italia', countryCode: 'IT' },
+      'ru': { country: 'Россия', countryCode: 'RU' },
+      'vi': { country: 'Việt Nam', countryCode: 'VN' },
+      'th': { country: 'ประเทศไทย', countryCode: 'TH' },
+      'id': { country: 'Indonesia', countryCode: 'ID' },
+    };
+    
+    // 정확한 매치 시도
+    if (langToCountry[primaryLang]) {
+      return langToCountry[primaryLang];
+    }
+    
+    // 언어 코드만으로 시도 (ko-KR → ko)
+    const langCode = primaryLang.split('-')[0];
+    if (langToCountry[langCode]) {
+      return langToCountry[langCode];
+    }
+    
+    return null;
+  };
+  
+  // 🌍 프라이빗/로컬 IP 체크 (확장된 범위)
+  const isPrivateIP = (ip: string): boolean => {
+    if (!ip) return true;
+    
+    // IPv4 프라이빗 범위
+    if (ip === '127.0.0.1' || ip.startsWith('127.')) return true; // Loopback
+    if (ip.startsWith('10.')) return true; // Class A private
+    if (ip.startsWith('192.168.')) return true; // Class C private
+    
+    // 172.16.0.0 ~ 172.31.255.255 (Class B private)
+    if (ip.startsWith('172.')) {
+      const secondOctet = parseInt(ip.split('.')[1], 10);
+      if (secondOctet >= 16 && secondOctet <= 31) return true;
+    }
+    
+    // IPv6 프라이빗 범위
+    if (ip === '::1') return true; // IPv6 loopback
+    if (ip.toLowerCase().startsWith('fe80:')) return true; // Link-local
+    if (ip.toLowerCase().startsWith('fc') || ip.toLowerCase().startsWith('fd')) return true; // Unique local
+    
+    return false;
+  };
+  
+  // 🌍 IP에서 지역 정보 가져오기 (The Truthful Detector)
+  // Step 1: Check Private/Local IP
+  // Step 2: Try GeoIP API (1s timeout)  
+  // Step 3: Try Language Header (accept-language)
+  // Returns null if ALL fail (does NOT default to 'US')
+  const getGeoFromIP = async (
+    ip: string, 
+    acceptLanguage?: string
+  ): Promise<{ country: string | null; countryCode: string | null; city: string | null; source: 'geoip' | 'language' | null }> => {
+    
+    // Step 1: 프라이빗/로컬 IP는 즉시 Language fallback으로
+    if (isPrivateIP(ip)) {
+      console.log('[📊 Geo] Private IP detected, trying language fallback:', ip);
+      const langResult = inferCountryFromLanguage(acceptLanguage);
+      if (langResult) {
+        return { ...langResult, city: null, source: 'language' };
+      }
+      return { country: null, countryCode: null, city: null, source: null };
+    }
+    
+    // 캐시 확인 (5분간 유효)
+    const cached = geoCache.get(ip);
+    if (cached && cached.expiry > Date.now()) {
+      return { country: cached.country, countryCode: cached.countryCode, city: cached.city, source: 'geoip' };
+    }
+    
+    // Step 2: GeoIP API 시도 (1초 타임아웃 - Fail Fast)
     try {
-      // 로컬/프라이빗 IP는 스킵
-      if (!ip || ip === '127.0.0.1' || ip === '::1' || ip.startsWith('192.168.') || ip.startsWith('10.')) {
-        return { country: null, countryCode: null, city: null };
-      }
-      
-      // 캐시 확인 (5분간 유효)
-      const cached = geoCache.get(ip);
-      if (cached && cached.expiry > Date.now()) {
-        return { country: cached.country, countryCode: cached.countryCode, city: cached.city };
-      }
-      
-      // ip-api.com 무료 API (분당 45회 제한)
       const response = await fetch(`http://ip-api.com/json/${ip}?fields=status,country,countryCode,city`, {
-        signal: AbortSignal.timeout(2000) // 2초 타임아웃
+        signal: AbortSignal.timeout(1000) // 1초 타임아웃 (기존 2초에서 단축)
       });
       
       if (response.ok) {
         const data = await response.json();
-        if (data.status === 'success') {
+        if (data.status === 'success' && data.countryCode) {
           const result = { 
             country: data.country || null, 
             countryCode: data.countryCode || null, 
-            city: data.city || null 
+            city: data.city || null,
+            source: 'geoip' as const
           };
           // 캐시에 저장 (5분)
-          geoCache.set(ip, { ...result, country: result.country || '', countryCode: result.countryCode || '', city: result.city || '', expiry: Date.now() + 300000 });
+          geoCache.set(ip, { 
+            country: result.country || '', 
+            countryCode: result.countryCode || '', 
+            city: result.city || '', 
+            expiry: Date.now() + 300000 
+          });
           return result;
         }
       }
+      
+      // 429 Rate Limit 또는 실패 시 Language fallback으로
+      if (response.status === 429) {
+        console.log('[📊 Geo] Rate limited (429), trying language fallback');
+      }
     } catch (error) {
-      // 지역 정보 실패해도 계속 진행 (비차단)
-      console.log('[📊 Geo] IP lookup failed (non-blocking):', ip);
+      // 타임아웃 또는 네트워크 에러
+      console.log('[📊 Geo] GeoIP API failed (1s timeout), trying language fallback:', ip);
     }
-    return { country: null, countryCode: null, city: null };
+    
+    // Step 3: Accept-Language 헤더에서 국가 추론
+    const langResult = inferCountryFromLanguage(acceptLanguage);
+    if (langResult) {
+      console.log(`[📊 Geo] Inferred country from Accept-Language: ${langResult.countryCode}`);
+      return { ...langResult, city: null, source: 'language' };
+    }
+    
+    // 모든 방법 실패 시 null 반환 (기본값 'US' 사용 안 함 - 정직한 데이터)
+    console.log('[📊 Geo] All detection methods failed for IP:', ip);
+    return { country: null, countryCode: null, city: null, source: null };
   };
 
   // 이벤트 트래킹 API - 프론트엔드에서 이벤트 기록
@@ -15411,7 +15524,9 @@ Output only valid JSON, no additional text.`;
           || req.socket?.remoteAddress;
         
         if (clientIP) {
-          const geoInfo = await getGeoFromIP(clientIP);
+          // Accept-Language 헤더 전달 (GeoIP 실패 시 fallback용)
+          const acceptLanguage = req.headers['accept-language'] as string | undefined;
+          const geoInfo = await getGeoFromIP(clientIP, acceptLanguage);
           if (!finalCountry && geoInfo.country) finalCountry = geoInfo.country;
           if (!finalCountryCode && geoInfo.countryCode) finalCountryCode = geoInfo.countryCode;
           if (!finalCity && geoInfo.city) finalCity = geoInfo.city;
@@ -15424,15 +15539,21 @@ Output only valid JSON, no additional text.`;
         return val.slice(0, maxLen);
       };
 
+      // 🌍 Analytics에는 정직한 데이터 저장 (Unknown 명시)
+      // - country/countryCode는 null일 때 'Unknown' 저장 (대시보드 추적용)
+      // - city는 null 그대로 유지 (도시 정보는 Language fallback으로 얻을 수 없음)
+      const countryForDb = finalCountry || 'Unknown';
+      const countryCodeForDb = finalCountryCode || 'XX'; // XX = Unknown country code (ISO 3166)
+
       await db.insert(summonAnalytics).values({
         visitorId: visitorId.slice(0, 100),
         sessionId: sessionId.slice(0, 100),
         eventType,
         eventData: eventData ? JSON.stringify(eventData).slice(0, 1000) : null,
         topic: sanitize(topic, 200),
-        country: sanitize(finalCountry, 100),
-        countryCode: sanitize(finalCountryCode, 10),
-        city: sanitize(finalCity, 100),
+        country: sanitize(countryForDb, 100),
+        countryCode: sanitize(countryCodeForDb, 10),
+        city: sanitize(finalCity, 100), // city는 null 허용 (Language fallback으로 알 수 없음)
         deviceType: sanitize(deviceType, 50),
         browser: sanitize(browser, 50),
         os: sanitize(os, 50),
@@ -15451,9 +15572,9 @@ Output only valid JSON, no additional text.`;
         await db.insert(summonSessions).values({
           visitorId,
           sessionId,
-          country: finalCountry || null,
-          countryCode: finalCountryCode || null,
-          city: finalCity || null,
+          country: countryForDb, // 'Unknown' if detection failed
+          countryCode: countryCodeForDb, // 'XX' if detection failed
+          city: finalCity || null, // city는 null 허용
           deviceType: deviceType || null,
           browser: browser || null,
           os: os || null,
