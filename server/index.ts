@@ -7,6 +7,7 @@ import { setupVite, serveStatic, log } from "./vite";
 import { initializeSampleAgents } from "./initialize-sample-agents";
 import { initializeSampleUsers, initializeSampleOrganizations } from "./initialize-sample-users";
 import { initializeLiveNews, runScheduledNewsUpdate } from "./googleNewsService";
+import { betResolutionService } from "./services/betResolutionService";
 
 // 🚀 Re-export broadcast functions from separate module (순환 참조 방지)
 export {
@@ -162,6 +163,12 @@ console.log("LoBo AI messenger integrated with admin center managed database fil
   cron.schedule('0 23 * * *', async () => {
     console.log('[📅 CRON] Running 08:00 KST scheduled news update...');
     await runScheduledNewsUpdate();
+    console.log('[🏆 CRON] Running bet resolution after news update...');
+    try {
+      await betResolutionService.checkAndResolveExpiredBets();
+    } catch (error) {
+      console.error('[🏆 CRON] Bet resolution error:', error);
+    }
   }, {
     timezone: 'UTC'
   });
@@ -169,9 +176,16 @@ console.log("LoBo AI messenger integrated with admin center managed database fil
   cron.schedule('0 11 * * *', async () => {
     console.log('[📅 CRON] Running 20:00 KST scheduled news update...');
     await runScheduledNewsUpdate();
+    console.log('[🏆 CRON] Running bet resolution after news update...');
+    try {
+      await betResolutionService.checkAndResolveExpiredBets();
+    } catch (error) {
+      console.error('[🏆 CRON] Bet resolution error:', error);
+    }
   }, {
     timezone: 'UTC'
   });
   
   console.log('[📅 CRON] News scheduler active - updates at 08:00 & 20:00 KST');
+  console.log('[🏆 CRON] Bet resolution scheduler active - runs after each news update');
 })();

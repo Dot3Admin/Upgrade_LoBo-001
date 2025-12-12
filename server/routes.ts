@@ -16454,6 +16454,93 @@ Output only valid JSON, no additional text.`;
     }
   });
 
+  // POST /api/ghost/sync - 접속 시 자동 정산 동기화 (클라이언트 localStorage 베팅 확인)
+  app.post('/api/ghost/sync', async (req, res) => {
+    try {
+      const { userId, pendingBetIds } = req.body;
+
+      if (!userId) {
+        return res.status(400).json({ error: "userId is required" });
+      }
+
+      const betIdsToCheck = Array.isArray(pendingBetIds) ? pendingBetIds : [];
+      
+      let settledBets: any[] = [];
+      let totalWon = 0;
+      let totalLost = 0;
+      let winsCount = 0;
+      let lossesCount = 0;
+
+      if (betIdsToCheck.length > 0) {
+        settledBets = await db.select()
+          .from(bets)
+          .where(and(
+            eq(bets.userId, userId),
+            sql`${bets.id} = ANY(${betIdsToCheck}::int[])`,
+            sql`${bets.status} IN ('WON', 'LOST', 'CANCELLED')`
+          ));
+      } else {
+        settledBets = await db.select()
+          .from(bets)
+          .where(and(
+            eq(bets.userId, userId),
+            sql`${bets.status} IN ('WON', 'LOST')`,
+            gte(bets.settledAt, sql`NOW() - INTERVAL '48 hours'`)
+          ))
+          .orderBy(desc(bets.settledAt))
+          .limit(20);
+      }
+
+      const results = settledBets.map(bet => {
+        const isWon = bet.status === 'WON';
+        const profit = isWon ? (bet.payout || 0) : -bet.amount;
+        
+        if (isWon) {
+          totalWon += bet.payout || 0;
+          winsCount++;
+        } else if (bet.status === 'LOST') {
+          totalLost += bet.amount;
+          lossesCount++;
+        }
+
+        return {
+          betId: bet.id,
+          newsId: bet.newsId,
+          newsTitle: bet.newsTitle || 'News Bet',
+          choice: bet.choice,
+          amount: bet.amount,
+          status: bet.status,
+          payout: bet.payout || 0,
+          profit,
+          settledAt: bet.settledAt
+        };
+      });
+
+      const [currentUser] = await db.select()
+        .from(ghostUsers)
+        .where(eq(ghostUsers.id, userId))
+        .limit(1);
+
+      res.json({
+        synced: true,
+        settledBets: results,
+        summary: {
+          totalSettled: results.length,
+          winsCount,
+          lossesCount,
+          totalWon,
+          totalLost,
+          netProfit: totalWon - totalLost
+        },
+        currentBalance: currentUser?.points || 0,
+        currentTier: currentUser?.tier || 'Newbie'
+      });
+    } catch (error) {
+      console.error("[❌ Ghost Sync Error]:", error);
+      res.status(500).json({ error: "Failed to sync bets" });
+    }
+  });
+
   // GET /api/ghost/stats/global - 전체 통계 (글로벌)
   app.get('/api/ghost/stats/global', async (req, res) => {
     try {
