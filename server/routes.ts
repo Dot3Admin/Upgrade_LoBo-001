@@ -16256,4 +16256,184 @@ Output only valid JSON, no additional text.`;
     }
   });
 
+  // ============================================================
+  // 🏆 SETTLEMENT API - 뉴스 정산 (Payout System)
+  // ============================================================
+
+  // POST /api/ghost/settle/:newsId - 뉴스 결과 정산 (관리자용)
+  app.post('/api/ghost/settle/:newsId', async (req, res) => {
+    try {
+      const { newsId } = req.params;
+      const { winner } = req.body; // 'A', 'B', or 'DRAW'
+
+      if (!['A', 'B', 'DRAW'].includes(winner)) {
+        return res.status(400).json({ error: "Winner must be 'A', 'B', or 'DRAW'" });
+      }
+
+      // 이미 정산된 뉴스인지 확인
+      const existingOdds = await db.select().from(newsOdds).where(eq(newsOdds.newsId, newsId)).limit(1);
+      if (existingOdds.length > 0 && existingOdds[0].winner) {
+        return res.status(400).json({ 
+          error: "Already settled", 
+          winner: existingOdds[0].winner,
+          settledAt: existingOdds[0].settledAt 
+        });
+      }
+
+      // 해당 뉴스의 PENDING 베팅들 조회
+      const pendingBets = await db.select()
+        .from(bets)
+        .where(and(eq(bets.newsId, newsId), eq(bets.status, 'PENDING')));
+
+      if (pendingBets.length === 0) {
+        return res.status(404).json({ error: "No pending bets for this news" });
+      }
+
+      let totalPayouts = 0;
+      let winnersCount = 0;
+      let losersCount = 0;
+
+      // 트랜잭션으로 정산 처리
+      await db.transaction(async (tx) => {
+        for (const bet of pendingBets) {
+          const isWinner = winner === 'DRAW' ? true : bet.choice === winner;
+          const payout = isWinner ? bet.potentialWin : 0;
+
+          // 베팅 상태 업데이트
+          await tx.update(bets)
+            .set({
+              status: isWinner ? 'WON' : 'LOST',
+              settledAt: new Date(),
+              payout: isWinner ? payout : 0
+            })
+            .where(eq(bets.id, bet.id));
+
+          if (isWinner) {
+            // 승자에게 포인트 지급
+            await tx.update(ghostUsers)
+              .set({
+                points: sql`${ghostUsers.points} + ${payout}`,
+                totalWins: sql`${ghostUsers.totalWins} + 1`,
+                highestPoints: sql`GREATEST(${ghostUsers.highestPoints}, ${ghostUsers.points} + ${payout})`,
+                updatedAt: new Date()
+              })
+              .where(eq(ghostUsers.id, bet.userId));
+
+            totalPayouts += payout;
+            winnersCount++;
+          } else {
+            // 패자 카운트 업데이트
+            await tx.update(ghostUsers)
+              .set({
+                totalLosses: sql`${ghostUsers.totalLosses} + 1`,
+                updatedAt: new Date()
+              })
+              .where(eq(ghostUsers.id, bet.userId));
+
+            losersCount++;
+          }
+        }
+
+        // newsOdds 테이블에 결과 기록
+        if (existingOdds.length > 0) {
+          await tx.update(newsOdds)
+            .set({
+              winner,
+              settledAt: new Date(),
+              updatedAt: new Date()
+            })
+            .where(eq(newsOdds.newsId, newsId));
+        }
+      });
+
+      res.json({
+        success: true,
+        newsId,
+        winner,
+        stats: {
+          totalBets: pendingBets.length,
+          winnersCount,
+          losersCount,
+          totalPayouts
+        }
+      });
+    } catch (error) {
+      console.error("[❌ Ghost Settle Error]:", error);
+      res.status(500).json({ error: "Failed to settle bets" });
+    }
+  });
+
+  // GET /api/ghost/notifications/:userId - 알림 조회 (최근 정산된 베팅)
+  app.get('/api/ghost/notifications/:userId', async (req, res) => {
+    try {
+      const { userId } = req.params;
+      
+      // 최근 24시간 내 정산된 베팅 조회
+      const recentSettled = await db.select()
+        .from(bets)
+        .where(and(
+          eq(bets.userId, userId),
+          sql`${bets.status} IN ('WON', 'LOST')`,
+          gte(bets.settledAt, sql`NOW() - INTERVAL '24 hours'`)
+        ))
+        .orderBy(desc(bets.settledAt))
+        .limit(10);
+
+      // 알림 포맷팅
+      const notifications = recentSettled.map(bet => ({
+        id: bet.id,
+        type: bet.status === 'WON' ? 'win' : 'loss',
+        newsTitle: bet.newsTitle || 'News Bet',
+        choice: bet.choice,
+        amount: bet.amount,
+        payout: bet.payout || 0,
+        profit: bet.status === 'WON' ? (bet.payout || 0) - bet.amount : -bet.amount,
+        settledAt: bet.settledAt,
+        message: bet.status === 'WON' 
+          ? `🏆 WON (+${bet.payout} VP)` 
+          : `💀 LOST (-${bet.amount} VP)`
+      }));
+
+      // 미확인 알림 개수 (hasUnread)
+      const hasUnread = notifications.length > 0;
+
+      res.json({
+        notifications,
+        hasUnread,
+        totalCount: notifications.length
+      });
+    } catch (error) {
+      console.error("[❌ Ghost Notifications Error]:", error);
+      res.status(500).json({ error: "Failed to get notifications" });
+    }
+  });
+
+  // GET /api/ghost/stats/global - 전체 통계 (글로벌)
+  app.get('/api/ghost/stats/global', async (req, res) => {
+    try {
+      const [globalStats] = await db.select({
+        totalUsers: sql<number>`count(distinct id)`,
+        totalBetsPlaced: sql<number>`(SELECT count(*) FROM bets)`,
+        totalVPWagered: sql<number>`(SELECT coalesce(sum(amount), 0) FROM bets)`,
+        totalVPPaid: sql<number>`(SELECT coalesce(sum(payout), 0) FROM bets WHERE status = 'WON')`,
+      }).from(ghostUsers);
+
+      // 최근 활동 (24시간)
+      const [recentActivity] = await db.select({
+        recentBets: sql<number>`count(*)`,
+        recentVolume: sql<number>`coalesce(sum(amount), 0)`,
+      })
+        .from(bets)
+        .where(gte(bets.createdAt, sql`NOW() - INTERVAL '24 hours'`));
+
+      res.json({
+        global: globalStats,
+        recent24h: recentActivity
+      });
+    } catch (error) {
+      console.error("[❌ Ghost Global Stats Error]:", error);
+      res.status(500).json({ error: "Failed to get global stats" });
+    }
+  });
+
 }
