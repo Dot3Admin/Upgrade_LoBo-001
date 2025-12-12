@@ -1,0 +1,89 @@
+We are pivoting the app to be a **"Gamified Prediction Market"** (like Polymarket but for News).
+Users will bet virtual points (VP) on news outcomes.
+The goal is to maximize "Dopamine" and "Retention" without requiring a Login.
+
+Please implement the **Full "Game Economy & UI" Stack** following these 4 detailed steps:
+
+---
+
+### Step 1: The "Ghost Wallet" Database (Backend)
+We need to track user points and bets without email/password.
+
+1.  **Update `server/db/schema.ts`:**
+    * Create table `users`:
+        * `id`: text (Primary Key, UUID) - This will match the UUID stored in the client's localStorage.
+        * `points`: integer (Default: 1000).
+        * `tier`: text (Default: 'Newbie').
+    * Create table `bets`:
+        * `id`: serial (PK).
+        * `user_id`: text (FK to users.id).
+        * `news_id`: text.
+        * `choice`: text ('A' or 'B').
+        * `amount`: integer.
+        * `odds`: real (The multiplier at the time of betting).
+        * `status`: text ('PENDING', 'WON', 'LOST').
+        * `created_at`: timestamp.
+
+2.  **API Endpoints (`server/routes.ts`):**
+    * `POST /api/user/init`: Accepts a UUID. If it doesn't exist in DB, create it with 1000 VP. Returns user data.
+    * `POST /api/bet`: Accepts `{ userId, newsId, choice, amount }`.
+        * Logic: Check balance -> Deduct points -> Save Bet -> Return Success.
+    * `GET /api/user/:id/history`: Returns past bets with results.
+
+---
+
+### Step 2: The "Dynamic Economy" Logic (Backend)
+We need to calculate Odds and process Payouts.
+
+1.  **Odds Calculation (`googleNewsService.ts` - Step 4):**
+    * For each news item, calculate Real-time Odds based on the simulated vote volume.
+    * **Formula:** `Multiplier = (TotalVotes / OptionVotes) * 0.95` (5% House Edge).
+    * **Constraint:** Min 1.05x, Max 10.0x.
+    * Add `odds: { A: number, B: number }` to the `NewsItem` interface.
+
+2.  **The Dealer Scheduler (Payouts):**
+    * When a news item is "Purged" (Archived):
+        * Determine the Winner (A vs B).
+        * Update `bets` table: Mark WON/LOST.
+        * **Payout:** For winners, `UPDATE users SET points = points + (bet_amount * bet_odds)`.
+
+---
+
+### Step 3: The "Dopamine UI" (Frontend)
+The interface must feel like a Betting App or Stock Trading App, not a boring news reader.
+
+1.  **Global State:**
+    * On App Load: Check `localStorage` for `summon_uuid`. If none, generate one.
+    * Fetch User Points & Tier from API. Display in Header (e.g., "💎 1,250 VP").
+
+2.  **Restyle `NewsCard.tsx` (The Betting Terminal):**
+    * **Odds Badges:** Display the Multiplier (e.g., `x3.4`) inside the Vote Buttons using **Neon Colors** (Green/Pink).
+    * **Juicy Interaction:**
+        * When clicked, trigger a "Scale Down" animation (tactile feel).
+        * Show a Toast: "Bet Placed! Potential Win: 340 VP".
+    * **Post-Vote:** Transform buttons into a "Stock Chart" style Progress Bar (Green for Win, Red for Loss).
+
+3.  **Tier System (`client/src/utils/tierSystem.ts`):**
+    * **Ranks:**
+        * 0-1k: 🌱 Newbie (Loss Forgiveness active)
+        * 1k-5k: 🥉 Analyst
+        * 5k-10k: 🥇 Oracle (Tax applied)
+        * 10k+: 💎 SUMMONER
+    * **Visuals:** Show a Progress Bar in the Header ("300 VP to Next Level").
+
+---
+
+### Step 4: Retention Loop (My History)
+Users need to come back to check their winnings.
+
+1.  **Notification Center:**
+    * Add a **Bell Icon (🔔)** in the Header.
+    * Show a **Red Dot** if the user has unclaimed winnings or settled bets.
+
+2.  **History Modal:**
+    * List all past bets.
+    * **Winning State:** Show "🏆 WON (+500 VP)" in Bright Gold.
+    * **Losing State:** Show "💀 LOST" in Dim Gray.
+    * Show "Profit/Loss" chart summary.
+
+**Execute:** Refactor the entire stack to implement this "No-Login Betting Economy".
