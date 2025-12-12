@@ -2712,6 +2712,8 @@ export const newsOdds = pgTable("news_odds", {
   newsId: varchar("news_id", { length: 200 }).notNull().unique(),
   totalVotesA: integer("total_votes_a").default(0).notNull(), // Side A 총 베팅 MANA
   totalVotesB: integer("total_votes_b").default(0).notNull(), // Side B 총 베팅 MANA
+  housePoolA: integer("house_pool_a").default(0).notNull(), // 마켓 메이커 시드 (A)
+  housePoolB: integer("house_pool_b").default(0).notNull(), // 마켓 메이커 시드 (B)
   oddsA: numeric("odds_a", { precision: 5, scale: 2 }).default("1.90").notNull(), // Side A 배당률
   oddsB: numeric("odds_b", { precision: 5, scale: 2 }).default("1.90").notNull(), // Side B 배당률
   betCount: integer("bet_count").default(0).notNull(), // 총 베팅 수
