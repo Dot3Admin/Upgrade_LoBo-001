@@ -1,10 +1,13 @@
 import Parser from 'rss-parser';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { db } from '../db';
-import { verdictConflicts, InsertVerdictConflict, VerdictTitleType } from '@shared/schema';
+import { verdictConflicts, InsertVerdictConflict, VerdictTitleType, BETTING_TYPES, BettingType } from '@shared/schema';
 import { eq } from 'drizzle-orm';
 
 const parser = new Parser();
+
+// Use BETTING_TYPES from schema
+const VALID_BETTING_TYPES: readonly BettingType[] = BETTING_TYPES;
 
 interface GeminiDynamicResponse {
   title_type: 'conflict' | 'insight';
@@ -13,6 +16,11 @@ interface GeminiDynamicResponse {
   side_b?: string;
   insight_context?: string;
   summary: string;
+  // Betting market fields
+  controversyScore: number; // 0-10
+  bettingType: BettingType;
+  voteOptions?: string[]; // 2-6 options
+  resolutionCriteria?: string; // How to verify outcome
 }
 
 const GOOGLE_NEWS_RSS_FEEDS = {
@@ -68,55 +76,87 @@ export class AiNewsService {
   }
 
   async transformToConflict(title: string, description: string, retries: number = 3): Promise<GeminiDynamicResponse | null> {
-    const systemPrompt = `You are an editor for the Korean debate platform "VERDICT".
-First, classify the news type, then create an engaging Korean title.
+    const systemPrompt = `You are an editor for the Korean debate platform "VERDICT" with a Prediction Market feature.
+Classify news type, create engaging Korean title, AND determine betting eligibility.
 
-**Classification Rules:**
+**STEP 1: Content Classification**
 - "conflict": News with clear opposing sides, debates, controversies (정치 대립, 찬반 논쟁, 갈등)
 - "insight": Trends, events, analysis, updates without clear binary opposition (트렌드, 분석, 속보, 정책 발표)
 
-**Output JSON based on type:**
+**STEP 2: Betting Market Classification**
+Assign controversyScore (0-10) and bettingType based on:
 
-For "conflict" type:
-{
-  "title_type": "conflict",
-  "title": "주제: A vs B?",
-  "side_a": "측A (3단어 이내)",
-  "side_b": "측B (3단어 이내)",
-  "summary": "논쟁 요약 2문장"
-}
+controversyScore criteria:
+- 0-3: Non-controversial (weather, routine announcements)
+- 4-5: Mildly debatable (policy details, predictions)
+- 6-7: Moderately controversial (political decisions, market forecasts)
+- 8-10: Highly controversial (major conflicts, elections, scandals)
 
-For "insight" type:
+bettingType (ONLY if controversyScore >= 6 AND outcome is objectively verifiable):
+- "TRUTH": Fact verification possible (진실 vs 거짓, 사실 vs 루머)
+- "MARKET": Price/index predictions (가격 상승 vs 하락, 지수 예측)
+- "VERSUS": Head-to-head competition (A승 vs B승, 팀/후보 대결)
+- "TIMELINE": Time-based prediction (언제 X가 발생할까?)
+- "OVER_UNDER": Numeric threshold (X 이상 vs 이하)
+- "OUTCOME": Multiple possible outcomes (A/B/C/D 중 어느 것?)
+- "NONE": Not bettable (controversyScore < 6 OR no verifiable outcome)
+
+**Output JSON format:**
 {
-  "title_type": "insight",
-  "title": "왜 X가 일어나는가?" or "X의 영향은?" or "X, 어떻게 될까?",
-  "insight_context": "배경 맥락 설명 1-2문장",
-  "summary": "핵심 포인트 요약 2문장"
+  "title_type": "conflict" | "insight",
+  "title": "한국어 제목",
+  "side_a": "측A (conflict만)",
+  "side_b": "측B (conflict만)",
+  "insight_context": "맥락 (insight만)",
+  "summary": "요약 2문장",
+  "controversyScore": 0-10,
+  "bettingType": "TRUTH|MARKET|VERSUS|TIMELINE|OVER_UNDER|OUTCOME|NONE",
+  "voteOptions": ["옵션1", "옵션2", ...] (bettingType != NONE인 경우 2-6개),
+  "resolutionCriteria": "검증 기준 설명 (bettingType != NONE인 경우)"
 }
 
 **Examples:**
 
-Conflict example (정치 대립):
+High controversy + Bettable (VERSUS):
 {
   "title_type": "conflict",
-  "title": "탄핵 정국: 조기 퇴진 vs 임기 유지?",
-  "side_a": "야권",
-  "side_b": "여권",
-  "summary": "야당이 대통령 탄핵을 추진하며 조기 퇴진을 요구. 여당은 임기 유지를 주장하며 맞서고 있다."
+  "title": "탄핵 표결: 가결될까 부결될까?",
+  "side_a": "탄핵 찬성",
+  "side_b": "탄핵 반대",
+  "summary": "야당이 대통령 탄핵안을 발의. 국회 표결이 임박했다.",
+  "controversyScore": 9,
+  "bettingType": "VERSUS",
+  "voteOptions": ["가결", "부결"],
+  "resolutionCriteria": "국회 표결 공식 결과 발표 후 검증"
 }
 
-Insight example (트렌드):
+Market prediction (MARKET):
+{
+  "title_type": "insight",
+  "title": "비트코인, 연말까지 10만 달러 돌파할까?",
+  "insight_context": "암호화폐 시장이 강세를 보이고 있다.",
+  "summary": "비트코인이 급등세. 전문가들은 10만 달러 돌파 가능성을 점친다.",
+  "controversyScore": 7,
+  "bettingType": "OVER_UNDER",
+  "voteOptions": ["10만 달러 이상", "10만 달러 미만"],
+  "resolutionCriteria": "2024년 12월 31일 UTC 23:59 기준 코인마켓캡 BTC 가격"
+}
+
+Low controversy (NONE):
 {
   "title_type": "insight",
   "title": "수도권 폭설, 왜 이렇게 많이 내렸나?",
   "insight_context": "기록적 한파와 함께 수도권에 대설 특보가 발효됐다.",
-  "summary": "50년 만의 폭설로 교통이 마비됐다. 기상청은 추가 적설을 예보했다."
+  "summary": "50년 만의 폭설로 교통이 마비됐다.",
+  "controversyScore": 2,
+  "bettingType": "NONE"
 }
 
 **Rules:**
 - Write ALL content in Korean
-- Title must be engaging and concise
-- Do not force conflict where none exists
+- controversyScore must be honest (don't inflate)
+- bettingType MUST be "NONE" if: controversyScore < 6 OR outcome cannot be objectively verified
+- voteOptions and resolutionCriteria required ONLY when bettingType != "NONE"
 - Output ONLY valid JSON`;
 
     for (let attempt = 0; attempt < retries; attempt++) {
@@ -154,10 +194,36 @@ Insight example (트렌드):
         // Validate and normalize response based on title_type
         const titleType = parsed.title_type === 'insight' ? 'insight' : 'conflict';
         
+        // Normalize betting fields with defensive validation
+        const controversyScore = Math.min(10, Math.max(0, parsed.controversyScore || 0));
+        let bettingType: BettingType = VALID_BETTING_TYPES.includes(parsed.bettingType) ? parsed.bettingType : 'NONE';
+        
+        // Validate voteOptions array (must be 2-6 string items)
+        const voteOptions = Array.isArray(parsed.voteOptions) 
+          ? parsed.voteOptions.filter((v: any) => typeof v === 'string' && v.length > 0)
+          : [];
+        const hasValidVoteOptions = voteOptions.length >= 2 && voteOptions.length <= 6;
+        const hasResolutionCriteria = typeof parsed.resolutionCriteria === 'string' && parsed.resolutionCriteria.length > 0;
+        
+        // Enforce betting eligibility rules:
+        // 1. controversyScore must be >= 6
+        // 2. Must have valid voteOptions (2-6 items)
+        // 3. Must have resolutionCriteria
+        if (controversyScore < 6 || !hasValidVoteOptions || !hasResolutionCriteria) {
+          if (bettingType !== 'NONE') {
+            console.log(`[AiNewsService] Downgrading bettingType to NONE: score=${controversyScore}, validOptions=${hasValidVoteOptions}, hasCriteria=${hasResolutionCriteria}`);
+          }
+          bettingType = 'NONE';
+        }
+        
         const result_obj: GeminiDynamicResponse = {
           title_type: titleType,
           title: parsed.title,
-          summary: parsed.summary || ''
+          summary: parsed.summary || '',
+          controversyScore,
+          bettingType,
+          voteOptions: bettingType !== 'NONE' ? voteOptions : undefined,
+          resolutionCriteria: bettingType !== 'NONE' ? parsed.resolutionCriteria : undefined,
         };
 
         if (titleType === 'conflict') {
@@ -167,7 +233,7 @@ Insight example (트렌드):
           result_obj.insight_context = parsed.insight_context || '';
         }
 
-        console.log(`[AiNewsService] Parsed ${titleType} type: ${result_obj.title}`);
+        console.log(`[AiNewsService] Parsed ${titleType} | Betting: ${bettingType} (score: ${controversyScore}): ${result_obj.title}`);
         return result_obj;
       } catch (error: any) {
         if (error?.status === 429) {
@@ -187,14 +253,32 @@ Insight example (트렌드):
               const parsed = JSON.parse(jsonMatch[0]);
               if (parsed.title && parsed.title_type) {
                 const titleType = parsed.title_type === 'insight' ? 'insight' : 'conflict';
-                console.log(`[AiNewsService] Fallback success: ${parsed.title}`);
+                const fallbackScore = Math.min(10, Math.max(0, parsed.controversyScore || 0));
+                let fallbackBettingType: BettingType = VALID_BETTING_TYPES.includes(parsed.bettingType) ? parsed.bettingType : 'NONE';
+                
+                // Validate voteOptions and resolutionCriteria for fallback
+                const fbVoteOptions = Array.isArray(parsed.voteOptions)
+                  ? parsed.voteOptions.filter((v: any) => typeof v === 'string' && v.length > 0)
+                  : [];
+                const fbHasValidOptions = fbVoteOptions.length >= 2 && fbVoteOptions.length <= 6;
+                const fbHasCriteria = typeof parsed.resolutionCriteria === 'string' && parsed.resolutionCriteria.length > 0;
+                
+                if (fallbackScore < 6 || !fbHasValidOptions || !fbHasCriteria) {
+                  fallbackBettingType = 'NONE';
+                }
+                
+                console.log(`[AiNewsService] Fallback success: ${parsed.title} | Betting: ${fallbackBettingType}`);
                 return {
                   title_type: titleType,
                   title: parsed.title,
                   side_a: titleType === 'conflict' ? (parsed.side_a || '찬성측') : undefined,
                   side_b: titleType === 'conflict' ? (parsed.side_b || '반대측') : undefined,
                   insight_context: titleType === 'insight' ? (parsed.insight_context || '') : undefined,
-                  summary: parsed.summary || ''
+                  summary: parsed.summary || '',
+                  controversyScore: fallbackScore,
+                  bettingType: fallbackBettingType,
+                  voteOptions: fallbackBettingType !== 'NONE' ? fbVoteOptions : undefined,
+                  resolutionCriteria: fallbackBettingType !== 'NONE' ? parsed.resolutionCriteria : undefined,
                 };
               }
             }
@@ -269,11 +353,16 @@ Insight example (트렌드):
           summary: conflict.summary,
           sourceUrl: item.link,
           category: category,
+          // Betting market fields
+          controversyScore: conflict.controversyScore,
+          bettingType: conflict.bettingType,
+          voteOptions: conflict.voteOptions || null,
+          resolutionCriteria: conflict.resolutionCriteria || null,
         };
 
         await db.insert(verdictConflicts).values(insertData);
         processed++;
-        console.log(`[AiNewsService] Inserted [${conflict.title_type}]: ${conflict.title}`);
+        console.log(`[AiNewsService] Inserted [${conflict.title_type}] Betting: ${conflict.bettingType}: ${conflict.title}`);
       } catch (dbError) {
         console.error('[AiNewsService] DB insert error:', dbError);
       }

@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
-import { Lightbulb, Swords } from 'lucide-react';
+import { Lightbulb, Swords, TrendingUp } from 'lucide-react';
+import type { BettingType } from '@shared/schema';
 
 export interface ConflictData {
   id: number;
@@ -13,6 +14,11 @@ export interface ConflictData {
   sourceUrl: string | null;
   category: string | null;
   createdAt: string;
+  // Betting market fields
+  controversyScore?: number | null;
+  bettingType?: BettingType | null;
+  voteOptions?: string[] | null;
+  resolutionCriteria?: string | null;
 }
 
 interface ConflictCardProps {
@@ -53,6 +59,19 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
   };
 
   const isInsight = conflict.titleType === 'insight';
+  const isBettable = conflict.bettingType && conflict.bettingType !== 'NONE' && (conflict.controversyScore ?? 0) >= 6;
+
+  const getBettingTypeLabel = (type: BettingType | null | undefined) => {
+    switch (type) {
+      case 'TRUTH': return '🎯 진실공방';
+      case 'MARKET': return '📈 시장예측';
+      case 'VERSUS': return '⚔️ 대결';
+      case 'TIMELINE': return '⏰ 타임라인';
+      case 'OVER_UNDER': return '📊 오버언더';
+      case 'OUTCOME': return '🎲 결과예측';
+      default: return null;
+    }
+  };
   
   return (
     <motion.div
@@ -85,6 +104,18 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
             <span className={`text-xs font-mono uppercase tracking-wider ${isInsight ? 'text-amber-400/80 bg-amber-950/50' : 'text-cyan-400/80 bg-cyan-950/50'} px-2 py-0.5 rounded`}>
               {getCategoryLabel(conflict.category)}
             </span>
+            {isBettable && (
+              <motion.span 
+                data-testid={`betting-badge-${conflict.id}`}
+                initial={{ scale: 0.8 }}
+                animate={{ scale: [1, 1.05, 1] }}
+                transition={{ duration: 2, repeat: Infinity }}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-bold bg-gradient-to-r from-yellow-500/30 to-orange-500/30 border border-yellow-400/50 text-yellow-300"
+              >
+                <TrendingUp className="w-3 h-3" />
+                {getBettingTypeLabel(conflict.bettingType)}
+              </motion.span>
+            )}
           </div>
           <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">
             {new Date(conflict.createdAt).toLocaleDateString('ko-KR')}

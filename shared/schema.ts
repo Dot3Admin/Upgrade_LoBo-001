@@ -2349,6 +2349,10 @@ export const followUpQuestions = pgTable("follow_up_questions", {
 export const VERDICT_TITLE_TYPES = ["conflict", "insight"] as const;
 export type VerdictTitleType = typeof VERDICT_TITLE_TYPES[number];
 
+// Betting types for Prediction Market
+export const BETTING_TYPES = ["TRUTH", "MARKET", "VERSUS", "TIMELINE", "OVER_UNDER", "OUTCOME", "NONE"] as const;
+export type BettingType = typeof BETTING_TYPES[number];
+
 // VERDICT Conflicts 테이블 - AI가 분석한 논쟁 주제
 export const verdictConflicts = pgTable("verdict_conflicts", {
   id: serial("id").primaryKey(),
@@ -2361,6 +2365,11 @@ export const verdictConflicts = pgTable("verdict_conflicts", {
   summary: text("summary"), // 2문장 요약
   sourceUrl: text("source_url").unique(), // 원본 뉴스 URL (중복 방지)
   category: varchar("category", { length: 50 }), // tech, business, society 등
+  // Betting Market fields
+  controversyScore: integer("controversy_score").default(0), // 0-10
+  bettingType: varchar("betting_type", { length: 20 }).default("NONE"), // TRUTH|MARKET|VERSUS|TIMELINE|OVER_UNDER|OUTCOME|NONE
+  voteOptions: text("vote_options").array().default([]), // Array of betting options (nullable)
+  resolutionCriteria: text("resolution_criteria").default(""), // How to verify outcome
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -2650,12 +2659,12 @@ export type InsertSummonSession = z.infer<typeof insertSummonSessionSchema>;
 // ============================================================
 // 🎰 GAMIFIED PREDICTION MARKET - Ghost Wallet System
 // ============================================================
-// No-login betting economy with virtual points (VP)
+// No-login betting economy with virtual MANA currency
 
 // Ghost Users - 로그인 없이 UUID로 식별되는 사용자
 export const ghostUsers = pgTable("ghost_users", {
   id: varchar("id", { length: 64 }).primaryKey(), // localStorage UUID
-  points: integer("points").default(1000).notNull(), // Virtual Points (VP)
+  points: integer("points").default(1000).notNull(), // MANA currency
   tier: varchar("tier", { length: 20 }).default("Newbie").notNull(), // 🌱 Newbie, 🥉 Analyst, 🥇 Oracle, 💎 SUMMONER
   totalBets: integer("total_bets").default(0).notNull(), // 총 베팅 횟수
   totalWins: integer("total_wins").default(0).notNull(), // 총 승리 횟수
@@ -2675,7 +2684,7 @@ export const bets = pgTable("bets", {
   newsId: varchar("news_id", { length: 200 }).notNull(), // 뉴스 고유 ID
   newsTitle: text("news_title"), // 베팅 당시 뉴스 제목 (히스토리용)
   choice: varchar("choice", { length: 10 }).notNull(), // 'A' or 'B'
-  amount: integer("amount").notNull(), // 베팅 금액 (VP)
+  amount: integer("amount").notNull(), // 베팅 금액 (MANA)
   odds: numeric("odds", { precision: 5, scale: 2 }).notNull(), // 베팅 당시 배당률 (e.g., 1.85)
   potentialWin: integer("potential_win").notNull(), // 예상 획득 포인트
   status: varchar("status", { length: 20 }).default("PENDING").notNull(), // PENDING, WON, LOST, CANCELLED
@@ -2693,8 +2702,8 @@ export const bets = pgTable("bets", {
 export const newsOdds = pgTable("news_odds", {
   id: serial("id").primaryKey(),
   newsId: varchar("news_id", { length: 200 }).notNull().unique(),
-  totalVotesA: integer("total_votes_a").default(0).notNull(), // Side A 총 베팅 VP
-  totalVotesB: integer("total_votes_b").default(0).notNull(), // Side B 총 베팅 VP
+  totalVotesA: integer("total_votes_a").default(0).notNull(), // Side A 총 베팅 MANA
+  totalVotesB: integer("total_votes_b").default(0).notNull(), // Side B 총 베팅 MANA
   oddsA: numeric("odds_a", { precision: 5, scale: 2 }).default("1.90").notNull(), // Side A 배당률
   oddsB: numeric("odds_b", { precision: 5, scale: 2 }).default("1.90").notNull(), // Side B 배당률
   betCount: integer("bet_count").default(0).notNull(), // 총 베팅 수
@@ -2724,10 +2733,6 @@ export const newsResolutions = pgTable("news_resolutions", {
   bettingTypeIdx: index("news_resolutions_type_idx").on(table.bettingType),
   winningChoiceIdx: index("news_resolutions_winner_idx").on(table.winningChoice),
 }));
-
-// 베팅 타입 Enum
-export const BETTING_TYPES = ['TRUTH', 'MARKET', 'VERSUS', 'TIMELINE', 'OVER_UNDER', 'OUTCOME', 'NONE'] as const;
-export type BettingType = typeof BETTING_TYPES[number];
 
 // Zod 스키마
 export const insertGhostUserSchema = createInsertSchema(ghostUsers).omit({

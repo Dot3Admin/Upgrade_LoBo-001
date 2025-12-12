@@ -15949,7 +15949,7 @@ Output only valid JSON, no additional text.`;
         });
       }
 
-      // 신규 유저 생성 (1000 VP 지급)
+      // 신규 유저 생성 (1000 MANA 지급)
       const newUser = await db.insert(ghostUsers).values({
         id: userId,
         points: 1000,
