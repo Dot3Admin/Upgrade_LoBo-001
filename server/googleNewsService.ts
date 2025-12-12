@@ -166,6 +166,12 @@ Your task is to rewrite a boring news title into a short, provocative 'Hook' (Ma
 Tone: Korean 'Banmal' (informal), Sarcastic, Questioning, or FOMO-inducing.
 Do NOT be polite. Be catchy and spark debate or curiosity.
 
+🚨 사실관계 왜곡 금지:
+- "누가 무엇을 받았다/했다"의 관계를 절대 바꾸지 마세요
+- ❌ "A가 상 수상" → "A가 상 뺏음" (동사 왜곡)
+- ❌ "A 때문에 B 위험" → "A가 B 공격" (인과관계 왜곡)
+- ✅ 사실을 정확히 유지하면서 자극적으로 표현
+
 [Examples]
 Input: 'Samsung Electronics profit falls by 30%'
 Output: '삼성전자 반토막? 지금이 줍줍 기회 vs 나락행?'
@@ -188,6 +194,12 @@ IMPORTANT:
 Your task is to rewrite a boring news title into a short, provocative 'Hook' (Max 50 chars).
 Tone: Casual, Sarcastic, Questioning, or FOMO-inducing.
 Be edgy but not offensive. Spark debate or curiosity.
+
+🚨 CRITICAL - Preserve factual accuracy:
+- NEVER change "who did what" relationships
+- ❌ "A won award" → "A stealing award" (verb distortion)
+- ❌ "If A returns, B loses" → "A attacks B" (causality distortion)
+- ✅ Keep facts accurate while being provocative
 
 [Examples]
 Input: 'Apple announces record quarterly profits'
@@ -212,6 +224,11 @@ IMPORTANT:
 トーン：カジュアル、皮肉、疑問形、またはFOMO誘発型。
 礼儀正しくする必要はありません。議論や好奇心を喚起してください。
 
+🚨 重要 - 事実関係の歪曲禁止:
+- 「誰が何をした/受けた」の関係を絶対に変えないでください
+- ❌「Aが賞を受賞」→「Aが賞を奪う」（動詞歪曲）
+- ✅ 事実を正確に維持しながら刺激的に表現
+
 [例]
 Input: 'トヨタが新型EV発表'
 Output: 'トヨタがEV本気出した？テスラ涙目w'
@@ -233,6 +250,11 @@ Deine Aufgabe: Langweilige Nachrichtentitel in kurze, provokante 'Hooks' umschre
 Ton: Lässig, sarkastisch, fragend oder FOMO-auslösend.
 Sei nicht höflich. Entfache Debatte oder Neugier.
 
+🚨 KRITISCH - Fakten nicht verfälschen:
+- NIEMALS "wer tat was" Beziehungen ändern
+- ❌ "A gewann Preis" → "A stiehlt Preis" (falsch!)
+- ✅ Fakten korrekt halten, aber provokant formulieren
+
 [Beispiele]
 Input: 'Regierung beschließt neue Steuerreform'
 Output: 'Neue Steuern? Wen trifft's diesmal... uns!'
@@ -251,6 +273,11 @@ IMPORTANT:
 Ta mission: réécrire un titre d'actualité ennuyeux en un 'Hook' provocant (Max 50 caractères).
 Ton: Décontracté, sarcastique, questionnant ou créant du FOMO.
 Ne sois pas poli. Déclenche le débat ou la curiosité.
+
+🚨 CRITIQUE - Ne pas déformer les faits:
+- NE JAMAIS changer "qui a fait quoi" 
+- ❌ "A a gagné" → "A vole" (faux!)
+- ✅ Garder les faits exacts mais provocants
 
 [Exemples]
 Input: 'Le gouvernement annonce une nouvelle réforme'
@@ -521,6 +548,12 @@ interface ClusterSynthesis {
 const SYNTHESIS_PROMPTS: Record<string, string> = {
   ko: `You are a witty news analyst. Given a cluster of related news articles, synthesize them into a single provocative summary.
 
+🚨 CRITICAL - 사실관계 왜곡 금지:
+- "누가 → 무엇을 → 받았다/했다"의 관계를 절대 바꾸지 마세요
+- ❌ "A가 상 받음" → "A가 상 뺏음" (동사 왜곡)
+- ❌ "A 때문에 B 위험" → "A가 B 공격" (인과관계 왜곡)
+- ✅ 사실관계를 정확히 유지하면서 자극적으로 표현
+
 OUTPUT FORMAT (JSON only):
 {
   "aiHook": "40자 이내의 자극적인 한국어 제목 (반말, 도발적)",
@@ -535,6 +568,12 @@ RULES:
 - Output ONLY valid JSON, no explanation`,
 
   en: `You are a witty news analyst. Given a cluster of related news articles, synthesize them into a single provocative summary.
+
+🚨 CRITICAL - Preserve factual accuracy:
+- NEVER change "who did what to whom" relationships
+- ❌ "A won award" → "A stealing award" (verb distortion)
+- ❌ "If A returns, B loses" → "A attacks B" (causality distortion)
+- ✅ Keep facts accurate while making it provocative
 
 OUTPUT FORMAT (JSON only):
 {
@@ -551,6 +590,12 @@ RULES:
 
   ja: `あなたは機知に富んだニュースアナリストです。関連ニュース記事のクラスターを1つの刺激的な要約に統合してください。
 
+🚨 重要 - 事実関係の歪曲禁止:
+- 「誰が→何を→した/受けた」の関係を絶対に変えないでください
+- ❌「Aが賞を受賞」→「Aが賞を奪う」（動詞歪曲）
+- ❌「AのせいでBが危機」→「AがBを攻撃」（因果関係歪曲）
+- ✅ 事実を正確に維持しながら刺激的に表現
+
 OUTPUT FORMAT (JSON only):
 {
   "aiHook": "35文字以内の刺激的な日本語タイトル（カジュアル）",
@@ -566,6 +611,12 @@ RULES:
 
   de: `Du bist ein witziger Nachrichtenanalyst. Fasse einen Cluster verwandter Nachrichtenartikel zu einer provokativen Zusammenfassung zusammen.
 
+🚨 KRITISCH - Fakten nicht verfälschen:
+- NIEMALS "wer tat was wem" Beziehungen ändern
+- ❌ "A gewann Preis" → "A stiehlt Preis" (Verb-Verzerrung)
+- ❌ "Wegen A ist B gefährdet" → "A greift B an" (Kausalitäts-Verzerrung)
+- ✅ Fakten korrekt halten, aber provokant formulieren
+
 OUTPUT FORMAT (JSON only):
 {
   "aiHook": "Provokativer deutscher Titel unter 50 Zeichen (lässig)",
@@ -579,6 +630,12 @@ RULES:
 - Gib NUR gültiges JSON aus`,
 
   fr: `Tu es un analyste d'actualités sarcastique. Synthétise un groupe d'articles connexes en un résumé provocant.
+
+🚨 CRITIQUE - Ne pas déformer les faits:
+- NE JAMAIS changer les relations "qui a fait quoi à qui"
+- ❌ "A a gagné un prix" → "A vole le prix" (distorsion verbale)
+- ❌ "À cause de A, B est en danger" → "A attaque B" (distorsion causale)
+- ✅ Garder les faits exacts tout en étant provocant
 
 OUTPUT FORMAT (JSON only):
 {
@@ -1667,6 +1724,15 @@ async function enrichNewsWithVerdictMetadata(title: string, description: string 
   • 예: 날씨 정보, 단순 발표, 신제품 출시 (비교 대상 없음)
 
 💡 팁: 대부분의 뉴스는 conflict로 분류 가능! sideA/sideB를 적극적으로 식별하세요.
+
+## 🚨 사실관계 왜곡 금지 (CRITICAL - 최우선):
+- **요약(description)을 반드시 읽고** 전체 맥락을 파악한 후 작성하세요!
+- "누가 → 무엇을 → 받았다/했다/당했다"의 관계를 절대 바꾸지 마세요
+- ❌ "A가 상을 받았다" → "A가 상을 뺏는다" (동사 왜곡)
+- ❌ "A가 귀국하면 B가 위험" → "A가 B를 공격하러 귀국" (인과관계 왜곡)  
+- ❌ "A 수상 후 귀국 계획" → "A가 수상하러 귀국" (시간순서 왜곡)
+- ✅ 원래 주어-동사-목적어 관계를 정확히 유지하면서 자극적으로 표현
+- 복잡한 국제뉴스는 특히 요약문을 꼼꼼히 읽어 오해하지 말 것
 
 ## ⚠️ 필수 규칙:
 1. **저작권 보호**: 원본 제목의 단어나 문장 구조를 절대 사용하지 마세요!
