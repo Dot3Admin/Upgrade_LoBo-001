@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap } from "lucide-react";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
@@ -16,6 +16,11 @@ import remarkGfm from 'remark-gfm';
 import type { MessageReference, FollowUpQuestion, TrendingTopic } from "@shared/schema";
 import { getRandomQuestions, extractCharacterName, type SampleQuestion } from "@/data/sampleQuestions";
 import { EmotionAvatar, extractCharacterNameFromMessage, mapEmotionalToneToEmotion, analyzeEmotionFromContent, type AvatarEmotionType } from "@/components/EmotionAvatar";
+import { useGhostWallet, formatPoints, NewsOdds } from "@/hooks/useGhostWallet";
+import { getTierByPoints } from "@/utils/tierSystem";
+import { GhostWalletHeader } from "@/components/GhostWalletHeader";
+import { BettingModal } from "@/components/BettingModal";
+import { BetHistoryModal } from "@/components/BetHistoryModal";
 
 interface Agent {
   id: number;
@@ -710,6 +715,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 🗣️ Perspective replies (1인칭 토론 답변) - 🎬 시나리오 작가 모드: dialogue 즉시 표시
   const [perspectiveReplies, setPerspectiveReplies] = useState<Record<number, Array<{persona: string, role: string, reply: string, color: string}>>>({});
+  
+  // 🎰 Ghost Wallet - Gamified Prediction Market
+  const ghostWallet = useGhostWallet();
+  const [bettingNews, setBettingNews] = useState<{ newsId: string; newsTitle: string; sideA: string; sideB: string; initialChoice: "A" | "B" } | null>(null);
+  const [showBetHistory, setShowBetHistory] = useState(false);
+  const [newsOddsCache, setNewsOddsCache] = useState<Record<string, NewsOdds>>({});
 
   // 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물
   interface RecommendedSpeaker {
@@ -2558,7 +2569,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           <div className="flex flex-col flex-1 overflow-hidden bg-slate-950">
             {/* 📰 고정 프레임: 섹션 탭 (Hero는 상단 헤더에 이미 있음) */}
             <div className="flex-shrink-0 bg-slate-900 border-b border-slate-800 px-4 pt-4 pb-3">
-              {/* 섹션 헤더 - 미니멀 */}
+              {/* 섹션 헤더 - 미니멀 + Ghost Wallet */}
               <div className="flex items-center justify-between mb-3 max-w-6xl mx-auto">
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 rounded-full bg-cyan-500"></div>
@@ -2566,11 +2577,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     Live Topics
                   </span>
                 </div>
-                {newsData?.cacheStatus?.lastUpdated && (
-                  <span className="text-xs font-mono text-slate-500">
-                    {new Date(newsData.cacheStatus.lastUpdated).toLocaleTimeString(t('locale'), { hour: '2-digit', minute: '2-digit' })}
-                  </span>
-                )}
+                <div className="flex items-center gap-3">
+                  {/* 🎰 Ghost Wallet Header */}
+                  <GhostWalletHeader 
+                    wallet={ghostWallet} 
+                    onHistoryClick={() => setShowBetHistory(true)}
+                  />
+                  {newsData?.cacheStatus?.lastUpdated && (
+                    <span className="text-xs font-mono text-slate-500 hidden sm:inline">
+                      {new Date(newsData.cacheStatus.lastUpdated).toLocaleTimeString(t('locale'), { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* 📰 NEW: 5-Category Tabs */}
@@ -2683,16 +2701,49 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               {news.transformedTitle || cleanNewsTitle(news.title)}
                             </p>
                             
-                            {/* Conflict 타입: Side A vs B */}
+                            {/* Conflict 타입: Side A vs B with Betting Buttons */}
                             {isConflict && news.sideA && news.sideB && (
-                              <div className="flex items-center gap-2 mb-3">
-                                <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-slate-800 text-cyan-400 border border-slate-700">
-                                  {news.sideA}
-                                </span>
-                                <span className="text-xs font-bold text-slate-500">VS</span>
-                                <span className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-slate-800 text-cyan-400 border border-slate-700">
-                                  {news.sideB}
-                                </span>
+                              <div className="mb-3 space-y-2">
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setBettingNews({
+                                        newsId: news.id,
+                                        newsTitle: news.transformedTitle || news.title,
+                                        sideA: news.sideA || "Side A",
+                                        sideB: news.sideB || "Side B",
+                                        initialChoice: "A"
+                                      });
+                                    }}
+                                    className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded text-xs font-medium bg-green-500/10 text-green-400 border border-green-500/30 hover:bg-green-500/20 hover:border-green-500/50 transition-all active:scale-95"
+                                    data-testid={`bet-a-${news.id}`}
+                                  >
+                                    <span>{news.sideA}</span>
+                                    <span className="font-mono text-green-300">x{(newsOddsCache[news.id]?.oddsA || 1.9).toFixed(2)}</span>
+                                  </button>
+                                  <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
+                                    <Target className="w-3 h-3" />
+                                    VS
+                                  </span>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setBettingNews({
+                                        newsId: news.id,
+                                        newsTitle: news.transformedTitle || news.title,
+                                        sideA: news.sideA || "Side A",
+                                        sideB: news.sideB || "Side B",
+                                        initialChoice: "B"
+                                      });
+                                    }}
+                                    className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded text-xs font-medium bg-pink-500/10 text-pink-400 border border-pink-500/30 hover:bg-pink-500/20 hover:border-pink-500/50 transition-all active:scale-95"
+                                    data-testid={`bet-b-${news.id}`}
+                                  >
+                                    <span>{news.sideB}</span>
+                                    <span className="font-mono text-pink-300">x{(newsOddsCache[news.id]?.oddsB || 1.9).toFixed(2)}</span>
+                                  </button>
+                                </div>
                               </div>
                             )}
                             
@@ -3403,6 +3454,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* 🎰 Betting Modal */}
+      {bettingNews && (
+        <BettingModal
+          isOpen={!!bettingNews}
+          onClose={() => setBettingNews(null)}
+          newsId={bettingNews.newsId}
+          newsTitle={bettingNews.newsTitle}
+          sideA={bettingNews.sideA}
+          sideB={bettingNews.sideB}
+          wallet={ghostWallet}
+          initialChoice={bettingNews.initialChoice}
+        />
+      )}
+      
+      {/* 🎰 Bet History Modal */}
+      <BetHistoryModal
+        isOpen={showBetHistory}
+        onClose={() => setShowBetHistory(false)}
+        wallet={ghostWallet}
+      />
 
     </div>
   );
