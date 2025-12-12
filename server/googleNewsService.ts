@@ -1656,6 +1656,18 @@ async function enrichNewsWithVerdictMetadata(title: string, description: string 
   "insightContext": "insight일 때만: 핵심 사실 1문장"
 }
 
+## 🎯 titleType 분류 기준 (중요!)
+- **conflict (우선 선택)**: 아래 조건 중 하나라도 해당되면 반드시 conflict로 분류:
+  • 두 개 이상의 기업/인물/팀/정당/국가가 경쟁하거나 대립하는 경우
+  • 찬반 의견이 갈리는 논쟁적 주제 (정책, 규제, 사회 이슈)
+  • A vs B 구도가 가능한 모든 뉴스 (예: 찬성파 vs 반대파)
+  • 승자/패자, 성공/실패, 긍정/부정 등 이분법적 관점이 가능한 경우
+  • 스포츠 경기, 선거, 실적 비교, 제품 비교 등
+- **insight (소수 사용)**: 위 조건에 전혀 해당하지 않는 순수 정보성 뉴스만
+  • 예: 날씨 정보, 단순 발표, 신제품 출시 (비교 대상 없음)
+
+💡 팁: 대부분의 뉴스는 conflict로 분류 가능! sideA/sideB를 적극적으로 식별하세요.
+
 ## ⚠️ 필수 규칙:
 1. **저작권 보호**: 원본 제목의 단어나 문장 구조를 절대 사용하지 마세요!
    - 원본: "삼성전자 4분기 영업이익 2조원 달성" → ❌ "삼성전자 4분기 실적 2조원"
@@ -2524,6 +2536,18 @@ Search for latest market data and analyst opinions. Analyze both bull and bear c
   "insightContext": "For insight only: key fact summary"
 }
 
+## 🎯 titleType Classification (IMPORTANT!)
+- **conflict (PREFER THIS)**: Use conflict if ANY of these apply:
+  • Two or more companies/people/teams/parties/countries competing or opposing
+  • Controversial topics with pros/cons (policy debates, regulations, social issues)
+  • Any news where A vs B framing is possible (supporters vs critics)
+  • Win/lose, success/failure, positive/negative dichotomies
+  • Sports matches, elections, earnings comparisons, product comparisons
+- **insight (RARE)**: Only for purely informational news with NO opposing viewpoints
+  • Example: Weather updates, simple announcements, product launches (no comparison)
+
+💡 TIP: Most news can be classified as conflict! Actively identify sideA/sideB.
+
 ## Rules:
 1. **COPYRIGHT PROTECTION**: Never use words or sentence structures from the original title!
    - Original: "Samsung Q4 earnings 2 trillion won" → ❌ "Samsung Q4 profits 2 trillion"
@@ -2568,6 +2592,16 @@ Search for latest market data and analyst opinions. Analyze both bull and bear c
   "insightContext": "insightの場合のみ: 核心事実要約"
 }
 
+## 🎯 titleType 分類基準（重要！）
+- **conflict（優先選択）**: 以下のいずれかに該当する場合は必ずconflict:
+  • 複数の企業/人物/チーム/政党/国家が競争または対立
+  • 賛否が分かれる論争的なテーマ（政策、規制、社会問題）
+  • A vs B構図が可能なすべてのニュース
+  • 勝者/敗者、成功/失敗、肯定/否定の二分法的観点が可能な場合
+- **insight（少数使用）**: 上記に全く該当しない純粋な情報ニュースのみ
+
+💡 ヒント: ほとんどのニュースはconflictとして分類可能！sideA/sideBを積極的に識別してください。
+
 ## ルール:
 1. **著作権保護**: 元のタイトルの単語や文章構造を絶対に使用しないでください！
 2. 事実のみを抽出して、完全に新しいSUMMONスタイルで再創作
@@ -2608,6 +2642,16 @@ Search for latest market data and analyst opinions. Analyze both bull and bear c
   "sideB": "仅conflict时: 第二方",
   "insightContext": "仅insight时: 核心事实摘要"
 }
+
+## 🎯 titleType 分类标准（重要！）
+- **conflict（优先选择）**: 符合以下任一条件时必须选择conflict:
+  • 两个或多个企业/人物/团队/政党/国家竞争或对立
+  • 存在争议的话题（政策辩论、规制、社会议题）
+  • 可以构成A vs B框架的所有新闻
+  • 胜/负、成功/失败、正面/负面的二分法观点可行时
+- **insight（少数使用）**: 仅用于完全没有对立观点的纯信息新闻
+
+💡 提示: 大多数新闻都可分类为conflict！请积极识别sideA/sideB。
 
 ## 规则:
 1. **版权保护**: 绝对不要使用原标题的词语或句子结构！
