@@ -22,6 +22,12 @@ interface PredictionModalProps {
 
 const QUICK_AMOUNTS = [50, 100, 250, 500];
 
+const ECONOMY_CONFIG = {
+  MAX_BET_PERCENTAGE: 0.5,      // 50%
+  MICRO_BET_THRESHOLD: 100,     // 잔액 < 100이면 100% 허용
+  MIN_BET_AMOUNT: 10,           // 최소 베팅
+};
+
 export function PredictionModal({
   isOpen,
   onClose,
@@ -60,7 +66,14 @@ export function PredictionModal({
   const currentOdds = choice === "A" ? (odds?.oddsA ?? 1.9) : (odds?.oddsB ?? 1.9);
   const projectedReturn = Math.floor(currentOdds * 100);
   const potentialWin = Math.floor(amount * currentOdds);
-  const maxAmount = Math.min(user.points, 10000);
+  
+  // Economy safeguard: 50% cap unless micro-balance
+  const isMicroBalance = user.points < ECONOMY_CONFIG.MICRO_BET_THRESHOLD;
+  const maxBetByPercentage = isMicroBalance 
+    ? user.points 
+    : Math.floor(user.points * ECONOMY_CONFIG.MAX_BET_PERCENTAGE);
+  const maxAmount = Math.max(maxBetByPercentage, ECONOMY_CONFIG.MIN_BET_AMOUNT);
+  const showDiversifyWarning = !isMicroBalance && user.points >= 100;
 
   const handlePredict = async () => {
     if (amount < 10 || amount > maxAmount) {
@@ -185,9 +198,16 @@ export function PredictionModal({
           <div className="space-y-3">
             <div className="flex justify-between items-center">
               <span className="text-sm text-slate-400">MANA Contribution</span>
-              <span className={`text-sm ${tier.color}`}>
-                Balance: {user.points.toLocaleString()} MANA
-              </span>
+              <div className="text-right">
+                <span className={`text-sm ${tier.color}`}>
+                  Balance: {user.points.toLocaleString()} MANA
+                </span>
+                {showDiversifyWarning && (
+                  <p className="text-xs text-amber-400">
+                    Max: {maxAmount} (50% cap)
+                  </p>
+                )}
+              </div>
             </div>
 
             <div className="flex items-center gap-3">

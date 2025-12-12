@@ -1,0 +1,68 @@
+We are building "SUMMON", a **Gamified News Prediction Platform**.
+Users spend **MANA** (Virtual Currency) to unlock AI insights and predict news outcomes.
+The economy is designed to match the **12-Hour News Cycle**.
+
+Please implement the **Full Stack Application** following these 5 Core Phases.
+
+---
+
+### Phase 1: Identity & Terminology (Strict Rules)
+1.  **Concept:** "Search First, Predict Second."
+2.  **Terminology:**
+    * `Bet` → **`PREDICT`**
+    * `Odds` → **`Projected Return`**
+    * `Points` → **`MANA`** (Icon: 🔮)
+3.  **Visuals:** Dark mode, Neon Purple/Cyan accents. NO slot machine effects.
+
+---
+
+### Phase 2: Database & Economy Safeguards (Backend)
+**Update `server/db/schema.ts`:**
+1.  **Table `users`:**
+    * `id`: text (UUID, PK).
+    * `mana`: integer (Default: 1000).
+    * `last_login_bonus`: timestamp (**Tracks 12-hour cycle**).
+    * `last_rescue_claim`: timestamp.
+2.  **Table `news_metadata`:**
+    * `prediction_type`: text (Enum: 'TRUTH', 'MARKET', 'VERSUS', 'TIMELINE', 'OVER_UNDER', 'OUTCOME').
+    * `widget_config`: jsonb (`{ type: 'SLIDER' | 'GRID', options: [...] }`).
+    * `deep_dives`: jsonb (Array of `{ id, title, content, cost: 5 }`).
+    * `resolution_criteria`: jsonb (`{ query, date, verifiable }`).
+
+---
+
+### Phase 3: AI Logic (`googleNewsService.ts`)
+1.  **Classify & Config:** Determine `prediction_type` and `widget_config` (Slider vs Buttons).
+2.  **Deep Dives (5 MANA):** Generate 3 Analyst Cards (Risk Factors, History, Sentiment).
+3.  **Resolution:** Set Google Search query and Date.
+
+---
+
+### Phase 4: Frontend UX (`NewsDetailModal.tsx`)
+**Layout Order:**
+1.  **Header:** Title, Summary, "🔍 Deep Search" Link.
+2.  **Ask Analyst (10 MANA):** Chat input for specific questions.
+3.  **Deep Dives (5 MANA):** Blurred cards unlocking upon click.
+4.  **Prediction Terminal:**
+    * **Widget:** Slider or Grid Buttons.
+    * **Safety Logic:** Max Bet capped at **50% of Balance** (Exception: Balance < 100 allows 100%).
+
+---
+
+### Phase 5: Retention Systems (The 12-Hour Economy)
+**Implement strictly tuned Economy Rules:**
+
+1.  **Login Bonus (+50 MANA / 12 Hours):**
+    * **Cycle:** Matches the news update cycle (every 12 hours).
+    * **Logic:** On app load, check `last_login_bonus`.
+    * **Condition:** If `(Now - LastBonus) >= 12 hours`:
+        * **Cap Rule:** ONLY grant bonus if **Balance < 1000 MANA**. (No free mana for rich users).
+        * **Action:** Add **+50 MANA**. Show Toast: "News Updated! +50 Mana Refilled".
+
+2.  **Bankruptcy Rescue (Emergency Fund):**
+    * **Condition:** Balance < 20 MANA.
+    * **Action:** Show "🆘 Free Recharge" button.
+    * **Reward:** +50 MANA (Cooldown: 6 Hours).
+    * **Constraint:** Cannot exceed 1000 MANA via free methods.
+
+**Execute:** Build this platform where the economy drives users to return every 12 hours.

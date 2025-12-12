@@ -16449,4 +16449,125 @@ Output only valid JSON, no additional text.`;
     }
   });
 
+  // ============================================================
+  // 🛡️ ECONOMY SAFEGUARDS - Daily Bonus & Bankruptcy Rescue
+  // ============================================================
+
+  const ECONOMY_CONFIG = {
+    DAILY_BONUS_AMOUNT: 100,
+    FREE_REFILL_AMOUNT: 50,
+    FREE_REFILL_COOLDOWN_MS: 6 * 60 * 60 * 1000, // 6 hours
+    BANKRUPTCY_THRESHOLD: 20,
+  };
+
+  // POST /api/ghost/:userId/daily-bonus - 일일 보너스 체크 및 지급
+  app.post('/api/ghost/:userId/daily-bonus', async (req, res) => {
+    const { userId } = req.params;
+
+    try {
+      const [user] = await db.select().from(ghostUsers).where(eq(ghostUsers.id, userId)).limit(1);
+
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+
+      if (user.lastLoginDate === today) {
+        return res.json({
+          claimed: false,
+          message: "Daily bonus already claimed today",
+          user
+        });
+      }
+
+      // 일일 보너스 지급
+      const [updatedUser] = await db.update(ghostUsers)
+        .set({
+          points: sql`${ghostUsers.points} + ${ECONOMY_CONFIG.DAILY_BONUS_AMOUNT}`,
+          lastLoginDate: today,
+          updatedAt: new Date(),
+        })
+        .where(eq(ghostUsers.id, userId))
+        .returning();
+
+      console.log(`[🎁 Daily Bonus] User ${userId} claimed +${ECONOMY_CONFIG.DAILY_BONUS_AMOUNT} MANA`);
+
+      res.json({
+        claimed: true,
+        bonusAmount: ECONOMY_CONFIG.DAILY_BONUS_AMOUNT,
+        message: `Welcome back! +${ECONOMY_CONFIG.DAILY_BONUS_AMOUNT} MANA`,
+        user: updatedUser
+      });
+    } catch (error) {
+      console.error("[❌ Daily Bonus Error]:", error);
+      res.status(500).json({ error: "Failed to process daily bonus" });
+    }
+  });
+
+  // POST /api/ghost/:userId/free-refill - 파산 구제 무료 충전
+  app.post('/api/ghost/:userId/free-refill', async (req, res) => {
+    const { userId } = req.params;
+
+    try {
+      const [user] = await db.select().from(ghostUsers).where(eq(ghostUsers.id, userId)).limit(1);
+
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      // 파산 상태 체크 (잔액 < BANKRUPTCY_THRESHOLD)
+      if (user.points >= ECONOMY_CONFIG.BANKRUPTCY_THRESHOLD) {
+        return res.status(400).json({
+          error: "Not eligible for free refill",
+          message: `Balance must be below ${ECONOMY_CONFIG.BANKRUPTCY_THRESHOLD} MANA`,
+          currentBalance: user.points
+        });
+      }
+
+      // 쿨다운 체크 (6시간)
+      if (user.lastRefillTime) {
+        const cooldownEnds = new Date(user.lastRefillTime).getTime() + ECONOMY_CONFIG.FREE_REFILL_COOLDOWN_MS;
+        const now = Date.now();
+
+        if (now < cooldownEnds) {
+          const remainingMs = cooldownEnds - now;
+          const remainingMins = Math.ceil(remainingMs / 60000);
+          const remainingHours = Math.floor(remainingMins / 60);
+          const mins = remainingMins % 60;
+
+          return res.status(429).json({
+            error: "Cooldown active",
+            message: `Please wait ${remainingHours}h ${mins}m before next refill`,
+            cooldownEndsAt: new Date(cooldownEnds).toISOString(),
+            remainingMs
+          });
+        }
+      }
+
+      // 무료 충전 지급
+      const [updatedUser] = await db.update(ghostUsers)
+        .set({
+          points: sql`${ghostUsers.points} + ${ECONOMY_CONFIG.FREE_REFILL_AMOUNT}`,
+          lastRefillTime: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(ghostUsers.id, userId))
+        .returning();
+
+      console.log(`[🆘 Free Refill] User ${userId} received +${ECONOMY_CONFIG.FREE_REFILL_AMOUNT} MANA (bankruptcy rescue)`);
+
+      res.json({
+        success: true,
+        refillAmount: ECONOMY_CONFIG.FREE_REFILL_AMOUNT,
+        message: `Rescued! +${ECONOMY_CONFIG.FREE_REFILL_AMOUNT} MANA`,
+        user: updatedUser,
+        nextRefillAvailable: new Date(Date.now() + ECONOMY_CONFIG.FREE_REFILL_COOLDOWN_MS).toISOString()
+      });
+    } catch (error) {
+      console.error("[❌ Free Refill Error]:", error);
+      res.status(500).json({ error: "Failed to process free refill" });
+    }
+  });
+
 }

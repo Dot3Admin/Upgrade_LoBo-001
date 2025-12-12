@@ -151,6 +151,32 @@ export function useGhostWallet() {
     return res.json();
   }, [userId]);
 
+  const claimDailyBonus = useCallback(async () => {
+    if (!userId) return null;
+    const res = await fetch(`/api/ghost/${userId}/daily-bonus`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    });
+    const data = await res.json();
+    if (res.ok && data.claimed) {
+      queryClient.invalidateQueries({ queryKey: ["/api/ghost/init"] });
+    }
+    return data;
+  }, [userId, queryClient]);
+
+  const claimFreeRefill = useCallback(async () => {
+    if (!userId) return null;
+    const res = await fetch(`/api/ghost/${userId}/free-refill`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+    });
+    const data = await res.json();
+    if (res.ok && data.success) {
+      queryClient.invalidateQueries({ queryKey: ["/api/ghost/init"] });
+    }
+    return { ok: res.ok, ...data };
+  }, [userId, queryClient]);
+
   const user: GhostUser | null = userData?.user ?? null;
   const tierInfo: TierInfo | null = userData?.tierInfo ?? null;
   const notifications: Notification[] = notificationsData?.notifications ?? [];
@@ -173,6 +199,8 @@ export function useGhostWallet() {
     fetchHistory,
     refetchUser,
     refetchNotifications,
+    claimDailyBonus,
+    claimFreeRefill,
   };
 }
 

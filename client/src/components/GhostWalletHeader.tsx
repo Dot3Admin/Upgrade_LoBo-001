@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useGhostWallet, formatPoints, getTierColor } from "@/hooks/useGhostWallet";
 import { getProgressToNextTier, getTierByPoints } from "@/utils/tierSystem";
-import { Bell, History, TrendingUp, Award } from "lucide-react";
+import { Bell, History, TrendingUp, Award, Gift, AlertCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { useToast } from "@/hooks/use-toast";
 import {
   Popover,
   PopoverContent,
@@ -17,13 +18,61 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+const ECONOMY_CONFIG = {
+  BANKRUPTCY_THRESHOLD: 20,
+};
+
 interface GhostWalletHeaderProps {
   onHistoryClick?: () => void;
 }
 
 export function GhostWalletHeader({ onHistoryClick }: GhostWalletHeaderProps) {
-  const { user, tierInfo, notifications, hasUnread, isInitializing } = useGhostWallet();
+  const { user, tierInfo, notifications, hasUnread, isInitializing, claimDailyBonus, claimFreeRefill } = useGhostWallet();
   const [showNotifications, setShowNotifications] = useState(false);
+  const [isClaimingRefill, setIsClaimingRefill] = useState(false);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (user && claimDailyBonus) {
+      claimDailyBonus().then((result) => {
+        if (result?.claimed) {
+          toast({
+            title: "🎁 Daily Bonus!",
+            description: `Welcome back! +${result.bonusAmount} MANA`,
+          });
+        }
+      }).catch(console.error);
+    }
+  }, [user?.id]);
+
+  const handleFreeRefill = async () => {
+    if (!claimFreeRefill || isClaimingRefill) return;
+    
+    setIsClaimingRefill(true);
+    try {
+      const result = await claimFreeRefill();
+      if (result?.ok && result?.success) {
+        toast({
+          title: "🆘 Rescue Complete!",
+          description: `+${result.refillAmount} MANA added to your wallet`,
+        });
+      } else {
+        toast({
+          title: "Cannot Refill",
+          description: result?.message || "Please try again later",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to process refill",
+        variant: "destructive",
+      });
+    } finally {
+      setIsClaimingRefill(false);
+    }
+  };
 
   if (isInitializing || !user) {
     return (
@@ -35,6 +84,7 @@ export function GhostWalletHeader({ onHistoryClick }: GhostWalletHeaderProps) {
 
   const tier = getTierByPoints(user.points);
   const { progress, pointsNeeded, next } = getProgressToNextTier(user.points);
+  const isBankrupt = user.points < ECONOMY_CONFIG.BANKRUPTCY_THRESHOLD;
 
   return (
     <div className="flex items-center gap-3">
@@ -101,6 +151,19 @@ export function GhostWalletHeader({ onHistoryClick }: GhostWalletHeaderProps) {
               >
                 <History className="w-4 h-4 mr-2" />
                 View Prediction History
+              </Button>
+            )}
+
+            {isBankrupt && (
+              <Button
+                variant="outline"
+                className="w-full border-amber-500/50 text-amber-400 hover:bg-amber-500/10"
+                onClick={handleFreeRefill}
+                disabled={isClaimingRefill}
+                data-testid="free-refill-button"
+              >
+                <Gift className="w-4 h-4 mr-2" />
+                {isClaimingRefill ? "Claiming..." : "🆘 Free Rescue (+50 MANA)"}
               </Button>
             )}
           </div>

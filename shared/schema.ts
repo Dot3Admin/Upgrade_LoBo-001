@@ -2676,6 +2676,8 @@ export const ghostUsers = pgTable("ghost_users", {
   totalWins: integer("total_wins").default(0).notNull(), // 총 승리 횟수
   totalLosses: integer("total_losses").default(0).notNull(), // 총 패배 횟수
   highestPoints: integer("highest_points").default(1000).notNull(), // 최고 포인트 기록
+  lastLoginDate: varchar("last_login_date", { length: 10 }), // YYYY-MM-DD for daily bonus
+  lastRefillTime: timestamp("last_refill_time"), // 파산 구제 쿨다운 (6시간)
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
