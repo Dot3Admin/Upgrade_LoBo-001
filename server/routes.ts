@@ -1094,6 +1094,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json(getCacheStatus());
   });
 
+  // Force refresh news cache (one-time manual trigger)
+  app.post('/api/news/force-refresh', async (req, res) => {
+    try {
+      const { runScheduledNewsUpdate } = await import('./googleNewsService');
+      console.log('[NEWS] 🔄 Manual force refresh triggered');
+      runScheduledNewsUpdate(); // Run async in background
+      res.json({ success: true, message: 'News refresh started in background. Wait ~30 seconds for completion.' });
+    } catch (error) {
+      console.error('[NEWS] Force refresh error:', error);
+      res.status(500).json({ success: false, error: 'Failed to trigger refresh' });
+    }
+  });
+
   // ============================================================
   // 📰 NEW: Category-based News API (5-tab system)
   // ============================================================

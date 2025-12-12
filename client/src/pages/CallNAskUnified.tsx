@@ -2700,8 +2700,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               {news.transformedTitle || cleanNewsTitle(news.title)}
                             </p>
                             
-                            {/* Conflict 타입: Side A vs B with Betting Buttons */}
-                            {isConflict && news.sideA && news.sideB && (
+                            {/* Betting Buttons - controversyScore >= 6 기반 (titleType과 무관) */}
+                            {(news.controversyScore ?? 0) >= 6 && (
                               <div className="mb-3 space-y-2">
                                 <div className="flex items-center gap-2">
                                   <button
@@ -2710,15 +2710,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       setBettingNews({
                                         newsId: news.id,
                                         newsTitle: news.transformedTitle || news.title,
-                                        sideA: news.sideA || "Side A",
-                                        sideB: news.sideB || "Side B",
+                                        sideA: news.sideA || "Yes",
+                                        sideB: news.sideB || "No",
                                         initialChoice: "A"
                                       });
                                     }}
                                     className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded text-xs font-medium bg-green-500/10 text-green-400 border border-green-500/30 hover:bg-green-500/20 hover:border-green-500/50 transition-all active:scale-95"
                                     data-testid={`bet-a-${news.id}`}
                                   >
-                                    <span>{news.sideA}</span>
+                                    <span>{news.sideA || "Yes"}</span>
                                     <span className="font-mono text-green-300">x{(newsOddsCache[news.id]?.oddsA || 1.9).toFixed(2)}</span>
                                   </button>
                                   <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
@@ -2731,15 +2731,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       setBettingNews({
                                         newsId: news.id,
                                         newsTitle: news.transformedTitle || news.title,
-                                        sideA: news.sideA || "Side A",
-                                        sideB: news.sideB || "Side B",
+                                        sideA: news.sideA || "Yes",
+                                        sideB: news.sideB || "No",
                                         initialChoice: "B"
                                       });
                                     }}
                                     className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded text-xs font-medium bg-pink-500/10 text-pink-400 border border-pink-500/30 hover:bg-pink-500/20 hover:border-pink-500/50 transition-all active:scale-95"
                                     data-testid={`bet-b-${news.id}`}
                                   >
-                                    <span>{news.sideB}</span>
+                                    <span>{news.sideB || "No"}</span>
                                     <span className="font-mono text-pink-300">x{(newsOddsCache[news.id]?.oddsB || 1.9).toFixed(2)}</span>
                                   </button>
                                 </div>
