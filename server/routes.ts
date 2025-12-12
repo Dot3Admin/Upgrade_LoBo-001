@@ -31,7 +31,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds } from '@shared/schema';
 import { db } from './db';
 import { eq, and, desc, sql, gte, lt, isNotNull } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
@@ -15878,6 +15878,381 @@ Output only valid JSON, no additional text.`;
     } catch (error) {
       console.error("[❌ Analytics Topics Error]:", error);
       res.status(500).json({ message: "Failed to get topic analytics" });
+    }
+  });
+
+  // ============================================================
+  // 🎰 GHOST WALLET API - Gamified Prediction Market
+  // ============================================================
+  
+  // 티어 계산 함수
+  function calculateTier(points: number): string {
+    if (points >= 10000) return "💎 SUMMONER";
+    if (points >= 5000) return "🥇 Oracle";
+    if (points >= 1000) return "🥉 Analyst";
+    return "🌱 Newbie";
+  }
+  
+  // 다음 티어까지 필요한 포인트 계산
+  function getNextTierInfo(points: number): { nextTier: string; pointsNeeded: number; progress: number } {
+    if (points >= 10000) {
+      return { nextTier: "💎 SUMMONER", pointsNeeded: 0, progress: 100 };
+    }
+    if (points >= 5000) {
+      return { nextTier: "💎 SUMMONER", pointsNeeded: 10000 - points, progress: ((points - 5000) / 5000) * 100 };
+    }
+    if (points >= 1000) {
+      return { nextTier: "🥇 Oracle", pointsNeeded: 5000 - points, progress: ((points - 1000) / 4000) * 100 };
+    }
+    return { nextTier: "🥉 Analyst", pointsNeeded: 1000 - points, progress: (points / 1000) * 100 };
+  }
+
+  // POST /api/ghost/init - 유저 초기화 (UUID로 식별)
+  app.post('/api/ghost/init', async (req, res) => {
+    try {
+      const { userId } = req.body;
+      
+      if (!userId || typeof userId !== 'string' || userId.length < 10) {
+        return res.status(400).json({ error: "Valid userId required" });
+      }
+
+      // 기존 유저 확인
+      const existingUser = await db.select().from(ghostUsers).where(eq(ghostUsers.id, userId)).limit(1);
+      
+      if (existingUser.length > 0) {
+        const user = existingUser[0];
+        const tierInfo = getNextTierInfo(user.points);
+        
+        // 미정산 베팅 개수 조회
+        const pendingBets = await db.select({ count: sql<number>`count(*)` })
+          .from(bets)
+          .where(and(eq(bets.userId, userId), eq(bets.status, 'PENDING')));
+        
+        // 최근 정산된 베팅 개수 (알림용)
+        const recentSettled = await db.select({ count: sql<number>`count(*)` })
+          .from(bets)
+          .where(and(
+            eq(bets.userId, userId),
+            sql`${bets.status} IN ('WON', 'LOST')`,
+            gte(bets.settledAt, sql`NOW() - INTERVAL '24 hours'`)
+          ));
+        
+        return res.json({
+          user: {
+            ...user,
+            tier: calculateTier(user.points),
+          },
+          tierInfo,
+          pendingBetsCount: pendingBets[0]?.count || 0,
+          recentSettledCount: recentSettled[0]?.count || 0,
+          isNewUser: false
+        });
+      }
+
+      // 신규 유저 생성 (1000 VP 지급)
+      const newUser = await db.insert(ghostUsers).values({
+        id: userId,
+        points: 1000,
+        tier: "🌱 Newbie",
+        totalBets: 0,
+        totalWins: 0,
+        totalLosses: 0,
+        highestPoints: 1000,
+      }).returning();
+
+      const tierInfo = getNextTierInfo(1000);
+      
+      res.json({
+        user: newUser[0],
+        tierInfo,
+        pendingBetsCount: 0,
+        recentSettledCount: 0,
+        isNewUser: true,
+        welcomeBonus: 1000
+      });
+    } catch (error) {
+      console.error("[❌ Ghost Init Error]:", error);
+      res.status(500).json({ error: "Failed to initialize user" });
+    }
+  });
+
+  // GET /api/ghost/:userId - 유저 정보 조회
+  app.get('/api/ghost/:userId', async (req, res) => {
+    try {
+      const { userId } = req.params;
+      
+      const user = await db.select().from(ghostUsers).where(eq(ghostUsers.id, userId)).limit(1);
+      
+      if (user.length === 0) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const tierInfo = getNextTierInfo(user[0].points);
+      
+      res.json({
+        user: {
+          ...user[0],
+          tier: calculateTier(user[0].points),
+        },
+        tierInfo
+      });
+    } catch (error) {
+      console.error("[❌ Ghost User Error]:", error);
+      res.status(500).json({ error: "Failed to get user" });
+    }
+  });
+
+  // POST /api/ghost/bet - 베팅 생성
+  app.post('/api/ghost/bet', async (req, res) => {
+    try {
+      const { userId, newsId, newsTitle, choice, amount } = req.body;
+      
+      // 유효성 검사
+      if (!userId || !newsId || !choice || !amount) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+      if (!['A', 'B'].includes(choice)) {
+        return res.status(400).json({ error: "Choice must be 'A' or 'B'" });
+      }
+      if (amount < 10 || amount > 10000) {
+        return res.status(400).json({ error: "Bet amount must be between 10 and 10000 VP" });
+      }
+
+      // 유저 확인 및 잔액 체크
+      const user = await db.select().from(ghostUsers).where(eq(ghostUsers.id, userId)).limit(1);
+      if (user.length === 0) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      if (user[0].points < amount) {
+        return res.status(400).json({ error: "Insufficient points", currentPoints: user[0].points });
+      }
+
+      // 동일 뉴스에 이미 베팅했는지 확인
+      const existingBet = await db.select().from(bets)
+        .where(and(eq(bets.userId, userId), eq(bets.newsId, newsId), eq(bets.status, 'PENDING')))
+        .limit(1);
+      if (existingBet.length > 0) {
+        return res.status(400).json({ error: "Already bet on this news", existingBet: existingBet[0] });
+      }
+
+      // 뉴스 Odds 조회 또는 생성
+      let odds = await db.select().from(newsOdds).where(eq(newsOdds.newsId, newsId)).limit(1);
+      
+      if (odds.length === 0) {
+        // 초기 odds 생성 (1.90 : 1.90)
+        await db.insert(newsOdds).values({
+          newsId,
+          totalVotesA: 0,
+          totalVotesB: 0,
+          oddsA: "1.90",
+          oddsB: "1.90",
+          betCount: 0,
+        });
+        odds = await db.select().from(newsOdds).where(eq(newsOdds.newsId, newsId)).limit(1);
+      }
+
+      const currentOdds = odds[0];
+      const betOdds = choice === 'A' ? parseFloat(currentOdds.oddsA) : parseFloat(currentOdds.oddsB);
+      const potentialWin = Math.floor(amount * betOdds);
+
+      // 트랜잭션: 포인트 차감 + 베팅 생성 + Odds 업데이트
+      const [newBet] = await db.transaction(async (tx) => {
+        // 1. 포인트 차감
+        await tx.update(ghostUsers)
+          .set({ 
+            points: sql`${ghostUsers.points} - ${amount}`,
+            totalBets: sql`${ghostUsers.totalBets} + 1`,
+            updatedAt: new Date()
+          })
+          .where(eq(ghostUsers.id, userId));
+
+        // 2. 베팅 생성
+        const bet = await tx.insert(bets).values({
+          userId,
+          newsId,
+          newsTitle: newsTitle || null,
+          choice,
+          amount,
+          odds: betOdds.toFixed(2),
+          potentialWin,
+          status: 'PENDING',
+        }).returning();
+
+        // 3. Odds 업데이트 (동적 배당률 계산)
+        const voteField = choice === 'A' ? 'total_votes_a' : 'total_votes_b';
+        await tx.execute(sql`
+          UPDATE news_odds 
+          SET 
+            ${sql.raw(voteField)} = ${sql.raw(voteField)} + ${amount},
+            bet_count = bet_count + 1,
+            updated_at = NOW()
+          WHERE news_id = ${newsId}
+        `);
+
+        // 새 배당률 계산 (5% House Edge)
+        const updatedOdds = await tx.select().from(newsOdds).where(eq(newsOdds.newsId, newsId)).limit(1);
+        if (updatedOdds.length > 0) {
+          const totalA = updatedOdds[0].totalVotesA + (choice === 'A' ? amount : 0);
+          const totalB = updatedOdds[0].totalVotesB + (choice === 'B' ? amount : 0);
+          const total = totalA + totalB;
+          
+          if (total > 0) {
+            // Formula: (Total / OptionVotes) * 0.95 (5% house edge)
+            const newOddsA = Math.min(10.0, Math.max(1.05, totalA > 0 ? (total / totalA) * 0.95 : 10.0));
+            const newOddsB = Math.min(10.0, Math.max(1.05, totalB > 0 ? (total / totalB) * 0.95 : 10.0));
+            
+            await tx.update(newsOdds)
+              .set({
+                oddsA: newOddsA.toFixed(2),
+                oddsB: newOddsB.toFixed(2),
+                updatedAt: new Date()
+              })
+              .where(eq(newsOdds.newsId, newsId));
+          }
+        }
+
+        return bet;
+      });
+
+      // 업데이트된 유저 정보 조회
+      const updatedUser = await db.select().from(ghostUsers).where(eq(ghostUsers.id, userId)).limit(1);
+      const updatedOddsData = await db.select().from(newsOdds).where(eq(newsOdds.newsId, newsId)).limit(1);
+
+      res.json({
+        success: true,
+        bet: newBet,
+        user: {
+          ...updatedUser[0],
+          tier: calculateTier(updatedUser[0].points),
+        },
+        odds: updatedOddsData[0],
+        message: `Bet placed! Potential win: ${potentialWin} VP`
+      });
+    } catch (error) {
+      console.error("[❌ Ghost Bet Error]:", error);
+      res.status(500).json({ error: "Failed to place bet" });
+    }
+  });
+
+  // GET /api/ghost/:userId/history - 베팅 히스토리 조회
+  app.get('/api/ghost/:userId/history', async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const offset = parseInt(req.query.offset as string) || 0;
+      const status = req.query.status as string; // PENDING, WON, LOST, all
+
+      let whereClause = eq(bets.userId, userId);
+      if (status && status !== 'all') {
+        whereClause = and(whereClause, eq(bets.status, status)) as any;
+      }
+
+      const betHistory = await db.select()
+        .from(bets)
+        .where(whereClause)
+        .orderBy(desc(bets.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      // 통계 계산
+      const stats = await db.select({
+        totalBets: sql<number>`count(*)`,
+        totalWins: sql<number>`count(*) filter (where status = 'WON')`,
+        totalLosses: sql<number>`count(*) filter (where status = 'LOST')`,
+        totalPending: sql<number>`count(*) filter (where status = 'PENDING')`,
+        totalWagered: sql<number>`coalesce(sum(amount), 0)`,
+        totalWon: sql<number>`coalesce(sum(case when status = 'WON' then payout else 0 end), 0)`,
+      })
+        .from(bets)
+        .where(eq(bets.userId, userId));
+
+      res.json({
+        bets: betHistory,
+        stats: stats[0] || {
+          totalBets: 0,
+          totalWins: 0,
+          totalLosses: 0,
+          totalPending: 0,
+          totalWagered: 0,
+          totalWon: 0
+        },
+        pagination: {
+          limit,
+          offset,
+          hasMore: betHistory.length === limit
+        }
+      });
+    } catch (error) {
+      console.error("[❌ Ghost History Error]:", error);
+      res.status(500).json({ error: "Failed to get bet history" });
+    }
+  });
+
+  // GET /api/ghost/odds/:newsId - 뉴스별 Odds 조회
+  app.get('/api/ghost/odds/:newsId', async (req, res) => {
+    try {
+      const { newsId } = req.params;
+      
+      const odds = await db.select().from(newsOdds).where(eq(newsOdds.newsId, newsId)).limit(1);
+      
+      if (odds.length === 0) {
+        // 기본 odds 반환 (베팅이 없는 경우)
+        return res.json({
+          newsId,
+          oddsA: 1.90,
+          oddsB: 1.90,
+          totalVotesA: 0,
+          totalVotesB: 0,
+          betCount: 0,
+          isNew: true
+        });
+      }
+
+      res.json({
+        ...odds[0],
+        oddsA: parseFloat(odds[0].oddsA),
+        oddsB: parseFloat(odds[0].oddsB),
+        isNew: false
+      });
+    } catch (error) {
+      console.error("[❌ Ghost Odds Error]:", error);
+      res.status(500).json({ error: "Failed to get odds" });
+    }
+  });
+
+  // GET /api/ghost/leaderboard - 리더보드 조회
+  app.get('/api/ghost/leaderboard', async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 10;
+      
+      const leaders = await db.select({
+        id: ghostUsers.id,
+        points: ghostUsers.points,
+        tier: ghostUsers.tier,
+        totalBets: ghostUsers.totalBets,
+        totalWins: ghostUsers.totalWins,
+        winRate: sql<number>`case when total_bets > 0 then round(total_wins::numeric / total_bets * 100, 1) else 0 end`,
+      })
+        .from(ghostUsers)
+        .where(sql`${ghostUsers.totalBets} >= 5`) // 최소 5번 이상 베팅한 유저만
+        .orderBy(desc(ghostUsers.points))
+        .limit(limit);
+
+      // ID 익명화 (마지막 4자리만 표시)
+      const anonymizedLeaders = leaders.map((leader, index) => ({
+        rank: index + 1,
+        displayId: `***${leader.id.slice(-4)}`,
+        points: leader.points,
+        tier: calculateTier(leader.points),
+        totalBets: leader.totalBets,
+        totalWins: leader.totalWins,
+        winRate: leader.winRate,
+      }));
+
+      res.json({ leaders: anonymizedLeaders });
+    } catch (error) {
+      console.error("[❌ Ghost Leaderboard Error]:", error);
+      res.status(500).json({ error: "Failed to get leaderboard" });
     }
   });
 

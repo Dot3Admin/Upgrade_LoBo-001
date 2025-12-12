@@ -2646,3 +2646,87 @@ export type SummonAnalytics = typeof summonAnalytics.$inferSelect;
 export type InsertSummonAnalytics = z.infer<typeof insertSummonAnalyticsSchema>;
 export type SummonSession = typeof summonSessions.$inferSelect;
 export type InsertSummonSession = z.infer<typeof insertSummonSessionSchema>;
+
+// ============================================================
+// 🎰 GAMIFIED PREDICTION MARKET - Ghost Wallet System
+// ============================================================
+// No-login betting economy with virtual points (VP)
+
+// Ghost Users - 로그인 없이 UUID로 식별되는 사용자
+export const ghostUsers = pgTable("ghost_users", {
+  id: varchar("id", { length: 64 }).primaryKey(), // localStorage UUID
+  points: integer("points").default(1000).notNull(), // Virtual Points (VP)
+  tier: varchar("tier", { length: 20 }).default("Newbie").notNull(), // 🌱 Newbie, 🥉 Analyst, 🥇 Oracle, 💎 SUMMONER
+  totalBets: integer("total_bets").default(0).notNull(), // 총 베팅 횟수
+  totalWins: integer("total_wins").default(0).notNull(), // 총 승리 횟수
+  totalLosses: integer("total_losses").default(0).notNull(), // 총 패배 횟수
+  highestPoints: integer("highest_points").default(1000).notNull(), // 최고 포인트 기록
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tierIdx: index("ghost_users_tier_idx").on(table.tier),
+  pointsIdx: index("ghost_users_points_idx").on(table.points),
+}));
+
+// Bets - 뉴스 예측 베팅 기록
+export const bets = pgTable("bets", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id", { length: 64 }).references(() => ghostUsers.id).notNull(),
+  newsId: varchar("news_id", { length: 200 }).notNull(), // 뉴스 고유 ID
+  newsTitle: text("news_title"), // 베팅 당시 뉴스 제목 (히스토리용)
+  choice: varchar("choice", { length: 10 }).notNull(), // 'A' or 'B'
+  amount: integer("amount").notNull(), // 베팅 금액 (VP)
+  odds: numeric("odds", { precision: 5, scale: 2 }).notNull(), // 베팅 당시 배당률 (e.g., 1.85)
+  potentialWin: integer("potential_win").notNull(), // 예상 획득 포인트
+  status: varchar("status", { length: 20 }).default("PENDING").notNull(), // PENDING, WON, LOST, CANCELLED
+  settledAt: timestamp("settled_at"), // 정산 시간
+  payout: integer("payout"), // 실제 지급된 포인트 (승리 시)
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  userIdIdx: index("bets_user_id_idx").on(table.userId),
+  newsIdIdx: index("bets_news_id_idx").on(table.newsId),
+  statusIdx: index("bets_status_idx").on(table.status),
+  createdAtIdx: index("bets_created_at_idx").on(table.createdAt),
+}));
+
+// News Odds - 뉴스별 실시간 배당률 저장
+export const newsOdds = pgTable("news_odds", {
+  id: serial("id").primaryKey(),
+  newsId: varchar("news_id", { length: 200 }).notNull().unique(),
+  totalVotesA: integer("total_votes_a").default(0).notNull(), // Side A 총 베팅 VP
+  totalVotesB: integer("total_votes_b").default(0).notNull(), // Side B 총 베팅 VP
+  oddsA: numeric("odds_a", { precision: 5, scale: 2 }).default("1.90").notNull(), // Side A 배당률
+  oddsB: numeric("odds_b", { precision: 5, scale: 2 }).default("1.90").notNull(), // Side B 배당률
+  betCount: integer("bet_count").default(0).notNull(), // 총 베팅 수
+  winner: varchar("winner", { length: 10 }), // 결과 발표 후: 'A', 'B', or 'DRAW'
+  settledAt: timestamp("settled_at"), // 정산 완료 시간
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  newsIdIdx: uniqueIndex("news_odds_news_id_idx").on(table.newsId),
+}));
+
+// Zod 스키마
+export const insertGhostUserSchema = createInsertSchema(ghostUsers).omit({
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertBetSchema = createInsertSchema(bets).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertNewsOddsSchema = createInsertSchema(newsOdds).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// 타입 정의
+export type GhostUser = typeof ghostUsers.$inferSelect;
+export type InsertGhostUser = z.infer<typeof insertGhostUserSchema>;
+export type Bet = typeof bets.$inferSelect;
+export type InsertBet = z.infer<typeof insertBetSchema>;
+export type NewsOdds = typeof newsOdds.$inferSelect;
+export type InsertNewsOdds = z.infer<typeof insertNewsOddsSchema>;
