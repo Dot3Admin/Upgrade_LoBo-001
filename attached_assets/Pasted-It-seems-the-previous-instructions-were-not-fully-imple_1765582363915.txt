@@ -1,0 +1,60 @@
+It seems the previous instructions were not fully implemented.
+We need to **FORCE UPDATE** the Betting Logic and the Detail UI to support the "6 Prediction Types".
+
+Please execute the following **2-Step Refactor** immediately. DO NOT skip any details.
+
+---
+
+### STEP 1: Backend Data Generation (`server/services/googleNewsService.ts`)
+The AI must classify news into 6 types and generate specific betting metadata.
+
+**Action:** Rewrite the `analyzeNewsCluster` function and the Gemini System Prompt to enforce this JSON structure:
+
+1.  **Strictly Classify `bettingType`:**
+    * `TRUTH`: Fact Check (True vs Fake) - *Icon: 🕵️*
+    * `MARKET`: Price/Economy (Bull vs Bear) - *Icon: 📈*
+    * `VERSUS`: Conflict/Election (A vs B) - *Icon: 🥊*
+    * `TIMELINE`: Date Prediction (Soon vs Later) - *Icon: ⏳*
+    * `OVER_UNDER`: Number Threshold (Over vs Under) - *Icon: 📊*
+    * `OUTCOME`: Success/Fail (Hit vs Flop) - *Icon: 🎯*
+    * `NONE`: No betting.
+
+2.  **Generate `voteOptions` & `deep_dives`:**
+    * `voteOptions`: Must be customized based on the type (e.g., `{ A: "Over 90%", B: "Under 90%" }`).
+    * `deep_dives`: Generate 3 analyst insights (Risk, History, Sentiment) with a default `cost: 5`.
+
+3.  **Update DB (`news` table):**
+    * Ensure the `news` table has columns to store `betting_type`, `vote_options` (JSON), and `deep_dives` (JSON).
+
+---
+
+### STEP 2: Frontend UI Overhaul (`client/src/components/NewsDetailModal.tsx`)
+This Modal is the "Main Gameplay Arena". It must look like a **High-Tech Analysis Terminal**.
+
+**Action:** Re-implement `NewsDetailModal.tsx` with this specific layout order:
+
+1.  **Header Section (The Hook):**
+    * Display Title, Image, and a **Large Badge** showing the Betting Type (e.g., `[ 🥊 VERSUS | PREDICTION OPEN ]`).
+    * Use specific colors for each type (e.g., Red for Versus, Green for Market).
+
+2.  **Analyst Briefing (The Context):**
+    * Display "Perspective A" vs "Perspective B" side-by-side.
+    * *Design:* Two chat bubbles facing each other.
+
+3.  **Deep Dive Reports (The Curiosity Gap):**
+    * Render 3 Cards: "📉 Risk", "📜 History", "🗣️ Sentiment".
+    * **Visuals:** Text must be **BLURRED** (using `backdrop-blur`).
+    * **Interaction:** Show a button `🔓 Unlock for 5 MANA` over the blur. Clicking reveals the text.
+
+4.  **Prediction Dashboard (The Action Zone):**
+    * **Location:** Fixed at the bottom or clearly separated section.
+    * **UI:** Two **Huge Buttons** for Option A and Option B.
+    * **Labels:** Use the dynamic `voteOptions` (e.g., "Bullish" vs "Bearish").
+    * **Stats:** Show "Projected Return" (e.g., "x1.5") inside the button.
+    * **Feedback:** When clicked, trigger a "Stamp" animation and Haptic feedback.
+
+**Constraint:**
+* Use **MANA** terminology and Purple/Cyan gradients for currency.
+* Ensure the UI distinguishes clearly between the 6 betting types (different icons/colors).
+
+Execute this UI/UX overhaul now.
