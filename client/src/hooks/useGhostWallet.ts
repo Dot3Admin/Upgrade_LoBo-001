@@ -177,6 +177,21 @@ export function useGhostWallet() {
     return { ok: res.ok, ...data };
   }, [userId, queryClient]);
 
+  const syncBets = useCallback(async (pendingBetIds?: number[]) => {
+    if (!userId) return null;
+    const res = await fetch("/api/ghost/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, pendingBetIds }),
+    });
+    const data = await res.json();
+    if (res.ok && data.synced && data.settledBets.length > 0) {
+      queryClient.invalidateQueries({ queryKey: ["/api/ghost/init"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ghost/notifications", userId] });
+    }
+    return data;
+  }, [userId, queryClient]);
+
   const user: GhostUser | null = userData?.user ?? null;
   const tierInfo: TierInfo | null = userData?.tierInfo ?? null;
   const notifications: Notification[] = notificationsData?.notifications ?? [];
@@ -201,6 +216,7 @@ export function useGhostWallet() {
     refetchNotifications,
     claimDailyBonus,
     claimFreeRefill,
+    syncBets,
   };
 }
 

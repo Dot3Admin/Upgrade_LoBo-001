@@ -27,9 +27,10 @@ interface GhostWalletHeaderProps {
 }
 
 export function GhostWalletHeader({ onHistoryClick }: GhostWalletHeaderProps) {
-  const { user, tierInfo, notifications, hasUnread, isInitializing, claimDailyBonus, claimFreeRefill } = useGhostWallet();
+  const { user, tierInfo, notifications, hasUnread, isInitializing, claimDailyBonus, claimFreeRefill, syncBets } = useGhostWallet();
   const [showNotifications, setShowNotifications] = useState(false);
   const [isClaimingRefill, setIsClaimingRefill] = useState(false);
+  const [hasSyncedOnMount, setHasSyncedOnMount] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -44,6 +45,26 @@ export function GhostWalletHeader({ onHistoryClick }: GhostWalletHeaderProps) {
       }).catch(console.error);
     }
   }, [user?.id]);
+
+  useEffect(() => {
+    if (user && syncBets && !hasSyncedOnMount) {
+      setHasSyncedOnMount(true);
+      syncBets().then((result) => {
+        if (result?.synced && result.summary?.totalSettled > 0) {
+          const { winsCount, lossesCount, netProfit } = result.summary;
+          if (winsCount > 0 || lossesCount > 0) {
+            const profitText = netProfit >= 0 ? `+${netProfit.toLocaleString()}` : `${netProfit.toLocaleString()}`;
+            const emoji = netProfit >= 0 ? "🏆" : "💀";
+            toast({
+              title: `${emoji} Bets Settled!`,
+              description: `${winsCount} wins, ${lossesCount} losses (${profitText} MANA)`,
+              duration: 6000,
+            });
+          }
+        }
+      }).catch(console.error);
+    }
+  }, [user?.id, syncBets, hasSyncedOnMount]);
 
   const handleFreeRefill = async () => {
     if (!claimFreeRefill || isClaimingRefill) return;
