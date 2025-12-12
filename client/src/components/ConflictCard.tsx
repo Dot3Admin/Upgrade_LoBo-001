@@ -59,7 +59,14 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
   };
 
   const isInsight = conflict.titleType === 'insight';
-  const isBettable = conflict.bettingType && conflict.bettingType !== 'NONE' && (conflict.controversyScore ?? 0) >= 6;
+  const isBettable = conflict.bettingType && 
+                     conflict.bettingType !== 'NONE' && 
+                     (conflict.controversyScore ?? 0) >= 6 &&
+                     conflict.voteOptions && 
+                     conflict.voteOptions.length >= 2 && 
+                     conflict.voteOptions.length <= 6 &&
+                     conflict.resolutionCriteria && 
+                     conflict.resolutionCriteria.trim().length > 0;
 
   const getBettingTypeLabel = (type: BettingType | null | undefined) => {
     switch (type) {

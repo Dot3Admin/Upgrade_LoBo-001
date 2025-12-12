@@ -1,11 +1,14 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ConflictCardGrid, type ConflictData } from '@/components/ConflictCard';
 import { Button } from '@/components/ui/button';
-import { RefreshCw, Zap, Sparkles } from 'lucide-react';
+import { RefreshCw, Zap, Sparkles, TrendingUp, Target, Coins } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { apiRequest } from '@/lib/queryClient';
+import { BettingModal } from '@/components/BettingModal';
+import { useGhostWallet } from '@/hooks/useGhostWallet';
+import { getTierByPoints } from '@/utils/tierSystem';
 
 interface ConflictsResponse {
   success: boolean;
@@ -24,6 +27,20 @@ export default function VerdictConflicts() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [selectedConflict, setSelectedConflict] = useState<ConflictData | null>(null);
+  const [isBettingOpen, setIsBettingOpen] = useState(false);
+  const { user, isInitializing } = useGhostWallet();
+  const tier = user ? getTierByPoints(user.points) : null;
+
+  const isBettable = (conflict: ConflictData) => {
+    const hasValidBettingType = conflict.bettingType && conflict.bettingType !== 'NONE';
+    const hasValidScore = (conflict.controversyScore ?? 0) >= 6;
+    const hasValidVoteOptions = conflict.voteOptions && 
+                                 conflict.voteOptions.length >= 2 && 
+                                 conflict.voteOptions.length <= 6;
+    const hasResolutionCriteria = conflict.resolutionCriteria && conflict.resolutionCriteria.trim().length > 0;
+    
+    return hasValidBettingType && hasValidScore && hasValidVoteOptions && hasResolutionCriteria;
+  };
 
   const { data, isLoading, refetch, isFetching } = useQuery<ConflictsResponse>({
     queryKey: ['/api/conflicts'],
@@ -83,18 +100,35 @@ export default function VerdictConflicts() {
               </p>
             </div>
             
-            <div className="flex gap-3">
-              <Button
-                data-testid="button-refresh"
-                variant="outline"
-                size="sm"
-                onClick={() => refetch()}
-                disabled={isFetching}
-                className="border-cyan-500/30 text-cyan-400 hover:bg-cyan-950/50"
-              >
-                <RefreshCw className={`w-4 h-4 mr-2 ${isFetching ? 'animate-spin' : ''}`} />
-                Refresh
-              </Button>
+            <div className="flex items-center gap-4">
+              {user && tier && (
+                <motion.div 
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-800/80 border border-gray-700"
+                  data-testid="wallet-display"
+                >
+                  <Coins className="w-4 h-4 text-yellow-400" />
+                  <span className="font-bold text-yellow-400">{user.points.toLocaleString()}</span>
+                  <span className="text-gray-400 text-sm">MANA</span>
+                  <span className="text-xs px-2 py-0.5 rounded bg-gray-700 text-gray-300">
+                    {tier.emoji} {tier.name}
+                  </span>
+                </motion.div>
+              )}
+              
+              <div className="flex gap-3">
+                <Button
+                  data-testid="button-refresh"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => refetch()}
+                  disabled={isFetching}
+                  className="border-cyan-500/30 text-cyan-400 hover:bg-cyan-950/50"
+                >
+                  <RefreshCw className={`w-4 h-4 mr-2 ${isFetching ? 'animate-spin' : ''}`} />
+                  Refresh
+                </Button>
               
               <Button
                 data-testid="button-ingest"
@@ -110,6 +144,7 @@ export default function VerdictConflicts() {
                 )}
                 Ingest News
               </Button>
+              </div>
             </div>
           </div>
         </motion.div>
@@ -174,6 +209,26 @@ export default function VerdictConflicts() {
                       </p>
                     )}
                     
+                    {isBettable(selectedConflict) && (
+                      <div className="p-3 rounded-lg bg-gradient-to-r from-yellow-500/10 to-orange-500/10 border border-yellow-500/30">
+                        <div className="flex items-center gap-2 mb-2">
+                          <TrendingUp className="w-4 h-4 text-yellow-400" />
+                          <span className="text-sm font-semibold text-yellow-300">Betting Available</span>
+                        </div>
+                        <p className="text-xs text-gray-400 mb-3">
+                          Controversy Score: {selectedConflict.controversyScore}/10
+                        </p>
+                        <Button
+                          data-testid="button-place-bet"
+                          onClick={() => setIsBettingOpen(true)}
+                          className="w-full bg-gradient-to-r from-yellow-500 to-orange-500 hover:from-yellow-400 hover:to-orange-400 text-black font-bold"
+                        >
+                          <Target className="w-4 h-4 mr-2" />
+                          Place Bet
+                        </Button>
+                      </div>
+                    )}
+                    
                     <Button
                       data-testid="button-start-debate"
                       className="w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500"
@@ -205,6 +260,17 @@ export default function VerdictConflicts() {
           </div>
         </div>
       </div>
+      
+      {selectedConflict && isBettable(selectedConflict) && (
+        <BettingModal
+          isOpen={isBettingOpen}
+          onClose={() => setIsBettingOpen(false)}
+          newsId={String(selectedConflict.id)}
+          newsTitle={selectedConflict.conflictTitle}
+          sideA={selectedConflict.voteOptions?.[0] || selectedConflict.sideA || "Yes"}
+          sideB={selectedConflict.voteOptions?.[1] || selectedConflict.sideB || "No"}
+        />
+      )}
     </div>
   );
 }

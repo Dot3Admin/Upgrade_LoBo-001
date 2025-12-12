@@ -198,12 +198,15 @@ Low controversy (NONE):
         const controversyScore = Math.min(10, Math.max(0, parsed.controversyScore || 0));
         let bettingType: BettingType = VALID_BETTING_TYPES.includes(parsed.bettingType) ? parsed.bettingType : 'NONE';
         
-        // Validate voteOptions array (must be 2-6 string items)
+        // Validate voteOptions array (must be 2-6 non-empty trimmed string items)
         const voteOptions = Array.isArray(parsed.voteOptions) 
-          ? parsed.voteOptions.filter((v: any) => typeof v === 'string' && v.length > 0)
+          ? parsed.voteOptions
+              .map((v: any) => typeof v === 'string' ? v.trim() : '')
+              .filter((v: string) => v.length > 0)
           : [];
         const hasValidVoteOptions = voteOptions.length >= 2 && voteOptions.length <= 6;
-        const hasResolutionCriteria = typeof parsed.resolutionCriteria === 'string' && parsed.resolutionCriteria.length > 0;
+        const resolutionCriteria = typeof parsed.resolutionCriteria === 'string' ? parsed.resolutionCriteria.trim() : '';
+        const hasResolutionCriteria = resolutionCriteria.length > 0;
         
         // Enforce betting eligibility rules:
         // 1. controversyScore must be >= 6
@@ -223,7 +226,7 @@ Low controversy (NONE):
           controversyScore,
           bettingType,
           voteOptions: bettingType !== 'NONE' ? voteOptions : undefined,
-          resolutionCriteria: bettingType !== 'NONE' ? parsed.resolutionCriteria : undefined,
+          resolutionCriteria: bettingType !== 'NONE' ? resolutionCriteria : undefined,
         };
 
         if (titleType === 'conflict') {
@@ -256,12 +259,15 @@ Low controversy (NONE):
                 const fallbackScore = Math.min(10, Math.max(0, parsed.controversyScore || 0));
                 let fallbackBettingType: BettingType = VALID_BETTING_TYPES.includes(parsed.bettingType) ? parsed.bettingType : 'NONE';
                 
-                // Validate voteOptions and resolutionCriteria for fallback
+                // Validate voteOptions and resolutionCriteria for fallback (with trimming)
                 const fbVoteOptions = Array.isArray(parsed.voteOptions)
-                  ? parsed.voteOptions.filter((v: any) => typeof v === 'string' && v.length > 0)
+                  ? parsed.voteOptions
+                      .map((v: any) => typeof v === 'string' ? v.trim() : '')
+                      .filter((v: string) => v.length > 0)
                   : [];
                 const fbHasValidOptions = fbVoteOptions.length >= 2 && fbVoteOptions.length <= 6;
-                const fbHasCriteria = typeof parsed.resolutionCriteria === 'string' && parsed.resolutionCriteria.length > 0;
+                const fbResolutionCriteria = typeof parsed.resolutionCriteria === 'string' ? parsed.resolutionCriteria.trim() : '';
+                const fbHasCriteria = fbResolutionCriteria.length > 0;
                 
                 if (fallbackScore < 6 || !fbHasValidOptions || !fbHasCriteria) {
                   fallbackBettingType = 'NONE';
@@ -278,7 +284,7 @@ Low controversy (NONE):
                   controversyScore: fallbackScore,
                   bettingType: fallbackBettingType,
                   voteOptions: fallbackBettingType !== 'NONE' ? fbVoteOptions : undefined,
-                  resolutionCriteria: fallbackBettingType !== 'NONE' ? parsed.resolutionCriteria : undefined,
+                  resolutionCriteria: fallbackBettingType !== 'NONE' ? fbResolutionCriteria : undefined,
                 };
               }
             }
