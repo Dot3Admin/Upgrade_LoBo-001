@@ -16450,17 +16450,20 @@ Output only valid JSON, no additional text.`;
   });
 
   // ============================================================
-  // 🛡️ ECONOMY SAFEGUARDS - Daily Bonus & Bankruptcy Rescue
+  // 🛡️ ECONOMY SAFEGUARDS - 12-Hour Login Bonus & Bankruptcy Rescue
   // ============================================================
 
   const ECONOMY_CONFIG = {
-    DAILY_BONUS_AMOUNT: 100,
+    LOGIN_BONUS_AMOUNT: 50,
+    LOGIN_BONUS_COOLDOWN_MS: 12 * 60 * 60 * 1000, // 12 hours (matches news cycle)
+    LOGIN_BONUS_MAX_BALANCE: 1000, // Only grant if balance < 1000
     FREE_REFILL_AMOUNT: 50,
     FREE_REFILL_COOLDOWN_MS: 6 * 60 * 60 * 1000, // 6 hours
     BANKRUPTCY_THRESHOLD: 20,
+    MAX_FREE_MANA_BALANCE: 1000, // Cannot exceed 1000 via free methods
   };
 
-  // POST /api/ghost/:userId/daily-bonus - 일일 보너스 체크 및 지급
+  // POST /api/ghost/:userId/daily-bonus - 12시간 주기 로그인 보너스
   app.post('/api/ghost/:userId/daily-bonus', async (req, res) => {
     const { userId } = req.params;
 
@@ -16471,37 +16474,58 @@ Output only valid JSON, no additional text.`;
         return res.status(404).json({ error: "User not found" });
       }
 
-      const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
-
-      if (user.lastLoginDate === today) {
+      // Cap rule: No bonus if balance >= 1000
+      if (user.points >= ECONOMY_CONFIG.LOGIN_BONUS_MAX_BALANCE) {
         return res.json({
           claimed: false,
-          message: "Daily bonus already claimed today",
+          message: "Balance too high for free bonus",
+          reason: "balance_cap",
           user
         });
       }
 
-      // 일일 보너스 지급
+      // 12-hour cooldown check
+      if (user.lastRefillTime) {
+        const lastBonusTime = new Date(user.lastRefillTime).getTime();
+        const now = Date.now();
+        const timeSinceLastBonus = now - lastBonusTime;
+
+        if (timeSinceLastBonus < ECONOMY_CONFIG.LOGIN_BONUS_COOLDOWN_MS) {
+          const remainingMs = ECONOMY_CONFIG.LOGIN_BONUS_COOLDOWN_MS - timeSinceLastBonus;
+          const remainingHours = Math.floor(remainingMs / (60 * 60 * 1000));
+          const remainingMins = Math.floor((remainingMs % (60 * 60 * 1000)) / 60000);
+
+          return res.json({
+            claimed: false,
+            message: `Next bonus in ${remainingHours}h ${remainingMins}m`,
+            reason: "cooldown",
+            remainingMs,
+            user
+          });
+        }
+      }
+
+      // Grant 12-hour login bonus
       const [updatedUser] = await db.update(ghostUsers)
         .set({
-          points: sql`${ghostUsers.points} + ${ECONOMY_CONFIG.DAILY_BONUS_AMOUNT}`,
-          lastLoginDate: today,
+          points: sql`LEAST(${ghostUsers.points} + ${ECONOMY_CONFIG.LOGIN_BONUS_AMOUNT}, ${ECONOMY_CONFIG.MAX_FREE_MANA_BALANCE})`,
+          lastRefillTime: new Date(),
           updatedAt: new Date(),
         })
         .where(eq(ghostUsers.id, userId))
         .returning();
 
-      console.log(`[🎁 Daily Bonus] User ${userId} claimed +${ECONOMY_CONFIG.DAILY_BONUS_AMOUNT} MANA`);
+      console.log(`[🎁 Login Bonus] User ${userId} claimed +${ECONOMY_CONFIG.LOGIN_BONUS_AMOUNT} MANA (12h cycle)`);
 
       res.json({
         claimed: true,
-        bonusAmount: ECONOMY_CONFIG.DAILY_BONUS_AMOUNT,
-        message: `Welcome back! +${ECONOMY_CONFIG.DAILY_BONUS_AMOUNT} MANA`,
+        bonusAmount: ECONOMY_CONFIG.LOGIN_BONUS_AMOUNT,
+        message: `News Updated! +${ECONOMY_CONFIG.LOGIN_BONUS_AMOUNT} MANA Refilled`,
         user: updatedUser
       });
     } catch (error) {
-      console.error("[❌ Daily Bonus Error]:", error);
-      res.status(500).json({ error: "Failed to process daily bonus" });
+      console.error("[❌ Login Bonus Error]:", error);
+      res.status(500).json({ error: "Failed to process login bonus" });
     }
   });
 
@@ -16545,10 +16569,10 @@ Output only valid JSON, no additional text.`;
         }
       }
 
-      // 무료 충전 지급
+      // 무료 충전 지급 (1000 cap 적용)
       const [updatedUser] = await db.update(ghostUsers)
         .set({
-          points: sql`${ghostUsers.points} + ${ECONOMY_CONFIG.FREE_REFILL_AMOUNT}`,
+          points: sql`LEAST(${ghostUsers.points} + ${ECONOMY_CONFIG.FREE_REFILL_AMOUNT}, ${ECONOMY_CONFIG.MAX_FREE_MANA_BALANCE})`,
           lastRefillTime: new Date(),
           updatedAt: new Date(),
         })
