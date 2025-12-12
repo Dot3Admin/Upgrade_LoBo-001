@@ -1,0 +1,45 @@
+The user wants to skip "Thumbnail Images" to save costs and complexity.
+We will adopt a **"Text-Centric, Typography-Driven Design"** (like Axios or a Stock Ticker) instead of an image-heavy feed.
+
+Please redesign the **News Feed Card** with these constraints:
+
+---
+
+### Phase 1: Content Strategy (Backend)
+**Update `googleNewsService.ts`:**
+
+1.  **Extract "Core Question":**
+    * Instruct Gemini to generate a **Single, Specific Question** for prediction.
+    * *Example:* "Will the Peace Treaty be signed by year-end?"
+    * Save this as `core_question`.
+
+2.  **Category Mapping:**
+    * Ensure each news item has a clear `category` (Politics, Economy, Tech, etc.).
+    * We will map these to **Static Icons/Emojis** in the frontend, so no external image fetching is needed.
+
+---
+
+### Phase 2: Card Component Redesign (`NewsCard.tsx`)
+**Refactor the UI to be Text-Only but Visually Engaging:**
+
+1.  **Layout (Vertical Stack):**
+    * **Header Row:**
+        * Left: **Category Icon** (e.g., ⚖️, 💰, 🤖) + Category Name.
+        * Right: **Status Badge** (e.g., 🔥 NOW, 🧊 ENDED).
+    * **Main Content:**
+        * **Title:** Large, Bold, White text (Leading tight).
+        * **Core Question:** Medium size, Light Gray (`text-gray-400`), potentially inside a subtle background box (`bg-gray-800`).
+    * **Footer Row (Social Proof):**
+        * **Remove:** The Agree/Disagree Percentage Bar.
+        * **Add:** A sleek info row.
+            * Icon: 👥 (User count) or 💬 (Comments).
+            * Text: "1,420 Predicting" or "High Volume".
+            * **Betting Badge:** If betting is available, show a small "🎲 Bet Open" chip.
+
+2.  **Visual Polish (Typography is King):**
+    * Since there are no images, the **Font Hierarchy** must be perfect.
+    * Make the Title "Pop".
+    * Ensure generous padding so the card doesn't look cluttered.
+    * Use a subtle border or gradient background for the card container to make it look premium.
+
+**Goal:** Create a super-fast, clean, text-based feed that encourages reading the question and clicking to predict.

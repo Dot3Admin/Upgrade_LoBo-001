@@ -1,0 +1,53 @@
+The user is unhappy with the current `NewsCard` design.
+It lacks visual appeal (no images), the content is too vague (clickbait titles), and the "Agree/Disagree % Bar" looks broken and out of context on the main feed.
+
+We need to redesign the **News Feed Card** to look like a **High-Quality Prediction Market Feed** (like Polymarket or Bloomberg).
+
+Please implement the following overhaul in 3 Phases:
+
+---
+
+### Phase 1: Content Strategy Update (Backend)
+**Update `googleNewsService.ts` (Gemini Prompt):**
+
+1.  **Extract "Core Question":**
+    * Instead of a generic 3-line summary, instruct Gemini to generate a **Single, Specific Question** for the user to predict.
+    * *Bad:* "Trump visits Cambodia. Peace treaty discussed."
+    * *Good:* "Will the Trump-Cambodia Peace Treaty be signed by year-end?"
+    * **Field Name:** Map this to `news.summary` or create a new field `core_question`.
+
+2.  **Image Handling:**
+    * Ensure the `imageUrl` from the Google News API is being passed to the frontend.
+    * If no image is available, assign a **Category Fallback Image** (e.g., a generic chart for 'Economy', a ballot box for 'Politics') so every card has a visual.
+
+---
+
+### Phase 2: Card Component Redesign (Frontend)
+**Refactor `NewsCard.tsx` completely:**
+
+1.  **Layout (Thumbnail + Text):**
+    * Switch to a **Row Layout**.
+    * **Left (or Right):** A square or 16:9 **Thumbnail Image** (Cover, rounded corners).
+    * **Center/Main:**
+        * **Top:** Category/Hot Badge (keep existing).
+        * **Middle:** **Title** (Bold, shorter).
+        * **Bottom:** The **Core Question** (Medium weight, readable color).
+
+2.  **REMOVE the Percentage Bar:**
+    * **Delete** the "Agree/Disagree" progress bar from this card. It provides no context and clutters the UI.
+    * Move the detailed stats to the `NewsDetailModal` only.
+
+3.  **ADD "Social Proof" & "Call to Action":**
+    * In the footer of the card, place a sleek **Badge/Info Row**:
+    * **Icon:** 👥 (Users) or 🔥 (Hot).
+    * **Text:** e.g., "1,420 Predicting" or "High Volatility".
+    * **Style:** Minimalist text or a subtle chip. NOT a heavy button.
+
+---
+
+### Phase 3: Visual Polish (Tailwind CSS)
+* **Typography:** Ensure the Title is white/bright and the Core Question is gray/subtle (visual hierarchy).
+* **Spacing:** Add padding so the card breathes.
+* **Interaction:** The entire card should be clickable (`cursor-pointer`) with a subtle hover effect (scale up or border glow) to invite the user to the Detail View.
+
+**Goal:** Transform the feed from a "Text Wall" into an "Engaging Visual Feed" that makes users curious about the answer.
