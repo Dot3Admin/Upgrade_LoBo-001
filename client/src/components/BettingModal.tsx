@@ -63,7 +63,7 @@ export function BettingModal({
     if (amount < 10 || amount > maxBet) {
       toast({
         title: "Invalid Amount",
-        description: `Bet must be between 10 and ${maxBet} VP`,
+        description: `Bet must be between 10 and ${maxBet} MANA`,
         variant: "destructive",
       });
       return;
@@ -79,7 +79,7 @@ export function BettingModal({
 
       toast({
         title: "🎯 Bet Placed!",
-        description: `Potential win: ${result.bet.potentialWin} VP`,
+        description: `Potential win: ${result.bet.potentialWin} MANA`,
       });
       
       onClose();
@@ -154,7 +154,7 @@ export function BettingModal({
             <div className="flex justify-between items-center">
               <span className="text-sm text-gray-400">Bet Amount</span>
               <span className={`text-sm ${tier.color}`}>
-                Balance: {user.points.toLocaleString()} VP
+                Balance: {user.points.toLocaleString()} MANA
               </span>
             </div>
 
@@ -168,7 +168,7 @@ export function BettingModal({
                 max={maxBet}
                 data-testid="bet-amount-input"
               />
-              <span className="text-gray-400 font-medium">VP</span>
+              <span className="text-gray-400 font-medium">MANA</span>
             </div>
 
             <Slider
@@ -215,7 +215,7 @@ export function BettingModal({
               </div>
               <div className="text-right">
                 <p className="text-2xl font-bold text-yellow-400">
-                  +{potentialWin.toLocaleString()} VP
+                  +{potentialWin.toLocaleString()} MANA
                 </p>
                 <p className="text-xs text-gray-500">
                   at x{currentOdds.toFixed(2)} odds

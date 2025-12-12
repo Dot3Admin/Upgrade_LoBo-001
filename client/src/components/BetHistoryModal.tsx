@@ -100,7 +100,7 @@ export function BetHistoryModal({ isOpen, onClose }: BetHistoryModalProps) {
             <TrendingDown className="w-5 h-5 text-red-400" />
           )}
           <span className={`text-lg font-bold ${profitLoss >= 0 ? "text-green-400" : "text-red-400"}`}>
-            {profitLoss >= 0 ? "+" : ""}{profitLoss.toLocaleString()} VP
+            {profitLoss >= 0 ? "+" : ""}{profitLoss.toLocaleString()} MANA
           </span>
           <span className="text-gray-400 text-sm">Profit/Loss</span>
         </div>
@@ -193,15 +193,15 @@ function BetHistoryItem({ bet }: { bet: Bet }) {
             <StatusIcon className={`w-4 h-4 ${config.color}`} />
             {bet.status === "WON" ? (
               <span className="text-sm font-bold text-yellow-400">
-                +{bet.payout?.toLocaleString()} VP
+                +{bet.payout?.toLocaleString()} MANA
               </span>
             ) : bet.status === "LOST" ? (
               <span className="text-sm font-bold text-gray-500">
-                -{bet.amount.toLocaleString()} VP
+                -{bet.amount.toLocaleString()} MANA
               </span>
             ) : (
               <span className="text-sm font-bold text-yellow-400">
-                {bet.amount.toLocaleString()} VP
+                {bet.amount.toLocaleString()} MANA
               </span>
             )}
           </div>

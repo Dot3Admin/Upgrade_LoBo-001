@@ -16015,7 +16015,7 @@ Output only valid JSON, no additional text.`;
         return res.status(400).json({ error: "Choice must be 'A' or 'B'" });
       }
       if (amount < 10 || amount > 10000) {
-        return res.status(400).json({ error: "Bet amount must be between 10 and 10000 VP" });
+        return res.status(400).json({ error: "Bet amount must be between 10 and 10000 MANA" });
       }
 
       // 유저 확인 및 잔액 체크
@@ -16126,7 +16126,7 @@ Output only valid JSON, no additional text.`;
           tier: calculateTier(updatedUser[0].points),
         },
         odds: updatedOddsData[0],
-        message: `Bet placed! Potential win: ${potentialWin} VP`
+        message: `Bet placed! Potential win: ${potentialWin} MANA`
       });
     } catch (error) {
       console.error("[❌ Ghost Bet Error]:", error);
@@ -16390,8 +16390,8 @@ Output only valid JSON, no additional text.`;
         profit: bet.status === 'WON' ? (bet.payout || 0) - bet.amount : -bet.amount,
         settledAt: bet.settledAt,
         message: bet.status === 'WON' 
-          ? `🏆 WON (+${bet.payout} VP)` 
-          : `💀 LOST (-${bet.amount} VP)`
+          ? `🏆 WON (+${bet.payout} MANA)` 
+          : `💀 LOST (-${bet.amount} MANA)`
       }));
 
       // 미확인 알림 개수 (hasUnread)
@@ -16414,8 +16414,8 @@ Output only valid JSON, no additional text.`;
       const [globalStats] = await db.select({
         totalUsers: sql<number>`count(distinct id)`,
         totalBetsPlaced: sql<number>`(SELECT count(*) FROM bets)`,
-        totalVPWagered: sql<number>`(SELECT coalesce(sum(amount), 0) FROM bets)`,
-        totalVPPaid: sql<number>`(SELECT coalesce(sum(payout), 0) FROM bets WHERE status = 'WON')`,
+        totalManaWagered: sql<number>`(SELECT coalesce(sum(amount), 0) FROM bets)`,
+        totalManaPaid: sql<number>`(SELECT coalesce(sum(payout), 0) FROM bets WHERE status = 'WON')`,
       }).from(ghostUsers);
 
       // 최근 활동 (24시간)

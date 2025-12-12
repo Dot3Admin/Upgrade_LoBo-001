@@ -25,7 +25,7 @@ export const TIER_CONFIGS: TierConfig[] = [
     maxPoints: 4999,
     color: "text-orange-400",
     bgColor: "bg-orange-500/20",
-    benefits: ["Daily Bonus: +50 VP"],
+    benefits: ["Daily Bonus: +50 MANA"],
   },
   {
     name: "Oracle",

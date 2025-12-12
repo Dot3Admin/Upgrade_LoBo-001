@@ -2706,6 +2706,29 @@ export const newsOdds = pgTable("news_odds", {
   newsIdIdx: uniqueIndex("news_odds_news_id_idx").on(table.newsId),
 }));
 
+// News Resolutions - 자동 정산을 위한 뉴스 판정 정보
+export const newsResolutions = pgTable("news_resolutions", {
+  newsId: varchar("news_id", { length: 200 }).primaryKey(),
+  newsTitle: text("news_title"), // 뉴스 제목 (참조용)
+  bettingType: varchar("betting_type", { length: 20 }).notNull(), // TRUTH, MARKET, VERSUS, TIMELINE, OVER_UNDER, OUTCOME, NONE
+  voteOptionA: varchar("vote_option_a", { length: 30 }).notNull(), // Side A 레이블
+  voteOptionB: varchar("vote_option_b", { length: 30 }).notNull(), // Side B 레이블
+  resolutionQuery: text("resolution_query"), // Google Search 검증 쿼리
+  resolutionDate: timestamp("resolution_date").notNull(), // 정산 예정 날짜
+  winningChoice: varchar("winning_choice", { length: 10 }), // 'A', 'B', 'DRAW', 'VOID' (정산 후)
+  resolvedAt: timestamp("resolved_at"), // 실제 정산 완료 시간
+  resolvedBy: varchar("resolved_by", { length: 20 }), // 'AI', 'MANUAL'
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  resolutionDateIdx: index("news_resolutions_date_idx").on(table.resolutionDate),
+  bettingTypeIdx: index("news_resolutions_type_idx").on(table.bettingType),
+  winningChoiceIdx: index("news_resolutions_winner_idx").on(table.winningChoice),
+}));
+
+// 베팅 타입 Enum
+export const BETTING_TYPES = ['TRUTH', 'MARKET', 'VERSUS', 'TIMELINE', 'OVER_UNDER', 'OUTCOME', 'NONE'] as const;
+export type BettingType = typeof BETTING_TYPES[number];
+
 // Zod 스키마
 export const insertGhostUserSchema = createInsertSchema(ghostUsers).omit({
   createdAt: true,
@@ -2723,6 +2746,10 @@ export const insertNewsOddsSchema = createInsertSchema(newsOdds).omit({
   updatedAt: true,
 });
 
+export const insertNewsResolutionSchema = createInsertSchema(newsResolutions).omit({
+  createdAt: true,
+});
+
 // 타입 정의
 export type GhostUser = typeof ghostUsers.$inferSelect;
 export type InsertGhostUser = z.infer<typeof insertGhostUserSchema>;
@@ -2730,3 +2757,5 @@ export type Bet = typeof bets.$inferSelect;
 export type InsertBet = z.infer<typeof insertBetSchema>;
 export type NewsOdds = typeof newsOdds.$inferSelect;
 export type InsertNewsOdds = z.infer<typeof insertNewsOddsSchema>;
+export type NewsResolution = typeof newsResolutions.$inferSelect;
+export type InsertNewsResolution = z.infer<typeof insertNewsResolutionSchema>;

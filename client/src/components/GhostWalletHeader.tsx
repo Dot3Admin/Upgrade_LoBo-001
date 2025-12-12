@@ -47,7 +47,7 @@ export function GhostWalletHeader({ onHistoryClick }: GhostWalletHeaderProps) {
           >
             <span className="text-lg">{tier.emoji}</span>
             <span className={`font-bold ${tier.color}`}>
-              {formatPoints(user.points)} VP
+              {formatPoints(user.points)} MANA
             </span>
           </Button>
         </PopoverTrigger>
@@ -57,7 +57,7 @@ export function GhostWalletHeader({ onHistoryClick }: GhostWalletHeaderProps) {
               <div>
                 <p className="text-sm text-gray-400">Your Balance</p>
                 <p className={`text-2xl font-bold ${tier.color}`}>
-                  {user.points.toLocaleString()} VP
+                  {user.points.toLocaleString()} MANA
                 </p>
               </div>
               <div className={`p-3 rounded-full ${tier.bgColor}`}>
@@ -70,7 +70,7 @@ export function GhostWalletHeader({ onHistoryClick }: GhostWalletHeaderProps) {
                 <span className={tier.color}>{tier.emoji} {tier.name}</span>
                 {next && (
                   <span className="text-gray-400">
-                    {pointsNeeded} VP to {next.emoji}
+                    {pointsNeeded} MANA to {next.emoji}
                   </span>
                 )}
               </div>
