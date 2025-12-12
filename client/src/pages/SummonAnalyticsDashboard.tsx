@@ -447,7 +447,7 @@ export default function SummonAnalyticsDashboard() {
                 <ResponsiveContainer width="100%" height={300}>
                   <BarChart data={(cityDistribution || []).slice(0, 10)}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                    <XAxis dataKey="city" stroke="#9CA3AF" fontSize={10} angle={-45} textAnchor="end" height={80} />
+                    <XAxis dataKey="city" stroke="#E5E7EB" fontSize={10} angle={-45} textAnchor="end" height={80} tick={{ fill: '#E5E7EB' }} />
                     <YAxis stroke="#9CA3AF" fontSize={12} />
                     <Tooltip
                       contentStyle={{ backgroundColor: "#1F2937", border: "1px solid #374151", borderRadius: "8px" }}
