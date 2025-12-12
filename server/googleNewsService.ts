@@ -542,6 +542,8 @@ interface ClusterSynthesis {
   chatQuestion: string;     // Debate-sparking question
   controversyScore: number; // 1-10 intensity rating
   searchQuery: string;      // Original title for factual search
+  coreQuestion: string;     // Predictable question for betting (e.g., "Will X happen?")
+  initialSentiment: number; // AI-predicted sentiment for Side A (0-100, e.g., 60 means 60% A, 40% B)
 }
 
 // Language-specific synthesis prompts
@@ -558,13 +560,17 @@ OUTPUT FORMAT (JSON only):
 {
   "aiHook": "40자 이내의 자극적인 한국어 제목 (반말, 도발적)",
   "chatQuestion": "찬반 토론을 유발하는 질문 (50자 이내)",
-  "controversyScore": 1-10 (사회적 파급력/논란 정도)
+  "controversyScore": 1-10 (사회적 파급력/논란 정도),
+  "coreQuestion": "예측 가능한 베팅 질문 (예: '이 조약이 체결될까?', '주가가 오를까?')",
+  "initialSentiment": 0-100 (A측(긍정/찬성) 지지율 예측, 예: 60이면 A:60%, B:40%)
 }
 
 RULES:
 - aiHook: 반말 사용, 자극적이고 호기심 유발, 40자 이내
 - chatQuestion: "~일까?", "~vs ~?" 형식
 - controversyScore: 1=일상, 5=화제, 10=대란
+- coreQuestion: 예/아니오로 베팅 가능한 질문, "~할까?", "~될까?" 형식
+- initialSentiment: 현재 여론/상황 기반 A측 승률 예측 (0~100)
 - Output ONLY valid JSON, no explanation`,
 
   en: `You are a witty news analyst. Given a cluster of related news articles, synthesize them into a single provocative summary.
@@ -579,13 +585,17 @@ OUTPUT FORMAT (JSON only):
 {
   "aiHook": "Provocative English title under 50 chars (casual, edgy)",
   "chatQuestion": "Debate-sparking question under 80 chars",
-  "controversyScore": 1-10 (social impact/controversy level)
+  "controversyScore": 1-10 (social impact/controversy level),
+  "coreQuestion": "Predictable betting question (e.g., 'Will this treaty be signed?', 'Will stock price rise?')",
+  "initialSentiment": 0-100 (AI-predicted support for Side A, e.g., 60 means 60% A, 40% B)
 }
 
 RULES:
 - aiHook: Casual tone, provocative, curiosity-inducing, under 50 chars
 - chatQuestion: Format like "Is X really...?" or "X vs Y: who wins?"
 - controversyScore: 1=mundane, 5=trending, 10=explosive
+- coreQuestion: Yes/No predictable question for betting, "Will X happen?" format
+- initialSentiment: AI prediction of Side A win probability based on current sentiment (0~100)
 - Output ONLY valid JSON, no explanation`,
 
   ja: `あなたは機知に富んだニュースアナリストです。関連ニュース記事のクラスターを1つの刺激的な要約に統合してください。
@@ -600,13 +610,17 @@ OUTPUT FORMAT (JSON only):
 {
   "aiHook": "35文字以内の刺激的な日本語タイトル（カジュアル）",
   "chatQuestion": "議論を誘発する質問（50文字以内）",
-  "controversyScore": 1-10 (社会的影響度)
+  "controversyScore": 1-10 (社会的影響度),
+  "coreQuestion": "予測可能なベッティング質問（例：「この条約は締結される？」）",
+  "initialSentiment": 0-100 (A側支持率予測、例：60なら A:60%, B:40%)
 }
 
 RULES:
 - aiHook: カジュアルなトーン、挑発的、好奇心を刺激、35文字以内
 - chatQuestion: 「〜なのか？」「〜vs〜」形式
 - controversyScore: 1=日常、5=話題、10=大騒動
+- coreQuestion: はい/いいえで答えられる予測質問、「〜する？」形式
+- initialSentiment: 現在の世論/状況に基づくA側勝率予測（0〜100）
 - 有効なJSONのみ出力`,
 
   de: `Du bist ein witziger Nachrichtenanalyst. Fasse einen Cluster verwandter Nachrichtenartikel zu einer provokativen Zusammenfassung zusammen.
@@ -621,12 +635,16 @@ OUTPUT FORMAT (JSON only):
 {
   "aiHook": "Provokativer deutscher Titel unter 50 Zeichen (lässig)",
   "chatQuestion": "Debatte auslösende Frage unter 80 Zeichen",
-  "controversyScore": 1-10 (gesellschaftliche Auswirkung)
+  "controversyScore": 1-10 (gesellschaftliche Auswirkung),
+  "coreQuestion": "Vorhersagbare Wettfrage (z.B., 'Wird dieser Vertrag unterschrieben?')",
+  "initialSentiment": 0-100 (KI-Vorhersage für Seite A, z.B., 60 bedeutet A:60%, B:40%)
 }
 
 RULES:
 - aiHook: Lässiger Ton, provokant, neugierig machend, unter 50 Zeichen
 - controversyScore: 1=alltäglich, 5=trending, 10=explosiv
+- coreQuestion: Ja/Nein vorhersagbare Frage, "Wird X passieren?" Format
+- initialSentiment: KI-Vorhersage der A-Seite Gewinnwahrscheinlichkeit (0~100)
 - Gib NUR gültiges JSON aus`,
 
   fr: `Tu es un analyste d'actualités sarcastique. Synthétise un groupe d'articles connexes en un résumé provocant.
@@ -641,12 +659,16 @@ OUTPUT FORMAT (JSON only):
 {
   "aiHook": "Titre français provocant de moins de 50 caractères (familier)",
   "chatQuestion": "Question déclenchant le débat de moins de 80 caractères",
-  "controversyScore": 1-10 (impact social/niveau de controverse)
+  "controversyScore": 1-10 (impact social/niveau de controverse),
+  "coreQuestion": "Question prédictive pour paris (ex: 'Ce traité sera-t-il signé?')",
+  "initialSentiment": 0-100 (prédiction IA pour le côté A, ex: 60 signifie A:60%, B:40%)
 }
 
 RULES:
 - aiHook: Ton décontracté, provocant, suscitant la curiosité, moins de 50 caractères
 - controversyScore: 1=banal, 5=tendance, 10=explosif
+- coreQuestion: Question oui/non prédictive, format "Est-ce que X va arriver?"
+- initialSentiment: Prédiction IA de la probabilité de victoire du côté A (0~100)
 - Ne produis QUE du JSON valide`
 };
 
@@ -715,7 +737,9 @@ Generate synthesis:`;
       aiHook: parsed.aiHook || cluster.representativeTitle.substring(0, 40),
       chatQuestion: parsed.chatQuestion || `${cluster.representativeTitle}. What do you think?`,
       controversyScore: Math.min(10, Math.max(1, parsed.controversyScore || 5)),
-      searchQuery: cluster.representativeTitle  // Original title for factual search
+      searchQuery: cluster.representativeTitle,  // Original title for factual search
+      coreQuestion: parsed.coreQuestion || parsed.chatQuestion || `${cluster.representativeTitle}?`,
+      initialSentiment: Math.min(100, Math.max(0, parsed.initialSentiment || 50))  // Default to 50-50 if not provided
     };
   } catch (error) {
     console.warn(`[Synthesis] Failed for cluster ${cluster.id}:`, 
@@ -726,7 +750,9 @@ Generate synthesis:`;
       aiHook: cluster.representativeTitle.substring(0, 40),
       chatQuestion: `${cluster.representativeTitle}. What do you think?`,
       controversyScore: 5,
-      searchQuery: cluster.representativeTitle
+      searchQuery: cluster.representativeTitle,
+      coreQuestion: `${cluster.representativeTitle}?`,
+      initialSentiment: 50  // Default to 50-50
     };
   }
 }
@@ -1193,7 +1219,10 @@ async function fetchAndProcessCategory(
         rankBreakdown: breakdown,  // Volume/Recency/Impact breakdown
         // 🆕 Social Proof Metrics (Step 4.5)
         engagementCount,  // Simulated participant count
-        socialTag  // 🔥 HOT, ⚡ LIVE, 💬 DEBATE, or null
+        socialTag,  // 🔥 HOT, ⚡ LIVE, 💬 DEBATE, or null
+        // 🆕 Market Maker Fields (Step 6)
+        coreQuestion: synthesis.coreQuestion,  // Predictable betting question
+        initialSentiment: synthesis.initialSentiment  // AI-predicted A-side sentiment (0-100)
       };
     });
     
@@ -1492,6 +1521,9 @@ export interface NewsItem {
   // 🆕 Social Proof Metrics (Step 4.5)
   engagementCount?: number;  // Simulated participant count for social proof
   socialTag?: string | null;  // 🔥 HOT, ⚡ LIVE, 💬 DEBATE, or null
+  // 🆕 Market Maker Fields (Step 6)
+  coreQuestion?: string;  // Predictable betting question (e.g., "Will this happen?")
+  initialSentiment?: number;  // AI-predicted A-side sentiment (0-100, e.g., 60 means 60% A, 40% B)
 }
 
 export interface CachedNews {

@@ -16201,30 +16201,63 @@ Output only valid JSON, no additional text.`;
     }
   });
 
-  // GET /api/ghost/odds/:newsId - 뉴스별 Odds 조회
+  // GET /api/ghost/odds/:newsId - 뉴스별 Odds 조회 (마켓 메이커 시스템 포함)
   app.get('/api/ghost/odds/:newsId', async (req, res) => {
     try {
       const { newsId } = req.params;
+      const initialSentiment = parseInt(req.query.initialSentiment as string) || 50; // AI 예측값 (0-100)
       
-      const odds = await db.select().from(newsOdds).where(eq(newsOdds.newsId, newsId)).limit(1);
+      let odds = await db.select().from(newsOdds).where(eq(newsOdds.newsId, newsId)).limit(1);
       
       if (odds.length === 0) {
-        // 기본 odds 반환 (베팅이 없는 경우)
-        return res.json({
+        // 🎰 마켓 메이커 시드 자동 생성 (1000~5000 MANA)
+        const seedVolume = 1000 + Math.floor(Math.random() * 4001); // 1000 ~ 5000
+        const housePoolA = Math.floor(seedVolume * (initialSentiment / 100));
+        const housePoolB = seedVolume - housePoolA;
+        
+        // 초기 배당률 계산 (하우스 풀 기반)
+        const totalPool = housePoolA + housePoolB;
+        const initialOddsA = totalPool > 0 ? ((totalPool / housePoolA) * 0.95).toFixed(2) : "1.90";
+        const initialOddsB = totalPool > 0 ? ((totalPool / housePoolB) * 0.95).toFixed(2) : "1.90";
+        
+        console.log(`[🎰 Market Maker] newsId=${newsId}, seed=${seedVolume}, sentiment=${initialSentiment}% → A:${housePoolA} B:${housePoolB}, odds A:${initialOddsA} B:${initialOddsB}`);
+        
+        // DB에 새 odds 레코드 생성
+        const [newOdds] = await db.insert(newsOdds).values({
           newsId,
-          oddsA: 1.90,
-          oddsB: 1.90,
           totalVotesA: 0,
           totalVotesB: 0,
+          housePoolA,
+          housePoolB,
+          oddsA: initialOddsA,
+          oddsB: initialOddsB,
           betCount: 0,
+        }).returning();
+        
+        return res.json({
+          ...newOdds,
+          oddsA: parseFloat(newOdds.oddsA),
+          oddsB: parseFloat(newOdds.oddsB),
           isNew: true
         });
       }
 
+      // 기존 odds가 있는 경우 - 실시간 배당률 재계산 (유저 베팅 + 하우스 풀)
+      const existingOdds = odds[0];
+      const totalA = existingOdds.housePoolA + existingOdds.totalVotesA;
+      const totalB = existingOdds.housePoolB + existingOdds.totalVotesB;
+      const totalPool = totalA + totalB;
+      
+      // 동적 배당률 계산 (5% 수수료 적용)
+      const dynamicOddsA = totalA > 0 ? (totalPool / totalA) * 0.95 : 1.90;
+      const dynamicOddsB = totalB > 0 ? (totalPool / totalB) * 0.95 : 1.90;
+
       res.json({
-        ...odds[0],
-        oddsA: parseFloat(odds[0].oddsA),
-        oddsB: parseFloat(odds[0].oddsB),
+        ...existingOdds,
+        oddsA: parseFloat(dynamicOddsA.toFixed(2)),
+        oddsB: parseFloat(dynamicOddsB.toFixed(2)),
+        totalPoolA: totalA,
+        totalPoolB: totalB,
         isNew: false
       });
     } catch (error) {
