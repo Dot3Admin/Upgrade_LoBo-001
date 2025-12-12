@@ -1089,6 +1089,29 @@ async function fetchAndProcessCategory(
         ? `${cluster.volume} sources reporting: ${cluster.keywords.slice(0, 3).join(', ')}`
         : representative.cleanTitle;
       
+      // ============================================================
+      // 🏷️ Step 4.5: SOCIAL PROOF METRICS
+      // ============================================================
+      // 1. Calculate Engagement Count (Simulated for social proof)
+      const controversyScoreVal = synthesis.controversyScore || 5;
+      const clusterSizeVal = cluster.volume || 1;
+      const randomBoost = Math.floor(Math.random() * 41) + 10; // 10~50
+      const engagementCount = (controversyScoreVal * 50) + (clusterSizeVal * 20) + randomBoost;
+      
+      // 2. Determine Social Tag (Priority Logic - first match wins)
+      let socialTag: string | null = null;
+      const threeHoursAgo = new Date(Date.now() - 3 * 60 * 60 * 1000); // 3-hour window
+      const pubDateObj = new Date(cluster.latestPubDate);
+      
+      if (clusterSizeVal >= 5) {
+        socialTag = "🔥 HOT";  // High volume: 5+ articles grouped
+      } else if (pubDateObj > threeHoursAgo) {
+        socialTag = "⚡ LIVE";  // Fresh: within 3 hours of breaking
+      } else if (controversyScoreVal >= 8) {
+        socialTag = "💬 DEBATE";  // High controversy score
+      }
+      // else: null (no tag for normal news)
+      
       return {
         id: `${category.id}-${idx}-${Date.now()}`,
         // Core display fields
@@ -1110,7 +1133,10 @@ async function fetchAndProcessCategory(
         clusterSize: cluster.volume,  // Number of sources covering this story
         controversyScore: synthesis.controversyScore,  // 1-10 impact rating
         rankingScore: Math.round(score * 10) / 10,  // Weighted priority score
-        rankBreakdown: breakdown  // Volume/Recency/Impact breakdown
+        rankBreakdown: breakdown,  // Volume/Recency/Impact breakdown
+        // 🆕 Social Proof Metrics (Step 4.5)
+        engagementCount,  // Simulated participant count
+        socialTag  // 🔥 HOT, ⚡ LIVE, 💬 DEBATE, or null
       };
     });
     
@@ -1406,6 +1432,9 @@ export interface NewsItem {
     recencyScore: number;
     impactScore: number;
   };
+  // 🆕 Social Proof Metrics (Step 4.5)
+  engagementCount?: number;  // Simulated participant count for social proof
+  socialTag?: string | null;  // 🔥 HOT, ⚡ LIVE, 💬 DEBATE, or null
 }
 
 export interface CachedNews {
