@@ -2321,6 +2321,12 @@ export const trendingTopics = pgTable("trending_topics", {
   lastGeneratedAt: timestamp("last_generated_at"), // 마지막 생성 시각
   lastCalledAt: timestamp("last_called_at"), // 마지막 호출(제공) 시각
   
+  // Prediction Market Betting fields (MANA currency)
+  controversyScore: integer("controversy_score").default(0), // 0-10, 베팅 가능 여부 기준 (≥6)
+  bettingType: varchar("betting_type", { length: 20 }).default("NONE"), // TRUTH|MARKET|VERSUS|TIMELINE|OVER_UNDER|OUTCOME|NONE
+  voteOptions: text("vote_options").array().default([]), // 베팅 옵션 배열 (2-6개)
+  resolutionCriteria: text("resolution_criteria").default(""), // 결과 검증 기준
+  
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

@@ -2580,7 +2580,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <div className="flex items-center gap-3">
                   {/* 🎰 Ghost Wallet Header */}
                   <GhostWalletHeader 
-                    wallet={ghostWallet} 
                     onHistoryClick={() => setShowBetHistory(true)}
                   />
                   {newsData?.cacheStatus?.lastUpdated && (
@@ -3464,7 +3463,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           newsTitle={bettingNews.newsTitle}
           sideA={bettingNews.sideA}
           sideB={bettingNews.sideB}
-          wallet={ghostWallet}
           initialChoice={bettingNews.initialChoice}
         />
       )}
@@ -3473,7 +3471,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       <BetHistoryModal
         isOpen={showBetHistory}
         onClose={() => setShowBetHistory(false)}
-        wallet={ghostWallet}
       />
 
     </div>
