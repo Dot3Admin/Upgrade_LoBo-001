@@ -876,6 +876,10 @@ export function getAvailableCountries(): string[] {
 // ============================================================
 
 // Save liveNewsData to DB
+// 🛡️ GUARD: Only save if data is substantially complete (at least 200 items)
+// This prevents partial data from overwriting complete cache during Google RSS 503 errors
+const MIN_ITEMS_FOR_DB_SAVE = 200; // Expected: 360 (6 countries × 6 categories × 10 items)
+
 async function saveLiveNewsToDB(): Promise<void> {
   if (!liveNewsData) {
     console.log('[LiveNews DB] No data to save');
@@ -893,6 +897,12 @@ async function saveLiveNewsToDB(): Promise<void> {
       for (const categoryId of Object.keys(countryData.categories)) {
         totalItems += countryData.categories[categoryId].items.length;
       }
+    }
+    
+    // 🛡️ GUARD: Prevent saving incomplete data that would overwrite good cache
+    if (totalItems < MIN_ITEMS_FOR_DB_SAVE) {
+      console.log(`[LiveNews DB] ⚠️ SKIPPED: Only ${totalItems} items (min: ${MIN_ITEMS_FOR_DB_SAVE}). Keeping existing cache.`);
+      return;
     }
     
     // Upsert: Delete existing and insert new
