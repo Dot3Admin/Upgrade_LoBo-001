@@ -64,6 +64,15 @@ Key features include:
   - Double-guarded persistence: Frontend only sends snapshot on first question (`displayedMessages.length === 0`), backend only saves if snapshot is null
   - Ensures shared links display original news context even after twice-daily cache updates
   - Snapshot lifecycle: Saved on first news-triggered message, immutable thereafter
+- **Gamified Prediction Market (Ghost Wallet System)**: Anonymous betting on news outcomes using virtual MANA currency:
+  - **Ghost Wallet**: UUID-based no-login economy. New users get 1000 MANA. Stored in localStorage + PostgreSQL (`ghost_users` table).
+  - **6 Betting Types**: TRUTH (factual claims), MARKET (stock/price predictions), VERSUS (competition outcomes), TIMELINE (event timing), OVER_UNDER (numeric thresholds), OUTCOME (event results). AI-classified by Gemini.
+  - **Betting Eligibility**: Only news with `controversyScore >= 6` AND valid `bettingType !== 'NONE'` AND `voteOptions.length 2-6` AND `resolutionCriteria` exists can be bet on.
+  - **Dynamic Odds**: Parimutuel-style odds calculated from total MANA pool ratios (`newsOdds` table). Odds update in real-time.
+  - **Tier Progression**: 🌱 Newbie (0) → 🥉 Analyst (5000) → 🥇 Oracle (20000) → 💎 SUMMONER (100000). Tiers based on cumulative points.
+  - **Defensive Validation**: AI service clamps invalid controversyScore (0-10), validates voteOptions length (2-6), ensures resolutionCriteria exists, auto-downgrades malformed output to bettingType='NONE'.
+  - **DB Tables**: `ghost_users` (wallets), `bets` (bet records), `newsOdds` (odds pools), `news_resolutions` (auto-resolution data).
+  - **Frontend**: ConflictCard displays betting badge, BettingModal for placing bets, GhostWalletHeader for MANA display.
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.
