@@ -2700,51 +2700,35 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               {news.transformedTitle || cleanNewsTitle(news.title)}
                             </p>
                             
-                            {/* Betting Buttons - controversyScore >= 6 기반 (titleType과 무관) */}
-                            {(news.controversyScore ?? 0) >= 6 && (
-                              <div className="mb-3 space-y-2">
-                                <div className="flex items-center gap-2">
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setBettingNews({
-                                        newsId: news.id,
-                                        newsTitle: news.transformedTitle || news.title,
-                                        sideA: news.sideA || "Yes",
-                                        sideB: news.sideB || "No",
-                                        initialChoice: "A"
-                                      });
-                                    }}
-                                    className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded text-xs font-medium bg-green-500/10 text-green-400 border border-green-500/30 hover:bg-green-500/20 hover:border-green-500/50 transition-all active:scale-95"
-                                    data-testid={`bet-a-${news.id}`}
-                                  >
-                                    <span>{news.sideA || "Yes"}</span>
-                                    <span className="font-mono text-green-300">x{(newsOddsCache[news.id]?.oddsA || 1.9).toFixed(2)}</span>
-                                  </button>
-                                  <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
-                                    <Target className="w-3 h-3" />
-                                    VS
-                                  </span>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setBettingNews({
-                                        newsId: news.id,
-                                        newsTitle: news.transformedTitle || news.title,
-                                        sideA: news.sideA || "Yes",
-                                        sideB: news.sideB || "No",
-                                        initialChoice: "B"
-                                      });
-                                    }}
-                                    className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded text-xs font-medium bg-pink-500/10 text-pink-400 border border-pink-500/30 hover:bg-pink-500/20 hover:border-pink-500/50 transition-all active:scale-95"
-                                    data-testid={`bet-b-${news.id}`}
-                                  >
-                                    <span>{news.sideB || "No"}</span>
-                                    <span className="font-mono text-pink-300">x{(newsOddsCache[news.id]?.oddsB || 1.9).toFixed(2)}</span>
-                                  </button>
+                            {/* 예측 퍼센트 바 - controversyScore >= 6 */}
+                            {(news.controversyScore ?? 0) >= 6 && (() => {
+                              const oddsA = newsOddsCache[news.id]?.oddsA || 1.9;
+                              const oddsB = newsOddsCache[news.id]?.oddsB || 1.9;
+                              const totalInverse = 1/oddsA + 1/oddsB;
+                              const percentA = Math.round((1/oddsA / totalInverse) * 100);
+                              const percentB = 100 - percentA;
+                              const labelA = news.sideA || "찬성";
+                              const labelB = news.sideB || "반대";
+                              
+                              return (
+                                <div className="mb-3" data-testid={`prediction-bar-${news.id}`}>
+                                  <div className="flex h-7 rounded-lg overflow-hidden bg-slate-800 border border-slate-700">
+                                    <div 
+                                      className="flex items-center justify-center text-xs font-medium text-green-300 bg-green-500/20 transition-all"
+                                      style={{ width: `${Math.max(percentA, 20)}%` }}
+                                    >
+                                      <span className="truncate px-1">{labelA} {percentA}%</span>
+                                    </div>
+                                    <div 
+                                      className="flex items-center justify-center text-xs font-medium text-pink-300 bg-pink-500/20 transition-all"
+                                      style={{ width: `${Math.max(percentB, 20)}%` }}
+                                    >
+                                      <span className="truncate px-1">{labelB} {percentB}%</span>
+                                    </div>
+                                  </div>
                                 </div>
-                              </div>
-                            )}
+                              );
+                            })()}
                             
                             {/* 질문 미리보기 */}
                             <p className="text-[16px] text-slate-400 line-clamp-2 leading-[1.6]">
