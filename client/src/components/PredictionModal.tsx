@@ -7,7 +7,26 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
-import { TrendingUp, Zap, Target, Loader2, ExternalLink, Search } from "lucide-react";
+import { Zap, Target, Loader2, ExternalLink, Search, Lock, Unlock } from "lucide-react";
+
+export type BettingType = 'TRUTH' | 'MARKET' | 'VERSUS' | 'TIMELINE' | 'OVER_UNDER' | 'OUTCOME' | 'NONE';
+
+export const BETTING_TYPE_CONFIG: Record<BettingType, { icon: string; label: string; color: string }> = {
+  TRUTH: { icon: '🕵️', label: 'Fact Check', color: '#FBBF24' },
+  MARKET: { icon: '📈', label: 'Bull vs Bear', color: '#22C55E' },
+  VERSUS: { icon: '🥊', label: 'A vs B', color: '#EF4444' },
+  TIMELINE: { icon: '⏳', label: 'Soon vs Later', color: '#3B82F6' },
+  OVER_UNDER: { icon: '📊', label: 'Over vs Under', color: '#A855F7' },
+  OUTCOME: { icon: '🎯', label: 'Hit vs Flop', color: '#F97316' },
+  NONE: { icon: '❌', label: 'No Betting', color: '#6B7280' }
+};
+
+interface DeepDiveReport {
+  type: 'risk' | 'history' | 'sentiment';
+  title: string;
+  content: string;
+  cost: number;
+}
 
 interface PredictionModalProps {
   isOpen: boolean;
@@ -18,6 +37,9 @@ interface PredictionModalProps {
   sideB: string;
   sourceUrl?: string;
   initialChoice?: "A" | "B";
+  bettingType?: BettingType;
+  voteOptions?: { A: string; B: string };
+  deepDives?: DeepDiveReport[];
 }
 
 const QUICK_AMOUNTS = [50, 100, 250, 500];
@@ -37,6 +59,9 @@ export function PredictionModal({
   sideB,
   sourceUrl,
   initialChoice = "A",
+  bettingType = "VERSUS",
+  voteOptions,
+  deepDives = [],
 }: PredictionModalProps) {
   const { user, placeBet, isBetting, fetchOdds } = useGhostWallet();
   const { toast } = useToast();
@@ -45,6 +70,12 @@ export function PredictionModal({
   const [amount, setAmount] = useState(100);
   const [odds, setOdds] = useState<NewsOdds | null>(null);
   const [isLoadingOdds, setIsLoadingOdds] = useState(false);
+  const [unlockedDeepDives, setUnlockedDeepDives] = useState<Set<number>>(new Set());
+  const [isUnlocking, setIsUnlocking] = useState<number | null>(null);
+
+  const bettingConfig = BETTING_TYPE_CONFIG[bettingType];
+  const displaySideA = voteOptions?.A || sideA || "Option A";
+  const displaySideB = voteOptions?.B || sideB || "Option B";
 
   useEffect(() => {
     setChoice(initialChoice);
@@ -113,17 +144,62 @@ export function PredictionModal({
     window.open(`https://www.google.com/search?q=${searchQuery}`, '_blank');
   };
 
+  const handleUnlockDeepDive = async (index: number, cost: number) => {
+    if (!user || user.points < cost) {
+      toast({
+        title: "Insufficient MANA",
+        description: `You need ${cost} MANA to unlock this analysis.`,
+        variant: "destructive",
+      });
+      return;
+    }
+    setIsUnlocking(index);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    setUnlockedDeepDives(prev => new Set([...prev, index]));
+    setIsUnlocking(null);
+    toast({
+      title: "🔓 Analysis Unlocked!",
+      description: `Deep dive report is now available.`,
+    });
+  };
+
+  const getDeepDiveIcon = (type: string) => {
+    switch (type) {
+      case 'risk': return '⚠️';
+      case 'history': return '📜';
+      case 'sentiment': return '💭';
+      default: return '📊';
+    }
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md bg-gradient-to-b from-slate-900 to-slate-950 border-purple-500/30 text-white">
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto bg-gradient-to-b from-slate-900 to-slate-950 border-purple-500/30 text-white">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-lg">
-            <Target className="w-5 h-5 text-purple-400" />
-            Prediction Terminal
-          </DialogTitle>
+          <div className="flex items-center justify-between">
+            <DialogTitle className="flex items-center gap-2 text-lg">
+              <Target className="w-5 h-5 text-purple-400" />
+              Prediction Terminal
+            </DialogTitle>
+            <div 
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider"
+              style={{ 
+                backgroundColor: `${bettingConfig.color}20`,
+                borderColor: bettingConfig.color,
+                borderWidth: '1px',
+                color: bettingConfig.color
+              }}
+              data-testid="betting-type-badge"
+            >
+              <span>{bettingConfig.icon}</span>
+              <span>{bettingConfig.label}</span>
+              <span className="opacity-60">|</span>
+              <span className="text-green-400">OPEN</span>
+            </div>
+          </div>
         </DialogHeader>
 
-        <div className="space-y-5">
+        <div className="space-y-4">
           <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
             <p className="text-sm text-gray-300 line-clamp-2">{newsTitle}</p>
             <div className="flex gap-2 mt-2">
@@ -136,7 +212,7 @@ export function PredictionModal({
                   data-testid="read-source-link"
                 >
                   <ExternalLink className="w-3 h-3" />
-                  Read Original Source
+                  Read Source
                 </a>
               )}
               <button
@@ -145,24 +221,119 @@ export function PredictionModal({
                 data-testid="deep-search-button"
               >
                 <Search className="w-3 h-3" />
-                🔍 Deep Search
+                Deep Search
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          {(sideA || sideB) && (
+            <div className="space-y-2" data-testid="analyst-briefing-section">
+              <p className="text-xs text-slate-500 uppercase tracking-wide">Analyst Briefing</p>
+              <div className="flex flex-col gap-2">
+                {sideA && (
+                  <div className="flex justify-start">
+                    <div 
+                      className="max-w-[85%] px-3 py-2 rounded-2xl rounded-bl-sm text-sm"
+                      style={{ backgroundColor: `${bettingConfig.color}15`, borderLeft: `3px solid ${bettingConfig.color}` }}
+                      data-testid="analyst-bubble-a"
+                    >
+                      <span className="font-semibold" style={{ color: bettingConfig.color }}>{displaySideA}:</span>
+                      <span className="text-slate-300 ml-1">{sideA}</span>
+                    </div>
+                  </div>
+                )}
+                {sideB && (
+                  <div className="flex justify-end">
+                    <div 
+                      className="max-w-[85%] px-3 py-2 rounded-2xl rounded-br-sm text-sm bg-slate-700/50 border-r-3"
+                      style={{ borderRight: `3px solid #94a3b8` }}
+                      data-testid="analyst-bubble-b"
+                    >
+                      <span className="font-semibold text-slate-400">{displaySideB}:</span>
+                      <span className="text-slate-300 ml-1">{sideB}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {deepDives.length > 0 && (
+            <div className="space-y-2" data-testid="deep-dives-section">
+              <p className="text-xs text-slate-500 uppercase tracking-wide">Deep Dive Analysis</p>
+              <div className="grid gap-2">
+                {deepDives.map((dive, idx) => {
+                  const isUnlocked = unlockedDeepDives.has(idx);
+                  const isCurrentlyUnlocking = isUnlocking === idx;
+                  return (
+                    <div 
+                      key={idx}
+                      className={`relative p-3 rounded-lg border transition-all ${
+                        isUnlocked 
+                          ? 'bg-slate-800/70 border-slate-600' 
+                          : 'bg-slate-800/30 border-slate-700/50'
+                      }`}
+                      data-testid={`deep-dive-card-${idx}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-lg">{getDeepDiveIcon(dive.type)}</span>
+                          <span className="text-sm font-medium text-slate-200">{dive.title}</span>
+                        </div>
+                        {!isUnlocked && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2 text-xs border-amber-500/50 text-amber-400 hover:bg-amber-500/20"
+                            onClick={() => handleUnlockDeepDive(idx, dive.cost)}
+                            disabled={isCurrentlyUnlocking}
+                            data-testid={`unlock-deep-dive-${idx}`}
+                          >
+                            {isCurrentlyUnlocking ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <>
+                                <Unlock className="w-3 h-3 mr-1" />
+                                {dive.cost} MANA
+                              </>
+                            )}
+                          </Button>
+                        )}
+                      </div>
+                      <div className={`mt-2 text-sm text-slate-400 ${!isUnlocked ? 'blur-sm select-none' : ''}`}>
+                        {isUnlocked ? dive.content : dive.content.substring(0, 100) + '...'}
+                      </div>
+                      {!isUnlocked && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-slate-900/40 rounded-lg backdrop-blur-[2px] pointer-events-none">
+                          <div className="flex items-center gap-1 text-amber-400 text-xs font-medium">
+                            <Lock className="w-3 h-3" />
+                            Unlock for {dive.cost} MANA
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3" data-testid="prediction-buttons">
             <Button
               variant="outline"
-              className={`h-24 flex flex-col items-center justify-center gap-2 transition-all border-2 ${
+              className={`h-28 flex flex-col items-center justify-center gap-2 transition-all duration-300 border-2 ${
                 choice === "A"
-                  ? "border-cyan-500 bg-cyan-500/20 text-cyan-300 scale-105 shadow-lg shadow-cyan-500/20"
-                  : "border-slate-600 text-slate-400 hover:border-cyan-500/50"
+                  ? "border-cyan-500 bg-cyan-500/20 text-cyan-300 scale-[1.02] shadow-lg shadow-cyan-500/30"
+                  : "border-slate-600 text-slate-400 hover:border-cyan-500/50 hover:scale-[1.01]"
               }`}
               onClick={() => setChoice("A")}
               data-testid="predict-a-button"
+              style={choice === "A" ? { 
+                animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite' 
+              } : {}}
             >
-              <span className="text-sm font-bold uppercase tracking-wide">PREDICT</span>
-              <span className="text-base font-medium">{sideA || "Option A"}</span>
+              <span className="text-2xl">{bettingConfig.icon}</span>
+              <span className="text-base font-bold">{displaySideA}</span>
               <Badge
                 variant="secondary"
                 className={`font-mono text-sm ${
@@ -174,16 +345,19 @@ export function PredictionModal({
             </Button>
             <Button
               variant="outline"
-              className={`h-24 flex flex-col items-center justify-center gap-2 transition-all border-2 ${
+              className={`h-28 flex flex-col items-center justify-center gap-2 transition-all duration-300 border-2 ${
                 choice === "B"
-                  ? "border-purple-500 bg-purple-500/20 text-purple-300 scale-105 shadow-lg shadow-purple-500/20"
-                  : "border-slate-600 text-slate-400 hover:border-purple-500/50"
+                  ? "border-purple-500 bg-purple-500/20 text-purple-300 scale-[1.02] shadow-lg shadow-purple-500/30"
+                  : "border-slate-600 text-slate-400 hover:border-purple-500/50 hover:scale-[1.01]"
               }`}
               onClick={() => setChoice("B")}
               data-testid="predict-b-button"
+              style={choice === "B" ? { 
+                animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite' 
+              } : {}}
             >
-              <span className="text-sm font-bold uppercase tracking-wide">PREDICT</span>
-              <span className="text-base font-medium">{sideB || "Option B"}</span>
+              <span className="text-2xl">🆚</span>
+              <span className="text-base font-bold">{displaySideB}</span>
               <Badge
                 variant="secondary"
                 className={`font-mono text-sm ${
@@ -277,7 +451,7 @@ export function PredictionModal({
           </div>
 
           <Button
-            className="w-full h-12 bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-700 hover:to-cyan-700 text-white font-bold text-lg shadow-lg shadow-purple-500/20"
+            className="w-full h-14 bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-700 hover:to-cyan-700 text-white font-bold text-lg shadow-lg shadow-purple-500/20 transition-transform active:scale-95"
             onClick={handlePredict}
             disabled={isBetting || amount < 10 || amount > maxAmount}
             data-testid="confirm-prediction-button"
@@ -293,7 +467,7 @@ export function PredictionModal({
           </Button>
 
           <p className="text-xs text-center text-slate-500">
-            Not sure? Use 🔍 Deep Search to research before predicting.
+            Not sure? Use Deep Search to research before predicting.
           </p>
         </div>
       </DialogContent>

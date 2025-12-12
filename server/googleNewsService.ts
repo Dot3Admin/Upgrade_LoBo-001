@@ -537,6 +537,38 @@ function clusterArticles(articles: RawArticle[]): ArticleCluster[] {
 // 🤖 Step 3: AI Synthesis per Cluster (Gemini)
 // ============================================================
 
+// Betting type icons and colors for 6 prediction market types
+export type BettingType = 'TRUTH' | 'MARKET' | 'VERSUS' | 'TIMELINE' | 'OVER_UNDER' | 'OUTCOME' | 'NONE';
+
+export const BETTING_TYPE_CONFIG: Record<BettingType, { icon: string; label: string; color: string }> = {
+  TRUTH: { icon: '🕵️', label: 'Fact Check', color: '#FBBF24' },      // Yellow
+  MARKET: { icon: '📈', label: 'Bull vs Bear', color: '#22C55E' },   // Green
+  VERSUS: { icon: '🥊', label: 'A vs B', color: '#EF4444' },         // Red
+  TIMELINE: { icon: '⏳', label: 'Soon vs Later', color: '#3B82F6' }, // Blue
+  OVER_UNDER: { icon: '📊', label: 'Over vs Under', color: '#A855F7' }, // Purple
+  OUTCOME: { icon: '🎯', label: 'Hit vs Flop', color: '#F97316' },   // Orange
+  NONE: { icon: '❌', label: 'No Betting', color: '#6B7280' }         // Gray
+};
+
+// Default vote options per betting type
+export const DEFAULT_VOTE_OPTIONS: Record<BettingType, { A: string; B: string }> = {
+  TRUTH: { A: 'True ✅', B: 'Fake ❌' },
+  MARKET: { A: 'Bullish 📈', B: 'Bearish 📉' },
+  VERSUS: { A: 'Side A 🏆', B: 'Side B 🥈' },
+  TIMELINE: { A: 'Soon ⚡', B: 'Later ⏰' },
+  OVER_UNDER: { A: 'Over 🔺', B: 'Under 🔻' },
+  OUTCOME: { A: 'Hit 🎯', B: 'Flop 💥' },
+  NONE: { A: 'Yes', B: 'No' }
+};
+
+// Deep dive report type
+interface DeepDiveReport {
+  type: 'risk' | 'history' | 'sentiment';
+  title: string;
+  content: string;
+  cost: number;  // MANA cost to unlock (default: 5)
+}
+
 interface ClusterSynthesis {
   aiHook: string;           // Viral provocative title (max 40 chars)
   chatQuestion: string;     // Debate-sparking question
@@ -544,133 +576,211 @@ interface ClusterSynthesis {
   searchQuery: string;      // Original title for factual search
   coreQuestion: string;     // Predictable question for betting (e.g., "Will X happen?")
   initialSentiment: number; // AI-predicted sentiment for Side A (0-100, e.g., 60 means 60% A, 40% B)
+  // 🆕 Betting market fields
+  bettingType: BettingType; // Type of prediction market
+  voteOptions: { A: string; B: string }; // Custom labels for A/B options
+  sideA?: string;           // Side A label (from conflict analysis)
+  sideB?: string;           // Side B label (from conflict analysis)
+  // 🆕 Deep dive analysis reports (locked by default)
+  deepDives: DeepDiveReport[];
 }
 
-// Language-specific synthesis prompts
+// Language-specific synthesis prompts with betting market classification
 const SYNTHESIS_PROMPTS: Record<string, string> = {
-  ko: `You are a witty news analyst. Given a cluster of related news articles, synthesize them into a single provocative summary.
+  ko: `You are a witty news analyst for a Prediction Market platform. Synthesize related news articles into a provocative summary WITH betting market classification.
 
 🚨 CRITICAL - 사실관계 왜곡 금지:
 - "누가 → 무엇을 → 받았다/했다"의 관계를 절대 바꾸지 마세요
 - ❌ "A가 상 받음" → "A가 상 뺏음" (동사 왜곡)
-- ❌ "A 때문에 B 위험" → "A가 B 공격" (인과관계 왜곡)
 - ✅ 사실관계를 정확히 유지하면서 자극적으로 표현
+
+**BETTING TYPE CLASSIFICATION (controversyScore >= 6일 때만):**
+- 🕵️ TRUTH: 사실 검증 가능 (진실 vs 가짜, 팩트체크)
+- 📈 MARKET: 가격/지수 예측 (상승 vs 하락, 불마켓 vs 베어마켓)
+- 🥊 VERSUS: 대결 구도 (A vs B, 팀/후보 대결)
+- ⏳ TIMELINE: 시점 예측 (빨리 vs 늦게, 언제 발생?)
+- 📊 OVER_UNDER: 수치 임계값 (X 이상 vs 이하)
+- 🎯 OUTCOME: 결과 예측 (성공 vs 실패, 히트 vs 플롭)
+- NONE: 베팅 불가 (controversyScore < 6 또는 결과 검증 불가)
 
 OUTPUT FORMAT (JSON only):
 {
   "aiHook": "40자 이내의 자극적인 한국어 제목 (반말, 도발적)",
   "chatQuestion": "찬반 토론을 유발하는 질문 (50자 이내)",
-  "controversyScore": 1-10 (사회적 파급력/논란 정도),
-  "coreQuestion": "예측 가능한 베팅 질문 (예: '이 조약이 체결될까?', '주가가 오를까?')",
-  "initialSentiment": 0-100 (A측(긍정/찬성) 지지율 예측, 예: 60이면 A:60%, B:40%)
+  "controversyScore": 1-10,
+  "coreQuestion": "예측 가능한 베팅 질문",
+  "initialSentiment": 0-100,
+  "bettingType": "TRUTH|MARKET|VERSUS|TIMELINE|OVER_UNDER|OUTCOME|NONE",
+  "voteOptions": { "A": "A측 레이블 (이모지 포함)", "B": "B측 레이블 (이모지 포함)" },
+  "sideA": "A측 이름 (3단어 이내)",
+  "sideB": "B측 이름 (3단어 이내)",
+  "deepDives": [
+    { "type": "risk", "title": "📉 Risk Analysis", "content": "이 뉴스의 리스크/부정적 시나리오 분석 (50자)" },
+    { "type": "history", "title": "📜 Historical Context", "content": "관련 역사적 맥락/선례 (50자)" },
+    { "type": "sentiment", "title": "🗣️ Public Sentiment", "content": "현재 여론/반응 분석 (50자)" }
+  ]
 }
 
-RULES:
-- aiHook: 반말 사용, 자극적이고 호기심 유발, 40자 이내
-- chatQuestion: "~일까?", "~vs ~?" 형식
-- controversyScore: 1=일상, 5=화제, 10=대란
-- coreQuestion: 예/아니오로 베팅 가능한 질문, "~할까?", "~될까?" 형식
-- initialSentiment: 현재 여론/상황 기반 A측 승률 예측 (0~100)
-- Output ONLY valid JSON, no explanation`,
+**voteOptions 예시 (타입별):**
+- TRUTH: { "A": "사실이다 ✅", "B": "가짜다 ❌" }
+- MARKET: { "A": "오른다 📈", "B": "내린다 📉" }
+- VERSUS: { "A": "[실제 A측 이름] 🏆", "B": "[실제 B측 이름] 🥈" }
+- TIMELINE: { "A": "빠르다 ⚡", "B": "늦다 ⏰" }
+- OVER_UNDER: { "A": "[목표치] 이상 🔺", "B": "[목표치] 미만 🔻" }
+- OUTCOME: { "A": "성공한다 🎯", "B": "실패한다 💥" }
 
-  en: `You are a witty news analyst. Given a cluster of related news articles, synthesize them into a single provocative summary.
+RULES:
+- bettingType은 controversyScore >= 6일 때만 NONE이 아닌 값 할당
+- voteOptions는 반드시 해당 뉴스에 맞게 커스터마이즈
+- deepDives 3개 모두 반드시 생성 (risk, history, sentiment)
+- Output ONLY valid JSON`,
+
+  en: `You are a witty news analyst for a Prediction Market platform. Synthesize related news articles into a provocative summary WITH betting market classification.
 
 🚨 CRITICAL - Preserve factual accuracy:
 - NEVER change "who did what to whom" relationships
-- ❌ "A won award" → "A stealing award" (verb distortion)
-- ❌ "If A returns, B loses" → "A attacks B" (causality distortion)
 - ✅ Keep facts accurate while making it provocative
 
+**BETTING TYPE CLASSIFICATION (only if controversyScore >= 6):**
+- 🕵️ TRUTH: Fact verification possible (True vs Fake)
+- 📈 MARKET: Price/index prediction (Bullish vs Bearish)
+- 🥊 VERSUS: Head-to-head competition (A vs B)
+- ⏳ TIMELINE: Time-based prediction (Soon vs Later)
+- 📊 OVER_UNDER: Numeric threshold (Over vs Under X)
+- 🎯 OUTCOME: Result prediction (Hit vs Flop)
+- NONE: Not bettable (controversyScore < 6 OR no verifiable outcome)
+
 OUTPUT FORMAT (JSON only):
 {
-  "aiHook": "Provocative English title under 50 chars (casual, edgy)",
+  "aiHook": "Provocative title under 50 chars (casual, edgy)",
   "chatQuestion": "Debate-sparking question under 80 chars",
-  "controversyScore": 1-10 (social impact/controversy level),
-  "coreQuestion": "Predictable betting question (e.g., 'Will this treaty be signed?', 'Will stock price rise?')",
-  "initialSentiment": 0-100 (AI-predicted support for Side A, e.g., 60 means 60% A, 40% B)
+  "controversyScore": 1-10,
+  "coreQuestion": "Predictable betting question",
+  "initialSentiment": 0-100,
+  "bettingType": "TRUTH|MARKET|VERSUS|TIMELINE|OVER_UNDER|OUTCOME|NONE",
+  "voteOptions": { "A": "Side A label with emoji", "B": "Side B label with emoji" },
+  "sideA": "Side A name (max 3 words)",
+  "sideB": "Side B name (max 3 words)",
+  "deepDives": [
+    { "type": "risk", "title": "📉 Risk Analysis", "content": "Risk/negative scenario analysis (50 chars)" },
+    { "type": "history", "title": "📜 Historical Context", "content": "Related historical context/precedent (50 chars)" },
+    { "type": "sentiment", "title": "🗣️ Public Sentiment", "content": "Current public opinion analysis (50 chars)" }
+  ]
 }
 
+**voteOptions examples by type:**
+- TRUTH: { "A": "True ✅", "B": "Fake ❌" }
+- MARKET: { "A": "Bullish 📈", "B": "Bearish 📉" }
+- VERSUS: { "A": "[Actual A name] 🏆", "B": "[Actual B name] 🥈" }
+- TIMELINE: { "A": "Soon ⚡", "B": "Later ⏰" }
+- OVER_UNDER: { "A": "Over [target] 🔺", "B": "Under [target] 🔻" }
+- OUTCOME: { "A": "Hit 🎯", "B": "Flop 💥" }
+
 RULES:
-- aiHook: Casual tone, provocative, curiosity-inducing, under 50 chars
-- chatQuestion: Format like "Is X really...?" or "X vs Y: who wins?"
-- controversyScore: 1=mundane, 5=trending, 10=explosive
-- coreQuestion: Yes/No predictable question for betting, "Will X happen?" format
-- initialSentiment: AI prediction of Side A win probability based on current sentiment (0~100)
-- Output ONLY valid JSON, no explanation`,
+- bettingType only non-NONE if controversyScore >= 6
+- voteOptions MUST be customized for the specific news
+- deepDives: all 3 required (risk, history, sentiment)
+- Output ONLY valid JSON`,
 
-  ja: `あなたは機知に富んだニュースアナリストです。関連ニュース記事のクラスターを1つの刺激的な要約に統合してください。
+  ja: `予測市場プラットフォーム用ニュースアナリストとして、ベッティング分類付きで記事を統合してください。
 
-🚨 重要 - 事実関係の歪曲禁止:
-- 「誰が→何を→した/受けた」の関係を絶対に変えないでください
-- ❌「Aが賞を受賞」→「Aが賞を奪う」（動詞歪曲）
-- ❌「AのせいでBが危機」→「AがBを攻撃」（因果関係歪曲）
-- ✅ 事実を正確に維持しながら刺激的に表現
+🚨 重要 - 事実歪曲禁止
 
-OUTPUT FORMAT (JSON only):
+**ベッティングタイプ (controversyScore >= 6のみ):**
+- 🕵️ TRUTH: ファクトチェック (真実 vs 嘘)
+- 📈 MARKET: 価格予測 (上昇 vs 下落)
+- 🥊 VERSUS: 対決 (A vs B)
+- ⏳ TIMELINE: 時期予測 (早い vs 遅い)
+- 📊 OVER_UNDER: 数値閾値 (以上 vs 以下)
+- 🎯 OUTCOME: 結果予測 (成功 vs 失敗)
+- NONE: ベッティング不可
+
+OUTPUT (JSON):
 {
-  "aiHook": "35文字以内の刺激的な日本語タイトル（カジュアル）",
-  "chatQuestion": "議論を誘発する質問（50文字以内）",
-  "controversyScore": 1-10 (社会的影響度),
-  "coreQuestion": "予測可能なベッティング質問（例：「この条約は締結される？」）",
-  "initialSentiment": 0-100 (A側支持率予測、例：60なら A:60%, B:40%)
+  "aiHook": "35文字以内タイトル",
+  "chatQuestion": "議論質問50文字",
+  "controversyScore": 1-10,
+  "coreQuestion": "予測質問",
+  "initialSentiment": 0-100,
+  "bettingType": "TRUTH|MARKET|VERSUS|TIMELINE|OVER_UNDER|OUTCOME|NONE",
+  "voteOptions": { "A": "A側 絵文字", "B": "B側 絵文字" },
+  "sideA": "A側名",
+  "sideB": "B側名",
+  "deepDives": [
+    { "type": "risk", "title": "📉 リスク", "content": "リスク分析50字" },
+    { "type": "history", "title": "📜 歴史", "content": "歴史的背景50字" },
+    { "type": "sentiment", "title": "🗣️ 世論", "content": "世論分析50字" }
+  ]
 }
+JSONのみ出力`,
 
-RULES:
-- aiHook: カジュアルなトーン、挑発的、好奇心を刺激、35文字以内
-- chatQuestion: 「〜なのか？」「〜vs〜」形式
-- controversyScore: 1=日常、5=話題、10=大騒動
-- coreQuestion: はい/いいえで答えられる予測質問、「〜する？」形式
-- initialSentiment: 現在の世論/状況に基づくA側勝率予測（0〜100）
-- 有効なJSONのみ出力`,
+  de: `Nachrichtenanalyst für Prediction Market. Synthese mit Wettklassifizierung.
 
-  de: `Du bist ein witziger Nachrichtenanalyst. Fasse einen Cluster verwandter Nachrichtenartikel zu einer provokativen Zusammenfassung zusammen.
+🚨 KRITISCH - Fakten nicht verfälschen
 
-🚨 KRITISCH - Fakten nicht verfälschen:
-- NIEMALS "wer tat was wem" Beziehungen ändern
-- ❌ "A gewann Preis" → "A stiehlt Preis" (Verb-Verzerrung)
-- ❌ "Wegen A ist B gefährdet" → "A greift B an" (Kausalitäts-Verzerrung)
-- ✅ Fakten korrekt halten, aber provokant formulieren
+**BETTING-TYPEN (nur wenn controversyScore >= 6):**
+- 🕵️ TRUTH: Faktenprüfung
+- 📈 MARKET: Preisprognose
+- 🥊 VERSUS: Direktvergleich
+- ⏳ TIMELINE: Zeitprognose
+- 📊 OVER_UNDER: Schwellenwert
+- 🎯 OUTCOME: Ergebnisprognose
+- NONE: Nicht wettbar
 
-OUTPUT FORMAT (JSON only):
+OUTPUT (JSON):
 {
-  "aiHook": "Provokativer deutscher Titel unter 50 Zeichen (lässig)",
-  "chatQuestion": "Debatte auslösende Frage unter 80 Zeichen",
-  "controversyScore": 1-10 (gesellschaftliche Auswirkung),
-  "coreQuestion": "Vorhersagbare Wettfrage (z.B., 'Wird dieser Vertrag unterschrieben?')",
-  "initialSentiment": 0-100 (KI-Vorhersage für Seite A, z.B., 60 bedeutet A:60%, B:40%)
+  "aiHook": "Provokativer Titel unter 50 Zeichen",
+  "chatQuestion": "Debatte-Frage unter 80 Zeichen",
+  "controversyScore": 1-10,
+  "coreQuestion": "Vorhersagbare Wettfrage",
+  "initialSentiment": 0-100,
+  "bettingType": "TRUTH|MARKET|VERSUS|TIMELINE|OVER_UNDER|OUTCOME|NONE",
+  "voteOptions": { "A": "Seite A Emoji", "B": "Seite B Emoji" },
+  "sideA": "Seite A Name",
+  "sideB": "Seite B Name",
+  "deepDives": [
+    { "type": "risk", "title": "📉 Risiko", "content": "Risikoanalyse 50 Zeichen" },
+    { "type": "history", "title": "📜 Geschichte", "content": "Historischer Kontext 50 Zeichen" },
+    { "type": "sentiment", "title": "🗣️ Stimmung", "content": "Öffentliche Meinung 50 Zeichen" }
+  ]
 }
+Nur gültiges JSON`,
 
-RULES:
-- aiHook: Lässiger Ton, provokant, neugierig machend, unter 50 Zeichen
-- controversyScore: 1=alltäglich, 5=trending, 10=explosiv
-- coreQuestion: Ja/Nein vorhersagbare Frage, "Wird X passieren?" Format
-- initialSentiment: KI-Vorhersage der A-Seite Gewinnwahrscheinlichkeit (0~100)
-- Gib NUR gültiges JSON aus`,
+  fr: `Analyste pour Prediction Market. Synthèse avec classification de paris.
 
-  fr: `Tu es un analyste d'actualités sarcastique. Synthétise un groupe d'articles connexes en un résumé provocant.
+🚨 CRITIQUE - Ne pas déformer les faits
 
-🚨 CRITIQUE - Ne pas déformer les faits:
-- NE JAMAIS changer les relations "qui a fait quoi à qui"
-- ❌ "A a gagné un prix" → "A vole le prix" (distorsion verbale)
-- ❌ "À cause de A, B est en danger" → "A attaque B" (distorsion causale)
-- ✅ Garder les faits exacts tout en étant provocant
+**TYPES DE PARIS (seulement si controversyScore >= 6):**
+- 🕵️ TRUTH: Vérification des faits
+- 📈 MARKET: Prédiction de prix
+- 🥊 VERSUS: Confrontation
+- ⏳ TIMELINE: Prédiction temporelle
+- 📊 OVER_UNDER: Seuil numérique
+- 🎯 OUTCOME: Prédiction de résultat
+- NONE: Non pariable
 
-OUTPUT FORMAT (JSON only):
+OUTPUT (JSON):
 {
-  "aiHook": "Titre français provocant de moins de 50 caractères (familier)",
-  "chatQuestion": "Question déclenchant le débat de moins de 80 caractères",
-  "controversyScore": 1-10 (impact social/niveau de controverse),
-  "coreQuestion": "Question prédictive pour paris (ex: 'Ce traité sera-t-il signé?')",
-  "initialSentiment": 0-100 (prédiction IA pour le côté A, ex: 60 signifie A:60%, B:40%)
+  "aiHook": "Titre provocant moins de 50 caractères",
+  "chatQuestion": "Question débat moins de 80 caractères",
+  "controversyScore": 1-10,
+  "coreQuestion": "Question prédictive",
+  "initialSentiment": 0-100,
+  "bettingType": "TRUTH|MARKET|VERSUS|TIMELINE|OVER_UNDER|OUTCOME|NONE",
+  "voteOptions": { "A": "Côté A emoji", "B": "Côté B emoji" },
+  "sideA": "Nom côté A",
+  "sideB": "Nom côté B",
+  "deepDives": [
+    { "type": "risk", "title": "📉 Risque", "content": "Analyse de risque 50 caractères" },
+    { "type": "history", "title": "📜 Histoire", "content": "Contexte historique 50 caractères" },
+    { "type": "sentiment", "title": "🗣️ Opinion", "content": "Opinion publique 50 caractères" }
+  ]
 }
-
-RULES:
-- aiHook: Ton décontracté, provocant, suscitant la curiosité, moins de 50 caractères
-- controversyScore: 1=banal, 5=tendance, 10=explosif
-- coreQuestion: Question oui/non prédictive, format "Est-ce que X va arriver?"
-- initialSentiment: Prédiction IA de la probabilité de victoire du côté A (0~100)
-- Ne produis QUE du JSON valide`
+JSON valide uniquement`
 };
+
+// Valid betting types for validation
+const VALID_BETTING_TYPES: readonly BettingType[] = ['TRUTH', 'MARKET', 'VERSUS', 'TIMELINE', 'OVER_UNDER', 'OUTCOME', 'NONE'];
 
 // Synthesize a cluster using Gemini AI
 async function synthesizeCluster(
@@ -688,7 +798,7 @@ async function synthesizeCluster(
     const model = genAI.getGenerativeModel({ 
       model: 'gemini-2.0-flash-lite',
       generationConfig: {
-        maxOutputTokens: 200,
+        maxOutputTokens: 600,  // Increased for betting + deepDives
         temperature: 0.8,
       }
     });
@@ -733,26 +843,75 @@ Generate synthesis:`;
 
     const parsed = JSON.parse(jsonMatch[0]);
     
+    // Validate and normalize betting type
+    const controversyScore = Math.min(10, Math.max(1, parsed.controversyScore || 5));
+    let bettingType: BettingType = VALID_BETTING_TYPES.includes(parsed.bettingType) ? parsed.bettingType : 'NONE';
+    
+    // Enforce: bettingType must be NONE if controversyScore < 6
+    if (controversyScore < 6 && bettingType !== 'NONE') {
+      console.log(`[Synthesis] Downgrading bettingType to NONE: score=${controversyScore}`);
+      bettingType = 'NONE';
+    }
+    
+    // Parse voteOptions with fallback to defaults
+    let voteOptions: { A: string; B: string } = DEFAULT_VOTE_OPTIONS[bettingType];
+    if (parsed.voteOptions && typeof parsed.voteOptions === 'object') {
+      voteOptions = {
+        A: parsed.voteOptions.A || voteOptions.A,
+        B: parsed.voteOptions.B || voteOptions.B
+      };
+    }
+    
+    // Parse deepDives with fallback to defaults
+    const defaultDeepDives: DeepDiveReport[] = [
+      { type: 'risk', title: '📉 Risk Analysis', content: 'Potential risks and negative scenarios.', cost: 5 },
+      { type: 'history', title: '📜 Historical Context', content: 'Related historical precedents.', cost: 5 },
+      { type: 'sentiment', title: '🗣️ Public Sentiment', content: 'Current public opinion analysis.', cost: 5 }
+    ];
+    
+    let deepDives: DeepDiveReport[] = defaultDeepDives;
+    if (Array.isArray(parsed.deepDives) && parsed.deepDives.length >= 3) {
+      deepDives = parsed.deepDives.slice(0, 3).map((dd: any, idx: number) => ({
+        type: ['risk', 'history', 'sentiment'][idx] as 'risk' | 'history' | 'sentiment',
+        title: dd.title || defaultDeepDives[idx].title,
+        content: dd.content || defaultDeepDives[idx].content,
+        cost: 5  // Fixed MANA cost
+      }));
+    }
+    
     return {
       aiHook: parsed.aiHook || cluster.representativeTitle.substring(0, 40),
       chatQuestion: parsed.chatQuestion || `${cluster.representativeTitle}. What do you think?`,
-      controversyScore: Math.min(10, Math.max(1, parsed.controversyScore || 5)),
+      controversyScore,
       searchQuery: cluster.representativeTitle,  // Original title for factual search
       coreQuestion: parsed.coreQuestion || parsed.chatQuestion || `${cluster.representativeTitle}?`,
-      initialSentiment: Math.min(100, Math.max(0, parsed.initialSentiment || 50))  // Default to 50-50 if not provided
+      initialSentiment: Math.min(100, Math.max(0, parsed.initialSentiment || 50)),
+      // New betting market fields
+      bettingType,
+      voteOptions,
+      sideA: parsed.sideA || voteOptions.A.replace(/\s*[\p{Emoji}\u200d]+\s*/gu, '').trim(),
+      sideB: parsed.sideB || voteOptions.B.replace(/\s*[\p{Emoji}\u200d]+\s*/gu, '').trim(),
+      deepDives
     };
   } catch (error) {
     console.warn(`[Synthesis] Failed for cluster ${cluster.id}:`, 
       error instanceof Error ? error.message : 'Unknown error');
     
-    // Fallback synthesis
+    // Fallback synthesis with default betting fields
     return {
       aiHook: cluster.representativeTitle.substring(0, 40),
       chatQuestion: `${cluster.representativeTitle}. What do you think?`,
       controversyScore: 5,
       searchQuery: cluster.representativeTitle,
       coreQuestion: `${cluster.representativeTitle}?`,
-      initialSentiment: 50  // Default to 50-50
+      initialSentiment: 50,
+      bettingType: 'NONE',
+      voteOptions: DEFAULT_VOTE_OPTIONS['NONE'],
+      deepDives: [
+        { type: 'risk', title: '📉 Risk Analysis', content: 'Potential risks and negative scenarios.', cost: 5 },
+        { type: 'history', title: '📜 Historical Context', content: 'Related historical precedents.', cost: 5 },
+        { type: 'sentiment', title: '🗣️ Public Sentiment', content: 'Current public opinion analysis.', cost: 5 }
+      ]
     };
   }
 }
@@ -1222,7 +1381,14 @@ async function fetchAndProcessCategory(
         socialTag,  // 🔥 HOT, ⚡ LIVE, 💬 DEBATE, or null
         // 🆕 Market Maker Fields (Step 6)
         coreQuestion: synthesis.coreQuestion,  // Predictable betting question
-        initialSentiment: synthesis.initialSentiment  // AI-predicted A-side sentiment (0-100)
+        initialSentiment: synthesis.initialSentiment,  // AI-predicted A-side sentiment (0-100)
+        // 🆕 Prediction Market Fields (6 betting types)
+        bettingType: synthesis.bettingType,  // TRUTH, MARKET, VERSUS, etc.
+        voteOptions: synthesis.voteOptions,  // Custom vote labels with emojis
+        sideA: synthesis.sideA,  // Side A name
+        sideB: synthesis.sideB,  // Side B name
+        // 🆕 Deep Dive Reports (locked by default)
+        deepDives: synthesis.deepDives
       };
     });
     
@@ -1524,6 +1690,16 @@ export interface NewsItem {
   // 🆕 Market Maker Fields (Step 6)
   coreQuestion?: string;  // Predictable betting question (e.g., "Will this happen?")
   initialSentiment?: number;  // AI-predicted A-side sentiment (0-100, e.g., 60 means 60% A, 40% B)
+  // 🆕 Prediction Market Fields (6 betting types)
+  bettingType?: BettingType;  // TRUTH, MARKET, VERSUS, TIMELINE, OVER_UNDER, OUTCOME, NONE
+  voteOptions?: { A: string; B: string };  // Custom vote labels with emojis
+  // 🆕 Deep Dive Reports (locked by default, unlock with MANA)
+  deepDives?: Array<{
+    type: 'risk' | 'history' | 'sentiment';
+    title: string;
+    content: string;
+    cost: number;
+  }>;
 }
 
 export interface CachedNews {
