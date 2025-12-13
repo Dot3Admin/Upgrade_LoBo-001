@@ -1,13 +1,11 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useGhostWallet, NewsOdds } from "@/hooks/useGhostWallet";
 import { getTierByPoints } from "@/utils/tierSystem";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
-import { Zap, Target, Loader2, ExternalLink, Search, Lock, Unlock, MessageCircle, Send, Clock } from "lucide-react";
+import { Target, Loader2, ExternalLink, Search, Lock, Unlock, Clock, Zap } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 export type BettingType = 'TRUTH' | 'MARKET' | 'VERSUS' | 'TIMELINE' | 'OVER_UNDER' | 'OUTCOME' | 'NONE';
@@ -39,6 +37,11 @@ interface PredictionModalTranslations {
   insufficientMana: string;
   analysisUnlocked: string;
   open: string;
+  vs: string;
+  addMana: string;
+  potentialWin: string;
+  currentBet: string;
+  tapToBet: string;
 }
 
 const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
@@ -67,6 +70,11 @@ const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
     insufficientMana: 'MANA 부족',
     analysisUnlocked: '🔓 분석 잠금 해제!',
     open: '진행중',
+    vs: 'VS',
+    addMana: '+50 MANA',
+    potentialWin: '예상 획득',
+    currentBet: '베팅',
+    tapToBet: '탭하여 베팅',
   },
   en: {
     title: 'Prediction Terminal',
@@ -93,6 +101,11 @@ const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
     insufficientMana: 'Insufficient MANA',
     analysisUnlocked: '🔓 Analysis Unlocked!',
     open: 'OPEN',
+    vs: 'VS',
+    addMana: '+50 MANA',
+    potentialWin: 'Potential Win',
+    currentBet: 'Betting',
+    tapToBet: 'Tap to bet',
   },
   ja: {
     title: '予測ターミナル',
@@ -119,6 +132,11 @@ const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
     insufficientMana: 'MANAが不足しています',
     analysisUnlocked: '🔓 分析がアンロックされました！',
     open: '進行中',
+    vs: 'VS',
+    addMana: '+50 MANA',
+    potentialWin: '予想獲得',
+    currentBet: 'ベット',
+    tapToBet: 'タップしてベット',
   },
   zh: {
     title: '预测终端',
@@ -145,6 +163,11 @@ const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
     insufficientMana: 'MANA不足',
     analysisUnlocked: '🔓 分析已解锁！',
     open: '进行中',
+    vs: 'VS',
+    addMana: '+50 MANA',
+    potentialWin: '预计获得',
+    currentBet: '投注',
+    tapToBet: '点击投注',
   },
   de: {
     title: 'Vorhersage-Terminal',
@@ -171,6 +194,11 @@ const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
     insufficientMana: 'Nicht genügend MANA',
     analysisUnlocked: '🔓 Analyse freigeschaltet!',
     open: 'OFFEN',
+    vs: 'VS',
+    addMana: '+50 MANA',
+    potentialWin: 'Potenzieller Gewinn',
+    currentBet: 'Einsatz',
+    tapToBet: 'Tippen zum Wetten',
   },
   fr: {
     title: 'Terminal de Prédiction',
@@ -197,6 +225,11 @@ const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
     insufficientMana: 'MANA insuffisant',
     analysisUnlocked: '🔓 Analyse débloquée!',
     open: 'OUVERT',
+    vs: 'VS',
+    addMana: '+50 MANA',
+    potentialWin: 'Gain potentiel',
+    currentBet: 'Mise',
+    tapToBet: 'Appuyez pour parier',
   },
 };
 
@@ -237,9 +270,15 @@ interface PredictionModalProps {
   briefingA?: string;
   briefingB?: string;
   languageCode?: string;
+  sentimentScore?: number;
+  controversyScore?: number;
 }
 
-const QUICK_AMOUNTS = [50, 100, 250, 500];
+interface PopupAnimation {
+  id: number;
+  x: number;
+  side: "A" | "B";
+}
 
 const getLocalizedDeepDives = (t: PredictionModalTranslations): DeepDiveReport[] => [
   { type: 'risk', title: t.riskAssessment, content: 'Analysis of potential risks and volatility factors affecting this prediction outcome based on historical patterns and current market conditions.', cost: 5 },
@@ -248,9 +287,30 @@ const getLocalizedDeepDives = (t: PredictionModalTranslations): DeepDiveReport[]
 ];
 
 const ECONOMY_CONFIG = {
-  MAX_BET_PERCENTAGE: 0.5,      // 50%
-  MICRO_BET_THRESHOLD: 100,     // 잔액 < 100이면 100% 허용
-  MIN_BET_AMOUNT: 10,           // 최소 베팅
+  MAX_BET_PERCENTAGE: 0.5,
+  MICRO_BET_THRESHOLD: 100,
+  MIN_BET_AMOUNT: 10,
+  TAP_INCREMENT: 50,
+};
+
+const calculateDynamicOdds = (sentimentScore?: number, controversyScore?: number) => {
+  let oddsA = 1.90;
+  let oddsB = 1.90;
+  
+  if (sentimentScore !== undefined) {
+    const adjustment = sentimentScore * 0.5;
+    oddsA = Math.max(1.2, Math.min(3.0, 1.90 - adjustment));
+    oddsB = Math.max(1.2, Math.min(3.0, 1.90 + adjustment));
+  }
+  
+  if (controversyScore !== undefined && controversyScore > 5) {
+    const spreadIncrease = (controversyScore - 5) * 0.1;
+    const midpoint = (oddsA + oddsB) / 2;
+    oddsA = Math.max(1.2, Math.min(3.0, midpoint - spreadIncrease));
+    oddsB = Math.max(1.2, Math.min(3.0, midpoint + spreadIncrease));
+  }
+  
+  return { oddsA, oddsB };
 };
 
 export function PredictionModal({
@@ -268,13 +328,15 @@ export function PredictionModal({
   briefingA,
   briefingB,
   languageCode = "en",
+  sentimentScore,
+  controversyScore,
 }: PredictionModalProps) {
   const { user, placeBet, isBetting, fetchOdds, refetchUser } = useGhostWallet();
   const { toast } = useToast();
   const t = getTranslation(languageCode);
   
-  const [choice, setChoice] = useState<"A" | "B">(initialChoice);
-  const [amount, setAmount] = useState(100);
+  const [choice, setChoice] = useState<"A" | "B" | null>(null);
+  const [amount, setAmount] = useState(0);
   const [odds, setOdds] = useState<NewsOdds | null>(null);
   const [isLoadingOdds, setIsLoadingOdds] = useState(false);
   const [unlockedDeepDives, setUnlockedDeepDives] = useState<Set<number>>(new Set());
@@ -282,6 +344,9 @@ export function PredictionModal({
   const [isReadyToPredict, setIsReadyToPredict] = useState(false);
   const [countdown, setCountdown] = useState(3);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const longPressRef = useRef<NodeJS.Timeout | null>(null);
+  const [popups, setPopups] = useState<PopupAnimation[]>([]);
+  const popupIdRef = useRef(0);
   const [aiQuestion, setAiQuestion] = useState("");
   const [aiResponse, setAiResponse] = useState<string | null>(null);
   const [isAskingAi, setIsAskingAi] = useState(false);
@@ -290,9 +355,9 @@ export function PredictionModal({
   const displaySideA = voteOptions?.A || sideA || "Option A";
   const displaySideB = voteOptions?.B || sideB || "Option B";
 
-  useEffect(() => {
-    setChoice(initialChoice);
-  }, [initialChoice]);
+  const dynamicOdds = calculateDynamicOdds(sentimentScore, controversyScore);
+  const effectiveOddsA = odds?.oddsA ?? dynamicOdds.oddsA;
+  const effectiveOddsB = odds?.oddsB ?? dynamicOdds.oddsB;
 
   useEffect(() => {
     if (isOpen && newsId) {
@@ -306,6 +371,9 @@ export function PredictionModal({
 
   useEffect(() => {
     if (isOpen) {
+      setChoice(null);
+      setAmount(0);
+      setPopups([]);
       setIsReadyToPredict(false);
       setCountdown(3);
       setUnlockedDeepDives(() => new Set());
@@ -326,11 +394,19 @@ export function PredictionModal({
         clearInterval(timerRef.current);
         timerRef.current = null;
       }
+      if (longPressRef.current) {
+        clearInterval(longPressRef.current);
+        longPressRef.current = null;
+      }
     }
     return () => {
       if (timerRef.current) {
         clearInterval(timerRef.current);
         timerRef.current = null;
+      }
+      if (longPressRef.current) {
+        clearInterval(longPressRef.current);
+        longPressRef.current = null;
       }
     };
   }, [isOpen]);
@@ -369,24 +445,68 @@ export function PredictionModal({
   if (!user) return null;
 
   const tier = getTierByPoints(user.points);
-  const currentOdds = choice === "A" ? (odds?.oddsA ?? 1.9) : (odds?.oddsB ?? 1.9);
-  const returnMultiplierA = (odds?.oddsA ?? 1.9).toFixed(2);
-  const returnMultiplierB = (odds?.oddsB ?? 1.9).toFixed(2);
+  const currentOdds = choice === "A" ? effectiveOddsA : effectiveOddsB;
+  const returnMultiplierA = effectiveOddsA.toFixed(2);
+  const returnMultiplierB = effectiveOddsB.toFixed(2);
   const potentialWin = Math.floor(amount * currentOdds);
   
-  // Economy safeguard: 50% cap unless micro-balance
   const isMicroBalance = user.points < ECONOMY_CONFIG.MICRO_BET_THRESHOLD;
   const maxBetByPercentage = isMicroBalance 
     ? user.points 
     : Math.floor(user.points * ECONOMY_CONFIG.MAX_BET_PERCENTAGE);
   const maxAmount = Math.max(maxBetByPercentage, ECONOMY_CONFIG.MIN_BET_AMOUNT);
-  const showDiversifyWarning = !isMicroBalance && user.points >= 100;
+
+  const addPopup = (side: "A" | "B") => {
+    const id = popupIdRef.current++;
+    const x = Math.random() * 40 - 20;
+    setPopups(prev => [...prev, { id, x, side }]);
+    setTimeout(() => {
+      setPopups(prev => prev.filter(p => p.id !== id));
+    }, 800);
+  };
+
+  const addBet = (side: "A" | "B") => {
+    if (choice !== side) {
+      setChoice(side);
+      const initialBet = Math.min(ECONOMY_CONFIG.TAP_INCREMENT, maxAmount);
+      setAmount(initialBet);
+      addPopup(side);
+    } else {
+      if (amount >= maxAmount) return;
+      const newAmount = amount + ECONOMY_CONFIG.TAP_INCREMENT;
+      if (newAmount <= maxAmount) {
+        setAmount(newAmount);
+        addPopup(side);
+      } else {
+        setAmount(maxAmount);
+        addPopup(side);
+      }
+    }
+  };
+
+  const handleTap = (side: "A" | "B") => {
+    addBet(side);
+  };
+
+  const handleLongPressStart = (side: "A" | "B") => {
+    if (longPressRef.current) clearInterval(longPressRef.current);
+    longPressRef.current = setInterval(() => {
+      addBet(side);
+    }, 150);
+  };
+
+  const handleLongPressEnd = () => {
+    if (longPressRef.current) {
+      clearInterval(longPressRef.current);
+      longPressRef.current = null;
+    }
+  };
 
   const handlePredict = async () => {
-    if (amount < 10 || amount > maxAmount) {
+    if (!choice || amount < ECONOMY_CONFIG.MIN_BET_AMOUNT || amount > maxAmount) {
       toast({
-        title: "Invalid Amount",
-        description: `Contribution must be between 10 and ${maxAmount} MANA`,
+        title: t.invalidAmount,
+        description: `Bet must be between ${ECONOMY_CONFIG.MIN_BET_AMOUNT} and ${maxAmount} MANA`,
         variant: "destructive",
       });
       return;
@@ -401,14 +521,14 @@ export function PredictionModal({
       });
 
       toast({
-        title: "🎯 Prediction Submitted!",
-        description: `Projected return: ${result.bet.potentialWin} MANA`,
+        title: t.predictionSubmitted,
+        description: `${t.potentialWin}: ${result.bet.potentialWin} MANA`,
       });
       
       onClose();
     } catch (error: any) {
       toast({
-        title: "Prediction Failed",
+        title: t.predictionFailed,
         description: error.message || "Could not submit prediction",
         variant: "destructive",
       });
@@ -423,7 +543,7 @@ export function PredictionModal({
   const handleUnlockDeepDive = async (index: number, cost: number) => {
     if (!user || user.points < cost) {
       toast({
-        title: "Insufficient MANA",
+        title: t.insufficientMana,
         description: `You need ${cost} MANA to unlock this analysis.`,
         variant: "destructive",
       });
@@ -435,7 +555,7 @@ export function PredictionModal({
     await refetchUser();
     setIsUnlocking(null);
     toast({
-      title: "🔓 Analysis Unlocked!",
+      title: t.analysisUnlocked,
       description: `Deep dive report is now available.`,
     });
   };
@@ -503,218 +623,234 @@ export function PredictionModal({
             </div>
           </div>
 
-          {/* 🎯 Combined Analyst Briefing + Betting Cards */}
-          <div className="space-y-2" data-testid="analyst-briefing-section">
+          <div className="space-y-3" data-testid="analyst-briefing-section">
             <p className="text-xs text-slate-500 uppercase tracking-wide">{t.analystBriefing}</p>
-            <div className="grid grid-cols-2 gap-3" data-testid="prediction-buttons">
-              {/* Side A Card */}
+            
+            <div className="flex flex-col gap-3" data-testid="prediction-buttons">
               <button
-                onClick={() => setChoice("A")}
-                className={`flex flex-col p-3 rounded-xl transition-all duration-300 border-2 text-left ${
+                onClick={() => handleTap("A")}
+                onMouseDown={() => handleLongPressStart("A")}
+                onMouseUp={handleLongPressEnd}
+                onMouseLeave={handleLongPressEnd}
+                onTouchStart={() => handleLongPressStart("A")}
+                onTouchEnd={handleLongPressEnd}
+                className={`relative flex flex-col p-4 rounded-xl transition-all duration-300 border-2 text-left select-none ${
                   choice === "A"
                     ? "border-cyan-500 bg-cyan-500/10 scale-[1.02] shadow-lg shadow-cyan-500/20"
                     : "border-slate-600 bg-slate-800/30 hover:border-cyan-500/50 hover:bg-slate-800/50"
                 }`}
                 data-testid="predict-a-button"
               >
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-xl">{bettingConfig.icon}</span>
-                  <span className={`font-bold ${choice === "A" ? "text-cyan-300" : "text-slate-300"}`}>
-                    {displaySideA}
-                  </span>
+                <AnimatePresence>
+                  {popups.filter(p => p.side === "A").map(popup => (
+                    <motion.div
+                      key={popup.id}
+                      initial={{ opacity: 1, y: 0, x: popup.x }}
+                      animate={{ opacity: 0, y: -40 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.8, ease: "easeOut" }}
+                      className="absolute top-0 left-1/2 -translate-x-1/2 pointer-events-none z-10"
+                    >
+                      <span className="text-cyan-400 font-bold text-lg">+50</span>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+                
+                <div className="flex items-center justify-between w-full mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xl">{bettingConfig.icon}</span>
+                    <span className={`font-bold text-lg ${choice === "A" ? "text-cyan-300" : "text-slate-300"}`}>
+                      {displaySideA}
+                    </span>
+                  </div>
+                  <Badge
+                    variant="secondary"
+                    className={`font-mono text-sm ${
+                      choice === "A" ? "bg-cyan-500/30 text-cyan-200" : "bg-slate-700 text-slate-400"
+                    }`}
+                  >
+                    x{returnMultiplierA}
+                  </Badge>
                 </div>
+                
                 {(briefingA || sideA) && (
-                  <p className="text-xs text-slate-400 line-clamp-3 mb-3 flex-1">
+                  <p className="text-xs text-slate-400 line-clamp-2 mb-2">
                     {briefingA || sideA}
                   </p>
                 )}
-                <Badge
-                  variant="secondary"
-                  className={`self-start font-mono text-sm ${
-                    choice === "A" ? "bg-cyan-500/30 text-cyan-200" : "bg-slate-700 text-slate-400"
-                  }`}
-                >
-                  x{returnMultiplierA}
-                </Badge>
+                
+                {choice === "A" && amount > 0 && (
+                  <div className="mt-2 pt-2 border-t border-cyan-500/30">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-cyan-400">{t.currentBet}</span>
+                      <span className="text-lg font-bold text-cyan-300">{amount} MANA</span>
+                    </div>
+                  </div>
+                )}
+                
+                {choice !== "A" && (
+                  <p className="text-xs text-slate-500 mt-2">{t.tapToBet}</p>
+                )}
               </button>
 
-              {/* Side B Card */}
+              <div className="flex items-center justify-center py-1">
+                <div className="flex-1 h-px bg-gradient-to-r from-transparent via-slate-600 to-transparent" />
+                <span className="px-4 text-xl font-black text-slate-400 tracking-wider">{t.vs}</span>
+                <div className="flex-1 h-px bg-gradient-to-r from-transparent via-slate-600 to-transparent" />
+              </div>
+
               <button
-                onClick={() => setChoice("B")}
-                className={`flex flex-col p-3 rounded-xl transition-all duration-300 border-2 text-left ${
+                onClick={() => handleTap("B")}
+                onMouseDown={() => handleLongPressStart("B")}
+                onMouseUp={handleLongPressEnd}
+                onMouseLeave={handleLongPressEnd}
+                onTouchStart={() => handleLongPressStart("B")}
+                onTouchEnd={handleLongPressEnd}
+                className={`relative flex flex-col p-4 rounded-xl transition-all duration-300 border-2 text-left select-none ${
                   choice === "B"
                     ? "border-purple-500 bg-purple-500/10 scale-[1.02] shadow-lg shadow-purple-500/20"
                     : "border-slate-600 bg-slate-800/30 hover:border-purple-500/50 hover:bg-slate-800/50"
                 }`}
                 data-testid="predict-b-button"
               >
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-xl">🆚</span>
-                  <span className={`font-bold ${choice === "B" ? "text-purple-300" : "text-slate-300"}`}>
-                    {displaySideB}
-                  </span>
+                <AnimatePresence>
+                  {popups.filter(p => p.side === "B").map(popup => (
+                    <motion.div
+                      key={popup.id}
+                      initial={{ opacity: 1, y: 0, x: popup.x }}
+                      animate={{ opacity: 0, y: -40 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.8, ease: "easeOut" }}
+                      className="absolute top-0 left-1/2 -translate-x-1/2 pointer-events-none z-10"
+                    >
+                      <span className="text-purple-400 font-bold text-lg">+50</span>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+                
+                <div className="flex items-center justify-between w-full mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xl">🆚</span>
+                    <span className={`font-bold text-lg ${choice === "B" ? "text-purple-300" : "text-slate-300"}`}>
+                      {displaySideB}
+                    </span>
+                  </div>
+                  <Badge
+                    variant="secondary"
+                    className={`font-mono text-sm ${
+                      choice === "B" ? "bg-purple-500/30 text-purple-200" : "bg-slate-700 text-slate-400"
+                    }`}
+                  >
+                    x{returnMultiplierB}
+                  </Badge>
                 </div>
+                
                 {(briefingB || sideB) && (
-                  <p className="text-xs text-slate-400 line-clamp-3 mb-3 flex-1">
+                  <p className="text-xs text-slate-400 line-clamp-2 mb-2">
                     {briefingB || sideB}
                   </p>
                 )}
-                <Badge
-                  variant="secondary"
-                  className={`self-start font-mono text-sm ${
-                    choice === "B" ? "bg-purple-500/30 text-purple-200" : "bg-slate-700 text-slate-400"
-                  }`}
-                >
-                  x{returnMultiplierB}
-                </Badge>
+                
+                {choice === "B" && amount > 0 && (
+                  <div className="mt-2 pt-2 border-t border-purple-500/30">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-purple-400">{t.currentBet}</span>
+                      <span className="text-lg font-bold text-purple-300">{amount} MANA</span>
+                    </div>
+                  </div>
+                )}
+                
+                {choice !== "B" && (
+                  <p className="text-xs text-slate-500 mt-2">{t.tapToBet}</p>
+                )}
               </button>
             </div>
           </div>
 
-          {/* Deep Dive Analysis - Always rendered */}
+          {choice && amount > 0 && (
+            <div className="p-4 bg-slate-800/50 rounded-lg border border-slate-700 space-y-2">
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-slate-400">{t.balance}</span>
+                <span className={`${tier.color} font-medium`}>{user.points.toLocaleString()} MANA</span>
+              </div>
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-slate-400">{t.currentBet}</span>
+                <span className="text-amber-400 font-medium">-{amount.toLocaleString()} MANA</span>
+              </div>
+              <div className="flex justify-between items-center pt-2 border-t border-slate-700">
+                <span className="text-slate-300 font-medium">{t.potentialWin}</span>
+                <span className="text-xl font-bold bg-gradient-to-r from-purple-400 to-cyan-400 bg-clip-text text-transparent">
+                  +{potentialWin.toLocaleString()} MANA
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 text-center">
+                x{(choice === "A" ? returnMultiplierA : returnMultiplierB)} {t.multiplier}
+              </p>
+            </div>
+          )}
+
           <div className="space-y-2" data-testid="deep-dives-section">
-              <p className="text-xs text-slate-500 uppercase tracking-wide">{t.deepDiveAnalysis}</p>
-              <div className="grid gap-2">
-                {(deepDives.length > 0 ? deepDives : getLocalizedDeepDives(t)).map((dive, idx) => {
-                  const isUnlocked = unlockedDeepDives.has(idx);
-                  const isCurrentlyUnlocking = isUnlocking === idx;
-                  return (
-                    <div 
-                      key={idx}
-                      className={`relative p-3 rounded-lg border transition-all ${
-                        isUnlocked 
-                          ? 'bg-slate-800/70 border-slate-600' 
-                          : 'bg-slate-800/30 border-slate-700/50'
-                      }`}
-                      data-testid={`deep-dive-card-${idx}`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg">{getDeepDiveIcon(dive.type)}</span>
-                          <span className="text-sm font-medium text-slate-200">{dive.title}</span>
-                        </div>
-                        {!isUnlocked && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2 text-xs border-amber-500/50 text-amber-400 hover:bg-amber-500/20"
-                            onClick={() => handleUnlockDeepDive(idx, dive.cost)}
-                            disabled={isCurrentlyUnlocking}
-                            data-testid={`unlock-deep-dive-${idx}`}
-                          >
-                            {isCurrentlyUnlocking ? (
-                              <Loader2 className="w-3 h-3 animate-spin" />
-                            ) : (
-                              <>
-                                <Unlock className="w-3 h-3 mr-1" />
-                                {dive.cost} MANA
-                              </>
-                            )}
-                          </Button>
-                        )}
-                      </div>
-                      <div className={`mt-2 text-sm text-slate-400 ${!isUnlocked ? 'blur-sm select-none' : ''}`}>
-                        {isUnlocked ? dive.content : dive.content.substring(0, 100) + '...'}
+            <p className="text-xs text-slate-500 uppercase tracking-wide">{t.deepDiveAnalysis}</p>
+            <div className="grid gap-2">
+              {(deepDives.length > 0 ? deepDives : getLocalizedDeepDives(t)).map((dive, idx) => {
+                const isUnlocked = unlockedDeepDives.has(idx);
+                const isCurrentlyUnlocking = isUnlocking === idx;
+                return (
+                  <div 
+                    key={idx}
+                    className={`relative p-3 rounded-lg border transition-all ${
+                      isUnlocked 
+                        ? 'bg-slate-800/70 border-slate-600' 
+                        : 'bg-slate-800/30 border-slate-700/50'
+                    }`}
+                    data-testid={`deep-dive-card-${idx}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg">{getDeepDiveIcon(dive.type)}</span>
+                        <span className="text-sm font-medium text-slate-200">{dive.title}</span>
                       </div>
                       {!isUnlocked && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-slate-900/40 rounded-lg backdrop-blur-[2px] pointer-events-none">
-                          <div className="flex items-center gap-1 text-amber-400 text-xs font-medium">
-                            <Lock className="w-3 h-3" />
-                            {t.unlockFor} {dive.cost} MANA
-                          </div>
-                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-xs border-amber-500/50 text-amber-400 hover:bg-amber-500/20"
+                          onClick={() => handleUnlockDeepDive(idx, dive.cost)}
+                          disabled={isCurrentlyUnlocking}
+                          data-testid={`unlock-deep-dive-${idx}`}
+                        >
+                          {isCurrentlyUnlocking ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <>
+                              <Unlock className="w-3 h-3 mr-1" />
+                              {dive.cost} MANA
+                            </>
+                          )}
+                        </Button>
                       )}
                     </div>
-                  );
-                })}
-              </div>
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex justify-between items-center">
-              <span className="text-sm text-slate-400">{t.manaContribution}</span>
-              <div className="text-right">
-                <span className={`text-sm ${tier.color}`}>
-                  {t.balance}: {user.points.toLocaleString()} MANA
-                </span>
-                {showDiversifyWarning && (
-                  <p className="text-xs text-amber-400">
-                    {t.maxCap}: {maxAmount}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <Input
-                type="number"
-                value={amount}
-                onChange={(e) => setAmount(Math.max(10, Math.min(maxAmount, parseInt(e.target.value) || 10)))}
-                className="bg-slate-800 border-slate-600 text-center text-xl font-bold focus:border-purple-500"
-                min={10}
-                max={maxAmount}
-                data-testid="contribution-amount-input"
-              />
-              <span className="text-purple-400 font-medium">MANA</span>
-            </div>
-
-            <Slider
-              value={[amount]}
-              onValueChange={([val]) => setAmount(val)}
-              min={10}
-              max={maxAmount}
-              step={10}
-              className="py-2"
-            />
-
-            <div className="flex gap-2">
-              {QUICK_AMOUNTS.filter((a) => a <= maxAmount).map((quickAmount) => (
-                <Button
-                  key={quickAmount}
-                  variant="outline"
-                  size="sm"
-                  className={`flex-1 ${
-                    amount === quickAmount
-                      ? "border-purple-500 bg-purple-500/20 text-purple-300"
-                      : "border-slate-600 text-slate-400"
-                  }`}
-                  onClick={() => setAmount(quickAmount)}
-                >
-                  {quickAmount}
-                </Button>
-              ))}
-              <Button
-                variant="outline"
-                size="sm"
-                className="flex-1 border-cyan-500/50 text-cyan-400"
-                onClick={() => setAmount(maxAmount)}
-              >
-                MAX
-              </Button>
-            </div>
-          </div>
-
-          <div className="p-4 bg-gradient-to-r from-purple-500/10 to-cyan-500/10 rounded-lg border border-purple-500/30">
-            <div className="flex justify-between items-center">
-              <div className="flex items-center gap-2">
-                <Zap className="w-5 h-5 text-purple-400" />
-                <span className="text-slate-300">{t.projectedReturn}</span>
-              </div>
-              <div className="text-right">
-                <p className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-cyan-400 bg-clip-text text-transparent">
-                  +{potentialWin.toLocaleString()} MANA
-                </p>
-                <p className="text-xs text-slate-500">
-                  x{choice === "A" ? returnMultiplierA : returnMultiplierB} {t.multiplier}
-                </p>
-              </div>
+                    <div className={`mt-2 text-sm text-slate-400 ${!isUnlocked ? 'blur-sm select-none' : ''}`}>
+                      {isUnlocked ? dive.content : dive.content.substring(0, 100) + '...'}
+                    </div>
+                    {!isUnlocked && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-slate-900/40 rounded-lg backdrop-blur-[2px] pointer-events-none">
+                        <div className="flex items-center gap-1 text-amber-400 text-xs font-medium">
+                          <Lock className="w-3 h-3" />
+                          {t.unlockFor} {dive.cost} MANA
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
 
           <Button
-            className="w-full h-14 bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-700 hover:to-cyan-700 text-white font-bold text-lg shadow-lg shadow-purple-500/20 transition-transform active:scale-95"
+            className="w-full h-14 bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-700 hover:to-cyan-700 text-white font-bold text-lg shadow-lg shadow-purple-500/20 transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
             onClick={handlePredict}
-            disabled={isBetting || amount < 10 || amount > maxAmount || !isReadyToPredict}
+            disabled={isBetting || !choice || amount < ECONOMY_CONFIG.MIN_BET_AMOUNT || amount > maxAmount || !isReadyToPredict}
             data-testid="confirm-prediction-button"
           >
             {isBetting ? (
@@ -730,10 +866,12 @@ export function PredictionModal({
                   {t.skip}
                 </button>
               </div>
+            ) : !choice ? (
+              <span className="text-slate-300">{t.tapToBet}</span>
             ) : (
               <>
                 <Target className="w-5 h-5 mr-2" />
-                {t.submitPrediction}
+                {t.submitPrediction} ({amount} MANA)
               </>
             )}
           </Button>
