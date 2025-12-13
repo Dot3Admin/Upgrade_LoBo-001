@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Target, Loader2, ExternalLink, Search, Lock, Unlock, Clock, Zap } from "lucide-react";
+import { Target, Loader2, ExternalLink, Search, Clock } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 export type BettingType = 'TRUTH' | 'MARKET' | 'VERSUS' | 'TIMELINE' | 'OVER_UNDER' | 'OUTCOME' | 'NONE';
@@ -767,86 +767,16 @@ export function PredictionModal({
             </div>
           </div>
 
+        </div>
+
+        <div className="sticky bottom-0 left-0 right-0 bg-gradient-to-t from-slate-950 via-slate-950 to-transparent pt-4 pb-2 -mx-6 px-6 -mb-6">
           {choice && amount > 0 && (
-            <div className="p-4 bg-slate-800/50 rounded-lg border border-slate-700 space-y-2">
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-slate-400">{t.balance}</span>
-                <span className={`${tier.color} font-medium`}>{user.points.toLocaleString()} MANA</span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-slate-400">{t.currentBet}</span>
-                <span className="text-amber-400 font-medium">-{amount.toLocaleString()} MANA</span>
-              </div>
-              <div className="flex justify-between items-center pt-2 border-t border-slate-700">
-                <span className="text-slate-300 font-medium">{t.potentialWin}</span>
-                <span className="text-xl font-bold bg-gradient-to-r from-purple-400 to-cyan-400 bg-clip-text text-transparent">
-                  +{potentialWin.toLocaleString()} MANA
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 text-center">
-                x{(choice === "A" ? returnMultiplierA : returnMultiplierB)} {t.multiplier}
-              </p>
+            <div className="flex justify-between items-center text-xs text-slate-400 mb-3 px-1">
+              <span>{t.balance}: <span className={tier.color}>{user.points.toLocaleString()}</span></span>
+              <span>{t.currentBet}: <span className="text-amber-400">{amount}</span></span>
+              <span>{t.potentialWin}: <span className="text-cyan-400">+{potentialWin.toLocaleString()}</span></span>
             </div>
           )}
-
-          <div className="space-y-2" data-testid="deep-dives-section">
-            <p className="text-xs text-slate-500 uppercase tracking-wide">{t.deepDiveAnalysis}</p>
-            <div className="grid gap-2">
-              {(deepDives.length > 0 ? deepDives : getLocalizedDeepDives(t)).map((dive, idx) => {
-                const isUnlocked = unlockedDeepDives.has(idx);
-                const isCurrentlyUnlocking = isUnlocking === idx;
-                return (
-                  <div 
-                    key={idx}
-                    className={`relative p-3 rounded-lg border transition-all ${
-                      isUnlocked 
-                        ? 'bg-slate-800/70 border-slate-600' 
-                        : 'bg-slate-800/30 border-slate-700/50'
-                    }`}
-                    data-testid={`deep-dive-card-${idx}`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg">{getDeepDiveIcon(dive.type)}</span>
-                        <span className="text-sm font-medium text-slate-200">{dive.title}</span>
-                      </div>
-                      {!isUnlocked && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 text-xs border-amber-500/50 text-amber-400 hover:bg-amber-500/20"
-                          onClick={() => handleUnlockDeepDive(idx, dive.cost)}
-                          disabled={isCurrentlyUnlocking}
-                          data-testid={`unlock-deep-dive-${idx}`}
-                        >
-                          {isCurrentlyUnlocking ? (
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                          ) : (
-                            <>
-                              <Unlock className="w-3 h-3 mr-1" />
-                              {dive.cost} MANA
-                            </>
-                          )}
-                        </Button>
-                      )}
-                    </div>
-                    <div className={`mt-2 text-sm text-slate-400 ${!isUnlocked ? 'blur-sm select-none' : ''}`}>
-                      {isUnlocked ? dive.content : dive.content.substring(0, 100) + '...'}
-                    </div>
-                    {!isUnlocked && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-slate-900/40 rounded-lg backdrop-blur-[2px] pointer-events-none">
-                        <div className="flex items-center gap-1 text-amber-400 text-xs font-medium">
-                          <Lock className="w-3 h-3" />
-                          {t.unlockFor} {dive.cost} MANA
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
           <Button
             className="w-full h-14 bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-700 hover:to-cyan-700 text-white font-bold text-lg shadow-lg shadow-purple-500/20 transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
             onClick={handlePredict}
@@ -875,10 +805,6 @@ export function PredictionModal({
               </>
             )}
           </Button>
-
-          <p className="text-xs text-center text-slate-500">
-            {t.researchHint}
-          </p>
         </div>
       </DialogContent>
     </Dialog>
