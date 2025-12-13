@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useGhostWallet, NewsOdds } from "@/hooks/useGhostWallet";
 import { getTierByPoints } from "@/utils/tierSystem";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
-import { Zap, Target, Loader2, ExternalLink, Search, Lock, Unlock } from "lucide-react";
+import { Zap, Target, Loader2, ExternalLink, Search, Lock, Unlock, MessageCircle, Send, Clock } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 
 export type BettingType = 'TRUTH' | 'MARKET' | 'VERSUS' | 'TIMELINE' | 'OVER_UNDER' | 'OUTCOME' | 'NONE';
 
@@ -40,6 +41,8 @@ interface PredictionModalProps {
   bettingType?: BettingType;
   voteOptions?: { A: string; B: string };
   deepDives?: DeepDiveReport[];
+  briefingA?: string;
+  briefingB?: string;
 }
 
 const QUICK_AMOUNTS = [50, 100, 250, 500];
@@ -62,8 +65,10 @@ export function PredictionModal({
   bettingType = "VERSUS",
   voteOptions,
   deepDives = [],
+  briefingA,
+  briefingB,
 }: PredictionModalProps) {
-  const { user, placeBet, isBetting, fetchOdds } = useGhostWallet();
+  const { user, placeBet, isBetting, fetchOdds, refetchUser } = useGhostWallet();
   const { toast } = useToast();
   
   const [choice, setChoice] = useState<"A" | "B">(initialChoice);
@@ -72,6 +77,12 @@ export function PredictionModal({
   const [isLoadingOdds, setIsLoadingOdds] = useState(false);
   const [unlockedDeepDives, setUnlockedDeepDives] = useState<Set<number>>(new Set());
   const [isUnlocking, setIsUnlocking] = useState<number | null>(null);
+  const [isReadyToPredict, setIsReadyToPredict] = useState(false);
+  const [countdown, setCountdown] = useState(3);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const [aiQuestion, setAiQuestion] = useState("");
+  const [aiResponse, setAiResponse] = useState<string | null>(null);
+  const [isAskingAi, setIsAskingAi] = useState(false);
 
   const bettingConfig = BETTING_TYPE_CONFIG[bettingType];
   const displaySideA = voteOptions?.A || sideA || "Option A";
@@ -91,11 +102,74 @@ export function PredictionModal({
     }
   }, [isOpen, newsId, fetchOdds]);
 
+  useEffect(() => {
+    if (isOpen) {
+      setIsReadyToPredict(false);
+      setCountdown(3);
+      setUnlockedDeepDives(() => new Set());
+      setAiResponse(null);
+      setAiQuestion("");
+      timerRef.current = setInterval(() => {
+        setCountdown((prev) => {
+          if (prev <= 1) {
+            setIsReadyToPredict(true);
+            if (timerRef.current) clearInterval(timerRef.current);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    } else {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    }
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [isOpen]);
+
+  const handleSkipWait = () => {
+    setIsReadyToPredict(true);
+    setCountdown(0);
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  const handleAskAi = async () => {
+    if (!aiQuestion.trim() || !user || user.points < 10) return;
+    setIsAskingAi(true);
+    try {
+      const res = await fetch("/api/ghost/spend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: user.id, amount: 10, reason: "Ask AI" }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      await refetchUser();
+      await new Promise((r) => setTimeout(r, 1500));
+      setAiResponse(`Based on current data, ${choice === "A" ? displaySideA : displaySideB} has momentum. The situation is volatile.`);
+      setAiQuestion("");
+      toast({ title: "🤖 AI Responded!", description: "-10 MANA" });
+    } catch {
+      toast({ title: "Ask Failed", variant: "destructive" });
+    } finally {
+      setIsAskingAi(false);
+    }
+  };
+
   if (!user) return null;
 
   const tier = getTierByPoints(user.points);
   const currentOdds = choice === "A" ? (odds?.oddsA ?? 1.9) : (odds?.oddsB ?? 1.9);
-  const projectedReturn = Math.floor(currentOdds * 100);
+  const returnMultiplierA = (odds?.oddsA ?? 1.9).toFixed(2);
+  const returnMultiplierB = (odds?.oddsB ?? 1.9).toFixed(2);
   const potentialWin = Math.floor(amount * currentOdds);
   
   // Economy safeguard: 50% cap unless micro-balance
@@ -156,6 +230,7 @@ export function PredictionModal({
     setIsUnlocking(index);
     await new Promise(resolve => setTimeout(resolve, 500));
     setUnlockedDeepDives(prev => new Set([...prev, index]));
+    await refetchUser();
     setIsUnlocking(null);
     toast({
       title: "🔓 Analysis Unlocked!",
@@ -226,11 +301,11 @@ export function PredictionModal({
             </div>
           </div>
 
-          {(sideA || sideB) && (
+          {(briefingA || briefingB || sideA || sideB) && (
             <div className="space-y-2" data-testid="analyst-briefing-section">
               <p className="text-xs text-slate-500 uppercase tracking-wide">Analyst Briefing</p>
               <div className="flex flex-col gap-2">
-                {sideA && (
+                {(briefingA || sideA) && (
                   <div className="flex justify-start">
                     <div 
                       className="max-w-[85%] px-3 py-2 rounded-2xl rounded-bl-sm text-sm"
@@ -238,11 +313,11 @@ export function PredictionModal({
                       data-testid="analyst-bubble-a"
                     >
                       <span className="font-semibold" style={{ color: bettingConfig.color }}>{displaySideA}:</span>
-                      <span className="text-slate-300 ml-1">{sideA}</span>
+                      <span className="text-slate-300 ml-1">{briefingA || sideA}</span>
                     </div>
                   </div>
                 )}
-                {sideB && (
+                {(briefingB || sideB) && (
                   <div className="flex justify-end">
                     <div 
                       className="max-w-[85%] px-3 py-2 rounded-2xl rounded-br-sm text-sm bg-slate-700/50 border-r-3"
@@ -250,7 +325,7 @@ export function PredictionModal({
                       data-testid="analyst-bubble-b"
                     >
                       <span className="font-semibold text-slate-400">{displaySideB}:</span>
-                      <span className="text-slate-300 ml-1">{sideB}</span>
+                      <span className="text-slate-300 ml-1">{briefingB || sideB}</span>
                     </div>
                   </div>
                 )}
@@ -340,7 +415,7 @@ export function PredictionModal({
                   choice === "A" ? "bg-cyan-500/30 text-cyan-200" : "bg-slate-700"
                 }`}
               >
-                {projectedReturn}% Return
+                x{returnMultiplierA}
               </Badge>
             </Button>
             <Button
@@ -364,7 +439,7 @@ export function PredictionModal({
                   choice === "B" ? "bg-purple-500/30 text-purple-200" : "bg-slate-700"
                 }`}
               >
-                {Math.floor((odds?.oddsB ?? 1.9) * 100)}% Return
+                x{returnMultiplierB}
               </Badge>
             </Button>
           </div>
@@ -444,7 +519,7 @@ export function PredictionModal({
                   +{potentialWin.toLocaleString()} MANA
                 </p>
                 <p className="text-xs text-slate-500">
-                  {projectedReturn}% projected return
+                  x{choice === "A" ? returnMultiplierA : returnMultiplierB} multiplier
                 </p>
               </div>
             </div>
@@ -453,11 +528,22 @@ export function PredictionModal({
           <Button
             className="w-full h-14 bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-700 hover:to-cyan-700 text-white font-bold text-lg shadow-lg shadow-purple-500/20 transition-transform active:scale-95"
             onClick={handlePredict}
-            disabled={isBetting || amount < 10 || amount > maxAmount}
+            disabled={isBetting || amount < 10 || amount > maxAmount || !isReadyToPredict}
             data-testid="confirm-prediction-button"
           >
             {isBetting ? (
               <Loader2 className="w-5 h-5 animate-spin" />
+            ) : !isReadyToPredict ? (
+              <div className="flex items-center gap-2">
+                <Clock className="w-5 h-5" />
+                <span>Review Info ({countdown}s)</span>
+                <button
+                  onClick={(e) => { e.stopPropagation(); handleSkipWait(); }}
+                  className="ml-2 px-2 py-0.5 text-xs bg-white/10 rounded hover:bg-white/20"
+                >
+                  Skip
+                </button>
+              </div>
             ) : (
               <>
                 <Target className="w-5 h-5 mr-2" />
