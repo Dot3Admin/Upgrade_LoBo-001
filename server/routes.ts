@@ -6769,6 +6769,65 @@ export async function setupDocumentFix(app: Express) {
             }
           }
           
+          // 🎯 Step 111: 주식/금융 토픽에서 정치인 필터링 (초기 토론 패널)
+          // 팔란티어, 테슬라 등 주식 관련 토론에서 이재명, 윤석열 등 정치인이 나오는 문제 해결
+          const stockFinanceKeywords = [
+            '주식', '주가', '상장', '시가총액', '배당', '코스피', '코스닥', '나스닥', 'S&P',
+            '증시', '증권', '투자', '펀드', 'ETF', '채권', '금리', '환율',
+            'PER', 'PBR', 'ROE', 'EPS', '실적', '분기', '반기', '연간',
+            'stock', 'share', 'equity', 'IPO', 'market cap', 'dividend',
+            'NYSE', 'NASDAQ', 'DOW', 'trading', 'investor', 'portfolio',
+            'earnings', 'revenue', 'profit', 'loss', 'forecast',
+            'PLTR', 'Palantir', '팔란티어', 'TSLA', 'Tesla', '테슬라',
+            'NVDA', 'NVIDIA', '엔비디아', 'AAPL', 'Apple', '애플',
+            'MSFT', 'Microsoft', '마이크로소프트', 'AMZN', 'Amazon', '아마존',
+            'GOOGL', 'META', 'FB', '삼성전자', 'SK하이닉스', 'LG에너지솔루션'
+          ];
+
+          const politicianPatterns = [
+            '대통령', '전대통령', '대통령후보', '국회의원', '의원', '장관', '총리',
+            '도지사', '시장', '군수', '구청장', '국무위원', '비서실장', '수석',
+            '당대표', '당수', '대선', '총선', '국정', '청와대', '여당', '야당',
+            '민주당', '국민의힘', '더불어민주당', '정치인', '정치가',
+            'president', 'senator', 'congressman', 'representative', 'governor',
+            'mayor', 'secretary', 'minister', 'prime minister', 'politician'
+          ];
+
+          const koreanPoliticianBlacklist = [
+            '이재명', '윤석열', '한동훈', '이낙연', '홍준표', '안철수', '유승민',
+            '김기현', '추미애', '박지원', '오세훈', '박형준', '원희룡', '김동연',
+            '조국', '문재인', '박근혜', '이명박', '노무현'
+          ];
+
+          // 질문에서 주식/금융 키워드 감지
+          const isStockFinanceTopic = stockFinanceKeywords.some(keyword => 
+            contextualQuestion.toLowerCase().includes(keyword.toLowerCase())
+          );
+
+          if (isStockFinanceTopic) {
+            const beforePoliticianFilter = debateScenario.turns.length;
+            debateScenario.turns = debateScenario.turns.filter(turn => {
+              if (!turn.name || !turn.speaker_title) return true;
+              const combinedText = `${turn.name} ${turn.speaker_title}`.toLowerCase();
+              
+              // 정치인 패턴 체크
+              const isPoliticianByPattern = politicianPatterns.some(p => combinedText.includes(p.toLowerCase()));
+              
+              // 블랙리스트 체크
+              const turnNameNormalized = turn.name.replace(/\s+/g, '');
+              const isPoliticianByBlacklist = koreanPoliticianBlacklist.some(pol => 
+                turnNameNormalized.includes(pol)
+              );
+              
+              if (isPoliticianByPattern || isPoliticianByBlacklist) {
+                console.log(`[🚫 Step 111] Filtered politician from stock/finance debate: ${turn.name} (${turn.speaker_title})`);
+                return false;
+              }
+              return true;
+            });
+            console.log(`[🎯 Step 111] Stock/finance topic - filtered politicians: ${beforePoliticianFilter} → ${debateScenario.turns.length} turns`);
+          }
+          
           // 🎭 PARALLEL AVATAR: 비활성화됨 (2024-12-02)
           // 아바타 생성 기능이 비활성화되었습니다. Imagen 3 할당량 문제로 인해 일시 중지.
           const characterNames = [...new Set(debateScenario.turns.map(t => t.name).filter((n): n is string => !!n))];
