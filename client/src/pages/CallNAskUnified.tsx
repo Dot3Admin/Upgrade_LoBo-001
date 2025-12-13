@@ -136,6 +136,8 @@ interface NewsItem {
   sideB?: string;  // conflict 타입일 때 Side B 레이블
   insightContext?: string;  // insight 타입일 때 배경 설명
   controversyScore?: number;  // 🎯 Prediction eligibility score (0-10)
+  briefingA?: string;  // 🎯 Argument/reason to support Side A (max 80 chars)
+  briefingB?: string;  // 🎯 Argument/reason to support Side B (max 80 chars)
 }
 
 interface CachedNews {
@@ -719,7 +721,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 🎰 Ghost Wallet - Gamified Prediction Market
   const ghostWallet = useGhostWallet();
-  const [bettingNews, setBettingNews] = useState<{ newsId: string; newsTitle: string; sideA: string; sideB: string; initialChoice: "A" | "B" } | null>(null);
+  const [bettingNews, setBettingNews] = useState<{ newsId: string; newsTitle: string; sideA: string; sideB: string; briefingA?: string; briefingB?: string; initialChoice: "A" | "B" } | null>(null);
   const [showBetHistory, setShowBetHistory] = useState(false);
   const [newsOddsCache, setNewsOddsCache] = useState<Record<string, NewsOdds>>({});
   const [currentNewsForBetting, setCurrentNewsForBetting] = useState<NewsItem | null>(null);
@@ -3097,6 +3099,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               newsTitle: currentNewsForBetting.transformedTitle || currentNewsForBetting.title,
               sideA: currentNewsForBetting.sideA || "찬성",
               sideB: currentNewsForBetting.sideB || "반대",
+              briefingA: currentNewsForBetting.briefingA,
+              briefingB: currentNewsForBetting.briefingB,
               initialChoice: "A"
             })}
             className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
@@ -3458,6 +3462,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           sideA={bettingNews.sideA}
           sideB={bettingNews.sideB}
           sourceUrl={currentNewsForBetting?.link}
+          briefingA={bettingNews.briefingA}
+          briefingB={bettingNews.briefingB}
           initialChoice={bettingNews.initialChoice}
         />
       )}
