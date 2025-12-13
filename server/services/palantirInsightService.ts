@@ -645,3 +645,184 @@ export function initializePalantirWatchdog() {
   
   runPalantirWatchdog();
 }
+
+// ============================================
+// 팔란티어 뉴스 업데이트 API
+// ============================================
+
+interface NewsSearchResult {
+  title: string;
+  snippet: string;
+  url: string;
+  publishedTime?: string;
+}
+
+// Google Custom Search API로 팔란티어 최신 뉴스 검색
+async function searchPalantirNews(maxResults: number = 10): Promise<NewsSearchResult[]> {
+  const apiKey = process.env.GOOGLE_API_KEY;
+  const searchEngineId = process.env.GOOGLE_SEARCH_ENGINE_ID;
+  
+  if (!apiKey || !searchEngineId) {
+    console.error('[Palantir News] Missing GOOGLE_API_KEY or GOOGLE_SEARCH_ENGINE_ID');
+    return [];
+  }
+  
+  try {
+    const query = "Palantir PLTR stock news analysis";
+    const url = `https://www.googleapis.com/customsearch/v1?key=${apiKey}&cx=${searchEngineId}&q=${encodeURIComponent(query)}&num=${Math.min(maxResults, 10)}&sort=date`;
+    
+    const response = await fetch(url);
+    if (!response.ok) {
+      console.error(`[Palantir News] Search failed: ${response.status}`);
+      return [];
+    }
+    
+    const data = await response.json();
+    const items = data.items || [];
+    
+    return items.map((item: any) => ({
+      title: item.title,
+      snippet: item.snippet,
+      url: item.link,
+      publishedTime: item.pagemap?.metatags?.[0]?.['article:published_time']
+    }));
+  } catch (error) {
+    console.error('[Palantir News] Search error:', error);
+    return [];
+  }
+}
+
+// Gemini로 뉴스에서 핵심 사실 추출
+async function extractKeyFactsFromNews(newsItems: NewsSearchResult[]): Promise<string[]> {
+  if (newsItems.length === 0) return [];
+  
+  const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+  
+  const newsText = newsItems.map((n, i) => 
+    `[${i + 1}] ${n.title}\n${n.snippet}`
+  ).join('\n\n');
+  
+  const prompt = `다음 팔란티어(PLTR) 관련 뉴스에서 핵심 사실들을 추출하세요.
+
+뉴스 내용:
+${newsText}
+
+규칙:
+1. 각 사실은 1-2문장으로 요약
+2. 주가 관련 숫자, 계약, 파트너십, 실적 등 중요 정보 우선
+3. 중복 제거
+4. 최대 10개 사실 추출
+5. 한국어로 작성
+
+JSON 배열만 반환:
+["사실1", "사실2", ...]`;
+
+  try {
+    const result = await model.generateContent(prompt);
+    const text = result.response.text();
+    
+    const jsonMatch = text.match(/\[[\s\S]*\]/);
+    if (!jsonMatch) return [];
+    
+    const facts = JSON.parse(jsonMatch[0]);
+    return Array.isArray(facts) ? facts.filter((f: any) => typeof f === 'string') : [];
+  } catch (error) {
+    console.error('[Palantir News] Fact extraction error:', error);
+    return [];
+  }
+}
+
+// 팔란티어 뉴스 업데이트 메인 함수
+export async function updatePalantirNews(): Promise<{
+  success: boolean;
+  newFacts: number;
+  totalFacts: number;
+  message: string;
+}> {
+  console.log('[Palantir News] Starting news update...');
+  
+  try {
+    // 1. 뉴스 검색
+    const newsItems = await searchPalantirNews(10);
+    console.log(`[Palantir News] Found ${newsItems.length} news items`);
+    
+    if (newsItems.length === 0) {
+      return {
+        success: false,
+        newFacts: 0,
+        totalFacts: 0,
+        message: '뉴스를 찾을 수 없습니다. API 키를 확인하세요.'
+      };
+    }
+    
+    // 2. 핵심 사실 추출
+    const facts = await extractKeyFactsFromNews(newsItems);
+    console.log(`[Palantir News] Extracted ${facts.length} facts`);
+    
+    if (facts.length === 0) {
+      return {
+        success: false,
+        newFacts: 0,
+        totalFacts: 0,
+        message: '뉴스에서 사실을 추출할 수 없습니다.'
+      };
+    }
+    
+    // 3. 기존 knowledge items 조회 (중복 방지)
+    const existingItems = await db.select({ factContent: knowledgeItems.factContent })
+      .from(knowledgeItems)
+      .where(eq(knowledgeItems.ticker, "PLTR"));
+    
+    const existingFacts = new Set(existingItems.map(item => item.factContent.toLowerCase().trim()));
+    
+    // 4. 새로운 사실만 DB에 저장
+    let newFactsCount = 0;
+    for (const fact of facts) {
+      const normalizedFact = fact.toLowerCase().trim();
+      if (!existingFacts.has(normalizedFact)) {
+        await db.insert(knowledgeItems).values({
+          ticker: "PLTR",
+          topic: "news",
+          factContent: fact,
+          source: "Auto Search",
+          sourceUrl: newsItems[0]?.url
+        });
+        newFactsCount++;
+        existingFacts.add(normalizedFact);
+      }
+    }
+    
+    // 5. 총 knowledge items 수 조회
+    const [countResult] = await db.select({ count: sql<number>`count(*)` })
+      .from(knowledgeItems)
+      .where(eq(knowledgeItems.ticker, "PLTR"));
+    
+    console.log(`[Palantir News] Added ${newFactsCount} new facts, total: ${countResult.count}`);
+    
+    return {
+      success: true,
+      newFacts: newFactsCount,
+      totalFacts: Number(countResult.count),
+      message: `${newFactsCount}개의 새로운 사실이 추가되었습니다. (총 ${countResult.count}개)`
+    };
+  } catch (error) {
+    console.error('[Palantir News] Update error:', error);
+    return {
+      success: false,
+      newFacts: 0,
+      totalFacts: 0,
+      message: `업데이트 오류: ${error instanceof Error ? error.message : String(error)}`
+    };
+  }
+}
+
+// Knowledge items 조회
+export async function getKnowledgeItems(ticker: string = "PLTR", limit: number = 20) {
+  const items = await db.select()
+    .from(knowledgeItems)
+    .where(eq(knowledgeItems.ticker, ticker))
+    .orderBy(desc(knowledgeItems.createdAt))
+    .limit(limit);
+  
+  return items;
+}

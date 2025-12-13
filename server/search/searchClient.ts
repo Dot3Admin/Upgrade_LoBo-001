@@ -5867,6 +5867,53 @@ Icons: ⚖️ (authority/법조), 📊 (analyst), 🎤 (spokesperson), 👔 (exe
       '리포터', 'reporter', 'journalist', 'correspondent', '특파원'
     ];
     
+    // 🎯 주식/금융 토픽 감지 및 정치인 필터링 (Step 110)
+    const stockFinanceKeywords = [
+      // 한국어 주식/금융 키워드
+      '주식', '주가', '상장', '시가총액', '배당', '코스피', '코스닥', '나스닥', 'S&P',
+      '증시', '증권', '투자', '펀드', 'ETF', '채권', '금리', '환율',
+      'PER', 'PBR', 'ROE', 'EPS', '실적', '분기', '반기', '연간',
+      // 영어 주식/금융 키워드  
+      'stock', 'share', 'equity', 'IPO', 'market cap', 'dividend',
+      'NYSE', 'NASDAQ', 'DOW', 'trading', 'investor', 'portfolio',
+      'earnings', 'revenue', 'profit', 'loss', 'forecast',
+      // 주요 종목명/티커
+      'PLTR', 'Palantir', '팔란티어', 'TSLA', 'Tesla', '테슬라',
+      'NVDA', 'NVIDIA', '엔비디아', 'AAPL', 'Apple', '애플',
+      'MSFT', 'Microsoft', '마이크로소프트', 'AMZN', 'Amazon', '아마존',
+      'GOOGL', 'META', 'FB', '삼성전자', 'SK하이닉스', 'LG에너지솔루션'
+    ];
+    
+    const politicianPatterns = [
+      // 한국어 정치인 패턴 - 접미사 및 포함 패턴
+      '대통령', '전대통령', '대통령후보', '국회의원', '의원', '장관', '총리',
+      '도지사', '시장', '군수', '구청장', '국무위원', '비서실장', '수석',
+      '당대표', '당수', '대선', '총선', '국정', '청와대', '여당', '야당',
+      '민주당', '국민의힘', '더불어민주당', '정치인', '정치가',
+      // 영어 정치인 패턴
+      'president', 'senator', 'congressman', 'representative', 'governor',
+      'mayor', 'secretary', 'minister', 'prime minister', 'politician',
+      'candidate', 'election', 'political', 'democrat', 'republican',
+      'congressman', 'congresswoman', 'white house', 'capitol'
+    ];
+    
+    // 한국 주요 정치인 블랙리스트 (주식/금융 토픽 전용)
+    const koreanPoliticianBlacklist = [
+      '이재명', '윤석열', '한동훈', '이낙연', '홍준표', '안철수', '유승민',
+      '김기현', '추미애', '박지원', '오세훈', '박형준', '원희룡', '김동연',
+      '조국', '문재인', '박근혜', '이명박', '노무현'
+    ];
+    
+    // 질문과 검색 컨텍스트에서 주식/금융 키워드 감지
+    const combinedContext = `${question} ${searchContext}`.toLowerCase();
+    const isStockFinanceTopic = stockFinanceKeywords.some(keyword => 
+      combinedContext.includes(keyword.toLowerCase())
+    );
+    
+    if (isStockFinanceTopic) {
+      console.log(`[🎯 Step 110] Stock/Finance topic detected - politician filter ENABLED`);
+    }
+    
     const validatedSpeakers = parsed
       .filter(speaker => {
         // 기존 발언자는 필터링하지 않음 (이미 발언한 사람)
@@ -5883,6 +5930,27 @@ Icons: ⚖️ (authority/법조), 📊 (analyst), 🎤 (spokesperson), 👔 (exe
           console.log(`[🚫 FILTER] Excluded host/anchor/reporter from recommendations: ${speaker.name} (${speaker.title})`);
           return false;
         }
+        
+        // 🎯 Step 110: 주식/금융 토픽에서 정치인 필터링
+        if (isStockFinanceTopic) {
+          // 1. 정치인 패턴 체크 (title/name에 정치 관련 키워드 포함)
+          const isPoliticianByPattern = politicianPatterns.some(pattern => 
+            combinedText.includes(pattern.toLowerCase())
+          );
+          
+          // 2. 한국 주요 정치인 블랙리스트 체크 (이름 기반)
+          const speakerNameNormalized = speaker.name.replace(/\s+/g, '').toLowerCase();
+          const isPoliticianByBlacklist = koreanPoliticianBlacklist.some(politician =>
+            speakerNameNormalized.includes(politician.toLowerCase().replace(/\s+/g, ''))
+          );
+          
+          if (isPoliticianByPattern || isPoliticianByBlacklist) {
+            const reason = isPoliticianByBlacklist ? 'blacklist' : 'pattern';
+            console.log(`[🚫 Step 110 FILTER] Excluded politician (${reason}) from stock/finance topic: ${speaker.name} (${speaker.title})`);
+            return false;
+          }
+        }
+        
         return true;
       })
       .map(speaker => {

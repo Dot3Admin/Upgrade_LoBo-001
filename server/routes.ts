@@ -16828,7 +16828,9 @@ Output only valid JSON, no additional text.`;
     getLatestPredictionRound, 
     voteOnPrediction, 
     getSentimentRatio,
-    initializePalantirWatchdog 
+    initializePalantirWatchdog,
+    updatePalantirNews,
+    getKnowledgeItems 
   } = await import('./services/palantirInsightService');
 
   const { translateChatHistory } = await import('./services/palantirTranslationService');
@@ -16925,6 +16927,44 @@ Output only valid JSON, no additional text.`;
     } catch (error) {
       console.error('[Palantir Sentiment Error]:', error);
       res.status(500).json({ error: "Failed to fetch sentiment" });
+    }
+  });
+
+  app.post('/api/palantir/update-news', async (req, res) => {
+    try {
+      const result = await updatePalantirNews();
+      if (!result.success) {
+        return res.status(400).json(result);
+      }
+      res.json(result);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      console.error('[Palantir Update News Error]:', errorMessage);
+      res.status(500).json({ 
+        success: false, 
+        newFacts: 0, 
+        totalFacts: 0, 
+        message: `News update failed: ${errorMessage}` 
+      });
+    }
+  });
+
+  app.get('/api/palantir/knowledge', async (req, res) => {
+    try {
+      const ticker = (req.query.ticker as string) || 'PLTR';
+      const limitStr = req.query.limit as string | undefined;
+      const parsedLimit = limitStr ? parseInt(limitStr, 10) : 20;
+      
+      if (isNaN(parsedLimit) || parsedLimit < 1 || parsedLimit > 100) {
+        return res.status(400).json({ success: false, items: [], message: 'Limit must be a number between 1 and 100' });
+      }
+      
+      const items = await getKnowledgeItems(ticker, parsedLimit);
+      res.json({ success: true, items, count: items.length });
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+      console.error('[Palantir Knowledge Error]:', errorMessage);
+      res.status(500).json({ success: false, items: [], message: `Failed to fetch knowledge items: ${errorMessage}` });
     }
   });
 
