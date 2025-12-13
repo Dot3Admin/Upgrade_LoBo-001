@@ -21,6 +21,7 @@ import { getTierByPoints } from "@/utils/tierSystem";
 import { GhostWalletHeader } from "@/components/GhostWalletHeader";
 import { PredictionModal } from "@/components/PredictionModal";
 import { BetHistoryModal } from "@/components/BetHistoryModal";
+import { PalantirInsightCard } from "@/components/PalantirInsightCard";
 
 interface Agent {
   id: number;
@@ -2762,6 +2763,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         );
                       })}
                     </div>
+                  </div>
+                )}
+
+                {/* 💸 Palantir Weekly Insight - MONEY 탭에서만 표시 */}
+                {selectedNewsSection === 'money' && (
+                  <div className="mb-6">
+                    <PalantirInsightCard 
+                      ghostUserId={ghostWallet.userId || undefined} 
+                      compact={false}
+                    />
                   </div>
                 )}
 
