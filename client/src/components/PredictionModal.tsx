@@ -21,6 +21,9 @@ interface PredictionModalTranslations {
   riskAssessment: string;
   historicalContext: string;
   sentimentAnalysis: string;
+  riskAssessmentContent: string;
+  historicalContextContent: string;
+  sentimentAnalysisContent: string;
   unlockFor: string;
   manaContribution: string;
   balance: string;
@@ -54,6 +57,9 @@ const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
     riskAssessment: '리스크 분석',
     historicalContext: '역사적 맥락',
     sentimentAnalysis: '여론 분석',
+    riskAssessmentContent: '과거 패턴과 현재 시장 상황을 기반으로 이 예측 결과에 영향을 미칠 수 있는 잠재적 리스크와 변동성 요인을 분석합니다.',
+    historicalContextContent: '과거 유사한 상황과 그 결과를 검토하여 정보에 입각한 예측을 위한 맥락을 제공합니다.',
+    sentimentAnalysisContent: '이 예측 결과에 영향을 미칠 수 있는 현재 여론과 소셜 미디어 트렌드를 분석합니다.',
     unlockFor: '잠금 해제',
     manaContribution: 'MANA 기여',
     balance: '잔액',
@@ -85,6 +91,9 @@ const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
     riskAssessment: 'Risk Assessment',
     historicalContext: 'Historical Context',
     sentimentAnalysis: 'Sentiment Analysis',
+    riskAssessmentContent: 'Analysis of potential risks and volatility factors affecting this prediction outcome based on historical patterns and current market conditions.',
+    historicalContextContent: 'Review of similar situations in the past and their outcomes, providing context for making informed predictions.',
+    sentimentAnalysisContent: 'Current public sentiment and social media trends that could influence the outcome of this prediction.',
     unlockFor: 'Unlock for',
     manaContribution: 'MANA Contribution',
     balance: 'Balance',
@@ -116,6 +125,9 @@ const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
     riskAssessment: 'リスク評価',
     historicalContext: '歴史的背景',
     sentimentAnalysis: '感情分析',
+    riskAssessmentContent: '過去のパターンと現在の市場状況に基づいて、この予測結果に影響を与える可能性のあるリスクと変動性要因を分析します。',
+    historicalContextContent: '過去の類似状況とその結果をレビューし、情報に基づいた予測のためのコンテキストを提供します。',
+    sentimentAnalysisContent: 'この予測結果に影響を与える可能性のある現在の世論とソーシャルメディアのトレンドを分析します。',
     unlockFor: 'アンロック',
     manaContribution: 'MANA貢献',
     balance: '残高',
@@ -147,6 +159,9 @@ const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
     riskAssessment: '风险评估',
     historicalContext: '历史背景',
     sentimentAnalysis: '情绪分析',
+    riskAssessmentContent: '基于历史模式和当前市场状况，分析影响此预测结果的潜在风险和波动性因素。',
+    historicalContextContent: '回顾过去类似情况及其结果，为做出明智的预测提供背景信息。',
+    sentimentAnalysisContent: '分析可能影响此预测结果的当前公众舆论和社交媒体趋势。',
     unlockFor: '解锁',
     manaContribution: 'MANA贡献',
     balance: '余额',
@@ -178,6 +193,9 @@ const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
     riskAssessment: 'Risikobewertung',
     historicalContext: 'Historischer Kontext',
     sentimentAnalysis: 'Stimmungsanalyse',
+    riskAssessmentContent: 'Analyse potenzieller Risiken und Volatilitätsfaktoren, die dieses Vorhersageergebnis auf der Grundlage historischer Muster und aktueller Marktbedingungen beeinflussen.',
+    historicalContextContent: 'Überprüfung ähnlicher Situationen in der Vergangenheit und ihrer Ergebnisse, um Kontext für fundierte Vorhersagen zu bieten.',
+    sentimentAnalysisContent: 'Aktuelle öffentliche Meinung und Social-Media-Trends, die das Ergebnis dieser Vorhersage beeinflussen könnten.',
     unlockFor: 'Freischalten für',
     manaContribution: 'MANA-Beitrag',
     balance: 'Guthaben',
@@ -209,6 +227,9 @@ const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
     riskAssessment: 'Évaluation des risques',
     historicalContext: 'Contexte historique',
     sentimentAnalysis: 'Analyse des sentiments',
+    riskAssessmentContent: 'Analyse des risques potentiels et des facteurs de volatilité affectant ce résultat de prédiction basée sur les modèles historiques et les conditions actuelles du marché.',
+    historicalContextContent: 'Examen de situations similaires dans le passé et de leurs résultats, fournissant un contexte pour des prédictions éclairées.',
+    sentimentAnalysisContent: 'Sentiment public actuel et tendances des médias sociaux qui pourraient influencer le résultat de cette prédiction.',
     unlockFor: 'Débloquer pour',
     manaContribution: 'Contribution MANA',
     balance: 'Solde',
@@ -281,9 +302,9 @@ interface PopupAnimation {
 }
 
 const getLocalizedDeepDives = (t: PredictionModalTranslations): DeepDiveReport[] => [
-  { type: 'risk', title: t.riskAssessment, content: 'Analysis of potential risks and volatility factors affecting this prediction outcome based on historical patterns and current market conditions.', cost: 5 },
-  { type: 'history', title: t.historicalContext, content: 'Review of similar situations in the past and their outcomes, providing context for making informed predictions.', cost: 5 },
-  { type: 'sentiment', title: t.sentimentAnalysis, content: 'Current public sentiment and social media trends that could influence the outcome of this prediction.', cost: 5 },
+  { type: 'risk', title: t.riskAssessment, content: t.riskAssessmentContent, cost: 5 },
+  { type: 'history', title: t.historicalContext, content: t.historicalContextContent, cost: 5 },
+  { type: 'sentiment', title: t.sentimentAnalysis, content: t.sentimentAnalysisContent, cost: 5 },
 ];
 
 const ECONOMY_CONFIG = {
@@ -658,21 +679,7 @@ export function PredictionModal({
                 }`}
                 data-testid="predict-a-button"
               >
-                <AnimatePresence>
-                  {popups.filter(p => p.side === "A").map(popup => (
-                    <motion.div
-                      key={popup.id}
-                      initial={{ opacity: 1, y: 0, x: popup.x }}
-                      animate={{ opacity: 0, y: -40 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.8, ease: "easeOut" }}
-                      className="absolute top-0 left-1/2 -translate-x-1/2 pointer-events-none z-10"
-                    >
-                      <span className="text-cyan-400 font-bold text-lg">+50</span>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-                
+                  
                 <div className="flex items-center justify-between w-full mb-2">
                   <div className="flex items-center gap-2">
                     <span className="text-xl">{bettingConfig.icon}</span>
@@ -700,7 +707,23 @@ export function PredictionModal({
                   <div className="mt-2 pt-2 border-t border-cyan-500/30">
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-cyan-400">{t.currentBet}</span>
-                      <span className="text-lg font-bold text-cyan-300">{amount} MANA</span>
+                      <div className="relative">
+                        <span className="text-lg font-bold text-cyan-300">{amount} MANA</span>
+                        <AnimatePresence>
+                          {popups.filter(p => p.side === "A").map(popup => (
+                            <motion.span
+                              key={popup.id}
+                              initial={{ opacity: 1, y: 0 }}
+                              animate={{ opacity: 0, y: -30 }}
+                              exit={{ opacity: 0 }}
+                              transition={{ duration: 0.6, ease: "easeOut" }}
+                              className="absolute right-0 top-0 text-lg font-bold text-cyan-300 pointer-events-none"
+                            >
+                              +50
+                            </motion.span>
+                          ))}
+                        </AnimatePresence>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -730,21 +753,6 @@ export function PredictionModal({
                 }`}
                 data-testid="predict-b-button"
               >
-                <AnimatePresence>
-                  {popups.filter(p => p.side === "B").map(popup => (
-                    <motion.div
-                      key={popup.id}
-                      initial={{ opacity: 1, y: 0, x: popup.x }}
-                      animate={{ opacity: 0, y: -40 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.8, ease: "easeOut" }}
-                      className="absolute top-0 left-1/2 -translate-x-1/2 pointer-events-none z-10"
-                    >
-                      <span className="text-purple-400 font-bold text-lg">+50</span>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-                
                 <div className="flex items-center justify-between w-full mb-2">
                   <div className="flex items-center gap-2">
                     <span className="text-xl">🆚</span>
@@ -772,7 +780,23 @@ export function PredictionModal({
                   <div className="mt-2 pt-2 border-t border-purple-500/30">
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-purple-400">{t.currentBet}</span>
-                      <span className="text-lg font-bold text-purple-300">{amount} MANA</span>
+                      <div className="relative">
+                        <span className="text-lg font-bold text-purple-300">{amount} MANA</span>
+                        <AnimatePresence>
+                          {popups.filter(p => p.side === "B").map(popup => (
+                            <motion.span
+                              key={popup.id}
+                              initial={{ opacity: 1, y: 0 }}
+                              animate={{ opacity: 0, y: -30 }}
+                              exit={{ opacity: 0 }}
+                              transition={{ duration: 0.6, ease: "easeOut" }}
+                              className="absolute right-0 top-0 text-lg font-bold text-purple-300 pointer-events-none"
+                            >
+                              +50
+                            </motion.span>
+                          ))}
+                        </AnimatePresence>
+                      </div>
                     </div>
                   </div>
                 )}
