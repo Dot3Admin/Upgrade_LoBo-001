@@ -11,6 +11,7 @@ import { useGhostWallet } from "@/hooks/useGhostWallet";
 interface FloatingText {
   id: number;
   text: string;
+  direction: "up" | "down";
 }
 
 interface PalantirPredictionModalProps {
@@ -65,7 +66,27 @@ export function PalantirPredictionModal({
     setBetAmount(prev => prev + 50);
     
     const newId = ++floatingIdRef.current;
-    setFloatingTexts(prev => [...prev, { id: newId, text: "+50" }]);
+    setFloatingTexts(prev => [...prev, { id: newId, text: "+50", direction: "up" }]);
+    
+    setTimeout(() => {
+      setFloatingTexts(prev => prev.filter(f => f.id !== newId));
+    }, 800);
+  };
+
+  const handleReduceBet = () => {
+    if (betAmount <= 50) {
+      toast({
+        title: "최소 배팅",
+        description: "최소 배팅 금액은 50 MANA입니다.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setBetAmount(prev => prev - 50);
+    
+    const newId = ++floatingIdRef.current;
+    setFloatingTexts(prev => [...prev, { id: newId, text: "-50", direction: "down" }]);
     
     setTimeout(() => {
       setFloatingTexts(prev => prev.filter(f => f.id !== newId));
@@ -246,29 +267,54 @@ export function PalantirPredictionModal({
             </div>
             
             <div className="grid grid-cols-2 gap-2">
-              <div className="relative">
-                <Button
-                  variant="outline"
-                  className="w-full h-12 border-amber-500/50 text-amber-400 hover:bg-amber-500/20 hover:border-amber-500 font-bold"
-                  onClick={handleAddBet}
-                  disabled={submitVoteMutation.isPending || remainingBalance < 50}
-                  data-testid="button-add-bet"
-                >
-                  <Plus className="w-4 h-4 mr-1" />
-                  배팅 금액 +50
-                </Button>
-                {floatingTexts.map((ft) => (
-                  <span
-                    key={ft.id}
-                    className="absolute left-1/2 -translate-x-1/2 text-amber-400 font-bold text-lg pointer-events-none"
-                    style={{
-                      top: '-10px',
-                      animation: 'floatUp 0.8s ease-out forwards',
-                    }}
+              <div className="flex gap-1">
+                <div className="relative w-[30%]">
+                  <Button
+                    variant="outline"
+                    className="w-full h-12 border-slate-600 text-slate-400 hover:bg-red-500/20 hover:border-red-500 hover:text-red-400 font-bold px-2"
+                    onClick={handleReduceBet}
+                    disabled={submitVoteMutation.isPending || betAmount <= 50}
+                    data-testid="button-reduce-bet"
                   >
-                    {ft.text}
-                  </span>
-                ))}
+                    -50
+                  </Button>
+                  {floatingTexts.filter(ft => ft.direction === "down").map((ft) => (
+                    <span
+                      key={ft.id}
+                      className="absolute left-1/2 -translate-x-1/2 text-red-400 font-bold text-lg pointer-events-none"
+                      style={{
+                        bottom: '-10px',
+                        animation: 'floatDown 0.8s ease-out forwards',
+                      }}
+                    >
+                      {ft.text}
+                    </span>
+                  ))}
+                </div>
+                <div className="relative flex-1">
+                  <Button
+                    variant="outline"
+                    className="w-full h-12 border-amber-500/50 text-amber-400 hover:bg-amber-500/20 hover:border-amber-500 font-bold"
+                    onClick={handleAddBet}
+                    disabled={submitVoteMutation.isPending || remainingBalance < 50}
+                    data-testid="button-add-bet"
+                  >
+                    <Plus className="w-4 h-4 mr-1" />
+                    +50
+                  </Button>
+                  {floatingTexts.filter(ft => ft.direction === "up").map((ft) => (
+                    <span
+                      key={ft.id}
+                      className="absolute left-1/2 -translate-x-1/2 text-amber-400 font-bold text-lg pointer-events-none"
+                      style={{
+                        top: '-10px',
+                        animation: 'floatUp 0.8s ease-out forwards',
+                      }}
+                    >
+                      {ft.text}
+                    </span>
+                  ))}
+                </div>
               </div>
               
               <Button
@@ -298,6 +344,16 @@ export function PalantirPredictionModal({
               100% {
                 opacity: 0;
                 transform: translateX(-50%) translateY(-30px);
+              }
+            }
+            @keyframes floatDown {
+              0% {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0);
+              }
+              100% {
+                opacity: 0;
+                transform: translateX(-50%) translateY(30px);
               }
             }
           `}</style>
