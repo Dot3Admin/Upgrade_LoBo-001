@@ -16880,7 +16880,7 @@ Output only valid JSON, no additional text.`;
 
   app.post('/api/palantir/vote', async (req, res) => {
     try {
-      const { roundId, choice, ghostUserId, userId } = req.body;
+      const { roundId, choice, ghostUserId, userId, predictionPercent } = req.body;
 
       if (!roundId || !choice) {
         return res.status(400).json({ error: "roundId and choice are required" });
@@ -16894,6 +16894,14 @@ Output only valid JSON, no additional text.`;
         return res.status(400).json({ error: "ghostUserId or userId is required" });
       }
 
+      if (predictionPercent !== undefined) {
+        const percent = parseFloat(predictionPercent);
+        if (isNaN(percent) || percent < -20 || percent > 20) {
+          return res.status(400).json({ error: "predictionPercent must be between -20 and 20" });
+        }
+        console.log(`[Palantir Vote] User prediction: ${percent >= 0 ? '+' : ''}${percent.toFixed(1)}%`);
+      }
+
       const result = await voteOnPrediction(roundId, choice, ghostUserId, userId);
 
       if (!result.success) {
@@ -16902,7 +16910,7 @@ Output only valid JSON, no additional text.`;
 
       const sentiment = await getSentimentRatio(roundId);
 
-      res.json({ success: true, sentiment });
+      res.json({ success: true, sentiment, predictionPercent: predictionPercent || null });
     } catch (error) {
       console.error('[Palantir Vote Error]:', error);
       res.status(500).json({ error: "Failed to submit vote" });

@@ -28,23 +28,31 @@ interface DialogueMessage {
   avatar?: string;
 }
 
-// Persona Definitions
+// Persona Definitions - Enhanced for Alex Karp vs Wall St. Analyst Debate
 const PERSONAS = {
   BULL: {
-    name: "Alex Karp",
+    name: "알렉스 카프",
+    nameEn: "Alex Karp",
     role: "BULL" as const,
     avatar: "https://api.dicebear.com/7.x/personas/svg?seed=alexkarp&backgroundColor=4ade80",
-    style: "philosophical, visionary, passionate about software",
-    keywords: ["Software", "Ontology", "Western World", "Data Integration", "Government Contracts", "AI Platform"],
-    tone: "confident, cerebral, occasionally provocative"
+    style: "철학적, 괴짜, 비전 제시, 공격적",
+    styleEn: "philosophical, eccentric, visionary, aggressive",
+    keywords: ["서구 문명", "온톨로지", "소프트웨어", "제로 투 원", "알파", "장기적 지배력"],
+    keywordsEn: ["Western civilization", "Ontology", "Software", "Zero to One", "Alpha", "Long-term dominance"],
+    tone: "자신감 넘치고, 철학적이며, 도발적",
+    toneEn: "confident, cerebral, provocative"
   },
   BEAR: {
-    name: "Wall St. Analyst",
+    name: "월가 애널리스트",
+    nameEn: "Wall St. Analyst", 
     role: "BEAR" as const,
     avatar: "https://api.dicebear.com/7.x/personas/svg?seed=wallstreet&backgroundColor=f87171",
-    style: "critical, data-driven, skeptical",
-    keywords: ["P/E Ratio", "Dilution", "Insider Selling", "Valuation", "Competition", "Margin Pressure"],
-    tone: "analytical, cautious, challenging"
+    style: "차가움, 이성적, 숫자 중심, 비꼬는 말투",
+    styleEn: "cold, rational, number-focused, sarcastic",
+    keywords: ["PER", "주식 희석", "밸류에이션", "SBC", "거품", "위험"],
+    keywordsEn: ["P/E Ratio", "Stock Dilution", "Valuation", "SBC", "Bubble", "Risk"],
+    tone: "분석적, 회의적, 냉소적",
+    toneEn: "analytical, skeptical, cynical"
   }
 };
 
@@ -159,7 +167,7 @@ async function saveKnowledge(content: string, source: string, ticker: string = "
   });
 }
 
-// Generate AI dialogue between personas
+// Generate AI dialogue between personas with dynamic speaker order
 async function generateDialogue(
   stockData: StockData,
   triggerType: "price_change" | "market_open" | "market_close",
@@ -169,45 +177,54 @@ async function generateDialogue(
     const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
     
     const knowledgeStr = knowledgeContext.length > 0 
-      ? `\n\nRelevant Facts:\n${knowledgeContext.map((k, i) => `${i+1}. ${k}`).join('\n')}`
+      ? `\n\n관련 사실:\n${knowledgeContext.map((k, i) => `${i+1}. ${k}`).join('\n')}`
       : '';
     
-    const changeDirection = stockData.changePercent >= 0 ? "up" : "down";
+    const isBearish = stockData.changePercent < 0;
     const changeAbs = Math.abs(stockData.changePercent).toFixed(2);
     
-    const prompt = `You are generating a brief debate dialogue for a financial sentiment platform about Palantir (PLTR).
+    const firstSpeaker = isBearish ? PERSONAS.BEAR : PERSONAS.BULL;
+    const secondSpeaker = isBearish ? PERSONAS.BULL : PERSONAS.BEAR;
+    const narrativeTone = isBearish 
+      ? "공포/경고 뉘앙스로 시작. 하락장에 대한 우려를 먼저 표출하고, 상승론자가 방어하는 구조"
+      : "모멘텀/증명 뉘앙스로 시작. 상승세를 강조하고, 회의론자가 반박하는 구조";
+    
+    const prompt = `당신은 팔란티어(PLTR) 주식에 대한 금융 토론 플랫폼용 대화를 생성합니다. 모든 대화는 한국어로 작성하세요.
 
-Current Stock Data:
-- Price: $${stockData.currentPrice.toFixed(2)}
-- Change: ${stockData.changePercent >= 0 ? '+' : ''}${stockData.changePercent.toFixed(2)}%
-- Trigger: ${triggerType === 'price_change' ? `Price moved ${changeDirection} ${changeAbs}%` : triggerType === 'market_open' ? 'Market Opening' : 'Market Closing'}
+현재 주가 정보:
+- 가격: $${stockData.currentPrice.toFixed(2)}
+- 변동: ${stockData.changePercent >= 0 ? '+' : ''}${stockData.changePercent.toFixed(2)}%
+- 트리거: ${triggerType === 'price_change' ? `가격이 ${changeAbs}% ${isBearish ? '하락' : '상승'}` : triggerType === 'market_open' ? '장 시작' : '장 마감'}
 ${knowledgeStr}
 
-Generate a SHORT debate (2-3 exchanges each) between:
+동적 생성 규칙: ${narrativeTone}
 
-1. Alex Karp (BULL) - Palantir CEO persona
-   Style: ${PERSONAS.BULL.style}
-   Keywords to use: ${PERSONAS.BULL.keywords.join(', ')}
-   Tone: ${PERSONAS.BULL.tone}
+참가자:
 
-2. Wall St. Analyst (BEAR) - Skeptical analyst
-   Style: ${PERSONAS.BEAR.style}
-   Keywords to use: ${PERSONAS.BEAR.keywords.join(', ')}
-   Tone: ${PERSONAS.BEAR.tone}
+1. ${firstSpeaker.name} (${firstSpeaker.role === 'BULL' ? '상승론자' : '하락론자'}) - 먼저 발언
+   스타일: ${firstSpeaker.style}
+   사용할 키워드: ${firstSpeaker.keywords.join(', ')}
+   어조: ${firstSpeaker.tone}
 
-Rules:
-- Each message should be 1-2 sentences MAX
-- Reference the current price movement
-- Be engaging and slightly provocative
-- Use professional financial terminology
-- NO gambling terms (bet, odds, winner)
-- Use terms like: Sentiment, Vote, Analysis, Position
+2. ${secondSpeaker.name} (${secondSpeaker.role === 'BULL' ? '상승론자' : '하락론자'}) - 반박
+   스타일: ${secondSpeaker.style}
+   사용할 키워드: ${secondSpeaker.keywords.join(', ')}
+   어조: ${secondSpeaker.tone}
 
-Return ONLY a JSON array of messages:
+규칙:
+- 각 메시지는 1-2문장만 작성
+- 현재 가격 변동을 언급할 것
+- 흥미롭고 도발적으로 작성
+- 전문적인 금융 용어 사용
+- 도박 용어 금지 (베팅, 승률 등)
+- 사용 가능 용어: 심리, 분석, 포지션, 전망
+
+JSON 배열만 반환:
 [
-  {"speaker": "Alex Karp", "role": "BULL", "message": "..."},
-  {"speaker": "Wall St. Analyst", "role": "BEAR", "message": "..."},
-  ...
+  {"speaker": "${firstSpeaker.name}", "role": "${firstSpeaker.role}", "message": "..."},
+  {"speaker": "${secondSpeaker.name}", "role": "${secondSpeaker.role}", "message": "..."},
+  {"speaker": "${firstSpeaker.name}", "role": "${firstSpeaker.role}", "message": "..."},
+  {"speaker": "${secondSpeaker.name}", "role": "${secondSpeaker.role}", "message": "..."}
 ]`;
 
     const result = await model.generateContent(prompt);
@@ -232,26 +249,47 @@ Return ONLY a JSON array of messages:
   }
 }
 
-// Fallback dialogue
+// Fallback dialogue with dynamic speaker order
 function getDefaultDialogue(stockData: StockData, triggerType: string): DialogueMessage[] {
   const change = stockData.changePercent;
-  const direction = change >= 0 ? "up" : "down";
+  const isBearish = change < 0;
+  
+  const bullMessage = change >= 0 
+    ? `우리 소프트웨어는 이제 필수품이 되었다. 시장이 팔란티어의 온톨로지 가치를 인정하기 시작했다.`
+    : `단기 변동성은 아무 의미가 없다. 정부 계약과 AI 플랫폼이 장기적 알파를 만들어낸다.`;
+    
+  const bearMessage = change >= 0
+    ? `PER가 여전히 높다. 밸류에이션이 정당화되려면 더 많은 증거가 필요하다.`
+    : `펀더멘털보다 밸류에이션이 앞서갈 때 일어나는 일이다. SBC와 주식 희석 압력이 계속되고 있다.`;
+
+  if (isBearish) {
+    return [
+      {
+        name: PERSONAS.BEAR.name,
+        role: "BEAR",
+        message: bearMessage,
+        avatar: PERSONAS.BEAR.avatar
+      },
+      {
+        name: PERSONAS.BULL.name,
+        role: "BULL",
+        message: bullMessage,
+        avatar: PERSONAS.BULL.avatar
+      }
+    ];
+  }
   
   return [
     {
-      name: "Alex Karp",
+      name: PERSONAS.BULL.name,
       role: "BULL",
-      message: change >= 0 
-        ? `Our software is becoming indispensable. The market is finally recognizing Palantir's ontological value.`
-        : `Short-term volatility means nothing. Our government contracts and AI platform position us for the long term.`,
+      message: bullMessage,
       avatar: PERSONAS.BULL.avatar
     },
     {
-      name: "Wall St. Analyst",
+      name: PERSONAS.BEAR.name,
       role: "BEAR",
-      message: change >= 0
-        ? `The P/E ratio remains elevated. I'd wait for a pullback before taking a position.`
-        : `This is what happens when valuation gets ahead of fundamentals. Insider selling pressure continues.`,
+      message: bearMessage,
       avatar: PERSONAS.BEAR.avatar
     }
   ];
