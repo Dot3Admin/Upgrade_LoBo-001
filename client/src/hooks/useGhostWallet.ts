@@ -210,6 +210,25 @@ export function useGhostWallet() {
     }
   }, [userId]);
 
+  // 🎯 Fetch today's bet newsIds for category matching
+  const fetchTodayBetNewsIds = useCallback(async (): Promise<string[]> => {
+    if (!userId) return [];
+    try {
+      const res = await fetch(`/api/ghost/${userId}/history?limit=100&offset=0`);
+      if (!res.ok) return [];
+      const data = await res.json();
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const todayBets = (data.bets || []).filter((bet: Bet) => {
+        const betDate = new Date(bet.createdAt);
+        return betDate >= today;
+      });
+      return todayBets.map((bet: Bet) => bet.newsId);
+    } catch {
+      return [];
+    }
+  }, [userId]);
+
   const user: GhostUser | null = userData?.user ?? null;
   const tierInfo: TierInfo | null = userData?.tierInfo ?? null;
   const notifications: Notification[] = notificationsData?.notifications ?? [];
@@ -231,6 +250,7 @@ export function useGhostWallet() {
     fetchOdds,
     fetchHistory,
     fetchTodayBetsCount,
+    fetchTodayBetNewsIds,
     refetchUser,
     refetchNotifications,
     claimDailyBonus,

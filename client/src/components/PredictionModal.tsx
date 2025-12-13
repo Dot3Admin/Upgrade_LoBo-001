@@ -294,6 +294,7 @@ interface PredictionModalProps {
   languageCode?: string;
   sentimentScore?: number;
   controversyScore?: number;
+  onBetPlaced?: () => void;
 }
 
 interface PopupAnimation {
@@ -382,6 +383,7 @@ export function PredictionModal({
   languageCode = "en",
   sentimentScore,
   controversyScore,
+  onBetPlaced,
 }: PredictionModalProps) {
   const { user, placeBet, isBetting, fetchOdds, refetchUser } = useGhostWallet();
   const { toast } = useToast();
@@ -579,6 +581,7 @@ export function PredictionModal({
         description: `${t.potentialWin}: ${result.bet.potentialWin} MANA`,
       });
       
+      onBetPlaced?.();
       onClose();
     } catch (error: any) {
       toast({

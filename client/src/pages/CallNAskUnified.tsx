@@ -729,12 +729,71 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎯 Daily Quest: Today's bet count
   const [todayBetsCount, setTodayBetsCount] = useState<number>(0);
   
+  // 🎯 Daily Quest: Category-based bet tracking (5 categories: game, tech, popcorn, money, arena)
+  const [betCategoriesCompleted, setBetCategoriesCompleted] = useState<Record<string, boolean>>({
+    game: false,
+    tech: false,
+    popcorn: false,
+    money: false,
+    arena: false,
+  });
+  
   // Fetch today's bets count on mount and after betting
   useEffect(() => {
     if (ghostWallet.fetchTodayBetsCount) {
       ghostWallet.fetchTodayBetsCount().then(setTodayBetsCount);
     }
   }, [ghostWallet.fetchTodayBetsCount, ghostWallet.user?.totalBets]);
+  
+  // 🎯 Fetch and match today's bets to categories
+  // Track a version to trigger refresh when bets are placed
+  const [betCategoryRefreshTrigger, setBetCategoryRefreshTrigger] = useState(0);
+  
+  useEffect(() => {
+    const matchBetsToCategories = async () => {
+      if (!ghostWallet.fetchTodayBetNewsIds) return;
+      
+      const todayBetNewsIds = await ghostWallet.fetchTodayBetNewsIds();
+      if (todayBetNewsIds.length === 0) {
+        setBetCategoriesCompleted({ game: false, tech: false, popcorn: false, money: false, arena: false });
+        return;
+      }
+      
+      // Match newsIds against current news by category
+      const completedCategories: Record<string, boolean> = {
+        game: false,
+        tech: false,
+        popcorn: false,
+        money: false,
+        arena: false,
+      };
+      
+      // Check each category's news with country parameter
+      const categoriesToCheck = ['game', 'tech', 'popcorn', 'money', 'arena'];
+      for (const categoryId of categoriesToCheck) {
+        try {
+          const res = await fetch(`/api/news/category/${categoryId}?country=${selectedCountry}`);
+          if (res.ok) {
+            const data = await res.json();
+            const categoryNews = data.news || [];
+            // Check if any bet newsId matches this category's news
+            const hasMatchingBet = categoryNews.some((news: NewsItem) => 
+              todayBetNewsIds.includes(news.id)
+            );
+            if (hasMatchingBet) {
+              completedCategories[categoryId] = true;
+            }
+          }
+        } catch (err) {
+          console.log(`[Daily Quest] Failed to check category ${categoryId}:`, err);
+        }
+      }
+      
+      setBetCategoriesCompleted(completedCategories);
+    };
+    
+    matchBetsToCategories();
+  }, [ghostWallet.fetchTodayBetNewsIds, selectedCountry, betCategoryRefreshTrigger]);
 
   // 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물
   interface RecommendedSpeaker {
@@ -2646,50 +2705,62 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             <div className="flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
               <div className="max-w-6xl mx-auto">
                 
-                {/* 🎯 Daily Quest Widget - NOW 탭에서만 표시 */}
+                {/* 🎯 Daily Quest Widget - NOW 탭에서만 표시 (5개 카테고리 체크박스) */}
                 {selectedNewsSection === 'now' && (
                   <div className="mb-6 p-4 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-xl border border-slate-700 shadow-lg" data-testid="daily-quest-widget">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
                           <Target className="w-5 h-5 text-white" />
                         </div>
                         <div>
                           <h3 className="text-sm font-bold text-white">오늘의 예측 미션</h3>
-                          <p className="text-xs text-slate-400">매일 3개의 예측을 완료하세요</p>
+                          <p className="text-xs text-slate-400">각 카테고리에서 1개씩 예측하세요</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <div className="text-right">
-                          <span className="text-2xl font-bold text-cyan-400">{Math.min(todayBetsCount, DAILY_QUEST_TARGET)}</span>
-                          <span className="text-lg text-slate-500">/{DAILY_QUEST_TARGET}</span>
-                        </div>
-                        {todayBetsCount >= DAILY_QUEST_TARGET && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl font-bold text-cyan-400">
+                          {Object.values(betCategoriesCompleted).filter(Boolean).length}
+                        </span>
+                        <span className="text-sm text-slate-500">/5</span>
+                        {Object.values(betCategoriesCompleted).every(Boolean) && (
                           <span className="px-2 py-1 text-xs font-bold bg-green-500/20 text-green-400 rounded-full border border-green-500/30">
                             완료!
                           </span>
                         )}
                       </div>
                     </div>
-                    {/* Progress Bar */}
-                    <div className="mt-3 h-2 bg-slate-700 rounded-full overflow-hidden">
-                      <div 
-                        className="h-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all duration-500 ease-out"
-                        style={{ width: `${Math.min((todayBetsCount / DAILY_QUEST_TARGET) * 100, 100)}%` }}
-                      />
-                    </div>
-                    {/* Quest Status Indicators */}
-                    <div className="mt-3 flex gap-2">
-                      {[1, 2, 3].map((step) => (
-                        <div 
-                          key={step}
-                          className={`flex-1 h-1.5 rounded-full transition-colors ${
-                            todayBetsCount >= step 
-                              ? 'bg-cyan-500' 
-                              : 'bg-slate-700'
-                          }`}
-                        />
-                      ))}
+                    {/* 5 Category Checkboxes */}
+                    <div className="grid grid-cols-5 gap-2">
+                      {NEWS_CATEGORIES.filter(c => c.id !== 'now').map((category) => {
+                        const isCompleted = betCategoriesCompleted[category.id];
+                        return (
+                          <button
+                            key={category.id}
+                            onClick={() => setSelectedNewsSection(category.id)}
+                            className={`flex flex-col items-center gap-1 p-2 rounded-lg transition-all ${
+                              isCompleted 
+                                ? 'bg-green-500/20 border border-green-500/40' 
+                                : 'bg-slate-800/50 border border-slate-700 hover:bg-slate-700/50'
+                            }`}
+                            data-testid={`quest-category-${category.id}`}
+                          >
+                            <div className="flex items-center gap-1">
+                              <span className="text-lg">{category.emoji}</span>
+                              {isCompleted ? (
+                                <Check className="w-4 h-4 text-green-400" />
+                              ) : (
+                                <div className="w-4 h-4 rounded border border-slate-500" />
+                              )}
+                            </div>
+                            <span className={`text-[10px] font-medium ${
+                              isCompleted ? 'text-green-400' : 'text-slate-400'
+                            }`}>
+                              {category.labelKo}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -2854,9 +2925,89 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         )}
                       </>
                     ) : (
-                      /* 다른 카테고리: 기존 그리드 레이아웃 */
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {currentSectionNews.map((news) => {
+                      /* 다른 카테고리: 추천 배팅 카드 + 기존 그리드 레이아웃 */
+                      <>
+                        {/* 🎯 Recommended Betting Card for this Category */}
+                        {(() => {
+                          const recommendedNews = [...currentSectionNews]
+                            .filter(n => (n.controversyScore ?? 0) >= 6)
+                            .sort((a, b) => (b.controversyScore ?? 0) - (a.controversyScore ?? 0))
+                            [0];
+                          const currentCategory = NEWS_CATEGORIES.find(c => c.id === selectedNewsSection);
+                          const isCategoryCompleted = betCategoriesCompleted[selectedNewsSection];
+                          
+                          if (!recommendedNews) return null;
+                          
+                          return (
+                            <div className="mb-6">
+                              <div className="flex items-center gap-2 mb-3">
+                                <Target className="w-4 h-4 text-yellow-400" />
+                                <h3 className="text-sm font-bold text-white">오늘의 추천 배팅</h3>
+                                {isCategoryCompleted && (
+                                  <span className="px-2 py-0.5 text-xs font-bold bg-green-500/20 text-green-400 rounded-full border border-green-500/30 flex items-center gap-1">
+                                    <Check className="w-3 h-3" /> 완료
+                                  </span>
+                                )}
+                              </div>
+                              <button
+                                onClick={() => {
+                                  trackAnalyticsEvent('card_click', {
+                                    topic: (recommendedNews.transformedTitle || recommendedNews.title).slice(0, 100),
+                                    country: countryConfig.name,
+                                    countryCode: countryConfig.code,
+                                  });
+                                  setCurrentNewsForBetting(recommendedNews);
+                                  setMessageInput(recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title));
+                                  const isFirstQuestion = displayedMessages.length === 0;
+                                  submitQuestion(
+                                    recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title),
+                                    false,
+                                    recommendedNews.sourceUrl || recommendedNews.link,
+                                    recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title),
+                                    recommendedNews.title,
+                                    isFirstQuestion ? recommendedNews : undefined
+                                  );
+                                }}
+                                className={`w-full text-left rounded-xl overflow-hidden transition-all duration-200
+                                  ${isCategoryCompleted 
+                                    ? 'bg-gradient-to-r from-green-900/30 via-slate-900 to-green-900/30 border-2 border-green-500/40' 
+                                    : 'bg-gradient-to-r from-yellow-900/30 via-slate-900 to-orange-900/30 border-2 border-yellow-500/40 hover:border-yellow-400'
+                                  }
+                                  hover:shadow-lg hover:shadow-yellow-500/10 hover:-translate-y-0.5
+                                  active:scale-[0.99]
+                                `}
+                                data-testid={`recommended-betting-${recommendedNews.id}`}
+                                disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                              >
+                                <div className="px-4 py-2 flex items-center justify-between bg-slate-800/50">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-lg">{currentCategory?.emoji || '🎯'}</span>
+                                    <span className={`px-2 py-0.5 text-xs font-bold rounded-full ${
+                                      isCategoryCompleted 
+                                        ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                                        : 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 animate-pulse'
+                                    }`}>
+                                      {isCategoryCompleted ? '✅ 배팅 완료' : '🎯 추천 배팅'}
+                                    </span>
+                                  </div>
+                                  <ChevronRight className="w-5 h-5 text-slate-400" />
+                                </div>
+                                <div className="px-4 py-4">
+                                  <p className="text-lg font-bold text-white mb-2 line-clamp-2">
+                                    {recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title)}
+                                  </p>
+                                  <p className="text-sm text-slate-400 line-clamp-2">
+                                    {recommendedNews.verdictQuestion}
+                                  </p>
+                                </div>
+                              </button>
+                            </div>
+                          );
+                        })()}
+                        
+                        {/* All News Grid */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {currentSectionNews.map((news) => {
                           const currentCategory = NEWS_CATEGORIES.find(c => c.id === selectedNewsSection);
                           return (
                             <button
@@ -2924,8 +3075,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               </div>
                             </button>
                           );
-                        })}
-                      </div>
+                          })}
+                        </div>
+                      </>
                     )}
                   </>
                 ) : null}
@@ -3664,6 +3816,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           languageCode={countryConfig.languageCode}
           briefingB={bettingNews.briefingB}
           initialChoice={bettingNews.initialChoice}
+          onBetPlaced={() => {
+            setBetCategoryRefreshTrigger(prev => prev + 1);
+            if (ghostWallet.fetchTodayBetsCount) {
+              ghostWallet.fetchTodayBetsCount().then(setTodayBetsCount);
+            }
+          }}
         />
       )}
       
