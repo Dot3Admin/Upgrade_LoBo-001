@@ -3055,20 +3055,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   {news.transformedTitle || cleanNewsTitle(news.title)}
                                 </p>
                                 
-                                {(news.controversyScore ?? 0) >= 6 && (
-                                  <div className="mb-3" data-testid={`betting-badge-${news.id}`}>
-                                    <span 
-                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold
-                                        bg-gradient-to-r from-red-500/20 to-orange-500/20 
-                                        border border-red-400/50 text-red-300
-                                        shadow-[0_0_12px_rgba(239,68,68,0.3)]
-                                        animate-pulse"
-                                    >
-                                      🥊 배팅 참여
-                                    </span>
-                                  </div>
-                                )}
-                                
                                 <p className="text-[16px] text-slate-400 line-clamp-2 leading-[1.6]">
                                   {news.verdictQuestion}
                                 </p>
