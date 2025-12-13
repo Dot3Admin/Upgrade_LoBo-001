@@ -2,11 +2,9 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Clock, MessageCircle, Users, ChevronRight, Target, TrendingUp } from 'lucide-react';
+import { Clock, MessageCircle, Users, ChevronRight, Target } from 'lucide-react';
 import type { ChatHistoryEntry } from '@shared/schema';
-import { PalantirPredictionModal } from './PalantirPredictionModal';
 
 interface PredictionRound {
   id: number;
@@ -40,7 +38,6 @@ interface PalantirInsightCardProps {
 
 export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCardClick, languageCode = 'en' }: PalantirInsightCardProps) {
   const [expanded, setExpanded] = useState(!compact);
-  const [isPredictionModalOpen, setIsPredictionModalOpen] = useState(false);
 
   const { data, isLoading, error } = useQuery<PalantirData>({
     queryKey: [`/api/palantir/round?lang=${languageCode}`],
@@ -151,30 +148,6 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
             마감: {new Date(round.targetDate).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })}
           </span>
         </div>
-
-        <Button 
-          className="w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-medium py-3 group-hover:shadow-lg transition-all"
-          onClick={(e) => {
-            e.stopPropagation();
-            setIsPredictionModalOpen(true);
-          }}
-          data-testid="button-palantir-predict"
-        >
-          <TrendingUp className="w-4 h-4 mr-2" />
-          예측하기
-          <ChevronRight className="w-4 h-4 ml-2" />
-        </Button>
-
-        <PalantirPredictionModal
-          isOpen={isPredictionModalOpen}
-          onClose={() => setIsPredictionModalOpen(false)}
-          roundId={round.id}
-          currentPrice={currentPrice}
-          priceChangePercent={priceChange}
-          targetDate={round.targetDate}
-          ghostUserId={ghostUserId}
-          userId={userId}
-        />
 
         {expanded && round.chatHistory && (round.chatHistory as ChatHistoryEntry[]).length > 0 && (
           <div className="space-y-2">

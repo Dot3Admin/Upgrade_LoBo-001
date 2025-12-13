@@ -22,6 +22,7 @@ import { GhostWalletHeader } from "@/components/GhostWalletHeader";
 import { PredictionModal } from "@/components/PredictionModal";
 import { BetHistoryModal } from "@/components/BetHistoryModal";
 import { PalantirInsightCard } from "@/components/PalantirInsightCard";
+import { PalantirPredictionModal } from "@/components/PalantirPredictionModal";
 
 interface Agent {
   id: number;
@@ -726,6 +727,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [showBetHistory, setShowBetHistory] = useState(false);
   const [newsOddsCache, setNewsOddsCache] = useState<Record<string, NewsOdds>>({});
   const [currentNewsForBetting, setCurrentNewsForBetting] = useState<NewsItem | null>(null);
+  
+  // 🔮 Palantir Prediction - 대화방 내 예측 기능
+  const [palantirRoundData, setPalantirRoundData] = useState<{
+    id: number;
+    currentPrice: number;
+    priceChangePercent: number;
+    targetDate: string;
+  } | null>(null);
+  const [isPalantirPredictionModalOpen, setIsPalantirPredictionModalOpen] = useState(false);
   
   // 🎯 Daily Quest: Today's bet count
   const [todayBetsCount, setTodayBetsCount] = useState<number>(0);
@@ -2773,11 +2783,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       ghostUserId={ghostWallet.userId || undefined} 
                       compact={false}
                       languageCode={countryConfig.languageCode}
-                      onCardClick={(question) => {
+                      onCardClick={(question, roundData) => {
                         trackAnalyticsEvent('card_click', {
                           topic: 'Palantir Weekly Insight',
                           country: countryConfig.name,
                           countryCode: countryConfig.code,
+                        });
+                        setPalantirRoundData({
+                          id: roundData.id,
+                          currentPrice: parseFloat(roundData.currentPrice || '0'),
+                          priceChangePercent: parseFloat(roundData.priceChangePercent || '0'),
+                          targetDate: roundData.targetDate,
                         });
                         setMessageInput(question);
                         submitQuestion(question);
@@ -3470,6 +3486,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </button>
             </div>
           )}
+
+          {/* 🔮 Palantir Prediction Button - 팔란티어 토론방에서만 표시 */}
+          {palantirRoundData && displayedMessages.length > 0 && !isWaitingForResponse && (
+            <div className="flex justify-center mb-2">
+              <button
+                onClick={() => setIsPalantirPredictionModalOpen(true)}
+                className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
+                data-testid="palantir-predict-button"
+              >
+                <TrendingUp className="w-5 h-5" />
+                📈 주가 예측하기
+              </button>
+            </div>
+          )}
           
           {/* 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물 (질문 후에만 표시) */}
           {displayedMessages.length > 0 && speakerChips.length > 0 && !isWaitingForResponse && (
@@ -3838,6 +3868,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         onClose={() => setShowBetHistory(false)}
         languageCode={countryConfig.languageCode}
       />
+
+      {/* 🔮 Palantir Prediction Modal */}
+      {palantirRoundData && (
+        <PalantirPredictionModal
+          isOpen={isPalantirPredictionModalOpen}
+          onClose={() => setIsPalantirPredictionModalOpen(false)}
+          roundId={palantirRoundData.id}
+          currentPrice={palantirRoundData.currentPrice}
+          priceChangePercent={palantirRoundData.priceChangePercent}
+          targetDate={palantirRoundData.targetDate}
+          ghostUserId={ghostWallet.userId || undefined}
+        />
+      )}
 
     </div>
   );
