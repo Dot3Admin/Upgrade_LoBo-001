@@ -3,11 +3,12 @@
  * 시간 인지 부조화와 페르소나 붕괴를 근본적으로 해결하는 3단계 아키텍처
  * 
  * Phase 1: Time-Anchored Summarizer - 과거 데이터를 현재 시점으로 재해석
- * Phase 2: Dynamic Persona Generator - 상황별 페르소나 카드 동적 생성
+ * Phase 2: Dynamic Persona Generator - 상황별 페르소나 카드 동적 생성 + 실시간 직책 검증
  * Phase 3: Script-First Generation - 전체 시나리오를 JSON으로 완결 생성
  */
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { executeCustomSearch } from './search/searchClient.js';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -163,6 +164,144 @@ ${searchContext}
 // 🔷 PHASE 2: DYNAMIC PERSONA GENERATOR
 // ═══════════════════════════════════════════════════════════════════════════
 
+// ═══════════════════════════════════════════════════════════════════════════
+// 🔷 PHASE 2 HELPER: 실시간 직책 검증 시스템 v2
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * 🔍 알려진 정치 지도자 명단 (이름 기반 감지)
+ * 이 목록의 인물이 캐릭터에 포함되면 실시간 직책 검증 수행
+ */
+interface LeaderInfo {
+  names: string[];           // 인물의 다양한 표기법
+  country: string;           // 소속 국가
+  positionType: string;      // 직책 유형 (president, pm, chairman, etc.)
+  searchLabel: string;       // 검색 쿼리용 라벨 (한국어)
+  verifiedLabel: string;     // 검증 성공 시 사용할 라벨
+  unverifiedLabel: string;   // 검증 실패 시 사용할 중립 라벨
+}
+
+const KNOWN_LEADERS: LeaderInfo[] = [
+  // 미국 - 현직
+  { names: ['트럼프', 'Trump', 'Donald Trump', '도널드 트럼프'], country: '미국', positionType: 'president', searchLabel: '대통령', verifiedLabel: '현 미국 대통령 (검증됨)', unverifiedLabel: '미국 정치인 (직책 확인 필요)' },
+  // 미국 - 전직
+  { names: ['바이든', 'Biden', 'Joe Biden', '조 바이든'], country: '미국', positionType: 'former_president', searchLabel: '전 대통령', verifiedLabel: '전 미국 대통령', unverifiedLabel: '미국 정치인 (직책 확인 필요)' },
+  // 일본 - 현직
+  { names: ['이시바', 'Ishiba', '이시바 시게루', 'Shigeru Ishiba'], country: '일본', positionType: 'pm', searchLabel: '총리', verifiedLabel: '현 일본 총리 (검증됨)', unverifiedLabel: '일본 정치인 (직책 확인 필요)' },
+  // 일본 - 전직
+  { names: ['기시다', 'Kishida', '기시다 후미오', 'Fumio Kishida'], country: '일본', positionType: 'former_pm', searchLabel: '전 총리', verifiedLabel: '전 일본 총리', unverifiedLabel: '일본 정치인 (직책 확인 필요)' },
+  // 한국
+  { names: ['윤석열', 'Yoon', 'Yoon Suk-yeol'], country: '한국', positionType: 'president', searchLabel: '대통령', verifiedLabel: '현 한국 대통령 (검증됨)', unverifiedLabel: '한국 정치인 (직책 확인 필요)' },
+  { names: ['이재명', 'Lee Jae-myung'], country: '한국', positionType: 'opposition', searchLabel: '야당 대표', verifiedLabel: '더불어민주당 대표', unverifiedLabel: '한국 정치인 (직책 확인 필요)' },
+  // 중국
+  { names: ['시진핑', 'Xi', 'Xi Jinping'], country: '중국', positionType: 'chairman', searchLabel: '주석', verifiedLabel: '현 중국 국가주석 (검증됨)', unverifiedLabel: '중국 정치인 (직책 확인 필요)' },
+  // 러시아
+  { names: ['푸틴', 'Putin', 'Vladimir Putin', '블라디미르 푸틴'], country: '러시아', positionType: 'president', searchLabel: '대통령', verifiedLabel: '현 러시아 대통령 (검증됨)', unverifiedLabel: '러시아 정치인 (직책 확인 필요)' },
+  // 독일
+  { names: ['숄츠', 'Scholz', 'Olaf Scholz', '올라프 숄츠'], country: '독일', positionType: 'chancellor', searchLabel: '총리', verifiedLabel: '현 독일 총리 (검증됨)', unverifiedLabel: '독일 정치인 (직책 확인 필요)' },
+  // 프랑스
+  { names: ['마크롱', 'Macron', 'Emmanuel Macron', '에마뉘엘 마크롱'], country: '프랑스', positionType: 'president', searchLabel: '대통령', verifiedLabel: '현 프랑스 대통령 (검증됨)', unverifiedLabel: '프랑스 정치인 (직책 확인 필요)' },
+  // 영국
+  { names: ['스타머', 'Starmer', 'Keir Starmer', '키어 스타머'], country: '영국', positionType: 'pm', searchLabel: '총리', verifiedLabel: '현 영국 총리 (검증됨)', unverifiedLabel: '영국 정치인 (직책 확인 필요)' },
+];
+
+/**
+ * 캐릭터 이름에서 알려진 정치 리더 매칭
+ */
+function matchKnownLeader(characterName: string): LeaderInfo | null {
+  const nameLower = characterName.toLowerCase();
+  for (const leader of KNOWN_LEADERS) {
+    for (const name of leader.names) {
+      if (nameLower.includes(name.toLowerCase())) {
+        return leader;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * 🔍 실시간 직책 검증: 웹 검색으로 현재 직책 확인 및 이름 추출
+ * @param leaderInfo 검증할 리더 정보
+ * @param systemDate 현재 날짜
+ * @returns 검색 결과 기반 현재 직책 정보 (isVerified=true일 때만 현직 라벨 사용)
+ */
+async function verifyLeaderPosition(
+  leaderInfo: LeaderInfo,
+  systemDate: string
+): Promise<{ verifiedName: string; verifiedPosition: string; isVerified: boolean }> {
+  try {
+    // 국가 + 직책으로 검색 (searchLabel 사용)
+    const searchQuery = `${leaderInfo.country} 현재 ${leaderInfo.searchLabel} 누구 ${systemDate.substring(0, 7)}`;
+    console.log(`[🔍 직책 검증] 검색: "${searchQuery}"`);
+    
+    const results = await executeCustomSearch(searchQuery, 5);
+    
+    if (results.length === 0) {
+      console.log(`[⚠️ 직책 검증] 검색 결과 없음 → 중립 표현 사용: ${leaderInfo.unverifiedLabel}`);
+      return { verifiedName: '', verifiedPosition: leaderInfo.unverifiedLabel, isVerified: false };
+    }
+    
+    // 검색 결과에서 인물 이름 추출 시도
+    const combinedText = results.map(r => `${r.title} ${r.snippet}`).join(' ');
+    
+    // 리더 이름 목록에서 검색 결과에 언급된 이름 찾기
+    for (const name of leaderInfo.names) {
+      if (combinedText.includes(name)) {
+        console.log(`[✅ 직책 검증 성공] ${leaderInfo.country} ${leaderInfo.searchLabel}: ${name} → ${leaderInfo.verifiedLabel}`);
+        return { verifiedName: name, verifiedPosition: leaderInfo.verifiedLabel, isVerified: true };
+      }
+    }
+    
+    // 이름을 못 찾았지만 검색은 성공 → 중립 표현 사용 (현직 주장하지 않음!)
+    console.log(`[⚠️ 직책 검증] 이름 매칭 실패 → 중립 표현 사용: ${leaderInfo.unverifiedLabel}`);
+    return { verifiedName: '', verifiedPosition: leaderInfo.unverifiedLabel, isVerified: false };
+    
+  } catch (error) {
+    console.error(`[❌ 직책 검증 오류] ${leaderInfo.country}:`, error);
+    // 오류 시에도 중립 표현 사용 (현직 주장하지 않음!)
+    return { verifiedName: '', verifiedPosition: leaderInfo.unverifiedLabel, isVerified: false };
+  }
+}
+
+/**
+ * 🔍 캐릭터 목록에서 정치 리더 감지 및 직책 검증
+ */
+async function verifyPoliticalLeaders(
+  characters: Array<{ name: string; icon: string; role?: string }>,
+  systemDate: string
+): Promise<Map<string, string>> {
+  const verifiedPositions = new Map<string, string>();
+  
+  // 알려진 정치 리더 매칭
+  const matchedLeaders: Array<{ character: typeof characters[0]; leader: LeaderInfo }> = [];
+  
+  for (const char of characters) {
+    const leader = matchKnownLeader(char.name);
+    if (leader) {
+      matchedLeaders.push({ character: char, leader });
+    }
+  }
+  
+  if (matchedLeaders.length === 0) {
+    console.log('[🔱 Phase 2] 알려진 정치 리더 감지되지 않음, 직책 검증 스킵');
+    return verifiedPositions;
+  }
+  
+  console.log(`[🔱 Phase 2] ${matchedLeaders.length}명의 정치 리더 직책 검증 시작`);
+  
+  // 병렬로 직책 검증 수행
+  const verificationPromises = matchedLeaders.map(async ({ character, leader }) => {
+    const result = await verifyLeaderPosition(leader, systemDate);
+    // 검증 성공 여부와 관계없이 안전한 표현 저장
+    verifiedPositions.set(character.name, result.verifiedPosition);
+  });
+  
+  await Promise.all(verificationPromises);
+  
+  return verifiedPositions;
+}
+
 const ROLE_TEMPLATES: Record<string, Partial<PersonaCard>> = {
   organization: {
     role: 'organization',
@@ -228,9 +367,28 @@ export async function generateDynamicPersonas(
 ): Promise<PersonaCard[]> {
   console.log(`[🔱 Trinity Phase 2] Dynamic Persona Generator 시작 (${requestedCharacters.length}명)`);
   
+  // 🔍 Step 1: 정치 리더 실시간 직책 검증 (웹 검색 기반)
+  const verifiedPositions = await verifyPoliticalLeaders(requestedCharacters, summary.systemDate);
+  
+  // 검증된 직책 정보를 프롬프트에 포함 (검증됨 vs 미검증 구분)
+  let verifiedPositionsText = '';
+  if (verifiedPositions.size > 0) {
+    verifiedPositionsText = `\n**🔍 정치 인물 직책 검증 결과 (${summary.systemDate} 기준):**\n`;
+    verifiedPositions.forEach((position, name) => {
+      verifiedPositionsText += `- ${name}: ${position}\n`;
+    });
+    verifiedPositionsText += `
+⚠️ 직책 사용 규칙:
+- "(검증됨)" 표시가 있는 직책만 현직으로 언급하세요
+- "(직책 확인 필요)" 표시가 있는 인물은 구체적 직책 언급을 피하고, 이름만 사용하거나 일반적 표현을 사용하세요
+- 검증되지 않은 정치인에게 "현 대통령", "현 총리" 등의 표현을 사용하지 마세요\n`;
+  }
+  
   const characterList = requestedCharacters.map(c => `${c.icon} ${c.name} (역할: ${c.role || '미지정'})`).join(', ');
   
   const prompt = `당신은 캐릭터 페르소나 설계 전문가입니다.
+
+**🚨 매우 중요 - 오늘 날짜: ${summary.systemDate}**
 
 **현재 상황 (${summary.systemDate}):**
 ${summary.currentSituation}
@@ -240,12 +398,18 @@ ${summary.keyConflicts.join('\n')}
 
 **시간적 맥락:**
 ${summary.temporalContext}
-
+${verifiedPositionsText}
 **등장인물:** ${characterList}
 
 각 캐릭터에 대해 **현재 상황에 맞는** 페르소나 카드를 생성하세요.
 
-**중요 규칙:**
+**🚨 필수 시간 검증 규칙 (절대 위반 금지):**
+1. 정치인/리더 직책은 반드시 **위 검증 결과**를 따르세요
+2. "(검증됨)" 표시가 있는 직책만 현직으로 언급할 수 있습니다
+3. "(직책 확인 필요)" 표시가 있으면 현직 주장하지 말고, 이름만 사용하거나 "정치인" 같은 일반적 표현을 사용하세요
+4. 검증 결과가 제공되지 않은 인물은 직책 언급을 최소화하세요
+
+**캐릭터 규칙:**
 1. 기업/정부 캐릭터: 정중하고 방어적 태도, 자기 조직 비하 금지, 3문장 이상
 2. 개인/스타 캐릭터: 감정적 호소 허용, 3문장 이상, 구체적 근거 제시
 3. 전문가/기자: 객관적 분석, 데이터 인용, [Analysis]/[속보] 헤더 사용
