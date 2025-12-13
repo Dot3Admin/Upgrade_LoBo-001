@@ -75,7 +75,7 @@ const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
     invalidAmount: '금액 오류',
     insufficientMana: 'MANA 부족',
     analysisUnlocked: '🔓 분석 잠금 해제!',
-    open: '진행중',
+    open: '진행중 남은 시간',
     vs: 'VS',
     addMana: '+50 MANA',
     potentialWin: '예상 획득',
@@ -281,6 +281,7 @@ interface PredictionModalProps {
   onClose: () => void;
   newsId: string;
   newsTitle: string;
+  cleanTitle?: string;
   sideA: string;
   sideB: string;
   sourceUrl?: string;
@@ -368,6 +369,7 @@ export function PredictionModal({
   onClose,
   newsId,
   newsTitle,
+  cleanTitle,
   sideA,
   sideB,
   sourceUrl,
@@ -586,7 +588,7 @@ export function PredictionModal({
   };
 
   const handleDeepSearch = () => {
-    const searchQuery = encodeURIComponent(newsTitle);
+    const searchQuery = encodeURIComponent(cleanTitle || newsTitle);
     window.open(`https://www.google.com/search?q=${searchQuery}`, '_blank');
   };
 
@@ -637,7 +639,7 @@ export function PredictionModal({
 
         <div className="space-y-4">
           <div>
-            <p className="text-base text-white font-medium leading-relaxed">{newsTitle}</p>
+            <p className="text-base text-white font-medium leading-relaxed">{cleanTitle || newsTitle}</p>
             <div className="flex gap-3 mt-2">
               {sourceUrl && (
                 <a

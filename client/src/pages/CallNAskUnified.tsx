@@ -721,7 +721,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 🎰 Ghost Wallet - Gamified Prediction Market
   const ghostWallet = useGhostWallet();
-  const [bettingNews, setBettingNews] = useState<{ newsId: string; newsTitle: string; sideA: string; sideB: string; briefingA?: string; briefingB?: string; initialChoice: "A" | "B" } | null>(null);
+  const [bettingNews, setBettingNews] = useState<{ newsId: string; newsTitle: string; cleanTitle?: string; sideA: string; sideB: string; briefingA?: string; briefingB?: string; initialChoice: "A" | "B" } | null>(null);
   const [showBetHistory, setShowBetHistory] = useState(false);
   const [newsOddsCache, setNewsOddsCache] = useState<Record<string, NewsOdds>>({});
   const [currentNewsForBetting, setCurrentNewsForBetting] = useState<NewsItem | null>(null);
@@ -3100,6 +3100,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 onClick={() => setBettingNews({
                   newsId: currentNewsForBetting.id,
                   newsTitle: currentNewsForBetting.transformedTitle || currentNewsForBetting.title,
+                  cleanTitle: currentNewsForBetting.title,
                   sideA: currentNewsForBetting.sideA || "찬성",
                   sideB: currentNewsForBetting.sideB || "반대",
                   briefingA: currentNewsForBetting.briefingA,
@@ -3459,6 +3460,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           onClose={() => setBettingNews(null)}
           newsId={bettingNews.newsId}
           newsTitle={bettingNews.newsTitle}
+          cleanTitle={bettingNews.cleanTitle}
           sideA={bettingNews.sideA}
           sideB={bettingNews.sideB}
           sourceUrl={currentNewsForBetting?.link}
