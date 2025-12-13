@@ -2772,6 +2772,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <PalantirInsightCard 
                       ghostUserId={ghostWallet.userId || undefined} 
                       compact={false}
+                      languageCode={countryConfig.languageCode}
                       onCardClick={(question) => {
                         trackAnalyticsEvent('card_click', {
                           topic: 'Palantir Weekly Insight',

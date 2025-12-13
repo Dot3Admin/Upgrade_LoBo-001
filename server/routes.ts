@@ -16831,10 +16831,13 @@ Output only valid JSON, no additional text.`;
     initializePalantirWatchdog 
   } = await import('./services/palantirInsightService');
 
+  const { translateChatHistory } = await import('./services/palantirTranslationService');
+
   initializePalantirWatchdog();
 
   app.get('/api/palantir/round', async (req, res) => {
     try {
+      const lang = (req.query.lang as string) || 'en';
       const round = await getActivePredictionRound() || await getLatestPredictionRound();
       
       if (!round) {
@@ -16842,6 +16845,11 @@ Output only valid JSON, no additional text.`;
       }
 
       const sentiment = await getSentimentRatio(round.id);
+      
+      let chatHistory = round.chatHistory as any[];
+      if (lang !== 'en' && chatHistory && chatHistory.length > 0) {
+        chatHistory = await translateChatHistory(chatHistory, lang);
+      }
 
       res.json({
         round: {
@@ -16855,7 +16863,7 @@ Output only valid JSON, no additional text.`;
           priceChangePercent: round.priceChangePercent,
           bullVotes: round.bullVotes,
           bearVotes: round.bearVotes,
-          chatHistory: round.chatHistory,
+          chatHistory: chatHistory,
           winnerSide: round.winnerSide,
           createdAt: round.createdAt
         },

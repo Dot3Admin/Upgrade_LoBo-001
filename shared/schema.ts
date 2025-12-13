@@ -2892,3 +2892,25 @@ export type KnowledgeItem = typeof knowledgeItems.$inferSelect;
 export type InsertKnowledgeItem = z.infer<typeof insertKnowledgeItemSchema>;
 export type PredictionVote = typeof predictionVotes.$inferSelect;
 export type InsertPredictionVote = z.infer<typeof insertPredictionVoteSchema>;
+
+// ============================================
+// Translation Cache - 번역 캐시 테이블
+// ============================================
+
+export const translationCache = pgTable("translation_cache", {
+  id: serial("id").primaryKey(),
+  sourceTextHash: varchar("source_text_hash", { length: 64 }).notNull(), // SHA256 해시
+  targetLanguage: varchar("target_language", { length: 10 }).notNull(), // ko, en, ja 등
+  translatedText: text("translated_text").notNull(), // 번역된 텍스트
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  hashLangIdx: uniqueIndex("translation_cache_hash_lang_idx").on(table.sourceTextHash, table.targetLanguage),
+}));
+
+export const insertTranslationCacheSchema = createInsertSchema(translationCache).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type TranslationCache = typeof translationCache.$inferSelect;
+export type InsertTranslationCache = z.infer<typeof insertTranslationCacheSchema>;

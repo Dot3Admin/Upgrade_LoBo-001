@@ -33,13 +33,14 @@ interface PalantirInsightCardProps {
   userId?: string;
   compact?: boolean;
   onCardClick?: (question: string, roundData: PredictionRound) => void;
+  languageCode?: string;
 }
 
-export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCardClick }: PalantirInsightCardProps) {
+export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCardClick, languageCode = 'en' }: PalantirInsightCardProps) {
   const [expanded, setExpanded] = useState(!compact);
 
   const { data, isLoading, error } = useQuery<PalantirData>({
-    queryKey: ['/api/palantir/round'],
+    queryKey: [`/api/palantir/round?lang=${languageCode}`],
     refetchInterval: 60000,
   });
 
