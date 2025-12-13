@@ -293,6 +293,35 @@ const ECONOMY_CONFIG = {
   TAP_INCREMENT: 50,
 };
 
+function NextUpdateCountdown() {
+  const [timeLeft, setTimeLeft] = useState("");
+  
+  useEffect(() => {
+    const calculateTimeLeft = () => {
+      const now = new Date();
+      const kst = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Seoul" }));
+      const hours = kst.getHours();
+      
+      let targetHour = hours < 8 ? 8 : hours < 20 ? 20 : 32;
+      const target = new Date(kst);
+      target.setHours(targetHour % 24, 0, 0, 0);
+      if (targetHour >= 24) target.setDate(target.getDate() + 1);
+      
+      const diff = Math.max(0, Math.floor((target.getTime() - kst.getTime()) / 1000));
+      const h = Math.floor(diff / 3600);
+      const m = Math.floor((diff % 3600) / 60);
+      const s = diff % 60;
+      return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    };
+    
+    setTimeLeft(calculateTimeLeft());
+    const timer = setInterval(() => setTimeLeft(calculateTimeLeft()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  
+  return <span className="text-slate-500 font-mono text-xs">{timeLeft}</span>;
+}
+
 const calculateDynamicOdds = (sentimentScore?: number, controversyScore?: number) => {
   let oddsA = 1.90;
   let oddsB = 1.90;
@@ -578,20 +607,9 @@ export function PredictionModal({
               <Target className="w-5 h-5 text-purple-400" />
               {t.title}
             </DialogTitle>
-            <div 
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider"
-              style={{ 
-                backgroundColor: `${bettingConfig.color}20`,
-                borderColor: bettingConfig.color,
-                borderWidth: '1px',
-                color: bettingConfig.color
-              }}
-              data-testid="betting-type-badge"
-            >
-              <span>{bettingConfig.icon}</span>
-              <span>{bettingConfig.label}</span>
-              <span className="opacity-60">|</span>
-              <span className="text-green-400">{t.open}</span>
+            <div className="flex items-center gap-2 text-xs" data-testid="betting-type-badge">
+              <span className="text-green-400 font-medium">{t.open}</span>
+              <NextUpdateCountdown />
             </div>
           </div>
         </DialogHeader>
