@@ -725,6 +725,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [showBetHistory, setShowBetHistory] = useState(false);
   const [newsOddsCache, setNewsOddsCache] = useState<Record<string, NewsOdds>>({});
   const [currentNewsForBetting, setCurrentNewsForBetting] = useState<NewsItem | null>(null);
+  
+  // 🎯 Daily Quest: Today's bet count
+  const [todayBetsCount, setTodayBetsCount] = useState<number>(0);
+  
+  // Fetch today's bets count on mount and after betting
+  useEffect(() => {
+    if (ghostWallet.fetchTodayBetsCount) {
+      ghostWallet.fetchTodayBetsCount().then(setTodayBetsCount);
+    }
+  }, [ghostWallet.fetchTodayBetsCount, ghostWallet.user?.totalBets]);
 
   // 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물
   interface RecommendedSpeaker {
@@ -818,6 +828,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   // 📰 Google News 상태
   const [selectedNewsSection, setSelectedNewsSection] = useState<string>('now'); // Default to 🔥 NOW
+  
+  // 🎯 Daily Quest System: Track today's betting count
+  const [showAllNews, setShowAllNews] = useState(false); // Toggle for viewing all news vs Today's Pick only
+  const DAILY_QUEST_TARGET = 3; // Target: 3 predictions per day
   
   // 🖱️ 뉴스 섹션 탭 드래그 스크롤 (마우스 전용, 터치는 네이티브 스크롤 사용)
   const newsSectionRef = useRef<HTMLDivElement>(null);
@@ -2631,6 +2645,54 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             {/* 스크롤 가능한 뉴스 그리드 영역 */}
             <div className="flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
               <div className="max-w-6xl mx-auto">
+                
+                {/* 🎯 Daily Quest Widget - NOW 탭에서만 표시 */}
+                {selectedNewsSection === 'now' && (
+                  <div className="mb-6 p-4 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-xl border border-slate-700 shadow-lg" data-testid="daily-quest-widget">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                          <Target className="w-5 h-5 text-white" />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-bold text-white">오늘의 예측 미션</h3>
+                          <p className="text-xs text-slate-400">매일 3개의 예측을 완료하세요</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="text-right">
+                          <span className="text-2xl font-bold text-cyan-400">{Math.min(todayBetsCount, DAILY_QUEST_TARGET)}</span>
+                          <span className="text-lg text-slate-500">/{DAILY_QUEST_TARGET}</span>
+                        </div>
+                        {todayBetsCount >= DAILY_QUEST_TARGET && (
+                          <span className="px-2 py-1 text-xs font-bold bg-green-500/20 text-green-400 rounded-full border border-green-500/30">
+                            완료!
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {/* Progress Bar */}
+                    <div className="mt-3 h-2 bg-slate-700 rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all duration-500 ease-out"
+                        style={{ width: `${Math.min((todayBetsCount / DAILY_QUEST_TARGET) * 100, 100)}%` }}
+                      />
+                    </div>
+                    {/* Quest Status Indicators */}
+                    <div className="mt-3 flex gap-2">
+                      {[1, 2, 3].map((step) => (
+                        <div 
+                          key={step}
+                          className={`flex-1 h-1.5 rounded-full transition-colors ${
+                            todayBetsCount >= step 
+                              ? 'bg-cyan-500' 
+                              : 'bg-slate-700'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* 뉴스 그리드 */}
                 {isCategoryNewsLoading ? (
@@ -2646,93 +2708,226 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <p className="text-sm font-mono">{emptyMessage}</p>
                   </div>
                 ) : currentSectionNews.length > 0 ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {currentSectionNews.map((news) => {
-                      const isConflict = news.titleType === 'conflict';
-                      const currentCategory = NEWS_CATEGORIES.find(c => c.id === selectedNewsSection);
-                      return (
-                        <button
-                          key={news.id}
-                          onClick={() => {
-                            // 📊 Step 107: Analytics Tracking - News Card Click
-                            trackAnalyticsEvent('card_click', {
-                              topic: (news.transformedTitle || news.title).slice(0, 100),
-                              country: countryConfig.name,
-                              countryCode: countryConfig.code,
-                            });
-                            
-                            // 🎯 Store news for betting in conversation view
-                            setCurrentNewsForBetting(news);
-                            
-                            setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
-                            // 🎯 Dual-Track: Search with Facts, Talk with Attitude
-                            // displayTopic: AI Hook (transformedTitle) - for UI Title & Chat Persona
-                            // searchQuery: Original RSS Title - for Google Search (accurate results)
-                            // 📸 newsCardSnapshot: 첫 질문일 때만 전달 (displayedMessages가 비어있을 때만)
-                            // 이미 대화가 시작된 경우 스냅샷은 서버에 저장되어 있으므로 다시 보내지 않음
-                            const isFirstQuestion = displayedMessages.length === 0;
-                            submitQuestion(
-                              news.transformedTitle || cleanNewsTitle(news.title),  // question (shown as user message)
-                              false,
-                              news.sourceUrl || news.link,
-                              news.transformedTitle || cleanNewsTitle(news.title),  // displayTopic (AI Hook for persona)
-                              news.title,  // searchQuery (Original RSS title for search)
-                              isFirstQuestion ? news : undefined  // 📸 첫 질문일 때만 스냅샷 전달
-                            );
-                          }}
-                          className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 
-                            hover:border-slate-600 hover:bg-slate-800/70 hover:shadow-lg hover:shadow-slate-900/50 hover:-translate-y-0.5
-                            active:scale-[0.98] active:shadow-md active:translate-y-0 active:bg-slate-800
-                            focus:outline-none focus:ring-2 focus:ring-cyan-500/50
-                            disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none
-                            border-l-2 border-l-cyan-500
-                          `}
-                          data-testid={`news-item-${news.id}`}
-                          disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                        >
-                          {/* 카드 헤더 - 📰 Category Badge */}
-                          <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between bg-slate-900">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm">{currentCategory?.emoji || '🔥'}</span>
-                              <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
-                                {currentCategory?.label || 'NOW'}
-                              </span>
-                            </div>
-                            <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-slate-400 transition-colors" />
-                          </div>
-                          
-                          {/* 카드 바디 */}
-                          <div className="px-4 py-3">
-                            {/* AI 재작성 제목 (transformedTitle 우선, 없으면 원본 title 사용) */}
-                            <p className="text-[16px] font-medium text-slate-100 mb-3 line-clamp-2 leading-[1.6]">
-                              {news.transformedTitle || cleanNewsTitle(news.title)}
-                            </p>
-                            
-                            {/* 배팅 참여 배지 - controversyScore >= 6 */}
-                            {(news.controversyScore ?? 0) >= 6 && (
-                              <div className="mb-3" data-testid={`betting-badge-${news.id}`}>
-                                <span 
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold
-                                    bg-gradient-to-r from-red-500/20 to-orange-500/20 
-                                    border border-red-400/50 text-red-300
-                                    shadow-[0_0_12px_rgba(239,68,68,0.3)]
-                                    animate-pulse"
+                  <>
+                    {/* 🔥 Today's Pick Section - Top 3 by controversy score (NOW 탭에서만) */}
+                    {selectedNewsSection === 'now' && (
+                      <>
+                        <div className="flex items-center gap-2 mb-4">
+                          <Zap className="w-5 h-5 text-yellow-400" />
+                          <h2 className="text-lg font-bold text-white">Today's Pick</h2>
+                          <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">
+                            TOP 3
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                          {[...currentSectionNews]
+                            .sort((a, b) => (b.controversyScore ?? 0) - (a.controversyScore ?? 0))
+                            .slice(0, 3)
+                            .map((news, index) => {
+                              const currentCategory = NEWS_CATEGORIES.find(c => c.id === selectedNewsSection);
+                              return (
+                                <button
+                                  key={news.id}
+                                  onClick={() => {
+                                    trackAnalyticsEvent('card_click', {
+                                      topic: (news.transformedTitle || news.title).slice(0, 100),
+                                      country: countryConfig.name,
+                                      countryCode: countryConfig.code,
+                                    });
+                                    setCurrentNewsForBetting(news);
+                                    setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
+                                    const isFirstQuestion = displayedMessages.length === 0;
+                                    submitQuestion(
+                                      news.transformedTitle || cleanNewsTitle(news.title),
+                                      false,
+                                      news.sourceUrl || news.link,
+                                      news.transformedTitle || cleanNewsTitle(news.title),
+                                      news.title,
+                                      isFirstQuestion ? news : undefined
+                                    );
+                                  }}
+                                  className={`group w-full text-left bg-gradient-to-br from-slate-800 to-slate-900 border-2 ${
+                                    index === 0 ? 'border-yellow-500/50 shadow-lg shadow-yellow-500/10' : 'border-slate-700'
+                                  } rounded-xl overflow-hidden transition-all duration-200 
+                                    hover:border-cyan-500/50 hover:shadow-xl hover:shadow-cyan-500/10 hover:-translate-y-1
+                                    active:scale-[0.98]
+                                    focus:outline-none focus:ring-2 focus:ring-cyan-500/50
+                                    disabled:opacity-50 disabled:cursor-not-allowed
+                                  `}
+                                  data-testid={`featured-news-${news.id}`}
+                                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
                                 >
-                                  🥊 배팅 참여
-                                </span>
-                              </div>
-                            )}
-                            
-                            {/* 질문 미리보기 */}
-                            <p className="text-[16px] text-slate-400 line-clamp-2 leading-[1.6]">
-                              {news.verdictQuestion}
-                            </p>
+                                  {/* Featured Badge */}
+                                  <div className="px-4 py-2 border-b border-slate-700 flex items-center justify-between bg-slate-800/50">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-lg">{index === 0 ? '🥇' : index === 1 ? '🥈' : '🥉'}</span>
+                                      <span className="text-xs font-bold uppercase tracking-wider text-yellow-400">
+                                        Featured
+                                      </span>
+                                    </div>
+                                    {(news.controversyScore ?? 0) >= 6 && (
+                                      <span className="px-2 py-0.5 text-xs font-bold bg-red-500/20 text-red-400 rounded-full border border-red-500/30 animate-pulse">
+                                        🎯 HOT
+                                      </span>
+                                    )}
+                                  </div>
+                                  
+                                  <div className="px-4 py-4">
+                                    <p className="text-[17px] font-semibold text-white mb-3 line-clamp-2 leading-[1.5]">
+                                      {news.transformedTitle || cleanNewsTitle(news.title)}
+                                    </p>
+                                    <p className="text-[15px] text-slate-400 line-clamp-2 leading-[1.5]">
+                                      {news.verdictQuestion}
+                                    </p>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                        </div>
+                      </>
+                    )}
+
+                    {/* 나머지 뉴스 (NOW 탭: 접기/펼치기, 다른 탭: 전체 표시) */}
+                    {selectedNewsSection === 'now' ? (
+                      <>
+                        {/* View All Toggle Button */}
+                        {currentSectionNews.length > 3 && (
+                          <button
+                            onClick={() => setShowAllNews(!showAllNews)}
+                            className="w-full mb-4 py-3 px-4 bg-slate-800/50 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm font-medium text-slate-300 hover:text-white"
+                            data-testid="toggle-all-news"
+                          >
+                            <ChevronDown className={`w-4 h-4 transition-transform ${showAllNews ? 'rotate-180' : ''}`} />
+                            {showAllNews ? '접기' : `전체 뉴스 보기 (${currentSectionNews.length - 3}개 더)`}
+                          </button>
+                        )}
+                        
+                        {/* Remaining News (Compact List) */}
+                        {showAllNews && currentSectionNews.length > 3 && (
+                          <div className="space-y-2">
+                            {[...currentSectionNews]
+                              .sort((a, b) => (b.controversyScore ?? 0) - (a.controversyScore ?? 0))
+                              .slice(3)
+                              .map((news) => {
+                                const currentCategory = NEWS_CATEGORIES.find(c => c.id === selectedNewsSection);
+                                return (
+                                  <button
+                                    key={news.id}
+                                    onClick={() => {
+                                      trackAnalyticsEvent('card_click', {
+                                        topic: (news.transformedTitle || news.title).slice(0, 100),
+                                        country: countryConfig.name,
+                                        countryCode: countryConfig.code,
+                                      });
+                                      setCurrentNewsForBetting(news);
+                                      setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
+                                      const isFirstQuestion = displayedMessages.length === 0;
+                                      submitQuestion(
+                                        news.transformedTitle || cleanNewsTitle(news.title),
+                                        false,
+                                        news.sourceUrl || news.link,
+                                        news.transformedTitle || cleanNewsTitle(news.title),
+                                        news.title,
+                                        isFirstQuestion ? news : undefined
+                                      );
+                                    }}
+                                    className="group w-full text-left bg-slate-900/50 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 rounded-lg p-3 transition-all duration-200 flex items-center gap-3"
+                                    data-testid={`news-item-${news.id}`}
+                                    disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                                  >
+                                    <span className="text-lg flex-shrink-0">{currentCategory?.emoji || '🔥'}</span>
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-sm font-medium text-slate-200 truncate">
+                                        {news.transformedTitle || cleanNewsTitle(news.title)}
+                                      </p>
+                                    </div>
+                                    {(news.controversyScore ?? 0) >= 6 && (
+                                      <span className="px-2 py-0.5 text-xs font-bold bg-red-500/20 text-red-400 rounded-full flex-shrink-0">
+                                        🎯
+                                      </span>
+                                    )}
+                                    <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-slate-400 flex-shrink-0" />
+                                  </button>
+                                );
+                              })}
                           </div>
-                          
-                        </button>
-                      );
-                    })}
-                  </div>
+                        )}
+                      </>
+                    ) : (
+                      /* 다른 카테고리: 기존 그리드 레이아웃 */
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {currentSectionNews.map((news) => {
+                          const currentCategory = NEWS_CATEGORIES.find(c => c.id === selectedNewsSection);
+                          return (
+                            <button
+                              key={news.id}
+                              onClick={() => {
+                                trackAnalyticsEvent('card_click', {
+                                  topic: (news.transformedTitle || news.title).slice(0, 100),
+                                  country: countryConfig.name,
+                                  countryCode: countryConfig.code,
+                                });
+                                setCurrentNewsForBetting(news);
+                                setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
+                                const isFirstQuestion = displayedMessages.length === 0;
+                                submitQuestion(
+                                  news.transformedTitle || cleanNewsTitle(news.title),
+                                  false,
+                                  news.sourceUrl || news.link,
+                                  news.transformedTitle || cleanNewsTitle(news.title),
+                                  news.title,
+                                  isFirstQuestion ? news : undefined
+                                );
+                              }}
+                              className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 
+                                hover:border-slate-600 hover:bg-slate-800/70 hover:shadow-lg hover:shadow-slate-900/50 hover:-translate-y-0.5
+                                active:scale-[0.98] active:shadow-md active:translate-y-0 active:bg-slate-800
+                                focus:outline-none focus:ring-2 focus:ring-cyan-500/50
+                                disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none
+                                border-l-2 border-l-cyan-500
+                              `}
+                              data-testid={`news-item-${news.id}`}
+                              disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                            >
+                              <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between bg-slate-900">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm">{currentCategory?.emoji || '🔥'}</span>
+                                  <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
+                                    {currentCategory?.label || 'NOW'}
+                                  </span>
+                                </div>
+                                <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-slate-400 transition-colors" />
+                              </div>
+                              
+                              <div className="px-4 py-3">
+                                <p className="text-[16px] font-medium text-slate-100 mb-3 line-clamp-2 leading-[1.6]">
+                                  {news.transformedTitle || cleanNewsTitle(news.title)}
+                                </p>
+                                
+                                {(news.controversyScore ?? 0) >= 6 && (
+                                  <div className="mb-3" data-testid={`betting-badge-${news.id}`}>
+                                    <span 
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold
+                                        bg-gradient-to-r from-red-500/20 to-orange-500/20 
+                                        border border-red-400/50 text-red-300
+                                        shadow-[0_0_12px_rgba(239,68,68,0.3)]
+                                        animate-pulse"
+                                    >
+                                      🥊 배팅 참여
+                                    </span>
+                                  </div>
+                                )}
+                                
+                                <p className="text-[16px] text-slate-400 line-clamp-2 leading-[1.6]">
+                                  {news.verdictQuestion}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
                 ) : null}
               </div>
             </div>
