@@ -402,6 +402,7 @@ export function PredictionModal({
   const [aiQuestion, setAiQuestion] = useState("");
   const [aiResponse, setAiResponse] = useState<string | null>(null);
   const [isAskingAi, setIsAskingAi] = useState(false);
+  const [aiAnalysisContent, setAiAnalysisContent] = useState<Record<number, string>>({});
 
   const bettingConfig = BETTING_TYPE_CONFIG[bettingType];
   const displaySideA = voteOptions?.A || sideA || "Option A";
@@ -431,6 +432,7 @@ export function PredictionModal({
       setUnlockedDeepDives(() => new Set());
       setAiResponse(null);
       setAiQuestion("");
+      setAiAnalysisContent({});
       timerRef.current = setInterval(() => {
         setCountdown((prev) => {
           if (prev <= 1) {
@@ -592,7 +594,7 @@ export function PredictionModal({
     window.open(`https://www.google.com/search?q=${searchQuery}`, '_blank');
   };
 
-  const handleUnlockDeepDive = async (index: number, cost: number) => {
+  const handleUnlockDeepDive = async (index: number, cost: number, analysisType: 'risk' | 'history' | 'sentiment') => {
     if (!user || user.points < cost) {
       toast({
         title: t.insufficientMana,
@@ -602,14 +604,48 @@ export function PredictionModal({
       return;
     }
     setIsUnlocking(index);
-    await new Promise(resolve => setTimeout(resolve, 500));
-    setUnlockedDeepDives(prev => new Set([...prev, index]));
-    await refetchUser();
-    setIsUnlocking(null);
-    toast({
-      title: t.analysisUnlocked,
-      description: `Deep dive report is now available.`,
-    });
+    
+    try {
+      const response = await fetch('/api/news/analysis', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: user.id,
+          newsId,
+          newsTitle,
+          cleanTitle: cleanTitle || newsTitle,
+          analysisType,
+          languageCode,
+        }),
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to generate analysis');
+      }
+      
+      const data = await response.json();
+      
+      setAiAnalysisContent(prev => ({
+        ...prev,
+        [index]: data.analysis.content
+      }));
+      setUnlockedDeepDives(prev => new Set([...prev, index]));
+      await refetchUser();
+      
+      toast({
+        title: t.analysisUnlocked,
+        description: `-${cost} MANA`,
+      });
+    } catch (error: any) {
+      toast({
+        title: t.predictionFailed,
+        description: error.message || 'Analysis failed',
+        variant: "destructive",
+      });
+    } finally {
+      setIsUnlocking(null);
+    }
   };
 
   const getDeepDiveIcon = (type: string) => {
@@ -844,7 +880,7 @@ export function PredictionModal({
                           size="sm"
                           variant="outline"
                           className="h-7 px-2 text-xs border-amber-500/50 text-amber-400 hover:bg-amber-500/20"
-                          onClick={() => handleUnlockDeepDive(idx, dive.cost)}
+                          onClick={() => handleUnlockDeepDive(idx, dive.cost, dive.type)}
                           disabled={isCurrentlyUnlocking}
                           data-testid={`unlock-deep-dive-${idx}`}
                         >
@@ -860,7 +896,7 @@ export function PredictionModal({
                       )}
                     </div>
                     <div className={`mt-2 text-sm text-slate-400 ${!isUnlocked ? 'blur-sm select-none' : ''}`}>
-                      {isUnlocked ? dive.content : dive.content.substring(0, 100) + '...'}
+                      {isUnlocked ? (aiAnalysisContent[idx] || dive.content) : dive.content.substring(0, 100) + '...'}
                     </div>
                     {!isUnlocked && (
                       <div className="absolute inset-0 flex items-center justify-center bg-slate-900/40 rounded-lg backdrop-blur-[2px] pointer-events-none">

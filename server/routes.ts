@@ -45,6 +45,7 @@ import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, isUp
 import { aiNewsService } from './services/aiNewsService';
 import { debateCacheService } from './services/debateCacheService';
 import { seedTranslations, getTranslations, getAllTranslations, upsertTranslation, deleteTranslation, clearTranslationCache } from './services/translationService';
+import { newsAnalysisService } from './services/newsAnalysisService';
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -16611,6 +16612,65 @@ Output only valid JSON, no additional text.`;
     } catch (error) {
       console.error("[❌ Ghost Spend Error]:", error);
       res.status(500).json({ error: "Failed to spend MANA" });
+    }
+  });
+
+  // POST /api/news/analysis - AI 기반 뉴스 심층 분석 (MANA 차감 포함)
+  app.post('/api/news/analysis', async (req, res) => {
+    try {
+      const { userId, newsId, newsTitle, cleanTitle, analysisType, languageCode } = req.body;
+      
+      if (!userId || !newsId || !newsTitle || !analysisType) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+      
+      const validTypes = ['risk', 'history', 'sentiment'];
+      if (!validTypes.includes(analysisType)) {
+        return res.status(400).json({ error: "Invalid analysis type" });
+      }
+
+      const ANALYSIS_COST = 5;
+
+      // MANA 잔액 확인 및 차감
+      const [user] = await db.select().from(ghostUsers).where(eq(ghostUsers.id, userId)).limit(1);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      if (user.points < ANALYSIS_COST) {
+        return res.status(400).json({ error: "Insufficient MANA", currentPoints: user.points, required: ANALYSIS_COST });
+      }
+
+      // MANA 차감
+      const [updatedUser] = await db.update(ghostUsers)
+        .set({
+          points: sql`${ghostUsers.points} - ${ANALYSIS_COST}`,
+          updatedAt: new Date(),
+        })
+        .where(eq(ghostUsers.id, userId))
+        .returning();
+
+      console.log(`[🔍 AI Analysis] User ${userId}: -${ANALYSIS_COST} MANA for ${analysisType} analysis on news ${newsId}`);
+
+      // AI 분석 실행
+      const result = await newsAnalysisService.analyzeNews(
+        newsTitle,
+        cleanTitle || newsTitle,
+        analysisType as 'risk' | 'history' | 'sentiment',
+        languageCode || 'ko'
+      );
+
+      res.json({
+        success: true,
+        analysis: result,
+        spent: ANALYSIS_COST,
+        user: {
+          ...updatedUser,
+          tier: calculateTier(updatedUser.points),
+        }
+      });
+    } catch (error: any) {
+      console.error("[❌ News Analysis Error]:", error);
+      res.status(500).json({ error: "Failed to generate analysis", message: error.message });
     }
   });
 
