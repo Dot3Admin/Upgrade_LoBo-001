@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { apiRequest } from '@/lib/queryClient';
 import { BettingModal } from '@/components/BettingModal';
+import { NewsDetailModal } from '@/components/NewsDetailModal';
 import { useGhostWallet } from '@/hooks/useGhostWallet';
 import { getTierByPoints } from '@/utils/tierSystem';
 
@@ -28,6 +29,7 @@ export default function VerdictConflicts() {
   const queryClient = useQueryClient();
   const [selectedConflict, setSelectedConflict] = useState<ConflictData | null>(null);
   const [isBettingOpen, setIsBettingOpen] = useState(false);
+  const [isSummoningRoomOpen, setIsSummoningRoomOpen] = useState(false);
   const { user, isInitializing } = useGhostWallet();
   const tier = user ? getTierByPoints(user.points) : null;
 
@@ -70,10 +72,7 @@ export default function VerdictConflicts() {
 
   const handleConflictClick = (conflict: ConflictData) => {
     setSelectedConflict(conflict);
-    toast({
-      title: 'Topic Selected',
-      description: conflict.conflictTitle,
-    });
+    setIsSummoningRoomOpen(true);
   };
 
   return (
@@ -271,6 +270,12 @@ export default function VerdictConflicts() {
           sideB={selectedConflict.voteOptions?.[1] || selectedConflict.sideB || "No"}
         />
       )}
+
+      <NewsDetailModal
+        isOpen={isSummoningRoomOpen}
+        onClose={() => setIsSummoningRoomOpen(false)}
+        conflict={selectedConflict}
+      />
     </div>
   );
 }

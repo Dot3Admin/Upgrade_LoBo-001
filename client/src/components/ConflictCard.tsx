@@ -58,9 +58,6 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
                      conflict.resolutionCriteria && 
                      conflict.resolutionCriteria.trim().length > 0;
 
-  const sentimentA = conflict.initialSentiment ?? 50;
-  const sentimentB = 100 - sentimentA;
-  
   return (
     <motion.div
       data-testid={`conflict-card-${conflict.id}`}
@@ -131,28 +128,25 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
           {conflict.conflictTitle}
         </h3>
         
-        {conflict.voteOptions && conflict.voteOptions.length >= 2 && isBettable && (
-          <div className="flex gap-2 flex-wrap items-center">
-            <span 
-              data-testid={`option-a-badge-${conflict.id}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold
-                bg-blue-500/25 text-blue-200 border border-blue-400/40 backdrop-blur-sm"
-            >
-              <span className="w-2 h-2 rounded-full bg-blue-400" />
-              {conflict.voteOptions[0]}
-              <span className="ml-1 text-blue-300 font-bold">{sentimentA}%</span>
+        {isBettable && (
+          <motion.div 
+            data-testid={`prediction-status-badge-${conflict.id}`}
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold
+              bg-gradient-to-r from-emerald-500/20 to-cyan-500/20 
+              border-2 border-emerald-400/60 backdrop-blur-sm
+              shadow-lg shadow-emerald-500/20"
+            style={{ 
+              boxShadow: '0 0 20px rgba(16, 185, 129, 0.3), inset 0 1px 0 rgba(255,255,255,0.1)' 
+            }}
+          >
+            <span className="text-lg">🥊</span>
+            <span className="text-emerald-300 tracking-wide">Prediction Open</span>
+            <span className="text-cyan-300 font-mono text-xs bg-cyan-500/20 px-2 py-0.5 rounded-full">
+              Max x2.5
             </span>
-            <span className="text-white/40 font-bold self-center text-sm">VS</span>
-            <span 
-              data-testid={`option-b-badge-${conflict.id}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold
-                bg-red-500/25 text-red-200 border border-red-400/40 backdrop-blur-sm"
-            >
-              <span className="w-2 h-2 rounded-full bg-red-400" />
-              {conflict.voteOptions[1]}
-              <span className="ml-1 text-red-300 font-bold">{sentimentB}%</span>
-            </span>
-          </div>
+          </motion.div>
         )}
         
         <div className="flex items-center justify-between pt-3 border-t border-white/10">

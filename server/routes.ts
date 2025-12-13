@@ -16569,6 +16569,51 @@ Output only valid JSON, no additional text.`;
     }
   });
 
+  // POST /api/ghost/spend - 범용 MANA 차감 (전문가 소환, 질문 등)
+  app.post('/api/ghost/spend', async (req, res) => {
+    try {
+      const { userId, amount, reason } = req.body;
+      
+      if (!userId || !amount) {
+        return res.status(400).json({ error: "Missing userId or amount" });
+      }
+      if (amount < 1 || amount > 1000) {
+        return res.status(400).json({ error: "Amount must be between 1 and 1000" });
+      }
+
+      const [user] = await db.select().from(ghostUsers).where(eq(ghostUsers.id, userId)).limit(1);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      if (user.points < amount) {
+        return res.status(400).json({ error: "Insufficient MANA", currentPoints: user.points });
+      }
+
+      const [updatedUser] = await db.update(ghostUsers)
+        .set({
+          points: sql`${ghostUsers.points} - ${amount}`,
+          updatedAt: new Date(),
+        })
+        .where(eq(ghostUsers.id, userId))
+        .returning();
+
+      console.log(`[💸 MANA Spent] User ${userId}: -${amount} MANA (${reason || 'unknown'})`);
+
+      res.json({
+        success: true,
+        spent: amount,
+        reason: reason || null,
+        user: {
+          ...updatedUser,
+          tier: calculateTier(updatedUser.points),
+        }
+      });
+    } catch (error) {
+      console.error("[❌ Ghost Spend Error]:", error);
+      res.status(500).json({ error: "Failed to spend MANA" });
+    }
+  });
+
   // ============================================================
   // 🛡️ ECONOMY SAFEGUARDS - 12-Hour Login Bonus & Bankruptcy Rescue
   // ============================================================

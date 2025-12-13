@@ -58,8 +58,9 @@ export function BetHistoryModal({ isOpen, onClose }: BetHistoryModalProps) {
   };
 
   const profitLoss = Number(stats.totalWon) - Number(stats.totalWagered);
-  const winRate = stats.totalBets > 0 
-    ? ((Number(stats.totalWins) / (Number(stats.totalWins) + Number(stats.totalLosses))) * 100).toFixed(1)
+  const totalResolved = Number(stats.totalWins) + Number(stats.totalLosses);
+  const winRate = totalResolved > 0 
+    ? ((Number(stats.totalWins) / totalResolved) * 100).toFixed(1)
     : "0.0";
 
   return (
