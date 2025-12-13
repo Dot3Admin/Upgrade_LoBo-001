@@ -2585,6 +2585,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   {/* 🎰 Ghost Wallet Header */}
                   <GhostWalletHeader 
                     onHistoryClick={() => setShowBetHistory(true)}
+                    languageCode={countryConfig.languageCode}
                   />
                   {newsData?.cacheStatus?.lastUpdated && (
                     <span className="text-xs font-mono text-slate-500 hidden sm:inline">
@@ -3475,6 +3476,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       <BetHistoryModal
         isOpen={showBetHistory}
         onClose={() => setShowBetHistory(false)}
+        languageCode={countryConfig.languageCode}
       />
 
     </div>
