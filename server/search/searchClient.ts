@@ -1548,6 +1548,15 @@ ${resultsContext}
 - Example FORBIDDEN output: "정치 평론가 김민준" (fictional analyst with generic Korean name)
 - Example CORRECT output: "Kamala Harris" (real person mentioned in search results about Trump)
 
+⚠️ CRITICAL CONSTRAINT - COUNTRY-TOPIC MATCHING (국가-주제 일치):
+- 🇺🇸 **미국 국내 뉴스** (Trump, Epstein, US Congress, 미국 스캔들): **미국 인물만 캐스팅!**
+  - ❌ 절대 금지: 이재명, 한동훈, 추미애, 조국, 윤석열 등 한국 정치인
+  - ✅ 허용: Trump, Biden, US Senators, US Journalists, American experts
+- 🇰🇷 **한국 국내 뉴스** (윤석열, 국회, 한국 사건): **한국 인물만 캐스팅!**
+  - ❌ 절대 금지: Trump, Biden, 미국 정치인
+  - ✅ 허용: 윤석열, 이재명, 한동훈, 한국 전문가
+- 🌍 **국제/양자 이슈** (미중 무역, 한미 동맹): 관련국 인물 모두 허용
+
 # 명령 (Task)
 1. **실제 인물만 추출**: 검색 결과에 **실제로 명시된 인물**만 찾으십시오. 이름이 명확하게 언급된 인물만 허용됩니다. 검색 결과가 질문과 맞지 않으면 Internal Knowledge를 사용하여 적절한 실제 인물을 생성하십시오.
 2. **다양한 관점 확보**: 갈등 관계에 있는 인물(찬성/반대, 검사/변호인, 고발인/피고발인, 지지자/비판자)을 우선적으로 찾으십시오.
