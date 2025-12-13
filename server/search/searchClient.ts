@@ -226,6 +226,168 @@ export async function executeCustomSearchWithStart(
   }
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 Step 109: 검색 결과에서 인물 정보(이름 + 현재 직함) 추출
+// AI가 페르소나를 생성할 때 검증된 직함을 사용하도록 함
+// ═══════════════════════════════════════════════════════════════════════════
+
+export interface VerifiedPersonInfo {
+  name: string;
+  nameVariants: string[];
+  title: string;
+  formerTitle?: string;
+  confidence: 'high' | 'medium' | 'low';
+  sourceSnippet: string;
+}
+
+/**
+ * 🎯 Step 109: 검색 결과에서 인물 정보(이름 + 현재 직함) 추출
+ * Gemini 2.0 Flash Lite를 사용하여 빠르고 저렴하게 추출
+ * @param searchResults 검색 결과 배열
+ * @param languageCode 응답 언어 ('ko' | 'en' | 'ja' | 'zh')
+ * @returns 검증된 인물 정보 배열
+ */
+export async function extractVerifiedPersonInfo(
+  searchResults: SearchChunk[],
+  languageCode: string = 'ko'
+): Promise<VerifiedPersonInfo[]> {
+  if (!searchResults || searchResults.length === 0) {
+    return [];
+  }
+  
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    console.error('[❌ Step 109] GEMINI_API_KEY 없음');
+    return [];
+  }
+  
+  const startTime = Date.now();
+  
+  const snippetsText = searchResults
+    .slice(0, 10)
+    .map((r, i) => `[${i + 1}] ${r.title}\n${r.snippet}`)
+    .join('\n\n');
+  
+  const prompt = `You are an expert at extracting person information from news articles.
+Analyze these search result snippets and extract ALL mentioned persons with their CURRENT official titles.
+
+CRITICAL RULES:
+1. Extract the person's CURRENT title as stated in the news (not from your training data)
+2. If someone has a "former" title mentioned, note it separately
+3. Include name variants (e.g., "Trump" and "트럼프" are the same person)
+4. Confidence levels:
+   - high: Title is explicitly stated in the snippet (e.g., "President Trump")
+   - medium: Title is implied or from context
+   - low: Title is inferred or uncertain
+
+SEARCH SNIPPETS:
+${snippetsText}
+
+Respond in JSON format:
+{
+  "persons": [
+    {
+      "name": "Full name in original language",
+      "nameVariants": ["Alternative names/spellings"],
+      "title": "Current official title (in ${languageCode === 'ko' ? 'Korean' : 'English'})",
+      "formerTitle": "Former title if mentioned (optional)",
+      "confidence": "high|medium|low",
+      "sourceSnippet": "Brief quote from snippet that confirms the title"
+    }
+  ]
+}
+
+Only include persons with identifiable roles/titles. Skip generic mentions without clear positions.`;
+
+  try {
+    await applyRateLimiting();
+    
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-2.0-flash-lite',
+      generationConfig: {
+        temperature: 0.1,
+        maxOutputTokens: 2000,
+      }
+    });
+    
+    const result = await model.generateContent(prompt);
+    onRateLimitSuccess();
+    
+    const responseText = result.response.text();
+    
+    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      console.log('[⚠️ Step 109] JSON 파싱 실패 - 빈 배열 반환');
+      return [];
+    }
+    
+    const parsed = JSON.parse(jsonMatch[0]);
+    const rawPersons = parsed.persons || [];
+    
+    const persons: VerifiedPersonInfo[] = rawPersons
+      .filter((p: any) => p && typeof p === 'object' && p.name && p.title)
+      .map((p: any) => ({
+        name: String(p.name || ''),
+        nameVariants: Array.isArray(p.nameVariants) ? p.nameVariants.filter((v: any) => v) : [],
+        title: String(p.title || ''),
+        formerTitle: p.formerTitle ? String(p.formerTitle) : undefined,
+        confidence: (['high', 'medium', 'low'].includes(p.confidence) ? p.confidence : 'low') as 'high' | 'medium' | 'low',
+        sourceSnippet: String(p.sourceSnippet || '')
+      }));
+    
+    const elapsed = Date.now() - startTime;
+    console.log(`[✅ Step 109] 인물 정보 추출 완료: ${persons.length}명 (${elapsed}ms)`);
+    persons.forEach(p => {
+      console.log(`  → ${p.name}: "${p.title}" (${p.confidence})`);
+    });
+    
+    return persons;
+    
+  } catch (error: any) {
+    onRateLimitError(error);
+    console.error('[❌ Step 109] 인물 정보 추출 실패:', error?.message || error);
+    return [];
+  }
+}
+
+/**
+ * 🎯 Step 109-B: 검증된 인물 정보로 speaker_title 덮어쓰기
+ * AI가 추론한 직함보다 검색 결과에서 확인된 직함을 우선 사용
+ * @param speakerName 화자 이름
+ * @param inferredTitle AI가 추론한 직함
+ * @param verifiedPersons 검증된 인물 정보 배열
+ * @returns 검증된 직함 또는 원래 추론된 직함
+ */
+export function getVerifiedTitle(
+  speakerName: string,
+  inferredTitle: string,
+  verifiedPersons: VerifiedPersonInfo[]
+): string {
+  if (!verifiedPersons || verifiedPersons.length === 0) {
+    return inferredTitle;
+  }
+  
+  const normalizedName = speakerName.toLowerCase().trim();
+  
+  for (const person of verifiedPersons) {
+    const allNames = [person.name, ...(person.nameVariants || [])];
+    
+    for (const name of allNames) {
+      const normalizedVariant = name.toLowerCase().trim();
+      if (normalizedName.includes(normalizedVariant) || 
+          normalizedVariant.includes(normalizedName)) {
+        if (person.confidence === 'high' || person.confidence === 'medium') {
+          console.log(`[🔄 Step 109-B] 직함 교체: "${speakerName}" - "${inferredTitle}" → "${person.title}"`);
+          return person.title;
+        }
+      }
+    }
+  }
+  
+  return inferredTitle;
+}
+
 /**
  * @deprecated VERDICT v4.0 Single Call Architecture에서 더 이상 사용되지 않음
  * Google Search Grounding (Native Tool Use)가 검색 필요성을 자동 판단
@@ -3725,6 +3887,10 @@ export async function generateDebateScenarioStream(
   const searchElapsed = Date.now() - searchStartTime;
   console.log(`[✅ Step 100] Custom Search 완료: ${customSearchResults.length}개 결과 (${searchElapsed}ms)`);
   
+  // 🎯 Step 109: 검색 결과에서 인물 정보 추출 (직함 검증용)
+  const verifiedPersons = await extractVerifiedPersonInfo(customSearchResults, effectiveLanguage);
+  console.log(`[🎯 Step 109] 검증된 인물 정보: ${verifiedPersons.length}명`);
+  
   const searchContext = customSearchResults.length > 0
     ? `\n📰 **[REAL-TIME SEARCH RESULTS]** (${new Date().toISOString().split('T')[0]})
 아래는 실시간 웹 검색 결과입니다. 이 정보를 토론의 근거로 활용하세요:
@@ -4054,6 +4220,17 @@ Start the debate now. Always end each statement with "|||"!`;
     
     console.log(`[✅ Step 100b] 파싱 완료: ${turns.length}개 턴`);
     
+    // 🎯 Step 109-B: 검증된 직함으로 speaker_title 교체 (모든 턴에 적용)
+    if (verifiedPersons.length > 0) {
+      for (const turn of turns) {
+        const verifiedTitle = getVerifiedTitle(turn.name, turn.speaker_title || '', verifiedPersons);
+        if (verifiedTitle) {
+          turn.speaker_title = verifiedTitle;
+        }
+      }
+      console.log(`[✅ Step 109-B] 검증된 직함 적용 완료`);
+    }
+    
     // 🚀 Step 100b: Raw Text에서 cast 추출
     const extractedCast = turns.map(t => t.name);
     
@@ -4161,6 +4338,10 @@ export async function generateDebateScenario(
   const customSearchResults = await executeCustomSearch(actualSearchQuery, 10);
   const searchElapsed = Date.now() - searchStartTime;
   console.log(`[✅ Step 95] Custom Search 완료: ${customSearchResults.length}개 결과 (${searchElapsed}ms)`);
+  
+  // 🎯 Step 109: 검색 결과에서 인물 정보 추출 (직함 검증용)
+  const verifiedPersons = await extractVerifiedPersonInfo(customSearchResults, effectiveLanguage);
+  console.log(`[🎯 Step 109] 검증된 인물 정보: ${verifiedPersons.length}명`);
   
   // 검색 결과를 컨텍스트로 변환
   const searchContext = customSearchResults.length > 0
@@ -4889,6 +5070,17 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
     }
     
     console.log(`[✅ Step 100b] 파싱 완료: ${turns.length}개 턴`);
+    
+    // 🎯 Step 109-B: 검증된 직함으로 speaker_title 교체 (모든 턴에 적용)
+    if (verifiedPersons.length > 0) {
+      for (const turn of turns) {
+        const verifiedTitle = getVerifiedTitle(turn.name, turn.speaker_title || '', verifiedPersons);
+        if (verifiedTitle) {
+          turn.speaker_title = verifiedTitle;
+        }
+      }
+      console.log(`[✅ Step 109-B] 검증된 직함 적용 완료`);
+    }
     
     // Cast 추출
     const extractedCast = [...new Set(turns.map(t => t.name).filter(Boolean))];
