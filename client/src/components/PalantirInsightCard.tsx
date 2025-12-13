@@ -3,9 +3,9 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Progress } from '@/components/ui/progress';
-import { TrendingUp, TrendingDown, Clock, MessageCircle, Users, ChevronDown, ChevronUp } from 'lucide-react';
+import { TrendingUp, TrendingDown, Clock, MessageCircle, Users, ChevronDown, ChevronUp, Target, ChevronRight } from 'lucide-react';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import type { ChatHistoryEntry } from '@shared/schema';
 
@@ -35,11 +35,14 @@ interface PalantirInsightCardProps {
   ghostUserId?: string;
   userId?: string;
   compact?: boolean;
+  onCardClick?: (question: string, roundData: PredictionRound) => void;
 }
 
-export function PalantirInsightCard({ ghostUserId, userId, compact = false }: PalantirInsightCardProps) {
+export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCardClick }: PalantirInsightCardProps) {
   const [expanded, setExpanded] = useState(!compact);
   const [hasVoted, setHasVoted] = useState(false);
+  const [predictedPercent, setPredictedPercent] = useState('');
+  const [showPredictionInput, setShowPredictionInput] = useState(false);
 
   const { data, isLoading, error } = useQuery<PalantirData>({
     queryKey: ['/api/palantir/round'],
@@ -47,16 +50,17 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false }: Pa
   });
 
   const voteMutation = useMutation({
-    mutationFn: async (choice: 'BULL' | 'BEAR') => {
+    mutationFn: async (percentChange: number) => {
       return apiRequest('POST', '/api/palantir/vote', {
         roundId: data?.round?.id,
-        choice,
+        predictedPercent: percentChange,
         ghostUserId,
         userId
       });
     },
     onSuccess: () => {
       setHasVoted(true);
+      setShowPredictionInput(false);
       queryClient.invalidateQueries({ queryKey: ['/api/palantir/round'] });
     }
   });
@@ -83,11 +87,27 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false }: Pa
   const { round, sentiment } = data;
   const priceChange = parseFloat(round.priceChangePercent || '0');
   const isBullish = priceChange >= 0;
+  const currentPrice = parseFloat(round.currentPrice || '0');
+
+  const handleCardClick = () => {
+    if (onCardClick && round) {
+      const question = `팔란티어(PLTR) 주가가 이번 주 어떻게 될까? 현재 $${currentPrice.toFixed(2)} (${isBullish ? '+' : ''}${priceChange.toFixed(2)}%)`;
+      onCardClick(question, round);
+    }
+  };
+
+  const handlePredictionSubmit = () => {
+    const percent = parseFloat(predictedPercent);
+    if (!isNaN(percent) && percent >= -99 && percent <= 99) {
+      voteMutation.mutate(percent);
+    }
+  };
 
   return (
     <Card 
-      className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border-slate-700 overflow-hidden"
+      className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border-slate-700 overflow-hidden hover:border-amber-500/50 transition-all duration-200 cursor-pointer"
       data-testid="palantir-insight-card"
+      onClick={handleCardClick}
     >
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
@@ -99,21 +119,18 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false }: Pa
               {round.ticker}
             </Badge>
           </div>
-          {compact && (
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => setExpanded(!expanded)}
-              data-testid="toggle-expand"
-            >
-              {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            <span className="flex items-center gap-1 text-xs text-slate-500">
+              <Users className="h-3 w-3" />
+              {round.bullVotes + round.bearVotes}
+            </span>
+            <ChevronRight className="w-4 h-4 text-slate-500" />
+          </div>
         </div>
         <CardTitle className="text-lg text-white flex items-center gap-2">
           Palantir Weekly Insight
           <span className={`text-sm font-normal ${isBullish ? 'text-green-400' : 'text-red-400'}`}>
-            ${parseFloat(round.currentPrice || '0').toFixed(2)}
+            ${currentPrice.toFixed(2)}
             <span className="ml-1">
               ({isBullish ? '+' : ''}{priceChange.toFixed(2)}%)
             </span>
@@ -128,15 +145,15 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false }: Pa
             Target: {round.targetPriceCondition}
           </span>
           <span className="flex items-center gap-1">
-            <Users className="h-3 w-3" />
-            {round.bullVotes + round.bearVotes} votes
+            <Target className="h-3 w-3" />
+            예측 마감: {new Date(round.targetDate).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })}
           </span>
         </div>
 
         <div className="space-y-2">
           <div className="flex justify-between text-sm">
-            <span className="text-green-400 font-medium">Bullish {sentiment.bull}%</span>
-            <span className="text-red-400 font-medium">{sentiment.bear}% Bearish</span>
+            <span className="text-green-400 font-medium">📈 상승 {sentiment.bull}%</span>
+            <span className="text-red-400 font-medium">{sentiment.bear}% 하락 📉</span>
           </div>
           <div className="relative h-3 bg-red-500/30 rounded-full overflow-hidden">
             <div 
@@ -147,31 +164,81 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false }: Pa
         </div>
 
         {!hasVoted && round.status === 'OPEN' && (
-          <div className="flex gap-2">
-            <Button 
-              className="flex-1 bg-green-600 hover:bg-green-700 text-white"
-              onClick={() => voteMutation.mutate('BULL')}
-              disabled={voteMutation.isPending}
-              data-testid="vote-bullish"
-            >
-              <TrendingUp className="h-4 w-4 mr-1" />
-              Vote Bullish
-            </Button>
-            <Button 
-              className="flex-1 bg-red-600 hover:bg-red-700 text-white"
-              onClick={() => voteMutation.mutate('BEAR')}
-              disabled={voteMutation.isPending}
-              data-testid="vote-bearish"
-            >
-              <TrendingDown className="h-4 w-4 mr-1" />
-              Vote Bearish
-            </Button>
+          <div className="space-y-3">
+            {!showPredictionInput ? (
+              <Button 
+                className="w-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-semibold"
+                onClick={(e) => { e.stopPropagation(); setShowPredictionInput(true); }}
+                data-testid="start-prediction"
+              >
+                <Target className="h-4 w-4 mr-2" />
+                주가 예측하기
+              </Button>
+            ) : (
+              <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-slate-700" onClick={(e) => e.stopPropagation()}>
+                <div className="text-sm text-slate-300 text-center">
+                  이번 주 {round.ticker} 주가 변동을 예측하세요
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 relative">
+                    <Input
+                      type="number"
+                      placeholder="예: -5 또는 +3"
+                      value={predictedPercent}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '' || val === '-' || (parseFloat(val) >= -99 && parseFloat(val) <= 99)) {
+                          setPredictedPercent(val);
+                        }
+                      }}
+                      className="bg-slate-900 border-slate-600 text-white text-center text-lg font-bold pr-8"
+                      data-testid="prediction-input"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">%</span>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button 
+                    variant="outline"
+                    className="flex-1 border-slate-600 text-slate-400 hover:bg-slate-700"
+                    onClick={(e) => { e.stopPropagation(); setShowPredictionInput(false); setPredictedPercent(''); }}
+                    data-testid="cancel-prediction"
+                  >
+                    취소
+                  </Button>
+                  <Button 
+                    className={`flex-1 font-semibold ${
+                      parseFloat(predictedPercent) >= 0 
+                        ? 'bg-green-600 hover:bg-green-700' 
+                        : 'bg-red-600 hover:bg-red-700'
+                    } text-white`}
+                    onClick={(e) => { e.stopPropagation(); handlePredictionSubmit(); }}
+                    disabled={voteMutation.isPending || predictedPercent === '' || predictedPercent === '-'}
+                    data-testid="submit-prediction"
+                  >
+                    {voteMutation.isPending ? '제출 중...' : (
+                      <>
+                        {parseFloat(predictedPercent) >= 0 ? (
+                          <TrendingUp className="h-4 w-4 mr-1" />
+                        ) : (
+                          <TrendingDown className="h-4 w-4 mr-1" />
+                        )}
+                        {predictedPercent}% 예측
+                      </>
+                    )}
+                  </Button>
+                </div>
+                <div className="text-xs text-slate-500 text-center">
+                  -99% ~ +99% 사이의 값을 입력하세요
+                </div>
+              </div>
+            )}
           </div>
         )}
 
         {hasVoted && (
-          <div className="text-center text-sm text-slate-400 py-2">
-            ✓ Your vote has been recorded
+          <div className="text-center text-sm text-amber-400 py-2 bg-amber-500/10 rounded-lg border border-amber-500/20">
+            ✓ {predictedPercent}% 예측이 등록되었습니다
           </div>
         )}
 
