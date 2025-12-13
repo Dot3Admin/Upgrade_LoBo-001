@@ -3463,6 +3463,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           sideB={bettingNews.sideB}
           sourceUrl={currentNewsForBetting?.link}
           briefingA={bettingNews.briefingA}
+          languageCode={countryConfig.languageCode}
           briefingB={bettingNews.briefingB}
           initialChoice={bettingNews.initialChoice}
         />

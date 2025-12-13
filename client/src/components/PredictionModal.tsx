@@ -12,6 +12,199 @@ import { motion, AnimatePresence } from "framer-motion";
 
 export type BettingType = 'TRUTH' | 'MARKET' | 'VERSUS' | 'TIMELINE' | 'OVER_UNDER' | 'OUTCOME' | 'NONE';
 
+type LanguageCode = 'ko' | 'en' | 'ja' | 'zh' | 'de' | 'fr';
+
+interface PredictionModalTranslations {
+  title: string;
+  readSource: string;
+  deepSearch: string;
+  analystBriefing: string;
+  deepDiveAnalysis: string;
+  riskAssessment: string;
+  historicalContext: string;
+  sentimentAnalysis: string;
+  unlockFor: string;
+  manaContribution: string;
+  balance: string;
+  maxCap: string;
+  projectedReturn: string;
+  multiplier: string;
+  reviewInfo: string;
+  skip: string;
+  submitPrediction: string;
+  researchHint: string;
+  predictionSubmitted: string;
+  predictionFailed: string;
+  invalidAmount: string;
+  insufficientMana: string;
+  analysisUnlocked: string;
+  open: string;
+}
+
+const TRANSLATIONS: Record<LanguageCode, PredictionModalTranslations> = {
+  ko: {
+    title: '예측 터미널',
+    readSource: '원문 보기',
+    deepSearch: '심층 검색',
+    analystBriefing: '애널리스트 브리핑',
+    deepDiveAnalysis: '심층 분석',
+    riskAssessment: '리스크 분석',
+    historicalContext: '역사적 맥락',
+    sentimentAnalysis: '여론 분석',
+    unlockFor: '잠금 해제',
+    manaContribution: 'MANA 기여',
+    balance: '잔액',
+    maxCap: '최대 (50% 제한)',
+    projectedReturn: '예상 수익',
+    multiplier: '배수',
+    reviewInfo: '정보 검토 중',
+    skip: '건너뛰기',
+    submitPrediction: '예측 제출',
+    researchHint: '확신이 없다면? 예측 전에 심층 검색을 활용해보세요.',
+    predictionSubmitted: '🎯 예측 제출 완료!',
+    predictionFailed: '예측 실패',
+    invalidAmount: '금액 오류',
+    insufficientMana: 'MANA 부족',
+    analysisUnlocked: '🔓 분석 잠금 해제!',
+    open: '진행중',
+  },
+  en: {
+    title: 'Prediction Terminal',
+    readSource: 'Read Source',
+    deepSearch: 'Deep Search',
+    analystBriefing: 'Analyst Briefing',
+    deepDiveAnalysis: 'Deep Dive Analysis',
+    riskAssessment: 'Risk Assessment',
+    historicalContext: 'Historical Context',
+    sentimentAnalysis: 'Sentiment Analysis',
+    unlockFor: 'Unlock for',
+    manaContribution: 'MANA Contribution',
+    balance: 'Balance',
+    maxCap: 'Max (50% cap)',
+    projectedReturn: 'Projected Return',
+    multiplier: 'multiplier',
+    reviewInfo: 'Review Info',
+    skip: 'Skip',
+    submitPrediction: 'Submit Prediction',
+    researchHint: 'Not sure? Use Deep Search to research before predicting.',
+    predictionSubmitted: '🎯 Prediction Submitted!',
+    predictionFailed: 'Prediction Failed',
+    invalidAmount: 'Invalid Amount',
+    insufficientMana: 'Insufficient MANA',
+    analysisUnlocked: '🔓 Analysis Unlocked!',
+    open: 'OPEN',
+  },
+  ja: {
+    title: '予測ターミナル',
+    readSource: '記事を読む',
+    deepSearch: '詳細検索',
+    analystBriefing: 'アナリストブリーフィング',
+    deepDiveAnalysis: '詳細分析',
+    riskAssessment: 'リスク評価',
+    historicalContext: '歴史的背景',
+    sentimentAnalysis: '感情分析',
+    unlockFor: 'アンロック',
+    manaContribution: 'MANA貢献',
+    balance: '残高',
+    maxCap: '最大 (50%制限)',
+    projectedReturn: '予想リターン',
+    multiplier: '倍率',
+    reviewInfo: '情報確認中',
+    skip: 'スキップ',
+    submitPrediction: '予測を送信',
+    researchHint: '自信がない？予測前に詳細検索を活用してください。',
+    predictionSubmitted: '🎯 予測が送信されました！',
+    predictionFailed: '予測に失敗しました',
+    invalidAmount: '無効な金額',
+    insufficientMana: 'MANAが不足しています',
+    analysisUnlocked: '🔓 分析がアンロックされました！',
+    open: '進行中',
+  },
+  zh: {
+    title: '预测终端',
+    readSource: '阅读原文',
+    deepSearch: '深度搜索',
+    analystBriefing: '分析师简报',
+    deepDiveAnalysis: '深度分析',
+    riskAssessment: '风险评估',
+    historicalContext: '历史背景',
+    sentimentAnalysis: '情绪分析',
+    unlockFor: '解锁',
+    manaContribution: 'MANA贡献',
+    balance: '余额',
+    maxCap: '最大 (50%限制)',
+    projectedReturn: '预计收益',
+    multiplier: '倍数',
+    reviewInfo: '审核信息中',
+    skip: '跳过',
+    submitPrediction: '提交预测',
+    researchHint: '不确定？预测前使用深度搜索进行研究。',
+    predictionSubmitted: '🎯 预测已提交！',
+    predictionFailed: '预测失败',
+    invalidAmount: '金额无效',
+    insufficientMana: 'MANA不足',
+    analysisUnlocked: '🔓 分析已解锁！',
+    open: '进行中',
+  },
+  de: {
+    title: 'Vorhersage-Terminal',
+    readSource: 'Quelle lesen',
+    deepSearch: 'Tiefensuche',
+    analystBriefing: 'Analysten-Briefing',
+    deepDiveAnalysis: 'Tiefenanalyse',
+    riskAssessment: 'Risikobewertung',
+    historicalContext: 'Historischer Kontext',
+    sentimentAnalysis: 'Stimmungsanalyse',
+    unlockFor: 'Freischalten für',
+    manaContribution: 'MANA-Beitrag',
+    balance: 'Guthaben',
+    maxCap: 'Max (50% Limit)',
+    projectedReturn: 'Erwartete Rendite',
+    multiplier: 'Multiplikator',
+    reviewInfo: 'Infos prüfen',
+    skip: 'Überspringen',
+    submitPrediction: 'Vorhersage einreichen',
+    researchHint: 'Unsicher? Nutze die Tiefensuche vor der Vorhersage.',
+    predictionSubmitted: '🎯 Vorhersage eingereicht!',
+    predictionFailed: 'Vorhersage fehlgeschlagen',
+    invalidAmount: 'Ungültiger Betrag',
+    insufficientMana: 'Nicht genügend MANA',
+    analysisUnlocked: '🔓 Analyse freigeschaltet!',
+    open: 'OFFEN',
+  },
+  fr: {
+    title: 'Terminal de Prédiction',
+    readSource: 'Lire la source',
+    deepSearch: 'Recherche approfondie',
+    analystBriefing: 'Briefing Analyste',
+    deepDiveAnalysis: 'Analyse approfondie',
+    riskAssessment: 'Évaluation des risques',
+    historicalContext: 'Contexte historique',
+    sentimentAnalysis: 'Analyse des sentiments',
+    unlockFor: 'Débloquer pour',
+    manaContribution: 'Contribution MANA',
+    balance: 'Solde',
+    maxCap: 'Max (limite 50%)',
+    projectedReturn: 'Retour estimé',
+    multiplier: 'multiplicateur',
+    reviewInfo: 'Vérification',
+    skip: 'Passer',
+    submitPrediction: 'Soumettre la prédiction',
+    researchHint: 'Pas sûr? Utilisez la recherche approfondie avant de prédire.',
+    predictionSubmitted: '🎯 Prédiction soumise!',
+    predictionFailed: 'Échec de la prédiction',
+    invalidAmount: 'Montant invalide',
+    insufficientMana: 'MANA insuffisant',
+    analysisUnlocked: '🔓 Analyse débloquée!',
+    open: 'OUVERT',
+  },
+};
+
+const getTranslation = (languageCode: string): PredictionModalTranslations => {
+  const code = languageCode as LanguageCode;
+  return TRANSLATIONS[code] || TRANSLATIONS.en;
+};
+
 export const BETTING_TYPE_CONFIG: Record<BettingType, { icon: string; label: string; color: string }> = {
   TRUTH: { icon: '🕵️', label: 'Fact Check', color: '#FBBF24' },
   MARKET: { icon: '📈', label: 'Bull vs Bear', color: '#22C55E' },
@@ -43,14 +236,15 @@ interface PredictionModalProps {
   deepDives?: DeepDiveReport[];
   briefingA?: string;
   briefingB?: string;
+  languageCode?: string;
 }
 
 const QUICK_AMOUNTS = [50, 100, 250, 500];
 
-const DEFAULT_DEEP_DIVES: DeepDiveReport[] = [
-  { type: 'risk', title: 'Risk Assessment', content: 'Analysis of potential risks and volatility factors affecting this prediction outcome based on historical patterns and current market conditions.', cost: 5 },
-  { type: 'history', title: 'Historical Context', content: 'Review of similar situations in the past and their outcomes, providing context for making informed predictions.', cost: 5 },
-  { type: 'sentiment', title: 'Sentiment Analysis', content: 'Current public sentiment and social media trends that could influence the outcome of this prediction.', cost: 5 },
+const getLocalizedDeepDives = (t: PredictionModalTranslations): DeepDiveReport[] => [
+  { type: 'risk', title: t.riskAssessment, content: 'Analysis of potential risks and volatility factors affecting this prediction outcome based on historical patterns and current market conditions.', cost: 5 },
+  { type: 'history', title: t.historicalContext, content: 'Review of similar situations in the past and their outcomes, providing context for making informed predictions.', cost: 5 },
+  { type: 'sentiment', title: t.sentimentAnalysis, content: 'Current public sentiment and social media trends that could influence the outcome of this prediction.', cost: 5 },
 ];
 
 const ECONOMY_CONFIG = {
@@ -73,9 +267,11 @@ export function PredictionModal({
   deepDives = [],
   briefingA,
   briefingB,
+  languageCode = "en",
 }: PredictionModalProps) {
   const { user, placeBet, isBetting, fetchOdds, refetchUser } = useGhostWallet();
   const { toast } = useToast();
+  const t = getTranslation(languageCode);
   
   const [choice, setChoice] = useState<"A" | "B">(initialChoice);
   const [amount, setAmount] = useState(100);
@@ -260,7 +456,7 @@ export function PredictionModal({
           <div className="flex items-center justify-between">
             <DialogTitle className="flex items-center gap-2 text-lg">
               <Target className="w-5 h-5 text-purple-400" />
-              Prediction Terminal
+              {t.title}
             </DialogTitle>
             <div 
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider"
@@ -275,7 +471,7 @@ export function PredictionModal({
               <span>{bettingConfig.icon}</span>
               <span>{bettingConfig.label}</span>
               <span className="opacity-60">|</span>
-              <span className="text-green-400">OPEN</span>
+              <span className="text-green-400">{t.open}</span>
             </div>
           </div>
         </DialogHeader>
@@ -293,7 +489,7 @@ export function PredictionModal({
                   data-testid="read-source-link"
                 >
                   <ExternalLink className="w-3 h-3" />
-                  Read Source
+                  {t.readSource}
                 </a>
               )}
               <button
@@ -302,14 +498,14 @@ export function PredictionModal({
                 data-testid="deep-search-button"
               >
                 <Search className="w-3 h-3" />
-                Deep Search
+                {t.deepSearch}
               </button>
             </div>
           </div>
 
           {(briefingA || briefingB || sideA || sideB) && (
             <div className="space-y-2" data-testid="analyst-briefing-section">
-              <p className="text-xs text-slate-500 uppercase tracking-wide">Analyst Briefing</p>
+              <p className="text-xs text-slate-500 uppercase tracking-wide">{t.analystBriefing}</p>
               <div className="flex flex-col gap-2">
                 {(briefingA || sideA) && (
                   <div className="flex justify-start">
@@ -341,9 +537,9 @@ export function PredictionModal({
 
           {/* Deep Dive Analysis - Always rendered */}
           <div className="space-y-2" data-testid="deep-dives-section">
-              <p className="text-xs text-slate-500 uppercase tracking-wide">Deep Dive Analysis</p>
+              <p className="text-xs text-slate-500 uppercase tracking-wide">{t.deepDiveAnalysis}</p>
               <div className="grid gap-2">
-                {(deepDives.length > 0 ? deepDives : DEFAULT_DEEP_DIVES).map((dive, idx) => {
+                {(deepDives.length > 0 ? deepDives : getLocalizedDeepDives(t)).map((dive, idx) => {
                   const isUnlocked = unlockedDeepDives.has(idx);
                   const isCurrentlyUnlocking = isUnlocking === idx;
                   return (
@@ -388,7 +584,7 @@ export function PredictionModal({
                         <div className="absolute inset-0 flex items-center justify-center bg-slate-900/40 rounded-lg backdrop-blur-[2px] pointer-events-none">
                           <div className="flex items-center gap-1 text-amber-400 text-xs font-medium">
                             <Lock className="w-3 h-3" />
-                            Unlock for {dive.cost} MANA
+                            {t.unlockFor} {dive.cost} MANA
                           </div>
                         </div>
                       )}
@@ -451,14 +647,14 @@ export function PredictionModal({
 
           <div className="space-y-3">
             <div className="flex justify-between items-center">
-              <span className="text-sm text-slate-400">MANA Contribution</span>
+              <span className="text-sm text-slate-400">{t.manaContribution}</span>
               <div className="text-right">
                 <span className={`text-sm ${tier.color}`}>
-                  Balance: {user.points.toLocaleString()} MANA
+                  {t.balance}: {user.points.toLocaleString()} MANA
                 </span>
                 {showDiversifyWarning && (
                   <p className="text-xs text-amber-400">
-                    Max: {maxAmount} (50% cap)
+                    {t.maxCap}: {maxAmount}
                   </p>
                 )}
               </div>
@@ -517,14 +713,14 @@ export function PredictionModal({
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-2">
                 <Zap className="w-5 h-5 text-purple-400" />
-                <span className="text-slate-300">Projected Return</span>
+                <span className="text-slate-300">{t.projectedReturn}</span>
               </div>
               <div className="text-right">
                 <p className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-cyan-400 bg-clip-text text-transparent">
                   +{potentialWin.toLocaleString()} MANA
                 </p>
                 <p className="text-xs text-slate-500">
-                  x{choice === "A" ? returnMultiplierA : returnMultiplierB} multiplier
+                  x{choice === "A" ? returnMultiplierA : returnMultiplierB} {t.multiplier}
                 </p>
               </div>
             </div>
@@ -541,24 +737,24 @@ export function PredictionModal({
             ) : !isReadyToPredict ? (
               <div className="flex items-center gap-2">
                 <Clock className="w-5 h-5" />
-                <span>Review Info ({countdown}s)</span>
+                <span>{t.reviewInfo} ({countdown}s)</span>
                 <button
                   onClick={(e) => { e.stopPropagation(); handleSkipWait(); }}
                   className="ml-2 px-2 py-0.5 text-xs bg-white/10 rounded hover:bg-white/20"
                 >
-                  Skip
+                  {t.skip}
                 </button>
               </div>
             ) : (
               <>
                 <Target className="w-5 h-5 mr-2" />
-                Submit Prediction
+                {t.submitPrediction}
               </>
             )}
           </Button>
 
           <p className="text-xs text-center text-slate-500">
-            Not sure? Use Deep Search to research before predicting.
+            {t.researchHint}
           </p>
         </div>
       </DialogContent>
