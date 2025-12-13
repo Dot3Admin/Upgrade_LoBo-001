@@ -311,14 +311,51 @@ function extractHonorificFromAgentName(agentName?: string): { role: string; hono
 }
 
 /**
- * 🌍 Step 108: 쿼리에서 국가 컨텍스트 자동 감지
+ * 🌍 Step 108: 쿼리에서 국가 컨텍스트 자동 감지 (다국적 이슈 지원)
  * 뉴스 제목/내용에서 키워드를 분석하여 해당 뉴스의 국가를 결정
+ * 여러 국가가 관련된 이슈(러-우 휴전, 한미 동맹, 미중 무역 등)는 'international'로 반환
  * @param query 검색 쿼리 또는 뉴스 제목
- * @returns 감지된 국가 코드 ('us', 'kr', 'jp', 'cn', 'eu', 'global')
+ * @returns 감지된 국가 코드와 관련 국가들 ('us', 'kr', 'jp', 'cn', 'eu', 'ru', 'ua', 'global', 'international')
  */
-function detectTopicCountry(query: string): { country: string; confidence: 'high' | 'medium' | 'low' } {
+export function detectTopicCountry(query: string): { 
+  country: string; 
+  confidence: 'high' | 'medium' | 'low';
+  relatedCountries: string[];
+} {
+  // 정규화: 하이픈/공백 변형 통일 (러-우 → 러우, russia-ukraine → russiaukraine)
+  const normalizedQuery = query
+    .replace(/[-–—]/g, '') // 하이픈 제거
+    .replace(/\s+/g, ' ')  // 공백 정규화
+    .toLowerCase();
   const lowerQuery = query.toLowerCase();
-  const originalQuery = query; // 대소문자 구분 필요한 경우용
+  const originalQuery = query;
+  
+  // 🔗 양자 관계 키워드 (두 국가 모두에 점수 부여)
+  // 이 키워드가 감지되면 관련된 두 국가 모두 점수 +3
+  const bilateralKeywords: { pattern: RegExp; countries: string[] }[] = [
+    // 한미 관계
+    { pattern: /한미|미한|korea.?us|us.?korea|한국.*미국|미국.*한국|주한미군|usfk|rok.?us/i, countries: ['kr', 'us'] },
+    // 미중 관계
+    { pattern: /미중|중미|us.?china|china.?us|미국.*중국|중국.*미국|trade war/i, countries: ['us', 'cn'] },
+    // 한중 관계
+    { pattern: /한중|중한|korea.?china|china.?korea|한국.*중국|중국.*한국|사드/i, countries: ['kr', 'cn'] },
+    // 한일 관계
+    { pattern: /한일|일한|korea.?japan|japan.?korea|한국.*일본|일본.*한국|독도|위안부/i, countries: ['kr', 'jp'] },
+    // 미일 관계
+    { pattern: /미일|일미|us.?japan|japan.?us|미국.*일본|일본.*미국/i, countries: ['us', 'jp'] },
+    // 러우 관계 (러시아-우크라이나)
+    { pattern: /러우|우러|russia.?ukraine|ukraine.?russia|러시아.*우크라이나|우크라이나.*러시아|러시아우크라이나|russiaukraine/i, countries: ['ru', 'ua'] },
+    // 미러 관계
+    { pattern: /미러|러미|us.?russia|russia.?us|미국.*러시아|러시아.*미국/i, countries: ['us', 'ru'] },
+    // 남북 관계
+    { pattern: /남북|북남|south.?north korea|north.?south korea|남한.*북한|북한.*남한|판문점|dmz|휴전선/i, countries: ['kr', 'kp'] },
+    // 북미 관계 (북한-미국)
+    { pattern: /북미|미북|north korea.?us|us.?north korea|북한.*미국|미국.*북한/i, countries: ['kp', 'us'] },
+    // 미유럽/NATO 관계
+    { pattern: /미.?nato|nato.?미|us.?nato|nato.?us|미국.*나토|나토.*미국/i, countries: ['us', 'eu'] },
+    // 러유럽 관계
+    { pattern: /러.?nato|nato.?러|russia.?nato|nato.?russia|러시아.*나토|나토.*러시아/i, countries: ['ru', 'eu'] },
+  ];
   
   // 🇺🇸 미국 키워드 (정치인, 기관, 지명)
   const usKeywords = [
@@ -336,9 +373,12 @@ function detectTopicCountry(query: string): { country: string; confidence: 'high
     'washington', 'new york', 'california', 'texas', 'florida',
     '워싱턴', '뉴욕', '캘리포니아', '텍사스', '플로리다',
     // 일반
-    'us ', 'u.s.', 'america', 'american',
+    'u.s.', 'america', 'american', 'united states',
     '미국', '미 정부', '미 대선', '미 대통령'
   ];
+  
+  // 🇺🇸 "US" 단독 키워드 (word boundary 체크 필요)
+  const usWordBoundaryPattern = /\bus\b/i;
   
   // 🇰🇷 한국 키워드 (정치인, 기관, 지명)
   const krKeywords = [
@@ -364,60 +404,114 @@ function detectTopicCountry(query: string): { country: string; confidence: 'high
   // 🇨🇳 중국 키워드
   const cnKeywords = [
     'xi jinping', '시진핑', '習近平', '중국', 'china', 'beijing', '베이징', '북경',
-    '공산당', 'ccp', 'huawei', '화웨이', 'alibaba', '알리바바', 'tiktok', '틱톡'
+    '공산당', 'ccp', 'huawei', '화웨이', 'alibaba', '알리바바', 'tiktok', '틱톡',
+    '대만', 'taiwan', '홍콩', 'hong kong'
   ];
   
   // 🇪🇺 유럽 키워드
   const euKeywords = [
     'macron', 'scholz', 'merkel', 'eu', 'europe', 'european',
-    '마크롱', '숄츠', '메르켈', '유럽', '브뤼셀', 'brussels', 'nato', '나토'
+    '마크롱', '숄츠', '메르켈', '유럽', '브뤼셀', 'brussels', 'nato', '나토',
+    // 영국
+    'uk', 'britain', 'british', 'london', '영국', '런던'
   ];
   
-  // 매칭 점수 계산
-  let usScore = 0, krScore = 0, jpScore = 0, cnScore = 0, euScore = 0;
-  
-  for (const keyword of usKeywords) {
-    if (lowerQuery.includes(keyword.toLowerCase()) || originalQuery.includes(keyword)) {
-      usScore += keyword.length > 5 ? 2 : 1; // 긴 키워드는 가중치
-    }
-  }
-  
-  for (const keyword of krKeywords) {
-    if (lowerQuery.includes(keyword.toLowerCase()) || originalQuery.includes(keyword)) {
-      krScore += keyword.length > 3 ? 2 : 1;
-    }
-  }
-  
-  for (const keyword of jpKeywords) {
-    if (lowerQuery.includes(keyword.toLowerCase()) || originalQuery.includes(keyword)) {
-      jpScore += 1;
-    }
-  }
-  
-  for (const keyword of cnKeywords) {
-    if (lowerQuery.includes(keyword.toLowerCase()) || originalQuery.includes(keyword)) {
-      cnScore += 1;
-    }
-  }
-  
-  for (const keyword of euKeywords) {
-    if (lowerQuery.includes(keyword.toLowerCase()) || originalQuery.includes(keyword)) {
-      euScore += 1;
-    }
-  }
-  
-  // 가장 높은 점수의 국가 선택
-  const scores = [
-    { country: 'us', score: usScore },
-    { country: 'kr', score: krScore },
-    { country: 'jp', score: jpScore },
-    { country: 'cn', score: cnScore },
-    { country: 'eu', score: euScore }
+  // 🇷🇺 러시아 키워드
+  const ruKeywords = [
+    'putin', 'russia', 'russian', 'moscow', 'kremlin',
+    '푸틴', '러시아', '모스크바', '크렘린', '크렘린궁',
+    // 러시아 관련 인물/기관
+    'lavrov', 'medvedev', '라브로프', '메드베데프'
   ];
   
-  scores.sort((a, b) => b.score - a.score);
-  const top = scores[0];
-  const second = scores[1];
+  // 🇺🇦 우크라이나 키워드
+  const uaKeywords = [
+    'zelensky', 'zelenskyy', 'ukraine', 'ukrainian', 'kyiv', 'kiev',
+    '젤렌스키', '우크라이나', '키이우', '키예프',
+    // 지역
+    'crimea', 'donbas', 'donbass', '크림반도', '돈바스'
+  ];
+  
+  // 🇰🇵 북한 키워드
+  const kpKeywords = [
+    'kim jong un', 'north korea', 'pyongyang', 'dprk',
+    '김정은', '북한', '평양', '조선민주주의인민공화국',
+    // 북핵
+    '핵실험', '미사일', 'icbm'
+  ];
+  
+  // 전쟁/외교 컨텍스트 키워드 (단독으로 국가 판단 안함, 양자관계와 함께 사용)
+  const conflictContextKeywords = [
+    '침공', 'invasion', '전쟁', 'war', '휴전', 'ceasefire', '종전', '평화협상',
+    '동맹', 'alliance', '무역전쟁', 'trade war', '제재', 'sanctions'
+  ];
+  
+  // 국가별 점수 초기화
+  const scores: Record<string, number> = {
+    us: 0, kr: 0, jp: 0, cn: 0, eu: 0, ru: 0, ua: 0, kp: 0
+  };
+  
+  // 1️⃣ 양자 관계 키워드 먼저 체크 (두 국가 모두에 점수 +3)
+  for (const { pattern, countries } of bilateralKeywords) {
+    if (pattern.test(normalizedQuery) || pattern.test(lowerQuery) || pattern.test(originalQuery)) {
+      for (const country of countries) {
+        scores[country] += 3;
+      }
+      console.log(`[🔗 양자관계 감지] Pattern matched → ${countries.join(', ')} each +3`);
+    }
+  }
+  
+  // 2️⃣ 단일 국가 키워드 체크
+  const calculateScore = (keywords: string[]): number => {
+    let score = 0;
+    for (const keyword of keywords) {
+      const lowerKeyword = keyword.toLowerCase();
+      if (lowerQuery.includes(lowerKeyword) || originalQuery.includes(keyword) || normalizedQuery.includes(lowerKeyword)) {
+        score += keyword.length > 5 ? 2 : 1;
+      }
+    }
+    return score;
+  };
+  
+  scores.us += calculateScore(usKeywords);
+  // 🇺🇸 "US" word boundary check (avoids false positives like "focus", "bus")
+  if (usWordBoundaryPattern.test(originalQuery) || usWordBoundaryPattern.test(lowerQuery)) {
+    scores.us += 2;
+  }
+  scores.kr += calculateScore(krKeywords);
+  scores.jp += calculateScore(jpKeywords);
+  scores.cn += calculateScore(cnKeywords);
+  scores.eu += calculateScore(euKeywords);
+  scores.ru += calculateScore(ruKeywords);
+  scores.ua += calculateScore(uaKeywords);
+  scores.kp += calculateScore(kpKeywords);
+  
+  // 점수를 배열로 변환
+  const countryScores = Object.entries(scores)
+    .map(([country, score]) => ({ country, score }))
+    .sort((a, b) => b.score - a.score);
+  
+  // 점수 >= 2인 국가들 (유의미한 관련성)
+  const significantCountries = countryScores
+    .filter(c => c.score >= 2)
+    .sort((a, b) => b.score - a.score);
+  
+  // 관련 국가 목록
+  const relatedCountries = significantCountries.map(c => c.country);
+  
+  // 🌐 다국적 이슈 감지 (2개 이상 국가가 유의미하게 감지됨)
+  if (significantCountries.length >= 2) {
+    console.log(`[🌍 다국적 이슈 감지] Query: "${query.substring(0, 50)}..." → INTERNATIONAL (countries: ${relatedCountries.join(', ')}, scores: ${significantCountries.map(c => `${c.country}:${c.score}`).join(', ')})`);
+    return {
+      country: 'international',
+      confidence: 'high',
+      relatedCountries
+    };
+  }
+  
+  // 단일 국가 이슈
+  const top = countryScores[0];
+  const second = countryScores[1];
   
   // 확신도 결정
   let confidence: 'high' | 'medium' | 'low' = 'low';
@@ -429,12 +523,16 @@ function detectTopicCountry(query: string): { country: string; confidence: 'high
   
   // 점수가 0이면 global 반환
   if (top.score === 0) {
-    return { country: 'global', confidence: 'low' };
+    return { country: 'global', confidence: 'low', relatedCountries: [] };
   }
   
   console.log(`[🌍 국가 컨텍스트 감지] Query: "${query.substring(0, 50)}..." → ${top.country.toUpperCase()} (score: ${top.score}, confidence: ${confidence})`);
   
-  return { country: top.country, confidence };
+  return { 
+    country: top.country, 
+    confidence,
+    relatedCountries: [top.country]
+  };
 }
 
 /**
@@ -1680,7 +1778,21 @@ ${resultsContext}
 - Example CORRECT output: "Kamala Harris" (real person mentioned in search results about Trump)
 
 ⚠️ CRITICAL CONSTRAINT - COUNTRY-TOPIC MATCHING (국가-주제 일치):
-${topicCountry.country === 'us' ? `
+${topicCountry.country === 'international' ? `
+🌍🌍🌍 **MANDATORY: THIS IS AN INTERNATIONAL/MULTI-COUNTRY ISSUE** 🌍🌍🌍
+- This topic involves multiple countries: ${topicCountry.relatedCountries.map(c => c.toUpperCase()).join(', ')}
+- You MUST cast figures from ALL related countries to provide diverse international perspectives
+${topicCountry.relatedCountries.includes('us') ? `- 🇺🇸 US: Trump, Biden, State Department officials, US diplomats, American experts` : ''}
+${topicCountry.relatedCountries.includes('kr') ? `- 🇰🇷 Korea: 윤석열, 이재명, 외교부, Korean diplomats, Korean experts` : ''}
+${topicCountry.relatedCountries.includes('ru') ? `- 🇷🇺 Russia: Putin, Lavrov, Medvedev, Kremlin officials, Russian diplomats` : ''}
+${topicCountry.relatedCountries.includes('ua') ? `- 🇺🇦 Ukraine: Zelensky, Ukrainian officials, Ukrainian diplomats` : ''}
+${topicCountry.relatedCountries.includes('cn') ? `- 🇨🇳 China: Xi Jinping, 시진핑, Chinese officials, Chinese diplomats` : ''}
+${topicCountry.relatedCountries.includes('eu') ? `- 🇪🇺 EU: Macron, Scholz, EU officials, NATO officials, European leaders` : ''}
+${topicCountry.relatedCountries.includes('jp') ? `- 🇯🇵 Japan: Japanese PM, Japanese officials, Japanese experts` : ''}
+${topicCountry.relatedCountries.includes('kp') ? `- 🇰🇵 North Korea: 김정은, North Korean officials` : ''}
+- Cast at least one figure from each related country when possible
+- This creates a balanced multi-national debate perspective
+` : topicCountry.country === 'us' ? `
 🚨🚨🚨 **MANDATORY: THIS IS US NEWS - US PERSONAS ONLY** 🚨🚨🚨
 - This query is about US politics/events (Trump, Epstein, etc.)
 - You MUST ONLY cast American figures: Trump, Biden, Harris, US Senators, US Journalists, American lawyers, American experts
@@ -1693,10 +1805,22 @@ ${topicCountry.country === 'us' ? `
 - This query is about Korean politics/events
 - You MUST ONLY cast Korean figures: 윤석열, 이재명, 한동훈, Korean experts, Korean journalists
 - ❌ **ABSOLUTELY FORBIDDEN**: Trump, Biden, or ANY American politicians
+` : topicCountry.country === 'ru' ? `
+🚨🚨🚨 **MANDATORY: THIS IS RUSSIAN NEWS - RUSSIAN PERSONAS ONLY** 🚨🚨🚨
+- This query is about Russian politics/events
+- You MUST ONLY cast Russian figures: Putin, Lavrov, Russian experts, Russian journalists
+- ❌ DO NOT cast unrelated country politicians
+` : topicCountry.country === 'ua' ? `
+🚨🚨🚨 **MANDATORY: THIS IS UKRAINIAN NEWS - UKRAINIAN PERSONAS ONLY** 🚨🚨🚨
+- This query is about Ukrainian politics/events
+- You MUST ONLY cast Ukrainian figures: Zelensky, Ukrainian officials, Ukrainian experts
+- ❌ DO NOT cast unrelated country politicians
 ` : `
 - 🇺🇸 **미국 국내 뉴스** (Trump, Epstein, US Congress, 미국 스캔들): **미국 인물만 캐스팅!**
 - 🇰🇷 **한국 국내 뉴스** (윤석열, 국회, 한국 사건): **한국 인물만 캐스팅!**
-- 🌍 **국제/양자 이슈** (미중 무역, 한미 동맹): 관련국 인물 모두 허용
+- 🇷🇺 **러시아 국내 뉴스** (Putin, Kremlin): **러시아 인물만 캐스팅!**
+- 🇺🇦 **우크라이나 국내 뉴스** (Zelensky): **우크라이나 인물만 캐스팅!**
+- 🌍 **국제/양자 이슈** (미중 무역, 한미 동맹, 러-우 휴전): 관련국 인물 모두 허용
 `}
 
 # 명령 (Task)
