@@ -311,6 +311,133 @@ function extractHonorificFromAgentName(agentName?: string): { role: string; hono
 }
 
 /**
+ * 🌍 Step 108: 쿼리에서 국가 컨텍스트 자동 감지
+ * 뉴스 제목/내용에서 키워드를 분석하여 해당 뉴스의 국가를 결정
+ * @param query 검색 쿼리 또는 뉴스 제목
+ * @returns 감지된 국가 코드 ('us', 'kr', 'jp', 'cn', 'eu', 'global')
+ */
+function detectTopicCountry(query: string): { country: string; confidence: 'high' | 'medium' | 'low' } {
+  const lowerQuery = query.toLowerCase();
+  const originalQuery = query; // 대소문자 구분 필요한 경우용
+  
+  // 🇺🇸 미국 키워드 (정치인, 기관, 지명)
+  const usKeywords = [
+    // 정치인
+    'trump', 'biden', 'harris', 'obama', 'clinton', 'pelosi', 'desantis', 'pence', 'vance',
+    '트럼프', '바이든', '해리스', '오바마', '클린턴', '펠로시', '디샌티스', '펜스', '밴스',
+    // 스캔들/인물
+    'epstein', 'musk', 'bezos', 'zuckerberg',
+    '엡스타인', '엡스틴', '머스크', '베조스', '저커버그',
+    // 기관/정당
+    'white house', 'congress', 'senate', 'supreme court', 'fbi', 'cia', 'pentagon',
+    'republican', 'democrat', 'gop',
+    '백악관', '미 의회', '상원', '하원', '연방대법원', '공화당', '민주당',
+    // 지명
+    'washington', 'new york', 'california', 'texas', 'florida',
+    '워싱턴', '뉴욕', '캘리포니아', '텍사스', '플로리다',
+    // 일반
+    'us ', 'u.s.', 'america', 'american',
+    '미국', '미 정부', '미 대선', '미 대통령'
+  ];
+  
+  // 🇰🇷 한국 키워드 (정치인, 기관, 지명)
+  const krKeywords = [
+    // 정치인
+    '윤석열', '이재명', '한동훈', '추미애', '조국', '김건희', '나경원', '유승민', '안철수',
+    '이낙연', '박지원', '원희룡', '홍준표', '이준석', '심상정',
+    // 기관/정당
+    '국민의힘', '더불어민주당', '민주당', '국회', '청와대', '용산', '헌법재판소', '대법원',
+    '검찰', '경찰청', '국정원', '감사원',
+    // 지명/뉴스 컨텍스트
+    '서울', '부산', '대구', '인천', '광주', '대전',
+    '대장동', '명태균', '김만배', '이화영',
+    // 일반
+    '한국', '대한민국', '국내'
+  ];
+  
+  // 🇯🇵 일본 키워드
+  const jpKeywords = [
+    'kishida', 'abe', '기시다', '아베', '자민당', '일본', 'japan', 'tokyo', '도쿄',
+    'nintendo', '닌텐도', 'sony', '소니'
+  ];
+  
+  // 🇨🇳 중국 키워드
+  const cnKeywords = [
+    'xi jinping', '시진핑', '習近平', '중국', 'china', 'beijing', '베이징', '북경',
+    '공산당', 'ccp', 'huawei', '화웨이', 'alibaba', '알리바바', 'tiktok', '틱톡'
+  ];
+  
+  // 🇪🇺 유럽 키워드
+  const euKeywords = [
+    'macron', 'scholz', 'merkel', 'eu', 'europe', 'european',
+    '마크롱', '숄츠', '메르켈', '유럽', '브뤼셀', 'brussels', 'nato', '나토'
+  ];
+  
+  // 매칭 점수 계산
+  let usScore = 0, krScore = 0, jpScore = 0, cnScore = 0, euScore = 0;
+  
+  for (const keyword of usKeywords) {
+    if (lowerQuery.includes(keyword.toLowerCase()) || originalQuery.includes(keyword)) {
+      usScore += keyword.length > 5 ? 2 : 1; // 긴 키워드는 가중치
+    }
+  }
+  
+  for (const keyword of krKeywords) {
+    if (lowerQuery.includes(keyword.toLowerCase()) || originalQuery.includes(keyword)) {
+      krScore += keyword.length > 3 ? 2 : 1;
+    }
+  }
+  
+  for (const keyword of jpKeywords) {
+    if (lowerQuery.includes(keyword.toLowerCase()) || originalQuery.includes(keyword)) {
+      jpScore += 1;
+    }
+  }
+  
+  for (const keyword of cnKeywords) {
+    if (lowerQuery.includes(keyword.toLowerCase()) || originalQuery.includes(keyword)) {
+      cnScore += 1;
+    }
+  }
+  
+  for (const keyword of euKeywords) {
+    if (lowerQuery.includes(keyword.toLowerCase()) || originalQuery.includes(keyword)) {
+      euScore += 1;
+    }
+  }
+  
+  // 가장 높은 점수의 국가 선택
+  const scores = [
+    { country: 'us', score: usScore },
+    { country: 'kr', score: krScore },
+    { country: 'jp', score: jpScore },
+    { country: 'cn', score: cnScore },
+    { country: 'eu', score: euScore }
+  ];
+  
+  scores.sort((a, b) => b.score - a.score);
+  const top = scores[0];
+  const second = scores[1];
+  
+  // 확신도 결정
+  let confidence: 'high' | 'medium' | 'low' = 'low';
+  if (top.score >= 4) {
+    confidence = 'high';
+  } else if (top.score >= 2 && top.score > second.score) {
+    confidence = 'medium';
+  }
+  
+  // 점수가 0이면 global 반환
+  if (top.score === 0) {
+    return { country: 'global', confidence: 'low' };
+  }
+  
+  console.log(`[🌍 국가 컨텍스트 감지] Query: "${query.substring(0, 50)}..." → ${top.country.toUpperCase()} (score: ${top.score}, confidence: ${confidence})`);
+  
+  return { country: top.country, confidence };
+}
+
+/**
  * 의미 기반 캐시 키 생성 (핵심 키워드 추출)
  * 같은 주제/인물에 대한 질문은 같은 캐시 키를 사용하도록 개선
  */
@@ -1458,6 +1585,10 @@ export async function extractPerspectives(
     // 🗓️ 현재 날짜 주입 (Grounding 시간 컨텍스트 제공)
     const currentDate = new Date().toISOString().split('T')[0]; // 예: "2025-11-23"
     
+    // 🌍 Step 108: 쿼리에서 국가 컨텍스트 자동 감지
+    const topicCountry = detectTopicCountry(query);
+    console.log(`[🌍 TOPIC COUNTRY] Query: "${query.substring(0, 40)}..." → Detected: ${topicCountry.country.toUpperCase()} (${topicCountry.confidence})`);
+    
     // 🎯 Deterministic Honorific Mapping (호칭 사전 추출)
     const { role, honorific } = extractHonorificFromAgentName(agentName);
     if (agentName && honorific) {
@@ -1549,13 +1680,24 @@ ${resultsContext}
 - Example CORRECT output: "Kamala Harris" (real person mentioned in search results about Trump)
 
 ⚠️ CRITICAL CONSTRAINT - COUNTRY-TOPIC MATCHING (국가-주제 일치):
+${topicCountry.country === 'us' ? `
+🚨🚨🚨 **MANDATORY: THIS IS US NEWS - US PERSONAS ONLY** 🚨🚨🚨
+- This query is about US politics/events (Trump, Epstein, etc.)
+- You MUST ONLY cast American figures: Trump, Biden, Harris, US Senators, US Journalists, American lawyers, American experts
+- ❌ **ABSOLUTELY FORBIDDEN**: 이재명, 한동훈, 추미애, 조국, 윤석열, or ANY Korean politicians
+- ❌ DO NOT cast Korean politicians even if search results mention them
+- If search results only contain Korean news, USE YOUR INTERNAL KNOWLEDGE to cast relevant American figures
+- Example correct personas: "Donald Trump", "Kamala Harris", "CNN Reporter", "Former FBI Director", "Democratic Senator"
+` : topicCountry.country === 'kr' ? `
+🚨🚨🚨 **MANDATORY: THIS IS KOREAN NEWS - KOREAN PERSONAS ONLY** 🚨🚨🚨
+- This query is about Korean politics/events
+- You MUST ONLY cast Korean figures: 윤석열, 이재명, 한동훈, Korean experts, Korean journalists
+- ❌ **ABSOLUTELY FORBIDDEN**: Trump, Biden, or ANY American politicians
+` : `
 - 🇺🇸 **미국 국내 뉴스** (Trump, Epstein, US Congress, 미국 스캔들): **미국 인물만 캐스팅!**
-  - ❌ 절대 금지: 이재명, 한동훈, 추미애, 조국, 윤석열 등 한국 정치인
-  - ✅ 허용: Trump, Biden, US Senators, US Journalists, American experts
 - 🇰🇷 **한국 국내 뉴스** (윤석열, 국회, 한국 사건): **한국 인물만 캐스팅!**
-  - ❌ 절대 금지: Trump, Biden, 미국 정치인
-  - ✅ 허용: 윤석열, 이재명, 한동훈, 한국 전문가
 - 🌍 **국제/양자 이슈** (미중 무역, 한미 동맹): 관련국 인물 모두 허용
+`}
 
 # 명령 (Task)
 1. **실제 인물만 추출**: 검색 결과에 **실제로 명시된 인물**만 찾으십시오. 이름이 명확하게 언급된 인물만 허용됩니다. 검색 결과가 질문과 맞지 않으면 Internal Knowledge를 사용하여 적절한 실제 인물을 생성하십시오.
