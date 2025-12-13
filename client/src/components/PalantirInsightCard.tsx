@@ -1,12 +1,9 @@
 import { useState } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { TrendingUp, TrendingDown, Clock, MessageCircle, Users, ChevronDown, ChevronUp, Target, ChevronRight } from 'lucide-react';
-import { apiRequest, queryClient } from '@/lib/queryClient';
+import { Clock, MessageCircle, Users, ChevronRight, Target } from 'lucide-react';
 import type { ChatHistoryEntry } from '@shared/schema';
 
 interface PredictionRound {
@@ -40,29 +37,10 @@ interface PalantirInsightCardProps {
 
 export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCardClick }: PalantirInsightCardProps) {
   const [expanded, setExpanded] = useState(!compact);
-  const [hasVoted, setHasVoted] = useState(false);
-  const [predictedPercent, setPredictedPercent] = useState('');
-  const [showPredictionInput, setShowPredictionInput] = useState(false);
 
   const { data, isLoading, error } = useQuery<PalantirData>({
     queryKey: ['/api/palantir/round'],
     refetchInterval: 60000,
-  });
-
-  const voteMutation = useMutation({
-    mutationFn: async (percentChange: number) => {
-      return apiRequest('POST', '/api/palantir/vote', {
-        roundId: data?.round?.id,
-        predictedPercent: percentChange,
-        ghostUserId,
-        userId
-      });
-    },
-    onSuccess: () => {
-      setHasVoted(true);
-      setShowPredictionInput(false);
-      queryClient.invalidateQueries({ queryKey: ['/api/palantir/round'] });
-    }
   });
 
   if (isLoading) {
@@ -96,16 +74,33 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
     }
   };
 
-  const handlePredictionSubmit = () => {
-    const percent = parseFloat(predictedPercent);
-    if (!isNaN(percent) && percent >= -99 && percent <= 99) {
-      voteMutation.mutate(percent);
+  const getBadgeTypeKorean = (badgeType: string): string => {
+    switch (badgeType) {
+      case 'bullish': return '상승';
+      case 'bearish': return '하락';
+      default: return '중립';
     }
+  };
+
+  const translateBadge = (badge: string): string => {
+    if (badge.includes('Sharp Drop')) {
+      return badge.replace('Sharp Drop', '급락');
+    }
+    if (badge.includes('Sharp Rise')) {
+      return badge.replace('Sharp Rise', '급등');
+    }
+    if (badge.includes('Steady')) {
+      return badge.replace('Steady', '보합');
+    }
+    if (badge.includes('Volatile')) {
+      return badge.replace('Volatile', '변동성');
+    }
+    return badge;
   };
 
   return (
     <Card 
-      className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border-slate-700 overflow-hidden hover:border-amber-500/50 transition-all duration-200 cursor-pointer"
+      className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border-slate-700 overflow-hidden hover:border-amber-500/50 transition-all duration-200 cursor-pointer group"
       data-testid="palantir-insight-card"
       onClick={handleCardClick}
     >
@@ -113,7 +108,7 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Badge variant="secondary" className="bg-amber-500/20 text-amber-400 border-amber-500/30">
-              🔥 Official Weekly Match
+              🔥 공식 주간 매치
             </Badge>
             <Badge variant="outline" className="text-xs border-slate-600 text-slate-400">
               {round.ticker}
@@ -124,11 +119,11 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
               <Users className="h-3 w-3" />
               {round.bullVotes + round.bearVotes}
             </span>
-            <ChevronRight className="w-4 h-4 text-slate-500" />
+            <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-amber-400 transition-colors" />
           </div>
         </div>
         <CardTitle className="text-lg text-white flex items-center gap-2">
-          Palantir Weekly Insight
+          팔란티어 주간 인사이트
           <span className={`text-sm font-normal ${isBullish ? 'text-green-400' : 'text-red-400'}`}>
             ${currentPrice.toFixed(2)}
             <span className="ml-1">
@@ -142,11 +137,11 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
         <div className="flex items-center justify-between text-sm text-slate-400">
           <span className="flex items-center gap-1">
             <Clock className="h-3 w-3" />
-            Target: {round.targetPriceCondition}
+            목표: {round.targetPriceCondition}
           </span>
           <span className="flex items-center gap-1">
             <Target className="h-3 w-3" />
-            예측 마감: {new Date(round.targetDate).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })}
+            마감: {new Date(round.targetDate).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })}
           </span>
         </div>
 
@@ -163,90 +158,11 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
           </div>
         </div>
 
-        {!hasVoted && round.status === 'OPEN' && (
-          <div className="space-y-3">
-            {!showPredictionInput ? (
-              <Button 
-                className="w-full bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-semibold"
-                onClick={(e) => { e.stopPropagation(); setShowPredictionInput(true); }}
-                data-testid="start-prediction"
-              >
-                <Target className="h-4 w-4 mr-2" />
-                주가 예측하기
-              </Button>
-            ) : (
-              <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-slate-700" onClick={(e) => e.stopPropagation()}>
-                <div className="text-sm text-slate-300 text-center">
-                  이번 주 {round.ticker} 주가 변동을 예측하세요
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="flex-1 relative">
-                    <Input
-                      type="number"
-                      placeholder="예: -5 또는 +3"
-                      value={predictedPercent}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val === '' || val === '-' || (parseFloat(val) >= -99 && parseFloat(val) <= 99)) {
-                          setPredictedPercent(val);
-                        }
-                      }}
-                      className="bg-slate-900 border-slate-600 text-white text-center text-lg font-bold pr-8"
-                      data-testid="prediction-input"
-                    />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">%</span>
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <Button 
-                    variant="outline"
-                    className="flex-1 border-slate-600 text-slate-400 hover:bg-slate-700"
-                    onClick={(e) => { e.stopPropagation(); setShowPredictionInput(false); setPredictedPercent(''); }}
-                    data-testid="cancel-prediction"
-                  >
-                    취소
-                  </Button>
-                  <Button 
-                    className={`flex-1 font-semibold ${
-                      parseFloat(predictedPercent) >= 0 
-                        ? 'bg-green-600 hover:bg-green-700' 
-                        : 'bg-red-600 hover:bg-red-700'
-                    } text-white`}
-                    onClick={(e) => { e.stopPropagation(); handlePredictionSubmit(); }}
-                    disabled={voteMutation.isPending || predictedPercent === '' || predictedPercent === '-'}
-                    data-testid="submit-prediction"
-                  >
-                    {voteMutation.isPending ? '제출 중...' : (
-                      <>
-                        {parseFloat(predictedPercent) >= 0 ? (
-                          <TrendingUp className="h-4 w-4 mr-1" />
-                        ) : (
-                          <TrendingDown className="h-4 w-4 mr-1" />
-                        )}
-                        {predictedPercent}% 예측
-                      </>
-                    )}
-                  </Button>
-                </div>
-                <div className="text-xs text-slate-500 text-center">
-                  -99% ~ +99% 사이의 값을 입력하세요
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {hasVoted && (
-          <div className="text-center text-sm text-amber-400 py-2 bg-amber-500/10 rounded-lg border border-amber-500/20">
-            ✓ {predictedPercent}% 예측이 등록되었습니다
-          </div>
-        )}
-
         {expanded && round.chatHistory && (round.chatHistory as ChatHistoryEntry[]).length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center gap-1 text-sm text-slate-400">
               <MessageCircle className="h-3 w-3" />
-              Market Sentiment Analysis
+              시장 심리 분석
             </div>
             <ScrollArea className="h-48 rounded-md border border-slate-700 bg-slate-900/50 p-3">
               {(round.chatHistory as ChatHistoryEntry[]).map((entry, idx) => (
@@ -262,7 +178,7 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
                             : 'border-slate-500/50 text-slate-400 bg-slate-500/10'
                       }`}
                     >
-                      {entry.badge}
+                      {translateBadge(entry.badge)}
                     </Badge>
                     <span className="text-xs text-slate-500">{entry.time}</span>
                   </div>
@@ -292,6 +208,10 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
             </ScrollArea>
           </div>
         )}
+
+        <div className="text-center text-xs text-slate-500 pt-2 border-t border-slate-700">
+          카드를 클릭하여 전문가 토론을 보고 예측에 참여하세요
+        </div>
       </CardContent>
     </Card>
   );
