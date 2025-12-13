@@ -562,7 +562,7 @@ export function detectTopicCountry(query: string): {
   
   // 🇰🇷 한국 키워드 (정치인, 기관, 지명)
   const krKeywords = [
-    // 정치인
+    // 정치인 (국가 감지용 - 페르소나 자동 캐스팅과 별개)
     '윤석열', '이재명', '한동훈', '추미애', '조국', '김건희', '나경원', '유승민', '안철수',
     '이낙연', '박지원', '원희룡', '홍준표', '이준석', '심상정',
     // 기관/정당
@@ -1976,14 +1976,14 @@ ${topicCountry.relatedCountries.includes('kp') ? `- 🇰🇵 North Korea: 김정
 🚨🚨🚨 **MANDATORY: THIS IS US NEWS - US PERSONAS ONLY** 🚨🚨🚨
 - This query is about US politics/events (Trump, Epstein, etc.)
 - You MUST ONLY cast American figures: Trump, Biden, Harris, US Senators, US Journalists, American lawyers, American experts
-- ❌ **ABSOLUTELY FORBIDDEN**: 이재명, 한동훈, 추미애, 조국, 윤석열, or ANY Korean politicians
+- ❌ **ABSOLUTELY FORBIDDEN**: 이재명, 추미애, 조국, 윤석열, or ANY Korean politicians
 - ❌ DO NOT cast Korean politicians even if search results mention them
 - If search results only contain Korean news, USE YOUR INTERNAL KNOWLEDGE to cast relevant American figures
 - Example correct personas: "Donald Trump", "Kamala Harris", "CNN Reporter", "Former FBI Director", "Democratic Senator"
 ` : topicCountry.country === 'kr' ? `
 🚨🚨🚨 **MANDATORY: THIS IS KOREAN NEWS - KOREAN PERSONAS ONLY** 🚨🚨🚨
 - This query is about Korean politics/events
-- You MUST ONLY cast Korean figures: 윤석열, 이재명, 한동훈, Korean experts, Korean journalists
+- You MUST ONLY cast Korean figures: 윤석열, 이재명, Korean experts, Korean journalists
 - ❌ **ABSOLUTELY FORBIDDEN**: Trump, Biden, or ANY American politicians
 ` : topicCountry.country === 'ru' ? `
 🚨🚨🚨 **MANDATORY: THIS IS RUSSIAN NEWS - RUSSIAN PERSONAS ONLY** 🚨🚨🚨
@@ -3397,7 +3397,6 @@ function extractFiguresFromQuestion(question: string): string[] {
     { name: '방시혁', aliases: ['방 의장', '방시혁 의장'] },
     { name: '윤석열', aliases: ['윤 대통령', '윤석열 대통령'] },
     { name: '이재명', aliases: ['이 대표', '이재명 대표'] },
-    { name: '한동훈', aliases: ['한 대표', '한동훈 대표'] },
     { name: '일론 머스크', aliases: ['머스크', 'Musk', 'Elon'] },
     { name: '트럼프', aliases: ['Trump', '도널드 트럼프'] },
     { name: '바이든', aliases: ['Biden', '조 바이든'] },
@@ -4413,7 +4412,7 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
   const languageHeader = isKoreanLangFallback
     ? `🌐 **[LANGUAGE SYNC]** 모든 캐릭터는 반드시 한국어로 답변해야 한다.
     - ⚠️ **한국 인물은 영어 캐치프레이즈 절대 금지!**
-    - 윤석열/이재명/한동훈 등 한국 정치인: "Fake News!" → "가짜 뉴스입니다!", "Wait!" → "잠깐만요!"
+    - 윤석열/이재명 등 한국 정치인: "Fake News!" → "가짜 뉴스입니다!", "Wait!" → "잠깐만요!"
     - 영어 허용 대상: 트럼프, 머스크 등 외국인만`
     : `🌐 **[MANDATORY LANGUAGE RULE]**
 ⚠️ CRITICAL: ALL characters MUST respond ONLY in **${targetLanguageName}**. 
@@ -4634,7 +4633,7 @@ They must debate the issue from their **own perspective (1st Person, "I")**.
 ### 🔴 Rule 4: Persona Localization (언어 현지화)
 **한국 인물은 영어 캐치프레이즈 금지!**
 
-- **한국 정치인 (윤석열, 이재명, 한동훈 등):**
+- **한국 정치인 (윤석열, 이재명 등):**
   - ❌ BANNED: "Fake News!", "Wait a minute!", "Disaster!", "MAGA"
   - ✅ USE: "새빨간 거짓말입니다!", "가짜 뉴스입니다!", "잠깐만요!", "말이 되는 소리를 하세요!"
   
@@ -4802,17 +4801,17 @@ For **Social/Policy Topics** that affect daily life, you MUST include at least O
 
 | 뉴스 유형 | 허용되는 패널 | 금지되는 패널 |
 |----------|-------------|-------------|
-| 🇺🇸 **미국 국내** (Trump, Epstein, US Congress, 미국 스캔들) | 미국 인물만 (Trump, Biden, US Senator, US Journalist) | ❌ 한국 정치인 (이재명, 한동훈, 추미애, 조국) |
-| 🇰🇷 **한국 국내** (윤석열, 국회, 한국 사건, 한국 스캔들) | 한국 인물만 (윤석열, 이재명, 한동훈, 한국 전문가) | ❌ 미국 정치인 (Trump, Biden) |
+| 🇺🇸 **미국 국내** (Trump, Epstein, US Congress, 미국 스캔들) | 미국 인물만 (Trump, Biden, US Senator, US Journalist) | ❌ 한국 정치인 (이재명, 추미애, 조국) |
+| 🇰🇷 **한국 국내** (윤석열, 국회, 한국 사건, 한국 스캔들) | 한국 인물만 (윤석열, 이재명, 한국 전문가) | ❌ 미국 정치인 (Trump, Biden) |
 | 🇯🇵 **일본 국내** | 일본 인물만 | ❌ 타국 정치인 |
 | 🌍 **국제/양자 이슈** (미중 무역, 한미 동맹, G7 회담) | 관련국 인물 모두 허용 | - |
 | 🏢 **글로벌 기업** (Apple, Samsung, Tesla) | 해당 기업 + 글로벌 애널리스트 허용 | - |
 
 **적용 예시:**
-- ❌ "트럼프-엡스타인 연결" 뉴스에 이재명, 한동훈, 추미애, 조국 캐스팅 → **절대 금지!**
+- ❌ "트럼프-엡스타인 연결" 뉴스에 이재명, 추미애, 조국 캐스팅 → **절대 금지!**
 - ✅ "트럼프-엡스타인 연결" 뉴스 → Trump, Epstein 피해자, 미국 검찰, 미국 기자만 캐스팅
 - ❌ "윤석열 탄핵" 뉴스에 Trump, Biden 캐스팅 → **절대 금지!**
-- ✅ "윤석열 탄핵" 뉴스 → 윤석열, 이재명, 한동훈, 헌법재판관 등 한국 인물만
+- ✅ "윤석열 탄핵" 뉴스 → 윤석열, 이재명, 헌법재판관 등 한국 인물만
 - ✅ "한미 방위비 협상" → 미국 + 한국 인물 모두 허용 (양자 이슈)
 
 **혼합 검색 결과 처리:**
