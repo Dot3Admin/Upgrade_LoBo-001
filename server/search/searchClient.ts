@@ -4289,9 +4289,24 @@ For **Social/Policy Topics** that affect daily life, you MUST include at least O
 - ❌ BAD: "정은경" (guessing) → ✅ GOOD: "보건복지부 관계자"
 - ❌ BAD: "US Official" → ✅ GOOD: Search first, then "Commerce Department Official" if truly not found
 
-🔴 **Rule 3: "Status Quo Principle"**
+🔴 **Rule 3: "Status Quo Principle" + Title Updates (2025 기준)**
 - If search does NOT explicitly mention "Resigned" or "Impeached" → Assume Incumbent!
 - ❌ BAD: "윤석열 (전 대통령)" → ✅ GOOD: "윤석열 (대통령)"
+
+⚠️ **2025 직함 업데이트 (CRITICAL - ${currentDateKorean} 기준):**
+**2025년 1월 20일부터 적용되는 공식 직함입니다. 절대 다른 직함을 사용하지 마세요!**
+
+| 인물 | 올바른 직함 | 잘못된 직함 | 비고 |
+|------|-----------|-----------|------|
+| Donald Trump | 🇺🇸 **대통령** (President) | ❌ 전 대통령, ❌ Former President | 2025.1.20 취임, 현직 |
+| Joe Biden | 🇺🇸 **전 대통령** (Former President) | ❌ 대통령, ❌ President | 2025.1.20 퇴임 |
+| 윤석열 | 🇰🇷 **대통령** | ❌ 전 대통령 | 현직 (탄핵 기각 기준) |
+| 이재명 | **더불어민주당 대표** | ❌ 대통령 후보 | 현직 |
+
+⚠️ **사용자 질문에 잘못된 직함이 있어도 위 표를 따르세요!**
+- 사용자가 "트럼프 전 대통령"이라고 물어도 → **대통령**으로 캐스팅
+- 사용자가 "바이든 대통령"이라고 물어도 → **전 대통령**으로 캐스팅
+- 과거 인용문("When I was President...")은 맥락상 허용, 하지만 speaker_title은 **현재 직함** 사용
 
 🔴 **Rule 4: speaker_title 우선순위 (CRITICAL)**
 - **1순위**: 사용자 질문에서 언급된 역할 그대로 사용!
@@ -4307,6 +4322,35 @@ For **Social/Policy Topics** that affect daily life, you MUST include at least O
 - For any policy/regulation topic, you MUST search for who authored/designed it!
 - US Chip Export Ban → Search: "who designed chip export control"
 - Korea Short Selling Ban → Search: "공매도 금지 결정 누가"
+
+🔴 **Rule 6: "Country-Topic Matching" (국가-주제 일치 규칙) ⚠️ CRITICAL**
+**뉴스 발생 국가와 패널 국적이 반드시 일치해야 합니다!**
+
+| 뉴스 유형 | 허용되는 패널 | 금지되는 패널 |
+|----------|-------------|-------------|
+| 🇺🇸 **미국 국내** (Trump, Epstein, US Congress, 미국 스캔들) | 미국 인물만 (Trump, Biden, US Senator, US Journalist) | ❌ 한국 정치인 (이재명, 한동훈, 추미애, 조국) |
+| 🇰🇷 **한국 국내** (윤석열, 국회, 한국 사건, 한국 스캔들) | 한국 인물만 (윤석열, 이재명, 한동훈, 한국 전문가) | ❌ 미국 정치인 (Trump, Biden) |
+| 🇯🇵 **일본 국내** | 일본 인물만 | ❌ 타국 정치인 |
+| 🌍 **국제/양자 이슈** (미중 무역, 한미 동맹, G7 회담) | 관련국 인물 모두 허용 | - |
+| 🏢 **글로벌 기업** (Apple, Samsung, Tesla) | 해당 기업 + 글로벌 애널리스트 허용 | - |
+
+**적용 예시:**
+- ❌ "트럼프-엡스타인 연결" 뉴스에 이재명, 한동훈, 추미애, 조국 캐스팅 → **절대 금지!**
+- ✅ "트럼프-엡스타인 연결" 뉴스 → Trump, Epstein 피해자, 미국 검찰, 미국 기자만 캐스팅
+- ❌ "윤석열 탄핵" 뉴스에 Trump, Biden 캐스팅 → **절대 금지!**
+- ✅ "윤석열 탄핵" 뉴스 → 윤석열, 이재명, 한동훈, 헌법재판관 등 한국 인물만
+- ✅ "한미 방위비 협상" → 미국 + 한국 인물 모두 허용 (양자 이슈)
+
+**혼합 검색 결과 처리:**
+검색 결과에 여러 국가 기사가 섞여 있을 때:
+1. **주제의 핵심 국가**를 먼저 판단 (질문에서 언급된 국가 우선)
+2. 핵심 국가와 무관한 인물은 **자동 제외**
+3. 불확실한 경우 → 검색 결과에 **실제로 인용된 인물만** 캐스팅
+
+**왜 중요한가?**
+- 미국 내부 스캔들에 한국 정치인이 의견을 말하는 것은 비현실적!
+- 한국 시청자가 미국 뉴스를 보면서 한국 정치인 토론을 기대하지 않음
+- 각 국가의 이슈는 해당 국가의 당사자/전문가가 논해야 설득력 있음
 
 ═══════════════════════════════════════════════════════════════════════════════
 ## 6. Output Style
