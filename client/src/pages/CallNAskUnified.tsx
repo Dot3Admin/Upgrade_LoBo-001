@@ -2705,35 +2705,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               {news.transformedTitle || cleanNewsTitle(news.title)}
                             </p>
                             
-                            {/* 예측 퍼센트 바 - controversyScore >= 6 */}
-                            {(news.controversyScore ?? 0) >= 6 && (() => {
-                              const oddsA = newsOddsCache[news.id]?.oddsA || 1.9;
-                              const oddsB = newsOddsCache[news.id]?.oddsB || 1.9;
-                              const totalInverse = 1/oddsA + 1/oddsB;
-                              const percentA = Math.round((1/oddsA / totalInverse) * 100);
-                              const percentB = 100 - percentA;
-                              const labelA = news.sideA || "찬성";
-                              const labelB = news.sideB || "반대";
-                              
-                              return (
-                                <div className="mb-3" data-testid={`prediction-bar-${news.id}`}>
-                                  <div className="flex h-7 rounded-lg overflow-hidden bg-slate-800 border border-slate-700">
-                                    <div 
-                                      className="flex items-center justify-center text-xs font-medium text-green-300 bg-green-500/20 transition-all"
-                                      style={{ width: `${Math.max(percentA, 20)}%` }}
-                                    >
-                                      <span className="truncate px-1">{labelA} {percentA}%</span>
-                                    </div>
-                                    <div 
-                                      className="flex items-center justify-center text-xs font-medium text-pink-300 bg-pink-500/20 transition-all"
-                                      style={{ width: `${Math.max(percentB, 20)}%` }}
-                                    >
-                                      <span className="truncate px-1">{labelB} {percentB}%</span>
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })()}
+                            {/* 배팅 참여 배지 - controversyScore >= 6 */}
+                            {(news.controversyScore ?? 0) >= 6 && (
+                              <div className="mb-3" data-testid={`betting-badge-${news.id}`}>
+                                <span 
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold
+                                    bg-gradient-to-r from-red-500/20 to-orange-500/20 
+                                    border border-red-400/50 text-red-300
+                                    shadow-[0_0_12px_rgba(239,68,68,0.3)]
+                                    animate-pulse"
+                                >
+                                  🥊 배팅 참여
+                                </span>
+                              </div>
+                            )}
                             
                             {/* 질문 미리보기 */}
                             <p className="text-[16px] text-slate-400 line-clamp-2 leading-[1.6]">
