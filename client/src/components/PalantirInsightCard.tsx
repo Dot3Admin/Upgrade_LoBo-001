@@ -44,26 +44,66 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
     refetchInterval: 60000,
   });
 
-  if (isLoading) {
-    return (
-      <Card className="bg-gradient-to-br from-slate-900 to-slate-800 border-slate-700" data-testid="palantir-card-loading">
-        <CardContent className="p-4">
-          <div className="animate-pulse flex space-x-4">
-            <div className="flex-1 space-y-4 py-1">
-              <div className="h-4 bg-slate-700 rounded w-3/4"></div>
-              <div className="h-4 bg-slate-700 rounded w-1/2"></div>
+  const renderLoadingSkeleton = () => (
+    <Card 
+      className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border-slate-700 overflow-hidden"
+      data-testid="palantir-card-loading"
+    >
+      <CardHeader className="pb-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary" className="bg-amber-500/20 text-amber-400 border-amber-500/30">
+              🔥 공식 주간 매치
+            </Badge>
+            <div className="h-5 w-12 bg-slate-700 rounded animate-pulse"></div>
+          </div>
+          <div className="h-4 w-8 bg-slate-700 rounded animate-pulse"></div>
+        </div>
+        <CardTitle className="text-lg text-white flex items-center gap-2">
+          팔란티어 주간 인사이트
+          <span className="h-4 w-32 bg-slate-700 rounded animate-pulse inline-block"></span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="h-4 w-40 bg-slate-700 rounded animate-pulse"></div>
+          <div className="h-4 w-28 bg-slate-700 rounded animate-pulse"></div>
+        </div>
+        <div className="space-y-2">
+          <div className="h-4 w-24 bg-slate-700 rounded animate-pulse"></div>
+          <div className="h-48 rounded-md border border-slate-700 bg-slate-900/50 p-3 space-y-3">
+            <div className="flex items-center gap-2">
+              <div className="h-5 w-20 bg-slate-700 rounded animate-pulse"></div>
+              <div className="h-4 w-16 bg-slate-700 rounded animate-pulse"></div>
+            </div>
+            <div className="space-y-2">
+              <div className="h-4 bg-slate-700 rounded w-full animate-pulse"></div>
+              <div className="h-4 bg-slate-700 rounded w-5/6 animate-pulse"></div>
+              <div className="h-4 bg-slate-700 rounded w-4/6 animate-pulse"></div>
+            </div>
+            <div className="flex items-center gap-2 mt-4">
+              <div className="h-5 w-20 bg-slate-700 rounded animate-pulse"></div>
+              <div className="h-4 w-16 bg-slate-700 rounded animate-pulse"></div>
+            </div>
+            <div className="space-y-2">
+              <div className="h-4 bg-slate-700 rounded w-full animate-pulse"></div>
+              <div className="h-4 bg-slate-700 rounded w-3/4 animate-pulse"></div>
             </div>
           </div>
-        </CardContent>
-      </Card>
-    );
+        </div>
+      </CardContent>
+    </Card>
+  );
+
+  if (isLoading) {
+    return renderLoadingSkeleton();
   }
 
   console.log('[PalantirCard] Debug:', { data, error, isLoading, languageCode, hasRound: !!data?.round });
   
   if (error || !data?.round) {
-    console.log('[PalantirCard] Returning null - error:', error, 'round:', data?.round);
-    return null;
+    console.log('[PalantirCard] No round data - showing skeleton');
+    return renderLoadingSkeleton();
   }
 
   const { round, sentiment } = data;
