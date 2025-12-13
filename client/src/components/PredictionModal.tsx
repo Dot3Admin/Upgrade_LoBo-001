@@ -845,13 +845,35 @@ export function PredictionModal({
               </button>
             </div>
 
-            {choice && amount > 0 && (
-              <div className="flex justify-between items-center text-xs text-slate-400 mt-3 px-1">
-                <span>보유: <span className={tier.color}>{user.points.toLocaleString()}</span></span>
-                <span>잔액: <span className="text-amber-400">{(user.points - amount).toLocaleString()}</span></span>
-                <span>예상: <span className="text-cyan-400">+{potentialWin.toLocaleString()}</span></span>
+            <div className="bg-slate-800/80 rounded-xl p-4 mt-4 border border-slate-700/50" data-testid="mana-info-panel">
+              <div className="flex justify-between items-center">
+                <div className="text-center flex-1">
+                  <p className="text-xs text-slate-500 uppercase tracking-wide mb-1">보유</p>
+                  <p className={`text-xl font-bold ${tier.color}`}>{user.points.toLocaleString()}</p>
+                  <p className="text-xs text-slate-500">MANA</p>
+                </div>
+                {choice && amount > 0 ? (
+                  <>
+                    <div className="h-10 w-px bg-slate-700 mx-2" />
+                    <div className="text-center flex-1">
+                      <p className="text-xs text-slate-500 uppercase tracking-wide mb-1">잔액</p>
+                      <p className="text-xl font-bold text-amber-400">{(user.points - amount).toLocaleString()}</p>
+                      <p className="text-xs text-slate-500">MANA</p>
+                    </div>
+                    <div className="h-10 w-px bg-slate-700 mx-2" />
+                    <div className="text-center flex-1">
+                      <p className="text-xs text-slate-500 uppercase tracking-wide mb-1">예상 수익</p>
+                      <p className="text-xl font-bold text-cyan-400">+{potentialWin.toLocaleString()}</p>
+                      <p className="text-xs text-slate-500">MANA</p>
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-center flex-1 text-slate-400">
+                    <p className="text-sm">옵션을 탭하여 베팅하세요</p>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
 
           <div className="space-y-2 mt-4" data-testid="deep-dives-section">
