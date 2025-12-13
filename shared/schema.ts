@@ -2367,6 +2367,8 @@ export const verdictConflicts = pgTable("verdict_conflicts", {
   conflictTitle: text("conflict_title").notNull(), // conflict: "Subject: A vs B?" | insight: "질문형 제목"
   sideA: text("side_a"), // Side A 라벨 (conflict만)
   sideB: text("side_b"), // Side B 라벨 (conflict만)
+  briefingA: text("briefing_a"), // Persuasive argument for Side A
+  briefingB: text("briefing_b"), // Persuasive argument for Side B
   insightContext: text("insight_context"), // insight: 배경/맥락 설명
   summary: text("summary"), // 2문장 요약
   sourceUrl: text("source_url").unique(), // 원본 뉴스 URL (중복 방지)

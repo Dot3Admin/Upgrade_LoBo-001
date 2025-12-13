@@ -14,6 +14,8 @@ interface GeminiDynamicResponse {
   title: string;
   side_a?: string;
   side_b?: string;
+  briefing_a?: string;
+  briefing_b?: string;
   insight_context?: string;
   summary: string;
   // Betting market fields
@@ -105,8 +107,10 @@ bettingType (ONLY if controversyScore >= 6 AND outcome is objectively verifiable
 {
   "title_type": "conflict" | "insight",
   "title": "한국어 제목",
-  "side_a": "측A (conflict만)",
-  "side_b": "측B (conflict만)",
+  "side_a": "측A 이름 (conflict만)",
+  "side_b": "측B 이름 (conflict만)",
+  "briefing_a": "측A가 이길 수 있는 논리적 근거 1-2문장 (conflict만)",
+  "briefing_b": "측B가 이길 수 있는 논리적 근거 1-2문장 (conflict만)",
   "insight_context": "맥락 (insight만)",
   "summary": "요약 2문장",
   "controversyScore": 0-10,
@@ -115,14 +119,21 @@ bettingType (ONLY if controversyScore >= 6 AND outcome is objectively verifiable
   "resolutionCriteria": "검증 기준 설명 (bettingType != NONE인 경우)"
 }
 
+**IMPORTANT for briefing_a/briefing_b:**
+- Do NOT simply repeat the side name (Bad: "China" → Good: "Public outrage is forcing strict government action")
+- Generate PERSUASIVE ARGUMENTS explaining WHY that side might win
+- Include concrete facts, trends, or logic
+
 **Examples:**
 
 High controversy + Bettable (VERSUS):
 {
   "title_type": "conflict",
   "title": "탄핵 표결: 가결될까 부결될까?",
-  "side_a": "탄핵 찬성",
-  "side_b": "탄핵 반대",
+  "side_a": "탄핵 찬성파",
+  "side_b": "탄핵 반대파",
+  "briefing_a": "여론조사에서 70% 이상이 탄핵을 지지하고 있으며, 야당 의원들의 결집력이 사상 최고 수준이다.",
+  "briefing_b": "여당 내부 결속이 굳건하고, 일부 야당 의원들도 탄핵에 소극적인 모습을 보이고 있다.",
   "summary": "야당이 대통령 탄핵안을 발의. 국회 표결이 임박했다.",
   "controversyScore": 9,
   "bettingType": "VERSUS",
@@ -355,6 +366,8 @@ Low controversy (NONE):
           conflictTitle: conflict.title,
           sideA: conflict.title_type === 'conflict' ? conflict.side_a : null,
           sideB: conflict.title_type === 'conflict' ? conflict.side_b : null,
+          briefingA: conflict.title_type === 'conflict' ? conflict.briefing_a : null,
+          briefingB: conflict.title_type === 'conflict' ? conflict.briefing_b : null,
           insightContext: conflict.title_type === 'insight' ? conflict.insight_context : null,
           summary: conflict.summary,
           sourceUrl: item.link,

@@ -47,6 +47,12 @@ interface PredictionModalProps {
 
 const QUICK_AMOUNTS = [50, 100, 250, 500];
 
+const DEFAULT_DEEP_DIVES: DeepDiveReport[] = [
+  { type: 'risk', title: 'Risk Assessment', content: 'Analysis of potential risks and volatility factors affecting this prediction outcome based on historical patterns and current market conditions.', cost: 5 },
+  { type: 'history', title: 'Historical Context', content: 'Review of similar situations in the past and their outcomes, providing context for making informed predictions.', cost: 5 },
+  { type: 'sentiment', title: 'Sentiment Analysis', content: 'Current public sentiment and social media trends that could influence the outcome of this prediction.', cost: 5 },
+];
+
 const ECONOMY_CONFIG = {
   MAX_BET_PERCENTAGE: 0.5,      // 50%
   MICRO_BET_THRESHOLD: 100,     // 잔액 < 100이면 100% 허용
@@ -333,11 +339,11 @@ export function PredictionModal({
             </div>
           )}
 
-          {deepDives.length > 0 && (
-            <div className="space-y-2" data-testid="deep-dives-section">
+          {/* Deep Dive Analysis - Always rendered */}
+          <div className="space-y-2" data-testid="deep-dives-section">
               <p className="text-xs text-slate-500 uppercase tracking-wide">Deep Dive Analysis</p>
               <div className="grid gap-2">
-                {deepDives.map((dive, idx) => {
+                {(deepDives.length > 0 ? deepDives : DEFAULT_DEEP_DIVES).map((dive, idx) => {
                   const isUnlocked = unlockedDeepDives.has(idx);
                   const isCurrentlyUnlocking = isUnlocking === idx;
                   return (
@@ -390,8 +396,7 @@ export function PredictionModal({
                   );
                 })}
               </div>
-            </div>
-          )}
+          </div>
 
           <div className="grid grid-cols-2 gap-3" data-testid="prediction-buttons">
             <Button
