@@ -2776,3 +2776,119 @@ export type NewsOdds = typeof newsOdds.$inferSelect;
 export type InsertNewsOdds = z.infer<typeof insertNewsOddsSchema>;
 export type NewsResolution = typeof newsResolutions.$inferSelect;
 export type InsertNewsResolution = z.infer<typeof insertNewsResolutionSchema>;
+
+// ============================================
+// Palantir Weekly Insight - Prediction Market
+// ============================================
+
+// Prediction Round Status
+export const PREDICTION_ROUND_STATUS = [
+  "OPEN",      // 투표 진행중
+  "LOCKED",    // 마감됨 (결과 대기)
+  "SETTLED"    // 정산 완료
+] as const;
+
+export type PredictionRoundStatus = typeof PREDICTION_ROUND_STATUS[number];
+
+// Chat History Entry Structure
+export type ChatHistoryEntry = {
+  time: string;           // "10:30 AM"
+  badge: string;          // "⚡ Volatility Alert" or "📈 +2.1%"
+  badgeType: "bullish" | "bearish" | "neutral"; // 색상 구분용
+  speakers: Array<{
+    name: string;         // "Alex Karp" or "Wall St. Analyst"
+    role: "BULL" | "BEAR";
+    message: string;
+    avatar?: string;
+  }>;
+};
+
+// Prediction Rounds - 주간 예측 라운드
+export const predictionRounds = pgTable("prediction_rounds", {
+  id: serial("id").primaryKey(),
+  ticker: varchar("ticker", { length: 10 }).notNull().default("PLTR"), // 종목 코드
+  status: varchar("status", { length: 20 }).notNull().default("OPEN"), // OPEN, LOCKED, SETTLED
+  
+  // 목표 조건
+  targetPriceCondition: text("target_price_condition").notNull(), // "Close > $85" 형태
+  targetDate: timestamp("target_date").notNull(), // 정산 기준 날짜
+  
+  // 투표 집계
+  bullVotes: integer("bull_votes").default(0).notNull(), // 강세 투표 수
+  bearVotes: integer("bear_votes").default(0).notNull(), // 약세 투표 수
+  
+  // 가격 정보
+  startPrice: numeric("start_price", { precision: 10, scale: 2 }), // 시작 가격
+  currentPrice: numeric("current_price", { precision: 10, scale: 2 }), // 현재 가격
+  endPrice: numeric("end_price", { precision: 10, scale: 2 }), // 종료 가격 (정산 시)
+  priceChangePercent: numeric("price_change_percent", { precision: 5, scale: 2 }), // 변동률
+  
+  // AI 대화 히스토리
+  chatHistory: jsonb("chat_history").default(JSON.stringify([])), // ChatHistoryEntry[]
+  
+  // 결과 정보
+  winnerSide: varchar("winner_side", { length: 10 }), // "BULL" or "BEAR"
+  settledAt: timestamp("settled_at"),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tickerIdx: index("prediction_rounds_ticker_idx").on(table.ticker),
+  statusIdx: index("prediction_rounds_status_idx").on(table.status),
+  targetDateIdx: index("prediction_rounds_target_date_idx").on(table.targetDate),
+}));
+
+// Knowledge Items - AI 대화용 지식 DB (Snowball Effect)
+export const knowledgeItems = pgTable("knowledge_items", {
+  id: serial("id").primaryKey(),
+  ticker: varchar("ticker", { length: 10 }).notNull().default("PLTR"), // 종목 코드
+  topic: varchar("topic", { length: 100 }), // 주제 분류
+  factContent: text("fact_content").notNull(), // 핵심 사실/지식
+  source: varchar("source", { length: 50 }).notNull(), // "User Query", "Auto Search", "Market Data"
+  sourceUrl: text("source_url"), // 출처 URL
+  relevanceScore: numeric("relevance_score", { precision: 3, scale: 2 }).default("0.50"), // 관련성 점수
+  usageCount: integer("usage_count").default(0).notNull(), // 사용 횟수
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tickerIdx: index("knowledge_items_ticker_idx").on(table.ticker),
+  topicIdx: index("knowledge_items_topic_idx").on(table.topic),
+}));
+
+// Prediction Votes - 사용자 투표 기록
+export const predictionVotes = pgTable("prediction_votes", {
+  id: serial("id").primaryKey(),
+  roundId: integer("round_id").references(() => predictionRounds.id).notNull(),
+  ghostUserId: varchar("ghost_user_id", { length: 64 }).references(() => ghostUsers.id),
+  userId: varchar("user_id").references(() => users.id), // 로그인 사용자
+  choice: varchar("choice", { length: 10 }).notNull(), // "BULL" or "BEAR"
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  roundIdIdx: index("prediction_votes_round_id_idx").on(table.roundId),
+  ghostUserIdx: index("prediction_votes_ghost_user_idx").on(table.ghostUserId),
+  userIdx: index("prediction_votes_user_idx").on(table.userId),
+}));
+
+// Zod 스키마
+export const insertPredictionRoundSchema = createInsertSchema(predictionRounds).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertKnowledgeItemSchema = createInsertSchema(knowledgeItems).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertPredictionVoteSchema = createInsertSchema(predictionVotes).omit({
+  id: true,
+  createdAt: true,
+});
+
+// 타입 정의
+export type PredictionRound = typeof predictionRounds.$inferSelect;
+export type InsertPredictionRound = z.infer<typeof insertPredictionRoundSchema>;
+export type KnowledgeItem = typeof knowledgeItems.$inferSelect;
+export type InsertKnowledgeItem = z.infer<typeof insertKnowledgeItemSchema>;
+export type PredictionVote = typeof predictionVotes.$inferSelect;
+export type InsertPredictionVote = z.infer<typeof insertPredictionVoteSchema>;

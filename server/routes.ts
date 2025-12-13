@@ -16819,4 +16819,94 @@ Output only valid JSON, no additional text.`;
     }
   });
 
+  // ============================================================
+  // 📊 PALANTIR WEEKLY INSIGHT - Market Sentiment Analysis
+  // ============================================================
+
+  const { 
+    getActivePredictionRound, 
+    getLatestPredictionRound, 
+    voteOnPrediction, 
+    getSentimentRatio,
+    initializePalantirWatchdog 
+  } = await import('./services/palantirInsightService');
+
+  initializePalantirWatchdog();
+
+  app.get('/api/palantir/round', async (req, res) => {
+    try {
+      const round = await getActivePredictionRound() || await getLatestPredictionRound();
+      
+      if (!round) {
+        return res.json({ round: null, message: "No active prediction round" });
+      }
+
+      const sentiment = await getSentimentRatio(round.id);
+
+      res.json({
+        round: {
+          id: round.id,
+          ticker: round.ticker,
+          status: round.status,
+          targetPriceCondition: round.targetPriceCondition,
+          targetDate: round.targetDate,
+          startPrice: round.startPrice,
+          currentPrice: round.currentPrice,
+          priceChangePercent: round.priceChangePercent,
+          bullVotes: round.bullVotes,
+          bearVotes: round.bearVotes,
+          chatHistory: round.chatHistory,
+          winnerSide: round.winnerSide,
+          createdAt: round.createdAt
+        },
+        sentiment
+      });
+    } catch (error) {
+      console.error('[Palantir API Error]:', error);
+      res.status(500).json({ error: "Failed to fetch prediction round" });
+    }
+  });
+
+  app.post('/api/palantir/vote', async (req, res) => {
+    try {
+      const { roundId, choice, ghostUserId, userId } = req.body;
+
+      if (!roundId || !choice) {
+        return res.status(400).json({ error: "roundId and choice are required" });
+      }
+
+      if (!['BULL', 'BEAR'].includes(choice)) {
+        return res.status(400).json({ error: "choice must be 'BULL' or 'BEAR'" });
+      }
+
+      if (!ghostUserId && !userId) {
+        return res.status(400).json({ error: "ghostUserId or userId is required" });
+      }
+
+      const result = await voteOnPrediction(roundId, choice, ghostUserId, userId);
+
+      if (!result.success) {
+        return res.status(400).json({ error: result.error });
+      }
+
+      const sentiment = await getSentimentRatio(roundId);
+
+      res.json({ success: true, sentiment });
+    } catch (error) {
+      console.error('[Palantir Vote Error]:', error);
+      res.status(500).json({ error: "Failed to submit vote" });
+    }
+  });
+
+  app.get('/api/palantir/sentiment/:roundId', async (req, res) => {
+    try {
+      const roundId = parseInt(req.params.roundId);
+      const sentiment = await getSentimentRatio(roundId);
+      res.json({ sentiment });
+    } catch (error) {
+      console.error('[Palantir Sentiment Error]:', error);
+      res.status(500).json({ error: "Failed to fetch sentiment" });
+    }
+  });
+
 }
