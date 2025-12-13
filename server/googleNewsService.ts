@@ -581,6 +581,14 @@ interface ClusterSynthesis {
   voteOptions: { A: string; B: string }; // Custom labels for A/B options
   sideA?: string;           // Side A label (from conflict analysis)
   sideB?: string;           // Side B label (from conflict analysis)
+  // 🆕 Briefings - Arguments for each side (why bet on A or B)
+  briefingA: string;        // Argument/reason to support Side A (max 80 chars)
+  briefingB: string;        // Argument/reason to support Side B (max 80 chars)
+  // 🆕 Resolution criteria - How the outcome will be verified
+  resolutionCriteria: string; // Clear criteria for resolving the bet (e.g., "Official announcement by Dec 2025")
+  // 🆕 AI-predicted odds based on sentiment analysis
+  oddsA: number;            // Predicted odds for Side A (e.g., 1.4 = 40% profit)
+  oddsB: number;            // Predicted odds for Side B (e.g., 2.5 = 150% profit)
   // 🆕 Deep dive analysis reports (locked by default)
   deepDives: DeepDiveReport[];
 }
@@ -608,12 +616,17 @@ OUTPUT FORMAT (JSON only):
   "aiHook": "40자 이내의 자극적인 한국어 제목 (반말, 도발적)",
   "chatQuestion": "찬반 토론을 유발하는 질문 (50자 이내)",
   "controversyScore": 1-10,
-  "coreQuestion": "예측 가능한 베팅 질문",
+  "coreQuestion": "예측 가능한 베팅 질문 (예: X가 Y를 할까?)",
   "initialSentiment": 0-100,
   "bettingType": "TRUTH|MARKET|VERSUS|TIMELINE|OVER_UNDER|OUTCOME|NONE",
   "voteOptions": { "A": "A측 레이블 (이모지 포함)", "B": "B측 레이블 (이모지 포함)" },
   "sideA": "A측 이름 (3단어 이내)",
   "sideB": "B측 이름 (3단어 이내)",
+  "briefingA": "A측을 지지해야 하는 이유/논거 (80자 이내, 구체적 근거 제시)",
+  "briefingB": "B측을 지지해야 하는 이유/논거 (80자 이내, 구체적 근거 제시)",
+  "resolutionCriteria": "결과 검증 기준 (예: '2025년 1월 공식 발표로 확인', '분기 실적 발표 기준')",
+  "oddsA": 1.0-5.0,
+  "oddsB": 1.0-5.0,
   "deepDives": [
     { "type": "risk", "title": "📉 Risk Analysis", "content": "이 뉴스의 리스크/부정적 시나리오 분석 (50자)" },
     { "type": "history", "title": "📜 Historical Context", "content": "관련 역사적 맥락/선례 (50자)" },
@@ -629,9 +642,20 @@ OUTPUT FORMAT (JSON only):
 - OVER_UNDER: { "A": "[목표치] 이상 🔺", "B": "[목표치] 미만 🔻" }
 - OUTCOME: { "A": "성공한다 🎯", "B": "실패한다 💥" }
 
+**briefing 예시:**
+- briefingA: "여론 압박으로 정부 조치 예상, 과거 유사 사건에서도 강경 대응"
+- briefingB: "개인 행위로 무시될 가능성, 외교적 부담으로 온건 대응 예상"
+
+**odds 계산 규칙:**
+- initialSentiment가 높을수록 oddsA는 낮고 (인기), oddsB는 높음 (언더독)
+- 예: initialSentiment=70 → oddsA=1.4, oddsB=2.8
+- 합이 약 190-200% (bookmaker margin 포함)
+
 RULES:
 - bettingType은 controversyScore >= 6일 때만 NONE이 아닌 값 할당
 - voteOptions는 반드시 해당 뉴스에 맞게 커스터마이즈
+- briefingA/B는 구체적 근거와 논리적 이유 제시 (단순 레이블 반복 금지)
+- resolutionCriteria는 검증 가능한 구체적 기준 제시
 - deepDives 3개 모두 반드시 생성 (risk, history, sentiment)
 - Output ONLY valid JSON`,
 
@@ -655,12 +679,17 @@ OUTPUT FORMAT (JSON only):
   "aiHook": "Provocative title under 50 chars (casual, edgy)",
   "chatQuestion": "Debate-sparking question under 80 chars",
   "controversyScore": 1-10,
-  "coreQuestion": "Predictable betting question",
+  "coreQuestion": "Predictable betting question (e.g., 'Will X do Y?')",
   "initialSentiment": 0-100,
   "bettingType": "TRUTH|MARKET|VERSUS|TIMELINE|OVER_UNDER|OUTCOME|NONE",
   "voteOptions": { "A": "Side A label with emoji", "B": "Side B label with emoji" },
   "sideA": "Side A name (max 3 words)",
   "sideB": "Side B name (max 3 words)",
+  "briefingA": "Argument/reason to support Side A (max 80 chars, specific evidence)",
+  "briefingB": "Argument/reason to support Side B (max 80 chars, specific evidence)",
+  "resolutionCriteria": "Verification criteria (e.g., 'Official Q1 2025 earnings report', 'Government announcement')",
+  "oddsA": 1.0-5.0,
+  "oddsB": 1.0-5.0,
   "deepDives": [
     { "type": "risk", "title": "📉 Risk Analysis", "content": "Risk/negative scenario analysis (50 chars)" },
     { "type": "history", "title": "📜 Historical Context", "content": "Related historical context/precedent (50 chars)" },
@@ -676,9 +705,20 @@ OUTPUT FORMAT (JSON only):
 - OVER_UNDER: { "A": "Over [target] 🔺", "B": "Under [target] 🔻" }
 - OUTCOME: { "A": "Hit 🎯", "B": "Flop 💥" }
 
+**briefing examples:**
+- briefingA: "Public pressure will force action; similar past incidents resulted in harsh measures"
+- briefingB: "Individual act likely ignored; diplomatic burden favors soft response"
+
+**odds calculation rules:**
+- Higher initialSentiment = lower oddsA (popular), higher oddsB (underdog)
+- Example: initialSentiment=70 → oddsA=1.4, oddsB=2.8
+- Sum should be ~190-200% (bookmaker margin included)
+
 RULES:
 - bettingType only non-NONE if controversyScore >= 6
 - voteOptions MUST be customized for the specific news
+- briefingA/B must provide specific reasoning (NOT just label repetition)
+- resolutionCriteria must be verifiable and specific
 - deepDives: all 3 required (risk, history, sentiment)
 - Output ONLY valid JSON`,
 
@@ -879,18 +919,34 @@ Generate synthesis:`;
       }));
     }
     
+    // Parse and validate initialSentiment for odds calculation
+    const initialSentiment = Math.min(100, Math.max(0, parsed.initialSentiment || 50));
+    
+    // Calculate odds from initialSentiment if not provided
+    // Higher initialSentiment = more people favor A = lower odds for A (popular), higher odds for B (underdog)
+    const defaultOddsA = Math.max(1.1, Math.min(4.0, 1.0 + (100 - initialSentiment) / 50));
+    const defaultOddsB = Math.max(1.1, Math.min(4.0, 1.0 + initialSentiment / 50));
+    
     return {
       aiHook: parsed.aiHook || cluster.representativeTitle.substring(0, 40),
       chatQuestion: parsed.chatQuestion || `${cluster.representativeTitle}. What do you think?`,
       controversyScore,
       searchQuery: cluster.representativeTitle,  // Original title for factual search
       coreQuestion: parsed.coreQuestion || parsed.chatQuestion || `${cluster.representativeTitle}?`,
-      initialSentiment: Math.min(100, Math.max(0, parsed.initialSentiment || 50)),
-      // New betting market fields
+      initialSentiment,
+      // Betting market fields
       bettingType,
       voteOptions,
       sideA: parsed.sideA || voteOptions.A.replace(/\s*[\p{Emoji}\u200d]+\s*/gu, '').trim(),
       sideB: parsed.sideB || voteOptions.B.replace(/\s*[\p{Emoji}\u200d]+\s*/gu, '').trim(),
+      // New briefing fields - arguments for each side
+      briefingA: parsed.briefingA || `${voteOptions.A.replace(/\s*[\p{Emoji}\u200d]+\s*/gu, '').trim()} is likely based on current evidence.`,
+      briefingB: parsed.briefingB || `${voteOptions.B.replace(/\s*[\p{Emoji}\u200d]+\s*/gu, '').trim()} is possible given historical patterns.`,
+      // Resolution criteria for verification
+      resolutionCriteria: parsed.resolutionCriteria || 'Official announcement or verified outcome',
+      // Dynamic odds based on sentiment
+      oddsA: Math.round((parsed.oddsA || defaultOddsA) * 100) / 100,
+      oddsB: Math.round((parsed.oddsB || defaultOddsB) * 100) / 100,
       deepDives
     };
   } catch (error) {
@@ -907,6 +963,11 @@ Generate synthesis:`;
       initialSentiment: 50,
       bettingType: 'NONE',
       voteOptions: DEFAULT_VOTE_OPTIONS['NONE'],
+      briefingA: 'Evidence suggests this outcome is possible.',
+      briefingB: 'Alternative outcome is also plausible.',
+      resolutionCriteria: 'Official announcement or verified outcome',
+      oddsA: 1.9,
+      oddsB: 1.9,
       deepDives: [
         { type: 'risk', title: '📉 Risk Analysis', content: 'Potential risks and negative scenarios.', cost: 5 },
         { type: 'history', title: '📜 Historical Context', content: 'Related historical precedents.', cost: 5 },
@@ -1387,6 +1448,14 @@ async function fetchAndProcessCategory(
         voteOptions: synthesis.voteOptions,  // Custom vote labels with emojis
         sideA: synthesis.sideA,  // Side A name
         sideB: synthesis.sideB,  // Side B name
+        // 🆕 Briefings - Arguments for each side (why bet on A or B)
+        briefingA: synthesis.briefingA,  // Argument/reason to support Side A
+        briefingB: synthesis.briefingB,  // Argument/reason to support Side B
+        // 🆕 Resolution criteria - How the outcome will be verified
+        resolutionCriteria: synthesis.resolutionCriteria,  // Clear criteria for resolving the bet
+        // 🆕 Dynamic odds based on sentiment
+        oddsA: synthesis.oddsA,  // Predicted odds for Side A
+        oddsB: synthesis.oddsB,  // Predicted odds for Side B
         // 🆕 Deep Dive Reports (locked by default)
         deepDives: synthesis.deepDives
       };
@@ -1693,6 +1762,14 @@ export interface NewsItem {
   // 🆕 Prediction Market Fields (6 betting types)
   bettingType?: BettingType;  // TRUTH, MARKET, VERSUS, TIMELINE, OVER_UNDER, OUTCOME, NONE
   voteOptions?: { A: string; B: string };  // Custom vote labels with emojis
+  // 🆕 Briefings - Arguments for each side (why bet on A or B)
+  briefingA?: string;  // Argument/reason to support Side A (max 80 chars)
+  briefingB?: string;  // Argument/reason to support Side B (max 80 chars)
+  // 🆕 Resolution criteria - How the outcome will be verified
+  resolutionCriteria?: string;  // Clear criteria for resolving the bet
+  // 🆕 Dynamic odds based on sentiment
+  oddsA?: number;  // Predicted odds for Side A (e.g., 1.4)
+  oddsB?: number;  // Predicted odds for Side B (e.g., 2.5)
   // 🆕 Deep Dive Reports (locked by default, unlock with MANA)
   deepDives?: Array<{
     type: 'risk' | 'history' | 'sentiment';

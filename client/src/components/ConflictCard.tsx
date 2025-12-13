@@ -20,6 +20,12 @@ export interface ConflictData {
   resolutionCriteria?: string | null;
   coreQuestion?: string | null;
   initialSentiment?: number | null;
+  // New betting fields - arguments for each side
+  briefingA?: string | null;  // Argument/reason to support Side A
+  briefingB?: string | null;  // Argument/reason to support Side B
+  // Dynamic odds based on sentiment
+  oddsA?: number | null;  // Odds for Side A (e.g., 1.4)
+  oddsB?: number | null;  // Odds for Side B (e.g., 2.5)
 }
 
 interface ConflictCardProps {
