@@ -268,6 +268,11 @@ export default function VerdictConflicts() {
           newsTitle={selectedConflict.conflictTitle}
           sideA={selectedConflict.voteOptions?.[0] || selectedConflict.sideA || "Yes"}
           sideB={selectedConflict.voteOptions?.[1] || selectedConflict.sideB || "No"}
+          sourceUrl={selectedConflict.sourceUrl}
+          briefingA={selectedConflict.briefingA}
+          briefingB={selectedConflict.briefingB}
+          initialOddsA={selectedConflict.oddsA}
+          initialOddsB={selectedConflict.oddsB}
         />
       )}
 
