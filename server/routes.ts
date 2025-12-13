@@ -16840,7 +16840,10 @@ Output only valid JSON, no additional text.`;
       const lang = (req.query.lang as string) || 'en';
       const round = await getActivePredictionRound() || await getLatestPredictionRound();
       
+      console.log('[Palantir API] Round data:', round ? { id: round.id, ticker: round.ticker, status: round.status, chatHistoryLength: (round.chatHistory as any[])?.length || 0 } : 'null');
+      
       if (!round) {
+        console.log('[Palantir API] No round found, returning null');
         return res.json({ round: null, message: "No active prediction round" });
       }
 
