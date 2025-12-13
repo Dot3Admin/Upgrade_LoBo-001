@@ -40,7 +40,12 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
   const [expanded, setExpanded] = useState(!compact);
 
   const { data, isLoading, error } = useQuery<PalantirData>({
-    queryKey: [`/api/palantir/round?lang=${languageCode}`],
+    queryKey: ['/api/palantir/round', languageCode],
+    queryFn: async () => {
+      const res = await fetch(`/api/palantir/round?lang=${languageCode}`);
+      if (!res.ok) throw new Error('Failed to fetch');
+      return res.json();
+    },
     refetchInterval: 60000,
   });
 
