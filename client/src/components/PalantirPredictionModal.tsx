@@ -1,11 +1,17 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { TrendingUp, TrendingDown, Target, ChevronUp, ChevronDown, Send } from "lucide-react";
+import { TrendingUp, TrendingDown, Target, ChevronUp, ChevronDown, Send, Plus, Coins } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useGhostWallet } from "@/hooks/useGhostWallet";
+
+interface FloatingText {
+  id: number;
+  text: string;
+}
 
 interface PalantirPredictionModalProps {
   isOpen: boolean;
@@ -32,12 +38,43 @@ export function PalantirPredictionModal({
   const queryClient = useQueryClient();
   const [predictionPercent, setPredictionPercent] = useState(0);
   const [hasVoted, setHasVoted] = useState(false);
+  const [betAmount, setBetAmount] = useState(50);
+  const [floatingTexts, setFloatingTexts] = useState<FloatingText[]>([]);
+  const floatingIdRef = useRef(0);
+  const { user } = useGhostWallet();
 
   useEffect(() => {
     if (isOpen) {
       setPredictionPercent(Math.round(priceChangePercent * 10) / 10);
+      setBetAmount(50);
+      setFloatingTexts([]);
     }
   }, [isOpen, priceChangePercent]);
+
+  const handleAddBet = () => {
+    const maxBet = user?.points || 1000;
+    if (betAmount + 50 > maxBet) {
+      toast({
+        title: "잔액 부족",
+        description: `최대 ${maxBet} MANA까지 배팅 가능합니다.`,
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setBetAmount(prev => prev + 50);
+    
+    const newId = ++floatingIdRef.current;
+    setFloatingTexts(prev => [...prev, { id: newId, text: "+50" }]);
+    
+    setTimeout(() => {
+      setFloatingTexts(prev => prev.filter(f => f.id !== newId));
+    }, 800);
+  };
+
+  const currentBalance = user?.points || 0;
+  const remainingBalance = currentBalance - betAmount;
+  const potentialWinnings = Math.round(betAmount * 1.95);
 
   const submitVoteMutation = useMutation({
     mutationFn: async (data: { roundId: number; choice: "BULL" | "BEAR"; predictionPercent: number; ghostUserId?: string; userId?: string }) => {
@@ -192,21 +229,78 @@ export function PalantirPredictionModal({
             </span>
           </div>
 
-          <Button
-            className="w-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-medium py-3"
-            onClick={handleSubmit}
-            disabled={submitVoteMutation.isPending}
-            data-testid="button-submit-prediction"
-          >
-            {submitVoteMutation.isPending ? (
-              <span className="animate-pulse">제출 중...</span>
-            ) : (
-              <>
-                <Send className="w-4 h-4 mr-2" />
-                예측 제출하기
-              </>
-            )}
-          </Button>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between text-sm px-1">
+              <div className="flex items-center gap-2 text-slate-400">
+                <Coins className="w-4 h-4 text-amber-400" />
+                <span>배팅: <span className="text-amber-400 font-bold">{betAmount}</span> MANA</span>
+              </div>
+              <div className="flex items-center gap-3 text-xs">
+                <span className="text-slate-500">
+                  잔액: <span className={remainingBalance < 0 ? 'text-red-400' : 'text-slate-300'}>{remainingBalance.toLocaleString()}</span>
+                </span>
+                <span className="text-green-400">
+                  수익: +{potentialWinnings.toLocaleString()}
+                </span>
+              </div>
+            </div>
+            
+            <div className="flex gap-2">
+              <div className="relative">
+                <Button
+                  variant="outline"
+                  className="h-12 px-4 border-amber-500/50 text-amber-400 hover:bg-amber-500/20 hover:border-amber-500 font-bold"
+                  onClick={handleAddBet}
+                  disabled={submitVoteMutation.isPending || remainingBalance < 50}
+                  data-testid="button-add-bet"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  50
+                </Button>
+                {floatingTexts.map((ft) => (
+                  <span
+                    key={ft.id}
+                    className="absolute left-1/2 -translate-x-1/2 text-amber-400 font-bold text-lg pointer-events-none animate-float-up"
+                    style={{
+                      top: '-10px',
+                      animation: 'floatUp 0.8s ease-out forwards',
+                    }}
+                  >
+                    {ft.text}
+                  </span>
+                ))}
+              </div>
+              
+              <Button
+                className="flex-1 h-12 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-medium"
+                onClick={handleSubmit}
+                disabled={submitVoteMutation.isPending || remainingBalance < 0}
+                data-testid="button-submit-prediction"
+              >
+                {submitVoteMutation.isPending ? (
+                  <span className="animate-pulse">제출 중...</span>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4 mr-2" />
+                    예측 제출하기
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+          
+          <style>{`
+            @keyframes floatUp {
+              0% {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0);
+              }
+              100% {
+                opacity: 0;
+                transform: translateX(-50%) translateY(-30px);
+              }
+            }
+          `}</style>
         </div>
       </DialogContent>
     </Dialog>
