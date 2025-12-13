@@ -3090,31 +3090,31 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         )}
       </div>
       
-      {/* 🎯 Floating Prediction Button for News Conversations */}
-      {currentNewsForBetting && (currentNewsForBetting.controversyScore ?? 0) >= 6 && displayedMessages.length > 0 && (
-        <div className="fixed bottom-24 right-4 z-40">
-          <button
-            onClick={() => setBettingNews({
-              newsId: currentNewsForBetting.id,
-              newsTitle: currentNewsForBetting.transformedTitle || currentNewsForBetting.title,
-              sideA: currentNewsForBetting.sideA || "찬성",
-              sideB: currentNewsForBetting.sideB || "반대",
-              briefingA: currentNewsForBetting.briefingA,
-              briefingB: currentNewsForBetting.briefingB,
-              initialChoice: "A"
-            })}
-            className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
-            data-testid="floating-predict-button"
-          >
-            <Target className="w-5 h-5" />
-            🎯 내 예측 등록
-          </button>
-        </div>
-      )}
-
       {/* 3. 하단 영역 (질문 입력 및 흥미 유발) */}
       <div className="flex-shrink-0 border-t border-slate-800 bg-slate-900 p-4">
         <div className="max-w-6xl mx-auto space-y-3">
+          {/* 🎯 Prediction Button - 검색 및 챗봇 답변 완료 후 활성화, 관점 목록 위에 위치 */}
+          {currentNewsForBetting && (currentNewsForBetting.controversyScore ?? 0) >= 6 && displayedMessages.length > 0 && !isWaitingForResponse && (
+            <div className="flex justify-center mb-2">
+              <button
+                onClick={() => setBettingNews({
+                  newsId: currentNewsForBetting.id,
+                  newsTitle: currentNewsForBetting.transformedTitle || currentNewsForBetting.title,
+                  sideA: currentNewsForBetting.sideA || "찬성",
+                  sideB: currentNewsForBetting.sideB || "반대",
+                  briefingA: currentNewsForBetting.briefingA,
+                  briefingB: currentNewsForBetting.briefingB,
+                  initialChoice: "A"
+                })}
+                className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-purple-600 to-cyan-600 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
+                data-testid="floating-predict-button"
+              >
+                <Target className="w-5 h-5" />
+                🎯 내 예측 등록
+              </button>
+            </div>
+          )}
+          
           {/* 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물 (질문 후에만 표시) */}
           {displayedMessages.length > 0 && speakerChips.length > 0 && !isWaitingForResponse && (
             <div className="space-y-2">
