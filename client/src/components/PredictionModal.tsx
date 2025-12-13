@@ -597,9 +597,9 @@ export function PredictionModal({
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="p-3 bg-slate-800/50 rounded-lg border border-slate-700">
-            <p className="text-sm text-gray-300 line-clamp-2">{newsTitle}</p>
-            <div className="flex gap-2 mt-2">
+          <div>
+            <p className="text-base text-white font-medium leading-relaxed">{newsTitle}</p>
+            <div className="flex gap-3 mt-2">
               {sourceUrl && (
                 <a
                   href={sourceUrl}
@@ -624,7 +624,6 @@ export function PredictionModal({
           </div>
 
           <div className="space-y-3" data-testid="analyst-briefing-section">
-            <p className="text-xs text-slate-500 uppercase tracking-wide">{t.analystBriefing}</p>
             
             <div className="flex flex-col gap-3" data-testid="prediction-buttons">
               <button
@@ -765,6 +764,14 @@ export function PredictionModal({
                 )}
               </button>
             </div>
+
+            {choice && amount > 0 && (
+              <div className="flex justify-between items-center text-xs text-slate-400 mt-3 px-1">
+                <span>보유: <span className={tier.color}>{user.points.toLocaleString()}</span></span>
+                <span>잔액: <span className="text-amber-400">{(user.points - amount).toLocaleString()}</span></span>
+                <span>예상: <span className="text-cyan-400">+{potentialWin.toLocaleString()}</span></span>
+              </div>
+            )}
           </div>
 
           <div className="space-y-2 mt-4" data-testid="deep-dives-section">
@@ -827,13 +834,6 @@ export function PredictionModal({
         </div>
 
         <div className="sticky bottom-0 left-0 right-0 bg-gradient-to-t from-slate-950 via-slate-950 to-transparent pt-4 pb-2 -mx-6 px-6 -mb-6">
-          {choice && amount > 0 && (
-            <div className="flex justify-between items-center text-xs text-slate-400 mb-3 px-1">
-              <span>{t.balance}: <span className={tier.color}>{user.points.toLocaleString()}</span></span>
-              <span>{t.currentBet}: <span className="text-amber-400">{amount}</span></span>
-              <span>{t.potentialWin}: <span className="text-cyan-400">+{potentialWin.toLocaleString()}</span></span>
-            </div>
-          )}
           <Button
             className="w-full h-14 bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-700 hover:to-cyan-700 text-white font-bold text-lg shadow-lg shadow-purple-500/20 transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
             onClick={handlePredict}
