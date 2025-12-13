@@ -167,6 +167,161 @@ async function saveKnowledge(content: string, source: string, ticker: string = "
   });
 }
 
+// Dynamic Persona interface
+interface DynamicPersona {
+  name: string;
+  nameEn: string;
+  role: "BULL" | "BEAR";
+  avatar: string;
+  style: string;
+  keywords: string[];
+  tone: string;
+  statement?: string;
+}
+
+interface DynamicPersonas {
+  BULL: DynamicPersona;
+  BEAR: DynamicPersona;
+}
+
+// Generate dynamic personas from recent Palantir news
+async function getDynamicPersonas(ticker: string = "PLTR"): Promise<DynamicPersonas | null> {
+  try {
+    const knowledge = await getRelevantKnowledge(ticker);
+    if (knowledge.length === 0) {
+      console.log('[Palantir] No knowledge items found, using default personas');
+      return null;
+    }
+    
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+    const prompt = `다음 팔란티어(PLTR) 관련 뉴스/정보에서 토론에 참여할 적합한 인물 2명을 추출하세요.
+
+뉴스/정보 내용:
+${knowledge.join('\n')}
+
+규칙:
+1. 상승론자(BULL)와 하락론자(BEAR) 각 1명씩 추출
+2. 정치인은 팔란티어/PLTR을 구체적으로 언급한 경우에만 포함
+3. 관련성 높은 인물 우선순위:
+   - 팔란티어 경영진 (Alex Karp, Peter Thiel 등)
+   - 월가 애널리스트 (구체적 이름이 있으면 사용)
+   - 기관투자자 (Ark Invest, Cathie Wood 등)
+   - 팔란티어 관련 발언이 있는 기업인/인사
+4. 뉴스에서 인물을 추출할 수 없으면 null 반환
+
+JSON 형식으로만 반환 (추출 불가시 null):
+{
+  "BULL": {
+    "name": "한글 이름",
+    "nameEn": "English Name",
+    "role": "직함/역할",
+    "style": "말투 스타일 (예: 철학적, 공격적, 데이터 중심)",
+    "keywords": ["관련 키워드1", "키워드2", "키워드3"],
+    "tone": "어조 설명",
+    "statement": "뉴스에서 발췌한 실제 발언 요약 (있는 경우)"
+  },
+  "BEAR": {
+    "name": "한글 이름",
+    "nameEn": "English Name", 
+    "role": "직함/역할",
+    "style": "말투 스타일",
+    "keywords": ["관련 키워드1", "키워드2", "키워드3"],
+    "tone": "어조 설명",
+    "statement": "뉴스에서 발췌한 실제 발언 요약 (있는 경우)"
+  }
+}`;
+    
+    const result = await model.generateContent(prompt);
+    const text = result.response.text();
+    
+    // Handle null response
+    if (text.trim().toLowerCase() === 'null') {
+      console.log('[Palantir] AI returned null - no suitable personas found in news');
+      return null;
+    }
+    
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      console.log('[Palantir] Failed to parse dynamic personas JSON');
+      return null;
+    }
+    
+    const parsed = JSON.parse(jsonMatch[0]);
+    
+    // Validate structure
+    if (!parsed.BULL || !parsed.BEAR) {
+      console.log('[Palantir] Invalid persona structure');
+      return null;
+    }
+    
+    // Filter politicians without direct Palantir statements
+    const politicianKeywords = ['대통령', '장관', '의원', '국회', 'President', 'Senator', 'Congress', 'Secretary'];
+    
+    const isPolitician = (name: string, role: string) => {
+      return politicianKeywords.some(kw => 
+        name.includes(kw) || role.includes(kw)
+      );
+    };
+    
+    const hasPalantirStatement = (persona: any) => {
+      if (!persona.statement || persona.statement.length < 10) return false;
+      const statement = persona.statement.toLowerCase();
+      const palantirKeywords = ['팔란티어', 'palantir', 'pltr'];
+      return palantirKeywords.some(kw => statement.includes(kw));
+    };
+    
+    // If BULL is politician without Palantir-specific statement, skip dynamic personas
+    if (isPolitician(parsed.BULL.name, parsed.BULL.role) && !hasPalantirStatement(parsed.BULL)) {
+      console.log('[Palantir] BULL is politician without Palantir-specific statement, using defaults');
+      return null;
+    }
+    
+    // If BEAR is politician without Palantir-specific statement, skip dynamic personas
+    if (isPolitician(parsed.BEAR.name, parsed.BEAR.role) && !hasPalantirStatement(parsed.BEAR)) {
+      console.log('[Palantir] BEAR is politician without Palantir-specific statement, using defaults');
+      return null;
+    }
+    
+    // Log when a politician passes the filter for auditability
+    if (isPolitician(parsed.BULL.name, parsed.BULL.role)) {
+      console.log(`[Palantir] Politician ${parsed.BULL.name} included - has Palantir statement: "${parsed.BULL.statement?.substring(0, 50)}..."`);
+    }
+    if (isPolitician(parsed.BEAR.name, parsed.BEAR.role)) {
+      console.log(`[Palantir] Politician ${parsed.BEAR.name} included - has Palantir statement: "${parsed.BEAR.statement?.substring(0, 50)}..."`);
+    }
+    
+    // Build dynamic personas object
+    const dynamicPersonas: DynamicPersonas = {
+      BULL: {
+        name: parsed.BULL.name || PERSONAS.BULL.name,
+        nameEn: parsed.BULL.nameEn || PERSONAS.BULL.nameEn,
+        role: "BULL",
+        avatar: `https://api.dicebear.com/7.x/personas/svg?seed=${encodeURIComponent(parsed.BULL.nameEn || 'bull')}&backgroundColor=4ade80`,
+        style: parsed.BULL.style || PERSONAS.BULL.style,
+        keywords: parsed.BULL.keywords || PERSONAS.BULL.keywords,
+        tone: parsed.BULL.tone || PERSONAS.BULL.tone,
+        statement: parsed.BULL.statement
+      },
+      BEAR: {
+        name: parsed.BEAR.name || PERSONAS.BEAR.name,
+        nameEn: parsed.BEAR.nameEn || PERSONAS.BEAR.nameEn,
+        role: "BEAR",
+        avatar: `https://api.dicebear.com/7.x/personas/svg?seed=${encodeURIComponent(parsed.BEAR.nameEn || 'bear')}&backgroundColor=f87171`,
+        style: parsed.BEAR.style || PERSONAS.BEAR.style,
+        keywords: parsed.BEAR.keywords || PERSONAS.BEAR.keywords,
+        tone: parsed.BEAR.tone || PERSONAS.BEAR.tone,
+        statement: parsed.BEAR.statement
+      }
+    };
+    
+    console.log(`[Palantir] Dynamic personas: ${dynamicPersonas.BULL.name} (BULL) vs ${dynamicPersonas.BEAR.name} (BEAR)`);
+    return dynamicPersonas;
+  } catch (error) {
+    console.error('[Palantir] Error getting dynamic personas:', error);
+    return null;
+  }
+}
+
 // Generate AI dialogue between personas with dynamic speaker order
 async function generateDialogue(
   stockData: StockData,
@@ -176,6 +331,10 @@ async function generateDialogue(
   try {
     const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
     
+    // Get dynamic personas from news, fallback to static PERSONAS
+    const dynamicPersonas = await getDynamicPersonas("PLTR");
+    const personas = dynamicPersonas || PERSONAS;
+    
     const knowledgeStr = knowledgeContext.length > 0 
       ? `\n\n관련 사실:\n${knowledgeContext.map((k, i) => `${i+1}. ${k}`).join('\n')}`
       : '';
@@ -183,11 +342,16 @@ async function generateDialogue(
     const isBearish = stockData.changePercent < 0;
     const changeAbs = Math.abs(stockData.changePercent).toFixed(2);
     
-    const firstSpeaker = isBearish ? PERSONAS.BEAR : PERSONAS.BULL;
-    const secondSpeaker = isBearish ? PERSONAS.BULL : PERSONAS.BEAR;
+    const firstSpeaker = isBearish ? personas.BEAR : personas.BULL;
+    const secondSpeaker = isBearish ? personas.BULL : personas.BEAR;
     const narrativeTone = isBearish 
       ? "공포/경고 뉘앙스로 시작. 하락장에 대한 우려를 먼저 표출하고, 상승론자가 방어하는 구조"
       : "모멘텀/증명 뉘앙스로 시작. 상승세를 강조하고, 회의론자가 반박하는 구조";
+    
+    // Include persona statement context if available
+    const statementContext = (firstSpeaker as DynamicPersona).statement || (secondSpeaker as DynamicPersona).statement
+      ? `\n\n참고 발언:\n${(firstSpeaker as DynamicPersona).statement ? `- ${firstSpeaker.name}: "${(firstSpeaker as DynamicPersona).statement}"` : ''}${(secondSpeaker as DynamicPersona).statement ? `\n- ${secondSpeaker.name}: "${(secondSpeaker as DynamicPersona).statement}"` : ''}`
+      : '';
     
     const prompt = `당신은 팔란티어(PLTR) 주식에 대한 금융 토론 플랫폼용 대화를 생성합니다. 모든 대화는 한국어로 작성하세요.
 
@@ -195,7 +359,7 @@ async function generateDialogue(
 - 가격: $${stockData.currentPrice.toFixed(2)}
 - 변동: ${stockData.changePercent >= 0 ? '+' : ''}${stockData.changePercent.toFixed(2)}%
 - 트리거: ${triggerType === 'price_change' ? `가격이 ${changeAbs}% ${isBearish ? '하락' : '상승'}` : triggerType === 'market_open' ? '장 시작' : '장 마감'}
-${knowledgeStr}
+${knowledgeStr}${statementContext}
 
 동적 생성 규칙: ${narrativeTone}
 
@@ -203,12 +367,12 @@ ${knowledgeStr}
 
 1. ${firstSpeaker.name} (${firstSpeaker.role === 'BULL' ? '상승론자' : '하락론자'}) - 먼저 발언
    스타일: ${firstSpeaker.style}
-   사용할 키워드: ${firstSpeaker.keywords.join(', ')}
+   사용할 키워드: ${Array.isArray(firstSpeaker.keywords) ? firstSpeaker.keywords.join(', ') : firstSpeaker.keywords}
    어조: ${firstSpeaker.tone}
 
 2. ${secondSpeaker.name} (${secondSpeaker.role === 'BULL' ? '상승론자' : '하락론자'}) - 반박
    스타일: ${secondSpeaker.style}
-   사용할 키워드: ${secondSpeaker.keywords.join(', ')}
+   사용할 키워드: ${Array.isArray(secondSpeaker.keywords) ? secondSpeaker.keywords.join(', ') : secondSpeaker.keywords}
    어조: ${secondSpeaker.tone}
 
 규칙:
@@ -241,7 +405,7 @@ JSON 배열만 반환:
       name: m.speaker,
       role: m.role as "BULL" | "BEAR",
       message: m.message,
-      avatar: m.role === "BULL" ? PERSONAS.BULL.avatar : PERSONAS.BEAR.avatar
+      avatar: m.role === "BULL" ? personas.BULL.avatar : personas.BEAR.avatar
     }));
   } catch (error) {
     console.error('[Palantir] Error generating dialogue:', error);
