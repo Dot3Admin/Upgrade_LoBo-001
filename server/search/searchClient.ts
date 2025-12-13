@@ -190,7 +190,25 @@ export async function executeCustomSearchWithStart(
       return [];
     }
     
-    const results: SearchChunk[] = data.items.map(item => {
+    // 🎯 Step 110: 포털 메인/목록 페이지 URL 필터링 (좁은 범위만)
+    const isValidArticleUrl = (itemUrl: string): boolean => {
+      const excludePatterns = [
+        /^https?:\/\/finance\.google\.com\/?\?/i, // 구글 파이낸스 메인 (쿼리 파라미터 있는 것만)
+        /news\.daum\.net\/serieslist/i,           // 다음 연재 목록 (serieslist만)
+        /news\.daum\.net\/series\/\d+$/i,         // 다음 연재 인덱스 (숫자로 끝나는 것만)
+        /kr\.tradingview\.com\/news\/top-providers\//i, // TradingView 뉴스 제공자 목록
+        /markets\.hankyung\.com\/stock\/\d+$/i,   // 한경 주식 정보 (종목 페이지)
+      ];
+      return !excludePatterns.some(pattern => pattern.test(itemUrl));
+    };
+    
+    const filteredItems = data.items.filter(item => isValidArticleUrl(item.link));
+    const filteredCount = data.items.length - filteredItems.length;
+    if (filteredCount > 0) {
+      console.log(`[🚫 Step 110] 목록/포털 페이지 ${filteredCount}개 필터링됨`);
+    }
+    
+    const results: SearchChunk[] = filteredItems.map(item => {
       let publishedTime: string | undefined;
       
       // 메타태그에서 날짜 추출 시도
@@ -4013,9 +4031,9 @@ ${conversationContextHeader}
 [이름::직책::아이콘::역할] 발언 내용 |||
 
 예시:
-[이재명::대통령::🏛️::protagonist] 국민 여러분, 이번 사안에 대해 명확히 말씀드리겠습니다. 정부는 법과 원칙에 따라 처리할 것입니다. |||
-[한동훈::국민의힘 대표::⚖️::antagonist] 대통령의 발언은 책임 회피입니다. 국민들에게 진실을 말해야 합니다. |||
-[김문수::고용노동부 장관::🔵::authority] 양측 모두 냉정하게 팩트에 집중해야 합니다. 감정적 대응은 도움이 안 됩니다. |||
+[홍길동::(검색 결과 기반 현재 직책)::🏛️::protagonist] 국민 여러분, 이번 사안에 대해 명확히 말씀드리겠습니다. 정부는 법과 원칙에 따라 처리할 것입니다. |||
+[김철수::(검색 결과 기반 현재 직책)::⚖️::antagonist] 그 발언은 책임 회피입니다. 국민들에게 진실을 말해야 합니다. |||
+[박영희::(검색 결과 기반 현재 직책)::🔵::authority] 양측 모두 냉정하게 팩트에 집중해야 합니다. 감정적 대응은 도움이 안 됩니다. |||
 
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
@@ -4909,9 +4927,9 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
 [이름::직책::아이콘::역할] 발언 내용 |||
 
 예시:
-[윤석열::대통령::🏛️::protagonist] 국민 여러분, 이번 사안에 대해 명확히 말씀드리겠습니다. 정부는 법과 원칙에 따라 처리할 것입니다. |||
-[이재명::더불어민주당 대표::⚖️::antagonist] 대통령의 발언은 책임 회피입니다. 국민들에게 진실을 말해야 합니다. |||
-[한동훈::국민의힘 대표::🔵::authority] 양측 모두 냉정하게 팩트에 집중해야 합니다. 감정적 대응은 도움이 안 됩니다. |||
+[홍길동::(검색 결과 기반 현재 직책)::🏛️::protagonist] 국민 여러분, 이번 사안에 대해 명확히 말씀드리겠습니다. 정부는 법과 원칙에 따라 처리할 것입니다. |||
+[김철수::(검색 결과 기반 현재 직책)::⚖️::antagonist] 그 발언은 책임 회피입니다. 국민들에게 진실을 말해야 합니다. |||
+[박영희::(검색 결과 기반 현재 직책)::🔵::authority] 양측 모두 냉정하게 팩트에 집중해야 합니다. 감정적 대응은 도움이 안 됩니다. |||
 
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
