@@ -245,22 +245,22 @@ export function PalantirPredictionModal({
               </div>
             </div>
             
-            <div className="flex gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <div className="relative">
                 <Button
                   variant="outline"
-                  className="h-12 px-4 border-amber-500/50 text-amber-400 hover:bg-amber-500/20 hover:border-amber-500 font-bold"
+                  className="w-full h-12 border-amber-500/50 text-amber-400 hover:bg-amber-500/20 hover:border-amber-500 font-bold"
                   onClick={handleAddBet}
                   disabled={submitVoteMutation.isPending || remainingBalance < 50}
                   data-testid="button-add-bet"
                 >
                   <Plus className="w-4 h-4 mr-1" />
-                  50
+                  배팅 금액 +50
                 </Button>
                 {floatingTexts.map((ft) => (
                   <span
                     key={ft.id}
-                    className="absolute left-1/2 -translate-x-1/2 text-amber-400 font-bold text-lg pointer-events-none animate-float-up"
+                    className="absolute left-1/2 -translate-x-1/2 text-amber-400 font-bold text-lg pointer-events-none"
                     style={{
                       top: '-10px',
                       animation: 'floatUp 0.8s ease-out forwards',
@@ -272,7 +272,7 @@ export function PalantirPredictionModal({
               </div>
               
               <Button
-                className="flex-1 h-12 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-medium"
+                className="w-full h-12 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-medium"
                 onClick={handleSubmit}
                 disabled={submitVoteMutation.isPending || remainingBalance < 0}
                 data-testid="button-submit-prediction"
