@@ -503,37 +503,73 @@ export function PredictionModal({
             </div>
           </div>
 
-          {(briefingA || briefingB || sideA || sideB) && (
-            <div className="space-y-2" data-testid="analyst-briefing-section">
-              <p className="text-xs text-slate-500 uppercase tracking-wide">{t.analystBriefing}</p>
-              <div className="flex flex-col gap-2">
+          {/* 🎯 Combined Analyst Briefing + Betting Cards */}
+          <div className="space-y-2" data-testid="analyst-briefing-section">
+            <p className="text-xs text-slate-500 uppercase tracking-wide">{t.analystBriefing}</p>
+            <div className="grid grid-cols-2 gap-3" data-testid="prediction-buttons">
+              {/* Side A Card */}
+              <button
+                onClick={() => setChoice("A")}
+                className={`flex flex-col p-3 rounded-xl transition-all duration-300 border-2 text-left ${
+                  choice === "A"
+                    ? "border-cyan-500 bg-cyan-500/10 scale-[1.02] shadow-lg shadow-cyan-500/20"
+                    : "border-slate-600 bg-slate-800/30 hover:border-cyan-500/50 hover:bg-slate-800/50"
+                }`}
+                data-testid="predict-a-button"
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xl">{bettingConfig.icon}</span>
+                  <span className={`font-bold ${choice === "A" ? "text-cyan-300" : "text-slate-300"}`}>
+                    {displaySideA}
+                  </span>
+                </div>
                 {(briefingA || sideA) && (
-                  <div className="flex justify-start">
-                    <div 
-                      className="max-w-[85%] px-3 py-2 rounded-2xl rounded-bl-sm text-sm"
-                      style={{ backgroundColor: `${bettingConfig.color}15`, borderLeft: `3px solid ${bettingConfig.color}` }}
-                      data-testid="analyst-bubble-a"
-                    >
-                      <span className="font-semibold" style={{ color: bettingConfig.color }}>{displaySideA}:</span>
-                      <span className="text-slate-300 ml-1">{briefingA || sideA}</span>
-                    </div>
-                  </div>
+                  <p className="text-xs text-slate-400 line-clamp-3 mb-3 flex-1">
+                    {briefingA || sideA}
+                  </p>
                 )}
+                <Badge
+                  variant="secondary"
+                  className={`self-start font-mono text-sm ${
+                    choice === "A" ? "bg-cyan-500/30 text-cyan-200" : "bg-slate-700 text-slate-400"
+                  }`}
+                >
+                  x{returnMultiplierA}
+                </Badge>
+              </button>
+
+              {/* Side B Card */}
+              <button
+                onClick={() => setChoice("B")}
+                className={`flex flex-col p-3 rounded-xl transition-all duration-300 border-2 text-left ${
+                  choice === "B"
+                    ? "border-purple-500 bg-purple-500/10 scale-[1.02] shadow-lg shadow-purple-500/20"
+                    : "border-slate-600 bg-slate-800/30 hover:border-purple-500/50 hover:bg-slate-800/50"
+                }`}
+                data-testid="predict-b-button"
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xl">🆚</span>
+                  <span className={`font-bold ${choice === "B" ? "text-purple-300" : "text-slate-300"}`}>
+                    {displaySideB}
+                  </span>
+                </div>
                 {(briefingB || sideB) && (
-                  <div className="flex justify-end">
-                    <div 
-                      className="max-w-[85%] px-3 py-2 rounded-2xl rounded-br-sm text-sm bg-slate-700/50 border-r-3"
-                      style={{ borderRight: `3px solid #94a3b8` }}
-                      data-testid="analyst-bubble-b"
-                    >
-                      <span className="font-semibold text-slate-400">{displaySideB}:</span>
-                      <span className="text-slate-300 ml-1">{briefingB || sideB}</span>
-                    </div>
-                  </div>
+                  <p className="text-xs text-slate-400 line-clamp-3 mb-3 flex-1">
+                    {briefingB || sideB}
+                  </p>
                 )}
-              </div>
+                <Badge
+                  variant="secondary"
+                  className={`self-start font-mono text-sm ${
+                    choice === "B" ? "bg-purple-500/30 text-purple-200" : "bg-slate-700 text-slate-400"
+                  }`}
+                >
+                  x{returnMultiplierB}
+                </Badge>
+              </button>
             </div>
-          )}
+          </div>
 
           {/* Deep Dive Analysis - Always rendered */}
           <div className="space-y-2" data-testid="deep-dives-section">
@@ -592,57 +628,6 @@ export function PredictionModal({
                   );
                 })}
               </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3" data-testid="prediction-buttons">
-            <Button
-              variant="outline"
-              className={`h-28 flex flex-col items-center justify-center gap-2 transition-all duration-300 border-2 ${
-                choice === "A"
-                  ? "border-cyan-500 bg-cyan-500/20 text-cyan-300 scale-[1.02] shadow-lg shadow-cyan-500/30"
-                  : "border-slate-600 text-slate-400 hover:border-cyan-500/50 hover:scale-[1.01]"
-              }`}
-              onClick={() => setChoice("A")}
-              data-testid="predict-a-button"
-              style={choice === "A" ? { 
-                animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite' 
-              } : {}}
-            >
-              <span className="text-2xl">{bettingConfig.icon}</span>
-              <span className="text-base font-bold">{displaySideA}</span>
-              <Badge
-                variant="secondary"
-                className={`font-mono text-sm ${
-                  choice === "A" ? "bg-cyan-500/30 text-cyan-200" : "bg-slate-700"
-                }`}
-              >
-                x{returnMultiplierA}
-              </Badge>
-            </Button>
-            <Button
-              variant="outline"
-              className={`h-28 flex flex-col items-center justify-center gap-2 transition-all duration-300 border-2 ${
-                choice === "B"
-                  ? "border-purple-500 bg-purple-500/20 text-purple-300 scale-[1.02] shadow-lg shadow-purple-500/30"
-                  : "border-slate-600 text-slate-400 hover:border-purple-500/50 hover:scale-[1.01]"
-              }`}
-              onClick={() => setChoice("B")}
-              data-testid="predict-b-button"
-              style={choice === "B" ? { 
-                animation: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite' 
-              } : {}}
-            >
-              <span className="text-2xl">🆚</span>
-              <span className="text-base font-bold">{displaySideB}</span>
-              <Badge
-                variant="secondary"
-                className={`font-mono text-sm ${
-                  choice === "B" ? "bg-purple-500/30 text-purple-200" : "bg-slate-700"
-                }`}
-              >
-                x{returnMultiplierB}
-              </Badge>
-            </Button>
           </div>
 
           <div className="space-y-3">
