@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { TrendingUp, TrendingDown, Target, ChevronUp, ChevronDown, Send, Plus, Coins, Sparkles } from "lucide-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { TrendingUp, TrendingDown, Target, ChevronUp, ChevronDown, Send, Plus, Coins, Sparkles, BarChart3 } from "lucide-react";
+import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useGhostWallet } from "@/hooks/useGhostWallet";
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
 
 interface FloatingText {
   id: number;
@@ -57,6 +58,12 @@ export function PalantirPredictionModal({
   const [floatingTexts, setFloatingTexts] = useState<FloatingText[]>([]);
   const floatingIdRef = useRef(0);
   const { user } = useGhostWallet();
+  const [showChart, setShowChart] = useState(false);
+  
+  const { data: priceHistoryData } = useQuery({
+    queryKey: ['/api/palantir/price-history'],
+    enabled: isOpen && showChart,
+  });
   
   const aiTargetPrice = useMemo(() => parseAiTargetPrice(targetPriceCondition), [targetPriceCondition]);
   const aiPredictionPercent = useMemo(() => {
@@ -211,6 +218,82 @@ export function PalantirPredictionModal({
                   </div>
                 </div>
               </div>
+              
+              <button 
+                onClick={() => setShowChart(!showChart)}
+                className="w-full mt-2 pt-2 border-t border-purple-500/20 flex items-center justify-center gap-1 text-xs text-purple-400 hover:text-purple-300 transition-colors"
+                data-testid="button-toggle-chart"
+              >
+                <BarChart3 className="w-3 h-3" />
+                {showChart ? '차트 숨기기' : '가격 추이 보기'}
+              </button>
+              
+              {showChart && (
+                <div className="mt-3 h-32" data-testid="price-history-chart">
+                  {priceHistoryData?.history?.length > 0 ? (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={priceHistoryData.history}>
+                        <XAxis 
+                          dataKey="recordedAt" 
+                          tick={false}
+                          axisLine={{ stroke: '#475569' }}
+                        />
+                        <YAxis 
+                          domain={['auto', 'auto']}
+                          tick={{ fill: '#94a3b8', fontSize: 10 }}
+                          axisLine={{ stroke: '#475569' }}
+                          width={45}
+                          tickFormatter={(value) => `$${value}`}
+                        />
+                        <Tooltip 
+                          contentStyle={{ 
+                            backgroundColor: '#1e293b', 
+                            border: '1px solid #475569',
+                            borderRadius: '8px',
+                            color: '#fff'
+                          }}
+                          formatter={(value: number, name: string) => [
+                            `$${value.toFixed(2)}`,
+                            name === 'currentPrice' ? '실제 가격' : 'AI 목표가'
+                          ]}
+                          labelFormatter={(label) => new Date(label).toLocaleString('ko-KR', { 
+                            month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                          })}
+                        />
+                        <Line 
+                          type="monotone" 
+                          dataKey="currentPrice" 
+                          stroke="#4ade80" 
+                          strokeWidth={2}
+                          dot={false}
+                          name="currentPrice"
+                        />
+                        <Line 
+                          type="monotone" 
+                          dataKey="aiTargetPrice" 
+                          stroke="#a78bfa" 
+                          strokeWidth={2}
+                          strokeDasharray="5 5"
+                          dot={false}
+                          name="aiTargetPrice"
+                        />
+                        {aiTargetPrice && (
+                          <ReferenceLine 
+                            y={aiTargetPrice} 
+                            stroke="#f59e0b" 
+                            strokeDasharray="3 3"
+                            label={{ value: 'AI 목표', fill: '#f59e0b', fontSize: 10 }}
+                          />
+                        )}
+                      </LineChart>
+                    </ResponsiveContainer>
+                  ) : (
+                    <div className="h-full flex items-center justify-center text-slate-500 text-xs">
+                      아직 히스토리 데이터가 없습니다
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

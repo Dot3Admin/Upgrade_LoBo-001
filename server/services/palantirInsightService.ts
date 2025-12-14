@@ -1,5 +1,5 @@
 import { db } from '../db';
-import { predictionRounds, knowledgeItems, predictionVotes, type ChatHistoryEntry } from '@shared/schema';
+import { predictionRounds, knowledgeItems, predictionVotes, priceHistory, type ChatHistoryEntry } from '@shared/schema';
 import { eq, desc, and, sql } from 'drizzle-orm';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import cron from 'node-cron';
@@ -826,3 +826,53 @@ export async function getKnowledgeItems(ticker: string = "PLTR", limit: number =
   
   return items;
 }
+
+// ============================================
+// Price History - 가격 히스토리 저장
+// ============================================
+
+function parseTargetPriceFromCondition(condition: string | null): number | null {
+  if (!condition) return null;
+  const match = condition.match(/\$?([\d.]+)/);
+  return match ? parseFloat(match[1]) : null;
+}
+
+export async function savePriceHistory(ticker: string = "PLTR") {
+  try {
+    const stockData = await fetchStockData(ticker);
+    if (!stockData) {
+      console.log('[Palantir Price History] No stock data available');
+      return { success: false };
+    }
+    
+    const [currentRound] = await db.select()
+      .from(predictionRounds)
+      .where(eq(predictionRounds.ticker, ticker))
+      .orderBy(desc(predictionRounds.createdAt))
+      .limit(1);
+    
+    const aiTargetPrice = currentRound ? parseTargetPriceFromCondition(currentRound.targetPriceCondition) : null;
+    
+    await db.insert(priceHistory).values({
+      ticker,
+      roundId: currentRound?.id,
+      currentPrice: stockData.currentPrice.toFixed(2),
+      aiTargetPrice: aiTargetPrice?.toFixed(2) || null,
+      priceChangePercent: stockData.changePercent.toFixed(2),
+    });
+    
+    console.log(`[Palantir Price History] Saved: $${stockData.currentPrice.toFixed(2)}, AI Target: ${aiTargetPrice ? '$' + aiTargetPrice.toFixed(2) : 'N/A'}`);
+    return { success: true };
+  } catch (error) {
+    console.error('[Palantir Price History] Error saving:', error);
+    return { success: false };
+  }
+}
+
+// 1시간마다 가격 히스토리 저장 (시장 운영 시간에만)
+cron.schedule('0 * * * *', async () => {
+  if (isMarketOpen()) {
+    console.log('[Cron] Saving price history...');
+    await savePriceHistory();
+  }
+});

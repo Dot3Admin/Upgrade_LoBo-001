@@ -2868,6 +2868,21 @@ export const predictionVotes = pgTable("prediction_votes", {
   userIdx: index("prediction_votes_user_idx").on(table.userId),
 }));
 
+// Price History - AI 예측 및 실제 가격 히스토리 (차트용)
+export const priceHistory = pgTable("price_history", {
+  id: serial("id").primaryKey(),
+  ticker: varchar("ticker", { length: 10 }).notNull().default("PLTR"),
+  roundId: integer("round_id").references(() => predictionRounds.id),
+  currentPrice: numeric("current_price", { precision: 10, scale: 2 }).notNull(),
+  aiTargetPrice: numeric("ai_target_price", { precision: 10, scale: 2 }),
+  priceChangePercent: numeric("price_change_percent", { precision: 5, scale: 2 }),
+  recordedAt: timestamp("recorded_at").defaultNow().notNull(),
+}, (table) => ({
+  tickerIdx: index("price_history_ticker_idx").on(table.ticker),
+  roundIdIdx: index("price_history_round_id_idx").on(table.roundId),
+  recordedAtIdx: index("price_history_recorded_at_idx").on(table.recordedAt),
+}));
+
 // Zod 스키마
 export const insertPredictionRoundSchema = createInsertSchema(predictionRounds).omit({
   id: true,
@@ -2885,6 +2900,11 @@ export const insertPredictionVoteSchema = createInsertSchema(predictionVotes).om
   createdAt: true,
 });
 
+export const insertPriceHistorySchema = createInsertSchema(priceHistory).omit({
+  id: true,
+  recordedAt: true,
+});
+
 // 타입 정의
 export type PredictionRound = typeof predictionRounds.$inferSelect;
 export type InsertPredictionRound = z.infer<typeof insertPredictionRoundSchema>;
@@ -2892,6 +2912,8 @@ export type KnowledgeItem = typeof knowledgeItems.$inferSelect;
 export type InsertKnowledgeItem = z.infer<typeof insertKnowledgeItemSchema>;
 export type PredictionVote = typeof predictionVotes.$inferSelect;
 export type InsertPredictionVote = z.infer<typeof insertPredictionVoteSchema>;
+export type PriceHistory = typeof priceHistory.$inferSelect;
+export type InsertPriceHistory = z.infer<typeof insertPriceHistorySchema>;
 
 // ============================================
 // Translation Cache - 번역 캐시 테이블

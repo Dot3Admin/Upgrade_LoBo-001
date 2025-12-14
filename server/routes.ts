@@ -31,7 +31,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds } from '@shared/schema';
 import { db } from './db';
 import { eq, and, desc, sql, gte, lt, isNotNull } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
@@ -17026,6 +17026,34 @@ Output only valid JSON, no additional text.`;
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
       console.error('[Palantir Knowledge Error]:', errorMessage);
       res.status(500).json({ success: false, items: [], message: `Failed to fetch knowledge items: ${errorMessage}` });
+    }
+  });
+
+  app.get('/api/palantir/price-history', async (req, res) => {
+    try {
+      const ticker = (req.query.ticker as string) || 'PLTR';
+      const days = parseInt(req.query.days as string) || 7;
+      
+      const history = await db.select()
+        .from(priceHistory)
+        .where(eq(priceHistory.ticker, ticker))
+        .orderBy(desc(priceHistory.recordedAt))
+        .limit(days * 24);
+      
+      res.json({ 
+        success: true, 
+        history: history.reverse().map(h => ({
+          id: h.id,
+          ticker: h.ticker,
+          currentPrice: parseFloat(h.currentPrice),
+          aiTargetPrice: h.aiTargetPrice ? parseFloat(h.aiTargetPrice) : null,
+          priceChangePercent: h.priceChangePercent ? parseFloat(h.priceChangePercent) : null,
+          recordedAt: h.recordedAt
+        }))
+      });
+    } catch (error) {
+      console.error('[Palantir Price History Error]:', error);
+      res.status(500).json({ success: false, history: [] });
     }
   });
 
