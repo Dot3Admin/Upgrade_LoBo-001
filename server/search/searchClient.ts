@@ -304,6 +304,7 @@ export async function executeCustomSearch(
 
 /**
  * 🚀 Google Custom Search API with start index (페이지네이션)
+ * 🎯 Step 121: US 주식 Hard Override - 최하단 함수에서 직접 감지 및 강제 적용
  * @param query 검색 쿼리
  * @param numResults 결과 개수 (최대 10)
  * @param startIndex 시작 인덱스 (1-based)
@@ -326,24 +327,103 @@ export async function executeCustomSearchWithStart(
   
   const startTime = Date.now();
   
+  // ═══════════════════════════════════════════════════════════════════════════
+  // 🎯 Step 121: US 주식 HARD OVERRIDE (최하단 함수에서 직접 감지)
+  // 상위 로직과 무관하게 쿼리에서 US 티커를 감지하면 강제로 영어 검색
+  // ═══════════════════════════════════════════════════════════════════════════
+  let finalQuery = query;
+  let forceUSMode = false;
+  let detectedTicker: string | null = null;
+  
+  // 1. 괄호 티커 패턴 감지: (AMZN), (TSLA), (META) 등
+  const parenMatch = query.match(/\(([A-Z]{1,5})\)/);
+  if (parenMatch && parenMatch[1] && /^[A-Z]{1,5}$/.test(parenMatch[1])) {
+    detectedTicker = parenMatch[1];
+    forceUSMode = true;
+    console.log(`[🇺🇸 Step 121] 괄호 티커 감지: "${detectedTicker}"`);
+  }
+  
+  // 2. 회사명 → 티커 매핑 (괄호 티커가 없을 때)
+  if (!detectedTicker) {
+    const companyTickerMap: Record<string, string> = {
+      'amazon': 'AMZN', '아마존': 'AMZN',
+      'apple': 'AAPL', '애플': 'AAPL',
+      'google': 'GOOGL', '구글': 'GOOGL', 'alphabet': 'GOOGL', '알파벳': 'GOOGL',
+      'meta': 'META', '메타': 'META', 'facebook': 'META', '페이스북': 'META',
+      'microsoft': 'MSFT', '마이크로소프트': 'MSFT',
+      'nvidia': 'NVDA', '엔비디아': 'NVDA',
+      'tesla': 'TSLA', '테슬라': 'TSLA',
+      'netflix': 'NFLX', '넷플릭스': 'NFLX',
+      'walmart': 'WMT', '월마트': 'WMT',
+      'costco': 'COST', '코스트코': 'COST',
+      'starbucks': 'SBUX', '스타벅스': 'SBUX',
+      'nike': 'NKE', '나이키': 'NKE',
+      'disney': 'DIS', '디즈니': 'DIS',
+      'intel': 'INTC', '인텔': 'INTC',
+      'amd': 'AMD',
+      'broadcom': 'AVGO', '브로드컴': 'AVGO',
+      'qualcomm': 'QCOM', '퀄컴': 'QCOM',
+      'salesforce': 'CRM', '세일즈포스': 'CRM',
+      'palantir': 'PLTR', '팔란티어': 'PLTR',
+      'coinbase': 'COIN', '코인베이스': 'COIN',
+      'uber': 'UBER', '우버': 'UBER',
+      'airbnb': 'ABNB', '에어비앤비': 'ABNB',
+      'spotify': 'SPOT', '스포티파이': 'SPOT',
+      'zoom': 'ZM', '줌': 'ZM',
+      'oracle': 'ORCL', '오라클': 'ORCL',
+      'boeing': 'BA', '보잉': 'BA',
+      'pfizer': 'PFE', '화이자': 'PFE',
+      'moderna': 'MRNA', '모더나': 'MRNA',
+      'jpmorgan': 'JPM', 'jp morgan': 'JPM', 'jp모건': 'JPM',
+      'goldman sachs': 'GS', '골드만삭스': 'GS', '골드만': 'GS',
+      'visa': 'V', '비자': 'V',
+      'mastercard': 'MA', '마스터카드': 'MA',
+      'paypal': 'PYPL', '페이팔': 'PYPL',
+    };
+    
+    const lowerQuery = query.toLowerCase();
+    const sortedNames = Object.keys(companyTickerMap).sort((a, b) => b.length - a.length);
+    
+    for (const name of sortedNames) {
+      if (lowerQuery.includes(name)) {
+        detectedTicker = companyTickerMap[name];
+        forceUSMode = true;
+        console.log(`[🇺🇸 Step 121] 회사명 감지: "${name}" → ${detectedTicker}`);
+        break;
+      }
+    }
+  }
+  
+  // 3. US 모드 강제 적용: 검색어를 영어로 치환
+  if (forceUSMode && detectedTicker) {
+    finalQuery = `${detectedTicker} stock news analysis forecast`;
+    console.log(`[🇺🇸 US FORCE] Query Rewritten: "${query.substring(0, 50)}..." -> "${finalQuery}"`);
+  }
+  
   try {
     const url = new URL('https://www.googleapis.com/customsearch/v1');
     url.searchParams.set('key', apiKey);
     url.searchParams.set('cx', searchEngineId);
-    url.searchParams.set('q', query);
+    url.searchParams.set('q', finalQuery);  // 🎯 Step 121: finalQuery 사용
     url.searchParams.set('num', Math.min(numResults, 10).toString());
     if (startIndex > 1) {
       url.searchParams.set('start', startIndex.toString());
     }
     
-    // 🎯 Step 114: 언어/지역 설정 (US 주식은 영어로 검색)
-    if (locale === 'en') {
-      url.searchParams.set('lr', 'lang_en');  // 영어 결과만
-      url.searchParams.set('gl', 'us');       // 미국 지역
+    // 🎯 Step 121: US 주식 강제 오버라이드 (locale 파라미터보다 우선)
+    if (forceUSMode) {
+      url.searchParams.set('gl', 'us');       // Geolocation: USA
+      url.searchParams.set('hl', 'en');       // Host Language: English
+      url.searchParams.set('lr', 'lang_en');  // Language Restrict: English only
+      url.searchParams.set('cr', 'countryUS'); // Country Restrict: USA only
+      console.log(`[🇺🇸 US FORCE] Params: gl=us, hl=en, lr=lang_en, cr=countryUS`);
+    } else if (locale === 'en') {
+      url.searchParams.set('lr', 'lang_en');
+      url.searchParams.set('gl', 'us');
       console.log(`[🇺🇸 Step 114] English search mode activated`);
     } else if (locale === 'ko') {
-      url.searchParams.set('lr', 'lang_ko');  // 한국어 결과만
-      url.searchParams.set('gl', 'kr');       // 한국 지역
+      url.searchParams.set('lr', 'lang_ko');
+      url.searchParams.set('gl', 'kr');
     }
     
     const response = await fetch(url.toString());
