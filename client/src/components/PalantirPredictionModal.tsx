@@ -196,11 +196,19 @@ export function PalantirPredictionModal({
 
         <div className="space-y-6 py-4">
           <div className="text-center space-y-2">
-            <div className="text-3xl font-bold text-white">
-              ${currentPrice.toFixed(2)}
+            <div className="flex items-center justify-center gap-3">
+              <div className="text-3xl font-bold text-white">
+                ${currentPrice.toFixed(2)}
+              </div>
+              <div className="text-left">
+                <div className="text-xs text-slate-400">현재 주가</div>
+                <div className="text-xs text-slate-500">
+                  {new Date().toLocaleString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                </div>
+              </div>
             </div>
             <div className={`text-sm ${priceChangePercent >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-              현재 {priceChangePercent >= 0 ? '+' : ''}{priceChangePercent.toFixed(2)}%
+              {priceChangePercent >= 0 ? '+' : ''}{priceChangePercent.toFixed(2)}%
             </div>
           </div>
           
@@ -209,7 +217,12 @@ export function PalantirPredictionModal({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-purple-400" />
-                  <span className="text-sm text-purple-300">AI 예측 목표가</span>
+                  <div>
+                    <span className="text-sm text-purple-300">AI 예측 목표가</span>
+                    <div className="text-xs text-purple-400/70">
+                      목표일: {new Date(targetDate).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })} 종가
+                    </div>
+                  </div>
                 </div>
                 <div className="text-right">
                   <div className="text-lg font-bold text-purple-200">${aiTargetPrice.toFixed(2)}</div>
@@ -299,51 +312,16 @@ export function PalantirPredictionModal({
 
           <div className="bg-slate-800/50 rounded-xl p-4 space-y-4">
             <div className="text-center">
-              <div className="text-sm text-slate-400 mb-2">마감일까지 예상 변동률</div>
-              <div className="flex items-center justify-center gap-4">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-10 w-10 rounded-full border-slate-600 hover:bg-red-500/20 hover:border-red-500"
-                  onClick={() => adjustPrediction(-1)}
-                  data-testid="button-decrease-1"
-                >
-                  <ChevronDown className="h-5 w-5" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-8 w-8 rounded-full border-slate-600 hover:bg-red-500/20 hover:border-red-500"
-                  onClick={() => adjustPrediction(-0.1)}
-                  data-testid="button-decrease-01"
-                >
-                  <span className="text-xs">-0.1</span>
-                </Button>
-                <div className={`text-4xl font-bold min-w-[120px] text-center ${isBullish ? 'text-green-400' : 'text-red-400'}`}>
-                  {predictionPercent >= 0 ? '+' : ''}{predictionPercent.toFixed(1)}%
-                </div>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-8 w-8 rounded-full border-slate-600 hover:bg-green-500/20 hover:border-green-500"
-                  onClick={() => adjustPrediction(0.1)}
-                  data-testid="button-increase-01"
-                >
-                  <span className="text-xs">+0.1</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-10 w-10 rounded-full border-slate-600 hover:bg-green-500/20 hover:border-green-500"
-                  onClick={() => adjustPrediction(1)}
-                  data-testid="button-increase-1"
-                >
-                  <ChevronUp className="h-5 w-5" />
-                </Button>
+              <div className="text-sm text-slate-400 mb-1">마감일까지 예상 변동률</div>
+              <div className={`text-lg font-medium ${isBullish ? 'text-green-400' : 'text-red-400'}`}>
+                예상 목표가: ${predictedPrice.toFixed(2)}
+              </div>
+              <div className={`text-4xl font-bold my-3 ${isBullish ? 'text-green-400' : 'text-red-400'}`}>
+                {predictionPercent >= 0 ? '+' : ''}{predictionPercent.toFixed(1)}%
               </div>
             </div>
 
-            <div className="relative pt-2">
+            <div className="relative">
               <Slider
                 value={[predictionPercent]}
                 onValueChange={(values) => setPredictionPercent(Math.round(values[0] * 10) / 10)}
@@ -360,37 +338,31 @@ export function PalantirPredictionModal({
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-slate-700">
-              <div className="text-sm text-slate-400">예상 목표가</div>
-              <div className={`text-lg font-bold ${isBullish ? 'text-green-400' : 'text-red-400'}`}>
-                ${predictedPrice.toFixed(2)}
+            <div className="text-center pt-2">
+              <div className={`text-4xl font-bold ${
+                isHighOdds 
+                  ? 'text-orange-400' 
+                  : isLowOdds 
+                    ? 'text-blue-400' 
+                    : 'text-yellow-400'
+              }`} data-testid="text-dynamic-odds">
+                x{dynamicOdds.toFixed(2)}
               </div>
+              <div className="text-sm text-slate-400 mt-1">예상 배당률</div>
             </div>
+
           </div>
 
-          <div className="flex items-center justify-between text-sm text-slate-400">
+          <div className="flex items-center justify-between text-sm text-slate-400 px-1">
             <div className="flex items-center gap-2">
               <Badge variant="outline" className={`${isBullish ? 'border-green-500/50 text-green-400 bg-green-500/10' : 'border-red-500/50 text-red-400 bg-red-500/10'}`}>
                 {isBullish ? <TrendingUp className="w-3 h-3 mr-1" /> : <TrendingDown className="w-3 h-3 mr-1" />}
                 {isBullish ? '상승' : '하락'} 예측
               </Badge>
-              <span className="text-xs">
-                마감: {new Date(targetDate).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-              </span>
             </div>
-            <Badge 
-              variant="outline" 
-              className={`font-bold ${
-                isHighOdds 
-                  ? 'border-orange-500/50 text-orange-400 bg-orange-500/10 animate-pulse' 
-                  : isLowOdds 
-                    ? 'border-blue-500/50 text-blue-400 bg-blue-500/10' 
-                    : 'border-yellow-500/50 text-yellow-400 bg-yellow-500/10'
-              }`}
-              data-testid="badge-dynamic-odds"
-            >
-              x{dynamicOdds.toFixed(2)}
-            </Badge>
+            <span className="text-xs">
+              마감: {new Date(targetDate).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+            </span>
           </div>
 
           <div className="space-y-3">
