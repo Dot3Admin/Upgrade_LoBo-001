@@ -47,6 +47,17 @@ import { debateCacheService } from './services/debateCacheService';
 import { seedTranslations, getTranslations, getAllTranslations, upsertTranslation, deleteTranslation, clearTranslationCache } from './services/translationService';
 import { newsAnalysisService } from './services/newsAnalysisService';
 import { generateDebateScript } from './services/orchestratorService';
+import { searchSymbol } from './services/marketService';
+import { 
+  getActivePredictionRound, 
+  getLatestPredictionRound, 
+  voteOnPrediction, 
+  getSentimentRatio,
+  initializePalantirWatchdog,
+  updatePalantirNews,
+  getKnowledgeItems 
+} from './services/palantirInsightService';
+import { translateChatHistory } from './services/palantirTranslationService';
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -16887,8 +16898,6 @@ Output only valid JSON, no additional text.`;
   // 🔍 STOCK SYMBOL SEARCH - Find tickers by company name
   // ============================================================
 
-  const { searchSymbol } = await import('./services/marketService');
-
   app.get('/api/search-stock', async (req, res) => {
     try {
       const query = (req.query.q as string) || '';
@@ -16912,18 +16921,6 @@ Output only valid JSON, no additional text.`;
   // ============================================================
   // 📊 PALANTIR WEEKLY INSIGHT - Market Sentiment Analysis
   // ============================================================
-
-  const { 
-    getActivePredictionRound, 
-    getLatestPredictionRound, 
-    voteOnPrediction, 
-    getSentimentRatio,
-    initializePalantirWatchdog,
-    updatePalantirNews,
-    getKnowledgeItems 
-  } = await import('./services/palantirInsightService');
-
-  const { translateChatHistory } = await import('./services/palantirTranslationService');
 
   initializePalantirWatchdog();
 
