@@ -67,21 +67,8 @@ function Router() {
     (window.location.hostname === 'summonchat.com' || 
      window.location.hostname === 'www.summonchat.com');
   
-  // .replit.app 도메인 체크 - 이 도메인에서 접속하면 summonchat.com으로 리다이렉트
-  const isReplitDomain = typeof window !== 'undefined' && 
-    window.location.hostname.endsWith('.replit.app');
-  
   // CallNAsk, VERDICT, Share 페이지는 인증 불필요
   const isPublicCallNAskPage = location.startsWith('/callnask') || location.startsWith('/embed') || location.startsWith('/verdict') || location.startsWith('/share');
-  
-  // .replit.app 도메인으로 접속하면 summonchat.com으로 리다이렉트
-  useEffect(() => {
-    if (isReplitDomain) {
-      const fullPath = window.location.pathname + window.location.search + window.location.hash;
-      window.location.replace('https://summonchat.com' + fullPath);
-      return;
-    }
-  }, [isReplitDomain]);
   
   // summonchat.com 도메인에서 루트로 접속하면 /callnask로 리다이렉트
   useEffect(() => {
