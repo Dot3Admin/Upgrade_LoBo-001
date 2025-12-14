@@ -192,6 +192,9 @@ export function PalantirPredictionModal({
             <Target className="w-5 h-5 text-amber-400" />
             팔란티어 주가 예측
           </DialogTitle>
+          <p className="text-xs text-slate-500 mt-1">
+            이 예측은 학습용입니다. 대화로 이해한 뒤, 내 판단을 기록하고 실제 결과를 점검하세요.
+          </p>
         </DialogHeader>
 
         <div className="space-y-6 py-4">
