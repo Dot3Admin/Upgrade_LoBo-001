@@ -101,6 +101,31 @@ function safeParseDate(dateStr: string | undefined): Date | undefined {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 🎯 Step 180: Quality-First 3-Stage Cascading Search
+// 신뢰도 높은 공식 자료부터 검색하고, 없으면 범위를 확장
+// ═══════════════════════════════════════════════════════════════════════════
+
+// 1. 화이트리스트 (Trusted Official & Major)
+const TRUSTED_DOMAINS = [
+  "businesswire.com", "prnewswire.com", "globenewswire.com", "sec.gov", // Official
+  "reuters.com", "bloomberg.com", "cnbc.com", "wsj.com", "ft.com",      // Major
+  "marketwatch.com", "barrons.com", "thestreet.com", "seekingalpha.com" // Trusted Analysis
+];
+
+// 2. 차단 리스트 (Spam & Low Quality)
+const BAN_LIST = "-site:tistory.com -site:blogspot.com -site:wordpress.com -site:dcinside.com -site:namu.wiki";
+
+// 3. 검색 결과 타입 정의
+export type SearchResultType = 'FRESH_OFFICIAL' | 'HISTORICAL_OFFICIAL' | 'EXPANDED_GENERAL';
+
+export interface QualitySearchResult {
+  articles: SearchChunk[];
+  searchType: SearchResultType;
+  phase: 1 | 2 | 3;
+  query: string;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // 🎯 Step 95: Google Custom Search API ($5/1K, ~1-2s vs Grounding $35/1K, ~10-12s)
 // 빠르고 저렴한 검색으로 SUMMON 첫 응답 시간 단축
 // ═══════════════════════════════════════════════════════════════════════════
@@ -522,6 +547,207 @@ export async function executeCustomSearchWithStart(
     console.error('[❌ Custom Search] 요청 실패:', error);
     return [];
   }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 Step 180: 3-Stage Cascading Quality-First Search
+// Phase 1: 1주일 + 화이트리스트만 → FRESH_OFFICIAL
+// Phase 2: 1년 + 화이트리스트만 → HISTORICAL_OFFICIAL
+// Phase 3: 1년 + 모든 소스 (BAN_LIST 제외) → EXPANDED_GENERAL
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * 🎯 Step 180: 3단계 품질 우선 검색
+ * @param ticker 종목 티커 또는 검색 주제
+ * @param minResults 최소 필요 결과 수 (기본 2)
+ * @param locale 검색 언어 ('en' | 'ko')
+ * @returns QualitySearchResult
+ */
+export async function executeQualityFirstSearch(
+  ticker: string,
+  minResults: number = 2,
+  locale: 'en' | 'ko' = 'en'
+): Promise<QualitySearchResult> {
+  const startTime = Date.now();
+  
+  // ═══ Phase 1: Fresh & Official (1주일, 화이트리스트만) ═══
+  console.log(`\n${'═'.repeat(60)}`);
+  console.log(`[🔍 Step 180] Phase 1: Fresh & Official Search for "${ticker}"`);
+  console.log(`${'═'.repeat(60)}`);
+  
+  const whitelistQuery = TRUSTED_DOMAINS.map(d => `site:${d}`).join(' OR ');
+  const phase1Query = `${ticker} stock (${whitelistQuery})`;
+  
+  const phase1Results = await executeCustomSearchWithDateFilter(
+    phase1Query,
+    5,
+    'w', // 지난 1주일
+    locale
+  );
+  
+  if (phase1Results.length >= minResults) {
+    const elapsed = Date.now() - startTime;
+    console.log(`[✅ Step 180] Phase 1 SUCCESS: ${phase1Results.length}개 (${elapsed}ms) → FRESH_OFFICIAL`);
+    return {
+      articles: phase1Results,
+      searchType: 'FRESH_OFFICIAL',
+      phase: 1,
+      query: phase1Query
+    };
+  }
+  
+  console.log(`[⚠️ Step 180] Phase 1 FAILED: ${phase1Results.length}개 < ${minResults}개 필요`);
+  
+  // ═══ Phase 2: Historical & Official (1년, 화이트리스트만) ═══
+  console.log(`\n[🔍 Step 180] Phase 2: Historical & Official Search`);
+  
+  const phase2Query = `${ticker} stock (${whitelistQuery})`;
+  
+  const phase2Results = await executeCustomSearchWithDateFilter(
+    phase2Query,
+    10,
+    'y', // 지난 1년
+    locale
+  );
+  
+  if (phase2Results.length >= minResults) {
+    // pubDate 내림차순 정렬 후 상위 5개
+    const sortedResults = sortByDateDescending(phase2Results).slice(0, 5);
+    const elapsed = Date.now() - startTime;
+    console.log(`[✅ Step 180] Phase 2 SUCCESS: ${phase2Results.length}개 → 상위 ${sortedResults.length}개 (${elapsed}ms) → HISTORICAL_OFFICIAL`);
+    return {
+      articles: sortedResults,
+      searchType: 'HISTORICAL_OFFICIAL',
+      phase: 2,
+      query: phase2Query
+    };
+  }
+  
+  console.log(`[⚠️ Step 180] Phase 2 FAILED: ${phase2Results.length}개 < ${minResults}개 필요`);
+  
+  // ═══ Phase 3: Expanded General (1년, 모든 소스 - BAN_LIST) ═══
+  console.log(`\n[🔍 Step 180] Phase 3: Expanded General Search`);
+  
+  const phase3Query = `${ticker} stock news ${BAN_LIST}`;
+  
+  const phase3Results = await executeCustomSearchWithDateFilter(
+    phase3Query,
+    15,
+    'y', // 지난 1년
+    locale
+  );
+  
+  // pubDate 내림차순 정렬 후 상위 5개
+  const sortedResults = sortByDateDescending(phase3Results).slice(0, 5);
+  const elapsed = Date.now() - startTime;
+  console.log(`[✅ Step 180] Phase 3 COMPLETE: ${phase3Results.length}개 → 상위 ${sortedResults.length}개 (${elapsed}ms) → EXPANDED_GENERAL`);
+  
+  return {
+    articles: sortedResults,
+    searchType: 'EXPANDED_GENERAL',
+    phase: 3,
+    query: phase3Query
+  };
+}
+
+/**
+ * 🎯 Step 180: 날짜 필터가 포함된 Custom Search
+ * @param query 검색 쿼리
+ * @param numResults 결과 개수
+ * @param dateRange 'w' (1주일) | 'y' (1년)
+ * @param locale 언어
+ */
+async function executeCustomSearchWithDateFilter(
+  query: string,
+  numResults: number,
+  dateRange: 'w' | 'y',
+  locale: 'en' | 'ko' = 'en'
+): Promise<SearchChunk[]> {
+  const apiKey = process.env.GOOGLE_CUSTOM_SEARCH_API_KEY;
+  const searchEngineId = process.env.GOOGLE_CUSTOM_SEARCH_ENGINE_ID;
+  
+  if (!apiKey || !searchEngineId) {
+    console.error('[❌ Step 180] API 키 또는 Search Engine ID 없음');
+    return [];
+  }
+  
+  try {
+    const url = new URL('https://www.googleapis.com/customsearch/v1');
+    url.searchParams.set('key', apiKey);
+    url.searchParams.set('cx', searchEngineId);
+    url.searchParams.set('q', query);
+    url.searchParams.set('num', Math.min(numResults, 10).toString());
+    url.searchParams.set('dateRestrict', dateRange === 'w' ? 'w1' : 'y1');
+    
+    if (locale === 'en') {
+      url.searchParams.set('lr', 'lang_en');
+      url.searchParams.set('gl', 'us');
+    } else {
+      url.searchParams.set('lr', 'lang_ko');
+      url.searchParams.set('gl', 'kr');
+    }
+    
+    const response = await fetch(url.toString());
+    const data: CustomSearchResponse = await response.json();
+    
+    if (data.error) {
+      console.error(`[❌ Step 180] API 에러: ${data.error.code} - ${data.error.message}`);
+      return [];
+    }
+    
+    if (!data.items || data.items.length === 0) {
+      return [];
+    }
+    
+    const results: SearchChunk[] = data.items.map(item => {
+      let publishedTime: string | undefined;
+      
+      const metatags = item.pagemap?.metatags?.[0];
+      if (metatags) {
+        publishedTime = metatags['article:published_time'] 
+          || metatags['og:published_time']
+          || metatags['datePublished']
+          || metatags['date'];
+      }
+      
+      if (!publishedTime) {
+        const urlDateMatch = item.link.match(/\/(\d{4})\/(\d{1,2})\/(\d{1,2})\//);
+        if (urlDateMatch) {
+          publishedTime = `${urlDateMatch[1]}-${urlDateMatch[2].padStart(2, '0')}-${urlDateMatch[3].padStart(2, '0')}`;
+        }
+      }
+      
+      return {
+        url: item.link,
+        title: item.title,
+        snippet: item.snippet,
+        publishedTime
+      };
+    });
+    
+    console.log(`[🔍 Step 180] "${query.substring(0, 50)}..." → ${results.length}개 (dateRestrict=${dateRange})`);
+    return results;
+    
+  } catch (error) {
+    console.error('[❌ Step 180] 검색 실패:', error);
+    return [];
+  }
+}
+
+/**
+ * 🎯 Step 180: 날짜 기준 내림차순 정렬
+ */
+function sortByDateDescending(articles: SearchChunk[]): SearchChunk[] {
+  return [...articles].sort((a, b) => {
+    const dateA = safeParseDate(a.publishedTime);
+    const dateB = safeParseDate(b.publishedTime);
+    
+    if (!dateA && !dateB) return 0;
+    if (!dateA) return 1;  // 날짜 없는 것은 뒤로
+    if (!dateB) return -1;
+    
+    return dateB.getTime() - dateA.getTime(); // 최신순
+  });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
