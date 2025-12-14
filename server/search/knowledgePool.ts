@@ -61,9 +61,26 @@ const activePools = new Map<string, KnowledgePool>();
  * 🎯 Step 81: 통합 검색 쿼리 생성
  * 8개 병렬 API 호출을 1개 통합 쿼리로 변경하여 429 에러 방지
  * Gemini가 자동으로 여러 검색 쿼리를 확장하여 실행함
+ * 
+ * 🎯 Step 114: locale 파라미터 추가 - US 주식은 영어 쿼리 생성
  */
-function generateUnifiedQuery(topic: string): string {
+function generateUnifiedQuery(topic: string, locale?: 'en' | 'ko'): string {
   const cleanTopic = topic.replace(/[?!.。？！]/g, '').trim();
+  
+  // 🎯 Step 114: US 주식인 경우 영어로 쿼리 생성
+  if (locale === 'en') {
+    return `Search comprehensively for "${cleanTopic}":
+1. Supporting arguments and positive outlook
+2. Criticism and negative perspectives
+3. Expert analysis and evaluation
+4. Public opinion and market sentiment
+5. Statistics, data (2024-2025)
+6. Legal/regulatory background
+7. Key figures' statements and interviews
+8. Historical cases and similar events
+
+Find balanced information from all perspectives.`;
+  }
   
   // 통합 프롬프트: Gemini가 자동으로 여러 검색 쿼리를 생성하도록 유도
   return `"${cleanTopic}"에 대해 다음 관점을 모두 포함하여 종합적으로 검색해주세요:
@@ -193,8 +210,8 @@ export async function initializeKnowledgePool(
     console.log(`[🇺🇸 Step 114] US 티커 감지: "${detectedTicker}" → 영어 검색 모드`);
   }
   
-  const unifiedQuery = generateUnifiedQuery(topic);
-  console.log(`[🧠 Step 81] 통합 검색 시작: "${topic.slice(0, 40)}..."`);
+  const unifiedQuery = generateUnifiedQuery(topic, searchLocale);
+  console.log(`[🧠 Step 81] 통합 검색 시작: "${topic.slice(0, 40)}..." (locale: ${searchLocale || 'ko'})`);
   onProgress?.('다양한 관점에서 정보를 수집하고 있습니다...');
   
   const allChunks: KnowledgeChunk[] = [];
@@ -230,7 +247,14 @@ export async function initializeKnowledgePool(
     
     try {
       // 🎯 Step 93: 하나의 통합 프롬프트로 다각도 검색
-      const integratedQuery = `"${topic}"에 대해 다각도로 검색해주세요:
+      // 🎯 Step 114: US 주식인 경우 영어 fallback 쿼리
+      const integratedQuery = searchLocale === 'en'
+        ? `Search for "${topic}" from multiple angles:
+1. Supporting/positive arguments
+2. Criticism/negative perspectives
+3. Statistics, data, numbers
+4. Legal/regulatory background and expert opinions`
+        : `"${topic}"에 대해 다각도로 검색해주세요:
 1. 찬성/지지 입장과 근거
 2. 반대/비판 입장과 문제점
 3. 관련 통계, 수치, 데이터
