@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2 } from "lucide-react";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
@@ -774,6 +774,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   } | null>(null);
   const [isPalantirPredictionModalOpen, setIsPalantirPredictionModalOpen] = useState(false);
   
+  // 📈 Stock Search - 종목 검색 기능
+  const [stockSearchQuery, setStockSearchQuery] = useState("");
+  const [isSearchingStock, setIsSearchingStock] = useState(false);
+  const [searchedTicker, setSearchedTicker] = useState<string | null>(null);
+  
   // 🎯 Daily Quest: Today's bet count
   const [todayBetsCount, setTodayBetsCount] = useState<number>(0);
   
@@ -1506,6 +1511,43 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // Invalidate all news queries to force refetch with new country
     queryClient.invalidateQueries({ queryKey: ['/api/news'] });
     queryClient.invalidateQueries({ queryKey: ['/api/news/category'] });
+  };
+  
+  // 📈 Stock Search 핸들러
+  const handleStockSearch = async (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter' || !stockSearchQuery.trim() || isSearchingStock) return;
+    
+    setIsSearchingStock(true);
+    try {
+      const response = await fetch(`/api/search-stock?q=${encodeURIComponent(stockSearchQuery.trim())}`);
+      if (!response.ok) throw new Error('Search failed');
+      
+      const data = await response.json();
+      if (data.results && data.results.length > 0) {
+        const topResult = data.results[0];
+        setSearchedTicker(topResult.symbol);
+        setStockSearchQuery('');
+        toast({
+          title: `${topResult.symbol}`,
+          description: topResult.shortname,
+        });
+      } else {
+        toast({
+          variant: "destructive",
+          title: "No results",
+          description: "No stocks found for that search.",
+        });
+      }
+    } catch (error) {
+      console.error('[StockSearch] Error:', error);
+      toast({
+        variant: "destructive",
+        title: "Search failed",
+        description: "Could not search for stocks.",
+      });
+    } finally {
+      setIsSearchingStock(false);
+    }
   };
   
   const countryConfig = COUNTRY_CONFIGS[selectedCountry];
@@ -2760,7 +2802,44 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 
                 {/* 💸 Palantir Weekly Insight - MONEY 탭에서만 표시 */}
                 {selectedNewsSection === 'money' && (
-                  <div className="mb-6">
+                  <div className="mb-6 space-y-4">
+                    {/* 📈 Compact Stock Search Bar */}
+                    <div className="max-w-[50%]">
+                      <div className="relative">
+                        <Input
+                          type="text"
+                          placeholder="Search stock (e.g., AAPL, Tesla)"
+                          value={stockSearchQuery}
+                          onChange={(e) => setStockSearchQuery(e.target.value)}
+                          onKeyDown={handleStockSearch}
+                          className="h-9 pl-9 pr-3 text-sm bg-slate-800/50 border-slate-700 text-white placeholder:text-slate-500 focus:border-cyan-500"
+                          data-testid="stock-search-input"
+                          disabled={isSearchingStock}
+                        />
+                        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">
+                          {isSearchingStock ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Search className="w-4 h-4" />
+                          )}
+                        </div>
+                      </div>
+                      {searchedTicker && (
+                        <div className="mt-2 flex items-center gap-2">
+                          <Badge variant="secondary" className="bg-cyan-500/20 text-cyan-400 border-cyan-500/30">
+                            {searchedTicker}
+                          </Badge>
+                          <button
+                            onClick={() => setSearchedTicker(null)}
+                            className="text-xs text-slate-500 hover:text-slate-300"
+                            data-testid="clear-searched-ticker"
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                    
                     <PalantirInsightCard 
                       ghostUserId={ghostWallet.userId || undefined} 
                       compact={false}

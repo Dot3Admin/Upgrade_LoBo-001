@@ -16884,6 +16884,32 @@ Output only valid JSON, no additional text.`;
   });
 
   // ============================================================
+  // 🔍 STOCK SYMBOL SEARCH - Find tickers by company name
+  // ============================================================
+
+  const { searchSymbol } = await import('./services/marketService');
+
+  app.get('/api/search-stock', async (req, res) => {
+    try {
+      const query = (req.query.q as string) || '';
+      
+      if (!query || query.length < 1) {
+        return res.status(400).json({ error: "Query parameter 'q' is required" });
+      }
+
+      const results = await searchSymbol(query);
+      res.json({ 
+        success: true, 
+        query,
+        results 
+      });
+    } catch (error) {
+      console.error('[Stock Search Error]:', error);
+      res.status(500).json({ error: "Failed to search stocks" });
+    }
+  });
+
+  // ============================================================
   // 📊 PALANTIR WEEKLY INSIGHT - Market Sentiment Analysis
   // ============================================================
 

@@ -58,6 +58,49 @@ export async function getStockData(ticker: string): Promise<StockData | null> {
   }
 }
 
+export interface SearchResult {
+  symbol: string;
+  shortname: string;
+  score: number;
+  exchange: string;
+  quoteType: string;
+}
+
+export async function searchSymbol(query: string): Promise<SearchResult[]> {
+  try {
+    const results = await yahooFinance.search(query) as any;
+    
+    if (!results?.quotes || results.quotes.length === 0) {
+      console.log(`[MarketService] No search results for: ${query}`);
+      return [];
+    }
+
+    const filteredResults: SearchResult[] = results.quotes
+      .filter((q: any) => q.quoteType === 'EQUITY')
+      .map((q: any) => ({
+        symbol: q.symbol,
+        shortname: q.shortname || q.longname || q.symbol,
+        score: q.score || 0,
+        exchange: q.exchange || '',
+        quoteType: q.quoteType,
+      }))
+      .sort((a: SearchResult, b: SearchResult) => {
+        const aIsUS = ['NMS', 'NYQ', 'NGM', 'NAS', 'NYSE', 'NASDAQ'].includes(a.exchange);
+        const bIsUS = ['NMS', 'NYQ', 'NGM', 'NAS', 'NYSE', 'NASDAQ'].includes(b.exchange);
+        if (aIsUS && !bIsUS) return -1;
+        if (!aIsUS && bIsUS) return 1;
+        return b.score - a.score;
+      })
+      .slice(0, 5);
+
+    console.log(`[MarketService] ✅ Found ${filteredResults.length} results for "${query}"`);
+    return filteredResults;
+  } catch (error: any) {
+    console.error(`[MarketService] ❌ Search error for "${query}":`, error?.message || error);
+    return [];
+  }
+}
+
 export function formatStockSummary(data: StockData): string {
   if (!data.currentPrice) {
     return `${data.ticker}: 데이터 없음`;
