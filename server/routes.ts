@@ -5909,6 +5909,8 @@ export async function setupDocumentFix(app: Express) {
 
       // ═══════════════════════════════════════════════════════════════════════════════
       // 🎭 Step 84 + Step 99: 토론 결과 캐싱 - 캐시 HIT 시 즉시 반환 (타임아웃 및 에러 핸들링 추가)
+      // Note: VIP Detection은 generateDebateScenarioStream 내부에서 수행됨 (Step 111)
+      // 캐시는 URL/질문 해시 기반으로 24시간 유지, VIP 변경 시 관리자가 수동 삭제
       // ═══════════════════════════════════════════════════════════════════════════════
       let skipCache = false;
       try {
