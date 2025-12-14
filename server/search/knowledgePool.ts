@@ -10,7 +10,7 @@
  * - 모든 Gemini API 호출이 자동으로 1초 간격 + 429 시 백오프
  */
 
-import { executeGoogleSearch } from './searchClient';
+import { executeGoogleSearch, extractUSTickerFromTopic } from './searchClient';
 import type { SearchChunk } from './snippetFilter';
 import { 
   getOriginalQueryCache, 
@@ -185,6 +185,14 @@ export async function initializeKnowledgePool(
   // 🎯 Step 81: 통합 검색 (8개 병렬 → 1개 통합)
   // API 호출 87.5% 감소로 429 에러 방지
   // ═══════════════════════════════════════════════════════════════════════════
+  
+  // 🎯 Step 114: US 주식 티커 감지 → 영어 검색
+  const detectedTicker = extractUSTickerFromTopic(topic);
+  const searchLocale = detectedTicker ? 'en' as const : undefined;
+  if (detectedTicker) {
+    console.log(`[🇺🇸 Step 114] US 티커 감지: "${detectedTicker}" → 영어 검색 모드`);
+  }
+  
   const unifiedQuery = generateUnifiedQuery(topic);
   console.log(`[🧠 Step 81] 통합 검색 시작: "${topic.slice(0, 40)}..."`);
   onProgress?.('다양한 관점에서 정보를 수집하고 있습니다...');
@@ -194,7 +202,7 @@ export async function initializeKnowledgePool(
   try {
     // 🚀 Step 95 v3: Primary 4초 + Fallback 3초 = 최대 7초 (Custom Search API는 1-2초면 충분)
     const searchResults = await Promise.race([
-      executeGoogleSearch(unifiedQuery, 20, true, true),
+      executeGoogleSearch(unifiedQuery, 20, true, true, false, false, searchLocale),
       new Promise<never>((_, reject) => 
         setTimeout(() => reject(new Error('Unified search timeout')), 4000)
       )
@@ -229,7 +237,7 @@ export async function initializeKnowledgePool(
 4. 법적/제도적 배경 및 전문가 의견`;
       
       const results = await Promise.race([
-        executeGoogleSearch(integratedQuery, 16, true, true),
+        executeGoogleSearch(integratedQuery, 16, true, true, false, false, searchLocale),
         new Promise<never>((_, reject) => 
           setTimeout(() => reject(new Error('Fallback search timeout')), 3000)
         )

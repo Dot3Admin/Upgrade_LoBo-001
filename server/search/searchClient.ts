@@ -128,18 +128,83 @@ interface CustomSearchResponse {
   };
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 Step 114: US 주식 티커 감지 (SUMMON 토론 영어 검색용)
+// US 거래소 티커는 영어로 뉴스 검색해야 정확한 정보를 얻을 수 있음
+// ═══════════════════════════════════════════════════════════════════════════
+export function isUSStockTicker(ticker: string): boolean {
+  const normalizedTicker = ticker.toUpperCase().trim();
+  
+  // 한국 티커 패턴: 6자리 숫자 (예: 005930)
+  if (/^\d{6}$/.test(normalizedTicker)) {
+    return false;
+  }
+  
+  // 일본 티커 패턴: 4자리 숫자 (예: 7203)
+  if (/^\d{4}$/.test(normalizedTicker)) {
+    return false;
+  }
+  
+  // 홍콩 티커 패턴: 4-5자리 숫자 (예: 00700, 9988)
+  if (/^\d{4,5}$/.test(normalizedTicker)) {
+    return false;
+  }
+  
+  // US 티커 패턴: 1-5자 영문 (예: AAPL, MSFT, TSLA)
+  if (/^[A-Z]{1,5}$/.test(normalizedTicker)) {
+    return true;
+  }
+  
+  // 클래스 주식 (점 구분): BRK.A, BRK.B
+  if (/^[A-Z]{1,5}\.[A-Z]$/.test(normalizedTicker)) {
+    return true;
+  }
+  
+  // 클래스 주식 (하이픈 구분): BRK-B, BF-B
+  if (/^[A-Z]{1,5}-[A-Z0-9]{1,2}$/.test(normalizedTicker)) {
+    return true;
+  }
+  
+  return false;
+}
+
+/**
+ * 🎯 Step 114: 토픽에서 US 주식 티커 추출
+ * 뉴스 제목이나 질문에서 US 티커를 감지하여 영어 검색 필요 여부 판단
+ */
+export function extractUSTickerFromTopic(topic: string): string | null {
+  // 대문자 1-5자 영문 패턴 추출 (괄호 안 또는 독립적)
+  const patterns = [
+    /\(([A-Z]{1,5})\)/,           // (TSLA), (AAPL)
+    /\b([A-Z]{2,5})\s*주식/,      // TSLA 주식, AAPL 주식
+    /\b([A-Z]{2,5})\s*stock/i,    // TSLA stock
+    /\b([A-Z]{2,5})\b(?=.*(?:주가|시세|전망|분석|토론))/,  // TSLA ... 주가/시세/전망
+  ];
+  
+  for (const pattern of patterns) {
+    const match = topic.match(pattern);
+    if (match && match[1] && isUSStockTicker(match[1])) {
+      return match[1];
+    }
+  }
+  
+  return null;
+}
+
 /**
  * 🚀 Google Custom Search API - 빠르고 저렴한 웹 검색
  * Vertex AI Grounding 대비: 비용 1/7, 속도 5-8배 빠름
  * @param query 검색 쿼리
  * @param numResults 결과 개수 (최대 10)
+ * @param locale 검색 언어/지역 ('en' | 'ko')
  * @returns SearchChunk 배열
  */
 export async function executeCustomSearch(
   query: string,
-  numResults: number = 10
+  numResults: number = 10,
+  locale?: 'en' | 'ko'
 ): Promise<SearchChunk[]> {
-  return executeCustomSearchWithStart(query, numResults, 1);
+  return executeCustomSearchWithStart(query, numResults, 1, locale);
 }
 
 /**
@@ -147,12 +212,14 @@ export async function executeCustomSearch(
  * @param query 검색 쿼리
  * @param numResults 결과 개수 (최대 10)
  * @param startIndex 시작 인덱스 (1-based)
+ * @param locale 검색 언어/지역 ('en' = 영어 결과 우선, 'ko' = 한국어 결과 우선)
  * @returns SearchChunk 배열
  */
 export async function executeCustomSearchWithStart(
   query: string,
   numResults: number = 10,
-  startIndex: number = 1
+  startIndex: number = 1,
+  locale?: 'en' | 'ko'
 ): Promise<SearchChunk[]> {
   const apiKey = process.env.GOOGLE_CUSTOM_SEARCH_API_KEY;
   const searchEngineId = process.env.GOOGLE_CUSTOM_SEARCH_ENGINE_ID;
@@ -172,6 +239,16 @@ export async function executeCustomSearchWithStart(
     url.searchParams.set('num', Math.min(numResults, 10).toString());
     if (startIndex > 1) {
       url.searchParams.set('start', startIndex.toString());
+    }
+    
+    // 🎯 Step 114: 언어/지역 설정 (US 주식은 영어로 검색)
+    if (locale === 'en') {
+      url.searchParams.set('lr', 'lang_en');  // 영어 결과만
+      url.searchParams.set('gl', 'us');       // 미국 지역
+      console.log(`[🇺🇸 Step 114] English search mode activated`);
+    } else if (locale === 'ko') {
+      url.searchParams.set('lr', 'lang_ko');  // 한국어 결과만
+      url.searchParams.set('gl', 'kr');       // 한국 지역
     }
     
     const response = await fetch(url.toString());
@@ -945,7 +1022,8 @@ export async function executeGoogleSearch(
   skipKeywordExtraction: boolean = false,
   enableSmartExpansion: boolean = true,
   skipTemporalFilter: boolean = false,
-  skipCache: boolean = false
+  skipCache: boolean = false,
+  locale?: 'en' | 'ko'  // 🎯 Step 114: 언어/지역 설정
 ): Promise<SearchChunk[]> {
   // ============================================
   // 0단계: 영구 공유 캐시 조회 (Knowledge Pool)
@@ -1005,7 +1083,7 @@ export async function executeGoogleSearch(
     
     for (let i = 0; i < numCalls; i++) {
       const startIndex = i * 10 + 1;
-      const results = await executeCustomSearchWithStart(query, 10, startIndex);
+      const results = await executeCustomSearchWithStart(query, 10, startIndex, locale);
       allChunks.push(...results);
       
       if (results.length < 10) break; // 더 이상 결과 없음
