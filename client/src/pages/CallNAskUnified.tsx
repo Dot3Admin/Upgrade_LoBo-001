@@ -778,6 +778,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [stockSearchQuery, setStockSearchQuery] = useState("");
   const [isSearchingStock, setIsSearchingStock] = useState(false);
   const [searchedTicker, setSearchedTicker] = useState<string | null>(null);
+  const [stockSearchResults, setStockSearchResults] = useState<Array<{symbol: string; shortname: string; exchange: string}>>([]);
+  const [showStockDropdown, setShowStockDropdown] = useState(false);
+  const stockSearchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   
   // 🎯 Daily Quest: Today's bet count
   const [todayBetsCount, setTodayBetsCount] = useState<number>(0);
@@ -1513,41 +1516,54 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     queryClient.invalidateQueries({ queryKey: ['/api/news/category'] });
   };
   
-  // 📈 Stock Search 핸들러
-  const handleStockSearch = async (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter' || !stockSearchQuery.trim() || isSearchingStock) return;
+  // 📈 Stock Search 핸들러 (디바운스 검색)
+  const handleStockSearchInput = (value: string) => {
+    setStockSearchQuery(value);
     
-    setIsSearchingStock(true);
-    try {
-      const response = await fetch(`/api/search-stock?q=${encodeURIComponent(stockSearchQuery.trim())}`);
-      if (!response.ok) throw new Error('Search failed');
-      
-      const data = await response.json();
-      if (data.results && data.results.length > 0) {
-        const topResult = data.results[0];
-        setSearchedTicker(topResult.symbol);
-        setStockSearchQuery('');
-        toast({
-          title: `${topResult.symbol}`,
-          description: topResult.shortname,
-        });
-      } else {
-        toast({
-          variant: "destructive",
-          title: "No results",
-          description: "No stocks found for that search.",
-        });
-      }
-    } catch (error) {
-      console.error('[StockSearch] Error:', error);
-      toast({
-        variant: "destructive",
-        title: "Search failed",
-        description: "Could not search for stocks.",
-      });
-    } finally {
-      setIsSearchingStock(false);
+    if (stockSearchTimeoutRef.current) {
+      clearTimeout(stockSearchTimeoutRef.current);
     }
+    
+    if (!value.trim()) {
+      setStockSearchResults([]);
+      setShowStockDropdown(false);
+      return;
+    }
+    
+    stockSearchTimeoutRef.current = setTimeout(async () => {
+      setIsSearchingStock(true);
+      try {
+        const response = await fetch(`/api/search-stock?q=${encodeURIComponent(value.trim())}`);
+        if (!response.ok) throw new Error('Search failed');
+        
+        const data = await response.json();
+        setStockSearchResults(data.results || []);
+        setShowStockDropdown(true);
+      } catch (error) {
+        console.error('[StockSearch] Error:', error);
+        setStockSearchResults([]);
+      } finally {
+        setIsSearchingStock(false);
+      }
+    }, 300);
+  };
+  
+  // 📈 Stock Search 결과 클릭 핸들러
+  const handleStockResultClick = (symbol: string, shortname: string) => {
+    setShowStockDropdown(false);
+    setStockSearchQuery('');
+    setSearchedTicker(symbol);
+    
+    // 대화방 열기: 팔란티어와 유사한 질문 생성
+    const question = `${shortname} (${symbol}) 주가 전망은 어떨까요?`;
+    setMessageInput(question);
+    submitQuestion(question);
+    
+    trackAnalyticsEvent('card_click', {
+      topic: `Stock Search: ${symbol}`,
+      country: countryConfig.name,
+      countryCode: countryConfig.code,
+    });
   };
   
   const countryConfig = COUNTRY_CONFIGS[selectedCountry];
@@ -2803,18 +2819,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 {/* 💸 Palantir Weekly Insight - MONEY 탭에서만 표시 */}
                 {selectedNewsSection === 'money' && (
                   <div className="mb-6 space-y-4">
-                    {/* 📈 Compact Stock Search Bar */}
-                    <div className="max-w-[50%]">
+                    {/* 📈 Compact Stock Search Bar with Dropdown */}
+                    <div className="max-w-[50%] relative">
                       <div className="relative">
                         <Input
                           type="text"
                           placeholder="Search stock (e.g., AAPL, Tesla)"
                           value={stockSearchQuery}
-                          onChange={(e) => setStockSearchQuery(e.target.value)}
-                          onKeyDown={handleStockSearch}
+                          onChange={(e) => handleStockSearchInput(e.target.value)}
+                          onFocus={() => stockSearchResults.length > 0 && setShowStockDropdown(true)}
+                          onBlur={() => setTimeout(() => setShowStockDropdown(false), 200)}
                           className="h-9 pl-9 pr-3 text-sm bg-slate-800/50 border-slate-700 text-white placeholder:text-slate-500 focus:border-cyan-500"
                           data-testid="stock-search-input"
-                          disabled={isSearchingStock}
                         />
                         <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">
                           {isSearchingStock ? (
@@ -2824,6 +2840,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           )}
                         </div>
                       </div>
+                      
+                      {/* 🔽 Search Results Dropdown */}
+                      {showStockDropdown && (
+                        <div className="absolute z-50 w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg shadow-xl overflow-hidden">
+                          {stockSearchResults.length > 0 ? (
+                            stockSearchResults.map((result, idx) => (
+                              <button
+                                key={`${result.symbol}-${idx}`}
+                                onClick={() => handleStockResultClick(result.symbol, result.shortname)}
+                                className="w-full px-3 py-2.5 flex items-center justify-between hover:bg-slate-700 transition-colors text-left border-b border-slate-700/50 last:border-b-0"
+                                data-testid={`stock-result-${result.symbol}`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-cyan-400 text-sm">{result.symbol}</span>
+                                  <span className="text-slate-300 text-sm truncate max-w-[180px]">{result.shortname}</span>
+                                </div>
+                                <span className="text-xs text-slate-500">{result.exchange}</span>
+                              </button>
+                            ))
+                          ) : stockSearchQuery.trim() && !isSearchingStock ? (
+                            <div className="px-3 py-4 text-center text-slate-400 text-sm">
+                              No stocks found for "{stockSearchQuery}"
+                            </div>
+                          ) : null}
+                        </div>
+                      )}
+                      
                       {searchedTicker && (
                         <div className="mt-2 flex items-center gap-2">
                           <Badge variant="secondary" className="bg-cyan-500/20 text-cyan-400 border-cyan-500/30">
