@@ -4414,8 +4414,16 @@ export async function generateDebateScenarioStream(
   const topicKeywords = extractTopicKeywords(question);
   const detectedLanguage = detectSourceLanguage(question);
   // 🌍 Step 106: languageCode가 명시적으로 제공되면 우선 사용, 없으면 질문에서 감지
-  const effectiveLanguage = options?.languageCode || detectedLanguage;
+  let effectiveLanguage = options?.languageCode || detectedLanguage;
   console.log(`[🌍 Step 106] Language: provided="${options?.languageCode || 'none'}", detected="${detectedLanguage}", using="${effectiveLanguage}"`);
+  
+  // 🇺🇸 Step 182: US 주식 감지 시 대화 생성 언어를 영어로 강제 오버라이드
+  // 코스트코(COST), 테슬라(TSLA) 등 US 주식 토론은 영어 캐릭터로 진행되어야 함
+  const usTickerForLang = extractUSTickerFromTopic(question);
+  if (usTickerForLang) {
+    effectiveLanguage = 'en';
+    console.log(`[🇺🇸 Step 182] US 티커 감지 (${usTickerForLang}) → 대화 언어 영어로 강제: effectiveLanguage="${effectiveLanguage}"`);
+  }
   
   // 🎯 Dual-Track: Use searchQuery (original title) for Google Search if provided
   // This produces better factual results than searching with the AI Hook (provocative/slang)
@@ -4894,8 +4902,16 @@ export async function generateDebateScenario(
   // 🌐 Language Sync - 소스 언어 감지 + Step 106: 명시적 languageCode 우선
   // ═══════════════════════════════════════════════════════════════════════════════
   const detectedLanguage = detectSourceLanguage(question);
-  const effectiveLanguage = options?.languageCode || detectedLanguage;
+  let effectiveLanguage = options?.languageCode || detectedLanguage;
   console.log(`[🌍 Step 106] Language: provided="${options?.languageCode || 'none'}", detected="${detectedLanguage}", using="${effectiveLanguage}"`);
+  
+  // 🇺🇸 Step 182: US 주식 감지 시 대화 생성 언어를 영어로 강제 오버라이드
+  // 코스트코(COST), 테슬라(TSLA) 등 US 주식 토론은 영어 캐릭터로 진행되어야 함
+  const usTickerForLang = extractUSTickerFromTopic(question);
+  if (usTickerForLang) {
+    effectiveLanguage = 'en';
+    console.log(`[🇺🇸 Step 182] US 티커 감지 (${usTickerForLang}) → 대화 언어 영어로 강제: effectiveLanguage="${effectiveLanguage}"`);
+  }
   
   // ═══════════════════════════════════════════════════════════════════════════════
   // 🚀 Step 95: Custom Search API로 사전 검색 (Grounding 대체)
