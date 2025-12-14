@@ -4159,7 +4159,15 @@ export async function generateDebateScenarioStream(
   const newsContentForVIP = options?.newsContent || options?.searchQuery || question;
   if (newsContentForVIP && newsContentForVIP.length > 10) {
     try {
-      const vipLanguage = (options?.languageCode === 'ko' || options?.languageCode === 'korean') ? 'ko' : 'en';
+      // 🎯 Step 121-B: US 주식 감지 시 VIP 언어도 영어로 강제 설정
+      const usTickerForVIP = extractUSTickerFromTopic(newsContentForVIP);
+      let vipLanguage: 'ko' | 'en' = (options?.languageCode === 'ko' || options?.languageCode === 'korean') ? 'ko' : 'en';
+      
+      if (usTickerForVIP) {
+        vipLanguage = 'en';
+        console.log(`[🇺🇸 Step 121-B] US 티커 감지 (${usTickerForVIP}) → VIP 감지도 영어 모드`);
+      }
+      
       detectedVIPs = await detectVIPsFromNews(newsContentForVIP, 'NEWS', vipLanguage);
       console.log(`[🎭 Step 111] VIP Detection 완료: ${detectedVIPs.length}명 감지 - ${detectedVIPs.map(v => v.name).join(', ') || '없음'}`);
     } catch (vipError) {
