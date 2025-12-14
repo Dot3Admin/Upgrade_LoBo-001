@@ -4799,6 +4799,21 @@ Start the debate now. Always end each statement with "|||"!`;
     // 🚀 Step 100b: Raw Text에서 cast 추출
     const extractedCast = turns.map(t => t.name);
     
+    // 🎭 Step 181: turns에서 고유 speaker 추출하여 suggestion_chips 생성
+    const seenSpeakers = new Set<string>();
+    const suggestionChips: SuggestionChip[] = [];
+    for (const turn of turns) {
+      if (!turn.name || seenSpeakers.has(turn.name)) continue;
+      seenSpeakers.add(turn.name);
+      suggestionChips.push({
+        name: turn.name,
+        title: turn.speaker_title || turn.title || turn.role || '',
+        action: 'more_info',
+        desc: `${turn.name}의 관점에서 더 들어보기`
+      });
+    }
+    console.log(`[🎭 Step 181] Extracted ${suggestionChips.length} unique speakers from turns`);
+    
     const scenario: DebateScenario = {
       analysis: {
         topic_category: 'Discussion',
@@ -4816,7 +4831,7 @@ Start the debate now. Always end each statement with "|||"!`;
         context_summary: question
       },
       cast: extractedCast,
-      suggestion_chips: [],
+      suggestion_chips: suggestionChips,
       groundingSupports: customSearchResults.map((r: any, i: number) => ({
         startIndex: 0,
         endIndex: (r.snippet || '').length,
@@ -5650,6 +5665,21 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
     // Cast 추출
     const extractedCast = [...new Set(turns.map(t => t.name).filter(Boolean))];
     
+    // 🎭 Step 181: turns에서 고유 speaker 추출하여 suggestion_chips 생성
+    const seenSpeakersFallback = new Set<string>();
+    const suggestionChipsFallback: SuggestionChip[] = [];
+    for (const turn of turns) {
+      if (!turn.name || seenSpeakersFallback.has(turn.name)) continue;
+      seenSpeakersFallback.add(turn.name);
+      suggestionChipsFallback.push({
+        name: turn.name,
+        title: turn.speaker_title || turn.title || turn.role || '',
+        action: 'more_info',
+        desc: `${turn.name}의 관점에서 더 들어보기`
+      });
+    }
+    console.log(`[🎭 Step 181] Fallback: Extracted ${suggestionChipsFallback.length} unique speakers from turns`);
+    
     // 시나리오 구성
     const scenario: DebateScenario = {
       analysis: {
@@ -5668,7 +5698,7 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
         context_summary: question
       },
       cast: extractedCast,
-      suggestion_chips: [],
+      suggestion_chips: suggestionChipsFallback,
       groundingSupports,
       fullResponseText: responseText
     };

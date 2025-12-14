@@ -33,6 +33,16 @@ export interface ChatLogEntry {
 // Step 180: 검색 결과 타입 (searchClient.ts에서 import)
 export type SearchResultType = 'FRESH_OFFICIAL' | 'HISTORICAL_OFFICIAL' | 'EXPANDED_GENERAL';
 
+// Step 181: Suggestion Chip 인터페이스
+export interface SuggestionChip {
+  name: string;
+  title: string;
+  reason: string;
+  stance: 'support' | 'oppose' | 'neutral' | 'authority';
+  speaker_icon: string;
+  isExisting: boolean;
+}
+
 export interface VIPDebateResult {
   ticker: string;
   language: 'ko' | 'en';
@@ -40,6 +50,7 @@ export interface VIPDebateResult {
   standard_cast: VIPParticipant[];
   guest_speakers: VIPParticipant[];
   chat_log: ChatLogEntry[];
+  suggestion_chips: SuggestionChip[];  // Step 181: chat_log에서 추출한 실제 발언자 목록
   news_summary?: string;
   searchType?: SearchResultType;  // Step 180: 검색 품질 정보
 }
@@ -319,6 +330,9 @@ export async function generateVIPDebate(
   // Step 180: 시스템 알림 삽입 (EXPANDED_GENERAL 또는 HISTORICAL_OFFICIAL일 때)
   const finalChatLog = insertSystemNoticeIfNeeded(chatLog, searchType, language);
 
+  // Step 181: chat_log에서 실제 발언자 목록 추출 (중복 제거, 순서 보존)
+  const suggestionChips = extractSuggestionChipsFromChatLog(finalChatLog, allParticipants, language);
+
   const result: VIPDebateResult = {
     ticker,
     language,
@@ -326,11 +340,12 @@ export async function generateVIPDebate(
     standard_cast: localizedCast,
     guest_speakers: guests,
     chat_log: finalChatLog,
+    suggestion_chips: suggestionChips,
     news_summary: newsContent.substring(0, 200) + '...',
     searchType
   };
 
-  console.log(`[🎭 VIP DEBATE] Complete: ${finalChatLog.length} messages, ${guests.length} VIP guest(s), searchType: ${searchType || 'N/A'}`);
+  console.log(`[🎭 VIP DEBATE] Complete: ${finalChatLog.length} messages, ${guests.length} VIP guest(s), ${suggestionChips.length} suggestion chips, searchType: ${searchType || 'N/A'}`);
   
   return result;
 }
@@ -372,6 +387,77 @@ function insertSystemNoticeIfNeeded(
   console.log(`[📢 Step 180] System notice inserted for searchType: ${searchType}`);
   
   return [systemNotice, ...chatLog];
+}
+
+/**
+ * 🎭 Step 181: chat_log에서 실제 발언자 목록 추출
+ * - 중복 제거, 발언 순서 보존
+ * - SYSTEM 메시지 제외
+ * - participants에서 role 정보 매칭
+ */
+function extractSuggestionChipsFromChatLog(
+  chatLog: ChatLogEntry[],
+  participants: VIPParticipant[],
+  language: 'ko' | 'en'
+): SuggestionChip[] {
+  const seenSpeakers = new Set<string>();
+  const chips: SuggestionChip[] = [];
+  
+  // 참여자 정보를 이름으로 빠르게 찾기 위한 맵
+  const participantMap = new Map<string, VIPParticipant>();
+  for (const p of participants) {
+    participantMap.set(p.name, p);
+    participantMap.set(p.nameEn, p);
+  }
+  
+  for (const entry of chatLog) {
+    // SYSTEM 메시지는 제외
+    if (entry.type === 'system_notice' || entry.speaker === 'SYSTEM') {
+      continue;
+    }
+    
+    const speaker = entry.speaker;
+    if (!speaker || seenSpeakers.has(speaker)) {
+      continue;
+    }
+    
+    seenSpeakers.add(speaker);
+    
+    // 참여자 정보에서 role과 archetype 가져오기
+    const participant = participantMap.get(speaker);
+    const role = entry.role || participant?.role || '';
+    const archetype = participant?.archetype || 'GUEST';
+    
+    // stance 결정 (archetype 기반)
+    let stance: 'support' | 'oppose' | 'neutral' | 'authority' = 'neutral';
+    if (archetype === 'BULL') stance = 'support';
+    else if (archetype === 'BEAR') stance = 'oppose';
+    else if (archetype === 'CEO' || archetype === 'ANCHOR') stance = 'authority';
+    
+    // 아이콘 결정
+    let icon = '💬';
+    if (archetype === 'ANCHOR') icon = '🎙️';
+    else if (archetype === 'CEO') icon = '👔';
+    else if (archetype === 'TRADER') icon = '📊';
+    else if (archetype === 'BULL') icon = '🐂';
+    else if (archetype === 'BEAR') icon = '🐻';
+    else if (archetype === 'GUEST') icon = '⭐';
+    
+    chips.push({
+      name: speaker,
+      title: role,
+      reason: language === 'ko' 
+        ? `${speaker}의 관점에서 더 들어보기`
+        : `Hear more from ${speaker}'s perspective`,
+      stance,
+      speaker_icon: icon,
+      isExisting: true
+    });
+  }
+  
+  console.log(`[🎭 Step 181] Extracted ${chips.length} unique speakers from chat_log`);
+  
+  return chips;
 }
 
 /**
