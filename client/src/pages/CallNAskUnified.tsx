@@ -1507,6 +1507,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     errorGenerating: 'Error generating AI response. Please try again.',
     otherPerspectives: 'Want to hear other perspectives? Click on a person below.',
     locale: 'en-US',
+    todaysRecommendedBetting: "Today's Featured Bet",
+    recommendedBetting: 'Featured Bet',
+    bettingCompleted: 'Bet Placed',
+    completed: 'Done',
   };
   
   const t = (key: string): string => {
@@ -2921,10 +2925,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             <div className="mb-6">
                               <div className="flex items-center gap-2 mb-3">
                                 <Target className="w-4 h-4 text-yellow-400" />
-                                <h3 className="text-sm font-bold text-white">오늘의 추천 배팅</h3>
+                                <h3 className="text-sm font-bold text-white">{t('todaysRecommendedBetting')}</h3>
                                 {isCategoryCompleted && (
                                   <span className="px-2 py-0.5 text-xs font-bold bg-green-500/20 text-green-400 rounded-full border border-green-500/30 flex items-center gap-1">
-                                    <Check className="w-3 h-3" /> 완료
+                                    <Check className="w-3 h-3" /> {t('completed')}
                                   </span>
                                 )}
                               </div>
@@ -2966,7 +2970,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         ? 'bg-green-500/20 text-green-400 border border-green-500/30'
                                         : 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 animate-pulse'
                                     }`}>
-                                      {isCategoryCompleted ? '✅ 배팅 완료' : '🎯 추천 배팅'}
+                                      {isCategoryCompleted ? `✅ ${t('bettingCompleted')}` : `🎯 ${t('recommendedBetting')}`}
                                     </span>
                                   </div>
                                   <ChevronRight className="w-5 h-5 text-slate-400" />

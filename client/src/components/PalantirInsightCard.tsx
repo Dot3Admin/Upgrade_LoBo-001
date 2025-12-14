@@ -36,8 +36,101 @@ interface PalantirInsightCardProps {
   languageCode?: string;
 }
 
+// Translations for PalantirInsightCard
+const PALANTIR_TRANSLATIONS: Record<string, {
+  officialWeeklyMatch: string;
+  palantirWeeklyInsight: string;
+  target: string;
+  deadline: string;
+  marketSentimentAnalysis: string;
+  clickToJoinDiscussion: string;
+  completed: string;
+  rise: string;
+  fall: string;
+  neutral: string;
+  sharpDrop: string;
+  sharpRise: string;
+  steady: string;
+  volatile: string;
+  questionTemplate: string;
+}> = {
+  ko: {
+    officialWeeklyMatch: '공식 주간 매치',
+    palantirWeeklyInsight: '팔란티어 주간 인사이트',
+    target: '목표',
+    deadline: '마감',
+    marketSentimentAnalysis: '시장 심리 분석',
+    clickToJoinDiscussion: '카드를 클릭하여 전문가 토론을 보고 예측에 참여하세요',
+    completed: '완료',
+    rise: '상승',
+    fall: '하락',
+    neutral: '중립',
+    sharpDrop: '급락',
+    sharpRise: '급등',
+    steady: '보합',
+    volatile: '변동성',
+    questionTemplate: '팔란티어(PLTR) 주가가 이번 주 어떻게 될까? 현재 ${price} (${change})',
+  },
+  en: {
+    officialWeeklyMatch: 'Official Weekly Match',
+    palantirWeeklyInsight: 'Palantir Weekly Insight',
+    target: 'Target',
+    deadline: 'Deadline',
+    marketSentimentAnalysis: 'Market Sentiment Analysis',
+    clickToJoinDiscussion: 'Click the card to view expert discussion and join predictions',
+    completed: 'Done',
+    rise: 'Rise',
+    fall: 'Fall',
+    neutral: 'Neutral',
+    sharpDrop: 'Sharp Drop',
+    sharpRise: 'Sharp Rise',
+    steady: 'Steady',
+    volatile: 'Volatile',
+    questionTemplate: "What will happen to Palantir (PLTR) stock this week? Currently ${price} (${change})",
+  },
+  ja: {
+    officialWeeklyMatch: '公式週間マッチ',
+    palantirWeeklyInsight: 'パランティア週間インサイト',
+    target: '目標',
+    deadline: '締切',
+    marketSentimentAnalysis: '市場センチメント分析',
+    clickToJoinDiscussion: 'カードをクリックして専門家の討論を見て予測に参加',
+    completed: '完了',
+    rise: '上昇',
+    fall: '下落',
+    neutral: '中立',
+    sharpDrop: '急落',
+    sharpRise: '急騰',
+    steady: '横ばい',
+    volatile: 'ボラティリティ',
+    questionTemplate: 'パランティア（PLTR）の株価は今週どうなる？現在 ${price} (${change})',
+  },
+  zh: {
+    officialWeeklyMatch: '官方周赛',
+    palantirWeeklyInsight: 'Palantir周度洞察',
+    target: '目标',
+    deadline: '截止',
+    marketSentimentAnalysis: '市场情绪分析',
+    clickToJoinDiscussion: '点击卡片查看专家讨论并参与预测',
+    completed: '完成',
+    rise: '上涨',
+    fall: '下跌',
+    neutral: '中性',
+    sharpDrop: '暴跌',
+    sharpRise: '暴涨',
+    steady: '稳定',
+    volatile: '波动',
+    questionTemplate: 'Palantir (PLTR) 本周股价走势如何？当前 ${price} (${change})',
+  },
+};
+
+const getPalantirTranslations = (languageCode: string) => {
+  return PALANTIR_TRANSLATIONS[languageCode] || PALANTIR_TRANSLATIONS['en'];
+};
+
 export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCardClick, languageCode = 'en' }: PalantirInsightCardProps) {
   const [expanded, setExpanded] = useState(!compact);
+  const t = getPalantirTranslations(languageCode);
 
   const { data, isLoading, error } = useQuery<PalantirData>({
     queryKey: [`/api/palantir/round?lang=${languageCode}`],
@@ -53,14 +146,14 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Badge variant="secondary" className="bg-amber-500/20 text-amber-400 border-amber-500/30">
-              🔥 공식 주간 매치
+              🔥 {t.officialWeeklyMatch}
             </Badge>
             <div className="h-5 w-12 bg-slate-700 rounded animate-pulse"></div>
           </div>
           <div className="h-4 w-8 bg-slate-700 rounded animate-pulse"></div>
         </div>
         <CardTitle className="text-lg text-white flex items-center gap-2">
-          팔란티어 주간 인사이트
+          {t.palantirWeeklyInsight}
           <span className="h-4 w-32 bg-slate-700 rounded animate-pulse inline-block"></span>
         </CardTitle>
       </CardHeader>
@@ -113,31 +206,35 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
 
   const handleCardClick = () => {
     if (onCardClick && round) {
-      const question = `팔란티어(PLTR) 주가가 이번 주 어떻게 될까? 현재 $${currentPrice.toFixed(2)} (${isBullish ? '+' : ''}${priceChange.toFixed(2)}%)`;
+      const priceStr = `$${currentPrice.toFixed(2)}`;
+      const changeStr = `${isBullish ? '+' : ''}${priceChange.toFixed(2)}%`;
+      const question = t.questionTemplate
+        .replace('${price}', priceStr)
+        .replace('${change}', changeStr);
       onCardClick(question, round);
     }
   };
 
-  const getBadgeTypeKorean = (badgeType: string): string => {
+  const getBadgeTypeLabel = (badgeType: string): string => {
     switch (badgeType) {
-      case 'bullish': return '상승';
-      case 'bearish': return '하락';
-      default: return '중립';
+      case 'bullish': return t.rise;
+      case 'bearish': return t.fall;
+      default: return t.neutral;
     }
   };
 
   const translateBadge = (badge: string): string => {
     if (badge.includes('Sharp Drop')) {
-      return badge.replace('Sharp Drop', '급락');
+      return badge.replace('Sharp Drop', t.sharpDrop);
     }
     if (badge.includes('Sharp Rise')) {
-      return badge.replace('Sharp Rise', '급등');
+      return badge.replace('Sharp Rise', t.sharpRise);
     }
     if (badge.includes('Steady')) {
-      return badge.replace('Steady', '보합');
+      return badge.replace('Steady', t.steady);
     }
     if (badge.includes('Volatile')) {
-      return badge.replace('Volatile', '변동성');
+      return badge.replace('Volatile', t.volatile);
     }
     return badge;
   };
@@ -152,7 +249,7 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Badge variant="secondary" className="bg-amber-500/20 text-amber-400 border-amber-500/30">
-              🔥 공식 주간 매치
+              🔥 {t.officialWeeklyMatch}
             </Badge>
             <Badge variant="outline" className="text-xs border-slate-600 text-slate-400">
               {round.ticker}
@@ -167,7 +264,7 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
           </div>
         </div>
         <CardTitle className="text-lg text-white flex items-center gap-2">
-          팔란티어 주간 인사이트
+          {t.palantirWeeklyInsight}
           <span className={`text-sm font-normal ${isBullish ? 'text-green-400' : 'text-red-400'}`}>
             ${currentPrice.toFixed(2)}
             <span className="ml-1">
@@ -181,11 +278,11 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
         <div className="flex items-center justify-between text-sm text-slate-400">
           <span className="flex items-center gap-1">
             <Clock className="h-3 w-3" />
-            목표: {round.targetPriceCondition}
+            {t.target}: {round.targetPriceCondition}
           </span>
           <span className="flex items-center gap-1">
             <Target className="h-3 w-3" />
-            마감: {new Date(round.targetDate).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })}
+            {t.deadline}: {new Date(round.targetDate).toLocaleDateString(languageCode === 'ko' ? 'ko-KR' : languageCode === 'ja' ? 'ja-JP' : languageCode === 'zh' ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric' })}
           </span>
         </div>
 
@@ -193,7 +290,7 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
           <div className="space-y-2">
             <div className="flex items-center gap-1 text-sm text-slate-400">
               <MessageCircle className="h-3 w-3" />
-              시장 심리 분석
+              {t.marketSentimentAnalysis}
             </div>
             <ScrollArea className="h-48 rounded-md border border-slate-700 bg-slate-900/50 p-3">
               {(round.chatHistory as ChatHistoryEntry[]).map((entry, idx) => (
@@ -241,7 +338,7 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
         )}
 
         <div className="text-center text-xs text-slate-500 pt-2 border-t border-slate-700">
-          카드를 클릭하여 전문가 토론을 보고 예측에 참여하세요
+          {t.clickToJoinDiscussion}
         </div>
       </CardContent>
     </Card>
