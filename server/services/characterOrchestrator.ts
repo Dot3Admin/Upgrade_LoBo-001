@@ -27,7 +27,11 @@ export interface ChatLogEntry {
   role: string;
   text: string;
   emotion?: 'happy' | 'angry' | 'sad' | 'neutral';
+  type?: 'system_notice' | 'dialogue';  // Step 180: 시스템 알림 구분
 }
+
+// Step 180: 검색 결과 타입 (searchClient.ts에서 import)
+export type SearchResultType = 'FRESH_OFFICIAL' | 'HISTORICAL_OFFICIAL' | 'EXPANDED_GENERAL';
 
 export interface VIPDebateResult {
   ticker: string;
@@ -37,6 +41,7 @@ export interface VIPDebateResult {
   guest_speakers: VIPParticipant[];
   chat_log: ChatLogEntry[];
   news_summary?: string;
+  searchType?: SearchResultType;  // Step 180: 검색 품질 정보
 }
 
 const STANDARD_CAST: VIPParticipant[] = [
@@ -281,15 +286,17 @@ If no figures found: {"guests": []}`;
 /**
  * 🎙️ Generate VIP Debate
  * Orchestrates a podcast-style debate with standard cast + detected VIPs
+ * @param searchType Step 180: 검색 품질 타입 (시스템 알림 결정용)
  */
 export async function generateVIPDebate(
   newsContent: string,
   ticker: string,
   stockData?: { currentPrice: number; changePercent: number },
-  language: 'ko' | 'en' = 'ko'
+  language: 'ko' | 'en' = 'ko',
+  searchType?: SearchResultType
 ): Promise<VIPDebateResult> {
   console.log(`\n${'═'.repeat(60)}`);
-  console.log(`🎭 [VIP DEBATE] Starting for ${ticker} (${language})`);
+  console.log(`🎭 [VIP DEBATE] Starting for ${ticker} (${language}) [searchType: ${searchType || 'N/A'}]`);
   console.log(`${'═'.repeat(60)}\n`);
 
   const guests = await detectVIPsFromNews(newsContent, ticker, language);
@@ -297,13 +304,20 @@ export async function generateVIPDebate(
   const localizedCast = getLocalizedStandardCast(language);
   const allParticipants = [...localizedCast, ...guests];
   
+  // Step 180: searchType에 따른 LLM 프롬프트 힌트 전달
+  const isHistoricalMode = searchType === 'HISTORICAL_OFFICIAL' || searchType === 'EXPANDED_GENERAL';
+  
   const chatLog = await generateDebateDialogue(
     newsContent,
     ticker,
     allParticipants,
     stockData,
-    language
+    language,
+    isHistoricalMode
   );
+
+  // Step 180: 시스템 알림 삽입 (EXPANDED_GENERAL 또는 HISTORICAL_OFFICIAL일 때)
+  const finalChatLog = insertSystemNoticeIfNeeded(chatLog, searchType, language);
 
   const result: VIPDebateResult = {
     ticker,
@@ -311,24 +325,66 @@ export async function generateVIPDebate(
     participants_detected: guests.map(g => g.name),
     standard_cast: localizedCast,
     guest_speakers: guests,
-    chat_log: chatLog,
-    news_summary: newsContent.substring(0, 200) + '...'
+    chat_log: finalChatLog,
+    news_summary: newsContent.substring(0, 200) + '...',
+    searchType
   };
 
-  console.log(`[🎭 VIP DEBATE] Complete: ${chatLog.length} messages, ${guests.length} VIP guest(s)`);
+  console.log(`[🎭 VIP DEBATE] Complete: ${finalChatLog.length} messages, ${guests.length} VIP guest(s), searchType: ${searchType || 'N/A'}`);
   
   return result;
 }
 
 /**
+ * 🎯 Step 180: 시스템 알림 삽입
+ * FRESH_OFFICIAL: 알림 없음
+ * HISTORICAL_OFFICIAL: 과거 데이터 사용 알림
+ * EXPANDED_GENERAL: 확장 검색 사용 알림
+ */
+function insertSystemNoticeIfNeeded(
+  chatLog: ChatLogEntry[],
+  searchType: SearchResultType | undefined,
+  language: 'ko' | 'en'
+): ChatLogEntry[] {
+  if (!searchType || searchType === 'FRESH_OFFICIAL') {
+    return chatLog;
+  }
+  
+  let noticeText: string;
+  
+  if (searchType === 'HISTORICAL_OFFICIAL') {
+    noticeText = language === 'ko'
+      ? '📢 최근 1주일간 주요 언론에서 속보가 감지되지 않았습니다.\n공식 소스의 과거 데이터(1년)를 기반으로 토론을 진행합니다.'
+      : '📢 No breaking news detected in the past week.\nProceeding with historical data from official sources (past year).';
+  } else {
+    noticeText = language === 'ko'
+      ? '📢 최근 1주일간 주요 언론/공시에서 유의미한 언급이 감지되지 않았습니다.\n(시장 소외 또는 거래량 감소 가능성)\n\n분석 범위를 \'지난 1년\'으로 확장하여 과거 데이터 기반으로 토론을 진행합니다.'
+      : '📢 No significant coverage found in major news/filings for the past week.\n(Possible low market attention or trading volume)\n\nExpanding analysis to the past year with general sources.';
+  }
+  
+  const systemNotice: ChatLogEntry = {
+    speaker: 'SYSTEM',
+    role: 'Notice',
+    text: noticeText,
+    type: 'system_notice'
+  };
+  
+  console.log(`[📢 Step 180] System notice inserted for searchType: ${searchType}`);
+  
+  return [systemNotice, ...chatLog];
+}
+
+/**
  * 🎙️ Generate Debate Dialogue
+ * @param isHistoricalMode Step 180: 과거 데이터 기반 토론 모드
  */
 async function generateDebateDialogue(
   newsContent: string,
   ticker: string,
   participants: VIPParticipant[],
   stockData?: { currentPrice: number; changePercent: number },
-  language: 'ko' | 'en' = 'ko'
+  language: 'ko' | 'en' = 'ko',
+  isHistoricalMode: boolean = false
 ): Promise<ChatLogEntry[]> {
   try {
     const model = genAI.getGenerativeModel({ 
