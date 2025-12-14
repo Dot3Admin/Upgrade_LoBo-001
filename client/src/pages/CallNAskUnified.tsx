@@ -1547,6 +1547,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     recommendedBetting: 'Featured Bet',
     bettingCompleted: 'Bet Placed',
     completed: 'Done',
+    predictStockPrice: '📈 Predict Stock',
   };
   
   const t = (key: string): string => {
@@ -3481,7 +3482,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 data-testid="palantir-predict-button"
               >
                 <TrendingUp className="w-5 h-5" />
-                📈 주가 예측하기
+                {t('predictStockPrice')}
               </button>
             </div>
           )}
