@@ -25,6 +25,7 @@ import {
   type CachedSearchResult
 } from './persistentKnowledgePool.js';
 import { getTranslations } from '../services/translationService.js';
+import { detectVIPsFromNews, type VIPParticipant } from '../services/characterOrchestrator.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 🎯 Step 82 v5: Reactive Rate Limiter (사전 대기 없음, 429 발생 시에만 백오프)
@@ -3862,6 +3863,7 @@ export async function generateDebateScenarioStream(
     languageCode?: string;
     searchQuery?: string;    // 🎯 Dual-Track: Original RSS Title for Google Search
     displayTopic?: string;   // 🎯 Dual-Track: AI Hook for Persona/Tone
+    newsContent?: string;    // 🎭 VIP Detection: Full news content for dynamic persona casting
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -3871,6 +3873,19 @@ export async function generateDebateScenarioStream(
 
   const startTime = Date.now();
   console.log(`[🚀 Step 100] Native Streaming 시작...`);
+  
+  // 🎭 Step 111: LLM-Native VIP Detection - 뉴스 컨텐츠에서 동적으로 VIP 인물 감지
+  let detectedVIPs: VIPParticipant[] = [];
+  const newsContentForVIP = options?.newsContent || options?.searchQuery || question;
+  if (newsContentForVIP && newsContentForVIP.length > 10) {
+    try {
+      const vipLanguage = (options?.languageCode === 'ko' || options?.languageCode === 'korean') ? 'ko' : 'en';
+      detectedVIPs = await detectVIPsFromNews(newsContentForVIP, 'NEWS', vipLanguage);
+      console.log(`[🎭 Step 111] VIP Detection 완료: ${detectedVIPs.length}명 감지 - ${detectedVIPs.map(v => v.name).join(', ') || '없음'}`);
+    } catch (vipError) {
+      console.warn(`[⚠️ Step 111] VIP Detection 실패 (무시):`, vipError);
+    }
+  }
 
   const genAI = new GoogleGenerativeAI(apiKey);
   const modelName = 'gemini-2.0-flash';
@@ -3999,12 +4014,30 @@ ${conversationHistory.slice(-3).map(turn => {
 4. Use CURRENT titles/positions as of 2025`
     : '';
 
+  // 🎭 Step 111: VIP Header - 감지된 VIP 인물을 우선적으로 토론에 포함
+  const vipHeader = detectedVIPs.length > 0
+    ? isKoreanLang
+      ? `\n🌟 **[VIP SPEAKERS - 필수 참가자]**
+다음 인물들이 뉴스에서 감지되었습니다. 이들을 토론 참가자로 **반드시 포함**하세요:
+${detectedVIPs.map(v => `- ${v.name} (${v.role}): ${v.publicStance || v.style}`).join('\n')}
+
+⚠️ 위 VIP 중 최소 1명은 반드시 발언해야 합니다!
+`
+      : `\n🌟 **[VIP SPEAKERS - MANDATORY PARTICIPANTS]**
+These figures were detected in the news. You MUST include them in the debate:
+${detectedVIPs.map(v => `- ${v.nameEn || v.name} (${v.role}): ${v.publicStance || v.style}`).join('\n')}
+
+⚠️ At least 1 VIP above MUST speak in the debate!
+`
+    : '';
+
   // 🚀 Step 100b & Step 106: Language-aware Raw Text Prompt
   const streamingPrompt = isKoreanLang 
     ? `# VERDICT DEBATE SIMULATOR
 ${languageHeader}
 ${firewallHeader}
 ${dualTrackPersonaHeader}
+${vipHeader}
 
 📅 오늘: ${currentDateKorean} (2025년 현재)
 ${searchContext}
@@ -4041,6 +4074,7 @@ ${conversationContextHeader}
 ${languageHeader}
 ${firewallHeader}
 ${dualTrackPersonaHeader}
+${vipHeader}
 
 📅 Today: ${currentDateISO.split('T')[0]} (Current Year: 2025)
 ${searchContext}
