@@ -243,36 +243,43 @@ const US_COMPANY_TICKER_MAP: Record<string, string> = {
 };
 
 /**
- * 🎯 Step 114 v2: 토픽에서 US 주식 티커 추출
- * 회사명(영문/한글) 또는 티커 심볼을 감지하여 영어 검색 필요 여부 판단
+ * 🎯 Step 120: 토픽에서 US 주식 티커 추출 (Universal US Stock Search Logic)
+ * 괄호 티커 패턴을 최우선으로 검사하여 명시적 티커를 놓치지 않도록 함
+ * 회사명 매핑은 보조 수단으로 사용
  */
 export function extractUSTickerFromTopic(topic: string): string | null {
-  const lowerTopic = topic.toLowerCase();
+  // 🎯 Step 120: 괄호 티커 패턴을 최우선으로 검사! (META), (AVGO), (TSLA) 등
+  const parenMatch = topic.match(/\(([A-Z]{1,5})\)/);
+  if (parenMatch && parenMatch[1] && isUSStockTicker(parenMatch[1])) {
+    console.log(`[🇺🇸 Step 120] 괄호 티커 감지: "${parenMatch[1]}"`);
+    return parenMatch[1];
+  }
   
-  // 🎯 Step 114 v2: 회사명으로 먼저 검색 (더 긴 매칭 우선)
+  // 다른 명시적 티커 패턴 검사
+  const explicitPatterns = [
+    /\b([A-Z]{2,5})\s*주식/,      // TSLA 주식, AAPL 주식
+    /\b([A-Z]{2,5})\s*stock/i,    // TSLA stock
+    /\b([A-Z]{2,5})\b(?=.*(?:주가|시세|전망|분석|토론))/,  // TSLA ... 주가/시세/전망
+  ];
+  
+  for (const pattern of explicitPatterns) {
+    const match = topic.match(pattern);
+    if (match && match[1] && isUSStockTicker(match[1])) {
+      console.log(`[🇺🇸 Step 120] 명시적 티커 패턴 감지: "${match[1]}"`);
+      return match[1];
+    }
+  }
+  
+  // 🎯 Step 120: 회사명 매핑은 보조 수단 (괄호 티커가 없을 때만)
+  const lowerTopic = topic.toLowerCase();
   const sortedCompanyNames = Object.keys(US_COMPANY_TICKER_MAP)
     .sort((a, b) => b.length - a.length); // 긴 이름 우선 (e.g., "goldman sachs" > "goldman")
   
   for (const companyName of sortedCompanyNames) {
     if (lowerTopic.includes(companyName)) {
       const ticker = US_COMPANY_TICKER_MAP[companyName];
-      console.log(`[🇺🇸 Step 114 v2] 회사명 감지: "${companyName}" → ${ticker}`);
+      console.log(`[🇺🇸 Step 120] 회사명 감지: "${companyName}" → ${ticker}`);
       return ticker;
-    }
-  }
-  
-  // 기존 로직: 대문자 1-5자 영문 패턴 추출 (괄호 안 또는 독립적)
-  const patterns = [
-    /\(([A-Z]{1,5})\)/,           // (TSLA), (AAPL)
-    /\b([A-Z]{2,5})\s*주식/,      // TSLA 주식, AAPL 주식
-    /\b([A-Z]{2,5})\s*stock/i,    // TSLA stock
-    /\b([A-Z]{2,5})\b(?=.*(?:주가|시세|전망|분석|토론))/,  // TSLA ... 주가/시세/전망
-  ];
-  
-  for (const pattern of patterns) {
-    const match = topic.match(pattern);
-    if (match && match[1] && isUSStockTicker(match[1])) {
-      return match[1];
     }
   }
   

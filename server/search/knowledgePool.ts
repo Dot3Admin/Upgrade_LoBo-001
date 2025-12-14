@@ -61,16 +61,35 @@ export interface BatchSearchResult {
 const activePools = new Map<string, KnowledgePool>();
 
 /**
- * 🎯 Step 81: 통합 검색 쿼리 생성
+ * 🎯 Step 120: 통합 검색 쿼리 생성 (Universal US Stock Search Logic)
  * 8개 병렬 API 호출을 1개 통합 쿼리로 변경하여 429 에러 방지
  * Gemini가 자동으로 여러 검색 쿼리를 확장하여 실행함
  * 
- * 🎯 Step 114: locale 파라미터 추가 - US 주식은 영어 쿼리 생성
+ * 🎯 Step 114/120: US 주식 티커 감지 시 영어 주식 전용 쿼리 생성
+ * @param topic 토론 주제
+ * @param locale 검색 언어 ('en' | 'ko')
+ * @param ticker 감지된 US 주식 티커 (예: "META", "AVGO")
  */
-function generateUnifiedQuery(topic: string, locale?: 'en' | 'ko'): string {
+function generateUnifiedQuery(topic: string, locale?: 'en' | 'ko', ticker?: string): string {
   const cleanTopic = topic.replace(/[?!.。？！]/g, '').trim();
   
-  // 🎯 Step 114: US 주식인 경우 영어로 쿼리 생성
+  // 🎯 Step 120: US 주식 티커 감지 시 영어 주식 전용 쿼리 생성
+  if (locale === 'en' && ticker) {
+    console.log(`[🇺🇸 Step 120] 주식 전용 영어 쿼리 생성: ${ticker}`);
+    return `Search for "${ticker}" stock (${cleanTopic}):
+1. ${ticker} stock latest news and analysis
+2. ${ticker} analyst ratings and price targets
+3. ${ticker} earnings reports and financial data
+4. ${ticker} market sentiment and investor opinions
+5. ${ticker} stock price forecast 2024-2025
+6. ${ticker} company fundamentals and growth outlook
+7. ${ticker} risks and concerns critics
+8. ${ticker} SEC filings and regulatory news
+
+Find balanced stock analysis from major financial sources (Bloomberg, Reuters, CNBC, Yahoo Finance).`;
+  }
+  
+  // 🎯 Step 114: US 주식인 경우 영어로 쿼리 생성 (티커 없이)
   if (locale === 'en') {
     return `Search comprehensively for "${cleanTopic}":
 1. Supporting arguments and positive outlook
@@ -216,15 +235,16 @@ export async function initializeKnowledgePool(
   // API 호출 87.5% 감소로 429 에러 방지
   // ═══════════════════════════════════════════════════════════════════════════
   
-  // 🎯 Step 114: US 주식 티커 감지 → 영어 검색
+  // 🎯 Step 120: US 주식 티커 감지 → 영어 검색
   const detectedTicker = extractUSTickerFromTopic(topic);
   const searchLocale = detectedTicker ? 'en' as const : undefined;
   if (detectedTicker) {
-    console.log(`[🇺🇸 Step 114] US 티커 감지: "${detectedTicker}" → 영어 검색 모드`);
+    console.log(`[🇺🇸 Step 120] US 티커 감지: "${detectedTicker}" → 영어 검색 모드`);
   }
   
-  const unifiedQuery = generateUnifiedQuery(topic, searchLocale);
-  console.log(`[🧠 Step 81] 통합 검색 시작: "${topic.slice(0, 40)}..." (locale: ${searchLocale || 'ko'})`);
+  // 🎯 Step 120: 티커를 전달하여 주식 전용 쿼리 생성
+  const unifiedQuery = generateUnifiedQuery(topic, searchLocale, detectedTicker || undefined);
+  console.log(`[🧠 Step 120] 통합 검색 시작: "${topic.slice(0, 40)}..." (locale: ${searchLocale || 'ko'}, ticker: ${detectedTicker || 'none'})`);
   onProgress?.('다양한 관점에서 정보를 수집하고 있습니다...');
   
   const allChunks: KnowledgeChunk[] = [];
@@ -259,9 +279,15 @@ export async function initializeKnowledgePool(
     console.log('[🧠 Step 93] Fallback: 통합 프롬프트 검색으로 전환');
     
     try {
-      // 🎯 Step 93: 하나의 통합 프롬프트로 다각도 검색
-      // 🎯 Step 114: US 주식인 경우 영어 fallback 쿼리
-      const integratedQuery = searchLocale === 'en'
+      // 🎯 Step 120: 하나의 통합 프롬프트로 다각도 검색
+      // US 주식 티커 감지 시 영어 주식 전용 fallback 쿼리
+      const integratedQuery = (searchLocale === 'en' && detectedTicker)
+        ? `${detectedTicker} stock:
+1. ${detectedTicker} stock news and analysis
+2. ${detectedTicker} analyst ratings
+3. ${detectedTicker} price forecast
+4. ${detectedTicker} risks and outlook`
+        : searchLocale === 'en'
         ? `Search for "${topic}" from multiple angles:
 1. Supporting/positive arguments
 2. Criticism/negative perspectives
@@ -506,12 +532,17 @@ export async function checkAndPerformDeepSearch(
   
   // ═══════════════════════════════════════════════════════════════════════════
   // 🌐 수평 확장 쿼리 (관련 조직, 인물, 분야)
-  // 🎯 Step 114 v4: US 티커 감지 시 영어 쿼리 생성
+  // 🎯 Step 120: US 티커 감지 시 주식 전용 영어 쿼리 생성
   // ═══════════════════════════════════════════════════════════════════════════
   const horizontalQueries: string[] = [];
   
-  if (searchLocale === 'en') {
-    // 🇺🇸 US 주식: 영어 쿼리 (ticker + 영문 키워드)
+  if (searchLocale === 'en' && detectedTicker) {
+    // 🇺🇸 US 주식: 티커 기반 주식 전용 쿼리 (Bloomberg, Reuters 등 영문 소스 타겟)
+    horizontalQueries.push(`${detectedTicker} stock news latest 2025`);
+    horizontalQueries.push(`${detectedTicker} analyst ratings buy sell hold`);
+    horizontalQueries.push(`${detectedTicker} stock criticism concerns risks`);
+  } else if (searchLocale === 'en') {
+    // 🇺🇸 영어 검색 (티커 없음)
     horizontalQueries.push(`${queryKeywords} related companies organizations 2025`);
     horizontalQueries.push(`${queryKeywords} analysts experts opinions outlook`);
     horizontalQueries.push(`${queryKeywords} criticism concerns risks negative`);
@@ -526,12 +557,17 @@ export async function checkAndPerformDeepSearch(
   
   // ═══════════════════════════════════════════════════════════════════════════
   // 📉 수직 확장 쿼리 (근본 원인, 심층 분석)
-  // 🎯 Step 114 v4: US 티커 감지 시 영어 쿼리 생성
+  // 🎯 Step 120: US 티커 감지 시 주식 전용 영어 쿼리 생성
   // ═══════════════════════════════════════════════════════════════════════════
   const verticalQueries: string[] = [];
   
-  if (searchLocale === 'en') {
-    // 🇺🇸 US 주식: 영어 쿼리 (ticker + 영문 키워드)
+  if (searchLocale === 'en' && detectedTicker) {
+    // 🇺🇸 US 주식: 티커 기반 주식 전용 쿼리 (재무/분석 데이터)
+    verticalQueries.push(`${detectedTicker} earnings report revenue profit 2024 2025`);
+    verticalQueries.push(`${detectedTicker} stock price target forecast`);
+    verticalQueries.push(`${detectedTicker} SEC filings 10-K 10-Q`);
+  } else if (searchLocale === 'en') {
+    // 🇺🇸 영어 검색 (티커 없음)
     verticalQueries.push(`${queryKeywords} history background fundamentals`);
     verticalQueries.push(`${queryKeywords} statistics data earnings 2024 2025`);
     verticalQueries.push(`${queryKeywords} analyst ratings price target forecast`);
