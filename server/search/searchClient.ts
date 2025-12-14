@@ -4414,15 +4414,18 @@ export async function generateDebateScenarioStream(
   const topicKeywords = extractTopicKeywords(question);
   const detectedLanguage = detectSourceLanguage(question);
   // 🌍 Step 106: languageCode가 명시적으로 제공되면 우선 사용, 없으면 질문에서 감지
-  let effectiveLanguage = options?.languageCode || detectedLanguage;
-  console.log(`[🌍 Step 106] Language: provided="${options?.languageCode || 'none'}", detected="${detectedLanguage}", using="${effectiveLanguage}"`);
+  const userLanguage = options?.languageCode || detectedLanguage;
+  console.log(`[🌍 Step 106] Language: provided="${options?.languageCode || 'none'}", detected="${detectedLanguage}", using="${userLanguage}"`);
   
-  // 🇺🇸 Step 182: US 주식 감지 시 대화 생성 언어를 영어로 강제 오버라이드
-  // 코스트코(COST), 테슬라(TSLA) 등 US 주식 토론은 영어 캐릭터로 진행되어야 함
+  // 🇺🇸 Step 183: US 주식 감지 시 캐스팅 언어만 영어로, 대화 내용은 사용자 언어 유지
+  // castingLanguage: 캐릭터 이름/역할 언어 (US 주식이면 영어)
+  // responseLanguage: 대화 내용 언어 (항상 사용자 언어)
   const usTickerForLang = extractUSTickerFromTopic(question);
+  const castingLanguage = usTickerForLang ? 'en' : userLanguage;
+  const responseLanguage = userLanguage; // 항상 사용자 언어로 응답
+  
   if (usTickerForLang) {
-    effectiveLanguage = 'en';
-    console.log(`[🇺🇸 Step 182] US 티커 감지 (${usTickerForLang}) → 대화 언어 영어로 강제: effectiveLanguage="${effectiveLanguage}"`);
+    console.log(`[🇺🇸 Step 183] US 티커 감지 (${usTickerForLang}) → 캐릭터: 영어, 대화: ${responseLanguage}`);
   }
   
   // 🎯 Dual-Track: Use searchQuery (original title) for Google Search if provided
@@ -4441,8 +4444,8 @@ export async function generateDebateScenarioStream(
   const searchElapsed = Date.now() - searchStartTime;
   console.log(`[✅ Step 100] Custom Search 완료: ${customSearchResults.length}개 결과 (${searchElapsed}ms)`);
   
-  // 🎯 Step 109: 검색 결과에서 인물 정보 추출 (직함 검증용)
-  const verifiedPersons = await extractVerifiedPersonInfo(customSearchResults, effectiveLanguage);
+  // 🎯 Step 109: 검색 결과에서 인물 정보 추출 (직함 검증용 - 캐스팅 언어 사용)
+  const verifiedPersons = await extractVerifiedPersonInfo(customSearchResults, castingLanguage);
   console.log(`[🎯 Step 109] 검증된 인물 정보: ${verifiedPersons.length}명`);
   
   const searchContext = customSearchResults.length > 0
@@ -4471,7 +4474,7 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
     ]
   });
 
-  // 🌍 Step 106: 언어 코드에 따른 응답 언어 설정
+  // 🌍 Step 183: 응답 언어 설정 (responseLanguage 사용 - 사용자 언어로 대화)
   const languageNames: Record<string, string> = {
     ko: 'Korean (한국어)',
     en: 'English',
@@ -4483,9 +4486,9 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
     korean: 'Korean (한국어)',
     english: 'English'
   };
-  const targetLanguageName = languageNames[effectiveLanguage] || effectiveLanguage;
+  const targetLanguageName = languageNames[responseLanguage] || responseLanguage;
   
-  const isKoreanLang = effectiveLanguage === 'ko' || effectiveLanguage === 'korean';
+  const isKoreanLang = responseLanguage === 'ko' || responseLanguage === 'korean';
   
   const languageHeader = isKoreanLang
     ? `🌐 **[LANGUAGE SYNC]** 모든 캐릭터는 반드시 한국어로 답변해야 한다.`
@@ -4902,15 +4905,18 @@ export async function generateDebateScenario(
   // 🌐 Language Sync - 소스 언어 감지 + Step 106: 명시적 languageCode 우선
   // ═══════════════════════════════════════════════════════════════════════════════
   const detectedLanguage = detectSourceLanguage(question);
-  let effectiveLanguage = options?.languageCode || detectedLanguage;
-  console.log(`[🌍 Step 106] Language: provided="${options?.languageCode || 'none'}", detected="${detectedLanguage}", using="${effectiveLanguage}"`);
+  const userLanguage = options?.languageCode || detectedLanguage;
+  console.log(`[🌍 Step 106] Language: provided="${options?.languageCode || 'none'}", detected="${detectedLanguage}", using="${userLanguage}"`);
   
-  // 🇺🇸 Step 182: US 주식 감지 시 대화 생성 언어를 영어로 강제 오버라이드
-  // 코스트코(COST), 테슬라(TSLA) 등 US 주식 토론은 영어 캐릭터로 진행되어야 함
+  // 🇺🇸 Step 183: US 주식 감지 시 캐스팅 언어만 영어로, 대화 내용은 사용자 언어 유지
+  // castingLanguage: 캐릭터 이름/역할 언어 (US 주식이면 영어)
+  // responseLanguage: 대화 내용 언어 (항상 사용자 언어)
   const usTickerForLang = extractUSTickerFromTopic(question);
+  const castingLanguage = usTickerForLang ? 'en' : userLanguage;
+  const responseLanguage = userLanguage; // 항상 사용자 언어로 응답
+  
   if (usTickerForLang) {
-    effectiveLanguage = 'en';
-    console.log(`[🇺🇸 Step 182] US 티커 감지 (${usTickerForLang}) → 대화 언어 영어로 강제: effectiveLanguage="${effectiveLanguage}"`);
+    console.log(`[🇺🇸 Step 183] US 티커 감지 (${usTickerForLang}) → 캐릭터: 영어, 대화: ${responseLanguage}`);
   }
   
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -4935,8 +4941,8 @@ export async function generateDebateScenario(
   const searchElapsed = Date.now() - searchStartTime;
   console.log(`[✅ Step 95] Custom Search 완료: ${customSearchResults.length}개 결과 (${searchElapsed}ms)`);
   
-  // 🎯 Step 109: 검색 결과에서 인물 정보 추출 (직함 검증용)
-  const verifiedPersons = await extractVerifiedPersonInfo(customSearchResults, effectiveLanguage);
+  // 🎯 Step 109: 검색 결과에서 인물 정보 추출 (직함 검증용 - 캐스팅 언어 사용)
+  const verifiedPersons = await extractVerifiedPersonInfo(customSearchResults, castingLanguage);
   console.log(`[🎯 Step 109] 검증된 인물 정보: ${verifiedPersons.length}명`);
   
   // 검색 결과를 컨텍스트로 변환
@@ -4972,7 +4978,7 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
   });
 
   // 🎬 VERDICT v5.0: The Verdict Constitution - Unified Master Prompt
-  // 🌍 Step 106: 언어 코드에 따른 응답 언어 설정
+  // 🌍 Step 183: 응답 언어 설정 (responseLanguage 사용 - 사용자 언어로 대화)
   const languageNames: Record<string, string> = {
     ko: 'Korean (한국어)',
     en: 'English',
@@ -4984,9 +4990,9 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
     korean: 'Korean (한국어)',
     english: 'English'
   };
-  const targetLanguageName = languageNames[effectiveLanguage] || effectiveLanguage;
+  const targetLanguageName = languageNames[responseLanguage] || responseLanguage;
   
-  const isKoreanLangFallback = effectiveLanguage === 'ko' || effectiveLanguage === 'korean';
+  const isKoreanLangFallback = responseLanguage === 'ko' || responseLanguage === 'korean';
   
   const languageHeader = isKoreanLangFallback
     ? `🌐 **[LANGUAGE SYNC]** 모든 캐릭터는 반드시 한국어로 답변해야 한다.
