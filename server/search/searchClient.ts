@@ -169,11 +169,99 @@ export function isUSStockTicker(ticker: string): boolean {
 }
 
 /**
- * 🎯 Step 114: 토픽에서 US 주식 티커 추출
- * 뉴스 제목이나 질문에서 US 티커를 감지하여 영어 검색 필요 여부 판단
+ * 🎯 Step 114 v2: US 회사명 → 티커 매핑
+ * 영문/한글 회사명을 감지하여 해당 티커 반환
+ */
+const US_COMPANY_TICKER_MAP: Record<string, string> = {
+  // FAANG + 대형 테크
+  'google': 'GOOGL', 'alphabet': 'GOOGL', '구글': 'GOOGL', '알파벳': 'GOOGL',
+  'apple': 'AAPL', '애플': 'AAPL',
+  'amazon': 'AMZN', '아마존': 'AMZN',
+  'meta': 'META', 'facebook': 'META', '메타': 'META', '페이스북': 'META',
+  'netflix': 'NFLX', '넷플릭스': 'NFLX',
+  'microsoft': 'MSFT', '마이크로소프트': 'MSFT', 'ms': 'MSFT',
+  'nvidia': 'NVDA', '엔비디아': 'NVDA',
+  'tesla': 'TSLA', '테슬라': 'TSLA',
+  'intel': 'INTC', '인텔': 'INTC',
+  'amd': 'AMD', 'advanced micro': 'AMD',
+  
+  // AI/클라우드
+  'openai': 'MSFT', // OpenAI는 Microsoft 투자
+  'salesforce': 'CRM', '세일즈포스': 'CRM',
+  'snowflake': 'SNOW', '스노우플레이크': 'SNOW',
+  'palantir': 'PLTR', '팔란티어': 'PLTR',
+  'crowdstrike': 'CRWD', '크라우드스트라이크': 'CRWD',
+  
+  // 금융
+  'jpmorgan': 'JPM', 'jp morgan': 'JPM', 'jp모건': 'JPM',
+  'goldman sachs': 'GS', '골드만삭스': 'GS', '골드만': 'GS',
+  'morgan stanley': 'MS', '모건스탠리': 'MS',
+  'visa': 'V', '비자': 'V',
+  'mastercard': 'MA', '마스터카드': 'MA',
+  'paypal': 'PYPL', '페이팔': 'PYPL',
+  'coinbase': 'COIN', '코인베이스': 'COIN',
+  'berkshire': 'BRK.B', '버크셔': 'BRK.B',
+  
+  // 리테일/소비재
+  'walmart': 'WMT', '월마트': 'WMT',
+  'costco': 'COST', '코스트코': 'COST',
+  'starbucks': 'SBUX', '스타벅스': 'SBUX',
+  'nike': 'NKE', '나이키': 'NKE',
+  'coca-cola': 'KO', 'coca cola': 'KO', '코카콜라': 'KO',
+  'mcdonalds': 'MCD', "mcdonald's": 'MCD', '맥도날드': 'MCD',
+  
+  // 반도체/하드웨어
+  'qualcomm': 'QCOM', '퀄컴': 'QCOM',
+  'broadcom': 'AVGO', '브로드컴': 'AVGO',
+  'micron': 'MU', '마이크론': 'MU',
+  'applied materials': 'AMAT',
+  'lam research': 'LRCX',
+  'asml': 'ASML', // 네덜란드지만 나스닥 상장
+  
+  // 헬스케어/바이오
+  'pfizer': 'PFE', '화이자': 'PFE',
+  'moderna': 'MRNA', '모더나': 'MRNA',
+  'johnson & johnson': 'JNJ', 'j&j': 'JNJ', '존슨앤존슨': 'JNJ',
+  'unitedhealth': 'UNH', '유나이티드헬스': 'UNH',
+  'eli lilly': 'LLY', '일라이릴리': 'LLY',
+  'abbvie': 'ABBV',
+  
+  // 에너지
+  'exxon': 'XOM', 'exxonmobil': 'XOM', '엑슨모빌': 'XOM',
+  'chevron': 'CVX', '쉐브론': 'CVX',
+  
+  // 기타 대형주
+  'disney': 'DIS', '디즈니': 'DIS',
+  'boeing': 'BA', '보잉': 'BA',
+  'uber': 'UBER', '우버': 'UBER',
+  'airbnb': 'ABNB', '에어비앤비': 'ABNB',
+  'spotify': 'SPOT', '스포티파이': 'SPOT',
+  'zoom': 'ZM', '줌': 'ZM',
+  'oracle': 'ORCL', '오라클': 'ORCL',
+  'cisco': 'CSCO', '시스코': 'CSCO',
+  'ibm': 'IBM', 'IBM': 'IBM',
+};
+
+/**
+ * 🎯 Step 114 v2: 토픽에서 US 주식 티커 추출
+ * 회사명(영문/한글) 또는 티커 심볼을 감지하여 영어 검색 필요 여부 판단
  */
 export function extractUSTickerFromTopic(topic: string): string | null {
-  // 대문자 1-5자 영문 패턴 추출 (괄호 안 또는 독립적)
+  const lowerTopic = topic.toLowerCase();
+  
+  // 🎯 Step 114 v2: 회사명으로 먼저 검색 (더 긴 매칭 우선)
+  const sortedCompanyNames = Object.keys(US_COMPANY_TICKER_MAP)
+    .sort((a, b) => b.length - a.length); // 긴 이름 우선 (e.g., "goldman sachs" > "goldman")
+  
+  for (const companyName of sortedCompanyNames) {
+    if (lowerTopic.includes(companyName)) {
+      const ticker = US_COMPANY_TICKER_MAP[companyName];
+      console.log(`[🇺🇸 Step 114 v2] 회사명 감지: "${companyName}" → ${ticker}`);
+      return ticker;
+    }
+  }
+  
+  // 기존 로직: 대문자 1-5자 영문 패턴 추출 (괄호 안 또는 독립적)
   const patterns = [
     /\(([A-Z]{1,5})\)/,           // (TSLA), (AAPL)
     /\b([A-Z]{2,5})\s*주식/,      // TSLA 주식, AAPL 주식
