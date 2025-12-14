@@ -46,6 +46,7 @@ import { aiNewsService } from './services/aiNewsService';
 import { debateCacheService } from './services/debateCacheService';
 import { seedTranslations, getTranslations, getAllTranslations, upsertTranslation, deleteTranslation, clearTranslationCache } from './services/translationService';
 import { newsAnalysisService } from './services/newsAnalysisService';
+import { generateDebateScript } from './services/orchestratorService';
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -17056,6 +17057,29 @@ Output only valid JSON, no additional text.`;
     } catch (error) {
       console.error('[Palantir Price History Error]:', error);
       res.status(500).json({ success: false, history: [] });
+    }
+  });
+
+  app.get('/api/debate', async (req, res) => {
+    try {
+      const ticker = req.query.ticker as string;
+      const lang = (req.query.lang as 'ko' | 'en') || 'ko';
+      
+      if (!ticker) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'ticker parameter is required' 
+        });
+      }
+      
+      console.log(`[API /api/debate] Generating debate for ${ticker} (${lang})`);
+      const result = await generateDebateScript(ticker, lang);
+      
+      res.json({ success: true, ...result });
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error('[API /api/debate Error]:', errorMessage);
+      res.status(500).json({ success: false, error: errorMessage });
     }
   });
 
