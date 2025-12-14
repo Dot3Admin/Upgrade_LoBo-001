@@ -40,6 +40,7 @@ const PersonalizationSettings = lazy(() => import("@/pages/PersonalizationSettin
 const ConversationAnalytics = lazy(() => import("@/pages/ConversationAnalytics"));
 const StyleDemo = lazy(() => import("@/components/StyleDemo"));
 const SummonAnalyticsDashboard = lazy(() => import("@/pages/SummonAnalyticsDashboard"));
+const StockDebate = lazy(() => import("@/pages/StockDebate"));
 
 const LoadingFallback = () => (
   <div className="flex items-center justify-center min-h-screen">
@@ -152,6 +153,7 @@ function Router() {
       {isAuthenticated && isAdmin && <TokenGaugeBar limit={1000000} period={24} />}
       <Switch>
         <Route path="/verdict">{() => <VerdictConflicts />}</Route>
+        <Route path="/stock-debate">{() => <Suspense fallback={<LoadingFallback />}><StockDebate /></Suspense>}</Route>
         <Route path="/share/:groupChatId">{() => <SharePage />}</Route>
         <Route path="/callnask">{() => <CallNAskPage />}</Route>
         <Route path="/callnask/fork/:embedCode">{() => <CallNAskFork />}</Route>
