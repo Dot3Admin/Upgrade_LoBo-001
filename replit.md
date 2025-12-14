@@ -32,6 +32,11 @@ Key features include:
 - **Inference Loop Prevention**: Session-based tracking of inferred speakers to filter from `suggestion_chips`.
 - **Country-Based Response Language**: Explicit `languageCode` parameter for localized AI responses.
 - **Topic-Country Auto Detection (Step 108)**: `detectTopicCountry()` in `server/search/searchClient.ts` analyzes query keywords to automatically determine news country context (US/KR/JP/CN/EU). When US keywords (Trump, Biden, Epstein, etc.) are detected, the system enforces US-only personas even if search results are Korean. Prevents Korean politicians appearing in US news debates.
+- **Universal US Stock Search Logic (Step 120)**: `extractUSTickerFromTopic()` prioritizes parentheses ticker patterns `(META)`, `(AVGO)` before company name mapping. When US tickers are detected:
+  - `generateUnifiedQuery()` creates stock-specific English queries: `${ticker} stock latest news`, `${ticker} analyst ratings`
+  - `checkAndPerformDeepSearch()` uses ticker-based queries for horizontal/vertical expansion
+  - Targets Bloomberg, Reuters, CNBC, Yahoo Finance for higher quality English search results
+  - Pool stores `detectedTicker` and `searchLocale` for Deep Search reuse across cache paths
 - **SUMMON Analytics Dashboard**: Comprehensive user engagement tracking with PostgreSQL (`summon_analytics`, `summon_sessions` tables), including page views, card clicks, search queries, and visitor fingerprinting. Accessible via obscure URLs for security.
 - **Enhanced RSS News Card Quality**: Improved news card generation with RSS descriptions, 10 category-based templates for `transformedTitle`, and `verdictQuestion` generation for chatbots. Supports 6 international countries with multilingual prompts.
 - **6-Category News System (Config-Driven Architecture)**: Restructured with master `NEWS_CONFIG` object separating settings from logic. Categories: 🔥 NOW (headlines), 🎮 GAME (keyword search: PlayStation, Nintendo, esports), 💻 TECH (TECHNOLOGY topic), 🍿 POPCORN (ENTERTAINMENT topic), 💸 MONEY (BUSINESS topic), 🏟️ ARENA (NATION topic + IP localization). Features:
