@@ -356,17 +356,6 @@ export function PalantirPredictionModal({
 
           </div>
 
-          <div className="flex items-center justify-between text-sm text-slate-400 px-1">
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className={`${isBullish ? 'border-green-500/50 text-green-400 bg-green-500/10' : 'border-red-500/50 text-red-400 bg-red-500/10'}`}>
-                {isBullish ? <TrendingUp className="w-3 h-3 mr-1" /> : <TrendingDown className="w-3 h-3 mr-1" />}
-                {isBullish ? '상승' : '하락'} 예측
-              </Badge>
-            </div>
-            <span className="text-xs">
-              마감: {new Date(targetDate).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-            </span>
-          </div>
 
           <div className="space-y-3">
             <div className="flex items-center justify-between text-sm px-1">
