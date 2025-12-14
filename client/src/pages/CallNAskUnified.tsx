@@ -2221,18 +2221,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         
         // 🎯 Step 70 Fix: 현재 칩과 새 칩을 직접 비교하여 동기화
         // speakersLoadedRef 없이 현재 speakerChips가 비어있거나 새 칩이 있으면 업데이트
+        // 🎯 Step 112: 새 칩은 왼쪽(앞쪽)에 배치하여 사용자에게 최신 관점 우선 표시
         setSpeakerChips(prev => {
           const existingNames = new Set(prev.map(s => s.name));
           const newChips = convertedSpeakers.filter(s => !existingNames.has(s.name));
           
-          // 현재 칩이 비어있으면 전체 설정, 새 칩이 있으면 누적
+          // 현재 칩이 비어있으면 전체 설정, 새 칩이 있으면 왼쪽에 누적
           if (prev.length === 0) {
             console.log(`[🎭 Step 70] Setting ${convertedSpeakers.length} chips (was empty)`);
             return convertedSpeakers;
           }
           if (newChips.length > 0) {
-            console.log(`[🎭 Step 69] Adding ${newChips.length} new chips to existing ${prev.length} chips`);
-            return [...prev, ...newChips];
+            console.log(`[🎭 Step 112] Adding ${newChips.length} new chips to LEFT of existing ${prev.length} chips`);
+            return [...newChips, ...prev];
           }
           return prev;
         });

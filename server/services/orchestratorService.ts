@@ -14,6 +14,57 @@ import { getRecentNews, getRecentNewsKorean, formatNewsSummary, type NewsItem } 
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
+/**
+ * 🎯 Step 113: US 주식 티커 감지
+ * US 거래소 티커는 영어로 뉴스 검색해야 정확한 정보를 얻을 수 있음
+ * 패턴: 1-5자 영문 대문자 (숫자 포함 가능), 클래스 주식 (.A, -B 등)
+ * @param ticker 티커 심볼
+ * @returns US 주식 여부
+ */
+function isUSStockTicker(ticker: string): boolean {
+  const normalizedTicker = ticker.toUpperCase().trim();
+  
+  // 한국 티커 패턴: 6자리 숫자 (예: 005930)
+  if (/^\d{6}$/.test(normalizedTicker)) {
+    return false;
+  }
+  
+  // 일본 티커 패턴: 4자리 숫자 (예: 7203)
+  if (/^\d{4}$/.test(normalizedTicker)) {
+    return false;
+  }
+  
+  // 홍콩 티커 패턴: 4-5자리 숫자 (예: 00700, 9988)
+  if (/^\d{4,5}$/.test(normalizedTicker)) {
+    return false;
+  }
+  
+  // US 티커 패턴: 1-5자 영문 또는 영문+숫자 (예: AAPL, MSFT)
+  // 일반적인 US 티커: 대문자 영문 1-5자
+  if (/^[A-Z]{1,5}$/.test(normalizedTicker)) {
+    return true;
+  }
+  
+  // 클래스 주식 (점 구분): BRK.A, BRK.B, HEI.A 등
+  if (/^[A-Z]{1,5}\.[A-Z]$/.test(normalizedTicker)) {
+    return true;
+  }
+  
+  // 클래스 주식 (하이픈 구분): BRK-B, BF-B, HEI-A 등
+  // 하이픈 뒤에 A, B, 또는 숫자가 올 수 있음
+  if (/^[A-Z]{1,5}-[A-Z0-9]{1,2}$/.test(normalizedTicker)) {
+    return true;
+  }
+  
+  // ADR 등: BABA, TSM 등 (대부분 US 거래소에 상장)
+  // 영문으로만 구성된 경우 US로 간주
+  if (/^[A-Z]+$/.test(normalizedTicker) && normalizedTicker.length <= 5) {
+    return true;
+  }
+  
+  return false;
+}
+
 export type DebateMode = 'NEWS_DEBATE' | 'TECHNICAL_ONLY';
 
 export interface DebateParticipant {
@@ -208,9 +259,15 @@ export async function generateDebateScript(
 ): Promise<DebateResponse> {
   console.log(`[Orchestrator] 🎬 Starting debate generation for ${ticker} (${language})`);
   
+  // 🎯 Step 113: US 주식은 항상 영어로 뉴스 검색 (더 정확한 정보)
+  const useEnglishSearch = isUSStockTicker(ticker);
+  if (useEnglishSearch && language === 'ko') {
+    console.log(`[Orchestrator] 🇺🇸 Step 113: US ticker "${ticker}" detected - using English news search for accuracy`);
+  }
+  
   const [stockData, news] = await Promise.all([
     getStockData(ticker),
-    language === 'ko' ? getRecentNewsKorean(ticker, 10) : getRecentNews(ticker, 10)
+    useEnglishSearch ? getRecentNews(ticker, 10) : (language === 'ko' ? getRecentNewsKorean(ticker, 10) : getRecentNews(ticker, 10))
   ]);
   
   const mode: DebateMode = news.length > 0 ? 'NEWS_DEBATE' : 'TECHNICAL_ONLY';
