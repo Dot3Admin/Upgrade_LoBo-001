@@ -2717,66 +2717,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             <div className="flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
               <div className="max-w-6xl mx-auto">
                 
-                {/* 🎯 Daily Quest Widget - NOW 탭에서만 표시 (5개 카테고리 체크박스) */}
-                {selectedNewsSection === 'now' && (
-                  <div className="mb-6 p-4 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-xl border border-slate-700 shadow-lg" data-testid="daily-quest-widget">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
-                          <Target className="w-5 h-5 text-white" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-bold text-white">오늘의 예측 미션</h3>
-                          <p className="text-xs text-slate-400">각 카테고리에서 1개씩 예측하세요</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xl font-bold text-cyan-400">
-                          {Object.values(betCategoriesCompleted).filter(Boolean).length}
-                        </span>
-                        <span className="text-sm text-slate-500">/5</span>
-                        {Object.values(betCategoriesCompleted).every(Boolean) && (
-                          <span className="px-2 py-1 text-xs font-bold bg-green-500/20 text-green-400 rounded-full border border-green-500/30">
-                            완료!
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    {/* 5 Category Checkboxes */}
-                    <div className="grid grid-cols-5 gap-2">
-                      {NEWS_CATEGORIES.filter(c => c.id !== 'now').map((category) => {
-                        const isCompleted = betCategoriesCompleted[category.id];
-                        return (
-                          <button
-                            key={category.id}
-                            onClick={() => setSelectedNewsSection(category.id)}
-                            className={`flex flex-col items-center gap-1 p-2 rounded-lg transition-all ${
-                              isCompleted 
-                                ? 'bg-green-500/20 border border-green-500/40' 
-                                : 'bg-slate-800/50 border border-slate-700 hover:bg-slate-700/50'
-                            }`}
-                            data-testid={`quest-category-${category.id}`}
-                          >
-                            <div className="flex items-center gap-1">
-                              <span className="text-lg">{category.emoji}</span>
-                              {isCompleted ? (
-                                <Check className="w-4 h-4 text-green-400" />
-                              ) : (
-                                <div className="w-4 h-4 rounded border border-slate-500" />
-                              )}
-                            </div>
-                            <span className={`text-[10px] font-medium ${
-                              isCompleted ? 'text-green-400' : 'text-slate-400'
-                            }`}>
-                              {category.labelKo}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
                 {/* 💸 Palantir Weekly Insight - MONEY 탭에서만 표시 */}
                 {selectedNewsSection === 'money' && (
                   <div className="mb-6">
