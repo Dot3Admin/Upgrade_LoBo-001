@@ -132,9 +132,19 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
   const [expanded, setExpanded] = useState(!compact);
   const t = getPalantirTranslations(languageCode);
 
-  const { data, isLoading, error } = useQuery<PalantirData>({
-    queryKey: [`/api/palantir/round?lang=${languageCode}`],
+  const { data, isLoading, error, refetch } = useQuery<PalantirData>({
+    queryKey: ['/api/palantir/round', languageCode],
+    queryFn: async () => {
+      const response = await fetch(`/api/palantir/round?lang=${languageCode}`);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch: ${response.status}`);
+      }
+      return response.json();
+    },
     refetchInterval: 60000,
+    staleTime: 30000,
+    retry: 3,
+    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 10000),
   });
 
   const renderLoadingSkeleton = () => (
@@ -194,7 +204,35 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
 
   console.log('[PalantirCard] Debug:', { data, error, isLoading, languageCode, hasRound: !!data?.round });
   
-  if (error || !data?.round) {
+  // Show error state with retry button
+  if (error) {
+    console.log('[PalantirCard] Error fetching data:', error);
+    return (
+      <Card 
+        className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border-slate-700 overflow-hidden"
+        data-testid="palantir-card-error"
+      >
+        <CardHeader className="pb-2">
+          <Badge variant="secondary" className="bg-amber-500/20 text-amber-400 border-amber-500/30 w-fit">
+            🔥 {t.officialWeeklyMatch}
+          </Badge>
+          <CardTitle className="text-lg text-white">{t.palantirWeeklyInsight}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col items-center justify-center py-8 gap-3">
+          <p className="text-sm text-slate-400">Failed to load data</p>
+          <button 
+            onClick={() => refetch()}
+            className="px-4 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 rounded-lg text-sm transition-colors"
+            data-testid="button-retry-palantir"
+          >
+            Retry
+          </button>
+        </CardContent>
+      </Card>
+    );
+  }
+  
+  if (!data?.round) {
     console.log('[PalantirCard] No round data - showing skeleton');
     return renderLoadingSkeleton();
   }
