@@ -391,12 +391,46 @@ const CitationBadge = ({ number, chunk }: CitationBadgeProps) => {
 };
 
 // 🎯 Step 74: AI 추론 배지 컴포넌트
+// Translations for InferredBadge
+const INFERRED_TRANSLATIONS: Record<string, {
+  aiInference: string;
+  aiInferenceStatement: string;
+  aiInferenceDescription: string;
+}> = {
+  ko: {
+    aiInference: 'AI 추론',
+    aiInferenceStatement: 'AI 추론 발언',
+    aiInferenceDescription: '실제 발언이 아닙니다. 인물의 데이터와 성향을 분석하여 AI가 재구성한 답변입니다.',
+  },
+  en: {
+    aiInference: 'AI Inference',
+    aiInferenceStatement: 'AI-Inferred Statement',
+    aiInferenceDescription: 'This is not an actual statement. It is a reconstructed response based on AI analysis of the person\'s data and tendencies.',
+  },
+  ja: {
+    aiInference: 'AI推論',
+    aiInferenceStatement: 'AI推論発言',
+    aiInferenceDescription: '実際の発言ではありません。人物のデータと傾向を分析してAIが再構成した回答です。',
+  },
+  zh: {
+    aiInference: 'AI推断',
+    aiInferenceStatement: 'AI推断发言',
+    aiInferenceDescription: '这不是实际发言。这是基于AI分析人物数据和倾向重构的回答。',
+  },
+};
+
+const getInferredTranslations = (languageCode: string) => {
+  return INFERRED_TRANSLATIONS[languageCode] || INFERRED_TRANSLATIONS['en'];
+};
+
 interface InferredBadgeProps {
   onShowDisclaimer: () => void;
+  languageCode?: string;
 }
 
-const InferredBadge = ({ onShowDisclaimer }: InferredBadgeProps) => {
+const InferredBadge = ({ onShowDisclaimer, languageCode = 'en' }: InferredBadgeProps) => {
   const [showTooltip, setShowTooltip] = useState(false);
+  const it = getInferredTranslations(languageCode);
   
   return (
     <Popover open={showTooltip} onOpenChange={setShowTooltip}>
@@ -407,7 +441,7 @@ const InferredBadge = ({ onShowDisclaimer }: InferredBadgeProps) => {
           onClick={onShowDisclaimer}
         >
           <Sparkles className="w-3 h-3" />
-          AI 추론
+          {it.aiInference}
         </button>
       </PopoverTrigger>
       <PopoverContent 
@@ -420,9 +454,9 @@ const InferredBadge = ({ onShowDisclaimer }: InferredBadgeProps) => {
             <Sparkles className="w-3 h-3 text-amber-400" />
           </div>
           <div className="flex-1">
-            <p className="text-xs font-medium text-slate-200 mb-1">AI 추론 발언</p>
+            <p className="text-xs font-medium text-slate-200 mb-1">{it.aiInferenceStatement}</p>
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              실제 발언이 아닙니다. 인물의 데이터와 성향을 분석하여 AI가 재구성한 답변입니다.
+              {it.aiInferenceDescription}
             </p>
           </div>
         </div>
@@ -437,10 +471,12 @@ interface CitationContentProps {
   content: string;
   sources?: MessageSources;
   metadata?: TurnMetadata;  // 🎯 Step 74: Grounded vs Inferred
+  languageCode?: string;
 }
 
-const CitationContent = ({ content, sources, metadata }: CitationContentProps) => {
+const CitationContent = ({ content, sources, metadata, languageCode = 'en' }: CitationContentProps) => {
   const { toast } = useToast();
+  const it = getInferredTranslations(languageCode);
   
   // 단순화: sources 배열 정규화
   const sourcesList: SourceChunk[] = (() => {
@@ -452,8 +488,8 @@ const CitationContent = ({ content, sources, metadata }: CitationContentProps) =
 
   const handleShowDisclaimer = () => {
     toast({
-      title: "AI 추론 발언",
-      description: "실제 발언이 아닙니다. 인물의 데이터와 성향을 분석하여 AI가 재구성한 답변입니다.",
+      title: it.aiInferenceStatement,
+      description: it.aiInferenceDescription,
       duration: 5000,
     });
   };
@@ -487,7 +523,7 @@ const CitationContent = ({ content, sources, metadata }: CitationContentProps) =
       {/* 🎯 Step 74: Inferred (AI 추론) - "AI 추론" 배지 표시 */}
       {isInferred && (
         <div className="mt-3 pt-2 border-t border-slate-700/50">
-          <InferredBadge onShowDisclaimer={handleShowDisclaimer} />
+          <InferredBadge onShowDisclaimer={handleShowDisclaimer} languageCode={languageCode} />
         </div>
       )}
     </div>
@@ -3150,6 +3186,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
                                     return cleanContent.trim();
                                   })()}
+                                  languageCode={countryConfig.languageCode}
                                   sources={message.sources}
                                   metadata={message.metadata}
                                 />
@@ -3171,6 +3208,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             content={message.content}
                             sources={message.sources}
                             metadata={message.metadata}
+                            languageCode={countryConfig.languageCode}
                           />
                         </div>
                       </div>
@@ -3226,6 +3264,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               content={message.content}
                               sources={message.sources}
                               metadata={message.metadata}
+                              languageCode={countryConfig.languageCode}
                             />
                           )}
                         </div>
