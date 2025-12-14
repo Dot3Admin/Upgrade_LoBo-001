@@ -191,34 +191,49 @@ export async function executeCustomSearchWithStart(
       return [];
     }
     
-    // 🎯 Step 110: 포털 메인/목록 페이지 URL 필터링 (좁은 범위만)
-    // 🎯 Step 111: 스팸/쇼핑몰 도메인 필터링 추가 (검색 결과 오염 방지)
-    const isValidArticleUrl = (itemUrl: string): boolean => {
-      const excludePatterns = [
-        /^https?:\/\/finance\.google\.com\/?\?/i, // 구글 파이낸스 메인 (쿼리 파라미터 있는 것만)
-        /news\.daum\.net\/serieslist/i,           // 다음 연재 목록 (serieslist만)
-        /news\.daum\.net\/series\/\d+$/i,         // 다음 연재 인덱스 (숫자로 끝나는 것만)
-        /kr\.tradingview\.com\/news\/top-providers\//i, // TradingView 뉴스 제공자 목록
-        /markets\.hankyung\.com\/stock\/\d+$/i,   // 한경 주식 정보 (종목 페이지)
-        // 🚫 Step 111: 스팸/쇼핑몰 도메인 차단 (SEO 스팸으로 금융 키워드 남용)
-        /\.cafe24\.com/i,                         // cafe24 쇼핑몰 플랫폼
-        /cafe24shop\.com/i,                       // cafe24 쇼핑몰
-        /hanaroherb/i,                            // 스팸 쇼핑몰
-        /\/article\/.*사용후기/i,                  // 쇼핑몰 후기 페이지
-        /\/article\/.*상품/i,                      // 쇼핑몰 상품 페이지
-        /smartstore\.naver\.com/i,                // 네이버 스마트스토어 (뉴스 아님)
-        /shopping\.naver\.com/i,                  // 네이버 쇼핑 (뉴스 아님)
-        /gmarket\.co\.kr/i,                       // G마켓 (뉴스 아님)
-        /11st\.co\.kr/i,                          // 11번가 (뉴스 아님)
-        /coupang\.com/i,                          // 쿠팡 (뉴스 아님)
-      ];
-      return !excludePatterns.some(pattern => pattern.test(itemUrl));
-    };
+    // 🎯 Step 110: 포털 메인/목록 페이지 URL 필터링
+    const step110Patterns = [
+      /^https?:\/\/finance\.google\.com\/?\?/i, // 구글 파이낸스 메인 (쿼리 파라미터 있는 것만)
+      /news\.daum\.net\/serieslist/i,           // 다음 연재 목록 (serieslist만)
+      /news\.daum\.net\/series\/\d+$/i,         // 다음 연재 인덱스 (숫자로 끝나는 것만)
+      /kr\.tradingview\.com\/news\/top-providers\//i, // TradingView 뉴스 제공자 목록
+      /markets\.hankyung\.com\/stock\/\d+$/i,   // 한경 주식 정보 (종목 페이지)
+    ];
     
-    const filteredItems = data.items.filter(item => isValidArticleUrl(item.link));
-    const filteredCount = data.items.length - filteredItems.length;
-    if (filteredCount > 0) {
-      console.log(`[🚫 Step 110] 목록/포털 페이지 ${filteredCount}개 필터링됨`);
+    // 🎯 Step 111: 스팸/쇼핑몰 도메인 차단 (도메인 기반만, 슬러그 필터링 제거)
+    const step111SpamDomains = [
+      /\.cafe24\.com/i,           // cafe24 쇼핑몰 플랫폼
+      /cafe24shop\.com/i,         // cafe24 쇼핑몰
+      /hanaroherb/i,              // 스팸 쇼핑몰 (문제 발생 원인)
+      /smartstore\.naver\.com/i,  // 네이버 스마트스토어
+      /shopping\.naver\.com/i,    // 네이버 쇼핑
+      /gmarket\.co\.kr/i,         // G마켓
+      /11st\.co\.kr/i,            // 11번가
+      /coupang\.com/i,            // 쿠팡
+      /auction\.co\.kr/i,         // 옥션
+      /interpark\.com\/shop/i,    // 인터파크 쇼핑
+    ];
+    
+    let step110Count = 0;
+    let step111Count = 0;
+    
+    const filteredItems = data.items.filter(item => {
+      if (step110Patterns.some(pattern => pattern.test(item.link))) {
+        step110Count++;
+        return false;
+      }
+      if (step111SpamDomains.some(pattern => pattern.test(item.link))) {
+        step111Count++;
+        return false;
+      }
+      return true;
+    });
+    
+    if (step110Count > 0) {
+      console.log(`[🚫 Step 110] 포털/목록 페이지 ${step110Count}개 필터링됨`);
+    }
+    if (step111Count > 0) {
+      console.log(`[🚫 Step 111] 스팸/쇼핑몰 ${step111Count}개 필터링됨`);
     }
     
     const results: SearchChunk[] = filteredItems.map(item => {
