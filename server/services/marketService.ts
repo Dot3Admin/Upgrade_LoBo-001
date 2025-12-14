@@ -1,6 +1,6 @@
-import yahooFinance from 'yahoo-finance2';
+import YahooFinance from 'yahoo-finance2';
 
-type QuoteResult = Awaited<ReturnType<typeof yahooFinance.quote>>;
+const yahooFinance = new YahooFinance();
 
 export interface StockData {
   ticker: string;
