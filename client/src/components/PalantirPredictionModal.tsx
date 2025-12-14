@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { TrendingUp, TrendingDown, Target, ChevronUp, ChevronDown, Send, Plus, Coins } from "lucide-react";
+import { TrendingUp, TrendingDown, Target, ChevronUp, ChevronDown, Send, Plus, Coins, Sparkles } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useGhostWallet } from "@/hooks/useGhostWallet";
 
@@ -21,8 +21,21 @@ interface PalantirPredictionModalProps {
   currentPrice: number;
   priceChangePercent: number;
   targetDate: string;
+  targetPriceCondition: string;
   ghostUserId?: string;
   userId?: string;
+}
+
+function parseAiTargetPrice(targetPriceCondition: string | undefined): number | null {
+  if (!targetPriceCondition) return null;
+  const match = targetPriceCondition.match(/\$?([\d.]+)/);
+  return match ? parseFloat(match[1]) : null;
+}
+
+function calculateDynamicOdds(userPredictedPrice: number, aiTargetPrice: number, currentPrice: number): number {
+  const diffPercent = Math.abs(userPredictedPrice - aiTargetPrice) / currentPrice * 100;
+  const odds = 1.1 + (diffPercent * 0.5);
+  return Math.min(10, Math.max(1.1, Math.round(odds * 100) / 100));
 }
 
 export function PalantirPredictionModal({
@@ -32,6 +45,7 @@ export function PalantirPredictionModal({
   currentPrice,
   priceChangePercent,
   targetDate,
+  targetPriceCondition,
   ghostUserId,
   userId,
 }: PalantirPredictionModalProps) {
@@ -43,6 +57,12 @@ export function PalantirPredictionModal({
   const [floatingTexts, setFloatingTexts] = useState<FloatingText[]>([]);
   const floatingIdRef = useRef(0);
   const { user } = useGhostWallet();
+  
+  const aiTargetPrice = useMemo(() => parseAiTargetPrice(targetPriceCondition), [targetPriceCondition]);
+  const aiPredictionPercent = useMemo(() => {
+    if (!aiTargetPrice) return 0;
+    return ((aiTargetPrice - currentPrice) / currentPrice) * 100;
+  }, [aiTargetPrice, currentPrice]);
 
   useEffect(() => {
     if (isOpen) {
@@ -95,7 +115,14 @@ export function PalantirPredictionModal({
 
   const currentBalance = user?.points || 0;
   const remainingBalance = currentBalance - betAmount;
-  const potentialWinnings = Math.round(betAmount * 1.95);
+  
+  const predictedPrice = currentPrice * (1 + predictionPercent / 100);
+  const dynamicOdds = useMemo(() => {
+    if (!aiTargetPrice) return 1.95;
+    return calculateDynamicOdds(predictedPrice, aiTargetPrice, currentPrice);
+  }, [predictedPrice, aiTargetPrice, currentPrice]);
+  
+  const potentialWinnings = Math.round(betAmount * dynamicOdds);
 
   const submitVoteMutation = useMutation({
     mutationFn: async (data: { roundId: number; choice: "BULL" | "BEAR"; predictionPercent: number; ghostUserId?: string; userId?: string }) => {
@@ -146,8 +173,9 @@ export function PalantirPredictionModal({
     });
   };
 
-  const predictedPrice = currentPrice * (1 + predictionPercent / 100);
   const isBullish = predictionPercent >= 0;
+  const isHighOdds = dynamicOdds >= 3.0;
+  const isLowOdds = dynamicOdds <= 1.5;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -168,6 +196,23 @@ export function PalantirPredictionModal({
               현재 {priceChangePercent >= 0 ? '+' : ''}{priceChangePercent.toFixed(2)}%
             </div>
           </div>
+          
+          {aiTargetPrice && (
+            <div className="bg-gradient-to-r from-purple-500/20 to-blue-500/20 border border-purple-500/30 rounded-lg p-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-purple-400" />
+                  <span className="text-sm text-purple-300">AI 예측 목표가</span>
+                </div>
+                <div className="text-right">
+                  <div className="text-lg font-bold text-purple-200">${aiTargetPrice.toFixed(2)}</div>
+                  <div className={`text-xs ${aiPredictionPercent >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                    {aiPredictionPercent >= 0 ? '+' : ''}{aiPredictionPercent.toFixed(1)}%
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="bg-slate-800/50 rounded-xl p-4 space-y-4">
             <div className="text-center">
@@ -240,14 +285,29 @@ export function PalantirPredictionModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-sm text-slate-400">
-            <Badge variant="outline" className={`${isBullish ? 'border-green-500/50 text-green-400 bg-green-500/10' : 'border-red-500/50 text-red-400 bg-red-500/10'}`}>
-              {isBullish ? <TrendingUp className="w-3 h-3 mr-1" /> : <TrendingDown className="w-3 h-3 mr-1" />}
-              {isBullish ? '상승' : '하락'} 예측
+          <div className="flex items-center justify-between text-sm text-slate-400">
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className={`${isBullish ? 'border-green-500/50 text-green-400 bg-green-500/10' : 'border-red-500/50 text-red-400 bg-red-500/10'}`}>
+                {isBullish ? <TrendingUp className="w-3 h-3 mr-1" /> : <TrendingDown className="w-3 h-3 mr-1" />}
+                {isBullish ? '상승' : '하락'} 예측
+              </Badge>
+              <span className="text-xs">
+                마감: {new Date(targetDate).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+              </span>
+            </div>
+            <Badge 
+              variant="outline" 
+              className={`font-bold ${
+                isHighOdds 
+                  ? 'border-orange-500/50 text-orange-400 bg-orange-500/10 animate-pulse' 
+                  : isLowOdds 
+                    ? 'border-blue-500/50 text-blue-400 bg-blue-500/10' 
+                    : 'border-yellow-500/50 text-yellow-400 bg-yellow-500/10'
+              }`}
+              data-testid="badge-dynamic-odds"
+            >
+              x{dynamicOdds.toFixed(2)}
             </Badge>
-            <span className="text-xs">
-              마감: {new Date(targetDate).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-            </span>
           </div>
 
           <div className="space-y-3">

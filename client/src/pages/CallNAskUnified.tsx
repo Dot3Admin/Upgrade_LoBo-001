@@ -734,6 +734,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     currentPrice: number;
     priceChangePercent: number;
     targetDate: string;
+    targetPriceCondition: string;
   } | null>(null);
   const [isPalantirPredictionModalOpen, setIsPalantirPredictionModalOpen] = useState(false);
   
@@ -2794,6 +2795,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           currentPrice: parseFloat(roundData.currentPrice || '0'),
                           priceChangePercent: parseFloat(roundData.priceChangePercent || '0'),
                           targetDate: roundData.targetDate,
+                          targetPriceCondition: roundData.targetPriceCondition,
                         });
                         setMessageInput(question);
                         submitQuestion(question);
@@ -3878,6 +3880,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           currentPrice={palantirRoundData.currentPrice}
           priceChangePercent={palantirRoundData.priceChangePercent}
           targetDate={palantirRoundData.targetDate}
+          targetPriceCondition={palantirRoundData.targetPriceCondition}
           ghostUserId={ghostWallet.userId || undefined}
         />
       )}
