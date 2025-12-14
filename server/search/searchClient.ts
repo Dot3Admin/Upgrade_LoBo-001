@@ -4497,16 +4497,17 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 ❌ NEVER use Korean (한국어) for any response content.
 ✅ Use ${targetLanguageName} for ALL speaker dialogue.`;
 
-  // 🎯 Step 184: US Stock Mode - 영어 이름을 한글 발음표기 + 영어 원문 형식으로 출력
+  // 🎯 Step 185: US Stock Mode - 한글 발음표기 (직책) 형식으로 출력 (아바타 아래에 직책 표시)
   const usStockModeHeader = (usTickerForLang && isKoreanLang)
     ? `🇺🇸 **[US STOCK MODE - ${usTickerForLang}]** 
-⚠️ 캐릭터 이름: 한글 발음표기 + 영어 원문 형식 필수!
+⚠️ 캐릭터 이름: 한글 발음표기 (직책) 형식 필수!
 ✅ 올바른 예시:
-   [라몬 라구아르타 (Ramon Laguarta)::펩시코 CEO::🏢::protagonist] 대화 내용...
-   [팀 쿡 (Tim Cook)::애플 CEO::🍎::protagonist] 대화 내용...
-   [마이크 시버트 (Mike Sievert)::T-Mobile CEO::📱::antagonist] 대화 내용...
-❌ 금지: "애널리스트 1", "주식 분석가", "Analyst" 같은 익명 캐릭터
-❌ 금지: 영어 이름만 사용 (반드시 한글 발음표기 포함!)
+   [라몬 라구아르타 (펩시코 CEO)::🏢::protagonist] 대화 내용...
+   [팀 쿡 (애플 CEO)::🍎::protagonist] 대화 내용...
+   [마이크 시버트 (T-Mobile CEO)::📱::antagonist] 대화 내용...
+   [짐 크레이머 (CNBC 앵커)::📺::neutral] 대화 내용...
+❌ 금지: "애널리스트 1", "주식 분석가" 같은 익명 캐릭터
+❌ 금지: 괄호 안에 영어 이름 넣기 (직책만 넣을 것!)
 ⚠️ 모든 대화 내용은 한국어로 발언`
     : '';
   
@@ -5020,16 +5021,17 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 - English speakers (Trump, Musk, etc.): Respond naturally in English
 - Non-English speakers: Respond in ${targetLanguageName} translation`;
 
-  // 🎯 Step 184: US Stock Mode - 영어 이름을 한글 발음표기 + 영어 원문 형식으로 출력
+  // 🎯 Step 185: US Stock Mode - 한글 발음표기 (직책) 형식으로 출력 (아바타 아래에 직책 표시)
   const usStockModeHeader = (usTickerForLang && isKoreanLangFallback)
     ? `🇺🇸 **[US STOCK MODE - ${usTickerForLang}]** 
-⚠️ 캐릭터 이름: 한글 발음표기 + 영어 원문 형식 필수!
+⚠️ 캐릭터 이름: 한글 발음표기 (직책) 형식 필수!
 ✅ 올바른 예시:
-   [라몬 라구아르타 (Ramon Laguarta)::펩시코 CEO::🏢::protagonist] 대화 내용...
-   [팀 쿡 (Tim Cook)::애플 CEO::🍎::protagonist] 대화 내용...
-   [마이크 시버트 (Mike Sievert)::T-Mobile CEO::📱::antagonist] 대화 내용...
-❌ 금지: "애널리스트 1", "주식 분석가", "Analyst" 같은 익명 캐릭터
-❌ 금지: 영어 이름만 사용 (반드시 한글 발음표기 포함!)
+   [라몬 라구아르타 (펩시코 CEO)::🏢::protagonist] 대화 내용...
+   [팀 쿡 (애플 CEO)::🍎::protagonist] 대화 내용...
+   [마이크 시버트 (T-Mobile CEO)::📱::antagonist] 대화 내용...
+   [짐 크레이머 (CNBC 앵커)::📺::neutral] 대화 내용...
+❌ 금지: "애널리스트 1", "주식 분석가" 같은 익명 캐릭터
+❌ 금지: 괄호 안에 영어 이름 넣기 (직책만 넣을 것!)
 ⚠️ 모든 대화 내용은 한국어로 발언`
     : '';
   
