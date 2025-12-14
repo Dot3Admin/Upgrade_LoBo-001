@@ -3,6 +3,7 @@ import { predictionRounds, knowledgeItems, predictionVotes, priceHistory, type C
 import { eq, desc, and, sql } from 'drizzle-orm';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import cron from 'node-cron';
+import { detectVIPsFromNews, VIPParticipant } from './characterOrchestrator';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -184,8 +185,35 @@ interface DynamicPersonas {
   BEAR: DynamicPersona;
 }
 
-// Generate dynamic personas from recent Palantir news
-async function getDynamicPersonas(ticker: string = "PLTR"): Promise<DynamicPersonas | null> {
+// Extended Dynamic Persona interface with VIP guests
+interface ExtendedDynamicPersonas extends DynamicPersonas {
+  guests: VIPParticipant[];
+}
+
+// Determine if VIP has bullish stance (explicit keywords required)
+function hasBullishStance(vip: VIPParticipant): boolean {
+  const stance = (vip.publicStance || '').toLowerCase();
+  const style = (vip.style || '').toLowerCase();
+  const combined = `${stance} ${style}`;
+  
+  const bullishKeywords = ['낙관', '성장', '상승', '매수', '강세', '긍정', '상향', '지지',
+                           'bullish', 'optimistic', 'growth', 'buy', 'positive', 'upside', 'support'];
+  return bullishKeywords.some(kw => combined.includes(kw));
+}
+
+// Determine if VIP has bearish stance (explicit keywords required)
+function hasBearishStance(vip: VIPParticipant): boolean {
+  const stance = (vip.publicStance || '').toLowerCase();
+  const style = (vip.style || '').toLowerCase();
+  const combined = `${stance} ${style}`;
+  
+  const bearishKeywords = ['비관', '위험', '하락', '매도', '약세', '부정', '하향', '우려', '회의', '경고',
+                           'bearish', 'pessimistic', 'risk', 'sell', 'negative', 'downside', 'warning', 'skeptical'];
+  return bearishKeywords.some(kw => combined.includes(kw));
+}
+
+// Generate dynamic personas using LLM-Native VIP Detection (characterOrchestrator)
+async function getDynamicPersonas(ticker: string = "PLTR"): Promise<ExtendedDynamicPersonas | null> {
   try {
     const knowledge = await getRelevantKnowledge(ticker);
     if (knowledge.length === 0) {
@@ -193,128 +221,127 @@ async function getDynamicPersonas(ticker: string = "PLTR"): Promise<DynamicPerso
       return null;
     }
     
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
-    const prompt = `다음 팔란티어(PLTR) 관련 뉴스/정보에서 토론에 참여할 적합한 인물 2명을 추출하세요.
-
-뉴스/정보 내용:
-${knowledge.join('\n')}
-
-규칙:
-1. 상승론자(BULL)와 하락론자(BEAR) 각 1명씩 추출
-2. 정치인은 팔란티어/PLTR을 구체적으로 언급한 경우에만 포함
-3. 관련성 높은 인물 우선순위:
-   - 팔란티어 경영진 (Alex Karp, Peter Thiel 등)
-   - 월가 애널리스트 (구체적 이름이 있으면 사용)
-   - 기관투자자 (Ark Invest, Cathie Wood 등)
-   - 팔란티어 관련 발언이 있는 기업인/인사
-4. 뉴스에서 인물을 추출할 수 없으면 null 반환
-
-JSON 형식으로만 반환 (추출 불가시 null):
-{
-  "BULL": {
-    "name": "한글 이름",
-    "nameEn": "English Name",
-    "role": "직함/역할",
-    "style": "말투 스타일 (예: 철학적, 공격적, 데이터 중심)",
-    "keywords": ["관련 키워드1", "키워드2", "키워드3"],
-    "tone": "어조 설명",
-    "statement": "뉴스에서 발췌한 실제 발언 요약 (있는 경우)"
-  },
-  "BEAR": {
-    "name": "한글 이름",
-    "nameEn": "English Name", 
-    "role": "직함/역할",
-    "style": "말투 스타일",
-    "keywords": ["관련 키워드1", "키워드2", "키워드3"],
-    "tone": "어조 설명",
-    "statement": "뉴스에서 발췌한 실제 발언 요약 (있는 경우)"
-  }
-}`;
+    const newsContent = knowledge.join('\n\n');
     
-    const result = await model.generateContent(prompt);
-    const text = result.response.text();
+    // Use characterOrchestrator's LLM-Native VIP Detection
+    console.log('[Palantir] Using characterOrchestrator for VIP detection...');
+    const detectedVIPs = await detectVIPsFromNews(newsContent, ticker, 'ko');
     
-    // Handle null response
-    if (text.trim().toLowerCase() === 'null') {
-      console.log('[Palantir] AI returned null - no suitable personas found in news');
+    if (detectedVIPs.length === 0) {
+      console.log('[Palantir] No VIPs detected in news, using default personas');
       return null;
     }
     
-    const jsonMatch = text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      console.log('[Palantir] Failed to parse dynamic personas JSON');
+    // Strict role assignment: only assign if stance is explicitly clear
+    let bullCandidate: VIPParticipant | null = null;
+    let bearCandidate: VIPParticipant | null = null;
+    const additionalGuests: VIPParticipant[] = [];
+    
+    for (const vip of detectedVIPs) {
+      const isBullish = hasBullishStance(vip);
+      const isBearish = hasBearishStance(vip);
+      
+      // Only assign if stance is unambiguous (not both bullish and bearish)
+      if (isBullish && !isBearish && !bullCandidate) {
+        bullCandidate = vip;
+        console.log(`[Palantir] Assigned ${vip.name} as BULL (stance: ${vip.publicStance?.substring(0, 50)}...)`);
+      } else if (isBearish && !isBullish && !bearCandidate) {
+        bearCandidate = vip;
+        console.log(`[Palantir] Assigned ${vip.name} as BEAR (stance: ${vip.publicStance?.substring(0, 50)}...)`);
+      } else {
+        // Ambiguous or already assigned - add to guests for potential use
+        additionalGuests.push(vip);
+        console.log(`[Palantir] ${vip.name} added as guest (ambiguous or role already filled)`);
+      }
+    }
+    
+    // If we don't have BOTH a clear bull AND a clear bear, fall back to defaults
+    // This ensures debate always has contrasting viewpoints
+    if (!bullCandidate || !bearCandidate) {
+      console.log('[Palantir] Could not find clear bull/bear pair, falling back to default personas');
+      
+      // If we have one VIP with clear stance, use them; otherwise use all defaults
+      if (bullCandidate && !bearCandidate) {
+        return {
+          BULL: {
+            name: bullCandidate.name,
+            nameEn: bullCandidate.nameEn,
+            role: "BULL",
+            avatar: bullCandidate.avatar || `https://api.dicebear.com/7.x/personas/svg?seed=${encodeURIComponent(bullCandidate.nameEn)}&backgroundColor=4ade80`,
+            style: bullCandidate.style,
+            keywords: [],
+            tone: bullCandidate.tone,
+            statement: bullCandidate.publicStance
+          },
+          BEAR: {
+            name: PERSONAS.BEAR.name,
+            nameEn: PERSONAS.BEAR.nameEn,
+            role: "BEAR",
+            avatar: PERSONAS.BEAR.avatar,
+            style: PERSONAS.BEAR.style,
+            keywords: PERSONAS.BEAR.keywords,
+            tone: PERSONAS.BEAR.tone
+          },
+          guests: additionalGuests
+        };
+      }
+      
+      if (bearCandidate && !bullCandidate) {
+        return {
+          BULL: {
+            name: PERSONAS.BULL.name,
+            nameEn: PERSONAS.BULL.nameEn,
+            role: "BULL",
+            avatar: PERSONAS.BULL.avatar,
+            style: PERSONAS.BULL.style,
+            keywords: PERSONAS.BULL.keywords,
+            tone: PERSONAS.BULL.tone
+          },
+          BEAR: {
+            name: bearCandidate.name,
+            nameEn: bearCandidate.nameEn,
+            role: "BEAR",
+            avatar: bearCandidate.avatar || `https://api.dicebear.com/7.x/personas/svg?seed=${encodeURIComponent(bearCandidate.nameEn)}&backgroundColor=f87171`,
+            style: bearCandidate.style,
+            keywords: [],
+            tone: bearCandidate.tone,
+            statement: bearCandidate.publicStance
+          },
+          guests: additionalGuests
+        };
+      }
+      
+      // No clear candidates - return null to use full defaults
       return null;
     }
     
-    const parsed = JSON.parse(jsonMatch[0]);
-    
-    // Validate structure
-    if (!parsed.BULL || !parsed.BEAR) {
-      console.log('[Palantir] Invalid persona structure');
-      return null;
-    }
-    
-    // Filter politicians without direct Palantir statements
-    const politicianKeywords = ['대통령', '장관', '의원', '국회', 'President', 'Senator', 'Congress', 'Secretary'];
-    
-    const isPolitician = (name: string, role: string) => {
-      return politicianKeywords.some(kw => 
-        name.includes(kw) || role.includes(kw)
-      );
-    };
-    
-    const hasPalantirStatement = (persona: any) => {
-      if (!persona.statement || persona.statement.length < 10) return false;
-      const statement = persona.statement.toLowerCase();
-      const palantirKeywords = ['팔란티어', 'palantir', 'pltr'];
-      return palantirKeywords.some(kw => statement.includes(kw));
-    };
-    
-    // If BULL is politician without Palantir-specific statement, skip dynamic personas
-    if (isPolitician(parsed.BULL.name, parsed.BULL.role) && !hasPalantirStatement(parsed.BULL)) {
-      console.log('[Palantir] BULL is politician without Palantir-specific statement, using defaults');
-      return null;
-    }
-    
-    // If BEAR is politician without Palantir-specific statement, skip dynamic personas
-    if (isPolitician(parsed.BEAR.name, parsed.BEAR.role) && !hasPalantirStatement(parsed.BEAR)) {
-      console.log('[Palantir] BEAR is politician without Palantir-specific statement, using defaults');
-      return null;
-    }
-    
-    // Log when a politician passes the filter for auditability
-    if (isPolitician(parsed.BULL.name, parsed.BULL.role)) {
-      console.log(`[Palantir] Politician ${parsed.BULL.name} included - has Palantir statement: "${parsed.BULL.statement?.substring(0, 50)}..."`);
-    }
-    if (isPolitician(parsed.BEAR.name, parsed.BEAR.role)) {
-      console.log(`[Palantir] Politician ${parsed.BEAR.name} included - has Palantir statement: "${parsed.BEAR.statement?.substring(0, 50)}..."`);
-    }
-    
-    // Build dynamic personas object
-    const dynamicPersonas: DynamicPersonas = {
+    // Both roles clearly assigned - build full dynamic personas
+    const dynamicPersonas: ExtendedDynamicPersonas = {
       BULL: {
-        name: parsed.BULL.name || PERSONAS.BULL.name,
-        nameEn: parsed.BULL.nameEn || PERSONAS.BULL.nameEn,
+        name: bullCandidate.name,
+        nameEn: bullCandidate.nameEn,
         role: "BULL",
-        avatar: `https://api.dicebear.com/7.x/personas/svg?seed=${encodeURIComponent(parsed.BULL.nameEn || 'bull')}&backgroundColor=4ade80`,
-        style: parsed.BULL.style || PERSONAS.BULL.style,
-        keywords: parsed.BULL.keywords || PERSONAS.BULL.keywords,
-        tone: parsed.BULL.tone || PERSONAS.BULL.tone,
-        statement: parsed.BULL.statement
+        avatar: bullCandidate.avatar || `https://api.dicebear.com/7.x/personas/svg?seed=${encodeURIComponent(bullCandidate.nameEn)}&backgroundColor=4ade80`,
+        style: bullCandidate.style,
+        keywords: [],
+        tone: bullCandidate.tone,
+        statement: bullCandidate.publicStance
       },
       BEAR: {
-        name: parsed.BEAR.name || PERSONAS.BEAR.name,
-        nameEn: parsed.BEAR.nameEn || PERSONAS.BEAR.nameEn,
+        name: bearCandidate.name,
+        nameEn: bearCandidate.nameEn,
         role: "BEAR",
-        avatar: `https://api.dicebear.com/7.x/personas/svg?seed=${encodeURIComponent(parsed.BEAR.nameEn || 'bear')}&backgroundColor=f87171`,
-        style: parsed.BEAR.style || PERSONAS.BEAR.style,
-        keywords: parsed.BEAR.keywords || PERSONAS.BEAR.keywords,
-        tone: parsed.BEAR.tone || PERSONAS.BEAR.tone,
-        statement: parsed.BEAR.statement
-      }
+        avatar: bearCandidate.avatar || `https://api.dicebear.com/7.x/personas/svg?seed=${encodeURIComponent(bearCandidate.nameEn)}&backgroundColor=f87171`,
+        style: bearCandidate.style,
+        keywords: [],
+        tone: bearCandidate.tone,
+        statement: bearCandidate.publicStance
+      },
+      guests: additionalGuests
     };
     
-    console.log(`[Palantir] Dynamic personas: ${dynamicPersonas.BULL.name} (BULL) vs ${dynamicPersonas.BEAR.name} (BEAR)`);
+    console.log(`[Palantir] VIP personas confirmed: ${dynamicPersonas.BULL.name} (BULL) vs ${dynamicPersonas.BEAR.name} (BEAR)`);
+    
     return dynamicPersonas;
   } catch (error) {
     console.error('[Palantir] Error getting dynamic personas:', error);
