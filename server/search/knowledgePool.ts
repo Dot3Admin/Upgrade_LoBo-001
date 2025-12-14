@@ -37,6 +37,9 @@ export interface KnowledgePool {
   nextSearchInterval: number;  // 다음 검색까지 필요한 턴 수
   nextSearchTurn: number;      // 다음 검색이 트리거될 턴 번호
   searchCount: number;         // 지금까지 수행한 deep search 횟수
+  // 🎯 Step 114 v4: 초기화 시 감지된 US 티커/로케일 저장 (Deep Search 재사용)
+  detectedTicker?: string;     // 감지된 US 티커 (예: "AVGO")
+  searchLocale?: 'en' | 'ko';  // 검색 언어 ('en' = US 주식, 'ko' = 한국)
 }
 
 export interface AgentState {
@@ -146,6 +149,13 @@ export async function initializeKnowledgePool(
   // - sourceUrl이 있으면 URL 기반 캐시 조회 (동일 뉴스 = 동일 캐시)
   // - 없으면 기존처럼 질문 텍스트로 조회
   // ═══════════════════════════════════════════════════════════════════════════
+  // 🎯 Step 114 v4: 캐시 HIT 경로에서도 티커 감지 (Deep Search에서 재사용)
+  const earlyDetectedTicker = extractUSTickerFromTopic(topic);
+  const earlySearchLocale = earlyDetectedTicker ? 'en' as const : undefined;
+  if (earlyDetectedTicker) {
+    console.log(`[🇺🇸 Step 114 v4] 캐시 경로 US 티커 감지: "${earlyDetectedTicker}"`);
+  }
+  
   try {
     const cached = await getOriginalQueryCache(topic, sourceUrl);
     if (cached && !cached.isStale && cached.results.length > 0) {
@@ -172,7 +182,10 @@ export async function initializeKnowledgePool(
         agentStates: new Map(),
         nextSearchInterval: 2,
         nextSearchTurn: 2,
-        searchCount: 0
+        searchCount: 0,
+        // 🎯 Step 114 v4: 캐시 HIT 시에도 티커/로케일 저장
+        detectedTicker: earlyDetectedTicker || undefined,
+        searchLocale: earlySearchLocale || undefined
       };
       
       activePools.set(poolId, pool);
@@ -295,7 +308,10 @@ export async function initializeKnowledgePool(
     // 지수적 검색: 첫 검색은 2턴 후, 이후 4, 8, 16...
     nextSearchInterval: 2,
     nextSearchTurn: 2,
-    searchCount: 0
+    searchCount: 0,
+    // 🎯 Step 114 v4: 초기화 시 감지된 US 티커/로케일 저장 (Deep Search 재사용)
+    detectedTicker: detectedTicker || undefined,
+    searchLocale: searchLocale || undefined
   };
   
   activePools.set(poolId, pool);
@@ -423,6 +439,17 @@ export async function checkAndPerformDeepSearch(
   console.log(`[🧠 Knowledge Pool] 🔍 Progressive Deep Search #${searchCount} 실행 (turnCount: ${pool.turnCount})`);
   
   // ═══════════════════════════════════════════════════════════════════════════
+  // 🎯 Step 114 v4: 저장된 티커/로케일 사용 (fallback: 현재 topic에서 재감지)
+  // pool.searchLocale은 initializeKnowledgePool에서 저장된 값
+  // ═══════════════════════════════════════════════════════════════════════════
+  const detectedTicker = pool.detectedTicker || extractUSTickerFromTopic(pool.topic);
+  // pool.searchLocale이 'en'인 경우에만 영어, 그 외는 한국어 기본
+  const searchLocale: 'en' | 'ko' | undefined = pool.searchLocale === 'en' ? 'en' : (detectedTicker ? 'en' : undefined);
+  if (detectedTicker) {
+    console.log(`[🇺🇸 Step 114 v4] Deep Search US 티커: "${detectedTicker}" (from ${pool.detectedTicker ? 'pool' : 're-detect'}) → 영어 검색 모드`);
+  }
+  
+  // ═══════════════════════════════════════════════════════════════════════════
   // 📊 스케일링 볼륨: searchCount에 따라 검색량 증가
   // ═══════════════════════════════════════════════════════════════════════════
   const baseResults = 8;
@@ -453,31 +480,67 @@ export async function checkAndPerformDeepSearch(
   
   const coreKeywords = [...new Set([...currentKeywords.slice(0, 3), ...topicKeywords.slice(0, 2)])];
   
-  if (coreKeywords.length === 0) {
+  if (coreKeywords.length === 0 && !detectedTicker) {
     console.log(`[🧠 Knowledge Pool] ⚠️ No valid keywords - skipping Deep Search`);
     return { shouldSearch: false, newChunks: [], perspectiveSeeds: [] };
   }
   
   // ═══════════════════════════════════════════════════════════════════════════
+  // 🎯 Step 114 v4: US 티커 감지 시 영어 키워드 사용 (Hangul 키워드 대신)
+  // ticker + 영문 컨텍스트 추출로 영어 검색 결과 품질 향상
+  // ═══════════════════════════════════════════════════════════════════════════
+  let queryKeywords: string;
+  if (searchLocale === 'en' && detectedTicker) {
+    // 🇺🇸 영어 키워드: 티커 + 영문 단어만 추출
+    const englishWords = pool.topic.match(/[a-zA-Z]{2,}/g) || [];
+    const cleanEnglishWords = englishWords.filter(w => 
+      !['the', 'is', 'are', 'of', 'and', 'or', 'in', 'to', 'for'].includes(w.toLowerCase())
+    );
+    // 티커를 먼저, 그 다음 영문 단어들
+    queryKeywords = [detectedTicker, ...cleanEnglishWords.slice(0, 2)].join(' ');
+    console.log(`[🇺🇸 Step 114 v4] 영어 검색 키워드: "${queryKeywords}"`);
+  } else {
+    // 🇰🇷 한국어 키워드: 기존 방식
+    queryKeywords = coreKeywords.join(' ');
+  }
+  
+  // ═══════════════════════════════════════════════════════════════════════════
   // 🌐 수평 확장 쿼리 (관련 조직, 인물, 분야)
+  // 🎯 Step 114 v4: US 티커 감지 시 영어 쿼리 생성
   // ═══════════════════════════════════════════════════════════════════════════
   const horizontalQueries: string[] = [];
   
-  // 관련 조직/단체 검색
-  if (entities.length > 0) {
-    horizontalQueries.push(`${entities[0]} 관련 조직 단체 배경 2025`);
+  if (searchLocale === 'en') {
+    // 🇺🇸 US 주식: 영어 쿼리 (ticker + 영문 키워드)
+    horizontalQueries.push(`${queryKeywords} related companies organizations 2025`);
+    horizontalQueries.push(`${queryKeywords} analysts experts opinions outlook`);
+    horizontalQueries.push(`${queryKeywords} criticism concerns risks negative`);
+  } else {
+    // 🇰🇷 한국어 쿼리 (기존)
+    if (entities.length > 0) {
+      horizontalQueries.push(`${entities[0]} 관련 조직 단체 배경 2025`);
+    }
+    horizontalQueries.push(`${queryKeywords} 관련 인물 전문가 입장`);
+    horizontalQueries.push(`${queryKeywords} 반대 의견 비판 논란`);
   }
-  horizontalQueries.push(`${coreKeywords.join(' ')} 관련 인물 전문가 입장`);
-  horizontalQueries.push(`${coreKeywords.join(' ')} 반대 의견 비판 논란`);
   
   // ═══════════════════════════════════════════════════════════════════════════
   // 📉 수직 확장 쿼리 (근본 원인, 심층 분석)
+  // 🎯 Step 114 v4: US 티커 감지 시 영어 쿼리 생성
   // ═══════════════════════════════════════════════════════════════════════════
   const verticalQueries: string[] = [];
   
-  verticalQueries.push(`${coreKeywords.join(' ')} 근본 원인 배경 역사`);
-  verticalQueries.push(`${coreKeywords.join(' ')} 심층 분석 통계 데이터 2025`);
-  verticalQueries.push(`${coreKeywords.join(' ')} 전문가 분석 해설 의견`);
+  if (searchLocale === 'en') {
+    // 🇺🇸 US 주식: 영어 쿼리 (ticker + 영문 키워드)
+    verticalQueries.push(`${queryKeywords} history background fundamentals`);
+    verticalQueries.push(`${queryKeywords} statistics data earnings 2024 2025`);
+    verticalQueries.push(`${queryKeywords} analyst ratings price target forecast`);
+  } else {
+    // 🇰🇷 한국어 쿼리 (기존)
+    verticalQueries.push(`${queryKeywords} 근본 원인 배경 역사`);
+    verticalQueries.push(`${queryKeywords} 심층 분석 통계 데이터 2025`);
+    verticalQueries.push(`${queryKeywords} 전문가 분석 해설 의견`);
+  }
   
   console.log(`[🌐 Horizontal] ${horizontalQueries.length}개 쿼리: ${horizontalQueries.map(q => q.slice(0, 30)).join(' | ')}`);
   console.log(`[📉 Vertical] ${verticalQueries.length}개 쿼리: ${verticalQueries.map(q => q.slice(0, 30)).join(' | ')}`);
@@ -489,10 +552,10 @@ export async function checkAndPerformDeepSearch(
   const allNewChunks: KnowledgeChunk[] = [];
   
   try {
-    // 수평 검색 (병렬)
+    // 수평 검색 (병렬) - 🎯 Step 114 v3: locale 파라미터 전달
     const horizontalPromises = horizontalQueries.map(async (query) => {
       try {
-        const chunks = await executeGoogleSearch(query, maxResultsPerQuery, true, false);
+        const chunks = await executeGoogleSearch(query, maxResultsPerQuery, true, false, false, false, searchLocale);
         return chunks.map(c => ({
           ...c,
           queryType: 'horizontal' as const,
@@ -505,10 +568,10 @@ export async function checkAndPerformDeepSearch(
       }
     });
     
-    // 수직 검색 (병렬)
+    // 수직 검색 (병렬) - 🎯 Step 114 v3: locale 파라미터 전달
     const verticalPromises = verticalQueries.map(async (query) => {
       try {
-        const chunks = await executeGoogleSearch(query, maxResultsPerQuery, true, false);
+        const chunks = await executeGoogleSearch(query, maxResultsPerQuery, true, false, false, false, searchLocale);
         return chunks.map(c => ({
           ...c,
           queryType: 'vertical' as const,
