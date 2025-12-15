@@ -3,9 +3,10 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { useToast } from "@/hooks/use-toast";
-import { Target, Send, Plus, Minus, TrendingUp, BarChart3 } from "lucide-react";
+import { Target, Send, Plus, TrendingUp, BarChart3 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useGhostWallet } from "@/hooks/useGhostWallet";
+import { useTranslation } from "react-i18next";
 
 interface FloatingText {
   id: number;
@@ -34,6 +35,7 @@ export function StockPredictionModal({
   ghostUserId,
   userId,
 }: StockPredictionModalProps) {
+  const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [predictionPercent, setPredictionPercent] = useState(0);
@@ -42,6 +44,8 @@ export function StockPredictionModal({
   const [floatingTexts, setFloatingTexts] = useState<FloatingText[]>([]);
   const floatingIdRef = useRef(0);
   const { user } = useGhostWallet();
+
+  const currentLang = i18n.language || 'ko';
 
   useEffect(() => {
     if (isOpen) {
@@ -56,8 +60,8 @@ export function StockPredictionModal({
     const maxBet = user?.points || 1000;
     if (betAmount + 50 > maxBet) {
       toast({
-        title: "잔액 부족",
-        description: `최대 ${maxBet} MANA까지 배팅 가능합니다.`,
+        title: t('stockPrediction.insufficientBalance'),
+        description: t('stockPrediction.maxBetMessage', { max: maxBet }),
         variant: "destructive",
       });
       return;
@@ -76,8 +80,8 @@ export function StockPredictionModal({
   const handleReduceBet = () => {
     if (betAmount <= 50) {
       toast({
-        title: "최소 배팅",
-        description: "최소 배팅 금액은 50 MANA입니다.",
+        title: t('stockPrediction.minBet'),
+        description: t('stockPrediction.minBetMessage'),
         variant: "destructive",
       });
       return;
@@ -131,8 +135,12 @@ export function StockPredictionModal({
       queryClient.invalidateQueries({ queryKey: ["/api/ghost/init"] });
       setHasVoted(true);
       toast({
-        title: "예측 완료!",
-        description: `${ticker} ${predictionPercent >= 0 ? '상승' : '하락'} ${Math.abs(predictionPercent).toFixed(1)}% 예측이 등록되었습니다.`,
+        title: t('stockPrediction.predictionCompleted'),
+        description: t('stockPrediction.predictionRegistered', {
+          ticker,
+          direction: predictionPercent >= 0 ? t('stockPrediction.up') : t('stockPrediction.down'),
+          percent: Math.abs(predictionPercent).toFixed(1)
+        }),
       });
       setTimeout(() => {
         onClose();
@@ -140,7 +148,7 @@ export function StockPredictionModal({
     },
     onError: (error: Error) => {
       toast({
-        title: "오류",
+        title: t('stockPrediction.error'),
         description: error.message,
         variant: "destructive",
       });
@@ -162,14 +170,20 @@ export function StockPredictionModal({
 
   const formatDateTime = () => {
     const now = new Date();
-    return now.toLocaleDateString('en-US', { 
+    const locale = currentLang === 'ko' ? 'ko-KR' : currentLang === 'jp' ? 'ja-JP' : 'en-US';
+    return now.toLocaleDateString(locale, { 
       month: 'short', 
       day: 'numeric' 
-    }) + ', ' + now.toLocaleTimeString('en-US', { 
+    }) + ', ' + now.toLocaleTimeString(locale, { 
       hour: 'numeric', 
       minute: '2-digit',
       hour12: true 
     });
+  };
+
+  const formatTargetDate = () => {
+    const locale = currentLang === 'ko' ? 'ko-KR' : currentLang === 'jp' ? 'ja-JP' : 'en-US';
+    return targetDate.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
   };
 
   return (
@@ -179,7 +193,7 @@ export function StockPredictionModal({
           <div className="flex items-center gap-2">
             <Target className="w-5 h-5 text-yellow-400" />
             <h2 className="text-lg font-bold tracking-wide">
-              {companyName.toUpperCase()} ({ticker}) PRICE PREDICTION
+              {companyName.toUpperCase()} ({ticker}) {t('stockPrediction.title')}
             </h2>
           </div>
 
@@ -200,14 +214,14 @@ export function StockPredictionModal({
               <div className="flex items-center gap-2">
                 <TrendingUp className="w-5 h-5 text-cyan-400" />
                 <div>
-                  <div className="text-sm font-medium text-cyan-400">AI Forecast</div>
-                  <div className="text-xs text-slate-400">AI Target:</div>
+                  <div className="text-sm font-medium text-cyan-400">{t('stockPrediction.aiForecast')}</div>
+                  <div className="text-xs text-slate-400">{t('stockPrediction.aiTarget')}</div>
                 </div>
               </div>
               <div className="text-right">
                 <div className="text-2xl font-bold text-white">${aiTargetPrice.toFixed(2)}</div>
                 <div className="text-sm text-green-400">
-                  +{aiPredictionPercent.toFixed(1)}% ({targetDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})
+                  +{aiPredictionPercent.toFixed(1)}% ({formatTargetDate()})
                 </div>
               </div>
             </div>
@@ -217,13 +231,13 @@ export function StockPredictionModal({
               data-testid="button-toggle-prediction"
             >
               <BarChart3 className="w-4 h-4" />
-              Prediction
+              {t('stockPrediction.prediction')}
             </button>
           </div>
 
           <div className="text-center space-y-2">
             <div className="text-slate-400 text-sm">
-              Expected Target: <span className="text-cyan-400 font-semibold">${predictedPrice.toFixed(2)}</span>
+              {t('stockPrediction.expectedTarget')} <span className="text-cyan-400 font-semibold">${predictedPrice.toFixed(2)}</span>
             </div>
             
             <div className={`text-5xl font-bold ${predictionPercent >= 0 ? 'text-green-400' : 'text-red-400'}`}>
@@ -250,7 +264,7 @@ export function StockPredictionModal({
           <div className="flex justify-center">
             <div className="border-2 border-slate-600 rounded-lg px-6 py-3 text-center">
               <div className="text-2xl font-bold text-white">x{dynamicOdds.toFixed(2)}</div>
-              <div className="text-xs text-slate-400">Odds</div>
+              <div className="text-xs text-slate-400">{t('stockPrediction.odds')}</div>
             </div>
           </div>
 
@@ -260,7 +274,7 @@ export function StockPredictionModal({
                 <span className="text-[10px] font-bold text-white">M</span>
               </div>
               <span className="text-sm text-slate-300">
-                Betting: <span className="text-orange-400 font-bold">{betAmount}</span> MANA
+                {t('stockPrediction.betting')} <span className="text-orange-400 font-bold">{betAmount}</span> MANA
               </span>
             </div>
             
@@ -306,11 +320,11 @@ export function StockPredictionModal({
                 {voteMutation.isPending ? (
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 ) : hasVoted ? (
-                  "완료!"
+                  t('stockPrediction.completed')
                 ) : (
                   <>
                     <Send className="w-4 h-4 mr-2" />
-                    PLACE PREDICTION
+                    {t('stockPrediction.placePrediction')}
                   </>
                 )}
               </Button>

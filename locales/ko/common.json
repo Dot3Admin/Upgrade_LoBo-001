@@ -64,5 +64,25 @@
   "added": "님을 초대 목록에 추가했습니다.",
   "all": "전체",
   "logout": "로그아웃",
-  "loading": "로딩 중..."
+  "loading": "로딩 중...",
+  "stockPrediction": {
+    "title": "주가 예측",
+    "aiForecast": "AI 예측",
+    "aiTarget": "AI 목표가:",
+    "expectedTarget": "예측 목표가:",
+    "prediction": "예측",
+    "odds": "배당률",
+    "betting": "배팅:",
+    "placePrediction": "예측 등록",
+    "completed": "완료!",
+    "insufficientBalance": "잔액 부족",
+    "maxBetMessage": "최대 {{max}} MANA까지 배팅 가능합니다.",
+    "minBet": "최소 배팅",
+    "minBetMessage": "최소 배팅 금액은 50 MANA입니다.",
+    "predictionCompleted": "예측 완료!",
+    "predictionRegistered": "{{ticker}} {{direction}} {{percent}}% 예측이 등록되었습니다.",
+    "up": "상승",
+    "down": "하락",
+    "error": "오류"
+  }
 }

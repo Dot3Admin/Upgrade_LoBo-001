@@ -64,5 +64,25 @@
   "added": " has been added to the invitation list.",
   "all": "All",
   "logout": "logout",
-  "loading": "Loading..."
+  "loading": "Loading...",
+  "stockPrediction": {
+    "title": "PRICE PREDICTION",
+    "aiForecast": "AI Forecast",
+    "aiTarget": "AI Target:",
+    "expectedTarget": "Expected Target:",
+    "prediction": "Prediction",
+    "odds": "Odds",
+    "betting": "Betting:",
+    "placePrediction": "PLACE PREDICTION",
+    "completed": "Done!",
+    "insufficientBalance": "Insufficient Balance",
+    "maxBetMessage": "Maximum {{max}} MANA betting available.",
+    "minBet": "Minimum Bet",
+    "minBetMessage": "Minimum bet amount is 50 MANA.",
+    "predictionCompleted": "Prediction Completed!",
+    "predictionRegistered": "{{ticker}} {{direction}} {{percent}}% prediction registered.",
+    "up": "up",
+    "down": "down",
+    "error": "Error"
+  }
 }

@@ -62,5 +62,27 @@
   "invite": "招待",
   "retry": "再入力",
   "added": "さんを招待リストに追加しました。",
-  "all": "全て"
+  "all": "全て",
+  "logout": "ログアウト",
+  "loading": "読み込み中...",
+  "stockPrediction": {
+    "title": "株価予測",
+    "aiForecast": "AI予測",
+    "aiTarget": "AI目標価格:",
+    "expectedTarget": "予測目標価格:",
+    "prediction": "予測",
+    "odds": "倍率",
+    "betting": "ベット:",
+    "placePrediction": "予測を登録",
+    "completed": "完了！",
+    "insufficientBalance": "残高不足",
+    "maxBetMessage": "最大{{max}} MANAまでベット可能です。",
+    "minBet": "最小ベット",
+    "minBetMessage": "最小ベット金額は50 MANAです。",
+    "predictionCompleted": "予測完了！",
+    "predictionRegistered": "{{ticker}} {{direction}} {{percent}}% 予測が登録されました。",
+    "up": "上昇",
+    "down": "下落",
+    "error": "エラー"
+  }
 }
