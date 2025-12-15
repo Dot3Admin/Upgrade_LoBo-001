@@ -1281,12 +1281,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     const isInitialLoad = displayedMessages.length === 0 && newMessages.length > 1;
     
     if (isInitialLoad) {
-      // 초기 로드: 모든 메시지 즉시 표시 (sources 포함)
-      console.log(`[🎬 Step 44] 초기 로드: ${newMessages.length}개 메시지 즉시 표시`);
-      setDisplayedMessages(messages);
-      messageQueueRef.current = [];
-      newMessages.forEach(m => queuedIdsRef.current.delete(m.id));
-      isProcessingQueueRef.current = false;
+      // 초기 로드: 캐시된 메시지 - 3초 인디케이터 후 표시
+      console.log(`[🎬 Step 44] 초기 로드: ${newMessages.length}개 메시지 - 3초 인디케이터 표시 후 로드`);
+      setIsWaitingForResponse(true);
+      setTimeout(() => {
+        setDisplayedMessages(messages);
+        messageQueueRef.current = [];
+        newMessages.forEach(m => queuedIdsRef.current.delete(m.id));
+        isProcessingQueueRef.current = false;
+        setIsWaitingForResponse(false);
+        console.log(`[🎬 Step 44] 초기 로드 완료: ${messages.length}개 메시지 표시`);
+      }, 3000);
     } else {
       // 새 메시지 도착: 순차 표시
       const processNext = () => {
@@ -2131,6 +2136,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     onSuccess: (data) => {
       if (!isComponentMountedRef.current) return; // 🛑 Step 86: 마운트 체크
+      setIsWaitingForResponse(false);
       setExpandingSpeaker(null);
       
       // 🚫 Step 60 Strict Fact-Check: Handle SUMMON_FAILED
@@ -2171,6 +2177,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         return;
       }
       if (!isComponentMountedRef.current) return;
+      setIsWaitingForResponse(false);
       setExpandingSpeaker(null);
       toast({
         title: "발언 생성 실패",
@@ -2306,6 +2313,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   const handleSpeakerChipClick = (speaker: RecommendedSpeaker) => {
     if (expandSpeakerMutation.isPending) return;
+    setIsWaitingForResponse(true);
     setExpandingSpeaker(speaker.name);
     expandSpeakerMutation.mutate(speaker);
   };
