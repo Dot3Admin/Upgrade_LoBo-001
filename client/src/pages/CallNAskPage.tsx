@@ -3,7 +3,6 @@ import { useLocation } from "wouter";
 
 export default function CallNAskPage() {
   const [, setLocation] = useLocation();
-  const [isCreating, setIsCreating] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -51,7 +50,6 @@ export default function CallNAskPage() {
       } catch (err: any) {
         console.error('[VERDICT 고정 URL] 세션 생성 실패:', err);
         setError(err.message || '세션을 생성하는 중 오류가 발생했습니다.');
-        setIsCreating(false);
       }
     };
 
@@ -79,15 +77,54 @@ export default function CallNAskPage() {
     );
   }
 
+  // 스켈레톤 UI - 페이지 구조를 먼저 표시하고 데이터만 로딩
   return (
-    <div className="h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
-      <div className="text-center space-y-4">
-        <div className="w-16 h-16 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
-        <div className="text-xl font-medium text-gray-700 dark:text-gray-300">
-          새로운 세션을 준비하고 있습니다...
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      {/* 헤더 스켈레톤 */}
+      <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+        <div className="flex items-center justify-between px-4 py-4">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 animate-pulse" />
+            <div className="w-24 h-5 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-20 h-8 bg-gray-200 dark:bg-gray-700 rounded-full animate-pulse" />
+            <div className="w-8 h-8 bg-gray-200 dark:bg-gray-700 rounded-full animate-pulse" />
+          </div>
         </div>
-        <div className="text-sm text-gray-500 dark:text-gray-400">
-          잠시만 기다려주세요
+      </div>
+
+      {/* 탭 스켈레톤 */}
+      <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+        <div className="flex justify-center gap-8 py-3">
+          <div className="w-16 h-6 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
+          <div className="w-16 h-6 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
+        </div>
+      </div>
+
+      {/* 콘텐츠 영역 스켈레톤 */}
+      <div className="p-4 space-y-4">
+        {/* 뉴스 카드 스켈레톤 */}
+        {[1, 2, 3].map((i) => (
+          <div 
+            key={i} 
+            className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm border border-gray-200 dark:border-gray-700"
+          >
+            <div className="flex gap-3">
+              <div className="w-20 h-20 bg-gray-200 dark:bg-gray-700 rounded-lg animate-pulse flex-shrink-0" />
+              <div className="flex-1 space-y-2">
+                <div className="w-full h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
+                <div className="w-3/4 h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
+                <div className="w-1/2 h-3 bg-gray-200 dark:bg-gray-700 rounded animate-pulse mt-2" />
+              </div>
+            </div>
+          </div>
+        ))}
+
+        {/* 로딩 상태 표시 - 하단에 작게 */}
+        <div className="flex items-center justify-center gap-2 py-4 text-gray-500 dark:text-gray-400">
+          <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+          <span className="text-sm">세션 준비 중...</span>
         </div>
       </div>
     </div>
