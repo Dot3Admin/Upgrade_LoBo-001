@@ -3651,6 +3651,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
           
+          {/* 🎰 News Betting Button - 뉴스 대화방에서 배팅 버튼 표시 (controversyScore >= 6) */}
+          {currentNewsForBetting && (currentNewsForBetting.controversyScore ?? 0) >= 6 && displayedMessages.length > 0 && !isWaitingForResponse && (
+            <div className="flex justify-center mb-2">
+              <button
+                onClick={() => {
+                  if (currentNewsForBetting) {
+                    setBettingNews({
+                      newsId: currentNewsForBetting.id,
+                      newsTitle: currentNewsForBetting.transformedTitle || currentNewsForBetting.title,
+                      cleanTitle: cleanNewsTitle(currentNewsForBetting.title),
+                      sideA: currentNewsForBetting.sideA || '찬성',
+                      sideB: currentNewsForBetting.sideB || '반대',
+                      briefingA: currentNewsForBetting.briefingA,
+                      briefingB: currentNewsForBetting.briefingB,
+                      initialChoice: 'A',
+                    });
+                  }
+                }}
+                className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
+                data-testid="news-betting-button"
+              >
+                <Target className="w-5 h-5" />
+                🎰 배팅하기
+              </button>
+            </div>
+          )}
+          
           {/* 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물 (질문 후에만 표시) */}
           {displayedMessages.length > 0 && speakerChips.length > 0 && !isWaitingForResponse && (
             <div className="space-y-2">
