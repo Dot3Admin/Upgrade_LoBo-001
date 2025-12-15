@@ -67,8 +67,8 @@
   "loading": "Loading...",
   "stockPrediction": {
     "title": "PRICE PREDICTION",
-    "aiForecast": "AI Forecast",
-    "aiTarget": "AI Target:",
+    "aiForecast": "AI & Crowd Insight",
+    "aiTargetDesc": "This target is calculated by weighted average of AI algorithms and participants.",
     "expectedTarget": "Expected Target:",
     "prediction": "Prediction",
     "odds": "Odds",

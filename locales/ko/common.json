@@ -67,8 +67,8 @@
   "loading": "로딩 중...",
   "stockPrediction": {
     "title": "주가 예측",
-    "aiForecast": "AI 예측",
-    "aiTarget": "AI 목표가:",
+    "aiForecast": "AI & Crowd 통합 인사이트",
+    "aiTargetDesc": "이 목표가는 AI 알고리즘과 참여자들의 가중 평균하여 산출되었습니다.",
     "expectedTarget": "예측 목표가:",
     "prediction": "예측",
     "odds": "배당률",

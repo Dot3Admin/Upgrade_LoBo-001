@@ -273,7 +273,7 @@ export function UnifiedStockPredictionModal({
                 <TrendingUp className="w-5 h-5 text-cyan-400" />
                 <div>
                   <div className="text-sm font-medium text-cyan-400">{t('stockPrediction.aiForecast')}</div>
-                  <div className="text-xs text-slate-400">{t('stockPrediction.aiTarget')}</div>
+                  <div className="text-[10px] text-slate-400 max-w-[140px] leading-tight">{t('stockPrediction.aiTargetDesc')}</div>
                 </div>
               </div>
               <div className="text-right">
