@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useGhostWallet, formatPoints, getTierColor } from "@/hooks/useGhostWallet";
 import { getProgressToNextTier, getTierByPoints } from "@/utils/tierSystem";
-import { Bell, History, TrendingUp, Award, Gift, AlertCircle } from "lucide-react";
+import { Bell, History, TrendingUp, Award, Gift, AlertCircle, User } from "lucide-react";
+import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -400,6 +401,17 @@ export function GhostWalletHeader({ onHistoryClick, languageCode = "en" }: Ghost
           </div>
         </PopoverContent>
       </Popover>
+
+      <Link href="/my-page">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-purple-400 hover:text-purple-300 hover:bg-purple-500/10"
+          data-testid="button-my-page"
+        >
+          <User className="w-5 h-5" />
+        </Button>
+      </Link>
     </div>
   );
 }
