@@ -3617,8 +3617,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       {/* 3. 하단 영역 (질문 입력 및 흥미 유발) */}
       <div className="flex-shrink-0 border-t border-slate-800 bg-slate-900 p-4">
         <div className="max-w-6xl mx-auto space-y-3">
-          {/* 🔮 Palantir Prediction Button - 팔란티어 토론방에서만 표시 */}
-          {palantirRoundData && displayedMessages.length > 0 && !isWaitingForResponse && (
+          {/* 🔮 Palantir Prediction Button - PLTR 토론방에서만 표시 (stockQuoteData.ticker로 판별) */}
+          {palantirRoundData && stockQuoteData?.ticker === 'PLTR' && displayedMessages.length > 0 && !isWaitingForResponse && (
             <div className="flex justify-center mb-2">
               <button
                 onClick={() => setIsPalantirPredictionModalOpen(true)}
@@ -3631,8 +3631,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
           
-          {/* 📈 Stock Prediction Button - 다른 주식 대화방에서 표시 */}
-          {stockQuoteData && !palantirRoundData && displayedMessages.length > 0 && !isWaitingForResponse && (
+          {/* 📈 Stock Prediction Button - PLTR 외 다른 주식 대화방에서 표시 */}
+          {stockQuoteData && stockQuoteData.ticker !== 'PLTR' && displayedMessages.length > 0 && !isWaitingForResponse && (
             <div className="flex justify-center mb-2">
               <button
                 onClick={() => setIsStockPredictionModalOpen(true)}
