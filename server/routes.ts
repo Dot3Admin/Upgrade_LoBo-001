@@ -2646,8 +2646,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const combinedText = `${speakerName} ${speakerTitle || ''}`.toLowerCase();
       const isHost = hostPatterns.some(pattern => combinedText.includes(pattern.toLowerCase()));
       
-      if (isHost) {
-        console.log(`[🚫 Step 60a] Blocked host/anchor: ${speakerName} (${speakerTitle}) - hosts shouldn't have debate opinions`);
+      // 🎯 Step 113 Fix: isNewSpeaker만 체크 - 이미 토론에서 발언한 캐릭터(isExisting=true)는 허용
+      // 기존: 모든 host/anchor 차단 → 수정: 새로운 host/anchor만 차단
+      if (isHost && isNewSpeaker) {
+        console.log(`[🚫 Step 60a] Blocked NEW host/anchor: ${speakerName} (${speakerTitle}) - new hosts shouldn't have debate opinions`);
         return res.status(400).json({
           success: false,
           message: `진행자/앵커는 토론에서 의견을 제시할 수 없습니다. 다른 인물을 선택해주세요.`,
