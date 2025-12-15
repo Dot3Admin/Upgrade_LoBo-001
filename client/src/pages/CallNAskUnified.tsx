@@ -1578,6 +1578,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setStockSearchQuery('');
     setSearchedTicker(symbol);
     setSearchedCompanyName(shortname);
+    setCurrentNewsForBetting(null);
     
     // 주식 시세 데이터 불러오기
     try {
@@ -2993,6 +2994,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       countryCode: countryConfig.code,
                                     });
                                     setCurrentNewsForBetting(news);
+                                    setStockQuoteData(null);
                                     setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
                                     const isFirstQuestion = displayedMessages.length === 0;
                                     submitQuestion(
@@ -3078,6 +3080,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         countryCode: countryConfig.code,
                                       });
                                       setCurrentNewsForBetting(news);
+                                      setStockQuoteData(null);
                                       setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
                                       const isFirstQuestion = displayedMessages.length === 0;
                                       submitQuestion(
@@ -3144,6 +3147,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     countryCode: countryConfig.code,
                                   });
                                   setCurrentNewsForBetting(recommendedNews);
+                                  setStockQuoteData(null);
                                   setMessageInput(recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title));
                                   const isFirstQuestion = displayedMessages.length === 0;
                                   submitQuestion(
@@ -3206,6 +3210,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   countryCode: countryConfig.code,
                                 });
                                 setCurrentNewsForBetting(news);
+                                setStockQuoteData(null);
                                 setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
                                 const isFirstQuestion = displayedMessages.length === 0;
                                 submitQuestion(
@@ -3631,8 +3636,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
           
-          {/* 📈 Stock Prediction Button - PLTR 외 다른 주식 대화방에서 표시 */}
-          {stockQuoteData && stockQuoteData.ticker !== 'PLTR' && displayedMessages.length > 0 && !isWaitingForResponse && (
+          {/* 📈 Stock Prediction Button - PLTR 외 다른 주식 대화방에서 표시 (뉴스 대화방 제외) */}
+          {stockQuoteData && stockQuoteData.ticker !== 'PLTR' && !currentNewsForBetting && displayedMessages.length > 0 && !isWaitingForResponse && (
             <div className="flex justify-center mb-2">
               <button
                 onClick={() => setIsStockPredictionModalOpen(true)}
