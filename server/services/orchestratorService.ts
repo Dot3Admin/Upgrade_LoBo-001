@@ -22,6 +22,8 @@ import {
   type SearchMode
 } from './newsService.js';
 
+export type { InsightCard, SearchMode } from './newsService.js';
+
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
 export interface ConversationState {
@@ -326,6 +328,78 @@ Only discuss: price action, technical indicators (MA, RSI concept), volume, mark
 Do NOT mention any news or events. Focus purely on technicals.
 `;
 
+  const getModePersonaConstraint = (searchMode?: SearchMode): string => {
+    if (!searchMode) return '';
+    
+    switch (searchMode) {
+      case 'FINANCIALS':
+        return `
+=== MODE PERSONA CONSTRAINT (FINANCIALS) ===
+🚫 STRICT CONSTRAINT - DO NOT CROSS BOUNDARIES:
+- DO NOT mention "Analyst Ratings", "Price Targets", "Buy/Sell recommendations" - these belong ONLY to SENTIMENT mode.
+- DO NOT discuss market sentiment, institutional positioning, or short interest.
+
+✅ FOCUS ONLY ON HARD NUMBERS:
+- Revenue, Net Income, EPS (Earnings Per Share)
+- Operating Margin, Gross Margin, EBITDA
+- Free Cash Flow, Operating Cash Flow
+- YoY (Year-over-Year) Growth percentages
+- Debt-to-Equity ratio, Current Ratio
+- Data sources: SEC filings (10-K, 10-Q), Earnings Call Transcripts
+
+The CFO/Quant persona speaks in concrete financial metrics only.
+`;
+      case 'SENTIMENT':
+        return `
+=== MODE PERSONA CONSTRAINT (SENTIMENT) ===
+🎯 THIS IS THE ONLY MODE FOR ANALYST OPINIONS:
+- Analyst Ratings (Buy, Hold, Sell, Overweight, Underweight)
+- Price Targets and Target Price changes
+- Institutional sentiment and fund positioning
+- Short interest and options flow
+- Upgrade/Downgrade announcements
+
+🚫 DO NOT discuss:
+- Detailed financial statement numbers (that's FINANCIALS mode)
+- Legal/regulatory risks (that's RISK mode)
+
+The Wall Street Analyst persona focuses on market sentiment and professional opinions.
+`;
+      case 'RISK':
+        return `
+=== MODE PERSONA CONSTRAINT (RISK) ===
+🎯 FOCUS ON RISK FACTORS:
+- Lawsuits and legal proceedings
+- SEC investigations, regulatory scrutiny
+- FDA warnings, product recalls
+- Competitor threats, market share loss
+- Geopolitical risks, supply chain issues
+
+🚫 DO NOT discuss:
+- Analyst ratings or price targets (SENTIMENT mode)
+- Detailed revenue/margin numbers (FINANCIALS mode)
+
+The Risk Analyst persona identifies potential threats and uncertainties.
+`;
+      case 'NEWS':
+      default:
+        return `
+=== MODE PERSONA CONSTRAINT (NEWS) ===
+🎯 FOCUS ON LATEST DEVELOPMENTS:
+- Recent announcements and press releases
+- Partnership deals and acquisitions
+- CEO/executive statements and interviews
+- Product launches and strategic initiatives
+
+This is a general news discussion mode - other specific analyses will follow in subsequent turns.
+`;
+    }
+  };
+
+  const modePersonaConstraint = getModePersonaConstraint(
+    insightCards && insightCards.length > 0 ? insightCards[0]?.mode : undefined
+  );
+
   const outputFormat = `
 === OUTPUT FORMAT ===
 Return a JSON object with this exact structure:
@@ -347,7 +421,7 @@ Start with the Anchor introducing the topic.
 End with the Anchor summarizing key points.
 `;
 
-  return `${contextSection}${newsContext}${vipInstruction}${roleDefinition}${safetyRule}${outputFormat}`;
+  return `${contextSection}${newsContext}${vipInstruction}${roleDefinition}${modePersonaConstraint}${safetyRule}${outputFormat}`;
 }
 
 function safeParseJSON(text: string): any {

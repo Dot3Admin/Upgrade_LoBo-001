@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Clock, MessageCircle, Users, ChevronRight, Target } from 'lucide-react';
 import type { ChatHistoryEntry } from '@shared/schema';
+import { StockChatModal } from './StockChatModal';
 
 interface PredictionRound {
   id: number;
@@ -130,6 +131,7 @@ const getPalantirTranslations = (languageCode: string) => {
 
 export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCardClick, languageCode = 'en' }: PalantirInsightCardProps) {
   const [expanded, setExpanded] = useState(!compact);
+  const [isStockChatOpen, setIsStockChatOpen] = useState(false);
   const t = getPalantirTranslations(languageCode);
 
   const { data, isLoading, error, refetch } = useQuery<PalantirData>({
@@ -250,6 +252,8 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
         .replace('${price}', priceStr)
         .replace('${change}', changeStr);
       onCardClick(question, round);
+    } else {
+      setIsStockChatOpen(true);
     }
   };
 
@@ -379,6 +383,14 @@ export function PalantirInsightCard({ ghostUserId, userId, compact = false, onCa
           {t.clickToJoinDiscussion}
         </div>
       </CardContent>
+
+      <StockChatModal
+        isOpen={isStockChatOpen}
+        onClose={() => setIsStockChatOpen(false)}
+        ticker={round.ticker}
+        tickerName={t.palantirWeeklyInsight}
+        language={languageCode === 'ko' ? 'ko' : 'en'}
+      />
     </Card>
   );
 }

@@ -46,7 +46,13 @@ import { aiNewsService } from './services/aiNewsService';
 import { debateCacheService } from './services/debateCacheService';
 import { seedTranslations, getTranslations, getAllTranslations, upsertTranslation, deleteTranslation, clearTranslationCache } from './services/translationService';
 import { newsAnalysisService } from './services/newsAnalysisService';
-import { generateDebateScript } from './services/orchestratorService';
+import { 
+  generateDebateScript, 
+  getDrillDownInsights, 
+  getOrCreateConversationState,
+  clearConversationState,
+  type InsightCard 
+} from './services/orchestratorService';
 import { searchSymbol } from './services/marketService';
 import { 
   getActivePredictionRound, 
@@ -17104,6 +17110,133 @@ Output only valid JSON, no additional text.`;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       console.error('[API /api/debate Error]:', errorMessage);
+      res.status(500).json({ success: false, error: errorMessage });
+    }
+  });
+
+  // 📈 Stock Chat API - 드릴다운 오케스트레이터 기반 채팅
+  app.post('/api/stock-chat', async (req, res) => {
+    try {
+      const { ticker, message, sessionId, language = 'ko' } = req.body;
+      
+      if (!ticker || !sessionId) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'ticker and sessionId are required' 
+        });
+      }
+      
+      console.log(`[API /api/stock-chat] Chat for ${ticker}, session: ${sessionId}`);
+      
+      // 드릴다운 인사이트 가져오기
+      const drillDown = await getDrillDownInsights(sessionId, ticker, language, 5);
+      
+      if (!drillDown) {
+        // 모든 모드가 소진됨
+        return res.json({
+          success: true,
+          mode: null,
+          message: language === 'ko' 
+            ? '모든 분석 모드를 완료했습니다. 추가 질문이 있으시면 새 세션을 시작해주세요.'
+            : 'All analysis modes completed. Please start a new session for additional questions.',
+          insights: [],
+          sources: [],
+          exhausted: true
+        });
+      }
+      
+      // Gemini로 답변 생성
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+      const model = genAI.getGenerativeModel({ 
+        model: 'gemini-2.0-flash',
+        generationConfig: { temperature: 0.7, maxOutputTokens: 1024 }
+      });
+      
+      const modeDescriptions: Record<string, { ko: string; en: string }> = {
+        NEWS: { ko: '최신 뉴스', en: 'Latest News' },
+        FINANCIALS: { ko: '재무제표 분석', en: 'Financial Analysis' },
+        SENTIMENT: { ko: '애널리스트 의견', en: 'Analyst Sentiment' },
+        RISK: { ko: '리스크 분석', en: 'Risk Analysis' }
+      };
+      
+      const modeInfo = modeDescriptions[drillDown.mode] || modeDescriptions.NEWS;
+      const insightContext = drillDown.formatted;
+      
+      const prompt = language === 'ko'
+        ? `당신은 ${ticker} 전문 금융 분석가입니다. 현재 "${modeInfo.ko}" 모드입니다.
+
+아래 인사이트 데이터를 바탕으로 사용자 질문에 답변하세요:
+
+=== 인사이트 데이터 ===
+${insightContext}
+
+=== 사용자 질문 ===
+${message || `${ticker}에 대해 알려주세요.`}
+
+=== 답변 규칙 ===
+1. 주어진 인사이트 데이터만 사용하세요
+2. 한국어로 자연스럽게 답변하세요
+3. 핵심 정보를 간결하게 전달하세요
+4. 출처를 언급하세요`
+        : `You are a financial analyst specializing in ${ticker}. Current mode: "${modeInfo.en}".
+
+Answer based on the insight data below:
+
+=== INSIGHT DATA ===
+${insightContext}
+
+=== USER QUESTION ===
+${message || `Tell me about ${ticker}.`}
+
+=== RESPONSE RULES ===
+1. Use only the provided insight data
+2. Be concise and informative
+3. Cite sources when appropriate`;
+      
+      const result = await model.generateContent(prompt);
+      const response = result.response.text();
+      
+      // 출처 정보 추출
+      const sources = drillDown.insights.map((i: InsightCard) => ({
+        title: i.title,
+        source: i.source,
+        url: i.url,
+        date: i.date
+      }));
+      
+      res.json({
+        success: true,
+        mode: drillDown.mode,
+        modeLabel: modeInfo[language as 'ko' | 'en'],
+        response,
+        insights: drillDown.insights,
+        sources,
+        exhausted: false
+      });
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error('[API /api/stock-chat Error]:', errorMessage);
+      res.status(500).json({ success: false, error: errorMessage });
+    }
+  });
+
+  // 📈 Stock Chat Session Clear API
+  app.delete('/api/stock-chat/session', async (req, res) => {
+    try {
+      const { ticker, sessionId } = req.body;
+      
+      if (!ticker || !sessionId) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'ticker and sessionId are required' 
+        });
+      }
+      
+      clearConversationState(sessionId, ticker);
+      res.json({ success: true, message: 'Session cleared' });
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error('[API /api/stock-chat/session Error]:', errorMessage);
       res.status(500).json({ success: false, error: errorMessage });
     }
   });
