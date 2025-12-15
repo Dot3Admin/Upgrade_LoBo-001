@@ -3783,8 +3783,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       
                       const tooltipText = isAvailable ? speaker.reason : '추가 정보 없음';
                       
-                      console.log(`[🎯 SPEAKER AVAILABILITY] ${speaker.name} (${speaker.title}): ${isAvailable ? '✅ 활성' : '❌ 비활성'} - category: ${speakerCategory}`);
-                      
                       return (
                         <button
                           key={`speaker-${idx}-${speaker.name}`}
