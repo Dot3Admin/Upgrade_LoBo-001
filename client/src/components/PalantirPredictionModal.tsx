@@ -1,10 +1,9 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
-import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { TrendingUp, TrendingDown, Target, ChevronUp, ChevronDown, Send, Plus, Coins, Sparkles, BarChart3 } from "lucide-react";
+import { Target, Send, Plus, Coins, TrendingUp, BarChart3 } from "lucide-react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useGhostWallet } from "@/hooks/useGhostWallet";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
@@ -60,7 +59,7 @@ export function PalantirPredictionModal({
   const { user } = useGhostWallet();
   const [showChart, setShowChart] = useState(false);
   
-  const { data: priceHistoryData } = useQuery({
+  const { data: priceHistoryData } = useQuery<{ history: Array<{ recordedAt: string; currentPrice: number; aiTargetPrice: number }> }>({
     queryKey: ['/api/palantir/price-history'],
     enabled: isOpen && showChart,
   });
@@ -173,75 +172,65 @@ export function PalantirPredictionModal({
     });
   };
 
-  const adjustPrediction = (delta: number) => {
-    setPredictionPercent(prev => {
-      const newValue = Math.round((prev + delta) * 10) / 10;
-      return Math.max(-20, Math.min(20, newValue));
-    });
-  };
-
   const isBullish = predictionPercent >= 0;
   const isHighOdds = dynamicOdds >= 3.0;
   const isLowOdds = dynamicOdds <= 1.5;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 border-slate-700 text-white max-w-md" data-testid="palantir-prediction-modal">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-lg">
+      <DialogContent className="bg-[#0f172a] border-slate-700 text-white max-w-md p-0 overflow-hidden" data-testid="palantir-prediction-modal">
+        <div className="p-6 space-y-6">
+          {/* Header */}
+          <div className="flex items-center gap-2">
             <Target className="w-5 h-5 text-amber-400" />
-            팔란티어 주가 예측
-          </DialogTitle>
-          <p className="text-xs text-slate-500 mt-1">
-            이 예측은 학습용입니다. 대화로 이해한 뒤, 내 판단을 기록하고 실제 결과를 점검하세요.
-          </p>
-        </DialogHeader>
+            <h2 className="text-lg font-bold text-white tracking-wide">
+              PALANTIR (PLTR) PRICE PREDICTION
+            </h2>
+          </div>
 
-        <div className="space-y-6 py-4">
-          <div className="text-center space-y-2">
-            <div className="flex items-center justify-center gap-3">
-              <div className="text-3xl font-bold text-white">
+          {/* Current Price Display */}
+          <div className="text-center">
+            <div className="flex items-baseline justify-center gap-3">
+              <span className="text-5xl font-bold text-white">
                 ${currentPrice.toFixed(2)}
-              </div>
-              <div className="text-left">
-                <div className="text-xs text-slate-400">현재 주가</div>
-                <div className="text-xs text-slate-500">
-                  {new Date().toLocaleString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+              </span>
+              <div className="text-right">
+                <div className={`text-sm font-medium ${priceChangePercent >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                  {priceChangePercent >= 0 ? '+' : ''}{priceChangePercent.toFixed(2)}%
+                </div>
+                <div className="text-xs text-slate-400">
+                  {new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })}
                 </div>
               </div>
             </div>
-            <div className={`text-sm ${priceChangePercent >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-              {priceChangePercent >= 0 ? '+' : ''}{priceChangePercent.toFixed(2)}%
-            </div>
           </div>
-          
+
+          {/* AI Forecast Card */}
           {aiTargetPrice && (
-            <div className="bg-gradient-to-r from-purple-500/20 to-blue-500/20 border border-purple-500/30 rounded-lg p-3">
-              <div className="flex items-center justify-between">
+            <div className="bg-gradient-to-r from-slate-800 to-slate-700 border border-slate-600 rounded-xl p-4">
+              <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-purple-400" />
+                  <TrendingUp className="w-5 h-5 text-cyan-400" />
                   <div>
-                    <span className="text-sm text-purple-300">AI 예측 목표가</span>
-                    <div className="text-xs text-purple-400/70">
-                      목표일: {new Date(targetDate).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })} 종가
-                    </div>
+                    <div className="text-sm font-medium text-cyan-400">AI Forecast</div>
+                    <div className="text-xs text-slate-400">AI Target:</div>
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-lg font-bold text-purple-200">${aiTargetPrice.toFixed(2)}</div>
-                  <div className={`text-xs ${aiPredictionPercent >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                    {aiPredictionPercent >= 0 ? '+' : ''}{aiPredictionPercent.toFixed(1)}%
+                  <div className="text-2xl font-bold text-white">${aiTargetPrice.toFixed(2)}</div>
+                  <div className={`text-sm ${aiPredictionPercent >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                    {aiPredictionPercent >= 0 ? '+' : ''}{aiPredictionPercent.toFixed(1)}% ({new Date(targetDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})
                   </div>
                 </div>
               </div>
               
               <button 
                 onClick={() => setShowChart(!showChart)}
-                className="w-full mt-2 pt-2 border-t border-purple-500/20 flex items-center justify-center gap-1 text-xs text-purple-400 hover:text-purple-300 transition-colors"
+                className="w-full mt-3 pt-3 border-t border-slate-600 flex items-center justify-center gap-2 text-sm text-slate-400 hover:text-cyan-400 transition-colors"
                 data-testid="button-toggle-chart"
               >
-                <BarChart3 className="w-3 h-3" />
-                {showChart ? '차트 숨기기' : '가격 추이 보기'}
+                <BarChart3 className="w-4 h-4" />
+                {showChart ? 'Hide Chart' : 'Prediction'}
               </button>
               
               {showChart && (
@@ -270,10 +259,10 @@ export function PalantirPredictionModal({
                           }}
                           formatter={(value: number, name: string) => [
                             `$${value.toFixed(2)}`,
-                            name === 'currentPrice' ? '실제 가격' : 'AI 목표가'
+                            name === 'currentPrice' ? 'Actual Price' : 'AI Target'
                           ]}
-                          labelFormatter={(label) => new Date(label).toLocaleString('ko-KR', { 
-                            month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                          labelFormatter={(label) => new Date(label).toLocaleString('en-US', { 
+                            month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
                           })}
                         />
                         <Line 
@@ -298,14 +287,14 @@ export function PalantirPredictionModal({
                             y={aiTargetPrice} 
                             stroke="#f59e0b" 
                             strokeDasharray="3 3"
-                            label={{ value: 'AI 목표', fill: '#f59e0b', fontSize: 10 }}
+                            label={{ value: 'AI Target', fill: '#f59e0b', fontSize: 10 }}
                           />
                         )}
                       </LineChart>
                     </ResponsiveContainer>
                   ) : (
                     <div className="h-full flex items-center justify-center text-slate-500 text-xs">
-                      아직 히스토리 데이터가 없습니다
+                      No history data available yet
                     </div>
                   )}
                 </div>
@@ -313,158 +302,152 @@ export function PalantirPredictionModal({
             </div>
           )}
 
-          <div className="bg-slate-800/50 rounded-xl p-4 space-y-4">
-            <div className="text-center">
-              <div className="text-sm text-slate-400 mb-1">마감일까지 예상 변동률</div>
-              <div className={`text-lg font-medium ${isBullish ? 'text-green-400' : 'text-red-400'}`}>
-                예상 목표가: ${predictedPrice.toFixed(2)}
-              </div>
-              <div className={`text-4xl font-bold my-3 ${isBullish ? 'text-green-400' : 'text-red-400'}`}>
-                {predictionPercent >= 0 ? '+' : ''}{predictionPercent.toFixed(1)}%
-              </div>
+          {/* Expected Target Section */}
+          <div className="text-center space-y-2">
+            <div className="text-sm text-slate-400">
+              Expected Target: <span className={`font-bold ${isBullish ? 'text-cyan-400' : 'text-red-400'}`}>${predictedPrice.toFixed(2)}</span>
             </div>
-
-            <div className="relative">
-              <Slider
-                value={[predictionPercent]}
-                onValueChange={(values) => setPredictionPercent(Math.round(values[0] * 10) / 10)}
-                min={-20}
-                max={20}
-                step={0.1}
-                className="w-full"
-                data-testid="slider-prediction"
-              />
-              <div className="flex justify-between text-xs text-slate-500 mt-1">
-                <span>-20%</span>
-                <span>0%</span>
-                <span>+20%</span>
-              </div>
+            <div className={`text-5xl font-bold ${isBullish ? 'text-green-400' : 'text-red-400'}`}>
+              {predictionPercent >= 0 ? '+' : ''}{predictionPercent.toFixed(1)}%
             </div>
-
-            <div className="text-center pt-2">
-              <div className={`text-4xl font-bold ${
-                isHighOdds 
-                  ? 'text-orange-400' 
-                  : isLowOdds 
-                    ? 'text-blue-400' 
-                    : 'text-yellow-400'
-              }`} data-testid="text-dynamic-odds">
-                x{dynamicOdds.toFixed(2)}
-              </div>
-              <div className="text-sm text-slate-400 mt-1">예상 배당률</div>
-            </div>
-
           </div>
 
+          {/* Prediction Slider */}
+          <div className="space-y-2 px-2">
+            <Slider
+              value={[predictionPercent]}
+              onValueChange={(values) => setPredictionPercent(Math.round(values[0] * 10) / 10)}
+              min={-20}
+              max={20}
+              step={0.1}
+              className="w-full"
+              data-testid="slider-prediction"
+            />
+            <div className="flex justify-between text-xs text-slate-500">
+              <span>-20%</span>
+              <span>0%</span>
+              <span>+20%</span>
+            </div>
+          </div>
 
+          {/* Odds Display */}
+          <div className="flex flex-col items-center">
+            <div className={`px-8 py-3 border-2 rounded-lg ${
+              isHighOdds 
+                ? 'border-orange-400 text-orange-400' 
+                : isLowOdds 
+                  ? 'border-blue-400 text-blue-400' 
+                  : 'border-slate-500 text-white'
+            }`}>
+              <span className="text-3xl font-bold" data-testid="text-dynamic-odds">x{dynamicOdds.toFixed(2)}</span>
+            </div>
+            <span className="text-sm text-slate-400 mt-2">Odds</span>
+          </div>
+
+          {/* Betting Section */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between text-sm px-1">
-              <div className="flex items-center gap-2 text-slate-400">
-                <Coins className="w-4 h-4 text-amber-400" />
-                <span>배팅: <span className="text-amber-400 font-bold">{betAmount}</span> MANA</span>
-              </div>
-              <div className="flex items-center gap-3 text-xs">
-                <span className="text-slate-500">
-                  잔액: <span className={remainingBalance < 0 ? 'text-red-400' : 'text-slate-300'}>{remainingBalance.toLocaleString()}</span>
-                </span>
-                <span className="text-green-400">
-                  수익: +{potentialWinnings.toLocaleString()}
-                </span>
-              </div>
+            <div className="flex items-center gap-2 text-slate-300">
+              <Coins className="w-4 h-4 text-amber-400" />
+              <span className="text-sm">Betting: <span className="text-amber-400 font-bold">{betAmount}</span> MANA</span>
+              <span className="text-xs text-slate-500 ml-auto">
+                (Balance: {remainingBalance.toLocaleString()} | Win: +{potentialWinnings.toLocaleString()})
+              </span>
             </div>
             
-            <div className="grid grid-cols-2 gap-2">
-              <div className="flex gap-1">
-                <div className="relative w-[30%]">
-                  <Button
-                    variant="outline"
-                    className="w-full h-12 border-slate-600 text-slate-400 hover:bg-red-500/20 hover:border-red-500 hover:text-red-400 font-bold px-2"
-                    onClick={handleReduceBet}
-                    disabled={submitVoteMutation.isPending || betAmount <= 50}
-                    data-testid="button-reduce-bet"
+            <div className="flex gap-2">
+              {/* -50 Button */}
+              <div className="relative">
+                <Button
+                  variant="outline"
+                  className="h-12 px-5 bg-slate-700 border-slate-600 text-slate-300 hover:bg-red-500/20 hover:border-red-500 hover:text-red-400 font-bold"
+                  onClick={handleReduceBet}
+                  disabled={submitVoteMutation.isPending || betAmount <= 50}
+                  data-testid="button-reduce-bet"
+                >
+                  -50
+                </Button>
+                {floatingTexts.filter(ft => ft.direction === "down").map((ft) => (
+                  <span
+                    key={ft.id}
+                    className="absolute left-1/2 -translate-x-1/2 text-red-400 font-bold text-lg pointer-events-none"
+                    style={{
+                      bottom: '-10px',
+                      animation: 'floatDown 0.8s ease-out forwards',
+                    }}
                   >
-                    -50
-                  </Button>
-                  {floatingTexts.filter(ft => ft.direction === "down").map((ft) => (
-                    <span
-                      key={ft.id}
-                      className="absolute left-1/2 -translate-x-1/2 text-red-400 font-bold text-lg pointer-events-none"
-                      style={{
-                        bottom: '-10px',
-                        animation: 'floatDown 0.8s ease-out forwards',
-                      }}
-                    >
-                      {ft.text}
-                    </span>
-                  ))}
-                </div>
-                <div className="relative flex-1">
-                  <Button
-                    variant="outline"
-                    className="w-full h-12 border-amber-500/50 text-amber-400 hover:bg-amber-500/20 hover:border-amber-500 font-bold"
-                    onClick={handleAddBet}
-                    disabled={submitVoteMutation.isPending || remainingBalance < 50}
-                    data-testid="button-add-bet"
+                    {ft.text}
+                  </span>
+                ))}
+              </div>
+
+              {/* +50 Button */}
+              <div className="relative flex-1">
+                <Button
+                  variant="outline"
+                  className="w-full h-12 bg-slate-800 border-amber-500/50 text-amber-400 hover:bg-amber-500/20 hover:border-amber-500 font-bold"
+                  onClick={handleAddBet}
+                  disabled={submitVoteMutation.isPending || remainingBalance < 50}
+                  data-testid="button-add-bet"
+                >
+                  <Plus className="w-4 h-4 mr-1" />
+                  +50
+                </Button>
+                {floatingTexts.filter(ft => ft.direction === "up").map((ft) => (
+                  <span
+                    key={ft.id}
+                    className="absolute left-1/2 -translate-x-1/2 text-amber-400 font-bold text-lg pointer-events-none"
+                    style={{
+                      top: '-10px',
+                      animation: 'floatUp 0.8s ease-out forwards',
+                    }}
                   >
-                    <Plus className="w-4 h-4 mr-1" />
-                    +50
-                  </Button>
-                  {floatingTexts.filter(ft => ft.direction === "up").map((ft) => (
-                    <span
-                      key={ft.id}
-                      className="absolute left-1/2 -translate-x-1/2 text-amber-400 font-bold text-lg pointer-events-none"
-                      style={{
-                        top: '-10px',
-                        animation: 'floatUp 0.8s ease-out forwards',
-                      }}
-                    >
-                      {ft.text}
-                    </span>
-                  ))}
-                </div>
+                    {ft.text}
+                  </span>
+                ))}
               </div>
               
+              {/* Place Prediction Button */}
               <Button
-                className="w-full h-12 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-medium"
+                className="h-12 px-6 bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white font-bold"
                 onClick={handleSubmit}
                 disabled={submitVoteMutation.isPending || remainingBalance < 0}
                 data-testid="button-submit-prediction"
               >
                 {submitVoteMutation.isPending ? (
-                  <span className="animate-pulse">제출 중...</span>
+                  <span className="animate-pulse">...</span>
                 ) : (
                   <>
                     <Send className="w-4 h-4 mr-2" />
-                    예측 제출하기
+                    PLACE PREDICTION
                   </>
                 )}
               </Button>
             </div>
           </div>
-          
-          <style>{`
-            @keyframes floatUp {
-              0% {
-                opacity: 1;
-                transform: translateX(-50%) translateY(0);
-              }
-              100% {
-                opacity: 0;
-                transform: translateX(-50%) translateY(-30px);
-              }
-            }
-            @keyframes floatDown {
-              0% {
-                opacity: 1;
-                transform: translateX(-50%) translateY(0);
-              }
-              100% {
-                opacity: 0;
-                transform: translateX(-50%) translateY(30px);
-              }
-            }
-          `}</style>
         </div>
+        
+        <style>{`
+          @keyframes floatUp {
+            0% {
+              opacity: 1;
+              transform: translateX(-50%) translateY(0);
+            }
+            100% {
+              opacity: 0;
+              transform: translateX(-50%) translateY(-30px);
+            }
+          }
+          @keyframes floatDown {
+            0% {
+              opacity: 1;
+              transform: translateX(-50%) translateY(0);
+            }
+            100% {
+              opacity: 0;
+              transform: translateX(-50%) translateY(30px);
+            }
+          }
+        `}</style>
       </DialogContent>
     </Dialog>
   );
