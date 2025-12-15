@@ -6,58 +6,160 @@
  * 2. Mode selection: NEWS_DEBATE vs TECHNICAL_ONLY
  * 3. VIP dynamic participant injection
  * 4. LLM-powered debate script generation
+ * 5. ConversationState management with drill-down logic
  */
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { getStockData, type StockData } from './marketService.js';
-import { getRecentNews, getRecentNewsKorean, formatNewsSummary, type NewsItem } from './newsService.js';
+import { 
+  getRecentNews, 
+  getRecentNewsKorean, 
+  formatNewsSummary, 
+  getInsightsByMode,
+  formatInsightCards,
+  type NewsItem,
+  type InsightCard,
+  type SearchMode
+} from './newsService.js';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
-/**
- * 🎯 Step 113: US 주식 티커 감지
- * US 거래소 티커는 영어로 뉴스 검색해야 정확한 정보를 얻을 수 있음
- * 패턴: 1-5자 영문 대문자 (숫자 포함 가능), 클래스 주식 (.A, -B 등)
- * @param ticker 티커 심볼
- * @returns US 주식 여부
- */
+export interface ConversationState {
+  ticker: string;
+  usedModes: Set<SearchMode>;
+  usedUrls: Set<string>;
+  lastContext: string;
+  turnCount: number;
+}
+
+const conversationStates = new Map<string, ConversationState>();
+
+const DRILL_DOWN_ORDER: SearchMode[] = ['NEWS', 'FINANCIALS', 'SENTIMENT', 'RISK'];
+
+export function getOrCreateConversationState(sessionId: string, ticker: string): ConversationState {
+  const key = `${sessionId}_${ticker.toUpperCase()}`;
+  
+  let state = conversationStates.get(key);
+  if (!state || state.ticker !== ticker.toUpperCase()) {
+    state = {
+      ticker: ticker.toUpperCase(),
+      usedModes: new Set<SearchMode>(),
+      usedUrls: new Set<string>(),
+      lastContext: '',
+      turnCount: 0
+    };
+    conversationStates.set(key, state);
+    console.log(`[Orchestrator] 🆕 Created new ConversationState for ${ticker}`);
+  }
+  
+  return state;
+}
+
+export function updateConversationState(
+  sessionId: string,
+  ticker: string,
+  mode: SearchMode,
+  usedInsights: InsightCard[],
+  contextSummary: string
+): void {
+  const state = getOrCreateConversationState(sessionId, ticker);
+  
+  state.usedModes.add(mode);
+  usedInsights.forEach(insight => state.usedUrls.add(insight.url));
+  state.lastContext = contextSummary;
+  state.turnCount++;
+  
+  console.log(`[Orchestrator] 📝 Updated state: modes=${[...state.usedModes].join(',')}, urls=${state.usedUrls.size}, turns=${state.turnCount}`);
+}
+
+export function getNextDrillDownMode(state: ConversationState): SearchMode | null {
+  for (const mode of DRILL_DOWN_ORDER) {
+    if (!state.usedModes.has(mode)) {
+      console.log(`[Orchestrator] ➡️ Next drill-down mode: ${mode}`);
+      return mode;
+    }
+  }
+  console.log(`[Orchestrator] ⏹️ All modes exhausted`);
+  return null;
+}
+
+export function filterUnusedInsights(insights: InsightCard[], state: ConversationState): InsightCard[] {
+  const filtered = insights.filter(insight => !state.usedUrls.has(insight.url));
+  console.log(`[Orchestrator] 🔍 Filtered insights: ${insights.length} → ${filtered.length} (removed ${insights.length - filtered.length} duplicates)`);
+  return filtered;
+}
+
+export async function getDrillDownInsights(
+  sessionId: string,
+  ticker: string,
+  language: 'ko' | 'en' = 'en',
+  limit: number = 5
+): Promise<{ mode: SearchMode; insights: InsightCard[]; formatted: string } | null> {
+  const state = getOrCreateConversationState(sessionId, ticker);
+  const nextMode = getNextDrillDownMode(state);
+  
+  if (!nextMode) {
+    return null;
+  }
+  
+  const insights = await getInsightsByMode(ticker, nextMode, language, limit * 2);
+  const filteredInsights = filterUnusedInsights(insights, state);
+  
+  if (filteredInsights.length === 0) {
+    state.usedModes.add(nextMode);
+    return getDrillDownInsights(sessionId, ticker, language, limit);
+  }
+  
+  const topInsights = filteredInsights.slice(0, limit);
+  
+  updateConversationState(
+    sessionId,
+    ticker,
+    nextMode,
+    topInsights,
+    `Discussed ${nextMode} insights: ${topInsights.map(i => i.title).join(', ')}`
+  );
+  
+  return {
+    mode: nextMode,
+    insights: topInsights,
+    formatted: formatInsightCards(topInsights)
+  };
+}
+
+export function clearConversationState(sessionId: string, ticker: string): void {
+  const key = `${sessionId}_${ticker.toUpperCase()}`;
+  conversationStates.delete(key);
+  console.log(`[Orchestrator] 🗑️ Cleared ConversationState for ${ticker}`);
+}
+
 function isUSStockTicker(ticker: string): boolean {
   const normalizedTicker = ticker.toUpperCase().trim();
   
-  // 한국 티커 패턴: 6자리 숫자 (예: 005930)
   if (/^\d{6}$/.test(normalizedTicker)) {
     return false;
   }
   
-  // 일본 티커 패턴: 4자리 숫자 (예: 7203)
   if (/^\d{4}$/.test(normalizedTicker)) {
     return false;
   }
   
-  // 홍콩 티커 패턴: 4-5자리 숫자 (예: 00700, 9988)
   if (/^\d{4,5}$/.test(normalizedTicker)) {
     return false;
   }
   
-  // US 티커 패턴: 1-5자 영문 또는 영문+숫자 (예: AAPL, MSFT)
-  // 일반적인 US 티커: 대문자 영문 1-5자
   if (/^[A-Z]{1,5}$/.test(normalizedTicker)) {
     return true;
   }
   
-  // 클래스 주식 (점 구분): BRK.A, BRK.B, HEI.A 등
   if (/^[A-Z]{1,5}\.[A-Z]$/.test(normalizedTicker)) {
     return true;
   }
   
-  // 클래스 주식 (하이픈 구분): BRK-B, BF-B, HEI-A 등
-  // 하이픈 뒤에 A, B, 또는 숫자가 올 수 있음
   if (/^[A-Z]{1,5}-[A-Z0-9]{1,2}$/.test(normalizedTicker)) {
     return true;
   }
   
-  // ADR 등: BABA, TSM 등 (대부분 US 거래소에 상장)
-  // 영문으로만 구성된 경우 US로 간주
   if (/^[A-Z]+$/.test(normalizedTicker) && normalizedTicker.length <= 5) {
     return true;
   }
@@ -85,6 +187,8 @@ export interface DebateResponse {
   chat_log: ChatLogEntry[];
   stockData?: StockData | null;
   newsSummary?: string;
+  insightCards?: InsightCard[];
+  searchMode?: SearchMode;
 }
 
 async function extractVIPsWithLLM(news: NewsItem[], ticker: string): Promise<string[]> {
@@ -137,7 +241,8 @@ function buildSystemPrompt(
   stockData: StockData | null,
   news: NewsItem[],
   detectedVIPs: string[],
-  language: 'ko' | 'en'
+  language: 'ko' | 'en',
+  insightCards?: InsightCard[]
 ): string {
   const isKorean = language === 'ko';
   
@@ -157,12 +262,20 @@ Market Data:
 ` : 'Market Data: Not available'}
 `;
 
-  const newsContext = mode === 'NEWS_DEBATE' && news.length > 0
-    ? `
+  let newsContext = '';
+  if (mode === 'NEWS_DEBATE') {
+    if (insightCards && insightCards.length > 0) {
+      newsContext = `
+=== INSIGHT_CARDS ===
+${formatInsightCards(insightCards)}
+`;
+    } else if (news.length > 0) {
+      newsContext = `
 === NEWS_CONTEXT ===
 ${news.slice(0, 5).map((n, i) => `${i + 1}. ${n.title}`).join('\n')}
-`
-    : '';
+`;
+    }
+  }
 
   const vipInstruction = detectedVIPs.length > 0
     ? `
@@ -202,7 +315,7 @@ Output in English.
   const safetyRule = mode === 'NEWS_DEBATE'
     ? `
 === SAFETY RULE ===
-CRITICAL: Only discuss information that appears in NEWS_CONTEXT above.
+CRITICAL: Only discuss information that appears in the context above.
 Do NOT hallucinate or make up news that isn't provided.
 If asked about something not in the news, acknowledge the limitation.
 `
@@ -255,30 +368,50 @@ function safeParseJSON(text: string): any {
 
 export async function generateDebateScript(
   ticker: string,
-  language: 'ko' | 'en' = 'ko'
+  language: 'ko' | 'en' = 'ko',
+  sessionId?: string
 ): Promise<DebateResponse> {
   console.log(`[Orchestrator] 🎬 Starting debate generation for ${ticker} (${language})`);
   
-  // 🎯 Step 113: US 주식은 항상 영어로 뉴스 검색 (더 정확한 정보)
   const useEnglishSearch = isUSStockTicker(ticker);
   if (useEnglishSearch && language === 'ko') {
     console.log(`[Orchestrator] 🇺🇸 Step 113: US ticker "${ticker}" detected - using English news search for accuracy`);
   }
   
+  let insightCards: InsightCard[] = [];
+  let searchMode: SearchMode = 'NEWS';
+  
+  if (sessionId) {
+    const drillDown = await getDrillDownInsights(sessionId, ticker, useEnglishSearch ? 'en' : language, 5);
+    if (drillDown) {
+      insightCards = drillDown.insights;
+      searchMode = drillDown.mode;
+      console.log(`[Orchestrator] 📊 Using drill-down mode: ${searchMode} with ${insightCards.length} insights`);
+    }
+  }
+  
   const [stockData, news] = await Promise.all([
     getStockData(ticker),
-    useEnglishSearch ? getRecentNews(ticker, 10) : (language === 'ko' ? getRecentNewsKorean(ticker, 10) : getRecentNews(ticker, 10))
+    insightCards.length === 0 
+      ? (useEnglishSearch ? getRecentNews(ticker, 10) : (language === 'ko' ? getRecentNewsKorean(ticker, 10) : getRecentNews(ticker, 10)))
+      : Promise.resolve([])
   ]);
   
-  const mode: DebateMode = news.length > 0 ? 'NEWS_DEBATE' : 'TECHNICAL_ONLY';
-  console.log(`[Orchestrator] Mode: ${mode} | News count: ${news.length}`);
+  const hasContent = insightCards.length > 0 || news.length > 0;
+  const mode: DebateMode = hasContent ? 'NEWS_DEBATE' : 'TECHNICAL_ONLY';
+  console.log(`[Orchestrator] Mode: ${mode} | Insights: ${insightCards.length} | News: ${news.length}`);
   
-  const detectedVIPs = await extractVIPsWithLLM(news, ticker);
+  const detectedVIPs = await extractVIPsWithLLM(
+    insightCards.length > 0 
+      ? insightCards.map(c => ({ title: c.title, link: c.url, contentSnippet: c.fact, pubDate: c.date, source: c.source }))
+      : news, 
+    ticker
+  );
   if (detectedVIPs.length > 0) {
     console.log(`[Orchestrator] 🌟 VIPs detected: ${detectedVIPs.join(', ')}`);
   }
   
-  const systemPrompt = buildSystemPrompt(ticker, mode, stockData, news, detectedVIPs, language);
+  const systemPrompt = buildSystemPrompt(ticker, mode, stockData, news, detectedVIPs, language, insightCards);
   
   try {
     const model = genAI.getGenerativeModel({ 
@@ -308,7 +441,9 @@ export async function generateDebateScript(
       participants: parsed.participants,
       chat_log: parsed.chat_log,
       stockData,
-      newsSummary: news.length > 0 ? formatNewsSummary(news) : undefined
+      newsSummary: news.length > 0 ? formatNewsSummary(news) : undefined,
+      insightCards: insightCards.length > 0 ? insightCards : undefined,
+      searchMode
     };
     
   } catch (error: any) {
