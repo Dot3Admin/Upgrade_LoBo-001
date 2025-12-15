@@ -1,7 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ConflictCardGrid, type ConflictData } from '@/components/ConflictCard';
 import { Button } from '@/components/ui/button';
-import { RefreshCw, Zap, Sparkles, TrendingUp, Target, Coins } from 'lucide-react';
+import { RefreshCw, Zap, Sparkles, TrendingUp, Target, Coins, User } from 'lucide-react';
+import { Link } from 'wouter';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
@@ -104,15 +105,30 @@ export default function VerdictConflicts() {
                 <motion.div 
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-800/80 border border-gray-700"
-                  data-testid="wallet-display"
+                  className="flex items-center gap-2"
                 >
-                  <Coins className="w-4 h-4 text-yellow-400" />
-                  <span className="font-bold text-yellow-400">{user.points.toLocaleString()}</span>
-                  <span className="text-gray-400 text-sm">MANA</span>
-                  <span className="text-xs px-2 py-0.5 rounded bg-gray-700 text-gray-300">
-                    {tier.emoji} {tier.name}
-                  </span>
+                  <div 
+                    className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gray-800/80 border border-gray-700"
+                    data-testid="wallet-display"
+                  >
+                    <Coins className="w-4 h-4 text-yellow-400" />
+                    <span className="font-bold text-yellow-400">{user.points.toLocaleString()}</span>
+                    <span className="text-gray-400 text-sm">MANA</span>
+                    <span className="text-xs px-2 py-0.5 rounded bg-gray-700 text-gray-300">
+                      {tier.emoji} {tier.name}
+                    </span>
+                  </div>
+                  <Link href="/my-page">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="border-purple-500/30 text-purple-400 hover:bg-purple-950/50"
+                      data-testid="button-my-page"
+                    >
+                      <User className="w-4 h-4 mr-2" />
+                      MY PAGE
+                    </Button>
+                  </Link>
                 </motion.div>
               )}
               
