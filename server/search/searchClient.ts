@@ -2513,11 +2513,12 @@ ${topicCountry.relatedCountries.includes('kp') ? `- 🇰🇵 North Korea: 김정
 # 명령 (Task)
 1. **실제 인물만 추출**: 검색 결과에 **실제로 명시된 인물**만 찾으십시오. 이름이 명확하게 언급된 인물만 허용됩니다. 검색 결과가 질문과 맞지 않으면 Internal Knowledge를 사용하여 적절한 실제 인물을 생성하십시오.
 2. **다양한 관점 확보**: 갈등 관계에 있는 인물(찬성/반대, 검사/변호인, 고발인/피고발인, 지지자/비판자)을 우선적으로 찾으십시오.
-3. **역할/호칭 정의 (CRITICAL - 우선순위 엄수)**:
-   - **1순위**: 사용자 질문에서 언급된 역할 그대로 사용 (예: 질문에 "이재명 대통령"이면 → "대통령")
-   - **2순위**: 가장 대중적으로 알려진 대표 호칭 (현재 직함과 무관)
-   - **예시**: 오바마는 현재 재단 이사장이지만 → "전 대통령" 사용 / 박근혜는 현재 무직이지만 → "전 대통령" 사용
-   - **금지**: 현재 직함이 유명하지 않으면 절대 사용 금지 (재단 이사장, 명예회장 등 X)
+3. **역할/호칭 정의 (CRITICAL - 검색 결과 우선)**:
+   - **1순위**: 검색 결과(Search Results)에 명시된 직책을 그대로 복사 (예: 검색에 "장동혁 국민의힘 당대표"라고 나오면 → "국민의힘 당대표")
+   - **2순위**: 사용자 질문에서 언급된 역할 그대로 사용 (예: 질문에 "이재명 대통령"이면 → "대통령")
+   - **3순위**: 검색 결과에 직책이 없을 경우에만 "의원", "정치인", "전문가" 등 일반 호칭 사용
+   - **금지**: 검색 결과에 없는 직책을 LLM 내부 지식으로 추론하여 만들어내기 금지
+   - **예시**: 검색에 "장동혁 의원"만 나오면 → "의원" 사용 / 검색에 "장동혁 국민의힘 당대표"로 나오면 → "국민의힘 당대표" 사용
 4. **관점 요약**: 그 사람이 이 사건/주제를 바라보는 관점을 한 문장으로 요약하십시오.
 5. **기사 분류**: 각 인물에게 유리한(supportive) 내용이 담긴 기사의 인덱스 번호를 찾아 배열로 반환하십시오.
 6. **대사 작성 (dialogue)**: 각 인물이 **위 답변에 대해** 반박하거나 코멘트하는 대사를 작성하십시오.
@@ -2628,11 +2629,12 @@ JSON 응답:`
 # 명령 (Task)
 1. **실제 인물만 추출**: 검색 결과에 **실제로 명시된 인물**만 찾으십시오. 이름이 명확하게 언급된 인물만 허용됩니다. 검색 결과가 질문과 맞지 않으면 Internal Knowledge를 사용하여 적절한 실제 인물을 생성하십시오.
 2. **다양한 관점 확보**: 갈등 관계에 있는 인물(찬성/반대, 검사/변호인, 고발인/피고발인, 지지자/비판자)을 우선적으로 찾으십시오.
-3. **역할/호칭 정의 (CRITICAL - 우선순위 엄수)**:
-   - **1순위**: 사용자 질문에서 언급된 역할 그대로 사용 (예: 질문에 "이재명 대통령"이면 → "대통령")
-   - **2순위**: 가장 대중적으로 알려진 대표 호칭 (현재 직함과 무관)
-   - **예시**: 오바마는 현재 재단 이사장이지만 → "전 대통령" 사용 / 박근혜는 현재 무직이지만 → "전 대통령" 사용
-   - **금지**: 현재 직함이 유명하지 않으면 절대 사용 금지 (재단 이사장, 명예회장 등 X)
+3. **역할/호칭 정의 (CRITICAL - 검색 결과 우선)**:
+   - **1순위**: 검색 결과(Search Results)에 명시된 직책을 그대로 복사 (예: 검색에 "장동혁 국민의힘 당대표"라고 나오면 → "국민의힘 당대표")
+   - **2순위**: 사용자 질문에서 언급된 역할 그대로 사용 (예: 질문에 "이재명 대통령"이면 → "대통령")
+   - **3순위**: 검색 결과에 직책이 없을 경우에만 "의원", "정치인", "전문가" 등 일반 호칭 사용
+   - **금지**: 검색 결과에 없는 직책을 LLM 내부 지식으로 추론하여 만들어내기 금지
+   - **예시**: 검색에 "장동혁 의원"만 나오면 → "의원" 사용 / 검색에 "장동혁 국민의힘 당대표"로 나오면 → "국민의힘 당대표" 사용
 4. **관점 요약**: 그 사람이 이 사건/주제를 바라보는 관점을 한 문장으로 요약하십시오.
 5. **기사 분류**: 각 인물에게 유리한(supportive) 내용이 담긴 기사의 인덱스 번호를 찾아 배열로 반환하십시오.
 
@@ -4553,6 +4555,25 @@ ${conversationHistory.slice(-3).map(turn => {
 4. Use CURRENT titles/positions as of 2025`
     : '';
 
+  // 🎯 Step 109-C: 검증된 직책 정보를 프롬프트에 주입 (검색 결과 우선)
+  const verifiedTitlesHeader = verifiedPersons.length > 0
+    ? isKoreanLang
+      ? `\n🏷️ **[검증된 직책 정보 - 반드시 이 직책 사용!]**
+아래는 검색 결과에서 추출한 **최신 직책 정보**입니다. 반드시 이 직책을 그대로 사용하세요:
+${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (신뢰도: ${p.confidence})`).join('\n')}
+
+⚠️ 위 목록에 있는 인물은 반드시 위 직책을 사용하세요!
+⚠️ LLM 내부 지식으로 직책을 추측하지 마세요!
+`
+      : `\n🏷️ **[VERIFIED TITLES - MUST USE THESE!]**
+Below are the CURRENT titles extracted from search results. You MUST use these exact titles:
+${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (confidence: ${p.confidence})`).join('\n')}
+
+⚠️ For persons listed above, ALWAYS use the verified title!
+⚠️ Do NOT guess titles from your internal knowledge!
+`
+    : '';
+
   // 🎭 Step 111: VIP Header - 감지된 VIP 인물을 우선적으로 토론에 포함
   const vipHeader = detectedVIPs.length > 0
     ? isKoreanLang
@@ -4578,6 +4599,7 @@ ${usStockModeHeader}
 ${firewallHeader}
 ${dualTrackPersonaHeader}
 ${vipHeader}
+${verifiedTitlesHeader}
 
 📅 오늘: ${currentDateKorean} (2025년 현재)
 ${searchContext}
@@ -4615,6 +4637,7 @@ ${languageHeader}
 ${firewallHeader}
 ${dualTrackPersonaHeader}
 ${vipHeader}
+${verifiedTitlesHeader}
 
 📅 Today: ${currentDateISO.split('T')[0]} (Current Year: 2025)
 ${searchContext}
@@ -5035,6 +5058,25 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 ⚠️ 모든 대화 내용은 한국어로 발언`
     : '';
   
+  // 🎯 Step 109-C: 검증된 직책 정보를 프롬프트에 주입 (검색 결과 우선) - Fallback 함수용
+  const verifiedTitlesHeaderFallback = verifiedPersons.length > 0
+    ? isKoreanLangFallback
+      ? `\n🏷️ **[검증된 직책 정보 - 반드시 이 직책 사용!]**
+아래는 검색 결과에서 추출한 **최신 직책 정보**입니다. 반드시 이 직책을 그대로 사용하세요:
+${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (신뢰도: ${p.confidence})`).join('\n')}
+
+⚠️ 위 목록에 있는 인물은 반드시 위 직책을 사용하세요!
+⚠️ LLM 내부 지식으로 직책을 추측하지 마세요!
+`
+      : `\n🏷️ **[VERIFIED TITLES - MUST USE THESE!]**
+Below are the CURRENT titles extracted from search results. You MUST use these exact titles:
+${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (confidence: ${p.confidence})`).join('\n')}
+
+⚠️ For persons listed above, ALWAYS use the verified title!
+⚠️ Do NOT guess titles from your internal knowledge!
+`
+    : '';
+
   // Context Firewall 헤더 생성 - 언어별 분기
   const firewallHeader = isKoreanLangFallback
     ? `🛡️ **[CONTEXT FIREWALL]** 질문 키워드: [${topicKeywords.join(', ')}]
@@ -5445,6 +5487,7 @@ For **Social/Policy Topics** that affect daily life, you MUST include at least O
 
 ${languageHeader}
 ${usStockModeHeader}
+${verifiedTitlesHeaderFallback}
 
 ${firewallHeader}
 ${knowledgePoolHeader}
