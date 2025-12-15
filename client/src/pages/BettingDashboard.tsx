@@ -35,7 +35,7 @@ interface DashboardTranslations {
   noPredictions: string;
   return: string;
   projected: string;
-  backToVerdict: string;
+  backToSummon: string;
   allBets: string;
   pendingBets: string;
   resolvedBets: string;
@@ -54,7 +54,7 @@ const TRANSLATIONS: Record<LanguageCode, DashboardTranslations> = {
     noPredictions: '아직 예측이 없습니다',
     return: '수익률',
     projected: '예상',
-    backToVerdict: 'VERDICT로 돌아가기',
+    backToSummon: 'SUMMON으로 돌아가기',
     allBets: '전체 베팅',
     pendingBets: '대기중',
     resolvedBets: '완료됨',
@@ -71,7 +71,7 @@ const TRANSLATIONS: Record<LanguageCode, DashboardTranslations> = {
     noPredictions: 'No predictions yet',
     return: 'return',
     projected: 'Projected',
-    backToVerdict: 'Back to VERDICT',
+    backToSummon: 'Back to SUMMON',
     allBets: 'All Bets',
     pendingBets: 'Pending',
     resolvedBets: 'Resolved',
@@ -88,7 +88,7 @@ const TRANSLATIONS: Record<LanguageCode, DashboardTranslations> = {
     noPredictions: 'まだ予測がありません',
     return: '収益率',
     projected: '予想',
-    backToVerdict: 'VERDICTに戻る',
+    backToSummon: 'SUMMONに戻る',
     allBets: '全てのベット',
     pendingBets: '保留中',
     resolvedBets: '解決済み',
@@ -105,7 +105,7 @@ const TRANSLATIONS: Record<LanguageCode, DashboardTranslations> = {
     noPredictions: '暂无预测',
     return: '收益率',
     projected: '预计',
-    backToVerdict: '返回VERDICT',
+    backToSummon: '返回SUMMON',
     allBets: '所有投注',
     pendingBets: '待定',
     resolvedBets: '已解决',
@@ -122,7 +122,7 @@ const TRANSLATIONS: Record<LanguageCode, DashboardTranslations> = {
     noPredictions: 'Noch keine Vorhersagen',
     return: 'Rendite',
     projected: 'Voraussichtlich',
-    backToVerdict: 'Zurück zu VERDICT',
+    backToSummon: 'Zurück zu SUMMON',
     allBets: 'Alle Wetten',
     pendingBets: 'Ausstehend',
     resolvedBets: 'Abgeschlossen',
@@ -139,7 +139,7 @@ const TRANSLATIONS: Record<LanguageCode, DashboardTranslations> = {
     noPredictions: 'Pas encore de prédictions',
     return: 'rendement',
     projected: 'Prévu',
-    backToVerdict: 'Retour à VERDICT',
+    backToSummon: 'Retour à SUMMON',
     allBets: 'Tous les Paris',
     pendingBets: 'En attente',
     resolvedBets: 'Résolus',
@@ -263,12 +263,12 @@ export default function BettingDashboard() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setLocation('/verdict')}
+            onClick={() => setLocation('/callnask')}
             className="text-gray-400 hover:text-white mb-4"
-            data-testid="button-back-to-verdict"
+            data-testid="button-back-to-summon"
           >
             <ArrowLeft className="w-4 h-4 mr-2" />
-            {t.backToVerdict}
+            {t.backToSummon}
           </Button>
           
           <h1 
