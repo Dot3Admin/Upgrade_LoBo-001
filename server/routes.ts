@@ -6770,7 +6770,7 @@ export async function setupDocumentFix(app: Express) {
             const cleanMainChar = mainCharacter.replace(/[님씨대표]$/g, '').trim().toLowerCase();
             const beforeCount = debateScenario.turns.length;
             
-            debateScenario.turns = debateScenario.turns.filter(turn => {
+            debateScenario.turns = debateScenario.turns.filter((turn: any) => {
               if (!turn.name) return false;
               const turnName = turn.name.toLowerCase();
               // 이름이 mainCharacter를 포함하거나 mainCharacter가 이름을 포함하면 매칭
@@ -6823,7 +6823,7 @@ export async function setupDocumentFix(app: Express) {
 
             if (isStockFinanceTopic) {
               const beforePoliticianFilter = debateScenario.turns.length;
-              debateScenario.turns = debateScenario.turns.filter(turn => {
+              debateScenario.turns = debateScenario.turns.filter((turn: any) => {
                 if (!turn.name) return true;
                 const combinedText = `${turn.name} ${turn.speaker_title || ''}`.toLowerCase();
                 
@@ -6848,7 +6848,7 @@ export async function setupDocumentFix(app: Express) {
           
           // 🎭 PARALLEL AVATAR: 비활성화됨 (2024-12-02)
           // 아바타 생성 기능이 비활성화되었습니다. Imagen 3 할당량 문제로 인해 일시 중지.
-          const characterNames = [...new Set(debateScenario.turns.map(t => t.name).filter((n): n is string => !!n))];
+          const characterNames = [...new Set(debateScenario.turns.map((t: any) => t.name).filter((n: any): n is string => !!n))];
           if (characterNames.length > 0) {
             console.log(`[🎭 AVATAR DISABLED] 시나리오에서 ${characterNames.length}명 캐릭터 추출 - 아바타 생성 비활성화됨`);
           }
@@ -6876,7 +6876,7 @@ export async function setupDocumentFix(app: Express) {
               // 🧠 Step 51: 반복 감지 - 이전 대화 히스토리와 비교
               const previousMessages = debateScenario.turns
                 .slice(0, i)
-                .map(t => t.message)
+                .map((t: any) => t.message)
                 .join(' ');
               
               const repetitionCheck = checkRepetition(activePoolId, turn.name, turn.message, previousMessages);
@@ -7055,7 +7055,7 @@ export async function setupDocumentFix(app: Express) {
                 const messageNumbers: string[] = turnMessageText.match(/\d+(?:,\d{3})*(?:\.\d+)?(?:억|만|원|%|년|월|일|명)?/g) || [];
                 
                 // 각 support에 관련성 점수 부여 (점수가 0보다 크면 매칭)
-                const scoredSupports = debateScenario.groundingSupports.map(support => {
+                const scoredSupports = debateScenario.groundingSupports.map((support: any) => {
                   if (!support.text || !support.chunkIndices || support.chunkIndices.length === 0) {
                     return { support, score: 0 };
                   }
@@ -7096,13 +7096,13 @@ export async function setupDocumentFix(app: Express) {
                 
                 // 점수가 1 이상인 supports 포함 (관대한 기준)
                 const matchingSupports = scoredSupports
-                  .filter(s => s.score >= 1)
-                  .sort((a, b) => b.score - a.score);
+                  .filter((s: { support: any; score: number }) => s.score >= 1)
+                  .sort((a: { support: any; score: number }, b: { support: any; score: number }) => b.score - a.score);
                 
                 if (matchingSupports.length > 0) {
                   // 해당 supports가 참조하는 chunk indices 수집 (중복 제거)
                   const usedChunkIndices = new Set<number>();
-                  matchingSupports.forEach(({ support }) => {
+                  matchingSupports.forEach(({ support }: { support: any }) => {
                     if (Array.isArray(support.chunkIndices)) {
                       support.chunkIndices.forEach((idx: number) => usedChunkIndices.add(idx));
                     }
@@ -7119,7 +7119,7 @@ export async function setupDocumentFix(app: Express) {
                   if (turnSources.length < 3 && debateScenario.searchResults.length > turnSources.length) {
                     const existingUrls = new Set(turnSources.map(s => s.url));
                     const additionalSources = debateScenario.searchResults
-                      .filter(s => !existingUrls.has(s.url))
+                      .filter((s: any) => !existingUrls.has(s.url))
                       .slice(0, 3 - turnSources.length);
                     turnSources = [...turnSources, ...additionalSources];
                     console.log(`[🎯 Step 49 v3] 턴 ${i + 1}: 보강하여 ${turnSources.length}개 sources`);
@@ -7127,13 +7127,13 @@ export async function setupDocumentFix(app: Express) {
                 } else {
                   // 매칭되는 게 없어도 전체 sources 중 일부 표시 (Perplexity 스타일)
                   turnSources = debateScenario.searchResults.slice(0, 3);
-                  console.log(`[🎯 Step 49 v3] 턴 ${i + 1} "${turn.name}": 매칭 없음 → 상위 ${turnSources.length}개 sources 사용`);
+                  console.log(`[🎯 Step 49 v3] 턴 ${i + 1} "${turn.name}": 매칭 없음 → 상위 ${turnSources!.length}개 sources 사용`);
                 }
               } else {
                 // fallback: groundingSupports 없어도 searchResults에서 상위 3개 할당
                 if (debateScenario.searchResults && debateScenario.searchResults.length > 0) {
                   turnSources = debateScenario.searchResults.slice(0, 3);
-                  console.log(`[🎯 Step 49 v3] 턴 ${i + 1}: groundingSupports 없음 → 상위 ${turnSources.length}개 sources 할당`);
+                  console.log(`[🎯 Step 49 v3] 턴 ${i + 1}: groundingSupports 없음 → 상위 ${turnSources!.length}개 sources 할당`);
                 } else {
                   turnSources = null;
                   console.log(`[🎯 Step 49 v3] 턴 ${i + 1}: groundingSupports 없음, searchResults도 없음`);
@@ -7223,7 +7223,7 @@ export async function setupDocumentFix(app: Express) {
               }));
               
               // 🔧 유효한 메시지만 저장 (빈 content 제외)
-              const validDebateMessages = debateMessages.filter(m => m.content && m.content.length > 0);
+              const validDebateMessages = debateMessages.filter((m: any) => m.content && m.content.length > 0);
               console.log(`[🎭 Step 94] 캐시 저장 준비: ${validDebateMessages.length}/${debateMessages.length}개 유효`);
               
               // 발언자 이름 추출
@@ -17104,6 +17104,116 @@ Output only valid JSON, no additional text.`;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       console.error('[API /api/debate Error]:', errorMessage);
+      res.status(500).json({ success: false, error: errorMessage });
+    }
+  });
+
+  // 📈 Stock Quote API - 주식 시세 조회
+  app.get('/api/stock/quote', async (req, res) => {
+    try {
+      const ticker = req.query.ticker as string;
+      
+      if (!ticker) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'ticker parameter is required' 
+        });
+      }
+      
+      const { getStockData } = await import('./services/marketService');
+      const stockData = await getStockData(ticker.toUpperCase());
+      
+      if (!stockData || stockData.currentPrice === null) {
+        return res.status(404).json({ 
+          success: false, 
+          error: `No data found for ticker: ${ticker}` 
+        });
+      }
+      
+      res.json({ 
+        success: true, 
+        data: stockData 
+      });
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error('[Stock Quote Error]:', errorMessage);
+      res.status(500).json({ success: false, error: errorMessage });
+    }
+  });
+
+  // 📈 Stock Prediction API - 주식 예측 등록
+  app.post('/api/stock/predict', async (req, res) => {
+    try {
+      const { ticker, predictedPercent, predictedPrice, betAmount, ghostUserId, userId } = req.body;
+      
+      if (!ticker || predictedPercent === undefined || !predictedPrice || !betAmount) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'Missing required fields: ticker, predictedPercent, predictedPrice, betAmount' 
+        });
+      }
+      
+      const finalUserId = userId || ghostUserId;
+      if (!finalUserId) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'Either userId or ghostUserId is required' 
+        });
+      }
+
+      // 현재 사용자의 MANA 잔액 확인
+      const ghostUser = await db.select().from(ghostUsers).where(eq(ghostUsers.id, finalUserId)).limit(1);
+      
+      if (ghostUser.length === 0) {
+        return res.status(404).json({ success: false, error: 'User not found' });
+      }
+      
+      const currentPoints = ghostUser[0].points;
+      if (currentPoints < betAmount) {
+        return res.status(400).json({ 
+          success: false, 
+          error: `Insufficient balance: ${currentPoints} MANA (need ${betAmount})` 
+        });
+      }
+
+      // MANA 차감
+      await db.update(ghostUsers)
+        .set({ points: currentPoints - betAmount })
+        .where(eq(ghostUsers.id, finalUserId));
+
+      // 예측 기록 저장 (bets 테이블 활용)
+      const predictionDirection = predictedPercent >= 0 ? 'A' : 'B';
+      const newsId = `stock_${ticker}_${Date.now()}`;
+      const newsTitle = `${ticker} 주가 예측: ${predictedPercent >= 0 ? '+' : ''}${predictedPercent.toFixed(1)}%`;
+      
+      await db.insert(bets).values({
+        userId: finalUserId,
+        newsId,
+        newsTitle,
+        choice: predictionDirection,
+        amount: betAmount,
+        odds: '1.5',
+        potentialWin: Math.round(betAmount * 1.5),
+        status: 'PENDING',
+      });
+
+      console.log(`[Stock Predict] ✅ ${finalUserId} bet ${betAmount} MANA on ${ticker} ${predictionDirection === 'A' ? 'UP' : 'DOWN'} ${Math.abs(predictedPercent).toFixed(1)}%`);
+      
+      res.json({ 
+        success: true, 
+        message: 'Prediction placed successfully',
+        prediction: {
+          ticker,
+          direction: predictedPercent >= 0 ? 'UP' : 'DOWN',
+          percent: predictedPercent,
+          targetPrice: predictedPrice,
+          betAmount,
+          remainingBalance: currentPoints - betAmount
+        }
+      });
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error('[Stock Predict Error]:', errorMessage);
       res.status(500).json({ success: false, error: errorMessage });
     }
   });

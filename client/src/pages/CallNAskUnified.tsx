@@ -23,6 +23,7 @@ import { PredictionModal } from "@/components/PredictionModal";
 import { BetHistoryModal } from "@/components/BetHistoryModal";
 import { PalantirInsightCard } from "@/components/PalantirInsightCard";
 import { PalantirPredictionModal } from "@/components/PalantirPredictionModal";
+import { StockPredictionModal } from "@/components/StockPredictionModal";
 
 interface Agent {
   id: number;
@@ -778,9 +779,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [stockSearchQuery, setStockSearchQuery] = useState("");
   const [isSearchingStock, setIsSearchingStock] = useState(false);
   const [searchedTicker, setSearchedTicker] = useState<string | null>(null);
+  const [searchedCompanyName, setSearchedCompanyName] = useState<string>("");
   const [stockSearchResults, setStockSearchResults] = useState<Array<{symbol: string; shortname: string; exchange: string}>>([]);
   const [showStockDropdown, setShowStockDropdown] = useState(false);
   const stockSearchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  
+  // 📈 Stock Prediction - 주식 예측 기능
+  const [stockQuoteData, setStockQuoteData] = useState<{
+    ticker: string;
+    currentPrice: number;
+    changePercent: number;
+    companyName: string;
+  } | null>(null);
+  const [isStockPredictionModalOpen, setIsStockPredictionModalOpen] = useState(false);
   
   // 🎯 Daily Quest: Today's bet count
   const [todayBetsCount, setTodayBetsCount] = useState<number>(0);
@@ -1563,10 +1574,28 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   };
   
   // 📈 Stock Search 결과 클릭 핸들러
-  const handleStockResultClick = (symbol: string, shortname: string) => {
+  const handleStockResultClick = async (symbol: string, shortname: string) => {
     setShowStockDropdown(false);
     setStockSearchQuery('');
     setSearchedTicker(symbol);
+    setSearchedCompanyName(shortname);
+    
+    // 주식 시세 데이터 불러오기
+    try {
+      const response = await fetch(`/api/stock/quote?ticker=${symbol}`);
+      const data = await response.json();
+      if (data.success && data.data) {
+        setStockQuoteData({
+          ticker: symbol,
+          currentPrice: data.data.currentPrice,
+          changePercent: data.data.changePercent || 0,
+          companyName: shortname,
+        });
+        console.log(`[Stock Quote] ✅ Fetched ${symbol}: $${data.data.currentPrice}`);
+      }
+    } catch (error) {
+      console.error('[Stock Quote Error]:', error);
+    }
     
     // 대화방 열기: 팔란티어와 유사한 질문 생성
     const question = `${shortname} (${symbol}) 주가 전망은 어떨까요?`;
@@ -3603,6 +3632,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
           
+          {/* 📈 Stock Prediction Button - 다른 주식 대화방에서 표시 */}
+          {stockQuoteData && !palantirRoundData && displayedMessages.length > 0 && !isWaitingForResponse && (
+            <div className="flex justify-center mb-2">
+              <button
+                onClick={() => setIsStockPredictionModalOpen(true)}
+                className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
+                data-testid="stock-predict-button"
+              >
+                <TrendingUp className="w-5 h-5" />
+                <Target className="w-4 h-4" />
+                주가 예측하기
+              </button>
+            </div>
+          )}
+          
           {/* 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물 (질문 후에만 표시) */}
           {displayedMessages.length > 0 && speakerChips.length > 0 && !isWaitingForResponse && (
             <div className="space-y-2">
@@ -3992,6 +4036,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           priceChangePercent={palantirRoundData.priceChangePercent}
           targetDate={palantirRoundData.targetDate}
           targetPriceCondition={palantirRoundData.targetPriceCondition}
+          ghostUserId={ghostWallet.userId || undefined}
+        />
+      )}
+
+      {/* 📈 Stock Prediction Modal - 일반 주식 예측 */}
+      {stockQuoteData && (
+        <StockPredictionModal
+          isOpen={isStockPredictionModalOpen}
+          onClose={() => setIsStockPredictionModalOpen(false)}
+          ticker={stockQuoteData.ticker}
+          companyName={stockQuoteData.companyName}
+          currentPrice={stockQuoteData.currentPrice}
+          priceChangePercent={stockQuoteData.changePercent}
           ghostUserId={ghostWallet.userId || undefined}
         />
       )}

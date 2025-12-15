@@ -235,7 +235,7 @@ export function PalantirPredictionModal({
               
               {showChart && (
                 <div className="mt-3 h-32" data-testid="price-history-chart">
-                  {priceHistoryData?.history?.length > 0 ? (
+                  {priceHistoryData?.history && priceHistoryData.history.length > 0 ? (
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={priceHistoryData.history}>
                         <XAxis 
