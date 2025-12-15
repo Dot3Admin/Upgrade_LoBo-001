@@ -859,11 +859,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     stance: 'support' | 'oppose' | 'neutral' | 'authority';
     speaker_icon: string;
     isExisting: boolean;
+    isNew?: boolean;
   }
   const [speakerChips, setSpeakerChips] = useState<RecommendedSpeaker[]>([]);
   const [loadingSpeakers, setLoadingSpeakers] = useState(false);
   const [expandingSpeaker, setExpandingSpeaker] = useState<string | null>(null);
   const [knowledgePoolId, setKnowledgePoolId] = useState<string | null>(null); // 🧠 Step 51 Fix: Deep Search용 Pool ID
+  
+  // 🆕 Step 113: NEW 뱃지 5초 후 자동 숨김
+  useEffect(() => {
+    const hasNewSpeakers = speakerChips.some(s => s.isNew);
+    if (!hasNewSpeakers) return;
+    
+    const timer = setTimeout(() => {
+      setSpeakerChips(prev => prev.map(s => ({ ...s, isNew: false })));
+      console.log('[🆕 Step 113] NEW badges auto-hidden after 5 seconds');
+    }, 5000);
+    
+    return () => clearTimeout(timer);
+  }, [speakerChips]);
   const [lastDebateQuestion, setLastDebateQuestion] = useState<string | null>(null); // 🧠 Step 51 Fix: Deep Search용 원래 질문
   const [originalTopic, setOriginalTopic] = useState<string | null>(null); // 🎯 Step 58: 첫 질문 (후속 질문 맥락 유지용)
   const speakersLoadedRef = useRef(false);
@@ -2232,8 +2246,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             return convertedSpeakers;
           }
           if (newChips.length > 0) {
-            console.log(`[🎭 Step 112] Adding ${newChips.length} new chips to LEFT of existing ${prev.length} chips`);
-            return [...newChips, ...prev];
+            // 🆕 Step 113: 새로운 speaker에 isNew 플래그 설정 → NEW 뱃지 표시용
+            const newChipsWithFlag = newChips.map(chip => ({ ...chip, isNew: true }));
+            console.log(`[🎭 Step 112] Adding ${newChips.length} NEW chips to LEFT of existing ${prev.length} chips`);
+            return [...newChipsWithFlag, ...prev];
           }
           return prev;
         });
@@ -3629,6 +3645,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               e.stopPropagation();
                               return;
                             }
+                            // 🆕 Step 113: 클릭 시 NEW 뱃지 숨김
+                            if (speaker.isNew) {
+                              setSpeakerChips(prev => 
+                                prev.map(s => s.name === speaker.name ? { ...s, isNew: false } : s)
+                              );
+                            }
                             handleSpeakerChipClick(speaker);
                           }}
                           disabled={expandSpeakerMutation.isPending}
@@ -3654,6 +3676,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 {speaker.speaker_icon}
                                 <span>{speaker.name}</span>
                                 {speaker.isExisting && <span className="text-xs opacity-70">✓</span>}
+                                {speaker.isNew && (
+                                  <span className="ml-1 px-1.5 py-0.5 text-[9px] font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-full animate-pulse">
+                                    NEW
+                                  </span>
+                                )}
                               </span>
                               {/* 직책 (아래) */}
                               {speaker.title && (
