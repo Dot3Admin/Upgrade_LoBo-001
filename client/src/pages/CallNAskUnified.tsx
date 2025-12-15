@@ -22,8 +22,7 @@ import { GhostWalletHeader } from "@/components/GhostWalletHeader";
 import { PredictionModal } from "@/components/PredictionModal";
 import { BetHistoryModal } from "@/components/BetHistoryModal";
 import { PalantirInsightCard } from "@/components/PalantirInsightCard";
-import { PalantirPredictionModal } from "@/components/PalantirPredictionModal";
-import { StockPredictionModal } from "@/components/StockPredictionModal";
+import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
 
 interface Agent {
   id: number;
@@ -4026,11 +4025,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         languageCode={countryConfig.languageCode}
       />
 
-      {/* 🔮 Palantir Prediction Modal */}
+      {/* 🔮 Unified Stock Prediction Modal - Palantir and other stocks */}
       {palantirRoundData && (
-        <PalantirPredictionModal
+        <UnifiedStockPredictionModal
           isOpen={isPalantirPredictionModalOpen}
           onClose={() => setIsPalantirPredictionModalOpen(false)}
+          ticker="PLTR"
+          companyName="Palantir"
           roundId={palantirRoundData.id}
           currentPrice={palantirRoundData.currentPrice}
           priceChangePercent={palantirRoundData.priceChangePercent}
@@ -4040,9 +4041,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         />
       )}
 
-      {/* 📈 Stock Prediction Modal - 일반 주식 예측 */}
+      {/* 📈 Unified Stock Prediction Modal - General stocks */}
       {stockQuoteData && (
-        <StockPredictionModal
+        <UnifiedStockPredictionModal
           isOpen={isStockPredictionModalOpen}
           onClose={() => setIsStockPredictionModalOpen(false)}
           ticker={stockQuoteData.ticker}
