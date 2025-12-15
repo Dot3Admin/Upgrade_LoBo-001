@@ -3771,7 +3771,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         'neutral': { bg: 'bg-gray-50 dark:bg-gray-800', border: 'border-gray-200 dark:border-gray-600', text: 'text-gray-700 dark:text-gray-300' },
                         'authority': { bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-700', text: 'text-purple-700 dark:text-purple-300' }
                       };
-                      const colors = stanceColors[speaker.stance] || stanceColors['neutral'];
+                      
+                      // 🎯 Step 114: speaker.title 기반 availability 체크
+                      const speakerCategory = speaker.title ? getRoleCategoryByKeyword(speaker.title) : null;
+                      const isAvailable = speakerCategory !== null;
+                      
+                      // 비활성화 상태면 회색 스타일 적용
+                      const colors = isAvailable 
+                        ? (stanceColors[speaker.stance] || stanceColors['neutral'])
+                        : { bg: 'bg-gray-100 dark:bg-gray-800', border: 'border-gray-300 dark:border-gray-600', text: 'text-gray-400 dark:text-gray-500' };
+                      
+                      const tooltipText = isAvailable ? speaker.reason : '추가 정보 없음';
+                      
+                      console.log(`[🎯 SPEAKER AVAILABILITY] ${speaker.name} (${speaker.title}): ${isAvailable ? '✅ 활성' : '❌ 비활성'} - category: ${speakerCategory}`);
                       
                       return (
                         <button
@@ -3783,6 +3795,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               e.stopPropagation();
                               return;
                             }
+                            // 비활성화 상태면 클릭 무시
+                            if (!isAvailable) {
+                              e.preventDefault();
+                              return;
+                            }
                             // 🆕 Step 113: 클릭 시 NEW 뱃지 숨김
                             if (speaker.isNew) {
                               setSpeakerChips(prev => 
@@ -3791,19 +3808,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             }
                             handleSpeakerChipClick(speaker);
                           }}
-                          disabled={expandSpeakerMutation.isPending}
+                          disabled={expandSpeakerMutation.isPending || !isAvailable}
                           className={`
                             flex-shrink-0 flex flex-col items-center px-4 py-2 rounded-xl text-sm
                             border transition-all duration-200 min-w-[90px]
                             ${colors.bg} ${colors.border}
-                            ${speaker.isExisting 
-                              ? 'ring-2 ring-offset-1 ring-opacity-50 ring-current' 
-                              : 'opacity-80 hover:opacity-100'}
-                            hover:shadow-md active:scale-95
-                            disabled:opacity-50 disabled:cursor-not-allowed
+                            ${!isAvailable 
+                              ? 'opacity-50 cursor-not-allowed' 
+                              : speaker.isExisting 
+                                ? 'ring-2 ring-offset-1 ring-opacity-50 ring-current' 
+                                : 'opacity-80 hover:opacity-100'}
+                            ${isAvailable ? 'hover:shadow-md active:scale-95' : ''}
+                            disabled:cursor-not-allowed
                           `}
                           data-testid={`speaker-chip-${idx}`}
-                          title={speaker.reason}
+                          title={tooltipText}
                         >
                           {isExpanding ? (
                             <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
