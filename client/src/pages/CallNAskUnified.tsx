@@ -3536,10 +3536,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             // Check if already replied
                             const hasReplied = perspectiveReplies[message.id]?.some(r => r.persona === persona.name);
                             
-                            // 📊 카테고리별 데이터 가용성 확인 (역할 → 카테고리 매핑)
+                            // 📊 카테고리별 데이터 가용성 확인 (이름에서 키워드 추출 → 카테고리 매핑)
+                            // persona.role은 시스템 역할(jester, protagonist 등)이므로 persona.name에서 직업/분야 키워드를 찾음
                             const availability = perspectiveAvailabilityByMessage[message.id!];
-                            const category = getRoleCategoryByKeyword(persona.role);
+                            const category = getRoleCategoryByKeyword(persona.name);
                             const hasData = !availability || !category || availability[category] !== false;
+                            console.log(`[📊 AVAILABILITY CHECK] ${persona.name}: role=${persona.role}, category=${category}, hasData=${hasData}, availability=`, availability);
                             
                             const buttonContent = (
                             <Button
