@@ -37,6 +37,7 @@ import { eq, and, desc, sql, gte, lt, isNotNull } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { generateSpriteSheet, generateSingleCharacterAvatar, getCharacterAvatarsByAgent, getCharacterAvatarsByGroupChat, getCharacterAvatarUrl, generateAvatarsForGroupChat, type SpriteSheetGenerationRequest } from "./avatarGenerator";
 import { smartSplit, shouldSplit, type MessageSegment } from "./utils/textSplitter";
+import { getAllPerspectiveAvailability } from "./utils/perspectiveUtils";
 import { processDocument, analyzeVisualContent } from "./documentProcessor";
 import { optimizeTokenUsage, compressDocumentChunks, filterSystemMessages } from "./tokenOptimizer";
 import { GoogleGenerativeAI } from '@google/generative-ai';
@@ -2299,11 +2300,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       console.log(`[✅ PERSPECTIVES API] Found ${result.perspectives.length} perspectives, ${result.searchResults.length} articles (reused: ${existingSources ? 'yes' : 'no'})`);
 
+      const perspectiveAvailability = getAllPerspectiveAvailability(result.searchResults);
+      console.log(`[📊 PERSPECTIVE AVAILABILITY]`, perspectiveAvailability);
+
       res.json({
         success: true,
         query: result.query,
         searchResults: result.searchResults,
         perspectives: result.perspectives,
+        perspectiveAvailability,
         ttlSeconds: result.ttlSeconds,
         classificationType: result.classificationType,
         sourcesReused: !!existingSources

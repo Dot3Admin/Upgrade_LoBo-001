@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2 } from "lucide-react";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
@@ -50,7 +51,30 @@ interface PerspectiveData {
   perspectives: PersonaMetadata[];
   query: string;
   sourcesReused?: boolean;
+  perspectiveAvailability?: Record<string, boolean>;
 }
+
+const ROLE_TO_CATEGORY: Record<string, string> = {
+  "경제 전문가": "경제_투자",
+  "경제학자": "경제_투자",
+  "투자 분석가": "경제_투자",
+  "시장 분석가": "경제_투자",
+  "금융 전문가": "경제_투자",
+  "정치 평론가": "정치_정책",
+  "정책 전문가": "정치_정책",
+  "정치학자": "정치_정책",
+  "외교 전문가": "정치_정책",
+  "국회의원": "정치_정책",
+  "사회학자": "사회_반응",
+  "시민단체": "사회_반응",
+  "여론 전문가": "사회_반응",
+  "사회 활동가": "사회_반응",
+  "기술 전문가": "기술_미래",
+  "IT 전문가": "기술_미래",
+  "미래학자": "기술_미래",
+  "테크 분석가": "기술_미래",
+  "AI 전문가": "기술_미래",
+};
 
 // 🎭 Step 46: SuggestionChip 인터페이스
 interface SuggestionChip {
@@ -750,6 +774,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 🎭 Perspectives 상태 관리
   const [perspectivesByMessage, setPerspectivesByMessage] = useState<Record<number, PersonaMetadata[]>>({});
+  const [perspectiveAvailabilityByMessage, setPerspectiveAvailabilityByMessage] = useState<Record<number, Record<string, boolean>>>({});
   const [loadingPerspectives, setLoadingPerspectives] = useState(false);
   const [currentPerspective, setCurrentPerspective] = useState<Record<number, PersonaMetadata | null>>({});
   const [failedPerspectiveIds, setFailedPerspectiveIds] = useState<number[]>([]); // ✅ Set 대신 배열 사용
@@ -1419,6 +1444,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         
         return updated;
       });
+      
+      // 📊 perspectiveAvailability 저장 (카테고리별 데이터 유무)
+      if (data.perspectiveAvailability) {
+        setPerspectiveAvailabilityByMessage(prev => ({
+          ...prev,
+          [messageId]: data.perspectiveAvailability!
+        }));
+        console.log(`[📊 PERSPECTIVE AVAILABILITY] Stored for message ${messageId}:`, data.perspectiveAvailability);
+      }
     } catch (error: any) {
       clearTimeout(timeoutId);
       
@@ -3498,6 +3532,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           다른 관점에서 보기:
                         </p>
                         <div className="flex flex-wrap gap-2">
+                          <TooltipProvider>
                           {perspectivesByMessage[message.id]
                             .filter(persona => persona.dialogue) // 🎬 시나리오 작가 모드: dialogue 없는 persona 제외
                             .map((persona) => {
@@ -3506,7 +3541,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             // Check if already replied
                             const hasReplied = perspectiveReplies[message.id]?.some(r => r.persona === persona.name);
                             
-                            return (
+                            // 📊 카테고리별 데이터 가용성 확인 (역할 → 카테고리 매핑)
+                            const availability = perspectiveAvailabilityByMessage[message.id!];
+                            const category = ROLE_TO_CATEGORY[persona.role];
+                            const hasData = !availability || !category || availability[category] !== false;
+                            
+                            const buttonContent = (
                             <Button
                               key={persona.name}
                               variant={hasReplied ? "default" : "outline"}
@@ -3539,6 +3579,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               disabled={hasReplied}
                               className={`text-xs h-auto py-2 px-3 min-h-[44px] transition-all duration-150
                                 ${!hasReplied ? 'hover:scale-[1.02] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] active:translate-y-0 active:shadow-sm' : ''}
+                                ${!hasData ? 'opacity-50 grayscale' : ''}
                               `}
                               style={{
                                 borderColor: hasReplied ? persona.color : undefined,
@@ -3548,12 +3589,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             >
                               <span 
                                 className="inline-block w-2 h-2 rounded-full mr-2"
-                                style={{ backgroundColor: persona.color }}
+                                style={{ backgroundColor: hasData ? persona.color : '#9CA3AF' }}
                               />
                               {persona.name} ({persona.role})
                             </Button>
                             );
+                            
+                            // 📊 데이터 없는 경우 툴팁 래핑
+                            if (!hasData) {
+                              return (
+                                <Tooltip key={persona.name}>
+                                  <TooltipTrigger asChild>
+                                    {buttonContent}
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    <p>추가 정보 없음</p>
+                                  </TooltipContent>
+                                </Tooltip>
+                              );
+                            }
+                            
+                            return buttonContent;
                           })}
+                          </TooltipProvider>
                         </div>
                       </div>
                     )}
