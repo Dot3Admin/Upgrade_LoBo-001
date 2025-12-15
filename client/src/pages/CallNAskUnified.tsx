@@ -54,26 +54,21 @@ interface PerspectiveData {
   perspectiveAvailability?: Record<string, boolean>;
 }
 
-const ROLE_TO_CATEGORY: Record<string, string> = {
-  "경제 전문가": "경제_투자",
-  "경제학자": "경제_투자",
-  "투자 분석가": "경제_투자",
-  "시장 분석가": "경제_투자",
-  "금융 전문가": "경제_투자",
-  "정치 평론가": "정치_정책",
-  "정책 전문가": "정치_정책",
-  "정치학자": "정치_정책",
-  "외교 전문가": "정치_정책",
-  "국회의원": "정치_정책",
-  "사회학자": "사회_반응",
-  "시민단체": "사회_반응",
-  "여론 전문가": "사회_반응",
-  "사회 활동가": "사회_반응",
-  "기술 전문가": "기술_미래",
-  "IT 전문가": "기술_미래",
-  "미래학자": "기술_미래",
-  "테크 분석가": "기술_미래",
-  "AI 전문가": "기술_미래",
+const CATEGORY_KEYWORDS: Record<string, string[]> = {
+  "경제_투자": ["투자", "경제", "금융", "CEO", "Finance", "앵커", "애널리스트", "주식", "펀드", "자산", "은행", "증권"],
+  "정치_정책": ["정치", "정책", "의원", "장관", "대통령", "검사", "법원", "외교", "국회", "청와대", "정부"],
+  "사회_반응": ["시민", "사회", "여론", "활동가", "단체", "국민", "네티즌", "교수", "학자"],
+  "기술_미래": ["기술", "IT", "AI", "테크", "개발", "엔지니어", "CTO", "반도체", "소프트웨어", "하드웨어"],
+};
+
+const getRoleCategoryByKeyword = (role: string): string | null => {
+  const roleLower = role.toLowerCase();
+  for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
+    if (keywords.some(keyword => roleLower.includes(keyword.toLowerCase()))) {
+      return category;
+    }
+  }
+  return null;
 };
 
 // 🎭 Step 46: SuggestionChip 인터페이스
@@ -3543,7 +3538,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             
                             // 📊 카테고리별 데이터 가용성 확인 (역할 → 카테고리 매핑)
                             const availability = perspectiveAvailabilityByMessage[message.id!];
-                            const category = ROLE_TO_CATEGORY[persona.role];
+                            const category = getRoleCategoryByKeyword(persona.role);
                             const hasData = !availability || !category || availability[category] !== false;
                             
                             const buttonContent = (
