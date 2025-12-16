@@ -1056,7 +1056,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
   
-  // 🏠 Step 123: 홈으로 돌아가기 핸들러
+  // 🏠 Step 123: 홈으로 돌아가기 핸들러 - 즉시 모든 상태 초기화
   const handleGoHome = () => {
     console.log('[🏠 Step 123] handleGoHome called - switching to HOME mode');
     // 1. 즉시 화면 전환 (가장 먼저!)
@@ -1065,7 +1065,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     abortAllRequests();
     // 3. 리셋 플래그 설정
     isResettingRef.current = true;
-    // 4. 서버 측 메시지 삭제 (백그라운드)
+    
+    // 4. 🔥 Step 124: 클라이언트 상태 즉시 초기화 (mutation 완료 전에!)
+    setDisplayedMessages([]);
+    messageQueueRef.current = [];
+    queuedIdsRef.current.clear();
+    isProcessingQueueRef.current = false;
+    lastDisplayedIdRef.current = 0;
+    setIsWaitingForResponse(false);
+    setLoadingPerspectives(false);
+    setExpandingSpeaker(null);
+    setSpeakerChips([]);
+    speakersLoadedRef.current = false;
+    // 캐릭터 색상 캐시도 초기화
+    Object.keys(characterColorCache).forEach(key => delete characterColorCache[key]);
+    colorIndex = 0;
+    console.log('[🔥 Step 124] Client state cleared immediately');
+    
+    // 5. 서버 측 메시지 삭제 (백그라운드)
     resetChatMutation.mutate();
   };
   
