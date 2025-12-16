@@ -768,6 +768,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const isProcessingQueueRef = useRef<boolean>(false);
   const lastDisplayedIdRef = useRef<number>(0);
   
+  // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 → 상태 기반 렌더링)
+  // 'HOME': 뉴스 카드 목록 (Empty State)
+  // 'CHAT': 대화 화면
+  const [viewMode, setViewMode] = useState<'HOME' | 'CHAT'>('HOME');
+  const viewModeRef = useRef<'HOME' | 'CHAT'>('HOME');
+  
+  // viewModeRef를 항상 최신 상태로 유지 (SSE 핸들러용)
+  useEffect(() => {
+    viewModeRef.current = viewMode;
+  }, [viewMode]);
+  
   // 🎭 Perspectives 상태 관리
   const [perspectivesByMessage, setPerspectivesByMessage] = useState<Record<number, PersonaMetadata[]>>({});
   const [perspectiveAvailabilityByMessage, setPerspectiveAvailabilityByMessage] = useState<Record<number, Record<string, boolean>>>({});
@@ -1045,6 +1056,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
   
+  // 🏠 Step 123: 홈으로 돌아가기 핸들러
+  const handleGoHome = () => {
+    console.log('[🏠 Step 123] handleGoHome called - switching to HOME mode');
+    // 1. 즉시 화면 전환 (가장 먼저!)
+    setViewMode('HOME');
+    // 2. 진행 중인 요청 취소
+    abortAllRequests();
+    // 3. 리셋 플래그 설정
+    isResettingRef.current = true;
+    // 4. 서버 측 메시지 삭제 (백그라운드)
+    resetChatMutation.mutate();
+  };
+  
   // 🏠 새 대화 시작 mutation
   const resetChatMutation = useMutation({
     mutationFn: async () => {
@@ -1144,7 +1168,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [agents, selectedAgentId]);
   
-  const { data: messages = [] } = useQuery<Message[]>({
+  const { data: messages = [], isLoading: isMessagesLoading } = useQuery<Message[]>({
     queryKey: [`/api/embed/${embedCode}/messages`],
     enabled: !!guestToken,
     refetchInterval: 3000,
@@ -1205,12 +1229,41 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     retry: false,
   });
 
+  // 🏠 Step 123: Smart Initialization - 기존 세션이 있으면 CHAT 모드로 자동 전환
+  // 새로고침이나 직접 링크 진입 시 대화 컨텍스트 유지
+  const hasInitializedViewModeRef = useRef(false);
+  useEffect(() => {
+    // 한 번만 실행
+    if (hasInitializedViewModeRef.current) return;
+    // 메시지 로드 중이면 대기
+    if (isMessagesLoading) return;
+    // 이미 CHAT 모드면 스킵
+    if (viewMode === 'CHAT') return;
+    
+    // 메시지가 있으면 기존 세션 → CHAT 모드로 초기화
+    if (messages && messages.length > 0) {
+      console.log('[🏠 Step 123] Existing session detected, switching to CHAT mode');
+      setViewMode('CHAT');
+      hasInitializedViewModeRef.current = true;
+    } else {
+      // 메시지가 없으면 HOME 모드 유지
+      hasInitializedViewModeRef.current = true;
+    }
+  }, [messages, isMessagesLoading, viewMode]);
+
   // 🎬 Step 44: 순차 메시지 표시 로직 (메신저 스타일)
   // 새 메시지가 여러 개 도착하면 1.5~2초 간격으로 하나씩 표시
   const queuedIdsRef = useRef<Set<number>>(new Set()); // 🔧 Fix: 이미 큐에 추가된 ID 추적
   const lastMessageIdsRef = useRef<string>(''); // 🔧 Fix3: 전체 메시지 ID 시그니처 추적
   
   useEffect(() => {
+    // 🏠 Step 123: HOME 모드일 때는 displayedMessages 업데이트 차단
+    // 백그라운드에서 메시지가 들어와도 UI가 변경되지 않음
+    if (viewModeRef.current === 'HOME') {
+      console.log('[🏠 Step 123] viewMode=HOME, skipping message display update');
+      return;
+    }
+    
     // 🔧 Fix3: 메시지 ID 시그니처로 변경 감지 (방 전환, 삭제, 클리어 모두 처리)
     const currentIdsSignature = messages.map(m => m.id).join(',');
     const prevIdsSignature = lastMessageIdsRef.current;
@@ -2385,6 +2438,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🛑 Step 122: 새 질문 시작 시 리셋 플래그 해제
     isResettingRef.current = false;
     
+    // 🏠 Step 123: 새 질문 시작 시 CHAT 모드로 전환
+    if (viewMode === 'HOME') {
+      console.log('[🏠 Step 123] New question submitted, switching to CHAT mode');
+      setViewMode('CHAT');
+    }
+    
     const input = question.trim();
 
     // Step 28: mutation 호출 전에 직접 ID 설정 (stale closure 방지)
@@ -2764,7 +2823,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       <div className="flex-shrink-0 border-b border-slate-800 bg-slate-900">
         <div className="px-4 py-4 space-y-4 max-w-6xl mx-auto">
           {/* 랜딩 페이지: 로고 + 검색창 */}
-          {displayedMessages.length === 0 ? (
+          {/* 🏠 Step 123: viewMode 기반 렌더링 (데이터 유무가 아닌 명시적 상태로 분기) */}
+          {viewMode === 'HOME' ? (
             <>
               {/* 로고 영역 + 국가 선택 */}
               <div className="flex items-start justify-between">
@@ -2816,7 +2876,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             /* 채팅 화면: 홈 버튼 + 공유 버튼 + 검색창 (로고 없음) */
             <div className="flex items-center gap-2">
               <button
-                onClick={() => resetChatMutation.mutate()}
+                onClick={handleGoHome}
                 disabled={resetChatMutation.isPending}
                 className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 data-testid="button-new-chat"
@@ -2861,7 +2921,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
       {/* 2. 중앙 영역 (Empty State / 대화 내용) */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        {displayedMessages.length === 0 ? (
+        {/* 🏠 Step 123: viewMode 기반 렌더링 */}
+        {viewMode === 'HOME' ? (
           /* Empty State - VERDICT Dashboard (Trading App Style) */
           <div className="flex flex-col flex-1 overflow-hidden bg-slate-950">
             {/* 📰 고정 프레임: 섹션 탭 (Hero는 상단 헤더에 이미 있음) */}
