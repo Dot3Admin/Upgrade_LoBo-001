@@ -1,0 +1,88 @@
+SUMMON Engine v3.0 (Full Stack Upgrade)
+Markdown
+
+이전 단계(v2.0) 작업을 완료한 후, **데이터 구조(Schema) 확장**과 **Unverified Buzz(썰/루머)에 대한 UI 안전장치**를 추가하는 **v3.0 풀스택 업그레이드**를 진행해줘.
+
+백엔드(`NewsService`)뿐만 아니라 프론트엔드(`NewsCard`, `Constants`)까지 포함하는 작업이다.
+
+### 1. Schema Expansion (데이터 구조 세분화)
+`SummonCard` 인터페이스를 확장하여 분류 체계와 메타 데이터를 강화해.
+
+```typescript
+// client/src/types/news.ts
+export interface SummonCard {
+  // [Content]
+  title: string;          // 렉카 스타일 제목
+  summary: string;        // 3줄 요약
+  share_quote: string;    // 인스타 공유용 한 줄 문구
+  
+  // [Interactive]
+  poll_question: string;
+  poll_options: [string, string];
+
+  // [Classification]
+  domain: string;         // 소재 분야 (kpop, tech, politics...)
+  category: string;       // SUMMON 5대 분류
+  trigger_type: string;   // 4대 감정 트리거
+
+  // [Safety & Meta - NEW]
+  is_verified: boolean;   // true: 언론사(Official) / false: 커뮤니티(Buzz/Rumor)
+  heat_score: number;     // 0~100 (도파민 점수)
+  
+  // [Context]
+  vs_a: string;
+  vs_b: string;
+  original_link: string;
+}
+2. Sourcing Logic (2-Track Verified System)
+소스 출처에 따라 is_verified 값을 자동 할당해.
+
+Verified Track (신뢰): 구글 뉴스/트렌드 소스 → is_verified: true
+
+Unverified Buzz Track (논란): 커뮤니티(DC, Reddit 등) 검색 RSS → is_verified: false
+
+3. UI/UX Templates for Unverified Buzz (프론트엔드 안전장치)
+is_verified: false인 카드에 적용할 시각적 경고 시스템을 client/src/constants/uiConfig.ts (또는 적절한 위치)에 구현해.
+
+A. Label/Badge Templates (라벨링) 카드의 상단에 붙을 배지 텍스트와 색상 설정이야.
+
+TypeScript
+
+export const VERIFICATION_BADGES = {
+  VERIFIED: {
+    label: "📰 NEWS",
+    color: "bg-blue-500", // 신뢰/오피셜 느낌
+    icon: "✅"
+  },
+  UNVERIFIED: {
+    label: "🔥 BUZZ", // 혹은 "⚠️ 썰", "🗣️ 카더라"
+    color: "bg-yellow-500", // 경고/주의 느낌 (text-black)
+    icon: "⚡"
+  }
+};
+B. Warning Text Templates (경고 문구) 사용자가 카드를 클릭하거나 자세히 볼 때 노출할 면책 조항(Disclaimer)이야. 너무 딱딱하지 않게 작성해.
+
+TypeScript
+
+export const DISCLAIMER_TEXTS = {
+  UNVERIFIED_FOOTER: "※ 이 콘텐츠는 커뮤니티 반응을 요약한 '썰'이며, 사실 확인이 되지 않았습니다.",
+  UNVERIFIED_MODAL: "잠깐! ✋ 이건 온라인 커뮤니티에서 떠도는 '루머/반응'이에요. 공식 뉴스가 아니니 재미로만 즐겨주세요! (Facts Not Checked)"
+};
+C. Component Logic (NewsCard.tsx)
+
+렌더링 시 card.is_verified를 체크해.
+
+false일 경우:
+
+카드 상단에 노란색 '🔥 BUZZ' 배지를 부착.
+
+카드 하단(Footer)에 **DISCLAIMER_TEXTS.UNVERIFIED_FOOTER**를 작은 글씨로 표시.
+
+텍스트 색상을 약간 다르게 하거나(예: 회색조), 테두리에 경고색을 줘서 뉴스 카드와 구분되게 처리.
+
+4. Safety Filter & Meme Injection (LLM Logic)
+PII/혐오표현 필터: 커뮤니티 소스 사용 시 일반인 신상정보와 혐오 표현은 무조건 제거/마스킹 처리.
+
+Meme Bank: MEME_BANK 상수에 정의된 유행어("폼 미쳤다", "나락", "알빠노" 등)만 사용하여 제목 작성.
+
+이 명세대로 백엔드의 데이터 처리와 프론트엔드의 안전한 UI 표시를 모두 구현해줘.
