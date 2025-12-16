@@ -5543,12 +5543,17 @@ export async function setupDocumentFix(app: Express) {
   // 임베드 채팅 메시지 전송 (익명 사용자, 인증 불필요)
   app.post('/api/embed/:embedCode/messages', async (req: any, res) => {
     try {
-      const embedCode = req.params.embedCode;
+      const rawEmbedCode = req.params.embedCode;
+      // 🔧 Fix: embedCode에서 ?topic=... 부분 제거
+      const embedCode = rawEmbedCode?.split('?')[0] || rawEmbedCode;
       const { content, senderName } = req.body;
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
 
+      console.log(`[🚀 EMBED POST] embedCode: ${embedCode}, content: ${content?.substring(0, 50)}..., guestToken: ${guestToken ? 'present' : 'missing'}`);
+
       if (!content || !content.trim()) {
+        console.log(`[🚀 EMBED POST] 400 - 빈 content`);
         return res.status(400).json({ message: "메시지 내용이 필요합니다." });
       }
 
@@ -13993,6 +13998,13 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         role: 'user',
       }).onConflictDoNothing(); // 이미 존재하면 무시
       
+      // 8.5. 채팅방의 기존 에이전트들을 자동으로 선택 (Global Saga 자동 질문 지원)
+      const roomAgents = await db.select({ agentId: groupChatAgents.agentId })
+        .from(groupChatAgents)
+        .where(eq(groupChatAgents.groupChatId, targetGroupChat.id));
+      const defaultSelectedAgents = roomAgents.map(a => a.agentId);
+      console.log(`[🎭 AUTO-SELECT] 채팅방 ${targetGroupChat.id}의 기본 에이전트 자동 선택: ${defaultSelectedAgents.length}개`);
+      
       // 9. DB에 Guest Session 저장
       const [savedSession] = await db.insert(guestSessions).values({
         token: guestToken,
@@ -14012,7 +14024,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         referrer: referrer || null,
         networkLatency: networkLatency || null,
         expiresAt,
-        selectedAgents: [],
+        selectedAgents: defaultSelectedAgents,
       }).returning();
       
       console.log('[✅ GUEST SESSION] 생성 완료:', {
