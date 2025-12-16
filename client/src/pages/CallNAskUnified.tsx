@@ -811,13 +811,47 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [selectedNewsForResearch, setSelectedNewsForResearch] = useState<NewsItem | null>(null);
   const [isResearchModalOpen, setIsResearchModalOpen] = useState(false);
   
-  // 🎯 Direct Chat Entry - 뉴스 카드 클릭 시 모달 없이 바로 채팅 시작
-  const handleNewsCardClick = (news: NewsItem) => {
+  // 🎯 Direct Chat Entry - 뉴스 카드 클릭 시 즉시 그룹 채팅방으로 이동
+  const handleNewsCardClick = async (news: NewsItem) => {
     const topic = news.transformedTitle || news.title;
     const sourceUrl = news.sourceUrl || news.link || '';
     
-    // URL 이동으로 채팅 시작 (새로운 채팅방 초기화)
-    window.location.href = `/summon?topic=${encodeURIComponent(topic)}&sourceUrl=${encodeURIComponent(sourceUrl)}`;
+    // 게스트 ID 생성/조회
+    const getOrCreateGuestId = (): string => {
+      const GUEST_ID_KEY = 'summon_guest_id';
+      let guestId = localStorage.getItem(GUEST_ID_KEY);
+      if (!guestId) {
+        guestId = `guest_${crypto.randomUUID()}`;
+        localStorage.setItem(GUEST_ID_KEY, guestId);
+      }
+      return guestId;
+    };
+    
+    try {
+      // API 호출로 방 생성 후 즉시 이동
+      const response = await fetch('/api/summon/create-room', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic,
+          sourceUrl,
+          guestId: getOrCreateGuestId(),
+        }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to create room');
+      }
+      
+      const { roomId } = await response.json();
+      
+      // 즉시 그룹 채팅방으로 이동 (토픽 쿼리 파라미터 포함)
+      window.location.href = `/group-chat/${roomId}?topic=${encodeURIComponent(topic)}`;
+    } catch (error) {
+      console.error('[SUMMON] 방 생성 실패:', error);
+      // 실패 시 기존 방식으로 폴백
+      window.location.href = `/summon?topic=${encodeURIComponent(topic)}&sourceUrl=${encodeURIComponent(sourceUrl)}`;
+    }
   };
   
   // 🎙️ Moderator Opening - 사회자 오프닝 (Global Saga 진입 시)
