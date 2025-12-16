@@ -1168,16 +1168,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Get market card data for dashboard (simplified format)
+  // Supports ?lang=ko|en|ja for localized content
   app.get('/api/market/card', async (req, res) => {
     try {
+      const lang = (req.query.lang as string) || 'ko';
       const marketData = getMarketData();
       
+      // Localized loading messages
+      const loadingMessages: Record<string, { title: string; subtitle: string }> = {
+        ko: { title: '시장 현황', subtitle: '데이터 로딩 중...' },
+        en: { title: 'Market Status', subtitle: 'Loading data...' },
+        ja: { title: '市場状況', subtitle: 'データを読み込み中...' },
+      };
+      
       if (!marketData) {
+        const msg = loadingMessages[lang] || loadingMessages.en;
         return res.json({
           success: true,
           card: {
-            title: '시장 현황',
-            subtitle: '데이터 로딩 중...',
+            title: msg.title,
+            subtitle: msg.subtitle,
             indices: [],
             mood: 'MIXED',
             lastUpdated: null
@@ -1185,16 +1195,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
+      // Localized titles and subtitles
+      const titles: Record<string, string> = {
+        ko: '글로벌 시장',
+        en: 'Global Market',
+        ja: 'グローバル市場',
+      };
+      
+      // Use localized summary or fallback
+      // Note: Japanese uses English summary as fallback since summaryJa doesn't exist yet
+      const subtitle = lang === 'ko' ? marketData.summaryKo 
+        : (marketData.summary || marketData.summaryKo);
+      
       // Dashboard card format
       res.json({
         success: true,
         card: {
-          title: '글로벌 시장',
-          subtitle: marketData.summaryKo,
+          title: titles[lang] || titles.en,
+          subtitle: subtitle,
           mood: marketData.mood,
           isMarketOpen: marketData.isMarketOpen,
           indices: marketData.indices.map(i => ({
-            name: i.nameKo,
+            name: lang === 'ko' ? i.nameKo : i.name,
             symbol: i.symbol,
             change: i.changePercent,
             status: i.status

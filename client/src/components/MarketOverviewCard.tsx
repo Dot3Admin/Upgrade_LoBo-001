@@ -113,7 +113,12 @@ export function MarketOverviewCard({ languageCode = 'ko', onStockClick }: Market
   const t = TRANSLATIONS[languageCode] || TRANSLATIONS['en'];
 
   const { data, isLoading, error, refetch } = useQuery<MarketCardData>({
-    queryKey: ['/api/market/card'],
+    queryKey: ['/api/market/card', languageCode],
+    queryFn: async () => {
+      const response = await fetch(`/api/market/card?lang=${languageCode}`);
+      if (!response.ok) throw new Error('Failed to fetch market data');
+      return response.json();
+    },
     refetchInterval: 60000,
     staleTime: 30000,
     retry: 3,
@@ -165,10 +170,17 @@ export function MarketOverviewCard({ languageCode = 'ko', onStockClick }: Market
 
   const handleMoverClick = (mover: TopMover) => {
     if (onStockClick) {
-      const changeStr = mover.change > 0 ? `+${mover.change.toFixed(2)}%` : `${mover.change.toFixed(2)}%`;
-      const question = languageCode === 'ko'
-        ? `${mover.name} (${mover.ticker}) 주가가 ${changeStr} 변동했어요. 무슨 일이죠?`
-        : `${mover.name} (${mover.ticker}) moved ${changeStr}. What's happening?`;
+      const changeStr = mover.change != null 
+        ? (mover.change > 0 ? `+${mover.change.toFixed(2)}%` : `${mover.change.toFixed(2)}%`)
+        : 'N/A';
+      let question: string;
+      if (languageCode === 'ko') {
+        question = `${mover.name} (${mover.ticker}) 주가가 ${changeStr} 변동했어요. 무슨 일이죠?`;
+      } else if (languageCode === 'ja') {
+        question = `${mover.name} (${mover.ticker}) が${changeStr}変動しました。何が起きていますか？`;
+      } else {
+        question = `${mover.name} (${mover.ticker}) moved ${changeStr}. What's happening?`;
+      }
       onStockClick(mover.ticker, question);
     }
   };
@@ -222,8 +234,7 @@ export function MarketOverviewCard({ languageCode = 'ko', onStockClick }: Market
                         : 'text-slate-400'
                   }`}
                 >
-                  {index.change > 0 ? '+' : ''}
-                  {index.change.toFixed(2)}%
+                  {index.change != null ? `${index.change > 0 ? '+' : ''}${index.change.toFixed(2)}%` : 'N/A'}
                 </span>
               </div>
             </div>
@@ -263,12 +274,10 @@ export function MarketOverviewCard({ languageCode = 'ko', onStockClick }: Market
                         mover.change > 0 ? 'text-green-400' : 'text-red-400'
                       }`}
                     >
-                      {mover.change > 0 ? '+' : ''}
-                      {mover.change.toFixed(2)}%
+                      {mover.change != null ? `${mover.change > 0 ? '+' : ''}${mover.change.toFixed(2)}%` : 'N/A'}
                     </span>
                     <span className="text-xs text-slate-500">
-                      ({t.vsMarket} {mover.outperformance > 0 ? '+' : ''}
-                      {mover.outperformance.toFixed(1)}%)
+                      ({t.vsMarket} {mover.outperformance != null ? `${mover.outperformance > 0 ? '+' : ''}${mover.outperformance.toFixed(1)}%` : 'N/A'})
                     </span>
                     <ChevronRight className="h-3 w-3 text-slate-500 group-hover:text-blue-400 transition-colors" />
                   </div>
