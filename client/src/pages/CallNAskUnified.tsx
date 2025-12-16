@@ -1175,7 +1175,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       if (!response.ok) throw new Error('Failed to reset chat');
       return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (data) => {
+      // 🎯 Step 127: 서버에서 새 groupChatId가 반환됨
+      // 이제 GET /api/embed/:embedCode/messages가 새 groupChatId의 메시지만 반환
+      if (data?.newGroupChatId) {
+        console.log(`[🎯 Step 127] Server created new groupChatId: ${data.newGroupChatId}`);
+      }
+      
       // 클라이언트 상태 초기화
       setDisplayedMessages([]);
       messageQueueRef.current = [];

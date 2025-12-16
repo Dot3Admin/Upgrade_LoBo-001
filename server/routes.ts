@@ -5897,7 +5897,8 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
-  // 🏠 새 대화 시작 (기존 메시지 삭제) - CallNAsk 전용
+  // 🏠 새 대화 시작 (새 groupChatId 생성) - CallNAsk 전용
+  // 🛡️ Step 127: 세션 격리를 위해 새 groupChatId를 생성하여 이전 대화방 메시지가 섞이지 않도록 함
   app.delete('/api/embed/:embedCode/messages', async (req: any, res) => {
     try {
       const embedCode = req.params.embedCode;
@@ -5914,46 +5915,71 @@ export async function setupDocumentFix(app: Express) {
         return res.status(401).json({ message: validation.error || "Invalid guest session" });
       }
 
-      const groupChatId = validation.session.groupChatId;
-      if (!groupChatId) {
-        return res.status(400).json({ message: "No chat session found" });
+      const oldGroupChatId = validation.session.groupChatId;
+      
+      // 🎯 Step 127: 새 groupChat 생성
+      // 템플릿 groupChat 정보 가져오기 (embedCode로 조회)
+      const templateGroupChat = await storage.getGroupChatByEmbedCode(embedCode);
+      if (!templateGroupChat) {
+        return res.status(404).json({ message: "Template chat not found" });
       }
-
-      // 해당 그룹 채팅의 모든 메시지 삭제
-      await storage.deleteAllGroupChatMessages(groupChatId);
+      
+      // 새 groupChat 생성 (템플릿 설정 복사)
+      const newGroupChat = await storage.createGroupChat({
+        title: `CallNAsk Session - ${new Date().toLocaleString('ko-KR')}`,
+        createdBy: templateGroupChat.createdBy,
+        languageLevel: templateGroupChat.languageLevel,
+        visibility: 'private',
+        sharingMode: 'shared',
+        embedCode: null, // 세션용 채팅방은 embedCode 없음
+        callnaskEnabled: true,
+        callnaskConfig: templateGroupChat.callnaskConfig,
+        allowedDomains: null
+      });
+      
+      console.log(`[🏠 Step 127] Created new groupChat: ${newGroupChat.id} (old: ${oldGroupChatId})`);
+      
+      // 🎯 Step 127: guestSession의 groupChatId를 새 값으로 업데이트
+      await db.update(guestSessions)
+        .set({ 
+          groupChatId: newGroupChat.id,
+          // 선택된 에이전트 초기화 (새 대화 시작)
+          selectedAgents: null,
+          // 턴 카운트 초기화
+          turnCount: 0
+        })
+        .where(eq(guestSessions.token, guestToken));
+      
+      console.log(`[🏠 Step 127] Updated guestSession.groupChatId: ${oldGroupChatId} → ${newGroupChat.id}`);
 
       // 🎯 Step 80 Fix: verdictSessionCache 정확한 키 리셋 - 유령 데이터 참조 방지
-      // 메시지 삭제 시 해당 groupChatId의 정확한 세션 키만 삭제하여 다음 질문이 새 Knowledge Pool로 시작하도록 함
       // @ts-ignore - 글로벌 캐시 접근
-      if (global.verdictSessionCache) {
+      if (global.verdictSessionCache && oldGroupChatId) {
         // @ts-ignore
         const sessionCache = global.verdictSessionCache as Map<string, any>;
         
-        // 정확한 키 이름 사용 (서브스트링 매칭 대신)
-        const sessionTurnKey = `verdict_turn_${groupChatId}`;
-        const sessionPoolKey = `verdict_pool_${groupChatId}`;
-        const sessionInferredKey = `verdict_inferred_${groupChatId}`; // 🔧 Step 105b
+        const sessionTurnKey = `verdict_turn_${oldGroupChatId}`;
+        const sessionPoolKey = `verdict_pool_${oldGroupChatId}`;
+        const sessionInferredKey = `verdict_inferred_${oldGroupChatId}`;
         
-        // poolId를 먼저 가져와서 관련 리소스 정리에 사용
         const oldPoolId = sessionCache.get(sessionPoolKey);
         
-        // 세션 캐시 키 삭제
         const turnDeleted = sessionCache.delete(sessionTurnKey);
         const poolDeleted = sessionCache.delete(sessionPoolKey);
-        const inferredDeleted = sessionCache.delete(sessionInferredKey); // 🔧 Step 105b
+        const inferredDeleted = sessionCache.delete(sessionInferredKey);
         
         if (turnDeleted || poolDeleted || inferredDeleted) {
-          console.log(`[🏠 NEW CHAT] 🧹 Session cache cleared for groupChatId=${groupChatId}`);
-          console.log(`[🏠 NEW CHAT] 🧹 Deleted: turnKey=${turnDeleted}, poolKey=${poolDeleted}, inferredKey=${inferredDeleted}, oldPoolId=${oldPoolId || 'none'}`);
-        } else {
-          console.log(`[🏠 NEW CHAT] ℹ️ No session cache found for groupChatId=${groupChatId}`);
+          console.log(`[🏠 Step 127] 🧹 Session cache cleared for old groupChatId=${oldGroupChatId}`);
+          console.log(`[🏠 Step 127] 🧹 Deleted: turnKey=${turnDeleted}, poolKey=${poolDeleted}, inferredKey=${inferredDeleted}, oldPoolId=${oldPoolId || 'none'}`);
         }
-      } else {
-        console.log(`[🏠 NEW CHAT] ℹ️ verdictSessionCache not initialized yet`);
       }
 
-      console.log(`[🏠 NEW CHAT] ✅ Deleted all messages from group chat ${groupChatId} for guest session`);
-      res.json({ success: true, message: "대화가 초기화되었습니다." });
+      console.log(`[🏠 Step 127] ✅ New session started: groupChatId=${newGroupChat.id}`);
+      res.json({ 
+        success: true, 
+        message: "새 대화가 시작되었습니다.",
+        newGroupChatId: newGroupChat.id
+      });
     } catch (error) {
       console.error("Error resetting embed chat:", error);
       res.status(500).json({ message: "Failed to reset chat" });
