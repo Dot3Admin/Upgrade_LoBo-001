@@ -55,6 +55,7 @@ import {
   type InsightCard 
 } from './services/orchestratorService';
 import { searchSymbol } from './services/marketService';
+import { getMarketData, updateMarketData, type MarketOverview } from './services/marketWatcher';
 import { 
   getActivePredictionRound, 
   getLatestPredictionRound, 
@@ -1124,6 +1125,93 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('[NEWS] Force refresh error:', error);
       res.status(500).json({ success: false, error: 'Failed to trigger refresh' });
+    }
+  });
+
+  // ============================================================
+  // 🌐 Market Watcher API (4대 지수 + 시장 분위기)
+  // ============================================================
+  
+  // Get current market overview (cached, 0 cost)
+  app.get('/api/market', async (req, res) => {
+    try {
+      const marketData = getMarketData();
+      
+      if (!marketData) {
+        return res.status(503).json({ 
+          success: false, 
+          error: 'Market data not yet available. Please wait for initial fetch.',
+          retryAfter: 30
+        });
+      }
+      
+      res.json({
+        success: true,
+        data: marketData
+      });
+    } catch (error) {
+      console.error('[MarketAPI] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch market data' });
+    }
+  });
+  
+  // Force refresh market data (manual trigger)
+  app.post('/api/market/refresh', async (req, res) => {
+    try {
+      console.log('[MarketAPI] 🔄 Manual market refresh triggered');
+      const marketData = await updateMarketData();
+      res.json({ success: true, data: marketData });
+    } catch (error) {
+      console.error('[MarketAPI] Refresh error:', error);
+      res.status(500).json({ success: false, error: 'Failed to refresh market data' });
+    }
+  });
+  
+  // Get market card data for dashboard (simplified format)
+  app.get('/api/market/card', async (req, res) => {
+    try {
+      const marketData = getMarketData();
+      
+      if (!marketData) {
+        return res.json({
+          success: true,
+          card: {
+            title: '시장 현황',
+            subtitle: '데이터 로딩 중...',
+            indices: [],
+            mood: 'MIXED',
+            lastUpdated: null
+          }
+        });
+      }
+      
+      // Dashboard card format
+      res.json({
+        success: true,
+        card: {
+          title: '글로벌 시장',
+          subtitle: marketData.summaryKo,
+          mood: marketData.mood,
+          isMarketOpen: marketData.isMarketOpen,
+          indices: marketData.indices.map(i => ({
+            name: i.nameKo,
+            symbol: i.symbol,
+            change: i.changePercent,
+            status: i.status
+          })),
+          spyChange: marketData.spyChangePercent,
+          topMovers: marketData.topMovers.slice(0, 3).map(m => ({
+            ticker: m.ticker,
+            name: m.name,
+            change: m.changePercent,
+            outperformance: m.outperformance
+          })),
+          lastUpdated: marketData.lastUpdated
+        }
+      });
+    } catch (error) {
+      console.error('[MarketAPI] Card error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch market card' });
     }
   });
 

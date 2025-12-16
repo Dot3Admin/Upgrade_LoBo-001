@@ -1,0 +1,460 @@
+/**
+ * 🌐 Market Watcher Service
+ * 
+ * 글로벌 시장 실시간 감시 시스템
+ * - 4대 지수 (DJI, NASDAQ, S&P500, SOX) 모니터링
+ * - 시장 분위기(Mood) 판정
+ * - 급등 종목(Top Movers) 감지
+ * - 10분 주기 캐싱 (미국 장 시간에만 갱신)
+ */
+
+import YahooFinance from 'yahoo-finance2';
+
+const yahooFinance = new YahooFinance();
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 인터페이스 정의
+// ═══════════════════════════════════════════════════════════════════════════
+
+export type MarketMood = 'VERY_BULL' | 'BULL' | 'BEAR' | 'VERY_BEAR' | 'MIXED';
+
+export interface IndexData {
+  symbol: string;
+  name: string;
+  nameKo: string;
+  currentPrice: number | null;
+  changePercent: number | null;
+  status: 'UP' | 'DOWN' | 'FLAT';
+}
+
+export interface TopMover {
+  ticker: string;
+  name: string;
+  changePercent: number;
+  currentPrice: number;
+  volume: number;
+  outperformance: number; // 시장(SPY) 대비 초과 수익률
+  surgeReason?: string;   // 급등 원인 (검색으로 채워짐)
+}
+
+export interface MarketOverview {
+  indices: IndexData[];
+  mood: MarketMood;
+  summary: string;
+  summaryKo: string;
+  topMovers: TopMover[];
+  spyChangePercent: number | null; // 시장 기준 (S&P 500 ETF)
+  lastUpdated: string;
+  isMarketOpen: boolean;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 상수 정의
+// ═══════════════════════════════════════════════════════════════════════════
+
+const MAJOR_INDICES = [
+  { symbol: '^DJI', name: 'Dow Jones', nameKo: '다우존스' },
+  { symbol: '^IXIC', name: 'Nasdaq', nameKo: '나스닥' },
+  { symbol: '^GSPC', name: 'S&P 500', nameKo: 'S&P 500' },
+  { symbol: '^SOX', name: 'Philadelphia Semiconductor', nameKo: '필라델피아 반도체' },
+];
+
+const POPULAR_STOCKS = [
+  'AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META', 'TSLA', 
+  'AMD', 'PLTR', 'COIN', 'AVGO', 'CRM', 'NFLX', 'ORCL'
+];
+
+const UPDATE_INTERVAL_MS = 10 * 60 * 1000; // 10분
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 전역 캐시 (In-Memory)
+// ═══════════════════════════════════════════════════════════════════════════
+
+let cachedMarketData: MarketOverview | null = null;
+let updateTimer: NodeJS.Timeout | null = null;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 시간 체크 함수 (DST-aware using Intl.DateTimeFormat)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * DST-aware Eastern Time 추출
+ * Intl.DateTimeFormat을 사용하여 자동으로 EST/EDT 전환 처리
+ */
+function getEasternTime(): { hour: number; minute: number; dayOfWeek: number } {
+  const now = new Date();
+  
+  // Intl.DateTimeFormat으로 America/New_York 시간대의 시간 추출
+  const formatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    hour: 'numeric',
+    minute: 'numeric',
+    weekday: 'short',
+    hour12: false
+  });
+  
+  const parts = formatter.formatToParts(now);
+  const hourPart = parts.find(p => p.type === 'hour');
+  const minutePart = parts.find(p => p.type === 'minute');
+  const weekdayPart = parts.find(p => p.type === 'weekday');
+  
+  const hour = parseInt(hourPart?.value || '0', 10);
+  const minute = parseInt(minutePart?.value || '0', 10);
+  
+  // weekday를 숫자로 변환 (Sun=0, Mon=1, ..., Sat=6)
+  const weekdayMap: Record<string, number> = {
+    'Sun': 0, 'Mon': 1, 'Tue': 2, 'Wed': 3, 'Thu': 4, 'Fri': 5, 'Sat': 6
+  };
+  const dayOfWeek = weekdayMap[weekdayPart?.value || 'Mon'] ?? 1;
+  
+  return { hour, minute, dayOfWeek };
+}
+
+/**
+ * 미국 주식 시장 운영 시간인지 확인 (ET 09:30 ~ 16:00)
+ * DST를 자동으로 처리하는 Intl.DateTimeFormat 사용
+ */
+export function isUSMarketOpen(): boolean {
+  const { hour, minute, dayOfWeek } = getEasternTime();
+  
+  // 주말 체크 (토요일=6, 일요일=0)
+  if (dayOfWeek === 0 || dayOfWeek === 6) {
+    return false;
+  }
+  
+  // 09:30 ~ 16:00 체크
+  const marketOpenMinutes = 9 * 60 + 30;  // 09:30
+  const marketCloseMinutes = 16 * 60;      // 16:00
+  const currentMinutes = hour * 60 + minute;
+  
+  return currentMinutes >= marketOpenMinutes && currentMinutes < marketCloseMinutes;
+}
+
+/**
+ * 프리마켓/애프터마켓 시간인지 확인 (DST-aware)
+ */
+export function isExtendedHours(): boolean {
+  const { hour, dayOfWeek } = getEasternTime();
+  
+  if (dayOfWeek === 0 || dayOfWeek === 6) return false;
+  
+  // 프리마켓: 04:00 ~ 09:30, 애프터마켓: 16:00 ~ 20:00
+  return (hour >= 4 && hour < 9) || (hour >= 16 && hour < 20);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 데이터 수집 함수
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * 4대 지수 데이터 수집
+ */
+async function fetchIndicesData(): Promise<IndexData[]> {
+  const results: IndexData[] = [];
+  
+  for (const index of MAJOR_INDICES) {
+    try {
+      const quote = await yahooFinance.quote(index.symbol) as any;
+      
+      if (quote) {
+        const changePercent = quote.regularMarketChangePercent ?? 0;
+        results.push({
+          symbol: index.symbol,
+          name: index.name,
+          nameKo: index.nameKo,
+          currentPrice: quote.regularMarketPrice ?? null,
+          changePercent: changePercent,
+          status: changePercent > 0.1 ? 'UP' : changePercent < -0.1 ? 'DOWN' : 'FLAT'
+        });
+        console.log(`[MarketWatcher] ✅ ${index.name}: ${changePercent?.toFixed(2)}%`);
+      }
+    } catch (error: any) {
+      console.error(`[MarketWatcher] ❌ Error fetching ${index.symbol}:`, error?.message);
+      results.push({
+        symbol: index.symbol,
+        name: index.name,
+        nameKo: index.nameKo,
+        currentPrice: null,
+        changePercent: null,
+        status: 'FLAT'
+      });
+    }
+  }
+  
+  return results;
+}
+
+/**
+ * SPY(S&P 500 ETF) 수익률 조회 - 시장 기준선
+ */
+async function fetchSPYChange(): Promise<number | null> {
+  try {
+    const quote = await yahooFinance.quote('SPY') as any;
+    return quote?.regularMarketChangePercent ?? null;
+  } catch (error) {
+    console.error('[MarketWatcher] ❌ Error fetching SPY:', error);
+    return null;
+  }
+}
+
+/**
+ * 인기 종목 중 급등 종목 감지 (Top Movers)
+ */
+async function fetchTopMovers(spyChange: number | null): Promise<TopMover[]> {
+  const movers: TopMover[] = [];
+  const spyBaseline = spyChange ?? 0;
+  
+  for (const ticker of POPULAR_STOCKS) {
+    try {
+      const quote = await yahooFinance.quote(ticker) as any;
+      
+      if (quote && quote.regularMarketChangePercent !== undefined) {
+        const changePercent = quote.regularMarketChangePercent;
+        const outperformance = changePercent - spyBaseline;
+        
+        // 조건: 5% 이상 급등 OR 시장 대비 3% 초과 수익
+        const isSignificantMove = Math.abs(changePercent) >= 5 || Math.abs(outperformance) >= 3;
+        
+        if (isSignificantMove) {
+          movers.push({
+            ticker,
+            name: quote.shortName || quote.longName || ticker,
+            changePercent,
+            currentPrice: quote.regularMarketPrice ?? 0,
+            volume: quote.regularMarketVolume ?? 0,
+            outperformance
+          });
+          console.log(`[MarketWatcher] 🔥 Top Mover: ${ticker} ${changePercent > 0 ? '+' : ''}${changePercent.toFixed(2)}% (시장 대비 ${outperformance > 0 ? '+' : ''}${outperformance.toFixed(2)}%)`);
+        }
+      }
+    } catch (error: any) {
+      // 개별 종목 에러는 무시
+    }
+  }
+  
+  // 등락률 절대값 기준 내림차순 정렬
+  return movers.sort((a, b) => Math.abs(b.changePercent) - Math.abs(a.changePercent)).slice(0, 5);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 Mood 판정 로직
+// ═══════════════════════════════════════════════════════════════════════════
+
+function determineMood(indices: IndexData[]): MarketMood {
+  const upCount = indices.filter(i => i.status === 'UP').length;
+  const downCount = indices.filter(i => i.status === 'DOWN').length;
+  
+  if (upCount === 4) return 'VERY_BULL';
+  if (upCount >= 3) return 'BULL';
+  if (downCount === 4) return 'VERY_BEAR';
+  if (downCount >= 3) return 'BEAR';
+  return 'MIXED';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 템플릿 기반 Summary 생성 (LLM 미사용, 비용 0원)
+// ═══════════════════════════════════════════════════════════════════════════
+
+function generateSummary(indices: IndexData[], mood: MarketMood): { en: string; ko: string } {
+  // 가장 큰 등락폭을 보인 지수 찾기
+  const sorted = [...indices]
+    .filter(i => i.changePercent !== null)
+    .sort((a, b) => Math.abs(b.changePercent!) - Math.abs(a.changePercent!));
+  
+  const leader = sorted[0];
+  
+  if (!leader || leader.changePercent === null) {
+    return {
+      en: 'Market data is currently being updated.',
+      ko: '시장 데이터를 업데이트 중입니다.'
+    };
+  }
+  
+  const changeStr = leader.changePercent > 0 
+    ? `+${leader.changePercent.toFixed(1)}%` 
+    : `${leader.changePercent.toFixed(1)}%`;
+  
+  const moodTemplates: Record<MarketMood, { en: string; ko: string }> = {
+    'VERY_BULL': {
+      en: `Strong rally underway! ${leader.name} leads with ${changeStr}.`,
+      ko: `강한 상승장! ${leader.nameKo}가 ${changeStr} 급등하며 시장을 주도하고 있습니다.`
+    },
+    'BULL': {
+      en: `Markets trending higher. ${leader.name} up ${changeStr}.`,
+      ko: `시장이 상승세입니다. ${leader.nameKo}가 ${changeStr} 상승 중입니다.`
+    },
+    'BEAR': {
+      en: `Markets under pressure. ${leader.name} down ${changeStr}.`,
+      ko: `시장이 하락세입니다. ${leader.nameKo}가 ${changeStr} 하락 중입니다.`
+    },
+    'VERY_BEAR': {
+      en: `Heavy selling pressure. ${leader.name} drops ${changeStr}.`,
+      ko: `강한 매도세! ${leader.nameKo}가 ${changeStr} 급락하며 시장이 하락하고 있습니다.`
+    },
+    'MIXED': {
+      en: `Mixed signals today. ${leader.name} moves ${changeStr}.`,
+      ko: `혼조세입니다. ${leader.nameKo}가 ${changeStr} 변동 중입니다.`
+    }
+  };
+  
+  return moodTemplates[mood];
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 메인 업데이트 함수
+// ═══════════════════════════════════════════════════════════════════════════
+
+export async function updateMarketData(): Promise<MarketOverview> {
+  console.log(`\n${'═'.repeat(60)}`);
+  console.log(`[MarketWatcher] 🔄 Updating market data...`);
+  console.log(`${'═'.repeat(60)}`);
+  
+  const startTime = Date.now();
+  
+  // 병렬로 데이터 수집
+  const [indices, spyChange] = await Promise.all([
+    fetchIndicesData(),
+    fetchSPYChange()
+  ]);
+  
+  // Top Movers는 SPY 데이터 이후에 수집 (비교 기준 필요)
+  const topMovers = await fetchTopMovers(spyChange);
+  
+  // Mood 판정
+  const mood = determineMood(indices);
+  
+  // Summary 생성
+  const summaryTexts = generateSummary(indices, mood);
+  
+  const marketData: MarketOverview = {
+    indices,
+    mood,
+    summary: summaryTexts.en,
+    summaryKo: summaryTexts.ko,
+    topMovers,
+    spyChangePercent: spyChange,
+    lastUpdated: new Date().toISOString(),
+    isMarketOpen: isUSMarketOpen()
+  };
+  
+  cachedMarketData = marketData;
+  
+  const elapsed = Date.now() - startTime;
+  console.log(`[MarketWatcher] ✅ Update complete in ${elapsed}ms`);
+  console.log(`[MarketWatcher] 📊 Mood: ${mood}, Indices: ${indices.length}, TopMovers: ${topMovers.length}`);
+  
+  return marketData;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 스케줄러
+// ═══════════════════════════════════════════════════════════════════════════
+
+export function startMarketWatcher(): void {
+  console.log('[MarketWatcher] 🚀 Starting Market Watcher service...');
+  
+  // 즉시 첫 업데이트 실행
+  updateMarketData().catch(err => {
+    console.error('[MarketWatcher] Initial update failed:', err);
+  });
+  
+  // 10분마다 업데이트
+  updateTimer = setInterval(async () => {
+    // 미국 장 시간 또는 연장 거래 시간에만 업데이트
+    if (isUSMarketOpen() || isExtendedHours()) {
+      console.log('[MarketWatcher] ⏰ Scheduled update triggered');
+      await updateMarketData().catch(err => {
+        console.error('[MarketWatcher] Scheduled update failed:', err);
+      });
+    } else {
+      console.log('[MarketWatcher] 💤 Market closed, skipping update');
+    }
+  }, UPDATE_INTERVAL_MS);
+  
+  console.log(`[MarketWatcher] ⏰ Scheduled updates every ${UPDATE_INTERVAL_MS / 60000} minutes`);
+}
+
+export function stopMarketWatcher(): void {
+  if (updateTimer) {
+    clearInterval(updateTimer);
+    updateTimer = null;
+    console.log('[MarketWatcher] 🛑 Market Watcher stopped');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 데이터 조회 함수 (비용 0원 - 캐시에서 읽기만)
+// ═══════════════════════════════════════════════════════════════════════════
+
+export function getMarketData(): MarketOverview | null {
+  return cachedMarketData;
+}
+
+/**
+ * AI 컨텍스트용 시장 상황 문자열 생성
+ */
+export function getMarketContextForAI(): string {
+  if (!cachedMarketData) {
+    return '[Market Context: Data not available]';
+  }
+  
+  const { mood, indices, summaryKo, topMovers, spyChangePercent, isMarketOpen } = cachedMarketData;
+  
+  const moodKo: Record<MarketMood, string> = {
+    'VERY_BULL': '강한 상승장 🚀',
+    'BULL': '상승장 📈',
+    'BEAR': '하락장 📉',
+    'VERY_BEAR': '강한 하락장 🔻',
+    'MIXED': '혼조세 ↔️'
+  };
+  
+  const indicesStr = indices
+    .map(i => `${i.nameKo}: ${i.changePercent !== null ? (i.changePercent > 0 ? '+' : '') + i.changePercent.toFixed(2) + '%' : 'N/A'}`)
+    .join(', ');
+  
+  const topMoversStr = topMovers.length > 0
+    ? topMovers.map(m => `${m.ticker}(${m.changePercent > 0 ? '+' : ''}${m.changePercent.toFixed(1)}%, 시장대비 ${m.outperformance > 0 ? '+' : ''}${m.outperformance.toFixed(1)}%)`).join(', ')
+    : '없음';
+  
+  return `[Current Market Context]
+- 시장 상태: ${isMarketOpen ? '개장 중' : '폐장'}
+- 분위기: ${moodKo[mood]}
+- 주요 지수: ${indicesStr}
+- S&P 500 (SPY): ${spyChangePercent !== null ? (spyChangePercent > 0 ? '+' : '') + spyChangePercent.toFixed(2) + '%' : 'N/A'}
+- 주요 급등/급락 종목: ${topMoversStr}
+- 요약: ${summaryKo}
+
+[지시사항]
+위 시장 상황을 고려하여 답변하세요:
+- 시장이 하락하는데 상승한 종목은 '강한 호재'가 있다고 판단하세요.
+- 시장이 상승하는데 하락한 종목은 '개별 악재'가 있다고 판단하세요.
+- 시장 분위기를 자연스럽게 언급하세요.`;
+}
+
+/**
+ * 특정 종목이 시장 대비 outperformance인지 판단
+ */
+export function checkOutperformance(tickerChangePercent: number): {
+  isOutperforming: boolean;
+  outperformance: number;
+  marketChange: number;
+} {
+  const marketChange = cachedMarketData?.spyChangePercent ?? 0;
+  const outperformance = tickerChangePercent - marketChange;
+  
+  // 시장 대비 3% 이상 초과 수익이면 outperforming
+  const isOutperforming = outperformance >= 3;
+  
+  return { isOutperforming, outperformance, marketChange };
+}
+
+/**
+ * 종목이 급등 조건에 해당하는지 판단
+ */
+export function isSurging(changePercent: number): boolean {
+  const marketChange = cachedMarketData?.spyChangePercent ?? 0;
+  const outperformance = changePercent - marketChange;
+  
+  // 5% 이상 급등 OR 시장 대비 3% 초과
+  return Math.abs(changePercent) >= 5 || outperformance >= 3;
+}

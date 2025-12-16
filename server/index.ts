@@ -8,6 +8,7 @@ import { initializeSampleAgents } from "./initialize-sample-agents";
 import { initializeSampleUsers, initializeSampleOrganizations } from "./initialize-sample-users";
 import { initializeLiveNews, runScheduledNewsUpdate } from "./googleNewsService";
 import { betResolutionService } from "./services/betResolutionService";
+import { startMarketWatcher } from "./services/marketWatcher";
 
 // 🚀 Re-export broadcast functions from separate module (순환 참조 방지)
 export {
@@ -154,6 +155,9 @@ console.log("LoBo AI messenger integrated with admin center managed database fil
 // Initialize live news on server startup
 (async () => {
   console.log('[📅 CRON] Initializing news scheduler...');
+  
+  // 🌐 Start Market Watcher service (10분마다 4대 지수 갱신)
+  startMarketWatcher();
   
   // Initialize news data immediately if empty
   await initializeLiveNews();

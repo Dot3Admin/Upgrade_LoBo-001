@@ -21,6 +21,7 @@ import {
   type InsightCard,
   type SearchMode
 } from './newsService.js';
+import { getMarketData, checkOutperformance, isSurging, type MarketOverview } from './marketWatcher.js';
 
 export type { InsightCard, SearchMode } from './newsService.js';
 
@@ -248,12 +249,70 @@ function buildSystemPrompt(
 ): string {
   const isKorean = language === 'ko';
   
+  // 🌐 시장 전체 상황 주입
+  const marketOverview = getMarketData();
+  const stockChange = stockData?.changePercent ?? 0;
+  const outperformanceInfo = checkOutperformance(stockChange);
+  const isSurgingStock = isSurging(stockChange);
+  
+  let marketContextSection = '';
+  if (marketOverview) {
+    const moodKo: Record<string, string> = {
+      'VERY_BULL': '강한 상승장 🚀',
+      'BULL': '상승장 📈',
+      'BEAR': '하락장 📉',
+      'VERY_BEAR': '강한 하락장 🔻',
+      'MIXED': '혼조세 ↔️'
+    };
+    
+    const indicesStr = marketOverview.indices
+      .map(i => `${i.nameKo}: ${i.changePercent !== null ? (i.changePercent > 0 ? '+' : '') + i.changePercent.toFixed(2) + '%' : 'N/A'}`)
+      .join(', ');
+    
+    const outperformanceStr = outperformanceInfo.isOutperforming
+      ? `🔥 이 종목은 시장 대비 ${outperformanceInfo.outperformance > 0 ? '+' : ''}${outperformanceInfo.outperformance.toFixed(2)}% 초과 수익 중! (시장: ${outperformanceInfo.marketChange > 0 ? '+' : ''}${outperformanceInfo.marketChange.toFixed(2)}%)`
+      : '';
+    
+    const surgeAlert = isSurgingStock
+      ? `⚠️ 급등 감지: 이 종목은 ${stockChange > 0 ? '+' : ''}${stockChange.toFixed(2)}% 변동 중. 상승 원인을 분석해 주세요.`
+      : '';
+    
+    marketContextSection = isKorean ? `
+=== 🌐 현재 시장 상황 ===
+- 시장 분위기: ${moodKo[marketOverview.mood] || marketOverview.mood}
+- 주요 지수: ${indicesStr}
+- S&P 500 (SPY): ${marketOverview.spyChangePercent !== null ? (marketOverview.spyChangePercent > 0 ? '+' : '') + marketOverview.spyChangePercent.toFixed(2) + '%' : 'N/A'}
+- 요약: ${marketOverview.summaryKo}
+${outperformanceStr}
+${surgeAlert}
+
+[시장 상황 반영 지시]
+- 시장이 하락하는데 이 종목이 상승 중이라면: "강한 호재가 있다"고 판단하세요.
+- 시장이 상승하는데 이 종목이 하락 중이라면: "개별 악재가 있다"고 판단하세요.
+- 대화에서 시장 분위기를 자연스럽게 언급하세요.
+` : `
+=== 🌐 CURRENT MARKET CONTEXT ===
+- Market Mood: ${marketOverview.mood}
+- Major Indices: ${marketOverview.indices.map(i => `${i.name}: ${i.changePercent?.toFixed(2) || 'N/A'}%`).join(', ')}
+- S&P 500 (SPY): ${marketOverview.spyChangePercent?.toFixed(2) || 'N/A'}%
+- Summary: ${marketOverview.summary}
+${outperformanceStr}
+${surgeAlert}
+
+[Market Context Instructions]
+- If market is down but this stock is up: Consider it has "strong positive catalysts".
+- If market is up but this stock is down: Consider it has "individual negative factors".
+- Naturally reference market conditions in the dialogue.
+`;
+  }
+
   const contextSection = `
 === CONTEXT ===
 Ticker: ${ticker}
 Mode: ${mode}
+${marketContextSection}
 ${stockData ? `
-Market Data:
+Stock Data:
 - Current Price: $${stockData.currentPrice?.toFixed(2) || 'N/A'}
 - Change: ${stockData.changePercent?.toFixed(2) || 'N/A'}%
 - Volume: ${stockData.volume ? (stockData.volume / 1_000_000).toFixed(2) + 'M' : 'N/A'}
@@ -261,7 +320,7 @@ Market Data:
 - 50-Day MA: $${stockData.fiftyDayAverage?.toFixed(2) || 'N/A'}
 - 200-Day MA: $${stockData.twoHundredDayAverage?.toFixed(2) || 'N/A'}
 - P/E Ratio: ${stockData.peRatio?.toFixed(2) || 'N/A'}
-` : 'Market Data: Not available'}
+` : 'Stock Data: Not available'}
 `;
 
   let newsContext = '';

@@ -70,6 +70,17 @@ Key features include:
   - Double-guarded persistence: Frontend only sends snapshot on first question (`displayedMessages.length === 0`), backend only saves if snapshot is null
   - Ensures shared links display original news context even after twice-daily cache updates
   - Snapshot lifecycle: Saved on first news-triggered message, immutable thereafter
+- **Market Watcher System**: Real-time global market monitoring for stock debate context:
+  - `MarketOverview` interface tracks 4 major indices (DJI, NASDAQ, S&P500, SOX), mood, summary, and topMovers
+  - `updateMarketData()` fetches data every 10 minutes using `yahoo-finance2` (free, $0 cost)
+  - `isUSMarketOpen()` checks US market hours (ET 09:30-16:00) to skip updates during off-hours
+  - `determineMood()` analyzes 4 indices: VERY_BULL (4 up), BULL (3+ up), BEAR (3+ down), VERY_BEAR (4 down), MIXED
+  - `generateSummary()` creates template-based market summary without LLM (cost $0)
+  - `checkOutperformance()` compares individual stock vs SPY (S&P 500 ETF) benchmark
+  - `isSurging()` detects significant moves: 5%+ daily change OR 3%+ market outperformance
+  - `getMarketContextForAI()` generates market context string for AI debate prompts
+  - API endpoints: `/api/market` (full data), `/api/market/card` (dashboard format), `/api/market/refresh` (manual trigger)
+  - Context injection in `orchestratorService.ts` adds market mood and surge alerts to debate scenarios
 - **Gamified Prediction Market (Ghost Wallet System)**: Anonymous betting on news outcomes using virtual MANA currency:
   - **Ghost Wallet**: UUID-based no-login economy. New users get 1000 MANA. Stored in localStorage + PostgreSQL (`ghost_users` table).
   - **6 Betting Types**: TRUTH (factual claims), MARKET (stock/price predictions), VERSUS (competition outcomes), TIMELINE (event timing), OVER_UNDER (numeric thresholds), OUTCOME (event results). AI-classified by Gemini.
