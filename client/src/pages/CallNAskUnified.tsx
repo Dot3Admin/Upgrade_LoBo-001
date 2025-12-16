@@ -811,12 +811,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [selectedNewsForResearch, setSelectedNewsForResearch] = useState<NewsItem | null>(null);
   const [isResearchModalOpen, setIsResearchModalOpen] = useState(false);
   
-  // 🎯 Direct Chat Entry - 뉴스 카드 클릭 시 SUMMON 대화방으로 이동 (원래 흐름 복원)
+  // 🎯 Direct Chat Entry - 뉴스 카드 클릭 시 동작 분기
+  // - 대화방 내부 (embedCode 있음): 토픽을 질문으로 전송
+  // - 대화방 외부 (피드): 새 SUMMON 대화방 생성
   const handleNewsCardClick = (news: NewsItem) => {
     const topic = news.transformedTitle || news.title;
     const sourceUrl = news.sourceUrl || news.link || '';
     
-    // SUMMON 페이지로 이동 - CallNAskPage가 템플릿 복제 및 세션 처리
+    // 대화방 내부인 경우 (embedCode가 있으면 이미 대화방에 있는 것)
+    if (embedCode) {
+      // 토픽을 질문으로 전송
+      sendMessageMutation.mutate(topic);
+      return;
+    }
+    
+    // 대화방 외부 (피드): SUMMON 페이지로 이동 - CallNAskPage가 템플릿 복제 및 세션 처리
     window.location.href = `/callnask?topic=${encodeURIComponent(topic)}&sourceUrl=${encodeURIComponent(sourceUrl)}`;
   };
   
