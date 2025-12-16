@@ -672,9 +672,14 @@ const trackAnalyticsEvent = async (
   }
 };
 
-export default function CallNAskUnified({ embedCode, guestToken, agents, groupChatId, onAgentsUpdate }: CallNAskUnifiedProps) {
+export default function CallNAskUnified({ embedCode, guestToken, agents, groupChatId: initialGroupChatId, onAgentsUpdate }: CallNAskUnifiedProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  
+  // 🎯 Step 128: groupChatId를 로컬 상태로 관리
+  // DELETE API가 새 groupChatId를 반환할 때 업데이트하여 세션 격리
+  const [localGroupChatId, setLocalGroupChatId] = useState(initialGroupChatId);
+  const groupChatId = localGroupChatId ?? initialGroupChatId;
   const [selectedCountry, setSelectedCountry] = useState<CountryCode>(() => {
     // 1. 저장된 국가가 있으면 우선 사용
     const saved = localStorage.getItem('summon_country');
@@ -1176,10 +1181,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return response.json();
     },
     onSuccess: (data) => {
-      // 🎯 Step 127: 서버에서 새 groupChatId가 반환됨
-      // 이제 GET /api/embed/:embedCode/messages가 새 groupChatId의 메시지만 반환
+      // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
+      // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
       if (data?.newGroupChatId) {
-        console.log(`[🎯 Step 127] Server created new groupChatId: ${data.newGroupChatId}`);
+        console.log(`[🎯 Step 128] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`);
+        setLocalGroupChatId(data.newGroupChatId);
       }
       
       // 클라이언트 상태 초기화
