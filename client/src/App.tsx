@@ -68,8 +68,8 @@ function Router() {
     (window.location.hostname === 'summonchat.com' || 
      window.location.hostname === 'www.summonchat.com');
   
-  // CallNAsk, VERDICT, Share 페이지는 인증 불필요
-  const isPublicCallNAskPage = location.startsWith('/callnask') || location.startsWith('/embed') || location.startsWith('/verdict') || location.startsWith('/share');
+  // CallNAsk, VERDICT, Share, GroupChat(SUMMON) 페이지는 인증 불필요
+  const isPublicCallNAskPage = location.startsWith('/callnask') || location.startsWith('/embed') || location.startsWith('/verdict') || location.startsWith('/share') || location.startsWith('/group-chat');
   
   // summonchat.com 도메인에서 루트로 접속하면 /callnask로 리다이렉트
   useEffect(() => {
@@ -151,6 +151,9 @@ function Router() {
         <Route path="/callnask/:embedCode/*">{() => <CallNAskEmbed />}</Route>
         <Route path="/embed/:embedCode/callnask">{() => <CallNAskEmbed />}</Route>
         <Route path="/embed/:embedCode">{() => <EmbedChat />}</Route>
+        
+        {/* 🎯 SUMMON: 게스트용 그룹 채팅 라우트 - 인증 불필요 */}
+        <Route path="/group-chat/:groupChatId">{() => <GroupChat />}</Route>
         
         {/* 비밀 분석 페이지 경로 - 항상 접근 가능 */}
         <Route path="/z3v6b8c1w5y9r2">{() => <Suspense fallback={<LoadingFallback />}><SummonAnalyticsDashboard /></Suspense>}</Route>
