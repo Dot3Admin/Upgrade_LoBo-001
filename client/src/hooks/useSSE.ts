@@ -105,6 +105,23 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
           // 🎬 실시간 타이핑: 부분 응답 수신
           const { groupChatId, agentId, agentName, agentIcon, agentColor, partialContent, userTurnId } = data;
           
+          // 🚫 페이지 이동 시 스트리밍 무시: 현재 URL이 해당 대화방이 아니면 이벤트 발송 안함
+          const currentPath = window.location.pathname;
+          // 정확한 경로 매칭: /group-chat/{id} 형식에서 ID 추출 후 비교
+          const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
+          const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
+          const callnaskMatch = currentPath.match(/^\/callnask\/(\d+)/);
+          
+          const isOnThisGroupChat = 
+            (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
+            (callnaskMatch && parseInt(callnaskMatch[1]) === groupChatId) ||
+            embedMatch; // embed은 embedCode 기반이라 ID 매칭 어려움 - 일단 허용
+          
+          if (!isOnThisGroupChat) {
+            // 해당 대화방 페이지가 아니면 조용히 무시 (백그라운드 스트리밍)
+            return;
+          }
+          
           console.log(`[🎬 SSE STREAMING] ${agentName} 부분 응답: ${partialContent.length}자`);
           
           // 커스텀 이벤트로 컴포넌트에 전달 (실시간 업데이트)
@@ -123,6 +140,23 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
         } else if (data.type === 'agent_streaming_complete') {
           // 🎬 Step 43: 스트리밍 완료 신호 - streamingByTurn 정리
           const { groupChatId, agentId, agentName, userTurnId, finalLength } = data;
+          
+          // 🚫 페이지 이동 시 완료 신호 무시
+          const currentPath = window.location.pathname;
+          // 정확한 경로 매칭: /group-chat/{id} 형식에서 ID 추출 후 비교
+          const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
+          const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
+          const callnaskMatch = currentPath.match(/^\/callnask\/(\d+)/);
+          
+          const isOnThisGroupChat = 
+            (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
+            (callnaskMatch && parseInt(callnaskMatch[1]) === groupChatId) ||
+            embedMatch; // embed은 embedCode 기반이라 ID 매칭 어려움 - 일단 허용
+          
+          if (!isOnThisGroupChat) {
+            // 해당 대화방 페이지가 아니면 조용히 무시
+            return;
+          }
           
           console.log(`[🎬 SSE COMPLETE] ${agentName} 스트리밍 완료 (${finalLength}자)`);
           
