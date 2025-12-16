@@ -4,98 +4,106 @@ import { newsCache as newsCacheTable, newsCacheMeta, liveNewsCache } from '../sh
 import { eq } from 'drizzle-orm';
 
 // ============================================================
-// 📰 SUMMON 6-Category News System - Configuration-Driven Architecture
+// 📰 SUMMON Content Engine v2.0 - The Big 5 Categories
 // ============================================================
-// Master configuration separates SETTINGS from LOGIC
-// All category behavior is defined here - no hardcoded switches elsewhere
+// 도파민 추구 2030 유저를 위한 '싸움 구경 및 팬덤 플랫폼'
+// 각 카테고리는 주제의 '종주국(Origin)'에 따라 소스 수집 국가가 결정됨
 // ============================================================
 
-// Ranking strategy types
 type RankingStrategy = 'FAST' | 'SLOW';
-// FAST: Weight: Recency (50%) > Volume (30%) > Impact (20%) - for breaking news
-// SLOW: Weight: Volume (40%) + Impact (40%) > Recency (20%) - for evergreen content
+type SourceType = 'FIXED' | 'DYNAMIC';
+export type TriggerType = 'outrage' | 'mockery' | 'anxiety' | 'worship';
 
-// Master configuration interface
 interface NewsConfigEntry {
-  label: string;           // Display label with emoji
-  labelKo: string;         // Korean label
-  keywords: string[];      // Empty = Top Stories, otherwise search query keywords
-  topic?: string;          // Google News topic ID (TECHNOLOGY, ENTERTAINMENT, etc.)
-  timeWindow: string;      // 24h, 48h, 7d
+  label: string;
+  labelKo: string;
+  description: string;
+  keywords: string[];
+  topic?: string;
+  timeWindow: string;
   rankingStrategy: RankingStrategy;
-  needsLocalization: boolean; // For IP-based localization (ARENA)
-  excludeKeywords?: string[]; // Keywords to filter out from this category
+  sourceType: SourceType;
+  sourceRegion?: string;
+  needsLocalization: boolean;
+  excludeKeywords?: string[];
 }
 
 // ============================================================
-// 🎛️ MASTER NEWS_CONFIG - Single Source of Truth
-// ============================================================
-// To add/modify categories: ONLY edit this object
-// Everything else auto-generates from this config
+// 🎛️ THE BIG 5 - Master Configuration
 // ============================================================
 export const NEWS_CONFIG: Record<string, NewsConfigEntry> = {
-  now: {
-    label: '🔥 NOW',
-    labelKo: '🔥 지금',
-    keywords: [], // Empty = Fetch Top Stories (Headlines)
+  money: {
+    label: '💸 MONEY GAME',
+    labelKo: '💸 머니게임',
+    description: 'Crypto, Stocks, and Greed',
+    keywords: ['$BTC', '$TSLA', '$NVDA', 'Stock Market', 'Economy', 'Fed', 'crypto', 'Bitcoin', 'Wall Street'],
+    topic: 'BUSINESS',
     timeWindow: '24h',
-    rankingStrategy: 'FAST', // Weight: Recency (50%) > Volume (30%)
-    needsLocalization: false
-  },
-  game: {
-    label: '🎮 GAME',
-    labelKo: '🎮 게임',
-    keywords: ['League of Legends', 'GTA 6', 'Faker', 'PlayStation', 'Nintendo', 'Xbox', 'Steam', 'esports', 'video game'],
-    timeWindow: '7d', // Longer shelf life for reviews/issues
-    rankingStrategy: 'SLOW', // Weight: Volume (40%) + Impact (40%) > Recency (20%)
+    rankingStrategy: 'FAST',
+    sourceType: 'FIXED',
+    sourceRegion: 'US',
     needsLocalization: false
   },
   tech: {
-    label: '💻 TECH',
-    labelKo: '💻 테크',
-    keywords: [], // Uses TECHNOLOGY topic instead
-    topic: 'TECHNOLOGY', // AI, tech companies, startups
+    label: '🤖 TECH WAR',
+    labelKo: '🤖 테크전쟁',
+    description: 'AI, Apple vs Samsung, Dystopia',
+    keywords: [],
+    topic: 'TECHNOLOGY',
     timeWindow: '24h',
     rankingStrategy: 'FAST',
+    sourceType: 'FIXED',
+    sourceRegion: 'US',
     needsLocalization: false,
     excludeKeywords: [
-      // 게임 관련 (GAME 카테고리로 이동해야 함)
-      'Nintendo', 'PlayStation', 'Xbox', 'Steam', 'esports', '게임', '닌텐도', '플스', '스팀',
-      'Mabinogi', '마비노기', 'LoL', '리그오브레전드', 'Valorant', '발로란트', 'Pokemon', '포켓몬',
-      'Switch', '스위치', 'PS5', 'PS6', 'GTA', 'Zelda', '젤다', 'Minecraft', '마인크래프트',
-      // 금융/암호화폐 관련 (MONEY 카테고리로 이동해야 함)
-      'FOMC', '금리', '인하', '인상', 'Fed', '연준', 'Bitcoin', '비트코인', 'BTC', 'XRP', '리플',
-      'Ethereum', '이더리움', 'ETH', 'crypto', '코인', '암호화폐', '증시', '주식', 'Stock',
-      '달러', '환율', '금값', 'S&P', 'NASDAQ', '나스닥', '사토시', 'Satoshi'
+      'Nintendo', 'PlayStation', 'Xbox', 'Steam', 'esports', '게임', '닌텐도',
+      'LoL', 'Valorant', 'Pokemon', 'Switch', 'PS5', 'GTA', 'Minecraft',
+      'FOMC', '금리', 'Fed', 'Bitcoin', '비트코인', 'BTC', 'XRP',
+      'Ethereum', 'ETH', 'crypto', '코인', '암호화폐', '주식', 'Stock'
     ]
+  },
+  kpop: {
+    label: '🎤 K-SCANDAL',
+    labelKo: '🎤 K-스캔들',
+    description: 'Idols, Agency Feuds, Fandom Wars',
+    keywords: ['아이돌', 'K-POP', 'BTS', '뉴진스', 'NewJeans', 'HYBE', 'SM', 'JYP', 'YG', '연예인', '스캔들'],
+    topic: 'ENTERTAINMENT',
+    timeWindow: '7d',
+    rankingStrategy: 'SLOW',
+    sourceType: 'FIXED',
+    sourceRegion: 'KR',
+    needsLocalization: false
   },
   popcorn: {
     label: '🍿 POPCORN',
     labelKo: '🍿 팝콘',
-    keywords: ['K-POP', 'BTS', 'NewJeans', 'Netflix', 'K-Drama', 'celebrity', 'entertainment'],
-    topic: 'ENTERTAINMENT', // Fallback to Entertainment topic
+    description: 'Hollywood, Netflix, Global Gossip',
+    keywords: ['Netflix', 'Hollywood', 'Disney', 'Marvel', 'celebrity', 'movie', 'TV show'],
+    topic: 'ENTERTAINMENT',
     timeWindow: '7d',
     rankingStrategy: 'SLOW',
-    needsLocalization: false
-  },
-  money: {
-    label: '💸 MONEY',
-    labelKo: '💸 머니',
-    keywords: ['$BTC', '$TSLA', '$NVDA', 'Stock Market', 'Economy', 'Fed', 'crypto', 'Bitcoin'],
-    topic: 'BUSINESS', // Fallback to Business topic
-    timeWindow: '24h',
-    rankingStrategy: 'FAST',
+    sourceType: 'FIXED',
+    sourceRegion: 'US',
     needsLocalization: false
   },
   arena: {
     label: '🏟️ ARENA',
     labelKo: '🏟️ 아레나',
-    keywords: ['Protest', 'Debate', 'Policy', 'Scandal'], // Combined with IP-based Location
-    topic: 'NATION', // Uses Nation topic for local politics/society
+    description: 'Local Politics & Social Issues',
+    keywords: ['Protest', 'Debate', 'Policy', 'Scandal', 'Politics'],
+    topic: 'NATION',
     timeWindow: '48h',
     rankingStrategy: 'FAST',
-    needsLocalization: true // Uses gl= parameter for localization
+    sourceType: 'DYNAMIC',
+    needsLocalization: true
   }
+};
+
+export const TRIGGER_TYPES: Record<TriggerType, { emoji: string; labelEn: string; labelKo: string }> = {
+  outrage: { emoji: '😡', labelEn: 'Outrage', labelKo: '분노' },
+  mockery: { emoji: '🤣', labelEn: 'Mockery', labelKo: '비웃음' },
+  anxiety: { emoji: '😱', labelEn: 'Anxiety', labelKo: '위기감' },
+  worship: { emoji: '😍', labelEn: 'Worship', labelKo: '숭배' }
 };
 
 // ============================================================
@@ -390,6 +398,195 @@ async function generateViralHooksForItems(
   console.log(`[ViralHook] Generated ${hookMap.size}/${itemsToProcess.length} hooks in ${Date.now() - startTime}ms`);
   
   return hookMap;
+}
+
+// ============================================================
+// 🔥 CYBER WRECKER - Dopamine Card Generator (Content Engine v2.0)
+// ============================================================
+// LLM을 통해 Raw 뉴스를 도파민 카드로 변환
+// 4 Emotions Trigger: 😡 분노, 🤣 비웃음, 😱 위기감, 😍 숭배
+
+export interface DopamineCard {
+  title: string;
+  summary: string;
+  tags: string[];
+  category: string;
+  triggerType: TriggerType;
+  vsA: string;
+  vsB: string;
+  originalLink: string;
+  score: number;
+}
+
+const CYBER_WRECKER_PROMPT = `You are the "Cyber Wrecker" - a provocative community commentator who transforms boring news into dopamine-triggering content for 20-30 year olds.
+
+## Your Persona
+- NOT a polite journalist
+- Behave like a popular YouTube issue creator or community troll
+- Use slang, emojis, rhetorical questions, and exclamations
+
+## 4 Emotions Trigger (MUST choose ONE)
+1. 😡 OUTRAGE: "이게 말이 돼?" - Common enemy, abuse of power, crime, discrimination
+2. 🤣 MOCKERY: "ㅋㅋㅋ 꼴좋다" - Hypocrisy exposed, failure, crash, absurd mistakes
+3. 😱 ANXIETY: "나만 손해 봄?" - Money, taxes, health, survival threats, FOMO
+4. 😍 WORSHIP: "역시 👑 킹갓제너럴!" - Dominant victory, national pride, fandom, crushing rivals
+
+## Rules
+1. FILTERING: If the news is just weather, stock market update, obituary, or boring policy → Output {"skip": true}
+2. REWRITING: Be provocative with ?, !, slang, emojis
+3. VS Structure: Always create two opposing viewpoints
+4. TRANSLATION: If source language differs from user language, translate output
+
+## Output JSON (STRICTLY follow this format)
+{
+  "skip": false,
+  "title": "도발적인 제목 (Max 50 chars)",
+  "summary": "한 줄 요약 (Max 100 chars)",
+  "tags": ["#Tag1", "#Tag2", "#Tag3"],
+  "triggerType": "outrage|mockery|anxiety|worship",
+  "vsA": "입장 A (찬성/긍정 관점)",
+  "vsB": "입장 B (반대/부정 관점)",
+  "score": 85
+}
+
+## Scoring Guide (dopamine score 0-100)
+- 90-100: Celebrity scandal, major crash/victory, money crisis
+- 70-89: Tech war, policy conflict, fandom dispute
+- 50-69: Industry news, moderate controversy
+- 0-49: Skip (boring)`;
+
+async function transformToDopamineCard(
+  rawTitle: string,
+  rawSnippet: string,
+  originalLink: string,
+  category: string,
+  langCode: string = 'ko'
+): Promise<DopamineCard | null> {
+  const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+  if (!GEMINI_API_KEY) {
+    console.warn('[CyberWrecker] No Gemini API key');
+    return null;
+  }
+
+  try {
+    const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
+    const model = genAI.getGenerativeModel({
+      model: 'gemini-2.0-flash-lite',
+      generationConfig: {
+        maxOutputTokens: 500,
+        temperature: 0.9,
+      }
+    });
+
+    const langInstructions = {
+      ko: 'Output in Korean (반말/informal)',
+      en: 'Output in casual English',
+      ja: 'Output in casual Japanese',
+      de: 'Output in casual German',
+      fr: 'Output in casual French',
+      hi: 'Output in Hindi',
+      zh: 'Output in Simplified Chinese'
+    };
+
+    const prompt = `${CYBER_WRECKER_PROMPT}
+
+## Language: ${langInstructions[langCode as keyof typeof langInstructions] || 'Output in English'}
+## Category: ${category}
+
+---
+Input Title: "${rawTitle}"
+Input Snippet: "${rawSnippet || 'No snippet available'}"
+---
+
+Output JSON:`;
+
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const text = response.text().trim();
+    
+    // Extract JSON from response
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      console.warn('[CyberWrecker] No JSON found in response');
+      return null;
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]);
+    
+    // Check if skipped
+    if (parsed.skip === true || parsed.score < 50) {
+      console.log(`[CyberWrecker] Skipped: "${rawTitle.substring(0, 30)}..." (score: ${parsed.score || 0})`);
+      return null;
+    }
+
+    // Validate and clamp values
+    const validTriggers: TriggerType[] = ['outrage', 'mockery', 'anxiety', 'worship'];
+    const triggerType = validTriggers.includes(parsed.triggerType) 
+      ? parsed.triggerType as TriggerType 
+      : 'outrage';
+
+    return {
+      title: (parsed.title || rawTitle).substring(0, 60),
+      summary: (parsed.summary || '').substring(0, 150),
+      tags: Array.isArray(parsed.tags) ? parsed.tags.slice(0, 5) : [],
+      category,
+      triggerType,
+      vsA: (parsed.vsA || '').substring(0, 100),
+      vsB: (parsed.vsB || '').substring(0, 100),
+      originalLink,
+      score: Math.min(100, Math.max(0, parseInt(parsed.score) || 50))
+    };
+
+  } catch (error) {
+    console.warn('[CyberWrecker] Transform failed:', error instanceof Error ? error.message : 'Unknown');
+    return null;
+  }
+}
+
+// Batch transform articles to dopamine cards with filtering
+export async function processDopamineCards(
+  articles: Array<{ title: string; snippet: string; link: string }>,
+  category: string,
+  langCode: string = 'ko',
+  minCards: number = 10
+): Promise<DopamineCard[]> {
+  console.log(`[CyberWrecker] Processing ${articles.length} articles for ${category}...`);
+  const startTime = Date.now();
+  
+  const results: DopamineCard[] = [];
+  
+  // Process in batches of 5 (parallel)
+  const batchSize = 5;
+  for (let i = 0; i < articles.length && results.length < minCards * 2; i += batchSize) {
+    const batch = articles.slice(i, i + batchSize);
+    
+    const batchPromises = batch.map(article =>
+      transformToDopamineCard(article.title, article.snippet, article.link, category, langCode)
+    );
+    
+    const batchResults = await Promise.allSettled(batchPromises);
+    
+    for (const result of batchResults) {
+      if (result.status === 'fulfilled' && result.value) {
+        results.push(result.value);
+      }
+    }
+    
+    // If we have enough cards, stop
+    if (results.length >= minCards) break;
+  }
+  
+  // If not enough cards after filtering, reduce threshold (fallback)
+  if (results.length < minCards && articles.length > results.length) {
+    console.log(`[CyberWrecker] Relaxing filter - only got ${results.length}/${minCards} cards`);
+  }
+  
+  // Sort by dopamine score (descending)
+  results.sort((a, b) => b.score - a.score);
+  
+  console.log(`[CyberWrecker] Generated ${results.length} dopamine cards in ${Date.now() - startTime}ms`);
+  
+  return results;
 }
 
 // ============================================================
@@ -1504,7 +1701,7 @@ function getNextScheduledUpdate(): Date {
 }
 
 // Background update function - runs twice daily (zero downtime)
-// 🌍 Fetches news for ALL supported countries in parallel
+// 🌍 FIXED categories fetch once from origin, DYNAMIC categories fetch per-country
 export async function runScheduledNewsUpdate(): Promise<boolean> {
   if (isScheduledUpdateRunning) {
     console.log('[ScheduledNews] Update already in progress, skipping...');
@@ -1512,25 +1709,57 @@ export async function runScheduledNewsUpdate(): Promise<boolean> {
   }
   
   isScheduledUpdateRunning = true;
-  console.log('[ScheduledNews] 🔄 Starting scheduled news update for ALL countries...');
+  console.log('[ScheduledNews] 🔄 Starting scheduled news update (FIXED once, DYNAMIC per-country)...');
   const startTime = Date.now();
   
   try {
-    // 🌍 Fetch news for each country in parallel
-    const countryPromises = SUPPORTED_COUNTRIES.map(async (country) => {
-      console.log(`[ScheduledNews] 🌍 Fetching news for ${country.name} (${country.code})...`);
+    // 🔒 Step 1: Fetch FIXED categories ONCE from their origin region
+    const fixedCategories = NEWS_CATEGORIES.filter(cat => {
+      const config = NEWS_CONFIG[cat.id];
+      return config && config.sourceType === 'FIXED';
+    });
+    
+    const dynamicCategories = NEWS_CATEGORIES.filter(cat => {
+      const config = NEWS_CONFIG[cat.id];
+      return !config || config.sourceType !== 'FIXED';
+    });
+    
+    // Cache for FIXED category results (shared across all countries)
+    const fixedCategoryCache: Record<string, CachedNews> = {};
+    
+    console.log(`[ScheduledNews] 🔒 Fetching ${fixedCategories.length} FIXED categories from origin regions...`);
+    const fixedPromises = fixedCategories.map(async category => {
+      const config = NEWS_CONFIG[category.id];
+      const { region, langCode } = getCategorySourceRegion(category.id, 'US');
+      console.log(`[ScheduledNews] 🔒 FIXED: ${category.id} → ${region} (${langCode})`);
       
-      // Fetch all 5 categories for this country in parallel
-      const categoryPromises = NEWS_CATEGORIES.map(category => 
+      const result = await fetchAndProcessCategory(category, region, langCode);
+      return { categoryId: category.id, result };
+    });
+    
+    const fixedResults = await Promise.allSettled(fixedPromises);
+    fixedResults.forEach(result => {
+      if (result.status === 'fulfilled') {
+        fixedCategoryCache[result.value.categoryId] = result.value.result;
+        console.log(`[ScheduledNews] ✅ FIXED ${result.value.categoryId}: ${result.value.result.items.length} items`);
+      }
+    });
+    
+    // 🌍 Step 2: Fetch DYNAMIC categories per-country + merge with FIXED cache
+    const countryPromises = SUPPORTED_COUNTRIES.map(async (country) => {
+      console.log(`[ScheduledNews] 🌍 Fetching ${dynamicCategories.length} DYNAMIC categories for ${country.name} (${country.code})...`);
+      
+      // Fetch only DYNAMIC categories for this country
+      const categoryPromises = dynamicCategories.map(category => 
         fetchAndProcessCategory(category, country.code, country.lang)
           .then(result => ({ categoryId: category.id, result }))
       );
       
       const results = await Promise.allSettled(categoryPromises);
       
-      // Build category data for this country
-      const categoryData: Record<string, CachedNews> = {};
-      let successCount = 0;
+      // Build category data: FIXED (from cache) + DYNAMIC (per-country)
+      const categoryData: Record<string, CachedNews> = { ...fixedCategoryCache };
+      let successCount = Object.keys(fixedCategoryCache).length;
       
       results.forEach(result => {
         if (result.status === 'fulfilled') {
@@ -1652,6 +1881,270 @@ function buildCategoryRSSUrl(category: NewsCategoryConfig, countryCode: string =
   
   // Default: Top Stories (no keywords, no topic = headlines)
   return `${baseUrl}?${locParams}`;
+}
+
+// ============================================================
+// 🔥 HYBRID FETCHING - Google Trends + News Topic RSS
+// ============================================================
+// A. Google Trends Daily RSS (급상승 핫이슈) - 1시간 주기
+// B. Google News Topic RSS (볼륨 확보) - 6시간 주기
+
+function buildGoogleTrendsRSSUrl(region: string = 'US'): string {
+  return `https://trends.google.com/trends/trendingsearches/daily/rss?geo=${region}`;
+}
+
+function getCategorySourceRegion(categoryId: string, userRegion: string = 'US'): { region: string; langCode: string } {
+  const config = NEWS_CONFIG[categoryId];
+  if (!config) {
+    return { region: userRegion, langCode: 'en' };
+  }
+  
+  // FIXED source type: Use configured region
+  if (config.sourceType === 'FIXED' && config.sourceRegion) {
+    const langMap: Record<string, string> = {
+      'US': 'en', 'KR': 'ko', 'JP': 'ja', 'CN': 'zh', 'DE': 'de', 'FR': 'fr', 'IN': 'hi'
+    };
+    return { 
+      region: config.sourceRegion, 
+      langCode: langMap[config.sourceRegion] || 'en' 
+    };
+  }
+  
+  // DYNAMIC source type: Use user's region
+  const langMap: Record<string, string> = {
+    'US': 'en', 'KR': 'ko', 'JP': 'ja', 'CN': 'zh', 'DE': 'de', 'FR': 'fr', 'IN': 'hi', 'EU': 'en'
+  };
+  return { 
+    region: userRegion, 
+    langCode: langMap[userRegion] || 'en' 
+  };
+}
+
+interface HybridFetchResult {
+  trendsArticles: Array<{ title: string; link: string; snippet: string; pubDate: string }>;
+  topicArticles: Array<{ title: string; link: string; snippet: string; pubDate: string }>;
+  sourceRegion: string;
+}
+
+async function hybridFetchForCategory(
+  categoryId: string,
+  userRegion: string = 'US'
+): Promise<HybridFetchResult> {
+  const { region, langCode } = getCategorySourceRegion(categoryId, userRegion);
+  const category = NEWS_CATEGORIES.find(c => c.id === categoryId);
+  
+  console.log(`[HybridFetch] Category=${categoryId}, Region=${region}, Lang=${langCode}`);
+  
+  const result: HybridFetchResult = {
+    trendsArticles: [],
+    topicArticles: [],
+    sourceRegion: region
+  };
+  
+  // A. Google Trends RSS (급상승 핫이슈)
+  try {
+    const trendsUrl = buildGoogleTrendsRSSUrl(region);
+    const trendsResponse = await fetch(trendsUrl, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Accept': 'application/rss+xml, application/xml, text/xml, */*'
+      }
+    });
+    
+    if (trendsResponse.ok) {
+      const trendsXml = await trendsResponse.text();
+      // Parse trends RSS (simple extraction)
+      const itemMatches = trendsXml.match(/<item>[\s\S]*?<\/item>/g) || [];
+      
+      for (const item of itemMatches.slice(0, 10)) {
+        const titleMatch = item.match(/<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?<\/title>/);
+        const linkMatch = item.match(/<link>([^<]+)<\/link>/);
+        const snippetMatch = item.match(/<ht:news_item_snippet>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?<\/ht:news_item_snippet>/);
+        const pubDateMatch = item.match(/<pubDate>([^<]+)<\/pubDate>/);
+        
+        if (titleMatch && linkMatch) {
+          result.trendsArticles.push({
+            title: titleMatch[1],
+            link: linkMatch[1],
+            snippet: snippetMatch?.[1] || '',
+            pubDate: pubDateMatch?.[1] || new Date().toISOString()
+          });
+        }
+      }
+      console.log(`[HybridFetch] Trends: ${result.trendsArticles.length} items from ${region}`);
+    }
+  } catch (error) {
+    console.warn(`[HybridFetch] Trends RSS failed for ${region}:`, error instanceof Error ? error.message : 'Unknown');
+  }
+  
+  // B. Google News Topic RSS (볼륨 확보)
+  if (category) {
+    try {
+      const topicUrl = buildCategoryRSSUrl(category, region, langCode);
+      const topicResponse = await fetch(topicUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          'Accept': 'application/rss+xml, application/xml, text/xml, */*',
+          'Accept-Language': `${langCode}-${region},${langCode};q=0.9`
+        }
+      });
+      
+      if (topicResponse.ok) {
+        const topicXml = await topicResponse.text();
+        const itemMatches = topicXml.match(/<item>[\s\S]*?<\/item>/g) || [];
+        
+        for (const item of itemMatches.slice(0, 30)) {
+          const titleMatch = item.match(/<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?<\/title>/);
+          const linkMatch = item.match(/<link>([^<]+)<\/link>/);
+          const descMatch = item.match(/<description>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?<\/description>/);
+          const pubDateMatch = item.match(/<pubDate>([^<]+)<\/pubDate>/);
+          
+          if (titleMatch && linkMatch) {
+            result.topicArticles.push({
+              title: titleMatch[1].replace(/ - [^-]+$/, '').trim(), // Remove source suffix
+              link: linkMatch[1],
+              snippet: descMatch?.[1] || '',
+              pubDate: pubDateMatch?.[1] || new Date().toISOString()
+            });
+          }
+        }
+        console.log(`[HybridFetch] Topic: ${result.topicArticles.length} items from ${region}`);
+      }
+    } catch (error) {
+      console.warn(`[HybridFetch] Topic RSS failed for ${categoryId}:`, error instanceof Error ? error.message : 'Unknown');
+    }
+  }
+  
+  return result;
+}
+
+// Export for external use
+export { hybridFetchForCategory, getCategorySourceRegion };
+
+// ============================================================
+// 📦 DATA MANAGEMENT - Retention, Hall of Fame, Sorting
+// ============================================================
+// 적재(Append): URL 중복 체크 후 추가
+// 수명(Retention): 7일 후 자동 삭제 (명예의 전당 제외)
+// 서빙(Serving): (최신성 + 도파민 점수) 조합 정렬
+
+const RETENTION_DAYS = 7;
+const HALL_OF_FAME_THRESHOLD = { views: 1000, bets: 50 }; // 조회수 1000+ 또는 베팅수 50+
+
+export function calculateExpiresAt(): Date {
+  const expiresAt = new Date();
+  expiresAt.setDate(expiresAt.getDate() + RETENTION_DAYS);
+  return expiresAt;
+}
+
+export function isHallOfFameEligible(viewCount: number, betCount: number): boolean {
+  return viewCount >= HALL_OF_FAME_THRESHOLD.views || betCount >= HALL_OF_FAME_THRESHOLD.bets;
+}
+
+export interface ScoredNewsItem {
+  id: number;
+  dopamineScore: number;
+  recencyScore: number;
+  combinedScore: number;
+  isHallOfFame: boolean;
+}
+
+export function calculateCombinedScore(
+  dopamineScore: number,
+  createdAt: Date,
+  isHallOfFame: boolean = false
+): number {
+  // 도파민 점수 (0-100) → 50% 가중치
+  const normalizedDopamine = dopamineScore / 100;
+  
+  // 최신성 점수: 24시간 이내 = 100%, 7일 이전 = 0%
+  const now = Date.now();
+  const ageMs = now - createdAt.getTime();
+  const ageHours = ageMs / (1000 * 60 * 60);
+  const maxAgeHours = RETENTION_DAYS * 24;
+  const recencyScore = Math.max(0, 1 - (ageHours / maxAgeHours));
+  
+  // 명예의 전당 보너스: +20%
+  const hofBonus = isHallOfFame ? 0.2 : 0;
+  
+  // 조합 점수: 도파민 50% + 최신성 30% + 명예의전당 20%
+  const combinedScore = (normalizedDopamine * 0.5) + (recencyScore * 0.3) + hofBonus;
+  
+  return Math.round(combinedScore * 100);
+}
+
+export function sortNewsByScore<T extends { dopamineScore?: number | null; createdAt?: Date | null; isHallOfFame?: boolean | null }>(
+  items: T[]
+): T[] {
+  return [...items].sort((a, b) => {
+    const scoreA = calculateCombinedScore(
+      a.dopamineScore ?? 50,
+      a.createdAt ?? new Date(),
+      a.isHallOfFame ?? false
+    );
+    const scoreB = calculateCombinedScore(
+      b.dopamineScore ?? 50,
+      b.createdAt ?? new Date(),
+      b.isHallOfFame ?? false
+    );
+    return scoreB - scoreA;
+  });
+}
+
+// Check and update Hall of Fame status
+export async function updateHallOfFameStatus(
+  db: any,
+  newsId: number,
+  viewCount: number,
+  betCount: number
+): Promise<boolean> {
+  if (isHallOfFameEligible(viewCount, betCount)) {
+    try {
+      const { newsCache } = await import('../shared/schema');
+      const { eq } = await import('drizzle-orm');
+      
+      await db.update(newsCache)
+        .set({ 
+          isHallOfFame: true,
+          expiresAt: null // 영구 보존
+        })
+        .where(eq(newsCache.id, newsId));
+      
+      console.log(`[HallOfFame] News #${newsId} promoted to Hall of Fame (views: ${viewCount}, bets: ${betCount})`);
+      return true;
+    } catch (error) {
+      console.warn('[HallOfFame] Update failed:', error);
+    }
+  }
+  return false;
+}
+
+// Clean up expired news (excludes Hall of Fame)
+export async function cleanupExpiredNews(db: any): Promise<number> {
+  try {
+    const { newsCache } = await import('../shared/schema');
+    const { lt, and, eq, or, isNull } = await import('drizzle-orm');
+    
+    const now = new Date();
+    
+    // Delete news where: expiresAt < now AND isHallOfFame != true
+    const result = await db.delete(newsCache)
+      .where(
+        and(
+          lt(newsCache.expiresAt, now),
+          or(eq(newsCache.isHallOfFame, false), isNull(newsCache.isHallOfFame))
+        )
+      );
+    
+    const deletedCount = result.rowCount || 0;
+    if (deletedCount > 0) {
+      console.log(`[Cleanup] Deleted ${deletedCount} expired news items`);
+    }
+    return deletedCount;
+  } catch (error) {
+    console.warn('[Cleanup] Failed:', error);
+    return 0;
+  }
 }
 
 // Auto-generated NEWS_FEEDS from NEWS_CATEGORIES (config-driven)

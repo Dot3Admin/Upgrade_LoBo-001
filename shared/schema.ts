@@ -878,29 +878,42 @@ export const qaImprovementComments = pgTable("qa_improvement_comments", {
 });
 
 // ============================================================================
-// 뉴스 캐시 시스템 - Google News RSS Cache
+// 뉴스 캐시 시스템 - SUMMON Content Engine v2.0 (Dopamine Cards)
 // ============================================================================
 
-// 뉴스 캐시 테이블 - RSS 피드 데이터 영구 저장
+// 뉴스 캐시 테이블 - RSS 피드 데이터 영구 저장 + 도파민 카드 필드
 export const newsCache = pgTable("news_cache", {
   id: serial("id").primaryKey(),
-  section: varchar("section", { length: 50 }).notNull(), // home, korea, world, business, etc.
-  newsId: varchar("news_id", { length: 100 }).notNull(), // 뉴스 고유 ID
-  title: text("title").notNull(), // 원본 RSS 제목
-  transformedTitle: text("transformed_title"), // AI가 재작성한 VERDICT 스타일 제목
+  section: varchar("section", { length: 50 }).notNull(), // money, tech, kpop, popcorn, arena
+  newsId: varchar("news_id", { length: 100 }).notNull(),
+  title: text("title").notNull(),
+  transformedTitle: text("transformed_title"),
   verdictQuestion: text("verdict_question").notNull(),
   source: varchar("source", { length: 100 }),
   link: text("link").notNull(),
   pubDate: varchar("pub_date", { length: 100 }),
-  titleType: varchar("title_type", { length: 20 }).default("insight"), // 'conflict' | 'insight'
-  sideA: text("side_a"), // conflict 타입일 때 Side A 레이블 (e.g., "정부")
-  sideB: text("side_b"), // conflict 타입일 때 Side B 레이블 (e.g., "야당")
-  insightContext: text("insight_context"), // insight 타입일 때 배경 설명
+  titleType: varchar("title_type", { length: 20 }).default("insight"),
+  sideA: text("side_a"),
+  sideB: text("side_b"),
+  insightContext: text("insight_context"),
+  triggerType: varchar("trigger_type", { length: 20 }).default("outrage"),
+  vsA: text("vs_a"),
+  vsB: text("vs_b"),
+  dopamineScore: integer("dopamine_score").default(50),
+  summary: text("summary"),
+  tags: text("tags").array(),
+  viewCount: integer("view_count").default(0),
+  betCount: integer("bet_count").default(0),
+  isHallOfFame: boolean("is_hall_of_fame").default(false),
+  sourceRegion: varchar("source_region", { length: 10 }).default("US"),
+  expiresAt: timestamp("expires_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => ({
   sectionIdx: index("news_cache_section_idx").on(table.section),
   newsIdIdx: uniqueIndex("news_cache_news_id_idx").on(table.newsId),
+  expiresAtIdx: index("news_cache_expires_at_idx").on(table.expiresAt),
+  dopamineScoreIdx: index("news_cache_dopamine_score_idx").on(table.dopamineScore),
 }));
 
 // 뉴스 캐시 메타 정보 - 섹션별 업데이트 시간 관리
