@@ -1129,6 +1129,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ============================================================
+  // 📚 AI Archivist API (Global Saga 기록관 대화)
+  // ============================================================
+  
+  app.post('/api/archivist/query', async (req, res) => {
+    try {
+      const { topic, question } = req.body;
+      
+      if (!question || typeof question !== 'string' || question.trim().length < 2) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'Question is required and must be at least 2 characters' 
+        });
+      }
+      
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const systemPrompt = `당신은 "AI 기록관"입니다. 역사적 사건, 인물, 맥락에 대해 전문적이지만 친근하게 설명합니다.
+
+현재 사용자가 탐구 중인 주제: "${topic || '일반 주제'}"
+
+규칙:
+1. 답변은 300자 이내로 간결하게 작성하세요.
+2. 객관적인 사실을 중심으로 설명하되, 대화체로 친근하게 전달하세요.
+3. 확실하지 않은 정보는 "~으로 알려져 있습니다" 등의 표현을 사용하세요.
+4. 관련된 추가 탐구 포인트를 1-2개 제안할 수 있습니다.
+5. 한국어로 답변하세요.`;
+
+      const result = await model.generateContent({
+        contents: [
+          { role: 'user', parts: [{ text: `${systemPrompt}\n\n사용자 질문: ${question}` }] }
+        ],
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 500,
+        }
+      });
+      
+      const answer = result.response.text() || '죄송합니다. 해당 정보를 찾을 수 없습니다.';
+      
+      console.log(`[ArchivistAPI] Topic: "${topic}", Question: "${question.substring(0, 50)}..."`);
+      
+      res.json({
+        success: true,
+        answer: answer.trim()
+      });
+    } catch (error) {
+      console.error('[ArchivistAPI] Error:', error);
+      res.status(500).json({ success: false, error: 'Archivist query failed' });
+    }
+  });
+
+  // ============================================================
   // 🔬 Deep Research API (Global Saga 자동 조사)
   // ============================================================
   

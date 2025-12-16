@@ -9,7 +9,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2 } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, Info, BookOpen, Users } from "lucide-react";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
@@ -815,6 +817,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     return urlParams.get('topic');
   });
   const [hasShownModeratorOpening, setHasShownModeratorOpening] = useState(false);
+  const [showInfoPanel, setShowInfoPanel] = useState(false);
+  const [archivistQuery, setArchivistQuery] = useState("");
+  const [archivistMessages, setArchivistMessages] = useState<Array<{role: 'archivist' | 'user', content: string}>>([]);
+  const [isArchivistLoading, setIsArchivistLoading] = useState(false);
   
   // 🔮 Palantir Prediction - 대화방 내 예측 기능
   const [palantirRoundData, setPalantirRoundData] = useState<{
@@ -2873,6 +2879,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <Share2 className="w-4 h-4" />
                 <span className="hidden sm:inline">{t('share')}</span>
               </button>
+              {/* ℹ️ 정보 패널 버튼 - Global Saga에서만 표시 */}
+              {initialTopic && (
+                <button
+                  onClick={() => setShowInfoPanel(true)}
+                  className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-amber-400 bg-slate-800 border border-amber-700/50 rounded-lg hover:bg-amber-900/30 hover:border-amber-600 transition-colors"
+                  data-testid="button-info-panel"
+                >
+                  <Info className="w-4 h-4" />
+                  <span className="hidden sm:inline">AI 기록관</span>
+                </button>
+              )}
               <div className="flex-1">
                 {renderSearchInputForm(true)}
               </div>
@@ -4190,6 +4207,132 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           }
         }}
       />
+
+      {/* 📚 AI 기록관 정보 패널 - Global Saga 전용 */}
+      <Sheet open={showInfoPanel} onOpenChange={setShowInfoPanel}>
+        <SheetContent side="right" className="w-[400px] sm:w-[540px] bg-slate-900 border-l border-slate-700 p-0">
+          <SheetHeader className="px-6 py-4 border-b border-slate-700 bg-slate-800">
+            <SheetTitle className="flex items-center gap-2 text-amber-400">
+              <BookOpen className="w-5 h-5" />
+              <span>AI 기록관 (Archivist)</span>
+            </SheetTitle>
+          </SheetHeader>
+          
+          <div className="flex flex-col h-[calc(100vh-80px)]">
+            {/* 주제 표시 */}
+            {initialTopic && (
+              <div className="px-6 py-3 bg-slate-800/50 border-b border-slate-700">
+                <p className="text-xs text-slate-400 mb-1">현재 주제</p>
+                <p className="text-sm font-medium text-white">{decodeURIComponent(initialTopic)}</p>
+              </div>
+            )}
+            
+            {/* 대화 영역 */}
+            <ScrollArea className="flex-1 px-6 py-4">
+              <div className="space-y-4">
+                {/* 기록관 인사말 */}
+                <div className="flex gap-3">
+                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-amber-900/50 border border-amber-600/50 flex items-center justify-center">
+                    <span className="text-lg">📜</span>
+                  </div>
+                  <div className="flex-1 bg-slate-800 rounded-lg rounded-tl-none p-4 border border-slate-700">
+                    <p className="text-sm text-slate-300">
+                      안녕하세요, AI 기록관입니다. 이 사건의 역사적 배경, 관련 인물, 또는 맥락에 대해 궁금한 점을 물어보세요.
+                    </p>
+                  </div>
+                </div>
+                
+                {/* 대화 메시지 */}
+                {archivistMessages.map((msg, idx) => (
+                  <div key={idx} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
+                    {msg.role === 'archivist' && (
+                      <div className="flex-shrink-0 w-10 h-10 rounded-full bg-amber-900/50 border border-amber-600/50 flex items-center justify-center">
+                        <span className="text-lg">📜</span>
+                      </div>
+                    )}
+                    <div className={`flex-1 max-w-[80%] rounded-lg p-4 ${
+                      msg.role === 'user' 
+                        ? 'bg-cyan-900/50 border border-cyan-700/50 rounded-tr-none ml-auto' 
+                        : 'bg-slate-800 border border-slate-700 rounded-tl-none'
+                    }`}>
+                      <p className="text-sm text-slate-300 whitespace-pre-wrap">{msg.content}</p>
+                    </div>
+                  </div>
+                ))}
+                
+                {/* 로딩 표시 */}
+                {isArchivistLoading && (
+                  <div className="flex gap-3">
+                    <div className="flex-shrink-0 w-10 h-10 rounded-full bg-amber-900/50 border border-amber-600/50 flex items-center justify-center">
+                      <span className="text-lg">📜</span>
+                    </div>
+                    <div className="flex-1 bg-slate-800 rounded-lg rounded-tl-none p-4 border border-slate-700">
+                      <div className="flex items-center gap-2 text-slate-400">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span className="text-sm">기록을 검색하는 중...</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </ScrollArea>
+            
+            {/* 입력 영역 */}
+            <div className="px-6 py-4 border-t border-slate-700 bg-slate-800">
+              <form onSubmit={async (e) => {
+                e.preventDefault();
+                if (!archivistQuery.trim() || isArchivistLoading) return;
+                
+                const userQuestion = archivistQuery.trim();
+                setArchivistQuery("");
+                setArchivistMessages(prev => [...prev, { role: 'user', content: userQuestion }]);
+                setIsArchivistLoading(true);
+                
+                try {
+                  const response = await fetch('/api/archivist/query', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      topic: initialTopic ? decodeURIComponent(initialTopic) : '',
+                      question: userQuestion
+                    })
+                  });
+                  
+                  if (response.ok) {
+                    const data = await response.json();
+                    setArchivistMessages(prev => [...prev, { role: 'archivist', content: data.answer }]);
+                  } else {
+                    setArchivistMessages(prev => [...prev, { role: 'archivist', content: '죄송합니다. 정보를 찾는 데 문제가 발생했습니다.' }]);
+                  }
+                } catch (error) {
+                  console.error('Archivist query error:', error);
+                  setArchivistMessages(prev => [...prev, { role: 'archivist', content: '죄송합니다. 연결에 문제가 발생했습니다.' }]);
+                } finally {
+                  setIsArchivistLoading(false);
+                }
+              }} className="flex gap-2">
+                <Input
+                  value={archivistQuery}
+                  onChange={(e) => setArchivistQuery(e.target.value)}
+                  placeholder="기록관에게 질문하기..."
+                  className="flex-1 bg-slate-700 border-slate-600 text-white placeholder:text-slate-400"
+                  disabled={isArchivistLoading}
+                  data-testid="input-archivist-query"
+                />
+                <Button 
+                  type="submit" 
+                  size="icon"
+                  disabled={!archivistQuery.trim() || isArchivistLoading}
+                  className="bg-amber-600 hover:bg-amber-700 text-white"
+                  data-testid="button-archivist-send"
+                >
+                  <Send className="w-4 h-4" />
+                </Button>
+              </form>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
 
     </div>
   );
