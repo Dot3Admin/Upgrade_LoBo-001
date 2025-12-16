@@ -917,6 +917,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 여러 개의 병렬 요청을 동시에 추적하고, 네비게이션 시에만 모두 취소
   const activeControllersRef = useRef<Set<AbortController>>(new Set());
   const isComponentMountedRef = useRef<boolean>(true);
+  // 🛑 Step 122: "홈으로" 버튼 클릭 후 비동기 캐시 업데이트 방지
+  const isResettingRef = useRef<boolean>(false);
   
   // 새 요청 시작 시 controller 등록
   const registerAbortController = () => {
@@ -1048,6 +1050,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     mutationFn: async () => {
       // 🛑 Step 86: 진행 중인 모든 스트리밍 요청 취소
       abortAllRequests();
+      // 🛑 Step 122: 비동기 mutation 캐시 업데이트 방지 플래그
+      isResettingRef.current = true;
+      console.log('[🛑 Step 122] isResettingRef set to TRUE - blocking async cache updates');
       
       const response = await fetch(`/api/embed/${embedCode}/messages`, {
         method: 'DELETE',
@@ -1856,6 +1861,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     retry: false,
     onSuccess: async (data: { agent: Agent; selectedAgentIds?: number[] }) => {
+      // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
+      if (isResettingRef.current) {
+        console.log('[🛑 Step 122] confirmCharacterMutation.onSuccess blocked by isResettingRef');
+        return;
+      }
       setSelectedAgentId(data.agent.id);
       
       // selectedAgentIds가 백엔드에서 자동으로 업데이트되지 않은 경우 수동으로 선택
@@ -1943,6 +1953,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     retry: false,
     onSuccess: () => {
       if (!isComponentMountedRef.current) return; // 🛑 Step 86: 마운트 체크
+      // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
+      if (isResettingRef.current) {
+        console.log('[🛑 Step 122] sendMessageMutation.onSuccess blocked by isResettingRef');
+        return;
+      }
       setMessageInput("");
       queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
     },
@@ -1953,6 +1968,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         return;
       }
       if (!isComponentMountedRef.current) return;
+      if (isResettingRef.current) return; // 🛑 Step 122
       setIsWaitingForResponse(false);
       lastMessageIdWhenSent.current = -1;
       toast({
@@ -2004,6 +2020,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     retry: false,
     onSuccess: (data) => {
       if (!isComponentMountedRef.current) return; // 🛑 Step 86: 마운트 체크
+      // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
+      if (isResettingRef.current) {
+        console.log('[🛑 Step 122] scenarioMutation.onSuccess blocked by isResettingRef');
+        return;
+      }
       setMessageInput("");
       // 🧠 Step 51 Fix: poolId 저장 (Deep Search용)
       if (data?.poolId) {
@@ -2054,6 +2075,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         return;
       }
       if (!isComponentMountedRef.current) return;
+      if (isResettingRef.current) return; // 🛑 Step 122
       
       setIsWaitingForResponse(false);
       lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
@@ -2360,6 +2382,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     if (!question.trim()) return;
 
+    // 🛑 Step 122: 새 질문 시작 시 리셋 플래그 해제
+    isResettingRef.current = false;
+    
     const input = question.trim();
 
     // Step 28: mutation 호출 전에 직접 ID 설정 (stale closure 방지)
