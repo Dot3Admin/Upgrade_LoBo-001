@@ -39,7 +39,7 @@ Key features include:
   - Pool stores `detectedTicker` and `searchLocale` for Deep Search reuse across cache paths
 - **SUMMON Analytics Dashboard**: Comprehensive user engagement tracking with PostgreSQL (`summon_analytics`, `summon_sessions` tables), including page views, card clicks, search queries, and visitor fingerprinting. Accessible via obscure URLs for security.
 - **Enhanced RSS News Card Quality**: Improved news card generation with RSS descriptions, 10 category-based templates for `transformedTitle`, and `verdictQuestion` generation for chatbots. Supports 6 international countries with multilingual prompts.
-- **6-Category News System (Config-Driven Architecture)**: Restructured with master `NEWS_CONFIG` object separating settings from logic. Categories: 🔥 NOW (headlines), 🎮 GAME (keyword search: PlayStation, Nintendo, esports), 💻 TECH (TECHNOLOGY topic), 🍿 POPCORN (ENTERTAINMENT topic), 💸 MONEY (BUSINESS topic), 🏟️ ARENA (NATION topic + IP localization). Features:
+- **SUMMON Content Engine v2.0 "The Big 5"**: Restructured with master `NEWS_CONFIG` object and FIXED/DYNAMIC source types. Categories: 💸 MONEY GAME (BUSINESS, FIXED US), 💻 TECH WAR (TECHNOLOGY, FIXED US), 🎤 K-SCANDAL (kpop, FIXED KR), 🍿 POPCORN (ENTERTAINMENT, FIXED US), 🏟️ ARENA (NATION, DYNAMIC per-locale). Features:
   - `NEWS_CONFIG` - Single source of truth with keywords[], timeWindow, rankingStrategy (FAST/SLOW)
   - `NEWS_CATEGORIES` - Auto-generated from config for frontend compatibility
   - `buildCategoryRSSUrl()` - Config-driven URL generation with timeWindow support
