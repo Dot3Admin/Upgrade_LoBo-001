@@ -1259,7 +1259,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
             outperformance: m.outperformance,
             surgeReason: m.surgeReason
           })),
-          lastUpdated: marketData.lastUpdated
+          lastUpdated: marketData.lastUpdated,
+          briefing: marketData.briefing,
+          briefingTickers: marketData.briefingTickers
         }
       });
     } catch (error) {
