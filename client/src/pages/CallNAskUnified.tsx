@@ -809,6 +809,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [selectedNewsForResearch, setSelectedNewsForResearch] = useState<NewsItem | null>(null);
   const [isResearchModalOpen, setIsResearchModalOpen] = useState(false);
   
+  // 🎙️ Moderator Opening - 사회자 오프닝 (Global Saga 진입 시)
+  const [initialTopic, setInitialTopic] = useState<string | null>(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    return urlParams.get('topic');
+  });
+  const [hasShownModeratorOpening, setHasShownModeratorOpening] = useState(false);
+  
   // 🔮 Palantir Prediction - 대화방 내 예측 기능
   const [palantirRoundData, setPalantirRoundData] = useState<{
     id: number;
@@ -1223,6 +1230,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     retry: false,
   });
+
+  // 🎙️ Moderator Opening - 사회자 오프닝 메시지 (Global Saga 진입 시)
+  useEffect(() => {
+    if (initialTopic && !hasShownModeratorOpening && displayedMessages.length === 0 && messages.length === 0) {
+      setHasShownModeratorOpening(true);
+      
+      const moderatorMessage: Message = {
+        id: -1,
+        content: `환영합니다. 오늘의 주제는 **"${decodeURIComponent(initialTopic)}"**입니다.\n\n이 사건의 배경과 관련 인물들에 대해 자세히 알고 싶으시다면, 우측 상단의 **ℹ️ 정보 패널**에서 **AI 기록관**에게 물어보세요.\n\n아래 입력창에 궁금한 점을 입력하시면, 관련 전문가들의 다양한 시각을 들으실 수 있습니다.`,
+        senderName: '🎙️ 사회자 (Moderator)',
+        createdAt: new Date().toISOString(),
+      };
+      
+      setDisplayedMessages([moderatorMessage]);
+    }
+  }, [initialTopic, hasShownModeratorOpening, displayedMessages.length, messages.length]);
 
   // 🎬 Step 44: 순차 메시지 표시 로직 (메신저 스타일)
   // 새 메시지가 여러 개 도착하면 1.5~2초 간격으로 하나씩 표시

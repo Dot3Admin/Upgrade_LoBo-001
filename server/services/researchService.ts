@@ -72,10 +72,15 @@ async function generateSearchQueries(topic: string): Promise<string[]> {
 
     const prompt = `Given the news topic: "${topic}"
 
-Generate 3 English search queries for deep research:
-1. ROOT_CAUSE: Historical origins and background
-2. TIMELINE: Key events and timeline
-3. KEY_PLAYERS: Important figures and stakeholders
+Generate 3 English search queries for deep research.
+IMPORTANT: Focus ONLY on the ROOT CAUSE that directly led to this current event.
+- DO NOT include ancient history, unrelated background, or events more than 20 years ago unless directly connected
+- Focus on the most RECENT chain of causation (what directly caused this situation)
+- Prioritize events from the last 5-10 years that are directly relevant
+
+1. ROOT_CAUSE: Direct cause and recent origins (what specifically led to this situation)
+2. TIMELINE: Key events in the last 5-10 years leading to this
+3. KEY_PLAYERS: Current figures and stakeholders directly involved
 
 Return JSON:
 {
@@ -185,20 +190,28 @@ ${combinedSources}
 Create a JSON response with:
 
 1. "backgroundContext": Array of exactly 4 historical stages, each with:
-   - "stageTitle": Brief title with year/period (e.g., "1991: Civil War Begins")
-   - "period": Time period (e.g., "1990s", "2000-2010", "Present")
+   - "stageTitle": Brief title with year/period (e.g., "2019: Crisis Begins")
+   - "period": Time period (e.g., "2019", "2020-2022", "Present")
    - "content": 2-3 sentence explanation in Korean (한국어로 작성)
+
+CRITICAL RULES for backgroundContext:
+- Focus ONLY on events that DIRECTLY caused this situation
+- DO NOT include ancient history or unrelated background
+- Prioritize the last 5-10 years unless older events are DIRECTLY causal
+- If an old event is included, it must have a clear causal chain to the current situation
+- Start from the most recent root cause, not from ancient origins
 
 2. "relatedPersonas": Array of exactly 3 key figures, each with:
    - "name": Full name in original language
-   - "role": Their position/role
-   - "initialMessage": A quote or statement representing their perspective (in Korean, 한국어로 작성, 1-2 sentences, speaking as if they are that person)
+   - "role": Their position/role (현재 직함)
+   - "initialMessage": A quote or statement representing their perspective (in Korean, 한국어로 작성, 1-2 sentences, speaking as if they are that person, 1인칭 시점)
 
 Important:
 - Use ONLY information from the search results
 - Write content and initialMessage in Korean (한국어)
-- Make backgroundContext chronological
+- Make backgroundContext chronological (recent causes first)
 - Choose diverse perspectives for personas (e.g., government, opposition, affected community)
+- Personas should be CURRENTLY relevant figures, not historical figures
 
 Return ONLY valid JSON.`;
 

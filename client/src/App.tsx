@@ -144,6 +144,7 @@ function Router() {
         <Route path="/my-page">{() => <BettingDashboard />}</Route>
         <Route path="/stock-debate">{() => <Suspense fallback={<LoadingFallback />}><StockDebate /></Suspense>}</Route>
         <Route path="/share/:groupChatId">{() => <SharePage />}</Route>
+        <Route path="/summon">{() => <CallNAskPage />}</Route>
         <Route path="/callnask">{() => <CallNAskPage />}</Route>
         <Route path="/callnask/fork/:embedCode">{() => <CallNAskFork />}</Route>
         <Route path="/callnask/:embedCode">{() => <CallNAskEmbed />}</Route>
