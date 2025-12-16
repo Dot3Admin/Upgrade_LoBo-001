@@ -826,6 +826,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     return urlParams.get('topic');
   });
   const [hasShownModeratorOpening, setHasShownModeratorOpening] = useState(false);
+  const [hasAutoSentQuestion, setHasAutoSentQuestion] = useState(false); // 🚀 자동 질문 전송 여부
   const [showInfoPanel, setShowInfoPanel] = useState(false);
   const [archivistQuery, setArchivistQuery] = useState("");
   const [archivistMessages, setArchivistMessages] = useState<Array<{role: 'archivist' | 'user', content: string}>>([]);
@@ -1261,6 +1262,56 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setDisplayedMessages([moderatorMessage]);
     }
   }, [initialTopic, hasShownModeratorOpening, displayedMessages.length, messages.length]);
+
+  // 🚀 Auto-send Question - 사회자 오프닝 후 자동으로 첫 질문 전송
+  const autoSentRef = useRef(false);
+  useEffect(() => {
+    // 조건: initialTopic이 있고, 사회자 오프닝이 표시되었고, 아직 자동 전송하지 않았으면
+    if (initialTopic && hasShownModeratorOpening && !hasAutoSentQuestion && !autoSentRef.current && guestToken) {
+      autoSentRef.current = true;
+      setHasAutoSentQuestion(true);
+      
+      const decodedTopic = decodeURIComponent(initialTopic);
+      console.log(`[🚀 AUTO-SEND] 자동 질문 전송: "${decodedTopic}"`);
+      
+      // 1.5초 후 자동으로 질문 전송 (사회자 오프닝 메시지가 표시된 후)
+      const timer = setTimeout(() => {
+        setMessageInput(decodedTopic);
+        // handleSubmit을 직접 호출하는 대신 input 값을 설정하고 폼 제출
+        const form = document.querySelector('form[data-testid="chat-form"]') as HTMLFormElement;
+        if (form) {
+          // 폼 제출 대신 직접 mutation 호출
+          const questionToSend = decodedTopic;
+          setMessageInput('');
+          setIsWaitingForResponse(true);
+          
+          // sendMessageMutation이 아직 정의되지 않았으므로 fetch 직접 호출
+          fetch(`/api/embed/${embedCode}/messages`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${guestToken}`,
+              'Origin': window.location.origin
+            },
+            body: JSON.stringify({ content: questionToSend })
+          }).then(response => {
+            if (response.ok) {
+              console.log(`[🚀 AUTO-SEND] 질문 전송 성공`);
+              queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+            } else {
+              console.error(`[🚀 AUTO-SEND] 질문 전송 실패`);
+              setIsWaitingForResponse(false);
+            }
+          }).catch(error => {
+            console.error(`[🚀 AUTO-SEND] 오류:`, error);
+            setIsWaitingForResponse(false);
+          });
+        }
+      }, 1500);
+      
+      return () => clearTimeout(timer);
+    }
+  }, [initialTopic, hasShownModeratorOpening, hasAutoSentQuestion, guestToken, embedCode, queryClient]);
 
   // 🎬 Step 44: 순차 메시지 표시 로직 (메신저 스타일)
   // 새 메시지가 여러 개 도착하면 1.5~2초 간격으로 하나씩 표시
