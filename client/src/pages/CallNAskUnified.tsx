@@ -23,6 +23,7 @@ import { GhostWalletHeader } from "@/components/GhostWalletHeader";
 import { PredictionModal } from "@/components/PredictionModal";
 import { BetHistoryModal } from "@/components/BetHistoryModal";
 import { PalantirInsightCard } from "@/components/PalantirInsightCard";
+import { MarketOverviewCard } from "@/components/MarketOverviewCard";
 import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
 
 interface Agent {
@@ -2966,23 +2967,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       )}
                     </div>
                     
-                    <PalantirInsightCard 
-                      ghostUserId={ghostWallet.userId || undefined} 
-                      compact={false}
+                    <MarketOverviewCard 
                       languageCode={countryConfig.languageCode}
-                      onCardClick={(question, roundData) => {
+                      onStockClick={(ticker, question) => {
                         trackAnalyticsEvent('card_click', {
-                          topic: 'Palantir Weekly Insight',
+                          topic: `Market Mover: ${ticker}`,
                           country: countryConfig.name,
                           countryCode: countryConfig.code,
                         });
-                        setPalantirRoundData({
-                          id: roundData.id,
-                          currentPrice: parseFloat(roundData.currentPrice || '0'),
-                          priceChangePercent: parseFloat(roundData.priceChangePercent || '0'),
-                          targetDate: roundData.targetDate,
-                          targetPriceCondition: roundData.targetPriceCondition,
-                        });
+                        setSearchedTicker(ticker);
                         setMessageInput(question);
                         submitQuestion(question);
                       }}

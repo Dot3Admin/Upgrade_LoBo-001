@@ -251,6 +251,8 @@ function buildSystemPrompt(
   
   // 🌐 시장 전체 상황 주입
   const marketOverview = getMarketData();
+  console.log(`[Orchestrator] 🌐 Market Context: ${marketOverview ? `mood=${marketOverview.mood}, indices=${marketOverview.indices.length}` : 'NULL (no data yet)'}`);
+  
   const stockChange = stockData?.changePercent ?? 0;
   const outperformanceInfo = checkOutperformance(stockChange);
   const isSurgingStock = isSurging(stockChange);
