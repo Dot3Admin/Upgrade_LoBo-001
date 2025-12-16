@@ -160,6 +160,10 @@ interface NewsItem {
   controversyScore?: number;  // 🎯 Prediction eligibility score (0-10)
   briefingA?: string;  // 🎯 Argument/reason to support Side A (max 80 chars)
   briefingB?: string;  // 🎯 Argument/reason to support Side B (max 80 chars)
+  // 🆕 v3.0 - Verification & Heat System
+  isVerified?: boolean;  // true: 언론사(Official) / false: 커뮤니티(Buzz/Rumor)
+  heatScore?: number;  // 0~100 (도파민 점수)
+  triggerType?: string;  // 4대 감정 트리거
 }
 
 interface CachedNews {

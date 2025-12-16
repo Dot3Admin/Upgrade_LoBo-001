@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { Users } from 'lucide-react';
 import type { BettingType } from '@shared/schema';
+import { VERIFICATION_BADGES, DISCLAIMER_TEXTS } from '@/constants/summonConfig';
 
 export interface ConflictData {
   id: number;
@@ -31,6 +32,10 @@ export interface ConflictData {
   pollQuestion?: string | null;  // 투표 유도 질문
   pollOptions?: string[] | null;  // 투표 선택지 배열
   tags?: string[] | null;  // 해시태그 배열
+  // 🆕 v3.0 - Verification & Heat System
+  isVerified?: boolean;  // true: 언론사(Official) / false: 커뮤니티(Buzz/Rumor)
+  heatScore?: number | null;  // 0~100 (도파민 점수)
+  triggerType?: string | null;  // 4대 감정 트리거 (fomo, outrage, curiosity, schadenfreude)
 }
 
 interface ConflictCardProps {
@@ -59,6 +64,10 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
   };
 
   const categoryConfig = CATEGORY_CONFIG[conflict.category || ''] || DEFAULT_CATEGORY;
+  
+  // 🆕 v3.0 - Verification badge (default to verified if not specified)
+  const isVerified = conflict.isVerified !== false;
+  const verificationBadge = isVerified ? VERIFICATION_BADGES.VERIFIED : VERIFICATION_BADGES.UNVERIFIED;
   
   const isBettable = conflict.bettingType && 
                      conflict.bettingType !== 'NONE' && 
@@ -95,6 +104,13 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="text-xl">{categoryConfig.icon}</span>
+            {/* 🆕 v3.0 - Verification Badge */}
+            <span 
+              data-testid={`verification-badge-${conflict.id}`}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${verificationBadge.color} ${verificationBadge.textColor}`}
+            >
+              {verificationBadge.icon} {verificationBadge.label}
+            </span>
             {isBettable && (
               <motion.span 
                 data-testid={`betting-badge-${conflict.id}`}
@@ -174,6 +190,16 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
               Max x2.5
             </span>
           </motion.div>
+        )}
+        
+        {/* 🆕 v3.0 - Unverified Disclaimer Footer */}
+        {!isVerified && (
+          <div 
+            data-testid={`disclaimer-${conflict.id}`}
+            className="text-[10px] text-yellow-400/80 italic border-t border-yellow-500/20 pt-2"
+          >
+            {DISCLAIMER_TEXTS.UNVERIFIED_FOOTER}
+          </div>
         )}
         
         <div className="flex items-center justify-between pt-3 border-t border-white/10">

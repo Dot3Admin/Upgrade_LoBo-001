@@ -12,7 +12,13 @@ import { eq } from 'drizzle-orm';
 
 type RankingStrategy = 'FAST' | 'SLOW';
 type SourceType = 'FIXED' | 'DYNAMIC';
-export type TriggerType = 'outrage' | 'mockery' | 'anxiety' | 'worship';
+
+// 🆕 v3.0 - 4대 감정 트리거 (Meme Lord Upgrade)
+export type TriggerType = 'fomo' | 'outrage' | 'curiosity' | 'schadenfreude';
+const VALID_TRIGGER_TYPES: TriggerType[] = ['fomo', 'outrage', 'curiosity', 'schadenfreude'];
+
+// 🆕 v3.0 - Community Sites (Unverified Sources)
+const COMMUNITY_SITES = ['dcinside.com', 'fmkorea.com', 'theqoo.net', 'instiz.net', 'clien.net', 'reddit.com'];
 
 interface NewsConfigEntry {
   label: string;
@@ -108,10 +114,10 @@ export const NEWS_CONFIG: Record<string, NewsConfigEntry> = {
 };
 
 export const TRIGGER_TYPES: Record<TriggerType, { emoji: string; labelEn: string; labelKo: string }> = {
+  fomo: { emoji: '😱', labelEn: 'FOMO', labelKo: '놓치면 손해!' },
   outrage: { emoji: '😡', labelEn: 'Outrage', labelKo: '분노' },
-  mockery: { emoji: '🤣', labelEn: 'Mockery', labelKo: '비웃음' },
-  anxiety: { emoji: '😱', labelEn: 'Anxiety', labelKo: '위기감' },
-  worship: { emoji: '😍', labelEn: 'Worship', labelKo: '숭배' }
+  curiosity: { emoji: '🤔', labelEn: 'Curiosity', labelKo: '궁금증' },
+  schadenfreude: { emoji: '🤣', labelEn: 'Schadenfreude', labelKo: '쌤통!' }
 };
 
 // ============================================================
@@ -440,10 +446,10 @@ const CYBER_WRECKER_PROMPT = `You are the "Cyber Wrecker" - a provocative commun
 - Use slang, emojis, rhetorical questions, and exclamations
 
 ## 4 Emotions Trigger (MUST choose ONE)
-1. 😡 OUTRAGE: "이게 말이 돼?" - Common enemy, abuse of power, crime, discrimination
-2. 🤣 MOCKERY: "ㅋㅋㅋ 꼴좋다" - Hypocrisy exposed, failure, crash, absurd mistakes
-3. 😱 ANXIETY: "나만 손해 봄?" - Money, taxes, health, survival threats, FOMO
-4. 😍 WORSHIP: "역시 👑 킹갓제너럴!" - Dominant victory, national pride, fandom, crushing rivals
+1. 😱 FOMO: "나만 놓침?" - Fear Of Missing Out, exclusive info, limited opportunity
+2. 😡 OUTRAGE: "이게 말이 돼?" - Common enemy, abuse of power, crime, discrimination
+3. 🤔 CURIOSITY: "어떻게 될까?" - Suspense, mystery, unresolved conflict
+4. 🤣 SCHADENFREUDE: "ㅋㅋㅋ 쌤통!" - Others' failures, karma, exposed hypocrisy
 
 ## Rules
 1. FILTERING: If the news is just weather, stock market update, obituary, or boring policy → Output {"skip": true}
@@ -457,7 +463,7 @@ const CYBER_WRECKER_PROMPT = `You are the "Cyber Wrecker" - a provocative commun
   "title": "도발적인 제목 (Max 50 chars)",
   "summary": "한 줄 요약 (Max 100 chars)",
   "tags": ["#Tag1", "#Tag2", "#Tag3"],
-  "triggerType": "outrage|mockery|anxiety|worship",
+  "triggerType": "fomo|outrage|curiosity|schadenfreude",
   "vsA": "입장 A (찬성/긍정 관점)",
   "vsB": "입장 B (반대/부정 관점)",
   "score": 85
@@ -533,11 +539,10 @@ Output JSON:`;
       return null;
     }
 
-    // Validate and clamp values
-    const validTriggers: TriggerType[] = ['outrage', 'mockery', 'anxiety', 'worship'];
-    const triggerType = validTriggers.includes(parsed.triggerType) 
+    // Validate and clamp values (v3.0 trigger types)
+    const triggerType = VALID_TRIGGER_TYPES.includes(parsed.triggerType) 
       ? parsed.triggerType as TriggerType 
-      : 'outrage';
+      : 'curiosity';
 
     return {
       title: (parsed.title || rawTitle).substring(0, 60),
@@ -631,6 +636,8 @@ interface ArticleCluster {
   keywords: string[];
   latestPubDate: string;
   volume: number;  // Number of articles in cluster
+  // 🆕 v3.0 - 2-Track Verification
+  hasCommunitySource?: boolean;  // true if any article from community sites
 }
 
 // Extract keywords from a title (simple tokenization)
@@ -730,13 +737,19 @@ function clusterArticles(articles: RawArticle[]): ArticleCluster[] {
     const allKeywords = cluster.flatMap(a => extractKeywords(a.cleanTitle));
     const uniqueKeywords = [...new Set(allKeywords)];
     
+    // 🆕 v3.0 - Check if any article is from a community site
+    const hasCommunitySource = cluster.some(article => 
+      COMMUNITY_SITES.some(site => article.source.toLowerCase().includes(site.replace('.com', '')))
+    );
+    
     clusters.push({
       id: `cluster-${i}-${Date.now()}`,
       articles: cluster,
       representativeTitle: representative.cleanTitle,
       keywords: uniqueKeywords.slice(0, 10),
       latestPubDate: representative.pubDate,
-      volume: cluster.length
+      volume: cluster.length,
+      hasCommunitySource
     });
   }
   
@@ -807,6 +820,10 @@ interface ClusterSynthesis {
   pollQuestion?: string;    // 투표 유도 질문
   pollOptions?: string[];   // 투표 선택지 배열 (2-4개)
   tags?: string[];          // 해시태그 배열 (#민희진, #하이브)
+  // 🆕 v3.0 - Verification & Heat System
+  isVerified?: boolean;     // true: 언론사(Official) / false: 커뮤니티(Buzz/Rumor)
+  heatScore?: number;       // 0~100 (도파민 점수 = controversyScore * 10)
+  triggerType?: TriggerType; // 4대 감정 트리거
 }
 
 // Language-specific synthesis prompts with betting market classification
@@ -1223,7 +1240,11 @@ Generate synthesis:`;
       shareQuote,
       pollQuestion,
       pollOptions,
-      tags
+      tags,
+      // 🆕 v3.0 - Verification & Heat System
+      isVerified: !cluster.hasCommunitySource,  // Unverified if from community sites
+      heatScore: controversyScore * 10,  // Scale 1-10 to 0-100
+      triggerType: VALID_TRIGGER_TYPES.includes(parsed.triggerType) ? parsed.triggerType : 'curiosity'
     };
   } catch (error) {
     console.warn(`[Synthesis] Failed for cluster ${cluster.id}:`, 
@@ -1253,7 +1274,11 @@ Generate synthesis:`;
       shareQuote: `${cluster.representativeTitle.substring(0, 35)} 🔥`,
       pollQuestion: '어떻게 생각해?',
       pollOptions: [DEFAULT_VOTE_OPTIONS['NONE'].A, DEFAULT_VOTE_OPTIONS['NONE'].B],
-      tags: cluster.keywords.slice(0, 3).map(k => `#${k.replace(/\s+/g, '')}`)
+      tags: cluster.keywords.slice(0, 3).map(k => `#${k.replace(/\s+/g, '')}`),
+      // 🆕 v3.0 - Verification & Heat System (fallback defaults)
+      isVerified: !cluster.hasCommunitySource,
+      heatScore: 50,
+      triggerType: 'curiosity'
     };
   }
 }
