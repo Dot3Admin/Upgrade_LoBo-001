@@ -26,6 +26,8 @@ interface NewsConfigEntry {
   sourceRegion?: string;
   needsLocalization: boolean;
   excludeKeywords?: string[];
+  // Community-First Sourcing: Raw reactions from Korean communities
+  communitySites?: string[];
 }
 
 // ============================================================
@@ -60,7 +62,9 @@ export const NEWS_CONFIG: Record<string, NewsConfigEntry> = {
       'LoL', 'Valorant', 'Pokemon', 'Switch', 'PS5', 'GTA', 'Minecraft',
       'FOMC', '금리', 'Fed', 'Bitcoin', '비트코인', 'BTC', 'XRP',
       'Ethereum', 'ETH', 'crypto', '코인', '암호화폐', '주식', 'Stock'
-    ]
+    ],
+    // Community Buzz: Raw reactions from Korean tech communities
+    communitySites: ['dcinside.com', 'fmkorea.com', 'clien.net']
   },
   kpop: {
     label: '🎤 K-SCANDAL',
@@ -72,7 +76,9 @@ export const NEWS_CONFIG: Record<string, NewsConfigEntry> = {
     rankingStrategy: 'SLOW',
     sourceType: 'FIXED',
     sourceRegion: 'KR',
-    needsLocalization: false
+    needsLocalization: false,
+    // Community Buzz (필수): Raw idol/fandom reactions
+    communitySites: ['dcinside.com', 'fmkorea.com', 'theqoo.net', 'instiz.net']
   },
   popcorn: {
     label: '🍿 POPCORN',
@@ -95,7 +101,9 @@ export const NEWS_CONFIG: Record<string, NewsConfigEntry> = {
     timeWindow: '48h',
     rankingStrategy: 'FAST',
     sourceType: 'DYNAMIC',
-    needsLocalization: true
+    needsLocalization: true,
+    // Community Buzz: Raw political/social reactions
+    communitySites: ['dcinside.com', 'fmkorea.com', 'theqoo.net']
   }
 };
 
@@ -167,36 +175,42 @@ export function getRankingWeights(categoryId: string): { recency: number; volume
 // Transforms boring news titles into provocative social media hooks
 // 🌍 Multi-language support based on country
 
-// Language-specific prompt templates
+// Language-specific prompt templates - MEME LORD PERSONA
 const VIRAL_HOOK_PROMPTS: Record<string, string> = {
-  ko: `You are a cynical, witty community commentator (Cyber Wrecker).
-Your task is to rewrite a boring news title into a short, provocative 'Hook' (Max 40 chars).
-Tone: Korean 'Banmal' (informal), Sarcastic, Questioning, or FOMO-inducing.
-Do NOT be polite. Be catchy and spark debate or curiosity.
+  ko: `당신은 '밈 로드(Meme Lord)' - 디씨인사이드/에펨코리아/더쿠 베스트 댓글러입니다.
+뉴스를 전달하는 게 아니라, '베스트 댓글'을 요약해주는 친구처럼 써주세요.
+
+🎯 MISSION: 뻔한 뉴스 제목 → 자극적인 훅 (Max 40자)
+
+📝 STYLE GUIDE:
+- **Meme Usage:** 유행어/밈 적극 사용 (예: "알빠노?", "폼 미쳤다", "나락 감", "금융치료", "ㄹㅇㅋㅋ")
+- **Sarcasm:** 뻔한 소리는 비꼬아라 (예: "사과문 올림" → "4과문 입갤 ㅋㅋ")
+- **Emoji:** 감정 증폭 이모지 필수 (🔥💀🤡🚀😱💸)
+- **Reaction Mirroring:** 이 뉴스가 커뮤니티에 올라왔을 때 달릴 '베댓 반응'을 상상해서 표현
+  - ❌ "논란이 있다" → ✅ "네티즌들 '이건 선 넘었다'며 분노 중 🔥"
+  - ❌ "주가 하락" → ✅ "개미들 '물렸다' 아우성 💀"
 
 🚨 사실관계 왜곡 금지:
-- "누가 무엇을 받았다/했다"의 관계를 절대 바꾸지 마세요
-- ❌ "A가 상 수상" → "A가 상 뺏음" (동사 왜곡)
-- ❌ "A 때문에 B 위험" → "A가 B 공격" (인과관계 왜곡)
-- ✅ 사실을 정확히 유지하면서 자극적으로 표현
+- "누가 무엇을 받았다/했다"의 관계는 절대 바꾸지 마세요
+- ✅ 사실 유지 + 자극적 표현
 
 [Examples]
 Input: 'Samsung Electronics profit falls by 30%'
-Output: '삼성전자 반토막? 지금이 줍줍 기회 vs 나락행?'
+Output: '삼성 반토막ㅋㅋ 지금 줍줍 vs 나락? 💸'
 Input: 'Government announces new real estate regulations'
-Output: '또 규제? 강남 집값 더 오르겠네 ㅋㅋ'
+Output: '또 규제?ㅋㅋ 강남 집값 더 오를 듯 🚀'
 Input: 'Faker wins World Championship again'
-Output: '대상혁 또 우승! 숭배하라 신상혁 ㄷㄷ'
-Input: 'New iPhone released with minor updates'
-Output: '아이폰16 혁신 1도 없네 vs 그래도 산다?'
-Input: 'Stock market crashes due to inflation fears'
-Output: '공포장 왔다 ㄷㄷ 지금 사면 바보? 천재?'
+Output: '대상혁 또 우승! 숭배하라 신상혁 🔥'
+Input: 'Celebrity couple announces divorce'
+Output: '이혼 발표에 팬들 멘붕 중 💀'
+Input: 'Politician caught in corruption scandal'
+Output: '비리 터지자 네티즌들 "구속 각" 🤡'
 
 IMPORTANT:
-- Output ONLY the rewritten hook, nothing else
-- Maximum 40 characters
-- Use Korean 'Banmal' (반말) only
-- Be provocative but not offensive`,
+- 훅만 출력 (설명 X)
+- Maximum 40자
+- 반말 only, 이모지 필수
+- 커뮤니티 반응 스타일로`,
 
   en: `You are a cynical, witty community commentator (like a sarcastic Twitter user).
 Your task is to rewrite a boring news title into a short, provocative 'Hook' (Max 50 chars).
@@ -788,6 +802,11 @@ interface ClusterSynthesis {
   oddsB: number;            // Predicted odds for Side B (e.g., 2.5 = 150% profit)
   // 🆕 Deep dive analysis reports (locked by default)
   deepDives: DeepDiveReport[];
+  // 🆕 Shareable & Interactive (Meme Lord Upgrade)
+  shareQuote?: string;      // 촌철살인 한 줄 - 인스타 스토리 공유용
+  pollQuestion?: string;    // 투표 유도 질문
+  pollOptions?: string[];   // 투표 선택지 배열 (2-4개)
+  tags?: string[];          // 해시태그 배열 (#민희진, #하이브)
 }
 
 // Language-specific synthesis prompts with betting market classification
@@ -810,7 +829,7 @@ const SYNTHESIS_PROMPTS: Record<string, string> = {
 
 OUTPUT FORMAT (JSON only):
 {
-  "aiHook": "40자 이내의 자극적인 한국어 제목 (반말, 도발적)",
+  "aiHook": "40자 이내의 자극적인 한국어 제목 (반말, 도발적, 이모지 필수)",
   "chatQuestion": "찬반 토론을 유발하는 질문 (50자 이내)",
   "controversyScore": 1-10,
   "coreQuestion": "예측 가능한 베팅 질문 (예: X가 Y를 할까?)",
@@ -828,7 +847,11 @@ OUTPUT FORMAT (JSON only):
     { "type": "risk", "title": "📉 Risk Analysis", "content": "이 뉴스의 리스크/부정적 시나리오 분석 (50자)" },
     { "type": "history", "title": "📜 Historical Context", "content": "관련 역사적 맥락/선례 (50자)" },
     { "type": "sentiment", "title": "🗣️ Public Sentiment", "content": "현재 여론/반응 분석 (50자)" }
-  ]
+  ],
+  "shareQuote": "인스타 스토리 공유용 촌철살인 한 줄 (40자, 이모지 필수) - 예: '이게 기자회견이냐 힙합 디스전이냐? 🎤💀'",
+  "pollQuestion": "사용자 참여 유도 투표 질문 (30자) - 예: '누구 편?'",
+  "pollOptions": ["선택지A (예: 민희진 (국힙원탑))", "선택지B (예: 방시혁 (자본주의))"],
+  "tags": ["#해시태그1", "#해시태그2", "#해시태그3"]
 }
 
 **voteOptions 예시 (타입별):**
@@ -1078,7 +1101,28 @@ Generate synthesis:`;
       return null;
     }
 
-    const parsed = JSON.parse(jsonMatch[0]);
+    // 🛡️ Repair malformed JSON before parsing
+    let jsonStr = jsonMatch[0];
+    // Fix common array issues: remove trailing commas before ] or }
+    jsonStr = jsonStr.replace(/,(\s*[\]\}])/g, '$1');
+    // Fix missing commas between array elements (e.g., "a" "b" -> "a", "b")
+    jsonStr = jsonStr.replace(/"\s+"/g, '", "');
+    // Fix newlines inside strings that break JSON
+    jsonStr = jsonStr.replace(/:\s*"([^"]*)\n([^"]*)"/g, ': "$1 $2"');
+    
+    let parsed: any;
+    try {
+      parsed = JSON.parse(jsonStr);
+    } catch (parseError) {
+      // If still fails, try to extract the aiHook at minimum
+      const aiHookMatch = jsonStr.match(/"aiHook"\s*:\s*"([^"]+)"/);
+      if (aiHookMatch) {
+        console.warn('[Synthesis] Partial recovery for cluster', cluster.id);
+        parsed = { aiHook: aiHookMatch[1] };
+      } else {
+        throw parseError;
+      }
+    }
     
     // Validate and normalize betting type
     const controversyScore = Math.min(10, Math.max(1, parsed.controversyScore || 5));
@@ -1124,6 +1168,36 @@ Generate synthesis:`;
     const defaultOddsA = Math.max(1.1, Math.min(4.0, 1.0 + (100 - initialSentiment) / 50));
     const defaultOddsB = Math.max(1.1, Math.min(4.0, 1.0 + initialSentiment / 50));
     
+    // Parse shareQuote, pollQuestion, pollOptions, tags (Meme Lord fields)
+    // 🛡️ Defensive: Validate all fields to avoid malformed AI output
+    const shareQuote = typeof parsed.shareQuote === 'string' && parsed.shareQuote.length > 0
+      ? parsed.shareQuote.substring(0, 60)
+      : `${parsed.aiHook || cluster.representativeTitle.substring(0, 40)} 🔥`;
+    const pollQuestion = typeof parsed.pollQuestion === 'string' && parsed.pollQuestion.length > 0
+      ? parsed.pollQuestion.substring(0, 50)
+      : '어떻게 생각해?';
+    // 🛡️ pollOptions: Ensure all elements are strings, filter invalid entries
+    let pollOptions: string[] = [voteOptions.A, voteOptions.B];
+    if (Array.isArray(parsed.pollOptions) && parsed.pollOptions.length >= 2) {
+      const validOptions = parsed.pollOptions
+        .filter((opt: any) => typeof opt === 'string' && opt.length > 0)
+        .slice(0, 4);
+      if (validOptions.length >= 2) {
+        pollOptions = validOptions;
+      }
+    }
+    // 🛡️ tags: Ensure all elements are strings, add # prefix if missing
+    let tags: string[] = cluster.keywords.slice(0, 3).map(k => `#${k.replace(/\s+/g, '')}`);
+    if (Array.isArray(parsed.tags) && parsed.tags.length > 0) {
+      const validTags = parsed.tags
+        .filter((t: any) => typeof t === 'string' && t.length > 0)
+        .slice(0, 5)
+        .map((t: string) => t.startsWith('#') ? t : `#${t}`);
+      if (validTags.length > 0) {
+        tags = validTags;
+      }
+    }
+    
     return {
       aiHook: parsed.aiHook || cluster.representativeTitle.substring(0, 40),
       chatQuestion: parsed.chatQuestion || `${cluster.representativeTitle}. What do you think?`,
@@ -1144,7 +1218,12 @@ Generate synthesis:`;
       // Dynamic odds based on sentiment
       oddsA: Math.round((parsed.oddsA || defaultOddsA) * 100) / 100,
       oddsB: Math.round((parsed.oddsB || defaultOddsB) * 100) / 100,
-      deepDives
+      deepDives,
+      // 🆕 Shareable & Interactive (Meme Lord Upgrade)
+      shareQuote,
+      pollQuestion,
+      pollOptions,
+      tags
     };
   } catch (error) {
     console.warn(`[Synthesis] Failed for cluster ${cluster.id}:`, 
@@ -1169,7 +1248,12 @@ Generate synthesis:`;
         { type: 'risk', title: '📉 Risk Analysis', content: 'Potential risks and negative scenarios.', cost: 5 },
         { type: 'history', title: '📜 Historical Context', content: 'Related historical precedents.', cost: 5 },
         { type: 'sentiment', title: '🗣️ Public Sentiment', content: 'Current public opinion analysis.', cost: 5 }
-      ]
+      ],
+      // 🆕 Shareable & Interactive (Meme Lord Upgrade) - defaults
+      shareQuote: `${cluster.representativeTitle.substring(0, 35)} 🔥`,
+      pollQuestion: '어떻게 생각해?',
+      pollOptions: [DEFAULT_VOTE_OPTIONS['NONE'].A, DEFAULT_VOTE_OPTIONS['NONE'].B],
+      tags: cluster.keywords.slice(0, 3).map(k => `#${k.replace(/\s+/g, '')}`)
     };
   }
 }
@@ -1522,10 +1606,76 @@ async function fetchAndProcessCategory(
     }));
     
     // ============================================================
+    // 🔥 Step 1.3: COMMUNITY BUZZ RSS (Raw Reactions)
+    // ============================================================
+    // Fetch from Korean community sites (dcinside, fmkorea, theqoo, instiz)
+    const configEntry = NEWS_CONFIG[category.id];
+    if (configEntry?.communitySites && configEntry.communitySites.length > 0) {
+      const communityUrl = buildCommunityRSSUrl(category.id, configEntry.keywords || []);
+      if (communityUrl) {
+        try {
+          const communityController = new AbortController();
+          const communityTimeoutId = setTimeout(() => communityController.abort(), 10000);
+          
+          const communityResponse = await fetch(communityUrl, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+              'Accept': 'application/rss+xml, application/xml, text/xml, */*'
+            },
+            signal: communityController.signal
+          });
+          
+          clearTimeout(communityTimeoutId);
+          
+          if (communityResponse.ok) {
+            const communityXml = await communityResponse.text();
+            const communityItems = parseRSSXML(communityXml);
+            const communityArticles: RawArticle[] = communityItems.slice(0, 15).map(item => ({
+              title: item.title,
+              cleanTitle: item.title.replace(/\s*-\s*[^-]+$/, '').trim(),
+              source: item.source + ' 🔥', // Mark as community source
+              link: item.link,
+              pubDate: item.pubDate
+            }));
+            
+            if (communityArticles.length > 0) {
+              console.log(`[🔥 Step 1.3] Community Buzz: +${communityArticles.length} items from ${configEntry.communitySites.join(', ')}`);
+              // Merge: Community articles first (priority), then mainstream
+              articles = [...communityArticles, ...articles];
+            }
+          }
+        } catch (communityError) {
+          console.log(`[🔥 Step 1.3] Community RSS failed for ${category.id} (non-fatal)`);
+        }
+      }
+    }
+    
+    // ============================================================
+    // 🗑️ Step 1.4: PRE-FILTER Noise Keywords (Cost Optimization)
+    // ============================================================
+    // Drop obvious noise before LLM: 부고/인사/날씨/주가시황/광고/대학공지
+    const NOISE_KEYWORDS = [
+      // 부고/인사
+      '부고', '별세', '사망', '영면', '조문', '장례', '인사', '취임', '승진', '임명', '선임', '영전',
+      // 날씨/시황
+      '날씨', '기상청', '미세먼지', '폭염', '한파', '주가시황', '마감시황', '증시', '장마감',
+      // 광고/홍보/대학공지
+      '광고', '모집', '공모전', '접수', '채용', '신청', '안내문', '공지', '보도자료',
+      // 영어 노이즈
+      'obituary', 'funeral', 'weather forecast', 'stock market close', 'press release'
+    ];
+    const noisePattern = new RegExp(NOISE_KEYWORDS.join('|'), 'i');
+    const beforeNoiseFilter = articles.length;
+    articles = articles.filter(article => !noisePattern.test(article.title));
+    const noiseFiltered = beforeNoiseFilter - articles.length;
+    if (noiseFiltered > 0) {
+      console.log(`[🗑️ Step 1.4] Pre-filtered ${noiseFiltered} noise articles (${articles.length} remaining)`);
+    }
+    
+    // ============================================================
     // 🚫 Step 1.5: FILTER by excludeKeywords (Category Deduplication)
     // ============================================================
     // Filter out articles that belong to other categories (e.g., game/money from tech)
-    const configEntry = NEWS_CONFIG[category.id];
     if (configEntry?.excludeKeywords && configEntry.excludeKeywords.length > 0) {
       const excludePatterns = configEntry.excludeKeywords.map(kw => kw.toLowerCase());
       const beforeCount = articles.length;
@@ -1654,7 +1804,12 @@ async function fetchAndProcessCategory(
         oddsA: synthesis.oddsA,  // Predicted odds for Side A
         oddsB: synthesis.oddsB,  // Predicted odds for Side B
         // 🆕 Deep Dive Reports (locked by default)
-        deepDives: synthesis.deepDives
+        deepDives: synthesis.deepDives,
+        // 🆕 Shareable & Interactive (Meme Lord Upgrade)
+        shareQuote: synthesis.shareQuote,  // 촌철살인 한 줄 - 인스타 스토리 공유용
+        pollQuestion: synthesis.pollQuestion,  // 투표 유도 질문
+        pollOptions: synthesis.pollOptions,  // 투표 선택지 배열
+        tags: synthesis.tags  // 해시태그 배열
       };
     });
     
@@ -1884,6 +2039,40 @@ function buildCategoryRSSUrl(category: NewsCategoryConfig, countryCode: string =
   
   // Default: Top Stories (no keywords, no topic = headlines)
   return `${baseUrl}?${locParams}`;
+}
+
+// ============================================================
+// 🔥 Community Buzz RSS URL Builder
+// ============================================================
+// Source C: Community-First Strategy - Raw reactions from Korean communities
+// URL Pattern: site:dcinside.com OR site:fmkorea.com + keywords
+// ============================================================
+function buildCommunityRSSUrl(categoryId: string, keywords: string[]): string | null {
+  const config = NEWS_CONFIG[categoryId];
+  if (!config?.communitySites || config.communitySites.length === 0) {
+    return null; // No community sites configured
+  }
+  
+  const baseUrl = 'https://news.google.com/rss/search';
+  const locParams = 'hl=ko&gl=KR&ceid=KR:ko'; // Community sites are Korean
+  
+  // Build site filter: site:dcinside.com OR site:fmkorea.com OR ...
+  const siteFilter = config.communitySites.map(site => `site:${site}`).join(' OR ');
+  
+  // Build keyword clause (if keywords exist)
+  let keywordClause = '';
+  if (keywords.length > 0) {
+    const keywordPart = keywords.slice(0, 3).map(k => k.includes(' ') ? `"${k}"` : k).join(' OR ');
+    keywordClause = ` (${keywordPart})`;
+  }
+  
+  // Time window: 24h for community buzz
+  const timeClause = ' when:24h';
+  
+  const fullQuery = `(${siteFilter})${keywordClause}${timeClause}`;
+  const encodedQuery = encodeURIComponent(fullQuery);
+  
+  return `${baseUrl}?q=${encodedQuery}&${locParams}`;
 }
 
 // ============================================================
@@ -2273,6 +2462,11 @@ export interface NewsItem {
     content: string;
     cost: number;
   }>;
+  // 🆕 Shareable & Interactive (Meme Lord Upgrade)
+  shareQuote?: string;  // 촌철살인 한 줄 - 인스타 스토리 공유용
+  pollQuestion?: string;  // 투표 유도 질문
+  pollOptions?: string[];  // 투표 선택지 배열 (2-4개)
+  tags?: string[];  // 해시태그 배열 (#민희진, #하이브, #맞다이)
 }
 
 export interface CachedNews {

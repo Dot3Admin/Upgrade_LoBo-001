@@ -26,6 +26,11 @@ export interface ConflictData {
   // Dynamic odds based on sentiment
   oddsA?: number | null;  // Odds for Side A (e.g., 1.4)
   oddsB?: number | null;  // Odds for Side B (e.g., 2.5)
+  // 🆕 Shareable & Interactive (Meme Lord Upgrade)
+  shareQuote?: string | null;  // 촌철살인 한 줄 - 인스타 스토리 공유용
+  pollQuestion?: string | null;  // 투표 유도 질문
+  pollOptions?: string[] | null;  // 투표 선택지 배열
+  tags?: string[] | null;  // 해시태그 배열
 }
 
 interface ConflictCardProps {
@@ -133,6 +138,22 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
         >
           {conflict.conflictTitle}
         </h3>
+        
+        {conflict.tags && conflict.tags.length > 0 && (
+          <div 
+            data-testid={`tags-${conflict.id}`}
+            className="flex flex-wrap gap-1.5"
+          >
+            {conflict.tags.slice(0, 3).map((tag, idx) => (
+              <span 
+                key={idx}
+                className="text-xs px-2 py-0.5 rounded-full bg-white/10 text-white/70 backdrop-blur-sm"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
         
         {isBettable && (
           <motion.div 
