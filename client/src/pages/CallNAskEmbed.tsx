@@ -14,7 +14,9 @@ interface Agent {
 }
 
 export default function CallNAskEmbed() {
-  const { embedCode } = useParams<{ embedCode: string }>();
+  const { embedCode: rawEmbedCode } = useParams<{ embedCode: string }>();
+  // 🛡️ embedCode에서 쿼리 파라미터 제거 (방어적 처리)
+  const embedCode = rawEmbedCode?.split('?')[0] || rawEmbedCode;
   const { toast } = useToast();
   const queryClient = useQueryClient();
   

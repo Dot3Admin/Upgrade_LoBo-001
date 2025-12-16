@@ -1272,9 +1272,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     const currentIdsSignature = messages.map(m => m.id).join(',');
     const prevIdsSignature = lastMessageIdsRef.current;
     
-    // 메시지가 비어있으면 UI 클리어
+    // 🎙️ 사회자 오프닝 메시지 보존 체크 (id: -1)
+    const hasModeratorOpening = displayedMessages.some(m => m.id === -1);
+    
+    // 메시지가 비어있으면 UI 클리어 (단, 사회자 오프닝은 보존)
     if (!messages || messages.length === 0) {
-      if (displayedMessages.length > 0 || messageQueueRef.current.length > 0) {
+      if (!hasModeratorOpening && (displayedMessages.length > 0 || messageQueueRef.current.length > 0)) {
         console.log(`[🎬 Step 44] 메시지 클리어 감지, UI 리셋`);
         setDisplayedMessages([]);
         messageQueueRef.current = [];
