@@ -7,9 +7,30 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, Send, Loader2, ExternalLink, Coins, MessageCircle } from "lucide-react";
+import { Sparkles, Send, Loader2, ExternalLink, Coins, MessageCircle, Clock, Users, History } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import type { ConflictData } from "./ConflictCard";
+
+interface BackgroundStage {
+  stageTitle: string;
+  period: string;
+  content: string;
+}
+
+interface RelatedPersona {
+  name: string;
+  role: string;
+  initialMessage: string;
+}
+
+interface DeepResearchResult {
+  backgroundContext: BackgroundStage[];
+  relatedPersonas: RelatedPersona[];
+  searchQueries: string[];
+  totalSources: number;
+}
+
+type TabType = "origins" | "personas" | "chat";
 
 interface Expert {
   id: string;
@@ -71,21 +92,61 @@ export function NewsDetailModal({ isOpen, onClose, conflict }: NewsDetailModalPr
   const [question, setQuestion] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [summoningExpert, setSummoningExpert] = useState<string | null>(null);
+  
+  const [activeTab, setActiveTab] = useState<TabType>("chat");
+  const [researchData, setResearchData] = useState<DeepResearchResult | null>(null);
+  const [isResearching, setIsResearching] = useState(false);
+  const [researchError, setResearchError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isOpen && conflict && messages.length === 0) {
-      setMessages([
-        {
-          id: "system-1",
-          type: "system",
-          sender: "Moderator",
-          icon: "🎙️",
-          content: `Welcome to the Summoning Room. Today's topic: "${conflict.conflictTitle}". Summon an expert below to get their insights, or ask a specific question.`,
-          timestamp: new Date(),
-        },
-      ]);
+    if (isOpen && conflict) {
+      if (messages.length === 0) {
+        setMessages([
+          {
+            id: "system-1",
+            type: "system",
+            sender: "Moderator",
+            icon: "🎙️",
+            content: `Welcome to the Summoning Room. Today's topic: "${conflict.conflictTitle}". Summon an expert below to get their insights, or ask a specific question.`,
+            timestamp: new Date(),
+          },
+        ]);
+      }
+      
+      if (!researchData && !isResearching) {
+        performResearch(conflict.conflictTitle);
+      }
     }
   }, [isOpen, conflict]);
+
+  const performResearch = async (topic: string) => {
+    setIsResearching(true);
+    setResearchError(null);
+    
+    try {
+      const res = await fetch("/api/research", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic }),
+      });
+      
+      if (!res.ok) {
+        throw new Error("Research failed");
+      }
+      
+      const data = await res.json();
+      if (data.success && data.data) {
+        setResearchData(data.data);
+      } else {
+        throw new Error(data.error || "Unknown error");
+      }
+    } catch (error) {
+      console.error("Research error:", error);
+      setResearchError("조사에 실패했습니다. 다시 시도해주세요.");
+    } finally {
+      setIsResearching(false);
+    }
+  };
 
   if (!conflict) return null;
 
@@ -220,6 +281,10 @@ export function NewsDetailModal({ isOpen, onClose, conflict }: NewsDetailModalPr
   const handleClose = () => {
     setMessages([]);
     setQuestion("");
+    setResearchData(null);
+    setResearchError(null);
+    setIsResearching(false);
+    setActiveTab("chat");
     onClose();
   };
 
@@ -258,7 +323,159 @@ export function NewsDetailModal({ isOpen, onClose, conflict }: NewsDetailModalPr
           )}
         </div>
 
-        <div className="flex items-center gap-2 p-3 bg-slate-800/30 border-b border-slate-700">
+        {/* Tab Navigation */}
+        <div className="flex border-b border-slate-700">
+          <button
+            onClick={() => setActiveTab("origins")}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 text-sm font-medium transition-colors ${
+              activeTab === "origins"
+                ? "text-cyan-400 border-b-2 border-cyan-400 bg-slate-800/30"
+                : "text-gray-400 hover:text-gray-300"
+            }`}
+            data-testid="tab-origins"
+          >
+            {isResearching ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <History className="w-4 h-4" />
+            )}
+            Origins
+            {researchData && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />}
+          </button>
+          <button
+            onClick={() => setActiveTab("personas")}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 text-sm font-medium transition-colors ${
+              activeTab === "personas"
+                ? "text-purple-400 border-b-2 border-purple-400 bg-slate-800/30"
+                : "text-gray-400 hover:text-gray-300"
+            }`}
+            data-testid="tab-personas"
+          >
+            <Users className="w-4 h-4" />
+            Personas
+            {researchData && <span className="w-1.5 h-1.5 rounded-full bg-purple-400" />}
+          </button>
+          <button
+            onClick={() => setActiveTab("chat")}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 text-sm font-medium transition-colors ${
+              activeTab === "chat"
+                ? "text-amber-400 border-b-2 border-amber-400 bg-slate-800/30"
+                : "text-gray-400 hover:text-gray-300"
+            }`}
+            data-testid="tab-chat"
+          >
+            <MessageCircle className="w-4 h-4" />
+            Chat
+          </button>
+        </div>
+
+        {/* Origins Tab */}
+        {activeTab === "origins" && (
+          <ScrollArea className="h-80 p-4">
+            {isResearching ? (
+              <div className="flex flex-col items-center justify-center h-full py-8">
+                <Loader2 className="w-8 h-8 animate-spin text-cyan-400 mb-3" />
+                <p className="text-sm text-gray-400">역사적 배경을 조사하는 중...</p>
+                <p className="text-xs text-gray-500 mt-1">약 10초 소요</p>
+              </div>
+            ) : researchError ? (
+              <div className="flex flex-col items-center justify-center h-full py-8">
+                <p className="text-sm text-red-400">{researchError}</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-3"
+                  onClick={() => performResearch(conflict.conflictTitle)}
+                >
+                  다시 시도
+                </Button>
+              </div>
+            ) : researchData?.backgroundContext ? (
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 mb-4">
+                  <Clock className="w-4 h-4 text-cyan-400" />
+                  <span className="text-xs text-gray-400">
+                    {researchData.totalSources}개 소스에서 수집
+                  </span>
+                </div>
+                {researchData.backgroundContext.map((stage, index) => (
+                  <motion.div
+                    key={index}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                    className="relative pl-6 pb-4 border-l-2 border-cyan-500/30 last:border-l-0"
+                  >
+                    <div className="absolute -left-2 top-0 w-4 h-4 rounded-full bg-cyan-500 flex items-center justify-center">
+                      <span className="text-[10px] text-white font-bold">{index + 1}</span>
+                    </div>
+                    <div className="bg-slate-800/50 rounded-lg p-3 border border-slate-700">
+                      <div className="flex items-center gap-2 mb-1">
+                        <Badge variant="outline" className="text-xs border-cyan-500/50 text-cyan-400">
+                          {stage.period}
+                        </Badge>
+                      </div>
+                      <h4 className="text-sm font-semibold text-white mb-1">{stage.stageTitle}</h4>
+                      <p className="text-xs text-gray-400 leading-relaxed">{stage.content}</p>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full py-8 text-gray-500">
+                <History className="w-8 h-8 mb-2 opacity-50" />
+                <p className="text-sm">조사 결과가 없습니다</p>
+              </div>
+            )}
+          </ScrollArea>
+        )}
+
+        {/* Personas Tab */}
+        {activeTab === "personas" && (
+          <ScrollArea className="h-80 p-4">
+            {isResearching ? (
+              <div className="flex flex-col items-center justify-center h-full py-8">
+                <Loader2 className="w-8 h-8 animate-spin text-purple-400 mb-3" />
+                <p className="text-sm text-gray-400">관련 인물을 조사하는 중...</p>
+              </div>
+            ) : researchData?.relatedPersonas ? (
+              <div className="space-y-3">
+                {researchData.relatedPersonas.map((persona, index) => (
+                  <motion.div
+                    key={index}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.1 }}
+                    whileHover={{ scale: 1.02 }}
+                    className="p-4 rounded-xl bg-gradient-to-r from-purple-900/30 to-slate-800/50 border border-purple-500/30 cursor-pointer hover:border-purple-400/50 transition-all"
+                    data-testid={`persona-card-${index}`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center text-lg">
+                        👤
+                      </div>
+                      <div className="flex-1">
+                        <h4 className="text-sm font-semibold text-white">{persona.name}</h4>
+                        <p className="text-xs text-purple-400 mb-2">{persona.role}</p>
+                        <p className="text-xs text-gray-400 italic">"{persona.initialMessage}"</p>
+                      </div>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full py-8 text-gray-500">
+                <Users className="w-8 h-8 mb-2 opacity-50" />
+                <p className="text-sm">관련 인물이 없습니다</p>
+              </div>
+            )}
+          </ScrollArea>
+        )}
+
+        {/* Chat Tab */}
+        {activeTab === "chat" && (
+          <>
+            <div className="flex items-center gap-2 p-3 bg-slate-800/30 border-b border-slate-700">
           <MessageCircle className="w-4 h-4 text-purple-400" />
           <Input
             value={question}
@@ -373,6 +590,8 @@ export function NewsDetailModal({ isOpen, onClose, conflict }: NewsDetailModalPr
             })}
           </div>
         </div>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );
