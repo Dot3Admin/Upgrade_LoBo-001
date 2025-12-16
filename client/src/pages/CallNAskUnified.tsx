@@ -1080,9 +1080,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 캐릭터 색상 캐시도 초기화
     Object.keys(characterColorCache).forEach(key => delete characterColorCache[key]);
     colorIndex = 0;
-    console.log('[🔥 Step 124] Client state cleared immediately');
     
-    // 5. 서버 측 메시지 삭제 (백그라운드)
+    // 5. 🔥 Step 125: 쿼리 캐시 완전 삭제 (invalidate가 아닌 remove!)
+    // - invalidateQueries는 캐시를 stale로 표시만 하고 기존 데이터 유지
+    // - removeQueries는 캐시를 완전히 삭제하여 새 대화방에서 깨끗한 상태 보장
+    queryClient.removeQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+    console.log('[🔥 Step 125] Query cache removed + client state cleared');
+    
+    // 6. 서버 측 메시지 삭제 (백그라운드)
     resetChatMutation.mutate();
   };
   
@@ -1121,8 +1126,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 캐릭터 색상 캐시도 초기화
       Object.keys(characterColorCache).forEach(key => delete characterColorCache[key]);
       colorIndex = 0;
-      // 쿼리 무효화
-      queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+      // 🔥 Step 125: 쿼리 캐시 완전 삭제 (handleGoHome과 동일)
+      queryClient.removeQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
       toast({
         title: "새 대화 시작",
         description: "대화가 초기화되었습니다. 새로운 질문을 입력해보세요!",
@@ -1187,8 +1192,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   const { data: messages = [], isLoading: isMessagesLoading } = useQuery<Message[]>({
     queryKey: [`/api/embed/${embedCode}/messages`],
-    enabled: !!guestToken,
-    refetchInterval: 3000,
+    // 🔥 Step 125: HOME 모드에서는 쿼리 비활성화 - refetch로 인한 메시지 중첩 방지
+    enabled: !!guestToken && viewMode === 'CHAT',
+    refetchInterval: viewMode === 'CHAT' ? 3000 : false,
     queryFn: async () => {
       const response = await fetch(`/api/embed/${embedCode}/messages`, {
         headers: {
