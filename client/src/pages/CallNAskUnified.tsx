@@ -25,6 +25,8 @@ import { BetHistoryModal } from "@/components/BetHistoryModal";
 import { PalantirInsightCard } from "@/components/PalantirInsightCard";
 import { MarketOverviewCard } from "@/components/MarketOverviewCard";
 import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
+import { NewsDetailModal } from "@/components/NewsDetailModal";
+import type { ConflictData } from "@/components/ConflictCard";
 
 interface Agent {
   id: number;
@@ -237,6 +239,24 @@ const cleanNewsTitle = (title: string): string => {
   
   return cleaned.trim();
 };
+
+// 📰 NewsItem -> ConflictData 변환 함수 (NewsDetailModal 호환용)
+const newsItemToConflictData = (news: NewsItem): ConflictData => ({
+  id: parseInt(news.id) || Date.now(),
+  originalTitle: news.title,
+  titleType: news.titleType || 'insight',
+  conflictTitle: news.transformedTitle || cleanNewsTitle(news.title),
+  sideA: news.sideA || null,
+  sideB: news.sideB || null,
+  insightContext: news.insightContext || null,
+  summary: news.verdictQuestion,
+  sourceUrl: news.sourceUrl || news.link,
+  category: news.section || null,
+  createdAt: news.pubDate,
+  controversyScore: news.controversyScore,
+  briefingA: news.briefingA,
+  briefingB: news.briefingB,
+});
 
 // 🎨 CSS 색상 이름 → rgba 변환 함수
 const getColorWithOpacity = (color: string, opacity: number): string => {
@@ -784,6 +804,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [showBetHistory, setShowBetHistory] = useState(false);
   const [newsOddsCache, setNewsOddsCache] = useState<Record<string, NewsOdds>>({});
   const [currentNewsForBetting, setCurrentNewsForBetting] = useState<NewsItem | null>(null);
+  
+  // 📰 Deep Research Modal - 뉴스 기획기사 모달
+  const [selectedNewsForResearch, setSelectedNewsForResearch] = useState<NewsItem | null>(null);
+  const [isResearchModalOpen, setIsResearchModalOpen] = useState(false);
   
   // 🔮 Palantir Prediction - 대화방 내 예측 기능
   const [palantirRoundData, setPalantirRoundData] = useState<{
@@ -3023,18 +3047,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       country: countryConfig.name,
                                       countryCode: countryConfig.code,
                                     });
-                                    setCurrentNewsForBetting(news);
-                                    setStockQuoteData(null);
-                                    setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
-                                    const isFirstQuestion = displayedMessages.length === 0;
-                                    submitQuestion(
-                                      news.transformedTitle || cleanNewsTitle(news.title),
-                                      false,
-                                      news.sourceUrl || news.link,
-                                      news.transformedTitle || cleanNewsTitle(news.title),
-                                      news.title,
-                                      isFirstQuestion ? news : undefined
-                                    );
+                                    // 📰 Deep Research Modal 열기
+                                    setSelectedNewsForResearch(news);
+                                    setIsResearchModalOpen(true);
                                   }}
                                   className={`group w-full text-left bg-gradient-to-br from-slate-800 to-slate-900 border-2 ${
                                     index === 0 ? 'border-yellow-500/50 shadow-lg shadow-yellow-500/10' : 'border-slate-700'
@@ -3042,10 +3057,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     hover:border-cyan-500/50 hover:shadow-xl hover:shadow-cyan-500/10 hover:-translate-y-1
                                     active:scale-[0.98]
                                     focus:outline-none focus:ring-2 focus:ring-cyan-500/50
-                                    disabled:opacity-50 disabled:cursor-not-allowed
                                   `}
                                   data-testid={`featured-news-${news.id}`}
-                                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
                                 >
                                   {/* Featured Badge */}
                                   <div className="px-4 py-2 border-b border-slate-700 flex items-center justify-between bg-slate-800/50">
@@ -3109,22 +3122,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         country: countryConfig.name,
                                         countryCode: countryConfig.code,
                                       });
-                                      setCurrentNewsForBetting(news);
-                                      setStockQuoteData(null);
-                                      setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
-                                      const isFirstQuestion = displayedMessages.length === 0;
-                                      submitQuestion(
-                                        news.transformedTitle || cleanNewsTitle(news.title),
-                                        false,
-                                        news.sourceUrl || news.link,
-                                        news.transformedTitle || cleanNewsTitle(news.title),
-                                        news.title,
-                                        isFirstQuestion ? news : undefined
-                                      );
+                                      // 📰 Deep Research Modal 열기
+                                      setSelectedNewsForResearch(news);
+                                      setIsResearchModalOpen(true);
                                     }}
                                     className="group w-full text-left bg-slate-900/50 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 rounded-lg p-3 transition-all duration-200 flex items-center gap-3"
                                     data-testid={`news-item-${news.id}`}
-                                    disabled={sendMessageMutation.isPending || isWaitingForResponse}
                                   >
                                     <span className="text-lg flex-shrink-0">{currentCategory?.emoji || '🔥'}</span>
                                     <div className="flex-1 min-w-0">
@@ -3176,18 +3179,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     country: countryConfig.name,
                                     countryCode: countryConfig.code,
                                   });
-                                  setCurrentNewsForBetting(recommendedNews);
-                                  setStockQuoteData(null);
-                                  setMessageInput(recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title));
-                                  const isFirstQuestion = displayedMessages.length === 0;
-                                  submitQuestion(
-                                    recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title),
-                                    false,
-                                    recommendedNews.sourceUrl || recommendedNews.link,
-                                    recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title),
-                                    recommendedNews.title,
-                                    isFirstQuestion ? recommendedNews : undefined
-                                  );
+                                  // 📰 Deep Research Modal 열기
+                                  setSelectedNewsForResearch(recommendedNews);
+                                  setIsResearchModalOpen(true);
                                 }}
                                 className={`w-full text-left rounded-xl overflow-hidden transition-all duration-200
                                   ${isCategoryCompleted 
@@ -3239,28 +3233,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   country: countryConfig.name,
                                   countryCode: countryConfig.code,
                                 });
-                                setCurrentNewsForBetting(news);
-                                setStockQuoteData(null);
-                                setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
-                                const isFirstQuestion = displayedMessages.length === 0;
-                                submitQuestion(
-                                  news.transformedTitle || cleanNewsTitle(news.title),
-                                  false,
-                                  news.sourceUrl || news.link,
-                                  news.transformedTitle || cleanNewsTitle(news.title),
-                                  news.title,
-                                  isFirstQuestion ? news : undefined
-                                );
+                                // 📰 Deep Research Modal 열기
+                                setSelectedNewsForResearch(news);
+                                setIsResearchModalOpen(true);
                               }}
                               className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 
                                 hover:border-slate-600 hover:bg-slate-800/70 hover:shadow-lg hover:shadow-slate-900/50 hover:-translate-y-0.5
                                 active:scale-[0.98] active:shadow-md active:translate-y-0 active:bg-slate-800
                                 focus:outline-none focus:ring-2 focus:ring-cyan-500/50
-                                disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none
                                 border-l-2 border-l-cyan-500
                               `}
                               data-testid={`news-item-${news.id}`}
-                              disabled={sendMessageMutation.isPending || isWaitingForResponse}
                             >
                               <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between bg-slate-900">
                                 <div className="flex items-center gap-2">
@@ -4158,6 +4141,32 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           ghostUserId={ghostWallet.userId || undefined}
         />
       )}
+
+      {/* 📰 Deep Research Modal - 뉴스 기획기사 */}
+      <NewsDetailModal
+        isOpen={isResearchModalOpen}
+        onClose={() => {
+          setIsResearchModalOpen(false);
+          setSelectedNewsForResearch(null);
+        }}
+        conflict={selectedNewsForResearch ? newsItemToConflictData(selectedNewsForResearch) : null}
+        onStartChat={(topic) => {
+          if (selectedNewsForResearch) {
+            setCurrentNewsForBetting(selectedNewsForResearch);
+            setStockQuoteData(null);
+            setMessageInput(topic);
+            const isFirstQuestion = displayedMessages.length === 0;
+            submitQuestion(
+              topic,
+              false,
+              selectedNewsForResearch.sourceUrl || selectedNewsForResearch.link,
+              topic,
+              selectedNewsForResearch.title,
+              isFirstQuestion ? selectedNewsForResearch : undefined
+            );
+          }
+        }}
+      />
 
     </div>
   );

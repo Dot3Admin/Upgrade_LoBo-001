@@ -79,11 +79,12 @@ interface NewsDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   conflict: ConflictData | null;
+  onStartChat?: (topic: string) => void;
 }
 
 const QUESTION_COST = 10;
 
-export function NewsDetailModal({ isOpen, onClose, conflict }: NewsDetailModalProps) {
+export function NewsDetailModal({ isOpen, onClose, conflict, onStartChat }: NewsDetailModalProps) {
   const { user, refetchUser } = useGhostWallet();
   const { toast } = useToast();
   const tier = user ? getTierByPoints(user.points) : null;
@@ -475,6 +476,28 @@ export function NewsDetailModal({ isOpen, onClose, conflict }: NewsDetailModalPr
         {/* Chat Tab */}
         {activeTab === "chat" && (
           <>
+            {/* SUMMON 토론 시작 버튼 */}
+            {onStartChat && (
+              <div className="p-4 bg-gradient-to-r from-cyan-900/30 to-purple-900/30 border-b border-slate-700">
+                <Button
+                  onClick={() => {
+                    if (conflict) {
+                      onStartChat(conflict.conflictTitle);
+                      onClose();
+                    }
+                  }}
+                  className="w-full bg-gradient-to-r from-cyan-600 to-purple-600 hover:from-cyan-500 hover:to-purple-500 text-white font-bold py-3 rounded-lg"
+                  data-testid="start-debate-button"
+                >
+                  <Sparkles className="w-4 h-4 mr-2" />
+                  SUMMON에서 전문가와 토론하기
+                </Button>
+                <p className="text-xs text-gray-400 text-center mt-2">
+                  클릭하면 이 주제로 AI 전문가들과 대화를 시작합니다
+                </p>
+              </div>
+            )}
+            
             <div className="flex items-center gap-2 p-3 bg-slate-800/30 border-b border-slate-700">
           <MessageCircle className="w-4 h-4 text-purple-400" />
           <Input
