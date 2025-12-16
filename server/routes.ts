@@ -1226,7 +1226,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
             ticker: m.ticker,
             name: m.name,
             change: m.changePercent,
-            outperformance: m.outperformance
+            outperformance: m.outperformance,
+            surgeReason: m.surgeReason
           })),
           lastUpdated: marketData.lastUpdated
         }

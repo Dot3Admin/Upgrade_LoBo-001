@@ -15,6 +15,7 @@ interface TopMover {
   name: string;
   change: number;
   outperformance: number;
+  surgeReason?: string;
 }
 
 interface MarketCardData {
@@ -255,29 +256,27 @@ export function MarketOverviewCard({ languageCode = 'ko', onStockClick }: Market
                   onClick={() => handleMoverClick(mover)}
                   data-testid={`mover-${mover.ticker}`}
                 >
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant="outline"
-                      className={`text-xs ${
-                        mover.change > 0
-                          ? 'border-green-500/50 text-green-400'
-                          : 'border-red-500/50 text-red-400'
-                      }`}
-                    >
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                    <span className="text-[10px] text-slate-500 font-mono w-10 shrink-0">
                       {mover.ticker}
-                    </Badge>
-                    <span className="text-xs text-slate-300 truncate max-w-[120px]">{mover.name}</span>
+                    </span>
+                    <span className="text-xs text-slate-200 font-medium truncate flex-1">
+                      {mover.surgeReason ? (
+                        <>
+                          {mover.change > 0 ? '📈' : '📉'} {mover.surgeReason}
+                        </>
+                      ) : (
+                        mover.name
+                      )}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 shrink-0">
                     <span
-                      className={`text-xs font-medium ${
+                      className={`text-xs font-bold ${
                         mover.change > 0 ? 'text-green-400' : 'text-red-400'
                       }`}
                     >
-                      {mover.change != null ? `${mover.change > 0 ? '+' : ''}${mover.change.toFixed(2)}%` : 'N/A'}
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      ({t.vsMarket} {mover.outperformance != null ? `${mover.outperformance > 0 ? '+' : ''}${mover.outperformance.toFixed(1)}%` : 'N/A'})
+                      {mover.change != null ? `${mover.change > 0 ? '+' : ''}${mover.change.toFixed(1)}%` : 'N/A'}
                     </span>
                     <ChevronRight className="h-3 w-3 text-slate-500 group-hover:text-blue-400 transition-colors" />
                   </div>

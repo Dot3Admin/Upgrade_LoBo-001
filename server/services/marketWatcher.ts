@@ -12,6 +12,9 @@ import YahooFinance from 'yahoo-finance2';
 
 const yahooFinance = new YahooFinance();
 
+// 이전 주기의 surgeReason 캐시 (상태 유지 시 재검색 방지)
+let previousSurgeReasons: Map<string, { reason: string; status: 'UP' | 'DOWN' }> = new Map();
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 🎯 인터페이스 정의
 // ═══════════════════════════════════════════════════════════════════════════
@@ -198,11 +201,83 @@ async function fetchSPYChange(): Promise<number | null> {
 }
 
 /**
+ * 뉴스 제목 정제 - 불필요한 태그, 언론사명, 종목코드 제거
+ */
+function sanitizeNewsTitle(title: string, ticker: string): string {
+  let sanitized = title
+    // HTML 태그 제거
+    .replace(/<[^>]*>/g, '')
+    // [속보], [단독], [긴급] 등 태그 제거
+    .replace(/\[[^\]]*\]/g, '')
+    // 언론사명 제거 패턴 (- Reuters, | Bloomberg 등)
+    .replace(/\s*[-|–—]\s*(Reuters|Bloomberg|CNBC|Yahoo|WSJ|AP|AFP|Yonhap|연합뉴스).*$/i, '')
+    // 종목 코드 제거
+    .replace(new RegExp(`\\b${ticker}\\b`, 'gi'), '')
+    .replace(/\([A-Z]{1,5}\)/g, '')
+    // 따옴표 정리
+    .replace(/[""'']/g, '')
+    // 연속 공백 정리
+    .replace(/\s+/g, ' ')
+    .trim();
+  
+  // 25자 초과 시 자르기
+  if (sanitized.length > 25) {
+    sanitized = sanitized.substring(0, 24) + '…';
+  }
+  
+  return sanitized;
+}
+
+/**
+ * 종목 관련 뉴스 검색 및 원인 추출 (비용: $0, Custom Search API 사용)
+ */
+async function fetchSurgeReason(ticker: string, isUp: boolean): Promise<string | undefined> {
+  try {
+    const apiKey = process.env.GOOGLE_CUSTOM_SEARCH_API_KEY;
+    const searchEngineId = process.env.GOOGLE_CUSTOM_SEARCH_ENGINE_ID;
+    
+    if (!apiKey || !searchEngineId) {
+      return undefined;
+    }
+    
+    // 급등/급락에 맞는 검색어 생성
+    const direction = isUp ? 'surge rise rally' : 'drop fall decline';
+    const query = `${ticker} stock ${direction} today`;
+    
+    const url = `https://www.googleapis.com/customsearch/v1?key=${apiKey}&cx=${searchEngineId}&q=${encodeURIComponent(query)}&num=3&dateRestrict=d1`;
+    
+    const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    
+    if (!response.ok) return undefined;
+    
+    const data = await response.json();
+    const items = data.items || [];
+    
+    if (items.length === 0) return undefined;
+    
+    // 첫 번째 검색 결과의 제목 사용
+    const firstTitle = items[0].title || '';
+    const sanitized = sanitizeNewsTitle(firstTitle, ticker);
+    
+    if (sanitized.length > 3) {
+      console.log(`[MarketWatcher] 📰 ${ticker} reason: "${sanitized}"`);
+      return sanitized;
+    }
+    
+    return undefined;
+  } catch (error) {
+    // 에러 시 조용히 무시 (비필수 기능)
+    return undefined;
+  }
+}
+
+/**
  * 인기 종목 중 급등 종목 감지 (Top Movers)
  */
 async function fetchTopMovers(spyChange: number | null): Promise<TopMover[]> {
   const movers: TopMover[] = [];
   const spyBaseline = spyChange ?? 0;
+  const newSurgeReasons: Map<string, { reason: string; status: 'UP' | 'DOWN' }> = new Map();
   
   for (const ticker of POPULAR_STOCKS) {
     try {
@@ -216,13 +291,35 @@ async function fetchTopMovers(spyChange: number | null): Promise<TopMover[]> {
         const isSignificantMove = Math.abs(changePercent) >= 5 || Math.abs(outperformance) >= 3;
         
         if (isSignificantMove) {
+          const isUp = changePercent > 0;
+          const currentStatus: 'UP' | 'DOWN' = isUp ? 'UP' : 'DOWN';
+          
+          // 캐시된 reason 확인 (같은 방향이면 재사용)
+          const cached = previousSurgeReasons.get(ticker);
+          let surgeReason: string | undefined;
+          
+          if (cached && cached.status === currentStatus && cached.reason) {
+            // 상태가 같으면 이전 reason 재사용 (검색 비용 절감)
+            surgeReason = cached.reason;
+            console.log(`[MarketWatcher] ♻️ ${ticker} reason cached: "${surgeReason}"`);
+          } else {
+            // 새로운 상태거나 캐시 없음 → 검색
+            surgeReason = await fetchSurgeReason(ticker, isUp);
+          }
+          
+          // 새 캐시 저장
+          if (surgeReason) {
+            newSurgeReasons.set(ticker, { reason: surgeReason, status: currentStatus });
+          }
+          
           movers.push({
             ticker,
             name: quote.shortName || quote.longName || ticker,
             changePercent,
             currentPrice: quote.regularMarketPrice ?? 0,
             volume: quote.regularMarketVolume ?? 0,
-            outperformance
+            outperformance,
+            surgeReason
           });
           console.log(`[MarketWatcher] 🔥 Top Mover: ${ticker} ${changePercent > 0 ? '+' : ''}${changePercent.toFixed(2)}% (시장 대비 ${outperformance > 0 ? '+' : ''}${outperformance.toFixed(2)}%)`);
         }
@@ -231,6 +328,9 @@ async function fetchTopMovers(spyChange: number | null): Promise<TopMover[]> {
       // 개별 종목 에러는 무시
     }
   }
+  
+  // 캐시 업데이트
+  previousSurgeReasons = newSurgeReasons;
   
   // 등락률 절대값 기준 내림차순 정렬
   return movers.sort((a, b) => Math.abs(b.changePercent) - Math.abs(a.changePercent)).slice(0, 5);
