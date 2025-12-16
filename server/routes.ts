@@ -1129,6 +1129,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ============================================================
+  // 🔬 Deep Research API (Global Saga 자동 조사)
+  // ============================================================
+  
+  app.post('/api/research', async (req, res) => {
+    try {
+      const { topic } = req.body;
+      
+      if (!topic || typeof topic !== 'string' || topic.trim().length < 3) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'Topic is required and must be at least 3 characters' 
+        });
+      }
+      
+      const { performDeepResearch } = await import('./services/researchService');
+      
+      console.log(`[ResearchAPI] Starting research for: "${topic}"`);
+      const result = await performDeepResearch(topic.trim());
+      
+      res.json({
+        success: true,
+        data: result
+      });
+    } catch (error) {
+      console.error('[ResearchAPI] Error:', error);
+      res.status(500).json({ success: false, error: 'Research failed' });
+    }
+  });
+
+  // ============================================================
   // 🌐 Market Watcher API (4대 지수 + 시장 분위기)
   // ============================================================
   
