@@ -174,6 +174,25 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
         } else if (data.type === 'group_chat_message') {
           const { groupChatId, message } = data;
           
+          // 🚫 페이지 이동 시 메시지 캐싱 무시: 현재 URL이 해당 대화방이 아니면 스킵
+          // 이렇게 하면 CardHome에서 캐시 업데이트로 인한 리다이렉트 방지
+          const currentPath = window.location.pathname;
+          const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
+          const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
+          const callnaskMatch = currentPath.match(/^\/callnask\/(\d+)/);
+          
+          const isOnThisGroupChat = 
+            (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
+            (callnaskMatch && parseInt(callnaskMatch[1]) === groupChatId) ||
+            embedMatch;
+          
+          if (!isOnThisGroupChat) {
+            // 해당 대화방 페이지가 아니면 메시지 캐싱 스킵
+            // 사용자가 대화방으로 돌아오면 React Query가 자동으로 새 메시지 로드
+            console.log(`[🚫 SSE SKIP] 대화방 ${groupChatId} 페이지가 아님 - 메시지 캐싱 스킵`);
+            return;
+          }
+          
           // 🚫 내가 보낸 사용자 메시지만 SSE 무시 (낙관적 업데이트 이미 처리됨)
           // senderId가 있으면 사용자 메시지, agentId가 있으면 AI 메시지
           const isUserMessage = !!message.senderId;
@@ -240,6 +259,22 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
           
           console.log(`[✅ CHAT LIST ONLY] 메시지 목록은 SSE로만 업데이트 - 깜빡임 방지`);
         } else if (data.type === 'group_chat_status') {
+          // 🚫 페이지 이동 시 상태 이벤트 무시
+          const currentPath = window.location.pathname;
+          const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
+          const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
+          const callnaskMatch = currentPath.match(/^\/callnask\/(\d+)/);
+          
+          const isOnThisGroupChat = 
+            (groupChatMatch && parseInt(groupChatMatch[1]) === data.groupChatId) ||
+            (callnaskMatch && parseInt(callnaskMatch[1]) === data.groupChatId) ||
+            embedMatch;
+          
+          if (!isOnThisGroupChat) {
+            // 해당 대화방 페이지가 아니면 상태 이벤트 스킵
+            return;
+          }
+          
           // 🎯 타이핑 상태 이벤트를 커스텀 이벤트로 전달하여 GroupChat 컴포넌트에서 처리
           console.log(`[🎯 SSE STATUS] 그룹채팅 ${data.groupChatId} 상태: ${data.status}`);
           
