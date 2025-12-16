@@ -688,8 +688,11 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         if (response.ok) {
           const data = await response.json();
           setModeratorMessage(data.opening);
-          // 메시지 목록 갱신
-          queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}/messages`] });
+          // 메시지 목록 갱신 (게스트는 SUMMON API 사용)
+          const messagesKey = isGuestUser 
+            ? [`/api/summon/room/${groupChatId}/messages`]
+            : [`/api/group-chats/${groupChatId}/messages`];
+          queryClient.invalidateQueries({ queryKey: messagesKey });
         }
       } catch (error) {
         console.error('[SUMMON] 사회자 오프닝 생성 실패:', error);
