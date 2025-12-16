@@ -774,6 +774,51 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [viewMode, setViewMode] = useState<'HOME' | 'CHAT'>('HOME');
   const viewModeRef = useRef<'HOME' | 'CHAT'>('HOME');
   
+  // 🔑 Step 126: 세션 기반 캐시 분리 - 각 대화방마다 고유한 chatSessionId
+  // 새 대화 시작 시 갱신되어 이전 대화방 캐시와 분리됨
+  const [chatSessionId, setChatSessionId] = useState<string>(() => 
+    `chat_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
+  );
+  const chatSessionIdRef = useRef<string>(chatSessionId);
+  
+  // 🛡️ Step 126: 세션 시작 타임스탬프 - 이 시간 이후의 메시지만 표시
+  // 서버가 DELETE 완료 전에 이전 메시지를 반환해도 필터링됨
+  const [sessionStartTime, setSessionStartTime] = useState<number>(() => Date.now());
+  const sessionStartTimeRef = useRef<number>(sessionStartTime);
+  
+  // 🛡️ Step 126: Session Epoch Guard - 늦게 도착하는 응답 폐기용
+  // 세션이 바뀔 때마다 epoch가 증가하여, 이전 세션의 mutation 응답을 무시
+  const sessionEpochRef = useRef<number>(0);
+  
+  // chatSessionIdRef를 항상 최신 상태로 유지
+  useEffect(() => {
+    chatSessionIdRef.current = chatSessionId;
+  }, [chatSessionId]);
+  
+  // 🔑 Step 126: chatSessionId가 변경되면 모든 로컬 상태 초기화
+  // (handleGoHome에서도 동일한 작업을 하지만, 이중 안전장치)
+  const prevChatSessionIdRef = useRef<string>(chatSessionId);
+  useEffect(() => {
+    if (prevChatSessionIdRef.current !== chatSessionId) {
+      console.log(`[🔑 Step 126] chatSessionId changed: ${prevChatSessionIdRef.current} -> ${chatSessionId}, clearing local state`);
+      prevChatSessionIdRef.current = chatSessionId;
+      // 로컬 메시지 상태 초기화
+      setDisplayedMessages([]);
+      messageQueueRef.current = [];
+      queuedIdsRef.current.clear();
+      isProcessingQueueRef.current = false;
+      lastDisplayedIdRef.current = 0;
+      // perspectives 관련 상태도 초기화
+      setPerspectivesByMessage({});
+      setPerspectiveAvailabilityByMessage({});
+      setCurrentPerspective({});
+      setFailedPerspectiveIds([]);
+      setPerspectiveReplies({});
+      setSpeakerChips([]);
+      speakersLoadedRef.current = false;
+    }
+  }, [chatSessionId]);
+  
   // viewModeRef를 항상 최신 상태로 유지 (SSE 핸들러용)
   useEffect(() => {
     viewModeRef.current = viewMode;
@@ -1066,7 +1111,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 3. 리셋 플래그 설정
     isResettingRef.current = true;
     
-    // 4. 🔥 Step 124: 클라이언트 상태 즉시 초기화 (mutation 완료 전에!)
+    // 4. 🔑 Step 126: 세션 epoch 증가 + 새 세션 ID + 시작 시간 생성
+    // - epoch 증가로 이전 세션의 늦게 도착하는 mutation 응답 폐기
+    // - 새 chatSessionId로 캐시 키 분리 (이전 대화방 메시지와 완전 분리)
+    // - 새 sessionStartTime으로 이전 메시지 필터링
+    sessionEpochRef.current += 1;
+    const newStartTime = Date.now();
+    const newSessionId = `chat_${newStartTime}_${Math.random().toString(36).slice(2, 9)}`;
+    setChatSessionId(newSessionId);
+    chatSessionIdRef.current = newSessionId;
+    setSessionStartTime(newStartTime);
+    sessionStartTimeRef.current = newStartTime;
+    console.log(`[🔑 Step 126] New session: epoch=${sessionEpochRef.current}, id=${newSessionId}, startTime=${newStartTime}`);
+    
+    // 5. 🔥 Step 124: 클라이언트 상태 즉시 초기화 (mutation 완료 전에!)
     setDisplayedMessages([]);
     messageQueueRef.current = [];
     queuedIdsRef.current.clear();
@@ -1081,13 +1139,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     Object.keys(characterColorCache).forEach(key => delete characterColorCache[key]);
     colorIndex = 0;
     
-    // 5. 🔥 Step 125: 쿼리 캐시 완전 삭제 (invalidate가 아닌 remove!)
-    // - invalidateQueries는 캐시를 stale로 표시만 하고 기존 데이터 유지
-    // - removeQueries는 캐시를 완전히 삭제하여 새 대화방에서 깨끗한 상태 보장
+    // 6. 🔥 Step 126: 이전 세션 쿼리 취소 + 캐시 삭제
+    // cancelQueries로 진행 중인 요청 취소 → removeQueries로 캐시 삭제
+    queryClient.cancelQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+    queryClient.cancelQueries({ queryKey: ['embed', embedCode, 'messages'] });
     queryClient.removeQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
-    console.log('[🔥 Step 125] Query cache removed + client state cleared');
+    queryClient.removeQueries({ queryKey: ['embed', embedCode, 'messages'] });
     
-    // 6. 서버 측 메시지 삭제 (백그라운드)
+    // 7. 🛡️ Step 126: 새 세션의 캐시를 빈 배열로 미리 설정
+    // DELETE가 완료되기 전에 새 쿼리가 시작되더라도 빈 배열이 표시됨
+    const newQueryKey = ['embed', embedCode, 'messages', newSessionId];
+    queryClient.setQueryData(newQueryKey, []);
+    console.log('[🛡️ Step 126] New session cache initialized to empty array');
+    
+    // 8. 서버 측 메시지 삭제 (백그라운드)
     resetChatMutation.mutate();
   };
   
@@ -1190,11 +1255,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [agents, selectedAgentId]);
   
+  // 🔑 Step 126: 세션 기반 캐시 키 (각 대화방마다 독립된 캐시)
+  const messagesQueryKey = ['embed', embedCode, 'messages', chatSessionId] as const;
+  
   const { data: messages = [], isLoading: isMessagesLoading } = useQuery<Message[]>({
-    queryKey: [`/api/embed/${embedCode}/messages`],
+    queryKey: messagesQueryKey,
     // 🔥 Step 125: HOME 모드에서는 쿼리 비활성화 - refetch로 인한 메시지 중첩 방지
     enabled: !!guestToken && viewMode === 'CHAT',
     refetchInterval: viewMode === 'CHAT' ? 3000 : false,
+    // 🛡️ Step 126: 캐시된 빈 배열을 3초간 신선하게 유지
+    // handleGoHome에서 setQueryData로 빈 배열 설정 후 DELETE 완료 전까지 서버 요청 방지
+    staleTime: 3000,
     queryFn: async () => {
       const response = await fetch(`/api/embed/${embedCode}/messages`, {
         headers: {
@@ -1205,7 +1276,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       });
       if (!response.ok) throw new Error('Failed to fetch messages');
       
-      const baseMessages = await response.json();
+      const rawMessages = await response.json();
+      
+      // 🛡️ Step 126: 세션 시작 시간 이후의 메시지만 표시
+      // DELETE가 완료되기 전에 서버가 이전 메시지를 반환해도 필터링됨
+      const currentSessionStart = sessionStartTimeRef.current;
+      const baseMessages = rawMessages.filter((msg: Message) => {
+        // createdAt을 밀리초로 변환 (ISO 문자열 또는 Date 객체 모두 처리)
+        let msgTime: number;
+        if (msg.createdAt) {
+          const parsed = new Date(msg.createdAt).getTime();
+          msgTime = isNaN(parsed) ? Date.now() : parsed;
+        } else {
+          msgTime = Date.now();
+        }
+        // 세션 시작 1초 전부터의 메시지 허용 (시간 동기화 오차 보정)
+        const isAfterSessionStart = msgTime >= currentSessionStart - 1000;
+        if (!isAfterSessionStart) {
+          console.log(`[🛡️ Step 126] Filtering out message ${msg.id} (created: ${msgTime}, session: ${currentSessionStart})`);
+        }
+        return isAfterSessionStart;
+      });
       
       // 🔍 Debug: Check sources in messages
       const sourcesCheck = baseMessages.filter((m: Message) => m.sources);
@@ -1287,14 +1378,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return;
     }
     
+    // 🛡️ Step 126: 현재 세션 시작 시간 이후의 메시지만 처리
+    // (queryFn에서도 필터링하지만, 여기서 이중 체크)
+    const currentSessionStart = sessionStartTimeRef.current;
+    const sessionFilteredMessages = messages.filter(msg => {
+      if (!msg.createdAt) return true; // createdAt이 없으면 새 메시지로 간주
+      const msgTime = new Date(msg.createdAt).getTime();
+      return isNaN(msgTime) || msgTime >= currentSessionStart - 1000;
+    });
+    
     // 🔧 Fix3: 메시지 ID 시그니처로 변경 감지 (방 전환, 삭제, 클리어 모두 처리)
-    const currentIdsSignature = messages.map(m => m.id).join(',');
+    const currentIdsSignature = sessionFilteredMessages.map(m => m.id).join(',');
     const prevIdsSignature = lastMessageIdsRef.current;
     
     // 메시지가 비어있으면 UI 클리어
-    if (!messages || messages.length === 0) {
+    if (!sessionFilteredMessages || sessionFilteredMessages.length === 0) {
       if (displayedMessages.length > 0 || messageQueueRef.current.length > 0) {
-        console.log(`[🎬 Step 44] 메시지 클리어 감지, UI 리셋`);
+        console.log(`[🎬 Step 44] 메시지 클리어 감지 (session filtered), UI 리셋`);
         setDisplayedMessages([]);
         messageQueueRef.current = [];
         queuedIdsRef.current.clear();
@@ -1307,14 +1407,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 🔧 Fix3: 메시지가 삭제되거나 방이 바뀌면 displayedMessages를 서버 상태와 동기화
     // 시그니처가 변경되고, 새 메시지 중 displayedMessages에 없는 것이 없으면 = 삭제 발생
-    const serverIds = new Set(messages.map(m => m.id));
+    const serverIds = new Set(sessionFilteredMessages.map(m => m.id));
     const displayedIds = new Set(displayedMessages.map(m => m.id));
     
     // displayedMessages에 있지만 서버에 없는 메시지 = 삭제됨
     const deletedFromDisplay = displayedMessages.filter(m => !serverIds.has(m.id));
     
     // 방 전환 감지: 첫 메시지 ID가 완전히 다르면 완전 리셋
-    const currentFirstId = messages[0]?.id;
+    const currentFirstId = sessionFilteredMessages[0]?.id;
     const displayedFirstId = displayedMessages[0]?.id;
     const isRoomSwitch = displayedFirstId && currentFirstId && 
       displayedFirstId !== currentFirstId && 
@@ -1355,7 +1455,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     );
     
     // 🔧 Fix: 이미 표시됐거나 큐에 있는 메시지는 제외
-    const newMessages = messages.filter(m => 
+    const newMessages = sessionFilteredMessages.filter(m => 
       !updatedDisplayedIds.has(m.id) && !queuedIdsRef.current.has(m.id)
     );
     
@@ -1366,9 +1466,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 새 메시지 ID 기록
     newMessages.forEach(m => queuedIdsRef.current.add(m.id));
     
-    // 🔧 Fix5: 서버 순서 유지 - 전체 큐를 서버(messages) 순서대로 재정렬
+    // 🔧 Fix5: 서버 순서 유지 - 전체 큐를 서버(sessionFilteredMessages) 순서대로 재정렬
     // 일시 삭제 후 복원된 메시지도 올바른 위치에 삽입됨
-    const serverOrderMap = new Map(messages.map((m, idx) => [m.id, idx]));
+    const serverOrderMap = new Map(sessionFilteredMessages.map((m, idx) => [m.id, idx]));
     const combinedQueue = [...messageQueueRef.current, ...newMessages];
     const sortedQueue = combinedQueue.sort((a, b) => {
       const aIdx = serverOrderMap.get(a.id) ?? Number.MAX_SAFE_INTEGER;
@@ -1387,12 +1487,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       console.log(`[🎬 Step 44] 초기 로드: ${newMessages.length}개 메시지 - 3초 인디케이터 표시 후 로드`);
       setIsWaitingForResponse(true);
       setTimeout(() => {
-        setDisplayedMessages(messages);
+        setDisplayedMessages(sessionFilteredMessages);
         messageQueueRef.current = [];
         newMessages.forEach(m => queuedIdsRef.current.delete(m.id));
         isProcessingQueueRef.current = false;
         setIsWaitingForResponse(false);
-        console.log(`[🎬 Step 44] 초기 로드 완료: ${messages.length}개 메시지 표시`);
+        console.log(`[🎬 Step 44] 초기 로드 완료: ${sessionFilteredMessages.length}개 메시지 표시`);
       }, 3000);
     } else {
       // 새 메시지 도착: 순차 표시
@@ -1815,6 +1915,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   const disambiguateMutation = useMutation({
     mutationFn: async (characterName: string) => {
+      // 🛡️ Step 126: 요청 시작 시점의 epoch 캡처
+      const startEpoch = sessionEpochRef.current;
+      const startSessionId = chatSessionIdRef.current;
+      
       const response = await fetch(`/api/embed/${embedCode}/disambiguate`, {
         method: 'POST',
         headers: { 
@@ -1828,20 +1932,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         const error = await response.json();
         throw new Error(error.message || 'Failed to search character');
       }
-      return response.json();
+      const serverData = await response.json();
+      return { ...serverData, _clientEpoch: startEpoch, _clientSessionId: startSessionId };
     },
     retry: false,
-    onSuccess: (data: { status: 'unique' | 'needsSelection'; candidates: Candidate[] }) => {
+    onSuccess: (data: { status: 'unique' | 'needsSelection'; candidates: Candidate[]; _clientEpoch: number; _clientSessionId: string }) => {
+      // 🛡️ Step 126: Epoch Guard - 세션이 바뀌었으면 응답 폐기
+      if (data._clientEpoch !== sessionEpochRef.current || data._clientSessionId !== chatSessionIdRef.current) {
+        console.log(`[🛡️ Step 126] disambiguateMutation response discarded - epoch mismatch`);
+        return;
+      }
       if (data.status === 'unique' && data.candidates.length > 0) {
         if (!confirmCharacterMutation.isPending) {
           confirmCharacterMutation.mutate(data.candidates[0]);
         }
       } else if (data.status === 'needsSelection' && data.candidates.length > 0) {
-        // needsSelection 상태일 때 후보 목록 표시
         setCandidatesList(data.candidates);
         setShowCandidatesDialog(true);
       } else {
-        // 후보가 없는 경우
         pendingQuestionRef.current = null;
         toast({
           title: "인물을 찾을 수 없습니다",
@@ -1920,6 +2028,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   const confirmCharacterMutation = useMutation({
     mutationFn: async (candidate: Candidate) => {
+      // 🛡️ Step 126: 요청 시작 시점의 epoch 캡처
+      const startEpoch = sessionEpochRef.current;
+      const startSessionId = chatSessionIdRef.current;
+      
       const response = await fetch(`/api/embed/${embedCode}/confirm-character`, {
         method: 'POST',
         headers: { 
@@ -1933,13 +2045,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         const error = await response.json();
         throw new Error(error.message || 'Failed to create character');
       }
-      return response.json();
+      const serverData = await response.json();
+      return { ...serverData, _clientEpoch: startEpoch, _clientSessionId: startSessionId };
     },
     retry: false,
-    onSuccess: async (data: { agent: Agent; selectedAgentIds?: number[] }) => {
+    onSuccess: async (data: { agent: Agent; selectedAgentIds?: number[]; _clientEpoch: number; _clientSessionId: string }) => {
       // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
       if (isResettingRef.current) {
         console.log('[🛑 Step 122] confirmCharacterMutation.onSuccess blocked by isResettingRef');
+        return;
+      }
+      // 🛡️ Step 126: Epoch Guard - 세션이 바뀌었으면 응답 폐기
+      if (data._clientEpoch !== sessionEpochRef.current || data._clientSessionId !== chatSessionIdRef.current) {
+        console.log(`[🛡️ Step 126] confirmCharacterMutation response discarded - epoch mismatch`);
         return;
       }
       setSelectedAgentId(data.agent.id);
@@ -2003,6 +2121,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   const sendMessageMutation = useMutation({
     mutationFn: async (content: string) => {
+      // 🛡️ Step 126: 요청 시작 시점의 epoch 캡처
+      const startEpoch = sessionEpochRef.current;
+      const startSessionId = chatSessionIdRef.current;
+      
       // 🛑 Step 86: 병렬 요청 지원 AbortController
       const controller = registerAbortController();
       
@@ -2021,21 +2143,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           const error = await response.json();
           throw new Error(error.message || 'Failed to send message');
         }
-        return response.json();
+        const serverData = await response.json();
+        return { ...serverData, _clientEpoch: startEpoch, _clientSessionId: startSessionId };
       } finally {
         unregisterAbortController(controller);
       }
     },
     retry: false,
-    onSuccess: () => {
+    onSuccess: (data) => {
       if (!isComponentMountedRef.current) return; // 🛑 Step 86: 마운트 체크
       // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
       if (isResettingRef.current) {
         console.log('[🛑 Step 122] sendMessageMutation.onSuccess blocked by isResettingRef');
         return;
       }
+      // 🛡️ Step 126: Epoch Guard - 세션이 바뀌었으면 응답 폐기
+      if (data._clientEpoch !== sessionEpochRef.current || data._clientSessionId !== chatSessionIdRef.current) {
+        console.log(`[🛡️ Step 126] sendMessageMutation response discarded - epoch mismatch`);
+        return;
+      }
       setMessageInput("");
-      queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+      queryClient.invalidateQueries({ queryKey: ['embed', embedCode, 'messages', chatSessionIdRef.current] });
     },
     onError: (error: any) => {
       // 🛑 Step 86: AbortError는 무시 (사용자가 네비게이션으로 취소한 경우)
@@ -2070,6 +2198,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       searchQuery?: string;           // 🎯 Dual-Track: Original Title for Search
       newsCardSnapshot?: NewsItem;    // 📸 뉴스 카드 스냅샷 (뉴스 업데이트 후에도 원본 컨텍스트 유지)
     }) => {
+      // 🛡️ Step 126: 요청 시작 시점의 epoch 캡처 (늦게 도착하는 응답 폐기용)
+      const startEpoch = sessionEpochRef.current;
+      const startSessionId = chatSessionIdRef.current;
+      
       // 🛑 Step 86: 병렬 요청 지원 AbortController
       const controller = registerAbortController();
       
@@ -2088,7 +2220,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           const error = await response.json();
           throw new Error(error.message || 'Failed to generate scenario');
         }
-        return response.json();
+        const serverData = await response.json();
+        // 🛡️ Step 126: 클라이언트측 epoch 정보를 응답에 추가
+        return { ...serverData, _clientEpoch: startEpoch, _clientSessionId: startSessionId };
       } finally {
         unregisterAbortController(controller);
       }
@@ -2099,6 +2233,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
       if (isResettingRef.current) {
         console.log('[🛑 Step 122] scenarioMutation.onSuccess blocked by isResettingRef');
+        return;
+      }
+      // 🛡️ Step 126: Epoch Guard - 세션이 바뀌었으면 응답 폐기
+      if (data._clientEpoch !== sessionEpochRef.current || data._clientSessionId !== chatSessionIdRef.current) {
+        console.log(`[🛡️ Step 126] scenarioMutation response discarded - epoch mismatch (${data._clientEpoch} vs ${sessionEpochRef.current})`);
         return;
       }
       setMessageInput("");
@@ -2120,7 +2259,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         });
         console.log(`[🎯 Step 59] Character "${data.declinedCharacter}" declined - no verified statement`);
         // 메시지 새로고침 (거부 메시지가 브로드캐스트되었을 수 있음)
-        queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+        queryClient.invalidateQueries({ queryKey: ['embed', embedCode, 'messages', chatSessionIdRef.current] });
         return;
       }
       
@@ -2142,7 +2281,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }
       
       // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
-      queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+      queryClient.invalidateQueries({ queryKey: ['embed', embedCode, 'messages', chatSessionIdRef.current] });
     },
     onError: (error: any) => {
       // 🛑 Step 86: AbortError는 무시 (사용자가 네비게이션으로 취소한 경우)
@@ -2292,7 +2431,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         return;
       }
       
-      queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+      queryClient.invalidateQueries({ queryKey: ['embed', embedCode, 'messages', chatSessionIdRef.current] });
       toast({
         title: `${data.response?.name || '인물'}의 추가 발언`,
         description: "새로운 관점이 추가되었습니다.",
