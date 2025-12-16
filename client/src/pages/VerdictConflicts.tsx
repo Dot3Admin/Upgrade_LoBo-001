@@ -4,10 +4,10 @@ import { Button } from '@/components/ui/button';
 import { RefreshCw, Zap, Sparkles, TrendingUp, Target, Coins } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
-import { useLocation } from 'wouter';
 import { motion } from 'framer-motion';
 import { apiRequest } from '@/lib/queryClient';
 import { BettingModal } from '@/components/BettingModal';
+import { NewsDetailModal } from '@/components/NewsDetailModal';
 import { useGhostWallet } from '@/hooks/useGhostWallet';
 import { getTierByPoints } from '@/utils/tierSystem';
 
@@ -27,9 +27,9 @@ interface IngestResponse {
 export default function VerdictConflicts() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [, setLocation] = useLocation();
   const [selectedConflict, setSelectedConflict] = useState<ConflictData | null>(null);
   const [isBettingOpen, setIsBettingOpen] = useState(false);
+  const [isSummoningRoomOpen, setIsSummoningRoomOpen] = useState(false);
   const { user, isInitializing } = useGhostWallet();
   const tier = user ? getTierByPoints(user.points) : null;
 
@@ -72,8 +72,7 @@ export default function VerdictConflicts() {
 
   const handleConflictClick = (conflict: ConflictData) => {
     setSelectedConflict(conflict);
-    const topic = encodeURIComponent(conflict.conflictTitle);
-    setLocation(`/summon?topic=${topic}&sourceUrl=${encodeURIComponent(conflict.sourceUrl || '')}`);
+    setIsSummoningRoomOpen(true);
   };
 
   return (
@@ -276,6 +275,12 @@ export default function VerdictConflicts() {
           initialOddsB={selectedConflict.oddsB}
         />
       )}
+
+      <NewsDetailModal
+        isOpen={isSummoningRoomOpen}
+        onClose={() => setIsSummoningRoomOpen(false)}
+        conflict={selectedConflict}
+      />
     </div>
   );
 }

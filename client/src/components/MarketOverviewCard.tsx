@@ -29,8 +29,6 @@ interface MarketCardData {
     spyChange: number;
     topMovers: TopMover[];
     lastUpdated: string;
-    briefing?: string;
-    briefingTickers?: string[];
   };
 }
 
@@ -50,8 +48,6 @@ const TRANSLATIONS: Record<string, {
   retry: string;
   lastUpdated: string;
   clickToDiscuss: string;
-  aiBriefing: string;
-  relatedStocks: string;
 }> = {
   ko: {
     globalMarket: '글로벌 시장',
@@ -64,8 +60,6 @@ const TRANSLATIONS: Record<string, {
     retry: '다시 시도',
     lastUpdated: '업데이트',
     clickToDiscuss: '종목 클릭하여 토론 참여',
-    aiBriefing: 'AI 시장 브리핑',
-    relatedStocks: '관련 종목',
   },
   en: {
     globalMarket: 'Global Market',
@@ -78,8 +72,6 @@ const TRANSLATIONS: Record<string, {
     retry: 'Retry',
     lastUpdated: 'Updated',
     clickToDiscuss: 'Click a stock to join discussion',
-    aiBriefing: 'AI Market Briefing',
-    relatedStocks: 'Related Stocks',
   },
   ja: {
     globalMarket: 'グローバル市場',
@@ -92,8 +84,6 @@ const TRANSLATIONS: Record<string, {
     retry: '再試行',
     lastUpdated: '更新',
     clickToDiscuss: '銘柄をクリックして討論に参加',
-    aiBriefing: 'AI市場ブリーフィング',
-    relatedStocks: '関連銘柄',
   },
 };
 
@@ -118,24 +108,6 @@ const getMoodColor = (mood: string) => {
     default:
       return 'text-yellow-400';
   }
-};
-
-/**
- * 브리핑 텍스트에서 티커 심볼을 강조 표시
- */
-const highlightTickers = (text: string, tickers: string[]): string => {
-  if (!tickers || tickers.length === 0) return text;
-  
-  let highlighted = text;
-  tickers.forEach(ticker => {
-    const regex = new RegExp(`\\b(${ticker})\\b`, 'g');
-    highlighted = highlighted.replace(
-      regex,
-      `<span class="font-bold text-cyan-400">$1</span>`
-    );
-  });
-  
-  return highlighted;
 };
 
 export function MarketOverviewCard({ languageCode = 'ko', onStockClick }: MarketOverviewCardProps) {
@@ -270,67 +242,7 @@ export function MarketOverviewCard({ languageCode = 'ko', onStockClick }: Market
           ))}
         </div>
 
-        {/* AI Market Briefing Section */}
-        {card.briefing && (
-          <div className="space-y-3">
-            <div className="flex items-center gap-2 text-sm text-cyan-400">
-              <span className="text-base">🎙️</span>
-              {t.aiBriefing}
-            </div>
-            <div className="bg-gradient-to-r from-slate-800/50 to-slate-800/30 rounded-lg p-3 border border-slate-700/50">
-              <p 
-                className="text-sm text-slate-200 leading-relaxed"
-                data-testid="briefing-text"
-                dangerouslySetInnerHTML={{
-                  __html: highlightTickers(card.briefing, card.briefingTickers || [])
-                }}
-              />
-            </div>
-            
-            {/* Ticker Chips */}
-            {card.briefingTickers && card.briefingTickers.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center gap-1 text-xs text-slate-500">
-                  <Activity className="h-3 w-3" />
-                  {t.relatedStocks}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {card.briefingTickers.map((ticker) => {
-                    const mover = card.topMovers.find(m => m.ticker === ticker);
-                    return (
-                      <button
-                        key={ticker}
-                        onClick={() => {
-                          if (onStockClick) {
-                            const question = languageCode === 'ko'
-                              ? `${ticker} 주가 변동에 대해 알려주세요.`
-                              : languageCode === 'ja'
-                              ? `${ticker}の株価について教えてください。`
-                              : `Tell me about ${ticker} stock movement.`;
-                            onStockClick(ticker, question);
-                          }
-                        }}
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-700/50 hover:bg-slate-600/50 border border-slate-600/50 hover:border-cyan-500/50 rounded-full text-xs transition-all group"
-                        data-testid={`chip-${ticker}`}
-                      >
-                        <span className="font-mono text-cyan-400 font-medium">{ticker}</span>
-                        {mover && (
-                          <span className={`font-medium ${mover.change > 0 ? 'text-green-400' : 'text-red-400'}`}>
-                            {mover.change > 0 ? '+' : ''}{mover.change.toFixed(1)}%
-                          </span>
-                        )}
-                        <ChevronRight className="h-3 w-3 text-slate-500 group-hover:text-cyan-400 transition-colors" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Fallback to Top Movers if no briefing */}
-        {!card.briefing && card.topMovers && card.topMovers.length > 0 && (
+        {card.topMovers && card.topMovers.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center gap-1 text-sm text-slate-400">
               <Activity className="h-3 w-3" />

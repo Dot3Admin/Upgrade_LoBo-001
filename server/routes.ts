@@ -1129,60 +1129,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ============================================================
-  // 📚 AI Archivist API (Global Saga 기록관 대화)
-  // ============================================================
-  
-  app.post('/api/archivist/query', async (req, res) => {
-    try {
-      const { topic, question } = req.body;
-      
-      if (!question || typeof question !== 'string' || question.trim().length < 2) {
-        return res.status(400).json({ 
-          success: false, 
-          error: 'Question is required and must be at least 2 characters' 
-        });
-      }
-      
-      const { GoogleGenerativeAI } = await import('@google/generative-ai');
-      const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY || '');
-      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
-      
-      const systemPrompt = `당신은 "AI 기록관"입니다. 역사적 사건, 인물, 맥락에 대해 전문적이지만 친근하게 설명합니다.
-
-현재 사용자가 탐구 중인 주제: "${topic || '일반 주제'}"
-
-규칙:
-1. 답변은 300자 이내로 간결하게 작성하세요.
-2. 객관적인 사실을 중심으로 설명하되, 대화체로 친근하게 전달하세요.
-3. 확실하지 않은 정보는 "~으로 알려져 있습니다" 등의 표현을 사용하세요.
-4. 관련된 추가 탐구 포인트를 1-2개 제안할 수 있습니다.
-5. 한국어로 답변하세요.`;
-
-      const result = await model.generateContent({
-        contents: [
-          { role: 'user', parts: [{ text: `${systemPrompt}\n\n사용자 질문: ${question}` }] }
-        ],
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 500,
-        }
-      });
-      
-      const answer = result.response.text() || '죄송합니다. 해당 정보를 찾을 수 없습니다.';
-      
-      console.log(`[ArchivistAPI] Topic: "${topic}", Question: "${question.substring(0, 50)}..."`);
-      
-      res.json({
-        success: true,
-        answer: answer.trim()
-      });
-    } catch (error) {
-      console.error('[ArchivistAPI] Error:', error);
-      res.status(500).json({ success: false, error: 'Archivist query failed' });
-    }
-  });
-
-  // ============================================================
   // 🔬 Deep Research API (Global Saga 자동 조사)
   // ============================================================
   
@@ -1313,9 +1259,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             outperformance: m.outperformance,
             surgeReason: m.surgeReason
           })),
-          lastUpdated: marketData.lastUpdated,
-          briefing: marketData.briefing,
-          briefingTickers: marketData.briefingTickers
+          lastUpdated: marketData.lastUpdated
         }
       });
     } catch (error) {
@@ -5116,233 +5060,6 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
-  // 🎯 SUMMON: 뉴스 토픽 기반 그룹 채팅방 생성 (게스트 지원)
-  app.post('/api/summon/create-room', async (req: any, res) => {
-    try {
-      const { topic, sourceUrl, guestId } = req.body;
-      
-      if (!topic) {
-        return res.status(400).json({ message: 'topic is required' });
-      }
-      if (!guestId) {
-        return res.status(400).json({ message: 'guestId is required' });
-      }
-      
-      console.log('[🎯 SUMMON] 뉴스 토픽 방 생성:', { topic, sourceUrl, guestId });
-      
-      // 1. SUMMON 템플릿 찾기 (callnaskEnabled && isCallnaskTemplate)
-      const allRooms = await storage.getAllGroupChats();
-      const template = allRooms.find((r: any) => r.callnaskEnabled === true && r.isCallnaskTemplate === true);
-      
-      if (!template) {
-        return res.status(404).json({ message: 'SUMMON template not found' });
-      }
-      
-      // 2. 게스트 사용자 생성/조회 (users 테이블)
-      await db.insert(users).values({
-        id: guestId,
-        username: `Guest #${guestId.slice(-6).toUpperCase()}`,
-        password: '',
-        role: 'user',
-      }).onConflictDoNothing();
-      
-      // 3. 새 그룹 채팅방 생성
-      const newGroupChat = await storage.createGroupChat({
-        title: topic.slice(0, 50),
-        description: `SUMMON: ${topic}`,
-        createdBy: guestId,
-        visibility: 'private',
-        sharingMode: 'shared',
-        provider: 'gemini',
-        model: 'gemini-2.5-flash',
-        temperature: 0.35,
-      });
-      
-      console.log('[🎯 SUMMON] 새 채팅방 생성:', newGroupChat.id);
-      
-      // 4. 생성자를 멤버로 추가
-      await storage.addGroupChatMember({
-        groupChatId: newGroupChat.id,
-        userId: guestId,
-      });
-      
-      // 5. 템플릿의 에이전트들을 새 방에 추가
-      const templateAgents = await storage.getGroupChatAgents(template.id);
-      for (const agent of templateAgents) {
-        await storage.addGroupChatAgent({
-          groupChatId: newGroupChat.id,
-          agentId: agent.agentId,
-        });
-      }
-      
-      console.log(`[🎯 SUMMON] ${templateAgents.length}개 에이전트 할당 완료`);
-      
-      // 6. 뉴스 카드 스냅샷 저장 (sourceUrl이 있는 경우)
-      if (sourceUrl) {
-        await storage.updateGroupChat(newGroupChat.id, {
-          newsCardSnapshot: { topic, sourceUrl, createdAt: new Date().toISOString() },
-        });
-      }
-      
-      res.json({
-        roomId: newGroupChat.id,
-        title: newGroupChat.title,
-        topic,
-        agentCount: templateAgents.length,
-      });
-      
-    } catch (error: any) {
-      console.error('[🎯 SUMMON] 방 생성 실패:', error);
-      res.status(500).json({ message: 'Failed to create SUMMON room' });
-    }
-  });
-
-  // 🎯 SUMMON: 게스트용 그룹 채팅방 정보 조회 API (보안 강화)
-  app.get('/api/summon/room/:groupChatId', async (req: any, res) => {
-    try {
-      const groupChatId = parseInt(req.params.groupChatId);
-      const guestId = req.headers['x-guest-id'] as string;
-      
-      if (!groupChatId || !guestId) {
-        return res.status(400).json({ message: 'groupChatId and X-Guest-Id header are required' });
-      }
-      
-      const groupChat = await storage.getGroupChatById(groupChatId);
-      if (!groupChat) {
-        return res.status(404).json({ message: 'Group chat not found' });
-      }
-      
-      // 🔒 보안: 요청자의 게스트 ID가 방의 생성자와 일치하는지 확인
-      if (groupChat.createdBy !== guestId) {
-        console.log('[🔒 SUMMON AUTH] Access denied:', { guestId, createdBy: groupChat.createdBy });
-        return res.status(403).json({ message: 'Access denied' });
-      }
-      
-      // 채팅방 에이전트 목록 조회
-      const agents = await storage.getGroupChatAgents(groupChatId);
-      
-      res.json({
-        ...groupChat,
-        agents,
-      });
-      
-    } catch (error: any) {
-      console.error('[🎯 SUMMON] 방 조회 실패:', error);
-      res.status(500).json({ message: 'Failed to get room info' });
-    }
-  });
-
-  // 🎯 SUMMON: 게스트용 메시지 조회 API (보안 강화)
-  app.get('/api/summon/room/:groupChatId/messages', async (req: any, res) => {
-    try {
-      const groupChatId = parseInt(req.params.groupChatId);
-      const guestId = req.headers['x-guest-id'] as string;
-      
-      if (!groupChatId || !guestId) {
-        return res.status(400).json({ message: 'groupChatId and X-Guest-Id header are required' });
-      }
-      
-      const groupChat = await storage.getGroupChatById(groupChatId);
-      if (!groupChat) {
-        return res.status(404).json({ message: 'Group chat not found' });
-      }
-      
-      // 🔒 보안: 요청자의 게스트 ID가 방의 생성자와 일치하는지 확인
-      if (groupChat.createdBy !== guestId) {
-        return res.status(403).json({ message: 'Access denied' });
-      }
-      
-      const messages = await storage.getGroupChatMessages(groupChatId);
-      res.json(messages);
-      
-    } catch (error: any) {
-      console.error('[🎯 SUMMON] 메시지 조회 실패:', error);
-      res.status(500).json({ message: 'Failed to get messages' });
-    }
-  });
-
-  // 🎯 SUMMON: 게스트용 메시지 전송 API (보안 강화)
-  app.post('/api/summon/room/:groupChatId/messages', async (req: any, res) => {
-    try {
-      const groupChatId = parseInt(req.params.groupChatId);
-      const { content, guestId } = req.body;
-      
-      if (!groupChatId || !content || !guestId) {
-        return res.status(400).json({ message: 'groupChatId, content, guestId are required' });
-      }
-      
-      const groupChat = await storage.getGroupChatById(groupChatId);
-      if (!groupChat) {
-        return res.status(404).json({ message: 'Group chat not found' });
-      }
-      
-      // 🔒 보안: 요청자의 게스트 ID가 방의 생성자와 일치하는지 확인
-      if (groupChat.createdBy !== guestId) {
-        return res.status(403).json({ message: 'Access denied' });
-      }
-      
-      // 메시지 저장
-      const message = await storage.createGroupChatMessage({
-        groupChatId,
-        senderId: guestId,
-        agentId: null,
-        content,
-        messageType: 'user',
-      });
-      
-      res.json(message);
-      
-    } catch (error: any) {
-      console.error('[🎯 SUMMON] 메시지 전송 실패:', error);
-      res.status(500).json({ message: 'Failed to send message' });
-    }
-  });
-
-  // 🎯 SUMMON: 사회자 오프닝 생성 API (게스트 지원, 보안 강화)
-  app.post('/api/summon/moderator-opening', async (req: any, res) => {
-    try {
-      const { topic, groupChatId, guestId } = req.body;
-      
-      if (!topic || !groupChatId || !guestId) {
-        return res.status(400).json({ message: 'topic, groupChatId, guestId are required' });
-      }
-      
-      console.log('[🎙️ MODERATOR] 사회자 오프닝 생성:', { topic, groupChatId, guestId });
-      
-      // 채팅방 확인
-      const groupChat = await storage.getGroupChatById(groupChatId);
-      if (!groupChat) {
-        return res.status(404).json({ message: 'Group chat not found' });
-      }
-      
-      // 🔒 보안: 요청자의 게스트 ID가 방의 생성자와 일치하는지 확인
-      if (groupChat.createdBy !== guestId) {
-        return res.status(403).json({ message: 'Access denied' });
-      }
-      
-      // 간단한 사회자 오프닝 메시지 생성
-      const openingMessage = `📰 **오늘의 토픽: ${topic}**\n\n여러분, 환영합니다! 이 주제에 대해 다양한 전문가들의 의견을 들어보겠습니다. 궁금한 점이 있으시면 자유롭게 질문해 주세요.`;
-      
-      // 시스템 메시지로 저장
-      await storage.createGroupChatMessage({
-        groupChatId,
-        senderId: null,
-        agentId: null,
-        content: openingMessage,
-        messageType: 'system',
-      });
-      
-      res.json({
-        opening: openingMessage,
-        topic,
-      });
-      
-    } catch (error: any) {
-      console.error('[🎙️ MODERATOR] 오프닝 생성 실패:', error);
-      res.status(500).json({ message: 'Failed to generate moderator opening' });
-    }
-  });
-
   // 그룹 채팅 API
   // 공개 채팅방 목록 조회 (더 구체적인 라우트를 먼저 정의)
   app.get('/api/group-chats/public', isAuthenticated, async (req: any, res) => {
@@ -5770,17 +5487,12 @@ export async function setupDocumentFix(app: Express) {
   // 임베드 채팅 메시지 전송 (익명 사용자, 인증 불필요)
   app.post('/api/embed/:embedCode/messages', async (req: any, res) => {
     try {
-      const rawEmbedCode = req.params.embedCode;
-      // 🔧 Fix: embedCode에서 ?topic=... 부분 제거
-      const embedCode = rawEmbedCode?.split('?')[0] || rawEmbedCode;
+      const embedCode = req.params.embedCode;
       const { content, senderName } = req.body;
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
 
-      console.log(`[🚀 EMBED POST] embedCode: ${embedCode}, content: ${content?.substring(0, 50)}..., guestToken: ${guestToken ? 'present' : 'missing'}`);
-
       if (!content || !content.trim()) {
-        console.log(`[🚀 EMBED POST] 400 - 빈 content`);
         return res.status(400).json({ message: "메시지 내용이 필요합니다." });
       }
 
@@ -14225,13 +13937,6 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         role: 'user',
       }).onConflictDoNothing(); // 이미 존재하면 무시
       
-      // 8.5. 채팅방의 기존 에이전트들을 자동으로 선택 (Global Saga 자동 질문 지원)
-      const roomAgents = await db.select({ agentId: groupChatAgents.agentId })
-        .from(groupChatAgents)
-        .where(eq(groupChatAgents.groupChatId, targetGroupChat.id));
-      const defaultSelectedAgents = roomAgents.map(a => a.agentId);
-      console.log(`[🎭 AUTO-SELECT] 채팅방 ${targetGroupChat.id}의 기본 에이전트 자동 선택: ${defaultSelectedAgents.length}개`);
-      
       // 9. DB에 Guest Session 저장
       const [savedSession] = await db.insert(guestSessions).values({
         token: guestToken,
@@ -14251,7 +13956,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         referrer: referrer || null,
         networkLatency: networkLatency || null,
         expiresAt,
-        selectedAgents: defaultSelectedAgents,
+        selectedAgents: [],
       }).returning();
       
       console.log('[✅ GUEST SESSION] 생성 완료:', {

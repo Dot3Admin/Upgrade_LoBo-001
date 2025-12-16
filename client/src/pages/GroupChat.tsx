@@ -608,28 +608,6 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   // ✅ hooks를 조건부 리턴 이전에 실행 (React hooks 규칙 준수)
   const { user } = useAuth();
   const { t, language } = useLanguage();
-  
-  // 🎯 SUMMON 게스트 지원: 로그인하지 않은 사용자도 접근 가능
-  const getGuestId = (): string => {
-    const GUEST_ID_KEY = 'summon_guest_id';
-    let guestId = localStorage.getItem(GUEST_ID_KEY);
-    if (!guestId) {
-      guestId = `guest_${crypto.randomUUID()}`;
-      localStorage.setItem(GUEST_ID_KEY, guestId);
-    }
-    return guestId;
-  };
-  const currentUserId = user?.id || getGuestId();
-  const isGuestUser = !user && !!currentUserId?.startsWith('guest_');
-  
-  // 🎯 SUMMON 토픽 파라미터 처리 (뉴스 카드에서 진입 시)
-  const [summonTopic] = useState<string | null>(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    return urlParams.get('topic');
-  });
-  const [showModeratorOpening, setShowModeratorOpening] = useState(!!summonTopic);
-  const [moderatorMessage, setModeratorMessage] = useState<string | null>(null);
-  const [isLoadingModerator, setIsLoadingModerator] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const isTablet = useIsTablet();
@@ -666,44 +644,6 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       setLocation('/');
     }
   }, [isValidGroupChatId, groupChatId, setLocation]);
-
-  // 🎯 SUMMON: 사회자 오프닝 생성 (뉴스 카드에서 진입 시)
-  useEffect(() => {
-    if (!summonTopic || !isValidGroupChatId || moderatorMessage) return;
-    
-    const generateModeratorOpening = async () => {
-      setIsLoadingModerator(true);
-      try {
-        // 사회자 오프닝 메시지 생성 API 호출
-        const response = await fetch('/api/summon/moderator-opening', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            topic: summonTopic,
-            groupChatId: parseInt(groupChatId!),
-            guestId: currentUserId,
-          }),
-        });
-        
-        if (response.ok) {
-          const data = await response.json();
-          setModeratorMessage(data.opening);
-          // 메시지 목록 갱신 (게스트는 SUMMON API 사용)
-          const messagesKey = isGuestUser 
-            ? [`/api/summon/room/${groupChatId}/messages`]
-            : [`/api/group-chats/${groupChatId}/messages`];
-          queryClient.invalidateQueries({ queryKey: messagesKey });
-        }
-      } catch (error) {
-        console.error('[SUMMON] 사회자 오프닝 생성 실패:', error);
-      } finally {
-        setIsLoadingModerator(false);
-        setShowModeratorOpening(false);
-      }
-    };
-    
-    generateModeratorOpening();
-  }, [summonTopic, isValidGroupChatId, groupChatId, currentUserId, moderatorMessage, queryClient]);
 
   const [message, setMessage] = useState("");
   const [isComposing, setIsComposing] = useState(false);
@@ -917,27 +857,14 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     renderedMessageIdsRef.current = renderedMessageIds;
   }, [queueState, tempToServerMap, renderedMessageIds]);
 
-  // 그룹 채팅 정보 조회 (🎯 SUMMON: 게스트 사용자는 별도 API 사용)
+  // 그룹 채팅 정보 조회
   const { data: groupChat, isLoading, isError, error } = useQuery<GroupChatWithDetails>({
-    queryKey: isGuestUser 
-      ? [`/api/summon/room/${groupChatId}`] 
-      : [`/api/group-chats/${groupChatId}`],
+    queryKey: [`/api/group-chats/${groupChatId}`],
     enabled: isValidGroupChatId,
-    queryFn: isGuestUser 
-      ? async () => {
-          const response = await fetch(`/api/summon/room/${groupChatId}`, {
-            headers: { 'X-Guest-Id': currentUserId || '' }
-          });
-          if (!response.ok) throw new Error('Failed to fetch room');
-          return response.json();
-        }
-      : undefined,
   });
 
   // ✅ 프리로딩된 캐시 우선 활용하여 빠른 로딩 제공
-  const messagesQueryKey = isGuestUser 
-    ? [`/api/summon/room/${groupChatId}/messages`]
-    : [`/api/group-chats/${groupChatId}/messages`];
+  const messagesQueryKey = [`/api/group-chats/${groupChatId}/messages`];
   
   const { data: rawMessages = [] } = useQuery<GroupChatMessage[]>({
     queryKey: messagesQueryKey,
@@ -946,15 +873,6 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     refetchOnMount: false, // 캐시된 데이터 먼저 표시
     refetchOnWindowFocus: false, // 윈도우 포커스 시 자동 재요청 비활성화
     refetchInterval: false, // 자동 새로고침 비활성화
-    queryFn: isGuestUser 
-      ? async () => {
-          const response = await fetch(`/api/summon/room/${groupChatId}/messages`, {
-            headers: { 'X-Guest-Id': currentUserId || '' }
-          });
-          if (!response.ok) throw new Error('Failed to fetch messages');
-          return response.json();
-        }
-      : undefined,
   });
 
   // ✅ 순수 계산 기반 메시지 정규화 (normalizeMessages 사용)
@@ -4329,7 +4247,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
               msg={msg}
               prevMsg={prevMsg}
               groupChatId={groupChatId!}
-              currentUserId={currentUserId}
+              currentUserId={user?.id}
               findAgentNameById={findAgentNameById}
               formatMessageTime={formatMessageTime}
               formatTimestamp={formatTimestamp}

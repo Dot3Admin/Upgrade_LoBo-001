@@ -9,9 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, Info, BookOpen, Users } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2 } from "lucide-react";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
@@ -27,8 +25,6 @@ import { BetHistoryModal } from "@/components/BetHistoryModal";
 import { PalantirInsightCard } from "@/components/PalantirInsightCard";
 import { MarketOverviewCard } from "@/components/MarketOverviewCard";
 import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
-import { NewsDetailModal } from "@/components/NewsDetailModal";
-import type { ConflictData } from "@/components/ConflictCard";
 
 interface Agent {
   id: number;
@@ -241,24 +237,6 @@ const cleanNewsTitle = (title: string): string => {
   
   return cleaned.trim();
 };
-
-// 📰 NewsItem -> ConflictData 변환 함수 (NewsDetailModal 호환용)
-const newsItemToConflictData = (news: NewsItem): ConflictData => ({
-  id: parseInt(news.id) || Date.now(),
-  originalTitle: news.title,
-  titleType: news.titleType || 'insight',
-  conflictTitle: news.transformedTitle || cleanNewsTitle(news.title),
-  sideA: news.sideA || null,
-  sideB: news.sideB || null,
-  insightContext: news.insightContext || null,
-  summary: news.verdictQuestion,
-  sourceUrl: news.sourceUrl || news.link,
-  category: news.section || null,
-  createdAt: news.pubDate,
-  controversyScore: news.controversyScore,
-  briefingA: news.briefingA,
-  briefingB: news.briefingB,
-});
 
 // 🎨 CSS 색상 이름 → rgba 변환 함수
 const getColorWithOpacity = (color: string, opacity: number): string => {
@@ -807,43 +785,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [newsOddsCache, setNewsOddsCache] = useState<Record<string, NewsOdds>>({});
   const [currentNewsForBetting, setCurrentNewsForBetting] = useState<NewsItem | null>(null);
   
-  // 📰 Deep Research Modal - 뉴스 기획기사 모달
-  const [selectedNewsForResearch, setSelectedNewsForResearch] = useState<NewsItem | null>(null);
-  const [isResearchModalOpen, setIsResearchModalOpen] = useState(false);
-  
-  // 🎯 Direct Chat Entry - 뉴스 카드 클릭 시 동작 분기
-  // - SUMMON 대화방 내부: 토픽을 질문으로 전송
-  // - 주식 대화방 또는 피드: 새 SUMMON 대화방 생성
-  const handleNewsCardClick = (news: NewsItem) => {
-    const topic = news.transformedTitle || news.title;
-    const sourceUrl = news.sourceUrl || news.link || '';
-    
-    // 주식 대화방인지 확인 (URL 경로로 구분)
-    const isStockDebatePage = window.location.pathname.startsWith('/stock-debate');
-    
-    // SUMMON 대화방 내부인 경우에만 질문 전송 (주식 대화방 제외)
-    if (embedCode && !isStockDebatePage) {
-      // 토픽을 질문으로 전송
-      sendMessageMutation.mutate(topic);
-      return;
-    }
-    
-    // 주식 대화방이거나 피드: SUMMON 페이지로 이동 - CallNAskPage가 템플릿 복제 및 세션 처리
-    window.location.href = `/callnask?topic=${encodeURIComponent(topic)}&sourceUrl=${encodeURIComponent(sourceUrl)}`;
-  };
-  
-  // 🎙️ Moderator Opening - 사회자 오프닝 (Global Saga 진입 시)
-  const [initialTopic, setInitialTopic] = useState<string | null>(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    return urlParams.get('topic');
-  });
-  const [hasShownModeratorOpening, setHasShownModeratorOpening] = useState(false);
-  const [hasAutoSentQuestion, setHasAutoSentQuestion] = useState(false); // 🚀 자동 질문 전송 여부
-  const [showInfoPanel, setShowInfoPanel] = useState(false);
-  const [archivistQuery, setArchivistQuery] = useState("");
-  const [archivistMessages, setArchivistMessages] = useState<Array<{role: 'archivist' | 'user', content: string}>>([]);
-  const [isArchivistLoading, setIsArchivistLoading] = useState(false);
-  
   // 🔮 Palantir Prediction - 대화방 내 예측 기능
   const [palantirRoundData, setPalantirRoundData] = useState<{
     id: number;
@@ -1259,73 +1200,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     retry: false,
   });
 
-  // 🎙️ Moderator Opening - 사회자 오프닝 메시지 (Global Saga 진입 시)
-  useEffect(() => {
-    if (initialTopic && !hasShownModeratorOpening && displayedMessages.length === 0 && messages.length === 0) {
-      setHasShownModeratorOpening(true);
-      
-      const moderatorMessage: Message = {
-        id: -1,
-        content: `환영합니다. 오늘의 주제는 **"${decodeURIComponent(initialTopic)}"**입니다.\n\n이 사건의 배경과 관련 인물들에 대해 자세히 알고 싶으시다면, 우측 상단의 **ℹ️ 정보 패널**에서 **AI 기록관**에게 물어보세요.\n\n아래 입력창에 궁금한 점을 입력하시면, 관련 전문가들의 다양한 시각을 들으실 수 있습니다.`,
-        senderName: '🎙️ 사회자 (Moderator)',
-        createdAt: new Date().toISOString(),
-      };
-      
-      setDisplayedMessages([moderatorMessage]);
-    }
-  }, [initialTopic, hasShownModeratorOpening, displayedMessages.length, messages.length]);
-
-  // 🚀 Auto-send Question - 사회자 오프닝 후 자동으로 첫 질문 전송
-  const autoSentRef = useRef(false);
-  const autoSendTimerRef = useRef<NodeJS.Timeout | null>(null);
-  
-  useEffect(() => {
-    // 조건: initialTopic이 있고, 사회자 오프닝이 표시되었고, 아직 자동 전송하지 않았으면
-    if (initialTopic && hasShownModeratorOpening && !autoSentRef.current && guestToken && embedCode) {
-      autoSentRef.current = true; // ref만 사용하여 중복 방지 (state 변경 없음)
-      
-      const decodedTopic = decodeURIComponent(initialTopic);
-      console.log(`[🚀 AUTO-SEND] 자동 질문 전송 예약: "${decodedTopic}"`);
-      
-      // 1.5초 후 자동으로 질문 전송 (사회자 오프닝 메시지가 표시된 후)
-      autoSendTimerRef.current = setTimeout(() => {
-        console.log(`[🚀 AUTO-SEND] fetch 직접 호출 시작...`);
-        setMessageInput('');
-        setIsWaitingForResponse(true);
-        setHasAutoSentQuestion(true);
-        
-        // 직접 fetch 호출 (form 의존성 제거)
-        fetch(`/api/embed/${embedCode}/messages`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${guestToken}`,
-            'Origin': window.location.origin
-          },
-          body: JSON.stringify({ content: decodedTopic })
-        }).then(response => {
-          if (response.ok) {
-            console.log(`[🚀 AUTO-SEND] 질문 전송 성공`);
-            queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
-          } else {
-            console.error(`[🚀 AUTO-SEND] 질문 전송 실패: ${response.status}`);
-            setIsWaitingForResponse(false);
-          }
-        }).catch(error => {
-          console.error(`[🚀 AUTO-SEND] 오류:`, error);
-          setIsWaitingForResponse(false);
-        });
-      }, 1500);
-    }
-    
-    // cleanup: 컴포넌트 언마운트 시에만 타이머 취소
-    return () => {
-      if (autoSendTimerRef.current && !autoSentRef.current) {
-        clearTimeout(autoSendTimerRef.current);
-      }
-    };
-  }, [initialTopic, hasShownModeratorOpening, guestToken, embedCode]); // hasAutoSentQuestion 제거
-
   // 🎬 Step 44: 순차 메시지 표시 로직 (메신저 스타일)
   // 새 메시지가 여러 개 도착하면 1.5~2초 간격으로 하나씩 표시
   const queuedIdsRef = useRef<Set<number>>(new Set()); // 🔧 Fix: 이미 큐에 추가된 ID 추적
@@ -1336,12 +1210,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     const currentIdsSignature = messages.map(m => m.id).join(',');
     const prevIdsSignature = lastMessageIdsRef.current;
     
-    // 🎙️ 사회자 오프닝 메시지 보존 체크 (id: -1)
-    const hasModeratorOpening = displayedMessages.some(m => m.id === -1);
-    
-    // 메시지가 비어있으면 UI 클리어 (단, 사회자 오프닝은 보존)
+    // 메시지가 비어있으면 UI 클리어
     if (!messages || messages.length === 0) {
-      if (!hasModeratorOpening && (displayedMessages.length > 0 || messageQueueRef.current.length > 0)) {
+      if (displayedMessages.length > 0 || messageQueueRef.current.length > 0) {
         console.log(`[🎬 Step 44] 메시지 클리어 감지, UI 리셋`);
         setDisplayedMessages([]);
         messageQueueRef.current = [];
@@ -2955,17 +2826,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <Share2 className="w-4 h-4" />
                 <span className="hidden sm:inline">{t('share')}</span>
               </button>
-              {/* ℹ️ 정보 패널 버튼 - Global Saga에서만 표시 */}
-              {initialTopic && (
-                <button
-                  onClick={() => setShowInfoPanel(true)}
-                  className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-amber-400 bg-slate-800 border border-amber-700/50 rounded-lg hover:bg-amber-900/30 hover:border-amber-600 transition-colors"
-                  data-testid="button-info-panel"
-                >
-                  <Info className="w-4 h-4" />
-                  <span className="hidden sm:inline">AI 기록관</span>
-                </button>
-              )}
               <div className="flex-1">
                 {renderSearchInputForm(true)}
               </div>
@@ -3163,8 +3023,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       country: countryConfig.name,
                                       countryCode: countryConfig.code,
                                     });
-                                    // 🎯 Direct Chat Entry - 모달 없이 바로 채팅 시작
-                                    handleNewsCardClick(news);
+                                    setCurrentNewsForBetting(news);
+                                    setStockQuoteData(null);
+                                    setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
+                                    const isFirstQuestion = displayedMessages.length === 0;
+                                    submitQuestion(
+                                      news.transformedTitle || cleanNewsTitle(news.title),
+                                      false,
+                                      news.sourceUrl || news.link,
+                                      news.transformedTitle || cleanNewsTitle(news.title),
+                                      news.title,
+                                      isFirstQuestion ? news : undefined
+                                    );
                                   }}
                                   className={`group w-full text-left bg-gradient-to-br from-slate-800 to-slate-900 border-2 ${
                                     index === 0 ? 'border-yellow-500/50 shadow-lg shadow-yellow-500/10' : 'border-slate-700'
@@ -3172,8 +3042,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     hover:border-cyan-500/50 hover:shadow-xl hover:shadow-cyan-500/10 hover:-translate-y-1
                                     active:scale-[0.98]
                                     focus:outline-none focus:ring-2 focus:ring-cyan-500/50
+                                    disabled:opacity-50 disabled:cursor-not-allowed
                                   `}
                                   data-testid={`featured-news-${news.id}`}
+                                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
                                 >
                                   {/* Featured Badge */}
                                   <div className="px-4 py-2 border-b border-slate-700 flex items-center justify-between bg-slate-800/50">
@@ -3237,11 +3109,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         country: countryConfig.name,
                                         countryCode: countryConfig.code,
                                       });
-                                      // 🎯 Direct Chat Entry - 모달 없이 바로 채팅 시작
-                                      handleNewsCardClick(news);
+                                      setCurrentNewsForBetting(news);
+                                      setStockQuoteData(null);
+                                      setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
+                                      const isFirstQuestion = displayedMessages.length === 0;
+                                      submitQuestion(
+                                        news.transformedTitle || cleanNewsTitle(news.title),
+                                        false,
+                                        news.sourceUrl || news.link,
+                                        news.transformedTitle || cleanNewsTitle(news.title),
+                                        news.title,
+                                        isFirstQuestion ? news : undefined
+                                      );
                                     }}
                                     className="group w-full text-left bg-slate-900/50 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 rounded-lg p-3 transition-all duration-200 flex items-center gap-3"
                                     data-testid={`news-item-${news.id}`}
+                                    disabled={sendMessageMutation.isPending || isWaitingForResponse}
                                   >
                                     <span className="text-lg flex-shrink-0">{currentCategory?.emoji || '🔥'}</span>
                                     <div className="flex-1 min-w-0">
@@ -3293,8 +3176,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     country: countryConfig.name,
                                     countryCode: countryConfig.code,
                                   });
-                                  // 🎯 Direct Chat Entry - 모달 없이 바로 채팅 시작
-                                  handleNewsCardClick(recommendedNews);
+                                  setCurrentNewsForBetting(recommendedNews);
+                                  setStockQuoteData(null);
+                                  setMessageInput(recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title));
+                                  const isFirstQuestion = displayedMessages.length === 0;
+                                  submitQuestion(
+                                    recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title),
+                                    false,
+                                    recommendedNews.sourceUrl || recommendedNews.link,
+                                    recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title),
+                                    recommendedNews.title,
+                                    isFirstQuestion ? recommendedNews : undefined
+                                  );
                                 }}
                                 className={`w-full text-left rounded-xl overflow-hidden transition-all duration-200
                                   ${isCategoryCompleted 
@@ -3346,16 +3239,28 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   country: countryConfig.name,
                                   countryCode: countryConfig.code,
                                 });
-                                // 🎯 Direct Chat Entry - 모달 없이 바로 채팅 시작
-                                handleNewsCardClick(news);
+                                setCurrentNewsForBetting(news);
+                                setStockQuoteData(null);
+                                setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
+                                const isFirstQuestion = displayedMessages.length === 0;
+                                submitQuestion(
+                                  news.transformedTitle || cleanNewsTitle(news.title),
+                                  false,
+                                  news.sourceUrl || news.link,
+                                  news.transformedTitle || cleanNewsTitle(news.title),
+                                  news.title,
+                                  isFirstQuestion ? news : undefined
+                                );
                               }}
                               className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 
                                 hover:border-slate-600 hover:bg-slate-800/70 hover:shadow-lg hover:shadow-slate-900/50 hover:-translate-y-0.5
                                 active:scale-[0.98] active:shadow-md active:translate-y-0 active:bg-slate-800
                                 focus:outline-none focus:ring-2 focus:ring-cyan-500/50
+                                disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none
                                 border-l-2 border-l-cyan-500
                               `}
                               data-testid={`news-item-${news.id}`}
+                              disabled={sendMessageMutation.isPending || isWaitingForResponse}
                             >
                               <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between bg-slate-900">
                                 <div className="flex items-center gap-2">
@@ -4253,158 +4158,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           ghostUserId={ghostWallet.userId || undefined}
         />
       )}
-
-      {/* 📰 Deep Research Modal - 뉴스 기획기사 */}
-      <NewsDetailModal
-        isOpen={isResearchModalOpen}
-        onClose={() => {
-          setIsResearchModalOpen(false);
-          setSelectedNewsForResearch(null);
-        }}
-        conflict={selectedNewsForResearch ? newsItemToConflictData(selectedNewsForResearch) : null}
-        onStartChat={(topic) => {
-          if (selectedNewsForResearch) {
-            setCurrentNewsForBetting(selectedNewsForResearch);
-            setStockQuoteData(null);
-            setMessageInput(topic);
-            const isFirstQuestion = displayedMessages.length === 0;
-            submitQuestion(
-              topic,
-              false,
-              selectedNewsForResearch.sourceUrl || selectedNewsForResearch.link,
-              topic,
-              selectedNewsForResearch.title,
-              isFirstQuestion ? selectedNewsForResearch : undefined
-            );
-          }
-        }}
-      />
-
-      {/* 📚 AI 기록관 정보 패널 - Global Saga 전용 */}
-      <Sheet open={showInfoPanel} onOpenChange={setShowInfoPanel}>
-        <SheetContent side="right" className="w-[400px] sm:w-[540px] bg-slate-900 border-l border-slate-700 p-0">
-          <SheetHeader className="px-6 py-4 border-b border-slate-700 bg-slate-800">
-            <SheetTitle className="flex items-center gap-2 text-amber-400">
-              <BookOpen className="w-5 h-5" />
-              <span>AI 기록관 (Archivist)</span>
-            </SheetTitle>
-          </SheetHeader>
-          
-          <div className="flex flex-col h-[calc(100vh-80px)]">
-            {/* 주제 표시 */}
-            {initialTopic && (
-              <div className="px-6 py-3 bg-slate-800/50 border-b border-slate-700">
-                <p className="text-xs text-slate-400 mb-1">현재 주제</p>
-                <p className="text-sm font-medium text-white">{decodeURIComponent(initialTopic)}</p>
-              </div>
-            )}
-            
-            {/* 대화 영역 */}
-            <ScrollArea className="flex-1 px-6 py-4">
-              <div className="space-y-4">
-                {/* 기록관 인사말 */}
-                <div className="flex gap-3">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-amber-900/50 border border-amber-600/50 flex items-center justify-center">
-                    <span className="text-lg">📜</span>
-                  </div>
-                  <div className="flex-1 bg-slate-800 rounded-lg rounded-tl-none p-4 border border-slate-700">
-                    <p className="text-sm text-slate-300">
-                      안녕하세요, AI 기록관입니다. 이 사건의 역사적 배경, 관련 인물, 또는 맥락에 대해 궁금한 점을 물어보세요.
-                    </p>
-                  </div>
-                </div>
-                
-                {/* 대화 메시지 */}
-                {archivistMessages.map((msg, idx) => (
-                  <div key={idx} className={`flex gap-3 ${msg.role === 'user' ? 'flex-row-reverse' : ''}`}>
-                    {msg.role === 'archivist' && (
-                      <div className="flex-shrink-0 w-10 h-10 rounded-full bg-amber-900/50 border border-amber-600/50 flex items-center justify-center">
-                        <span className="text-lg">📜</span>
-                      </div>
-                    )}
-                    <div className={`flex-1 max-w-[80%] rounded-lg p-4 ${
-                      msg.role === 'user' 
-                        ? 'bg-cyan-900/50 border border-cyan-700/50 rounded-tr-none ml-auto' 
-                        : 'bg-slate-800 border border-slate-700 rounded-tl-none'
-                    }`}>
-                      <p className="text-sm text-slate-300 whitespace-pre-wrap">{msg.content}</p>
-                    </div>
-                  </div>
-                ))}
-                
-                {/* 로딩 표시 */}
-                {isArchivistLoading && (
-                  <div className="flex gap-3">
-                    <div className="flex-shrink-0 w-10 h-10 rounded-full bg-amber-900/50 border border-amber-600/50 flex items-center justify-center">
-                      <span className="text-lg">📜</span>
-                    </div>
-                    <div className="flex-1 bg-slate-800 rounded-lg rounded-tl-none p-4 border border-slate-700">
-                      <div className="flex items-center gap-2 text-slate-400">
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span className="text-sm">기록을 검색하는 중...</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </ScrollArea>
-            
-            {/* 입력 영역 */}
-            <div className="px-6 py-4 border-t border-slate-700 bg-slate-800">
-              <form onSubmit={async (e) => {
-                e.preventDefault();
-                if (!archivistQuery.trim() || isArchivistLoading) return;
-                
-                const userQuestion = archivistQuery.trim();
-                setArchivistQuery("");
-                setArchivistMessages(prev => [...prev, { role: 'user', content: userQuestion }]);
-                setIsArchivistLoading(true);
-                
-                try {
-                  const response = await fetch('/api/archivist/query', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      topic: initialTopic ? decodeURIComponent(initialTopic) : '',
-                      question: userQuestion
-                    })
-                  });
-                  
-                  if (response.ok) {
-                    const data = await response.json();
-                    setArchivistMessages(prev => [...prev, { role: 'archivist', content: data.answer }]);
-                  } else {
-                    setArchivistMessages(prev => [...prev, { role: 'archivist', content: '죄송합니다. 정보를 찾는 데 문제가 발생했습니다.' }]);
-                  }
-                } catch (error) {
-                  console.error('Archivist query error:', error);
-                  setArchivistMessages(prev => [...prev, { role: 'archivist', content: '죄송합니다. 연결에 문제가 발생했습니다.' }]);
-                } finally {
-                  setIsArchivistLoading(false);
-                }
-              }} className="flex gap-2">
-                <Input
-                  value={archivistQuery}
-                  onChange={(e) => setArchivistQuery(e.target.value)}
-                  placeholder="기록관에게 질문하기..."
-                  className="flex-1 bg-slate-700 border-slate-600 text-white placeholder:text-slate-400"
-                  disabled={isArchivistLoading}
-                  data-testid="input-archivist-query"
-                />
-                <Button 
-                  type="submit" 
-                  size="icon"
-                  disabled={!archivistQuery.trim() || isArchivistLoading}
-                  className="bg-amber-600 hover:bg-amber-700 text-white"
-                  data-testid="button-archivist-send"
-                >
-                  <Send className="w-4 h-4" />
-                </Button>
-              </form>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
 
     </div>
   );

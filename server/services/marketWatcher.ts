@@ -9,18 +9,11 @@
  */
 
 import YahooFinance from 'yahoo-finance2';
-import { GoogleGenerativeAI } from '@google/generative-ai';
 
 const yahooFinance = new YahooFinance();
 
-// Gemini AI 초기화 (브리핑 생성용)
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
-
 // 이전 주기의 surgeReason 캐시 (상태 유지 시 재검색 방지)
 let previousSurgeReasons: Map<string, { reason: string; status: 'UP' | 'DOWN' }> = new Map();
-
-// 브리핑 캐시 (장 마감 후에도 유지)
-let cachedBriefing: { text: string; tickers: string[] } | null = null;
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 🎯 인터페이스 정의
@@ -56,8 +49,6 @@ export interface MarketOverview {
   spyChangePercent: number | null; // 시장 기준 (S&P 500 ETF)
   lastUpdated: string;
   isMarketOpen: boolean;
-  briefing?: string; // AI 생성 시장 브리핑 (장 시간에만 업데이트)
-  briefingTickers?: string[]; // 브리핑에서 언급된 종목들
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -410,103 +401,6 @@ function generateSummary(indices: IndexData[], mood: MarketMood): { en: string; 
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 🎯 AI 시장 브리핑 생성 (장 시간에만 LLM 호출)
-// ═══════════════════════════════════════════════════════════════════════════
-
-/**
- * AI가 시장 상황을 종합 분석하여 3문장 브리핑 생성
- * - 비용 절감: 미국 정규장 시간(09:30~16:00 ET)에만 LLM 호출
- * - 장 마감 후: 마지막 브리핑 캐시 유지
- */
-async function generateMarketBriefing(
-  indices: IndexData[],
-  mood: MarketMood,
-  topMovers: TopMover[]
-): Promise<{ text: string; tickers: string[] } | null> {
-  // 장 시간이 아니면 캐시된 브리핑 반환
-  if (!isUSMarketOpen()) {
-    console.log('[MarketWatcher] 💤 Market closed, using cached briefing');
-    return cachedBriefing;
-  }
-  
-  // API 키 확인
-  if (!process.env.GEMINI_API_KEY) {
-    console.log('[MarketWatcher] ⚠️ No Gemini API key, skipping briefing');
-    return cachedBriefing;
-  }
-  
-  try {
-    // 4대 지수 현황 문자열
-    const indicesInfo = indices
-      .filter(i => i.changePercent !== null)
-      .map(i => `${i.nameKo}(${i.name}): ${i.changePercent! > 0 ? '+' : ''}${i.changePercent!.toFixed(2)}%`)
-      .join('\n');
-    
-    // Top Movers 정보 문자열
-    const moversInfo = topMovers.length > 0
-      ? topMovers.map(m => 
-          `${m.ticker} (${m.name}): ${m.changePercent > 0 ? '+' : ''}${m.changePercent.toFixed(2)}%${m.surgeReason ? ` - "${m.surgeReason}"` : ''}`
-        ).join('\n')
-      : '특별한 급등/급락 종목 없음';
-    
-    // Mood 한글 변환
-    const moodKo: Record<MarketMood, string> = {
-      'VERY_BULL': '강한 상승장 🚀',
-      'BULL': '상승장 📈',
-      'BEAR': '하락장 📉',
-      'VERY_BEAR': '강한 하락장 🔻',
-      'MIXED': '혼조세 ↔️'
-    };
-    
-    const prompt = `너는 베테랑 시황 캐스터야. 아래 데이터를 바탕으로 2~3문장의 짧은 '시장 종합 브리핑'을 작성해.
-
-[오늘의 시장 분위기]
-${moodKo[mood]}
-
-[4대 지수 현황]
-${indicesInfo}
-
-[주요 등락 종목]
-${moversInfo}
-
-작성 규칙:
-1. 전체적인 분위기(Mood)를 먼저 간단히 언급
-2. 상승/하락을 주도하는 주요 종목의 원인을 엮어서 설명
-3. 종목명(TSLA, COIN 등)을 자연스럽게 언급
-4. 한국어로 작성, 존댓말 사용
-5. 최대 3문장, 200자 이내로 간결하게
-
-시장 브리핑:`;
-
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
-    const result = await model.generateContent({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        maxOutputTokens: 200,
-        temperature: 0.7,
-      },
-    });
-    
-    const briefingText = result.response.text().trim();
-    
-    // 브리핑에서 언급된 종목 추출 (POPULAR_STOCKS에서 매칭)
-    const mentionedTickers = POPULAR_STOCKS.filter(ticker => 
-      briefingText.includes(ticker)
-    );
-    
-    // 캐시 업데이트
-    cachedBriefing = { text: briefingText, tickers: mentionedTickers };
-    
-    console.log(`[MarketWatcher] 🎙️ Briefing generated (${briefingText.length} chars, tickers: ${mentionedTickers.join(', ') || 'none'})`);
-    
-    return cachedBriefing;
-  } catch (error: any) {
-    console.error('[MarketWatcher] ❌ Briefing generation failed:', error?.message);
-    return cachedBriefing; // 실패 시 캐시된 브리핑 반환
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
 // 🎯 메인 업데이트 함수
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -532,9 +426,6 @@ export async function updateMarketData(): Promise<MarketOverview> {
   // Summary 생성
   const summaryTexts = generateSummary(indices, mood);
   
-  // AI 브리핑 생성 (장 시간에만)
-  const briefingResult = await generateMarketBriefing(indices, mood, topMovers);
-  
   const marketData: MarketOverview = {
     indices,
     mood,
@@ -543,9 +434,7 @@ export async function updateMarketData(): Promise<MarketOverview> {
     topMovers,
     spyChangePercent: spyChange,
     lastUpdated: new Date().toISOString(),
-    isMarketOpen: isUSMarketOpen(),
-    briefing: briefingResult?.text,
-    briefingTickers: briefingResult?.tickers
+    isMarketOpen: isUSMarketOpen()
   };
   
   cachedMarketData = marketData;
