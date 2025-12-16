@@ -811,6 +811,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [selectedNewsForResearch, setSelectedNewsForResearch] = useState<NewsItem | null>(null);
   const [isResearchModalOpen, setIsResearchModalOpen] = useState(false);
   
+  // 🎯 Direct Chat Entry - 뉴스 카드 클릭 시 모달 없이 바로 채팅 시작
+  const handleNewsCardClick = (news: NewsItem) => {
+    const topic = news.transformedTitle || news.title;
+    const sourceUrl = news.sourceUrl || news.link || '';
+    
+    // URL 이동으로 채팅 시작 (새로운 채팅방 초기화)
+    window.location.href = `/summon?topic=${encodeURIComponent(topic)}&sourceUrl=${encodeURIComponent(sourceUrl)}`;
+  };
+  
   // 🎙️ Moderator Opening - 사회자 오프닝 (Global Saga 진입 시)
   const [initialTopic, setInitialTopic] = useState<string | null>(() => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -3087,9 +3096,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       country: countryConfig.name,
                                       countryCode: countryConfig.code,
                                     });
-                                    // 📰 Deep Research Modal 열기
-                                    setSelectedNewsForResearch(news);
-                                    setIsResearchModalOpen(true);
+                                    // 🎯 Direct Chat Entry - 모달 없이 바로 채팅 시작
+                                    handleNewsCardClick(news);
                                   }}
                                   className={`group w-full text-left bg-gradient-to-br from-slate-800 to-slate-900 border-2 ${
                                     index === 0 ? 'border-yellow-500/50 shadow-lg shadow-yellow-500/10' : 'border-slate-700'
@@ -3162,9 +3170,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         country: countryConfig.name,
                                         countryCode: countryConfig.code,
                                       });
-                                      // 📰 Deep Research Modal 열기
-                                      setSelectedNewsForResearch(news);
-                                      setIsResearchModalOpen(true);
+                                      // 🎯 Direct Chat Entry - 모달 없이 바로 채팅 시작
+                                      handleNewsCardClick(news);
                                     }}
                                     className="group w-full text-left bg-slate-900/50 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 rounded-lg p-3 transition-all duration-200 flex items-center gap-3"
                                     data-testid={`news-item-${news.id}`}
@@ -3219,9 +3226,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     country: countryConfig.name,
                                     countryCode: countryConfig.code,
                                   });
-                                  // 📰 Deep Research Modal 열기
-                                  setSelectedNewsForResearch(recommendedNews);
-                                  setIsResearchModalOpen(true);
+                                  // 🎯 Direct Chat Entry - 모달 없이 바로 채팅 시작
+                                  handleNewsCardClick(recommendedNews);
                                 }}
                                 className={`w-full text-left rounded-xl overflow-hidden transition-all duration-200
                                   ${isCategoryCompleted 
@@ -3273,9 +3279,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   country: countryConfig.name,
                                   countryCode: countryConfig.code,
                                 });
-                                // 📰 Deep Research Modal 열기
-                                setSelectedNewsForResearch(news);
-                                setIsResearchModalOpen(true);
+                                // 🎯 Direct Chat Entry - 모달 없이 바로 채팅 시작
+                                handleNewsCardClick(news);
                               }}
                               className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 
                                 hover:border-slate-600 hover:bg-slate-800/70 hover:shadow-lg hover:shadow-slate-900/50 hover:-translate-y-0.5
