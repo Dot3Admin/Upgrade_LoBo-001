@@ -81,6 +81,13 @@ Key features include:
   - `getMarketContextForAI()` generates market context string for AI debate prompts
   - API endpoints: `/api/market` (full data), `/api/market/card` (dashboard format), `/api/market/refresh` (manual trigger)
   - Context injection in `orchestratorService.ts` adds market mood and surge alerts to debate scenarios
+- **Market Anomaly Cache Bypass (Step 121)**: Intelligent cache invalidation for critical stock movements:
+  - `getStockStatus(ticker)` classifies stock: SURGE (≥5% change OR ≥3% market outperformance), INVERSE (≥3% market divergence), NORMAL
+  - `extractTickerFromQuestion()` detects US tickers from Korean/English questions (e.g., "테슬라 주가" → "TSLA")
+  - Cache bypass triggers **before** cache lookup when SURGE/INVERSE detected
+  - `isUrgent` and `anomalyInfo` flags propagate through streaming and fallback paths
+  - `urgentMarketHeader` injects "속보 (Breaking News)" tone into AI prompts with ticker/status/reason context
+  - Cost strategy: $0 during normal markets, tokens spent only when anomalies force fresh generation
 - **Gamified Prediction Market (Ghost Wallet System)**: Anonymous betting on news outcomes using virtual MANA currency:
   - **Ghost Wallet**: UUID-based no-login economy. New users get 1000 MANA. Stored in localStorage + PostgreSQL (`ghost_users` table).
   - **6 Betting Types**: TRUTH (factual claims), MARKET (stock/price predictions), VERSUS (competition outcomes), TIMELINE (event timing), OVER_UNDER (numeric thresholds), OUTCOME (event results). AI-classified by Gemini.
