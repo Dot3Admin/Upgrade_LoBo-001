@@ -521,7 +521,7 @@ export async function getStockStatus(ticker: string): Promise<StockAnomalyResult
     };
   }
   
-  // SURGE: 5% 이상 급등/급락
+  // SURGE 조건 1: 5% 이상 급등/급락 (절대값)
   if (Math.abs(stockChange) >= 5) {
     const direction = stockChange > 0 ? '급등' : '급락';
     console.log(`[MarketWatcher] 🚨 SURGE detected: ${normalizedTicker} ${stockChange.toFixed(2)}% (${direction})`);
@@ -532,6 +532,22 @@ export async function getStockStatus(ticker: string): Promise<StockAnomalyResult
       marketChange,
       reason: `${direction} ${Math.abs(stockChange).toFixed(1)}%`
     };
+  }
+  
+  // SURGE 조건 2: 시장 대비 3% 이상 outperformance (절대값 5% 미만이어도)
+  if (marketChange !== null) {
+    const outperformance = stockChange - marketChange;
+    if (Math.abs(outperformance) >= 3) {
+      const direction = outperformance > 0 ? '아웃퍼폼' : '언더퍼폼';
+      console.log(`[MarketWatcher] 🚨 SURGE (outperformance) detected: ${normalizedTicker} ${stockChange.toFixed(2)}% vs Market ${marketChange.toFixed(2)}% (${direction} ${outperformance.toFixed(2)}%)`);
+      return {
+        status: 'SURGE',
+        ticker: normalizedTicker,
+        stockChange,
+        marketChange,
+        reason: `시장 대비 ${direction} ${Math.abs(outperformance).toFixed(1)}% (종목 ${stockChange >= 0 ? '+' : ''}${stockChange.toFixed(1)}%, 시장 ${marketChange >= 0 ? '+' : ''}${marketChange.toFixed(1)}%)`
+      };
+    }
   }
   
   // INVERSE: 시장과 반대 방향 (차이 3% 이상)
