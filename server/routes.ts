@@ -6048,10 +6048,47 @@ export async function setupDocumentFix(app: Express) {
       // 캐시는 URL/질문 해시 기반으로 24시간 유지, VIP 변경 시 관리자가 수동 삭제
       // ═══════════════════════════════════════════════════════════════════════════════
       let skipCache = false;
+      let isUrgent = false; // 🚨 시장 급등/급락 시 "속보" 톤으로 전환
+      let anomalyInfo: { ticker: string; status: string; reason: string } | null = null;
+      
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 🚨 Step 121: Market Anomaly Detection - 급등/급락 시 캐시 무효화
+      // SURGE (5%+) 또는 INVERSE (시장 역행 3%+) 감지 시 캐시 무시하고 새로 생성
+      // 비용 전략: 정상 시장에선 캐시 활용 (0원), 비상 시에만 LLM 토큰 소비
+      // ═══════════════════════════════════════════════════════════════════════════════
+      try {
+        const { extractTickerFromQuestion, getStockStatus } = await import('./services/marketWatcher');
+        
+        // 질문에서 미국 주식 티커 추출 (예: "테슬라 주가 전망" → "TSLA")
+        const detectedTicker = extractTickerFromQuestion(question.trim()) || 
+                               (searchQuery ? extractTickerFromQuestion(searchQuery) : null);
+        
+        if (detectedTicker) {
+          console.log(`[🚨 Step 121] Detected US stock ticker: ${detectedTicker} from question`);
+          
+          const stockStatus = await getStockStatus(detectedTicker);
+          console.log(`[🚨 Step 121] Stock status for ${detectedTicker}: ${stockStatus.status} (${stockStatus.reason})`);
+          
+          if (stockStatus.status === 'SURGE' || stockStatus.status === 'INVERSE') {
+            skipCache = true;
+            isUrgent = true;
+            anomalyInfo = {
+              ticker: stockStatus.ticker,
+              status: stockStatus.status,
+              reason: stockStatus.reason
+            };
+            console.log(`[🚨 Step 121] ⚠️ CACHE BYPASS: ${stockStatus.status} detected for ${detectedTicker} - forcing fresh debate generation`);
+          }
+        }
+      } catch (anomalyError) {
+        console.error('[🚨 Step 121] Market anomaly check failed (continuing with cache):', anomalyError);
+        // 에러 발생 시 캐시 사용 계속 (안전한 폴백)
+      }
+      
       try {
         const cachedDebate = await debateCacheService.get(sourceUrl || null, question.trim());
         
-        if (cachedDebate && !isFollowUp && !mainCharacter) {
+        if (cachedDebate && !isFollowUp && !mainCharacter && !skipCache) {
           console.log(`[🎭 Step 84] ⚡ DEBATE CACHE HIT! ${cachedDebate.turnCount}턴, hits: ${cachedDebate.hitCount}`);
           
           // 🎯 Step 100b Fix: broadcastStreamingChunk + broadcastStreamingComplete 사용으로 동일한 UI 형식 유지
@@ -6861,7 +6898,9 @@ export async function setupDocumentFix(app: Express) {
               { 
                 languageCode,
                 searchQuery: searchQuery || undefined,  // 🎯 Dual-Track: Use original title for search
-                displayTopic: displayTopic || undefined  // 🎯 Dual-Track: Use AI hook for persona
+                displayTopic: displayTopic || undefined,  // 🎯 Dual-Track: Use AI hook for persona
+                isUrgent,  // 🚨 Step 121: Market anomaly detected - use "속보" tone
+                anomalyInfo  // 🚨 Step 121: Stock ticker/status/reason for urgent context
               }
             );
             
@@ -6878,7 +6917,9 @@ export async function setupDocumentFix(app: Express) {
               { 
                 languageCode,
                 searchQuery: searchQuery || undefined,
-                displayTopic: displayTopic || undefined
+                displayTopic: displayTopic || undefined,
+                isUrgent,  // 🚨 Step 121: Fallback path also needs urgent mode
+                anomalyInfo  // 🚨 Step 121: Stock status for urgent context
               }
             );
             

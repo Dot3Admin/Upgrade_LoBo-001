@@ -458,3 +458,159 @@ export function isSurging(changePercent: number): boolean {
   // 5% 이상 급등 OR 시장 대비 3% 초과
   return Math.abs(changePercent) >= 5 || outperformance >= 3;
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 Stock Anomaly Detection (캐시 무효화 트리거용)
+// ═══════════════════════════════════════════════════════════════════════════
+
+export type StockStatus = 'SURGE' | 'INVERSE' | 'NORMAL';
+
+export interface StockAnomalyResult {
+  status: StockStatus;
+  ticker: string;
+  stockChange: number | null;
+  marketChange: number | null;
+  reason: string;
+}
+
+/**
+ * 🚨 특정 종목의 시장 상태를 분석하여 Anomaly 감지
+ * 
+ * - SURGE: 5% 이상 급등/급락
+ * - INVERSE: 시장과 반대 방향 (시장 하락인데 상승 OR 시장 상승인데 하락, 차이 3% 이상)
+ * - NORMAL: 일반적인 움직임
+ * 
+ * @param ticker 종목 티커 (예: 'TSLA')
+ * @returns StockAnomalyResult
+ */
+export async function getStockStatus(ticker: string): Promise<StockAnomalyResult> {
+  const normalizedTicker = ticker.toUpperCase().trim();
+  
+  // 1. 캐시된 시장 데이터 확인
+  const marketData = getMarketData();
+  const marketChange = marketData?.spyChangePercent ?? null;
+  const marketMood = marketData?.mood ?? 'MIXED';
+  
+  // 2. 캐시된 TopMovers에서 해당 종목 찾기 (무료)
+  const cachedMover = marketData?.topMovers.find(m => m.ticker === normalizedTicker);
+  
+  let stockChange: number | null = null;
+  
+  if (cachedMover) {
+    stockChange = cachedMover.changePercent;
+    console.log(`[MarketWatcher] 📊 ${normalizedTicker} found in TopMovers cache: ${stockChange?.toFixed(2)}%`);
+  } else {
+    // 3. TopMovers에 없으면 Yahoo Finance에서 실시간 조회 (비용 발생하지만 필요한 경우만)
+    try {
+      const quote = await yahooFinance.quote(normalizedTicker) as any;
+      stockChange = quote?.regularMarketChangePercent ?? null;
+      console.log(`[MarketWatcher] 📡 ${normalizedTicker} fetched from Yahoo: ${stockChange?.toFixed(2)}%`);
+    } catch (error: any) {
+      console.warn(`[MarketWatcher] ⚠️ Failed to fetch ${normalizedTicker}:`, error?.message);
+    }
+  }
+  
+  // 4. Anomaly 판정
+  if (stockChange === null) {
+    return {
+      status: 'NORMAL',
+      ticker: normalizedTicker,
+      stockChange: null,
+      marketChange,
+      reason: 'Unable to fetch stock data'
+    };
+  }
+  
+  // SURGE: 5% 이상 급등/급락
+  if (Math.abs(stockChange) >= 5) {
+    const direction = stockChange > 0 ? '급등' : '급락';
+    console.log(`[MarketWatcher] 🚨 SURGE detected: ${normalizedTicker} ${stockChange.toFixed(2)}% (${direction})`);
+    return {
+      status: 'SURGE',
+      ticker: normalizedTicker,
+      stockChange,
+      marketChange,
+      reason: `${direction} ${Math.abs(stockChange).toFixed(1)}%`
+    };
+  }
+  
+  // INVERSE: 시장과 반대 방향 (차이 3% 이상)
+  if (marketChange !== null) {
+    const isMarketDown = marketChange < -0.5; // 시장 0.5% 이상 하락
+    const isMarketUp = marketChange > 0.5;    // 시장 0.5% 이상 상승
+    const isStockUp = stockChange > 0.5;
+    const isStockDown = stockChange < -0.5;
+    const divergence = Math.abs(stockChange - marketChange);
+    
+    // 시장 하락 + 종목 상승 (디커플링)
+    if (isMarketDown && isStockUp && divergence >= 3) {
+      console.log(`[MarketWatcher] 🚨 INVERSE detected: ${normalizedTicker} +${stockChange.toFixed(2)}% vs Market ${marketChange.toFixed(2)}% (디커플링 상승)`);
+      return {
+        status: 'INVERSE',
+        ticker: normalizedTicker,
+        stockChange,
+        marketChange,
+        reason: `시장 역행 상승 (시장 ${marketChange.toFixed(1)}%, 종목 +${stockChange.toFixed(1)}%)`
+      };
+    }
+    
+    // 시장 상승 + 종목 하락 (언더퍼폼)
+    if (isMarketUp && isStockDown && divergence >= 3) {
+      console.log(`[MarketWatcher] 🚨 INVERSE detected: ${normalizedTicker} ${stockChange.toFixed(2)}% vs Market +${marketChange.toFixed(2)}% (언더퍼폼)`);
+      return {
+        status: 'INVERSE',
+        ticker: normalizedTicker,
+        stockChange,
+        marketChange,
+        reason: `시장 역행 하락 (시장 +${marketChange.toFixed(1)}%, 종목 ${stockChange.toFixed(1)}%)`
+      };
+    }
+  }
+  
+  // NORMAL: 일반적인 움직임
+  return {
+    status: 'NORMAL',
+    ticker: normalizedTicker,
+    stockChange,
+    marketChange,
+    reason: '정상 범위 내 움직임'
+  };
+}
+
+/**
+ * 🔍 티커 추출 헬퍼 - 질문에서 US 주식 티커 감지
+ */
+export function extractTickerFromQuestion(question: string): string | null {
+  // 패턴 1: 괄호 안의 티커 (예: "테슬라(TSLA)", "Tesla, Inc. (TSLA)")
+  const parenMatch = question.match(/\(([A-Z]{1,5})\)/);
+  if (parenMatch) return parenMatch[1];
+  
+  // 패턴 2: 티커 뒤에 "주가", "stock" 등 (예: "TSLA 주가", "NVDA stock")
+  const tickerKeywordMatch = question.match(/\b([A-Z]{2,5})\s*(?:주가|stock|주식|shares)/i);
+  if (tickerKeywordMatch) return tickerKeywordMatch[1].toUpperCase();
+  
+  // 패턴 3: 잘 알려진 종목명 → 티커 매핑
+  const companyMap: Record<string, string> = {
+    '테슬라': 'TSLA', 'tesla': 'TSLA',
+    '애플': 'AAPL', 'apple': 'AAPL',
+    '엔비디아': 'NVDA', 'nvidia': 'NVDA',
+    '마이크로소프트': 'MSFT', 'microsoft': 'MSFT',
+    '아마존': 'AMZN', 'amazon': 'AMZN',
+    '구글': 'GOOGL', 'google': 'GOOGL', 'alphabet': 'GOOGL',
+    '메타': 'META', 'meta': 'META', 'facebook': 'META',
+    '팔란티어': 'PLTR', 'palantir': 'PLTR',
+    '코인베이스': 'COIN', 'coinbase': 'COIN',
+    '브로드컴': 'AVGO', 'broadcom': 'AVGO',
+    '넷플릭스': 'NFLX', 'netflix': 'NFLX',
+    'amd': 'AMD', 'AMD': 'AMD'
+  };
+  
+  const lowerQ = question.toLowerCase();
+  for (const [keyword, ticker] of Object.entries(companyMap)) {
+    if (lowerQ.includes(keyword.toLowerCase())) {
+      return ticker;
+    }
+  }
+  
+  return null;
+}

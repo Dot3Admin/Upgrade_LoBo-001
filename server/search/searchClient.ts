@@ -4373,6 +4373,8 @@ export async function generateDebateScenarioStream(
     searchQuery?: string;    // 🎯 Dual-Track: Original RSS Title for Google Search
     displayTopic?: string;   // 🎯 Dual-Track: AI Hook for Persona/Tone
     newsContent?: string;    // 🎭 VIP Detection: Full news content for dynamic persona casting
+    isUrgent?: boolean;      // 🚨 Step 121: Market anomaly detected - use "속보" tone
+    anomalyInfo?: { ticker: string; status: string; reason: string } | null;  // 🚨 Step 121: Stock status details
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -4575,6 +4577,44 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
     console.log(`[🌐 MarketContext] Injected into debate prompt: mood=${marketOverview.mood}, SPY=${spyChangeStr}`);
   }
 
+  // 🚨 Step 121: Urgent Market Alert Header - 급등/급락 시 "속보" 톤으로 토론 진행
+  let urgentMarketHeader = '';
+  if (options?.isUrgent && options?.anomalyInfo) {
+    const { ticker, status, reason } = options.anomalyInfo;
+    const statusEmoji = status === 'SURGE' ? '🚀' : '🔄';
+    const statusKo = status === 'SURGE' ? '급등/급락 감지' : '시장 역행 감지';
+    const statusEn = status === 'SURGE' ? 'SURGE DETECTED' : 'MARKET INVERSE DETECTED';
+    
+    urgentMarketHeader = isKoreanLang
+      ? `\n🚨 **[속보! ${statusEmoji} ${statusKo}]**
+⚠️ **${ticker}**: ${reason}
+📢 **긴급 모드**: 이 상황은 실시간으로 변화 중입니다!
+
+💡 **토론 지시사항 (속보 톤 필수)**:
+1. 모든 발언은 "지금 막", "방금", "속보에 따르면" 같은 긴급한 표현으로 시작하라
+2. "${ticker}의 ${status === 'SURGE' ? '급격한 움직임' : '시장 역행 움직임'}"을 토론의 핵심 주제로 삼아라
+3. 시장 참여자들의 즉각적인 반응을 시뮬레이션하라
+4. "왜 지금?", "이게 무슨 의미?" 형태의 긴박한 질문을 던져라
+5. 정규 분석보다 빠른 속보 형태로 대화하라
+
+⏰ 이 토론은 캐시를 우회하고 실시간으로 생성되었습니다.
+`
+      : `\n🚨 **[BREAKING! ${statusEmoji} ${statusEn}]**
+⚠️ **${ticker}**: ${reason}
+📢 **URGENT MODE**: This situation is evolving in real-time!
+
+💡 **Debate Instructions (BREAKING NEWS Tone Required)**:
+1. Start all statements with urgent phrases like "Just now", "Breaking", "According to latest reports"
+2. Make "${ticker}'s ${status === 'SURGE' ? 'dramatic move' : 'market-defying movement'}" the central debate topic
+3. Simulate immediate reactions from market participants
+4. Pose urgent questions like "Why now?", "What does this mean?"
+5. Communicate in rapid-fire breaking news style, not measured analysis
+
+⏰ This debate was generated fresh, bypassing cache due to market anomaly.
+`;
+    console.log(`[🚨 Step 121] Urgent mode activated: ${ticker} ${status} - "${reason}"`);
+  }
+
   const knowledgePoolHeader = knowledgeContext && knowledgeContext.length > 0
     ? `\n📚 **[KNOWLEDGE POOL]** 
 ${knowledgeContext.slice(0, 5).map((c, i) => `${i + 1}. ${c}`).join('\n')}
@@ -4654,6 +4694,7 @@ ${languageHeader}
 ${usStockModeHeader}
 ${firewallHeader}
 ${marketContextHeader}
+${urgentMarketHeader}
 ${dualTrackPersonaHeader}
 ${vipHeader}
 ${verifiedTitlesHeader}
@@ -4693,6 +4734,7 @@ ${conversationContextHeader}
 ${languageHeader}
 ${firewallHeader}
 ${marketContextHeader}
+${urgentMarketHeader}
 ${dualTrackPersonaHeader}
 ${vipHeader}
 ${verifiedTitlesHeader}
@@ -4964,6 +5006,8 @@ export async function generateDebateScenario(
     languageCode?: string;
     searchQuery?: string;    // 🎯 Dual-Track: Original RSS Title for Google Search
     displayTopic?: string;   // 🎯 Dual-Track: AI Hook for Persona/Tone
+    isUrgent?: boolean;      // 🚨 Step 121: Market anomaly detected - use "속보" tone
+    anomalyInfo?: { ticker: string; status: string; reason: string } | null;  // 🚨 Step 121: Stock status details
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -5166,6 +5210,44 @@ ${conversationHistory.slice(-3).map((turn, i) => {
   
   if (conversationHistory && conversationHistory.length > 0) {
     console.log(`[🔄 CONTEXT] 히스토리 주입: ${Math.min(conversationHistory.length, 3)}개 턴`);
+  }
+  
+  // 🚨 Step 121: Urgent Market Alert Header (Fallback path) - 급등/급락 시 "속보" 톤으로 토론 진행
+  let urgentMarketHeaderFallback = '';
+  if (options?.isUrgent && options?.anomalyInfo) {
+    const { ticker, status, reason } = options.anomalyInfo;
+    const statusEmoji = status === 'SURGE' ? '🚀' : '🔄';
+    const statusKo = status === 'SURGE' ? '급등/급락 감지' : '시장 역행 감지';
+    const statusEn = status === 'SURGE' ? 'SURGE DETECTED' : 'MARKET INVERSE DETECTED';
+    
+    urgentMarketHeaderFallback = isKoreanLangFallback
+      ? `\n🚨 **[속보! ${statusEmoji} ${statusKo}]**
+⚠️ **${ticker}**: ${reason}
+📢 **긴급 모드**: 이 상황은 실시간으로 변화 중입니다!
+
+💡 **토론 지시사항 (속보 톤 필수)**:
+1. 모든 발언은 "지금 막", "방금", "속보에 따르면" 같은 긴급한 표현으로 시작하라
+2. "${ticker}의 ${status === 'SURGE' ? '급격한 움직임' : '시장 역행 움직임'}"을 토론의 핵심 주제로 삼아라
+3. 시장 참여자들의 즉각적인 반응을 시뮬레이션하라
+4. "왜 지금?", "이게 무슨 의미?" 형태의 긴박한 질문을 던져라
+5. 정규 분석보다 빠른 속보 형태로 대화하라
+
+⏰ 이 토론은 캐시를 우회하고 실시간으로 생성되었습니다.
+`
+      : `\n🚨 **[BREAKING! ${statusEmoji} ${statusEn}]**
+⚠️ **${ticker}**: ${reason}
+📢 **URGENT MODE**: This situation is evolving in real-time!
+
+💡 **Debate Instructions (BREAKING NEWS Tone Required)**:
+1. Start all statements with urgent phrases like "Just now", "Breaking", "According to latest reports"
+2. Make "${ticker}'s ${status === 'SURGE' ? 'dramatic move' : 'market-defying movement'}" the central debate topic
+3. Simulate immediate reactions from market participants
+4. Pose urgent questions like "Why now?", "What does this mean?"
+5. Communicate in rapid-fire breaking news style, not measured analysis
+
+⏰ This debate was generated fresh, bypassing cache due to market anomaly.
+`;
+    console.log(`[🚨 Step 121 Fallback] Urgent mode activated: ${ticker} ${status} - "${reason}"`);
   }
   
   // 🔑 VERDICT v6.0: The Verdict Constitution - Natural Debate Style
@@ -5546,6 +5628,7 @@ For **Social/Policy Topics** that affect daily life, you MUST include at least O
 ${languageHeader}
 ${usStockModeHeader}
 ${verifiedTitlesHeaderFallback}
+${urgentMarketHeaderFallback}
 
 ${firewallHeader}
 ${knowledgePoolHeader}
