@@ -26,6 +26,7 @@ import {
 } from './persistentKnowledgePool.js';
 import { getTranslations } from '../services/translationService.js';
 import { detectVIPsFromNews, type VIPParticipant } from '../services/characterOrchestrator.js';
+import { getMarketData, checkOutperformance, isSurging } from '../services/marketWatcher.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 🎯 Step 82 v5: Reactive Rate Limiter (사전 대기 없음, 429 발생 시에만 백오프)
@@ -4519,6 +4520,61 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
     : `🛡️ **[CONTEXT FIREWALL]** Topic keywords: [${topicKeywords.join(', ')}]
 - Only include people directly related to these keywords!`;
 
+  // 🌐 Market Context Injection - 시장 상황을 토론에 반영
+  let marketContextHeader = '';
+  const marketOverview = getMarketData();
+  if (marketOverview && usTickerForLang) {
+    // US 주식 관련 토론일 때만 시장 상황 주입
+    const moodKo: Record<string, string> = {
+      'VERY_BULL': '강한 상승장 🚀',
+      'BULL': '상승장 📈',
+      'BEAR': '하락장 📉',
+      'VERY_BEAR': '강한 하락장 🔻',
+      'MIXED': '혼조세 ↔️'
+    };
+    
+    const moodEn: Record<string, string> = {
+      'VERY_BULL': 'Strong Rally 🚀',
+      'BULL': 'Bullish 📈',
+      'BEAR': 'Bearish 📉',
+      'VERY_BEAR': 'Strong Selloff 🔻',
+      'MIXED': 'Mixed ↔️'
+    };
+    
+    const indicesStr = marketOverview.indices
+      .map(i => `${isKoreanLang ? i.nameKo : i.name}: ${i.changePercent !== null ? (i.changePercent > 0 ? '+' : '') + i.changePercent.toFixed(2) + '%' : 'N/A'}`)
+      .join(', ');
+    
+    const spyChangeStr = marketOverview.spyChangePercent !== null
+      ? (marketOverview.spyChangePercent > 0 ? '+' : '') + marketOverview.spyChangePercent.toFixed(2) + '%'
+      : 'N/A';
+    
+    marketContextHeader = isKoreanLang
+      ? `\n🌐 **[현재 시장 상황 - 토론에 반영 필수!]**
+- 시장 분위기: ${moodKo[marketOverview.mood] || marketOverview.mood}
+- 주요 지수: ${indicesStr}
+- S&P 500: ${spyChangeStr}
+- 요약: ${marketOverview.summaryKo}
+
+⚠️ **시장 맥락 반영 지시**:
+- 시장이 하락하는데 이 종목이 상승 중이면: "시장을 역행하는 강한 호재가 있다"고 언급
+- 시장이 상승하는데 이 종목이 하락 중이면: "개별 악재로 시장 흐름을 따라가지 못한다"고 언급
+- 대화에서 시장 상황을 자연스럽게 언급하세요!
+`
+      : `\n🌐 **[CURRENT MARKET CONTEXT - MUST REFERENCE IN DEBATE!]**
+- Market Mood: ${moodEn[marketOverview.mood] || marketOverview.mood}
+- Major Indices: ${indicesStr}
+- S&P 500: ${spyChangeStr}
+- Summary: ${marketOverview.summary}
+
+⚠️ **Market Context Instructions**:
+- If market is DOWN but this stock is UP: Mention "strong catalyst bucking market trend"
+- If market is UP but this stock is DOWN: Mention "stock-specific headwinds despite market strength"
+- Naturally reference market conditions in the dialogue!
+`;
+    console.log(`[🌐 MarketContext] Injected into debate prompt: mood=${marketOverview.mood}, SPY=${spyChangeStr}`);
+  }
+
   const knowledgePoolHeader = knowledgeContext && knowledgeContext.length > 0
     ? `\n📚 **[KNOWLEDGE POOL]** 
 ${knowledgeContext.slice(0, 5).map((c, i) => `${i + 1}. ${c}`).join('\n')}
@@ -4597,6 +4653,7 @@ ${detectedVIPs.map(v => `- ${v.nameEn || v.name} (${v.role}): ${v.publicStance |
 ${languageHeader}
 ${usStockModeHeader}
 ${firewallHeader}
+${marketContextHeader}
 ${dualTrackPersonaHeader}
 ${vipHeader}
 ${verifiedTitlesHeader}
@@ -4635,6 +4692,7 @@ ${conversationContextHeader}
     : `# VERDICT DEBATE SIMULATOR
 ${languageHeader}
 ${firewallHeader}
+${marketContextHeader}
 ${dualTrackPersonaHeader}
 ${vipHeader}
 ${verifiedTitlesHeader}
