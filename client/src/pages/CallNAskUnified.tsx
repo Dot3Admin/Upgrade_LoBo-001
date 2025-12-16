@@ -191,29 +191,28 @@ interface NewsCategoryConfig {
 }
 
 // ============================================================
-// 📰 NEWS CATEGORIES - Synced with Backend NEWS_CONFIG
+// 📰 NEWS CATEGORIES - SUMMON Content Engine v2.0 "The Big 5"
 // ============================================================
-// To modify categories: Update NEWS_CONFIG in server/googleNewsService.ts
-// This frontend config must match the backend for consistency
+// Synced with Backend NEWS_CONFIG in server/googleNewsService.ts
+// FIXED: money, tech, kpop, popcorn (origin-based sourcing)
+// DYNAMIC: arena (per-locale sourcing)
 // ============================================================
 const NEWS_CATEGORIES: NewsCategoryConfig[] = [
-  { id: 'now', emoji: '🔥', label: 'NOW', labelKo: '지금' },
-  { id: 'game', emoji: '🎮', label: 'GAME', labelKo: '게임' },
-  { id: 'tech', emoji: '💻', label: 'TECH', labelKo: '테크' },
-  { id: 'popcorn', emoji: '🍿', label: 'POPCORN', labelKo: '팝콘' },
   { id: 'money', emoji: '💸', label: 'MONEY', labelKo: '머니' },
+  { id: 'tech', emoji: '💻', label: 'TECH', labelKo: '테크' },
+  { id: 'kpop', emoji: '🎤', label: 'KPOP', labelKo: '케이팝' },
+  { id: 'popcorn', emoji: '🍿', label: 'POPCORN', labelKo: '팝콘' },
   { id: 'arena', emoji: '🏟️', label: 'ARENA', labelKo: '아레나' },
 ];
 
-// Legacy icon mapping (still used for backward compatibility)
+// Icon mapping for The Big 5 categories
 const NEWS_SECTION_ICONS: Record<string, JSX.Element> = {
-  now: <span className="text-base">🔥</span>,
-  game: <span className="text-base">🎮</span>,
-  tech: <span className="text-base">💻</span>,
-  popcorn: <span className="text-base">🍿</span>,
   money: <span className="text-base">💸</span>,
+  tech: <span className="text-base">💻</span>,
+  kpop: <span className="text-base">🎤</span>,
+  popcorn: <span className="text-base">🍿</span>,
   arena: <span className="text-base">🏟️</span>,
-  // Legacy
+  // Legacy (for backward compatibility)
   home: <Home className="w-4 h-4" />,
   recommended: <Star className="w-4 h-4" />,
   korea: <TrendingUp className="w-4 h-4" />,
@@ -1049,8 +1048,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     dragStateRef.current.hasDragged = false;
   };
 
-  // 📰 Google News 상태
-  const [selectedNewsSection, setSelectedNewsSection] = useState<string>('now'); // Default to 🔥 NOW
+  // 📰 Google News 상태 - The Big 5 Categories
+  const [selectedNewsSection, setSelectedNewsSection] = useState<string>('money'); // Default to 💸 MONEY
   
   // 🎯 Daily Quest System: Track today's betting count
   const [showAllNews, setShowAllNews] = useState(false); // Toggle for viewing all news vs Today's Pick only
@@ -3258,8 +3257,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </div>
                 ) : currentSectionNews.length > 0 ? (
                   <>
-                    {/* 🔥 Today's Pick Section - Top 3 by controversy score (NOW 탭에서만) */}
-                    {selectedNewsSection === 'now' && (
+                    {/* 🔥 Today's Pick Section - Top 3 by controversy score (MONEY 탭에서만) */}
+                    {selectedNewsSection === 'money' && (
                       <>
                         <div className="flex items-center gap-2 mb-4">
                           <Zap className="w-5 h-5 text-yellow-400" />
@@ -3337,8 +3336,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       </>
                     )}
 
-                    {/* 나머지 뉴스 (NOW 탭: 접기/펼치기, 다른 탭: 전체 표시) */}
-                    {selectedNewsSection === 'now' ? (
+                    {/* 나머지 뉴스 (MONEY 탭: 접기/펼치기, 다른 탭: 전체 표시) */}
+                    {selectedNewsSection === 'money' ? (
                       <>
                         {/* View All Toggle Button */}
                         {currentSectionNews.length > 3 && (

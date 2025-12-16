@@ -1701,7 +1701,9 @@ function getNextScheduledUpdate(): Date {
 }
 
 // Background update function - runs twice daily (zero downtime)
-// 🌍 FIXED categories fetch once from origin, DYNAMIC categories fetch per-country
+// 🌍 All categories synthesized per-country in user's locale language
+// FIXED: RSS from origin region, AI synthesis in user locale
+// DYNAMIC: RSS + AI synthesis both per-country
 export async function runScheduledNewsUpdate(): Promise<boolean> {
   if (isScheduledUpdateRunning) {
     console.log('[ScheduledNews] Update already in progress, skipping...');
@@ -1709,11 +1711,11 @@ export async function runScheduledNewsUpdate(): Promise<boolean> {
   }
   
   isScheduledUpdateRunning = true;
-  console.log('[ScheduledNews] 🔄 Starting scheduled news update (FIXED once, DYNAMIC per-country)...');
+  console.log('[ScheduledNews] 🔄 Starting scheduled news update (all categories per-country locale)...');
   const startTime = Date.now();
   
   try {
-    // 🔒 Step 1: Fetch FIXED categories ONCE from their origin region
+    // Categorize: FIXED (origin RSS) vs DYNAMIC (per-country RSS)
     const fixedCategories = NEWS_CATEGORIES.filter(cat => {
       const config = NEWS_CONFIG[cat.id];
       return config && config.sourceType === 'FIXED';
@@ -1724,42 +1726,43 @@ export async function runScheduledNewsUpdate(): Promise<boolean> {
       return !config || config.sourceType !== 'FIXED';
     });
     
-    // Cache for FIXED category results (shared across all countries)
-    const fixedCategoryCache: Record<string, CachedNews> = {};
+    console.log(`[ScheduledNews] 🔒 FIXED: ${fixedCategories.map(c => c.id).join(', ')} | 🌍 DYNAMIC: ${dynamicCategories.map(c => c.id).join(', ')}`);
     
-    console.log(`[ScheduledNews] 🔒 Fetching ${fixedCategories.length} FIXED categories from origin regions...`);
-    const fixedPromises = fixedCategories.map(async category => {
-      const config = NEWS_CONFIG[category.id];
-      const { region, langCode } = getCategorySourceRegion(category.id, 'US');
-      console.log(`[ScheduledNews] 🔒 FIXED: ${category.id} → ${region} (${langCode})`);
-      
-      const result = await fetchAndProcessCategory(category, region, langCode);
-      return { categoryId: category.id, result };
-    });
-    
-    const fixedResults = await Promise.allSettled(fixedPromises);
-    fixedResults.forEach(result => {
-      if (result.status === 'fulfilled') {
-        fixedCategoryCache[result.value.categoryId] = result.value.result;
-        console.log(`[ScheduledNews] ✅ FIXED ${result.value.categoryId}: ${result.value.result.items.length} items`);
-      }
-    });
-    
-    // 🌍 Step 2: Fetch DYNAMIC categories per-country + merge with FIXED cache
+    // 🌍 Fetch ALL categories per-country (synthesized in user's locale language)
     const countryPromises = SUPPORTED_COUNTRIES.map(async (country) => {
-      console.log(`[ScheduledNews] 🌍 Fetching ${dynamicCategories.length} DYNAMIC categories for ${country.name} (${country.code})...`);
+      console.log(`[ScheduledNews] 🌍 Processing ${NEWS_CATEGORIES.length} categories for ${country.name} (${country.code})...`);
       
-      // Fetch only DYNAMIC categories for this country
-      const categoryPromises = dynamicCategories.map(category => 
-        fetchAndProcessCategory(category, country.code, country.lang)
-          .then(result => ({ categoryId: category.id, result }))
-      );
+      // Process all categories for this country
+      const categoryPromises = NEWS_CATEGORIES.map(async category => {
+        const config = NEWS_CONFIG[category.id];
+        
+        // FIXED: Use origin region for RSS, but user's locale for AI synthesis
+        // DYNAMIC: Use user's country for both RSS and AI synthesis
+        let rssRegion: string;
+        let rssLang: string;
+        
+        if (config && config.sourceType === 'FIXED' && config.sourceRegion) {
+          // FIXED: RSS from origin, synthesis in user's locale
+          rssRegion = config.sourceRegion;
+          // Get origin language for RSS parsing
+          const langMap: Record<string, string> = { 'US': 'en', 'KR': 'ko', 'JP': 'ja', 'CN': 'zh', 'DE': 'de', 'FR': 'fr' };
+          rssLang = langMap[config.sourceRegion] || 'en';
+        } else {
+          // DYNAMIC: Per-country RSS and synthesis
+          rssRegion = country.code;
+          rssLang = country.lang;
+        }
+        
+        // AI synthesis always uses user's country language
+        const result = await fetchAndProcessCategory(category, rssRegion, country.lang);
+        return { categoryId: category.id, result };
+      });
       
       const results = await Promise.allSettled(categoryPromises);
       
-      // Build category data: FIXED (from cache) + DYNAMIC (per-country)
-      const categoryData: Record<string, CachedNews> = { ...fixedCategoryCache };
-      let successCount = Object.keys(fixedCategoryCache).length;
+      // Build category data for this country
+      const categoryData: Record<string, CachedNews> = {};
+      let successCount = 0;
       
       results.forEach(result => {
         if (result.status === 'fulfilled') {
