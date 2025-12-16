@@ -220,9 +220,9 @@ function sanitizeNewsTitle(title: string, ticker: string): string {
     .replace(/\s+/g, ' ')
     .trim();
   
-  // 25자 초과 시 자르기
-  if (sanitized.length > 25) {
-    sanitized = sanitized.substring(0, 24) + '…';
+  // 45자 초과 시 자르기
+  if (sanitized.length > 45) {
+    sanitized = sanitized.substring(0, 44) + '…';
   }
   
   return sanitized;
