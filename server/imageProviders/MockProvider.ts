@@ -2,6 +2,7 @@ import { IImageProvider, GenerateImageArgs, GeneratedImage } from './IImageProvi
 import * as fs from 'fs';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
+import * as zlib from 'zlib';
 
 const MOCK_ASSETS_DIR = path.join(process.cwd(), 'server/mock_assets');
 
@@ -102,8 +103,6 @@ export class MockProvider implements IImageProvider {
   }
 
   private createSimpleIDATChunk(width: number, height: number, r: number, g: number, b: number): Buffer {
-    const zlib = require('zlib');
-    
     const rawData: number[] = [];
     for (let y = 0; y < height; y++) {
       rawData.push(0);
