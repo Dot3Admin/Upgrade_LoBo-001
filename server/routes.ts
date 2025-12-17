@@ -1138,7 +1138,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { getProvokerItems } = await import('./provokerService');
       
       const lang = (req.query.lang as string) || 'ko';
-      const region = (req.query.region as string) || 'KR';
+      // 대소문자 정규화: 'kr' -> 'KR', 'us' -> 'US'
+      const region = ((req.query.region as string) || 'KR').toUpperCase();
       const category = req.query.category as string | undefined;
       const limit = Math.min(parseInt(req.query.limit as string) || 30, 50);
       
