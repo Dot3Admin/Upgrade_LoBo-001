@@ -42,6 +42,7 @@ const StyleDemo = lazy(() => import("@/components/StyleDemo"));
 const SummonAnalyticsDashboard = lazy(() => import("@/pages/SummonAnalyticsDashboard"));
 const StockDebate = lazy(() => import("@/pages/StockDebate"));
 const BettingDashboard = lazy(() => import("@/pages/BettingDashboard"));
+const PixelAdmin = lazy(() => import("@/pages/PixelAdmin"));
 
 const LoadingFallback = () => (
   <div className="flex items-center justify-center min-h-screen">
@@ -161,6 +162,9 @@ function Router() {
         
         {/* 비밀 로그인 페이지 경로 - 항상 접근 가능 */}
         <Route path="/x7k9m2q4f8n3p1" component={AuthPage} />
+        
+        {/* Pixel Avatar Admin - 인증 후 관리자만 접근 가능 */}
+        <Route path="/admin/pixel">{() => <Suspense fallback={<LoadingFallback />}><PixelAdmin /></Suspense>}</Route>
         
         {!isAuthenticated ? (
           <>

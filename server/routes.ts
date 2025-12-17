@@ -31,7 +31,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles } from '@shared/schema';
 import { db } from './db';
 import { eq, and, desc, sql, gte, lt, isNotNull } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
@@ -17800,6 +17800,381 @@ ${message || `Tell me about ${ticker}.`}
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       console.error('[Stock Predict Error]:', errorMessage);
       res.status(500).json({ success: false, error: errorMessage });
+    }
+  });
+
+  // ============================================
+  // 🎨 Dynamic Pixel Avatar System API
+  // ============================================
+  
+  const isAdminCheck = (req: any): boolean => {
+    const userId = req.user?.id;
+    const userType = req.user?.userType;
+    const userRole = req.user?.role;
+    return userType === 'admin' || userId === 'master_admin' || userRole === 'master_admin' || userRole === 'agent_admin';
+  };
+
+  // List avatar assets (Admin: all, Non-admin: ACTIVE only)
+  app.get('/api/avatar-assets', isAuthenticated, async (req: any, res) => {
+    try {
+      const isAdmin = isAdminCheck(req);
+      const partType = req.query.partType as string | undefined;
+      const status = req.query.status as string | undefined;
+      const emotionHint = req.query.emotionHint as string | undefined;
+
+      let assets = await db.select().from(avatarAssets).orderBy(avatarAssets.createdAt);
+      
+      if (!isAdmin) {
+        assets = assets.filter(a => a.status === 'ACTIVE');
+      } else if (status) {
+        assets = assets.filter(a => a.status === status);
+      }
+      
+      if (partType) {
+        assets = assets.filter(a => a.partType === partType);
+      }
+      
+      if (emotionHint) {
+        assets = assets.filter(a => a.emotionHint === emotionHint);
+      }
+
+      res.json({ success: true, assets, isAdmin });
+    } catch (error) {
+      console.error('[Avatar Assets] List error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch avatar assets' });
+    }
+  });
+
+  // Generate new avatar asset (Admin only)
+  app.post('/api/avatar-assets/generate', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!isAdminCheck(req)) {
+        return res.status(403).json({ success: false, error: 'Admin access required' });
+      }
+
+      const { partType, adminPrompt, stylePreset, emotionHint, tags, overrideProvider } = req.body;
+      
+      if (!partType || !adminPrompt) {
+        return res.status(400).json({ success: false, error: 'partType and adminPrompt are required' });
+      }
+
+      const validPartTypes = ['body', 'hair', 'eyes', 'mouth', 'accessory'];
+      if (!validPartTypes.includes(partType)) {
+        return res.status(400).json({ success: false, error: `Invalid partType. Must be one of: ${validPartTypes.join(', ')}` });
+      }
+
+      const styleGuide = stylePreset || 'cryptopunk_pixel';
+      const fullPrompt = `2D pixel art, 8-bit retro style, ${styleGuide} aesthetic. ${adminPrompt}. Minimal colors, white/transparent background, centered, single asset only.`;
+
+      const { getImageProvider } = await import('./imageProviders/providerFactory');
+      const provider = getImageProvider(overrideProvider);
+
+      console.log(`[Avatar Generate] Using provider: ${provider.name}, partType: ${partType}`);
+
+      const generatedImages = await provider.generate({
+        prompt: fullPrompt,
+        n: 1,
+        size: '1024x1024',
+        quality: 'low',
+        background: 'white',
+      });
+
+      if (!generatedImages.length || !generatedImages[0].b64) {
+        return res.status(500).json({ success: false, error: 'Image generation failed' });
+      }
+
+      const rawImageBuffer = Buffer.from(generatedImages[0].b64, 'base64');
+      const assetId = generatedImages[0].id;
+      
+      const rawDir = path.join(process.cwd(), 'public', 'pixel-assets', 'raw', partType);
+      await fs.promises.mkdir(rawDir, { recursive: true });
+      const rawFilePath = path.join(rawDir, `${assetId}_raw.png`);
+      await fs.promises.writeFile(rawFilePath, rawImageBuffer);
+
+      const { pixelize } = await import('./pixelizer/pixelize');
+      const pixelizedBuffer = await pixelize(rawImageBuffer, {
+        targetSize: 64,
+        whiteThreshold: 245,
+        centerContent: true,
+      });
+
+      const processedDir = path.join(process.cwd(), 'public', 'pixel-assets', partType);
+      await fs.promises.mkdir(processedDir, { recursive: true });
+      const processedFilePath = path.join(processedDir, `${assetId}.png`);
+      await fs.promises.writeFile(processedFilePath, pixelizedBuffer);
+
+      let anchorX = 0, anchorY = 0;
+      switch (partType) {
+        case 'eyes': anchorY = 24; break;
+        case 'mouth': anchorY = 36; break;
+        case 'hair': anchorY = 8; break;
+        case 'accessory': anchorY = 16; break;
+        default: anchorX = 0; anchorY = 0;
+      }
+
+      const [newAsset] = await db.insert(avatarAssets).values({
+        partType,
+        status: 'DRAFT',
+        filePath: `/pixel-assets/${partType}/${assetId}.png`,
+        rawFilePath: `/pixel-assets/raw/${partType}/${assetId}_raw.png`,
+        prompt: fullPrompt,
+        adminPrompt,
+        provider: provider.name,
+        stylePreset: styleGuide,
+        paletteVersion: 'cp_v1',
+        anchorX,
+        anchorY,
+        emotionHint: emotionHint || null,
+        tags: tags || [],
+      }).returning();
+
+      console.log(`[Avatar Generate] ✅ Created asset ${newAsset.id} (${partType})`);
+
+      res.json({ 
+        success: true, 
+        asset: newAsset,
+        preview: {
+          raw: newAsset.rawFilePath,
+          processed: newAsset.filePath,
+        }
+      });
+    } catch (error: any) {
+      console.error('[Avatar Generate] Error:', error);
+      res.status(500).json({ success: false, error: error.message || 'Generation failed' });
+    }
+  });
+
+  // Approve asset (Admin only)
+  app.post('/api/avatar-assets/:id/approve', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!isAdminCheck(req)) {
+        return res.status(403).json({ success: false, error: 'Admin access required' });
+      }
+
+      const assetId = req.params.id;
+      
+      const [existing] = await db.select().from(avatarAssets).where(eq(avatarAssets.id, assetId));
+      if (!existing) {
+        return res.status(404).json({ success: false, error: 'Asset not found' });
+      }
+
+      if (existing.status === 'ACTIVE') {
+        return res.json({ success: true, asset: existing, message: 'Already approved' });
+      }
+
+      const [updated] = await db.update(avatarAssets)
+        .set({ status: 'ACTIVE', approvedAt: new Date() })
+        .where(eq(avatarAssets.id, assetId))
+        .returning();
+
+      console.log(`[Avatar Approve] ✅ Asset ${assetId} approved`);
+      res.json({ success: true, asset: updated });
+    } catch (error: any) {
+      console.error('[Avatar Approve] Error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Reject asset (Admin only)
+  app.delete('/api/avatar-assets/:id/reject', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!isAdminCheck(req)) {
+        return res.status(403).json({ success: false, error: 'Admin access required' });
+      }
+
+      const assetId = req.params.id;
+      
+      const [existing] = await db.select().from(avatarAssets).where(eq(avatarAssets.id, assetId));
+      if (!existing) {
+        return res.status(404).json({ success: false, error: 'Asset not found' });
+      }
+
+      if (existing.filePath) {
+        const processedPath = path.join(process.cwd(), 'public', existing.filePath);
+        if (fs.existsSync(processedPath)) fs.unlinkSync(processedPath);
+      }
+      if (existing.rawFilePath) {
+        const rawPath = path.join(process.cwd(), 'public', existing.rawFilePath);
+        if (fs.existsSync(rawPath)) fs.unlinkSync(rawPath);
+      }
+
+      await db.delete(avatarAssets).where(eq(avatarAssets.id, assetId));
+
+      console.log(`[Avatar Reject] 🗑️ Asset ${assetId} rejected and deleted`);
+      res.json({ success: true, message: 'Asset rejected and deleted' });
+    } catch (error: any) {
+      console.error('[Avatar Reject] Error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Update asset metadata (Admin only)
+  app.patch('/api/avatar-assets/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!isAdminCheck(req)) {
+        return res.status(403).json({ success: false, error: 'Admin access required' });
+      }
+
+      const assetId = req.params.id;
+      const { anchorX, anchorY, emotionHint, tags } = req.body;
+
+      const updates: any = {};
+      if (anchorX !== undefined) updates.anchorX = anchorX;
+      if (anchorY !== undefined) updates.anchorY = anchorY;
+      if (emotionHint !== undefined) updates.emotionHint = emotionHint;
+      if (tags !== undefined) updates.tags = tags;
+
+      const [updated] = await db.update(avatarAssets)
+        .set(updates)
+        .where(eq(avatarAssets.id, assetId))
+        .returning();
+
+      if (!updated) {
+        return res.status(404).json({ success: false, error: 'Asset not found' });
+      }
+
+      res.json({ success: true, asset: updated });
+    } catch (error: any) {
+      console.error('[Avatar Update] Error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Character Profile API
+  app.get('/api/character-profiles', isAuthenticated, async (req: any, res) => {
+    try {
+      const profiles = await db.select().from(characterProfiles).orderBy(characterProfiles.name);
+      res.json({ success: true, profiles });
+    } catch (error: any) {
+      console.error('[Character Profiles] List error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch character profiles' });
+    }
+  });
+
+  app.get('/api/character-profiles/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const profileId = req.params.id;
+      
+      const [profile] = await db.select().from(characterProfiles).where(eq(characterProfiles.id, profileId));
+      if (!profile) {
+        return res.status(404).json({ success: false, error: 'Profile not found' });
+      }
+
+      const resolveAsset = async (assetId: string | null) => {
+        if (!assetId) return null;
+        const [asset] = await db.select().from(avatarAssets).where(eq(avatarAssets.id, assetId));
+        return asset?.status === 'ACTIVE' ? asset : null;
+      };
+
+      const resolvedAssets = {
+        body: await resolveAsset(profile.baseBodyAssetId),
+        hair: await resolveAsset(profile.baseHairAssetId),
+        accessory: await resolveAsset(profile.baseAccessoryAssetId),
+      };
+
+      res.json({ success: true, profile, resolvedAssets });
+    } catch (error: any) {
+      console.error('[Character Profile] Get error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post('/api/character-profiles', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!isAdminCheck(req)) {
+        return res.status(403).json({ success: false, error: 'Admin access required' });
+      }
+
+      const { name, baseBodyAssetId, baseHairAssetId, baseAccessoryAssetId, emotionMap } = req.body;
+      
+      if (!name) {
+        return res.status(400).json({ success: false, error: 'Name is required' });
+      }
+
+      const [newProfile] = await db.insert(characterProfiles).values({
+        name,
+        baseBodyAssetId: baseBodyAssetId || null,
+        baseHairAssetId: baseHairAssetId || null,
+        baseAccessoryAssetId: baseAccessoryAssetId || null,
+        emotionMap: emotionMap || {},
+      }).returning();
+
+      console.log(`[Character Profile] ✅ Created profile: ${name}`);
+      res.json({ success: true, profile: newProfile });
+    } catch (error: any) {
+      console.error('[Character Profile] Create error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.patch('/api/character-profiles/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!isAdminCheck(req)) {
+        return res.status(403).json({ success: false, error: 'Admin access required' });
+      }
+
+      const profileId = req.params.id;
+      const { name, baseBodyAssetId, baseHairAssetId, baseAccessoryAssetId, emotionMap } = req.body;
+
+      const updates: any = { updatedAt: new Date() };
+      if (name !== undefined) updates.name = name;
+      if (baseBodyAssetId !== undefined) updates.baseBodyAssetId = baseBodyAssetId;
+      if (baseHairAssetId !== undefined) updates.baseHairAssetId = baseHairAssetId;
+      if (baseAccessoryAssetId !== undefined) updates.baseAccessoryAssetId = baseAccessoryAssetId;
+      if (emotionMap !== undefined) updates.emotionMap = emotionMap;
+
+      const [updated] = await db.update(characterProfiles)
+        .set(updates)
+        .where(eq(characterProfiles.id, profileId))
+        .returning();
+
+      if (!updated) {
+        return res.status(404).json({ success: false, error: 'Profile not found' });
+      }
+
+      console.log(`[Character Profile] ✅ Updated profile: ${profileId}`);
+      res.json({ success: true, profile: updated });
+    } catch (error: any) {
+      console.error('[Character Profile] Update error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.delete('/api/character-profiles/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!isAdminCheck(req)) {
+        return res.status(403).json({ success: false, error: 'Admin access required' });
+      }
+
+      const profileId = req.params.id;
+      await db.delete(characterProfiles).where(eq(characterProfiles.id, profileId));
+
+      console.log(`[Character Profile] 🗑️ Deleted profile: ${profileId}`);
+      res.json({ success: true, message: 'Profile deleted' });
+    } catch (error: any) {
+      console.error('[Character Profile] Delete error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Get current image provider info (Admin only)
+  app.get('/api/avatar-system/provider', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!isAdminCheck(req)) {
+        return res.status(403).json({ success: false, error: 'Admin access required' });
+      }
+
+      const { getCurrentProviderName, getAvailableProviders } = await import('./imageProviders/providerFactory');
+      
+      res.json({ 
+        success: true, 
+        currentProvider: getCurrentProviderName(),
+        availableProviders: getAvailableProviders(),
+        note: 'Set IMAGE_PROVIDER env var to switch providers (mock|dalle3|gptimage)'
+      });
+    } catch (error: any) {
+      console.error('[Avatar System] Provider info error:', error);
+      res.status(500).json({ success: false, error: error.message });
     }
   });
 
