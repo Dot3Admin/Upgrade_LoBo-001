@@ -1383,10 +1383,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
+      // 🙋 v3.0 - Apply fallback questions for cached items with empty suggestedQuestions
+      const FALLBACK_QUESTIONS_KO = [
+        '이 뉴스의 진짜 의도는 뭘까?',
+        '누가 가장 이득을 보는 거지?',
+        '이거 찬성하는 사람들은 왜 그런 거야?',
+        '반대 입장에서 볼 때 문제점은?',
+        '비슷한 일이 과거에도 있었나?',
+        '이게 나한테 직접적인 영향 있어?',
+        '언론이 숨기고 있는 게 있을까?',
+        '전문가들은 어떻게 생각해?',
+        '이 상황이 앞으로 어떻게 전개될까?',
+        '결국 승자는 누구야?'
+      ];
+      
+      const itemsWithQuestions = newsResult.data.items.map((item: any) => ({
+        ...item,
+        suggestedQuestions: (Array.isArray(item.suggestedQuestions) && item.suggestedQuestions.length > 0)
+          ? item.suggestedQuestions
+          : FALLBACK_QUESTIONS_KO
+      }));
+      
       res.json({
         success: true,
         category,
-        items: newsResult.data.items,
+        items: itemsWithQuestions,
         isEmpty: false,
         countryCode: newsResult.usedCountry,  // 🌍 Actual country used (may be fallback)
         requestedCountry: countryCode,  // 🌍 Original requested country

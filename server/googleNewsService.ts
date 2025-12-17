@@ -20,6 +20,52 @@ const VALID_TRIGGER_TYPES: TriggerType[] = ['anger', 'mockery', 'anxiety', 'wors
 // 🆕 v3.0 - Community Sites (Unverified Sources)
 const COMMUNITY_SITES = ['dcinside.com', 'fmkorea.com', 'theqoo.net', 'instiz.net', 'clien.net', 'reddit.com'];
 
+// 🙋 v3.0 - Fallback Questions Generator (when AI fails to generate)
+function generateFallbackQuestions(title: string, langCode: string = 'ko'): string[] {
+  const shortTitle = title.length > 30 ? title.substring(0, 30) + '...' : title;
+  
+  const templates: Record<string, string[]> = {
+    ko: [
+      `이 뉴스의 진짜 의도는 뭘까?`,
+      `${shortTitle} - 누가 가장 이득을 보는 거지?`,
+      `이거 찬성하는 사람들은 왜 그런 거야?`,
+      `반대 입장에서 볼 때 문제점은?`,
+      `비슷한 일이 과거에도 있었나?`,
+      `이게 나한테 직접적인 영향 있어?`,
+      `언론이 숨기고 있는 게 있을까?`,
+      `전문가들은 어떻게 생각해?`,
+      `이 상황이 앞으로 어떻게 전개될까?`,
+      `결국 승자는 누구야?`
+    ],
+    en: [
+      `What's the real agenda behind this news?`,
+      `${shortTitle} - Who benefits the most?`,
+      `Why do supporters back this?`,
+      `What are the problems from the opposing view?`,
+      `Has something similar happened before?`,
+      `Does this directly affect me?`,
+      `Is the media hiding something?`,
+      `What do experts think?`,
+      `How will this play out?`,
+      `Who wins in the end?`
+    ],
+    ja: [
+      `このニュースの本当の意図は?`,
+      `${shortTitle} - 誰が一番得する?`,
+      `賛成派の理由は?`,
+      `反対側から見た問題点は?`,
+      `過去に似たことはあった?`,
+      `これは自分に直接影響ある?`,
+      `メディアが隠していることは?`,
+      `専門家はどう思う?`,
+      `今後どう展開する?`,
+      `結局勝者は誰?`
+    ]
+  };
+  
+  return templates[langCode] || templates.en;
+}
+
 interface NewsConfigEntry {
   label: string;
   labelKo: string;
@@ -1259,9 +1305,9 @@ Generate synthesis:`;
       heatScore: controversyScore * 10,  // Scale 1-10 to 0-100
       triggerType: VALID_TRIGGER_TYPES.includes(parsed.triggerType) ? parsed.triggerType : 'anxiety',
       // 🆕 v3.0 - Gamification & Classification
-      suggestedQuestions: Array.isArray(parsed.suggestedQuestions) 
+      suggestedQuestions: Array.isArray(parsed.suggestedQuestions) && parsed.suggestedQuestions.length > 0
         ? parsed.suggestedQuestions.filter((q: any) => typeof q === 'string').slice(0, 10)
-        : [],
+        : generateFallbackQuestions(cluster.representativeTitle, langCode),
       domain: typeof parsed.domain === 'string' ? parsed.domain : 'general'
     };
   } catch (error) {
@@ -1298,7 +1344,7 @@ Generate synthesis:`;
       heatScore: 50,
       triggerType: 'anxiety',
       // 🆕 v3.0 - Gamification & Classification (fallback defaults)
-      suggestedQuestions: [],
+      suggestedQuestions: generateFallbackQuestions(cluster.representativeTitle, langCode),
       domain: 'general'
     };
   }
