@@ -1861,16 +1861,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   const countryConfig = COUNTRY_CONFIGS[selectedCountry];
   
-  // 🎯 Auto-Provoker: Hot Keywords 쿼리
-  interface HotKeyword {
+  // 🎯 Shadow Provoker v2: Provoker Items 쿼리 (72h TTL, Freshness Bias)
+  interface ProvokerItem {
+    id: string;
     text: string;
-    sourceTier: "verified_cluster" | "unverified_buzz";
-    risk: "low" | "medium" | "high";
-    safetyLabel?: "UNVERIFIED";
-    isFallback?: boolean;
+    category: string;
+    riskLevel: string;
+    badge: string;
+    disclaimerShort: string;
+    createdAt: string;
   }
   
-  const { data: hotKeywordsData } = useQuery<{ success: boolean; keywords: HotKeyword[] }>({
+  const { data: provokerData } = useQuery<{ success: boolean; items: ProvokerItem[] }>({
+    queryKey: ['/api/provoker/items', countryConfig.languageCode, selectedCountry],
+    queryFn: async () => {
+      const response = await fetch(`/api/provoker/items?lang=${countryConfig.languageCode}&region=${selectedCountry}&limit=30`);
+      if (!response.ok) throw new Error('Failed to fetch provoker items');
+      return response.json();
+    },
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 10 * 60 * 1000,
+  });
+  
+  // Fallback to hot-keywords if provoker DB is empty
+  const { data: hotKeywordsData } = useQuery<{ success: boolean; keywords: { text: string; sourceTier: string; risk: string; safetyLabel?: string; isFallback?: boolean }[] }>({
     queryKey: ['/api/news/hot-keywords'],
     queryFn: async () => {
       const response = await fetch('/api/news/hot-keywords?lang=ko');
@@ -1879,9 +1893,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     staleTime: 5 * 60 * 1000,
     refetchInterval: 10 * 60 * 1000,
+    enabled: (provokerData?.items?.length || 0) === 0, // Only fetch if no provoker items
   });
   
-  const hotKeywords = hotKeywordsData?.keywords || [];
+  // Merge: Provoker items first, then fallback to hot keywords
+  const provokerItemsList = provokerData?.items || [];
+  const hotKeywordsFallback = hotKeywordsData?.keywords || [];
+  
+  // Convert to unified format - always use hot keywords fallback if provoker is empty
+  // Provoker DB에 해당 언어 데이터가 없으면 hot-keywords fallback 사용
+  const hotKeywords = provokerItemsList.length > 0 
+    ? provokerItemsList.map(item => ({
+        text: item.text,
+        sourceTier: "unverified_buzz" as const,
+        risk: item.riskLevel as "low" | "medium" | "high",
+        safetyLabel: "UNVERIFIED" as const,
+        isFallback: false,
+        isProvoker: true,
+      }))
+    : hotKeywordsFallback.map(kw => ({
+        text: kw.text,
+        sourceTier: kw.sourceTier as "verified_cluster" | "unverified_buzz",
+        risk: kw.risk as "low" | "medium" | "high",
+        safetyLabel: kw.safetyLabel as "UNVERIFIED" | undefined,
+        isFallback: kw.isFallback,
+        isProvoker: false,
+      }));
+  
   const currentHotKeyword = hotKeywords[autoProvokerKeywordIndex];
   
   // 🎯 Auto-Provoker: 타이핑 애니메이션 로직
