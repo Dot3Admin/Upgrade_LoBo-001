@@ -1,0 +1,133 @@
+1.3 Providers to Implement
+
+Implement these providers:
+
+A) MockProvider (REQUIRED, must work with zero external calls)
+	•	server/imageProviders/MockProvider.ts
+	•	Behavior:
+	•	Reads sample PNGs from server/mock_assets/ (you create a small set per partType)
+	•	Returns n items by copying + tiny variations (optional), but OK if just duplicates
+	•	Must always succeed (this unblocks entire development)
+
+B) Dalle3Provider (OPTIONAL, nice-to-have)
+	•	server/imageProviders/Dalle3Provider.ts
+	•	Only used if IMAGE_PROVIDER=dalle3
+	•	Calls OpenAI Images API with model: "dall-e-3"
+	•	Note: Even if this fails, system must still function via mock.
+
+C) GptImageProvider (STUB OK)
+	•	server/imageProviders/GptImageProvider.ts
+	•	Implement as a thin wrapper for gpt-image-1.5 / gpt-image-1
+	•	If org verification blocks it, handle gracefully:
+	•	Return a structured error PROVIDER_UNAVAILABLE
+	•	UI should show: “Provider unavailable. Switch to Mock.”
+
+1.4 Provider Factory
+
+server/imageProviders/providerFactory.ts:
+	•	reads process.env.IMAGE_PROVIDER
+	•	returns provider instance
+	•	fallback to MockProvider always
+
+⸻
+
+2) PART 1: Pixel Asset Studio (Generation Factory)
+
+Route: /admin/pixel/asset-studio
+
+Goal:
+	•	Generate (or mock-generate) raw images
+	•	Run Pixelizer (Sharp) to produce standard 64x64 transparent PNG parts
+	•	Save into storage + DB as DRAFT first
+	•	Admin can Approve -> ACTIVE
+
+2.1 UI Requirements (Asset Studio)
+
+Create UI with:
+	•	Part Type Select: Body | Hair | Eyes | Mouth | Accessory
+	•	Style Preset: CryptoPunk Pixel (default)
+	•	Prompt Textarea (admin editable)
+	•	Batch Buttons:
+	•	Generate Pilot (4)
+	•	Generate More (+10)
+	•	Preview grid:
+	•	shows raw result + processed 64x64 result side-by-side
+	•	Each generated item:
+	•	[Approve] -> moves to ACTIVE
+	•	[Reject] -> deletes draft file + draft record
+
+2.2 Prompt Injection (Auto-Style)
+
+Regardless of provider, the server must auto-inject a style frame:
+	•	CryptoPunk Pixel Part rules:
+	•	2D pixel art sprite part (NOT full body unless partType=Body)
+	•	centered
+	•	thick chunky pixels feel
+	•	high contrast neon accents
+	•	pure white background (#FFFFFF) to remove
+	•	no text, no watermark
+
+Server should build final prompt like:
+
+[BASE_STYLE] + [PART_INSTRUCTION] + [ADMIN_PROMPT]
+
+Where:
+	•	BASE_STYLE: “2D pixel art sprite part, cryptopunk cyberpunk vibe, chunky pixels, high contrast, neon accents, centered, no text, white background”
+	•	PART_INSTRUCTION depends on partType, e.g.:
+	•	Eyes: “ONLY EYES layer (transparent-ready), no face outline”
+	•	Mouth: “ONLY MOUTH layer, no face outline”
+	•	Hair: “ONLY HAIR/HEADGEAR layer, aligned to head”
+	•	Body: “FACE+HEAD base silhouette only (no eyes/mouth), includes skin tone”
+	•	Accessory: “ONLY accessory (glasses/visor/earring), centered on head”
+
+⸻
+
+3) Pixelizer (Sharp) — NON-NEGOTIABLE
+
+Create server/pixelizer/pixelize.ts using sharp.
+
+Input: raw image (buffer)
+Output: standardized 64x64 PNG with transparent background
+
+Steps:
+	1.	Convert white background (#FFFFFF) to transparent
+	2.	Resize to 64x64 using nearest neighbor
+	3.	Normalize canvas: ensure image is centered and fits in 64x64
+	4.	Output PNG with alpha
+
+Implementation details:
+	•	Use sharp(...).resize(64,64,{ kernel: sharp.kernel.nearest })
+	•	If background removal is imperfect, use a threshold (near-white) approach
+	•	Never use bicubic for final resize
+
+⸻
+
+4) DB Schema (Drizzle + Postgres)
+
+Add tables:
+
+4.1 avatar_assets
+
+Fields:
+	•	id UUID PK
+	•	part_type enum: body/hair/eyes/mouth/accessory
+	•	status enum: DRAFT/ACTIVE
+	•	file_path string (public path)
+	•	prompt text (admin prompt + injected prompt saved)
+	•	provider string (mock/dalle3/gptimage)
+	•	style_preset string (“cryptopunk_pixel”)
+	•	created_at timestamp
+	•	approved_at timestamp nullable
+
+4.2 character_profiles
+
+Fields:
+	•	id UUID PK
+	•	name string
+	•	base_body_asset_id UUID FK -> avatar_assets
+	•	base_hair_asset_id UUID FK -> avatar_assets
+	•	base_accessory_asset_id UUID FK nullable
+	•	emotion_map JSONB (see below)
+	•	created_at, updated_at
+
+Emotion map JSONB structure:
