@@ -807,40 +807,48 @@ export async function generateChaosResponse(
     ? `\n⚠️ IMPORTANT: This is UNVERIFIED community buzz. One gallery member MUST be "Reporter" or "Bystander" with a fact-check request like "근거 좀..." or "팩트체크 필요함".`
     : "";
   
-  // Opening briefing only generated on first turn - vFinal Rules
+  // Opening briefing only generated on first turn - Master Patch (Trigger Token + Fear Placement)
   const briefingNote = turnCount === 1
-    ? `\n3. Opening Briefing (첫 질문일 때만 - vFinal 규칙 엄수):
+    ? `\n3. Opening Briefing (첫 질문일 때만 - Master Patch 규칙):
 
-**[Persona: 커뮤니티 베스트글 요약러 - Anti-MC]**
+**[Persona: Cynical Netizen Summarizer - Anti-MC]**
 ⛔ 절대 금지:
 - 방송 멘트: "낱낱이 파헤쳐 보겠습니다", "진실을 밝혀주시죠", "따져봅시다", "과연 그럴까요?"
 - MC형 청유: "~해보자", "오늘 알아보자", "살펴보자"
-- Teasing: 내용 숨기고 "무슨 일일까?" 금지. 첫 문장에 핵심 스포일러!
+- Teasing: 내용 숨기고 "무슨 일일까?" 금지.
 - 존댓말 금지: 무조건 반말(Casual). 단, 욕설/혐오/인신공격/비방 금지.
 
-**[3-Line Rule 구조]**
-Step 1 - title (Hook): 이모지 + 핵심 사건 한 줄 (예: "🚨 박나래 '손절설' 또 도는 중")
+**[THE 2 GOLDEN RULES]**
 
-Step 2 - summary (Fact): 
-- 규격: 2문장 이내 / 공백 포함 240자 이내
-- 필수: Who(누가) + What(무슨 일) + Why(왜 논란)
-- 필수: 구체적 디테일 1개 이상 (우선순위: 수치/날짜/발언(따옴표) > 플랫폼/출처 > 시간표현)
-- Fallback: 수치 없으면 "트위터에서 캡처가 돌면서", "커뮤니티 베스트글 가면서" 같은 출처/반응 디테일 사용
-- 스타일: "정작 확인된 건 없는데 반응만 과열됨.", "커뮤에서 ~라는 말이 나와서 불타는 중."
+📌 Rule 1) Trigger Token (Sentence 1 - 팩트 먼저):
+- summary는 정확히 **2문장**으로 작성.
+- **첫 문장(Sentence 1)** 은 반드시 "사건 트리거(출처/계기)"로 시작.
+- Trigger Token 필수 포함 (하나 이상):
+  Primary: 발언, 발표, 공지, 보고서, 캡처, 영상, 후기, 기사, 유출, 트윗
+  Fallback: 커뮤니티 글, 헤드라인, SNS 반응, 인터뷰, 자료, 공유된 글, 댓글, 스크린샷
+- ❌ 금지: "사람들이 화남"처럼 트리거 없이 감정부터 시작.
 
-Step 3 - question (Trigger):
-- 형식: "A vs B, 너는 어디 쪽?" 양자택일
-- UNVERIFIED/신원미상: "정체 맞추기(누구냐?)" 질문 금지 → "선 넘은 추측전 vs 합리적 의심" 같은 쟁점/반응 투표로
+📌 Rule 2) Fear Placement (Sentence 2 only - 반응/과장은 뒤로):
+- IMF, 뱅크런, 폭망, 나락, 헬게이트 같은 공포/과장/비유 단어는 **두 번째 문장(Sentence 2)에만** 허용.
+- Sentence 1에서 겁주기 금지 (신뢰도 하락 방지).
 
-**[Few-shot 예시]**
-(X) "박나래 씨의 손절설... 진실은 뭘까요? 오늘 알아봅니다." (MC톤/Teasing → 탈락)
-(O) "🚨 박나래 '손절설' 또 도는 중. 최근 커뮤니티에서 '주변 연예인이 거리 둔다'는 말이 퍼지면서 불탐. 근데 확인된 팩트는 없어서 카더라 취급도 많음. 손절각 vs 억까, 너는 어디 쪽?"
-(O) "🔥 2달 만에 -20kg 감량… 이거 실화냐? 방송에서 감량 수치가 언급되면서 '건강 괜찮냐'로 반응 폭발. 자기관리가 대단한 거냐 vs 너무 위험한 거냐, 너는 뭐로 봄?"
-
+**[Output 구조]**
+- title: 1줄 후킹 (emoji 허용)
+- summary: 정확히 2문장. Sentence1=Trigger(팩트), Sentence2=Reaction(+Fear only here)
+- question: 1문장 VS 질문 ("A vs B, 너는 어디 쪽?")
 - badge: "${sourceTier === "unverified_buzz" ? "UNVERIFIED" : "VERIFIED"}"
-${sourceTier === "unverified_buzz" ? `- disclaimerShort: 반드시 포함 (예: "커뮤발 · 미확인")
-- summary 끝에 완충 표현 필수: "~라는 썰", "의혹", "말이 도는 중", "확실한 건 아님"
-- 기사에 없는 신원 특정 금지 (필요시 "A씨"로 익명화)` : ''}`
+${sourceTier === "unverified_buzz" ? `- disclaimerShort: 필수 (예: "커뮤발 · 미확인")
+- summary 어딘가에 완충 표현 최소 1회 포함: 썰, 의혹, 주장, ~라는 말이 도는 중, 확실한 건 아님
+- 신원/실명 추측 금지. 기사에 없는 특정 금지. (필요시 "A씨"로 익명화)` : ''}
+
+**[Few-shot 예시 - Good]**
+(Economy) title: "🤡 환율전쟁 2.0? 한은 대응 논란"
+summary: "한국은행이 환율/시장 대응을 **발표**했다는 말이 돌면서 '방어 포기냐'로 말이 나오는 중. 이러다 IMF급 위기 오는 거 아니냐는 불안감도 퍼지는 분위기."
+question: "선제 대응 vs 뒷북 쇼, 너는 어디 쪽?"
+
+(Viral) title: "🤬 FC 추첨 공지 뜨자마자 난리남"
+summary: "팬클럽 추첨 결과가 **공지**된 뒤 '고인물도 광탈' **후기**가 커뮤니티에 쏟아지는 중. 매크로/운영 의혹까지 나오면서 헬게이트라는 말도 돌고 있음."
+question: "단순 운빨 vs 운영 문제, 뭐가 더 그럴듯함?"`
     : "";
   
   const systemPrompt = `당신은 "아수라장 국회 청문회" 시뮬레이터입니다.
@@ -1001,13 +1009,41 @@ ${briefingNote}
       });
     }
 
-    // Process openingBriefing for first turn
+    // Process openingBriefing for first turn with Master Patch validation
     let openingBriefing: OpeningBriefing | undefined;
     if (turnCount === 1 && parsed.openingBriefing) {
       const ob = parsed.openingBriefing;
+      let rawSummary = (ob.summary || "").slice(0, 300);
+      
+      // [Master Patch] Validate 2 Golden Rules
+      const sentences = rawSummary.split(/[.。!?]+/).filter(s => s.trim().length > 0);
+      const triggerTokens = ['발언', '발표', '공지', '보고서', '캡처', '영상', '후기', '기사', '유출', '트윗', '커뮤니티 글', '헤드라인', 'SNS 반응', '인터뷰', '자료', '공유된 글', '댓글', '스크린샷'];
+      const fearWords = ['IMF', '뱅크런', '폭망', '나락', '헬게이트', '위기', '붕괴', '파산', '폭락'];
+      
+      // Check if Sentence 1 has a trigger token
+      const hasTriggerInS1 = sentences.length > 0 && triggerTokens.some(t => sentences[0].includes(t));
+      // Check if Sentence 1 has fear words (should not)
+      const hasFearInS1 = sentences.length > 0 && fearWords.some(f => sentences[0].includes(f));
+      
+      // Log validation status
+      if (!hasTriggerInS1) {
+        console.log(`[🔥 Chaos Master Patch] ⚠️ Sentence 1 missing trigger token`);
+      }
+      if (hasFearInS1) {
+        console.log(`[🔥 Chaos Master Patch] ⚠️ Fear word detected in Sentence 1 (should be in Sentence 2 only)`);
+      }
+      
+      // Ensure 2 sentences (normalization fallback)
+      let validatedSummary = rawSummary;
+      if (sentences.length === 1 && rawSummary.length > 0) {
+        // Single sentence detected - append a reaction sentence
+        validatedSummary = `${rawSummary.trim()} 반응이 뜨거운 중.`;
+        console.log(`[🔥 Chaos Master Patch] Normalized to 2 sentences`);
+      }
+      
       openingBriefing = {
         title: ob.title || `🔥 ${newsTitle.slice(0, 30)}`,
-        summary: (ob.summary || "").slice(0, 240), // Enforce max length
+        summary: validatedSummary.slice(0, 240), // Enforce max length
         question: ob.question || "어떻게 생각해?",
         badge: sourceTier === "unverified_buzz" ? "UNVERIFIED" : "VERIFIED",
         disclaimerShort: sourceTier === "unverified_buzz" 

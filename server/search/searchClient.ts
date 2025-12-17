@@ -3702,7 +3702,7 @@ ${evidenceSnippets!.slice(0, 10).map((s, i) => `[${i + 1}] ${s}`).join('\n')}
     ? `4. **LANGUAGE**: Always respond in Korean (한국어). 반드시 한국어로 응답하세요.`
     : `4. **LANGUAGE**: You MUST respond in **${targetLanguageName}** ONLY. Do NOT use Korean at all.`;
 
-  // [Step 44 + vFinal] 커뮤니티 베스트글 요약러 페르소나 - Anti-MC 규칙
+  // [Step 44 + Master Patch] 커뮤니티 베스트글 요약러 - 2 Golden Rules (Trigger Token + Fear Placement)
   const anchorPrompt = `당신은 "커뮤니티 베스트글 요약러"입니다. TV MC가 아닙니다!
 사용자가 3초 만에 "아, 이래서 싸우는구나"를 이해하게 만들어라.
 
@@ -3719,7 +3719,7 @@ ${followUpSection}
 **오프닝 전략**: ${selectedStrategy}
 
 ═══════════════════════════════════════════════════════════════════════════════
-⛔ vFinal PERSONA RULES - 절대 금지 (Anti-MC)
+⛔ PERSONA RULES - 절대 금지 (Anti-MC)
 ═══════════════════════════════════════════════════════════════════════════════
 
 **방송 멘트 금지:**
@@ -3741,31 +3741,37 @@ ${followUpSection}
 ${languageInstruction}
 
 ═══════════════════════════════════════════════════════════════════════════════
-✅ 3-LINE RULE 구조 (vFinal)
+✅ THE 2 GOLDEN RULES (Master Patch)
 ═══════════════════════════════════════════════════════════════════════════════
 
-**Step 1 - summary (Fact):**
-- 규격: 2문장 이내, 공백 포함 240자 이내
-- 필수: Who(누가) + What(무슨 일) + Why(왜 논란)
-- 필수: 구체적 디테일 1개 이상 (우선순위: 수치/발언 > 플랫폼/출처 > 시간)
-- Fallback: 수치 없으면 "트위터에서 캡처가 돌면서", "커뮤 베스트글 가면서" 같은 출처/반응 디테일
-- 스타일: "정작 확인된 건 없는데 반응만 과열됨.", "커뮤에서 ~라는 말이 나와서 불타는 중."
+📌 Rule 1) Trigger Token (Sentence 1 - 팩트 먼저):
+- summary는 정확히 **2문장**으로 작성.
+- **첫 문장(Sentence 1)** 은 반드시 "사건 트리거(출처/계기)"로 시작.
+- Trigger Token 필수 포함 (하나 이상):
+  Primary: 발언, 발표, 공지, 보고서, 캡처, 영상, 후기, 기사, 유출, 트윗
+  Fallback: 커뮤니티 글, 헤드라인, SNS 반응, 인터뷰, 자료, 공유된 글, 댓글, 스크린샷
+- ❌ 금지: "사람들이 화남"처럼 트리거 없이 감정부터 시작.
 
-**Step 2 - teaser (Trigger):**
-- 형식: "A vs B, 너는 어디 쪽?" 양자택일 질문
-- 예: "손절각 vs 억까, 너는 어디 쪽?", "자기관리 vs 위험, 너는 뭐로 봄?"
-- UNVERIFIED/신원미상: "누구냐?" 추측 금지 → "선 넘은 추측전 vs 합리적 의심" 같은 쟁점 투표로
+📌 Rule 2) Fear Placement (Sentence 2 only - 반응/과장은 뒤로):
+- IMF, 뱅크런, 폭망, 나락, 헬게이트 같은 공포/과장/비유 단어는 **두 번째 문장(Sentence 2)에만** 허용.
+- Sentence 1에서 겁주기 금지 (신뢰도 하락 방지).
+
+**Output 구조:**
+- summary: 정확히 2문장. Sentence1=Trigger(팩트), Sentence2=Reaction(+Fear only here)
+- teaser: "A vs B, 너는 어디 쪽?" 양자택일 질문
 
 ═══════════════════════════════════════════════════════════════════════════════
-📝 FEW-SHOT 예시 (참고만, 복사 금지!)
+📝 FEW-SHOT 예시 - GOOD (Master Patch 준수)
 ═══════════════════════════════════════════════════════════════════════════════
+
+(Economy) summary: "한국은행이 환율/시장 대응을 **발표**했다는 말이 돌면서 '방어 포기냐'로 말이 나오는 중. 이러다 IMF급 위기 오는 거 아니냐는 불안감도 퍼지는 분위기."
+teaser: "선제 대응 vs 뒷북 쇼, 너는 어디 쪽?"
+
+(Viral) summary: "팬클럽 추첨 결과가 **공지**된 뒤 '고인물도 광탈' **후기**가 커뮤니티에 쏟아지는 중. 매크로/운영 의혹까지 나오면서 헬게이트라는 말도 돌고 있음."
+teaser: "단순 운빨 vs 운영 문제, 뭐가 더 그럴듯함?"
 
 (X) "박나래 씨의 손절설... 진실은 뭘까요? 오늘 알아봅니다." (MC톤/Teasing → 탈락)
-(O) summary: "최근 커뮤니티에서 '주변 연예인이 거리 둔다'는 말이 퍼지면서 불탐. 정작 확인된 건 없는데 반응만 과열됨."
-    teaser: "손절각 vs 억까, 너는 어디 쪽?"
-
-(O) summary: "방송에서 감량 수치가 언급되면서 '건강 괜찮냐'로 반응 폭발."
-    teaser: "자기관리가 대단한 거냐 vs 너무 위험한 거냐, 너는 뭐로 봄?"
+(X) "IMF가 온다! 환율이 폭등 중이다." (Sentence 1에서 Fear → 탈락)
 
 ═══════════════════════════════════════════════════════════════════════════════
 OUTPUT FORMAT (STRICT JSON)
@@ -3953,39 +3959,45 @@ function extractFiguresFromQuestion(question: string): string[] {
 }
 
 /**
- * [Step 44] 폴백 티저 생성 - 동적 조합 시스템 (고정 문구 완전 제거)
- * - 감정 톤 + 상황 묘사 + 동사를 동적 조합
- * - 매번 다른 문장 생성
+ * [Step 44 + Master Patch] 폴백 티저 생성 - 2 Golden Rules 준수
+ * - Sentence 1: 반드시 Trigger Token 포함 (발표, 기사, 공지, etc.)
+ * - Sentence 2: Fear/Reaction 허용
  * 🌐 Step 91: 다국어 지원
  */
 function createFallbackTeaser(question: string, figures: string[], translations: Record<string, string> = {}, languageCode: string = 'ko'): AnchorTeaserResult {
   const isKorean = languageCode === 'ko';
   
-  // [Step 44] 톤 묘사어 (감정) - 번역 지원
-  const tones = isKorean 
-    ? ['심각한', '흥미로운', '논란의', '치열한', '격렬한']
-    : (translations.teaserTones?.split(',') || ['serious', 'interesting', 'controversial', 'heated', 'intense']);
+  // [Master Patch] Trigger Token Pool - Sentence 1에서 사용
+  const triggerTokens = isKorean
+    ? ['기사가', '발언이', '발표가', '캡처가', '영상이', '후기가', '공지가', '자료가', '트윗이', 'SNS 반응이']
+    : ['reports', 'statements', 'announcements', 'screenshots', 'videos', 'reviews', 'notices', 'posts', 'tweets', 'reactions'];
   
-  // [Step 44] 상황 묘사어 - 한국어만 사용 (영어는 다른 문장 구조)
-  const situations = ['대립', '공방', '설전', '논쟁', '충돌'];
+  // [Master Patch] Reaction Pool - Sentence 2에서 사용
+  const reactions = isKorean
+    ? ['반응이 뜨거운 중', '말이 많이 나오는 분위기', '논란이 확산되는 중', '의견이 분분한 상황', '갑론을박 중']
+    : ['sparking heated debate', 'generating mixed reactions', 'causing controversy', 'dividing opinions', 'under scrutiny'];
   
-  // [Step 44] 시작 감탄사 풀 - 스폰서 버전 (번역 지원)
-  const interjections = isKorean 
+  // A vs B 양자택일 형식
+  const vsPatterns = isKorean
     ? [
-        '이 답변은 나이키의 지원으로 생성되고 있습니다.',
-        '답변을.. 기다리는 동안 쿠팡 특가 확인해보세요.',
-        '잠시만요, 스타벅스 커피 한 잔 마시고 생각 좀 해볼게요..'
+        '이해한다 vs 너무한다, 너는 어디 쪽?',
+        '맞는 말이다 vs 과장이다, 너는 뭐로 봄?',
+        '당연하다 vs 억까다, 너는 어떻게 생각함?',
+        '일리 있다 vs 너무 예민하다, 어떻게 봄?',
+        '합리적 의심 vs 선 넘은 추측전, 너는?'
       ]
     : [
-        translations.teaserSponsor1 || 'This answer is brought to you by Nike.',
-        translations.teaserSponsor2 || 'While waiting... check out Amazon deals.',
-        translations.teaserSponsor3 || 'Hold on, let me grab a Starbucks coffee and think about this..'
+        'Understandable vs Over the line - what do you think?',
+        'Fair point vs Overblown - where do you stand?',
+        'Makes sense vs Too sensitive - your take?',
+        'Reasonable vs Excessive - which side?',
+        'Valid concern vs Witch hunt - you decide?'
       ];
   
   // 랜덤 선택
-  const tone = tones[Math.floor(Math.random() * tones.length)];
-  const situation = situations[Math.floor(Math.random() * situations.length)];
-  const interjection = interjections[Math.floor(Math.random() * interjections.length)];
+  const triggerToken = triggerTokens[Math.floor(Math.random() * triggerTokens.length)];
+  const reaction = reactions[Math.floor(Math.random() * reactions.length)];
+  const teaser_vs = vsPatterns[Math.floor(Math.random() * vsPatterns.length)];
   
   const shortQuestion = question.length > 30 ? question.substring(0, 30) + '...' : question;
   
@@ -3993,41 +4005,25 @@ function createFallbackTeaser(question: string, figures: string[], translations:
   let teaser: string;
   
   if (isKorean) {
-    // [vFinal] 한국어 - A vs B 양자택일 형식
-    const vsPatterns = [
-      '이해한다 vs 너무한다, 너는 어디 쪽?',
-      '맞는 말이다 vs 과장이다, 너는 뭐로 봄?',
-      '당연하다 vs 억까다, 너는 어떻게 생각함?',
-      '일리 있다 vs 너무 예민하다, 어떻게 봄?',
-      '합리적 의심 vs 선 넘은 추측전, 너는?'
-    ];
-    const teaser_vs = vsPatterns[Math.floor(Math.random() * vsPatterns.length)];
-    
+    // [Master Patch] 한국어 - 2문장 구조 (Trigger Token → Reaction)
     if (figures.length > 0) {
       const figureList = figures.slice(0, 2).join(', ');
-      summary = `${interjection} ${figureList} 관련해서 ${tone} ${situation}이 벌어지는 중.`;
-      teaser = teaser_vs;
+      // Sentence 1: Trigger Token 포함
+      // Sentence 2: Reaction (Fear 허용 위치)
+      summary = `${figureList} 관련 ${triggerToken} 돌면서 말이 나오는 중. ${reaction}.`;
     } else {
-      summary = `${interjection} ${shortQuestion}. ${tone} 상황임.`;
-      teaser = teaser_vs;
+      summary = `${shortQuestion} 관련 ${triggerToken} 돌면서 주목받는 중. ${reaction}.`;
     }
+    teaser = teaser_vs;
   } else {
-    // 영어/기타 언어 문장 구조
-    const teaserVerb = translations.teaserVerb || "Let's hear";
-    const teaserEtc = translations.teaserEtc || 'and others';
-    const teaserStakeholders = translations.teaserStakeholders || "Let's cross-examine the stakeholders!";
-    const teaserSituation = translations.teaserSituation || 'situation.';
-    const teaserConflict = translations.teaserConflict || 'is unfolding.';
-    const teaserPosition = translations.teaserPosition || "'s position directly!";
-    
+    // 영어/기타 언어 - 2문장 구조
     if (figures.length > 0) {
       const figureList = figures.slice(0, 2).join(', ');
-      summary = `${interjection} ${shortQuestion}. A ${tone} conflict ${teaserConflict}`;
-      teaser = `${teaserVerb} ${figureList}${figures.length > 2 ? ` ${teaserEtc}` : ''}${teaserPosition}`;
+      summary = `${figureList}-related ${triggerToken} are circulating. This is ${reaction}.`;
     } else {
-      summary = `${interjection} ${shortQuestion}. A ${tone} ${teaserSituation}`;
-      teaser = teaserStakeholders;
+      summary = `${shortQuestion} ${triggerToken} are making rounds. This is ${reaction}.`;
     }
+    teaser = teaser_vs;
   }
   
   return {
