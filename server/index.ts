@@ -192,4 +192,20 @@ console.log("LoBo AI messenger integrated with admin center managed database fil
   
   console.log('[📅 CRON] News scheduler active - updates at 08:00 & 20:00 KST');
   console.log('[🏆 CRON] Bet resolution scheduler active - runs after each news update');
+  
+  // 🎭 Shadow Provoker Cleanup Job - 매 6시간마다 만료 항목 정리
+  cron.schedule('0 */6 * * *', async () => {
+    console.log('[🎭 CRON] Running provoker cleanup...');
+    try {
+      const { cleanupExpiredProvokers } = await import('./provokerService');
+      const deleted = await cleanupExpiredProvokers();
+      console.log(`[🎭 CRON] Provoker cleanup complete: ${deleted} items deleted`);
+    } catch (error) {
+      console.error('[🎭 CRON] Provoker cleanup error:', error);
+    }
+  }, {
+    timezone: 'UTC'
+  });
+  
+  console.log('[🎭 CRON] Provoker cleanup scheduler active - runs every 6 hours');
 })();

@@ -1128,6 +1128,138 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================================
+  // 🎭 Shadow Provoker v2 API (음지 떡밥 시스템)
+  // ============================================================
+  
+  // GET /api/provoker/items - 공개: 롤링 큐 반환
+  app.get('/api/provoker/items', async (req, res) => {
+    try {
+      const { getProvokerItems } = await import('./provokerService');
+      
+      const lang = (req.query.lang as string) || 'ko';
+      const region = (req.query.region as string) || 'KR';
+      const category = req.query.category as string | undefined;
+      const limit = Math.min(parseInt(req.query.limit as string) || 30, 50);
+      
+      const items = await getProvokerItems({ lang, region, category, limit });
+      
+      // 응답 변환: badge와 disclaimer 추가
+      const transformedItems = items.map(item => ({
+        id: item.id,
+        text: item.text,
+        category: item.category,
+        riskLevel: item.riskLevel,
+        badge: 'UNVERIFIED',
+        disclaimerShort: '커뮤니티 썰 기반. 사실 아님.',
+        createdAt: item.createdAt,
+      }));
+      
+      res.json({
+        success: true,
+        items: transformedItems,
+        count: transformedItems.length,
+        source: 'provoker_db'
+      });
+    } catch (error) {
+      console.error('[PROVOKER API] Get items error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch provoker items' });
+    }
+  });
+  
+  // GET /api/provoker/stats - 관리자: 통계 조회
+  app.get('/api/provoker/stats', async (req, res) => {
+    try {
+      const { getProvokerStats } = await import('./provokerService');
+      const stats = await getProvokerStats();
+      
+      res.json({
+        success: true,
+        ...stats
+      });
+    } catch (error) {
+      console.error('[PROVOKER API] Stats error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch provoker stats' });
+    }
+  });
+  
+  // POST /api/provoker/generate - 내부 전용: 배치 생성
+  // 관리자/크론 전용 (어뷰징 방지)
+  app.post('/api/provoker/generate', async (req, res) => {
+    try {
+      // 강화된 보호: 내부 호출만 허용 (개발/프로덕션 모두)
+      const authHeader = req.headers['x-internal-auth'];
+      const internalKey = process.env.INTERNAL_API_KEY || 'dev-internal-key-2024';
+      
+      if (authHeader !== internalKey) {
+        console.log('[PROVOKER API] Unauthorized generate attempt');
+        return res.status(403).json({ success: false, error: 'Forbidden - Internal API only' });
+      }
+      
+      const { topics, category, lang, region } = req.body;
+      
+      if (!topics || !Array.isArray(topics) || topics.length === 0) {
+        return res.status(400).json({ success: false, error: 'topics array required' });
+      }
+      
+      if (!category || typeof category !== 'string') {
+        return res.status(400).json({ success: false, error: 'category required' });
+      }
+      
+      const { generateProvokerBatch } = await import('./provokerService');
+      const { getLiveNewsByCategory } = await import('./googleNewsService');
+      
+      // 현재 뉴스 카드 가져오기 (중복 체크용)
+      const newsResult = getLiveNewsByCategory(category.toLowerCase(), region || 'KR');
+      const existingCards = (newsResult.data?.items || []).map((item: any) => ({
+        title: item.title || '',
+        previewText: item.previewText || item.transformedTitle || '',
+        viralHook: item.viralHook || item.verdictQuestion || ''
+      }));
+      
+      const items = await generateProvokerBatch({
+        topics: topics.slice(0, 10), // 최대 10개
+        category,
+        lang: lang || 'ko',
+        region: region || 'KR',
+        existingCards
+      });
+      
+      res.json({
+        success: true,
+        generated: items.length,
+        items: items.map(i => ({ id: i.id, text: i.text }))
+      });
+    } catch (error) {
+      console.error('[PROVOKER API] Generate error:', error);
+      res.status(500).json({ success: false, error: 'Failed to generate provokers' });
+    }
+  });
+  
+  // POST /api/provoker/cleanup - 내부 전용: 만료 항목 정리
+  app.post('/api/provoker/cleanup', async (req, res) => {
+    try {
+      const authHeader = req.headers['x-internal-auth'];
+      const internalKey = process.env.INTERNAL_API_KEY || 'dev-internal-key-2024';
+      
+      if (authHeader !== internalKey) {
+        console.log('[PROVOKER API] Unauthorized cleanup attempt');
+        return res.status(403).json({ success: false, error: 'Forbidden - Internal API only' });
+      }
+      
+      const { cleanupExpiredProvokers } = await import('./provokerService');
+      const deletedCount = await cleanupExpiredProvokers();
+      
+      res.json({
+        success: true,
+        deleted: deletedCount
+      });
+    } catch (error) {
+      console.error('[PROVOKER API] Cleanup error:', error);
+      res.status(500).json({ success: false, error: 'Failed to cleanup provokers' });
+    }
+  });
+
   app.get('/api/news/:section', async (req, res) => {
     try {
       const { section } = req.params;

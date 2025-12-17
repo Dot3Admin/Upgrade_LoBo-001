@@ -2949,3 +2949,46 @@ export const insertTranslationCacheSchema = createInsertSchema(translationCache)
 
 export type TranslationCache = typeof translationCache.$inferSelect;
 export type InsertTranslationCache = z.infer<typeof insertTranslationCacheSchema>;
+
+// ============================================
+// Shadow Provoker v2 - provoker_items 테이블
+// 뉴스 카드와 분리된 "커뮤니티 썰" 전용 파이프라인
+// TTL: 72시간 후 자동 만료
+// ============================================
+
+export const SOURCE_TIERS = ['unverified_buzz', 'community_rumor', 'trending_topic'] as const;
+export type SourceTier = typeof SOURCE_TIERS[number];
+
+export const RISK_LEVELS = ['low', 'medium'] as const;
+export type RiskLevel = typeof RISK_LEVELS[number];
+
+export const SOURCE_KINDS = ['google_trends', 'rss_site_filter', 'reddit_api', 'manual', 'unknown'] as const;
+export type SourceKind = typeof SOURCE_KINDS[number];
+
+export const provokerItems = pgTable("provoker_items", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+  text: varchar("text", { length: 220 }).notNull(), // 2~3문장 narrative 질문 (50~120자 권장)
+  sourceTier: text("source_tier").notNull().default('unverified_buzz'), // 소스 티어
+  riskLevel: text("risk_level").notNull().default('low'), // low | medium
+  category: text("category").notNull(), // TECH | MONEY | KPOP | POPCORN | ARENA
+  lang: text("lang").notNull().default('ko'), // ko | en | ja | zh
+  region: text("region").notNull().default('KR'), // KR | US | JP | CN
+  sourceKind: text("source_kind").notNull().default('unknown'), // google_trends | rss_site_filter | reddit_api | manual | unknown
+  sourceRef: text("source_ref"), // 키워드/URL/스레드ID (nullable)
+  fingerprint: text("fingerprint").notNull(), // normalize+char2gram 기반 해시값 (중복제거용)
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at").notNull(), // created_at + 72h
+}, (table) => ({
+  langRegionCreatedIdx: index("provoker_items_lang_region_created_idx").on(table.lang, table.region, table.createdAt),
+  expiresAtIdx: index("provoker_items_expires_at_idx").on(table.expiresAt),
+  categoryCreatedIdx: index("provoker_items_category_created_idx").on(table.category, table.createdAt),
+  fingerprintIdx: index("provoker_items_fingerprint_idx").on(table.fingerprint),
+}));
+
+export const insertProvokerItemSchema = createInsertSchema(provokerItems).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type ProvokerItem = typeof provokerItems.$inferSelect;
+export type InsertProvokerItem = z.infer<typeof insertProvokerItemSchema>;
