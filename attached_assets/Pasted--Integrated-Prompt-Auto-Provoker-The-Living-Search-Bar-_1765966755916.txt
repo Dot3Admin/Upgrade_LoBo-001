@@ -1,0 +1,121 @@
+[Integrated Prompt] Auto-Provoker: The "Living" Search Bar
+Goal: Transform the static Search Bar into an "Auto-Provoker" that nudges users with trending controversial questions. Implement a 3-Layer Safety System (LLM Self-Censorship → Code Sanitization → Safe Fallback) to ensure stability and safety in a global environment.
+
+Phase 1: Data & Safety Logic (types/news.ts & NewsService.ts)
+1. Define Interface Update types/news.ts to support metadata for safety and UI.
+
+TypeScript
+
+export interface HotKeyword {
+  text: string;           // Final display text (e.g., "Bitcoin hitting 100k? 🚀")
+  sourceTier: "verified_cluster" | "unverified_buzz";
+  risk: "low" | "medium" | "high"; // "high" items must be discarded before reaching UI
+  safetyLabel?: "UNVERIFIED";      // For UI badge
+  isFallback?: boolean;            // True if generated from safe templates
+}
+
+// Update NewsResponse to include this array
+export interface NewsResponse {
+  // ... existing fields
+  hotKeywords: HotKeyword[];
+}
+2. LLM Generation Prompt (Layer 1: Self-Censorship) In NewsService.ts, update the prompt to generate hotKeywords with strict self-regulation.
+
+System Instruction: "Generate 5 provocative hotKeywords representing current trending questions, BUT apply strict Self-Censorship:
+
+Format: Must end with a question mark ? (emoji allowed after). Max 20 chars.
+
+Risk Assessment: Tag each item with 'low', 'medium', or 'high'.
+
+High Risk: Hate speech, explicit sexual content, specific crime accusations, real name doxing.
+
+Refinement: If a statement is definitive (e.g., 'Scam confirmed'), rewrite it as an allegation (e.g., 'Scam allegations?').
+
+Output: JSON Array of HotKeyword objects."
+
+3. Post-Processing Pipeline (Layer 2 & 3: Code Filter & Fallback) Implement a processing function (processHotKeywords) before sending data to the client.
+
+TypeScript
+
+// Safe Fallback Templates (Used when LLM fails or content is risky)
+const FALLBACK_TEMPLATES = [
+  "이 이슈, 핵심 쟁점이 뭐임? 🤔",
+  "A vs B, 님들은 어디 쪽? 👀",
+  "이거 사실이면 누구 책임? ⚖️",
+  "지금 가장 핫한 반응은? 🔥",
+  "전문가들 전망은 어떰? 📉"
+];
+
+function processHotKeywords(rawList: HotKeyword[]): HotKeyword[] {
+  return rawList.map(item => {
+    // [Layer 2] Filter High Risk & Basic Sanitization
+    if (item.risk === 'high' || failsBasicSanitization(item.text)) {
+      return getFallbackItem();
+    }
+
+    // [Tone Correction] Ensure Question Mark
+    // If no '?', add it before any trailing emoji
+    let safeText = item.text.replace(/([^?])(\s*[\u{1F000}-\u{1F9FF}]*)$/u, "$1?$2");
+
+    // [Safety Labeling]
+    const safetyLabel = item.sourceTier === 'unverified_buzz' ? "UNVERIFIED" : undefined;
+
+    return { ...item, text: safeText, safetyLabel };
+  });
+}
+
+function getFallbackItem(): HotKeyword {
+  const template = FALLBACK_TEMPLATES[Math.floor(Math.random() * FALLBACK_TEMPLATES.length)];
+  return {
+    text: template,
+    sourceTier: "unverified_buzz",
+    risk: "low",
+    safetyLabel: "UNVERIFIED",
+    isFallback: true
+  };
+}
+
+// Helper: Basic Regex Filter (The "Thin" Belt)
+function failsBasicSanitization(text: string): boolean {
+  // Check for obvious profanity patterns (add regex for major languages/slang)
+  // Check for PII patterns (phone numbers, addresses)
+  // Check for prohibited definitive words (if possible)
+  return false; // Implement actual regex checks
+}
+Phase 2: UI/UX Implementation (SearchBar.tsx)
+1. Ghost Typing Animation
+
+Replace the static placeholder with a Typewriter Effect.
+
+Cycle through the hotKeywords list.
+
+Speed: Typing (~100ms/char), Pause (2s), Deleting (~50ms/char).
+
+Style: When typing, change text color to text-neon-green or text-white to attract attention. Fade back to gray when idle.
+
+2. The "Hand-Raise" Interaction (Agency)
+
+Add a Hand Icon Button (✋) inside or next to the search bar.
+
+Animation: Use a subtle wiggle/bounce animation to draw attention to the button.
+
+Click Logic (Crucial):
+
+Stop the typewriter animation.
+
+Insert the currently displayed text (ghost text) into the actual input field value.
+
+Focus the input field.
+
+DO NOT Submit automatically. Let the user decide to press Enter or the Send button. (This preserves user agency).
+
+3. Safety Badge Display
+
+If the inserted keyword has safetyLabel: "UNVERIFIED", display a small warning or yellow indicator near the input field to inform the user before they search.
+
+Summary of Rules for Developer
+Never trust the LLM 100%: Always run the processHotKeywords pipeline.
+
+Fallback is Key: If anything looks suspicious or fails, fail gracefully to a "Safe Template".
+
+User Control: The 'Hand' button fills the input, but the 'Enter' key sends it. Do not auto-submit.

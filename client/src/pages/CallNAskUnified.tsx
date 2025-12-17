@@ -26,6 +26,7 @@ import { PalantirInsightCard } from "@/components/PalantirInsightCard";
 import { MarketOverviewCard } from "@/components/MarketOverviewCard";
 import { StockArenaCarousel, type ArenaCard } from "@/components/StockArenaCarousel";
 import { FearGreedGauge } from "@/components/FearGreedGauge";
+import { AutoProvokerSearchBar } from "@/components/AutoProvokerSearchBar";
 import { MarketTickerBar } from "@/components/MarketTickerBar";
 import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
 import { PixelHand } from "@/components/ui/PixelHand";
@@ -3281,53 +3282,51 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         isLoading={isCategoryNewsLoading}
                       />
 
-                      {/* 📈 Stock Search Bar - 축소 버전 */}
+                      {/* 🎯 Auto-Provoker: Living Search Bar */}
                       <div className="bg-slate-800/50 rounded-xl p-4 border border-slate-700/50">
                         <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-2">
                           <Search className="w-4 h-4 text-cyan-400" />
-                          종목 검색
+                          <span>종목 검색</span>
+                          <span className="text-[10px] font-normal px-1.5 py-0.5 bg-amber-500/20 text-amber-400 rounded">LIVE</span>
                         </h3>
                         <div className="relative">
-                          <Input
-                            type="text"
-                            placeholder="종목명 입력. 지금 싸움 포인트 3줄 요약해줌."
+                          <AutoProvokerSearchBar
                             value={stockSearchQuery}
-                            onChange={(e) => handleStockSearchInput(e.target.value)}
-                            onFocus={() => stockSearchResults.length > 0 && setShowStockDropdown(true)}
-                            onBlur={() => setTimeout(() => setShowStockDropdown(false), 200)}
-                            className="h-10 pl-4 pr-3 text-sm bg-slate-900/50 border-slate-600 text-white placeholder:text-slate-500 focus:border-cyan-500"
-                            data-testid="stock-search-input"
+                            onChange={handleStockSearchInput}
+                            onSubmit={(value) => {
+                              // Check if it looks like a stock ticker
+                              const tickerMatch = value.match(/\$?([A-Z]{1,5})/);
+                              if (tickerMatch) {
+                                handleStockResultClick(tickerMatch[1], '');
+                              } else {
+                                // Submit as general question
+                                setMessageInput(value);
+                                submitQuestion(value, false);
+                              }
+                            }}
+                            placeholder="종목명 입력. 지금 싸움 포인트 3줄 요약해줌."
+                            disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                            isLoading={isSearchingStock}
                           />
-                          {isSearchingStock && (
-                            <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                              <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
-                            </div>
-                          )}
                         </div>
                         
                         {/* 🔽 Search Results Dropdown */}
-                        {showStockDropdown && (
+                        {showStockDropdown && stockSearchResults.length > 0 && (
                           <div className="absolute z-50 w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg shadow-xl overflow-hidden">
-                            {stockSearchResults.length > 0 ? (
-                              stockSearchResults.map((result, idx) => (
-                                <button
-                                  key={`${result.symbol}-${idx}`}
-                                  onClick={() => handleStockResultClick(result.symbol, result.shortname)}
-                                  className="w-full px-3 py-2.5 flex items-center justify-between hover:bg-slate-700 transition-colors text-left border-b border-slate-700/50 last:border-b-0"
-                                  data-testid={`stock-result-${result.symbol}`}
-                                >
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-bold text-cyan-400 text-sm">{result.symbol}</span>
-                                    <span className="text-slate-300 text-sm truncate max-w-[180px]">{result.shortname}</span>
-                                  </div>
-                                  <span className="text-xs text-slate-500">{result.exchange}</span>
-                                </button>
-                              ))
-                            ) : stockSearchQuery.trim() && !isSearchingStock ? (
-                              <div className="px-3 py-4 text-center text-slate-400 text-sm">
-                                No stocks found for "{stockSearchQuery}"
-                              </div>
-                            ) : null}
+                            {stockSearchResults.map((result, idx) => (
+                              <button
+                                key={`${result.symbol}-${idx}`}
+                                onClick={() => handleStockResultClick(result.symbol, result.shortname)}
+                                className="w-full px-3 py-2.5 flex items-center justify-between hover:bg-slate-700 transition-colors text-left border-b border-slate-700/50 last:border-b-0"
+                                data-testid={`stock-result-${result.symbol}`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-cyan-400 text-sm">{result.symbol}</span>
+                                  <span className="text-slate-300 text-sm truncate max-w-[180px]">{result.shortname}</span>
+                                </div>
+                                <span className="text-xs text-slate-500">{result.exchange}</span>
+                              </button>
+                            ))}
                           </div>
                         )}
                         

@@ -1090,6 +1090,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // 🎯 Auto-Provoker: Hot Keywords API (MUST be before /api/news/:section catch-all)
+  // Generates provocative search suggestions from trending news
+  app.get('/api/news/hot-keywords', async (req, res) => {
+    try {
+      const { getLiveNewsByCategory, generateHotKeywords, isLiveNewsReady } = await import('./googleNewsService');
+      const lang = (req.query.lang as string) || 'ko';
+      
+      if (!isLiveNewsReady()) {
+        const { processHotKeywords } = await import('./googleNewsService');
+        return res.json({
+          success: true,
+          keywords: processHotKeywords([]),
+          source: 'fallback'
+        });
+      }
+      
+      const moneyNews = getLiveNewsByCategory('money', 'US');
+      const newsItems = moneyNews.data?.items || [];
+      
+      const keywords = await generateHotKeywords(newsItems, lang);
+      
+      res.json({
+        success: true,
+        keywords,
+        source: 'live',
+        count: keywords.length
+      });
+    } catch (error) {
+      console.error('[HotKeywords] API error:', error);
+      const { processHotKeywords } = await import('./googleNewsService');
+      res.json({
+        success: true,
+        keywords: processHotKeywords([]),
+        source: 'fallback'
+      });
+    }
+  });
+
   app.get('/api/news/:section', async (req, res) => {
     try {
       const { section } = req.params;

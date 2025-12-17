@@ -2631,6 +2631,178 @@ export interface CachedNews {
   nextUpdate: string;
 }
 
+// ============================================================
+// 🎯 Auto-Provoker: Living Search Bar - Hot Keywords System
+// ============================================================
+
+export interface HotKeyword {
+  text: string;           // Final display text (e.g., "비트코인 10만불 돌파? 🚀")
+  sourceTier: "verified_cluster" | "unverified_buzz";
+  risk: "low" | "medium" | "high";
+  safetyLabel?: "UNVERIFIED";
+  isFallback?: boolean;
+  sourceNewsId?: string;  // Link to original news item
+}
+
+// Safe Fallback Templates (Layer 3: Used when LLM fails or content is risky)
+const HOT_KEYWORD_FALLBACK_TEMPLATES = [
+  "이 이슈, 핵심 쟁점이 뭐임? 🤔",
+  "A vs B, 님들은 어디 쪽? 👀",
+  "이거 사실이면 누구 책임? ⚖️",
+  "지금 가장 핫한 반응은? 🔥",
+  "전문가들 전망은 어떰? 📉",
+  "이거 찐이야? 의심 중 🕵️",
+  "누가 이득 보는 거임? 💰",
+  "다음 타자는 누구? 🎯",
+  "이게 왜 난리야? 😱",
+  "진짜 폭탄 터지나? 💣"
+];
+
+// Layer 2: Basic Sanitization - Filter obvious problems
+function failsBasicSanitization(text: string): boolean {
+  if (!text || typeof text !== 'string') return true;
+  
+  // Regex patterns for dangerous content
+  const dangerousPatterns = [
+    // Hate speech / slurs (basic patterns - extend as needed)
+    /\b(니거|깜둥이|짱깨|쪽바리|조센징)\b/i,
+    // Explicit content
+    /\b(섹스|자위|포르노|야동)\b/i,
+    // Specific crime accusations with names
+    /\b([가-힣]{2,4})\s*(강간|살인|성폭행)\s*(했다|저질렀다|혐의)/i,
+    // PII patterns - phone numbers
+    /\b(010|011|016|017|018|019)-?\d{3,4}-?\d{4}\b/,
+    // Doxing patterns - addresses
+    /\b(서울|경기|부산|인천|대구|대전|광주|울산|세종).{2,10}(동|구|로|길)\s?\d+/,
+    // Extreme profanity
+    /\b(시발|씨발|지랄|병신|미친놈|미친년|느금마)\b/i
+  ];
+  
+  for (const pattern of dangerousPatterns) {
+    if (pattern.test(text)) {
+      console.log(`[🛡️ Sanitizer] Blocked dangerous content: ${text.slice(0, 30)}...`);
+      return true;
+    }
+  }
+  
+  // Length check
+  if (text.length > 50 || text.length < 3) return true;
+  
+  return false;
+}
+
+// Get a random fallback item
+function getHotKeywordFallback(): HotKeyword {
+  const template = HOT_KEYWORD_FALLBACK_TEMPLATES[
+    Math.floor(Math.random() * HOT_KEYWORD_FALLBACK_TEMPLATES.length)
+  ];
+  return {
+    text: template,
+    sourceTier: "unverified_buzz",
+    risk: "low",
+    safetyLabel: "UNVERIFIED",
+    isFallback: true
+  };
+}
+
+// Layer 2 & 3: Process hot keywords through safety pipeline
+export function processHotKeywords(rawList: HotKeyword[]): HotKeyword[] {
+  if (!rawList || rawList.length === 0) {
+    // Return 5 fallback items if input is empty
+    return Array(5).fill(null).map(() => getHotKeywordFallback());
+  }
+  
+  return rawList.map(item => {
+    // [Layer 2] Filter High Risk & Basic Sanitization
+    if (item.risk === 'high' || failsBasicSanitization(item.text)) {
+      return getHotKeywordFallback();
+    }
+    
+    // [Tone Correction] Ensure ends with question mark
+    // If no '?', add it before any trailing emoji
+    let safeText = item.text;
+    if (!safeText.includes('?')) {
+      // Add ? before trailing emojis or at the end
+      safeText = safeText.replace(/(\s*[\u{1F000}-\u{1F9FF}\u{2600}-\u{26FF}]*)$/u, '?$1');
+    }
+    
+    // [Safety Labeling] Mark unverified sources
+    const safetyLabel = item.sourceTier === 'unverified_buzz' ? "UNVERIFIED" : undefined;
+    
+    return { ...item, text: safeText, safetyLabel };
+  });
+}
+
+// Generate hot keywords from current news using LLM
+export async function generateHotKeywords(
+  news: NewsItem[],
+  langCode: string = 'ko'
+): Promise<HotKeyword[]> {
+  if (!news || news.length === 0) {
+    console.log('[🎯 HotKeywords] No news items, returning fallbacks');
+    return Array(5).fill(null).map(() => getHotKeywordFallback());
+  }
+  
+  // Select top 5 news by controversy score
+  const topNews = [...news]
+    .sort((a, b) => (b.controversyScore ?? 0) - (a.controversyScore ?? 0))
+    .slice(0, 5);
+  
+  const apiKey = process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    console.warn('[🎯 HotKeywords] No API key, returning fallbacks');
+    return Array(5).fill(null).map(() => getHotKeywordFallback());
+  }
+  
+  try {
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+    
+    const prompt = `You are generating provocative "hot keyword" search suggestions based on trending news.
+Each keyword should be a controversial question that sparks debate (MAX 25 characters).
+
+NEWS ITEMS:
+${topNews.map((n, i) => `${i + 1}. ${n.transformedTitle || n.title}`).join('\n')}
+
+RULES:
+1. Format: End with "?" (emoji allowed after). Max 25 chars.
+2. Risk Assessment: Tag each as "low", "medium", or "high"
+   - HIGH RISK (MUST TAG): Hate speech, explicit content, specific crime accusations, real name doxing
+   - MEDIUM: Controversial but debatable claims
+   - LOW: Safe provocative questions
+3. If a statement is definitive, rewrite as allegation/question
+4. Language: ${langCode === 'ko' ? '한국어 반말 (informal Korean)' : 'English'}
+
+OUTPUT: JSON array only, no explanation:
+[
+  {"text": "비트코인 10만불? 🚀", "risk": "low", "sourceTier": "verified_cluster"},
+  ...
+]`;
+    
+    const result = await model.generateContent({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.9,
+        maxOutputTokens: 500,
+        responseMimeType: 'application/json'
+      }
+    });
+    
+    const responseText = result.response.text();
+    const parsed = JSON.parse(responseText) as HotKeyword[];
+    
+    // Process through safety pipeline (Layer 2 & 3)
+    const safeKeywords = processHotKeywords(parsed);
+    
+    console.log(`[🎯 HotKeywords] Generated ${safeKeywords.length} keywords`);
+    return safeKeywords;
+    
+  } catch (error) {
+    console.error('[🎯 HotKeywords] Generation failed:', error);
+    return Array(5).fill(null).map(() => getHotKeywordFallback());
+  }
+}
+
 // 캐시 저장소
 const newsCache: Record<string, CachedNews> = {};
 let lastFetchTime: number = 0;
