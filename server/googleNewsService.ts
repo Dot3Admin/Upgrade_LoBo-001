@@ -1855,7 +1855,14 @@ async function fetchAndProcessCategory(
         shareQuote: synthesis.shareQuote,  // 촌철살인 한 줄 - 인스타 스토리 공유용
         pollQuestion: synthesis.pollQuestion,  // 투표 유도 질문
         pollOptions: synthesis.pollOptions,  // 투표 선택지 배열
-        tags: synthesis.tags  // 해시태그 배열
+        tags: synthesis.tags,  // 해시태그 배열
+        // 🆕 v3.0 - Verification & Heat System
+        isVerified: synthesis.isVerified,  // 검증된 뉴스 여부
+        heatScore: synthesis.heatScore,  // 열기 점수 (0-100)
+        triggerType: synthesis.triggerType,  // anger/mockery/anxiety/worship
+        // 🆕 v3.0 - Gamification & Classification
+        suggestedQuestions: synthesis.suggestedQuestions,  // 🙋 네티즌 질문 10개
+        domain: synthesis.domain  // 뉴스 도메인 분류
       };
     });
     
