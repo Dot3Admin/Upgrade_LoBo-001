@@ -1,0 +1,123 @@
+Shadow Provoker v2 (Full Spec)
+이 명세서는 **[DB 분리 + 강력한 중복 제거 + Narrative UI + 누적 시스템]**을 모두 포함합니다.
+
+Markdown
+
+News Cards(양지)와 완벽히 분리된, Auto-Provoker(음지) 전용 파이프라인과 UI를 구축한다.
+핵심은 **"기사에 없는 커뮤니티 뒷담화"**를 **"2~3줄의 구체적인 썰"** 형태로 제공하는 것이다.
+
+### 1. Database Schema (`provoker_items`)
+뉴스 카드와 섞이지 않도록 전용 테이블을 생성하고, **TTL(Time-To-Live)**을 적용해.
+
+```sql
+-- (Concept) Provoker Item Schema
+TABLE provoker_items (
+  id UUID PRIMARY KEY,
+  text TEXT NOT NULL,           -- 2~3 sentences narrative question
+  source_tier VARCHAR(20),      -- 'unverified_buzz' (Default)
+  risk_level VARCHAR(10),       -- 'low', 'medium'
+  created_at TIMESTAMP,
+  expires_at TIMESTAMP,         -- Critical: Auto-delete after 12~24 hours
+  category VARCHAR(20)          -- 'TECH', 'MONEY', etc.
+);
+2. Data Pipeline: The "Shadow" Factory
+NewsService.ts에 별도의 스케줄러(Cron)나 트리거를 두어 provoker_items를 주기적으로 채워 넣어라.
+
+A. Sourcing (Community Grounding)
+
+Sources: Reddit, Blind, Twitter(X), Community Best Boards.
+
+Persona: "Community Lurker". Ignore official headlines. Look for gossip, anxiety, and conspiracy theories.
+
+Strict Deduplication (The Wall):
+
+생성된 Provoker가 현재 활성화된 News Card와 유사하면 즉시 폐기(Drop).
+
+Algorithm: Jaccard Similarity + N-gram (아래 코드 필수로 적용).
+
+B. Narrative Generation Prompt
+
+Format: 2~3 sentences (50~120 chars).
+
+Structure: [Rumor Context] + [Anxiety/Reaction] + [Question?]
+
+Safety: Ends with ?. No definitive crime accusations. Use "allegedly(카더라)", "rumor(썰)".
+
+3. Deduplication Logic (Korean Optimized)
+단순 키워드 매칭은 부정확하므로, 아래의 정교한 토큰화 및 유사도 검사 함수를 NewsService 유틸리티에 포함시켜라.
+
+TypeScript
+
+// utils/textAnalysis.ts
+const STOP_WORDS = new Set(["이거","그거","저거","진짜","대체","왜","뭐","근데","그리고","vs","같은","논란","의혹","루머"]);
+
+function normalize(s: string) {
+  return s.toLowerCase()
+    .replace(/[\u{1F300}-\u{1FAFF}]/gu, "") // Emoji removal
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")      // Letters & Numbers only
+    .replace(/\s+/g, " ").trim();
+}
+
+function tokenize(s: string) {
+  const t = normalize(s);
+  return t.split(" ").filter(w => w.length >= 2 && !STOP_WORDS.has(w));
+}
+
+function ngrams(tokens: string[], n=2) {
+  return tokens.slice(0, tokens.length - n + 1).map((_, i) => tokens.slice(i, i + n).join("_"));
+}
+
+function jaccard(a: string[], b: string[]) {
+  const A = new Set(a), B = new Set(b);
+  if (A.size === 0 && B.size === 0) return 0;
+  let inter = 0;
+  for (const x of A) if (B.has(x)) inter++;
+  return inter / (A.size + B.size - inter);
+}
+
+// Main Filter Function
+export function isTooSimilar(provokerText: string, cards: NewsCard[]): boolean {
+  const pTok = tokenize(provokerText);
+  if (pTok.length === 0) return false;
+
+  for (const card of cards) {
+    const cardContent = `${card.title} ${card.previewText}`;
+    const cTok = tokenize(cardContent);
+    
+    // Check Unigram & Bigram Jaccard
+    const uni = jaccard(pTok, cTok);
+    const bi = jaccard(ngrams(pTok, 2), ngrams(cTok, 2));
+    
+    // Threshold: 0.35 (Strict filter)
+    if (Math.max(uni, bi * 1.2) > 0.35) return true; // Too similar -> Drop
+  }
+  return false;
+}
+4. UI Component: SearchBar (Narrative & Expansion)
+단순 input이 아닌, **확장형 textarea**와 롤링 시스템을 적용해.
+
+A. Data Fetching (Rolling Queue)
+
+Client loads a batch of 20~30 valid provoker_items from the server.
+
+Ghost Text Animation: Cycles through these items one by one (Typewriter effect).
+
+B. Interaction (Expandable Overlay)
+
+Component: <textarea> inside a relative wrapper.
+
+Default State: h-12 (1 line), overflow-hidden, text-gray-400.
+
+Action (Click ✋):
+
+Insert: The current ghost text is inserted as value.
+
+Expand: The textarea height grows (min-h-[100px]) to show the full 3-line narrative.
+
+Overlay: Use z-index: 50 so it expands over the content below (News Cards) without pushing them down layout-wise.
+
+Focus: Cursor placed at the end.
+
+Action (Click 🔄 - Optional): If the user wants a different rumor, allow a way to skip to the next ghost text (or just wait for the cycle).
+
+이 명세를 통해 **"뉴스에는 없는, 지금 커뮤니티에서 가장 뜨거운 2~3줄짜리 썰"**이 끊임없이 공급되는 시스템을 완성해.
