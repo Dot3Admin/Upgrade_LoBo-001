@@ -72,8 +72,12 @@ export function NewsDetailModal({ isOpen, onClose, conflict }: NewsDetailModalPr
   const [isLoading, setIsLoading] = useState(false);
   const [summoningExpert, setSummoningExpert] = useState<string | null>(null);
 
+  // [🔥 v3.5 Fix] Reset messages when conflict changes to ensure Opening Briefing is shown
   useEffect(() => {
-    if (isOpen && conflict && messages.length === 0) {
+    if (!isOpen) return;
+    
+    // Reset messages when modal opens with a new conflict
+    if (conflict) {
       setMessages([
         {
           id: "system-1",
@@ -84,8 +88,9 @@ export function NewsDetailModal({ isOpen, onClose, conflict }: NewsDetailModalPr
           timestamp: new Date(),
         },
       ]);
+      setQuestion("");
     }
-  }, [isOpen, conflict]);
+  }, [isOpen, conflict?.id]); // Track by conflict.id for proper reset
 
   if (!conflict) return null;
 

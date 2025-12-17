@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import type { ChaosResponse, SourceTier, OpeningBriefing } from '../types/news';
 import { calcHeat, clamp } from '../types/news';
@@ -42,6 +42,14 @@ export function useChaosChat({
   const [openingBriefing, setOpeningBriefing] = useState<OpeningBriefing | null>(null);
   
   const sourceTier: SourceTier = isVerified ? 'verified_cluster' : 'unverified_buzz';
+  
+  // [🔥 v3.5 Fix] Reset chat when storyKey changes (switching to different news card)
+  useEffect(() => {
+    setMessages([]);
+    setHeatLevel(0);
+    setTurnCount(0);
+    setOpeningBriefing(null);
+  }, [storyKey]);
   
   const chaosMutation = useMutation({
     mutationFn: async (question: string): Promise<ChaosResponse> => {
