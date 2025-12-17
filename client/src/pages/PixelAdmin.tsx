@@ -210,12 +210,12 @@ export default function PixelAdmin() {
 
                   <div className="space-y-2">
                     <Label className="text-purple-200">감정 힌트 (eyes/mouth용)</Label>
-                    <Select value={emotionHint} onValueChange={setEmotionHint}>
+                    <Select value={emotionHint || "none"} onValueChange={(v) => setEmotionHint(v === "none" ? "" : v)}>
                       <SelectTrigger className="bg-slate-700 border-purple-500/50">
                         <SelectValue placeholder="선택 안함" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">선택 안함</SelectItem>
+                        <SelectItem value="none">선택 안함</SelectItem>
                         {EMOTIONS.map(emotion => (
                           <SelectItem key={emotion} value={emotion}>{emotion}</SelectItem>
                         ))}
