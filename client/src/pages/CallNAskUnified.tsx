@@ -25,6 +25,7 @@ import { BetHistoryModal } from "@/components/BetHistoryModal";
 import { PalantirInsightCard } from "@/components/PalantirInsightCard";
 import { MarketOverviewCard } from "@/components/MarketOverviewCard";
 import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
+import { PixelHand } from "@/components/ui/PixelHand";
 
 interface Agent {
   id: number;
@@ -2979,11 +2980,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           <PopoverTrigger asChild>
             <button
               type="button"
-              className="flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-lg bg-amber-500/20 border border-amber-400/40 hover:bg-amber-500/30 transition-colors group"
+              className="flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-md border-2 border-black bg-gray-800
+                hover:bg-gray-700 hover:border-[#39ff14] hover:drop-shadow-[0_0_8px_rgba(57,255,20,0.8)]
+                active:scale-95
+                transition-all duration-100 ease-in-out"
               data-testid="button-netizen-questions"
-              aria-label="네티즌 질문 보기"
+              aria-label="발언권 얻기"
             >
-              <span className="text-2xl group-hover:animate-bounce">🙋</span>
+              <PixelHand className="w-10 h-10" />
             </button>
           </PopoverTrigger>
           <PopoverContent 
