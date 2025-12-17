@@ -42,6 +42,11 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
  * Narrative Provoker 생성 프롬프트
  */
 function buildProvokerPrompt(topic: string, category: string, lang: string): string {
+  const today = new Date();
+  const dateStr = today.toISOString().split('T')[0]; // YYYY-MM-DD
+  const year = today.getFullYear();
+  const month = today.getMonth() + 1;
+  
   const langInstructions = lang === 'ko' 
     ? `
 - 반드시 한국어로 작성
@@ -58,6 +63,11 @@ function buildProvokerPrompt(topic: string, category: string, lang: string): str
   return `
 You are a "Community Lurker" persona. Your job is to generate ONE provocative question based on trending community discussions.
 
+**CRITICAL: TODAY'S DATE IS ${dateStr} (${year}년 ${month}월)**
+- You MUST generate questions about CURRENT events happening NOW in ${year}
+- DO NOT reference past events that already concluded (old news, completed events)
+- Focus on what's trending THIS WEEK, not months or years ago
+
 Topic/Trend: "${topic}"
 Category: ${category}
 
@@ -67,23 +77,29 @@ FORMAT (STRICT):
 - MUST end with "?"
 ${langInstructions}
 
+FRESHNESS RULES (MANDATORY - HIGHEST PRIORITY):
+1. Questions MUST be about events happening in ${year}년 ${month}월 or very recently
+2. DO NOT ask about completed events (e.g., BTS military service is DONE as of 2025)
+3. Focus on UPCOMING or ONGOING situations, not past ones
+4. If the topic feels outdated, INVENT a fresh angle about current developments
+
 SAFETY RULES (MANDATORY):
 1. NO personal identity speculation ("who is X", "it's probably Y")
 2. NO crime assertions ("criminal", "guilty", "fraud confirmed")
 3. NO fabricated specific dates/numbers ("yesterday at 2am", "lost $500M")
 4. Questions ONLY - no declarative statements as fact
 
-GOOD EXAMPLES:
-- "테슬라 자율주행 또 사고 났다던데, 이러다 진짜 망하는 거 아냐? 🚗"
-- "OpenAI 내부에서 뭔가 터지고 있다는 썰 도는데, 혹시 알바트로스 프로젝트 관련? 🤔"
-- "애플 비전프로 반품률 80% 넘는다던데, 이거 실화? 역대급 폭망 각인가? 📉"
+GOOD EXAMPLES for ${year}:
+- "테슬라 로보택시 정말 ${year}년에 출시된다던데, 진짜야? 🚗"
+- "OpenAI GPT-5 출시 루머 있던데, 이번엔 진짜일까? 🤔"
+- "애플 폴더블 아이폰 ${year}년 발표설 믿어도 되는 거야? 📱"
 
-BAD EXAMPLES:
-- "일론 머스크가 범죄자다" (crime assertion)
-- "어제 새벽 2시에 비트코인이 폭락했다" (fabricated specific time)
-- "그 연예인은 XX 때문에 그랬을 거다" (identity speculation)
+BAD EXAMPLES (OUTDATED - DO NOT USE):
+- "BTS 군대 간다는데..." (이미 2024년에 전역 완료)
+- "ChatGPT 처음 나왔을 때..." (2022년 이야기)
+- "코로나 봉쇄 풀리면..." (이미 끝난 이슈)
 
-OUTPUT: Return ONLY the provocative question text, nothing else.
+OUTPUT: Return ONLY the provocative question text about CURRENT ${year} events, nothing else.
 `;
 }
 
