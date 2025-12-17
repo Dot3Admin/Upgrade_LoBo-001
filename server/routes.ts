@@ -16992,6 +16992,53 @@ Output only valid JSON, no additional text.`;
   });
 
   // ============================================================
+  // 🔥 SUMMON v3.5 - Chat Chaos Multi-Persona API
+  // ============================================================
+  
+  app.post('/api/news/chaos-chat', async (req, res) => {
+    try {
+      const { 
+        newsTitle, 
+        newsContent, 
+        userQuestion, 
+        turnCount, 
+        previousHeat, 
+        isVerified,
+        languageCode 
+      } = req.body;
+      
+      if (!newsTitle || !userQuestion) {
+        return res.status(400).json({ error: "Missing required fields (newsTitle, userQuestion)" });
+      }
+      
+      const { generateChaosResponse } = await import('./gemini');
+      
+      const sourceTier = isVerified === false ? "unverified_buzz" : "verified_cluster";
+      
+      const result = await generateChaosResponse({
+        newsTitle,
+        newsContent: newsContent || newsTitle,
+        userQuestion,
+        turnCount: Math.min(Math.max(1, turnCount || 1), 10), // clamp 1-10
+        previousHeat: Math.min(Math.max(0, previousHeat || 0), 100), // clamp 0-100
+        sourceTier,
+        languageCode: languageCode || 'ko'
+      });
+      
+      res.json({
+        success: true,
+        ...result
+      });
+    } catch (error: any) {
+      console.error("[❌ Chaos Chat Error]:", error);
+      res.status(500).json({ 
+        error: "Failed to generate chaos response", 
+        message: error.message 
+      });
+    }
+  });
+
+  // ============================================================
   // 🛡️ ECONOMY SAFEGUARDS - 12-Hour Login Bonus & Bankruptcy Rescue
   // ============================================================
 

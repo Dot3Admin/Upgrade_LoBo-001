@@ -715,3 +715,259 @@ export async function generateNaturalRefusal(
       : `I'm sorry, but that's not my area of expertise. I can only discuss ${agentKnowledgeDomain}.`;
   }
 }
+
+// ============================================================
+// 🔥 SUMMON v3.5 - Chat Chaos Multi-Persona System
+// ============================================================
+
+export interface ChaosResponseParams {
+  newsTitle: string;
+  newsContent: string;
+  userQuestion: string;
+  turnCount: number;
+  previousHeat: number;
+  sourceTier: "verified_cluster" | "unverified_buzz";
+  languageCode?: string;
+}
+
+export interface ChaosResponseResult {
+  mainResponse: {
+    text: string;
+    emotion: "neutral" | "angry" | "crying" | "panic" | "smug";
+    isShouting: boolean;
+    citeAnchors: string[];
+  };
+  galleryReactions: Array<{
+    role: "Fan" | "Anti" | "Reporter" | "Bystander";
+    text: string;
+    intensity: 1 | 2 | 3;
+  }>;
+  heatLevel: number;
+  moderation: {
+    sourceTier: "verified_cluster" | "unverified_buzz";
+    rumorLabel?: "UNVERIFIED" | "ALLEGED";
+    disclaimerShort?: string;
+  };
+}
+
+function clamp(n: number, min = 0, max = 100): number {
+  return Math.max(min, Math.min(max, n));
+}
+
+function calcHeat(previousHeat: number, turnCount: number, sourceTier: string): number {
+  const base = clamp(previousHeat);
+  // Turn 1-2: +8, Turn 3-4: +18, Turn 5+: +30
+  let add = 8;
+  if (turnCount >= 3) add = 18;
+  if (turnCount >= 5) add = 30;
+  // Safety brake for unverified sources
+  if (sourceTier === "unverified_buzz") add = Math.max(0, add - 8);
+  return clamp(base + add);
+}
+
+function getGalleryCount(heatLevel: number): number {
+  if (heatLevel >= 70) return 3;
+  if (heatLevel >= 40) return 2;
+  return 1;
+}
+
+/**
+ * 🔥 Chat Chaos - Multi-Persona Response Generator
+ * 당사자 + 갤러리 반응 생성 (국회 청문회 아수라장 느낌)
+ */
+export async function generateChaosResponse(
+  params: ChaosResponseParams
+): Promise<ChaosResponseResult> {
+  const {
+    newsTitle,
+    newsContent,
+    userQuestion,
+    turnCount,
+    previousHeat,
+    sourceTier,
+    languageCode = 'ko'
+  } = params;
+
+  const heatLevel = calcHeat(previousHeat, turnCount, sourceTier);
+  const galleryCount = getGalleryCount(heatLevel);
+  const isShouting = heatLevel >= 70;
+  
+  const emotionMap = heatLevel >= 70 ? "angry or crying" : heatLevel >= 40 ? "angry or panic" : "neutral or smug";
+  
+  const safetyNote = sourceTier === "unverified_buzz" 
+    ? `\n⚠️ IMPORTANT: This is UNVERIFIED community buzz. One gallery member MUST be "Reporter" or "Bystander" with a fact-check request like "근거 좀..." or "팩트체크 필요함".`
+    : "";
+  
+  const systemPrompt = `당신은 "아수라장 국회 청문회" 시뮬레이터입니다.
+뉴스 기사의 당사자(Main)와 주변 갤러리(Fan/Anti/Reporter/Bystander)가 함께 반응하는 상황을 생성합니다.
+
+**뉴스 제목:** ${newsTitle}
+**뉴스 내용:** ${newsContent.slice(0, 800)}
+
+**현재 상황:**
+- 사용자 질문 횟수: ${turnCount}회
+- 과열 지수(Heat): ${heatLevel}/100
+- 출처 신뢰도: ${sourceTier}
+- 언어: ${languageCode === 'ko' ? '한국어' : 'English'}
+${safetyNote}
+
+**생성 규칙:**
+1. Main Response (당사자):
+   - 기사 내용을 인용하며 해명/방어/반박하세요
+   - emotion: ${emotionMap}
+   - isShouting: ${isShouting}
+   - citeAnchors: mainResponse.text 안에 있는 정확한 문구 1~3개를 발췌 (6~20자, 띄어쓰기 포함 정확히)
+   
+2. Gallery Reactions (${galleryCount}명):
+   - Fan: 감싸주기 ("대표님 힘내세요")
+   - Anti: 비꼬기 ("ㅋㅋ 핑계 보소")
+   - Reporter: 중립적 팩트체크 요구 ("근거가 있나요?")
+   - Bystander: 구경꾼 반응 ("와 대박...")
+   - 각 text는 1줄, 짧고 날카롭게
+   - intensity: heatLevel에 따라 1~3
+
+**JSON 형식으로만 출력 (설명 없이):**`;
+
+  const userPrompt = `사용자 질문: "${userQuestion}"
+
+위 질문에 대해 당사자와 갤러리의 반응을 생성하세요.`;
+
+  try {
+    const geminiModel = genAI.getGenerativeModel({
+      model: "gemini-2.0-flash",
+      systemInstruction: systemPrompt,
+      generationConfig: {
+        temperature: 0.85,
+        maxOutputTokens: 1200,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "object" as any,
+          properties: {
+            mainResponse: {
+              type: "object" as any,
+              properties: {
+                text: { type: "string" as any, description: "Main character's response" },
+                emotion: { type: "string" as any, enum: ["neutral", "angry", "crying", "panic", "smug"] },
+                isShouting: { type: "boolean" as any },
+                citeAnchors: { 
+                  type: "array" as any, 
+                  items: { type: "string" as any },
+                  description: "EXACT substrings from text (6-20 chars each)"
+                }
+              },
+              required: ["text", "emotion", "isShouting", "citeAnchors"]
+            },
+            galleryReactions: {
+              type: "array" as any,
+              items: {
+                type: "object" as any,
+                properties: {
+                  role: { type: "string" as any, enum: ["Fan", "Anti", "Reporter", "Bystander"] },
+                  text: { type: "string" as any, description: "Short reaction (1 line)" },
+                  intensity: { type: "integer" as any, description: "Intensity level 1-3" }
+                },
+                required: ["role", "text", "intensity"]
+              },
+              minItems: 1,
+              maxItems: 3
+            }
+          },
+          required: ["mainResponse", "galleryReactions"]
+        }
+      },
+      safetySettings,
+    });
+
+    const result = await geminiModel.generateContent(userPrompt);
+    const response = result.response;
+    const text = response.text();
+    
+    const parsed = JSON.parse(text);
+    
+    console.log(`[🔥 Chaos] Heat: ${heatLevel}, Gallery: ${parsed.galleryReactions?.length || 0}, Shouting: ${parsed.mainResponse?.isShouting}`);
+
+    const mainText = parsed.mainResponse?.text || "응답을 생성할 수 없습니다.";
+    
+    // Validate citeAnchors: must be actual substrings of mainText
+    const rawAnchors = Array.isArray(parsed.mainResponse?.citeAnchors) 
+      ? parsed.mainResponse.citeAnchors.filter((a: any) => typeof a === 'string')
+      : [];
+    const validatedAnchors = rawAnchors
+      .filter((anchor: string) => mainText.includes(anchor) && anchor.length >= 6)
+      .slice(0, 3);
+    
+    if (validatedAnchors.length < rawAnchors.length) {
+      console.log(`[🔥 Chaos] Anchor validation: ${rawAnchors.length} → ${validatedAnchors.length} valid`);
+    }
+    
+    // Process gallery reactions
+    let galleryResult = Array.isArray(parsed.galleryReactions)
+      ? parsed.galleryReactions.slice(0, galleryCount).map((r: any) => ({
+          role: (r.role || "Bystander") as "Fan" | "Anti" | "Reporter" | "Bystander",
+          text: r.text || "",
+          intensity: clamp(r.intensity || 1, 1, 3) as 1 | 2 | 3
+        }))
+      : [];
+    
+    // Safety enforcement: unverified sources MUST have Reporter or Bystander
+    // Insert at front to survive slicing when galleryCount is low
+    if (sourceTier === "unverified_buzz") {
+      const hasFactChecker = galleryResult.some(r => r.role === "Reporter" || r.role === "Bystander");
+      if (!hasFactChecker) {
+        console.log(`[🔥 Chaos Safety] Injecting fact-checker at front for unverified source`);
+        galleryResult.unshift({
+          role: "Reporter",
+          text: "근거가 있나요?",
+          intensity: 1 as const
+        });
+      }
+    }
+    
+    // Ensure we have at least the minimum gallery count
+    while (galleryResult.length < Math.min(1, galleryCount)) {
+      galleryResult.push({
+        role: "Bystander",
+        text: "와...",
+        intensity: 1 as const
+      });
+    }
+
+    return {
+      mainResponse: {
+        text: mainText,
+        emotion: parsed.mainResponse?.emotion || "neutral",
+        isShouting: parsed.mainResponse?.isShouting || false,
+        citeAnchors: validatedAnchors
+      },
+      galleryReactions: galleryResult.slice(0, galleryCount),
+      heatLevel,
+      moderation: {
+        sourceTier,
+        rumorLabel: sourceTier === "unverified_buzz" ? "UNVERIFIED" : undefined,
+        disclaimerShort: sourceTier === "unverified_buzz" 
+          ? "미확인 이슈(커뮤발) · 참고용"
+          : undefined
+      }
+    };
+  } catch (error: any) {
+    console.error("[❌ Chaos Generation Error]", error);
+    
+    return {
+      mainResponse: {
+        text: "현재 응답을 생성할 수 없습니다. 잠시 후 다시 시도해주세요.",
+        emotion: "neutral",
+        isShouting: false,
+        citeAnchors: []
+      },
+      galleryReactions: [],
+      heatLevel,
+      moderation: {
+        sourceTier,
+        rumorLabel: sourceTier === "unverified_buzz" ? "UNVERIFIED" : undefined,
+        disclaimerShort: sourceTier === "unverified_buzz"
+          ? "미확인 이슈(커뮤발) · 참고용"
+          : undefined
+      }
+    };
+  }
+}
