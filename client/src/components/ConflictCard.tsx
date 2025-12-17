@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { Users } from 'lucide-react';
 import type { BettingType } from '@shared/schema';
-import { VERIFICATION_BADGES, DISCLAIMER_TEXTS } from '@/constants/summonConfig';
+import { VERIFICATION_BADGES, DISCLAIMER_TEXTS, TRIGGER_TYPE_CONFIG, DOMAIN_CONFIG, type TriggerType } from '@/constants/summonConfig';
 
 export interface ConflictData {
   id: number;
@@ -35,7 +35,10 @@ export interface ConflictData {
   // 🆕 v3.0 - Verification & Heat System
   isVerified?: boolean;  // true: 언론사(Official) / false: 커뮤니티(Buzz/Rumor)
   heatScore?: number | null;  // 0~100 (도파민 점수)
-  triggerType?: string | null;  // 4대 감정 트리거 (fomo, outrage, curiosity, schadenfreude)
+  triggerType?: string | null;  // 4대 감정 트리거 (anger, mockery, anxiety, worship)
+  // 🆕 v3.0 - Gamification & Classification
+  suggestedQuestions?: string[] | null;  // 네티즌이 따지는 날카로운 질문 10개
+  domain?: string | null;  // 소재 (kpop, tech, politics, crypto...)
 }
 
 interface ConflictCardProps {
@@ -68,6 +71,14 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
   // 🆕 v3.0 - Verification badge (default to verified if not specified)
   const isVerified = conflict.isVerified !== false;
   const verificationBadge = isVerified ? VERIFICATION_BADGES.VERIFIED : VERIFICATION_BADGES.UNVERIFIED;
+  
+  // 🆕 v3.0 - Trigger type and domain configs
+  const triggerConfig = conflict.triggerType && TRIGGER_TYPE_CONFIG[conflict.triggerType as TriggerType] 
+    ? TRIGGER_TYPE_CONFIG[conflict.triggerType as TriggerType] 
+    : null;
+  const domainConfig = conflict.domain && DOMAIN_CONFIG[conflict.domain] 
+    ? DOMAIN_CONFIG[conflict.domain] 
+    : null;
   
   const isBettable = conflict.bettingType && 
                      conflict.bettingType !== 'NONE' && 
@@ -154,6 +165,26 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
         >
           {conflict.conflictTitle}
         </h3>
+        
+        {/* 🆕 v3.0 - Trigger Type & Domain Badges */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {triggerConfig && (
+            <span 
+              data-testid={`trigger-type-${conflict.id}`}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${triggerConfig.color} text-white`}
+            >
+              {triggerConfig.emoji} {triggerConfig.labelKo}
+            </span>
+          )}
+          {domainConfig && (
+            <span 
+              data-testid={`domain-${conflict.id}`}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-white/20 text-white/90"
+            >
+              {domainConfig.emoji} {domainConfig.label}
+            </span>
+          )}
+        </div>
         
         {conflict.tags && conflict.tags.length > 0 && (
           <div 

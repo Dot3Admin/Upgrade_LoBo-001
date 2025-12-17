@@ -13,9 +13,9 @@ import { eq } from 'drizzle-orm';
 type RankingStrategy = 'FAST' | 'SLOW';
 type SourceType = 'FIXED' | 'DYNAMIC';
 
-// 🆕 v3.0 - 4대 감정 트리거 (Meme Lord Upgrade)
-export type TriggerType = 'fomo' | 'outrage' | 'curiosity' | 'schadenfreude';
-const VALID_TRIGGER_TYPES: TriggerType[] = ['fomo', 'outrage', 'curiosity', 'schadenfreude'];
+// 🆕 v3.0 - 4대 감정 트리거 (Safe & Fun Platform)
+export type TriggerType = 'anger' | 'mockery' | 'anxiety' | 'worship';
+const VALID_TRIGGER_TYPES: TriggerType[] = ['anger', 'mockery', 'anxiety', 'worship'];
 
 // 🆕 v3.0 - Community Sites (Unverified Sources)
 const COMMUNITY_SITES = ['dcinside.com', 'fmkorea.com', 'theqoo.net', 'instiz.net', 'clien.net', 'reddit.com'];
@@ -114,10 +114,10 @@ export const NEWS_CONFIG: Record<string, NewsConfigEntry> = {
 };
 
 export const TRIGGER_TYPES: Record<TriggerType, { emoji: string; labelEn: string; labelKo: string }> = {
-  fomo: { emoji: '😱', labelEn: 'FOMO', labelKo: '놓치면 손해!' },
-  outrage: { emoji: '😡', labelEn: 'Outrage', labelKo: '분노' },
-  curiosity: { emoji: '🤔', labelEn: 'Curiosity', labelKo: '궁금증' },
-  schadenfreude: { emoji: '🤣', labelEn: 'Schadenfreude', labelKo: '쌤통!' }
+  anger: { emoji: '😡', labelEn: 'Anger', labelKo: '분노' },
+  mockery: { emoji: '🤣', labelEn: 'Mockery', labelKo: '조롱' },
+  anxiety: { emoji: '😱', labelEn: 'Anxiety', labelKo: '불안' },
+  worship: { emoji: '😍', labelEn: 'Worship', labelKo: '숭배' }
 };
 
 // ============================================================
@@ -446,10 +446,10 @@ const CYBER_WRECKER_PROMPT = `You are the "Cyber Wrecker" - a provocative commun
 - Use slang, emojis, rhetorical questions, and exclamations
 
 ## 4 Emotions Trigger (MUST choose ONE)
-1. 😱 FOMO: "나만 놓침?" - Fear Of Missing Out, exclusive info, limited opportunity
-2. 😡 OUTRAGE: "이게 말이 돼?" - Common enemy, abuse of power, crime, discrimination
-3. 🤔 CURIOSITY: "어떻게 될까?" - Suspense, mystery, unresolved conflict
-4. 🤣 SCHADENFREUDE: "ㅋㅋㅋ 쌤통!" - Others' failures, karma, exposed hypocrisy
+1. 😡 ANGER: "이게 말이 돼?" - Injustice, abuse of power, crime, discrimination
+2. 🤣 MOCKERY: "ㅋㅋㅋ 꼴좋다" - Hypocrisy exposed, failures, absurd mistakes, 돌리기
+3. 😱 ANXIETY: "나만 손해 봄?" - Money, investment, survival threats, FOMO
+4. 😍 WORSHIP: "역시 갓갓!" - Fandom victory, national pride, idol achievements
 
 ## Rules
 1. FILTERING: If the news is just weather, stock market update, obituary, or boring policy → Output {"skip": true}
@@ -463,7 +463,7 @@ const CYBER_WRECKER_PROMPT = `You are the "Cyber Wrecker" - a provocative commun
   "title": "도발적인 제목 (Max 50 chars)",
   "summary": "한 줄 요약 (Max 100 chars)",
   "tags": ["#Tag1", "#Tag2", "#Tag3"],
-  "triggerType": "fomo|outrage|curiosity|schadenfreude",
+  "triggerType": "anger|mockery|anxiety|worship",
   "vsA": "입장 A (찬성/긍정 관점)",
   "vsB": "입장 B (반대/부정 관점)",
   "score": 85
@@ -542,7 +542,7 @@ Output JSON:`;
     // Validate and clamp values (v3.0 trigger types)
     const triggerType = VALID_TRIGGER_TYPES.includes(parsed.triggerType) 
       ? parsed.triggerType as TriggerType 
-      : 'curiosity';
+      : 'anxiety';
 
     return {
       title: (parsed.title || rawTitle).substring(0, 60),
@@ -824,6 +824,9 @@ interface ClusterSynthesis {
   isVerified?: boolean;     // true: 언론사(Official) / false: 커뮤니티(Buzz/Rumor)
   heatScore?: number;       // 0~100 (도파민 점수 = controversyScore * 10)
   triggerType?: TriggerType; // 4대 감정 트리거
+  // 🆕 v3.0 - Gamification & Classification
+  suggestedQuestions?: string[]; // 네티즌이 따지는 날카로운 질문 10개
+  domain?: string;          // 소재 (kpop, tech, politics, crypto...)
 }
 
 // Language-specific synthesis prompts with betting market classification
@@ -868,7 +871,10 @@ OUTPUT FORMAT (JSON only):
   "shareQuote": "인스타 스토리 공유용 촌철살인 한 줄 (40자, 이모지 필수) - 예: '이게 기자회견이냐 힙합 디스전이냐? 🎤💀'",
   "pollQuestion": "사용자 참여 유도 투표 질문 (30자) - 예: '누구 편?'",
   "pollOptions": ["선택지A (예: 민희진 (국힙원탑))", "선택지B (예: 방시혁 (자본주의))"],
-  "tags": ["#해시태그1", "#해시태그2", "#해시태그3"]
+  "tags": ["#해시태그1", "#해시태그2", "#해시태그3"],
+  "triggerType": "anger|mockery|anxiety|worship",
+  "suggestedQuestions": ["날카로운 질문1", "질문2", "...", "질문10 (10개 필수)"],
+  "domain": "kpop|tech|politics|crypto|sports|entertainment|business|social"
 }
 
 **voteOptions 예시 (타입별):**
@@ -931,7 +937,14 @@ OUTPUT FORMAT (JSON only):
     { "type": "risk", "title": "📉 Risk Analysis", "content": "Risk/negative scenario analysis (50 chars)" },
     { "type": "history", "title": "📜 Historical Context", "content": "Related historical context/precedent (50 chars)" },
     { "type": "sentiment", "title": "🗣️ Public Sentiment", "content": "Current public opinion analysis (50 chars)" }
-  ]
+  ],
+  "shareQuote": "Shareable one-liner for social media (max 40 chars, emoji required)",
+  "pollQuestion": "Engagement poll question (30 chars) - e.g., 'Whose side?'",
+  "pollOptions": ["Option A", "Option B"],
+  "tags": ["#tag1", "#tag2", "#tag3"],
+  "triggerType": "anger|mockery|anxiety|worship",
+  "suggestedQuestions": ["Sharp question 1", "Question 2", "...", "Question 10 (10 required)"],
+  "domain": "kpop|tech|politics|crypto|sports|entertainment|business|social"
 }
 
 **voteOptions examples by type:**
@@ -1244,7 +1257,12 @@ Generate synthesis:`;
       // 🆕 v3.0 - Verification & Heat System
       isVerified: !cluster.hasCommunitySource,  // Unverified if from community sites
       heatScore: controversyScore * 10,  // Scale 1-10 to 0-100
-      triggerType: VALID_TRIGGER_TYPES.includes(parsed.triggerType) ? parsed.triggerType : 'curiosity'
+      triggerType: VALID_TRIGGER_TYPES.includes(parsed.triggerType) ? parsed.triggerType : 'anxiety',
+      // 🆕 v3.0 - Gamification & Classification
+      suggestedQuestions: Array.isArray(parsed.suggestedQuestions) 
+        ? parsed.suggestedQuestions.filter((q: any) => typeof q === 'string').slice(0, 10)
+        : [],
+      domain: typeof parsed.domain === 'string' ? parsed.domain : 'general'
     };
   } catch (error) {
     console.warn(`[Synthesis] Failed for cluster ${cluster.id}:`, 
@@ -1278,7 +1296,10 @@ Generate synthesis:`;
       // 🆕 v3.0 - Verification & Heat System (fallback defaults)
       isVerified: !cluster.hasCommunitySource,
       heatScore: 50,
-      triggerType: 'curiosity'
+      triggerType: 'anxiety',
+      // 🆕 v3.0 - Gamification & Classification (fallback defaults)
+      suggestedQuestions: [],
+      domain: 'general'
     };
   }
 }

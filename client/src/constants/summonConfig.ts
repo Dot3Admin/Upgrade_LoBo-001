@@ -42,13 +42,32 @@ export const MEME_BANK = [
 ] as const;
 
 export const TRIGGER_TYPES = {
-  FOMO: 'fomo',           // 놓치면 손해! (Fear Of Missing Out)
-  OUTRAGE: 'outrage',     // 분노 유발 (이게 말이 돼?)
-  CURIOSITY: 'curiosity', // 궁금증 자극 (어떻게 될까?)
-  SCHADENFREUDE: 'schadenfreude'  // 남의 불행에서 즐거움 (쌤통!)
+  ANGER: 'anger',         // 분노 유발 (이게 말이 돼?)
+  MOCKERY: 'mockery',     // 조롱/돌리기 (ㅋㅋㅋ 꼴좋다)
+  ANXIETY: 'anxiety',     // 불안/생존 (나만 손해 봄?)
+  WORSHIP: 'worship'      // 숭배/팬덤 (역시 갓갓!)
 } as const;
 
 export type TriggerType = typeof TRIGGER_TYPES[keyof typeof TRIGGER_TYPES];
+
+export const TRIGGER_TYPE_CONFIG: Record<TriggerType, { emoji: string; label: string; labelKo: string; color: string }> = {
+  anger: { emoji: '😡', label: 'Anger', labelKo: '분노', color: 'bg-red-500' },
+  mockery: { emoji: '🤣', label: 'Mockery', labelKo: '조롱', color: 'bg-yellow-500' },
+  anxiety: { emoji: '😱', label: 'Anxiety', labelKo: '불안', color: 'bg-purple-500' },
+  worship: { emoji: '😍', label: 'Worship', labelKo: '숭배', color: 'bg-pink-500' }
+};
+
+export const DOMAIN_CONFIG: Record<string, { emoji: string; label: string }> = {
+  kpop: { emoji: '🎤', label: 'K-POP' },
+  tech: { emoji: '💻', label: 'Tech' },
+  politics: { emoji: '🏛️', label: 'Politics' },
+  crypto: { emoji: '₿', label: 'Crypto' },
+  sports: { emoji: '⚽', label: 'Sports' },
+  entertainment: { emoji: '🎬', label: 'Entertainment' },
+  business: { emoji: '💼', label: 'Business' },
+  social: { emoji: '🌐', label: 'Social' },
+  general: { emoji: '📰', label: 'General' }
+};
 
 export const HEAT_SCORE_THRESHOLDS = {
   HOT: 80,
