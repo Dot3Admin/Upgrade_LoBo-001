@@ -31,9 +31,34 @@ type AvatarAsset = {
   approvedAt: string | null;
 };
 
-const PART_TYPES = ['body', 'hair', 'eyes', 'mouth', 'accessory'];
-const EMOTIONS = ['neutral', 'angry', 'panic', 'greed', 'crying', 'mockery'];
-const STYLE_PRESETS = ['cryptopunk_pixel', 'retro_8bit', 'cute_chibi', 'dark_gothic'];
+const PART_TYPES = [
+  { value: 'body', label: '🧍 몸통' },
+  { value: 'hair', label: '💇 머리' },
+  { value: 'eyes', label: '👀 눈' },
+  { value: 'mouth', label: '👄 입' },
+  { value: 'accessory', label: '🎩 악세사리' },
+];
+const EMOTIONS = [
+  { value: 'neutral', label: '😐 중립' },
+  { value: 'angry', label: '😠 분노' },
+  { value: 'panic', label: '😰 당황' },
+  { value: 'greed', label: '🤑 탐욕' },
+  { value: 'crying', label: '😭 오열' },
+  { value: 'mockery', label: '😏 조롱' },
+];
+const STYLE_PRESETS = [
+  { value: 'cryptopunk_pixel', label: '크립토펑크 픽셀' },
+  { value: 'retro_8bit', label: '레트로 8비트' },
+  { value: 'cute_chibi', label: '큐트 치비' },
+  { value: 'dark_gothic', label: '다크 고딕' },
+];
+
+const PART_TYPE_LABELS: Record<string, string> = {
+  body: '몸통', hair: '머리', eyes: '눈', mouth: '입', accessory: '악세사리'
+};
+const STATUS_LABELS: Record<string, string> = {
+  DRAFT: '초안', ACTIVE: '활성'
+};
 
 export default function PixelAdmin() {
   const { toast } = useToast();
@@ -181,14 +206,8 @@ export default function PixelAdmin() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {PART_TYPES.map(type => (
-                          <SelectItem key={type} value={type}>
-                            {type === 'body' && '🧍 Body'}
-                            {type === 'hair' && '💇 Hair'}
-                            {type === 'eyes' && '👀 Eyes'}
-                            {type === 'mouth' && '👄 Mouth'}
-                            {type === 'accessory' && '🎩 Accessory'}
-                          </SelectItem>
+                        {PART_TYPES.map(pt => (
+                          <SelectItem key={pt.value} value={pt.value}>{pt.label}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -201,23 +220,23 @@ export default function PixelAdmin() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {STYLE_PRESETS.map(preset => (
-                          <SelectItem key={preset} value={preset}>{preset}</SelectItem>
+                        {STYLE_PRESETS.map(sp => (
+                          <SelectItem key={sp.value} value={sp.value}>{sp.label}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-2">
-                    <Label className="text-purple-200">감정 힌트 (eyes/mouth용)</Label>
+                    <Label className="text-purple-200">감정 힌트 (눈/입 전용)</Label>
                     <Select value={emotionHint || "none"} onValueChange={(v) => setEmotionHint(v === "none" ? "" : v)}>
                       <SelectTrigger className="bg-slate-700 border-purple-500/50">
                         <SelectValue placeholder="선택 안함" />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">선택 안함</SelectItem>
-                        {EMOTIONS.map(emotion => (
-                          <SelectItem key={emotion} value={emotion}>{emotion}</SelectItem>
+                        {EMOTIONS.map(em => (
+                          <SelectItem key={em.value} value={em.value}>{em.label}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -270,8 +289,8 @@ export default function PixelAdmin() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">모든 상태</SelectItem>
-                        <SelectItem value="DRAFT">DRAFT</SelectItem>
-                        <SelectItem value="ACTIVE">ACTIVE</SelectItem>
+                        <SelectItem value="DRAFT">초안</SelectItem>
+                        <SelectItem value="ACTIVE">활성</SelectItem>
                       </SelectContent>
                     </Select>
                     <Select value={filterPartType} onValueChange={setFilterPartType}>
@@ -280,8 +299,8 @@ export default function PixelAdmin() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">모든 타입</SelectItem>
-                        {PART_TYPES.map(type => (
-                          <SelectItem key={type} value={type}>{type}</SelectItem>
+                        {PART_TYPES.map(pt => (
+                          <SelectItem key={pt.value} value={pt.value}>{pt.label}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -312,12 +331,12 @@ export default function PixelAdmin() {
                           </div>
                           <div className="flex items-center justify-between mb-1">
                             <Badge variant="outline" className={`text-xs ${asset.status === 'ACTIVE' ? 'border-green-500 text-green-400' : 'border-yellow-500 text-yellow-400'}`}>
-                              {asset.status}
+                              {STATUS_LABELS[asset.status] || asset.status}
                             </Badge>
-                            <span className="text-xs text-slate-400">{asset.partType}</span>
+                            <span className="text-xs text-slate-400">{PART_TYPE_LABELS[asset.partType] || asset.partType}</span>
                           </div>
                           {asset.emotionHint && (
-                            <span className="text-xs text-purple-300">😊 {asset.emotionHint}</span>
+                            <span className="text-xs text-purple-300">😊 {EMOTIONS.find(e => e.value === asset.emotionHint)?.label || asset.emotionHint}</span>
                           )}
                           
                           {isAdmin && asset.status === 'DRAFT' && (
@@ -376,13 +395,13 @@ export default function PixelAdmin() {
                       <span className="ml-2 font-bold">{assetsData?.assets?.length || 0}</span>
                     </div>
                     <div>
-                      <span className="text-slate-400">ACTIVE:</span>
+                      <span className="text-slate-400">활성:</span>
                       <span className="ml-2 font-bold text-green-400">
                         {assetsData?.assets?.filter(a => a.status === 'ACTIVE').length || 0}
                       </span>
                     </div>
                     <div>
-                      <span className="text-slate-400">DRAFT:</span>
+                      <span className="text-slate-400">초안:</span>
                       <span className="ml-2 font-bold text-yellow-400">
                         {assetsData?.assets?.filter(a => a.status === 'DRAFT').length || 0}
                       </span>
