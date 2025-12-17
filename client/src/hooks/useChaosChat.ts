@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import type { ChaosResponse, SourceTier } from '../types/news';
+import type { ChaosResponse, SourceTier, OpeningBriefing } from '../types/news';
 import { calcHeat, clamp } from '../types/news';
 
 interface ChatMessage {
@@ -16,6 +16,7 @@ interface UseChaosChat {
   heatLevel: number;
   turnCount: number;
   isLoading: boolean;
+  openingBriefing: OpeningBriefing | null;
   sendMessage: (question: string) => Promise<void>;
   resetChat: () => void;
 }
@@ -38,6 +39,7 @@ export function useChaosChat({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [heatLevel, setHeatLevel] = useState(0);
   const [turnCount, setTurnCount] = useState(0);
+  const [openingBriefing, setOpeningBriefing] = useState<OpeningBriefing | null>(null);
   
   const sourceTier: SourceTier = isVerified ? 'verified_cluster' : 'unverified_buzz';
   
@@ -83,6 +85,11 @@ export function useChaosChat({
       setMessages(prev => [...prev, userMessage, chaosMessage]);
       setHeatLevel(data.heatLevel);
       setTurnCount(prev => clamp(prev + 1, 1, 10));
+      
+      // Capture opening briefing from first response
+      if (data.openingBriefing && !openingBriefing) {
+        setOpeningBriefing(data.openingBriefing);
+      }
     }
   });
   
@@ -95,6 +102,7 @@ export function useChaosChat({
     setMessages([]);
     setHeatLevel(0);
     setTurnCount(0);
+    setOpeningBriefing(null);
   }, []);
   
   return {
@@ -102,6 +110,7 @@ export function useChaosChat({
     heatLevel,
     turnCount,
     isLoading: chaosMutation.isPending,
+    openingBriefing,
     sendMessage,
     resetChat
   };

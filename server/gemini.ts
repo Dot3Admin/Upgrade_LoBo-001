@@ -730,6 +730,14 @@ export interface ChaosResponseParams {
   languageCode?: string;
 }
 
+export interface OpeningBriefing {
+  title: string;        // short hook with emoji, e.g. "🚨 속보: OOO 터짐"
+  summary: string;      // 2 sentences max, conversational, includes Who/What/Why
+  question: string;     // debate-trigger question
+  badge: "VERIFIED" | "UNVERIFIED";
+  disclaimerShort?: string; // required if badge=UNVERIFIED
+}
+
 export interface ChaosResponseResult {
   mainResponse: {
     text: string;
@@ -748,6 +756,7 @@ export interface ChaosResponseResult {
     rumorLabel?: "UNVERIFIED" | "ALLEGED";
     disclaimerShort?: string;
   };
+  openingBriefing?: OpeningBriefing; // Generated on first turn only
 }
 
 function clamp(n: number, min = 0, max = 100): number {
@@ -798,6 +807,18 @@ export async function generateChaosResponse(
     ? `\n⚠️ IMPORTANT: This is UNVERIFIED community buzz. One gallery member MUST be "Reporter" or "Bystander" with a fact-check request like "근거 좀..." or "팩트체크 필요함".`
     : "";
   
+  // Opening briefing only generated on first turn
+  const briefingNote = turnCount === 1
+    ? `\n3. Opening Briefing (첫 질문일 때만 생성):
+   - title: 이모지로 시작하는 자극적 훅 (예: "🚨 속보: OOO 터짐")
+   - summary: 친구한테 썰 푸는 말투로 2문장 이내, max 240자
+     - 반드시 포함: 누가(Who), 뭘(What), 왜(Why)
+     - 선택사항: 언제/어디서/어떻게
+   - question: 논쟁 유발 질문 (안전하게, 비방/혐오 없이)
+   - badge: "${sourceTier === "unverified_buzz" ? "UNVERIFIED" : "VERIFIED"}"
+   ${sourceTier === "unverified_buzz" ? '- disclaimerShort: 반드시 포함 (예: "커뮤발 · 미확인")\n   - summary에 "의혹", "썰", "~라는 말이 도는 중" 같은 완화 표현 사용\n   - 미확인 인물은 "당사자"/"관계자" 등으로 모호하게 지칭' : ''}`
+    : "";
+  
   const systemPrompt = `당신은 "아수라장 국회 청문회" 시뮬레이터입니다.
 뉴스 기사의 당사자(Main)와 주변 갤러리(Fan/Anti/Reporter/Bystander)가 함께 반응하는 상황을 생성합니다.
 
@@ -825,6 +846,7 @@ ${safetyNote}
    - Bystander: 구경꾼 반응 ("와 대박...")
    - 각 text는 1줄, 짧고 날카롭게
    - intensity: heatLevel에 따라 1~3
+${briefingNote}
 
 **JSON 형식으로만 출력 (설명 없이):**`;
 
@@ -832,47 +854,70 @@ ${safetyNote}
 
 위 질문에 대해 당사자와 갤러리의 반응을 생성하세요.`;
 
+  // Build schema - include openingBriefing only on first turn
+  const baseProperties: Record<string, any> = {
+    mainResponse: {
+      type: "object" as any,
+      properties: {
+        text: { type: "string" as any, description: "Main character's response" },
+        emotion: { type: "string" as any, enum: ["neutral", "angry", "crying", "panic", "smug"] },
+        isShouting: { type: "boolean" as any },
+        citeAnchors: { 
+          type: "array" as any, 
+          items: { type: "string" as any },
+          description: "EXACT substrings from text (6-20 chars each)"
+        }
+      },
+      required: ["text", "emotion", "isShouting", "citeAnchors"]
+    },
+    galleryReactions: {
+      type: "array" as any,
+      items: {
+        type: "object" as any,
+        properties: {
+          role: { type: "string" as any, enum: ["Fan", "Anti", "Reporter", "Bystander"] },
+          text: { type: "string" as any, description: "Short reaction (1 line)" },
+          intensity: { type: "integer" as any, description: "Intensity level 1-3" }
+        },
+        required: ["role", "text", "intensity"]
+      },
+      minItems: 1,
+      maxItems: 3
+    }
+  };
+  
+  const requiredFields = ["mainResponse", "galleryReactions"];
+  
+  // Add openingBriefing schema for first turn only
+  if (turnCount === 1) {
+    baseProperties.openingBriefing = {
+      type: "object" as any,
+      properties: {
+        title: { type: "string" as any, description: "Short hook with emoji, e.g. '🚨 속보: OOO 터짐'" },
+        summary: { type: "string" as any, description: "2 sentences max, conversational, includes Who/What/Why, max 240 chars" },
+        question: { type: "string" as any, description: "Debate-trigger question, polarizing but safe" },
+        badge: { type: "string" as any, enum: ["VERIFIED", "UNVERIFIED"] },
+        disclaimerShort: { type: "string" as any, description: "Required if UNVERIFIED, e.g. '커뮤발 · 미확인'" }
+      },
+      required: sourceTier === "unverified_buzz" 
+        ? ["title", "summary", "question", "badge", "disclaimerShort"]
+        : ["title", "summary", "question", "badge"]
+    };
+    requiredFields.push("openingBriefing");
+  }
+
   try {
     const geminiModel = genAI.getGenerativeModel({
       model: "gemini-2.0-flash",
       systemInstruction: systemPrompt,
       generationConfig: {
         temperature: 0.85,
-        maxOutputTokens: 1200,
+        maxOutputTokens: turnCount === 1 ? 1600 : 1200, // More tokens for briefing
         responseMimeType: "application/json",
         responseSchema: {
           type: "object" as any,
-          properties: {
-            mainResponse: {
-              type: "object" as any,
-              properties: {
-                text: { type: "string" as any, description: "Main character's response" },
-                emotion: { type: "string" as any, enum: ["neutral", "angry", "crying", "panic", "smug"] },
-                isShouting: { type: "boolean" as any },
-                citeAnchors: { 
-                  type: "array" as any, 
-                  items: { type: "string" as any },
-                  description: "EXACT substrings from text (6-20 chars each)"
-                }
-              },
-              required: ["text", "emotion", "isShouting", "citeAnchors"]
-            },
-            galleryReactions: {
-              type: "array" as any,
-              items: {
-                type: "object" as any,
-                properties: {
-                  role: { type: "string" as any, enum: ["Fan", "Anti", "Reporter", "Bystander"] },
-                  text: { type: "string" as any, description: "Short reaction (1 line)" },
-                  intensity: { type: "integer" as any, description: "Intensity level 1-3" }
-                },
-                required: ["role", "text", "intensity"]
-              },
-              minItems: 1,
-              maxItems: 3
-            }
-          },
-          required: ["mainResponse", "galleryReactions"]
+          properties: baseProperties,
+          required: requiredFields
         }
       },
       safetySettings,
@@ -932,6 +977,22 @@ ${safetyNote}
       });
     }
 
+    // Process openingBriefing for first turn
+    let openingBriefing: OpeningBriefing | undefined;
+    if (turnCount === 1 && parsed.openingBriefing) {
+      const ob = parsed.openingBriefing;
+      openingBriefing = {
+        title: ob.title || `🔥 ${newsTitle.slice(0, 30)}`,
+        summary: (ob.summary || "").slice(0, 240), // Enforce max length
+        question: ob.question || "어떻게 생각해?",
+        badge: sourceTier === "unverified_buzz" ? "UNVERIFIED" : "VERIFIED",
+        disclaimerShort: sourceTier === "unverified_buzz" 
+          ? (ob.disclaimerShort || "커뮤발 · 미확인") 
+          : undefined
+      };
+      console.log(`[🔥 Chaos] Opening briefing generated: "${openingBriefing.title}"`);
+    }
+
     return {
       mainResponse: {
         text: mainText,
@@ -947,7 +1008,8 @@ ${safetyNote}
         disclaimerShort: sourceTier === "unverified_buzz" 
           ? "미확인 이슈(커뮤발) · 참고용"
           : undefined
-      }
+      },
+      openingBriefing
     };
   } catch (error: any) {
     console.error("[❌ Chaos Generation Error]", error);

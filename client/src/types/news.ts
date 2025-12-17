@@ -57,11 +57,21 @@ export interface ChaosModeration {
   disclaimerShort?: string;
 }
 
+// Opening Briefing - 3-Line Context for room entry
+export interface OpeningBriefing {
+  title: string;        // short hook with emoji, e.g. "🚨 속보: OOO 터짐"
+  summary: string;      // 2 sentences max, conversational, includes Who/What/Why
+  question: string;     // debate-trigger question
+  badge: "VERIFIED" | "UNVERIFIED";
+  disclaimerShort?: string; // required if badge=UNVERIFIED
+}
+
 export interface ChaosResponse {
   mainResponse: ChaosMainResponse;
   galleryReactions: GalleryReaction[];
   heatLevel: number;
   moderation: ChaosModeration;
+  openingBriefing?: OpeningBriefing; // Generated on first turn only
 }
 
 // Heat calculation utility (client-side)
