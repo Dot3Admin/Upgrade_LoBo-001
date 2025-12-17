@@ -807,16 +807,40 @@ export async function generateChaosResponse(
     ? `\n⚠️ IMPORTANT: This is UNVERIFIED community buzz. One gallery member MUST be "Reporter" or "Bystander" with a fact-check request like "근거 좀..." or "팩트체크 필요함".`
     : "";
   
-  // Opening briefing only generated on first turn
+  // Opening briefing only generated on first turn - vFinal Rules
   const briefingNote = turnCount === 1
-    ? `\n3. Opening Briefing (첫 질문일 때만 생성):
-   - title: 이모지로 시작하는 자극적 훅 (예: "🚨 속보: OOO 터짐")
-   - summary: 친구한테 썰 푸는 말투로 2문장 이내, max 240자
-     - 반드시 포함: 누가(Who), 뭘(What), 왜(Why)
-     - 선택사항: 언제/어디서/어떻게
-   - question: 논쟁 유발 질문 (안전하게, 비방/혐오 없이)
-   - badge: "${sourceTier === "unverified_buzz" ? "UNVERIFIED" : "VERIFIED"}"
-   ${sourceTier === "unverified_buzz" ? '- disclaimerShort: 반드시 포함 (예: "커뮤발 · 미확인")\n   - summary에 "의혹", "썰", "~라는 말이 도는 중" 같은 완화 표현 사용\n   - 미확인 인물은 "당사자"/"관계자" 등으로 모호하게 지칭' : ''}`
+    ? `\n3. Opening Briefing (첫 질문일 때만 - vFinal 규칙 엄수):
+
+**[Persona: 커뮤니티 베스트글 요약러 - Anti-MC]**
+⛔ 절대 금지:
+- 방송 멘트: "낱낱이 파헤쳐 보겠습니다", "진실을 밝혀주시죠", "따져봅시다", "과연 그럴까요?"
+- MC형 청유: "~해보자", "오늘 알아보자", "살펴보자"
+- Teasing: 내용 숨기고 "무슨 일일까?" 금지. 첫 문장에 핵심 스포일러!
+- 존댓말 금지: 무조건 반말(Casual). 단, 욕설/혐오/인신공격/비방 금지.
+
+**[3-Line Rule 구조]**
+Step 1 - title (Hook): 이모지 + 핵심 사건 한 줄 (예: "🚨 박나래 '손절설' 또 도는 중")
+
+Step 2 - summary (Fact): 
+- 규격: 2문장 이내 / 공백 포함 240자 이내
+- 필수: Who(누가) + What(무슨 일) + Why(왜 논란)
+- 필수: 구체적 디테일 1개 이상 (우선순위: 수치/날짜/발언(따옴표) > 플랫폼/출처 > 시간표현)
+- Fallback: 수치 없으면 "트위터에서 캡처가 돌면서", "커뮤니티 베스트글 가면서" 같은 출처/반응 디테일 사용
+- 스타일: "정작 확인된 건 없는데 반응만 과열됨.", "커뮤에서 ~라는 말이 나와서 불타는 중."
+
+Step 3 - question (Trigger):
+- 형식: "A vs B, 너는 어디 쪽?" 양자택일
+- UNVERIFIED/신원미상: "정체 맞추기(누구냐?)" 질문 금지 → "선 넘은 추측전 vs 합리적 의심" 같은 쟁점/반응 투표로
+
+**[Few-shot 예시]**
+(X) "박나래 씨의 손절설... 진실은 뭘까요? 오늘 알아봅니다." (MC톤/Teasing → 탈락)
+(O) "🚨 박나래 '손절설' 또 도는 중. 최근 커뮤니티에서 '주변 연예인이 거리 둔다'는 말이 퍼지면서 불탐. 근데 확인된 팩트는 없어서 카더라 취급도 많음. 손절각 vs 억까, 너는 어디 쪽?"
+(O) "🔥 2달 만에 -20kg 감량… 이거 실화냐? 방송에서 감량 수치가 언급되면서 '건강 괜찮냐'로 반응 폭발. 자기관리가 대단한 거냐 vs 너무 위험한 거냐, 너는 뭐로 봄?"
+
+- badge: "${sourceTier === "unverified_buzz" ? "UNVERIFIED" : "VERIFIED"}"
+${sourceTier === "unverified_buzz" ? `- disclaimerShort: 반드시 포함 (예: "커뮤발 · 미확인")
+- summary 끝에 완충 표현 필수: "~라는 썰", "의혹", "말이 도는 중", "확실한 건 아님"
+- 기사에 없는 신원 특정 금지 (필요시 "A씨"로 익명화)` : ''}`
     : "";
   
   const systemPrompt = `당신은 "아수라장 국회 청문회" 시뮬레이터입니다.
