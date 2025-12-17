@@ -39,6 +39,9 @@ export interface ConflictData {
   // 🆕 v3.0 - Gamification & Classification
   suggestedQuestions?: string[] | null;  // 네티즌이 따지는 날카로운 질문 10개
   domain?: string | null;  // 소재 (kpop, tech, politics, crypto...)
+  // 🆕 v3.5 - Opening Briefing Integration
+  previewText?: string | null;  // 1줄 팩트 요약 (from openingBriefing.summary Sentence 1)
+  vsOption?: string | null;  // A vs B 질문 (from openingBriefing.question)
 }
 
 interface ConflictCardProps {
@@ -46,19 +49,90 @@ interface ConflictCardProps {
   onClick?: (conflict: ConflictData) => void;
 }
 
-const CATEGORY_CONFIG: Record<string, { icon: string; color: string; glow: string }> = {
-  'NOW': { icon: '🔥', color: 'from-red-500/20 to-orange-500/20 border-red-500/50', glow: 'shadow-red-500/30' },
-  'GAME': { icon: '🎮', color: 'from-purple-500/20 to-indigo-500/20 border-purple-500/50', glow: 'shadow-purple-500/30' },
-  'TECH': { icon: '💻', color: 'from-cyan-500/20 to-blue-500/20 border-cyan-500/50', glow: 'shadow-cyan-500/30' },
-  'MONEY': { icon: '💸', color: 'from-green-500/20 to-emerald-500/20 border-green-500/50', glow: 'shadow-green-500/30' },
-  'ARENA': { icon: '🏟️', color: 'from-amber-500/20 to-yellow-500/20 border-amber-500/50', glow: 'shadow-amber-500/30' },
-  'POPCORN': { icon: '🍿', color: 'from-pink-500/20 to-rose-500/20 border-pink-500/50', glow: 'shadow-pink-500/30' },
-  'tech': { icon: '💻', color: 'from-cyan-500/20 to-blue-500/20 border-cyan-500/50', glow: 'shadow-cyan-500/30' },
-  'business': { icon: '💼', color: 'from-amber-500/20 to-orange-500/20 border-amber-500/50', glow: 'shadow-amber-500/30' },
-  'society': { icon: '🌍', color: 'from-purple-500/20 to-pink-500/20 border-purple-500/50', glow: 'shadow-purple-500/30' },
+const CATEGORY_CONFIG: Record<string, { icon: string; color: string; glow: string; label: string }> = {
+  'NOW': { icon: '🔥', color: 'from-red-500/20 to-orange-500/20 border-red-500/50', glow: 'shadow-red-500/30', label: 'HOT' },
+  'GAME': { icon: '🎮', color: 'from-purple-500/20 to-indigo-500/20 border-purple-500/50', glow: 'shadow-purple-500/30', label: 'GAME' },
+  'TECH': { icon: '💻', color: 'from-cyan-500/20 to-blue-500/20 border-cyan-500/50', glow: 'shadow-cyan-500/30', label: 'TECH' },
+  'MONEY': { icon: '💸', color: 'from-green-500/20 to-emerald-500/20 border-green-500/50', glow: 'shadow-green-500/30', label: 'BIZ' },
+  'ARENA': { icon: '🏟️', color: 'from-amber-500/20 to-yellow-500/20 border-amber-500/50', glow: 'shadow-amber-500/30', label: 'ARENA' },
+  'POPCORN': { icon: '🍿', color: 'from-pink-500/20 to-rose-500/20 border-pink-500/50', glow: 'shadow-pink-500/30', label: 'ENT' },
+  'tech': { icon: '💻', color: 'from-cyan-500/20 to-blue-500/20 border-cyan-500/50', glow: 'shadow-cyan-500/30', label: 'TECH' },
+  'business': { icon: '💼', color: 'from-amber-500/20 to-orange-500/20 border-amber-500/50', glow: 'shadow-amber-500/30', label: 'BIZ' },
+  'society': { icon: '🌍', color: 'from-purple-500/20 to-pink-500/20 border-purple-500/50', glow: 'shadow-purple-500/30', label: 'SOCIAL' },
+  'kpop': { icon: '🎤', color: 'from-pink-500/20 to-purple-500/20 border-pink-500/50', glow: 'shadow-pink-500/30', label: 'K-POP' },
+  'money': { icon: '💸', color: 'from-green-500/20 to-emerald-500/20 border-green-500/50', glow: 'shadow-green-500/30', label: 'MONEY' },
+  'arena': { icon: '🏟️', color: 'from-amber-500/20 to-yellow-500/20 border-amber-500/50', glow: 'shadow-amber-500/30', label: 'ARENA' },
+  'popcorn': { icon: '🍿', color: 'from-pink-500/20 to-rose-500/20 border-pink-500/50', glow: 'shadow-pink-500/30', label: 'ENT' },
 };
 
-const DEFAULT_CATEGORY = { icon: '📰', color: 'from-gray-500/20 to-gray-600/20 border-gray-500/50', glow: 'shadow-gray-500/30' };
+const DEFAULT_CATEGORY = { icon: '📰', color: 'from-gray-500/20 to-gray-600/20 border-gray-500/50', glow: 'shadow-gray-500/30', label: 'SOCIAL' };
+
+/**
+ * [v3.5] Heat Display - MVP emoji icons based on heatScore
+ * ≥80: 🔥🔥🔥 (Hot), 50-79: 🔥🔥, 20-49: 🔥, <20: hidden
+ */
+function getHeatDisplay(heatScore: number | null | undefined): string {
+  const score = heatScore ?? 0;
+  if (score >= 80) return '🔥🔥🔥';
+  if (score >= 50) return '🔥🔥';
+  if (score >= 20) return '🔥';
+  return '';
+}
+
+/**
+ * [v3.5] Preview Sentence Extraction Logic
+ * Extract first sentence from 2-sentence summary, handle edge cases
+ */
+function extractPreviewSentence(summary: string | null | undefined, title: string): string {
+  if (!summary) return title;
+  
+  const parts = summary.split(/[.!?]\s+/);
+  let s1 = parts[0] ?? summary;
+  
+  // Too long: truncate
+  if (s1.length > 120) s1 = s1.slice(0, 120).trim() + '…';
+  
+  // Too short (e.g., "충격이다."): append second sentence
+  if (s1.length < 20 && parts[1]) {
+    s1 = (s1 + ' ' + parts[1]).slice(0, 120).trim() + '…';
+  }
+  
+  // Empty: use title
+  if (!s1) s1 = title;
+  
+  return s1;
+}
+
+/**
+ * [v3.5] Extract VS keywords from question
+ * e.g., "A vs B, 너는 어디 쪽?" -> "A vs B"
+ */
+function extractVsKeywords(question: string | null | undefined): string | null {
+  if (!question) return null;
+  
+  const vsMatch = question.match(/([^,]+)\s+vs\s+([^,]+)/i);
+  if (vsMatch) {
+    return `${vsMatch[1].trim()} vs ${vsMatch[2].trim()}`;
+  }
+  return null;
+}
+
+/**
+ * [v3.5] Relative time display
+ */
+function getRelativeTime(createdAt: string): string {
+  const now = new Date();
+  const created = new Date(createdAt);
+  const diffMs = now.getTime() - created.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  
+  if (diffMins < 1) return '방금';
+  if (diffMins < 60) return `${diffMins}분 전`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours}시간 전`;
+  const diffDays = Math.floor(diffHours / 24);
+  return `${diffDays}일 전`;
+}
 
 export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
   const handleClick = () => {
@@ -112,9 +186,11 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
       <div className="absolute bottom-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-white/20 to-transparent opacity-50" />
       
       <div className="relative z-10 space-y-4">
+        {/* 🆕 v3.5 - Header: Category + Time + Badge */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="text-xl">{categoryConfig.icon}</span>
+            <span className="text-xs font-medium text-white/70">{categoryConfig.label}</span>
             {/* 🆕 v3.0 - Verification Badge */}
             <span 
               data-testid={`verification-badge-${conflict.id}`}
@@ -135,18 +211,22 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
             )}
           </div>
           
-          {isBettable && (
-            <motion.div 
-              data-testid={`predictor-count-${conflict.id}`}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-sm"
-              initial={{ opacity: 0.8 }}
-              animate={{ opacity: [0.8, 1, 0.8] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            >
-              <Users className="w-3.5 h-3.5 text-white/80" />
-              <span className="text-xs font-semibold text-white/90">1,420 Predicting</span>
-            </motion.div>
-          )}
+          {/* 🆕 v3.5 - Time display */}
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-white/50">{getRelativeTime(conflict.createdAt)}</span>
+            {isBettable && (
+              <motion.div 
+                data-testid={`predictor-count-${conflict.id}`}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-sm"
+                initial={{ opacity: 0.8 }}
+                animate={{ opacity: [0.8, 1, 0.8] }}
+                transition={{ duration: 2, repeat: Infinity }}
+              >
+                <Users className="w-3.5 h-3.5 text-white/80" />
+                <span className="text-xs font-semibold text-white/90">1,420</span>
+              </motion.div>
+            )}
+          </div>
         </div>
         
         {conflict.coreQuestion && (
@@ -158,6 +238,7 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
           </p>
         )}
         
+        {/* 🆕 v3.5 - Body: Title (Hook) */}
         <h3 
           data-testid={`conflict-title-${conflict.id}`}
           className="text-lg font-bold text-white leading-tight tracking-tight line-clamp-2"
@@ -165,6 +246,14 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
         >
           {conflict.conflictTitle}
         </h3>
+        
+        {/* 🆕 v3.5 - Body: Preview (Fact-based 1-line summary) */}
+        <p 
+          data-testid={`preview-text-${conflict.id}`}
+          className="text-sm text-gray-400 truncate leading-snug"
+        >
+          {extractPreviewSentence(conflict.previewText || conflict.summary, conflict.conflictTitle)}
+        </p>
         
         {/* 🆕 v3.0 - Trigger Type & Domain Badges */}
         <div className="flex flex-wrap items-center gap-1.5">
@@ -265,10 +354,28 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
           </div>
         )}
         
+        {/* 🆕 v3.5 - Footer: Heat + VS Chip + Action */}
         <div className="flex items-center justify-between pt-3 border-t border-white/10">
-          <span className="text-xs text-white/60 font-medium tracking-wide">
-            {isBettable ? '예측하기' : '자세히 보기'}
-          </span>
+          <div className="flex items-center gap-2">
+            {/* Heat Display */}
+            {getHeatDisplay(conflict.heatScore) && (
+              <span className="text-sm" data-testid={`heat-display-${conflict.id}`}>
+                {getHeatDisplay(conflict.heatScore)}
+              </span>
+            )}
+            {/* VS Chip */}
+            {(conflict.vsOption || extractVsKeywords(conflict.coreQuestion)) && (
+              <span 
+                data-testid={`vs-chip-${conflict.id}`}
+                className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-white/70 font-medium border border-white/20"
+              >
+                {conflict.vsOption || extractVsKeywords(conflict.coreQuestion)}
+              </span>
+            )}
+            <span className="text-xs text-white/60 font-medium tracking-wide">
+              {isBettable ? '예측하기' : '자세히 보기'}
+            </span>
+          </div>
           <motion.div
             animate={{ x: [0, 6, 0] }}
             transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
