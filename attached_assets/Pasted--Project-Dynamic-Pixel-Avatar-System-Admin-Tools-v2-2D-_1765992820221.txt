@@ -1,0 +1,219 @@
+# Project: Dynamic Pixel Avatar System (Admin Tools) v2
+
+우리는 "2D 픽셀 아트 파츠(Parts) 생성 공장" + "캐릭터 조립/감정 매핑"을 한 번에 구축해야 합니다.
+핵심 목표:
+- 매번 그림을 새로 생성하는 방식이 아니라, **미리 만든 PNG 파츠를 조립**해서 표정을 빠르게 바꾸는 구조
+- 파츠 생산은 **Pilot(소량) → Review(승인) → Scale(확장)** 방식으로 실패 비용을 최소화
+- 배경 제거는 후처리보다 **API에서 투명 배경을 우선** 사용 (halo 방지)
+
+Tech Stack:
+- Frontend: React (TS)
+- Backend: Node/Express
+- Image Processing: sharp
+- DB: Postgres (Neon 가능)
+- OpenAI: **gpt-image-1 (기본)**, 옵션으로 **gpt-image-1-mini (저가)** 만 사용
+- (중요) dall-e-3/dall-e-2는 사용하지 말 것.
+
+---
+
+## 0) Entry Point (Login Page)
+- LoginPage.tsx 에 관리자 버튼 추가:
+  - Label: "🎨 Manage Pixel Avatars (Admin)"
+  - Route: /admin/pixel
+- /admin/pixel 은 Admin Hub로 이동:
+  - 링크 2개:
+    1) Pixel Asset Studio (/admin/asset-studio)
+    2) Character Assembler (/admin/assembler)
+
+권한:
+- Admin 전용 가드(간단히 role === "admin" 체크) 필수
+
+---
+
+# PART 1) Pixel Asset Studio (Generation Factory)
+Route: /admin/asset-studio
+Goal: AI로 "파츠 원본"을 생성하고, **표준 64x64 픽셀 PNG**로 정규화하여 라이브러리에 저장.
+
+## 1.1 DB Schema (필수: 워크플로 강제)
+### Table: asset_parts
+- id: uuid PK
+- part_type: 'BODY' | 'HAIR' | 'EYES' | 'MOUTH' | 'ACCESSORY'
+- style_family: 'CRYPTOPUNK' (고정값, 확장 가능)
+- prompt: text
+- model: 'gpt-image-1' | 'gpt-image-1-mini'
+- quality: 'low' | 'medium' | 'high'
+- tags: text[] (예: ['angry','red','lens','v2'])
+- emotion_hint: nullable text (예: 'angry', 'neutral' 등 / eyes,mouth에 특히 유용)
+- status: 'DRAFT' | 'ACTIVE' | 'REJECTED'
+- raw_path: nullable text (원본 저장 시)
+- processed_path: nullable text (64x64 결과물)
+- created_at: timestamptz default now()
+- updated_at: timestamptz default now()
+
+정책:
+- Generate 결과는 무조건 status='DRAFT'
+- Admin이 Approve 해야 status='ACTIVE'
+- Reject 시 status='REJECTED' (원하면 파일 삭제 옵션 제공)
+- Auto-cleanup(선택): DRAFT가 24h 이상이면 삭제/정리
+
+## 1.2 UI 요구사항 (Pilot & Scale)
+### Controls
+- Prompt Textarea
+- Part Type Select (BODY/HAIR/EYES/MOUTH/ACCESSORY)
+- Model Select: gpt-image-1 (default), gpt-image-1-mini
+- Quality Radio: low / medium / high
+- Tags input (comma split → DB tags[])
+- emotionHint select (optional, 특히 EYES/MOUTH)
+- Buttons:
+  - "Generate Pilot (4)"  → batch_size=4
+  - "Generate More (+10)" → batch_size=10 (Pilot에서 최소 1개라도 Approve 된 경우만 활성)
+- Preview Grid:
+  - 각 카드에 [Approve] [Reject]
+  - Raw vs Processed 미리보기 (가능하면 2-up)
+
+## 1.3 Backend API (AssetService)
+### Endpoint A: Generate
+POST /api/assets/generate
+body:
+{
+  prompt: string,
+  partType: 'BODY'|'HAIR'|'EYES'|'MOUTH'|'ACCESSORY',
+  model: 'gpt-image-1'|'gpt-image-1-mini',
+  quality: 'low'|'medium'|'high',
+  tags?: string[],
+  emotionHint?: string,
+  batchSize: number // 4 or 10
+}
+
+서버 로직:
+1) 최종 프롬프트는 사용자가 넣은 prompt에 아래 "Style Injection"을 자동으로 덧붙일 것.
+2) OpenAI 이미지 생성 호출(아래 OpenAI 섹션 준수)
+3) 결과 이미지를 서버로 가져옴
+4) sharp로 "Pixelizer" 처리 (64x64 + nearest)
+5) 저장 후 asset_parts에 status='DRAFT'로 row 생성 (batchSize만큼)
+
+### Endpoint B: List Assets
+GET /api/assets?status=DRAFT|ACTIVE&partType=...
+- partType별 그룹핑해서 내려주면 Assembler에서 편함
+
+### Endpoint C: Approve/Reject
+POST /api/assets/:id/approve
+POST /api/assets/:id/reject
+
+## 1.4 Style Injection (CRYPTOPUNK Pixel Parts)
+서버에서 prompt를 구성할 때 아래를 자동 삽입 (중요: 파츠 단독/중앙/노텍스트):
+- "single isolated sprite part"
+- "centered"
+- "2D pixel art, chunky pixels, high contrast, retro game asset"
+- "CRYPTOPUNK cyberpunk vibe: neon, chrome, glitch"
+- "no text, no watermark, no logo"
+- "no background elements, no props, no scene"
+- "transparent background"
+
+Part별 추가 규칙:
+- EYES: "only the eyes, no face, no head"
+- MOUTH: "only the mouth, no chin, no face"
+- BODY: "head/face base only (or bust), keep simple"
+- HAIR: "hair layer only, no face"
+- ACCESSORY: "accessory only (glasses/visor/hat), no face"
+
+## 1.5 OpenAI 호출 방식 (중요: 단일 방식으로 통일)
+- OpenAI는 **Responses API 기반 image generation tool**로 통일해서 호출.
+- 배경은 반드시 투명 배경을 우선 사용.
+- quality는 low/medium/high 매핑만 사용.
+
+(구현 시점에 SDK 형태는 프로젝트에 맞추되, 아래 원칙을 지키면 됨)
+- model: 'gpt-image-1' 또는 'gpt-image-1-mini'
+- quality: 'low'|'medium'|'high'
+- size: 1024x1024 (권장)
+- background: 'transparent'
+
+## 1.6 Pixelizer (sharp)
+필수 처리 순서:
+1) (가능하면) alpha 유지
+2) 필요 시 trim/센터링 (선택)
+3) resize 64x64 with nearest:
+   - sharp.resize(64, 64, { kernel: sharp.kernel.nearest })
+4) PNG로 저장 (알파 포함)
+
+주의:
+- 배경 제거를 흰색 키로 하는 방식은 픽셀 가장자리 halo를 만들 수 있으니,
+  **가급적 OpenAI에서 transparent로 받는 것을 1순위**로 한다.
+- 그래도 배경이 섞이면 “마지막 방어선”으로만 색 제거 적용.
+
+---
+
+# PART 2) Character Assembler (Matching System)
+Route: /admin/assembler
+Goal: 파츠를 조합해 캐릭터 프로필을 만들고, 감정(emotion)에 따른 eyes/mouth 매핑을 저장.
+
+## 2.1 DB Schema
+### Table: characters
+- id: uuid PK
+- name: text
+- base_body_asset_id: uuid (asset_parts id)
+- base_hair_asset_id: uuid
+- base_accessory_asset_id: uuid nullable
+- created_at, updated_at
+
+### Table: character_emotion_map
+- id: uuid PK
+- character_id: uuid FK
+- emotion: 'neutral'|'angry'|'sad'|'panic'|'greed'|'mockery'|'smug' (확장 가능)
+- intensity: 1|2|3 (선택, 있으면 더 도파민)
+- eyes_asset_id: uuid
+- mouth_asset_id: uuid
+
+## 2.2 UI (3-Panel)
+### Panel A (Left): Character List
+- 캐릭터 리스트 + [Create New]
+- 선택하면 편집 모드
+
+### Panel B (Middle): Live Preview & Test
+- 64x64 프리뷰 박스
+- CSS layering로 즉시 렌더링:
+  - body -> hair -> accessory -> eyes -> mouth
+- Emotion Buttons:
+  - neutral/angry/sad/panic/greed/mockery/smug
+  - (선택) intensity 토글 1/2/3
+
+### Panel C (Right): Part Selectors
+- Base selectors: body/hair/accessory
+- Emotion tab selectors:
+  - eyes dropdown (ACTIVE만)
+  - mouth dropdown (ACTIVE만)
+- "Auto-Match" 버튼:
+  - 단순 filename substring만 믿지 말고,
+  - 우선순위: emotion_hint 일치 → tags overlap → fallback substring
+
+## 2.3 Frontend PixelAvatar 컴포넌트 (실서비스용)
+- PixelAvatar.tsx:
+  - props: { bodySrc, hairSrc, accessorySrc?, eyesSrc, mouthSrc }
+  - absolute positioning + image-rendering: pixelated
+  - z-index 고정
+- 감정 변경은 이미지 src만 바꾸고 0.1초 내 반응하도록.
+
+CSS 예시:
+.pixel-avatar { position: relative; width:64px; height:64px; }
+.pixel-layer { position:absolute; top:0; left:0; width:100%; height:100%; image-rendering: pixelated; }
+
+---
+
+# PART 3) Dev Notes (중요)
+1) dall-e-3 관련 UI/코드/옵션은 만들지 말 것.
+2) 생성은 큰 캔버스(1024) → 표준화(64 nearest)가 픽셀 룩 안정적.
+3) Pilot(4) → Approve → Scale(+10)은 **DB status로 강제**해서 “황금 프롬프트”가 남게 할 것.
+4) Assembler Auto-Match는 반드시 tags/emotion_hint를 먼저 사용 (파일명은 보조).
+5) 저장 위치:
+   - 파일: public/assets/[partType]/...
+   - DB: asset_parts.processed_path 에 경로 저장
+6) Admin 가드 필수(라우트/엔드포인트 모두).
+
+---
+
+# Expected Workflow
+1) Admin → Asset Studio: Pilot(4) 생성
+2) Preview 보고 Approve/Reject
+3) 마음에 들면 Generate More(+10)
+4) Assembler에서 캐릭터 생성 + 감정 매핑
+5) 채팅 UI에서 emotion 태그에 맞춰 PixelAvatar 레이어를 교체 렌더링
