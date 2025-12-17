@@ -1949,7 +1949,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   // 🎯 Auto-Provoker: 손든 버튼 클릭 핸들러
   const handleHandButtonClick = () => {
-    if (!currentHotKeyword) return;
+    if (!currentHotKeyword || hotKeywords.length === 0) return;
     
     setIsHandAnimating(true);
     setTimeout(() => setIsHandAnimating(false), 300);
@@ -1960,6 +1960,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     setMessageInput(currentHotKeyword.text);
     setShowUnverifiedBadge(currentHotKeyword.safetyLabel === 'UNVERIFIED' || currentHotKeyword.isFallback === true);
+    
+    // 다음 클릭을 위해 인덱스를 다음 키워드로 이동
+    setAutoProvokerKeywordIndex((prev) => (prev + 1) % hotKeywords.length);
     
     mainInputRef.current?.focus();
   };
