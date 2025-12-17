@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,6 @@ import { PalantirInsightCard } from "@/components/PalantirInsightCard";
 import { MarketOverviewCard } from "@/components/MarketOverviewCard";
 import { StockArenaCarousel, type ArenaCard } from "@/components/StockArenaCarousel";
 import { FearGreedGauge } from "@/components/FearGreedGauge";
-import { AutoProvokerSearchBar } from "@/components/AutoProvokerSearchBar";
 import { MarketTickerBar } from "@/components/MarketTickerBar";
 import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
 import { PixelHand } from "@/components/ui/PixelHand";
@@ -869,6 +868,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     targetPriceCondition: string;
   } | null>(null);
   const [isPalantirPredictionModalOpen, setIsPalantirPredictionModalOpen] = useState(false);
+  
+  // 🎯 Auto-Provoker: 메인 토론 입력창 타이핑 애니메이션 상태
+  const [autoProvokerGhostText, setAutoProvokerGhostText] = useState('');
+  const [autoProvokerKeywordIndex, setAutoProvokerKeywordIndex] = useState(0);
+  const [autoProvokerPhase, setAutoProvokerPhase] = useState<'typing' | 'pausing' | 'deleting' | 'waiting'>('waiting');
+  const [showUnverifiedBadge, setShowUnverifiedBadge] = useState(false);
+  const [isHandAnimating, setIsHandAnimating] = useState(false);
+  const autoProvokerAnimationRef = useRef<NodeJS.Timeout | null>(null);
+  const mainInputRef = useRef<HTMLInputElement>(null);
   
   // 📈 Stock Search - 종목 검색 기능
   const [stockSearchQuery, setStockSearchQuery] = useState("");
@@ -1852,6 +1860,109 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   };
   
   const countryConfig = COUNTRY_CONFIGS[selectedCountry];
+  
+  // 🎯 Auto-Provoker: Hot Keywords 쿼리
+  interface HotKeyword {
+    text: string;
+    sourceTier: "verified_cluster" | "unverified_buzz";
+    risk: "low" | "medium" | "high";
+    safetyLabel?: "UNVERIFIED";
+    isFallback?: boolean;
+  }
+  
+  const { data: hotKeywordsData } = useQuery<{ success: boolean; keywords: HotKeyword[] }>({
+    queryKey: ['/api/news/hot-keywords'],
+    queryFn: async () => {
+      const response = await fetch('/api/news/hot-keywords?lang=ko');
+      if (!response.ok) throw new Error('Failed to fetch hot keywords');
+      return response.json();
+    },
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 10 * 60 * 1000,
+  });
+  
+  const hotKeywords = hotKeywordsData?.keywords || [];
+  const currentHotKeyword = hotKeywords[autoProvokerKeywordIndex];
+  
+  // 🎯 Auto-Provoker: 타이핑 애니메이션 로직
+  const clearAutoProvokerAnimation = useCallback(() => {
+    if (autoProvokerAnimationRef.current) {
+      clearTimeout(autoProvokerAnimationRef.current);
+      autoProvokerAnimationRef.current = null;
+    }
+  }, []);
+  
+  const isUserTypingInMain = messageInput.length > 0;
+  
+  useEffect(() => {
+    // HOME 모드가 아니거나, 사용자가 타이핑 중이거나, 키워드가 없으면 애니메이션 중지
+    if (viewMode !== 'HOME' || isUserTypingInMain || hotKeywords.length === 0) {
+      clearAutoProvokerAnimation();
+      setAutoProvokerGhostText('');
+      setAutoProvokerPhase('waiting');
+      return;
+    }
+
+    const targetText = currentHotKeyword?.text || '';
+    
+    const runAnimation = () => {
+      switch (autoProvokerPhase) {
+        case 'waiting':
+          autoProvokerAnimationRef.current = setTimeout(() => {
+            setAutoProvokerPhase('typing');
+          }, 500);
+          break;
+          
+        case 'typing':
+          if (autoProvokerGhostText.length < targetText.length) {
+            autoProvokerAnimationRef.current = setTimeout(() => {
+              setAutoProvokerGhostText(targetText.slice(0, autoProvokerGhostText.length + 1));
+            }, 80 + Math.random() * 40);
+          } else {
+            setAutoProvokerPhase('pausing');
+          }
+          break;
+          
+        case 'pausing':
+          autoProvokerAnimationRef.current = setTimeout(() => {
+            setAutoProvokerPhase('deleting');
+          }, 2500);
+          break;
+          
+        case 'deleting':
+          if (autoProvokerGhostText.length > 0) {
+            autoProvokerAnimationRef.current = setTimeout(() => {
+              setAutoProvokerGhostText(autoProvokerGhostText.slice(0, -1));
+            }, 40);
+          } else {
+            setAutoProvokerKeywordIndex((prev) => (prev + 1) % hotKeywords.length);
+            setAutoProvokerPhase('waiting');
+          }
+          break;
+      }
+    };
+
+    runAnimation();
+
+    return () => clearAutoProvokerAnimation();
+  }, [autoProvokerPhase, autoProvokerGhostText, currentHotKeyword, isUserTypingInMain, viewMode, hotKeywords, clearAutoProvokerAnimation]);
+
+  // 🎯 Auto-Provoker: 손든 버튼 클릭 핸들러
+  const handleHandButtonClick = () => {
+    if (!currentHotKeyword) return;
+    
+    setIsHandAnimating(true);
+    setTimeout(() => setIsHandAnimating(false), 300);
+    
+    clearAutoProvokerAnimation();
+    setAutoProvokerGhostText('');
+    setAutoProvokerPhase('waiting');
+    
+    setMessageInput(currentHotKeyword.text);
+    setShowUnverifiedBadge(currentHotKeyword.safetyLabel === 'UNVERIFIED' || currentHotKeyword.isFallback === true);
+    
+    mainInputRef.current?.focus();
+  };
   
   // 🌐 DB 기반 번역 로드 (Step 89)
   const { data: translationsData } = useQuery<{ success: boolean; translations: Record<string, string> }>({
@@ -2978,7 +3089,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // isFollowUp: true이면 채팅 중 추가 질문 모드
   const renderSearchInputForm = (isFollowUp: boolean) => (
     <form onSubmit={handleSubmit} className="flex gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700">
-      {/* 🆕 v3.0 - 손드는 캐릭터 (네티즌 질문) */}
+      {/* 🆕 v3.0 - 손드는 캐릭터 (네티즌 질문) - 채팅 중일 때 */}
       {isFollowUp && currentSuggestedQuestions.length > 0 && (
         <Popover open={showQuestionsPopover} onOpenChange={setShowQuestionsPopover}>
           <PopoverTrigger asChild>
@@ -3024,17 +3135,80 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </PopoverContent>
         </Popover>
       )}
-      <Input
-        value={messageInput}
-        onChange={(e) => setMessageInput(e.target.value)}
-        placeholder={isFollowUp 
-          ? t('followUpPlaceholder')
-          : t('placeholder')}
-        className="flex-1 h-12 text-base font-mono bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20"
-        disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
-        data-testid="input-message"
-        aria-label={isFollowUp ? "추가 질문 입력" : "질문 입력"}
-      />
+      
+      {/* 🎯 Auto-Provoker: HOME 모드 손든 아이콘 (트렌딩 질문 잡기) */}
+      {!isFollowUp && hotKeywords.length > 0 && (
+        <button
+          type="button"
+          onClick={handleHandButtonClick}
+          disabled={!currentHotKeyword}
+          className={`flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-md border-2 
+            ${isHandAnimating ? 'scale-90 border-amber-400 bg-amber-900/30' : 'border-amber-500/30 bg-gradient-to-br from-amber-500/20 to-orange-500/20'}
+            hover:bg-amber-500/30 hover:border-amber-400/50 hover:drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]
+            active:scale-95
+            transition-all duration-100 ease-in-out
+            disabled:opacity-50 disabled:cursor-not-allowed`}
+          data-testid="button-auto-provoker-hand"
+          aria-label="트렌딩 질문 입력하기"
+          title="현재 보이는 질문 입력하기"
+        >
+          <PixelHand className={`w-10 h-10 ${!isHandAnimating && currentHotKeyword ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''}`} />
+        </button>
+      )}
+      
+      {/* 입력창 래퍼 - Auto-Provoker 고스트 텍스트 지원 */}
+      <div className="relative flex-1">
+        <Input
+          ref={mainInputRef}
+          value={messageInput}
+          onChange={(e) => {
+            setMessageInput(e.target.value);
+            if (e.target.value.length === 0) {
+              setShowUnverifiedBadge(false);
+            }
+          }}
+          placeholder=""
+          className="flex-1 h-12 text-base font-mono bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20"
+          disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
+          data-testid="input-message"
+          aria-label={isFollowUp ? "추가 질문 입력" : "질문 입력"}
+        />
+        
+        {/* 🎯 Auto-Provoker: 타이핑 애니메이션 고스트 텍스트 (HOME 모드만) */}
+        {!isFollowUp && !isUserTypingInMain && autoProvokerGhostText && (
+          <div className="absolute inset-0 flex items-center px-3 pointer-events-none overflow-hidden">
+            <span className={`text-base font-mono truncate ${
+              autoProvokerPhase === 'typing' || autoProvokerPhase === 'pausing' 
+                ? 'text-cyan-400/80' 
+                : 'text-slate-500/60'
+            }`}>
+              {autoProvokerGhostText}
+              {autoProvokerPhase === 'typing' && (
+                <span className="inline-block w-0.5 h-5 bg-cyan-400 ml-0.5 animate-pulse" />
+              )}
+            </span>
+          </div>
+        )}
+        
+        {/* 기본 placeholder (타이핑 중이거나 고스트 텍스트 없을 때) */}
+        {!isFollowUp && !isUserTypingInMain && !autoProvokerGhostText && (
+          <div className="absolute inset-0 flex items-center px-3 pointer-events-none">
+            <span className="text-base font-mono text-slate-500/60 truncate">
+              {t('placeholder')}
+            </span>
+          </div>
+        )}
+        
+        {/* 채팅 모드 placeholder */}
+        {isFollowUp && !messageInput && (
+          <div className="absolute inset-0 flex items-center px-3 pointer-events-none">
+            <span className="text-base font-mono text-slate-500/60 truncate">
+              {t('followUpPlaceholder')}
+            </span>
+          </div>
+        )}
+      </div>
+      
       <Button
         type="submit"
         disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
@@ -3282,32 +3456,41 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         isLoading={isCategoryNewsLoading}
                       />
 
-                      {/* 🎯 Auto-Provoker: Living Search Bar */}
+                      {/* 📈 종목 검색 (Stock Search) */}
                       <div className="bg-slate-800/50 rounded-xl p-4 border border-slate-700/50">
                         <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-2">
                           <Search className="w-4 h-4 text-cyan-400" />
                           <span>종목 검색</span>
-                          <span className="text-[10px] font-normal px-1.5 py-0.5 bg-amber-500/20 text-amber-400 rounded">LIVE</span>
                         </h3>
                         <div className="relative">
-                          <AutoProvokerSearchBar
-                            value={stockSearchQuery}
-                            onChange={handleStockSearchInput}
-                            onSubmit={(value) => {
-                              // Check if it looks like a stock ticker
-                              const tickerMatch = value.match(/\$?([A-Z]{1,5})/);
-                              if (tickerMatch) {
-                                handleStockResultClick(tickerMatch[1], '');
-                              } else {
-                                // Submit as general question
-                                setMessageInput(value);
-                                submitQuestion(value, false);
-                              }
-                            }}
-                            placeholder="종목명 입력. 지금 싸움 포인트 3줄 요약해줌."
-                            disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                            isLoading={isSearchingStock}
-                          />
+                          <div className="relative">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none z-10" />
+                            <Input
+                              value={stockSearchQuery}
+                              onChange={(e) => handleStockSearchInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && stockSearchQuery.trim()) {
+                                  e.preventDefault();
+                                  const tickerMatch = stockSearchQuery.match(/\$?([A-Z]{1,5})/);
+                                  if (tickerMatch) {
+                                    handleStockResultClick(tickerMatch[1], '');
+                                  } else {
+                                    setMessageInput(stockSearchQuery);
+                                    submitQuestion(stockSearchQuery, false);
+                                  }
+                                }
+                              }}
+                              placeholder="종목명/티커 입력 (예: AAPL, 테슬라)"
+                              disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                              className="h-10 pl-10 pr-3 text-sm bg-slate-900/50 border-slate-600 text-white placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20"
+                              data-testid="input-stock-search"
+                            />
+                            {isSearchingStock && (
+                              <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                                <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                              </div>
+                            )}
+                          </div>
                         </div>
                         
                         {/* 🔽 Search Results Dropdown */}
