@@ -202,6 +202,38 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
           </div>
         )}
         
+        {/* 🆕 v3.0 - 손드는 캐릭터 + 네티즌 질문 미리보기 */}
+        {conflict.suggestedQuestions && conflict.suggestedQuestions.length > 0 && (
+          <motion.div 
+            data-testid={`netizen-questions-${conflict.id}`}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="flex items-start gap-2 p-2.5 rounded-xl bg-gradient-to-r from-amber-500/15 to-orange-500/15 border border-amber-400/30"
+          >
+            {/* 손드는 캐릭터 */}
+            <motion.div 
+              className="text-2xl flex-shrink-0"
+              animate={{ y: [0, -3, 0] }}
+              transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+            >
+              🙋
+            </motion.div>
+            <div className="flex-1 min-w-0">
+              <div className="text-[10px] text-amber-300/80 font-bold mb-1 tracking-wider">
+                네티즌이 따지는 질문
+              </div>
+              <div className="text-xs text-white/90 leading-relaxed line-clamp-2">
+                "{conflict.suggestedQuestions[0]}"
+              </div>
+              {conflict.suggestedQuestions.length > 1 && (
+                <div className="text-[10px] text-amber-400/60 mt-1">
+                  +{conflict.suggestedQuestions.length - 1}개 더보기
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+        
         {isBettable && (
           <motion.div 
             data-testid={`prediction-status-badge-${conflict.id}`}
