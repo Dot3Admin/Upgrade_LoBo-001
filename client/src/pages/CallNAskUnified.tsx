@@ -24,6 +24,9 @@ import { PredictionModal } from "@/components/PredictionModal";
 import { BetHistoryModal } from "@/components/BetHistoryModal";
 import { PalantirInsightCard } from "@/components/PalantirInsightCard";
 import { MarketOverviewCard } from "@/components/MarketOverviewCard";
+import { StockArenaCarousel, type ArenaCard } from "@/components/StockArenaCarousel";
+import { FearGreedGauge } from "@/components/FearGreedGauge";
+import { MarketTickerBar } from "@/components/MarketTickerBar";
 import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
 import { PixelHand } from "@/components/ui/PixelHand";
 
@@ -3216,86 +3219,134 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             <div className="flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
               <div className="max-w-6xl mx-auto">
                 
-                {/* 💸 Palantir Weekly Insight - MONEY 탭에서만 표시 */}
+                {/* 💸 MONEY TAB v3.5 - Stock Arena Layout */}
                 {selectedNewsSection === 'money' && (
-                  <div className="mb-6 space-y-4">
-                    {/* 📈 Compact Stock Search Bar with Dropdown */}
-                    <div className="max-w-[50%] relative">
-                      <div className="relative">
-                        <Input
-                          type="text"
-                          placeholder="Search stock (e.g., AAPL, Tesla)"
-                          value={stockSearchQuery}
-                          onChange={(e) => handleStockSearchInput(e.target.value)}
-                          onFocus={() => stockSearchResults.length > 0 && setShowStockDropdown(true)}
-                          onBlur={() => setTimeout(() => setShowStockDropdown(false), 200)}
-                          className="h-9 pl-9 pr-3 text-sm bg-slate-800/50 border-slate-700 text-white placeholder:text-slate-500 focus:border-cyan-500"
-                          data-testid="stock-search-input"
-                        />
-                        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500">
-                          {isSearchingStock ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <Search className="w-4 h-4" />
-                          )}
-                        </div>
-                      </div>
-                      
-                      {/* 🔽 Search Results Dropdown */}
-                      {showStockDropdown && (
-                        <div className="absolute z-50 w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg shadow-xl overflow-hidden">
-                          {stockSearchResults.length > 0 ? (
-                            stockSearchResults.map((result, idx) => (
-                              <button
-                                key={`${result.symbol}-${idx}`}
-                                onClick={() => handleStockResultClick(result.symbol, result.shortname)}
-                                className="w-full px-3 py-2.5 flex items-center justify-between hover:bg-slate-700 transition-colors text-left border-b border-slate-700/50 last:border-b-0"
-                                data-testid={`stock-result-${result.symbol}`}
-                              >
-                                <div className="flex items-center gap-2">
-                                  <span className="font-bold text-cyan-400 text-sm">{result.symbol}</span>
-                                  <span className="text-slate-300 text-sm truncate max-w-[180px]">{result.shortname}</span>
-                                </div>
-                                <span className="text-xs text-slate-500">{result.exchange}</span>
-                              </button>
-                            ))
-                          ) : stockSearchQuery.trim() && !isSearchingStock ? (
-                            <div className="px-3 py-4 text-center text-slate-400 text-sm">
-                              No stocks found for "{stockSearchQuery}"
-                            </div>
-                          ) : null}
-                        </div>
-                      )}
-                      
-                      {searchedTicker && (
-                        <div className="mt-2 flex items-center gap-2">
-                          <Badge variant="secondary" className="bg-cyan-500/20 text-cyan-400 border-cyan-500/30">
-                            {searchedTicker}
-                          </Badge>
-                          <button
-                            onClick={() => setSearchedTicker(null)}
-                            className="text-xs text-slate-500 hover:text-slate-300"
-                            data-testid="clear-searched-ticker"
-                          >
-                            Clear
-                          </button>
-                        </div>
-                      )}
+                  <div className="mb-6 space-y-6">
+                    {/* [Level 3: Anchor] Global Market Ticker Bar - 최상단 얇은 띠 */}
+                    <div className="-mx-4 -mt-6">
+                      <MarketTickerBar languageCode={countryConfig.languageCode} />
                     </div>
-                    
-                    <MarketOverviewCard 
-                      languageCode={countryConfig.languageCode}
-                      onStockClick={(ticker, question) => {
+
+                    {/* [Level 1: Hero] Stock Arena - VS Cards Carousel */}
+                    <StockArenaCarousel
+                      cards={(() => {
+                        const arenaCards: ArenaCard[] = [...currentSectionNews]
+                          .sort((a, b) => (b.heatScore ?? b.controversyScore ?? 0) - (a.heatScore ?? a.controversyScore ?? 0))
+                          .slice(0, 4)
+                          .map((news) => ({
+                            id: news.id,
+                            title: news.transformedTitle || cleanNewsTitle(news.title),
+                            vsQuestion: news.verdictQuestion || '어떻게 생각하세요?',
+                            sideA: news.sideA || '긍정적',
+                            sideB: news.sideB || '부정적',
+                            heatScore: news.heatScore ?? news.controversyScore ?? 50,
+                            isVerified: news.isVerified !== false,
+                            originalUrl: news.sourceUrl || news.link,
+                          }));
+                        return arenaCards;
+                      })()}
+                      onCardClick={(card) => {
+                        const news = currentSectionNews.find(n => n.id === card.id);
+                        if (!news) return;
                         trackAnalyticsEvent('card_click', {
-                          topic: `Market Mover: ${ticker}`,
+                          topic: card.title.slice(0, 100),
                           country: countryConfig.name,
                           countryCode: countryConfig.code,
                         });
-                        setSearchedTicker(ticker);
-                        setMessageInput(question);
-                        submitQuestion(question);
+                        setCurrentNewsForBetting(news);
+                        setStockQuoteData(null);
+                        setMessageInput(card.title);
+                        setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                        const isFirstQuestion = displayedMessages.length === 0;
+                        submitQuestion(
+                          card.title,
+                          false,
+                          card.originalUrl,
+                          card.title,
+                          news.title,
+                          isFirstQuestion ? news : undefined
+                        );
                       }}
+                      isLoading={isCategoryNewsLoading}
                     />
+
+                    {/* [Level 2: Sub] Fear & Greed Gauge */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FearGreedGauge
+                        value={(() => {
+                          if (currentSectionNews.length === 0) return 50;
+                          const avgHeat = currentSectionNews.reduce((sum, n) => sum + (n.heatScore ?? n.controversyScore ?? 50), 0) / currentSectionNews.length;
+                          return Math.round(avgHeat);
+                        })()}
+                        isLoading={isCategoryNewsLoading}
+                      />
+
+                      {/* 📈 Stock Search Bar - 축소 버전 */}
+                      <div className="bg-slate-800/50 rounded-xl p-4 border border-slate-700/50">
+                        <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-2">
+                          <Search className="w-4 h-4 text-cyan-400" />
+                          종목 검색
+                        </h3>
+                        <div className="relative">
+                          <Input
+                            type="text"
+                            placeholder="종목명 입력. 지금 싸움 포인트 3줄 요약해줌."
+                            value={stockSearchQuery}
+                            onChange={(e) => handleStockSearchInput(e.target.value)}
+                            onFocus={() => stockSearchResults.length > 0 && setShowStockDropdown(true)}
+                            onBlur={() => setTimeout(() => setShowStockDropdown(false), 200)}
+                            className="h-10 pl-4 pr-3 text-sm bg-slate-900/50 border-slate-600 text-white placeholder:text-slate-500 focus:border-cyan-500"
+                            data-testid="stock-search-input"
+                          />
+                          {isSearchingStock && (
+                            <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                              <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                            </div>
+                          )}
+                        </div>
+                        
+                        {/* 🔽 Search Results Dropdown */}
+                        {showStockDropdown && (
+                          <div className="absolute z-50 w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg shadow-xl overflow-hidden">
+                            {stockSearchResults.length > 0 ? (
+                              stockSearchResults.map((result, idx) => (
+                                <button
+                                  key={`${result.symbol}-${idx}`}
+                                  onClick={() => handleStockResultClick(result.symbol, result.shortname)}
+                                  className="w-full px-3 py-2.5 flex items-center justify-between hover:bg-slate-700 transition-colors text-left border-b border-slate-700/50 last:border-b-0"
+                                  data-testid={`stock-result-${result.symbol}`}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-bold text-cyan-400 text-sm">{result.symbol}</span>
+                                    <span className="text-slate-300 text-sm truncate max-w-[180px]">{result.shortname}</span>
+                                  </div>
+                                  <span className="text-xs text-slate-500">{result.exchange}</span>
+                                </button>
+                              ))
+                            ) : stockSearchQuery.trim() && !isSearchingStock ? (
+                              <div className="px-3 py-4 text-center text-slate-400 text-sm">
+                                No stocks found for "{stockSearchQuery}"
+                              </div>
+                            ) : null}
+                          </div>
+                        )}
+                        
+                        {searchedTicker && (
+                          <div className="mt-2 flex items-center gap-2">
+                            <Badge variant="secondary" className="bg-cyan-500/20 text-cyan-400 border-cyan-500/30">
+                              {searchedTicker}
+                            </Badge>
+                            <button
+                              onClick={() => setSearchedTicker(null)}
+                              className="text-xs text-slate-500 hover:text-slate-300"
+                              data-testid="clear-searched-ticker"
+                            >
+                              Clear
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 )}
 
@@ -3314,108 +3365,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </div>
                 ) : currentSectionNews.length > 0 ? (
                   <>
-                    {/* 🔥 Today's Pick Section - Top 3 by controversy score (MONEY 탭에서만) */}
-                    {selectedNewsSection === 'money' && (
-                      <>
-                        <div className="flex items-center gap-2 mb-4">
-                          <Zap className="w-5 h-5 text-yellow-400" />
-                          <h2 className="text-lg font-bold text-white">Today's Pick</h2>
-                          <span className="text-xs text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">
-                            TOP 3
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                          {[...currentSectionNews]
-                            .sort((a, b) => (b.controversyScore ?? 0) - (a.controversyScore ?? 0))
-                            .slice(0, 3)
-                            .map((news, index) => {
-                              const currentCategory = NEWS_CATEGORIES.find(c => c.id === selectedNewsSection);
-                              return (
-                                <button
-                                  key={news.id}
-                                  onClick={() => {
-                                    trackAnalyticsEvent('card_click', {
-                                      topic: (news.transformedTitle || news.title).slice(0, 100),
-                                      country: countryConfig.name,
-                                      countryCode: countryConfig.code,
-                                    });
-                                    setCurrentNewsForBetting(news);
-                                    setStockQuoteData(null);
-                                    setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
-                                    // 🆕 v3.0 - 손드는 캐릭터용 네티즌 질문 저장
-                                    setCurrentSuggestedQuestions(news.suggestedQuestions || []);
-                                    const isFirstQuestion = displayedMessages.length === 0;
-                                    submitQuestion(
-                                      news.transformedTitle || cleanNewsTitle(news.title),
-                                      false,
-                                      news.sourceUrl || news.link,
-                                      news.transformedTitle || cleanNewsTitle(news.title),
-                                      news.title,
-                                      isFirstQuestion ? news : undefined
-                                    );
-                                  }}
-                                  className={`group w-full text-left bg-gradient-to-br from-slate-800 to-slate-900 border-2 ${
-                                    index === 0 ? 'border-yellow-500/50 shadow-lg shadow-yellow-500/10' : 'border-slate-700'
-                                  } rounded-xl overflow-hidden transition-all duration-200 
-                                    hover:border-cyan-500/50 hover:shadow-xl hover:shadow-cyan-500/10 hover:-translate-y-1
-                                    active:scale-[0.98]
-                                    focus:outline-none focus:ring-2 focus:ring-cyan-500/50
-                                    disabled:opacity-50 disabled:cursor-not-allowed
-                                  `}
-                                  data-testid={`featured-news-${news.id}`}
-                                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                                >
-                                  {/* Featured Badge */}
-                                  <div className="px-4 py-2 border-b border-slate-700 flex items-center justify-between bg-slate-800/50">
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-lg">{index === 0 ? '🥇' : index === 1 ? '🥈' : '🥉'}</span>
-                                      <span className="text-xs font-bold uppercase tracking-wider text-yellow-400">
-                                        Featured
-                                      </span>
-                                    </div>
-                                    {(news.controversyScore ?? 0) >= 6 && (
-                                      <span className="px-2 py-0.5 text-xs font-bold bg-red-500/20 text-red-400 rounded-full border border-red-500/30 animate-pulse">
-                                        🎯 HOT
-                                      </span>
-                                    )}
-                                  </div>
-                                  
-                                  <div className="px-4 py-4">
-                                    <p className="text-[17px] font-semibold text-white mb-3 line-clamp-2 leading-[1.5]">
-                                      {news.transformedTitle || cleanNewsTitle(news.title)}
-                                    </p>
-                                    <p className="text-[15px] text-slate-400 line-clamp-2 leading-[1.5]">
-                                      {news.verdictQuestion}
-                                    </p>
-                                  </div>
-                                </button>
-                              );
-                            })}
-                        </div>
-                      </>
-                    )}
-
-                    {/* 나머지 뉴스 (MONEY 탭: 접기/펼치기, 다른 탭: 전체 표시) */}
+                    {/* 💸 MONEY 탭: Arena 아래 나머지 뉴스 (접기/펼치기) - TOP 4 already shown in Arena */}
                     {selectedNewsSection === 'money' ? (
                       <>
                         {/* View All Toggle Button */}
-                        {currentSectionNews.length > 3 && (
+                        {currentSectionNews.length > 4 && (
                           <button
                             onClick={() => setShowAllNews(!showAllNews)}
                             className="w-full mb-4 py-3 px-4 bg-slate-800/50 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm font-medium text-slate-300 hover:text-white"
                             data-testid="toggle-all-news"
                           >
                             <ChevronDown className={`w-4 h-4 transition-transform ${showAllNews ? 'rotate-180' : ''}`} />
-                            {showAllNews ? '접기' : `전체 뉴스 보기 (${currentSectionNews.length - 3}개 더)`}
+                            {showAllNews ? '접기' : `전체 뉴스 보기 (${currentSectionNews.length - 4}개 더)`}
                           </button>
                         )}
                         
-                        {/* Remaining News (Compact List) */}
-                        {showAllNews && currentSectionNews.length > 3 && (
+                        {/* Remaining News (Compact List) - Skip first 4 already in Arena */}
+                        {showAllNews && currentSectionNews.length > 4 && (
                           <div className="space-y-2">
                             {[...currentSectionNews]
                               .sort((a, b) => (b.controversyScore ?? 0) - (a.controversyScore ?? 0))
-                              .slice(3)
+                              .slice(4)
                               .map((news) => {
                                 const currentCategory = NEWS_CATEGORIES.find(c => c.id === selectedNewsSection);
                                 return (
