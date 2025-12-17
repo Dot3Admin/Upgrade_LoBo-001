@@ -2992,3 +2992,88 @@ export const insertProvokerItemSchema = createInsertSchema(provokerItems).omit({
 
 export type ProvokerItem = typeof provokerItems.$inferSelect;
 export type InsertProvokerItem = z.infer<typeof insertProvokerItemSchema>;
+
+// ============================================
+// Dynamic Pixel Avatar System
+// 2D 픽셀 아트 파츠 생성 및 캐릭터 조립 시스템
+// ============================================
+
+// Part Types for avatar assets
+export const AVATAR_PART_TYPES = ['body', 'hair', 'eyes', 'mouth', 'accessory'] as const;
+export type AvatarPartType = typeof AVATAR_PART_TYPES[number];
+
+// Asset Status workflow: DRAFT -> ACTIVE (approved) or deleted (rejected)
+export const AVATAR_ASSET_STATUS = ['DRAFT', 'ACTIVE'] as const;
+export type AvatarAssetStatus = typeof AVATAR_ASSET_STATUS[number];
+
+// Available image providers
+export const IMAGE_PROVIDERS = ['mock', 'dalle3', 'gptimage'] as const;
+export type ImageProviderType = typeof IMAGE_PROVIDERS[number];
+
+// Supported emotions for character expression mapping
+export const PIXEL_AVATAR_EMOTIONS = ['neutral', 'angry', 'panic', 'greed', 'crying', 'mockery'] as const;
+export type PixelAvatarEmotion = typeof PIXEL_AVATAR_EMOTIONS[number];
+
+// Emotion Map structure for character profiles
+export type EmotionMapEntry = {
+  eyes: string;  // asset UUID
+  mouth: string; // asset UUID
+};
+
+export type EmotionMap = Partial<Record<PixelAvatarEmotion, EmotionMapEntry>>;
+
+// Avatar Assets - 파츠 라이브러리
+export const avatarAssets = pgTable("avatar_assets", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+  partType: text("part_type").notNull(), // body | hair | eyes | mouth | accessory
+  status: text("status").notNull().default('DRAFT'), // DRAFT | ACTIVE
+  filePath: text("file_path").notNull(), // public/pixel-assets/{partType}/...png
+  rawFilePath: text("raw_file_path"), // 원본 저장 경로 (1024x1024)
+  prompt: text("prompt").notNull(), // 사용된 전체 프롬프트 (injected + admin)
+  adminPrompt: text("admin_prompt"), // 관리자가 입력한 원본 프롬프트
+  provider: text("provider").notNull().default('mock'), // mock | dalle3 | gptimage
+  stylePreset: text("style_preset").notNull().default('cryptopunk_pixel'),
+  paletteVersion: text("palette_version").notNull().default('cp_v1'),
+  anchorX: integer("anchor_x").notNull().default(0), // 정렬 기준점 X
+  anchorY: integer("anchor_y").notNull().default(0), // 정렬 기준점 Y
+  emotionHint: text("emotion_hint"), // eyes/mouth용 감정 힌트 (angry, sad, etc.)
+  tags: text("tags").array(), // 검색/필터용 태그
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  approvedAt: timestamp("approved_at"), // 승인 시간 (nullable)
+}, (table) => ({
+  partTypeStatusIdx: index("avatar_assets_part_type_status_idx").on(table.partType, table.status),
+  statusIdx: index("avatar_assets_status_idx").on(table.status),
+  emotionHintIdx: index("avatar_assets_emotion_hint_idx").on(table.emotionHint),
+}));
+
+export const insertAvatarAssetSchema = createInsertSchema(avatarAssets).omit({
+  id: true,
+  createdAt: true,
+  approvedAt: true,
+});
+
+export type AvatarAsset = typeof avatarAssets.$inferSelect;
+export type InsertAvatarAsset = z.infer<typeof insertAvatarAssetSchema>;
+
+// Character Profiles - 조립된 캐릭터 프로필
+export const characterProfiles = pgTable("character_profiles", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  baseBodyAssetId: varchar("base_body_asset_id", { length: 36 }).references(() => avatarAssets.id),
+  baseHairAssetId: varchar("base_hair_asset_id", { length: 36 }).references(() => avatarAssets.id),
+  baseAccessoryAssetId: varchar("base_accessory_asset_id", { length: 36 }).references(() => avatarAssets.id),
+  emotionMap: jsonb("emotion_map").default(JSON.stringify({})), // EmotionMap type
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  nameIdx: index("character_profiles_name_idx").on(table.name),
+}));
+
+export const insertCharacterProfileSchema = createInsertSchema(characterProfiles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type CharacterProfile = typeof characterProfiles.$inferSelect;
+export type InsertCharacterProfile = z.infer<typeof insertCharacterProfileSchema>;
