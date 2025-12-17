@@ -164,6 +164,9 @@ interface NewsItem {
   isVerified?: boolean;  // true: 언론사(Official) / false: 커뮤니티(Buzz/Rumor)
   heatScore?: number;  // 0~100 (도파민 점수)
   triggerType?: string;  // 4대 감정 트리거
+  // 🆕 v3.0 - Gamification & Classification
+  suggestedQuestions?: string[];  // 네티즌이 따지는 날카로운 질문 10개
+  domain?: string;  // 소재 분류 (kpop, tech, politics, crypto...)
 }
 
 interface CachedNews {
@@ -751,6 +754,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   });
   const [messageInput, setMessageInput] = useState("");
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
+  // 🆕 v3.0 - 네티즌 질문 (손드는 캐릭터용)
+  const [currentSuggestedQuestions, setCurrentSuggestedQuestions] = useState<string[]>([]);
+  const [showQuestionsPopover, setShowQuestionsPopover] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState("");
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null);
   const [randomSampleQuestions, setRandomSampleQuestions] = useState<SampleQuestion[]>([]);
@@ -2967,6 +2973,49 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // isFollowUp: true이면 채팅 중 추가 질문 모드
   const renderSearchInputForm = (isFollowUp: boolean) => (
     <form onSubmit={handleSubmit} className="flex gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700">
+      {/* 🆕 v3.0 - 손드는 캐릭터 (네티즌 질문) */}
+      {isFollowUp && currentSuggestedQuestions.length > 0 && (
+        <Popover open={showQuestionsPopover} onOpenChange={setShowQuestionsPopover}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-lg bg-amber-500/20 border border-amber-400/40 hover:bg-amber-500/30 transition-colors group"
+              data-testid="button-netizen-questions"
+              aria-label="네티즌 질문 보기"
+            >
+              <span className="text-2xl group-hover:animate-bounce">🙋</span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent 
+            className="w-80 p-0 bg-slate-800 border-slate-700" 
+            align="start"
+            side="top"
+          >
+            <div className="p-3 border-b border-slate-700">
+              <div className="text-xs font-bold text-amber-400 tracking-wider">
+                🙋 네티즌이 따지는 질문
+              </div>
+            </div>
+            <div className="max-h-64 overflow-y-auto">
+              {currentSuggestedQuestions.slice(0, 10).map((question, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    setMessageInput(question);
+                    setShowQuestionsPopover(false);
+                  }}
+                  className="w-full px-3 py-2.5 text-left text-sm text-slate-200 hover:bg-slate-700 border-b border-slate-700/50 last:border-b-0 transition-colors"
+                  data-testid={`netizen-question-${idx}`}
+                >
+                  <span className="text-amber-400/80 mr-1.5">{idx + 1}.</span>
+                  {question}
+                </button>
+              ))}
+            </div>
+          </PopoverContent>
+        </Popover>
+      )}
       <Input
         value={messageInput}
         onChange={(e) => setMessageInput(e.target.value)}
@@ -3289,6 +3338,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     setCurrentNewsForBetting(news);
                                     setStockQuoteData(null);
                                     setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
+                                    // 🆕 v3.0 - 손드는 캐릭터용 네티즌 질문 저장
+                                    setCurrentSuggestedQuestions(news.suggestedQuestions || []);
                                     const isFirstQuestion = displayedMessages.length === 0;
                                     submitQuestion(
                                       news.transformedTitle || cleanNewsTitle(news.title),
@@ -3375,6 +3426,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       setCurrentNewsForBetting(news);
                                       setStockQuoteData(null);
                                       setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
+                                      // 🆕 v3.0 - 손드는 캐릭터용 네티즌 질문 저장
+                                      setCurrentSuggestedQuestions(news.suggestedQuestions || []);
                                       const isFirstQuestion = displayedMessages.length === 0;
                                       submitQuestion(
                                         news.transformedTitle || cleanNewsTitle(news.title),
@@ -3505,6 +3558,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 setCurrentNewsForBetting(news);
                                 setStockQuoteData(null);
                                 setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
+                                // 🆕 v3.0 - 손드는 캐릭터용 네티즌 질문 저장
+                                setCurrentSuggestedQuestions(news.suggestedQuestions || []);
                                 const isFirstQuestion = displayedMessages.length === 0;
                                 submitQuestion(
                                   news.transformedTitle || cleanNewsTitle(news.title),
