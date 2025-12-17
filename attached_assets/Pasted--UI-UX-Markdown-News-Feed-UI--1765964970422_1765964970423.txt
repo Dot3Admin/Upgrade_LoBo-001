@@ -1,0 +1,79 @@
+뉴스 카드 UI/UX & 로직 최종 개편 명세
+Markdown
+
+사용자의 피드백과 기술 지침을 통합하여, **뉴스 카드(News Feed)**의 로직과 UI를 전면 개편한다.
+핵심 목표는 **"클릭 유도(Hook)"**와 **"맥락 전달(Context)"**, 그리고 **"안전성(Safety)"**을 동시에 확보하는 것이다.
+
+`NewsService.ts`와 `NewsCard.tsx`에 아래 명세를 정확히 구현해.
+
+### 1. Data Logic & Mapping (Backend)
+뉴스 카드를 생성할 때, 앞서 생성한 `openingBriefing` 데이터를 재활용하여 일관성을 유지한다.
+
+- **Source:** `openingBriefing` object.
+- **Mapping:**
+  - `previewText`: `openingBriefing.summary`에서 추출 (아래 구현 로직 참고).
+  - `badge`: `sourceTier`가 `verified_cluster`면 "VERIFIED", `unverified_buzz`면 "UNVERIFIED".
+  - `vsOption`: `openingBriefing.question` (키워드 추출).
+
+### 2. UI Component Update (`NewsCard.tsx`)
+`image_be22df.png`의 레이아웃을 기반으로 하되, 다음 4가지 요소를 필수적으로 반영해.
+
+**A. Header (Context & Trust)**
+- **Left:** `[Category Icon + Name]` (e.g., 🎬 ENT, 💸 BIZ, 💻 TECH, 💬 SOCIAL,  Meme)
+- **Right:**
+  - `[Time]` (e.g., 방금, 10분 전)
+  - **[Badge]** (필수):
+    - `VERIFIED`: `bg-blue-900/50 text-blue-200 border-blue-500` (Icon: Check)
+    - `UNVERIFIED`: `bg-yellow-900/50 text-yellow-200 border-yellow-500` (Text: "썰/Buzz")
+
+**B. Body (Hook & Context)**
+- **Line 1 (Title):** Hook이 강한 제목 (기존 유지).
+- **Line 2 (Preview):** 감정적 질문 대신 **"사건 트리거(Fact)"** 위주의 1줄 요약. (`text-gray-400 text-sm truncate`)
+  - *Example:* "트위터 캡처가 퍼지면서 ‘블랙록 매도’ 루머가 커뮤에 번짐..."
+
+**C. Footer (Heat & Engagement)**
+- **Heat:** 불꽃 아이콘으로 화력 표시 (아래 로직 참고).
+- **VS Chip (Optional):** `[A vs B]` 형태로 작게 표시하여 대립 구도 노출.
+
+---
+
+### [Implementation Notes] (CRITICAL)
+개발 시 아래 로직을 엄격히 준수하여 엣지 케이스를 방지해.
+
+**1) Preview Sentence Extraction Logic**
+- `openingBriefing.summary`는 2문장이지만, 카드엔 1문장만 쓴다.
+- **Robust Logic:**
+  ```javascript
+  const parts = summary.split(/[.!?]\s+/);
+  let s1 = parts[0] ?? summary;
+  // 너무 길면 자르기
+  if (s1.length > 120) s1 = s1.slice(0, 120).trim() + "…";
+  // 너무 짧으면(예: "충격이다.") 2번째 문장 붙이기
+  if (s1.length < 20 && parts[1]) {
+      s1 = (s1 + " " + parts[1]).slice(0, 120).trim() + "…";
+  }
+  // 비어있으면 제목으로 대체
+  if (!s1) s1 = title;
+2) Heat Display (MVP)
+
+복잡한 숫자 대신 heatScore(0~100) 구간별 아이콘 표시.
+
+≥ 80: 🔥🔥🔥 (Hot)
+
+50 ~ 79: 🔥🔥
+
+20 ~ 49: 🔥
+
+< 20: (숨김)
+
+3) Category Classification Strategy
+
+1차: Rule-based (제목/본문 키워드 매칭 -> ENT, BIZ, TECH 등).
+
+2차: 매칭 실패 시 SOCIAL을 기본값(Default)으로 사용. (LLM 비용 절감)
+
+4) Profanity Filter (Public Feed Safety)
+
+스토어 심사 통과를 위해 피드(Public View)는 깨끗해야 한다.
+
+Double-Check: 서버 생성 시 1차 필터링 + 클라이언트 렌더링 직전 title/preview에 비속어 마스킹(***) 처리.
