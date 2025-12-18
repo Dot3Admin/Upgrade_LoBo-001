@@ -116,7 +116,7 @@ interface RetentionData {
 
 export default function SummonAnalyticsDashboard() {
   const [, setLocation] = useLocation();
-  const [dateRange, setDateRange] = useState<"7d" | "30d" | "90d">("30d");
+  const [dateRange, setDateRange] = useState<"7d" | "30d" | "90d" | "all">("90d");
 
   const { data: summary, isLoading: summaryLoading } = useQuery<AnalyticsSummary>({
     queryKey: ["/api/summon/analytics/summary", dateRange],
@@ -143,7 +143,7 @@ export default function SummonAnalyticsDashboard() {
   });
 
   const { data: costData, isLoading: costLoading } = useQuery<CostData>({
-    queryKey: ["/api/summon/analytics/costs", dateRange],
+    queryKey: [`/api/summon/analytics/costs?dateRange=${dateRange}`],
   });
 
   const formatDuration = (seconds: number) => {
@@ -188,6 +188,7 @@ export default function SummonAnalyticsDashboard() {
                 <SelectItem value="7d">최근 7일</SelectItem>
                 <SelectItem value="30d">최근 30일</SelectItem>
                 <SelectItem value="90d">최근 90일</SelectItem>
+                <SelectItem value="all">전체 기간</SelectItem>
               </SelectContent>
             </Select>
           </div>

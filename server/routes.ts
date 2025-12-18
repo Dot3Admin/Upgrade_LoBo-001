@@ -16422,7 +16422,7 @@ Output only valid JSON, no additional text.`;
   app.get('/api/summon/analytics/costs', async (req, res) => {
     try {
       const dateRange = req.query.dateRange as string || '30d';
-      const days = dateRange === '7d' ? 7 : dateRange === '90d' ? 90 : 30;
+      const days = dateRange === '7d' ? 7 : dateRange === '90d' ? 90 : dateRange === 'all' ? 365 : 30;
       
       const costData = await storage.getDailyCostSummary(days);
       
