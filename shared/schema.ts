@@ -2975,7 +2975,7 @@ export const provokerItems = pgTable("provoker_items", {
   lang: text("lang").notNull().default('ko'), // ko | en | ja | zh
   region: text("region").notNull().default('KR'), // KR | US | JP | CN
   sourceKind: text("source_kind").notNull().default('unknown'), // google_trends | rss_site_filter | reddit_api | manual | unknown
-  sourceRef: text("source_ref"), // 키워드/URL/스레드ID (nullable)
+  sourceRef: text("source_ref").notNull(), // 키워드/URL/스레드ID (필수 - 근거 없는 데이터 차단)
   fingerprint: text("fingerprint").notNull(), // normalize+char2gram 기반 해시값 (중복제거용)
   createdAt: timestamp("created_at").defaultNow().notNull(),
   expiresAt: timestamp("expires_at").notNull(), // created_at + 72h
