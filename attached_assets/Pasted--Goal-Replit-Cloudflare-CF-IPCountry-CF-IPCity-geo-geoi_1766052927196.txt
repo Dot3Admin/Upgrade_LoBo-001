@@ -1,0 +1,380 @@
+# Goal
+Replit 환경에서 Cloudflare 헤더(CF-IPCountry/CF-IPCity)가 비어 geo가 수집되지 않는 문제를 해결한다.
+geoip-lite는 제거(용량/빌드 문제)하되, 국가/도시 분석이 매우 중요하므로 "ipapi.co + 캐시"로 geo를 채운다.
+비용/쿼터 보호를 위해 "세션 생성 시점에만 geo resolve" + "IP 해시 기반 1일 캐시" + "일일 호출 가드"를 구현한다.
+
+# Non-goals
+- 이벤트마다 외부 geo API 호출 금지
+- raw IP 저장 금지 (반드시 hash로만 저장)
+
+------------------------------------------------------------
+0) ENV / Config
+------------------------------------------------------------
+Add env vars (no key required for free tier, but support if later needed):
+
+- GEO_PROVIDER=ipapi            # default
+- IPAPI_BASE_URL=https://ipapi.co
+- IPAPI_DAILY_GUARD=900         # free tier 보호용 (1000/일에 못 닿게)
+- GEO_CACHE_TTL_HOURS=24
+- GEO_HASH_SALT=change_me_long_random_string
+
+Note: If IPAPI 키가 있다면:
+- IPAPI_KEY=xxxxx (optional)
+
+------------------------------------------------------------
+1) DB: New tables + columns (keep existing tables)
+------------------------------------------------------------
+We keep existing summon_analytics / summon_sessions tables.
+We add:
+- geo_cache (IP 해시 + 날짜 단위 캐시)
+- geo_daily_usage (ipapi 호출량 가드용)
+And add geo columns to sessions/events tables you already use in v2 pipeline (events/sessions). 
+If you already have tables named differently, apply the same columns.
+
+### 1-A) New tables
+(SQL migration)
+
+CREATE TABLE IF NOT EXISTS geo_cache (
+  cache_key TEXT PRIMARY KEY,                  -- ip_hash:YYYY-MM-DD
+  ip_hash TEXT NOT NULL,
+  day DATE NOT NULL,
+  country TEXT,
+  region TEXT,
+  city TEXT,
+  timezone TEXT,
+  latitude DOUBLE PRECISION,
+  longitude DOUBLE PRECISION,
+  org TEXT,
+  asn TEXT,
+  geo_source TEXT NOT NULL,                    -- cf|ipapi|self|unknown|quota_guard
+  confidence SMALLINT NOT NULL DEFAULT 50,     -- 0~100
+  is_datacenter BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_geo_cache_iphash_day ON geo_cache(ip_hash, day);
+CREATE INDEX IF NOT EXISTS idx_geo_cache_expires ON geo_cache(expires_at);
+
+CREATE TABLE IF NOT EXISTS geo_daily_usage (
+  day DATE PRIMARY KEY,
+  ipapi_calls INTEGER NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+### 1-B) Add geo columns to sessions/events
+(Adjust table names to your actual ones: e.g., analytics_sessions, analytics_events, summon_sessions_v2, etc.)
+
+-- Sessions table
+ALTER TABLE IF EXISTS analytics_sessions
+  ADD COLUMN IF NOT EXISTS ip_hash TEXT,
+  ADD COLUMN IF NOT EXISTS geo_country TEXT,
+  ADD COLUMN IF NOT EXISTS geo_region TEXT,
+  ADD COLUMN IF NOT EXISTS geo_city TEXT,
+  ADD COLUMN IF NOT EXISTS geo_timezone TEXT,
+  ADD COLUMN IF NOT EXISTS geo_latitude DOUBLE PRECISION,
+  ADD COLUMN IF NOT EXISTS geo_longitude DOUBLE PRECISION,
+  ADD COLUMN IF NOT EXISTS geo_source TEXT,
+  ADD COLUMN IF NOT EXISTS geo_confidence SMALLINT,
+  ADD COLUMN IF NOT EXISTS geo_is_datacenter BOOLEAN;
+
+-- Events table
+ALTER TABLE IF EXISTS analytics_events
+  ADD COLUMN IF NOT EXISTS ip_hash TEXT,
+  ADD COLUMN IF NOT EXISTS geo_country TEXT,
+  ADD COLUMN IF NOT EXISTS geo_region TEXT,
+  ADD COLUMN IF NOT EXISTS geo_city TEXT,
+  ADD COLUMN IF NOT EXISTS geo_timezone TEXT,
+  ADD COLUMN IF NOT EXISTS geo_latitude DOUBLE PRECISION,
+  ADD COLUMN IF NOT EXISTS geo_longitude DOUBLE PRECISION,
+  ADD COLUMN IF NOT EXISTS geo_source TEXT,
+  ADD COLUMN IF NOT EXISTS geo_confidence SMALLINT,
+  ADD COLUMN IF NOT EXISTS geo_is_datacenter BOOLEAN;
+
+------------------------------------------------------------
+2) Backend: geoResolver.ts (CF -> cache -> ipapi -> self)
+------------------------------------------------------------
+Create file: src/server/analytics/geoResolver.ts (path can vary)
+
+### 2-A) IP extraction (Replit compatible)
+Priority:
+1) cf-connecting-ip
+2) x-forwarded-for (first public IP)
+3) x-real-ip
+4) req.socket.remoteAddress (fallback)
+
+### 2-B) Hash IP (no raw IP storage)
+ip_hash = sha256(ip + GEO_HASH_SALT)
+
+### 2-C) Cache key
+cache_key = `${ip_hash}:${UTC_DAY}`  // UTC 기준 YYYY-MM-DD
+TTL = GEO_CACHE_TTL_HOURS (default 24h)
+
+### 2-D) Resolution order
+1) Try Cloudflare headers (if exist) -> source=cf, confidence=90 (city may be missing)
+2) Try memory cache (Map)
+3) Try DB geo_cache where cache_key and expires_at > now()
+4) If not found:
+   - Check daily usage guard: geo_daily_usage.ipapi_calls < IPAPI_DAILY_GUARD
+   - If OK: call ipapi
+   - If exceeded: return geo_source="quota_guard" + self hints if available
+5) If still nothing: use self-reported hints (selectedCountry, timezone, lang) -> source=self, confidence=30
+6) Persist into DB + memory cache
+
+### 2-E) Datacenter heuristic (transparent, not blocking)
+If org contains one of:
+"Amazon", "AWS", "Google", "Microsoft", "Cloudflare", "DigitalOcean", "OVH", "Hetzner", "Linode", "Vultr"
+then is_datacenter=true (confidence unchanged but mark)
+
+### 2-F) Types
+export type GeoResult = {
+  ipHash: string;
+  country?: string; region?: string; city?: string;
+  timezone?: string;
+  latitude?: number; longitude?: number;
+  org?: string; asn?: string;
+  geoSource: "cf"|"ipapi"|"self"|"unknown"|"quota_guard";
+  confidence: number;              // 0~100
+  isDatacenter: boolean;
+};
+
+### 2-G) Pseudocode (implement exactly)
+- Use Node crypto for sha256
+- Use fetch() for ipapi call
+- Use parameterized SQL for upsert
+
+Implementation skeleton:
+
+import crypto from "crypto";
+
+const memCache = new Map<string, { value: GeoResult; expiresAt: number }>();
+
+function sha256(s: string) {
+  return crypto.createHash("sha256").update(s).digest("hex");
+}
+
+function utcDayString(d = new Date()) {
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth()+1).padStart(2,"0");
+  const day = String(d.getUTCDate()).padStart(2,"0");
+  return `${y}-${m}-${day}`;
+}
+
+function parseClientIp(req): string | null {
+  const h = req.headers;
+  const cf = h["cf-connecting-ip"];
+  if (typeof cf === "string" && cf) return cf.trim();
+
+  const xff = h["x-forwarded-for"];
+  if (typeof xff === "string" && xff) {
+    // take first IP
+    const first = xff.split(",")[0]?.trim();
+    if (first) return first;
+  }
+
+  const xreal = h["x-real-ip"];
+  if (typeof xreal === "string" && xreal) return xreal.trim();
+
+  const ra = req.socket?.remoteAddress;
+  return ra ? String(ra) : null;
+}
+
+function detectDatacenter(org?: string) {
+  if (!org) return false;
+  const s = org.toLowerCase();
+  const keys = ["amazon","aws","google","microsoft","cloudflare","digitalocean","ovh","hetzner","linode","vultr"];
+  return keys.some(k => s.includes(k));
+}
+
+export async function resolveGeo(req, db, clientHint?: { selectedCountry?: string; timezone?: string; lang?: string; }): Promise<GeoResult> {
+  const ip = parseClientIp(req) ?? "0.0.0.0";
+  const ipHash = sha256(ip + process.env.GEO_HASH_SALT);
+  const day = utcDayString();
+  const cacheKey = `${ipHash}:${day}`;
+  const now = Date.now();
+
+  // 1) memory cache
+  const mem = memCache.get(cacheKey);
+  if (mem && mem.expiresAt > now) return mem.value;
+
+  // 2) DB cache
+  const cached = await db.query(
+    `SELECT country, region, city, timezone, latitude, longitude, org, asn, geo_source, confidence, is_datacenter
+     FROM geo_cache WHERE cache_key=$1 AND expires_at > NOW() LIMIT 1`,
+    [cacheKey]
+  );
+  if (cached.rowCount > 0) {
+    const r = cached.rows[0];
+    const value: GeoResult = {
+      ipHash,
+      country: r.country, region: r.region, city: r.city,
+      timezone: r.timezone,
+      latitude: r.latitude, longitude: r.longitude,
+      org: r.org, asn: r.asn,
+      geoSource: r.geo_source,
+      confidence: r.confidence,
+      isDatacenter: r.is_datacenter
+    };
+    memCache.set(cacheKey, { value, expiresAt: now + 1000*60*60*Number(process.env.GEO_CACHE_TTL_HOURS ?? 24) });
+    return value;
+  }
+
+  // 3) CF header direct (only if present)
+  const cfCountry = req.headers["cf-ipcountry"];
+  // CF city header often unavailable in many setups; still treat as partial
+  if (typeof cfCountry === "string" && cfCountry) {
+    const value: GeoResult = {
+      ipHash,
+      country: cfCountry,
+      geoSource: "cf",
+      confidence: 90,
+      isDatacenter: false
+    };
+    await upsertGeoCache(db, cacheKey, ipHash, day, value);
+    memCache.set(cacheKey, { value, expiresAt: now + 1000*60*60*24 });
+    return value;
+  }
+
+  // 4) ipapi call with guard
+  const canCall = await canCallIpapiToday(db);
+  if (canCall) {
+    const value = await callIpapi(ip, ipHash);
+    await incrementIpapiUsage(db);
+    await upsertGeoCache(db, cacheKey, ipHash, day, value);
+    memCache.set(cacheKey, { value, expiresAt: now + 1000*60*60*24 });
+    return value;
+  }
+
+  // 5) quota guard fallback + self hint
+  const value: GeoResult = {
+    ipHash,
+    country: clientHint?.selectedCountry,
+    timezone: clientHint?.timezone,
+    geoSource: "quota_guard",
+    confidence: clientHint?.selectedCountry ? 25 : 10,
+    isDatacenter: false
+  };
+  await upsertGeoCache(db, cacheKey, ipHash, day, value);
+  memCache.set(cacheKey, { value, expiresAt: now + 1000*60*60*12 });
+  return value;
+}
+
+async function canCallIpapiToday(db) {
+  const day = utcDayString();
+  const guard = Number(process.env.IPAPI_DAILY_GUARD ?? 900);
+  const res = await db.query(`SELECT ipapi_calls FROM geo_daily_usage WHERE day=$1`, [day]);
+  const calls = res.rowCount ? res.rows[0].ipapi_calls : 0;
+  return calls < guard;
+}
+
+async function incrementIpapiUsage(db) {
+  const day = utcDayString();
+  await db.query(
+    `INSERT INTO geo_daily_usage(day, ipapi_calls, updated_at)
+     VALUES ($1, 1, NOW())
+     ON CONFLICT(day) DO UPDATE SET ipapi_calls = geo_daily_usage.ipapi_calls + 1, updated_at=NOW()`,
+    [day]
+  );
+}
+
+async function callIpapi(ip: string, ipHash: string): Promise<GeoResult> {
+  const base = process.env.IPAPI_BASE_URL ?? "https://ipapi.co";
+  const url = `${base}/${encodeURIComponent(ip)}/json/`;
+  const headers: any = { "Accept": "application/json" };
+  // optional key usage if you have one:
+  if (process.env.IPAPI_KEY) headers["Authorization"] = `Bearer ${process.env.IPAPI_KEY}`;
+
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    return { ipHash, geoSource: "unknown", confidence: 10, isDatacenter: false };
+  }
+  const j: any = await res.json();
+
+  const org = j.org || j.organization || j.org_name;
+  const value: GeoResult = {
+    ipHash,
+    country: j.country_code || j.country,
+    region: j.region || j.region_code,
+    city: j.city,
+    timezone: j.timezone,
+    latitude: j.latitude ? Number(j.latitude) : undefined,
+    longitude: j.longitude ? Number(j.longitude) : undefined,
+    org,
+    asn: j.asn,
+    geoSource: "ipapi",
+    confidence: 85,
+    isDatacenter: detectDatacenter(org)
+  };
+  return value;
+}
+
+async function upsertGeoCache(db, cacheKey, ipHash, day, geo: GeoResult) {
+  const ttlH = Number(process.env.GEO_CACHE_TTL_HOURS ?? 24);
+  await db.query(
+    `INSERT INTO geo_cache(cache_key, ip_hash, day, country, region, city, timezone, latitude, longitude, org, asn, geo_source, confidence, is_datacenter, expires_at)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14, NOW() + ($15 || ' hours')::interval)
+     ON CONFLICT(cache_key) DO UPDATE SET
+       country=EXCLUDED.country, region=EXCLUDED.region, city=EXCLUDED.city, timezone=EXCLUDED.timezone,
+       latitude=EXCLUDED.latitude, longitude=EXCLUDED.longitude, org=EXCLUDED.org, asn=EXCLUDED.asn,
+       geo_source=EXCLUDED.geo_source, confidence=EXCLUDED.confidence, is_datacenter=EXCLUDED.is_datacenter,
+       expires_at=EXCLUDED.expires_at, created_at=NOW()`,
+    [cacheKey, ipHash, day, geo.country, geo.region, geo.city, geo.timezone, geo.latitude, geo.longitude, geo.org, geo.asn, geo.geoSource, geo.confidence, geo.isDatacenter, String(ttlH)]
+  );
+}
+
+------------------------------------------------------------
+3) Ingestion: Save geo once per session, reuse for events
+------------------------------------------------------------
+Update analytics ingestion endpoint (e.g., POST /api/analytics/event):
+
+### 3-A) Frontend sends "geo hints" (no IP)
+On every event payload include:
+- selectedCountry (user setting in UI)
+- timezone (Intl.DateTimeFormat().resolvedOptions().timeZone)
+- lang (navigator.language)
+- clientTime (ISO)
+
+### 3-B) Server creates/updates session
+- Determine sessionId using your existing server-side sessionization.
+- On session start (new session) OR if session geo is empty:
+  call resolveGeo(req, db, hints)
+  store geo columns in sessions row
+- For event insert:
+  copy geo fields from session (NOT re-resolve)
+  store ip_hash + geo_* + geo_source + confidence + is_datacenter
+
+### 3-C) 30-min inactivity rule stays server-side
+Keep your sessionization logic. Just ensure geo is tied to session.
+
+------------------------------------------------------------
+4) Dashboard v2: Add trust filters + geo_source distribution
+------------------------------------------------------------
+Update dashboard APIs to support:
+- filters:
+  - date range
+  - country/region/city
+  - geo_source (cf/ipapi/self/unknown/quota_guard)
+  - confidence_min (default 50)
+  - include_datacenter (true/false)
+- charts:
+  - geo_source distribution pie
+  - datacenter vs residential ratio
+  - country/city tables must show "confidence avg" and "unknown count" to be transparent
+- IMPORTANT: If geo_source is unknown/quota_guard/self, show a badge "LOW CONFIDENCE" in UI.
+
+------------------------------------------------------------
+5) Remove geoip-lite safely (build size fix)
+------------------------------------------------------------
+- Remove dependency geoip-lite from package.json
+- Remove imports/usages
+- Replace it fully with geoResolver.ts described above
+- Ensure build passes without geoip-lite
+
+------------------------------------------------------------
+6) Acceptance Criteria (must pass)
+------------------------------------------------------------
+1) Replit env에서도 country/city가 채워진다 (at least via ipapi, with caching)
+2) ipapi 호출은 "하루 유니크 IP 수" 수준으로 제한된다 (cache_key ip_hash:day)
+3) 대시보드에서 geo_source, confidence로 신뢰도 필터링 가능
+4) raw IP is never stored (only ip_hash)
+5) sessions/events geo fields are consistent within a session
