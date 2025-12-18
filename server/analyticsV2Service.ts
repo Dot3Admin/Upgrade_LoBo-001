@@ -284,6 +284,7 @@ async function updateSessionOnEvent(
       timezone: geoResult?.timezone || event.timezone,
       geoSource: geoResult?.geoSource || "none",
       geoConfidence: geoResult?.geoConfidence || "low",
+      geoConfidenceScore: geoResult?.confidence || 0,
       isDatacenter: geoResult?.isDatacenter || false,
       geoLastUpdatedAt: eventTs,
       geoMeta: geoResult?.geoMeta || null,
@@ -355,6 +356,7 @@ async function updateSessionOnEvent(
       updateData.timezone = geoResult.timezone || lastSession.timezone;
       updateData.geoSource = geoResult.geoSource;
       updateData.geoConfidence = geoResult.geoConfidence;
+      updateData.geoConfidenceScore = geoResult.confidence;
       updateData.isDatacenter = geoResult.isDatacenter;
       updateData.geoLastUpdatedAt = eventTs;
       updateData.geoMeta = geoResult.geoMeta;

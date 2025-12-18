@@ -3182,8 +3182,9 @@ export const analyticsSessions = pgTable("analytics_sessions", {
   timezone: text("timezone"),
   
   // Geo v2: source & confidence tracking
-  geoSource: text("geo_source").default("none").notNull(), // cf, ip_lookup, self_reported, none
+  geoSource: text("geo_source").default("none").notNull(), // cf, ipapi, self, unknown, quota_guard
   geoConfidence: text("geo_confidence").default("low").notNull(), // high, medium, low
+  geoConfidenceScore: integer("geo_confidence_score").default(0).notNull(), // 0-100 numeric
   isDatacenter: boolean("is_datacenter").default(false).notNull(),
   geoFirstEventId: text("geo_first_event_id"), // traceability
   geoLastUpdatedAt: timestamp("geo_last_updated_at"),
