@@ -2979,8 +2979,9 @@ export const provokerItems = pgTable("provoker_items", {
   fingerprint: text("fingerprint").notNull(), // normalize+char2gram 기반 해시값 (중복제거용)
   badge: text("badge").default('NEW'), // UNVERIFIED | NEW | HOT (Shadow 표시용)
   disclaimerShort: text("disclaimer_short"), // '※ 확인 안 된 썰일 수 있음' 등
+  suggestedQuestions: jsonb("suggested_questions").default([]), // 손 아이콘용 연관 질문 5개 리스트
   createdAt: timestamp("created_at").defaultNow().notNull(),
-  expiresAt: timestamp("expires_at").notNull(), // created_at + 72h
+  expiresAt: timestamp("expires_at").notNull(), // created_at + 48h (회전율 증가)
 }, (table) => ({
   langRegionCreatedIdx: index("provoker_items_lang_region_created_idx").on(table.lang, table.region, table.createdAt),
   expiresAtIdx: index("provoker_items_expires_at_idx").on(table.expiresAt),
