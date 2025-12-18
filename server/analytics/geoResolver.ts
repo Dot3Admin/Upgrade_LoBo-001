@@ -180,7 +180,7 @@ async function incrementIpapiUsage(): Promise<void> {
 }
 
 async function callIpapi(ip: string, ipHash: string): Promise<GeoResult> {
-  const geoMeta: Record<string, unknown> = { provider: "ipapi.co", ip_partial: ip.substring(0, 8) + "..." };
+  const geoMeta: Record<string, unknown> = { provider: "ipapi.co" };
   
   try {
     const url = `${IPAPI_BASE_URL}/${encodeURIComponent(ip)}/json/`;
@@ -380,8 +380,6 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
   dayDate.setUTCHours(0, 0, 0, 0);
   
   geoMeta.ipHashPrefix = ipHash.substring(0, 8);
-  geoMeta.cfConnectingIp = req.headers["cf-connecting-ip"] || null;
-  geoMeta.xForwardedFor = req.headers["x-forwarded-for"] || null;
 
   // 1. Check memory cache
   const memCached = memCache.get(cacheKey);
@@ -390,13 +388,8 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
     return { ...memCached.value, geoMeta };
   }
 
-  // 2. Try Cloudflare headers first
+  // 2. Try Cloudflare headers first (CF does geo resolution on their edge)
   const cfGeo = readCloudflareHeaders(req);
-  geoMeta.cfHeaders = {
-    country: req.headers["cf-ipcountry"] || null,
-    city: req.headers["cf-ipcity"] || null,
-    region: req.headers["cf-region"] || req.headers["cf-region-code"] || null,
-  };
 
   if (cfGeo.found) {
     const result: GeoResult = {
