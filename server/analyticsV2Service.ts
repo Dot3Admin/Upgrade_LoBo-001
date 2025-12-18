@@ -177,13 +177,13 @@ export async function collectEvent(
     requestHistory
   );
   
-  // 3. Geo resolution with 3-tier fallback (CF → IP lookup → self-reported)
+  // 3. Geo resolution with 3-tier fallback (CF → ipapi.co → self-reported)
   const clientHints: ClientHints = {
     timezone: request.timezone,
     lang: request.lang || request.locale,
     selectedCountry: request.selectedCountry,
   };
-  const geoResult = resolveGeo(context.req, clientHints);
+  const geoResult = await resolveGeo(context.req, clientHints);
   
   // 4. Datacenter city 체크 추가
   if (geoResult.isDatacenter) {
@@ -210,7 +210,7 @@ export async function collectEvent(
     ipCountry: geoResult.country,
     ipRegion: geoResult.region,
     ipCity: geoResult.city,
-    ip: geoResult.ip,
+    ip: geoResult.ipHash, // ipHash로 변경 (raw IP 저장 금지)
     isDatacenter: geoResult.isDatacenter,
     geoSource: geoResult.geoSource,
     geoConfidence: geoResult.geoConfidence,

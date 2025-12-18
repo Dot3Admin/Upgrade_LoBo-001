@@ -43,3 +43,7 @@ build = ["npm", "run", "build"]
 
 [userenv.shared]
 USE_TRINITY = "true"
+GEO_HASH_SALT = "lobo_geo_salt_2024_secure_random_string"
+IPAPI_BASE_URL = "https://ipapi.co"
+IPAPI_DAILY_GUARD = "900"
+GEO_CACHE_TTL_HOURS = "24"

@@ -3320,3 +3320,50 @@ export type AnalyticsDashboardMetrics = {
   geoMismatchRate?: number; // both 모드에서만
   unknownCityRate?: number;
 };
+
+// ============================================================
+// 🌍 Geo Cache System - ipapi.co rate limit protection
+// ============================================================
+// geoip-lite 제거 후 외부 Geo API 호출 비용/쿼터 보호
+
+// Geo Source Types
+export const GEO_SOURCES = ["cf", "ipapi", "self", "unknown", "quota_guard"] as const;
+export type GeoSourceV3 = typeof GEO_SOURCES[number];
+
+// geo_cache - IP 해시 기반 지오 캐시 (24시간 TTL)
+export const geoCache = pgTable("geo_cache", {
+  cacheKey: text("cache_key").primaryKey(), // ip_hash:YYYY-MM-DD
+  ipHash: text("ip_hash").notNull(),
+  day: timestamp("day").notNull(),
+  country: text("country"),
+  region: text("region"),
+  city: text("city"),
+  timezone: text("timezone"),
+  latitude: numeric("latitude", { precision: 10, scale: 6 }),
+  longitude: numeric("longitude", { precision: 10, scale: 6 }),
+  org: text("org"),
+  asn: text("asn"),
+  geoSource: text("geo_source").notNull(), // cf | ipapi | self | unknown | quota_guard
+  confidence: integer("confidence").notNull().default(50), // 0~100
+  isDatacenter: boolean("is_datacenter").notNull().default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+}, (table) => ({
+  ipHashDayIdx: index("geo_cache_ip_hash_day_idx").on(table.ipHash, table.day),
+  expiresAtIdx: index("geo_cache_expires_at_idx").on(table.expiresAt),
+}));
+
+export const insertGeoCacheSchema = createInsertSchema(geoCache);
+export type GeoCache = typeof geoCache.$inferSelect;
+export type InsertGeoCache = z.infer<typeof insertGeoCacheSchema>;
+
+// geo_daily_usage - 일일 ipapi 호출 가드
+export const geoDailyUsage = pgTable("geo_daily_usage", {
+  day: timestamp("day").primaryKey(),
+  ipapiCalls: integer("ipapi_calls").notNull().default(0),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertGeoDailyUsageSchema = createInsertSchema(geoDailyUsage);
+export type GeoDailyUsage = typeof geoDailyUsage.$inferSelect;
+export type InsertGeoDailyUsage = z.infer<typeof insertGeoDailyUsageSchema>;
