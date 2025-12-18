@@ -54,6 +54,160 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
+// ============================================
+// Step 9: Global Filter & Global-to-Local Translation
+// ============================================
+
+/**
+ * 🌎 Step 9: Global content relevance check for Korean users
+ * Filters out US-local news that Korean users wouldn't care about
+ */
+export async function checkGlobalRelevanceForKorea(
+  topic: string,
+  sourceRegion: 'US' | 'KR'
+): Promise<{ relevant: boolean; reason?: string; category?: string }> {
+  // KR sources are always relevant
+  if (sourceRegion === 'KR') {
+    return { relevant: true };
+  }
+  
+  try {
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-2.0-flash-lite',
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: 'application/json'
+      }
+    });
+    
+    const prompt = `
+You are a news editor for Korean audience. Check if this US/Global topic would interest Korean readers.
+
+Topic: "${topic}"
+
+RELEVANCE RULES:
+✅ ACCEPT (interesting to Koreans):
+- Global tech giants: Apple, Google, Nvidia, Tesla, Microsoft, OpenAI, Meta
+- World celebrities: Elon Musk, Taylor Swift, BTS, Marvel, Netflix global hits
+- Global economy: Fed rates, Bitcoin, S&P 500, Dollar/Won exchange
+- US politics affecting Korea: Trump, Biden, US-Korea relations
+- K-content mentions: Korean celebrities in US news, K-pop Billboard
+
+❌ REJECT (too local for Koreans):
+- Local US city council, school boards, local elections
+- NFL, MLB (unless Korean players involved), College football
+- Obscure US celebrities or local influencers
+- US local weather, traffic, regional events
+- American-only topics: DMV, HOA, Thanksgiving sales
+
+CATEGORY MAPPING (if accepted):
+- Tech companies/AI/gadgets → TECH
+- Stocks/Fed/Bitcoin/economy → ECONOMY  
+- Movies/music/celebrities/Netflix → ENTERTAINMENT
+- Politics/elections/diplomacy → POLITICS
+- Other newsworthy → SOCIETY
+
+Return JSON: { "relevant": true/false, "reason": "brief explanation", "category": "TECH|ECONOMY|ENTERTAINMENT|POLITICS|SOCIETY or null" }
+`;
+
+    const result = await model.generateContent(prompt);
+    const text = result.response.text();
+    
+    try {
+      const parsed = JSON.parse(text);
+      return {
+        relevant: parsed.relevant === true,
+        reason: parsed.reason,
+        category: parsed.category
+      };
+    } catch {
+      // If JSON parse fails, be conservative and accept
+      console.log('[GLOBAL FILTER] JSON parse failed, accepting by default');
+      return { relevant: true, category: 'SOCIETY' };
+    }
+  } catch (error) {
+    console.error('[GLOBAL FILTER] Error:', error);
+    // On error, accept to avoid losing content
+    return { relevant: true, category: 'SOCIETY' };
+  }
+}
+
+/**
+ * 🇺🇸→🇰🇷 Step 9: Global-to-Local Translation
+ * Transforms English topics into natural Korean provoker with local perspective
+ */
+export async function generateGlobalToLocalProvoker(
+  englishTopic: string,
+  category: string
+): Promise<{ text: string; badge: string } | null> {
+  try {
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+    
+    const today = new Date();
+    const year = today.getFullYear();
+    
+    const prompt = `
+You are translating a US/Global news topic into a provocative Korean question.
+
+English Topic: "${englishTopic}"
+Category: ${category}
+
+CRITICAL RULES:
+1. DO NOT just translate - REFRAME it from a Korean observer's perspective
+2. Use casual Korean (반말/친구체)
+3. Add cultural context that Koreans would relate to
+4. Include ONE emoji
+5. Must end with "?"
+6. 50-150 characters total
+
+🎯 TRANSFORMATION EXAMPLES:
+
+❌ BAD (직역):
+"규제로 엔비디아 주가가 10% 하락했습니다." (too formal, translated feel)
+
+✅ GOOD (현지화):
+"🇺🇸 '서학개미' 비상! 엔비디아 -10% 폭락 쇼크. 지금이 저점 매수 기회일까?"
+
+❌ BAD:
+"테일러 스위프트가 새 앨범을 발표했습니다."
+
+✅ GOOD:
+"🇺🇸 테일러 스위프트 새 앨범 터졌다는데, 빌보드 또 올킬 할까? 🎵"
+
+❌ BAD:
+"트럼프가 새로운 관세 정책을 발표했습니다."
+
+✅ GOOD:
+"🇺🇸 트럼프 관세폭탄 또 터지나? 한국 수출주들 어쩌지... 😰"
+
+GLOBAL BADGE: Start with 🇺🇸 or 🌎 emoji to mark as global content
+
+OUTPUT: Return ONLY the Korean provocative question, nothing else.
+`;
+
+    const result = await model.generateContent(prompt);
+    const text = result.response.text().trim();
+    
+    if (!text.endsWith('?')) {
+      console.log('[GLOBAL-TO-LOCAL] Generated text does not end with ?, discarding');
+      return null;
+    }
+    
+    if (text.length < 30 || text.length > 200) {
+      console.log(`[GLOBAL-TO-LOCAL] Text length ${text.length} out of range, discarding`);
+      return null;
+    }
+    
+    // Determine badge based on content
+    const badge = text.startsWith('🇺🇸') || text.startsWith('🌎') ? 'GLOBAL' : 'GLOBAL';
+    
+    return { text, badge };
+  } catch (error) {
+    console.error('[GLOBAL-TO-LOCAL] Generation error:', error);
+    return null;
+  }
+}
+
 /**
  * Narrative Provoker 생성 프롬프트
  */
