@@ -31,9 +31,9 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems } from '@shared/schema';
 import { db } from './db';
-import { eq, and, desc, sql, gte, lt, isNotNull } from 'drizzle-orm';
+import { eq, and, desc, sql, gte, lt, isNotNull, like } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { generateSpriteSheet, generateSingleCharacterAvatar, getCharacterAvatarsByAgent, getCharacterAvatarsByGroupChat, getCharacterAvatarUrl, generateAvatarsForGroupChat, type SpriteSheetGenerationRequest } from "./avatarGenerator";
 import { smartSplit, shouldSplit, type MessageSegment } from "./utils/textSplitter";
@@ -6041,6 +6041,27 @@ export async function setupDocumentFix(app: Express) {
             detectedLanguage = koreanRegex.test(content.trim()) ? 'ko' : 'en';
           }
 
+          // 🛡️ Step 6.5: Stance Guard - Provoker 메타데이터 감지
+          let provokerMetadata: { sourceKind?: string; badge?: string } | undefined = undefined;
+          try {
+            const trimmedContent = content.trim().substring(0, 50);
+            const matchingProvoker = await db
+              .select()
+              .from(provokerItems)
+              .where(like(provokerItems.text, `%${trimmedContent.substring(0, 30)}%`))
+              .limit(1);
+            
+            if (matchingProvoker.length > 0) {
+              provokerMetadata = {
+                sourceKind: matchingProvoker[0].sourceKind || undefined,
+                badge: matchingProvoker[0].badge || undefined,
+              };
+              console.log(`[🛡️ STANCE_GUARD] Provoker 메시지 감지: ${matchingProvoker[0].sourceKind || 'unknown'}`);
+            }
+          } catch (provokerCheckError) {
+            console.error('[🛡️ STANCE_GUARD] Provoker 확인 실패:', provokerCheckError);
+          }
+
           // 🏛️ One-Shot Adaptive RAG: 1 Search + 1 LLM Call로 모든 것을 생성
           console.log('[🏛️ One-Shot RAG] 통합 응답 생성 시작');
           
@@ -6057,7 +6078,8 @@ export async function setupDocumentFix(app: Express) {
               const oneShotResult = await executeOneShotAdaptiveRAG(
                 firstAgent.name,
                 content.trim(),
-                firstAgent.id
+                firstAgent.id,
+                provokerMetadata
               );
               
               console.log(`[✅ One-Shot RAG 완료] Volatility: ${oneShotResult.volatility}, Perspectives: ${oneShotResult.perspectives.length}명`);

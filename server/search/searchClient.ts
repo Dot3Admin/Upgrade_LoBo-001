@@ -19,6 +19,7 @@ import {
   calculateAdaptiveTTL,
   type UltimateResponse
 } from './oneShotAdaptiveRAG.js';
+import { type ProvokerMetadata } from '../services/stanceGuard.js';
 import {
   getCachedResults,
   cacheSearchResults,
@@ -2954,12 +2955,14 @@ export async function searchWithPerspectives(
  * @param agentName 에이전트 이름 (예: "Donald Trump", "김건희")
  * @param userQuestion 사용자 질문
  * @param agentId 에이전트 ID (로깅용)
+ * @param provokerMetadata (Optional) Shadow Provoker 메타데이터 - UNVERIFIED 모드 판단용
  * @returns UltimateResponse (main_answer, perspectives, entity_info, volatility)
  */
 export async function executeOneShotAdaptiveRAG(
   agentName: string,
   userQuestion: string,
-  agentId: number
+  agentId: number,
+  provokerMetadata?: ProvokerMetadata
 ): Promise<UltimateResponse> {
   console.log(`[🏛️ One-Shot RAG] 시작: ${agentName} - "${userQuestion.slice(0, 50)}..."`);
   
@@ -2998,7 +3001,8 @@ export async function executeOneShotAdaptiveRAG(
         agentName,
         userQuestion,
         searchContext,
-        entityContext || undefined
+        entityContext || undefined,
+        provokerMetadata
       );
       
       return response;
@@ -3142,7 +3146,8 @@ Year:`;
     agentName,
     userQuestion,
     searchContext || 'No search results available. Use your internal knowledge.',
-    entityContext || undefined
+    entityContext || undefined,
+    provokerMetadata
   );
   
   // ✅ searchResults를 response에 첨부 (citation용)

@@ -2,6 +2,13 @@ import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/ge
 import { db } from '../db';
 import { entityProfiles, type InsertEntityProfile, type VolatilityLevel } from '@shared/schema';
 import { eq } from 'drizzle-orm';
+import { 
+  type StanceContext, 
+  type ProvokerMetadata,
+  detectStanceContext, 
+  generateStanceInstruction, 
+  applyStanceGuard 
+} from '../services/stanceGuard';
 
 /**
  * 🏛️ One-Shot Adaptive RAG Architecture
@@ -47,14 +54,20 @@ export interface UltimateResponse {
  * @param userQuestion 사용자 질문
  * @param searchContext 검색 결과 컨텍스트
  * @param entityContext Entity DB에서 가져온 기존 정보 (있는 경우)
+ * @param provokerMetadata (Optional) Shadow Provoker 메타데이터 - UNVERIFIED 모드 판단용
  * @returns UltimateResponse
  */
 export async function generateUltimateResponse(
   agentName: string,
   userQuestion: string,
   searchContext: string,
-  entityContext?: string
+  entityContext?: string,
+  provokerMetadata?: ProvokerMetadata
 ): Promise<UltimateResponse> {
+  const stanceContext = detectStanceContext(provokerMetadata);
+  if (stanceContext.isShadow) {
+    console.log(`[🛡️ STANCE_GUARD] UNVERIFIED_MODE activated for ${agentName}`);
+  }
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY가 설정되지 않았습니다.');
@@ -228,7 +241,9 @@ Generate ALL of the following in a single JSON response:
     }
   } | null,
   "volatility": "HIGH" | "MEDIUM" | "LOW"
-}`;
+}
+
+${generateStanceInstruction(stanceContext, agentName)}`;
 
   const userPrompt = `**User Question:** ${userQuestion}
 
@@ -284,6 +299,18 @@ Generate the complete response as a JSON object following the schema above.`;
 
       const criticQuality = analyzeSystemicCriticQuality(validatedResponse.perspectives);
       console.log(`[✅ One-Shot RAG] Generated. Volatility: ${validatedResponse.volatility}, Entity: ${validatedResponse.entity_info ? 'Yes' : 'No'}, Systemic Critic: ${criticQuality}`);
+
+      // 🛡️ Stance Guard: UNVERIFIED_MODE에서 단정적 표현 검사 및 필터링
+      const stanceGuardResult = applyStanceGuard(
+        validatedResponse.main_answer,
+        stanceContext,
+        userQuestion.match(/[\uAC00-\uD7AF]/) ? 'ko' : 'en'
+      );
+      
+      if (stanceGuardResult.guardTriggered) {
+        validatedResponse.main_answer = stanceGuardResult.content;
+        console.log(`[🛡️ STANCE_GUARD] Response modified due to ${stanceGuardResult.violations.length} violations`);
+      }
 
       return validatedResponse;
     } catch (error: any) {
