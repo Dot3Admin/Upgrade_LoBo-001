@@ -1170,34 +1170,68 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ============================================================
   
   // GET /api/provoker/items - 공개: 롤링 큐 반환
+  // mode: mixed (default, 70% shadow + 30% daylight), shadow, daylight
   app.get('/api/provoker/items', async (req, res) => {
     try {
-      const { getProvokerItems } = await import('./provokerService');
+      const { getProvokerItemsByMode } = await import('./provokerService');
+      const { PROVOKER_CONFIG } = await import('./provokerConfig');
       
       const lang = (req.query.lang as string) || 'ko';
-      // 대소문자 정규화: 'kr' -> 'KR', 'us' -> 'US'
       const region = ((req.query.region as string) || 'KR').toUpperCase();
       const category = req.query.category as string | undefined;
       const limit = Math.min(parseInt(req.query.limit as string) || 30, 50);
+      const mode = (req.query.mode as string) || 'mixed';
       
-      const items = await getProvokerItems({ lang, region, category, limit });
+      const items = await getProvokerItemsByMode({ lang, region, category, limit, mode });
       
-      // 응답 변환: badge와 disclaimer 추가
+      // 응답 변환: DB 필드 사용 (없으면 기본값)
       const transformedItems = items.map(item => ({
         id: item.id,
         text: item.text,
         category: item.category,
         riskLevel: item.riskLevel,
-        badge: 'UNVERIFIED',
-        disclaimerShort: '커뮤니티 썰 기반. 사실 아님.',
+        sourceKind: item.sourceKind,
+        badge: item.badge || 'NEW',
+        disclaimerShort: item.disclaimerShort || (
+          item.sourceKind === 'shadow_buzz' 
+            ? (lang === 'ko' ? PROVOKER_CONFIG.DISCLAIMERS.ko : PROVOKER_CONFIG.DISCLAIMERS.en)
+            : null
+        ),
         createdAt: item.createdAt,
       }));
+      
+      // DB가 비어있으면 안전한 Fallback 반환
+      if (transformedItems.length === 0) {
+        const fallbacks = lang === 'ko' 
+          ? PROVOKER_CONFIG.SAFE_FALLBACKS_KO 
+          : PROVOKER_CONFIG.SAFE_FALLBACKS_EN;
+        
+        const fallbackItems = fallbacks.slice(0, limit).map((text, idx) => ({
+          id: `fallback-${idx}`,
+          text,
+          category: 'GENERAL',
+          riskLevel: 'low',
+          sourceKind: 'fallback',
+          badge: 'UNVERIFIED',
+          disclaimerShort: lang === 'ko' ? PROVOKER_CONFIG.DISCLAIMERS.ko : PROVOKER_CONFIG.DISCLAIMERS.en,
+          createdAt: new Date(),
+        }));
+        
+        return res.json({
+          success: true,
+          items: fallbackItems,
+          count: fallbackItems.length,
+          source: 'fallback',
+          mode
+        });
+      }
       
       res.json({
         success: true,
         items: transformedItems,
         count: transformedItems.length,
-        source: 'provoker_db'
+        source: 'provoker_db',
+        mode
       });
     } catch (error) {
       console.error('[PROVOKER API] Get items error:', error);

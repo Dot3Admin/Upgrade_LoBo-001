@@ -2970,13 +2970,15 @@ export const provokerItems = pgTable("provoker_items", {
   id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
   text: varchar("text", { length: 220 }).notNull(), // 2~3문장 narrative 질문 (50~120자 권장)
   sourceTier: text("source_tier").notNull().default('unverified_buzz'), // 소스 티어
-  riskLevel: text("risk_level").notNull().default('low'), // low | medium
+  riskLevel: text("risk_level").notNull().default('low'), // low | medium | high
   category: text("category").notNull(), // TECH | MONEY | KPOP | POPCORN | ARENA
   lang: text("lang").notNull().default('ko'), // ko | en | ja | zh
   region: text("region").notNull().default('KR'), // KR | US | JP | CN
-  sourceKind: text("source_kind").notNull().default('unknown'), // google_trends | rss_site_filter | reddit_api | manual | unknown
+  sourceKind: text("source_kind").notNull().default('unknown'), // google_trends | rss_grounded | shadow_buzz | reddit_api | manual
   sourceRef: text("source_ref").notNull(), // 키워드/URL/스레드ID (필수 - 근거 없는 데이터 차단)
   fingerprint: text("fingerprint").notNull(), // normalize+char2gram 기반 해시값 (중복제거용)
+  badge: text("badge").default('NEW'), // UNVERIFIED | NEW | HOT (Shadow 표시용)
+  disclaimerShort: text("disclaimer_short"), // '※ 확인 안 된 썰일 수 있음' 등
   createdAt: timestamp("created_at").defaultNow().notNull(),
   expiresAt: timestamp("expires_at").notNull(), // created_at + 72h
 }, (table) => ({
@@ -2984,6 +2986,7 @@ export const provokerItems = pgTable("provoker_items", {
   expiresAtIdx: index("provoker_items_expires_at_idx").on(table.expiresAt),
   categoryCreatedIdx: index("provoker_items_category_created_idx").on(table.category, table.createdAt),
   fingerprintIdx: index("provoker_items_fingerprint_idx").on(table.fingerprint),
+  sourceKindIdx: index("provoker_items_source_kind_idx").on(table.sourceKind),
 }));
 
 export const insertProvokerItemSchema = createInsertSchema(provokerItems).omit({

@@ -171,6 +171,8 @@ export async function createProvoker(params: {
   sourceKind?: string;
   sourceRef?: string;
   riskLevel?: string;
+  badge?: string;
+  disclaimerShort?: string;
 }): Promise<ProvokerItem | null> {
   try {
     // [HARD VALIDATION] source_ref 없으면 저장 거부
@@ -204,8 +206,10 @@ export async function createProvoker(params: {
       lang: params.lang || 'ko',
       region: params.region || 'KR',
       sourceKind: params.sourceKind || 'unknown',
-      sourceRef: params.sourceRef, // 이미 검증됨 (NOT NULL)
+      sourceRef: params.sourceRef,
       riskLevel: params.riskLevel || 'low',
+      badge: params.badge || 'NEW',
+      disclaimerShort: params.disclaimerShort,
       fingerprint,
       expiresAt,
     };
@@ -314,6 +318,107 @@ export async function getProvokerItems(params: {
     console.error('[PROVOKER] Get items error:', error);
     return [];
   }
+}
+
+/**
+ * 모드별 Provoker 조회 (Mixed Strategy 지원)
+ * - mixed: 70% shadow + 30% daylight (default)
+ * - shadow: shadow_buzz만
+ * - daylight: shadow_buzz 제외
+ */
+export async function getProvokerItemsByMode(params: {
+  lang?: string;
+  region?: string;
+  category?: string;
+  limit?: number;
+  mode?: string;
+}): Promise<ProvokerItem[]> {
+  const { lang = 'ko', region = 'KR', category, limit = 30, mode = 'mixed' } = params;
+  const now = new Date();
+  
+  try {
+    const baseConditions = [
+      eq(provokerItems.lang, lang),
+      eq(provokerItems.region, region),
+      gt(provokerItems.expiresAt, now)
+    ];
+    if (category) {
+      baseConditions.push(eq(provokerItems.category, category));
+    }
+    
+    if (mode === 'shadow') {
+      const items = await db.select()
+        .from(provokerItems)
+        .where(and(...baseConditions, eq(provokerItems.sourceKind, 'shadow_buzz')))
+        .orderBy(desc(provokerItems.createdAt))
+        .limit(limit * 2);
+      
+      return shuffleArray(dedupeByFingerprint(items)).slice(0, limit);
+    }
+    
+    if (mode === 'daylight') {
+      const items = await db.select()
+        .from(provokerItems)
+        .where(and(...baseConditions, sql`${provokerItems.sourceKind} != 'shadow_buzz'`))
+        .orderBy(desc(provokerItems.createdAt))
+        .limit(limit * 2);
+      
+      return shuffleArray(dedupeByFingerprint(items)).slice(0, limit);
+    }
+    
+    // Mixed mode: 70% shadow + 30% daylight
+    const shadowLimit = Math.ceil(limit * 0.7);
+    const daylightLimit = limit - shadowLimit;
+    
+    const [shadowItems, daylightItems] = await Promise.all([
+      db.select()
+        .from(provokerItems)
+        .where(and(...baseConditions, eq(provokerItems.sourceKind, 'shadow_buzz')))
+        .orderBy(desc(provokerItems.createdAt))
+        .limit(shadowLimit * 2),
+      db.select()
+        .from(provokerItems)
+        .where(and(...baseConditions, sql`${provokerItems.sourceKind} != 'shadow_buzz'`))
+        .orderBy(desc(provokerItems.createdAt))
+        .limit(daylightLimit * 2)
+    ]);
+    
+    const dedupedShadow = dedupeByFingerprint(shadowItems).slice(0, shadowLimit);
+    const dedupedDaylight = dedupeByFingerprint(daylightItems).slice(0, daylightLimit);
+    
+    // Shadow가 부족하면 daylight로 보충
+    let combined = [...dedupedShadow, ...dedupedDaylight];
+    if (combined.length < limit) {
+      const allItems = await db.select()
+        .from(provokerItems)
+        .where(and(...baseConditions))
+        .orderBy(desc(provokerItems.createdAt))
+        .limit(limit * 2);
+      combined = dedupeByFingerprint(allItems).slice(0, limit);
+    }
+    
+    return shuffleArray(combined).slice(0, limit);
+  } catch (error) {
+    console.error('[PROVOKER] Get items by mode error:', error);
+    return [];
+  }
+}
+
+/**
+ * Fingerprint 기반 중복 제거
+ */
+function dedupeByFingerprint(items: ProvokerItem[]): ProvokerItem[] {
+  const seen = new Set<string>();
+  const result: ProvokerItem[] = [];
+  
+  for (const item of items) {
+    if (!seen.has(item.fingerprint)) {
+      seen.add(item.fingerprint);
+      result.push(item);
+    }
+  }
+  
+  return result;
 }
 
 /**
@@ -616,6 +721,7 @@ export async function getProvokerStats(): Promise<{
   fresh: number;
   archive: number;
   byCategory: Record<string, number>;
+  bySourceKind: Record<string, number>;
 }> {
   const now = new Date();
   const freshCutoff = new Date(now.getTime() - FRESH_HOURS * 60 * 60 * 1000);
@@ -639,15 +745,339 @@ export async function getProvokerStats(): Promise<{
     .where(gt(provokerItems.expiresAt, now))
     .groupBy(provokerItems.category);
   
+  const sourceKinds = await db.select({ 
+    sourceKind: provokerItems.sourceKind, 
+    count: sql<number>`count(*)` 
+  })
+    .from(provokerItems)
+    .where(gt(provokerItems.expiresAt, now))
+    .groupBy(provokerItems.sourceKind);
+  
   const byCategory: Record<string, number> = {};
   for (const cat of categories) {
     byCategory[cat.category] = Number(cat.count);
+  }
+  
+  const bySourceKind: Record<string, number> = {};
+  for (const sk of sourceKinds) {
+    bySourceKind[sk.sourceKind] = Number(sk.count);
   }
   
   return {
     total: Number(total?.count || 0),
     fresh: Number(fresh?.count || 0),
     archive: Number(total?.count || 0) - Number(fresh?.count || 0),
-    byCategory
+    byCategory,
+    bySourceKind
+  };
+}
+
+// ============================================
+// Shadow Provoker 생성 (커뮤니티 떡밥)
+// ============================================
+
+import { PROVOKER_CONFIG } from './provokerConfig';
+import { fetchAllShadowSources, type ShadowSource } from './services/shadowFetcher';
+import { isDuplicateOfNewsCards, type NewsCard as FirewallNewsCard } from './services/firewall';
+
+/**
+ * Shadow Provoker 프롬프트 생성
+ */
+function buildShadowProvokerPrompt(source: ShadowSource, category: string, lang: string): string {
+  const today = new Date();
+  const dateStr = today.toISOString().split('T')[0];
+  const year = today.getFullYear();
+
+  const langInstructions = lang === 'ko' 
+    ? `
+- 반드시 한국어로 작성
+- "커뮤니티 썰" 톤 사용 (수다, 루머, 불안)
+- "~카더라", "~썰" 같은 표현 사용
+- 단정 금지, 질문형으로 끝내기
+- 이모지 1개 포함
+`
+    : `
+- Write in English
+- Use "rumor mill" tone (gossip, speculation, anxiety)
+- NO definitive statements, end with question
+- Include 1 emoji
+`;
+
+  return `
+You are a "Community Lurker" persona generating provocative community gossip based on trending discussions.
+
+**SOURCE (from ${source.sourceProvider}):**
+- Title: "${source.title}"
+- URL: ${source.url}
+- Region: ${source.region}
+
+**TODAY: ${dateStr} (${year})**
+
+**FORMAT (STRICT):**
+- 2-3 sentences (50-120 characters)
+- Structure: [배경/루머] + [반응/의혹] + [질문?]
+- MUST end with "?"
+- Category: ${category}
+${langInstructions}
+
+**COMMUNITY TONE RULES:**
+1. Sound like casual community gossip, NOT news reporting
+2. Add speculation angle ("카더라", "rumor has it", "사람들이 그러는데")
+3. Express community anxiety/reaction ("이러다 진짜 망하는 거 아냐?", "팬들 멘붕이라던데")
+4. Question but don't assert facts
+
+**SAFETY RULES (MANDATORY):**
+1. NO real name accusations ("X가 범인", "Y가 사기쳤다")
+2. NO crime assertions - use neutral words ("논란", "의혹", "루머")
+3. NO specific fabricated numbers/dates
+4. Questions ONLY - no declarative statements as confirmed fact
+
+OUTPUT: Return ONLY the provocative community gossip question, nothing else.
+`;
+}
+
+/**
+ * Shadow Provoker 생성 (Gemini 기반)
+ */
+async function generateShadowProvokerWithGemini(
+  source: ShadowSource,
+  category: string,
+  lang: string = 'ko'
+): Promise<string | null> {
+  try {
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+    
+    const prompt = buildShadowProvokerPrompt(source, category, lang);
+    const result = await model.generateContent(prompt);
+    const response = result.response;
+    const text = response.text().trim();
+    
+    if (!text.endsWith('?')) {
+      console.log('[SHADOW] Generated text does not end with ?, discarding');
+      return null;
+    }
+    
+    if (text.length < 30 || text.length > 220) {
+      console.log(`[SHADOW] Text length ${text.length} out of range, discarding`);
+      return null;
+    }
+    
+    return text;
+  } catch (error) {
+    console.error('[SHADOW] Gemini generation error:', error);
+    return null;
+  }
+}
+
+/**
+ * Shadow 카테고리 추론
+ */
+function inferCategoryFromSource(source: ShadowSource): string {
+  const title = source.title.toLowerCase();
+  
+  if (/주식|stock|crypto|코인|투자|부동산|inflation|금리|테슬라|비트코인/.test(title)) {
+    return 'MONEY';
+  }
+  if (/ai|인공지능|chatgpt|tech|startup|apple|google|microsoft|openai/.test(title)) {
+    return 'TECH';
+  }
+  if (/bts|blackpink|아이돌|kpop|연예인|열애|결혼|뉴진스|에스파/.test(title)) {
+    return 'KPOP';
+  }
+  if (/영화|movie|netflix|드라마|drama|celebrity|스캔들|유튜버/.test(title)) {
+    return 'POPCORN';
+  }
+  if (/정치|politics|대통령|선거|국회|외교|congress|트럼프|바이든/.test(title)) {
+    return 'ARENA';
+  }
+  
+  return 'POPCORN';
+}
+
+/**
+ * Shadow Provoker 배치 생성
+ */
+export async function generateShadowProvokers(params: {
+  region?: 'KR' | 'US';
+  lang?: string;
+  limit?: number;
+  existingNewsCards?: FirewallNewsCard[];
+}): Promise<ProvokerItem[]> {
+  const { 
+    region = 'KR', 
+    lang = 'ko', 
+    limit = PROVOKER_CONFIG.BATCH_SIZE_SHADOW,
+    existingNewsCards = []
+  } = params;
+  
+  console.log(`[SHADOW] Starting batch generation: region=${region}, lang=${lang}, limit=${limit}`);
+  
+  const sources = await fetchAllShadowSources(region);
+  if (sources.length === 0) {
+    console.warn('[SHADOW] No sources fetched');
+    return [];
+  }
+  
+  const results: ProvokerItem[] = [];
+  let processed = 0;
+  
+  for (const source of sources) {
+    if (results.length >= limit) break;
+    processed++;
+    
+    if (!isValidUrl(source.url)) {
+      console.warn(`[SHADOW] Invalid URL: ${source.url?.substring(0, 50)}`);
+      continue;
+    }
+    
+    const category = inferCategoryFromSource(source);
+    const text = await generateShadowProvokerWithGemini(source, category, lang);
+    if (!text) continue;
+    
+    if (isDuplicateOfNewsCards(text, existingNewsCards, PROVOKER_CONFIG.SIMILARITY_THRESHOLD)) {
+      console.log(`[SHADOW] Dropped as duplicate of news cards`);
+      continue;
+    }
+    
+    const fingerprint = generateFingerprint(text);
+    if (await isDuplicateInDB(text, fingerprint, lang)) {
+      console.log(`[SHADOW] Duplicate in DB, discarding`);
+      continue;
+    }
+    
+    const riskLevel = detectRiskLevel(text);
+    
+    const item = await createProvoker({
+      text,
+      category,
+      lang,
+      region,
+      sourceKind: 'shadow_buzz',
+      sourceRef: source.url,
+      riskLevel,
+      badge: PROVOKER_CONFIG.BADGES.UNVERIFIED,
+      disclaimerShort: lang === 'ko' ? PROVOKER_CONFIG.DISCLAIMERS.ko : PROVOKER_CONFIG.DISCLAIMERS.en,
+    });
+    
+    if (item) {
+      results.push(item);
+      console.log(`[SHADOW] Created: ${text.substring(0, 40)}... [${source.sourceProvider}]`);
+    }
+    
+    await new Promise(resolve => setTimeout(resolve, 300));
+  }
+  
+  console.log(`[SHADOW] Batch complete: ${results.length} items from ${processed} sources`);
+  return results;
+}
+
+// ============================================
+// 재고 기반 스케줄러 (Backfill Logic)
+// ============================================
+
+/**
+ * 현재 활성 재고 수 조회
+ */
+export async function getActiveInventory(lang: string = 'ko'): Promise<number> {
+  const now = new Date();
+  
+  const [result] = await db.select({ count: sql<number>`count(*)` })
+    .from(provokerItems)
+    .where(and(
+      eq(provokerItems.lang, lang),
+      gt(provokerItems.expiresAt, now)
+    ));
+  
+  return Number(result?.count || 0);
+}
+
+/**
+ * 소스 종류별 재고 조회
+ */
+export async function getInventoryBySourceKind(lang: string = 'ko'): Promise<{
+  shadow: number;
+  daylight: number;
+  total: number;
+}> {
+  const now = new Date();
+  
+  const results = await db.select({ 
+    sourceKind: provokerItems.sourceKind, 
+    count: sql<number>`count(*)` 
+  })
+    .from(provokerItems)
+    .where(and(
+      eq(provokerItems.lang, lang),
+      gt(provokerItems.expiresAt, now)
+    ))
+    .groupBy(provokerItems.sourceKind);
+  
+  let shadow = 0;
+  let daylight = 0;
+  
+  for (const r of results) {
+    const count = Number(r.count);
+    if (r.sourceKind === 'shadow_buzz') {
+      shadow += count;
+    } else {
+      daylight += count;
+    }
+  }
+  
+  return { shadow, daylight, total: shadow + daylight };
+}
+
+/**
+ * 재고 부족 시 자동 보충 (Backfill)
+ */
+export async function backfillProvokerInventory(params: {
+  lang?: string;
+  region?: 'KR' | 'US';
+  targetBuffer?: number;
+  existingNewsCards?: FirewallNewsCard[];
+}): Promise<{
+  currentInventory: number;
+  needed: number;
+  generated: number;
+  skipped: boolean;
+}> {
+  const { 
+    lang = 'ko', 
+    region = 'KR',
+    targetBuffer = PROVOKER_CONFIG.TARGET_BUFFER,
+    existingNewsCards = []
+  } = params;
+  
+  const currentInventory = await getActiveInventory(lang);
+  const needed = targetBuffer - currentInventory;
+  
+  console.log(`[BACKFILL] Inventory check: current=${currentInventory}, target=${targetBuffer}, need=${needed}`);
+  
+  if (needed <= 0) {
+    console.log(`[BACKFILL] Inventory sufficient, skipping generation`);
+    return {
+      currentInventory,
+      needed: 0,
+      generated: 0,
+      skipped: true
+    };
+  }
+  
+  const batchSize = Math.min(needed, PROVOKER_CONFIG.BATCH_SIZE_SHADOW);
+  
+  const generated = await generateShadowProvokers({
+    region,
+    lang,
+    limit: batchSize,
+    existingNewsCards
+  });
+  
+  console.log(`[BACKFILL] Generated ${generated.length} items for ${lang}`);
+  
+  return {
+    currentInventory,
+    needed,
+    generated: generated.length,
+    skipped: false
   };
 }
