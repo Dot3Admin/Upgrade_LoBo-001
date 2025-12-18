@@ -20,6 +20,19 @@ const MODEL_COSTS: Record<string, { prompt: number; completion: number }> = {
   'gemini-1.5-flash': { prompt: 0.000075, completion: 0.0003 },
   // Google Search API (estimated per request)
   'google-custom-search': { prompt: 0.005, completion: 0 },
+  // Vertex AI Imagen 3 (per image generated)
+  'imagen-3.0-generate-001': { prompt: 0.04, completion: 0 }, // $0.04 per image
+  'imagen-3.0-fast-generate-001': { prompt: 0.02, completion: 0 }, // $0.02 per image
+  // OpenAI DALL-E 3 (per image)
+  'dall-e-3': { prompt: 0.04, completion: 0 }, // $0.04 per 1024x1024 image
+  'dall-e-3-hd': { prompt: 0.08, completion: 0 }, // $0.08 per HD image
+  // GPT-image-1 (per image)
+  'gpt-image-1': { prompt: 0.02, completion: 0 }, // estimated
+  // OpenAI Vision (text-embedding)
+  'text-embedding-3-large': { prompt: 0.00013, completion: 0 },
+  'text-embedding-3-small': { prompt: 0.00002, completion: 0 },
+  // RSS (free but tracked for analytics)
+  'rss-feed': { prompt: 0, completion: 0 },
 };
 
 // 비용 계산
@@ -166,6 +179,85 @@ export async function logSearchUsage(params: {
     });
   } catch (error) {
     console.error('[🔥 Search 로깅 실패]:', error);
+  }
+}
+
+// 이미지 생성 API 사용량 로깅 (Vertex AI Imagen, DALL-E, GPT-image)
+export async function logImageGenUsage(params: {
+  feature: string;
+  model: string;
+  imageCount: number;
+  prompt?: string;
+  userId?: string;
+  requestStartTime?: number;
+}): Promise<void> {
+  try {
+    const requestDuration = params.requestStartTime ? Date.now() - params.requestStartTime : undefined;
+    
+    await logTokenUsage({
+      userId: params.userId,
+      feature: params.feature,
+      model: params.model,
+      promptTokens: params.imageCount, // 이미지 수 = 요청 단위
+      completionTokens: 0,
+      requestDuration,
+      metadata: {
+        prompt: params.prompt,
+        imageCount: params.imageCount,
+      },
+    });
+  } catch (error) {
+    console.error('[🔥 이미지 생성 로깅 실패]:', error);
+  }
+}
+
+// RSS Feed 사용량 로깅 (무료지만 분석용 추적)
+export async function logRssUsage(params: {
+  feature: string;
+  feedUrl: string;
+  articleCount: number;
+  requestStartTime?: number;
+}): Promise<void> {
+  try {
+    const requestDuration = params.requestStartTime ? Date.now() - params.requestStartTime : undefined;
+    
+    await logTokenUsage({
+      feature: params.feature,
+      model: 'rss-feed',
+      promptTokens: 1,
+      completionTokens: 0,
+      requestDuration,
+      metadata: {
+        feedUrl: params.feedUrl,
+        articleCount: params.articleCount,
+      },
+    });
+  } catch (error) {
+    console.error('[🔥 RSS 로깅 실패]:', error);
+  }
+}
+
+// Embedding API 사용량 로깅
+export async function logEmbeddingUsage(params: {
+  feature: string;
+  model: string;
+  tokenCount: number;
+  userId?: string;
+  requestStartTime?: number;
+}): Promise<void> {
+  try {
+    const requestDuration = params.requestStartTime ? Date.now() - params.requestStartTime : undefined;
+    
+    await logTokenUsage({
+      userId: params.userId,
+      feature: params.feature,
+      model: params.model,
+      promptTokens: params.tokenCount,
+      completionTokens: 0,
+      requestDuration,
+    });
+  } catch (error) {
+    console.error('[🔥 Embedding 로깅 실패]:', error);
   }
 }
 

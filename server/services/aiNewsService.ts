@@ -3,6 +3,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { db } from '../db';
 import { verdictConflicts, InsertVerdictConflict, VerdictTitleType, BETTING_TYPES, BettingType } from '@shared/schema';
 import { eq } from 'drizzle-orm';
+import { logRssUsage } from '../utils/tokenLogger';
 
 const parser = new Parser();
 
@@ -329,6 +330,13 @@ Low controversy (NONE):
     
     try {
       feed = await parser.parseURL(feedUrl);
+      
+      // RSS 사용량 로깅 (무료지만 분석용)
+      logRssUsage({
+        feature: 'ai-news-ingestion',
+        feedUrl: feedUrl,
+        articleCount: feed.items?.length || 0,
+      }).catch(() => {});
     } catch (error) {
       console.error('[AiNewsService] RSS fetch error:', error);
       return 0;

@@ -2,6 +2,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { db } from '../db';
 import { newsResolutions, newsOdds, bets, ghostUsers } from '@shared/schema';
 import { eq, and, lte, isNull, sql, desc } from 'drizzle-orm';
+import { logSearchUsage, logGeminiUsage } from '../utils/tokenLogger';
 
 const GOOGLE_CUSTOM_SEARCH_API_KEY = process.env.GOOGLE_CUSTOM_SEARCH_API_KEY;
 const GOOGLE_CUSTOM_SEARCH_CX = process.env.GOOGLE_CUSTOM_SEARCH_CX;
@@ -61,6 +62,13 @@ export class BetResolutionService {
 
       const data = await response.json();
       const items = data.items || [];
+
+      // 비용 로깅
+      logSearchUsage({
+        feature: 'bet-resolution',
+        searchQuery: query,
+        resultCount: items.length,
+      }).catch(() => {});
 
       return items.map((item: any) => ({
         title: item.title || '',

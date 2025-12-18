@@ -1,4 +1,5 @@
 import Parser from 'rss-parser';
+import { logRssUsage } from '../utils/tokenLogger';
 
 const parser = new Parser({
   timeout: 10000,
@@ -158,6 +159,13 @@ async function fetchNewsRSS(query: string, language: 'ko' | 'en', limit: number)
     const rssUrl = `https://news.google.com/rss/search?q=${encodedQuery}&${langParams}`;
     
     const feed = await parser.parseURL(rssUrl);
+    
+    // RSS 사용량 로깅
+    logRssUsage({
+      feature: 'news-search',
+      feedUrl: rssUrl,
+      articleCount: feed.items?.length || 0,
+    }).catch(() => {});
     
     if (!feed.items || feed.items.length === 0) {
       return [];

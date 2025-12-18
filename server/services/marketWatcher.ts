@@ -9,6 +9,7 @@
  */
 
 import YahooFinance from 'yahoo-finance2';
+import { logSearchUsage } from '../utils/tokenLogger';
 
 const yahooFinance = new YahooFinance();
 
@@ -252,6 +253,13 @@ async function fetchSurgeReason(ticker: string, isUp: boolean): Promise<string |
     
     const data = await response.json();
     const items = data.items || [];
+    
+    // 비용 로깅
+    logSearchUsage({
+      feature: 'market-watcher-surge',
+      searchQuery: query,
+      resultCount: items.length,
+    }).catch(() => {});
     
     if (items.length === 0) return undefined;
     

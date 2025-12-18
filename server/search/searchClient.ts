@@ -3,6 +3,7 @@ import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/ge
 import { db } from '../db';
 import { searchCache as searchCacheTable, entityProfiles } from '@shared/schema';
 import { eq, and, gt } from 'drizzle-orm';
+import { logSearchUsage } from '../utils/tokenLogger';
 import { 
   classifyAndAnswer, 
   hasTimeKeywords, 
@@ -465,6 +466,14 @@ export async function executeCustomSearchWithStart(
       console.log(`[🔍 Custom Search] "${query.substring(0, 50)}..." → ${data.items?.length || 0}개 (${elapsed}ms)`);
     }
     
+    // 비용 로깅
+    logSearchUsage({
+      feature: 'custom-search',
+      searchQuery: query,
+      resultCount: data.items?.length || 0,
+      requestStartTime: startTime,
+    }).catch(() => {});
+    
     if (!data.items || data.items.length === 0) {
       return [];
     }
@@ -727,6 +736,14 @@ async function executeCustomSearchWithDateFilter(
     });
     
     console.log(`[🔍 Step 180] "${query.substring(0, 50)}..." → ${results.length}개 (dateRestrict=${dateRange})`);
+    
+    // 비용 로깅
+    logSearchUsage({
+      feature: 'custom-search-date-filter',
+      searchQuery: query,
+      resultCount: results.length,
+    }).catch(() => {});
+    
     return results;
     
   } catch (error) {

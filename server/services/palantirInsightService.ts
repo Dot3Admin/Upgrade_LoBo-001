@@ -4,6 +4,7 @@ import { eq, desc, and, sql } from 'drizzle-orm';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import cron from 'node-cron';
 import { detectVIPsFromNews, VIPParticipant } from './characterOrchestrator';
+import { logSearchUsage } from '../utils/tokenLogger';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -706,6 +707,13 @@ async function searchPalantirNews(maxResults: number = 10): Promise<NewsSearchRe
     
     const data = await response.json();
     const items = data.items || [];
+    
+    // 비용 로깅
+    logSearchUsage({
+      feature: 'palantir-news',
+      searchQuery: query,
+      resultCount: items.length,
+    }).catch(() => {});
     
     return items.map((item: any) => ({
       title: item.title,
