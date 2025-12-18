@@ -306,7 +306,7 @@ export function EmotionAvatar({
       <div 
         className={`rounded-lg border-2 flex items-center justify-center flex-shrink-0 ${emotionColorClass} ${sizeClass} ${className}`}
         data-testid={`emotion-avatar-fallback-${normalizedEmotion}`}
-        title={characterName || '캐릭터'}
+        title={characterName || 'ASPECT'}
       >
         <span>{fallbackIcon}</span>
       </div>

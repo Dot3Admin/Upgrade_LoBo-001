@@ -50,7 +50,7 @@ const CHATBOT_TYPES = [
   { 
     value: "general-llm", 
     label: "LLM 전용",
-    description: "일반 LLM 챗봇처럼 자유 대화"
+    description: "일반 LLM처럼 자유 대화"
   }
 ];
 
@@ -270,8 +270,8 @@ export default function ChatbotSettingsModal({ agent, isOpen, onClose, onSuccess
     },
     onSuccess: () => {
       toast({
-        title: "챗봇 설정 업데이트 완료",
-        description: "챗봇 설정이 성공적으로 업데이트되었습니다.",
+        title: "ASPECT 설정 업데이트 완료",
+        description: "ASPECT 설정이 성공적으로 업데이트되었습니다.",
       });
       
       // Send completion message to chat
@@ -280,7 +280,7 @@ export default function ChatbotSettingsModal({ agent, isOpen, onClose, onSuccess
         const typeLabel = CHATBOT_TYPES.find(t => t.value === settings.chatbotType)?.label || settings.chatbotType;
         const visibilityLabel = VISIBILITY_OPTIONS.find(v => v.value === settings.visibility)?.label || settings.visibility;
         
-        let message = `챗봇 설정이 저장되었습니다.\n\nLLM 모델: ${modelLabel}\n챗봇 유형: ${typeLabel}\n공유 범위: ${visibilityLabel}`;
+        let message = `ASPECT 설정이 저장되었습니다.\n\nLLM 모델: ${modelLabel}\n응답 유형: ${typeLabel}\n공유 범위: ${visibilityLabel}`;
         
         // 웹 검색 설정 정보 추가
         if (settings.chatbotType === "llm-with-web-search") {
@@ -330,7 +330,7 @@ export default function ChatbotSettingsModal({ agent, isOpen, onClose, onSuccess
 
   const handleClose = () => {
     if (onCancel) {
-      onCancel("챗봇 설정 변경을 취소하였습니다.");
+      onCancel("ASPECT 설정 변경을 취소하였습니다.");
     }
     onClose();
   };
@@ -391,7 +391,7 @@ export default function ChatbotSettingsModal({ agent, isOpen, onClose, onSuccess
               onValueChange={(value) => setSettings(prev => ({ ...prev, chatbotType: value }))}
             >
               <SelectTrigger className="korean-text">
-                <SelectValue placeholder="챗봇 유형을 선택하세요" />
+                <SelectValue placeholder="응답 유형을 선택하세요" />
               </SelectTrigger>
               <SelectContent className="z-[10000]">
                 {CHATBOT_TYPES.map((type) => (

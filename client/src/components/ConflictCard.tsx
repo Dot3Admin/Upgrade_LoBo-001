@@ -291,7 +291,7 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
           </div>
         )}
         
-        {/* 🆕 v3.0 - 손드는 캐릭터 + 네티즌 질문 미리보기 */}
+        {/* 🆕 v3.0 - 손드는 아이콘 + 네티즌 질문 미리보기 */}
         {conflict.suggestedQuestions && conflict.suggestedQuestions.length > 0 && (
           <motion.div 
             data-testid={`netizen-questions-${conflict.id}`}
@@ -299,7 +299,7 @@ export function ConflictCard({ conflict, onClick }: ConflictCardProps) {
             animate={{ opacity: 1, y: 0 }}
             className="flex items-start gap-2 p-2.5 rounded-xl bg-gradient-to-r from-amber-500/15 to-orange-500/15 border border-amber-400/30"
           >
-            {/* 손드는 캐릭터 */}
+            {/* 손드는 아이콘 */}
             <motion.div 
               className="text-2xl flex-shrink-0"
               animate={{ y: [0, -3, 0] }}
