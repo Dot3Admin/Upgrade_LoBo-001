@@ -1124,6 +1124,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }, [viewMode, displayedMessages, perspectivesByMessage, provokerQueue, provokerIndex]);
   
   // ✋ Shadow Provoker v2: Shuffle 핸들러 (짧클릭 - 다음 질문으로)
+  // 🎯 Phase 6: 5개 질문만 순환하도록 제한
+  const HAND_ICON_QUESTION_LIMIT = 5;
+  
   const handleProvokerShuffle = useCallback(() => {
     if (!suggestedQuestion) return;
     
@@ -1134,14 +1137,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     if (suggestedQuestion.source === 'PERSPECTIVES' && lastPerspectivesCache.length > 1) {
       const currentIdx = lastPerspectivesCache.indexOf(suggestedQuestion.text);
-      const nextIdx = (currentIdx + 1) % lastPerspectivesCache.length;
+      const cycleLimit = Math.min(lastPerspectivesCache.length, HAND_ICON_QUESTION_LIMIT);
+      const nextIdx = (currentIdx + 1) % cycleLimit;
       setSuggestedQuestion({
         text: lastPerspectivesCache[nextIdx],
         source: 'PERSPECTIVES',
       });
     } else if (suggestedQuestion.source === 'PROVOKER' || suggestedQuestion.source === 'FALLBACK') {
       if (provokerQueue.length > 0) {
-        const nextIdx = (provokerIndex + 1) % provokerQueue.length;
+        const cycleLimit = Math.min(provokerQueue.length, HAND_ICON_QUESTION_LIMIT);
+        const nextIdx = (provokerIndex + 1) % cycleLimit;
         setProvokerIndex(nextIdx);
       }
     }
