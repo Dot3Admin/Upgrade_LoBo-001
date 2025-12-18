@@ -42,6 +42,7 @@ import {
   Beaker,
   Bot,
   UserCheck,
+  MapPin,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1094,6 +1095,129 @@ export default function SummonAnalyticsDashboard() {
                 )}
               </CardContent>
             </Card>
+
+            {/* v2 Timeseries Chart */}
+            <Card className="bg-slate-800/50 border-green-500/30" data-testid="v2-timeseries">
+              <CardHeader>
+                <CardTitle className="text-lg text-green-300 flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5" />
+                  일별 추이
+                </CardTitle>
+                <CardDescription className="text-slate-400">방문자 및 세션 트렌드</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {v2Loading ? (
+                  <Skeleton className="h-[250px] w-full bg-slate-700" />
+                ) : v2Data?.timeseries && v2Data.timeseries.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={250}>
+                    <AreaChart data={v2Data.timeseries}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                      <XAxis
+                        dataKey="date"
+                        stroke="#9CA3AF"
+                        fontSize={12}
+                        tickFormatter={(d) => new Date(d).toLocaleDateString("ko-KR", { month: "short", day: "numeric" })}
+                      />
+                      <YAxis stroke="#9CA3AF" fontSize={12} />
+                      <Tooltip
+                        contentStyle={{ backgroundColor: "#1F2937", border: "1px solid #374151", borderRadius: "8px" }}
+                        labelStyle={{ color: "#F9FAFB" }}
+                        formatter={(value: number, name: string) => [formatNumber(value), name === "metrics.visitors" ? "방문자" : name === "metrics.sessions" ? "세션" : name]}
+                      />
+                      <Area type="monotone" dataKey="metrics.visitors" name="방문자" stroke="#10B981" fill="#10B981" fillOpacity={0.3} />
+                      <Area type="monotone" dataKey="metrics.sessions" name="세션" stroke="#3B82F6" fill="#3B82F6" fillOpacity={0.2} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-[250px] flex items-center justify-center text-slate-500">아직 타임시리즈 데이터가 없습니다</div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* v2 Country/City Breakdown */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="bg-slate-800/50 border-green-500/30" data-testid="v2-countries">
+                <CardHeader>
+                  <CardTitle className="text-lg text-green-300 flex items-center gap-2">
+                    <Globe className="w-5 h-5" />
+                    국가별 방문자
+                  </CardTitle>
+                  <CardDescription className="text-slate-400">상위 국가 분포</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {v2Loading ? (
+                    <Skeleton className="h-[200px] w-full bg-slate-700" />
+                  ) : v2Data?.breakdown?.countries && v2Data.breakdown.countries.length > 0 ? (
+                    <div className="space-y-3 max-h-[250px] overflow-y-auto">
+                      {v2Data.breakdown.countries.slice(0, 10).map((item, index) => (
+                        <div key={item.country} className="flex items-center gap-3">
+                          <div className="w-6 text-center text-slate-500 text-sm">{index + 1}</div>
+                          <div className="flex-1">
+                            <div className="flex justify-between items-center mb-1">
+                              <span className="text-sm text-slate-300">{item.country || "Unknown"}</span>
+                              <span className="text-sm font-medium text-green-400">{formatNumber(item.metrics?.visitors || 0)}</span>
+                            </div>
+                            <div className="h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-green-500 rounded-full"
+                                style={{
+                                  width: `${v2Data?.breakdown?.countries?.[0]?.metrics?.visitors
+                                    ? ((item.metrics?.visitors || 0) / (v2Data.breakdown.countries[0]?.metrics?.visitors || 1)) * 100
+                                    : 0}%`
+                                }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="h-[200px] flex items-center justify-center text-slate-500">아직 국가별 데이터가 없습니다</div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="bg-slate-800/50 border-green-500/30" data-testid="v2-cities">
+                <CardHeader>
+                  <CardTitle className="text-lg text-green-300 flex items-center gap-2">
+                    <MapPin className="w-5 h-5" />
+                    도시별 방문자
+                  </CardTitle>
+                  <CardDescription className="text-slate-400">상위 도시 분포</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {v2Loading ? (
+                    <Skeleton className="h-[200px] w-full bg-slate-700" />
+                  ) : v2Data?.breakdown?.cities && v2Data.breakdown.cities.length > 0 ? (
+                    <div className="space-y-3 max-h-[250px] overflow-y-auto">
+                      {v2Data.breakdown.cities.slice(0, 10).map((item, index) => (
+                        <div key={item.city} className="flex items-center gap-3">
+                          <div className="w-6 text-center text-slate-500 text-sm">{index + 1}</div>
+                          <div className="flex-1">
+                            <div className="flex justify-between items-center mb-1">
+                              <span className="text-sm text-slate-300">{item.city || "Unknown"}</span>
+                              <span className="text-sm font-medium text-cyan-400">{formatNumber(item.metrics?.visitors || 0)}</span>
+                            </div>
+                            <div className="h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                              <div
+                                className="h-full bg-cyan-500 rounded-full"
+                                style={{
+                                  width: `${v2Data?.breakdown?.cities?.[0]?.metrics?.visitors
+                                    ? ((item.metrics?.visitors || 0) / (v2Data.breakdown.cities[0]?.metrics?.visitors || 1)) * 100
+                                    : 0}%`
+                                }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="h-[200px] flex items-center justify-center text-slate-500">아직 도시별 데이터가 없습니다</div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
         </Tabs>
       </div>
