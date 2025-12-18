@@ -64,7 +64,7 @@ export function ExpandableProvokerInput({
   const { data: provokerData } = useQuery<{ success: boolean; items: ProvokerItem[] }>({
     queryKey: ['/api/provoker/items', lang, region],
     queryFn: async () => {
-      const response = await fetch(`/api/provoker/items?lang=${lang}&region=${region}&limit=30`);
+      const response = await fetch(`/api/provoker/items?lang=${lang}&region=${region}&limit=120`);
       if (!response.ok) throw new Error('Failed to fetch provoker items');
       return response.json();
     },

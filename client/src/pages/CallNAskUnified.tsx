@@ -1046,7 +1046,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         const lang = selectedCountry === 'kr' ? 'ko' : 'en';
         const region = selectedCountry.toUpperCase();
         
-        const response = await fetch(`/api/provoker/items?lang=${lang}&region=${region}&limit=30`);
+        const response = await fetch(`/api/provoker/items?lang=${lang}&region=${region}&limit=120`);
         if (!response.ok) throw new Error('Failed to fetch provoker items');
         
         const data = await response.json();
@@ -1067,9 +1067,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     loadProvokerQueue();
   }, [viewMode, selectedCountry]);
   
-  // 🎯 Phase 6: 손 아이콘 질문 순환 제한 (5개)
+  // 🎯 Phase 6: 손 아이콘 질문 순환 제한 (30개)
   // 프론트엔드 상수 - server/provokerConfig.ts의 HAND_ICON_QUESTION_COUNT와 동기화 필요
-  const HAND_ICON_QUESTION_LIMIT = 5;
+  const HAND_ICON_QUESTION_LIMIT = 30;
   
   // ✋ Shadow Provoker v2: Suggested Question 계산 (perspectives → provoker → fallback)
   // 이 effect는 displayedMessages가 변경될 때마다 실행됨
@@ -2056,7 +2056,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const { data: provokerData } = useQuery<{ success: boolean; items: ProvokerItem[] }>({
     queryKey: ['/api/provoker/items', countryConfig.languageCode, selectedCountry],
     queryFn: async () => {
-      const response = await fetch(`/api/provoker/items?lang=${countryConfig.languageCode}&region=${selectedCountry}&limit=30`);
+      const response = await fetch(`/api/provoker/items?lang=${countryConfig.languageCode}&region=${selectedCountry}&limit=120`);
       if (!response.ok) throw new Error('Failed to fetch provoker items');
       return response.json();
     },
