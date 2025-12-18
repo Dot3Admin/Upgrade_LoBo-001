@@ -15,8 +15,15 @@ database-migration/
 
 # Uploads folder (user-generated content)
 uploads/
+attached_assets/
 
-# Temporary files
+# Temporary and cache files
+tmp/
+logs/
+.cache/
+.npm/
+.pnpm-store/
+.local/
 *.log
 *.swp
 *.swo
