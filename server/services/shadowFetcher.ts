@@ -1,11 +1,13 @@
 /**
- * Shadow Source Fetcher v2
- * 커뮤니티/트렌드 기반 소스만 수집 (뉴스 기사 금지)
+ * Shadow Source Fetcher v3
+ * 커뮤니티/트렌드 기반 소스 수집 시스템
  * 
- * 지원 소스:
- * - Reddit RSS (.rss 형식)
- * - GitHub Trending
- * - Wikipedia Top Read (지역별)
+ * Provider 우선순위:
+ * 1. Reddit RSS (가장 추천)
+ * 2. Wikipedia Top Read
+ * 3. Product Hunt
+ * 4. Google Trends RSS (옵션)
+ * 5. Google News RSS (비상 fallback)
  */
 
 import Parser from 'rss-parser';
@@ -13,7 +15,7 @@ import Parser from 'rss-parser';
 const parser = new Parser({
   timeout: 15000,
   headers: {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
   },
 });
 
@@ -21,147 +23,101 @@ export interface ShadowSource {
   title: string;
   url: string;
   region: 'KR' | 'US';
-  sourceProvider: 'reddit' | 'github_trending' | 'wikipedia_top';
+  sourceProvider: 'reddit_rss' | 'wikipedia_topread' | 'producthunt' | 'google_trends' | 'google_news_fallback';
   pubDate?: string;
 }
 
-// Reddit RSS feeds (더 많은 서브레딧 추가)
-const REDDIT_SUBREDDITS: Record<string, string[]> = {
-  KR: ['korea', 'hanguk', 'kpop', 'kdrama', 'Korean'],
-  US: ['wallstreetbets', 'technology', 'stocks', 'news', 'worldnews', 'CryptoCurrency'],
+export interface ProviderStats {
+  reddit_rss: number;
+  wikipedia_topread: number;
+  producthunt: number;
+  google_trends: number;
+  google_news_fallback: number;
+}
+
+export interface FetchResult {
+  sources: ShadowSource[];
+  stats: ProviderStats;
+  errors: string[];
+}
+
+const REDDIT_SUBREDDITS: Record<string, Record<string, string[]>> = {
+  KR: {
+    general: ['korea', 'hanguk', 'Korean'],
+    kpop: ['kpop', 'kpopthoughts', 'KDRAMA'],
+  },
+  US: {
+    money: ['wallstreetbets', 'stocks', 'CryptoCurrency', 'Bitcoin'],
+    tech: ['technology', 'apple', 'nvidia', 'teslamotors'],
+    entertainment: ['kpop', 'kpopthoughts', 'KDRAMA'],
+  },
 };
 
-// Wikipedia Top Read API endpoints
-const WIKIPEDIA_API: Record<string, string> = {
-  KR: 'https://wikimedia.org/api/rest_v1/metrics/pageviews/top/ko.wikipedia/all-access',
-  US: 'https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access',
+const GOOGLE_TRENDS_RSS: Record<string, string> = {
+  KR: 'https://trends.google.com/trends/trendingsearches/daily/rss?geo=KR',
+  US: 'https://trends.google.com/trends/trendingsearches/daily/rss?geo=US',
+};
+
+const GOOGLE_NEWS_RSS: Record<string, string> = {
+  KR: 'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko',
+  US: 'https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en',
 };
 
 /**
- * Reddit RSS 피드에서 소스 수집
- * .rss 형식 사용 (JSON API보다 안정적)
+ * 1. Reddit RSS Provider
  */
-export async function fetchRedditSources(region: 'KR' | 'US' = 'KR'): Promise<ShadowSource[]> {
-  const subreddits = REDDIT_SUBREDDITS[region] || [];
+async function fetchRedditRss(region: 'KR' | 'US'): Promise<{ sources: ShadowSource[]; error?: string }> {
   const sources: ShadowSource[] = [];
+  const subredditGroups = REDDIT_SUBREDDITS[region] || {};
+  const allSubreddits = Object.values(subredditGroups).flat();
   
-  for (const subreddit of subreddits) {
+  let successCount = 0;
+  let failCount = 0;
+  
+  for (const subreddit of allSubreddits) {
     try {
-      // RSS 형식 사용 (더 안정적)
       const rssUrl = `https://www.reddit.com/r/${subreddit}/hot/.rss`;
       const feed = await parser.parseURL(rssUrl);
       
-      for (const item of (feed.items || []).slice(0, 8)) {
+      for (const item of (feed.items || []).slice(0, 5)) {
         const title = item.title?.trim();
         const link = item.link?.trim();
         
         if (!title || !link) continue;
-        
-        // NSFW 필터링 (제목 기반)
         if (/nsfw|porn|xxx|adult/i.test(title)) continue;
         
         sources.push({
           title,
           url: link,
           region,
-          sourceProvider: 'reddit',
+          sourceProvider: 'reddit_rss',
           pubDate: item.pubDate,
         });
       }
-      
-      console.log(`[ShadowFetcher] Reddit r/${subreddit}: ${(feed.items || []).length} items`);
+      successCount++;
     } catch (error) {
-      console.warn(`[ShadowFetcher] Reddit r/${subreddit} RSS error:`, (error as Error).message);
-      
-      // RSS 실패 시 JSON API 폴백
-      try {
-        const response = await fetch(
-          `https://www.reddit.com/r/${subreddit}/hot.json?limit=10`,
-          {
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            },
-          }
-        );
-
-        if (response.ok) {
-          const data = await response.json();
-          const posts = data?.data?.children || [];
-
-          for (const post of posts) {
-            const postData = post?.data;
-            if (!postData) continue;
-
-            const title = postData.title?.trim();
-            const permalink = `https://www.reddit.com${postData.permalink}`;
-
-            if (!title || postData.stickied || postData.over_18) continue;
-
-            sources.push({
-              title,
-              url: permalink,
-              region,
-              sourceProvider: 'reddit',
-              pubDate: new Date(postData.created_utc * 1000).toISOString(),
-            });
-          }
-          console.log(`[ShadowFetcher] Reddit r/${subreddit} JSON fallback: ${posts.length} items`);
-        }
-      } catch (jsonError) {
-        console.warn(`[ShadowFetcher] Reddit r/${subreddit} JSON also failed`);
-      }
+      failCount++;
     }
+    
+    await new Promise(r => setTimeout(r, 200));
   }
-
-  console.log(`[ShadowFetcher] Reddit ${region} total: ${sources.length} items`);
-  return sources;
+  
+  console.log(`[ShadowFetcher] reddit_rss ${region}: ${sources.length} items (${successCount} ok, ${failCount} failed)`);
+  
+  if (sources.length === 0 && failCount > 0) {
+    return { sources: [], error: `All ${failCount} subreddits blocked (403)` };
+  }
+  
+  return { sources };
 }
 
 /**
- * GitHub Trending 페이지에서 소스 수집
- * HTML 파싱 없이 GitHub RSS 사용
+ * 2. Wikipedia Top Read Provider
  */
-export async function fetchGitHubTrending(): Promise<ShadowSource[]> {
+async function fetchWikipediaTopRead(region: 'KR' | 'US'): Promise<{ sources: ShadowSource[]; error?: string }> {
   const sources: ShadowSource[] = [];
   
   try {
-    // GitHub의 공식 trending은 RSS가 없으므로 대안 사용
-    // GitHub blog RSS (tech trends 관련)
-    const rssUrl = 'https://github.blog/feed/';
-    const feed = await parser.parseURL(rssUrl);
-    
-    for (const item of (feed.items || []).slice(0, 10)) {
-      const title = item.title?.trim();
-      const link = item.link?.trim();
-      
-      if (!title || !link) continue;
-      
-      sources.push({
-        title,
-        url: link,
-        region: 'US',
-        sourceProvider: 'github_trending',
-        pubDate: item.pubDate,
-      });
-    }
-    
-    console.log(`[ShadowFetcher] GitHub Blog: ${sources.length} items`);
-  } catch (error) {
-    console.warn(`[ShadowFetcher] GitHub Blog error:`, (error as Error).message);
-  }
-  
-  return sources;
-}
-
-/**
- * Wikipedia Top Read (가장 많이 읽힌 문서)
- * 지역별 트렌드 파악에 유용
- */
-export async function fetchWikipediaTopRead(region: 'KR' | 'US' = 'KR'): Promise<ShadowSource[]> {
-  const sources: ShadowSource[] = [];
-  
-  try {
-    // 어제 날짜 계산 (Wikipedia API는 당일 데이터 없음)
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     const year = yesterday.getFullYear();
@@ -184,9 +140,13 @@ export async function fetchWikipediaTopRead(region: 'KR' | 'US' = 'KR'): Promise
     const data = await response.json();
     const articles = data?.items?.[0]?.articles || [];
     
-    // 상위 15개만 (특수 페이지 제외)
     const filtered = articles
-      .filter((a: any) => !a.article.startsWith('Special:') && !a.article.startsWith('Main_Page'))
+      .filter((a: any) => 
+        !a.article.startsWith('Special:') && 
+        !a.article.startsWith('Main_Page') &&
+        !a.article.startsWith('Wikipedia:') &&
+        a.article !== '대문'
+      )
       .slice(0, 15);
     
     for (const article of filtered) {
@@ -197,31 +157,203 @@ export async function fetchWikipediaTopRead(region: 'KR' | 'US' = 'KR'): Promise
         title,
         url: wikiUrl,
         region,
-        sourceProvider: 'wikipedia_top',
+        sourceProvider: 'wikipedia_topread',
         pubDate: new Date().toISOString(),
       });
     }
     
-    console.log(`[ShadowFetcher] Wikipedia Top ${region}: ${sources.length} items`);
+    console.log(`[ShadowFetcher] wikipedia_topread ${region}: ${sources.length} items`);
+    return { sources };
   } catch (error) {
-    console.warn(`[ShadowFetcher] Wikipedia ${region} error:`, (error as Error).message);
+    const errMsg = (error as Error).message;
+    console.warn(`[ShadowFetcher] wikipedia_topread ${region} error: ${errMsg}`);
+    return { sources: [], error: errMsg };
   }
-  
-  return sources;
 }
 
 /**
- * 모든 Shadow 소스 수집 (뉴스 기사 제외)
+ * 3. Product Hunt Provider
  */
-export async function fetchAllShadowSources(region: 'KR' | 'US' = 'KR'): Promise<ShadowSource[]> {
-  const [redditSources, wikiSources, githubSources] = await Promise.all([
-    fetchRedditSources(region),
-    fetchWikipediaTopRead(region),
-    region === 'US' ? fetchGitHubTrending() : Promise.resolve([]),
-  ]);
-
-  const combined = [...redditSources, ...wikiSources, ...githubSources];
-  console.log(`[ShadowFetcher] Total ${region}: ${combined.length} sources (Reddit: ${redditSources.length}, Wiki: ${wikiSources.length}, GitHub: ${githubSources.length})`);
+async function fetchProductHunt(): Promise<{ sources: ShadowSource[]; error?: string }> {
+  const sources: ShadowSource[] = [];
   
-  return combined;
+  try {
+    const rssUrl = 'https://www.producthunt.com/feed';
+    const feed = await parser.parseURL(rssUrl);
+    
+    for (const item of (feed.items || []).slice(0, 10)) {
+      const title = item.title?.trim();
+      const link = item.link?.trim();
+      
+      if (!title || !link) continue;
+      
+      sources.push({
+        title,
+        url: link,
+        region: 'US',
+        sourceProvider: 'producthunt',
+        pubDate: item.pubDate,
+      });
+    }
+    
+    console.log(`[ShadowFetcher] producthunt: ${sources.length} items`);
+    return { sources };
+  } catch (error) {
+    const errMsg = (error as Error).message;
+    console.warn(`[ShadowFetcher] producthunt error: ${errMsg}`);
+    return { sources: [], error: errMsg };
+  }
 }
+
+/**
+ * 4. Google Trends RSS (optional)
+ */
+async function fetchGoogleTrends(region: 'KR' | 'US'): Promise<{ sources: ShadowSource[]; error?: string }> {
+  const sources: ShadowSource[] = [];
+  const trendsUrl = GOOGLE_TRENDS_RSS[region];
+  
+  if (!trendsUrl) {
+    return { sources: [], error: 'No trends URL for region' };
+  }
+  
+  try {
+    const feed = await parser.parseURL(trendsUrl);
+    
+    for (const item of (feed.items || []).slice(0, 15)) {
+      const title = item.title?.trim();
+      const link = item.link?.trim();
+      
+      if (!title || !link) continue;
+      
+      try {
+        new URL(link);
+      } catch {
+        continue;
+      }
+      
+      sources.push({
+        title,
+        url: link,
+        region,
+        sourceProvider: 'google_trends',
+        pubDate: item.pubDate,
+      });
+    }
+    
+    console.log(`[ShadowFetcher] google_trends ${region}: ${sources.length} items`);
+    return { sources };
+  } catch (error) {
+    const errMsg = (error as Error).message;
+    console.warn(`[ShadowFetcher] google_trends ${region} error: ${errMsg}`);
+    return { sources: [], error: errMsg };
+  }
+}
+
+/**
+ * 5. Google News RSS (fallback only)
+ */
+async function fetchGoogleNewsFallback(region: 'KR' | 'US'): Promise<{ sources: ShadowSource[]; error?: string }> {
+  const sources: ShadowSource[] = [];
+  const newsUrl = GOOGLE_NEWS_RSS[region];
+  
+  if (!newsUrl) {
+    return { sources: [], error: 'No news URL for region' };
+  }
+  
+  try {
+    const feed = await parser.parseURL(newsUrl);
+    
+    for (const item of (feed.items || []).slice(0, 15)) {
+      const title = item.title?.trim();
+      const link = item.link?.trim();
+      
+      if (!title || !link) continue;
+      
+      sources.push({
+        title,
+        url: link,
+        region,
+        sourceProvider: 'google_news_fallback',
+        pubDate: item.pubDate,
+      });
+    }
+    
+    console.log(`[ShadowFetcher] google_news_fallback ${region}: ${sources.length} items`);
+    return { sources };
+  } catch (error) {
+    const errMsg = (error as Error).message;
+    console.warn(`[ShadowFetcher] google_news_fallback ${region} error: ${errMsg}`);
+    return { sources: [], error: errMsg };
+  }
+}
+
+/**
+ * 모든 Shadow 소스 수집 (우선순위 기반 폴백)
+ */
+export async function fetchAllShadowSources(region: 'KR' | 'US' = 'KR'): Promise<FetchResult> {
+  const stats: ProviderStats = {
+    reddit_rss: 0,
+    wikipedia_topread: 0,
+    producthunt: 0,
+    google_trends: 0,
+    google_news_fallback: 0,
+  };
+  const errors: string[] = [];
+  const allSources: ShadowSource[] = [];
+  
+  // 1. Reddit RSS (최우선)
+  const redditResult = await fetchRedditRss(region);
+  stats.reddit_rss = redditResult.sources.length;
+  if (redditResult.error) errors.push(`reddit_rss: ${redditResult.error}`);
+  allSources.push(...redditResult.sources);
+  
+  // 2. Wikipedia Top Read
+  const wikiResult = await fetchWikipediaTopRead(region);
+  stats.wikipedia_topread = wikiResult.sources.length;
+  if (wikiResult.error) errors.push(`wikipedia_topread: ${wikiResult.error}`);
+  allSources.push(...wikiResult.sources);
+  
+  // 3. Product Hunt (US only, tech trends)
+  if (region === 'US') {
+    const phResult = await fetchProductHunt();
+    stats.producthunt = phResult.sources.length;
+    if (phResult.error) errors.push(`producthunt: ${phResult.error}`);
+    allSources.push(...phResult.sources);
+  }
+  
+  // 4. Google Trends (optional, often blocked)
+  const trendsResult = await fetchGoogleTrends(region);
+  stats.google_trends = trendsResult.sources.length;
+  if (trendsResult.error) errors.push(`google_trends: ${trendsResult.error}`);
+  allSources.push(...trendsResult.sources);
+  
+  // 5. Google News Fallback (뉴스 소스 부족할 때만)
+  const communitySourceCount = stats.reddit_rss + stats.wikipedia_topread + stats.producthunt;
+  if (communitySourceCount < 10) {
+    console.log(`[ShadowFetcher] Community sources low (${communitySourceCount}), activating Google News fallback`);
+    const newsResult = await fetchGoogleNewsFallback(region);
+    stats.google_news_fallback = newsResult.sources.length;
+    if (newsResult.error) errors.push(`google_news_fallback: ${newsResult.error}`);
+    allSources.push(...newsResult.sources);
+  }
+  
+  const total = Object.values(stats).reduce((a, b) => a + b, 0);
+  console.log(`[ShadowFetcher] Total ${region}: ${total} sources | reddit=${stats.reddit_rss} wiki=${stats.wikipedia_topread} ph=${stats.producthunt} trends=${stats.google_trends} news_fallback=${stats.google_news_fallback}`);
+  
+  return {
+    sources: allSources,
+    stats,
+    errors,
+  };
+}
+
+/**
+ * Export individual fetchers for testing
+ */
+export {
+  fetchRedditRss,
+  fetchWikipediaTopRead,
+  fetchProductHunt,
+  fetchGoogleTrends,
+  fetchGoogleNewsFallback,
+};

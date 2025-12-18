@@ -919,6 +919,15 @@ export interface ShadowBatchStats {
   saved: number;
 }
 
+import type { ProviderStats } from './services/shadowFetcher';
+
+export interface ShadowGenerationResult {
+  items: ProvokerItem[];
+  stats: ShadowBatchStats;
+  providerStats?: ProviderStats;
+  reason?: string;
+}
+
 /**
  * Shadow Provoker 배치 생성
  */
@@ -927,7 +936,7 @@ export async function generateShadowProvokers(params: {
   lang?: string;
   limit?: number;
   existingNewsCards?: FirewallNewsCard[];
-}): Promise<{ items: ProvokerItem[]; stats: ShadowBatchStats }> {
+}): Promise<ShadowGenerationResult> {
   const { 
     region = 'KR', 
     lang = 'ko', 
@@ -947,11 +956,17 @@ export async function generateShadowProvokers(params: {
     saved: 0,
   };
   
-  const sources = await fetchAllShadowSources(region);
+  const fetchResult = await fetchAllShadowSources(region);
+  const sources = fetchResult.sources;
+  const providerStats = fetchResult.stats;
+  
   if (sources.length === 0) {
     console.warn('[SHADOW] No sources fetched');
+    if (fetchResult.errors.length > 0) {
+      console.warn(`[SHADOW] Errors: ${fetchResult.errors.join(', ')}`);
+    }
     console.log(`[Firewall] Stats: ${JSON.stringify(stats)}`);
-    return { items: [], stats };
+    return { items: [], stats, providerStats, reason: 'NO_SOURCES' };
   }
   
   const results: ProvokerItem[] = [];
@@ -1017,7 +1032,7 @@ export async function generateShadowProvokers(params: {
   console.log(`[SHADOW] Batch complete: ${results.length} items from ${stats.attempted} sources`);
   console.log(`[Firewall] Stats: attempted=${stats.attempted} | dropped_invalid_url=${stats.dropped_invalid_url} | dropped_generation_failed=${stats.dropped_generation_failed} | dropped_duplicate_news=${stats.dropped_duplicate_news} | dropped_duplicate_db=${stats.dropped_duplicate_db} | dropped_policy=${stats.dropped_policy} | saved=${stats.saved}`);
   
-  return { items: results, stats };
+  return { items: results, stats, providerStats };
 }
 
 // ============================================
@@ -1090,6 +1105,8 @@ export async function backfillProvokerInventory(params: {
   generated: number;
   skipped: boolean;
   stats?: ShadowBatchStats;
+  providerStats?: ProviderStats;
+  reason?: string;
 }> {
   const { 
     lang = 'ko', 
@@ -1115,7 +1132,7 @@ export async function backfillProvokerInventory(params: {
   
   const batchSize = Math.min(needed, PROVOKER_CONFIG.BATCH_SIZE_SHADOW);
   
-  const { items, stats } = await generateShadowProvokers({
+  const { items, stats, providerStats, reason } = await generateShadowProvokers({
     region,
     lang,
     limit: batchSize,
@@ -1129,6 +1146,8 @@ export async function backfillProvokerInventory(params: {
     needed,
     generated: items.length,
     skipped: false,
-    stats
+    stats,
+    providerStats,
+    reason
   };
 }
