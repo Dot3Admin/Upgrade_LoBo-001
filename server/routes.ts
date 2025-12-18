@@ -74,6 +74,41 @@ const __dirname = path.dirname(__filename);
 // 🚫 Phase 1: 서버 중복 방지 시스템 (Critical)
 const processedTurnIds = new Set<string>();
 
+// 🎨 ChatGPT 재현 프롬프트 생성 함수
+function generateReproPrompt(partType: string, userPrompt: string, styleGuide: string, emotionHint?: string): string {
+  const partLabels: Record<string, string> = {
+    body: 'BODY BASE ONLY',
+    hair: 'HAIR ONLY',
+    eyes: 'EYES ONLY',
+    mouth: 'MOUTH ONLY',
+    accessory: 'ACCESSORY ONLY'
+  };
+  
+  const partDescriptions: Record<string, string> = {
+    body: `Create a 64x64 pixel-art sprite of an adult face base (skin only), front-facing, centered, neutral expression.
+No hair, no eyes, no mouth, no eyebrows, no accessories—blank face plate with simple shading.`,
+    hair: `Create a 64x64 pixel-art sprite of hair style only, front-facing, centered.
+No face, no eyes, no background—hair asset only with subtle volume shading.`,
+    eyes: `Create a 64x64 pixel-art sprite of eyes only, front-facing, centered.
+No face outline, no mouth, no hair—isolated eye pair with ${emotionHint || 'neutral'} expression.
+DO NOT draw the rest of the face.`,
+    mouth: `Create a 64x64 pixel-art sprite of mouth only, front-facing, centered.
+No face outline, no eyes, no nose—isolated mouth with ${emotionHint || 'neutral'} expression.
+DO NOT draw the rest of the face.`,
+    accessory: `Create a 64x64 pixel-art sprite of accessory only, front-facing, centered.
+No face, no body—isolated accessory item with proper perspective.`
+  };
+
+  const partLabel = partLabels[partType] || 'ASSET';
+  const partDesc = partDescriptions[partType] || `Create a 64x64 pixel-art sprite, front-facing, centered.`;
+
+  return `Cryptopunk pixel art avatar PART: ${partLabel}.
+${partDesc}
+User description: ${userPrompt}
+Style: ${styleGuide} aesthetic, limited palette (8–12 colors), high contrast, chunky pixels, crisp edges, retro game sprite.
+Background: pure white or transparent. Single asset, centered with padding.`;
+}
+
 // 🚫 사용자 메시지 중복 방지 시스템 (내용 기반)
 interface UserMessageEntry {
   userId: string;
@@ -17868,6 +17903,10 @@ ${message || `Tell me about ${ticker}.`}
       const suffixPrompt = `Minimal colors, white/transparent background, centered, single asset only.`;
       const fullPrompt = `${presetPrompt} ${adminPrompt}. ${suffixPrompt}`;
 
+      // ChatGPT 재현 프롬프트 생성
+      const reproPrompt = generateReproPrompt(partType, adminPrompt, styleGuide, emotionHint);
+      const negativePrompt = `photorealistic, 3D render, smooth gradients, blur, anti-aliasing, text, watermark, logo, multiple characters, full body, background scene, shadows, reflections`;
+
       const { getImageProvider } = await import('./imageProviders/providerFactory');
       const provider = getImageProvider(overrideProvider);
 
@@ -17944,6 +17983,8 @@ ${message || `Tell me about ${ticker}.`}
           presetPrompt: presetPrompt,
           suffixPrompt: suffixPrompt,
           finalPrompt: fullPrompt,
+          reproPrompt: reproPrompt,
+          negativePrompt: negativePrompt,
           provider: provider.name,
         }
       });

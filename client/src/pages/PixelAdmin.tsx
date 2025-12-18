@@ -78,6 +78,8 @@ export default function PixelAdmin() {
     presetPrompt: string;
     suffixPrompt: string;
     finalPrompt: string;
+    reproPrompt: string;
+    negativePrompt: string;
     provider: string;
   } | null>(null);
   
@@ -125,7 +127,49 @@ export default function PixelAdmin() {
     const presetText = `2D pixel art, 8-bit retro style, ${stylePreset} aesthetic.`;
     const suffixText = `Minimal colors, white/transparent background, centered, single asset only.`;
     const finalText = `${presetText} ${adminPrompt}. ${suffixText}`;
-    return { presetPrompt: presetText, suffixPrompt: suffixText, finalPrompt: finalText, userPrompt: adminPrompt };
+    
+    const partLabels: Record<string, string> = {
+      body: 'BODY BASE ONLY',
+      hair: 'HAIR ONLY',
+      eyes: 'EYES ONLY',
+      mouth: 'MOUTH ONLY',
+      accessory: 'ACCESSORY ONLY'
+    };
+    
+    const partDescriptions: Record<string, string> = {
+      body: `Create a 64x64 pixel-art sprite of an adult face base (skin only), front-facing, centered, neutral expression.
+No hair, no eyes, no mouth, no eyebrows, no accessories—blank face plate with simple shading.`,
+      hair: `Create a 64x64 pixel-art sprite of hair style only, front-facing, centered.
+No face, no eyes, no background—hair asset only with subtle volume shading.`,
+      eyes: `Create a 64x64 pixel-art sprite of eyes only, front-facing, centered.
+No face outline, no mouth, no hair—isolated eye pair with ${emotionHint || 'neutral'} expression.
+DO NOT draw the rest of the face.`,
+      mouth: `Create a 64x64 pixel-art sprite of mouth only, front-facing, centered.
+No face outline, no eyes, no nose—isolated mouth with ${emotionHint || 'neutral'} expression.
+DO NOT draw the rest of the face.`,
+      accessory: `Create a 64x64 pixel-art sprite of accessory only, front-facing, centered.
+No face, no body—isolated accessory item with proper perspective.`
+    };
+    
+    const partLabel = partLabels[selectedPartType] || 'ASSET';
+    const partDesc = partDescriptions[selectedPartType] || `Create a 64x64 pixel-art sprite, front-facing, centered.`;
+    
+    const reproPromptText = `Cryptopunk pixel art avatar PART: ${partLabel}.
+${partDesc}
+User description: ${adminPrompt}
+Style: ${stylePreset} aesthetic, limited palette (8–12 colors), high contrast, chunky pixels, crisp edges, retro game sprite.
+Background: pure white or transparent. Single asset, centered with padding.`;
+    
+    const negativePromptText = `photorealistic, 3D render, smooth gradients, blur, anti-aliasing, text, watermark, logo, multiple characters, full body, background scene, shadows, reflections`;
+    
+    return { 
+      presetPrompt: presetText, 
+      suffixPrompt: suffixText, 
+      finalPrompt: finalText, 
+      userPrompt: adminPrompt,
+      reproPrompt: reproPromptText,
+      negativePrompt: negativePromptText
+    };
   };
 
   const copyToClipboard = async (text: string) => {
@@ -441,6 +485,34 @@ export default function PixelAdmin() {
                                 </div>
                               </div>
                               
+                              <div className="pt-4 border-t border-pink-500/30 mt-4">
+                                <div className="space-y-3">
+                                  <div className="flex items-center justify-between">
+                                    <Label className="text-pink-300 text-base font-semibold">🎨 ChatGPT 재현 프롬프트</Label>
+                                    <Button size="sm" variant="outline" onClick={() => copyToClipboard(preview.reproPrompt)} className="border-pink-500 text-pink-300 hover:bg-pink-500/20">
+                                      <Copy className="w-3 h-3 mr-1" />
+                                      복사
+                                    </Button>
+                                  </div>
+                                  <p className="text-xs text-pink-200/70">ChatGPT 이미지 생성에서 그대로 사용 가능한 최적화된 프롬프트</p>
+                                  <div className="p-3 bg-pink-900/30 rounded-lg text-sm text-pink-200 font-mono border border-pink-500/30 max-h-48 overflow-y-auto whitespace-pre-wrap">
+                                    {preview.reproPrompt}
+                                  </div>
+                                </div>
+                                
+                                <div className="space-y-2 mt-4">
+                                  <div className="flex items-center justify-between">
+                                    <Label className="text-red-300">❌ 네거티브 프롬프트</Label>
+                                    <Button size="sm" variant="ghost" onClick={() => copyToClipboard(preview.negativePrompt)} className="h-6 px-2 text-red-300">
+                                      <Copy className="w-3 h-3" />
+                                    </Button>
+                                  </div>
+                                  <div className="p-2 bg-red-900/20 rounded-lg text-xs text-red-200/80 font-mono border border-red-500/20">
+                                    {preview.negativePrompt}
+                                  </div>
+                                </div>
+                              </div>
+                              
                               <div className="pt-2 border-t border-slate-700">
                                 <p className="text-xs text-slate-400">
                                   프로바이더: <Badge className="ml-1">{providerData?.currentProvider || 'mock'}</Badge>
@@ -453,6 +525,14 @@ export default function PixelAdmin() {
                                   <div className="text-xs text-yellow-200 font-mono max-h-20 overflow-y-auto">
                                     {lastPromptInfo.finalPrompt}
                                   </div>
+                                  {lastPromptInfo.reproPrompt && (
+                                    <div className="mt-2 pt-2 border-t border-yellow-500/20">
+                                      <p className="text-xs text-pink-300 mb-1">재현 프롬프트:</p>
+                                      <div className="text-xs text-pink-200/80 font-mono max-h-20 overflow-y-auto whitespace-pre-wrap">
+                                        {lastPromptInfo.reproPrompt}
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
                               )}
                             </>
