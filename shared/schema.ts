@@ -3134,6 +3134,11 @@ export const analyticsEvents = pgTable("analytics_events", {
   asn: integer("asn"),
   isDatacenter: boolean("is_datacenter").default(false),
   
+  // Geo v2: source & confidence tracking
+  geoSource: text("geo_source").default("none").notNull(), // cf, ip_lookup, self_reported, none
+  geoConfidence: text("geo_confidence").default("low").notNull(), // high, medium, low
+  geoMeta: jsonb("geo_meta"), // raw headers, lookup provider, etc.
+  
   // 디바이스 정보
   userAgent: text("user_agent"),
   deviceType: text("device_type"), // desktop/mobile/tablet
@@ -3170,10 +3175,19 @@ export const analyticsSessions = pgTable("analytics_sessions", {
   
   // Geo 정보
   ipCountry: text("ip_country"),
+  ipRegion: text("ip_region"),
   ipCity: text("ip_city"),
   selectedCountry: text("selected_country"),
   locale: text("locale"),
   timezone: text("timezone"),
+  
+  // Geo v2: source & confidence tracking
+  geoSource: text("geo_source").default("none").notNull(), // cf, ip_lookup, self_reported, none
+  geoConfidence: text("geo_confidence").default("low").notNull(), // high, medium, low
+  isDatacenter: boolean("is_datacenter").default(false).notNull(),
+  geoFirstEventId: text("geo_first_event_id"), // traceability
+  geoLastUpdatedAt: timestamp("geo_last_updated_at"),
+  geoMeta: jsonb("geo_meta"),
   
   // 디바이스 정보
   deviceType: text("device_type"),

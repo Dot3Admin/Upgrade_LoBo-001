@@ -16510,12 +16510,9 @@ Output only valid JSON, no additional text.`;
           properties,
         },
         {
-          ip: req.headers['x-forwarded-for']?.toString()?.split(',')[0] || req.socket.remoteAddress,
+          req, // Pass full request for geo resolution
           userAgent: req.headers['user-agent'],
           acceptLanguage: req.headers['accept-language']?.toString(),
-          cfCountry: req.headers['cf-ipcountry']?.toString(),
-          cfCity: req.headers['cf-ipcity']?.toString(),
-          cfRegion: req.headers['cf-region']?.toString(),
         }
       );
 

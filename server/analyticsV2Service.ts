@@ -13,6 +13,15 @@ import {
 } from "@shared/schema";
 import { eq, and, gte, lte, sql, desc, asc, or, isNull } from "drizzle-orm";
 import crypto from "crypto";
+import type { Request } from "express";
+import { 
+  resolveGeo, 
+  shouldUpgradeSessionGeo, 
+  type GeoResult, 
+  type GeoSource, 
+  type GeoConfidence,
+  type ClientHints 
+} from "./analytics/geoResolver";
 
 // ============================================================
 // 📊 SUMMON Analytics v2 Service
@@ -113,12 +122,9 @@ interface CollectEventRequest {
 }
 
 interface CollectEventContext {
-  ip?: string;
+  req: Request; // Express request for geo resolution
   userAgent?: string;
   acceptLanguage?: string;
-  cfCountry?: string; // Cloudflare header
-  cfCity?: string;
-  cfRegion?: string;
 }
 
 interface CollectEventResponse {
@@ -171,12 +177,20 @@ export async function collectEvent(
     requestHistory
   );
   
-  // 3. Datacenter city 체크 추가
-  if (isDatacenterCity(context.cfCity)) {
+  // 3. Geo resolution with 3-tier fallback (CF → IP lookup → self-reported)
+  const clientHints: ClientHints = {
+    timezone: request.timezone,
+    lang: request.lang || request.locale,
+    selectedCountry: request.selectedCountry,
+  };
+  const geoResult = resolveGeo(context.req, clientHints);
+  
+  // 4. Datacenter city 체크 추가
+  if (geoResult.isDatacenter) {
     riskFlags.push("datacenter_city");
   }
   
-  // 4. 이벤트 저장 (append-only)
+  // 5. 이벤트 저장 (append-only)
   const eventData: InsertAnalyticsEvent = {
     ts: new Date(request.ts || serverTs),
     eventName: request.eventName,
@@ -192,25 +206,28 @@ export async function collectEvent(
     utmTerm: request.utm?.term,
     selectedCountry: request.selectedCountry,
     locale: request.locale,
-    timezone: request.timezone,
-    ipCountry: context.cfCountry,
-    ipRegion: context.cfRegion,
-    ipCity: context.cfCity,
-    ip: context.ip,
-    isDatacenter: isDatacenterCity(context.cfCity),
+    timezone: geoResult.timezone || request.timezone,
+    ipCountry: geoResult.country,
+    ipRegion: geoResult.region,
+    ipCity: geoResult.city,
+    ip: geoResult.ip,
+    isDatacenter: geoResult.isDatacenter,
+    geoSource: geoResult.geoSource,
+    geoConfidence: geoResult.geoConfidence,
+    geoMeta: geoResult.geoMeta,
     userAgent: context.userAgent,
     deviceType: request.device?.type,
-    lang: request.lang,
+    lang: geoResult.lang || request.lang,
     properties: request.properties || {},
     riskFlags,
   };
   
   await db.insert(analyticsEvents).values(eventData);
   
-  // 5. Lightweight session update
-  await updateSessionOnEvent(visitorId, eventData, riskFlags);
+  // 6. Lightweight session update with geo
+  await updateSessionOnEvent(visitorId, eventData, riskFlags, geoResult);
   
-  // 6. 응답
+  // 7. 응답
   const qualityHint = riskFlags.some(f => ["bot_ua", "too_fast"].includes(f)) 
     ? "bot_suspicious" 
     : "human";
@@ -230,7 +247,8 @@ export async function collectEvent(
 async function updateSessionOnEvent(
   visitorId: string,
   event: InsertAnalyticsEvent,
-  riskFlags: string[]
+  riskFlags: string[],
+  geoResult?: GeoResult
 ): Promise<void> {
   const eventTs = event.ts instanceof Date ? event.ts : new Date(event.ts || Date.now());
   
@@ -249,7 +267,7 @@ async function updateSessionOnEvent(
     (eventTs.getTime() - new Date(lastSession.lastSeenAt).getTime()) > SESSION_TIMEOUT_MS;
   
   if (shouldCreateNewSession) {
-    // 새 세션 생성
+    // 새 세션 생성 with geo v2 fields
     const newSession: InsertAnalyticsSession = {
       visitorId,
       userId: event.userId || null,
@@ -258,11 +276,17 @@ async function updateSessionOnEvent(
       durationSec: 0,
       trafficQuality: determineTrafficQuality(riskFlags, 0, 0),
       isBounce: true, // 시작 시점에는 bounce로 시작
-      ipCountry: event.ipCountry,
-      ipCity: event.ipCity,
+      ipCountry: geoResult?.country || event.ipCountry,
+      ipRegion: geoResult?.region || event.ipRegion,
+      ipCity: geoResult?.city || event.ipCity,
       selectedCountry: event.selectedCountry,
       locale: event.locale,
-      timezone: event.timezone,
+      timezone: geoResult?.timezone || event.timezone,
+      geoSource: geoResult?.geoSource || "none",
+      geoConfidence: geoResult?.geoConfidence || "low",
+      isDatacenter: geoResult?.isDatacenter || false,
+      geoLastUpdatedAt: eventTs,
+      geoMeta: geoResult?.geoMeta || null,
       deviceType: event.deviceType,
       userAgent: event.userAgent,
       entryPath: event.path,
@@ -294,28 +318,51 @@ async function updateSessionOnEvent(
     const trafficQuality = determineTrafficQuality(riskFlags.length > 0 ? riskFlags : (lastSession.riskFlags as string[]) || [], durationSec, newInteractions);
     const isBounce = durationSec < 5 && newInteractions === 0;
     
+    // Geo upgrade logic: only upgrade if new geo is better
+    const shouldUpgradeGeo = geoResult && shouldUpgradeSessionGeo(
+      geoResult.geoSource,
+      geoResult.geoConfidence,
+      (lastSession.geoSource || "none") as GeoSource,
+      (lastSession.geoConfidence || "low") as GeoConfidence
+    );
+    
+    const updateData: Record<string, any> = {
+      lastSeenAt: eventTs,
+      durationSec,
+      trafficQuality,
+      isBounce,
+      interactions: newInteractions,
+      pageViews: lastSession.pageViews + (event.eventName === "page_view" ? 1 : 0),
+      cardClicks: lastSession.cardClicks + (event.eventName === "card_click" ? 1 : 0),
+      searchSubmits: lastSession.searchSubmits + (event.eventName === "search_submit" ? 1 : 0),
+      tabSelects: lastSession.tabSelects + (event.eventName === "tab_select" ? 1 : 0),
+      roomEnters: lastSession.roomEnters + (event.eventName === "room_enter" ? 1 : 0),
+      betClicks: lastSession.betClicks + (event.eventName === "bet_click" ? 1 : 0),
+      handShown: lastSession.handShown + (event.eventName === "hand_shown" ? 1 : 0),
+      handClicks: lastSession.handClicks + (event.eventName.startsWith("hand_click") ? 1 : 0),
+      handClickShuffle: lastSession.handClickShuffle + (event.eventName === "hand_click_shuffle" ? 1 : 0),
+      handClickInsert: lastSession.handClickInsert + (event.eventName === "hand_click_insert" ? 1 : 0),
+      suggestedSubmit: lastSession.suggestedSubmit + (event.eventName === "suggested_question_submit" ? 1 : 0),
+      primaryTab: (event.properties as any)?.tab || lastSession.primaryTab,
+      updatedAt: new Date(),
+    };
+    
+    // Apply geo upgrade if better
+    if (shouldUpgradeGeo) {
+      updateData.ipCountry = geoResult.country;
+      updateData.ipRegion = geoResult.region;
+      updateData.ipCity = geoResult.city;
+      updateData.timezone = geoResult.timezone || lastSession.timezone;
+      updateData.geoSource = geoResult.geoSource;
+      updateData.geoConfidence = geoResult.geoConfidence;
+      updateData.isDatacenter = geoResult.isDatacenter;
+      updateData.geoLastUpdatedAt = eventTs;
+      updateData.geoMeta = geoResult.geoMeta;
+    }
+    
     await db
       .update(analyticsSessions)
-      .set({
-        lastSeenAt: eventTs,
-        durationSec,
-        trafficQuality,
-        isBounce,
-        interactions: newInteractions,
-        pageViews: lastSession.pageViews + (event.eventName === "page_view" ? 1 : 0),
-        cardClicks: lastSession.cardClicks + (event.eventName === "card_click" ? 1 : 0),
-        searchSubmits: lastSession.searchSubmits + (event.eventName === "search_submit" ? 1 : 0),
-        tabSelects: lastSession.tabSelects + (event.eventName === "tab_select" ? 1 : 0),
-        roomEnters: lastSession.roomEnters + (event.eventName === "room_enter" ? 1 : 0),
-        betClicks: lastSession.betClicks + (event.eventName === "bet_click" ? 1 : 0),
-        handShown: lastSession.handShown + (event.eventName === "hand_shown" ? 1 : 0),
-        handClicks: lastSession.handClicks + (event.eventName.startsWith("hand_click") ? 1 : 0),
-        handClickShuffle: lastSession.handClickShuffle + (event.eventName === "hand_click_shuffle" ? 1 : 0),
-        handClickInsert: lastSession.handClickInsert + (event.eventName === "hand_click_insert" ? 1 : 0),
-        suggestedSubmit: lastSession.suggestedSubmit + (event.eventName === "suggested_question_submit" ? 1 : 0),
-        primaryTab: (event.properties as any)?.tab || lastSession.primaryTab,
-        updatedAt: new Date(),
-      })
+      .set(updateData)
       .where(eq(analyticsSessions.id, lastSession.id));
   }
 }
