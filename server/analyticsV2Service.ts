@@ -391,6 +391,15 @@ interface DashboardQuery {
   groupBy?: "day" | "country" | "city" | "tab";
 }
 
+interface GeoStats {
+  sourceDistribution: { cf: number; ip_lookup: number; self_reported: number; none: number };
+  confidenceDistribution: { high: number; medium: number; low: number };
+  datacenterCount: number;
+  datacenterRate: number;
+  totalWithGeo: number;
+  geoRate: number;
+}
+
 interface DashboardResponse {
   summary: AnalyticsDashboardMetrics;
   timeseries: Array<{ date: string; metrics: Partial<AnalyticsDashboardMetrics> }>;
@@ -399,6 +408,7 @@ interface DashboardResponse {
     cities?: Array<{ city: string; metrics: Partial<AnalyticsDashboardMetrics> }>;
     tabs?: Array<{ tab: string; metrics: Partial<AnalyticsDashboardMetrics> }>;
   };
+  geoStats?: GeoStats;
 }
 
 export async function getDashboardData(query: DashboardQuery): Promise<DashboardResponse> {
@@ -535,12 +545,59 @@ export async function getDashboardData(query: DashboardQuery): Promise<Dashboard
     .sort((a, b) => b.metrics.sessions - a.metrics.sessions)
     .slice(0, 20);
   
+  // Breakdown by city
+  const sessionsByCity = sessions.reduce((acc, s) => {
+    const city = s.ipCity || "Unknown";
+    if (!acc[city]) acc[city] = [];
+    acc[city].push(s);
+    return acc;
+  }, {} as Record<string, AnalyticsSession[]>);
+  
+  const cities = Object.entries(sessionsByCity)
+    .map(([city, citySessions]) => ({
+      city,
+      metrics: {
+        visitors: new Set(citySessions.map(s => s.visitorId)).size,
+        sessions: citySessions.length,
+      }
+    }))
+    .sort((a, b) => b.metrics.sessions - a.metrics.sessions)
+    .slice(0, 20);
+  
+  // Geo v2 stats: source distribution, confidence, datacenter rate
+  const geoSourceCounts = { cf: 0, ip_lookup: 0, self_reported: 0, none: 0 };
+  const geoConfidenceCounts = { high: 0, medium: 0, low: 0 };
+  let datacenterCount = 0;
+  let totalWithGeo = 0;
+  
+  for (const s of sessions) {
+    const source = (s.geoSource as keyof typeof geoSourceCounts) || "none";
+    geoSourceCounts[source] = (geoSourceCounts[source] || 0) + 1;
+    
+    const confidence = (s.geoConfidence as keyof typeof geoConfidenceCounts) || "low";
+    geoConfidenceCounts[confidence] = (geoConfidenceCounts[confidence] || 0) + 1;
+    
+    if (s.isDatacenter) datacenterCount++;
+    if (s.ipCountry) totalWithGeo++;
+  }
+  
+  const geoStats: GeoStats = {
+    sourceDistribution: geoSourceCounts,
+    confidenceDistribution: geoConfidenceCounts,
+    datacenterCount,
+    datacenterRate: totalSessions > 0 ? Math.round((datacenterCount / totalSessions) * 100) : 0,
+    totalWithGeo,
+    geoRate: totalSessions > 0 ? Math.round((totalWithGeo / totalSessions) * 100) : 0,
+  };
+  
   return {
     summary,
     timeseries,
     breakdown: {
       countries,
+      cities,
     },
+    geoStats,
   };
 }
 
