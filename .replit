@@ -1,10 +1,10 @@
-modules = ["nodejs-20", "python-3.11", "web", "postgresql-16"]
+modules = ["nodejs-20", "web", "postgresql-16"]
 [agent]
 expertMode = true
 
 [nix]
 channel = "stable-25_05"
-packages = ["freetype", "gumbo", "harfbuzz", "jbig2dec", "libjpeg_turbo", "libreoffice", "mupdf", "openjpeg", "poppler", "poppler_utils", "postgresql", "swig", "tesseract", "xcbuild"]
+packages = ["postgresql"]
 
 [workflows]
 runButton = "Project"
@@ -47,3 +47,4 @@ GEO_HASH_SALT = "lobo_geo_salt_2024_secure_random_string"
 IPAPI_BASE_URL = "https://ipapi.co"
 IPAPI_DAILY_GUARD = "900"
 GEO_CACHE_TTL_HOURS = "24"
+DOC_PIPELINE_ENABLED = "false"

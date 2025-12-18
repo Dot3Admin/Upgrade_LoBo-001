@@ -12,6 +12,24 @@ import { storage } from './storage';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
+// ============================================================
+// 🚫 Document Pipeline Feature Flag
+// ============================================================
+// When DOC_PIPELINE_ENABLED=false, document processing is disabled
+// to reduce deployment size (no libreoffice/tesseract/poppler needed)
+const DOC_PIPELINE_ENABLED = process.env.DOC_PIPELINE_ENABLED === 'true';
+
+export function isDocPipelineEnabled(): boolean {
+  return DOC_PIPELINE_ENABLED;
+}
+
+export class DocPipelineDisabledError extends Error {
+  constructor() {
+    super('Document processing is disabled in this deployment. Set DOC_PIPELINE_ENABLED=true to enable.');
+    this.name = 'DocPipelineDisabledError';
+  }
+}
+
 interface ProcessedDocument {
   text: string;
   tables: any[];
@@ -30,6 +48,15 @@ interface RAGChunk {
 }
 
 export async function processDocument(filePath: string, documentId: number, agentId: number, originalName?: string): Promise<{ success: boolean; chunks?: number; text?: string; analysis?: any; error?: string }> {
+  // Guard: Check if document pipeline is enabled
+  if (!DOC_PIPELINE_ENABLED) {
+    console.log(`[DocProcessor] ⛔ Document pipeline disabled (DOC_PIPELINE_ENABLED=${DOC_PIPELINE_ENABLED})`);
+    return { 
+      success: false, 
+      error: 'Document processing is disabled in this deployment. Contact administrator to enable.' 
+    };
+  }
+
   try {
     const startTime = Date.now();
     console.log(`\n${'='.repeat(80)}`);
