@@ -17,6 +17,9 @@ import {
   ResponsiveContainer,
   AreaChart,
   Area,
+  FunnelChart,
+  Funnel,
+  LabelList,
 } from "recharts";
 import {
   ArrowLeft,
@@ -34,6 +37,11 @@ import {
   DollarSign,
   Cpu,
   Zap,
+  Hand,
+  Filter,
+  Beaker,
+  Bot,
+  UserCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,6 +53,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const COLORS = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#06B6D4", "#84CC16"];
 
@@ -114,9 +123,45 @@ interface RetentionData {
   day30: number;
 }
 
+// Analytics v2 Types
+type TrafficQuality = "engaged_human" | "human" | "all_traffic" | "bot_suspicious";
+
+interface V2DashboardMetrics {
+  visitors: number;
+  sessions: number;
+  avgSessionDurationSec: number;
+  pageViews: number;
+  interactions: number;
+  cardClicks: number;
+  searchSubmits: number;
+  betClicks: number;
+  handShown: number;
+  handClicks: number;
+  suggestedSubmit: number;
+  bounceSessions: number;
+  bounceRate: number;
+  returningVisitors: number;
+  returnRate: number;
+  handClickRate: number;
+  suggestedSubmitRate: number;
+  geoMismatchRate?: number;
+}
+
+interface V2DashboardResponse {
+  summary: V2DashboardMetrics;
+  timeseries: Array<{ date: string; metrics: Partial<V2DashboardMetrics> }>;
+  breakdown: {
+    countries?: Array<{ country: string; metrics: Partial<V2DashboardMetrics> }>;
+    cities?: Array<{ city: string; metrics: Partial<V2DashboardMetrics> }>;
+    tabs?: Array<{ tab: string; metrics: Partial<V2DashboardMetrics> }>;
+  };
+}
+
 export default function SummonAnalyticsDashboard() {
   const [, setLocation] = useLocation();
-  const [dateRange, setDateRange] = useState<"7d" | "30d" | "90d" | "all">("90d");
+  const [dateRange, setDateRange] = useState<"7d" | "30d" | "90d" | "all">("7d");
+  const [dashboardTab, setDashboardTab] = useState<"legacy" | "beta">("legacy");
+  const [trafficQuality, setTrafficQuality] = useState<TrafficQuality>("engaged_human");
 
   const { data: summary, isLoading: summaryLoading } = useQuery<AnalyticsSummary>({
     queryKey: ["/api/summon/analytics/summary", dateRange],
@@ -145,6 +190,46 @@ export default function SummonAnalyticsDashboard() {
   const { data: costData, isLoading: costLoading } = useQuery<CostData>({
     queryKey: [`/api/summon/analytics/costs?dateRange=${dateRange}`],
   });
+
+  // Analytics v2 Query
+  const v2DateRange = useMemo(() => {
+    const now = new Date();
+    const to = now.toISOString();
+    let from: Date;
+    switch (dateRange) {
+      case "7d": from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000); break;
+      case "30d": from = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000); break;
+      case "90d": from = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000); break;
+      default: from = new Date("2024-01-01");
+    }
+    return { from: from.toISOString(), to };
+  }, [dateRange]);
+
+  const { data: v2Data, isLoading: v2Loading } = useQuery<V2DashboardResponse>({
+    queryKey: ["/api/v2/analytics/dashboard", trafficQuality, v2DateRange.from, v2DateRange.to],
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        trafficQuality,
+        from: v2DateRange.from,
+        to: v2DateRange.to,
+        geoMode: "selected",
+      });
+      const res = await fetch(`/api/v2/analytics/dashboard?${params}`);
+      if (!res.ok) throw new Error("Failed to fetch v2 analytics");
+      return res.json();
+    },
+    enabled: dashboardTab === "beta",
+  });
+
+  // Hand funnel data for visualization
+  const handFunnelData = useMemo(() => {
+    if (!v2Data?.summary) return [];
+    return [
+      { name: "손아이콘 표시", value: v2Data.summary.handShown, fill: "#3B82F6" },
+      { name: "클릭", value: v2Data.summary.handClicks, fill: "#10B981" },
+      { name: "질문 제출", value: v2Data.summary.suggestedSubmit, fill: "#F59E0B" },
+    ];
+  }, [v2Data]);
 
   const formatDuration = (seconds: number) => {
     if (seconds < 60) return `${Math.round(seconds)}초`;
@@ -179,6 +264,28 @@ export default function SummonAnalyticsDashboard() {
             </div>
           </div>
           <div className="flex items-center gap-3">
+            {dashboardTab === "beta" && (
+              <Select value={trafficQuality} onValueChange={(v) => setTrafficQuality(v as TrafficQuality)}>
+                <SelectTrigger className="w-[180px] bg-slate-800 border-slate-700" data-testid="select-traffic-quality">
+                  <Filter className="w-4 h-4 mr-2" />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="engaged_human">
+                    <span className="flex items-center gap-2"><UserCheck className="w-4 h-4 text-green-400" /> 참여 사용자</span>
+                  </SelectItem>
+                  <SelectItem value="human">
+                    <span className="flex items-center gap-2"><Users className="w-4 h-4 text-blue-400" /> 전체 사용자</span>
+                  </SelectItem>
+                  <SelectItem value="all_traffic">
+                    <span className="flex items-center gap-2"><Globe className="w-4 h-4 text-yellow-400" /> 전체 트래픽</span>
+                  </SelectItem>
+                  <SelectItem value="bot_suspicious">
+                    <span className="flex items-center gap-2"><Bot className="w-4 h-4 text-red-400" /> 봇/의심</span>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            )}
             <Select value={dateRange} onValueChange={(v) => setDateRange(v as typeof dateRange)}>
               <SelectTrigger className="w-[140px] bg-slate-800 border-slate-700" data-testid="select-date-range">
                 <Calendar className="w-4 h-4 mr-2" />
@@ -193,6 +300,22 @@ export default function SummonAnalyticsDashboard() {
             </Select>
           </div>
         </div>
+
+        {/* Dashboard Tabs */}
+        <Tabs value={dashboardTab} onValueChange={(v) => setDashboardTab(v as "legacy" | "beta")}>
+          <TabsList className="bg-slate-800 border border-slate-700">
+            <TabsTrigger value="legacy" className="data-[state=active]:bg-slate-700" data-testid="tab-legacy">
+              <BarChart3 className="w-4 h-4 mr-2" />
+              기존 대시보드
+            </TabsTrigger>
+            <TabsTrigger value="beta" className="data-[state=active]:bg-green-600" data-testid="tab-beta">
+              <Beaker className="w-4 h-4 mr-2" />
+              Beta (v2)
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Legacy Tab Content */}
+          <TabsContent value="legacy" className="space-y-6 mt-6">
 
         {/* Summary Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
@@ -731,6 +854,248 @@ export default function SummonAnalyticsDashboard() {
             </Card>
           </div>
         </div>
+          </TabsContent>
+
+          {/* Beta Tab Content - Analytics v2 */}
+          <TabsContent value="beta" className="space-y-6 mt-6">
+            {/* v2 Info Banner */}
+            <div className="p-4 rounded-lg bg-green-900/30 border border-green-500/50 flex items-center gap-3">
+              <Beaker className="w-5 h-5 text-green-400" />
+              <div>
+                <p className="text-green-300 font-medium">Analytics v2 Beta</p>
+                <p className="text-green-400/70 text-sm">정확한 세션 시간, 봇 분리, 손아이콘 퍼널 추적이 가능한 새로운 분석 시스템입니다.</p>
+              </div>
+            </div>
+
+            {/* v2 Summary Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+              <Card className="bg-slate-800/50 border-green-500/30" data-testid="v2-card-visitors">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-slate-400 flex items-center gap-2">
+                    <Users className="w-4 h-4 text-green-400" />
+                    방문자
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {v2Loading ? (
+                    <Skeleton className="h-8 w-20 bg-slate-700" />
+                  ) : (
+                    <div className="text-2xl font-bold text-green-400">{formatNumber(v2Data?.summary.visitors || 0)}</div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="bg-slate-800/50 border-green-500/30" data-testid="v2-card-sessions">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-slate-400 flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4 text-green-400" />
+                    세션
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {v2Loading ? (
+                    <Skeleton className="h-8 w-20 bg-slate-700" />
+                  ) : (
+                    <div className="text-2xl font-bold">{formatNumber(v2Data?.summary.sessions || 0)}</div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="bg-slate-800/50 border-green-500/30" data-testid="v2-card-duration">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-slate-400 flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-green-400" />
+                    평균 체류시간
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {v2Loading ? (
+                    <Skeleton className="h-8 w-20 bg-slate-700" />
+                  ) : (
+                    <div className="text-2xl font-bold text-emerald-400">{formatDuration(v2Data?.summary.avgSessionDurationSec || 0)}</div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="bg-slate-800/50 border-green-500/30" data-testid="v2-card-bounce">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-slate-400 flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-green-400" />
+                    이탈률
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {v2Loading ? (
+                    <Skeleton className="h-8 w-20 bg-slate-700" />
+                  ) : (
+                    <div className="text-2xl font-bold text-orange-400">{v2Data?.summary.bounceRate || 0}%</div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="bg-slate-800/50 border-green-500/30" data-testid="v2-card-interactions">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-slate-400 flex items-center gap-2">
+                    <MousePointer className="w-4 h-4 text-green-400" />
+                    인터랙션
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {v2Loading ? (
+                    <Skeleton className="h-8 w-20 bg-slate-700" />
+                  ) : (
+                    <div className="text-2xl font-bold">{formatNumber(v2Data?.summary.interactions || 0)}</div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="bg-slate-800/50 border-green-500/30" data-testid="v2-card-return-rate">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-slate-400 flex items-center gap-2">
+                    <RefreshCw className="w-4 h-4 text-green-400" />
+                    재방문률
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {v2Loading ? (
+                    <Skeleton className="h-8 w-20 bg-slate-700" />
+                  ) : (
+                    <div className="text-2xl font-bold text-cyan-400">{v2Data?.summary.returnRate || 0}%</div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Hand Funnel Section */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="bg-slate-800/50 border-green-500/30" data-testid="v2-hand-funnel">
+                <CardHeader>
+                  <CardTitle className="text-lg text-green-300 flex items-center gap-2">
+                    <Hand className="w-5 h-5" />
+                    손아이콘 퍼널
+                  </CardTitle>
+                  <CardDescription className="text-slate-400">표시 → 클릭 → 제출 전환율</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {v2Loading ? (
+                    <Skeleton className="h-[200px] w-full bg-slate-700" />
+                  ) : (
+                    <div className="space-y-4">
+                      {handFunnelData.map((item, index) => (
+                        <div key={item.name} className="space-y-2">
+                          <div className="flex justify-between items-center">
+                            <span className="text-sm text-slate-300">{item.name}</span>
+                            <span className="text-sm font-bold" style={{ color: item.fill }}>{formatNumber(item.value)}</span>
+                          </div>
+                          <div className="h-3 bg-slate-700 rounded-full overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-500"
+                              style={{
+                                width: `${handFunnelData[0]?.value > 0 ? (item.value / handFunnelData[0].value) * 100 : 0}%`,
+                                backgroundColor: item.fill,
+                              }}
+                            />
+                          </div>
+                          {index > 0 && handFunnelData[index - 1]?.value > 0 && (
+                            <div className="text-xs text-slate-500 text-right">
+                              전환율: {((item.value / handFunnelData[index - 1].value) * 100).toFixed(1)}%
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                      {handFunnelData.every(d => d.value === 0) && (
+                        <div className="text-center text-slate-500 py-8">아직 손아이콘 데이터가 없습니다</div>
+                      )}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* v2 Conversion Rates */}
+              <Card className="bg-slate-800/50 border-green-500/30" data-testid="v2-conversion-rates">
+                <CardHeader>
+                  <CardTitle className="text-lg text-green-300 flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5" />
+                    전환율 지표
+                  </CardTitle>
+                  <CardDescription className="text-slate-400">주요 퍼널 전환율</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {v2Loading ? (
+                    <Skeleton className="h-[200px] w-full bg-slate-700" />
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="p-4 rounded-lg bg-slate-700/30 border border-slate-600">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-slate-300">손아이콘 클릭률</span>
+                          <span className="text-xl font-bold text-blue-400">{v2Data?.summary.handClickRate || 0}%</span>
+                        </div>
+                        <p className="text-xs text-slate-500">손아이콘 표시 → 클릭</p>
+                      </div>
+                      <div className="p-4 rounded-lg bg-slate-700/30 border border-slate-600">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-slate-300">제안 질문 제출률</span>
+                          <span className="text-xl font-bold text-green-400">{v2Data?.summary.suggestedSubmitRate || 0}%</span>
+                        </div>
+                        <p className="text-xs text-slate-500">클릭 → 질문 제출</p>
+                      </div>
+                      <div className="p-4 rounded-lg bg-slate-700/30 border border-slate-600">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-slate-300">전체 전환율</span>
+                          <span className="text-xl font-bold text-purple-400">
+                            {v2Data?.summary.handShown && v2Data.summary.handShown > 0
+                              ? ((v2Data.summary.suggestedSubmit / v2Data.summary.handShown) * 100).toFixed(1)
+                              : 0}%
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500">표시 → 제출 (전체)</p>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* v2 Interaction Breakdown */}
+            <Card className="bg-slate-800/50 border-green-500/30" data-testid="v2-interactions-breakdown">
+              <CardHeader>
+                <CardTitle className="text-lg text-green-300 flex items-center gap-2">
+                  <Activity className="w-5 h-5" />
+                  상호작용 분석
+                </CardTitle>
+                <CardDescription className="text-slate-400">사용자 행동 유형별 분석</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {v2Loading ? (
+                  <Skeleton className="h-[150px] w-full bg-slate-700" />
+                ) : (
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                    <div className="p-4 rounded-lg bg-slate-700/30 text-center border border-slate-600">
+                      <div className="text-2xl font-bold text-blue-400">{formatNumber(v2Data?.summary.pageViews || 0)}</div>
+                      <div className="text-xs text-slate-400 mt-1">페이지뷰</div>
+                    </div>
+                    <div className="p-4 rounded-lg bg-slate-700/30 text-center border border-slate-600">
+                      <div className="text-2xl font-bold text-purple-400">{formatNumber(v2Data?.summary.cardClicks || 0)}</div>
+                      <div className="text-xs text-slate-400 mt-1">카드 클릭</div>
+                    </div>
+                    <div className="p-4 rounded-lg bg-slate-700/30 text-center border border-slate-600">
+                      <div className="text-2xl font-bold text-cyan-400">{formatNumber(v2Data?.summary.searchSubmits || 0)}</div>
+                      <div className="text-xs text-slate-400 mt-1">검색 제출</div>
+                    </div>
+                    <div className="p-4 rounded-lg bg-slate-700/30 text-center border border-slate-600">
+                      <div className="text-2xl font-bold text-yellow-400">{formatNumber(v2Data?.summary.betClicks || 0)}</div>
+                      <div className="text-xs text-slate-400 mt-1">베팅 클릭</div>
+                    </div>
+                    <div className="p-4 rounded-lg bg-slate-700/30 text-center border border-slate-600">
+                      <div className="text-2xl font-bold text-red-400">{formatNumber(v2Data?.summary.bounceSessions || 0)}</div>
+                      <div className="text-xs text-slate-400 mt-1">이탈 세션</div>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );
