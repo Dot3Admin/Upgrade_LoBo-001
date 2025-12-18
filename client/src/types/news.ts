@@ -119,9 +119,11 @@ export type QuestionSource = "PERSPECTIVES" | "PROVOKER" | "FALLBACK";
 export interface SuggestedQuestion {
   text: string;
   source: QuestionSource;
-  badge?: "UNVERIFIED";
+  badge?: "UNVERIFIED" | "GLOBAL";
   disclaimerShort?: string;
   provokerId?: string;
+  isGlobal?: boolean;  // Step 9: Global-to-Local marker
+  globalBadge?: '🇺🇸' | '🌎';  // Step 9: Visual badge
 }
 
 export interface ProvokerQueueItem {
@@ -132,6 +134,9 @@ export interface ProvokerQueueItem {
   badge: string;
   disclaimerShort: string;
   createdAt: string;
+  isGlobal?: boolean;  // Step 9: Global-to-Local marker
+  globalBadge?: '🇺🇸' | '🌎';  // Step 9: Visual badge
+  region?: 'KR' | 'US';  // Step 9: Source region
 }
 
 // Client-side safety filter for provoker items

@@ -493,16 +493,37 @@ export async function fetchMultiRegionShadowSources(options?: {
   }));
   
   // Calculate target counts based on ratio
-  const targetDomestic = Math.ceil(targetCount * domesticRatio);
-  const targetGlobal = Math.ceil(targetCount * globalRatio);
+  let targetDomestic = Math.round(targetCount * domesticRatio);
+  let targetGlobal = Math.round(targetCount * globalRatio);
   
   // Apply recency filter to both
   const krFiltered = filterByRecency(krResult.sources);
   const usFiltered = filterByRecency(usSourcesMarked);
   
   console.log(`[MULTI-REGION] After recency filter: KR=${krFiltered.filtered.length}, US=${usFiltered.filtered.length}`);
+  console.log(`[MULTI-REGION] Target allocation: KR=${targetDomestic}, US=${targetGlobal}`);
   
-  // Shuffle and slice to ratio
+  // Handle underflow: redistribute quota when one region has insufficient sources
+  const availableKr = krFiltered.filtered.length;
+  const availableUs = usFiltered.filtered.length;
+  
+  if (availableKr < targetDomestic) {
+    // KR underflow: give extra slots to US
+    const shortfall = targetDomestic - availableKr;
+    targetDomestic = availableKr;
+    targetGlobal = Math.min(targetGlobal + shortfall, availableUs);
+    console.log(`[MULTI-REGION] KR underflow (${shortfall}), reallocated to US: ${targetGlobal}`);
+  }
+  
+  if (availableUs < targetGlobal) {
+    // US underflow: give extra slots to KR
+    const shortfall = targetGlobal - availableUs;
+    targetGlobal = availableUs;
+    targetDomestic = Math.min(targetDomestic + shortfall, availableKr);
+    console.log(`[MULTI-REGION] US underflow (${shortfall}), reallocated to KR: ${targetDomestic}`);
+  }
+  
+  // Shuffle and slice to enforced ratio with fallback
   const shuffledKr = shuffleArray([...krFiltered.filtered]).slice(0, targetDomestic);
   const shuffledUs = shuffleArray([...usFiltered.filtered]).slice(0, targetGlobal);
   

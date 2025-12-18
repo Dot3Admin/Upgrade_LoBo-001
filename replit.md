@@ -43,6 +43,7 @@ Key features include:
 -   **Category Content Filtering**: `excludeKeywords` in `NEWS_CONFIG` filters off-topic articles.
 -   **News Card Snapshot System**: Preserves original news card context for shared conversation rooms, storing full news card data in `groupChats` table.
 -   **Dynamic Casting System (Step 8)**: Category-based persona auto-selection for provoker debates. Five persona pools (POLITICS, ECONOMY, ENTERTAINMENT, SOCIETY, TECH) with distinct characters. SOCIETY fallback prevents politicians from appearing in entertainment topics. Features keyword-based category inference, wildcard observer injection, and character-specific sample phrases for authentic dialogue.
+-   **Global-to-Local Sourcing System (Step 9)**: Multi-region news sourcing from both Korea (KR) and US, with 60:40 domestic/global ratio. Features LLM-powered Global Relevance Filter that rejects US-local content (NFL, local politics) while accepting globally relevant topics (Nvidia, Tesla, Trump). Includes Global-to-Local Translation that reframes English topics from Korean perspective (e.g., "서학개미 비상!" for stock drops). Visual badges (🇺🇸, 🌎) mark global content.
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.
