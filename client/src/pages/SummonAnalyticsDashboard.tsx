@@ -903,85 +903,122 @@ export default function SummonAnalyticsDashboard() {
             </div>
 
             {/* Geo v2 Stats - Source Distribution */}
-            {v2Data?.geoStats && (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <Card className="bg-slate-800/50 border-blue-500/30" data-testid="geo-stat-rate">
-                  <CardHeader className="pb-2">
-                    <CardDescription className="text-slate-400 flex items-center gap-2">
-                      <Globe className="w-4 h-4 text-blue-400" />
-                      Geo 수집률
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold text-blue-400">{v2Data.geoStats.geoRate}%</div>
-                    <div className="text-xs text-slate-500">{v2Data.geoStats.totalWithGeo} / {v2Data.summary.sessions} 세션</div>
-                  </CardContent>
-                </Card>
-                
-                <Card className="bg-slate-800/50 border-purple-500/30" data-testid="geo-stat-source">
-                  <CardHeader className="pb-2">
-                    <CardDescription className="text-slate-400 flex items-center gap-2">
-                      <MapPin className="w-4 h-4 text-purple-400" />
-                      Geo 소스 분포
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-green-400">CF</span>
-                      <span>{v2Data.geoStats.sourceDistribution.cf}</span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-blue-400">IP Lookup</span>
-                      <span>{v2Data.geoStats.sourceDistribution.ip_lookup}</span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-yellow-400">Self-reported</span>
-                      <span>{v2Data.geoStats.sourceDistribution.self_reported}</span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-slate-500">None</span>
-                      <span>{v2Data.geoStats.sourceDistribution.none}</span>
-                    </div>
-                  </CardContent>
-                </Card>
-                
-                <Card className="bg-slate-800/50 border-cyan-500/30" data-testid="geo-stat-confidence">
-                  <CardHeader className="pb-2">
-                    <CardDescription className="text-slate-400 flex items-center gap-2">
-                      <Shield className="w-4 h-4 text-cyan-400" />
-                      신뢰도 분포
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-1">
-                    <div className="flex justify-between text-xs">
-                      <span className="text-green-400">High</span>
-                      <span>{v2Data.geoStats.confidenceDistribution.high}</span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-yellow-400">Medium</span>
-                      <span>{v2Data.geoStats.confidenceDistribution.medium}</span>
-                    </div>
-                    <div className="flex justify-between text-xs">
-                      <span className="text-red-400">Low</span>
-                      <span>{v2Data.geoStats.confidenceDistribution.low}</span>
-                    </div>
-                  </CardContent>
-                </Card>
-                
-                <Card className="bg-slate-800/50 border-orange-500/30" data-testid="geo-stat-datacenter">
-                  <CardHeader className="pb-2">
-                    <CardDescription className="text-slate-400 flex items-center gap-2">
-                      <Server className="w-4 h-4 text-orange-400" />
-                      데이터센터 의심
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold text-orange-400">{v2Data.geoStats.datacenterRate}%</div>
-                    <div className="text-xs text-slate-500">{v2Data.geoStats.datacenterCount} 세션</div>
-                  </CardContent>
-                </Card>
-              </div>
-            )}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <Card className="bg-slate-800/50 border-blue-500/30" data-testid="geo-stat-rate">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-slate-400 flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-blue-400" />
+                    Geo 수집률
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {v2Loading ? (
+                    <>
+                      <Skeleton className="h-8 w-16 bg-slate-700" />
+                      <Skeleton className="h-3 w-24 bg-slate-700 mt-1" />
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-2xl font-bold text-blue-400">{v2Data?.geoStats?.geoRate || 0}%</div>
+                      <div className="text-xs text-slate-500">{v2Data?.geoStats?.totalWithGeo || 0} / {v2Data?.summary?.sessions || 0} 세션</div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-slate-800/50 border-purple-500/30" data-testid="geo-stat-source">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-slate-400 flex items-center gap-2">
+                    <MapPin className="w-4 h-4 text-purple-400" />
+                    Geo 소스 분포
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-1">
+                  {v2Loading ? (
+                    <>
+                      <Skeleton className="h-3 w-full bg-slate-700" />
+                      <Skeleton className="h-3 w-full bg-slate-700" />
+                      <Skeleton className="h-3 w-full bg-slate-700" />
+                      <Skeleton className="h-3 w-full bg-slate-700" />
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-green-400">CF</span>
+                        <span>{v2Data?.geoStats?.sourceDistribution?.cf || 0}</span>
+                      </div>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-blue-400">IP Lookup</span>
+                        <span>{v2Data?.geoStats?.sourceDistribution?.ip_lookup || 0}</span>
+                      </div>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-yellow-400">Self-reported</span>
+                        <span>{v2Data?.geoStats?.sourceDistribution?.self_reported || 0}</span>
+                      </div>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-slate-500">None</span>
+                        <span>{v2Data?.geoStats?.sourceDistribution?.none || 0}</span>
+                      </div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-slate-800/50 border-cyan-500/30" data-testid="geo-stat-confidence">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-slate-400 flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-cyan-400" />
+                    신뢰도 분포
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-1">
+                  {v2Loading ? (
+                    <>
+                      <Skeleton className="h-3 w-full bg-slate-700" />
+                      <Skeleton className="h-3 w-full bg-slate-700" />
+                      <Skeleton className="h-3 w-full bg-slate-700" />
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-green-400">High</span>
+                        <span>{v2Data?.geoStats?.confidenceDistribution?.high || 0}</span>
+                      </div>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-yellow-400">Medium</span>
+                        <span>{v2Data?.geoStats?.confidenceDistribution?.medium || 0}</span>
+                      </div>
+                      <div className="flex justify-between text-xs">
+                        <span className="text-red-400">Low</span>
+                        <span>{v2Data?.geoStats?.confidenceDistribution?.low || 0}</span>
+                      </div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+              
+              <Card className="bg-slate-800/50 border-orange-500/30" data-testid="geo-stat-datacenter">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-slate-400 flex items-center gap-2">
+                    <Server className="w-4 h-4 text-orange-400" />
+                    데이터센터 의심
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {v2Loading ? (
+                    <>
+                      <Skeleton className="h-8 w-16 bg-slate-700" />
+                      <Skeleton className="h-3 w-20 bg-slate-700 mt-1" />
+                    </>
+                  ) : (
+                    <>
+                      <div className="text-2xl font-bold text-orange-400">{v2Data?.geoStats?.datacenterRate || 0}%</div>
+                      <div className="text-xs text-slate-500">{v2Data?.geoStats?.datacenterCount || 0} 세션</div>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
 
             {/* v2 Summary Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
