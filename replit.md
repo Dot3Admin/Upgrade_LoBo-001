@@ -34,6 +34,7 @@ Key features include:
 -   **Gamified Prediction Market (Ghost Wallet System)**: Anonymous betting on news outcomes using virtual MANA currency, with 6 betting types, dynamic parimutuel odds, and tier progression.
 -   **Dynamic Pixel Avatar System**: Admin-managed 64x64 pixel art character creation with a pluggable image provider architecture (DALL-E 3, GPT-image-1, MockProvider) and Sharp-based pixelization.
 -   **SUMMON Analytics Dashboard**: Comprehensive user engagement tracking with PostgreSQL (`summon_analytics`, `summon_sessions` tables).
+-   **Analytics v2 System**: Event-based tracking with server-side sessionization (30min inactivity timeout), bot detection via evidence-based risk flags (bot_ua, too_fast, datacenter_city), traffic quality filtering (engaged_human/human/all_traffic/bot_suspicious), hand icon funnel tracking (hand_shown → hand_click → suggested_submit with SHA-256 question hashing), and hourly pre-computed aggregations.
 -   **Enhanced RSS News Card Quality**: Improved news card generation with RSS descriptions, category-based templates, and `verdictQuestion` generation for chatbots.
 -   **SUMMON Content Engine v2.0 "The Big 5"**: Restructured with master `NEWS_CONFIG` object and FIXED/DYNAMIC source types for various news categories.
 -   **AI Viral Hook Generator**: Uses Gemini 2.0 Flash Lite to transform RSS titles into provocative Korean hooks.
