@@ -2980,6 +2980,8 @@ export const provokerItems = pgTable("provoker_items", {
   badge: text("badge").default('NEW'), // UNVERIFIED | NEW | HOT (Shadow 표시용)
   disclaimerShort: text("disclaimer_short"), // '※ 확인 안 된 썰일 수 있음' 등
   suggestedQuestions: jsonb("suggested_questions").default([]), // 손 아이콘용 연관 질문 5개 리스트
+  sourceTitle: text("source_title"), // 🌐 Phase 6: 원본 소스 제목 (투명성)
+  sourcePublishedAt: timestamp("source_published_at"), // 🌐 Phase 6: 원본 발행일 (최신성 검증)
   createdAt: timestamp("created_at").defaultNow().notNull(),
   expiresAt: timestamp("expires_at").notNull(), // created_at + 48h (회전율 증가)
 }, (table) => ({
