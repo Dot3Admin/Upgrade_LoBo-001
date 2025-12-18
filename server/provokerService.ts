@@ -188,7 +188,7 @@ export async function createProvoker(params: {
       lang: params.lang || 'ko',
       region: params.region || 'KR',
       sourceKind: params.sourceKind || 'unknown',
-      sourceRef: params.sourceRef || null,
+      sourceRef: params.sourceRef, // 이미 검증됨 (NOT NULL)
       riskLevel: params.riskLevel || 'low',
       fingerprint,
       expiresAt,
