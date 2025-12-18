@@ -20,6 +20,22 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 // ============================================
 
 const TTL_HOURS = 72; // 72시간 후 만료
+
+/**
+ * URL 유효성 검사 헬퍼
+ * @returns true if valid URL with http/https scheme
+ */
+export function isValidUrl(urlString: string | undefined | null): boolean {
+  if (!urlString || typeof urlString !== 'string' || urlString.trim().length === 0) {
+    return false;
+  }
+  try {
+    const url = new URL(urlString.trim());
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
 const BATCH_SIZE = 10; // 한 번에 생성할 provoker 수
 const FRESH_HOURS = 24; // "신선한" 기준 (최근 24시간)
 
@@ -379,57 +395,198 @@ async function isDuplicateInDB(text: string, fingerprint: string, lang: string):
 }
 
 /**
+ * 뉴스 기사 입력 인터페이스 (URL 기반 생성용)
+ */
+export interface NewsSource {
+  url: string;       // 원문 링크 (source_ref로 저장됨)
+  title: string;     // RSS 원본 제목
+  pubDate?: string;  // 발행일
+}
+
+/**
+ * Grounded Provoker 생성 프롬프트 (뉴스 기사 기반)
+ */
+function buildGroundedProvokerPrompt(news: NewsSource, category: string, lang: string): string {
+  const today = new Date();
+  const dateStr = today.toISOString().split('T')[0];
+  const year = today.getFullYear();
+  
+  const langInstructions = lang === 'ko' 
+    ? `
+- 반드시 한국어로 작성
+- 반말 사용 (친구끼리 수다 톤)
+- "~카더라", "~썰" 같은 표현 사용 권장
+- 이모지 1개 포함
+`
+    : `
+- Write in English
+- Use casual/informal tone
+- Include 1 emoji
+`;
+
+  return `
+You are a "Community Lurker" persona. Generate ONE provocative question GROUNDED in the following news article.
+
+**GROUNDING SOURCE (MUST USE):**
+- Title: "${news.title}"
+- Published: ${news.pubDate || 'Recent'}
+- URL: ${news.url}
+
+**TODAY: ${dateStr} (${year})**
+
+**FORMAT (STRICT):**
+- 2-3 sentences (50-120 characters)
+- Structure: [Rumor Context from Article] + [Anxiety/Reaction] + [Question?]
+- MUST end with "?"
+- Category: ${category}
+${langInstructions}
+
+**GROUNDING RULES (MANDATORY):**
+1. Question MUST be directly related to the news article above
+2. Extract key facts/claims from the title and turn them into provocative questions
+3. DO NOT invent facts not implied by the article
+4. Add community speculation angle ("카더라", "rumor has it")
+
+**SAFETY RULES:**
+1. NO personal identity speculation
+2. NO crime assertions
+3. Questions ONLY - no declarative statements as fact
+
+OUTPUT: Return ONLY the provocative question text, nothing else.
+`;
+}
+
+/**
+ * Grounded Provoker 생성 (뉴스 기사 기반)
+ */
+async function generateGroundedProvoker(
+  news: NewsSource, 
+  category: string, 
+  lang: string = 'ko'
+): Promise<string | null> {
+  try {
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+    
+    const prompt = buildGroundedProvokerPrompt(news, category, lang);
+    const result = await model.generateContent(prompt);
+    const response = result.response;
+    const text = response.text().trim();
+    
+    if (!text.endsWith('?')) {
+      console.log('[PROVOKER] Generated text does not end with ?, discarding');
+      return null;
+    }
+    
+    if (text.length < 30 || text.length > 220) {
+      console.log(`[PROVOKER] Text length ${text.length} out of range, discarding`);
+      return null;
+    }
+    
+    return text;
+  } catch (error) {
+    console.error('[PROVOKER] Grounded generation error:', error);
+    return null;
+  }
+}
+
+/**
  * 배치로 Provoker 생성 (스케줄러용)
- * 뉴스 카드 + 기존 DB provoker와 중복 체크 후 저장
+ * 
+ * [v2] 뉴스 URL 기반 Grounded 생성 지원
+ * - newsSources가 있으면 URL 기반 생성 (권장)
+ * - topics만 있으면 레거시 모드 (deprecated)
  */
 export async function generateProvokerBatch(params: {
-  topics: string[];
+  topics?: string[];           // 레거시: 주제 문자열 (deprecated)
+  newsSources?: NewsSource[];  // 신규: 뉴스 기사 배열 (URL 포함)
   category: string;
   lang?: string;
   region?: string;
   existingCards?: NewsCard[];
 }): Promise<ProvokerItem[]> {
-  const { topics, category, lang = 'ko', region = 'KR', existingCards = [] } = params;
+  const { topics, newsSources, category, lang = 'ko', region = 'KR', existingCards = [] } = params;
   const results: ProvokerItem[] = [];
   
-  for (const topic of topics) {
-    // Gemini로 생성
-    const text = await generateProvokerWithGemini(topic, category, lang);
-    if (!text) continue;
+  // ✨ v2: 뉴스 기사 기반 Grounded 생성 (권장)
+  if (newsSources && newsSources.length > 0) {
+    console.log(`[PROVOKER] Grounded mode: Processing ${newsSources.length} news sources`);
     
-    // 1. 뉴스 카드와 중복 체크
-    if (isTooSimilar(text, existingCards, 0.35, lang)) {
-      console.log(`[PROVOKER] Too similar to news cards, discarding: ${text.substring(0, 40)}...`);
-      continue;
+    for (const news of newsSources) {
+      // URL 엄격 검증 (http/https 스킴 필수)
+      if (!isValidUrl(news.url)) {
+        console.warn(`[PROVOKER] Skipping invalid URL: ${news.url?.substring(0, 50) || 'empty'}`);
+        continue;
+      }
+      
+      // Gemini로 Grounded 생성
+      const text = await generateGroundedProvoker(news, category, lang);
+      if (!text) continue;
+      
+      // 중복 체크
+      if (isTooSimilar(text, existingCards, 0.35, lang)) {
+        console.log(`[PROVOKER] Too similar to news cards, discarding`);
+        continue;
+      }
+      
+      const fingerprint = generateFingerprint(text);
+      if (await isDuplicateInDB(text, fingerprint, lang)) {
+        console.log(`[PROVOKER] Duplicate in DB, discarding`);
+        continue;
+      }
+      
+      const riskLevel = detectRiskLevel(text);
+      
+      // DB에 저장 (source_ref = 뉴스 URL)
+      const item = await createProvoker({
+        text,
+        category,
+        lang,
+        region,
+        sourceKind: 'rss_grounded',
+        sourceRef: news.url,  // ✅ 검증 가능한 URL 저장
+        riskLevel,
+      });
+      
+      if (item) {
+        results.push(item);
+        console.log(`[PROVOKER] Created grounded item: ${text.substring(0, 40)}... [${news.url.substring(0, 50)}]`);
+      }
+      
+      await new Promise(resolve => setTimeout(resolve, 200));
     }
     
-    // 2. fingerprint 생성 및 DB 중복 체크
-    const fingerprint = generateFingerprint(text);
-    if (await isDuplicateInDB(text, fingerprint, lang)) {
-      console.log(`[PROVOKER] Duplicate in DB, discarding: ${text.substring(0, 40)}...`);
-      continue;
+    return results;
+  }
+  
+  // 🔴 레거시 모드 (topics 기반) - deprecated, 새 호출에서는 사용 금지
+  if (topics && topics.length > 0) {
+    console.warn('[PROVOKER] ⚠️ Legacy mode (topics-based) - Please migrate to newsSources');
+    
+    for (const topic of topics) {
+      const text = await generateProvokerWithGemini(topic, category, lang);
+      if (!text) continue;
+      
+      if (isTooSimilar(text, existingCards, 0.35, lang)) continue;
+      
+      const fingerprint = generateFingerprint(text);
+      if (await isDuplicateInDB(text, fingerprint, lang)) continue;
+      
+      const riskLevel = detectRiskLevel(text);
+      
+      // 레거시: topic을 source_ref로 사용 (URL 아님 - 권장하지 않음)
+      const item = await createProvoker({
+        text,
+        category,
+        lang,
+        region,
+        sourceKind: 'google_trends',
+        sourceRef: `topic:${topic}`,  // 레거시 마킹
+        riskLevel,
+      });
+      
+      if (item) results.push(item);
+      await new Promise(resolve => setTimeout(resolve, 200));
     }
-    
-    // 3. Risk level 감지
-    const riskLevel = detectRiskLevel(text);
-    
-    // DB에 저장
-    const item = await createProvoker({
-      text,
-      category,
-      lang,
-      region,
-      sourceKind: 'google_trends',
-      sourceRef: topic,
-      riskLevel,
-    });
-    
-    if (item) {
-      results.push(item);
-    }
-    
-    // Rate limiting: 200ms 간격
-    await new Promise(resolve => setTimeout(resolve, 200));
   }
   
   return results;

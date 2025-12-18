@@ -1205,8 +1205,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  // GET /api/provoker/stats - 관리자: 통계 조회
-  app.get('/api/provoker/stats', async (req, res) => {
+  // GET /api/provoker/stats - 관리자 전용: 통계 조회
+  app.get('/api/provoker/stats', isAdmin, async (req, res) => {
     try {
       const { getProvokerStats } = await import('./provokerService');
       const stats = await getProvokerStats();
@@ -1223,6 +1223,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // POST /api/provoker/generate - 내부 전용: 배치 생성
   // 관리자/크론 전용 (어뷰징 방지)
+  // [v2] newsSources 지원: { url, title, pubDate }[] 형태로 전달하면 Grounded 생성
   app.post('/api/provoker/generate', async (req, res) => {
     try {
       // 강화된 보호: 내부 호출만 허용 (개발/프로덕션 모두)
@@ -1234,10 +1235,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ success: false, error: 'Forbidden - Internal API only' });
       }
       
-      const { topics, category, lang, region } = req.body;
+      const { topics, newsSources, category, lang, region, autoFetch } = req.body;
       
-      if (!topics || !Array.isArray(topics) || topics.length === 0) {
-        return res.status(400).json({ success: false, error: 'topics array required' });
+      // newsSources 또는 topics 중 하나가 있거나, autoFetch=true면 통과
+      const hasNewsSources = newsSources && Array.isArray(newsSources) && newsSources.length > 0;
+      const hasTopics = topics && Array.isArray(topics) && topics.length > 0;
+      
+      // 하위 호환성: autoFetch=true면 RSS에서 자동으로 뉴스 가져오기
+      if (!hasNewsSources && !hasTopics && !autoFetch) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'newsSources, topics array, or autoFetch=true required' 
+        });
       }
       
       if (!category || typeof category !== 'string') {
@@ -1247,26 +1256,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { generateProvokerBatch } = await import('./provokerService');
       const { getLiveNewsByCategory } = await import('./googleNewsService');
       
-      // 현재 뉴스 카드 가져오기 (중복 체크용)
+      // 현재 뉴스 카드 가져오기 (중복 체크용 + autoFetch 소스)
       const newsResult = getLiveNewsByCategory(category.toLowerCase(), region || 'KR');
-      const existingCards = (newsResult.data?.items || []).map((item: any) => ({
+      const newsItems = newsResult.data?.items || [];
+      const existingCards = newsItems.map((item: any) => ({
         title: item.title || '',
         previewText: item.previewText || item.transformedTitle || '',
         viralHook: item.viralHook || item.verdictQuestion || ''
       }));
       
+      // autoFetch=true일 때 RSS에서 뉴스 자동 수집
+      let effectiveNewsSources = hasNewsSources ? newsSources : undefined;
+      if (autoFetch && !hasNewsSources && newsItems.length > 0) {
+        effectiveNewsSources = newsItems.slice(0, 10).map((item: any) => ({
+          url: item.link || '',
+          title: item.title || '',
+          pubDate: item.pubDate || ''
+        })).filter((ns: any) => ns.url && ns.url.length > 0);
+        console.log(`[PROVOKER API] autoFetch: Found ${effectiveNewsSources.length} news sources from RSS`);
+      }
+      
+      const hasEffectiveNewsSources = Array.isArray(effectiveNewsSources) && effectiveNewsSources.length > 0;
+      
+      // 생성 가능한 소스가 없으면 에러 반환 (크론 모니터링용)
+      if (!hasEffectiveNewsSources && !hasTopics) {
+        console.warn('[PROVOKER API] No valid sources to generate from');
+        return res.status(400).json({
+          success: false,
+          error: 'No valid news sources or topics available for generation',
+          suggestion: 'Provide newsSources array with valid URLs or topics array'
+        });
+      }
+      
+      // v2: newsSources 우선 사용 (Grounded 생성)
       const items = await generateProvokerBatch({
-        topics: topics.slice(0, 10), // 최대 10개
+        newsSources: hasEffectiveNewsSources ? effectiveNewsSources.slice(0, 10) : undefined,
+        topics: hasTopics && !hasEffectiveNewsSources ? topics.slice(0, 10) : undefined,
         category,
         lang: lang || 'ko',
         region: region || 'KR',
         existingCards
       });
       
+      // 아이템이 하나도 생성되지 않으면 warning 포함
+      if (items.length === 0) {
+        console.warn(`[PROVOKER API] No items generated for category ${category}`);
+      }
+      
       res.json({
         success: true,
         generated: items.length,
-        items: items.map(i => ({ id: i.id, text: i.text }))
+        mode: hasEffectiveNewsSources ? 'grounded' : 'legacy',
+        autoFetched: autoFetch && hasEffectiveNewsSources,
+        items: items.map(i => ({ id: i.id, text: i.text, sourceRef: i.sourceRef })),
+        warning: items.length === 0 ? 'No items generated - all filtered or failed' : undefined
       });
     } catch (error) {
       console.error('[PROVOKER API] Generate error:', error);
