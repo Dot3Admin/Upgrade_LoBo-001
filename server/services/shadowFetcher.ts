@@ -25,6 +25,8 @@ export interface ShadowSource {
   region: 'KR' | 'US';
   sourceProvider: 'reddit_rss' | 'wikipedia_topread' | 'producthunt' | 'google_trends' | 'google_news_fallback';
   pubDate?: string;
+  isGlobal?: boolean;  // Step 9: Global-to-Local marker
+  globalBadge?: '🇺🇸' | '🌎' | null;  // Step 9: Visual badge for global content
 }
 
 export interface ProviderStats {
@@ -450,6 +452,99 @@ export async function fetchAllShadowSources(region: 'KR' | 'US' = 'KR'): Promise
     stats,
     errors,
   };
+}
+
+// ============================================
+// Step 9: Multi-Region Fetching (Global-to-Local)
+// ============================================
+
+const DOMESTIC_RATIO = 0.6;  // 60% Korean content
+const GLOBAL_RATIO = 0.4;    // 40% Global (US) content
+
+/**
+ * 🌎 Step 9: Multi-Region Shadow Source Fetching
+ * 
+ * Fetches from both KR and US sources, then mixes them at 60:40 ratio
+ * Marks US sources with globalBadge for frontend display
+ */
+export async function fetchMultiRegionShadowSources(options?: {
+  targetCount?: number;
+  domesticRatio?: number;
+}): Promise<FetchResult & { mixRatio: { domestic: number; global: number } }> {
+  const targetCount = options?.targetCount || 30;
+  const domesticRatio = options?.domesticRatio || DOMESTIC_RATIO;
+  const globalRatio = 1 - domesticRatio;
+  
+  console.log(`\n${'═'.repeat(60)}`);
+  console.log(`🌎 [MULTI-REGION] Fetching KR (${Math.round(domesticRatio * 100)}%) + US (${Math.round(globalRatio * 100)}%)`);
+  console.log(`${'═'.repeat(60)}\n`);
+  
+  // Parallel fetch from both regions
+  const [krResult, usResult] = await Promise.all([
+    fetchAllShadowSources('KR'),
+    fetchAllShadowSources('US')
+  ]);
+  
+  // Mark US sources as global
+  const usSourcesMarked: ShadowSource[] = usResult.sources.map(source => ({
+    ...source,
+    isGlobal: true,
+    globalBadge: '🇺🇸' as const
+  }));
+  
+  // Calculate target counts based on ratio
+  const targetDomestic = Math.ceil(targetCount * domesticRatio);
+  const targetGlobal = Math.ceil(targetCount * globalRatio);
+  
+  // Apply recency filter to both
+  const krFiltered = filterByRecency(krResult.sources);
+  const usFiltered = filterByRecency(usSourcesMarked);
+  
+  console.log(`[MULTI-REGION] After recency filter: KR=${krFiltered.filtered.length}, US=${usFiltered.filtered.length}`);
+  
+  // Shuffle and slice to ratio
+  const shuffledKr = shuffleArray([...krFiltered.filtered]).slice(0, targetDomestic);
+  const shuffledUs = shuffleArray([...usFiltered.filtered]).slice(0, targetGlobal);
+  
+  // Combine and final shuffle
+  const combined = shuffleArray([...shuffledKr, ...shuffledUs]);
+  
+  // Merge stats
+  const mergedStats: ProviderStats = {
+    reddit_rss: krResult.stats.reddit_rss + usResult.stats.reddit_rss,
+    wikipedia_topread: krResult.stats.wikipedia_topread + usResult.stats.wikipedia_topread,
+    producthunt: usResult.stats.producthunt,
+    google_trends: krResult.stats.google_trends + usResult.stats.google_trends,
+    google_news_fallback: krResult.stats.google_news_fallback + usResult.stats.google_news_fallback,
+  };
+  
+  const actualDomestic = combined.filter(s => s.region === 'KR').length;
+  const actualGlobal = combined.filter(s => s.region === 'US').length;
+  
+  console.log(`[MULTI-REGION] Final mix: KR=${actualDomestic} (${Math.round(actualDomestic / combined.length * 100)}%), US=${actualGlobal} (${Math.round(actualGlobal / combined.length * 100)}%)`);
+  console.log(`${'═'.repeat(60)}\n`);
+  
+  return {
+    sources: combined as ShadowSource[],
+    stats: mergedStats,
+    errors: [...krResult.errors, ...usResult.errors],
+    mixRatio: {
+      domestic: actualDomestic,
+      global: actualGlobal
+    }
+  };
+}
+
+/**
+ * Fisher-Yates shuffle
+ */
+function shuffleArray<T>(array: T[]): T[] {
+  const shuffled = [...array];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
 }
 
 /**
