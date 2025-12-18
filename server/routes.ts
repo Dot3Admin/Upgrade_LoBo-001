@@ -1407,10 +1407,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  // POST /api/provoker/debate - Dynamic Casting 기반 토론 생성
+  // POST /api/provoker/debate - Dynamic Casting 기반 토론 생성 (Step 8)
   app.post('/api/provoker/debate', async (req, res) => {
     try {
-      const { provokerText, category, sourceTitle, sourceUrl, language = 'ko', count = 4 } = req.body;
+      const { 
+        provokerText, 
+        category, 
+        provokerId,
+        sourceTitle, 
+        sourceUrl, 
+        language = 'ko', 
+        count = 4,
+        isShadow = false
+      } = req.body;
       
       if (!provokerText || !category) {
         return res.status(400).json({ 
@@ -1424,12 +1433,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const result = await generateProvokerDebate(
         provokerText,
         category,
+        provokerId,
         { title: sourceTitle, url: sourceUrl },
         language as 'ko' | 'en',
-        count
+        count,
+        isShadow
       );
       
-      console.log(`[PROVOKER DEBATE] Generated for ${category}: ${result.participants.map(p => p.name).join(', ')}`);
+      console.log(`[PROVOKER DEBATE] Generated for ${category} (Shadow: ${isShadow}): ${result.participants.map(p => p.name).join(', ')}`);
       
       res.json({
         success: true,

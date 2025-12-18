@@ -642,7 +642,8 @@ import {
   selectPersonasForCategory, 
   buildPersonaSystemPrompt,
   CATEGORY_MAPPING,
-  type PersonaDefinition,
+  normalizeCategory,
+  type PersonaProfile,
   type ProvokerCategory
 } from '../config/personas.js';
 
@@ -667,28 +668,30 @@ export interface ProvokerDebateResult {
 export async function generateProvokerDebate(
   provokerText: string,
   category: string,
+  provokerId?: string,
   sourceInfo?: { title?: string; url?: string },
   language: 'ko' | 'en' = 'ko',
-  count: number = 4
+  count: number = 4,
+  isShadow: boolean = false
 ): Promise<ProvokerDebateResult> {
-  const normalizedCategory = (CATEGORY_MAPPING[category.toUpperCase()] || 'SOCIETY') as ProvokerCategory;
+  const normalizedCat = normalizeCategory(category);
   
   console.log(`\n${'═'.repeat(60)}`);
-  console.log(`🎭 [DYNAMIC CASTING] Category: ${category} → ${normalizedCategory}`);
+  console.log(`🎭 [DYNAMIC CASTING] Category: ${category} → ${normalizedCat} (Shadow: ${isShadow})`);
   console.log(`${'═'.repeat(60)}\n`);
 
-  // 🎯 Step 1: 카테고리 기반 페르소나 선택
-  const selectedPersonas = selectPersonasForCategory(category, count);
+  // 🎯 Step 1: 카테고리 기반 페르소나 선택 (provokerId 기반 seed random)
+  const selectedPersonas = selectPersonasForCategory(category, provokerId, count, isShadow);
   
   // 🎯 Step 2: VIPParticipant 형식으로 변환
   const participants: VIPParticipant[] = selectedPersonas.map(persona => ({
-    name: persona.name,
-    nameEn: persona.nameEn,
-    role: persona.role,
+    name: persona.displayName,
+    nameEn: persona.displayNameEn,
+    role: persona.shortRole,
     archetype: persona.archetype === 'EXPERT' ? 'ANCHOR' : 'GUEST' as any,
-    avatar: `https://api.dicebear.com/7.x/personas/svg?seed=${encodeURIComponent(persona.nameEn)}&backgroundColor=6366f1`,
-    style: persona.style,
-    tone: persona.tone,
+    avatar: `https://api.dicebear.com/7.x/personas/svg?seed=${encodeURIComponent(persona.displayNameEn)}&backgroundColor=6366f1`,
+    style: persona.archetype,
+    tone: persona.tags.join(', '),
     isGuest: true
   }));
 
@@ -698,16 +701,17 @@ export async function generateProvokerDebate(
   const chatLog = await generateCategoryDebateDialogue(
     provokerText,
     selectedPersonas,
-    normalizedCategory,
+    normalizedCat,
     sourceInfo,
-    language
+    language,
+    isShadow
   );
 
   // 🎯 Step 4: Suggestion Chips 생성
   const suggestionChips: SuggestionChip[] = participants.map((p, i) => ({
     name: p.name,
     title: p.role,
-    reason: `${normalizedCategory} 토론 참여자`,
+    reason: `${normalizedCat} 토론 참여자`,
     stance: i === 0 ? 'authority' : (i % 2 === 0 ? 'support' : 'oppose'),
     speaker_icon: p.avatar || '',
     isExisting: true
@@ -715,7 +719,7 @@ export async function generateProvokerDebate(
 
   return {
     category,
-    normalizedCategory,
+    normalizedCategory: normalizedCat,
     participants,
     chat_log: chatLog,
     suggestion_chips: suggestionChips
@@ -727,10 +731,11 @@ export async function generateProvokerDebate(
  */
 async function generateCategoryDebateDialogue(
   provokerText: string,
-  personas: PersonaDefinition[],
+  personas: PersonaProfile[],
   category: ProvokerCategory,
   sourceInfo?: { title?: string; url?: string },
-  language: 'ko' | 'en' = 'ko'
+  language: 'ko' | 'en' = 'ko',
+  isShadow: boolean = false
 ): Promise<ChatLogEntry[]> {
   try {
     const model = genAI.getGenerativeModel({ 
@@ -741,9 +746,9 @@ async function generateCategoryDebateDialogue(
       }
     });
 
-    const prompt = buildCategoryDebatePrompt(provokerText, personas, category, sourceInfo, language);
+    const prompt = buildCategoryDebatePrompt(provokerText, personas, category, sourceInfo, language, isShadow);
     
-    console.log(`[CATEGORY DEBATE] Generating dialogue for ${category}...`);
+    console.log(`[CATEGORY DEBATE] Generating dialogue for ${category} (Shadow: ${isShadow})...`);
     
     const result = await model.generateContent(prompt);
     const text = result.response.text();
@@ -756,7 +761,7 @@ async function generateCategoryDebateDialogue(
 
     // 유효성 검증 및 정제
     const validatedLog: ChatLogEntry[] = parsed.chat_log.map((entry: any) => ({
-      speaker: entry.speaker || personas[0]?.name || 'Unknown',
+      speaker: entry.speaker || personas[0]?.displayName || 'Unknown',
       role: entry.role || 'Participant',
       text: entry.text || '',
       emotion: validateEmotion(entry.emotion)
@@ -777,29 +782,37 @@ async function generateCategoryDebateDialogue(
  */
 function buildCategoryDebatePrompt(
   provokerText: string,
-  personas: PersonaDefinition[],
+  personas: PersonaProfile[],
   category: ProvokerCategory,
   sourceInfo?: { title?: string; url?: string },
-  language: 'ko' | 'en' = 'ko'
+  language: 'ko' | 'en' = 'ko',
+  isShadow: boolean = false
 ): string {
   const personaDescriptions = personas.map((p, i) => `
-${i + 1}. ${p.name} (${p.nameEn})
-   - 역할: ${p.role}
+${i + 1}. ${p.displayName} (${p.displayNameEn})
+   - 역할: ${p.shortRole}
    - 성향: ${p.archetype}
-   - 스타일: ${p.style}
-   - 말투: ${p.tone}
+   - 태그: ${p.tags.join(', ')}
    - 대표 표현: ${p.samplePhrases.slice(0, 2).map(s => `"${s}"`).join(', ')}
 `).join('\n');
 
   const sourceContext = sourceInfo?.title 
     ? `\n📰 관련 출처: "${sourceInfo.title}"` 
     : '';
+  
+  const unverifiedWarning = isShadow ? `
+
+⚠️ UNVERIFIED MODE (Shadow Provoker):
+- 이것은 루머/미확인 정보입니다
+- "~카더라", "~라는 썰이", "확인이 필요하지만" 등 완화 표현 필수
+- "확정", "공식발표", "확인 결과" 등 단정 키워드 절대 금지
+- 관찰자/분석가 톤 유지` : '';
 
   if (language === 'ko') {
     return `당신은 커뮤니티 토론 시뮬레이터입니다. 다음 주제에 대해 캐릭터별 토론을 생성하세요.
 
 🎯 토론 주제 (${category} 카테고리):
-"${provokerText}"${sourceContext}
+"${provokerText}"${sourceContext}${unverifiedWarning}
 
 👥 참여자 프로필:
 ${personaDescriptions}
@@ -829,7 +842,7 @@ ${personaDescriptions}
   return `You are a community debate simulator. Generate a character-based debate on this topic.
 
 🎯 Topic (${category} Category):
-"${provokerText}"${sourceContext}
+"${provokerText}"${sourceContext}${unverifiedWarning}
 
 👥 Participants:
 ${personaDescriptions}
@@ -861,25 +874,25 @@ ${personaDescriptions}
  */
 function getDefaultCategoryDialogue(
   provokerText: string,
-  personas: PersonaDefinition[],
+  personas: PersonaProfile[],
   language: 'ko' | 'en'
 ): ChatLogEntry[] {
   if (language === 'ko') {
     return personas.slice(0, 3).map((persona, i) => ({
-      speaker: persona.name,
-      role: persona.role,
+      speaker: persona.displayName,
+      role: persona.shortRole,
       text: persona.samplePhrases[0] || '이 주제에 대해 생각해볼 필요가 있어요.',
       emotion: i === 0 ? 'neutral' as const : (i % 2 === 0 ? 'happy' as const : 'angry' as const)
     }));
   }
   
   return personas.slice(0, 3).map((persona, i) => ({
-    speaker: persona.nameEn,
-    role: persona.role,
+    speaker: persona.displayNameEn,
+    role: persona.shortRole,
     text: persona.samplePhrases[0] || 'This topic needs consideration.',
     emotion: i === 0 ? 'neutral' as const : (i % 2 === 0 ? 'happy' as const : 'angry' as const)
   }));
 }
 
 // Re-export Dynamic Casting utilities
-export { selectPersonasForCategory, CATEGORY_MAPPING, type ProvokerCategory };
+export { selectPersonasForCategory, normalizeCategory, CATEGORY_MAPPING, type ProvokerCategory };
