@@ -406,6 +406,12 @@ export async function analyzeVisualContent(
     documentId?: number;
   } = {}
 ): Promise<string | null> {
+  // Guard: Check if document pipeline is enabled
+  if (!DOC_PIPELINE_ENABLED) {
+    console.log(`[Vision API] ⛔ Document pipeline disabled`);
+    return null;
+  }
+
   return new Promise((resolve, reject) => {
     const pythonScript = path.join(__dirname, 'document_processor', 'pdf_to_image.py');
     
@@ -532,6 +538,12 @@ export async function analyzePPTXVisualContent(
     documentId?: number;
   } = {}
 ): Promise<string | null> {
+  // Guard: Check if document pipeline is enabled (requires LibreOffice)
+  if (!DOC_PIPELINE_ENABLED) {
+    console.log(`[Vision PPT] ⛔ Document pipeline disabled (LibreOffice required)`);
+    return null;
+  }
+
   return new Promise((resolve, reject) => {
     const fileExtension = path.extname(originalName || '').toLowerCase();
     console.log(`[Vision PPT] Converting ${fileExtension} to images: ${originalName}`);
@@ -940,6 +952,12 @@ export async function extractAndAnalyzeImagesWithGrid(
     onProgress?: (step: string, details?: any) => void;
   } = {}
 ): Promise<{ success: boolean; visionResult?: string; pageDescriptions?: Record<number, string>; pageMapping?: any[]; error?: string }> {
+  // Guard: Check if document pipeline is enabled (requires LibreOffice/Python)
+  if (!DOC_PIPELINE_ENABLED) {
+    console.log(`[Vision Grid] ⛔ Document pipeline disabled`);
+    return { success: false, error: 'Document processing is disabled in this deployment.' };
+  }
+
   return new Promise(async (resolve, reject) => {
     console.log(`\n[Vision Grid] Starting image extraction and grid analysis: ${originalName}`);
     
