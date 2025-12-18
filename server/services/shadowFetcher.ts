@@ -16,7 +16,7 @@ export interface ShadowSource {
   title: string;
   url: string;
   region: 'KR' | 'US';
-  sourceProvider: 'google_trends' | 'reddit';
+  sourceProvider: 'google_trends' | 'google_news' | 'reddit';
   pubDate?: string;
 }
 
@@ -25,17 +25,61 @@ const GOOGLE_TRENDS_RSS: Record<string, string> = {
   US: 'https://trends.google.com/trends/trendingsearches/daily/rss?geo=US',
 };
 
+// Google News RSS as fallback (more reliable)
+const GOOGLE_NEWS_RSS: Record<string, string> = {
+  KR: 'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko',
+  US: 'https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en',
+};
+
 const REDDIT_SUBREDDITS: Record<string, string[]> = {
   KR: ['korea', 'hanguk', 'kpop'],
   US: ['news', 'technology', 'stocks'],
 };
 
 export async function fetchGoogleTrendsSources(region: 'KR' | 'US' = 'KR'): Promise<ShadowSource[]> {
-  const url = GOOGLE_TRENDS_RSS[region];
-  if (!url) return [];
+  // Try Google Trends first
+  const trendsUrl = GOOGLE_TRENDS_RSS[region];
+  if (trendsUrl) {
+    try {
+      const feed = await parser.parseURL(trendsUrl);
+      const sources: ShadowSource[] = [];
 
+      for (const item of (feed.items || []).slice(0, 20)) {
+        const title = item.title?.trim();
+        const link = item.link?.trim();
+        
+        if (!title || !link) continue;
+        
+        try {
+          new URL(link);
+        } catch {
+          continue;
+        }
+
+        sources.push({
+          title,
+          url: link,
+          region,
+          sourceProvider: 'google_trends',
+          pubDate: item.pubDate,
+        });
+      }
+
+      if (sources.length > 0) {
+        console.log(`[ShadowFetcher] Google Trends ${region}: ${sources.length} items`);
+        return sources;
+      }
+    } catch (error) {
+      console.warn(`[ShadowFetcher] Google Trends ${region} failed, trying Google News fallback`);
+    }
+  }
+  
+  // Fallback to Google News RSS (more reliable)
+  const newsUrl = GOOGLE_NEWS_RSS[region];
+  if (!newsUrl) return [];
+  
   try {
-    const feed = await parser.parseURL(url);
+    const feed = await parser.parseURL(newsUrl);
     const sources: ShadowSource[] = [];
 
     for (const item of (feed.items || []).slice(0, 20)) {
@@ -54,15 +98,15 @@ export async function fetchGoogleTrendsSources(region: 'KR' | 'US' = 'KR'): Prom
         title,
         url: link,
         region,
-        sourceProvider: 'google_trends',
+        sourceProvider: 'google_news',
         pubDate: item.pubDate,
       });
     }
 
-    console.log(`[ShadowFetcher] Google Trends ${region}: ${sources.length} items`);
+    console.log(`[ShadowFetcher] Google News ${region}: ${sources.length} items`);
     return sources;
   } catch (error) {
-    console.error(`[ShadowFetcher] Google Trends ${region} error:`, error);
+    console.error(`[ShadowFetcher] Google News ${region} error:`, error);
     return [];
   }
 }

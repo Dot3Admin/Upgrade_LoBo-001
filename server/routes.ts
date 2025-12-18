@@ -1255,6 +1255,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // POST /api/provoker/shadow/backfill - Shadow 재고 보충 트리거
+  app.post('/api/provoker/shadow/backfill', async (req, res) => {
+    try {
+      const authHeader = req.headers['x-internal-auth'];
+      const internalKey = process.env.INTERNAL_API_KEY || 'dev-internal-key-2024';
+      
+      if (authHeader !== internalKey) {
+        return res.status(403).json({ success: false, error: 'Forbidden - Internal API only' });
+      }
+      
+      const { backfillProvokerInventory } = await import('./provokerService');
+      const { lang = 'ko', region = 'KR' } = req.body;
+      
+      const result = await backfillProvokerInventory({
+        lang,
+        region: region as 'KR' | 'US',
+        existingNewsCards: []
+      });
+      
+      res.json({
+        success: true,
+        ...result
+      });
+    } catch (error) {
+      console.error('[PROVOKER API] Shadow backfill error:', error);
+      res.status(500).json({ success: false, error: 'Shadow backfill failed' });
+    }
+  });
+  
   // POST /api/provoker/generate - 내부 전용: 배치 생성
   // 관리자/크론 전용 (어뷰징 방지)
   // [v2] newsSources 지원: { url, title, pubDate }[] 형태로 전달하면 Grounded 생성
