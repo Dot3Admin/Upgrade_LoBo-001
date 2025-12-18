@@ -1311,6 +1311,81 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // GET /api/provoker/global/sources - Step 9: Multi-Region Source Fetching
+  app.get('/api/provoker/global/sources', async (req, res) => {
+    try {
+      const { fetchMultiRegionShadowSources } = await import('./services/shadowFetcher');
+      const targetCount = parseInt(req.query.count as string) || 30;
+      
+      const result = await fetchMultiRegionShadowSources({ targetCount });
+      
+      console.log(`[GLOBAL SOURCES] Fetched ${result.sources.length} sources (KR: ${result.mixRatio.domestic}, US: ${result.mixRatio.global})`);
+      
+      res.json({
+        success: true,
+        sources: result.sources,
+        stats: result.stats,
+        mixRatio: result.mixRatio,
+        errors: result.errors
+      });
+    } catch (error) {
+      console.error('[GLOBAL SOURCES] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch global sources' });
+    }
+  });
+  
+  // POST /api/provoker/global/filter - Step 9: Global Relevance Check
+  app.post('/api/provoker/global/filter', async (req, res) => {
+    try {
+      const { checkGlobalRelevanceForKorea } = await import('./provokerService');
+      const { topic, sourceRegion = 'US' } = req.body;
+      
+      if (!topic) {
+        return res.status(400).json({ success: false, error: 'topic required' });
+      }
+      
+      const result = await checkGlobalRelevanceForKorea(topic, sourceRegion as 'US' | 'KR');
+      
+      console.log(`[GLOBAL FILTER] Topic: "${topic.substring(0, 50)}..." => ${result.relevant ? 'ACCEPT' : 'REJECT'} (${result.reason})`);
+      
+      res.json({
+        success: true,
+        ...result
+      });
+    } catch (error) {
+      console.error('[GLOBAL FILTER] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to check global relevance' });
+    }
+  });
+  
+  // POST /api/provoker/global/translate - Step 9: Global-to-Local Translation
+  app.post('/api/provoker/global/translate', async (req, res) => {
+    try {
+      const { generateGlobalToLocalProvoker } = await import('./provokerService');
+      const { topic, category = 'SOCIETY' } = req.body;
+      
+      if (!topic) {
+        return res.status(400).json({ success: false, error: 'topic required' });
+      }
+      
+      const result = await generateGlobalToLocalProvoker(topic, category);
+      
+      if (!result) {
+        return res.status(422).json({ success: false, error: 'Translation failed or content invalid' });
+      }
+      
+      console.log(`[GLOBAL-TO-LOCAL] "${topic.substring(0, 40)}..." => "${result.text.substring(0, 40)}..."`);
+      
+      res.json({
+        success: true,
+        ...result
+      });
+    } catch (error) {
+      console.error('[GLOBAL-TO-LOCAL] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to translate global topic' });
+    }
+  });
+  
   // POST /api/provoker/generate - 내부 전용: 배치 생성
   // 관리자/크론 전용 (어뷰징 방지)
   // [v2] newsSources 지원: { url, title, pubDate }[] 형태로 전달하면 Grounded 생성
