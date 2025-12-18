@@ -219,8 +219,26 @@ export default function SummonAnalyticsDashboard() {
       if (!res.ok) throw new Error("Failed to fetch v2 analytics");
       return res.json();
     },
-    enabled: dashboardTab === "beta",
   });
+
+  // Transform v2 country/city data for legacy charts
+  const v2CountryData = useMemo(() => {
+    if (!v2Data?.breakdown?.countries) return [];
+    const total = v2Data.breakdown.countries.reduce((sum, c) => sum + (c.metrics?.visitors || 0), 0);
+    return v2Data.breakdown.countries.map(c => ({
+      country: c.country || "Unknown",
+      visitors: c.metrics?.visitors || 0,
+      percentage: total > 0 ? ((c.metrics?.visitors || 0) / total) * 100 : 0,
+    }));
+  }, [v2Data]);
+
+  const v2CityData = useMemo(() => {
+    if (!v2Data?.breakdown?.cities) return [];
+    return v2Data.breakdown.cities.map(c => ({
+      city: c.city || "Unknown",
+      visitors: c.metrics?.visitors || 0,
+    }));
+  }, [v2Data]);
 
   // Hand funnel data for visualization
   const handFunnelData = useMemo(() => {
@@ -466,24 +484,25 @@ export default function SummonAnalyticsDashboard() {
             </CardContent>
           </Card>
 
-          {/* Country Distribution */}
+          {/* Country Distribution (v2 data) */}
           <Card className="bg-slate-800/50 border-slate-700" data-testid="chart-country-distribution">
             <CardHeader>
               <CardTitle className="text-lg flex items-center gap-2">
                 <Globe className="w-5 h-5" />
                 국가별 방문자
+                <span className="text-xs bg-green-600 text-white px-1.5 py-0.5 rounded">v2</span>
               </CardTitle>
-              <CardDescription className="text-slate-400">접속 국가 분포</CardDescription>
+              <CardDescription className="text-slate-400">접속 국가 분포 (Analytics v2)</CardDescription>
             </CardHeader>
             <CardContent>
-              {countryLoading ? (
+              {v2Loading ? (
                 <Skeleton className="h-[300px] w-full bg-slate-700" />
               ) : (
                 <div className="flex">
                   <ResponsiveContainer width="50%" height={300}>
                     <PieChart>
                       <Pie
-                        data={countryDistribution || []}
+                        data={v2CountryData}
                         cx="50%"
                         cy="50%"
                         outerRadius={100}
@@ -493,7 +512,7 @@ export default function SummonAnalyticsDashboard() {
                         label={({ country, percentage }) => `${country} ${percentage.toFixed(1)}%`}
                         labelLine={false}
                       >
-                        {(countryDistribution || []).map((entry, index) => (
+                        {v2CountryData.map((entry, index) => (
                           <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                         ))}
                       </Pie>
@@ -503,7 +522,7 @@ export default function SummonAnalyticsDashboard() {
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="w-1/2 flex flex-col justify-center space-y-2">
-                    {(countryDistribution || []).slice(0, 6).map((country, index) => (
+                    {v2CountryData.slice(0, 6).map((country, index) => (
                       <div key={country.country} className="flex items-center gap-2" data-testid={`country-row-${index}`}>
                         <div className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
                         <span className="text-sm text-slate-300">{country.country}</span>
@@ -583,18 +602,21 @@ export default function SummonAnalyticsDashboard() {
 
         {/* Charts Row 3 */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* City Distribution */}
+          {/* City Distribution (v2 data) */}
           <Card className="bg-slate-800/50 border-slate-700" data-testid="chart-cities">
             <CardHeader>
-              <CardTitle className="text-lg">도시별 방문자 TOP 10</CardTitle>
-              <CardDescription className="text-slate-400">세부 지역 분포</CardDescription>
+              <CardTitle className="text-lg flex items-center gap-2">
+                도시별 방문자 TOP 10
+                <span className="text-xs bg-green-600 text-white px-1.5 py-0.5 rounded">v2</span>
+              </CardTitle>
+              <CardDescription className="text-slate-400">세부 지역 분포 (Analytics v2)</CardDescription>
             </CardHeader>
             <CardContent>
-              {cityLoading ? (
+              {v2Loading ? (
                 <Skeleton className="h-[300px] w-full bg-slate-700" />
               ) : (
                 <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={(cityDistribution || []).slice(0, 10)}>
+                  <BarChart data={v2CityData.slice(0, 10)}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                     <XAxis dataKey="city" stroke="#E5E7EB" fontSize={10} angle={-45} textAnchor="end" height={80} tick={{ fill: '#E5E7EB' }} />
                     <YAxis stroke="#9CA3AF" fontSize={12} />
