@@ -3031,19 +3031,21 @@ export const avatarAssets = pgTable("avatar_assets", {
   rawFilePath: text("raw_file_path"), // 원본 저장 경로 (1024x1024)
   prompt: text("prompt").notNull(), // 사용된 전체 프롬프트 (injected + admin)
   adminPrompt: text("admin_prompt"), // 관리자가 입력한 원본 프롬프트
-  provider: text("provider").notNull().default('mock'), // mock | dalle3 | gptimage
+  provider: text("provider").notNull().default('mock'), // mock | dalle3 | gptimage | upload
   stylePreset: text("style_preset").notNull().default('cryptopunk_pixel'),
   paletteVersion: text("palette_version").notNull().default('cp_v1'),
   anchorX: integer("anchor_x").notNull().default(0), // 정렬 기준점 X
   anchorY: integer("anchor_y").notNull().default(0), // 정렬 기준점 Y
   emotionHint: text("emotion_hint"), // eyes/mouth용 감정 힌트 (angry, sad, etc.)
   tags: text("tags").array(), // 검색/필터용 태그
+  fingerprint: text("fingerprint"), // SHA256 hash for duplicate detection
   createdAt: timestamp("created_at").defaultNow().notNull(),
   approvedAt: timestamp("approved_at"), // 승인 시간 (nullable)
 }, (table) => ({
   partTypeStatusIdx: index("avatar_assets_part_type_status_idx").on(table.partType, table.status),
   statusIdx: index("avatar_assets_status_idx").on(table.status),
   emotionHintIdx: index("avatar_assets_emotion_hint_idx").on(table.emotionHint),
+  fingerprintIdx: index("avatar_assets_fingerprint_idx").on(table.fingerprint),
 }));
 
 export const insertAvatarAssetSchema = createInsertSchema(avatarAssets).omit({

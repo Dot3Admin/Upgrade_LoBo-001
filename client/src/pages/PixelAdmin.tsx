@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,8 +8,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Check, X, ArrowLeft, RefreshCw, Sparkles, Eye, Trash2, Settings } from "lucide-react";
+import { Loader2, Check, X, ArrowLeft, RefreshCw, Sparkles, Eye, Trash2, Settings, Copy, FileText, Upload, Download } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
 type AvatarAsset = {
@@ -27,6 +28,7 @@ type AvatarAsset = {
   anchorY: number;
   emotionHint: string | null;
   tags: string[] | null;
+  fingerprint: string | null;
   createdAt: string;
   approvedAt: string | null;
 };
@@ -70,6 +72,24 @@ export default function PixelAdmin() {
   const [emotionHint, setEmotionHint] = useState<string>('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterPartType, setFilterPartType] = useState<string>('all');
+  const [promptPreviewOpen, setPromptPreviewOpen] = useState(false);
+  const [lastPromptInfo, setLastPromptInfo] = useState<{
+    userPrompt: string;
+    presetPrompt: string;
+    suffixPrompt: string;
+    finalPrompt: string;
+    provider: string;
+  } | null>(null);
+  
+  const [selectedAsset, setSelectedAsset] = useState<AvatarAsset | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadPartType, setUploadPartType] = useState<string>('body');
+  const [uploadStylePreset, setUploadStylePreset] = useState<string>('custom');
+  const [uploadEmotionHint, setUploadEmotionHint] = useState<string>('');
+  const [dragOver, setDragOver] = useState(false);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: assetsData, isLoading: assetsLoading, refetch: refetchAssets } = useQuery<{ success: boolean; assets: AvatarAsset[]; isAdmin: boolean }>({
     queryKey: ['/api/avatar-assets'],
@@ -88,6 +108,9 @@ export default function PixelAdmin() {
       if (data.success) {
         toast({ title: "생성 완료", description: `${data.asset.partType} 에셋이 생성되었습니다.` });
         queryClient.invalidateQueries({ queryKey: ['/api/avatar-assets'] });
+        if (data.promptInfo) {
+          setLastPromptInfo(data.promptInfo);
+        }
         setAdminPrompt('');
       } else {
         toast({ title: "생성 실패", description: data.error, variant: "destructive" });
@@ -97,6 +120,93 @@ export default function PixelAdmin() {
       toast({ title: "오류", description: error.message, variant: "destructive" });
     },
   });
+
+  const buildPreviewPrompt = () => {
+    const presetText = `2D pixel art, 8-bit retro style, ${stylePreset} aesthetic.`;
+    const suffixText = `Minimal colors, white/transparent background, centered, single asset only.`;
+    const finalText = `${presetText} ${adminPrompt}. ${suffixText}`;
+    return { presetPrompt: presetText, suffixPrompt: suffixText, finalPrompt: finalText, userPrompt: adminPrompt };
+  };
+
+  const copyToClipboard = async (text: string) => {
+    await navigator.clipboard.writeText(text);
+    toast({ title: "복사됨", description: "클립보드에 복사되었습니다." });
+  };
+
+  const uploadMutation = useMutation({
+    mutationFn: async (formData: FormData) => {
+      const response = await fetch('/api/avatar-assets/upload', {
+        method: 'POST',
+        body: formData,
+        credentials: 'include',
+      });
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        toast({ 
+          title: "업로드 완료", 
+          description: data.warnings?.length ? `경고: ${data.warnings.join(', ')}` : "에셋이 등록되었습니다." 
+        });
+        queryClient.invalidateQueries({ queryKey: ['/api/avatar-assets'] });
+        setUploadOpen(false);
+        setUploadFile(null);
+      } else if (data.existingAssetId) {
+        toast({ 
+          title: "중복 파일 감지", 
+          description: "동일한 파일이 이미 존재합니다.", 
+          variant: "destructive" 
+        });
+      } else {
+        toast({ title: "업로드 실패", description: data.error, variant: "destructive" });
+      }
+    },
+    onError: (error: any) => {
+      toast({ title: "오류", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const handleUpload = () => {
+    if (!uploadFile) return;
+    const formData = new FormData();
+    formData.append('file', uploadFile);
+    formData.append('partType', uploadPartType);
+    if (uploadStylePreset) formData.append('stylePreset', uploadStylePreset);
+    if (uploadEmotionHint) formData.append('emotionHint', uploadEmotionHint);
+    uploadMutation.mutate(formData);
+  };
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    const file = e.dataTransfer.files[0];
+    if (file && file.type === 'image/png') {
+      setUploadFile(file);
+    } else {
+      toast({ title: "PNG만 허용", description: "PNG 파일만 업로드할 수 있습니다.", variant: "destructive" });
+    }
+  }, [toast]);
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && file.type === 'image/png') {
+      setUploadFile(file);
+    } else if (file) {
+      toast({ title: "PNG만 허용", description: "PNG 파일만 업로드할 수 있습니다.", variant: "destructive" });
+    }
+  };
+
+  const openAssetDetail = (asset: AvatarAsset) => {
+    setSelectedAsset(asset);
+    setDetailOpen(true);
+  };
+
+  const downloadAsset = (asset: AvatarAsset) => {
+    const link = document.createElement('a');
+    link.href = asset.filePath;
+    link.download = `${asset.partType}_${asset.id}.png`;
+    link.click();
+  };
 
   const approveMutation = useMutation({
     mutationFn: async (assetId: string) => {
@@ -256,23 +366,102 @@ export default function PixelAdmin() {
                   </p>
                 </div>
 
-                <Button 
-                  onClick={handleGenerate}
-                  disabled={generateMutation.isPending || !isAdmin}
-                  className="w-full bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600"
-                >
-                  {generateMutation.isPending ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      생성 중...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-4 h-4 mr-2" />
-                      에셋 생성
-                    </>
-                  )}
-                </Button>
+                <div className="flex gap-3">
+                  <Button 
+                    onClick={handleGenerate}
+                    disabled={generateMutation.isPending || !isAdmin}
+                    className="flex-1 bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600"
+                  >
+                    {generateMutation.isPending ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        생성 중...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4 mr-2" />
+                        에셋 생성
+                      </>
+                    )}
+                  </Button>
+                  
+                  <Dialog open={promptPreviewOpen} onOpenChange={setPromptPreviewOpen}>
+                    <DialogTrigger asChild>
+                      <Button 
+                        variant="outline" 
+                        className="border-purple-500 text-purple-300 hover:bg-purple-500/20"
+                        disabled={!adminPrompt.trim()}
+                      >
+                        <FileText className="w-4 h-4 mr-2" />
+                        AI 프롬프트 보기
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="bg-slate-800 border-purple-500/50 max-w-2xl">
+                      <DialogHeader>
+                        <DialogTitle className="text-purple-200">AI 프롬프트 미리보기</DialogTitle>
+                      </DialogHeader>
+                      <div className="space-y-4 mt-4">
+                        {(() => {
+                          const preview = buildPreviewPrompt();
+                          return (
+                            <>
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <Label className="text-purple-300">사용자 입력 (User Prompt)</Label>
+                                  <Button size="sm" variant="ghost" onClick={() => copyToClipboard(preview.userPrompt)} className="h-6 px-2 text-purple-300">
+                                    <Copy className="w-3 h-3" />
+                                  </Button>
+                                </div>
+                                <div className="p-3 bg-slate-900 rounded-lg text-sm text-slate-300 font-mono">
+                                  {preview.userPrompt || <span className="text-slate-500 italic">입력 없음</span>}
+                                </div>
+                              </div>
+                              
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <Label className="text-blue-300">스타일 프리셋 (Preset Prompt)</Label>
+                                  <Button size="sm" variant="ghost" onClick={() => copyToClipboard(preview.presetPrompt)} className="h-6 px-2 text-blue-300">
+                                    <Copy className="w-3 h-3" />
+                                  </Button>
+                                </div>
+                                <div className="p-3 bg-blue-900/30 rounded-lg text-sm text-blue-200 font-mono border border-blue-500/30">
+                                  {preview.presetPrompt}
+                                </div>
+                              </div>
+                              
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <Label className="text-green-300">최종 프롬프트 (Final Prompt to AI)</Label>
+                                  <Button size="sm" variant="ghost" onClick={() => copyToClipboard(preview.finalPrompt)} className="h-6 px-2 text-green-300">
+                                    <Copy className="w-3 h-3" />
+                                  </Button>
+                                </div>
+                                <div className="p-3 bg-green-900/30 rounded-lg text-sm text-green-200 font-mono border border-green-500/30 max-h-40 overflow-y-auto">
+                                  {preview.finalPrompt}
+                                </div>
+                              </div>
+                              
+                              <div className="pt-2 border-t border-slate-700">
+                                <p className="text-xs text-slate-400">
+                                  프로바이더: <Badge className="ml-1">{providerData?.currentProvider || 'mock'}</Badge>
+                                </p>
+                              </div>
+
+                              {lastPromptInfo && (
+                                <div className="p-3 bg-yellow-900/20 rounded-lg border border-yellow-500/30">
+                                  <p className="text-xs text-yellow-300 mb-2">마지막으로 생성된 프롬프트 (실제 전송됨):</p>
+                                  <div className="text-xs text-yellow-200 font-mono max-h-20 overflow-y-auto">
+                                    {lastPromptInfo.finalPrompt}
+                                  </div>
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
@@ -280,11 +469,22 @@ export default function PixelAdmin() {
           <TabsContent value="library">
             <Card className="bg-slate-800/50 border-purple-500/30">
               <CardHeader>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <CardTitle className="text-purple-200">에셋 라이브러리</CardTitle>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 flex-wrap">
+                    {isAdmin && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setUploadOpen(true)}
+                        className="border-pink-500 text-pink-300 hover:bg-pink-500/20"
+                      >
+                        <Upload className="w-4 h-4 mr-2" />
+                        PNG 업로드
+                      </Button>
+                    )}
                     <Select value={filterStatus} onValueChange={setFilterStatus}>
-                      <SelectTrigger className="w-[120px] bg-slate-700 border-purple-500/50">
+                      <SelectTrigger className="w-[100px] bg-slate-700 border-purple-500/50">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -294,7 +494,7 @@ export default function PixelAdmin() {
                       </SelectContent>
                     </Select>
                     <Select value={filterPartType} onValueChange={setFilterPartType}>
-                      <SelectTrigger className="w-[120px] bg-slate-700 border-purple-500/50">
+                      <SelectTrigger className="w-[100px] bg-slate-700 border-purple-500/50">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -314,12 +514,12 @@ export default function PixelAdmin() {
                   </div>
                 ) : filteredAssets.length === 0 ? (
                   <div className="text-center py-12 text-slate-400">
-                    에셋이 없습니다. 새 에셋을 생성해보세요.
+                    에셋이 없습니다. 새 에셋을 생성하거나 업로드해보세요.
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
                     {filteredAssets.map(asset => (
-                      <div key={asset.id} className="relative group">
+                      <div key={asset.id} className="relative group cursor-pointer" onClick={() => openAssetDetail(asset)}>
                         <div className="bg-slate-700/50 rounded-lg p-2 border border-purple-500/20 hover:border-purple-500/50 transition-colors">
                           <div className="aspect-square bg-slate-900 rounded-md mb-2 flex items-center justify-center overflow-hidden">
                             <img 
@@ -340,7 +540,7 @@ export default function PixelAdmin() {
                           )}
                           
                           {isAdmin && asset.status === 'DRAFT' && (
-                            <div className="flex gap-1 mt-2">
+                            <div className="flex gap-1 mt-2" onClick={(e) => e.stopPropagation()}>
                               <Button
                                 size="sm"
                                 variant="ghost"
@@ -368,6 +568,239 @@ export default function PixelAdmin() {
                 )}
               </CardContent>
             </Card>
+            
+            <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
+              <DialogContent className="bg-slate-800 border-purple-500/50 max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle className="text-purple-200">에셋 상세</DialogTitle>
+                </DialogHeader>
+                {selectedAsset && (
+                  <div className="space-y-4 mt-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="text-center">
+                        <Label className="text-slate-400 text-xs">Raw (원본)</Label>
+                        <div className="bg-slate-900 rounded-lg p-4 mt-1 flex items-center justify-center">
+                          {selectedAsset.rawFilePath ? (
+                            <img 
+                              src={selectedAsset.rawFilePath} 
+                              alt="Raw"
+                              className="max-w-full max-h-32 object-contain"
+                            />
+                          ) : (
+                            <span className="text-slate-500 text-xs">원본 없음</span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-center">
+                        <Label className="text-slate-400 text-xs">Processed (64x64)</Label>
+                        <div className="bg-slate-900 rounded-lg p-4 mt-1 flex items-center justify-center">
+                          <img 
+                            src={selectedAsset.filePath} 
+                            alt="Processed"
+                            className="w-16 h-16 object-contain"
+                            style={{ imageRendering: 'pixelated' }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <Label className="text-slate-400">파츠 타입</Label>
+                        <p className="text-purple-200">{PART_TYPE_LABELS[selectedAsset.partType] || selectedAsset.partType}</p>
+                      </div>
+                      <div>
+                        <Label className="text-slate-400">상태</Label>
+                        <Badge variant="outline" className={selectedAsset.status === 'ACTIVE' ? 'border-green-500 text-green-400' : 'border-yellow-500 text-yellow-400'}>
+                          {STATUS_LABELS[selectedAsset.status] || selectedAsset.status}
+                        </Badge>
+                      </div>
+                      <div>
+                        <Label className="text-slate-400">스타일</Label>
+                        <p className="text-purple-200">{selectedAsset.stylePreset}</p>
+                      </div>
+                      <div>
+                        <Label className="text-slate-400">프로바이더</Label>
+                        <p className="text-purple-200">{selectedAsset.provider}</p>
+                      </div>
+                      {selectedAsset.emotionHint && (
+                        <div>
+                          <Label className="text-slate-400">감정 힌트</Label>
+                          <p className="text-purple-200">{EMOTIONS.find(e => e.value === selectedAsset.emotionHint)?.label || selectedAsset.emotionHint}</p>
+                        </div>
+                      )}
+                      <div>
+                        <Label className="text-slate-400">생성일</Label>
+                        <p className="text-purple-200 text-xs">{new Date(selectedAsset.createdAt).toLocaleString('ko-KR')}</p>
+                      </div>
+                    </div>
+                    
+                    {selectedAsset.fingerprint && (
+                      <div>
+                        <Label className="text-slate-400">Fingerprint</Label>
+                        <p className="text-xs text-slate-500 font-mono truncate">{selectedAsset.fingerprint}</p>
+                      </div>
+                    )}
+                    
+                    <div className="flex gap-2 pt-4 border-t border-slate-700">
+                      <Button
+                        variant="outline"
+                        className="flex-1 border-blue-500 text-blue-300 hover:bg-blue-500/20"
+                        onClick={() => downloadAsset(selectedAsset)}
+                      >
+                        <Download className="w-4 h-4 mr-2" />
+                        다운로드
+                      </Button>
+                      {isAdmin && selectedAsset.status === 'DRAFT' && (
+                        <>
+                          <Button
+                            className="flex-1 bg-green-600 hover:bg-green-700"
+                            onClick={() => {
+                              approveMutation.mutate(selectedAsset.id);
+                              setDetailOpen(false);
+                            }}
+                          >
+                            <Check className="w-4 h-4 mr-2" />
+                            승인
+                          </Button>
+                          <Button
+                            variant="destructive"
+                            className="flex-1"
+                            onClick={() => {
+                              rejectMutation.mutate(selectedAsset.id);
+                              setDetailOpen(false);
+                            }}
+                          >
+                            <Trash2 className="w-4 h-4 mr-2" />
+                            삭제
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </DialogContent>
+            </Dialog>
+            
+            <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
+              <DialogContent className="bg-slate-800 border-purple-500/50 max-w-lg">
+                <DialogHeader>
+                  <DialogTitle className="text-purple-200">PNG 에셋 업로드</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 mt-4">
+                  <div
+                    className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
+                      dragOver ? 'border-pink-500 bg-pink-500/10' : 'border-slate-600 hover:border-purple-500'
+                    }`}
+                    onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                    onDragLeave={() => setDragOver(false)}
+                    onDrop={handleDrop}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png"
+                      className="hidden"
+                      onChange={handleFileSelect}
+                    />
+                    {uploadFile ? (
+                      <div className="space-y-2">
+                        <div className="w-16 h-16 mx-auto bg-slate-900 rounded-lg flex items-center justify-center">
+                          <img 
+                            src={URL.createObjectURL(uploadFile)} 
+                            alt="Preview" 
+                            className="max-w-full max-h-full object-contain"
+                          />
+                        </div>
+                        <p className="text-sm text-purple-200">{uploadFile.name}</p>
+                        <p className="text-xs text-slate-400">{(uploadFile.size / 1024).toFixed(1)} KB</p>
+                      </div>
+                    ) : (
+                      <>
+                        <Upload className="w-12 h-12 mx-auto text-slate-500 mb-2" />
+                        <p className="text-slate-400">PNG 파일을 드래그하거나 클릭하세요</p>
+                        <p className="text-xs text-slate-500 mt-1">최대 5MB</p>
+                      </>
+                    )}
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-purple-200">파츠 타입 *</Label>
+                      <Select value={uploadPartType} onValueChange={setUploadPartType}>
+                        <SelectTrigger className="bg-slate-700 border-purple-500/50">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {PART_TYPES.map(pt => (
+                            <SelectItem key={pt.value} value={pt.value}>{pt.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-purple-200">스타일</Label>
+                      <Select value={uploadStylePreset} onValueChange={setUploadStylePreset}>
+                        <SelectTrigger className="bg-slate-700 border-purple-500/50">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="custom">커스텀</SelectItem>
+                          {STYLE_PRESETS.map(sp => (
+                            <SelectItem key={sp.value} value={sp.value}>{sp.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  
+                  {(uploadPartType === 'eyes' || uploadPartType === 'mouth') && (
+                    <div className="space-y-2">
+                      <Label className="text-purple-200">감정 힌트 (선택)</Label>
+                      <Select value={uploadEmotionHint || "none"} onValueChange={(v) => setUploadEmotionHint(v === "none" ? "" : v)}>
+                        <SelectTrigger className="bg-slate-700 border-purple-500/50">
+                          <SelectValue placeholder="선택 안함" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">선택 안함</SelectItem>
+                          {EMOTIONS.map(em => (
+                            <SelectItem key={em.value} value={em.value}>{em.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                  
+                  <div className="p-3 bg-slate-700/50 rounded-lg text-xs text-slate-400">
+                    <p className="font-semibold mb-1">자동 처리:</p>
+                    <ul className="list-disc list-inside space-y-1">
+                      <li>64x64가 아니면 자동 리사이즈</li>
+                      <li>흰 배경은 투명화 처리</li>
+                      <li>중복 파일 자동 감지</li>
+                    </ul>
+                  </div>
+                  
+                  <Button
+                    onClick={handleUpload}
+                    disabled={!uploadFile || uploadMutation.isPending}
+                    className="w-full bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600"
+                  >
+                    {uploadMutation.isPending ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        업로드 중...
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-4 h-4 mr-2" />
+                        업로드
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
           </TabsContent>
 
           <TabsContent value="settings">

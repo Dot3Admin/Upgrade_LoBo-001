@@ -17864,7 +17864,9 @@ ${message || `Tell me about ${ticker}.`}
       }
 
       const styleGuide = stylePreset || 'cryptopunk_pixel';
-      const fullPrompt = `2D pixel art, 8-bit retro style, ${styleGuide} aesthetic. ${adminPrompt}. Minimal colors, white/transparent background, centered, single asset only.`;
+      const presetPrompt = `2D pixel art, 8-bit retro style, ${styleGuide} aesthetic.`;
+      const suffixPrompt = `Minimal colors, white/transparent background, centered, single asset only.`;
+      const fullPrompt = `${presetPrompt} ${adminPrompt}. ${suffixPrompt}`;
 
       const { getImageProvider } = await import('./imageProviders/providerFactory');
       const provider = getImageProvider(overrideProvider);
@@ -17936,6 +17938,13 @@ ${message || `Tell me about ${ticker}.`}
         preview: {
           raw: newAsset.rawFilePath,
           processed: newAsset.filePath,
+        },
+        promptInfo: {
+          userPrompt: adminPrompt,
+          presetPrompt: presetPrompt,
+          suffixPrompt: suffixPrompt,
+          finalPrompt: fullPrompt,
+          provider: provider.name,
         }
       });
     } catch (error: any) {
@@ -18037,6 +18046,162 @@ ${message || `Tell me about ${ticker}.`}
     } catch (error: any) {
       console.error('[Avatar Update] Error:', error);
       res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Get single asset detail (Admin only for DRAFT, everyone for ACTIVE)
+  app.get('/api/avatar-assets/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const assetId = req.params.id;
+      const isAdmin = isAdminCheck(req);
+      
+      const [asset] = await db.select().from(avatarAssets).where(eq(avatarAssets.id, assetId));
+      
+      if (!asset) {
+        return res.status(404).json({ success: false, error: 'Asset not found' });
+      }
+      
+      if (asset.status === 'DRAFT' && !isAdmin) {
+        return res.status(403).json({ success: false, error: 'Access denied to draft assets' });
+      }
+      
+      res.json({ success: true, asset });
+    } catch (error: any) {
+      console.error('[Avatar Asset] Get error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Upload external PNG (Admin only)
+  app.post('/api/avatar-assets/upload', isAuthenticated, imageUpload.single('file'), async (req: any, res) => {
+    try {
+      if (!isAdminCheck(req)) {
+        return res.status(403).json({ success: false, error: 'Admin access required' });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ success: false, error: 'No file uploaded' });
+      }
+
+      const { partType, stylePreset, emotionHint } = req.body;
+      
+      if (!partType) {
+        return res.status(400).json({ success: false, error: 'partType is required' });
+      }
+
+      const validPartTypes = ['body', 'hair', 'eyes', 'mouth', 'accessory'];
+      if (!validPartTypes.includes(partType)) {
+        return res.status(400).json({ success: false, error: `Invalid partType. Must be one of: ${validPartTypes.join(', ')}` });
+      }
+
+      const warnings: string[] = [];
+      const uploadedBuffer = req.file.buffer || await fs.promises.readFile(req.file.path);
+
+      const mimeType = req.file.mimetype;
+      if (!mimeType || !mimeType.includes('png')) {
+        if (req.file.path) fs.unlinkSync(req.file.path);
+        return res.status(400).json({ success: false, error: 'Only PNG files are allowed' });
+      }
+
+      if (req.file.size > 5 * 1024 * 1024) {
+        if (req.file.path) fs.unlinkSync(req.file.path);
+        return res.status(400).json({ success: false, error: 'File size exceeds 5MB limit' });
+      }
+
+      const sharp = (await import('sharp')).default;
+      const crypto = await import('crypto');
+
+      let metadata;
+      try {
+        metadata = await sharp(uploadedBuffer).metadata();
+      } catch (e) {
+        if (req.file.path) fs.unlinkSync(req.file.path);
+        return res.status(400).json({ success: false, error: 'Failed to decode image. Invalid PNG.' });
+      }
+
+      const { pixelize } = await import('./pixelizer/pixelize');
+      let processedBuffer: Buffer;
+
+      if (metadata.width === 64 && metadata.height === 64) {
+        processedBuffer = await pixelize(uploadedBuffer, {
+          targetSize: 64,
+          whiteThreshold: 245,
+          centerContent: false,
+        });
+      } else {
+        warnings.push(`resized from ${metadata.width}x${metadata.height} to 64x64`);
+        processedBuffer = await pixelize(uploadedBuffer, {
+          targetSize: 64,
+          whiteThreshold: 245,
+          centerContent: true,
+        });
+      }
+
+      const fingerprint = crypto.createHash('sha256').update(processedBuffer).digest('hex');
+
+      const [existing] = await db.select().from(avatarAssets).where(eq(avatarAssets.fingerprint, fingerprint));
+      if (existing) {
+        if (req.file.path) fs.unlinkSync(req.file.path);
+        return res.status(409).json({ 
+          success: false, 
+          error: 'Duplicate file detected',
+          existingAssetId: existing.id,
+          existingAsset: existing
+        });
+      }
+
+      const assetId = crypto.randomUUID();
+
+      const rawDir = path.join(process.cwd(), 'public', 'pixel-assets', 'raw', partType);
+      await fs.promises.mkdir(rawDir, { recursive: true });
+      const rawFilePath = path.join(rawDir, `${assetId}_raw.png`);
+      await fs.promises.writeFile(rawFilePath, uploadedBuffer);
+
+      const processedDir = path.join(process.cwd(), 'public', 'pixel-assets', partType);
+      await fs.promises.mkdir(processedDir, { recursive: true });
+      const processedFilePath = path.join(processedDir, `${assetId}.png`);
+      await fs.promises.writeFile(processedFilePath, processedBuffer);
+
+      if (req.file.path) fs.unlinkSync(req.file.path);
+
+      let anchorX = 0, anchorY = 0;
+      switch (partType) {
+        case 'eyes': anchorY = 24; break;
+        case 'mouth': anchorY = 36; break;
+        case 'hair': anchorY = 8; break;
+        case 'accessory': anchorY = 16; break;
+        default: anchorX = 0; anchorY = 0;
+      }
+
+      const [newAsset] = await db.insert(avatarAssets).values({
+        partType,
+        status: 'DRAFT',
+        filePath: `/pixel-assets/${partType}/${assetId}.png`,
+        rawFilePath: `/pixel-assets/raw/${partType}/${assetId}_raw.png`,
+        prompt: 'Uploaded externally',
+        adminPrompt: null,
+        provider: 'upload',
+        stylePreset: stylePreset || 'custom',
+        paletteVersion: 'cp_v1',
+        anchorX,
+        anchorY,
+        emotionHint: emotionHint || null,
+        tags: [],
+        fingerprint,
+      }).returning();
+
+      console.log(`[Avatar Upload] ✅ Uploaded asset ${newAsset.id} (${partType}) - fingerprint: ${fingerprint.slice(0, 16)}...`);
+
+      res.json({ 
+        success: true, 
+        asset: newAsset,
+        processedImageUrl: newAsset.filePath,
+        rawImageUrl: newAsset.rawFilePath,
+        warnings,
+      });
+    } catch (error: any) {
+      console.error('[Avatar Upload] Error:', error);
+      res.status(500).json({ success: false, error: error.message || 'Upload failed' });
     }
   });
 
