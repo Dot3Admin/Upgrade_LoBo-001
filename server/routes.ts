@@ -16418,6 +16418,62 @@ Output only valid JSON, no additional text.`;
     }
   });
 
+  // API 비용 분석 (날짜별)
+  app.get('/api/summon/analytics/costs', async (req, res) => {
+    try {
+      const dateRange = req.query.dateRange as string || '30d';
+      const days = dateRange === '7d' ? 7 : dateRange === '90d' ? 90 : 30;
+      
+      const costData = await storage.getDailyCostSummary(days);
+      
+      // 총합 계산
+      const totalCost = costData.reduce((sum, d) => sum + d.totalCost, 0);
+      const totalTokens = costData.reduce((sum, d) => sum + d.totalTokens, 0);
+      const totalCalls = costData.reduce((sum, d) => sum + d.apiCalls, 0);
+      
+      // 모델별 총합
+      const modelTotals: Record<string, { cost: number; tokens: number; calls: number }> = {};
+      costData.forEach(d => {
+        Object.entries(d.byModel).forEach(([model, stats]) => {
+          if (!modelTotals[model]) {
+            modelTotals[model] = { cost: 0, tokens: 0, calls: 0 };
+          }
+          modelTotals[model].cost += stats.cost;
+          modelTotals[model].tokens += stats.tokens;
+          modelTotals[model].calls += stats.calls;
+        });
+      });
+      
+      // 기능별 총합
+      const featureTotals: Record<string, { cost: number; tokens: number; calls: number }> = {};
+      costData.forEach(d => {
+        Object.entries(d.byFeature).forEach(([feature, stats]) => {
+          if (!featureTotals[feature]) {
+            featureTotals[feature] = { cost: 0, tokens: 0, calls: 0 };
+          }
+          featureTotals[feature].cost += stats.cost;
+          featureTotals[feature].tokens += stats.tokens;
+          featureTotals[feature].calls += stats.calls;
+        });
+      });
+      
+      res.json({
+        daily: costData,
+        summary: {
+          totalCost: Math.round(totalCost * 10000) / 10000,
+          totalTokens,
+          totalCalls,
+          avgDailyCost: costData.length > 0 ? Math.round((totalCost / costData.length) * 10000) / 10000 : 0,
+        },
+        byModel: modelTotals,
+        byFeature: featureTotals,
+      });
+    } catch (error) {
+      console.error("[❌ Analytics Costs Error]:", error);
+      res.status(500).json({ message: "Failed to get cost analytics" });
+    }
+  });
+
   // ============================================================
   // 🎰 GHOST WALLET API - Gamified Prediction Market
   // ============================================================

@@ -31,6 +31,9 @@ import {
   MessageSquare,
   BarChart3,
   Calendar,
+  DollarSign,
+  Cpu,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -86,6 +89,23 @@ interface TopicStats {
   count: number;
 }
 
+interface CostData {
+  daily: Array<{
+    date: string;
+    totalCost: number;
+    totalTokens: number;
+    apiCalls: number;
+  }>;
+  summary: {
+    totalCost: number;
+    totalTokens: number;
+    totalCalls: number;
+    avgDailyCost: number;
+  };
+  byModel: Record<string, { cost: number; tokens: number; calls: number }>;
+  byFeature: Record<string, { cost: number; tokens: number; calls: number }>;
+}
+
 interface RetentionData {
   cohort: string;
   day1: number;
@@ -120,6 +140,10 @@ export default function SummonAnalyticsDashboard() {
 
   const { data: topTopics, isLoading: topicsLoading } = useQuery<TopicStats[]>({
     queryKey: ["/api/summon/analytics/topics", dateRange],
+  });
+
+  const { data: costData, isLoading: costLoading } = useQuery<CostData>({
+    queryKey: ["/api/summon/analytics/costs", dateRange],
   });
 
   const formatDuration = (seconds: number) => {
@@ -510,6 +534,201 @@ export default function SummonAnalyticsDashboard() {
               )}
             </CardContent>
           </Card>
+        </div>
+
+        {/* API Cost Analysis Section */}
+        <div className="mt-8 pt-6 border-t border-slate-700">
+          <h2 className="text-xl font-bold text-amber-400 mb-4 flex items-center gap-2">
+            <DollarSign className="w-6 h-6" />
+            API 비용 분석
+          </h2>
+          
+          {/* Cost Summary Cards */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <Card className="bg-amber-900/30 border-amber-500/30" data-testid="card-total-cost">
+              <CardHeader className="pb-2">
+                <CardDescription className="text-amber-300 flex items-center gap-2">
+                  <DollarSign className="w-4 h-4" />
+                  총 API 비용
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {costLoading ? (
+                  <Skeleton className="h-8 w-20 bg-amber-700" />
+                ) : (
+                  <div className="text-2xl font-bold text-amber-400">
+                    ${costData?.summary.totalCost.toFixed(4) || '0.0000'}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="bg-amber-900/30 border-amber-500/30" data-testid="card-avg-daily-cost">
+              <CardHeader className="pb-2">
+                <CardDescription className="text-amber-300 flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4" />
+                  일 평균 비용
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {costLoading ? (
+                  <Skeleton className="h-8 w-20 bg-amber-700" />
+                ) : (
+                  <div className="text-2xl font-bold text-amber-400">
+                    ${costData?.summary.avgDailyCost.toFixed(4) || '0.0000'}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="bg-amber-900/30 border-amber-500/30" data-testid="card-total-tokens">
+              <CardHeader className="pb-2">
+                <CardDescription className="text-amber-300 flex items-center gap-2">
+                  <Cpu className="w-4 h-4" />
+                  총 토큰 사용
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {costLoading ? (
+                  <Skeleton className="h-8 w-20 bg-amber-700" />
+                ) : (
+                  <div className="text-2xl font-bold text-amber-400">
+                    {formatNumber(costData?.summary.totalTokens || 0)}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="bg-amber-900/30 border-amber-500/30" data-testid="card-api-calls">
+              <CardHeader className="pb-2">
+                <CardDescription className="text-amber-300 flex items-center gap-2">
+                  <Zap className="w-4 h-4" />
+                  API 호출 수
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {costLoading ? (
+                  <Skeleton className="h-8 w-20 bg-amber-700" />
+                ) : (
+                  <div className="text-2xl font-bold text-amber-400">
+                    {formatNumber(costData?.summary.totalCalls || 0)}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Cost Charts */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Daily Cost Chart */}
+            <Card className="bg-slate-800/50 border-amber-500/30" data-testid="chart-daily-cost">
+              <CardHeader>
+                <CardTitle className="text-lg text-amber-300">일별 API 비용 추이</CardTitle>
+                <CardDescription className="text-slate-400">날짜별 비용 및 호출 수</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {costLoading ? (
+                  <Skeleton className="h-[300px] w-full bg-slate-700" />
+                ) : (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <AreaChart data={(costData?.daily || []).slice().reverse()}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                      <XAxis dataKey="date" stroke="#9CA3AF" fontSize={10} angle={-45} textAnchor="end" height={60} />
+                      <YAxis stroke="#9CA3AF" fontSize={12} tickFormatter={(v) => `$${v.toFixed(3)}`} />
+                      <Tooltip
+                        contentStyle={{ backgroundColor: "#1F2937", border: "1px solid #F59E0B", borderRadius: "8px" }}
+                        formatter={(value: number) => [`$${value.toFixed(4)}`, '비용']}
+                        labelStyle={{ color: "#F9FAFB" }}
+                      />
+                      <Area type="monotone" dataKey="totalCost" name="비용" stroke="#F59E0B" fill="#F59E0B" fillOpacity={0.3} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Model Usage Breakdown */}
+            <Card className="bg-slate-800/50 border-amber-500/30" data-testid="chart-model-usage">
+              <CardHeader>
+                <CardTitle className="text-lg text-amber-300">모델별 사용량</CardTitle>
+                <CardDescription className="text-slate-400">AI 모델별 비용 분석</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {costLoading ? (
+                  <Skeleton className="h-[300px] w-full bg-slate-700" />
+                ) : (
+                  <div className="space-y-3 max-h-[300px] overflow-y-auto">
+                    {Object.entries(costData?.byModel || {})
+                      .sort((a, b) => b[1].cost - a[1].cost)
+                      .map(([model, stats], index) => (
+                        <div
+                          key={model}
+                          className="flex items-center gap-3 p-3 rounded-lg bg-slate-700/30 border border-amber-500/20"
+                          data-testid={`model-row-${index}`}
+                        >
+                          <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs"
+                            style={{ backgroundColor: COLORS[index % COLORS.length] + '40', color: COLORS[index % COLORS.length] }}>
+                            <Cpu className="w-4 h-4" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-medium text-slate-200 truncate">{model}</div>
+                            <div className="text-xs text-slate-400">{formatNumber(stats.tokens)} tokens | {stats.calls} calls</div>
+                          </div>
+                          <div className="text-sm font-bold text-amber-400">${stats.cost.toFixed(4)}</div>
+                        </div>
+                      ))}
+                    {(!costData?.byModel || Object.keys(costData.byModel).length === 0) && (
+                      <div className="text-center text-slate-500 py-8">아직 API 사용 데이터가 없습니다</div>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Feature Usage */}
+          <div className="mt-6">
+            <Card className="bg-slate-800/50 border-amber-500/30" data-testid="chart-feature-usage">
+              <CardHeader>
+                <CardTitle className="text-lg text-amber-300">기능별 API 사용량</CardTitle>
+                <CardDescription className="text-slate-400">어떤 기능이 API를 많이 사용하는지</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {costLoading ? (
+                  <Skeleton className="h-[200px] w-full bg-slate-700" />
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {Object.entries(costData?.byFeature || {})
+                      .sort((a, b) => b[1].cost - a[1].cost)
+                      .map(([feature, stats], index) => (
+                        <div
+                          key={feature}
+                          className="p-3 rounded-lg bg-slate-700/30 border border-slate-600"
+                          data-testid={`feature-row-${index}`}
+                        >
+                          <div className="text-sm font-medium text-slate-200 mb-1">{feature}</div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-slate-400">{stats.calls} calls</span>
+                            <span className="text-sm font-bold text-amber-400">${stats.cost.toFixed(4)}</span>
+                          </div>
+                          <div className="mt-2 h-1.5 bg-slate-600 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-amber-500"
+                              style={{
+                                width: `${Math.min(100, (stats.cost / (costData?.summary.totalCost || 1)) * 100)}%`
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    {(!costData?.byFeature || Object.keys(costData.byFeature).length === 0) && (
+                      <div className="col-span-full text-center text-slate-500 py-8">아직 기능별 데이터가 없습니다</div>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </div>
     </div>

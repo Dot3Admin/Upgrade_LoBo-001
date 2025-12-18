@@ -3743,6 +3743,105 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  // 일별 비용 요약 (날짜별 대시보드용)
+  async getDailyCostSummary(days: number = 30): Promise<Array<{
+    date: string;
+    totalCost: number;
+    totalTokens: number;
+    apiCalls: number;
+    byModel: Record<string, { cost: number; tokens: number; calls: number }>;
+    byFeature: Record<string, { cost: number; tokens: number; calls: number }>;
+  }>> {
+    try {
+      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      
+      // 일별 총합
+      const dailyTotals = await db
+        .select({
+          date: sql<string>`DATE(${tokenUsage.timestamp})::text`,
+          totalCost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          apiCalls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`DATE(${tokenUsage.timestamp})`)
+        .orderBy(sql`DATE(${tokenUsage.timestamp}) DESC`);
+
+      // 일별 + 모델별
+      const byModelData = await db
+        .select({
+          date: sql<string>`DATE(${tokenUsage.timestamp})::text`,
+          model: tokenUsage.model,
+          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`DATE(${tokenUsage.timestamp})`, tokenUsage.model);
+
+      // 일별 + 기능별
+      const byFeatureData = await db
+        .select({
+          date: sql<string>`DATE(${tokenUsage.timestamp})::text`,
+          feature: tokenUsage.feature,
+          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`DATE(${tokenUsage.timestamp})`, tokenUsage.feature);
+
+      // 날짜 범위 생성 (빈 날짜도 포함)
+      const allDates: string[] = [];
+      const today = new Date();
+      for (let i = 0; i < days; i++) {
+        const date = new Date(today);
+        date.setDate(date.getDate() - i);
+        allDates.push(date.toISOString().split('T')[0]);
+      }
+
+      // 데이터 병합 (빈 날짜는 0으로 채움)
+      const result = allDates.map(date => {
+        const dayData = dailyTotals.find(d => d.date === date);
+        const byModel: Record<string, { cost: number; tokens: number; calls: number }> = {};
+        const byFeature: Record<string, { cost: number; tokens: number; calls: number }> = {};
+
+        byModelData
+          .filter(m => m.date === date)
+          .forEach(m => {
+            if (m.model) {
+              byModel[m.model] = { cost: Number(m.cost), tokens: Number(m.tokens), calls: Number(m.calls) };
+            }
+          });
+
+        byFeatureData
+          .filter(f => f.date === date)
+          .forEach(f => {
+            if (f.feature) {
+              byFeature[f.feature] = { cost: Number(f.cost), tokens: Number(f.tokens), calls: Number(f.calls) };
+            }
+          });
+
+        return {
+          date,
+          totalCost: dayData ? Number(dayData.totalCost) : 0,
+          totalTokens: dayData ? Number(dayData.totalTokens) : 0,
+          apiCalls: dayData ? Number(dayData.apiCalls) : 0,
+          byModel,
+          byFeature,
+        };
+      });
+
+      return result;
+    } catch (error) {
+      console.error('[🔥 일별 비용 요약 조회 실패]:', error);
+      return [];
+    }
+  }
+
   // ========================================
   // 🎯 토큰 절감을 위한 프롬프트 압축 엔진 구현
   // ========================================

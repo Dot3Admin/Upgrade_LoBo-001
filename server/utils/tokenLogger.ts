@@ -2,7 +2,8 @@ import { storage } from '../storage';
 import type { InsertTokenUsage } from '@shared/schema';
 
 // GPT 모델별 비용 (USD per 1K tokens)
-const MODEL_COSTS = {
+const MODEL_COSTS: Record<string, { prompt: number; completion: number }> = {
+  // OpenAI Models
   'gpt-4o': { prompt: 0.0025, completion: 0.01 },
   'gpt-4o-mini': { prompt: 0.00015, completion: 0.0006 },
   'gpt-4-turbo': { prompt: 0.01, completion: 0.03 },
@@ -10,11 +11,27 @@ const MODEL_COSTS = {
   'gpt-3.5-turbo': { prompt: 0.0005, completion: 0.0015 },
   'o1-preview': { prompt: 0.015, completion: 0.06 },
   'o1-mini': { prompt: 0.003, completion: 0.012 },
-} as const;
+  // Gemini Models (USD per 1M tokens, converted to per 1K)
+  'gemini-2.5-pro': { prompt: 0.00125, completion: 0.01 },
+  'gemini-2.5-flash': { prompt: 0.000075, completion: 0.0003 },
+  'gemini-2.0-flash': { prompt: 0.0001, completion: 0.0004 },
+  'gemini-2.0-flash-lite': { prompt: 0.000075, completion: 0.0003 },
+  'gemini-1.5-pro': { prompt: 0.00125, completion: 0.005 },
+  'gemini-1.5-flash': { prompt: 0.000075, completion: 0.0003 },
+  // Google Search API (estimated per request)
+  'google-custom-search': { prompt: 0.005, completion: 0 },
+};
 
 // 비용 계산
 export function calculateCost(model: string, promptTokens: number, completionTokens: number): number {
-  const costs = MODEL_COSTS[model as keyof typeof MODEL_COSTS] || MODEL_COSTS['gpt-4o-mini'];
+  const costs = MODEL_COSTS[model] || MODEL_COSTS['gpt-4o-mini'];
+  
+  // Google Custom Search는 요청 당 고정 비용 (promptTokens = 요청 수)
+  if (model === 'google-custom-search') {
+    return promptTokens * costs.prompt; // $0.005 per request
+  }
+  
+  // 다른 모델은 1K 토큰 당 비용
   const promptCost = (promptTokens / 1000) * costs.prompt;
   const completionCost = (completionTokens / 1000) * costs.completion;
   return promptCost + completionCost;
@@ -90,5 +107,81 @@ export async function logOpenAIUsage(
     });
   } catch (error) {
     console.error('[🔥 OpenAI 토큰 로깅 실패]:', error);
+  }
+}
+
+// Gemini API 사용량 로깅
+export async function logGeminiUsage(params: {
+  model: string;
+  promptTokens: number;
+  completionTokens: number;
+  feature: string;
+  userId?: string;
+  groupChatId?: number;
+  requestStartTime?: number;
+  metadata?: any;
+}): Promise<void> {
+  try {
+    const requestDuration = params.requestStartTime ? Date.now() - params.requestStartTime : undefined;
+    
+    await logTokenUsage({
+      userId: params.userId,
+      groupChatId: params.groupChatId,
+      feature: params.feature,
+      model: params.model,
+      promptTokens: params.promptTokens,
+      completionTokens: params.completionTokens,
+      requestDuration,
+      metadata: params.metadata,
+    });
+  } catch (error) {
+    console.error('[🔥 Gemini 토큰 로깅 실패]:', error);
+  }
+}
+
+// Google Custom Search API 사용량 로깅
+export async function logSearchUsage(params: {
+  feature: string;
+  searchQuery: string;
+  resultCount: number;
+  userId?: string;
+  groupChatId?: number;
+  requestStartTime?: number;
+}): Promise<void> {
+  try {
+    const requestDuration = params.requestStartTime ? Date.now() - params.requestStartTime : undefined;
+    
+    await logTokenUsage({
+      userId: params.userId,
+      groupChatId: params.groupChatId,
+      feature: params.feature,
+      model: 'google-custom-search',
+      promptTokens: 1, // 1 request = 1 unit
+      completionTokens: 0,
+      requestDuration,
+      metadata: {
+        query: params.searchQuery,
+        resultCount: params.resultCount,
+      },
+    });
+  } catch (error) {
+    console.error('[🔥 Search 로깅 실패]:', error);
+  }
+}
+
+// 비용 요약 조회 (날짜별)
+export async function getDailyCostSummary(days: number = 30): Promise<Array<{
+  date: string;
+  totalCost: number;
+  totalTokens: number;
+  apiCalls: number;
+  byModel: Record<string, { cost: number; tokens: number; calls: number }>;
+  byFeature: Record<string, { cost: number; tokens: number; calls: number }>;
+}>> {
+  try {
+    return await storage.getDailyCostSummary(days);
+  } catch (error) {
+    console.error('[🔥 비용 요약 조회 실패]:', error);
+    return [];
   }
 }
