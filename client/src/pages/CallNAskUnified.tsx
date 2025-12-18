@@ -1067,6 +1067,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     loadProvokerQueue();
   }, [viewMode, selectedCountry]);
   
+  // 🎯 Phase 6: 손 아이콘 질문 순환 제한 (5개)
+  // 프론트엔드 상수 - server/provokerConfig.ts의 HAND_ICON_QUESTION_COUNT와 동기화 필요
+  const HAND_ICON_QUESTION_LIMIT = 5;
+  
   // ✋ Shadow Provoker v2: Suggested Question 계산 (perspectives → provoker → fallback)
   // 이 effect는 displayedMessages가 변경될 때마다 실행됨
   useEffect(() => {
@@ -1078,17 +1082,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     const lastMessage = displayedMessages[displayedMessages.length - 1];
     const perspectives = lastMessage?.id ? perspectivesByMessage[lastMessage.id] : undefined;
     
-    // 1. perspectives가 있으면 우선 사용
+    // 1. perspectives가 있으면 우선 사용 (🎯 첫 5개만 사용)
     if (perspectives && perspectives.length > 0) {
       const perspectiveQuestions = perspectives
         .filter(p => p.dialogue)
         .map(p => p.dialogue!)
-        .filter(d => d.trim().endsWith('?'));
+        .filter(d => d.trim().endsWith('?'))
+        .slice(0, HAND_ICON_QUESTION_LIMIT); // 🎯 Phase 6: 최대 5개로 제한
       
       if (perspectiveQuestions.length > 0) {
-        const randomIndex = Math.floor(Math.random() * perspectiveQuestions.length);
         setSuggestedQuestion({
-          text: perspectiveQuestions[randomIndex],
+          text: perspectiveQuestions[0], // 🎯 첫 번째 질문부터 시작 (랜덤 X)
           source: 'PERSPECTIVES',
         });
         setLastPerspectivesCache(perspectiveQuestions);
@@ -1096,9 +1100,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }
     }
     
-    // 2. provoker 큐에서 폴백
+    // 2. provoker 큐에서 폴백 (🎯 첫 5개만 순환)
     if (provokerQueue.length > 0) {
-      const currentProvoker = provokerQueue[provokerIndex % provokerQueue.length];
+      const cycleLimit = Math.min(provokerQueue.length, HAND_ICON_QUESTION_LIMIT);
+      const currentProvoker = provokerQueue[provokerIndex % cycleLimit];
       if (currentProvoker) {
         setSuggestedQuestion({
           text: currentProvoker.text,
@@ -1122,10 +1127,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       source: 'FALLBACK',
     });
   }, [viewMode, displayedMessages, perspectivesByMessage, provokerQueue, provokerIndex]);
-  
-  // ✋ Shadow Provoker v2: Shuffle 핸들러 (짧클릭 - 다음 질문으로)
-  // 🎯 Phase 6: 5개 질문만 순환하도록 제한
-  const HAND_ICON_QUESTION_LIMIT = 5;
   
   const handleProvokerShuffle = useCallback(() => {
     if (!suggestedQuestion) return;

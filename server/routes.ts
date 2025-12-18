@@ -1235,7 +1235,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       console.error('[PROVOKER API] Get items error:', error);
-      res.status(500).json({ success: false, error: 'Failed to fetch provoker items' });
+      
+      // 🛡️ Phase 6: 에러 발생 시에도 안전한 Fallback 반환 (0 질문 방지)
+      const { PROVOKER_CONFIG } = await import('./provokerConfig');
+      const lang = (req.query.lang as string) || 'ko';
+      const limit = Math.min(parseInt(req.query.limit as string) || 30, 50);
+      
+      const fallbacks = lang === 'ko' 
+        ? PROVOKER_CONFIG.SAFE_FALLBACKS_KO 
+        : PROVOKER_CONFIG.SAFE_FALLBACKS_EN;
+      
+      const fallbackItems = fallbacks.slice(0, limit).map((text, idx) => ({
+        id: `fallback-error-${idx}`,
+        text,
+        category: 'GENERAL',
+        riskLevel: 'low',
+        sourceKind: 'fallback',
+        badge: 'UNVERIFIED',
+        disclaimerShort: lang === 'ko' ? PROVOKER_CONFIG.DISCLAIMERS.ko : PROVOKER_CONFIG.DISCLAIMERS.en,
+        createdAt: new Date(),
+      }));
+      
+      return res.json({
+        success: true,
+        items: fallbackItems,
+        count: fallbackItems.length,
+        source: 'error_fallback',
+        mode: 'fallback'
+      });
     }
   });
   
