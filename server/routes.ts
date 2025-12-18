@@ -1407,6 +1407,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // POST /api/provoker/debate - Dynamic Casting 기반 토론 생성
+  app.post('/api/provoker/debate', async (req, res) => {
+    try {
+      const { provokerText, category, sourceTitle, sourceUrl, language = 'ko', count = 4 } = req.body;
+      
+      if (!provokerText || !category) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'provokerText and category are required' 
+        });
+      }
+      
+      const { generateProvokerDebate } = await import('./services/characterOrchestrator');
+      
+      const result = await generateProvokerDebate(
+        provokerText,
+        category,
+        { title: sourceTitle, url: sourceUrl },
+        language as 'ko' | 'en',
+        count
+      );
+      
+      console.log(`[PROVOKER DEBATE] Generated for ${category}: ${result.participants.map(p => p.name).join(', ')}`);
+      
+      res.json({
+        success: true,
+        ...result
+      });
+    } catch (error) {
+      console.error('[PROVOKER DEBATE] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to generate debate' });
+    }
+  });
+
   // POST /api/provoker/cleanup - 내부 전용: 만료 항목 정리
   app.post('/api/provoker/cleanup', async (req, res) => {
     try {

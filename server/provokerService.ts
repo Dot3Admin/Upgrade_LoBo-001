@@ -933,28 +933,48 @@ async function generateShadowProvokerWithGemini(
 }
 
 /**
- * Shadow 카테고리 추론
+ * Shadow 카테고리 추론 (Step 8: Dynamic Casting 연동)
+ * 
+ * 카테고리별 페르소나 매핑:
+ * - MONEY/ECONOMY → 개미 투자자, 애널리스트, 자산가, 코인 신봉자
+ * - TECH → 개발자, 얼리어답터, IT 기자, 회의론자
+ * - KPOP/ENTERTAINMENT → 덕후, 연예부 기자, 엔터사 관계자, 평론가
+ * - POPCORN/ENTERTAINMENT → 덕후, 연예부 기자, 엔터사 관계자, 평론가
+ * - ARENA/POLITICS → 정치 평론가, 여야 지지자, 무관심층
+ * - ETC/SOCIETY → 통장님, 대학생, 직장인, 맘카페
  */
 function inferCategoryFromSource(source: ShadowSource): string {
   const title = source.title.toLowerCase();
+  const text = `${title} ${source.sourceProvider || ''}`.toLowerCase();
   
-  if (/주식|stock|crypto|코인|투자|부동산|inflation|금리|테슬라|비트코인/.test(title)) {
+  // 경제/금융 (ECONOMY 페르소나 풀)
+  if (/주식|stock|crypto|코인|투자|부동산|inflation|금리|테슬라|비트코인|nasdaq|s&p|dow|연준|fed|cpi|gdp|환율|삼성전자|애플|아마존|증시|etf|펀드/.test(text)) {
     return 'MONEY';
   }
-  if (/ai|인공지능|chatgpt|tech|startup|apple|google|microsoft|openai/.test(title)) {
+  
+  // 기술/IT (TECH 페르소나 풀)
+  if (/ai|인공지능|chatgpt|gpt|tech|startup|apple|google|microsoft|openai|anthropic|nvidia|반도체|chip|스마트폰|iphone|galaxy|로봇|자율주행|메타|meta|vr|ar|xr/.test(text)) {
     return 'TECH';
   }
-  if (/bts|blackpink|아이돌|kpop|연예인|열애|결혼|뉴진스|에스파/.test(title)) {
+  
+  // K-POP/아이돌 (ENTERTAINMENT 페르소나 풀)
+  if (/bts|blackpink|아이돌|idol|kpop|k-pop|연예인|열애|결혼|뉴진스|에스파|aespa|ive|르세라핌|스트레이키즈|seventeen|방탄|엑소|트와이스|jyp|sm|yg|hybe|팬|덕질|컴백/.test(text)) {
     return 'KPOP';
   }
-  if (/영화|movie|netflix|드라마|drama|celebrity|스캔들|유튜버/.test(title)) {
+  
+  // 영화/드라마/연예 일반 (ENTERTAINMENT 페르소나 풀)
+  if (/영화|movie|netflix|드라마|drama|celebrity|스캔들|유튜버|youtuber|인플루언서|influencer|예능|tv|방송|ott|디즈니|웨이브|티빙|왓챠|배우|감독/.test(text)) {
     return 'POPCORN';
   }
-  if (/정치|politics|대통령|선거|국회|외교|congress|트럼프|바이든/.test(title)) {
+  
+  // 정치 (POLITICS 페르소나 풀)
+  if (/정치|politics|대통령|선거|국회|외교|congress|트럼프|trump|바이든|biden|여당|야당|국민의힘|민주당|정의당|개혁신당|탄핵|청문회|법안|의원/.test(text)) {
     return 'ARENA';
   }
   
-  return 'POPCORN';
+  // 사회/생활 (SOCIETY 페르소나 풀) - 기본값
+  // 정치인이 아닌 일반 시민 페르소나로 Fallback
+  return 'SOCIETY';
 }
 
 /**

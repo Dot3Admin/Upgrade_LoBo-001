@@ -632,3 +632,254 @@ function getDefaultDialogue(ticker: string, language: 'ko' | 'en'): ChatLogEntry
 }
 
 export { STANDARD_CAST };
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎭 Step 8: Dynamic Casting System - Category-Based Persona Selection
+// 연예 토론에 대통령이 나오지 않도록 카테고리별 최적 캐스팅 제공
+// ═══════════════════════════════════════════════════════════════════════════
+
+import { 
+  selectPersonasForCategory, 
+  buildPersonaSystemPrompt,
+  CATEGORY_MAPPING,
+  type PersonaDefinition,
+  type ProvokerCategory
+} from '../config/personas.js';
+
+export interface ProvokerDebateResult {
+  category: string;
+  normalizedCategory: ProvokerCategory;
+  participants: VIPParticipant[];
+  chat_log: ChatLogEntry[];
+  suggestion_chips: SuggestionChip[];
+}
+
+/**
+ * 🎭 Dynamic Casting: 카테고리 기반 토론 생성
+ * 
+ * Provoker 카테고리에 맞는 페르소나를 자동 캐스팅하여 토론 생성
+ * - POLITICS: 정치 평론가, 여야 지지자, 무관심층
+ * - ECONOMY: 개미 투자자, 애널리스트, 자산가, 코인 신봉자
+ * - ENTERTAINMENT: 덕후, 연예부 기자, 엔터사 관계자, 평론가
+ * - SOCIETY: 통장님, 대학생, 직장인, 맘카페
+ * - TECH: 개발자, 얼리어답터, IT 기자, 회의론자
+ */
+export async function generateProvokerDebate(
+  provokerText: string,
+  category: string,
+  sourceInfo?: { title?: string; url?: string },
+  language: 'ko' | 'en' = 'ko',
+  count: number = 4
+): Promise<ProvokerDebateResult> {
+  const normalizedCategory = (CATEGORY_MAPPING[category.toUpperCase()] || 'SOCIETY') as ProvokerCategory;
+  
+  console.log(`\n${'═'.repeat(60)}`);
+  console.log(`🎭 [DYNAMIC CASTING] Category: ${category} → ${normalizedCategory}`);
+  console.log(`${'═'.repeat(60)}\n`);
+
+  // 🎯 Step 1: 카테고리 기반 페르소나 선택
+  const selectedPersonas = selectPersonasForCategory(category, count);
+  
+  // 🎯 Step 2: VIPParticipant 형식으로 변환
+  const participants: VIPParticipant[] = selectedPersonas.map(persona => ({
+    name: persona.name,
+    nameEn: persona.nameEn,
+    role: persona.role,
+    archetype: persona.archetype === 'EXPERT' ? 'ANCHOR' : 'GUEST' as any,
+    avatar: `https://api.dicebear.com/7.x/personas/svg?seed=${encodeURIComponent(persona.nameEn)}&backgroundColor=6366f1`,
+    style: persona.style,
+    tone: persona.tone,
+    isGuest: true
+  }));
+
+  console.log(`[DYNAMIC CASTING] Selected ${participants.length} personas: ${participants.map(p => p.name).join(', ')}`);
+
+  // 🎯 Step 3: 토론 대화 생성
+  const chatLog = await generateCategoryDebateDialogue(
+    provokerText,
+    selectedPersonas,
+    normalizedCategory,
+    sourceInfo,
+    language
+  );
+
+  // 🎯 Step 4: Suggestion Chips 생성
+  const suggestionChips: SuggestionChip[] = participants.map((p, i) => ({
+    name: p.name,
+    title: p.role,
+    reason: `${normalizedCategory} 토론 참여자`,
+    stance: i === 0 ? 'authority' : (i % 2 === 0 ? 'support' : 'oppose'),
+    speaker_icon: p.avatar || '',
+    isExisting: true
+  }));
+
+  return {
+    category,
+    normalizedCategory,
+    participants,
+    chat_log: chatLog,
+    suggestion_chips: suggestionChips
+  };
+}
+
+/**
+ * 🎙️ 카테고리 기반 토론 대화 생성
+ */
+async function generateCategoryDebateDialogue(
+  provokerText: string,
+  personas: PersonaDefinition[],
+  category: ProvokerCategory,
+  sourceInfo?: { title?: string; url?: string },
+  language: 'ko' | 'en' = 'ko'
+): Promise<ChatLogEntry[]> {
+  try {
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-2.0-flash-lite',
+      generationConfig: {
+        temperature: 0.85,
+        responseMimeType: 'application/json'
+      }
+    });
+
+    const prompt = buildCategoryDebatePrompt(provokerText, personas, category, sourceInfo, language);
+    
+    console.log(`[CATEGORY DEBATE] Generating dialogue for ${category}...`);
+    
+    const result = await model.generateContent(prompt);
+    const text = result.response.text();
+    const parsed = safeParseJSON(text);
+
+    if (!parsed || !parsed.chat_log || !Array.isArray(parsed.chat_log)) {
+      console.error('[CATEGORY DEBATE] Invalid response format, using fallback');
+      return getDefaultCategoryDialogue(provokerText, personas, language);
+    }
+
+    // 유효성 검증 및 정제
+    const validatedLog: ChatLogEntry[] = parsed.chat_log.map((entry: any) => ({
+      speaker: entry.speaker || personas[0]?.name || 'Unknown',
+      role: entry.role || 'Participant',
+      text: entry.text || '',
+      emotion: validateEmotion(entry.emotion)
+    })).filter((entry: ChatLogEntry) => entry.text.length > 0);
+
+    console.log(`[CATEGORY DEBATE] Generated ${validatedLog.length} dialogue entries`);
+    
+    return validatedLog.length > 0 ? validatedLog : getDefaultCategoryDialogue(provokerText, personas, language);
+    
+  } catch (error) {
+    console.error('[CATEGORY DEBATE] Error:', error);
+    return getDefaultCategoryDialogue(provokerText, personas, language);
+  }
+}
+
+/**
+ * 카테고리별 토론 프롬프트 생성
+ */
+function buildCategoryDebatePrompt(
+  provokerText: string,
+  personas: PersonaDefinition[],
+  category: ProvokerCategory,
+  sourceInfo?: { title?: string; url?: string },
+  language: 'ko' | 'en' = 'ko'
+): string {
+  const personaDescriptions = personas.map((p, i) => `
+${i + 1}. ${p.name} (${p.nameEn})
+   - 역할: ${p.role}
+   - 성향: ${p.archetype}
+   - 스타일: ${p.style}
+   - 말투: ${p.tone}
+   - 대표 표현: ${p.samplePhrases.slice(0, 2).map(s => `"${s}"`).join(', ')}
+`).join('\n');
+
+  const sourceContext = sourceInfo?.title 
+    ? `\n📰 관련 출처: "${sourceInfo.title}"` 
+    : '';
+
+  if (language === 'ko') {
+    return `당신은 커뮤니티 토론 시뮬레이터입니다. 다음 주제에 대해 캐릭터별 토론을 생성하세요.
+
+🎯 토론 주제 (${category} 카테고리):
+"${provokerText}"${sourceContext}
+
+👥 참여자 프로필:
+${personaDescriptions}
+
+📋 규칙:
+1. 각 캐릭터의 고유 말투와 성향을 반영
+2. 자연스러운 대화 흐름 (5-8개 발언)
+3. 서로 다른 관점에서 토론
+4. 캐릭터별 대표 표현 스타일 활용
+5. 1-3문장 내외로 간결하게
+6. 🚫 정치인이 연예 주제에 나오면 안 됨
+7. 🚫 루머를 확정된 사실처럼 말하지 않기
+
+📤 JSON 형식:
+{
+  "chat_log": [
+    {
+      "speaker": "캐릭터 이름",
+      "role": "역할",
+      "text": "발언 내용",
+      "emotion": "happy | angry | sad | neutral"
+    }
+  ]
+}`;
+  }
+
+  return `You are a community debate simulator. Generate a character-based debate on this topic.
+
+🎯 Topic (${category} Category):
+"${provokerText}"${sourceContext}
+
+👥 Participants:
+${personaDescriptions}
+
+📋 Rules:
+1. Reflect each character's unique speaking style
+2. Natural conversation flow (5-8 statements)
+3. Different perspectives in debate
+4. Use character's representative expressions
+5. Keep statements concise (1-3 sentences)
+6. 🚫 Politicians should NOT appear in entertainment topics
+7. 🚫 Don't treat rumors as confirmed facts
+
+📤 Return JSON:
+{
+  "chat_log": [
+    {
+      "speaker": "Character name",
+      "role": "Role",
+      "text": "Statement content",
+      "emotion": "happy | angry | sad | neutral"
+    }
+  ]
+}`;
+}
+
+/**
+ * 카테고리별 기본 대화 (Fallback)
+ */
+function getDefaultCategoryDialogue(
+  provokerText: string,
+  personas: PersonaDefinition[],
+  language: 'ko' | 'en'
+): ChatLogEntry[] {
+  if (language === 'ko') {
+    return personas.slice(0, 3).map((persona, i) => ({
+      speaker: persona.name,
+      role: persona.role,
+      text: persona.samplePhrases[0] || '이 주제에 대해 생각해볼 필요가 있어요.',
+      emotion: i === 0 ? 'neutral' as const : (i % 2 === 0 ? 'happy' as const : 'angry' as const)
+    }));
+  }
+  
+  return personas.slice(0, 3).map((persona, i) => ({
+    speaker: persona.nameEn,
+    role: persona.role,
+    text: persona.samplePhrases[0] || 'This topic needs consideration.',
+    emotion: i === 0 ? 'neutral' as const : (i % 2 === 0 ? 'happy' as const : 'angry' as const)
+  }));
+}
+
+// Re-export Dynamic Casting utilities
+export { selectPersonasForCategory, CATEGORY_MAPPING, type ProvokerCategory };

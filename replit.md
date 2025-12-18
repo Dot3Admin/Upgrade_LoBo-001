@@ -42,6 +42,7 @@ Key features include:
 -   **Live News DB Cache (Cold Start Support)**: Persists `liveNewsData` to PostgreSQL for instant availability on production cold starts, using a Stale-While-Revalidate pattern.
 -   **Category Content Filtering**: `excludeKeywords` in `NEWS_CONFIG` filters off-topic articles.
 -   **News Card Snapshot System**: Preserves original news card context for shared conversation rooms, storing full news card data in `groupChats` table.
+-   **Dynamic Casting System (Step 8)**: Category-based persona auto-selection for provoker debates. Five persona pools (POLITICS, ECONOMY, ENTERTAINMENT, SOCIETY, TECH) with distinct characters. SOCIETY fallback prevents politicians from appearing in entertainment topics. Features keyword-based category inference, wildcard observer injection, and character-specific sample phrases for authentic dialogue.
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.
