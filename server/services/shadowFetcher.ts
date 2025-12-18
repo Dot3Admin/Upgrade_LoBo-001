@@ -145,6 +145,8 @@ async function fetchWikipediaTopRead(region: 'KR' | 'US'): Promise<{ sources: Sh
         !a.article.startsWith('Special:') && 
         !a.article.startsWith('Main_Page') &&
         !a.article.startsWith('Wikipedia:') &&
+        !a.article.startsWith('위키백과:') &&
+        !a.article.startsWith('특수:') &&
         a.article !== '대문'
       )
       .slice(0, 15);
