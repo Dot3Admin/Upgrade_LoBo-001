@@ -109,3 +109,57 @@ export function getEmotionFromHeat(heatLevel: number): Emotion {
   if (heatLevel >= 40) return "panic";
   return "neutral";
 }
+
+// ============================================================
+// Shadow Provoker v2 - Question Source Types
+// ============================================================
+
+export type QuestionSource = "PERSPECTIVES" | "PROVOKER" | "FALLBACK";
+
+export interface SuggestedQuestion {
+  text: string;
+  source: QuestionSource;
+  badge?: "UNVERIFIED";
+  disclaimerShort?: string;
+  provokerId?: string;
+}
+
+export interface ProvokerQueueItem {
+  id: string;
+  text: string;
+  category: string;
+  riskLevel: string;
+  badge: string;
+  disclaimerShort: string;
+  createdAt: string;
+}
+
+// Client-side safety filter for provoker items
+export function isValidProvokerQuestion(text: string): boolean {
+  if (!text || text.length === 0) return false;
+  if (!text.trim().endsWith('?')) return false;
+  
+  const forbiddenPatterns = [
+    /확정적으로|확실히|분명히|틀림없이/,
+    /범죄자|살인자|성범죄자|강간범/,
+    /^[^가-힣a-zA-Z]*$/,
+  ];
+  
+  for (const pattern of forbiddenPatterns) {
+    if (pattern.test(text)) return false;
+  }
+  
+  return true;
+}
+
+// Fingerprint-based dedup helper
+export function getTextFingerprint(text: string): string {
+  const normalized = text
+    .toLowerCase()
+    .replace(/[^\w\s가-힣]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  
+  const chars = normalized.slice(0, 50);
+  return chars;
+}

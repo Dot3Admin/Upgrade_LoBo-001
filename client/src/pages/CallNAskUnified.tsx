@@ -29,6 +29,8 @@ import { FearGreedGauge } from "@/components/FearGreedGauge";
 import { MarketTickerBar } from "@/components/MarketTickerBar";
 import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
 import { PixelHand } from "@/components/ui/PixelHand";
+import type { SuggestedQuestion, ProvokerQueueItem, QuestionSource } from "@/types/news";
+import { isValidProvokerQuestion, getTextFingerprint } from "@/types/news";
 
 interface Agent {
   id: number;
@@ -878,6 +880,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const autoProvokerAnimationRef = useRef<NodeJS.Timeout | null>(null);
   const mainInputRef = useRef<HTMLInputElement>(null);
   
+  // ✋ Shadow Provoker v2: 항상 표시되는 손 아이콘 + 2모드 클릭 (shuffle/insert)
+  const [provokerQueue, setProvokerQueue] = useState<ProvokerQueueItem[]>([]);
+  const [provokerIndex, setProvokerIndex] = useState(0);
+  const [suggestedQuestion, setSuggestedQuestion] = useState<SuggestedQuestion | null>(null);
+  const [lastPerspectivesCache, setLastPerspectivesCache] = useState<string[]>([]);
+  const provokerQueueLoadedRef = useRef(false);
+  
   // 📈 Stock Search - 종목 검색 기능
   const [stockSearchQuery, setStockSearchQuery] = useState("");
   const [isSearchingStock, setIsSearchingStock] = useState(false);
@@ -992,6 +1001,138 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     return () => clearTimeout(timer);
   }, [speakerChips]);
+  
+  // ✋ Shadow Provoker v2: CHAT 모드 진입 시 Provoker 큐 로딩
+  useEffect(() => {
+    if (viewMode !== 'CHAT') {
+      provokerQueueLoadedRef.current = false;
+      return;
+    }
+    
+    if (provokerQueueLoadedRef.current) return;
+    
+    const loadProvokerQueue = async () => {
+      try {
+        const lang = selectedCountry === 'kr' ? 'ko' : 'en';
+        const region = selectedCountry.toUpperCase();
+        
+        const response = await fetch(`/api/provoker/items?lang=${lang}&region=${region}&limit=30`);
+        if (!response.ok) throw new Error('Failed to fetch provoker items');
+        
+        const data = await response.json();
+        if (data.success && data.items) {
+          const validItems = data.items.filter((item: ProvokerQueueItem) => 
+            isValidProvokerQuestion(item.text)
+          );
+          setProvokerQueue(validItems);
+          setProvokerIndex(0);
+          provokerQueueLoadedRef.current = true;
+          console.log(`[✋ PROVOKER] Loaded ${validItems.length} provoker items`);
+        }
+      } catch (error) {
+        console.error('[✋ PROVOKER] Failed to load provoker queue:', error);
+      }
+    };
+    
+    loadProvokerQueue();
+  }, [viewMode, selectedCountry]);
+  
+  // ✋ Shadow Provoker v2: Suggested Question 계산 (perspectives → provoker → fallback)
+  // 이 effect는 displayedMessages가 변경될 때마다 실행됨
+  useEffect(() => {
+    if (viewMode !== 'CHAT') {
+      setSuggestedQuestion(null);
+      return;
+    }
+    
+    const lastMessage = displayedMessages[displayedMessages.length - 1];
+    const perspectives = lastMessage?.id ? perspectivesByMessage[lastMessage.id] : undefined;
+    
+    // 1. perspectives가 있으면 우선 사용
+    if (perspectives && perspectives.length > 0) {
+      const perspectiveQuestions = perspectives
+        .filter(p => p.dialogue)
+        .map(p => p.dialogue!)
+        .filter(d => d.trim().endsWith('?'));
+      
+      if (perspectiveQuestions.length > 0) {
+        const randomIndex = Math.floor(Math.random() * perspectiveQuestions.length);
+        setSuggestedQuestion({
+          text: perspectiveQuestions[randomIndex],
+          source: 'PERSPECTIVES',
+        });
+        setLastPerspectivesCache(perspectiveQuestions);
+        return;
+      }
+    }
+    
+    // 2. provoker 큐에서 폴백
+    if (provokerQueue.length > 0) {
+      const currentProvoker = provokerQueue[provokerIndex % provokerQueue.length];
+      if (currentProvoker) {
+        setSuggestedQuestion({
+          text: currentProvoker.text,
+          source: 'PROVOKER',
+          badge: 'UNVERIFIED',
+          disclaimerShort: currentProvoker.disclaimerShort || '커뮤니티 썰 기반',
+          provokerId: currentProvoker.id,
+        });
+        return;
+      }
+    }
+    
+    // 3. 최종 폴백 (안전한 기본 질문)
+    const fallbackQuestions = [
+      '이 주제에 대해 더 자세히 알려줄 수 있나요?',
+      '반대 의견은 어떤 게 있을까요?',
+      '실제 사례가 있나요?',
+    ];
+    setSuggestedQuestion({
+      text: fallbackQuestions[Math.floor(Math.random() * fallbackQuestions.length)],
+      source: 'FALLBACK',
+    });
+  }, [viewMode, displayedMessages, perspectivesByMessage, provokerQueue, provokerIndex]);
+  
+  // ✋ Shadow Provoker v2: Shuffle 핸들러 (짧클릭 - 다음 질문으로)
+  const handleProvokerShuffle = useCallback(() => {
+    if (!suggestedQuestion) return;
+    
+    setIsHandAnimating(true);
+    setTimeout(() => setIsHandAnimating(false), 200);
+    
+    if (suggestedQuestion.source === 'PERSPECTIVES' && lastPerspectivesCache.length > 1) {
+      const currentIdx = lastPerspectivesCache.indexOf(suggestedQuestion.text);
+      const nextIdx = (currentIdx + 1) % lastPerspectivesCache.length;
+      setSuggestedQuestion({
+        text: lastPerspectivesCache[nextIdx],
+        source: 'PERSPECTIVES',
+      });
+    } else if (suggestedQuestion.source === 'PROVOKER' || suggestedQuestion.source === 'FALLBACK') {
+      if (provokerQueue.length > 0) {
+        const nextIdx = (provokerIndex + 1) % provokerQueue.length;
+        setProvokerIndex(nextIdx);
+      }
+    }
+  }, [suggestedQuestion, lastPerspectivesCache, provokerQueue, provokerIndex]);
+  
+  // ✋ Shadow Provoker v2: Insert 핸들러 (길클릭 - 입력창에 삽입)
+  const handleProvokerInsert = useCallback(() => {
+    if (!suggestedQuestion) return;
+    
+    setIsHandAnimating(true);
+    setTimeout(() => setIsHandAnimating(false), 300);
+    
+    setMessageInput(suggestedQuestion.text);
+    
+    if (suggestedQuestion.source === 'PROVOKER') {
+      setShowUnverifiedBadge(true);
+    } else {
+      setShowUnverifiedBadge(false);
+    }
+    
+    mainInputRef.current?.focus();
+  }, [suggestedQuestion]);
+  
   const [lastDebateQuestion, setLastDebateQuestion] = useState<string | null>(null); // 🧠 Step 51 Fix: Deep Search용 원래 질문
   const [originalTopic, setOriginalTopic] = useState<string | null>(null); // 🎯 Step 58: 첫 질문 (후속 질문 맥락 유지용)
   const speakersLoadedRef = useRef(false);
@@ -3129,52 +3270,42 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 검색 입력 폼 렌더링 함수 (컴포넌트 아닌 함수로 변경하여 포커스 유지)
   // isFollowUp: true이면 채팅 중 추가 질문 모드
   const renderSearchInputForm = (isFollowUp: boolean) => (
-    <form onSubmit={handleSubmit} className="flex gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700">
-      {/* 🆕 v3.0 - 손드는 캐릭터 (네티즌 질문) - 채팅 중일 때 */}
-      {isFollowUp && currentSuggestedQuestions.length > 0 && (
-        <Popover open={showQuestionsPopover} onOpenChange={setShowQuestionsPopover}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className="flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-md border-2 border-black bg-gray-800
-                hover:bg-gray-700 hover:border-[#39ff14] hover:drop-shadow-[0_0_8px_rgba(57,255,20,0.8)]
+    <form onSubmit={handleSubmit} className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700">
+      <div className="flex gap-3">
+      {/* ✋ Shadow Provoker v2: 항상 표시되는 손 아이콘 (CHAT 모드) */}
+      {/* 짧클릭 = shuffle, 길클릭 = insert */}
+      {isFollowUp && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div
+              className={`flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-md border-2 
+                ${isHandAnimating ? 'scale-90 border-amber-400 bg-amber-900/30' : 
+                  suggestedQuestion?.source === 'PERSPECTIVES' ? 'border-cyan-500/50 bg-gradient-to-br from-cyan-500/20 to-blue-500/20' :
+                  suggestedQuestion?.source === 'PROVOKER' ? 'border-amber-500/50 bg-gradient-to-br from-amber-500/20 to-orange-500/20' :
+                  'border-slate-500/50 bg-slate-800'}
+                hover:bg-amber-500/30 hover:border-amber-400/50 hover:drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]
                 active:scale-95
-                transition-all duration-100 ease-in-out"
-              data-testid="button-netizen-questions"
-              aria-label="발언권 얻기"
+                transition-all duration-100 ease-in-out
+                cursor-pointer`}
+              data-testid="button-provoker-v2"
+              aria-label="추천 질문 (클릭: 다음, 길게: 입력)"
             >
-              <PixelHand className="w-10 h-10" />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent 
-            className="w-80 p-0 bg-slate-800 border-slate-700" 
-            align="start"
-            side="top"
-          >
-            <div className="p-3 border-b border-slate-700">
-              <div className="text-xs font-bold text-amber-400 tracking-wider">
-                🙋 네티즌이 따지는 질문
-              </div>
+              <PixelHand 
+                className={`w-10 h-10 ${!isHandAnimating && suggestedQuestion ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''}`}
+                modeHint={suggestedQuestion?.source}
+                onClick={handleProvokerShuffle}
+                onLongPress={handleProvokerInsert}
+              />
             </div>
-            <div className="max-h-64 overflow-y-auto">
-              {currentSuggestedQuestions.slice(0, 10).map((question, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => {
-                    setMessageInput(question);
-                    setShowQuestionsPopover(false);
-                  }}
-                  className="w-full px-3 py-2.5 text-left text-sm text-slate-200 hover:bg-slate-700 border-b border-slate-700/50 last:border-b-0 transition-colors"
-                  data-testid={`netizen-question-${idx}`}
-                >
-                  <span className="text-amber-400/80 mr-1.5">{idx + 1}.</span>
-                  {question}
-                </button>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
+          </TooltipTrigger>
+          <TooltipContent side="top" className="bg-slate-800 border-slate-700 text-xs max-w-[200px]">
+            <p className="font-medium">✋ 클릭: 다른 질문</p>
+            <p className="text-slate-400">길게 누르기: 입력창에 삽입</p>
+            {suggestedQuestion && (
+              <p className="mt-1 text-cyan-400 truncate">{suggestedQuestion.text.slice(0, 40)}...</p>
+            )}
+          </TooltipContent>
+        </Tooltip>
       )}
       
       {/* 🎯 Auto-Provoker: HOME 모드 손든 아이콘 (트렌딩 질문 잡기) */}
@@ -3248,6 +3379,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </span>
           </div>
         )}
+        
+        {/* ✋ UNVERIFIED 배지 (PROVOKER 소스일 때) */}
+        {showUnverifiedBadge && messageInput && (
+          <div className="absolute top-1 right-1 flex items-center gap-1 px-1.5 py-0.5 bg-amber-500/20 border border-amber-500/30 rounded text-[10px] text-amber-400">
+            <span>UNVERIFIED</span>
+          </div>
+        )}
       </div>
       
       <Button
@@ -3263,6 +3401,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           <Send className="h-5 w-5" />
         )}
       </Button>
+      </div>
+      
+      {/* ✋ PROVOKER Disclaimer (PROVOKER 소스일 때만 표시) */}
+      {isFollowUp && showUnverifiedBadge && suggestedQuestion?.source === 'PROVOKER' && (
+        <div className="px-2 py-1 bg-amber-900/20 border border-amber-700/30 rounded text-xs text-amber-400/80">
+          ⚠️ {suggestedQuestion.disclaimerShort || '커뮤니티 썰 기반. 사실 아님.'}
+        </div>
+      )}
     </form>
   );
 
