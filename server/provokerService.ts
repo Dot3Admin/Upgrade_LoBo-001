@@ -173,6 +173,8 @@ export async function createProvoker(params: {
   riskLevel?: string;
   badge?: string;
   disclaimerShort?: string;
+  sourceTitle?: string;
+  sourcePublishedAt?: Date | null;
 }): Promise<ProvokerItem | null> {
   try {
     // [HARD VALIDATION] source_ref 없으면 저장 거부
@@ -212,6 +214,8 @@ export async function createProvoker(params: {
       disclaimerShort: params.disclaimerShort,
       fingerprint,
       expiresAt,
+      sourceTitle: params.sourceTitle || null,
+      sourcePublishedAt: params.sourcePublishedAt || null,
     };
     
     const [result] = await db.insert(provokerItems).values(insertData).returning();
@@ -789,8 +793,55 @@ export async function getProvokerStats(): Promise<{
 // ============================================
 
 import { PROVOKER_CONFIG } from './provokerConfig';
-import { fetchAllShadowSources, type ShadowSource } from './services/shadowFetcher';
+import { fetchAllShadowSources, filterByRecency, type ShadowSource } from './services/shadowFetcher';
 import { isDuplicateOfNewsCards, type NewsCard as FirewallNewsCard } from './services/firewall';
+
+// ============================================
+// Phase 6: Claim-Keyword Guard (과장 방지)
+// ============================================
+
+const EXAGGERATION_KEYWORDS_KO = [
+  '적자', '구조조정', '부도', '칼바람', '파산', '해고', '대량해고',
+  '도산', '폐업', '망했다', '망하다', '몰락', '위기', '비상',
+  '사기', '횡령', '배임', '구속', '체포', '범죄',
+];
+
+const EXAGGERATION_KEYWORDS_EN = [
+  'bankruptcy', 'layoffs', 'mass layoff', 'restructuring', 'downsizing',
+  'fraud', 'embezzlement', 'arrest', 'criminal', 'scandal',
+  'collapse', 'crisis', 'shutdown', 'closure',
+];
+
+/**
+ * Claim-Keyword Guard: 소스에 없는 과장 키워드 감지
+ * @returns { valid: boolean, detectedKeywords: string[] }
+ */
+export function checkClaimKeywordGuard(
+  generatedText: string,
+  sourceTitle: string,
+  lang: string = 'ko'
+): { valid: boolean; detectedKeywords: string[] } {
+  const keywords = lang === 'ko' ? EXAGGERATION_KEYWORDS_KO : EXAGGERATION_KEYWORDS_EN;
+  const normalizedGenerated = generatedText.toLowerCase();
+  const normalizedSource = sourceTitle.toLowerCase();
+  
+  const detectedKeywords: string[] = [];
+  
+  for (const keyword of keywords) {
+    const kw = keyword.toLowerCase();
+    // 생성된 텍스트에는 있지만 소스에는 없는 키워드 감지
+    if (normalizedGenerated.includes(kw) && !normalizedSource.includes(kw)) {
+      detectedKeywords.push(keyword);
+    }
+  }
+  
+  if (detectedKeywords.length > 0) {
+    console.log(`[ClaimGuard] Detected fabricated claims: [${detectedKeywords.join(', ')}] not in source: "${sourceTitle.substring(0, 50)}..."`);
+    return { valid: false, detectedKeywords };
+  }
+  
+  return { valid: true, detectedKeywords: [] };
+}
 
 /**
  * Shadow Provoker 프롬프트 생성
@@ -912,7 +963,9 @@ function inferCategoryFromSource(source: ShadowSource): string {
 export interface ShadowBatchStats {
   attempted: number;
   dropped_invalid_url: number;
+  dropped_outdated: number;
   dropped_generation_failed: number;
+  dropped_claim_guard: number;
   dropped_duplicate_news: number;
   dropped_duplicate_db: number;
   dropped_policy: number;
@@ -949,7 +1002,9 @@ export async function generateShadowProvokers(params: {
   const stats: ShadowBatchStats = {
     attempted: 0,
     dropped_invalid_url: 0,
+    dropped_outdated: 0,
     dropped_generation_failed: 0,
+    dropped_claim_guard: 0,
     dropped_duplicate_news: 0,
     dropped_duplicate_db: 0,
     dropped_policy: 0,
@@ -957,16 +1012,26 @@ export async function generateShadowProvokers(params: {
   };
   
   const fetchResult = await fetchAllShadowSources(region);
-  const sources = fetchResult.sources;
+  const rawSources = fetchResult.sources;
   const providerStats = fetchResult.stats;
   
-  if (sources.length === 0) {
+  if (rawSources.length === 0) {
     console.warn('[SHADOW] No sources fetched');
     if (fetchResult.errors.length > 0) {
       console.warn(`[SHADOW] Errors: ${fetchResult.errors.join(', ')}`);
     }
     console.log(`[Firewall] Stats: ${JSON.stringify(stats)}`);
     return { items: [], stats, providerStats, reason: 'NO_SOURCES' };
+  }
+  
+  // Phase 6: Apply recency filter (7-day cutoff)
+  const recencyResult = filterByRecency(rawSources);
+  const sources = recencyResult.filtered;
+  stats.dropped_outdated = recencyResult.dropped;
+  
+  if (sources.length === 0) {
+    console.warn('[SHADOW] All sources dropped by recency filter');
+    return { items: [], stats, providerStats, reason: 'ALL_OUTDATED' };
   }
   
   const results: ProvokerItem[] = [];
@@ -985,6 +1050,14 @@ export async function generateShadowProvokers(params: {
     const text = await generateShadowProvokerWithGemini(source, category, lang);
     if (!text) {
       stats.dropped_generation_failed++;
+      continue;
+    }
+    
+    // Phase 6: Claim-Keyword Guard - detect fabricated claims
+    const claimCheck = checkClaimKeywordGuard(text, source.title, lang);
+    if (!claimCheck.valid) {
+      stats.dropped_claim_guard++;
+      console.log(`[ClaimGuard] Dropped: fabricated keywords [${claimCheck.detectedKeywords.join(', ')}]`);
       continue;
     }
     
@@ -1018,19 +1091,21 @@ export async function generateShadowProvokers(params: {
       riskLevel,
       badge: PROVOKER_CONFIG.BADGES.UNVERIFIED,
       disclaimerShort: lang === 'ko' ? PROVOKER_CONFIG.DISCLAIMERS.ko : PROVOKER_CONFIG.DISCLAIMERS.en,
+      sourceTitle: source.title,
+      sourcePublishedAt: source.parsedPubDate,
     });
     
     if (item) {
       stats.saved++;
       results.push(item);
-      console.log(`[SHADOW] Created: ${text.substring(0, 40)}... [${source.sourceProvider}]`);
+      console.log(`[SHADOW] Created: ${text.substring(0, 40)}... [${source.sourceProvider}] pubDate=${source.parsedPubDate?.toISOString() || 'N/A'}`);
     }
     
     await new Promise(resolve => setTimeout(resolve, 300));
   }
   
   console.log(`[SHADOW] Batch complete: ${results.length} items from ${stats.attempted} sources`);
-  console.log(`[Firewall] Stats: attempted=${stats.attempted} | dropped_invalid_url=${stats.dropped_invalid_url} | dropped_generation_failed=${stats.dropped_generation_failed} | dropped_duplicate_news=${stats.dropped_duplicate_news} | dropped_duplicate_db=${stats.dropped_duplicate_db} | dropped_policy=${stats.dropped_policy} | saved=${stats.saved}`);
+  console.log(`[Firewall] Stats: attempted=${stats.attempted} | dropped_outdated=${stats.dropped_outdated} | dropped_invalid_url=${stats.dropped_invalid_url} | dropped_generation_failed=${stats.dropped_generation_failed} | dropped_claim_guard=${stats.dropped_claim_guard} | dropped_duplicate_news=${stats.dropped_duplicate_news} | dropped_duplicate_db=${stats.dropped_duplicate_db} | dropped_policy=${stats.dropped_policy} | saved=${stats.saved}`);
   
   return { items: results, stats, providerStats };
 }

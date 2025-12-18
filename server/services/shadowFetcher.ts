@@ -41,6 +41,109 @@ export interface FetchResult {
   errors: string[];
 }
 
+// ============================================
+// Phase 6: Recency Filter (7-day cutoff)
+// ============================================
+
+const RECENCY_CUTOFF_DAYS = 7;
+
+/**
+ * Parse pubDate string to Date object
+ * Handles various date formats from RSS feeds
+ */
+function parsePubDate(pubDateStr: string | undefined): Date | null {
+  if (!pubDateStr) return null;
+  
+  try {
+    const parsed = new Date(pubDateStr);
+    if (isNaN(parsed.getTime())) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Check if source is within recency cutoff (7 days)
+ * @returns { valid: boolean, date: Date | null, reason?: string }
+ */
+export function checkSourceRecency(source: ShadowSource): {
+  valid: boolean;
+  date: Date | null;
+  reason?: string;
+  shouldDowngrade?: boolean;
+} {
+  const now = new Date();
+  const cutoffDate = new Date(now.getTime() - RECENCY_CUTOFF_DAYS * 24 * 60 * 60 * 1000);
+  
+  const pubDate = parsePubDate(source.pubDate);
+  
+  if (!pubDate) {
+    // No date available - DROP (Phase 6 requirement: publishedAt없으면 DROP)
+    return {
+      valid: false,
+      date: null,
+      reason: 'no_pubdate',
+    };
+  }
+  
+  if (pubDate < cutoffDate) {
+    // Too old - DROP
+    return {
+      valid: false,
+      date: pubDate,
+      reason: `outdated_${Math.floor((now.getTime() - pubDate.getTime()) / (24 * 60 * 60 * 1000))}_days`,
+    };
+  }
+  
+  return {
+    valid: true,
+    date: pubDate,
+  };
+}
+
+/**
+ * Filter sources by recency (7-day cutoff)
+ * Drops sources: (1) older than 7 days, (2) missing pubDate
+ * Returns filtered sources with parsed dates
+ */
+export function filterByRecency(sources: ShadowSource[]): {
+  filtered: (ShadowSource & { parsedPubDate: Date })[];
+  dropped: number;
+  droppedReasons: { outdated: number; no_pubdate: number };
+} {
+  const filtered: (ShadowSource & { parsedPubDate: Date })[] = [];
+  const droppedReasons = { outdated: 0, no_pubdate: 0 };
+  
+  for (const source of sources) {
+    const recencyCheck = checkSourceRecency(source);
+    
+    if (!recencyCheck.valid) {
+      if (recencyCheck.reason === 'no_pubdate') {
+        droppedReasons.no_pubdate++;
+        console.log(`[RecencyFilter] Dropped (no pubDate): ${source.title.substring(0, 40)}...`);
+      } else {
+        droppedReasons.outdated++;
+        console.log(`[RecencyFilter] Dropped outdated: ${source.title.substring(0, 40)}... (${recencyCheck.reason})`);
+      }
+      continue;
+    }
+    
+    // At this point, date is guaranteed to be valid
+    filtered.push({
+      ...source,
+      parsedPubDate: recencyCheck.date!,
+    });
+  }
+  
+  const totalDropped = droppedReasons.outdated + droppedReasons.no_pubdate;
+  if (totalDropped > 0) {
+    console.log(`[RecencyFilter] Processed ${sources.length} sources: ${filtered.length} valid, ${droppedReasons.outdated} outdated, ${droppedReasons.no_pubdate} no_pubdate`);
+  }
+  
+  return { filtered, dropped: totalDropped, droppedReasons };
+}
+
 const REDDIT_SUBREDDITS: Record<string, Record<string, string[]>> = {
   KR: {
     general: ['korea', 'hanguk', 'Korean'],

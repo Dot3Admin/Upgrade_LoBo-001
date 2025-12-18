@@ -17,6 +17,8 @@ export interface ProvokerItem {
   badge: string;
   disclaimerShort: string;
   createdAt: string;
+  sourceTitle?: string | null;
+  sourcePublishedAt?: string | null;
 }
 
 interface ExpandableProvokerInputProps {
@@ -56,6 +58,7 @@ export function ExpandableProvokerInput({
   const [showUnverifiedBadge, setShowUnverifiedBadge] = useState(false);
   const [pendingConfirmation, setPendingConfirmation] = useState(false);
   const [lastHandInsertedText, setLastHandInsertedText] = useState<string | null>(null);
+  const [activeProvokerDate, setActiveProvokerDate] = useState<string | null>(null);
   
   // Provoker 아이템 쿼리
   const { data: provokerData } = useQuery<{ success: boolean; items: ProvokerItem[] }>({
@@ -81,6 +84,7 @@ export function ExpandableProvokerInput({
     if (newValue.length === 0) {
       setIsDirty(false);
       setShowUnverifiedBadge(false);
+      setActiveProvokerDate(null);
       setLastHandInsertedText(null);
       return;
     }
@@ -219,6 +223,7 @@ export function ExpandableProvokerInput({
     onChange(insertedText);
     setLastHandInsertedText(insertedText);
     setShowUnverifiedBadge(true);
+    setActiveProvokerDate(currentProvoker.sourcePublishedAt || null);
     setIsExpanded(true);
     setIsDirty(false);
     
@@ -237,6 +242,7 @@ export function ExpandableProvokerInput({
       setIsExpanded(false);
       setIsDirty(false);
       setShowUnverifiedBadge(false);
+      setActiveProvokerDate(null);
     }
   };
   
@@ -326,11 +332,16 @@ export function ExpandableProvokerInput({
               </div>
             )}
             
-            {/* UNVERIFIED 배지 */}
+            {/* UNVERIFIED 배지 + 날짜 */}
             {showUnverifiedBadge && value.length > 0 && (
-              <div className="absolute top-1 right-1 flex items-center gap-1 px-1.5 py-0.5 bg-amber-500/20 border border-amber-500/30 rounded text-[10px] text-amber-400">
+              <div className="absolute top-1 right-1 flex items-center gap-1.5 px-1.5 py-0.5 bg-amber-500/20 border border-amber-500/30 rounded text-[10px] text-amber-400">
                 <AlertTriangle className="w-3 h-3" />
-                UNVERIFIED
+                <span>UNVERIFIED</span>
+                {activeProvokerDate && (
+                  <span className="text-amber-500/60 border-l border-amber-500/30 pl-1.5">
+                    {new Date(activeProvokerDate).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })}
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -344,6 +355,7 @@ export function ExpandableProvokerInput({
                 setIsExpanded(false);
                 setIsDirty(false);
                 setShowUnverifiedBadge(false);
+                setActiveProvokerDate(null);
               }
             }}
             disabled={disabled || !value.trim()}
