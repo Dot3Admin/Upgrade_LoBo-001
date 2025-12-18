@@ -66,6 +66,8 @@ import {
   getKnowledgeItems 
 } from './services/palantirInsightService';
 import { translateChatHistory } from './services/palantirTranslationService';
+import { collectEvent, getDashboardData, runDailyAggregation } from './analyticsV2Service';
+import type { TrafficQuality, GeoMode } from '@shared/schema';
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -16471,6 +16473,101 @@ Output only valid JSON, no additional text.`;
     } catch (error) {
       console.error("[❌ Analytics Costs Error]:", error);
       res.status(500).json({ message: "Failed to get cost analytics" });
+    }
+  });
+
+  // ============================================================
+  // 📊 SUMMON Analytics v2 - Event-Based Tracking
+  // ============================================================
+
+  // POST /api/v2/analytics/collect - 이벤트 수집
+  app.post('/api/v2/analytics/collect', async (req, res) => {
+    try {
+      const { 
+        visitorId, sessionHintId, userId, eventName, ts, path, referrer,
+        utm, selectedCountry, locale, timezone, lang, device, properties 
+      } = req.body;
+
+      if (!eventName) {
+        return res.status(400).json({ error: 'eventName is required' });
+      }
+
+      const result = await collectEvent(
+        {
+          visitorId,
+          sessionHintId,
+          userId,
+          eventName,
+          ts,
+          path,
+          referrer,
+          utm,
+          selectedCountry,
+          locale,
+          timezone,
+          lang,
+          device,
+          properties,
+        },
+        {
+          ip: req.headers['x-forwarded-for']?.toString()?.split(',')[0] || req.socket.remoteAddress,
+          userAgent: req.headers['user-agent'],
+          acceptLanguage: req.headers['accept-language']?.toString(),
+          cfCountry: req.headers['cf-ipcountry']?.toString(),
+          cfCity: req.headers['cf-ipcity']?.toString(),
+          cfRegion: req.headers['cf-region']?.toString(),
+        }
+      );
+
+      res.json(result);
+    } catch (error) {
+      console.error('[❌ Analytics v2 Collect Error]:', error);
+      res.status(500).json({ error: 'Failed to collect event' });
+    }
+  });
+
+  // GET /api/v2/analytics/dashboard - 대시보드 데이터
+  app.get('/api/v2/analytics/dashboard', async (req, res) => {
+    try {
+      const from = new Date(req.query.from as string || Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const to = new Date(req.query.to as string || Date.now());
+      const trafficQuality = (req.query.trafficQuality as TrafficQuality) || 'engaged_human';
+      const geoMode = (req.query.geoMode as GeoMode) || 'ip';
+      const country = req.query.country as string | undefined;
+      const city = req.query.city as string | undefined;
+      const tab = req.query.tab as string | undefined;
+      const groupBy = req.query.groupBy as 'day' | 'country' | 'city' | 'tab' | undefined;
+
+      const data = await getDashboardData({
+        from,
+        to,
+        trafficQuality,
+        geoMode,
+        country,
+        city,
+        tab,
+        groupBy,
+      });
+
+      res.json(data);
+    } catch (error) {
+      console.error('[❌ Analytics v2 Dashboard Error]:', error);
+      res.status(500).json({ error: 'Failed to get dashboard data' });
+    }
+  });
+
+  // POST /api/v2/analytics/aggregate - 수동 집계 트리거 (관리자용)
+  app.post('/api/v2/analytics/aggregate', isAuthenticated, async (req, res) => {
+    try {
+      const { date } = req.body;
+      const targetDate = date ? new Date(date) : undefined;
+      
+      await runDailyAggregation(targetDate);
+      
+      res.json({ ok: true, message: 'Daily aggregation completed' });
+    } catch (error) {
+      console.error('[❌ Analytics v2 Aggregate Error]:', error);
+      res.status(500).json({ error: 'Failed to run aggregation' });
     }
   });
 

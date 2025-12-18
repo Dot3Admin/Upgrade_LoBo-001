@@ -31,6 +31,18 @@ import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPrediction
 import { PixelHand } from "@/components/ui/PixelHand";
 import type { SuggestedQuestion, ProvokerQueueItem, QuestionSource } from "@/types/news";
 import { isValidProvokerQuestion, getTextFingerprint } from "@/types/news";
+import { 
+  initAnalytics, 
+  trackTabSelect, 
+  trackCardClick, 
+  trackSearchSubmit, 
+  trackRoomEnter, 
+  trackHandShown, 
+  trackHandClickShuffle, 
+  trackHandClickInsert, 
+  trackSuggestedQuestionSubmit,
+  trackPageView,
+} from "@/lib/analyticsTracker";
 
 interface Agent {
   id: number;
@@ -924,6 +936,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [ghostWallet.fetchTodayBetsCount, ghostWallet.user?.totalBets]);
   
+  // 📊 Analytics v2: 초기화 및 페이지뷰 추적
+  useEffect(() => {
+    initAnalytics();
+    trackPageView('/callnask');
+  }, []);
+  
+  // 📊 Analytics v2: 탭 변경 추적
+  useEffect(() => {
+    trackTabSelect(activeTab);
+  }, [activeTab]);
+  
+  // 📊 Analytics v2: 손아이콘 표시 추적 (suggestedQuestion이 생길 때)
+  useEffect(() => {
+    if (suggestedQuestion) {
+      trackHandShown(activeTab);
+    }
+  }, [suggestedQuestion, activeTab]);
+  
   // 🎯 Fetch and match today's bets to categories
   // Track a version to trigger refresh when bets are placed
   const [betCategoryRefreshTrigger, setBetCategoryRefreshTrigger] = useState(0);
@@ -1097,6 +1127,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const handleProvokerShuffle = useCallback(() => {
     if (!suggestedQuestion) return;
     
+    trackHandClickShuffle(activeTab, suggestedQuestion.source); // 📊 Analytics v2
+    
     setIsHandAnimating(true);
     setTimeout(() => setIsHandAnimating(false), 200);
     
@@ -1113,11 +1145,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         setProvokerIndex(nextIdx);
       }
     }
-  }, [suggestedQuestion, lastPerspectivesCache, provokerQueue, provokerIndex]);
+  }, [suggestedQuestion, lastPerspectivesCache, provokerQueue, provokerIndex, activeTab]);
   
   // ✋ Shadow Provoker v2: Insert 핸들러 (길클릭 - 입력창에 삽입)
   const handleProvokerInsert = useCallback(() => {
     if (!suggestedQuestion) return;
+    
+    trackHandClickInsert(activeTab, suggestedQuestion.text, suggestedQuestion.source); // 📊 Analytics v2
     
     setIsHandAnimating(true);
     setTimeout(() => setIsHandAnimating(false), 300);
@@ -1131,7 +1165,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
     
     mainInputRef.current?.focus();
-  }, [suggestedQuestion]);
+  }, [suggestedQuestion, activeTab]);
   
   const [lastDebateQuestion, setLastDebateQuestion] = useState<string | null>(null); // 🧠 Step 51 Fix: Deep Search용 원래 질문
   const [originalTopic, setOriginalTopic] = useState<string | null>(null); // 🎯 Step 58: 첫 질문 (후속 질문 맥락 유지용)
@@ -3021,6 +3055,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return;
     }
     lastSubmitTimeStamp.current = currentTimeStamp;
+    
+    // 📊 Analytics v2: 손아이콘으로 삽입된 질문 제출 추적
+    if (suggestedQuestion && messageInput === suggestedQuestion.text) {
+      trackSuggestedQuestionSubmit(activeTab, messageInput, suggestedQuestion.source);
+    }
     
     // 사용자 직접 입력 = isFromSpeakerChip: false (기본값)
     submitQuestion(messageInput);

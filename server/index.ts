@@ -208,4 +208,20 @@ console.log("LoBo AI messenger integrated with admin center managed database fil
   });
   
   console.log('[🎭 CRON] Provoker cleanup scheduler active - runs every 6 hours');
+  
+  // 📊 Analytics v2 Daily Aggregation - 매시간 실행 (현재 날짜 집계)
+  cron.schedule('0 * * * *', async () => {
+    console.log('[📊 CRON] Running analytics v2 daily aggregation...');
+    try {
+      const { runDailyAggregation } = await import('./analyticsV2Service');
+      await runDailyAggregation();
+      console.log('[📊 CRON] Analytics aggregation complete');
+    } catch (error) {
+      console.error('[📊 CRON] Analytics aggregation error:', error);
+    }
+  }, {
+    timezone: 'UTC'
+  });
+  
+  console.log('[📊 CRON] Analytics v2 aggregation scheduler active - runs every hour');
 })();

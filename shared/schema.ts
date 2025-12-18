@@ -6,6 +6,7 @@ import {
   jsonb,
   index,
   uniqueIndex,
+  unique,
   serial,
   integer,
   boolean,
@@ -3079,3 +3080,229 @@ export const insertCharacterProfileSchema = createInsertSchema(characterProfiles
 
 export type CharacterProfile = typeof characterProfiles.$inferSelect;
 export type InsertCharacterProfile = z.infer<typeof insertCharacterProfileSchema>;
+
+// ============================================================
+// 📊 SUMMON Analytics v2 - Event-Based Tracking System
+// ============================================================
+// 정확한 세션/체류시간 측정, 봇 분리, 손아이콘 퍼널 추적
+
+// Traffic Quality 분류
+export const TRAFFIC_QUALITY = [
+  "engaged_human",    // duration >= 5s OR interactions >= 1
+  "human",            // 봇 아님, engagement 미달
+  "bot_suspicious",   // UA 봇 or too_fast 등 증거 기반
+  "all_traffic"       // 집계용 전체
+] as const;
+export type TrafficQuality = typeof TRAFFIC_QUALITY[number];
+
+// Geo Mode (대시보드 필터용)
+export const GEO_MODES = ["ip", "selected", "both"] as const;
+export type GeoMode = typeof GEO_MODES[number];
+
+// analytics_events - Append-only 원시 이벤트 로그
+export const analyticsEvents = pgTable("analytics_events", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+  ts: timestamp("ts").defaultNow().notNull(), // 이벤트 발생 시간
+  eventName: text("event_name").notNull(), // visit_start, page_view, session_ping, hand_shown, hand_click_*, etc.
+  
+  // 사용자 식별
+  visitorId: text("visitor_id").notNull(), // localStorage 기반 영구 ID
+  sessionHintId: text("session_hint_id"), // 클라이언트 세션 힌트 (참고용)
+  userId: text("user_id"), // 로그인 유저 (있으면)
+  
+  // 페이지 정보
+  path: text("path"), // SPA 라우트 포함
+  referrer: text("referrer"),
+  
+  // UTM 파라미터
+  utmSource: text("utm_source"),
+  utmMedium: text("utm_medium"),
+  utmCampaign: text("utm_campaign"),
+  utmContent: text("utm_content"),
+  utmTerm: text("utm_term"),
+  
+  // Geo 정보 (이중 저장: IP 기반 + 사용자 선택)
+  selectedCountry: text("selected_country"), // localStorage summon_country
+  locale: text("locale"), // navigator.language
+  timezone: text("timezone"), // Intl 기반
+  ipCountry: text("ip_country"), // IP 기반 추정
+  ipRegion: text("ip_region"),
+  ipCity: text("ip_city"),
+  
+  // 네트워크 정보
+  ip: text("ip"), // 원본 IP (익명화 가능)
+  asn: integer("asn"),
+  isDatacenter: boolean("is_datacenter").default(false),
+  
+  // 디바이스 정보
+  userAgent: text("user_agent"),
+  deviceType: text("device_type"), // desktop/mobile/tablet
+  lang: text("lang"), // 서비스 언어
+  
+  // 이벤트별 추가 데이터
+  properties: jsonb("properties").default(sql`'{}'::jsonb`).notNull(), // tab, cardId, roomId, handMode, etc.
+  
+  // 봇/의심 트래픽 증거
+  riskFlags: jsonb("risk_flags").default(sql`'[]'::jsonb`).notNull(), // ["bot_ua", "too_fast", "suspicious_client"]
+}, (table) => ({
+  tsIdx: index("analytics_events_ts_idx").on(table.ts),
+  visitorTsIdx: index("analytics_events_visitor_ts_idx").on(table.visitorId, table.ts),
+  eventNameTsIdx: index("analytics_events_event_name_ts_idx").on(table.eventName, table.ts),
+  ipCountryCityTsIdx: index("analytics_events_ip_geo_ts_idx").on(table.ipCountry, table.ipCity, table.ts),
+}));
+
+// analytics_sessions - 서버 기준 세션 재구성 (30분 inactivity)
+export const analyticsSessions = pgTable("analytics_sessions", {
+  id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+  visitorId: text("visitor_id").notNull(),
+  userId: text("user_id"),
+  
+  // 세션 시간
+  sessionStartAt: timestamp("session_start_at").notNull(),
+  lastSeenAt: timestamp("last_seen_at").notNull(),
+  durationSec: integer("duration_sec").default(0).notNull(),
+  
+  // 트래픽 품질 분류
+  trafficQuality: text("traffic_quality").default("human").notNull(), // engaged_human, human, bot_suspicious
+  
+  // Bounce 판정
+  isBounce: boolean("is_bounce").default(false).notNull(), // duration < 5s AND interactions == 0
+  
+  // Geo 정보
+  ipCountry: text("ip_country"),
+  ipCity: text("ip_city"),
+  selectedCountry: text("selected_country"),
+  locale: text("locale"),
+  timezone: text("timezone"),
+  
+  // 디바이스 정보
+  deviceType: text("device_type"),
+  userAgent: text("user_agent"),
+  
+  // 유입 경로
+  entryPath: text("entry_path"),
+  referrer: text("referrer"),
+  utmSource: text("utm_source"),
+  utmMedium: text("utm_medium"),
+  utmCampaign: text("utm_campaign"),
+  
+  // 인터랙션 카운트
+  pageViews: integer("page_views").default(0).notNull(),
+  interactions: integer("interactions").default(0).notNull(),
+  
+  // 상세 카운트
+  cardClicks: integer("card_clicks").default(0).notNull(),
+  searchSubmits: integer("search_submits").default(0).notNull(),
+  tabSelects: integer("tab_selects").default(0).notNull(),
+  roomEnters: integer("room_enters").default(0).notNull(),
+  betClicks: integer("bet_clicks").default(0).notNull(),
+  
+  // 손아이콘 퍼널 (핵심!)
+  handShown: integer("hand_shown").default(0).notNull(),
+  handClicks: integer("hand_clicks").default(0).notNull(), // shuffle + insert 합산
+  handClickShuffle: integer("hand_click_shuffle").default(0).notNull(),
+  handClickInsert: integer("hand_click_insert").default(0).notNull(),
+  suggestedSubmit: integer("suggested_submit").default(0).notNull(), // 손으로 넣은 질문 전송 횟수
+  
+  // 주요 탭 (세션 내 가장 많이 본 탭)
+  primaryTab: text("primary_tab"),
+  
+  // 봇 증거
+  riskFlags: jsonb("risk_flags").default(sql`'[]'::jsonb`).notNull(),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  visitorIdx: index("analytics_sessions_visitor_idx").on(table.visitorId),
+  sessionStartAtIdx: index("analytics_sessions_start_at_idx").on(table.sessionStartAt),
+  trafficQualityIdx: index("analytics_sessions_traffic_quality_idx").on(table.trafficQuality),
+  ipCountryIdx: index("analytics_sessions_ip_country_idx").on(table.ipCountry),
+  selectedCountryIdx: index("analytics_sessions_selected_country_idx").on(table.selectedCountry),
+}));
+
+// analytics_daily_agg - 일별 집계 (대시보드가 읽는 공식 수치)
+export const analyticsDailyAgg = pgTable("analytics_daily_agg", {
+  id: serial("id").primaryKey(),
+  
+  // 집계 기준
+  day: timestamp("day").notNull(), // UTC 기준 날짜 (00:00:00)
+  trafficQuality: text("traffic_quality").notNull(), // engaged_human, human, bot_suspicious, all_traffic
+  geoMode: text("geo_mode").notNull(), // ip, selected, both
+  country: text("country"), // nullable (전체 집계 시)
+  city: text("city"), // nullable
+  tab: text("tab"), // MONEY, TECH, KPOP, POPCORN, ARENA, etc.
+  
+  // 집계 데이터 (JSONB로 확장성 확보)
+  metrics: jsonb("metrics").default(sql`'{}'::jsonb`).notNull(),
+  // 기본 metrics 키:
+  // - visitors: distinct visitor_id
+  // - sessions: count
+  // - avg_session_duration_sec: 평균 체류시간
+  // - page_views, interactions
+  // - card_clicks, search_submits, bet_clicks
+  // - hand_shown, hand_clicks, suggested_submit
+  // - bounce_sessions
+  // - returning_visitors
+  // - geo_mismatch_rate (both 모드에서)
+  // - unknown_city_rate
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  dayTrafficGeoIdx: index("analytics_daily_agg_day_traffic_geo_idx")
+    .on(table.day, table.trafficQuality, table.geoMode),
+  dayCountryIdx: index("analytics_daily_agg_day_country_idx")
+    .on(table.day, table.country),
+  dayTabIdx: index("analytics_daily_agg_day_tab_idx")
+    .on(table.day, table.tab),
+  uniqueAggIdx: unique("analytics_daily_agg_unique")
+    .on(table.day, table.trafficQuality, table.geoMode, table.country, table.city, table.tab),
+}));
+
+// Zod 스키마
+export const insertAnalyticsEventSchema = createInsertSchema(analyticsEvents).omit({
+  id: true,
+});
+
+export const insertAnalyticsSessionSchema = createInsertSchema(analyticsSessions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertAnalyticsDailyAggSchema = createInsertSchema(analyticsDailyAgg).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// 타입 정의
+export type AnalyticsEvent = typeof analyticsEvents.$inferSelect;
+export type InsertAnalyticsEvent = z.infer<typeof insertAnalyticsEventSchema>;
+export type AnalyticsSession = typeof analyticsSessions.$inferSelect;
+export type InsertAnalyticsSession = z.infer<typeof insertAnalyticsSessionSchema>;
+export type AnalyticsDailyAgg = typeof analyticsDailyAgg.$inferSelect;
+export type InsertAnalyticsDailyAgg = z.infer<typeof insertAnalyticsDailyAggSchema>;
+
+// 대시보드 응답 타입
+export type AnalyticsDashboardMetrics = {
+  visitors: number;
+  sessions: number;
+  avgSessionDurationSec: number;
+  pageViews: number;
+  interactions: number;
+  cardClicks: number;
+  searchSubmits: number;
+  betClicks: number;
+  handShown: number;
+  handClicks: number;
+  suggestedSubmit: number;
+  bounceSessions: number;
+  bounceRate: number;
+  returningVisitors: number;
+  returnRate: number;
+  handClickRate: number; // handClicks / handShown
+  suggestedSubmitRate: number; // suggestedSubmit / handClicks
+  geoMismatchRate?: number; // both 모드에서만
+  unknownCityRate?: number;
+};

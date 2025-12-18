@@ -1,0 +1,634 @@
+import { db } from "./db";
+import { 
+  analyticsEvents, 
+  analyticsSessions, 
+  analyticsDailyAgg,
+  type InsertAnalyticsEvent,
+  type InsertAnalyticsSession,
+  type AnalyticsEvent,
+  type AnalyticsSession,
+  type AnalyticsDashboardMetrics,
+  type TrafficQuality,
+  type GeoMode,
+} from "@shared/schema";
+import { eq, and, gte, lte, sql, desc, asc, or, isNull } from "drizzle-orm";
+import crypto from "crypto";
+
+// ============================================================
+// 📊 SUMMON Analytics v2 Service
+// ============================================================
+// 정확한 세션/체류시간 측정, 봇 분리, 손아이콘 퍼널 추적
+
+// 상수 정의
+const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30분 inactivity = 새 세션
+const BOT_UA_PATTERNS = /bot|spider|crawler|headless|puppeteer|phantom|playwright|selenium|scraper/i;
+const DATACENTER_CITIES = ["Ashburn", "Council Bluffs", "The Dalles", "San Jose", "Chicago", "Dallas"];
+
+// Risk flags 계산
+export function calculateRiskFlags(
+  userAgent: string | undefined,
+  acceptLanguage: string | undefined,
+  visitorRequestHistory: { ts: number }[] = []
+): string[] {
+  const flags: string[] = [];
+  
+  // 1. Bot UA detection
+  if (userAgent && BOT_UA_PATTERNS.test(userAgent)) {
+    flags.push("bot_ua");
+  }
+  
+  // 2. Too fast requests (1초에 5회 이상)
+  if (visitorRequestHistory.length >= 5) {
+    const recentRequests = visitorRequestHistory.filter(r => Date.now() - r.ts < 1000);
+    if (recentRequests.length >= 5) {
+      flags.push("too_fast");
+    }
+  }
+  
+  // 3. Suspicious client (no accept-language)
+  if (!acceptLanguage) {
+    flags.push("no_accept_language");
+  }
+  
+  return flags;
+}
+
+// Traffic quality 판정
+export function determineTrafficQuality(
+  riskFlags: string[],
+  durationSec: number,
+  interactions: number
+): TrafficQuality {
+  // 봇 증거가 있으면 bot_suspicious
+  if (riskFlags.some(f => ["bot_ua", "too_fast"].includes(f))) {
+    return "bot_suspicious";
+  }
+  
+  // Engaged: duration >= 5s OR interactions >= 1
+  if (durationSec >= 5 || interactions >= 1) {
+    return "engaged_human";
+  }
+  
+  return "human";
+}
+
+// Datacenter 도시 체크
+export function isDatacenterCity(city: string | null | undefined): boolean {
+  if (!city) return false;
+  return DATACENTER_CITIES.some(dc => city.toLowerCase().includes(dc.toLowerCase()));
+}
+
+// visitorId 생성/검증
+export function generateVisitorId(): string {
+  return `v_${crypto.randomUUID()}`;
+}
+
+// ============================================================
+// Event Collection API
+// ============================================================
+
+interface CollectEventRequest {
+  visitorId?: string;
+  sessionHintId?: string;
+  userId?: string;
+  eventName: string;
+  ts?: number;
+  path?: string;
+  referrer?: string;
+  utm?: {
+    source?: string;
+    medium?: string;
+    campaign?: string;
+    content?: string;
+    term?: string;
+  };
+  selectedCountry?: string;
+  locale?: string;
+  timezone?: string;
+  lang?: string;
+  device?: {
+    type?: string;
+  };
+  properties?: Record<string, any>;
+}
+
+interface CollectEventContext {
+  ip?: string;
+  userAgent?: string;
+  acceptLanguage?: string;
+  cfCountry?: string; // Cloudflare header
+  cfCity?: string;
+  cfRegion?: string;
+}
+
+interface CollectEventResponse {
+  ok: boolean;
+  serverTs: number;
+  visitorId: string;
+  qualityHint: TrafficQuality;
+}
+
+// In-memory request rate limiter (간단 버전)
+const visitorRequestHistory: Map<string, { ts: number }[]> = new Map();
+
+function trackVisitorRequest(visitorId: string): { ts: number }[] {
+  const now = Date.now();
+  const history = visitorRequestHistory.get(visitorId) || [];
+  
+  // 최근 10초 내 요청만 유지
+  const recentHistory = history.filter(r => now - r.ts < 10000);
+  recentHistory.push({ ts: now });
+  
+  visitorRequestHistory.set(visitorId, recentHistory);
+  
+  // 오래된 방문자 정리 (1시간마다)
+  if (visitorRequestHistory.size > 10000) {
+    const oneHourAgo = now - 3600000;
+    for (const [vid, hist] of visitorRequestHistory.entries()) {
+      if (hist.every(r => r.ts < oneHourAgo)) {
+        visitorRequestHistory.delete(vid);
+      }
+    }
+  }
+  
+  return recentHistory;
+}
+
+export async function collectEvent(
+  request: CollectEventRequest,
+  context: CollectEventContext
+): Promise<CollectEventResponse> {
+  const serverTs = Date.now();
+  
+  // 1. visitorId 확정 (없으면 생성)
+  const visitorId = request.visitorId || generateVisitorId();
+  
+  // 2. Risk flags 계산
+  const requestHistory = trackVisitorRequest(visitorId);
+  const riskFlags = calculateRiskFlags(
+    context.userAgent,
+    context.acceptLanguage,
+    requestHistory
+  );
+  
+  // 3. Datacenter city 체크 추가
+  if (isDatacenterCity(context.cfCity)) {
+    riskFlags.push("datacenter_city");
+  }
+  
+  // 4. 이벤트 저장 (append-only)
+  const eventData: InsertAnalyticsEvent = {
+    ts: new Date(request.ts || serverTs),
+    eventName: request.eventName,
+    visitorId,
+    sessionHintId: request.sessionHintId,
+    userId: request.userId,
+    path: request.path,
+    referrer: request.referrer,
+    utmSource: request.utm?.source,
+    utmMedium: request.utm?.medium,
+    utmCampaign: request.utm?.campaign,
+    utmContent: request.utm?.content,
+    utmTerm: request.utm?.term,
+    selectedCountry: request.selectedCountry,
+    locale: request.locale,
+    timezone: request.timezone,
+    ipCountry: context.cfCountry,
+    ipRegion: context.cfRegion,
+    ipCity: context.cfCity,
+    ip: context.ip,
+    isDatacenter: isDatacenterCity(context.cfCity),
+    userAgent: context.userAgent,
+    deviceType: request.device?.type,
+    lang: request.lang,
+    properties: request.properties || {},
+    riskFlags,
+  };
+  
+  await db.insert(analyticsEvents).values(eventData);
+  
+  // 5. Lightweight session update
+  await updateSessionOnEvent(visitorId, eventData, riskFlags);
+  
+  // 6. 응답
+  const qualityHint = riskFlags.some(f => ["bot_ua", "too_fast"].includes(f)) 
+    ? "bot_suspicious" 
+    : "human";
+  
+  return {
+    ok: true,
+    serverTs,
+    visitorId,
+    qualityHint,
+  };
+}
+
+// ============================================================
+// Session Management (Lightweight per-request update)
+// ============================================================
+
+async function updateSessionOnEvent(
+  visitorId: string,
+  event: InsertAnalyticsEvent,
+  riskFlags: string[]
+): Promise<void> {
+  const eventTs = event.ts instanceof Date ? event.ts : new Date(event.ts || Date.now());
+  
+  // 1. 해당 visitor의 가장 최근 세션 찾기
+  const recentSessions = await db
+    .select()
+    .from(analyticsSessions)
+    .where(eq(analyticsSessions.visitorId, visitorId))
+    .orderBy(desc(analyticsSessions.lastSeenAt))
+    .limit(1);
+  
+  const lastSession = recentSessions[0];
+  
+  // 2. 30분 inactivity 체크
+  const shouldCreateNewSession = !lastSession || 
+    (eventTs.getTime() - new Date(lastSession.lastSeenAt).getTime()) > SESSION_TIMEOUT_MS;
+  
+  if (shouldCreateNewSession) {
+    // 새 세션 생성
+    const newSession: InsertAnalyticsSession = {
+      visitorId,
+      userId: event.userId || null,
+      sessionStartAt: eventTs,
+      lastSeenAt: eventTs,
+      durationSec: 0,
+      trafficQuality: determineTrafficQuality(riskFlags, 0, 0),
+      isBounce: true, // 시작 시점에는 bounce로 시작
+      ipCountry: event.ipCountry,
+      ipCity: event.ipCity,
+      selectedCountry: event.selectedCountry,
+      locale: event.locale,
+      timezone: event.timezone,
+      deviceType: event.deviceType,
+      userAgent: event.userAgent,
+      entryPath: event.path,
+      referrer: event.referrer,
+      utmSource: event.utmSource,
+      utmMedium: event.utmMedium,
+      utmCampaign: event.utmCampaign,
+      pageViews: event.eventName === "page_view" || event.eventName === "visit_start" ? 1 : 0,
+      interactions: isInteractionEvent(event.eventName) ? 1 : 0,
+      cardClicks: event.eventName === "card_click" ? 1 : 0,
+      searchSubmits: event.eventName === "search_submit" ? 1 : 0,
+      tabSelects: event.eventName === "tab_select" ? 1 : 0,
+      roomEnters: event.eventName === "room_enter" ? 1 : 0,
+      betClicks: event.eventName === "bet_click" ? 1 : 0,
+      handShown: event.eventName === "hand_shown" ? 1 : 0,
+      handClicks: event.eventName.startsWith("hand_click") ? 1 : 0,
+      handClickShuffle: event.eventName === "hand_click_shuffle" ? 1 : 0,
+      handClickInsert: event.eventName === "hand_click_insert" ? 1 : 0,
+      suggestedSubmit: event.eventName === "suggested_question_submit" ? 1 : 0,
+      primaryTab: (event.properties as any)?.tab || null,
+      riskFlags,
+    };
+    
+    await db.insert(analyticsSessions).values(newSession);
+  } else {
+    // 기존 세션 업데이트
+    const durationSec = Math.floor((eventTs.getTime() - new Date(lastSession.sessionStartAt).getTime()) / 1000);
+    const newInteractions = lastSession.interactions + (isInteractionEvent(event.eventName) ? 1 : 0);
+    const trafficQuality = determineTrafficQuality(riskFlags.length > 0 ? riskFlags : (lastSession.riskFlags as string[]) || [], durationSec, newInteractions);
+    const isBounce = durationSec < 5 && newInteractions === 0;
+    
+    await db
+      .update(analyticsSessions)
+      .set({
+        lastSeenAt: eventTs,
+        durationSec,
+        trafficQuality,
+        isBounce,
+        interactions: newInteractions,
+        pageViews: lastSession.pageViews + (event.eventName === "page_view" ? 1 : 0),
+        cardClicks: lastSession.cardClicks + (event.eventName === "card_click" ? 1 : 0),
+        searchSubmits: lastSession.searchSubmits + (event.eventName === "search_submit" ? 1 : 0),
+        tabSelects: lastSession.tabSelects + (event.eventName === "tab_select" ? 1 : 0),
+        roomEnters: lastSession.roomEnters + (event.eventName === "room_enter" ? 1 : 0),
+        betClicks: lastSession.betClicks + (event.eventName === "bet_click" ? 1 : 0),
+        handShown: lastSession.handShown + (event.eventName === "hand_shown" ? 1 : 0),
+        handClicks: lastSession.handClicks + (event.eventName.startsWith("hand_click") ? 1 : 0),
+        handClickShuffle: lastSession.handClickShuffle + (event.eventName === "hand_click_shuffle" ? 1 : 0),
+        handClickInsert: lastSession.handClickInsert + (event.eventName === "hand_click_insert" ? 1 : 0),
+        suggestedSubmit: lastSession.suggestedSubmit + (event.eventName === "suggested_question_submit" ? 1 : 0),
+        primaryTab: (event.properties as any)?.tab || lastSession.primaryTab,
+        updatedAt: new Date(),
+      })
+      .where(eq(analyticsSessions.id, lastSession.id));
+  }
+}
+
+function isInteractionEvent(eventName: string): boolean {
+  const interactionEvents = [
+    "card_click", "search_submit", "tab_select", "room_enter", "room_exit",
+    "hand_click_shuffle", "hand_click_insert", "suggested_question_submit",
+    "bet_click", "persona_switch", "scroll"
+  ];
+  return interactionEvents.includes(eventName);
+}
+
+// ============================================================
+// Dashboard API
+// ============================================================
+
+interface DashboardQuery {
+  from: Date;
+  to: Date;
+  trafficQuality: TrafficQuality;
+  geoMode: GeoMode;
+  country?: string;
+  city?: string;
+  tab?: string;
+  groupBy?: "day" | "country" | "city" | "tab";
+}
+
+interface DashboardResponse {
+  summary: AnalyticsDashboardMetrics;
+  timeseries: Array<{ date: string; metrics: Partial<AnalyticsDashboardMetrics> }>;
+  breakdown: {
+    countries?: Array<{ country: string; metrics: Partial<AnalyticsDashboardMetrics> }>;
+    cities?: Array<{ city: string; metrics: Partial<AnalyticsDashboardMetrics> }>;
+    tabs?: Array<{ tab: string; metrics: Partial<AnalyticsDashboardMetrics> }>;
+  };
+}
+
+export async function getDashboardData(query: DashboardQuery): Promise<DashboardResponse> {
+  // 세션 기반으로 직접 집계 (daily_agg가 없어도 동작)
+  const sessions = await db
+    .select()
+    .from(analyticsSessions)
+    .where(
+      and(
+        gte(analyticsSessions.sessionStartAt, query.from),
+        lte(analyticsSessions.sessionStartAt, query.to),
+        query.trafficQuality !== "all_traffic" 
+          ? eq(analyticsSessions.trafficQuality, query.trafficQuality)
+          : undefined,
+        query.country 
+          ? query.geoMode === "selected"
+            ? eq(analyticsSessions.selectedCountry, query.country)
+            : eq(analyticsSessions.ipCountry, query.country)
+          : undefined,
+        query.city 
+          ? eq(analyticsSessions.ipCity, query.city)
+          : undefined,
+        query.tab 
+          ? eq(analyticsSessions.primaryTab, query.tab)
+          : undefined
+      )
+    );
+  
+  // Summary 계산
+  const uniqueVisitors = new Set(sessions.map(s => s.visitorId)).size;
+  const totalSessions = sessions.length;
+  const avgDuration = totalSessions > 0 
+    ? Math.round(sessions.reduce((sum, s) => sum + s.durationSec, 0) / totalSessions) 
+    : 0;
+  
+  const totals = sessions.reduce((acc, s) => ({
+    pageViews: acc.pageViews + s.pageViews,
+    interactions: acc.interactions + s.interactions,
+    cardClicks: acc.cardClicks + s.cardClicks,
+    searchSubmits: acc.searchSubmits + s.searchSubmits,
+    betClicks: acc.betClicks + s.betClicks,
+    handShown: acc.handShown + s.handShown,
+    handClicks: acc.handClicks + s.handClicks,
+    suggestedSubmit: acc.suggestedSubmit + s.suggestedSubmit,
+    bounceSessions: acc.bounceSessions + (s.isBounce ? 1 : 0),
+  }), {
+    pageViews: 0,
+    interactions: 0,
+    cardClicks: 0,
+    searchSubmits: 0,
+    betClicks: 0,
+    handShown: 0,
+    handClicks: 0,
+    suggestedSubmit: 0,
+    bounceSessions: 0,
+  });
+  
+  // Returning visitors (세션이 2개 이상인 visitor)
+  const visitorSessionCounts = sessions.reduce((acc, s) => {
+    acc[s.visitorId] = (acc[s.visitorId] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+  const returningVisitors = Object.values(visitorSessionCounts).filter(c => c > 1).length;
+  
+  // Geo mismatch (ip vs selected 불일치)
+  const geoMismatchCount = sessions.filter(s => 
+    s.ipCountry && s.selectedCountry && 
+    s.ipCountry.toLowerCase() !== s.selectedCountry.toLowerCase()
+  ).length;
+  
+  const summary: AnalyticsDashboardMetrics = {
+    visitors: uniqueVisitors,
+    sessions: totalSessions,
+    avgSessionDurationSec: avgDuration,
+    pageViews: totals.pageViews,
+    interactions: totals.interactions,
+    cardClicks: totals.cardClicks,
+    searchSubmits: totals.searchSubmits,
+    betClicks: totals.betClicks,
+    handShown: totals.handShown,
+    handClicks: totals.handClicks,
+    suggestedSubmit: totals.suggestedSubmit,
+    bounceSessions: totals.bounceSessions,
+    bounceRate: totalSessions > 0 ? Math.round((totals.bounceSessions / totalSessions) * 100) : 0,
+    returningVisitors,
+    returnRate: uniqueVisitors > 0 ? Math.round((returningVisitors / uniqueVisitors) * 100) : 0,
+    handClickRate: totals.handShown > 0 ? Math.round((totals.handClicks / totals.handShown) * 100) : 0,
+    suggestedSubmitRate: totals.handClicks > 0 ? Math.round((totals.suggestedSubmit / totals.handClicks) * 100) : 0,
+    geoMismatchRate: query.geoMode === "both" 
+      ? (totalSessions > 0 ? Math.round((geoMismatchCount / totalSessions) * 100) : 0) 
+      : undefined,
+  };
+  
+  // Timeseries by day
+  const sessionsByDay = sessions.reduce((acc, s) => {
+    const day = new Date(s.sessionStartAt).toISOString().split('T')[0];
+    if (!acc[day]) {
+      acc[day] = [];
+    }
+    acc[day].push(s);
+    return acc;
+  }, {} as Record<string, AnalyticsSession[]>);
+  
+  const timeseries = Object.entries(sessionsByDay)
+    .map(([date, daySessions]) => ({
+      date,
+      metrics: {
+        visitors: new Set(daySessions.map(s => s.visitorId)).size,
+        sessions: daySessions.length,
+        handShown: daySessions.reduce((sum, s) => sum + s.handShown, 0),
+        handClicks: daySessions.reduce((sum, s) => sum + s.handClicks, 0),
+        suggestedSubmit: daySessions.reduce((sum, s) => sum + s.suggestedSubmit, 0),
+      }
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  
+  // Breakdown by country
+  const sessionsByCountry = sessions.reduce((acc, s) => {
+    const country = query.geoMode === "selected" ? s.selectedCountry : s.ipCountry;
+    const key = country || "Unknown";
+    if (!acc[key]) acc[key] = [];
+    acc[key].push(s);
+    return acc;
+  }, {} as Record<string, AnalyticsSession[]>);
+  
+  const countries = Object.entries(sessionsByCountry)
+    .map(([country, countrySessions]) => ({
+      country,
+      metrics: {
+        visitors: new Set(countrySessions.map(s => s.visitorId)).size,
+        sessions: countrySessions.length,
+      }
+    }))
+    .sort((a, b) => b.metrics.sessions - a.metrics.sessions)
+    .slice(0, 20);
+  
+  return {
+    summary,
+    timeseries,
+    breakdown: {
+      countries,
+    },
+  };
+}
+
+// ============================================================
+// Daily Aggregation (Cron Job)
+// ============================================================
+
+export async function runDailyAggregation(targetDate?: Date): Promise<void> {
+  const date = targetDate || new Date();
+  date.setUTCHours(0, 0, 0, 0);
+  
+  const nextDay = new Date(date);
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  
+  console.log(`[Analytics v2] Running daily aggregation for ${date.toISOString().split('T')[0]}`);
+  
+  // 해당 날짜의 세션 가져오기
+  const sessions = await db
+    .select()
+    .from(analyticsSessions)
+    .where(
+      and(
+        gte(analyticsSessions.sessionStartAt, date),
+        lte(analyticsSessions.sessionStartAt, nextDay)
+      )
+    );
+  
+  if (sessions.length === 0) {
+    console.log(`[Analytics v2] No sessions found for ${date.toISOString().split('T')[0]}`);
+    return;
+  }
+  
+  // Traffic quality별 집계
+  const trafficQualities: TrafficQuality[] = ["engaged_human", "human", "bot_suspicious", "all_traffic"];
+  const geoModes: GeoMode[] = ["ip", "selected", "both"];
+  
+  for (const tq of trafficQualities) {
+    for (const gm of geoModes) {
+      const filteredSessions = tq === "all_traffic" 
+        ? sessions 
+        : sessions.filter(s => s.trafficQuality === tq);
+      
+      if (filteredSessions.length === 0) continue;
+      
+      const metrics = calculateMetrics(filteredSessions, gm);
+      
+      // Upsert
+      await db
+        .insert(analyticsDailyAgg)
+        .values({
+          day: date,
+          trafficQuality: tq,
+          geoMode: gm,
+          country: null,
+          city: null,
+          tab: null,
+          metrics,
+        })
+        .onConflictDoUpdate({
+          target: [
+            analyticsDailyAgg.day,
+            analyticsDailyAgg.trafficQuality,
+            analyticsDailyAgg.geoMode,
+            analyticsDailyAgg.country,
+            analyticsDailyAgg.city,
+            analyticsDailyAgg.tab,
+          ],
+          set: {
+            metrics,
+            updatedAt: new Date(),
+          },
+        });
+    }
+  }
+  
+  console.log(`[Analytics v2] Daily aggregation complete for ${date.toISOString().split('T')[0]}`);
+}
+
+function calculateMetrics(sessions: AnalyticsSession[], geoMode: GeoMode): object {
+  const uniqueVisitors = new Set(sessions.map(s => s.visitorId)).size;
+  const totalSessions = sessions.length;
+  
+  const totals = sessions.reduce((acc, s) => ({
+    duration: acc.duration + s.durationSec,
+    pageViews: acc.pageViews + s.pageViews,
+    interactions: acc.interactions + s.interactions,
+    cardClicks: acc.cardClicks + s.cardClicks,
+    searchSubmits: acc.searchSubmits + s.searchSubmits,
+    betClicks: acc.betClicks + s.betClicks,
+    handShown: acc.handShown + s.handShown,
+    handClicks: acc.handClicks + s.handClicks,
+    suggestedSubmit: acc.suggestedSubmit + s.suggestedSubmit,
+    bounceSessions: acc.bounceSessions + (s.isBounce ? 1 : 0),
+  }), {
+    duration: 0,
+    pageViews: 0,
+    interactions: 0,
+    cardClicks: 0,
+    searchSubmits: 0,
+    betClicks: 0,
+    handShown: 0,
+    handClicks: 0,
+    suggestedSubmit: 0,
+    bounceSessions: 0,
+  });
+  
+  // Geo mismatch (both 모드에서만)
+  let geoMismatchRate = 0;
+  let unknownCityRate = 0;
+  
+  if (geoMode === "both") {
+    const mismatchCount = sessions.filter(s => 
+      s.ipCountry && s.selectedCountry && 
+      s.ipCountry.toLowerCase() !== s.selectedCountry.toLowerCase()
+    ).length;
+    geoMismatchRate = totalSessions > 0 ? Math.round((mismatchCount / totalSessions) * 100) : 0;
+    
+    const unknownCityCount = sessions.filter(s => !s.ipCity || s.ipCity === "Unknown").length;
+    unknownCityRate = totalSessions > 0 ? Math.round((unknownCityCount / totalSessions) * 100) : 0;
+  }
+  
+  return {
+    visitors: uniqueVisitors,
+    sessions: totalSessions,
+    avg_session_duration_sec: totalSessions > 0 ? Math.round(totals.duration / totalSessions) : 0,
+    page_views: totals.pageViews,
+    interactions: totals.interactions,
+    card_clicks: totals.cardClicks,
+    search_submits: totals.searchSubmits,
+    bet_clicks: totals.betClicks,
+    hand_shown: totals.handShown,
+    hand_clicks: totals.handClicks,
+    suggested_submit: totals.suggestedSubmit,
+    bounce_sessions: totals.bounceSessions,
+    geo_mismatch_rate: geoMismatchRate,
+    unknown_city_rate: unknownCityRate,
+  };
+}
