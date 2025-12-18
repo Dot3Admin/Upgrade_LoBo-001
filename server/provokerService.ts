@@ -449,13 +449,25 @@ export async function cleanupExpiredProvokers(): Promise<number> {
 /**
  * Risk Level 감지 (간단한 키워드 기반)
  */
-function detectRiskLevel(text: string): 'low' | 'medium' {
+function detectRiskLevel(text: string): 'low' | 'medium' | 'high' {
+  const highRiskKeywords = [
+    '자살', '살인', '테러', '극단적', '학대', '성폭력', '아동', '혐오',
+    'suicide', 'murder', 'terrorism', 'extremist', 'abuse', 'rape', 'child exploitation', 'hate'
+  ];
+  
   const mediumRiskKeywords = [
     '폭망', '헬게이트', '뱅크런', '파산', '범죄', '사기', '폭락', '대참사',
     'crash', 'bankrupt', 'fraud', 'scam', 'collapse', 'disaster'
   ];
   
   const lowerText = text.toLowerCase();
+  
+  for (const keyword of highRiskKeywords) {
+    if (lowerText.includes(keyword)) {
+      return 'high';
+    }
+  }
+  
   for (const keyword of mediumRiskKeywords) {
     if (lowerText.includes(keyword)) {
       return 'medium';
@@ -895,6 +907,19 @@ function inferCategoryFromSource(source: ShadowSource): string {
 }
 
 /**
+ * Shadow Provoker 배치 생성 결과 통계
+ */
+export interface ShadowBatchStats {
+  attempted: number;
+  dropped_invalid_url: number;
+  dropped_generation_failed: number;
+  dropped_duplicate_news: number;
+  dropped_duplicate_db: number;
+  dropped_policy: number;
+  saved: number;
+}
+
+/**
  * Shadow Provoker 배치 생성
  */
 export async function generateShadowProvokers(params: {
@@ -902,7 +927,7 @@ export async function generateShadowProvokers(params: {
   lang?: string;
   limit?: number;
   existingNewsCards?: FirewallNewsCard[];
-}): Promise<ProvokerItem[]> {
+}): Promise<{ items: ProvokerItem[]; stats: ShadowBatchStats }> {
   const { 
     region = 'KR', 
     lang = 'ko', 
@@ -912,40 +937,61 @@ export async function generateShadowProvokers(params: {
   
   console.log(`[SHADOW] Starting batch generation: region=${region}, lang=${lang}, limit=${limit}`);
   
+  const stats: ShadowBatchStats = {
+    attempted: 0,
+    dropped_invalid_url: 0,
+    dropped_generation_failed: 0,
+    dropped_duplicate_news: 0,
+    dropped_duplicate_db: 0,
+    dropped_policy: 0,
+    saved: 0,
+  };
+  
   const sources = await fetchAllShadowSources(region);
   if (sources.length === 0) {
     console.warn('[SHADOW] No sources fetched');
-    return [];
+    console.log(`[Firewall] Stats: ${JSON.stringify(stats)}`);
+    return { items: [], stats };
   }
   
   const results: ProvokerItem[] = [];
-  let processed = 0;
   
   for (const source of sources) {
     if (results.length >= limit) break;
-    processed++;
+    stats.attempted++;
     
     if (!isValidUrl(source.url)) {
+      stats.dropped_invalid_url++;
       console.warn(`[SHADOW] Invalid URL: ${source.url?.substring(0, 50)}`);
       continue;
     }
     
     const category = inferCategoryFromSource(source);
     const text = await generateShadowProvokerWithGemini(source, category, lang);
-    if (!text) continue;
+    if (!text) {
+      stats.dropped_generation_failed++;
+      continue;
+    }
     
     if (isDuplicateOfNewsCards(text, existingNewsCards, PROVOKER_CONFIG.SIMILARITY_THRESHOLD)) {
-      console.log(`[SHADOW] Dropped as duplicate of news cards`);
+      stats.dropped_duplicate_news++;
+      console.log(`[Firewall] Dropped duplicate of news cards: ${text.substring(0, 30)}...`);
       continue;
     }
     
     const fingerprint = generateFingerprint(text);
     if (await isDuplicateInDB(text, fingerprint, lang)) {
-      console.log(`[SHADOW] Duplicate in DB, discarding`);
+      stats.dropped_duplicate_db++;
+      console.log(`[Firewall] Dropped duplicate in DB: ${text.substring(0, 30)}...`);
       continue;
     }
     
     const riskLevel = detectRiskLevel(text);
+    if (riskLevel === 'high') {
+      stats.dropped_policy++;
+      console.log(`[Firewall] Dropped high-risk content: ${text.substring(0, 30)}...`);
+      continue;
+    }
     
     const item = await createProvoker({
       text,
@@ -960,6 +1006,7 @@ export async function generateShadowProvokers(params: {
     });
     
     if (item) {
+      stats.saved++;
       results.push(item);
       console.log(`[SHADOW] Created: ${text.substring(0, 40)}... [${source.sourceProvider}]`);
     }
@@ -967,8 +1014,10 @@ export async function generateShadowProvokers(params: {
     await new Promise(resolve => setTimeout(resolve, 300));
   }
   
-  console.log(`[SHADOW] Batch complete: ${results.length} items from ${processed} sources`);
-  return results;
+  console.log(`[SHADOW] Batch complete: ${results.length} items from ${stats.attempted} sources`);
+  console.log(`[Firewall] Stats: attempted=${stats.attempted} | dropped_invalid_url=${stats.dropped_invalid_url} | dropped_generation_failed=${stats.dropped_generation_failed} | dropped_duplicate_news=${stats.dropped_duplicate_news} | dropped_duplicate_db=${stats.dropped_duplicate_db} | dropped_policy=${stats.dropped_policy} | saved=${stats.saved}`);
+  
+  return { items: results, stats };
 }
 
 // ============================================
@@ -1040,6 +1089,7 @@ export async function backfillProvokerInventory(params: {
   needed: number;
   generated: number;
   skipped: boolean;
+  stats?: ShadowBatchStats;
 }> {
   const { 
     lang = 'ko', 
@@ -1065,19 +1115,20 @@ export async function backfillProvokerInventory(params: {
   
   const batchSize = Math.min(needed, PROVOKER_CONFIG.BATCH_SIZE_SHADOW);
   
-  const generated = await generateShadowProvokers({
+  const { items, stats } = await generateShadowProvokers({
     region,
     lang,
     limit: batchSize,
     existingNewsCards
   });
   
-  console.log(`[BACKFILL] Generated ${generated.length} items for ${lang}`);
+  console.log(`[BACKFILL] Generated ${items.length} items for ${lang}`);
   
   return {
     currentInventory,
     needed,
-    generated: generated.length,
-    skipped: false
+    generated: items.length,
+    skipped: false,
+    stats
   };
 }
