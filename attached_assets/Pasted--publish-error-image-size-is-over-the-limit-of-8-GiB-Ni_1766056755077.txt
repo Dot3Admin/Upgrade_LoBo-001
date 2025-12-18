@@ -1,0 +1,78 @@
+현재 publish가 `error: image size is over the limit of 8 GiB` 로 실패합니다.
+원인은 앱 번들이 아니라 Nix 패키지 레이어(Office/OCR/PDF/Python 등) + 누적 캐시일 가능성이 큽니다.
+
+결론: SUMMON의 현재 테스트 운영 범위에서는 문서 변환/OCR 파이프라인은 배포에서 제외합니다.
+(뉴스/토론/손아이콘/analytics v2/geo 추정 기능만 유지)
+
+✅ 해야 할 작업(질문 없이 이대로 진행)
+
+------------------------------------------------------------
+1) 코드에서 “문서/OCR/PDF” 기능을 배포에서 끄기 (Feature Flag)
+------------------------------------------------------------
+- 환경변수 추가:
+  - DOC_PIPELINE_ENABLED=false (default)
+- 서버 라우트/서비스 중 문서 변환(OCR/PDF/Office)을 호출하는 부분이 있다면:
+  - DOC_PIPELINE_ENABLED가 false면 해당 라우트를 404 또는 "disabled"로 응답
+  - 런타임에서 외부 바이너리(soffice, tesseract, pdftotext 등)를 호출하지 않도록 가드
+- 포인트: 배포 이미지에서 패키지를 빼도 서버가 크래시 나지 않게 “코드 경로 차단”이 목적
+
+(간단 가드 예시)
+if (process.env.DOC_PIPELINE_ENABLED !== "true") {
+  // document routes disabled in this deployment
+}
+
+------------------------------------------------------------
+2) Nix 패키지 “프로덕션 최소 구성”으로 축소
+------------------------------------------------------------
+- .replit 또는 replit.nix에 들어간 대용량 패키지 전부 제거:
+  - libreoffice
+  - python-3.11
+  - tesseract
+  - poppler / mupdf
+  - xcbuild
+- 배포에 필요한 최소만 남기기:
+  - nodejs (현재 프로젝트 버전에 맞는 것, 예: nodejs_20)
+  - openssl (필요 시)
+  - cacert (필요 시)
+
+예시 replit.nix (최소안):
+{ pkgs }: {
+  deps = [
+    pkgs.nodejs_20
+    pkgs.openssl
+    pkgs.cacert
+  ];
+}
+
+------------------------------------------------------------
+3) “이 패키지들이 실제로 코드에서 쓰이는지” 빠르게 검색해서 잔여 의존 제거
+------------------------------------------------------------
+- 아래 키워드로 repo 전체 검색해서 관련 코드/모듈이 있으면 비활성화/분리:
+  - libreoffice, soffice
+  - tesseract
+  - poppler, pdftotext, pdfimages
+  - mupdf, mutool
+  - python, pip, pytesseract
+  - mammoth, xlsx, pdf-parse (있으면 ‘문서 기능’ 쪽에서만 사용하도록)
+
+(명령 예시)
+rg -n "libreoffice|soffice|tesseract|poppler|pdftotext|mupdf|mutool|python|pip|pytesseract|mammoth|xlsx|pdf-parse" .
+
+------------------------------------------------------------
+4) 배포 캐시/레이어 리셋
+------------------------------------------------------------
+- 가능한 경우 “Clear cache / Clean rebuild”로 새 배포
+- 불가하면 “새 Repl로 마이그레이션” 수행:
+  - 복사: src/, public/, package.json, package-lock.json, replit.nix, .replit
+  - 금지: node_modules/, dist/, .cache/, .npm/, .pnpm-store/, .local/, uploads/ 등
+
+------------------------------------------------------------
+5) 완료 기준
+------------------------------------------------------------
+- publish 성공 (8GB 제한 미만)
+- SUMMON 핵심 기능(홈/뉴스/토론/손아이콘/analytics v2/geo 추정)이 정상 동작
+- 문서/OCR 관련 라우트는 disabled 상태로 안전하게 차단되어 크래시 없음
+
+추가 메모:
+문서/OCR 기능이 필요해지는 시점엔, 별도 “doc-worker” Repl(또는 외부 서버)로 분리해서
+그쪽에만 libreoffice/tesseract/poppler/python을 넣는 구조로 확장할 예정입니다.
