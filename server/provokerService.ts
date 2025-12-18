@@ -144,6 +144,8 @@ async function generateProvokerWithGemini(
 
 /**
  * 새 Provoker 생성 및 저장
+ * 
+ * [VALIDATION] source_ref가 없으면 DB 저장 거부 (근거 없는 데이터 차단)
  */
 export async function createProvoker(params: {
   text: string;
@@ -155,6 +157,15 @@ export async function createProvoker(params: {
   riskLevel?: string;
 }): Promise<ProvokerItem | null> {
   try {
+    // [HARD VALIDATION] source_ref 없으면 저장 거부
+    if (!params.sourceRef || params.sourceRef.trim().length === 0) {
+      console.warn('[PROVOKER] Skipped item due to missing source_ref', { 
+        text: params.text?.substring(0, 50), 
+        sourceKind: params.sourceKind 
+      });
+      return null;
+    }
+    
     const fingerprint = generateFingerprint(params.text);
     
     // 중복 fingerprint 체크
