@@ -3464,31 +3464,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
             
             <div className="p-2 space-y-1">
-              {/* 🎯 Step 16v2: 노드 분석 질문만 표시 (현재 대화 주제와 관련) */}
-              {teaserCards.length > 0 ? (
-                <>
-                  <p className="px-2 py-1 text-xs text-cyan-400 font-medium">🔍 심층 분석</p>
-                  {teaserCards.map((card) => (
-                    <button
-                      key={card.node_id}
-                      type="button"
-                      onClick={() => handleSelectQuestion(card.text, true, card.node_id)}
-                      className="w-full text-left p-2 rounded-md hover:bg-slate-800 transition-colors group"
-                      data-testid={`question-node-${card.node_id}`}
-                    >
-                      <div className="flex items-start gap-2">
-                        <span className="text-lg flex-shrink-0">{card.icon}</span>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs font-medium text-slate-400 mb-0.5">{card.name}</p>
-                          <p className="text-sm text-slate-200 group-hover:text-white">{card.text}</p>
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </>
-              ) : (
-                <p className="text-sm text-slate-500 text-center py-4">분석 질문을 준비 중입니다...</p>
-              )}
+              {/* 🎯 Step 16v2: 노드 분석 질문 표시 (현재 대화 주제와 관련) */}
+              <p className="px-2 py-1 text-xs text-cyan-400 font-medium">🔍 심층 분석</p>
+              {(teaserCards.length > 0 ? teaserCards : [
+                { node_id: 'compare', icon: '📊', name: '비교 분석', text: '다른 사례와 비교하면 어떤 차이가 있을까?', color: '#10B981' },
+                { node_id: 'fact', icon: '🕵️', name: '팩트 체크', text: '이 주장의 근거가 실제로 맞는지 확인해줘', color: '#F59E0B' },
+                { node_id: 'time', icon: '🕰️', name: '타임라인', text: '지금까지의 경과를 시간순으로 정리해줘', color: '#3B82F6' },
+                { node_id: 'future', icon: '⚖️', name: '시나리오', text: '앞으로 어떻게 전개될 수 있을까?', color: '#8B5CF6' }
+              ]).map((card) => (
+                <button
+                  key={card.node_id}
+                  type="button"
+                  onClick={() => handleSelectQuestion(card.text, true, card.node_id)}
+                  className="w-full text-left p-2 rounded-md hover:bg-slate-800 transition-colors group"
+                  data-testid={`question-node-${card.node_id}`}
+                >
+                  <div className="flex items-start gap-2">
+                    <span className="text-lg flex-shrink-0">{card.icon}</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-medium text-slate-400 mb-0.5">{card.name}</p>
+                      <p className="text-sm text-slate-200 group-hover:text-white">{card.text}</p>
+                    </div>
+                  </div>
+                </button>
+              ))}
             </div>
           </PopoverContent>
         </Popover>
