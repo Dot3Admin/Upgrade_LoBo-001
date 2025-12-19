@@ -1630,6 +1630,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         
         // _newsCardSnapshot 필드 제거 (메시지 데이터에서 분리)
         delete rawMessages[0]._newsCardSnapshot;
+      } else if (rawMessages.length > 0) {
+        // 🎯 Step 151: 스냅샷이 없는 대화방 (메인페이지 직접 질문 등)
+        // 이전 뉴스카드의 질문이 남아있지 않도록 초기화
+        console.log('[🎯 Step 151] No newsCardSnapshot found, clearing question states');
+        setCurrentDeepDiveQuestions(null);
+        setCurrentSuggestedQuestions([]);
       }
       
       // 🛡️ Step 126: 세션 시작 시간 이후의 메시지만 표시
