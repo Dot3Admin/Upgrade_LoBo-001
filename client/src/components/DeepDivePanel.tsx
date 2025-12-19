@@ -43,31 +43,21 @@ export function DeepDivePanel({
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    console.log('[DeepDive] useEffect triggered:', { isOpen, node: node?.nodeId, hasCallback: !!onRequestBriefing });
-    
-    if (isOpen && node) {
-      if (onRequestBriefing) {
-        setIsLoading(true);
-        setBriefing('');
-        
-        console.log('[DeepDive] Calling onRequestBriefing for:', node.nodeId);
-        
-        onRequestBriefing(node.nodeId, context)
-          .then(result => {
-            console.log('[DeepDive] Got briefing result:', result?.slice(0, 50));
-            setBriefing(result);
-          })
-          .catch(error => {
-            console.error('[DeepDive] Briefing error:', error);
-            setBriefing('분석 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
-          })
-          .finally(() => {
-            setIsLoading(false);
-          });
-      } else {
-        console.warn('[DeepDive] onRequestBriefing callback is not provided');
-        setBriefing('브리핑 기능을 준비 중입니다...');
-      }
+    if (isOpen && node && onRequestBriefing) {
+      setIsLoading(true);
+      setBriefing('');
+      
+      onRequestBriefing(node.nodeId, context)
+        .then(result => {
+          setBriefing(result);
+        })
+        .catch(error => {
+          console.error('[DeepDive] Briefing error:', error);
+          setBriefing('분석 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+        })
+        .finally(() => {
+          setIsLoading(false);
+        });
     }
   }, [isOpen, node, context, onRequestBriefing]);
 
