@@ -1250,16 +1250,38 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const handleSelectQuestion = useCallback((questionText: string, isNodeQuestion: boolean = false, nodeId?: string) => {
     trackHandClickInsert(activeTab, questionText, isNodeQuestion ? 'NODE' : 'PROVOKER');
     
-    setMessageInput(questionText);
     setShowQuestionList(false);
     
-    if (!isNodeQuestion) {
-      setShowUnverifiedBadge(true);
+    if (isNodeQuestion && nodeId) {
+      // 🎯 노드 질문: DeepDive 패널 활성화 (해당 노드만 응답)
+      const nodeArchetypes = {
+        'compare': { name: '비교 분석', icon: '📊', color: '#10B981' },
+        'fact': { name: '팩트 체크', icon: '🕵️', color: '#F59E0B' },
+        'time': { name: '타임라인', icon: '🕰️', color: '#3B82F6' },
+        'future': { name: '시나리오', icon: '⚖️', color: '#8B5CF6' }
+      } as Record<string, { name: string; icon: string; color: string }>;
+      const archetype = nodeArchetypes[nodeId] ?? { name: nodeId, icon: '🔍', color: '#6B7280' };
+      
+      setActiveDeepDive({
+        nodeId: nodeId as 'time' | 'compare' | 'fact' | 'future',
+        archetype: {
+          nodeId,
+          name: archetype.name,
+          role: archetype.name,
+          desc: questionText,
+          icon: archetype.icon,
+          color: archetype.color,
+          sampleDialogue: questionText
+        }
+      });
+      console.log(`[🎯 Step 16v2] DeepDive activated for node: ${nodeId}`);
     } else {
-      setShowUnverifiedBadge(false);
+      // 일반 질문: 입력창에 삽입
+      setMessageInput(questionText);
+      setShowUnverifiedBadge(true);
+      mainInputRef.current?.focus();
     }
     
-    mainInputRef.current?.focus();
     console.log(`[🎯 Step 16v2] Question selected: "${questionText.slice(0, 30)}..." isNode=${isNodeQuestion}`);
   }, [activeTab]);
   
