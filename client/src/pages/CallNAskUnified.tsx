@@ -723,6 +723,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎯 Step 154: groupChatId ref (queryFn closure stale 방지)
   const groupChatIdRef = useRef(groupChatId);
   useEffect(() => { groupChatIdRef.current = groupChatId; }, [groupChatId]);
+  // 🎯 Step 155: messages 처리 기록 ref (동일 메시지셋 재처리 방지)
+  const lastProcessedMessagesRef = useRef<string>('');
+  // 🎯 Step 155-B: snapshot 처리 완료 추적 (groupChatId별)
+  const lastSnapshotRestoredRef = useRef<number | null>(null);
   const [selectedCountry, setSelectedCountry] = useState<CountryCode>(() => {
     // 1. 저장된 국가가 있으면 우선 사용
     const saved = localStorage.getItem('summon_country');
@@ -1508,9 +1512,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 캐릭터 색상 캐시도 초기화
     Object.keys(characterColorCache).forEach(key => delete characterColorCache[key]);
     colorIndex = 0;
-    // 🎯 Step 152+153: 추천 질문 및 검색 결과 없음 플래그 초기화
+    // 🎯 Step 152+153+155: 추천 질문 및 검색 결과 없음 플래그 초기화
     setCurrentDeepDiveQuestions(null);
     setHasNoSearchResults(false);
+    // 🎯 Step 155: 메시지 처리 기록 초기화 (새 대화방에서 재처리 허용)
+    lastProcessedMessagesRef.current = '';
+    // 🎯 Step 155-B: snapshot 복원 기록 초기화 (새 대화방에서 snapshot 재처리 허용)
+    lastSnapshotRestoredRef.current = null;
     
     // 6. 🔥 Step 126: 이전 세션 쿼리 취소 + 캐시 삭제
     // cancelQueries로 진행 중인 요청 취소 → removeQueries로 캐시 삭제
@@ -1664,46 +1672,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       const rawMessages = await response.json();
       
-      // 🎯 Step 150: 서버에서 전달된 newsCardSnapshot 추출 및 질문 상태 복원
-      if (rawMessages.length > 0 && rawMessages[0]._newsCardSnapshot) {
-        const snapshot = rawMessages[0]._newsCardSnapshot;
-        console.log('[🎯 Step 150] Restoring questions from newsCardSnapshot:', {
-          suggestedQuestions: snapshot.suggestedQuestions?.length || 0,
-          deepDiveQuestions: snapshot.deepDiveQuestions?.length || 0
-        });
-        
-        // 질문 상태 복원 (대화방 컨텍스트에 맞는 질문 표시)
-        if (snapshot.suggestedQuestions) {
-          setCurrentSuggestedQuestions(snapshot.suggestedQuestions);
-        }
-        if (snapshot.deepDiveQuestions && Array.isArray(snapshot.deepDiveQuestions)) {
-          // 🎯 Step 150: 기존 스냅샷 형식 변환 (analystType → nickname/id)
-          const normalizedQuestions = snapshot.deepDiveQuestions.map((q: any, idx: number) => ({
-            id: q.id || `analyst-${idx}`,
-            nickname: q.nickname || q.analystType || '분석가',
-            icon: q.icon || '🔍',
-            question: q.question || ''
-          }));
-          setCurrentDeepDiveQuestions(normalizedQuestions);
-        }
-        
-        // _newsCardSnapshot 필드 제거 (메시지 데이터에서 분리)
-        delete rawMessages[0]._newsCardSnapshot;
-        // 🎯 Step 153: 뉴스 카드가 있으면 검색 결과 있음으로 간주
-        setHasNoSearchResults(false);
-      } else if (rawMessages.length > 0) {
-        // 🎯 Step 151: 스냅샷이 없는 대화방 (메인페이지 직접 질문 등)
-        // 이전 뉴스카드의 질문이 남아있지 않도록 초기화
-        // 동적 질문 생성 결과에 따라 hasNoSearchResults가 설정됨
-        console.log('[🎯 Step 151] No newsCardSnapshot found, clearing question states (waiting for dynamic data)');
-        setCurrentDeepDiveQuestions(null);
-        setCurrentSuggestedQuestions([]);
-        // 🎯 Step 153: 새 대화 진입 시 비활성화 상태 초기화 (AI 응답 대기 중에는 활성 상태)
-        setHasNoSearchResults(false);
-      } else {
-        // 빈 대화방 진입 시 (아직 메시지가 없음) - 초기화
-        setHasNoSearchResults(false);
-      }
+      // 🎯 Step 155: queryFn을 순수 함수로 유지 - setState 호출 제거
+      // 스냅샷 데이터는 메시지에 포함하여 반환, useEffect에서 상태 업데이트
       
       // 🛡️ Step 126: 세션 시작 시간 이후의 메시지만 표시
       // DELETE가 완료되기 전에 서버가 이전 메시지를 반환해도 필터링됨
@@ -1732,55 +1702,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         sourcesCheck.forEach((m: Message) => {
           console.log(`  - Message ${m.id}: sources type=${typeof m.sources}, isArray=${Array.isArray(m.sources)}`, m.sources);
         });
-      }
-      
-      // 🎯 Step 152+153: 동적 추천 질문 및 검색 결과 없음 플래그 추출 (analysisResult에서)
-      // 가장 최근 AI 메시지의 analysisResult에서 동적 질문 정보 추출
-      const latestAiMessage = baseMessages
-        .filter((m: Message) => m.agentId && m.analysisResult)
-        .sort((a: Message, b: Message) => {
-          const aTime = new Date(a.createdAt || 0).getTime();
-          const bTime = new Date(b.createdAt || 0).getTime();
-          return bTime - aTime;
-        })[0];
-      
-      if (latestAiMessage?.analysisResult) {
-        const analysisResult = latestAiMessage.analysisResult as any;
-        
-        // 🎯 Step 154: groupChatId 검증 - 현재 대화방의 추천 질문만 표시
-        // 이전 대화방의 추천 질문이 섞이는 것을 방지
-        const analysisGroupChatId = analysisResult.groupChatId;
-        const currentGroupChatId = groupChatIdRef.current; // ref 사용 (closure stale 방지)
-        
-        // 🎯 Step 154 강화: groupChatId가 없거나 불일치하면 무시
-        // - groupChatId가 있고 일치하면 처리
-        // - groupChatId가 있고 불일치하면 무시 (다른 대화방)
-        // - groupChatId가 없으면 레거시 데이터로 간주하고 무시 (새 질문 대기)
-        const isValidChatId = analysisGroupChatId && analysisGroupChatId === currentGroupChatId;
-        
-        if (!isValidChatId) {
-          // 레거시 레코드(groupChatId 없음) 또는 다른 대화방 데이터
-          if (analysisGroupChatId) {
-            console.log(`[🎯 Step 154] Ignoring stale analysisResult: expected chatId=${currentGroupChatId}, got=${analysisGroupChatId}`);
-          } else {
-            console.log(`[🎯 Step 154] Ignoring legacy analysisResult without groupChatId (waiting for new data)`);
-          }
-          // 레거시 데이터면 추천질문 표시하지 않음
-        } else {
-          // groupChatId가 일치 - 현재 대화방의 데이터
-          // 동적 추천 질문 처리
-          if (analysisResult.dynamicDeepDiveQuestions && Array.isArray(analysisResult.dynamicDeepDiveQuestions)) {
-            console.log(`[🎯 Step 152+154] Dynamic deep-dive questions from analysisResult: ${analysisResult.dynamicDeepDiveQuestions.length} (chatId=${analysisGroupChatId})`);
-            setCurrentDeepDiveQuestions(analysisResult.dynamicDeepDiveQuestions);
-            setHasNoSearchResults(false);
-          }
-          // 검색 결과 없음 플래그 처리
-          else if (analysisResult.hasNoSearchResults === true) {
-            console.log('[🎯 Step 153] No search results flag from analysisResult - disabling hand icon');
-            setHasNoSearchResults(true);
-            setCurrentDeepDiveQuestions(null);
-          }
-        }
       }
       
       const messagesWithExtras = await Promise.all(
@@ -1818,6 +1739,119 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     retry: false,
   });
+
+  // 🎯 Step 155: messages 데이터 변경 시 추천 질문 상태 업데이트
+  // queryFn에서 setState 호출 제거 후, 별도 useEffect에서 처리 (순수 함수 유지)
+  useEffect(() => {
+    // HOME 모드에서는 처리하지 않음
+    if (viewModeRef.current === 'HOME') return;
+    
+    // 메시지가 없으면 스킵 (초기화는 handleGoHome에서 처리)
+    if (!messages || messages.length === 0) return;
+    
+    // 동일한 메시지셋 재처리 방지 (ID 시그니처 기반)
+    const messagesSignature = messages.map(m => `${m.id}`).join(',');
+    if (messagesSignature === lastProcessedMessagesRef.current) return;
+    lastProcessedMessagesRef.current = messagesSignature;
+    
+    const currentGroupChatId = groupChatIdRef.current;
+    
+    console.log(`[🎯 Step 155] Processing messages for deep-dive questions (chatId=${currentGroupChatId})`);
+    
+    // 📸 Step 155-B: newsCardSnapshot에서 suggestedQuestions 및 deepDiveQuestions 복원 (첫 번째 메시지에 주입됨)
+    // 동일한 groupChatId에 대해 한 번만 복원 (재처리 방지)
+    const firstMessage = messages[0] as any;
+    if (firstMessage?._newsCardSnapshot && lastSnapshotRestoredRef.current !== currentGroupChatId) {
+      const snapshot = firstMessage._newsCardSnapshot as NewsItem;
+      console.log(`[📸 Step 155-B] Processing newsCardSnapshot for question restoration (chatId=${currentGroupChatId})`);
+      
+      // 이 groupChatId에 대해 snapshot 복원 완료 표시
+      lastSnapshotRestoredRef.current = currentGroupChatId;
+      
+      // suggestedQuestions 복원
+      if (snapshot.suggestedQuestions && Array.isArray(snapshot.suggestedQuestions) && snapshot.suggestedQuestions.length > 0) {
+        console.log(`[📸 Step 155-B] Restoring ${snapshot.suggestedQuestions.length} suggestedQuestions from newsCardSnapshot`);
+        setCurrentSuggestedQuestions(snapshot.suggestedQuestions);
+      }
+      
+      // deepDiveQuestions 복원 (snapshot에 저장된 경우)
+      // Legacy 형식: { analystType, icon?, ... } → 현재 형식: { id, nickname, icon, question }
+      const snapshotAny = snapshot as any;
+      if (snapshotAny.deepDiveQuestions && Array.isArray(snapshotAny.deepDiveQuestions) && snapshotAny.deepDiveQuestions.length > 0) {
+        // 🔄 Normalization: legacy 형식 → 현재 형식 변환
+        const normalizedQuestions = snapshotAny.deepDiveQuestions.map((q: any, idx: number) => {
+          // 이미 정규화된 형태인지 확인
+          if (q.id && q.nickname && q.icon && q.question) {
+            return q;
+          }
+          // Legacy 형식 변환
+          const analystId = q.analystType || q.id || `analyst-${idx}`;
+          const analystNicknames: Record<string, string> = {
+            'time': '시간축 분석가',
+            'compare': '비교 분석가',
+            'fact': '팩트체커',
+            'future': '미래 예측가'
+          };
+          const analystIcons: Record<string, string> = {
+            'time': '⏳',
+            'compare': '⚖️',
+            'fact': '🔍',
+            'future': '🔮'
+          };
+          return {
+            id: analystId,
+            nickname: q.nickname || analystNicknames[analystId] || `분석가 ${idx + 1}`,
+            icon: q.icon || analystIcons[analystId] || '💡',
+            question: q.question || q.text || ''
+          };
+        }).filter((q: any) => q.question); // 빈 질문 필터링
+        
+        if (normalizedQuestions.length > 0) {
+          console.log(`[📸 Step 155-B] Restoring ${normalizedQuestions.length} deepDiveQuestions from newsCardSnapshot (normalized)`);
+          setCurrentDeepDiveQuestions(normalizedQuestions);
+        }
+      }
+      
+      // snapshot 복원 시 hasNoSearchResults를 false로 리셋 (UI 비활성화 방지)
+      setHasNoSearchResults(false);
+    }
+    
+    // 가장 최근 AI 메시지의 analysisResult에서 동적 질문 정보 추출
+    const latestAiMessage = messages
+      .filter((m: Message) => m.agentId && m.analysisResult)
+      .sort((a: Message, b: Message) => {
+        const aTime = new Date(a.createdAt || 0).getTime();
+        const bTime = new Date(b.createdAt || 0).getTime();
+        return bTime - aTime;
+      })[0];
+    
+    if (latestAiMessage?.analysisResult) {
+      const analysisResult = latestAiMessage.analysisResult as any;
+      const analysisGroupChatId = analysisResult.groupChatId;
+      
+      // groupChatId 검증 - 현재 대화방의 추천 질문만 표시
+      const isValidChatId = analysisGroupChatId && analysisGroupChatId === currentGroupChatId;
+      
+      if (!isValidChatId) {
+        if (analysisGroupChatId) {
+          console.log(`[🎯 Step 155] Ignoring stale analysisResult: expected=${currentGroupChatId}, got=${analysisGroupChatId}`);
+        } else {
+          console.log(`[🎯 Step 155] Ignoring legacy analysisResult without groupChatId`);
+        }
+      } else {
+        // groupChatId가 일치 - 현재 대화방의 데이터
+        if (analysisResult.dynamicDeepDiveQuestions && Array.isArray(analysisResult.dynamicDeepDiveQuestions)) {
+          console.log(`[🎯 Step 155] Setting deep-dive questions: ${analysisResult.dynamicDeepDiveQuestions.length} (chatId=${analysisGroupChatId})`);
+          setCurrentDeepDiveQuestions(analysisResult.dynamicDeepDiveQuestions);
+          setHasNoSearchResults(false);
+        } else if (analysisResult.hasNoSearchResults === true) {
+          console.log('[🎯 Step 155] No search results flag - disabling hand icon');
+          setHasNoSearchResults(true);
+          setCurrentDeepDiveQuestions(null);
+        }
+      }
+    }
+  }, [messages]);
 
   // 🏠 Step 123: Smart Initialization - 기존 세션이 있으면 CHAT 모드로 자동 전환
   // 새로고침이나 직접 링크 진입 시 대화 컨텍스트 유지
