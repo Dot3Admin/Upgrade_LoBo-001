@@ -3556,10 +3556,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               })()}
               
               {/* 🎯 Step 16v2+: AI 생성 추천 질문 10개 (뉴스 카드에서 가져옴) */}
-              {currentSuggestedQuestions.length > 0 && (
+              {(() => {
+                // 우선순위: currentSuggestedQuestions > currentNewsForBetting.suggestedQuestions > currentSectionNews[0].suggestedQuestions
+                const newsSuggested = (currentNewsForBetting as any)?.suggestedQuestions;
+                const sectionFirstSuggested = currentSectionNews.length > 0 ? (currentSectionNews[0] as any)?.suggestedQuestions : null;
+                const effectiveSuggested: string[] = (currentSuggestedQuestions && currentSuggestedQuestions.length > 0)
+                  ? currentSuggestedQuestions
+                  : (newsSuggested && Array.isArray(newsSuggested) && newsSuggested.length > 0)
+                    ? newsSuggested
+                    : (sectionFirstSuggested && Array.isArray(sectionFirstSuggested) && sectionFirstSuggested.length > 0)
+                      ? sectionFirstSuggested
+                      : [];
+                
+                console.log('[🔍 SUGGESTED RENDER] current:', currentSuggestedQuestions?.length, 'news:', newsSuggested?.length, 'sectionFirst:', sectionFirstSuggested?.length, 'effective:', effectiveSuggested?.length);
+                
+                if (effectiveSuggested.length === 0) return null;
+                
+                return (
                 <>
                   <div className="border-t border-slate-700 my-2" />
-                  {currentSuggestedQuestions.slice(0, 10).map((question, idx) => {
+                  {effectiveSuggested.slice(0, 10).map((question: string, idx: number) => {
                     // 질문 내용에 따라 카테고리 아이콘 자동 매핑 (한국어/영어 지원)
                     const getCategoryIcon = (q: string): { icon: string; category: string } => {
                       const lower = q.toLowerCase();
@@ -3632,7 +3648,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     );
                   })}
                 </>
-              )}
+                );
+              })()}
             </div>
           </PopoverContent>
         </Popover>
