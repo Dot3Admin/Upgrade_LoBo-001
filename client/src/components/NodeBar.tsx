@@ -61,7 +61,7 @@ export function NodeBar({ category, isVisible, onNodeClick, nodes = DEFAULT_NODE
               onClick={() => onNodeClick(node.nodeId, node)}
               onMouseEnter={() => setHoveredNode(node.nodeId)}
               onMouseLeave={() => setHoveredNode(null)}
-              className="relative flex flex-col items-center px-3 py-2 rounded-lg border border-slate-600/50 bg-slate-800/50 hover:bg-slate-700/50 transition-colors"
+              className="relative flex flex-col items-center px-3 py-2 rounded-lg border border-slate-600/50 bg-slate-800/50 hover:bg-slate-700/50 transition-colors cursor-pointer pointer-events-auto"
               style={{
                 borderColor: hoveredNode === node.nodeId ? node.color : undefined,
                 boxShadow: hoveredNode === node.nodeId ? `0 0 12px ${node.color}40` : undefined
