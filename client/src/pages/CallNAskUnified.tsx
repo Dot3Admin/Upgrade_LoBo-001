@@ -4163,7 +4163,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               </div>
                               
                               {/* 🎯 Step 13: Smart Chip - 심화 분석 트리거 버튼 */}
-                              {message.smartChip && (
+                              {message.smartChip && message.smartChip.targetNodeId && message.smartChip.label && (
                                 <SmartChip
                                   chip={message.smartChip}
                                   mode={nodeMode}
