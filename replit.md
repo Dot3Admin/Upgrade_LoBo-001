@@ -22,7 +22,7 @@ Key features include:
 -   **AI Response Enhancement**: Advanced conversational diversity, context-aware personalization, robust multi-turn conversation handling, caching, and temporal context injection.
 -   **RAG System with Semantic Search**: Employs embedding-based vector search (PostgreSQL `pgvector`), hybrid search, token optimization, Smart TTL, and a One-Shot Adaptive RAG architecture with Entity Profile database.
 -   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture.
--   **SUMMON "Podcast Edition"**: A rebranded debate system simulating a podcast studio with dynamic character orchestration, evidence-based grounding, and analytics tracking.
+-   **SUMMON "Podcast Edition"**: A Node-based Search Engine simulating a podcast studio with dynamic NODE orchestration, evidence-based grounding, and analytics tracking. Uses NODE/ASPECT terminology where NODE is a data connection point (not a character) and ASPECT is the interpretive lens.
 -   **Knowledge Pool System**: Hybrid Knowledge Strategy for debates, utilizing pre-chat batch search, Progressive Deep Search, and agent lifecycle management.
 -   **Persistent Shared Knowledge Pool**: Cross-user search result caching with PostgreSQL, SHA256 query hashing, TTL-based expiration, and Stale-While-Revalidate pattern.
 -   **Perplexity-Style Inline Citations**: Simplified display of "Grounded" (evidence-based) and "Inferred" (AI reasoning) citations.
@@ -42,7 +42,7 @@ Key features include:
 -   **Live News DB Cache (Cold Start Support)**: Persists `liveNewsData` to PostgreSQL for instant availability on production cold starts, using a Stale-While-Revalidate pattern.
 -   **Category Content Filtering**: `excludeKeywords` in `NEWS_CONFIG` filters off-topic articles.
 -   **News Card Snapshot System**: Preserves original news card context for shared conversation rooms, storing full news card data in `groupChats` table.
--   **Dynamic Casting System (Step 8)**: Category-based persona auto-selection for provoker debates. Five persona pools (POLITICS, ECONOMY, ENTERTAINMENT, SOCIETY, TECH) with distinct characters. SOCIETY fallback prevents politicians from appearing in entertainment topics. Features keyword-based category inference, wildcard observer injection, and character-specific sample phrases for authentic dialogue.
+-   **Dynamic Casting System (Step 8)**: Category-based NODE auto-selection for provoker debates. Five NODE pools (POLITICS, ECONOMY, ENTERTAINMENT, SOCIETY, TECH) with distinct data profiles. SOCIETY fallback prevents political NODEs from appearing in entertainment topics. Features keyword-based category inference, wildcard observer injection, and NODE-specific sample phrases for authentic dialogue.
 -   **Global-to-Local Sourcing System (Step 9)**: Multi-region news sourcing from both Korea (KR) and US, with 60:40 domestic/global ratio. Features LLM-powered Global Relevance Filter that rejects US-local content (NFL, local politics) while accepting globally relevant topics (Nvidia, Tesla, Trump). Includes Global-to-Local Translation that reframes English topics from Korean perspective (e.g., "서학개미 비상!" for stock drops). Visual badges (🇺🇸, 🌎) mark global content.
 
 ### System Design Choices

@@ -2356,13 +2356,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 백엔드에서 중복 체크 후 기존 agent 재사용 or 신규 생성
       if (data.status === 'matched') {
         toast({
-          title: "기존 FIGURE 발견",
-          description: `${data.profile.fullName} FIGURE가 이미 존재합니다. 해당 FIGURE로 전환합니다.`,
+          title: "기존 NODE 발견",
+          description: `${data.profile.fullName} NODE가 이미 존재합니다. 해당 NODE로 전환합니다.`,
         });
       } else {
         toast({
-          title: "신규 FIGURE 확인",
-          description: `${data.profile.fullName}에 대한 정보를 찾았습니다. 새 FIGURE를 소환합니다.`,
+          title: "신규 NODE 확인",
+          description: `${data.profile.fullName}에 대한 정보를 찾았습니다. 새 NODE를 소환합니다.`,
         });
       }
       
@@ -2444,8 +2444,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         onAgentsUpdate();
       }
       toast({
-        title: "FIGURE 소환 완료",
-        description: `${data.agent.name} FIGURE가 활성화되었습니다.`,
+        title: "NODE 소환 완료",
+        description: `${data.agent.name} NODE가 활성화되었습니다.`,
       });
       
       // 질문 예시로부터 생성된 경우 자동으로 질문 전송
@@ -2472,7 +2472,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       pendingQuestionRef.current = null;
       toast({
         title: "오류",
-        description: error.message || "FIGURE 소환에 실패했습니다.",
+        description: error.message || "NODE 소환에 실패했습니다.",
         variant: "destructive",
       });
     },
@@ -2612,8 +2612,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         lastMessageIdWhenSent.current = -1;
         // 인물이 해당 주제에 대해 발언한 기록이 없음
         toast({
-          title: "FIGURE 소환 불가",
-          description: `${data.declinedCharacter} FIGURE는 이 주제에 대한 관련 정보가 없어 소환되지 않았습니다.`,
+          title: "NODE 소환 불가",
+          description: `${data.declinedCharacter} NODE는 이 주제에 대한 관련 정보가 없어 소환되지 않았습니다.`,
           variant: "default",
         });
         console.log(`[🎯 Step 59] Character "${data.declinedCharacter}" declined - no verified statement`);
@@ -2629,10 +2629,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // 🎯 Step 58: 후속 질문 여부에 따라 다른 메시지
         const isFollowUpError = displayedMessages.length > 0;
         toast({
-          title: "FIGURE 소환 불가",
+          title: "NODE 소환 불가",
           description: isFollowUpError 
-            ? "이 후속 질문에 해당하는 FIGURE를 찾을 수 없습니다. 다른 질문을 시도해주세요."
-            : "이 주제에 해당하는 FIGURE를 찾지 못했습니다. 다른 질문을 시도해주세요.",
+            ? "이 후속 질문에 해당하는 NODE를 찾을 수 없습니다. 다른 질문을 시도해주세요."
+            : "이 주제에 해당하는 NODE를 찾지 못했습니다. 다른 질문을 시도해주세요.",
           variant: "default",
         });
         console.log('[🎭 Step 58] No perspectives found - immersive message shown');
@@ -2664,15 +2664,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       let description: string;
       if (isNoCharactersError && characterName) {
-        description = `${characterName} FIGURE는 이 질문에 대한 관련 정보가 없어 소환되지 않았습니다.`;
+        description = `${characterName} NODE는 이 질문에 대한 관련 정보가 없어 소환되지 않았습니다.`;
       } else if (isNoCharactersError) {
-        description = "해당 FIGURE는 이 질문에 대한 관련 정보가 없어 소환되지 않았습니다.";
+        description = "해당 NODE는 이 질문에 대한 관련 정보가 없어 소환되지 않았습니다.";
       } else {
         description = errorMessage;
       }
       
       toast({
-        title: isNoCharactersError ? "FIGURE 소환 불가" : "시나리오 생성 실패",
+        title: isNoCharactersError ? "NODE 소환 불가" : "시나리오 생성 실패",
         description,
         variant: "destructive",
       });
@@ -2767,11 +2767,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       // 🚫 Step 60 Strict Fact-Check: Handle SUMMON_FAILED
       if (data.status === 'SUMMON_FAILED') {
-        const failedName = data.name || '해당 FIGURE';
+        const failedName = data.name || '해당 NODE';
         // Add system message to chat
         const systemMessage = {
           id: Date.now(),
-          content: `🚫 ${failedName} FIGURE가 소환되지 않았습니다.`,
+          content: `🚫 ${failedName} NODE가 소환되지 않았습니다.`,
           createdAt: new Date().toISOString(),
           agentName: 'System',
           senderId: null,
@@ -2783,8 +2783,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // Add to displayedMessages
         setDisplayedMessages(prev => [...prev, systemMessage as any]);
         toast({
-          title: "FIGURE 소환 불가",
-          description: `${failedName} FIGURE는 해당 주제에 대한 관련 정보가 없습니다.`,
+          title: "NODE 소환 불가",
+          description: `${failedName} NODE는 해당 주제에 대한 관련 정보가 없습니다.`,
           variant: "destructive",
         });
         return;
@@ -2792,7 +2792,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       queryClient.invalidateQueries({ queryKey: ['embed', embedCode, 'messages', chatSessionIdRef.current] });
       toast({
-        title: `${data.response?.name || 'FIGURE'}의 추가 해석`,
+        title: `${data.response?.name || 'NODE'}의 추가 해석`,
         description: "새로운 ASPECT가 추가되었습니다.",
       });
     },
@@ -3149,13 +3149,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       const agent = agents.find(a => a.id === agentId);
       toast({
-        title: "FIGURE 선택 완료",
-        description: `${agent?.name} FIGURE로 전환되었습니다.`,
+        title: "NODE 선택 완료",
+        description: `${agent?.name} NODE로 전환되었습니다.`,
       });
     } catch (error) {
       toast({
         title: "오류",
-        description: "FIGURE 선택에 실패했습니다.",
+        description: "NODE 선택에 실패했습니다.",
         variant: "destructive",
       });
     }
@@ -3165,7 +3165,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     if (!createViewInput.trim()) {
       toast({
         title: "오류",
-        description: "FIGURE 이름을 입력해주세요.",
+        description: "NODE 이름을 입력해주세요.",
         variant: "destructive",
       });
       return;
@@ -3185,7 +3185,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     if (!quickCreateInput.trim()) {
       toast({
         title: "오류",
-        description: "FIGURE 이름을 입력해주세요.",
+        description: "NODE 이름을 입력해주세요.",
         variant: "destructive",
       });
       return;
@@ -4002,16 +4002,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
           <div className="flex-1 overflow-y-auto px-2 sm:px-4 py-4">
           <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
-            {/* FIGURE 시스템 안내 배너 - 고정 영역 */}
+            {/* NODE 시스템 안내 배너 - 고정 영역 */}
             <div className="bg-gradient-to-r from-cyan-900/30 to-slate-900/50 border border-cyan-700/30 rounded-lg p-3 mb-4">
               <div className="flex flex-col gap-1 text-xs">
                 <div className="flex items-center gap-2 text-cyan-400/80">
-                  <span className="text-sm">🔮</span>
-                  <span className="font-medium">현재 소환된 FIGURE</span>
+                  <span className="text-sm">🔗</span>
+                  <span className="font-medium">Current NODE</span>
                 </div>
                 <p className="text-slate-400 leading-relaxed">
-                  이 FIGURE는 실존 인물의 발언이나 의견을 재현하지 않습니다.
-                  공개 정보를 기반으로, 하나 이상의 ASPECT를 통해 정보를 해석합니다.
+                  이 NODE는 실존 인물이 아니며, 뉴스 및 공개 데이터를 기반으로 생성된 정보 처리 유닛입니다.
+                  출력 내용은 실제 인물의 의견과 다를 수 있으며, ASPECT(관점)에 따라 편향된 해석이 있을 수 있습니다.
                 </p>
               </div>
             </div>
@@ -4388,12 +4388,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </div>
             )}
 
-            {/* FIGURE 법적 안내 푸터 */}
+            {/* NODE 법적 안내 푸터 */}
             {displayedMessages.length > 0 && (
               <div className="mt-6 pt-4 border-t border-slate-800/50 text-center">
                 <p className="text-[11px] text-slate-500 leading-relaxed max-w-2xl mx-auto">
-                  ⚠️ SUMMON의 FIGURE는 실존 인물의 발언, 의견, 성격을 재현하지 않습니다.
-                  모든 응답은 공개 정보를 기반으로 한 <span className="text-slate-400 font-medium">ASPECT 중심의 정보 해석 결과</span>입니다.
+                  ⚠️ SUMMON의 모든 NODE는 실존 인물의 인격을 재현하거나 사칭하지 않습니다.
+                  모든 응답은 <span className="text-slate-400 font-medium">공개된 웹 데이터(Public Web Data)</span>를 기반으로 기계적으로 생성된 정보 시뮬레이션 결과입니다.
                 </p>
               </div>
             )}
@@ -4700,12 +4700,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               <div className="space-y-4">
                 <div>
                   <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                    FIGURE 이름 입력
+                    NODE 이름 입력
                   </label>
                   <Input
                     value={createViewInput}
                     onChange={(e) => setCreateViewInput(e.target.value)}
-                    placeholder="어떤 FIGURE를 소환할까요? (예: 이재명, 트럼프, 애플, 양자역학)"
+                    placeholder="어떤 NODE를 소환할까요? (예: 이재명, 트럼프, 애플, 양자역학)"
                     data-testid="input-create-view"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
@@ -4715,7 +4715,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     }}
                   />
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-                    역사적 인물, 정치인, 과학자, 기업, 개념 등 다양한 FIGURE를 소환할 수 있습니다.
+                    역사적 인물, 정치인, 과학자, 기업, 개념 등 다양한 NODE를 소환할 수 있습니다.
                   </p>
                 </div>
                 
@@ -4733,7 +4733,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   ) : (
                     <>
                       <Plus className="h-4 w-4 mr-2" />
-                      FIGURE 소환
+                      NODE 소환
                     </>
                   )}
                 </Button>
@@ -4747,11 +4747,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       <Dialog open={showCandidatesDialog} onOpenChange={setShowCandidatesDialog}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>FIGURE 선택</DialogTitle>
+            <DialogTitle>NODE 선택</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 mt-4">
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              {candidatesList.length}개의 FIGURE를 찾았습니다. 소환할 FIGURE를 선택하세요:
+              {candidatesList.length}개의 NODE를 찾았습니다. 소환할 NODE를 선택하세요:
             </p>
             {candidatesList.map((candidate, idx) => (
               <Card

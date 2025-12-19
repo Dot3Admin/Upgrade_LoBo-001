@@ -270,8 +270,8 @@ export default function ChatbotSettingsModal({ agent, isOpen, onClose, onSuccess
     },
     onSuccess: () => {
       toast({
-        title: "FIGURE 설정 업데이트 완료",
-        description: "FIGURE 설정이 성공적으로 업데이트되었습니다.",
+        title: "NODE 설정 업데이트 완료",
+        description: "NODE 설정이 성공적으로 업데이트되었습니다.",
       });
       
       // Send completion message to chat
@@ -280,7 +280,7 @@ export default function ChatbotSettingsModal({ agent, isOpen, onClose, onSuccess
         const typeLabel = CHATBOT_TYPES.find(t => t.value === settings.chatbotType)?.label || settings.chatbotType;
         const visibilityLabel = VISIBILITY_OPTIONS.find(v => v.value === settings.visibility)?.label || settings.visibility;
         
-        let message = `FIGURE 설정이 저장되었습니다.\n\nLLM 모델: ${modelLabel}\n응답 유형: ${typeLabel}\n공유 범위: ${visibilityLabel}`;
+        let message = `NODE 설정이 저장되었습니다.\n\nLLM 모델: ${modelLabel}\n응답 유형: ${typeLabel}\n공유 범위: ${visibilityLabel}`;
         
         // 웹 검색 설정 정보 추가
         if (settings.chatbotType === "llm-with-web-search") {
@@ -330,7 +330,7 @@ export default function ChatbotSettingsModal({ agent, isOpen, onClose, onSuccess
 
   const handleClose = () => {
     if (onCancel) {
-      onCancel("FIGURE 설정 변경을 취소하였습니다.");
+      onCancel("NODE 설정 변경을 취소하였습니다.");
     }
     onClose();
   };
