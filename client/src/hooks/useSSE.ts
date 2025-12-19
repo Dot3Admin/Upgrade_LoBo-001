@@ -222,6 +222,20 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
             type: 'ADD_MESSAGE',
             payload: { groupChatId, message, sequence, eventId }
           });
+          
+          // 🎯 Step 152+153: 동적 추천 질문 또는 검색 결과 없음 플래그 처리
+          if (message._dynamicDeepDiveQuestions || message._hasNoSearchResults) {
+            console.log(`[🎯 SSE DYNAMIC] 동적 질문 데이터 수신 - questions: ${message._dynamicDeepDiveQuestions?.length || 0}, noResults: ${!!message._hasNoSearchResults}`);
+            
+            const dynamicEvent = new CustomEvent('dynamicDeepDiveQuestions', {
+              detail: {
+                groupChatId,
+                questions: message._dynamicDeepDiveQuestions || null,
+                hasNoSearchResults: !!message._hasNoSearchResults
+              }
+            });
+            window.dispatchEvent(dynamicEvent);
+          }
         } else if (data.type === 'group_chat_deleted') {
           // 그룹 채팅 삭제 이벤트 처리
           console.log(`[🗑️ SSE DELETE] 그룹채팅 ${data.groupChatId} 삭제됨`);

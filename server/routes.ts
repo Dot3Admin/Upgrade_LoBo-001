@@ -6552,6 +6552,14 @@ export async function setupDocumentFix(app: Express) {
                 ? perspectivesResult.searchResults 
                 : (agentResponse.sources || null);
               
+              // 🎯 Step 152+153: 첫 번째 메시지에 동적 질문/검색 결과 없음 플래그 저장
+              const analysisResultToSave = (i === 0 && (dynamicDeepDiveQuestions || hasNoSearchResults))
+                ? {
+                    dynamicDeepDiveQuestions: dynamicDeepDiveQuestions || null,
+                    hasNoSearchResults: hasNoSearchResults
+                  }
+                : null;
+              
               const savedMessage = await storage.createGroupChatMessage({
                 groupChatId: groupChat.id,
                 content: agentResponse.content,
@@ -6560,7 +6568,7 @@ export async function setupDocumentFix(app: Express) {
                 agentId: agentResponse.agentId,
                 agentName: agentResponse.agentName,
                 questionAsked: null,
-                analysisResult: null,
+                analysisResult: analysisResultToSave,  // 🎯 동적 질문 저장!
                 debateMode: null,
                 metaPromptSnapshot: null,
                 matrixSnapshot: null,

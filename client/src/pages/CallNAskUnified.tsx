@@ -147,6 +147,10 @@ interface Message {
   sources?: MessageSources;  // 📚 Perplexity 스타일 인용 출처
   metadata?: TurnMetadata;   // 🎯 Step 74: Grounded vs Inferred 표시
   smartChip?: SmartChipData; // 🎯 Step 13: 심화 분석 트리거 버튼 데이터
+  analysisResult?: {         // 🎯 Step 152+153: 동적 질문 및 검색 결과 없음 플래그
+    dynamicDeepDiveQuestions?: Array<{ id: string; nickname: string; icon: string; question: string }> | null;
+    hasNoSearchResults?: boolean;
+  } | null;
 }
 
 interface Candidate {
@@ -847,6 +851,31 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       hasFetchedTeaserRef.current = false;
     }
   }, [embedCode]);
+  
+  // 🎯 Step 152+153: SSE로 전달된 동적 추천 질문 수신 리스너
+  useEffect(() => {
+    const handleDynamicQuestions = (e: CustomEvent<{
+      groupChatId: number;
+      questions: Array<{ id: string; nickname: string; icon: string; question: string }> | null;
+      hasNoSearchResults: boolean;
+    }>) => {
+      console.log('[🎯 Step 152+153 SSE] Dynamic questions event received:', e.detail);
+      
+      if (e.detail.questions && e.detail.questions.length > 0) {
+        setCurrentDeepDiveQuestions(e.detail.questions);
+        setHasNoSearchResults(false);
+      } else if (e.detail.hasNoSearchResults) {
+        setHasNoSearchResults(true);
+        setCurrentDeepDiveQuestions(null);
+      }
+    };
+    
+    window.addEventListener('dynamicDeepDiveQuestions', handleDynamicQuestions as EventListener);
+    
+    return () => {
+      window.removeEventListener('dynamicDeepDiveQuestions', handleDynamicQuestions as EventListener);
+    };
+  }, []);
   
   // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 → 상태 기반 렌더링)
   // 'HOME': 뉴스 카드 목록 (Empty State)
@@ -1677,23 +1706,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         });
       }
       
-      // 🎯 Step 152+153: 동적 추천 질문 및 검색 결과 없음 플래그 추출 (AI 응답에 포함된 경우)
-      const msgWithDynamicData = baseMessages.find((m: any) => m._dynamicDeepDiveQuestions || m._hasNoSearchResults);
-      if (msgWithDynamicData) {
+      // 🎯 Step 152+153: 동적 추천 질문 및 검색 결과 없음 플래그 추출 (analysisResult에서)
+      // 가장 최근 AI 메시지의 analysisResult에서 동적 질문 정보 추출
+      const latestAiMessage = baseMessages
+        .filter((m: Message) => m.agentId && m.analysisResult)
+        .sort((a: Message, b: Message) => {
+          const aTime = new Date(a.createdAt || 0).getTime();
+          const bTime = new Date(b.createdAt || 0).getTime();
+          return bTime - aTime;
+        })[0];
+      
+      if (latestAiMessage?.analysisResult) {
+        const analysisResult = latestAiMessage.analysisResult as any;
+        
         // 동적 추천 질문 처리
-        if ((msgWithDynamicData as any)._dynamicDeepDiveQuestions) {
-          const dynamicQuestions = (msgWithDynamicData as any)._dynamicDeepDiveQuestions;
-          console.log('[🎯 Step 152] Dynamic deep-dive questions received:', dynamicQuestions.length);
-          setCurrentDeepDiveQuestions(dynamicQuestions);
+        if (analysisResult.dynamicDeepDiveQuestions && Array.isArray(analysisResult.dynamicDeepDiveQuestions)) {
+          console.log('[🎯 Step 152] Dynamic deep-dive questions from analysisResult:', analysisResult.dynamicDeepDiveQuestions.length);
+          setCurrentDeepDiveQuestions(analysisResult.dynamicDeepDiveQuestions);
           setHasNoSearchResults(false);
-          delete (msgWithDynamicData as any)._dynamicDeepDiveQuestions;
         }
         // 검색 결과 없음 플래그 처리
-        if ((msgWithDynamicData as any)._hasNoSearchResults) {
-          console.log('[🎯 Step 153] No search results flag received - disabling hand icon');
+        else if (analysisResult.hasNoSearchResults === true) {
+          console.log('[🎯 Step 153] No search results flag from analysisResult - disabling hand icon');
           setHasNoSearchResults(true);
           setCurrentDeepDiveQuestions(null);
-          delete (msgWithDynamicData as any)._hasNoSearchResults;
         }
       }
       
