@@ -306,7 +306,7 @@ export function EmotionAvatar({
       <div 
         className={`rounded-lg border-2 flex items-center justify-center flex-shrink-0 ${emotionColorClass} ${sizeClass} ${className}`}
         data-testid={`emotion-avatar-fallback-${normalizedEmotion}`}
-        title={characterName || 'ASPECT'}
+        title={characterName || 'FIGURE'}
       >
         <span>{fallbackIcon}</span>
       </div>
@@ -317,7 +317,7 @@ export function EmotionAvatar({
     <div 
       className={`rounded-lg border-2 flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-800 dark:to-purple-800 border-indigo-300 dark:border-indigo-600 ${sizeClass} ${className}`}
       data-testid={`emotion-avatar-initial-${normalizedEmotion}`}
-      title={characterName || '캐릭터'}
+      title={characterName || 'FIGURE'}
     >
       <span className="text-indigo-600 dark:text-indigo-300 font-bold">
         {getCharacterInitial(characterName)}

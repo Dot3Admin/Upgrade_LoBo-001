@@ -2356,13 +2356,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 백엔드에서 중복 체크 후 기존 agent 재사용 or 신규 생성
       if (data.status === 'matched') {
         toast({
-          title: "기존 ASPECT 발견",
-          description: `${data.profile.fullName} ASPECT가 이미 존재합니다. 해당 관점으로 전환합니다.`,
+          title: "기존 FIGURE 발견",
+          description: `${data.profile.fullName} FIGURE가 이미 존재합니다. 해당 FIGURE로 전환합니다.`,
         });
       } else {
         toast({
-          title: "신규 ASPECT 확인",
-          description: `${data.profile.fullName}에 대한 정보를 찾았습니다. 새 ASPECT를 소환합니다.`,
+          title: "신규 FIGURE 확인",
+          description: `${data.profile.fullName}에 대한 정보를 찾았습니다. 새 FIGURE를 소환합니다.`,
         });
       }
       
@@ -2444,8 +2444,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         onAgentsUpdate();
       }
       toast({
-        title: "ASPECT 소환 완료",
-        description: `${data.agent.name} ASPECT가 활성화되었습니다.`,
+        title: "FIGURE 소환 완료",
+        description: `${data.agent.name} FIGURE가 활성화되었습니다.`,
       });
       
       // 질문 예시로부터 생성된 경우 자동으로 질문 전송
@@ -2472,7 +2472,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       pendingQuestionRef.current = null;
       toast({
         title: "오류",
-        description: error.message || "ASPECT 소환에 실패했습니다.",
+        description: error.message || "FIGURE 소환에 실패했습니다.",
         variant: "destructive",
       });
     },
@@ -2612,8 +2612,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         lastMessageIdWhenSent.current = -1;
         // 인물이 해당 주제에 대해 발언한 기록이 없음
         toast({
-          title: "ASPECT 소환 불가",
-          description: `${data.declinedCharacter} ASPECT는 이 주제에 대한 관련 정보가 없어 소환되지 않았습니다.`,
+          title: "FIGURE 소환 불가",
+          description: `${data.declinedCharacter} FIGURE는 이 주제에 대한 관련 정보가 없어 소환되지 않았습니다.`,
           variant: "default",
         });
         console.log(`[🎯 Step 59] Character "${data.declinedCharacter}" declined - no verified statement`);
@@ -2629,10 +2629,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // 🎯 Step 58: 후속 질문 여부에 따라 다른 메시지
         const isFollowUpError = displayedMessages.length > 0;
         toast({
-          title: "ASPECT 소환 불가",
+          title: "FIGURE 소환 불가",
           description: isFollowUpError 
-            ? "이 후속 질문에 해당하는 ASPECT를 찾을 수 없습니다. 다른 질문을 시도해주세요."
-            : "이 주제에 해당하는 ASPECT를 찾지 못했습니다. 다른 질문을 시도해주세요.",
+            ? "이 후속 질문에 해당하는 FIGURE를 찾을 수 없습니다. 다른 질문을 시도해주세요."
+            : "이 주제에 해당하는 FIGURE를 찾지 못했습니다. 다른 질문을 시도해주세요.",
           variant: "default",
         });
         console.log('[🎭 Step 58] No perspectives found - immersive message shown');
@@ -2664,15 +2664,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       let description: string;
       if (isNoCharactersError && characterName) {
-        description = `${characterName} ASPECT는 이 질문에 대한 관련 정보가 없어 소환되지 않았습니다.`;
+        description = `${characterName} FIGURE는 이 질문에 대한 관련 정보가 없어 소환되지 않았습니다.`;
       } else if (isNoCharactersError) {
-        description = "해당 ASPECT는 이 질문에 대한 관련 정보가 없어 소환되지 않았습니다.";
+        description = "해당 FIGURE는 이 질문에 대한 관련 정보가 없어 소환되지 않았습니다.";
       } else {
         description = errorMessage;
       }
       
       toast({
-        title: isNoCharactersError ? "ASPECT 소환 불가" : "시나리오 생성 실패",
+        title: isNoCharactersError ? "FIGURE 소환 불가" : "시나리오 생성 실패",
         description,
         variant: "destructive",
       });
@@ -2767,11 +2767,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       // 🚫 Step 60 Strict Fact-Check: Handle SUMMON_FAILED
       if (data.status === 'SUMMON_FAILED') {
-        const failedName = data.name || '해당 ASPECT';
+        const failedName = data.name || '해당 FIGURE';
         // Add system message to chat
         const systemMessage = {
           id: Date.now(),
-          content: `🚫 ${failedName} ASPECT가 소환되지 않았습니다.`,
+          content: `🚫 ${failedName} FIGURE가 소환되지 않았습니다.`,
           createdAt: new Date().toISOString(),
           agentName: 'System',
           senderId: null,
@@ -2783,8 +2783,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // Add to displayedMessages
         setDisplayedMessages(prev => [...prev, systemMessage as any]);
         toast({
-          title: "ASPECT 소환 불가",
-          description: `${failedName} ASPECT는 해당 주제에 대한 관련 정보가 없습니다.`,
+          title: "FIGURE 소환 불가",
+          description: `${failedName} FIGURE는 해당 주제에 대한 관련 정보가 없습니다.`,
           variant: "destructive",
         });
         return;
@@ -2792,8 +2792,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       queryClient.invalidateQueries({ queryKey: ['embed', embedCode, 'messages', chatSessionIdRef.current] });
       toast({
-        title: `${data.response?.name || 'ASPECT'}의 추가 해석`,
-        description: "새로운 관점이 추가되었습니다.",
+        title: `${data.response?.name || 'FIGURE'}의 추가 해석`,
+        description: "새로운 ASPECT가 추가되었습니다.",
       });
     },
     onError: (error: any) => {
@@ -3149,13 +3149,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       const agent = agents.find(a => a.id === agentId);
       toast({
-        title: "ASPECT 선택 완료",
-        description: `${agent?.name} ASPECT로 전환되었습니다.`,
+        title: "FIGURE 선택 완료",
+        description: `${agent?.name} FIGURE로 전환되었습니다.`,
       });
     } catch (error) {
       toast({
         title: "오류",
-        description: "ASPECT 선택에 실패했습니다.",
+        description: "FIGURE 선택에 실패했습니다.",
         variant: "destructive",
       });
     }
@@ -3165,7 +3165,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     if (!createViewInput.trim()) {
       toast({
         title: "오류",
-        description: "ASPECT 이름을 입력해주세요.",
+        description: "FIGURE 이름을 입력해주세요.",
         variant: "destructive",
       });
       return;
@@ -3185,7 +3185,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     if (!quickCreateInput.trim()) {
       toast({
         title: "오류",
-        description: "ASPECT 이름을 입력해주세요.",
+        description: "FIGURE 이름을 입력해주세요.",
         variant: "destructive",
       });
       return;
@@ -4002,13 +4002,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
           <div className="flex-1 overflow-y-auto px-2 sm:px-4 py-4">
           <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
-            {/* ASPECT 시스템 안내 배너 */}
+            {/* FIGURE 시스템 안내 배너 - 고정 영역 */}
             <div className="bg-gradient-to-r from-cyan-900/30 to-slate-900/50 border border-cyan-700/30 rounded-lg p-3 mb-4">
-              <div className="flex items-center gap-2 text-xs text-cyan-400/80">
-                <span className="text-sm">🔮</span>
-                <span className="font-medium">ASPECT 시스템</span>
-                <span className="text-slate-500">|</span>
-                <span className="text-slate-400">모든 ASPECT는 추상적 관점이며, 실제 인물의 발언이 아닙니다.</span>
+              <div className="flex flex-col gap-1 text-xs">
+                <div className="flex items-center gap-2 text-cyan-400/80">
+                  <span className="text-sm">🔮</span>
+                  <span className="font-medium">현재 소환된 FIGURE</span>
+                </div>
+                <p className="text-slate-400 leading-relaxed">
+                  이 FIGURE는 실존 인물의 발언이나 의견을 재현하지 않습니다.
+                  공개 정보를 기반으로, 하나 이상의 ASPECT를 통해 정보를 해석합니다.
+                </p>
               </div>
             </div>
             {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
@@ -4384,12 +4388,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </div>
             )}
 
-            {/* ASPECT 법적 안내 푸터 */}
+            {/* FIGURE 법적 안내 푸터 */}
             {displayedMessages.length > 0 && (
               <div className="mt-6 pt-4 border-t border-slate-800/50 text-center">
                 <p className="text-[11px] text-slate-500 leading-relaxed max-w-2xl mx-auto">
-                  ⚠️ 본 서비스에서 제공하는 모든 ASPECT 응답은 AI가 공개 데이터를 기반으로 재구성한 가상의 관점입니다. 
-                  <span className="text-slate-400 font-medium">실제 인물의 발언이 아니며</span>, 정보의 정확성을 보장하지 않습니다.
+                  ⚠️ SUMMON의 FIGURE는 실존 인물의 발언, 의견, 성격을 재현하지 않습니다.
+                  모든 응답은 공개 정보를 기반으로 한 <span className="text-slate-400 font-medium">ASPECT 중심의 정보 해석 결과</span>입니다.
                 </p>
               </div>
             )}
@@ -4696,12 +4700,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               <div className="space-y-4">
                 <div>
                   <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                    ASPECT 이름 입력
+                    FIGURE 이름 입력
                   </label>
                   <Input
                     value={createViewInput}
                     onChange={(e) => setCreateViewInput(e.target.value)}
-                    placeholder="예: 이재명, 트럼프, 아인슈타인"
+                    placeholder="어떤 FIGURE를 소환할까요? (예: 이재명, 트럼프, 애플, 양자역학)"
                     data-testid="input-create-view"
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
@@ -4711,7 +4715,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     }}
                   />
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-                    역사적 인물, 정치인, 과학자 등 다양한 ASPECT를 소환할 수 있습니다.
+                    역사적 인물, 정치인, 과학자, 기업, 개념 등 다양한 FIGURE를 소환할 수 있습니다.
                   </p>
                 </div>
                 
@@ -4729,7 +4733,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   ) : (
                     <>
                       <Plus className="h-4 w-4 mr-2" />
-                      ASPECT 소환
+                      FIGURE 소환
                     </>
                   )}
                 </Button>
@@ -4743,11 +4747,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       <Dialog open={showCandidatesDialog} onOpenChange={setShowCandidatesDialog}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>ASPECT 선택</DialogTitle>
+            <DialogTitle>FIGURE 선택</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 mt-4">
             <p className="text-sm text-gray-600 dark:text-gray-400">
-              {candidatesList.length}개의 ASPECT를 찾았습니다. 소환할 ASPECT를 선택하세요:
+              {candidatesList.length}개의 FIGURE를 찾았습니다. 소환할 FIGURE를 선택하세요:
             </p>
             {candidatesList.map((candidate, idx) => (
               <Card

@@ -418,15 +418,15 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     },
     onSuccess: () => {
       toast({
-        title: "ASPECT 소환 완료",
-        description: "ASPECT가 추가되었습니다.",
+        title: "FIGURE 소환 완료",
+        description: "FIGURE가 추가되었습니다.",
       });
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
     },
     onError: (error: any) => {
       toast({
-        title: "ASPECT 소환 실패",
-        description: error.message || "ASPECT를 추가하지 못했습니다.",
+        title: "FIGURE 소환 실패",
+        description: error.message || "FIGURE를 추가하지 못했습니다.",
         variant: "destructive",
       });
     },
@@ -556,10 +556,10 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     },
     onSuccess: (data) => {
       toast({
-        title: "ASPECT 삭제 완료",
+        title: "FIGURE 삭제 완료",
         description: data.message,
       });
-      // 저장된 추천 ASPECT 목록을 새로고침
+      // 저장된 추천 FIGURE 목록을 새로고침
       queryClient.invalidateQueries({ queryKey: ['/api/recommended-characters'] });
       // 다이얼로그 닫기
       setDeleteDialogOpen(false);
@@ -568,7 +568,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     onError: () => {
       toast({
         title: "삭제 실패",
-        description: "ASPECT 삭제 중 오류가 발생했습니다.",
+        description: "FIGURE 삭제 중 오류가 발생했습니다.",
         variant: "destructive",
       });
     },
@@ -1581,10 +1581,10 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                 </div>
               </div>
 
-              {/* Operations mode: 추천 ASPECT로 생성한 에이전트 표시 (간단한 목록) */}
+              {/* Operations mode: 추천 FIGURE로 생성한 에이전트 표시 (간단한 목록) */}
               {isOperationsMode && savedCharactersData?.characters && savedCharactersData.characters.length > 0 && (
                 <div className="mt-6">
-                  <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">추천 ASPECT로 소환한 에이전트</h3>
+                  <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">추천 FIGURE로 소환한 에이전트</h3>
                   <div className="space-y-4">
                     {savedCharactersData.characters.map((character: any) => {
                       const charData = character.characterData;
@@ -2789,16 +2789,16 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
         </DialogContent>
       </Dialog>
 
-      {/* ASPECT 삭제 확인 다이얼로그 */}
+      {/* FIGURE 삭제 확인 다이얼로그 */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>ASPECT 삭제 확인</AlertDialogTitle>
+            <AlertDialogTitle>FIGURE 삭제 확인</AlertDialogTitle>
             <AlertDialogDescription>
-              정말 <span className="font-semibold text-gray-900 dark:text-gray-100">{characterToDelete?.name}</span> ASPECT를 삭제하시겠습니까?
+              정말 <span className="font-semibold text-gray-900 dark:text-gray-100">{characterToDelete?.name}</span> FIGURE를 삭제하시겠습니까?
               {characterToDelete && (
                 <div className="mt-2 text-sm">
-                  이 ASPECT가 참여 중인 그룹 채팅방이 있다면, 모든 채팅방에서 자동으로 퇴장됩니다.
+                  이 FIGURE가 참여 중인 그룹 채팅방이 있다면, 모든 채팅방에서 자동으로 퇴장됩니다.
                 </div>
               )}
             </AlertDialogDescription>
