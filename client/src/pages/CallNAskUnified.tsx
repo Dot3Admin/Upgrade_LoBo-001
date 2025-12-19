@@ -1552,8 +1552,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
       // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
       if (data?.newGroupChatId) {
-        console.log(`[🎯 Step 128] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`);
+        console.log(`[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`);
         setLocalGroupChatId(data.newGroupChatId);
+        // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
+        // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
+        groupChatIdRef.current = data.newGroupChatId;
       }
       
       // 클라이언트 상태 초기화
@@ -1571,6 +1574,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 캐릭터 색상 캐시도 초기화
       Object.keys(characterColorCache).forEach(key => delete characterColorCache[key]);
       colorIndex = 0;
+      // 🎯 Step 154: 추천 질문 상태도 초기화 (SSE 경쟁 조건 방지)
+      setCurrentDeepDiveQuestions(null);
+      setHasNoSearchResults(false);
       // 🔥 Step 125: 쿼리 캐시 완전 삭제 (handleGoHome과 동일)
       queryClient.removeQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
       toast({
