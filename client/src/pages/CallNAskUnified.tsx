@@ -919,6 +919,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [autoProvokerPhase, setAutoProvokerPhase] = useState<'typing' | 'pausing' | 'deleting' | 'waiting'>('waiting');
   const [showUnverifiedBadge, setShowUnverifiedBadge] = useState(false);
   const [isHandAnimating, setIsHandAnimating] = useState(false);
+  const [showQuestionList, setShowQuestionList] = useState(false); // 🎯 Step 16v2: 질문 목록 팝업
   const autoProvokerAnimationRef = useRef<NodeJS.Timeout | null>(null);
   const mainInputRef = useRef<HTMLInputElement>(null);
   
@@ -1235,25 +1236,32 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [suggestedQuestion, lastPerspectivesCache, provokerQueue, provokerIndex, activeTab]);
   
-  // ✋ Shadow Provoker v2: Insert 핸들러 (길클릭 - 입력창에 삽입)
+  // ✋ Shadow Provoker v2: Insert 핸들러 → 🎯 Step 16v2: 질문 목록 팝업으로 변경
   const handleProvokerInsert = useCallback(() => {
-    if (!suggestedQuestion) return;
-    
-    trackHandClickInsert(activeTab, suggestedQuestion.text, suggestedQuestion.source); // 📊 Analytics v2
-    
     setIsHandAnimating(true);
     setTimeout(() => setIsHandAnimating(false), 300);
     
-    setMessageInput(suggestedQuestion.text);
+    // 질문 목록 팝업 열기
+    setShowQuestionList(true);
+    console.log('[🎯 Step 16v2] Question list popup opened');
+  }, []);
+  
+  // 🎯 Step 16v2: 질문 목록에서 질문 선택 시
+  const handleSelectQuestion = useCallback((questionText: string, isNodeQuestion: boolean = false, nodeId?: string) => {
+    trackHandClickInsert(activeTab, questionText, isNodeQuestion ? 'NODE' : 'PROVOKER');
     
-    if (suggestedQuestion.source === 'PROVOKER') {
+    setMessageInput(questionText);
+    setShowQuestionList(false);
+    
+    if (!isNodeQuestion) {
       setShowUnverifiedBadge(true);
     } else {
       setShowUnverifiedBadge(false);
     }
     
     mainInputRef.current?.focus();
-  }, [suggestedQuestion, activeTab]);
+    console.log(`[🎯 Step 16v2] Question selected: "${questionText.slice(0, 30)}..." isNode=${isNodeQuestion}`);
+  }, [activeTab]);
   
   const [lastDebateQuestion, setLastDebateQuestion] = useState<string | null>(null); // 🧠 Step 51 Fix: Deep Search용 원래 질문
   const [originalTopic, setOriginalTopic] = useState<string | null>(null); // 🎯 Step 58: 첫 질문 (후속 질문 맥락 유지용)
@@ -3420,11 +3428,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const renderSearchInputForm = (isFollowUp: boolean) => (
     <form onSubmit={handleSubmit} className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700">
       <div className="flex gap-3">
-      {/* ✋ Shadow Provoker v2: 항상 표시되는 손 아이콘 (CHAT 모드) */}
-      {/* 짧클릭 = shuffle, 길클릭 = insert */}
+      {/* ✋ Shadow Provoker v2: 손 아이콘 → 🎯 Step 16v2: 질문 목록 팝업 */}
       {isFollowUp && (
-        <Tooltip>
-          <TooltipTrigger asChild>
+        <Popover open={showQuestionList} onOpenChange={setShowQuestionList}>
+          <PopoverTrigger asChild>
             <div
               className={`flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-md border-2 
                 ${isHandAnimating ? 'scale-90 border-amber-400 bg-amber-900/30' : 
@@ -3436,24 +3443,84 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 transition-all duration-100 ease-in-out
                 cursor-pointer`}
               data-testid="button-provoker-v2"
-              aria-label="추천 질문 (클릭: 입력, 길게: 다음)"
+              aria-label="추천 질문 목록 보기"
+              onClick={handleProvokerInsert}
             >
               <PixelHand 
-                className={`w-10 h-10 ${!isHandAnimating && suggestedQuestion ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''}`}
+                className={`w-10 h-10 ${!isHandAnimating && (suggestedQuestion || teaserCards.length > 0) ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''}`}
                 modeHint={suggestedQuestion?.source}
-                onClick={handleProvokerInsert}
                 onLongPress={handleProvokerShuffle}
               />
             </div>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="bg-slate-800 border-slate-700 text-xs max-w-[200px]">
-            <p className="font-medium">✋ 클릭: 입력창에 삽입</p>
-            <p className="text-slate-400">길게 누르기: 다른 질문</p>
-            {suggestedQuestion && (
-              <p className="mt-1 text-cyan-400 truncate">{suggestedQuestion.text.slice(0, 40)}...</p>
-            )}
-          </TooltipContent>
-        </Tooltip>
+          </PopoverTrigger>
+          <PopoverContent 
+            side="top" 
+            align="start"
+            className="w-80 max-h-96 overflow-y-auto p-0 bg-slate-900 border-slate-700"
+          >
+            <div className="p-3 border-b border-slate-700">
+              <p className="text-sm font-medium text-slate-200">✋ 추천 질문</p>
+              <p className="text-xs text-slate-400 mt-1">질문을 선택하면 입력창에 삽입됩니다</p>
+            </div>
+            
+            <div className="p-2 space-y-1">
+              {/* 🎯 Step 16v2: 노드 분석 질문 (4개) */}
+              {teaserCards.length > 0 && (
+                <>
+                  <p className="px-2 py-1 text-xs text-cyan-400 font-medium">🔍 심층 분석</p>
+                  {teaserCards.map((card) => (
+                    <button
+                      key={card.node_id}
+                      type="button"
+                      onClick={() => handleSelectQuestion(card.text, true, card.node_id)}
+                      className="w-full text-left p-2 rounded-md hover:bg-slate-800 transition-colors group"
+                      data-testid={`question-node-${card.node_id}`}
+                    >
+                      <div className="flex items-start gap-2">
+                        <span className="text-lg flex-shrink-0">{card.icon}</span>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium text-slate-400 mb-0.5">{card.name}</p>
+                          <p className="text-sm text-slate-200 group-hover:text-white">{card.text}</p>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                  <div className="border-t border-slate-700 my-2" />
+                </>
+              )}
+              
+              {/* 일반 추천 질문 */}
+              {provokerQueue.slice(0, 5).map((item, idx) => (
+                <button
+                  key={item.id || idx}
+                  type="button"
+                  onClick={() => handleSelectQuestion(item.text, false)}
+                  className="w-full text-left p-2 rounded-md hover:bg-slate-800 transition-colors"
+                  data-testid={`question-provoker-${idx}`}
+                >
+                  <p className="text-sm text-slate-300 hover:text-white line-clamp-2">{item.text}</p>
+                </button>
+              ))}
+              
+              {/* perspectives 질문 */}
+              {lastPerspectivesCache.slice(0, 3).map((text, idx) => (
+                <button
+                  key={`perspective-${idx}`}
+                  type="button"
+                  onClick={() => handleSelectQuestion(text, false)}
+                  className="w-full text-left p-2 rounded-md hover:bg-cyan-900/30 transition-colors border-l-2 border-cyan-500/50"
+                  data-testid={`question-perspective-${idx}`}
+                >
+                  <p className="text-sm text-cyan-300 hover:text-cyan-200 line-clamp-2">{text}</p>
+                </button>
+              ))}
+              
+              {provokerQueue.length === 0 && lastPerspectivesCache.length === 0 && teaserCards.length === 0 && (
+                <p className="text-sm text-slate-500 text-center py-4">질문이 없습니다</p>
+              )}
+            </div>
+          </PopoverContent>
+        </Popover>
       )}
       
       {/* 🎯 Auto-Provoker: HOME 모드 손든 아이콘 (트렌딩 질문 잡기) */}
@@ -4518,26 +4585,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </div>
             )}
 
-            {/* 🎯 Step 16: Teaser Carousel - 마지막 메시지 아래 인스트림 도발 카드 */}
-            <TeaserCarousel
-              cards={teaserCards}
-              isVisible={teaserVisible && !isWaitingForResponse && !activeDeepDive}
-              onCardClick={(card) => {
-                console.log(`[🎯 Step 16] Teaser card clicked: ${card.node_id}`);
-                // 노드 archetype 객체 생성
-                const archetype = {
-                  nodeId: card.node_id,
-                  name: card.name,
-                  role: card.name,
-                  desc: card.text,
-                  icon: card.icon,
-                  color: card.color,
-                  sampleDialogue: card.text
-                };
-                setActiveDeepDive({ nodeId: card.node_id, archetype });
-                setTeaserVisible(false); // 티저 카드 숨기기
-              }}
-            />
+            {/* 🎯 Step 16v2: TeaserCarousel 제거됨 - 노드 질문은 손 아이콘 팝업에 통합 */}
 
             {/* 🎯 Step 13: DeepDivePanel - 노드 클릭 시 심화 브리핑 */}
             <DeepDivePanel
