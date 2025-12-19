@@ -466,6 +466,7 @@
   text-align: left;
   padding: 12px 16px;
   margin: 8px 0;
+  margin-right: 8px; /* 🎯 Step 16v2: 오른쪽 여백 통일 */
   font-size: 16px;
   font-weight: 500;
   color: #ffffff;
