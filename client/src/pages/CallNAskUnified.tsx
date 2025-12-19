@@ -840,15 +840,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [teaserVisible, setTeaserVisible] = useState(false);
   const hasFetchedTeaserRef = useRef(false);
   
-  // 🎯 Step 16: embedCode/groupChatId 변경 시 티저 상태 리셋
+  // 🎯 Step 16: embedCode/groupChatId 변경 시 티저 상태 및 추천 질문 리셋
   const prevEmbedCodeRef = useRef(embedCode);
   useEffect(() => {
     if (prevEmbedCodeRef.current !== embedCode) {
-      console.log(`[🎯 Step 16] embedCode changed: resetting teaser state`);
+      console.log(`[🎯 Step 16+152] embedCode changed: resetting teaser state and deep-dive questions`);
       prevEmbedCodeRef.current = embedCode;
       setTeaserCards([]);
       setTeaserVisible(false);
       hasFetchedTeaserRef.current = false;
+      // 🎯 Step 152+153: 대화방 전환 시 추천 질문 및 검색 결과 없음 플래그 초기화
+      setCurrentDeepDiveQuestions(null);
+      setHasNoSearchResults(false);
     }
   }, [embedCode]);
   
@@ -1489,6 +1492,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 캐릭터 색상 캐시도 초기화
     Object.keys(characterColorCache).forEach(key => delete characterColorCache[key]);
     colorIndex = 0;
+    // 🎯 Step 152+153: 추천 질문 및 검색 결과 없음 플래그 초기화
+    setCurrentDeepDiveQuestions(null);
+    setHasNoSearchResults(false);
     
     // 6. 🔥 Step 126: 이전 세션 쿼리 취소 + 캐시 삭제
     // cancelQueries로 진행 중인 요청 취소 → removeQueries로 캐시 삭제
