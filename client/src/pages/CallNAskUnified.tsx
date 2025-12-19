@@ -3505,9 +3505,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             <div className="p-2 space-y-1">
               {/* 🎯 Step 16v2: 심층 분석 노드 질문 (context-aware from news card) */}
               {(() => {
-                // 🆕 AI 생성 심층 질문이 있으면 사용, 없으면 fallback
-                const deepDiveItems = currentDeepDiveQuestions && currentDeepDiveQuestions.length === 4
-                  ? currentDeepDiveQuestions.map(dq => ({
+                // 🆕 AI 생성 심층 질문이 있으면 사용, 없으면 currentNewsForBetting에서 가져오거나 fallback
+                // 우선순위: currentDeepDiveQuestions > currentNewsForBetting.deepDiveQuestions > currentSectionNews[0].deepDiveQuestions > teaserCards > 기본 질문
+                const newsDeepDive = (currentNewsForBetting as any)?.deepDiveQuestions;
+                const sectionFirstDeepDive = currentSectionNews.length > 0 ? (currentSectionNews[0] as any)?.deepDiveQuestions : null;
+                const effectiveDeepDive = (currentDeepDiveQuestions && currentDeepDiveQuestions.length === 4) 
+                  ? currentDeepDiveQuestions 
+                  : (newsDeepDive && Array.isArray(newsDeepDive) && newsDeepDive.length === 4) 
+                    ? newsDeepDive 
+                    : (sectionFirstDeepDive && Array.isArray(sectionFirstDeepDive) && sectionFirstDeepDive.length === 4)
+                      ? sectionFirstDeepDive
+                      : null;
+                
+                console.log('[🔍 DEEP-DIVE RENDER] currentDeepDive:', currentDeepDiveQuestions?.length, 'newsDeepDive:', newsDeepDive?.length, 'sectionFirst:', sectionFirstDeepDive?.length, 'effective:', effectiveDeepDive?.length);
+                
+                const deepDiveItems = effectiveDeepDive
+                  ? effectiveDeepDive.map((dq: any) => ({
                       node_id: dq.id,
                       icon: dq.icon,
                       name: dq.nickname,
@@ -3936,6 +3949,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         setStockQuoteData(null);
                         setMessageInput(card.title);
                         setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                        console.log('[🔍 DEEP-DIVE DEBUG] StockArena click - news.deepDiveQuestions:', (news as any).deepDiveQuestions);
                         setCurrentDeepDiveQuestions((news as any).deepDiveQuestions || null);
                         const isFirstQuestion = displayedMessages.length === 0;
                         submitQuestion(
@@ -4089,6 +4103,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
                                       // 🆕 v3.0 - 손드는 캐릭터용 네티즌 질문 저장
                                       setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                                      console.log('[🔍 DEEP-DIVE DEBUG] Compact list click - news.deepDiveQuestions:', (news as any).deepDiveQuestions);
                                       setCurrentDeepDiveQuestions((news as any).deepDiveQuestions || null);
                                       const isFirstQuestion = displayedMessages.length === 0;
                                       submitQuestion(
@@ -4222,6 +4237,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
                                 // 🆕 v3.0 - 손드는 캐릭터용 네티즌 질문 저장
                                 setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                                console.log('[🔍 DEEP-DIVE DEBUG] Grid click - news.deepDiveQuestions:', (news as any).deepDiveQuestions);
                                 setCurrentDeepDiveQuestions((news as any).deepDiveQuestions || null);
                                 const isFirstQuestion = displayedMessages.length === 0;
                                 submitQuestion(
