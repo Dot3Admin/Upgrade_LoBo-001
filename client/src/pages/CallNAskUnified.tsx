@@ -13,7 +13,7 @@ import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspa
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
 import { DeepDivePanel } from "@/components/DeepDivePanel";
-import { TeaserCarousel, type TeaserCard } from "@/components/TeaserCarousel";
+import { InterventionBubbles, type InterventionCard, type NodeResponse } from "@/components/InterventionBubbles";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
@@ -813,20 +813,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [currentNewsCategory, setCurrentNewsCategory] = useState<string>('ECONOMY');
   const nodeMode = currentNewsCategory === 'ENTERTAINMENT' || currentNewsCategory === 'LIFE' ? 'SOFT' : 'HARD';
   
-  // 🎯 Step 16: Teaser Carousel (인스트림 도발 카드)
-  const [teaserCards, setTeaserCards] = useState<TeaserCard[]>([]);
-  const [teaserVisible, setTeaserVisible] = useState(false);
-  const hasFetchedTeaserRef = useRef(false);
+  // 🎯 Step 16 v2: Intervention Bubbles (난입 말풍선)
+  const [interventionCards, setInterventionCards] = useState<InterventionCard[]>([]);
+  const [interventionVisible, setInterventionVisible] = useState(false);
+  const [activatedNodeIds, setActivatedNodeIds] = useState<Set<string>>(new Set());
+  const [nodeResponses, setNodeResponses] = useState<Map<string, NodeResponse>>(new Map());
+  const hasFetchedInterventionRef = useRef(false);
   
-  // 🎯 Step 16: embedCode/groupChatId 변경 시 티저 상태 리셋
+  // 🎯 Step 16 v2: embedCode 변경 시 난입 상태 리셋
   const prevEmbedCodeRef = useRef(embedCode);
   useEffect(() => {
     if (prevEmbedCodeRef.current !== embedCode) {
-      console.log(`[🎯 Step 16] embedCode changed: resetting teaser state`);
+      console.log(`[🎯 Step 16 v2] embedCode changed: resetting intervention state`);
       prevEmbedCodeRef.current = embedCode;
-      setTeaserCards([]);
-      setTeaserVisible(false);
-      hasFetchedTeaserRef.current = false;
+      setInterventionCards([]);
+      setInterventionVisible(false);
+      setActivatedNodeIds(new Set());
+      setNodeResponses(new Map());
+      hasFetchedInterventionRef.current = false;
     }
   }, [embedCode]);
   
@@ -1062,19 +1066,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     return () => clearTimeout(timer);
   }, [speakerChips]);
   
-  // 🎯 Step 16: Teaser Carousel 표시 트리거 - 3개 이상 메시지 + 로딩 완료 시
+  // 🎯 Step 16 v2: Intervention Bubbles 표시 트리거 - 3개 이상 메시지 + 로딩 완료 시
   useEffect(() => {
-    console.log(`[🎯 Step 16 DEBUG] Teaser trigger check: messages=${displayedMessages.length}, waiting=${isWaitingForResponse}, fetched=${hasFetchedTeaserRef.current}, viewMode=${viewMode}`);
+    console.log(`[🎯 Step 16 v2] Intervention trigger check: messages=${displayedMessages.length}, waiting=${isWaitingForResponse}, fetched=${hasFetchedInterventionRef.current}, viewMode=${viewMode}`);
     
-    // viewMode가 CHAT일 때만 티저 표시
+    // viewMode가 CHAT일 때만 표시
     if (viewMode !== 'CHAT') return;
     
-    if (displayedMessages.length >= 3 && !isWaitingForResponse && !hasFetchedTeaserRef.current) {
-      console.log(`[🎯 Step 16] Conditions met! Fetching teaser hooks...`);
-      hasFetchedTeaserRef.current = true;
+    if (displayedMessages.length >= 3 && !isWaitingForResponse && !hasFetchedInterventionRef.current) {
+      console.log(`[🎯 Step 16 v2] Conditions met! Fetching intervention hooks...`);
+      hasFetchedInterventionRef.current = true;
       
-      // 티저 훅 API 호출
-      const fetchTeaserHooks = async () => {
+      // 난입 말풍선 API 호출
+      const fetchInterventionHooks = async () => {
         try {
           const topic = displayedMessages[0]?.content?.slice(0, 200) || '';
           const context = displayedMessages.slice(-3).map(m => m.content).join('\n');
@@ -1087,25 +1091,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           
           const data = await response.json();
           if (data.success && data.cards) {
-            setTeaserCards(data.cards);
-            setTeaserVisible(true);
-            console.log('[🎯 Step 16] Teaser Carousel activated with', data.cards.length, 'hooks');
+            setInterventionCards(data.cards);
+            setInterventionVisible(true);
+            console.log('[🎯 Step 16 v2] Intervention Bubbles activated with', data.cards.length, 'hooks');
           }
         } catch (error) {
-          console.error('[Teaser Hooks] Fetch error:', error);
-          // 에러 시 기본 티저 표시
-          setTeaserCards([
+          console.error('[Intervention Hooks] Fetch error:', error);
+          // 에러 시 기본 난입 말풍선 표시
+          setInterventionCards([
             { node_id: 'compare', icon: '📊', name: '비교 분석관', text: '다른 사례랑 비교해볼까?', color: '#10B981' },
             { node_id: 'fact', icon: '🕵️', name: '팩트 체크', text: '이거 팩트 맞아?', color: '#F59E0B' },
             { node_id: 'time', icon: '🕰️', name: '타임라인', text: '타임라인 정리해줄까?', color: '#3B82F6' },
             { node_id: 'future', icon: '⚖️', name: '시나리오', text: '앞으로 어떻게 될까?', color: '#8B5CF6' }
           ]);
-          setTeaserVisible(true);
+          setInterventionVisible(true);
         }
       };
       
-      // 1.5초 딜레이 후 티저 카드 표시
-      const timer = setTimeout(fetchTeaserHooks, 1500);
+      // 1.5초 딜레이 후 난입 말풍선 표시
+      const timer = setTimeout(fetchInterventionHooks, 1500);
       return () => clearTimeout(timer);
     }
     // 새 AI 턴이 시작되면 DeepDive 패널 닫기 (stale briefing 방지)
@@ -1113,6 +1117,88 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setActiveDeepDive(null);
     }
   }, [displayedMessages.length, isWaitingForResponse, activeDeepDive, currentNewsCategory, viewMode]);
+  
+  // 🎯 Step 16 v2: 난입 말풍선 클릭 핸들러 - 노드 브리핑 API 호출
+  const handleInterventionClick = async (card: InterventionCard) => {
+    console.log(`[🎯 Step 16 v2] Intervention bubble clicked: ${card.node_id}`);
+    
+    // 이미 활성화된 노드는 무시
+    if (activatedNodeIds.has(card.node_id)) return;
+    
+    // 노드 활성화 표시
+    setActivatedNodeIds(prev => new Set([...prev, card.node_id]));
+    
+    // 로딩 상태 설정
+    setNodeResponses(prev => new Map(prev).set(card.node_id, {
+      nodeId: card.node_id,
+      paragraphs: [],
+      isLoading: true
+    }));
+    
+    try {
+      const topic = displayedMessages[0]?.content?.slice(0, 200) || '';
+      const context = displayedMessages.slice(-3).map(m => m.content).join('\n');
+      
+      const response = await fetch('/api/node-briefing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nodeId: card.node_id,
+          topic,
+          context,
+          mode: nodeMode
+        })
+      });
+      
+      const data = await response.json();
+      
+      if (data.success && data.briefing) {
+        // 긴 텍스트를 여러 말풍선으로 분할 (200자 기준, 문장 단위)
+        const paragraphs = splitIntoParagraphs(data.briefing, 200);
+        
+        setNodeResponses(prev => new Map(prev).set(card.node_id, {
+          nodeId: card.node_id,
+          paragraphs,
+          isLoading: false
+        }));
+        
+        console.log(`[🎯 Step 16 v2] Node ${card.node_id} responded with ${paragraphs.length} paragraphs`);
+      } else {
+        throw new Error(data.error || 'Failed to get briefing');
+      }
+    } catch (error) {
+      console.error(`[Intervention] Failed to get node briefing:`, error);
+      
+      // 에러 시 기본 응답
+      setNodeResponses(prev => new Map(prev).set(card.node_id, {
+        nodeId: card.node_id,
+        paragraphs: ['분석 중 오류가 발생했습니다. 다시 시도해주세요.'],
+        isLoading: false
+      }));
+    }
+  };
+  
+  // 🎯 Step 16 v2: 텍스트를 여러 말풍선으로 분할하는 헬퍼 함수
+  const splitIntoParagraphs = (text: string, maxLength: number): string[] => {
+    const sentences = text.split(/(?<=[.!?])\s+/);
+    const paragraphs: string[] = [];
+    let current = '';
+    
+    for (const sentence of sentences) {
+      if ((current + ' ' + sentence).length > maxLength && current.length > 0) {
+        paragraphs.push(current.trim());
+        current = sentence;
+      } else {
+        current = current ? current + ' ' + sentence : sentence;
+      }
+    }
+    
+    if (current.trim()) {
+      paragraphs.push(current.trim());
+    }
+    
+    return paragraphs.length > 0 ? paragraphs : [text];
+  };
   
   // ✋ Shadow Provoker v2: CHAT 모드 진입 시 Provoker 큐 로딩
   useEffect(() => {
@@ -3047,10 +3133,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setViewMode('CHAT');
     }
     
-    // 🎯 Step 16: 새 토론 시작 시 티저 리셋
-    setTeaserCards([]);
-    setTeaserVisible(false);
-    hasFetchedTeaserRef.current = false;
+    // 🎯 Step 16 v2: 새 토론 시작 시 난입 말풍선 리셋
+    setInterventionCards([]);
+    setInterventionVisible(false);
+    setActivatedNodeIds(new Set());
+    setNodeResponses(new Map());
+    hasFetchedInterventionRef.current = false;
     setActiveDeepDive(null);
     
     // 🎯 Step 13: 뉴스 카테고리 업데이트 (newsCardSnapshot.section에서 추출)
@@ -4518,52 +4606,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </div>
             )}
 
-            {/* 🎯 Step 16: Teaser Carousel - 마지막 메시지 아래 인스트림 도발 카드 */}
-            <TeaserCarousel
-              cards={teaserCards}
-              isVisible={teaserVisible && !isWaitingForResponse && !activeDeepDive}
-              onCardClick={(card) => {
-                console.log(`[🎯 Step 16] Teaser card clicked: ${card.node_id}`);
-                // 노드 archetype 객체 생성
-                const archetype = {
-                  nodeId: card.node_id,
-                  name: card.name,
-                  role: card.name,
-                  desc: card.text,
-                  icon: card.icon,
-                  color: card.color,
-                  sampleDialogue: card.text
-                };
-                setActiveDeepDive({ nodeId: card.node_id, archetype });
-                setTeaserVisible(false); // 티저 카드 숨기기
-              }}
-            />
-
-            {/* 🎯 Step 13: DeepDivePanel - 노드 클릭 시 심화 브리핑 */}
-            <DeepDivePanel
-              isOpen={!!activeDeepDive}
-              onClose={() => setActiveDeepDive(null)}
-              node={activeDeepDive?.archetype || null}
-              topic={displayedMessages[0]?.content?.slice(0, 100) || ''}
-              context={displayedMessages.slice(-3).map(m => m.content).join('\n')}
-              mode={nodeMode}
-              onRequestBriefing={async (nodeId: string, ctx: string) => {
-                const response = await fetch('/api/node-briefing', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    nodeId,
-                    topic: displayedMessages[0]?.content?.slice(0, 200) || '',
-                    context: ctx,
-                    mode: nodeMode
-                  })
-                });
-                const data = await response.json();
-                if (data.success) {
-                  return data.briefing;
-                }
-                throw new Error(data.error || 'Failed to get briefing');
-              }}
+            {/* 🎯 Step 16 v2: Intervention Bubbles - 마지막 메시지 아래 난입 말풍선 */}
+            <InterventionBubbles
+              cards={interventionCards}
+              isVisible={interventionVisible && !isWaitingForResponse}
+              activatedNodeIds={activatedNodeIds}
+              nodeResponses={nodeResponses}
+              onBubbleClick={handleInterventionClick}
             />
 
             {/* NODE 법적 안내 푸터 */}
