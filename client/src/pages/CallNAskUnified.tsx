@@ -4171,7 +4171,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </div>
             </div>
             {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
-            {displayedMessages.map((message) => {
+            {displayedMessages.map((message, msgIndex) => {
               const verdictCharacterName = !message.senderName ? extractCharacterNameFromMessage(message.content) : null;
               const isVerdictMessage = !!verdictCharacterName;
               
@@ -4201,6 +4201,51 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 (message.content && message.content.startsWith('🚫'));
               
               const isUser = !message.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage;
+              
+              // 🎯 Step 16v2: 앵커 티저 감지 헬퍼 함수
+              const checkIsAnchorTeaser = (msg: typeof message) => {
+                const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
+                const isVerdict = !!verdictName;
+                const hasAnchorMeta = msg.agentName === '🎙️ 진행자';
+                const isLegacyPattern = !msg.agentName && !msg.senderId && !msg.agentId &&
+                  msg.content && (
+                    msg.content.includes('시작합니다') ||
+                    msg.content.includes('알아보겠습니다') ||
+                    msg.content.includes('따져보겠습니다') ||
+                    msg.content.includes('입장을 들어보겠습니다') ||
+                    msg.content.includes('검증하겠습니다') ||
+                    msg.content.includes('흥미로운 상황입니다') ||
+                    msg.content.includes('답변을') ||
+                    msg.content.includes('관계자들 입장')
+                  );
+                return !isVerdict && (hasAnchorMeta || isLegacyPattern);
+              };
+              
+              const checkIsUserMessage = (msg: typeof message) => {
+                const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
+                const isVerdict = !!verdictName;
+                const isTeaserMsg = checkIsAnchorTeaser(msg);
+                const isSystemMsg = msg.agentName === 'System' || (msg.content && msg.content.startsWith('🚫'));
+                return !msg.agentId && !isVerdict && !isTeaserMsg && !isSystemMsg;
+              };
+              
+              // 🎯 Step 16v2: 바로 인접한 경우만 합침 (안전하고 예측 가능한 로직)
+              // 앵커 티저: 바로 앞 메시지가 사용자 질문이면 스킵 (합쳐서 표시됨)
+              if (isAnchorTeaser && msgIndex > 0) {
+                const prevMsg = displayedMessages[msgIndex - 1];
+                if (checkIsUserMessage(prevMsg)) {
+                  return null;
+                }
+              }
+              
+              // 🎯 Step 16v2: 사용자 질문: 바로 뒤 메시지가 앵커 티저면 합침
+              let anchorTeaserContent: string | null = null;
+              if (isUser && msgIndex < displayedMessages.length - 1) {
+                const nextMsg = displayedMessages[msgIndex + 1];
+                if (checkIsAnchorTeaser(nextMsg)) {
+                  anchorTeaserContent = nextMsg.content;
+                }
+              }
               const agent = message.agent;
               const hasPerspectives = message.id && perspectivesByMessage[message.id]?.length > 0;
               
@@ -4360,9 +4405,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         <div className={`${isUser ? '[&_p]:text-white [&_*]:text-white' : 'prose prose-sm max-w-none dark:prose-invert'} leading-[1.6] text-[16px]`}>
                           {/* 📚 사용자 메시지가 아닌 경우 Perplexity 스타일 인용 지원 */}
                           {isUser ? (
-                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                              {message.content}
-                            </ReactMarkdown>
+                            <>
+                              {/* 🎯 Step 16v2: 사용자 질문 + 앵커 티저 합쳐서 표시 */}
+                              <div className="font-semibold mb-2">
+                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                  {message.content}
+                                </ReactMarkdown>
+                              </div>
+                              {anchorTeaserContent && (
+                                <div className="text-white/90 text-[15px] border-t border-white/20 pt-2 mt-2">
+                                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                    {anchorTeaserContent}
+                                  </ReactMarkdown>
+                                </div>
+                              )}
+                            </>
                           ) : (
                             <CitationContent
                               content={message.content}
