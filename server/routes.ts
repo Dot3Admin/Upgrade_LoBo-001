@@ -1196,6 +1196,68 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // POST /api/node-briefing - 노드별 심층 분석 브리핑 생성
+  app.post('/api/node-briefing', async (req, res) => {
+    try {
+      const { nodeId, topic, context, mode = 'HARD' } = req.body;
+      
+      if (!nodeId || !topic) {
+        return res.status(400).json({ success: false, error: 'nodeId and topic are required' });
+      }
+      
+      const nodePrompts: Record<string, { role: string; instruction: string }> = {
+        time: {
+          role: '타임라인 분석가',
+          instruction: '이 사건의 핵심 일정과 시간 순서를 분석하세요. 주요 날짜, 이전 사건, 앞으로의 예상 일정을 정리해주세요.'
+        },
+        compare: {
+          role: '비교 분석관',
+          instruction: '유사한 사례나 경쟁자와 비교 분석해주세요. 과거 유사 사례, 다른 기업/국가의 대응, 차이점을 설명해주세요.'
+        },
+        fact: {
+          role: '팩트 체커',
+          instruction: '이 사건의 핵심 주장들을 검증해주세요. 확인된 사실, 아직 미확인된 부분, 잘못된 정보가 있다면 지적해주세요.'
+        },
+        future: {
+          role: '시나리오 예측가',
+          instruction: '가능한 미래 시나리오들을 분석해주세요. 최선/최악의 경우, 예상되는 전개, 주목해야 할 변수들을 설명해주세요.'
+        }
+      };
+      
+      const nodeConfig = nodePrompts[nodeId] || nodePrompts.fact;
+      
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const prompt = `당신은 ${nodeConfig.role}입니다.
+
+주제: ${topic}
+
+최근 대화 맥락:
+${context || '(없음)'}
+
+${nodeConfig.instruction}
+
+분석 결과를 3-4문장으로 간결하게 작성하세요. 핵심 포인트만 전달하고 불필요한 서론은 생략하세요.`;
+
+      const result = await model.generateContent(prompt);
+      const briefing = result.response.text();
+      
+      console.log(`[🎯 Node Briefing] Generated ${nodeId} briefing for: ${topic.slice(0, 30)}...`);
+      
+      res.json({
+        success: true,
+        nodeId,
+        briefing,
+        role: nodeConfig.role
+      });
+    } catch (error) {
+      console.error('[Node Briefing API] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to generate briefing' });
+    }
+  });
+
   // ============================================================
   // 🎭 Shadow Provoker v2 API (음지 떡밥 시스템)
   // ============================================================

@@ -4471,6 +4471,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               topic={displayedMessages[0]?.content?.slice(0, 100) || ''}
               context={displayedMessages.slice(-3).map(m => m.content).join('\n')}
               mode={nodeMode}
+              onRequestBriefing={async (nodeId: string, ctx: string) => {
+                const response = await fetch('/api/node-briefing', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    nodeId,
+                    topic: displayedMessages[0]?.content?.slice(0, 200) || '',
+                    context: ctx,
+                    mode: nodeMode
+                  })
+                });
+                const data = await response.json();
+                if (data.success) {
+                  return data.briefing;
+                }
+                throw new Error(data.error || 'Failed to get briefing');
+              }}
             />
 
             {/* NODE 법적 안내 푸터 */}
