@@ -10,9 +10,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2 } from "lucide-react";
-import { NodeBar } from "@/components/NodeBar";
+// NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
 import { DeepDivePanel } from "@/components/DeepDivePanel";
+import { TeaserCarousel, type TeaserCard } from "@/components/TeaserCarousel";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
@@ -804,14 +805,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const isProcessingQueueRef = useRef<boolean>(false);
   const lastDisplayedIdRef = useRef<number>(0);
   
-  // 🎯 Step 13: Hybrid Contextual Summoning (NodeBar + SmartChip)
-  const [nodeBarVisible, setNodeBarVisible] = useState(false);
+  // 🎯 Step 13: Hybrid Contextual Summoning (SmartChip only - NodeBar removed)
   const [activeDeepDive, setActiveDeepDive] = useState<{
     nodeId: 'time' | 'compare' | 'fact' | 'future';
     archetype: any;
   } | null>(null);
   const [currentNewsCategory, setCurrentNewsCategory] = useState<string>('ECONOMY');
   const nodeMode = currentNewsCategory === 'ENTERTAINMENT' || currentNewsCategory === 'LIFE' ? 'SOFT' : 'HARD';
+  
+  // 🎯 Step 16: Teaser Carousel (인스트림 도발 카드)
+  const [teaserCards, setTeaserCards] = useState<TeaserCard[]>([]);
+  const [teaserVisible, setTeaserVisible] = useState(false);
+  const hasFetchedTeaserRef = useRef(false);
   
   // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 → 상태 기반 렌더링)
   // 'HOME': 뉴스 카드 목록 (Empty State)
@@ -1045,21 +1050,51 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     return () => clearTimeout(timer);
   }, [speakerChips]);
   
-  // 🎯 Step 13: NodeBar 표시 트리거 - 3개 이상 메시지 + 로딩 완료 시
+  // 🎯 Step 16: Teaser Carousel 표시 트리거 - 3개 이상 메시지 + 로딩 완료 시
   useEffect(() => {
-    if (displayedMessages.length >= 3 && !isWaitingForResponse) {
-      // 1.5초 딜레이 후 NodeBar 슬라이드 업
-      const timer = setTimeout(() => {
-        setNodeBarVisible(true);
-        console.log('[🎯 Step 13] NodeBar activated after first turn');
-      }, 1500);
+    if (displayedMessages.length >= 3 && !isWaitingForResponse && !hasFetchedTeaserRef.current) {
+      hasFetchedTeaserRef.current = true;
+      
+      // 티저 훅 API 호출
+      const fetchTeaserHooks = async () => {
+        try {
+          const topic = displayedMessages[0]?.content?.slice(0, 200) || '';
+          const context = displayedMessages.slice(-3).map(m => m.content).join('\n');
+          
+          const response = await fetch('/api/teaser-hooks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ topic, context, category: currentNewsCategory })
+          });
+          
+          const data = await response.json();
+          if (data.success && data.cards) {
+            setTeaserCards(data.cards);
+            setTeaserVisible(true);
+            console.log('[🎯 Step 16] Teaser Carousel activated with', data.cards.length, 'hooks');
+          }
+        } catch (error) {
+          console.error('[Teaser Hooks] Fetch error:', error);
+          // 에러 시 기본 티저 표시
+          setTeaserCards([
+            { node_id: 'compare', icon: '📊', name: '비교 분석관', text: '다른 사례랑 비교해볼까?', color: '#10B981' },
+            { node_id: 'fact', icon: '🕵️', name: '팩트 체크', text: '이거 팩트 맞아?', color: '#F59E0B' },
+            { node_id: 'time', icon: '🕰️', name: '타임라인', text: '타임라인 정리해줄까?', color: '#3B82F6' },
+            { node_id: 'future', icon: '⚖️', name: '시나리오', text: '앞으로 어떻게 될까?', color: '#8B5CF6' }
+          ]);
+          setTeaserVisible(true);
+        }
+      };
+      
+      // 1.5초 딜레이 후 티저 카드 표시
+      const timer = setTimeout(fetchTeaserHooks, 1500);
       return () => clearTimeout(timer);
     }
     // 새 AI 턴이 시작되면 DeepDive 패널 닫기 (stale briefing 방지)
     if (isWaitingForResponse && activeDeepDive) {
       setActiveDeepDive(null);
     }
-  }, [displayedMessages.length, isWaitingForResponse, activeDeepDive]);
+  }, [displayedMessages.length, isWaitingForResponse, activeDeepDive, currentNewsCategory]);
   
   // ✋ Shadow Provoker v2: CHAT 모드 진입 시 Provoker 큐 로딩
   useEffect(() => {
@@ -2994,8 +3029,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setViewMode('CHAT');
     }
     
-    // 🎯 Step 13: 새 토론 시작 시 NodeBar 리셋
-    setNodeBarVisible(false);
+    // 🎯 Step 16: 새 토론 시작 시 티저 리셋
+    setTeaserCards([]);
+    setTeaserVisible(false);
+    hasFetchedTeaserRef.current = false;
     setActiveDeepDive(null);
     
     // 🎯 Step 13: 뉴스 카테고리 업데이트 (newsCardSnapshot.section에서 추출)
@@ -4463,6 +4500,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </div>
             )}
 
+            {/* 🎯 Step 16: Teaser Carousel - 마지막 메시지 아래 인스트림 도발 카드 */}
+            <TeaserCarousel
+              cards={teaserCards}
+              isVisible={teaserVisible && !isWaitingForResponse && !activeDeepDive}
+              onCardClick={(card) => {
+                console.log(`[🎯 Step 16] Teaser card clicked: ${card.node_id}`);
+                // 노드 archetype 객체 생성
+                const archetype = {
+                  nodeId: card.node_id,
+                  name: card.name,
+                  role: card.name,
+                  desc: card.text,
+                  icon: card.icon,
+                  color: card.color,
+                  sampleDialogue: card.text
+                };
+                setActiveDeepDive({ nodeId: card.node_id, archetype });
+                setTeaserVisible(false); // 티저 카드 숨기기
+              }}
+            />
+
             {/* 🎯 Step 13: DeepDivePanel - 노드 클릭 시 심화 브리핑 */}
             <DeepDivePanel
               isOpen={!!activeDeepDive}
@@ -4507,16 +4565,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       {/* 3. 하단 영역 (질문 입력 및 흥미 유발) */}
       <div className="flex-shrink-0 border-t border-slate-800 bg-slate-900">
-        {/* 🎯 Step 13: NodeBar - 첫 턴 종료 후 분석 노드 버튼 표시 */}
-        <NodeBar
-          category={currentNewsCategory}
-          isVisible={nodeBarVisible && displayedMessages.length >= 3 && !isWaitingForResponse}
-          onNodeClick={(nodeId, archetype) => {
-            console.log(`[🎯 NODE CLICK] ${nodeId} selected`);
-            setActiveDeepDive({ nodeId, archetype });
-          }}
-        />
-        
         <div className="max-w-6xl mx-auto space-y-3 p-4">
           {/* 🔮 Palantir Prediction Button - PLTR 토론방에서만 표시 (stockQuoteData.ticker로 판별) */}
           {palantirRoundData && stockQuoteData?.ticker === 'PLTR' && displayedMessages.length > 0 && !isWaitingForResponse && (

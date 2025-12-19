@@ -1258,6 +1258,103 @@ ${nodeConfig.instruction}
     }
   });
 
+  // POST /api/teaser-hooks - Step 16: 인스트림 도발 티저 생성
+  app.post('/api/teaser-hooks', async (req, res) => {
+    try {
+      const { topic, context, category = 'ECONOMY' } = req.body;
+      
+      if (!topic) {
+        return res.status(400).json({ success: false, error: 'topic is required' });
+      }
+      
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const prompt = `당신은 뉴스 토론방의 분석 패널입니다. 방금 대화된 내용에 대해 4명의 분석 노드가 각각 짧고 도발적인 한 마디를 던져야 합니다.
+
+주제: ${topic}
+
+최근 대화:
+${context || '(없음)'}
+
+각 노드별로 클릭을 유도하는 도발적인 한 마디를 생성하세요:
+- 설명하지 말고, 이전 발언에 도전하세요
+- 대화체, 약간 도발적인 톤 (반말 허용)
+- 길이: 최대 15-20자
+
+JSON 형식으로 응답하세요:
+{
+  "cards": [
+    {"node_id": "compare", "text": "SK는 3일 만에 사과했는데?"},
+    {"node_id": "fact", "text": "그거 찌라시 아냐?"},
+    {"node_id": "time", "text": "30일 공백은 어쩔 건데?"},
+    {"node_id": "future", "text": "과징금 얼마나 나올까?"}
+  ]
+}
+
+반드시 JSON만 응답하세요. 다른 텍스트 없이 순수 JSON만 출력하세요.`;
+
+      const result = await model.generateContent(prompt);
+      let responseText = result.response.text().trim();
+      
+      // JSON 추출 (```json ... ``` 형식 처리)
+      if (responseText.startsWith('```')) {
+        responseText = responseText.replace(/```json?\n?/g, '').replace(/```$/g, '').trim();
+      }
+      
+      let parsedCards;
+      try {
+        parsedCards = JSON.parse(responseText);
+      } catch (parseError) {
+        console.error('[Teaser Hooks] JSON parse error:', parseError, 'Response:', responseText);
+        // Fallback: 기본 티저 반환
+        parsedCards = {
+          cards: [
+            { node_id: 'compare', text: '다른 사례랑 비교해볼까?' },
+            { node_id: 'fact', text: '이거 팩트 맞아?' },
+            { node_id: 'time', text: '타임라인 정리해줄까?' },
+            { node_id: 'future', text: '앞으로 어떻게 될까?' }
+          ]
+        };
+      }
+      
+      // 노드 메타데이터 추가
+      const nodeMetadata: Record<string, { icon: string; name: string; color: string }> = {
+        compare: { icon: '📊', name: '비교 분석관', color: '#10B981' },
+        fact: { icon: '🕵️', name: '팩트 체크', color: '#F59E0B' },
+        time: { icon: '🕰️', name: '타임라인', color: '#3B82F6' },
+        future: { icon: '⚖️', name: '시나리오', color: '#8B5CF6' }
+      };
+      
+      const enrichedCards = parsedCards.cards.map((card: { node_id: string; text: string }) => ({
+        ...card,
+        ...nodeMetadata[card.node_id] || nodeMetadata.fact
+      }));
+      
+      console.log(`[🎯 Teaser Hooks] Generated ${enrichedCards.length} hooks for: ${topic.slice(0, 30)}...`);
+      
+      res.json({
+        success: true,
+        type: 'TEASER_CARDS',
+        cards: enrichedCards
+      });
+    } catch (error) {
+      console.error('[Teaser Hooks API] Error:', error);
+      // 에러 시에도 기본 티저 반환
+      res.json({
+        success: true,
+        type: 'TEASER_CARDS',
+        cards: [
+          { node_id: 'compare', icon: '📊', name: '비교 분석관', text: '다른 사례랑 비교해볼까?', color: '#10B981' },
+          { node_id: 'fact', icon: '🕵️', name: '팩트 체크', text: '이거 팩트 맞아?', color: '#F59E0B' },
+          { node_id: 'time', icon: '🕰️', name: '타임라인', text: '타임라인 정리해줄까?', color: '#3B82F6' },
+          { node_id: 'future', icon: '⚖️', name: '시나리오', text: '앞으로 어떻게 될까?', color: '#8B5CF6' }
+        ]
+      });
+    }
+  });
+
   // ============================================================
   // 🎭 Shadow Provoker v2 API (음지 떡밥 시스템)
   // ============================================================
