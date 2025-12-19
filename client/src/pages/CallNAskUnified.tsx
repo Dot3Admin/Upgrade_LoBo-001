@@ -4271,32 +4271,121 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 >
                   <div className={`${isRightAligned ? 'max-w-[85%]' : 'max-w-[95%] sm:max-w-[85%]'} ${isRightAligned ? '' : 'order-1'}`}>
                     {/* VERDICT 캐릭터 메시지 - Step 45: 통일된 포맷 + 캐릭터별 색상 */}
-                    {/* 🎯 Step 16v2: 긴 메시지는 2-3개 말풍선으로 분할 */}
+                    {/* 🎯 Step 16v2: 긴 메시지는 의미 기반으로 2-3개 말풍선으로 분할 */}
                     {isVerdictMessage && verdictCharacterName && (() => {
                       const charColor = getCharacterColor(verdictCharacterName);
                       const { displayName, role } = parseCharacterForAvatar(verdictCharacterName);
                       
-                      // 메시지 내용 정리 및 분할
+                      // 메시지 내용 정리
                       let cleanContent = message.content;
                       cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
                       cleanContent = cleanContent.trim();
                       
-                      // 단락으로 분할 (빈 줄 기준)
-                      const paragraphs = cleanContent.split(/\n\n+/).filter(p => p.trim());
-                      
-                      // 긴 메시지인 경우에만 분할 (300자 이상 또는 3단락 이상)
-                      const shouldSplit = cleanContent.length > 300 && paragraphs.length >= 2;
-                      
-                      // 분할할 경우 2-3개의 청크로 나눔
-                      const chunks: string[] = [];
-                      if (shouldSplit) {
-                        const chunkSize = Math.ceil(paragraphs.length / Math.min(3, Math.ceil(paragraphs.length / 2)));
-                        for (let i = 0; i < paragraphs.length; i += chunkSize) {
-                          chunks.push(paragraphs.slice(i, i + chunkSize).join('\n\n'));
+                      // 🎯 의미 기반 분할 로직
+                      const computeSemanticChunks = (text: string): string[] => {
+                        // 최소 분할 길이: 200자 이상일 때만 분할 시도
+                        if (text.length < 200) return [text];
+                        
+                        // 한국어 전환어/구조 마커 (우선순위별)
+                        const transitionMarkers = [
+                          // 결론/요약 (최고 우선순위)
+                          { pattern: /\.\s*(결국|요약하면|정리하면|결론적으로|내 생각엔|내 생각에)/g, score: 5 },
+                          // 대조/전환 (높은 우선순위)
+                          { pattern: /\.\s*(하지만|그런데|그러나|반면|반대로|한편|솔직히)/g, score: 4 },
+                          // 추가/발전 (중간 우선순위)
+                          { pattern: /\.\s*(게다가|더욱이|또한|그리고|심지어|뿐만 아니라)/g, score: 3 },
+                          // 예시/설명 (낮은 우선순위)
+                          { pattern: /\.\s*(예를 들어|예컨대|즉|다시 말해)/g, score: 2 },
+                          // 시간 전환
+                          { pattern: /\.\s*(지금|현재|요즘|과거에는?|예전에는?|그때)/g, score: 3 },
+                        ];
+                        
+                        // 문장 단위로 분할 (마침표, 물음표, 느낌표 기준)
+                        const sentences = text.split(/(?<=[.?!])\s+/).filter(s => s.trim());
+                        if (sentences.length < 2) return [text];
+                        
+                        // 각 문장 시작점에 점수 매기기
+                        const candidates: { index: number; score: number; pos: number }[] = [];
+                        let charPos = 0;
+                        
+                        for (let i = 1; i < sentences.length; i++) {
+                          charPos += sentences[i - 1].length + 1;
+                          let score = 0;
+                          
+                          // 전환어 점수 계산
+                          for (const marker of transitionMarkers) {
+                            if (marker.pattern.test('.' + sentences[i])) {
+                              score = Math.max(score, marker.score);
+                            }
+                            marker.pattern.lastIndex = 0; // 정규식 리셋
+                          }
+                          
+                          // 빈 줄(단락 구분)이 있으면 추가 점수
+                          if (text.substring(charPos - 5, charPos + 5).includes('\n\n')) {
+                            score += 2;
+                          }
+                          
+                          // 길이 균형 점수 (중간 지점에 가까울수록 높음)
+                          const ratio = charPos / text.length;
+                          if (ratio > 0.3 && ratio < 0.7) score += 1;
+                          
+                          if (score > 0) {
+                            candidates.push({ index: i, score, pos: charPos });
+                          }
                         }
-                      } else {
-                        chunks.push(cleanContent);
-                      }
+                        
+                        // 점수 높은 순 정렬
+                        candidates.sort((a, b) => b.score - a.score);
+                        
+                        // 분할점 선택 (최대 2개 = 3청크)
+                        const MIN_CHUNK_LENGTH = 120;
+                        const splitIndices: number[] = [];
+                        
+                        for (const cand of candidates) {
+                          if (splitIndices.length >= 2) break;
+                          
+                          // 이미 선택된 분할점과 너무 가까우면 스킵
+                          const tooClose = splitIndices.some(idx => {
+                            const existingPos = sentences.slice(0, idx).join(' ').length;
+                            return Math.abs(cand.pos - existingPos) < MIN_CHUNK_LENGTH;
+                          });
+                          
+                          if (!tooClose) {
+                            splitIndices.push(cand.index);
+                          }
+                        }
+                        
+                        // 분할점이 없으면 원본 반환
+                        if (splitIndices.length === 0) return [text];
+                        
+                        // 청크 생성
+                        splitIndices.sort((a, b) => a - b);
+                        const chunks: string[] = [];
+                        let start = 0;
+                        
+                        for (const idx of splitIndices) {
+                          const chunk = sentences.slice(start, idx).join(' ').trim();
+                          if (chunk.length >= MIN_CHUNK_LENGTH) {
+                            chunks.push(chunk);
+                            start = idx;
+                          }
+                        }
+                        
+                        // 마지막 청크
+                        const lastChunk = sentences.slice(start).join(' ').trim();
+                        if (lastChunk.length > 0) {
+                          // 마지막 청크가 너무 짧으면 이전 청크에 병합
+                          if (lastChunk.length < MIN_CHUNK_LENGTH && chunks.length > 0) {
+                            chunks[chunks.length - 1] += ' ' + lastChunk;
+                          } else {
+                            chunks.push(lastChunk);
+                          }
+                        }
+                        
+                        return chunks.length > 0 ? chunks : [text];
+                      };
+                      
+                      const chunks = computeSemanticChunks(cleanContent);
                       
                       return (
                         <div className="flex flex-col gap-2">
