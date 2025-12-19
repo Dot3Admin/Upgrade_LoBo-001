@@ -1227,7 +1227,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const nodeConfig = nodePrompts[nodeId] || nodePrompts.fact;
       
       const { GoogleGenerativeAI } = await import('@google/generative-ai');
-      const genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY || '');
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
       const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
       
       const prompt = `당신은 ${nodeConfig.role}입니다.
