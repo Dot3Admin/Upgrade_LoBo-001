@@ -4462,6 +4462,7 @@ export async function generateDebateScenarioStream(
     isUrgent?: boolean;      // 🚨 Step 121: Market anomaly detected - use "속보" tone
     anomalyInfo?: { ticker: string; status: string; reason: string } | null;  // 🚨 Step 121: Stock status details
     deepDiveNodeId?: string; // 🎯 Step 16v2: Single node deep analysis mode
+    replyTo?: { messageId: number; agentName: string; agentId?: number; content: string }; // 🎯 Step 19: Threaded Reply
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -4502,7 +4503,8 @@ export async function generateDebateScenarioStream(
   
   const complexity = analyzeTopicComplexity(question);
   // 🎯 Step 16v2: DeepDive 모드일 때 턴 수를 1로 강제
-  const targetTurnCount = options?.deepDiveNodeId ? 1 : (options?.forceMaxTurns || complexity.turnCount);
+  // 🎯 Step 19: Threaded Reply 모드일 때도 턴 수를 1로 강제 (단일 캐릭터만 응답)
+  const targetTurnCount = (options?.deepDiveNodeId || options?.replyTo) ? 1 : (options?.forceMaxTurns || complexity.turnCount);
   
   const topicKeywords = extractTopicKeywords(question);
   const detectedLanguage = detectSourceLanguage(question);
@@ -4701,6 +4703,60 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 ⏰ This debate was generated fresh, bypassing cache due to market anomaly.
 `;
     console.log(`[🚨 Step 121] Urgent mode activated: ${ticker} ${status} - "${reason}"`);
+  }
+
+  // 🎯 Step 19: Threaded Reply Mode - 특정 캐릭터의 발언에 대한 직접 답장 모드
+  let threadedReplyHeader = '';
+  if (options?.replyTo) {
+    const { agentName, content } = options.replyTo;
+    threadedReplyHeader = isKoreanLang
+      ? `\n↩️ **[THREADED REPLY MODE - 직접 답장 모드]**
+⚠️ **중요**: 사용자가 "${agentName}"의 이전 발언에 대해 직접 질문합니다!
+
+📌 **대상 캐릭터의 이전 발언**:
+"${content}"
+
+📌 **사용자의 후속 질문**:
+"${question}"
+
+## 🚨 필수 규칙:
+1. **오직 "${agentName}"만 응답합니다** - 다른 캐릭터는 절대 끼어들지 마세요!
+2. **방어/해명 모드로 응답** - 자신의 이전 발언을 기억하고 그에 대해 해명하세요
+3. **톤 매칭**:
+   - 사용자가 공격적이면 → 방어적으로 ("그건 오해입니다!", "제 말 의도는...")
+   - 사용자가 호기심 있으면 → 설명적으로 ("아까 제가 말씀드린 건...", "좀 더 풀어서 설명하면...")
+4. **1턴만 출력** - 정확히 한 번만 발언하세요
+5. **자기 발언 기억** - "아까 제가 말했듯이", "제가 언급한 대로" 같은 표현 사용
+
+## 💬 출력 형식:
+[${agentName}::방어/해명::💬::protagonist] 응답 내용 |||
+
+⚠️ 절대로 다른 토론자를 추가하지 마세요. 오직 ${agentName}만 응답합니다!
+`
+      : `\n↩️ **[THREADED REPLY MODE - Direct Reply Mode]**
+⚠️ **IMPORTANT**: The user is directly questioning "${agentName}"'s previous statement!
+
+📌 **Target Character's Previous Statement**:
+"${content}"
+
+📌 **User's Follow-up Question**:
+"${question}"
+
+## 🚨 MANDATORY RULES:
+1. **Only "${agentName}" responds** - NO other characters intervene!
+2. **Defend/Clarify Mode** - Remember your previous statement and clarify/defend it
+3. **Tone Matching**:
+   - If user is aggressive → Be defensive ("That's a misunderstanding!", "What I meant was...")
+   - If user is curious → Be explanatory ("As I mentioned earlier...", "Let me elaborate...")
+4. **Exactly 1 turn** - Speak only once
+5. **Remember own statement** - Use phrases like "As I said", "As I mentioned"
+
+## 💬 Output Format:
+[${agentName}::Defend/Clarify::💬::protagonist] Response content |||
+
+⚠️ Do NOT add any other speakers. Only ${agentName} responds!
+`;
+    console.log(`[↩️ Step 19] Threaded Reply mode activated: responding as "${agentName}"`);
   }
 
   const knowledgePoolHeader = knowledgeContext && knowledgeContext.length > 0
@@ -4919,6 +4975,7 @@ ${usStockModeHeader}
 ${firewallHeader}
 ${marketContextHeader}
 ${urgentMarketHeader}
+${threadedReplyHeader}
 ${dualTrackPersonaHeader}
 ${vipHeader}
 ${verifiedTitlesHeader}
@@ -4959,6 +5016,7 @@ ${languageHeader}
 ${firewallHeader}
 ${marketContextHeader}
 ${urgentMarketHeader}
+${threadedReplyHeader}
 ${dualTrackPersonaHeader}
 ${vipHeader}
 ${verifiedTitlesHeader}

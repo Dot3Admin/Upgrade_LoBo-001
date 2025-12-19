@@ -6754,13 +6754,19 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/embed/:embedCode/scenario', async (req: any, res) => {
     try {
       const embedCode = req.params.embedCode;
-      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot } = req.body;
+      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo } = req.body;
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
       
       // 📸 뉴스 카드 스냅샷 로깅
       if (newsCardSnapshot) {
         console.log(`[📸 Snapshot] News card snapshot received: viralHook="${(newsCardSnapshot.transformedTitle || '').substring(0, 40)}..."`);
+      }
+      
+      // 🎯 Step 19: Threaded Reply 로깅
+      if (replyTo) {
+        console.log(`[↩️ Step 19] Threaded Reply: replying to "${replyTo.agentName}" (messageId=${replyTo.messageId})`);
+        console.log(`[↩️ Step 19] Original content: "${replyTo.content?.substring(0, 50)}..."`);
       }
       
       // 🎯 Step 83: 뉴스 URL 로깅 (캐시 키로 활용)
@@ -7737,7 +7743,8 @@ export async function setupDocumentFix(app: Express) {
                 displayTopic: displayTopic || undefined,  // 🎯 Dual-Track: Use AI hook for persona
                 isUrgent,  // 🚨 Step 121: Market anomaly detected - use "속보" tone
                 anomalyInfo,  // 🚨 Step 121: Stock ticker/status/reason for urgent context
-                deepDiveNodeId: deepDiveNodeId || undefined  // 🎯 Step 16v2: Single node deep analysis mode
+                deepDiveNodeId: deepDiveNodeId || undefined,  // 🎯 Step 16v2: Single node deep analysis mode
+                replyTo: replyTo || undefined  // 🎯 Step 19: Threaded Reply - 특정 캐릭터에게 직접 질문
               }
             );
             
@@ -7756,7 +7763,8 @@ export async function setupDocumentFix(app: Express) {
                 searchQuery: searchQuery || undefined,
                 displayTopic: displayTopic || undefined,
                 isUrgent,  // 🚨 Step 121: Fallback path also needs urgent mode
-                anomalyInfo  // 🚨 Step 121: Stock status for urgent context
+                anomalyInfo,  // 🚨 Step 121: Stock status for urgent context
+                replyTo: replyTo || undefined  // 🎯 Step 19: Threaded Reply
               }
             );
             
