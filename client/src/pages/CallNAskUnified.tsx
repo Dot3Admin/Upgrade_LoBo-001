@@ -4406,23 +4406,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           {/* 📚 사용자 메시지가 아닌 경우 Perplexity 스타일 인용 지원 */}
                           {isUser ? (
                             <>
-                              {/* 🎯 Step 16v2: 사용자 질문 + 앵커 티저를 하나의 자연스러운 질문으로 합침 */}
+                              {/* 🎯 Step 16v2: 앵커 티저가 있으면 티저만 표시 (이미 질문으로 끝남), 없으면 원본 질문 표시 */}
                               <div className="text-white">
                                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
                                   {(() => {
-                                    let combinedText = message.content;
                                     if (anchorTeaserContent) {
-                                      // 앵커 티저에서 "너는 어디 쪽?" 패턴 제거
+                                      // 앵커 티저에서 "너는 어디 쪽?" 패턴 제거 (구버전 호환)
                                       let cleanedTeaser = anchorTeaserContent
                                         .replace(/[^\n]*너는 어디 쪽\??[^\n]*/g, '')
                                         .replace(/[^\n]*너는 어느\s*쪽\??[^\n]*/g, '')
                                         .replace(/\n{2,}/g, '\n')
                                         .trim();
+                                      // 앵커 티저가 질문으로 끝나면 티저만 표시
                                       if (cleanedTeaser) {
-                                        combinedText = `${message.content}\n\n${cleanedTeaser}`;
+                                        return cleanedTeaser;
                                       }
                                     }
-                                    return combinedText;
+                                    // 앵커 티저가 없으면 원본 질문 표시
+                                    return message.content;
                                   })()}
                                 </ReactMarkdown>
                               </div>

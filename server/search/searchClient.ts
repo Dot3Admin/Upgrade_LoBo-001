@@ -3786,59 +3786,70 @@ Make the user understand "Oh, THAT's why they're fighting" in 3 seconds.`,
   // 🌍 Phase 6 Fix: 비한국어 사용자에게 영어 기반 프롬프트 제공
   const goldenRulesSection = isKorean ? `
 ═══════════════════════════════════════════════════════════════════════════════
-✅ THE 2 GOLDEN RULES (Master Patch)
+✅ THE 2 GOLDEN RULES (Master Patch v2 - 질문으로 끝내기)
 ═══════════════════════════════════════════════════════════════════════════════
 
-📌 Rule 1) Trigger Token (Sentence 1 - 팩트 먼저):
-- summary는 정확히 **2문장**으로 작성.
-- **첫 문장(Sentence 1)** 은 반드시 "사건 트리거(출처/계기)"로 시작.
+📌 Rule 1) Trigger Token (팩트 먼저):
+- summary는 **사건 설명 + 질문**으로 구성.
+- 사건의 배경/계기를 설명하고, 마지막에 열린 질문으로 끝남.
 - Trigger Token 필수 포함: 발언, 발표, 공지, 후기, 기사, 유출, 트윗 등
-- ❌ 금지: "사람들이 화남"처럼 트리거 없이 감정부터 시작.
 
-📌 Rule 2) Fear Placement (Sentence 2 only):
-- 공포/과장 단어는 **두 번째 문장에만** 허용.
+📌 Rule 2) 결론 금지 - 질문으로 끝내기:
+- ❌ 금지: "~라는 분석이 쏟아지는 중이야", "~라는 의견이 지배적이야" 같은 **결론/판단**
+- ❌ 금지: "~일까?", "~할까?" 다음에 결론이 오는 것
+- ✅ 필수: summary의 마지막은 반드시 **열린 질문**으로 끝나야 함
 
 **Output 구조:**
-- summary: 정확히 2문장. Sentence1=Trigger, Sentence2=Reaction
-- teaser: "A vs B, 너는 어디 쪽?" 양자택일 질문
+- summary: 사건 설명 후 "~어떤 차이가 있을까?", "~어떻게 다를까?" 같은 질문으로 마무리
+- teaser: 빈 문자열 "" (summary에 질문 통합됨)
 
 📝 예시:
-(Economy) summary: "한국은행이 환율 대응을 **발표**했다는 말이 돌면서 '방어 포기냐'로 말이 나오는 중."
-teaser: "선제 대응 vs 뒷북 쇼, 너는 어디 쪽?"
+(Entertainment) summary: "이번 '성동일 저격' 논란에 대해, 연예계 뒷말이 수면 위로 떠오른 격인데, 과거 비슷한 갈등들과 비교했을 때 어떤 차이가 있을까?"
+teaser: ""
+
+(Economy) summary: "한국은행이 환율 대응을 **발표**하면서 논란이 일고 있는데, 이게 선제 대응인지 뒷북인지 어떻게 봐야 할까?"
+teaser: ""
+
+(Sports) summary: "손흥민의 부상 소식이 전해지면서 팬들 사이에서 걱정이 커지고 있는데, 팀에 미치는 영향은 어느 정도일까?"
+teaser: ""
 
 {
-  "summary": "친구한테 썰 푸는 반말 톤, 2문장 이내",
-  "teaser": "A vs B, 너는 어디 쪽?",
+  "summary": "사건 설명 + 열린 질문으로 끝. 결론/판단 금지!",
+  "teaser": "",
   "detectedFigures": ["인물1", "인물2"],
   "isKnownFigures": true/false
 }` : `
 ═══════════════════════════════════════════════════════════════════════════════
-✅ THE 2 GOLDEN RULES
+✅ THE 2 GOLDEN RULES (v2 - End with Question)
 ═══════════════════════════════════════════════════════════════════════════════
 
-📌 Rule 1) Trigger Token (Sentence 1 - Facts first):
-- Summary must be exactly **2 sentences**.
-- **First sentence** MUST start with an event trigger (source/catalyst).
+📌 Rule 1) Trigger Token (Facts first):
+- Summary must include event context + open-ended question.
 - Include trigger tokens: statement, announcement, report, tweet, article, leak, etc.
 - ❌ FORBIDDEN: Starting with emotions like "people are angry" without a trigger.
 
-📌 Rule 2) Fear Placement (Sentence 2 only):
-- Fear/exaggeration words allowed in **second sentence ONLY**.
+📌 Rule 2) NO CONCLUSIONS - End with Question:
+- ❌ FORBIDDEN: "analysts say...", "experts believe...", "people think..." conclusions
+- ❌ FORBIDDEN: Ending with judgments or opinions
+- ✅ REQUIRED: Summary MUST end with an **open-ended question**
 
 **Output structure:**
-- summary: Exactly 2 sentences. Sentence1=Trigger(fact), Sentence2=Reaction
-- teaser: ${langPrompt.teaserExample} format
+- summary: Event context followed by question like "what do you think?", "how is this different?"
+- teaser: Empty string "" (question integrated into summary)
 
 📝 Examples:
-(Economy) summary: "The Fed **announced** a rate hold amid market uncertainty. This has traders worried we might be heading for a recession."
-teaser: "Soft landing vs hard crash - which side are you on?"
+(Economy) summary: "The Fed **announced** a rate hold amid market uncertainty - is this a smart move or are they just delaying the inevitable?"
+teaser: ""
 
-(Viral) summary: "A celebrity's **tweet** sparked backlash after fans noticed some problematic wording. The internet is now divided on whether it was intentional."
-teaser: "Honest mistake vs calculated move - what's your take?"
+(Entertainment) summary: "A celebrity's **tweet** sparked backlash after fans noticed problematic wording. How does this compare to similar controversies in the past?"
+teaser: ""
+
+(Sports) summary: "With the star player's injury news breaking, fans are worried. How big an impact will this really have on the team?"
+teaser: ""
 
 {
-  "summary": "Casual chatty tone, 2 sentences max, specific details",
-  "teaser": ${langPrompt.teaserExample},
+  "summary": "Event context + open question. NO conclusions!",
+  "teaser": "",
   "detectedFigures": ["Person1", "Person2"],
   "isKnownFigures": true/false
 }`;
