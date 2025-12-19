@@ -3464,8 +3464,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
             
             <div className="p-2 space-y-1">
-              {/* 🎯 Step 16v2: 노드 분석 질문 (4개) */}
-              {teaserCards.length > 0 && (
+              {/* 🎯 Step 16v2: 노드 분석 질문만 표시 (현재 대화 주제와 관련) */}
+              {teaserCards.length > 0 ? (
                 <>
                   <p className="px-2 py-1 text-xs text-cyan-400 font-medium">🔍 심층 분석</p>
                   {teaserCards.map((card) => (
@@ -3485,38 +3485,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       </div>
                     </button>
                   ))}
-                  <div className="border-t border-slate-700 my-2" />
                 </>
-              )}
-              
-              {/* 일반 추천 질문 */}
-              {provokerQueue.slice(0, 5).map((item, idx) => (
-                <button
-                  key={item.id || idx}
-                  type="button"
-                  onClick={() => handleSelectQuestion(item.text, false)}
-                  className="w-full text-left p-2 rounded-md hover:bg-slate-800 transition-colors"
-                  data-testid={`question-provoker-${idx}`}
-                >
-                  <p className="text-sm text-slate-300 hover:text-white line-clamp-2">{item.text}</p>
-                </button>
-              ))}
-              
-              {/* perspectives 질문 */}
-              {lastPerspectivesCache.slice(0, 3).map((text, idx) => (
-                <button
-                  key={`perspective-${idx}`}
-                  type="button"
-                  onClick={() => handleSelectQuestion(text, false)}
-                  className="w-full text-left p-2 rounded-md hover:bg-cyan-900/30 transition-colors border-l-2 border-cyan-500/50"
-                  data-testid={`question-perspective-${idx}`}
-                >
-                  <p className="text-sm text-cyan-300 hover:text-cyan-200 line-clamp-2">{text}</p>
-                </button>
-              ))}
-              
-              {provokerQueue.length === 0 && lastPerspectivesCache.length === 0 && teaserCards.length === 0 && (
-                <p className="text-sm text-slate-500 text-center py-4">질문이 없습니다</p>
+              ) : (
+                <p className="text-sm text-slate-500 text-center py-4">분석 질문을 준비 중입니다...</p>
               )}
             </div>
           </PopoverContent>
