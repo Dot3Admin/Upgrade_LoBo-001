@@ -818,6 +818,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [teaserVisible, setTeaserVisible] = useState(false);
   const hasFetchedTeaserRef = useRef(false);
   
+  // 🎯 Step 16: embedCode/groupChatId 변경 시 티저 상태 리셋
+  const prevEmbedCodeRef = useRef(embedCode);
+  useEffect(() => {
+    if (prevEmbedCodeRef.current !== embedCode) {
+      console.log(`[🎯 Step 16] embedCode changed: resetting teaser state`);
+      prevEmbedCodeRef.current = embedCode;
+      setTeaserCards([]);
+      setTeaserVisible(false);
+      hasFetchedTeaserRef.current = false;
+    }
+  }, [embedCode]);
+  
   // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 → 상태 기반 렌더링)
   // 'HOME': 뉴스 카드 목록 (Empty State)
   // 'CHAT': 대화 화면
@@ -1052,7 +1064,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 🎯 Step 16: Teaser Carousel 표시 트리거 - 3개 이상 메시지 + 로딩 완료 시
   useEffect(() => {
+    console.log(`[🎯 Step 16 DEBUG] Teaser trigger check: messages=${displayedMessages.length}, waiting=${isWaitingForResponse}, fetched=${hasFetchedTeaserRef.current}, viewMode=${viewMode}`);
+    
+    // viewMode가 CHAT일 때만 티저 표시
+    if (viewMode !== 'CHAT') return;
+    
     if (displayedMessages.length >= 3 && !isWaitingForResponse && !hasFetchedTeaserRef.current) {
+      console.log(`[🎯 Step 16] Conditions met! Fetching teaser hooks...`);
       hasFetchedTeaserRef.current = true;
       
       // 티저 훅 API 호출
@@ -1094,7 +1112,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     if (isWaitingForResponse && activeDeepDive) {
       setActiveDeepDive(null);
     }
-  }, [displayedMessages.length, isWaitingForResponse, activeDeepDive, currentNewsCategory]);
+  }, [displayedMessages.length, isWaitingForResponse, activeDeepDive, currentNewsCategory, viewMode]);
   
   // ✋ Shadow Provoker v2: CHAT 모드 진입 시 Provoker 큐 로딩
   useEffect(() => {
