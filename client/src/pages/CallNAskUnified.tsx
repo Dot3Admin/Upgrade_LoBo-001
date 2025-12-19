@@ -4229,33 +4229,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 return !msg.agentId && !isVerdict && !isTeaserMsg && !isSystemMsg;
               };
               
-              // 🎯 Step 16v2: 바로 인접한 경우만 합침 (안전하고 예측 가능한 로직)
-              // 앵커 티저: 바로 앞 메시지가 사용자 질문이면 스킵 (합쳐서 표시됨)
-              if (isAnchorTeaser && msgIndex > 0) {
-                const prevMsg = displayedMessages[msgIndex - 1];
-                if (checkIsUserMessage(prevMsg)) {
-                  return null;
-                }
-              }
-              
-              // 🎯 Step 16v2: 사용자 질문: 바로 뒤 메시지가 앵커 티저면 합침
-              let anchorTeaserContent: string | null = null;
-              if (isUser && msgIndex < displayedMessages.length - 1) {
-                const nextMsg = displayedMessages[msgIndex + 1];
-                if (checkIsAnchorTeaser(nextMsg)) {
-                  anchorTeaserContent = nextMsg.content;
-                }
-              }
+              // 🎯 Step 16v2 Fix: 앵커 티저를 별도 말풍선으로 표시 (합치지 않음)
+              // 사용자 질문 말풍선 → 앵커 티저 말풍선 순서로 표시
               const agent = message.agent;
               const hasPerspectives = message.id && perspectivesByMessage[message.id]?.length > 0;
+              
+              // 🎯 Step 16v2 Fix: 앵커 티저도 사용자처럼 오른쪽 정렬
+              const isRightAligned = isUser || isAnchorTeaser;
               
               return (
                 <div
                   key={`${message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}
-                  className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
+                  className={`flex ${isRightAligned ? 'justify-end' : 'justify-start'}`}
                   data-testid={`message-${message.id}`}
                 >
-                  <div className={`${isUser ? 'max-w-[85%]' : 'max-w-[95%] sm:max-w-[85%]'} ${isUser ? '' : 'order-1'}`}>
+                  <div className={`${isRightAligned ? 'max-w-[85%]' : 'max-w-[95%] sm:max-w-[85%]'} ${isRightAligned ? '' : 'order-1'}`}>
                     {/* VERDICT 캐릭터 메시지 - Step 45: 통일된 포맷 + 캐릭터별 색상 */}
                     {isVerdictMessage && verdictCharacterName && (() => {
                       const charColor = getCharacterColor(verdictCharacterName);
@@ -4346,19 +4334,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       );
                     })()}
                     
-                    {/* 🎙️ 앵커 티저 메시지 - 이름 없이 말풍선만 표시 */}
+                    {/* 🎙️ 앵커 티저 메시지 - 사용자 질문과 같은 오른쪽 정렬 스타일 */}
                     {isAnchorTeaser && (
                       <div
-                        className="rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border bg-slate-800/80 border-slate-700 text-slate-100"
+                        className="user-question"
                         style={{ marginBottom: '8px' }}
                       >
-                        <div className="max-w-none leading-[1.6] [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px]">
-                          <CitationContent
-                            content={message.content}
-                            sources={message.sources}
-                            metadata={message.metadata}
-                            languageCode={countryConfig.languageCode}
-                          />
+                        <div className="[&_p]:text-white [&_*]:text-white leading-[1.6] text-[16px]">
+                          {/* 앵커 티저 내용에서 불필요한 패턴 제거 */}
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                            {message.content
+                              .replace(/[^\n]*너는 어디 쪽\??[^\n]*/g, '')
+                              .replace(/[^\n]*너는 어느\s*쪽\??[^\n]*/g, '')
+                              .replace(/\n{2,}/g, '\n')
+                              .trim()}
+                          </ReactMarkdown>
                         </div>
                       </div>
                     )}
@@ -4406,25 +4396,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           {/* 📚 사용자 메시지가 아닌 경우 Perplexity 스타일 인용 지원 */}
                           {isUser ? (
                             <>
-                              {/* 🎯 Step 16v2: 앵커 티저가 있으면 티저만 표시 (이미 질문으로 끝남), 없으면 원본 질문 표시 */}
+                              {/* 🎯 Step 16v2 Fix: 사용자 질문만 표시 (앵커 티저는 별도 말풍선) */}
                               <div className="text-white">
                                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                  {(() => {
-                                    if (anchorTeaserContent) {
-                                      // 앵커 티저에서 "너는 어디 쪽?" 패턴 제거 (구버전 호환)
-                                      let cleanedTeaser = anchorTeaserContent
-                                        .replace(/[^\n]*너는 어디 쪽\??[^\n]*/g, '')
-                                        .replace(/[^\n]*너는 어느\s*쪽\??[^\n]*/g, '')
-                                        .replace(/\n{2,}/g, '\n')
-                                        .trim();
-                                      // 앵커 티저가 질문으로 끝나면 티저만 표시
-                                      if (cleanedTeaser) {
-                                        return cleanedTeaser;
-                                      }
-                                    }
-                                    // 앵커 티저가 없으면 원본 질문 표시
-                                    return message.content;
-                                  })()}
+                                  {message.content}
                                 </ReactMarkdown>
                               </div>
                             </>
