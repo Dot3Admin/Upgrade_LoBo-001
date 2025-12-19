@@ -720,6 +720,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // DELETE API가 새 groupChatId를 반환할 때 업데이트하여 세션 격리
   const [localGroupChatId, setLocalGroupChatId] = useState(initialGroupChatId);
   const groupChatId = localGroupChatId ?? initialGroupChatId;
+  // 🎯 Step 154: groupChatId ref (queryFn closure stale 방지)
+  const groupChatIdRef = useRef(groupChatId);
+  useEffect(() => { groupChatIdRef.current = groupChatId; }, [groupChatId]);
   const [selectedCountry, setSelectedCountry] = useState<CountryCode>(() => {
     // 1. 저장된 국가가 있으면 우선 사용
     const saved = localStorage.getItem('summon_country');
@@ -855,14 +858,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [embedCode]);
   
-  // 🎯 Step 152+153: SSE로 전달된 동적 추천 질문 수신 리스너
+  // 🎯 Step 152+153+154: SSE로 전달된 동적 추천 질문 수신 리스너
+  // 🎯 Step 154: groupChatId 검증 추가 - 현재 대화방의 이벤트만 처리
   useEffect(() => {
     const handleDynamicQuestions = (e: CustomEvent<{
       groupChatId: number;
       questions: Array<{ id: string; nickname: string; icon: string; question: string }> | null;
       hasNoSearchResults: boolean;
     }>) => {
-      console.log('[🎯 Step 152+153 SSE] Dynamic questions event received:', e.detail);
+      const eventGroupChatId = e.detail.groupChatId;
+      const currentGroupChatId = groupChatIdRef.current;
+      
+      // 🎯 Step 154: groupChatId 불일치 시 무시 (다른 대화방의 이벤트)
+      if (eventGroupChatId && eventGroupChatId !== currentGroupChatId) {
+        console.log(`[🎯 Step 154 SSE] Ignoring event for different chatId: expected=${currentGroupChatId}, got=${eventGroupChatId}`);
+        return;
+      }
+      
+      console.log(`[🎯 Step 152+154 SSE] Dynamic questions event received (chatId=${eventGroupChatId}):`, e.detail);
       
       if (e.detail.questions && e.detail.questions.length > 0) {
         setCurrentDeepDiveQuestions(e.detail.questions);
@@ -907,12 +920,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     chatSessionIdRef.current = chatSessionId;
   }, [chatSessionId]);
   
-  // 🔑 Step 126: chatSessionId가 변경되면 모든 로컬 상태 초기화
+  // 🔑 Step 126+154: chatSessionId가 변경되면 모든 로컬 상태 초기화
   // (handleGoHome에서도 동일한 작업을 하지만, 이중 안전장치)
   const prevChatSessionIdRef = useRef<string>(chatSessionId);
   useEffect(() => {
     if (prevChatSessionIdRef.current !== chatSessionId) {
-      console.log(`[🔑 Step 126] chatSessionId changed: ${prevChatSessionIdRef.current} -> ${chatSessionId}, clearing local state`);
+      console.log(`[🔑 Step 126+154] chatSessionId changed: ${prevChatSessionIdRef.current} -> ${chatSessionId}, clearing local state`);
       prevChatSessionIdRef.current = chatSessionId;
       // 로컬 메시지 상태 초기화
       setDisplayedMessages([]);
@@ -928,6 +941,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setPerspectiveReplies({});
       setSpeakerChips([]);
       speakersLoadedRef.current = false;
+      // 🎯 Step 154: 추천질문 상태도 초기화 (이전 대화방의 질문이 남지 않도록)
+      setCurrentDeepDiveQuestions(null);
+      setHasNoSearchResults(false);
     }
   }, [chatSessionId]);
   
@@ -1725,17 +1741,39 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       if (latestAiMessage?.analysisResult) {
         const analysisResult = latestAiMessage.analysisResult as any;
         
-        // 동적 추천 질문 처리
-        if (analysisResult.dynamicDeepDiveQuestions && Array.isArray(analysisResult.dynamicDeepDiveQuestions)) {
-          console.log('[🎯 Step 152] Dynamic deep-dive questions from analysisResult:', analysisResult.dynamicDeepDiveQuestions.length);
-          setCurrentDeepDiveQuestions(analysisResult.dynamicDeepDiveQuestions);
-          setHasNoSearchResults(false);
-        }
-        // 검색 결과 없음 플래그 처리
-        else if (analysisResult.hasNoSearchResults === true) {
-          console.log('[🎯 Step 153] No search results flag from analysisResult - disabling hand icon');
-          setHasNoSearchResults(true);
-          setCurrentDeepDiveQuestions(null);
+        // 🎯 Step 154: groupChatId 검증 - 현재 대화방의 추천 질문만 표시
+        // 이전 대화방의 추천 질문이 섞이는 것을 방지
+        const analysisGroupChatId = analysisResult.groupChatId;
+        const currentGroupChatId = groupChatIdRef.current; // ref 사용 (closure stale 방지)
+        
+        // 🎯 Step 154 강화: groupChatId가 없거나 불일치하면 무시
+        // - groupChatId가 있고 일치하면 처리
+        // - groupChatId가 있고 불일치하면 무시 (다른 대화방)
+        // - groupChatId가 없으면 레거시 데이터로 간주하고 무시 (새 질문 대기)
+        const isValidChatId = analysisGroupChatId && analysisGroupChatId === currentGroupChatId;
+        
+        if (!isValidChatId) {
+          // 레거시 레코드(groupChatId 없음) 또는 다른 대화방 데이터
+          if (analysisGroupChatId) {
+            console.log(`[🎯 Step 154] Ignoring stale analysisResult: expected chatId=${currentGroupChatId}, got=${analysisGroupChatId}`);
+          } else {
+            console.log(`[🎯 Step 154] Ignoring legacy analysisResult without groupChatId (waiting for new data)`);
+          }
+          // 레거시 데이터면 추천질문 표시하지 않음
+        } else {
+          // groupChatId가 일치 - 현재 대화방의 데이터
+          // 동적 추천 질문 처리
+          if (analysisResult.dynamicDeepDiveQuestions && Array.isArray(analysisResult.dynamicDeepDiveQuestions)) {
+            console.log(`[🎯 Step 152+154] Dynamic deep-dive questions from analysisResult: ${analysisResult.dynamicDeepDiveQuestions.length} (chatId=${analysisGroupChatId})`);
+            setCurrentDeepDiveQuestions(analysisResult.dynamicDeepDiveQuestions);
+            setHasNoSearchResults(false);
+          }
+          // 검색 결과 없음 플래그 처리
+          else if (analysisResult.hasNoSearchResults === true) {
+            console.log('[🎯 Step 153] No search results flag from analysisResult - disabling hand icon');
+            setHasNoSearchResults(true);
+            setCurrentDeepDiveQuestions(null);
+          }
         }
       }
       

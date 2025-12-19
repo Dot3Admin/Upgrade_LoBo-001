@@ -6552,11 +6552,16 @@ export async function setupDocumentFix(app: Express) {
                 ? perspectivesResult.searchResults 
                 : (agentResponse.sources || null);
               
-              // 🎯 Step 152+153: 첫 번째 메시지에 동적 질문/검색 결과 없음 플래그 저장
+              // 🎯 Step 152+153+154: 첫 번째 메시지에 동적 질문/검색 결과 없음 플래그 저장
+              // 🎯 Step 154: 컨텍스트 식별자 추가 (chatId 단위 분리용)
               const analysisResultToSave = (i === 0 && (dynamicDeepDiveQuestions || hasNoSearchResults))
                 ? {
                     dynamicDeepDiveQuestions: dynamicDeepDiveQuestions || null,
-                    hasNoSearchResults: hasNoSearchResults
+                    hasNoSearchResults: hasNoSearchResults,
+                    // 🎯 Step 154: 컨텍스트 식별자 (클라이언트에서 chatId 검증용)
+                    groupChatId: groupChat.id,
+                    userMessageId: message.id,
+                    triggerType: 'directQuestion' as const  // 일반 embed는 항상 직접 질문
                   }
                 : null;
               
@@ -6578,10 +6583,17 @@ export async function setupDocumentFix(app: Express) {
               console.log(`[🤖 임베드 챗봇] ${agentResponse.agentName} 응답 저장 완료 (sources: ${sourcesToSave ? 'yes (병렬 처리 결과)' : 'no'})`);
               
               // 🔔 SSE 브로드캐스트: 클라이언트에게 실시간으로 전달
-              // 🎯 Step 152+153: 첫 번째 응답에 동적 추천 질문 또는 검색 결과 없음 플래그 포함
+              // 🎯 Step 152+153+154: 첫 번째 응답에 동적 추천 질문 또는 검색 결과 없음 플래그 포함
+              // 🎯 Step 154: groupChatId, triggerType 포함 (클라이언트 필터링용) - 언더스코어 없이 전송
               if (savedMessage) {
                 let messageToSend = savedMessage;
                 if (i === 0) {
+                  // 🎯 Step 154: 항상 groupChatId와 triggerType 포함 (SSE 이벤트용 - 언더스코어 없음)
+                  messageToSend = { 
+                    ...messageToSend, 
+                    groupChatId: groupChat.id,  // 클라이언트가 e.detail.groupChatId로 읽음
+                    triggerType: 'directQuestion'
+                  };
                   if (dynamicDeepDiveQuestions) {
                     messageToSend = { ...messageToSend, _dynamicDeepDiveQuestions: dynamicDeepDiveQuestions };
                   }
