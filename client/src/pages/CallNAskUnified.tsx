@@ -3333,19 +3333,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 transition-all duration-100 ease-in-out
                 cursor-pointer`}
               data-testid="button-provoker-v2"
-              aria-label="추천 질문 (클릭: 다음, 길게: 입력)"
+              aria-label="추천 질문 (클릭: 입력, 길게: 다음)"
             >
               <PixelHand 
                 className={`w-10 h-10 ${!isHandAnimating && suggestedQuestion ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''}`}
                 modeHint={suggestedQuestion?.source}
-                onClick={handleProvokerShuffle}
-                onLongPress={handleProvokerInsert}
+                onClick={handleProvokerInsert}
+                onLongPress={handleProvokerShuffle}
               />
             </div>
           </TooltipTrigger>
           <TooltipContent side="top" className="bg-slate-800 border-slate-700 text-xs max-w-[200px]">
-            <p className="font-medium">✋ 클릭: 다른 질문</p>
-            <p className="text-slate-400">길게 누르기: 입력창에 삽입</p>
+            <p className="font-medium">✋ 클릭: 입력창에 삽입</p>
+            <p className="text-slate-400">길게 누르기: 다른 질문</p>
             {suggestedQuestion && (
               <p className="mt-1 text-cyan-400 truncate">{suggestedQuestion.text.slice(0, 40)}...</p>
             )}
