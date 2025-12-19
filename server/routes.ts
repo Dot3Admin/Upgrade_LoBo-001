@@ -6784,10 +6784,10 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
-      // 사용자 질문 메시지 저장
+      // 사용자 질문 메시지 저장 (🎯 Step 16v2: DEEPDIVE 프리픽스 제거된 cleanQuestion 사용)
       const userMessage = await storage.createGroupChatMessage({
         groupChatId: groupChatId,
-        content: question.trim(),
+        content: cleanQuestion,
         senderId: null,
         senderName: guestToken ? 'Guest' : 'Anonymous',
         agentId: null,
@@ -7625,6 +7625,13 @@ export async function setupDocumentFix(app: Express) {
                   const parsedTurn = parseTurn(completedTurn);
                   if (parsedTurn) {
                     streamedTurnCount++;
+                    
+                    // 🎯 Step 16v2: DeepDive 모드에서는 첫 번째 턴만 브로드캐스트 (단일 노드 강제)
+                    if (deepDiveNodeId && streamedTurnCount > 1) {
+                      console.log(`[🎯 Step 16v2] DeepDive 모드: 추가 턴 #${streamedTurnCount} 무시 (단일 노드만 허용)`);
+                      continue;
+                    }
+                    
                     console.log(`[🎤 Step 100b] 턴 #${streamedTurnCount} 실시간 전송: ${parsedTurn.name}`);
                     
                     // 완성된 턴을 즉시 개별 메시지로 브로드캐스트
@@ -7661,7 +7668,8 @@ export async function setupDocumentFix(app: Express) {
                 searchQuery: searchQuery || undefined,  // 🎯 Dual-Track: Use original title for search
                 displayTopic: displayTopic || undefined,  // 🎯 Dual-Track: Use AI hook for persona
                 isUrgent,  // 🚨 Step 121: Market anomaly detected - use "속보" tone
-                anomalyInfo  // 🚨 Step 121: Stock ticker/status/reason for urgent context
+                anomalyInfo,  // 🚨 Step 121: Stock ticker/status/reason for urgent context
+                deepDiveNodeId: deepDiveNodeId || undefined  // 🎯 Step 16v2: Single node deep analysis mode
               }
             );
             

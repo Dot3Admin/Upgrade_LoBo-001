@@ -4450,6 +4450,7 @@ export async function generateDebateScenarioStream(
     newsContent?: string;    // 🎭 VIP Detection: Full news content for dynamic persona casting
     isUrgent?: boolean;      // 🚨 Step 121: Market anomaly detected - use "속보" tone
     anomalyInfo?: { ticker: string; status: string; reason: string } | null;  // 🚨 Step 121: Stock status details
+    deepDiveNodeId?: string; // 🎯 Step 16v2: Single node deep analysis mode
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -4489,7 +4490,8 @@ export async function generateDebateScenarioStream(
   const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
   
   const complexity = analyzeTopicComplexity(question);
-  const targetTurnCount = options?.forceMaxTurns || complexity.turnCount;
+  // 🎯 Step 16v2: DeepDive 모드일 때 턴 수를 1로 강제
+  const targetTurnCount = options?.deepDiveNodeId ? 1 : (options?.forceMaxTurns || complexity.turnCount);
   
   const topicKeywords = extractTopicKeywords(question);
   const detectedLanguage = detectSourceLanguage(question);
@@ -4746,7 +4748,8 @@ ${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (confidence: ${p.confidenc
     : '';
 
   // 🎭 Step 111: VIP Header - 감지된 VIP 인물을 우선적으로 토론에 포함
-  const vipHeader = detectedVIPs.length > 0
+  // 🎯 Step 16v2: DeepDive 모드에서는 VIP 헤더 비활성화 (단일 노드만 응답해야 함)
+  const vipHeader = (detectedVIPs.length > 0 && !options?.deepDiveNodeId)
     ? isKoreanLang
       ? `\n🌟 **[VIP SPEAKERS - 필수 참가자]**
 다음 인물들이 뉴스에서 감지되었습니다. 이들을 토론 참가자로 **반드시 포함**하세요:
@@ -4762,9 +4765,136 @@ ${detectedVIPs.map(v => `- ${v.nameEn || v.name} (${v.role}): ${v.publicStance |
 `
     : '';
 
+  // 🎯 Step 16v2: DeepDive Single-Node Mode Header
+  // 특정 분석 노드만 응답하도록 하는 단일 노드 모드
+  const deepDiveNodeRoles: Record<string, { name: string; nameEn: string; icon: string; style: string; styleEn: string }> = {
+    compare: { 
+      name: '비교 분석가', 
+      nameEn: 'Comparative Analyst',
+      icon: '⚖️', 
+      style: '다른 사례, 역사적 선례, 유사 상황과 비교하여 심층 분석',
+      styleEn: 'In-depth analysis comparing with other cases, historical precedents, and similar situations'
+    },
+    fact: { 
+      name: '팩트 체커', 
+      nameEn: 'Fact Checker',
+      icon: '🔍', 
+      style: '객관적 사실 검증, 데이터 기반 분석, 출처 확인',
+      styleEn: 'Objective fact verification, data-driven analysis, source confirmation'
+    },
+    time: { 
+      name: '타임라인 분석가', 
+      nameEn: 'Timeline Analyst',
+      icon: '📅', 
+      style: '시간순 사건 정리, 과거-현재-미래 흐름 분석',
+      styleEn: 'Chronological event organization, past-present-future flow analysis'
+    },
+    future: { 
+      name: '시나리오 플래너', 
+      nameEn: 'Scenario Planner',
+      icon: '🔮', 
+      style: '미래 시나리오 예측, 가능한 결과들 분석, 리스크/기회 평가',
+      styleEn: 'Future scenario prediction, possible outcomes analysis, risk/opportunity assessment'
+    }
+  };
+
+  let deepDiveHeader = '';
+  if (options?.deepDiveNodeId && deepDiveNodeRoles[options.deepDiveNodeId]) {
+    const node = deepDiveNodeRoles[options.deepDiveNodeId];
+    deepDiveHeader = isKoreanLang
+      ? `\n🎯 **[SINGLE-NODE DEEP ANALYSIS MODE]**
+⚠️ **단일 노드 심층 분석 모드가 활성화되었습니다!**
+
+📌 **분석 담당자**: ${node.icon} ${node.name}
+📌 **분석 스타일**: ${node.style}
+
+## 🚨 필수 규칙:
+1. **오직 한 명의 분석가만 발언합니다** - 다른 토론자 없이 "${node.name}"만 응답
+2. **심층 분석에 집중** - 일반 토론이 아닌 해당 분야 전문 분석 제공
+3. **발언 횟수**: 정확히 1턴만 출력
+4. **출력 형식**: [${node.name}::${node.style}::${node.icon}::authority] 분석 내용 |||
+
+⚠️ 절대로 다른 토론자를 추가하지 마세요. 오직 ${node.name}만 응답합니다!
+`
+      : `\n🎯 **[SINGLE-NODE DEEP ANALYSIS MODE]**
+⚠️ **Single-node deep analysis mode is ACTIVE!**
+
+📌 **Analysis Role**: ${node.icon} ${node.nameEn}
+📌 **Analysis Style**: ${node.styleEn}
+
+## 🚨 MANDATORY RULES:
+1. **Only ONE analyst speaks** - No other debaters, only "${node.nameEn}" responds
+2. **Focus on deep analysis** - Provide specialized analysis, not general debate
+3. **Turn count**: Exactly 1 turn only
+4. **Output format**: [${node.nameEn}::${node.styleEn}::${node.icon}::authority] Analysis content |||
+
+⚠️ Do NOT add any other speakers. Only ${node.nameEn} responds!
+`;
+    console.log(`[🎯 Step 16v2] DeepDive mode activated: ${options.deepDiveNodeId} → ${node.name}`);
+  }
+
   // 🚀 Step 100b & Step 106: Language-aware Raw Text Prompt
-  const streamingPrompt = isKoreanLang 
-    ? `# VERDICT DEBATE SIMULATOR
+  // 🎯 Step 16v2: DeepDive 모드에서는 완전히 다른 단일 노드 전용 프롬프트 사용
+  let streamingPrompt: string;
+  
+  if (options?.deepDiveNodeId && deepDiveNodeRoles[options.deepDiveNodeId]) {
+    // 🎯 Step 16v2: DeepDive 전용 단일 노드 프롬프트
+    const node = deepDiveNodeRoles[options.deepDiveNodeId];
+    streamingPrompt = isKoreanLang
+      ? `# 🎯 단일 노드 심층 분석
+
+${languageHeader}
+
+📅 오늘: ${currentDateKorean} (2025년 현재)
+${searchContext}
+
+📋 질문: "${question}"
+
+## 분석 담당자
+- **역할**: ${node.icon} ${node.name}
+- **분석 스타일**: ${node.style}
+
+## 🚨 필수 규칙 (엄격 준수!)
+1. **오직 한 명의 분석가만 발언** - 다른 사람은 절대 등장하지 않음
+2. **심층 전문 분석 제공** - 일반 토론이 아닌 해당 분야 깊은 분석
+3. **검색 결과 기반** - 위 검색 결과의 사실을 기반으로 분석
+4. **정확히 1턴만 출력**
+
+## 출력 형식 (엄격 준수!)
+아래 형식으로 정확히 1개의 발언만 출력하세요:
+
+[${node.name}::${node.style}::${node.icon}::authority] 분석 내용 |||
+
+지금 바로 분석을 시작하세요. 반드시 1개의 발언만 출력하고 "|||"로 끝내세요!`
+      : `# 🎯 Single-Node Deep Analysis
+
+${languageHeader}
+
+📅 Today: ${currentDateISO.split('T')[0]} (Current Year: 2025)
+${searchContext}
+
+📋 Question: "${question}"
+
+## Analyst
+- **Role**: ${node.icon} ${node.nameEn}
+- **Analysis Style**: ${node.styleEn}
+
+## 🚨 MANDATORY RULES (STRICT!)
+1. **Only ONE analyst speaks** - No other speakers allowed
+2. **Provide deep specialized analysis** - Not general debate
+3. **Based on search results** - Ground your analysis in the facts above
+4. **Exactly 1 turn only**
+
+## Output Format (STRICT!)
+Output exactly 1 statement in this format:
+
+[${node.nameEn}::${node.styleEn}::${node.icon}::authority] Analysis content |||
+
+Start your analysis now. Output exactly 1 statement ending with "|||"!`;
+  } else {
+    // 기존 멀티 에이전트 토론 프롬프트
+    streamingPrompt = isKoreanLang 
+      ? `# VERDICT DEBATE SIMULATOR
 ${languageHeader}
 ${usStockModeHeader}
 ${firewallHeader}
@@ -4847,6 +4977,7 @@ Role types: protagonist(advocate), antagonist(critic), jester(humor/satire), aut
 ⚠️ REMINDER: Write ALL dialogue in **${targetLanguageName}** ONLY. No Korean text.
 
 Start the debate now. Always end each statement with "|||"!`;
+  }
 
   try {
     console.log(`[🚀 Step 100] Gemini streamGenerateContent 호출...`);
