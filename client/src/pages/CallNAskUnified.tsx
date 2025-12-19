@@ -4406,19 +4406,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           {/* 📚 사용자 메시지가 아닌 경우 Perplexity 스타일 인용 지원 */}
                           {isUser ? (
                             <>
-                              {/* 🎯 Step 16v2: 사용자 질문 + 앵커 티저 합쳐서 표시 */}
-                              <div className="font-semibold mb-2">
+                              {/* 🎯 Step 16v2: 사용자 질문 + 앵커 티저를 하나의 자연스러운 질문으로 합침 */}
+                              <div className="text-white">
                                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                  {message.content}
+                                  {(() => {
+                                    let combinedText = message.content;
+                                    if (anchorTeaserContent) {
+                                      // 앵커 티저에서 "너는 어디 쪽?" 패턴 제거
+                                      let cleanedTeaser = anchorTeaserContent
+                                        .replace(/[^\n]*너는 어디 쪽\??[^\n]*/g, '')
+                                        .replace(/[^\n]*너는 어느\s*쪽\??[^\n]*/g, '')
+                                        .replace(/\n{2,}/g, '\n')
+                                        .trim();
+                                      if (cleanedTeaser) {
+                                        combinedText = `${message.content}\n\n${cleanedTeaser}`;
+                                      }
+                                    }
+                                    return combinedText;
+                                  })()}
                                 </ReactMarkdown>
                               </div>
-                              {anchorTeaserContent && (
-                                <div className="text-white/90 text-[15px] border-t border-white/20 pt-2 mt-2">
-                                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                    {anchorTeaserContent}
-                                  </ReactMarkdown>
-                                </div>
-                              )}
                             </>
                           ) : (
                             <CitationContent
