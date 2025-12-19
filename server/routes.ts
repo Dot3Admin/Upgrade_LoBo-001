@@ -6116,6 +6116,10 @@ export async function setupDocumentFix(app: Express) {
 
       const messages = await storage.getGroupChatMessages(groupChatId);
       
+      // 🎯 Step 150: groupChat에서 newsCardSnapshot 가져오기 (대화방 컨텍스트 질문 복원용)
+      const groupChat = await storage.getGroupChat(groupChatId);
+      const newsCardSnapshot = groupChat?.newsCardSnapshot || null;
+      
       // 메시지에 발신자/에이전트 정보 추가
       const messagesWithDetails = await Promise.all(
         messages.map(async (message) => {
@@ -6149,6 +6153,14 @@ export async function setupDocumentFix(app: Express) {
       // 📚 Disable caching to ensure fresh sources data
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.setHeader('ETag', `"${Date.now()}"`);  // Force new ETag every time
+      
+      // 🎯 Step 150: newsCardSnapshot을 응답 헤더로 전달 (기존 클라이언트 호환성 유지)
+      // 메시지 배열은 그대로 반환하고, 스냅샷은 _meta 필드로 첫 번째 요소에 주입
+      if (newsCardSnapshot && messagesWithDetails.length > 0) {
+        // 첫 번째 메시지에 _meta 필드 추가 (클라이언트에서 감지 후 제거)
+        (messagesWithDetails[0] as any)._newsCardSnapshot = newsCardSnapshot;
+      }
+      
       res.json(messagesWithDetails);
     } catch (error) {
       console.error("Error fetching embed chat messages:", error);

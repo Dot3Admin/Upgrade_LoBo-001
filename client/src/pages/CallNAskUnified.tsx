@@ -190,6 +190,13 @@ interface NewsItem {
   // 🆕 v3.0 - Gamification & Classification
   suggestedQuestions?: string[];  // 네티즌이 따지는 날카로운 질문 10개
   domain?: string;  // 소재 분류 (kpop, tech, politics, crypto...)
+  // 🎯 Step 150: 심층 분석 질문 (대화방 컨텍스트 복원용)
+  deepDiveQuestions?: Array<{
+    id: string;
+    nickname: string;
+    icon: string;
+    question: string;
+  }>;
 }
 
 interface CachedNews {
@@ -1597,6 +1604,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       if (!response.ok) throw new Error('Failed to fetch messages');
       
       const rawMessages = await response.json();
+      
+      // 🎯 Step 150: 서버에서 전달된 newsCardSnapshot 추출 및 질문 상태 복원
+      if (rawMessages.length > 0 && rawMessages[0]._newsCardSnapshot) {
+        const snapshot = rawMessages[0]._newsCardSnapshot;
+        console.log('[🎯 Step 150] Restoring questions from newsCardSnapshot:', {
+          suggestedQuestions: snapshot.suggestedQuestions?.length || 0,
+          deepDiveQuestions: snapshot.deepDiveQuestions?.length || 0
+        });
+        
+        // 질문 상태 복원 (대화방 컨텍스트에 맞는 질문 표시)
+        if (snapshot.suggestedQuestions) {
+          setCurrentSuggestedQuestions(snapshot.suggestedQuestions);
+        }
+        if (snapshot.deepDiveQuestions && Array.isArray(snapshot.deepDiveQuestions)) {
+          // 🎯 Step 150: 기존 스냅샷 형식 변환 (analystType → nickname/id)
+          const normalizedQuestions = snapshot.deepDiveQuestions.map((q: any, idx: number) => ({
+            id: q.id || `analyst-${idx}`,
+            nickname: q.nickname || q.analystType || '분석가',
+            icon: q.icon || '🔍',
+            question: q.question || ''
+          }));
+          setCurrentDeepDiveQuestions(normalizedQuestions);
+        }
+        
+        // _newsCardSnapshot 필드 제거 (메시지 데이터에서 분리)
+        delete rawMessages[0]._newsCardSnapshot;
+      }
       
       // 🛡️ Step 126: 세션 시작 시간 이후의 메시지만 표시
       // DELETE가 완료되기 전에 서버가 이전 메시지를 반환해도 필터링됨
@@ -3966,16 +4000,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         setStockQuoteData(null);
                         setMessageInput(card.title);
                         setCurrentSuggestedQuestions(news.suggestedQuestions || []);
-                        console.log('[🔍 DEEP-DIVE DEBUG] StockArena click - news.deepDiveQuestions:', (news as any).deepDiveQuestions);
-                        setCurrentDeepDiveQuestions((news as any).deepDiveQuestions || null);
+                        const deepDive = news.deepDiveQuestions || null;
+                        console.log('[🔍 DEEP-DIVE DEBUG] StockArena click - news.deepDiveQuestions:', deepDive);
+                        setCurrentDeepDiveQuestions(deepDive);
                         const isFirstQuestion = displayedMessages.length === 0;
+                        // 🎯 Step 150: 스냅샷에 deepDiveQuestions 포함 (대화방 컨텍스트 복원용)
+                        const snapshotWithQuestions: NewsItem | undefined = isFirstQuestion ? {
+                          ...news,
+                          deepDiveQuestions: deepDive || undefined
+                        } : undefined;
                         submitQuestion(
                           card.title,
                           false,
                           card.originalUrl,
                           card.title,
                           news.title,
-                          isFirstQuestion ? news : undefined
+                          snapshotWithQuestions
                         );
                       }}
                       isLoading={isCategoryNewsLoading}
@@ -4254,16 +4294,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
                                 // 🆕 v3.0 - 손드는 캐릭터용 네티즌 질문 저장
                                 setCurrentSuggestedQuestions(news.suggestedQuestions || []);
-                                console.log('[🔍 DEEP-DIVE DEBUG] Grid click - news.deepDiveQuestions:', (news as any).deepDiveQuestions);
-                                setCurrentDeepDiveQuestions((news as any).deepDiveQuestions || null);
+                                const deepDive = news.deepDiveQuestions || null;
+                                console.log('[🔍 DEEP-DIVE DEBUG] Grid click - news.deepDiveQuestions:', deepDive);
+                                setCurrentDeepDiveQuestions(deepDive);
                                 const isFirstQuestion = displayedMessages.length === 0;
+                                // 🎯 Step 150: 스냅샷에 deepDiveQuestions 포함 (대화방 컨텍스트 복원용)
+                                const snapshotWithQuestions: NewsItem | undefined = isFirstQuestion ? {
+                                  ...news,
+                                  deepDiveQuestions: deepDive || undefined
+                                } : undefined;
                                 submitQuestion(
                                   news.transformedTitle || cleanNewsTitle(news.title),
                                   false,
                                   news.sourceUrl || news.link,
                                   news.transformedTitle || cleanNewsTitle(news.title),
                                   news.title,
-                                  isFirstQuestion ? news : undefined
+                                  snapshotWithQuestions
                                 );
                               }}
                               className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 
