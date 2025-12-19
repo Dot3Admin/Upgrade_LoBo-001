@@ -4229,13 +4229,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 return !msg.agentId && !isVerdict && !isTeaserMsg && !isSystemMsg;
               };
               
-              // 🎯 Step 16v2 Fix: 앵커 티저를 별도 말풍선으로 표시 (합치지 않음)
-              // 사용자 질문 말풍선 → 앵커 티저 말풍선 순서로 표시
+              // 🎯 Step 16v2 Final: 사용자 질문 → 앵커 티저 교체 로직
+              // 다음 메시지가 앵커 티저라면 현재 사용자 질문은 숨김 (교체 효과)
+              const nextMessage = displayedMessages[msgIndex + 1];
+              const nextIsAnchorTeaser = nextMessage && checkIsAnchorTeaser(nextMessage);
+              const hideUserQuestion = isUser && nextIsAnchorTeaser;
+              
               const agent = message.agent;
               const hasPerspectives = message.id && perspectivesByMessage[message.id]?.length > 0;
               
               // 🎯 Step 16v2 Fix: 앵커 티저도 사용자처럼 오른쪽 정렬
               const isRightAligned = isUser || isAnchorTeaser;
+              
+              // 사용자 질문이 앵커 티저로 교체될 경우 렌더링 건너뛰기
+              if (hideUserQuestion) {
+                return null;
+              }
               
               return (
                 <div
