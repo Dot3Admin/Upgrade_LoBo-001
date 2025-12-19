@@ -777,6 +777,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   });
   const [messageInput, setMessageInput] = useState("");
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
+  // 🎯 Step 16v2: 노드 질문 제출 시 단일 노드만 응답하도록 추적
+  const [pendingNodeId, setPendingNodeId] = useState<string | null>(null);
   // 🆕 v3.0 - 네티즌 질문 (손드는 캐릭터용)
   const [currentSuggestedQuestions, setCurrentSuggestedQuestions] = useState<string[]>([]);
   const [showQuestionsPopover, setShowQuestionsPopover] = useState(false);
@@ -1253,28 +1255,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setShowQuestionList(false);
     
     if (isNodeQuestion && nodeId) {
-      // 🎯 노드 질문: DeepDive 패널 활성화 (해당 노드만 응답)
-      const nodeArchetypes = {
-        'compare': { name: '비교 분석', icon: '📊', color: '#10B981' },
-        'fact': { name: '팩트 체크', icon: '🕵️', color: '#F59E0B' },
-        'time': { name: '타임라인', icon: '🕰️', color: '#3B82F6' },
-        'future': { name: '시나리오', icon: '⚖️', color: '#8B5CF6' }
-      } as Record<string, { name: string; icon: string; color: string }>;
-      const archetype = nodeArchetypes[nodeId] ?? { name: nodeId, icon: '🔍', color: '#6B7280' };
-      
-      setActiveDeepDive({
-        nodeId: nodeId as 'time' | 'compare' | 'fact' | 'future',
-        archetype: {
-          nodeId,
-          name: archetype.name,
-          role: archetype.name,
-          desc: questionText,
-          icon: archetype.icon,
-          color: archetype.color,
-          sampleDialogue: questionText
-        }
-      });
-      console.log(`[🎯 Step 16v2] DeepDive activated for node: ${nodeId}`);
+      // 🎯 노드 질문: 입력창에 삽입 + pendingNodeId 설정 (단일 노드만 응답)
+      setMessageInput(questionText);
+      setPendingNodeId(nodeId);
+      setShowUnverifiedBadge(false);
+      mainInputRef.current?.focus();
+      console.log(`[🎯 Step 16v2] Node question prepared: ${nodeId}`);
     } else {
       // 일반 질문: 입력창에 삽입
       setMessageInput(questionText);
@@ -3200,8 +3186,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       trackSuggestedQuestionSubmit(activeTab, messageInput, suggestedQuestion.source);
     }
     
-    // 사용자 직접 입력 = isFromSpeakerChip: false (기본값)
-    submitQuestion(messageInput);
+    // 🎯 Step 16v2: 노드 질문인 경우 프리픽스 추가 (백엔드에서 단일 노드 응답 처리)
+    if (pendingNodeId) {
+      const nodeQuestion = `[DEEPDIVE:${pendingNodeId}] ${messageInput}`;
+      submitQuestion(nodeQuestion);
+      setPendingNodeId(null);
+    } else {
+      // 사용자 직접 입력 = isFromSpeakerChip: false (기본값)
+      submitQuestion(messageInput);
+    }
   };
 
   const handleFollowUpClick = (question: string) => {
@@ -3448,7 +3441,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 검색 입력 폼 렌더링 함수 (컴포넌트 아닌 함수로 변경하여 포커스 유지)
   // isFollowUp: true이면 채팅 중 추가 질문 모드
   const renderSearchInputForm = (isFollowUp: boolean) => (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700">
+    <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700">
       <div className="flex gap-3">
       {/* ✋ Shadow Provoker v2: 손 아이콘 → 🎯 Step 16v2: 질문 목록 팝업 */}
       {isFollowUp && (

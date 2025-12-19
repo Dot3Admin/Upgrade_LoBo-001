@@ -6712,9 +6712,19 @@ export async function setupDocumentFix(app: Express) {
         return res.status(400).json({ message: "질문 내용이 필요합니다." });
       }
       
+      // 🎯 Step 16v2: DEEPDIVE 프리픽스 파싱 (단일 노드 응답용)
+      let deepDiveNodeId: string | null = null;
+      let cleanQuestion = question.trim();
+      const deepDiveMatch = cleanQuestion.match(/^\[DEEPDIVE:(\w+)\]\s*(.+)$/);
+      if (deepDiveMatch) {
+        deepDiveNodeId = deepDiveMatch[1];
+        cleanQuestion = deepDiveMatch[2];
+        console.log(`[🎯 Step 16v2] DeepDive detected: nodeId="${deepDiveNodeId}", question="${cleanQuestion}"`);
+      }
+      
       // 🎯 Step 58: 후속 질문 맥락 유지
       // 후속 질문이면 원래 주제와 결합하여 맥락 있는 질문 생성
-      let contextualQuestion = question.trim();
+      let contextualQuestion = cleanQuestion;
       let followUpContext: { originalTopic: string; followUpQuestion: string } | null = null;
       
       if (isFollowUp && originalTopic) {
