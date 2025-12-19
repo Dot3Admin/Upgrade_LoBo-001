@@ -1207,7 +1207,39 @@ async function synthesizeCluster(
       .map((a, i) => `${i + 1}. [${a.source}] ${a.cleanTitle} (${a.pubDate})`)
       .join('\n');
 
-    // 🆕 v3.0 - Enhanced prompt with explicit suggestedQuestions instruction
+    // 🆕 v3.0+ - Enhanced prompt with 10 pattern families for suggestedQuestions
+    const questionPatterns = langCode === 'ko' ? `
+★★★ 반드시 "suggestedQuestions" 10개 생성 (각 50자 이내) ★★★
+아래 10가지 패턴에서 기사에 맞는 질문을 골고루 생성:
+
+💰 돈/손익: "지금 들어가면 내가 물리는 구간?", "결국 소비자가 다 떠안는 구조?"
+🎯 타이밍/의도: "왜 하필 오늘 이 뉴스가 메인?", "이득 보는 쪽이 누구?"
+📊 팩트체크: "근거 링크/공시 어디?", "숫자 기준이 뭐임? 분기? 연간?"
+⚖️ 책임/피해: "책임지는 사람 한 명이라도 나옴?", "피해 보상은 어떻게 됨?"
+🏠 생활체감: "나한테 당장 뭐가 달라짐?", "현장 체감 vs 기사, 뭐가 맞아?"
+🔄 반전/뒤집기: "오히려 정상화 신호?", "과장된 공포마케팅이면 근거가?"
+😒 냉소/피로: "또 그 레퍼토리네... 뭐 팔려고?", "댓글 반응만 보면 이미 결론?"
+🔥 속보탐색: "추가로 확인된 내용 있나?", "속보 뜬 거 없어?"
+📢 공식입장: "당사자 공식 입장 나왔어?", "정정/반박 기사 떴어?"
+💬 여론: "사람들이 제일 빡친 포인트가 뭐야?", "지금 여론은 쉴드? 불타는 쪽?"
+
+⚠️ 주의: 이 기사 주제에 맞게 구체적으로! 일반적인 질문 금지!` : `
+★★★ MUST generate "suggestedQuestions" - 10 questions (max 50 chars each) ★★★
+Mix from these 10 patterns based on the article:
+
+💰 Money/Profit: "Am I buying at the top?", "Who profits from this?"
+🎯 Timing/Intent: "Why is this news breaking now?", "Who benefits?"
+📊 Fact-check: "Source/evidence?", "What's the actual number basis?"
+⚖️ Accountability: "Anyone taking responsibility?", "What about victims?"
+🏠 Real impact: "How does this affect ME?", "Reality vs headlines?"
+🔄 Contrarian: "Could this actually be good news?", "Overblown fear?"
+😒 Cynicism: "Same playbook again...", "What are they selling?"
+🔥 Breaking: "Any updates since?", "New developments?"
+📢 Official: "Any official response?", "Corrections issued?"
+💬 Public: "What's the main outrage?", "Is public supporting or attacking?"
+
+⚠️ Make questions SPECIFIC to this article topic!`;
+
     const prompt = `${systemPrompt}
 
 CLUSTER (${cluster.volume} related articles, newest first):
@@ -1215,13 +1247,7 @@ ${articleSummaries}
 
 KEYWORDS: ${cluster.keywords.join(', ')}
 
-★★★ CRITICAL INSTRUCTION ★★★
-You MUST generate "suggestedQuestions" - an array of exactly 10 sharp, provocative questions.
-These questions should be:
-- Written from a skeptical netizen's perspective (비판적 네티즌 시각)
-- Mix of fact-checking (팩트체크), mockery (비꼼), anger (분노), worship (팬심)
-- SPECIFIC to this news topic - NOT generic questions
-- Examples: "이거 실제로 수익 낼 수 있어?", "뒷광고 아냐?", "왜 이제서야 터진 거지?"
+${questionPatterns}
 
 Generate synthesis:`;
 

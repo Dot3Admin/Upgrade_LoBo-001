@@ -3527,28 +3527,48 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <div className="border-t border-slate-700 my-2" />
                   <p className="px-2 py-1 text-xs text-amber-400 font-medium">🔥 날카로운 질문</p>
                   {currentSuggestedQuestions.slice(0, 10).map((question, idx) => {
-                    // 질문 내용에 따라 카테고리 아이콘 자동 매핑
+                    // 질문 내용에 따라 카테고리 아이콘 자동 매핑 (한국어/영어 지원)
                     const getCategoryIcon = (q: string): { icon: string; category: string } => {
                       const lower = q.toLowerCase();
-                      if (lower.includes('돈') || lower.includes('물리') || lower.includes('손해') || lower.includes('이익') || lower.includes('가격') || lower.includes('주가')) 
+                      // 💰 돈/손익
+                      if (lower.includes('돈') || lower.includes('물리') || lower.includes('손해') || lower.includes('이익') || lower.includes('가격') || lower.includes('주가') ||
+                          lower.includes('money') || lower.includes('profit') || lower.includes('buy') || lower.includes('sell') || lower.includes('price') || lower.includes('cost'))
                         return { icon: '💰', category: '돈/손익' };
-                      if (lower.includes('왜 하필') || lower.includes('타이밍') || lower.includes('의도') || lower.includes('이득 보는'))
+                      // 🎯 타이밍/의도
+                      if (lower.includes('왜 하필') || lower.includes('타이밍') || lower.includes('의도') || lower.includes('이득 보는') ||
+                          lower.includes('why now') || lower.includes('timing') || lower.includes('benefit') || lower.includes('who gains'))
                         return { icon: '🎯', category: '타이밍' };
-                      if (lower.includes('근거') || lower.includes('팩트') || lower.includes('숫자') || lower.includes('통계') || lower.includes('출처'))
+                      // 📊 팩트체크
+                      if (lower.includes('근거') || lower.includes('팩트') || lower.includes('숫자') || lower.includes('통계') || lower.includes('출처') ||
+                          lower.includes('source') || lower.includes('fact') || lower.includes('evidence') || lower.includes('data') || lower.includes('number'))
                         return { icon: '📊', category: '팩트체크' };
-                      if (lower.includes('책임') || lower.includes('피해') || lower.includes('보상') || lower.includes('처벌'))
+                      // ⚖️ 책임
+                      if (lower.includes('책임') || lower.includes('피해') || lower.includes('보상') || lower.includes('처벌') ||
+                          lower.includes('responsibility') || lower.includes('accountab') || lower.includes('victim') || lower.includes('compensat'))
                         return { icon: '⚖️', category: '책임' };
-                      if (lower.includes('나한테') || lower.includes('체감') || lower.includes('생활') || lower.includes('달라'))
+                      // 🏠 생활
+                      if (lower.includes('나한테') || lower.includes('체감') || lower.includes('생활') || lower.includes('달라') ||
+                          lower.includes('affect me') || lower.includes('impact') || lower.includes('real life') || lower.includes('my'))
                         return { icon: '🏠', category: '생활' };
-                      if (lower.includes('오히려') || lower.includes('반대로') || lower.includes('뒤집'))
+                      // 🔄 반전
+                      if (lower.includes('오히려') || lower.includes('반대로') || lower.includes('뒤집') ||
+                          lower.includes('actually') || lower.includes('contrarian') || lower.includes('opposite') || lower.includes('overblown'))
                         return { icon: '🔄', category: '반전' };
-                      if (lower.includes('또') || lower.includes('레퍼토리') || lower.includes('팔려고'))
+                      // 😒 냉소
+                      if (lower.includes('또') || lower.includes('레퍼토리') || lower.includes('팔려고') ||
+                          lower.includes('again') || lower.includes('playbook') || lower.includes('selling') || lower.includes('same old'))
                         return { icon: '😒', category: '냉소' };
-                      if (lower.includes('속보') || lower.includes('추가') || lower.includes('더 나온'))
+                      // 🔥 속보
+                      if (lower.includes('속보') || lower.includes('추가') || lower.includes('더 나온') ||
+                          lower.includes('update') || lower.includes('breaking') || lower.includes('new development') || lower.includes('latest'))
                         return { icon: '🔥', category: '속보' };
-                      if (lower.includes('공식') || lower.includes('입장') || lower.includes('정정') || lower.includes('발표'))
+                      // 📢 공식입장
+                      if (lower.includes('공식') || lower.includes('입장') || lower.includes('정정') || lower.includes('발표') ||
+                          lower.includes('official') || lower.includes('statement') || lower.includes('correction') || lower.includes('response'))
                         return { icon: '📢', category: '공식입장' };
-                      if (lower.includes('여론') || lower.includes('반응') || lower.includes('댓글') || lower.includes('빡친'))
+                      // 💬 여론
+                      if (lower.includes('여론') || lower.includes('반응') || lower.includes('댓글') || lower.includes('빡친') ||
+                          lower.includes('public') || lower.includes('opinion') || lower.includes('outrage') || lower.includes('reaction'))
                         return { icon: '💬', category: '여론' };
                       return { icon: '❓', category: '질문' };
                     };
