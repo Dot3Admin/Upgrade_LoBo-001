@@ -2030,6 +2030,7 @@ async function fetchAndProcessCategory(
         triggerType: synthesis.triggerType,  // anger/mockery/anxiety/worship
         // 🆕 v3.0 - Gamification & Classification
         suggestedQuestions: synthesis.suggestedQuestions,  // 🙋 네티즌 질문 10개
+        deepDiveQuestions: synthesis.deepDiveQuestions,  // 🆕 4개 심층 분석 질문 (context-aware)
         domain: synthesis.domain  // 뉴스 도메인 분류
       };
     });
