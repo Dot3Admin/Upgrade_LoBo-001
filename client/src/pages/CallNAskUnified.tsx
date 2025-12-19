@@ -3496,7 +3496,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
             
             <div className="p-2 space-y-1">
-              {/* 🎯 Step 16v2: 노드 분석 질문 표시 (현재 대화 주제와 관련) */}
+              {/* 🎯 Step 16v2: 심층 분석 노드 질문 */}
               <p className="px-2 py-1 text-xs text-cyan-400 font-medium">🔍 심층 분석</p>
               {(teaserCards.length > 0 ? teaserCards : [
                 { node_id: 'compare', icon: '📊', name: '비교 분석', text: '다른 사례와 비교하면 어떤 차이가 있을까?', color: '#10B981' },
@@ -3520,6 +3520,64 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </div>
                 </button>
               ))}
+              
+              {/* 🎯 Step 16v2+: AI 생성 추천 질문 10개 (뉴스 카드에서 가져옴) */}
+              {currentSuggestedQuestions.length > 0 && (
+                <>
+                  <div className="border-t border-slate-700 my-2" />
+                  <p className="px-2 py-1 text-xs text-amber-400 font-medium">🔥 날카로운 질문</p>
+                  {currentSuggestedQuestions.slice(0, 10).map((question, idx) => {
+                    // 질문 내용에 따라 카테고리 아이콘 자동 매핑
+                    const getCategoryIcon = (q: string): { icon: string; category: string } => {
+                      const lower = q.toLowerCase();
+                      if (lower.includes('돈') || lower.includes('물리') || lower.includes('손해') || lower.includes('이익') || lower.includes('가격') || lower.includes('주가')) 
+                        return { icon: '💰', category: '돈/손익' };
+                      if (lower.includes('왜 하필') || lower.includes('타이밍') || lower.includes('의도') || lower.includes('이득 보는'))
+                        return { icon: '🎯', category: '타이밍' };
+                      if (lower.includes('근거') || lower.includes('팩트') || lower.includes('숫자') || lower.includes('통계') || lower.includes('출처'))
+                        return { icon: '📊', category: '팩트체크' };
+                      if (lower.includes('책임') || lower.includes('피해') || lower.includes('보상') || lower.includes('처벌'))
+                        return { icon: '⚖️', category: '책임' };
+                      if (lower.includes('나한테') || lower.includes('체감') || lower.includes('생활') || lower.includes('달라'))
+                        return { icon: '🏠', category: '생활' };
+                      if (lower.includes('오히려') || lower.includes('반대로') || lower.includes('뒤집'))
+                        return { icon: '🔄', category: '반전' };
+                      if (lower.includes('또') || lower.includes('레퍼토리') || lower.includes('팔려고'))
+                        return { icon: '😒', category: '냉소' };
+                      if (lower.includes('속보') || lower.includes('추가') || lower.includes('더 나온'))
+                        return { icon: '🔥', category: '속보' };
+                      if (lower.includes('공식') || lower.includes('입장') || lower.includes('정정') || lower.includes('발표'))
+                        return { icon: '📢', category: '공식입장' };
+                      if (lower.includes('여론') || lower.includes('반응') || lower.includes('댓글') || lower.includes('빡친'))
+                        return { icon: '💬', category: '여론' };
+                      return { icon: '❓', category: '질문' };
+                    };
+                    
+                    const { icon, category } = getCategoryIcon(question);
+                    
+                    return (
+                      <button
+                        key={`suggested-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          handleSelectQuestion(question, false);
+                          setShowQuestionList(false);
+                        }}
+                        className="w-full text-left p-2 rounded-md hover:bg-slate-800 transition-colors group"
+                        data-testid={`question-suggested-${idx}`}
+                      >
+                        <div className="flex items-start gap-2">
+                          <span className="text-lg flex-shrink-0">{icon}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium text-slate-500 mb-0.5">{category}</p>
+                            <p className="text-sm text-slate-200 group-hover:text-white line-clamp-2">{question}</p>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </>
+              )}
             </div>
           </PopoverContent>
         </Popover>
