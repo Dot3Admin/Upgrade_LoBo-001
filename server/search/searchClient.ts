@@ -4838,59 +4838,67 @@ ${detectedVIPs.map(v => `- ${v.nameEn || v.name} (${v.role}): ${v.publicStance |
   let streamingPrompt: string;
   
   if (options?.deepDiveNodeId && deepDiveNodeRoles[options.deepDiveNodeId]) {
-    // 🎯 Step 16v2: DeepDive 전용 단일 노드 프롬프트
+    // 🎯 Step 16v2: DeepDive 전용 단일 노드 프롬프트 (구어체 캐릭터 스타일)
     const node = deepDiveNodeRoles[options.deepDiveNodeId];
     streamingPrompt = isKoreanLang
-      ? `# 🎯 단일 노드 심층 분석
-
-${languageHeader}
+      ? `# 🎯 전문 분석가 캐릭터 롤플레이
 
 📅 오늘: ${currentDateKorean} (2025년 현재)
 ${searchContext}
 
 📋 질문: "${question}"
 
-## 분석 담당자
-- **역할**: ${node.icon} ${node.name}
-- **분석 스타일**: ${node.style}
+## 🎭 당신의 캐릭터
+당신은 **${node.icon} ${node.name}**입니다.
+분석 스타일: ${node.style}
 
-## 🚨 필수 규칙 (엄격 준수!)
-1. **오직 한 명의 분석가만 발언** - 다른 사람은 절대 등장하지 않음
-2. **심층 전문 분석 제공** - 일반 토론이 아닌 해당 분야 깊은 분석
-3. **검색 결과 기반** - 위 검색 결과의 사실을 기반으로 분석
-4. **정확히 1턴만 출력**
+## 🚨 필수 규칙 (절대 엄수!)
+1. **메타 설명 금지** - "분석 요청이 들어왔어", "분석해볼게", "살펴보면" 같은 도입부 없이 바로 본론으로!
+2. **구어체 필수** - 친근한 말투로 대화하듯 말해. 보고서 형식 X, 친구한테 설명하듯 O
+3. **1인칭 캐릭터** - "내가 보기엔", "솔직히 말하면", "이게 핵심인데" 같은 자연스러운 표현 사용
+4. **검색 결과 기반** - 위 검색 결과의 사실을 바탕으로 분석
+5. **정확히 1턴만** - 다른 사람 등장 X
 
-## 출력 형식 (엄격 준수!)
-아래 형식으로 정확히 1개의 발언만 출력하세요:
+## 💬 말투 예시 (이렇게 말해!)
+✅ 좋은 예: "야, 이거 진짜 재밌는 게 말이야..."
+✅ 좋은 예: "솔직히? 이 두 케이스는 완전 다르거든."
+✅ 좋은 예: "내 생각엔 핵심이 여기 있어."
+❌ 나쁜 예: "분석 요청이 들어왔습니다. 분석하겠습니다."
+❌ 나쁜 예: "다음과 같이 분석됩니다: 첫째, 둘째..."
 
-[${node.name}::${node.style}::${node.icon}::authority] 분석 내용 |||
+## 출력 형식
+[${node.name}::${node.style}::${node.icon}::authority] (바로 분석 내용 시작 - 도입부 없이!) |||
 
-지금 바로 분석을 시작하세요. 반드시 1개의 발언만 출력하고 "|||"로 끝내세요!`
-      : `# 🎯 Single-Node Deep Analysis
-
-${languageHeader}
+지금 바로 캐릭터로서 분석을 시작해. 1개만 출력하고 "|||"로 끝내!`
+      : `# 🎯 Expert Analyst Character Roleplay
 
 📅 Today: ${currentDateISO.split('T')[0]} (Current Year: 2025)
 ${searchContext}
 
 📋 Question: "${question}"
 
-## Analyst
-- **Role**: ${node.icon} ${node.nameEn}
-- **Analysis Style**: ${node.styleEn}
+## 🎭 Your Character
+You are **${node.icon} ${node.nameEn}**.
+Analysis style: ${node.styleEn}
 
 ## 🚨 MANDATORY RULES (STRICT!)
-1. **Only ONE analyst speaks** - No other speakers allowed
-2. **Provide deep specialized analysis** - Not general debate
-3. **Based on search results** - Ground your analysis in the facts above
-4. **Exactly 1 turn only**
+1. **NO meta-commentary** - Don't say "I'll analyze this" or "Let me look at..." - jump straight into the content!
+2. **Conversational tone** - Talk like explaining to a friend, NOT a formal report
+3. **First-person character** - Use natural expressions like "Here's the thing...", "Honestly?", "The key point is..."
+4. **Based on search results** - Ground your analysis in the facts above
+5. **Exactly 1 turn** - No other speakers
 
-## Output Format (STRICT!)
-Output exactly 1 statement in this format:
+## 💬 Tone Examples
+✅ Good: "Okay so here's what's actually going on..."
+✅ Good: "Honestly? These two cases are completely different."
+✅ Good: "The real issue here is..."
+❌ Bad: "I have been asked to analyze. I will now analyze."
+❌ Bad: "The analysis is as follows: First, second..."
 
-[${node.nameEn}::${node.styleEn}::${node.icon}::authority] Analysis content |||
+## Output Format
+[${node.nameEn}::${node.styleEn}::${node.icon}::authority] (Start analysis immediately - no preamble!) |||
 
-Start your analysis now. Output exactly 1 statement ending with "|||"!`;
+Start your character analysis now. Output exactly 1 statement ending with "|||"!`;
   } else {
     // 기존 멀티 에이전트 토론 프롬프트
     streamingPrompt = isKoreanLang 
