@@ -4463,16 +4463,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </div>
             )}
 
-            {/* 🎯 Step 13: NodeBar - 첫 턴 종료 후 분석 노드 버튼 표시 */}
-            <NodeBar
-              category={currentNewsCategory}
-              isVisible={nodeBarVisible && displayedMessages.length >= 3 && !isWaitingForResponse}
-              onNodeClick={(nodeId, archetype) => {
-                console.log(`[🎯 NODE CLICK] ${nodeId} selected`);
-                setActiveDeepDive({ nodeId, archetype });
-              }}
-            />
-            
             {/* 🎯 Step 13: DeepDivePanel - 노드 클릭 시 심화 브리핑 */}
             <DeepDivePanel
               isOpen={!!activeDeepDive}
@@ -4499,8 +4489,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       </div>
       
       {/* 3. 하단 영역 (질문 입력 및 흥미 유발) */}
-      <div className="flex-shrink-0 border-t border-slate-800 bg-slate-900 p-4">
-        <div className="max-w-6xl mx-auto space-y-3">
+      <div className="flex-shrink-0 border-t border-slate-800 bg-slate-900">
+        {/* 🎯 Step 13: NodeBar - 첫 턴 종료 후 분석 노드 버튼 표시 */}
+        <NodeBar
+          category={currentNewsCategory}
+          isVisible={nodeBarVisible && displayedMessages.length >= 3 && !isWaitingForResponse}
+          onNodeClick={(nodeId, archetype) => {
+            console.log(`[🎯 NODE CLICK] ${nodeId} selected`);
+            setActiveDeepDive({ nodeId, archetype });
+          }}
+        />
+        
+        <div className="max-w-6xl mx-auto space-y-3 p-4">
           {/* 🔮 Palantir Prediction Button - PLTR 토론방에서만 표시 (stockQuoteData.ticker로 판별) */}
           {palantirRoundData && stockQuoteData?.ticker === 'PLTR' && displayedMessages.length > 0 && !isWaitingForResponse && (
             <div className="flex justify-center mb-2">

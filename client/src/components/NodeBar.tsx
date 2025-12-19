@@ -45,7 +45,7 @@ export function NodeBar({ category, isVisible, onNodeClick, nodes = DEFAULT_NODE
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 100, opacity: 0 }}
         transition={{ type: 'spring', damping: 20, stiffness: 300 }}
-        className="w-full bg-gradient-to-r from-slate-900/95 via-slate-800/95 to-slate-900/95 backdrop-blur-sm border-t border-slate-700/50 p-3"
+        className="w-full bg-gradient-to-r from-slate-900/95 via-slate-800/95 to-slate-900/95 backdrop-blur-sm border-t border-slate-700/50 p-3 relative z-50"
         data-testid="node-bar"
       >
         <p className="text-xs text-slate-400 text-center mb-2">
