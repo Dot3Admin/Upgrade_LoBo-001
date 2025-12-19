@@ -2848,7 +2848,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎬 시나리오 기반 질문 처리 Mutation
   // 🎯 Dual-Track: displayTopic (AI Hook) + searchQuery (Original Title) 분리
   const scenarioMutation = useMutation({
-    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot }: { 
+    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo }: { 
       question: string; 
       mainCharacter?: string;
       originalTopic?: string | null;  // 🎯 Step 58: 첫 질문 (후속 질문 맥락용)
@@ -2859,6 +2859,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       displayTopic?: string;          // 🎯 Dual-Track: AI Hook for UI/Persona
       searchQuery?: string;           // 🎯 Dual-Track: Original Title for Search
       newsCardSnapshot?: NewsItem;    // 📸 뉴스 카드 스냅샷 (뉴스 업데이트 후에도 원본 컨텍스트 유지)
+      // 🎯 Step 19: Threaded Reply - 특정 캐릭터에게 직접 질문
+      replyTo?: { 
+        messageId: number; 
+        agentName: string; 
+        agentId?: number;
+        content: string; 
+      };
     }) => {
       // 🛡️ Step 126: 요청 시작 시점의 epoch 캡처 (늦게 도착하는 응답 폐기용)
       const startEpoch = sessionEpochRef.current;
@@ -2875,7 +2882,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             'Authorization': `Bearer ${guestToken}`,
             'Origin': window.location.origin
           },
-          body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot }),
+          body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo }),
           signal: controller.signal,
         });
         if (!response.ok) {
@@ -3252,7 +3259,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎯 Step 82: sourceUrl 추가 - URL 기반 캐싱용 뉴스 원본 URL
   // 🎯 Dual-Track: displayTopic (AI Hook for Persona) + searchQuery (Original Title for Search)
   // 📸 newsCardSnapshot: 뉴스 카드 전체 스냅샷 (공유 URL에서 원본 컨텍스트 유지용)
-  const submitQuestion = (question: string, isFromSpeakerChip: boolean = false, sourceUrl?: string, displayTopic?: string, searchQuery?: string, newsCardSnapshot?: NewsItem) => {
+  // 🎯 Step 19: replyToData - Threaded Reply용 (특정 캐릭터 직접 질문)
+  const submitQuestion = (question: string, isFromSpeakerChip: boolean = false, sourceUrl?: string, displayTopic?: string, searchQuery?: string, newsCardSnapshot?: NewsItem, replyToData?: { messageId: number; agentName: string; agentId?: number; content: string }) => {
     if (sendMessageMutation.isPending || isWaitingForResponse || scenarioMutation.isPending || disambiguateMutation.isPending || confirmCharacterMutation.isPending) {
       return;
     }
@@ -3373,7 +3381,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       languageCode: countryConfig.languageCode,  // 🌍 Step 89: 국가별 언어 설정
       displayTopic: displayTopic,  // 🎯 Dual-Track: AI Hook for Persona
       searchQuery: searchQuery,    // 🎯 Dual-Track: Original Title for Search
-      newsCardSnapshot: newsCardSnapshot  // 📸 뉴스 카드 스냅샷 (첫 질문일 때만 저장)
+      newsCardSnapshot: newsCardSnapshot,  // 📸 뉴스 카드 스냅샷 (첫 질문일 때만 저장)
+      replyTo: replyToData  // 🎯 Step 19: Threaded Reply (특정 캐릭터 직접 질문)
     });
   };
 
@@ -3391,14 +3400,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       trackSuggestedQuestionSubmit(activeTab, messageInput, suggestedQuestion.source);
     }
     
+    // 🎯 Step 19: Threaded Reply 데이터 준비
+    const replyToData = replyToMessage ? {
+      messageId: replyToMessage.id,
+      agentName: replyToMessage.agentName,
+      agentId: replyToMessage.agentId,
+      content: replyToMessage.content
+    } : undefined;
+    
     // 🎯 Step 16v2: 노드 질문인 경우 프리픽스 추가 (백엔드에서 단일 노드 응답 처리)
     if (pendingNodeId) {
       const nodeQuestion = `[DEEPDIVE:${pendingNodeId}] ${messageInput}`;
-      submitQuestion(nodeQuestion);
+      submitQuestion(nodeQuestion, false, undefined, undefined, undefined, undefined, replyToData);
       setPendingNodeId(null);
     } else {
       // 사용자 직접 입력 = isFromSpeakerChip: false (기본값)
-      submitQuestion(messageInput);
+      submitQuestion(messageInput, false, undefined, undefined, undefined, undefined, replyToData);
+    }
+    
+    // 🎯 Step 19: 전송 후 Reply 모드 해제
+    if (replyToMessage) {
+      setReplyToMessage(null);
     }
   };
 
