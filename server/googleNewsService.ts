@@ -1169,9 +1169,24 @@ const NEWS_SYNTHESIS_SCHEMA = {
       items: { type: "STRING" as SchemaType }, 
       description: "REQUIRED: Generate 10 sharp, provocative questions from a netizen's perspective. Mix of fact-checking, mockery, anger, and critical analysis. Each question should be unique to THIS specific news topic."
     },
+    // 🆕 Deep-dive questions for analyst personas (context-aware)
+    deepDiveQuestions: {
+      type: "ARRAY" as SchemaType,
+      items: {
+        type: "OBJECT" as SchemaType,
+        properties: {
+          id: { type: "STRING" as SchemaType, description: "compare|fact|time|future" },
+          nickname: { type: "STRING" as SchemaType, description: "Persona nickname" },
+          icon: { type: "STRING" as SchemaType, description: "Emoji icon" },
+          question: { type: "STRING" as SchemaType, description: "Context-aware question for this news" }
+        },
+        required: ["id", "nickname", "icon", "question"]
+      },
+      description: "4 analyst persona questions tailored to THIS article"
+    },
     domain: { type: "STRING" as SchemaType, description: "kpop|tech|politics|crypto|sports|entertainment|business|social" }
   },
-  required: ["aiHook", "chatQuestion", "controversyScore", "suggestedQuestions", "bettingType", "triggerType", "domain"]
+  required: ["aiHook", "chatQuestion", "controversyScore", "suggestedQuestions", "deepDiveQuestions", "bettingType", "triggerType", "domain"]
 };
 
 // Synthesize a cluster using Gemini AI
@@ -1223,7 +1238,14 @@ async function synthesizeCluster(
 📢 공식입장: "당사자 공식 입장 나왔어?", "정정/반박 기사 떴어?"
 💬 여론: "사람들이 제일 빡친 포인트가 뭐야?", "지금 여론은 쉴드? 불타는 쪽?"
 
-⚠️ 주의: 이 기사 주제에 맞게 구체적으로! 일반적인 질문 금지!` : `
+⚠️ 주의: 이 기사 주제에 맞게 구체적으로! 일반적인 질문 금지!
+
+★★★ 반드시 "deepDiveQuestions" 4개 생성 ★★★
+아래 4가지 분석가 페르소나로 이 기사에 맞는 질문 생성:
+1. id:"compare", icon:"📊", nickname:"비교 분석관" - 다른 사례/사건과 비교하는 질문
+2. id:"fact", icon:"🕵️", nickname:"팩트 체커" - 주장의 근거/증거를 확인하는 질문  
+3. id:"time", icon:"🕰️", nickname:"타임키퍼" - 경과/타임라인을 정리하는 질문
+4. id:"future", icon:"⚖️", nickname:"시나리오 작가" - 향후 전개를 예측하는 질문` : `
 ★★★ MUST generate "suggestedQuestions" - 10 questions (max 50 chars each) ★★★
 Mix from these 10 patterns based on the article:
 
@@ -1238,7 +1260,14 @@ Mix from these 10 patterns based on the article:
 📢 Official: "Any official response?", "Corrections issued?"
 💬 Public: "What's the main outrage?", "Is public supporting or attacking?"
 
-⚠️ Make questions SPECIFIC to this article topic!`;
+⚠️ Make questions SPECIFIC to this article topic!
+
+★★★ MUST generate "deepDiveQuestions" - 4 analyst persona questions ★★★
+Generate 4 questions from these analyst personas tailored to THIS article:
+1. id:"compare", icon:"📊", nickname:"Comparator" - Compare with other cases/events
+2. id:"fact", icon:"🕵️", nickname:"Fact Checker" - Verify claims/evidence
+3. id:"time", icon:"🕰️", nickname:"Timekeeper" - Timeline/chronology question
+4. id:"future", icon:"⚖️", nickname:"Scenario Writer" - Future predictions`;
 
     const prompt = `${systemPrompt}
 
@@ -1391,6 +1420,15 @@ Generate synthesis:`;
       suggestedQuestions: Array.isArray(parsed.suggestedQuestions) && parsed.suggestedQuestions.length > 0
         ? parsed.suggestedQuestions.filter((q: any) => typeof q === 'string').slice(0, 10)
         : generateFallbackQuestions(cluster.representativeTitle, langCode),
+      // 🆕 Deep-dive analyst questions (context-aware)
+      deepDiveQuestions: Array.isArray(parsed.deepDiveQuestions) && parsed.deepDiveQuestions.length === 4
+        ? parsed.deepDiveQuestions.map((dq: any) => ({
+            id: dq.id || 'compare',
+            nickname: dq.nickname || '분석관',
+            icon: dq.icon || '📊',
+            question: dq.question || '이 사례와 비교하면?'
+          }))
+        : null,  // Will use fallback in frontend
       domain: typeof parsed.domain === 'string' ? parsed.domain : 'general'
     };
   } catch (error) {
@@ -1428,6 +1466,7 @@ Generate synthesis:`;
       triggerType: 'anxiety',
       // 🆕 v3.0 - Gamification & Classification (fallback defaults)
       suggestedQuestions: generateFallbackQuestions(cluster.representativeTitle, langCode),
+      deepDiveQuestions: null,  // Will use fallback in frontend
       domain: 'general'
     };
   }

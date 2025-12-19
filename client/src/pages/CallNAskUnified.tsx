@@ -781,6 +781,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [pendingNodeId, setPendingNodeId] = useState<string | null>(null);
   // 🆕 v3.0 - 네티즌 질문 (손드는 캐릭터용)
   const [currentSuggestedQuestions, setCurrentSuggestedQuestions] = useState<string[]>([]);
+  // 🆕 Deep-dive analyst questions (context-aware from news card)
+  const [currentDeepDiveQuestions, setCurrentDeepDiveQuestions] = useState<Array<{
+    id: string;
+    nickname: string;
+    icon: string;
+    question: string;
+  }> | null>(null);
   const [showQuestionsPopover, setShowQuestionsPopover] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState("");
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null);
@@ -3496,29 +3503,44 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
             
             <div className="p-2 space-y-1">
-              {/* 🎯 Step 16v2: 심층 분석 노드 질문 */}
-              {(teaserCards.length > 0 ? teaserCards : [
-                { node_id: 'compare', icon: '📊', name: '비교 분석관', text: '다른 사례와 비교하면 어떤 차이가 있을까?', color: '#10B981' },
-                { node_id: 'fact', icon: '🕵️', name: '팩트 체커', text: '이 주장의 근거가 실제로 맞는지 확인해줘', color: '#F59E0B' },
-                { node_id: 'time', icon: '🕰️', name: '타임키퍼', text: '지금까지의 경과를 시간순으로 정리해줘', color: '#3B82F6' },
-                { node_id: 'future', icon: '⚖️', name: '시나리오 작가', text: '앞으로 어떻게 전개될 수 있을까?', color: '#8B5CF6' }
-              ]).map((card) => (
-                <button
-                  key={card.node_id}
-                  type="button"
-                  onClick={() => handleSelectQuestion(card.text, true, card.node_id)}
-                  className="w-full text-left p-2 rounded-md hover:bg-slate-800 transition-colors group"
-                  data-testid={`question-node-${card.node_id}`}
-                >
-                  <div className="flex items-start gap-2">
-                    <span className="text-lg flex-shrink-0">{card.icon}</span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-slate-400 mb-0.5">{card.name}</p>
-                      <p className="text-sm text-slate-200 group-hover:text-white">{card.text}</p>
+              {/* 🎯 Step 16v2: 심층 분석 노드 질문 (context-aware from news card) */}
+              {(() => {
+                // 🆕 AI 생성 심층 질문이 있으면 사용, 없으면 fallback
+                const deepDiveItems = currentDeepDiveQuestions && currentDeepDiveQuestions.length === 4
+                  ? currentDeepDiveQuestions.map(dq => ({
+                      node_id: dq.id,
+                      icon: dq.icon,
+                      name: dq.nickname,
+                      text: dq.question,
+                      color: dq.id === 'compare' ? '#10B981' : dq.id === 'fact' ? '#F59E0B' : dq.id === 'time' ? '#3B82F6' : '#8B5CF6'
+                    }))
+                  : teaserCards.length > 0 
+                    ? teaserCards 
+                    : [
+                        { node_id: 'compare', icon: '📊', name: '비교 분석관', text: '다른 사례와 비교하면 어떤 차이가 있을까?', color: '#10B981' },
+                        { node_id: 'fact', icon: '🕵️', name: '팩트 체커', text: '이 주장의 근거가 실제로 맞는지 확인해줘', color: '#F59E0B' },
+                        { node_id: 'time', icon: '🕰️', name: '타임키퍼', text: '지금까지의 경과를 시간순으로 정리해줘', color: '#3B82F6' },
+                        { node_id: 'future', icon: '⚖️', name: '시나리오 작가', text: '앞으로 어떻게 전개될 수 있을까?', color: '#8B5CF6' }
+                      ];
+                
+                return deepDiveItems.map((card) => (
+                  <button
+                    key={card.node_id}
+                    type="button"
+                    onClick={() => handleSelectQuestion(card.text, true, card.node_id)}
+                    className="w-full text-left p-2 rounded-md hover:bg-slate-800 transition-colors group"
+                    data-testid={`question-node-${card.node_id}`}
+                  >
+                    <div className="flex items-start gap-2">
+                      <span className="text-lg flex-shrink-0">{card.icon}</span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium text-slate-400 mb-0.5">{card.name}</p>
+                        <p className="text-sm text-slate-200 group-hover:text-white">{card.text}</p>
+                      </div>
                     </div>
-                  </div>
-                </button>
-              ))}
+                  </button>
+                ));
+              })()}
               
               {/* 🎯 Step 16v2+: AI 생성 추천 질문 10개 (뉴스 카드에서 가져옴) */}
               {currentSuggestedQuestions.length > 0 && (
@@ -3914,6 +3936,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         setStockQuoteData(null);
                         setMessageInput(card.title);
                         setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                        setCurrentDeepDiveQuestions((news as any).deepDiveQuestions || null);
                         const isFirstQuestion = displayedMessages.length === 0;
                         submitQuestion(
                           card.title,
@@ -4066,6 +4089,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
                                       // 🆕 v3.0 - 손드는 캐릭터용 네티즌 질문 저장
                                       setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                                      setCurrentDeepDiveQuestions((news as any).deepDiveQuestions || null);
                                       const isFirstQuestion = displayedMessages.length === 0;
                                       submitQuestion(
                                         news.transformedTitle || cleanNewsTitle(news.title),
@@ -4198,6 +4222,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
                                 // 🆕 v3.0 - 손드는 캐릭터용 네티즌 질문 저장
                                 setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                                setCurrentDeepDiveQuestions((news as any).deepDiveQuestions || null);
                                 const isFirstQuestion = displayedMessages.length === 0;
                                 submitQuestion(
                                   news.transformedTitle || cleanNewsTitle(news.title),
