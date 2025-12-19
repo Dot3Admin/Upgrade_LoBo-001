@@ -795,6 +795,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     icon: string;
     question: string;
   }> | null>(null);
+  // 🎯 Step 153: 검색 결과 없음 상태 (손 아이콘 비활성화용)
+  const [hasNoSearchResults, setHasNoSearchResults] = useState(false);
   const [showQuestionsPopover, setShowQuestionsPopover] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState("");
   const [selectedAgentId, setSelectedAgentId] = useState<number | null>(null);
@@ -1630,12 +1632,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         
         // _newsCardSnapshot 필드 제거 (메시지 데이터에서 분리)
         delete rawMessages[0]._newsCardSnapshot;
+        // 🎯 Step 153: 뉴스 카드가 있으면 검색 결과 있음으로 간주
+        setHasNoSearchResults(false);
       } else if (rawMessages.length > 0) {
         // 🎯 Step 151: 스냅샷이 없는 대화방 (메인페이지 직접 질문 등)
         // 이전 뉴스카드의 질문이 남아있지 않도록 초기화
-        console.log('[🎯 Step 151] No newsCardSnapshot found, clearing question states');
+        // 동적 질문 생성 결과에 따라 hasNoSearchResults가 설정됨
+        console.log('[🎯 Step 151] No newsCardSnapshot found, clearing question states (waiting for dynamic data)');
         setCurrentDeepDiveQuestions(null);
         setCurrentSuggestedQuestions([]);
+        // 🎯 Step 153: 새 대화 진입 시 비활성화 상태 초기화 (AI 응답 대기 중에는 활성 상태)
+        setHasNoSearchResults(false);
+      } else {
+        // 빈 대화방 진입 시 (아직 메시지가 없음) - 초기화
+        setHasNoSearchResults(false);
       }
       
       // 🛡️ Step 126: 세션 시작 시간 이후의 메시지만 표시
@@ -1665,6 +1675,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         sourcesCheck.forEach((m: Message) => {
           console.log(`  - Message ${m.id}: sources type=${typeof m.sources}, isArray=${Array.isArray(m.sources)}`, m.sources);
         });
+      }
+      
+      // 🎯 Step 152+153: 동적 추천 질문 및 검색 결과 없음 플래그 추출 (AI 응답에 포함된 경우)
+      const msgWithDynamicData = baseMessages.find((m: any) => m._dynamicDeepDiveQuestions || m._hasNoSearchResults);
+      if (msgWithDynamicData) {
+        // 동적 추천 질문 처리
+        if ((msgWithDynamicData as any)._dynamicDeepDiveQuestions) {
+          const dynamicQuestions = (msgWithDynamicData as any)._dynamicDeepDiveQuestions;
+          console.log('[🎯 Step 152] Dynamic deep-dive questions received:', dynamicQuestions.length);
+          setCurrentDeepDiveQuestions(dynamicQuestions);
+          setHasNoSearchResults(false);
+          delete (msgWithDynamicData as any)._dynamicDeepDiveQuestions;
+        }
+        // 검색 결과 없음 플래그 처리
+        if ((msgWithDynamicData as any)._hasNoSearchResults) {
+          console.log('[🎯 Step 153] No search results flag received - disabling hand icon');
+          setHasNoSearchResults(true);
+          setCurrentDeepDiveQuestions(null);
+          delete (msgWithDynamicData as any)._hasNoSearchResults;
+        }
       }
       
       const messagesWithExtras = await Promise.all(
@@ -3508,27 +3538,28 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700">
       <div className="flex gap-3">
       {/* ✋ Shadow Provoker v2: 손 아이콘 → 🎯 Step 16v2: 질문 목록 팝업 */}
+      {/* 🎯 Step 153: 검색 결과 없으면 비활성화 */}
       {isFollowUp && (
-        <Popover open={showQuestionList} onOpenChange={setShowQuestionList}>
+        <Popover open={hasNoSearchResults ? false : showQuestionList} onOpenChange={hasNoSearchResults ? undefined : setShowQuestionList}>
           <PopoverTrigger asChild>
             <div
               className={`flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-md border-2 
-                ${isHandAnimating ? 'scale-90 border-amber-400 bg-amber-900/30' : 
+                ${hasNoSearchResults 
+                  ? 'border-slate-600/30 bg-slate-800/50 opacity-40 cursor-not-allowed' 
+                  : isHandAnimating ? 'scale-90 border-amber-400 bg-amber-900/30' : 
                   suggestedQuestion?.source === 'PERSPECTIVES' ? 'border-cyan-500/50 bg-gradient-to-br from-cyan-500/20 to-blue-500/20' :
                   suggestedQuestion?.source === 'PROVOKER' ? 'border-amber-500/50 bg-gradient-to-br from-amber-500/20 to-orange-500/20' :
                   'border-slate-500/50 bg-slate-800'}
-                hover:bg-amber-500/30 hover:border-amber-400/50 hover:drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]
-                active:scale-95
-                transition-all duration-100 ease-in-out
-                cursor-pointer`}
+                ${!hasNoSearchResults && 'hover:bg-amber-500/30 hover:border-amber-400/50 hover:drop-shadow-[0_0_8px_rgba(251,191,36,0.4)] active:scale-95 cursor-pointer'}
+                transition-all duration-100 ease-in-out`}
               data-testid="button-provoker-v2"
-              aria-label="추천 질문 목록 보기"
-              onClick={handleProvokerInsert}
+              aria-label={hasNoSearchResults ? "추천 질문 없음" : "추천 질문 목록 보기"}
+              onClick={hasNoSearchResults ? undefined : handleProvokerInsert}
             >
               <PixelHand 
-                className={`w-10 h-10 ${!isHandAnimating && (suggestedQuestion || teaserCards.length > 0) ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''}`}
-                modeHint={suggestedQuestion?.source}
-                onLongPress={handleProvokerShuffle}
+                className={`w-10 h-10 ${!hasNoSearchResults && !isHandAnimating && (suggestedQuestion || teaserCards.length > 0) ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''} ${hasNoSearchResults ? 'grayscale' : ''}`}
+                modeHint={hasNoSearchResults ? undefined : suggestedQuestion?.source}
+                onLongPress={hasNoSearchResults ? undefined : handleProvokerShuffle}
               />
             </div>
           </PopoverTrigger>

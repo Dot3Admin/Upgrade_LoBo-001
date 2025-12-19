@@ -4290,3 +4290,179 @@ export async function fetchInternationalNews(hl: string, gl: string, ceid: strin
   };
 }
 
+// ============================================================
+// 🎯 Dynamic Deep-Dive Questions Generator
+// ============================================================
+// 검색 결과(sources)와 사용자 질문을 바탕으로 4개의 분석가 페르소나 질문 생성
+// AI 응답 후 호출되어 손 아이콘에 표시될 추천 질문 제공
+
+export interface DynamicDeepDiveQuestion {
+  id: string;
+  nickname: string;
+  icon: string;
+  question: string;
+}
+
+/**
+ * 🎯 검색 결과 기반 동적 심층 질문 생성
+ * @param userQuestion 사용자가 입력한 질문
+ * @param sources 검색 결과 (SearchChunk[] 형태)
+ * @param langCode 언어 코드 ('ko' | 'en')
+ * @returns 4개의 분석가 페르소나 질문 또는 null (생성 실패 시)
+ */
+export async function generateDynamicDeepDiveQuestions(
+  userQuestion: string,
+  sources: Array<{ url?: string; title?: string; snippet?: string }>,
+  langCode: string = 'ko'
+): Promise<DynamicDeepDiveQuestion[] | null> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    console.warn('[DynamicDeepDive] No GEMINI_API_KEY');
+    return null;
+  }
+
+  // 검색 결과가 없으면 null 반환
+  if (!sources || sources.length === 0) {
+    console.log('[DynamicDeepDive] No sources available, returning null');
+    return null;
+  }
+
+  try {
+    const genAI = new GoogleGenerativeAI(apiKey);
+    
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-2.0-flash-lite',
+      generationConfig: {
+        maxOutputTokens: 800,
+        temperature: 0.7,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "OBJECT" as any,
+          properties: {
+            questions: {
+              type: "ARRAY" as any,
+              items: {
+                type: "OBJECT" as any,
+                properties: {
+                  id: { type: "STRING" as any, description: "compare|fact|time|future" },
+                  nickname: { type: "STRING" as any, description: "Persona nickname" },
+                  icon: { type: "STRING" as any, description: "Emoji icon" },
+                  question: { type: "STRING" as any, description: "Sharp follow-up question (max 60 chars)" }
+                },
+                required: ["id", "nickname", "icon", "question"]
+              }
+            }
+          },
+          required: ["questions"]
+        } as any
+      }
+    });
+
+    // 검색 결과 요약 (상위 5개)
+    const sourceSummary = sources
+      .slice(0, 5)
+      .map((s, i) => `${i + 1}. ${s.title || 'Untitled'}: ${(s.snippet || '').substring(0, 100)}...`)
+      .join('\n');
+
+    const prompt = langCode === 'ko' 
+      ? `사용자 질문: "${userQuestion}"
+
+검색 결과 요약:
+${sourceSummary}
+
+위 질문과 검색 결과를 바탕으로 4가지 분석가 페르소나 관점에서 날카로운 후속 질문을 생성하세요.
+각 질문은 이 주제에 맞게 구체적이고 실용적이어야 합니다.
+
+4가지 페르소나:
+1. id:"compare", icon:"📊", nickname:"비교 분석관" - 다른 사례/데이터와 비교하는 질문
+2. id:"fact", icon:"🕵️", nickname:"팩트 체커" - 주장의 근거/출처를 확인하는 질문  
+3. id:"time", icon:"🕰️", nickname:"타임키퍼" - 시간순 경과/변화를 정리하는 질문
+4. id:"future", icon:"🔮", nickname:"시나리오 작가" - 향후 전개/영향을 예측하는 질문
+
+각 질문은 60자 이내로, 한국어로 작성하세요.`
+      : `User question: "${userQuestion}"
+
+Search results summary:
+${sourceSummary}
+
+Based on the question and search results, generate 4 sharp follow-up questions from analyst personas.
+Each question should be specific and practical for this topic.
+
+4 Personas:
+1. id:"compare", icon:"📊", nickname:"Comparator" - Compare with other cases/data
+2. id:"fact", icon:"🕵️", nickname:"Fact Checker" - Verify claims/sources
+3. id:"time", icon:"🕰️", nickname:"Timekeeper" - Timeline/progression question
+4. id:"future", icon:"🔮", nickname:"Scenario Writer" - Future impact/prediction
+
+Each question max 60 characters in English.`;
+
+    const result = await Promise.race([
+      model.generateContent(prompt),
+      new Promise<never>((_, reject) => 
+        setTimeout(() => reject(new Error('DynamicDeepDive timeout')), 15000)
+      )
+    ]);
+
+    if (!result || typeof result === 'string') {
+      return null;
+    }
+
+    const response = await result.response;
+    const text = response.text().trim();
+    
+    let parsed: any;
+    try {
+      parsed = JSON.parse(text);
+    } catch (parseError) {
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        console.warn('[DynamicDeepDive] Failed to parse JSON');
+        return null;
+      }
+      parsed = JSON.parse(jsonMatch[0]);
+    }
+
+    if (!parsed.questions || !Array.isArray(parsed.questions) || parsed.questions.length !== 4) {
+      console.warn('[DynamicDeepDive] Invalid questions array');
+      return generateFallbackDeepDiveQuestions(userQuestion, langCode);
+    }
+
+    const questions: DynamicDeepDiveQuestion[] = parsed.questions.map((q: any) => ({
+      id: q.id || 'unknown',
+      nickname: q.nickname || '분석가',
+      icon: q.icon || '🔍',
+      question: q.question || ''
+    }));
+
+    console.log(`[DynamicDeepDive] ✅ Generated ${questions.length} questions for "${userQuestion.substring(0, 30)}..."`);
+    return questions;
+
+  } catch (error) {
+    console.error('[DynamicDeepDive] Error:', error);
+    return generateFallbackDeepDiveQuestions(userQuestion, langCode);
+  }
+}
+
+/**
+ * 폴백 심층 질문 생성 (AI 실패 시)
+ */
+function generateFallbackDeepDiveQuestions(userQuestion: string, langCode: string = 'ko'): DynamicDeepDiveQuestion[] {
+  const shortQuestion = userQuestion.length > 20 ? userQuestion.substring(0, 20) + '...' : userQuestion;
+  
+  if (langCode === 'ko') {
+    return [
+      { id: 'compare', nickname: '비교 분석관', icon: '📊', question: `비슷한 사례가 과거에 있었나요?` },
+      { id: 'fact', nickname: '팩트 체커', icon: '🕵️', question: `이 정보의 출처는 어디인가요?` },
+      { id: 'time', nickname: '타임키퍼', icon: '🕰️', question: `언제부터 이런 상황이었나요?` },
+      { id: 'future', nickname: '시나리오 작가', icon: '🔮', question: `앞으로 어떻게 전개될까요?` }
+    ];
+  } else {
+    return [
+      { id: 'compare', nickname: 'Comparator', icon: '📊', question: `Has something similar happened before?` },
+      { id: 'fact', nickname: 'Fact Checker', icon: '🕵️', question: `What's the source of this information?` },
+      { id: 'time', nickname: 'Timekeeper', icon: '🕰️', question: `When did this situation start?` },
+      { id: 'future', nickname: 'Scenario Writer', icon: '🔮', question: `How will this develop going forward?` }
+    ];
+  }
+}
+

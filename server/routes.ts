@@ -6516,6 +6516,32 @@ export async function setupDocumentFix(app: Express) {
           
           // SSE 브로드캐스트를 위한 import
           const { broadcastGroupChatMessage } = await import('./broadcast');
+          const { generateDynamicDeepDiveQuestions } = await import('./googleNewsService');
+
+          // 🎯 Step 152: 첫 번째 응답의 sources를 기반으로 동적 추천 질문 생성
+          const firstSources = perspectivesResult?.searchResults || response.responses[0]?.sources || null;
+          let dynamicDeepDiveQuestions: any[] | null = null;
+          
+          // 🎯 Step 153: 검색 결과 없음 플래그 (손 아이콘 비활성화용)
+          let hasNoSearchResults = false;
+          
+          if (firstSources && Array.isArray(firstSources) && firstSources.length > 0) {
+            try {
+              // 언어 감지 (한국어/영어)
+              const langCode = /[가-힣]/.test(content) ? 'ko' : 'en';
+              dynamicDeepDiveQuestions = await generateDynamicDeepDiveQuestions(
+                content.trim(),
+                firstSources,
+                langCode
+              );
+              console.log(`[🎯 Step 152] 동적 추천 질문 생성: ${dynamicDeepDiveQuestions?.length || 0}개`);
+            } catch (ddqError) {
+              console.error('[⚠️ Step 152] 동적 추천 질문 생성 실패:', ddqError);
+            }
+          } else {
+            console.log('[🎯 Step 153] sources 없음 - 손 아이콘 비활성화 플래그 설정');
+            hasNoSearchResults = true;
+          }
 
           // 모든 에이전트 응답을 메시지로 저장하고 브로드캐스트
           for (let i = 0; i < response.responses.length; i++) {
@@ -6544,9 +6570,19 @@ export async function setupDocumentFix(app: Express) {
               console.log(`[🤖 임베드 챗봇] ${agentResponse.agentName} 응답 저장 완료 (sources: ${sourcesToSave ? 'yes (병렬 처리 결과)' : 'no'})`);
               
               // 🔔 SSE 브로드캐스트: 클라이언트에게 실시간으로 전달
+              // 🎯 Step 152+153: 첫 번째 응답에 동적 추천 질문 또는 검색 결과 없음 플래그 포함
               if (savedMessage) {
-                await broadcastGroupChatMessage(groupChat.id, savedMessage);
-                console.log(`[🔔 임베드 챗봇] ${agentResponse.agentName} 응답 브로드캐스트 완료`);
+                let messageToSend = savedMessage;
+                if (i === 0) {
+                  if (dynamicDeepDiveQuestions) {
+                    messageToSend = { ...messageToSend, _dynamicDeepDiveQuestions: dynamicDeepDiveQuestions };
+                  }
+                  if (hasNoSearchResults) {
+                    messageToSend = { ...messageToSend, _hasNoSearchResults: true };
+                  }
+                }
+                await broadcastGroupChatMessage(groupChat.id, messageToSend);
+                console.log(`[🔔 임베드 챗봇] ${agentResponse.agentName} 응답 브로드캐스트 완료${i === 0 && dynamicDeepDiveQuestions ? ' (+ 동적 질문)' : ''}${i === 0 && hasNoSearchResults ? ' (+ 검색 결과 없음)' : ''}`);
               }
             } catch (saveError) {
               // 🛡️ 복원력: 개별 응답 저장 실패 시에도 나머지 응답 계속 처리
