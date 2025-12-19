@@ -9,7 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2 } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply } from "lucide-react";
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
 import { DeepDivePanel } from "@/components/DeepDivePanel";
@@ -797,6 +797,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
   // 🎯 Step 16v2: 노드 질문 제출 시 단일 노드만 응답하도록 추적
   const [pendingNodeId, setPendingNodeId] = useState<string | null>(null);
+  // 🎯 Step 19: Threaded Reply - 특정 발언 꼬리 물기
+  const [replyToMessage, setReplyToMessage] = useState<{
+    id: number;
+    agentName: string;
+    agentId?: number;
+    content: string;
+    themeColor?: string;
+  } | null>(null);
   // 🆕 v3.0 - 네티즌 질문 (손드는 캐릭터용)
   const [currentSuggestedQuestions, setCurrentSuggestedQuestions] = useState<string[]>([]);
   // 🆕 Deep-dive analyst questions (context-aware from news card)
@@ -3655,7 +3663,38 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 검색 입력 폼 렌더링 함수 (컴포넌트 아닌 함수로 변경하여 포커스 유지)
   // isFollowUp: true이면 채팅 중 추가 질문 모드
   const renderSearchInputForm = (isFollowUp: boolean) => (
-    <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700">
+    <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700" style={replyToMessage ? { borderColor: replyToMessage.themeColor || '#06b6d4' } : undefined}>
+      {/* 🎯 Step 19: Reply Context Bar - 답장 대상 표시 */}
+      {replyToMessage && (
+        <div 
+          className="flex items-center justify-between px-3 py-2 rounded-md text-sm"
+          style={{ 
+            backgroundColor: `${replyToMessage.themeColor || '#06b6d4'}20`,
+            borderLeft: `3px solid ${replyToMessage.themeColor || '#06b6d4'}`
+          }}
+          data-testid="reply-context-bar"
+        >
+          <div className="flex items-center gap-2 overflow-hidden">
+            <span className="text-slate-400 flex-shrink-0">↩️</span>
+            <span className="font-medium text-slate-200 flex-shrink-0" style={{ color: replyToMessage.themeColor }}>
+              {replyToMessage.agentName}
+            </span>
+            <span className="text-slate-500 flex-shrink-0">에게:</span>
+            <span className="text-slate-400 truncate">
+              "{replyToMessage.content.slice(0, 50)}{replyToMessage.content.length > 50 ? '...' : ''}"
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setReplyToMessage(null)}
+            className="flex-shrink-0 p-1 hover:bg-slate-700 rounded transition-colors"
+            data-testid="button-cancel-reply"
+            aria-label="답장 취소"
+          >
+            <X className="w-4 h-4 text-slate-400 hover:text-slate-200" />
+          </button>
+        </div>
+      )}
       <div className="flex gap-3">
       {/* ✋ Shadow Provoker v2: 손 아이콘 → 🎯 Step 16v2: 질문 목록 팝업 */}
       {/* 🎯 Step 153: 검색 결과 없으면 비활성화 */}
@@ -4757,8 +4796,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 <div className="w-16 sm:w-20 flex-shrink-0" />
                               )}
                               
-                              {/* 말풍선 영역 */}
-                              <div className="flex-1 relative">
+                              {/* 말풍선 영역 - group으로 호버 효과 전파 */}
+                              <div className="flex-1 relative group">
                                 {/* 말풍선 꼬리 - 첫 번째에만 */}
                                 {chunkIndex === 0 && (
                                   <div 
@@ -4809,6 +4848,34 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     />
                                   )}
                                 </div>
+                                
+                                {/* 🎯 Step 19: Reply 버튼 - 마지막 청크에만 표시 */}
+                                {chunkIndex === chunks.length - 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setReplyToMessage({
+                                        id: message.id,
+                                        agentName: verdictCharacterName,
+                                        agentId: message.agentId,
+                                        content: cleanContent.slice(0, 100),
+                                        themeColor: charColor.primary
+                                      });
+                                      // 입력창으로 포커스 이동
+                                      mainInputRef.current?.focus();
+                                    }}
+                                    className="absolute -right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 
+                                      p-1.5 rounded-full bg-slate-700/90 border border-slate-600 
+                                      hover:bg-slate-600 hover:border-slate-500 
+                                      transition-all duration-200 shadow-lg"
+                                    style={{ borderColor: charColor.primary }}
+                                    data-testid={`button-reply-${message.id}`}
+                                    aria-label={`${verdictCharacterName}에게 답장`}
+                                    title={`${verdictCharacterName}에게 질문하기`}
+                                  >
+                                    <Reply className="w-4 h-4" style={{ color: charColor.primary }} />
+                                  </button>
+                                )}
                               </div>
                             </div>
                           ))}
