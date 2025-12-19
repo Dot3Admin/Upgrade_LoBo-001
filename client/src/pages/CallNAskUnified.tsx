@@ -4207,10 +4207,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               return (
                 <div
                   key={`${message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}
-                  className={`flex ${isUser ? 'justify-center' : 'justify-start'}`}
+                  className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
                   data-testid={`message-${message.id}`}
                 >
-                  <div className={`${isUser ? 'w-full' : 'max-w-[95%] sm:max-w-[85%]'} ${isUser ? '' : 'order-1'}`}>
+                  <div className={`${isUser ? 'max-w-[85%]' : 'max-w-[95%] sm:max-w-[85%]'} ${isUser ? '' : 'order-1'}`}>
                     {/* VERDICT 캐릭터 메시지 - Step 45: 통일된 포맷 + 캐릭터별 색상 */}
                     {isVerdictMessage && verdictCharacterName && (() => {
                       const charColor = getCharacterColor(verdictCharacterName);
@@ -4355,9 +4355,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     {!isVerdictMessage && !isAnchorTeaser && !isSystemMessage && (
                       <div
                         className={isUser ? 'user-question' : 'minimal-message assistant'}
-                        style={{ marginBottom: '8px', color: isUser ? '#a5f3fc' : undefined }}
+                        style={{ marginBottom: '8px' }}
                       >
-                        <div className={`${isUser ? '[&_p]:text-cyan-200 [&_*]:text-cyan-200' : 'prose prose-sm max-w-none dark:prose-invert'} leading-[1.6] text-[16px]`}>
+                        <div className={`${isUser ? '[&_p]:text-white [&_*]:text-white' : 'prose prose-sm max-w-none dark:prose-invert'} leading-[1.6] text-[16px]`}>
                           {/* 📚 사용자 메시지가 아닌 경우 Perplexity 스타일 인용 지원 */}
                           {isUser ? (
                             <ReactMarkdown remarkPlugins={[remarkGfm]}>
