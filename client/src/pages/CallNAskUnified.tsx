@@ -10,6 +10,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2 } from "lucide-react";
+import { NodeBar } from "@/components/NodeBar";
+import { SmartChip, type SmartChipData } from "@/components/SmartChip";
+import { DeepDivePanel } from "@/components/DeepDivePanel";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
@@ -142,6 +145,7 @@ interface Message {
   suggestionChips?: SuggestionChip[];  // 🎭 Step 46: VERDICT에서 생성한 추천 화자 칩
   sources?: MessageSources;  // 📚 Perplexity 스타일 인용 출처
   metadata?: TurnMetadata;   // 🎯 Step 74: Grounded vs Inferred 표시
+  smartChip?: SmartChipData; // 🎯 Step 13: 심화 분석 트리거 버튼 데이터
 }
 
 interface Candidate {
@@ -800,6 +804,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const isProcessingQueueRef = useRef<boolean>(false);
   const lastDisplayedIdRef = useRef<number>(0);
   
+  // 🎯 Step 13: Hybrid Contextual Summoning (NodeBar + SmartChip)
+  const [nodeBarVisible, setNodeBarVisible] = useState(false);
+  const [activeDeepDive, setActiveDeepDive] = useState<{
+    nodeId: 'time' | 'compare' | 'fact' | 'future';
+    archetype: any;
+  } | null>(null);
+  const [currentNewsCategory, setCurrentNewsCategory] = useState<string>('ECONOMY');
+  const nodeMode = currentNewsCategory === 'ENTERTAINMENT' || currentNewsCategory === 'LIFE' ? 'SOFT' : 'HARD';
+  
   // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 → 상태 기반 렌더링)
   // 'HOME': 뉴스 카드 목록 (Empty State)
   // 'CHAT': 대화 화면
@@ -1031,6 +1044,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     return () => clearTimeout(timer);
   }, [speakerChips]);
+  
+  // 🎯 Step 13: NodeBar 표시 트리거 - 3개 이상 메시지 + 로딩 완료 시
+  useEffect(() => {
+    if (displayedMessages.length >= 3 && !isWaitingForResponse) {
+      // 1.5초 딜레이 후 NodeBar 슬라이드 업
+      const timer = setTimeout(() => {
+        setNodeBarVisible(true);
+        console.log('[🎯 Step 13] NodeBar activated after first turn');
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+    // 새 AI 턴이 시작되면 DeepDive 패널 닫기 (stale briefing 방지)
+    if (isWaitingForResponse && activeDeepDive) {
+      setActiveDeepDive(null);
+    }
+  }, [displayedMessages.length, isWaitingForResponse, activeDeepDive]);
   
   // ✋ Shadow Provoker v2: CHAT 모드 진입 시 Provoker 큐 로딩
   useEffect(() => {
@@ -2965,6 +2994,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setViewMode('CHAT');
     }
     
+    // 🎯 Step 13: 새 토론 시작 시 NodeBar 리셋
+    setNodeBarVisible(false);
+    setActiveDeepDive(null);
+    
+    // 🎯 Step 13: 뉴스 카테고리 업데이트 (newsCardSnapshot.section에서 추출)
+    if (newsCardSnapshot?.section) {
+      const sectionToCategory: Record<string, string> = {
+        'money': 'ECONOMY', 'economy': 'ECONOMY', 'business': 'ECONOMY',
+        'arena': 'ECONOMY', 'stock': 'ECONOMY',
+        'kpop': 'ENTERTAINMENT', 'entertainment': 'ENTERTAINMENT', 'life': 'LIFE',
+        'politics': 'POLITICS', 'nation': 'POLITICS',
+        'tech': 'TECH', 'technology': 'TECH',
+        'popcorn': 'SOCIETY', 'society': 'SOCIETY'
+      };
+      const mappedCategory = sectionToCategory[newsCardSnapshot.section.toLowerCase()] || 'ECONOMY';
+      setCurrentNewsCategory(mappedCategory);
+      console.log(`[🎯 Step 13] News category updated: ${newsCardSnapshot.section} → ${mappedCategory}`);
+    }
+    
     const input = question.trim();
 
     // Step 28: mutation 호출 전에 직접 ID 설정 (stale closure 방지)
@@ -4113,6 +4161,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   metadata={message.metadata}
                                 />
                               </div>
+                              
+                              {/* 🎯 Step 13: Smart Chip - 심화 분석 트리거 버튼 */}
+                              {message.smartChip && (
+                                <SmartChip
+                                  chip={message.smartChip}
+                                  mode={nodeMode}
+                                  onClick={(chip) => {
+                                    console.log(`[🎯 SMART CHIP CLICK] ${chip.targetNodeId} from ${verdictCharacterName}`);
+                                    setActiveDeepDive({
+                                      nodeId: chip.targetNodeId,
+                                      archetype: {
+                                        nodeId: chip.targetNodeId,
+                                        name: chip.label,
+                                        role: chip.targetNodeId,
+                                        desc: chip.contextForNode?.slice(0, 50) || '',
+                                        icon: chip.targetNodeId === 'time' ? '🕰️' : 
+                                              chip.targetNodeId === 'compare' ? '📊' :
+                                              chip.targetNodeId === 'fact' ? '🕵️' : '⚖️',
+                                        color: chip.targetNodeId === 'time' ? '#3B82F6' : 
+                                               chip.targetNodeId === 'compare' ? '#10B981' :
+                                               chip.targetNodeId === 'fact' ? '#F59E0B' : '#8B5CF6',
+                                        sampleDialogue: chip.contextForNode || ''
+                                      }
+                                    });
+                                  }}
+                                />
+                              )}
                             </div>
                           </div>
                         </div>
@@ -4387,6 +4462,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </div>
               </div>
             )}
+
+            {/* 🎯 Step 13: NodeBar - 첫 턴 종료 후 분석 노드 버튼 표시 */}
+            <NodeBar
+              category={currentNewsCategory}
+              isVisible={nodeBarVisible && displayedMessages.length >= 3 && !isWaitingForResponse}
+              onNodeClick={(nodeId, archetype) => {
+                console.log(`[🎯 NODE CLICK] ${nodeId} selected`);
+                setActiveDeepDive({ nodeId, archetype });
+              }}
+            />
+            
+            {/* 🎯 Step 13: DeepDivePanel - 노드 클릭 시 심화 브리핑 */}
+            <DeepDivePanel
+              isOpen={!!activeDeepDive}
+              onClose={() => setActiveDeepDive(null)}
+              node={activeDeepDive?.archetype || null}
+              topic={displayedMessages[0]?.content?.slice(0, 100) || ''}
+              context={displayedMessages.slice(-3).map(m => m.content).join('\n')}
+              mode={nodeMode}
+            />
 
             {/* NODE 법적 안내 푸터 */}
             {displayedMessages.length > 0 && (

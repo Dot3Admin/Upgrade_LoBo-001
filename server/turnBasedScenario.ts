@@ -19,6 +19,7 @@ import {
   getCanonLockGuideline,
   buildReactionGuideline
 } from './reactionGuidelines';
+import { analyzeForSmartChip, type SmartChipResult } from './smartChipAnalyzer';
 
 export interface TurnContext {
   prevSpeaker: string | null;        // 이전 발언자 이름
@@ -32,6 +33,14 @@ export interface TurnContext {
   languageLevel?: number | null;     // 언어 레벨
   canonEnabled?: boolean;            // Canon Lock 활성화 여부
   strictMode?: string | null;        // Canon Lock strictMode (biblical, teacher, custom 등)
+  category?: string;                 // 🎯 Step 13: 뉴스 카테고리 (POLITICS, ECONOMY, ENTERTAINMENT 등)
+  languageCode?: string;             // 🎯 Step 13: 언어 코드 (ko, en)
+}
+
+export interface SmartChip {
+  targetNodeId: 'time' | 'compare' | 'fact' | 'future';
+  label: string;
+  contextForNode: string;
 }
 
 export interface TurnResponse {
@@ -43,6 +52,7 @@ export interface TurnResponse {
   legacyReactionType: LegacyReactionType; // 기존 시스템 호환용
   emotionalTone?: string; // 선택적 감정 톤 (한국어 12가지)
   avatarEmotion?: 'happy' | 'angry' | 'sad' | 'neutral'; // 🎭 아바타 감정 (4가지)
+  smartChip?: SmartChip; // 🎯 Step 13: Smart Chip for Deep Dive trigger
 }
 
 /**
@@ -445,15 +455,33 @@ export async function generateTurnResponse(
     
     console.log(`[🎭 아바타 감정] ${context.currentAgentName}: emotionalTone=${emotionalTone}, avatarEmotion=${avatarEmotion}`);
 
+    // 🎯 Step 13: Smart Chip 분석 (카테고리가 있는 경우에만)
+    const contentText = parsed.content || '(응답 없음)';
+    let smartChip: SmartChip | undefined;
+    
+    if (context.category) {
+      const chipResult = analyzeForSmartChip(
+        contentText,
+        context.currentAgentName,
+        context.category,
+        context.languageCode || 'ko'
+      );
+      if (chipResult) {
+        smartChip = chipResult;
+        console.log(`[🎯 SMART CHIP] ${context.currentAgentName}: ${chipResult.targetNodeId} → "${chipResult.label}"`);
+      }
+    }
+
     return {
       agentId: context.currentAgent.id,
       agentName: context.currentAgentName,
-      content: parsed.content || '(응답 없음)',
+      content: contentText,
       reactionType: reaction,
       reactionCategory: category,
       legacyReactionType: legacyType,
       emotionalTone,
-      avatarEmotion
+      avatarEmotion,
+      smartChip
     };
   } catch (error) {
     console.error(`[턴 기반 생성 오류] ${context.currentAgentName}:`, error);

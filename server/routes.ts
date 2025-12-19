@@ -1166,6 +1166,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // ============================================================
+  // 🎯 Step 13: Node Archetype API (Smart Chip & Deep Dive)
+  // ============================================================
+  
+  // GET /api/node-archetypes - 카테고리별 분석 노드 반환
+  app.get('/api/node-archetypes', async (req, res) => {
+    try {
+      const { generateNodeBarData, shouldShowNodeBar } = await import('./smartChipAnalyzer');
+      const { getNodeMode, NODE_ARCHETYPES, NODE_IDS } = await import('./config/nodes');
+      
+      const category = (req.query.category as string) || 'ECONOMY';
+      const turnIndex = parseInt(req.query.turnIndex as string) || 0;
+      const totalTurns = parseInt(req.query.totalTurns as string) || 3;
+      
+      const mode = getNodeMode(category);
+      const nodeBar = generateNodeBarData(category, '');
+      const shouldShow = shouldShowNodeBar(turnIndex, totalTurns);
+      
+      res.json({
+        success: true,
+        mode,
+        category,
+        shouldShowNodeBar: shouldShow,
+        nodes: nodeBar
+      });
+    } catch (error) {
+      console.error('[Node Archetypes API] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to get node archetypes' });
+    }
+  });
+
+  // ============================================================
   // 🎭 Shadow Provoker v2 API (음지 떡밥 시스템)
   // ============================================================
   
@@ -1455,7 +1486,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // v2: newsSources 우선 사용 (Grounded 생성)
       const items = await generateProvokerBatch({
-        newsSources: hasEffectiveNewsSources ? effectiveNewsSources.slice(0, 10) : undefined,
+        newsSources: hasEffectiveNewsSources && effectiveNewsSources ? effectiveNewsSources.slice(0, 10) : undefined,
         topics: hasTopics && !hasEffectiveNewsSources ? topics.slice(0, 10) : undefined,
         category,
         lang: lang || 'ko',

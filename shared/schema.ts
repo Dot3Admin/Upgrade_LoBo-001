@@ -743,6 +743,7 @@ export const groupChatMessages = pgTable("group_chat_messages", {
   sources: jsonb("sources"), // Google Search 출처 [{title: string, url: string}]
   emotion: varchar("emotion", { length: 20 }).default("neutral"), // 🎭 감정 태그: happy, angry, sad, neutral
   suggestionChips: jsonb("suggestion_chips"), // 🎭 Step 46: 추천 화자 칩 [{name, title, action, desc}]
+  smartChip: jsonb("smart_chip"), // 🎯 Step 13: Smart Chip 트리거 {targetNodeId, label, contextForNode}
   createdAt: timestamp("created_at").defaultNow(),
 });
 
