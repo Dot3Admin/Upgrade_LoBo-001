@@ -821,17 +821,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const hasFetchedInterventionRef = useRef(false);
   
   // 🎯 Step 16 v2: embedCode 변경 시 난입 상태 리셋
-  const prevEmbedCodeRef = useRef(embedCode);
+  const prevEmbedCodeRef = useRef<string | null>(null);
   useEffect(() => {
-    if (prevEmbedCodeRef.current !== embedCode) {
+    if (prevEmbedCodeRef.current !== null && prevEmbedCodeRef.current !== embedCode) {
       console.log(`[🎯 Step 16 v2] embedCode changed: resetting intervention state`);
-      prevEmbedCodeRef.current = embedCode;
       setInterventionCards([]);
       setInterventionVisible(false);
       setActivatedNodeIds(new Set());
       setNodeResponses(new Map());
       hasFetchedInterventionRef.current = false;
     }
+    prevEmbedCodeRef.current = embedCode;
   }, [embedCode]);
   
   // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 → 상태 기반 렌더링)
@@ -839,6 +839,28 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 'CHAT': 대화 화면
   const [viewMode, setViewMode] = useState<'HOME' | 'CHAT'>('HOME');
   const viewModeRef = useRef<'HOME' | 'CHAT'>('HOME');
+  
+  // 🎯 Step 16 v2 Fix: viewMode가 CHAT으로 전환될 때 난입 상태 리셋 (기존 대화방 입장 포함)
+  const prevViewModeRef = useRef<'HOME' | 'CHAT' | null>(null);
+  useEffect(() => {
+    if (prevViewModeRef.current !== viewMode) {
+      // HOME → CHAT 전환 시 난입 상태 리셋하여 기존 대화방에서도 말풍선 표시
+      if (prevViewModeRef.current === 'HOME' && viewMode === 'CHAT') {
+        console.log(`[🎯 Step 16 v2] viewMode changed to CHAT: resetting intervention fetch flag`);
+        hasFetchedInterventionRef.current = false;
+      }
+      // CHAT → HOME 전환 시 (홈으로 돌아갈 때) 전체 리셋
+      if (prevViewModeRef.current === 'CHAT' && viewMode === 'HOME') {
+        console.log(`[🎯 Step 16 v2] viewMode changed to HOME: resetting all intervention state`);
+        setInterventionCards([]);
+        setInterventionVisible(false);
+        setActivatedNodeIds(new Set());
+        setNodeResponses(new Map());
+        hasFetchedInterventionRef.current = false;
+      }
+      prevViewModeRef.current = viewMode;
+    }
+  }, [viewMode]);
   
   // 🔑 Step 126: 세션 기반 캐시 분리 - 각 대화방마다 고유한 chatSessionId
   // 새 대화 시작 시 갱신되어 이전 대화방 캐시와 분리됨
