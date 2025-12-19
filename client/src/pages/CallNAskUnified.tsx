@@ -3337,9 +3337,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   };
 
   // 🎬 Step 44 Fix: displayedMessages 변경 시 스크롤 (순차 표시와 연동)
+  // 🎯 Step 16v2: 앵커 티저 교체 시에는 스크롤하지 않음 (화면 흔들림 방지)
+  // 인디케이터(isWaitingForResponse)가 표시될 때만 스크롤
+  const prevMessageCountRef = useRef(0);
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const currentCount = displayedMessages.length;
+    const prevCount = prevMessageCountRef.current;
+    
+    // 메시지 개수가 실제로 증가했을 때만 스크롤 (교체는 스크롤 안함)
+    if (currentCount > prevCount) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+    prevMessageCountRef.current = currentCount;
   }, [displayedMessages]);
+  
+  // 🎯 Step 16v2: 인디케이터 표시 시 스크롤
+  useEffect(() => {
+    if (isWaitingForResponse) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [isWaitingForResponse]);
 
   // Step 28+32: ID 기반 로딩 종료 - 저장된 ID보다 큰 AI 메시지가 도착하면 로딩 종료
   // 핵심: lastMessage.id > lastMessageIdWhenSent AND 마지막이 AI 응답
