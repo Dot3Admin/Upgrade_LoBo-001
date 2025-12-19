@@ -4271,91 +4271,119 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 >
                   <div className={`${isRightAligned ? 'max-w-[85%]' : 'max-w-[95%] sm:max-w-[85%]'} ${isRightAligned ? '' : 'order-1'}`}>
                     {/* VERDICT 캐릭터 메시지 - Step 45: 통일된 포맷 + 캐릭터별 색상 */}
+                    {/* 🎯 Step 16v2: 긴 메시지는 2-3개 말풍선으로 분할 */}
                     {isVerdictMessage && verdictCharacterName && (() => {
                       const charColor = getCharacterColor(verdictCharacterName);
                       const { displayName, role } = parseCharacterForAvatar(verdictCharacterName);
+                      
+                      // 메시지 내용 정리 및 분할
+                      let cleanContent = message.content;
+                      cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
+                      cleanContent = cleanContent.trim();
+                      
+                      // 단락으로 분할 (빈 줄 기준)
+                      const paragraphs = cleanContent.split(/\n\n+/).filter(p => p.trim());
+                      
+                      // 긴 메시지인 경우에만 분할 (300자 이상 또는 3단락 이상)
+                      const shouldSplit = cleanContent.length > 300 && paragraphs.length >= 2;
+                      
+                      // 분할할 경우 2-3개의 청크로 나눔
+                      const chunks: string[] = [];
+                      if (shouldSplit) {
+                        const chunkSize = Math.ceil(paragraphs.length / Math.min(3, Math.ceil(paragraphs.length / 2)));
+                        for (let i = 0; i < paragraphs.length; i += chunkSize) {
+                          chunks.push(paragraphs.slice(i, i + chunkSize).join('\n\n'));
+                        }
+                      } else {
+                        chunks.push(cleanContent);
+                      }
+                      
                       return (
-                        <div className="flex items-start gap-2 sm:gap-3">
-                          {/* 아바타 영역 - 이름 + 역할 표시 */}
-                          <div className="flex flex-col items-center flex-shrink-0 w-16 sm:w-20">
-                            {/* 색상 테두리가 있는 아바타 - 이름 표시 */}
-                            <div 
-                              className="w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-white font-bold shadow-md px-1"
-                              style={{ 
-                                backgroundColor: charColor.primary,
-                                border: `3px solid ${charColor.primary}`,
-                                fontSize: displayName.length <= 2 ? '1rem' : displayName.length <= 4 ? '0.7rem' : '0.6rem'
-                              }}
-                            >
-                              {displayName}
-                            </div>
-                            {/* 역할 표시 */}
-                            {role && (
-                              <span 
-                                className="mt-1 text-[16px] font-medium text-center leading-tight max-w-[80px] sm:max-w-[100px] line-clamp-2"
-                                style={{ color: charColor.primary }}
-                              >
-                                {role}
-                              </span>
-                            )}
-                          </div>
-                          
-                          {/* 말풍선 영역 - 캐릭터별 색상 */}
-                          <div className="flex-1 relative">
-                            {/* 말풍선 꼬리 */}
-                            <div 
-                              className="absolute left-0 top-5 w-0 h-0 border-t-[8px] border-t-transparent border-b-[8px] border-b-transparent border-r-[10px] -translate-x-full"
-                              style={{ borderRightColor: charColor.light }}
-                            />
-                            <div
-                              className="rounded-2xl rounded-tl-sm px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100"
-                              style={{ 
-                                backgroundColor: charColor.light,
-                                borderColor: charColor.border
-                              }}
-                            >
-                              {/* 📚 Perplexity 스타일 인용 지원 */}
-                              <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
-                                <CitationContent
-                                  content={(() => {
-                                    let cleanContent = message.content;
-                                    cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
-                                    return cleanContent.trim();
-                                  })()}
-                                  languageCode={countryConfig.languageCode}
-                                  sources={message.sources}
-                                  metadata={message.metadata}
-                                />
-                              </div>
-                              
-                              {/* 🎯 Step 13: Smart Chip - 심화 분석 트리거 버튼 */}
-                              {message.smartChip && message.smartChip.targetNodeId && message.smartChip.label && (
-                                <SmartChip
-                                  chip={message.smartChip}
-                                  mode={nodeMode}
-                                  onClick={(chip) => {
-                                    console.log(`[🎯 SMART CHIP CLICK] ${chip.targetNodeId} from ${verdictCharacterName}`);
-                                    setActiveDeepDive({
-                                      nodeId: chip.targetNodeId,
-                                      archetype: {
-                                        nodeId: chip.targetNodeId,
-                                        name: chip.label,
-                                        role: chip.targetNodeId,
-                                        desc: chip.contextForNode?.slice(0, 50) || '',
-                                        icon: chip.targetNodeId === 'time' ? '🕰️' : 
-                                              chip.targetNodeId === 'compare' ? '📊' :
-                                              chip.targetNodeId === 'fact' ? '🕵️' : '⚖️',
-                                        color: chip.targetNodeId === 'time' ? '#3B82F6' : 
-                                               chip.targetNodeId === 'compare' ? '#10B981' :
-                                               chip.targetNodeId === 'fact' ? '#F59E0B' : '#8B5CF6',
-                                        sampleDialogue: chip.contextForNode || ''
-                                      }
-                                    });
-                                  }}
-                                />
+                        <div className="flex flex-col gap-2">
+                          {chunks.map((chunk, chunkIndex) => (
+                            <div key={chunkIndex} className="flex items-start gap-2 sm:gap-3">
+                              {/* 아바타 영역 - 첫 번째 말풍선에만 표시 */}
+                              {chunkIndex === 0 ? (
+                                <div className="flex flex-col items-center flex-shrink-0 w-16 sm:w-20">
+                                  <div 
+                                    className="w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-white font-bold shadow-md px-1"
+                                    style={{ 
+                                      backgroundColor: charColor.primary,
+                                      border: `3px solid ${charColor.primary}`,
+                                      fontSize: displayName.length <= 2 ? '1rem' : displayName.length <= 4 ? '0.7rem' : '0.6rem'
+                                    }}
+                                  >
+                                    {displayName}
+                                  </div>
+                                  {role && (
+                                    <span 
+                                      className="mt-1 text-[16px] font-medium text-center leading-tight max-w-[80px] sm:max-w-[100px] line-clamp-2"
+                                      style={{ color: charColor.primary }}
+                                    >
+                                      {role}
+                                    </span>
+                                  )}
+                                </div>
+                              ) : (
+                                /* 아바타 자리 빈 공간 유지 */
+                                <div className="w-16 sm:w-20 flex-shrink-0" />
                               )}
+                              
+                              {/* 말풍선 영역 */}
+                              <div className="flex-1 relative">
+                                {/* 말풍선 꼬리 - 첫 번째에만 */}
+                                {chunkIndex === 0 && (
+                                  <div 
+                                    className="absolute left-0 top-5 w-0 h-0 border-t-[8px] border-t-transparent border-b-[8px] border-b-transparent border-r-[10px] -translate-x-full"
+                                    style={{ borderRightColor: charColor.light }}
+                                  />
+                                )}
+                                <div
+                                  className={`rounded-2xl ${chunkIndex === 0 ? 'rounded-tl-sm' : ''} px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100`}
+                                  style={{ 
+                                    backgroundColor: charColor.light,
+                                    borderColor: charColor.border
+                                  }}
+                                >
+                                  <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
+                                    <CitationContent
+                                      content={chunk}
+                                      languageCode={countryConfig.languageCode}
+                                      sources={message.sources}
+                                      metadata={message.metadata}
+                                    />
+                                  </div>
+                                  
+                                  {/* Smart Chip - 마지막 말풍선에만 표시 */}
+                                  {chunkIndex === chunks.length - 1 && message.smartChip && message.smartChip.targetNodeId && message.smartChip.label && (
+                                    <SmartChip
+                                      chip={message.smartChip}
+                                      mode={nodeMode}
+                                      onClick={(chip) => {
+                                        console.log(`[🎯 SMART CHIP CLICK] ${chip.targetNodeId} from ${verdictCharacterName}`);
+                                        setActiveDeepDive({
+                                          nodeId: chip.targetNodeId,
+                                          archetype: {
+                                            nodeId: chip.targetNodeId,
+                                            name: chip.label,
+                                            role: chip.targetNodeId,
+                                            desc: chip.contextForNode?.slice(0, 50) || '',
+                                            icon: chip.targetNodeId === 'time' ? '🕰️' : 
+                                                  chip.targetNodeId === 'compare' ? '📊' :
+                                                  chip.targetNodeId === 'fact' ? '🕵️' : '⚖️',
+                                            color: chip.targetNodeId === 'time' ? '#3B82F6' : 
+                                                   chip.targetNodeId === 'compare' ? '#10B981' :
+                                                   chip.targetNodeId === 'fact' ? '#F59E0B' : '#8B5CF6',
+                                            sampleDialogue: chip.contextForNode || ''
+                                          }
+                                        });
+                                      }}
+                                    />
+                                  )}
+                                </div>
+                              </div>
                             </div>
-                          </div>
+                          ))}
                         </div>
                       );
                     })()}
