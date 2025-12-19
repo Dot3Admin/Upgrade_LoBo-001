@@ -3497,12 +3497,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             
             <div className="p-2 space-y-1">
               {/* 🎯 Step 16v2: 심층 분석 노드 질문 */}
-              <p className="px-2 py-1 text-xs text-cyan-400 font-medium">🔍 심층 분석</p>
               {(teaserCards.length > 0 ? teaserCards : [
-                { node_id: 'compare', icon: '📊', name: '비교 분석', text: '다른 사례와 비교하면 어떤 차이가 있을까?', color: '#10B981' },
-                { node_id: 'fact', icon: '🕵️', name: '팩트 체크', text: '이 주장의 근거가 실제로 맞는지 확인해줘', color: '#F59E0B' },
-                { node_id: 'time', icon: '🕰️', name: '타임라인', text: '지금까지의 경과를 시간순으로 정리해줘', color: '#3B82F6' },
-                { node_id: 'future', icon: '⚖️', name: '시나리오', text: '앞으로 어떻게 전개될 수 있을까?', color: '#8B5CF6' }
+                { node_id: 'compare', icon: '📊', name: '비교 분석관', text: '다른 사례와 비교하면 어떤 차이가 있을까?', color: '#10B981' },
+                { node_id: 'fact', icon: '🕵️', name: '팩트 체커', text: '이 주장의 근거가 실제로 맞는지 확인해줘', color: '#F59E0B' },
+                { node_id: 'time', icon: '🕰️', name: '타임키퍼', text: '지금까지의 경과를 시간순으로 정리해줘', color: '#3B82F6' },
+                { node_id: 'future', icon: '⚖️', name: '시나리오 작가', text: '앞으로 어떻게 전개될 수 있을까?', color: '#8B5CF6' }
               ]).map((card) => (
                 <button
                   key={card.node_id}
@@ -3525,7 +3524,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {currentSuggestedQuestions.length > 0 && (
                 <>
                   <div className="border-t border-slate-700 my-2" />
-                  <p className="px-2 py-1 text-xs text-amber-400 font-medium">🔥 날카로운 질문</p>
                   {currentSuggestedQuestions.slice(0, 10).map((question, idx) => {
                     // 질문 내용에 따라 카테고리 아이콘 자동 매핑 (한국어/영어 지원)
                     const getCategoryIcon = (q: string): { icon: string; category: string } => {
@@ -3570,7 +3568,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       if (lower.includes('여론') || lower.includes('반응') || lower.includes('댓글') || lower.includes('빡친') ||
                           lower.includes('public') || lower.includes('opinion') || lower.includes('outrage') || lower.includes('reaction'))
                         return { icon: '💬', category: '여론' };
-                      return { icon: '❓', category: '질문' };
+                      // 기본값: 가상 닉네임 생성
+                      const nicknames = ['궁금러', '진실추적자', '팩트러버', '현실주의자', '냉철한눈', '진지러', '분석맨', '현장파', '촌철살인', '레전드'];
+                      return { icon: '💭', category: nicknames[idx % nicknames.length] };
                     };
                     
                     const { icon, category } = getCategoryIcon(question);
