@@ -6754,7 +6754,7 @@ export async function setupDocumentFix(app: Express) {
   app.post('/api/embed/:embedCode/scenario', async (req: any, res) => {
     try {
       const embedCode = req.params.embedCode;
-      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo } = req.body;
+      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId } = req.body;
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
       
@@ -7033,9 +7033,11 @@ export async function setupDocumentFix(app: Express) {
               [];
             
             if (cachedSuggestedQuestions.length > 0) {
-              console.log(`[🔮 Step 160] Broadcasting ${cachedSuggestedQuestions.length} cached suggested questions`);
+              console.log(`[🔮 Step 160] Broadcasting ${cachedSuggestedQuestions.length} cached suggested questions (clientRequestId=${clientRequestId || 'none'})`);
               broadcastGroupChatStatus(groupChatId, 'suggested_questions', {
-                questions: cachedSuggestedQuestions
+                questions: cachedSuggestedQuestions,
+                clientRequestId: clientRequestId || null,  // 🎯 Task 3: 추천 질문 매칭용
+                groupChatId
               });
             } else {
               console.log(`[🔮 Step 160] ⚠️ No suggestedQuestions available for cached debate`);
@@ -8228,9 +8230,11 @@ export async function setupDocumentFix(app: Express) {
           
           // 🆕 LLM이 생성한 추천 질문을 SSE로 프론트엔드에 전달
           if (debateScenario.suggestedQuestions && debateScenario.suggestedQuestions.length > 0) {
-            console.log(`[🔮 SuggestedQuestions SSE] Broadcasting ${debateScenario.suggestedQuestions.length} questions`);
+            console.log(`[🔮 SuggestedQuestions SSE] Broadcasting ${debateScenario.suggestedQuestions.length} questions (clientRequestId=${clientRequestId || 'none'})`);
             broadcastGroupChatStatus(groupChat.id, 'suggested_questions', {
-              questions: debateScenario.suggestedQuestions
+              questions: debateScenario.suggestedQuestions,
+              clientRequestId: clientRequestId || null,  // 🎯 Task 3: 추천 질문 매칭용
+              groupChatId: groupChat.id
             });
           }
           

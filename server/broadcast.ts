@@ -115,10 +115,11 @@ const typingStatusCache = new Map<string, { status: string, timestamp: number }>
 const TYPING_STATUS_THROTTLE = 500; // 500ms 내 동일한 상태는 중복 차단
 
 // Broadcast group chat status updates with enhanced duplicate prevention
+// 🎯 Task 3: clientRequestId 추가 (추천 질문 매칭용)
 export function broadcastGroupChatStatus(
   groupChatId: number, 
   status: 'typing_start' | 'typing_end' | 'suggested_questions', 
-  extraData?: {name?: string, icon?: string, backgroundColor?: string, questions?: string[]}
+  extraData?: {name?: string, icon?: string, backgroundColor?: string, questions?: string[], clientRequestId?: string | null, groupChatId?: number}
 ) {
   const statusKey = `${groupChatId}_${status}`;
   const now = Date.now();
@@ -151,7 +152,8 @@ export function broadcastGroupChatStatus(
     groupChatId,
     status,
     botInfo: extraData?.name ? { name: extraData.name, icon: extraData.icon, backgroundColor: extraData.backgroundColor } : undefined,
-    questions: extraData?.questions
+    questions: extraData?.questions,
+    clientRequestId: extraData?.clientRequestId  // 🎯 Task 3: 추천 질문 매칭용
   }, eventKey);
 }
 

@@ -867,6 +867,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎯 Step 160: 추천 질문 수신 시점 추적 (grace period용)
   // 🎯 Step 160-FIX: sessionStorage에서 복원한 경우 해당 시점으로 초기화
   const suggestedQuestionsReceivedAtRef = useRef<number>(restoredQuestionsData.receivedAt);
+  // 🎯 Task 3: activeRequestId 기반 추천 질문 매칭
+  const activeRequestIdRef = useRef<string | null>(null);
+  const [isAwaitingSuggestedQuestions, setIsAwaitingSuggestedQuestions] = useState(false);
+  const suggestedQuestionsFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 🆕 Deep-dive analyst questions (context-aware from news card)
   const [currentDeepDiveQuestions, setCurrentDeepDiveQuestions] = useState<Array<{
     id: string;
@@ -973,11 +977,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }, []);
   
   // 🆕 LLM이 생성한 추천 질문 SSE 이벤트 수신 리스너
+  // 🎯 Task 3: clientRequestId 기반 매칭으로 업그레이드
   useEffect(() => {
     const handleSuggestedQuestions = (e: CustomEvent<{
       groupChatId: number;
       status: string;
       questions?: string[];
+      clientRequestId?: string | null;  // 🎯 Task 3: 추천 질문 매칭용
     }>) => {
       // 'suggested_questions' 상태 이벤트만 처리
       if (e.detail.status !== 'suggested_questions') return;
@@ -985,11 +991,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 🔧 타입 안전 비교: Number()로 형변환
       const eventGroupChatId = Number(e.detail.groupChatId);
       const currentGroupChatId = Number(groupChatIdRef.current);
+      const eventRequestId = e.detail.clientRequestId;
+      const activeRequestId = activeRequestIdRef.current;
       
       console.log("%c[🔮 SUGGESTED_QUESTIONS EVENT]", "color: blue; font-size: 14px; font-weight: bold;", 
-        `eventChatId=${eventGroupChatId}, currentChatId=${currentGroupChatId}, questions=${e.detail.questions?.length || 0}`);
+        `eventChatId=${eventGroupChatId}, currentChatId=${currentGroupChatId}, questions=${e.detail.questions?.length || 0}, eventRequestId=${eventRequestId || 'none'}, activeRequestId=${activeRequestId || 'none'}`);
       
-      // groupChatId 불일치 시 무시 (NaN 체크 포함)
+      // 🎯 Task 3: clientRequestId 기반 매칭 (더 정확한 매칭)
+      if (eventRequestId && activeRequestId && eventRequestId !== activeRequestId) {
+        console.log("[SUGGESTED] dropped", { 
+          reason: "ID_MISMATCH", 
+          eventRequestId, 
+          activeRequestId 
+        });
+        return;
+      }
+      
+      // groupChatId 불일치 시 무시 (NaN 체크 포함) - 폴백 검증
       if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
         console.log(`[🔮 SSE] Ignoring suggested_questions for different chatId: expected=${currentGroupChatId}, got=${eventGroupChatId}`);
         return;
@@ -997,8 +1015,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       if (e.detail.questions && e.detail.questions.length > 0) {
         const now = Date.now();
-        console.log("%c[🔮 SSE] ✅ Updating suggestedQuestions state", "color: green; font-size: 14px; font-weight: bold;", 
-          `${e.detail.questions.length} questions:`, e.detail.questions.slice(0, 2));
+        console.log("[SUGGESTED] filled", { 
+          activeRequestId: activeRequestId || eventRequestId, 
+          count: e.detail.questions.length 
+        });
+        
+        // 🎯 Task 3: Fallback 타이머 취소 (SSE가 도착했으므로)
+        if (suggestedQuestionsFallbackTimerRef.current) {
+          clearTimeout(suggestedQuestionsFallbackTimerRef.current);
+          suggestedQuestionsFallbackTimerRef.current = null;
+        }
+        
+        // 🎯 Task 3: 대기 상태 해제
+        setIsAwaitingSuggestedQuestions(false);
         
         // 🎯 Step 160: 수신 시점 기록 (grace period 체크용)
         suggestedQuestionsReceivedAtRef.current = now;
@@ -1278,21 +1307,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }, [speakerChips]);
   
   // 🎯 Step 16: Teaser Carousel 표시 트리거 - 3개 이상 메시지 + 로딩 완료 시
+  // 🔧 Task 2: displayedMessages 참조를 useMemo로 안정화
+  const displayedMessagesCount = displayedMessages.length;
+  const firstMessageContent = displayedMessages[0]?.content?.slice(0, 200) || '';
+  const lastThreeMessages = displayedMessages.slice(-3);
+  
   useEffect(() => {
-    console.log(`[🎯 Step 16 DEBUG] Teaser trigger check: messages=${displayedMessages.length}, waiting=${isWaitingForResponse}, fetched=${hasFetchedTeaserRef.current}, viewMode=${viewMode}`);
+    // 🔧 Task 2: STATE_CHECK 로그 추가 (teaser 트리거 직전)
+    console.log("[STATE_CHECK]", { 
+      uiMessagesCount: displayedMessagesCount, 
+      groupChatId: groupChatIdRef.current, 
+      viewMode,
+      chatSessionId: chatSessionIdRef.current
+    });
+    console.log(`[🎯 Step 16 DEBUG] Teaser trigger check: messages=${displayedMessagesCount}, waiting=${isWaitingForResponse}, fetched=${hasFetchedTeaserRef.current}, viewMode=${viewMode}`);
     
     // viewMode가 CHAT일 때만 티저 표시
     if (viewMode !== 'CHAT') return;
     
-    if (displayedMessages.length >= 3 && !isWaitingForResponse && !hasFetchedTeaserRef.current) {
+    if (displayedMessagesCount >= 3 && !isWaitingForResponse && !hasFetchedTeaserRef.current) {
       console.log(`[🎯 Step 16] Conditions met! Fetching teaser hooks...`);
       hasFetchedTeaserRef.current = true;
       
       // 티저 훅 API 호출
       const fetchTeaserHooks = async () => {
         try {
-          const topic = displayedMessages[0]?.content?.slice(0, 200) || '';
-          const context = displayedMessages.slice(-3).map(m => m.content).join('\n');
+          const topic = firstMessageContent;
+          const context = lastThreeMessages.map(m => m.content).join('\n');
           
           const response = await fetch('/api/teaser-hooks', {
             method: 'POST',
@@ -1327,7 +1368,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     if (isWaitingForResponse && activeDeepDive) {
       setActiveDeepDive(null);
     }
-  }, [displayedMessages.length, isWaitingForResponse, activeDeepDive, currentNewsCategory, viewMode]);
+  }, [displayedMessagesCount, firstMessageContent, lastThreeMessages, isWaitingForResponse, activeDeepDive, currentNewsCategory, viewMode]);
   
   // ✋ Shadow Provoker v2: CHAT 모드 진입 시 Provoker 큐 로딩
   useEffect(() => {
@@ -2984,7 +3025,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎬 시나리오 기반 질문 처리 Mutation
   // 🎯 Dual-Track: displayTopic (AI Hook) + searchQuery (Original Title) 분리
   const scenarioMutation = useMutation({
-    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo }: { 
+    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId }: { 
       question: string; 
       mainCharacter?: string;
       originalTopic?: string | null;  // 🎯 Step 58: 첫 질문 (후속 질문 맥락용)
@@ -3002,6 +3043,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         agentId?: number;
         content: string; 
       };
+      clientRequestId?: string;       // 🎯 Task 3: 추천 질문 매칭용 요청 ID
     }) => {
       // 🛡️ Step 126: 요청 시작 시점의 epoch 캡처 (늦게 도착하는 응답 폐기용)
       const startEpoch = sessionEpochRef.current;
@@ -3018,7 +3060,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             'Authorization': `Bearer ${guestToken}`,
             'Origin': window.location.origin
           },
-          body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo }),
+          body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId }),
           signal: controller.signal,
         });
         if (!response.ok) {
@@ -3436,10 +3478,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     hasFetchedTeaserRef.current = false;
     setActiveDeepDive(null);
     
+    // 🎯 Task 3: activeRequestId 생성 및 대기 상태 머신 시작
+    const newRequestId = crypto.randomUUID();
+    activeRequestIdRef.current = newRequestId;
+    setIsAwaitingSuggestedQuestions(true);
+    
+    // 🎯 Task 3: Fallback 타이머 설정 (3초 후 Safe Pool 표시)
+    if (suggestedQuestionsFallbackTimerRef.current) {
+      clearTimeout(suggestedQuestionsFallbackTimerRef.current);
+    }
+    suggestedQuestionsFallbackTimerRef.current = setTimeout(() => {
+      if (activeRequestIdRef.current === newRequestId && isAwaitingSuggestedQuestions) {
+        console.log("[SUGGESTED] fallback_safe_pool", { activeRequestId: newRequestId });
+        // Safe Pool 3개 (임시 질문)
+        const safePool = [
+          "이 사안에 대해 더 자세히 알려줘",
+          "다른 관점에서 분석해줘",
+          "앞으로 어떻게 될까?"
+        ];
+        setCurrentSuggestedQuestions(safePool);
+        setIsAwaitingSuggestedQuestions(false);
+      }
+    }, 3000);
+    
     // 🧹 Ghost Data Fix: 수동 입력 질문 시에만 이전 추천 질문 초기화 (cross-room bleed 방지)
     // Speaker chip 클릭 시에는 추천 질문 유지 (chip이 사라지면 안됨)
     if (!isFromSpeakerChip) {
-      console.log("%c[RESET] Suggested Questions Cleared", "color: #ff4757; font-weight: bold;");
+      console.log("[SUGGESTED] cleared", { activeRequestId: newRequestId });
       setSuggestedQuestion(null);
       setCurrentSuggestedQuestions([]);
     }
@@ -3544,7 +3609,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       displayTopic: displayTopic,  // 🎯 Dual-Track: AI Hook for Persona
       searchQuery: searchQuery,    // 🎯 Dual-Track: Original Title for Search
       newsCardSnapshot: newsCardSnapshot,  // 📸 뉴스 카드 스냅샷 (첫 질문일 때만 저장)
-      replyTo: replyToData  // 🎯 Step 19: Threaded Reply (특정 캐릭터 직접 질문)
+      replyTo: replyToData,  // 🎯 Step 19: Threaded Reply (특정 캐릭터 직접 질문)
+      clientRequestId: newRequestId  // 🎯 Task 3: 추천 질문 매칭용
     });
   };
 
@@ -3616,6 +3682,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 전체 질문 포맷: "인물에게: 질문"
     const fullQuestion = `${characterName}에게: ${question}`;
     
+    // 🎯 Task 3: activeRequestId 생성
+    const hotTopicRequestId = crypto.randomUUID();
+    activeRequestIdRef.current = hotTopicRequestId;
+    setIsAwaitingSuggestedQuestions(true);
+    console.log("[SUGGESTED] cleared", { activeRequestId: hotTopicRequestId });
+    setCurrentSuggestedQuestions([]);
+    
     // Step 28: mutation 호출 전에 직접 ID 설정 (stale closure 방지)
     const lastMsg = messages[messages.length - 1];
     lastMessageIdWhenSent.current = lastMsg?.id ?? 0;
@@ -3636,7 +3709,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 시나리오 생성 API 호출
     // 🎯 Step 59: Hot Topic은 시스템 생성 질문이므로 Deep Search 리셋 안함
-    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName, isFromSpeakerChip: true, languageCode: countryConfig.languageCode });
+    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName, isFromSpeakerChip: true, languageCode: countryConfig.languageCode, clientRequestId: hotTopicRequestId });
   };
 
   const handleSelectAgent = async (agentId: number) => {

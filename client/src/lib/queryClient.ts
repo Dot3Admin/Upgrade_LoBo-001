@@ -1,7 +1,24 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
+// 🛡️ Task 1: 게스트/임베드 경로 감지 헬퍼
+function isGuestEmbedPath(): boolean {
+  const path = window.location.pathname;
+  return path.startsWith('/callnask/') || path.startsWith('/embed/') || path.includes('/embed');
+}
+
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
+    // 🛡️ Task 1: 게스트/임베드 모드에서 401은 무시하고 경고만 출력
+    if (res.status === 401 && isGuestEmbedPath()) {
+      console.warn("[AUTH] 401 ignored for guest/embed", { 
+        path: window.location.pathname, 
+        url: res.url,
+        isGuestEmbedPath: true 
+      });
+      // 상태 리셋하지 않고 조용히 null 반환 대신 빈 객체 반환
+      // throw하지 않음으로써 전역 에러 핸들러 방지
+      return;
+    }
     const text = (await res.text()) || res.statusText;
     throw new Error(`${res.status}: ${text}`);
   }
@@ -33,8 +50,19 @@ export const getQueryFn: <T>(options: {
       credentials: "include",
     });
 
-    if (unauthorizedBehavior === "returnNull" && res.status === 401) {
-      return null;
+    // 🛡️ Task 1: 게스트/임베드 모드에서 401은 항상 null 반환 (상태 리셋 방지)
+    if (res.status === 401) {
+      if (isGuestEmbedPath()) {
+        console.warn("[AUTH] 401 ignored for guest/embed (queryFn)", { 
+          path: window.location.pathname, 
+          queryKey: queryKey[0],
+          isGuestEmbedPath: true 
+        });
+        return null;
+      }
+      if (unauthorizedBehavior === "returnNull") {
+        return null;
+      }
     }
 
     await throwIfResNotOk(res);
