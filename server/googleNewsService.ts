@@ -2,6 +2,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { db } from './db';
 import { newsCache as newsCacheTable, newsCacheMeta, liveNewsCache } from '../shared/schema';
 import { eq } from 'drizzle-orm';
+import { moderateNewsArticle, logBlockedContent } from './services/contentModerationService';
 
 // ============================================================
 // 📰 SUMMON Content Engine v2.0 - The Big 5 Categories
@@ -1386,9 +1387,20 @@ Generate synthesis:`;
       }
     }
     
+    // 🛡️ Content Moderation: 부적절한 콘텐츠 필터링
+    const aiHook = parsed.aiHook || cluster.representativeTitle.substring(0, 40);
+    const chatQuestion = parsed.chatQuestion || `${cluster.representativeTitle}. What do you think?`;
+    
+    const moderationResult = moderateNewsArticle(aiHook, chatQuestion);
+    if (moderationResult.isBlocked) {
+      logBlockedContent('news', moderationResult.category, moderationResult.matchedTerm || '', aiHook);
+      console.log(`[🛡️ Synthesis] BLOCKED article: ${moderationResult.category} - ${moderationResult.matchedTerm}`);
+      return null;  // Skip this cluster entirely
+    }
+    
     return {
-      aiHook: parsed.aiHook || cluster.representativeTitle.substring(0, 40),
-      chatQuestion: parsed.chatQuestion || `${cluster.representativeTitle}. What do you think?`,
+      aiHook,
+      chatQuestion,
       controversyScore,
       searchQuery: cluster.representativeTitle,  // Original title for factual search
       coreQuestion: parsed.coreQuestion || parsed.chatQuestion || `${cluster.representativeTitle}?`,
