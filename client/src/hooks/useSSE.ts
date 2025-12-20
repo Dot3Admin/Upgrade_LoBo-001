@@ -338,20 +338,31 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           const callnaskMatch = currentPath.match(/^\/callnask\/(\d+)/);
           const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
+          // 🔧 타입 안전 비교: Number()로 형변환하여 숫자/문자열 불일치 방지
+          const dataGroupChatId = Number(data.groupChatId);
+          const activeIdNum = activeId ? Number(activeId) : null;
+          
           const isOnThisGroupChat = 
-            (activeId && activeId === data.groupChatId) ||
-            (groupChatMatch && parseInt(groupChatMatch[1]) === data.groupChatId) ||
-            (callnaskMatch && parseInt(callnaskMatch[1]) === data.groupChatId) ||
-            (isCallnaskUnifiedPath && !activeId) ||
+            (activeIdNum && activeIdNum === dataGroupChatId) ||
+            (groupChatMatch && parseInt(groupChatMatch[1]) === dataGroupChatId) ||
+            (callnaskMatch && parseInt(callnaskMatch[1]) === dataGroupChatId) ||
+            (isCallnaskUnifiedPath && !activeIdNum) ||
             embedMatch;
           
           if (!isOnThisGroupChat) {
             // 해당 대화방 페이지가 아니면 상태 이벤트 스킵
+            console.log(`[🔮 SSE SKIP] groupChatId 불일치 - activeId: ${activeIdNum}, dataId: ${dataGroupChatId}, status: ${data.status}`);
             return;
           }
           
           // 🎯 타이핑 상태 이벤트를 커스텀 이벤트로 전달하여 GroupChat 컴포넌트에서 처리
-          console.log(`[🎯 SSE STATUS] 그룹채팅 ${data.groupChatId} 상태: ${data.status}`);
+          console.log(`[🎯 SSE STATUS] 그룹채팅 ${dataGroupChatId} 상태: ${data.status}`);
+          
+          // 🔵 추천 질문 수신 시 특별 로그
+          if (data.status === 'suggested_questions' && data.questions) {
+            console.log("%c[🔮 SSE SUGGESTED_QUESTIONS RECEIVED]", "color: blue; font-size: 14px; font-weight: bold;", 
+              `chatId=${dataGroupChatId}, questions=${data.questions.length}개:`, data.questions.slice(0, 3));
+          }
           
           const customEvent = new CustomEvent('groupChatStatus', {
             detail: data

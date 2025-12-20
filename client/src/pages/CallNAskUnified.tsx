@@ -935,17 +935,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 'suggested_questions' 상태 이벤트만 처리
       if (e.detail.status !== 'suggested_questions') return;
       
-      const eventGroupChatId = e.detail.groupChatId;
-      const currentGroupChatId = groupChatIdRef.current;
+      // 🔧 타입 안전 비교: Number()로 형변환
+      const eventGroupChatId = Number(e.detail.groupChatId);
+      const currentGroupChatId = Number(groupChatIdRef.current);
       
-      // groupChatId 불일치 시 무시
-      if (eventGroupChatId && eventGroupChatId !== currentGroupChatId) {
+      console.log("%c[🔮 SUGGESTED_QUESTIONS EVENT]", "color: blue; font-size: 14px; font-weight: bold;", 
+        `eventChatId=${eventGroupChatId}, currentChatId=${currentGroupChatId}, questions=${e.detail.questions?.length || 0}`);
+      
+      // groupChatId 불일치 시 무시 (NaN 체크 포함)
+      if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
         console.log(`[🔮 SSE] Ignoring suggested_questions for different chatId: expected=${currentGroupChatId}, got=${eventGroupChatId}`);
         return;
       }
       
       if (e.detail.questions && e.detail.questions.length > 0) {
-        console.log(`[🔮 SSE] Received ${e.detail.questions.length} LLM-generated questions`);
+        console.log("%c[🔮 SSE] ✅ Updating suggestedQuestions state", "color: green; font-size: 14px; font-weight: bold;", 
+          `${e.detail.questions.length} questions:`, e.detail.questions.slice(0, 2));
         setCurrentSuggestedQuestions(e.detail.questions);
       }
     };
@@ -3880,20 +3885,31 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 ));
               })()}
               
-              {/* 🎯 Step 16v2+: AI 생성 추천 질문 10개 (뉴스 카드에서 가져옴) */}
+              {/* 🎯 Step 16v2+: AI 생성 추천 질문 10개 (LLM 생성 우선, 폴백 가드 적용) */}
               {(() => {
-                // 우선순위: currentSuggestedQuestions > currentNewsForBetting.suggestedQuestions > currentSectionNews[0].suggestedQuestions
+                // 🛡️ Fallback Guard: 토론 진행 중(isWaiting)일 때는 뉴스 카드 질문 사용 안 함
+                // LLM이 새로운 추천 질문을 생성할 때까지 기다림
+                const shouldBlockFallback = isWaiting;
+                
+                // 우선순위: currentSuggestedQuestions (LLM 생성) > 뉴스 카드 질문 (폴백 가드 적용 시 차단)
                 const newsSuggested = (currentNewsForBetting as any)?.suggestedQuestions;
                 const sectionFirstSuggested = currentSectionNews.length > 0 ? (currentSectionNews[0] as any)?.suggestedQuestions : null;
-                const effectiveSuggested: string[] = (currentSuggestedQuestions && currentSuggestedQuestions.length > 0)
-                  ? currentSuggestedQuestions
-                  : (newsSuggested && Array.isArray(newsSuggested) && newsSuggested.length > 0)
-                    ? newsSuggested
-                    : (sectionFirstSuggested && Array.isArray(sectionFirstSuggested) && sectionFirstSuggested.length > 0)
-                      ? sectionFirstSuggested
-                      : [];
                 
-                // console.log('[🔍 SUGGESTED RENDER] current:', currentSuggestedQuestions?.length, 'news:', newsSuggested?.length, 'sectionFirst:', sectionFirstSuggested?.length, 'effective:', effectiveSuggested?.length);
+                let effectiveSuggested: string[] = [];
+                
+                if (currentSuggestedQuestions && currentSuggestedQuestions.length > 0) {
+                  // LLM 생성 질문이 있으면 우선 사용
+                  effectiveSuggested = currentSuggestedQuestions;
+                } else if (!shouldBlockFallback) {
+                  // 폴백 가드가 비활성화된 경우에만 뉴스 카드 질문 사용
+                  if (newsSuggested && Array.isArray(newsSuggested) && newsSuggested.length > 0) {
+                    effectiveSuggested = newsSuggested;
+                  } else if (sectionFirstSuggested && Array.isArray(sectionFirstSuggested) && sectionFirstSuggested.length > 0) {
+                    effectiveSuggested = sectionFirstSuggested;
+                  }
+                }
+                
+                // console.log('[🔍 SUGGESTED RENDER] current:', currentSuggestedQuestions?.length, 'news:', newsSuggested?.length, 'blocked:', shouldBlockFallback, 'effective:', effectiveSuggested?.length);
                 
                 if (effectiveSuggested.length === 0) return null;
                 
