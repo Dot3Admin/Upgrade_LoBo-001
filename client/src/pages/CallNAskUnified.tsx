@@ -3937,34 +3937,41 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // isFollowUp: true이면 채팅 중 추가 질문 모드
   const renderSearchInputForm = (isFollowUp: boolean) => (
     <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700 safe-area-bottom" style={replyToMessage ? { borderColor: replyToMessage.themeColor || '#06b6d4' } : undefined}>
-      {/* 🎯 Step 19: Reply Context Bar - 답장 대상 표시 */}
+      {/* 🎯 Step 19v2: Reply Context Bar - 메신저 스타일 (하단 입력창 위 얇은 바) */}
       {replyToMessage && (
         <div 
-          className="flex items-center justify-between px-3 py-2 rounded-md text-sm"
+          className="flex items-center gap-2 px-2 py-1.5 rounded text-xs"
           style={{ 
-            backgroundColor: `${replyToMessage.themeColor || '#06b6d4'}20`,
-            borderLeft: `3px solid ${replyToMessage.themeColor || '#06b6d4'}`
+            backgroundColor: `${replyToMessage.themeColor || '#06b6d4'}15`,
+            borderLeft: `2px solid ${replyToMessage.themeColor || '#06b6d4'}`
           }}
           data-testid="reply-context-bar"
         >
-          <div className="flex items-center gap-2 overflow-hidden">
-            <span className="text-slate-400 flex-shrink-0">↩️</span>
-            <span className="font-medium text-slate-200 flex-shrink-0" style={{ color: replyToMessage.themeColor }}>
-              {replyToMessage.agentName}
-            </span>
-            <span className="text-slate-500 flex-shrink-0">에게:</span>
-            <span className="text-slate-400 truncate">
-              "{replyToMessage.content.slice(0, 50)}{replyToMessage.content.length > 50 ? '...' : ''}"
-            </span>
+          {/* 좌측: 아이콘 + 작성자 이름 */}
+          <div 
+            className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white"
+            style={{ backgroundColor: replyToMessage.themeColor || '#06b6d4' }}
+          >
+            {replyToMessage.agentName.charAt(0)}
           </div>
+          <span className="font-medium flex-shrink-0" style={{ color: replyToMessage.themeColor }}>
+            {replyToMessage.agentName}
+          </span>
+          
+          {/* 중앙: 인용 내용 1줄 ellipsis */}
+          <span className="text-slate-400 truncate flex-1 min-w-0">
+            {replyToMessage.content.slice(0, 40)}{replyToMessage.content.length > 40 ? '...' : ''}
+          </span>
+          
+          {/* 우측: 취소 버튼 */}
           <button
             type="button"
             onClick={() => setReplyToMessage(null)}
-            className="flex-shrink-0 p-1 hover:bg-slate-700 rounded transition-colors"
+            className="flex-shrink-0 p-0.5 hover:bg-slate-700/50 rounded transition-colors"
             data-testid="button-cancel-reply"
             aria-label="답장 취소"
           >
-            <X className="w-4 h-4 text-slate-400 hover:text-slate-200" />
+            <X className="w-3.5 h-3.5 text-slate-500 hover:text-slate-300" />
           </button>
         </div>
       )}
@@ -4187,11 +4194,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </div>
         )}
         
-        {/* 채팅 모드 placeholder */}
+        {/* 채팅 모드 placeholder - 🎯 Step 19v2: 답장 모드일 때 동적 placeholder */}
         {isFollowUp && !messageInput && (
           <div className="absolute inset-0 flex items-center px-3 pointer-events-none">
             <span className="text-base font-mono text-slate-500/60 truncate">
-              {t('followUpPlaceholder')}
+              {replyToMessage 
+                ? `${replyToMessage.agentName}에게 답장...` 
+                : t('followUpPlaceholder')}
             </span>
           </div>
         )}
@@ -5085,10 +5094,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       content: cleanContent.slice(0, 100),
                                       themeColor: charColor.primary
                                     });
-                                    // 해당 말풍선으로 스크롤 + 하이라이트
+                                    // 🎯 Step 19v2: 하이라이트만 추가, 스크롤 최소화 (화면 맥락 유지)
                                     const bubbleEl = document.querySelector(`[data-message-id="${message.id}"]`);
                                     if (bubbleEl) {
-                                      bubbleEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                      // block: 'nearest'로 변경 - 이미 보이면 스크롤 안함
+                                      bubbleEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                                       bubbleEl.classList.add('reply-highlight');
                                       setTimeout(() => bubbleEl.classList.remove('reply-highlight'), 2000);
                                     }
