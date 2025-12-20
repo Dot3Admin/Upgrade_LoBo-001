@@ -5012,13 +5012,22 @@ ${conversationContextHeader}
 
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
-## 🔮 마지막 단계: 추천 후속 질문 생성
-토론이 끝난 후, 마지막 "|||" 다음 줄에 [SUGGESTED_QUESTIONS] 태그와 함께 4개의 후속 질문을 생성하세요:
+## 🔮 ★★★ 필수: 추천 후속 질문 10개 생성 ★★★
+토론이 끝난 후, 마지막 "|||" 다음 줄에 반드시 [SUGGESTED_QUESTIONS] 태그를 작성하고 총 10개의 질문을 생성하세요!
+
 [SUGGESTED_QUESTIONS]
 📊 비교분석: (두 가지 이상을 비교하는 질문)
 🕵️ 팩트체크: (사실 검증이 필요한 질문)
 🕰️ 타임라인: (과거나 미래 시점과 비교하는 질문)
 ⚖️ 시나리오: (만약 ~라면? 가정적 질문)
+🔥 날카로운1: (이해관계자나 숨겨진 동기에 대한 질문)
+💡 날카로운2: (언론이 놓친 포인트에 대한 질문)
+🎯 날카로운3: (핵심 쟁점을 파고드는 질문)
+❓ 날카로운4: (반대 의견의 타당성에 대한 질문)
+🤔 날카로운5: (선례나 파급효과에 대한 질문)
+💬 날카로운6: (일반 시민 관점의 질문)
+
+⚠️ 중요: [SUGGESTED_QUESTIONS] 태그와 10개 질문을 반드시 출력하세요!
 
 지금 바로 토론을 시작하세요. 각 발언 끝에 "|||"를 반드시 붙이세요!`
     : `# VERDICT DEBATE SIMULATOR
@@ -5061,14 +5070,22 @@ Example:
 
 Role types: protagonist(advocate), antagonist(critic), jester(humor/satire), authority(expert/mediator)
 
-## 🔮 FINAL STEP: Generate Follow-up Questions
-After the debate ends, add a [SUGGESTED_QUESTIONS] section with 4 follow-up questions:
+## 🔮 ★★★ MANDATORY: Generate 10 Follow-up Questions ★★★
+After the debate ends, you MUST add a [SUGGESTED_QUESTIONS] section with exactly 10 questions!
+
 [SUGGESTED_QUESTIONS]
 📊 Comparator: (Compare two or more aspects)
 🕵️ Fact Checker: (Question requiring fact verification)
 🕰️ Timekeeper: (Compare past or future timeline)
 ⚖️ Scenario Writer: (What if...? hypothetical question)
+🔥 Sharp1: (Question about stakeholders or hidden motives)
+💡 Sharp2: (Question about points media missed)
+🎯 Sharp3: (Deep dive into core issues)
+❓ Sharp4: (Validity of opposing arguments)
+🤔 Sharp5: (Precedents and ripple effects)
+💬 Sharp6: (Ordinary citizen perspective)
 
+⚠️ CRITICAL: You MUST output [SUGGESTED_QUESTIONS] tag with all 10 questions!
 ⚠️ REMINDER: Write ALL dialogue in **${targetLanguageName}** ONLY. No Korean text.
 
 Start the debate now. Always end each statement with "|||"!`;
@@ -5130,7 +5147,11 @@ Start the debate now. Always end each statement with "|||"!`;
     const totalTime = Date.now() - startTime;
     console.log(`[✅ Step 100b] Raw Text 스트리밍 완료: 총 ${chunkCount}청크 (텍스트: ${textChunkCount}개), ${totalTime}ms (TTFT: ${firstChunkTime}ms)`);
     
-    // 🆕 [SUGGESTED_QUESTIONS] 섹션 분리 추출
+    // 🔍 RAW TEXT 로그: 파싱 직전에 LLM 응답 전체 출력 (디버깅용)
+    console.log(`\n[🔮 RAW TEXT BEFORE PARSING] Length: ${fullText.length} chars`);
+    console.log(`[🔮 RAW TEXT LAST 500 chars]:\n${fullText.slice(-500)}`);
+    
+    // 🆕 [SUGGESTED_QUESTIONS] 섹션 분리 추출 (10개로 확장)
     let debateText = fullText;
     let suggestedQuestions: string[] = [];
     
@@ -5143,37 +5164,59 @@ Start the debate now. Always end each statement with "|||"!`;
       const questionsSection = fullText.substring(suggestedQuestionsIndex + suggestedQuestionsMarker.length);
       
       console.log(`[🔮 SuggestedQuestions RAW] Section found, parsing...`);
-      console.log(`[🔮 SuggestedQuestions RAW] First 200 chars: ${questionsSection.substring(0, 200)}`);
+      console.log(`[🔮 SuggestedQuestions RAW] Full section:\n${questionsSection}`);
       
-      // 🔧 FINAL FIX: 앞의 하이픈, 별표, 숫자+점, 공백 등을 모두 제거한 후 이모지 감지
-      // LLM이 "- 📊 질문", "* 📊 질문", "1. 📊 질문" 등 다양한 형식으로 출력하므로
+      // 🔧 확장된 이모지 매칭: 심층 질문 4개 + 날카로운 질문 6개 = 10개
+      // 이모지 패턴: 📊🕵️🕰️⚖️ (심층) + 🔥💡🎯❓🤔💬 (날카로운)
       const questionLines = questionsSection.split('\n')
         .map(line => {
           // 앞의 마크다운 리스트 문법 제거: -, *, 1., 2., 등
           const cleaned = line.trim().replace(/^[-*]\s*/, '').replace(/^\d+\.\s*/, '').trim();
           return cleaned;
         })
-        .filter(line => line.length > 0 && /^[📊🕵️🕰️⚖️]/.test(line));
+        .filter(line => line.length > 0 && /^[📊🕵️🕰️⚖️🔥💡🎯❓🤔💬]/.test(line));
       
       console.log(`[🔮 SuggestedQuestions] Parsed ${questionLines.length} lines after cleaning`);
       
       suggestedQuestions = questionLines.map(line => {
         // "📊 비교분석: 질문내용" 형식에서 질문 부분만 추출
         const colonIndex = line.indexOf(':');
-        if (colonIndex !== -1 && colonIndex < 20) {
+        if (colonIndex !== -1 && colonIndex < 25) {
           return line.substring(colonIndex + 1).trim();
         }
         // 콜론이 없으면 이모지+레이블 부분 제거 시도
         const spaceAfterEmoji = line.indexOf(' ', 2);
-        if (spaceAfterEmoji !== -1 && spaceAfterEmoji < 15) {
+        if (spaceAfterEmoji !== -1 && spaceAfterEmoji < 20) {
           return line.substring(spaceAfterEmoji + 1).trim();
         }
         return line;
-      }).filter(q => q.length > 5);
+      }).filter(q => q.length > 5).slice(0, 10); // 최대 10개
       
       console.log(`[🔮 SuggestedQuestions FINAL] ${suggestedQuestions.length}개 추출: ${suggestedQuestions.map(q => q.substring(0, 30) + '...').join(', ')}`);
     } else {
       console.log(`[🔮 SuggestedQuestions] [SUGGESTED_QUESTIONS] marker NOT found in LLM output`);
+    }
+    
+    // 🛡️ FALLBACK: LLM이 질문을 생성하지 못한 경우 기본 10개 질문 생성
+    if (suggestedQuestions.length < 4) {
+      console.log(`[🔮 SuggestedQuestions FALLBACK] Only ${suggestedQuestions.length} questions found, generating fallback questions`);
+      const topic = question.substring(0, 50);
+      const fallbackQuestions = [
+        // 심층 질문 4개
+        `이 사안의 핵심 쟁점은 무엇인가요?`,
+        `다른 나라에서는 이 문제를 어떻게 해결했나요?`,
+        `1년 후 이 상황은 어떻게 변해 있을까요?`,
+        `만약 정반대의 결정이 내려졌다면 어떻게 됐을까요?`,
+        // 날카로운 질문 6개
+        `${topic}의 숨겨진 이해관계자는 누구인가요?`,
+        `이 결정으로 가장 손해 보는 사람은 누구인가요?`,
+        `언론이 보도하지 않는 진짜 이유가 있을까요?`,
+        `이것이 선례가 되면 어떤 문제가 생길까요?`,
+        `반대 측 주장 중 일리 있는 것은 무엇인가요?`,
+        `일반 시민에게 미치는 실질적 영향은 무엇인가요?`
+      ];
+      suggestedQuestions = fallbackQuestions;
+      console.log(`[🔮 SuggestedQuestions FALLBACK] Generated ${suggestedQuestions.length} fallback questions`);
     }
     
     // 🚀 Step 100b: Raw Text 파싱 - "|||" 구분자로 턴 분리
@@ -5335,7 +5378,7 @@ Start the debate now. Always end each statement with "|||"!`;
         chunkIndices: [i]
       })),
       fullResponseText: fullText,
-      suggestedQuestions: suggestedQuestions.length > 0 ? suggestedQuestions : undefined
+      suggestedQuestions: suggestedQuestions // 항상 배열 반환 (fallback 보장)
     };
     
     return scenario;
