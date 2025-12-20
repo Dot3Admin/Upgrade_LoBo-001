@@ -51,6 +51,7 @@ export interface VIPDebateResult {
   guest_speakers: VIPParticipant[];
   chat_log: ChatLogEntry[];
   suggestion_chips: SuggestionChip[];  // Step 181: chat_log에서 추출한 실제 발언자 목록
+  suggestedQuestions?: string[];  // 🆕 LLM이 생성한 추천 후속 질문 4개
   news_summary?: string;
   searchType?: SearchResultType;  // Step 180: 검색 품질 정보
 }
@@ -318,7 +319,8 @@ export async function generateVIPDebate(
   // Step 180: searchType에 따른 LLM 프롬프트 힌트 전달
   const isHistoricalMode = searchType === 'HISTORICAL_OFFICIAL' || searchType === 'EXPANDED_GENERAL';
   
-  const chatLog = await generateDebateDialogue(
+  // 🆕 Extract both chat_log and suggestedQuestions from dialogue result
+  const dialogueResult = await generateDebateDialogue(
     newsContent,
     ticker,
     allParticipants,
@@ -328,7 +330,7 @@ export async function generateVIPDebate(
   );
 
   // Step 180: 시스템 알림 삽입 (EXPANDED_GENERAL 또는 HISTORICAL_OFFICIAL일 때)
-  const finalChatLog = insertSystemNoticeIfNeeded(chatLog, searchType, language);
+  const finalChatLog = insertSystemNoticeIfNeeded(dialogueResult.chatLog, searchType, language);
 
   // Step 181: chat_log에서 실제 발언자 목록 추출 (중복 제거, 순서 보존)
   const suggestionChips = extractSuggestionChipsFromChatLog(finalChatLog, allParticipants, language);
@@ -341,11 +343,12 @@ export async function generateVIPDebate(
     guest_speakers: guests,
     chat_log: finalChatLog,
     suggestion_chips: suggestionChips,
+    suggestedQuestions: dialogueResult.suggestedQuestions,  // 🆕 LLM 생성 추천 질문
     news_summary: newsContent.substring(0, 200) + '...',
     searchType
   };
 
-  console.log(`[🎭 VIP DEBATE] Complete: ${finalChatLog.length} messages, ${guests.length} VIP guest(s), ${suggestionChips.length} suggestion chips, searchType: ${searchType || 'N/A'}`);
+  console.log(`[🎭 VIP DEBATE] Complete: ${finalChatLog.length} messages, ${guests.length} VIP guest(s), ${suggestionChips.length} suggestion chips, ${dialogueResult.suggestedQuestions.length} suggested questions, searchType: ${searchType || 'N/A'}`);
   
   return result;
 }
@@ -464,6 +467,12 @@ function extractSuggestionChipsFromChatLog(
  * 🎙️ Generate Debate Dialogue
  * @param isHistoricalMode Step 180: 과거 데이터 기반 토론 모드
  */
+// 🆕 Dialog result with suggested questions
+interface DialogueResult {
+  chatLog: ChatLogEntry[];
+  suggestedQuestions: string[];
+}
+
 async function generateDebateDialogue(
   newsContent: string,
   ticker: string,
@@ -471,7 +480,7 @@ async function generateDebateDialogue(
   stockData?: { currentPrice: number; changePercent: number },
   language: 'ko' | 'en' = 'ko',
   isHistoricalMode: boolean = false
-): Promise<ChatLogEntry[]> {
+): Promise<DialogueResult> {
   try {
     const model = genAI.getGenerativeModel({ 
       model: 'gemini-2.0-flash-lite',
@@ -503,18 +512,27 @@ async function generateDebateDialogue(
     
     if (!parsed || !parsed.chat_log || !Array.isArray(parsed.chat_log)) {
       console.error('[🎙️ Dialogue] Invalid response format');
-      return getDefaultDialogue(ticker, language);
+      return { chatLog: getDefaultDialogue(ticker, language), suggestedQuestions: [] };
     }
 
-    return parsed.chat_log.map((entry: any) => ({
+    const chatLog = parsed.chat_log.map((entry: any) => ({
       speaker: entry.speaker || 'Unknown',
       role: entry.role || 'Participant',
       text: entry.text || '',
       emotion: validateEmotion(entry.emotion)
     }));
+
+    // 🆕 Parse suggested questions from LLM response
+    const suggestedQuestions = Array.isArray(parsed.suggestedQuestions) 
+      ? parsed.suggestedQuestions.filter((q: any) => typeof q === 'string').slice(0, 4)
+      : [];
+
+    console.log(`[🎙️ Dialogue] Generated ${chatLog.length} messages, ${suggestedQuestions.length} suggested questions`);
+
+    return { chatLog, suggestedQuestions };
   } catch (error) {
     console.error('[🎙️ Dialogue] Error generating dialogue:', error);
-    return getDefaultDialogue(ticker, language);
+    return { chatLog: getDefaultDialogue(ticker, language), suggestedQuestions: [] };
   }
 }
 
@@ -551,6 +569,13 @@ ${guestInstruction}
 5. 도박 용어 금지 (베팅, 확률 등)
 6. 1인칭 사용 (자신을 3인칭으로 언급 금지)
 
+★★★ 추천 후속 질문 4개 필수 생성 ★★★
+토론 내용을 바탕으로 사용자가 더 궁금해할 만한 후속 질문 4개를 생성하세요:
+1. 📊 비교 분석관: 과거 사례나 경쟁사와 비교하는 질문
+2. 🕵️ 팩트 체커: 주장의 근거나 증거를 확인하는 질문
+3. 🕰️ 타임키퍼: 시간 순서나 향후 일정을 묻는 질문
+4. ⚖️ 시나리오 작가: 향후 전개 시나리오를 예측하는 질문
+
 📤 JSON 반환:
 {
   "chat_log": [
@@ -560,6 +585,12 @@ ${guestInstruction}
       "text": "발언 내용",
       "emotion": "happy | angry | sad | neutral"
     }
+  ],
+  "suggestedQuestions": [
+    "📊 과거 유사 사례와 비교하면 어떤가?",
+    "🕵️ 이 주장의 구체적 근거는?",
+    "🕰️ 앞으로의 일정은?",
+    "⚖️ 최악/최선의 시나리오는?"
   ]
 }`;
 }
@@ -597,6 +628,13 @@ ${guestInstruction}
 5. No gambling terms
 6. First person only (never refer to self in third person)
 
+★★★ MUST generate 4 suggested follow-up questions ★★★
+Based on the debate, generate 4 follow-up questions users might want to ask:
+1. 📊 Comparator: Questions comparing to past cases or competitors
+2. 🕵️ Fact Checker: Questions verifying claims or evidence
+3. 🕰️ Timekeeper: Questions about timeline or future schedule
+4. ⚖️ Scenario Writer: Questions predicting future scenarios
+
 📤 Return JSON:
 {
   "chat_log": [
@@ -606,6 +644,12 @@ ${guestInstruction}
       "text": "Statement content",
       "emotion": "happy | angry | sad | neutral"
     }
+  ],
+  "suggestedQuestions": [
+    "📊 How does this compare to past cases?",
+    "🕵️ What's the evidence for this claim?",
+    "🕰️ What's the timeline ahead?",
+    "⚖️ What are the best/worst scenarios?"
   ]
 }`;
 }
@@ -653,6 +697,7 @@ export interface ProvokerDebateResult {
   participants: VIPParticipant[];
   chat_log: ChatLogEntry[];
   suggestion_chips: SuggestionChip[];
+  suggestedQuestions?: string[];  // 🆕 LLM이 생성한 추천 후속 질문 4개
 }
 
 /**
@@ -697,8 +742,8 @@ export async function generateProvokerDebate(
 
   console.log(`[DYNAMIC CASTING] Selected ${participants.length} personas: ${participants.map(p => p.name).join(', ')}`);
 
-  // 🎯 Step 3: 토론 대화 생성
-  const chatLog = await generateCategoryDebateDialogue(
+  // 🎯 Step 3: 토론 대화 생성 (🆕 includes suggestedQuestions)
+  const dialogueResult = await generateCategoryDebateDialogue(
     provokerText,
     selectedPersonas,
     normalizedCat,
@@ -717,13 +762,22 @@ export async function generateProvokerDebate(
     isExisting: true
   }));
 
+  console.log(`[DYNAMIC CASTING] Complete: ${dialogueResult.chatLog.length} messages, ${dialogueResult.suggestedQuestions.length} suggested questions`);
+
   return {
     category,
     normalizedCategory: normalizedCat,
     participants,
-    chat_log: chatLog,
-    suggestion_chips: suggestionChips
+    chat_log: dialogueResult.chatLog,
+    suggestion_chips: suggestionChips,
+    suggestedQuestions: dialogueResult.suggestedQuestions  // 🆕 LLM 생성 추천 질문
   };
+}
+
+// 🆕 Category dialogue result with suggested questions
+interface CategoryDialogueResult {
+  chatLog: ChatLogEntry[];
+  suggestedQuestions: string[];
 }
 
 /**
@@ -736,7 +790,7 @@ async function generateCategoryDebateDialogue(
   sourceInfo?: { title?: string; url?: string },
   language: 'ko' | 'en' = 'ko',
   isShadow: boolean = false
-): Promise<ChatLogEntry[]> {
+): Promise<CategoryDialogueResult> {
   try {
     const model = genAI.getGenerativeModel({ 
       model: 'gemini-2.0-flash-lite',
@@ -756,7 +810,7 @@ async function generateCategoryDebateDialogue(
 
     if (!parsed || !parsed.chat_log || !Array.isArray(parsed.chat_log)) {
       console.error('[CATEGORY DEBATE] Invalid response format, using fallback');
-      return getDefaultCategoryDialogue(provokerText, personas, language);
+      return { chatLog: getDefaultCategoryDialogue(provokerText, personas, language), suggestedQuestions: [] };
     }
 
     // 유효성 검증 및 정제
@@ -767,13 +821,19 @@ async function generateCategoryDebateDialogue(
       emotion: validateEmotion(entry.emotion)
     })).filter((entry: ChatLogEntry) => entry.text.length > 0);
 
-    console.log(`[CATEGORY DEBATE] Generated ${validatedLog.length} dialogue entries`);
+    // 🆕 Parse suggested questions from LLM response
+    const suggestedQuestions = Array.isArray(parsed.suggestedQuestions) 
+      ? parsed.suggestedQuestions.filter((q: any) => typeof q === 'string').slice(0, 4)
+      : [];
+
+    console.log(`[CATEGORY DEBATE] Generated ${validatedLog.length} dialogue entries, ${suggestedQuestions.length} suggested questions`);
     
-    return validatedLog.length > 0 ? validatedLog : getDefaultCategoryDialogue(provokerText, personas, language);
+    const chatLog = validatedLog.length > 0 ? validatedLog : getDefaultCategoryDialogue(provokerText, personas, language);
+    return { chatLog, suggestedQuestions };
     
   } catch (error) {
     console.error('[CATEGORY DEBATE] Error:', error);
-    return getDefaultCategoryDialogue(provokerText, personas, language);
+    return { chatLog: getDefaultCategoryDialogue(provokerText, personas, language), suggestedQuestions: [] };
   }
 }
 
@@ -826,6 +886,13 @@ ${personaDescriptions}
 6. 🚫 정치인이 연예 주제에 나오면 안 됨
 7. 🚫 루머를 확정된 사실처럼 말하지 않기
 
+★★★ 추천 후속 질문 4개 필수 생성 ★★★
+토론 내용을 바탕으로 사용자가 더 궁금해할 만한 후속 질문 4개를 생성하세요:
+1. 📊 비교 분석관: 과거 사례나 유사 케이스와 비교하는 질문
+2. 🕵️ 팩트 체커: 주장의 근거나 증거를 확인하는 질문
+3. 🕰️ 타임키퍼: 시간 순서나 향후 전개를 묻는 질문
+4. ⚖️ 시나리오 작가: 향후 시나리오를 예측하는 질문
+
 📤 JSON 형식:
 {
   "chat_log": [
@@ -835,6 +902,12 @@ ${personaDescriptions}
       "text": "발언 내용",
       "emotion": "happy | angry | sad | neutral"
     }
+  ],
+  "suggestedQuestions": [
+    "📊 비교 질문 예시",
+    "🕵️ 팩트체크 질문 예시",
+    "🕰️ 타임라인 질문 예시",
+    "⚖️ 시나리오 질문 예시"
   ]
 }`;
   }
@@ -856,6 +929,13 @@ ${personaDescriptions}
 6. 🚫 Politicians should NOT appear in entertainment topics
 7. 🚫 Don't treat rumors as confirmed facts
 
+★★★ MUST generate 4 suggested follow-up questions ★★★
+Based on the debate, generate 4 follow-up questions users might want to ask:
+1. 📊 Comparator: Questions comparing to past cases or similar examples
+2. 🕵️ Fact Checker: Questions verifying claims or evidence
+3. 🕰️ Timekeeper: Questions about timeline or future developments
+4. ⚖️ Scenario Writer: Questions predicting future scenarios
+
 📤 Return JSON:
 {
   "chat_log": [
@@ -865,6 +945,12 @@ ${personaDescriptions}
       "text": "Statement content",
       "emotion": "happy | angry | sad | neutral"
     }
+  ],
+  "suggestedQuestions": [
+    "📊 Comparison question example",
+    "🕵️ Fact check question example",
+    "🕰️ Timeline question example",
+    "⚖️ Scenario question example"
   ]
 }`;
 }

@@ -3329,6 +3329,8 @@ export interface DebateScenario {
   groundingSupports?: GroundingSupport[];
   // 🎯 Step 49: 전체 응답 텍스트 (오프셋 계산용)
   fullResponseText?: string;
+  // 🆕 LLM이 생성한 추천 후속 질문 4개
+  suggestedQuestions?: string[];
 }
 
 // 기존 호환성을 위한 별칭

@@ -859,7 +859,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const prevEmbedCodeRef = useRef(embedCode);
   useEffect(() => {
     if (prevEmbedCodeRef.current !== embedCode) {
-      console.log(`[🎯 Step 16+152] embedCode changed: resetting teaser state and deep-dive questions`);
+      console.log(`[🎯 Step 16+152] embedCode changed: resetting teaser state and all suggested questions`);
       prevEmbedCodeRef.current = embedCode;
       setTeaserCards([]);
       setTeaserVisible(false);
@@ -867,6 +867,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 🎯 Step 152+153: 대화방 전환 시 추천 질문 및 검색 결과 없음 플래그 초기화
       setCurrentDeepDiveQuestions(null);
       setHasNoSearchResults(false);
+      // 🆕 Room-change Fix: 이전 뉴스 카드의 추천 질문 초기화 (cross-room bleed 방지)
+      setSuggestedQuestion(null);
+      setCurrentSuggestedQuestions([]);
     }
   }, [embedCode]);
   
