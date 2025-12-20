@@ -4873,17 +4873,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <div
                   key={`${message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}
                   className={`flex ${isRightAligned ? 'justify-end' : 'justify-start'} ${
-                    isInReplyMode 
-                      ? isSelectedForReply 
-                        ? 'sticky top-[60px] z-20 bg-slate-900/95 -mx-2 px-2 py-1 rounded-lg' 
-                        : 'opacity-50'
-                      : ''
+                    isInReplyMode && !isSelectedForReply ? 'opacity-40' : ''
                   }`}
                   data-testid={`message-${message.id}`}
                 >
+                  {/* 🎯 Step 19v13: 선택된 메시지에 sticky 스포트라이트 래퍼 적용 */}
                   <div 
                     className={`${isRightAligned ? 'max-w-[85%]' : 'max-w-[95%] sm:max-w-[85%]'} ${isRightAligned ? '' : 'order-1'} ${
-                      isSelectedForReply ? 'ring-2 ring-offset-2 ring-offset-slate-950 rounded-xl' : ''
+                      isSelectedForReply 
+                        ? 'sticky top-[60px] z-20 bg-slate-900 ring-2 ring-offset-2 ring-offset-slate-950 rounded-xl shadow-xl shadow-black/50' 
+                        : ''
                     }`}
                     style={isSelectedForReply && replyToMessage?.themeColor ? {
                       '--tw-ring-color': replyToMessage.themeColor
