@@ -5138,6 +5138,7 @@ Start the debate now. Always end each statement with "|||"!`;
     const suggestedQuestionsIndex = fullText.indexOf(suggestedQuestionsMarker);
     
     if (suggestedQuestionsIndex !== -1) {
+      console.log(`\n[LOG] 🔍 [SUGGESTED_QUESTIONS] 블록 감지됨. 파싱을 시작합니다.`);
       debateText = fullText.substring(0, suggestedQuestionsIndex);
       const questionsSection = fullText.substring(suggestedQuestionsIndex + suggestedQuestionsMarker.length);
       

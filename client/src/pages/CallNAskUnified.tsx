@@ -3333,7 +3333,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🧹 Ghost Data Fix: 수동 입력 질문 시에만 이전 추천 질문 초기화 (cross-room bleed 방지)
     // Speaker chip 클릭 시에는 추천 질문 유지 (chip이 사라지면 안됨)
     if (!isFromSpeakerChip) {
+      console.log("%c[RESET] Suggested Questions Cleared", "color: #ff4757; font-weight: bold;");
       setSuggestedQuestion(null);
+      setCurrentSuggestedQuestions([]);
     }
     
     // 🎯 Step 13: 뉴스 카테고리 업데이트 (newsCardSnapshot.section에서 추출)
@@ -3774,8 +3776,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       <div className="flex gap-3">
       {/* ✋ Shadow Provoker v2: 손 아이콘 → 🎯 Step 16v2: 질문 목록 팝업 */}
       {/* 🎯 Step 153: 검색 결과 없으면 비활성화 */}
+      {/* 🔧 FINAL FIX: key prop으로 대화방 변경 시 완전 리마운트 - SSE 구독 및 모든 내부 상태 초기화 보장 */}
       {isFollowUp && (
-        <Popover open={hasNoSearchResults ? false : showQuestionList} onOpenChange={hasNoSearchResults ? undefined : setShowQuestionList}>
+        <Popover key={`popover-${chatSessionId}-${groupChatId}`} open={hasNoSearchResults ? false : showQuestionList} onOpenChange={hasNoSearchResults ? undefined : setShowQuestionList}>
           <PopoverTrigger asChild>
             <div
               className={`flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-md border-2 
