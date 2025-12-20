@@ -3282,6 +3282,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     hasFetchedTeaserRef.current = false;
     setActiveDeepDive(null);
     
+    // 🧹 Ghost Data Fix: 메시지 전송 시 이전 추천 질문 즉시 초기화 (cross-room bleed 방지)
+    setSuggestedQuestion([]);
+    
     // 🎯 Step 13: 뉴스 카테고리 업데이트 (newsCardSnapshot.section에서 추출)
     if (newsCardSnapshot?.section) {
       const sectionToCategory: Record<string, string> = {
