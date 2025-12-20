@@ -4167,11 +4167,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </div>
         )}
         
-        {/* 채팅 모드 placeholder - 🎯 Step 19v11: 간소화 (Reply Bar가 답장 대상 표시) */}
+        {/* 채팅 모드 placeholder - 🎯 Step 19v13: 답장 모드일 때 대상 이름 표시 */}
         {isFollowUp && !messageInput && (
           <div className="absolute inset-0 flex items-center px-3 pointer-events-none">
             <span className="text-base font-mono text-slate-500/60 truncate">
-              질문을 입력하세요...
+              {replyToMessage 
+                ? `${replyToMessage.agentName}님에게 답장하기...` 
+                : '질문을 입력하세요...'}
             </span>
           </div>
         )}
@@ -4863,7 +4865,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 return null;
               }
               
-              // 🎯 Step 19v11: Reply Mode - 선택된 메시지 강조 & 다른 메시지 비활성화
+              // 🎯 Step 19v13: Reply Mode - 선택된 메시지 sticky 스포트라이트 (스크롤 허용)
               const isSelectedForReply = replyToMessage?.id === message.id;
               const isInReplyMode = !!replyToMessage;
               
@@ -4873,8 +4875,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   className={`flex ${isRightAligned ? 'justify-end' : 'justify-start'} ${
                     isInReplyMode 
                       ? isSelectedForReply 
-                        ? 'relative z-20' 
-                        : 'pointer-events-none opacity-60'
+                        ? 'sticky top-[60px] z-20 bg-slate-900/95 -mx-2 px-2 py-1 rounded-lg' 
+                        : 'opacity-50'
                       : ''
                   }`}
                   data-testid={`message-${message.id}`}
@@ -5474,60 +5476,38 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         )}
       </div>
       
-      {/* 🎯 Step 19v11: CHAT 모드 전용 고정 입력창 - Reply Bar + 입력창 통합 */}
+      {/* 🎯 Step 19v13: CHAT 모드 전용 고정 입력창 - Reply Bar 제거, z-index 강화 */}
       {viewMode === 'CHAT' && (
         <div 
-          className="fixed left-0 right-0 z-30 bg-slate-900"
+          className="fixed left-0 right-0 bg-slate-900 border-t border-slate-800"
           style={{
             bottom: 0,
             transform: viewport.isKeyboardOpen ? `translateY(-${viewport.keyboardHeight}px)` : undefined,
-            boxSizing: 'border-box'
+            boxSizing: 'border-box',
+            zIndex: 10000
           }}
           data-testid="chat-input-container"
         >
-          {/* Reply Bar - 입력창과 한 몸으로 이동 */}
+          {/* 🎯 Step 19v13: Reply Bar 제거됨 - 말풍선이 sticky로 상단에 보이므로 불필요 */}
+          {/* 답장 취소 버튼만 우상단에 작게 표시 */}
           {replyToMessage && (
-            <div 
-              className="border-t px-3 py-2"
-              style={{ 
-                borderColor: replyToMessage.themeColor || '#06b6d4',
-                backgroundColor: `${replyToMessage.themeColor || '#06b6d4'}10`
-              }}
-              data-testid="reply-bar-integrated"
-            >
-              <div className="max-w-6xl mx-auto flex items-center gap-2">
-                <Reply className="w-3.5 h-3.5 flex-shrink-0" style={{ color: replyToMessage.themeColor }} />
-                <div 
-                  className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0"
-                  style={{ backgroundColor: replyToMessage.themeColor || '#06b6d4' }}
-                >
-                  {replyToMessage.agentName.charAt(0)}
-                </div>
-                <span className="text-xs font-medium flex-shrink-0" style={{ color: replyToMessage.themeColor }}>
-                  {replyToMessage.agentName}
-                </span>
-                <span className="text-xs text-slate-400">에게 답장</span>
-                <span className="text-xs text-slate-500 truncate flex-1 min-w-0">
-                  "{replyToMessage.content.slice(0, 30)}{replyToMessage.content.length > 30 ? '...' : ''}"
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setReplyToMessage(null)}
-                  className="flex-shrink-0 p-1 hover:bg-slate-700/50 rounded transition-colors"
-                  data-testid="button-cancel-reply-integrated"
-                  aria-label="답장 취소"
-                >
-                  <X className="w-4 h-4 text-slate-400 hover:text-slate-200" />
-                </button>
-              </div>
+            <div className="absolute -top-8 right-4">
+              <button
+                type="button"
+                onClick={() => setReplyToMessage(null)}
+                className="flex items-center gap-1 px-2 py-1 bg-slate-800/90 hover:bg-slate-700 rounded-full transition-colors text-xs text-slate-400 hover:text-slate-200 border border-slate-700"
+                data-testid="button-cancel-reply-floating"
+                aria-label="답장 취소"
+              >
+                <X className="w-3 h-3" />
+                <span>취소</span>
+              </button>
             </div>
           )}
           
           {/* 입력창 */}
-          <div className={`border-t border-slate-800 ${!replyToMessage ? '' : ''}`}>
-            <div className="max-w-6xl mx-auto p-3 safe-area-bottom">
-              {renderSearchInputForm(true)}
-            </div>
+          <div className="max-w-6xl mx-auto p-3 safe-area-bottom">
+            {renderSearchInputForm(true)}
           </div>
         </div>
       )}
