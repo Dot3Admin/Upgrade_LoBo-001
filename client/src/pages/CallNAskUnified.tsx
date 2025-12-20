@@ -3897,81 +3897,86 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 
                 if (effectiveSuggested.length === 0) return null;
                 
+                // 🎨 10개 질문을 2열 그리드로 배치
+                // 심층 질문 4개: 📊🕵️🕰️⚖️ + 날카로운 질문 6개: 🔥💡🎯❓🤔💬
+                const getCategoryIcon = (q: string, idx: number): { icon: string; category: string } => {
+                  const lower = q.toLowerCase();
+                  // 💰 돈/손익
+                  if (lower.includes('돈') || lower.includes('물리') || lower.includes('손해') || lower.includes('이익') || lower.includes('가격') || lower.includes('주가') ||
+                      lower.includes('money') || lower.includes('profit') || lower.includes('buy') || lower.includes('sell') || lower.includes('price') || lower.includes('cost'))
+                    return { icon: '💰', category: '돈/손익' };
+                  // 🎯 타이밍/의도
+                  if (lower.includes('왜 하필') || lower.includes('타이밍') || lower.includes('의도') || lower.includes('이득 보는') ||
+                      lower.includes('why now') || lower.includes('timing') || lower.includes('benefit') || lower.includes('who gains'))
+                    return { icon: '🎯', category: '타이밍' };
+                  // 📊 팩트체크
+                  if (lower.includes('근거') || lower.includes('팩트') || lower.includes('숫자') || lower.includes('통계') || lower.includes('출처') ||
+                      lower.includes('source') || lower.includes('fact') || lower.includes('evidence') || lower.includes('data') || lower.includes('number'))
+                    return { icon: '📊', category: '팩트체크' };
+                  // ⚖️ 책임
+                  if (lower.includes('책임') || lower.includes('피해') || lower.includes('보상') || lower.includes('처벌') ||
+                      lower.includes('responsibility') || lower.includes('accountab') || lower.includes('victim') || lower.includes('compensat'))
+                    return { icon: '⚖️', category: '책임' };
+                  // 🏠 생활
+                  if (lower.includes('나한테') || lower.includes('체감') || lower.includes('생활') || lower.includes('달라') ||
+                      lower.includes('affect me') || lower.includes('impact') || lower.includes('real life') || lower.includes('my'))
+                    return { icon: '🏠', category: '생활' };
+                  // 🔄 반전
+                  if (lower.includes('오히려') || lower.includes('반대로') || lower.includes('뒤집') ||
+                      lower.includes('actually') || lower.includes('contrarian') || lower.includes('opposite') || lower.includes('overblown'))
+                    return { icon: '🔄', category: '반전' };
+                  // 😒 냉소
+                  if (lower.includes('또') || lower.includes('레퍼토리') || lower.includes('팔려고') ||
+                      lower.includes('again') || lower.includes('playbook') || lower.includes('selling') || lower.includes('same old'))
+                    return { icon: '😒', category: '냉소' };
+                  // 🔥 속보
+                  if (lower.includes('속보') || lower.includes('추가') || lower.includes('더 나온') ||
+                      lower.includes('update') || lower.includes('breaking') || lower.includes('new development') || lower.includes('latest'))
+                    return { icon: '🔥', category: '속보' };
+                  // 📢 공식입장
+                  if (lower.includes('공식') || lower.includes('입장') || lower.includes('정정') || lower.includes('발표') ||
+                      lower.includes('official') || lower.includes('statement') || lower.includes('correction') || lower.includes('response'))
+                    return { icon: '📢', category: '공식입장' };
+                  // 💬 여론
+                  if (lower.includes('여론') || lower.includes('반응') || lower.includes('댓글') || lower.includes('빡친') ||
+                      lower.includes('public') || lower.includes('opinion') || lower.includes('outrage') || lower.includes('reaction'))
+                    return { icon: '💬', category: '여론' };
+                  // 기본값: 인덱스 기반 이모지
+                  const defaultIcons = ['📊', '🕵️', '🕰️', '⚖️', '🔥', '💡', '🎯', '❓', '🤔', '💬'];
+                  const defaultCategories = ['비교분석', '팩트체크', '타임라인', '시나리오', '숨은 동기', '놓친 포인트', '핵심 쟁점', '반대 의견', '파급효과', '시민 관점'];
+                  return { icon: defaultIcons[idx % 10], category: defaultCategories[idx % 10] };
+                };
+                
                 return (
                 <>
                   <div className="border-t border-slate-700 my-2" />
-                  {effectiveSuggested.slice(0, 10).map((question: string, idx: number) => {
-                    // 질문 내용에 따라 카테고리 아이콘 자동 매핑 (한국어/영어 지원)
-                    const getCategoryIcon = (q: string): { icon: string; category: string } => {
-                      const lower = q.toLowerCase();
-                      // 💰 돈/손익
-                      if (lower.includes('돈') || lower.includes('물리') || lower.includes('손해') || lower.includes('이익') || lower.includes('가격') || lower.includes('주가') ||
-                          lower.includes('money') || lower.includes('profit') || lower.includes('buy') || lower.includes('sell') || lower.includes('price') || lower.includes('cost'))
-                        return { icon: '💰', category: '돈/손익' };
-                      // 🎯 타이밍/의도
-                      if (lower.includes('왜 하필') || lower.includes('타이밍') || lower.includes('의도') || lower.includes('이득 보는') ||
-                          lower.includes('why now') || lower.includes('timing') || lower.includes('benefit') || lower.includes('who gains'))
-                        return { icon: '🎯', category: '타이밍' };
-                      // 📊 팩트체크
-                      if (lower.includes('근거') || lower.includes('팩트') || lower.includes('숫자') || lower.includes('통계') || lower.includes('출처') ||
-                          lower.includes('source') || lower.includes('fact') || lower.includes('evidence') || lower.includes('data') || lower.includes('number'))
-                        return { icon: '📊', category: '팩트체크' };
-                      // ⚖️ 책임
-                      if (lower.includes('책임') || lower.includes('피해') || lower.includes('보상') || lower.includes('처벌') ||
-                          lower.includes('responsibility') || lower.includes('accountab') || lower.includes('victim') || lower.includes('compensat'))
-                        return { icon: '⚖️', category: '책임' };
-                      // 🏠 생활
-                      if (lower.includes('나한테') || lower.includes('체감') || lower.includes('생활') || lower.includes('달라') ||
-                          lower.includes('affect me') || lower.includes('impact') || lower.includes('real life') || lower.includes('my'))
-                        return { icon: '🏠', category: '생활' };
-                      // 🔄 반전
-                      if (lower.includes('오히려') || lower.includes('반대로') || lower.includes('뒤집') ||
-                          lower.includes('actually') || lower.includes('contrarian') || lower.includes('opposite') || lower.includes('overblown'))
-                        return { icon: '🔄', category: '반전' };
-                      // 😒 냉소
-                      if (lower.includes('또') || lower.includes('레퍼토리') || lower.includes('팔려고') ||
-                          lower.includes('again') || lower.includes('playbook') || lower.includes('selling') || lower.includes('same old'))
-                        return { icon: '😒', category: '냉소' };
-                      // 🔥 속보
-                      if (lower.includes('속보') || lower.includes('추가') || lower.includes('더 나온') ||
-                          lower.includes('update') || lower.includes('breaking') || lower.includes('new development') || lower.includes('latest'))
-                        return { icon: '🔥', category: '속보' };
-                      // 📢 공식입장
-                      if (lower.includes('공식') || lower.includes('입장') || lower.includes('정정') || lower.includes('발표') ||
-                          lower.includes('official') || lower.includes('statement') || lower.includes('correction') || lower.includes('response'))
-                        return { icon: '📢', category: '공식입장' };
-                      // 💬 여론
-                      if (lower.includes('여론') || lower.includes('반응') || lower.includes('댓글') || lower.includes('빡친') ||
-                          lower.includes('public') || lower.includes('opinion') || lower.includes('outrage') || lower.includes('reaction'))
-                        return { icon: '💬', category: '여론' };
-                      // 기본값: 가상 닉네임 생성
-                      const nicknames = ['궁금러', '진실추적자', '팩트러버', '현실주의자', '냉철한눈', '진지러', '분석맨', '현장파', '촌철살인', '레전드'];
-                      return { icon: '💭', category: nicknames[idx % nicknames.length] };
-                    };
-                    
-                    const { icon, category } = getCategoryIcon(question);
-                    
-                    return (
-                      <button
-                        key={`suggested-${idx}`}
-                        type="button"
-                        onClick={() => {
-                          handleSelectQuestion(question, false);
-                          setShowQuestionList(false);
-                        }}
-                        className="w-full text-left p-2 rounded-md hover:bg-slate-800 transition-colors group"
-                        data-testid={`question-suggested-${idx}`}
-                      >
-                        <div className="flex items-start gap-2">
-                          <span className="text-lg flex-shrink-0">{icon}</span>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium text-slate-500 mb-0.5">{category}</p>
-                            <p className="text-sm text-slate-200 group-hover:text-white line-clamp-2">{question}</p>
+                  {/* 🎨 2열 그리드 레이아웃으로 10개 버튼 배치 */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {effectiveSuggested.slice(0, 10).map((question: string, idx: number) => {
+                      const { icon, category } = getCategoryIcon(question, idx);
+                      
+                      return (
+                        <button
+                          key={`suggested-${idx}`}
+                          type="button"
+                          onClick={() => {
+                            handleSelectQuestion(question, false);
+                            setShowQuestionList(false);
+                          }}
+                          className="text-left p-1.5 rounded-md hover:bg-slate-800 transition-colors group border border-slate-700/50 hover:border-slate-600"
+                          data-testid={`question-suggested-${idx}`}
+                        >
+                          <div className="flex items-start gap-1.5">
+                            <span className="text-base flex-shrink-0">{icon}</span>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-[10px] font-medium text-slate-500 mb-0.5">{category}</p>
+                              <p className="text-xs text-slate-300 group-hover:text-white line-clamp-2">{question}</p>
+                            </div>
                           </div>
-                        </div>
-                      </button>
-                    );
-                  })}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </>
                 );
               })()}
