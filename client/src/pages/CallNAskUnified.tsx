@@ -908,6 +908,38 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     };
   }, []);
   
+  // 🆕 LLM이 생성한 추천 질문 SSE 이벤트 수신 리스너
+  useEffect(() => {
+    const handleSuggestedQuestions = (e: CustomEvent<{
+      groupChatId: number;
+      status: string;
+      questions?: string[];
+    }>) => {
+      // 'suggested_questions' 상태 이벤트만 처리
+      if (e.detail.status !== 'suggested_questions') return;
+      
+      const eventGroupChatId = e.detail.groupChatId;
+      const currentGroupChatId = groupChatIdRef.current;
+      
+      // groupChatId 불일치 시 무시
+      if (eventGroupChatId && eventGroupChatId !== currentGroupChatId) {
+        console.log(`[🔮 SSE] Ignoring suggested_questions for different chatId: expected=${currentGroupChatId}, got=${eventGroupChatId}`);
+        return;
+      }
+      
+      if (e.detail.questions && e.detail.questions.length > 0) {
+        console.log(`[🔮 SSE] Received ${e.detail.questions.length} LLM-generated questions`);
+        setCurrentSuggestedQuestions(e.detail.questions);
+      }
+    };
+    
+    window.addEventListener('groupChatStatus', handleSuggestedQuestions as EventListener);
+    
+    return () => {
+      window.removeEventListener('groupChatStatus', handleSuggestedQuestions as EventListener);
+    };
+  }, []);
+  
   // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 → 상태 기반 렌더링)
   // 'HOME': 뉴스 카드 목록 (Empty State)
   // 'CHAT': 대화 화면

@@ -5012,6 +5012,14 @@ ${conversationContextHeader}
 
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
+## 🔮 마지막 단계: 추천 후속 질문 생성
+토론이 끝난 후, 마지막 "|||" 다음 줄에 [SUGGESTED_QUESTIONS] 태그와 함께 4개의 후속 질문을 생성하세요:
+[SUGGESTED_QUESTIONS]
+📊 비교분석: (두 가지 이상을 비교하는 질문)
+🕵️ 팩트체크: (사실 검증이 필요한 질문)
+🕰️ 타임라인: (과거나 미래 시점과 비교하는 질문)
+⚖️ 시나리오: (만약 ~라면? 가정적 질문)
+
 지금 바로 토론을 시작하세요. 각 발언 끝에 "|||"를 반드시 붙이세요!`
     : `# VERDICT DEBATE SIMULATOR
 ${languageHeader}
@@ -5052,6 +5060,14 @@ Example:
 [Mary Meeker::Tech Analyst::📊::authority] Both companies have valid strategies, but the market will ultimately decide the winner. |||
 
 Role types: protagonist(advocate), antagonist(critic), jester(humor/satire), authority(expert/mediator)
+
+## 🔮 FINAL STEP: Generate Follow-up Questions
+After the debate ends, add a [SUGGESTED_QUESTIONS] section with 4 follow-up questions:
+[SUGGESTED_QUESTIONS]
+📊 Comparator: (Compare two or more aspects)
+🕵️ Fact Checker: (Question requiring fact verification)
+🕰️ Timekeeper: (Compare past or future timeline)
+⚖️ Scenario Writer: (What if...? hypothetical question)
 
 ⚠️ REMINDER: Write ALL dialogue in **${targetLanguageName}** ONLY. No Korean text.
 
@@ -5114,9 +5130,37 @@ Start the debate now. Always end each statement with "|||"!`;
     const totalTime = Date.now() - startTime;
     console.log(`[✅ Step 100b] Raw Text 스트리밍 완료: 총 ${chunkCount}청크 (텍스트: ${textChunkCount}개), ${totalTime}ms (TTFT: ${firstChunkTime}ms)`);
     
+    // 🆕 [SUGGESTED_QUESTIONS] 섹션 분리 추출
+    let debateText = fullText;
+    let suggestedQuestions: string[] = [];
+    
+    const suggestedQuestionsMarker = '[SUGGESTED_QUESTIONS]';
+    const suggestedQuestionsIndex = fullText.indexOf(suggestedQuestionsMarker);
+    
+    if (suggestedQuestionsIndex !== -1) {
+      debateText = fullText.substring(0, suggestedQuestionsIndex);
+      const questionsSection = fullText.substring(suggestedQuestionsIndex + suggestedQuestionsMarker.length);
+      
+      // 각 줄에서 질문 추출 (📊, 🕵️, 🕰️, ⚖️ 아이콘으로 시작하는 줄)
+      const questionLines = questionsSection.split('\n')
+        .map(line => line.trim())
+        .filter(line => line.length > 0 && /^[📊🕵️🕰️⚖️]/.test(line));
+      
+      suggestedQuestions = questionLines.map(line => {
+        // "📊 비교분석: 질문내용" 형식에서 질문 부분만 추출
+        const colonIndex = line.indexOf(':');
+        if (colonIndex !== -1 && colonIndex < 20) {
+          return line.substring(colonIndex + 1).trim();
+        }
+        return line;
+      }).filter(q => q.length > 5);
+      
+      console.log(`[🔮 SuggestedQuestions] ${suggestedQuestions.length}개 추출: ${suggestedQuestions.map(q => q.substring(0, 30) + '...').join(', ')}`);
+    }
+    
     // 🚀 Step 100b: Raw Text 파싱 - "|||" 구분자로 턴 분리
     // 형식: [이름::직책::아이콘::역할] 발언 내용 |||
-    const rawTurns = fullText.split('|||').map(t => t.trim()).filter(t => t.length > 0);
+    const rawTurns = debateText.split('|||').map(t => t.trim()).filter(t => t.length > 0);
     console.log(`[📝 Step 100b] Raw 턴 파싱: ${rawTurns.length}개 발견`);
     
     const turns: DebateTurn[] = [];
@@ -5272,7 +5316,8 @@ Start the debate now. Always end each statement with "|||"!`;
         text: r.snippet || '',
         chunkIndices: [i]
       })),
-      fullResponseText: fullText
+      fullResponseText: fullText,
+      suggestedQuestions: suggestedQuestions.length > 0 ? suggestedQuestions : undefined
     };
     
     return scenario;

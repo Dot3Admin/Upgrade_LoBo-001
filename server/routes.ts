@@ -8211,6 +8211,14 @@ export async function setupDocumentFix(app: Express) {
           
           console.log(`[🎭 VERDICT v2] 전체 완료: ${debateScenario.turns.length}턴, Authority: ${debateScenario.analysis?.identified_authority}`);
           
+          // 🆕 LLM이 생성한 추천 질문을 SSE로 프론트엔드에 전달
+          if (debateScenario.suggestedQuestions && debateScenario.suggestedQuestions.length > 0) {
+            console.log(`[🔮 SuggestedQuestions SSE] Broadcasting ${debateScenario.suggestedQuestions.length} questions`);
+            broadcastGroupChatStatus(groupChat.id, 'suggested_questions', {
+              questions: debateScenario.suggestedQuestions
+            });
+          }
+          
           // ═══════════════════════════════════════════════════════════════════════════════
           // 🎭 Step 84: 토론 결과 캐싱 - 첫 질문(후속 질문 아님)만 캐싱
           // ═══════════════════════════════════════════════════════════════════════════════

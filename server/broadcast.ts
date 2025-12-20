@@ -115,19 +115,25 @@ const typingStatusCache = new Map<string, { status: string, timestamp: number }>
 const TYPING_STATUS_THROTTLE = 500; // 500ms 내 동일한 상태는 중복 차단
 
 // Broadcast group chat status updates with enhanced duplicate prevention
-export function broadcastGroupChatStatus(groupChatId: number, status: 'typing_start' | 'typing_end', botInfo?: {name: string, icon?: string, backgroundColor?: string}) {
+export function broadcastGroupChatStatus(
+  groupChatId: number, 
+  status: 'typing_start' | 'typing_end' | 'suggested_questions', 
+  extraData?: {name?: string, icon?: string, backgroundColor?: string, questions?: string[]}
+) {
   const statusKey = `${groupChatId}_${status}`;
   const now = Date.now();
   
-  // 🚫 타이핑 상태 중복 방지: 짧은 시간 내 동일한 상태는 차단
-  const cachedStatus = typingStatusCache.get(statusKey);
-  if (cachedStatus && (now - cachedStatus.timestamp) < TYPING_STATUS_THROTTLE) {
-    console.log(`[🚫 TYPING THROTTLE] ${statusKey} within ${TYPING_STATUS_THROTTLE}ms - skipping`);
-    return 0;
+  // 🚫 타이핑 상태 중복 방지: 짧은 시간 내 동일한 상태는 차단 (suggested_questions는 제외)
+  if (status !== 'suggested_questions') {
+    const cachedStatus = typingStatusCache.get(statusKey);
+    if (cachedStatus && (now - cachedStatus.timestamp) < TYPING_STATUS_THROTTLE) {
+      console.log(`[🚫 TYPING THROTTLE] ${statusKey} within ${TYPING_STATUS_THROTTLE}ms - skipping`);
+      return 0;
+    }
+    
+    // 상태 캐시 업데이트
+    typingStatusCache.set(statusKey, { status, timestamp: now });
   }
-  
-  // 상태 캐시 업데이트
-  typingStatusCache.set(statusKey, { status, timestamp: now });
   
   // 🧹 오래된 타이핑 상태 정리 (1분 이상된 것들)
   for (const [key, value] of Array.from(typingStatusCache.entries())) {
@@ -136,11 +142,17 @@ export function broadcastGroupChatStatus(groupChatId: number, status: 'typing_st
     }
   }
   
+  // suggested_questions는 매번 고유한 키 사용 (throttle 우회)
+  const eventKey = status === 'suggested_questions'
+    ? `group_chat_status_${groupChatId}_${status}_${now}_${Math.random().toString(36).slice(2, 8)}`
+    : `group_chat_status_${groupChatId}_${status}_${Math.floor(now / TYPING_STATUS_THROTTLE)}`;
+  
   return broadcastWithEventId('group_chat_status', {
     groupChatId,
     status,
-    botInfo
-  }, `group_chat_status_${groupChatId}_${status}_${Math.floor(now / TYPING_STATUS_THROTTLE)}`);
+    botInfo: extraData?.name ? { name: extraData.name, icon: extraData.icon, backgroundColor: extraData.backgroundColor } : undefined,
+    questions: extraData?.questions
+  }, eventKey);
 }
 
 // 🚀 NEW: 개별 메시지 실시간 브로드캐스트 (핵심 수정)
