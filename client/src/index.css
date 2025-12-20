@@ -37,6 +37,32 @@
     overflow: hidden;
   }
 
+  /* Reply 하이라이트 애니메이션 */
+  .reply-highlight {
+    animation: reply-glow 2s ease-out forwards;
+    border-radius: 12px;
+  }
+  
+  @keyframes reply-glow {
+    0% { 
+      box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.6);
+      background-color: rgba(6, 182, 212, 0.1);
+    }
+    50% { 
+      box-shadow: 0 0 0 5px rgba(6, 182, 212, 0.4);
+      background-color: rgba(6, 182, 212, 0.08);
+    }
+    100% { 
+      box-shadow: 0 0 0 0 transparent;
+      background-color: transparent;
+    }
+  }
+  
+  /* iOS Safe Area - 하단 입력창 패딩 */
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+
   /* Windows Phone Live Tile Typography */
   .live-tile-title {
     font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;

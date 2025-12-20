@@ -941,6 +941,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [embedCode]);
   
+  // 🎯 Reply UX: Esc 키로 Reply 모드 취소
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && replyToMessage) {
+        setReplyToMessage(null);
+      }
+    };
+    
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [replyToMessage]);
+  
   // 🎯 Step 152+153+154: SSE로 전달된 동적 추천 질문 수신 리스너
   // 🎯 Step 154: groupChatId 검증 추가 - 현재 대화방의 이벤트만 처리
   useEffect(() => {
@@ -3924,7 +3936,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 검색 입력 폼 렌더링 함수 (컴포넌트 아닌 함수로 변경하여 포커스 유지)
   // isFollowUp: true이면 채팅 중 추가 질문 모드
   const renderSearchInputForm = (isFollowUp: boolean) => (
-    <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700" style={replyToMessage ? { borderColor: replyToMessage.themeColor || '#06b6d4' } : undefined}>
+    <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700 safe-area-bottom" style={replyToMessage ? { borderColor: replyToMessage.themeColor || '#06b6d4' } : undefined}>
       {/* 🎯 Step 19: Reply Context Bar - 답장 대상 표시 */}
       {replyToMessage && (
         <div 
@@ -4779,19 +4791,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
           <div className="flex-1 overflow-y-auto px-2 sm:px-4 py-4">
           <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
-            {/* NODE 시스템 안내 배너 - 고정 영역 */}
-            <div className="bg-gradient-to-r from-cyan-900/30 to-slate-900/50 border border-cyan-700/30 rounded-lg p-3 mb-4">
-              <div className="flex flex-col gap-1 text-xs">
-                <div className="flex items-center gap-2 text-cyan-400/80">
-                  <span className="text-sm">🔗</span>
-                  <span className="font-medium">Current NODE</span>
-                </div>
-                <p className="text-slate-400 leading-relaxed">
-                  이 NODE는 실존 인물이 아니며, 뉴스 및 공개 데이터를 기반으로 생성된 정보 처리 유닛입니다.
-                  출력 내용은 실제 인물의 의견과 다를 수 있으며, ASPECT(관점)에 따라 편향된 해석이 있을 수 있습니다.
-                </p>
-              </div>
-            </div>
             {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
             {displayedMessages.map((message, msgIndex) => {
               const verdictCharacterName = !message.senderName ? extractCharacterNameFromMessage(message.content) : null;
@@ -4993,7 +4992,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       const chunks = computeSemanticChunks(cleanContent);
                       
                       return (
-                        <div className="flex flex-col gap-2">
+                        <div className="flex flex-col gap-2" data-message-id={message.id}>
                           {chunks.map((chunk, chunkIndex) => (
                             <div key={chunkIndex} className="flex items-start gap-2 sm:gap-3">
                               {/* 아바타 영역 - 첫 번째 말풍선에만 표시 */}
@@ -5077,32 +5076,62 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 </div>
                                 
                                 {/* 🎯 Step 19: Reply 버튼 - 마지막 청크에만 표시 */}
-                                {chunkIndex === chunks.length - 1 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setReplyToMessage({
-                                        id: message.id,
-                                        agentName: verdictCharacterName,
-                                        agentId: message.agentId,
-                                        content: cleanContent.slice(0, 100),
-                                        themeColor: charColor.primary
-                                      });
-                                      // 입력창으로 포커스 이동
-                                      mainInputRef.current?.focus();
-                                    }}
-                                    className="absolute -right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 
-                                      p-1.5 rounded-full bg-slate-700/90 border border-slate-600 
-                                      hover:bg-slate-600 hover:border-slate-500 
-                                      transition-all duration-200 shadow-lg"
-                                    style={{ borderColor: charColor.primary }}
-                                    data-testid={`button-reply-${message.id}`}
-                                    aria-label={`${verdictCharacterName}에게 답장`}
-                                    title={`${verdictCharacterName}에게 질문하기`}
-                                  >
-                                    <Reply className="w-4 h-4" style={{ color: charColor.primary }} />
-                                  </button>
-                                )}
+                                {chunkIndex === chunks.length - 1 && (() => {
+                                  const handleReply = () => {
+                                    setReplyToMessage({
+                                      id: message.id,
+                                      agentName: verdictCharacterName,
+                                      agentId: message.agentId,
+                                      content: cleanContent.slice(0, 100),
+                                      themeColor: charColor.primary
+                                    });
+                                    // 해당 말풍선으로 스크롤 + 하이라이트
+                                    const bubbleEl = document.querySelector(`[data-message-id="${message.id}"]`);
+                                    if (bubbleEl) {
+                                      bubbleEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                      bubbleEl.classList.add('reply-highlight');
+                                      setTimeout(() => bubbleEl.classList.remove('reply-highlight'), 2000);
+                                    }
+                                    // 입력창으로 포커스 이동
+                                    mainInputRef.current?.focus();
+                                  };
+                                  
+                                  let longPressTimer: ReturnType<typeof setTimeout> | null = null;
+                                  
+                                  return (
+                                    <>
+                                      {/* Desktop: 우상단 hover 아이콘 */}
+                                      <button
+                                        type="button"
+                                        onClick={handleReply}
+                                        className="absolute right-1 -top-1 opacity-0 group-hover:opacity-100 
+                                          p-1 rounded-md bg-slate-800/90 border border-slate-600/50 
+                                          hover:bg-slate-700 hover:border-slate-500 
+                                          transition-all duration-150 shadow-sm
+                                          sm:block hidden"
+                                        style={{ borderColor: `${charColor.primary}40` }}
+                                        data-testid={`button-reply-${message.id}`}
+                                        aria-label={`${verdictCharacterName}에게 답장`}
+                                        title={`${verdictCharacterName}에게 질문하기`}
+                                      >
+                                        <Reply className="w-3 h-3" style={{ color: charColor.primary }} />
+                                      </button>
+                                      
+                                      {/* Mobile: 말풍선 하단 작은 Reply 버튼 */}
+                                      <button
+                                        type="button"
+                                        onClick={handleReply}
+                                        className="sm:hidden flex items-center gap-1 mt-1 px-2 py-0.5 text-[10px] 
+                                          text-slate-400 hover:text-slate-200 transition-colors"
+                                        data-testid={`button-reply-mobile-${message.id}`}
+                                        aria-label={`${verdictCharacterName}에게 답장`}
+                                      >
+                                        <Reply className="w-3 h-3" />
+                                        <span>답장</span>
+                                      </button>
+                                    </>
+                                  );
+                                })()}
                               </div>
                             </div>
                           ))}
