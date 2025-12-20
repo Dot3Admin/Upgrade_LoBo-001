@@ -82,8 +82,8 @@ function Router() {
   // 운영자 권한 확인
   const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
   
-  // Setup SSE for real-time updates - always call hook but only connect when authenticated
-  useSSE(isAuthenticated, user?.id);
+  // Setup SSE for real-time updates - connect when authenticated OR on guest embed paths
+  useSSE(isAuthenticated, user?.id, location);
 
   // 글로벌 프리로딩 - 인증된 사용자만
   const { data: preloadedChats, isLoading: preloadingLoading, isSuccess: preloadingSuccess } = useQuery<any>({

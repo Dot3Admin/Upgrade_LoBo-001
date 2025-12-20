@@ -49,7 +49,7 @@ function messageReducer(state: MessageState, action: MessageAction): MessageStat
   }
 }
 
-export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
+export function useSSE(isAuthenticated: boolean, currentUserId?: string, currentPath?: string) {
   const queryClient = useQueryClient();
   const eventSourceRef = useRef<EventSource | null>(null);
   const sequenceCounterRef = useRef<number>(0);
@@ -64,11 +64,20 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
   });
 
   useEffect(() => {
-    console.log('[🔄 SSE EFFECT] useEffect 실행 - isAuthenticated:', isAuthenticated, 'currentUserId:', currentUserIdRef.current);
+    // 🎯 게스트/임베드 경로 감지: callnask, embed 경로에서는 인증 없이도 SSE 연결 허용
+    const pathToCheck = currentPath || window.location.pathname;
+    const isGuestEmbedPath = pathToCheck.includes('/callnask/') || 
+                             pathToCheck.includes('/embed/') ||
+                             pathToCheck.includes('/callnask-guest') ||
+                             pathToCheck.startsWith('/callnask');
     
-    if (!isAuthenticated) {
+    const shouldConnect = isAuthenticated || isGuestEmbedPath;
+    
+    console.log('[🔄 SSE EFFECT] useEffect 실행 - isAuthenticated:', isAuthenticated, 'path:', pathToCheck, 'isGuestEmbedPath:', isGuestEmbedPath, 'shouldConnect:', shouldConnect);
+    
+    if (!shouldConnect) {
       if (eventSourceRef.current) {
-        console.log('[🔒 SSE] 인증 안됨 - 기존 연결 종료');
+        console.log('[🔒 SSE] 연결 조건 불충족 - 기존 연결 종료');
         eventSourceRef.current.close();
         eventSourceRef.current = null;
       }
@@ -354,7 +363,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string) {
       }
       dispatch({ type: 'CLEAR_ALL' });
     };
-  }, [isAuthenticated]); // Only reconnect when authentication changes
+  }, [isAuthenticated, currentPath]); // Reconnect when auth or path changes (guest mode support)
 
   useEffect(() => {
     const sortedMessages = Array.from(messageState.pendingMessages.values())
