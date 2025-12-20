@@ -3887,9 +3887,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               
               {/* 🎯 Step 16v2+: AI 생성 추천 질문 10개 (LLM 생성 우선, 폴백 가드 적용) */}
               {(() => {
-                // 🛡️ Fallback Guard: 토론 진행 중(isWaiting)일 때는 뉴스 카드 질문 사용 안 함
+                // 🛡️ Fallback Guard: 토론 진행 중(isWaitingForResponse)일 때는 뉴스 카드 질문 사용 안 함
                 // LLM이 새로운 추천 질문을 생성할 때까지 기다림
-                const shouldBlockFallback = isWaiting;
+                const shouldBlockFallback = isWaitingForResponse;
                 
                 // 우선순위: currentSuggestedQuestions (LLM 생성) > 뉴스 카드 질문 (폴백 가드 적용 시 차단)
                 const newsSuggested = (currentNewsForBetting as any)?.suggestedQuestions;
