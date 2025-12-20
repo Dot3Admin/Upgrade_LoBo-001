@@ -1940,7 +1940,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🏠 Step 123: HOME 모드일 때는 displayedMessages 업데이트 차단
     // 백그라운드에서 메시지가 들어와도 UI가 변경되지 않음
     if (viewModeRef.current === 'HOME') {
-      console.log('[🏠 Step 123] viewMode=HOME, skipping message display update');
+      // console.log('[🏠 Step 123] viewMode=HOME, skipping message display update');
       return;
     }
     
@@ -2230,27 +2230,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 🎭 자동 perspectives 로드 (첫 번째 에이전트 답변에 대해)
   useEffect(() => {
-    console.log('[🎭 PERSPECTIVES DEBUG]', {
-      embedCode,
-      messagesLength: messages.length,
-      messages: messages.map(m => ({ id: m.id, agentId: m.agentId, content: m.content?.substring(0, 30) })),
-      perspectivesByMessage,
-      loadingPerspectives
-    });
+    // console.log('[🎭 PERSPECTIVES DEBUG]', {
+    //   embedCode,
+    //   messagesLength: messages.length,
+    //   messages: messages.map(m => ({ id: m.id, agentId: m.agentId, content: m.content?.substring(0, 30) })),
+    //   perspectivesByMessage,
+    //   loadingPerspectives
+    // });
     
-    // 📚 Debug: Check sources in messages here (definitely runs)
-    const msgsWithSources = messages.filter(m => m.sources);
-    if (msgsWithSources.length > 0) {
-      console.log(`[📚 SOURCES EFFECT] Found ${msgsWithSources.length} messages with sources:`);
-      msgsWithSources.forEach(m => {
-        console.log(`  - Message ${m.id}: sources=`, m.sources);
-      });
-    } else if (messages.length > 0) {
-      console.log(`[📚 SOURCES EFFECT] No sources found in ${messages.length} messages`);
-    }
+    // 📚 Debug: Check sources in messages here (주석 처리 - 과도한 로그)
+    // const msgsWithSources = messages.filter(m => m.sources);
+    // if (msgsWithSources.length > 0) {
+    //   console.log(`[📚 SOURCES EFFECT] Found ${msgsWithSources.length} messages with sources:`);
+    //   msgsWithSources.forEach(m => {
+    //     console.log(`  - Message ${m.id}: sources=`, m.sources);
+    //   });
+    // } else if (messages.length > 0) {
+    //   console.log(`[📚 SOURCES EFFECT] No sources found in ${messages.length} messages`);
+    // }
     
     if (!embedCode || messages.length === 0) {
-      console.log('[🎭 SKIP] No embedCode or messages');
+      // console.log('[🎭 SKIP] No embedCode or messages');
       return;
     }
     
@@ -3206,12 +3206,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎭 Step 46-2 v2: 메시지에서 직접 suggestionChips 읽기 (마지막 사용자 질문 이후만 검색)
   // 🎯 Step 70 Fix: speakersLoadedRef 의존성 제거 - 메시지 suggestionChips 직접 비교
   useEffect(() => {
-    console.log(`[🎭 Step 46 ENTRY] messages=${messages.length}, isWaiting=${isWaitingForResponse}, sendPending=${sendMessageMutation.isPending}, scenarioPending=${scenarioMutation.isPending}, chips=${speakerChips.length}`);
+    // console.log(`[🎭 Step 46 ENTRY] messages=${messages.length}, isWaiting=${isWaitingForResponse}, sendPending=${sendMessageMutation.isPending}, scenarioPending=${scenarioMutation.isPending}, chips=${speakerChips.length}`);
     
     // 새 대화 시작 시 리셋 - 이미 비어있으면 setState 호출 생략 (무한 루프 방지)
     if (messages.length === 0) {
       if (speakerChips.length > 0) {
-        console.log(`[🎭 Step 46] GUARD: messages empty, resetting speakerChips`);
+        // console.log(`[🎭 Step 46] GUARD: messages empty, resetting speakerChips`);
         setSpeakerChips([]);
       }
       return;
@@ -3219,7 +3219,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 응답 대기 중이면 로드 안함
     if (isWaitingForResponse || sendMessageMutation.isPending || scenarioMutation.isPending) {
-      console.log(`[🎭 Step 46] GUARD: waiting for response, skipping`);
+      // console.log(`[🎭 Step 46] GUARD: waiting for response, skipping`);
       return;
     }
     
@@ -3243,7 +3243,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       m => m.agentName && !m.senderId && m.content && m.content.length > 50
     );
     
-    console.log(`[🎭 Step 46 v2] lastUserIdx: ${lastUserMessageIndex}, AI after: ${aiMessagesAfterQuestion.length}, speakerChips: ${speakerChips.length}`);
+    // console.log(`[🎭 Step 46 v2] lastUserIdx: ${lastUserMessageIndex}, AI after: ${aiMessagesAfterQuestion.length}, speakerChips: ${speakerChips.length}`);
     
     // 🎭 Step 46 New: 마지막 사용자 질문 이후의 메시지에서만 suggestionChips 찾기
     for (let i = messages.length - 1; i > lastUserMessageIndex; i--) {
@@ -3835,7 +3835,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       ? sectionFirstDeepDive
                       : null;
                 
-                console.log('[🔍 DEEP-DIVE RENDER] currentDeepDive:', currentDeepDiveQuestions?.length, 'newsDeepDive:', newsDeepDive?.length, 'sectionFirst:', sectionFirstDeepDive?.length, 'effective:', effectiveDeepDive?.length);
+                // console.log('[🔍 DEEP-DIVE RENDER] currentDeepDive:', currentDeepDiveQuestions?.length, 'newsDeepDive:', newsDeepDive?.length, 'sectionFirst:', sectionFirstDeepDive?.length, 'effective:', effectiveDeepDive?.length);
                 
                 const deepDiveItems = effectiveDeepDive
                   ? effectiveDeepDive.map((dq: any) => ({
@@ -3886,7 +3886,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       ? sectionFirstSuggested
                       : [];
                 
-                console.log('[🔍 SUGGESTED RENDER] current:', currentSuggestedQuestions?.length, 'news:', newsSuggested?.length, 'sectionFirst:', sectionFirstSuggested?.length, 'effective:', effectiveSuggested?.length);
+                // console.log('[🔍 SUGGESTED RENDER] current:', currentSuggestedQuestions?.length, 'news:', newsSuggested?.length, 'sectionFirst:', sectionFirstSuggested?.length, 'effective:', effectiveSuggested?.length);
                 
                 if (effectiveSuggested.length === 0) return null;
                 

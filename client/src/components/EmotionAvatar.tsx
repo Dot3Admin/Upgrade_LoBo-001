@@ -377,11 +377,11 @@ export function extractCharacterNameFromMessage(content: string): string | null 
   const match = content.match(verdictPattern);
   if (match) {
     const name = match[1].trim();
-    console.log('[EmotionAvatar] Character name extracted:', name);
+    // console.log('[EmotionAvatar] Character name extracted:', name);
     return name;
   }
   
-  console.log('[EmotionAvatar] No character name found in:', content.substring(0, 50));
+  // console.log('[EmotionAvatar] No character name found in:', content.substring(0, 50));
   return null;
 }
 
