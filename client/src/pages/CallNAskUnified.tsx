@@ -5098,11 +5098,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       content: cleanContent.slice(0, 100),
                                       themeColor: charColor.primary
                                     });
-                                    // 🎯 Step 19v2: 하이라이트만 추가, 스크롤 최소화 (화면 맥락 유지)
+                                    // 🎯 Step 19v12: 상단 정렬 스크롤 (block: 'start') + scroll-margin-top
                                     const bubbleEl = document.querySelector(`[data-message-id="${message.id}"]`);
                                     if (bubbleEl) {
-                                      // block: 'nearest'로 변경 - 이미 보이면 스크롤 안함
-                                      bubbleEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                      // block: 'start'로 변경 - 메시지 상단이 화면 상단에 오도록
+                                      bubbleEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
                                       bubbleEl.classList.add('reply-highlight');
                                       setTimeout(() => bubbleEl.classList.remove('reply-highlight'), 2000);
                                     }
