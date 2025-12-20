@@ -3989,69 +3989,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             align="start"
             className="w-80 max-h-96 overflow-y-auto p-0 bg-slate-900 border-slate-700"
           >
-            <div className="p-3 border-b border-slate-700">
-              <p className="text-sm font-medium text-slate-200">✋ 추천 질문</p>
-              <p className="text-xs text-slate-400 mt-1">질문을 선택하면 입력창에 삽입됩니다</p>
-            </div>
-            
             <div className="p-2 space-y-1">
-              {/* 🎯 Step 16v2: 심층 분석 노드 질문 (context-aware from news card) */}
-              {(() => {
-                // 🆕 AI 생성 심층 질문이 있으면 사용, 없으면 currentNewsForBetting에서 가져오거나 fallback
-                // 우선순위: currentDeepDiveQuestions > currentNewsForBetting.deepDiveQuestions > currentSectionNews[0].deepDiveQuestions > teaserCards > 기본 질문
-                // 🎯 Ghost Data Fix v4: 직접 입력 모드에서는 뉴스 카드 Deep Dive 폴백 차단
-                const isDirectInputMode = !currentNewsForBetting;
-                const newsDeepDive = (currentNewsForBetting as any)?.deepDiveQuestions;
-                // 🎯 Ghost Data Fix v4: 직접 입력 모드에서는 sectionFirstDeepDive 사용하지 않음
-                const sectionFirstDeepDive = (!isDirectInputMode && currentSectionNews.length > 0) 
-                  ? (currentSectionNews[0] as any)?.deepDiveQuestions 
-                  : null;
-                const effectiveDeepDive = (currentDeepDiveQuestions && currentDeepDiveQuestions.length === 4) 
-                  ? currentDeepDiveQuestions 
-                  : (newsDeepDive && Array.isArray(newsDeepDive) && newsDeepDive.length === 4) 
-                    ? newsDeepDive 
-                    : (sectionFirstDeepDive && Array.isArray(sectionFirstDeepDive) && sectionFirstDeepDive.length === 4)
-                      ? sectionFirstDeepDive
-                      : null;
-                
-                // console.log('[🔍 DEEP-DIVE RENDER] currentDeepDive:', currentDeepDiveQuestions?.length, 'newsDeepDive:', newsDeepDive?.length, 'sectionFirst:', sectionFirstDeepDive?.length, 'effective:', effectiveDeepDive?.length);
-                
-                const deepDiveItems = effectiveDeepDive
-                  ? effectiveDeepDive.map((dq: any) => ({
-                      node_id: dq.id,
-                      icon: dq.icon,
-                      name: dq.nickname,
-                      text: dq.question,
-                      color: dq.id === 'compare' ? '#10B981' : dq.id === 'fact' ? '#F59E0B' : dq.id === 'time' ? '#3B82F6' : '#8B5CF6'
-                    }))
-                  : teaserCards.length > 0 
-                    ? teaserCards 
-                    : [
-                        { node_id: 'compare', icon: '📊', name: '비교 분석관', text: '다른 사례와 비교하면 어떤 차이가 있을까?', color: '#10B981' },
-                        { node_id: 'fact', icon: '🕵️', name: '팩트 체커', text: '이 주장의 근거가 실제로 맞는지 확인해줘', color: '#F59E0B' },
-                        { node_id: 'time', icon: '🕰️', name: '타임키퍼', text: '지금까지의 경과를 시간순으로 정리해줘', color: '#3B82F6' },
-                        { node_id: 'future', icon: '⚖️', name: '시나리오 작가', text: '앞으로 어떻게 전개될 수 있을까?', color: '#8B5CF6' }
-                      ];
-                
-                return deepDiveItems.map((card) => (
-                  <button
-                    key={card.node_id}
-                    type="button"
-                    onClick={() => handleSelectQuestion(card.text, true, card.node_id)}
-                    className="w-full text-left p-2 rounded-md hover:bg-slate-800 transition-colors group"
-                    data-testid={`question-node-${card.node_id}`}
-                  >
-                    <div className="flex items-start gap-2">
-                      <span className="text-lg flex-shrink-0">{card.icon}</span>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium text-slate-400 mb-0.5">{card.name}</p>
-                        <p className="text-sm text-slate-200 group-hover:text-white">{card.text}</p>
-                      </div>
-                    </div>
-                  </button>
-                ));
-              })()}
-              
               {/* 🎯 Step 16v2+: AI 생성 추천 질문 10개 (LLM 생성 우선, 폴백 가드 적용) */}
               {(() => {
                 // 🛡️ Fallback Guard: 토론 진행 중일 때는 뉴스 카드 질문 사용 안 함
@@ -4139,9 +4077,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 
                 return (
                 <>
-                  <div className="border-t border-slate-700 my-2" />
-                  {/* 🎨 2열 그리드 레이아웃으로 10개 버튼 배치 */}
-                  <div className="grid grid-cols-2 gap-1.5">
+                  {/* 🎨 1열 레이아웃으로 10개 버튼 배치 */}
+                  <div className="space-y-1">
                     {effectiveSuggested.slice(0, 10).map((question: string, idx: number) => {
                       const { icon, category } = getCategoryIcon(question, idx);
                       
@@ -4153,14 +4090,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             handleSelectQuestion(question, false);
                             setShowQuestionList(false);
                           }}
-                          className="text-left p-1.5 rounded-md hover:bg-slate-800 transition-colors group border border-slate-700/50 hover:border-slate-600"
+                          className="w-full text-left p-2 rounded-md hover:bg-slate-800 transition-colors group"
                           data-testid={`question-suggested-${idx}`}
                         >
-                          <div className="flex items-start gap-1.5">
-                            <span className="text-base flex-shrink-0">{icon}</span>
+                          <div className="flex items-start gap-2">
+                            <span className="text-lg flex-shrink-0">{icon}</span>
                             <div className="flex-1 min-w-0">
-                              <p className="text-[10px] font-medium text-slate-500 mb-0.5">{category}</p>
-                              <p className="text-xs text-slate-300 group-hover:text-white line-clamp-2">{question}</p>
+                              <p className="text-xs font-medium text-slate-400 mb-0.5">{category}</p>
+                              <p className="text-sm text-slate-200 group-hover:text-white">{question}</p>
                             </div>
                           </div>
                         </button>
