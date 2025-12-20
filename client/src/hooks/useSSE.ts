@@ -49,19 +49,37 @@ function messageReducer(state: MessageState, action: MessageAction): MessageStat
   }
 }
 
-export function useSSE(isAuthenticated: boolean, currentUserId?: string, currentPath?: string) {
+export function useSSE(isAuthenticated: boolean, currentUserId?: string, currentPath?: string, activeGroupChatId?: number | null) {
   const queryClient = useQueryClient();
   const eventSourceRef = useRef<EventSource | null>(null);
   const sequenceCounterRef = useRef<number>(0);
   const currentUserIdRef = useRef<string | undefined>(currentUserId);
+  const activeGroupChatIdRef = useRef<number | null | undefined>(activeGroupChatId);
   
-  // Update ref when currentUserId changes (but don't trigger reconnection)
+  // Update refs when values change (but don't trigger reconnection)
   currentUserIdRef.current = currentUserId;
+  activeGroupChatIdRef.current = activeGroupChatId;
   
   const [messageState, dispatch] = useReducer(messageReducer, {
     pendingMessages: new Map(),
     lastProcessedSequence: -1
   });
+
+  // 🎯 커스텀 이벤트로 activeGroupChatId 업데이트 수신
+  useEffect(() => {
+    const handleActiveGroupChatChange = (event: CustomEvent) => {
+      const newGroupChatId = event.detail?.groupChatId;
+      if (newGroupChatId !== activeGroupChatIdRef.current) {
+        activeGroupChatIdRef.current = newGroupChatId;
+        // console.log(`[🎯 SSE] activeGroupChatId 업데이트: ${newGroupChatId}`);
+      }
+    };
+    
+    window.addEventListener('activeGroupChatChange' as any, handleActiveGroupChatChange);
+    return () => {
+      window.removeEventListener('activeGroupChatChange' as any, handleActiveGroupChatChange);
+    };
+  }, []);
 
   useEffect(() => {
     // 🎯 게스트/임베드 경로 감지: callnask, embed 경로에서는 인증 없이도 SSE 연결 허용
@@ -101,7 +119,12 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
     eventSource.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
-        console.log(`[📨 SSE RECEIVED] Type: ${data.type}, Event ID: ${data.eventId}`);
+        // console.log(`[📨 SSE RECEIVED] Type: ${data.type}, Event ID: ${data.eventId}`);
+        
+        // 🎯 추천 질문 전용 로그 (파란색 큰 글씨)
+        if (data.type === 'suggested_questions') {
+          console.log("%c[🎯 SUGGESTED QUESTIONS ARRIVED]", "color: blue; font-size: 16px; font-weight: bold;", data);
+        }
         
         if (data.type === 'agent_update') {
           queryClient.invalidateQueries({ queryKey: ['/api/agents'] });
@@ -116,14 +139,23 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           
           // 🚫 페이지 이동 시 스트리밍 무시: 현재 URL이 해당 대화방이 아니면 이벤트 발송 안함
           const currentPath = window.location.pathname;
+          // 🎯 통합 모드 지원: activeGroupChatIdRef가 있으면 우선 사용
+          const activeId = activeGroupChatIdRef.current;
+          
           // 정확한 경로 매칭: /group-chat/{id} 형식에서 ID 추출 후 비교
           const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
           const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
           const callnaskMatch = currentPath.match(/^\/callnask\/(\d+)/);
+          // 🎯 /callnask 또는 /callnask/unified 경로 (ID 없이) 감지
+          const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
           const isOnThisGroupChat = 
+            // 🎯 activeGroupChatId가 전달되었으면 그것으로 비교 (통합 모드 우선)
+            (activeId && activeId === groupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
             (callnaskMatch && parseInt(callnaskMatch[1]) === groupChatId) ||
+            // 🎯 통합 모드 경로에서 activeId가 없어도 일단 허용 (초기 로딩)
+            (isCallnaskUnifiedPath && !activeId) ||
             embedMatch; // embed은 embedCode 기반이라 ID 매칭 어려움 - 일단 허용
           
           if (!isOnThisGroupChat) {
@@ -152,15 +184,21 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           
           // 🚫 페이지 이동 시 완료 신호 무시
           const currentPath = window.location.pathname;
-          // 정확한 경로 매칭: /group-chat/{id} 형식에서 ID 추출 후 비교
+          // 🎯 통합 모드 지원: activeGroupChatIdRef가 있으면 우선 사용
+          const activeId = activeGroupChatIdRef.current;
+          
+          // 정확한 경로 매칭
           const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
           const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
           const callnaskMatch = currentPath.match(/^\/callnask\/(\d+)/);
+          const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
           const isOnThisGroupChat = 
+            (activeId && activeId === groupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
             (callnaskMatch && parseInt(callnaskMatch[1]) === groupChatId) ||
-            embedMatch; // embed은 embedCode 기반이라 ID 매칭 어려움 - 일단 허용
+            (isCallnaskUnifiedPath && !activeId) ||
+            embedMatch;
           
           if (!isOnThisGroupChat) {
             // 해당 대화방 페이지가 아니면 조용히 무시
@@ -186,19 +224,27 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           // 🚫 페이지 이동 시 메시지 캐싱 무시: 현재 URL이 해당 대화방이 아니면 스킵
           // 이렇게 하면 CardHome에서 캐시 업데이트로 인한 리다이렉트 방지
           const currentPath = window.location.pathname;
+          // 🎯 통합 모드 지원: activeGroupChatIdRef가 있으면 우선 사용
+          const activeId = activeGroupChatIdRef.current;
+          
           const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
           const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
           const callnaskMatch = currentPath.match(/^\/callnask\/(\d+)/);
+          const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
           const isOnThisGroupChat = 
+            // 🎯 activeGroupChatId가 전달되었으면 그것으로 비교 (통합 모드 우선)
+            (activeId && activeId === groupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
             (callnaskMatch && parseInt(callnaskMatch[1]) === groupChatId) ||
+            // 🎯 통합 모드 경로에서 activeId가 없어도 일단 허용 (초기 로딩)
+            (isCallnaskUnifiedPath && !activeId) ||
             embedMatch;
           
           if (!isOnThisGroupChat) {
             // 해당 대화방 페이지가 아니면 메시지 캐싱 스킵
             // 사용자가 대화방으로 돌아오면 React Query가 자동으로 새 메시지 로드
-            console.log(`[🚫 SSE SKIP] 대화방 ${groupChatId} 페이지가 아님 - 메시지 캐싱 스킵`);
+            // console.log(`[🚫 SSE SKIP] 대화방 ${groupChatId} 페이지가 아님 - 메시지 캐싱 스킵`);
             return;
           }
           
@@ -284,13 +330,19 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
         } else if (data.type === 'group_chat_status') {
           // 🚫 페이지 이동 시 상태 이벤트 무시
           const currentPath = window.location.pathname;
+          // 🎯 통합 모드 지원: activeGroupChatIdRef가 있으면 우선 사용
+          const activeId = activeGroupChatIdRef.current;
+          
           const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
           const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
           const callnaskMatch = currentPath.match(/^\/callnask\/(\d+)/);
+          const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
           const isOnThisGroupChat = 
+            (activeId && activeId === data.groupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === data.groupChatId) ||
             (callnaskMatch && parseInt(callnaskMatch[1]) === data.groupChatId) ||
+            (isCallnaskUnifiedPath && !activeId) ||
             embedMatch;
           
           if (!isOnThisGroupChat) {

@@ -731,7 +731,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setSuggestedQuestion(null);
       setCurrentSuggestedQuestions([]);
     }
-    groupChatIdRef.current = groupChatId; 
+    groupChatIdRef.current = groupChatId;
+    
+    // 🎯 SSE hook에 현재 활성 groupChatId 알림 (통합 모드 SSE 매칭용)
+    if (groupChatId) {
+      window.dispatchEvent(new CustomEvent('activeGroupChatChange', {
+        detail: { groupChatId }
+      }));
+    }
   }, [groupChatId]);
   // 🎯 Step 155: messages 처리 기록 ref (동일 메시지셋 재처리 방지)
   const lastProcessedMessagesRef = useRef<string>('');
