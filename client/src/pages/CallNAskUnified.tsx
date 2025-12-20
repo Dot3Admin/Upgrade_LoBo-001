@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo, CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
@@ -5092,6 +5093,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 {/* 🎯 Step 19: Reply 버튼 - 마지막 청크에만 표시 */}
                                 {chunkIndex === chunks.length - 1 && (() => {
                                   const handleReply = () => {
+                                    console.log('[DEBUG] Reply UI Fixed and Mounted', { targetId: message.id, targetAgent: verdictCharacterName });
                                     setReplyToMessage({
                                       id: message.id,
                                       agentName: verdictCharacterName,
@@ -5099,16 +5101,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       content: cleanContent.slice(0, 100),
                                       themeColor: charColor.primary
                                     });
-                                    // 🎯 Step 19v12: 상단 정렬 스크롤 (block: 'start') + scroll-margin-top
-                                    const bubbleEl = document.querySelector(`[data-message-id="${message.id}"]`);
-                                    if (bubbleEl) {
-                                      // block: 'start'로 변경 - 메시지 상단이 화면 상단에 오도록
-                                      bubbleEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                      bubbleEl.classList.add('reply-highlight');
-                                      setTimeout(() => bubbleEl.classList.remove('reply-highlight'), 2000);
-                                    }
-                                    // 입력창으로 포커스 이동
-                                    mainInputRef.current?.focus();
+                                    // 🎯 Step 19v14: requestAnimationFrame으로 DOM 업데이트 후 스크롤
+                                    requestAnimationFrame(() => {
+                                      const bubbleEl = document.querySelector(`[data-message-id="${message.id}"]`);
+                                      if (bubbleEl) {
+                                        bubbleEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                        bubbleEl.classList.add('reply-highlight');
+                                        setTimeout(() => bubbleEl.classList.remove('reply-highlight'), 2000);
+                                      }
+                                      mainInputRef.current?.focus();
+                                    });
                                   };
                                   
                                   let longPressTimer: ReturnType<typeof setTimeout> | null = null;
@@ -5475,20 +5477,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         )}
       </div>
       
-      {/* 🎯 Step 19v13: CHAT 모드 전용 고정 입력창 - Reply Bar 제거, z-index 강화 */}
-      {viewMode === 'CHAT' && (
+      {/* 🎯 Step 19v14: CHAT 모드 전용 고정 입력창 - Portal로 DOM 분리, 모바일 완벽 대응 */}
+      {viewMode === 'CHAT' && createPortal(
         <div 
-          className="fixed left-0 right-0 bg-slate-900 border-t border-slate-800"
+          className="bg-slate-900 border-t border-slate-800"
           style={{
+            position: 'fixed',
+            left: 0,
+            right: 0,
             bottom: 0,
             transform: viewport.isKeyboardOpen ? `translateY(-${viewport.keyboardHeight}px)` : undefined,
             boxSizing: 'border-box',
-            zIndex: 10000
+            zIndex: 10000,
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)'
           }}
           data-testid="chat-input-container"
         >
-          {/* 🎯 Step 19v13: Reply Bar 제거됨 - 말풍선이 sticky로 상단에 보이므로 불필요 */}
-          {/* 답장 취소 버튼만 우상단에 작게 표시 */}
+          {/* 🎯 Step 19v14: 답장 취소 버튼만 우상단에 작게 표시 */}
           {replyToMessage && (
             <div className="absolute -top-8 right-4">
               <button
@@ -5505,10 +5510,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           )}
           
           {/* 입력창 */}
-          <div className="max-w-6xl mx-auto p-3 safe-area-bottom">
+          <div className="max-w-6xl mx-auto p-3">
             {renderSearchInputForm(true)}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* 3. 하단 영역 - HOME 모드에서만 표시 (prediction buttons, chips 등) */}
