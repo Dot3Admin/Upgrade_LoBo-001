@@ -7026,6 +7026,21 @@ export async function setupDocumentFix(app: Express) {
             // 🎯 Step 100b Fix: 타이핑 종료 알림 (항상 전송)
             broadcastGroupChatStatus(groupChatId, 'typing_end');
             
+            // 🎯 Step 160: 캐시된 토론 전송 후 suggested_questions 브로드캐스트
+            // newsCardSnapshot에서 suggestedQuestions 추출 (캐시에는 저장되지 않음)
+            const cachedSuggestedQuestions = (newsCardSnapshot?.suggestedQuestions) || 
+              ((cachedDebate as any).suggestedQuestions) || 
+              [];
+            
+            if (cachedSuggestedQuestions.length > 0) {
+              console.log(`[🔮 Step 160] Broadcasting ${cachedSuggestedQuestions.length} cached suggested questions`);
+              broadcastGroupChatStatus(groupChatId, 'suggested_questions', {
+                questions: cachedSuggestedQuestions
+              });
+            } else {
+              console.log(`[🔮 Step 160] ⚠️ No suggestedQuestions available for cached debate`);
+            }
+            
             // 🎯 Step 99 v4: 타임아웃 시에도 부분 결과 반환 (중복 방지)
             if (cacheStreamingTimedOut) {
               console.log(`[🎭 Step 84] ⚠️ Cache streaming partial: ${deliveredCount}/${validMessages.length}턴 delivered before timeout`);
