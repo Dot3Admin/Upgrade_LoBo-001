@@ -1751,14 +1751,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         return isAfterSessionStart;
       });
       
-      // 🔍 Debug: Check sources in messages
-      const sourcesCheck = baseMessages.filter((m: Message) => m.sources);
-      if (sourcesCheck.length > 0) {
-        console.log('[📚 SOURCES CHECK] Messages with sources:', sourcesCheck.length);
-        sourcesCheck.forEach((m: Message) => {
-          console.log(`  - Message ${m.id}: sources type=${typeof m.sources}, isArray=${Array.isArray(m.sources)}`, m.sources);
-        });
-      }
+      // 🔍 Debug: Check sources in messages (주석 처리 - 과도한 로그 출력 방지)
+      // const sourcesCheck = baseMessages.filter((m: Message) => m.sources);
+      // if (sourcesCheck.length > 0) {
+      //   console.log('[📚 SOURCES CHECK] Messages with sources:', sourcesCheck.length);
+      //   sourcesCheck.forEach((m: Message) => {
+      //     console.log(`  - Message ${m.id}: sources type=${typeof m.sources}, isArray=${Array.isArray(m.sources)}`, m.sources);
+      //   });
+      // }
       
       const messagesWithExtras = await Promise.all(
         baseMessages.map(async (msg: Message) => {
@@ -3173,10 +3173,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   // 🎯 Step 69 Fix: 채팅방(세션) 변경 시 스피커 칩 상태 완전 리셋
   // 이전 세션의 speakersLoadedRef가 남아있으면 새 세션에서 칩이 로드되지 않는 버그 수정
+  // 🛡️ prevGroupChatIdRef는 725라인에서 이미 선언됨 - 재사용
+  const prevGroupChatIdForChipsRef = useRef<number | null>(null);
   useEffect(() => {
-    console.log(`[🎯 Step 69] groupChatId changed to ${groupChatId} - resetting speaker chips state, current loadedRef=${speakersLoadedRef.current}`);
-    speakersLoadedRef.current = false;
-    setSpeakerChips([]);
+    // 🛡️ 무한 루프 방지: 실제로 groupChatId가 변경되었을 때만 리셋
+    if (prevGroupChatIdForChipsRef.current !== groupChatId) {
+      console.log(`[🎯 Step 69] groupChatId changed from ${prevGroupChatIdForChipsRef.current} to ${groupChatId} - resetting speaker chips`);
+      prevGroupChatIdForChipsRef.current = groupChatId;
+      speakersLoadedRef.current = false;
+      // 칩이 있을 때만 리셋 (불필요한 setState 호출 방지)
+      setSpeakerChips(prev => prev.length > 0 ? [] : prev);
+    }
   }, [groupChatId]);
   
   // 🎯 Step 70 Fix: 컴포넌트 마운트 시 speakersLoadedRef 리셋
