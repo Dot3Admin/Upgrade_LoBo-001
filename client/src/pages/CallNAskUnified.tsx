@@ -3201,10 +3201,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   useEffect(() => {
     console.log(`[🎭 Step 46 ENTRY] messages=${messages.length}, isWaiting=${isWaitingForResponse}, sendPending=${sendMessageMutation.isPending}, scenarioPending=${scenarioMutation.isPending}, chips=${speakerChips.length}`);
     
-    // 새 대화 시작 시 리셋
+    // 새 대화 시작 시 리셋 - 이미 비어있으면 setState 호출 생략 (무한 루프 방지)
     if (messages.length === 0) {
-      console.log(`[🎭 Step 46] GUARD: messages empty, resetting`);
-      setSpeakerChips([]);
+      if (speakerChips.length > 0) {
+        console.log(`[🎭 Step 46] GUARD: messages empty, resetting speakerChips`);
+        setSpeakerChips([]);
+      }
       return;
     }
     

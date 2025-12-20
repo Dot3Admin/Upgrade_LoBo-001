@@ -16321,8 +16321,9 @@ Output only valid JSON, no additional text.`;
   
   // ==================== END CallNAsk 임베드 API ====================
 
-  // 🔒 SSE endpoint for real-time updates with authentication (moved from index.ts)
-  app.get('/events', isAuthenticated, (req, res) => {
+  // 🔓 SSE endpoint for real-time updates (authentication removed to allow guest/embed connections)
+  // Guest users on /callnask and /embed paths need SSE for suggested questions broadcasts
+  app.get('/events', (req: any, res) => {
     const origin = req.headers.origin || req.headers.referer;
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
