@@ -145,7 +145,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           // 정확한 경로 매칭: /group-chat/{id} 형식에서 ID 추출 후 비교
           const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
           const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
-          const callnaskMatch = currentPath.match(/^\/callnask\/(\d+)/);
+          const callnaskMatch = currentPath.match(/^\/callnask\/([a-f0-9-]+|\d+)/i);
           // 🎯 /callnask 또는 /callnask/unified 경로 (ID 없이) 감지
           const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
@@ -190,7 +190,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           // 정확한 경로 매칭
           const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
           const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
-          const callnaskMatch = currentPath.match(/^\/callnask\/(\d+)/);
+          const callnaskMatch = currentPath.match(/^\/callnask\/([a-f0-9-]+|\d+)/i);
           const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
           const isOnThisGroupChat = 
@@ -229,7 +229,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           
           const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
           const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
-          const callnaskMatch = currentPath.match(/^\/callnask\/(\d+)/);
+          const callnaskMatch = currentPath.match(/^\/callnask\/([a-f0-9-]+|\d+)/i);
           const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
           const isOnThisGroupChat = 
@@ -335,7 +335,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           
           const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
           const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
-          const callnaskMatch = currentPath.match(/^\/callnask\/(\d+)/);
+          const callnaskMatch = currentPath.match(/^\/callnask\/([a-f0-9-]+|\d+)/i);
           const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
           // 🔧 타입 안전 비교: Number()로 형변환하여 숫자/문자열 불일치 방지

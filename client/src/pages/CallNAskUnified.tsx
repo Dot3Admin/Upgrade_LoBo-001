@@ -3195,6 +3195,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       speakersLoadedRef.current = false;
       // 칩이 있을 때만 리셋 (불필요한 setState 호출 방지)
       setSpeakerChips(prev => prev.length > 0 ? [] : prev);
+      
+      // 🔵 useSSE 훅의 activeGroupChatIdRef 동기화를 위해 커스텀 이벤트 발송
+      // 이렇게 해야 SSE 이벤트 필터링이 정확하게 동작함 (activeId: null 방지)
+      if (groupChatId) {
+        console.log(`[🔵 activeGroupChatChange] Dispatching event for groupChatId: ${groupChatId}`);
+        window.dispatchEvent(new CustomEvent('activeGroupChatChange', {
+          detail: { groupChatId }
+        }));
+      }
     }
   }, [groupChatId]);
   
