@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, CSSProperties } from "react";
+import { useVisualViewport } from "@/hooks/useVisualViewport";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -715,6 +716,9 @@ const trackAnalyticsEvent = async (
 export default function CallNAskUnified({ embedCode, guestToken, agents, groupChatId: initialGroupChatId, onAgentsUpdate }: CallNAskUnifiedProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  
+  // 🎯 Step 19v3: Visual Viewport API - 모바일 키보드 높이 감지
+  const viewport = useVisualViewport();
   
   // 🎯 Step 128: groupChatId를 로컬 상태로 관리
   // DELETE API가 새 groupChatId를 반환할 때 업데이트하여 세션 격리
@@ -3935,46 +3939,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   // 검색 입력 폼 렌더링 함수 (컴포넌트 아닌 함수로 변경하여 포커스 유지)
   // isFollowUp: true이면 채팅 중 추가 질문 모드
-  const renderSearchInputForm = (isFollowUp: boolean) => (
-    <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700 safe-area-bottom" style={replyToMessage ? { borderColor: replyToMessage.themeColor || '#06b6d4' } : undefined}>
-      {/* 🎯 Step 19v2: Reply Context Bar - 메신저 스타일 (하단 입력창 위 얇은 바) */}
-      {replyToMessage && (
-        <div 
-          className="flex items-center gap-2 px-2 py-1.5 rounded text-xs"
-          style={{ 
-            backgroundColor: `${replyToMessage.themeColor || '#06b6d4'}15`,
-            borderLeft: `2px solid ${replyToMessage.themeColor || '#06b6d4'}`
-          }}
-          data-testid="reply-context-bar"
-        >
-          {/* 좌측: 아이콘 + 작성자 이름 */}
-          <div 
-            className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white"
-            style={{ backgroundColor: replyToMessage.themeColor || '#06b6d4' }}
-          >
-            {replyToMessage.agentName.charAt(0)}
-          </div>
-          <span className="font-medium flex-shrink-0" style={{ color: replyToMessage.themeColor }}>
-            {replyToMessage.agentName}
-          </span>
-          
-          {/* 중앙: 인용 내용 1줄 ellipsis */}
-          <span className="text-slate-400 truncate flex-1 min-w-0">
-            {replyToMessage.content.slice(0, 40)}{replyToMessage.content.length > 40 ? '...' : ''}
-          </span>
-          
-          {/* 우측: 취소 버튼 */}
-          <button
-            type="button"
-            onClick={() => setReplyToMessage(null)}
-            className="flex-shrink-0 p-0.5 hover:bg-slate-700/50 rounded transition-colors"
-            data-testid="button-cancel-reply"
-            aria-label="답장 취소"
-          >
-            <X className="w-3.5 h-3.5 text-slate-500 hover:text-slate-300" />
-          </button>
-        </div>
-      )}
+  const renderSearchInputForm = (isFollowUp: boolean) => {
+    return (
+    <form 
+      onSubmit={handleSubmit} 
+      data-testid="chat-form" 
+      className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700 safe-area-bottom"
+      style={replyToMessage ? { borderColor: replyToMessage.themeColor || '#06b6d4' } : undefined}
+    >
+      {/* 🎯 Step 19v4: Reply Context Bar가 상단 헤더로 이동됨 */}
       <div className="flex gap-3">
       {/* ✋ Shadow Provoker v2: 손 아이콘 → 🎯 Step 16v2: 질문 목록 팝업 */}
       {/* 🎯 Step 153: 검색 결과 없으면 비활성화 */}
@@ -4235,7 +4208,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </div>
       )}
     </form>
-  );
+    );
+  };
 
   return (
     <div className="h-screen flex flex-col bg-slate-950">
@@ -4293,12 +4267,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {renderSearchInputForm(false)}
             </>
           ) : (
-            /* 채팅 화면: 홈 버튼 + 공유 버튼 + 검색창 (로고 없음) */
+            /* 🎯 Step 19v6: 채팅 화면 헤더 - 버튼만 (Reply Header는 별도 sticky 요소로 이동) */
             <div className="flex items-center gap-2">
               <button
                 onClick={handleGoHome}
                 disabled={resetChatMutation.isPending}
-                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 data-testid="button-new-chat"
               >
                 {resetChatMutation.isPending ? (
@@ -4308,7 +4282,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 )}
                 <span className="hidden sm:inline">{t('home')}</span>
               </button>
-              {/* 공유 버튼 - Fork 링크 복사 */}
               <button
                 onClick={() => {
                   const forkUrl = `${window.location.origin}/callnask/fork/${embedCode}`;
@@ -4325,19 +4298,56 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     });
                   });
                 }}
-                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors"
+                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors"
                 data-testid="button-share"
               >
                 <Share2 className="w-4 h-4" />
                 <span className="hidden sm:inline">{t('share')}</span>
               </button>
-              <div className="flex-1">
-                {renderSearchInputForm(true)}
-              </div>
             </div>
           )}
         </div>
       </div>
+
+      {/* 🎯 Step 19v7: CHAT 모드 전용 Sticky Reply Header - 스크롤 영역 밖에 배치 */}
+      {viewMode === 'CHAT' && replyToMessage && (
+        <div 
+          className="flex-shrink-0 px-4 py-2 bg-slate-900/95 border-b border-slate-800 z-20 backdrop-blur-sm"
+          data-testid="sticky-reply-header-wrapper"
+        >
+          <div 
+            className="mx-auto max-w-4xl flex items-center gap-2 px-3 py-2 rounded-lg text-xs border"
+            style={{ 
+              borderColor: replyToMessage.themeColor || '#06b6d4',
+              backgroundColor: `${replyToMessage.themeColor || '#06b6d4'}15`
+            }}
+            data-testid="sticky-reply-header"
+          >
+            <Reply className="w-3.5 h-3.5 flex-shrink-0" style={{ color: replyToMessage.themeColor }} />
+            <div 
+              className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0"
+              style={{ backgroundColor: replyToMessage.themeColor || '#06b6d4' }}
+            >
+              {replyToMessage.agentName.charAt(0)}
+            </div>
+            <span className="font-medium flex-shrink-0" style={{ color: replyToMessage.themeColor }}>
+              {replyToMessage.agentName}
+            </span>
+            <span className="text-slate-300 truncate flex-1 min-w-0">
+              "{replyToMessage.content.slice(0, 50)}{replyToMessage.content.length > 50 ? '...' : ''}"
+            </span>
+            <button
+              type="button"
+              onClick={() => setReplyToMessage(null)}
+              className="flex-shrink-0 p-1 hover:bg-slate-700/50 rounded transition-colors"
+              data-testid="button-cancel-reply-sticky"
+              aria-label="답장 취소"
+            >
+              <X className="w-4 h-4 text-slate-400 hover:text-slate-200" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 2. 중앙 영역 (Empty State / 대화 내용) */}
       <div className="flex-1 flex flex-col overflow-hidden">
@@ -4798,7 +4808,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </div>
         ) : (
           /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
-          <div className="flex-1 overflow-y-auto px-2 sm:px-4 py-4">
+          /* 🎯 Step 19v8: pb-56 증가 (224px) - 고정 입력창 + safe-area 공간 확보 */
+          <div className="flex-1 overflow-y-auto px-2 sm:px-4 py-4 pb-56">
           <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
             {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
             {displayedMessages.map((message, msgIndex) => {
@@ -5469,7 +5480,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         )}
       </div>
       
-      {/* 3. 하단 영역 (질문 입력 및 흥미 유발) */}
+      {/* 🎯 Step 19v5: CHAT 모드 전용 고정 입력창 (컴포저만 포함, 다른 요소 제외) */}
+      {viewMode === 'CHAT' && (
+        <div 
+          className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-800 bg-slate-900"
+          style={viewport.isKeyboardOpen ? {
+            transform: `translateY(-${viewport.keyboardHeight}px)`
+          } : undefined}
+        >
+          <div className="max-w-6xl mx-auto p-3 safe-area-bottom">
+            {renderSearchInputForm(true)}
+          </div>
+        </div>
+      )}
+
+      {/* 3. 하단 영역 - HOME 모드에서만 표시 (prediction buttons, chips 등) */}
+      {viewMode === 'HOME' && (
       <div className="flex-shrink-0 border-t border-slate-800 bg-slate-900">
         <div className="max-w-6xl mx-auto space-y-3 p-4">
           {/* 🔮 Palantir Prediction Button - PLTR 토론방에서만 표시 (stockQuoteData.ticker로 판별) */}
@@ -5693,6 +5719,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
         </div>
       </div>
+      )}
 
       {/* 4. 고지 및 신뢰 확보 문구 (Footer) */}
       <div className="flex-shrink-0 bg-slate-900 border-t border-slate-800 px-4 py-3">
