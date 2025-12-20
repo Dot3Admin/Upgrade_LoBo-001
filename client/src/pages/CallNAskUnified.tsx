@@ -722,7 +722,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const groupChatId = localGroupChatId ?? initialGroupChatId;
   // 🎯 Step 154: groupChatId ref (queryFn closure stale 방지)
   const groupChatIdRef = useRef(groupChatId);
-  useEffect(() => { groupChatIdRef.current = groupChatId; }, [groupChatId]);
+  const prevGroupChatIdRef = useRef(groupChatId);
+  useEffect(() => { 
+    // groupChatId 변경 시 추천 질문 리셋 (threaded room jump 등에서도 적용)
+    if (prevGroupChatIdRef.current !== groupChatId) {
+      console.log(`[🎯 FINAL] groupChatId changed: ${prevGroupChatIdRef.current} → ${groupChatId}, resetting suggested questions`);
+      prevGroupChatIdRef.current = groupChatId;
+      setSuggestedQuestion(null);
+      setCurrentSuggestedQuestions([]);
+    }
+    groupChatIdRef.current = groupChatId; 
+  }, [groupChatId]);
   // 🎯 Step 155: messages 처리 기록 ref (동일 메시지셋 재처리 방지)
   const lastProcessedMessagesRef = useRef<string>('');
   // 🎯 Step 155-B: snapshot 처리 완료 추적 (groupChatId별)
@@ -855,11 +865,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [teaserVisible, setTeaserVisible] = useState(false);
   const hasFetchedTeaserRef = useRef(false);
   
-  // 🎯 Step 16: embedCode/groupChatId 변경 시 티저 상태 및 추천 질문 리셋
+  // 🎯 Step 16: embedCode 변경 시 티저 상태 및 추천 질문 리셋
   const prevEmbedCodeRef = useRef(embedCode);
   useEffect(() => {
     if (prevEmbedCodeRef.current !== embedCode) {
-      console.log(`[🎯 Step 16+152] embedCode changed: resetting teaser state and all suggested questions`);
+      console.log(`[🎯 Step 16] embedCode changed: ${prevEmbedCodeRef.current} → ${embedCode}, resetting teaser and suggested questions`);
       prevEmbedCodeRef.current = embedCode;
       setTeaserCards([]);
       setTeaserVisible(false);
@@ -988,9 +998,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setPerspectiveReplies({});
       setSpeakerChips([]);
       speakersLoadedRef.current = false;
-      // 🎯 Step 154: 추천질문 상태도 초기화 (이전 대화방의 질문이 남지 않도록)
+      // 🎯 Step 154 FINAL: 추천질문 상태도 초기화 (이전 대화방의 질문이 남지 않도록)
       setCurrentDeepDiveQuestions(null);
       setHasNoSearchResults(false);
+      // 🆕 FINAL FIX: chatSessionId 변경 시 추천 질문 확실히 초기화 (홈페이지 직접 질문 시에도 적용)
+      setSuggestedQuestion(null);
+      setCurrentSuggestedQuestions([]);
     }
   }, [chatSessionId]);
   

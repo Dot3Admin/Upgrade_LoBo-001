@@ -5141,10 +5141,20 @@ Start the debate now. Always end each statement with "|||"!`;
       debateText = fullText.substring(0, suggestedQuestionsIndex);
       const questionsSection = fullText.substring(suggestedQuestionsIndex + suggestedQuestionsMarker.length);
       
-      // 각 줄에서 질문 추출 (📊, 🕵️, 🕰️, ⚖️ 아이콘으로 시작하는 줄)
+      console.log(`[🔮 SuggestedQuestions RAW] Section found, parsing...`);
+      console.log(`[🔮 SuggestedQuestions RAW] First 200 chars: ${questionsSection.substring(0, 200)}`);
+      
+      // 🔧 FINAL FIX: 앞의 하이픈, 별표, 숫자+점, 공백 등을 모두 제거한 후 이모지 감지
+      // LLM이 "- 📊 질문", "* 📊 질문", "1. 📊 질문" 등 다양한 형식으로 출력하므로
       const questionLines = questionsSection.split('\n')
-        .map(line => line.trim())
+        .map(line => {
+          // 앞의 마크다운 리스트 문법 제거: -, *, 1., 2., 등
+          const cleaned = line.trim().replace(/^[-*]\s*/, '').replace(/^\d+\.\s*/, '').trim();
+          return cleaned;
+        })
         .filter(line => line.length > 0 && /^[📊🕵️🕰️⚖️]/.test(line));
+      
+      console.log(`[🔮 SuggestedQuestions] Parsed ${questionLines.length} lines after cleaning`);
       
       suggestedQuestions = questionLines.map(line => {
         // "📊 비교분석: 질문내용" 형식에서 질문 부분만 추출
@@ -5152,10 +5162,17 @@ Start the debate now. Always end each statement with "|||"!`;
         if (colonIndex !== -1 && colonIndex < 20) {
           return line.substring(colonIndex + 1).trim();
         }
+        // 콜론이 없으면 이모지+레이블 부분 제거 시도
+        const spaceAfterEmoji = line.indexOf(' ', 2);
+        if (spaceAfterEmoji !== -1 && spaceAfterEmoji < 15) {
+          return line.substring(spaceAfterEmoji + 1).trim();
+        }
         return line;
       }).filter(q => q.length > 5);
       
-      console.log(`[🔮 SuggestedQuestions] ${suggestedQuestions.length}개 추출: ${suggestedQuestions.map(q => q.substring(0, 30) + '...').join(', ')}`);
+      console.log(`[🔮 SuggestedQuestions FINAL] ${suggestedQuestions.length}개 추출: ${suggestedQuestions.map(q => q.substring(0, 30) + '...').join(', ')}`);
+    } else {
+      console.log(`[🔮 SuggestedQuestions] [SUGGESTED_QUESTIONS] marker NOT found in LLM output`);
     }
     
     // 🚀 Step 100b: Raw Text 파싱 - "|||" 구분자로 턴 분리
