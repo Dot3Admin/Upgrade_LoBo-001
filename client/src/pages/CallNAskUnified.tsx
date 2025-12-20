@@ -3999,8 +3999,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {(() => {
                 // 🆕 AI 생성 심층 질문이 있으면 사용, 없으면 currentNewsForBetting에서 가져오거나 fallback
                 // 우선순위: currentDeepDiveQuestions > currentNewsForBetting.deepDiveQuestions > currentSectionNews[0].deepDiveQuestions > teaserCards > 기본 질문
+                // 🎯 Ghost Data Fix v4: 직접 입력 모드에서는 뉴스 카드 Deep Dive 폴백 차단
+                const isDirectInputMode = !currentNewsForBetting;
                 const newsDeepDive = (currentNewsForBetting as any)?.deepDiveQuestions;
-                const sectionFirstDeepDive = currentSectionNews.length > 0 ? (currentSectionNews[0] as any)?.deepDiveQuestions : null;
+                // 🎯 Ghost Data Fix v4: 직접 입력 모드에서는 sectionFirstDeepDive 사용하지 않음
+                const sectionFirstDeepDive = (!isDirectInputMode && currentSectionNews.length > 0) 
+                  ? (currentSectionNews[0] as any)?.deepDiveQuestions 
+                  : null;
                 const effectiveDeepDive = (currentDeepDiveQuestions && currentDeepDiveQuestions.length === 4) 
                   ? currentDeepDiveQuestions 
                   : (newsDeepDive && Array.isArray(newsDeepDive) && newsDeepDive.length === 4) 
