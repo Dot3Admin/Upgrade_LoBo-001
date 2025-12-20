@@ -14,11 +14,20 @@ interface DebateMessage {
   isGrounded?: boolean;
 }
 
+interface DeepDiveQuestion {
+  id: string;
+  icon: string;
+  nickname: string;
+  question: string;
+}
+
 interface CachedDebate {
   messages: DebateMessage[];
   turnCount: number;
   speakerNames: string[];
   hitCount: number;
+  suggestedQuestions?: string[];
+  deepDiveQuestions?: DeepDiveQuestion[];
 }
 
 const DEFAULT_TTL_HOURS = 24;
@@ -76,7 +85,9 @@ export class DebateCacheService {
       messages: cached[0].debateResult as DebateMessage[],
       turnCount: cached[0].turnCount,
       speakerNames: cached[0].speakerNames || [],
-      hitCount: cached[0].hitCount + 1
+      hitCount: cached[0].hitCount + 1,
+      suggestedQuestions: cached[0].suggestedQuestions || undefined,
+      deepDiveQuestions: cached[0].deepDiveQuestions as DeepDiveQuestion[] || undefined
     };
   }
 
@@ -112,7 +123,9 @@ export class DebateCacheService {
       messages: cached[0].debateResult as DebateMessage[],
       turnCount: cached[0].turnCount,
       speakerNames: cached[0].speakerNames || [],
-      hitCount: cached[0].hitCount + 1
+      hitCount: cached[0].hitCount + 1,
+      suggestedQuestions: cached[0].suggestedQuestions || undefined,
+      deepDiveQuestions: cached[0].deepDiveQuestions as DeepDiveQuestion[] || undefined
     };
   }
 
@@ -152,7 +165,9 @@ export class DebateCacheService {
     question: string,
     messages: DebateMessage[],
     speakerNames: string[],
-    ttlHours: number = DEFAULT_TTL_HOURS
+    ttlHours: number = DEFAULT_TTL_HOURS,
+    suggestedQuestions?: string[],
+    deepDiveQuestions?: DeepDiveQuestion[]
   ): Promise<void> {
     const normalizedQuestion = question.trim().toLowerCase();
     const questionHash = hashString(normalizedQuestion);
@@ -169,12 +184,14 @@ export class DebateCacheService {
       debateResult: messages,
       turnCount: messages.length,
       speakerNames,
+      suggestedQuestions: suggestedQuestions || null,
+      deepDiveQuestions: deepDiveQuestions || null,
       expiresAt
     };
 
     await db.insert(debateCache).values(insertData);
     
-    console.log(`[🎭 Step 84] ✅ Debate cache SAVED: ${messages.length}턴, speakers: [${speakerNames.join(', ')}], TTL: ${ttlHours}h`);
+    console.log(`[🎭 Step 84] ✅ Debate cache SAVED: ${messages.length}턴, speakers: [${speakerNames.join(', ')}], questions: ${suggestedQuestions?.length || 0}, TTL: ${ttlHours}h`);
   }
 
   async cleanExpired(): Promise<number> {

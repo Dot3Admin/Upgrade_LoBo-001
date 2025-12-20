@@ -7026,17 +7026,21 @@ export async function setupDocumentFix(app: Express) {
             // 🎯 Step 100b Fix: 타이핑 종료 알림 (항상 전송)
             broadcastGroupChatStatus(groupChatId, 'typing_end');
             
-            // 🎯 Step 160: 캐시된 토론 전송 후 suggested_questions 브로드캐스트
-            // newsCardSnapshot에서 suggestedQuestions 추출 (캐시에는 저장되지 않음)
-            const cachedSuggestedQuestions = (newsCardSnapshot?.suggestedQuestions) || 
-              ((cachedDebate as any).suggestedQuestions) || 
+            // 🎯 Step 160: 캐시된 토론 전송 후 suggested_questions + deep_dive_questions 브로드캐스트
+            // 우선순위: cachedDebate → newsCardSnapshot
+            const cachedSuggestedQuestions = cachedDebate.suggestedQuestions || 
+              (newsCardSnapshot?.suggestedQuestions) || 
+              [];
+            const cachedDeepDiveQuestions = cachedDebate.deepDiveQuestions || 
+              (newsCardSnapshot?.deepDiveQuestions) || 
               [];
             
-            if (cachedSuggestedQuestions.length > 0) {
-              console.log(`[🔮 Step 160] Broadcasting ${cachedSuggestedQuestions.length} cached suggested questions (clientRequestId=${clientRequestId || 'none'})`);
+            if (cachedSuggestedQuestions.length > 0 || cachedDeepDiveQuestions.length > 0) {
+              console.log(`[🔮 Step 160] Broadcasting cached questions: ${cachedSuggestedQuestions.length} suggested, ${cachedDeepDiveQuestions.length} deepDive (clientRequestId=${clientRequestId || 'none'})`);
               broadcastGroupChatStatus(groupChatId, 'suggested_questions', {
                 questions: cachedSuggestedQuestions,
-                clientRequestId: clientRequestId || null,  // 🎯 Task 3: 추천 질문 매칭용
+                deepDiveQuestions: cachedDeepDiveQuestions,
+                clientRequestId: clientRequestId || null,
                 groupChatId
               });
             } else {
@@ -8228,12 +8232,14 @@ export async function setupDocumentFix(app: Express) {
           
           console.log(`[🎭 VERDICT v2] 전체 완료: ${debateScenario.turns.length}턴, Authority: ${debateScenario.analysis?.identified_authority}`);
           
-          // 🆕 LLM이 생성한 추천 질문을 SSE로 프론트엔드에 전달
-          if (debateScenario.suggestedQuestions && debateScenario.suggestedQuestions.length > 0) {
-            console.log(`[🔮 SuggestedQuestions SSE] Broadcasting ${debateScenario.suggestedQuestions.length} questions (clientRequestId=${clientRequestId || 'none'})`);
+          // 🆕 LLM이 생성한 추천 질문 + Deep Dive 질문을 SSE로 프론트엔드에 전달
+          if ((debateScenario.suggestedQuestions && debateScenario.suggestedQuestions.length > 0) ||
+              (debateScenario.deepDiveQuestions && debateScenario.deepDiveQuestions.length > 0)) {
+            console.log(`[🔮 SuggestedQuestions SSE] Broadcasting ${debateScenario.suggestedQuestions?.length || 0} suggested + ${debateScenario.deepDiveQuestions?.length || 0} deepDive questions (clientRequestId=${clientRequestId || 'none'})`);
             broadcastGroupChatStatus(groupChat.id, 'suggested_questions', {
-              questions: debateScenario.suggestedQuestions,
-              clientRequestId: clientRequestId || null,  // 🎯 Task 3: 추천 질문 매칭용
+              questions: debateScenario.suggestedQuestions || [],
+              deepDiveQuestions: debateScenario.deepDiveQuestions || [],
+              clientRequestId: clientRequestId || null,
               groupChatId: groupChat.id
             });
           }
@@ -8263,14 +8269,16 @@ export async function setupDocumentFix(app: Express) {
               // 발언자 이름 추출
               const speakerNames = [...new Set(debateScenario.turns.map((turn: any) => turn.name || turn.role).filter(Boolean))] as string[];
               
-              // 캐시 저장 (유효한 메시지만)
+              // 캐시 저장 (유효한 메시지만 + 🎯 Step 160: 추천 질문도 함께 저장)
               if (validDebateMessages.length > 0) {
                 await debateCacheService.save(
                   sourceUrl || null,
                   question.trim(),
                   validDebateMessages,
                   speakerNames,
-                  24 // 24시간 TTL
+                  24, // 24시간 TTL
+                  debateScenario.suggestedQuestions || undefined,
+                  debateScenario.deepDiveQuestions || undefined
                 );
               }
             } catch (cacheError) {

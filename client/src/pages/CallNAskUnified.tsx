@@ -978,11 +978,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 🆕 LLM이 생성한 추천 질문 SSE 이벤트 수신 리스너
   // 🎯 Task 3: clientRequestId 기반 매칭으로 업그레이드
+  // 🎯 Step 160: deepDiveQuestions도 함께 수신
   useEffect(() => {
     const handleSuggestedQuestions = (e: CustomEvent<{
       groupChatId: number;
       status: string;
       questions?: string[];
+      deepDiveQuestions?: Array<{ id: string; icon: string; nickname: string; question: string }>;
       clientRequestId?: string | null;  // 🎯 Task 3: 추천 질문 매칭용
     }>) => {
       // 'suggested_questions' 상태 이벤트만 처리
@@ -1013,11 +1015,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         return;
       }
       
+      // 🎯 Step 160: deepDiveQuestions 처리 (함께 전송될 경우)
+      if (e.detail.deepDiveQuestions && e.detail.deepDiveQuestions.length > 0) {
+        console.log(`[🔮 SSE] Received ${e.detail.deepDiveQuestions.length} deepDiveQuestions`);
+        setCurrentDeepDiveQuestions(e.detail.deepDiveQuestions);
+      }
+      
       if (e.detail.questions && e.detail.questions.length > 0) {
         const now = Date.now();
         console.log("[SUGGESTED] filled", { 
           activeRequestId: activeRequestId || eventRequestId, 
-          count: e.detail.questions.length 
+          count: e.detail.questions.length,
+          deepDiveCount: e.detail.deepDiveQuestions?.length || 0
         });
         
         // 🎯 Task 3: Fallback 타이머 취소 (SSE가 도착했으므로)

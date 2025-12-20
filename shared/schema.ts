@@ -2513,6 +2513,8 @@ export const debateCache = pgTable("debate_cache", {
   debateResult: jsonb("debate_result").notNull(), // 토론 결과 (메시지 배열 JSON)
   turnCount: integer("turn_count").notNull(), // 토론 턴 수
   speakerNames: text("speaker_names").array(), // 참여 발언자 이름 목록
+  suggestedQuestions: text("suggested_questions").array(), // 🎯 Step 160: AI 생성 추천 질문 6개
+  deepDiveQuestions: jsonb("deep_dive_questions"), // 🎯 Step 160: Deep Dive NODE 질문 4개 (JSON)
   hitCount: integer("hit_count").default(1).notNull(), // 캐시 히트 횟수
   lastHitAt: timestamp("last_hit_at").defaultNow().notNull(), // 마지막 사용 시간
   expiresAt: timestamp("expires_at").notNull(), // 캐시 만료 시간 (24시간 기본)
