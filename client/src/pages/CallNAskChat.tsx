@@ -1,14 +1,23 @@
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Send, ArrowLeft, ExternalLink } from "lucide-react";
+import { Send, ArrowLeft, ExternalLink, Reply, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { MessageReference, FollowUpQuestion } from "@shared/schema";
+
+// 🎯 Step 19: Reply Mode 상태 인터페이스
+interface ReplyTarget {
+  id: number;
+  agentName: string;
+  content: string;
+  themeColor: string;
+}
 
 interface Agent {
   id: number;
@@ -47,6 +56,21 @@ export default function CallNAskChat({ embedCode, guestToken, selectedAgents, on
   const messageCountWhenSent = useRef<number>(0);
   const lastSubmitTimeStamp = useRef<number>(0);
   const [hasShownWelcome, setHasShownWelcome] = useState(false);
+  
+  // 🎯 Step 19: Reply Mode 상태
+  const [replyToMessage, setReplyToMessage] = useState<ReplyTarget | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  
+  // 🎯 Step 19: 디버그 로그 - Reply UI 마운트 확인
+  useEffect(() => {
+    if (replyToMessage) {
+      console.log('[DEBUG] Reply UI Fixed and Mounted', {
+        targetId: replyToMessage.id,
+        targetAgent: replyToMessage.agentName
+      });
+    }
+  }, [replyToMessage]);
 
   const { data: messages = [] } = useQuery<Message[]>({
     queryKey: [`/api/embed/${embedCode}/messages`],
@@ -256,18 +280,42 @@ export default function CallNAskChat({ embedCode, guestToken, selectedAgents, on
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      {/* 🎯 Step 19: Reply Mode 오버레이 (스크롤 허용, 터치 허용) */}
+      {replyToMessage && (
+        <div 
+          className="fixed inset-0 bg-black/30 pointer-events-none"
+          style={{ zIndex: 9998 }}
+        />
+      )}
+      
+      <div 
+        ref={scrollContainerRef}
+        className={`flex-1 overflow-y-auto p-4 space-y-4 ${replyToMessage ? 'pb-24' : ''}`}
+        style={{ scrollMarginTop: '80px' }}
+      >
         {messages.map((message) => {
           const isUser = !message.agentId;
           const agent = message.agent;
+          const isSelectedForReply = replyToMessage?.id === message.id;
+          const isInReplyMode = !!replyToMessage;
           
           return (
             <div
               key={message.id}
-              className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
+              className={`flex ${isUser ? 'justify-end' : 'justify-start'} ${
+                isInReplyMode && !isSelectedForReply ? 'opacity-40' : ''
+              }`}
               data-testid={`message-${message.id}`}
+              data-message-id={message.id}
             >
-              <div className={`max-w-[80%] ${isUser ? 'order-2' : 'order-1'}`}>
+              {/* 🎯 Step 19: Sticky 스포트라이트 래퍼 */}
+              <div 
+                className={`max-w-[80%] ${isUser ? 'order-2' : 'order-1'} ${
+                  isSelectedForReply 
+                    ? 'sticky top-4 z-20 bg-white dark:bg-gray-900 rounded-xl p-2 -m-2 shadow-xl ring-2 ring-blue-500 ring-offset-2 ring-offset-white dark:ring-offset-gray-900' 
+                    : ''
+                }`}
+              >
                 {!isUser && agent && (
                   <div className="flex items-center gap-2 mb-2">
                     <div
@@ -342,6 +390,33 @@ export default function CallNAskChat({ embedCode, guestToken, selectedAgents, on
                     </div>
                   </div>
                 )}
+                
+                {/* 🎯 Step 19: Reply 버튼 - AI 메시지에만 표시 */}
+                {!isUser && agent && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReplyToMessage({
+                        id: message.id,
+                        agentName: agent.name,
+                        content: message.content.slice(0, 100),
+                        themeColor: agent.backgroundColor || '#3B82F6'
+                      });
+                      // 상단 정렬 스크롤
+                      const el = document.querySelector(`[data-message-id="${message.id}"]`);
+                      if (el) {
+                        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }
+                      inputRef.current?.focus();
+                    }}
+                    className="flex items-center gap-1 mt-2 px-2 py-1 text-xs text-gray-500 hover:text-blue-600 
+                      dark:text-gray-400 dark:hover:text-blue-400 transition-colors rounded hover:bg-gray-100 dark:hover:bg-gray-800"
+                    data-testid={`button-reply-${message.id}`}
+                  >
+                    <Reply className="w-3 h-3" />
+                    <span>답장</span>
+                  </button>
+                )}
 
                 {isUser && (
                   <div className="text-xs text-gray-500 mt-1 text-right">
@@ -368,28 +443,85 @@ export default function CallNAskChat({ embedCode, guestToken, selectedAgents, on
         <div ref={messagesEndRef} />
       </div>
 
-      <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
-        <form onSubmit={handleSubmit} className="flex gap-2">
-          <Input
-            value={messageInput}
-            onChange={(e) => setMessageInput(e.target.value)}
-            placeholder="메시지를 입력하세요..."
-            className="flex-1"
-            disabled={sendMessageMutation.isPending || isWaitingForResponse}
-            data-testid="input-message"
-            aria-label="메시지 입력"
-          />
-          <Button
-            type="submit"
-            disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
-            className="min-h-[44px] min-w-[44px]"
-            data-testid="button-send"
-            aria-label="전송"
-          >
-            <Send className="h-5 w-5" />
-          </Button>
-        </form>
-      </div>
+      {/* 🎯 Step 19: Reply Mode가 아닐 때 기본 입력창 */}
+      {!replyToMessage && (
+        <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
+          <form onSubmit={handleSubmit} className="flex gap-2">
+            <Input
+              ref={inputRef}
+              value={messageInput}
+              onChange={(e) => setMessageInput(e.target.value)}
+              placeholder="메시지를 입력하세요..."
+              className="flex-1"
+              disabled={sendMessageMutation.isPending || isWaitingForResponse}
+              data-testid="input-message"
+              aria-label="메시지 입력"
+            />
+            <Button
+              type="submit"
+              disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
+              className="min-h-[44px] min-w-[44px]"
+              data-testid="button-send"
+              aria-label="전송"
+            >
+              <Send className="h-5 w-5" />
+            </Button>
+          </form>
+        </div>
+      )}
+      
+      {/* 🎯 Step 19: Reply Mode - Portal로 하단 고정 입력창 (DOM 분리) */}
+      {replyToMessage && createPortal(
+        <div 
+          className="bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 p-4 shadow-lg"
+          style={{
+            position: 'fixed',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 10000
+          }}
+        >
+          {/* 취소 버튼 */}
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs text-gray-500 dark:text-gray-400">
+              {replyToMessage.agentName}님에게 답장 중
+            </span>
+            <button
+              type="button"
+              onClick={() => setReplyToMessage(null)}
+              className="p-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+              data-testid="button-cancel-reply"
+            >
+              <X className="w-4 h-4 text-gray-500" />
+            </button>
+          </div>
+          
+          <form onSubmit={handleSubmit} className="flex gap-2">
+            <Input
+              ref={inputRef}
+              value={messageInput}
+              onChange={(e) => setMessageInput(e.target.value)}
+              placeholder={`${replyToMessage.agentName}님에게 답장하기...`}
+              className="flex-1"
+              disabled={sendMessageMutation.isPending || isWaitingForResponse}
+              data-testid="input-message-reply"
+              aria-label="답장 입력"
+              autoFocus
+            />
+            <Button
+              type="submit"
+              disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
+              className="min-h-[44px] min-w-[44px]"
+              data-testid="button-send-reply"
+              aria-label="전송"
+            >
+              <Send className="h-5 w-5" />
+            </Button>
+          </form>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }
