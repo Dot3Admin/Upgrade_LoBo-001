@@ -4049,15 +4049,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {/* 🎯 Step 16v2+: AI 생성 추천 질문 10개 (LLM 생성 우선, 폴백 가드 적용) */}
               {(() => {
                 // 🛡️ Fallback Guard: 토론 진행 중일 때는 뉴스 카드 질문 사용 안 함
-                // 🎯 Ghost Data Fix v2: 직접 입력 후 대기 중일 때만 추가 폴백 차단
-                // currentNewsForBetting이 null이면 직접 입력 플로우 → 폴백 차단
+                // 🎯 Ghost Data Fix v3: 직접 입력 모드 감지
+                // currentNewsForBetting이 null이면 직접 입력 플로우 → 뉴스 폴백 완전 차단
                 // currentNewsForBetting이 있으면 뉴스 카드 플로우 → 폴백 허용 (즉시 표시)
-                const isDirectInputAwaitingSSE = isAwaitingSuggestedQuestions && !currentNewsForBetting;
+                const isDirectInputMode = !currentNewsForBetting;
+                const isDirectInputAwaitingSSE = isAwaitingSuggestedQuestions && isDirectInputMode;
                 const shouldBlockFallback = isWaitingForResponse || isDirectInputAwaitingSSE;
                 
-                // 우선순위: currentSuggestedQuestions (LLM 생성) > 뉴스 카드 질문 (폴백 가드 적용 시 차단)
+                // 🎯 Ghost Data Fix v3: 직접 입력 모드에서는 sectionFirstSuggested도 사용하지 않음
+                // 이유: 이전 섹션의 뉴스 질문이 새 검색에 표시되는 것 방지
                 const newsSuggested = (currentNewsForBetting as any)?.suggestedQuestions;
-                const sectionFirstSuggested = currentSectionNews.length > 0 ? (currentSectionNews[0] as any)?.suggestedQuestions : null;
+                const sectionFirstSuggested = (!isDirectInputMode && currentSectionNews.length > 0) 
+                  ? (currentSectionNews[0] as any)?.suggestedQuestions 
+                  : null;
                 
                 let effectiveSuggested: string[] = [];
                 
