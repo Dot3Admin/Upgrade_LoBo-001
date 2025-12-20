@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -726,10 +726,32 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   useEffect(() => { 
     // groupChatId 변경 시 추천 질문 리셋 (threaded room jump 등에서도 적용)
     if (prevGroupChatIdRef.current !== groupChatId) {
-      console.log(`[🎯 FINAL] groupChatId changed: ${prevGroupChatIdRef.current} → ${groupChatId}, resetting suggested questions`);
-      prevGroupChatIdRef.current = groupChatId;
-      setSuggestedQuestion(null);
-      setCurrentSuggestedQuestions([]);
+      const now = Date.now();
+      const timeSinceReceived = now - suggestedQuestionsReceivedAtRef.current;
+      const GRACE_PERIOD_MS = 3000; // 3초 grace period
+      
+      // 🎯 Step 160: 추천 질문이 방금 수신됐으면 (3초 이내) 초기화 스킵
+      if (timeSinceReceived < GRACE_PERIOD_MS && currentSuggestedQuestions.length > 0) {
+        console.log(`[🎯 Step 160] groupChatId changed: ${prevGroupChatIdRef.current} → ${groupChatId}, BUT skipping reset (questions received ${timeSinceReceived}ms ago)`);
+        prevGroupChatIdRef.current = groupChatId;
+        // 질문 보존, sessionStorage도 새 groupChatId로 업데이트
+        try {
+          sessionStorage.setItem(`summon_suggested_questions_${embedCode}`, JSON.stringify({
+            groupChatId,
+            questions: currentSuggestedQuestions,
+            receivedAt: now
+          }));
+        } catch (e) { /* ignore */ }
+      } else {
+        console.log(`[🎯 FINAL] groupChatId changed: ${prevGroupChatIdRef.current} → ${groupChatId}, resetting suggested questions`);
+        prevGroupChatIdRef.current = groupChatId;
+        setSuggestedQuestion(null);
+        setCurrentSuggestedQuestions([]);
+        // sessionStorage도 정리
+        try {
+          sessionStorage.removeItem(`summon_suggested_questions_${embedCode}`);
+        } catch (e) { /* ignore */ }
+      }
     }
     groupChatIdRef.current = groupChatId;
     
@@ -823,7 +845,28 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     themeColor?: string;
   } | null>(null);
   // 🆕 v3.0 - 네티즌 질문 (손드는 캐릭터용)
-  const [currentSuggestedQuestions, setCurrentSuggestedQuestions] = useState<string[]>([]);
+  // 🎯 Step 160: sessionStorage 기반 persistence로 화면 전환 시에도 유지
+  // 🎯 Step 160-FIX: receivedAt도 함께 복원하여 grace period 검사 정상 작동
+  const restoredQuestionsData = useMemo(() => {
+    try {
+      const saved = sessionStorage.getItem(`summon_suggested_questions_${embedCode}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        // groupChatId 일치 + 5분 이내 저장된 데이터만 복원
+        const age = Date.now() - (parsed.receivedAt || 0);
+        if (parsed.questions && parsed.groupChatId === initialGroupChatId && age < 5 * 60 * 1000) {
+          console.log('[🎯 Step 160] Restored suggestedQuestions from sessionStorage:', parsed.questions.length, `(age: ${Math.round(age/1000)}s)`);
+          return { questions: parsed.questions, receivedAt: parsed.receivedAt || Date.now() };
+        }
+      }
+    } catch (e) { /* ignore */ }
+    return { questions: [], receivedAt: 0 };
+  }, [embedCode, initialGroupChatId]);
+  
+  const [currentSuggestedQuestions, setCurrentSuggestedQuestions] = useState<string[]>(restoredQuestionsData.questions);
+  // 🎯 Step 160: 추천 질문 수신 시점 추적 (grace period용)
+  // 🎯 Step 160-FIX: sessionStorage에서 복원한 경우 해당 시점으로 초기화
+  const suggestedQuestionsReceivedAtRef = useRef<number>(restoredQuestionsData.receivedAt);
   // 🆕 Deep-dive analyst questions (context-aware from news card)
   const [currentDeepDiveQuestions, setCurrentDeepDiveQuestions] = useState<Array<{
     id: string;
@@ -884,9 +927,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 🎯 Step 152+153: 대화방 전환 시 추천 질문 및 검색 결과 없음 플래그 초기화
       setCurrentDeepDiveQuestions(null);
       setHasNoSearchResults(false);
-      // 🆕 Room-change Fix: 이전 뉴스 카드의 추천 질문 초기화 (cross-room bleed 방지)
+      // 🆕 Room-change Fix: embedCode가 완전히 다른 대화방이면 무조건 초기화
+      // (embedCode 변경은 실제 다른 대화방으로 이동을 의미하므로 grace period 적용 안함)
       setSuggestedQuestion(null);
       setCurrentSuggestedQuestions([]);
+      try {
+        sessionStorage.removeItem(`summon_suggested_questions_${prevEmbedCodeRef.current}`);
+      } catch (e) { /* ignore */ }
     }
   }, [embedCode]);
   
@@ -949,9 +996,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }
       
       if (e.detail.questions && e.detail.questions.length > 0) {
+        const now = Date.now();
         console.log("%c[🔮 SSE] ✅ Updating suggestedQuestions state", "color: green; font-size: 14px; font-weight: bold;", 
           `${e.detail.questions.length} questions:`, e.detail.questions.slice(0, 2));
+        
+        // 🎯 Step 160: 수신 시점 기록 (grace period 체크용)
+        suggestedQuestionsReceivedAtRef.current = now;
         setCurrentSuggestedQuestions(e.detail.questions);
+        
+        // 🎯 Step 160: sessionStorage에 저장 (화면 전환 시에도 유지)
+        try {
+          sessionStorage.setItem(`summon_suggested_questions_${embedCode}`, JSON.stringify({
+            groupChatId: currentGroupChatId,
+            questions: e.detail.questions,
+            receivedAt: now
+          }));
+          console.log('[🎯 Step 160] Saved suggestedQuestions to sessionStorage');
+        } catch (e) { /* ignore storage errors */ }
       }
     };
     
@@ -960,7 +1021,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     return () => {
       window.removeEventListener('groupChatStatus', handleSuggestedQuestions as EventListener);
     };
-  }, []);
+  }, [embedCode]);
   
   // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 → 상태 기반 렌더링)
   // 'HOME': 뉴스 카드 목록 (Empty State)
@@ -1013,11 +1074,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 🎯 Step 154 FINAL: 추천질문 상태도 초기화 (이전 대화방의 질문이 남지 않도록)
       setCurrentDeepDiveQuestions(null);
       setHasNoSearchResults(false);
-      // 🆕 FINAL FIX: chatSessionId 변경 시 추천 질문 확실히 초기화 (홈페이지 직접 질문 시에도 적용)
-      setSuggestedQuestion(null);
-      setCurrentSuggestedQuestions([]);
+      
+      // 🎯 Step 160: 추천 질문 grace period 체크 - 방금 수신됐으면 보존
+      const now = Date.now();
+      const timeSinceReceived = now - suggestedQuestionsReceivedAtRef.current;
+      const GRACE_PERIOD_MS = 3000;
+      
+      if (timeSinceReceived < GRACE_PERIOD_MS && currentSuggestedQuestions.length > 0) {
+        console.log(`[🎯 Step 160] chatSessionId changed, BUT preserving suggestedQuestions (received ${timeSinceReceived}ms ago)`);
+        // suggestedQuestion만 초기화, currentSuggestedQuestions는 보존
+        setSuggestedQuestion(null);
+      } else {
+        // 🆕 FINAL FIX: chatSessionId 변경 시 추천 질문 확실히 초기화 (홈페이지 직접 질문 시에도 적용)
+        setSuggestedQuestion(null);
+        setCurrentSuggestedQuestions([]);
+        try {
+          sessionStorage.removeItem(`summon_suggested_questions_${embedCode}`);
+        } catch (e) { /* ignore */ }
+      }
     }
-  }, [chatSessionId]);
+  }, [chatSessionId, embedCode]);
   
   // viewModeRef를 항상 최신 상태로 유지 (SSE 핸들러용)
   useEffect(() => {
