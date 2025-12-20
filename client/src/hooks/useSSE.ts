@@ -145,7 +145,9 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           // 정확한 경로 매칭: /group-chat/{id} 형식에서 ID 추출 후 비교
           const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
           const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
-          const callnaskMatch = currentPath.match(/^\/callnask\/([a-f0-9-]+|\d+)/i);
+          // 🔧 UUID 경로 감지: /callnask/{uuid} 형식 (숫자가 아닌 embedCode)
+          const callnaskUuidMatch = currentPath.match(/^\/callnask\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/i);
+          const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
           // 🎯 /callnask 또는 /callnask/unified 경로 (ID 없이) 감지
           const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
@@ -153,7 +155,9 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
             // 🎯 activeGroupChatId가 전달되었으면 그것으로 비교 (통합 모드 우선)
             (activeId && activeId === groupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
-            (callnaskMatch && parseInt(callnaskMatch[1]) === groupChatId) ||
+            (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === groupChatId) ||
+            // 🔵 UUID embedCode 경로: activeId가 설정될 때까지 허용 (embed 방식과 동일)
+            (callnaskUuidMatch && !activeId) ||
             // 🎯 통합 모드 경로에서 activeId가 없어도 일단 허용 (초기 로딩)
             (isCallnaskUnifiedPath && !activeId) ||
             embedMatch; // embed은 embedCode 기반이라 ID 매칭 어려움 - 일단 허용
@@ -190,13 +194,17 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           // 정확한 경로 매칭
           const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
           const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
-          const callnaskMatch = currentPath.match(/^\/callnask\/([a-f0-9-]+|\d+)/i);
+          // 🔧 UUID 경로 감지: /callnask/{uuid} 형식 (숫자가 아닌 embedCode)
+          const callnaskUuidMatch = currentPath.match(/^\/callnask\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/i);
+          const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
           const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
           const isOnThisGroupChat = 
             (activeId && activeId === groupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
-            (callnaskMatch && parseInt(callnaskMatch[1]) === groupChatId) ||
+            (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === groupChatId) ||
+            // 🔵 UUID embedCode 경로: activeId가 설정될 때까지 허용
+            (callnaskUuidMatch && !activeId) ||
             (isCallnaskUnifiedPath && !activeId) ||
             embedMatch;
           
@@ -229,14 +237,18 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           
           const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
           const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
-          const callnaskMatch = currentPath.match(/^\/callnask\/([a-f0-9-]+|\d+)/i);
+          // 🔧 UUID 경로 감지: /callnask/{uuid} 형식 (숫자가 아닌 embedCode)
+          const callnaskUuidMatch = currentPath.match(/^\/callnask\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/i);
+          const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
           const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
           const isOnThisGroupChat = 
             // 🎯 activeGroupChatId가 전달되었으면 그것으로 비교 (통합 모드 우선)
             (activeId && activeId === groupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
-            (callnaskMatch && parseInt(callnaskMatch[1]) === groupChatId) ||
+            (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === groupChatId) ||
+            // 🔵 UUID embedCode 경로: activeId가 설정될 때까지 허용
+            (callnaskUuidMatch && !activeId) ||
             // 🎯 통합 모드 경로에서 activeId가 없어도 일단 허용 (초기 로딩)
             (isCallnaskUnifiedPath && !activeId) ||
             embedMatch;
@@ -335,7 +347,9 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           
           const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
           const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
-          const callnaskMatch = currentPath.match(/^\/callnask\/([a-f0-9-]+|\d+)/i);
+          // 🔧 UUID 경로 감지: /callnask/{uuid} 형식 (숫자가 아닌 embedCode)
+          const callnaskUuidMatch = currentPath.match(/^\/callnask\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/i);
+          const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
           const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
           // 🔧 타입 안전 비교: Number()로 형변환하여 숫자/문자열 불일치 방지
@@ -343,15 +357,20 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           const activeIdNum = activeId ? Number(activeId) : null;
           
           const isOnThisGroupChat = 
+            // 🎯 activeGroupChatId가 전달되었으면 그것으로 비교 (통합 모드 우선)
             (activeIdNum && activeIdNum === dataGroupChatId) ||
+            // 숫자 ID 경로: /group-chat/123 또는 /callnask/123
             (groupChatMatch && parseInt(groupChatMatch[1]) === dataGroupChatId) ||
-            (callnaskMatch && parseInt(callnaskMatch[1]) === dataGroupChatId) ||
+            (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === dataGroupChatId) ||
+            // 🔵 UUID embedCode 경로: activeId가 설정될 때까지 허용 (embed 방식과 동일)
+            (callnaskUuidMatch && !activeIdNum) ||
             (isCallnaskUnifiedPath && !activeIdNum) ||
+            // embed 경로도 허용
             embedMatch;
           
           if (!isOnThisGroupChat) {
             // 해당 대화방 페이지가 아니면 상태 이벤트 스킵
-            console.log(`[🔮 SSE SKIP] groupChatId 불일치 - activeId: ${activeIdNum}, dataId: ${dataGroupChatId}, status: ${data.status}`);
+            console.log(`[🔮 SSE SKIP] groupChatId 불일치 - activeId: ${activeIdNum}, dataId: ${dataGroupChatId}, status: ${data.status}, path: ${currentPath}`);
             return;
           }
           
