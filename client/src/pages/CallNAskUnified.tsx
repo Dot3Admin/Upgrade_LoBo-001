@@ -4309,46 +4309,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </div>
       </div>
 
-      {/* 🎯 Step 19v7: CHAT 모드 전용 Sticky Reply Header - 스크롤 영역 밖에 배치 */}
-      {viewMode === 'CHAT' && replyToMessage && (
-        <div 
-          className="flex-shrink-0 px-4 py-2 bg-slate-900/95 border-b border-slate-800 z-20 backdrop-blur-sm"
-          data-testid="sticky-reply-header-wrapper"
-        >
-          <div 
-            className="mx-auto max-w-4xl flex items-center gap-2 px-3 py-2 rounded-lg text-xs border"
-            style={{ 
-              borderColor: replyToMessage.themeColor || '#06b6d4',
-              backgroundColor: `${replyToMessage.themeColor || '#06b6d4'}15`
-            }}
-            data-testid="sticky-reply-header"
-          >
-            <Reply className="w-3.5 h-3.5 flex-shrink-0" style={{ color: replyToMessage.themeColor }} />
-            <div 
-              className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0"
-              style={{ backgroundColor: replyToMessage.themeColor || '#06b6d4' }}
-            >
-              {replyToMessage.agentName.charAt(0)}
-            </div>
-            <span className="font-medium flex-shrink-0" style={{ color: replyToMessage.themeColor }}>
-              {replyToMessage.agentName}
-            </span>
-            <span className="text-slate-300 truncate flex-1 min-w-0">
-              "{replyToMessage.content.slice(0, 50)}{replyToMessage.content.length > 50 ? '...' : ''}"
-            </span>
-            <button
-              type="button"
-              onClick={() => setReplyToMessage(null)}
-              className="flex-shrink-0 p-1 hover:bg-slate-700/50 rounded transition-colors"
-              data-testid="button-cancel-reply-sticky"
-              aria-label="답장 취소"
-            >
-              <X className="w-4 h-4 text-slate-400 hover:text-slate-200" />
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* 2. 중앙 영역 (Empty State / 대화 내용) */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* 🏠 Step 123: viewMode 기반 렌더링 */}
@@ -4808,9 +4768,58 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </div>
         ) : (
           /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
-          /* 🎯 Step 19v8: pb-56 증가 (224px) - 고정 입력창 + safe-area 공간 확보 */
-          <div className="flex-1 overflow-y-auto px-2 sm:px-4 py-4 pb-56">
-          <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
+          /* 🎯 Step 19v10: 동적 패딩 + Sticky Reply Header 내부 배치 */
+          /* viewport.keyboardHeight가 있으면 키보드 높이 + 기본 패딩, 없으면 기본 224px */
+          <div 
+            className="flex-1 overflow-y-auto px-2 sm:px-4"
+            style={{ 
+              paddingBottom: viewport.keyboardHeight > 0 
+                ? `${viewport.keyboardHeight + 120}px` 
+                : '224px' 
+            }}
+          >
+          
+          {/* 🎯 Step 19v9: Sticky Reply Header - position: sticky top-0 */}
+          {replyToMessage && (
+            <div 
+              className="sticky top-0 z-20 px-2 py-3 -mx-2 sm:-mx-4 sm:px-4 bg-slate-900/95 backdrop-blur-sm border-b border-slate-800"
+              data-testid="sticky-reply-header-wrapper"
+            >
+              <div 
+                className="mx-auto max-w-4xl flex items-center gap-2 px-3 py-2 rounded-lg text-xs border"
+                style={{ 
+                  borderColor: replyToMessage.themeColor || '#06b6d4',
+                  backgroundColor: `${replyToMessage.themeColor || '#06b6d4'}15`
+                }}
+                data-testid="sticky-reply-header"
+              >
+                <Reply className="w-3.5 h-3.5 flex-shrink-0" style={{ color: replyToMessage.themeColor }} />
+                <div 
+                  className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0"
+                  style={{ backgroundColor: replyToMessage.themeColor || '#06b6d4' }}
+                >
+                  {replyToMessage.agentName.charAt(0)}
+                </div>
+                <span className="font-medium flex-shrink-0" style={{ color: replyToMessage.themeColor }}>
+                  {replyToMessage.agentName}
+                </span>
+                <span className="text-slate-300 truncate flex-1 min-w-0">
+                  "{replyToMessage.content.slice(0, 50)}{replyToMessage.content.length > 50 ? '...' : ''}"
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setReplyToMessage(null)}
+                  className="flex-shrink-0 p-1 hover:bg-slate-700/50 rounded transition-colors"
+                  data-testid="button-cancel-reply-sticky"
+                  aria-label="답장 취소"
+                >
+                  <X className="w-4 h-4 text-slate-400 hover:text-slate-200" />
+                </button>
+              </div>
+            </div>
+          )}
+          
+          <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto pt-4">
             {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
             {displayedMessages.map((message, msgIndex) => {
               const verdictCharacterName = !message.senderName ? extractCharacterNameFromMessage(message.content) : null;
