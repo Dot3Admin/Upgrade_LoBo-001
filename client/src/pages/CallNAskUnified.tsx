@@ -958,6 +958,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     return () => window.removeEventListener('keydown', handleEscape);
   }, [replyToMessage]);
   
+  // 🎯 Step 19v15: Reply Mode - 상태 변경 후 스크롤 및 포커스 (useEffect로 DOM 업데이트 보장)
+  useEffect(() => {
+    if (replyToMessage?.id) {
+      console.log('[DEBUG] Reply Mode Activated - scrolling to message', replyToMessage.id);
+      
+      // DOM이 완전히 업데이트된 후 실행
+      requestAnimationFrame(() => {
+        const bubbleEl = document.querySelector(`[data-message-id="${replyToMessage.id}"]`);
+        if (bubbleEl) {
+          console.log('[DEBUG] Found bubble element, scrolling to top');
+          bubbleEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          bubbleEl.classList.add('reply-highlight');
+          setTimeout(() => bubbleEl.classList.remove('reply-highlight'), 2000);
+        } else {
+          console.log('[DEBUG] Bubble element not found:', replyToMessage.id);
+        }
+        
+        // Portal 입력창에 포커스
+        mainInputRef.current?.focus();
+      });
+    }
+  }, [replyToMessage?.id]);
+  
   // 🎯 Step 152+153+154: SSE로 전달된 동적 추천 질문 수신 리스너
   // 🎯 Step 154: groupChatId 검증 추가 - 현재 대화방의 이벤트만 처리
   useEffect(() => {
@@ -5092,24 +5115,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 
                                 {/* 🎯 Step 19: Reply 버튼 - 마지막 청크에만 표시 */}
                                 {chunkIndex === chunks.length - 1 && (() => {
+                                  // 🎯 Step 19v15: handleReply는 상태만 설정, 스크롤은 useEffect에서 처리
                                   const handleReply = () => {
-                                    console.log('[DEBUG] Reply UI Fixed and Mounted', { targetId: message.id, targetAgent: verdictCharacterName });
                                     setReplyToMessage({
                                       id: message.id,
                                       agentName: verdictCharacterName,
                                       agentId: message.agentId,
                                       content: cleanContent.slice(0, 100),
                                       themeColor: charColor.primary
-                                    });
-                                    // 🎯 Step 19v14: requestAnimationFrame으로 DOM 업데이트 후 스크롤
-                                    requestAnimationFrame(() => {
-                                      const bubbleEl = document.querySelector(`[data-message-id="${message.id}"]`);
-                                      if (bubbleEl) {
-                                        bubbleEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                                        bubbleEl.classList.add('reply-highlight');
-                                        setTimeout(() => bubbleEl.classList.remove('reply-highlight'), 2000);
-                                      }
-                                      mainInputRef.current?.focus();
                                     });
                                   };
                                   
