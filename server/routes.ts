@@ -38,7 +38,6 @@ import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { generateSpriteSheet, generateSingleCharacterAvatar, getCharacterAvatarsByAgent, getCharacterAvatarsByGroupChat, getCharacterAvatarUrl, generateAvatarsForGroupChat, type SpriteSheetGenerationRequest } from "./avatarGenerator";
 import { smartSplit, shouldSplit, type MessageSegment } from "./utils/textSplitter";
 import { getAllPerspectiveAvailability } from "./utils/perspectiveUtils";
-import { moderateUserQuestion, getBlockedContentMessage, logBlockedContent } from "./services/contentModerationService";
 import { processDocument, analyzeVisualContent } from "./documentProcessor";
 import { optimizeTokenUsage, compressDocumentChunks, filterSystemMessages } from "./tokenOptimizer";
 import { GoogleGenerativeAI } from '@google/generative-ai';
@@ -8517,18 +8516,6 @@ export async function setupDocumentFix(app: Express) {
       const { content, targetAgentIds, replyOrder } = req.body;
       
       console.log('[서버] 수신된 데이터:', { content: content?.slice(0, 50), targetAgentIds, replyOrder });
-
-      // 🛡️ Content Moderation: 부적절한 질문 필터링
-      const moderationResult = moderateUserQuestion(content || '');
-      if (moderationResult.isBlocked) {
-        logBlockedContent('question', moderationResult.category, moderationResult.matchedTerm || '', content || '');
-        const errorMessage = getBlockedContentMessage(moderationResult.category, 'ko');
-        return res.status(400).json({ 
-          message: errorMessage,
-          blocked: true,
-          category: moderationResult.category
-        });
-      }
 
       // SECURITY FIX: Authorization checks FIRST before any response status operations
       // Master Admin은 모든 그룹 채팅에 접근 가능
