@@ -3507,9 +3507,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       console.log("[SUGGESTED] cleared", { activeRequestId: newRequestId });
       setSuggestedQuestion(null);
       setCurrentSuggestedQuestions([]);
-      // 🎯 Ghost Data Fix v2: 직접 입력 시 이전 뉴스 카드 폴백도 초기화
-      // 이전 뉴스 카드의 suggestedQuestions가 새 검색에 표시되는 것 방지
+      // 🎯 Ghost Data Fix v3: 직접 입력 시 이전 뉴스 카드 폴백도 초기화
+      // 이전 뉴스 카드의 suggestedQuestions 및 deepDiveQuestions가 새 검색에 표시되는 것 방지
       setCurrentNewsForBetting(null);
+      setCurrentDeepDiveQuestions(null);
     }
     
     // 🎯 Step 13: 뉴스 카테고리 업데이트 (newsCardSnapshot.section에서 추출)
