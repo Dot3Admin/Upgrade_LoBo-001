@@ -4048,7 +4048,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           <button
             type="button"
             onClick={() => setReplyToMessage(null)}
-            className="flex-shrink-0 p-1 hover:bg-slate-700 rounded transition-colors"
+            disabled={isWaitingForResponse}
+            className="flex-shrink-0 p-1 hover:bg-slate-700 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             data-testid="button-cancel-reply"
             aria-label="답장 취소"
           >
@@ -4059,28 +4060,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       <div className="flex gap-3">
       {/* ✋ Shadow Provoker v2: 손 아이콘 → 🎯 Step 16v2: 질문 목록 팝업 */}
       {/* 🎯 Step 153: 검색 결과 없으면 비활성화 */}
+      {/* 🔧 AI 응답 중 비활성화 */}
       {/* 🔧 FINAL FIX: key prop으로 대화방 변경 시 완전 리마운트 - SSE 구독 및 모든 내부 상태 초기화 보장 */}
       {isFollowUp && (
-        <Popover key={`popover-${chatSessionId}-${groupChatId}`} open={hasNoSearchResults ? false : showQuestionList} onOpenChange={hasNoSearchResults ? undefined : setShowQuestionList}>
+        <Popover key={`popover-${chatSessionId}-${groupChatId}`} open={(hasNoSearchResults || isWaitingForResponse) ? false : showQuestionList} onOpenChange={(hasNoSearchResults || isWaitingForResponse) ? undefined : setShowQuestionList}>
           <PopoverTrigger asChild>
             <div
               className={`flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-md border-2 
-                ${hasNoSearchResults 
+                ${(hasNoSearchResults || isWaitingForResponse)
                   ? 'border-slate-600/30 bg-slate-800/50 opacity-40 cursor-not-allowed' 
                   : isHandAnimating ? 'scale-90 border-amber-400 bg-amber-900/30' : 
                   suggestedQuestion?.source === 'PERSPECTIVES' ? 'border-cyan-500/50 bg-gradient-to-br from-cyan-500/20 to-blue-500/20' :
                   suggestedQuestion?.source === 'PROVOKER' ? 'border-amber-500/50 bg-gradient-to-br from-amber-500/20 to-orange-500/20' :
                   'border-slate-500/50 bg-slate-800'}
-                ${!hasNoSearchResults && 'hover:bg-amber-500/30 hover:border-amber-400/50 hover:drop-shadow-[0_0_8px_rgba(251,191,36,0.4)] active:scale-95 cursor-pointer'}
+                ${!(hasNoSearchResults || isWaitingForResponse) && 'hover:bg-amber-500/30 hover:border-amber-400/50 hover:drop-shadow-[0_0_8px_rgba(251,191,36,0.4)] active:scale-95 cursor-pointer'}
                 transition-all duration-100 ease-in-out`}
               data-testid="button-provoker-v2"
-              aria-label={hasNoSearchResults ? "추천 질문 없음" : "추천 질문 목록 보기"}
-              onClick={hasNoSearchResults ? undefined : handleProvokerInsert}
+              aria-label={(hasNoSearchResults || isWaitingForResponse) ? "추천 질문 없음" : "추천 질문 목록 보기"}
+              onClick={(hasNoSearchResults || isWaitingForResponse) ? undefined : handleProvokerInsert}
             >
               <PixelHand 
-                className={`w-10 h-10 ${!hasNoSearchResults && !isHandAnimating && (suggestedQuestion || teaserCards.length > 0) ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''} ${hasNoSearchResults ? 'grayscale' : ''}`}
-                modeHint={hasNoSearchResults ? undefined : suggestedQuestion?.source}
-                onLongPress={hasNoSearchResults ? undefined : handleProvokerShuffle}
+                className={`w-10 h-10 ${!(hasNoSearchResults || isWaitingForResponse) && !isHandAnimating && (suggestedQuestion || teaserCards.length > 0) ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''} ${(hasNoSearchResults || isWaitingForResponse) ? 'grayscale' : ''}`}
+                modeHint={(hasNoSearchResults || isWaitingForResponse) ? undefined : suggestedQuestion?.source}
+                onLongPress={(hasNoSearchResults || isWaitingForResponse) ? undefined : handleProvokerShuffle}
               />
             </div>
           </PopoverTrigger>
@@ -4387,7 +4389,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 )}
                 <span className="hidden sm:inline">{t('home')}</span>
               </button>
-              {/* 공유 버튼 - Fork 링크 복사 */}
+              {/* 공유 버튼 - Fork 링크 복사 (AI 응답 중 비활성화) */}
               <button
                 onClick={() => {
                   const forkUrl = `${window.location.origin}/callnask/fork/${embedCode}`;
@@ -4404,7 +4406,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     });
                   });
                 }}
-                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors"
+                disabled={isWaitingForResponse}
+                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 data-testid="button-share"
               >
                 <Share2 className="w-4 h-4" />
