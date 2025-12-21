@@ -104,6 +104,59 @@ function safeParseDate(dateStr: string | undefined): Date | undefined {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 🔧 Step 201: Search Query Optimizer
+// 뉴스 제목이 너무 길거나 특수문자가 많으면 Google Search가 0개 결과 반환
+// 핵심 키워드만 추출하여 검색 정확도 향상
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * 검색 쿼리 최적화 - 긴 뉴스 제목을 검색에 적합한 쿼리로 변환
+ * @param query 원본 검색 쿼리 (뉴스 제목 등)
+ * @returns 최적화된 검색 쿼리 (핵심 키워드만)
+ */
+export function optimizeSearchQuery(query: string): string {
+  if (!query || query.trim().length === 0) return query;
+  
+  let optimized = query;
+  
+  // 1. 출처 제거: " - 조선비즈", " | 한겨레" 등
+  optimized = optimized.replace(/\s*[-–|]\s*[가-힣A-Za-z0-9]+\s*$/, '');
+  
+  // 2. 특수 문자 및 이모지 제거 (핵심 단어만 유지)
+  optimized = optimized
+    .replace(/[""''「」『』【】《》〈〉]/g, '')  // 따옴표류
+    .replace(/[…·•※★☆♥♡]/g, '')  // 특수기호
+    .replace(/[\u{1F300}-\u{1F9FF}]/gu, '')  // 이모지
+    .replace(/\s+/g, ' ')  // 여러 공백을 하나로
+    .trim();
+  
+  // 3. 길이 제한: 80자 초과 시 핵심 부분만 추출
+  if (optimized.length > 80) {
+    // 따옴표 안의 핵심 내용 추출 시도
+    const quoteMatch = query.match(/"([^"]+)"/);
+    if (quoteMatch && quoteMatch[1].length >= 10 && quoteMatch[1].length <= 60) {
+      optimized = quoteMatch[1];
+    } else {
+      // 처음 80자만 사용 (단어 경계에서 자르기)
+      const truncated = optimized.substring(0, 80);
+      const lastSpace = truncated.lastIndexOf(' ');
+      if (lastSpace > 40) {
+        optimized = truncated.substring(0, lastSpace);
+      } else {
+        optimized = truncated;
+      }
+    }
+  }
+  
+  // 4. 빈 결과 방지
+  if (optimized.trim().length < 5) {
+    return query.substring(0, 60).trim();
+  }
+  
+  return optimized.trim();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // 🎯 Step 180: Quality-First 3-Stage Cascading Search
 // 신뢰도 높은 공식 자료부터 검색하고, 없으면 범위를 확장
 // ═══════════════════════════════════════════════════════════════════════════
