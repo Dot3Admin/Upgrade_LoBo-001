@@ -4061,28 +4061,36 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       {/* ✋ Shadow Provoker v2: 손 아이콘 → 🎯 Step 16v2: 질문 목록 팝업 */}
       {/* 🎯 Step 153: 검색 결과 없으면 비활성화 */}
       {/* 🔧 AI 응답 중 비활성화 */}
+      {/* 🔧 추천 질문이 아직 없으면 비활성화 */}
       {/* 🔧 FINAL FIX: key prop으로 대화방 변경 시 완전 리마운트 - SSE 구독 및 모든 내부 상태 초기화 보장 */}
-      {isFollowUp && (
-        <Popover key={`popover-${chatSessionId}-${groupChatId}`} open={(hasNoSearchResults || isWaitingForResponse) ? false : showQuestionList} onOpenChange={(hasNoSearchResults || isWaitingForResponse) ? undefined : setShowQuestionList}>
+      {isFollowUp && (() => {
+        // 🔧 손 버튼 비활성화 조건: 검색 결과 없음 OR AI 응답 중 OR 추천 질문 미생성
+        const newsSuggested = (currentNewsForBetting as any)?.suggestedQuestions;
+        const hasSuggestedQuestions = (currentSuggestedQuestions && currentSuggestedQuestions.length > 0) || 
+                                      (newsSuggested && Array.isArray(newsSuggested) && newsSuggested.length > 0);
+        const isHandDisabled = hasNoSearchResults || isWaitingForResponse || !hasSuggestedQuestions;
+        
+        return (
+        <Popover key={`popover-${chatSessionId}-${groupChatId}`} open={isHandDisabled ? false : showQuestionList} onOpenChange={isHandDisabled ? undefined : setShowQuestionList}>
           <PopoverTrigger asChild>
             <div
               className={`flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-md border-2 
-                ${(hasNoSearchResults || isWaitingForResponse)
+                ${isHandDisabled
                   ? 'border-slate-600/30 bg-slate-800/50 opacity-40 cursor-not-allowed' 
                   : isHandAnimating ? 'scale-90 border-amber-400 bg-amber-900/30' : 
                   suggestedQuestion?.source === 'PERSPECTIVES' ? 'border-cyan-500/50 bg-gradient-to-br from-cyan-500/20 to-blue-500/20' :
                   suggestedQuestion?.source === 'PROVOKER' ? 'border-amber-500/50 bg-gradient-to-br from-amber-500/20 to-orange-500/20' :
                   'border-slate-500/50 bg-slate-800'}
-                ${!(hasNoSearchResults || isWaitingForResponse) && 'hover:bg-amber-500/30 hover:border-amber-400/50 hover:drop-shadow-[0_0_8px_rgba(251,191,36,0.4)] active:scale-95 cursor-pointer'}
+                ${!isHandDisabled && 'hover:bg-amber-500/30 hover:border-amber-400/50 hover:drop-shadow-[0_0_8px_rgba(251,191,36,0.4)] active:scale-95 cursor-pointer'}
                 transition-all duration-100 ease-in-out`}
               data-testid="button-provoker-v2"
-              aria-label={(hasNoSearchResults || isWaitingForResponse) ? "추천 질문 없음" : "추천 질문 목록 보기"}
-              onClick={(hasNoSearchResults || isWaitingForResponse) ? undefined : handleProvokerInsert}
+              aria-label={isHandDisabled ? "추천 질문 없음" : "추천 질문 목록 보기"}
+              onClick={isHandDisabled ? undefined : handleProvokerInsert}
             >
               <PixelHand 
-                className={`w-10 h-10 ${!(hasNoSearchResults || isWaitingForResponse) && !isHandAnimating && (suggestedQuestion || teaserCards.length > 0) ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''} ${(hasNoSearchResults || isWaitingForResponse) ? 'grayscale' : ''}`}
-                modeHint={(hasNoSearchResults || isWaitingForResponse) ? undefined : suggestedQuestion?.source}
-                onLongPress={(hasNoSearchResults || isWaitingForResponse) ? undefined : handleProvokerShuffle}
+                className={`w-10 h-10 ${!isHandDisabled && !isHandAnimating && (suggestedQuestion || teaserCards.length > 0) ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''} ${isHandDisabled ? 'grayscale' : ''}`}
+                modeHint={isHandDisabled ? undefined : suggestedQuestion?.source}
+                onLongPress={isHandDisabled ? undefined : handleProvokerShuffle}
               />
             </div>
           </PopoverTrigger>
@@ -4212,7 +4220,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           </PopoverContent>
         </Popover>
-      )}
+        );
+      })()}
       
       {/* 🎯 Auto-Provoker: HOME 모드 손든 아이콘 (트렌딩 질문 잡기) */}
       {!isFollowUp && hotKeywords.length > 0 && (
