@@ -980,10 +980,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // - lastSeenMessageId: 질문 전송 시점의 마지막 메시지 ID
   // - 새 메시지(id > lastSeenMessageId) + AI 메시지 → 스크롤 후 래치
   const responseSessionRef = useRef<{ active: boolean; lastSeenMessageId: number }>({ active: false, lastSeenMessageId: -1 });
-  // 🎯 Step 204 v13 Fix: messages 배열의 최신 참조 (setTimeout 콜백 내 stale closure 방지)
-  const messagesRef = useRef(messages);
-  // 🎯 Step 204 v13 Fix: messages 동기화 (ref 최신 유지)
-  useEffect(() => { messagesRef.current = messages; }, [messages]);
   const isProgrammaticScrollRef = useRef<boolean>(false); // 🎯 Step 204 Fix: 프로그래매틱 스크롤 가드
   const lastMessageIdWhenSent = useRef<number>(-1); // Step 28: ID 기반 로딩 종료 (-1 = 미설정)
   const lastSubmitTimeStamp = useRef<number>(0);
@@ -2114,6 +2110,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     retry: false,
   });
+  
+  // 🎯 Step 204 v13 Fix: messages 배열의 최신 참조 (setTimeout 콜백 내 stale closure 방지)
+  const messagesRef = useRef(messages);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
 
   // 🎯 Step 155: messages 데이터 변경 시 추천 질문 상태 업데이트
   // queryFn에서 setState 호출 제거 후, 별도 useEffect에서 처리 (순수 함수 유지)
