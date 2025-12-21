@@ -6806,7 +6806,9 @@ export async function setupDocumentFix(app: Express) {
       // contextualQuestion은 LLM 프롬프트용, searchQuery는 Google Search용으로 분리
       let effectiveSearchQuery = searchQuery;
       
-      if (isFollowUp && originalTopic) {
+      // 🎯 Step 203: 추천 질문(isFromSpeakerChip)은 이미 완전한 질문이므로 확장 안함
+      // 직접 입력한 후속 질문만 맥락 결합 적용
+      if (isFollowUp && originalTopic && !isFromSpeakerChip) {
         followUpContext = {
           originalTopic: originalTopic,
           followUpQuestion: question.trim()
@@ -6821,6 +6823,15 @@ export async function setupDocumentFix(app: Express) {
         }
         
         console.log(`[🎯 Step 58] Follow-up detected: "${question}" → contextual: "${contextualQuestion}"`);
+      } else if (isFromSpeakerChip) {
+        // 🎯 Step 203: 추천 질문은 그대로 사용 (LLM이 이미 생성한 완전한 질문)
+        console.log(`[🎯 Step 203] Suggested question used as-is (no expansion): "${cleanQuestion.substring(0, 50)}..."`);
+        
+        // 🔧 Step 200: 추천 질문도 searchQuery가 없으면 originalTopic 사용
+        if (!effectiveSearchQuery && originalTopic) {
+          effectiveSearchQuery = originalTopic;
+          console.log(`[🔧 Step 200] Suggested question searchQuery fallback: using originalTopic "${originalTopic.substring(0, 50)}..."`);
+        }
       }
 
       let groupChatId: number;

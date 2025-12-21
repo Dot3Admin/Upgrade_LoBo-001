@@ -4621,12 +4621,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           ...news,
                           deepDiveQuestions: deepDive || undefined
                         } : undefined;
+                        // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용 (LLM 확장 없음)
                         submitQuestion(
-                          card.title,
+                          news.verdictQuestion || card.title,  // 📰 DB에 저장된 질문 그대로 사용
                           false,
                           card.originalUrl,
-                          card.title,
-                          news.title,
+                          card.title,  // displayTopic은 viral hook 유지 (UI 표시용)
+                          news.title,  // searchQuery는 원본 제목 유지 (검색용)
                           snapshotWithQuestions
                         );
                       }}
@@ -4775,12 +4776,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       console.log('[🔍 DEEP-DIVE DEBUG] Compact list click - news.deepDiveQuestions:', (news as any).deepDiveQuestions);
                                       setCurrentDeepDiveQuestions((news as any).deepDiveQuestions || null);
                                       const isFirstQuestion = displayedMessages.length === 0;
+                                      // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용
                                       submitQuestion(
-                                        news.transformedTitle || cleanNewsTitle(news.title),
+                                        news.verdictQuestion || news.transformedTitle || cleanNewsTitle(news.title),  // 📰 DB 질문 우선
                                         false,
                                         news.sourceUrl || news.link,
-                                        news.transformedTitle || cleanNewsTitle(news.title),
-                                        news.title,
+                                        news.transformedTitle || cleanNewsTitle(news.title),  // displayTopic
+                                        news.title,  // searchQuery
                                         isFirstQuestion ? news : undefined
                                       );
                                     }}
@@ -4842,12 +4844,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   setStockQuoteData(null);
                                   setMessageInput(recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title));
                                   const isFirstQuestion = displayedMessages.length === 0;
+                                  // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용
                                   submitQuestion(
-                                    recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title),
+                                    recommendedNews.verdictQuestion || recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title),  // 📰 DB 질문 우선
                                     false,
                                     recommendedNews.sourceUrl || recommendedNews.link,
-                                    recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title),
-                                    recommendedNews.title,
+                                    recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title),  // displayTopic
+                                    recommendedNews.title,  // searchQuery
                                     isFirstQuestion ? recommendedNews : undefined
                                   );
                                 }}
@@ -4915,12 +4918,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   ...news,
                                   deepDiveQuestions: deepDive || undefined
                                 } : undefined;
+                                // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용
                                 submitQuestion(
-                                  news.transformedTitle || cleanNewsTitle(news.title),
+                                  news.verdictQuestion || news.transformedTitle || cleanNewsTitle(news.title),  // 📰 DB 질문 우선
                                   false,
                                   news.sourceUrl || news.link,
-                                  news.transformedTitle || cleanNewsTitle(news.title),
-                                  news.title,
+                                  news.transformedTitle || cleanNewsTitle(news.title),  // displayTopic
+                                  news.title,  // searchQuery
                                   snapshotWithQuestions
                                 );
                               }}
