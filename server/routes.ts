@@ -7778,7 +7778,9 @@ export async function setupDocumentFix(app: Express) {
                 isUrgent,  // 🚨 Step 121: Market anomaly detected - use "속보" tone
                 anomalyInfo,  // 🚨 Step 121: Stock ticker/status/reason for urgent context
                 deepDiveNodeId: deepDiveNodeId || undefined,  // 🎯 Step 16v2: Single node deep analysis mode
-                replyTo: replyTo || undefined  // 🎯 Step 19: Threaded Reply - 특정 캐릭터에게 직접 질문
+                replyTo: replyTo || undefined,  // 🎯 Step 19: Threaded Reply - 특정 캐릭터에게 직접 질문
+                newsTitle: newsCardSnapshot?.title || newsCardSnapshot?.searchQuery || undefined,  // 📰 Step 202: 뉴스 원본 제목
+                newsPubDate: newsCardSnapshot?.pubDate || undefined  // 📰 Step 202: 뉴스 게시 날짜
               }
             );
             
@@ -7798,7 +7800,9 @@ export async function setupDocumentFix(app: Express) {
                 displayTopic: displayTopic || undefined,
                 isUrgent,  // 🚨 Step 121: Fallback path also needs urgent mode
                 anomalyInfo,  // 🚨 Step 121: Stock status for urgent context
-                replyTo: replyTo || undefined  // 🎯 Step 19: Threaded Reply
+                replyTo: replyTo || undefined,  // 🎯 Step 19: Threaded Reply
+                newsTitle: newsCardSnapshot?.title || newsCardSnapshot?.searchQuery || undefined,  // 📰 Step 202: 뉴스 원본 제목
+                newsPubDate: newsCardSnapshot?.pubDate || undefined  // 📰 Step 202: 뉴스 게시 날짜
               }
             );
             

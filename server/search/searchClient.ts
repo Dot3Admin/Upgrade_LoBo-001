@@ -4728,6 +4728,8 @@ export async function generateDebateScenarioStream(
     anomalyInfo?: { ticker: string; status: string; reason: string } | null;  // 🚨 Step 121: Stock status details
     deepDiveNodeId?: string; // 🎯 Step 16v2: Single node deep analysis mode
     replyTo?: { messageId: number; agentName: string; agentId?: number; content: string }; // 🎯 Step 19: Threaded Reply
+    newsTitle?: string;      // 📰 Step 202: 뉴스 원본 제목 (LLM 컨텍스트용)
+    newsPubDate?: string;    // 📰 Step 202: 뉴스 게시 날짜 (LLM 컨텍스트용)
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -5083,6 +5085,31 @@ ${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (confidence: ${p.confidenc
 `
     : '';
 
+  // 📰 Step 202: 뉴스 원본 컨텍스트 헤더 - 뉴스 카드 클릭 시 원본 제목과 날짜 제공
+  const newsContextHeader = (options?.newsTitle)
+    ? isKoreanLang
+      ? `\n📰 **[뉴스 원본 컨텍스트 - 이 뉴스에 대해 토론하세요!]**
+🔖 **원본 제목**: ${options.newsTitle}
+📅 **게시일**: ${options.newsPubDate || '최근'}
+
+⚠️ **중요 지시사항**:
+1. 이 뉴스 기사의 **구체적인 내용**에 대해 토론하세요
+2. 제목에 언급된 **핵심 사실**을 중심으로 논의하세요
+3. 게시일을 고려하여 **시의성 있는** 발언을 하세요
+4. 뉴스와 무관한 일반적인 이야기는 피하세요
+`
+      : `\n📰 **[NEWS CONTEXT - DEBATE ABOUT THIS NEWS!]**
+🔖 **Original Title**: ${options.newsTitle}
+📅 **Published**: ${options.newsPubDate || 'Recently'}
+
+⚠️ **IMPORTANT INSTRUCTIONS**:
+1. Debate about the **specific content** of this news article
+2. Focus on the **key facts** mentioned in the title
+3. Make **timely** statements considering the publish date
+4. Avoid generic discussion unrelated to the news
+`
+    : '';
+
   // 🎭 Step 111: VIP Header - 감지된 VIP 인물을 우선적으로 토론에 포함
   // 🎯 Step 16v2: DeepDive 모드에서는 VIP 헤더 비활성화 (단일 노드만 응답해야 함)
   const vipHeader = (detectedVIPs.length > 0 && !options?.deepDiveNodeId)
@@ -5248,6 +5275,7 @@ ${threadedReplyHeader}
 ${dualTrackPersonaHeader}
 ${vipHeader}
 ${verifiedTitlesHeader}
+${newsContextHeader}
 
 📅 오늘: ${currentDateKorean} (2025년 현재)
 ${searchContext}
@@ -5306,6 +5334,7 @@ ${threadedReplyHeader}
 ${dualTrackPersonaHeader}
 ${vipHeader}
 ${verifiedTitlesHeader}
+${newsContextHeader}
 
 📅 Today: ${currentDateISO.split('T')[0]} (Current Year: 2025)
 ${searchContext}
@@ -5666,6 +5695,9 @@ export async function generateDebateScenario(
     displayTopic?: string;   // 🎯 Dual-Track: AI Hook for Persona/Tone
     isUrgent?: boolean;      // 🚨 Step 121: Market anomaly detected - use "속보" tone
     anomalyInfo?: { ticker: string; status: string; reason: string } | null;  // 🚨 Step 121: Stock status details
+    replyTo?: { messageId: number; agentName: string; agentId?: number; content: string }; // 🎯 Step 19: Threaded Reply
+    newsTitle?: string;      // 📰 Step 202: 뉴스 원본 제목 (LLM 컨텍스트용)
+    newsPubDate?: string;    // 📰 Step 202: 뉴스 게시 날짜 (LLM 컨텍스트용)
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
