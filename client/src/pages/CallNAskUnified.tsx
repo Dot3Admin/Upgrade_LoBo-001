@@ -4622,9 +4622,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   );
 
   return (
-    <div className="h-screen flex flex-col bg-slate-950 overflow-hidden">
+    <div className="h-[100dvh] grid grid-rows-[auto_1fr_auto] bg-slate-950">
       {/* 1. 상단 Hero 영역 - Terminal Style (고정: 스크롤 영향 없음) */}
-      <div className="flex-shrink-0 flex-grow-0 border-b border-slate-800 bg-slate-900 z-10">
+      <div className="sticky top-0 z-50 border-b border-slate-800 bg-slate-900">
         <div className="px-4 py-4 space-y-4 max-w-6xl mx-auto">
           {/* 랜딩 페이지: 로고 + 검색창 */}
           {/* 🏠 Step 123: viewMode 기반 렌더링 (데이터 유무가 아닌 명시적 상태로 분기) */}
@@ -4722,7 +4722,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       </div>
 
       {/* 2. 중앙 영역 (Empty State / 대화 내용) - 이 영역만 스크롤 */}
-      <div className="flex-1 flex flex-col overflow-hidden min-h-0">
+      <div className="overflow-y-auto min-h-0">
         {/* 🏠 Step 123: viewMode 기반 렌더링 */}
         {viewMode === 'HOME' ? (
           /* Empty State - VERDICT Dashboard (Trading App Style) */
@@ -5185,7 +5185,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         ) : (
           /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
           /* 🎯 Step 204: 스크롤 컨테이너 ref 추가 - 사용자 스크롤 감지용 */
-          <div ref={messagesContainerRef} className="flex-1 overflow-y-auto px-2 sm:px-4 py-4">
+          /* 🎯 Step 205 v3: Grid 레이아웃에서 중앙 영역 스크롤 컨테이너 */
+          <div ref={messagesContainerRef} className="h-full px-2 sm:px-4 py-4">
           <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
             {/* NODE 시스템 안내 배너 - 고정 영역 */}
             <div className="bg-gradient-to-r from-cyan-900/30 to-slate-900/50 border border-cyan-700/30 rounded-lg p-3 mb-4">
@@ -5861,7 +5862,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       </div>
       
       {/* 3. 하단 영역 (질문 입력 및 흥미 유발) - 고정: 스크롤 영향 없음 */}
-      <div className="flex-shrink-0 flex-grow-0 border-t border-slate-800 bg-slate-900 z-10">
+      <div className="sticky bottom-0 z-50 border-t border-slate-800 bg-slate-900">
         <div className="max-w-6xl mx-auto space-y-3 p-4">
           {/* 🔮 Palantir Prediction Button - PLTR 토론방에서만 표시 (stockQuoteData.ticker로 판별) */}
           {palantirRoundData && stockQuoteData?.ticker === 'PLTR' && displayedMessages.length > 0 && !isWaitingForResponse && (
