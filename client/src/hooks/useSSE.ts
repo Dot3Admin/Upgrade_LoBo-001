@@ -416,6 +416,34 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
             });
             console.log(`[✅ MESSAGE DELETED] 그룹 채팅 메시지 ${data.messageId} 로컬 캐시에서 제거됨`);
           }
+        } else if (data.type === 'message_sources_update') {
+          // 📚 메시지 sources 업데이트 이벤트 처리 (Perplexity 스타일 인라인 인용)
+          const { groupChatId, messageId, sources } = data;
+          
+          console.log(`[📚 SSE SOURCES UPDATE] 그룹채팅 ${groupChatId} - 메시지 ${messageId}: ${sources?.length || 0}개 sources 수신`);
+          
+          // 그룹 채팅 메시지 캐시 업데이트
+          const groupChatMessagesKey = [`/api/group-chats/${groupChatId}/messages`];
+          queryClient.setQueryData(groupChatMessagesKey, (oldMessages: any[]) => {
+            if (!oldMessages) return oldMessages;
+            return oldMessages.map((msg: any) => {
+              if (msg.id === messageId) {
+                console.log(`[📚 SOURCES APPLIED] 메시지 ${messageId}에 sources ${sources?.length || 0}개 적용`);
+                return { ...msg, sources };
+              }
+              return msg;
+            });
+          });
+          
+          // 커스텀 이벤트로 CallNAskUnified에 전달 (폴링 기반 컴포넌트용)
+          const customEvent = new CustomEvent('messageSourcesUpdate', {
+            detail: {
+              groupChatId,
+              messageId,
+              sources
+            }
+          });
+          window.dispatchEvent(customEvent);
         }
       } catch (error) {
         console.error('SSE 메시지 파싱 오류:', error);

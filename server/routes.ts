@@ -26,7 +26,7 @@ import {
 } from "./ai-services";
 import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
-import { sseClients, getNextEventId, broadcastGroupChatMessage, type SSEClient } from "./broadcast";
+import { sseClients, getNextEventId, broadcastGroupChatMessage, broadcastMessageSourcesUpdate, type SSEClient } from "./broadcast";
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
@@ -8206,6 +8206,12 @@ export async function setupDocumentFix(app: Express) {
               if (turnMessage) {
                 await broadcastGroupChatMessage(groupChat.id, turnMessage);
                 console.log(`[🎭 VERDICT v2] 턴 ${i + 1} 브로드캐스트: ${turn.name} (${turn.role})`);
+                
+                // 📚 Sources 업데이트 별도 브로드캐스트 (Perplexity 스타일 인라인 인용)
+                // 스트리밍 중에 표시된 메시지에 sources를 실시간 추가
+                if (turnSources && turnSources.length > 0) {
+                  broadcastMessageSourcesUpdate(groupChat.id, turnMessage.id, turnSources);
+                }
               }
               
               // 🚀 Step 95: 인위적 딜레이 제거 - 스트리밍이 자연스러운 페이싱 제공

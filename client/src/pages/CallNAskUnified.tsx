@@ -1061,6 +1061,97 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     };
   }, [embedCode]);
   
+  // 📚 Pending sources 저장소 (메시지가 아직 없을 때 잠시 보관)
+  const pendingSourcesRef = useRef<Map<number, Array<{ url: string; title?: string; snippet?: string }>>>(new Map());
+  
+  // 📚 메시지 sources 업데이트 SSE 이벤트 수신 리스너 (Perplexity 스타일 인라인 인용)
+  useEffect(() => {
+    const applySourcesWithRetry = (
+      messageId: number, 
+      sources: Array<{ url: string; title?: string; snippet?: string }>,
+      retryCount = 0
+    ) => {
+      setDisplayedMessages(prev => {
+        const messageExists = prev.some(msg => msg.id === messageId);
+        
+        if (messageExists) {
+          console.log(`[📚 SOURCES APPLIED] 메시지 ${messageId}에 sources 적용 (retry=${retryCount})`);
+          pendingSourcesRef.current.delete(messageId);
+          return prev.map(msg => 
+            msg.id === messageId ? { ...msg, sources } : msg
+          );
+        }
+        
+        // 메시지가 없으면 pending에 저장하고 재시도
+        if (retryCount < 5) {
+          console.log(`[📚 SOURCES PENDING] 메시지 ${messageId} 대기 중 (retry=${retryCount})`);
+          pendingSourcesRef.current.set(messageId, sources);
+          setTimeout(() => applySourcesWithRetry(messageId, sources, retryCount + 1), 500);
+        } else {
+          console.log(`[📚 SOURCES STORED] 메시지 ${messageId}에 대한 sources 저장됨 (displayedMessages 업데이트 시 적용)`);
+          pendingSourcesRef.current.set(messageId, sources);
+        }
+        
+        return prev;
+      });
+    };
+    
+    const handleMessageSourcesUpdate = (e: CustomEvent<{
+      groupChatId: number;
+      messageId: number;
+      sources: Array<{ url: string; title?: string; snippet?: string }>;
+    }>) => {
+      const eventGroupChatId = Number(e.detail.groupChatId);
+      const currentGroupChatId = Number(groupChatIdRef.current);
+      
+      // 다른 대화방의 이벤트는 무시
+      if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+        return;
+      }
+      
+      const { messageId, sources } = e.detail;
+      
+      console.log(`[📚 SOURCES EVENT] 메시지 ${messageId}에 ${sources?.length || 0}개 sources 수신`);
+      
+      // 재시도 로직으로 sources 적용
+      applySourcesWithRetry(messageId, sources);
+    };
+    
+    window.addEventListener('messageSourcesUpdate', handleMessageSourcesUpdate as EventListener);
+    
+    return () => {
+      window.removeEventListener('messageSourcesUpdate', handleMessageSourcesUpdate as EventListener);
+    };
+  }, []);
+  
+  // 📚 displayedMessages가 변경될 때 pending sources 적용
+  useEffect(() => {
+    if (pendingSourcesRef.current.size === 0) return;
+    
+    const pendingSources = pendingSourcesRef.current;
+    let appliedCount = 0;
+    
+    setDisplayedMessages(prev => {
+      let updated = prev;
+      pendingSources.forEach((sources, messageId) => {
+        const messageExists = prev.some(msg => msg.id === messageId);
+        if (messageExists) {
+          updated = updated.map(msg => 
+            msg.id === messageId && !msg.sources ? { ...msg, sources } : msg
+          );
+          pendingSources.delete(messageId);
+          appliedCount++;
+        }
+      });
+      
+      if (appliedCount > 0) {
+        console.log(`[📚 PENDING SOURCES APPLIED] ${appliedCount}개 메시지에 pending sources 적용`);
+        return updated;
+      }
+      return prev;
+    });
+  }, [displayedMessages.length]);
+  
   // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 → 상태 기반 렌더링)
   // 'HOME': 뉴스 카드 목록 (Empty State)
   // 'CHAT': 대화 화면

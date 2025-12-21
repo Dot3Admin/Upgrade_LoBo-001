@@ -285,3 +285,26 @@ export function broadcastStreamingComplete(
     finalLength: data.finalLength
   });
 }
+
+/**
+ * 📚 메시지 sources 업데이트 브로드캐스트
+ * 스트리밍 완료 후 DB 저장된 sources를 프론트엔드에 전달
+ * Perplexity 스타일 인라인 인용 표시용
+ */
+export function broadcastMessageSourcesUpdate(
+  groupChatId: number,
+  messageId: number,
+  sources: Array<{ url: string; title?: string; snippet?: string }>
+) {
+  if (!sources || sources.length === 0) {
+    return 0;
+  }
+  
+  console.log(`[📚 SOURCES UPDATE] 그룹채팅 ${groupChatId} - 메시지 ${messageId}: ${sources.length}개 sources 전송`);
+  
+  return broadcastWithEventId('message_sources_update', {
+    groupChatId,
+    messageId,
+    sources
+  });
+}
