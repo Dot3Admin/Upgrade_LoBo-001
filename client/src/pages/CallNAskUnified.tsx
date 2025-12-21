@@ -975,6 +975,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const messagesContainerRef = useRef<HTMLDivElement>(null); // 🎯 Step 204: 스크롤 컨테이너 ref
   const userHasScrolledUpRef = useRef<boolean>(false); // 🎯 Step 204: 사용자가 위로 스크롤했는지 추적
   const firstResponseReceivedRef = useRef<boolean>(false); // 🎯 Step 204: 첫 AI 응답 수신 여부 (이후 자동 스크롤 중지)
+  // 🎯 Step 204 v13: 메시지 ID 기반 응답 세션 관리
+  // - active: 세션 활성 여부
+  // - lastSeenMessageId: 질문 전송 시점의 마지막 메시지 ID
+  // - 새 메시지(id > lastSeenMessageId) + AI 메시지 → 스크롤 후 래치
+  const responseSessionRef = useRef<{ active: boolean; lastSeenMessageId: number }>({ active: false, lastSeenMessageId: -1 });
+  // 🎯 Step 204 v13 Fix: messages 배열의 최신 참조 (setTimeout 콜백 내 stale closure 방지)
+  const messagesRef = useRef(messages);
+  // 🎯 Step 204 v13 Fix: messages 동기화 (ref 최신 유지)
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
   const isProgrammaticScrollRef = useRef<boolean>(false); // 🎯 Step 204 Fix: 프로그래매틱 스크롤 가드
   const lastMessageIdWhenSent = useRef<number>(-1); // Step 28: ID 기반 로딩 종료 (-1 = 미설정)
   const lastSubmitTimeStamp = useRef<number>(0);
@@ -3117,17 +3126,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         
         // 짧은 지연 후 질문 전송 (agent 선택이 완전히 완료되도록)
         setTimeout(() => {
-          // Step 28: mutation 호출 전에 직접 ID 설정 (stale closure 방지)
-          const lastMsg = messages[messages.length - 1];
+          // 🎯 Step 204 v13 Fix: messagesRef.current로 최신 messages 참조 (stale closure 방지)
+          const freshMessages = messagesRef.current;
+          const lastMsg = freshMessages[freshMessages.length - 1];
           lastMessageIdWhenSent.current = lastMsg?.id ?? 0;
           console.log(`[🔄 LOADING START] Step 28: Stored lastMessageId=${lastMessageIdWhenSent.current}`);
           
           // 🔧 Fix: mutation 호출 전에 로딩 상태 설정
           setIsWaitingForResponse(true);
           
-          // 🎯 Step 204 v3: 새 질문 전송 시 스크롤 상태 리셋
+          // 🎯 Step 204 v13: 새 질문 전송 시 스크롤 상태 리셋
           userHasScrolledUpRef.current = false;
           firstResponseReceivedRef.current = false;
+          responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
           isProgrammaticScrollRef.current = false;
           scrollCountDuringLoadingRef.current = 0;
           
@@ -3633,9 +3644,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const handleSpeakerChipClick = (speaker: RecommendedSpeaker) => {
     if (expandSpeakerMutation.isPending) return;
     setIsWaitingForResponse(true);
-    // 🎯 Step 204 v3: 스피커 칩 클릭 시 스크롤 상태 리셋
+    // 🎯 Step 204 v13: 스피커 칩 클릭 시 스크롤 상태 리셋
     userHasScrolledUpRef.current = false;
     firstResponseReceivedRef.current = false;
+    const lastMsg = messages[messages.length - 1];
+    responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
     isProgrammaticScrollRef.current = false;
     scrollCountDuringLoadingRef.current = 0;
     setExpandingSpeaker(speaker.name);
@@ -3739,9 +3752,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🔧 Fix: mutation 호출 전에 로딩 상태 설정 (onSuccess에서 제거)
     setIsWaitingForResponse(true);
     
-    // 🎯 Step 204 v3: 새 질문 전송 시 스크롤 상태 리셋
+    // 🎯 Step 204 v13: 새 질문 전송 시 스크롤 상태 리셋
     userHasScrolledUpRef.current = false;
     firstResponseReceivedRef.current = false;
+    responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
     isProgrammaticScrollRef.current = false;
     scrollCountDuringLoadingRef.current = 0; // 스크롤 카운트 리셋
     
@@ -3899,9 +3913,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🔧 Fix: mutation 호출 전에 로딩 상태 설정
     setIsWaitingForResponse(true);
     
-    // 🎯 Step 204 v3: 새 질문 전송 시 스크롤 상태 리셋
+    // 🎯 Step 204 v13: 새 질문 전송 시 스크롤 상태 리셋
     userHasScrolledUpRef.current = false;
     firstResponseReceivedRef.current = false;
+    responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
     isProgrammaticScrollRef.current = false;
     scrollCountDuringLoadingRef.current = 0;
     
@@ -4095,64 +4110,113 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }, [handleScroll]);
 
   // 🎬 Step 44 Fix: displayedMessages 변경 시 스크롤 (순차 표시와 연동)
-  // 🎯 Step 16v2: 앵커 티저 교체 시에는 스크롤하지 않음 (화면 흔들림 방지)
-  // 🎯 Step 204 v6: ID 기반 래치 + isWaitingForResponse 조합
-  // - 질문 제출 시 lastMessageIdWhenSent에 현재 마지막 ID 저장
-  // - lastMessageIdWhenSent보다 큰 ID 메시지 도착 = 첫 응답 → 스크롤 후 래치
-  // - 래치 후 추가 메시지: 스크롤 안함
+  // 🎯 Step 204 v13: 메시지 ID 기반 세션 + AI 응답 래치
+  // - responseSessionRef.active = false (히스토리 로드): 스크롤 안함
+  // - responseSessionRef.active = true (새 응답 세션):
+  //   - 새 메시지(id > lastSeenMessageId) 중 첫 AI 응답: 스크롤 후 래치 + 세션 종료
+  //   - 이후: 완전 차단
+  // 핵심: isWaitingForResponse와 독립적으로 작동하여 순차 표시 중에도 정상 동작
   const prevMessageCountRef = useRef(0);
-  const scrollCountDuringLoadingRef = useRef(0); // 호환성 유지
+  const scrollCountDuringLoadingRef = useRef(0);
   useEffect(() => {
     const currentCount = displayedMessages.length;
     const prevCount = prevMessageCountRef.current;
     
     // 메시지 개수가 실제로 증가했을 때만 처리 (교체는 무시)
     if (currentCount > prevCount) {
-      // 로딩 중이 아니면 스크롤 안함 (히스토리 로드 등)
-      if (!isWaitingForResponse) {
+      // 🎯 Step 204 v13: 세션 확인 - 세션 외에는 스크롤 안함 (히스토리 로드 등)
+      if (!responseSessionRef.current.active) {
+        prevMessageCountRef.current = currentCount;
+        return;
+      }
+      
+      // 🎯 Step 204 v13: 래치 확인 - 래치가 설정되면 스크롤 완전 차단
+      if (firstResponseReceivedRef.current) {
+        console.log(`[🎯 Step 204] Scroll BLOCKED (latch active, count=${currentCount})`);
+        prevMessageCountRef.current = currentCount;
+        return;
+      }
+      
+      // 사용자가 위로 스크롤한 경우에도 차단
+      if (userHasScrolledUpRef.current) {
+        console.log(`[🎯 Step 204] Scroll BLOCKED (user scrolled up)`);
         prevMessageCountRef.current = currentCount;
         return;
       }
       
       const newestMessage = displayedMessages[displayedMessages.length - 1];
       
-      // 🎯 Step 204 v7: AI 응답 감지 (사용자 에코 제외)
-      // AI 응답 조건 (기존 로딩 종료 로직과 동일):
+      // 🎯 Step 204 v13: 새 메시지인지 확인 (id > lastSeenMessageId)
+      const isNewMessage = newestMessage?.id && newestMessage.id > responseSessionRef.current.lastSeenMessageId;
+      
+      // AI 메시지 판별:
       // 1. agentId 또는 agentName이 있으면 AI 메시지
-      // 2. sender가 없고 content가 **로 시작하면 VERDICT 시나리오 메시지
+      // 2. sender가 없고 content가 **로 시작하면 시나리오 AI 메시지
       const isNormalAIResponse = newestMessage?.agentId || newestMessage?.agentName;
       const isScenarioMessage = !newestMessage?.sender && 
                                  !newestMessage?.senderName && 
                                  newestMessage?.content?.startsWith('**');
       const isAIMessage = isNormalAIResponse || isScenarioMessage;
       
-      // ID 기반 새 메시지 감지 + AI 응답 확인
-      const isNewAIResponse = newestMessage?.id && 
-        lastMessageIdWhenSent.current >= 0 && 
-        newestMessage.id > lastMessageIdWhenSent.current &&
-        isAIMessage; // 🎯 핵심: 사용자 에코가 아닌 AI 응답만
+      // 앵커 티저(🎙️ 진행자)는 래치 설정하지 않음 - 토론 시작 전
+      const isAnchorTeaser = newestMessage?.agentName === '🎙️ 진행자';
       
-      if (isNewAIResponse && !firstResponseReceivedRef.current) {
-        // 첫 AI 응답: 스크롤 허용 후 래치 설정
-        safeScrollToBottom();
+      // 스크롤은 항상 허용 (래치 전 + 세션 중)
+      scrollCountDuringLoadingRef.current++;
+      safeScrollToBottom();
+      
+      // 래치 설정 조건: 새 메시지 + AI 메시지 + 앵커 티저가 아닌 경우
+      if (isNewMessage && isAIMessage && !isAnchorTeaser) {
         firstResponseReceivedRef.current = true;
-        console.log(`[🎯 Step 204] First AI response (ID: ${newestMessage.id}), auto-scroll disabled`);
-      } else if (!firstResponseReceivedRef.current && !userHasScrolledUpRef.current) {
-        // 래치 전 (질문 에코, 로딩 인디케이터 등): 스크롤 허용
-        safeScrollToBottom();
+        // 세션 종료: active = false, lastSeenMessageId 업데이트 (후속 스트리밍 청크 필터링용)
+        responseSessionRef.current = { active: false, lastSeenMessageId: newestMessage.id };
+        console.log(`[🎯 Step 204] Scroll #${scrollCountDuringLoadingRef.current} + LATCH SET (AI response id=${newestMessage.id}, session ended)`);
+      } else {
+        console.log(`[🎯 Step 204] Scroll #${scrollCountDuringLoadingRef.current} (no latch - user/teaser/old)`);
       }
-      // 래치 후: 스크롤 안함 (사용자가 읽을 시간 확보)
     }
     prevMessageCountRef.current = currentCount;
-  }, [displayedMessages, safeScrollToBottom, isWaitingForResponse]);
+  }, [displayedMessages, safeScrollToBottom]);
   
   // 🎯 Step 16v2: 인디케이터 표시 시 스크롤
-  // 🎯 Step 204 v6: 래치 전에만 스크롤 (firstResponseReceivedRef = false)
+  // 🎯 Step 204 v13: 래치 전 + 세션 중에만 스크롤
   useEffect(() => {
-    if (isWaitingForResponse && !firstResponseReceivedRef.current && !userHasScrolledUpRef.current) {
+    if (isWaitingForResponse && responseSessionRef.current.active && !firstResponseReceivedRef.current && !userHasScrolledUpRef.current) {
       safeScrollToBottom();
     }
   }, [isWaitingForResponse, safeScrollToBottom]);
+
+  // 🎯 Step 204 v13: 로딩 종료 시 세션 정리 (에러/타임아웃 등)
+  // 조건: 로딩 종료 + 래치 미설정 + 메시지 큐 비어있음 → 에러/타임아웃 케이스
+  // 순차 표시 중에는 큐에 메시지가 있으므로 정리되지 않음
+  const prevIsWaitingRef = useRef(isWaitingForResponse);
+  const sessionCleanupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    // 타이머 정리
+    if (sessionCleanupTimerRef.current) {
+      clearTimeout(sessionCleanupTimerRef.current);
+      sessionCleanupTimerRef.current = null;
+    }
+    
+    // isWaitingForResponse가 true → false로 변경됨
+    if (prevIsWaitingRef.current && !isWaitingForResponse) {
+      // 지연된 정리: 순차 표시 완료 후 정리 (500ms 후 큐 확인)
+      sessionCleanupTimerRef.current = setTimeout(() => {
+        // 래치가 이미 설정됐으면 (성공적으로 AI 응답 받음) 무시
+        if (firstResponseReceivedRef.current) return;
+        
+        // 세션이 아직 활성이고 큐가 비어있으면 (에러/타임아웃) 정리
+        if (responseSessionRef.current.active && messageQueueRef.current.length === 0) {
+          console.log(`[🎯 Step 204] Session cleanup: no AI response received, clearing session`);
+          // active만 false로, lastSeenMessageId 보존 (히스토리가 새 메시지로 오인되지 않도록)
+          responseSessionRef.current.active = false;
+        }
+      }, 500);
+    }
+    
+    // 항상 ref 업데이트 (조건 블록 밖에서)
+    prevIsWaitingRef.current = isWaitingForResponse;
+  }, [isWaitingForResponse]);
 
   // Step 28+32: ID 기반 로딩 종료 - 저장된 ID보다 큰 AI 메시지가 도착하면 로딩 종료
   // 핵심: lastMessage.id > lastMessageIdWhenSent AND 마지막이 AI 응답
