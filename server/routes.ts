@@ -6801,6 +6801,11 @@ export async function setupDocumentFix(app: Express) {
       let contextualQuestion = cleanQuestion;
       let followUpContext: { originalTopic: string; followUpQuestion: string } | null = null;
       
+      // 🔧 Step 200: Follow-up 검색 쿼리 보존
+      // searchQuery가 없는 follow-up 질문은 originalTopic을 검색 쿼리로 사용
+      // contextualQuestion은 LLM 프롬프트용, searchQuery는 Google Search용으로 분리
+      let effectiveSearchQuery = searchQuery;
+      
       if (isFollowUp && originalTopic) {
         followUpContext = {
           originalTopic: originalTopic,
@@ -6808,6 +6813,13 @@ export async function setupDocumentFix(app: Express) {
         };
         // 맥락 결합: "BTS 전망" + "민희진의 의견" → "BTS 전망에 대한 민희진의 의견"
         contextualQuestion = `${originalTopic}에 대한 ${question.trim()}`;
+        
+        // 🔧 Step 200: Follow-up 시 searchQuery가 없으면 originalTopic 사용 (검색 결과 보장)
+        if (!effectiveSearchQuery) {
+          effectiveSearchQuery = originalTopic;
+          console.log(`[🔧 Step 200] Follow-up searchQuery fallback: using originalTopic "${originalTopic.substring(0, 50)}..."`);
+        }
+        
         console.log(`[🎯 Step 58] Follow-up detected: "${question}" → contextual: "${contextualQuestion}"`);
       }
 
@@ -6895,8 +6907,9 @@ export async function setupDocumentFix(app: Express) {
         const { extractTickerFromQuestion, getStockStatus } = await import('./services/marketWatcher');
         
         // 질문에서 미국 주식 티커 추출 (예: "테슬라 주가 전망" → "TSLA")
+        // 🔧 Step 200: Use effectiveSearchQuery for follow-up questions
         const detectedTicker = extractTickerFromQuestion(question.trim()) || 
-                               (searchQuery ? extractTickerFromQuestion(searchQuery) : null);
+                               (effectiveSearchQuery ? extractTickerFromQuestion(effectiveSearchQuery) : null);
         
         if (detectedTicker) {
           console.log(`[🚨 Step 121] Detected US stock ticker: ${detectedTicker} from question`);
@@ -7760,7 +7773,7 @@ export async function setupDocumentFix(app: Express) {
               conversationHistory.length > 0 ? conversationHistory : undefined,
               { 
                 languageCode,
-                searchQuery: searchQuery || undefined,  // 🎯 Dual-Track: Use original title for search
+                searchQuery: effectiveSearchQuery || undefined,  // 🔧 Step 200: Use effectiveSearchQuery (originalTopic for follow-ups)
                 displayTopic: displayTopic || undefined,  // 🎯 Dual-Track: Use AI hook for persona
                 isUrgent,  // 🚨 Step 121: Market anomaly detected - use "속보" tone
                 anomalyInfo,  // 🚨 Step 121: Stock ticker/status/reason for urgent context
@@ -7781,7 +7794,7 @@ export async function setupDocumentFix(app: Express) {
               conversationHistory.length > 0 ? conversationHistory : undefined,
               { 
                 languageCode,
-                searchQuery: searchQuery || undefined,
+                searchQuery: effectiveSearchQuery || undefined,  // 🔧 Step 200: Use effectiveSearchQuery (originalTopic for follow-ups)
                 displayTopic: displayTopic || undefined,
                 isUrgent,  // 🚨 Step 121: Fallback path also needs urgent mode
                 anomalyInfo,  // 🚨 Step 121: Stock status for urgent context
