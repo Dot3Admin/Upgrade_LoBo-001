@@ -4716,9 +4716,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <Share2 className="w-4 h-4" />
                 <span className="hidden sm:inline">{t('share')}</span>
               </button>
-              <div className="flex-1">
-                {renderSearchInputForm(true)}
-              </div>
             </div>
           )}
         </div>
@@ -6082,6 +6079,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </button>
                 );
               })}
+            </div>
+          )}
+
+          {/* 🎯 Step 205: CHAT 모드에서 하단 고정 입력 폼 */}
+          {viewMode === 'CHAT' && (
+            <div className="pt-2">
+              {renderSearchInputForm(true)}
             </div>
           )}
 
