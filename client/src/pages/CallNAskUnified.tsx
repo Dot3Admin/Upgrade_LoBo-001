@@ -972,6 +972,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [affiliation, setAffiliation] = useState("");
   const [activePeriod, setActivePeriod] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesContainerRef = useRef<HTMLDivElement>(null); // 🎯 Step 204: 스크롤 컨테이너 ref
+  const userHasScrolledUpRef = useRef<boolean>(false); // 🎯 Step 204: 사용자가 위로 스크롤했는지 추적
+  const firstResponseReceivedRef = useRef<boolean>(false); // 🎯 Step 204: 첫 AI 응답 수신 여부 (이후 자동 스크롤 중지)
+  const isProgrammaticScrollRef = useRef<boolean>(false); // 🎯 Step 204 Fix: 프로그래매틱 스크롤 가드
   const lastMessageIdWhenSent = useRef<number>(-1); // Step 28: ID 기반 로딩 종료 (-1 = 미설정)
   const lastSubmitTimeStamp = useRef<number>(0);
   const hasShownTimeoutWarning = useRef<boolean>(false); // Step 99: 타임아웃 경고 중복 방지
@@ -3121,6 +3125,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           // 🔧 Fix: mutation 호출 전에 로딩 상태 설정
           setIsWaitingForResponse(true);
           
+          // 🎯 Step 204 v3: 새 질문 전송 시 스크롤 상태 리셋
+          userHasScrolledUpRef.current = false;
+          firstResponseReceivedRef.current = false;
+          isProgrammaticScrollRef.current = false;
+          scrollCountDuringLoadingRef.current = 0;
+          
           sendMessageMutation.mutate(questionToSend);
         }, 300);
       }
@@ -3623,6 +3633,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const handleSpeakerChipClick = (speaker: RecommendedSpeaker) => {
     if (expandSpeakerMutation.isPending) return;
     setIsWaitingForResponse(true);
+    // 🎯 Step 204 v3: 스피커 칩 클릭 시 스크롤 상태 리셋
+    userHasScrolledUpRef.current = false;
+    firstResponseReceivedRef.current = false;
+    isProgrammaticScrollRef.current = false;
+    scrollCountDuringLoadingRef.current = 0;
     setExpandingSpeaker(speaker.name);
     expandSpeakerMutation.mutate(speaker);
   };
@@ -3723,6 +3738,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 🔧 Fix: mutation 호출 전에 로딩 상태 설정 (onSuccess에서 제거)
     setIsWaitingForResponse(true);
+    
+    // 🎯 Step 204 v3: 새 질문 전송 시 스크롤 상태 리셋
+    userHasScrolledUpRef.current = false;
+    firstResponseReceivedRef.current = false;
+    isProgrammaticScrollRef.current = false;
+    scrollCountDuringLoadingRef.current = 0; // 스크롤 카운트 리셋
     
     // 🧠 Step 51 Fix: Deep Search를 위해 원래 질문 저장
     setLastDebateQuestion(input);
@@ -3878,6 +3899,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🔧 Fix: mutation 호출 전에 로딩 상태 설정
     setIsWaitingForResponse(true);
     
+    // 🎯 Step 204 v3: 새 질문 전송 시 스크롤 상태 리셋
+    userHasScrolledUpRef.current = false;
+    firstResponseReceivedRef.current = false;
+    isProgrammaticScrollRef.current = false;
+    scrollCountDuringLoadingRef.current = 0;
+    
     // 🧠 Step 51 Fix: Deep Search를 위해 원래 질문 저장
     setLastDebateQuestion(fullQuestion);
     
@@ -3979,27 +4006,153 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   };
 
+  // 🎯 Step 204: 스크롤 이벤트 핸들러 - 사용자가 위로 스크롤했는지 감지
+  // 사용자가 맨 아래에서 50px 이상 떨어져 있으면 "위로 스크롤함"으로 간주
+  // 🎯 Step 204 Fix: 프로그래매틱 스크롤 중에는 무시 (자동 스크롤이 사용자 스크롤로 오인되는 것 방지)
+  const handleScroll = useCallback(() => {
+    // 프로그래매틱 스크롤 중이면 무시
+    if (isProgrammaticScrollRef.current) return;
+    
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    
+    const { scrollTop, scrollHeight, clientHeight } = container;
+    const isAtBottom = scrollHeight - scrollTop - clientHeight < 50;
+    
+    // 사용자가 위로 스크롤한 경우 자동 스크롤 비활성화
+    // 맨 아래로 돌아오면 다시 활성화
+    userHasScrolledUpRef.current = !isAtBottom;
+  }, []);
+  
+  // 🎯 Step 204 Fix: 안전한 스크롤 함수 - try/finally로 가드 보장 해제
+  const safeScrollToBottom = useCallback(() => {
+    const container = messagesContainerRef.current;
+    const endElement = messagesEndRef.current;
+    
+    // 🎯 Step 204: 컨테이너나 대상 엘리먼트 없으면 즉시 종료 (가드 설정 안함)
+    if (!container || !endElement) {
+      return;
+    }
+    
+    // 🎯 Architect 지시: try/finally로 가드가 항상 해제되도록 보장
+    isProgrammaticScrollRef.current = true;
+    
+    try {
+      endElement.scrollIntoView({ behavior: 'smooth' });
+      
+      // requestAnimationFrame 기반 가드 해제 - scrollTop이 안정화될 때까지 대기
+      let lastScrollTop = container.scrollTop;
+      let stableCount = 0;
+      const maxIterations = 60; // 최대 1초 (60fps)
+      let iterations = 0;
+      
+      const checkScrollStable = () => {
+        iterations++;
+        
+        // 컨테이너가 사라진 경우 즉시 해제
+        if (!messagesContainerRef.current) {
+          isProgrammaticScrollRef.current = false;
+          return;
+        }
+        
+        const currentScrollTop = messagesContainerRef.current.scrollTop;
+        
+        if (currentScrollTop === lastScrollTop) {
+          stableCount++;
+          if (stableCount >= 3) { // 3프레임 연속 안정 시 완료
+            isProgrammaticScrollRef.current = false;
+            return;
+          }
+        } else {
+          stableCount = 0;
+          lastScrollTop = currentScrollTop;
+        }
+        
+        if (iterations < maxIterations) {
+          requestAnimationFrame(checkScrollStable);
+        } else {
+          // 타임아웃 시 강제 해제
+          isProgrammaticScrollRef.current = false;
+        }
+      };
+      
+      requestAnimationFrame(checkScrollStable);
+    } catch {
+      // scrollIntoView 또는 RAF 실패 시 즉시 가드 해제
+      isProgrammaticScrollRef.current = false;
+    }
+    // Note: RAF가 성공하면 RAF 내부에서 가드 해제됨
+    // catch에서 예외 발생 시 가드 해제됨
+  }, []);
+
+  // 🎯 Step 204: 스크롤 이벤트 리스너 등록
+  useEffect(() => {
+    const container = messagesContainerRef.current;
+    if (!container) return;
+    
+    container.addEventListener('scroll', handleScroll, { passive: true });
+    return () => container.removeEventListener('scroll', handleScroll);
+  }, [handleScroll]);
+
   // 🎬 Step 44 Fix: displayedMessages 변경 시 스크롤 (순차 표시와 연동)
   // 🎯 Step 16v2: 앵커 티저 교체 시에는 스크롤하지 않음 (화면 흔들림 방지)
-  // 인디케이터(isWaitingForResponse)가 표시될 때만 스크롤
+  // 🎯 Step 204 v6: ID 기반 래치 + isWaitingForResponse 조합
+  // - 질문 제출 시 lastMessageIdWhenSent에 현재 마지막 ID 저장
+  // - lastMessageIdWhenSent보다 큰 ID 메시지 도착 = 첫 응답 → 스크롤 후 래치
+  // - 래치 후 추가 메시지: 스크롤 안함
   const prevMessageCountRef = useRef(0);
+  const scrollCountDuringLoadingRef = useRef(0); // 호환성 유지
   useEffect(() => {
     const currentCount = displayedMessages.length;
     const prevCount = prevMessageCountRef.current;
     
-    // 메시지 개수가 실제로 증가했을 때만 스크롤 (교체는 스크롤 안함)
+    // 메시지 개수가 실제로 증가했을 때만 처리 (교체는 무시)
     if (currentCount > prevCount) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      // 로딩 중이 아니면 스크롤 안함 (히스토리 로드 등)
+      if (!isWaitingForResponse) {
+        prevMessageCountRef.current = currentCount;
+        return;
+      }
+      
+      const newestMessage = displayedMessages[displayedMessages.length - 1];
+      
+      // 🎯 Step 204 v7: AI 응답 감지 (사용자 에코 제외)
+      // AI 응답 조건 (기존 로딩 종료 로직과 동일):
+      // 1. agentId 또는 agentName이 있으면 AI 메시지
+      // 2. sender가 없고 content가 **로 시작하면 VERDICT 시나리오 메시지
+      const isNormalAIResponse = newestMessage?.agentId || newestMessage?.agentName;
+      const isScenarioMessage = !newestMessage?.sender && 
+                                 !newestMessage?.senderName && 
+                                 newestMessage?.content?.startsWith('**');
+      const isAIMessage = isNormalAIResponse || isScenarioMessage;
+      
+      // ID 기반 새 메시지 감지 + AI 응답 확인
+      const isNewAIResponse = newestMessage?.id && 
+        lastMessageIdWhenSent.current >= 0 && 
+        newestMessage.id > lastMessageIdWhenSent.current &&
+        isAIMessage; // 🎯 핵심: 사용자 에코가 아닌 AI 응답만
+      
+      if (isNewAIResponse && !firstResponseReceivedRef.current) {
+        // 첫 AI 응답: 스크롤 허용 후 래치 설정
+        safeScrollToBottom();
+        firstResponseReceivedRef.current = true;
+        console.log(`[🎯 Step 204] First AI response (ID: ${newestMessage.id}), auto-scroll disabled`);
+      } else if (!firstResponseReceivedRef.current && !userHasScrolledUpRef.current) {
+        // 래치 전 (질문 에코, 로딩 인디케이터 등): 스크롤 허용
+        safeScrollToBottom();
+      }
+      // 래치 후: 스크롤 안함 (사용자가 읽을 시간 확보)
     }
     prevMessageCountRef.current = currentCount;
-  }, [displayedMessages]);
+  }, [displayedMessages, safeScrollToBottom, isWaitingForResponse]);
   
   // 🎯 Step 16v2: 인디케이터 표시 시 스크롤
+  // 🎯 Step 204 v6: 래치 전에만 스크롤 (firstResponseReceivedRef = false)
   useEffect(() => {
-    if (isWaitingForResponse) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (isWaitingForResponse && !firstResponseReceivedRef.current && !userHasScrolledUpRef.current) {
+      safeScrollToBottom();
     }
-  }, [isWaitingForResponse]);
+  }, [isWaitingForResponse, safeScrollToBottom]);
 
   // Step 28+32: ID 기반 로딩 종료 - 저장된 ID보다 큰 AI 메시지가 도착하면 로딩 종료
   // 핵심: lastMessage.id > lastMessageIdWhenSent AND 마지막이 AI 응답
@@ -4970,7 +5123,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </div>
         ) : (
           /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
-          <div className="flex-1 overflow-y-auto px-2 sm:px-4 py-4">
+          /* 🎯 Step 204: 스크롤 컨테이너 ref 추가 - 사용자 스크롤 감지용 */
+          <div ref={messagesContainerRef} className="flex-1 overflow-y-auto px-2 sm:px-4 py-4">
           <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
             {/* NODE 시스템 안내 배너 - 고정 영역 */}
             <div className="bg-gradient-to-r from-cyan-900/30 to-slate-900/50 border border-cyan-700/30 rounded-lg p-3 mb-4">
