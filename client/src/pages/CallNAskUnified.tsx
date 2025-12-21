@@ -6126,13 +6126,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </div>
       </div>
 
-      {/* 4. 고지 및 신뢰 확보 문구 (Footer) - 고정 */}
-      <div className="flex-shrink-0 flex-grow-0 bg-slate-900 border-t border-slate-800 px-4 py-3">
-        <p className="text-xs text-center text-slate-500 max-w-4xl mx-auto font-mono">
-          {t('disclaimer')}
-        </p>
-      </div>
-
       {/* 관점 관리 모달 */}
       <Dialog open={showManageModal} onOpenChange={setShowManageModal}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
