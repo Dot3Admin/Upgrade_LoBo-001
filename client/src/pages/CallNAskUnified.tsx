@@ -9,7 +9,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply } from "lucide-react";
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from "@/components/ui/drawer";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users } from "lucide-react";
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
 import { DeepDivePanel } from "@/components/DeepDivePanel";
@@ -1349,6 +1350,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [showUnverifiedBadge, setShowUnverifiedBadge] = useState(false);
   const [isHandAnimating, setIsHandAnimating] = useState(false);
   const [showQuestionList, setShowQuestionList] = useState(false); // 🎯 Step 16v2: 질문 목록 팝업
+  
+  // 🎯 Step 206: 모바일 UI 개편
+  const [showDisclaimerSheet, setShowDisclaimerSheet] = useState(false); // 통합 고지 Bottom Sheet
+  const [showPerspectivesOverlay, setShowPerspectivesOverlay] = useState(false); // 관점 오버레이 (모바일)
   const autoProvokerAnimationRef = useRef<NodeJS.Timeout | null>(null);
   const mainInputRef = useRef<HTMLInputElement>(null);
   
@@ -4677,8 +4682,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {renderSearchInputForm(false)}
             </>
           ) : (
-            /* 채팅 화면: 홈 버튼 + 공유 버튼 + 검색창 (로고 없음) */
+            /* 채팅 화면: 홈 버튼 + 통합 고지 + 공유 버튼 + 관점 버튼 */
             <div className="flex items-center gap-2">
+              {/* 🏠 홈 버튼 */}
               <button
                 onClick={handleGoHome}
                 disabled={resetChatMutation.isPending}
@@ -4692,7 +4698,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 )}
                 <span className="hidden sm:inline">{t('home')}</span>
               </button>
-              {/* 공유 버튼 - Fork 링크 복사 (AI 응답 중 비활성화) */}
+              {/* 📢 공유 버튼 - Fork 링크 복사 (AI 응답 중 비활성화) */}
               <button
                 onClick={() => {
                   const forkUrl = `${window.location.origin}/callnask/fork/${embedCode}`;
@@ -4716,6 +4722,32 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <Share2 className="w-4 h-4" />
                 <span className="hidden sm:inline">{t('share')}</span>
               </button>
+              
+              {/* 🎯 Step 206: 통합 고지 바 (모바일) - 탭하면 Bottom Sheet 열림 */}
+              <button
+                onClick={() => setShowDisclaimerSheet(true)}
+                className="flex-1 sm:hidden flex items-center justify-center gap-1.5 px-2 py-2 text-[10px] font-medium text-slate-400 bg-slate-800/50 border border-slate-700/50 rounded-lg hover:bg-slate-700/50 transition-colors truncate"
+                data-testid="button-disclaimer"
+              >
+                <Info className="w-3 h-3 flex-shrink-0" />
+                <span className="truncate">
+                  {showUnverifiedBadge 
+                    ? '미확인 커뮤니티 썰 · 팩트체크 권장' 
+                    : 'AI 생성 · 요약/추론 포함 · 출처 확인 권장'}
+                </span>
+              </button>
+              
+              {/* 🎭 Step 206: 관점 버튼 (모바일) - 탭하면 오버레이 열림 */}
+              {displayedMessages.length > 0 && speakerChips.length > 0 && !isWaitingForResponse && (
+                <button
+                  onClick={() => setShowPerspectivesOverlay(true)}
+                  className="sm:hidden flex-shrink-0 flex items-center gap-1 px-3 py-3 text-sm font-medium text-purple-400 bg-slate-800 border border-purple-700/50 rounded-lg hover:bg-purple-900/30 transition-colors"
+                  data-testid="button-perspectives"
+                >
+                  <Users className="w-4 h-4" />
+                  <span className="text-xs">{speakerChips.length}</span>
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -5188,8 +5220,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           /* 🎯 Step 205 v3: Grid 레이아웃에서 중앙 영역 스크롤 컨테이너 */
           <div ref={messagesContainerRef} className="h-full px-2 sm:px-4 py-4">
           <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
-            {/* NODE 시스템 안내 배너 - 고정 영역 */}
-            <div className="bg-gradient-to-r from-cyan-900/30 to-slate-900/50 border border-cyan-700/30 rounded-lg p-3 mb-4">
+            {/* NODE 시스템 안내 배너 - 🎯 Step 206: 모바일에서는 상단 고지 바로 대체 (hidden sm:block) */}
+            <div className="hidden sm:block bg-gradient-to-r from-cyan-900/30 to-slate-900/50 border border-cyan-700/30 rounded-lg p-3 mb-4">
               <div className="flex flex-col gap-1 text-xs">
                 <div className="flex items-center gap-2 text-cyan-400/80">
                   <span className="text-sm">🔗</span>
@@ -5846,9 +5878,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               }}
             />
 
-            {/* NODE 법적 안내 푸터 */}
+            {/* NODE 법적 안내 푸터 - 🎯 Step 206: 모바일에서는 상단 고지 바로 대체 (hidden sm:block) */}
             {displayedMessages.length > 0 && (
-              <div className="mt-6 pt-4 border-t border-slate-800/50 text-center">
+              <div className="hidden sm:block mt-6 pt-4 border-t border-slate-800/50 text-center">
                 <p className="text-[11px] text-slate-500 leading-relaxed max-w-2xl mx-auto">
                   ⚠️ SUMMON의 모든 NODE는 실존 인물의 인격을 재현하거나 사칭하지 않습니다.
                   모든 응답은 <span className="text-slate-400 font-medium">공개된 웹 데이터(Public Web Data)</span>를 기반으로 기계적으로 생성된 정보 시뮬레이션 결과입니다.
@@ -5921,8 +5953,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           )}
           
           {/* 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물 (질문 후에만 표시) */}
+          {/* 🎯 Step 206: 모바일에서는 상단 오버레이로 대체 (hidden sm:block) */}
           {displayedMessages.length > 0 && speakerChips.length > 0 && !isWaitingForResponse && (
-            <div className="space-y-2">
+            <div className="hidden sm:block space-y-2">
               <p className="text-xs text-center text-slate-500 font-mono">
                 {t('otherPerspectives')}
               </p>
@@ -6351,6 +6384,116 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           ghostUserId={ghostWallet.userId || undefined}
         />
       )}
+
+      {/* 🎯 Step 206: 통합 고지 Bottom Sheet (모바일) */}
+      <Drawer open={showDisclaimerSheet} onOpenChange={setShowDisclaimerSheet}>
+        <DrawerContent className="bg-slate-900 border-slate-700 pb-safe">
+          <DrawerHeader className="text-left">
+            <DrawerTitle className="text-lg font-bold text-white flex items-center gap-2">
+              <Info className="w-5 h-5 text-cyan-400" />
+              {countryConfig.languageCode === 'ko' ? '중요 안내' : 'Important Notice'}
+            </DrawerTitle>
+          </DrawerHeader>
+          <div className="px-4 pb-6 space-y-4">
+            <div className="space-y-3 text-sm text-slate-300 leading-relaxed">
+              {countryConfig.languageCode === 'ko' ? (
+                <>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">1.</span>
+                    이 대화는 AI가 생성하며, 일부 내용은 요약·추론·가정이 포함될 수 있습니다.
+                  </p>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">2.</span>
+                    제공되는 링크/출처가 있는 경우에도, 최종 판단 전 원문 확인을 권장합니다.
+                  </p>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">3.</span>
+                    루머(UNVERIFIED) 표시는 확인되지 않은 커뮤니티 반응을 다루며, 사실로 단정하지 않습니다.
+                  </p>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">4.</span>
+                    의료/법률/투자 등 고위험 의사결정은 전문가 상담이 필요합니다.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">1.</span>
+                    This chat is AI-generated and may include summaries, inference, or assumptions.
+                  </p>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">2.</span>
+                    Even with sources, please verify original references before making decisions.
+                  </p>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">3.</span>
+                    UNVERIFIED items reflect community buzz and are not confirmed facts.
+                  </p>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">4.</span>
+                    For medical/legal/financial decisions, consult qualified professionals.
+                  </p>
+                </>
+              )}
+            </div>
+            <DrawerClose asChild>
+              <Button 
+                variant="outline" 
+                className="w-full border-slate-600 text-slate-300 hover:bg-slate-800"
+                data-testid="button-close-disclaimer"
+              >
+                {countryConfig.languageCode === 'ko' ? '닫기' : 'Close'}
+              </Button>
+            </DrawerClose>
+          </div>
+        </DrawerContent>
+      </Drawer>
+
+      {/* 🎭 Step 206: 관점 오버레이 (모바일) */}
+      <Drawer open={showPerspectivesOverlay} onOpenChange={setShowPerspectivesOverlay}>
+        <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[70vh]">
+          <DrawerHeader className="text-left pb-2">
+            <DrawerTitle className="text-base font-bold text-white flex items-center gap-2">
+              <Users className="w-4 h-4 text-purple-400" />
+              {countryConfig.languageCode === 'ko' ? '다른 관점 듣기' : 'Other Perspectives'}
+            </DrawerTitle>
+            <p className="text-xs text-slate-500 mt-1">
+              {countryConfig.languageCode === 'ko' ? '아래 인물을 탭하면 해당 관점으로 대화합니다' : 'Tap a person to chat from their perspective'}
+            </p>
+          </DrawerHeader>
+          <div className="px-4 pb-6 overflow-y-auto">
+            <div className="grid grid-cols-2 gap-2">
+              {speakerChips.map((speaker, idx) => {
+                const stanceColors: Record<string, { bg: string; border: string; text: string }> = {
+                  'support': { bg: 'bg-blue-900/30', border: 'border-blue-700', text: 'text-blue-300' },
+                  'oppose': { bg: 'bg-red-900/30', border: 'border-red-700', text: 'text-red-300' },
+                  'neutral': { bg: 'bg-gray-800', border: 'border-gray-600', text: 'text-gray-300' },
+                  'authority': { bg: 'bg-purple-900/30', border: 'border-purple-700', text: 'text-purple-300' }
+                };
+                const colors = stanceColors[speaker.stance] || stanceColors['neutral'];
+                
+                return (
+                  <button
+                    key={`overlay-speaker-${idx}`}
+                    onClick={() => {
+                      setShowPerspectivesOverlay(false);
+                      handleSpeakerChipClick(speaker);
+                    }}
+                    className={`flex flex-col items-start p-3 rounded-lg border transition-all ${colors.bg} ${colors.border} hover:scale-[1.02] active:scale-[0.98]`}
+                    data-testid={`overlay-speaker-${idx}`}
+                  >
+                    <div className="flex items-center gap-2 w-full">
+                      <span className="text-lg">🎭</span>
+                      <span className={`font-medium text-sm truncate ${colors.text}`}>{speaker.name}</span>
+                    </div>
+                    <span className="text-[10px] text-slate-500 mt-1 line-clamp-1">{speaker.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </DrawerContent>
+      </Drawer>
 
     </div>
   );
