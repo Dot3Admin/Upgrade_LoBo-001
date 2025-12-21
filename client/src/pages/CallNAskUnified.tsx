@@ -4622,9 +4622,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   );
 
   return (
-    <div className="h-screen flex flex-col bg-slate-950">
-      {/* 1. 상단 Hero 영역 - Terminal Style */}
-      <div className="flex-shrink-0 border-b border-slate-800 bg-slate-900">
+    <div className="h-screen flex flex-col bg-slate-950 overflow-hidden">
+      {/* 1. 상단 Hero 영역 - Terminal Style (고정: 스크롤 영향 없음) */}
+      <div className="flex-shrink-0 flex-grow-0 border-b border-slate-800 bg-slate-900 z-10">
         <div className="px-4 py-4 space-y-4 max-w-6xl mx-auto">
           {/* 랜딩 페이지: 로고 + 검색창 */}
           {/* 🏠 Step 123: viewMode 기반 렌더링 (데이터 유무가 아닌 명시적 상태로 분기) */}
@@ -4721,8 +4721,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </div>
       </div>
 
-      {/* 2. 중앙 영역 (Empty State / 대화 내용) */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      {/* 2. 중앙 영역 (Empty State / 대화 내용) - 이 영역만 스크롤 */}
+      <div className="flex-1 flex flex-col overflow-hidden min-h-0">
         {/* 🏠 Step 123: viewMode 기반 렌더링 */}
         {viewMode === 'HOME' ? (
           /* Empty State - VERDICT Dashboard (Trading App Style) */
@@ -5860,8 +5860,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         )}
       </div>
       
-      {/* 3. 하단 영역 (질문 입력 및 흥미 유발) */}
-      <div className="flex-shrink-0 border-t border-slate-800 bg-slate-900">
+      {/* 3. 하단 영역 (질문 입력 및 흥미 유발) - 고정: 스크롤 영향 없음 */}
+      <div className="flex-shrink-0 flex-grow-0 border-t border-slate-800 bg-slate-900 z-10">
         <div className="max-w-6xl mx-auto space-y-3 p-4">
           {/* 🔮 Palantir Prediction Button - PLTR 토론방에서만 표시 (stockQuoteData.ticker로 판별) */}
           {palantirRoundData && stockQuoteData?.ticker === 'PLTR' && displayedMessages.length > 0 && !isWaitingForResponse && (
@@ -6092,8 +6092,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </div>
       </div>
 
-      {/* 4. 고지 및 신뢰 확보 문구 (Footer) */}
-      <div className="flex-shrink-0 bg-slate-900 border-t border-slate-800 px-4 py-3">
+      {/* 4. 고지 및 신뢰 확보 문구 (Footer) - 고정 */}
+      <div className="flex-shrink-0 flex-grow-0 bg-slate-900 border-t border-slate-800 px-4 py-3">
         <p className="text-xs text-center text-slate-500 max-w-4xl mx-auto font-mono">
           {t('disclaimer')}
         </p>
