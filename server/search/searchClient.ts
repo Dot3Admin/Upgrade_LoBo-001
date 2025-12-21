@@ -171,6 +171,138 @@ const TRUSTED_DOMAINS = [
 // 2. 차단 리스트 (Spam & Low Quality)
 const BAN_LIST = "-site:tistory.com -site:blogspot.com -site:wordpress.com -site:dcinside.com -site:namu.wiki";
 
+// 🔧 Step 202: 코드 저장소 도메인 차단 리스트
+// Google 검색이 git diff, vocab.txt 등 코드 파일을 반환하는 문제 해결
+const CODE_REPO_DOMAINS = [
+  'github.com', 'gitlab.com', 'huggingface.co', 'bitbucket.org',
+  'gist.github.com', 'raw.githubusercontent.com', 'codeberg.org',
+  'sourceforge.net', 'gitee.com', 'npmjs.com', 'pypi.org',
+  'hub.docker.com', 'registry.npmjs.org'
+];
+
+/**
+ * 🔧 Step 202: 코드 저장소 도메인 체크
+ * Google 리다이렉트 URL도 처리 (모든 파라미터: url, q, adurl, imgurl)
+ * @param url 검색 결과 URL
+ * @returns true if URL is from a code repository
+ */
+function isCodeRepositoryUrl(url: string): boolean {
+  try {
+    let targetUrl = url;
+    
+    // Google 리다이렉트 URL 처리 (모든 가능한 파라미터 체크)
+    if (url.includes('google.com/url') || url.includes('google.co.kr/url') || 
+        url.includes('google.com/imgres') || url.includes('google.com/search')) {
+      const parsedRedirect = new URL(url);
+      // 모든 가능한 리다이렉트 파라미터 체크
+      const redirectParams = ['url', 'q', 'adurl', 'imgurl', 'imgrefurl', 'source'];
+      for (const param of redirectParams) {
+        const value = parsedRedirect.searchParams.get(param);
+        if (value && (value.startsWith('http') || value.includes('://'))) {
+          targetUrl = value;
+          break;
+        }
+      }
+    }
+    
+    // nested redirect 디코딩 (URL 인코딩된 경우)
+    if (targetUrl.includes('%3A%2F%2F') || targetUrl.includes('%2F')) {
+      try {
+        targetUrl = decodeURIComponent(targetUrl);
+      } catch { /* 디코딩 실패 시 원본 유지 */ }
+    }
+    
+    const parsedUrl = new URL(targetUrl);
+    const hostname = parsedUrl.hostname.toLowerCase();
+    
+    // 도메인 체크
+    if (CODE_REPO_DOMAINS.some(domain => 
+      hostname === domain || hostname.endsWith('.' + domain)
+    )) {
+      return true;
+    }
+    
+    // URL 경로에서 코드 저장소 패턴 체크
+    const pathLower = parsedUrl.pathname.toLowerCase();
+    if (pathLower.includes('/commit/') || 
+        pathLower.includes('/blob/') || 
+        pathLower.includes('/tree/') ||
+        pathLower.includes('/pull/') ||
+        pathLower.includes('/diff') ||
+        pathLower.endsWith('.txt') ||
+        pathLower.endsWith('.json') ||
+        pathLower.endsWith('.py') ||
+        pathLower.endsWith('.js') ||
+        pathLower.endsWith('.ts')) {
+      return true;
+    }
+    
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 🔧 Step 203: git diff 패턴 감지
+ * 검색 결과 snippet에 코드/diff 패턴이 있는지 확인
+ * Google 검색은 한 줄로 압축된 스니펫을 반환하므로 단일 라인에서도 감지
+ * @param snippet 검색 결과 스니펫
+ * @returns true if snippet contains code/diff patterns
+ */
+function isCodeSnippet(snippet: string): boolean {
+  if (!snippet) return false;
+  
+  // Git diff 패턴 (단일 라인에서도 감지)
+  const gitDiffPatterns = [
+    /@@\s*[-+]?\d+,?\d*\s*[-+]?\d+,?\d*\s*@@/,  // @@ -1,3 +1,4 @@ (단일 라인)
+    /\+{3}\s*[ab]?\//,  // +++ a/file or +++ /
+    /-{3}\s*[ab]?\//,   // --- a/file or --- /
+    /diff\s+--git/i,     // diff --git
+    /index\s+[a-f0-9]{7,}\.\.[a-f0-9]{7,}/i,  // index abc1234..def5678
+    /[<>]{7}/,  // Git conflict markers <<<<<<< or >>>>>>>
+  ];
+  
+  // 파일 확장자 패턴 (코드 파일 내용)
+  const codeFilePatterns = [
+    /\bvocab\.txt\b/i,    // vocabulary files
+    /\brequirements\.txt\b/i,
+    /\bpackage\.json\b/i,
+    /\b\.gitignore\b/i,
+    /\bconfig\.(yaml|yml|json)\b/i,
+  ];
+  
+  // 코드 구문 패턴
+  const codePatterns = [
+    /\bdef\s+\w+\s*\(/,   // Python def
+    /\bclass\s+\w+\s*[:\(]/,  // class definition
+    /\bimport\s+\w+\s+from\b/,  // ES6 import
+    /\bmodule\.exports\b/,
+    /\b__init__\b/,
+    /\bself\.\w+\s*=/,    // Python self.x =
+  ];
+  
+  // 명시적 코드 토큰 패턴 (비율 대신 특정 패턴 감지)
+  const explicitCodeTokens = [
+    /\{[^}]*\}/,          // { } 블록 (단, 짧은 것만)
+    /=>/,                  // 화살표 함수
+    /\bfunction\s*\(/,     // function(
+    /\bconst\s+\w+\s*=/,   // const x =
+    /\blet\s+\w+\s*=/,     // let x =
+    /\bvar\s+\w+\s*=/,     // var x =
+    /;\s*$/,               // 세미콜론으로 끝남
+    /\[\d+\]:/,            // 배열 인덱스 [0]:
+  ];
+  
+  if (explicitCodeTokens.some(p => p.test(snippet))) {
+    return true;
+  }
+  
+  return gitDiffPatterns.some(p => p.test(snippet)) || 
+         codeFilePatterns.some(p => p.test(snippet)) ||
+         codePatterns.some(p => p.test(snippet));
+}
+
 // 3. 검색 결과 타입 정의
 export type SearchResultType = 'FRESH_OFFICIAL' | 'HISTORICAL_OFFICIAL' | 'EXPANDED_GENERAL';
 
@@ -557,6 +689,8 @@ export async function executeCustomSearchWithStart(
     
     let step110Count = 0;
     let step111Count = 0;
+    let step202Count = 0;  // 🔧 Step 202: 코드 저장소 필터링
+    let step203Count = 0;  // 🔧 Step 203: 코드 스니펫 필터링
     
     const filteredItems = data.items.filter(item => {
       if (step110Patterns.some(pattern => pattern.test(item.link))) {
@@ -567,6 +701,18 @@ export async function executeCustomSearchWithStart(
         step111Count++;
         return false;
       }
+      // 🔧 Step 202: 코드 저장소 도메인 필터링
+      if (isCodeRepositoryUrl(item.link)) {
+        step202Count++;
+        console.log(`[🔧 Step 202] 코드 저장소 필터링: ${item.displayLink || item.link.substring(0, 50)}`);
+        return false;
+      }
+      // 🔧 Step 203: git diff/코드 스니펫 필터링
+      if (isCodeSnippet(item.snippet)) {
+        step203Count++;
+        console.log(`[🔧 Step 203] 코드 스니펫 필터링: "${item.title.substring(0, 40)}..."`);
+        return false;
+      }
       return true;
     });
     
@@ -575,6 +721,12 @@ export async function executeCustomSearchWithStart(
     }
     if (step111Count > 0) {
       console.log(`[🚫 Step 111] 스팸/쇼핑몰 ${step111Count}개 필터링됨`);
+    }
+    if (step202Count > 0) {
+      console.log(`[🚫 Step 202] 코드 저장소 ${step202Count}개 필터링됨`);
+    }
+    if (step203Count > 0) {
+      console.log(`[🚫 Step 203] 코드 스니펫 ${step203Count}개 필터링됨`);
     }
     
     const results: SearchChunk[] = filteredItems.map(item => {
@@ -4580,11 +4732,15 @@ export async function generateDebateScenarioStream(
   
   // 🎯 Dual-Track: Use searchQuery (original title) for Google Search if provided
   // This produces better factual results than searching with the AI Hook (provocative/slang)
-  const actualSearchQuery = options?.searchQuery || question;
+  const rawSearchQuery = options?.searchQuery || question;
   const displayTopicForPersona = options?.displayTopic || question;
   
+  // 🔧 Step 201: 검색 쿼리 최적화 (특수문자 제거, 길이 제한)
+  const actualSearchQuery = optimizeSearchQuery(rawSearchQuery);
+  
   if (options?.searchQuery) {
-    console.log(`[🎯 Dual-Track] 🔍 Searching with ORIGINAL title: "${actualSearchQuery.substring(0, 60)}..."`);
+    console.log(`[🎯 Dual-Track] 🔍 Original: "${rawSearchQuery.substring(0, 60)}..."`);
+    console.log(`[🔧 Step 201] 🔍 Optimized: "${actualSearchQuery.substring(0, 60)}..."`);
     console.log(`[🎯 Dual-Track] 🎭 Persona tone from AI Hook: "${displayTopicForPersona.substring(0, 40)}..."`);
   }
   
@@ -5509,11 +5665,14 @@ export async function generateDebateScenario(
   // ═══════════════════════════════════════════════════════════════════════════════
   
   // 🎯 Dual-Track: Use searchQuery (original title) for Google Search if provided
-  const actualSearchQuery = options?.searchQuery || question;
+  const rawSearchQuery = options?.searchQuery || question;
   const displayTopicForPersona = options?.displayTopic || question;
   
+  // 🔧 Step 201: 검색 쿼리 최적화 (특수문자 제거, 길이 제한)
+  const actualSearchQuery = optimizeSearchQuery(rawSearchQuery);
+  
   if (options?.searchQuery) {
-    console.log(`[🎯 Dual-Track Fallback] 🔍 Searching with ORIGINAL title: "${actualSearchQuery.substring(0, 60)}..."`);
+    console.log(`[🎯 Dual-Track Fallback] 🔍 Searching with ORIGINAL title: "${rawSearchQuery.substring(0, 60)}..."`);
     console.log(`[🎯 Dual-Track Fallback] 🎭 Persona tone from AI Hook: "${displayTopicForPersona.substring(0, 40)}..."`);
   }
   
