@@ -38,6 +38,7 @@ import {
   messageReferences,
   followUpQuestions,
   characterAvatars,
+  knowledgeArchive,
   type User,
   type UpsertUser,
   type Agent,
@@ -412,6 +413,55 @@ export interface IStorage {
   deleteCharacterAvatar(id: number): Promise<void>;
   deleteCharacterAvatarsByAgent(agentId: number): Promise<void>;
   deleteCharacterAvatarsByGroupChat(groupChatId: number): Promise<void>;
+  
+  // ========================================
+  // 📚 Knowledge Archive Operations (지식 자산화)
+  // ========================================
+  
+  // 소스 저장/업데이트 (URL 기준 upsert)
+  upsertKnowledgeSource(source: { 
+    url: string; 
+    title: string; 
+    snippet?: string; 
+    domain: string; 
+    topics?: string[];
+    keywords?: string;
+    category?: string;
+    language?: string;
+  }): Promise<void>;
+  
+  // 다수 소스 일괄 저장 (중복 자동 처리)
+  bulkUpsertKnowledgeSources(sources: Array<{
+    url: string;
+    title: string;
+    snippet?: string;
+    domain: string;
+    topics?: string[];
+    keywords?: string;
+    category?: string;
+    language?: string;
+  }>): Promise<number>; // 저장된 수 반환
+  
+  // 주제별 관련 소스 조회 (AI 컨텍스트용)
+  getKnowledgeByTopics(topics: string[], limit?: number): Promise<Array<{
+    url: string;
+    title: string;
+    snippet?: string;
+    domain: string;
+    useCount: number;
+  }>>;
+  
+  // 키워드 검색 (전체 텍스트)
+  searchKnowledgeByKeywords(keywords: string, limit?: number): Promise<Array<{
+    url: string;
+    title: string;
+    snippet?: string;
+    domain: string;
+    useCount: number;
+  }>>;
+  
+  // 소스 사용 횟수 증가
+  incrementKnowledgeUseCount(urls: string[]): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4410,6 +4460,192 @@ export class DatabaseStorage implements IStorage {
     await db
       .delete(characterAvatars)
       .where(eq(characterAvatars.groupChatId, groupChatId));
+  }
+  
+  // ========================================
+  // 📚 Knowledge Archive Implementation
+  // ========================================
+  
+  async upsertKnowledgeSource(source: { 
+    url: string; 
+    title: string; 
+    snippet?: string; 
+    domain: string; 
+    topics?: string[];
+    keywords?: string;
+    category?: string;
+    language?: string;
+  }): Promise<void> {
+    try {
+      const topicsJson = JSON.stringify(source.topics || []);
+      const snippetValue = source.snippet || null;
+      const keywordsValue = source.keywords || null;
+      
+      await db
+        .insert(knowledgeArchive)
+        .values({
+          url: source.url,
+          title: source.title,
+          snippet: snippetValue,
+          domain: source.domain,
+          topics: topicsJson,
+          keywords: keywordsValue,
+          category: source.category || null,
+          language: source.language || 'ko',
+        })
+        .onConflictDoUpdate({
+          target: knowledgeArchive.url,
+          set: {
+            title: source.title,
+            snippet: snippetValue !== null ? snippetValue : sql`${knowledgeArchive.snippet}`,
+            keywords: keywordsValue !== null 
+              ? sql`TRIM(COALESCE(${knowledgeArchive.keywords}, '') || ' ' || ${keywordsValue})` 
+              : sql`${knowledgeArchive.keywords}`,
+            topics: sql`COALESCE(${knowledgeArchive.topics}, ${topicsJson})`,
+            updatedAt: sql`NOW()`,
+          },
+        });
+    } catch (error) {
+      console.error('[KnowledgeArchive] upsertKnowledgeSource error:', error);
+    }
+  }
+  
+  async bulkUpsertKnowledgeSources(sources: Array<{
+    url: string;
+    title: string;
+    snippet?: string;
+    domain: string;
+    topics?: string[];
+    keywords?: string;
+    category?: string;
+    language?: string;
+  }>): Promise<number> {
+    if (!sources || sources.length === 0) return 0;
+    
+    let successCount = 0;
+    
+    // 배치로 처리 (10개씩)
+    const batchSize = 10;
+    for (let i = 0; i < sources.length; i += batchSize) {
+      const batch = sources.slice(i, i + batchSize);
+      
+      try {
+        for (const source of batch) {
+          await this.upsertKnowledgeSource(source);
+          successCount++;
+        }
+      } catch (error) {
+        console.error('[KnowledgeArchive] bulkUpsert batch error:', error);
+      }
+    }
+    
+    console.log(`[📚 KnowledgeArchive] ${successCount}/${sources.length} 소스 저장 완료`);
+    return successCount;
+  }
+  
+  async getKnowledgeByTopics(topics: string[], limit: number = 20): Promise<Array<{
+    url: string;
+    title: string;
+    snippet?: string;
+    domain: string;
+    useCount: number;
+  }>> {
+    if (!topics || topics.length === 0) return [];
+    
+    try {
+      // JSONB 배열에서 topic 검색
+      const topicConditions = topics.map(topic => 
+        sql`${knowledgeArchive.topics}::text ILIKE ${'%' + topic + '%'}`
+      );
+      
+      const results = await db
+        .select({
+          url: knowledgeArchive.url,
+          title: knowledgeArchive.title,
+          snippet: knowledgeArchive.snippet,
+          domain: knowledgeArchive.domain,
+          useCount: knowledgeArchive.useCount,
+        })
+        .from(knowledgeArchive)
+        .where(sql`(${sql.join(topicConditions, sql` OR `)})`)
+        .orderBy(desc(knowledgeArchive.useCount), desc(knowledgeArchive.lastUsedAt))
+        .limit(limit);
+      
+      return results.map(r => ({
+        url: r.url,
+        title: r.title,
+        snippet: r.snippet || undefined,
+        domain: r.domain,
+        useCount: r.useCount || 1,
+      }));
+    } catch (error) {
+      console.error('[KnowledgeArchive] getKnowledgeByTopics error:', error);
+      return [];
+    }
+  }
+  
+  async searchKnowledgeByKeywords(keywords: string, limit: number = 20): Promise<Array<{
+    url: string;
+    title: string;
+    snippet?: string;
+    domain: string;
+    useCount: number;
+  }>> {
+    if (!keywords || keywords.trim() === '') return [];
+    
+    try {
+      // 키워드를 공백으로 분리하여 OR 검색
+      const keywordList = keywords.split(/\s+/).filter(k => k.length > 1);
+      if (keywordList.length === 0) return [];
+      
+      const keywordConditions = keywordList.map(kw => 
+        sql`(
+          ${knowledgeArchive.title} ILIKE ${'%' + kw + '%'} OR 
+          ${knowledgeArchive.snippet} ILIKE ${'%' + kw + '%'} OR
+          ${knowledgeArchive.keywords} ILIKE ${'%' + kw + '%'}
+        )`
+      );
+      
+      const results = await db
+        .select({
+          url: knowledgeArchive.url,
+          title: knowledgeArchive.title,
+          snippet: knowledgeArchive.snippet,
+          domain: knowledgeArchive.domain,
+          useCount: knowledgeArchive.useCount,
+        })
+        .from(knowledgeArchive)
+        .where(sql`(${sql.join(keywordConditions, sql` OR `)})`)
+        .orderBy(desc(knowledgeArchive.useCount), desc(knowledgeArchive.lastUsedAt))
+        .limit(limit);
+      
+      return results.map(r => ({
+        url: r.url,
+        title: r.title,
+        snippet: r.snippet || undefined,
+        domain: r.domain,
+        useCount: r.useCount || 1,
+      }));
+    } catch (error) {
+      console.error('[KnowledgeArchive] searchKnowledgeByKeywords error:', error);
+      return [];
+    }
+  }
+  
+  async incrementKnowledgeUseCount(urls: string[]): Promise<void> {
+    if (!urls || urls.length === 0) return;
+    
+    try {
+      await db
+        .update(knowledgeArchive)
+        .set({
+          useCount: sql`${knowledgeArchive.useCount} + 1`,
+          lastUsedAt: sql`NOW()`,
+        })
+        .where(inArray(knowledgeArchive.url, urls));
+    } catch (error) {
+      console.error('[KnowledgeArchive] incrementKnowledgeUseCount error:', error);
+    }
   }
 }
 

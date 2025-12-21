@@ -29,6 +29,7 @@ import {
 import { getTranslations } from '../services/translationService.js';
 import { detectVIPsFromNews, type VIPParticipant } from '../services/characterOrchestrator.js';
 import { getMarketData, checkOutperformance, isSurging } from '../services/marketWatcher.js';
+import { storage } from '../storage.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 🎯 Step 82 v5: Reactive Rate Limiter (사전 대기 없음, 429 발생 시에만 백오프)
@@ -1992,6 +1993,38 @@ export async function searchWithCache(
     } catch (dbError) {
       console.error('[❌ 레거시 캐시 저장 실패]', dbError);
     }
+    
+    // 📚 KnowledgeArchive에 소스 누적 저장 (지식 자산화)
+    try {
+      const queryKeywords = query.split(/\s+/).filter(k => k.length > 1).join(' ');
+      const archiveSources = results.map(r => {
+        // 도메인 추출
+        let domain = 'unknown';
+        try {
+          domain = new URL(r.url).hostname.replace(/^www\./, '');
+        } catch {}
+        
+        return {
+          url: r.url,
+          title: r.title,
+          snippet: r.snippet || undefined,
+          domain,
+          topics: queryKeywords.split(' ').slice(0, 3), // 상위 3개 키워드를 topic으로
+          keywords: queryKeywords,
+          category: 'search',
+          language: 'ko',
+        };
+      });
+      
+      // 비동기 저장 (응답 지연 방지)
+      storage.bulkUpsertKnowledgeSources(archiveSources).catch(err => {
+        console.error('[📚 KnowledgeArchive] 저장 실패:', err);
+      });
+      
+      console.log(`[📚 KnowledgeArchive] ${archiveSources.length}개 소스 누적 저장 요청`);
+    } catch (archiveError) {
+      console.error('[📚 KnowledgeArchive] 에러:', archiveError);
+    }
   } else {
     console.log(`[⚠️ 캐시 생략] 빈 결과는 캐시하지 않음`);
   }
@@ -2591,6 +2624,22 @@ export async function extractPerspectives(
       return [];
     }
     
+    // 📚 KnowledgeArchive에서 과거 관련 지식 조회
+    let archivedKnowledge: Array<{url: string; title: string; snippet?: string; domain: string; useCount: number}> = [];
+    try {
+      const queryKeywords = query.split(/\s+/).filter(k => k.length > 1).join(' ');
+      archivedKnowledge = await storage.searchKnowledgeByKeywords(queryKeywords, 10);
+      
+      if (archivedKnowledge.length > 0) {
+        console.log(`[📚 KnowledgeArchive] 과거 지식 ${archivedKnowledge.length}개 로드 (키워드: ${queryKeywords})`);
+        
+        // 사용 횟수 증가 (비동기)
+        storage.incrementKnowledgeUseCount(archivedKnowledge.map(k => k.url)).catch(() => {});
+      }
+    } catch (archiveError) {
+      console.error('[📚 KnowledgeArchive] 조회 실패:', archiveError);
+    }
+    
     // 🗓️ 현재 날짜 주입 (Grounding 시간 컨텍스트 제공)
     const currentDate = new Date().toISOString().split('T')[0]; // 예: "2025-11-23"
     
@@ -2623,6 +2672,14 @@ export async function extractPerspectives(
     const resultsContext = topResults.map((result, idx) => 
       `[${idx}] ${result.title} (Date: ${result.publishedTime || 'Unknown'})\n${result.snippet || ''}`
     ).join('\n\n');
+    
+    // 📚 과거 지식 컨텍스트 (KnowledgeArchive에서 조회)
+    const archivedContext = archivedKnowledge.length > 0 
+      ? `\n\n# 📚 과거 관련 지식 (Previously Archived Knowledge - ${archivedKnowledge.length}개)\n` +
+        archivedKnowledge.map((k, idx) => 
+          `[A${idx}] ${k.title} (${k.domain}, 사용 횟수: ${k.useCount})\n${k.snippet || '(내용 없음)'}`
+        ).join('\n\n')
+      : '';
     
     // 🎬 시나리오 작가 모드: originalAnswer가 있으면 dialogue까지 생성
     const hasOriginalAnswer = originalAnswer && originalAnswer.trim().length > 0;
@@ -2679,6 +2736,7 @@ ${originalAnswer}
 
 # 검색 결과 (각 인물의 입장을 뒷받침할 근거)
 ${resultsContext}
+${archivedContext}
 
 ⚠️ CRITICAL CONSTRAINT - NO FICTIONAL CHARACTERS:
 - **ONLY extract real figures explicitly mentioned in the search results above**

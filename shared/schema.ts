@@ -3377,3 +3377,57 @@ export const geoDailyUsage = pgTable("geo_daily_usage", {
 export const insertGeoDailyUsageSchema = createInsertSchema(geoDailyUsage);
 export type GeoDailyUsage = typeof geoDailyUsage.$inferSelect;
 export type InsertGeoDailyUsage = z.infer<typeof insertGeoDailyUsageSchema>;
+
+// ============================================================
+// 📚 Knowledge Archive - 검색 소스 누적 저장 (지식 자산화)
+// ============================================================
+// 검색된 모든 소스를 URL 기준으로 누적 저장하여
+// 향후 관련 질문에서 과거 소스를 컨텍스트로 활용
+
+export const knowledgeArchive = pgTable("knowledge_archive", {
+  id: serial("id").primaryKey(),
+  url: text("url").notNull().unique(), // URL 기준 유니크 (중복 방지)
+  title: text("title").notNull(),
+  snippet: text("snippet"), // 검색 결과 스니펫
+  domain: text("domain").notNull(), // 도메인 (예: naver.com, wikipedia.org)
+  
+  // 주제/키워드 연관
+  topics: jsonb("topics").default(JSON.stringify([])), // 관련 주제 배열 (예: ["김범석", "쿠팡", "기업인"])
+  keywords: text("keywords"), // 전체 텍스트 검색용 키워드 (공백 구분)
+  
+  // 메타데이터
+  category: text("category"), // 카테고리 (news, wikipedia, official, community 등)
+  language: varchar("language", { length: 10 }).default("ko"), // 언어 코드
+  sourceType: varchar("source_type", { length: 50 }).default("search"), // search, manual, crawl
+  
+  // 품질 지표
+  useCount: integer("use_count").default(1), // 사용 횟수 (자주 쓰이는 소스 우선)
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }).defaultNow(), // 마지막 사용 시각
+  
+  // 최신성 관리
+  fetchedAt: timestamp("fetched_at", { withTimezone: true }).defaultNow(), // 최초 수집 시점
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(), // 정보 갱신 시점
+  expiresAt: timestamp("expires_at", { withTimezone: true }), // TTL (null이면 무기한)
+  
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  urlIdx: uniqueIndex("knowledge_archive_url_idx").on(table.url),
+  domainIdx: index("knowledge_archive_domain_idx").on(table.domain),
+  lastUsedIdx: index("knowledge_archive_last_used_idx").on(table.lastUsedAt),
+  useCountIdx: index("knowledge_archive_use_count_idx").on(table.useCount),
+  keywordsIdx: index("knowledge_archive_keywords_idx").on(table.keywords),
+}));
+
+// Zod 스키마
+export const insertKnowledgeArchiveSchema = createInsertSchema(knowledgeArchive).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  fetchedAt: true,
+  lastUsedAt: true,
+  useCount: true,
+});
+
+// 타입 정의
+export type KnowledgeArchive = typeof knowledgeArchive.$inferSelect;
+export type InsertKnowledgeArchive = z.infer<typeof insertKnowledgeArchiveSchema>;
