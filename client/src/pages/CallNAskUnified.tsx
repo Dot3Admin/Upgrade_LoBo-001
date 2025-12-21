@@ -4622,7 +4622,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   );
 
   return (
-    <div className="h-[100dvh] grid grid-rows-[auto_1fr_auto] bg-slate-950">
+    <div className="h-[100dvh] grid grid-rows-[auto_1fr_auto] bg-slate-950 overflow-x-hidden">
       {/* 1. 상단 Hero 영역 - Terminal Style (고정: 스크롤 영향 없음) */}
       <div className="sticky top-0 z-50 border-b border-slate-800 bg-slate-900">
         <div className="px-4 py-4 space-y-4 max-w-6xl mx-auto">
@@ -5862,7 +5862,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       </div>
       
       {/* 3. 하단 영역 (질문 입력 및 흥미 유발) - 고정: 스크롤 영향 없음 */}
-      <div className="sticky bottom-0 z-50 border-t border-slate-800 bg-slate-900">
+      <div className="sticky bottom-0 z-50 border-t border-slate-800 bg-slate-900 overflow-x-hidden">
         <div className="max-w-6xl mx-auto space-y-3 p-4">
           {/* 🔮 Palantir Prediction Button - PLTR 토론방에서만 표시 (stockQuoteData.ticker로 판별) */}
           {palantirRoundData && stockQuoteData?.ticker === 'PLTR' && displayedMessages.length > 0 && !isWaitingForResponse && (
