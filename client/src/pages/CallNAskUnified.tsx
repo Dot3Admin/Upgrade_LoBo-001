@@ -486,11 +486,27 @@ const getInferredTranslations = (languageCode: string) => {
 interface InferredBadgeProps {
   onShowDisclaimer: () => void;
   languageCode?: string;
+  sources?: SourceChunk[];  // 🔧 AI 추론에 사용된 검색 소스
 }
 
-const InferredBadge = ({ onShowDisclaimer, languageCode = 'en' }: InferredBadgeProps) => {
+// 도메인명 추출 헬퍼
+const extractDomain = (url: string): string => {
+  try {
+    const hostname = new URL(url).hostname;
+    return hostname.replace(/^www\./, '');
+  } catch {
+    return url.substring(0, 30);
+  }
+};
+
+const InferredBadge = ({ onShowDisclaimer, languageCode = 'en', sources = [] }: InferredBadgeProps) => {
   const [showTooltip, setShowTooltip] = useState(false);
   const it = getInferredTranslations(languageCode);
+  
+  // 소스 라벨 (다국어)
+  const sourceLabel = languageCode === 'ko' ? '참고 자료' : 
+                      languageCode === 'ja' ? '参考資料' : 
+                      languageCode === 'zh' ? '参考资料' : 'Sources';
   
   return (
     <Popover open={showTooltip} onOpenChange={setShowTooltip}>
@@ -498,27 +514,80 @@ const InferredBadge = ({ onShowDisclaimer, languageCode = 'en' }: InferredBadgeP
         <button
           className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium bg-slate-600/40 dark:bg-slate-600/30 text-slate-400 dark:text-slate-500 rounded hover:bg-slate-500/50 dark:hover:bg-slate-500/40 hover:text-slate-300 transition-colors cursor-pointer"
           data-testid="inferred-badge"
-          onClick={onShowDisclaimer}
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowTooltip(!showTooltip);
+          }}
         >
           <Sparkles className="w-3 h-3" />
           {it.aiInference}
         </button>
       </PopoverTrigger>
       <PopoverContent 
-        className="w-72 p-3 shadow-lg bg-slate-800 border-slate-700" 
+        className="w-80 p-3 shadow-lg bg-slate-800 border-slate-700" 
         side="top" 
         sideOffset={5}
       >
-        <div className="flex items-start gap-2">
-          <div className="flex-shrink-0 w-6 h-6 bg-amber-500/20 rounded flex items-center justify-center">
-            <Sparkles className="w-3 h-3 text-amber-400" />
+        <div className="space-y-3">
+          {/* AI 추론 설명 */}
+          <div className="flex items-start gap-2">
+            <div className="flex-shrink-0 w-6 h-6 bg-amber-500/20 rounded flex items-center justify-center">
+              <Sparkles className="w-3 h-3 text-amber-400" />
+            </div>
+            <div className="flex-1">
+              <p className="text-xs font-medium text-slate-200 mb-1">{it.aiInferenceStatement}</p>
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                {it.aiInferenceDescription}
+              </p>
+            </div>
           </div>
-          <div className="flex-1">
-            <p className="text-xs font-medium text-slate-200 mb-1">{it.aiInferenceStatement}</p>
-            <p className="text-[11px] text-slate-400 leading-relaxed">
-              {it.aiInferenceDescription}
-            </p>
-          </div>
+          
+          {/* 🔧 참고 자료 목록 */}
+          {sources.length > 0 && (
+            <div className="border-t border-slate-700 pt-2">
+              <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wide mb-2">
+                📚 {sourceLabel} ({sources.length})
+              </p>
+              <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                {sources.slice(0, 5).map((source, idx) => (
+                  <a
+                    key={`inferred-source-${idx}`}
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block p-2 bg-slate-700/50 rounded hover:bg-slate-700 transition-colors group"
+                    data-testid={`inferred-source-${idx}`}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-start gap-2">
+                      <span className="flex-shrink-0 w-4 h-4 bg-cyan-500/20 rounded text-[10px] font-medium text-cyan-400 flex items-center justify-center">
+                        {idx + 1}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[11px] font-medium text-slate-200 truncate group-hover:text-cyan-300 transition-colors">
+                          {source.title || extractDomain(source.url)}
+                        </p>
+                        <p className="text-[10px] text-slate-500 truncate">
+                          {extractDomain(source.url)}
+                        </p>
+                        {source.snippet && (
+                          <p className="text-[10px] text-slate-400 line-clamp-2 mt-0.5">
+                            {source.snippet.substring(0, 100)}...
+                          </p>
+                        )}
+                      </div>
+                      <ExternalLink className="w-3 h-3 text-slate-500 group-hover:text-cyan-400 flex-shrink-0" />
+                    </div>
+                  </a>
+                ))}
+              </div>
+              {sources.length > 5 && (
+                <p className="text-[10px] text-slate-500 text-center mt-1">
+                  +{sources.length - 5} more
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </PopoverContent>
     </Popover>
@@ -532,9 +601,10 @@ interface CitationContentProps {
   sources?: MessageSources;
   metadata?: TurnMetadata;  // 🎯 Step 74: Grounded vs Inferred
   languageCode?: string;
+  conversationSources?: SourceChunk[];  // 🔧 대화 전체에서 사용된 검색 결과 (AI 추론 배지용)
 }
 
-const CitationContent = ({ content, sources, metadata, languageCode = 'en' }: CitationContentProps) => {
+const CitationContent = ({ content, sources, metadata, languageCode = 'en', conversationSources = [] }: CitationContentProps) => {
   const { toast } = useToast();
   const it = getInferredTranslations(languageCode);
   
@@ -558,6 +628,9 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en' }: Ci
   // 🔧 Step 104 Fix: metadata가 없고 sources도 없으면 AI 추론으로 간주
   const isInferred = metadata?.type === 'inferred' || (!metadata && sourcesList.length === 0);
   const isGrounded = metadata?.type === 'grounded' || (!metadata && sourcesList.length > 0);
+  
+  // 🔧 AI 추론 배지에 보여줄 소스: 현재 메시지의 소스 또는 대화 전체의 소스
+  const inferredSources = sourcesList.length > 0 ? sourcesList : conversationSources;
 
   return (
     <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit">
@@ -580,10 +653,14 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en' }: Ci
         </div>
       )}
       
-      {/* 🎯 Step 74: Inferred (AI 추론) - "AI 추론" 배지 표시 */}
+      {/* 🎯 Step 74: Inferred (AI 추론) - "AI 추론" 배지 표시 + 참조 자료 팝업 */}
       {isInferred && (
         <div className="mt-3 pt-2 border-t border-slate-700/50">
-          <InferredBadge onShowDisclaimer={handleShowDisclaimer} languageCode={languageCode} />
+          <InferredBadge 
+            onShowDisclaimer={handleShowDisclaimer} 
+            languageCode={languageCode}
+            sources={inferredSources}
+          />
         </div>
       )}
     </div>
@@ -4905,7 +4982,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </div>
             </div>
             {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
-            {displayedMessages.map((message, msgIndex) => {
+            {/* 🔧 대화 전체에서 모든 검색 소스 수집 (AI 추론 배지용) */}
+            {(() => {
+              // 모든 메시지에서 sources를 추출하여 병합 (URL 기준 중복 제거)
+              const rawSources: SourceChunk[] = displayedMessages.flatMap((msg) => {
+                const msgSources = msg.sources;
+                if (!msgSources) return [];
+                if (Array.isArray(msgSources)) return msgSources;
+                if (msgSources.chunks && Array.isArray(msgSources.chunks)) return msgSources.chunks;
+                return [];
+              });
+              
+              // URL 기반 중복 제거
+              const seenUrls = new Set<string>();
+              const allConversationSources = rawSources.filter((src) => {
+                if (!src.url || seenUrls.has(src.url)) return false;
+                seenUrls.add(src.url);
+                return true;
+              });
+              
+              return displayedMessages.map((message, msgIndex) => {
               const verdictCharacterName = !message.senderName ? extractCharacterNameFromMessage(message.content) : null;
               const isVerdictMessage = !!verdictCharacterName;
               
@@ -5157,6 +5253,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       languageCode={countryConfig.languageCode}
                                       sources={message.sources}
                                       metadata={message.metadata}
+                                      conversationSources={allConversationSources}
                                     />
                                   </div>
                                   
@@ -5297,6 +5394,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               sources={message.sources}
                               metadata={message.metadata}
                               languageCode={countryConfig.languageCode}
+                              conversationSources={allConversationSources}
                             />
                           )}
                         </div>
@@ -5479,7 +5577,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </div>
                 </div>
               );
-            })}
+            });
+            })()}
 
             {isWaitingForResponse && (
               <div className="flex justify-start">
