@@ -924,6 +924,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     fullContent: string; // 🎯 Step 208: 전체 메시지 내용
     themeColor?: string;
   } | null>(null);
+  // 🎯 Step 208-INLINE v3: iOS Safari에서 재진입 시에도 키보드 열리도록 counter 추가
+  // counter가 바뀌면 Input key가 변경되어 autoFocus가 다시 트리거됨
+  const [replyActivationCounter, setReplyActivationCounter] = useState(0);
   
   // 🎯 Step 208-INLINE v2: Reply 모드 활성화 시 자동 스크롤 + 자동 포커스
   // handleReplyInputFocus에서는 추가 스크롤 하지 않음 (활성화 시 한 번만)
@@ -5408,7 +5411,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     </div>
                   </div>
                   
-                  {/* 전용 reply 입력 폼 - "Tap to focus" 제거, 직접 입력 */}
+                  {/* 전용 reply 입력 폼 - autoFocus로 키보드 자동 열림 */}
                   <form 
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -5420,7 +5423,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     className="flex gap-2"
                   >
                     <Input
+                      key={`reply-input-${replyActivationCounter}`}
                       ref={replyInputRef}
+                      autoFocus
                       value={messageInput}
                       onChange={(e) => setMessageInput(e.target.value)}
                       placeholder={countryConfig.languageCode === 'ko' ? '질문을 입력하세요...' : 'Type your question...'}
@@ -5685,6 +5690,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   <button
                                     type="button"
                                     onClick={() => {
+                                      // 🎯 Step 208-INLINE v3: counter 증가로 Input 재마운트 트리거
+                                      setReplyActivationCounter(c => c + 1);
                                       setReplyToMessage({
                                         id: message.id,
                                         agentName: verdictCharacterName,
@@ -5693,8 +5700,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         fullContent: cleanContent, // 🎯 Step 208: 전체 메시지 (딤 오버레이용)
                                         themeColor: charColor.primary
                                       });
-                                      // 입력창으로 포커스 이동
-                                      mainInputRef.current?.focus();
+                                      // 데스크톱: 입력창으로 포커스 이동
+                                      if (window.innerWidth >= 640) {
+                                        mainInputRef.current?.focus();
+                                      }
                                     }}
                                     className="absolute -right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 
                                       p-1.5 rounded-full bg-slate-700/90 border border-slate-600 
