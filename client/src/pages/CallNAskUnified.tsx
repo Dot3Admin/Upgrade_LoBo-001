@@ -6136,27 +6136,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       {/* 🎯 Step 208: Reply 모드 딤 오버레이 - 대상 메시지 하이라이트 */}
       {replyToMessage && (
         <div 
-          className="fixed inset-0 z-[100] flex flex-col pointer-events-auto"
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex flex-col"
           data-testid="reply-dim-overlay"
+          onClick={() => setReplyToMessage(null)}
         >
-          {/* 딤 배경 + 대상 메시지 영역 (입력창 제외한 전체) - 탭하면 취소 */}
-          <div 
-            className="flex-1 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center p-4 overflow-y-auto cursor-pointer"
-            onClick={() => setReplyToMessage(null)}
-          >
-            {/* 대상 메시지 버블 - 하이라이트로 표시 */}
+          {/* 상단 여백 + 취소 안내 */}
+          <div className="flex-shrink-0 pt-16 pb-4 text-center">
+            <p className="text-xs text-slate-400">
+              {countryConfig.languageCode === 'ko' ? '↓ 탭하면 취소됩니다 ↓' : '↓ Tap to cancel ↓'}
+            </p>
+          </div>
+          
+          {/* 대상 메시지 버블 - 스크롤 가능 영역 */}
+          <div className="flex-1 overflow-y-auto px-4 pb-4">
             <div 
-              className="max-w-[90%] sm:max-w-[70%] rounded-2xl px-4 py-3 shadow-2xl border-2 text-slate-100 cursor-pointer"
+              className="max-w-[95%] sm:max-w-[80%] mx-auto rounded-2xl px-4 py-3 shadow-2xl border-2 text-slate-100"
               style={{ 
-                backgroundColor: `${replyToMessage.themeColor ?? '#06b6d4'}30`,
+                backgroundColor: `${replyToMessage.themeColor ?? '#06b6d4'}20`,
                 borderColor: replyToMessage.themeColor ?? '#06b6d4'
               }}
-              onClick={() => setReplyToMessage(null)}
             >
               {/* 캐릭터 헤더 */}
               <div 
                 className="flex items-center gap-2 mb-2 pb-2 border-b" 
-                style={{ borderColor: `${replyToMessage.themeColor ?? '#06b6d4'}50` }}
+                style={{ borderColor: `${replyToMessage.themeColor ?? '#06b6d4'}40` }}
               >
                 <span 
                   className="font-bold text-sm"
@@ -6164,22 +6167,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 >
                   {replyToMessage.agentName}
                 </span>
+                <span className="text-xs text-slate-500">에게 질문하기</span>
               </div>
-              {/* 전체 메시지 내용 */}
-              <div className="text-sm leading-relaxed text-slate-200 whitespace-pre-wrap">
+              {/* 전체 메시지 내용 - 최대 높이 제한 */}
+              <div className="text-sm leading-relaxed text-slate-200 whitespace-pre-wrap max-h-[40vh] overflow-y-auto">
                 {replyToMessage.fullContent}
               </div>
             </div>
-            
-            {/* 취소 안내 텍스트 */}
-            <p className="mt-4 text-xs text-slate-400">
-              {countryConfig.languageCode === 'ko' ? '아무 곳이나 탭하면 취소됩니다' : 'Tap anywhere to cancel'}
-            </p>
           </div>
           
-          {/* 하단 입력 영역 - 기존 renderSearchInputForm 재사용 */}
+          {/* 하단 입력 영역 - 클릭 이벤트 차단 */}
           <div 
-            className="flex-shrink-0 bg-slate-900 border-t border-slate-700 p-4"
+            className="flex-shrink-0 bg-slate-900 border-t border-slate-700 p-3"
             onClick={(e) => e.stopPropagation()}
           >
             {renderSearchInputForm(true)}
