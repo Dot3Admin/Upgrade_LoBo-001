@@ -13,6 +13,7 @@ interface ParsedNewsCard {
   discussionQuestions: string[];
   searchQuery: string | null;
   sources: Array<{ name: string; url: string }>;
+  subQuestions: string[];
 }
 
 const CATEGORY_PREFIX_MAP: Record<string, NewsCategory> = {
@@ -180,7 +181,8 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory): ParsedNew
     communityComments,
     discussionQuestions,
     searchQuery,
-    sources
+    sources,
+    subQuestions: []
   };
 }
 
@@ -205,6 +207,75 @@ export function convertToInsertNewsCard(parsed: ParsedNewsCard): InsertNewsCard 
     communityComments: parsed.communityComments,
     discussionQuestions: parsed.discussionQuestions,
     searchQuery: parsed.searchQuery,
-    sources: parsed.sources
+    sources: parsed.sources,
+    subQuestions: parsed.subQuestions
   };
+}
+
+/**
+ * QUESTIONS 카테고리 전용 파서
+ * Parent Question 형식의 마크다운을 파싱하여 상위 질문과 10개 하위 질문을 추출
+ * 
+ * 형식:
+ * Parent Question 1: [상위 질문]
+ * 
+ * 1. [하위 질문 1]
+ * 2. [하위 질문 2]
+ * ...
+ * 10. [하위 질문 10]
+ */
+export function parseQuestionsMarkdown(content: string): ParsedNewsCard[] {
+  const cards: ParsedNewsCard[] = [];
+  
+  // Parent Question 패턴으로 분리
+  const parentPattern = /Parent Question\s*(\d+):\s*(.+?)(?=\nParent Question|\n*$)/gs;
+  let match;
+  let questionIndex = 1;
+  
+  while ((match = parentPattern.exec(content)) !== null) {
+    const parentNumber = match[1];
+    const fullBlock = match[2].trim();
+    
+    // 첫 줄이 상위 질문, 나머지가 하위 질문들
+    const lines = fullBlock.split('\n');
+    const parentQuestion = lines[0].trim();
+    
+    // 하위 질문 추출 (1. ~ 10. 형식)
+    const subQuestions: string[] = [];
+    const subQuestionPattern = /^\d+\.\s*(.+?)(?:\s{2,})?$/gm;
+    let subMatch;
+    
+    for (const line of lines.slice(1)) {
+      const trimmedLine = line.trim();
+      if (/^\d+\.\s+/.test(trimmedLine)) {
+        const questionText = trimmedLine.replace(/^\d+\.\s+/, '').trim();
+        if (questionText) {
+          subQuestions.push(questionText);
+        }
+      }
+    }
+    
+    // 카테고리 ID 생성 (QS-001, QS-002, ...)
+    const categoryId = `QS-${String(questionIndex).padStart(3, '0')}`;
+    
+    cards.push({
+      categoryId,
+      categoryName: "QUESTIONS",
+      headline: parentQuestion,
+      entity: null,
+      summary: null,
+      verdictQuestion: parentQuestion, // 상위 질문을 verdictQuestion으로도 사용
+      perspectivePro: null,
+      perspectiveCon: null,
+      communityComments: [],
+      discussionQuestions: subQuestions.slice(0, 10), // 기존 필드에도 저장
+      searchQuery: null,
+      sources: [],
+      subQuestions: subQuestions.slice(0, 10) // 새 필드에 저장
+    });
+    
+    questionIndex++;
+  }
+  
+  return cards;
 }

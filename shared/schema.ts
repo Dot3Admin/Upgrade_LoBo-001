@@ -3462,6 +3462,7 @@ export const newsCards = pgTable("news_cards", {
   discussionQuestions: jsonb("discussion_questions").default(JSON.stringify([])), // 10개 토론 질문 배열
   searchQuery: text("search_query"), // 구글 서치 쿼리
   sources: jsonb("sources").default(JSON.stringify([])), // 5개 출처 배열 [{name, url}]
+  subQuestions: jsonb("sub_questions").default(JSON.stringify([])), // QUESTIONS 카테고리용: 10개 하위 질문 배열
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => ({
   categoryIdIdx: uniqueIndex("news_cards_category_id_idx").on(table.categoryId),
