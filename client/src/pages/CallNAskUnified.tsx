@@ -925,20 +925,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     themeColor?: string;
   } | null>(null);
   
-  // 🎯 Step 208-INLINE: Reply 모드 - 인라인 블록으로 스크롤 + 포커스
-  const handleReplyInputFocus = useCallback(() => {
-    console.log('[REPLY_INLINE] input focused');
-    // 포커스 시 replyInputRef를 화면에 보이게 스크롤 (mainInputRef 아님!)
-    if (replyInputRef.current) {
-      setTimeout(() => {
-        replyInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 300); // 키보드 애니메이션 대기
-    }
-  }, []);
-  
-  const handleReplyInputBlur = useCallback(() => {
-    console.log('[REPLY_INLINE] input blurred');
-  }, []);
+  // 🎯 Step 208-INLINE v2: Reply 모드 활성화 시 자동 스크롤 + 자동 포커스
+  // handleReplyInputFocus에서는 추가 스크롤 하지 않음 (활성화 시 한 번만)
   
   useEffect(() => {
     if (!replyToMessage) {
@@ -947,23 +935,35 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     console.log('[REPLY_INLINE] open, targetMessageId=', replyToMessage.id);
     
-    // 🎯 모바일에서는 타겟 메시지로 스크롤 (인라인 reply 블록이 바로 다음에 렌더링됨)
-    // 데스크톱에서는 Drawer가 처리
     const isMobile = window.innerWidth < 640; // sm breakpoint
     
     if (isMobile) {
-      // 타겟 메시지 element 찾아서 스크롤
+      // 🎯 Step 1: 타겟 메시지를 스크롤 컨테이너 상단에 위치시킴
+      // sticky 블록이 그 바로 아래에 나타나고, 키보드가 올라와도 유지됨
       setTimeout(() => {
-        const targetMessageEl = document.querySelector(`[data-testid="message-${replyToMessage.id}"]`);
-        if (targetMessageEl) {
-          targetMessageEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          console.log('[REPLY_INLINE] scrolled to target message');
+        const targetMessageEl = document.querySelector(`[data-testid="message-${replyToMessage.id}"]`) as HTMLElement;
+        const scrollContainer = messagesContainerRef.current;
+        
+        if (targetMessageEl && scrollContainer) {
+          // 타겟 메시지를 스크롤 컨테이너 상단으로 이동 (sticky 블록 높이 고려)
+          const stickyBlockHeight = 180; // 대략적인 sticky 블록 높이 (px)
+          const targetOffset = targetMessageEl.offsetTop;
+          const scrollTop = Math.max(0, targetOffset - 20); // 약간의 여백
+          
+          scrollContainer.scrollTo({ top: scrollTop, behavior: 'auto' }); // smooth 대신 auto로 즉시 이동
+          console.log('[REPLY_INLINE] scrolled to target message, offset:', targetOffset);
         }
+        
+        // 🎯 Step 2: 자동 포커스로 키보드 열기 (취소 후 재진입 시에도 작동)
+        setTimeout(() => {
+          if (replyInputRef.current) {
+            replyInputRef.current.focus();
+            console.log('[REPLY_INLINE] auto-focused reply input on mobile');
+          }
+        }, 100);
       }, 50);
-    }
-    
-    // Auto-focus with retry (데스크톱 Drawer용 - mainInputRef 사용)
-    if (!isMobile) {
+    } else {
+      // 데스크톱: Drawer 내 mainInputRef로 포커스
       let retryCount = 0;
       const focusInput = () => {
         if (mainInputRef.current && document.activeElement !== mainInputRef.current) {
@@ -980,8 +980,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       const focusTimeout = setTimeout(focusInput, 100);
       return () => clearTimeout(focusTimeout);
     }
-    
-    console.log('[REPLY_INLINE] mobile mode - user taps "tap to focus" button');
   }, [replyToMessage]);
   // 🆕 v3.0 - 네티즌 질문 (손드는 캐릭터용)
   // 🎯 Step 160: sessionStorage 기반 persistence로 화면 전환 시에도 유지
@@ -4590,8 +4588,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
           data-testid="input-message"
           aria-label={isFollowUp ? "추가 질문 입력" : "질문 입력"}
-          onFocus={replyToMessage ? handleReplyInputFocus : undefined}
-          onBlur={replyToMessage ? handleReplyInputBlur : undefined}
         />
         
         {/* 🎯 Auto-Provoker: 타이핑 애니메이션 고스트 텍스트 (HOME 모드만) */}
@@ -5369,10 +5365,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               const isReplyTarget = replyToMessage && message.id === replyToMessage.id;
               
               // 🎯 Step 208-INLINE: 타겟 메시지 바로 다음에 인라인 reply 블록 렌더링
+              // "Tap to focus" 제거, 자동 포커스로 키보드 즉시 열림
               const inlineReplyBlock = isReplyTarget ? (
                 <div 
                   key={`reply-block-${message.id}`}
-                  className="sm:hidden sticky top-0 z-20 my-3 bg-slate-950/98 backdrop-blur-sm rounded-xl border-2 border-cyan-500/60 shadow-xl shadow-cyan-900/30 p-3 max-h-[45vh] overflow-hidden"
+                  className="sm:hidden sticky top-0 z-20 my-3 bg-slate-950/98 backdrop-blur-sm rounded-xl border-2 border-cyan-500/60 shadow-xl shadow-cyan-900/30 p-3"
                   data-testid="inline-reply-block"
                 >
                   {/* 헤더: 취소 버튼 */}
@@ -5392,7 +5389,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   
                   {/* 압축된 타겟 메시지 미리보기 */}
                   <div 
-                    className="rounded-lg px-3 py-2 mb-3 border text-slate-300 text-sm max-h-[15vh] overflow-y-auto"
+                    className="rounded-lg px-3 py-2 mb-3 border text-slate-300 text-sm max-h-[12vh] overflow-y-auto"
                     style={{ 
                       backgroundColor: `${replyToMessage.themeColor ?? '#06b6d4'}08`,
                       borderColor: `${replyToMessage.themeColor ?? '#06b6d4'}30`
@@ -5406,68 +5403,45 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         {replyToMessage.agentName}
                       </span>
                     </div>
-                    <div className="leading-relaxed line-clamp-3">
+                    <div className="leading-relaxed line-clamp-2">
                       {replyToMessage.fullContent}
                     </div>
                   </div>
                   
-                  {/* 인라인 입력 영역 */}
-                  <div className="space-y-2">
-                    {/* Tap to focus 버튼 */}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (replyInputRef.current) {
-                          replyInputRef.current.focus();
-                          setTimeout(() => {
-                            replyInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                          }, 100);
-                        }
-                      }}
-                      className="w-full py-2 px-3 text-sm text-cyan-300 bg-cyan-900/40 border border-cyan-600/50 rounded-lg flex items-center justify-center gap-2 active:bg-cyan-800/50"
-                      data-testid="button-tap-to-focus-inline"
+                  {/* 전용 reply 입력 폼 - "Tap to focus" 제거, 직접 입력 */}
+                  <form 
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                        submitQuestion(messageInput.trim(), true);
+                        setReplyToMessage(null);
+                      }
+                    }}
+                    className="flex gap-2"
+                  >
+                    <Input
+                      ref={replyInputRef}
+                      value={messageInput}
+                      onChange={(e) => setMessageInput(e.target.value)}
+                      placeholder={countryConfig.languageCode === 'ko' ? '질문을 입력하세요...' : 'Type your question...'}
+                      disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                      className="flex-1 h-10 text-sm bg-slate-800/80 border-slate-600 text-white placeholder:text-slate-500"
+                      data-testid="input-inline-reply"
+                    />
+                    <Button
+                      type="submit"
+                      disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
+                      size="sm"
+                      className="h-10 px-4 bg-cyan-600 hover:bg-cyan-500"
+                      data-testid="button-submit-inline-reply"
                     >
-                      <MessageCircle className="w-4 h-4" />
-                      {countryConfig.languageCode === 'ko' ? '탭하여 질문 입력' : 'Tap to type your question'}
-                    </button>
-                    
-                    {/* 전용 reply 입력 폼 */}
-                    <form 
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
-                          submitQuestion(messageInput.trim(), true);
-                          setReplyToMessage(null);
-                        }
-                      }}
-                      className="flex gap-2"
-                    >
-                      <Input
-                        ref={replyInputRef}
-                        value={messageInput}
-                        onChange={(e) => setMessageInput(e.target.value)}
-                        onFocus={handleReplyInputFocus}
-                        onBlur={handleReplyInputBlur}
-                        placeholder={countryConfig.languageCode === 'ko' ? '질문을 입력하세요...' : 'Type your question...'}
-                        disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                        className="flex-1 h-10 text-sm bg-slate-800/80 border-slate-600 text-white placeholder:text-slate-500"
-                        data-testid="input-inline-reply"
-                      />
-                      <Button
-                        type="submit"
-                        disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
-                        size="sm"
-                        className="h-10 px-4 bg-cyan-600 hover:bg-cyan-500"
-                        data-testid="button-submit-inline-reply"
-                      >
-                        {sendMessageMutation.isPending || isWaitingForResponse ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Send className="w-4 h-4" />
-                        )}
-                      </Button>
-                    </form>
-                  </div>
+                      {sendMessageMutation.isPending || isWaitingForResponse ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Send className="w-4 h-4" />
+                      )}
+                    </Button>
+                  </form>
                 </div>
               ) : null;
               
