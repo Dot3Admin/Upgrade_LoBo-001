@@ -5452,9 +5452,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       
                       const chunks = computeSemanticChunks(cleanContent);
                       
-                      // 🎯 Step 207: 디버그 로그 - 컴포넌트 렌더링 확인 (첫 렌더링 시에만)
-                      if (chunks.length > 0 && msgIndex === 0) {
+                      // 🎯 Step 207: 디버그 로그 - VERDICT 메시지 렌더링 확인 (세션당 1회)
+                      if (typeof window !== 'undefined' && !(window as any).__step207LogShown) {
                         console.log('[📱 Step 207] VERDICT 메시지 렌더링: CallNAskUnified.tsx - 모바일 헤더 적용됨');
+                        (window as any).__step207LogShown = true;
                       }
                       
                       return (
