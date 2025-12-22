@@ -233,28 +233,33 @@ interface NewsCategoryConfig {
 }
 
 // ============================================================
-// 📰 NEWS CATEGORIES - SUMMON Content Engine v2.0 "The Big 5"
+// 📰 NEWS CATEGORIES - Internal DB System v1.0
 // ============================================================
-// Synced with Backend NEWS_CONFIG in server/googleNewsService.ts
-// FIXED: money, tech, kpop, popcorn (origin-based sourcing)
-// DYNAMIC: arena (per-locale sourcing)
+// Now using internal news_cards database table
+// Categories: SPORTS, POLITICS, GAME, KPOP, ENTERTAINMENT
+// (QUESTIONS is separate - used for hand icon suggestions)
 // ============================================================
 const NEWS_CATEGORIES: NewsCategoryConfig[] = [
-  { id: 'money', emoji: '💸', label: 'MONEY', labelKo: '머니' },
-  { id: 'tech', emoji: '💻', label: 'TECH', labelKo: '테크' },
-  { id: 'kpop', emoji: '🎤', label: 'KPOP', labelKo: '케이팝' },
-  { id: 'popcorn', emoji: '🍿', label: 'POPCORN', labelKo: '팝콘' },
-  { id: 'arena', emoji: '🏟️', label: 'ARENA', labelKo: '아레나' },
+  { id: 'SPORTS', emoji: '🏟️', label: 'SPORTS', labelKo: '스포츠' },
+  { id: 'POLITICS', emoji: '🏛️', label: 'POLITICS', labelKo: '정치' },
+  { id: 'GAME', emoji: '🎮', label: 'GAME', labelKo: '게임' },
+  { id: 'KPOP', emoji: '🎤', label: 'KPOP', labelKo: '케이팝' },
+  { id: 'ENTERTAINMENT', emoji: '🍿', label: 'ENTERTAINMENT', labelKo: '엔터' },
 ];
 
-// Icon mapping for The Big 5 categories
+// Icon mapping for news categories
 const NEWS_SECTION_ICONS: Record<string, JSX.Element> = {
+  SPORTS: <span className="text-base">🏟️</span>,
+  POLITICS: <span className="text-base">🏛️</span>,
+  GAME: <span className="text-base">🎮</span>,
+  KPOP: <span className="text-base">🎤</span>,
+  ENTERTAINMENT: <span className="text-base">🍿</span>,
+  // Legacy (for backward compatibility)
   money: <span className="text-base">💸</span>,
   tech: <span className="text-base">💻</span>,
   kpop: <span className="text-base">🎤</span>,
   popcorn: <span className="text-base">🍿</span>,
   arena: <span className="text-base">🏟️</span>,
-  // Legacy (for backward compatibility)
   home: <Home className="w-4 h-4" />,
   recommended: <Star className="w-4 h-4" />,
   korea: <TrendingUp className="w-4 h-4" />,
@@ -1858,7 +1863,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   };
 
   // 📰 Google News 상태 - The Big 5 Categories
-  const [selectedNewsSection, setSelectedNewsSection] = useState<string>('money'); // Default to 💸 MONEY
+  const [selectedNewsSection, setSelectedNewsSection] = useState<string>('SPORTS'); // Default to 🏟️ SPORTS
   
   // 🎯 Daily Quest System: Track today's betting count
   const [showAllNews, setShowAllNews] = useState(false); // Toggle for viewing all news vs Today's Pick only
@@ -2815,12 +2820,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     enabled: (provokerData?.items?.length || 0) === 0, // Only fetch if no provoker items
   });
   
-  // Merge: Provoker items first, then fallback to hot keywords
+  // 📰 NEW: Internal DB QUESTIONS category fallback
+  const { data: internalQuestionsData } = useQuery<{ success: boolean; questions: string[] }>({
+    queryKey: ['/api/news-cards/questions'],
+    queryFn: async () => {
+      const response = await fetch('/api/news-cards/questions');
+      if (!response.ok) throw new Error('Failed to fetch internal questions');
+      return response.json();
+    },
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 10 * 60 * 1000,
+  });
+  
+  // Merge: Provoker items first, then hot keywords, then internal DB questions
   const provokerItemsList = provokerData?.items || [];
   const hotKeywordsFallback = hotKeywordsData?.keywords || [];
+  const internalQuestionsFallback = internalQuestionsData?.questions || [];
   
-  // Convert to unified format - always use hot keywords fallback if provoker is empty
-  // Provoker DB에 해당 언어 데이터가 없으면 hot-keywords fallback 사용
+  // Convert to unified format - cascade fallback system
+  // Priority: Provoker DB > Hot Keywords > Internal QUESTIONS DB
   const hotKeywords = provokerItemsList.length > 0 
     ? provokerItemsList.map(item => ({
         text: item.text,
@@ -2830,14 +2848,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         isFallback: false,
         isProvoker: true,
       }))
-    : hotKeywordsFallback.map(kw => ({
-        text: kw.text,
-        sourceTier: kw.sourceTier as "verified_cluster" | "unverified_buzz",
-        risk: kw.risk as "low" | "medium" | "high",
-        safetyLabel: kw.safetyLabel as "UNVERIFIED" | undefined,
-        isFallback: kw.isFallback,
-        isProvoker: false,
-      }));
+    : hotKeywordsFallback.length > 0
+      ? hotKeywordsFallback.map(kw => ({
+          text: kw.text,
+          sourceTier: kw.sourceTier as "verified_cluster" | "unverified_buzz",
+          risk: kw.risk as "low" | "medium" | "high",
+          safetyLabel: kw.safetyLabel as "UNVERIFIED" | undefined,
+          isFallback: kw.isFallback,
+          isProvoker: false,
+        }))
+      : internalQuestionsFallback.map(question => ({
+          text: question,
+          sourceTier: "verified_cluster" as const,
+          risk: "low" as "low" | "medium" | "high",
+          safetyLabel: undefined,
+          isFallback: true,
+          isProvoker: false,
+        }));
   
   const currentHotKeyword = hotKeywords[autoProvokerKeywordIndex];
   
@@ -2982,33 +3009,62 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     enabled: false, // Disabled - using category-based API
   });
 
-  // 📰 NEW: Category-based news query
-  interface CategoryNewsResponse {
-    success: boolean;
-    category: NewsCategoryConfig;
-    items: NewsItem[];
-    isEmpty: boolean;
-    emptyMessage?: string;
-    lastUpdated: string;
-    nextUpdate: string;
+  // 📰 NEW: Internal DB-based news query
+  interface InternalNewsCard {
+    id: number;
+    category: string;
+    categoryId: string;
+    headline: string;
+    hookLine: string | null;
+    proHeadline: string | null;
+    proDescription: string | null;
+    conHeadline: string | null;
+    conDescription: string | null;
+    communityComments: string[];
+    discussionQuestions: string[];
+    sources: Array<{ title: string; url: string }>;
+    createdAt: string;
   }
 
-  const { data: categoryNewsData, isLoading: isCategoryNewsLoading } = useQuery<CategoryNewsResponse>({
-    queryKey: ['/api/news/category', selectedNewsSection, selectedCountry],
+  interface InternalNewsResponse {
+    success: boolean;
+    cards: InternalNewsCard[];
+    total: number;
+  }
+
+  const { data: internalNewsData, isLoading: isInternalNewsLoading } = useQuery<InternalNewsResponse>({
+    queryKey: ['/api/news-cards/public', selectedNewsSection],
     queryFn: async () => {
-      const { hl, gl } = countryConfig.googleNewsParams;
-      const response = await fetch(`/api/news/category/${selectedNewsSection}?hl=${hl}&gl=${gl}`);
-      if (!response.ok) throw new Error('Failed to fetch category news');
+      const response = await fetch(`/api/news-cards/public?category=${selectedNewsSection}`);
+      if (!response.ok) throw new Error('Failed to fetch internal news');
       return response.json();
     },
     staleTime: 5 * 60 * 1000, // 5분 캐싱
     refetchInterval: 10 * 60 * 1000, // 10분마다 새로고침
   });
 
-  // 📰 현재 선택된 카테고리의 뉴스 가져오기
-  const currentSectionNews = categoryNewsData?.items || [];
-  const isEmptyCategory = categoryNewsData?.isEmpty || false;
-  const emptyMessage = categoryNewsData?.emptyMessage || '현재 싸움 구경 중입니다... (No news found)';
+  // 📰 Transform internal news cards to NewsItem format for compatibility
+  const currentSectionNews: NewsItem[] = (internalNewsData?.cards || []).map((card, index) => ({
+    id: `internal-${card.id}`,
+    title: card.headline,
+    verdictQuestion: card.discussionQuestions?.[0] || card.headline,
+    link: card.sources?.[0]?.url || '',
+    pubDate: card.createdAt,
+    source: card.sources?.[0]?.title || 'Internal',
+    description: card.hookLine || '',
+    section: card.category,
+    category: card.category,
+    categoryId: card.categoryId,
+    // Extended fields for debate display
+    sideA: card.proHeadline || undefined,
+    sideB: card.conHeadline || undefined,
+    briefingA: card.proDescription || undefined,
+    briefingB: card.conDescription || undefined,
+    titleType: 'conflict' as const,
+  }));
+  
+  const isEmptyCategory = !internalNewsData?.cards?.length;
+  const emptyMessage = '현재 이 카테고리에 뉴스가 없습니다. (No news in this category)';
 
   const disambiguateMutation = useMutation({
     mutationFn: async (characterName: string) => {
@@ -4910,7 +4966,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           snapshotWithQuestions
                         );
                       }}
-                      isLoading={isCategoryNewsLoading}
+                      isLoading={isInternalNewsLoading}
                     />
 
                     {/* [Level 2: Sub] Fear & Greed Gauge */}
@@ -4921,7 +4977,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           const avgHeat = currentSectionNews.reduce((sum, n) => sum + (n.heatScore ?? n.controversyScore ?? 50), 0) / currentSectionNews.length;
                           return Math.round(avgHeat);
                         })()}
-                        isLoading={isCategoryNewsLoading}
+                        isLoading={isInternalNewsLoading}
                       />
 
                       {/* 📈 종목 검색 (Stock Search) */}
@@ -5001,7 +5057,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 )}
 
                 {/* 뉴스 그리드 */}
-                {isCategoryNewsLoading ? (
+                {isInternalNewsLoading ? (
                   <div className="text-center py-12">
                     <div className="animate-spin rounded-full h-8 w-8 border-2 border-cyan-500 border-t-transparent mx-auto"></div>
                     <p className="mt-4 text-sm font-mono text-slate-500">
