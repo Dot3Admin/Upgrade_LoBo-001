@@ -3431,3 +3431,48 @@ export const insertKnowledgeArchiveSchema = createInsertSchema(knowledgeArchive)
 // 타입 정의
 export type KnowledgeArchive = typeof knowledgeArchive.$inferSelect;
 export type InsertKnowledgeArchive = z.infer<typeof insertKnowledgeArchiveSchema>;
+
+// ============================================================
+// 📰 News Cards - 관리자 뉴스 카드 시스템
+// ============================================================
+// 마크다운 파일에서 파싱된 뉴스 카드 데이터 저장
+
+export const NEWS_CATEGORIES = [
+  "SPORTS",
+  "POLITICS", 
+  "GAME",
+  "KPOP",
+  "ENTERTAINMENT",
+  "QUESTIONS"
+] as const;
+
+export type NewsCategory = typeof NEWS_CATEGORIES[number];
+
+export const newsCards = pgTable("news_cards", {
+  id: serial("id").primaryKey(),
+  categoryId: varchar("category_id", { length: 20 }).notNull(), // SP-001, PO-002, etc.
+  categoryName: varchar("category_name", { length: 50 }).notNull(), // SPORTS, POLITICS, etc.
+  headline: text("headline").notNull(), // 헤드라인
+  entity: text("entity"), // 대상 엔티티
+  summary: text("summary"), // 뉴스 요약
+  verdictQuestion: text("verdict_question"), // Verdict 질문
+  perspectivePro: text("perspective_pro"), // 관점 A (PRO)
+  perspectiveCon: text("perspective_con"), // 관점 B (CON)
+  communityComments: jsonb("community_comments").default(JSON.stringify([])), // 10개 댓글 배열
+  discussionQuestions: jsonb("discussion_questions").default(JSON.stringify([])), // 10개 토론 질문 배열
+  searchQuery: text("search_query"), // 구글 서치 쿼리
+  sources: jsonb("sources").default(JSON.stringify([])), // 5개 출처 배열 [{name, url}]
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  categoryIdIdx: uniqueIndex("news_cards_category_id_idx").on(table.categoryId),
+  categoryNameIdx: index("news_cards_category_name_idx").on(table.categoryName),
+  createdAtIdx: index("news_cards_created_at_idx").on(table.createdAt),
+}));
+
+export const insertNewsCardSchema = createInsertSchema(newsCards).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type NewsCard = typeof newsCards.$inferSelect;
+export type InsertNewsCard = z.infer<typeof insertNewsCardSchema>;
