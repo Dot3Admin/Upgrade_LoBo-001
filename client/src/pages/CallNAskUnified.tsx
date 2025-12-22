@@ -5452,13 +5452,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       
                       const chunks = computeSemanticChunks(cleanContent);
                       
+                      // 🎯 Step 207: 디버그 로그 - 컴포넌트 렌더링 확인 (첫 렌더링 시에만)
+                      if (chunks.length > 0 && msgIndex === 0) {
+                        console.log('[📱 Step 207] VERDICT 메시지 렌더링: CallNAskUnified.tsx - 모바일 헤더 적용됨');
+                      }
+                      
                       return (
                         <div className="flex flex-col gap-2">
                           {chunks.map((chunk, chunkIndex) => (
                             <div key={chunkIndex} className="flex items-start gap-2 sm:gap-3">
-                              {/* 아바타 영역 - 첫 번째 말풍선에만 표시 */}
+                              {/* 🎯 Step 207: 아바타 영역 - 모바일에서 숨김 (sm:flex), 데스크탑에서만 표시 */}
                               {chunkIndex === 0 ? (
-                                <div className="flex flex-col items-center flex-shrink-0 w-16 sm:w-20">
+                                <div className="hidden sm:flex flex-col items-center flex-shrink-0 w-16 sm:w-20">
                                   <div 
                                     className="w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-white font-bold shadow-md px-1"
                                     style={{ 
@@ -5479,26 +5484,46 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   )}
                                 </div>
                               ) : (
-                                /* 아바타 자리 빈 공간 유지 */
-                                <div className="w-16 sm:w-20 flex-shrink-0" />
+                                /* 아바타 자리 빈 공간 유지 - 모바일에서 숨김 */
+                                <div className="hidden sm:block w-16 sm:w-20 flex-shrink-0" />
                               )}
                               
                               {/* 말풍선 영역 - group으로 호버 효과 전파 */}
                               <div className="flex-1 relative group">
-                                {/* 말풍선 꼬리 - 첫 번째에만 */}
+                                {/* 말풍선 꼬리 - 첫 번째에만, 데스크탑에서만 표시 */}
                                 {chunkIndex === 0 && (
                                   <div 
-                                    className="absolute left-0 top-5 w-0 h-0 border-t-[8px] border-t-transparent border-b-[8px] border-b-transparent border-r-[10px] -translate-x-full"
+                                    className="hidden sm:block absolute left-0 top-5 w-0 h-0 border-t-[8px] border-t-transparent border-b-[8px] border-b-transparent border-r-[10px] -translate-x-full"
                                     style={{ borderRightColor: charColor.light }}
                                   />
                                 )}
                                 <div
-                                  className={`rounded-2xl ${chunkIndex === 0 ? 'rounded-tl-sm' : ''} px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100`}
+                                  className={`rounded-2xl ${chunkIndex === 0 ? 'sm:rounded-tl-sm' : ''} px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100`}
                                   style={{ 
                                     backgroundColor: charColor.light,
                                     borderColor: charColor.border
                                   }}
                                 >
+                                  {/* 🎯 Step 207: 모바일 전용 헤더 - 캐릭터 이름 · 역할 (1줄, ellipsis) */}
+                                  {chunkIndex === 0 && (
+                                    <div 
+                                      className="sm:hidden flex items-center gap-1.5 mb-2 pb-1.5 border-b truncate"
+                                      style={{ borderColor: charColor.border }}
+                                    >
+                                      <span 
+                                        className="font-bold text-sm truncate"
+                                        style={{ color: charColor.primary }}
+                                      >
+                                        {displayName}
+                                      </span>
+                                      {role && (
+                                        <>
+                                          <span className="text-slate-500">·</span>
+                                          <span className="text-xs text-slate-400 truncate">{role}</span>
+                                        </>
+                                      )}
+                                    </div>
+                                  )}
                                   <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
                                     <CitationContent
                                       content={chunk}
