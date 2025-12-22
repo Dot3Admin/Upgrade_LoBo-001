@@ -3012,7 +3012,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 📰 NEW: Internal DB-based news query
   interface InternalNewsCard {
     id: number;
-    category: string;
+    categoryName: string;  // DB column name is category_name
     categoryId: string;
     headline: string;
     hookLine: string | null;
@@ -3022,14 +3022,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     conDescription: string | null;
     communityComments: string[];
     discussionQuestions: string[];
-    sources: Array<{ title: string; url: string }>;
+    sources: Array<{ name: string; url: string }>;  // Parser outputs { name, url }
     createdAt: string;
   }
 
   interface InternalNewsResponse {
     success: boolean;
     cards: InternalNewsCard[];
-    total: number;
+    count: number;  // API returns 'count' not 'total'
   }
 
   const { data: internalNewsData, isLoading: isInternalNewsLoading } = useQuery<InternalNewsResponse>({
@@ -3050,10 +3050,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     verdictQuestion: card.discussionQuestions?.[0] || card.headline,
     link: card.sources?.[0]?.url || '',
     pubDate: card.createdAt,
-    source: card.sources?.[0]?.title || 'Internal',
+    source: card.sources?.[0]?.name || 'Internal',  // Use 'name' not 'title'
     description: card.hookLine || '',
-    section: card.category,
-    category: card.category,
+    section: card.categoryName,  // Use categoryName from DB
+    category: card.categoryName,  // Use categoryName from DB
     categoryId: card.categoryId,
     // Extended fields for debate display
     sideA: card.proHeadline || undefined,
