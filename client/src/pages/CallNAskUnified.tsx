@@ -5451,8 +5451,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         placeholder={countryConfig.languageCode === 'ko' ? '질문을 입력하세요...' : 'Type your question...'}
                         disabled={sendMessageMutation.isPending || isWaitingForResponse}
                         rows={1}
-                        className="w-full min-h-[40px] max-h-[100px] py-2.5 px-3 text-sm bg-slate-800/80 border border-slate-600 rounded-md text-white placeholder:text-slate-500 resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                        style={{ lineHeight: '20px' }}
+                        className="w-full min-h-[40px] max-h-[100px] py-2.5 px-3 text-sm bg-slate-800/80 border border-slate-600 rounded-md text-white placeholder:text-slate-500 resize-none focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                        style={{ 
+                          lineHeight: '20px',
+                          whiteSpace: 'pre-wrap',
+                          wordWrap: 'break-word',
+                          overflowWrap: 'break-word',
+                          wordBreak: 'break-word',
+                          overflowY: 'auto'
+                        }}
                         data-testid="input-inline-reply"
                       />
                     </div>
