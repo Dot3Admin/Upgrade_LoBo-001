@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, Fragment } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -5472,7 +5472,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               ) : null;
               
               return (
-                <React.Fragment key={`${message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}>
+                <Fragment key={`${message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}>
                 <div
                   className={`flex ${isRightAligned ? 'justify-end' : 'justify-start'} transition-opacity ${shouldDimMessage ? 'opacity-30 sm:opacity-100' : ''}`}
                   data-testid={`message-${message.id}`}
@@ -6000,7 +6000,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </div>
                 {/* 🎯 Step 208-INLINE: 타겟 메시지 바로 다음에 인라인 reply 블록 */}
                 {inlineReplyBlock}
-                </React.Fragment>
+                </Fragment>
               );
             });
             })()}
