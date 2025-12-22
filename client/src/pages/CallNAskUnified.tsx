@@ -5422,39 +5422,40 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     }}
                     className="flex gap-2 items-end"
                   >
-                    <textarea
-                      key={`reply-input-${replyActivationCounter}`}
-                      ref={replyInputRef}
-                      autoFocus
-                      wrap="soft"
-                      value={messageInput}
-                      onChange={(e) => {
-                        setMessageInput(e.target.value);
-                        // 🎯 Step 208-MULTI: 동적 높이 조절 (최대 5행)
-                        const textarea = e.target;
-                        textarea.style.height = 'auto';
-                        const lineHeight = 20; // approx line height in px
-                        const maxRows = 5;
-                        const maxHeight = lineHeight * maxRows;
-                        textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
-                      }}
-                      onKeyDown={(e) => {
-                        // Enter로 제출, Shift+Enter로 줄바꿈
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
-                            submitQuestion(messageInput.trim(), true);
-                            setReplyToMessage(null);
+                    <div className="flex-1 min-w-0">
+                      <textarea
+                        key={`reply-input-${replyActivationCounter}`}
+                        ref={replyInputRef}
+                        autoFocus
+                        value={messageInput}
+                        onChange={(e) => {
+                          setMessageInput(e.target.value);
+                          // 🎯 Step 208-MULTI: 동적 높이 조절 (최대 5행)
+                          const textarea = e.target;
+                          textarea.style.height = 'auto';
+                          const lineHeight = 20;
+                          const maxRows = 5;
+                          const maxHeight = lineHeight * maxRows;
+                          textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
+                        }}
+                        onKeyDown={(e) => {
+                          // Enter로 제출, Shift+Enter로 줄바꿈
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                              submitQuestion(messageInput.trim(), true);
+                              setReplyToMessage(null);
+                            }
                           }
-                        }
-                      }}
-                      placeholder={countryConfig.languageCode === 'ko' ? '질문을 입력하세요...' : 'Type your question...'}
-                      disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                      rows={1}
-                      className="flex-1 min-w-0 min-h-[40px] max-h-[100px] py-2.5 px-3 text-sm bg-slate-800/80 border border-slate-600 rounded-md text-white placeholder:text-slate-500 resize-none overflow-y-auto focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                      style={{ lineHeight: '20px' }}
-                      data-testid="input-inline-reply"
-                    />
+                        }}
+                        placeholder={countryConfig.languageCode === 'ko' ? '질문을 입력하세요...' : 'Type your question...'}
+                        disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                        rows={1}
+                        className="w-full min-h-[40px] max-h-[100px] py-2.5 px-3 text-sm bg-slate-800/80 border border-slate-600 rounded-md text-white placeholder:text-slate-500 resize-none overflow-hidden focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                        style={{ lineHeight: '20px' }}
+                        data-testid="input-inline-reply"
+                      />
+                    </div>
                     <Button
                       type="submit"
                       disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
