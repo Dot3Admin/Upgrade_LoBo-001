@@ -19168,7 +19168,7 @@ ${message || `Tell me about ${ticker}.`}
   // ============================================================================
   
   const { newsCards, NEWS_CATEGORIES } = await import('@shared/schema');
-  const { parseNewsMarkdown, convertToInsertNewsCard } = await import('./lib/newsMarkdownParser');
+  const { parseNewsMarkdown, parseQuestionsMarkdown, convertToInsertNewsCard } = await import('./lib/newsMarkdownParser');
   
   app.get('/api/admin/news-cards', isAuthenticated, async (req: any, res) => {
     try {
@@ -19217,16 +19217,36 @@ ${message || `Tell me about ${ticker}.`}
   
   app.get('/api/news-cards/questions', async (req, res) => {
     try {
+      const { parentId } = req.query;
+      
       const cards = await db.select().from(newsCards)
         .where(eq(newsCards.categoryName, 'QUESTIONS'))
-        .orderBy(desc(newsCards.createdAt));
+        .orderBy(newsCards.categoryId);
       
-      const questions = cards.flatMap(card => {
-        const discussions = card.discussionQuestions as string[] || [];
-        return discussions;
-      });
+      // 특정 상위 질문의 하위 질문만 반환
+      if (parentId) {
+        const parentCard = cards.find(card => card.categoryId === parentId || card.id === Number(parentId));
+        if (parentCard) {
+          const subs = (parentCard.subQuestions as string[]) || (parentCard.discussionQuestions as string[]) || [];
+          return res.json({ 
+            success: true, 
+            parentQuestion: parentCard.headline,
+            subQuestions: subs
+          });
+        }
+        return res.json({ success: true, parentQuestion: null, subQuestions: [] });
+      }
       
-      res.json({ success: true, questions });
+      // 전체 상위 질문 목록 반환 (메인 페이지용)
+      const parentQuestions = cards.map(card => ({
+        id: card.id,
+        categoryId: card.categoryId,
+        headline: card.headline,
+        subQuestions: (card.subQuestions as string[]) || (card.discussionQuestions as string[]) || [],
+        subQuestionsCount: ((card.subQuestions as string[]) || (card.discussionQuestions as string[]) || []).length
+      }));
+      
+      res.json({ success: true, questions: parentQuestions });
     } catch (error: any) {
       console.error('[News Cards] Questions error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -19251,7 +19271,11 @@ ${message || `Tell me about ${ticker}.`}
       }
       
       const content = req.file.buffer.toString('utf-8');
-      const parsed = parseNewsMarkdown(content, category);
+      
+      // QUESTIONS 카테고리는 별도 파서 사용 (Parent Question 형식)
+      const parsed = category === 'QUESTIONS' 
+        ? parseQuestionsMarkdown(content)
+        : parseNewsMarkdown(content, category);
       
       if (parsed.length === 0) {
         return res.status(400).json({ success: false, error: 'No valid cards found in file' });
