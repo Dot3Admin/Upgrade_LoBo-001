@@ -1418,7 +1418,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [showPerspectivesOverlay, setShowPerspectivesOverlay] = useState(false); // 관점 오버레이 (모바일)
   const autoProvokerAnimationRef = useRef<NodeJS.Timeout | null>(null);
   const mainInputRef = useRef<HTMLInputElement>(null);
-  const replyInputRef = useRef<HTMLInputElement>(null); // 🎯 Step 208: 전용 reply 입력 ref
+  const replyInputRef = useRef<HTMLTextAreaElement>(null); // 🎯 Step 208: 전용 reply textarea ref
   
   // ✋ Shadow Provoker v2: 항상 표시되는 손 아이콘 + 2모드 클릭 (shuffle/insert)
   const [provokerQueue, setProvokerQueue] = useState<ProvokerQueueItem[]>([]);
@@ -5411,7 +5411,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     </div>
                   </div>
                   
-                  {/* 전용 reply 입력 폼 - autoFocus로 키보드 자동 열림 */}
+                  {/* 전용 reply 입력 폼 - autoFocus로 키보드 자동 열림, 멀티라인 지원 */}
                   <form 
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -5420,24 +5420,45 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         setReplyToMessage(null);
                       }
                     }}
-                    className="flex gap-2"
+                    className="flex gap-2 items-end"
                   >
-                    <Input
+                    <textarea
                       key={`reply-input-${replyActivationCounter}`}
                       ref={replyInputRef}
                       autoFocus
                       value={messageInput}
-                      onChange={(e) => setMessageInput(e.target.value)}
+                      onChange={(e) => {
+                        setMessageInput(e.target.value);
+                        // 🎯 Step 208-MULTI: 동적 높이 조절 (최대 5행)
+                        const textarea = e.target;
+                        textarea.style.height = 'auto';
+                        const lineHeight = 20; // approx line height in px
+                        const maxRows = 5;
+                        const maxHeight = lineHeight * maxRows;
+                        textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
+                      }}
+                      onKeyDown={(e) => {
+                        // Enter로 제출, Shift+Enter로 줄바꿈
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                            submitQuestion(messageInput.trim(), true);
+                            setReplyToMessage(null);
+                          }
+                        }
+                      }}
                       placeholder={countryConfig.languageCode === 'ko' ? '질문을 입력하세요...' : 'Type your question...'}
                       disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                      className="flex-1 h-10 text-sm bg-slate-800/80 border-slate-600 text-white placeholder:text-slate-500"
+                      rows={1}
+                      className="flex-1 min-h-[40px] max-h-[100px] py-2.5 px-3 text-sm bg-slate-800/80 border border-slate-600 rounded-md text-white placeholder:text-slate-500 resize-none overflow-y-auto focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                      style={{ lineHeight: '20px' }}
                       data-testid="input-inline-reply"
                     />
                     <Button
                       type="submit"
                       disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
                       size="sm"
-                      className="h-10 px-4 bg-cyan-600 hover:bg-cyan-500"
+                      className="h-10 px-4 bg-cyan-600 hover:bg-cyan-500 flex-shrink-0"
                       data-testid="button-submit-inline-reply"
                     >
                       {sendMessageMutation.isPending || isWaitingForResponse ? (
