@@ -915,11 +915,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎯 Step 16v2: 노드 질문 제출 시 단일 노드만 응답하도록 추적
   const [pendingNodeId, setPendingNodeId] = useState<string | null>(null);
   // 🎯 Step 19: Threaded Reply - 특정 발언 꼬리 물기
+  // 🎯 Step 208: fullContent 추가 - 딤 오버레이에서 전체 메시지 표시용
   const [replyToMessage, setReplyToMessage] = useState<{
     id: number;
     agentName: string;
     agentId?: number;
     content: string;
+    fullContent: string; // 🎯 Step 208: 전체 메시지 내용
     themeColor?: string;
   } | null>(null);
   // 🆕 v3.0 - 네티즌 질문 (손드는 캐릭터용)
@@ -4324,36 +4326,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // isFollowUp: true이면 채팅 중 추가 질문 모드
   const renderSearchInputForm = (isFollowUp: boolean) => (
     <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700" style={replyToMessage ? { borderColor: replyToMessage.themeColor || '#06b6d4' } : undefined}>
-      {/* 🎯 Step 19: Reply Context Bar - 답장 대상 표시 */}
+      {/* 🎯 Step 208: Reply 모드에서 간단한 헤더 표시 (딤 오버레이 대신 입력창 위에 간단히 표시) */}
       {replyToMessage && (
         <div 
-          className="flex items-center justify-between px-3 py-2 rounded-md text-sm"
-          style={{ 
-            backgroundColor: `${replyToMessage.themeColor || '#06b6d4'}20`,
-            borderLeft: `3px solid ${replyToMessage.themeColor || '#06b6d4'}`
-          }}
+          className="flex items-center gap-2 px-2 py-1 text-xs text-slate-400"
           data-testid="reply-context-bar"
         >
-          <div className="flex items-center gap-2 overflow-hidden">
-            <span className="text-slate-400 flex-shrink-0">↩️</span>
-            <span className="font-medium text-slate-200 flex-shrink-0" style={{ color: replyToMessage.themeColor }}>
-              {replyToMessage.agentName}
-            </span>
-            <span className="text-slate-500 flex-shrink-0">에게:</span>
-            <span className="text-slate-400 truncate">
-              "{replyToMessage.content.slice(0, 50)}{replyToMessage.content.length > 50 ? '...' : ''}"
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setReplyToMessage(null)}
-            disabled={isWaitingForResponse}
-            className="flex-shrink-0 p-1 hover:bg-slate-700 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            data-testid="button-cancel-reply"
-            aria-label="답장 취소"
-          >
-            <X className="w-4 h-4 text-slate-400 hover:text-slate-200" />
-          </button>
+          <span style={{ color: replyToMessage.themeColor }}>↩️ {replyToMessage.agentName}</span>
+          <span className="text-slate-500">에게 질문 중...</span>
         </div>
       )}
       <div className="flex gap-3">
@@ -5573,6 +5553,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         agentName: verdictCharacterName,
                                         agentId: message.agentId,
                                         content: cleanContent.slice(0, 100),
+                                        fullContent: cleanContent, // 🎯 Step 208: 전체 메시지 (딤 오버레이용)
                                         themeColor: charColor.primary
                                       });
                                       // 입력창으로 포커스 이동
@@ -6151,6 +6132,89 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
         </div>
       </div>
+
+      {/* 🎯 Step 208: Reply 모드 딤 오버레이 - 대상 메시지 하이라이트 */}
+      {replyToMessage && (
+        <div 
+          className="fixed inset-0 z-[100] flex flex-col"
+          data-testid="reply-dim-overlay"
+        >
+          {/* 딤 배경 + 대상 메시지 영역 (입력창 제외한 전체) - 탭하면 취소 */}
+          <div 
+            className="flex-1 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center p-4 overflow-y-auto"
+            onClick={() => setReplyToMessage(null)}
+          >
+            {/* 대상 메시지 버블 - 하이라이트로 표시 */}
+            <div 
+              className="max-w-[90%] sm:max-w-[70%] rounded-2xl px-4 py-3 shadow-2xl border-2 text-slate-100"
+              style={{ 
+                backgroundColor: `${replyToMessage.themeColor || '#06b6d4'}30`,
+                borderColor: replyToMessage.themeColor || '#06b6d4'
+              }}
+              onClick={(e) => {
+                e.stopPropagation(); // 버블 클릭도 취소 (사용자 요청)
+                setReplyToMessage(null);
+              }}
+            >
+              {/* 캐릭터 헤더 */}
+              <div className="flex items-center gap-2 mb-2 pb-2 border-b" style={{ borderColor: `${replyToMessage.themeColor}50` }}>
+                <span 
+                  className="font-bold text-sm"
+                  style={{ color: replyToMessage.themeColor }}
+                >
+                  {replyToMessage.agentName}
+                </span>
+              </div>
+              {/* 전체 메시지 내용 */}
+              <div className="text-sm leading-relaxed text-slate-200 whitespace-pre-wrap">
+                {replyToMessage.fullContent}
+              </div>
+            </div>
+            
+            {/* 취소 안내 텍스트 */}
+            <p className="mt-4 text-xs text-slate-400">
+              {countryConfig.languageCode === 'ko' ? '아무 곳이나 탭하면 취소됩니다' : 'Tap anywhere to cancel'}
+            </p>
+          </div>
+          
+          {/* 하단 입력 영역 - 클릭해도 취소 안됨 */}
+          <div 
+            className="flex-shrink-0 bg-slate-900 border-t border-slate-700 p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <form 
+              onSubmit={(e) => {
+                handleSubmit(e);
+              }} 
+              className="flex gap-3 items-center"
+            >
+              <input
+                ref={mainInputRef}
+                type="text"
+                value={messageInput}
+                onChange={(e) => setMessageInput(e.target.value)}
+                placeholder={countryConfig.languageCode === 'ko' 
+                  ? `${replyToMessage.agentName}에게 질문하기...` 
+                  : `Ask ${replyToMessage.agentName}...`}
+                className="flex-1 px-4 py-3 bg-slate-800 border border-slate-600 rounded-lg text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
+                disabled={isWaitingForResponse}
+                autoFocus
+              />
+              <button
+                type="submit"
+                disabled={!messageInput.trim() || isWaitingForResponse}
+                className="flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:cursor-not-allowed transition-colors"
+              >
+                {isWaitingForResponse ? (
+                  <RotateCcw className="w-5 h-5 text-white animate-spin" />
+                ) : (
+                  <Send className="w-5 h-5 text-white" />
+                )}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* 관점 관리 모달 */}
       <Dialog open={showManageModal} onOpenChange={setShowManageModal}>
