@@ -6351,12 +6351,84 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </div>
                 </div>
                 
-                {/* 입력 영역 */}
+                {/* 입력 영역 - 데스크톱 Drawer용 textarea */}
                 <div 
                   className="flex-shrink-0 border-t border-slate-700 p-3 bg-slate-900"
                   style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
                 >
-                  {renderSearchInputForm(true)}
+                  <form 
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                        const replyToData = {
+                          messageId: replyToMessage.id,
+                          agentName: replyToMessage.agentName,
+                          agentId: replyToMessage.agentId,
+                          content: replyToMessage.content
+                        };
+                        submitQuestion(messageInput.trim(), false, undefined, undefined, undefined, undefined, replyToData);
+                        setReplyToMessage(null);
+                      }
+                    }}
+                    className="flex gap-2 items-end"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <textarea
+                        ref={mainInputRef as unknown as React.RefObject<HTMLTextAreaElement>}
+                        value={messageInput}
+                        onChange={(e) => {
+                          setMessageInput(e.target.value);
+                          // 동적 높이 조절 (최대 5행)
+                          const textarea = e.target;
+                          textarea.style.height = 'auto';
+                          const lineHeight = 20;
+                          const maxRows = 5;
+                          const maxHeight = lineHeight * maxRows;
+                          textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                              const replyToData = {
+                                messageId: replyToMessage.id,
+                                agentName: replyToMessage.agentName,
+                                agentId: replyToMessage.agentId,
+                                content: replyToMessage.content
+                              };
+                              submitQuestion(messageInput.trim(), false, undefined, undefined, undefined, undefined, replyToData);
+                              setReplyToMessage(null);
+                            }
+                          }
+                        }}
+                        placeholder={countryConfig.languageCode === 'ko' ? '질문을 입력하세요...' : 'Type your question...'}
+                        disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                        rows={1}
+                        className="w-full min-h-[44px] max-h-[100px] py-2.5 px-3 text-base bg-slate-800 border border-slate-700 rounded-md text-white placeholder:text-slate-500 resize-none focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                        style={{ 
+                          lineHeight: '20px',
+                          whiteSpace: 'pre-wrap',
+                          wordWrap: 'break-word',
+                          overflowWrap: 'break-word',
+                          wordBreak: 'break-word',
+                          overflowY: 'auto'
+                        }}
+                        data-testid="input-drawer-reply"
+                      />
+                    </div>
+                    <Button
+                      type="submit"
+                      disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
+                      className="h-11 px-6 bg-cyan-600 hover:bg-cyan-500 flex-shrink-0"
+                      data-testid="button-submit-drawer-reply"
+                    >
+                      {sendMessageMutation.isPending || isWaitingForResponse ? (
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      ) : (
+                        <Send className="w-5 h-5" />
+                      )}
+                    </Button>
+                  </form>
                 </div>
               </div>
             )}
