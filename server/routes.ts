@@ -18196,7 +18196,9 @@ Output only valid JSON, no additional text.`;
   // 📊 PALANTIR WEEKLY INSIGHT - Market Sentiment Analysis
   // ============================================================
 
-  initializePalantirWatchdog();
+  // 🚫 DISABLED: Palantir Watchdog (30분마다 PLTR 주가 모니터링)
+  // initializePalantirWatchdog();
+  console.log('[Palantir] Watchdog DISABLED');
 
   app.get('/api/palantir/round', async (req, res) => {
     try {

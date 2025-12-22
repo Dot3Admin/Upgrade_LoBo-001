@@ -157,8 +157,9 @@ console.log("LoBo AI messenger integrated with admin center managed database fil
   // 🚫 liveNewsData (실시간 RSS 피드) 비활성화됨
   console.log('[📅 CRON] News scheduler DISABLED - using DB-based news_cards only');
   
-  // 🌐 Start Market Watcher service (10분마다 4대 지수 갱신) - 유지
-  startMarketWatcher();
+  // 🚫 DISABLED: Market Watcher service (10분마다 4대 지수 갱신)
+  // startMarketWatcher();
+  console.log('[🌐 CRON] Market Watcher DISABLED');
   
   // 🚫 DISABLED: Initialize news data immediately if empty
   // await initializeLiveNews();
