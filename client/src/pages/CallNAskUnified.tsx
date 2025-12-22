@@ -6136,31 +6136,31 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       {/* 🎯 Step 208: Reply 모드 딤 오버레이 - 대상 메시지 하이라이트 */}
       {replyToMessage && (
         <div 
-          className="fixed inset-0 z-[100] flex flex-col"
+          className="fixed inset-0 z-[100] flex flex-col pointer-events-auto"
           data-testid="reply-dim-overlay"
         >
           {/* 딤 배경 + 대상 메시지 영역 (입력창 제외한 전체) - 탭하면 취소 */}
           <div 
-            className="flex-1 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center p-4 overflow-y-auto"
+            className="flex-1 bg-black/70 backdrop-blur-sm flex flex-col items-center justify-center p-4 overflow-y-auto cursor-pointer"
             onClick={() => setReplyToMessage(null)}
           >
             {/* 대상 메시지 버블 - 하이라이트로 표시 */}
             <div 
-              className="max-w-[90%] sm:max-w-[70%] rounded-2xl px-4 py-3 shadow-2xl border-2 text-slate-100"
+              className="max-w-[90%] sm:max-w-[70%] rounded-2xl px-4 py-3 shadow-2xl border-2 text-slate-100 cursor-pointer"
               style={{ 
-                backgroundColor: `${replyToMessage.themeColor || '#06b6d4'}30`,
-                borderColor: replyToMessage.themeColor || '#06b6d4'
+                backgroundColor: `${replyToMessage.themeColor ?? '#06b6d4'}30`,
+                borderColor: replyToMessage.themeColor ?? '#06b6d4'
               }}
-              onClick={(e) => {
-                e.stopPropagation(); // 버블 클릭도 취소 (사용자 요청)
-                setReplyToMessage(null);
-              }}
+              onClick={() => setReplyToMessage(null)}
             >
               {/* 캐릭터 헤더 */}
-              <div className="flex items-center gap-2 mb-2 pb-2 border-b" style={{ borderColor: `${replyToMessage.themeColor}50` }}>
+              <div 
+                className="flex items-center gap-2 mb-2 pb-2 border-b" 
+                style={{ borderColor: `${replyToMessage.themeColor ?? '#06b6d4'}50` }}
+              >
                 <span 
                   className="font-bold text-sm"
-                  style={{ color: replyToMessage.themeColor }}
+                  style={{ color: replyToMessage.themeColor ?? '#06b6d4' }}
                 >
                   {replyToMessage.agentName}
                 </span>
@@ -6177,41 +6177,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </p>
           </div>
           
-          {/* 하단 입력 영역 - 클릭해도 취소 안됨 */}
+          {/* 하단 입력 영역 - 기존 renderSearchInputForm 재사용 */}
           <div 
             className="flex-shrink-0 bg-slate-900 border-t border-slate-700 p-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <form 
-              onSubmit={(e) => {
-                handleSubmit(e);
-              }} 
-              className="flex gap-3 items-center"
-            >
-              <input
-                ref={mainInputRef}
-                type="text"
-                value={messageInput}
-                onChange={(e) => setMessageInput(e.target.value)}
-                placeholder={countryConfig.languageCode === 'ko' 
-                  ? `${replyToMessage.agentName}에게 질문하기...` 
-                  : `Ask ${replyToMessage.agentName}...`}
-                className="flex-1 px-4 py-3 bg-slate-800 border border-slate-600 rounded-lg text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500"
-                disabled={isWaitingForResponse}
-                autoFocus
-              />
-              <button
-                type="submit"
-                disabled={!messageInput.trim() || isWaitingForResponse}
-                className="flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:cursor-not-allowed transition-colors"
-              >
-                {isWaitingForResponse ? (
-                  <RotateCcw className="w-5 h-5 text-white animate-spin" />
-                ) : (
-                  <Send className="w-5 h-5 text-white" />
-                )}
-              </button>
-            </form>
+            {renderSearchInputForm(true)}
           </div>
         </div>
       )}
