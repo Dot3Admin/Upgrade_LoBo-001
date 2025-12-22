@@ -4753,8 +4753,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </div>
       </div>
 
-      {/* 2. 중앙 영역 (Empty State / 대화 내용) - 이 영역만 스크롤 */}
-      <div className="overflow-y-auto min-h-0">
+      {/* 2. 중앙 영역 (Empty State / 대화 내용) - 이 영역만 스크롤 (세로만) */}
+      <div className="overflow-y-auto overflow-x-hidden min-h-0">
         {/* 🏠 Step 123: viewMode 기반 렌더링 */}
         {viewMode === 'HOME' ? (
           /* Empty State - VERDICT Dashboard (Trading App Style) */
