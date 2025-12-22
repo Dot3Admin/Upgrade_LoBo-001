@@ -302,9 +302,15 @@ export default function AuthPage() {
   });
 
   // Handle redirect with useEffect to avoid hooks issue
+  // Support returnUrl query parameter to redirect back to the original page after login
   useEffect(() => {
     if (user) {
-      if (user.username === "master_admin") {
+      const urlParams = new URLSearchParams(window.location.search);
+      const returnUrl = urlParams.get('returnUrl');
+      
+      if (returnUrl && returnUrl.startsWith('/')) {
+        setLocation(returnUrl);
+      } else if (user.username === "master_admin") {
         setLocation("/master-admin");
       } else {
         setLocation("/");

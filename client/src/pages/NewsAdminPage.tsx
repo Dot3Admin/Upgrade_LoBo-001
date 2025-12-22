@@ -52,7 +52,7 @@ export default function NewsAdminPage() {
   const [activeCategory, setActiveCategory] = useState<string>('SPORTS');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
-  // Redirect to login if not authenticated
+  // Redirect to login if not authenticated (with returnUrl to come back here after login)
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       toast({
@@ -60,7 +60,7 @@ export default function NewsAdminPage() {
         description: '뉴스 관리 페이지는 로그인이 필요합니다.',
         variant: 'destructive',
       });
-      navigate('/auth');
+      navigate('/auth?returnUrl=/admin/news');
     }
   }, [authLoading, isAuthenticated, navigate, toast]);
 
