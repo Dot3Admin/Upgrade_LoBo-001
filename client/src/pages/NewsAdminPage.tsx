@@ -64,9 +64,11 @@ export default function NewsAdminPage() {
     }
   }, [authLoading, isAuthenticated, navigate, toast]);
 
-  // Check if user is admin
+  // Check if user is admin (role-based)
+  const isAdmin = user?.role === 'admin' || user?.role === 'agent_admin' || user?.role === 'master';
+  
   useEffect(() => {
-    if (!authLoading && isAuthenticated && user && !user.isAdmin) {
+    if (!authLoading && isAuthenticated && user && !isAdmin) {
       toast({
         title: '권한 없음',
         description: '관리자만 접근할 수 있습니다.',
@@ -74,7 +76,7 @@ export default function NewsAdminPage() {
       });
       navigate('/');
     }
-  }, [authLoading, isAuthenticated, user, navigate, toast]);
+  }, [authLoading, isAuthenticated, user, isAdmin, navigate, toast]);
 
   const { data: statsData, isLoading: statsLoading } = useQuery({
     queryKey: ['/api/admin/news-cards/stats'],
@@ -169,7 +171,7 @@ export default function NewsAdminPage() {
   }
 
   // Don't render if not authenticated or not admin
-  if (!isAuthenticated || !user?.isAdmin) {
+  if (!isAuthenticated || !isAdmin) {
     return null;
   }
 
