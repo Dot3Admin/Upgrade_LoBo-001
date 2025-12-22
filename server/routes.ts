@@ -19163,4 +19163,191 @@ ${message || `Tell me about ${ticker}.`}
     }
   });
 
+  // ============================================================================
+  // 📰 News Cards Admin API - 관리자 뉴스 카드 관리
+  // ============================================================================
+  
+  const { newsCards, NEWS_CATEGORIES } = await import('@shared/schema');
+  const { parseNewsMarkdown, convertToInsertNewsCard } = await import('./lib/newsMarkdownParser');
+  
+  app.get('/api/admin/news-cards', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!isAdminCheck(req)) {
+        return res.status(403).json({ success: false, error: 'Admin access required' });
+      }
+      
+      const { category } = req.query;
+      
+      let cards;
+      if (category && category !== 'ALL') {
+        cards = await db.select().from(newsCards).where(eq(newsCards.categoryName, category)).orderBy(desc(newsCards.createdAt));
+      } else {
+        cards = await db.select().from(newsCards).orderBy(desc(newsCards.createdAt));
+      }
+      
+      res.json({ success: true, cards, count: cards.length });
+    } catch (error: any) {
+      console.error('[News Cards] Get error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+  
+  app.get('/api/news-cards/public', async (req, res) => {
+    try {
+      const { category, limit = 50 } = req.query;
+      
+      let cards;
+      if (category && category !== 'ALL') {
+        cards = await db.select().from(newsCards)
+          .where(eq(newsCards.categoryName, String(category)))
+          .orderBy(desc(newsCards.createdAt))
+          .limit(Number(limit));
+      } else {
+        cards = await db.select().from(newsCards)
+          .orderBy(desc(newsCards.createdAt))
+          .limit(Number(limit));
+      }
+      
+      res.json({ success: true, cards, count: cards.length });
+    } catch (error: any) {
+      console.error('[News Cards] Public get error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+  
+  app.get('/api/news-cards/questions', async (req, res) => {
+    try {
+      const cards = await db.select().from(newsCards)
+        .where(eq(newsCards.categoryName, 'QUESTIONS'))
+        .orderBy(desc(newsCards.createdAt));
+      
+      const questions = cards.flatMap(card => {
+        const discussions = card.discussionQuestions as string[] || [];
+        return discussions;
+      });
+      
+      res.json({ success: true, questions });
+    } catch (error: any) {
+      console.error('[News Cards] Questions error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+  
+  const newsUpload = multer({ storage: multer.memoryStorage() });
+  
+  app.post('/api/admin/news-cards/upload', isAuthenticated, newsUpload.single('file'), async (req: any, res) => {
+    try {
+      if (!isAdminCheck(req)) {
+        return res.status(403).json({ success: false, error: 'Admin access required' });
+      }
+      
+      if (!req.file) {
+        return res.status(400).json({ success: false, error: 'No file uploaded' });
+      }
+      
+      const { category } = req.body;
+      if (!category || !NEWS_CATEGORIES.includes(category)) {
+        return res.status(400).json({ success: false, error: 'Invalid category' });
+      }
+      
+      const content = req.file.buffer.toString('utf-8');
+      const parsed = parseNewsMarkdown(content, category);
+      
+      if (parsed.length === 0) {
+        return res.status(400).json({ success: false, error: 'No valid cards found in file' });
+      }
+      
+      const insertedCards = [];
+      for (const card of parsed) {
+        try {
+          const existing = await db.select().from(newsCards).where(eq(newsCards.categoryId, card.categoryId));
+          
+          if (existing.length > 0) {
+            const [updated] = await db.update(newsCards)
+              .set(convertToInsertNewsCard(card))
+              .where(eq(newsCards.categoryId, card.categoryId))
+              .returning();
+            insertedCards.push(updated);
+          } else {
+            const [inserted] = await db.insert(newsCards)
+              .values(convertToInsertNewsCard(card))
+              .returning();
+            insertedCards.push(inserted);
+          }
+        } catch (insertError: any) {
+          console.error(`[News Cards] Insert/Update error for ${card.categoryId}:`, insertError.message);
+        }
+      }
+      
+      console.log(`[News Cards] ✅ Uploaded ${insertedCards.length} cards for category ${category}`);
+      res.json({ 
+        success: true, 
+        message: `Successfully processed ${insertedCards.length} cards`,
+        cards: insertedCards,
+        parsed: parsed.length
+      });
+    } catch (error: any) {
+      console.error('[News Cards] Upload error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+  
+  app.delete('/api/admin/news-cards/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!isAdminCheck(req)) {
+        return res.status(403).json({ success: false, error: 'Admin access required' });
+      }
+      
+      const cardId = parseInt(req.params.id);
+      await db.delete(newsCards).where(eq(newsCards.id, cardId));
+      
+      console.log(`[News Cards] 🗑️ Deleted card: ${cardId}`);
+      res.json({ success: true, message: 'Card deleted' });
+    } catch (error: any) {
+      console.error('[News Cards] Delete error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+  
+  app.delete('/api/admin/news-cards/category/:categoryName', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!isAdminCheck(req)) {
+        return res.status(403).json({ success: false, error: 'Admin access required' });
+      }
+      
+      const { categoryName } = req.params;
+      const deleted = await db.delete(newsCards).where(eq(newsCards.categoryName, categoryName)).returning();
+      
+      console.log(`[News Cards] 🗑️ Deleted ${deleted.length} cards from category ${categoryName}`);
+      res.json({ success: true, message: `Deleted ${deleted.length} cards`, count: deleted.length });
+    } catch (error: any) {
+      console.error('[News Cards] Delete category error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+  
+  app.get('/api/admin/news-cards/stats', isAuthenticated, async (req: any, res) => {
+    try {
+      if (!isAdminCheck(req)) {
+        return res.status(403).json({ success: false, error: 'Admin access required' });
+      }
+      
+      const stats = await Promise.all(
+        NEWS_CATEGORIES.map(async (cat) => {
+          const count = await db.select({ count: sql<number>`count(*)` })
+            .from(newsCards)
+            .where(eq(newsCards.categoryName, cat));
+          return { category: cat, count: Number(count[0]?.count || 0) };
+        })
+      );
+      
+      const total = stats.reduce((acc, s) => acc + s.count, 0);
+      
+      res.json({ success: true, stats, total });
+    } catch (error: any) {
+      console.error('[News Cards] Stats error:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
 }
