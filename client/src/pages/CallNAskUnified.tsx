@@ -924,6 +924,55 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     fullContent: string; // 🎯 Step 208: 전체 메시지 내용
     themeColor?: string;
   } | null>(null);
+  
+  // 🎯 Step 208-FIX: VisualViewport 기반 키보드 높이 추적
+  // 간단한 접근법: 키보드 높이를 직접 추정하지 않고, 입력창을 항상 화면 하단에 고정
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
+  
+  useEffect(() => {
+    if (!replyToMessage) {
+      setKeyboardOffset(0);
+      return;
+    }
+    
+    // Reply 오버레이 열릴 때 배경 스크롤 방지
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    console.log('[REPLY_OVERLAY] open, targetMessageId=', replyToMessage.id);
+    
+    const vv = window.visualViewport;
+    
+    if (!vv) {
+      console.log('[KEYBOARD] visualViewport not supported');
+      return () => { document.body.style.overflow = originalOverflow; };
+    }
+    
+    // visualViewport 기반: 현재 VV 높이와 window.innerHeight의 차이 사용
+    // iOS Safari에서 키보드가 열리면 VV 높이는 줄어들지만 window.innerHeight는 그대로
+    // (주의: 일부 Android에서는 둘 다 줄어들 수 있음)
+    const updateKeyboardOffset = () => {
+      // iOS Safari: window.innerHeight는 고정, vv.height는 키보드만큼 줄어듦
+      // vv.offsetTop은 주소창 등으로 인한 상단 오프셋
+      const offset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      
+      // 오프셋이 50 미만이면 키보드 없는 것으로 간주 (주소창 변화 등 무시)
+      const effectiveOffset = offset > 50 ? offset : 0;
+      
+      console.log('[KEYBOARD] offset=', effectiveOffset, 'raw=', offset, 'vvH=', vv.height, 'innerH=', window.innerHeight, 'offsetTop=', vv.offsetTop);
+      setKeyboardOffset(effectiveOffset);
+    };
+    
+    updateKeyboardOffset();
+    vv.addEventListener('resize', updateKeyboardOffset);
+    vv.addEventListener('scroll', updateKeyboardOffset);
+    
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      vv.removeEventListener('resize', updateKeyboardOffset);
+      vv.removeEventListener('scroll', updateKeyboardOffset);
+      console.log('[REPLY_OVERLAY] close');
+    };
+  }, [replyToMessage]);
   // 🆕 v3.0 - 네티즌 질문 (손드는 캐릭터용)
   // 🎯 Step 160: sessionStorage 기반 persistence로 화면 전환 시에도 유지
   // 🎯 Step 160-FIX: receivedAt도 함께 복원하여 grace period 검사 정상 작동
@@ -4325,17 +4374,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 검색 입력 폼 렌더링 함수 (컴포넌트 아닌 함수로 변경하여 포커스 유지)
   // isFollowUp: true이면 채팅 중 추가 질문 모드
   const renderSearchInputForm = (isFollowUp: boolean) => (
-    <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700" style={replyToMessage ? { borderColor: replyToMessage.themeColor || '#06b6d4' } : undefined}>
-      {/* 🎯 Step 208: Reply 모드에서 간단한 헤더 표시 (딤 오버레이 대신 입력창 위에 간단히 표시) */}
-      {replyToMessage && (
-        <div 
-          className="flex items-center gap-2 px-2 py-1 text-xs text-slate-400"
-          data-testid="reply-context-bar"
-        >
-          <span style={{ color: replyToMessage.themeColor }}>↩️ {replyToMessage.agentName}</span>
-          <span className="text-slate-500">에게 질문 중...</span>
-        </div>
-      )}
+    <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700">
+      {/* 🎯 Step 208-FIX: Reply Context Bar 완전 제거 - ReplyOverlay가 대체함 */}
+      {/* [REPLY_BAR] rendered=false (overlay handles reply UI) */}
       <div className="flex gap-3">
       {/* ✋ Shadow Provoker v2: 손 아이콘 → 🎯 Step 16v2: 질문 목록 팝업 */}
       {/* 🎯 Step 153: 검색 결과 없으면 비활성화 */}
@@ -6133,57 +6174,77 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </div>
       </div>
 
-      {/* 🎯 Step 208: Reply 모드 딤 오버레이 - 대상 메시지 하이라이트 */}
+      {/* 🎯 Step 208-FIX: Reply 모드 오버레이 - 상단 고정 레이아웃 (키보드 영향 최소화) */}
       {replyToMessage && (
-        <div 
-          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex flex-col"
-          data-testid="reply-dim-overlay"
-          onClick={() => setReplyToMessage(null)}
-        >
-          {/* 상단 여백 + 취소 안내 */}
-          <div className="flex-shrink-0 pt-16 pb-4 text-center">
-            <p className="text-xs text-slate-400">
-              {countryConfig.languageCode === 'ko' ? '↓ 탭하면 취소됩니다 ↓' : '↓ Tap to cancel ↓'}
-            </p>
-          </div>
+        <>
+          {/* 배경 딤 레이어 - 전체 화면 덮음 */}
+          <div 
+            className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm"
+            onClick={() => setReplyToMessage(null)}
+            data-testid="reply-dim-overlay"
+          />
           
-          {/* 대상 메시지 버블 - 스크롤 가능 영역 */}
-          <div className="flex-1 overflow-y-auto px-4 pb-4">
+          {/* 콘텐츠 레이어 - 상단에서 고정 높이로 배치 */}
+          <div 
+            className="fixed top-0 left-0 right-0 z-[101] flex flex-col"
+            style={{ 
+              paddingTop: 'env(safe-area-inset-top, 0px)',
+              height: 'auto',
+              maxHeight: '50vh'
+            }}
+          >
+            {/* 대상 메시지 버블 - 탭하면 취소 */}
             <div 
-              className="max-w-[95%] sm:max-w-[80%] mx-auto rounded-2xl px-4 py-3 shadow-2xl border-2 text-slate-100"
-              style={{ 
-                backgroundColor: `${replyToMessage.themeColor ?? '#06b6d4'}20`,
-                borderColor: replyToMessage.themeColor ?? '#06b6d4'
-              }}
+              className="overflow-y-auto px-4 py-4"
+              onClick={() => setReplyToMessage(null)}
             >
-              {/* 캐릭터 헤더 */}
               <div 
-                className="flex items-center gap-2 mb-2 pb-2 border-b" 
-                style={{ borderColor: `${replyToMessage.themeColor ?? '#06b6d4'}40` }}
+                className="max-w-[95%] sm:max-w-[80%] mx-auto rounded-2xl px-4 py-3 shadow-2xl border-2 text-slate-100"
+                style={{ 
+                  backgroundColor: `${replyToMessage.themeColor ?? '#06b6d4'}20`,
+                  borderColor: replyToMessage.themeColor ?? '#06b6d4'
+                }}
               >
-                <span 
-                  className="font-bold text-sm"
-                  style={{ color: replyToMessage.themeColor ?? '#06b6d4' }}
+                {/* 캐릭터 헤더 */}
+                <div 
+                  className="flex items-center gap-2 mb-2 pb-2 border-b" 
+                  style={{ borderColor: `${replyToMessage.themeColor ?? '#06b6d4'}40` }}
                 >
-                  {replyToMessage.agentName}
-                </span>
-                <span className="text-xs text-slate-500">에게 질문하기</span>
+                  <span 
+                    className="font-bold text-sm"
+                    style={{ color: replyToMessage.themeColor ?? '#06b6d4' }}
+                  >
+                    {replyToMessage.agentName}
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    {countryConfig.languageCode === 'ko' ? '에게 질문하기' : 'Ask a question'}
+                  </span>
+                </div>
+                {/* 전체 메시지 내용 - 최대 높이 제한 */}
+                <div className="text-sm leading-relaxed text-slate-200 whitespace-pre-wrap max-h-[25vh] overflow-y-auto">
+                  {replyToMessage.fullContent}
+                </div>
               </div>
-              {/* 전체 메시지 내용 - 최대 높이 제한 */}
-              <div className="text-sm leading-relaxed text-slate-200 whitespace-pre-wrap max-h-[40vh] overflow-y-auto">
-                {replyToMessage.fullContent}
-              </div>
+              
+              {/* 취소 안내 */}
+              <p className="text-center text-xs text-slate-500 mt-3">
+                {countryConfig.languageCode === 'ko' ? '↓ 아무 곳이나 탭하면 취소 ↓' : '↓ Tap anywhere to cancel ↓'}
+              </p>
             </div>
           </div>
           
-          {/* 하단 입력 영역 - 클릭 이벤트 차단 */}
+          {/* 하단 입력 영역 - 키보드 위에 자동 배치 (CSS env 활용) */}
           <div 
-            className="flex-shrink-0 bg-slate-900 border-t border-slate-700 p-3"
+            className="fixed left-0 right-0 z-[101] bg-slate-900 border-t border-slate-700 p-3"
+            style={{ 
+              bottom: keyboardOffset || 0,
+              paddingBottom: `calc(0.75rem + env(safe-area-inset-bottom, 0px))`
+            }}
             onClick={(e) => e.stopPropagation()}
           >
             {renderSearchInputForm(true)}
           </div>
-        </div>
+        </>
       )}
 
       {/* 관점 관리 모달 */}
