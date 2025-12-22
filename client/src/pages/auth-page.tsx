@@ -302,11 +302,20 @@ export default function AuthPage() {
   });
 
   // Handle redirect with useEffect to avoid hooks issue
-  // Support returnUrl query parameter to redirect back to the original page after login
+  // Support returnUrl from URL params or sessionStorage to redirect back to the original page after login
   useEffect(() => {
     if (user) {
+      // First check URL params, then fallback to sessionStorage
       const urlParams = new URLSearchParams(window.location.search);
-      const returnUrl = urlParams.get('returnUrl');
+      let returnUrl = urlParams.get('returnUrl');
+      
+      // Fallback to sessionStorage if URL param not present
+      if (!returnUrl) {
+        returnUrl = sessionStorage.getItem('authReturnUrl');
+      }
+      
+      // Clear sessionStorage after reading
+      sessionStorage.removeItem('authReturnUrl');
       
       if (returnUrl && returnUrl.startsWith('/')) {
         setLocation(returnUrl);

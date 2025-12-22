@@ -60,6 +60,8 @@ export default function NewsAdminPage() {
         description: '뉴스 관리 페이지는 로그인이 필요합니다.',
         variant: 'destructive',
       });
+      // Store returnUrl in sessionStorage for reliable redirect after login
+      sessionStorage.setItem('authReturnUrl', '/admin/news');
       navigate('/auth?returnUrl=/admin/news');
     }
   }, [authLoading, isAuthenticated, navigate, toast]);
