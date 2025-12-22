@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Settings, Globe, Eye, EyeOff, GraduationCap, UserCheck, Shield, User, ChevronDown, MessageCircle, BarChart3, Palette } from "lucide-react";
+import { Settings, Globe, Eye, EyeOff, GraduationCap, UserCheck, Shield, User, ChevronDown, MessageCircle, BarChart3, Palette, Database } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -649,6 +649,18 @@ export default function AuthPage() {
               >
                 <Palette className="w-4 h-4 mr-2" />
                 <span className="text-sm">Pixel 아바타</span>
+              </Button>
+              
+              {/* News DB Admin Button */}
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-gray-200 hover:bg-gray-50"
+                onClick={() => window.location.href = '/admin/news'}
+                data-testid="button-news-admin"
+              >
+                <Database className="w-4 h-4 mr-2" />
+                <span className="text-sm">뉴스 DB 업데이트</span>
               </Button>
             </div>
           </div>

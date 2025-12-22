@@ -43,6 +43,7 @@ const SummonAnalyticsDashboard = lazy(() => import("@/pages/SummonAnalyticsDashb
 const StockDebate = lazy(() => import("@/pages/StockDebate"));
 const BettingDashboard = lazy(() => import("@/pages/BettingDashboard"));
 const PixelAdmin = lazy(() => import("@/pages/PixelAdmin"));
+const NewsAdminPage = lazy(() => import("@/pages/NewsAdminPage"));
 
 const LoadingFallback = () => (
   <div className="flex items-center justify-center min-h-screen">
@@ -165,6 +166,9 @@ function Router() {
         
         {/* Pixel Avatar Admin - 인증 후 관리자만 접근 가능 */}
         <Route path="/admin/pixel">{() => <Suspense fallback={<LoadingFallback />}><PixelAdmin /></Suspense>}</Route>
+        
+        {/* News Admin - 뉴스 DB 관리 */}
+        <Route path="/admin/news">{() => <Suspense fallback={<LoadingFallback />}><NewsAdminPage /></Suspense>}</Route>
         
         {!isAuthenticated ? (
           <>
