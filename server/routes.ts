@@ -19196,17 +19196,23 @@ ${message || `Tell me about ${ticker}.`}
     try {
       const { category, limit = 50 } = req.query;
       
-      let cards;
+      let rawCards;
       if (category && category !== 'ALL') {
-        cards = await db.select().from(newsCards)
+        rawCards = await db.select().from(newsCards)
           .where(eq(newsCards.categoryName, String(category)))
           .orderBy(desc(newsCards.createdAt))
           .limit(Number(limit));
       } else {
-        cards = await db.select().from(newsCards)
+        rawCards = await db.select().from(newsCards)
           .orderBy(desc(newsCards.createdAt))
           .limit(Number(limit));
       }
+      
+      // 🎯 계층형 질문: snake_case → camelCase 변환 (subQuestions 포함)
+      const cards = rawCards.map(card => ({
+        ...card,
+        subQuestions: (card.subQuestions as string[]) || [],
+      }));
       
       res.json({ success: true, cards, count: cards.length });
     } catch (error: any) {

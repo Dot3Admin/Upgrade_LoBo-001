@@ -202,6 +202,8 @@ interface NewsItem {
     icon: string;
     question: string;
   }>;
+  // 🎯 계층형 질문: DB 하위 질문 배열 (있으면 AI 생성 대신 사용)
+  subQuestions?: string[];
 }
 
 interface CachedNews {
@@ -3099,6 +3101,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     conDescription: string | null;
     communityComments: string[];
     discussionQuestions: string[];
+    subQuestions: string[];  // 🎯 계층형 질문: DB 하위 질문 배열
     sources: Array<{ name: string; url: string }>;  // Parser outputs { name, url }
     createdAt: string;
   }
@@ -3138,6 +3141,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     briefingA: card.proDescription || undefined,
     briefingB: card.conDescription || undefined,
     titleType: 'conflict' as const,
+    // 🎯 계층형 질문: DB 하위 질문 포함
+    subQuestions: card.subQuestions || [],
   }));
   
   const isEmptyCategory = !internalNewsData?.cards?.length;
@@ -5029,7 +5034,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         setCurrentNewsForBetting(news);
                         setStockQuoteData(null);
                         setMessageInput(card.title);
-                        setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                        // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장
+                        if (news.subQuestions && news.subQuestions.length > 0) {
+                          sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
+                            parentQuestion: news.title,
+                            subQuestions: news.subQuestions,
+                            savedAt: Date.now()
+                          }));
+                          console.log('[🎯 Hierarchical] Saved DB subQuestions for news card:', news.title, news.subQuestions.length, 'items');
+                          setCurrentSuggestedQuestions(news.subQuestions);
+                        } else {
+                          sessionStorage.removeItem(`summon_hierarchical_questions_${embedCode}`);
+                          setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                        }
                         const deepDive = news.deepDiveQuestions || null;
                         console.log('[🔍 DEEP-DIVE DEBUG] StockArena click - news.deepDiveQuestions:', deepDive);
                         setCurrentDeepDiveQuestions(deepDive);
@@ -5189,8 +5206,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       setCurrentNewsForBetting(news);
                                       setStockQuoteData(null);
                                       setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
-                                      // 🆕 v3.0 - 손드는 캐릭터용 네티즌 질문 저장
-                                      setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                                      // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장
+                                      if (news.subQuestions && news.subQuestions.length > 0) {
+                                        sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
+                                          parentQuestion: news.title,
+                                          subQuestions: news.subQuestions,
+                                          savedAt: Date.now()
+                                        }));
+                                        console.log('[🎯 Hierarchical] Saved DB subQuestions for compact list:', news.title, news.subQuestions.length, 'items');
+                                        setCurrentSuggestedQuestions(news.subQuestions);
+                                      } else {
+                                        sessionStorage.removeItem(`summon_hierarchical_questions_${embedCode}`);
+                                        setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                                      }
                                       console.log('[🔍 DEEP-DIVE DEBUG] Compact list click - news.deepDiveQuestions:', (news as any).deepDiveQuestions);
                                       setCurrentDeepDiveQuestions((news as any).deepDiveQuestions || null);
                                       const isFirstQuestion = displayedMessages.length === 0;
@@ -5325,8 +5353,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 setCurrentNewsForBetting(news);
                                 setStockQuoteData(null);
                                 setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
-                                // 🆕 v3.0 - 손드는 캐릭터용 네티즌 질문 저장
-                                setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                                // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장
+                                if (news.subQuestions && news.subQuestions.length > 0) {
+                                  sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
+                                    parentQuestion: news.title,
+                                    subQuestions: news.subQuestions,
+                                    savedAt: Date.now()
+                                  }));
+                                  console.log('[🎯 Hierarchical] Saved DB subQuestions for grid:', news.title, news.subQuestions.length, 'items');
+                                  setCurrentSuggestedQuestions(news.subQuestions);
+                                } else {
+                                  sessionStorage.removeItem(`summon_hierarchical_questions_${embedCode}`);
+                                  setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                                }
                                 const deepDive = news.deepDiveQuestions || null;
                                 console.log('[🔍 DEEP-DIVE DEBUG] Grid click - news.deepDiveQuestions:', deepDive);
                                 setCurrentDeepDiveQuestions(deepDive);
