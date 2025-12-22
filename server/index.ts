@@ -149,21 +149,22 @@ if (app.get("env") === "development") {
 console.log("LoBo AI messenger integrated with admin center managed database files");
 
 // ============================================================
-// 📅 Scheduled News Updates (Twice Daily at 08:00 & 20:00 KST)
+// 📅 Scheduled News Updates - DISABLED (사용자 요청)
 // ============================================================
 
 // Initialize live news on server startup
 (async () => {
-  console.log('[📅 CRON] Initializing news scheduler...');
+  // 🚫 liveNewsData (실시간 RSS 피드) 비활성화됨
+  console.log('[📅 CRON] News scheduler DISABLED - using DB-based news_cards only');
   
-  // 🌐 Start Market Watcher service (10분마다 4대 지수 갱신)
+  // 🌐 Start Market Watcher service (10분마다 4대 지수 갱신) - 유지
   startMarketWatcher();
   
-  // Initialize news data immediately if empty
-  await initializeLiveNews();
+  // 🚫 DISABLED: Initialize news data immediately if empty
+  // await initializeLiveNews();
   
-  // Schedule updates at 08:00 KST (23:00 UTC previous day) and 20:00 KST (11:00 UTC)
-  // KST = UTC+9, so 08:00 KST = 23:00 UTC (previous day), 20:00 KST = 11:00 UTC
+  // 🚫 DISABLED: Schedule updates at 08:00 KST and 20:00 KST
+  /*
   cron.schedule('0 23 * * *', async () => {
     console.log('[📅 CRON] Running 08:00 KST scheduled news update...');
     await runScheduledNewsUpdate();
@@ -189,9 +190,10 @@ console.log("LoBo AI messenger integrated with admin center managed database fil
   }, {
     timezone: 'UTC'
   });
+  */
   
-  console.log('[📅 CRON] News scheduler active - updates at 08:00 & 20:00 KST');
-  console.log('[🏆 CRON] Bet resolution scheduler active - runs after each news update');
+  // console.log('[📅 CRON] News scheduler active - updates at 08:00 & 20:00 KST');
+  // console.log('[🏆 CRON] Bet resolution scheduler active - runs after each news update');
   
   // 🎭 Shadow Provoker Cleanup Job - 매 6시간마다 만료 항목 정리
   cron.schedule('0 */6 * * *', async () => {
