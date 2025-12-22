@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'wouter';
 import { apiRequest } from '@/lib/queryClient';
+import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -10,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Upload, Trash2, RefreshCw, FileText, Database, BarChart3 } from 'lucide-react';
+import { ArrowLeft, Upload, Trash2, RefreshCw, FileText, Database, BarChart3, Loader2 } from 'lucide-react';
 
 interface NewsCard {
   id: number;
@@ -47,8 +48,33 @@ export default function NewsAdminPage() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { user, isLoading: authLoading, isAuthenticated } = useAuth();
   const [activeCategory, setActiveCategory] = useState<string>('SPORTS');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+
+  // Redirect to login if not authenticated
+  useEffect(() => {
+    if (!authLoading && !isAuthenticated) {
+      toast({
+        title: '인증 필요',
+        description: '뉴스 관리 페이지는 로그인이 필요합니다.',
+        variant: 'destructive',
+      });
+      navigate('/auth');
+    }
+  }, [authLoading, isAuthenticated, navigate, toast]);
+
+  // Check if user is admin
+  useEffect(() => {
+    if (!authLoading && isAuthenticated && user && !user.isAdmin) {
+      toast({
+        title: '권한 없음',
+        description: '관리자만 접근할 수 있습니다.',
+        variant: 'destructive',
+      });
+      navigate('/');
+    }
+  }, [authLoading, isAuthenticated, user, navigate, toast]);
 
   const { data: statsData, isLoading: statsLoading } = useQuery({
     queryKey: ['/api/admin/news-cards/stats'],
@@ -129,6 +155,23 @@ export default function NewsAdminPage() {
   const stats = (statsData as { stats?: CategoryStats[] })?.stats || [];
   const total = (statsData as { total?: number })?.total || 0;
   const cards: NewsCard[] = (cardsData as { cards?: NewsCard[] })?.cards || [];
+
+  // Show loading while checking authentication
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="w-8 h-8 animate-spin text-cyan-400 mx-auto mb-4" />
+          <p className="text-slate-400">인증 확인 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Don't render if not authenticated or not admin
+  if (!isAuthenticated || !user?.isAdmin) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
