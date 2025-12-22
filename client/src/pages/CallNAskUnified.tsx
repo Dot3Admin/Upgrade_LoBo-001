@@ -925,13 +925,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     themeColor?: string;
   } | null>(null);
   
-  // 🎯 Step 208-FIX: VisualViewport 기반 키보드 높이 추적
-  // 간단한 접근법: 키보드 높이를 직접 추정하지 않고, 입력창을 항상 화면 하단에 고정
-  const [keyboardOffset, setKeyboardOffset] = useState(0);
-  
+  // 🎯 Step 208-FIX: Reply 오버레이 상태 관리
+  // 키보드 처리는 브라우저 기본 동작에 의존 (input 포커스 시 자동 스크롤)
   useEffect(() => {
     if (!replyToMessage) {
-      setKeyboardOffset(0);
       return;
     }
     
@@ -940,36 +937,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     document.body.style.overflow = 'hidden';
     console.log('[REPLY_OVERLAY] open, targetMessageId=', replyToMessage.id);
     
-    const vv = window.visualViewport;
-    
-    if (!vv) {
-      console.log('[KEYBOARD] visualViewport not supported');
-      return () => { document.body.style.overflow = originalOverflow; };
-    }
-    
-    // visualViewport 기반: 현재 VV 높이와 window.innerHeight의 차이 사용
-    // iOS Safari에서 키보드가 열리면 VV 높이는 줄어들지만 window.innerHeight는 그대로
-    // (주의: 일부 Android에서는 둘 다 줄어들 수 있음)
-    const updateKeyboardOffset = () => {
-      // iOS Safari: window.innerHeight는 고정, vv.height는 키보드만큼 줄어듦
-      // vv.offsetTop은 주소창 등으로 인한 상단 오프셋
-      const offset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      
-      // 오프셋이 50 미만이면 키보드 없는 것으로 간주 (주소창 변화 등 무시)
-      const effectiveOffset = offset > 50 ? offset : 0;
-      
-      console.log('[KEYBOARD] offset=', effectiveOffset, 'raw=', offset, 'vvH=', vv.height, 'innerH=', window.innerHeight, 'offsetTop=', vv.offsetTop);
-      setKeyboardOffset(effectiveOffset);
-    };
-    
-    updateKeyboardOffset();
-    vv.addEventListener('resize', updateKeyboardOffset);
-    vv.addEventListener('scroll', updateKeyboardOffset);
-    
     return () => {
       document.body.style.overflow = originalOverflow;
-      vv.removeEventListener('resize', updateKeyboardOffset);
-      vv.removeEventListener('scroll', updateKeyboardOffset);
       console.log('[REPLY_OVERLAY] close');
     };
   }, [replyToMessage]);
@@ -6174,7 +6143,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </div>
       </div>
 
-      {/* 🎯 Step 208-FIX: Reply 모드 오버레이 - 상단 고정 레이아웃 (키보드 영향 최소화) */}
+      {/* 🎯 Step 208-FIX: Reply 모드 오버레이 - 스크롤 가능한 전체 화면 레이아웃 */}
       {replyToMessage && (
         <>
           {/* 배경 딤 레이어 - 전체 화면 덮음 */}
@@ -6184,18 +6153,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             data-testid="reply-dim-overlay"
           />
           
-          {/* 콘텐츠 레이어 - 상단에서 고정 높이로 배치 */}
+          {/* 스크롤 가능한 전체 화면 컨테이너 - 브라우저 기본 키보드 처리 활용 */}
           <div 
-            className="fixed top-0 left-0 right-0 z-[101] flex flex-col"
+            className="fixed inset-0 z-[101] overflow-y-auto flex flex-col"
             style={{ 
               paddingTop: 'env(safe-area-inset-top, 0px)',
-              height: 'auto',
-              maxHeight: '50vh'
+              paddingBottom: 'env(safe-area-inset-bottom, 0px)'
             }}
           >
+            {/* 상단 취소 안내 */}
+            <div 
+              className="flex-shrink-0 p-4 text-center"
+              onClick={() => setReplyToMessage(null)}
+            >
+              <p className="text-xs text-slate-400">
+                {countryConfig.languageCode === 'ko' ? '↓ 탭하면 취소 ↓' : '↓ Tap to cancel ↓'}
+              </p>
+            </div>
+            
             {/* 대상 메시지 버블 - 탭하면 취소 */}
             <div 
-              className="overflow-y-auto px-4 py-4"
+              className="flex-shrink-0 px-4"
               onClick={() => setReplyToMessage(null)}
             >
               <div 
@@ -6220,29 +6198,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     {countryConfig.languageCode === 'ko' ? '에게 질문하기' : 'Ask a question'}
                   </span>
                 </div>
-                {/* 전체 메시지 내용 - 최대 높이 제한 */}
-                <div className="text-sm leading-relaxed text-slate-200 whitespace-pre-wrap max-h-[25vh] overflow-y-auto">
+                {/* 전체 메시지 내용 */}
+                <div className="text-sm leading-relaxed text-slate-200 whitespace-pre-wrap">
                   {replyToMessage.fullContent}
                 </div>
               </div>
-              
-              {/* 취소 안내 */}
-              <p className="text-center text-xs text-slate-500 mt-3">
-                {countryConfig.languageCode === 'ko' ? '↓ 아무 곳이나 탭하면 취소 ↓' : '↓ Tap anywhere to cancel ↓'}
-              </p>
             </div>
-          </div>
-          
-          {/* 하단 입력 영역 - 키보드 위에 자동 배치 (CSS env 활용) */}
-          <div 
-            className="fixed left-0 right-0 z-[101] bg-slate-900 border-t border-slate-700 p-3"
-            style={{ 
-              bottom: keyboardOffset || 0,
-              paddingBottom: `calc(0.75rem + env(safe-area-inset-bottom, 0px))`
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {renderSearchInputForm(true)}
+            
+            {/* 빈 공간 - 탭하면 취소 */}
+            <div 
+              className="flex-1 min-h-[60px]"
+              onClick={() => setReplyToMessage(null)}
+            />
+            
+            {/* 하단 입력 영역 - sticky로 화면 하단에 고정 */}
+            <div 
+              className="flex-shrink-0 sticky bottom-0 bg-slate-900 border-t border-slate-700 p-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {renderSearchInputForm(true)}
+            </div>
           </div>
         </>
       )}
