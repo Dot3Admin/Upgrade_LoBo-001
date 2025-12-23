@@ -3201,7 +3201,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const fallbackTranslations: Record<string, string> = {
     tagline: 'Summon the issue and play. Fact Survival SUMMON',
     placeholder: 'Enter a debate topic...',
-    followUpPlaceholder: 'Ask a follow-up question to deepen the discussion...',
+    followUpPlaceholder: '👈 Tap for insights',
     send: 'Send',
     home: 'Home',
     share: 'Share',
@@ -4132,6 +4132,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🛑 Step 122: 새 질문 시작 시 리셋 플래그 해제
     isResettingRef.current = false;
     
+    // 🎯 Step 212: 질문 제출 시 즉시 입력창 비우기 (onSuccess 대기 없이)
+    // 대화방 입력창에 원래 질문이 남아있는 문제 수정
+    setMessageInput("");
+    
     // 🏠 Step 123: 새 질문 시작 시 CHAT 모드로 전환
     if (viewMode === 'HOME') {
       console.log('[🏠 Step 123] New question submitted, switching to CHAT mode');
@@ -5049,7 +5053,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           }}
           placeholder={
             isFollowUp 
-              ? t('followUpPlaceholder') 
+              ? (countryConfig.languageCode === 'ko' ? '👈 칩을 탭해서 인사이트 얻기' : '👈 Tap for insights')
               : (hotKeywords.length > 0 
                   ? (countryConfig.languageCode === 'ko' ? '👈 손 버튼을 눌러 추천 질문 확인' : '👈 Tap hand for trending questions')
                   : t('placeholder'))
