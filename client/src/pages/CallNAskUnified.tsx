@@ -153,6 +153,7 @@ interface Message {
     dynamicDeepDiveQuestions?: Array<{ id: string; nickname: string; icon: string; question: string }> | null;
     hasNoSearchResults?: boolean;
   } | null;
+  isContextBriefing?: boolean;  // 🎯 Step 206: 질문 배경 설명 메시지 (뉴스 카드 클릭 시)
 }
 
 interface Candidate {
@@ -4146,6 +4147,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       countryCode: countryConfig.code,
     });
     
+    // 🎯 Step 206: 뉴스 카드 클릭 시 배경 설명 메시지 즉시 표시
+    // AI 응답 대기 중에 사용자가 질문의 맥락을 이해할 수 있도록
+    // 🎯 Fix: 후속 질문에서도 뉴스 카드 클릭 시 배경 설명 표시 (isFollowUpQuestion 조건 제거)
+    if (newsCardSnapshot) {
+      const contextContent = newsCardSnapshot.insightContext || newsCardSnapshot.title;
+      if (contextContent) {
+        const contextBriefingMessage: Message = {
+          id: Date.now() + 0.1, // 질문 직후 표시되도록 약간 다른 ID
+          content: contextContent,
+          createdAt: new Date().toISOString(),
+          agentName: 'Context',
+          senderId: null,
+          isContextBriefing: true,
+        };
+        setDisplayedMessages(prev => [...prev, contextBriefingMessage]);
+        console.log('[🎯 Step 206] Context briefing message added:', contextContent.slice(0, 50));
+      }
+    }
+    
     // 🎯 Dual-Track: displayTopic for Persona/Tone, searchQuery for Google Search
     scenarioMutation.mutate({ 
       question: input,
@@ -5664,7 +5684,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               const isSystemMessage = message.agentName === 'System' || 
                 (message.content && message.content.startsWith('🚫'));
               
-              const isUser = !message.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage;
+              // 🎯 Step 206: 배경 설명 메시지 감지 (뉴스 카드 클릭 시 표시)
+              const isContextBriefing = message.isContextBriefing === true;
+              
+              const isUser = !message.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && !isContextBriefing;
               
               // 🎯 Step 16v2: 앵커 티저 감지 헬퍼 함수
               const checkIsAnchorTeaser = (msg: typeof message) => {
@@ -5703,7 +5726,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               const hasPerspectives = message.id && perspectivesByMessage[message.id]?.length > 0;
               
               // 🎯 Step 16v2 Fix: 앵커 티저도 사용자처럼 오른쪽 정렬
-              const isRightAligned = isUser || isAnchorTeaser;
+              // 🎯 Step 206: 배경 설명 메시지는 왼쪽 정렬 (AI 스타일)
+              const isRightAligned = (isUser || isAnchorTeaser) && !isContextBriefing;
               
               // 사용자 질문이 앵커 티저로 교체될 경우 렌더링 건너뛰기
               if (hideUserQuestion) {
@@ -5834,6 +5858,39 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   data-testid={`message-${message.id}`}
                 >
                   <div className={`${isRightAligned ? 'max-w-[85%]' : 'max-w-[95%] sm:max-w-[85%]'} ${isRightAligned ? '' : 'order-1'}`}>
+                    {/* 🎯 Step 206: 배경 설명 메시지 - 질문 맥락을 AI 응답 전에 표시 */}
+                    {isContextBriefing && (
+                      <div className="flex items-start gap-2 sm:gap-3">
+                        {/* 아이콘 영역 */}
+                        <div className="flex-shrink-0 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center border border-slate-600">
+                          <span className="text-sm sm:text-base">📰</span>
+                        </div>
+                        
+                        {/* 말풍선 영역 */}
+                        <div className="flex-1">
+                          <div 
+                            className="relative px-3 sm:px-4 py-2 sm:py-3 rounded-xl sm:rounded-2xl border"
+                            style={{
+                              background: 'linear-gradient(135deg, rgba(51, 65, 85, 0.9) 0%, rgba(30, 41, 59, 0.95) 100%)',
+                              borderColor: 'rgba(100, 116, 139, 0.4)',
+                              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+                            }}
+                          >
+                            {/* 헤더: Context 라벨 */}
+                            <div className="flex items-center gap-1.5 mb-1.5">
+                              <span className="text-[10px] sm:text-xs font-medium text-slate-400 uppercase tracking-wider">
+                                {countryConfig?.languageCode === 'ko' ? '배경' : 'Context'}
+                              </span>
+                            </div>
+                            {/* 내용 */}
+                            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                              {message.content}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    
                     {/* VERDICT 캐릭터 메시지 - Step 45: 통일된 포맷 + 캐릭터별 색상 */}
                     {/* 🎯 Step 16v2: 긴 메시지는 의미 기반으로 2-3개 말풍선으로 분할 */}
                     {isVerdictMessage && verdictCharacterName && (() => {
