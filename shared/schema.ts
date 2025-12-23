@@ -744,6 +744,7 @@ export const groupChatMessages = pgTable("group_chat_messages", {
   emotion: varchar("emotion", { length: 20 }).default("neutral"), // 🎭 감정 태그: happy, angry, sad, neutral
   suggestionChips: jsonb("suggestion_chips"), // 🎭 Step 46: 추천 화자 칩 [{name, title, action, desc}]
   smartChip: jsonb("smart_chip"), // 🎯 Step 13: Smart Chip 트리거 {targetNodeId, label, contextForNode}
+  likeCount: integer("like_count").default(0), // 🎯 메시지별 좋아요 수
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -3477,3 +3478,26 @@ export const insertNewsCardSchema = createInsertSchema(newsCards).omit({
 
 export type NewsCard = typeof newsCards.$inferSelect;
 export type InsertNewsCard = z.infer<typeof insertNewsCardSchema>;
+
+// ============================================================
+// ❤️ Message Likes - 메시지 좋아요 시스템
+// ============================================================
+
+export const messageLikes = pgTable("message_likes", {
+  id: serial("id").primaryKey(),
+  messageId: integer("message_id").references(() => groupChatMessages.id, { onDelete: 'cascade' }).notNull(),
+  sessionId: varchar("session_id", { length: 100 }).notNull(), // guest session ID
+  agentName: varchar("agent_name", { length: 100 }), // 캐릭터 이름 (누적 점수 계산용)
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => ({
+  messageSessionIdx: uniqueIndex("message_likes_msg_session_idx").on(table.messageId, table.sessionId),
+  agentNameIdx: index("message_likes_agent_name_idx").on(table.agentName),
+}));
+
+export const insertMessageLikeSchema = createInsertSchema(messageLikes).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type MessageLike = typeof messageLikes.$inferSelect;
+export type InsertMessageLike = z.infer<typeof insertMessageLikeSchema>;
