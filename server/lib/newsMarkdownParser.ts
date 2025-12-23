@@ -27,13 +27,18 @@ const CATEGORY_PREFIX_MAP: Record<string, NewsCategory> = {
 
 const CATEGORY_NAME_MAP: Record<string, NewsCategory> = {
   "스포츠": "SPORTS",
+  "SPORTS": "SPORTS",
   "정치": "POLITICS",
+  "POLITICS": "POLITICS",
   "게임": "GAME",
+  "GAME": "GAME",
   "KPOP": "KPOP",
   "케이팝": "KPOP",
   "엔터테인먼트": "ENTERTAINMENT",
+  "ENTERTAINMENT": "ENTERTAINMENT",
   "연예": "ENTERTAINMENT",
-  "질문": "QUESTIONS"
+  "질문": "QUESTIONS",
+  "QUESTIONS": "QUESTIONS"
 };
 
 /**
@@ -90,19 +95,19 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix
   let searchQuery: string | null = null;
   let sources: Array<{ name: string; url: string }> = [];
   
-  // 헤더에서 ID 추출 (예: [스포츠 / SP-001] 또는 SP-001)
-  const headerMatch = lines[0].match(/\[(스포츠|정치|게임|KPOP|케이팝|엔터테인먼트|연예|질문)\s*\/\s*([A-Z]{2})-(\d{3})\]/i);
+  // 헤더에서 ID 추출 (한국어: [스포츠 / SP-001], 영어: [SPORTS / SP-001])
+  const headerMatch = lines[0].match(/\[(스포츠|정치|게임|KPOP|케이팝|엔터테인먼트|연예|질문|SPORTS|POLITICS|GAME|ENTERTAINMENT|QUESTIONS)\s*\/\s*([A-Z]{2})-(\d{3})\]/i);
   if (headerMatch) {
-    const catName = headerMatch[1];
-    const prefix = headerMatch[2];
+    const catName = headerMatch[1].toUpperCase();
+    const prefix = headerMatch[2].toUpperCase();
     const num = headerMatch[3];
     // 날짜가 있으면 PREFIX-MMDD-NNN 형식, 없으면 PREFIX-NNN 형식
     categoryId = datePrefix ? `${prefix}-${datePrefix}-${num}` : `${prefix}-${num}`;
-    categoryName = CATEGORY_NAME_MAP[catName] || defaultCategory;
+    categoryName = CATEGORY_NAME_MAP[catName] || CATEGORY_NAME_MAP[headerMatch[1]] || defaultCategory;
   } else {
     const idMatch = lines[0].match(/([A-Z]{2})-(\d{3})/);
     if (idMatch) {
-      const prefix = idMatch[1];
+      const prefix = idMatch[1].toUpperCase();
       const num = idMatch[2];
       // 날짜가 있으면 PREFIX-MMDD-NNN 형식, 없으면 PREFIX-NNN 형식
       categoryId = datePrefix ? `${prefix}-${datePrefix}-${num}` : `${prefix}-${num}`;
@@ -116,44 +121,52 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix
   
   const fullText = block;
   
-  const headlineMatch = fullText.match(/\*\*헤드라인:\*\*\s*(.+?)(?=\n\*|\n\n|$)/s);
+  // Headline (한국어: 헤드라인, 영어: Headline)
+  const headlineMatch = fullText.match(/\*\*(헤드라인|Headline):\*\*\s*(.+?)(?=\n\*|\n\n|$)/s);
   if (headlineMatch) {
-    headline = cleanText(headlineMatch[1]);
+    headline = cleanText(headlineMatch[2]);
   }
   
-  const entityMatch = fullText.match(/\*\*대상[_\s]*엔티티:\*\*\s*(.+?)(?=\n\*|\n\n|$)/s);
+  // Entity (한국어: 대상_엔티티, 영어: Target_Entity)
+  const entityMatch = fullText.match(/\*\*(대상[_\s]*엔티티|Target[_\s]*Entity):\*\*\s*(.+?)(?=\n\*|\n\n|$)/s);
   if (entityMatch) {
-    entity = cleanText(entityMatch[1]);
+    entity = cleanText(entityMatch[2]);
   }
   
-  const summaryMatch = fullText.match(/\*\*뉴스[_\s]*요약:\*\*\s*(.+?)(?=\n\*\*|$)/s);
+  // Summary (한국어: 뉴스_요약, 영어: News_Summary)
+  const summaryMatch = fullText.match(/\*\*(뉴스[_\s]*요약|News[_\s]*Summary):\*\*\s*(.+?)(?=\n\*\*|$)/s);
   if (summaryMatch) {
-    summary = cleanText(summaryMatch[1]);
+    summary = cleanText(summaryMatch[2]);
   }
   
+  // Verdict Question (한국어: Verdict_질문, 영어: 없음 - 첫 문장을 verdict로 사용)
   const verdictMatch = fullText.match(/\*\*Verdict[_\s]*질문:\*\*\s*(.+?)(?=\n\*\*|$)/s);
   if (verdictMatch) {
     verdictQuestion = cleanText(verdictMatch[1]);
   }
   
-  const perspectivesMatch = fullText.match(/\*\*대립하는[_\s]*두[_\s]*관점:\*\*\s*([\s\S]+?)(?=\n\*\*커뮤니티|\*\*SUMMON|$)/);
+  // Perspectives (한국어: 대립하는_두_관점, 영어: Opposing_Perspectives)
+  const perspectivesMatch = fullText.match(/\*\*(대립하는[_\s]*두[_\s]*관점|Opposing[_\s]*Perspectives):\*\*\s*([\s\S]+?)(?=\n\*\*커뮤니티|\*\*Community|\*\*SUMMON|$)/);
   if (perspectivesMatch) {
-    const perspectivesBlock = perspectivesMatch[1];
+    const perspectivesBlock = perspectivesMatch[2];
     
-    const proMatch = perspectivesBlock.match(/관점\s*A\s*\([Pp][Rr][Oo]\):\*?\*?\s*(.+?)(?=\n\s*\d+\.\s*\*\*관점|$)/s);
+    // PRO perspective (한국어: 관점 A, 영어: Perspective A)
+    const proMatch = perspectivesBlock.match(/(관점\s*A|Perspective\s*A)\s*\([Pp][Rr][Oo]\):\*?\*?\s*(.+?)(?=\n\s*\*\s*\*\*(관점|Perspective)|$)/s);
     if (proMatch) {
-      perspectivePro = cleanText(proMatch[1]);
+      perspectivePro = cleanText(proMatch[2]);
     }
     
-    const conMatch = perspectivesBlock.match(/관점\s*B\s*\([Cc][Oo][Nn]\):\*?\*?\s*(.+?)(?=\n\*\*|$)/s);
+    // CON perspective (한국어: 관점 B, 영어: Perspective B)
+    const conMatch = perspectivesBlock.match(/(관점\s*B|Perspective\s*B)\s*\([Cc][Oo][Nn]\):\*?\*?\s*(.+?)(?=\n\*\*|$)/s);
     if (conMatch) {
-      perspectiveCon = cleanText(conMatch[1]);
+      perspectiveCon = cleanText(conMatch[2]);
     }
   }
   
-  const commentsMatch = fullText.match(/\*\*커뮤니티[_\s]*베스트[_\s]*댓글.*?\*\*\s*([\s\S]+?)(?=\n\*\*SUMMON|\*\*구글|$)/);
+  // Comments (한국어: 커뮤니티_베스트_댓글, 영어: Community_Best_Comments)
+  const commentsMatch = fullText.match(/\*\*(커뮤니티[_\s]*베스트[_\s]*댓글|Community[_\s]*Best[_\s]*Comments).*?\*\*\s*([\s\S]+?)(?=\n\*\*SUMMON|\*\*구글|\*\*Google|$)/);
   if (commentsMatch) {
-    const commentsBlock = commentsMatch[1];
+    const commentsBlock = commentsMatch[2];
     const commentLines = commentsBlock.match(/\d+\.\s*"([^"]+)"/g);
     if (commentLines) {
       communityComments = commentLines.map(line => {
@@ -163,30 +176,33 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix
     }
   }
   
-  const questionsMatch = fullText.match(/\*\*SUMMON[_\s]*추천[_\s]*토론[_\s]*질문.*?\*\*\s*([\s\S]+?)(?=\n\*\*구글|$)/);
+  // Discussion Questions (한국어: SUMMON_추천_토론_질문, 영어: SUMMON_Recommended_Discussion_Questions)
+  const questionsMatch = fullText.match(/\*\*SUMMON[_\s]*(추천[_\s]*토론[_\s]*질문|Recommended[_\s]*Discussion[_\s]*Questions).*?\*\*\s*([\s\S]+?)(?=\n\*\*구글|\*\*Google|$)/);
   if (questionsMatch) {
-    const questionsBlock = questionsMatch[1];
-    const questionLines = questionsBlock.match(/\d+\.\s*(.+?)(?=\n\s*\d+\.|\n\*\*|$)/gs);
+    const questionsBlock = questionsMatch[2];
+    const questionLines = questionsBlock.match(/\d+\.\s*"?([^"\n]+)"?(?=\n\s*\d+\.|\n\*\*|$)/gs);
     if (questionLines) {
       discussionQuestions = questionLines.map(line => {
-        return cleanText(line.replace(/^\d+\.\s*/, ""));
+        return cleanText(line.replace(/^\d+\.\s*"?/, "").replace(/"$/, ""));
       }).filter(Boolean);
     }
   }
   
-  const searchQueryMatch = fullText.match(/\*\*구글[_\s]*서치[_\s]*쿼리:\*\*\s*(.+?)(?=\n\*\*|$)/s);
+  // Search Query (한국어: 구글_서치_쿼리, 영어: Google_Search_Query)
+  const searchQueryMatch = fullText.match(/\*\*(구글[_\s]*서치[_\s]*쿼리|Google[_\s]*Search[_\s]*Query):\*\*\s*"?(.+?)"?(?=\n\*\*|$)/s);
   if (searchQueryMatch) {
-    searchQuery = cleanText(searchQueryMatch[1]);
+    searchQuery = cleanText(searchQueryMatch[2]);
   }
   
-  const sourcesMatch = fullText.match(/\*\*출처[_\s]*및[_\s]*관련[_\s]*뉴스.*?\*\*\s*([\s\S]+?)(?=\n---|\n###|$)/);
+  // Sources (한국어: 출처_및_관련_뉴스, 영어: Sources_and_Related_News)
+  const sourcesMatch = fullText.match(/\*\*(출처[_\s]*및[_\s]*관련[_\s]*뉴스|Sources[_\s]*and[_\s]*Related[_\s]*News).*?\*\*\s*([\s\S]+?)(?=\n---|\n###|$)/);
   if (sourcesMatch) {
-    const sourcesBlock = sourcesMatch[1];
-    const sourceLines = sourcesBlock.match(/\d+\.\s*\[([^\]]+)\]\s*[^|]*\|\s*\[?([^\s\]]+)/g);
+    const sourcesBlock = sourcesMatch[2];
+    const sourceLines = sourcesBlock.match(/\d+\.\s*\[([^\]]+)\][^\[]*\|\s*\[?(https?:\/\/[^\s\]\)]+)/g);
     if (sourceLines) {
       sources = sourceLines.map(line => {
         const nameMatch = line.match(/\[([^\]]+)\]/);
-        const urlMatch = line.match(/\|\s*\[?(https?:\/\/[^\s\]]+)/);
+        const urlMatch = line.match(/\|\s*\[?(https?:\/\/[^\s\]\)]+)/);
         return {
           name: nameMatch ? nameMatch[1] : "",
           url: urlMatch ? urlMatch[1] : ""
