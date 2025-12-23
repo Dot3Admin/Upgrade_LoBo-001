@@ -2081,9 +2081,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 6. 새 세션의 캐시를 빈 배열로 미리 설정 (기존 쿼리 키 사용 - useQuery와 일치)
     queryClient.setQueryData(['embed', embedCode, 'messages', newSessionId], []);
     
-    // 7. 서버 측 메시지 삭제 및 새 groupChatId 받기 (동기적 대기)
+    // 7. 서버 측 메시지 삭제 및 새 groupChatId 받기 (동기적 대기) - 🎯 Step 211: 토스트 표시 안함
     try {
-      await resetChatMutation.mutateAsync();
+      await resetChatMutation.mutateAsync({ showToast: false });
       console.log('[🔄 Step 205] Reset mutation completed successfully');
     } catch (error) {
       console.error('[🔄 Step 205] Reset mutation failed:', error);
@@ -2151,13 +2151,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     queryClient.setQueryData(newQueryKey, []);
     console.log('[🛡️ Step 126] New session cache initialized to empty array');
     
-    // 8. 서버 측 메시지 삭제 (백그라운드)
-    resetChatMutation.mutate();
+    // 8. 서버 측 메시지 삭제 (백그라운드) - 🎯 Step 211: 홈 이동 시 토스트 표시 안함
+    resetChatMutation.mutate({ showToast: false });
   };
   
   // 🏠 새 대화 시작 mutation
+  // 🎯 Step 211: showToast 변수 추가 - handleGoHome에서는 토스트 표시 안함
   const resetChatMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (options?: { showToast?: boolean }) => {
       // 🛑 Step 86: 진행 중인 모든 스트리밍 요청 취소
       abortAllRequests();
       // 🛑 Step 122: 비동기 mutation 캐시 업데이트 방지 플래그
@@ -2172,7 +2173,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         }
       });
       if (!response.ok) throw new Error('Failed to reset chat');
-      return response.json();
+      const data = await response.json();
+      return { ...data, showToast: options?.showToast ?? true };
     },
     onSuccess: (data) => {
       // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
@@ -2205,10 +2207,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setHasNoSearchResults(false);
       // 🔥 Step 125: 쿼리 캐시 완전 삭제 (handleGoHome과 동일)
       queryClient.removeQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
-      toast({
-        title: "새 대화 시작",
-        description: "대화가 초기화되었습니다. 새로운 질문을 입력해보세요!",
-      });
+      // 🎯 Step 211: handleGoHome에서 호출 시에는 토스트 표시 안함
+      if (data.showToast !== false) {
+        toast({
+          title: "새 대화 시작",
+          description: "대화가 초기화되었습니다. 새로운 질문을 입력해보세요!",
+        });
+      }
     },
     onError: (error) => {
       console.error('Reset chat error:', error);
