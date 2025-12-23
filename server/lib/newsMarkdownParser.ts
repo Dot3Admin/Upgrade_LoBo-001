@@ -183,16 +183,18 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix
   }
   
   // Discussion Questions (한국어: SUMMON_추천_토론_질문, 영어: SUMMON_Recommended_Discussion_Questions)
-  // 🎯 Fix: 빈 줄 허용 - lookahead에 \s* 추가
+  // 🎯 Fix: 빈 줄 허용 + 개별 질문 추출 개선
   const questionsMatch = fullText.match(/\*\*SUMMON[_\\\s]*(추천[_\\\s]*토론[_\\\s]*질문|Recommended[_\\\s]*Discussion[_\\\s]*Questions)[^:]*:\*\*\s*([\s\S]+?)(?=\n\s*\*\*[Gg]oogle|\n\s*\*\*구글|$)/);
   if (questionsMatch) {
     const questionsBlock = questionsMatch[2];
-    const questionLines = questionsBlock.match(/\d+\.\s*"?([^"\n]+)"?(?=\n\s*\d+\.|\n\*\*|$)/gs);
-    if (questionLines) {
-      discussionQuestions = questionLines.map(line => {
-        return cleanText(line.replace(/^\d+\.\s*"?/, "").replace(/"$/, ""));
-      }).filter(Boolean);
-    }
+    // 🎯 개선: 각 줄에서 "숫자. 내용" 패턴을 직접 매칭
+    const lines = questionsBlock.split('\n');
+    discussionQuestions = lines
+      .map(line => {
+        const match = line.match(/^\s*\d+\.\s*"?(.+?)"?\s*$/);
+        return match ? match[1].trim() : null;
+      })
+      .filter((q): q is string => q !== null && q.length > 0);
   }
   
   // Search Query (한국어: 구글_서치_쿼리, 영어: Google_Search_Query)
