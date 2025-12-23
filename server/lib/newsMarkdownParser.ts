@@ -122,31 +122,36 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix
   const fullText = block;
   
   // Headline (한국어: 헤드라인, 영어: Headline)
-  const headlineMatch = fullText.match(/\*\*(헤드라인|Headline):\*\*\s*(.+?)(?=\n\*|\n\n|$)/s);
+  // 🎯 Fix: 같은 줄에서 다음 필드(**Target 또는 **대상)가 시작되기 전까지 캡처
+  const headlineMatch = fullText.match(/\*\*(헤드라인|Headline):\*\*\s*(.+?)(?=\s*\*\*(Target|대상)|$)/s);
   if (headlineMatch) {
     headline = cleanText(headlineMatch[2]);
   }
   
   // Entity (한국어: 대상_엔티티, 영어: Target_Entity)
-  const entityMatch = fullText.match(/\*\*(대상[_\s]*엔티티|Target[_\s]*Entity):\*\*\s*(.+?)(?=\n\*|\n\n|$)/s);
+  // 🎯 Fix: \_도 매칭, 다음 필드(**News 또는 **뉴스)까지 캡처
+  const entityMatch = fullText.match(/\*\*(대상[_\\\s]*엔티티|Target[_\\\s]*Entity):\*\*\s*(.+?)(?=\s*\*\*(News|뉴스)|$)/s);
   if (entityMatch) {
     entity = cleanText(entityMatch[2]);
   }
   
   // Summary (한국어: 뉴스_요약, 영어: News_Summary)
-  const summaryMatch = fullText.match(/\*\*(뉴스[_\s]*요약|News[_\s]*Summary):\*\*\s*(.+?)(?=\n\*\*|$)/s);
+  // 🎯 Fix: \_도 매칭, 다음 필드(**Verdict 또는 **Opposing)까지 캡처
+  const summaryMatch = fullText.match(/\*\*(뉴스[_\\\s]*요약|News[_\\\s]*Summary):\*\*\s*(.+?)(?=\s*\*\*(Verdict|Opposing|대립)|$)/s);
   if (summaryMatch) {
     summary = cleanText(summaryMatch[2]);
   }
   
-  // Verdict Question (한국어: Verdict_질문, 영어: 없음 - 첫 문장을 verdict로 사용)
-  const verdictMatch = fullText.match(/\*\*Verdict[_\s]*질문:\*\*\s*(.+?)(?=\n\*\*|$)/s);
+  // Verdict Question (한국어: Verdict_질문, 영어: Verdict_Question)
+  // 🎯 Fix: \_도 매칭, 다음 필드(**Opposing)까지 캡처
+  const verdictMatch = fullText.match(/\*\*Verdict[_\\\s]*(질문|Question):\*\*\s*(.+?)(?=\s*\*\*(Opposing|대립)|$)/s);
   if (verdictMatch) {
-    verdictQuestion = cleanText(verdictMatch[1]);
+    verdictQuestion = cleanText(verdictMatch[2]);
   }
   
   // Perspectives (한국어: 대립하는_두_관점, 영어: Opposing_Perspectives)
-  const perspectivesMatch = fullText.match(/\*\*(대립하는[_\s]*두[_\s]*관점|Opposing[_\s]*Perspectives):\*\*\s*([\s\S]+?)(?=\n\*\*커뮤니티|\*\*Community|\*\*SUMMON|$)/);
+  // 🎯 Fix: \_도 매칭
+  const perspectivesMatch = fullText.match(/\*\*(대립하는[_\\\s]*두[_\\\s]*관점|Opposing[_\\\s]*Perspectives):\*\*\s*([\s\S]+?)(?=\n\*\*커뮤니티|\*\*Community|\*\*SUMMON|$)/);
   if (perspectivesMatch) {
     const perspectivesBlock = perspectivesMatch[2];
     
@@ -164,7 +169,8 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix
   }
   
   // Comments (한국어: 커뮤니티_베스트_댓글, 영어: Community_Best_Comments)
-  const commentsMatch = fullText.match(/\*\*(커뮤니티[_\s]*베스트[_\s]*댓글|Community[_\s]*Best[_\s]*Comments).*?\*\*\s*([\s\S]+?)(?=\n\*\*SUMMON|\*\*구글|\*\*Google|$)/);
+  // 🎯 Fix: \_도 매칭
+  const commentsMatch = fullText.match(/\*\*(커뮤니티[_\\\s]*베스트[_\\\s]*댓글|Community[_\\\s]*Best[_\\\s]*Comments).*?\*\*\s*([\s\S]+?)(?=\n\*\*SUMMON|\*\*구글|\*\*Google|$)/);
   if (commentsMatch) {
     const commentsBlock = commentsMatch[2];
     const commentLines = commentsBlock.match(/\d+\.\s*"([^"]+)"/g);
@@ -190,13 +196,15 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix
   }
   
   // Search Query (한국어: 구글_서치_쿼리, 영어: Google_Search_Query)
-  const searchQueryMatch = fullText.match(/\*\*(구글[_\s]*서치[_\s]*쿼리|Google[_\s]*Search[_\s]*Query):\*\*\s*"?(.+?)"?(?=\n\*\*|$)/s);
+  // 🎯 Fix: \_도 매칭
+  const searchQueryMatch = fullText.match(/\*\*(구글[_\\\s]*서치[_\\\s]*쿼리|Google[_\\\s]*Search[_\\\s]*Query):\*\*\s*"?(.+?)"?(?=\n\*\*|$)/s);
   if (searchQueryMatch) {
     searchQuery = cleanText(searchQueryMatch[2]);
   }
   
   // Sources (한국어: 출처_및_관련_뉴스, 영어: Sources_and_Related_News)
-  const sourcesMatch = fullText.match(/\*\*(출처[_\s]*및[_\s]*관련[_\s]*뉴스|Sources[_\s]*and[_\s]*Related[_\s]*News).*?\*\*\s*([\s\S]+?)(?=\n---|\n###|$)/);
+  // 🎯 Fix: \_도 매칭
+  const sourcesMatch = fullText.match(/\*\*(출처[_\\\s]*및[_\\\s]*관련[_\\\s]*뉴스|Sources[_\\\s]*and[_\\\s]*Related[_\\\s]*News).*?\*\*\s*([\s\S]+?)(?=\n---|\n###|$)/);
   if (sourcesMatch) {
     const sourcesBlock = sourcesMatch[2];
     const sourceLines = sourcesBlock.match(/\d+\.\s*\[([^\]]+)\][^\[]*\|\s*\[?(https?:\/\/[^\s\]\)]+)/g);
