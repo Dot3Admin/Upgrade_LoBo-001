@@ -5055,11 +5055,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             isFollowUp 
               ? (countryConfig.languageCode === 'ko' ? '👈 칩을 탭해서 인사이트 얻기' : '👈 Tap for insights')
               : (hotKeywords.length > 0 
-                  ? (countryConfig.languageCode === 'ko' ? '👈 손 버튼을 눌러 추천 질문 확인' : '👈 Tap hand for trending questions')
+                  ? (countryConfig.languageCode === 'ko' ? '👈 손을 눌러 핫토픽 확인' : '👈 Tap hand for hot topics')
                   : t('placeholder'))
           }
           rows={1}
-          className="w-full py-3 px-3 text-base font-mono bg-slate-800 border border-slate-700 rounded-md text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 focus:outline-none resize-none"
+          className="w-full py-3 px-3 text-base sm:text-base text-[13px] font-mono bg-slate-800 border border-slate-700 rounded-md text-slate-100 placeholder:text-slate-500 placeholder:whitespace-nowrap placeholder:tracking-tight focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 focus:outline-none resize-none"
           style={{ height: '48px', maxHeight: '120px', overflowY: 'auto' }}
           disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
           data-testid="input-message"
