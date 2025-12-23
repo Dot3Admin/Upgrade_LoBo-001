@@ -1975,6 +1975,71 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   const activeAgent = agents.find(a => a.id === selectedAgentId) || agents[0];
   
+  // 🔄 Step 205: 새 질문을 위한 세션 초기화 (카드 클릭 시 사용)
+  // handleGoHome과 달리 HOME 모드로 전환하지 않음 - 새 대화 시작 전 세션 정리용
+  // 🎯 세션 초기화와 새 질문 전송을 순차적으로 처리하기 위해 Promise 반환
+  const resetSessionForNewQuestion = async (): Promise<void> => {
+    console.log('[🔄 Step 205] resetSessionForNewQuestion called - clearing session for new question');
+    
+    // 1. 진행 중인 요청 취소
+    abortAllRequests();
+    
+    // 2. 리셋 플래그 설정
+    isResettingRef.current = true;
+    
+    // 3. 세션 epoch 증가 + 새 세션 ID + 시작 시간 생성
+    sessionEpochRef.current += 1;
+    const newStartTime = Date.now();
+    const newSessionId = `chat_${newStartTime}_${Math.random().toString(36).slice(2, 9)}`;
+    setChatSessionId(newSessionId);
+    chatSessionIdRef.current = newSessionId;
+    setSessionStartTime(newStartTime);
+    sessionStartTimeRef.current = newStartTime;
+    console.log(`[🔄 Step 205] New session: epoch=${sessionEpochRef.current}, id=${newSessionId}, startTime=${newStartTime}`);
+    
+    // 4. 클라이언트 상태 즉시 초기화
+    setDisplayedMessages([]);
+    messageQueueRef.current = [];
+    queuedIdsRef.current.clear();
+    isProcessingQueueRef.current = false;
+    lastDisplayedIdRef.current = 0;
+    setIsWaitingForResponse(false);
+    setLoadingPerspectives(false);
+    setExpandingSpeaker(null);
+    setSpeakerChips([]);
+    speakersLoadedRef.current = false;
+    // 캐릭터 색상 캐시도 초기화
+    Object.keys(characterColorCache).forEach(key => delete characterColorCache[key]);
+    colorIndex = 0;
+    // 추천 질문 및 검색 결과 없음 플래그 초기화
+    setCurrentDeepDiveQuestions(null);
+    setHasNoSearchResults(false);
+    // 메시지 처리 기록 초기화
+    lastProcessedMessagesRef.current = '';
+    // snapshot 복원 기록 초기화
+    lastSnapshotRestoredRef.current = null;
+    
+    // 5. 이전 세션 쿼리 취소 + 캐시 삭제
+    queryClient.cancelQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+    queryClient.cancelQueries({ queryKey: ['embed', embedCode, 'messages'] });
+    queryClient.removeQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
+    queryClient.removeQueries({ queryKey: ['embed', embedCode, 'messages'] });
+    
+    // 6. 새 세션의 캐시를 빈 배열로 미리 설정 (기존 쿼리 키 사용 - useQuery와 일치)
+    queryClient.setQueryData(['embed', embedCode, 'messages', newSessionId], []);
+    
+    // 7. 서버 측 메시지 삭제 및 새 groupChatId 받기 (동기적 대기)
+    try {
+      await resetChatMutation.mutateAsync();
+      console.log('[🔄 Step 205] Reset mutation completed successfully');
+    } catch (error) {
+      console.error('[🔄 Step 205] Reset mutation failed:', error);
+    } finally {
+      // 8. 리셋 플래그 해제 (mutation 완료 후)
+      isResettingRef.current = false;
+    }
+  };
+  
   // 🏠 Step 123: 홈으로 돌아가기 핸들러 - 즉시 모든 상태 초기화
   const handleGoHome = () => {
     console.log('[🏠 Step 123] handleGoHome called - switching to HOME mode');
@@ -2804,6 +2869,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 📈 Stock Search 결과 클릭 핸들러
   const handleStockResultClick = async (symbol: string, shortname: string) => {
+    // 🔄 Step 205: 기존 대화가 있으면 세션 초기화 후 대기
+    if (displayedMessages.length > 0) {
+      console.log('[🔄 Step 205] Stock search click with existing messages - resetting session');
+      await resetSessionForNewQuestion();
+    }
+    
     setShowStockDropdown(false);
     setStockSearchQuery('');
     setSearchedTicker(symbol);
@@ -5023,9 +5094,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           }));
                         return arenaCards;
                       })()}
-                      onCardClick={(card) => {
+                      onCardClick={async (card) => {
                         const news = currentSectionNews.find(n => n.id === card.id);
                         if (!news) return;
+                        
+                        // 🔄 Step 205: 기존 대화가 있으면 세션 초기화 후 대기 (이전 대화와 분리)
+                        if (displayedMessages.length > 0) {
+                          console.log('[🔄 Step 205] StockArena card click with existing messages - resetting session');
+                          await resetSessionForNewQuestion();
+                        }
+                        
                         trackAnalyticsEvent('card_click', {
                           topic: card.title.slice(0, 100),
                           country: countryConfig.name,
@@ -5050,7 +5128,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         const deepDive = news.deepDiveQuestions || null;
                         console.log('[🔍 DEEP-DIVE DEBUG] StockArena click - news.deepDiveQuestions:', deepDive);
                         setCurrentDeepDiveQuestions(deepDive);
-                        const isFirstQuestion = displayedMessages.length === 0;
+                        // 🔄 Step 205: 세션 초기화 후 항상 첫 질문으로 처리
+                        const isFirstQuestion = true;
                         // 🎯 Step 150: 스냅샷에 deepDiveQuestions 포함 (대화방 컨텍스트 복원용)
                         const snapshotWithQuestions: NewsItem | undefined = isFirstQuestion ? {
                           ...news,
