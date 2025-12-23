@@ -4188,53 +4188,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       });
     };
     
-    if (newsCardSnapshot) {
-      // 🎯 Step 208 Fix: 뉴스 배경 요약을 context briefing으로 표시
-      // 우선순위: insightContext → briefingA+briefingB 조합 → 표시 안함
-      // 단, 사용자 질문과 동일한 내용이면 중복 방지를 위해 표시하지 않음
-      let contextContent = newsCardSnapshot.insightContext;
-      
-      // insightContext가 없으면 briefingA/briefingB 조합 사용
-      if (!contextContent && (newsCardSnapshot.briefingA || newsCardSnapshot.briefingB)) {
-        const parts: string[] = [];
-        if (newsCardSnapshot.briefingA) parts.push(`찬성: ${newsCardSnapshot.briefingA}`);
-        if (newsCardSnapshot.briefingB) parts.push(`반대: ${newsCardSnapshot.briefingB}`);
-        contextContent = parts.join(' | ');
-      }
-      
-      const shouldShowBriefing = contextContent && contextContent.trim() !== input.trim();
-      
-      console.log('[🎯 Step 208 DEBUG] contextContent:', contextContent?.slice(0, 50), 'shouldShowBriefing:', shouldShowBriefing);
-      
-      if (shouldShowBriefing) {
-        const contextBriefingMessage: Message = {
-          id: Date.now() + 0.1,
-          content: contextContent,
-          createdAt: new Date().toISOString(),
-          agentName: 'Context',
-          senderId: null,
-          isContextBriefing: true,
-        };
-        setDisplayedMessages(prev => [...prev, contextBriefingMessage]);
-        console.log('[🎯 Step 207] Context briefing message added (different from user question):', contextContent.slice(0, 50));
-        
-        // 🎯 Step 206 Fix: Context briefing 렌더링 후 mutation 시작 (500ms 지연)
-        // 사용자가 뉴스 배경을 읽을 수 있도록 잠시 대기
-        // 🎯 Race condition 방지: ref로 타이머 관리, 새 제출 시 이전 타이머 취소됨
-        contextBriefingTimerRef.current = setTimeout(() => {
-          console.log('[🎯 Step 207] Starting mutation after context briefing delay');
-          contextBriefingTimerRef.current = null;
-          startMutation();
-        }, 500);
-      } else {
-        // insightContext가 없거나 사용자 질문과 같으면 즉시 시작 (중복 방지)
-        console.log('[🎯 Step 207] Skipping context briefing (same as user question or empty)');
-        startMutation();
-      }
-    } else {
-      // newsCardSnapshot이 없으면 즉시 시작
-      startMutation();
-    }
+    // 🎯 Step 209: 클라이언트 context briefing 제거
+    // 서버 앵커 티저가 이제 DB 배경 요약을 사용하므로 클라이언트에서 중복 표시 불필요
+    // 서버에서 newsCardSnapshot의 insightContext/summary/briefingA/briefingB를 앵커 티저로 사용
+    console.log('[🎯 Step 209] Context briefing delegated to server anchor teaser');
+    startMutation();
   };
 
   const handleSubmit = (e: React.FormEvent | React.KeyboardEvent) => {

@@ -7335,88 +7335,124 @@ export async function setupDocumentFix(app: Express) {
       }
       
       let anchorTeaser;
-      try {
-        // 🎯 Step 58 + Step 62 + Step 91: 후속 질문 맥락 + 증거 스니펫 + 언어 코드 전달
-        anchorTeaser = await generateAnchorTeaser(contextualQuestion, followUpContext, evidenceSnippets, languageCode || 'ko');
-      } catch (error) {
-        console.error('[🎙️ Step 35] Anchor Teaser 생성 실패, 폴백 사용:', error);
-        // [Step 39 + Step 91] 폴백도 자연스러운 호스트 스타일로 (로컬라이즈 지원)
+      
+      // 🎯 Step 209: newsCardSnapshot에서 배경 요약 추출하여 앵커 티저로 사용
+      // 클라이언트 context briefing과 중복 방지 - DB 배경 요약이 있으면 LLM 호출 건너뛰기
+      const dbBackgroundSummary = newsCardSnapshot?.insightContext || newsCardSnapshot?.summary || 
+        (newsCardSnapshot?.briefingA || newsCardSnapshot?.briefingB 
+          ? `${newsCardSnapshot.briefingA ? `찬성: ${newsCardSnapshot.briefingA}` : ''}${newsCardSnapshot.briefingA && newsCardSnapshot.briefingB ? ' | ' : ''}${newsCardSnapshot.briefingB ? `반대: ${newsCardSnapshot.briefingB}` : ''}`
+          : null);
+      
+      // 🎯 Step 209 v2: 뉴스 카드 첫 턴에서 배경 요약 처리
+      // - DB 배경 요약이 있으면 사용 (중복 방지)
+      // - DB 배경 요약이 없고 뉴스 카드 첫 턴이면 앵커 티저 건너뛰기 (LLM이 질문 반복하는 것 방지)
+      // - 일반 질문이나 후속 질문이면 기존 LLM 로직 사용
+      const isFirstNewsCardTurn = newsCardSnapshot && !isFollowUp;
+      
+      if (dbBackgroundSummary && !isFollowUp) {
+        // DB에 배경 요약이 있으면 그대로 사용 (LLM 호출 절약 + 중복 방지)
+        console.log(`[🎯 Step 209] DB 배경 요약 사용: ${dbBackgroundSummary.substring(0, 50)}...`);
         const isKorean = (languageCode || 'ko') === 'ko';
-        let fallbackSummary: string;
-        let fallbackTeaser: string;
-        if (followUpContext) {
-          fallbackSummary = isKorean 
-            ? `${followUpContext.originalTopic}에 대해 이야기했는데요, ${followUpContext.followUpQuestion}도 궁금하시죠?`
-            : `We were discussing ${followUpContext.originalTopic}, and now you're curious about ${followUpContext.followUpQuestion}?`;
-          fallbackTeaser = '';
-        } else {
-          const shortQ = question.trim().length > 30 ? question.trim().substring(0, 30) + '...' : question.trim();
-          fallbackSummary = isKorean 
-            ? `오늘 주제 장난 아니네요! ${shortQ} 관련해서 의견이 분분한데요. 어떤 시각들이 있는지 들어볼까요?`
-            : `Today's topic is no joke! There are diverse opinions about ${shortQ}. Let's hear different perspectives!`;
-          fallbackTeaser = isKorean 
-            ? '전문가들 모셔서 직접 들어보겠습니다!'
-            : "Let's hear directly from the experts!";
-        }
         anchorTeaser = {
-          summary: fallbackSummary,
-          teaser: fallbackTeaser,
+          summary: dbBackgroundSummary,
+          teaser: isKorean ? '관계자들의 입장을 들어보겠습니다.' : "Let's hear from the stakeholders.",
           detectedFigures: [],
           isKnownFigures: false
         };
+      } else if (isFirstNewsCardTurn) {
+        // 🎯 Step 209 v2: 뉴스 카드 첫 턴인데 배경 요약이 없으면 앵커 티저 건너뛰기
+        // LLM이 질문을 반복해서 중복 표시되는 문제 방지
+        console.log(`[🎯 Step 209] 뉴스 카드 첫 턴 - DB 배경 요약 없음, 앵커 티저 건너뛰기`);
+        anchorTeaser = null; // 앵커 티저 건너뛰기
+      } else {
+        try {
+          // 🎯 Step 58 + Step 62 + Step 91: 후속 질문 맥락 + 증거 스니펫 + 언어 코드 전달
+          anchorTeaser = await generateAnchorTeaser(contextualQuestion, followUpContext, evidenceSnippets, languageCode || 'ko');
+        } catch (error) {
+          console.error('[🎙️ Step 35] Anchor Teaser 생성 실패, 폴백 사용:', error);
+          // [Step 39 + Step 91] 폴백도 자연스러운 호스트 스타일로 (로컬라이즈 지원)
+          const isKorean = (languageCode || 'ko') === 'ko';
+          let fallbackSummary: string;
+          let fallbackTeaser: string;
+          if (followUpContext) {
+            fallbackSummary = isKorean 
+              ? `${followUpContext.originalTopic}에 대해 이야기했는데요, ${followUpContext.followUpQuestion}도 궁금하시죠?`
+              : `We were discussing ${followUpContext.originalTopic}, and now you're curious about ${followUpContext.followUpQuestion}?`;
+            fallbackTeaser = '';
+          } else {
+            const shortQ = question.trim().length > 30 ? question.trim().substring(0, 30) + '...' : question.trim();
+            fallbackSummary = isKorean 
+              ? `오늘 주제 장난 아니네요! ${shortQ} 관련해서 의견이 분분한데요. 어떤 시각들이 있는지 들어볼까요?`
+              : `Today's topic is no joke! There are diverse opinions about ${shortQ}. Let's hear different perspectives!`;
+            fallbackTeaser = isKorean 
+              ? '전문가들 모셔서 직접 들어보겠습니다!'
+              : "Let's hear directly from the experts!";
+          }
+          anchorTeaser = {
+            summary: fallbackSummary,
+            teaser: fallbackTeaser,
+            detectedFigures: [],
+            isKnownFigures: false
+          };
+        }
       }
       
       const phase1Elapsed = Date.now() - phase1StartTime;
       console.log(`[🎙️ Step 35] Phase 1 완료 (${phase1Elapsed}ms)`);
       
-      // [Step 39] 앵커 메시지 저장 - 메타 라벨 없이 자연스러운 호스트 스타일
-      // summary와 teaser를 자연스럽게 연결 (teaser가 있으면 추가)
-      const anchorContent = anchorTeaser.teaser 
-        ? `${anchorTeaser.summary}\n\n${anchorTeaser.teaser}`
-        : anchorTeaser.summary;
-      
-      // 🎬 Step 43: Phase 1 스트리밍 전송 (타이핑 효과)
-      console.log(`[🎬 Step 43] Phase 1 스트리밍 시작: ${anchorContent.length}자`);
-      await streamTextToClient(
-        groupChatId,
-        anchorContent,
-        {
+      // 🎯 Step 209 v2: anchorTeaser가 null이면 앵커 메시지 건너뛰기
+      if (anchorTeaser) {
+        // [Step 39] 앵커 메시지 저장 - 메타 라벨 없이 자연스러운 호스트 스타일
+        // summary와 teaser를 자연스럽게 연결 (teaser가 있으면 추가)
+        const anchorContent = anchorTeaser.teaser 
+          ? `${anchorTeaser.summary}\n\n${anchorTeaser.teaser}`
+          : anchorTeaser.summary;
+        
+        // 🎬 Step 43: Phase 1 스트리밍 전송 (타이핑 효과)
+        console.log(`[🎬 Step 43] Phase 1 스트리밍 시작: ${anchorContent.length}자`);
+        await streamTextToClient(
+          groupChatId,
+          anchorContent,
+          {
+            agentId: null,
+            agentName: '🎙️ 진행자',
+            agentIcon: '🎙️',
+            agentColor: '#6B7280',
+            userTurnId
+          },
+          { chunkSize: 8, delayMs: 25 } // 빠른 타이핑 효과
+        );
+        
+        const anchorMessage = await storage.createGroupChatMessage({
+          groupChatId: groupChatId,
+          content: anchorContent,
+          senderId: null,
+          senderName: null,
           agentId: null,
           agentName: '🎙️ 진행자',
-          agentIcon: '🎙️',
-          agentColor: '#6B7280',
-          userTurnId
-        },
-        { chunkSize: 8, delayMs: 25 } // 빠른 타이핑 효과
-      );
-      
-      const anchorMessage = await storage.createGroupChatMessage({
-        groupChatId: groupChatId,
-        content: anchorContent,
-        senderId: null,
-        senderName: null,
-        agentId: null,
-        agentName: '🎙️ 진행자',
-        questionAsked: null,
-        analysisResult: null,
-        debateMode: null,
-        metaPromptSnapshot: null,
-        matrixSnapshot: null
-      });
-      
-      // 최종 메시지 브로드캐스트 (스트리밍 완료 후)
-      broadcastGroupChatMessage(groupChatId, {
-        id: anchorMessage.id,
-        groupChatId: groupChatId,
-        content: anchorContent,
-        senderId: null,
-        senderName: null,
-        agentId: null,
-        agentName: '🎙️ 진행자',
-        createdAt: anchorMessage.createdAt
-      });
-      
-      console.log(`[🎙️ Step 35] Phase 1 앵커 메시지 저장 및 브로드캐스트 완료 (ID: ${anchorMessage.id})`);
+          questionAsked: null,
+          analysisResult: null,
+          debateMode: null,
+          metaPromptSnapshot: null,
+          matrixSnapshot: null
+        });
+        
+        // 최종 메시지 브로드캐스트 (스트리밍 완료 후)
+        broadcastGroupChatMessage(groupChatId, {
+          id: anchorMessage.id,
+          groupChatId: groupChatId,
+          content: anchorContent,
+          senderId: null,
+          senderName: null,
+          agentId: null,
+          agentName: '🎙️ 진행자',
+          createdAt: anchorMessage.createdAt
+        });
+        
+        console.log(`[🎙️ Step 35] Phase 1 앵커 메시지 저장 및 브로드캐스트 완료 (ID: ${anchorMessage.id})`);
+      } else {
+        console.log(`[🎯 Step 209] 앵커 티저 건너뛰기 - Phase 2로 바로 진행`);
+      }
       
       // 🚀 Step 95: 앵커 메시지 후 딜레이 최소화
       // 기존: 1초 대기 → 변경: 300ms (자연스러운 전환용)
