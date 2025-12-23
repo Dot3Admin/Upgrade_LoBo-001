@@ -5658,7 +5658,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               });
               
               return displayedMessages.map((message, msgIndex) => {
-              const verdictCharacterName = !message.senderName ? extractCharacterNameFromMessage(message.content) : null;
+              // 🎯 Step 206: 배경 설명 메시지 먼저 감지 (다른 타입 체크 전에)
+              const isContextBriefing = message.isContextBriefing === true;
+              
+              // 🎯 Step 206 Fix: isContextBriefing이면 verdict 추출 스킵
+              const verdictCharacterName = !isContextBriefing && !message.senderName ? extractCharacterNameFromMessage(message.content) : null;
               const isVerdictMessage = !!verdictCharacterName;
               
               // 🎙️ Step 48: 앵커 티저 감지 - 하이브리드 방식
@@ -5685,9 +5689,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               // 🚫 Step 60: SUMMON_FAILED 시스템 메시지 감지
               const isSystemMessage = message.agentName === 'System' || 
                 (message.content && message.content.startsWith('🚫'));
-              
-              // 🎯 Step 206: 배경 설명 메시지 감지 (뉴스 카드 클릭 시 표시)
-              const isContextBriefing = message.isContextBriefing === true;
               
               const isUser = !message.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && !isContextBriefing;
               
