@@ -1502,7 +1502,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [showDisclaimerSheet, setShowDisclaimerSheet] = useState(false); // 통합 고지 Bottom Sheet
   const [showPerspectivesOverlay, setShowPerspectivesOverlay] = useState(false); // 관점 오버레이 (모바일)
   const autoProvokerAnimationRef = useRef<NodeJS.Timeout | null>(null);
-  const mainInputRef = useRef<HTMLInputElement>(null);
+  const mainInputRef = useRef<HTMLTextAreaElement>(null);
   const replyInputRef = useRef<HTMLTextAreaElement>(null); // 🎯 Step 208: 전용 reply textarea ref
   
   // ✋ Shadow Provoker v2: 항상 표시되는 손 아이콘 + 2모드 클릭 (shuffle/insert)
@@ -5004,7 +5004,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       {/* 입력창 래퍼 - Auto-Provoker 고스트 텍스트 지원 */}
       <div className="relative flex-1">
-        <Input
+        <textarea
           ref={mainInputRef}
           value={messageInput}
           onChange={(e) => {
@@ -5012,12 +5012,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             if (e.target.value.length === 0) {
               setShowUnverifiedBadge(false);
             }
+            // 🎯 자동 높이 조절
+            const textarea = e.target;
+            textarea.style.height = 'auto';
+            const maxHeight = 120; // 최대 5줄 정도
+            textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
           }}
           placeholder=""
-          className="flex-1 h-12 text-base font-mono bg-slate-800 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20"
+          rows={1}
+          className="flex-1 w-full min-h-[48px] py-3 px-3 text-base font-mono bg-slate-800 border border-slate-700 rounded-md text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 focus:outline-none resize-none overflow-hidden"
           disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
           data-testid="input-message"
           aria-label={isFollowUp ? "추가 질문 입력" : "질문 입력"}
+          onKeyDown={(e) => {
+            // Enter로 전송, Shift+Enter로 줄바꿈
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              if (messageInput.trim()) {
+                const form = e.currentTarget.closest('form');
+                if (form) {
+                  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+                }
+              }
+            }
+          }}
         />
         
         {/* 🎯 Auto-Provoker: 타이핑 애니메이션 고스트 텍스트 (HOME 모드만) */}
