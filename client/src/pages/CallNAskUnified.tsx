@@ -5055,7 +5055,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             isFollowUp 
               ? (countryConfig.languageCode === 'ko' ? '👈 칩을 탭해서 인사이트 얻기' : '👈 Tap for insights')
               : (hotKeywords.length > 0 
-                  ? (countryConfig.languageCode === 'ko' ? '👈 손을 눌러 핫토픽 확인' : '👈 Tap hand for hot topics')
+                  ? (countryConfig.languageCode === 'ko' ? '👈 탭해서 핫토픽 확인' : '👈 Tap for hot topics')
                   : t('placeholder'))
           }
           rows={1}
