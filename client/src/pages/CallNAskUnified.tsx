@@ -34,6 +34,7 @@ import { FearGreedGauge } from "@/components/FearGreedGauge";
 import { MarketTickerBar } from "@/components/MarketTickerBar";
 import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
 import { PixelHand } from "@/components/ui/PixelHand";
+import { OnboardingModal } from "@/components/OnboardingModal";
 import type { SuggestedQuestion, ProvokerQueueItem, QuestionSource } from "@/types/news";
 import { isValidProvokerQuestion, getTextFingerprint } from "@/types/news";
 import { 
@@ -4948,7 +4949,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   );
 
   return (
-    <div className="h-[100dvh] grid grid-rows-[auto_1fr_auto] bg-slate-950 overflow-x-hidden">
+    <>
+      {/* 🎭 Onboarding Modal - First-time visitor welcome */}
+      <OnboardingModal />
+      
+      <div className="h-[100dvh] grid grid-rows-[auto_1fr_auto] bg-slate-950 overflow-x-hidden">
       {/* 1. 상단 Hero 영역 - Terminal Style (고정: 스크롤 영향 없음) */}
       <div className="sticky top-0 z-50 border-b border-slate-800 bg-slate-900">
         <div className="px-4 py-4 space-y-4 max-w-6xl mx-auto">
@@ -7141,5 +7146,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       </Drawer>
 
     </div>
+    </>
   );
 }
