@@ -4189,12 +4189,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     };
     
     if (newsCardSnapshot) {
-      // 🎯 Step 207 Fix: insightContext가 실제로 존재하고, 사용자 질문(input)과 다를 때만 context briefing 표시
-      // 이전에는 insightContext || title 폴백으로 인해 사용자 질문과 동일한 내용이 중복 표시됨
-      const contextContent = newsCardSnapshot.insightContext;
+      // 🎯 Step 208 Fix: 뉴스 배경 요약을 context briefing으로 표시
+      // 우선순위: insightContext → briefingA+briefingB 조합 → 표시 안함
+      // 단, 사용자 질문과 동일한 내용이면 중복 방지를 위해 표시하지 않음
+      let contextContent = newsCardSnapshot.insightContext;
+      
+      // insightContext가 없으면 briefingA/briefingB 조합 사용
+      if (!contextContent && (newsCardSnapshot.briefingA || newsCardSnapshot.briefingB)) {
+        const parts: string[] = [];
+        if (newsCardSnapshot.briefingA) parts.push(`찬성: ${newsCardSnapshot.briefingA}`);
+        if (newsCardSnapshot.briefingB) parts.push(`반대: ${newsCardSnapshot.briefingB}`);
+        contextContent = parts.join(' | ');
+      }
+      
       const shouldShowBriefing = contextContent && contextContent.trim() !== input.trim();
       
-      console.log('[🎯 Step 207 DEBUG] contextContent:', contextContent?.slice(0, 50), 'shouldShowBriefing:', shouldShowBriefing);
+      console.log('[🎯 Step 208 DEBUG] contextContent:', contextContent?.slice(0, 50), 'shouldShowBriefing:', shouldShowBriefing);
       
       if (shouldShowBriefing) {
         const contextBriefingMessage: Message = {
