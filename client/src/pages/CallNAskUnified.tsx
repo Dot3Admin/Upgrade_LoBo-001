@@ -4035,11 +4035,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setCurrentDeepDiveQuestions(null);
     }
     
-    // 🎯 계층형 질문 시스템: 질문 제출 시 hierarchical questions 정리
-    // 하위 질문 사용 후 SSE로 새로운 추천 질문을 받을 수 있도록 함
-    sessionStorage.removeItem(`summon_hierarchical_questions_${embedCode}`);
-    setHierarchicalQuestionsActive(false);
-    console.log('[🎯 Hierarchical] Cleared on question submission - SSE suggestions now enabled');
+    // 🎯 계층형 질문 시스템: 질문 제출 시 hierarchical questions 유지
+    // DB 하위 질문은 팔로업 팝오버에서 계속 표시되어야 함
+    // SSE에서 새로운 suggested_questions가 도착할 때만 정리됨 (ref 체크로 무시)
+    // sessionStorage 및 상태는 유지하여 팔로업 시 카테고리 레이블 없이 표시
+    console.log('[🎯 Hierarchical] Keeping hierarchical questions for follow-up display');
     
     // 🎯 Step 13: 뉴스 카테고리 업데이트 (newsCardSnapshot.section에서 추출)
     if (newsCardSnapshot?.section) {
@@ -5176,7 +5176,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         setCurrentNewsForBetting(news);
                         setStockQuoteData(null);
                         setMessageInput(card.title);
-                        // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장
+                        // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장 + 상태 설정
                         if (news.subQuestions && news.subQuestions.length > 0) {
                           sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
                             parentQuestion: news.title,
@@ -5185,9 +5185,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           }));
                           console.log('[🎯 Hierarchical] Saved DB subQuestions for news card:', news.title, news.subQuestions.length, 'items');
                           setCurrentSuggestedQuestions(news.subQuestions);
+                          setHierarchicalQuestionsActive(true);
+                          hierarchicalQuestionsActiveRef.current = true;
                         } else {
                           sessionStorage.removeItem(`summon_hierarchical_questions_${embedCode}`);
                           setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                          setHierarchicalQuestionsActive(false);
+                          hierarchicalQuestionsActiveRef.current = false;
                         }
                         const deepDive = news.deepDiveQuestions || null;
                         console.log('[🔍 DEEP-DIVE DEBUG] StockArena click - news.deepDiveQuestions:', deepDive);
@@ -5349,7 +5353,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       setCurrentNewsForBetting(news);
                                       setStockQuoteData(null);
                                       setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
-                                      // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장
+                                      // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장 + 상태 설정
                                       if (news.subQuestions && news.subQuestions.length > 0) {
                                         sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
                                           parentQuestion: news.title,
@@ -5358,9 +5362,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         }));
                                         console.log('[🎯 Hierarchical] Saved DB subQuestions for compact list:', news.title, news.subQuestions.length, 'items');
                                         setCurrentSuggestedQuestions(news.subQuestions);
+                                        setHierarchicalQuestionsActive(true);
+                                        hierarchicalQuestionsActiveRef.current = true;
                                       } else {
                                         sessionStorage.removeItem(`summon_hierarchical_questions_${embedCode}`);
                                         setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                                        setHierarchicalQuestionsActive(false);
+                                        hierarchicalQuestionsActiveRef.current = false;
                                       }
                                       console.log('[🔍 DEEP-DIVE DEBUG] Compact list click - news.deepDiveQuestions:', (news as any).deepDiveQuestions);
                                       setCurrentDeepDiveQuestions((news as any).deepDiveQuestions || null);
@@ -5496,7 +5504,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 setCurrentNewsForBetting(news);
                                 setStockQuoteData(null);
                                 setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
-                                // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장
+                                // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장 + 상태 설정
                                 if (news.subQuestions && news.subQuestions.length > 0) {
                                   sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
                                     parentQuestion: news.title,
@@ -5505,9 +5513,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   }));
                                   console.log('[🎯 Hierarchical] Saved DB subQuestions for grid:', news.title, news.subQuestions.length, 'items');
                                   setCurrentSuggestedQuestions(news.subQuestions);
+                                  setHierarchicalQuestionsActive(true);
+                                  hierarchicalQuestionsActiveRef.current = true;
                                 } else {
                                   sessionStorage.removeItem(`summon_hierarchical_questions_${embedCode}`);
                                   setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                                  setHierarchicalQuestionsActive(false);
+                                  hierarchicalQuestionsActiveRef.current = false;
                                 }
                                 const deepDive = news.deepDiveQuestions || null;
                                 console.log('[🔍 DEEP-DIVE DEBUG] Grid click - news.deepDiveQuestions:', deepDive);
