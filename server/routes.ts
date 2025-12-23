@@ -31,7 +31,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes } from '@shared/schema';
 import { db } from './db';
 import { eq, and, desc, sql, gte, lt, isNotNull, like } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
@@ -14834,6 +14834,147 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     } catch (error: any) {
       console.error('[❌ FORK] 세션 Fork 실패:', error);
       res.status(500).json({ message: '세션 Fork 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // ❤️ POST /api/messages/:messageId/like - 메시지 좋아요 토글
+  app.post('/api/messages/:messageId/like', async (req, res) => {
+    try {
+      const messageId = parseInt(req.params.messageId);
+      const { sessionId } = req.body;
+      
+      if (!sessionId) {
+        return res.status(400).json({ message: 'sessionId is required' });
+      }
+      
+      console.log('[❤️ LIKE] 좋아요 토글 요청:', { messageId, sessionId });
+      
+      // 1. 메시지 조회
+      const [message] = await db
+        .select()
+        .from(groupChatMessages)
+        .where(eq(groupChatMessages.id, messageId))
+        .limit(1);
+        
+      if (!message) {
+        return res.status(404).json({ message: '메시지를 찾을 수 없습니다.' });
+      }
+      
+      // 2. 기존 좋아요 확인
+      const [existingLike] = await db
+        .select()
+        .from(messageLikes)
+        .where(
+          and(
+            eq(messageLikes.messageId, messageId),
+            eq(messageLikes.sessionId, sessionId)
+          )
+        )
+        .limit(1);
+      
+      let isLiked: boolean;
+      let newLikeCount: number;
+      
+      if (existingLike) {
+        // 3a. 좋아요 취소
+        await db.delete(messageLikes).where(eq(messageLikes.id, existingLike.id));
+        newLikeCount = Math.max(0, (message.likeCount || 0) - 1);
+        await db
+          .update(groupChatMessages)
+          .set({ likeCount: newLikeCount })
+          .where(eq(groupChatMessages.id, messageId));
+        isLiked = false;
+        console.log('[💔 UNLIKE] 좋아요 취소:', { messageId, newLikeCount });
+      } else {
+        // 3b. 좋아요 추가
+        await db.insert(messageLikes).values({
+          messageId,
+          sessionId,
+          agentName: message.agentName,
+        });
+        newLikeCount = (message.likeCount || 0) + 1;
+        await db
+          .update(groupChatMessages)
+          .set({ likeCount: newLikeCount })
+          .where(eq(groupChatMessages.id, messageId));
+        isLiked = true;
+        console.log('[❤️ LIKED] 좋아요 추가:', { messageId, newLikeCount });
+      }
+      
+      res.json({ 
+        success: true, 
+        isLiked, 
+        likeCount: newLikeCount,
+        messageId 
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ LIKE] 좋아요 처리 실패:', error);
+      res.status(500).json({ message: '좋아요 처리 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // ❤️ GET /api/characters/:agentName/total-likes - 캐릭터 누적 좋아요 조회
+  app.get('/api/characters/:agentName/total-likes', async (req, res) => {
+    try {
+      const { agentName } = req.params;
+      
+      // messageLikes 테이블에서 해당 캐릭터의 총 좋아요 수 계산
+      const [result] = await db
+        .select({ totalLikes: sql<number>`count(*)` })
+        .from(messageLikes)
+        .where(eq(messageLikes.agentName, agentName));
+      
+      res.json({ 
+        agentName, 
+        totalLikes: result?.totalLikes || 0 
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ TOTAL LIKES] 조회 실패:', error);
+      res.status(500).json({ message: '누적 좋아요 조회 실패' });
+    }
+  });
+  
+  // ❤️ GET /api/messages/likes-status - 다수 메시지의 좋아요 상태 조회
+  app.get('/api/messages/likes-status', async (req, res) => {
+    try {
+      const { messageIds, sessionId } = req.query;
+      
+      if (!messageIds || !sessionId) {
+        return res.status(400).json({ message: 'messageIds and sessionId required' });
+      }
+      
+      const ids = (messageIds as string).split(',').map(id => parseInt(id)).filter(id => !isNaN(id));
+      
+      if (ids.length === 0) {
+        return res.json({ likes: {} });
+      }
+      
+      // 해당 세션의 좋아요 목록 조회
+      const userLikes = await db
+        .select({ messageId: messageLikes.messageId })
+        .from(messageLikes)
+        .where(
+          and(
+            eq(messageLikes.sessionId, sessionId as string),
+            sql`${messageLikes.messageId} IN (${sql.join(ids.map(id => sql`${id}`), sql`, `)})`
+          )
+        );
+      
+      const likedMessageIds = new Set(userLikes.map(l => l.messageId));
+      
+      // 결과 맵 생성
+      const likes: Record<number, boolean> = {};
+      ids.forEach(id => {
+        likes[id] = likedMessageIds.has(id);
+      });
+      
+      res.json({ likes });
+      
+    } catch (error: any) {
+      console.error('[❌ LIKES STATUS] 조회 실패:', error);
+      res.status(500).json({ message: '좋아요 상태 조회 실패' });
     }
   });
   
