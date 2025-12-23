@@ -5237,29 +5237,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           <div className="flex flex-col flex-1 overflow-hidden bg-slate-950">
             {/* 📰 고정 프레임: 섹션 탭 (Hero는 상단 헤더에 이미 있음) */}
             <div className="flex-shrink-0 bg-slate-900 border-b border-slate-800 px-4 pt-4 pb-3">
-              {/* 섹션 헤더 - 미니멀 + Ghost Wallet */}
-              <div className="flex items-center justify-between mb-3 max-w-6xl mx-auto">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-cyan-500"></div>
-                  <span className="text-xs font-mono uppercase tracking-widest text-slate-400">
-                    Live Topics
-                  </span>
-                </div>
-                <div className="flex items-center gap-3">
-                  {/* 🎰 Ghost Wallet Header */}
-                  <GhostWalletHeader 
-                    onHistoryClick={() => setShowBetHistory(true)}
-                    languageCode={countryConfig.languageCode}
-                  />
-                  {newsData?.cacheStatus?.lastUpdated && (
-                    <span className="text-xs font-mono text-slate-500 hidden sm:inline">
-                      {new Date(newsData.cacheStatus.lastUpdated).toLocaleTimeString(t('locale'), { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* 📰 NEW: 5-Category Tabs */}
+              {/* 📰 5-Category Tabs */}
               <div 
                 ref={newsSectionRef}
                 className="overflow-x-auto scrollbar-hide -mx-4 px-4"
