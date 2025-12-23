@@ -18,14 +18,26 @@ const PixelDatabaseIcon = () => (
   </svg>
 );
 
-const PixelGavelIcon = () => (
+const PixelMicrophoneIcon = () => (
   <svg viewBox="0 0 16 16" className="mx-auto w-10 h-10 sm:w-12 sm:h-12">
-    <rect x="6" y="1" width="4" height="3" fill="#A855F7" />
-    <rect x="7" y="4" width="2" height="6" fill="#8B5CF6" />
-    <rect x="4" y="10" width="8" height="2" fill="#7C3AED" />
-    <rect x="3" y="12" width="10" height="2" fill="#6D28D9" />
-    <rect x="6" y="1" width="1" height="1" fill="#FFFFFF" opacity="0.4" />
-    <rect x="4" y="10" width="2" height="1" fill="#FFFFFF" opacity="0.3" />
+    {/* Microphone head */}
+    <rect x="5" y="1" width="6" height="5" fill="#A855F7" />
+    <rect x="6" y="1" width="4" height="1" fill="#C084FC" />
+    {/* Microphone grille lines */}
+    <rect x="6" y="2" width="4" height="1" fill="#7C3AED" />
+    <rect x="6" y="4" width="4" height="1" fill="#7C3AED" />
+    {/* Microphone body/stand */}
+    <rect x="7" y="6" width="2" height="3" fill="#8B5CF6" />
+    {/* Microphone base arc */}
+    <rect x="4" y="9" width="1" height="2" fill="#6D28D9" />
+    <rect x="11" y="9" width="1" height="2" fill="#6D28D9" />
+    <rect x="5" y="11" width="6" height="1" fill="#6D28D9" />
+    {/* Stand pole */}
+    <rect x="7" y="12" width="2" height="2" fill="#5B21B6" />
+    {/* Base */}
+    <rect x="5" y="14" width="6" height="1" fill="#4C1D95" />
+    {/* Highlight */}
+    <rect x="5" y="1" width="1" height="1" fill="#FFFFFF" opacity="0.4" />
   </svg>
 );
 
@@ -71,9 +83,9 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
       accentColor: '#00D9FF',
     },
     {
-      icon: <PixelGavelIcon />,
-      title: 'Protected by the First Amendment',
-      description: '"Empowering discourse through digital parody and satire." We analyze and satirize public figures to foster deeper understanding and healthy debate, fully protected under the spirit of free expression.',
+      icon: <PixelMicrophoneIcon />,
+      title: 'Direct Perspective Beyond Media Bias',
+      description: '"Access the unfiltered logic of public figures, free from gatekeepers." Our mission is to reconstruct a figure\'s stance based on their own public records, bypassing traditional media bias. SUMMON is not designed to disparage; it is a technical tool to help users understand a person\'s philosophy through synthetic reasoning.',
       accentColor: '#A855F7',
     },
     {
@@ -231,8 +243,8 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                 data-testid="onboarding-disclaimer"
               >
                 <span className="font-semibold">Disclaimer:</span> SUMMON is an independent AI research project. 
-                These personas are 8-bit simulations based on public data and are not affiliated with, 
-                or endorsed by, the actual individuals. By entering, you agree to our Terms of Service.
+                Responses are generated via synthetic reasoning and may contain probabilistic inferences. 
+                These are not factual quotes but are intended for analytical purposes. By entering, you agree to these terms.
               </motion.p>
 
               {/* CTA Button */}
