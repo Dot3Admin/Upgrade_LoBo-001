@@ -5011,13 +5011,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             setMessageInput(e.target.value);
             if (e.target.value.length === 0) {
               setShowUnverifiedBadge(false);
+              // 🎯 입력이 비어지면 높이 초기화
+              e.target.style.height = '48px';
+            } else {
+              // 🎯 자동 높이 조절 - requestAnimationFrame으로 레이아웃 계산 보장
+              requestAnimationFrame(() => {
+                const textarea = e.target;
+                textarea.style.height = '48px'; // 먼저 최소 높이로 리셋
+                const maxHeight = 120; // 최대 5줄 정도
+                const newHeight = Math.min(textarea.scrollHeight, maxHeight);
+                textarea.style.height = `${newHeight}px`;
+              });
             }
-            // 🎯 자동 높이 조절
-            const textarea = e.target;
-            textarea.style.height = 'auto';
-            const maxHeight = 120; // 최대 5줄 정도
-            const newHeight = Math.min(textarea.scrollHeight, maxHeight);
-            textarea.style.height = `${newHeight}px`;
           }}
           placeholder={
             isFollowUp 
@@ -5027,8 +5032,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 : t('placeholder')
           }
           rows={1}
-          className="flex-1 w-full min-h-[48px] py-3 px-3 text-base font-mono bg-slate-800 border border-slate-700 rounded-md text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 focus:outline-none resize-none"
-          style={{ overflowY: 'auto' }}
+          className="w-full py-3 px-3 text-base font-mono bg-slate-800 border border-slate-700 rounded-md text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 focus:outline-none resize-none"
+          style={{ height: '48px', maxHeight: '120px', overflowY: 'auto' }}
           disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
           data-testid="input-message"
           aria-label={isFollowUp ? "추가 질문 입력" : "질문 입력"}
