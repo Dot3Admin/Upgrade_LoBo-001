@@ -5407,7 +5407,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   <p className="text-lg font-bold text-white mb-2 line-clamp-2">
                                     {recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title)}
                                   </p>
-                                  <p className="text-sm text-slate-400 line-clamp-2">
+                                  <p className="text-sm text-slate-400 line-clamp-3">
                                     {recommendedNews.description || recommendedNews.verdictQuestion}
                                   </p>
                                 </div>
@@ -5489,7 +5489,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   {news.transformedTitle || cleanNewsTitle(news.title)}
                                 </p>
                                 
-                                <p className="text-[16px] text-slate-400 line-clamp-2 leading-[1.6]">
+                                <p className="text-[16px] text-slate-400 line-clamp-3 leading-[1.6]">
                                   {news.description || news.verdictQuestion}
                                 </p>
                               </div>
