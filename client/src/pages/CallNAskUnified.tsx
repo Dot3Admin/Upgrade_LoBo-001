@@ -1255,33 +1255,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     };
   }, [embedCode]);
   
-  // ❤️ 스피커 칩 변경 시 캐릭터 누적 좋아요 수 조회
-  useEffect(() => {
-    if (speakerChips.length === 0) return;
-    
-    const fetchCharacterLikes = async () => {
-      const newLikes: Record<string, number> = {};
-      
-      for (const speaker of speakerChips) {
-        try {
-          const response = await fetch(`/api/characters/${encodeURIComponent(speaker.name)}/total-likes`);
-          if (response.ok) {
-            const data = await response.json();
-            // 🔧 Fix: 0인 값도 저장하여 unlike 시 UI가 올바르게 업데이트되도록
-            newLikes[speaker.name] = data.totalLikes || 0;
-          }
-        } catch (error) {
-          // 조용히 실패 (필수 기능 아님)
-        }
-      }
-      
-      // 🔧 Fix: 0이든 양수든 항상 상태 업데이트
-      setCharacterTotalLikes(prev => ({ ...prev, ...newLikes }));
-    };
-    
-    fetchCharacterLikes();
-  }, [speakerChips.map(s => s.name).join(',')]);
-  
   // 📚 Pending sources 저장소 (메시지가 아직 없을 때 잠시 보관)
   const pendingSourcesRef = useRef<Map<number, Array<{ url: string; title?: string; snippet?: string }>>>(new Map());
   
@@ -1704,6 +1677,32 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     return () => clearTimeout(timer);
   }, [speakerChips]);
+  
+  // ❤️ 스피커 칩 변경 시 캐릭터 누적 좋아요 수 조회
+  const speakerChipNames = speakerChips.map(s => s.name).join(',');
+  useEffect(() => {
+    if (speakerChips.length === 0) return;
+    
+    const fetchCharacterLikes = async () => {
+      const newLikes: Record<string, number> = {};
+      
+      for (const speaker of speakerChips) {
+        try {
+          const response = await fetch(`/api/characters/${encodeURIComponent(speaker.name)}/total-likes`);
+          if (response.ok) {
+            const data = await response.json();
+            newLikes[speaker.name] = data.totalLikes || 0;
+          }
+        } catch (error) {
+          // 조용히 실패 (필수 기능 아님)
+        }
+      }
+      
+      setCharacterTotalLikes(prev => ({ ...prev, ...newLikes }));
+    };
+    
+    fetchCharacterLikes();
+  }, [speakerChipNames]);
   
   // 🎯 Step 16: Teaser Carousel 표시 트리거 - 3개 이상 메시지 + 로딩 완료 시
   // 🔧 Task 2: displayedMessages 참조를 useMemo로 안정화
