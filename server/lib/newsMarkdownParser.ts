@@ -177,7 +177,8 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix
   }
   
   // Discussion Questions (한국어: SUMMON_추천_토론_질문, 영어: SUMMON_Recommended_Discussion_Questions)
-  const questionsMatch = fullText.match(/\*\*SUMMON[_\s]*(추천[_\s]*토론[_\s]*질문|Recommended[_\s]*Discussion[_\s]*Questions).*?\*\*\s*([\s\S]+?)(?=\n\*\*구글|\*\*Google|$)/);
+  // 🎯 Fix: \_로 이스케이프된 언더스코어도 매칭하도록 수정
+  const questionsMatch = fullText.match(/\*\*SUMMON[_\\\s]*(추천[_\\\s]*토론[_\\\s]*질문|Recommended[_\\\s]*Discussion[_\\\s]*Questions).*?\*\*\s*([\s\S]+?)(?=\n\*\*구글|\*\*Google|$)/);
   if (questionsMatch) {
     const questionsBlock = questionsMatch[2];
     const questionLines = questionsBlock.match(/\d+\.\s*"?([^"\n]+)"?(?=\n\s*\d+\.|\n\*\*|$)/gs);
@@ -228,7 +229,7 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix
     discussionQuestions,
     searchQuery,
     sources,
-    subQuestions: []
+    subQuestions: discussionQuestions // 🎯 일반 뉴스도 DB 질문으로 인식되도록 복사
   };
 }
 
