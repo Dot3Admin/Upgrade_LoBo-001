@@ -1626,11 +1626,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     speaker_icon: string;
     isExisting: boolean;
     isNew?: boolean;
+    // 🎯 Step 210: 점진적 활성화용 추가 필드
+    searchedEvidence?: { title: string; snippet: string; url: string }[];
+    useProxyCharacter?: boolean;
   }
   const [speakerChips, setSpeakerChips] = useState<RecommendedSpeaker[]>([]);
   const [loadingSpeakers, setLoadingSpeakers] = useState(false);
   const [expandingSpeaker, setExpandingSpeaker] = useState<string | null>(null);
   const [knowledgePoolId, setKnowledgePoolId] = useState<string | null>(null); // 🧠 Step 51 Fix: Deep Search용 Pool ID
+  
+  // 🎯 Step 210: 스피커 칩 점진적 활성화 시스템
+  // clickCounts: 스피커별 클릭 횟수 추적
+  // activatedSpeakers: 검색 후 자료 발견된 스피커 (밝게 전환)
+  // searchingSpeaker: 현재 검색 중인 스피커
+  const [speakerClickCounts, setSpeakerClickCounts] = useState<Record<string, number>>({});
+  const [activatedSpeakers, setActivatedSpeakers] = useState<Set<string>>(new Set());
+  const [searchingSpeaker, setSearchingSpeaker] = useState<string | null>(null);
   
   // 🆕 Step 113: NEW 뱃지 5초 후 자동 숨김
   useEffect(() => {
@@ -3761,7 +3772,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             isExisting: speaker.isExisting,
             chatHistory,  // 🎭 대화 히스토리 전송
             poolId: knowledgePoolId,  // 🧠 Step 51 Fix: Deep Search용 Pool ID 전달
-            question: lastDebateQuestion  // 🧠 Step 51 Fix: Deep Search용 원래 질문 전달
+            question: lastDebateQuestion,  // 🧠 Step 51 Fix: Deep Search용 원래 질문 전달
+            // 🎯 Step 210: 점진적 활성화용 추가 파라미터
+            searchedEvidence: speaker.searchedEvidence,
+            useProxyCharacter: speaker.useProxyCharacter
           }),
           signal: controller.signal,
         });
@@ -3969,18 +3983,110 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [messages, isWaitingForResponse, groupChatId, sendMessageMutation.isPending, scenarioMutation.isPending, speakerChips.length, loadingSpeakers]);
 
-  const handleSpeakerChipClick = (speaker: RecommendedSpeaker) => {
-    if (expandSpeakerMutation.isPending) return;
-    setIsWaitingForResponse(true); isWaitingForResponseRef.current = true;
-    // 🎯 Step 204 v13: 스피커 칩 클릭 시 스크롤 상태 리셋
-    userHasScrolledUpRef.current = false;
-    firstResponseReceivedRef.current = false;
-    const lastMsg = messages[messages.length - 1];
-    responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
-    isProgrammaticScrollRef.current = false;
-    scrollCountDuringLoadingRef.current = 0;
-    setExpandingSpeaker(speaker.name);
-    expandSpeakerMutation.mutate(speaker);
+  // 🎯 Step 210: 스피커 칩 점진적 활성화 클릭 핸들러
+  const handleSpeakerChipClick = async (speaker: RecommendedSpeaker) => {
+    if (expandSpeakerMutation.isPending || searchingSpeaker) return;
+    
+    // 현재 클릭 횟수 가져오기
+    const currentClickCount = speakerClickCounts[speaker.name] || 0;
+    const newClickCount = currentClickCount + 1;
+    
+    // 클릭 횟수 업데이트
+    setSpeakerClickCounts(prev => ({ ...prev, [speaker.name]: newClickCount }));
+    
+    // 카테고리 확인
+    const speakerCategory = speaker.title ? getRoleCategoryByKeyword(speaker.title) : null;
+    const isAlreadyActivated = activatedSpeakers.has(speaker.name);
+    
+    // 이미 활성화되었거나 카테고리가 있으면 기존 로직 실행
+    if (speakerCategory || isAlreadyActivated) {
+      setIsWaitingForResponse(true); isWaitingForResponseRef.current = true;
+      userHasScrolledUpRef.current = false;
+      firstResponseReceivedRef.current = false;
+      const lastMsg = messages[messages.length - 1];
+      responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
+      isProgrammaticScrollRef.current = false;
+      scrollCountDuringLoadingRef.current = 0;
+      setExpandingSpeaker(speaker.name);
+      expandSpeakerMutation.mutate(speaker);
+      return;
+    }
+    
+    // 🎯 Step 210: 비활성화 상태에서의 점진적 활성화 로직
+    if (newClickCount === 1) {
+      // 첫 번째 클릭: 기존 자료로 답변 시도
+      console.log(`[🎯 Step 210] First click on inactive speaker: ${speaker.name}, attempting response with existing data`);
+      setIsWaitingForResponse(true); isWaitingForResponseRef.current = true;
+      userHasScrolledUpRef.current = false;
+      firstResponseReceivedRef.current = false;
+      const lastMsg = messages[messages.length - 1];
+      responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
+      isProgrammaticScrollRef.current = false;
+      scrollCountDuringLoadingRef.current = 0;
+      setExpandingSpeaker(speaker.name);
+      // 기존 mutation 호출 (한 번 답변 시도)
+      expandSpeakerMutation.mutate(speaker);
+    } else if (newClickCount >= 2) {
+      // 두 번째 클릭: 해당 인물 관련 추가 검색 실행
+      console.log(`[🎯 Step 210] Second+ click on inactive speaker: ${speaker.name}, searching for related data...`);
+      setSearchingSpeaker(speaker.name);
+      
+      try {
+        const lastUserQuestion = messages
+          .filter(m => m.senderId !== null && m.senderId !== undefined)
+          .slice(-1)[0]?.content || '';
+        
+        const response = await fetch('/api/speaker-search', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            speakerName: speaker.name,
+            speakerTitle: speaker.title,
+            context: lastUserQuestion,
+            groupChatId: groupChatIdRef.current
+          })
+        });
+        
+        const result = await response.json();
+        
+        if (result.hasData) {
+          // 자료 발견 → 활성화 + 답변
+          console.log(`[🎯 Step 210] Data found for ${speaker.name}, activating and responding`);
+          setActivatedSpeakers(prev => new Set([...prev, speaker.name]));
+          setIsWaitingForResponse(true); isWaitingForResponseRef.current = true;
+          userHasScrolledUpRef.current = false;
+          firstResponseReceivedRef.current = false;
+          const lastMsg = messages[messages.length - 1];
+          responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
+          isProgrammaticScrollRef.current = false;
+          scrollCountDuringLoadingRef.current = 0;
+          setExpandingSpeaker(speaker.name);
+          // 검색된 자료와 함께 mutation 호출
+          expandSpeakerMutation.mutate({ ...speaker, searchedEvidence: result.evidence });
+        } else {
+          // 자료 없음 → 가상 캐릭터가 AI 추론 뱃지와 함께 대리 답변
+          console.log(`[🎯 Step 210] No data found for ${speaker.name}, proxy response with AI inference badge`);
+          setIsWaitingForResponse(true); isWaitingForResponseRef.current = true;
+          userHasScrolledUpRef.current = false;
+          firstResponseReceivedRef.current = false;
+          const lastMsg = messages[messages.length - 1];
+          responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
+          isProgrammaticScrollRef.current = false;
+          scrollCountDuringLoadingRef.current = 0;
+          setExpandingSpeaker(speaker.name);
+          // 프록시 모드로 mutation 호출
+          expandSpeakerMutation.mutate({ ...speaker, useProxyCharacter: true });
+        }
+      } catch (error) {
+        console.error(`[🎯 Step 210] Speaker search failed:`, error);
+        // 에러 시에도 프록시 모드로 폴백
+        setIsWaitingForResponse(true); isWaitingForResponseRef.current = true;
+        setExpandingSpeaker(speaker.name);
+        expandSpeakerMutation.mutate({ ...speaker, useProxyCharacter: true });
+      } finally {
+        setSearchingSpeaker(null);
+      }
+    }
   };
 
   // 📰 Step 47: 핵심 제출 로직 추출 (직접 호출 가능)
@@ -6588,6 +6694,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <div className="flex gap-3 min-w-max pr-4">
                     {speakerChips.map((speaker, idx) => {
                       const isExpanding = expandingSpeaker === speaker.name;
+                      const isSearching = searchingSpeaker === speaker.name;
                       const stanceColors: Record<string, { bg: string; border: string; text: string }> = {
                         'support': { bg: 'bg-blue-50 dark:bg-blue-900/20', border: 'border-blue-200 dark:border-blue-700', text: 'text-blue-700 dark:text-blue-300' },
                         'oppose': { bg: 'bg-red-50 dark:bg-red-900/20', border: 'border-red-200 dark:border-red-700', text: 'text-red-700 dark:text-red-300' },
@@ -6595,16 +6702,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         'authority': { bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-700', text: 'text-purple-700 dark:text-purple-300' }
                       };
                       
-                      // 🎯 Step 114: speaker.title 기반 availability 체크
+                      // 🎯 Step 114 + Step 210: speaker.title 기반 availability 체크 + 동적 활성화
                       const speakerCategory = speaker.title ? getRoleCategoryByKeyword(speaker.title) : null;
-                      const isAvailable = speakerCategory !== null;
+                      const isActivatedDynamically = activatedSpeakers.has(speaker.name);
+                      const isAvailable = speakerCategory !== null || isActivatedDynamically;
+                      const clickCount = speakerClickCounts[speaker.name] || 0;
                       
-                      // 비활성화 상태면 회색 스타일 적용
+                      // 🎯 Step 210: 비활성화 상태여도 클릭 가능하지만 회색 스타일 적용
                       const colors = isAvailable 
                         ? (stanceColors[speaker.stance] || stanceColors['neutral'])
                         : { bg: 'bg-gray-100 dark:bg-gray-800', border: 'border-gray-300 dark:border-gray-600', text: 'text-gray-400 dark:text-gray-500' };
                       
-                      const tooltipText = isAvailable ? speaker.reason : '추가 정보 없음';
+                      // 🎯 Step 210: 클릭 횟수에 따른 툴팁 텍스트
+                      const tooltipText = isAvailable 
+                        ? speaker.reason 
+                        : clickCount === 0 
+                          ? '클릭하여 의견 요청' 
+                          : clickCount === 1 
+                            ? '다시 클릭하여 추가 검색' 
+                            : '검색 중...';
                       
                       return (
                         <button
@@ -6616,11 +6732,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               e.stopPropagation();
                               return;
                             }
-                            // 비활성화 상태면 클릭 무시
-                            if (!isAvailable) {
-                              e.preventDefault();
-                              return;
-                            }
+                            // 🎯 Step 210: 비활성화 상태여도 클릭 허용 (점진적 활성화)
                             // 🆕 Step 113: 클릭 시 NEW 뱃지 숨김
                             if (speaker.isNew) {
                               setSpeakerChips(prev => 
@@ -6629,23 +6741,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             }
                             handleSpeakerChipClick(speaker);
                           }}
-                          disabled={expandSpeakerMutation.isPending || !isAvailable}
+                          disabled={expandSpeakerMutation.isPending || isSearching}
                           className={`
                             flex-shrink-0 flex flex-col items-center px-4 py-2 rounded-xl text-sm
                             border transition-all duration-200 min-w-[90px]
                             ${colors.bg} ${colors.border}
                             ${!isAvailable 
-                              ? 'opacity-50 cursor-not-allowed' 
+                              ? 'opacity-60 hover:opacity-80 cursor-pointer' 
                               : speaker.isExisting 
                                 ? 'ring-2 ring-offset-1 ring-opacity-50 ring-current' 
                                 : 'opacity-80 hover:opacity-100'}
-                            ${isAvailable ? 'hover:shadow-md active:scale-95' : ''}
-                            disabled:cursor-not-allowed
+                            hover:shadow-md active:scale-95
+                            ${isSearching ? 'animate-pulse' : ''}
                           `}
                           data-testid={`speaker-chip-${idx}`}
                           title={tooltipText}
                         >
-                          {isExpanding ? (
+                          {isExpanding || isSearching ? (
                             <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                           ) : (
                             <>
@@ -6654,6 +6766,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 {speaker.speaker_icon}
                                 <span>{speaker.name}</span>
                                 {speaker.isExisting && <span className="text-xs opacity-70">✓</span>}
+                                {/* 🎯 Step 210: 동적 활성화된 스피커 표시 */}
+                                {isActivatedDynamically && !speakerCategory && (
+                                  <span className="ml-1 px-1 py-0.5 text-[8px] font-bold bg-green-500 text-white rounded">
+                                    ✓
+                                  </span>
+                                )}
                                 {speaker.isNew && (
                                   <span className="ml-1 px-1.5 py-0.5 text-[9px] font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-full animate-pulse">
                                     NEW

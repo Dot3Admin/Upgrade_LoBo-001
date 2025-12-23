@@ -3273,6 +3273,63 @@ JSON 형식으로 응답하세요:
     }
   });
 
+  // 🎯 Step 210: 스피커 관련 자료 검색 API (점진적 활성화용)
+  app.post('/api/speaker-search', async (req: any, res) => {
+    try {
+      const { speakerName, speakerTitle, context, groupChatId } = req.body;
+      
+      if (!speakerName) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "speakerName is required",
+          hasData: false
+        });
+      }
+      
+      console.log(`[🎯 Step 210] Speaker search: "${speakerName}" (${speakerTitle}) for context: "${context?.substring(0, 50)}..."`);
+      
+      // Google Custom Search API로 스피커 관련 자료 검색
+      const { performGoogleCustomSearch } = await import('./search/googleCustomSearch');
+      
+      // 검색 쿼리 구성: 스피커 이름 + 직책 + 컨텍스트
+      const searchQuery = `${speakerName} ${speakerTitle || ''} ${context || ''}`.trim();
+      const searchResults = await performGoogleCustomSearch(searchQuery, 5);
+      
+      if (searchResults && searchResults.length > 0) {
+        // 자료 발견
+        console.log(`[🎯 Step 210] Found ${searchResults.length} results for ${speakerName}`);
+        const evidence = searchResults.map((r: any) => ({
+          title: r.title || '',
+          snippet: r.snippet || '',
+          url: r.url || r.link || ''
+        }));
+        
+        res.json({
+          success: true,
+          hasData: true,
+          evidence,
+          speakerName
+        });
+      } else {
+        // 자료 없음
+        console.log(`[🎯 Step 210] No results found for ${speakerName}`);
+        res.json({
+          success: true,
+          hasData: false,
+          evidence: [],
+          speakerName
+        });
+      }
+    } catch (error: any) {
+      console.error(`[🎯 Step 210] Speaker search error:`, error);
+      res.status(500).json({
+        success: false,
+        hasData: false,
+        message: error?.message || 'Speaker search failed'
+      });
+    }
+  });
+
   // Generate expanded response from a specific speaker
   app.post('/api/verdict/expand-speaker', async (req: any, res) => {
     try {
@@ -3283,7 +3340,10 @@ JSON 형식으로 응답하세요:
         isExisting,
         question,
         chatHistory,  // 🎭 Step 46 Fix: 프론트엔드에서 전송한 대화 히스토리
-        poolId  // 🧠 Step 51 Fix: Knowledge Pool ID for Deep Search
+        poolId,  // 🧠 Step 51 Fix: Knowledge Pool ID for Deep Search
+        // 🎯 Step 210: 점진적 활성화용 추가 파라미터
+        searchedEvidence,
+        useProxyCharacter
       } = req.body;
 
       if (!groupChatId || !speakerName) {
@@ -3484,8 +3544,22 @@ JSON 형식으로 응답하세요:
       // 🎯 Step 60b: Store evidence for temporal context injection
       let verifiedEvidence: Array<{ quote: string; source: string; url: string }> = [];
       
+      // 🎯 Step 210: 클라이언트에서 전달받은 검색 자료가 있으면 사용
+      if (searchedEvidence && Array.isArray(searchedEvidence) && searchedEvidence.length > 0) {
+        console.log(`[🎯 Step 210] Using pre-searched evidence: ${searchedEvidence.length} items for ${speakerName}`);
+        verifiedEvidence = searchedEvidence.map((e: any) => ({
+          quote: e.snippet || e.title || '',
+          source: e.title || '',
+          url: e.url || ''
+        }));
+      }
+      // 🎯 Step 210: useProxyCharacter가 true면 프록시 모드 - 가상 캐릭터가 대리 답변
+      else if (useProxyCharacter) {
+        console.log(`[🎯 Step 210] Proxy mode activated for ${speakerName} - virtual character will respond`);
+        // 프록시 모드에서는 증거 검색을 건너뛰고 바로 AI 추론 모드로 진행
+      }
       // 🎯 Step 60a/60b: Fetch evidence for ALL speakers (verification for new, temporal context for all)
-      if (originalQuestion) {
+      else if (originalQuestion) {
         console.log(`[🎯 Step 60] Fetching evidence for ${isNewSpeaker ? 'NEW' : 'existing'} speaker: ${speakerName}`);
         
         try {
@@ -3532,14 +3606,22 @@ JSON 형식으로 응답하세요:
       
       // 🎯 Step 77: 증거 없는 새 발언자는 Inference Mode로 진행
       // requiresEvidence를 false로 설정하면 generateExpandedSpeakerResponse에서 inference 모드 활성화
-      const shouldRequireEvidence = isNewSpeaker && evidenceContext.length > 0;
-      if (isNewSpeaker && evidenceContext.length === 0) {
+      const shouldRequireEvidence = isNewSpeaker && evidenceContext.length > 0 && !useProxyCharacter;
+      
+      // 🎯 Step 210: 프록시 모드에서는 강제로 Inference Mode
+      if (useProxyCharacter) {
+        console.log(`[🎯 Step 210] ${speakerName}: PROXY MODE → forced INFERENCE (AI 추론 뱃지 표시)`);
+      } else if (isNewSpeaker && evidenceContext.length === 0) {
         console.log(`[🎯 Step 77] ${speakerName}: No evidence found → INFERENCE MODE activated (requiresEvidence=false)`);
       }
       
+      // 🎯 Step 210: 프록시 모드에서는 가상 캐릭터 이름으로 대체
+      const actualSpeakerName = useProxyCharacter ? `AI 분석가 (${speakerName} 관점)` : speakerName;
+      const actualSpeakerTitle = useProxyCharacter ? 'AI 추론 기반' : (speakerTitle || '');
+      
       const expandedResult = await generateExpandedSpeakerResponse(
-        speakerName,
-        speakerTitle || '',
+        actualSpeakerName,
+        actualSpeakerTitle,
         previousContext,
         originalQuestion,
         isExisting !== false, // 기본적으로 기존 발언자로 취급
@@ -3583,11 +3665,12 @@ JSON 형식으로 응답하세요:
         ? collectedSources.slice(0, 3)  // 최대 3개 출처 포함
         : null;
       
-      // 🎯 Step 76: Inferred일 때는 sources 제거 (인용 번호 표시 방지)
-      const finalSources = expandedResponse.metadata?.type === 'inferred' ? null : expandedSources;
+      // 🎯 Step 76 + Step 210: Inferred 또는 프록시 모드일 때 sources 제거 (인용 번호 표시 방지)
+      const finalSources = (expandedResponse.metadata?.type === 'inferred' || useProxyCharacter) ? null : expandedSources;
       
-      // 🎯 Step 85: isGrounded 필드 결정 (metadata.type 기반)
-      const isGrounded = expandedResponse.metadata?.type === 'grounded' ? true : 
+      // 🎯 Step 85 + Step 210: isGrounded 필드 결정 (metadata.type 기반, 프록시 모드는 강제 false)
+      const isGrounded = useProxyCharacter ? false :  // 🎯 Step 210: 프록시 모드는 항상 AI 추론
+                         expandedResponse.metadata?.type === 'grounded' ? true : 
                          expandedResponse.metadata?.type === 'inferred' ? false : null;
       
       // DB에 저장
