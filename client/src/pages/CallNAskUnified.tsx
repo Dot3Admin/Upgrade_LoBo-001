@@ -1255,6 +1255,35 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     };
   }, [embedCode]);
   
+  // ❤️ 스피커 칩 변경 시 캐릭터 누적 좋아요 수 조회
+  useEffect(() => {
+    if (speakerChips.length === 0) return;
+    
+    const fetchCharacterLikes = async () => {
+      const newLikes: Record<string, number> = {};
+      
+      for (const speaker of speakerChips) {
+        try {
+          const response = await fetch(`/api/characters/${encodeURIComponent(speaker.name)}/total-likes`);
+          if (response.ok) {
+            const data = await response.json();
+            if (data.totalLikes > 0) {
+              newLikes[speaker.name] = data.totalLikes;
+            }
+          }
+        } catch (error) {
+          // 조용히 실패 (필수 기능 아님)
+        }
+      }
+      
+      if (Object.keys(newLikes).length > 0) {
+        setCharacterTotalLikes(prev => ({ ...prev, ...newLikes }));
+      }
+    };
+    
+    fetchCharacterLikes();
+  }, [speakerChips.map(s => s.name).join(',')]);
+  
   // 📚 Pending sources 저장소 (메시지가 아직 없을 때 잠시 보관)
   const pendingSourcesRef = useRef<Map<number, Array<{ url: string; title?: string; snippet?: string }>>>(new Map());
   
@@ -6855,12 +6884,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   </span>
                                 )}
                               </span>
-                              {/* 직책 (아래) */}
-                              {speaker.title && (
-                                <span className="text-[10px] text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                                  {speaker.title}
-                                </span>
-                              )}
+                              {/* 직책 + 누적 좋아요 (아래) */}
+                              <div className="flex items-center gap-1">
+                                {speaker.title && (
+                                  <span className="text-[10px] text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                                    {speaker.title}
+                                  </span>
+                                )}
+                                {/* ❤️ 캐릭터 누적 좋아요 수 */}
+                                {(characterTotalLikes[speaker.name] || 0) > 0 && (
+                                  <span className="text-[10px] text-[#9CA3AF] flex items-center gap-0.5">
+                                    <span>♡</span>
+                                    <span>{characterTotalLikes[speaker.name]}</span>
+                                  </span>
+                                )}
+                              </div>
                             </>
                           )}
                         </button>
@@ -7381,7 +7419,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       <span className="text-lg">🎭</span>
                       <span className={`font-medium text-sm truncate ${colors.text}`}>{speaker.name}</span>
                     </div>
-                    <span className="text-[10px] text-slate-500 mt-1 line-clamp-1">{speaker.title}</span>
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <span className="text-[10px] text-slate-500 line-clamp-1">{speaker.title}</span>
+                      {/* ❤️ 캐릭터 누적 좋아요 수 */}
+                      {(characterTotalLikes[speaker.name] || 0) > 0 && (
+                        <span className="text-[10px] text-[#9CA3AF] flex items-center gap-0.5">
+                          <span>♡</span>
+                          <span>{characterTotalLikes[speaker.name]}</span>
+                        </span>
+                      )}
+                    </div>
                   </button>
                 );
               })}
