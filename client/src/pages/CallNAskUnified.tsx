@@ -4010,6 +4010,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       clearTimeout(suggestedQuestionsFallbackTimerRef.current);
     }
     suggestedQuestionsFallbackTimerRef.current = setTimeout(() => {
+      // 🎯 계층형 질문: hierarchicalQuestionsActive가 true면 폴백 적용하지 않음 (DB subQuestions 보존)
+      if (hierarchicalQuestionsActiveRef.current) {
+        console.log("[🎯 Hierarchical] Skipping fallback - DB subQuestions already active");
+        setIsAwaitingSuggestedQuestions(false);
+        return;
+      }
       if (activeRequestIdRef.current === newRequestId && isAwaitingSuggestedQuestions) {
         console.log("[SUGGESTED] fallback_safe_pool", { activeRequestId: newRequestId });
         // Safe Pool 3개 (임시 질문)
@@ -4025,7 +4031,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 🧹 Ghost Data Fix: 수동 입력 질문 시에만 이전 추천 질문 초기화 (cross-room bleed 방지)
     // Speaker chip 클릭 시에는 추천 질문 유지 (chip이 사라지면 안됨)
-    if (!isFromSpeakerChip) {
+    // 🎯 계층형 질문: hierarchicalQuestionsActive가 true일 때도 초기화하지 않음 (DB subQuestions 보존)
+    if (!isFromSpeakerChip && !hierarchicalQuestionsActiveRef.current) {
       console.log("[SUGGESTED] cleared", { activeRequestId: newRequestId });
       setSuggestedQuestion(null);
       setCurrentSuggestedQuestions([]);
@@ -4033,6 +4040,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 이전 뉴스 카드의 suggestedQuestions 및 deepDiveQuestions가 새 검색에 표시되는 것 방지
       setCurrentNewsForBetting(null);
       setCurrentDeepDiveQuestions(null);
+    } else if (hierarchicalQuestionsActiveRef.current) {
+      console.log("[🎯 Hierarchical] Skipping currentSuggestedQuestions reset - preserving DB subQuestions");
     }
     
     // 🎯 계층형 질문 시스템: 질문 제출 시 hierarchical questions 유지
