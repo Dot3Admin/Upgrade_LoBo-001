@@ -19279,11 +19279,15 @@ ${message || `Tell me about ${ticker}.`}
       }
       
       const content = req.file.buffer.toString('utf-8');
+      const filename = req.file.originalname || '';
+      
+      console.log(`[News Cards] 📄 Parsing file: ${filename}`);
       
       // QUESTIONS 카테고리는 별도 파서 사용 (Parent Question 형식)
+      // 파일명에서 날짜 추출하여 ID에 포함 (예: SP-1223-001)
       const parsed = category === 'QUESTIONS' 
-        ? parseQuestionsMarkdown(content)
-        : parseNewsMarkdown(content, category);
+        ? parseQuestionsMarkdown(content, filename)
+        : parseNewsMarkdown(content, category, filename);
       
       if (parsed.length === 0) {
         return res.status(400).json({ success: false, error: 'No valid cards found in file' });

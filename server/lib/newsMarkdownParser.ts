@@ -36,13 +36,36 @@ const CATEGORY_NAME_MAP: Record<string, NewsCategory> = {
   "질문": "QUESTIONS"
 };
 
-export function parseNewsMarkdown(content: string, defaultCategory: NewsCategory = "SPORTS"): ParsedNewsCard[] {
+/**
+ * 파일명에서 날짜를 추출하여 MMDD 형식으로 반환
+ * 지원 형식: "2024-12-23", "20241223", "12-23", "1223"
+ */
+function extractDateFromFilename(filename: string): string | null {
+  // YYYY-MM-DD 또는 YYYYMMDD 형식
+  const fullDateMatch = filename.match(/(\d{4})[-_]?(\d{2})[-_]?(\d{2})/);
+  if (fullDateMatch) {
+    return `${fullDateMatch[2]}${fullDateMatch[3]}`; // MMDD
+  }
+  
+  // MM-DD 또는 MMDD 형식 (4자리)
+  const shortDateMatch = filename.match(/(?:^|[^0-9])(\d{2})[-_]?(\d{2})(?:[^0-9]|$)/);
+  if (shortDateMatch) {
+    return `${shortDateMatch[1]}${shortDateMatch[2]}`; // MMDD
+  }
+  
+  return null;
+}
+
+export function parseNewsMarkdown(content: string, defaultCategory: NewsCategory = "SPORTS", filename?: string): ParsedNewsCard[] {
   const cards: ParsedNewsCard[] = [];
+  
+  // 파일명에서 날짜 추출
+  const datePrefix = filename ? extractDateFromFilename(filename) : null;
   
   const cardBlocks = content.split(/^###\s+/gm).filter(block => block.trim());
   
   for (const block of cardBlocks) {
-    const card = parseCardBlock(block, defaultCategory);
+    const card = parseCardBlock(block, defaultCategory, datePrefix);
     if (card) {
       cards.push(card);
     }
@@ -51,7 +74,7 @@ export function parseNewsMarkdown(content: string, defaultCategory: NewsCategory
   return cards;
 }
 
-function parseCardBlock(block: string, defaultCategory: NewsCategory): ParsedNewsCard | null {
+function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix?: string | null): ParsedNewsCard | null {
   const lines = block.split('\n');
   
   let categoryId = "";
@@ -67,16 +90,23 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory): ParsedNew
   let searchQuery: string | null = null;
   let sources: Array<{ name: string; url: string }> = [];
   
-  const headerMatch = lines[0].match(/\[(스포츠|정치|게임|KPOP|케이팝|엔터테인먼트|연예|질문)\s*\/\s*([A-Z]{2}-\d{3})\]/i);
+  // 헤더에서 ID 추출 (예: [스포츠 / SP-001] 또는 SP-001)
+  const headerMatch = lines[0].match(/\[(스포츠|정치|게임|KPOP|케이팝|엔터테인먼트|연예|질문)\s*\/\s*([A-Z]{2})-(\d{3})\]/i);
   if (headerMatch) {
     const catName = headerMatch[1];
-    categoryId = headerMatch[2];
+    const prefix = headerMatch[2];
+    const num = headerMatch[3];
+    // 날짜가 있으면 PREFIX-MMDD-NNN 형식, 없으면 PREFIX-NNN 형식
+    categoryId = datePrefix ? `${prefix}-${datePrefix}-${num}` : `${prefix}-${num}`;
     categoryName = CATEGORY_NAME_MAP[catName] || defaultCategory;
   } else {
     const idMatch = lines[0].match(/([A-Z]{2})-(\d{3})/);
     if (idMatch) {
-      categoryId = `${idMatch[1]}-${idMatch[2]}`;
-      categoryName = CATEGORY_PREFIX_MAP[idMatch[1]] || defaultCategory;
+      const prefix = idMatch[1];
+      const num = idMatch[2];
+      // 날짜가 있으면 PREFIX-MMDD-NNN 형식, 없으면 PREFIX-NNN 형식
+      categoryId = datePrefix ? `${prefix}-${datePrefix}-${num}` : `${prefix}-${num}`;
+      categoryName = CATEGORY_PREFIX_MAP[prefix] || defaultCategory;
     }
   }
   
@@ -224,8 +254,11 @@ export function convertToInsertNewsCard(parsed: ParsedNewsCard): InsertNewsCard 
  * ...
  * 10. [하위 질문 10]
  */
-export function parseQuestionsMarkdown(content: string): ParsedNewsCard[] {
+export function parseQuestionsMarkdown(content: string, filename?: string): ParsedNewsCard[] {
   const cards: ParsedNewsCard[] = [];
+  
+  // 파일명에서 날짜 추출
+  const datePrefix = filename ? extractDateFromFilename(filename) : null;
   
   // Parent Question 패턴으로 분리
   const parentPattern = /Parent Question\s*(\d+):\s*(.+?)(?=\nParent Question|\n*$)/gs;
@@ -255,8 +288,9 @@ export function parseQuestionsMarkdown(content: string): ParsedNewsCard[] {
       }
     }
     
-    // 카테고리 ID 생성 (QS-001, QS-002, ...)
-    const categoryId = `QS-${String(questionIndex).padStart(3, '0')}`;
+    // 카테고리 ID 생성: 날짜가 있으면 QS-MMDD-NNN, 없으면 QS-NNN
+    const numStr = String(questionIndex).padStart(3, '0');
+    const categoryId = datePrefix ? `QS-${datePrefix}-${numStr}` : `QS-${numStr}`;
     
     cards.push({
       categoryId,
