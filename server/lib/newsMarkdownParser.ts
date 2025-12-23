@@ -169,8 +169,8 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix
   }
   
   // Comments (한국어: 커뮤니티_베스트_댓글, 영어: Community_Best_Comments)
-  // 🎯 Fix: \_도 매칭
-  const commentsMatch = fullText.match(/\*\*(커뮤니티[_\\\s]*베스트[_\\\s]*댓글|Community[_\\\s]*Best[_\\\s]*Comments).*?\*\*\s*([\s\S]+?)(?=\n\*\*SUMMON|\*\*구글|\*\*Google|$)/);
+  // 🎯 Fix: `(10):**` 형식 지원
+  const commentsMatch = fullText.match(/\*\*(커뮤니티[_\\\s]*베스트[_\\\s]*댓글|Community[_\\\s]*Best[_\\\s]*Comments)[^:]*:\*\*\s*([\s\S]+?)(?=\n\*\*SUMMON|\n\*\*구글|\n\*\*[Gg]oogle|$)/);
   if (commentsMatch) {
     const commentsBlock = commentsMatch[2];
     const commentLines = commentsBlock.match(/\d+\.\s*"([^"]+)"/g);
@@ -183,8 +183,8 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix
   }
   
   // Discussion Questions (한국어: SUMMON_추천_토론_질문, 영어: SUMMON_Recommended_Discussion_Questions)
-  // 🎯 Fix: \_로 이스케이프된 언더스코어도 매칭하도록 수정
-  const questionsMatch = fullText.match(/\*\*SUMMON[_\\\s]*(추천[_\\\s]*토론[_\\\s]*질문|Recommended[_\\\s]*Discussion[_\\\s]*Questions).*?\*\*\s*([\s\S]+?)(?=\n\*\*구글|\*\*Google|$)/);
+  // 🎯 Fix: `(10):**` 형식 지원 - 마지막에 `:` 뒤에 줄바꿈으로 끝남
+  const questionsMatch = fullText.match(/\*\*SUMMON[_\\\s]*(추천[_\\\s]*토론[_\\\s]*질문|Recommended[_\\\s]*Discussion[_\\\s]*Questions)[^:]*:\*\*\s*([\s\S]+?)(?=\n\*\*[Gg]oogle|\n\*\*구글|$)/);
   if (questionsMatch) {
     const questionsBlock = questionsMatch[2];
     const questionLines = questionsBlock.match(/\d+\.\s*"?([^"\n]+)"?(?=\n\s*\d+\.|\n\*\*|$)/gs);
@@ -203,8 +203,8 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix
   }
   
   // Sources (한국어: 출처_및_관련_뉴스, 영어: Sources_and_Related_News)
-  // 🎯 Fix: \_도 매칭
-  const sourcesMatch = fullText.match(/\*\*(출처[_\\\s]*및[_\\\s]*관련[_\\\s]*뉴스|Sources[_\\\s]*and[_\\\s]*Related[_\\\s]*News).*?\*\*\s*([\s\S]+?)(?=\n---|\n###|$)/);
+  // 🎯 Fix: `(5):**` 형식 지원
+  const sourcesMatch = fullText.match(/\*\*(출처[_\\\s]*및[_\\\s]*관련[_\\\s]*뉴스|Sources[_\\\s]*and[_\\\s]*Related[_\\\s]*News)[^:]*:\*\*\s*([\s\S]+?)(?=\n---|\n###|$)/);
   if (sourcesMatch) {
     const sourcesBlock = sourcesMatch[2];
     const sourceLines = sourcesBlock.match(/\d+\.\s*\[([^\]]+)\][^\[]*\|\s*\[?(https?:\/\/[^\s\]\)]+)/g);
