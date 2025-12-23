@@ -5003,7 +5003,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       )}
       
       {/* 입력창 래퍼 - Auto-Provoker 고스트 텍스트 지원 */}
-      <div className="relative flex-1">
+      <div className="relative flex-1 flex items-end">
         <textarea
           ref={mainInputRef}
           value={messageInput}
@@ -5016,11 +5016,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             const textarea = e.target;
             textarea.style.height = 'auto';
             const maxHeight = 120; // 최대 5줄 정도
-            textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
+            const newHeight = Math.min(textarea.scrollHeight, maxHeight);
+            textarea.style.height = `${newHeight}px`;
           }}
-          placeholder=""
+          placeholder={
+            isFollowUp 
+              ? t('followUpPlaceholder') 
+              : (!isUserTypingInMain && autoProvokerGhostText) 
+                ? '' 
+                : t('placeholder')
+          }
           rows={1}
-          className="flex-1 w-full min-h-[48px] py-3 px-3 text-base font-mono bg-slate-800 border border-slate-700 rounded-md text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 focus:outline-none resize-none overflow-hidden"
+          className="flex-1 w-full min-h-[48px] py-3 px-3 text-base font-mono bg-slate-800 border border-slate-700 rounded-md text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 focus:outline-none resize-none"
+          style={{ overflowY: 'auto' }}
           disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
           data-testid="input-message"
           aria-label={isFollowUp ? "추가 질문 입력" : "질문 입력"}
@@ -5038,9 +5046,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           }}
         />
         
-        {/* 🎯 Auto-Provoker: 타이핑 애니메이션 고스트 텍스트 (HOME 모드만) */}
-        {!isFollowUp && !isUserTypingInMain && autoProvokerGhostText && (
-          <div className="absolute inset-0 flex items-center px-3 pointer-events-none overflow-hidden">
+        {/* 🎯 Auto-Provoker: 타이핑 애니메이션 고스트 텍스트 (HOME 모드만, 입력 없을 때만) */}
+        {!isFollowUp && !messageInput && !isUserTypingInMain && autoProvokerGhostText && (
+          <div className="absolute left-0 top-0 h-[48px] flex items-center px-3 pointer-events-none overflow-hidden">
             <span className={`text-base font-mono truncate ${
               autoProvokerPhase === 'typing' || autoProvokerPhase === 'pausing' 
                 ? 'text-cyan-400/80' 
@@ -5050,24 +5058,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {autoProvokerPhase === 'typing' && (
                 <span className="inline-block w-0.5 h-5 bg-cyan-400 ml-0.5 animate-pulse" />
               )}
-            </span>
-          </div>
-        )}
-        
-        {/* 기본 placeholder (타이핑 중이거나 고스트 텍스트 없을 때) */}
-        {!isFollowUp && !isUserTypingInMain && !autoProvokerGhostText && (
-          <div className="absolute inset-0 flex items-center px-3 pointer-events-none">
-            <span className="text-base font-mono text-slate-500/60 truncate">
-              {t('placeholder')}
-            </span>
-          </div>
-        )}
-        
-        {/* 채팅 모드 placeholder */}
-        {isFollowUp && !messageInput && (
-          <div className="absolute inset-0 flex items-center px-3 pointer-events-none">
-            <span className="text-base font-mono text-slate-500/60 truncate">
-              {t('followUpPlaceholder')}
             </span>
           </div>
         )}
