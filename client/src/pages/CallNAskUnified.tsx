@@ -5214,10 +5214,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {/* 🎯 Step 206: 통합 고지 바 (모바일) - 탭하면 Bottom Sheet 열림 */}
               <button
                 onClick={() => setShowDisclaimerSheet(true)}
-                className="flex-1 sm:hidden flex items-center justify-center px-2 py-2 text-[10px] font-medium text-slate-400 cursor-pointer hover:text-slate-300 transition-colors whitespace-nowrap tracking-tighter"
+                className="flex-1 sm:hidden flex flex-col items-center justify-center px-2 py-1.5 text-xs font-medium text-slate-600 cursor-pointer hover:text-slate-500 transition-colors"
                 data-testid="button-disclaimer"
               >
-                ⓘ AI Sim • Simulated Perspectives • Tap for Details
+                <span>ⓘ AI Sim • Simulated Perspectives</span>
+                <span className="text-[10px]">Tap for Details</span>
               </button>
               
               {/* 🎭 Step 206: 관점 버튼 (모바일) - 탭하면 오버레이 열림 */}
