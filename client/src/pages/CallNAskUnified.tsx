@@ -1077,6 +1077,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const isProcessingQueueRef = useRef<boolean>(false);
   const lastDisplayedIdRef = useRef<number>(0);
   
+  // ❤️ 좋아요 상태 관리 (낙관적 업데이트용)
+  const [messageLikesState, setMessageLikesState] = useState<Record<number, { isLiked: boolean; count: number }>>({});
+  const [characterTotalLikes, setCharacterTotalLikes] = useState<Record<string, number>>({});
+  
   // 🎯 Step 13: Hybrid Contextual Summoning (SmartChip only - NodeBar removed)
   const [activeDeepDive, setActiveDeepDive] = useState<{
     nodeId: 'time' | 'compare' | 'fact' | 'future';
@@ -2153,6 +2157,57 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 8. 서버 측 메시지 삭제 (백그라운드) - 🎯 Step 211: 홈 이동 시 토스트 표시 안함
     resetChatMutation.mutate({ showToast: false });
+  };
+  
+  // ❤️ 좋아요 토글 함수 (낙관적 업데이트)
+  const toggleMessageLike = async (messageId: number, agentName: string | null) => {
+    const currentState = messageLikesState[messageId] || { isLiked: false, count: 0 };
+    const newIsLiked = !currentState.isLiked;
+    const newCount = newIsLiked ? currentState.count + 1 : Math.max(0, currentState.count - 1);
+    
+    // 1. 낙관적 UI 업데이트
+    setMessageLikesState(prev => ({
+      ...prev,
+      [messageId]: { isLiked: newIsLiked, count: newCount }
+    }));
+    
+    // 2. 캐릭터 누적 점수도 낙관적 업데이트
+    if (agentName) {
+      setCharacterTotalLikes(prev => ({
+        ...prev,
+        [agentName]: Math.max(0, (prev[agentName] || 0) + (newIsLiked ? 1 : -1))
+      }));
+    }
+    
+    // 3. 서버에 요청 (백그라운드)
+    try {
+      const response = await fetch(`/api/messages/${messageId}/like`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: chatSessionId || guestToken || 'anonymous' })
+      });
+      
+      if (!response.ok) {
+        // 실패 시 롤백
+        setMessageLikesState(prev => ({
+          ...prev,
+          [messageId]: currentState
+        }));
+        if (agentName) {
+          setCharacterTotalLikes(prev => ({
+            ...prev,
+            [agentName]: Math.max(0, (prev[agentName] || 0) + (newIsLiked ? -1 : 1))
+          }));
+        }
+      }
+    } catch (error) {
+      console.error('[❤️ LIKE ERROR]', error);
+      // 롤백
+      setMessageLikesState(prev => ({
+        ...prev,
+        [messageId]: currentState
+      }));
+    }
   };
   
   // 🏠 새 대화 시작 mutation
@@ -6241,6 +6296,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         });
                                       }}
                                     />
+                                  )}
+                                  
+                                  {/* ❤️ 좋아요 버튼 - 마지막 청크에만 표시 */}
+                                  {chunkIndex === chunks.length - 1 && (
+                                    <div className="flex justify-end items-center gap-1 mt-2 pt-1.5 border-t" style={{ borderColor: `${charColor.border}40` }}>
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleMessageLike(message.id, verdictCharacterName)}
+                                        className="flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-110 active:scale-95"
+                                        data-testid={`button-like-${message.id}`}
+                                        aria-label="좋아요"
+                                      >
+                                        {messageLikesState[message.id]?.isLiked ? (
+                                          <span className="text-red-500 text-sm">❤️</span>
+                                        ) : (
+                                          <span className="text-slate-500 text-sm">♡</span>
+                                        )}
+                                        <span className="text-xs text-slate-400">
+                                          {(messageLikesState[message.id]?.count || message.likeCount || 0) > 0 
+                                            ? (messageLikesState[message.id]?.count || message.likeCount || 0)
+                                            : ''}
+                                        </span>
+                                      </button>
+                                    </div>
                                   )}
                                 </div>
                                 
