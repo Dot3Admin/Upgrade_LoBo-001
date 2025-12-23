@@ -3165,7 +3165,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     categoryName: string;  // DB column name is category_name
     categoryId: string;
     headline: string;
-    hookLine: string | null;
+    summary: string | null;  // 🔧 Step 206: hookLine → summary (DB 필드명과 일치)
     proHeadline: string | null;
     proDescription: string | null;
     conHeadline: string | null;
@@ -3202,7 +3202,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     link: card.sources?.[0]?.url || '',
     pubDate: card.createdAt,
     source: card.sources?.[0]?.name || 'Internal',  // Use 'name' not 'title'
-    description: card.hookLine || '',
+    description: card.summary || '',  // 🔧 Step 206: hookLine → summary (News_Summary 필드 사용)
     section: card.categoryName,  // Use categoryName from DB
     category: card.categoryName,  // Use categoryName from DB
     categoryId: card.categoryId,
