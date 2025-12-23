@@ -43,17 +43,17 @@ const CATEGORY_NAME_MAP: Record<string, NewsCategory> = {
 
 /**
  * 파일명에서 날짜를 추출하여 MMDD 형식으로 반환
- * 지원 형식: "2024-12-23", "20241223", "12-23", "1223"
+ * 지원 형식: "2024-12-23", "2024.12.23", "2024_12_23", "20241223", "12-23", "12.23", "1223"
  */
 function extractDateFromFilename(filename: string): string | null {
-  // YYYY-MM-DD 또는 YYYYMMDD 형식
-  const fullDateMatch = filename.match(/(\d{4})[-_]?(\d{2})[-_]?(\d{2})/);
+  // YYYY-MM-DD, YYYY.MM.DD, YYYY_MM_DD 또는 YYYYMMDD 형식
+  const fullDateMatch = filename.match(/(\d{4})[-._]?(\d{2})[-._]?(\d{2})/);
   if (fullDateMatch) {
     return `${fullDateMatch[2]}${fullDateMatch[3]}`; // MMDD
   }
   
-  // MM-DD 또는 MMDD 형식 (4자리)
-  const shortDateMatch = filename.match(/(?:^|[^0-9])(\d{2})[-_]?(\d{2})(?:[^0-9]|$)/);
+  // MM-DD, MM.DD 또는 MMDD 형식 (4자리)
+  const shortDateMatch = filename.match(/(?:^|[^0-9])(\d{2})[-._]?(\d{2})(?:[^0-9]|$)/);
   if (shortDateMatch) {
     return `${shortDateMatch[1]}${shortDateMatch[2]}`; // MMDD
   }
