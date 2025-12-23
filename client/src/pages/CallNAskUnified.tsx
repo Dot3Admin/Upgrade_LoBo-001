@@ -5042,9 +5042,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           placeholder={
             isFollowUp 
               ? t('followUpPlaceholder') 
-              : (!isUserTypingInMain && autoProvokerGhostText) 
-                ? '' 
-                : t('placeholder')
+              : (hotKeywords.length > 0 
+                  ? (countryConfig.languageCode === 'ko' ? '👈 손 버튼을 눌러 추천 질문 확인' : '👈 Tap hand for trending questions')
+                  : t('placeholder'))
           }
           rows={1}
           className="w-full py-3 px-3 text-base font-mono bg-slate-800 border border-slate-700 rounded-md text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 focus:outline-none resize-none"
@@ -5065,22 +5065,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             }
           }}
         />
-        
-        {/* 🎯 Auto-Provoker: 타이핑 애니메이션 고스트 텍스트 (HOME 모드만, 입력 없을 때만) */}
-        {!isFollowUp && !messageInput && !isUserTypingInMain && autoProvokerGhostText && (
-          <div className="absolute left-0 top-0 h-[48px] flex items-center px-3 pointer-events-none overflow-hidden">
-            <span className={`text-base font-mono truncate ${
-              autoProvokerPhase === 'typing' || autoProvokerPhase === 'pausing' 
-                ? 'text-cyan-400/80' 
-                : 'text-slate-500/60'
-            }`}>
-              {autoProvokerGhostText}
-              {autoProvokerPhase === 'typing' && (
-                <span className="inline-block w-0.5 h-5 bg-cyan-400 ml-0.5 animate-pulse" />
-              )}
-            </span>
-          </div>
-        )}
         
         {/* ✋ UNVERIFIED 배지 (PROVOKER 소스일 때) */}
         {showUnverifiedBadge && messageInput && (
