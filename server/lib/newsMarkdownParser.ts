@@ -183,8 +183,8 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix
   }
   
   // Discussion Questions (한국어: SUMMON_추천_토론_질문, 영어: SUMMON_Recommended_Discussion_Questions)
-  // 🎯 Fix: `(10):**` 형식 지원 - 마지막에 `:` 뒤에 줄바꿈으로 끝남
-  const questionsMatch = fullText.match(/\*\*SUMMON[_\\\s]*(추천[_\\\s]*토론[_\\\s]*질문|Recommended[_\\\s]*Discussion[_\\\s]*Questions)[^:]*:\*\*\s*([\s\S]+?)(?=\n\*\*[Gg]oogle|\n\*\*구글|$)/);
+  // 🎯 Fix: 빈 줄 허용 - lookahead에 \s* 추가
+  const questionsMatch = fullText.match(/\*\*SUMMON[_\\\s]*(추천[_\\\s]*토론[_\\\s]*질문|Recommended[_\\\s]*Discussion[_\\\s]*Questions)[^:]*:\*\*\s*([\s\S]+?)(?=\n\s*\*\*[Gg]oogle|\n\s*\*\*구글|$)/);
   if (questionsMatch) {
     const questionsBlock = questionsMatch[2];
     const questionLines = questionsBlock.match(/\d+\.\s*"?([^"\n]+)"?(?=\n\s*\d+\.|\n\*\*|$)/gs);
@@ -203,8 +203,8 @@ function parseCardBlock(block: string, defaultCategory: NewsCategory, datePrefix
   }
   
   // Sources (한국어: 출처_및_관련_뉴스, 영어: Sources_and_Related_News)
-  // 🎯 Fix: `(5):**` 형식 지원
-  const sourcesMatch = fullText.match(/\*\*(출처[_\\\s]*및[_\\\s]*관련[_\\\s]*뉴스|Sources[_\\\s]*and[_\\\s]*Related[_\\\s]*News)[^:]*:\*\*\s*([\s\S]+?)(?=\n---|\n###|$)/);
+  // 🎯 Fix: 빈 줄 허용 - lookahead에 \s* 추가
+  const sourcesMatch = fullText.match(/\*\*(출처[_\\\s]*및[_\\\s]*관련[_\\\s]*뉴스|Sources[_\\\s]*and[_\\\s]*Related[_\\\s]*News)[^:]*:\*\*\s*([\s\S]+?)(?=\n\s*---|\n\s*###|$)/);
   if (sourcesMatch) {
     const sourcesBlock = sourcesMatch[2];
     const sourceLines = sourcesBlock.match(/\d+\.\s*\[([^\]]+)\][^\[]*\|\s*\[?(https?:\/\/[^\s\]\)]+)/g);
