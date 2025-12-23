@@ -1016,6 +1016,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const suggestedQuestionsReceivedAtRef = useRef<number>(restoredQuestionsData.receivedAt);
   // 🎯 계층형 질문 시스템: 상위 질문으로 진입 시 하위 질문을 추천으로 표시
   const [hierarchicalQuestionsActive, setHierarchicalQuestionsActive] = useState(false);
+  const hierarchicalQuestionsActiveRef = useRef(false); // SSE 핸들러에서 참조용
   // 🎯 Task 3: activeRequestId 기반 추천 질문 매칭
   const activeRequestIdRef = useRef<string | null>(null);
   const [isAwaitingSuggestedQuestions, setIsAwaitingSuggestedQuestions] = useState(false);
@@ -1168,7 +1169,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }
       
       // 🎯 계층형 질문 시스템: 상위 질문의 하위 질문이 활성화된 경우 SSE 추천 질문 무시
-      // sessionStorage에서 직접 확인 (state 동기화 이슈 방지)
+      // ref + sessionStorage 이중 확인 (타이밍 이슈 방지)
+      if (hierarchicalQuestionsActiveRef.current) {
+        console.log('[🎯 Hierarchical] Skipping SSE suggested_questions - hierarchicalQuestionsActive ref is true');
+        return;
+      }
       const hierarchicalData = sessionStorage.getItem(`summon_hierarchical_questions_${embedCode}`);
       if (hierarchicalData) {
         try {
@@ -1176,7 +1181,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           const age = Date.now() - (parsed.savedAt || 0);
           // 5분 이내에 저장된 hierarchical questions가 있으면 SSE 무시
           if (parsed.subQuestions && parsed.subQuestions.length > 0 && age < 5 * 60 * 1000) {
-            console.log('[🎯 Hierarchical] Skipping SSE suggested_questions - using hierarchical subQuestions');
+            console.log('[🎯 Hierarchical] Skipping SSE suggested_questions - using hierarchical subQuestions from sessionStorage');
             return;
           }
         } catch (e) { /* ignore */ }
@@ -1331,6 +1336,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [viewMode, setViewMode] = useState<'HOME' | 'CHAT'>('HOME');
   const viewModeRef = useRef<'HOME' | 'CHAT'>('HOME');
   
+  // 🎯 계층형 질문 시스템: hierarchicalQuestionsActive ref 동기화
+  useEffect(() => {
+    hierarchicalQuestionsActiveRef.current = hierarchicalQuestionsActive;
+  }, [hierarchicalQuestionsActive]);
+  
   // 🎯 계층형 질문 시스템: viewMode가 CHAT으로 변경될 때 hierarchical subQuestions 확인 및 적용
   const prevViewModeForHierarchicalRef = useRef<'HOME' | 'CHAT'>('HOME');
   useEffect(() => {
@@ -1350,6 +1360,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             console.log('[🎯 Hierarchical] Applying subQuestions as suggested questions:', parsed.subQuestions.length, 'items');
             setCurrentSuggestedQuestions(parsed.subQuestions);
             setHierarchicalQuestionsActive(true);
+            hierarchicalQuestionsActiveRef.current = true;
             suggestedQuestionsReceivedAtRef.current = Date.now();
             return;
           }
@@ -1358,12 +1369,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       // hierarchical questions가 없으면 기본 상태
       setHierarchicalQuestionsActive(false);
+      hierarchicalQuestionsActiveRef.current = false;
     }
     
     // CHAT → HOME 전환 시 hierarchical questions 데이터 정리
     if (prevMode === 'CHAT' && viewMode === 'HOME') {
       sessionStorage.removeItem(`summon_hierarchical_questions_${embedCode}`);
       setHierarchicalQuestionsActive(false);
+      hierarchicalQuestionsActiveRef.current = false;
       console.log('[🎯 Hierarchical] Cleared hierarchical questions on return to HOME');
     }
   }, [viewMode, embedCode]);
@@ -3083,6 +3096,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const handleHandButtonClick = () => {
     if (!currentHotKeyword || hotKeywords.length === 0) return;
     
+    // 🔍 디버그: currentHotKeyword 확인
+    console.log('[🎯 Hierarchical DEBUG] currentHotKeyword:', {
+      text: currentHotKeyword.text?.substring(0, 50),
+      hasSubQuestions: !!currentHotKeyword.subQuestions,
+      subQuestionsLength: currentHotKeyword.subQuestions?.length || 0,
+      embedCode
+    });
+    
     setIsHandAnimating(true);
     setTimeout(() => setIsHandAnimating(false), 300);
     
@@ -3093,7 +3114,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setMessageInput(currentHotKeyword.text);
     setShowUnverifiedBadge(currentHotKeyword.safetyLabel === 'UNVERIFIED' || currentHotKeyword.isFallback === true);
     
-    // 🎯 계층형 질문: subQuestions가 있으면 sessionStorage에 저장
+    // 🎯 계층형 질문: subQuestions가 있으면 sessionStorage에 저장 + state/ref 업데이트
     if (currentHotKeyword.subQuestions && currentHotKeyword.subQuestions.length > 0) {
       sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
         parentQuestion: currentHotKeyword.text,
@@ -3101,9 +3122,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         savedAt: Date.now()
       }));
       console.log('[🎯 Hierarchical] Saved subQuestions for parent:', currentHotKeyword.text, currentHotKeyword.subQuestions.length, 'items');
+      // 🎯 바로 setCurrentSuggestedQuestions에도 설정 + ref 업데이트 (SSE 무시용)
+      setCurrentSuggestedQuestions(currentHotKeyword.subQuestions);
+      setHierarchicalQuestionsActive(true);
+      hierarchicalQuestionsActiveRef.current = true;
+      suggestedQuestionsReceivedAtRef.current = Date.now();
     } else {
       // 계층형 질문이 아닌 경우 기존 저장 데이터 제거
       sessionStorage.removeItem(`summon_hierarchical_questions_${embedCode}`);
+      setHierarchicalQuestionsActive(false);
+      hierarchicalQuestionsActiveRef.current = false;
+      console.log('[🎯 Hierarchical DEBUG] No subQuestions found');
     }
     
     // 다음 클릭을 위해 인덱스를 다음 키워드로 이동
