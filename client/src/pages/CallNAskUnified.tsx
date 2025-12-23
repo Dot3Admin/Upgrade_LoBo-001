@@ -921,6 +921,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   });
   const [messageInput, setMessageInput] = useState("");
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
+  // 🎯 Step 206 Fix: 동기적 가드 ref (React 상태 업데이트 전 race condition 방지)
+  const isWaitingForResponseRef = useRef(false);
   // 🎯 Step 16v2: 노드 질문 제출 시 단일 노드만 응답하도록 추적
   const [pendingNodeId, setPendingNodeId] = useState<string | null>(null);
   // 🎯 Step 19: Threaded Reply - 특정 발언 꼬리 물기
@@ -1023,6 +1025,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const activeRequestIdRef = useRef<string | null>(null);
   const [isAwaitingSuggestedQuestions, setIsAwaitingSuggestedQuestions] = useState(false);
   const suggestedQuestionsFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 🎯 Step 206 Fix: Context briefing 후 mutation 지연 타이머 (race condition 방지)
+  const contextBriefingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 🆕 Deep-dive analyst questions (context-aware from news card)
   const [currentDeepDiveQuestions, setCurrentDeepDiveQuestions] = useState<Array<{
     id: string;
@@ -2018,7 +2022,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     queuedIdsRef.current.clear();
     isProcessingQueueRef.current = false;
     lastDisplayedIdRef.current = 0;
-    setIsWaitingForResponse(false);
+    setIsWaitingForResponse(false); isWaitingForResponseRef.current = false;
     setLoadingPerspectives(false);
     setExpandingSpeaker(null);
     setSpeakerChips([]);
@@ -2084,7 +2088,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     queuedIdsRef.current.clear();
     isProcessingQueueRef.current = false;
     lastDisplayedIdRef.current = 0;
-    setIsWaitingForResponse(false);
+    setIsWaitingForResponse(false); isWaitingForResponseRef.current = false;
     setLoadingPerspectives(false);
     setExpandingSpeaker(null);
     setSpeakerChips([]);
@@ -2154,7 +2158,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       isProcessingQueueRef.current = false;
       lastDisplayedIdRef.current = 0;
       // 🛑 Step 86: 스트리밍 관련 상태도 초기화
-      setIsWaitingForResponse(false);
+      setIsWaitingForResponse(false); isWaitingForResponseRef.current = false;
       setLoadingPerspectives(false);
       setExpandingSpeaker(null);
       setSpeakerChips([]);
@@ -2579,13 +2583,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     if (isInitialLoad) {
       // 초기 로드: 캐시된 메시지 - 3초 인디케이터 후 표시
       console.log(`[🎬 Step 44] 초기 로드: ${newMessages.length}개 메시지 - 3초 인디케이터 표시 후 로드`);
-      setIsWaitingForResponse(true);
+      setIsWaitingForResponse(true); isWaitingForResponseRef.current = true;
       setTimeout(() => {
         setDisplayedMessages(sessionFilteredMessages);
         messageQueueRef.current = [];
         newMessages.forEach(m => queuedIdsRef.current.delete(m.id));
         isProcessingQueueRef.current = false;
-        setIsWaitingForResponse(false);
+        setIsWaitingForResponse(false); isWaitingForResponseRef.current = false;
         console.log(`[🎬 Step 44] 초기 로드 완료: ${sessionFilteredMessages.length}개 메시지 표시`);
       }, 3000);
     } else {
@@ -3452,7 +3456,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           console.log(`[🔄 LOADING START] Step 28: Stored lastMessageId=${lastMessageIdWhenSent.current}`);
           
           // 🔧 Fix: mutation 호출 전에 로딩 상태 설정
-          setIsWaitingForResponse(true);
+          setIsWaitingForResponse(true); isWaitingForResponseRef.current = true;
           
           // 🎯 Step 204 v13: 새 질문 전송 시 스크롤 상태 리셋
           userHasScrolledUpRef.current = false;
@@ -3529,7 +3533,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }
       if (!isComponentMountedRef.current) return;
       if (isResettingRef.current) return; // 🛑 Step 122
-      setIsWaitingForResponse(false);
+      setIsWaitingForResponse(false); isWaitingForResponseRef.current = false;
       lastMessageIdWhenSent.current = -1;
       toast({
         title: "오류",
@@ -3613,7 +3617,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       // 🎯 Step 59: 증거 없는 인물 요청 - 소환 거부 처리
       if (data?.declined === true && data?.declinedCharacter) {
-        setIsWaitingForResponse(false);
+        setIsWaitingForResponse(false); isWaitingForResponseRef.current = false;
         lastMessageIdWhenSent.current = -1;
         // 인물이 해당 주제에 대해 발언한 기록이 없음
         toast({
@@ -3629,7 +3633,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       // 🎭 Step 57 + Step 58: 관련 없는 질문 감지 - 몰입감 있는 메시지
       if (data?.success === false && data?.errorCode === 'NO_PERSPECTIVES_FOUND') {
-        setIsWaitingForResponse(false);
+        setIsWaitingForResponse(false); isWaitingForResponseRef.current = false;
         lastMessageIdWhenSent.current = -1;
         // 🎯 Step 58: 후속 질문 여부에 따라 다른 메시지
         const isFollowUpError = displayedMessages.length > 0;
@@ -3656,7 +3660,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       if (!isComponentMountedRef.current) return;
       if (isResettingRef.current) return; // 🛑 Step 122
       
-      setIsWaitingForResponse(false);
+      setIsWaitingForResponse(false); isWaitingForResponseRef.current = false;
       lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
       
       // 🎭 Step 57 + Step 58: 몰입감 있는 에러 메시지
@@ -3767,7 +3771,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
     onSuccess: (data) => {
       if (!isComponentMountedRef.current) return; // 🛑 Step 86: 마운트 체크
-      setIsWaitingForResponse(false);
+      setIsWaitingForResponse(false); isWaitingForResponseRef.current = false;
       setExpandingSpeaker(null);
       
       // 🚫 Step 60 Strict Fact-Check: Handle SUMMON_FAILED
@@ -3808,7 +3812,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         return;
       }
       if (!isComponentMountedRef.current) return;
-      setIsWaitingForResponse(false);
+      setIsWaitingForResponse(false); isWaitingForResponseRef.current = false;
       setExpandingSpeaker(null);
       toast({
         title: "발언 생성 실패",
@@ -3962,7 +3966,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   const handleSpeakerChipClick = (speaker: RecommendedSpeaker) => {
     if (expandSpeakerMutation.isPending) return;
-    setIsWaitingForResponse(true);
+    setIsWaitingForResponse(true); isWaitingForResponseRef.current = true;
     // 🎯 Step 204 v13: 스피커 칩 클릭 시 스크롤 상태 리셋
     userHasScrolledUpRef.current = false;
     firstResponseReceivedRef.current = false;
@@ -3981,9 +3985,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 📸 newsCardSnapshot: 뉴스 카드 전체 스냅샷 (공유 URL에서 원본 컨텍스트 유지용)
   // 🎯 Step 19: replyToData - Threaded Reply용 (특정 캐릭터 직접 질문)
   const submitQuestion = (question: string, isFromSpeakerChip: boolean = false, sourceUrl?: string, displayTopic?: string, searchQuery?: string, newsCardSnapshot?: NewsItem, replyToData?: { messageId: number; agentName: string; agentId?: number; content: string }) => {
-    if (sendMessageMutation.isPending || isWaitingForResponse || scenarioMutation.isPending || disambiguateMutation.isPending || confirmCharacterMutation.isPending) {
+    // 🎯 Step 206 Fix: ref 기반 동기적 가드 (React 상태 업데이트 전 race condition 방지)
+    if (sendMessageMutation.isPending || isWaitingForResponse || isWaitingForResponseRef.current || scenarioMutation.isPending || disambiguateMutation.isPending || confirmCharacterMutation.isPending) {
       return;
     }
+    
+    // 🎯 Step 206 Fix: 즉시 ref 가드 설정 (동기적)
+    isWaitingForResponseRef.current = true;
     
     if (!question.trim()) return;
 
@@ -4084,7 +4092,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     speakersLoadedRef.current = false;
     
     // 🔧 Fix: mutation 호출 전에 로딩 상태 설정 (onSuccess에서 제거)
-    setIsWaitingForResponse(true);
+    setIsWaitingForResponse(true); isWaitingForResponseRef.current = true;
     
     // 🎯 Step 204 v13: 새 질문 전송 시 스크롤 상태 리셋
     userHasScrolledUpRef.current = false;
@@ -4149,14 +4157,38 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 🎯 Step 206: 뉴스 카드 클릭 시 배경 설명 메시지 즉시 표시
     // AI 응답 대기 중에 사용자가 질문의 맥락을 이해할 수 있도록
-    // 🎯 Fix: 후속 질문에서도 뉴스 카드 클릭 시 배경 설명 표시 (isFollowUpQuestion 조건 제거)
     console.log('[🎯 Step 206 DEBUG] newsCardSnapshot:', newsCardSnapshot ? 'EXISTS' : 'NULL', 'insightContext:', newsCardSnapshot?.insightContext?.slice(0, 30), 'title:', newsCardSnapshot?.title?.slice(0, 30));
+    
+    // 🎯 Step 206 Fix: 이전 context briefing 타이머 취소 (race condition 방지)
+    if (contextBriefingTimerRef.current) {
+      clearTimeout(contextBriefingTimerRef.current);
+      contextBriefingTimerRef.current = null;
+    }
+    
+    // 🎯 Step 206 Fix: Context briefing을 먼저 표시하고 지연 후 mutation 시작
+    const startMutation = () => {
+      scenarioMutation.mutate({ 
+        question: input,
+        mainCharacter: extractedMainCharacter,
+        originalTopic: currentOriginalTopic,
+        isFollowUp: isFollowUpQuestion,
+        isFromSpeakerChip: isFromSpeakerChip,
+        sourceUrl: sourceUrl,
+        languageCode: countryConfig.languageCode,
+        displayTopic: displayTopic,
+        searchQuery: searchQuery,
+        newsCardSnapshot: newsCardSnapshot,
+        replyTo: replyToData,
+        clientRequestId: newRequestId
+      });
+    };
+    
     if (newsCardSnapshot) {
       const contextContent = newsCardSnapshot.insightContext || newsCardSnapshot.title;
       console.log('[🎯 Step 206 DEBUG] contextContent:', contextContent?.slice(0, 50));
       if (contextContent) {
         const contextBriefingMessage: Message = {
-          id: Date.now() + 0.1, // 질문 직후 표시되도록 약간 다른 ID
+          id: Date.now() + 0.1,
           content: contextContent,
           createdAt: new Date().toISOString(),
           agentName: 'Context',
@@ -4165,24 +4197,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         };
         setDisplayedMessages(prev => [...prev, contextBriefingMessage]);
         console.log('[🎯 Step 206] Context briefing message added:', contextContent.slice(0, 50));
+        
+        // 🎯 Step 206 Fix: Context briefing 렌더링 후 mutation 시작 (500ms 지연)
+        // 사용자가 뉴스 배경을 읽을 수 있도록 잠시 대기
+        // 🎯 Race condition 방지: ref로 타이머 관리, 새 제출 시 이전 타이머 취소됨
+        contextBriefingTimerRef.current = setTimeout(() => {
+          console.log('[🎯 Step 206] Starting mutation after context briefing delay');
+          contextBriefingTimerRef.current = null;
+          startMutation();
+        }, 500);
+      } else {
+        // contextContent가 없으면 즉시 시작
+        startMutation();
       }
+    } else {
+      // newsCardSnapshot이 없으면 즉시 시작
+      startMutation();
     }
-    
-    // 🎯 Dual-Track: displayTopic for Persona/Tone, searchQuery for Google Search
-    scenarioMutation.mutate({ 
-      question: input,
-      mainCharacter: extractedMainCharacter,
-      originalTopic: currentOriginalTopic,
-      isFollowUp: isFollowUpQuestion,
-      isFromSpeakerChip: isFromSpeakerChip,
-      sourceUrl: sourceUrl,  // 🎯 Step 82: URL 기반 캐싱용
-      languageCode: countryConfig.languageCode,  // 🌍 Step 89: 국가별 언어 설정
-      displayTopic: displayTopic,  // 🎯 Dual-Track: AI Hook for Persona
-      searchQuery: searchQuery,    // 🎯 Dual-Track: Original Title for Search
-      newsCardSnapshot: newsCardSnapshot,  // 📸 뉴스 카드 스냅샷 (첫 질문일 때만 저장)
-      replyTo: replyToData,  // 🎯 Step 19: Threaded Reply (특정 캐릭터 직접 질문)
-      clientRequestId: newRequestId  // 🎯 Task 3: 추천 질문 매칭용
-    });
   };
 
   const handleSubmit = (e: React.FormEvent | React.KeyboardEvent) => {
@@ -4266,7 +4297,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     console.log(`[🔄 LOADING START] Step 28: Stored lastMessageId=${lastMessageIdWhenSent.current}`);
     
     // 🔧 Fix: mutation 호출 전에 로딩 상태 설정
-    setIsWaitingForResponse(true);
+    setIsWaitingForResponse(true); isWaitingForResponseRef.current = true;
     
     // 🎯 Step 204 v13: 새 질문 전송 시 스크롤 상태 리셋
     userHasScrolledUpRef.current = false;
@@ -4599,7 +4630,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 저장된 ID보다 큰 새 AI 메시지가 도착했으면 로딩 종료 (앵커 티저 제외)
       if (isAIResponse && !isAnchorTeaser && lastMessage?.id && lastMessage.id > lastMessageIdWhenSent.current) {
         console.log(`[🔄 LOADING END] Step 32: New AI message! (storedId: ${lastMessageIdWhenSent.current}, newId: ${lastMessage.id}, isScenario: ${isScenarioMessage})`);
-        setIsWaitingForResponse(false);
+        setIsWaitingForResponse(false); isWaitingForResponseRef.current = false;
         lastMessageIdWhenSent.current = -1; // 리셋 (-1 = 미설정)
       } else if (isAnchorTeaser && lastMessage?.id && lastMessage.id > lastMessageIdWhenSent.current) {
         console.log(`[🔄 LOADING CONTINUE] Anchor teaser arrived, waiting for Phase 2 debate turns...`);
@@ -4630,7 +4661,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 120초 후 최종 타임아웃 (백엔드 처리 시간 고려)
     const timeoutId = setTimeout(() => {
-      setIsWaitingForResponse(false);
+      setIsWaitingForResponse(false); isWaitingForResponseRef.current = false;
       lastMessageIdWhenSent.current = -1; // Step 28: 타임아웃 시 리셋 (-1 = 미설정)
       hasShownTimeoutWarning.current = false;
       toast({
