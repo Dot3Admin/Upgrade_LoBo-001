@@ -4189,9 +4189,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     };
     
     if (newsCardSnapshot) {
-      const contextContent = newsCardSnapshot.insightContext || newsCardSnapshot.title;
-      console.log('[🎯 Step 206 DEBUG] contextContent:', contextContent?.slice(0, 50));
-      if (contextContent) {
+      // 🎯 Step 207 Fix: insightContext가 실제로 존재하고, 사용자 질문(input)과 다를 때만 context briefing 표시
+      // 이전에는 insightContext || title 폴백으로 인해 사용자 질문과 동일한 내용이 중복 표시됨
+      const contextContent = newsCardSnapshot.insightContext;
+      const shouldShowBriefing = contextContent && contextContent.trim() !== input.trim();
+      
+      console.log('[🎯 Step 207 DEBUG] contextContent:', contextContent?.slice(0, 50), 'shouldShowBriefing:', shouldShowBriefing);
+      
+      if (shouldShowBriefing) {
         const contextBriefingMessage: Message = {
           id: Date.now() + 0.1,
           content: contextContent,
@@ -4201,18 +4206,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           isContextBriefing: true,
         };
         setDisplayedMessages(prev => [...prev, contextBriefingMessage]);
-        console.log('[🎯 Step 206] Context briefing message added:', contextContent.slice(0, 50));
+        console.log('[🎯 Step 207] Context briefing message added (different from user question):', contextContent.slice(0, 50));
         
         // 🎯 Step 206 Fix: Context briefing 렌더링 후 mutation 시작 (500ms 지연)
         // 사용자가 뉴스 배경을 읽을 수 있도록 잠시 대기
         // 🎯 Race condition 방지: ref로 타이머 관리, 새 제출 시 이전 타이머 취소됨
         contextBriefingTimerRef.current = setTimeout(() => {
-          console.log('[🎯 Step 206] Starting mutation after context briefing delay');
+          console.log('[🎯 Step 207] Starting mutation after context briefing delay');
           contextBriefingTimerRef.current = null;
           startMutation();
         }, 500);
       } else {
-        // contextContent가 없으면 즉시 시작
+        // insightContext가 없거나 사용자 질문과 같으면 즉시 시작 (중복 방지)
+        console.log('[🎯 Step 207] Skipping context briefing (same as user question or empty)');
         startMutation();
       }
     } else {
