@@ -4150,8 +4150,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🎯 Step 206: 뉴스 카드 클릭 시 배경 설명 메시지 즉시 표시
     // AI 응답 대기 중에 사용자가 질문의 맥락을 이해할 수 있도록
     // 🎯 Fix: 후속 질문에서도 뉴스 카드 클릭 시 배경 설명 표시 (isFollowUpQuestion 조건 제거)
+    console.log('[🎯 Step 206 DEBUG] newsCardSnapshot:', newsCardSnapshot ? 'EXISTS' : 'NULL', 'insightContext:', newsCardSnapshot?.insightContext?.slice(0, 30), 'title:', newsCardSnapshot?.title?.slice(0, 30));
     if (newsCardSnapshot) {
       const contextContent = newsCardSnapshot.insightContext || newsCardSnapshot.title;
+      console.log('[🎯 Step 206 DEBUG] contextContent:', contextContent?.slice(0, 50));
       if (contextContent) {
         const contextBriefingMessage: Message = {
           id: Date.now() + 0.1, // 질문 직후 표시되도록 약간 다른 ID
