@@ -4775,9 +4775,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 return (
                 <>
                   {/* 🎨 1열 레이아웃으로 10개 버튼 배치 */}
+                  {/* 🎯 DB 하위 질문(hierarchicalQuestionsActive)일 때는 카테고리 없이 질문만 표시 */}
                   <div className="space-y-1">
                     {effectiveSuggested.slice(0, 10).map((question: string, idx: number) => {
                       const { icon, category } = getCategoryIcon(question, idx);
+                      const isFromDB = hierarchicalQuestionsActive;
                       
                       return (
                         <button
@@ -4790,13 +4792,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           className="w-full text-left p-2 rounded-md hover:bg-slate-800 transition-colors group"
                           data-testid={`question-suggested-${idx}`}
                         >
-                          <div className="flex items-start gap-2">
-                            <span className="text-lg flex-shrink-0">{icon}</span>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-xs font-medium text-slate-400 mb-0.5">{category}</p>
-                              <p className="text-sm text-slate-200 group-hover:text-white">{question}</p>
+                          {isFromDB ? (
+                            <p className="text-sm text-slate-200 group-hover:text-white">{question}</p>
+                          ) : (
+                            <div className="flex items-start gap-2">
+                              <span className="text-lg flex-shrink-0">{icon}</span>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-xs font-medium text-slate-400 mb-0.5">{category}</p>
+                                <p className="text-sm text-slate-200 group-hover:text-white">{question}</p>
+                              </div>
                             </div>
-                          </div>
+                          )}
                         </button>
                       );
                     })}
