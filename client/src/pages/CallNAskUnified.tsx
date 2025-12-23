@@ -1267,18 +1267,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           const response = await fetch(`/api/characters/${encodeURIComponent(speaker.name)}/total-likes`);
           if (response.ok) {
             const data = await response.json();
-            if (data.totalLikes > 0) {
-              newLikes[speaker.name] = data.totalLikes;
-            }
+            // 🔧 Fix: 0인 값도 저장하여 unlike 시 UI가 올바르게 업데이트되도록
+            newLikes[speaker.name] = data.totalLikes || 0;
           }
         } catch (error) {
           // 조용히 실패 (필수 기능 아님)
         }
       }
       
-      if (Object.keys(newLikes).length > 0) {
-        setCharacterTotalLikes(prev => ({ ...prev, ...newLikes }));
-      }
+      // 🔧 Fix: 0이든 양수든 항상 상태 업데이트
+      setCharacterTotalLikes(prev => ({ ...prev, ...newLikes }));
     };
     
     fetchCharacterLikes();
