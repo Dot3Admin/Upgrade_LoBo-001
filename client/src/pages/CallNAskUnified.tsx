@@ -5214,15 +5214,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {/* 🎯 Step 206: 통합 고지 바 (모바일) - 탭하면 Bottom Sheet 열림 */}
               <button
                 onClick={() => setShowDisclaimerSheet(true)}
-                className="flex-1 sm:hidden flex items-center justify-center gap-1.5 px-2 py-2 text-[10px] font-medium text-slate-400 bg-slate-800/50 border border-slate-700/50 rounded-lg hover:bg-slate-700/50 transition-colors truncate"
+                className="flex-1 sm:hidden flex items-center justify-center px-2 py-2 text-[10px] font-medium text-slate-400 cursor-pointer hover:text-slate-300 transition-colors whitespace-nowrap tracking-tighter"
                 data-testid="button-disclaimer"
               >
-                <Info className="w-3 h-3 flex-shrink-0" />
-                <span className="truncate">
-                  {showUnverifiedBadge 
-                    ? '미확인 커뮤니티 썰 · 팩트체크 권장' 
-                    : 'AI 생성 · 요약/추론 포함 · 출처 확인 권장'}
-                </span>
+                ⓘ AI Sim • Simulated Perspectives • Tap for Details
               </button>
               
               {/* 🎭 Step 206: 관점 버튼 (모바일) - 탭하면 오버레이 열림 */}
@@ -7239,19 +7234,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <>
                   <p className="flex gap-2">
                     <span className="text-cyan-400 font-bold">1.</span>
-                    This chat is AI-generated and may include summaries, inference, or assumptions.
+                    <span>This chat is a <strong className="text-white">synthetic simulation</strong> of public perspectives. Responses are AI-generated and do not represent factual quotes or the actual opinions of any individual.</span>
                   </p>
                   <p className="flex gap-2">
                     <span className="text-cyan-400 font-bold">2.</span>
-                    Even with sources, please verify original references before making decisions.
+                    <span>Information is synthesized from <strong className="text-white">public records</strong>. Always independently verify original references before making decisions.</span>
                   </p>
                   <p className="flex gap-2">
                     <span className="text-cyan-400 font-bold">3.</span>
-                    UNVERIFIED items reflect community buzz and are not confirmed facts.
+                    <span>SUMMON is a '<strong className="text-white">Perspective Search Engine</strong>' for analytical purposes. AI-generated inferences are probabilistic and are not confirmed facts.</span>
                   </p>
                   <p className="flex gap-2">
                     <span className="text-cyan-400 font-bold">4.</span>
-                    For medical/legal/financial decisions, consult qualified professionals.
+                    <span>This service is <strong className="text-white">not a substitute</strong> for professional medical, legal, or financial advice. Consult qualified professionals for such matters.</span>
                   </p>
                 </>
               )}
