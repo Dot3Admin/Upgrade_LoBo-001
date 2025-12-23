@@ -5220,7 +5220,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           .slice(0, 4)
                           .map((news) => ({
                             id: news.id,
-                            title: news.transformedTitle || cleanNewsTitle(news.title),
+                            // 🎯 Step 207 Fix: transformedTitle에도 cleanNewsTitle 적용
+                            title: cleanNewsTitle(news.transformedTitle || news.title),
                             vsQuestion: news.verdictQuestion || '어떻게 생각하세요?',
                             sideA: news.sideA || '긍정적',
                             sideB: news.sideB || '부정적',
@@ -5425,8 +5426,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       });
                                       setCurrentNewsForBetting(news);
                                       setStockQuoteData(null);
-                                      // 🎯 Step 207: 입력창에 깔끔한 질문만 표시
-                                      setMessageInput(news.verdictQuestion || news.transformedTitle || cleanNewsTitle(news.title));
+                                      // 🎯 Step 207 Fix: cleanNewsTitle을 transformedTitle에도 적용
+                                      const cleanTitle = cleanNewsTitle(news.transformedTitle || news.title);
+                                      setMessageInput(news.verdictQuestion || cleanTitle);
                                       // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장 + 상태 설정
                                       if (news.subQuestions && news.subQuestions.length > 0) {
                                         sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
@@ -5449,10 +5451,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       const isFirstQuestion = displayedMessages.length === 0;
                                       // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용
                                       submitQuestion(
-                                        news.verdictQuestion || news.transformedTitle || cleanNewsTitle(news.title),  // 📰 DB 질문 우선
+                                        news.verdictQuestion || cleanTitle,  // 📰 DB 질문 우선
                                         false,
                                         news.sourceUrl || news.link,
-                                        news.transformedTitle || cleanNewsTitle(news.title),  // displayTopic
+                                        cleanTitle,  // displayTopic
                                         news.title,  // searchQuery
                                         isFirstQuestion ? news : undefined
                                       );
@@ -5464,7 +5466,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     <span className="text-lg flex-shrink-0">{currentCategory?.emoji || '🔥'}</span>
                                     <div className="flex-1 min-w-0">
                                       <p className="text-sm font-medium text-slate-200 truncate">
-                                        {news.transformedTitle || cleanNewsTitle(news.title)}
+                                        {cleanNewsTitle(news.transformedTitle || news.title)}
                                       </p>
                                     </div>
                                     {(news.controversyScore ?? 0) >= 6 && (
@@ -5506,21 +5508,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               </div>
                               <button
                                 onClick={() => {
+                                  // 🎯 Step 207 Fix: cleanNewsTitle을 transformedTitle에도 적용
+                                  const cleanTitle = cleanNewsTitle(recommendedNews.transformedTitle || recommendedNews.title);
                                   trackAnalyticsEvent('card_click', {
-                                    topic: (recommendedNews.transformedTitle || recommendedNews.title).slice(0, 100),
+                                    topic: cleanTitle.slice(0, 100),
                                     country: countryConfig.name,
                                     countryCode: countryConfig.code,
                                   });
                                   setCurrentNewsForBetting(recommendedNews);
                                   setStockQuoteData(null);
-                                  setMessageInput(recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title));
+                                  setMessageInput(recommendedNews.verdictQuestion || cleanTitle);
                                   const isFirstQuestion = displayedMessages.length === 0;
                                   // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용
                                   submitQuestion(
-                                    recommendedNews.verdictQuestion || recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title),  // 📰 DB 질문 우선
+                                    recommendedNews.verdictQuestion || cleanTitle,  // 📰 DB 질문 우선
                                     false,
                                     recommendedNews.sourceUrl || recommendedNews.link,
-                                    recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title),  // displayTopic
+                                    cleanTitle,  // displayTopic
                                     recommendedNews.title,  // searchQuery
                                     isFirstQuestion ? recommendedNews : undefined
                                   );
@@ -5551,7 +5555,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 </div>
                                 <div className="px-4 py-4">
                                   <p className="text-lg font-bold text-white mb-2 line-clamp-2">
-                                    {recommendedNews.transformedTitle || cleanNewsTitle(recommendedNews.title)}
+                                    {cleanNewsTitle(recommendedNews.transformedTitle || recommendedNews.title)}
                                   </p>
                                   <p className="text-sm text-slate-400 line-clamp-3">
                                     {recommendedNews.description || recommendedNews.verdictQuestion}
@@ -5577,8 +5581,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 });
                                 setCurrentNewsForBetting(news);
                                 setStockQuoteData(null);
-                                // 🎯 Step 207: 입력창에 깔끔한 질문만 표시
-                                setMessageInput(news.verdictQuestion || news.transformedTitle || cleanNewsTitle(news.title));
+                                // 🎯 Step 207 Fix: cleanNewsTitle을 transformedTitle에도 적용
+                                const cleanTitle = cleanNewsTitle(news.transformedTitle || news.title);
+                                setMessageInput(news.verdictQuestion || cleanTitle);
                                 // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장 + 상태 설정
                                 if (news.subQuestions && news.subQuestions.length > 0) {
                                   sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
@@ -5607,10 +5612,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 } : undefined;
                                 // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용
                                 submitQuestion(
-                                  news.verdictQuestion || news.transformedTitle || cleanNewsTitle(news.title),  // 📰 DB 질문 우선
+                                  news.verdictQuestion || cleanTitle,  // 📰 DB 질문 우선
                                   false,
                                   news.sourceUrl || news.link,
-                                  news.transformedTitle || cleanNewsTitle(news.title),  // displayTopic
+                                  cleanTitle,  // displayTopic
                                   news.title,  // searchQuery
                                   snapshotWithQuestions
                                 );
@@ -5637,7 +5642,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               
                               <div className="px-4 py-3">
                                 <p className="text-[16px] font-medium text-slate-100 mb-3 line-clamp-2 leading-[1.6]">
-                                  {news.transformedTitle || cleanNewsTitle(news.title)}
+                                  {cleanNewsTitle(news.transformedTitle || news.title)}
                                 </p>
                                 
                                 <p className="text-[16px] text-slate-400 line-clamp-3 leading-[1.6]">
