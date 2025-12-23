@@ -1505,6 +1505,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const mainInputRef = useRef<HTMLTextAreaElement>(null);
   const replyInputRef = useRef<HTMLTextAreaElement>(null); // 🎯 Step 208: 전용 reply textarea ref
   
+  // 🎯 자동 높이 조절: messageInput 변경 시 textarea 높이 자동 조절 (손버튼 등 프로그래밍 방식 입력 지원)
+  useEffect(() => {
+    if (mainInputRef.current) {
+      const textarea = mainInputRef.current;
+      if (messageInput.length === 0) {
+        textarea.style.height = '48px';
+      } else {
+        textarea.style.height = '48px'; // 먼저 최소 높이로 리셋
+        const maxHeight = 120;
+        const newHeight = Math.min(textarea.scrollHeight, maxHeight);
+        textarea.style.height = `${newHeight}px`;
+      }
+    }
+  }, [messageInput]);
+  
   // ✋ Shadow Provoker v2: 항상 표시되는 손 아이콘 + 2모드 클릭 (shuffle/insert)
   const [provokerQueue, setProvokerQueue] = useState<ProvokerQueueItem[]>([]);
   const [provokerIndex, setProvokerIndex] = useState(0);
