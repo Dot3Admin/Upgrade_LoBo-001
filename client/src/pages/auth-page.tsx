@@ -455,6 +455,7 @@ export default function AuthPage() {
               <div>
                 <label className="block text-gray-500 text-sm mb-2">계정</label>
                 <input
+                  id="username-input"
                   type="text"
                   placeholder="계정/이메일 입력"
                   className="w-full px-4 py-4 border-0 border-b-2 border-gray-200 bg-transparent text-gray-800 placeholder-gray-400 focus:border-blue-500 focus:outline-none transition-colors text-lg"
@@ -647,7 +648,14 @@ export default function AuthPage() {
                 variant="outline"
                 size="sm"
                 className="border-gray-200 hover:bg-gray-50"
-                onClick={() => window.location.href = '/summon-analytics'}
+                onClick={() => {
+                  sessionStorage.setItem('authReturnUrl', '/summon-analytics');
+                  toast({
+                    title: language === 'ko' ? '로그인이 필요합니다' : 'Login Required',
+                    description: language === 'ko' ? '로그인 후 SUMMON 분석 페이지로 이동합니다' : 'You will be redirected to SUMMON Analytics after login',
+                  });
+                  document.getElementById('username-input')?.focus();
+                }}
                 data-testid="button-summon-analytics"
               >
                 <BarChart3 className="w-4 h-4 mr-2" />
@@ -659,7 +667,14 @@ export default function AuthPage() {
                 variant="outline"
                 size="sm"
                 className="border-gray-200 hover:bg-gray-50"
-                onClick={() => window.location.href = '/admin/pixel'}
+                onClick={() => {
+                  sessionStorage.setItem('authReturnUrl', '/admin/pixel');
+                  toast({
+                    title: language === 'ko' ? '로그인이 필요합니다' : 'Login Required',
+                    description: language === 'ko' ? '로그인 후 Pixel 아바타 페이지로 이동합니다' : 'You will be redirected to Pixel Avatar after login',
+                  });
+                  document.getElementById('username-input')?.focus();
+                }}
                 data-testid="button-pixel-admin"
               >
                 <Palette className="w-4 h-4 mr-2" />
@@ -671,7 +686,14 @@ export default function AuthPage() {
                 variant="outline"
                 size="sm"
                 className="border-gray-200 hover:bg-gray-50"
-                onClick={() => window.location.href = '/admin/news'}
+                onClick={() => {
+                  sessionStorage.setItem('authReturnUrl', '/admin/news');
+                  toast({
+                    title: language === 'ko' ? '로그인이 필요합니다' : 'Login Required',
+                    description: language === 'ko' ? '로그인 후 뉴스 DB 업데이트 페이지로 이동합니다' : 'You will be redirected to News DB Update after login',
+                  });
+                  document.getElementById('username-input')?.focus();
+                }}
                 data-testid="button-news-admin"
               >
                 <Database className="w-4 h-4 mr-2" />
