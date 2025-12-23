@@ -3,9 +3,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 const STORAGE_KEY = 'summon_onboarding_completed';
 
-// 8-bit Pixel Art SVG Icons
+// 8-bit Pixel Art SVG Icons (responsive: smaller on mobile)
 const PixelDatabaseIcon = () => (
-  <svg width="48" height="48" viewBox="0 0 16 16" className="mx-auto">
+  <svg viewBox="0 0 16 16" className="mx-auto w-10 h-10 sm:w-12 sm:h-12">
     <rect x="2" y="2" width="12" height="3" fill="#00D9FF" />
     <rect x="2" y="6" width="12" height="3" fill="#00B8D9" />
     <rect x="2" y="10" width="12" height="3" fill="#0097B2" />
@@ -19,7 +19,7 @@ const PixelDatabaseIcon = () => (
 );
 
 const PixelGavelIcon = () => (
-  <svg width="48" height="48" viewBox="0 0 16 16" className="mx-auto">
+  <svg viewBox="0 0 16 16" className="mx-auto w-10 h-10 sm:w-12 sm:h-12">
     <rect x="6" y="1" width="4" height="3" fill="#A855F7" />
     <rect x="7" y="4" width="2" height="6" fill="#8B5CF6" />
     <rect x="4" y="10" width="8" height="2" fill="#7C3AED" />
@@ -30,7 +30,7 @@ const PixelGavelIcon = () => (
 );
 
 const PixelEyeIcon = () => (
-  <svg width="48" height="48" viewBox="0 0 16 16" className="mx-auto">
+  <svg viewBox="0 0 16 16" className="mx-auto w-10 h-10 sm:w-12 sm:h-12">
     <rect x="3" y="6" width="10" height="4" fill="#10B981" rx="0" />
     <rect x="2" y="7" width="1" height="2" fill="#10B981" />
     <rect x="13" y="7" width="1" height="2" fill="#10B981" />
@@ -112,7 +112,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
             animate={{ scale: 1, y: 0 }}
             exit={{ scale: 0.9, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl"
+            className="relative w-[92%] sm:w-full max-w-3xl max-h-[85vh] sm:max-h-[90vh] overflow-y-auto rounded-xl sm:rounded-2xl"
             style={{
               background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.9) 100%)',
               backdropFilter: 'blur(20px)',
@@ -129,16 +129,16 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
               }}
             />
 
-            <div className="p-6 sm:p-8">
+            <div className="p-4 sm:p-6 md:p-8">
               {/* Header */}
-              <div className="text-center mb-8">
+              <div className="text-center mb-5 sm:mb-8">
                 <motion.div
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.2 }}
                 >
                   <h1 
-                    className="text-2xl sm:text-3xl font-bold mb-3"
+                    className="text-xl sm:text-2xl md:text-3xl font-bold mb-2 sm:mb-3"
                     style={{ 
                       fontFamily: '"JetBrains Mono", "Roboto Mono", monospace',
                       background: 'linear-gradient(135deg, #00D9FF 0%, #A855F7 50%, #10B981 100%)',
@@ -151,7 +151,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                     Welcome to SUMMON
                   </h1>
                   <p 
-                    className="text-base sm:text-lg"
+                    className="text-sm sm:text-base md:text-lg"
                     style={{ 
                       fontFamily: '"JetBrains Mono", "Roboto Mono", monospace',
                       color: '#94A3B8',
@@ -165,21 +165,21 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={{ delay: 0.3 }}
-                  className="mt-4 text-sm sm:text-base text-slate-400"
+                  className="mt-3 sm:mt-4 text-xs sm:text-sm md:text-base text-slate-400"
                 >
                   Our commitment to transparency, integrity, and free expression.
                 </motion.p>
               </div>
 
               {/* Cards */}
-              <div className="grid gap-4 sm:gap-6 mb-8">
+              <div className="grid gap-3 sm:gap-4 md:gap-6 mb-5 sm:mb-8">
                 {cards.map((card, index) => (
                   <motion.div
                     key={index}
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: 0.4 + index * 0.1 }}
-                    className="relative p-4 sm:p-5 rounded-xl"
+                    className="relative p-3 sm:p-4 md:p-5 rounded-lg sm:rounded-xl"
                     style={{
                       background: 'rgba(15, 23, 42, 0.6)',
                       border: `1px solid ${card.accentColor}33`,
@@ -193,9 +193,9 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                       style={{ background: `linear-gradient(90deg, transparent, ${card.accentColor}66, transparent)` }}
                     />
 
-                    <div className="flex flex-col sm:flex-row items-start gap-4">
+                    <div className="flex flex-col sm:flex-row items-start gap-3 sm:gap-4">
                       <div 
-                        className="flex-shrink-0 p-2 rounded-lg"
+                        className="flex-shrink-0 p-1.5 sm:p-2 rounded-md sm:rounded-lg"
                         style={{ 
                           background: `${card.accentColor}15`,
                           border: `1px solid ${card.accentColor}33`,
@@ -205,7 +205,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                       </div>
                       <div className="flex-1">
                         <h3 
-                          className="text-base sm:text-lg font-semibold mb-2"
+                          className="text-sm sm:text-base md:text-lg font-semibold mb-1 sm:mb-2"
                           style={{ 
                             fontFamily: '"JetBrains Mono", "Roboto Mono", monospace',
                             color: card.accentColor,
@@ -213,7 +213,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                         >
                           {card.title}
                         </h3>
-                        <p className="text-sm text-slate-400 leading-relaxed">
+                        <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
                           {card.description}
                         </p>
                       </div>
@@ -227,7 +227,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.7 }}
-                className="text-xs text-slate-500 text-center mb-6 px-4"
+                className="text-[10px] sm:text-xs text-slate-500 text-center mb-4 sm:mb-6 px-2 sm:px-4"
                 data-testid="onboarding-disclaimer"
               >
                 <span className="font-semibold">Disclaimer:</span> SUMMON is an independent AI research project. 
@@ -246,7 +246,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   onClick={handleComplete}
                   onMouseEnter={() => setIsHovered(true)}
                   onMouseLeave={() => setIsHovered(false)}
-                  className="relative px-6 sm:px-8 py-3 sm:py-4 rounded-lg font-semibold text-sm sm:text-base transition-all duration-300"
+                  className="relative w-full sm:w-auto px-5 sm:px-8 py-3 sm:py-4 rounded-lg font-semibold text-xs sm:text-sm md:text-base transition-all duration-300"
                   style={{
                     fontFamily: '"JetBrains Mono", "Roboto Mono", monospace',
                     background: isHovered 
