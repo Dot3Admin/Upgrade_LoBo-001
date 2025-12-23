@@ -4772,14 +4772,32 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   return { icon: defaultIcons[idx % 10], category: defaultCategories[idx % 10] };
                 };
                 
+                // 🎯 DB 하위 질문인지 확인 (상태 + sessionStorage 이중 확인)
+                const checkIsHierarchicalFromDB = (): boolean => {
+                  // 상태 확인
+                  if (hierarchicalQuestionsActive) return true;
+                  // sessionStorage 확인 (상태가 sync되지 않았을 경우 대비)
+                  try {
+                    const hierarchicalData = sessionStorage.getItem(`summon_hierarchical_questions_${embedCode}`);
+                    if (hierarchicalData) {
+                      const parsed = JSON.parse(hierarchicalData);
+                      const age = Date.now() - (parsed.savedAt || 0);
+                      if (parsed.subQuestions && parsed.subQuestions.length > 0 && age < 5 * 60 * 1000) {
+                        return true;
+                      }
+                    }
+                  } catch (e) { /* ignore */ }
+                  return false;
+                };
+                const isFromDB = checkIsHierarchicalFromDB();
+                
                 return (
                 <>
                   {/* 🎨 1열 레이아웃으로 10개 버튼 배치 */}
-                  {/* 🎯 DB 하위 질문(hierarchicalQuestionsActive)일 때는 카테고리 없이 질문만 표시 */}
+                  {/* 🎯 DB 하위 질문일 때는 카테고리 없이 질문만 표시 */}
                   <div className="space-y-1">
                     {effectiveSuggested.slice(0, 10).map((question: string, idx: number) => {
                       const { icon, category } = getCategoryIcon(question, idx);
-                      const isFromDB = hierarchicalQuestionsActive;
                       
                       return (
                         <button
