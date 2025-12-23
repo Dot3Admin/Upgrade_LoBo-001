@@ -2972,36 +2972,47 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const internalQuestionsFallback = internalQuestionsData?.questions || [];
   
   // Convert to unified format - cascade fallback system
-  // Priority: Provoker DB > Hot Keywords > Internal QUESTIONS DB
-  const hotKeywords = provokerItemsList.length > 0 
-    ? provokerItemsList.map(item => ({
-        text: item.text,
-        sourceTier: "unverified_buzz" as const,
-        risk: item.riskLevel as "low" | "medium" | "high",
-        safetyLabel: "UNVERIFIED" as const,
+  // 🇺🇸 US: Use ONLY internal DB verdict_question (internalQuestionsFallback)
+  // 🇰🇷 KR: Priority: Provoker DB > Hot Keywords > Internal QUESTIONS DB
+  const hotKeywords = selectedCountry === 'us'
+    ? internalQuestionsFallback.map(q => ({
+        text: q.headline,
+        sourceTier: "verified_cluster" as const,
+        risk: "low" as "low" | "medium" | "high",
+        safetyLabel: undefined,
         isFallback: false,
-        isProvoker: true,
-        subQuestions: undefined as string[] | undefined,
+        isProvoker: false,
+        subQuestions: q.subQuestions,
       }))
-    : hotKeywordsFallback.length > 0
-      ? hotKeywordsFallback.map(kw => ({
-          text: kw.text,
-          sourceTier: kw.sourceTier as "verified_cluster" | "unverified_buzz",
-          risk: kw.risk as "low" | "medium" | "high",
-          safetyLabel: kw.safetyLabel as "UNVERIFIED" | undefined,
-          isFallback: kw.isFallback,
-          isProvoker: false,
+    : provokerItemsList.length > 0 
+      ? provokerItemsList.map(item => ({
+          text: item.text,
+          sourceTier: "unverified_buzz" as const,
+          risk: item.riskLevel as "low" | "medium" | "high",
+          safetyLabel: "UNVERIFIED" as const,
+          isFallback: false,
+          isProvoker: true,
           subQuestions: undefined as string[] | undefined,
         }))
-      : internalQuestionsFallback.map(q => ({
-          text: q.headline,
-          sourceTier: "verified_cluster" as const,
-          risk: "low" as "low" | "medium" | "high",
-          safetyLabel: undefined,
-          isFallback: true,
-          isProvoker: false,
-          subQuestions: q.subQuestions,  // 🎯 계층형 하위 질문 포함
-        }));
+      : hotKeywordsFallback.length > 0
+        ? hotKeywordsFallback.map(kw => ({
+            text: kw.text,
+            sourceTier: kw.sourceTier as "verified_cluster" | "unverified_buzz",
+            risk: kw.risk as "low" | "medium" | "high",
+            safetyLabel: kw.safetyLabel as "UNVERIFIED" | undefined,
+            isFallback: kw.isFallback,
+            isProvoker: false,
+            subQuestions: undefined as string[] | undefined,
+          }))
+        : internalQuestionsFallback.map(q => ({
+            text: q.headline,
+            sourceTier: "verified_cluster" as const,
+            risk: "low" as "low" | "medium" | "high",
+            safetyLabel: undefined,
+            isFallback: true,
+            isProvoker: false,
+            subQuestions: q.subQuestions,
+          }));
   
   const currentHotKeyword = hotKeywords[autoProvokerKeywordIndex];
   
