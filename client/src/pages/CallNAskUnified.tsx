@@ -279,6 +279,11 @@ const NEWS_SECTION_ICONS: Record<string, JSX.Element> = {
 const cleanNewsTitle = (title: string): string => {
   let cleaned = title;
   
+  // 🎯 Step 207: insightContext raw 데이터 패턴 제거
+  // **Target_Entity:** ... **News_Summary:** ... **Verdict_Question:** ... 패턴 제거
+  cleaned = cleaned.replace(/\*\*Target[_\\]*Entity:\*\*[\s\S]*$/i, '');
+  cleaned = cleaned.replace(/Target[_\\]*Entity:[\s\S]*$/i, '');
+  
   // 1. 끝부분의 출처 제거 (- 경향신문, - 조선일보, - 한겨레 등)
   cleaned = cleaned.replace(/\s*[-–]\s*[가-힣A-Za-z0-9\s]+$/, '');
   
@@ -5242,7 +5247,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         });
                         setCurrentNewsForBetting(news);
                         setStockQuoteData(null);
-                        setMessageInput(card.title);
+                        // 🎯 Step 207: 입력창에 깔끔한 질문만 표시 (raw insightContext 제거)
+                        setMessageInput(news.verdictQuestion || card.title);
                         // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장 + 상태 설정
                         if (news.subQuestions && news.subQuestions.length > 0) {
                           sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
@@ -5419,7 +5425,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       });
                                       setCurrentNewsForBetting(news);
                                       setStockQuoteData(null);
-                                      setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
+                                      // 🎯 Step 207: 입력창에 깔끔한 질문만 표시
+                                      setMessageInput(news.verdictQuestion || news.transformedTitle || cleanNewsTitle(news.title));
                                       // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장 + 상태 설정
                                       if (news.subQuestions && news.subQuestions.length > 0) {
                                         sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
@@ -5570,7 +5577,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 });
                                 setCurrentNewsForBetting(news);
                                 setStockQuoteData(null);
-                                setMessageInput(news.transformedTitle || cleanNewsTitle(news.title));
+                                // 🎯 Step 207: 입력창에 깔끔한 질문만 표시
+                                setMessageInput(news.verdictQuestion || news.transformedTitle || cleanNewsTitle(news.title));
                                 // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장 + 상태 설정
                                 if (news.subQuestions && news.subQuestions.length > 0) {
                                   sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
