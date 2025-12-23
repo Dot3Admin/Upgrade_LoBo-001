@@ -105,6 +105,16 @@ app.use((req, res, next) => {
   next();
 });
 
+// 🏥 Health check endpoint for deployment systems (Replit autoscale)
+// This MUST be registered BEFORE other routes to ensure it's always accessible
+app.get('/api/health', (_req, res) => {
+  res.status(200).json({ 
+    status: 'ok', 
+    timestamp: new Date().toISOString(),
+    env: process.env.NODE_ENV || 'development'
+  });
+});
+
 // Use top-level await instead of async IIFE for better bundling compatibility
 await registerRoutes(app);
 
