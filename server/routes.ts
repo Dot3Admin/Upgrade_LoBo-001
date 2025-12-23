@@ -16869,7 +16869,7 @@ Output only valid JSON, no additional text.`;
           entryPage: pageUrl || null,
           isReturning: visitNumber > 1,
           visitNumber,
-        });
+        }).onConflictDoNothing(); // 중복 세션 삽입 방지
       } else {
         // 기존 세션 업데이트
         const updateData: any = {

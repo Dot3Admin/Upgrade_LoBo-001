@@ -6,7 +6,7 @@
 const STORAGE_KEY_VISITOR = 'summon_visitor_id';
 const STORAGE_KEY_SESSION = 'summon_session_hint';
 const API_ENDPOINT = '/api/v2/analytics/collect';
-const SESSION_PING_INTERVAL = 15000; // 15초
+const SESSION_PING_INTERVAL = 60000; // 60초 (서버 부하 감소)
 const HAND_SHOWN_DEBOUNCE = 10000; // 10초
 
 // ============================================================

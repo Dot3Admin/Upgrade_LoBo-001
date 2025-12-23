@@ -22,11 +22,12 @@ import remarkGfm from 'remark-gfm';
 import type { MessageReference, FollowUpQuestion, TrendingTopic } from "@shared/schema";
 import { getRandomQuestions, extractCharacterName, type SampleQuestion } from "@/data/sampleQuestions";
 import { EmotionAvatar, extractCharacterNameFromMessage, mapEmotionalToneToEmotion, analyzeEmotionFromContent, type AvatarEmotionType } from "@/components/EmotionAvatar";
-import { useGhostWallet, formatPoints, NewsOdds } from "@/hooks/useGhostWallet";
-import { getTierByPoints } from "@/utils/tierSystem";
-import { GhostWalletHeader } from "@/components/GhostWalletHeader";
-import { PredictionModal } from "@/components/PredictionModal";
-import { BetHistoryModal } from "@/components/BetHistoryModal";
+// 🚫 DISABLED: 배팅 기능 관련 (이 버전에서 제외)
+// import { useGhostWallet, formatPoints, NewsOdds } from "@/hooks/useGhostWallet";
+// import { getTierByPoints } from "@/utils/tierSystem";
+// import { GhostWalletHeader } from "@/components/GhostWalletHeader";
+// import { PredictionModal } from "@/components/PredictionModal";
+// import { BetHistoryModal } from "@/components/BetHistoryModal";
 import { PalantirInsightCard } from "@/components/PalantirInsightCard";
 import { MarketOverviewCard } from "@/components/MarketOverviewCard";
 import { StockArenaCarousel, type ArenaCard } from "@/components/StockArenaCarousel";
@@ -1473,11 +1474,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🗣️ Perspective replies (1인칭 토론 답변) - 🎬 시나리오 작가 모드: dialogue 즉시 표시
   const [perspectiveReplies, setPerspectiveReplies] = useState<Record<number, Array<{persona: string, role: string, reply: string, color: string}>>>({});
   
-  // 🎰 Ghost Wallet - Gamified Prediction Market
-  const ghostWallet = useGhostWallet();
+  // 🚫 DISABLED: Ghost Wallet - Gamified Prediction Market (이 버전에서 제외)
+  // const ghostWallet = useGhostWallet();
+  const ghostWallet = { userId: null, fetchTodayBetsCount: null }; // Stub
   const [bettingNews, setBettingNews] = useState<{ newsId: string; newsTitle: string; cleanTitle?: string; sideA: string; sideB: string; briefingA?: string; briefingB?: string; initialChoice: "A" | "B" } | null>(null);
   const [showBetHistory, setShowBetHistory] = useState(false);
-  const [newsOddsCache, setNewsOddsCache] = useState<Record<string, NewsOdds>>({});
+  // const [newsOddsCache, setNewsOddsCache] = useState<Record<string, NewsOdds>>({});
+  const [newsOddsCache, setNewsOddsCache] = useState<Record<string, any>>({}); // Stub
   const [currentNewsForBetting, setCurrentNewsForBetting] = useState<NewsItem | null>(null);
   
   // 🔮 Palantir Prediction - 대화방 내 예측 기능
@@ -7161,36 +7164,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </DialogContent>
       </Dialog>
 
-      {/* 🎯 Prediction Modal */}
-      {bettingNews && (
-        <PredictionModal
-          isOpen={!!bettingNews}
-          onClose={() => setBettingNews(null)}
-          newsId={bettingNews.newsId}
-          newsTitle={bettingNews.newsTitle}
-          cleanTitle={bettingNews.cleanTitle}
-          sideA={bettingNews.sideA}
-          sideB={bettingNews.sideB}
-          sourceUrl={currentNewsForBetting?.link}
-          briefingA={bettingNews.briefingA}
-          languageCode={countryConfig.languageCode}
-          briefingB={bettingNews.briefingB}
-          initialChoice={bettingNews.initialChoice}
-          onBetPlaced={() => {
-            setBetCategoryRefreshTrigger(prev => prev + 1);
-            if (ghostWallet.fetchTodayBetsCount) {
-              ghostWallet.fetchTodayBetsCount().then(setTodayBetsCount);
-            }
-          }}
-        />
-      )}
-      
-      {/* 📊 Prediction History Modal */}
-      <BetHistoryModal
-        isOpen={showBetHistory}
-        onClose={() => setShowBetHistory(false)}
-        languageCode={countryConfig.languageCode}
-      />
+      {/* 🚫 DISABLED: Prediction Modal (배팅 기능 제외) */}
+      {/* 🚫 DISABLED: Prediction History Modal (배팅 기능 제외) */}
 
       {/* 🔮 Unified Stock Prediction Modal - Palantir and other stocks */}
       {palantirRoundData && (

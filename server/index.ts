@@ -4,11 +4,12 @@ import cron from "node-cron";
 import { registerRoutes } from "./routes";
 import { isAuthenticated } from "./auth";
 import { setupVite, serveStatic, log } from "./vite";
-import { initializeSampleAgents } from "./initialize-sample-agents";
-import { initializeSampleUsers, initializeSampleOrganizations } from "./initialize-sample-users";
-import { initializeLiveNews, runScheduledNewsUpdate } from "./googleNewsService";
-import { betResolutionService } from "./services/betResolutionService";
-import { startMarketWatcher } from "./services/marketWatcher";
+// 🚫 DISABLED: 미사용 초기화 및 서비스 (서버 시작 최적화)
+// import { initializeSampleAgents } from "./initialize-sample-agents";
+// import { initializeSampleUsers, initializeSampleOrganizations } from "./initialize-sample-users";
+// import { initializeLiveNews, runScheduledNewsUpdate } from "./googleNewsService";
+// import { betResolutionService } from "./services/betResolutionService";
+// import { startMarketWatcher } from "./services/marketWatcher";
 
 // 🚀 Re-export broadcast functions from separate module (순환 참조 방지)
 export {
