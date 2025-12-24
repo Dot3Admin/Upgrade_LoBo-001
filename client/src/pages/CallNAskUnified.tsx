@@ -1091,8 +1091,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const isProcessingQueueRef = useRef<boolean>(false);
   const lastDisplayedIdRef = useRef<number>(0);
   
-  // ❤️ 좋아요 상태 관리 (낙관적 업데이트용)
-  const [messageLikesState, setMessageLikesState] = useState<Record<number, { isLiked: boolean; count: number }>>({});
+  // ❤️ 좋아요 상태 관리 (낙관적 업데이트용 + showPlusOne 애니메이션)
+  const [messageLikesState, setMessageLikesState] = useState<Record<number, { isLiked: boolean; count: number; showPlusOne?: boolean }>>({});
   const [characterTotalLikes, setCharacterTotalLikes] = useState<Record<string, number>>({});
   
   // 🎯 Step 13: Hybrid Contextual Summoning (SmartChip only - NodeBar removed)
@@ -2199,17 +2199,31 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     resetChatMutation.mutate({ showToast: false });
   };
   
-  // ❤️ 좋아요 토글 함수 (낙관적 업데이트)
+  // ❤️ 좋아요 토글 함수 (낙관적 업데이트 + +1 애니메이션)
   const toggleMessageLike = async (messageId: number, agentName: string | null) => {
     const currentState = messageLikesState[messageId] || { isLiked: false, count: 0 };
     const newIsLiked = !currentState.isLiked;
     const newCount = newIsLiked ? currentState.count + 1 : Math.max(0, currentState.count - 1);
     
-    // 1. 낙관적 UI 업데이트
+    // 1. 낙관적 UI 업데이트 + showPlusOne 애니메이션 트리거 (좋아요 추가 시에만)
     setMessageLikesState(prev => ({
       ...prev,
-      [messageId]: { isLiked: newIsLiked, count: newCount }
+      [messageId]: { isLiked: newIsLiked, count: newCount, showPlusOne: newIsLiked }
     }));
+    
+    // 2. +1 애니메이션 자동 제거 (800ms 후) - 안정성 가드 추가
+    if (newIsLiked) {
+      setTimeout(() => {
+        setMessageLikesState(prev => {
+          // 가드: 메시지가 이미 삭제되었거나 세션이 리셋된 경우 무시
+          if (!prev[messageId]) return prev;
+          return {
+            ...prev,
+            [messageId]: { ...prev[messageId], showPlusOne: false }
+          };
+        });
+      }, 800);
+    }
     
     // 2. 캐릭터 누적 점수도 낙관적 업데이트
     if (agentName) {
@@ -6254,70 +6268,46 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       return (
                         <div className="flex flex-col gap-2">
                           {chunks.map((chunk, chunkIndex) => (
-                            <div key={chunkIndex} className="flex items-start gap-2 sm:gap-3">
-                              {/* 🎯 Step 207: 아바타 영역 - 모바일에서 숨김 (sm:flex), 데스크탑에서만 표시 */}
-                              {chunkIndex === 0 ? (
-                                <div className="hidden sm:flex flex-col items-center flex-shrink-0 w-16 sm:w-20">
+                            <div key={chunkIndex} className="flex flex-col gap-1">
+                              {/* 🎯 Step 217: 캐릭터 헤더 - 아바타 + 이름 + 역할 가로 배치 (첫 번째 청크만) */}
+                              {chunkIndex === 0 && (
+                                <div className="flex items-center gap-2 mb-1">
+                                  {/* 아바타 */}
                                   <div 
-                                    className="w-11 h-11 sm:w-14 sm:h-14 rounded-full flex items-center justify-center text-white font-bold shadow-md px-1"
+                                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white font-bold shadow-md flex-shrink-0"
                                     style={{ 
                                       backgroundColor: charColor.primary,
-                                      border: `3px solid ${charColor.primary}`,
-                                      fontSize: displayName.length <= 2 ? '1rem' : displayName.length <= 4 ? '0.7rem' : '0.6rem'
+                                      fontSize: displayName.length <= 2 ? '0.75rem' : displayName.length <= 4 ? '0.6rem' : '0.5rem'
                                     }}
                                   >
                                     {displayName}
                                   </div>
-                                  {role && (
+                                  {/* 이름 + 역할 */}
+                                  <div className="flex items-baseline gap-2 min-w-0">
                                     <span 
-                                      className="mt-1 text-[16px] font-medium text-center leading-tight max-w-[80px] sm:max-w-[100px] line-clamp-2"
+                                      className="font-semibold text-sm sm:text-base truncate"
                                       style={{ color: charColor.primary }}
                                     >
-                                      {role}
+                                      {displayName}
                                     </span>
-                                  )}
+                                    {role && (
+                                      <span className="text-xs sm:text-sm text-slate-400 truncate">
+                                        {role}
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
-                              ) : (
-                                /* 아바타 자리 빈 공간 유지 - 모바일에서 숨김 */
-                                <div className="hidden sm:block w-16 sm:w-20 flex-shrink-0" />
                               )}
                               
                               {/* 말풍선 영역 - group으로 호버 효과 전파 */}
                               <div className="flex-1 relative group">
-                                {/* 말풍선 꼬리 - 첫 번째에만, 데스크탑에서만 표시 */}
-                                {chunkIndex === 0 && (
-                                  <div 
-                                    className="hidden sm:block absolute left-0 top-5 w-0 h-0 border-t-[8px] border-t-transparent border-b-[8px] border-b-transparent border-r-[10px] -translate-x-full"
-                                    style={{ borderRightColor: charColor.light }}
-                                  />
-                                )}
                                 <div
-                                  className={`rounded-2xl ${chunkIndex === 0 ? 'sm:rounded-tl-sm' : ''} px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100`}
+                                  className="rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100"
                                   style={{ 
                                     backgroundColor: charColor.light,
                                     borderColor: charColor.border
                                   }}
                                 >
-                                  {/* 🎯 Step 207: 모바일 전용 헤더 - 캐릭터 이름 · 역할 (1줄, ellipsis) */}
-                                  {chunkIndex === 0 && (
-                                    <div 
-                                      className="sm:hidden flex items-center gap-1.5 mb-2 pb-1.5 border-b truncate"
-                                      style={{ borderColor: charColor.border }}
-                                    >
-                                      <span 
-                                        className="font-bold text-sm truncate"
-                                        style={{ color: charColor.primary }}
-                                      >
-                                        {displayName}
-                                      </span>
-                                      {role && (
-                                        <>
-                                          <span className="text-slate-500">·</span>
-                                          <span className="text-xs text-slate-400 truncate">{role}</span>
-                                        </>
-                                      )}
-                                    </div>
-                                  )}
                                   {/* 🎯 Step 216: Citation content with inline heart button in citation row */}
                                   <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
                                     <CitationContent
@@ -6330,20 +6320,34 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         <button
                                           type="button"
                                           onClick={() => toggleMessageLike(message.id, verdictCharacterName)}
-                                          className="flex-shrink-0 flex items-center gap-0.5 px-1 py-0.5 rounded transition-all hover:scale-110 active:scale-95"
+                                          className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative"
                                           data-testid={`button-like-${message.id}`}
                                           aria-label="좋아요"
                                         >
-                                          {messageLikesState[message.id]?.isLiked ? (
-                                            <span className="text-red-500 text-sm">❤️</span>
-                                          ) : (
-                                            <span className="text-slate-500 text-sm">♡</span>
+                                          {/* +1 애니메이션 */}
+                                          {messageLikesState[message.id]?.showPlusOne && (
+                                            <span 
+                                              className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none"
+                                            >
+                                              +1
+                                            </span>
                                           )}
-                                          <span className="text-xs text-slate-400">
+                                          {/* 숫자 먼저 표시 */}
+                                          <span className={`text-sm font-medium ${
+                                            messageLikesState[message.id]?.isLiked 
+                                              ? 'text-red-400' 
+                                              : 'text-slate-400'
+                                          }`}>
                                             {(messageLikesState[message.id]?.count || message.likeCount || 0) > 0 
                                               ? (messageLikesState[message.id]?.count || message.likeCount || 0)
                                               : ''}
                                           </span>
+                                          {/* 하트 아이콘 */}
+                                          {messageLikesState[message.id]?.isLiked ? (
+                                            <span className="text-red-500 text-base">❤️</span>
+                                          ) : (
+                                            <span className="text-slate-400 text-base">♡</span>
+                                          )}
                                         </button>
                                       ) : undefined}
                                     />

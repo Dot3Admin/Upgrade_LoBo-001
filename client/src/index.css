@@ -1531,3 +1531,19 @@
     padding: 2px;
   }
 }
+
+/* 🎯 Step 217: +1 플로팅 애니메이션 (좋아요 클릭 시) */
+@keyframes floatUp {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -20px);
+  }
+}
+
+.animate-float-up {
+  animation: floatUp 0.8s ease-out forwards;
+}
