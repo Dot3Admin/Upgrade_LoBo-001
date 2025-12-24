@@ -6304,14 +6304,38 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       )}
                                     </div>
                                   )}
-                                  <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
-                                    <CitationContent
-                                      content={chunk}
-                                      languageCode={countryConfig.languageCode}
-                                      sources={message.sources}
-                                      metadata={message.metadata}
-                                      conversationSources={allConversationSources}
-                                    />
+                                  {/* 🎯 Step 216: Citation content with inline heart button */}
+                                  <div className="flex items-start gap-2">
+                                    <div className="flex-1 [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
+                                      <CitationContent
+                                        content={chunk}
+                                        languageCode={countryConfig.languageCode}
+                                        sources={message.sources}
+                                        metadata={message.metadata}
+                                        conversationSources={allConversationSources}
+                                      />
+                                    </div>
+                                    {/* ❤️ 좋아요 버튼 - 마지막 청크에만, 번호 행의 오른쪽에 인라인 배치 */}
+                                    {chunkIndex === chunks.length - 1 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleMessageLike(message.id, verdictCharacterName)}
+                                        className="flex-shrink-0 flex items-center gap-0.5 px-1 py-0.5 rounded transition-all hover:scale-110 active:scale-95 mt-1"
+                                        data-testid={`button-like-${message.id}`}
+                                        aria-label="좋아요"
+                                      >
+                                        {messageLikesState[message.id]?.isLiked ? (
+                                          <span className="text-red-500 text-sm">❤️</span>
+                                        ) : (
+                                          <span className="text-slate-500 text-sm">♡</span>
+                                        )}
+                                        <span className="text-xs text-slate-400">
+                                          {(messageLikesState[message.id]?.count || message.likeCount || 0) > 0 
+                                            ? (messageLikesState[message.id]?.count || message.likeCount || 0)
+                                            : ''}
+                                        </span>
+                                      </button>
+                                    )}
                                   </div>
                                   
                                   {/* Smart Chip - 마지막 말풍선에만 표시 */}
@@ -6340,33 +6364,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       }}
                                     />
                                   )}
-                                  
-                                  {/* ❤️ 좋아요 버튼 - 마지막 청크에만 표시 */}
-                                  {chunkIndex === chunks.length - 1 && (
-                                    <div className="flex justify-end items-center gap-1 mt-2 pt-1.5 border-t" style={{ borderColor: `${charColor.border}40` }}>
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleMessageLike(message.id, verdictCharacterName)}
-                                        className="flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-110 active:scale-95"
-                                        data-testid={`button-like-${message.id}`}
-                                        aria-label="좋아요"
-                                      >
-                                        {messageLikesState[message.id]?.isLiked ? (
-                                          <span className="text-red-500 text-sm">❤️</span>
-                                        ) : (
-                                          <span className="text-slate-500 text-sm">♡</span>
-                                        )}
-                                        <span className="text-xs text-slate-400">
-                                          {(messageLikesState[message.id]?.count || message.likeCount || 0) > 0 
-                                            ? (messageLikesState[message.id]?.count || message.likeCount || 0)
-                                            : ''}
-                                        </span>
-                                      </button>
-                                    </div>
-                                  )}
                                 </div>
                                 
-                                {/* 🎯 Step 19: Reply 버튼 - 마지막 청크에만 표시 */}
+                                {/* 🎯 Step 19+216: Reply 버튼 - 마지막 청크에만, 더 위로 배치해서 하트와 간섭 방지 */}
                                 {chunkIndex === chunks.length - 1 && (
                                   <button
                                     type="button"
@@ -6386,7 +6386,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         mainInputRef.current?.focus();
                                       }
                                     }}
-                                    className="absolute -right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 
+                                    className="absolute -right-2 top-1/3 -translate-y-1/2 opacity-0 group-hover:opacity-100 
                                       p-1.5 rounded-full bg-slate-700/90 border border-slate-600 
                                       hover:bg-slate-600 hover:border-slate-500 
                                       transition-all duration-200 shadow-lg"
