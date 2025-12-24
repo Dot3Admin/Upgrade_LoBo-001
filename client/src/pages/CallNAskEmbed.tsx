@@ -13,6 +13,8 @@ interface Agent {
   description?: string;
 }
 
+type LoadingStage = 'INITIALIZING' | 'TRANSITIONING' | 'READY';
+
 export default function CallNAskEmbed() {
   const { embedCode } = useParams<{ embedCode: string }>();
   const { toast } = useToast();
@@ -20,9 +22,9 @@ export default function CallNAskEmbed() {
   
   const [guestToken, setGuestToken] = useState<string | null>(null);
   const [groupChatId, setGroupChatId] = useState<number | null>(null);
+  const [loadingStage, setLoadingStage] = useState<LoadingStage>('INITIALIZING');
   const isRefreshing = useRef(false);
 
-  // Token 리프레시 함수
   const refreshToken = () => {
     if (isRefreshing.current) {
       return;
@@ -31,10 +33,10 @@ export default function CallNAskEmbed() {
     isRefreshing.current = true;
     localStorage.removeItem(`callnask_token_${embedCode}`);
     setGuestToken(null);
+    setLoadingStage('INITIALIZING');
     createSessionMutation.mutate();
   };
 
-  // Guest 세션 생성
   const createSessionMutation = useMutation({
     mutationFn: async () => {
       const requestStartTime = Date.now();
@@ -66,6 +68,11 @@ export default function CallNAskEmbed() {
         localStorage.setItem(`callnask_groupChatId_${embedCode}`, String(data.groupChatId));
         console.log('[VERDICT] New session created, groupChatId:', data.groupChatId, 'expires:', data.expiresAt);
         
+        setLoadingStage('TRANSITIONING');
+        setTimeout(() => {
+          setLoadingStage('READY');
+        }, 300);
+        
         queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
         queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
       } finally {
@@ -82,7 +89,6 @@ export default function CallNAskEmbed() {
     },
   });
 
-  // 에이전트 목록 조회
   const { data: agentsData } = useQuery<{ agents: Agent[]; maxAgents: number }>({
     queryKey: [`/api/embed/${embedCode}/agents`],
     enabled: !!guestToken,
@@ -105,7 +111,6 @@ export default function CallNAskEmbed() {
 
   const agents = agentsData?.agents || [];
 
-  // 초기 세션 복원
   useEffect(() => {
     const savedToken = localStorage.getItem(`callnask_token_${embedCode}`);
     const savedGroupChatId = localStorage.getItem(`callnask_groupChatId_${embedCode}`);
@@ -114,14 +119,32 @@ export default function CallNAskEmbed() {
       if (savedGroupChatId) {
         setGroupChatId(parseInt(savedGroupChatId, 10));
       }
+      setLoadingStage('TRANSITIONING');
+      setTimeout(() => {
+        setLoadingStage('READY');
+      }, 300);
     } else {
       createSessionMutation.mutate();
     }
   }, [embedCode]);
 
-  if (!guestToken) {
+  if (loadingStage === 'INITIALIZING') {
     return (
-      <div className="h-screen flex flex-col items-center justify-center" style={{ backgroundColor: '#0B0E14' }}>
+      <div className="h-screen flex flex-col items-center justify-center animate-fade-in" style={{ backgroundColor: '#0B0E14' }}>
+        <h1 className="text-3xl font-bold text-white tracking-widest mb-4">SUMMON</h1>
+        <div className="flex gap-2 mb-4">
+          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '0ms' }}></span>
+          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '150ms' }}></span>
+          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '300ms' }}></span>
+        </div>
+        <p className="text-sm text-slate-400">Summoning perspectives...</p>
+      </div>
+    );
+  }
+
+  if (loadingStage === 'TRANSITIONING') {
+    return (
+      <div className="h-screen flex flex-col items-center justify-center animate-fade-out" style={{ backgroundColor: '#0B0E14' }}>
         <h1 className="text-3xl font-bold text-white tracking-widest mb-4">SUMMON</h1>
         <div className="flex gap-2 mb-4">
           <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '0ms' }}></span>
@@ -134,14 +157,16 @@ export default function CallNAskEmbed() {
   }
 
   return (
-    <CallNAskUnified
-      embedCode={embedCode!}
-      guestToken={guestToken}
-      agents={agents}
-      groupChatId={groupChatId || undefined}
-      onAgentsUpdate={() => {
-        queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
-      }}
-    />
+    <div className="animate-fade-in" style={{ backgroundColor: '#0B0E14' }}>
+      <CallNAskUnified
+        embedCode={embedCode!}
+        guestToken={guestToken}
+        agents={agents}
+        groupChatId={groupChatId || undefined}
+        onAgentsUpdate={() => {
+          queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
+        }}
+      />
+    </div>
   );
 }
