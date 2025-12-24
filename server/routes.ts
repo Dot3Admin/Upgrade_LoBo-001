@@ -6998,10 +6998,31 @@ export async function setupDocumentFix(app: Express) {
         }
       }
 
+      // 🎯 Step 212: 사용자 메시지에서 메타데이터 패턴 제거 (Target_Entity, News_Summary, Verdict_Question 등)
+      // insightContext가 그대로 질문으로 전달된 경우 정리하여 깔끔한 질문만 표시
+      let displayQuestion = cleanQuestion;
+      
+      // 메타데이터 패턴 감지 및 정리
+      if (displayQuestion.includes('Target_Entity:') || displayQuestion.includes('**Target_Entity:**')) {
+        // Verdict_Question만 추출 (가장 중요한 질문 부분)
+        const verdictMatch = displayQuestion.match(/(?:\*\*)?Verdict[_\s]*Question(?:\*\*)?[:：]\s*(.+?)(?:$|\n)/i);
+        if (verdictMatch) {
+          displayQuestion = verdictMatch[1].trim();
+          console.log(`[🎯 Step 212] Extracted Verdict_Question from metadata: "${displayQuestion.substring(0, 50)}..."`);
+        } else {
+          // Verdict_Question이 없으면 첫 줄(제목)만 추출
+          const firstLine = displayQuestion.split(/Target_Entity:|News_Summary:|Verdict_Question:/i)[0].trim();
+          if (firstLine) {
+            displayQuestion = firstLine;
+            console.log(`[🎯 Step 212] Extracted title from metadata: "${displayQuestion.substring(0, 50)}..."`);
+          }
+        }
+      }
+      
       // 사용자 질문 메시지 저장 (🎯 Step 16v2: DEEPDIVE 프리픽스 제거된 cleanQuestion 사용)
       const userMessage = await storage.createGroupChatMessage({
         groupChatId: groupChatId,
-        content: cleanQuestion,
+        content: displayQuestion,
         senderId: null,
         senderName: guestToken ? 'Guest' : 'Anonymous',
         agentId: null,
@@ -7453,12 +7474,31 @@ export async function setupDocumentFix(app: Express) {
       
       let anchorTeaser;
       
-      // 🎯 Step 209: newsCardSnapshot에서 배경 요약 추출하여 앵커 티저로 사용
+      // 🎯 Step 209 + Step 212: newsCardSnapshot에서 배경 요약 추출하여 앵커 티저로 사용
       // 클라이언트 context briefing과 중복 방지 - DB 배경 요약이 있으면 LLM 호출 건너뛰기
-      const dbBackgroundSummary = newsCardSnapshot?.insightContext || newsCardSnapshot?.summary || 
+      // 🎯 Step 212: insightContext에 메타데이터가 포함된 경우 News_Summary만 추출
+      let rawBackgroundSummary = newsCardSnapshot?.insightContext || newsCardSnapshot?.summary || 
         (newsCardSnapshot?.briefingA || newsCardSnapshot?.briefingB 
           ? `${newsCardSnapshot.briefingA ? `찬성: ${newsCardSnapshot.briefingA}` : ''}${newsCardSnapshot.briefingA && newsCardSnapshot.briefingB ? ' | ' : ''}${newsCardSnapshot.briefingB ? `반대: ${newsCardSnapshot.briefingB}` : ''}`
           : null);
+      
+      // 🎯 Step 212: insightContext에서 News_Summary 부분만 추출
+      let dbBackgroundSummary = rawBackgroundSummary;
+      if (rawBackgroundSummary && (rawBackgroundSummary.includes('Target_Entity:') || rawBackgroundSummary.includes('**Target_Entity:**'))) {
+        // News_Summary 부분 추출
+        const summaryMatch = rawBackgroundSummary.match(/(?:\*\*)?News[_\s]*Summary(?:\*\*)?[:：]\s*(.+?)(?=\s*(?:\*\*)?Verdict[_\s]*Question|\s*$)/i);
+        if (summaryMatch) {
+          dbBackgroundSummary = summaryMatch[1].trim();
+          console.log(`[🎯 Step 212] Extracted News_Summary for anchor teaser: "${dbBackgroundSummary.substring(0, 50)}..."`);
+        } else {
+          // News_Summary가 없으면 첫 줄(제목)만 사용
+          const firstLine = rawBackgroundSummary.split(/Target_Entity:|News_Summary:|Verdict_Question:/i)[0].trim();
+          if (firstLine) {
+            dbBackgroundSummary = firstLine;
+            console.log(`[🎯 Step 212] Extracted title for anchor teaser: "${dbBackgroundSummary.substring(0, 50)}..."`);
+          }
+        }
+      }
       
       // 🎯 Step 209 v2: 뉴스 카드 첫 턴에서 배경 요약 처리
       // - DB 배경 요약이 있으면 사용 (중복 방지)
