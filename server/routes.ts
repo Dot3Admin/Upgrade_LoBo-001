@@ -1057,6 +1057,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup document fix endpoint
   setupDocumentFix(app);
 
+  // 🏥 Health Check API - 프로덕션 DB 연결 상태 확인
+  app.get('/api/health', async (req, res) => {
+    const startTime = Date.now();
+    try {
+      // 실제 DB 쿼리 실행으로 연결 상태 확인
+      const result = await db.execute(sql`SELECT 1 as ping, NOW() as server_time`);
+      const dbLatency = Date.now() - startTime;
+      
+      console.log(`[Health] DB connection OK - latency: ${dbLatency}ms`);
+      
+      res.json({
+        status: 'healthy',
+        database: 'connected',
+        dbLatency: `${dbLatency}ms`,
+        serverTime: result.rows?.[0]?.server_time || new Date().toISOString(),
+        environment: process.env.NODE_ENV || 'development',
+        timestamp: new Date().toISOString()
+      });
+    } catch (error: any) {
+      const dbLatency = Date.now() - startTime;
+      console.error(`[Health] DB connection FAILED after ${dbLatency}ms:`, error.message);
+      
+      res.status(503).json({
+        status: 'unhealthy',
+        database: 'disconnected',
+        error: error.message,
+        dbLatency: `${dbLatency}ms`,
+        environment: process.env.NODE_ENV || 'development',
+        timestamp: new Date().toISOString(),
+        hint: 'DATABASE_URL may not be configured correctly in production'
+      });
+    }
+  });
+
   // Initialize Google News cache (background, non-blocking)
   initializeNewsCache().catch(err => {
     console.error('[GoogleNews] Failed to initialize cache:', err);
@@ -19458,6 +19492,8 @@ ${message || `Tell me about ${ticker}.`}
     try {
       const { category, limit = 50 } = req.query;
       
+      console.log(`[News Cards] Fetching public cards - category: ${category}, limit: ${limit}, env: ${process.env.NODE_ENV}`);
+      
       let rawCards;
       if (category && category !== 'ALL') {
         rawCards = await db.select().from(newsCards)
@@ -19470,6 +19506,8 @@ ${message || `Tell me about ${ticker}.`}
           .limit(Number(limit));
       }
       
+      console.log(`[News Cards] Found ${rawCards.length} cards`);
+      
       // 🎯 계층형 질문: snake_case → camelCase 변환 (subQuestions 포함)
       const cards = rawCards.map(card => ({
         ...card,
@@ -19479,7 +19517,13 @@ ${message || `Tell me about ${ticker}.`}
       res.json({ success: true, cards, count: cards.length });
     } catch (error: any) {
       console.error('[News Cards] Public get error:', error);
-      res.status(500).json({ success: false, error: error.message });
+      console.error('[News Cards] DATABASE_URL exists:', !!process.env.DATABASE_URL);
+      res.status(500).json({ 
+        success: false, 
+        error: error.message,
+        dbConnected: false,
+        hint: 'Database connection failed. Check DATABASE_URL in production.'
+      });
     }
   });
   

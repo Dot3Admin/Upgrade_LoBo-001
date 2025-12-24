@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from "@/components/ui/drawer";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle } from "lucide-react";
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
 import { DeepDivePanel } from "@/components/DeepDivePanel";
@@ -3349,15 +3349,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     count: number;  // API returns 'count' not 'total'
   }
 
-  const { data: internalNewsData, isLoading: isInternalNewsLoading } = useQuery<InternalNewsResponse>({
+  const { data: internalNewsData, isLoading: isInternalNewsLoading, error: internalNewsError, refetch: refetchInternalNews } = useQuery<InternalNewsResponse>({
     queryKey: ['/api/news-cards/public', selectedNewsSection],
     queryFn: async () => {
       const response = await fetch(`/api/news-cards/public?category=${selectedNewsSection}`);
-      if (!response.ok) throw new Error('Failed to fetch internal news');
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        console.error('[News Cards] Load failed:', errorData);
+        throw new Error(errorData.hint || 'Failed to fetch internal news');
+      }
       return response.json();
     },
     staleTime: 5 * 60 * 1000, // 5분 캐싱
     refetchInterval: 10 * 60 * 1000, // 10분마다 새로고침
+    retry: 2, // 2회 재시도
+    retryDelay: 1000,
   });
 
   // 📰 Transform internal news cards to NewsItem format for compatibility
@@ -3382,8 +3388,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     subQuestions: card.subQuestions || [],
   }));
   
-  const isEmptyCategory = !internalNewsData?.cards?.length;
+  const isEmptyCategory = !internalNewsData?.cards?.length && !internalNewsError;
+  const hasLoadError = !!internalNewsError;
   const emptyMessage = '현재 이 카테고리에 뉴스가 없습니다. (No news in this category)';
+  const errorMessage = '데이터를 불러오는 데 실패했습니다. (Failed to load data)';
 
   const disambiguateMutation = useMutation({
     mutationFn: async (characterName: string) => {
@@ -5543,6 +5551,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <p className="mt-4 text-sm font-mono text-slate-500">
                       Loading topics...
                     </p>
+                  </div>
+                ) : hasLoadError ? (
+                  <div className="text-center py-16 text-slate-500">
+                    <AlertTriangle className="w-12 h-12 mx-auto mb-3 text-red-400 opacity-70" />
+                    <p className="text-sm font-mono text-red-400 mb-4">{errorMessage}</p>
+                    <button
+                      onClick={() => refetchInternalNews()}
+                      className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-sm rounded-lg transition-colors"
+                      data-testid="retry-load-news"
+                    >
+                      다시 시도 (Retry)
+                    </button>
                   </div>
                 ) : isEmptyCategory || currentSectionNews.length === 0 ? (
                   <div className="text-center py-16 text-slate-500">
