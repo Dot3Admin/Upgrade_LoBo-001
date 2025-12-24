@@ -6324,7 +6324,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         <button
                                           type="button"
                                           onClick={() => toggleMessageLike(message.id, verdictCharacterName)}
-                                          className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative"
+                                          className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative touch-manipulation cursor-pointer"
                                           data-testid={`button-like-${message.id}`}
                                           aria-label="좋아요"
                                         >
