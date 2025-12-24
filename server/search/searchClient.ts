@@ -5294,6 +5294,8 @@ ${conversationContextHeader}
 2. 검색에 없는 사실은 만들지 말 것
 3. 1인칭 화법으로 자연스럽게 발언
 4. ${targetTurnCount}명의 발언자가 순서대로 토론
+5. 🚨 **연속 발언 금지**: 같은 사람이 2번 연속 발언하지 마세요! 반드시 다른 사람이 번갈아 발언해야 합니다
+6. 🎭 **다양한 참가자**: 토론에 참여하는 모든 사람이 최소 1회 이상 발언해야 합니다
 
 ## 🚨 출력 형식 (Raw Text - 엄격 준수!)
 각 발언을 아래 형식으로 출력하고, 발언이 끝나면 반드시 "|||"로 구분하세요:
@@ -5353,6 +5355,8 @@ ${conversationContextHeader}
 2. Do NOT invent facts not in the search results
 3. Use first-person perspective naturally
 4. ${targetTurnCount} speakers debate in sequence
+5. 🚨 **NO CONSECUTIVE SPEAKING**: The same person MUST NOT speak twice in a row! Speakers must alternate
+6. 🎭 **DIVERSE PARTICIPATION**: ALL debate participants must speak at least once
 
 ## 🚨 Output Format (Raw Text - STRICT!)
 Output each statement in this format, ending with "|||":
@@ -5620,9 +5624,36 @@ Start the debate now. Always end each statement with "|||"!`;
     
     console.log(`[✅ Step 100b] 파싱 완료: ${turns.length}개 턴`);
     
+    // 🚨 Step 211: 연속 발언자 감지 및 로테이션 강제 (엄격 모드)
+    // 같은 발언자가 연속으로 발언하면 2번째부터 즉시 스킵 처리
+    const filteredTurns: DebateTurn[] = [];
+    let previousSpeaker = '';
+    let totalFiltered = 0;
+    
+    for (const turn of turns) {
+      const currentSpeaker = turn.name.toLowerCase().trim();
+      
+      // 동일 발언자 연속 발언 완전 차단
+      if (currentSpeaker === previousSpeaker && previousSpeaker !== '') {
+        totalFiltered++;
+        console.log(`[🚫 Step 211] 연속 발언 차단! "${turn.name}" 동일 발언자 연속 → 필터링됨 (${totalFiltered}번째 필터링)`);
+        continue; // 이 턴을 스킵
+      }
+      
+      filteredTurns.push(turn);
+      previousSpeaker = currentSpeaker;
+    }
+    
+    if (filteredTurns.length !== turns.length) {
+      console.log(`[🔄 Step 211] 연속 발언 필터링: 원본 ${turns.length}턴 → 필터링 후 ${filteredTurns.length}턴 (${totalFiltered}개 필터링됨)`);
+    }
+    
+    // 필터링된 턴 사용
+    const processedTurns = filteredTurns.length > 0 ? filteredTurns : turns;
+    
     // 🎯 Step 109-B: 검증된 직함으로 speaker_title 교체 (모든 턴에 적용)
     if (verifiedPersons.length > 0) {
-      for (const turn of turns) {
+      for (const turn of processedTurns) {
         const verifiedTitle = getVerifiedTitle(turn.name, turn.speaker_title || '', verifiedPersons);
         if (verifiedTitle) {
           turn.speaker_title = verifiedTitle;
@@ -5632,12 +5663,12 @@ Start the debate now. Always end each statement with "|||"!`;
     }
     
     // 🚀 Step 100b: Raw Text에서 cast 추출
-    const extractedCast = turns.map(t => t.name);
+    const extractedCast = processedTurns.map(t => t.name);
     
     // 🎭 Step 181: turns에서 고유 speaker 추출하여 suggestion_chips 생성
     const seenSpeakers = new Set<string>();
     const suggestionChips: SuggestionChip[] = [];
-    for (const turn of turns) {
+    for (const turn of processedTurns) {
       if (!turn.name || seenSpeakers.has(turn.name)) continue;
       seenSpeakers.add(turn.name);
       suggestionChips.push({
@@ -5647,19 +5678,19 @@ Start the debate now. Always end each statement with "|||"!`;
         desc: `${turn.name}의 관점에서 더 들어보기`
       });
     }
-    console.log(`[🎭 Step 181] Extracted ${suggestionChips.length} unique speakers from turns`);
+    console.log(`[🎭 Step 181] Extracted ${suggestionChips.length} unique speakers from processedTurns`);
     
     const scenario: DebateScenario = {
       analysis: {
         topic_category: 'Discussion',
-        identified_authority: turns[0]?.name || '전문가',
+        identified_authority: processedTurns[0]?.name || '전문가',
         reasoning: 'Raw Text Streaming (Step 100b)'
       },
       target: '당사자',
       targetDescription: '',
       oppositionMembers: [],
       supporterMembers: [],
-      turns,
+      turns: processedTurns,
       searchResults: customSearchResults,
       meta_info: {
         universe: 'Other' as UniverseType,
