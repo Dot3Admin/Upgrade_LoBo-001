@@ -618,9 +618,10 @@ interface CitationContentProps {
   metadata?: TurnMetadata;  // 🎯 Step 74: Grounded vs Inferred
   languageCode?: string;
   conversationSources?: SourceChunk[];  // 🔧 대화 전체에서 사용된 검색 결과 (AI 추론 배지용)
+  likeButton?: React.ReactNode;  // 🎯 Step 216: 번호 배지 행의 오른쪽에 배치할 하트 버튼
 }
 
-const CitationContent = ({ content, sources, metadata, languageCode = 'en', conversationSources = [] }: CitationContentProps) => {
+const CitationContent = ({ content, sources, metadata, languageCode = 'en', conversationSources = [], likeButton }: CitationContentProps) => {
   const { toast } = useToast();
   const it = getInferredTranslations(languageCode);
   
@@ -654,29 +655,42 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
         {content}
       </ReactMarkdown>
       
-      {/* 🎯 Step 74: Grounded (사실 기반) - 인용 번호 배지 표시 */}
+      {/* 🎯 Step 74+216: Grounded (사실 기반) - 인용 번호 배지 + 하트 버튼 같은 행 */}
       {(isGrounded || (!metadata && sourcesList.length > 0)) && sourcesList.length > 0 && (
         <div className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-700">
-          <div className="inline-flex flex-wrap gap-1.5">
-            {sourcesList.map((chunk, idx) => (
-              <CitationBadge 
-                key={`cite-${idx}`} 
-                number={idx + 1} 
-                chunk={chunk} 
-              />
-            ))}
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex flex-wrap gap-1.5">
+              {sourcesList.map((chunk, idx) => (
+                <CitationBadge 
+                  key={`cite-${idx}`} 
+                  number={idx + 1} 
+                  chunk={chunk} 
+                />
+              ))}
+            </div>
+            {likeButton}
           </div>
         </div>
       )}
       
-      {/* 🎯 Step 74: Inferred (AI 추론) - "AI 추론" 배지 표시 + 참조 자료 팝업 */}
+      {/* 🎯 Step 74+216: Inferred (AI 추론) - "AI 추론" 배지 + 하트 버튼 같은 행 */}
       {isInferred && (
         <div className="mt-3 pt-2 border-t border-slate-700/50">
-          <InferredBadge 
-            onShowDisclaimer={handleShowDisclaimer} 
-            languageCode={languageCode}
-            sources={inferredSources}
-          />
+          <div className="flex items-center justify-between gap-2">
+            <InferredBadge 
+              onShowDisclaimer={handleShowDisclaimer} 
+              languageCode={languageCode}
+              sources={inferredSources}
+            />
+            {likeButton}
+          </div>
+        </div>
+      )}
+      
+      {/* 🎯 Step 216: 소스 없는 경우에도 하트 버튼 표시 */}
+      {!isGrounded && !isInferred && sourcesList.length === 0 && likeButton && (
+        <div className="mt-2 flex justify-end">
+          {likeButton}
         </div>
       )}
     </div>
@@ -6304,38 +6318,35 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       )}
                                     </div>
                                   )}
-                                  {/* 🎯 Step 216: Citation content with inline heart button */}
-                                  <div className="flex items-start gap-2">
-                                    <div className="flex-1 [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
-                                      <CitationContent
-                                        content={chunk}
-                                        languageCode={countryConfig.languageCode}
-                                        sources={message.sources}
-                                        metadata={message.metadata}
-                                        conversationSources={allConversationSources}
-                                      />
-                                    </div>
-                                    {/* ❤️ 좋아요 버튼 - 마지막 청크에만, 번호 행의 오른쪽에 인라인 배치 */}
-                                    {chunkIndex === chunks.length - 1 && (
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleMessageLike(message.id, verdictCharacterName)}
-                                        className="flex-shrink-0 flex items-center gap-0.5 px-1 py-0.5 rounded transition-all hover:scale-110 active:scale-95 mt-1"
-                                        data-testid={`button-like-${message.id}`}
-                                        aria-label="좋아요"
-                                      >
-                                        {messageLikesState[message.id]?.isLiked ? (
-                                          <span className="text-red-500 text-sm">❤️</span>
-                                        ) : (
-                                          <span className="text-slate-500 text-sm">♡</span>
-                                        )}
-                                        <span className="text-xs text-slate-400">
-                                          {(messageLikesState[message.id]?.count || message.likeCount || 0) > 0 
-                                            ? (messageLikesState[message.id]?.count || message.likeCount || 0)
-                                            : ''}
-                                        </span>
-                                      </button>
-                                    )}
+                                  {/* 🎯 Step 216: Citation content with inline heart button in citation row */}
+                                  <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
+                                    <CitationContent
+                                      content={chunk}
+                                      languageCode={countryConfig.languageCode}
+                                      sources={message.sources}
+                                      metadata={message.metadata}
+                                      conversationSources={allConversationSources}
+                                      likeButton={chunkIndex === chunks.length - 1 ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleMessageLike(message.id, verdictCharacterName)}
+                                          className="flex-shrink-0 flex items-center gap-0.5 px-1 py-0.5 rounded transition-all hover:scale-110 active:scale-95"
+                                          data-testid={`button-like-${message.id}`}
+                                          aria-label="좋아요"
+                                        >
+                                          {messageLikesState[message.id]?.isLiked ? (
+                                            <span className="text-red-500 text-sm">❤️</span>
+                                          ) : (
+                                            <span className="text-slate-500 text-sm">♡</span>
+                                          )}
+                                          <span className="text-xs text-slate-400">
+                                            {(messageLikesState[message.id]?.count || message.likeCount || 0) > 0 
+                                              ? (messageLikesState[message.id]?.count || message.likeCount || 0)
+                                              : ''}
+                                          </span>
+                                        </button>
+                                      ) : undefined}
+                                    />
                                   </div>
                                   
                                   {/* Smart Chip - 마지막 말풍선에만 표시 */}
