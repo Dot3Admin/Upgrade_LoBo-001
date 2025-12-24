@@ -7083,7 +7083,8 @@ export async function setupDocumentFix(app: Express) {
       }
       
       try {
-        const cachedDebate = await debateCacheService.get(sourceUrl || null, question.trim());
+        // 🌍 Step 214: Pass languageCode to cache service to prevent cross-language hits
+        const cachedDebate = await debateCacheService.get(sourceUrl || null, question.trim(), languageCode);
         
         if (cachedDebate && !isFollowUp && !mainCharacter && !skipCache) {
           console.log(`[🎭 Step 84] ⚡ DEBATE CACHE HIT! ${cachedDebate.turnCount}턴, hits: ${cachedDebate.hitCount}`);
@@ -8497,6 +8498,7 @@ export async function setupDocumentFix(app: Express) {
               const speakerNames = [...new Set(debateScenario.turns.map((turn: any) => turn.name || turn.role).filter(Boolean))] as string[];
               
               // 캐시 저장 (유효한 메시지만 + 🎯 Step 160: 추천 질문도 함께 저장)
+              // 🌍 Step 214: Include languageCode in cache to separate by language
               if (validDebateMessages.length > 0) {
                 await debateCacheService.save(
                   sourceUrl || null,
@@ -8505,7 +8507,8 @@ export async function setupDocumentFix(app: Express) {
                   speakerNames,
                   24, // 24시간 TTL
                   debateScenario.suggestedQuestions || undefined,
-                  debateScenario.deepDiveQuestions || undefined
+                  debateScenario.deepDiveQuestions || undefined,
+                  languageCode
                 );
               }
             } catch (cacheError) {

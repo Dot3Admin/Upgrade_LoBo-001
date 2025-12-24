@@ -53,9 +53,11 @@ function hashString(str: string): string {
 }
 
 export class DebateCacheService {
-  async getByUrl(url: string): Promise<CachedDebate | null> {
+  async getByUrl(url: string, languageCode?: string): Promise<CachedDebate | null> {
+    // 🌍 Step 214: Include languageCode in URL-based cache key too
     const normalizedUrl = normalizeUrl(url);
-    const urlHash = hashString(normalizedUrl);
+    const langSuffix = languageCode ? `:${languageCode.toLowerCase()}` : '';
+    const urlHash = hashString(normalizedUrl + langSuffix);
     
     const cached = await db
       .select()
@@ -91,9 +93,11 @@ export class DebateCacheService {
     };
   }
 
-  async getByQuestion(question: string): Promise<CachedDebate | null> {
+  async getByQuestion(question: string, languageCode?: string): Promise<CachedDebate | null> {
+    // 🌍 Step 214: Include languageCode in cache key to prevent cross-language cache hits
     const normalizedQuestion = question.trim().toLowerCase();
-    const questionHash = hashString(normalizedQuestion);
+    const langSuffix = languageCode ? `:${languageCode.toLowerCase()}` : '';
+    const questionHash = hashString(normalizedQuestion + langSuffix);
     
     const cached = await db
       .select()
@@ -129,18 +133,20 @@ export class DebateCacheService {
     };
   }
 
-  async get(url: string | null, question: string): Promise<CachedDebate | null> {
+  async get(url: string | null, question: string, languageCode?: string): Promise<CachedDebate | null> {
     // 🎯 Step 99 v3: 캐시 조회에 5초 타임아웃 추가
     // - 타임아웃 발생 시 즉시 null 반환 (pending 쿼리는 무시됨)
+    // 🌍 Step 214: Include languageCode to prevent cross-language cache hits
     const CACHE_TIMEOUT_MS = 5000;
     
     try {
       const cachePromise = (async () => {
         if (url) {
-          const urlResult = await this.getByUrl(url);
+          // 🌍 Step 214: Pass languageCode to URL-based lookup too
+          const urlResult = await this.getByUrl(url, languageCode);
           if (urlResult) return urlResult;
         }
-        return this.getByQuestion(question);
+        return this.getByQuestion(question, languageCode);
       })();
       
       const timeoutPromise = new Promise<null>((_, reject) => {
@@ -167,11 +173,15 @@ export class DebateCacheService {
     speakerNames: string[],
     ttlHours: number = DEFAULT_TTL_HOURS,
     suggestedQuestions?: string[],
-    deepDiveQuestions?: DeepDiveQuestion[]
+    deepDiveQuestions?: DeepDiveQuestion[],
+    languageCode?: string
   ): Promise<void> {
+    // 🌍 Step 214: Include languageCode in cache key to separate caches by language
     const normalizedQuestion = question.trim().toLowerCase();
-    const questionHash = hashString(normalizedQuestion);
-    const urlHash = url ? hashString(normalizeUrl(url)) : hashString(normalizedQuestion);
+    const langSuffix = languageCode ? `:${languageCode.toLowerCase()}` : '';
+    const questionHash = hashString(normalizedQuestion + langSuffix);
+    // 🌍 Step 214: URL hash also includes language suffix for consistent language separation
+    const urlHash = url ? hashString(normalizeUrl(url) + langSuffix) : hashString(normalizedQuestion + langSuffix);
     
     const expiresAt = new Date();
     expiresAt.setHours(expiresAt.getHours() + ttlHours);
