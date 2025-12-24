@@ -6266,15 +6266,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       }
                       
                       return (
-                        <div className="flex flex-col gap-2">
+                        <div className="flex flex-col gap-3">
                           {chunks.map((chunk, chunkIndex) => (
-                            <div key={chunkIndex} className="flex flex-col gap-1">
-                              {/* 🎯 Step 217: 캐릭터 헤더 - 아바타 + 이름 + 역할 가로 배치 (첫 번째 청크만) */}
+                            <div key={chunkIndex} className="flex flex-col">
+                              {/* 🎯 Step 217v2: 캐릭터 헤더 - 아바타가 말풍선 왼쪽 바깥으로 튀어나옴 */}
                               {chunkIndex === 0 && (
-                                <div className="flex items-center gap-2 mb-1">
-                                  {/* 아바타 */}
+                                <div className="flex items-center gap-2 mb-1 -ml-1">
+                                  {/* 아바타 - 말풍선보다 왼쪽에 배치 */}
                                   <div 
-                                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-white font-bold shadow-md flex-shrink-0"
+                                    className="w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold shadow-md flex-shrink-0"
                                     style={{ 
                                       backgroundColor: charColor.primary,
                                       fontSize: displayName.length <= 2 ? '0.75rem' : displayName.length <= 4 ? '0.6rem' : '0.5rem'
@@ -6299,8 +6299,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 </div>
                               )}
                               
-                              {/* 말풍선 영역 - group으로 호버 효과 전파 */}
-                              <div className="flex-1 relative group">
+                              {/* 말풍선 영역 - 아바타 너비만큼 왼쪽에서 들여쓰기 (ml-12) */}
+                              <div className="flex-1 relative group ml-12 sm:ml-14">
                                 <div
                                   className="rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100"
                                   style={{ 
