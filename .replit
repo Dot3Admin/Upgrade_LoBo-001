@@ -36,7 +36,7 @@ externalPort = 80
 
 [deployment]
 deploymentTarget = "autoscale"
-run = ["bash", "scripts/deploy-start.sh"]
+run = ["npm", "run", "start"]
 build = ["bash", "scripts/deploy-build.sh"]
 
 [userenv]
