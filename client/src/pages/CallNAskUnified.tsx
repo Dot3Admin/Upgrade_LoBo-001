@@ -6315,9 +6315,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     <CitationContent
                                       content={chunk}
                                       languageCode={countryConfig.languageCode}
-                                      sources={message.sources}
-                                      metadata={message.metadata}
-                                      conversationSources={allConversationSources}
+                                      sources={chunkIndex === chunks.length - 1 ? message.sources : undefined}
+                                      metadata={chunkIndex === chunks.length - 1 ? message.metadata : undefined}
+                                      conversationSources={chunkIndex === chunks.length - 1 ? allConversationSources : undefined}
                                       likeButton={chunkIndex === chunks.length - 1 ? (
                                         <button
                                           type="button"
