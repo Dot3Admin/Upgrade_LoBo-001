@@ -84,7 +84,15 @@ export function serveStatic(app: Express) {
   app.use(express.static(distPath));
 
   // fall through to index.html if the file doesn't exist
-  app.use("*", (_req, res) => {
+  // Skip API routes - they should be handled by Express routes
+  app.use("*", (req, res, next) => {
+    const url = req.originalUrl;
+    
+    // API 라우트는 Express 라우터에서 처리되도록 스킵
+    if (url.startsWith('/api/')) {
+      return next();
+    }
+    
     res.sendFile(path.resolve(distPath, "index.html"));
   });
 }
