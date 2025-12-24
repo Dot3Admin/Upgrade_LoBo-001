@@ -5300,10 +5300,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <span className="hidden sm:inline">{t('share')}</span>
               </button>
               
+              {/* 🎯 Step 213: 데스크탑 전용 법적 고지 (Share 버튼 오른쪽, md 이상에서만 표시) */}
+              <button
+                onClick={() => setShowDisclaimerSheet(true)}
+                className="hidden md:flex items-center text-xs text-slate-500 cursor-pointer hover:text-blue-400 transition-colors flex-1 min-w-0"
+                data-testid="button-disclaimer-desktop"
+              >
+                <span className="truncate">ⓘ SUMMON: AI-Generated Synthetic Perspectives for Research & Analysis • Click for Important Notice</span>
+              </button>
+              
               {/* 🎯 Step 206: 통합 고지 바 (모바일) - 탭하면 Bottom Sheet 열림 */}
               <button
                 onClick={() => setShowDisclaimerSheet(true)}
-                className="flex-1 sm:hidden flex flex-col items-center justify-center px-2 py-1.5 text-xs font-medium text-slate-600 cursor-pointer hover:text-slate-500 transition-colors"
+                className="flex-1 md:hidden flex flex-col items-center justify-center px-2 py-1.5 text-xs font-medium text-slate-600 cursor-pointer hover:text-slate-500 transition-colors"
                 data-testid="button-disclaimer"
               >
                 <span>ⓘ AI Sim • Simulated Perspectives</span>
@@ -5845,19 +5854,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           /* 🎯 Step 205 v3: Grid 레이아웃에서 중앙 영역 스크롤 컨테이너 */
           <div ref={messagesContainerRef} className="h-full px-2 sm:px-4 py-4">
           <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
-            {/* NODE 시스템 안내 배너 - 🎯 Step 206: 모바일에서는 상단 고지 바로 대체 (hidden sm:block) */}
-            <div className={`hidden sm:block bg-gradient-to-r from-cyan-900/30 to-slate-900/50 border border-cyan-700/30 rounded-lg p-3 mb-4 transition-opacity ${replyToMessage ? 'opacity-30' : ''}`}>
-              <div className="flex flex-col gap-1 text-xs">
-                <div className="flex items-center gap-2 text-cyan-400/80">
-                  <span className="text-sm">🔗</span>
-                  <span className="font-medium">Current NODE</span>
-                </div>
-                <p className="text-slate-400 leading-relaxed">
-                  이 NODE는 실존 인물이 아니며, 뉴스 및 공개 데이터를 기반으로 생성된 정보 처리 유닛입니다.
-                  출력 내용은 실제 인물의 의견과 다를 수 있으며, ASPECT(관점)에 따라 편향된 해석이 있을 수 있습니다.
-                </p>
-              </div>
-            </div>
+            {/* 🎯 Step 213: Current NODE 박스 제거됨 - 데스크탑 상단 바에 법적 고지 통합 */}
             
             {/* 🎯 Step 208-INLINE: 인라인 Reply 블록은 타겟 메시지 바로 다음에 렌더링됨 (아래 참조) */}
             {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
