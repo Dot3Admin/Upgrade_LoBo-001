@@ -5584,11 +5584,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
                 {/* 뉴스 그리드 */}
                 {isInternalNewsLoading ? (
-                  <div className="text-center py-12">
-                    <div className="animate-spin rounded-full h-8 w-8 border-2 border-cyan-500 border-t-transparent mx-auto"></div>
-                    <p className="mt-4 text-sm font-mono text-slate-500">
-                      Loading topics...
-                    </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {[1, 2, 3, 4, 5, 6].map((i) => (
+                      <div key={i} className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4 animate-pulse">
+                        <div className="flex items-start gap-3 mb-3">
+                          <div className="w-8 h-8 bg-slate-700 rounded-full flex-shrink-0"></div>
+                          <div className="flex-1 space-y-2">
+                            <div className="h-4 bg-slate-700 rounded w-3/4"></div>
+                            <div className="h-3 bg-slate-700/60 rounded w-1/2"></div>
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <div className="h-3 bg-slate-700/50 rounded w-full"></div>
+                          <div className="h-3 bg-slate-700/50 rounded w-5/6"></div>
+                          <div className="h-3 bg-slate-700/50 rounded w-4/6"></div>
+                        </div>
+                        <div className="mt-4 flex gap-2">
+                          <div className="h-6 w-16 bg-slate-700/40 rounded"></div>
+                          <div className="h-6 w-16 bg-slate-700/40 rounded"></div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ) : hasLoadError ? (
                   <div className="text-center py-16 text-slate-500">
@@ -5608,7 +5624,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <p className="text-sm font-mono">{emptyMessage}</p>
                   </div>
                 ) : currentSectionNews.length > 0 ? (
-                  <>
+                  <div className="animate-fade-in">
                     {/* 💸 MONEY 탭: Arena 아래 나머지 뉴스 (접기/펼치기) - TOP 4 already shown in Arena */}
                     {selectedNewsSection === 'money' ? (
                       <>
@@ -5872,7 +5888,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         </div>
                       </>
                     )}
-                  </>
+                  </div>
                 ) : null}
               </div>
             </div>

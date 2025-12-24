@@ -121,11 +121,14 @@ export default function CallNAskEmbed() {
 
   if (!guestToken) {
     return (
-      <div className="h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-gray-400">세션 초기화 중...</p>
+      <div className="h-screen flex flex-col items-center justify-center" style={{ backgroundColor: '#0B0E14' }}>
+        <h1 className="text-3xl font-bold text-white tracking-widest mb-4">SUMMON</h1>
+        <div className="flex gap-2 mb-4">
+          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '0ms' }}></span>
+          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '150ms' }}></span>
+          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '300ms' }}></span>
         </div>
+        <p className="text-sm text-slate-400">Summoning perspectives...</p>
       </div>
     );
   }

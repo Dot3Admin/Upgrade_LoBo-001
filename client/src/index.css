@@ -12,6 +12,22 @@
     display: none;  /* Chrome, Safari, Opera */
   }
 
+  /* 🎯 Step 219: Smooth fade-in animation for loaded content */
+  .animate-fade-in {
+    animation: fadeIn 0.5s ease-out forwards;
+  }
+  
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
   /* Chat Chaos - Shouting Animation */
   .animate-shake {
     animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) infinite;
