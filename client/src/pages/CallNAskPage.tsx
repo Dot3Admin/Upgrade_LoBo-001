@@ -58,17 +58,17 @@ export default function CallNAskPage() {
 
   if (error) {
     return (
-      <div className="h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
+      <div className="h-screen flex flex-col items-center justify-center" style={{ backgroundColor: '#0B0E14' }}>
         <div className="text-center space-y-4 p-8">
-          <div className="text-red-500 dark:text-red-400 text-lg font-medium">
+          <div className="text-red-400 text-lg font-medium">
             오류가 발생했습니다
           </div>
-          <div className="text-gray-600 dark:text-gray-400">
+          <div className="text-slate-400">
             {error}
           </div>
           <button
             onClick={() => window.location.reload()}
-            className="mt-4 px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            className="mt-4 px-6 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-500"
           >
             다시 시도
           </button>
@@ -77,55 +77,67 @@ export default function CallNAskPage() {
     );
   }
 
-  // 스켈레톤 UI - 페이지 구조를 먼저 표시하고 데이터만 로딩
+  // 🎯 Step 219: 다크 테마 스켈레톤 UI - SUMMON 로고 + 펄스 애니메이션
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      {/* 헤더 스켈레톤 */}
-      <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+    <div className="min-h-screen" style={{ backgroundColor: '#0B0E14' }}>
+      {/* SUMMON 로고 + 펄스 애니메이션 */}
+      <div className="flex flex-col items-center justify-center pt-16 pb-8">
+        <h1 className="text-3xl font-bold text-white tracking-widest mb-4">SUMMON</h1>
+        <div className="flex gap-2 mb-4">
+          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '0ms' }}></span>
+          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '150ms' }}></span>
+          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '300ms' }}></span>
+        </div>
+        <p className="text-sm text-slate-400">Summoning perspectives...</p>
+      </div>
+
+      {/* 헤더 스켈레톤 - 다크 테마 */}
+      <div className="border-b border-slate-800">
         <div className="flex items-center justify-between px-4 py-4">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 animate-pulse" />
-            <div className="w-24 h-5 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
+            <div className="w-8 h-8 rounded-full bg-slate-700 animate-pulse" />
+            <div className="w-24 h-5 bg-slate-700 rounded animate-pulse" />
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-20 h-8 bg-gray-200 dark:bg-gray-700 rounded-full animate-pulse" />
-            <div className="w-8 h-8 bg-gray-200 dark:bg-gray-700 rounded-full animate-pulse" />
+            <div className="w-20 h-8 bg-slate-700 rounded-full animate-pulse" />
+            <div className="w-8 h-8 bg-slate-700 rounded-full animate-pulse" />
           </div>
         </div>
       </div>
 
-      {/* 탭 스켈레톤 */}
-      <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+      {/* 탭 스켈레톤 - 다크 테마 */}
+      <div className="border-b border-slate-800">
         <div className="flex justify-center gap-8 py-3">
-          <div className="w-16 h-6 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
-          <div className="w-16 h-6 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
+          <div className="w-16 h-6 bg-slate-700 rounded animate-pulse" />
+          <div className="w-16 h-6 bg-slate-700 rounded animate-pulse" />
         </div>
       </div>
 
-      {/* 콘텐츠 영역 스켈레톤 */}
-      <div className="p-4 space-y-4">
-        {/* 뉴스 카드 스켈레톤 */}
-        {[1, 2, 3].map((i) => (
+      {/* 콘텐츠 영역 스켈레톤 - 다크 테마 */}
+      <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {[1, 2, 3, 4, 5, 6].map((i) => (
           <div 
             key={i} 
-            className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm border border-gray-200 dark:border-gray-700"
+            className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4 animate-pulse"
           >
-            <div className="flex gap-3">
-              <div className="w-20 h-20 bg-gray-200 dark:bg-gray-700 rounded-lg animate-pulse flex-shrink-0" />
+            <div className="flex items-start gap-3 mb-3">
+              <div className="w-8 h-8 bg-slate-700 rounded-full flex-shrink-0"></div>
               <div className="flex-1 space-y-2">
-                <div className="w-full h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
-                <div className="w-3/4 h-4 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
-                <div className="w-1/2 h-3 bg-gray-200 dark:bg-gray-700 rounded animate-pulse mt-2" />
+                <div className="h-4 bg-slate-700 rounded w-3/4"></div>
+                <div className="h-3 bg-slate-700/60 rounded w-1/2"></div>
               </div>
+            </div>
+            <div className="space-y-2">
+              <div className="h-3 bg-slate-700/50 rounded w-full"></div>
+              <div className="h-3 bg-slate-700/50 rounded w-5/6"></div>
+              <div className="h-3 bg-slate-700/50 rounded w-4/6"></div>
+            </div>
+            <div className="mt-4 flex gap-2">
+              <div className="h-6 w-16 bg-slate-700/40 rounded"></div>
+              <div className="h-6 w-16 bg-slate-700/40 rounded"></div>
             </div>
           </div>
         ))}
-
-        {/* 로딩 상태 표시 - 하단에 작게 */}
-        <div className="flex items-center justify-center gap-2 py-4 text-gray-500 dark:text-gray-400">
-          <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-          <span className="text-sm">세션 준비 중...</span>
-        </div>
       </div>
     </div>
   );
