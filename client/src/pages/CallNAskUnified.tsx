@@ -6265,25 +6265,28 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         (window as any).__step207LogShown = true;
                       }
                       
+                      // 🎯 Step 217v3: 아바타에 표시할 첫 글자 추출
+                      const avatarInitial = verdictCharacterName?.charAt(0)?.toUpperCase() || '?';
+                      
                       return (
                         <div className="flex flex-col gap-3">
                           {chunks.map((chunk, chunkIndex) => (
-                            <div key={chunkIndex} className="flex flex-col">
-                              {/* 🎯 Step 217v2: 캐릭터 헤더 - 아바타가 말풍선 왼쪽 바깥으로 튀어나옴 */}
+                            <div key={chunkIndex} className="relative">
+                              {/* 🎯 Step 217v3: 아바타 - absolute로 왼쪽 바깥에 배치 */}
                               {chunkIndex === 0 && (
-                                <div className="flex items-center gap-2 mb-1 -ml-1">
-                                  {/* 아바타 - 말풍선보다 왼쪽에 배치 */}
-                                  <div 
-                                    className="w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold shadow-md flex-shrink-0"
-                                    style={{ 
-                                      backgroundColor: charColor.primary,
-                                      fontSize: displayName.length <= 2 ? '0.75rem' : displayName.length <= 4 ? '0.6rem' : '0.5rem'
-                                    }}
-                                  >
-                                    {displayName}
-                                  </div>
-                                  {/* 이름 + 역할 */}
-                                  <div className="flex items-baseline gap-2 min-w-0">
+                                <div 
+                                  className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
+                                  style={{ backgroundColor: charColor.primary }}
+                                >
+                                  {avatarInitial}
+                                </div>
+                              )}
+                              
+                              {/* 이름+역할 헤더와 말풍선 - 동일한 들여쓰기 (ml-12) */}
+                              <div className="ml-12 sm:ml-14">
+                                {/* 🎯 Step 217v3: 이름+역할 헤더 - 말풍선과 동일한 왼쪽 가이드 */}
+                                {chunkIndex === 0 && (
+                                  <div className="flex items-baseline gap-2 mb-1 min-w-0">
                                     <span 
                                       className="font-semibold text-sm sm:text-base truncate"
                                       style={{ color: charColor.primary }}
@@ -6296,11 +6299,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       </span>
                                     )}
                                   </div>
-                                </div>
-                              )}
-                              
-                              {/* 말풍선 영역 - 아바타 너비만큼 왼쪽에서 들여쓰기 (ml-12) */}
-                              <div className="flex-1 relative group ml-12 sm:ml-14">
+                                )}
+                                
+                                {/* 말풍선 영역 */}
+                                <div className="flex-1 relative group">
                                 <div
                                   className="rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100"
                                   style={{ 
@@ -6413,6 +6415,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     <Reply className="w-4 h-4" style={{ color: charColor.primary }} />
                                   </button>
                                 )}
+                              </div>
                               </div>
                             </div>
                           ))}
