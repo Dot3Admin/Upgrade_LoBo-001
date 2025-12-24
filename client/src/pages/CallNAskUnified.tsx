@@ -619,9 +619,10 @@ interface CitationContentProps {
   languageCode?: string;
   conversationSources?: SourceChunk[];  // 🔧 대화 전체에서 사용된 검색 결과 (AI 추론 배지용)
   likeButton?: React.ReactNode;  // 🎯 Step 216: 번호 배지 행의 오른쪽에 배치할 하트 버튼
+  isLastChunk?: boolean;  // 🎯 Step 218: 마지막 청크일 때만 배지 영역 표시
 }
 
-const CitationContent = ({ content, sources, metadata, languageCode = 'en', conversationSources = [], likeButton }: CitationContentProps) => {
+const CitationContent = ({ content, sources, metadata, languageCode = 'en', conversationSources = [], likeButton, isLastChunk = true }: CitationContentProps) => {
   const { toast } = useToast();
   const it = getInferredTranslations(languageCode);
   
@@ -655,8 +656,8 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
         {content}
       </ReactMarkdown>
       
-      {/* 🎯 Step 74+216: Grounded (사실 기반) - 인용 번호 배지 + 하트 버튼 같은 행 */}
-      {(isGrounded || (!metadata && sourcesList.length > 0)) && sourcesList.length > 0 && (
+      {/* 🎯 Step 74+216+218: Grounded (사실 기반) - 인용 번호 배지 + 하트 버튼 같은 행 (마지막 청크만) */}
+      {isLastChunk && (isGrounded || (!metadata && sourcesList.length > 0)) && sourcesList.length > 0 && (
         <div className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-700">
           <div className="flex items-center justify-between gap-2">
             <div className="inline-flex flex-wrap gap-1.5">
@@ -673,8 +674,8 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
         </div>
       )}
       
-      {/* 🎯 Step 74+216: Inferred (AI 추론) - "AI 추론" 배지 + 하트 버튼 같은 행 */}
-      {isInferred && (
+      {/* 🎯 Step 74+216+218: Inferred (AI 추론) - "AI 추론" 배지 + 하트 버튼 같은 행 (마지막 청크만) */}
+      {isLastChunk && isInferred && (
         <div className="mt-3 pt-2 border-t border-slate-700/50">
           <div className="flex items-center justify-between gap-2">
             <InferredBadge 
@@ -687,8 +688,8 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
         </div>
       )}
       
-      {/* 🎯 Step 216: 소스 없는 경우에도 하트 버튼 표시 */}
-      {!isGrounded && !isInferred && sourcesList.length === 0 && likeButton && (
+      {/* 🎯 Step 216+218: 소스 없는 경우에도 하트 버튼 표시 (마지막 청크만) */}
+      {isLastChunk && !isGrounded && !isInferred && sourcesList.length === 0 && likeButton && (
         <div className="mt-2 flex justify-end">
           {likeButton}
         </div>
@@ -6315,9 +6316,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     <CitationContent
                                       content={chunk}
                                       languageCode={countryConfig.languageCode}
-                                      sources={chunkIndex === chunks.length - 1 ? message.sources : undefined}
-                                      metadata={chunkIndex === chunks.length - 1 ? message.metadata : undefined}
-                                      conversationSources={chunkIndex === chunks.length - 1 ? allConversationSources : undefined}
+                                      sources={message.sources}
+                                      metadata={message.metadata}
+                                      conversationSources={allConversationSources}
+                                      isLastChunk={chunkIndex === chunks.length - 1}
                                       likeButton={chunkIndex === chunks.length - 1 ? (
                                         <button
                                           type="button"
