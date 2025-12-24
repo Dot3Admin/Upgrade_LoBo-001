@@ -6669,17 +6669,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             });
             })()}
 
+            {/* 🎯 Step 215: Enhanced indicator with smoother pulse animation and transparent bg */}
             {isWaitingForResponse && (
               <div className="flex justify-start">
-                <div className="bg-slate-800 rounded-lg px-5 py-4 border border-slate-700">
+                <div className="bg-slate-800/50 backdrop-blur-sm rounded-xl px-5 py-4 border border-slate-700/50">
                   <div className="flex items-center gap-3">
-                    <div className="flex gap-1">
-                      <div className="w-2 h-2 bg-cyan-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                      <div className="w-2 h-2 bg-cyan-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                      <div className="w-2 h-2 bg-cyan-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                    <div className="flex gap-1.5">
+                      <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDuration: '1.4s', animationDelay: '0ms' }}></div>
+                      <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDuration: '1.4s', animationDelay: '200ms' }}></div>
+                      <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDuration: '1.4s', animationDelay: '400ms' }}></div>
                     </div>
                     <div className="text-sm text-slate-300">
-                      <span className="font-mono text-cyan-400">{loadingMessage}</span>
+                      <span className="font-mono text-cyan-400">Summoning perspectives from public records...</span>
                     </div>
                   </div>
                 </div>
@@ -6715,15 +6716,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               }}
             />
 
-            {/* NODE 법적 안내 푸터 - 🎯 Step 206: 모바일에서는 상단 고지 바로 대체 (hidden sm:block) */}
-            {displayedMessages.length > 0 && (
-              <div className="hidden sm:block mt-6 pt-4 border-t border-slate-800/50 text-center">
-                <p className="text-[11px] text-slate-500 leading-relaxed max-w-2xl mx-auto">
-                  ⚠️ SUMMON의 모든 NODE는 실존 인물의 인격을 재현하거나 사칭하지 않습니다.
-                  모든 응답은 <span className="text-slate-400 font-medium">공개된 웹 데이터(Public Web Data)</span>를 기반으로 기계적으로 생성된 정보 시뮬레이션 결과입니다.
-                </p>
-              </div>
-            )}
+            {/* 🎯 Step 215: Legal disclaimer removed from chat area - now only in top bar + modal */}
             <div ref={messagesEndRef} />
           </div>
           </div>
