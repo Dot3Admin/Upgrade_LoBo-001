@@ -4743,6 +4743,9 @@ export async function generateDebateScenarioStream(
   const startTime = Date.now();
   console.log(`[🚀 Step 100] Native Streaming 시작...`);
   
+  // 🎯 Step 225: Debug log for initial debate mode
+  console.log(`[🎯 Step 225] isInitialDebate=${options?.isInitialDebate}, conversationHistory=${conversationHistory?.length || 0}, replyTo=${!!options?.replyTo}, deepDiveNodeId=${!!options?.deepDiveNodeId}`);
+  
   // 🎭 Step 111: LLM-Native VIP Detection - 뉴스 컨텐츠에서 동적으로 VIP 인물 감지
   let detectedVIPs: VIPParticipant[] = [];
   const newsContentForVIP = options?.newsContent || options?.searchQuery || question;
