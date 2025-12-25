@@ -29,7 +29,7 @@ interface MessageSummonDialProps {
   summoningState?: SummoningState | null;
 }
 
-const BASE_ORBIT_RADIUS = 220;
+const BASE_ORBIT_RADIUS = 165;
 
 const COLORS = {
   oppose: { bg: '#FF6B35', border: '#FF8C5A' },
@@ -209,8 +209,8 @@ export function MessageSummonDial({
           orbitRadius={arcConfig.orbitRadius}
           onClick={handleWriteOpinion}
         >
-          <div className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-black border-2 border-white text-white font-bold text-sm shadow-lg whitespace-nowrap">
-            <PenLine className="w-4 h-4" />
+          <div className="flex items-center gap-2.5 px-5 py-3 rounded-full bg-black border-2 border-white text-white font-bold text-base shadow-lg whitespace-nowrap">
+            <PenLine className="w-5 h-5" />
             <span>{languageCode === 'ko' ? '의견 작성' : 'Write opinion'}</span>
           </div>
         </OrbitNode>
@@ -226,11 +226,11 @@ export function MessageSummonDial({
               onClick={() => handleSelect(persona)}
             >
               <div
-                className="flex flex-col items-start px-3.5 py-2 rounded-xl border-2 shadow-lg whitespace-nowrap"
+                className="flex flex-col items-start px-4 py-2.5 rounded-xl border-2 shadow-lg whitespace-nowrap"
                 style={{ backgroundColor: color.bg, borderColor: color.border }}
               >
-                <span className="font-bold text-sm text-black leading-tight">{persona.name}</span>
-                <span className="text-xs text-black/70 truncate max-w-[100px] leading-tight">{persona.title}</span>
+                <span className="font-bold text-base text-black leading-tight">{persona.name}</span>
+                <span className="text-sm text-black/70 truncate max-w-[120px] leading-tight">{persona.title}</span>
               </div>
             </OrbitNode>
           );
