@@ -4275,8 +4275,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 🎯 Step 223: Reply UI 건너뛰기 - 바로 맨 아래로 스크롤
       // setReplyToMessage 제거 - 이미 읽은 메시지를 다시 보여줄 필요 없음
       requestAnimationFrame(() => {
-        chatContainerRef.current?.scrollTo({
-          top: chatContainerRef.current.scrollHeight,
+        messagesContainerRef.current?.scrollTo({
+          top: messagesContainerRef.current.scrollHeight,
           behavior: 'smooth'
         });
       });
@@ -4311,8 +4311,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       // 🎯 Step 223: Reply UI 건너뛰기 - 바로 맨 아래로 스크롤
       requestAnimationFrame(() => {
-        chatContainerRef.current?.scrollTo({
-          top: chatContainerRef.current.scrollHeight,
+        messagesContainerRef.current?.scrollTo({
+          top: messagesContainerRef.current.scrollHeight,
           behavior: 'smooth'
         });
       });
