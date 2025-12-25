@@ -7936,6 +7936,10 @@ export async function setupDocumentFix(app: Express) {
               authority: '#10B981' // green
             };
             
+            // 🎯 Step 225: OBJECTIVE_SUMMARY 추출 플래그
+            let objectiveSummaryExtracted = false;
+            let extractedSummary = '';
+            
             // 🎯 Dual-Track: searchQuery for Google Search, displayTopic for Persona
             debateScenario = await generateDebateScenarioStream(
               contextualQuestion,
@@ -7950,11 +7954,32 @@ export async function setupDocumentFix(app: Express) {
                   console.log(`[🚀 Step 100b] 🎯 Frontend TTFT: ${ttft}ms`);
                 }
                 
+                // 🎯 Step 225: OBJECTIVE_SUMMARY 추출 (한 번만)
+                if (!objectiveSummaryExtracted && pendingText.includes('[/OBJECTIVE_SUMMARY]')) {
+                  const summaryMatch = pendingText.match(/\[OBJECTIVE_SUMMARY\]([\s\S]*?)\[\/OBJECTIVE_SUMMARY\]/);
+                  if (summaryMatch) {
+                    extractedSummary = summaryMatch[1].trim();
+                    objectiveSummaryExtracted = true;
+                    console.log(`[📋 Step 225] OBJECTIVE_SUMMARY 추출: "${extractedSummary.substring(0, 50)}..."`);
+                    
+                    // pendingText에서 OBJECTIVE_SUMMARY 태그 제거
+                    pendingText = pendingText.replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]\s*/g, '');
+                    
+                    // 프론트엔드로 요약 브로드캐스트
+                    broadcastGroupChatStatus(groupChatId, 'objective_summary', { summary: extractedSummary });
+                  }
+                }
+                
                 // "|||" 구분자 감지하여 완성된 턴 즉시 브로드캐스트
                 while (pendingText.includes('|||')) {
                   const delimiterIndex = pendingText.indexOf('|||');
-                  const completedTurn = pendingText.substring(0, delimiterIndex);
+                  let completedTurn = pendingText.substring(0, delimiterIndex);
                   pendingText = pendingText.substring(delimiterIndex + 3); // "|||" 길이 = 3
+                  
+                  // 🎯 Step 225: 남은 OBJECTIVE_SUMMARY 태그 정리
+                  completedTurn = completedTurn.replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]\s*/g, '');
+                  completedTurn = completedTurn.replace(/\[\/OBJECTIVE_SUMMARY\]/g, '');
+                  completedTurn = completedTurn.replace(/\[OBJECTIVE_SUMMARY\]/g, '');
                   
                   const parsedTurn = parseTurn(completedTurn);
                   if (parsedTurn) {
@@ -7982,7 +8007,12 @@ export async function setupDocumentFix(app: Express) {
                 
                 // 미완성 턴 진행 상황 브로드캐스트 (타이핑 효과)
                 if (pendingText.length > 5) {
-                  const partialParsed = parseTurn(pendingText);
+                  // 🎯 Step 225: 진행 중 텍스트에서도 태그 제거
+                  const cleanPendingText = pendingText
+                    .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*/g, '') // 미완성 태그 제거
+                    .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '');
+                  
+                  const partialParsed = parseTurn(cleanPendingText);
                   if (partialParsed) {
                     broadcastStreamingChunk(groupChatId, {
                       agentId: null,

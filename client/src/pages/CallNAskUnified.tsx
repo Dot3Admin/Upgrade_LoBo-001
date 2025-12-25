@@ -6065,18 +6065,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
             {/* 🎯 Step 213: Current NODE 박스 제거됨 - 데스크탑 상단 바에 법적 고지 통합 */}
             
-            {/* 🎯 Step 225: Objective Summary 카드 렌더링 */}
-            {objectiveSummary && (
-              <div 
-                className="text-slate-300 bg-white/5 p-4 rounded-lg mb-6 border border-slate-700/50"
-                data-testid="objective-summary-card"
-              >
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-sm font-medium text-slate-400">📋 {countryConfig.languageCode === 'ko' ? '객관적 요약' : 'Objective Summary'}</span>
-                </div>
-                <p className="text-[15px] leading-relaxed">{objectiveSummary}</p>
-              </div>
-            )}
+            {/* 🎯 Step 225: Objective Summary 카드는 메시지 리스트 내에서 렌더링됨 (첫 번째 AI 응답 전에) */}
             
             {/* 🎯 Step 208-INLINE: 인라인 Reply 블록은 타겟 메시지 바로 다음에 렌더링됨 (아래 참조) */}
             {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
@@ -6099,7 +6088,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 return true;
               });
               
+              // 🎯 Step 225: 첫 번째 AI 메시지 index 찾기 (요약 카드 삽입 위치)
+              const firstAiMessageIndex = displayedMessages.findIndex((msg) => {
+                const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
+                const isVerdict = !!verdictName;
+                const hasAgent = !!msg.agentId || !!msg.agentName;
+                return isVerdict || hasAgent;
+              });
+              
               return displayedMessages.map((message, msgIndex) => {
+              // 🎯 Step 225: 첫 번째 AI 메시지 바로 앞에 요약 카드 삽입
+              const shouldShowSummaryHere = objectiveSummary && msgIndex === firstAiMessageIndex;
+              
               // 🎯 Step 206: 배경 설명 메시지 먼저 감지 (다른 타입 체크 전에)
               const isContextBriefing = message.isContextBriefing === true;
               
@@ -6178,6 +6178,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               if (hideUserQuestion) {
                 return null;
               }
+              
+              // 🎯 Step 225: 첫 번째 AI 메시지 앞에 요약 카드 렌더링
+              const summaryCard = shouldShowSummaryHere ? (
+                <div 
+                  key="objective-summary-inline"
+                  className="mb-4 p-4 rounded-xl bg-slate-800/60 border border-slate-600/40"
+                  data-testid="objective-summary-card-inline"
+                >
+                  <p className="text-[15px] leading-relaxed text-slate-200">{objectiveSummary}</p>
+                </div>
+              ) : null;
               
               // 🎯 Step 208-INLINE: Reply 모드에서 다른 메시지 dimming (모바일만)
               const shouldDimMessage = replyToMessage && message.id !== replyToMessage.id;
@@ -6298,6 +6309,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               
               return (
                 <Fragment key={`${message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}>
+                {/* 🎯 Step 225: 첫 번째 AI 메시지 앞에 요약 카드 인라인 렌더링 */}
+                {summaryCard}
                 <div
                   className={`flex ${isRightAligned ? 'justify-end' : 'justify-start'} transition-opacity ${shouldDimMessage ? 'opacity-30 sm:opacity-100' : ''}`}
                   data-testid={`message-${message.id}`}
