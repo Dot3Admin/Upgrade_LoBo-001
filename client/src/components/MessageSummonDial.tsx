@@ -177,6 +177,7 @@ export function MessageSummonDial({
           top: centerPos.y,
           width: 0,
           height: 0,
+          touchAction: 'none',
         }}
         drag="y"
         dragConstraints={{ top: 0, bottom: 0 }}
@@ -186,6 +187,8 @@ export function MessageSummonDial({
         onDrag={(_, info) => {
           orbitRotation.set(orbitRotation.get() - info.delta.y * 0.5);
         }}
+        onTouchStart={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
         data-testid="radial-orbit-center"
       >
         <OrbitNode
