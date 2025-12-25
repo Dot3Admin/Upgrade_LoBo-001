@@ -226,11 +226,11 @@ export function MessageSummonDial({
               onClick={() => handleSelect(persona)}
             >
               <div
-                className="flex flex-col items-start px-4 py-2.5 rounded-xl border-2 shadow-lg whitespace-nowrap"
+                className="flex flex-col items-start px-4 py-2.5 rounded-xl border-2 shadow-lg max-w-[160px]"
                 style={{ backgroundColor: color.bg, borderColor: color.border }}
               >
-                <span className="font-bold text-base text-black leading-tight">{persona.name}</span>
-                <span className="text-sm text-black/70 truncate max-w-[120px] leading-tight">{persona.title}</span>
+                <span className="font-bold text-base text-black leading-tight truncate max-w-full">{persona.name}</span>
+                <span className="text-sm text-black/70 truncate max-w-full leading-tight">{persona.title}</span>
               </div>
             </OrbitNode>
           );

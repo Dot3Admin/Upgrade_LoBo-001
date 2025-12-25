@@ -903,6 +903,12 @@ ${personaDescriptions}
 6. 🚫 정치인이 연예 주제에 나오면 안 됨
 7. 🚫 루머를 확정된 사실처럼 말하지 않기
 
+🚨 필수: 이름/역할 길이 제한 (UI 표시용)
+- speaker (이름): 최대 한글 8자 / 영문 15자
+- role (역할): 최대 한글 10자 / 영문 20자
+- 긴 직함은 약어나 핵심 키워드만 사용 (예: "의장", "CEO", "전문가", "교수")
+- 불필요한 수식어 생략 (Former, Senior, Professional 등)
+
 ★★★ 참여자별 stance 분류 필수 ★★★
 각 참여자가 이 주제에 대해 가질 입장을 분석하여 다음 3가지 중 하나로 분류:
 - "support": 우호적/찬성/긍정적 관점 (녹색)
@@ -957,6 +963,12 @@ ${personaDescriptions}
 5. Keep statements concise (1-3 sentences)
 6. 🚫 Politicians should NOT appear in entertainment topics
 7. 🚫 Don't treat rumors as confirmed facts
+
+🚨 REQUIRED: Name/Role Length Limits (for UI display)
+- speaker (name): Max 15 English chars / 8 Korean chars
+- role: Max 20 English chars / 10 Korean chars
+- Use abbreviations for long titles (e.g., "Chair", "CEO", "Expert", "Prof")
+- Omit unnecessary modifiers (Former, Senior, Professional, etc.)
 
 ★★★ MUST classify each participant's stance ★★★
 Analyze each participant's attitude toward this topic and classify as one of:
