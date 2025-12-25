@@ -69,12 +69,12 @@ function CircularCapsule({
     >
       <motion.button
         onClick={onClick}
-        className="flex flex-col items-start px-2.5 py-1.5 rounded-lg font-medium text-[10px] whitespace-nowrap shadow-lg"
+        className="flex flex-col items-start px-4 py-2.5 rounded-xl font-medium whitespace-nowrap shadow-lg"
         style={{
           backgroundColor: colors.bg,
           borderWidth: 2,
           borderColor: colors.border,
-          color: colors.text,
+          color: '#000000',
           rotate: counterRotation,
           x: '-50%',
           y: '-50%',
@@ -82,38 +82,37 @@ function CircularCapsule({
         whileTap={{ scale: 0.95 }}
         data-testid={`radial-node-${persona.name}`}
       >
-        <span className="font-bold text-[10px] leading-tight">{persona.name}</span>
-        <span className="text-[8px] opacity-80 truncate max-w-[80px] leading-tight">{persona.title}</span>
+        <span className="font-bold text-sm leading-tight">{persona.name}</span>
+        <span className="text-xs opacity-70 truncate max-w-[100px] leading-tight">{persona.title}</span>
       </motion.button>
     </div>
   );
 }
 
 function WriteOpinionNode({
-  angleDeg,
   orbitRadius,
   containerRotation,
   onClick,
   languageCode,
 }: {
-  angleDeg: number;
   orbitRadius: number;
   containerRotation: MotionValue<number>;
   onClick: () => void;
   languageCode: string;
 }) {
-  const counterRotation = useTransform(containerRotation, (rot) => -rot - angleDeg);
+  const FIXED_ANGLE = 180;
+  const counterRotation = useTransform(containerRotation, (rot) => -rot - FIXED_ANGLE);
 
   return (
     <div
       className="absolute left-0 top-0"
       style={{
-        transform: `rotate(${angleDeg}deg) translateY(-${orbitRadius}px)`,
+        transform: `rotate(${FIXED_ANGLE}deg) translateY(-${orbitRadius}px)`,
       }}
     >
       <motion.button
         onClick={onClick}
-        className="flex items-center gap-1.5 px-3 py-2 rounded-full font-medium text-xs whitespace-nowrap
+        className="flex items-center gap-2 px-4 py-3 rounded-full font-bold text-sm whitespace-nowrap
           shadow-lg bg-black border-2 border-white text-white"
         style={{
           rotate: counterRotation,
@@ -123,7 +122,7 @@ function WriteOpinionNode({
         whileTap={{ scale: 0.95 }}
         data-testid="radial-write-opinion"
       >
-        <PenLine className="w-3.5 h-3.5" />
+        <PenLine className="w-4 h-4" />
         <span>{languageCode === 'ko' ? '의견 작성' : 'Write opinion'}</span>
       </motion.button>
     </div>
@@ -148,9 +147,10 @@ export function MessageSummonDial({
   const personaNodes = useMemo(() => personas.slice(0, 7), [personas]);
 
   const nodeAngles = useMemo(() => {
-    const totalNodes = personaNodes.length + 1;
-    const angleStep = 360 / totalNodes;
-    return Array.from({ length: totalNodes }, (_, i) => i * angleStep + 180);
+    const totalNodes = personaNodes.length;
+    if (totalNodes === 0) return [];
+    const angleStep = 300 / totalNodes;
+    return Array.from({ length: totalNodes }, (_, i) => 210 + i * angleStep);
   }, [personaNodes]);
 
   const centerPosition = useMemo(() => {
@@ -215,7 +215,6 @@ export function MessageSummonDial({
         data-testid="radial-orbit-container"
       >
         <WriteOpinionNode
-          angleDeg={nodeAngles[0]}
           orbitRadius={ORBIT_RADIUS}
           containerRotation={containerRotation}
           onClick={() => handleNodeClick({ type: 'write-opinion' })}
@@ -223,7 +222,7 @@ export function MessageSummonDial({
         />
 
         {personaNodes.map((persona, index) => {
-          const angleDeg = nodeAngles[index + 1];
+          const angleDeg = nodeAngles[index];
           const colors = getStanceColorScheme(persona.stance);
 
           return (
