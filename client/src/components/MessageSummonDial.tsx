@@ -141,6 +141,17 @@ export function MessageSummonDial({
     if (isOpen) orbitRotation.set(0);
   }, [isOpen, orbitRotation]);
 
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+      document.body.style.touchAction = 'none';
+    }
+    return () => {
+      document.body.style.overflow = '';
+      document.body.style.touchAction = '';
+    };
+  }, [isOpen]);
+
   const handleSelect = useCallback((p: Persona) => {
     onSelectPersona(p);
   }, [onSelectPersona]);
