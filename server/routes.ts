@@ -7039,11 +7039,28 @@ export async function setupDocumentFix(app: Express) {
       });
 
       // ═══════════════════════════════════════════════════════════════════════════════
+      // 🎯 Step 225: 초기 대화 모드 감지 (캐시 체크 전에 수행)
+      // 방금 저장한 userMessage 외에 AI 응답이 없으면 초기 대화
+      // ═══════════════════════════════════════════════════════════════════════════════
+      let isInitialDebateEarly = false;
+      try {
+        const existingMessages = await storage.getGroupChatMessages(groupChatId, 50);
+        // AI 응답 수 카운트 (agentId가 있거나 senderType이 'agent'인 메시지)
+        const aiMessageCount = existingMessages.filter(m => 
+          m.agentId !== null || (m as any).senderType === 'agent' || (m as any).senderType === 'assistant'
+        ).length;
+        isInitialDebateEarly = aiMessageCount === 0 && !replyTo && !deepDiveNodeId;
+        console.log(`[🎯 Step 225 EARLY] isInitialDebate=${isInitialDebateEarly} | aiMessageCount=${aiMessageCount} | totalMessages=${existingMessages.length}`);
+      } catch (e) {
+        console.warn('[🎯 Step 225 EARLY] Failed to check initial debate:', e);
+      }
+      
+      // ═══════════════════════════════════════════════════════════════════════════════
       // 🎭 Step 84 + Step 99: 토론 결과 캐싱 - 캐시 HIT 시 즉시 반환 (타임아웃 및 에러 핸들링 추가)
       // Note: VIP Detection은 generateDebateScenarioStream 내부에서 수행됨 (Step 111)
       // 캐시는 URL/질문 해시 기반으로 24시간 유지, VIP 변경 시 관리자가 수동 삭제
       // ═══════════════════════════════════════════════════════════════════════════════
-      let skipCache = false;
+      let skipCache = isInitialDebateEarly; // 🎯 Step 225: 초기 대화 시 캐시 스킵
       let isUrgent = false; // 🚨 시장 급등/급락 시 "속보" 톤으로 전환
       let anomalyInfo: { ticker: string; status: string; reason: string } | null = null;
       
@@ -7806,12 +7823,9 @@ export async function setupDocumentFix(app: Express) {
           const { generateDebateScenarioStream, generateDebateScenario } = await import('./search/searchClient');
           const { broadcastStreamingChunk } = await import('./broadcast');
           
-          // 🎯 Step 225: 초기 대화 모드 - assistant(AI) 메시지가 없으면 첫 토론
-          // conversationHistory.length === 0은 불가능 (사용자 질문이 이미 포함됨)
-          // assistant 메시지 수가 0일 때 = 첫 번째 토론
-          const assistantMessageCount = conversationHistory.filter(h => h.role === 'assistant').length;
-          const isInitialDebate = assistantMessageCount === 0 && !replyTo && !deepDiveNodeId;
-          console.log(`[🎯 Step 225 DEBUG] isInitialDebate=${isInitialDebate} | assistantCount=${assistantMessageCount} | conversationHistory=${conversationHistory.length} | replyTo=${!!replyTo} | deepDiveNodeId=${!!deepDiveNodeId}`);
+          // 🎯 Step 225: 초기 대화 모드 - isInitialDebateEarly 사용 (캐시 체크 전에 이미 계산됨)
+          const isInitialDebate = isInitialDebateEarly;
+          console.log(`[🎯 Step 225 DEBUG] isInitialDebate=${isInitialDebate} (from early check)`);
           
           console.log(`[🚀 Step 100] Native Streaming 모드 활성화`);
           
