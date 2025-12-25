@@ -6510,7 +6510,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 {/* 🎯 Step 19+216: Reply 버튼 - 마지막 청크에만, 더 위로 배치해서 하트와 간섭 방지 */}
                                 {chunkIndex === chunks.length - 1 && (
                                   <>
-                                    {/* 🎯 Step 221: Summon 버튼 - 다이얼 열기 */}
+                                    {/* 🎯 Step 221: Summon 버튼 - 다이얼 열기 (모바일에서도 항상 보임) */}
                                     <button
                                       type="button"
                                       onClick={(e) => {
@@ -6528,10 +6528,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                           },
                                         });
                                       }}
-                                      className="absolute -right-2 top-1/4 -translate-y-1/2 opacity-0 group-hover:opacity-100 
+                                      className="absolute -right-2 top-1/4 -translate-y-1/2
                                         p-1.5 rounded-full bg-cyan-600/90 border border-cyan-500 
                                         hover:bg-cyan-500 hover:border-cyan-400 
-                                        transition-all duration-200 shadow-lg"
+                                        transition-all duration-200 shadow-lg z-10"
                                       data-testid={`button-summon-${message.id}`}
                                       aria-label={countryConfig.languageCode === 'ko' ? '다른 관점 소환' : 'Summon perspectives'}
                                       title={countryConfig.languageCode === 'ko' ? '다른 관점 소환하기' : 'Summon other perspectives'}
