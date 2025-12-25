@@ -29,7 +29,7 @@ interface MessageSummonDialProps {
   summoningState?: SummoningState | null;
 }
 
-const ORBIT_RADIUS = 220;
+const BASE_ORBIT_RADIUS = 220;
 
 const COLORS = {
   oppose: { bg: '#FF6B35', border: '#FF8C5A' },
@@ -37,14 +37,38 @@ const COLORS = {
   neutral: { bg: '#6B7280', border: '#9CA3AF' },
 };
 
+function getDynamicArcConfig(totalItems: number) {
+  let totalArc: number;
+  if (totalItems <= 3) {
+    totalArc = 120;
+  } else if (totalItems <= 7) {
+    totalArc = 240;
+  } else {
+    totalArc = 360;
+  }
+
+  const startAngle = 225 - totalArc / 2;
+
+  const angleStep = totalArc === 360
+    ? totalArc / totalItems
+    : totalArc / (totalItems > 1 ? totalItems - 1 : 1);
+
+  const extraRadius = totalItems > 10 ? (totalItems - 10) * 20 : 0;
+  const orbitRadius = BASE_ORBIT_RADIUS + extraRadius;
+
+  return { totalArc, startAngle, angleStep, orbitRadius };
+}
+
 function OrbitNode({
   angleDeg,
   orbitRotation,
+  orbitRadius,
   onClick,
   children,
 }: {
   angleDeg: number;
   orbitRotation: MotionValue<number>;
+  orbitRadius: number;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -62,7 +86,7 @@ function OrbitNode({
       <motion.div
         className="absolute cursor-pointer"
         style={{
-          top: -ORBIT_RADIUS,
+          top: -orbitRadius,
           left: 0,
           x: '-50%',
           rotate: counterRotate,
@@ -90,14 +114,16 @@ export function MessageSummonDial({
 }: MessageSummonDialProps) {
   const orbitRotation = useMotionValue(0);
   
-  const nodes = useMemo(() => personas.slice(0, 7), [personas]);
+  const nodes = useMemo(() => personas.slice(0, 12), [personas]);
   
-  const angles = useMemo(() => {
-    const count = nodes.length;
-    if (count === 0) return [];
-    const step = 280 / count;
-    return nodes.map((_, i) => 220 + i * step);
-  }, [nodes]);
+  const totalItems = nodes.length + 1;
+  const arcConfig = useMemo(() => getDynamicArcConfig(totalItems), [totalItems]);
+  
+  const writeOpinionAngle = arcConfig.startAngle;
+  
+  const personaAngles = useMemo(() => {
+    return nodes.map((_, i) => arcConfig.startAngle + (i + 1) * arcConfig.angleStep);
+  }, [nodes, arcConfig]);
 
   const centerPos = useMemo(() => {
     if (!triggerRect) return { x: 0, y: 0 };
@@ -163,8 +189,9 @@ export function MessageSummonDial({
         data-testid="radial-orbit-center"
       >
         <OrbitNode
-          angleDeg={180}
+          angleDeg={writeOpinionAngle}
           orbitRotation={orbitRotation}
+          orbitRadius={arcConfig.orbitRadius}
           onClick={handleWriteOpinion}
         >
           <div className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-black border-2 border-white text-white font-bold text-sm shadow-lg whitespace-nowrap">
@@ -178,8 +205,9 @@ export function MessageSummonDial({
           return (
             <OrbitNode
               key={`${persona.name}-${i}`}
-              angleDeg={angles[i]}
+              angleDeg={personaAngles[i]}
               orbitRotation={orbitRotation}
+              orbitRadius={arcConfig.orbitRadius}
               onClick={() => handleSelect(persona)}
             >
               <div
