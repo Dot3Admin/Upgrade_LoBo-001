@@ -6103,6 +6103,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               });
               
               return displayedMessages.map((message, msgIndex) => {
+              // 🎯 Step 225 CRITICAL: 정확한 태그 패턴만 체크 (false positive 방지)
+              // [OBJECTIVE_SUMMARY] 또는 [/OBJECTIVE_SUMMARY] 정확한 태그가 있는 경우만 스킵
+              const isObjectiveSummaryMessage = 
+                message.agentName === 'OBJECTIVE_SUMMARY' ||
+                message.content?.includes('[OBJECTIVE_SUMMARY]') ||
+                message.content?.includes('[/OBJECTIVE_SUMMARY]');
+              
+              if (isObjectiveSummaryMessage) {
+                console.log('[🚫 Step 225] OBJECTIVE_SUMMARY 메시지 렌더링 스킵:', message.agentName || message.content?.slice(0, 30));
+                return null;
+              }
+              
               // 🎯 Step 225: 첫 번째 AI 메시지 바로 앞에 요약 카드 삽입
               const shouldShowSummaryHere = objectiveSummary && msgIndex === firstAiMessageIndex;
               
@@ -7047,7 +7059,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   onMouseLeave={handleSpeakerChipsMouseLeave}
                 >
                   <div className="flex gap-3 min-w-max pr-4">
-                    {speakerChips.map((speaker, idx) => {
+                    {speakerChips
+                      .filter(speaker => 
+                        speaker.name !== 'OBJECTIVE_SUMMARY' &&
+                        speaker.name.length >= 2
+                      )
+                      .map((speaker, idx) => {
                       const isExpanding = expandingSpeaker === speaker.name;
                       const isSearching = searchingSpeaker === speaker.name;
                       const stanceColors: Record<string, { bg: string; border: string; text: string }> = {
@@ -7802,7 +7819,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </DrawerHeader>
           <div className="px-4 pb-6 overflow-y-auto">
             <div className="grid grid-cols-2 gap-2">
-              {speakerChips.map((speaker, idx) => {
+              {speakerChips
+                .filter(speaker => 
+                  speaker.name !== 'OBJECTIVE_SUMMARY' &&
+                  speaker.name.length >= 2
+                )
+                .map((speaker, idx) => {
                 const stanceColors: Record<string, { bg: string; border: string; text: string }> = {
                   'support': { bg: 'bg-blue-900/30', border: 'border-blue-700', text: 'text-blue-300' },
                   'oppose': { bg: 'bg-red-900/30', border: 'border-red-700', text: 'text-red-300' },

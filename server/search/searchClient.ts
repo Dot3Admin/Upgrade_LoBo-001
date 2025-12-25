@@ -5076,6 +5076,11 @@ ${conversationHistory.slice(-3).map(turn => {
 [홍길동::전문가::🏛️::protagonist] 긍정적/찬성 입장의 발언 |||
 [김철수::분석가::⚖️::antagonist] 부정적/반대 입장의 발언 |||
 
+## 🚨 필수 제약사항:
+- **이름**: 최대 12자 이하 (예: 홍길동, John Doe)
+- **직함**: 최대 18자 이하 (예: 경제전문가, Tech Analyst)
+- **OBJECTIVE_SUMMARY 태그는 일반 메시지에 포함하지 말 것** - 오직 [OBJECTIVE_SUMMARY]...[/OBJECTIVE_SUMMARY] 블록만 사용
+
 ⚠️ 주의: 정확히 2명만 발언! 요약 후 protagonist → antagonist 순서로!
 `
       : `\n📋 **[INITIAL DEBATE MODE - Step 225]**
@@ -5096,6 +5101,11 @@ ${conversationHistory.slice(-3).map(turn => {
 
 [John Doe::Expert::🏛️::protagonist] Positive/supportive statement |||
 [Jane Smith::Analyst::⚖️::antagonist] Negative/opposing statement |||
+
+## 🚨 MANDATORY CONSTRAINTS:
+- **Name**: Maximum 12 characters (e.g., John Doe, 홍길동)
+- **Title**: Maximum 18 characters (e.g., Tech Analyst, 경제전문가)
+- **NEVER include OBJECTIVE_SUMMARY tag in regular messages** - only use [OBJECTIVE_SUMMARY]...[/OBJECTIVE_SUMMARY] block
 
 ⚠️ NOTE: EXACTLY 2 speakers only! Summary first, then protagonist → antagonist order!
 `

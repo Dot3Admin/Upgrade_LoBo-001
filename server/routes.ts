@@ -7979,7 +7979,7 @@ export async function setupDocumentFix(app: Express) {
                   console.log(`[🚀 Step 100b] 🎯 Frontend TTFT: ${ttft}ms`);
                 }
                 
-                // 🎯 Step 225: OBJECTIVE_SUMMARY 추출 (한 번만)
+                // 🎯 Step 225 FIX: OBJECTIVE_SUMMARY 추출 + 나머지 페르소나 콘텐츠 보존
                 if (!objectiveSummaryExtracted && pendingText.includes('[/OBJECTIVE_SUMMARY]')) {
                   const summaryMatch = pendingText.match(/\[OBJECTIVE_SUMMARY\]([\s\S]*?)\[\/OBJECTIVE_SUMMARY\]/);
                   if (summaryMatch) {
@@ -7987,8 +7987,14 @@ export async function setupDocumentFix(app: Express) {
                     objectiveSummaryExtracted = true;
                     console.log(`[📋 Step 225] OBJECTIVE_SUMMARY 추출: "${extractedSummary.substring(0, 50)}..."`);
                     
-                    // pendingText에서 OBJECTIVE_SUMMARY 태그 제거
-                    pendingText = pendingText.replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]\s*/g, '');
+                    // 🎯 핵심 수정: 닫는 태그 이후의 텍스트를 분리하여 보존
+                    const closingTagIndex = pendingText.indexOf('[/OBJECTIVE_SUMMARY]');
+                    const closingTagLength = '[/OBJECTIVE_SUMMARY]'.length;
+                    const remainingAfterSummary = pendingText.substring(closingTagIndex + closingTagLength).trim();
+                    
+                    // 요약 부분만 제거하고 나머지 페르소나 콘텐츠는 pendingText에 유지
+                    pendingText = remainingAfterSummary;
+                    console.log(`[📋 Step 225] 요약 추출 후 남은 텍스트: "${remainingAfterSummary.substring(0, 50)}..."`);
                     
                     // 프론트엔드로 요약 브로드캐스트
                     broadcastGroupChatStatus(groupChatId, 'objective_summary', { summary: extractedSummary });
@@ -8001,13 +8007,31 @@ export async function setupDocumentFix(app: Express) {
                   let completedTurn = pendingText.substring(0, delimiterIndex);
                   pendingText = pendingText.substring(delimiterIndex + 3); // "|||" 길이 = 3
                   
-                  // 🎯 Step 225: 남은 OBJECTIVE_SUMMARY 태그 정리
+                  // 🎯 Step 225 FIX: 먼저 OBJECTIVE_SUMMARY 태그를 제거 (페르소나 콘텐츠 보존)
+                  // 요약과 페르소나가 같은 청크에 있어도 페르소나는 브로드캐스트됨
                   completedTurn = completedTurn.replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]\s*/g, '');
                   completedTurn = completedTurn.replace(/\[\/OBJECTIVE_SUMMARY\]/g, '');
                   completedTurn = completedTurn.replace(/\[OBJECTIVE_SUMMARY\]/g, '');
                   
+                  // 태그 제거 후 빈 콘텐츠면 스킵
+                  if (!completedTurn.trim()) {
+                    console.log(`[🚫 Step 225] 태그 제거 후 빈 콘텐츠 - 스킵`);
+                    continue;
+                  }
+                  
                   const parsedTurn = parseTurn(completedTurn);
                   if (parsedTurn) {
+                    // 🎯 Step 225 CRITICAL: 정확한 태그 패턴만 체크 (false positive 방지)
+                    const isObjectiveSummaryTurn = 
+                      parsedTurn.name === 'OBJECTIVE_SUMMARY' ||
+                      parsedTurn.message.includes('[OBJECTIVE_SUMMARY]') ||
+                      parsedTurn.message.includes('[/OBJECTIVE_SUMMARY]');
+                    
+                    if (isObjectiveSummaryTurn) {
+                      console.log(`[🚫 Step 225] OBJECTIVE_SUMMARY 턴 차단: ${parsedTurn.name}`);
+                      continue;
+                    }
+                    
                     streamedTurnCount++;
                     
                     // 🎯 Step 16v2: DeepDive 모드에서는 첫 번째 턴만 브로드캐스트 (단일 노드 강제)
@@ -8033,25 +8057,39 @@ export async function setupDocumentFix(app: Express) {
                 // 미완성 턴 진행 상황 브로드캐스트 (타이핑 효과)
                 // 🎯 Step 225 Fix: 최소 50자 이상일 때만 브로드캐스트 (잘린 텍스트 방지)
                 if (pendingText.length > 50) {
-                  // 🎯 Step 225: 진행 중 텍스트에서도 태그 제거
-                  const cleanPendingText = pendingText
-                    .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*/g, '') // 미완성 태그 제거
-                    .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
-                    .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // 시스템 태그 제거
-                    .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '')
-                    .replace(/\[[^\]]+::[^\]]+\]/g, '');
-                  
-                  const partialParsed = parseTurn(cleanPendingText);
-                  // 🎯 Step 225 Fix: 메시지가 10자 이상일 때만 표시 (잘린 텍스트 방지)
-                  if (partialParsed && partialParsed.message.length > 10) {
-                    broadcastStreamingChunk(groupChatId, {
-                      agentId: null,
-                      agentName: `${partialParsed.icon} ${partialParsed.name} (입력 중...)`,
-                      agentIcon: partialParsed.icon,
-                      agentColor: roleColors[partialParsed.role] || '#6B7280',
-                      partialContent: partialParsed.message,
-                      userTurnId: -1 // 진행 중인 턴
-                    });
+                  // 🎯 Step 225 CRITICAL FIX: 정확한 태그 패턴만 체크 (false positive 방지)
+                  if (pendingText.includes('[OBJECTIVE_SUMMARY]') || 
+                      pendingText.includes('[/OBJECTIVE_SUMMARY]')) {
+                    // 요약 영역 - 브로드캐스트하지 않음
+                  } else {
+                    // 🎯 Step 225: 진행 중 텍스트에서도 태그 제거
+                    const cleanPendingText = pendingText
+                      .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*/g, '') // 미완성 태그 제거
+                      .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+                      .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // 시스템 태그 제거
+                      .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '')
+                      .replace(/\[[^\]]+::[^\]]+\]/g, '');
+                    
+                    const partialParsed = parseTurn(cleanPendingText);
+                    // 🎯 Step 225 Fix: 메시지가 10자 이상일 때만 표시 (잘린 텍스트 방지)
+                    if (partialParsed && partialParsed.message.length > 10) {
+                      // 🎯 Step 225 CRITICAL: 정확한 태그 패턴만 체크 (false positive 방지)
+                      const isObjSummary = 
+                        partialParsed.name === 'OBJECTIVE_SUMMARY' ||
+                        partialParsed.message.includes('[OBJECTIVE_SUMMARY]') ||
+                        partialParsed.message.includes('[/OBJECTIVE_SUMMARY]');
+                      
+                      if (!isObjSummary) {
+                        broadcastStreamingChunk(groupChatId, {
+                          agentId: null,
+                          agentName: `${partialParsed.icon} ${partialParsed.name} (입력 중...)`,
+                          agentIcon: partialParsed.icon,
+                          agentColor: roleColors[partialParsed.role] || '#6B7280',
+                          partialContent: partialParsed.message,
+                          userTurnId: -1 // 진행 중인 턴
+                        });
+                      }
+                    }
                   }
                 }
               },
