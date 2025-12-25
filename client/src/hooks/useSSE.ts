@@ -140,8 +140,9 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           // 🎯 Step 225 FIX: agentName에서 시스템 태그 제거
           let agentName = data.agentName || '';
           agentName = agentName
-            .replace(/^SPEAKER:/i, '')
-            .replace(/\[SPEAKER:[^\]]*\]/g, '')
+            .replace(/^SPEAKER:/i, '')           // 시작 부분의 SPEAKER: 제거
+            .replace(/SPEAKER:/gi, '')           // 어디서든 SPEAKER: 제거
+            .replace(/\[SPEAKER:([^\]]*)\]/g, '$1')  // [SPEAKER:Name] → Name 추출
             .replace(/\[END_SPEAKER\]/g, '')
             .replace(/\[METADATA_PERSONAS\]/g, '')
             .replace(/\[\/METADATA_PERSONAS\]/g, '')

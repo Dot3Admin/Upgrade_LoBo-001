@@ -5666,10 +5666,26 @@ Start the debate now. Always end each statement with "|||"!`;
       console.log(`[🔮 SuggestedQuestions FALLBACK] Generated ${suggestedQuestions.length} fallback questions`);
     }
     
-    // 🚀 Step 100b: Raw Text 파싱 - "|||" 구분자로 턴 분리
+    // 🎯 Step 225: [SPEAKER:Name]...[END_SPEAKER] 형식 파싱 (신규 형식)
+    const speakerBlockRegex = /\[SPEAKER:([^\]]+)\]([\s\S]*?)\[END_SPEAKER\]/g;
+    const speakerMatches: { name: string; message: string }[] = [];
+    let speakerMatch;
+    while ((speakerMatch = speakerBlockRegex.exec(debateText)) !== null) {
+      const name = speakerMatch[1].trim();
+      const message = speakerMatch[2].trim();
+      if (name && message) {
+        speakerMatches.push({ name, message });
+      }
+    }
+    
+    if (speakerMatches.length > 0) {
+      console.log(`[🎯 Step 225] [SPEAKER:Name] 형식 파싱: ${speakerMatches.length}개 발견 - ${speakerMatches.map(m => m.name).join(', ')}`);
+    }
+    
+    // 🚀 Step 100b: Raw Text 파싱 - "|||" 구분자로 턴 분리 (레거시 형식)
     // 형식: [이름::직책::아이콘::역할] 발언 내용 |||
     const rawTurns = debateText.split('|||').map(t => t.trim()).filter(t => t.length > 0);
-    console.log(`[📝 Step 100b] Raw 턴 파싱: ${rawTurns.length}개 발견`);
+    console.log(`[📝 Step 100b] Raw 턴 파싱 (|||): ${rawTurns.length}개 발견`);
     
     const turns: DebateTurn[] = [];
     const roleMapping: { [key: string]: DebateTurn['role'] } = {
@@ -5679,94 +5695,113 @@ Start the debate now. Always end each statement with "|||"!`;
       'authority': 'authority'
     };
     
-    for (const rawTurn of rawTurns) {
-      const trimmed = rawTurn.trim();
-      // 빈 문자열이나 공백만 있는 경우만 스킵
-      if (!trimmed) continue;
-      
-      // 패턴 1: [이름::직책::아이콘::역할] 형식 (4개 필드 모두)
-      const fullMatch = trimmed.match(/^\[([^:\]]+)::([^:\]]+)::([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
-      if (fullMatch) {
-        const [, name, title, icon, role, message] = fullMatch;
+    // 🎯 Step 225: [SPEAKER:Name] 형식이 있으면 우선 사용
+    if (speakerMatches.length > 0) {
+      for (let i = 0; i < speakerMatches.length; i++) {
+        const { name, message } = speakerMatches[i];
         turns.push({
-          role: roleMapping[role.trim()] || 'protagonist',
-          name: name.trim(),
-          message: message.trim(),
-          speaker_icon: icon.trim() || '💬',
-          speaker_title: title.trim(),
+          role: i === 0 ? 'protagonist' : 'antagonist',
+          name: name,
+          message: message,
+          speaker_icon: i === 0 ? '⭐' : '👊',
+          speaker_title: '',
           metadata: { type: 'grounded' }
         });
-        continue;
       }
-      
-      // 패턴 2: [이름::직책::역할] 형식 (3개 필드)
-      const threeFieldMatch = trimmed.match(/^\[([^:\]]+)::([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
-      if (threeFieldMatch) {
-        const [, name, titleOrIcon, role, message] = threeFieldMatch;
-        const hasEmoji = /[\p{Emoji}]/u.test(titleOrIcon);
-        turns.push({
-          role: roleMapping[role.trim()] || 'protagonist',
-          name: name.trim(),
-          message: message.trim(),
-          speaker_icon: hasEmoji ? titleOrIcon.trim() : '💬',
-          speaker_title: hasEmoji ? '' : titleOrIcon.trim(),
-          metadata: { type: 'grounded' }
-        });
-        continue;
-      }
-      
-      // 패턴 3: [이름::역할] 형식 (2개 필드)
-      const twoFieldMatch = trimmed.match(/^\[([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
-      if (twoFieldMatch) {
-        const [, name, role, message] = twoFieldMatch;
-        turns.push({
-          role: roleMapping[role.trim()] || 'protagonist',
-          name: name.trim(),
-          message: message.trim(),
-          speaker_icon: '💬',
-          metadata: { type: 'grounded' }
-        });
-        continue;
-      }
-      
-      // 패턴 4: [이름] 형식 (이름만)
-      const nameOnlyMatch = trimmed.match(/^\[([^\]]+)\]\s*(.+)$/s);
-      if (nameOnlyMatch) {
-        turns.push({
-          role: 'protagonist',
-          name: nameOnlyMatch[1].trim(),
-          message: nameOnlyMatch[2].trim(),
-          speaker_icon: '💬',
-          metadata: { type: 'grounded' }
-        });
-        continue;
-      }
-      
-      // 패턴 5: "이름: 내용" 형식 (심플) - 길이 제한 제거
-      const simpleMatch = trimmed.match(/^([^:]{1,30}):\s*(.*)$/s);
-      if (simpleMatch) {
-        const messagePart = simpleMatch[2].trim();
-        if (messagePart) {
+      console.log(`[🎯 Step 225] [SPEAKER:Name] 형식으로 ${turns.length}개 턴 생성`);
+    }
+    
+    // 레거시 ||| 형식 파싱 (SPEAKER 형식이 없을 때만)
+    if (turns.length === 0) {
+      for (const rawTurn of rawTurns) {
+        const trimmed = rawTurn.trim();
+        // 빈 문자열이나 공백만 있는 경우만 스킵
+        if (!trimmed) continue;
+        
+        // 패턴 1: [이름::직책::아이콘::역할] 형식 (4개 필드 모두)
+        const fullMatch = trimmed.match(/^\[([^:\]]+)::([^:\]]+)::([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
+        if (fullMatch) {
+          const [, name, title, icon, role, message] = fullMatch;
           turns.push({
-            role: 'protagonist',
-            name: simpleMatch[1].trim(),
-            message: messagePart,
+            role: roleMapping[role.trim()] || 'protagonist',
+            name: name.trim(),
+            message: message.trim(),
+            speaker_icon: icon.trim() || '💬',
+            speaker_title: title.trim(),
+            metadata: { type: 'grounded' }
+          });
+          continue;
+        }
+        
+        // 패턴 2: [이름::직책::역할] 형식 (3개 필드)
+        const threeFieldMatch = trimmed.match(/^\[([^:\]]+)::([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
+        if (threeFieldMatch) {
+          const [, name, titleOrIcon, role, message] = threeFieldMatch;
+          const hasEmoji = /[\p{Emoji}]/u.test(titleOrIcon);
+          turns.push({
+            role: roleMapping[role.trim()] || 'protagonist',
+            name: name.trim(),
+            message: message.trim(),
+            speaker_icon: hasEmoji ? titleOrIcon.trim() : '💬',
+            speaker_title: hasEmoji ? '' : titleOrIcon.trim(),
+            metadata: { type: 'grounded' }
+          });
+          continue;
+        }
+        
+        // 패턴 3: [이름::역할] 형식 (2개 필드)
+        const twoFieldMatch = trimmed.match(/^\[([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
+        if (twoFieldMatch) {
+          const [, name, role, message] = twoFieldMatch;
+          turns.push({
+            role: roleMapping[role.trim()] || 'protagonist',
+            name: name.trim(),
+            message: message.trim(),
             speaker_icon: '💬',
             metadata: { type: 'grounded' }
           });
           continue;
         }
+        
+        // 패턴 4: [이름] 형식 (이름만)
+        const nameOnlyMatch = trimmed.match(/^\[([^\]]+)\]\s*(.+)$/s);
+        if (nameOnlyMatch) {
+          turns.push({
+            role: 'protagonist',
+            name: nameOnlyMatch[1].trim(),
+            message: nameOnlyMatch[2].trim(),
+            speaker_icon: '💬',
+            metadata: { type: 'grounded' }
+          });
+          continue;
+        }
+        
+        // 패턴 5: "이름: 내용" 형식 (심플) - 길이 제한 제거
+        const simpleMatch = trimmed.match(/^([^:]{1,30}):\s*(.*)$/s);
+        if (simpleMatch) {
+          const messagePart = simpleMatch[2].trim();
+          if (messagePart) {
+            turns.push({
+              role: 'protagonist',
+              name: simpleMatch[1].trim(),
+              message: messagePart,
+              speaker_icon: '💬',
+              metadata: { type: 'grounded' }
+            });
+            continue;
+          }
+        }
+        
+        // 패턴 6: 모든 비어있지 않은 텍스트는 raw로 저장 (길이 제한 없음)
+        console.log(`[⚠️ Step 100b] 파싱 실패, raw 텍스트로 저장: ${trimmed.substring(0, 50)}...`);
+        turns.push({
+          role: 'protagonist',
+          name: '💬 토론자',
+          message: trimmed,
+          speaker_icon: '💬',
+          metadata: { type: 'grounded' }
+        });
       }
-      
-      // 패턴 6: 모든 비어있지 않은 텍스트는 raw로 저장 (길이 제한 없음)
-      console.log(`[⚠️ Step 100b] 파싱 실패, raw 텍스트로 저장: ${trimmed.substring(0, 50)}...`);
-      turns.push({
-        role: 'protagonist',
-        name: '💬 토론자',
-        message: trimmed,
-        speaker_icon: '💬',
-        metadata: { type: 'grounded' }
-      });
     }
     
     console.log(`[✅ Step 100b] 파싱 완료: ${turns.length}개 턴`);

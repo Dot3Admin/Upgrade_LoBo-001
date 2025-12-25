@@ -8391,24 +8391,27 @@ export async function setupDocumentFix(app: Express) {
               // speaker_title: 직책/자격 (예: "중국 외교부 대변인", "더불어민주당 대표")
               const speakerTitle = turn.speaker_title || '';
               
+              // 🎯 Step 225: turn.name에서 SPEAKER: 접두사 제거
+              const cleanTurnName = (turn.name || '').replace(/^SPEAKER:/i, '').trim();
+              
               // 메시지 내용: 발언자 이름 + 직책 + 아이콘 + 메시지 (정화된 버전)
               // 직책이 있으면 "이름 (직책)" 형식, 없으면 이름만
               const speakerDisplay = speakerTitle 
-                ? `${turn.name} (${speakerTitle})`
-                : turn.name;
+                ? `${cleanTurnName} (${speakerTitle})`
+                : cleanTurnName;
               const turnContent = `**${speakerIcon} ${speakerDisplay}**\n\n${sanitizedMessage}`;
               
               // 🎬 Step 43 Fix: Phase 2 스트리밍 - 각 턴에 고유 ID 부여
               // 앵커: -1, 턴1: -2, 턴2: -3, ... (음수 인덱스로 고유성 보장)
               const turnAgentId = -(i + 2);  // -2, -3, -4, ...
               
-              console.log(`[🎬 Step 43] 턴 ${i + 1} 스트리밍: ${turn.name} (${sanitizedMessage.length}자) agentId: ${turnAgentId}`);
+              console.log(`[🎬 Step 43] 턴 ${i + 1} 스트리밍: ${cleanTurnName} (${sanitizedMessage.length}자) agentId: ${turnAgentId}`);
               await streamTextToClient(
                 groupChat.id,
                 turnContent,
                 {
                   agentId: turnAgentId,  // 고유한 음수 ID
-                  agentName: turn.name,
+                  agentName: cleanTurnName,  // 🎯 Step 225: 정화된 이름 사용
                   agentIcon: speakerIcon,
                   agentColor: turn.role === 'oppose' ? '#EF4444' : turn.role === 'support' ? '#3B82F6' : '#6B7280',
                   userTurnId
@@ -8674,8 +8677,13 @@ export async function setupDocumentFix(app: Express) {
               const validDebateMessages = debateMessages.filter((m: any) => m.content && m.content.length > 0);
               console.log(`[🎭 Step 94] 캐시 저장 준비: ${validDebateMessages.length}/${debateMessages.length}개 유효`);
               
-              // 발언자 이름 추출
-              const speakerNames = [...new Set(debateScenario.turns.map((turn: any) => turn.name || turn.role).filter(Boolean))] as string[];
+              // 발언자 이름 추출 (🎯 Step 225: SPEAKER: 접두사 제거)
+              const speakerNames = [...new Set(debateScenario.turns.map((turn: any) => {
+                let name = turn.name || turn.role || '';
+                // SPEAKER: 접두사 제거
+                name = name.replace(/^SPEAKER:/i, '').trim();
+                return name;
+              }).filter(Boolean))] as string[];
               
               // 캐시 저장 (유효한 메시지만 + 🎯 Step 160: 추천 질문도 함께 저장)
               // 🌍 Step 214: Include languageCode in cache to separate by language
