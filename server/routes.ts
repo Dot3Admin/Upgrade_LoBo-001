@@ -8106,10 +8106,80 @@ export async function setupDocumentFix(app: Express) {
             const streamElapsed = Date.now() - streamStartTime;
             console.log(`[✅ Step 100b] Raw Text Streaming 완료 - ${debateScenario.turns.length}턴 (실시간 전송: ${streamedTurnCount}개), ${chunkCount}개 청크 (${streamElapsed}ms)`);
             
-            // 🎯 Step 225 검증: 초기 대화 모드에서 2명 미만의 SPEAKER 블록 감지
-            if (isInitialDebate && streamedTurnCount < 2) {
-              console.warn(`[⚠️ Step 225] 초기 대화 모드에서 ${streamedTurnCount}개의 SPEAKER 블록만 생성됨 (예상: 2개)`);
-              console.warn(`[⚠️ Step 225] LLM이 두 번째 발언자를 생성하지 않음 - 프롬프트 준수 실패`);
+            // 🎯 Step 225 검증 + Fallback: 초기 대화 모드에서 2명 미만의 SPEAKER 블록 감지 시 재생성
+            if (isInitialDebate && debateScenario.turns.length < 2) {
+              console.warn(`[⚠️ Step 225] 초기 대화 모드에서 ${debateScenario.turns.length}개의 턴만 생성됨 (예상: 2개)`);
+              
+              // 🎯 Step 225 Fallback: 두 번째 발언자(antagonist) 강제 생성
+              if (debateScenario.turns.length === 1) {
+                const firstSpeaker = debateScenario.turns[0];
+                console.log(`[🔄 Step 225 Fallback] Antagonist 누락 - 반대 의견 생성 시도...`);
+                
+                try {
+                  // 간단한 반대 의견 생성 프롬프트
+                  const { GoogleGenerativeAI } = await import('@google/generative-ai');
+                  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+                  const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+                  
+                  const antagonistPrompt = languageCode === 'ko'
+                    ? `당신은 "${firstSpeaker.name}"의 의견에 반대하는 전문가입니다.
+                    
+주제: ${contextualQuestion}
+${firstSpeaker.name}의 주장: "${firstSpeaker.message?.slice(0, 200)}..."
+
+위 주장에 대해 **반대 입장**에서 2-3문장으로 비판하세요.
+형식: [반대자이름::직함::이모지::antagonist] 반대 의견 내용
+
+예시:
+[김철수::경제분석가::⚖️::antagonist] 그 주장은 근거가 부족합니다. 실제로는...`
+                    : `You are an expert opposing "${firstSpeaker.name}"'s view.
+                    
+Topic: ${contextualQuestion}
+${firstSpeaker.name}'s argument: "${firstSpeaker.message?.slice(0, 200)}..."
+
+Provide a **counter-argument** in 2-3 sentences.
+Format: [OpponentName::Title::Emoji::antagonist] Opposition content
+
+Example:
+[John Doe::Economic Analyst::⚖️::antagonist] That argument lacks evidence. Actually...`;
+
+                  const antagonistResult = await model.generateContent(antagonistPrompt);
+                  
+                  const antagonistText = antagonistResult.response?.text() || '';
+                  console.log(`[🔄 Step 225 Fallback] Antagonist 생성됨: ${antagonistText.slice(0, 100)}...`);
+                  
+                  // 간단한 파싱: [이름::직함::이모지::role] 메시지
+                  const turnMatch = antagonistText.match(/\[([^\]]+)\]\s*(.+)/s);
+                  if (turnMatch) {
+                    const turnHeader = turnMatch[1];
+                    const turnMessage = turnMatch[2].replace(/\|\|\|/g, '').trim();
+                    const parts = turnHeader.split('::').map(p => p.trim());
+                    
+                    const antagonistTurn = {
+                      name: parts[0] || 'Opponent',
+                      speaker_title: parts[1] || '',
+                      speaker_icon: parts[2] || '⚖️',
+                      role: 'antagonist' as const,
+                      message: turnMessage,
+                      title: parts[1] || '',
+                      metadata: { type: 'grounded' as const }
+                    };
+                    
+                    debateScenario.turns.push(antagonistTurn);
+                    console.log(`[✅ Step 225 Fallback] Antagonist 턴 추가 완료: ${antagonistTurn.name}`);
+                    
+                    // 클라이언트에 추가 턴 스트리밍
+                    broadcastSummary({
+                      type: 'debate_turn',
+                      turn: antagonistTurn,
+                      turnIndex: 1,
+                      isFinal: true
+                    });
+                  }
+                } catch (fallbackError) {
+                  console.error(`[❌ Step 225 Fallback] Antagonist 생성 실패:`, fallbackError);
+                }
+              }
             }
           } catch (streamError) {
             // 🔄 폴백: 스트리밍 실패 시 기존 generateDebateScenario 사용
