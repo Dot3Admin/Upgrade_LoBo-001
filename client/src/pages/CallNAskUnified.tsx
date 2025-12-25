@@ -1378,8 +1378,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // 🎯 Step 225 FIX: 페르소나 필드 방어 처리
         const newSpeakerChips = uniquePersonas.slice(0, 12).map(p => {
           const cleanName = (p.name || '').replace(/^SPEAKER:/i, '').trim();
-          const safeTitle = p.title || '';
+          let safeTitle = p.title || '';
           const safeRole = p.role || 'neutral';
+          
+          // 🎯 Step 225 FIX: LLM이 title에 stance 키워드를 출력한 경우 fallback 처리
+          const stanceKeywords = ['protagonist', 'antagonist', 'jester', 'authority', 'support', 'oppose', 'neutral'];
+          const lowerTitle = safeTitle.toLowerCase();
+          if (stanceKeywords.some(kw => lowerTitle.includes(kw)) || safeTitle === '') {
+            // 기본 직함 생성 (이름 기반)
+            safeTitle = cleanName.length > 0 ? `${cleanName} 전문가` : '토론 참여자';
+          }
           
           return {
             name: cleanName,
