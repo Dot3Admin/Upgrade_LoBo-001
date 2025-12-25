@@ -29,7 +29,7 @@ interface MessageSummonDialProps {
   summoningState?: SummoningState | null;
 }
 
-const ORBIT_RADIUS = 140;
+const ORBIT_RADIUS = 220;
 
 const COLORS = {
   oppose: { bg: '#FF6B35', border: '#FF8C5A' },
@@ -102,16 +102,12 @@ export function MessageSummonDial({
   const centerPos = useMemo(() => {
     if (!triggerRect) return { x: 0, y: 0 };
     
-    const rawX = triggerRect.left + 20;
-    const rawY = triggerRect.top + triggerRect.height / 2;
-    
-    const padding = ORBIT_RADIUS + 80;
-    const screenW = window.innerWidth;
-    const screenH = window.innerHeight;
+    const triggerCenterX = (triggerRect.left + triggerRect.right) / 2;
+    const triggerCenterY = triggerRect.top + triggerRect.height / 2;
     
     return {
-      x: Math.max(padding, Math.min(screenW - padding, rawX)),
-      y: Math.max(padding, Math.min(screenH - padding, rawY)),
+      x: triggerCenterX,
+      y: triggerCenterY,
     };
   }, [triggerRect]);
 
@@ -135,8 +131,8 @@ export function MessageSummonDial({
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
 
       <div
-        className="absolute w-11 h-11 rounded-full bg-slate-900 border-2 border-cyan-500 
-          flex items-center justify-center shadow-xl cursor-pointer z-50"
+        className="absolute w-12 h-12 rounded-full bg-slate-900 border-2 border-cyan-500 
+          flex items-center justify-center shadow-xl cursor-pointer z-[100]"
         style={{
           left: centerPos.x,
           top: centerPos.y,
@@ -145,7 +141,7 @@ export function MessageSummonDial({
         onClick={onClose}
         data-testid="radial-close-button"
       >
-        <X className="w-5 h-5 text-cyan-400" />
+        <X className="w-6 h-6 text-cyan-400" />
       </div>
 
       <motion.div
