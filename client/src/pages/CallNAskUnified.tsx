@@ -14,6 +14,7 @@ import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspa
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
 import { DeepDivePanel } from "@/components/DeepDivePanel";
+import { MessageSummonDial, type Persona as DialPersona, type SummoningState } from "@/components/MessageSummonDial";
 import { TeaserCarousel, type TeaserCard } from "@/components/TeaserCarousel";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
@@ -959,6 +960,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎯 Step 208-INLINE v3: iOS Safari에서 재진입 시에도 키보드 열리도록 counter 추가
   // counter가 바뀌면 Input key가 변경되어 autoFocus가 다시 트리거됨
   const [replyActivationCounter, setReplyActivationCounter] = useState(0);
+  
+  // 🎯 Step 221: MessageSummonDial - 메시지별 페르소나 소환 다이얼
+  const [activeSummonDialMessage, setActiveSummonDialMessage] = useState<{
+    messageId: number;
+    messageContent: string;
+    characterName: string;
+    themeColor: string;
+    triggerRect: { top: number; left: number; right: number; height: number };
+  } | null>(null);
+  const [summoningState, setSummoningState] = useState<SummoningState | null>(null);
   
   // 🎯 Step 208-INLINE v2: Reply 모드 활성화 시 자동 스크롤 + 자동 포커스
   // handleReplyInputFocus에서는 추가 스크롤 하지 않음 (활성화 시 한 번만)
@@ -4230,6 +4241,101 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   };
 
+  // 🎯 Step 221: MessageSummonDial - 페르소나 선택 핸들러
+  const handleSummonDialSelectPersona = (persona: DialPersona) => {
+    if (!activeSummonDialMessage) return;
+    
+    const { messageId, messageContent, characterName } = activeSummonDialMessage;
+    
+    console.log(`[🎯 Step 221] Summon dial persona selected: ${persona.name} for message ${messageId}`);
+    
+    // 다이얼 닫고 로딩 상태 시작 (로딩 오버레이는 summoningState로 표시)
+    setActiveSummonDialMessage(null);
+    setSummoningState({
+      messageId,
+      persona,
+      isLoading: true,
+    });
+    
+    // 기존 speakerChips에서 해당 페르소나 찾기
+    const matchingSpeaker = speakerChips.find(s => s.name === persona.name);
+    
+    if (matchingSpeaker) {
+      // 기존 expandSpeakerMutation 활용
+      setIsWaitingForResponse(true);
+      isWaitingForResponseRef.current = true;
+      userHasScrolledUpRef.current = false;
+      firstResponseReceivedRef.current = false;
+      const lastMsg = messages[messages.length - 1];
+      responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
+      isProgrammaticScrollRef.current = false;
+      scrollCountDuringLoadingRef.current = 0;
+      setExpandingSpeaker(matchingSpeaker.name);
+      
+      // replyTo 컨텍스트 설정 (해당 메시지에 대한 응답임을 표시)
+      setReplyToMessage({
+        id: messageId,
+        agentName: characterName,
+        content: messageContent.slice(0, 100),
+        fullContent: messageContent,
+        themeColor: undefined,
+      });
+      
+      expandSpeakerMutation.mutate(matchingSpeaker, {
+        onSettled: () => {
+          // mutation 완료 후 로딩 상태 해제
+          setSummoningState(null);
+        }
+      });
+    } else {
+      // speakerChips에 없는 페르소나: 새로 생성 요청
+      console.log(`[🎯 Step 221] Persona not in speakerChips, creating new response`);
+      const newSpeaker: RecommendedSpeaker = {
+        name: persona.name,
+        title: persona.title,
+        reason: persona.reason || '',
+        stance: persona.stance,
+        speaker_icon: persona.speaker_icon || '',
+        isExisting: false,
+      };
+      
+      setIsWaitingForResponse(true);
+      isWaitingForResponseRef.current = true;
+      setExpandingSpeaker(persona.name);
+      expandSpeakerMutation.mutate(newSpeaker, {
+        onSettled: () => {
+          // mutation 완료 후 로딩 상태 해제
+          setSummoningState(null);
+        }
+      });
+    }
+  };
+  
+  // 🎯 Step 221: MessageSummonDial - 의견 남기기 핸들러
+  const handleSummonDialWriteOpinion = () => {
+    if (!activeSummonDialMessage) return;
+    
+    const { messageId, messageContent, characterName, themeColor } = activeSummonDialMessage;
+    
+    console.log(`[🎯 Step 221] Write opinion clicked for message ${messageId}`);
+    
+    // 다이얼 닫고 Reply 모드 활성화
+    setActiveSummonDialMessage(null);
+    setReplyActivationCounter(c => c + 1);
+    setReplyToMessage({
+      id: messageId,
+      agentName: characterName,
+      content: messageContent.slice(0, 100),
+      fullContent: messageContent,
+      themeColor: themeColor,
+    });
+    
+    // 데스크톱: 입력창으로 포커스 이동
+    if (window.innerWidth >= 640) {
+      mainInputRef.current?.focus();
+    }
+  };
+
   // 📰 Step 47: 핵심 제출 로직 추출 (직접 호출 가능)
   // 🎯 Step 59 Fix: isFromSpeakerChip 플래그 추가 - 스피커 칩에서 온 질문은 Deep Search 리셋 안함
   // 🎯 Step 82: sourceUrl 추가 - URL 기반 캐싱용 뉴스 원본 URL
@@ -6403,35 +6509,67 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 
                                 {/* 🎯 Step 19+216: Reply 버튼 - 마지막 청크에만, 더 위로 배치해서 하트와 간섭 방지 */}
                                 {chunkIndex === chunks.length - 1 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      // 🎯 Step 208-INLINE v3: counter 증가로 Input 재마운트 트리거
-                                      setReplyActivationCounter(c => c + 1);
-                                      setReplyToMessage({
-                                        id: message.id,
-                                        agentName: verdictCharacterName,
-                                        agentId: message.agentId,
-                                        content: cleanContent.slice(0, 100),
-                                        fullContent: cleanContent, // 🎯 Step 208: 전체 메시지 (딤 오버레이용)
-                                        themeColor: charColor.primary
-                                      });
-                                      // 데스크톱: 입력창으로 포커스 이동
-                                      if (window.innerWidth >= 640) {
-                                        mainInputRef.current?.focus();
-                                      }
-                                    }}
-                                    className="absolute -right-2 top-1/3 -translate-y-1/2 opacity-0 group-hover:opacity-100 
-                                      p-1.5 rounded-full bg-slate-700/90 border border-slate-600 
-                                      hover:bg-slate-600 hover:border-slate-500 
-                                      transition-all duration-200 shadow-lg"
-                                    style={{ borderColor: charColor.primary }}
-                                    data-testid={`button-reply-${message.id}`}
-                                    aria-label={`${verdictCharacterName}에게 답장`}
-                                    title={`${verdictCharacterName}에게 질문하기`}
-                                  >
-                                    <Reply className="w-4 h-4" style={{ color: charColor.primary }} />
-                                  </button>
+                                  <>
+                                    {/* 🎯 Step 221: Summon 버튼 - 다이얼 열기 */}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        const buttonRect = e.currentTarget.getBoundingClientRect();
+                                        setActiveSummonDialMessage({
+                                          messageId: message.id,
+                                          messageContent: cleanContent,
+                                          characterName: verdictCharacterName,
+                                          themeColor: charColor.primary,
+                                          triggerRect: {
+                                            top: buttonRect.top,
+                                            left: buttonRect.left,
+                                            right: buttonRect.right,
+                                            height: buttonRect.height,
+                                          },
+                                        });
+                                      }}
+                                      className="absolute -right-2 top-1/4 -translate-y-1/2 opacity-0 group-hover:opacity-100 
+                                        p-1.5 rounded-full bg-cyan-600/90 border border-cyan-500 
+                                        hover:bg-cyan-500 hover:border-cyan-400 
+                                        transition-all duration-200 shadow-lg"
+                                      data-testid={`button-summon-${message.id}`}
+                                      aria-label={countryConfig.languageCode === 'ko' ? '다른 관점 소환' : 'Summon perspectives'}
+                                      title={countryConfig.languageCode === 'ko' ? '다른 관점 소환하기' : 'Summon other perspectives'}
+                                    >
+                                      <Sparkles className="w-4 h-4 text-white" />
+                                    </button>
+                                    
+                                    {/* Reply 버튼 */}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        // 🎯 Step 208-INLINE v3: counter 증가로 Input 재마운트 트리거
+                                        setReplyActivationCounter(c => c + 1);
+                                        setReplyToMessage({
+                                          id: message.id,
+                                          agentName: verdictCharacterName,
+                                          agentId: message.agentId,
+                                          content: cleanContent.slice(0, 100),
+                                          fullContent: cleanContent, // 🎯 Step 208: 전체 메시지 (딤 오버레이용)
+                                          themeColor: charColor.primary
+                                        });
+                                        // 데스크톱: 입력창으로 포커스 이동
+                                        if (window.innerWidth >= 640) {
+                                          mainInputRef.current?.focus();
+                                        }
+                                      }}
+                                      className="absolute -right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 
+                                        p-1.5 rounded-full bg-slate-700/90 border border-slate-600 
+                                        hover:bg-slate-600 hover:border-slate-500 
+                                        transition-all duration-200 shadow-lg"
+                                      style={{ borderColor: charColor.primary }}
+                                      data-testid={`button-reply-${message.id}`}
+                                      aria-label={`${verdictCharacterName}에게 답장`}
+                                      title={`${verdictCharacterName}에게 질문하기`}
+                                    >
+                                      <Reply className="w-4 h-4" style={{ color: charColor.primary }} />
+                                    </button>
+                                  </>
                                 )}
                               </div>
                               </div>
@@ -7479,6 +7617,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </div>
         </DrawerContent>
       </Drawer>
+
+      {/* 🎯 Step 221: MessageSummonDial - 메시지별 페르소나 소환 다이얼 */}
+      <MessageSummonDial
+        isOpen={!!activeSummonDialMessage}
+        onClose={() => {
+          setActiveSummonDialMessage(null);
+          setSummoningState(null);
+        }}
+        personas={speakerChips.map(s => ({
+          name: s.name,
+          title: s.title,
+          stance: s.stance,
+          reason: s.reason,
+          speaker_icon: s.speaker_icon,
+        }))}
+        messageId={activeSummonDialMessage?.messageId ?? 0}
+        messageContent={activeSummonDialMessage?.messageContent ?? ''}
+        triggerRect={activeSummonDialMessage?.triggerRect ?? null}
+        onSelectPersona={handleSummonDialSelectPersona}
+        onWriteOpinion={handleSummonDialWriteOpinion}
+        languageCode={countryConfig.languageCode}
+        summoningState={summoningState}
+      />
 
     </div>
     </>
