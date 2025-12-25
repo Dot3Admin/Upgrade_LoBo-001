@@ -7983,11 +7983,24 @@ export async function setupDocumentFix(app: Express) {
                 }
                 
                 // 🎯 Step 225 Revised: [SPEAKER:이름]...[END_SPEAKER] 형식 파싱
+                // 🔧 Step 225 FIX: 첫 번째 화자 완전성 검증 - 문장 끝 구두점 확인
                 while (pendingText.includes('[END_SPEAKER]')) {
                   const speakerMatch = pendingText.match(/\[SPEAKER:([^\]]+)\]([\s\S]*?)\[END_SPEAKER\]/);
                   if (speakerMatch) {
                     const speakerName = speakerMatch[1].trim();
-                    const speakerMessage = speakerMatch[2].trim();
+                    let speakerMessage = speakerMatch[2].trim();
+                    
+                    // 🔧 Step 225 FIX: 첫 번째 화자(protagonist)일 때 문장 완전성 검증
+                    const isFirstTurn = streamedTurnCount === 0;
+                    const endsWithPunctuation = /[.!?。！？]$/.test(speakerMessage);
+                    const hasSecondSpeaker = pendingText.includes('[SPEAKER:', speakerMatch.index! + speakerMatch[0].length);
+                    
+                    // 첫 번째 화자이고 구두점 없이 끝나면, 두 번째 화자가 있거나 스트림 완료까지 대기
+                    if (isFirstTurn && !endsWithPunctuation && !hasSecondSpeaker) {
+                      // 아직 더 많은 청크가 올 수 있으니 대기 (break하고 다음 청크 기다림)
+                      console.log(`[⏳ Step 225 FIX] 첫 번째 화자 "${speakerName}" 문장 미완성, 추가 청크 대기...`);
+                      break;
+                    }
                     
                     // pendingText에서 해당 블록 제거
                     const fullMatchEnd = pendingText.indexOf('[END_SPEAKER]') + '[END_SPEAKER]'.length;
@@ -7997,6 +8010,12 @@ export async function setupDocumentFix(app: Express) {
                     if (!speakerMessage) {
                       console.log(`[🚫 Step 225] 빈 SPEAKER 메시지 스킵: ${speakerName}`);
                       continue;
+                    }
+                    
+                    // 🔧 Step 225 FIX: 문장이 구두점 없이 끝나면 마침표 추가
+                    if (!endsWithPunctuation && speakerMessage.length > 10) {
+                      speakerMessage += '.';
+                      console.log(`[🔧 Step 225 FIX] 문장 완성을 위해 마침표 추가: "${speakerName}"`);
                     }
                     
                     streamedTurnCount++;
@@ -8012,17 +8031,22 @@ export async function setupDocumentFix(app: Express) {
                     const icon = personaInfo?.icon || '💬';
                     const role = personaInfo?.role || 'protagonist';
                     
-                    console.log(`[🎤 Step 225] 턴 #${streamedTurnCount} 실시간 전송: ${speakerName} (${role})`);
+                    console.log(`[🎤 Step 225] 턴 #${streamedTurnCount} ${isInitialDebate ? '버퍼링' : '실시간 전송'}: ${speakerName} (${role}) - ${speakerMessage.length}자`);
                     
-                    // 완성된 턴을 즉시 브로드캐스트
-                    broadcastStreamingChunk(groupChatId, {
-                      agentId: null,
-                      agentName: `${icon} ${speakerName}`,
-                      agentIcon: icon,
-                      agentColor: roleColors[role] || '#6B7280',
-                      partialContent: speakerMessage,
-                      userTurnId: -100 - streamedTurnCount
-                    });
+                    // 🎯 Step 225 Two-Pass: 초기 대화 모드에서는 실시간 브로드캐스트 건너뛰고 버퍼링
+                    // 전체 스트림 완료 후 검증하여 전송
+                    if (!isInitialDebate) {
+                      // 후속 대화 모드: 즉시 브로드캐스트
+                      broadcastStreamingChunk(groupChatId, {
+                        agentId: null,
+                        agentName: `${icon} ${speakerName}`,
+                        agentIcon: icon,
+                        agentColor: roleColors[role] || '#6B7280',
+                        partialContent: speakerMessage,
+                        userTurnId: -100 - streamedTurnCount
+                      });
+                    }
+                    // 초기 대화 모드: 스트림 완료 후 검증하여 일괄 전송 (아래 로직에서 처리)
                   } else {
                     break; // 매칭 실패 시 루프 종료
                   }
@@ -8105,6 +8129,129 @@ export async function setupDocumentFix(app: Express) {
             
             const streamElapsed = Date.now() - streamStartTime;
             console.log(`[✅ Step 100b] Raw Text Streaming 완료 - ${debateScenario.turns.length}턴 (실시간 전송: ${streamedTurnCount}개), ${chunkCount}개 청크 (${streamElapsed}ms)`);
+            
+            // 🎯 Step 225 Two-Pass: 초기 대화 모드에서 검증 후 일괄 전송
+            if (isInitialDebate && debateScenario.turns.length >= 1) {
+              console.log(`[📤 Step 225 Two-Pass] 초기 대화 모드: ${debateScenario.turns.length}개 턴 검증 및 전송 시작`);
+              
+              // 각 턴 검증 및 필요시 완성
+              for (let i = 0; i < debateScenario.turns.length; i++) {
+                const turn = debateScenario.turns[i];
+                const message = turn?.message || '';
+                const trimmedMessage = message.trim();
+                
+                // 🔍 확장된 잘림 감지: 구두점 없음 OR 말줄임표로 끝남 OR 단어 중간에서 끊김
+                const endsWithPunctuation = /[.!?。！？]$/.test(trimmedMessage);
+                const endsWithEllipsis = /\.{3}$|…$/.test(trimmedMessage);
+                const endsWithIncompleteWord = /[a-zA-Z가-힣][a-zA-Z가-힣]$/.test(trimmedMessage) && trimmedMessage.length > 20;
+                
+                const needsCompletion = !endsWithPunctuation || endsWithEllipsis || 
+                  (endsWithIncompleteWord && !trimmedMessage.endsWith('.'));
+                
+                if (needsCompletion && message.length > 10) {
+                  console.log(`[⚠️ Step 225] 턴 #${i+1} "${turn.name}" 잘림 감지: "${message.slice(-30)}"`);
+                  
+                  let completionSucceeded = false;
+                  
+                  try {
+                    const { GoogleGenerativeAI } = await import('@google/generative-ai');
+                    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+                    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+                    
+                    const completionPrompt = languageCode === 'ko'
+                      ? `다음 문장을 자연스럽게 완성하세요. 잘린 부분만 추가하여 완전한 문장으로 만드세요:
+"${message}"
+
+완성된 전체 문장만 출력하세요.`
+                      : `Complete this sentence naturally. Add only what's needed to finish it:
+"${message}"
+
+Output only the completed full sentence.`;
+
+                    const completionResult = await model.generateContent(completionPrompt);
+                    const completedMessage = completionResult.response?.text()?.trim() || '';
+                    
+                    // 완성된 메시지가 원본보다 길고 구두점으로 끝나면 사용
+                    if (completedMessage && completedMessage.length > message.length && 
+                        /[.!?。！？]$/.test(completedMessage)) {
+                      console.log(`[✅ Step 225] 문장 완성됨: "${completedMessage.slice(-50)}"`);
+                      turn.message = completedMessage;
+                      debateScenario.turns[i] = turn;
+                      completionSucceeded = true;
+                    }
+                  } catch (completionError) {
+                    console.error(`[❌ Step 225] 문장 완성 API 실패:`, completionError);
+                  }
+                  
+                  // 🎯 Step 225 강화: 완성 실패 시 해당 턴만 LLM으로 재생성
+                  if (!completionSucceeded) {
+                    console.log(`[🔄 Step 225] 완성 실패, 턴 재생성 시도: ${turn.name}`);
+                    
+                    try {
+                      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+                      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+                      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+                      
+                      const regeneratePrompt = languageCode === 'ko'
+                        ? `주제: ${contextualQuestion}
+
+화자 "${turn.name}"의 입장에서 2-3문장으로 의견을 작성하세요.
+반드시 완전한 문장으로 끝내세요.
+
+예시: 이 문제에 대해 저는 긍정적으로 생각합니다. 왜냐하면 실제 데이터가 이를 뒷받침하기 때문입니다.`
+                        : `Topic: ${contextualQuestion}
+
+Write 2-3 sentences from "${turn.name}"'s perspective.
+Must end with complete sentences.
+
+Example: I think this issue has merit. The data supports this conclusion.`;
+
+                      const regenResult = await model.generateContent(regeneratePrompt);
+                      const regeneratedMessage = regenResult.response?.text()?.trim() || '';
+                      
+                      if (regeneratedMessage && /[.!?。！？]$/.test(regeneratedMessage)) {
+                        console.log(`[✅ Step 225] 턴 재생성 성공: "${regeneratedMessage.slice(0, 50)}..."`);
+                        turn.message = regeneratedMessage;
+                        debateScenario.turns[i] = turn;
+                        completionSucceeded = true;
+                      }
+                    } catch (regenError) {
+                      console.error(`[❌ Step 225] 턴 재생성 실패:`, regenError);
+                    }
+                  }
+                  
+                  // 🚨 Step 225 강화: 복구 실패 시 해당 턴 건너뛰기 (잘린 콘텐츠 전송 방지)
+                  if (!completionSucceeded) {
+                    console.error(`[🚨 Step 225] 턴 #${i+1} "${turn.name}" 복구 완전 실패 - 이 턴 건너뜀`);
+                    // 잘린 콘텐츠 대신 기본 메시지로 대체
+                    const defaultMessage = languageCode === 'ko'
+                      ? `이 주제에 대해 신중한 검토가 필요합니다. 다양한 관점에서 분석해야 합니다.`
+                      : `This topic requires careful consideration. It should be analyzed from multiple perspectives.`;
+                    turn.message = defaultMessage;
+                    debateScenario.turns[i] = turn;
+                    console.log(`[🔧 Step 225] 기본 메시지로 대체: "${defaultMessage.slice(0, 30)}..."`);
+                  }
+                }
+                
+                // 검증된 턴 전송
+                const personaInfo = extractedPersonas.find(p => p.name === turn.name);
+                const icon = personaInfo?.icon || turn.speaker_icon || '💬';
+                const role = personaInfo?.role || turn.role || 'protagonist';
+                
+                console.log(`[📤 Step 225] 검증된 턴 #${i+1} 전송: ${turn.name} (${turn.message?.length || 0}자)`);
+                
+                broadcastStreamingChunk(groupChatId, {
+                  agentId: null,
+                  agentName: `${icon} ${turn.name}`,
+                  agentIcon: icon,
+                  agentColor: roleColors[role] || '#6B7280',
+                  partialContent: turn.message,
+                  userTurnId: -100 - (i + 1)
+                });
+              }
+              
+              console.log(`[✅ Step 225 Two-Pass] 초기 대화 검증 완료: ${debateScenario.turns.length}개 턴 전송됨`);
+            }
             
             // 🎯 Step 225 검증 + Fallback: 초기 대화 모드에서 2명 미만의 SPEAKER 블록 감지 시 재생성
             if (isInitialDebate && debateScenario.turns.length < 2) {

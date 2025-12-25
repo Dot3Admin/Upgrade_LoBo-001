@@ -5103,15 +5103,17 @@ ${conversationHistory.slice(-3).map(turn => {
 - **페르소나 수**: 반드시 10~12명 생성
 - **발언자 수**: 정확히 2명만 발언 (protagonist → antagonist 순서)
 - **태그 엄수**: [METADATA_PERSONAS], [OBJECTIVE_SUMMARY], [SPEAKER:이름], [END_SPEAKER] 형식 준수
+- **⚠️ 발언 길이**: 각 화자는 반드시 2~3문장으로 발언하세요. 두 화자의 분량을 비슷하게 유지하세요. 절대로 문장 중간에서 끊지 마세요.
 
 ## ⚠️ 필수 - 중간에 멈추지 마세요:
 반드시 2명의 발언자를 모두 출력해야 합니다. 완전한 구조를 생성하세요:
 1. [METADATA_PERSONAS] 블록 (10~12명 페르소나)
 2. [OBJECTIVE_SUMMARY] 블록 (객관적 요약)
-3. [SPEAKER:찬성입장] 지지하는 발언 [END_SPEAKER]
-4. [SPEAKER:반대입장] 반대하는 발언 [END_SPEAKER]
+3. [SPEAKER:찬성입장] 2~3문장의 완전한 지지 발언 [END_SPEAKER]
+4. [SPEAKER:반대입장] 2~3문장의 완전한 반대 발언 [END_SPEAKER]
 
 두 발언자를 모두 출력하지 않으면 심각한 오류입니다. 반대 측 응답은 필수입니다.
+⚠️ 첫 번째 화자의 발언을 반드시 완전히 마친 후 [END_SPEAKER] 태그를 출력하세요. 문장 중간에서 끊지 마세요!
 `
       : `\n📋 **[INITIAL DEBATE MODE - Step 225 Revised]**
 ⚠️ **IMPORTANT**: This is the FIRST response of a new debate. Output all data in structured format.
@@ -5159,15 +5161,17 @@ Select the 2 most opposing speakers (1 protagonist, 1 antagonist) from the list 
 - **Persona count**: MUST generate 10-12 personas
 - **Speaker count**: EXACTLY 2 speakers only (protagonist → antagonist order)
 - **Tag format**: Strictly follow [METADATA_PERSONAS], [OBJECTIVE_SUMMARY], [SPEAKER:Name], [END_SPEAKER]
+- **⚠️ Response length**: Each speaker MUST respond with 2-3 complete sentences. Keep both speakers' responses similar in length. NEVER cut off mid-sentence.
 
 ## ⚠️ CRITICAL - DO NOT STOP EARLY:
 You MUST output BOTH speakers. Generate the complete structure:
 1. [METADATA_PERSONAS] block with 10-12 personas
 2. [OBJECTIVE_SUMMARY] block with factual summary  
-3. [SPEAKER:Protagonist] with their SUPPORTING statement [END_SPEAKER]
-4. [SPEAKER:Antagonist] with their OPPOSING statement [END_SPEAKER]
+3. [SPEAKER:Protagonist] 2-3 complete sentences of SUPPORTING statement [END_SPEAKER]
+4. [SPEAKER:Antagonist] 2-3 complete sentences of OPPOSING statement [END_SPEAKER]
 
 FAILURE TO OUTPUT BOTH SPEAKERS IS A CRITICAL ERROR. The antagonist response is REQUIRED.
+⚠️ ALWAYS complete the first speaker's statement fully before outputting [END_SPEAKER]. Never cut off mid-sentence!
 `
     : '';
 
