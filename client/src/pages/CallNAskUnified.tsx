@@ -3971,10 +3971,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }
       
       queryClient.invalidateQueries({ queryKey: ['embed', embedCode, 'messages', chatSessionIdRef.current] });
-      toast({
-        title: `${data.response?.name || 'NODE'}의 추가 해석`,
-        description: "새로운 ASPECT가 추가되었습니다.",
-      });
+      // 🎯 Step 223: Toast 알림 제거 - 메시지 자체가 피드백이므로 불필요
     },
     onError: (error: any) => {
       // 🛑 Step 86: AbortError는 무시 (사용자가 네비게이션으로 취소한 경우)
