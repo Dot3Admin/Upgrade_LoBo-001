@@ -174,8 +174,35 @@ export class DebateCacheService {
     ttlHours: number = DEFAULT_TTL_HOURS,
     suggestedQuestions?: string[],
     deepDiveQuestions?: DeepDiveQuestion[],
-    languageCode?: string
+    languageCode?: string,
+    isInitialDebate?: boolean
   ): Promise<void> {
+    // 🎯 Step 225: 시스템 태그가 포함된 speaker 이름은 항상 거부 (모든 캐시 경로에서)
+    const systemTagPatterns = ['METADATA_PERSONAS', 'OBJECTIVE_SUMMARY', 'SPEAKER:', '[SPEAKER:', '[END_SPEAKER]'];
+    const hasSystemTagInSpeakers = speakerNames.some(name => 
+      systemTagPatterns.some(tag => name.includes(tag))
+    );
+    
+    // 🎯 시스템 태그가 포함된 경우 항상 캐시 저장 거부 (isInitialDebate 여부 무관)
+    if (hasSystemTagInSpeakers) {
+      console.warn(`[🎭 Step 225] ⛔ Debate cache REJECTED: 시스템 태그가 speaker 이름에 포함됨 [${speakerNames.join(', ')}]`);
+      return; // 캐시 저장하지 않음
+    }
+    
+    // 🎯 초기 대화 모드에서 2명 미만 발언자 거부 (추가 검증)
+    if (isInitialDebate) {
+      // 유효한 발언자만 카운트 (시스템 태그 제외 - 위에서 이미 체크했지만 방어적 코딩)
+      const validSpeakers = speakerNames.filter(name => 
+        !systemTagPatterns.some(tag => name.includes(tag))
+      );
+      
+      if (validSpeakers.length < 2) {
+        console.warn(`[🎭 Step 225] ⛔ Debate cache REJECTED: 초기 대화 모드에서 ${validSpeakers.length}명의 유효한 발언자만 감지 (최소 2명 필요)`);
+        console.warn(`[🎭 Step 225] ⛔ 원본 speakers: [${speakerNames.join(', ')}], 유효: [${validSpeakers.join(', ')}]`);
+        return; // 캐시 저장하지 않음
+      }
+    }
+    
     // 🌍 Step 214: Include languageCode in cache key to separate caches by language
     const normalizedQuestion = question.trim().toLowerCase();
     const langSuffix = languageCode ? `:${languageCode.toLowerCase()}` : '';

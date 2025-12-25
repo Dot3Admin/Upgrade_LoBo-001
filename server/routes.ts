@@ -8679,6 +8679,7 @@ export async function setupDocumentFix(app: Express) {
               
               // 캐시 저장 (유효한 메시지만 + 🎯 Step 160: 추천 질문도 함께 저장)
               // 🌍 Step 214: Include languageCode in cache to separate by language
+              // 🎯 Step 225: isInitialDebate 전달하여 2명 미만 발언자 캐시 저장 거부
               if (validDebateMessages.length > 0) {
                 await debateCacheService.save(
                   sourceUrl || null,
@@ -8688,7 +8689,8 @@ export async function setupDocumentFix(app: Express) {
                   24, // 24시간 TTL
                   debateScenario.suggestedQuestions || undefined,
                   debateScenario.deepDiveQuestions || undefined,
-                  languageCode
+                  languageCode,
+                  isInitialDebate
                 );
               }
             } catch (cacheError) {
