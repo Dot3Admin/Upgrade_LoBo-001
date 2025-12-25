@@ -211,56 +211,40 @@ export function MessageSummonDial({
   const menuSize = ORBIT_RADIUS * 2 + 100;
 
   return (
-    <AnimatePresence>
-      <motion.div
-        className="fixed inset-0 z-[60]"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.05 }}
-        data-testid="radial-summon-backdrop"
+    <div
+      className="fixed inset-0 z-[60]"
+      data-testid="radial-summon-backdrop"
+    >
+      <div 
+        className="absolute inset-0 bg-black/50 pointer-events-auto"
+        onClick={onClose}
+      />
+
+      <button
+        className="absolute z-50 w-10 h-10 rounded-full bg-slate-900/95 border-2 border-cyan-500
+          flex items-center justify-center shadow-xl hover:bg-slate-800 transition-colors pointer-events-auto"
+        style={{
+          left: menuPosition.x,
+          top: menuPosition.y,
+          transform: 'translate(-50%, -50%)',
+        }}
+        onClick={onClose}
+        data-testid="radial-close-button"
       >
-        <div 
-          className="absolute inset-0 bg-black/50 pointer-events-auto"
-          onClick={onClose}
-        />
+        <X className="w-5 h-5 text-cyan-400" />
+      </button>
 
-        <motion.button
-          className="absolute z-50 w-10 h-10 rounded-full bg-slate-900/95 border-2 border-cyan-500
-            flex items-center justify-center shadow-xl hover:bg-slate-800 transition-colors pointer-events-auto"
-          style={{
-            left: menuPosition.x,
-            top: menuPosition.y,
-            x: '-50%',
-            y: '-50%',
-          }}
-          onClick={onClose}
-          whileHover={{ scale: 1.1 }}
-          whileTap={{ scale: 0.9 }}
-          initial={{ scale: 0.8 }}
-          animate={{ scale: 1 }}
-          exit={{ scale: 0.8 }}
-          transition={{ duration: 0.05 }}
-          data-testid="radial-close-button"
-        >
-          <X className="w-5 h-5 text-cyan-400" />
-        </motion.button>
-
-        <motion.div
-          className="absolute pointer-events-auto"
-          style={{
-            left: menuPosition.x,
-            top: menuPosition.y,
-            width: 0,
-            height: 0,
-            touchAction: 'none',
-          }}
-          initial={{ scale: 0.8, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.8, opacity: 0 }}
-          transition={{ duration: 0.1 }}
-          data-testid="radial-summon-container"
-        >
+      <div
+        className="absolute pointer-events-auto"
+        style={{
+          left: menuPosition.x,
+          top: menuPosition.y,
+          width: 0,
+          height: 0,
+          touchAction: 'none',
+        }}
+        data-testid="radial-summon-container"
+      >
           <motion.div
             className="cursor-grab active:cursor-grabbing"
             style={{
@@ -321,9 +305,8 @@ export function MessageSummonDial({
               );
             })}
           </motion.div>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+      </div>
+    </div>
   );
 }
 
