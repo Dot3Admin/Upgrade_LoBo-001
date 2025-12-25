@@ -225,15 +225,35 @@ export function MessageSummonDial({
           onClick={onClose}
         />
 
-        <motion.div
-          className="absolute pointer-events-none"
+        <motion.button
+          className="absolute z-50 w-10 h-10 rounded-full bg-slate-900/95 border-2 border-cyan-500
+            flex items-center justify-center shadow-xl hover:bg-slate-800 transition-colors pointer-events-auto"
           style={{
             left: menuPosition.x,
             top: menuPosition.y,
-            width: menuSize,
-            height: menuSize,
-            marginLeft: -menuSize / 2,
-            marginTop: -menuSize / 2,
+            x: '-50%',
+            y: '-50%',
+          }}
+          onClick={onClose}
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.9 }}
+          initial={{ rotate: 0, scale: 0 }}
+          animate={{ rotate: 180, scale: 1 }}
+          exit={{ rotate: 0, scale: 0 }}
+          transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+          data-testid="radial-close-button"
+        >
+          <X className="w-5 h-5 text-cyan-400" />
+        </motion.button>
+
+        <motion.div
+          className="absolute pointer-events-auto"
+          style={{
+            left: menuPosition.x,
+            top: menuPosition.y,
+            width: 0,
+            height: 0,
+            touchAction: 'none',
           }}
           initial={{ scale: 0, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
@@ -241,37 +261,12 @@ export function MessageSummonDial({
           transition={{ type: 'spring', stiffness: 400, damping: 30 }}
           data-testid="radial-summon-container"
         >
-          <div className="relative w-full h-full pointer-events-auto">
-            <motion.button
-              className="absolute z-50 w-10 h-10 rounded-full bg-slate-900/95 border-2 border-cyan-500
-                flex items-center justify-center shadow-xl hover:bg-slate-800 transition-colors"
-              style={{
-                left: '50%',
-                top: '50%',
-                x: '-50%',
-                y: '-50%',
-              }}
-              onClick={onClose}
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.9 }}
-              initial={{ rotate: 0, scale: 0 }}
-              animate={{ rotate: 180, scale: 1 }}
-              exit={{ rotate: 0, scale: 0 }}
-              transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-              data-testid="radial-close-button"
-            >
-              <X className="w-5 h-5 text-cyan-400" />
-            </motion.button>
-
-            <motion.div
-              className="absolute cursor-grab active:cursor-grabbing"
-              style={{
-                left: '50%',
-                top: '50%',
-                width: 0,
-                height: 0,
-                rotate: rotation,
-              }}
+          <motion.div
+            className="cursor-grab active:cursor-grabbing"
+            style={{
+              rotate: rotation,
+              touchAction: 'none',
+            }}
             drag="x"
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0}
@@ -341,8 +336,7 @@ export function MessageSummonDial({
                 </motion.div>
               );
             })}
-            </motion.div>
-          </div>
+          </motion.div>
         </motion.div>
       </motion.div>
     </AnimatePresence>
