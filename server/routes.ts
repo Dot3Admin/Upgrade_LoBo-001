@@ -8155,6 +8155,12 @@ export async function setupDocumentFix(app: Express) {
             
             const streamElapsed = Date.now() - streamStartTime;
             console.log(`[✅ Step 100b] Raw Text Streaming 완료 - ${debateScenario.turns.length}턴 (실시간 전송: ${streamedTurnCount}개), ${chunkCount}개 청크 (${streamElapsed}ms)`);
+            
+            // 🎯 Step 225 검증: 초기 대화 모드에서 2명 미만의 SPEAKER 블록 감지
+            if (isInitialDebate && streamedTurnCount < 2) {
+              console.warn(`[⚠️ Step 225] 초기 대화 모드에서 ${streamedTurnCount}개의 SPEAKER 블록만 생성됨 (예상: 2개)`);
+              console.warn(`[⚠️ Step 225] LLM이 두 번째 발언자를 생성하지 않음 - 프롬프트 준수 실패`);
+            }
           } catch (streamError) {
             // 🔄 폴백: 스트리밍 실패 시 기존 generateDebateScenario 사용
             console.warn(`[⚠️ Step 100] 스트리밍 실패, 폴백 실행:`, streamError);

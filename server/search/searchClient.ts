@@ -5103,6 +5103,15 @@ ${conversationHistory.slice(-3).map(turn => {
 - **페르소나 수**: 반드시 10~12명 생성
 - **발언자 수**: 정확히 2명만 발언 (protagonist → antagonist 순서)
 - **태그 엄수**: [METADATA_PERSONAS], [OBJECTIVE_SUMMARY], [SPEAKER:이름], [END_SPEAKER] 형식 준수
+
+## ⚠️ 필수 - 중간에 멈추지 마세요:
+반드시 2명의 발언자를 모두 출력해야 합니다. 완전한 구조를 생성하세요:
+1. [METADATA_PERSONAS] 블록 (10~12명 페르소나)
+2. [OBJECTIVE_SUMMARY] 블록 (객관적 요약)
+3. [SPEAKER:찬성입장] 지지하는 발언 [END_SPEAKER]
+4. [SPEAKER:반대입장] 반대하는 발언 [END_SPEAKER]
+
+두 발언자를 모두 출력하지 않으면 심각한 오류입니다. 반대 측 응답은 필수입니다.
 `
       : `\n📋 **[INITIAL DEBATE MODE - Step 225 Revised]**
 ⚠️ **IMPORTANT**: This is the FIRST response of a new debate. Output all data in structured format.
@@ -5150,6 +5159,15 @@ Select the 2 most opposing speakers (1 protagonist, 1 antagonist) from the list 
 - **Persona count**: MUST generate 10-12 personas
 - **Speaker count**: EXACTLY 2 speakers only (protagonist → antagonist order)
 - **Tag format**: Strictly follow [METADATA_PERSONAS], [OBJECTIVE_SUMMARY], [SPEAKER:Name], [END_SPEAKER]
+
+## ⚠️ CRITICAL - DO NOT STOP EARLY:
+You MUST output BOTH speakers. Generate the complete structure:
+1. [METADATA_PERSONAS] block with 10-12 personas
+2. [OBJECTIVE_SUMMARY] block with factual summary  
+3. [SPEAKER:Protagonist] with their SUPPORTING statement [END_SPEAKER]
+4. [SPEAKER:Antagonist] with their OPPOSING statement [END_SPEAKER]
+
+FAILURE TO OUTPUT BOTH SPEAKERS IS A CRITICAL ERROR. The antagonist response is REQUIRED.
 `
     : '';
 
