@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo, Fragment } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -1530,6 +1531,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [showUnverifiedBadge, setShowUnverifiedBadge] = useState(false);
   const [isHandAnimating, setIsHandAnimating] = useState(false);
   const [showQuestionList, setShowQuestionList] = useState(false); // 🎯 Step 16v2: 질문 목록 팝업
+  const [showSuggestedQuestionsSheet, setShowSuggestedQuestionsSheet] = useState(false); // 🎯 Step 224: 바텀 시트
+  const [isCustomInputMode, setIsCustomInputMode] = useState(false); // 🎯 Step 224: 직접 입력 모드
+  const [customQuestionInput, setCustomQuestionInput] = useState(''); // 🎯 Step 224: 직접 입력 텍스트
   
   // 🎯 Step 206: 모바일 UI 개편
   const [showDisclaimerSheet, setShowDisclaimerSheet] = useState(false); // 통합 고지 Bottom Sheet
@@ -7120,12 +7124,169 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
 
-          {/* 🎯 Step 205: CHAT 모드에서 하단 고정 입력 폼 */}
+          {/* 🎯 Step 224: CHAT 모드에서 Suggested Questions 버튼 */}
           {viewMode === 'CHAT' && (
-            <div className="pt-2">
-              {renderSearchInputForm(true)}
+            <div className="pt-2 px-3 pb-3">
+              <button
+                onClick={() => {
+                  setShowSuggestedQuestionsSheet(true);
+                  setIsCustomInputMode(false);
+                  setCustomQuestionInput('');
+                }}
+                disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                className="w-full py-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl text-white font-medium hover:bg-white/15 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                data-testid="button-suggested-questions"
+              >
+                {(sendMessageMutation.isPending || isWaitingForResponse) ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    {countryConfig.languageCode === 'ko' ? '응답 생성 중...' : 'Generating...'}
+                  </span>
+                ) : (
+                  '💡 Suggested Questions'
+                )}
+              </button>
             </div>
           )}
+          
+          {/* 🎯 Step 224: Suggested Questions 바텀 시트 */}
+          <AnimatePresence>
+            {showSuggestedQuestionsSheet && (
+              <>
+                {/* 배경 오버레이 - 클릭 시 닫기 */}
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => {
+                    setShowSuggestedQuestionsSheet(false);
+                    setIsCustomInputMode(false);
+                  }}
+                  className="fixed inset-0 bg-black/80 backdrop-blur-lg z-[100]"
+                />
+                
+                {/* 바텀 시트 */}
+                <motion.div
+                  initial={{ y: '100%' }}
+                  animate={{ y: 0 }}
+                  exit={{ y: '100%' }}
+                  transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+                  className="fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-700 rounded-t-2xl z-[101] max-h-[70vh] overflow-hidden flex flex-col"
+                  style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+                >
+                  {/* 핸들 바 */}
+                  <div 
+                    className="flex justify-center py-3 cursor-pointer"
+                    onClick={() => {
+                      setShowSuggestedQuestionsSheet(false);
+                      setIsCustomInputMode(false);
+                    }}
+                  >
+                    <div className="w-12 h-1.5 bg-slate-600 rounded-full" />
+                  </div>
+                  
+                  {/* 헤더 */}
+                  <div className="px-4 pb-3 border-b border-slate-700">
+                    <h3 className="text-lg font-semibold text-white text-center">
+                      {isCustomInputMode ? '✍️ Type your question' : '💡 Suggested Questions'}
+                    </h3>
+                  </div>
+                  
+                  {/* 컨텐츠 영역 */}
+                  <div className="flex-1 overflow-y-auto p-4">
+                    {isCustomInputMode ? (
+                      /* 직접 입력 모드 */
+                      <div className="space-y-4">
+                        <textarea
+                          value={customQuestionInput}
+                          onChange={(e) => setCustomQuestionInput(e.target.value)}
+                          placeholder={countryConfig.languageCode === 'ko' ? '질문을 입력하세요...' : 'Enter your question...'}
+                          className="w-full p-4 bg-slate-800 border border-slate-600 rounded-xl text-white placeholder:text-slate-400 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 focus:outline-none resize-none"
+                          rows={4}
+                          autoFocus
+                          disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                        />
+                        <div className="flex gap-3">
+                          <button
+                            onClick={() => {
+                              setIsCustomInputMode(false);
+                              setCustomQuestionInput('');
+                            }}
+                            className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl transition-colors"
+                          >
+                            {countryConfig.languageCode === 'ko' ? '← 뒤로' : '← Back'}
+                          </button>
+                          <button
+                            onClick={() => {
+                              if (customQuestionInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                                // 🎯 Step 224 Fix: submitQuestion 사용하여 기존 플로우 활용
+                                submitQuestion(customQuestionInput.trim(), false);
+                                setShowSuggestedQuestionsSheet(false);
+                                setIsCustomInputMode(false);
+                                setCustomQuestionInput('');
+                              }
+                            }}
+                            disabled={!customQuestionInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
+                            className="flex-1 py-3 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-xl transition-colors font-medium"
+                          >
+                            {countryConfig.languageCode === 'ko' ? '전송 →' : 'Send →'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      /* 추천 질문 리스트 */
+                      <div className="space-y-2">
+                        {(() => {
+                          const newsSuggested = (currentNewsForBetting as any)?.suggestedQuestions;
+                          let effectiveSuggested: string[] = [];
+                          
+                          if (currentSuggestedQuestions && currentSuggestedQuestions.length > 0) {
+                            effectiveSuggested = currentSuggestedQuestions;
+                          } else if (newsSuggested && Array.isArray(newsSuggested) && newsSuggested.length > 0) {
+                            effectiveSuggested = newsSuggested;
+                          }
+                          
+                          if (effectiveSuggested.length === 0) {
+                            return (
+                              <div className="text-center py-8 text-slate-400">
+                                {countryConfig.languageCode === 'ko' ? '추천 질문이 없습니다' : 'No suggested questions available'}
+                              </div>
+                            );
+                          }
+                          
+                          return effectiveSuggested.slice(0, 10).map((question: string, idx: number) => (
+                            <button
+                              key={`sheet-question-${idx}`}
+                              onClick={() => {
+                                if (!sendMessageMutation.isPending && !isWaitingForResponse) {
+                                  handleSelectQuestion(question, false);
+                                  setShowSuggestedQuestionsSheet(false);
+                                }
+                              }}
+                              disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                              className="w-full text-left p-4 bg-slate-800/50 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed border border-slate-700 rounded-xl transition-colors"
+                              data-testid={`sheet-question-${idx}`}
+                            >
+                              <p className="text-sm text-slate-200 leading-relaxed">{question}</p>
+                            </button>
+                          ));
+                        })()}
+                        
+                        {/* 직접 입력 버튼 */}
+                        <button
+                          onClick={() => setIsCustomInputMode(true)}
+                          className="w-full p-4 mt-4 bg-slate-800 hover:bg-slate-700 border-2 border-dashed border-slate-600 rounded-xl transition-colors"
+                          data-testid="button-type-own-question"
+                        >
+                          <span className="text-slate-300 font-medium">✍️ Type your own question</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
 
         </div>
       </div>
