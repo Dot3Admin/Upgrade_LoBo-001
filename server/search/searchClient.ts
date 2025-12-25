@@ -5806,13 +5806,33 @@ Start the debate now. Always end each statement with "|||"!`;
     
     console.log(`[✅ Step 100b] 파싱 완료: ${turns.length}개 턴`);
     
+    // 🎯 Step 225: 시스템 태그 이름을 가진 턴 필터링 (정확 일치만)
+    // "Speaker Mike Johnson" 같은 실제 인물은 유지, 시스템 태그만 필터링
+    const exactSystemTags = ['METADATA_PERSONAS', 'OBJECTIVE_SUMMARY', '/METADATA_PERSONAS', '/OBJECTIVE_SUMMARY'];
+    const validTurns = turns.filter(turn => {
+      const upperName = turn.name.toUpperCase().trim();
+      // 정확한 일치만 필터링 (실제 인물 이름 보존)
+      const isExactSystemTag = exactSystemTags.includes(upperName);
+      // 또는 대괄호로 시작하는 시스템 태그 패턴
+      const isBracketedTag = /^\[?(METADATA_PERSONAS|OBJECTIVE_SUMMARY|END_SPEAKER|\/METADATA_PERSONAS|\/OBJECTIVE_SUMMARY)\]?$/i.test(turn.name.trim());
+      const isSystemTag = isExactSystemTag || isBracketedTag;
+      if (isSystemTag) {
+        console.log(`[🚫 Step 225] 시스템 태그 턴 필터링: "${turn.name}"`);
+      }
+      return !isSystemTag;
+    });
+    
+    if (validTurns.length !== turns.length) {
+      console.log(`[🎯 Step 225] 시스템 태그 필터링: 원본 ${turns.length}턴 → 유효 ${validTurns.length}턴`);
+    }
+    
     // 🚨 Step 211: 연속 발언자 감지 및 로테이션 강제 (엄격 모드)
     // 같은 발언자가 연속으로 발언하면 2번째부터 즉시 스킵 처리
     const filteredTurns: DebateTurn[] = [];
     let previousSpeaker = '';
     let totalFiltered = 0;
     
-    for (const turn of turns) {
+    for (const turn of validTurns) {
       const currentSpeaker = turn.name.toLowerCase().trim();
       
       // 동일 발언자 연속 발언 완전 차단
@@ -5826,12 +5846,12 @@ Start the debate now. Always end each statement with "|||"!`;
       previousSpeaker = currentSpeaker;
     }
     
-    if (filteredTurns.length !== turns.length) {
-      console.log(`[🔄 Step 211] 연속 발언 필터링: 원본 ${turns.length}턴 → 필터링 후 ${filteredTurns.length}턴 (${totalFiltered}개 필터링됨)`);
+    if (filteredTurns.length !== validTurns.length) {
+      console.log(`[🔄 Step 211] 연속 발언 필터링: 원본 ${validTurns.length}턴 → 필터링 후 ${filteredTurns.length}턴 (${totalFiltered}개 필터링됨)`);
     }
     
     // 필터링된 턴 사용
-    const processedTurns = filteredTurns.length > 0 ? filteredTurns : turns;
+    const processedTurns = filteredTurns.length > 0 ? filteredTurns : validTurns;
     
     // 🎯 Step 109-B: 검증된 직함으로 speaker_title 교체 (모든 턴에 적용)
     if (verifiedPersons.length > 0) {

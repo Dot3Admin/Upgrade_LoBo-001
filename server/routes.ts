@@ -7580,59 +7580,9 @@ export async function setupDocumentFix(app: Express) {
       const phase1Elapsed = Date.now() - phase1StartTime;
       console.log(`[🎙️ Step 35] Phase 1 완료 (${phase1Elapsed}ms)`);
       
-      // 🎯 Step 209 v2: anchorTeaser가 null이면 앵커 메시지 건너뛰기
-      if (anchorTeaser) {
-        // [Step 39] 앵커 메시지 저장 - 메타 라벨 없이 자연스러운 호스트 스타일
-        // summary와 teaser를 자연스럽게 연결 (teaser가 있으면 추가)
-        const anchorContent = anchorTeaser.teaser 
-          ? `${anchorTeaser.summary}\n\n${anchorTeaser.teaser}`
-          : anchorTeaser.summary;
-        
-        // 🎬 Step 43: Phase 1 스트리밍 전송 (타이핑 효과)
-        console.log(`[🎬 Step 43] Phase 1 스트리밍 시작: ${anchorContent.length}자`);
-        await streamTextToClient(
-          groupChatId,
-          anchorContent,
-          {
-            agentId: null,
-            agentName: '🎙️ 진행자',
-            agentIcon: '🎙️',
-            agentColor: '#6B7280',
-            userTurnId
-          },
-          { chunkSize: 8, delayMs: 25 } // 빠른 타이핑 효과
-        );
-        
-        const anchorMessage = await storage.createGroupChatMessage({
-          groupChatId: groupChatId,
-          content: anchorContent,
-          senderId: null,
-          senderName: null,
-          agentId: null,
-          agentName: '🎙️ 진행자',
-          questionAsked: null,
-          analysisResult: null,
-          debateMode: null,
-          metaPromptSnapshot: null,
-          matrixSnapshot: null
-        });
-        
-        // 최종 메시지 브로드캐스트 (스트리밍 완료 후)
-        broadcastGroupChatMessage(groupChatId, {
-          id: anchorMessage.id,
-          groupChatId: groupChatId,
-          content: anchorContent,
-          senderId: null,
-          senderName: null,
-          agentId: null,
-          agentName: '🎙️ 진행자',
-          createdAt: anchorMessage.createdAt
-        });
-        
-        console.log(`[🎙️ Step 35] Phase 1 앵커 메시지 저장 및 브로드캐스트 완료 (ID: ${anchorMessage.id})`);
-      } else {
-        console.log(`[🎯 Step 209] 앵커 티저 건너뛰기 - Phase 2로 바로 진행`);
-      }
+      // 🎯 Step 225 Fix: 앵커 티저 완전 제거 - 질문 → 요약 → 찬성발언 → 반대발언 순서 보장
+      // 앵커 티저는 더 이상 UI에 표시하지 않음 (사용자 요청)
+      console.log(`[🎯 Step 225] 앵커 티저 건너뛰기 - 질문 → 요약 → 토론 순서 보장`);
       
       // 🚀 Step 95: 앵커 메시지 후 딜레이 최소화
       // 기존: 1초 대기 → 변경: 300ms (자연스러운 전환용)
@@ -8677,13 +8627,21 @@ export async function setupDocumentFix(app: Express) {
               const validDebateMessages = debateMessages.filter((m: any) => m.content && m.content.length > 0);
               console.log(`[🎭 Step 94] 캐시 저장 준비: ${validDebateMessages.length}/${debateMessages.length}개 유효`);
               
-              // 발언자 이름 추출 (🎯 Step 225: SPEAKER: 접두사 제거)
+              // 발언자 이름 추출 (🎯 Step 225: SPEAKER: 접두사 및 시스템 태그 제거 - 정확 일치만)
+              const exactSystemTags = ['METADATA_PERSONAS', 'OBJECTIVE_SUMMARY', '/METADATA_PERSONAS', '/OBJECTIVE_SUMMARY'];
               const speakerNames = [...new Set(debateScenario.turns.map((turn: any) => {
                 let name = turn.name || turn.role || '';
                 // SPEAKER: 접두사 제거
                 name = name.replace(/^SPEAKER:/i, '').trim();
                 return name;
-              }).filter(Boolean))] as string[];
+              }).filter((name: string) => {
+                if (!name) return false;
+                const upperName = name.toUpperCase().trim();
+                // 정확한 일치만 필터링 (실제 인물 이름 "Speaker Mike Johnson" 등은 보존)
+                const isExactSystemTag = exactSystemTags.includes(upperName);
+                const isBracketedTag = /^\[?(METADATA_PERSONAS|OBJECTIVE_SUMMARY|END_SPEAKER|\/METADATA_PERSONAS|\/OBJECTIVE_SUMMARY)\]?$/i.test(name.trim());
+                return !isExactSystemTag && !isBracketedTag;
+              }))] as string[];
               
               // 캐시 저장 (유효한 메시지만 + 🎯 Step 160: 추천 질문도 함께 저장)
               // 🌍 Step 214: Include languageCode in cache to separate by language
