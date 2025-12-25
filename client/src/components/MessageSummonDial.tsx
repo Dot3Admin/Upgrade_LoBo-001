@@ -1,4 +1,4 @@
-import { useMemo, useCallback, useEffect, useState } from 'react';
+import { useMemo, useCallback, useEffect } from 'react';
 import { motion, useMotionValue, useTransform, AnimatePresence, MotionValue } from 'framer-motion';
 import { MessageCircleQuestion, X, Loader2, PenLine } from 'lucide-react';
 
@@ -29,106 +29,14 @@ interface MessageSummonDialProps {
   summoningState?: SummoningState | null;
 }
 
-const ORBIT_RADIUS = 120;
-const CONTAINER_SIZE = ORBIT_RADIUS * 2 + 120;
+const RADIUS = 110;
+const PLATE_SIZE = 320;
 
-const RADIAL_COLORS = {
-  hostile: { bg: '#FF6B35', border: '#FF8C5A' },
-  friendly: { bg: '#22C55E', border: '#4ADE80' },
-  neutral: { bg: '#4B5563', border: '#6B7280' },
+const COLORS = {
+  oppose: { bg: '#FF6B35', border: '#FF8C5A' },
+  support: { bg: '#22C55E', border: '#4ADE80' },
+  neutral: { bg: '#6B7280', border: '#9CA3AF' },
 };
-
-const getStanceColors = (stance: Persona['stance']) => {
-  switch (stance) {
-    case 'oppose': return RADIAL_COLORS.hostile;
-    case 'support': return RADIAL_COLORS.friendly;
-    default: return RADIAL_COLORS.neutral;
-  }
-};
-
-function OrbitCapsule({
-  persona,
-  angleDeg,
-  containerRotation,
-  onClick,
-}: {
-  persona: Persona;
-  angleDeg: number;
-  containerRotation: MotionValue<number>;
-  onClick: () => void;
-}) {
-  const counterRotation = useTransform(containerRotation, (rot) => -(rot + angleDeg));
-  const colors = getStanceColors(persona.stance);
-
-  return (
-    <div
-      className="absolute"
-      style={{
-        left: '50%',
-        top: '50%',
-        transform: `rotate(${angleDeg}deg) translateY(-${ORBIT_RADIUS}px)`,
-      }}
-    >
-      <motion.button
-        onClick={onClick}
-        className="flex flex-col items-start px-4 py-2.5 rounded-xl font-medium whitespace-nowrap shadow-lg border-2"
-        style={{
-          backgroundColor: colors.bg,
-          borderColor: colors.border,
-          color: '#000000',
-          rotate: counterRotation,
-          x: '-50%',
-          y: '-50%',
-        }}
-        whileTap={{ scale: 0.95 }}
-        data-testid={`radial-node-${persona.name}`}
-      >
-        <span className="font-bold text-sm leading-tight">{persona.name}</span>
-        <span className="text-xs opacity-70 truncate max-w-[100px] leading-tight">{persona.title}</span>
-      </motion.button>
-    </div>
-  );
-}
-
-function WriteOpinionCapsule({
-  containerRotation,
-  onClick,
-  languageCode,
-}: {
-  containerRotation: MotionValue<number>;
-  onClick: () => void;
-  languageCode: string;
-}) {
-  const ANGLE = 180;
-  const counterRotation = useTransform(containerRotation, (rot) => -(rot + ANGLE));
-
-  return (
-    <div
-      className="absolute"
-      style={{
-        left: '50%',
-        top: '50%',
-        transform: `rotate(${ANGLE}deg) translateY(-${ORBIT_RADIUS}px)`,
-      }}
-    >
-      <motion.button
-        onClick={onClick}
-        className="flex items-center gap-2 px-4 py-3 rounded-full font-bold text-sm whitespace-nowrap
-          shadow-lg bg-black border-2 border-white text-white"
-        style={{
-          rotate: counterRotation,
-          x: '-50%',
-          y: '-50%',
-        }}
-        whileTap={{ scale: 0.95 }}
-        data-testid="radial-write-opinion"
-      >
-        <PenLine className="w-4 h-4" />
-        <span>{languageCode === 'ko' ? '의견 작성' : 'Write opinion'}</span>
-      </motion.button>
-    </div>
-  );
-}
 
 export function MessageSummonDial({
   isOpen,
@@ -142,46 +50,46 @@ export function MessageSummonDial({
   languageCode = 'ko',
   summoningState,
 }: MessageSummonDialProps) {
-  const containerRotation = useMotionValue(0);
-
-  const personaNodes = useMemo(() => personas.slice(0, 7), [personas]);
-
-  const nodeAngles = useMemo(() => {
-    const count = personaNodes.length;
+  const plateRotation = useMotionValue(0);
+  
+  const nodes = useMemo(() => personas.slice(0, 7), [personas]);
+  
+  const angles = useMemo(() => {
+    const count = nodes.length;
     if (count === 0) return [];
-    const step = 300 / count;
-    return Array.from({ length: count }, (_, i) => 210 + i * step);
-  }, [personaNodes]);
+    const step = 280 / count;
+    return nodes.map((_, i) => 220 + i * step);
+  }, [nodes]);
 
-  const menuCenter = useMemo(() => {
-    if (!triggerRect) return { x: 0, y: 0 };
+  const platePosition = useMemo(() => {
+    if (!triggerRect) return { left: 0, top: 0 };
     
-    const rawX = triggerRect.left + 20;
-    const rawY = triggerRect.top + triggerRect.height / 2;
+    const centerX = triggerRect.left + 20;
+    const centerY = triggerRect.top + triggerRect.height / 2;
     
-    const halfSize = CONTAINER_SIZE / 2;
-    const padding = 20;
-    const screenW = window.innerWidth;
-    const screenH = window.innerHeight;
+    const half = PLATE_SIZE / 2;
+    const pad = 10;
+    const maxX = window.innerWidth - half - pad;
+    const maxY = window.innerHeight - half - pad;
     
-    const x = Math.max(halfSize + padding, Math.min(screenW - halfSize - padding, rawX));
-    const y = Math.max(halfSize + padding, Math.min(screenH - halfSize - padding, rawY));
-    
-    return { x, y };
+    return {
+      left: Math.max(half + pad, Math.min(maxX, centerX)) - half,
+      top: Math.max(half + pad, Math.min(maxY, centerY)) - half,
+    };
   }, [triggerRect]);
 
   useEffect(() => {
-    if (isOpen) containerRotation.set(0);
-  }, [isOpen, containerRotation]);
+    if (isOpen) plateRotation.set(0);
+  }, [isOpen, plateRotation]);
 
-  const handleNodeClick = useCallback((node: { type: 'write-opinion' } | { type: 'persona'; persona: Persona }) => {
-    if (node.type === 'write-opinion') {
-      onWriteOpinion();
-      onClose();
-    } else {
-      onSelectPersona(node.persona);
-    }
-  }, [onWriteOpinion, onSelectPersona, onClose]);
+  const handleSelect = useCallback((p: Persona) => {
+    onSelectPersona(p);
+  }, [onSelectPersona]);
+
+  const handleWriteOpinion = useCallback(() => {
+    onWriteOpinion();
+    onClose();
+  }, [onWriteOpinion, onClose]);
 
   if (summoningState?.isLoading || !isOpen || !triggerRect) return null;
 
@@ -192,59 +100,104 @@ export function MessageSummonDial({
       <div
         className="absolute"
         style={{
-          left: menuCenter.x - CONTAINER_SIZE / 2,
-          top: menuCenter.y - CONTAINER_SIZE / 2,
-          width: CONTAINER_SIZE,
-          height: CONTAINER_SIZE,
+          left: platePosition.left,
+          top: platePosition.top,
+          width: PLATE_SIZE,
+          height: PLATE_SIZE,
         }}
       >
-        <button
-          className="absolute z-50 w-12 h-12 rounded-full bg-slate-900/95 border-2 border-cyan-500
-            flex items-center justify-center shadow-xl"
-          style={{
-            left: '50%',
-            top: '50%',
-            transform: 'translate(-50%, -50%)',
-          }}
+        <div
+          className="absolute z-50 w-11 h-11 rounded-full bg-slate-900 border-2 border-cyan-500 
+            flex items-center justify-center shadow-xl cursor-pointer"
+          style={{ left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }}
           onClick={onClose}
           data-testid="radial-close-button"
         >
-          <X className="w-6 h-6 text-cyan-400" />
-        </button>
+          <X className="w-5 h-5 text-cyan-400" />
+        </div>
 
         <motion.div
           className="absolute inset-0 cursor-grab active:cursor-grabbing"
-          style={{
-            rotate: containerRotation,
-            transformOrigin: '50% 50%',
-          }}
+          style={{ rotate: plateRotation, transformOrigin: '50% 50%' }}
           drag="y"
           dragConstraints={{ top: 0, bottom: 0 }}
           dragElastic={0}
           dragMomentum={true}
-          dragTransition={{ bounceStiffness: 600, bounceDamping: 25 }}
+          dragTransition={{ bounceStiffness: 500, bounceDamping: 30 }}
           onDrag={(_, info) => {
-            containerRotation.set(containerRotation.get() - info.delta.y * 0.6);
+            plateRotation.set(plateRotation.get() - info.delta.y * 0.5);
           }}
-          data-testid="radial-orbit-container"
         >
-          <WriteOpinionCapsule
-            containerRotation={containerRotation}
-            onClick={() => handleNodeClick({ type: 'write-opinion' })}
-            languageCode={languageCode}
-          />
+          <WeldedCapsule
+            angle={180}
+            radius={RADIUS}
+            plateRotation={plateRotation}
+            onClick={handleWriteOpinion}
+          >
+            <div className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-black border-2 border-white text-white font-bold text-sm shadow-lg">
+              <PenLine className="w-4 h-4" />
+              <span>{languageCode === 'ko' ? '의견 작성' : 'Write opinion'}</span>
+            </div>
+          </WeldedCapsule>
 
-          {personaNodes.map((persona, index) => (
-            <OrbitCapsule
-              key={`persona-${persona.name}-${index}`}
-              persona={persona}
-              angleDeg={nodeAngles[index]}
-              containerRotation={containerRotation}
-              onClick={() => handleNodeClick({ type: 'persona', persona })}
-            />
-          ))}
+          {nodes.map((persona, i) => {
+            const color = COLORS[persona.stance === 'oppose' ? 'oppose' : persona.stance === 'support' ? 'support' : 'neutral'];
+            return (
+              <WeldedCapsule
+                key={`${persona.name}-${i}`}
+                angle={angles[i]}
+                radius={RADIUS}
+                plateRotation={plateRotation}
+                onClick={() => handleSelect(persona)}
+              >
+                <div
+                  className="flex flex-col items-start px-3.5 py-2 rounded-xl border-2 shadow-lg"
+                  style={{ backgroundColor: color.bg, borderColor: color.border }}
+                >
+                  <span className="font-bold text-sm text-black leading-tight">{persona.name}</span>
+                  <span className="text-xs text-black/70 truncate max-w-[90px] leading-tight">{persona.title}</span>
+                </div>
+              </WeldedCapsule>
+            );
+          })}
         </motion.div>
       </div>
+    </div>
+  );
+}
+
+function WeldedCapsule({
+  angle,
+  radius,
+  plateRotation,
+  onClick,
+  children,
+}: {
+  angle: number;
+  radius: number;
+  plateRotation: MotionValue<number>;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  const counterRotate = useTransform(plateRotation, (r) => -(r + angle));
+
+  return (
+    <div
+      className="absolute"
+      style={{
+        left: '50%',
+        top: '50%',
+        transform: `rotate(${angle}deg) translateY(-${radius}px)`,
+      }}
+    >
+      <motion.div
+        className="cursor-pointer"
+        style={{ rotate: counterRotate, x: '-50%', y: '-50%' }}
+        onClick={onClick}
+        whileTap={{ scale: 0.95 }}
+      >
+        {children}
+      </motion.div>
     </div>
   );
 }
