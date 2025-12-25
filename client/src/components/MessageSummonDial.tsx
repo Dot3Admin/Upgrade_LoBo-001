@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, PanInfo, AnimatePresence } from 'framer-motion';
-import { Loader2 } from 'lucide-react';
+import { MessageCircleQuestion, X, Loader2 } from 'lucide-react';
 
 interface Persona {
   name: string;
@@ -29,9 +29,41 @@ interface MessageSummonDialProps {
   summoningState?: SummoningState | null;
 }
 
-type DialNode = 
-  | { type: 'write-opinion' }
-  | { type: 'persona'; persona: Persona };
+const RADIAL_COLORS = {
+  hostile: {
+    bg: '#FF6B35',
+    border: '#FF8C5A',
+    text: '#FFFFFF',
+  },
+  friendly: {
+    bg: '#22C55E',
+    border: '#4ADE80',
+    text: '#FFFFFF',
+  },
+  neutral: {
+    bg: '#4B5563',
+    border: '#6B7280',
+    text: '#FFFFFF',
+  },
+  user: {
+    bg: '#000000',
+    border: '#FFFFFF',
+    text: '#FFFFFF',
+  },
+};
+
+const getStanceColorScheme = (stance: Persona['stance']) => {
+  switch (stance) {
+    case 'oppose':
+      return RADIAL_COLORS.hostile;
+    case 'support':
+      return RADIAL_COLORS.friendly;
+    case 'neutral':
+    case 'authority':
+    default:
+      return RADIAL_COLORS.neutral;
+  }
+};
 
 export function MessageSummonDial({
   isOpen,
@@ -45,98 +77,61 @@ export function MessageSummonDial({
   languageCode = 'ko',
   summoningState,
 }: MessageSummonDialProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
   const [rotation, setRotation] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [dialPosition, setDialPosition] = useState({ top: 0, left: 0 });
+  const [menuOffset, setMenuOffset] = useState({ x: 0, y: 0 });
 
-  const A_RADIUS = 80;
-  const B_RADIUS = 200;
+  const ORBIT_RADIUS = 110;
+  const CAPSULE_SPRING = { type: 'spring' as const, stiffness: 300, damping: 25 };
 
-  const nodes: DialNode[] = [
-    { type: 'write-opinion' },
-    ...personas.map(p => ({ type: 'persona' as const, persona: p })),
-  ];
+  const getRadialPosition = useCallback((index: number, totalNodes: number, baseRotation: number) => {
+    const angleStep = (Math.PI * 2) / totalNodes;
+    const angle = (index * angleStep) + baseRotation - Math.PI / 2;
 
-  const getPositionOnOval = useCallback((index: number, totalNodes: number) => {
-    const angleStep = (Math.PI * 1.5) / Math.max(totalNodes - 1, 1);
-    const startAngle = -Math.PI * 0.75;
-    const angle = startAngle + (index * angleStep) + rotation;
+    const x = Math.cos(angle) * ORBIT_RADIUS;
+    const y = Math.sin(angle) * ORBIT_RADIUS;
 
-    const x = A_RADIUS * Math.cos(angle);
-    const y = B_RADIUS * Math.sin(angle);
-
-    const normalizedAngle = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-    const isFront = normalizedAngle > Math.PI * 0.25 && normalizedAngle < Math.PI * 1.75;
-    
-    const distanceFromCenter = Math.abs(Math.sin(angle));
-    const scale = 0.6 + (1 - distanceFromCenter) * 0.6;
-    const opacity = 0.3 + (1 - distanceFromCenter) * 0.7;
-    const zIndex = isFront ? 10 : 5;
-
-    return { x, y, scale, opacity, zIndex, angle };
-  }, [rotation]);
-
-  const getCenteredIndex = useCallback(() => {
-    let closestIdx = 0;
-    let minDist = Infinity;
-    
-    nodes.forEach((_, idx) => {
-      const pos = getPositionOnOval(idx, nodes.length);
-      const dist = Math.abs(pos.y);
-      if (dist < minDist && pos.x > 0) {
-        minDist = dist;
-        closestIdx = idx;
-      }
-    });
-    
-    return closestIdx;
-  }, [nodes.length, getPositionOnOval]);
+    return { x, y, angle };
+  }, []);
 
   useEffect(() => {
     if (!isOpen || !triggerRect) return;
 
     const viewportHeight = window.innerHeight;
     const viewportWidth = window.innerWidth;
+    const menuRadius = ORBIT_RADIUS + 80;
 
-    const dialHeight = B_RADIUS * 2 + 100;
-    const dialWidth = A_RADIUS * 2 + 200;
+    let offsetX = 0;
+    let offsetY = 0;
 
-    let top = triggerRect.top + triggerRect.height / 2;
-    let left = triggerRect.left - dialWidth / 2 - 20;
+    const centerY = triggerRect.top + triggerRect.height / 2;
+    const centerX = triggerRect.right - 40;
 
-    if (top - dialHeight / 2 < 20) {
-      top = dialHeight / 2 + 20;
-    } else if (top + dialHeight / 2 > viewportHeight - 20) {
-      top = viewportHeight - dialHeight / 2 - 20;
+    if (centerY - menuRadius < 60) {
+      offsetY = menuRadius - centerY + 60;
+    } else if (centerY + menuRadius > viewportHeight - 60) {
+      offsetY = viewportHeight - 60 - menuRadius - centerY;
     }
 
-    if (left < 20) {
-      left = triggerRect.right + 20;
+    if (centerX + menuRadius > viewportWidth - 20) {
+      offsetX = viewportWidth - 20 - menuRadius - centerX;
     }
-    if (left + dialWidth > viewportWidth - 20) {
-      left = viewportWidth - dialWidth - 20;
+    if (centerX - menuRadius < 20) {
+      offsetX = menuRadius - centerX + 20;
     }
 
-    setDialPosition({ top, left });
+    setMenuOffset({ x: offsetX, y: offsetY });
   }, [isOpen, triggerRect]);
 
   useEffect(() => {
     if (isOpen) {
       setRotation(0);
-      setSelectedIndex(0);
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    const idx = getCenteredIndex();
-    setSelectedIndex(idx);
-  }, [rotation, getCenteredIndex]);
-
   const handleDrag = useCallback((_: any, info: PanInfo) => {
-    const sensitivity = 0.005;
-    setRotation(prev => prev - info.delta.y * sensitivity);
+    const sensitivity = 0.008;
+    setRotation(prev => prev + info.delta.x * sensitivity);
   }, []);
 
   const handleDragStart = useCallback(() => {
@@ -147,260 +142,241 @@ export function MessageSummonDial({
     setIsDragging(false);
   }, []);
 
-  const handleNodeClick = useCallback((node: DialNode, index: number) => {
-    if (index !== selectedIndex) {
-      const targetRotation = -index * ((Math.PI * 1.5) / Math.max(nodes.length - 1, 1));
-      setRotation(targetRotation);
-      return;
-    }
-
+  const handleNodeClick = useCallback((node: { type: 'write-opinion' } | { type: 'persona'; persona: Persona }) => {
     if (node.type === 'write-opinion') {
       onWriteOpinion();
+      onClose();
     } else {
       onSelectPersona(node.persona);
     }
-  }, [selectedIndex, nodes.length, onWriteOpinion, onSelectPersona]);
-
-  const handleOutsideClick = useCallback((e: React.MouseEvent) => {
-    if (e.target === e.currentTarget) {
-      onClose();
-    }
-  }, [onClose]);
-
-  const getStanceColor = (stance: Persona['stance']) => {
-    switch (stance) {
-      case 'support': return '#22c55e';
-      case 'oppose': return '#ef4444';
-      case 'neutral': return '#6b7280';
-      case 'authority': return '#8b5cf6';
-      default: return '#6b7280';
-    }
-  };
-
-  const getStanceLabel = (stance: Persona['stance']) => {
-    if (languageCode === 'ko') {
-      switch (stance) {
-        case 'support': return '찬성';
-        case 'oppose': return '반대';
-        case 'neutral': return '중립';
-        case 'authority': return '전문가';
-        default: return '중립';
-      }
-    }
-    return stance.charAt(0).toUpperCase() + stance.slice(1);
-  };
+  }, [onWriteOpinion, onSelectPersona, onClose]);
 
   if (summoningState?.isLoading) {
-    return (
-      <div 
-        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm"
-        onClick={handleOutsideClick}
-        data-testid="summon-loading-overlay"
-      >
-        <div className="flex flex-col items-center gap-4 animate-in fade-in duration-300">
-          <motion.div
-            className="w-24 h-24 rounded-full flex items-center justify-center"
-            style={{
-              background: `radial-gradient(circle, ${getStanceColor(summoningState.persona.stance)}40 0%, transparent 70%)`,
-              boxShadow: `0 0 40px ${getStanceColor(summoningState.persona.stance)}60`,
-            }}
-            animate={{
-              scale: [1, 1.2, 1],
-              opacity: [0.8, 1, 0.8],
-            }}
-            transition={{
-              duration: 1.5,
-              repeat: Infinity,
-              ease: 'easeInOut',
-            }}
-          >
-            <motion.div
-              className="w-16 h-16 rounded-full bg-gradient-to-br from-cyan-400 to-purple-500"
-              animate={{
-                scale: [0.8, 1, 0.8],
-              }}
-              transition={{
-                duration: 1,
-                repeat: Infinity,
-                ease: 'easeInOut',
-              }}
-            />
-          </motion.div>
-
-          <div className="text-center">
-            <p className="text-white font-medium text-lg">
-              {languageCode === 'ko' 
-                ? `${summoningState.persona.name}의 관점을 시뮬레이션 중...`
-                : `Simulating ${summoningState.persona.name}'s perspective...`
-              }
-            </p>
-            <Loader2 className="w-5 h-5 text-cyan-400 animate-spin mx-auto mt-2" />
-          </div>
-
-          <p className="text-[10px] text-slate-500 opacity-50 max-w-[280px] text-center leading-relaxed">
-            ※ AI Simulated Perspective: {languageCode === 'ko' 
-              ? '이 답변은 실제 인물이 아닌 AI에 의해 재구성된 관점입니다.'
-              : 'This response is a perspective reconstructed by AI, not the actual person.'
-            }
-          </p>
-        </div>
-      </div>
-    );
+    return null;
   }
 
-  if (!isOpen) return null;
+  if (!isOpen || !triggerRect) return null;
+
+  const personaNodes = personas.slice(0, 8);
+  const menuSize = ORBIT_RADIUS * 2 + 140;
 
   return (
     <AnimatePresence>
-      <div 
-        className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm"
-        onClick={handleOutsideClick}
-        data-testid="summon-dial-overlay"
+      <motion.div
+        className="absolute z-[60] pointer-events-none"
+        style={{
+          left: triggerRect.right - 40 + menuOffset.x,
+          top: triggerRect.top + triggerRect.height / 2 + menuOffset.y,
+          width: menuSize,
+          height: menuSize,
+          marginLeft: -menuSize / 2,
+          marginTop: -menuSize / 2,
+        }}
+        initial={{ scale: 0, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0, opacity: 0 }}
+        transition={CAPSULE_SPRING}
+        data-testid="radial-summon-container"
       >
-        <motion.div
-          ref={containerRef}
-          className="absolute"
-          style={{
-            top: dialPosition.top,
-            left: dialPosition.left,
-            width: A_RADIUS * 2 + 200,
-            height: B_RADIUS * 2 + 100,
-            transform: 'translate(-50%, -50%)',
-          }}
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.8 }}
-          transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-          onClick={(e) => e.stopPropagation()}
-          data-testid="summon-dial-container"
-        >
+        <div className="relative w-full h-full pointer-events-auto">
           <motion.div
-            className="relative w-full h-full cursor-grab active:cursor-grabbing"
-            drag="y"
-            dragConstraints={{ top: 0, bottom: 0 }}
+            className="absolute rounded-full border border-slate-600/40"
+            style={{
+              width: ORBIT_RADIUS * 2,
+              height: ORBIT_RADIUS * 2,
+              left: '50%',
+              top: '50%',
+              transform: 'translate(-50%, -50%)',
+              background: 'radial-gradient(circle, rgba(11,14,20,0.95) 0%, rgba(11,14,20,0.85) 100%)',
+              backdropFilter: 'blur(12px)',
+              boxShadow: '0 8px 32px rgba(0,0,0,0.6)',
+            }}
+          />
+
+          <motion.button
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30
+              px-4 py-2.5 rounded-full font-medium text-xs
+              bg-black border-2 border-white text-white
+              shadow-lg hover:bg-slate-900 transition-colors whitespace-nowrap"
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            onClick={() => handleNodeClick({ type: 'write-opinion' })}
+            initial={{ scale: 0, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ ...CAPSULE_SPRING, delay: 0.1 }}
+            data-testid="radial-center-write-opinion"
+          >
+            Write opinion on this
+          </motion.button>
+
+          <motion.div
+            className="absolute inset-0 cursor-grab active:cursor-grabbing"
+            drag
+            dragConstraints={{ top: 0, bottom: 0, left: 0, right: 0 }}
             dragElastic={0}
             onDragStart={handleDragStart}
             onDrag={handleDrag}
             onDragEnd={handleDragEnd}
           >
-            <div 
-              className="absolute rounded-full border border-slate-600/30"
-              style={{
-                width: A_RADIUS * 2,
-                height: B_RADIUS * 2,
-                left: '50%',
-                top: '50%',
-                transform: 'translate(-50%, -50%)',
-                background: 'radial-gradient(ellipse at center, rgba(6,182,212,0.05) 0%, transparent 70%)',
-              }}
-            />
-
-            {nodes.map((node, index) => {
-              const pos = getPositionOnOval(index, nodes.length);
-              const isSelected = index === selectedIndex;
-              const nodeScale = isSelected ? 1.2 : pos.scale;
-              const nodeOpacity = isSelected ? 1 : pos.opacity;
+            {personaNodes.map((persona, index) => {
+              const pos = getRadialPosition(index, personaNodes.length, rotation);
+              const colors = getStanceColorScheme(persona.stance);
 
               return (
                 <motion.div
-                  key={node.type === 'write-opinion' ? 'write-opinion' : `persona-${node.persona.name}`}
-                  className="absolute flex items-center"
+                  key={`persona-${persona.name}-${index}`}
+                  className="absolute"
                   style={{
                     left: '50%',
                     top: '50%',
-                    zIndex: isSelected ? 20 : pos.zIndex,
+                    zIndex: 20,
                   }}
+                  initial={{ x: 0, y: 0, scale: 0, opacity: 0 }}
                   animate={{
                     x: pos.x,
                     y: pos.y,
-                    scale: nodeScale,
-                    opacity: nodeOpacity,
+                    scale: 1,
+                    opacity: 1,
                   }}
                   transition={{
-                    type: 'spring',
-                    stiffness: 300,
-                    damping: 30,
+                    ...CAPSULE_SPRING,
+                    delay: 0.03 * (index + 1),
                   }}
                 >
                   <motion.button
-                    onClick={() => handleNodeClick(node, index)}
-                    className={`
-                      px-4 py-2 rounded-full font-medium text-sm whitespace-nowrap
-                      transition-all duration-200
-                      ${isSelected 
-                        ? 'bg-cyan-500 text-white shadow-lg shadow-cyan-500/30 ring-2 ring-cyan-400/50' 
-                        : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700'
-                      }
-                    `}
+                    onClick={() => handleNodeClick({ type: 'persona', persona })}
+                    className="flex flex-col items-start px-2.5 py-1.5 rounded-lg font-medium text-[10px] whitespace-nowrap
+                      shadow-lg hover:shadow-xl transition-shadow"
                     style={{
-                      transform: 'translateX(-50%)',
-                      borderLeft: node.type === 'persona' 
-                        ? `3px solid ${getStanceColor(node.persona.stance)}` 
-                        : undefined,
+                      backgroundColor: colors.bg,
+                      borderWidth: 2,
+                      borderColor: colors.border,
+                      color: colors.text,
+                      transform: 'translate(-50%, -50%)',
                     }}
-                    whileHover={{ scale: 1.05 }}
+                    whileHover={{ scale: 1.1 }}
                     whileTap={{ scale: 0.95 }}
-                    data-testid={node.type === 'write-opinion' 
-                      ? 'dial-node-write-opinion' 
-                      : `dial-node-persona-${node.persona.name}`
-                    }
+                    data-testid={`radial-node-${persona.name}`}
                   >
-                    {node.type === 'write-opinion' 
-                      ? (languageCode === 'ko' ? '✍️ 이 메시지에 의견 남기기' : '✍️ Write opinion on this')
-                      : node.persona.name
-                    }
+                    <span className="font-bold text-[10px] leading-tight">{persona.name}</span>
+                    <span className="text-[8px] opacity-80 truncate max-w-[80px] leading-tight">{persona.title}</span>
                   </motion.button>
-
-                  {isSelected && node.type === 'persona' && (
-                    <motion.div
-                      className="absolute left-full ml-4 bg-slate-900/95 border border-slate-700 rounded-xl p-3 w-56 shadow-xl"
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.1 }}
-                      data-testid={`detail-card-${node.persona.name}`}
-                    >
-                      <div className="flex items-center gap-2 mb-2">
-                        <span 
-                          className="px-2 py-0.5 rounded text-xs font-medium"
-                          style={{ 
-                            backgroundColor: `${getStanceColor(node.persona.stance)}20`,
-                            color: getStanceColor(node.persona.stance),
-                          }}
-                        >
-                          {getStanceLabel(node.persona.stance)}
-                        </span>
-                      </div>
-                      <h4 className="text-white font-bold text-sm mb-1">{node.persona.name}</h4>
-                      <p className="text-slate-400 text-xs mb-2">{node.persona.title}</p>
-                      {node.persona.reason && (
-                        <p className="text-slate-300 text-xs leading-relaxed border-t border-slate-700 pt-2 mt-2">
-                          {node.persona.reason}
-                        </p>
-                      )}
-                      <p className="text-cyan-400 text-[10px] mt-2">
-                        {languageCode === 'ko' ? '클릭하여 소환' : 'Click to summon'}
-                      </p>
-                    </motion.div>
-                  )}
                 </motion.div>
               );
             })}
           </motion.div>
 
-          <div 
-            className="absolute top-4 left-1/2 -translate-x-1/2 text-center pointer-events-none"
-            data-testid="dial-instructions"
+          <motion.button
+            className="absolute z-40 w-9 h-9 rounded-full bg-slate-800/90 border border-slate-500
+              flex items-center justify-center shadow-xl hover:bg-slate-700 transition-colors"
+            style={{
+              right: menuSize / 2 - ORBIT_RADIUS - 30,
+              top: '50%',
+              transform: 'translateY(-50%)',
+            }}
+            onClick={onClose}
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            initial={{ rotate: 0, scale: 0 }}
+            animate={{ rotate: 180, scale: 1 }}
+            exit={{ rotate: 0, scale: 0 }}
+            transition={CAPSULE_SPRING}
+            data-testid="radial-close-button"
           >
-            <p className="text-slate-400 text-xs">
-              {languageCode === 'ko' 
-                ? '↕ 위아래로 드래그하여 선택' 
-                : '↕ Drag up/down to select'
-              }
-            </p>
-          </div>
-        </motion.div>
-      </div>
+            <X className="w-4 h-4 text-white" />
+          </motion.button>
+        </div>
+      </motion.div>
     </AnimatePresence>
+  );
+}
+
+export function SummonFAB({
+  isActive,
+  onClick,
+  languageCode = 'ko',
+}: {
+  isActive: boolean;
+  onClick: () => void;
+  languageCode?: string;
+}) {
+  return (
+    <motion.button
+      className="fixed bottom-24 right-4 z-[90] w-14 h-14 rounded-full
+        bg-gradient-to-br from-slate-800 to-slate-900 border border-slate-600
+        flex items-center justify-center shadow-xl
+        hover:from-slate-700 hover:to-slate-800 transition-all"
+      onClick={onClick}
+      whileHover={{ scale: 1.1 }}
+      whileTap={{ scale: 0.9 }}
+      data-testid="summon-fab-button"
+    >
+      <AnimatePresence mode="wait">
+        {isActive ? (
+          <motion.div
+            key="close"
+            initial={{ rotate: -90, opacity: 0 }}
+            animate={{ rotate: 0, opacity: 1 }}
+            exit={{ rotate: 90, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            <X className="w-6 h-6 text-white" />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="open"
+            initial={{ rotate: 90, opacity: 0 }}
+            animate={{ rotate: 0, opacity: 1 }}
+            exit={{ rotate: -90, opacity: 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            <MessageCircleQuestion className="w-6 h-6 text-cyan-400" />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.button>
+  );
+}
+
+export function InlineSummoningIndicator({
+  personaName,
+  languageCode = 'ko',
+}: {
+  personaName: string;
+  languageCode?: string;
+}) {
+  return (
+    <motion.div
+      className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-900/95 border border-slate-700 shadow-xl mx-4 my-2"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      data-testid="summon-loading-inline"
+    >
+      <motion.div
+        className="w-8 h-8 rounded-full bg-gradient-to-br from-cyan-400 to-purple-500"
+        animate={{
+          scale: [0.8, 1.1, 0.8],
+          opacity: [0.7, 1, 0.7],
+        }}
+        transition={{
+          duration: 1.2,
+          repeat: Infinity,
+          ease: 'easeInOut',
+        }}
+      />
+      <div className="flex flex-col">
+        <span className="text-white text-sm font-medium">
+          {languageCode === 'ko' 
+            ? `${personaName} 소환 중...`
+            : `Summoning ${personaName}...`
+          }
+        </span>
+        <span className="text-slate-500 text-[10px]">
+          ※ AI Simulated Perspective
+        </span>
+      </div>
+      <Loader2 className="w-4 h-4 text-cyan-400 animate-spin" />
+    </motion.div>
   );
 }
 

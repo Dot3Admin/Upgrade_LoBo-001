@@ -14,7 +14,7 @@ import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspa
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
 import { DeepDivePanel } from "@/components/DeepDivePanel";
-import { MessageSummonDial, type Persona as DialPersona, type SummoningState } from "@/components/MessageSummonDial";
+import { MessageSummonDial, SummonFAB, InlineSummoningIndicator, type Persona as DialPersona, type SummoningState } from "@/components/MessageSummonDial";
 import { TeaserCarousel, type TeaserCard } from "@/components/TeaserCarousel";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
@@ -7618,7 +7618,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </DrawerContent>
       </Drawer>
 
-      {/* 🎯 Step 221: MessageSummonDial - 메시지별 페르소나 소환 다이얼 */}
+      {/* 🎯 Step 221: MessageSummonDial - 2D Radial Explosion 페르소나 소환 */}
       <MessageSummonDial
         isOpen={!!activeSummonDialMessage}
         onClose={() => {
@@ -7640,6 +7640,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         languageCode={countryConfig.languageCode}
         summoningState={summoningState}
       />
+
+      {/* 🎯 Step 221: 인라인 로딩 상태 - 채팅 하단에 표시 */}
+      {summoningState?.isLoading && (
+        <div className="fixed bottom-24 left-4 right-4 z-[90]">
+          <InlineSummoningIndicator
+            personaName={summoningState.persona.name}
+            languageCode={countryConfig.languageCode}
+          />
+        </div>
+      )}
 
     </div>
     </>
