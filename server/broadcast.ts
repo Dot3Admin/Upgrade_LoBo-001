@@ -118,14 +118,14 @@ const TYPING_STATUS_THROTTLE = 500; // 500ms 내 동일한 상태는 중복 차�
 // 🎯 Task 3: clientRequestId 추가 (추천 질문 매칭용)
 export function broadcastGroupChatStatus(
   groupChatId: number, 
-  status: 'typing_start' | 'typing_end' | 'suggested_questions', 
-  extraData?: {name?: string, icon?: string, backgroundColor?: string, questions?: string[], clientRequestId?: string | null, groupChatId?: number}
+  status: 'typing_start' | 'typing_end' | 'suggested_questions' | 'objective_summary', 
+  extraData?: {name?: string, icon?: string, backgroundColor?: string, questions?: string[], clientRequestId?: string | null, groupChatId?: number, summary?: string, deepDiveQuestions?: Array<{ id: string; icon: string; nickname: string; question: string }>}
 ) {
   const statusKey = `${groupChatId}_${status}`;
   const now = Date.now();
   
-  // 🚫 타이핑 상태 중복 방지: 짧은 시간 내 동일한 상태는 차단 (suggested_questions는 제외)
-  if (status !== 'suggested_questions') {
+  // 🚫 타이핑 상태 중복 방지: 짧은 시간 내 동일한 상태는 차단 (suggested_questions, objective_summary는 제외)
+  if (status !== 'suggested_questions' && status !== 'objective_summary') {
     const cachedStatus = typingStatusCache.get(statusKey);
     if (cachedStatus && (now - cachedStatus.timestamp) < TYPING_STATUS_THROTTLE) {
       console.log(`[🚫 TYPING THROTTLE] ${statusKey} within ${TYPING_STATUS_THROTTLE}ms - skipping`);
@@ -143,8 +143,8 @@ export function broadcastGroupChatStatus(
     }
   }
   
-  // suggested_questions는 매번 고유한 키 사용 (throttle 우회)
-  const eventKey = status === 'suggested_questions'
+  // suggested_questions, objective_summary는 매번 고유한 키 사용 (throttle 우회)
+  const eventKey = (status === 'suggested_questions' || status === 'objective_summary')
     ? `group_chat_status_${groupChatId}_${status}_${now}_${Math.random().toString(36).slice(2, 8)}`
     : `group_chat_status_${groupChatId}_${status}_${Math.floor(now / TYPING_STATUS_THROTTLE)}`;
   
@@ -153,7 +153,9 @@ export function broadcastGroupChatStatus(
     status,
     botInfo: extraData?.name ? { name: extraData.name, icon: extraData.icon, backgroundColor: extraData.backgroundColor } : undefined,
     questions: extraData?.questions,
-    clientRequestId: extraData?.clientRequestId  // 🎯 Task 3: 추천 질문 매칭용
+    clientRequestId: extraData?.clientRequestId,  // 🎯 Task 3: 추천 질문 매칭용
+    summary: extraData?.summary,  // 🎯 Step 225: 객관적 요약
+    deepDiveQuestions: extraData?.deepDiveQuestions  // Deep Dive 질문
   }, eventKey);
 }
 

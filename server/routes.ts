@@ -7806,6 +7806,10 @@ export async function setupDocumentFix(app: Express) {
           const { generateDebateScenarioStream, generateDebateScenario } = await import('./search/searchClient');
           const { broadcastStreamingChunk } = await import('./broadcast');
           
+          // 🎯 Step 225: 초기 대화 모드 디버그 로그
+          const isInitialDebate = conversationHistory.length === 0 && !replyTo && !deepDiveNodeId;
+          console.log(`[🎯 Step 225 DEBUG] isInitialDebate=${isInitialDebate} | conversationHistory=${conversationHistory.length} | replyTo=${!!replyTo} | deepDiveNodeId=${!!deepDiveNodeId}`);
+          
           console.log(`[🚀 Step 100] Native Streaming 모드 활성화`);
           
           // 타이핑 시작 알림
