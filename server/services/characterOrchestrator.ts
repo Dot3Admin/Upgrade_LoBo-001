@@ -752,15 +752,21 @@ export async function generateProvokerDebate(
     isShadow
   );
 
-  // 🎯 Step 4: Suggestion Chips 생성
-  const suggestionChips: SuggestionChip[] = participants.map((p, i) => ({
-    name: p.name,
-    title: p.role,
-    reason: `${normalizedCat} 토론 참여자`,
-    stance: i === 0 ? 'authority' : (i % 2 === 0 ? 'support' : 'oppose'),
-    speaker_icon: p.avatar || '',
-    isExisting: true
-  }));
+  // 🎯 Step 4: Suggestion Chips 생성 (LLM 기반 stance 사용)
+  const suggestionChips: SuggestionChip[] = participants.map((p) => {
+    // 🎯 Step 222: LLM이 분석한 stance 사용, 없으면 neutral fallback
+    const llmStance = dialogueResult.speakerStances[p.name];
+    const stance: 'support' | 'oppose' | 'neutral' | 'authority' = llmStance || 'neutral';
+    
+    return {
+      name: p.name,
+      title: p.role,
+      reason: `${normalizedCat} 토론 참여자`,
+      stance,
+      speaker_icon: p.avatar || '',
+      isExisting: true
+    };
+  });
 
   console.log(`[DYNAMIC CASTING] Complete: ${dialogueResult.chatLog.length} messages, ${dialogueResult.suggestedQuestions.length} suggested questions`);
 
@@ -774,10 +780,11 @@ export async function generateProvokerDebate(
   };
 }
 
-// 🆕 Category dialogue result with suggested questions
+// 🆕 Category dialogue result with suggested questions and speaker stances
 interface CategoryDialogueResult {
   chatLog: ChatLogEntry[];
   suggestedQuestions: string[];
+  speakerStances: Record<string, 'support' | 'oppose' | 'neutral'>;
 }
 
 /**
@@ -810,7 +817,7 @@ async function generateCategoryDebateDialogue(
 
     if (!parsed || !parsed.chat_log || !Array.isArray(parsed.chat_log)) {
       console.error('[CATEGORY DEBATE] Invalid response format, using fallback');
-      return { chatLog: getDefaultCategoryDialogue(provokerText, personas, language), suggestedQuestions: [] };
+      return { chatLog: getDefaultCategoryDialogue(provokerText, personas, language), suggestedQuestions: [], speakerStances: {} };
     }
 
     // 유효성 검증 및 정제
@@ -826,14 +833,24 @@ async function generateCategoryDebateDialogue(
       ? parsed.suggestedQuestions.filter((q: any) => typeof q === 'string').slice(0, 4)
       : [];
 
-    console.log(`[CATEGORY DEBATE] Generated ${validatedLog.length} dialogue entries, ${suggestedQuestions.length} suggested questions`);
+    // 🎯 Step 222: Parse speaker stances from LLM response
+    const speakerStances: Record<string, 'support' | 'oppose' | 'neutral'> = {};
+    if (parsed.speaker_stances && typeof parsed.speaker_stances === 'object') {
+      for (const [name, stance] of Object.entries(parsed.speaker_stances)) {
+        if (stance === 'support' || stance === 'oppose' || stance === 'neutral') {
+          speakerStances[name] = stance;
+        }
+      }
+    }
+
+    console.log(`[CATEGORY DEBATE] Generated ${validatedLog.length} dialogue entries, ${suggestedQuestions.length} suggested questions, ${Object.keys(speakerStances).length} stances`);
     
     const chatLog = validatedLog.length > 0 ? validatedLog : getDefaultCategoryDialogue(provokerText, personas, language);
-    return { chatLog, suggestedQuestions };
+    return { chatLog, suggestedQuestions, speakerStances };
     
   } catch (error) {
     console.error('[CATEGORY DEBATE] Error:', error);
-    return { chatLog: getDefaultCategoryDialogue(provokerText, personas, language), suggestedQuestions: [] };
+    return { chatLog: getDefaultCategoryDialogue(provokerText, personas, language), suggestedQuestions: [], speakerStances: {} };
   }
 }
 
@@ -886,6 +903,13 @@ ${personaDescriptions}
 6. 🚫 정치인이 연예 주제에 나오면 안 됨
 7. 🚫 루머를 확정된 사실처럼 말하지 않기
 
+★★★ 참여자별 stance 분류 필수 ★★★
+각 참여자가 이 주제에 대해 가질 입장을 분석하여 다음 3가지 중 하나로 분류:
+- "support": 우호적/찬성/긍정적 관점 (녹색)
+- "oppose": 적대적/반대/비판적 관점 (주황색)
+- "neutral": 중립적/분석적/관찰자 관점 (회색)
+★ 발언 내용을 기반으로 실제 태도를 분석하세요!
+
 ★★★ 추천 후속 질문 4개 필수 생성 ★★★
 토론 내용을 바탕으로 사용자가 더 궁금해할 만한 후속 질문 4개를 생성하세요:
 1. 📊 비교 분석관: 과거 사례나 유사 케이스와 비교하는 질문
@@ -903,6 +927,11 @@ ${personaDescriptions}
       "emotion": "happy | angry | sad | neutral"
     }
   ],
+  "speaker_stances": {
+    "캐릭터 이름1": "support",
+    "캐릭터 이름2": "oppose",
+    "캐릭터 이름3": "neutral"
+  },
   "suggestedQuestions": [
     "📊 비교 질문 예시",
     "🕵️ 팩트체크 질문 예시",
@@ -929,6 +958,13 @@ ${personaDescriptions}
 6. 🚫 Politicians should NOT appear in entertainment topics
 7. 🚫 Don't treat rumors as confirmed facts
 
+★★★ MUST classify each participant's stance ★★★
+Analyze each participant's attitude toward this topic and classify as one of:
+- "support": Favorable/agreeing/positive perspective (green)
+- "oppose": Hostile/opposing/critical perspective (orange)
+- "neutral": Neutral/analytical/observer perspective (gray)
+★ Analyze based on their actual dialogue content!
+
 ★★★ MUST generate 4 suggested follow-up questions ★★★
 Based on the debate, generate 4 follow-up questions users might want to ask:
 1. 📊 Comparator: Questions comparing to past cases or similar examples
@@ -946,6 +982,11 @@ Based on the debate, generate 4 follow-up questions users might want to ask:
       "emotion": "happy | angry | sad | neutral"
     }
   ],
+  "speaker_stances": {
+    "Character1": "support",
+    "Character2": "oppose",
+    "Character3": "neutral"
+  },
   "suggestedQuestions": [
     "📊 Comparison question example",
     "🕵️ Fact check question example",
