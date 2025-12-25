@@ -1,4 +1,4 @@
-import { useMemo, useCallback, useEffect } from 'react';
+import { useMemo, useCallback, useEffect, useState } from 'react';
 import { motion, useMotionValue, useTransform, AnimatePresence, MotionValue } from 'framer-motion';
 import { MessageCircleQuestion, X, Loader2, PenLine } from 'lucide-react';
 
@@ -29,13 +29,16 @@ interface MessageSummonDialProps {
   summoningState?: SummoningState | null;
 }
 
+const ORBIT_RADIUS = 120;
+const CONTAINER_SIZE = ORBIT_RADIUS * 2 + 120;
+
 const RADIAL_COLORS = {
-  hostile: { bg: '#FF6B35', border: '#FF8C5A', text: '#FFFFFF' },
-  friendly: { bg: '#22C55E', border: '#4ADE80', text: '#FFFFFF' },
-  neutral: { bg: '#4B5563', border: '#6B7280', text: '#FFFFFF' },
+  hostile: { bg: '#FF6B35', border: '#FF8C5A' },
+  friendly: { bg: '#22C55E', border: '#4ADE80' },
+  neutral: { bg: '#4B5563', border: '#6B7280' },
 };
 
-const getStanceColorScheme = (stance: Persona['stance']) => {
+const getStanceColors = (stance: Persona['stance']) => {
   switch (stance) {
     case 'oppose': return RADIAL_COLORS.hostile;
     case 'support': return RADIAL_COLORS.friendly;
@@ -43,36 +46,34 @@ const getStanceColorScheme = (stance: Persona['stance']) => {
   }
 };
 
-function CircularCapsule({
+function OrbitCapsule({
   persona,
   angleDeg,
-  orbitRadius,
   containerRotation,
-  colors,
   onClick,
 }: {
   persona: Persona;
   angleDeg: number;
-  orbitRadius: number;
   containerRotation: MotionValue<number>;
-  colors: { bg: string; border: string; text: string };
   onClick: () => void;
 }) {
-  const counterRotation = useTransform(containerRotation, (rot) => -rot - angleDeg);
+  const counterRotation = useTransform(containerRotation, (rot) => -(rot + angleDeg));
+  const colors = getStanceColors(persona.stance);
 
   return (
     <div
-      className="absolute left-0 top-0"
+      className="absolute"
       style={{
-        transform: `rotate(${angleDeg}deg) translateY(-${orbitRadius}px)`,
+        left: '50%',
+        top: '50%',
+        transform: `rotate(${angleDeg}deg) translateY(-${ORBIT_RADIUS}px)`,
       }}
     >
       <motion.button
         onClick={onClick}
-        className="flex flex-col items-start px-4 py-2.5 rounded-xl font-medium whitespace-nowrap shadow-lg"
+        className="flex flex-col items-start px-4 py-2.5 rounded-xl font-medium whitespace-nowrap shadow-lg border-2"
         style={{
           backgroundColor: colors.bg,
-          borderWidth: 2,
           borderColor: colors.border,
           color: '#000000',
           rotate: counterRotation,
@@ -89,25 +90,25 @@ function CircularCapsule({
   );
 }
 
-function WriteOpinionNode({
-  orbitRadius,
+function WriteOpinionCapsule({
   containerRotation,
   onClick,
   languageCode,
 }: {
-  orbitRadius: number;
   containerRotation: MotionValue<number>;
   onClick: () => void;
   languageCode: string;
 }) {
-  const FIXED_ANGLE = 180;
-  const counterRotation = useTransform(containerRotation, (rot) => -rot - FIXED_ANGLE);
+  const ANGLE = 180;
+  const counterRotation = useTransform(containerRotation, (rot) => -(rot + ANGLE));
 
   return (
     <div
-      className="absolute left-0 top-0"
+      className="absolute"
       style={{
-        transform: `rotate(${FIXED_ANGLE}deg) translateY(-${orbitRadius}px)`,
+        left: '50%',
+        top: '50%',
+        transform: `rotate(${ANGLE}deg) translateY(-${ORBIT_RADIUS}px)`,
       }}
     >
       <motion.button
@@ -141,24 +142,32 @@ export function MessageSummonDial({
   languageCode = 'ko',
   summoningState,
 }: MessageSummonDialProps) {
-  const ORBIT_RADIUS = 110;
   const containerRotation = useMotionValue(0);
 
   const personaNodes = useMemo(() => personas.slice(0, 7), [personas]);
 
   const nodeAngles = useMemo(() => {
-    const totalNodes = personaNodes.length;
-    if (totalNodes === 0) return [];
-    const angleStep = 300 / totalNodes;
-    return Array.from({ length: totalNodes }, (_, i) => 210 + i * angleStep);
+    const count = personaNodes.length;
+    if (count === 0) return [];
+    const step = 300 / count;
+    return Array.from({ length: count }, (_, i) => 210 + i * step);
   }, [personaNodes]);
 
-  const centerPosition = useMemo(() => {
+  const menuCenter = useMemo(() => {
     if (!triggerRect) return { x: 0, y: 0 };
-    return {
-      x: triggerRect.left + 20,
-      y: triggerRect.top + triggerRect.height / 2,
-    };
+    
+    const rawX = triggerRect.left + 20;
+    const rawY = triggerRect.top + triggerRect.height / 2;
+    
+    const halfSize = CONTAINER_SIZE / 2;
+    const padding = 20;
+    const screenW = window.innerWidth;
+    const screenH = window.innerHeight;
+    
+    const x = Math.max(halfSize + padding, Math.min(screenW - halfSize - padding, rawX));
+    const y = Math.max(halfSize + padding, Math.min(screenH - halfSize - padding, rawY));
+    
+    return { x, y };
   }, [triggerRect]);
 
   useEffect(() => {
@@ -180,64 +189,62 @@ export function MessageSummonDial({
     <div className="fixed inset-0 z-[60]" data-testid="radial-summon-backdrop">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
 
-      <button
-        className="absolute z-50 w-10 h-10 rounded-full bg-slate-900/95 border-2 border-cyan-500
-          flex items-center justify-center shadow-xl"
+      <div
+        className="absolute"
         style={{
-          left: centerPosition.x,
-          top: centerPosition.y,
-          transform: 'translate(-50%, -50%)',
+          left: menuCenter.x - CONTAINER_SIZE / 2,
+          top: menuCenter.y - CONTAINER_SIZE / 2,
+          width: CONTAINER_SIZE,
+          height: CONTAINER_SIZE,
         }}
-        onClick={onClose}
-        data-testid="radial-close-button"
       >
-        <X className="w-5 h-5 text-cyan-400" />
-      </button>
+        <button
+          className="absolute z-50 w-12 h-12 rounded-full bg-slate-900/95 border-2 border-cyan-500
+            flex items-center justify-center shadow-xl"
+          style={{
+            left: '50%',
+            top: '50%',
+            transform: 'translate(-50%, -50%)',
+          }}
+          onClick={onClose}
+          data-testid="radial-close-button"
+        >
+          <X className="w-6 h-6 text-cyan-400" />
+        </button>
 
-      <motion.div
-        className="absolute cursor-grab active:cursor-grabbing"
-        style={{
-          left: centerPosition.x,
-          top: centerPosition.y,
-          width: 0,
-          height: 0,
-          rotate: containerRotation,
-          touchAction: 'none',
-        }}
-        drag="y"
-        dragConstraints={{ top: 0, bottom: 0 }}
-        dragElastic={0}
-        dragMomentum={true}
-        dragTransition={{ bounceStiffness: 800, bounceDamping: 30 }}
-        onDrag={(_, info) => {
-          containerRotation.set(containerRotation.get() - info.delta.y * 0.6);
-        }}
-        data-testid="radial-orbit-container"
-      >
-        <WriteOpinionNode
-          orbitRadius={ORBIT_RADIUS}
-          containerRotation={containerRotation}
-          onClick={() => handleNodeClick({ type: 'write-opinion' })}
-          languageCode={languageCode}
-        />
+        <motion.div
+          className="absolute inset-0 cursor-grab active:cursor-grabbing"
+          style={{
+            rotate: containerRotation,
+            transformOrigin: '50% 50%',
+          }}
+          drag="y"
+          dragConstraints={{ top: 0, bottom: 0 }}
+          dragElastic={0}
+          dragMomentum={true}
+          dragTransition={{ bounceStiffness: 600, bounceDamping: 25 }}
+          onDrag={(_, info) => {
+            containerRotation.set(containerRotation.get() - info.delta.y * 0.6);
+          }}
+          data-testid="radial-orbit-container"
+        >
+          <WriteOpinionCapsule
+            containerRotation={containerRotation}
+            onClick={() => handleNodeClick({ type: 'write-opinion' })}
+            languageCode={languageCode}
+          />
 
-        {personaNodes.map((persona, index) => {
-          const angleDeg = nodeAngles[index];
-          const colors = getStanceColorScheme(persona.stance);
-
-          return (
-            <CircularCapsule
+          {personaNodes.map((persona, index) => (
+            <OrbitCapsule
               key={`persona-${persona.name}-${index}`}
               persona={persona}
-              angleDeg={angleDeg}
-              orbitRadius={ORBIT_RADIUS}
+              angleDeg={nodeAngles[index]}
               containerRotation={containerRotation}
-              colors={colors}
               onClick={() => handleNodeClick({ type: 'persona', persona })}
             />
-          );
-        })}
-      </motion.div>
+          ))}
+        </motion.div>
+      </div>
     </div>
   );
 }
