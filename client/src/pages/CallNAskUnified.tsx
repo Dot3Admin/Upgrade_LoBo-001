@@ -1339,27 +1339,64 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         return;
       }
       
-      const personas = e.detail.personas;
-      if (personas && personas.length > 0) {
+      const personas = e.detail.personas || [];
+      if (personas.length > 0) {
         console.log(`[📋 Step 225] Received ${personas.length} personas for bottom list`);
         
-        // 페르소나 목록을 speakerChips 형식으로 변환
-        const newSpeakerChips = personas.map(p => ({
-          name: p.name,
-          title: p.title,
-          icon: p.icon,
-          role: p.role,
-          isActive: false // 기본적으로 비활성 (발언한 사람만 활성)
-        }));
+        // 🎯 Step 225: role → stance 매핑
+        const roleToStance = (role: string): 'support' | 'oppose' | 'neutral' | 'authority' => {
+          switch (role.toLowerCase()) {
+            case 'protagonist': return 'support';
+            case 'antagonist': return 'oppose';
+            case 'jester': return 'neutral';
+            case 'authority': return 'authority';
+            default: return 'neutral';
+          }
+        };
         
-        setSpeakerChips(prevChips => {
-          // 기존 활성 상태 유지하면서 새 페르소나 목록으로 업데이트
-          const activeNames = new Set(prevChips.filter(c => c.isActive).map(c => c.name));
-          return newSpeakerChips.map(chip => ({
-            ...chip,
-            isActive: activeNames.has(chip.name)
-          }));
+        // 🎯 Step 225: 시스템 태그가 포함된 이름 필터링
+        const cleanPersonas = personas.filter(p => {
+          const name = p.name || '';
+          if (name.includes('METADATA_PERSONAS')) return false;
+          if (name.includes('OBJECTIVE_SUMMARY')) return false;
+          if (name.includes('[SPEAKER:')) return false;
+          if (name.includes('[END_SPEAKER]')) return false;
+          if (name.startsWith('SPEAKER:')) return false;
+          if (name.includes('[/')) return false;
+          return name.length >= 2;
         });
+        
+        // 🎯 Step 225 FIX: 중복 제거 (이름 기준)
+        const seenNames = new Set<string>();
+        const uniquePersonas = cleanPersonas.filter(p => {
+          const cleanName = p.name.replace(/^SPEAKER:/i, '').trim();
+          if (seenNames.has(cleanName)) return false;
+          seenNames.add(cleanName);
+          return true;
+        });
+        
+        // 🎯 Step 225 FIX: 페르소나 필드 방어 처리
+        const newSpeakerChips = uniquePersonas.slice(0, 12).map(p => {
+          const cleanName = (p.name || '').replace(/^SPEAKER:/i, '').trim();
+          const safeTitle = p.title || '';
+          const safeRole = p.role || 'neutral';
+          
+          return {
+            name: cleanName,
+            title: safeTitle,
+            reason: safeTitle ? `${safeTitle} 관점에서 의견 제시` : '토론 참여자',
+            stance: roleToStance(safeRole),
+            speaker_icon: p.icon || '💬',
+            isExisting: false,
+            isNew: true
+          };
+        });
+        
+        if (newSpeakerChips.length > 0) {
+          // 🎯 Step 225 FIX: Replace 모드 - 기존 칩 완전 교체 (12개 제한)
+          setSpeakerChips(newSpeakerChips);
+          console.log(`[📋 Step 225] 하단 목록 교체: ${newSpeakerChips.length}명`);
+        }
       }
     };
     
@@ -6153,43 +6190,93 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               });
               
               return displayedMessages.map((message, msgIndex) => {
-              // 🎯 Step 225 CRITICAL: 정확한 태그 패턴만 체크 (false positive 방지)
-              // [OBJECTIVE_SUMMARY] 또는 [/OBJECTIVE_SUMMARY] 정확한 태그가 있는 경우만 스킵
-              const isObjectiveSummaryMessage = 
-                message.agentName === 'OBJECTIVE_SUMMARY' ||
-                message.content?.includes('[OBJECTIVE_SUMMARY]') ||
-                message.content?.includes('[/OBJECTIVE_SUMMARY]');
+              // 🎯 Step 225 Revised: 시스템 태그 완전 필터링
+              const agentNameRaw = message.agentName || '';
+              const contentRaw = message.content || '';
               
-              if (isObjectiveSummaryMessage) {
-                console.log('[🚫 Step 225] OBJECTIVE_SUMMARY 메시지 렌더링 스킵:', message.agentName || message.content?.slice(0, 30));
+              // 시스템 메시지 체크 (렌더링 스킵)
+              const isMetadataPersonasMessage = 
+                agentNameRaw === 'METADATA_PERSONAS' ||
+                agentNameRaw.includes('METADATA_PERSONAS') ||
+                contentRaw.includes('[METADATA_PERSONAS]') ||
+                contentRaw.includes('[/METADATA_PERSONAS]');
+              
+              const isObjectiveSummaryMessage = 
+                agentNameRaw === 'OBJECTIVE_SUMMARY' ||
+                agentNameRaw.includes('OBJECTIVE_SUMMARY') ||
+                contentRaw.includes('[OBJECTIVE_SUMMARY]') ||
+                contentRaw.includes('[/OBJECTIVE_SUMMARY]');
+              
+              const isSpeakerTagOnly = 
+                agentNameRaw.startsWith('SPEAKER:') ||
+                agentNameRaw.includes('[SPEAKER:') ||
+                agentNameRaw.includes('[END_SPEAKER]');
+              
+              if (isMetadataPersonasMessage || isObjectiveSummaryMessage) {
+                console.log('[🚫 Step 225] 시스템 태그 메시지 렌더링 스킵:', agentNameRaw || contentRaw.slice(0, 30));
                 return null;
               }
+              
+              // 🎯 Step 225: agentName에서 시스템 태그 제거 (렌더링용)
+              const cleanAgentName = agentNameRaw
+                .replace(/^SPEAKER:/i, '')
+                .replace(/\[SPEAKER:[^\]]*\]/g, '')
+                .replace(/\[END_SPEAKER\]/g, '')
+                .replace(/\[METADATA_PERSONAS\]/g, '')
+                .replace(/\[\/METADATA_PERSONAS\]/g, '')
+                .replace(/\[OBJECTIVE_SUMMARY\]/g, '')
+                .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+                .trim();
+              
+              // 정리 후 빈 이름이면 스킵
+              if (isSpeakerTagOnly && !cleanAgentName) {
+                console.log('[🚫 Step 225] 빈 SPEAKER 이름 메시지 스킵');
+                return null;
+              }
+              
+              // 🎯 Step 225 FIX: 메시지 content에서도 시스템 태그 제거
+              const cleanContent = contentRaw
+                .replace(/\[METADATA_PERSONAS\][\s\S]*?\[\/METADATA_PERSONAS\]/g, '')
+                .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]/g, '')
+                .replace(/\[SPEAKER:[^\]]*\]/g, '')
+                .replace(/\[END_SPEAKER\]/g, '')
+                .replace(/\[\/METADATA_PERSONAS\]/g, '')
+                .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+                .trim();
+              
+              // 메시지 객체에 정리된 이름과 content 적용 (렌더링 전용)
+              const cleanedMessage = { 
+                ...message, 
+                agentName: cleanAgentName || message.agentName,
+                content: cleanContent || message.content
+              };
               
               // 🎯 Step 225: 첫 번째 AI 메시지 바로 앞에 요약 카드 삽입
               const shouldShowSummaryHere = objectiveSummary && msgIndex === firstAiMessageIndex;
               
+              // 🎯 Step 225 FIX: 이후 모든 로직에서 cleanedMessage 사용
               // 🎯 Step 206: 배경 설명 메시지 먼저 감지 (다른 타입 체크 전에)
-              const isContextBriefing = message.isContextBriefing === true;
+              const isContextBriefing = cleanedMessage.isContextBriefing === true;
               
               // 🎯 Step 206 Fix: isContextBriefing이면 verdict 추출 스킵
-              const verdictCharacterName = !isContextBriefing && !message.senderName ? extractCharacterNameFromMessage(message.content) : null;
+              const verdictCharacterName = !isContextBriefing && !cleanedMessage.senderName ? extractCharacterNameFromMessage(cleanedMessage.content) : null;
               const isVerdictMessage = !!verdictCharacterName;
               
               // 🎙️ Step 48: 앵커 티저 감지 - 하이브리드 방식
               // 앵커는 agentName='🎙️ 진행자'로 식별 (새 메시지)
               // 레거시 메시지는 content 휴리스틱으로 감지 (senderId/agentId 없음)
-              const hasAnchorMetadata = message.agentName === '🎙️ 진행자';
+              const hasAnchorMetadata = cleanedMessage.agentName === '🎙️ 진행자';
               // 레거시: agentName 없고, 사용자 아님(senderId 없음), 에이전트 아님(agentId 없음)
-              const isLegacyAnchorPattern = !message.agentName && !message.senderId && !message.agentId &&
-                message.content && (
-                  message.content.includes('시작합니다') ||
-                  message.content.includes('알아보겠습니다') ||
-                  message.content.includes('따져보겠습니다') ||
-                  message.content.includes('입장을 들어보겠습니다') ||
-                  message.content.includes('검증하겠습니다') ||
-                  message.content.includes('흥미로운 상황입니다') ||
-                  message.content.includes('답변을') ||
-                  message.content.includes('관계자들 입장')
+              const isLegacyAnchorPattern = !cleanedMessage.agentName && !cleanedMessage.senderId && !cleanedMessage.agentId &&
+                cleanedMessage.content && (
+                  cleanedMessage.content.includes('시작합니다') ||
+                  cleanedMessage.content.includes('알아보겠습니다') ||
+                  cleanedMessage.content.includes('따져보겠습니다') ||
+                  cleanedMessage.content.includes('입장을 들어보겠습니다') ||
+                  cleanedMessage.content.includes('검증하겠습니다') ||
+                  cleanedMessage.content.includes('흥미로운 상황입니다') ||
+                  cleanedMessage.content.includes('답변을') ||
+                  cleanedMessage.content.includes('관계자들 입장')
                 );
               // 새 메시지: agentName 메타데이터로 확정 감지
               // 레거시: content 패턴 + 메타데이터 부재로 감지
@@ -6197,10 +6284,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 (hasAnchorMetadata || isLegacyAnchorPattern);
               
               // 🚫 Step 60: SUMMON_FAILED 시스템 메시지 감지
-              const isSystemMessage = message.agentName === 'System' || 
-                (message.content && message.content.startsWith('🚫'));
+              const isSystemMessage = cleanedMessage.agentName === 'System' || 
+                (cleanedMessage.content && cleanedMessage.content.startsWith('🚫'));
               
-              const isUser = !message.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && !isContextBriefing;
+              const isUser = !cleanedMessage.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && !isContextBriefing;
               
               // 🎯 Step 16v2: 앵커 티저 감지 헬퍼 함수
               const checkIsAnchorTeaser = (msg: typeof message) => {
@@ -6235,8 +6322,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               const nextIsAnchorTeaser = nextMessage && checkIsAnchorTeaser(nextMessage);
               const hideUserQuestion = isUser && nextIsAnchorTeaser;
               
-              const agent = message.agent;
-              const hasPerspectives = message.id && perspectivesByMessage[message.id]?.length > 0;
+              const agent = cleanedMessage.agent;
+              const hasPerspectives = cleanedMessage.id && perspectivesByMessage[cleanedMessage.id]?.length > 0;
               
               // 🎯 Step 16v2 Fix: 앵커 티저도 사용자처럼 오른쪽 정렬
               // 🎯 Step 206: 배경 설명 메시지는 왼쪽 정렬 (AI 스타일)
@@ -6262,14 +6349,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               ) : null;
               
               // 🎯 Step 208-INLINE: Reply 모드에서 다른 메시지 dimming (모바일만)
-              const shouldDimMessage = replyToMessage && message.id !== replyToMessage.id;
-              const isReplyTarget = replyToMessage && message.id === replyToMessage.id;
+              const shouldDimMessage = replyToMessage && cleanedMessage.id !== replyToMessage.id;
+              const isReplyTarget = replyToMessage && cleanedMessage.id === replyToMessage.id;
               
               // 🎯 Step 208-INLINE: 타겟 메시지 바로 다음에 인라인 reply 블록 렌더링
               // "Tap to focus" 제거, 자동 포커스로 키보드 즉시 열림
               const inlineReplyBlock = isReplyTarget ? (
                 <div 
-                  key={`reply-block-${message.id}`}
+                  key={`reply-block-${cleanedMessage.id}`}
                   className="sm:hidden sticky top-0 z-20 my-3 bg-slate-950/98 backdrop-blur-sm rounded-xl border-2 border-cyan-500/60 shadow-xl shadow-cyan-900/30 p-3"
                   data-testid="inline-reply-block"
                 >
@@ -7110,10 +7197,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 >
                   <div className="flex gap-3 min-w-max pr-4">
                     {speakerChips
-                      .filter(speaker => 
-                        speaker.name !== 'OBJECTIVE_SUMMARY' &&
-                        speaker.name.length >= 2
-                      )
+                      .filter(speaker => {
+                        // 🎯 Step 225: 시스템 태그 완전 필터링
+                        const name = speaker.name || '';
+                        if (name === 'OBJECTIVE_SUMMARY') return false;
+                        if (name === 'METADATA_PERSONAS') return false;
+                        if (name.includes('METADATA_PERSONAS')) return false;
+                        if (name.includes('OBJECTIVE_SUMMARY')) return false;
+                        if (name.includes('[SPEAKER:')) return false;
+                        if (name.includes('[END_SPEAKER]')) return false;
+                        if (name.includes('[/')) return false;
+                        if (name.startsWith('SPEAKER:')) return false;
+                        if (name.length < 2) return false;
+                        return true;
+                      })
                       .map((speaker, idx) => {
                       const isExpanding = expandingSpeaker === speaker.name;
                       const isSearching = searchingSpeaker === speaker.name;

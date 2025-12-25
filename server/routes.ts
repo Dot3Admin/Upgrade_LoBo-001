@@ -8125,36 +8125,14 @@ export async function setupDocumentFix(app: Express) {
                   if (hasIncompleteSystemTag) {
                     // 시스템 태그 미완성 - 브로드캐스트하지 않음
                   } else if (pendingText.includes('[SPEAKER:') && pendingText.includes(']')) {
-                    // SPEAKER 영역 - 완전한 헤더가 있을 때만 진행 상황 표시
-                    const speakerNameMatch = pendingText.match(/\[SPEAKER:([^\]]+)\]/);
-                    if (speakerNameMatch) {
-                      const speakerName = speakerNameMatch[1].trim();
-                      // 헤더 이후의 메시지 추출 (첫 번째 닫는 괄호 이후)
-                      const headerEndIndex = pendingText.indexOf(']', pendingText.indexOf('[SPEAKER:')) + 1;
-                      let partialMessage = pendingText.substring(headerEndIndex).trim();
-                      
-                      // 🎯 Step 225 FIX: 시스템 태그 완전히 제거
-                      partialMessage = partialMessage
-                        .replace(/\[END_SPEAKER\]/g, '')
-                        .replace(/\[SPEAKER:[^\]]*\]/g, '')
-                        .replace(/\[METADATA_PERSONAS\][\s\S]*?\[\/METADATA_PERSONAS\]/g, '')
-                        .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]/g, '')
-                        .trim();
-                      
-                      if (partialMessage.length > 10) {
-                        const personaInfo = extractedPersonas.find(p => p.name === speakerName);
-                        const icon = personaInfo?.icon || '💬';
-                        const role = personaInfo?.role || 'protagonist';
-                        
-                        broadcastStreamingChunk(groupChatId, {
-                          agentId: null,
-                          agentName: `${icon} ${speakerName} (입력 중...)`,
-                          agentIcon: icon,
-                          agentColor: roleColors[role] || '#6B7280',
-                          partialContent: partialMessage,
-                          userTurnId: -1 // 진행 중인 턴
-                        });
-                      }
+                    // 🎯 Step 225 CRITICAL FIX: [END_SPEAKER]가 도착할 때까지 버퍼링
+                    // [END_SPEAKER]가 없으면 브로드캐스트하지 않음 (시스템 태그 노출 방지)
+                    if (!pendingText.includes('[END_SPEAKER]')) {
+                      // 버퍼링 중 - 아직 [END_SPEAKER]가 도착하지 않음
+                      // console.log('[⏳ Step 225] SPEAKER 블록 버퍼링 중, END_SPEAKER 대기...');
+                    } else {
+                      // [END_SPEAKER]가 있으면 완전한 블록 - 위 while 루프에서 이미 처리됨
+                      // 여기서는 추가 브로드캐스트 불필요
                     }
                   }
                 }
