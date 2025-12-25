@@ -340,12 +340,23 @@ const getCharacterColor = (characterName: string) => {
 // 예: "박상혁 (더불어민주당 의원)" → { displayName: "박상혁", role: "더불어민주당 의원" }
 // 예: "Jester" → { displayName: "Jester", role: "" }
 const parseCharacterForAvatar = (fullName: string): { displayName: string; role: string } => {
+  // 🎯 Step 225 FIX: 시스템 태그 접두사 완전 제거
+  let cleanedFullName = fullName
+    .replace(/^SPEAKER:/i, '')
+    .replace(/\[SPEAKER:[^\]]*\]/g, '')
+    .replace(/\[END_SPEAKER\]/g, '')
+    .replace(/\[METADATA_PERSONAS\]/g, '')
+    .replace(/\[\/METADATA_PERSONAS\]/g, '')
+    .replace(/\[OBJECTIVE_SUMMARY\]/g, '')
+    .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+    .trim();
+  
   // 괄호 안의 역할 추출
-  const roleMatch = fullName.match(/\(([^)]+)\)/);
+  const roleMatch = cleanedFullName.match(/\(([^)]+)\)/);
   const role = roleMatch ? roleMatch[1] : '';
   
   // 괄호 제거한 이름
-  const nameWithoutRole = fullName.replace(/\s*\([^)]+\)\s*/g, '').trim();
+  const nameWithoutRole = cleanedFullName.replace(/\s*\([^)]+\)\s*/g, '').trim();
   
   // 한글 이름인지 확인 (한글이 포함되어 있으면)
   const isKorean = /[\uAC00-\uD7AF]/.test(nameWithoutRole);
@@ -6253,9 +6264,31 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 .trim();
               
               // 메시지 객체에 정리된 이름과 content 적용 (렌더링 전용)
+              // 🎯 Step 225 FIX: 보호된 폴백 - cleanAgentName이 비어있을 때만 폴백하되, 폴백도 정리된 값 사용
+              const getFinalAgentName = (): string => {
+                if (cleanAgentName && cleanAgentName.length >= 2) {
+                  return cleanAgentName;
+                }
+                // 폴백: 원래 agentName도 정리해서 사용 (시스템 태그 포함 여부 재확인)
+                const fallbackName = (message.agentName || '')
+                  .replace(/^SPEAKER:/i, '')
+                  .replace(/\[SPEAKER:[^\]]*\]/g, '')
+                  .replace(/\[END_SPEAKER\]/g, '')
+                  .replace(/\[METADATA_PERSONAS\]/g, '')
+                  .replace(/\[\/METADATA_PERSONAS\]/g, '')
+                  .replace(/\[OBJECTIVE_SUMMARY\]/g, '')
+                  .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+                  .trim();
+                // 정리된 폴백도 시스템 태그를 포함하면 빈 문자열 반환
+                if (fallbackName.startsWith('[') || fallbackName.includes('SPEAKER')) {
+                  return '';
+                }
+                return fallbackName;
+              };
+              
               const cleanedMessage = { 
                 ...message, 
-                agentName: cleanAgentName || message.agentName,
+                agentName: getFinalAgentName(),
                 content: cleanContent || message.content
               };
               
