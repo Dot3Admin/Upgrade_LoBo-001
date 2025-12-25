@@ -3928,8 +3928,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         return;
       }
       if (data.speakers && data.speakers.length > 0) {
-        setSpeakerChips(data.speakers);
-        console.log(`[🎭 Step 46] Loaded ${data.speakers.length} speakers`);
+        // 🎯 Step 225 Fix: OBJECTIVE_SUMMARY 관련 항목 필터링
+        const filteredSpeakers = data.speakers.filter((s: RecommendedSpeaker) => 
+          !s.name.includes('OBJECTIVE') && 
+          !s.name.includes('SUMMARY') &&
+          s.name.length >= 2
+        );
+        setSpeakerChips(filteredSpeakers);
+        console.log(`[🎭 Step 46] Loaded ${filteredSpeakers.length} speakers (filtered from ${data.speakers.length})`);
       }
     },
     onError: (error) => {
@@ -6179,13 +6185,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 return null;
               }
               
-              // 🎯 Step 225: 첫 번째 AI 메시지 앞에 요약 카드 렌더링
+              // 🎯 Step 225 Fix: 요약 카드 - 전체 폭 카드 디자인 (border-l-4)
               const summaryCard = shouldShowSummaryHere ? (
                 <div 
                   key="objective-summary-inline"
-                  className="mb-4 p-4 rounded-xl bg-slate-800/60 border border-slate-600/40"
+                  className="w-full my-4 p-5 bg-slate-900/40 border-l-4 border-blue-500 rounded-r-lg"
                   data-testid="objective-summary-card-inline"
                 >
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-sm font-medium text-blue-400">💡 Objective Summary</span>
+                  </div>
                   <p className="text-[15px] leading-relaxed text-slate-200">{objectiveSummary}</p>
                 </div>
               ) : null;
@@ -6357,6 +6366,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       
                       // 메시지 내용 정리
                       let cleanContent = message.content;
+                      // 🎯 Step 225 Fix: 시스템 태그 완전 제거
+                      cleanContent = cleanContent
+                        .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]/g, '')
+                        .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+                        .replace(/\[OBJECTIVE_SUMMARY\]/g, '')
+                        .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Icon::Role] 패턴 제거
+                        .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Role] 패턴 제거
+                        .replace(/\[[^\]]+::[^\]]+\]/g, ''); // [Name::Role] 패턴 제거
                       cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
                       cleanContent = cleanContent.trim();
                       

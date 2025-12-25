@@ -370,6 +370,11 @@ export function EmotionBadge({
 }
 
 export function extractCharacterNameFromMessage(content: string): string | null {
+  // 🎯 Step 225 Fix: OBJECTIVE_SUMMARY 관련 콘텐츠는 페르소나로 인식하지 않음
+  if (content.includes('OBJECTIVE_SUMMARY') || content.includes('[/OBJECTIVE_SUMMARY]')) {
+    return null;
+  }
+  
   // 유럽 특수문자 지원: è, é, ê, ë, š, č, ž, ñ, ü, ö, ä 등
   // [^*\n]+ 로 변경하여 asterisk와 줄바꿈을 제외한 모든 문자 허용
   const verdictPattern = /^\*\*[^\s\*]+\s+([^*\n]+)\*\*/;
@@ -377,6 +382,10 @@ export function extractCharacterNameFromMessage(content: string): string | null 
   const match = content.match(verdictPattern);
   if (match) {
     const name = match[1].trim();
+    // 🎯 Step 225 Fix: OBJECTIV 등 시스템 태그 잔재 필터링
+    if (name.includes('OBJECTIVE') || name.includes('SUMMARY') || name.length < 2) {
+      return null;
+    }
     // console.log('[EmotionAvatar] Character name extracted:', name);
     return name;
   }

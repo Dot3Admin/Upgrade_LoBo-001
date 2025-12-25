@@ -3229,6 +3229,11 @@ JSON 형식으로 응답하세요:
             name = nameWithTitle.replace(titlePattern, '').trim();
           }
           
+          // 🎯 Step 225 Fix: OBJECTIVE_SUMMARY 관련 항목 스킵
+          if (name.includes('OBJECTIVE') || name.includes('SUMMARY') || name.length < 2) {
+            continue;
+          }
+          
           // 이미 추가된 발언자인지 확인
           const existing = existingSpeakers.find(s => s.name === name);
           if (existing) {
@@ -7844,9 +7849,29 @@ export async function setupDocumentFix(app: Express) {
             
             // 턴 파싱 헬퍼 함수 (유연한 파싱 - 다양한 형식 지원, 길이 제한 없음)
             const parseTurn = (rawTurn: string) => {
-              const trimmed = rawTurn.trim();
+              let trimmed = rawTurn.trim();
               // 빈 문자열이나 공백만 있는 경우만 스킵
               if (!trimmed) return null;
+              
+              // 🎯 Step 225 Fix: OBJECTIVE_SUMMARY 및 시스템 태그 완전 제거
+              trimmed = trimmed
+                .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]/g, '')
+                .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+                .replace(/\[OBJECTIVE_SUMMARY\]/g, '')
+                .trim();
+              
+              // 🎯 Step 225 Fix: OBJECTIVE_SUMMARY 관련 턴은 스킵
+              if (!trimmed || trimmed.includes('OBJECTIVE_SUMMARY')) return null;
+              
+              // 🎯 Step 225 Fix: 메시지 내용에서 시스템 태그 제거 (파싱 후 적용)
+              const cleanSystemTags = (text: string) => text
+                .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]/g, '')
+                .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+                .replace(/\[OBJECTIVE_SUMMARY\]/g, '')
+                .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '')
+                .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '')
+                .replace(/\[[^\]]+::[^\]]+\]/g, '')
+                .trim();
               
               // 패턴 1: [이름::직책::아이콘::역할] 형식 (4개 필드 모두)
               const fullMatch = trimmed.match(/^\[([^:\]]+)::([^:\]]+)::([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
@@ -7857,7 +7882,7 @@ export async function setupDocumentFix(app: Express) {
                   title: title.trim(),
                   icon: icon.trim() || '💬',
                   role: role.trim() || 'protagonist',
-                  message: message.trim()
+                  message: cleanSystemTags(message)
                 };
               }
               
@@ -7871,7 +7896,7 @@ export async function setupDocumentFix(app: Express) {
                   title: hasEmoji ? '' : titleOrIcon.trim(),
                   icon: hasEmoji ? titleOrIcon.trim() : '💬',
                   role: roleOrTitle.trim() || 'protagonist',
-                  message: message.trim()
+                  message: cleanSystemTags(message)
                 };
               }
               
@@ -7884,7 +7909,7 @@ export async function setupDocumentFix(app: Express) {
                   title: '',
                   icon: '💬',
                   role: role.trim() || 'protagonist',
-                  message: message.trim()
+                  message: cleanSystemTags(message)
                 };
               }
               
@@ -7896,7 +7921,7 @@ export async function setupDocumentFix(app: Express) {
                   title: '',
                   icon: '💬',
                   role: 'protagonist',
-                  message: nameOnlyMatch[2].trim()
+                  message: cleanSystemTags(nameOnlyMatch[2])
                 };
               }
               
@@ -7911,7 +7936,7 @@ export async function setupDocumentFix(app: Express) {
                     title: '',
                     icon: '💬',
                     role: 'protagonist',
-                    message: messagePart
+                    message: cleanSystemTags(messagePart)
                   };
                 }
               }
@@ -7924,7 +7949,7 @@ export async function setupDocumentFix(app: Express) {
                 title: '',
                 icon: '💬',
                 role: 'protagonist',
-                message: trimmed
+                message: cleanSystemTags(trimmed)
               };
             };
             
@@ -8006,14 +8031,19 @@ export async function setupDocumentFix(app: Express) {
                 }
                 
                 // 미완성 턴 진행 상황 브로드캐스트 (타이핑 효과)
-                if (pendingText.length > 5) {
+                // 🎯 Step 225 Fix: 최소 50자 이상일 때만 브로드캐스트 (잘린 텍스트 방지)
+                if (pendingText.length > 50) {
                   // 🎯 Step 225: 진행 중 텍스트에서도 태그 제거
                   const cleanPendingText = pendingText
                     .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*/g, '') // 미완성 태그 제거
-                    .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '');
+                    .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+                    .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // 시스템 태그 제거
+                    .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '')
+                    .replace(/\[[^\]]+::[^\]]+\]/g, '');
                   
                   const partialParsed = parseTurn(cleanPendingText);
-                  if (partialParsed) {
+                  // 🎯 Step 225 Fix: 메시지가 10자 이상일 때만 표시 (잘린 텍스트 방지)
+                  if (partialParsed && partialParsed.message.length > 10) {
                     broadcastStreamingChunk(groupChatId, {
                       agentId: null,
                       agentName: `${partialParsed.icon} ${partialParsed.name} (입력 중...)`,
