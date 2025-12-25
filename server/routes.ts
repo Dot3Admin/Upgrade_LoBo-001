@@ -7806,9 +7806,12 @@ export async function setupDocumentFix(app: Express) {
           const { generateDebateScenarioStream, generateDebateScenario } = await import('./search/searchClient');
           const { broadcastStreamingChunk } = await import('./broadcast');
           
-          // 🎯 Step 225: 초기 대화 모드 디버그 로그
-          const isInitialDebate = conversationHistory.length === 0 && !replyTo && !deepDiveNodeId;
-          console.log(`[🎯 Step 225 DEBUG] isInitialDebate=${isInitialDebate} | conversationHistory=${conversationHistory.length} | replyTo=${!!replyTo} | deepDiveNodeId=${!!deepDiveNodeId}`);
+          // 🎯 Step 225: 초기 대화 모드 - assistant(AI) 메시지가 없으면 첫 토론
+          // conversationHistory.length === 0은 불가능 (사용자 질문이 이미 포함됨)
+          // assistant 메시지 수가 0일 때 = 첫 번째 토론
+          const assistantMessageCount = conversationHistory.filter(h => h.role === 'assistant').length;
+          const isInitialDebate = assistantMessageCount === 0 && !replyTo && !deepDiveNodeId;
+          console.log(`[🎯 Step 225 DEBUG] isInitialDebate=${isInitialDebate} | assistantCount=${assistantMessageCount} | conversationHistory=${conversationHistory.length} | replyTo=${!!replyTo} | deepDiveNodeId=${!!deepDiveNodeId}`);
           
           console.log(`[🚀 Step 100] Native Streaming 모드 활성화`);
           
@@ -7990,7 +7993,7 @@ export async function setupDocumentFix(app: Express) {
                 replyTo: replyTo || undefined,  // 🎯 Step 19: Threaded Reply - 특정 캐릭터에게 직접 질문
                 newsTitle: newsCardSnapshot?.title || newsCardSnapshot?.searchQuery || undefined,  // 📰 Step 202: 뉴스 원본 제목
                 newsPubDate: newsCardSnapshot?.pubDate || undefined,  // 📰 Step 202: 뉴스 게시 날짜
-                isInitialDebate: conversationHistory.length === 0 && !replyTo && !deepDiveNodeId  // 🎯 Step 225: 초기 대화 모드
+                isInitialDebate  // 🎯 Step 225: 초기 대화 모드 (assistantMessageCount === 0)
               }
             );
             
