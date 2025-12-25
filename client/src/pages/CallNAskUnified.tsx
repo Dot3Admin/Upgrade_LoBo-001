@@ -6507,69 +6507,36 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   )}
                                 </div>
                                 
-                                {/* 🎯 Step 19+216: Reply 버튼 - 마지막 청크에만, 더 위로 배치해서 하트와 간섭 방지 */}
+                                {/* 🎯 Step 221: Summon 버튼 - 라디얼 다이얼 열기 */}
                                 {chunkIndex === chunks.length - 1 && (
-                                  <>
-                                    {/* 🎯 Step 221: Summon 버튼 - 다이얼 열기 (모바일에서도 항상 보임) */}
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        const buttonRect = e.currentTarget.getBoundingClientRect();
-                                        setActiveSummonDialMessage({
-                                          messageId: message.id,
-                                          messageContent: cleanContent,
-                                          characterName: verdictCharacterName,
-                                          themeColor: charColor.primary,
-                                          triggerRect: {
-                                            top: buttonRect.top,
-                                            left: buttonRect.left,
-                                            right: buttonRect.right,
-                                            height: buttonRect.height,
-                                          },
-                                        });
-                                      }}
-                                      className="absolute -right-2 top-1/4 -translate-y-1/2
-                                        p-1.5 rounded-full bg-cyan-600/90 border border-cyan-500 
-                                        hover:bg-cyan-500 hover:border-cyan-400 
-                                        transition-all duration-200 shadow-lg z-10"
-                                      data-testid={`button-summon-${message.id}`}
-                                      aria-label={countryConfig.languageCode === 'ko' ? '다른 관점 소환' : 'Summon perspectives'}
-                                      title={countryConfig.languageCode === 'ko' ? '다른 관점 소환하기' : 'Summon other perspectives'}
-                                    >
-                                      <Sparkles className="w-4 h-4 text-white" />
-                                    </button>
-                                    
-                                    {/* Reply 버튼 */}
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        // 🎯 Step 208-INLINE v3: counter 증가로 Input 재마운트 트리거
-                                        setReplyActivationCounter(c => c + 1);
-                                        setReplyToMessage({
-                                          id: message.id,
-                                          agentName: verdictCharacterName,
-                                          agentId: message.agentId,
-                                          content: cleanContent.slice(0, 100),
-                                          fullContent: cleanContent, // 🎯 Step 208: 전체 메시지 (딤 오버레이용)
-                                          themeColor: charColor.primary
-                                        });
-                                        // 데스크톱: 입력창으로 포커스 이동
-                                        if (window.innerWidth >= 640) {
-                                          mainInputRef.current?.focus();
-                                        }
-                                      }}
-                                      className="absolute -right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 
-                                        p-1.5 rounded-full bg-slate-700/90 border border-slate-600 
-                                        hover:bg-slate-600 hover:border-slate-500 
-                                        transition-all duration-200 shadow-lg"
-                                      style={{ borderColor: charColor.primary }}
-                                      data-testid={`button-reply-${message.id}`}
-                                      aria-label={`${verdictCharacterName}에게 답장`}
-                                      title={`${verdictCharacterName}에게 질문하기`}
-                                    >
-                                      <Reply className="w-4 h-4" style={{ color: charColor.primary }} />
-                                    </button>
-                                  </>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      const buttonRect = e.currentTarget.getBoundingClientRect();
+                                      setActiveSummonDialMessage({
+                                        messageId: message.id,
+                                        messageContent: cleanContent,
+                                        characterName: verdictCharacterName,
+                                        themeColor: charColor.primary,
+                                        triggerRect: {
+                                          top: buttonRect.top,
+                                          left: buttonRect.left,
+                                          right: buttonRect.right,
+                                          height: buttonRect.height,
+                                        },
+                                      });
+                                    }}
+                                    className="absolute -right-2 top-1/2 -translate-y-1/2
+                                      p-1.5 rounded-full bg-slate-700/90 border border-slate-600 
+                                      hover:bg-cyan-600 hover:border-cyan-500 
+                                      transition-all duration-200 shadow-lg z-10"
+                                    style={{ borderColor: charColor.primary }}
+                                    data-testid={`button-summon-${message.id}`}
+                                    aria-label={countryConfig.languageCode === 'ko' ? '다른 관점 소환' : 'Summon perspectives'}
+                                    title={countryConfig.languageCode === 'ko' ? '다른 관점 소환하기' : 'Summon other perspectives'}
+                                  >
+                                    <Reply className="w-4 h-4" style={{ color: charColor.primary }} />
+                                  </button>
                                 )}
                               </div>
                               </div>
