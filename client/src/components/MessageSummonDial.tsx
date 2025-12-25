@@ -164,7 +164,19 @@ export function MessageSummonDial({
   if (summoningState?.isLoading || !isOpen || !triggerRect) return null;
 
   return (
-    <div className="fixed inset-0 z-[60]" data-testid="radial-summon-backdrop">
+    <motion.div 
+      className="fixed inset-0 z-[60] cursor-grab active:cursor-grabbing" 
+      style={{ touchAction: 'none' }}
+      drag="y"
+      dragConstraints={{ top: 0, bottom: 0 }}
+      dragElastic={0}
+      dragMomentum={true}
+      dragTransition={{ bounceStiffness: 500, bounceDamping: 30 }}
+      onDrag={(_, info) => {
+        orbitRotation.set(orbitRotation.get() - info.delta.y * 0.5);
+      }}
+      data-testid="radial-summon-backdrop"
+    >
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
 
       <div
@@ -181,25 +193,14 @@ export function MessageSummonDial({
         <X className="w-6 h-6 text-cyan-400" />
       </div>
 
-      <motion.div
-        className="absolute cursor-grab active:cursor-grabbing"
+      <div
+        className="absolute"
         style={{
           left: centerPos.x,
           top: centerPos.y,
           width: 0,
           height: 0,
-          touchAction: 'none',
         }}
-        drag="y"
-        dragConstraints={{ top: 0, bottom: 0 }}
-        dragElastic={0}
-        dragMomentum={true}
-        dragTransition={{ bounceStiffness: 500, bounceDamping: 30 }}
-        onDrag={(_, info) => {
-          orbitRotation.set(orbitRotation.get() - info.delta.y * 0.5);
-        }}
-        onTouchStart={(e) => e.stopPropagation()}
-        onTouchMove={(e) => e.stopPropagation()}
         data-testid="radial-orbit-center"
       >
         <OrbitNode
@@ -234,8 +235,8 @@ export function MessageSummonDial({
             </OrbitNode>
           );
         })}
-      </motion.div>
-    </div>
+      </div>
+    </motion.div>
   );
 }
 
