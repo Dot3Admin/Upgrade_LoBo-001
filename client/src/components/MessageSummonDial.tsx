@@ -1,6 +1,6 @@
 import { useMemo, useCallback, useEffect } from 'react';
-import { motion, useMotionValue, useTransform, AnimatePresence } from 'framer-motion';
-import { MessageCircleQuestion, X, Loader2 } from 'lucide-react';
+import { motion, useMotionValue, useTransform, AnimatePresence, MotionValue } from 'framer-motion';
+import { MessageCircleQuestion, X, Loader2, PenLine } from 'lucide-react';
 
 interface Persona {
   name: string;
@@ -76,7 +76,7 @@ function RadialCapsule({
   persona: Persona;
   angleDeg: number;
   orbitRadius: number;
-  rotation: ReturnType<typeof useMotionValue<number>>;
+  rotation: MotionValue<number>;
   colors: { bg: string; border: string; text: string };
   onClick: () => void;
 }) {
@@ -113,6 +113,48 @@ function RadialCapsule({
   );
 }
 
+function WriteOpinionCapsule({
+  angleDeg,
+  orbitRadius,
+  rotation,
+  onClick,
+  languageCode,
+}: {
+  angleDeg: number;
+  orbitRadius: number;
+  rotation: MotionValue<number>;
+  onClick: () => void;
+  languageCode: string;
+}) {
+  const capsuleCounterRotation = useTransform(rotation, (containerRot) => -containerRot - angleDeg);
+
+  return (
+    <motion.div
+      style={{
+        position: 'absolute',
+        transform: `rotate(${angleDeg}deg) translateY(-${orbitRadius}px)`,
+      }}
+    >
+      <motion.button
+        onClick={onClick}
+        className="flex items-center gap-1.5 px-3 py-2 rounded-full font-medium text-xs whitespace-nowrap
+          shadow-lg hover:shadow-xl transition-shadow bg-black border-2 border-white text-white"
+        style={{
+          rotate: capsuleCounterRotation,
+          x: '-50%',
+          y: '-50%',
+        }}
+        whileHover={{ scale: 1.1 }}
+        whileTap={{ scale: 0.95 }}
+        data-testid="radial-write-opinion"
+      >
+        <PenLine className="w-3.5 h-3.5" />
+        <span>{languageCode === 'ko' ? '의견 작성' : 'Write opinion'}</span>
+      </motion.button>
+    </motion.div>
+  );
+}
+
 export function MessageSummonDial({
   isOpen,
   onClose,
@@ -125,49 +167,24 @@ export function MessageSummonDial({
   languageCode = 'ko',
   summoningState,
 }: MessageSummonDialProps) {
-  const ORBIT_RADIUS = 110;
+  const ORBIT_RADIUS = 100;
   const rotation = useMotionValue(0);
 
-  const personaNodes = useMemo(() => personas.slice(0, 8), [personas]);
+  const personaNodes = useMemo(() => personas.slice(0, 7), [personas]);
 
-  const personaAngles = useMemo(() => {
-    const totalNodes = personaNodes.length;
-    return personaNodes.map((_, index) => {
-      const angleStep = 360 / totalNodes;
-      return index * angleStep - 90;
-    });
+  const allNodeAngles = useMemo(() => {
+    const totalNodes = personaNodes.length + 1;
+    const angleStep = 360 / totalNodes;
+    return Array.from({ length: totalNodes }, (_, i) => i * angleStep + 180);
   }, [personaNodes]);
 
   const menuPosition = useMemo(() => {
     if (!triggerRect) return { x: 0, y: 0 };
 
-    const viewportHeight = window.innerHeight;
-    const viewportWidth = window.innerWidth;
-    const menuRadius = ORBIT_RADIUS + 80;
-
-    let offsetX = 0;
-    let offsetY = 0;
-
     const centerY = triggerRect.top + triggerRect.height / 2;
-    const centerX = triggerRect.right - 40;
+    const centerX = triggerRect.left + 12;
 
-    if (centerY - menuRadius < 60) {
-      offsetY = menuRadius - centerY + 60;
-    } else if (centerY + menuRadius > viewportHeight - 60) {
-      offsetY = viewportHeight - 60 - menuRadius - centerY;
-    }
-
-    if (centerX + menuRadius > viewportWidth - 20) {
-      offsetX = viewportWidth - 20 - menuRadius - centerX;
-    }
-    if (centerX - menuRadius < 20) {
-      offsetX = menuRadius - centerX + 20;
-    }
-
-    return {
-      x: centerX + offsetX,
-      y: centerY + offsetY,
-    };
+    return { x: centerX, y: centerY };
   }, [triggerRect]);
 
   useEffect(() => {
@@ -191,18 +208,18 @@ export function MessageSummonDial({
 
   if (!isOpen || !triggerRect) return null;
 
-  const menuSize = ORBIT_RADIUS * 2 + 140;
+  const menuSize = ORBIT_RADIUS * 2 + 100;
 
   return (
     <AnimatePresence>
       <motion.div
-        className="absolute z-[60] pointer-events-none"
+        className="fixed z-[60] pointer-events-none"
         style={{
           left: menuPosition.x,
           top: menuPosition.y,
           width: menuSize,
           height: menuSize,
-          marginLeft: -menuSize / 2,
+          marginLeft: -20,
           marginTop: -menuSize / 2,
         }}
         initial={{ scale: 0, opacity: 0 }}
@@ -212,44 +229,33 @@ export function MessageSummonDial({
         data-testid="radial-summon-container"
       >
         <div className="relative w-full h-full pointer-events-auto">
-          <motion.div
-            className="absolute rounded-full border border-slate-600/40"
-            style={{
-              width: ORBIT_RADIUS * 2,
-              height: ORBIT_RADIUS * 2,
-              left: '50%',
-              top: '50%',
-              x: '-50%',
-              y: '-50%',
-              background: 'radial-gradient(circle, rgba(11,14,20,0.95) 0%, rgba(11,14,20,0.85) 100%)',
-              backdropFilter: 'blur(12px)',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.6)',
-            }}
-          />
-
           <motion.button
-            className="absolute left-1/2 top-1/2 z-30
-              px-4 py-2.5 rounded-full font-medium text-xs
-              bg-black border-2 border-white text-white
-              shadow-lg hover:bg-slate-900 transition-colors whitespace-nowrap"
+            className="absolute z-50 w-10 h-10 rounded-full bg-slate-900/95 border-2 border-cyan-500
+              flex items-center justify-center shadow-xl hover:bg-slate-800 transition-colors"
             style={{
-              x: '-50%',
+              left: 20,
+              top: '50%',
               y: '-50%',
             }}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => handleNodeClick({ type: 'write-opinion' })}
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 30, delay: 0.1 }}
-            data-testid="radial-center-write-opinion"
+            onClick={onClose}
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
+            initial={{ rotate: 0, scale: 0 }}
+            animate={{ rotate: 180, scale: 1 }}
+            exit={{ rotate: 0, scale: 0 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+            data-testid="radial-close-button"
           >
-            Write opinion on this
+            <X className="w-5 h-5 text-cyan-400" />
           </motion.button>
 
           <motion.div
-            className="absolute inset-0 cursor-grab active:cursor-grabbing"
+            className="absolute cursor-grab active:cursor-grabbing"
             style={{
+              left: 20,
+              top: '50%',
+              width: 0,
+              height: 0,
               rotate: rotation,
             }}
             drag="x"
@@ -261,8 +267,34 @@ export function MessageSummonDial({
               rotation.set(rotation.get() + info.delta.x * 0.5);
             }}
           >
+            <motion.div
+              className="absolute"
+              style={{
+                left: 0,
+                top: 0,
+                width: 0,
+                height: 0,
+              }}
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{
+                type: 'spring',
+                stiffness: 400,
+                damping: 30,
+                delay: 0.03,
+              }}
+            >
+              <WriteOpinionCapsule
+                angleDeg={allNodeAngles[0]}
+                orbitRadius={ORBIT_RADIUS}
+                rotation={rotation}
+                onClick={() => handleNodeClick({ type: 'write-opinion' })}
+                languageCode={languageCode}
+              />
+            </motion.div>
+
             {personaNodes.map((persona, index) => {
-              const angleDeg = personaAngles[index];
+              const angleDeg = allNodeAngles[index + 1];
               const colors = getStanceColorScheme(persona.stance);
 
               return (
@@ -270,8 +302,8 @@ export function MessageSummonDial({
                   key={`persona-${persona.name}-${index}`}
                   className="absolute"
                   style={{
-                    left: '50%',
-                    top: '50%',
+                    left: 0,
+                    top: 0,
                     width: 0,
                     height: 0,
                   }}
@@ -281,7 +313,7 @@ export function MessageSummonDial({
                     type: 'spring',
                     stiffness: 400,
                     damping: 30,
-                    delay: 0.03 * (index + 1),
+                    delay: 0.03 * (index + 2),
                   }}
                 >
                   <RadialCapsule
@@ -296,26 +328,6 @@ export function MessageSummonDial({
               );
             })}
           </motion.div>
-
-          <motion.button
-            className="absolute z-40 w-9 h-9 rounded-full bg-slate-800/90 border border-slate-500
-              flex items-center justify-center shadow-xl hover:bg-slate-700 transition-colors"
-            style={{
-              right: 0,
-              top: '50%',
-              y: '-50%',
-            }}
-            onClick={onClose}
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            initial={{ rotate: 0, scale: 0 }}
-            animate={{ rotate: 180, scale: 1 }}
-            exit={{ rotate: 0, scale: 0 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-            data-testid="radial-close-button"
-          >
-            <X className="w-4 h-4 text-white" />
-          </motion.button>
         </div>
       </motion.div>
     </AnimatePresence>
