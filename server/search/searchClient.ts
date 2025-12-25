@@ -3594,6 +3594,8 @@ export interface DebateScenario {
   fullResponseText?: string;
   // 🆕 LLM이 생성한 추천 후속 질문 4개
   suggestedQuestions?: string[];
+  // 🎯 Step 225: 초기 대화 모드 - 객관적 요약
+  objectiveSummary?: string;
 }
 
 // 기존 호환성을 위한 별칭
@@ -4730,6 +4732,7 @@ export async function generateDebateScenarioStream(
     replyTo?: { messageId: number; agentName: string; agentId?: number; content: string }; // 🎯 Step 19: Threaded Reply
     newsTitle?: string;      // 📰 Step 202: 뉴스 원본 제목 (LLM 컨텍스트용)
     newsPubDate?: string;    // 📰 Step 202: 뉴스 게시 날짜 (LLM 컨텍스트용)
+    isInitialDebate?: boolean; // 🎯 Step 225: 초기 대화 모드 (객관적 요약 + 2개 대립 페르소나)
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -4771,7 +4774,10 @@ export async function generateDebateScenarioStream(
   const complexity = analyzeTopicComplexity(question);
   // 🎯 Step 16v2: DeepDive 모드일 때 턴 수를 1로 강제
   // 🎯 Step 19: Threaded Reply 모드일 때도 턴 수를 1로 강제 (단일 캐릭터만 응답)
-  const targetTurnCount = (options?.deepDiveNodeId || options?.replyTo) ? 1 : (options?.forceMaxTurns || complexity.turnCount);
+  // 🎯 Step 225: 초기 대화 모드에서는 정확히 2명 (protagonist + antagonist)
+  const targetTurnCount = (options?.deepDiveNodeId || options?.replyTo) ? 1 
+    : options?.isInitialDebate ? 2 
+    : (options?.forceMaxTurns || complexity.turnCount);
   
   const topicKeywords = extractTopicKeywords(question);
   const detectedLanguage = detectSourceLanguage(question);
@@ -5045,6 +5051,53 @@ ${conversationHistory.slice(-3).map(turn => {
 `
     : '';
 
+  // 🎯 Step 225: 초기 대화 모드 헤더 - 객관적 요약 + 2개 대립 페르소나
+  const initialDebateHeader = options?.isInitialDebate
+    ? isKoreanLang
+      ? `\n📋 **[초기 대화 모드 - Step 225]**
+⚠️ **중요**: 이것은 새로운 토론의 첫 번째 응답입니다!
+
+## 🎯 필수 출력 순서:
+1. **[OBJECTIVE_SUMMARY]** 태그로 시작
+2. 150자 내외의 객관적인 사실 요약 (중립적, 감정 배제)
+3. **[/OBJECTIVE_SUMMARY]** 태그로 종료
+4. 그 다음 **정확히 2명**의 대립되는 인물이 발언
+   - 첫 번째: protagonist (찬성/긍정 입장)
+   - 두 번째: antagonist (반대/부정 입장)
+
+## 📝 출력 형식 예시:
+[OBJECTIVE_SUMMARY]
+(뉴스 주제에 대한 150자 내외 객관적 사실 요약. 의견 배제, 팩트만.)
+[/OBJECTIVE_SUMMARY]
+
+[홍길동::전문가::🏛️::protagonist] 긍정적/찬성 입장의 발언 |||
+[김철수::분석가::⚖️::antagonist] 부정적/반대 입장의 발언 |||
+
+⚠️ 주의: 정확히 2명만 발언! 요약 후 protagonist → antagonist 순서로!
+`
+      : `\n📋 **[INITIAL DEBATE MODE - Step 225]**
+⚠️ **IMPORTANT**: This is the FIRST response of a new debate!
+
+## 🎯 MANDATORY OUTPUT ORDER:
+1. Start with **[OBJECTIVE_SUMMARY]** tag
+2. Write 150-character objective factual summary (neutral, no opinions)
+3. End with **[/OBJECTIVE_SUMMARY]** tag
+4. Then EXACTLY 2 opposing speakers:
+   - First: protagonist (positive/supportive stance)
+   - Second: antagonist (negative/opposing stance)
+
+## 📝 OUTPUT FORMAT EXAMPLE:
+[OBJECTIVE_SUMMARY]
+(150-character objective factual summary of the news topic. Facts only, no opinions.)
+[/OBJECTIVE_SUMMARY]
+
+[John Doe::Expert::🏛️::protagonist] Positive/supportive statement |||
+[Jane Smith::Analyst::⚖️::antagonist] Negative/opposing statement |||
+
+⚠️ NOTE: EXACTLY 2 speakers only! Summary first, then protagonist → antagonist order!
+`
+    : '';
+
   // 🎯 Dual-Track: Persona instruction if displayTopic is different from question
   const dualTrackPersonaHeader = (options?.displayTopic && options?.searchQuery && options.displayTopic !== options.searchQuery)
     ? isKoreanLang
@@ -5276,6 +5329,7 @@ ${dualTrackPersonaHeader}
 ${vipHeader}
 ${verifiedTitlesHeader}
 ${newsContextHeader}
+${initialDebateHeader}
 
 📅 오늘: ${currentDateKorean} (2025년 현재)
 ${searchContext}
@@ -5337,6 +5391,7 @@ ${dualTrackPersonaHeader}
 ${vipHeader}
 ${verifiedTitlesHeader}
 ${newsContextHeader}
+${initialDebateHeader}
 
 📅 Today: ${currentDateISO.split('T')[0]} (Current Year: 2025)
 ${searchContext}
@@ -5451,12 +5506,31 @@ Start the debate now. Always end each statement with "|||"!`;
     console.log(`\n[🔮 RAW TEXT BEFORE PARSING] Length: ${fullText.length} chars`);
     console.log(`[🔮 RAW TEXT LAST 500 chars]:\n${fullText.slice(-500)}`);
     
+    // 🎯 Step 225: [OBJECTIVE_SUMMARY] 섹션 추출
+    let objectiveSummary: string | undefined = undefined;
+    const summaryStartMarker = '[OBJECTIVE_SUMMARY]';
+    const summaryEndMarker = '[/OBJECTIVE_SUMMARY]';
+    const summaryStartIndex = fullText.indexOf(summaryStartMarker);
+    const summaryEndIndex = fullText.indexOf(summaryEndMarker);
+    
+    if (summaryStartIndex !== -1 && summaryEndIndex !== -1 && summaryEndIndex > summaryStartIndex) {
+      objectiveSummary = fullText.substring(
+        summaryStartIndex + summaryStartMarker.length, 
+        summaryEndIndex
+      ).trim();
+      console.log(`[🎯 Step 225] Objective Summary 추출: ${objectiveSummary.substring(0, 100)}...`);
+    }
+    
     // 🆕 [SUGGESTED_QUESTIONS] 섹션 분리 추출 (10개로 확장)
     let debateText = fullText;
+    // Summary 섹션 제거 (이미 추출했으므로)
+    if (summaryStartIndex !== -1 && summaryEndIndex !== -1) {
+      debateText = debateText.substring(0, summaryStartIndex) + debateText.substring(summaryEndIndex + summaryEndMarker.length);
+    }
     let suggestedQuestions: string[] = [];
     
     const suggestedQuestionsMarker = '[SUGGESTED_QUESTIONS]';
-    const suggestedQuestionsIndex = fullText.indexOf(suggestedQuestionsMarker);
+    const suggestedQuestionsIndex = debateText.indexOf(suggestedQuestionsMarker);
     
     if (suggestedQuestionsIndex !== -1) {
       console.log(`\n[LOG] 🔍 [SUGGESTED_QUESTIONS] 블록 감지됨. 파싱을 시작합니다.`);
@@ -5705,7 +5779,8 @@ Start the debate now. Always end each statement with "|||"!`;
         chunkIndices: [i]
       })),
       fullResponseText: fullText,
-      suggestedQuestions: suggestedQuestions // 항상 배열 반환 (fallback 보장)
+      suggestedQuestions: suggestedQuestions, // 항상 배열 반환 (fallback 보장)
+      objectiveSummary: objectiveSummary // 🎯 Step 225: 초기 대화 모드 객관적 요약
     };
     
     return scenario;
@@ -5729,6 +5804,7 @@ export async function generateDebateScenario(
     replyTo?: { messageId: number; agentName: string; agentId?: number; content: string }; // 🎯 Step 19: Threaded Reply
     newsTitle?: string;      // 📰 Step 202: 뉴스 원본 제목 (LLM 컨텍스트용)
     newsPubDate?: string;    // 📰 Step 202: 뉴스 게시 날짜 (LLM 컨텍스트용)
+    isInitialDebate?: boolean; // 🎯 Step 225: 초기 대화 모드 (객관적 요약 + 2개 대립 페르소나)
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;

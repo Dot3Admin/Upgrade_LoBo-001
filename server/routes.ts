@@ -7985,7 +7985,8 @@ export async function setupDocumentFix(app: Express) {
                 deepDiveNodeId: deepDiveNodeId || undefined,  // 🎯 Step 16v2: Single node deep analysis mode
                 replyTo: replyTo || undefined,  // 🎯 Step 19: Threaded Reply - 특정 캐릭터에게 직접 질문
                 newsTitle: newsCardSnapshot?.title || newsCardSnapshot?.searchQuery || undefined,  // 📰 Step 202: 뉴스 원본 제목
-                newsPubDate: newsCardSnapshot?.pubDate || undefined  // 📰 Step 202: 뉴스 게시 날짜
+                newsPubDate: newsCardSnapshot?.pubDate || undefined,  // 📰 Step 202: 뉴스 게시 날짜
+                isInitialDebate: conversationHistory.length === 0 && !replyTo && !deepDiveNodeId  // 🎯 Step 225: 초기 대화 모드
               }
             );
             
@@ -8007,7 +8008,8 @@ export async function setupDocumentFix(app: Express) {
                 anomalyInfo,  // 🚨 Step 121: Stock status for urgent context
                 replyTo: replyTo || undefined,  // 🎯 Step 19: Threaded Reply
                 newsTitle: newsCardSnapshot?.title || newsCardSnapshot?.searchQuery || undefined,  // 📰 Step 202: 뉴스 원본 제목
-                newsPubDate: newsCardSnapshot?.pubDate || undefined  // 📰 Step 202: 뉴스 게시 날짜
+                newsPubDate: newsCardSnapshot?.pubDate || undefined,  // 📰 Step 202: 뉴스 게시 날짜
+                isInitialDebate: conversationHistory.length === 0 && !replyTo && !deepDiveNodeId  // 🎯 Step 225: 초기 대화 모드 (deepDiveNodeId 가드 추가)
               }
             );
             
@@ -8459,6 +8461,15 @@ export async function setupDocumentFix(app: Express) {
           });
           
           console.log(`[🎭 VERDICT v2] 전체 완료: ${debateScenario.turns.length}턴, Authority: ${debateScenario.analysis?.identified_authority}`);
+          
+          // 🎯 Step 225: 초기 대화 모드 객관적 요약 SSE 전달
+          if (debateScenario.objectiveSummary) {
+            console.log(`[📋 Step 225] Broadcasting objective summary: "${debateScenario.objectiveSummary.substring(0, 50)}..."`);
+            broadcastGroupChatStatus(groupChat.id, 'objective_summary', {
+              summary: debateScenario.objectiveSummary,
+              groupChatId: groupChat.id
+            });
+          }
           
           // 🆕 LLM이 생성한 추천 질문 + Deep Dive 질문을 SSE로 프론트엔드에 전달
           if ((debateScenario.suggestedQuestions && debateScenario.suggestedQuestions.length > 0) ||

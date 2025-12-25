@@ -857,6 +857,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         prevGroupChatIdRef.current = groupChatId;
         setSuggestedQuestion(null);
         setCurrentSuggestedQuestions([]);
+        // 🎯 Step 225: groupChatId 변경 시 objective summary도 초기화
+        setObjectiveSummary(null);
         // sessionStorage도 정리
         try {
           sessionStorage.removeItem(`summon_suggested_questions_${embedCode}`);
@@ -1048,6 +1050,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }, [embedCode, initialGroupChatId]);
   
   const [currentSuggestedQuestions, setCurrentSuggestedQuestions] = useState<string[]>(restoredQuestionsData.questions);
+  // 🎯 Step 225: 초기 대화 객관적 요약
+  const [objectiveSummary, setObjectiveSummary] = useState<string | null>(null);
   // 🎯 Step 160: 추천 질문 수신 시점 추적 (grace period용)
   // 🎯 Step 160-FIX: sessionStorage에서 복원한 경우 해당 시점으로 초기화
   const suggestedQuestionsReceivedAtRef = useRef<number>(restoredQuestionsData.receivedAt);
@@ -1281,6 +1285,40 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       window.removeEventListener('groupChatStatus', handleSuggestedQuestions as EventListener);
     };
   }, [embedCode]);
+  
+  // 🎯 Step 225: 초기 대화 객관적 요약 SSE 이벤트 수신 리스너
+  useEffect(() => {
+    const handleObjectiveSummary = (e: CustomEvent<{
+      status: string;
+      groupChatId: number;
+      summary?: string;
+    }>) => {
+      // 'objective_summary' 상태 이벤트만 처리
+      if (e.detail.status !== 'objective_summary') return;
+      
+      const eventGroupChatId = Number(e.detail.groupChatId);
+      const currentGroupChatId = Number(groupChatIdRef.current);
+      
+      // 다른 대화방의 이벤트는 무시
+      if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+        console.log(`[📋 Step 225] Skipping objective_summary for different groupChat: event=${eventGroupChatId}, current=${currentGroupChatId}`);
+        return;
+      }
+      
+      // 🔒 방어 코드: 빈 문자열/공백 무시
+      const trimmedSummary = e.detail.summary?.trim();
+      if (trimmedSummary && trimmedSummary.length > 0) {
+        console.log(`[📋 Step 225] Received objective summary: "${trimmedSummary.substring(0, 50)}..."`);
+        setObjectiveSummary(trimmedSummary);
+      }
+    };
+    
+    window.addEventListener('groupChatStatus', handleObjectiveSummary as EventListener);
+    
+    return () => {
+      window.removeEventListener('groupChatStatus', handleObjectiveSummary as EventListener);
+    };
+  }, []);
   
   // 📚 Pending sources 저장소 (메시지가 아직 없을 때 잠시 보관)
   const pendingSourcesRef = useRef<Map<number, Array<{ url: string; title?: string; snippet?: string }>>>(new Map());
@@ -2127,6 +2165,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 추천 질문 및 검색 결과 없음 플래그 초기화
     setCurrentDeepDiveQuestions(null);
     setHasNoSearchResults(false);
+    // 🎯 Step 225: 초기 대화 요약 초기화
+    setObjectiveSummary(null);
     // 메시지 처리 기록 초기화
     lastProcessedMessagesRef.current = '';
     // snapshot 복원 기록 초기화
@@ -2193,6 +2233,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🎯 Step 152+153+155: 추천 질문 및 검색 결과 없음 플래그 초기화
     setCurrentDeepDiveQuestions(null);
     setHasNoSearchResults(false);
+    // 🎯 Step 225: 초기 대화 요약 초기화
+    setObjectiveSummary(null);
     // 🎯 Step 155: 메시지 처리 기록 초기화 (새 대화방에서 재처리 허용)
     lastProcessedMessagesRef.current = '';
     // 🎯 Step 155-B: snapshot 복원 기록 초기화 (새 대화방에서 snapshot 재처리 허용)
@@ -6022,6 +6064,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           <div ref={messagesContainerRef} className="h-full px-2 sm:px-4 py-4">
           <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
             {/* 🎯 Step 213: Current NODE 박스 제거됨 - 데스크탑 상단 바에 법적 고지 통합 */}
+            
+            {/* 🎯 Step 225: Objective Summary 카드 렌더링 */}
+            {objectiveSummary && (
+              <div 
+                className="text-slate-300 bg-white/5 p-4 rounded-lg mb-6 border border-slate-700/50"
+                data-testid="objective-summary-card"
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-sm font-medium text-slate-400">📋 {countryConfig.languageCode === 'ko' ? '객관적 요약' : 'Objective Summary'}</span>
+                </div>
+                <p className="text-[15px] leading-relaxed">{objectiveSummary}</p>
+              </div>
+            )}
             
             {/* 🎯 Step 208-INLINE: 인라인 Reply 블록은 타겟 메시지 바로 다음에 렌더링됨 (아래 참조) */}
             {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
