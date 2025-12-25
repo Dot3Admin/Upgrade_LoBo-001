@@ -135,7 +135,25 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           console.log(`실시간 에이전트 아이콘 업데이트 수신됨 (에이전트 ID: ${data.agentId})`);
         } else if (data.type === 'agent_streaming_chunk') {
           // 🎬 실시간 타이핑: 부분 응답 수신
-          const { groupChatId, agentId, agentName, agentIcon, agentColor, partialContent, userTurnId } = data;
+          const { groupChatId, agentId, agentIcon, agentColor, partialContent, userTurnId } = data;
+          
+          // 🎯 Step 225 FIX: agentName에서 시스템 태그 제거
+          let agentName = data.agentName || '';
+          agentName = agentName
+            .replace(/^SPEAKER:/i, '')
+            .replace(/\[SPEAKER:[^\]]*\]/g, '')
+            .replace(/\[END_SPEAKER\]/g, '')
+            .replace(/\[METADATA_PERSONAS\]/g, '')
+            .replace(/\[\/METADATA_PERSONAS\]/g, '')
+            .replace(/\[OBJECTIVE_SUMMARY\]/g, '')
+            .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+            .trim();
+          
+          // 🎯 Step 225: 시스템 태그만 남은 이름이면 스킵
+          if (!agentName || agentName.startsWith('[') || agentName.length < 2) {
+            console.log(`[🚫 SSE SKIP] 시스템 태그 이름 스킵: ${data.agentName}`);
+            return;
+          }
           
           // 🚫 페이지 이동 시 스트리밍 무시: 현재 URL이 해당 대화방이 아니면 이벤트 발송 안함
           const currentPath = window.location.pathname;
