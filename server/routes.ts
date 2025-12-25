@@ -7961,9 +7961,11 @@ export async function setupDocumentFix(app: Express) {
               authority: '#10B981' // green
             };
             
-            // 🎯 Step 225: OBJECTIVE_SUMMARY 추출 플래그
+            // 🎯 Step 225 Revised: 새로운 구조화된 출력 파싱
+            let metadataPersonasExtracted = false;
             let objectiveSummaryExtracted = false;
             let extractedSummary = '';
+            let extractedPersonas: Array<{ name: string; title: string; icon: string; role: string }> = [];
             
             // 🎯 Dual-Track: searchQuery for Google Search, displayTopic for Persona
             debateScenario = await generateDebateScenarioStream(
@@ -7979,7 +7981,40 @@ export async function setupDocumentFix(app: Express) {
                   console.log(`[🚀 Step 100b] 🎯 Frontend TTFT: ${ttft}ms`);
                 }
                 
-                // 🎯 Step 225 FIX: OBJECTIVE_SUMMARY 추출 + 나머지 페르소나 콘텐츠 보존
+                // 🎯 Step 225 Revised: [METADATA_PERSONAS] 블록 추출 → 하단 목록용
+                if (!metadataPersonasExtracted && pendingText.includes('[/METADATA_PERSONAS]')) {
+                  const personasMatch = pendingText.match(/\[METADATA_PERSONAS\]([\s\S]*?)\[\/METADATA_PERSONAS\]/);
+                  if (personasMatch) {
+                    const personasBlock = personasMatch[1].trim();
+                    // 각 페르소나 라인 파싱: [이름::직함::이모지::성향]
+                    const personaLines = personasBlock.split('\n').filter(line => line.trim());
+                    extractedPersonas = personaLines.map(line => {
+                      const match = line.match(/\[([^:]+)::([^:]+)::([^:]+)::([^\]]+)\]/);
+                      if (match) {
+                        return {
+                          name: match[1].trim(),
+                          title: match[2].trim(),
+                          icon: match[3].trim(),
+                          role: match[4].trim()
+                        };
+                      }
+                      return null;
+                    }).filter(Boolean) as Array<{ name: string; title: string; icon: string; role: string }>;
+                    
+                    metadataPersonasExtracted = true;
+                    console.log(`[📋 Step 225] METADATA_PERSONAS 추출: ${extractedPersonas.length}명`);
+                    
+                    // 프론트엔드로 페르소나 목록 브로드캐스트
+                    broadcastGroupChatStatus(groupChatId, 'metadata_personas', { personas: extractedPersonas });
+                    
+                    // pendingText에서 METADATA_PERSONAS 블록 제거
+                    const closingTagIndex = pendingText.indexOf('[/METADATA_PERSONAS]');
+                    const closingTagLength = '[/METADATA_PERSONAS]'.length;
+                    pendingText = pendingText.substring(closingTagIndex + closingTagLength).trim();
+                  }
+                }
+                
+                // 🎯 Step 225 Revised: [OBJECTIVE_SUMMARY] 블록 추출 → 요약 카드용
                 if (!objectiveSummaryExtracted && pendingText.includes('[/OBJECTIVE_SUMMARY]')) {
                   const summaryMatch = pendingText.match(/\[OBJECTIVE_SUMMARY\]([\s\S]*?)\[\/OBJECTIVE_SUMMARY\]/);
                   if (summaryMatch) {
@@ -7987,105 +8022,136 @@ export async function setupDocumentFix(app: Express) {
                     objectiveSummaryExtracted = true;
                     console.log(`[📋 Step 225] OBJECTIVE_SUMMARY 추출: "${extractedSummary.substring(0, 50)}..."`);
                     
-                    // 🎯 핵심 수정: 닫는 태그 이후의 텍스트를 분리하여 보존
-                    const closingTagIndex = pendingText.indexOf('[/OBJECTIVE_SUMMARY]');
-                    const closingTagLength = '[/OBJECTIVE_SUMMARY]'.length;
-                    const remainingAfterSummary = pendingText.substring(closingTagIndex + closingTagLength).trim();
-                    
-                    // 요약 부분만 제거하고 나머지 페르소나 콘텐츠는 pendingText에 유지
-                    pendingText = remainingAfterSummary;
-                    console.log(`[📋 Step 225] 요약 추출 후 남은 텍스트: "${remainingAfterSummary.substring(0, 50)}..."`);
-                    
                     // 프론트엔드로 요약 브로드캐스트
                     broadcastGroupChatStatus(groupChatId, 'objective_summary', { summary: extractedSummary });
+                    
+                    // pendingText에서 OBJECTIVE_SUMMARY 블록 제거
+                    const closingTagIndex = pendingText.indexOf('[/OBJECTIVE_SUMMARY]');
+                    const closingTagLength = '[/OBJECTIVE_SUMMARY]'.length;
+                    pendingText = pendingText.substring(closingTagIndex + closingTagLength).trim();
                   }
                 }
                 
-                // "|||" 구분자 감지하여 완성된 턴 즉시 브로드캐스트
-                while (pendingText.includes('|||')) {
-                  const delimiterIndex = pendingText.indexOf('|||');
-                  let completedTurn = pendingText.substring(0, delimiterIndex);
-                  pendingText = pendingText.substring(delimiterIndex + 3); // "|||" 길이 = 3
-                  
-                  // 🎯 Step 225 FIX: 먼저 OBJECTIVE_SUMMARY 태그를 제거 (페르소나 콘텐츠 보존)
-                  // 요약과 페르소나가 같은 청크에 있어도 페르소나는 브로드캐스트됨
-                  completedTurn = completedTurn.replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]\s*/g, '');
-                  completedTurn = completedTurn.replace(/\[\/OBJECTIVE_SUMMARY\]/g, '');
-                  completedTurn = completedTurn.replace(/\[OBJECTIVE_SUMMARY\]/g, '');
-                  
-                  // 태그 제거 후 빈 콘텐츠면 스킵
-                  if (!completedTurn.trim()) {
-                    console.log(`[🚫 Step 225] 태그 제거 후 빈 콘텐츠 - 스킵`);
-                    continue;
-                  }
-                  
-                  const parsedTurn = parseTurn(completedTurn);
-                  if (parsedTurn) {
-                    // 🎯 Step 225 CRITICAL: 정확한 태그 패턴만 체크 (false positive 방지)
-                    const isObjectiveSummaryTurn = 
-                      parsedTurn.name === 'OBJECTIVE_SUMMARY' ||
-                      parsedTurn.message.includes('[OBJECTIVE_SUMMARY]') ||
-                      parsedTurn.message.includes('[/OBJECTIVE_SUMMARY]');
+                // 🎯 Step 225 Revised: [SPEAKER:이름]...[END_SPEAKER] 형식 파싱
+                while (pendingText.includes('[END_SPEAKER]')) {
+                  const speakerMatch = pendingText.match(/\[SPEAKER:([^\]]+)\]([\s\S]*?)\[END_SPEAKER\]/);
+                  if (speakerMatch) {
+                    const speakerName = speakerMatch[1].trim();
+                    const speakerMessage = speakerMatch[2].trim();
                     
-                    if (isObjectiveSummaryTurn) {
-                      console.log(`[🚫 Step 225] OBJECTIVE_SUMMARY 턴 차단: ${parsedTurn.name}`);
+                    // pendingText에서 해당 블록 제거
+                    const fullMatchEnd = pendingText.indexOf('[END_SPEAKER]') + '[END_SPEAKER]'.length;
+                    pendingText = pendingText.substring(fullMatchEnd).trim();
+                    
+                    // 빈 메시지 스킵
+                    if (!speakerMessage) {
+                      console.log(`[🚫 Step 225] 빈 SPEAKER 메시지 스킵: ${speakerName}`);
                       continue;
                     }
                     
                     streamedTurnCount++;
                     
-                    // 🎯 Step 16v2: DeepDive 모드에서는 첫 번째 턴만 브로드캐스트 (단일 노드 강제)
+                    // 🎯 Step 16v2: DeepDive 모드에서는 첫 번째 턴만 브로드캐스트
                     if (deepDiveNodeId && streamedTurnCount > 1) {
-                      console.log(`[🎯 Step 16v2] DeepDive 모드: 추가 턴 #${streamedTurnCount} 무시 (단일 노드만 허용)`);
+                      console.log(`[🎯 Step 16v2] DeepDive 모드: 추가 턴 #${streamedTurnCount} 무시`);
                       continue;
                     }
                     
+                    // 추출된 페르소나 목록에서 해당 스피커 정보 찾기
+                    const personaInfo = extractedPersonas.find(p => p.name === speakerName);
+                    const icon = personaInfo?.icon || '💬';
+                    const role = personaInfo?.role || 'protagonist';
+                    
+                    console.log(`[🎤 Step 225] 턴 #${streamedTurnCount} 실시간 전송: ${speakerName} (${role})`);
+                    
+                    // 완성된 턴을 즉시 브로드캐스트
+                    broadcastStreamingChunk(groupChatId, {
+                      agentId: null,
+                      agentName: `${icon} ${speakerName}`,
+                      agentIcon: icon,
+                      agentColor: roleColors[role] || '#6B7280',
+                      partialContent: speakerMessage,
+                      userTurnId: -100 - streamedTurnCount
+                    });
+                  } else {
+                    break; // 매칭 실패 시 루프 종료
+                  }
+                }
+                
+                // 🎯 레거시 호환: ||| 구분자도 지원 (기존 프롬프트와의 호환성)
+                while (pendingText.includes('|||')) {
+                  const delimiterIndex = pendingText.indexOf('|||');
+                  let completedTurn = pendingText.substring(0, delimiterIndex);
+                  pendingText = pendingText.substring(delimiterIndex + 3);
+                  
+                  // 시스템 태그 제거
+                  completedTurn = completedTurn.replace(/\[METADATA_PERSONAS\][\s\S]*?\[\/METADATA_PERSONAS\]\s*/g, '');
+                  completedTurn = completedTurn.replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]\s*/g, '');
+                  completedTurn = completedTurn.replace(/\[SPEAKER:[^\]]+\]/g, '');
+                  completedTurn = completedTurn.replace(/\[END_SPEAKER\]/g, '');
+                  
+                  if (!completedTurn.trim()) continue;
+                  
+                  const parsedTurn = parseTurn(completedTurn);
+                  if (parsedTurn && parsedTurn.name !== 'OBJECTIVE_SUMMARY' && parsedTurn.name !== 'METADATA_PERSONAS') {
+                    streamedTurnCount++;
+                    
+                    if (deepDiveNodeId && streamedTurnCount > 1) continue;
+                    
                     console.log(`[🎤 Step 100b] 턴 #${streamedTurnCount} 실시간 전송: ${parsedTurn.name}`);
                     
-                    // 완성된 턴을 즉시 개별 메시지로 브로드캐스트
                     broadcastStreamingChunk(groupChatId, {
                       agentId: null,
                       agentName: `${parsedTurn.icon} ${parsedTurn.name}`,
                       agentIcon: parsedTurn.icon,
                       agentColor: roleColors[parsedTurn.role] || '#6B7280',
                       partialContent: parsedTurn.message,
-                      userTurnId: -100 - streamedTurnCount // 각 턴에 고유 임시 ID
+                      userTurnId: -100 - streamedTurnCount
                     });
                   }
                 }
                 
                 // 미완성 턴 진행 상황 브로드캐스트 (타이핑 효과)
-                // 🎯 Step 225 Fix: 최소 50자 이상일 때만 브로드캐스트 (잘린 텍스트 방지)
+                // 🎯 Step 225 FIX: 시스템 태그가 완전히 닫히지 않은 상태에서는 브로드캐스트하지 않음
                 if (pendingText.length > 50) {
-                  // 🎯 Step 225 CRITICAL FIX: 정확한 태그 패턴만 체크 (false positive 방지)
-                  if (pendingText.includes('[OBJECTIVE_SUMMARY]') || 
-                      pendingText.includes('[/OBJECTIVE_SUMMARY]')) {
-                    // 요약 영역 - 브로드캐스트하지 않음
-                  } else {
-                    // 🎯 Step 225: 진행 중 텍스트에서도 태그 제거
-                    const cleanPendingText = pendingText
-                      .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*/g, '') // 미완성 태그 제거
-                      .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
-                      .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // 시스템 태그 제거
-                      .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '')
-                      .replace(/\[[^\]]+::[^\]]+\]/g, '');
-                    
-                    const partialParsed = parseTurn(cleanPendingText);
-                    // 🎯 Step 225 Fix: 메시지가 10자 이상일 때만 표시 (잘린 텍스트 방지)
-                    if (partialParsed && partialParsed.message.length > 10) {
-                      // 🎯 Step 225 CRITICAL: 정확한 태그 패턴만 체크 (false positive 방지)
-                      const isObjSummary = 
-                        partialParsed.name === 'OBJECTIVE_SUMMARY' ||
-                        partialParsed.message.includes('[OBJECTIVE_SUMMARY]') ||
-                        partialParsed.message.includes('[/OBJECTIVE_SUMMARY]');
+                  // 시스템 블록 영역은 브로드캐스트하지 않음 (미완성 태그 포함)
+                  const hasIncompleteSystemTag = 
+                    pendingText.includes('[METADATA_PERSONAS') || 
+                    pendingText.includes('[OBJECTIVE_SUMMARY') ||
+                    pendingText.includes('[/METADATA_PERSONAS') ||
+                    pendingText.includes('[/OBJECTIVE_SUMMARY') ||
+                    (pendingText.includes('[SPEAKER:') && !pendingText.includes(']'));
+                  
+                  if (hasIncompleteSystemTag) {
+                    // 시스템 태그 미완성 - 브로드캐스트하지 않음
+                  } else if (pendingText.includes('[SPEAKER:') && pendingText.includes(']')) {
+                    // SPEAKER 영역 - 완전한 헤더가 있을 때만 진행 상황 표시
+                    const speakerNameMatch = pendingText.match(/\[SPEAKER:([^\]]+)\]/);
+                    if (speakerNameMatch) {
+                      const speakerName = speakerNameMatch[1].trim();
+                      // 헤더 이후의 메시지 추출 (첫 번째 닫는 괄호 이후)
+                      const headerEndIndex = pendingText.indexOf(']', pendingText.indexOf('[SPEAKER:')) + 1;
+                      let partialMessage = pendingText.substring(headerEndIndex).trim();
                       
-                      if (!isObjSummary) {
+                      // 🎯 Step 225 FIX: 시스템 태그 완전히 제거
+                      partialMessage = partialMessage
+                        .replace(/\[END_SPEAKER\]/g, '')
+                        .replace(/\[SPEAKER:[^\]]*\]/g, '')
+                        .replace(/\[METADATA_PERSONAS\][\s\S]*?\[\/METADATA_PERSONAS\]/g, '')
+                        .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]/g, '')
+                        .trim();
+                      
+                      if (partialMessage.length > 10) {
+                        const personaInfo = extractedPersonas.find(p => p.name === speakerName);
+                        const icon = personaInfo?.icon || '💬';
+                        const role = personaInfo?.role || 'protagonist';
+                        
                         broadcastStreamingChunk(groupChatId, {
                           agentId: null,
-                          agentName: `${partialParsed.icon} ${partialParsed.name} (입력 중...)`,
-                          agentIcon: partialParsed.icon,
-                          agentColor: roleColors[partialParsed.role] || '#6B7280',
-                          partialContent: partialParsed.message,
+                          agentName: `${icon} ${speakerName} (입력 중...)`,
+                          agentIcon: icon,
+                          agentColor: roleColors[role] || '#6B7280',
+                          partialContent: partialMessage,
                           userTurnId: -1 // 진행 중인 턴
                         });
                       }

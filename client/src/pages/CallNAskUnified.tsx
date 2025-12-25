@@ -1320,6 +1320,56 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     };
   }, []);
   
+  // 🎯 Step 225 Revised: 메타데이터 페르소나 SSE 이벤트 수신 리스너 (하단 목록용)
+  useEffect(() => {
+    const handleMetadataPersonas = (e: CustomEvent<{
+      status: string;
+      groupChatId: number;
+      personas?: Array<{ name: string; title: string; icon: string; role: string }>;
+    }>) => {
+      // 'metadata_personas' 상태 이벤트만 처리
+      if (e.detail.status !== 'metadata_personas') return;
+      
+      const eventGroupChatId = Number(e.detail.groupChatId);
+      const currentGroupChatId = Number(groupChatIdRef.current);
+      
+      // 다른 대화방의 이벤트는 무시
+      if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+        console.log(`[📋 Step 225] Skipping metadata_personas for different groupChat: event=${eventGroupChatId}, current=${currentGroupChatId}`);
+        return;
+      }
+      
+      const personas = e.detail.personas;
+      if (personas && personas.length > 0) {
+        console.log(`[📋 Step 225] Received ${personas.length} personas for bottom list`);
+        
+        // 페르소나 목록을 speakerChips 형식으로 변환
+        const newSpeakerChips = personas.map(p => ({
+          name: p.name,
+          title: p.title,
+          icon: p.icon,
+          role: p.role,
+          isActive: false // 기본적으로 비활성 (발언한 사람만 활성)
+        }));
+        
+        setSpeakerChips(prevChips => {
+          // 기존 활성 상태 유지하면서 새 페르소나 목록으로 업데이트
+          const activeNames = new Set(prevChips.filter(c => c.isActive).map(c => c.name));
+          return newSpeakerChips.map(chip => ({
+            ...chip,
+            isActive: activeNames.has(chip.name)
+          }));
+        });
+      }
+    };
+    
+    window.addEventListener('groupChatStatus', handleMetadataPersonas as EventListener);
+    
+    return () => {
+      window.removeEventListener('groupChatStatus', handleMetadataPersonas as EventListener);
+    };
+  }, []);
+  
   // 📚 Pending sources 저장소 (메시지가 아직 없을 때 잠시 보관)
   const pendingSourcesRef = useRef<Map<number, Array<{ url: string; title?: string; snippet?: string }>>>(new Map());
   

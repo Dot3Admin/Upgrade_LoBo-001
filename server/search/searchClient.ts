@@ -5054,60 +5054,102 @@ ${conversationHistory.slice(-3).map(turn => {
 `
     : '';
 
-  // 🎯 Step 225: 초기 대화 모드 헤더 - 객관적 요약 + 2개 대립 페르소나
+  // 🎯 Step 225 Revised: 초기 대화 모드 헤더 - 전체 페르소나 명단 + 객관적 요약 + 2명 발언
   const initialDebateHeader = options?.isInitialDebate
     ? isKoreanLang
-      ? `\n📋 **[초기 대화 모드 - Step 225]**
-⚠️ **중요**: 이것은 새로운 토론의 첫 번째 응답입니다!
+      ? `\n📋 **[초기 대화 모드 - Step 225 Revised]**
+⚠️ **중요**: 이것은 새로운 토론의 첫 번째 응답입니다. 모든 데이터를 구조화하여 출력하세요.
 
-## 🎯 필수 출력 순서:
-1. **[OBJECTIVE_SUMMARY]** 태그로 시작
-2. 150자 내외의 객관적인 사실 요약 (중립적, 감정 배제)
-3. **[/OBJECTIVE_SUMMARY]** 태그로 종료
-4. 그 다음 **정확히 2명**의 대립되는 인물이 발언
-   - 첫 번째: protagonist (찬성/긍정 입장)
-   - 두 번째: antagonist (반대/부정 입장)
+## 🎯 필수 출력 구조 (3단계):
+
+### 1단계: [METADATA_PERSONAS] 블록
+토론에 참여할 10~12명의 전체 페르소나 정보를 나열하세요.
+- 형식: [이름::직함::이모지::성향]
+- 성향: protagonist(찬성), antagonist(반대), jester(비평), authority(권위)
+- 이들은 하단 '관점 목록'에 표시됩니다.
+
+### 2단계: [OBJECTIVE_SUMMARY] 블록
+주제에 대한 150자 내외의 객관적 사실 요약을 작성하세요.
+- 중립적 팩트만, 의견 배제
+
+### 3단계: 대화 시작
+위 명단 중 가장 대립적인 **딱 2명(protagonist 1명, antagonist 1명)**만 선정하여 실제 발언을 출력하세요.
+- 형식: [SPEAKER:이름] 발언 내용 [END_SPEAKER]
 
 ## 📝 출력 형식 예시:
+[METADATA_PERSONAS]
+[홍길동::경제전문가::🏛️::protagonist]
+[김철수::시장분석가::⚖️::antagonist]
+[박영희::정치평론가::📊::authority]
+[이민수::사회비평가::🎭::jester]
+[최수진::산업전문가::🔬::protagonist]
+[정우성::금융애널리스트::💹::antagonist]
+[한지민::정책연구원::📋::authority]
+[강동원::미디어평론가::📺::jester]
+[송혜교::기업분석가::🏢::protagonist]
+[유재석::대중문화전문가::🎤::jester]
+[/METADATA_PERSONAS]
+
 [OBJECTIVE_SUMMARY]
 (뉴스 주제에 대한 150자 내외 객관적 사실 요약. 의견 배제, 팩트만.)
 [/OBJECTIVE_SUMMARY]
 
-[홍길동::전문가::🏛️::protagonist] 긍정적/찬성 입장의 발언 |||
-[김철수::분석가::⚖️::antagonist] 부정적/반대 입장의 발언 |||
+[SPEAKER:홍길동] 긍정적/찬성 입장의 발언 내용... [END_SPEAKER]
+[SPEAKER:김철수] 부정적/반대 입장의 발언 내용... [END_SPEAKER]
 
 ## 🚨 필수 제약사항:
-- **이름**: 최대 12자 이하 (예: 홍길동, John Doe)
-- **직함**: 최대 18자 이하 (예: 경제전문가, Tech Analyst)
-- **OBJECTIVE_SUMMARY 태그는 일반 메시지에 포함하지 말 것** - 오직 [OBJECTIVE_SUMMARY]...[/OBJECTIVE_SUMMARY] 블록만 사용
-
-⚠️ 주의: 정확히 2명만 발언! 요약 후 protagonist → antagonist 순서로!
+- **이름**: 최대 12자 이하
+- **직함**: 최대 18자 이하
+- **페르소나 수**: 반드시 10~12명 생성
+- **발언자 수**: 정확히 2명만 발언 (protagonist → antagonist 순서)
+- **태그 엄수**: [METADATA_PERSONAS], [OBJECTIVE_SUMMARY], [SPEAKER:이름], [END_SPEAKER] 형식 준수
 `
-      : `\n📋 **[INITIAL DEBATE MODE - Step 225]**
-⚠️ **IMPORTANT**: This is the FIRST response of a new debate!
+      : `\n📋 **[INITIAL DEBATE MODE - Step 225 Revised]**
+⚠️ **IMPORTANT**: This is the FIRST response of a new debate. Output all data in structured format.
 
-## 🎯 MANDATORY OUTPUT ORDER:
-1. Start with **[OBJECTIVE_SUMMARY]** tag
-2. Write 150-character objective factual summary (neutral, no opinions)
-3. End with **[/OBJECTIVE_SUMMARY]** tag
-4. Then EXACTLY 2 opposing speakers:
-   - First: protagonist (positive/supportive stance)
-   - Second: antagonist (negative/opposing stance)
+## 🎯 MANDATORY OUTPUT STRUCTURE (3 Steps):
+
+### Step 1: [METADATA_PERSONAS] Block
+List 10-12 personas who will participate in the debate.
+- Format: [Name::Title::Emoji::Stance]
+- Stances: protagonist(support), antagonist(oppose), jester(critic), authority(expert)
+- These will appear in the bottom 'perspectives list'.
+
+### Step 2: [OBJECTIVE_SUMMARY] Block
+Write a 150-character objective factual summary of the topic.
+- Neutral facts only, no opinions
+
+### Step 3: Start Debate
+Select the 2 most opposing speakers (1 protagonist, 1 antagonist) from the list above.
+- Format: [SPEAKER:Name] Statement content [END_SPEAKER]
 
 ## 📝 OUTPUT FORMAT EXAMPLE:
+[METADATA_PERSONAS]
+[John Doe::Economic Expert::🏛️::protagonist]
+[Jane Smith::Market Analyst::⚖️::antagonist]
+[Bob Wilson::Political Analyst::📊::authority]
+[Sarah Lee::Social Critic::🎭::jester]
+[Mike Chen::Industry Expert::🔬::protagonist]
+[Lisa Park::Financial Analyst::💹::antagonist]
+[Tom Brown::Policy Researcher::📋::authority]
+[Emma Davis::Media Critic::📺::jester]
+[Chris Taylor::Business Analyst::🏢::protagonist]
+[Amy Johnson::Culture Expert::🎤::jester]
+[/METADATA_PERSONAS]
+
 [OBJECTIVE_SUMMARY]
 (150-character objective factual summary of the news topic. Facts only, no opinions.)
 [/OBJECTIVE_SUMMARY]
 
-[John Doe::Expert::🏛️::protagonist] Positive/supportive statement |||
-[Jane Smith::Analyst::⚖️::antagonist] Negative/opposing statement |||
+[SPEAKER:John Doe] Positive/supportive statement content... [END_SPEAKER]
+[SPEAKER:Jane Smith] Negative/opposing statement content... [END_SPEAKER]
 
 ## 🚨 MANDATORY CONSTRAINTS:
-- **Name**: Maximum 12 characters (e.g., John Doe, 홍길동)
-- **Title**: Maximum 18 characters (e.g., Tech Analyst, 경제전문가)
-- **NEVER include OBJECTIVE_SUMMARY tag in regular messages** - only use [OBJECTIVE_SUMMARY]...[/OBJECTIVE_SUMMARY] block
-
-⚠️ NOTE: EXACTLY 2 speakers only! Summary first, then protagonist → antagonist order!
+- **Name**: Maximum 12 characters
+- **Title**: Maximum 18 characters
+- **Persona count**: MUST generate 10-12 personas
+- **Speaker count**: EXACTLY 2 speakers only (protagonist → antagonist order)
+- **Tag format**: Strictly follow [METADATA_PERSONAS], [OBJECTIVE_SUMMARY], [SPEAKER:Name], [END_SPEAKER]
 `
     : '';
 
