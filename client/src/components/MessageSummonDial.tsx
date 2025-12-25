@@ -29,7 +29,7 @@ interface MessageSummonDialProps {
   summoningState?: SummoningState | null;
 }
 
-const BASE_ORBIT_RADIUS = 165;
+const BASE_ORBIT_RADIUS = 248;
 
 const COLORS = {
   oppose: { bg: '#FF6B35', border: '#FF8C5A' },
