@@ -4272,13 +4272,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       scrollCountDuringLoadingRef.current = 0;
       setExpandingSpeaker(matchingSpeaker.name);
       
-      // replyTo 컨텍스트 설정 (해당 메시지에 대한 응답임을 표시)
-      setReplyToMessage({
-        id: messageId,
-        agentName: characterName,
-        content: messageContent.slice(0, 100),
-        fullContent: messageContent,
-        themeColor: undefined,
+      // 🎯 Step 223: Reply UI 건너뛰기 - 바로 맨 아래로 스크롤
+      // setReplyToMessage 제거 - 이미 읽은 메시지를 다시 보여줄 필요 없음
+      requestAnimationFrame(() => {
+        chatContainerRef.current?.scrollTo({
+          top: chatContainerRef.current.scrollHeight,
+          behavior: 'smooth'
+        });
       });
       
       expandSpeakerMutation.mutate(matchingSpeaker, {
@@ -4301,7 +4301,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       setIsWaitingForResponse(true);
       isWaitingForResponseRef.current = true;
+      userHasScrolledUpRef.current = false;
+      firstResponseReceivedRef.current = false;
+      const lastMsg = messages[messages.length - 1];
+      responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
+      isProgrammaticScrollRef.current = false;
+      scrollCountDuringLoadingRef.current = 0;
       setExpandingSpeaker(persona.name);
+      
+      // 🎯 Step 223: Reply UI 건너뛰기 - 바로 맨 아래로 스크롤
+      requestAnimationFrame(() => {
+        chatContainerRef.current?.scrollTo({
+          top: chatContainerRef.current.scrollHeight,
+          behavior: 'smooth'
+        });
+      });
+      
       expandSpeakerMutation.mutate(newSpeaker, {
         onSettled: () => {
           // mutation 완료 후 로딩 상태 해제
