@@ -217,7 +217,7 @@ export function MessageSummonDial({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        transition={{ duration: 0.2 }}
+        transition={{ duration: 0.05 }}
         data-testid="radial-summon-backdrop"
       >
         <div 
@@ -237,10 +237,10 @@ export function MessageSummonDial({
           onClick={onClose}
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.9 }}
-          initial={{ rotate: 0, scale: 0 }}
-          animate={{ rotate: 180, scale: 1 }}
-          exit={{ rotate: 0, scale: 0 }}
-          transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+          initial={{ scale: 0.8 }}
+          animate={{ scale: 1 }}
+          exit={{ scale: 0.8 }}
+          transition={{ duration: 0.05 }}
           data-testid="radial-close-button"
         >
           <X className="w-5 h-5 text-cyan-400" />
@@ -255,10 +255,10 @@ export function MessageSummonDial({
             height: 0,
             touchAction: 'none',
           }}
-          initial={{ scale: 0, opacity: 0 }}
+          initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0, opacity: 0 }}
-          transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+          exit={{ scale: 0.8, opacity: 0 }}
+          transition={{ duration: 0.1 }}
           data-testid="radial-summon-container"
         >
           <motion.div
@@ -267,13 +267,13 @@ export function MessageSummonDial({
               rotate: rotation,
               touchAction: 'none',
             }}
-            drag="x"
-            dragConstraints={{ left: 0, right: 0 }}
+            drag="y"
+            dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={0}
             dragMomentum={true}
             dragTransition={{ bounceStiffness: 600, bounceDamping: 20 }}
             onDrag={(_, info) => {
-              rotation.set(rotation.get() + info.delta.x * 0.5);
+              rotation.set(rotation.get() - info.delta.y * 0.8);
             }}
           >
             <motion.div
@@ -283,14 +283,6 @@ export function MessageSummonDial({
                 top: 0,
                 width: 0,
                 height: 0,
-              }}
-              initial={{ scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{
-                type: 'spring',
-                stiffness: 400,
-                damping: 30,
-                delay: 0.03,
               }}
             >
               <WriteOpinionCapsule
@@ -315,14 +307,6 @@ export function MessageSummonDial({
                     top: 0,
                     width: 0,
                     height: 0,
-                  }}
-                  initial={{ scale: 0, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{
-                    type: 'spring',
-                    stiffness: 400,
-                    damping: 30,
-                    delay: 0.03 * (index + 2),
                   }}
                 >
                   <RadialCapsule
