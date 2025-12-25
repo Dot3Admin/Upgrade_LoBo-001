@@ -65,6 +65,54 @@ const getStanceColorScheme = (stance: Persona['stance']) => {
   }
 };
 
+function RadialCapsule({
+  persona,
+  angleDeg,
+  orbitRadius,
+  rotation,
+  colors,
+  onClick,
+}: {
+  persona: Persona;
+  angleDeg: number;
+  orbitRadius: number;
+  rotation: ReturnType<typeof useMotionValue<number>>;
+  colors: { bg: string; border: string; text: string };
+  onClick: () => void;
+}) {
+  const capsuleCounterRotation = useTransform(rotation, (containerRot) => -containerRot - angleDeg);
+
+  return (
+    <motion.div
+      style={{
+        position: 'absolute',
+        transform: `rotate(${angleDeg}deg) translateY(-${orbitRadius}px)`,
+      }}
+    >
+      <motion.button
+        onClick={onClick}
+        className="flex flex-col items-start px-2.5 py-1.5 rounded-lg font-medium text-[10px] whitespace-nowrap
+          shadow-lg hover:shadow-xl transition-shadow"
+        style={{
+          backgroundColor: colors.bg,
+          borderWidth: 2,
+          borderColor: colors.border,
+          color: colors.text,
+          rotate: capsuleCounterRotation,
+          x: '-50%',
+          y: '-50%',
+        }}
+        whileHover={{ scale: 1.1 }}
+        whileTap={{ scale: 0.95 }}
+        data-testid={`radial-node-${persona.name}`}
+      >
+        <span className="font-bold text-[10px] leading-tight">{persona.name}</span>
+        <span className="text-[8px] opacity-80 truncate max-w-[80px] leading-tight">{persona.title}</span>
+      </motion.button>
+    </motion.div>
+  );
+}
+
 export function MessageSummonDial({
   isOpen,
   onClose,
@@ -79,7 +127,6 @@ export function MessageSummonDial({
 }: MessageSummonDialProps) {
   const ORBIT_RADIUS = 110;
   const rotation = useMotionValue(0);
-  const counterRotation = useTransform(rotation, (v) => -v);
 
   const personaNodes = useMemo(() => personas.slice(0, 8), [personas]);
 
@@ -237,33 +284,14 @@ export function MessageSummonDial({
                     delay: 0.03 * (index + 1),
                   }}
                 >
-                  <motion.div
-                    style={{
-                      position: 'absolute',
-                      transform: `rotate(${angleDeg}deg) translateY(-${ORBIT_RADIUS}px)`,
-                    }}
-                  >
-                    <motion.button
-                      onClick={() => handleNodeClick({ type: 'persona', persona })}
-                      className="flex flex-col items-start px-2.5 py-1.5 rounded-lg font-medium text-[10px] whitespace-nowrap
-                        shadow-lg hover:shadow-xl transition-shadow"
-                      style={{
-                        backgroundColor: colors.bg,
-                        borderWidth: 2,
-                        borderColor: colors.border,
-                        color: colors.text,
-                        rotate: counterRotation,
-                        x: '-50%',
-                        y: '-50%',
-                      }}
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.95 }}
-                      data-testid={`radial-node-${persona.name}`}
-                    >
-                      <span className="font-bold text-[10px] leading-tight">{persona.name}</span>
-                      <span className="text-[8px] opacity-80 truncate max-w-[80px] leading-tight">{persona.title}</span>
-                    </motion.button>
-                  </motion.div>
+                  <RadialCapsule
+                    persona={persona}
+                    angleDeg={angleDeg}
+                    orbitRadius={ORBIT_RADIUS}
+                    rotation={rotation}
+                    colors={colors}
+                    onClick={() => handleNodeClick({ type: 'persona', persona })}
+                  />
                 </motion.div>
               );
             })}
