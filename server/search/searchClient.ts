@@ -5611,6 +5611,17 @@ Start the debate now. Always end each statement with "|||"!`;
     if (summaryStartIndex !== -1 && summaryEndIndex !== -1) {
       debateText = debateText.substring(0, summaryStartIndex) + debateText.substring(summaryEndIndex + summaryEndMarker.length);
     }
+    
+    // 🎯 Step 228 FIX: [METADATA_PERSONAS] 블록도 제거 (토론 턴 파싱 방해 방지)
+    const metadataStartMarker = '[METADATA_PERSONAS]';
+    const metadataEndMarker = '[/METADATA_PERSONAS]';
+    const metadataStartIndex = debateText.indexOf(metadataStartMarker);
+    const metadataEndIndex = debateText.indexOf(metadataEndMarker);
+    if (metadataStartIndex !== -1 && metadataEndIndex !== -1 && metadataEndIndex > metadataStartIndex) {
+      debateText = debateText.substring(0, metadataStartIndex) + debateText.substring(metadataEndIndex + metadataEndMarker.length);
+      console.log(`[🎯 Step 228] METADATA_PERSONAS 블록 제거됨`);
+    }
+    
     let suggestedQuestions: string[] = [];
     
     const suggestedQuestionsMarker = '[SUGGESTED_QUESTIONS]';
@@ -5618,8 +5629,10 @@ Start the debate now. Always end each statement with "|||"!`;
     
     if (suggestedQuestionsIndex !== -1) {
       console.log(`\n[LOG] 🔍 [SUGGESTED_QUESTIONS] 블록 감지됨. 파싱을 시작합니다.`);
-      debateText = fullText.substring(0, suggestedQuestionsIndex);
-      const questionsSection = fullText.substring(suggestedQuestionsIndex + suggestedQuestionsMarker.length);
+      // 🎯 Step 228 FIX: debateText에서 찾은 index를 debateText에 적용 (fullText 아님!)
+      // Summary가 이미 제거된 debateText에서 [SUGGESTED_QUESTIONS] 앞까지만 자름
+      const questionsSection = debateText.substring(suggestedQuestionsIndex + suggestedQuestionsMarker.length);
+      debateText = debateText.substring(0, suggestedQuestionsIndex);
       
       console.log(`[🔮 SuggestedQuestions RAW] Section found, parsing...`);
       console.log(`[🔮 SuggestedQuestions RAW] Full section:\n${questionsSection}`);
