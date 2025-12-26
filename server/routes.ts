@@ -7778,6 +7778,49 @@ export async function setupDocumentFix(app: Express) {
           const { generateDebateScenarioStream, generateDebateScenario } = await import('./search/searchClient');
           const { broadcastStreamingChunk } = await import('./broadcast');
           
+          // 🎯 Step 227 FIX: 실시간 언어 감지 - 질문 기반으로 언어 결정 (stale languageCode 무시)
+          let effectiveLanguageCode = 'ko'; // 기본값
+          try {
+            const langDetectResult = await detectLanguage(question.trim());
+            // detectLanguage는 { language: string, confidence: number } 객체 반환
+            const detectedLang = langDetectResult?.language;
+            const confidence = langDetectResult?.confidence || 0;
+            
+            // 감지된 언어를 무조건 사용 (stale languageCode 오버라이드)
+            if (detectedLang && confidence >= 0.5) {
+              // 언어 코드 정규화: 소문자 변환 + 로케일 접미사 제거 + ISO 코드 매핑
+              const normalizedLang = detectedLang.toLowerCase().split(/[\s\(\-]/)[0].trim();
+              
+              // ISO 코드 매핑
+              const langMap: Record<string, string> = {
+                'english': 'en', 'en': 'en',
+                'korean': 'ko', 'ko': 'ko', '한국어': 'ko',
+                'japanese': 'ja', 'ja': 'ja', '日本語': 'ja',
+                'chinese': 'zh', 'zh': 'zh', '中文': 'zh',
+                'german': 'de', 'de': 'de',
+                'french': 'fr', 'fr': 'fr',
+                'spanish': 'es', 'es': 'es'
+              };
+              
+              effectiveLanguageCode = langMap[normalizedLang] || normalizedLang;
+              console.log(`[🌍 Step 227] 질문 언어 감지: ${detectedLang} → normalized: ${normalizedLang} → ${effectiveLanguageCode} (신뢰도: ${confidence})`);
+            } else {
+              effectiveLanguageCode = languageCode || 'ko';
+              console.log(`[🌍 Step 227] 언어 감지 신뢰도 낮음 (${confidence}), fallback: ${effectiveLanguageCode}`);
+            }
+          } catch (langDetectError) {
+            effectiveLanguageCode = languageCode || 'ko';
+            console.warn(`[🌍 Step 227] 언어 감지 에러, fallback: ${effectiveLanguageCode}`, langDetectError);
+          }
+          
+          // 최종 검증: 지원되는 언어 코드인지 확인
+          const supportedCodes = ['ko', 'en', 'ja', 'zh', 'de', 'fr', 'es'];
+          if (!supportedCodes.includes(effectiveLanguageCode)) {
+            console.warn(`[🌍 Step 227] 지원되지 않는 언어 코드 "${effectiveLanguageCode}", fallback to ko`);
+            effectiveLanguageCode = 'ko';
+          }
+          console.log(`[🌍 Step 227] 최종 응답 언어: ${effectiveLanguageCode}`);
+          
           // 🎯 Step 225: 초기 대화 모드 - isInitialDebateEarly 사용 (캐시 체크 전에 이미 계산됨)
           const isInitialDebate = isInitialDebateEarly;
           console.log(`[🎯 Step 225 DEBUG] isInitialDebate=${isInitialDebate} (from early check)`);
@@ -8114,7 +8157,7 @@ export async function setupDocumentFix(app: Express) {
               knowledgeContext.length > 0 ? knowledgeContext : undefined,
               conversationHistory.length > 0 ? conversationHistory : undefined,
               { 
-                languageCode,
+                languageCode: effectiveLanguageCode,  // 🎯 Step 227: 실시간 감지된 언어 사용
                 searchQuery: effectiveSearchQuery || undefined,  // 🔧 Step 200: Use effectiveSearchQuery (originalTopic for follow-ups)
                 displayTopic: displayTopic || undefined,  // 🎯 Dual-Track: Use AI hook for persona
                 isUrgent,  // 🚨 Step 121: Market anomaly detected - use "속보" tone
@@ -8158,7 +8201,8 @@ export async function setupDocumentFix(app: Express) {
                     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
                     const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
                     
-                    const completionPrompt = languageCode === 'ko'
+                    // 🎯 Step 227: effectiveLanguageCode 사용 (stale languageCode 대신)
+                    const completionPrompt = effectiveLanguageCode === 'ko'
                       ? `다음 문장을 자연스럽게 완성하세요. 잘린 부분만 추가하여 완전한 문장으로 만드세요:
 "${message}"
 
@@ -8192,7 +8236,8 @@ Output only the completed full sentence.`;
                       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
                       const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
                       
-                      const regeneratePrompt = languageCode === 'ko'
+                      // 🎯 Step 227: effectiveLanguageCode 사용
+                      const regeneratePrompt = effectiveLanguageCode === 'ko'
                         ? `주제: ${contextualQuestion}
 
 화자 "${turn.name}"의 입장에서 2-3문장으로 의견을 작성하세요.
@@ -8224,7 +8269,8 @@ Example: I think this issue has merit. The data supports this conclusion.`;
                   if (!completionSucceeded) {
                     console.error(`[🚨 Step 225] 턴 #${i+1} "${turn.name}" 복구 완전 실패 - 이 턴 건너뜀`);
                     // 잘린 콘텐츠 대신 기본 메시지로 대체
-                    const defaultMessage = languageCode === 'ko'
+                    // 🎯 Step 227: effectiveLanguageCode 사용
+                    const defaultMessage = effectiveLanguageCode === 'ko'
                       ? `이 주제에 대해 신중한 검토가 필요합니다. 다양한 관점에서 분석해야 합니다.`
                       : `This topic requires careful consideration. It should be analyzed from multiple perspectives.`;
                     turn.message = defaultMessage;
@@ -8337,7 +8383,7 @@ Example:
               knowledgeContext.length > 0 ? knowledgeContext : undefined,
               conversationHistory.length > 0 ? conversationHistory : undefined,
               { 
-                languageCode,
+                languageCode: effectiveLanguageCode,  // 🎯 Step 227: 실시간 감지된 언어 사용
                 searchQuery: effectiveSearchQuery || undefined,  // 🔧 Step 200: Use effectiveSearchQuery (originalTopic for follow-ups)
                 displayTopic: displayTopic || undefined,
                 isUrgent,  // 🚨 Step 121: Fallback path also needs urgent mode

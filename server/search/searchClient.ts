@@ -4865,12 +4865,19 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
   
   const isKoreanLang = responseLanguage === 'ko' || responseLanguage === 'korean';
   
+  // 🎯 Step 227: 언어 일관성 강화 - 질문 언어 감지 기반 동적 지침
   const languageHeader = isKoreanLang
-    ? `🌐 **[LANGUAGE SYNC]** 모든 캐릭터는 반드시 한국어로 답변해야 한다.`
-    : `🌐 **[MANDATORY LANGUAGE RULE]** 
+    ? `🌐 **[LANGUAGE SYNC - CRITICAL]** 
+⚠️ 모든 캐릭터는 반드시 한국어로만 답변해야 한다.
+❌ 영어로 답변 금지! 모든 대화는 한국어로!
+✅ 새로 소환된 캐릭터도 한국어로만 발언해야 한다.`
+    : `🌐 **[MANDATORY LANGUAGE RULE - CRITICAL]** 
 ⚠️ CRITICAL: ALL characters MUST respond ONLY in **${targetLanguageName}**. 
 ❌ NEVER use Korean (한국어) for any response content.
-✅ Use ${targetLanguageName} for ALL speaker dialogue.`;
+❌ NEVER switch to Korean mid-conversation.
+✅ Use ${targetLanguageName} for ALL speaker dialogue.
+✅ Newly summoned characters MUST also respond in ${targetLanguageName}.
+✅ Maintain language consistency throughout the entire conversation.`;
 
   // 🎯 Step 185: US Stock Mode - 한글 발음표기 (직책) 형식으로 출력 (아바타 아래에 직책 표시)
   const usStockModeHeader = (usTickerForLang && isKoreanLang)
@@ -6066,17 +6073,20 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
   
   const isKoreanLangFallback = responseLanguage === 'ko' || responseLanguage === 'korean';
   
+  // 🎯 Step 227: 언어 일관성 강화 - 새로 소환된 캐릭터도 동일 언어 사용
   const languageHeader = isKoreanLangFallback
-    ? `🌐 **[LANGUAGE SYNC]** 모든 캐릭터는 반드시 한국어로 답변해야 한다.
-    - ⚠️ **한국 인물은 영어 캐치프레이즈 절대 금지!**
-    - 윤석열/이재명 등 한국 정치인: "Fake News!" → "가짜 뉴스입니다!", "Wait!" → "잠깐만요!"
-    - 영어 허용 대상: 트럼프, 머스크 등 외국인만`
-    : `🌐 **[MANDATORY LANGUAGE RULE]**
+    ? `🌐 **[LANGUAGE SYNC - CRITICAL]** 
+⚠️ 모든 캐릭터는 반드시 한국어로만 답변해야 한다.
+❌ 영어로 답변 금지! 모든 대화는 한국어로!
+✅ 새로 소환된 캐릭터도 한국어로만 발언해야 한다.
+⚠️ 한국 인물은 영어 캐치프레이즈 절대 금지!`
+    : `🌐 **[MANDATORY LANGUAGE RULE - CRITICAL]**
 ⚠️ CRITICAL: ALL characters MUST respond ONLY in **${targetLanguageName}**. 
 ❌ NEVER use Korean (한국어) for any dialogue or response content.
+❌ NEVER switch to Korean mid-conversation.
 ✅ Use ${targetLanguageName} for ALL speaker statements without exception.
-- English speakers (Trump, Musk, etc.): Respond naturally in English
-- Non-English speakers: Respond in ${targetLanguageName} translation`;
+✅ Newly summoned characters MUST also respond in ${targetLanguageName}.
+✅ Maintain language consistency throughout the entire conversation.`;
 
   // 🎯 Step 185: US Stock Mode - 한글 발음표기 (직책) 형식으로 출력 (아바타 아래에 직책 표시)
   const usStockModeHeader = (usTickerForLang && isKoreanLangFallback)
