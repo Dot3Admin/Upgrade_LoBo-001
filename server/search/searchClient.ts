@@ -5730,6 +5730,8 @@ Start the debate now. Always end each statement with "|||"!`;
       cleaned = cleaned.replace(/^text\s*\n/i, '').replace(/^text\s{2,}/i, '');
       
       return cleaned
+        // 🎯 Step 229: "SPEAKER:Name:" 접두사 제거 (메시지 시작 부분)
+        .replace(/^SPEAKER:[^:]+:\s*/gi, '')
         // 깨진 SPEAKER 태그 제거 ([SPEAKER, [SPEAKER**, **[SPEAKER 등)
         .replace(/\*{0,2}\[SPEAKER\*{0,2}/gi, '')
         .replace(/\[\/SPEAKER\]/gi, '')
