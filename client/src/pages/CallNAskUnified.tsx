@@ -7554,7 +7554,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               key={`sheet-question-${idx}`}
                               onClick={() => {
                                 if (!sendMessageMutation.isPending && !isWaitingForResponse) {
-                                  handleSelectQuestion(question, false);
+                                  // 🎯 Step 229 Fix: 질문 선택 시 바로 전송 (handleSelectQuestion 대신 submitQuestion 사용)
+                                  submitQuestion(question, false);
                                   setShowSuggestedQuestionsSheet(false);
                                 }
                               }}
