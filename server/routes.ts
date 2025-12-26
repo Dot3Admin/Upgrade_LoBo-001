@@ -6242,6 +6242,26 @@ export async function setupDocumentFix(app: Express) {
       const groupChat = await storage.getGroupChat(groupChatId);
       const newsCardSnapshot = groupChat?.newsCardSnapshot || null;
       
+      // 🎯 Step 230: debateCache에서 suggestedQuestions 가져오기 (SSE 연결 실패 시 fallback)
+      let cachedSuggestedQuestions: string[] = [];
+      try {
+        // 첫 번째 user 메시지를 찾아 질문으로 사용
+        const userMessages = messages.filter(m => m.role === 'user');
+        if (userMessages.length > 0) {
+          const firstQuestion = userMessages[0].content;
+          const sourceUrl = (newsCardSnapshot as any)?.url || null;
+          const languageCode = (newsCardSnapshot as any)?.languageCode || 'en';
+          
+          const cachedDebate = await debateCacheService.get(sourceUrl, firstQuestion, languageCode);
+          if (cachedDebate?.suggestedQuestions && cachedDebate.suggestedQuestions.length > 0) {
+            cachedSuggestedQuestions = cachedDebate.suggestedQuestions;
+            console.log(`[🎯 Step 230] Found ${cachedSuggestedQuestions.length} suggestedQuestions in debateCache`);
+          }
+        }
+      } catch (e) {
+        console.log('[🎯 Step 230] debateCache lookup failed:', e);
+      }
+      
       // 메시지에 발신자/에이전트 정보 추가
       const messagesWithDetails = await Promise.all(
         messages.map(async (message) => {
@@ -6281,6 +6301,12 @@ export async function setupDocumentFix(app: Express) {
       if (newsCardSnapshot && messagesWithDetails.length > 0) {
         // 첫 번째 메시지에 _meta 필드 추가 (클라이언트에서 감지 후 제거)
         (messagesWithDetails[0] as any)._newsCardSnapshot = newsCardSnapshot;
+      }
+      
+      // 🎯 Step 230: debateCache에서 가져온 suggestedQuestions를 첫 번째 메시지에 주입
+      if (cachedSuggestedQuestions.length > 0 && messagesWithDetails.length > 0) {
+        (messagesWithDetails[0] as any)._cachedSuggestedQuestions = cachedSuggestedQuestions;
+        console.log(`[🎯 Step 230] Injected ${cachedSuggestedQuestions.length} suggestedQuestions into API response`);
       }
       
       res.json(messagesWithDetails);

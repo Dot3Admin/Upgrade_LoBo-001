@@ -2716,6 +2716,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setHasNoSearchResults(false);
     }
     
+    // 🎯 Step 230: debateCache에서 가져온 suggestedQuestions 복원 (SSE 연결 실패 시 fallback)
+    // _cachedSuggestedQuestions가 있고, currentSuggestedQuestions가 비어있으면 적용
+    if (firstMessage?._cachedSuggestedQuestions && Array.isArray(firstMessage._cachedSuggestedQuestions)) {
+      const cachedQuestions = firstMessage._cachedSuggestedQuestions as string[];
+      if (cachedQuestions.length > 0) {
+        // 현재 suggestedQuestions가 비어있거나 hierarchical questions가 아닌 경우에만 적용
+        if (!hierarchicalQuestionsActiveRef.current) {
+          console.log(`[🎯 Step 230] Applying ${cachedQuestions.length} suggestedQuestions from debateCache fallback`);
+          setCurrentSuggestedQuestions(cachedQuestions);
+        }
+      }
+    }
+    
     // 가장 최근 AI 메시지의 analysisResult에서 동적 질문 정보 추출
     const latestAiMessage = messages
       .filter((m: Message) => m.agentId && m.analysisResult)
