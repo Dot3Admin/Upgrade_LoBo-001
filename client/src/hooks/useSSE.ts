@@ -1,6 +1,7 @@
 import { useEffect, useRef, useReducer } from 'react';
 import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { SYSTEM_TAGS } from '@/constants/summonConfig';
 
 interface MessageWithSequence {
   groupChatId: number;
@@ -143,11 +144,11 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
             .replace(/^SPEAKER:/i, '')           // 시작 부분의 SPEAKER: 제거
             .replace(/SPEAKER:/gi, '')           // 어디서든 SPEAKER: 제거
             .replace(/\[SPEAKER:([^\]]*)\]/g, '$1')  // [SPEAKER:Name] → Name 추출
-            .replace(/\[END_SPEAKER\]/g, '')
-            .replace(/\[METADATA_PERSONAS\]/g, '')
-            .replace(/\[\/METADATA_PERSONAS\]/g, '')
-            .replace(/\[OBJECTIVE_SUMMARY\]/g, '')
-            .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+            .replace(new RegExp(SYSTEM_TAGS.END_SPEAKER.replace(/[[\]]/g, '\\$&'), 'g'), '')
+            .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
+            .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
+            .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
+            .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
             .trim();
           
           // 🎯 Step 225: 시스템 태그만 남은 이름이면 스킵

@@ -2,6 +2,7 @@ import { db } from "../db";
 import { debateCache, type DebateCache, type InsertDebateCache } from "@shared/schema";
 import { eq, and, gt, sql } from "drizzle-orm";
 import crypto from "crypto";
+import { SYSTEM_TAGS, SYSTEM_TAG_NAMES, PERSONA_CONFIG } from "@shared/constants";
 
 interface DebateMessage {
   role: string;
@@ -178,7 +179,12 @@ export class DebateCacheService {
     isInitialDebate?: boolean
   ): Promise<void> {
     // 🎯 Step 225: 시스템 태그가 포함된 speaker 이름은 항상 거부 (모든 캐시 경로에서)
-    const systemTagPatterns = ['METADATA_PERSONAS', 'OBJECTIVE_SUMMARY', 'SPEAKER:', '[SPEAKER:', '[END_SPEAKER]'];
+    const systemTagPatterns = [
+      ...SYSTEM_TAG_NAMES,
+      'SPEAKER:',
+      SYSTEM_TAGS.SPEAKER_PREFIX,
+      SYSTEM_TAGS.END_SPEAKER
+    ];
     const hasSystemTagInSpeakers = speakerNames.some(name => 
       systemTagPatterns.some(tag => name.includes(tag))
     );
