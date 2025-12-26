@@ -1,7 +1,7 @@
 import { useEffect, useRef, useReducer } from 'react';
 import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { SYSTEM_TAGS } from '@/constants/summonConfig';
+import { cleanAgentName, isValidAgentName } from '@/utils/streamParser';
 
 interface MessageWithSequence {
   groupChatId: number;
@@ -138,21 +138,11 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           // 🎬 실시간 타이핑: 부분 응답 수신
           const { groupChatId, agentId, agentIcon, agentColor, partialContent, userTurnId } = data;
           
-          // 🎯 Step 225 FIX: agentName에서 시스템 태그 제거
-          let agentName = data.agentName || '';
-          agentName = agentName
-            .replace(/^SPEAKER:/i, '')           // 시작 부분의 SPEAKER: 제거
-            .replace(/SPEAKER:/gi, '')           // 어디서든 SPEAKER: 제거
-            .replace(/\[SPEAKER:([^\]]*)\]/g, '$1')  // [SPEAKER:Name] → Name 추출
-            .replace(new RegExp(SYSTEM_TAGS.END_SPEAKER.replace(/[[\]]/g, '\\$&'), 'g'), '')
-            .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
-            .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
-            .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
-            .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
-            .trim();
+          // 🎯 Step 225 FIX: agentName에서 시스템 태그 제거 (streamParser 사용)
+          const agentName = cleanAgentName(data.agentName || '');
           
           // 🎯 Step 225: 시스템 태그만 남은 이름이면 스킵
-          if (!agentName || agentName.startsWith('[') || agentName.length < 2) {
+          if (!isValidAgentName(agentName)) {
             console.log(`[🚫 SSE SKIP] 시스템 태그 이름 스킵: ${data.agentName}`);
             return;
           }
