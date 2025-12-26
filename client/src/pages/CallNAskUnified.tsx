@@ -6262,10 +6262,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 .replace(/\[END_SPEAKER\]/g, '')
                 .replace(/\[\/METADATA_PERSONAS\]/g, '')
                 .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
-                // 🎯 Step 226: "SPEAKER: Name:" 형태의 접두사 제거 (이름표와 중복 방지)
-                .replace(/^SPEAKER:\s*[^:]+:\s*/i, '')
-                // 🎯 Step 226: "Name:" 형태의 접두사도 제거 (화자 이름이 본문에 포함된 경우)
-                .replace(/^[A-Za-z\s\.\-']+:\s+(?=[A-Z])/g, '')
+                // 🎯 Step 226 강화: "SPEAKER:Name:" 또는 "SPEAKER: Name:" 모든 형태 제거
+                .replace(/^SPEAKER:\s*[^:]*:\s*/i, '')
+                // 🎯 Step 226 강화: "Name:" 형태 제거 (대문자로 시작하는 이름 패턴)
+                .replace(/^[A-Z][A-Za-z\s\.\-']*:\s*/g, '')
                 .trim();
               
               // 메시지 객체에 정리된 이름과 content 적용 (렌더링 전용)
