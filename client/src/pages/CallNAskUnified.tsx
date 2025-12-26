@@ -6254,6 +6254,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               }
               
               // 🎯 Step 225 FIX: 메시지 content에서도 시스템 태그 제거
+              // 🎯 Step 226: "SPEAKER: 이름:" 접두사 중복 제거 강화
               const cleanContent = contentRaw
                 .replace(/\[METADATA_PERSONAS\][\s\S]*?\[\/METADATA_PERSONAS\]/g, '')
                 .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]/g, '')
@@ -6261,6 +6262,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 .replace(/\[END_SPEAKER\]/g, '')
                 .replace(/\[\/METADATA_PERSONAS\]/g, '')
                 .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+                // 🎯 Step 226: "SPEAKER: Name:" 형태의 접두사 제거 (이름표와 중복 방지)
+                .replace(/^SPEAKER:\s*[^:]+:\s*/i, '')
+                // 🎯 Step 226: "Name:" 형태의 접두사도 제거 (화자 이름이 본문에 포함된 경우)
+                .replace(/^[A-Za-z\s\.\-']+:\s+(?=[A-Z])/g, '')
                 .trim();
               
               // 메시지 객체에 정리된 이름과 content 적용 (렌더링 전용)
