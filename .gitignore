@@ -1,6 +1,9 @@
 node_modules
 dist
 .DS_Store
+
+# Archive backups (excluded from AI context)
+_archive_backups/
 server/public
 vite.config.ts.*
 *.tar.gz
