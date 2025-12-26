@@ -52,6 +52,7 @@ import {
   trackSuggestedQuestionSubmit,
   trackPageView,
 } from "@/lib/analyticsTracker";
+import { SYSTEM_TAGS, SYSTEM_TAG_NAMES } from "@/constants/summonConfig";
 
 interface Agent {
   id: number;
@@ -344,11 +345,11 @@ const parseCharacterForAvatar = (fullName: string): { displayName: string; role:
   let cleanedFullName = fullName
     .replace(/^SPEAKER:/i, '')
     .replace(/\[SPEAKER:[^\]]*\]/g, '')
-    .replace(/\[END_SPEAKER\]/g, '')
-    .replace(/\[METADATA_PERSONAS\]/g, '')
-    .replace(/\[\/METADATA_PERSONAS\]/g, '')
-    .replace(/\[OBJECTIVE_SUMMARY\]/g, '')
-    .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+    .replace(new RegExp(SYSTEM_TAGS.END_SPEAKER.replace(/[[\]]/g, '\\$&'), 'g'), '')
+    .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
+    .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
+    .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
+    .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
     .trim();
   
   // 괄호 안의 역할 추출
@@ -1368,10 +1369,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // 🎯 Step 225: 시스템 태그가 포함된 이름 필터링
         const cleanPersonas = personas.filter(p => {
           const name = p.name || '';
-          if (name.includes('METADATA_PERSONAS')) return false;
-          if (name.includes('OBJECTIVE_SUMMARY')) return false;
-          if (name.includes('[SPEAKER:')) return false;
-          if (name.includes('[END_SPEAKER]')) return false;
+          if (SYSTEM_TAG_NAMES.some(tag => name.includes(tag))) return false;
+          if (name.includes(SYSTEM_TAGS.SPEAKER_PREFIX)) return false;
+          if (name.includes(SYSTEM_TAGS.END_SPEAKER)) return false;
           if (name.startsWith('SPEAKER:')) return false;
           if (name.includes('[/')) return false;
           return name.length >= 2;
@@ -6230,19 +6230,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               const isMetadataPersonasMessage = 
                 agentNameRaw === 'METADATA_PERSONAS' ||
                 agentNameRaw.includes('METADATA_PERSONAS') ||
-                contentRaw.includes('[METADATA_PERSONAS]') ||
-                contentRaw.includes('[/METADATA_PERSONAS]');
+                contentRaw.includes(SYSTEM_TAGS.METADATA_PERSONAS_START) ||
+                contentRaw.includes(SYSTEM_TAGS.METADATA_PERSONAS_END);
               
               const isObjectiveSummaryMessage = 
                 agentNameRaw === 'OBJECTIVE_SUMMARY' ||
                 agentNameRaw.includes('OBJECTIVE_SUMMARY') ||
-                contentRaw.includes('[OBJECTIVE_SUMMARY]') ||
-                contentRaw.includes('[/OBJECTIVE_SUMMARY]');
+                contentRaw.includes(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START) ||
+                contentRaw.includes(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END);
               
               const isSpeakerTagOnly = 
                 agentNameRaw.startsWith('SPEAKER:') ||
-                agentNameRaw.includes('[SPEAKER:') ||
-                agentNameRaw.includes('[END_SPEAKER]');
+                agentNameRaw.includes(SYSTEM_TAGS.SPEAKER_PREFIX) ||
+                agentNameRaw.includes(SYSTEM_TAGS.END_SPEAKER);
               
               if (isMetadataPersonasMessage || isObjectiveSummaryMessage) {
                 console.log('[🚫 Step 225] 시스템 태그 메시지 렌더링 스킵:', agentNameRaw || contentRaw.slice(0, 30));
@@ -6253,11 +6253,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               const cleanAgentName = agentNameRaw
                 .replace(/^SPEAKER:/i, '')
                 .replace(/\[SPEAKER:[^\]]*\]/g, '')
-                .replace(/\[END_SPEAKER\]/g, '')
-                .replace(/\[METADATA_PERSONAS\]/g, '')
-                .replace(/\[\/METADATA_PERSONAS\]/g, '')
-                .replace(/\[OBJECTIVE_SUMMARY\]/g, '')
-                .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+                .replace(new RegExp(SYSTEM_TAGS.END_SPEAKER.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
                 .trim();
               
               // 정리 후 빈 이름이면 스킵
@@ -6269,12 +6269,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               // 🎯 Step 225 FIX: 메시지 content에서도 시스템 태그 제거
               // 🎯 Step 226: "SPEAKER: 이름:" 접두사 중복 제거 강화
               const cleanContent = contentRaw
-                .replace(/\[METADATA_PERSONAS\][\s\S]*?\[\/METADATA_PERSONAS\]/g, '')
-                .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]/g, '')
+                .replace(new RegExp(`${SYSTEM_TAGS.METADATA_PERSONAS_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.METADATA_PERSONAS_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
+                .replace(new RegExp(`${SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
                 .replace(/\[SPEAKER:[^\]]*\]/g, '')
-                .replace(/\[END_SPEAKER\]/g, '')
-                .replace(/\[\/METADATA_PERSONAS\]/g, '')
-                .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+                .replace(new RegExp(SYSTEM_TAGS.END_SPEAKER.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
                 // 🎯 Step 226 강화: "SPEAKER:Name:" 또는 "SPEAKER: Name:" 모든 형태 제거
                 .replace(/^SPEAKER:\s*[^:]*:\s*/i, '')
                 // 🎯 Step 226 강화: "Name:" 형태 제거 (대문자로 시작하는 이름 패턴)
@@ -6291,11 +6291,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 const fallbackName = (message.agentName || '')
                   .replace(/^SPEAKER:/i, '')
                   .replace(/\[SPEAKER:[^\]]*\]/g, '')
-                  .replace(/\[END_SPEAKER\]/g, '')
-                  .replace(/\[METADATA_PERSONAS\]/g, '')
-                  .replace(/\[\/METADATA_PERSONAS\]/g, '')
-                  .replace(/\[OBJECTIVE_SUMMARY\]/g, '')
-                  .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
+                  .replace(new RegExp(SYSTEM_TAGS.END_SPEAKER.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                  .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                  .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                  .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                  .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
                   .trim();
                 // 정리된 폴백도 시스템 태그를 포함하면 빈 문자열 반환
                 if (fallbackName.startsWith('[') || fallbackName.includes('SPEAKER')) {
@@ -6576,9 +6576,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       let cleanContent = message.content;
                       // 🎯 Step 225 Fix: 시스템 태그 완전 제거
                       cleanContent = cleanContent
-                        .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]/g, '')
-                        .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
-                        .replace(/\[OBJECTIVE_SUMMARY\]/g, '')
+                        .replace(new RegExp(`${SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
+                        .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                        .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
                         .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Icon::Role] 패턴 제거
                         .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Role] 패턴 제거
                         .replace(/\[[^\]]+::[^\]]+\]/g, ''); // [Name::Role] 패턴 제거
@@ -7259,12 +7259,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       .filter(speaker => {
                         // 🎯 Step 225: 시스템 태그 완전 필터링
                         const name = speaker.name || '';
-                        if (name === 'OBJECTIVE_SUMMARY') return false;
-                        if (name === 'METADATA_PERSONAS') return false;
-                        if (name.includes('METADATA_PERSONAS')) return false;
-                        if (name.includes('OBJECTIVE_SUMMARY')) return false;
-                        if (name.includes('[SPEAKER:')) return false;
-                        if (name.includes('[END_SPEAKER]')) return false;
+                        if (SYSTEM_TAG_NAMES.some(tag => name.includes(tag))) return false;
+                        if (name.includes(SYSTEM_TAGS.SPEAKER_PREFIX)) return false;
+                        if (name.includes(SYSTEM_TAGS.END_SPEAKER)) return false;
                         if (name.includes('[/')) return false;
                         if (name.startsWith('SPEAKER:')) return false;
                         if (name.length < 2) return false;
