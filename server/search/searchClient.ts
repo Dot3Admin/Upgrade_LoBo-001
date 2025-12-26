@@ -5721,10 +5721,15 @@ Start the debate now. Always end each statement with "|||"!`;
     
     // 🎯 Step 228: 메시지 정리 함수 - 마크다운 코드 블록, 깨진 SPEAKER 태그 제거
     const cleanMessage = (msg: string): string => {
-      return msg
-        // 마크다운 코드 블록 제거 (```text, ```json 등)
+      let cleaned = msg
+        // 마크다운 코드 블록 제거 (```text, ```json 등) + 뒤따르는 "text\n" 패턴
         .replace(/```[a-zA-Z]*\n?/g, '')
-        .replace(/```/g, '')
+        .replace(/```/g, '');
+      
+      // 코드 펜스 제거 후 시작 부분에 "text\n" 또는 "text " 남은 경우만 제거
+      cleaned = cleaned.replace(/^text\s*\n/i, '').replace(/^text\s{2,}/i, '');
+      
+      return cleaned
         // 깨진 SPEAKER 태그 제거 ([SPEAKER, [SPEAKER**, **[SPEAKER 등)
         .replace(/\*{0,2}\[SPEAKER\*{0,2}/gi, '')
         .replace(/\[\/SPEAKER\]/gi, '')
@@ -5738,7 +5743,6 @@ Start the debate now. Always end each statement with "|||"!`;
         .replace(/^\*{1,2}[🗨️💬🎤]+\*{0,2}\s*/g, '')
         // 이상한 백틱 제거
         .replace(/^[`]+/g, '')
-        .replace(/^text\s+/i, '')
         // 앞뒤 공백 정리
         .trim();
     };
@@ -5772,10 +5776,12 @@ Start the debate now. Always end each statement with "|||"!`;
         const fullMatch = trimmed.match(/^\[([^:\]]+)::([^:\]]+)::([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
         if (fullMatch) {
           const [, name, title, icon, role, message] = fullMatch;
+          const cleanedMsg = cleanMessage(message);
+          if (!cleanedMsg) continue;
           turns.push({
             role: roleMapping[role.trim()] || 'protagonist',
             name: name.trim(),
-            message: message.trim(),
+            message: cleanedMsg,
             speaker_icon: icon.trim() || '💬',
             speaker_title: title.trim(),
             metadata: { type: 'grounded' }
@@ -5788,10 +5794,12 @@ Start the debate now. Always end each statement with "|||"!`;
         if (threeFieldMatch) {
           const [, name, titleOrIcon, role, message] = threeFieldMatch;
           const hasEmoji = /[\p{Emoji}]/u.test(titleOrIcon);
+          const cleanedMsg = cleanMessage(message);
+          if (!cleanedMsg) continue;
           turns.push({
             role: roleMapping[role.trim()] || 'protagonist',
             name: name.trim(),
-            message: message.trim(),
+            message: cleanedMsg,
             speaker_icon: hasEmoji ? titleOrIcon.trim() : '💬',
             speaker_title: hasEmoji ? '' : titleOrIcon.trim(),
             metadata: { type: 'grounded' }
@@ -5803,10 +5811,12 @@ Start the debate now. Always end each statement with "|||"!`;
         const twoFieldMatch = trimmed.match(/^\[([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
         if (twoFieldMatch) {
           const [, name, role, message] = twoFieldMatch;
+          const cleanedMsg = cleanMessage(message);
+          if (!cleanedMsg) continue;
           turns.push({
             role: roleMapping[role.trim()] || 'protagonist',
             name: name.trim(),
-            message: message.trim(),
+            message: cleanedMsg,
             speaker_icon: '💬',
             metadata: { type: 'grounded' }
           });
@@ -5816,10 +5826,12 @@ Start the debate now. Always end each statement with "|||"!`;
         // 패턴 4: [이름] 형식 (이름만)
         const nameOnlyMatch = trimmed.match(/^\[([^\]]+)\]\s*(.+)$/s);
         if (nameOnlyMatch) {
+          const cleanedMsg = cleanMessage(nameOnlyMatch[2]);
+          if (!cleanedMsg) continue;
           turns.push({
             role: 'protagonist',
             name: nameOnlyMatch[1].trim(),
-            message: nameOnlyMatch[2].trim(),
+            message: cleanedMsg,
             speaker_icon: '💬',
             metadata: { type: 'grounded' }
           });
@@ -5829,12 +5841,12 @@ Start the debate now. Always end each statement with "|||"!`;
         // 패턴 5: "이름: 내용" 형식 (심플) - 길이 제한 제거
         const simpleMatch = trimmed.match(/^([^:]{1,30}):\s*(.*)$/s);
         if (simpleMatch) {
-          const messagePart = simpleMatch[2].trim();
-          if (messagePart) {
+          const cleanedMsg = cleanMessage(simpleMatch[2]);
+          if (cleanedMsg) {
             turns.push({
               role: 'protagonist',
               name: simpleMatch[1].trim(),
-              message: messagePart,
+              message: cleanedMsg,
               speaker_icon: '💬',
               metadata: { type: 'grounded' }
             });
