@@ -2421,6 +2421,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   };
   
+  // 🔓 언어 잠금 해제 함수
+  const clearLanguageLock = async (groupChatId: number) => {
+    try {
+      await fetch(`/api/callnask/language-lock/${groupChatId}`, { method: 'DELETE' });
+      console.log(`[🔓 Language Lock] Cleared for groupChatId=${groupChatId}`);
+    } catch (error) {
+      console.error('[🔓 Language Lock] Clear failed:', error);
+    }
+  };
+
   // 🏠 새 대화 시작 mutation
   // 🎯 Step 211: showToast 변수 추가 - handleGoHome에서는 토스트 표시 안함
   const resetChatMutation = useMutation({
@@ -2430,6 +2440,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 🛑 Step 122: 비동기 mutation 캐시 업데이트 방지 플래그
       isResettingRef.current = true;
       console.log('[🛑 Step 122] isResettingRef set to TRUE - blocking async cache updates');
+      
+      // 🔓 언어 잠금 해제 (새 대화 시작 전)
+      if (localGroupChatId) {
+        await clearLanguageLock(localGroupChatId);
+      }
       
       const response = await fetch(`/api/embed/${embedCode}/messages`, {
         method: 'DELETE',
@@ -2516,6 +2531,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       isComponentMountedRef.current = false;
       // 진행 중인 모든 스트리밍 요청 취소
       abortAllRequests();
+      // 🔓 페이지 이탈 시 언어 잠금 해제
+      if (groupChatIdRef.current) {
+        fetch(`/api/callnask/language-lock/${groupChatIdRef.current}`, { method: 'DELETE' })
+          .catch(() => {});
+      }
     };
   }, []);
   

@@ -15280,6 +15280,17 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     }
   });
   
+  // 🔓 DELETE /api/callnask/language-lock/:groupChatId - 언어 잠금 해제
+  app.delete('/api/callnask/language-lock/:groupChatId', (req, res) => {
+    const groupChatId = parseInt(req.params.groupChatId, 10);
+    if (isNaN(groupChatId)) {
+      return res.status(400).json({ message: 'Invalid groupChatId' });
+    }
+    debateCacheService.clearLanguageLock(groupChatId);
+    console.log(`[🔓 Language Lock] Cleared for groupChatId=${groupChatId}`);
+    res.json({ success: true });
+  });
+
   // 🔀 POST /api/callnask/fork/:embedCode - 토론 세션 Fork (메시지 포함 독립 복사)
   // 공유 링크로 들어온 사람이 자신만의 독립 세션을 생성할 수 있도록 함
   app.post('/api/callnask/fork/:embedCode', async (req, res) => {

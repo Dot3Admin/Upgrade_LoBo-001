@@ -21,14 +21,15 @@ export function cleanAgentName(rawName: string): string {
   if (!rawName) return '';
   
   return rawName
+    .replace(/\[SPEAKER:([^\]]*)\]/g, '$1')
     .replace(/^SPEAKER:/i, '')
     .replace(/SPEAKER:/gi, '')
-    .replace(/\[SPEAKER:([^\]]*)\]/g, '$1')
     .replace(new RegExp(escapeRegex(SYSTEM_TAGS.END_SPEAKER), 'g'), '')
     .replace(new RegExp(escapeRegex(SYSTEM_TAGS.METADATA_PERSONAS_START), 'g'), '')
     .replace(new RegExp(escapeRegex(SYSTEM_TAGS.METADATA_PERSONAS_END), 'g'), '')
     .replace(new RegExp(escapeRegex(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START), 'g'), '')
     .replace(new RegExp(escapeRegex(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END), 'g'), '')
+    .replace(/^\[|\]$/g, '')
     .trim();
 }
 
@@ -168,15 +169,27 @@ export function sanitizeStreamPayload(rawAgentName: string, rawContent: string):
 export function sanitizeMessageContent(content: string): string {
   if (!content) return '';
   
-  return content
+  let cleaned = content
     .replace(new RegExp(`${escapeRegex(SYSTEM_TAGS.METADATA_PERSONAS_START)}[\\s\\S]*?${escapeRegex(SYSTEM_TAGS.METADATA_PERSONAS_END)}`, 'g'), '')
     .replace(new RegExp(`${escapeRegex(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START)}[\\s\\S]*?${escapeRegex(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END)}`, 'g'), '')
-    .replace(/^SPEAKER:/i, '')
-    .replace(/\[SPEAKER:[^\]]*\]/g, '')
-    .replace(new RegExp(escapeRegex(SYSTEM_TAGS.END_SPEAKER), 'g'), '')
     .replace(new RegExp(escapeRegex(SYSTEM_TAGS.METADATA_PERSONAS_END), 'g'), '')
-    .replace(new RegExp(escapeRegex(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END), 'g'), '')
-    .replace(/^SPEAKER:\s*[^:]*:\s*/i, '')
-    .replace(/^[A-Z][A-Za-z\s.\-']*:\s*/g, '')
-    .trim();
+    .replace(new RegExp(escapeRegex(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END), 'g'), '');
+  
+  const endSpeakerTag = SYSTEM_TAGS.END_SPEAKER;
+  const blocks = cleaned.split(endSpeakerTag);
+  
+  const sanitizedBlocks = blocks.map(block => {
+    const hadSpeakerTag = /\[SPEAKER:[^\]]*\]|SPEAKER:/i.test(block);
+    let result = block
+      .replace(/\[SPEAKER:[^\]]*\]/g, '')
+      .replace(/SPEAKER:/gi, '');
+    
+    if (hadSpeakerTag) {
+      result = result.replace(/^[A-Z][A-Za-z\s.\-']{1,30}:\s*/, '');
+    }
+    
+    return result.trim();
+  });
+  
+  return sanitizedBlocks.filter(b => b.length > 0).join(' ');
 }
