@@ -7856,14 +7856,29 @@ export async function setupDocumentFix(app: Express) {
               // 🎯 Step 225 Fix: OBJECTIVE_SUMMARY 관련 턴은 스킵
               if (!trimmed || trimmed.includes('OBJECTIVE_SUMMARY')) return null;
               
-              // 🎯 Step 225 Fix: 메시지 내용에서 시스템 태그 제거 (파싱 후 적용)
+              // 🎯 Step 228 Fix: 메시지 정리 함수 강화 - 마크다운 코드 블록, 깨진 SPEAKER 태그 제거
               const cleanSystemTags = (text: string) => text
+                // 마크다운 코드 블록 제거 (```text, ```json 등)
+                .replace(/```[a-zA-Z]*\n?/g, '')
+                .replace(/```/g, '')
+                // 깨진 SPEAKER 태그 제거 ([SPEAKER, [SPEAKER**, **[SPEAKER 등)
+                .replace(/\*{0,2}\[SPEAKER\*{0,2}/gi, '')
+                .replace(/\[\/SPEAKER\]/gi, '')
+                .replace(/\[END_SPEAKER\]/gi, '')
+                // 시스템 태그 제거
                 .replace(/\[OBJECTIVE_SUMMARY\][\s\S]*?\[\/OBJECTIVE_SUMMARY\]/g, '')
                 .replace(/\[\/OBJECTIVE_SUMMARY\]/g, '')
                 .replace(/\[OBJECTIVE_SUMMARY\]/g, '')
+                .replace(/\[METADATA_PERSONAS\]/gi, '')
+                .replace(/\[\/METADATA_PERSONAS\]/gi, '')
                 .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '')
                 .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '')
                 .replace(/\[[^\]]+::[^\]]+\]/g, '')
+                // 마크다운 강조 태그 정리 (메시지 시작 부분의 **🗨️ 등)
+                .replace(/^\*{1,2}[🗨️💬🎤]+\*{0,2}\s*/g, '')
+                // 이상한 백틱 제거
+                .replace(/^[`]+/g, '')
+                .replace(/^text\s+/i, '')
                 .trim();
               
               // 패턴 1: [이름::직책::아이콘::역할] 형식 (4개 필드 모두)

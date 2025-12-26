@@ -5719,14 +5719,40 @@ Start the debate now. Always end each statement with "|||"!`;
       'authority': 'authority'
     };
     
+    // 🎯 Step 228: 메시지 정리 함수 - 마크다운 코드 블록, 깨진 SPEAKER 태그 제거
+    const cleanMessage = (msg: string): string => {
+      return msg
+        // 마크다운 코드 블록 제거 (```text, ```json 등)
+        .replace(/```[a-zA-Z]*\n?/g, '')
+        .replace(/```/g, '')
+        // 깨진 SPEAKER 태그 제거 ([SPEAKER, [SPEAKER**, **[SPEAKER 등)
+        .replace(/\*{0,2}\[SPEAKER\*{0,2}/gi, '')
+        .replace(/\[\/SPEAKER\]/gi, '')
+        .replace(/\[END_SPEAKER\]/gi, '')
+        // 남은 시스템 태그 제거
+        .replace(/\[OBJECTIVE_SUMMARY\]/gi, '')
+        .replace(/\[\/OBJECTIVE_SUMMARY\]/gi, '')
+        .replace(/\[METADATA_PERSONAS\]/gi, '')
+        .replace(/\[\/METADATA_PERSONAS\]/gi, '')
+        // 마크다운 강조 태그 정리 (메시지 시작 부분의 **🗨️ 등)
+        .replace(/^\*{1,2}[🗨️💬🎤]+\*{0,2}\s*/g, '')
+        // 이상한 백틱 제거
+        .replace(/^[`]+/g, '')
+        .replace(/^text\s+/i, '')
+        // 앞뒤 공백 정리
+        .trim();
+    };
+    
     // 🎯 Step 225: [SPEAKER:Name] 형식이 있으면 우선 사용
     if (speakerMatches.length > 0) {
       for (let i = 0; i < speakerMatches.length; i++) {
         const { name, message } = speakerMatches[i];
+        const cleanedMessage = cleanMessage(message);
+        if (!cleanedMessage) continue; // 빈 메시지 스킵
         turns.push({
           role: i === 0 ? 'protagonist' : 'antagonist',
           name: name,
-          message: message,
+          message: cleanedMessage,
           speaker_icon: i === 0 ? '⭐' : '👊',
           speaker_title: '',
           metadata: { type: 'grounded' }
@@ -5817,11 +5843,14 @@ Start the debate now. Always end each statement with "|||"!`;
         }
         
         // 패턴 6: 모든 비어있지 않은 텍스트는 raw로 저장 (길이 제한 없음)
-        console.log(`[⚠️ Step 100b] 파싱 실패, raw 텍스트로 저장: ${trimmed.substring(0, 50)}...`);
+        // 🎯 Step 228: cleanMessage 적용
+        const cleanedRaw = cleanMessage(trimmed);
+        if (!cleanedRaw) continue; // 정리 후 빈 문자열이면 스킵
+        console.log(`[⚠️ Step 100b] 파싱 실패, raw 텍스트로 저장: ${cleanedRaw.substring(0, 50)}...`);
         turns.push({
           role: 'protagonist',
           name: '💬 토론자',
-          message: trimmed,
+          message: cleanedRaw,
           speaker_icon: '💬',
           metadata: { type: 'grounded' }
         });
