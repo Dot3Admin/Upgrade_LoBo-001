@@ -5111,6 +5111,7 @@ ${conversationHistory.slice(-3).map(turn => {
 - **발언자 수**: 정확히 2명만 발언 (protagonist → antagonist 순서)
 - **태그 엄수**: [METADATA_PERSONAS], [OBJECTIVE_SUMMARY], [SPEAKER:이름], [END_SPEAKER] 형식 준수
 - **⚠️ 발언 길이**: 각 화자는 반드시 2~3문장으로 발언하세요. 두 화자의 분량을 비슷하게 유지하세요. 절대로 문장 중간에서 끊지 마세요.
+- **🌐 언어 (필수!)**: 모든 화자는 질문과 동일한 언어로 응답해야 합니다. 한국어 질문이면 모든 응답은 한국어로, 영어 질문이면 모든 응답은 영어로! 절대 언어를 섞지 마세요!
 
 ## ⚠️ 필수 - 중간에 멈추지 마세요:
 반드시 2명의 발언자를 모두 출력해야 합니다. 완전한 구조를 생성하세요:
@@ -5169,6 +5170,7 @@ Select the 2 most opposing speakers (1 protagonist, 1 antagonist) from the list 
 - **Speaker count**: EXACTLY 2 speakers only (protagonist → antagonist order)
 - **Tag format**: Strictly follow [METADATA_PERSONAS], [OBJECTIVE_SUMMARY], [SPEAKER:Name], [END_SPEAKER]
 - **⚠️ Response length**: Each speaker MUST respond with 2-3 complete sentences. Keep both speakers' responses similar in length. NEVER cut off mid-sentence.
+- **🌐 LANGUAGE (CRITICAL!)**: ALL speakers MUST respond in the SAME language as the user's question. If the question is in English, ALL responses MUST be in English. If the question is in Korean, ALL responses MUST be in Korean. NEVER mix languages!
 
 ## ⚠️ CRITICAL - DO NOT STOP EARLY:
 You MUST output BOTH speakers. Generate the complete structure:
