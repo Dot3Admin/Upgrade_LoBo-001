@@ -31,6 +31,9 @@ interface CachedDebate {
   deepDiveQuestions?: DeepDiveQuestion[];
 }
 
+const sessionLanguageLock = new Map<number, { language: string; lockedAt: Date }>();
+const LANGUAGE_LOCK_TTL_MS = 30 * 60 * 1000;
+
 const DEFAULT_TTL_HOURS = 24;
 
 function normalizeUrl(url: string): string {
@@ -243,6 +246,29 @@ export class DebateCacheService {
       .where(sql`${debateCache.expiresAt} < NOW()`);
     
     return 0;
+  }
+
+  setLanguageLock(groupChatId: number, language: string): void {
+    sessionLanguageLock.set(groupChatId, { language, lockedAt: new Date() });
+    console.log(`[🔒 Language Lock] groupChatId=${groupChatId} locked to "${language}"`);
+  }
+
+  getLanguageLock(groupChatId: number): string | null {
+    const lock = sessionLanguageLock.get(groupChatId);
+    if (!lock) return null;
+    
+    const now = Date.now();
+    if (now - lock.lockedAt.getTime() > LANGUAGE_LOCK_TTL_MS) {
+      sessionLanguageLock.delete(groupChatId);
+      console.log(`[🔓 Language Lock] groupChatId=${groupChatId} expired`);
+      return null;
+    }
+    
+    return lock.language;
+  }
+
+  clearLanguageLock(groupChatId: number): void {
+    sessionLanguageLock.delete(groupChatId);
   }
 }
 

@@ -7847,6 +7847,18 @@ export async function setupDocumentFix(app: Express) {
           }
           console.log(`[🌍 Step 227] 최종 응답 언어: ${effectiveLanguageCode}`);
           
+          // 🔒 Stage 4: 언어 잠금 - 초기 질문의 언어를 세션에 저장하여 추가 질문에도 동일 언어 사용
+          if (isInitialDebateEarly) {
+            debateCacheService.setLanguageLock(groupChatId, effectiveLanguageCode);
+          } else {
+            // 추가 질문: 저장된 언어 잠금 확인
+            const lockedLanguage = debateCacheService.getLanguageLock(groupChatId);
+            if (lockedLanguage) {
+              console.log(`[🔒 Stage 4] 언어 잠금 적용: ${effectiveLanguageCode} → ${lockedLanguage}`);
+              effectiveLanguageCode = lockedLanguage;
+            }
+          }
+          
           // 🎯 Step 225: 초기 대화 모드 - isInitialDebateEarly 사용 (캐시 체크 전에 이미 계산됨)
           const isInitialDebate = isInitialDebateEarly;
           console.log(`[🎯 Step 225 DEBUG] isInitialDebate=${isInitialDebate} (from early check)`);

@@ -150,3 +150,33 @@ export function isSpeakerTagOnly(agentName: string): boolean {
     agentName.includes(SYSTEM_TAGS.END_SPEAKER)
   );
 }
+
+export interface SanitizedPayload {
+  agentName: string;
+  content: string;
+  isValid: boolean;
+}
+
+export function sanitizeStreamPayload(rawAgentName: string, rawContent: string): SanitizedPayload {
+  const agentName = cleanAgentName(rawAgentName);
+  const content = cleanStreamContent(rawContent);
+  const isValid = isValidAgentName(agentName) && content.length > 0;
+  
+  return { agentName, content, isValid };
+}
+
+export function sanitizeMessageContent(content: string): string {
+  if (!content) return '';
+  
+  return content
+    .replace(new RegExp(`${escapeRegex(SYSTEM_TAGS.METADATA_PERSONAS_START)}[\\s\\S]*?${escapeRegex(SYSTEM_TAGS.METADATA_PERSONAS_END)}`, 'g'), '')
+    .replace(new RegExp(`${escapeRegex(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START)}[\\s\\S]*?${escapeRegex(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END)}`, 'g'), '')
+    .replace(/^SPEAKER:/i, '')
+    .replace(/\[SPEAKER:[^\]]*\]/g, '')
+    .replace(new RegExp(escapeRegex(SYSTEM_TAGS.END_SPEAKER), 'g'), '')
+    .replace(new RegExp(escapeRegex(SYSTEM_TAGS.METADATA_PERSONAS_END), 'g'), '')
+    .replace(new RegExp(escapeRegex(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END), 'g'), '')
+    .replace(/^SPEAKER:\s*[^:]*:\s*/i, '')
+    .replace(/^[A-Z][A-Za-z\s.\-']*:\s*/g, '')
+    .trim();
+}

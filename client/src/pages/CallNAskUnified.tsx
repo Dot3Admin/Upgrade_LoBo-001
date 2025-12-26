@@ -53,6 +53,7 @@ import {
   trackPageView,
 } from "@/lib/analyticsTracker";
 import { SYSTEM_TAGS, SYSTEM_TAG_NAMES } from "@/constants/summonConfig";
+import { cleanAgentName, sanitizeMessageContent } from "@/utils/streamParser";
 
 interface Agent {
   id: number;
@@ -341,16 +342,8 @@ const getCharacterColor = (characterName: string) => {
 // 예: "박상혁 (더불어민주당 의원)" → { displayName: "박상혁", role: "더불어민주당 의원" }
 // 예: "Jester" → { displayName: "Jester", role: "" }
 const parseCharacterForAvatar = (fullName: string): { displayName: string; role: string } => {
-  // 🎯 Step 225 FIX: 시스템 태그 접두사 완전 제거
-  let cleanedFullName = fullName
-    .replace(/^SPEAKER:/i, '')
-    .replace(/\[SPEAKER:[^\]]*\]/g, '')
-    .replace(new RegExp(SYSTEM_TAGS.END_SPEAKER.replace(/[[\]]/g, '\\$&'), 'g'), '')
-    .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
-    .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
-    .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
-    .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
-    .trim();
+  // 🎯 Stage 4: streamParser 함수 사용
+  const cleanedFullName = cleanAgentName(fullName);
   
   // 괄호 안의 역할 추출
   const roleMatch = cleanedFullName.match(/\(([^)]+)\)/);
@@ -1380,15 +1373,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // 🎯 Step 225 FIX: 중복 제거 (이름 기준)
         const seenNames = new Set<string>();
         const uniquePersonas = cleanPersonas.filter(p => {
-          const cleanName = p.name.replace(/^SPEAKER:/i, '').trim();
-          if (seenNames.has(cleanName)) return false;
-          seenNames.add(cleanName);
+          const cleaned = cleanAgentName(p.name);
+          if (seenNames.has(cleaned)) return false;
+          seenNames.add(cleaned);
           return true;
         });
         
         // 🎯 Step 225 FIX: 페르소나 필드 방어 처리
         const newSpeakerChips = uniquePersonas.slice(0, 12).map(p => {
-          const cleanName = (p.name || '').replace(/^SPEAKER:/i, '').trim();
+          const cleanName = cleanAgentName(p.name || '');
           let safeTitle = p.title || '';
           const safeRole = p.role || 'neutral';
           
@@ -6249,55 +6242,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 return null;
               }
               
-              // 🎯 Step 225: agentName에서 시스템 태그 제거 (렌더링용)
-              const cleanAgentName = agentNameRaw
-                .replace(/^SPEAKER:/i, '')
-                .replace(/\[SPEAKER:[^\]]*\]/g, '')
-                .replace(new RegExp(SYSTEM_TAGS.END_SPEAKER.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                .trim();
+              // 🎯 Stage 4: streamParser 함수 사용으로 태그 처리 통합
+              const cleanedAgentName = cleanAgentName(agentNameRaw);
               
               // 정리 후 빈 이름이면 스킵
-              if (isSpeakerTagOnly && !cleanAgentName) {
+              if (isSpeakerTagOnly && !cleanedAgentName) {
                 console.log('[🚫 Step 225] 빈 SPEAKER 이름 메시지 스킵');
                 return null;
               }
               
-              // 🎯 Step 225 FIX: 메시지 content에서도 시스템 태그 제거
-              // 🎯 Step 226: "SPEAKER: 이름:" 접두사 중복 제거 강화
-              const cleanContent = contentRaw
-                .replace(new RegExp(`${SYSTEM_TAGS.METADATA_PERSONAS_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.METADATA_PERSONAS_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
-                .replace(new RegExp(`${SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
-                .replace(/\[SPEAKER:[^\]]*\]/g, '')
-                .replace(new RegExp(SYSTEM_TAGS.END_SPEAKER.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                // 🎯 Step 226 강화: "SPEAKER:Name:" 또는 "SPEAKER: Name:" 모든 형태 제거
-                .replace(/^SPEAKER:\s*[^:]*:\s*/i, '')
-                // 🎯 Step 226 강화: "Name:" 형태 제거 (대문자로 시작하는 이름 패턴)
-                .replace(/^[A-Z][A-Za-z\s\.\-']*:\s*/g, '')
-                .trim();
+              // 🎯 Stage 4: sanitizeMessageContent로 content 정리
+              const cleanContent = sanitizeMessageContent(contentRaw);
               
               // 메시지 객체에 정리된 이름과 content 적용 (렌더링 전용)
-              // 🎯 Step 225 FIX: 보호된 폴백 - cleanAgentName이 비어있을 때만 폴백하되, 폴백도 정리된 값 사용
               const getFinalAgentName = (): string => {
-                if (cleanAgentName && cleanAgentName.length >= 2) {
-                  return cleanAgentName;
+                if (cleanedAgentName && cleanedAgentName.length >= 2) {
+                  return cleanedAgentName;
                 }
-                // 폴백: 원래 agentName도 정리해서 사용 (시스템 태그 포함 여부 재확인)
-                const fallbackName = (message.agentName || '')
-                  .replace(/^SPEAKER:/i, '')
-                  .replace(/\[SPEAKER:[^\]]*\]/g, '')
-                  .replace(new RegExp(SYSTEM_TAGS.END_SPEAKER.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                  .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                  .replace(new RegExp(SYSTEM_TAGS.METADATA_PERSONAS_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                  .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                  .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                  .trim();
-                // 정리된 폴백도 시스템 태그를 포함하면 빈 문자열 반환
+                // 폴백: streamParser 함수로 정리
+                const fallbackName = cleanAgentName(message.agentName || '');
                 if (fallbackName.startsWith('[') || fallbackName.includes('SPEAKER')) {
                   return '';
                 }
