@@ -7437,14 +7437,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             <div className="pt-2 px-3 pb-3">
               <button
                 onClick={() => {
-                  // 🎯 Step 230 Debug: 버튼 클릭 시 현재 상태 확인
-                  const newsSuggested = (currentNewsForBetting as any)?.suggestedQuestions;
-                  console.log('[🎯 Step 230 Button Click] State check:', {
-                    currentSuggestedQuestions: currentSuggestedQuestions?.length || 0,
-                    newsSuggested: newsSuggested?.length || 0,
-                    hierarchicalActive: hierarchicalQuestionsActiveRef.current,
-                    messages: messages?.length || 0
-                  });
                   setShowSuggestedQuestionsSheet(true);
                   setIsCustomInputMode(false);
                   setCustomQuestionInput('');
