@@ -7553,10 +7553,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             <button
                               key={`sheet-question-${idx}`}
                               onClick={() => {
+                                console.log(`[🎯 Step 229 Debug] Suggested question clicked: "${question.slice(0, 30)}..." isPending=${sendMessageMutation.isPending} isWaiting=${isWaitingForResponse}`);
                                 if (!sendMessageMutation.isPending && !isWaitingForResponse) {
                                   // 🎯 Step 229 Fix: 질문 선택 시 바로 전송 (handleSelectQuestion 대신 submitQuestion 사용)
+                                  console.log(`[🎯 Step 229] Calling submitQuestion...`);
                                   submitQuestion(question, false);
                                   setShowSuggestedQuestionsSheet(false);
+                                } else {
+                                  console.log(`[🎯 Step 229] Blocked by guard condition`);
                                 }
                               }}
                               disabled={sendMessageMutation.isPending || isWaitingForResponse}
