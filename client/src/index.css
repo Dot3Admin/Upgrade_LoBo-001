@@ -533,6 +533,16 @@ html, body {
   padding: 0;
 }
 
+/* 🎯 사용자 질문 버블 - 강제 2줄 제한 해제, 자연스러운 높이 */
+.user-question,
+.user-question * {
+  display: block !important;
+  -webkit-line-clamp: unset !important;
+  -webkit-box-orient: unset !important;
+  overflow: visible !important;
+  text-overflow: unset !important;
+}
+
 /* 🎯 Step 16v2: 말풍선 확장 애니메이션 */
 @keyframes bubbleExpand {
   0% {
