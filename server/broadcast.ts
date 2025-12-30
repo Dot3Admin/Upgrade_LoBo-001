@@ -116,16 +116,17 @@ const TYPING_STATUS_THROTTLE = 500; // 500ms 내 동일한 상태는 중복 차�
 
 // Broadcast group chat status updates with enhanced duplicate prevention
 // 🎯 Task 3: clientRequestId 추가 (추천 질문 매칭용)
+// 🎯 V10.1: anchor_teaser 상태 추가 (논쟁 배경 설명)
 export function broadcastGroupChatStatus(
   groupChatId: number, 
-  status: 'typing_start' | 'typing_end' | 'suggested_questions' | 'objective_summary' | 'metadata_personas', 
-  extraData?: {name?: string, icon?: string, backgroundColor?: string, questions?: string[], clientRequestId?: string | null, groupChatId?: number, summary?: string, personas?: Array<{ name: string; title: string; icon: string; role: string }>, deepDiveQuestions?: Array<{ id: string; icon: string; nickname: string; question: string }>}
+  status: 'typing_start' | 'typing_end' | 'suggested_questions' | 'objective_summary' | 'metadata_personas' | 'anchor_teaser', 
+  extraData?: {name?: string, icon?: string, backgroundColor?: string, questions?: string[], clientRequestId?: string | null, groupChatId?: number, summary?: string, personas?: Array<{ name: string; title: string; icon: string; role: string }>, deepDiveQuestions?: Array<{ id: string; icon: string; nickname: string; question: string }>, anchorTeaser?: string, sourcesCatalog?: Array<{id: number; title: string; url: string; snippet?: string; personaTag?: string}>, isSimulation?: boolean}
 ) {
   const statusKey = `${groupChatId}_${status}`;
   const now = Date.now();
   
-  // 🚫 타이핑 상태 중복 방지: 짧은 시간 내 동일한 상태는 차단 (suggested_questions, objective_summary, metadata_personas는 제외)
-  if (status !== 'suggested_questions' && status !== 'objective_summary' && status !== 'metadata_personas') {
+  // 🚫 타이핑 상태 중복 방지: 짧은 시간 내 동일한 상태는 차단 (suggested_questions, objective_summary, metadata_personas, anchor_teaser는 제외)
+  if (status !== 'suggested_questions' && status !== 'objective_summary' && status !== 'metadata_personas' && status !== 'anchor_teaser') {
     const cachedStatus = typingStatusCache.get(statusKey);
     if (cachedStatus && (now - cachedStatus.timestamp) < TYPING_STATUS_THROTTLE) {
       console.log(`[🚫 TYPING THROTTLE] ${statusKey} within ${TYPING_STATUS_THROTTLE}ms - skipping`);
@@ -143,8 +144,8 @@ export function broadcastGroupChatStatus(
     }
   }
   
-  // suggested_questions, objective_summary, metadata_personas는 매번 고유한 키 사용 (throttle 우회)
-  const eventKey = (status === 'suggested_questions' || status === 'objective_summary' || status === 'metadata_personas')
+  // suggested_questions, objective_summary, metadata_personas, anchor_teaser는 매번 고유한 키 사용 (throttle 우회)
+  const eventKey = (status === 'suggested_questions' || status === 'objective_summary' || status === 'metadata_personas' || status === 'anchor_teaser')
     ? `group_chat_status_${groupChatId}_${status}_${now}_${Math.random().toString(36).slice(2, 8)}`
     : `group_chat_status_${groupChatId}_${status}_${Math.floor(now / TYPING_STATUS_THROTTLE)}`;
   
@@ -156,7 +157,11 @@ export function broadcastGroupChatStatus(
     clientRequestId: extraData?.clientRequestId,  // 🎯 Task 3: 추천 질문 매칭용
     summary: extraData?.summary,  // 🎯 Step 225: 객관적 요약
     personas: extraData?.personas,  // 🎯 Step 225: 메타데이터 페르소나 목록
-    deepDiveQuestions: extraData?.deepDiveQuestions  // Deep Dive 질문
+    deepDiveQuestions: extraData?.deepDiveQuestions,  // Deep Dive 질문
+    // 🎯 V10.1: 논쟁 배경 설명 및 소스 카탈로그
+    anchorTeaser: extraData?.anchorTeaser,
+    sourcesCatalog: extraData?.sourcesCatalog,
+    isSimulation: extraData?.isSimulation
   }, eventKey);
 }
 

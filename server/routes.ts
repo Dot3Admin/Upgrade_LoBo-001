@@ -8352,6 +8352,17 @@ export async function setupDocumentFix(app: Express) {
             });
           }
           
+          // 🎯 V10.1: 논쟁 배경 설명 (anchorTeaser) + 소스 카탈로그 SSE 전달
+          if (debateScenario.anchorTeaser || debateScenario.sourcesCatalog) {
+            console.log(`[📋 V10.1] Broadcasting anchor teaser: "${(debateScenario.anchorTeaser || '').substring(0, 50)}...", sourcesCatalog: ${debateScenario.sourcesCatalog?.length || 0}개`);
+            broadcastGroupChatStatus(groupChat.id, 'anchor_teaser', {
+              anchorTeaser: debateScenario.anchorTeaser || '',
+              sourcesCatalog: debateScenario.sourcesCatalog || [],
+              isSimulation: debateScenario.isSimulation || false,
+              groupChatId: groupChat.id
+            });
+          }
+          
           // 🆕 LLM이 생성한 추천 질문 + Deep Dive 질문을 SSE로 프론트엔드에 전달
           if ((debateScenario.suggestedQuestions && debateScenario.suggestedQuestions.length > 0) ||
               (debateScenario.deepDiveQuestions && debateScenario.deepDiveQuestions.length > 0)) {

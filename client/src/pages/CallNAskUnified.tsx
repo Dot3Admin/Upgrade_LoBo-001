@@ -955,6 +955,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         setCurrentSuggestedQuestions([]);
         // 🎯 Step 225: groupChatId 변경 시 objective summary도 초기화
         setObjectiveSummary(null);
+        // 🎯 V10.1: groupChatId 변경 시 anchorTeaser도 초기화
+        setAnchorTeaser(null);
+        setSourcesCatalog([]);
+        setIsSimulation(false);
         // sessionStorage도 정리
         try {
           sessionStorage.removeItem(`summon_suggested_questions_${embedCode}`);
@@ -1148,6 +1152,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [currentSuggestedQuestions, setCurrentSuggestedQuestions] = useState<string[]>(restoredQuestionsData.questions);
   // 🎯 Step 225: 초기 대화 객관적 요약
   const [objectiveSummary, setObjectiveSummary] = useState<string | null>(null);
+  // 🎯 V10.1: 논쟁 배경 설명 (anchorTeaser)
+  const [anchorTeaser, setAnchorTeaser] = useState<string | null>(null);
+  // 🎯 V10.1: 서버 제공 sourcesCatalog (순서 불변)
+  const [sourcesCatalog, setSourcesCatalog] = useState<Array<{id: number; title: string; url: string; snippet?: string; personaTag?: string}>>([]);
+  // 🎯 V10.1: 가상 시나리오 여부
+  const [isSimulation, setIsSimulation] = useState<boolean>(false);
   // 🎯 Step 160: 추천 질문 수신 시점 추적 (grace period용)
   // 🎯 Step 160-FIX: sessionStorage에서 복원한 경우 해당 시점으로 초기화
   const suggestedQuestionsReceivedAtRef = useRef<number>(restoredQuestionsData.receivedAt);
@@ -1413,6 +1423,54 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     return () => {
       window.removeEventListener('groupChatStatus', handleObjectiveSummary as EventListener);
+    };
+  }, []);
+  
+  // 🎯 V10.1: 논쟁 배경 설명 (anchorTeaser) SSE 이벤트 수신 리스너
+  useEffect(() => {
+    const handleAnchorTeaser = (e: CustomEvent<{
+      status: string;
+      groupChatId: number;
+      anchorTeaser?: string;
+      sourcesCatalog?: Array<{id: number; title: string; url: string; snippet?: string; personaTag?: string}>;
+      isSimulation?: boolean;
+    }>) => {
+      // 'anchor_teaser' 상태 이벤트만 처리
+      if (e.detail.status !== 'anchor_teaser') return;
+      
+      const eventGroupChatId = Number(e.detail.groupChatId);
+      const currentGroupChatId = Number(groupChatIdRef.current);
+      
+      // 다른 대화방의 이벤트는 무시
+      if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+        console.log(`[📋 V10.1] Skipping anchor_teaser for different groupChat: event=${eventGroupChatId}, current=${currentGroupChatId}`);
+        return;
+      }
+      
+      // anchorTeaser 설정
+      const trimmedTeaser = e.detail.anchorTeaser?.trim();
+      if (trimmedTeaser && trimmedTeaser.length > 0) {
+        console.log(`[📋 V10.1] Received anchor teaser: "${trimmedTeaser.substring(0, 50)}..."`);
+        setAnchorTeaser(trimmedTeaser);
+      }
+      
+      // sourcesCatalog 설정 (순서 불변)
+      if (e.detail.sourcesCatalog && e.detail.sourcesCatalog.length > 0) {
+        console.log(`[📋 V10.1] Received sourcesCatalog: ${e.detail.sourcesCatalog.length}개`);
+        setSourcesCatalog(e.detail.sourcesCatalog);
+      }
+      
+      // isSimulation 설정
+      if (e.detail.isSimulation !== undefined) {
+        console.log(`[📋 V10.1] Received isSimulation: ${e.detail.isSimulation}`);
+        setIsSimulation(e.detail.isSimulation);
+      }
+    };
+    
+    window.addEventListener('groupChatStatus', handleAnchorTeaser as EventListener);
+    
+    return () => {
+      window.removeEventListener('groupChatStatus', handleAnchorTeaser as EventListener);
     };
   }, []);
   
@@ -2357,6 +2415,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setHasNoSearchResults(false);
     // 🎯 Step 225: 초기 대화 요약 초기화
     setObjectiveSummary(null);
+    // 🎯 V10.1: anchorTeaser 및 sourcesCatalog 초기화
+    setAnchorTeaser(null);
+    setSourcesCatalog([]);
+    setIsSimulation(false);
     // 메시지 처리 기록 초기화
     lastProcessedMessagesRef.current = '';
     // snapshot 복원 기록 초기화
@@ -2425,6 +2487,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setHasNoSearchResults(false);
     // 🎯 Step 225: 초기 대화 요약 초기화
     setObjectiveSummary(null);
+    // 🎯 V10.1: anchorTeaser 및 sourcesCatalog 초기화
+    setAnchorTeaser(null);
+    setSourcesCatalog([]);
+    setIsSimulation(false);
     // 🎯 Step 155: 메시지 처리 기록 초기화 (새 대화방에서 재처리 허용)
     lastProcessedMessagesRef.current = '';
     // 🎯 Step 155-B: snapshot 복원 기록 초기화 (새 대화방에서 snapshot 재처리 허용)
@@ -6467,6 +6533,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 return null;
               }
               
+              // 🎯 V10.1: anchorTeaser 카드 - 논쟁 배경 설명 (최상단 렌더링)
+              // 🔧 FIX: objectiveSummary 유무와 독립적으로 anchorTeaser만 있으면 표시
+              const shouldShowAnchorTeaser = msgIndex === firstAiMessageIndex && anchorTeaser;
+              const anchorTeaserCard = shouldShowAnchorTeaser ? (
+                <div 
+                  key="anchor-teaser-inline"
+                  className="w-full my-4 p-5 bg-gradient-to-r from-slate-900/60 to-slate-800/40 border-l-4 border-emerald-500 rounded-r-lg"
+                  data-testid="anchor-teaser-card-inline"
+                >
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="text-sm font-medium text-emerald-400">📋 논쟁 배경</span>
+                    {isSimulation && (
+                      <span className="text-xs px-2 py-0.5 bg-amber-500/20 text-amber-400 rounded-full">
+                        🎭 AI 시뮬레이션
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[15px] leading-relaxed text-slate-200 whitespace-pre-line">
+                    {anchorTeaser}
+                  </div>
+                </div>
+              ) : null;
+              
               // 🎯 Step 225 Fix: 요약 카드 - 전체 폭 카드 디자인 (border-l-4)
               const summaryCard = shouldShowSummaryHere ? (
                 <div 
@@ -6600,6 +6689,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               
               return (
                 <Fragment key={`${message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}>
+                {/* 🎯 V10.1: 첫 번째 AI 메시지 앞에 anchorTeaser (논쟁 배경) 렌더링 */}
+                {anchorTeaserCard}
                 {/* 🎯 Step 225: 첫 번째 AI 메시지 앞에 요약 카드 인라인 렌더링 */}
                 {summaryCard}
                 <div

@@ -3542,12 +3542,22 @@ export interface GroundingSupport {
   chunkIndices: number[];
 }
 
-// 🎯 Step 74: 발언 유형 메타데이터 (Grounded vs Inferred)
+// 🎯 V10.1: 소스 카탈로그 엔트리 (서버가 정한 [1]~[8] 순서 고정)
+export interface SourceCatalogEntry {
+  id: number;           // 1~8 인덱스 (불변)
+  title: string;        // 기사/문서 제목
+  url: string;          // 원본 URL
+  snippet?: string;     // 발췌 텍스트
+  personaTag?: string;  // 인물 성향 참고 시 태그 (예: "일론 머스크 인터뷰")
+}
+
+// 🎯 Step 74 + V10.1: 발언 유형 메타데이터 (Grounded vs Inferred)
 export interface TurnMetadata {
   type: 'grounded' | 'inferred';  // grounded: 실제 발언 기반, inferred: AI 추론 기반
   confidence?: number;             // 신뢰도 (0-1)
   evidenceSnippet?: string;        // grounded일 때 근거 스니펫
   referenceSources?: number[];     // 🎯 V10.0: 인용된 출처 번호 배열 [1, 2, 3...]
+  inferenceNotes?: string;         // 🎯 V10.1: "이 추론은 [n]번 소스의 인물 성향 데이터를 참고했습니다"
 }
 
 // 🎭 토론 턴 (역할 확장) - 레거시 + V3 호환
@@ -3597,6 +3607,12 @@ export interface DebateScenario {
   suggestedQuestions?: string[];
   // 🎯 Step 225: 초기 대화 모드 - 객관적 요약
   objectiveSummary?: string;
+  // 🎯 V10.1: 논쟁 배경 설명 (≥3문장, 지식 가이드 역할)
+  anchorTeaser?: string;
+  // 🎯 V10.1: 서버가 정한 [1]~[8] 소스 카탈로그 (순서 불변)
+  sourcesCatalog?: SourceCatalogEntry[];
+  // 🎯 V10.1: 가상 시나리오 여부 (true면 모든 턴 Inferred 강제)
+  isSimulation?: boolean;
 }
 
 // 기존 호환성을 위한 별칭
@@ -6960,6 +6976,61 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
     }
     console.log(`[🎭 Step 181] Fallback: Extracted ${suggestionChipsFallback.length} unique speakers from turns`);
     
+    // 🎯 V10.1: sourcesCatalog 생성 (서버가 정한 [1]~[8] 순서 고정)
+    const sourcesCatalog: SourceCatalogEntry[] = searchResults.slice(0, MAX_CITATION_SOURCES).map((r, i) => ({
+      id: i + 1, // 1-based 인덱스 (불변)
+      title: r.title || '',
+      url: r.url || '',
+      snippet: r.snippet || '',
+      personaTag: undefined // 인물 성향 태그 (추후 설정)
+    }));
+    console.log(`[🎯 V10.1] SourcesCatalog 생성: ${sourcesCatalog.length}개 (순서 불변)`);
+    
+    // 🎯 V10.1: 가상 시나리오 감지 (실제 대화 기록이 없는 경우)
+    // 예: "일론 머스크와 테슬라가 만나 이야기 한다면", "아인슈타인과 뉴턴이 대화한다면"
+    const simulationPatterns = [
+      /만나.*이야기/i, /대화.*한다면/i, /만난다면/i, /대담한다면/i,
+      /if.*meet/i, /what.*would.*say/i, /imagine.*conversation/i,
+      /hypothetical/i, /가상.*대화/i, /시뮬레이션/i
+    ];
+    const isSimulation = simulationPatterns.some(pattern => pattern.test(question));
+    if (isSimulation) {
+      console.log(`[🎯 V10.1] 가상 시나리오 감지! 모든 턴 Inferred 강제 적용`);
+    }
+    
+    // 🎯 V10.1: 가상 시나리오일 경우 모든 턴 metadata를 inferred로 강제
+    if (isSimulation) {
+      for (const turn of turns) {
+        if (turn.metadata) {
+          const originalRefs = turn.metadata.referenceSources || [];
+          turn.metadata.type = 'inferred';
+          if (originalRefs.length > 0) {
+            // inferenceNotes 생성: 참조한 소스 번호 명시
+            turn.metadata.inferenceNotes = `이 추론은 [${originalRefs.join(', ')}]번 소스의 인물 성향 데이터를 참고했습니다.`;
+          }
+        } else {
+          turn.metadata = { type: 'inferred' };
+        }
+      }
+    }
+    
+    // 🎯 V10.1: anchorTeaser 생성 (≥3문장 논쟁 배경 설명)
+    // 검색 결과 기반으로 배경 정보 요약 생성
+    const anchorTeaser = searchResults.length > 0
+      ? (() => {
+          const topSnippets = searchResults.slice(0, 3).map(r => r.snippet || '').filter(s => s.length > 20);
+          const summaryParts = topSnippets.map((s, i) => {
+            const cleaned = s.replace(/[\n\r]+/g, ' ').trim();
+            return cleaned.length > 100 ? cleaned.substring(0, 100) + '...' : cleaned;
+          });
+          return `📋 **논쟁 배경**: ${question}\n\n` +
+            (summaryParts.length > 0 
+              ? `관련 정보:\n${summaryParts.map((s, i) => `• ${s}`).join('\n')}`
+              : '이 주제에 대한 다양한 관점을 살펴봅니다.');
+        })()
+      : `📋 **논쟁 배경**: ${question}\n\n이 주제에 대한 다양한 관점을 살펴봅니다.`;
+    console.log(`[🎯 V10.1] AnchorTeaser 생성 완료 (${anchorTeaser.length}자)`);
+    
     // 시나리오 구성
     const scenario: DebateScenario = {
       analysis: {
@@ -6980,7 +7051,11 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
       cast: extractedCast,
       suggestion_chips: suggestionChipsFallback,
       groundingSupports,
-      fullResponseText: responseText
+      fullResponseText: responseText,
+      // 🎯 V10.1: 새 필드 추가
+      anchorTeaser,
+      sourcesCatalog,
+      isSimulation
     };
     
     // 🌍 V4 Universe 로그
