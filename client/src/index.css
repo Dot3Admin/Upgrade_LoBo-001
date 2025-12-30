@@ -527,6 +527,12 @@ html, body {
   animation: bubbleExpand 0.3s ease-out;
 }
 
+/* 🎯 사용자 질문 내 p 태그 마진 제거 - 자연스러운 줄 높이 */
+.user-question p {
+  margin: 0;
+  padding: 0;
+}
+
 /* 🎯 Step 16v2: 말풍선 확장 애니메이션 */
 @keyframes bubbleExpand {
   0% {
