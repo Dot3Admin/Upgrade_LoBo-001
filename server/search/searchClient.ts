@@ -4916,6 +4916,58 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
     : `🛡️ **[CONTEXT FIREWALL]** Topic keywords: [${topicKeywords.join(', ')}]
 - Only include people directly related to these keywords!`;
 
+  // 🎯 V10.3: 스트리밍 함수용 인물 격리 헤더 (시뮬레이션 전용)
+  // 시뮬레이션 감지 + 주인공 추출
+  const streamSimulationPatterns = [
+    /만나.*이야기/i, /대화.*한다면/i, /만난다면/i, /대담한다면/i,
+    /if.*meet/i, /what.*would.*say/i, /imagine.*conversation/i,
+    /hypothetical/i, /가상.*대화/i, /시뮬레이션/i,
+    /평가한다면/i, /토론한다면/i, /논쟁한다면/i, /만나면/i
+  ];
+  const isStreamSimulation = streamSimulationPatterns.some(pattern => pattern.test(question));
+  
+  let streamProtagonists: string[] = [];
+  if (isStreamSimulation) {
+    const extractedEntities: string[] = [];
+    const andPattern = question.match(/([가-힣A-Za-z0-9]+)[와과]\s*([가-힣A-Za-z0-9]+)/);
+    if (andPattern) {
+      extractedEntities.push(andPattern[1], andPattern[2]);
+    }
+    const subObjPattern = question.match(/([가-힣A-Za-z0-9]+)[이가]\s*([가-힣A-Za-z0-9]+)[를을]/);
+    if (subObjPattern) {
+      extractedEntities.push(subObjPattern[1], subObjPattern[2]);
+    }
+    const englishNames = question.match(/([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)/g);
+    if (englishNames) {
+      extractedEntities.push(...englishNames);
+    }
+    const stopWords = ['이야기', '대화', '토론', '논쟁', '한다면', '만나서', '만나', '평가', 'if', 'meet'];
+    streamProtagonists = [...new Set(extractedEntities)]
+      .filter(e => e && e.length >= 2 && !stopWords.some(sw => e.toLowerCase().includes(sw)))
+      .slice(0, 2);
+    if (streamProtagonists.length > 0) {
+      console.log(`[🎯 V10.3 Stream] 시뮬레이션 감지! 주인공: ${streamProtagonists.join(', ')}`);
+    }
+  }
+
+  const personaIsolationHeader = (isStreamSimulation && streamProtagonists.length > 0)
+    ? isKoreanLang
+      ? `\n🔒 **[V10.3 인물 격리 - 엑스트라 난입 금지!]**
+⚠️ 이것은 **가상 시뮬레이션**입니다!
+✅ 허용된 발언자: ${streamProtagonists.join(', ')}
+❌ 금지: CNBC 앵커, 개인 투자자, 시장 분석가, 애널리스트 등 엑스트라 난입
+❌ 금지: 주식 가격, 시세, 주가 흐름 이야기
+✅ 집중: 두 인물의 **철학**, **가치관**, **비전**에 대한 심층 대화
+✅ 1:1 심층 토론만 진행 (다른 인물 절대 추가 금지!)`
+      : `\n🔒 **[V10.3 PERSONA ISOLATION - NO EXTRAS!]**
+⚠️ This is a **SIMULATION**!
+✅ Allowed speakers: ${streamProtagonists.join(', ')}
+❌ BANNED: News anchors, individual investors, analysts, or any other extras
+❌ BANNED: Stock prices, market trends, financial data
+✅ FOCUS: Deep conversation about their **philosophy**, **values**, **vision**
+✅ 1:1 in-depth discussion ONLY (absolutely no additional characters!)`
+    : '';
+
   // 🌐 Market Context Injection - 시장 상황을 토론에 반영
   let marketContextHeader = '';
   const marketOverview = getMarketData();
@@ -5425,6 +5477,7 @@ Start your character analysis now. Output exactly 1 statement ending with "|||"!
 ${languageHeader}
 ${usStockModeHeader}
 ${firewallHeader}
+${personaIsolationHeader}
 ${marketContextHeader}
 ${urgentMarketHeader}
 ${threadedReplyHeader}
@@ -5487,6 +5540,7 @@ ${conversationContextHeader}
     : `# VERDICT DEBATE SIMULATOR
 ${languageHeader}
 ${firewallHeader}
+${personaIsolationHeader}
 ${marketContextHeader}
 ${urgentMarketHeader}
 ${threadedReplyHeader}
@@ -5961,7 +6015,7 @@ Start the debate now. Always end each statement with "|||"!`;
       seenSpeakers.add(turn.name);
       suggestionChips.push({
         name: turn.name,
-        title: turn.speaker_title || turn.title || turn.role || '',
+        title: turn.speaker_title || turn.role || '',
         action: 'more_info',
         desc: `${turn.name}의 관점에서 더 들어보기`
       });
@@ -6071,6 +6125,66 @@ export async function generateDebateScenario(
   }
   
   // ═══════════════════════════════════════════════════════════════════════════════
+  // 🎯 V10.3: 인텐트 분류 + 동적 검색어 생성 (주식 편향 방지)
+  // ═══════════════════════════════════════════════════════════════════════════════
+  
+  // [1] 시뮬레이션 패턴 감지 (가상 시나리오 vs 팩트 분석)
+  const v103SimulationPatterns = [
+    /만나.*이야기/i, /대화.*한다면/i, /만난다면/i, /대담한다면/i,
+    /if.*meet/i, /what.*would.*say/i, /imagine.*conversation/i,
+    /hypothetical/i, /가상.*대화/i, /시뮬레이션/i,
+    /평가한다면/i, /토론한다면/i, /논쟁한다면/i, /만나면/i
+  ];
+  const isV103Simulation = v103SimulationPatterns.some(pattern => pattern.test(question));
+  
+  // [2] 주인공 추출 (시뮬레이션일 때)
+  let v103Protagonists: string[] = [];
+  if (isV103Simulation) {
+    // 다양한 패턴으로 인물 추출
+    const extractedEntities: string[] = [];
+    
+    // 패턴 1: "A와(과) B가" 형태
+    const andPattern = question.match(/([가-힣A-Za-z0-9]+)[와과]\s*([가-힣A-Za-z0-9]+)/);
+    if (andPattern) {
+      extractedEntities.push(andPattern[1], andPattern[2]);
+    }
+    
+    // 패턴 2: "A이(가) B를" 형태
+    const subObjPattern = question.match(/([가-힣A-Za-z0-9]+)[이가]\s*([가-힣A-Za-z0-9]+)[를을]/);
+    if (subObjPattern) {
+      extractedEntities.push(subObjPattern[1], subObjPattern[2]);
+    }
+    
+    // 패턴 3: 영어 이름 추출
+    const englishNames = question.match(/([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)/g);
+    if (englishNames) {
+      extractedEntities.push(...englishNames);
+    }
+    
+    // 중복 제거 및 필터링
+    const stopWords = ['이야기', '대화', '토론', '논쟁', '한다면', '만나서', '만나', '평가', 'if', 'meet'];
+    v103Protagonists = [...new Set(extractedEntities)]
+      .filter(e => e && e.length >= 2 && !stopWords.some(sw => e.toLowerCase().includes(sw)))
+      .slice(0, 2); // 최대 2명 (1:1 심층 토론)
+    
+    console.log(`[🎯 V10.3] 시뮬레이션 감지! 주인공: ${v103Protagonists.join(', ')}`);
+  }
+  
+  // [3] 동적 검색어 생성 (시뮬레이션: 철학/인터뷰/비전 키워드 확장)
+  let searchQueries: string[] = [];
+  if (isV103Simulation && v103Protagonists.length > 0) {
+    // 시뮬레이션: 인물의 가치관/철학 검색 (주식 데이터 회피)
+    for (const person of v103Protagonists) {
+      searchQueries.push(
+        `${person} philosophy values`,
+        `${person} interview quotes opinions`,
+        `${person} vision beliefs`
+      );
+    }
+    console.log(`[🎯 V10.3] 동적 검색어 생성: ${searchQueries.slice(0, 3).join(', ')}...`);
+  }
+  
+  // ═══════════════════════════════════════════════════════════════════════════════
   // 🚀 Step 95: Custom Search API로 사전 검색 (Grounding 대체)
   // Vertex AI Grounding ($35/1K, 10-12s) → Custom Search ($5/1K, 1-2s)
   // ═══════════════════════════════════════════════════════════════════════════════
@@ -6090,10 +6204,21 @@ export async function generateDebateScenario(
   const searchStartTime = Date.now();
   console.log(`[🔍 Step 95] Custom Search API 시작: "${actualSearchQuery.substring(0, 50)}..."`);
   
-  // Custom Search API로 검색 수행 (🎯 Dual-Track: Always use original title for accuracy)
-  // 🎯 V10.0 Citation: 8개 결과로 제한 (본문 [n] 인용과 1:1 매칭)
+  // 🎯 V10.3: 시뮬레이션이면 동적 검색어로 검색, 아니면 기존 쿼리
   const MAX_CITATION_SOURCES = 8;
-  const rawSearchResults = await executeCustomSearch(actualSearchQuery, MAX_CITATION_SOURCES);
+  let rawSearchResults: any[] = [];
+  
+  if (isV103Simulation && searchQueries.length > 0) {
+    // 시뮬레이션: 인물 철학/가치관 검색 (병렬 실행)
+    const searchPromises = searchQueries.slice(0, 3).map(q => executeCustomSearch(q, 3));
+    const allResults = await Promise.all(searchPromises);
+    rawSearchResults = allResults.flat();
+    console.log(`[🎯 V10.3] 동적 검색 완료: ${rawSearchResults.length}개 결과 (주식 데이터 회피)`);
+  } else {
+    // 팩트 분석: 기존 검색 로직
+    rawSearchResults = await executeCustomSearch(actualSearchQuery, MAX_CITATION_SOURCES);
+  }
+  
   const customSearchResults = rawSearchResults.slice(0, MAX_CITATION_SOURCES);
   const searchElapsed = Date.now() - searchStartTime;
   console.log(`[✅ Step 95] Custom Search 완료: ${customSearchResults.length}개 결과 (${searchElapsed}ms, V10.0 Citation Limit: ${MAX_CITATION_SOURCES})`);
@@ -6205,6 +6330,35 @@ ${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (confidence: ${p.confidenc
 - 이 키워드와 직접 관련된 인물만 등장시켜라!`
     : `🛡️ **[CONTEXT FIREWALL]** Topic keywords: [${topicKeywords.join(', ')}]
 - Only include people directly related to these keywords!`;
+
+  // 🎯 V10.3: 인물 격리 헤더 (시뮬레이션 전용)
+  const personaIsolationHeader = (isV103Simulation && v103Protagonists.length > 0)
+    ? isKoreanLangFallback
+      ? `\n🔒 **[V10.3 인물 격리 - 엑스트라 난입 금지!]**
+⚠️ 이것은 **가상 시뮬레이션**입니다!
+✅ 허용된 발언자: ${v103Protagonists.join(', ')}
+❌ 금지: CNBC 앵커, 개인 투자자, 시장 분석가, 애널리스트 등 엑스트라 난입
+❌ 금지: 주식 가격, 시세, 주가 흐름 이야기
+✅ 집중: 두 인물의 **철학**, **가치관**, **비전**에 대한 심층 대화
+✅ 1:1 심층 토론만 진행 (다른 인물 절대 추가 금지!)
+
+💡 대화 주제 예시:
+- ${v103Protagonists[0] || '첫 번째 인물'}의 철학과 신념
+- ${v103Protagonists[1] || '두 번째 인물'}의 관점과 비전
+- 두 인물의 가치관 충돌 또는 공감대`
+      : `\n🔒 **[V10.3 PERSONA ISOLATION - NO EXTRAS!]**
+⚠️ This is a **SIMULATION**!
+✅ Allowed speakers: ${v103Protagonists.join(', ')}
+❌ BANNED: News anchors, individual investors, analysts, or any other extras
+❌ BANNED: Stock prices, market trends, financial data
+✅ FOCUS: Deep conversation about their **philosophy**, **values**, **vision**
+✅ 1:1 in-depth discussion ONLY (absolutely no additional characters!)
+
+💡 Suggested topics:
+- Philosophy and beliefs of ${v103Protagonists[0] || 'first person'}
+- Vision and perspective of ${v103Protagonists[1] || 'second person'}
+- Value clashes or common ground between them`
+    : '';
 
   // 🧠 Step 51: Knowledge Pool 컨텍스트 헤더 (있으면 추가)
   const knowledgePoolHeader = knowledgeContext && knowledgeContext.length > 0
@@ -6649,6 +6803,7 @@ ${languageHeader}
 ${usStockModeHeader}
 ${verifiedTitlesHeaderFallback}
 ${urgentMarketHeaderFallback}
+${personaIsolationHeader}
 
 ${firewallHeader}
 ${knowledgePoolHeader}
@@ -6969,7 +7124,7 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
       seenSpeakersFallback.add(turn.name);
       suggestionChipsFallback.push({
         name: turn.name,
-        title: turn.speaker_title || turn.title || turn.role || '',
+        title: turn.speaker_title || turn.role || '',
         action: 'more_info',
         desc: `${turn.name}의 관점에서 더 들어보기`
       });
@@ -6986,26 +7141,56 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
     }));
     console.log(`[🎯 V10.1] SourcesCatalog 생성: ${sourcesCatalog.length}개 (순서 불변)`);
     
-    // 🎯 V10.1: 가상 시나리오 감지 (실제 대화 기록이 없는 경우)
-    // 예: "일론 머스크와 테슬라가 만나 이야기 한다면", "아인슈타인과 뉴턴이 대화한다면"
+    // ═══════════════════════════════════════════════════════════════════════════════
+    // 🎯 V10.3: 인텐트 분류 + 주인공 추출 + 동적 검색어 생성
+    // ═══════════════════════════════════════════════════════════════════════════════
+    
+    // [1] 시뮬레이션 패턴 감지 (가상 시나리오 vs 팩트 분석)
     const simulationPatterns = [
       /만나.*이야기/i, /대화.*한다면/i, /만난다면/i, /대담한다면/i,
       /if.*meet/i, /what.*would.*say/i, /imagine.*conversation/i,
-      /hypothetical/i, /가상.*대화/i, /시뮬레이션/i
+      /hypothetical/i, /가상.*대화/i, /시뮬레이션/i,
+      /평가한다면/i, /토론한다면/i, /논쟁한다면/i, /만나면/i,
+      /~가.*~를/i, /~와.*~가/i, /~이.*~을/i
     ];
     const isSimulation = simulationPatterns.some(pattern => pattern.test(question));
+    
+    // [2] 주인공 자동 추출 (시뮬레이션일 때만)
+    let extractedProtagonists: string[] = [];
     if (isSimulation) {
-      console.log(`[🎯 V10.1] 가상 시나리오 감지! 모든 턴 Inferred 강제 적용`);
+      // 한국어/영어 인물명 추출 패턴
+      const protagonistPatterns = [
+        /([가-힣]+[와과])\s*([가-힣]+)/g,           // "세종대왕과 챗GPT"
+        /([가-힣A-Za-z0-9]+)[이가]\s*([가-힣A-Za-z0-9]+)[를을]/g,  // "일론이 테슬라를"
+        /([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/g,      // "Elon Musk"
+        /([가-힣]{2,10})/g                         // 일반 한국어 이름
+      ];
+      
+      // 주요 엔티티 추출
+      const entities: string[] = [];
+      for (const pattern of protagonistPatterns) {
+        const matches = question.matchAll(pattern);
+        for (const match of matches) {
+          if (match[1]) entities.push(match[1].replace(/[와과이가를을]/g, '').trim());
+          if (match[2]) entities.push(match[2].replace(/[와과이가를을]/g, '').trim());
+        }
+      }
+      
+      // 중복 제거 및 필터링 (2글자 이상, 조사 제외)
+      extractedProtagonists = [...new Set(entities)]
+        .filter(e => e.length >= 2 && !['이야기', '대화', '토론', '논쟁', '한다면', '만나서'].includes(e))
+        .slice(0, 3); // 최대 3명
+      
+      console.log(`[🎯 V10.3] 시뮬레이션 감지! 추출된 주인공: ${extractedProtagonists.join(', ')}`);
     }
     
-    // 🎯 V10.1: 가상 시나리오일 경우 모든 턴 metadata를 inferred로 강제
+    // [3] 가상 시나리오일 경우 모든 턴 metadata를 inferred로 강제
     if (isSimulation) {
       for (const turn of turns) {
         if (turn.metadata) {
           const originalRefs = turn.metadata.referenceSources || [];
           turn.metadata.type = 'inferred';
           if (originalRefs.length > 0) {
-            // inferenceNotes 생성: 참조한 소스 번호 명시
             turn.metadata.inferenceNotes = `이 추론은 [${originalRefs.join(', ')}]번 소스의 인물 성향 데이터를 참고했습니다.`;
           }
         } else {
@@ -7014,22 +7199,65 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
       }
     }
     
-    // 🎯 V10.1: anchorTeaser 생성 (≥3문장 논쟁 배경 설명)
-    // 검색 결과 기반으로 배경 정보 요약 생성
-    const anchorTeaser = searchResults.length > 0
-      ? (() => {
-          const topSnippets = searchResults.slice(0, 3).map(r => r.snippet || '').filter(s => s.length > 20);
-          const summaryParts = topSnippets.map((s, i) => {
-            const cleaned = s.replace(/[\n\r]+/g, ' ').trim();
-            return cleaned.length > 100 ? cleaned.substring(0, 100) + '...' : cleaned;
-          });
-          return `📋 **논쟁 배경**: ${question}\n\n` +
-            (summaryParts.length > 0 
-              ? `관련 정보:\n${summaryParts.map((s, i) => `• ${s}`).join('\n')}`
-              : '이 주제에 대한 다양한 관점을 살펴봅니다.');
-        })()
-      : `📋 **논쟁 배경**: ${question}\n\n이 주제에 대한 다양한 관점을 살펴봅니다.`;
-    console.log(`[🎯 V10.1] AnchorTeaser 생성 완료 (${anchorTeaser.length}자)`);
+    // ═══════════════════════════════════════════════════════════════════════════════
+    // 🎯 V10.3: anchorTeaser LLM 생성 (스니펫 나열 ❌ → 지식 가이드 줄글 ⭕)
+    // ═══════════════════════════════════════════════════════════════════════════════
+    let anchorTeaser = '';
+    try {
+      const anchorGenAI = new GoogleGenerativeAI(apiKey);
+      const anchorModel = anchorGenAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+      
+      // 검색 결과에서 맥락 추출
+      const contextSnippets = searchResults.slice(0, 5).map(r => r.snippet || '').filter(s => s.length > 20).join('\n');
+      
+      const anchorPrompt = isSimulation
+        ? `당신은 지식 해설자입니다. 아래 질문은 가상 시뮬레이션입니다.
+
+질문: "${question}"
+추출된 주인공: ${extractedProtagonists.join(', ')}
+참고 자료:
+${contextSnippets || '(검색 결과 없음)'}
+
+다음 형식으로 **정확히 3문장의 줄글**을 작성하세요:
+1. 왜 이 시뮬레이션이 흥미로운지 (논쟁의 본질)
+2. 등장 인물들의 사회적/역사적 배경
+3. 현재 맥락에서 이 대화가 갖는 의미
+
+⚠️ 절대로 검색 결과 목록을 나열하지 마세요.
+⚠️ 주식, 시세, 가격 정보는 언급하지 마세요.
+⚠️ 반드시 자연스러운 한국어 문장으로 작성하세요.`
+        : `당신은 지식 해설자입니다.
+
+질문: "${question}"
+참고 자료:
+${contextSnippets || '(검색 결과 없음)'}
+
+다음 형식으로 **정확히 3문장의 줄글**을 작성하세요:
+1. 이 주제가 왜 논쟁적인지 또는 중요한지 (논쟁의 본질)
+2. 관련된 사회적/기술적 배경
+3. 현재 맥락에서 왜 이 질문이 의미 있는지
+
+⚠️ 절대로 검색 결과 목록을 나열하지 마세요.
+⚠️ 반드시 자연스러운 한국어 문장으로 작성하세요.`;
+
+      const anchorResult = await anchorModel.generateContent(anchorPrompt);
+      const anchorResponse = anchorResult.response.text().trim();
+      
+      // 생성된 텍스트가 3문장 이상인지 검증
+      const sentenceCount = (anchorResponse.match(/[.!?。！？]/g) || []).length;
+      if (sentenceCount >= 2 && anchorResponse.length > 50) {
+        anchorTeaser = anchorResponse;
+        console.log(`[🎯 V10.3] AnchorTeaser LLM 생성 완료 (${sentenceCount}문장, ${anchorTeaser.length}자)`);
+      } else {
+        throw new Error('생성된 텍스트가 요구사항 미달');
+      }
+    } catch (anchorError) {
+      console.error(`[⚠️ V10.3] AnchorTeaser LLM 생성 실패, 폴백 사용:`, anchorError);
+      // 폴백: 간단한 설명 (스니펫 나열 아님)
+      anchorTeaser = isSimulation
+        ? `이 시뮬레이션은 ${extractedProtagonists.join('와(과) ')}의 가상 대화를 통해 서로 다른 관점을 탐구합니다. 각 인물의 철학과 가치관을 바탕으로 흥미로운 논쟁이 전개됩니다. 이를 통해 우리는 다양한 시각에서 이 주제를 이해할 수 있습니다.`
+        : `이 주제는 현재 많은 관심을 받고 있는 중요한 논쟁거리입니다. 다양한 전문가들이 서로 다른 의견을 제시하고 있습니다. 아래에서 각 관점을 살펴보며 균형 잡힌 이해를 도모해 봅시다.`;
+    }
     
     // 시나리오 구성
     const scenario: DebateScenario = {

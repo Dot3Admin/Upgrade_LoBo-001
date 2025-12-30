@@ -135,6 +135,7 @@ interface TurnMetadata {
   type: 'grounded' | 'inferred';
   confidence?: number;
   evidenceSnippet?: string;
+  referenceSources?: number[];  // 🎯 V10.3: 참조한 소스 번호 목록 [1,3,5] 형태
 }
 
 interface Message {
@@ -564,6 +565,7 @@ interface InferredBadgeProps {
   onShowDisclaimer: () => void;
   languageCode?: string;
   sources?: SourceChunk[];  // 🔧 AI 추론에 사용된 검색 소스
+  referenceSources?: number[];  // 🎯 V10.3: 해당 추론에 참조된 소스 번호 [1,3,5]
 }
 
 // 도메인명 추출 헬퍼
@@ -576,7 +578,7 @@ const extractDomain = (url: string): string => {
   }
 };
 
-const InferredBadge = ({ onShowDisclaimer, languageCode = 'en', sources = [] }: InferredBadgeProps) => {
+const InferredBadge = ({ onShowDisclaimer, languageCode = 'en', sources = [], referenceSources = [] }: InferredBadgeProps) => {
   const [showTooltip, setShowTooltip] = useState(false);
   const it = getInferredTranslations(languageCode);
   
@@ -584,6 +586,12 @@ const InferredBadge = ({ onShowDisclaimer, languageCode = 'en', sources = [] }: 
   const sourceLabel = languageCode === 'ko' ? '참고 자료' : 
                       languageCode === 'ja' ? '参考資料' : 
                       languageCode === 'zh' ? '参考资料' : 'Sources';
+  
+  // 🎯 V10.3: 참조 소스 표시 텍스트
+  const hasReferenceSources = referenceSources && referenceSources.length > 0;
+  const referenceText = hasReferenceSources 
+    ? `[${referenceSources.join(',')}]` 
+    : '';
   
   return (
     <Popover open={showTooltip} onOpenChange={setShowTooltip}>
@@ -598,6 +606,10 @@ const InferredBadge = ({ onShowDisclaimer, languageCode = 'en', sources = [] }: 
         >
           <Sparkles className="w-3 h-3" />
           {it.aiInference}
+          {/* 🎯 V10.3: 참조 소스 번호 표시 */}
+          {hasReferenceSources && (
+            <span className="text-cyan-400 font-mono text-[9px]">{referenceText}</span>
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent 
@@ -780,6 +792,7 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
               onShowDisclaimer={handleShowDisclaimer} 
               languageCode={languageCode}
               sources={inferredSources}
+              referenceSources={metadata?.referenceSources}
             />
             {likeButton}
           </div>
