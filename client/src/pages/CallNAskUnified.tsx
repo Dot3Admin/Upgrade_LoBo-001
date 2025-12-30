@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo, Fragment } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, Fragment, Children, isValidElement, cloneElement, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
@@ -413,6 +413,60 @@ const extractDomainName = (url: string): string => {
   }
 };
 
+// 🎯 V10.0: React children에서 [n] 패턴을 CitationBadge로 변환하는 헬퍼
+const transformChildrenWithCitations = (children: ReactNode, sources: SourceChunk[]): ReactNode => {
+  if (!children) return children;
+  
+  return Children.map(children, (child, childIndex) => {
+    if (typeof child === 'string') {
+      const citationPattern = /\[(\d+)\]/g;
+      const parts: (string | JSX.Element)[] = [];
+      let lastIndex = 0;
+      let match;
+
+      while ((match = citationPattern.exec(child)) !== null) {
+        if (match.index > lastIndex) {
+          parts.push(child.slice(lastIndex, match.index));
+        }
+        
+        const citationNumber = parseInt(match[1], 10);
+        const sourceIndex = citationNumber - 1;
+        
+        if (sourceIndex >= 0 && sourceIndex < sources.length) {
+          parts.push(
+            <CitationBadge 
+              key={`cite-${childIndex}-${match.index}`} 
+              number={citationNumber} 
+              chunk={sources[sourceIndex]} 
+            />
+          );
+        } else {
+          parts.push(match[0]);
+        }
+        
+        lastIndex = match.index + match[0].length;
+      }
+
+      if (lastIndex < child.length) {
+        parts.push(child.slice(lastIndex));
+      }
+
+      return parts.length > 0 ? <>{parts}</> : child;
+    }
+    
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    if (isValidElement(child) && (child.props as any).children) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return cloneElement(child as any, {
+        ...child.props,
+        children: transformChildrenWithCitations((child.props as any).children, sources)
+      });
+    }
+    
+    return child;
+  });
+};
+
 // 인용 번호 뱃지 컴포넌트
 interface CitationBadgeProps {
   number: number;
@@ -657,9 +711,46 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
   // 🔧 AI 추론 배지에 보여줄 소스: 현재 메시지의 소스 또는 대화 전체의 소스
   const inferredSources = sourcesList.length > 0 ? sourcesList : conversationSources;
 
+  // 🎯 V10.0: 마크다운 렌더링 후 [n] 인용을 인라인 클릭 가능한 뱃지로 변환
+  // ReactMarkdown components prop을 사용하여 모든 텍스트 컨테이너에서 [n] 패턴을 파싱
+  const citationComponents = useMemo(() => {
+    if (sourcesList.length === 0) {
+      return {}; // 소스가 없으면 기본 렌더링
+    }
+    
+    // 모든 인라인 텍스트 컨테이너에 인용 변환 적용
+    const createCitationWrapper = (Tag: keyof JSX.IntrinsicElements) => {
+      return ({ children, ...props }: { children?: ReactNode; [key: string]: unknown }) => {
+        const Component = Tag as keyof JSX.IntrinsicElements;
+        return (
+          <Component {...(props as object)}>
+            {transformChildrenWithCitations(children, sourcesList)}
+          </Component>
+        );
+      };
+    };
+    
+    return {
+      p: createCitationWrapper('p'),
+      li: createCitationWrapper('li'),
+      h1: createCitationWrapper('h1'),
+      h2: createCitationWrapper('h2'),
+      h3: createCitationWrapper('h3'),
+      h4: createCitationWrapper('h4'),
+      h5: createCitationWrapper('h5'),
+      h6: createCitationWrapper('h6'),
+      blockquote: createCitationWrapper('blockquote'),
+      td: createCitationWrapper('td'),
+      th: createCitationWrapper('th'),
+      strong: createCitationWrapper('strong'),
+      em: createCitationWrapper('em'),
+    };
+  }, [sourcesList]);
+
   return (
     <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={citationComponents as any}>
         {content}
       </ReactMarkdown>
       

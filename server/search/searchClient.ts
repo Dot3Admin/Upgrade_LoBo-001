@@ -3547,6 +3547,7 @@ export interface TurnMetadata {
   type: 'grounded' | 'inferred';  // grounded: 실제 발언 기반, inferred: AI 추론 기반
   confidence?: number;             // 신뢰도 (0-1)
   evidenceSnippet?: string;        // grounded일 때 근거 스니펫
+  referenceSources?: number[];     // 🎯 V10.0: 인용된 출처 번호 배열 [1, 2, 3...]
 }
 
 // 🎭 토론 턴 (역할 확장) - 레거시 + V3 호환
@@ -6074,9 +6075,12 @@ export async function generateDebateScenario(
   console.log(`[🔍 Step 95] Custom Search API 시작: "${actualSearchQuery.substring(0, 50)}..."`);
   
   // Custom Search API로 검색 수행 (🎯 Dual-Track: Always use original title for accuracy)
-  const customSearchResults = await executeCustomSearch(actualSearchQuery, 10);
+  // 🎯 V10.0 Citation: 8개 결과로 제한 (본문 [n] 인용과 1:1 매칭)
+  const MAX_CITATION_SOURCES = 8;
+  const rawSearchResults = await executeCustomSearch(actualSearchQuery, MAX_CITATION_SOURCES);
+  const customSearchResults = rawSearchResults.slice(0, MAX_CITATION_SOURCES);
   const searchElapsed = Date.now() - searchStartTime;
-  console.log(`[✅ Step 95] Custom Search 완료: ${customSearchResults.length}개 결과 (${searchElapsed}ms)`);
+  console.log(`[✅ Step 95] Custom Search 완료: ${customSearchResults.length}개 결과 (${searchElapsed}ms, V10.0 Citation Limit: ${MAX_CITATION_SOURCES})`);
   
   // 🎯 Step 109: 검색 결과에서 인물 정보 추출 (직함 검증용 - 캐스팅 언어 사용)
   const verifiedPersons = await extractVerifiedPersonInfo(customSearchResults, castingLanguage);
@@ -6724,10 +6728,27 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
 
 [이름::직책::아이콘::역할] 발언 내용 |||
 
-예시:
-[홍길동::(검색 결과 기반 현재 직책)::🏛️::protagonist] 국민 여러분, 이번 사안에 대해 명확히 말씀드리겠습니다. 정부는 법과 원칙에 따라 처리할 것입니다. |||
-[김철수::(검색 결과 기반 현재 직책)::⚖️::antagonist] 그 발언은 책임 회피입니다. 국민들에게 진실을 말해야 합니다. |||
-[박영희::(검색 결과 기반 현재 직책)::🔵::authority] 양측 모두 냉정하게 팩트에 집중해야 합니다. 감정적 대응은 도움이 안 됩니다. |||
+═══════════════════════════════════════════════════════════════════════════════
+## 📚 V10.0 Citation System - 본문 내 인용 필수!
+═══════════════════════════════════════════════════════════════════════════════
+
+🔴 **인용 규칙 (CRITICAL):**
+- 검색 결과를 근거로 한 주장마다 반드시 **[n]** 형태의 인용 번호를 붙여라
+- n은 검색 결과의 순서 번호 (1~8)
+- 최대 8개의 소스만 인용 가능
+- 인용 번호는 주장 직후에 배치
+
+✅ **올바른 예시:**
+[홍길동::장관::🏛️::protagonist] 최근 발표에 따르면 GDP 성장률이 2.5%를 기록했습니다[1]. 이는 전년 대비 0.3%p 상승한 수치입니다[2]. |||
+[김철수::교수::📊::antagonist] 그 해석은 일면적입니다. 실업률도 함께 봐야 하는데[3], 청년층 체감 경기는 여전히 부진합니다[4]. |||
+
+❌ **잘못된 예시:**
+[홍길동::장관::🏛️::protagonist] GDP가 2.5%입니다. (인용 번호 없음!)
+
+⚠️ **인용 번호 배치 규칙:**
+- 팩트 주장 직후: "~했습니다[1]."
+- 복수 소스: "~라는 분석이 있습니다[2][3]."
+- 소스 없는 의견: 인용 번호 생략 가능 (AI 추론으로 표시됨)
 
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
@@ -6796,6 +6817,23 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
       'authority': 'authority'
     };
     
+    // 🎯 V10.0 Citation: 메시지에서 [n] 인용 번호 추출 (searchResults 범위 검증 포함)
+    const maxValidIndex = Math.min(searchResults.length, MAX_CITATION_SOURCES);
+    const extractCitations = (message: string): { citations: number[]; type: 'grounded' | 'inferred' } => {
+      const citationPattern = /\[(\d+)\]/g;
+      const matches = message.matchAll(citationPattern);
+      // searchResults 범위 내 인용만 유효 (1-based 인덱스이므로 n <= maxValidIndex)
+      const citations = [...matches]
+        .map(m => parseInt(m[1], 10))
+        .filter(n => n >= 1 && n <= maxValidIndex);
+      const uniqueCitations = [...new Set(citations)].sort((a, b) => a - b);
+      return {
+        citations: uniqueCitations,
+        type: uniqueCitations.length > 0 ? 'grounded' : 'inferred'
+      };
+    };
+    console.log(`[🎯 V10.0] Citation 유효 범위: 1-${maxValidIndex} (검색 결과 ${searchResults.length}개, 최대 ${MAX_CITATION_SOURCES}개)`);
+    
     for (const rawTurn of rawTurns) {
       const trimmed = rawTurn.trim();
       if (!trimmed) continue;
@@ -6804,13 +6842,14 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
       const fullMatch = trimmed.match(/^\[([^:\]]+)::([^:\]]+)::([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
       if (fullMatch) {
         const [, name, title, icon, role, message] = fullMatch;
+        const citationInfo = extractCitations(message);
         turns.push({
           role: roleMapping[role.trim()] || 'protagonist',
           name: name.trim(),
           message: message.trim(),
           speaker_icon: icon.trim() || '💬',
           speaker_title: title.trim(),
-          metadata: { type: 'grounded' }
+          metadata: { type: citationInfo.type, referenceSources: citationInfo.citations }
         });
         continue;
       }
@@ -6820,13 +6859,14 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
       if (threeFieldMatch) {
         const [, name, titleOrIcon, role, message] = threeFieldMatch;
         const hasEmoji = /[\p{Emoji}]/u.test(titleOrIcon);
+        const citationInfo = extractCitations(message);
         turns.push({
           role: roleMapping[role.trim()] || 'protagonist',
           name: name.trim(),
           message: message.trim(),
           speaker_icon: hasEmoji ? titleOrIcon.trim() : '💬',
           speaker_title: hasEmoji ? '' : titleOrIcon.trim(),
-          metadata: { type: 'grounded' }
+          metadata: { type: citationInfo.type, referenceSources: citationInfo.citations }
         });
         continue;
       }
@@ -6835,12 +6875,13 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
       const twoFieldMatch = trimmed.match(/^\[([^:\]]+)::([^\]]+)\]\s*(.+)$/s);
       if (twoFieldMatch) {
         const [, name, role, message] = twoFieldMatch;
+        const citationInfo = extractCitations(message);
         turns.push({
           role: roleMapping[role.trim()] || 'protagonist',
           name: name.trim(),
           message: message.trim(),
           speaker_icon: '💬',
-          metadata: { type: 'grounded' }
+          metadata: { type: citationInfo.type, referenceSources: citationInfo.citations }
         });
         continue;
       }
@@ -6848,12 +6889,13 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
       // 패턴 4: [이름] 형식 (이름만)
       const nameOnlyMatch = trimmed.match(/^\[([^\]]+)\]\s*(.+)$/s);
       if (nameOnlyMatch) {
+        const citationInfo = extractCitations(nameOnlyMatch[2]);
         turns.push({
           role: 'protagonist',
           name: nameOnlyMatch[1].trim(),
           message: nameOnlyMatch[2].trim(),
           speaker_icon: '💬',
-          metadata: { type: 'grounded' }
+          metadata: { type: citationInfo.type, referenceSources: citationInfo.citations }
         });
         continue;
       }
@@ -6863,12 +6905,13 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
       if (simpleMatch) {
         const messagePart = simpleMatch[2].trim();
         if (messagePart) {
+          const citationInfo = extractCitations(messagePart);
           turns.push({
             role: 'protagonist',
             name: simpleMatch[1].trim(),
             message: messagePart,
             speaker_icon: '💬',
-            metadata: { type: 'grounded' }
+            metadata: { type: citationInfo.type, referenceSources: citationInfo.citations }
           });
           continue;
         }
@@ -6876,12 +6919,13 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
       
       // 패턴 6: 파싱 실패 시 raw text로 저장
       console.log(`[⚠️ Step 100b] 파싱 실패, raw 텍스트로 저장: ${trimmed.substring(0, 50)}...`);
+      const citationInfo = extractCitations(trimmed);
       turns.push({
         role: 'protagonist',
         name: '💬 토론자',
         message: trimmed,
         speaker_icon: '💬',
-        metadata: { type: 'grounded' }
+        metadata: { type: citationInfo.type, referenceSources: citationInfo.citations }
       });
     }
     

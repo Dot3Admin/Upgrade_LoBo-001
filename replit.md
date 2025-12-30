@@ -25,7 +25,7 @@ Key features include:
 -   **SUMMON "Podcast Edition"**: A Node-based Search Engine simulating a podcast studio with dynamic NODE orchestration, evidence-based grounding, and analytics tracking.
 -   **Knowledge Pool System**: Hybrid Knowledge Strategy for debates, utilizing pre-chat batch search, Progressive Deep Search, and agent lifecycle management, with cross-user search result caching.
 -   **Perplexity-Style Inline Citations**: Simplified display of "Grounded" (evidence-based) and "Inferred" (AI reasoning) citations.
--   **Streaming Architecture**: Native streaming using Gemini's `generateContentStream` with `|||` delimiter protocol for fast Time To First Token (TTFT).
+-   **V10.0 Citation System**: Non-streaming JSON response architecture with inline `[n]` citations, 8-source limit (`MAX_CITATION_SOURCES`), `TurnMetadata.referenceSources` for badge linkage, and `grounded`/`inferred` classification. Frontend uses ReactMarkdown component overrides with `transformChildrenWithCitations()` for inline clickable citation badges.
 -   **Localization System**: DB-based localization with API caching.
 -   **Market Watcher System**: Real-time global market monitoring for stock debate context, fetching data and generating market summaries without LLM cost. Includes anomaly cache bypass.
 -   **Gamified Prediction Market (Ghost Wallet System)**: Anonymous betting on news outcomes using virtual MANA currency, with dynamic parimutuel odds and tier progression.
