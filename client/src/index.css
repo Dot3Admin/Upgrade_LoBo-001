@@ -534,14 +534,19 @@ html, body {
   padding: 0;
 }
 
-/* 🎯 사용자 질문 버블 - 강제 2줄 제한 해제, 자연스러운 높이 */
-.user-question,
-.user-question * {
-  display: block !important;
+/* 🎯 사용자 질문 버블 - 자연스러운 텍스트 흐름 */
+.user-question {
   -webkit-line-clamp: unset !important;
   -webkit-box-orient: unset !important;
   overflow: visible !important;
   text-overflow: unset !important;
+  white-space: normal !important;
+}
+
+/* 🎯 사용자 질문 내 span 요소 - 인라인 유지 */
+.user-question span {
+  display: inline !important;
+  white-space: normal !important;
 }
 
 /* 🎯 Step 16v2: 말풍선 확장 애니메이션 */
