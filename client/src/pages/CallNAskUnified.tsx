@@ -6900,12 +6900,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           {/* 📚 사용자 메시지가 아닌 경우 Perplexity 스타일 인용 지원 */}
                           {isUser ? (
                             <>
-                              {/* 🎯 Step 16v2 Fix: 사용자 질문만 표시 (앵커 티저는 별도 말풍선) */}
-                              <div className="text-white">
-                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                  {message.content}
-                                </ReactMarkdown>
-                              </div>
+                              {/* 🎯 Step 16v2 Fix: 사용자 질문 - 줄바꿈 없이 자연스럽게 표시 */}
+                              <span className="text-white whitespace-normal">
+                                {message.content}
+                              </span>
                             </>
                           ) : (
                             <CitationContent
