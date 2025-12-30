@@ -4926,12 +4926,16 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
   ];
   const isStreamSimulation = streamSimulationPatterns.some(pattern => pattern.test(question));
   
+  // 🎯 V10.5: 스트리밍 경로용 당사자 추출 (최대 3명)
   let streamProtagonists: string[] = [];
+  let streamConflictA = '';
+  let streamConflictB = '';
+  
   if (isStreamSimulation) {
     const extractedEntities: string[] = [];
     const andPattern = question.match(/([가-힣A-Za-z0-9]+)[와과]\s*([가-힣A-Za-z0-9]+)/);
     if (andPattern) {
-      extractedEntities.push(andPattern[1], andPattern[2]);
+      extractedEntities.push(andPattern[1].replace(/[와과]/g, ''), andPattern[2]);
     }
     const subObjPattern = question.match(/([가-힣A-Za-z0-9]+)[이가]\s*([가-힣A-Za-z0-9]+)[를을]/);
     if (subObjPattern) {
@@ -4941,31 +4945,54 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
     if (englishNames) {
       extractedEntities.push(...englishNames);
     }
-    const stopWords = ['이야기', '대화', '토론', '논쟁', '한다면', '만나서', '만나', '평가', 'if', 'meet'];
+    const stopWords = ['이야기', '대화', '토론', '논쟁', '한다면', '만나서', '만나', '평가', 'if', 'meet',
+                       '시청자', '전문가', '일반인', '네티즌', '누리꾼'];
     streamProtagonists = [...new Set(extractedEntities)]
       .filter(e => e && e.length >= 2 && !stopWords.some(sw => e.toLowerCase().includes(sw)))
-      .slice(0, 2);
+      .slice(0, 3); // 🎯 V10.5: 최대 3명
+    
+    // 🎯 V10.5: 대립 구도 설정
+    if (streamProtagonists.length >= 2) {
+      streamConflictA = streamProtagonists[0];
+      streamConflictB = streamProtagonists[1];
+    } else if (streamProtagonists.length === 1) {
+      streamConflictA = streamProtagonists[0];
+      streamConflictB = '비평가';
+    }
+    
     if (streamProtagonists.length > 0) {
-      console.log(`[🎯 V10.3 Stream] 시뮬레이션 감지! 주인공: ${streamProtagonists.join(', ')}`);
+      console.log(`[🎯 V10.5 Stream] 당사자 감지: ${streamProtagonists.join(', ')}`);
+      console.log(`[🎯 V10.5 Stream] 대립 구도: ${streamConflictA} vs ${streamConflictB}`);
     }
   }
 
+  // 🎯 V10.5: 당사자 중심 대립 토론 헤더 (2~3인 고정, 엑스트라 엄격 차단)
   const personaIsolationHeader = (isStreamSimulation && streamProtagonists.length > 0)
     ? isKoreanLang
-      ? `\n🔒 **[V10.3 인물 격리 - 엑스트라 난입 금지!]**
-⚠️ 이것은 **가상 시뮬레이션**입니다!
-✅ 허용된 발언자: ${streamProtagonists.join(', ')}
-❌ 금지: CNBC 앵커, 개인 투자자, 시장 분석가, 애널리스트 등 엑스트라 난입
+      ? `\n🔒 **[V10.5 당사자 중심 대립 토론 - 엑스트라 난입 엄격 차단!]**
+⚠️ 이 토론의 핵심 당사자: ${streamProtagonists.join(', ')}
+⚠️ 대립 구도: **${streamConflictA}** vs **${streamConflictB}**
+
+✅ 허용: 위 당사자들만 발언 (최대 3명)
+❌ 금지: 시청자, 전문가, 일반인, 연예인, 투자자 등 모호한 캐릭터
+❌ 금지: 4명 이상 등장, 무관한 인물 난입
+❌ 금지: CNBC 앵커, 뉴스 진행자, 패널 캐릭터
 ❌ 금지: 주식 가격, 시세, 주가 흐름 이야기
+
 ✅ 집중: 두 인물의 **철학**, **가치관**, **비전**에 대한 심층 대화
-✅ 1:1 심층 토론만 진행 (다른 인물 절대 추가 금지!)`
-      : `\n🔒 **[V10.3 PERSONA ISOLATION - NO EXTRAS!]**
-⚠️ This is a **SIMULATION**!
-✅ Allowed speakers: ${streamProtagonists.join(', ')}
-❌ BANNED: News anchors, individual investors, analysts, or any other extras
+💡 각 발언에는 반드시 참고한 소스 번호 [n]을 인라인으로 표기하세요!`
+      : `\n🔒 **[V10.5 STAKEHOLDER-CENTRIC DEBATE - STRICT EXTRA BLOCKING!]**
+⚠️ Core stakeholders: ${streamProtagonists.join(', ')}
+⚠️ Conflict: **${streamConflictA}** vs **${streamConflictB}**
+
+✅ ALLOWED: Only the stakeholders above (max 3 people)
+❌ BANNED: Viewers, experts, civilians, celebrities, investors (vague personas)
+❌ BANNED: More than 3 characters, irrelevant intrusions
+❌ BANNED: News anchors, moderators, panel characters
 ❌ BANNED: Stock prices, market trends, financial data
+
 ✅ FOCUS: Deep conversation about their **philosophy**, **values**, **vision**
-✅ 1:1 in-depth discussion ONLY (absolutely no additional characters!)`
+💡 Each statement MUST include inline source references [n]!`
     : '';
 
   // 🌐 Market Context Injection - 시장 상황을 토론에 반영
@@ -7142,7 +7169,7 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
     console.log(`[🎯 V10.1] SourcesCatalog 생성: ${sourcesCatalog.length}개 (순서 불변)`);
     
     // ═══════════════════════════════════════════════════════════════════════════════
-    // 🎯 V10.3: 인텐트 분류 + 주인공 추출 + 동적 검색어 생성
+    // 🎯 V10.5: 당사자 중심 대립 토론 시스템 (Core Persona Extraction + Conflict Definition)
     // ═══════════════════════════════════════════════════════════════════════════════
     
     // [1] 시뮬레이션 패턴 감지 (가상 시나리오 vs 팩트 분석)
@@ -7155,36 +7182,74 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
     ];
     const isSimulation = simulationPatterns.some(pattern => pattern.test(question));
     
-    // [2] 주인공 자동 추출 (시뮬레이션일 때만)
+    // [2] 🎯 V10.5: 핵심 당사자(Stakeholder) + 대립 세력 추출
+    // 질문에서 직접 추출 + 검색 결과에서 보완
     let extractedProtagonists: string[] = [];
-    if (isSimulation) {
-      // 한국어/영어 인물명 추출 패턴
-      const protagonistPatterns = [
-        /([가-힣]+[와과])\s*([가-힣]+)/g,           // "세종대왕과 챗GPT"
-        /([가-힣A-Za-z0-9]+)[이가]\s*([가-힣A-Za-z0-9]+)[를을]/g,  // "일론이 테슬라를"
-        /([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/g,      // "Elon Musk"
-        /([가-힣]{2,10})/g                         // 일반 한국어 이름
-      ];
-      
-      // 주요 엔티티 추출
-      const entities: string[] = [];
-      for (const pattern of protagonistPatterns) {
-        const matches = question.matchAll(pattern);
-        for (const match of matches) {
-          if (match[1]) entities.push(match[1].replace(/[와과이가를을]/g, '').trim());
-          if (match[2]) entities.push(match[2].replace(/[와과이가를을]/g, '').trim());
-        }
+    let conflictPartyA = '';  // 핵심 당사자 (주장하는 쪽)
+    let conflictPartyB = '';  // 대립 세력 (반대하는 쪽)
+    
+    // 질문에서 주요 엔티티 추출
+    const protagonistPatterns = [
+      /([가-힣]+)[와과]\s*([가-힣]+)/g,           // "세종대왕과 챗GPT"
+      /([가-힣A-Za-z0-9]+)[이가]\s*([가-힣A-Za-z0-9]+)[를을]/g,  // "일론이 테슬라를"
+      /([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)/g,  // "Elon Musk"
+      /([가-힣]{2,10})/g                         // 일반 한국어 이름
+    ];
+    
+    const entities: string[] = [];
+    for (const pattern of protagonistPatterns) {
+      const matches = question.matchAll(pattern);
+      for (const match of matches) {
+        if (match[1]) entities.push(match[1].replace(/[와과이가를을은는도의]/g, '').trim());
+        if (match[2]) entities.push(match[2].replace(/[와과이가를을은는도의]/g, '').trim());
       }
-      
-      // 중복 제거 및 필터링 (2글자 이상, 조사 제외)
-      extractedProtagonists = [...new Set(entities)]
-        .filter(e => e.length >= 2 && !['이야기', '대화', '토론', '논쟁', '한다면', '만나서'].includes(e))
-        .slice(0, 3); // 최대 3명
-      
-      console.log(`[🎯 V10.3] 시뮬레이션 감지! 추출된 주인공: ${extractedProtagonists.join(', ')}`);
     }
     
-    // [3] 가상 시나리오일 경우 모든 턴 metadata를 inferred로 강제
+    // 🎯 V10.5: 검색 결과에서 핵심 당사자 보완 (스니펫에서 인물명 추출)
+    const stopWords = ['이야기', '대화', '토론', '논쟁', '한다면', '만나서', '만나', '평가', 'if', 'meet', 
+                       '시청자', '전문가', '일반인', '네티즌', '누리꾼', '시민', '국민', '대중', 'viewer', 'expert'];
+    
+    // 검색 스니펫에서 인물명 추출 (빈도 기반)
+    const snippetEntityMap = new Map<string, number>();
+    for (const result of searchResults.slice(0, 5)) {
+      const snippet = result.snippet || '';
+      // 한글 이름 패턴 (2-5글자)
+      const koreanNames = snippet.match(/[가-힣]{2,5}(?=\s*(대표|의원|장관|사장|CEO|회장|교수|박사|씨|님|은|는|이|가))/g) || [];
+      // 영어 이름 패턴
+      const englishNames = snippet.match(/[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+/g) || [];
+      
+      [...koreanNames, ...englishNames].forEach(name => {
+        const cleanName = name.trim();
+        if (cleanName.length >= 2 && !stopWords.some(sw => cleanName.includes(sw))) {
+          snippetEntityMap.set(cleanName, (snippetEntityMap.get(cleanName) || 0) + 1);
+        }
+      });
+    }
+    
+    // 빈도순 정렬
+    const snippetEntities = [...snippetEntityMap.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([name]) => name)
+      .slice(0, 3);
+    
+    // 질문 엔티티 + 스니펫 엔티티 병합
+    extractedProtagonists = [...new Set([...entities, ...snippetEntities])]
+      .filter(e => e && e.length >= 2 && !stopWords.some(sw => e.toLowerCase().includes(sw.toLowerCase())))
+      .slice(0, 3); // 🎯 V10.5: 최대 3명 고정
+    
+    // 🎯 V10.5: 대립 구도 설정 (A vs B)
+    if (extractedProtagonists.length >= 2) {
+      conflictPartyA = extractedProtagonists[0];
+      conflictPartyB = extractedProtagonists[1];
+    } else if (extractedProtagonists.length === 1) {
+      conflictPartyA = extractedProtagonists[0];
+      conflictPartyB = '비평가';  // 단일 인물일 경우 반대 세력을 일반화
+    }
+    
+    console.log(`[🎯 V10.5] 당사자 추출: ${extractedProtagonists.join(', ')}`);
+    console.log(`[🎯 V10.5] 대립 구도: ${conflictPartyA} vs ${conflictPartyB}`);
+    
+    // [3] 가상 시나리오일 경우 모든 턴 metadata를 inferred로 강제 + referenceSources 연결
     if (isSimulation) {
       for (const turn of turns) {
         if (turn.metadata) {
@@ -7199,8 +7264,23 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
       }
     }
     
+    // 🎯 V10.5: 2~3인 고정 헤더 (엑스트라 난입 차단 강화)
+    const stakeholderEnforcementHeader = extractedProtagonists.length > 0
+      ? `
+🔒 **[V10.5 당사자 중심 대립 토론 - 엑스트라 난입 엄격 차단!]**
+⚠️ 이 토론의 핵심 당사자: ${extractedProtagonists.join(', ')}
+⚠️ 대립 구도: **${conflictPartyA}** vs **${conflictPartyB}**
+
+✅ 허용: 위 당사자들만 발언 (최대 3명)
+❌ 금지: 시청자, 전문가, 일반인, 연예인, 투자자 등 모호한 캐릭터
+❌ 금지: 4명 이상 등장, 무관한 인물 난입
+❌ 금지: CNBC 앵커, 뉴스 진행자, 패널 캐릭터
+
+💡 각 발언에는 반드시 참고한 소스 번호 [n]을 인라인으로 표기하세요!`
+      : '';
+    
     // ═══════════════════════════════════════════════════════════════════════════════
-    // 🎯 V10.3: anchorTeaser LLM 생성 (스니펫 나열 ❌ → 지식 가이드 줄글 ⭕)
+    // 🎯 V10.5: anchorTeaser LLM 생성 (대립 구도 명시 + "A vs B" 형식)
     // ═══════════════════════════════════════════════════════════════════════════════
     let anchorTeaser = '';
     try {
@@ -7214,31 +7294,34 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
         ? `당신은 지식 해설자입니다. 아래 질문은 가상 시뮬레이션입니다.
 
 질문: "${question}"
-추출된 주인공: ${extractedProtagonists.join(', ')}
+핵심 당사자: ${extractedProtagonists.join(', ')}
+대립 구도: ${conflictPartyA} vs ${conflictPartyB}
 참고 자료:
 ${contextSnippets || '(검색 결과 없음)'}
 
 다음 형식으로 **정확히 3문장의 줄글**을 작성하세요:
-1. 왜 이 시뮬레이션이 흥미로운지 (논쟁의 본질)
-2. 등장 인물들의 사회적/역사적 배경
-3. 현재 맥락에서 이 대화가 갖는 의미
+1. 🔥 **첫 문장**: "이것은 **${conflictPartyA}**와(과) **${conflictPartyB}**의 가치관 대립입니다." 형태로 시작
+2. 등장 인물들의 사회적/역사적 배경과 왜 이들의 대화가 흥미로운지
+3. 현재 맥락에서 이 대립이 갖는 의미
 
 ⚠️ 절대로 검색 결과 목록을 나열하지 마세요.
 ⚠️ 주식, 시세, 가격 정보는 언급하지 마세요.
-⚠️ 반드시 자연스러운 한국어 문장으로 작성하세요.`
+⚠️ "시청자", "전문가" 같은 모호한 표현 금지!`
         : `당신은 지식 해설자입니다.
 
 질문: "${question}"
+핵심 당사자: ${extractedProtagonists.join(', ') || '(추출 실패)'}
+${conflictPartyA && conflictPartyB ? `대립 구도: ${conflictPartyA} vs ${conflictPartyB}` : ''}
 참고 자료:
 ${contextSnippets || '(검색 결과 없음)'}
 
 다음 형식으로 **정확히 3문장의 줄글**을 작성하세요:
-1. 이 주제가 왜 논쟁적인지 또는 중요한지 (논쟁의 본질)
+1. 🔥 **첫 문장**: 이 주제의 핵심 대립 구도를 명시 (누구 vs 누구, 어떤 가치관 충돌인지)
 2. 관련된 사회적/기술적 배경
-3. 현재 맥락에서 왜 이 질문이 의미 있는지
+3. 현재 맥락에서 왜 이 논쟁이 중요한지
 
 ⚠️ 절대로 검색 결과 목록을 나열하지 마세요.
-⚠️ 반드시 자연스러운 한국어 문장으로 작성하세요.`;
+⚠️ "시청자", "전문가", "일반인" 같은 모호한 표현 금지!`;
 
       const anchorResult = await anchorModel.generateContent(anchorPrompt);
       const anchorResponse = anchorResult.response.text().trim();
@@ -7247,17 +7330,68 @@ ${contextSnippets || '(검색 결과 없음)'}
       const sentenceCount = (anchorResponse.match(/[.!?。！？]/g) || []).length;
       if (sentenceCount >= 2 && anchorResponse.length > 50) {
         anchorTeaser = anchorResponse;
-        console.log(`[🎯 V10.3] AnchorTeaser LLM 생성 완료 (${sentenceCount}문장, ${anchorTeaser.length}자)`);
+        console.log(`[🎯 V10.5] AnchorTeaser LLM 생성 완료 (${sentenceCount}문장, ${anchorTeaser.length}자)`);
       } else {
         throw new Error('생성된 텍스트가 요구사항 미달');
       }
     } catch (anchorError) {
-      console.error(`[⚠️ V10.3] AnchorTeaser LLM 생성 실패, 폴백 사용:`, anchorError);
-      // 폴백: 간단한 설명 (스니펫 나열 아님)
+      console.error(`[⚠️ V10.5] AnchorTeaser LLM 생성 실패, 폴백 사용:`, anchorError);
+      // 폴백: 대립 구도 명시
       anchorTeaser = isSimulation
-        ? `이 시뮬레이션은 ${extractedProtagonists.join('와(과) ')}의 가상 대화를 통해 서로 다른 관점을 탐구합니다. 각 인물의 철학과 가치관을 바탕으로 흥미로운 논쟁이 전개됩니다. 이를 통해 우리는 다양한 시각에서 이 주제를 이해할 수 있습니다.`
-        : `이 주제는 현재 많은 관심을 받고 있는 중요한 논쟁거리입니다. 다양한 전문가들이 서로 다른 의견을 제시하고 있습니다. 아래에서 각 관점을 살펴보며 균형 잡힌 이해를 도모해 봅시다.`;
+        ? `이것은 **${conflictPartyA}**와(과) **${conflictPartyB}**의 가치관 대립입니다. 두 인물의 철학과 관점이 충돌하는 가상 대화를 통해 서로 다른 시각을 탐구합니다. 이를 통해 우리는 이 주제를 더 깊이 이해할 수 있습니다.`
+        : `${conflictPartyA && conflictPartyB ? `이것은 **${conflictPartyA}**와(과) **${conflictPartyB}**의 대립입니다. ` : ''}이 주제는 현재 많은 논쟁을 불러일으키고 있습니다. 아래에서 각 당사자의 관점을 살펴보겠습니다.`;
     }
+    
+    // 🎯 V10.5: stakeholderEnforcementHeader 로깅
+    if (stakeholderEnforcementHeader) {
+      console.log(`[🎯 V10.5] 당사자 강제 헤더 활성화 (${extractedProtagonists.length}명 제한)`);
+    }
+    
+    // 🎯 V10.5: 런타임 턴 필터링 - 2~3명으로 실제 제한
+    // 핵심 당사자만 발언하도록 turns 필터링
+    let filteredTurns = turns;
+    if (extractedProtagonists.length > 0) {
+      // 허용된 발언자 목록 (대소문자 무시, 부분 매칭)
+      const allowedSpeakers = extractedProtagonists.map(p => p.toLowerCase());
+      
+      // 스피커별 턴 그룹핑
+      const speakerTurnsMap = new Map<string, typeof turns>();
+      for (const turn of turns) {
+        const speakerLower = (turn.name || '').toLowerCase();
+        // 허용된 발언자인지 확인 (부분 매칭)
+        const isAllowed = allowedSpeakers.some(allowed => 
+          speakerLower.includes(allowed) || allowed.includes(speakerLower)
+        );
+        if (isAllowed) {
+          if (!speakerTurnsMap.has(speakerLower)) {
+            speakerTurnsMap.set(speakerLower, []);
+          }
+          speakerTurnsMap.get(speakerLower)!.push(turn);
+        }
+      }
+      
+      // 최대 3명의 스피커만 유지
+      const allowedSpeakerTurns: typeof turns = [];
+      const seenSpeakers = new Set<string>();
+      for (const [speaker, speakerTurns] of speakerTurnsMap) {
+        if (seenSpeakers.size >= 3) break;
+        if (!seenSpeakers.has(speaker)) {
+          seenSpeakers.add(speaker);
+          allowedSpeakerTurns.push(...speakerTurns);
+        }
+      }
+      
+      // 필터링 결과 적용 (최소 2개 턴 보장)
+      if (allowedSpeakerTurns.length >= 2) {
+        filteredTurns = allowedSpeakerTurns;
+        console.log(`[🎯 V10.5] 런타임 턴 필터링: ${turns.length}턴 → ${filteredTurns.length}턴 (${seenSpeakers.size}명 스피커)`);
+      } else {
+        console.log(`[⚠️ V10.5] 필터링 후 턴이 부족, 원본 유지: ${turns.length}턴`);
+      }
+    }
+    
+    // Cast도 필터링된 턴 기반으로 재생성
+    const filteredCast = [...new Set(filteredTurns.map(t => t.name).filter(Boolean))];
     
     // 시나리오 구성
     const scenario: DebateScenario = {
@@ -7270,13 +7404,13 @@ ${contextSnippets || '(검색 결과 없음)'}
       targetDescription: '',
       oppositionMembers: [],
       supporterMembers: [],
-      turns,
+      turns: filteredTurns,
       searchResults,
       meta_info: {
         universe: 'Other' as UniverseType,
         context_summary: question
       },
-      cast: extractedCast,
+      cast: filteredCast,
       suggestion_chips: suggestionChipsFallback,
       groundingSupports,
       fullResponseText: responseText,
