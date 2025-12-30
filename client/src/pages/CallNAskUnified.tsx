@@ -72,6 +72,7 @@ interface PersonaMetadata {
   supportive_indices: number[];
   color: string;
   dialogue?: string; // 🎬 시나리오 작가 모드: 1인칭 반박 대사
+  isActive?: boolean; // 🎯 V10.7: 실제 발언자(true) vs 대기자(false)
 }
 
 interface PerspectiveData {
@@ -7175,6 +7176,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             const hasData = !availability || !category || availability[category] !== false;
                             console.log(`[📊 AVAILABILITY CHECK] ${persona.name}: role=${persona.role}, category=${category}, hasData=${hasData}, availability=`, availability);
                             
+                            // 🎯 V10.7: 실제 발언자(isActive=true) vs 대기자(isActive=false) 스타일 분기
+                            const isActiveSpeaker = persona.isActive !== false; // 기본값 true (하위 호환)
+                            
                             const buttonContent = (
                             <Button
                               key={persona.name}
@@ -7209,18 +7213,28 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               className={`text-xs h-auto py-2 px-3 min-h-[44px] transition-all duration-150
                                 ${!hasReplied ? 'hover:scale-[1.02] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] active:translate-y-0 active:shadow-sm' : ''}
                                 ${!hasData ? 'opacity-50 grayscale' : ''}
+                                ${!isActiveSpeaker ? 'opacity-60 border-dashed' : ''}
                               `}
                               style={{
-                                borderColor: hasReplied ? persona.color : undefined,
+                                borderColor: hasReplied ? persona.color : (!isActiveSpeaker ? '#9CA3AF' : undefined),
                                 backgroundColor: hasReplied ? `${persona.color}20` : undefined,
                               }}
                               data-testid={`perspective-${message.id}-${persona.name}`}
                             >
-                              <span 
-                                className="inline-block w-2 h-2 rounded-full mr-2"
-                                style={{ backgroundColor: hasData ? persona.color : '#9CA3AF' }}
-                              />
+                              {/* 🎯 V10.7: 실제 발언자는 체크마크, 대기자는 점선 원 */}
+                              {isActiveSpeaker ? (
+                                <span 
+                                  className="inline-block w-2 h-2 rounded-full mr-2"
+                                  style={{ backgroundColor: hasData ? persona.color : '#9CA3AF' }}
+                                />
+                              ) : (
+                                <span 
+                                  className="inline-block w-2 h-2 rounded-full mr-2 border border-dashed"
+                                  style={{ borderColor: '#9CA3AF' }}
+                                />
+                              )}
                               {persona.name} ({persona.role})
+                              {isActiveSpeaker && <span className="ml-1 text-green-500">✓</span>}
                             </Button>
                             );
                             

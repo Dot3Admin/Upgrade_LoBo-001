@@ -2590,6 +2590,7 @@ export interface Perspective {
   supportive_indices: number[];
   color?: string;
   dialogue?: string; // 1인칭 반박 대사 (시나리오 작가 모드)
+  isActive?: boolean; // 🎯 V10.7: 실제 발언자(true) vs 대기자(false) 구분
 }
 
 /**
@@ -3613,6 +3614,8 @@ export interface DebateScenario {
   sourcesCatalog?: SourceCatalogEntry[];
   // 🎯 V10.1: 가상 시나리오 여부 (true면 모든 턴 Inferred 강제)
   isSimulation?: boolean;
+  // 🎯 V10.7: 실제 발언자 목록 (cast 중 isActive=true인 인물들)
+  activeSpeakers?: string[];
 }
 
 // 기존 호환성을 위한 별칭
@@ -4966,33 +4969,69 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
     }
   }
 
-  // 🎯 V10.5: 당사자 중심 대립 토론 헤더 (2~3인 고정, 엑스트라 엄격 차단)
+  // 🎯 V10.7: SUMMON 통합 시스템 프롬프트 (링 위 2~3명 + 관객석 12인)
   const personaIsolationHeader = (isStreamSimulation && streamProtagonists.length > 0)
     ? isKoreanLang
-      ? `\n🔒 **[V10.5 당사자 중심 대립 토론 - 엑스트라 난입 엄격 차단!]**
-⚠️ 이 토론의 핵심 당사자: ${streamProtagonists.join(', ')}
-⚠️ 대립 구도: **${streamConflictA}** vs **${streamConflictB}**
+      ? `\n🔒 **[SUMMON V10.7 통합 시스템 - Master Instructions]**
 
-✅ 허용: 위 당사자들만 발언 (최대 3명)
-❌ 금지: 시청자, 전문가, 일반인, 연예인, 투자자 등 모호한 캐릭터
-❌ 금지: 4명 이상 등장, 무관한 인물 난입
-❌ 금지: CNBC 앵커, 뉴스 진행자, 패널 캐릭터
-❌ 금지: 주식 가격, 시세, 주가 흐름 이야기
+## 1. [Intent & Casting] 질문 분석 및 주인공 발탁
+- 모드: **가상 시뮬레이션** (${streamConflictA} vs ${streamConflictB})
+- 핵심 당사자: ${streamProtagonists.join(', ')}
+- 실제 발언 인원: 최대 3명으로 제한 (토론 밀도 확보)
 
-✅ 집중: 두 인물의 **철학**, **가치관**, **비전**에 대한 심층 대화
-💡 각 발언에는 반드시 참고한 소스 번호 [n]을 인라인으로 표기하세요!`
-      : `\n🔒 **[V10.5 STAKEHOLDER-CENTRIC DEBATE - STRICT EXTRA BLOCKING!]**
-⚠️ Core stakeholders: ${streamProtagonists.join(', ')}
-⚠️ Conflict: **${streamConflictA}** vs **${streamConflictB}**
+## 2. [Phase 1] Anchor Teaser: 지식 가이드
+- 해당 주제가 왜 논쟁 중인지 배경과 사회적 맥락을 처음 듣는 사람도 이해할 수 있게 설명하라
+- 최소 3문장 이상의 서술형 줄글
+- "누구와 누구의 가치관이 왜 충돌하는지" 갈등의 본질을 명확히 규정
 
-✅ ALLOWED: Only the stakeholders above (max 3 people)
-❌ BANNED: Viewers, experts, civilians, celebrities, investors (vague personas)
-❌ BANNED: More than 3 characters, irrelevant intrusions
-❌ BANNED: News anchors, moderators, panel characters
-❌ BANNED: Stock prices, market trends, financial data
+## 3. [Phase 2] Debate Flow: 턴 제어 토론
+⚠️ **엄격한 교차 발언 (Strict Turn-taking)**: 
+- 동일 인물이 연속해서 말하지 않도록 A → B → A → B 순서 강제!
+- ❌ 금지: A → A → A (독백), B → B (연속 발언)
+- ✅ 필수: 반드시 다른 인물이 번갈아 발언!
 
-✅ FOCUS: Deep conversation about their **philosophy**, **values**, **vision**
-💡 Each statement MUST include inline source references [n]!`
+⚠️ **페르소나 심화**:
+- 사물('테슬라', '자율주행차')이 아닌, 해당 질문에서 대변해야 할 **입장/관점**으로 정체성 구체화
+- 예: "니콜라 테슬라(과학자)", "일론 머스크(기업가)" - 역할 명시
+
+⚠️ **엑스트라 난입 차단**:
+- ❌ 금지: 시청자, 전문가, 일반인, 경제 평론가, 패널, CNBC 앵커
+- ❌ 금지: 질문과 상관없는 캐릭터, 4명 이상 등장
+
+## 4. [Citation] 인용 시스템
+- 본문 내 주요 주장 뒤에는 반드시 참조 번호 **[n]** 기입
+- 검색 결과 중 가장 관련성 높은 최대 8개 소스만 인덱싱
+- 가상 대화 시 Inferred 뱃지 사용, 근거 소스 번호 메타데이터 연결`
+      : `\n🔒 **[SUMMON V10.7 Master Instructions]**
+
+## 1. [Intent & Casting]
+- Mode: **Simulation** (${streamConflictA} vs ${streamConflictB})
+- Core stakeholders: ${streamProtagonists.join(', ')}
+- Max speakers: 3 (density over breadth)
+
+## 2. [Phase 1] Anchor Teaser: Knowledge Guide
+- Explain WHY this topic is controversial with social context
+- Minimum 3 sentences, narrative style
+- Define "whose values conflict with whose"
+
+## 3. [Phase 2] Debate Flow: Turn Control
+⚠️ **Strict Turn-taking**: 
+- No consecutive speakers! Force A → B → A → B pattern!
+- ❌ BANNED: A → A → A (monologue), B → B (consecutive)
+- ✅ REQUIRED: Speakers must alternate!
+
+⚠️ **Persona Depth**:
+- NOT objects ('Tesla', 'self-driving car') but **positions/perspectives**
+- Example: "Nikola Tesla (scientist)", "Elon Musk (entrepreneur)" - specify roles
+
+⚠️ **Extra Blocking**:
+- ❌ BANNED: Viewers, experts, civilians, analysts, panel hosts
+- ❌ BANNED: Unrelated characters, more than 3 speakers
+
+## 4. [Citation] 
+- Must include reference numbers **[n]** after key claims
+- Index max 8 most relevant sources
+- Use Inferred badge for simulations, link source numbers in metadata`
     : '';
 
   // 🌐 Market Context Injection - 시장 상황을 토론에 반영
@@ -6358,32 +6397,81 @@ ${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (confidence: ${p.confidenc
     : `🛡️ **[CONTEXT FIREWALL]** Topic keywords: [${topicKeywords.join(', ')}]
 - Only include people directly related to these keywords!`;
 
-  // 🎯 V10.3: 인물 격리 헤더 (시뮬레이션 전용)
+  // 🎯 V10.7: SUMMON 통합 시스템 프롬프트 (Fallback 경로)
+  const conflictA = v103Protagonists[0] || '당사자 A';
+  const conflictB = v103Protagonists[1] || '당사자 B';
+  
   const personaIsolationHeader = (isV103Simulation && v103Protagonists.length > 0)
     ? isKoreanLangFallback
-      ? `\n🔒 **[V10.3 인물 격리 - 엑스트라 난입 금지!]**
-⚠️ 이것은 **가상 시뮬레이션**입니다!
-✅ 허용된 발언자: ${v103Protagonists.join(', ')}
-❌ 금지: CNBC 앵커, 개인 투자자, 시장 분석가, 애널리스트 등 엑스트라 난입
-❌ 금지: 주식 가격, 시세, 주가 흐름 이야기
-✅ 집중: 두 인물의 **철학**, **가치관**, **비전**에 대한 심층 대화
-✅ 1:1 심층 토론만 진행 (다른 인물 절대 추가 금지!)
+      ? `\n🔒 **[SUMMON V10.7 통합 시스템 - Master Instructions]**
+
+## 1. [Intent & Casting] 질문 분석 및 주인공 발탁
+- 모드: **가상 시뮬레이션** (${conflictA} vs ${conflictB})
+- 핵심 당사자: ${v103Protagonists.join(', ')}
+- 실제 발언 인원: 최대 3명으로 제한 (토론 밀도 확보)
+
+## 2. [Phase 1] Anchor Teaser: 지식 가이드
+- 해당 주제가 왜 논쟁 중인지 배경과 사회적 맥락을 처음 듣는 사람도 이해할 수 있게 설명하라
+- 최소 3문장 이상의 서술형 줄글
+- "누구와 누구의 가치관이 왜 충돌하는지" 갈등의 본질을 명확히 규정
+
+## 3. [Phase 2] Debate Flow: 턴 제어 토론
+⚠️ **엄격한 교차 발언 (Strict Turn-taking)**: 
+- 동일 인물이 연속해서 말하지 않도록 A → B → A → B 순서 강제!
+- ❌ 금지: A → A → A (독백), B → B (연속 발언)
+- ✅ 필수: 반드시 다른 인물이 번갈아 발언!
+
+⚠️ **페르소나 심화**:
+- 사물('테슬라', '자율주행차')이 아닌, 해당 질문에서 대변해야 할 **입장/관점**으로 정체성 구체화
+- 예: "니콜라 테슬라(과학자)", "일론 머스크(기업가)" - 역할 명시
+
+⚠️ **엑스트라 난입 차단**:
+- ❌ 금지: 시청자, 전문가, 일반인, 경제 평론가, 패널, CNBC 앵커
+- ❌ 금지: 질문과 상관없는 캐릭터, 4명 이상 등장
+
+## 4. [Citation] 인용 시스템
+- 본문 내 주요 주장 뒤에는 반드시 참조 번호 **[n]** 기입
+- 검색 결과 중 가장 관련성 높은 최대 8개 소스만 인덱싱
+- 가상 대화 시 Inferred 뱃지 사용, 근거 소스 번호 메타데이터 연결
 
 💡 대화 주제 예시:
-- ${v103Protagonists[0] || '첫 번째 인물'}의 철학과 신념
-- ${v103Protagonists[1] || '두 번째 인물'}의 관점과 비전
+- ${conflictA}의 철학과 신념
+- ${conflictB}의 관점과 비전
 - 두 인물의 가치관 충돌 또는 공감대`
-      : `\n🔒 **[V10.3 PERSONA ISOLATION - NO EXTRAS!]**
-⚠️ This is a **SIMULATION**!
-✅ Allowed speakers: ${v103Protagonists.join(', ')}
-❌ BANNED: News anchors, individual investors, analysts, or any other extras
-❌ BANNED: Stock prices, market trends, financial data
-✅ FOCUS: Deep conversation about their **philosophy**, **values**, **vision**
-✅ 1:1 in-depth discussion ONLY (absolutely no additional characters!)
+      : `\n🔒 **[SUMMON V10.7 Master Instructions]**
+
+## 1. [Intent & Casting]
+- Mode: **Simulation** (${conflictA} vs ${conflictB})
+- Core stakeholders: ${v103Protagonists.join(', ')}
+- Max speakers: 3 (density over breadth)
+
+## 2. [Phase 1] Anchor Teaser: Knowledge Guide
+- Explain WHY this topic is controversial with social context
+- Minimum 3 sentences, narrative style
+- Define "whose values conflict with whose"
+
+## 3. [Phase 2] Debate Flow: Turn Control
+⚠️ **Strict Turn-taking**: 
+- No consecutive speakers! Force A → B → A → B pattern!
+- ❌ BANNED: A → A → A (monologue), B → B (consecutive)
+- ✅ REQUIRED: Speakers must alternate!
+
+⚠️ **Persona Depth**:
+- NOT objects ('Tesla', 'self-driving car') but **positions/perspectives**
+- Example: "Nikola Tesla (scientist)", "Elon Musk (entrepreneur)" - specify roles
+
+⚠️ **Extra Blocking**:
+- ❌ BANNED: Viewers, experts, civilians, analysts, panel hosts
+- ❌ BANNED: Unrelated characters, more than 3 speakers
+
+## 4. [Citation] 
+- Must include reference numbers **[n]** after key claims
+- Index max 8 most relevant sources
+- Use Inferred badge for simulations, link source numbers in metadata
 
 💡 Suggested topics:
-- Philosophy and beliefs of ${v103Protagonists[0] || 'first person'}
-- Vision and perspective of ${v103Protagonists[1] || 'second person'}
+- Philosophy and beliefs of ${conflictA}
+- Vision and perspective of ${conflictB}
 - Value clashes or common ground between them`
     : '';
 
@@ -7347,51 +7435,86 @@ ${contextSnippets || '(검색 결과 없음)'}
       console.log(`[🎯 V10.5] 당사자 강제 헤더 활성화 (${extractedProtagonists.length}명 제한)`);
     }
     
-    // 🎯 V10.5: 런타임 턴 필터링 - 2~3명으로 실제 제한
+    // 🎯 V10.7: 런타임 턴 필터링 - 엄격한 2인 교차 (A→B→A→B) 강제
     // 핵심 당사자만 발언하도록 turns 필터링
     let filteredTurns = turns;
-    if (extractedProtagonists.length > 0) {
+    const activeSpeakersSet = new Set<string>();
+    
+    if (extractedProtagonists.length >= 2) {
       // 허용된 발언자 목록 (대소문자 무시, 부분 매칭)
-      const allowedSpeakers = extractedProtagonists.map(p => p.toLowerCase());
+      const allowedSpeakers = extractedProtagonists.slice(0, 2).map(p => p.toLowerCase()); // 🎯 V10.7: 정확히 2명만
       
-      // 스피커별 턴 그룹핑
-      const speakerTurnsMap = new Map<string, typeof turns>();
-      for (const turn of turns) {
+      // [Step 1] 허용된 스피커만 필터링 + 매칭된 스피커 추적
+      const speakerMatches = new Map<string, string>(); // 원본 이름 → 정규화된 이름
+      const allowedTurns = turns.filter(turn => {
         const speakerLower = (turn.name || '').toLowerCase();
-        // 허용된 발언자인지 확인 (부분 매칭)
-        const isAllowed = allowedSpeakers.some(allowed => 
+        const matchedSpeaker = allowedSpeakers.find(allowed => 
           speakerLower.includes(allowed) || allowed.includes(speakerLower)
         );
-        if (isAllowed) {
-          if (!speakerTurnsMap.has(speakerLower)) {
-            speakerTurnsMap.set(speakerLower, []);
-          }
-          speakerTurnsMap.get(speakerLower)!.push(turn);
+        if (matchedSpeaker) {
+          speakerMatches.set(turn.name || '', matchedSpeaker);
+          return true;
+        }
+        return false;
+      });
+      
+      // [Step 2] 🎯 V10.7 핵심: 엄격한 A→B→A→B 교차 강제
+      // 두 명의 주요 스피커를 번갈아 배치
+      const speakerA = allowedSpeakers[0];
+      const speakerB = allowedSpeakers[1];
+      
+      // 각 스피커의 턴을 분리
+      const turnsA: typeof turns = [];
+      const turnsB: typeof turns = [];
+      
+      for (const turn of allowedTurns) {
+        const normalized = speakerMatches.get(turn.name || '') || '';
+        if (normalized === speakerA) {
+          turnsA.push(turn);
+        } else if (normalized === speakerB) {
+          turnsB.push(turn);
         }
       }
       
-      // 최대 3명의 스피커만 유지
-      const allowedSpeakerTurns: typeof turns = [];
-      const seenSpeakers = new Set<string>();
-      for (const [speaker, speakerTurns] of speakerTurnsMap) {
-        if (seenSpeakers.size >= 3) break;
-        if (!seenSpeakers.has(speaker)) {
-          seenSpeakers.add(speaker);
-          allowedSpeakerTurns.push(...speakerTurns);
+      // A→B→A→B 패턴으로 재배열
+      const alternatingTurns: typeof turns = [];
+      const maxTurns = Math.max(turnsA.length, turnsB.length);
+      let startWithA = turnsA.length > 0;
+      
+      for (let i = 0; i < maxTurns; i++) {
+        if (startWithA) {
+          if (turnsA[i]) alternatingTurns.push(turnsA[i]);
+          if (turnsB[i]) alternatingTurns.push(turnsB[i]);
+        } else {
+          if (turnsB[i]) alternatingTurns.push(turnsB[i]);
+          if (turnsA[i]) alternatingTurns.push(turnsA[i]);
         }
       }
       
       // 필터링 결과 적용 (최소 2개 턴 보장)
-      if (allowedSpeakerTurns.length >= 2) {
-        filteredTurns = allowedSpeakerTurns;
-        console.log(`[🎯 V10.5] 런타임 턴 필터링: ${turns.length}턴 → ${filteredTurns.length}턴 (${seenSpeakers.size}명 스피커)`);
+      if (alternatingTurns.length >= 2) {
+        filteredTurns = alternatingTurns;
+        // activeSpeakers 추적
+        filteredTurns.forEach(t => {
+          if (t.name) activeSpeakersSet.add(t.name);
+        });
+        console.log(`[🎯 V10.7] 엄격한 2인 교차: ${turns.length}턴 → ${filteredTurns.length}턴 (${speakerA} ↔ ${speakerB})`);
       } else {
-        console.log(`[⚠️ V10.5] 필터링 후 턴이 부족, 원본 유지: ${turns.length}턴`);
+        console.log(`[⚠️ V10.7] 필터링 후 턴이 부족, 원본 유지: ${turns.length}턴`);
+        turns.forEach(t => {
+          if (t.name) activeSpeakersSet.add(t.name);
+        });
       }
+    } else {
+      // 주인공 2명 미만이면 원본 유지
+      turns.forEach(t => {
+        if (t.name) activeSpeakersSet.add(t.name);
+      });
     }
     
     // Cast도 필터링된 턴 기반으로 재생성
     const filteredCast = [...new Set(filteredTurns.map(t => t.name).filter(Boolean))];
+    const activeSpeakers = [...activeSpeakersSet];
     
     // 시나리오 구성
     const scenario: DebateScenario = {
@@ -7417,7 +7540,9 @@ ${contextSnippets || '(검색 결과 없음)'}
       // 🎯 V10.1: 새 필드 추가
       anchorTeaser,
       sourcesCatalog,
-      isSimulation
+      isSimulation,
+      // 🎯 V10.7: 실제 발언자 목록 (링 위에 올라간 2명)
+      activeSpeakers
     };
     
     // 🌍 V4 Universe 로그
