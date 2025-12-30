@@ -3904,16 +3904,14 @@ export async function generateAnchorTeaser(
     model: modelName,
     generationConfig: {
       temperature: 0.5,
-      maxOutputTokens: 512
+      maxOutputTokens: 768  // 지식 가이드 역할: 4-6문장 브리핑을 위해 토큰 증가
     }
     // ⚠️ tools 옵션 제거 - Google Search Grounding 비활성화
   });
 
-  // [Step 39] 프롬프트 리팩토링 - "카리스마 있는 호스트" 스타일
-  // - 메타 라벨 제거 (### Breaking News 등)
-  // - 반복적인 시작 문구 제거
-  // - "Bridge" 기법: 사실 요약 대신 갈등 프레이밍
-  // - 짧고 펀치있는 문단 (2-3문장)
+  // [Step 39] 프롬프트 리팩토링 - "지식 가이드" 스타일
+  // - 처음 듣는 사람도 이해할 수 있도록 배경과 맥락 설명
+  // - 최소 4-6문장으로 충분한 설명 제공
   
   // 🎯 Step 58: 후속 질문용 특별 섹션 추가
   const followUpSection = isFollowUp ? `
@@ -3992,8 +3990,9 @@ ${evidenceSnippets!.slice(0, 10).map((s, i) => `[${i + 1}] ${s}`).join('\n')}
     if (isKorean) {
       return {
         languageInstruction: `4. **LANGUAGE**: Always respond in Korean (한국어). 반드시 한국어로 응답하세요.`,
-        roleIntro: `당신은 "커뮤니티 베스트글 요약러"입니다. TV MC가 아닙니다!
-사용자가 3초 만에 "아, 이래서 싸우는구나"를 이해하게 만들어라.`,
+        roleIntro: `당신은 "지식 가이드"입니다. TV MC가 아닙니다!
+처음 듣는 사람도 이 주제가 왜 논쟁인지, 어떤 사회적 맥락이 있는지 충분히 이해할 수 있도록 설명하라.
+최소 4-6문장으로 배경과 맥락을 자세히 설명하라.`,
         banLabel: '⛔ PERSONA RULES - 절대 금지 (Anti-MC)',
         banContent: `**방송 멘트 금지:**
 - "낱낱이 파헤쳐 보겠습니다", "진실을 밝혀주시죠", "따져봅시다", "과연 그럴까요?"
@@ -4024,8 +4023,9 @@ ${evidenceSnippets!.slice(0, 10).map((s, i) => `[${i + 1}] ${s}`).join('\n')}
 - Do NOT use any Korean characters, words, or phrases
 - Write EVERYTHING in ${targetLanguageName}
 - This is the #1 most important rule!`,
-        roleIntro: `You are a "Community Hot-Take Summarizer". NOT a TV news anchor!
-Make the user understand "Oh, THAT's why they're fighting" in 3 seconds.`,
+        roleIntro: `You are a "Knowledge Guide". NOT a TV news anchor!
+Explain the topic so that even someone hearing about it for the first time can understand why it's controversial and what social context surrounds it.
+Write at least 4-6 sentences with detailed background and context.`,
         banLabel: '⛔ PERSONA RULES - FORBIDDEN (Anti-Anchor)',
         banContent: `**NO news anchor phrases:**
 - "Let's investigate", "We'll uncover the truth", "Let's examine this"
