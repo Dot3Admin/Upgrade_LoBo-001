@@ -56,7 +56,7 @@ interface LanguagePromptTemplates {
 
 const LANGUAGE_TEMPLATES: Record<string, LanguagePromptTemplates> = {
   ko: {
-    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V42.0 Reddit-Savage Mode] 레딧 유머 + SNL 캐릭터 배틀 스타일로 작성하라.
+    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V44.0 Zone A: The Librarian] 정중하고 객관적인 뉴스 브리핑 톤으로 작성하라.
 
 질문: "${question}"
 핵심 당사자: ${protagonists}
@@ -64,14 +64,14 @@ const LANGUAGE_TEMPLATES: Record<string, LanguagePromptTemplates> = {
 참고 자료:
 ${context || '(검색 결과 없음)'}
 
-**딱 3문장**으로 독자의 혼을 빼놓아라:
-1. 🔥 **첫 문장**: "ㅋㅋㅋ ${conflictA}이(가) '인류를 위해' 운운할 때 ${conflictB}은(는) 뒤에서 영수증 준비 중" 같은 레딧식 비꼬기로 시작
-2. 왜 이 둘이 붙으면 피 튀기는지 (날짜+숫자 필수)
-3. "이 밑에 진짜 미친 팩트가 있다" 식의 후킹
+**딱 3문장**으로 논쟁의 배경을 객관적으로 요약하라:
+1. **첫 문장**: 2025년 현재 기준 핵심 이슈를 정중하게 설명 (예: "본 논쟁은 ${conflictA}와(과) ${conflictB} 간의 분쟁에 관한 것입니다 [1].")
+2. 갈등의 핵심 배경과 날짜/숫자 팩트를 ~입니다/~하였습니다 톤으로 설명
+3. [n] 인용은 문장 끝에 정중하게 배치
 
-⚠️ 금지: "~입니다/합니다", "시청자", "전문가", "중요하다고 생각합니다"
-⚠️ 금지: 검색 결과 나열, 주식/시세 정보`,
-    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V42.0 Reddit-Savage Mode] 레딧 유머 + SNL 캐릭터 배틀 스타일로 작성하라.
+✅ 필수: "~입니다", "~하였습니다" 등 존댓말 사용
+⚠️ 금지: 슬랭, 비꼬기, 반말, 주관적 감정 표현, 검색 결과 나열`,
+    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V44.0 Zone A: The Librarian] 정중하고 객관적인 뉴스 브리핑 톤으로 작성하라.
 
 질문: "${question}"
 핵심 당사자: ${protagonists || '(추출 실패)'}
@@ -79,16 +79,17 @@ ${conflictA && conflictB ? `대립 구도: ${conflictA} vs ${conflictB}` : ''}
 참고 자료:
 ${context || '(검색 결과 없음)'}
 
-**딱 3문장**으로 독자의 혼을 빼놓아라:
-1. 🔥 **첫 문장**: 핵심 충돌을 레딧식 비꼬기로 (예: "Bruh, ${conflictA}이(가) 저 말을 할 자격이 있냐고?")
-2. [n] 인용과 함께 날짜+숫자로 무장한 팩트 폭격
-3. "아래 진짜 개쩌는 배틀이 있다" 식의 클릭 유도
+**딱 3문장**으로 논쟁의 배경을 객관적으로 요약하라:
+1. **첫 문장**: 핵심 이슈를 정중하게 설명 (예: "본 논쟁은 ${conflictA}와(과) ${conflictB} 간의 분쟁에 관한 것입니다 [1].")
+2. [n] 인용과 함께 날짜+숫자를 포함한 팩트 기반 설명 (~입니다/~하였습니다 톤)
+3. [n] 인용은 문장 끝에 정중하게 배치
 
-⚠️ 금지: "~입니다/합니다", AI 필러 단어, 장황한 배경 설명`,
+✅ 필수: "~입니다", "~하였습니다" 등 존댓말 사용
+⚠️ 금지: 슬랭, 비꼬기, 반말, 주관적 감정 표현`,
     anchorFallbackSimulation: (conflictA, conflictB) => 
-      `ㅋㅋㅋ ${conflictA}이(가) 뭐라고 하면 ${conflictB}은(는) 영수증 들고 대기 중. 이 둘 붙으면 피 튀긴다. 아래에서 구경하자.`,
+      `본 논쟁은 ${conflictA}와(과) ${conflictB} 간의 이견에 관한 것입니다. 양측의 입장을 아래에서 확인하실 수 있습니다.`,
     anchorFallbackReal: (conflictA, conflictB) => 
-      `${conflictA && conflictB ? `${conflictA} vs ${conflictB}? ` : ''}영수증 들고 싸움 붙었다. 아래에서 직접 봐라.`,
+      `${conflictA && conflictB ? `${conflictA}와(과) ${conflictB} 간의 논쟁입니다. ` : ''}관련 논의를 아래에서 확인하실 수 있습니다.`,
     perspectiveDesc: (name) => `${name}한테 직접 물어보기`,
     critic: '저격수',
     noSearchResults: '(검색 결과 없음)',
