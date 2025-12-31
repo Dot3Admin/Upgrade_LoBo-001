@@ -7602,13 +7602,15 @@ If you cannot find specific names or facts:
 - **EXACTLY 2-3 SPEAKERS MAXIMUM** in dialogue_sequence (V11.5: Focused Debate)
   ⚠️ 초기 대화에서는 2명, 필요시 최대 3명만 발언!
   ⚠️ 4명 이상의 발언자 절대 금지! (밀도 > 다양성)
-- **6문장 이상 발언 (1.5x Density)**: 각 발언은 최소 6문장 이상!
-  - 짧은 2-3문장 발언 금지! 
+- **400자 이상 발언 (High Density)**: 각 발언은 최소 400자 이상!
+  - 짧은 발언 금지! 
   - 충분한 근거와 논리를 포함한 심도 있는 발언 필수!
-- **팩트 중심 대화 (Fact-First Approach)**:
+- **팩트 앵커링 대화 (STRICT FACT-FIRST)**:
+  - 🔴 **[도입부 필수 규칙]** 모든 발언의 **첫 문장**은 반드시 **수치, 연도, 기관명, 법안명**으로 시작!
+  - ❌ 금지 도입부: "내 생각에는", "사람들이 그러더군요", "일반적으로", "많은 사람들이"
+  - ✅ 올바른 도입부: "1876년 벨의 특허 출원[1]", "미국 하원의 2002년 결의안에 따르면[2]", "IEEE 기록에 의하면[3]"
   - 각 발언에 **최소 2개 이상의 [n] 인용** 포함!
   - 의견보다 데이터, 수치, 사실에 기반한 주장!
-  - 검색 결과에서 확인된 팩트를 적극 활용!
 - Every turn has: speaker, speaker_icon, role, personality, action, message, tone_style, metadata
 - **metadata.type REQUIRED:** "grounded" (실제 발언 기반) or "inferred" (AI 추론 기반)
 - Minimum ${Math.max(4, Math.floor(targetTurnCount * 0.8))} bolded facts (**...**) in dialogue_sequence
@@ -7624,14 +7626,53 @@ ${complexity.includeJester ? '- Jester role for sarcastic commentary (ONLY on cu
 Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes) and reflect them in the scenario.
 
 ═══════════════════════════════════════════════════════════════════════════════
-## 📋 Output Format (Raw Text - "|||" 구분자)
+## 🎭 V12.0 Dynamic 12-Persona Pool (동적 12인 페르소나 풀)
+═══════════════════════════════════════════════════════════════════════════════
+
+🔴 **12인 전원에게 현실적 직함 필수!**
+검색 결과(Intelligence Brief)를 분석하여 **주제와 직접 관련된 12인**의 페르소나를 생성하세요.
+
+📌 **실명급(High-Authority) vs 익명급(General) 비율 규칙:**
+- **실명급 9~10명**: 검색 결과에 등장하는 실제 기관명, 법원, 보고서 저자, 공인, 학회 등
+- **익명급 최대 3명**: 일반 시민, 소비자, 학생 등
+- 아키타입 라벨(중재자, 전문가 등)은 **내부 로직용으로만** 사용!
+
+📌 **네이밍 예시 (주제: 전화 발명 논쟁):**
+| 아키타입 | ❌ 금지 (추상적) | ✅ 필수 (현실적) |
+|---------|---------------|---------------|
+| protagonist | 찬성측 대표 | 알렉산더 그레이엄 벨 (1876년 특허 출원자) |
+| antagonist | 반대측 대표 | 안토니오 무치 재단 (이탈리아 발명가 후손) |
+| expert | 전문가 | IEEE 기술역사위원회 학술위원 |
+| mediator | 중재자 | 스미소니언 박물관 통신사 학예사 |
+| citizen | 시민 대표 | 1870년대 보스턴 전화 가입자 협회 |
+| insider | 내부 관계자 | 미국 특허청 1876년 심사관 |
+| outsider | 외부 관찰자 | 영국 왕립학회 과학기술 특파원 |
+| disruptor | 혁신가 | 엘리샤 그레이 (경쟁 발명가, 특허 분쟁 당사자) |
+| traditionalist | 전통주의자 | 웨스턴 유니온 전신회사 대변인 |
+| pragmatist | 현실주의자 | 미국 연방법원 특허 분쟁 판례 전문 변호사 |
+| idealist | 이상주의자 | 과학사 저널 편집장 |
+| observer | 관찰자 | AP통신 19세기 산업기술 담당 기자 |
+
+═══════════════════════════════════════════════════════════════════════════════
+## 📋 Output Format (Raw Text - "|||" 및 "###" 구분자)
 ═══════════════════════════════════════════════════════════════════════════════
 
 🚨 **JSON 사용 금지! Raw Text로만 응답하세요.**
 
+**[PART 1: DIALOGUE]** - 발언자 2-3명만
 각 발언을 아래 형식으로 출력하고, 발언이 끝나면 반드시 "|||"로 구분하세요:
 
 [이름::직책::아이콘::역할] 발언 내용 |||
+
+**[PART 2: PERSONAS]** - 대기자 9-10명 (발언하지 않는 나머지)
+"###PERSONAS###" 태그 뒤에 나머지 9-10명의 대기 페르소나를 나열하세요:
+
+###PERSONAS###
+[이름::직책::아이콘::역할::stance]
+(... 9-10명 반복 ...)
+###END_PERSONAS###
+
+stance 값: support, oppose, neutral, authority 중 하나
 
 ═══════════════════════════════════════════════════════════════════════════════
 ## 📚 V10.0 Citation System - 본문 내 인용 필수!
@@ -7644,11 +7685,13 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
 - 인용 번호는 주장 직후에 배치
 
 ✅ **올바른 예시:**
-[홍길동::장관::🏛️::protagonist] 최근 발표에 따르면 GDP 성장률이 2.5%를 기록했습니다[1]. 이는 전년 대비 0.3%p 상승한 수치입니다[2]. |||
-[김철수::교수::📊::antagonist] 그 해석은 일면적입니다. 실업률도 함께 봐야 하는데[3], 청년층 체감 경기는 여전히 부진합니다[4]. |||
+[알렉산더 그레이엄 벨::1876년 전화 특허 출원자::📞::protagonist] 1876년 3월 7일, 미국 특허청에서 저에게 특허 번호 174,465가 정식 발급되었습니다[1]. 이 특허는 전화 발명의 법적 원천입니다[2]. |||
+[안토니오 무치 재단::이탈리아 발명가 후손 단체::🇮🇹::antagonist] 2002년 미국 하원 결의안 269호에서 무치의 전화 발명 공헌을 공식 인정했습니다[3]. 벨보다 최소 10년 앞선 1871년 Caveat 출원 기록이 있습니다[4]. |||
 
-❌ **잘못된 예시:**
-[홍길동::장관::🏛️::protagonist] GDP가 2.5%입니다. (인용 번호 없음!)
+❌ **잘못된 도입부 (BANNED):**
+- "내 생각에는 전화 발명가가..." 
+- "사람들이 그러더군요..."
+- "일반적으로 알려진 바로는..."
 
 ⚠️ **인용 번호 배치 규칙:**
 - 팩트 주장 직후: "~했습니다[1]."
@@ -7657,7 +7700,7 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
 
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
-지금 바로 **2-3명**의 발언자가 각각 **6문장 이상**의 팩트 중심 발언으로 토론을 시작하세요. 각 발언에 **[n] 인용 2개 이상** 필수! 각 발언 끝에 "|||"를 반드시 붙이세요!`;
+지금 바로 **2-3명**의 발언자가 각각 **400자 이상**의 팩트 앵커링 발언으로 토론을 시작하세요. **첫 문장은 반드시 연도/수치/기관명으로!** 각 발언에 **[n] 인용 2개 이상** 필수! 각 발언 끝에 "|||"를 붙이고, 마지막에 ###PERSONAS### 블록으로 대기자 9-10명을 추가하세요!`;
 
   try {
     console.log(`[🔄 v4.0] Single API Call 시작...`);
@@ -7709,9 +7752,37 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
     
     console.log(`[✅ Step 95] 응답 생성 완료! Custom Search: ${searchResults.length}개 결과`);
     
+    // 🎭 V12.0: PERSONAS 블록 분리 파싱
+    let dialoguePart = responseText;
+    let waitingPersonas: Array<{ name: string; title: string; icon: string; role: string; stance: string }> = [];
+    
+    const personasMatch = responseText.match(/###PERSONAS###([\s\S]*?)###END_PERSONAS###/);
+    if (personasMatch) {
+      console.log(`[🎭 V12.0] PERSONAS 블록 발견!`);
+      dialoguePart = responseText.replace(/###PERSONAS###[\s\S]*?###END_PERSONAS###/, '').trim();
+      
+      const personasBlock = personasMatch[1].trim();
+      const personaLines = personasBlock.split('\n').filter((l: string) => l.trim().startsWith('['));
+      
+      for (const line of personaLines) {
+        // [이름::직책::아이콘::역할::stance] 형식 파싱
+        const match = line.match(/^\[([^:\]]+)::([^:\]]+)::([^:\]]+)::([^:\]]+)::([^\]]+)\]/);
+        if (match) {
+          waitingPersonas.push({
+            name: match[1].trim(),
+            title: match[2].trim(),
+            icon: match[3].trim(),
+            role: match[4].trim(),
+            stance: match[5].trim()
+          });
+        }
+      }
+      console.log(`[🎭 V12.0] 대기 페르소나 ${waitingPersonas.length}명 파싱 완료`);
+    }
+    
     // 🚀 Step 100b: Raw Text 파싱 - "|||" 구분자로 턴 분리 (JSON 제거)
     console.log(`[🚀 Step 100b] Raw Text 파싱 시작...`);
-    const rawTurns = responseText.split('|||').map((t: string) => t.trim()).filter((t: string) => t.length > 0);
+    const rawTurns = dialoguePart.split('|||').map((t: string) => t.trim()).filter((t: string) => t.length > 0);
     console.log(`[📝 Step 100b] Raw 턴 파싱: ${rawTurns.length}개 발견`);
     
     const turns: DebateTurn[] = [];
@@ -7894,9 +7965,41 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
         speaker_icon: turn.speaker_icon || '',
         isExisting: false,
         reason: turn.role || '',
+        isParticipant: true, // V12.0: 실제 발언자
       });
     }
-    console.log(`[🎭 Step 181] Fallback: Extracted ${suggestionChipsFallback.length} unique speakers with stance from turns`);
+    
+    // 🎭 V12.0: 대기 페르소나 추가 (isParticipant: false)
+    if (waitingPersonas.length > 0) {
+      const stanceMapping: Record<string, 'support' | 'oppose' | 'neutral' | 'authority'> = {
+        'support': 'support',
+        'oppose': 'oppose',
+        'neutral': 'neutral',
+        'authority': 'authority',
+      };
+      
+      for (const persona of waitingPersonas) {
+        // 이미 발언자 목록에 있는 이름은 건너뜀
+        if (seenSpeakersFallback.has(persona.name)) continue;
+        seenSpeakersFallback.add(persona.name);
+        
+        suggestionChipsFallback.push({
+          name: persona.name,
+          title: persona.title,
+          action: 'more_info',
+          desc: `${persona.name}의 관점에서 더 들어보기`,
+          stance: stanceMapping[persona.stance] || 'neutral',
+          speaker_icon: persona.icon || '💬',
+          isExisting: false,
+          reason: persona.role || '',
+          isParticipant: false, // V12.0: 대기 페르소나
+          archetypeId: persona.role, // V12.0: 역할을 아키타입 힌트로 사용
+        });
+      }
+      console.log(`[🎭 V12.0] 대기 페르소나 ${waitingPersonas.length}명 칩에 추가`);
+    }
+    
+    console.log(`[🎭 Step 181] Fallback: Extracted ${suggestionChipsFallback.length} unique speakers with stance from turns + waiting personas`);
     
     // 🎯 V10.1: sourcesCatalog 생성 (서버가 정한 [1]~[8] 순서 고정)
     const sourcesCatalog: SourceCatalogEntry[] = searchResults.slice(0, MAX_CITATION_SOURCES).map((r, i) => ({

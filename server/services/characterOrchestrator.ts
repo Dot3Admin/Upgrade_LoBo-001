@@ -97,13 +97,18 @@ const ARCHETYPE_DESCRIPTIONS_CALLNASK: Record<string, { ko: string; en: string; 
 };
 
 /**
- * 🎭 [Phase 5] Expand Suggestion Chips to Exactly 12 Personas
+ * 🎭 [V12.0] Expand Suggestion Chips to Exactly 12 Personas
  * 정확히 12개의 칩 출력 (각 canonical 아키타입당 1개)
  * 
+ * V12.0 변경사항:
+ * - LLM이 생성한 isParticipant 값을 유지 (덮어쓰지 않음)
+ * - LLM이 생성한 직함을 그대로 사용 (아키타입 라벨 사용 최소화)
+ * - 항상 canonical 12슬롯 정규화 수행 (UI 일관성)
+ * 
  * 로직:
- * 1. 각 아키타입별로 첫 번째 참여자를 primary로 지정
+ * 1. 각 아키타입별로 첫 번째 참여자를 primary로 지정 (isParticipant 유지)
  * 2. 동일 아키타입의 추가 참여자는 additionalParticipants 배열에 수집
- * 3. 빈 아키타입 슬롯은 비참여자 placeholder로 채움
+ * 3. 빈 아키타입 슬롯은 LLM 미배정 칩으로 채움 → 최후에만 archetype label 사용
  * 
  * 결과: 정확히 12개 칩 (모든 참여자는 primary 또는 additionalParticipants에 포함)
  */
@@ -114,19 +119,26 @@ export function expandSuggestionChipsTo12(
   // 아키타입별 칩 맵 (primary + additionalParticipants)
   const archetypeToChip = new Map<string, SuggestionChip>();
   
+  // 🎭 V12.0: 아키타입에 배정되지 않은 칩들 (overflow)
+  const unassignedChips: SuggestionChip[] = [];
+  
   // 1단계: 참여자를 아키타입별로 그룹화 (첫 번째=primary, 나머지=additional)
   for (const chip of participantChips) {
-    const archetypeId = chip.archetypeId || 'expert'; // fallback
+    const archetypeId = chip.archetypeId || ''; // V12.0: 빈 문자열이면 미배정
     
-    if (!archetypeToChip.has(archetypeId)) {
-      // 첫 번째 참여자: primary로 설정
+    // 유효한 canonical 아키타입인지 확인
+    const isValidArchetype = CANONICAL_ARCHETYPES_CALLNASK.includes(archetypeId as any);
+    
+    if (archetypeId && isValidArchetype && !archetypeToChip.has(archetypeId)) {
+      // 유효한 아키타입의 첫 번째 참여자: primary로 설정
+      // V12.0: isParticipant 값을 원본에서 유지 (덮어쓰지 않음)
       archetypeToChip.set(archetypeId, {
         ...chip,
-        isParticipant: true,
+        isParticipant: chip.isParticipant !== undefined ? chip.isParticipant : true,
         archetypeId: archetypeId,
         additionalParticipants: [], // 초기화
       });
-    } else {
+    } else if (archetypeId && isValidArchetype) {
       // 추가 참여자: additionalParticipants에 추가
       const primary = archetypeToChip.get(archetypeId)!;
       if (!primary.additionalParticipants) {
@@ -139,10 +151,34 @@ export function expandSuggestionChipsTo12(
         speaker_icon: chip.speaker_icon,
         reason: chip.reason,
       });
+    } else {
+      // 미배정 또는 비유효 아키타입: overflow로 저장
+      unassignedChips.push(chip);
     }
   }
   
-  // 2단계: 빈 canonical 슬롯을 비참여자 placeholder로 채움
+  // 2단계: 빈 canonical 슬롯에 unassignedChips 배분
+  // V12.0: LLM이 생성한 직함을 가진 칩을 빈 슬롯에 우선 배정
+  let unassignedIndex = 0;
+  for (const archetypeId of CANONICAL_ARCHETYPES_CALLNASK) {
+    if (archetypeToChip.has(archetypeId)) {
+      continue;
+    }
+    
+    // 미배정 칩이 있으면 해당 슬롯에 배정
+    if (unassignedIndex < unassignedChips.length) {
+      const chip = unassignedChips[unassignedIndex++];
+      archetypeToChip.set(archetypeId, {
+        ...chip,
+        isParticipant: chip.isParticipant !== undefined ? chip.isParticipant : false,
+        archetypeId: archetypeId, // 슬롯 아키타입으로 재배정
+        additionalParticipants: [],
+      });
+    }
+  }
+  
+  // 3단계: 여전히 빈 슬롯은 archetype label placeholder로 채움 (최후 수단)
+  let placeholderCount = 0;
   for (const archetypeId of CANONICAL_ARCHETYPES_CALLNASK) {
     if (archetypeToChip.has(archetypeId)) {
       continue;
@@ -161,10 +197,14 @@ export function expandSuggestionChipsTo12(
       isParticipant: false,
       archetypeId: archetypeId,
     });
+    placeholderCount++;
   }
   
-  // 3단계: CANONICAL_ARCHETYPES_CALLNASK 순서대로 결과 배열 생성
-  // (정렬하지 않음 - canonical 순서를 유지해야 slot index ↔ archetype 정렬 보장)
+  if (placeholderCount > 0) {
+    console.log(`[🎭 V12.0] 경고: ${placeholderCount}개 슬롯에 아키타입 라벨 fallback 사용됨`);
+  }
+  
+  // 4단계: CANONICAL_ARCHETYPES_CALLNASK 순서대로 결과 배열 생성
   const result: SuggestionChip[] = [];
   for (const archetypeId of CANONICAL_ARCHETYPES_CALLNASK) {
     const chip = archetypeToChip.get(archetypeId);
@@ -177,7 +217,7 @@ export function expandSuggestionChipsTo12(
   const totalParticipants = participantChips.length;
   const primaryCount = result.filter(c => c.isParticipant).length;
   const additionalCount = result.reduce((sum, c) => sum + (c.additionalParticipants?.length || 0), 0);
-  console.log(`[🎭 Phase 5 CallNAsk] Output: ${result.length} chips (${primaryCount} primary + ${additionalCount} additional = ${primaryCount + additionalCount} total participants out of ${totalParticipants} input)`);
+  console.log(`[🎭 V12.0 CallNAsk] Output: ${result.length} chips (${primaryCount} participants + ${12 - primaryCount} waiting, ${additionalCount} additional from ${totalParticipants} input, ${unassignedChips.length} overflow redistributed)`);
   
   return result;
 }

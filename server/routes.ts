@@ -8229,8 +8229,8 @@ export async function setupDocumentFix(app: Express) {
                   return {
                     ...chip,
                     stance: normalizedStance, // 정규화된 값으로 업데이트
-                    archetypeId,
-                    isParticipant: true,
+                    archetypeId: chip.archetypeId || archetypeId, // V12.0: LLM이 제공한 archetypeId 우선 사용
+                    isParticipant: chip.isParticipant !== undefined ? chip.isParticipant : true, // V12.0: LLM이 설정한 값 유지
                   };
                 });
                 
