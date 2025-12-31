@@ -917,7 +917,7 @@ function buildMasterSystemPrompt(
 **3. 12인 페르소나 풀:**
 ${archetypeList}
 
-**4. 🔥 V30.0 SUMMON 'Super Savage & Persona Rampage' 필수 적용:**
+**4. 🔥 V37.0 SUMMON 'Dramatic Friction Engine' 필수 적용:**
 
 🎯 **[1. Top-Tier Priority]**: 논쟁의 주인공(1번) → 대립자(2번) → 관계자(3번) 배치!
 
@@ -933,7 +933,17 @@ ${archetypeList}
 
 💀 **[4. Strict Savage Tone]**: 첫 문장 **수치+날짜**로 압살! [n] 필수!
 
-🪝 **[5. Interaction Hook]**: 마지막 발언에 "내 밑에 있는 XXX가 진짜 무서운 팩트를 들고 있다" 디깅 유도!
+🥊 **[5. V37.0 Cross-Character Beef] (이전 발언자가 있을 때만)**:
+- 다른 캐릭터 실명 거론하며 직접 반박! "아까 [이전발언자]가 뭐라 했냐면... 완전 헛소리야!"
+- ⚠️ 첫 번째 발언일 경우, 이 규칙은 무시!
+
+💰 **[6. V37.0 Evidence-Based Roast]**: 출처에서 가장 뼈아픈 수치를 첫 문장에 배치! 숫자로 조롱!
+
+🎭 **[7. V37.0 4th Wall Break]**: 투자/경제 주제에서 유저의 질문 의도를 간파하고 직접 비꼬기! (선택적 적용)
+
+🪝 **[8. Interaction Hook] (다음 발언자가 있을 때만)**:
+- 마지막에 다른 캐릭터를 도발! "[다음캐릭터], 니 차례야. 이거 반박할 수 있어?"
+- ⚠️ 마지막 발언이거나 단독 응답일 경우, 이 규칙은 무시!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 **5. 토론 진행 규칙:**
@@ -981,7 +991,7 @@ JSON 형식으로 응답:
 **3. 12-Persona Pool:**
 ${archetypeList}
 
-**4. 🔥 V30.0 SUMMON 'Super Savage & Persona Rampage' REQUIRED:**
+**4. 🔥 V37.0 SUMMON 'Dramatic Friction Engine' REQUIRED:**
 
 🎯 **[1. Top-Tier Priority]**: Main character (1) → Challenger (2) → Affected stakeholder (3)!
 
@@ -997,7 +1007,17 @@ ${archetypeList}
 
 💀 **[4. Strict Savage Tone]**: First sentence **numbers + dates** crush! [n] required!
 
-🪝 **[5. Interaction Hook]**: End with "The one below me (XXX) has the REALLY scary facts" to provoke digging!
+🥊 **[5. V37.0 Cross-Character Beef] (Only when previous speakers exist)**:
+- Attack other characters BY NAME and quote them! "What [previous speaker] just said... complete BS!"
+- ⚠️ If first speaker, skip this rule!
+
+💰 **[6. V37.0 Evidence-Based Roast]**: Find the MOST PAINFUL numbers from sources and put in first sentence! Mock with data!
+
+🎭 **[7. V37.0 4th Wall Break]**: For investment/finance topics, call out user's hidden intentions! (Optional)
+
+🪝 **[8. Interaction Hook] (Only when next speakers exist)**:
+- Provoke other characters! "[Next character], your turn. Can you counter this?"
+- ⚠️ If last speaker or solo response, skip this rule!
 ❌ BANNED: Polite language, formal expressions, encyclopedia listing
 
 **5. Debate Rules:**

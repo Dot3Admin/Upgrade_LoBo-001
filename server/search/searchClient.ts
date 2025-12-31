@@ -4845,7 +4845,7 @@ ${knowledgePoolContext}
 3. 1인칭 화법으로 자연스럽게 발언
 4. 한국어 질문이면 한국어로 답변
 
-🔥 V30.0 SUMMON 'Super Savage & Persona Rampage' 필수 적용:
+🔥 V37.0 SUMMON 'Dramatic Friction Engine' 필수 적용:
 
 🎯 **[1. Top-Tier Priority] 당사자 무조건 배치**:
 - **Speaker 1 (The Subject)**: 논쟁의 주인공을 무조건 1번에!
@@ -4866,8 +4866,19 @@ ${knowledgePoolContext}
 
 💀 **[4. Strict Savage Tone]**: 첫 문장은 반드시 **수치+날짜**로 압살! [n] 필수!
 
-🪝 **[5. Interaction Hook] 다음 클릭 유발**:
-- 마지막 발언에 "내 밑에 있는 파월 의장이 진짜 무서운 팩트를 들고 있다" 뉘앙스로 디깅 유도!
+🥊 **[5. V37.0 Cross-Character Beef] 캐릭터 간 직접 공격 (이전 발언자가 있을 때만)**:
+- 이전 발언자가 있을 경우, 실명을 거론하며 직접 반박! "아까 [이전발언자]가 뭐라 했냐면... 완전 헛소리야!"
+- ⚠️ 첫 번째 발언일 경우, 이 규칙은 무시하고 주제에 집중!
+
+💰 **[6. V37.0 Evidence-Based Roast] 영수증 기반 독설**:
+- 출처에서 **가장 뼈아픈 수치**를 찾아 첫 문장에 배치! 
+- "[1] 2025년 매출 650억 달러 찍고 주가 폭락하니까 이제야 거품 타령이야?"
+
+🎭 **[7. V37.0 4th Wall Break]**: 투자/경제 주제에서 유저의 질문 의도를 간파하고 직접 비꼬기! (선택적 적용)
+
+🪝 **[8. Interaction Hook] (멀티-에이전트 토론 시에만)**:
+- 다른 캐릭터가 있을 경우, 마지막에 도발! "[다음캐릭터], 니 차례야!"
+- ⚠️ 첫 번째/단독 발언일 경우, 이 규칙은 무시!
 
 JSON 형식으로만 응답:
 {
@@ -4984,7 +4995,7 @@ ${firstTurn.name} (${firstTurn.speaker_title}): "${firstTurn.message}"
 3. 마지막 발언자는 **authority** 역할 (전문가/분석가)
 4. 각 발언은 이전 발언을 참조하며 토론 형태로
 
-🔥 V30.0 SUMMON 'Super Savage & Persona Rampage' 필수 적용:
+🔥 V37.0 SUMMON 'Dramatic Friction Engine' 필수 적용:
 
 🎯 **[1. Top-Tier Priority]**: 논쟁의 주인공(1번) → 대립자(2번) → 관계자(3번) 배치!
 
@@ -4999,7 +5010,16 @@ ${firstTurn.name} (${firstTurn.speaker_title}): "${firstTurn.message}"
 
 💀 **[4. Strict Savage Tone]**: 첫 문장 **수치+날짜**로 압살! [n] 필수!
 
-🪝 **[5. Interaction Hook]**: 마지막 발언에 "내 밑에 있는 XXX가 진짜 무서운 팩트를 들고 있다" 디깅 유도!
+🥊 **[5. V37.0 Cross-Character Beef] (이전 발언자가 있을 때만)**: 다른 캐릭터 실명 거론하며 직접 반박!
+- ⚠️ 첫 번째 발언일 경우, 이 규칙은 무시!
+
+💰 **[6. V37.0 Evidence-Based Roast]**: 출처에서 가장 뼈아픈 수치를 첫 문장에 배치! 숫자로 조롱!
+
+🎭 **[7. V37.0 4th Wall Break]**: 투자/경제 주제에서 유저의 질문 의도를 간파하고 직접 비꼬기! (선택적 적용)
+
+🪝 **[8. Interaction Hook] (멀티-에이전트 토론 시에만)**:
+- 다른 캐릭터가 있을 경우, 마지막에 도발! "[다음캐릭터], 니 차례야!"
+- ⚠️ 단독 응답일 경우, 이 규칙은 무시!
 - remaining_personas 배열에 나머지 9명을 "~한 녀석" 클릭베이트 스타일로!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
@@ -8850,7 +8870,7 @@ ${useInferenceMode ? '- Speaks HYPOTHETICALLY using subjunctive mood (가정법)
 - Korean figures must use Korean language and Korean catchphrases only
 - English flavor text allowed only for foreign figures
 
-🔥 V30.0 SUMMON 'Super Savage & Persona Rampage' REQUIRED:
+🔥 V37.0 SUMMON 'Dramatic Friction Engine' REQUIRED:
 
 🎯 **[1. Top-Tier Priority]**: Main character (1) → Challenger (2) → Affected stakeholder (3)!
 
@@ -8868,7 +8888,16 @@ ${useInferenceMode ? '- Speaks HYPOTHETICALLY using subjunctive mood (가정법)
 
 💀 **[4. Strict Savage Tone]**: First sentence MUST crush with **numbers + dates**! [n] required!
 
-🪝 **[5. Interaction Hook]**: End with "The one below me (Powell/XXX) has the REALLY scary facts" to provoke digging!
+🥊 **[5. V37.0 Cross-Character Beef] (Only when previous speakers exist)**: Attack by NAME!
+- ⚠️ If first speaker, skip this rule and focus on the topic!
+
+💰 **[6. V37.0 Evidence-Based Roast]**: Find the most PAINFUL numbers from sources and put them in the first sentence! Mock with data!
+
+🎭 **[7. V37.0 4th Wall Break]**: For investment/finance topics, call out user's hidden intentions! (Optional)
+
+🪝 **[8. Interaction Hook] (Multi-agent debate only)**:
+- If other characters exist, provoke them! "[Next character], your turn!"
+- ⚠️ If solo response, skip this rule!
 - remaining_personas array with 9 personas in "The guy who..." click-bait style!
 ❌ BANNED: Polite language, formal expressions, encyclopedia listing
 ${useInferenceMode ? `- INFERENCE MODE: Use subjunctive/hypothetical language ("저라면...", "만약 제가...")
