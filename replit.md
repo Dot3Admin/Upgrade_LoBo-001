@@ -21,17 +21,16 @@ Key features include:
 -   **Internationalization**: Full multilingual support for UI and AI responses with intelligent language detection and persona localization.
 -   **AI Response Enhancement**: Advanced conversational diversity, context-aware personalization, robust multi-turn conversation handling, caching, and temporal context injection.
 -   **RAG System with Semantic Search**: Employs embedding-based vector search (PostgreSQL `pgvector`), hybrid search, token optimization, Smart TTL, and a One-Shot Adaptive RAG architecture with an Entity Profile database.
--   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features **V42.0 "Reddit-Savage Hyper-Integration"** debate system:
-    - **[Rule 1] Global Length & Impact Sync**: Max 3-4 sentences per speaker. Kill fillers ("I think", "However"). Direct Start with mockery + facts.
-    - **[Rule 2] Reddit-SNL Vibe**: Reddit sarcasm ("Imagine thinking X", "Bruh, receipts right here"). SNL Character Beef (call each other out by name). Meta-Savage (break the 4th wall with user).
-    - **[Rule 3] Fact-Weaponization**: Every attack armed with [n] citations + dates/numbers. Split long sentences for impact.
-    - **[Top-Tier Priority]**: Speaker 1 = Main character → Speaker 2 = Challenger → Speaker 3 = Affected stakeholder
-    - **[Persona Rampage]**: Reddit-style sarcasm + SNL character beef. Trump-style: "Fake news losers!", CNBC-style: "Wake up.", Expert-style: "Pathetic."
-    - **[UI Clean-up]**: Click-bait titles only! "~한 녀석" / "The guy who..." style. No generic roles.
-    - **[Cross-Character Beef]**: Attack BY NAME! "Hey [previous speaker], what you just said is garbage!"
-    - **[Meta-Savage 4th Wall Break]**: "Bro, if you're asking this, you're already in too deep"
-    - **BANNED**: "~입니다/합니다", "I think", "However", formal AI-speak, encyclopedia listing
-    - **Prompt Locations**: searchClient.ts (LANGUAGE_TEMPLATES), characterOrchestrator.ts, summonDebateEngine.ts (ko/en prompts)
+-   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features **V43.0 "Roast Battle"** debate system (SNL-level comedy):
+    - **[Rule 1] Basic Rules**: Max 3-4 sentences per speaker. BANNED: "~입니다/합니다", "I think", "However", formal AI-speak.
+    - **[Rule 2] Quote-and-Mock**: Quote exact words → Mock with facts. "야 아까 '전폭 지원'이라 했지? 팩트는 0원이야."
+    - **[Rule 3] Flaw Logic**: Connect past failures to character flaws. "주가 64% 폭락시킨 사람이 경영 얘기?"
+    - **[Rule 4] Meta-Humor**: 4th wall breaks roasting the user. "이거 물어본 너도 물린 거야?"
+    - **[Rule 5] Emotional Breakdown**: `stageDirection` field for extreme emotions. `{"stageDirection": "실성한 듯 웃으며"}`
+    - **[Rule 6] No Mercy**: Inside jokes + personal attack-level fact bombing.
+    - **VulnerabilityBundle**: IntelligenceBrief extracts `failures`, `contradictions`, `mockableQuotes`, `attackAngles` per persona for fact-based roasts.
+    - **Full tri-language support**: ko/en/ja system instructions and language parameter throughout summonDebateEngine.
+    - **Prompt Locations**: searchClient.ts (LANGUAGE_TEMPLATES stakeholderHeader), characterOrchestrator.ts, summonDebateEngine.ts (getV43SystemInstruction)
 -   **SUMMON "Podcast Edition"**: A Node-based Search Engine simulating a podcast studio with dynamic NODE orchestration and evidence-based grounding.
 -   **SUMMON Debate Engine**: Features dynamic stakeholder casting, strict A-B-A-B-C turn-taking, system tag removal, and Intelligence Brief-based logical argumentation flow.
 -   **SUMMON Phase 2 Data Orchestrator**: Intelligent data integration with cost-defense strategy and enhanced SWR, context-driven SWR, tiered search optimization, and enhanced Intelligence Briefing with fact mapping and persona stance anchoring.

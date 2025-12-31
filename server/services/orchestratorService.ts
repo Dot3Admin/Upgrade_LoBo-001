@@ -181,6 +181,7 @@ export interface DebateParticipant {
 export interface ChatLogEntry {
   speaker: string;
   text: string;
+  stageDirection?: string;  // 🔥 V43.0: 감정 지문 (예: "실성한 듯 웃으며", "격분하며")
 }
 
 export interface DebateResponse {

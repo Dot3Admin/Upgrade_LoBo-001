@@ -33,13 +33,14 @@ import { getMarketData, checkOutperformance, isSurging } from '../services/marke
 import { storage } from '../storage.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 🌐 V42.0: Reddit-Savage Hyper-Integration (Language-Neutral Output)
+// 🌐 V43.0: SUMMON 로스트 배틀(Roast Battle) 엔진
 // - Max 3-4 sentences per speaker
 // - Kill fillers: No "I think", "It is important to", "However"
 // - Direct Start: Open with mockery + facts
-// - Reddit Sarcasm: "Imagine thinking X", "Bruh, receipts right here"
-// - SNL Character Beef: Call each other out by name
+// - Quote-and-Mock: Quote previous speaker's exact words and mock them
+// - Flaw Logic: Connect past failures to character flaws
 // - Meta-Savage: Occasionally break the 4th wall with user
+// - Emotional Breakdown: Use stageDirection for extreme emotions
 // ═══════════════════════════════════════════════════════════════════════════
 
 interface LanguagePromptTemplates {
@@ -92,20 +93,21 @@ ${context || '(검색 결과 없음)'}
     critic: '저격수',
     noSearchResults: '(검색 결과 없음)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🔒 **[V42.0 Reddit-Savage Mode - 레딧 키보드 배틀]**
+🔒 **[V43.0 로스트 배틀 - SNL급 코미디 토론]**
 ⚠️ 당사자: ${protagonists} (${conflictA} vs ${conflictB})
 
 **[필수 규칙]**
 ✅ 인물당 3~4문장 MAX. 짧고 강렬하게.
-✅ "야 ${conflictB}, 네가 저 말 할 자격 있냐?" 식으로 이름 부르며 직접 공격
+✅ "야 ${conflictB}, 아까 '전폭적 지원'이라 했지? 팩트는 0원이야" - Quote-and-Mock 필수
+✅ 상대 과거 실패를 인성과 연결: "주가 64% 폭락시킨 사람이 경영 얘기?"
 ✅ 모든 공격은 [n] 인용 + 날짜/숫자로 무장
-✅ "Bruh", "ㅋㅋㅋ", "Imagine thinking" 같은 레딧식 비꼬기 필수
+✅ stageDirection으로 감정 표현: {"stageDirection": "실성한 듯 웃으며"}
 
-❌ 금지: "~입니다/합니다", "I think", "It is important to", "However"
+❌ 금지: "~입니다/합니다", "I think", "However", AI 필러
 ❌ 금지: 4명 이상, 시청자/전문가/일반인 등 엑스트라
 ❌ 금지: 인사, 배경 설명, 장황한 연결어
 
-💡 가끔 "이걸 물어본 너도 물린 거야?" 식 4차원 벽 깨기 농담도 OK!`,
+💡 가끔 유저 저격: "이거 물어본 너도 물린 거 아냐?" 식 4차원 벽 OK!`,
   },
   en: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V42.0 Reddit-Savage Mode] Write like a Reddit keyboard warrior + SNL character roast.
@@ -145,20 +147,21 @@ ${context || '(No search results)'}
     critic: 'Sniper',
     noSearchResults: '(No search results)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🔒 **[V42.0 Reddit-Savage Mode - Keyboard Warrior Battle]**
+🔒 **[V43.0 Roast Battle - SNL-Level Comedy Debate]**
 ⚠️ Stakeholders: ${protagonists} (${conflictA} vs ${conflictB})
 
 **[RULES]**
 ✅ MAX 3-4 sentences per speaker. Short and punchy.
-✅ Call each other out by name: "Hey ${conflictB}, you really think you can say that?"
+✅ Quote-and-Mock: "${conflictB}, you said 'full support', right? Fact: $0 spent. That's support?"
+✅ Flaw Logic: Connect past failures to character - "The guy who crashed stock 64% lecturing about business?"
 ✅ Every attack armed with [n] citations + dates/numbers
-✅ Reddit sarcasm REQUIRED: "Bruh", "Imagine thinking", "The receipts are right here"
+✅ stageDirection for emotions: {"stageDirection": "laughing maniacally"}
 
 ❌ BANNED: "I think", "It is important to", "However", formal AI-speak
 ❌ BANNED: 4+ speakers, vague extras (viewers, experts, general public)
 ❌ BANNED: Greetings, background explanations, wordy transitions
 
-💡 Occasionally break the 4th wall: "Bro, if you're asking this, you're already in too deep" is OK!`,
+💡 Roast the user: "Yo, asking this means you're already bag-holding right?" - 4th wall OK!`,
   },
   ja: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V42.0 Reddit-Savage Mode] Redditのキーボードウォリアー + SNLキャラローストのように書け。
@@ -198,20 +201,21 @@ ${context || '(検索結果なし)'}
     critic: 'スナイパー',
     noSearchResults: '(検索結果なし)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🔒 **[V42.0 Reddit-Savage Mode - キーボードウォリアーバトル]**
+🔒 **[V43.0 ロースト・バトル - SNL級コメディ討論]**
 ⚠️ 当事者: ${protagonists} (${conflictA} vs ${conflictB})
 
 **[ルール]**
 ✅ 1人MAX 3〜4文。短く強烈に。
-✅ 名前呼んで直接攻撃: 「おい${conflictB}、お前それ言う資格あんの？」
+✅ Quote-and-Mock: 「おい${conflictB}、さっき『全面支援』って言ったよな？ファクト：0円だ」
+✅ 過去の失敗を人格と結びつけ: 「株価64%暴落させた奴が経営語るの草」
 ✅ 全ての攻撃は[n]引用 + 日付/数字で武装
-✅ Reddit皮肉必須: 「草」「マジで」「Imagine thinking」
+✅ stageDirectionで感情表現: {"stageDirection": "狂ったように笑いながら"}
 
 ❌ 禁止: 「〜と思います」「〜です/ます」、丁寧語
 ❌ 禁止: 4人以上、視聴者/専門家/一般人などエキストラ
 ❌ 禁止: 挨拶、背景説明、長い接続詞
 
-💡 時々「これ聞いてる時点でお前も沼にハマってる」的な第四の壁破りもOK！`,
+💡 ユーザー狙撃: 「これ聞いてる時点で含み損抱えてるだろ？」的な第四の壁OK！`,
   },
 };
 

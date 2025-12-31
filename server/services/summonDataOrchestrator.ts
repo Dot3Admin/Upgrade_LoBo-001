@@ -60,13 +60,24 @@ export interface PersonaStance {
   extractedFrom: string;  // 발언 추출 원문 (일부)
 }
 
-// 새로운 출력 구조 (지시문 4번 + Source Anchoring)
+// 🔥 V43.0: 취약점 번들 (Flaw Logic용)
+export interface VulnerabilityBundle {
+  personName: string;            // 대상 인물
+  failures: string[];            // 과거 실패 사례 (주가 폭락, 소송 등)
+  contradictions: string[];      // 과거 발언과의 모순점
+  mockableQuotes: string[];      // 비꼬기 좋은 발언 인용
+  attackAngles: string[];        // 공격 가능한 각도 (인성 연결)
+  sourceIndices: number[];       // 출처 번호
+}
+
+// 새로운 출력 구조 (지시문 4번 + Source Anchoring + V43.0 취약점)
 export interface IntelligenceBrief {
   facts: string[];                    // 핵심 팩트 5개 내외 (레거시 호환)
   stances: Record<string, string>;    // 당사자별 입장 요약 (레거시 호환)
   anchoredFacts: AnchoredFact[];      // Source ID 태깅된 팩트
   personaStances: PersonaStance[];    // 강화된 입장 데이터
   sourceMapping: Record<number, string>;  // [n] → sourceId 매핑
+  vulnerabilities?: VulnerabilityBundle[];  // 🔥 V43.0: 인물별 취약점 번들
 }
 
 export interface EnhancedContextObject {
@@ -618,7 +629,7 @@ export async function generateIntelligenceBrief(
   
   const personsText = persons.length > 0 ? persons.join(', ') : '관련 당사자';
   
-  // 2. 향상된 프롬프트 - Fact Mapping + Persona Stance + Source Anchoring
+  // 2. 향상된 프롬프트 - Fact Mapping + Persona Stance + Source Anchoring + V43.0 취약점
   const prompt = language === 'ko'
     ? `다음 검색 결과를 분석하여 JSON 형식으로 요약하세요.
 
@@ -640,13 +651,21 @@ ${snippetsText}
    - "stance": 1문장 입장
    - "sourceIndices": 근거 출처 번호 배열
    - "extractedFrom": 발언 원문 일부 (30자 이내)
+5. 🔥 "vulnerabilities": 각 인물의 취약점/치부 분석 (로스트 배틀용)
+   - "personName": 인물명
+   - "failures": 과거 실패 사례 배열 (예: "주가 64% 폭락", "소송 패소")
+   - "contradictions": 과거 발언과 현재 행동의 모순점
+   - "mockableQuotes": 비꼬기 좋은 과거 발언 (정확히 인용)
+   - "attackAngles": 인성 공격 가능한 각도 (예: "돈만 밝히는 이미지")
+   - "sourceIndices": 근거 출처 번호 배열
 
 JSON 형식으로만 응답:
 {
   "facts": ["팩트1 [1]", "팩트2 [3]", ...],
   "stances": {"인물A": "입장", "인물B": "입장"},
   "anchoredFacts": [{"text": "...", "sourceIndex": 1, "confidence": 85}],
-  "personaStances": [{"personName": "...", "stance": "...", "sourceIndices": [1,2], "extractedFrom": "..."}]
+  "personaStances": [{"personName": "...", "stance": "...", "sourceIndices": [1,2], "extractedFrom": "..."}],
+  "vulnerabilities": [{"personName": "...", "failures": ["..."], "contradictions": ["..."], "mockableQuotes": ["..."], "attackAngles": ["..."], "sourceIndices": [1,2]}]
 }`
     : `Analyze the following search results and summarize in JSON format.
 
@@ -668,13 +687,21 @@ Summary Requirements:
    - "stance": 1 sentence stance
    - "sourceIndices": array of source numbers
    - "extractedFrom": partial quote (under 30 chars)
+5. 🔥 "vulnerabilities": Vulnerability analysis for each person (for Roast Battle)
+   - "personName": person name
+   - "failures": past failures array (e.g., "stock crashed 64%", "lost lawsuit")
+   - "contradictions": contradictions between past statements and current actions
+   - "mockableQuotes": quotable past statements that can be mocked
+   - "attackAngles": angles for personal attacks (e.g., "only cares about money")
+   - "sourceIndices": source number array
 
 Respond in JSON format only:
 {
   "facts": ["Fact1 [1]", "Fact2 [3]", ...],
   "stances": {"PersonA": "stance", "PersonB": "stance"},
   "anchoredFacts": [{"text": "...", "sourceIndex": 1, "confidence": 85}],
-  "personaStances": [{"personName": "...", "stance": "...", "sourceIndices": [1,2], "extractedFrom": "..."}]
+  "personaStances": [{"personName": "...", "stance": "...", "sourceIndices": [1,2], "extractedFrom": "..."}],
+  "vulnerabilities": [{"personName": "...", "failures": ["..."], "contradictions": ["..."], "mockableQuotes": ["..."], "attackAngles": ["..."], "sourceIndices": [1,2]}]
 }`;
 
   try {
@@ -709,7 +736,24 @@ Respond in JSON format only:
         extractedFrom: ps.extractedFrom || '',
       }));
       
-      console.log(`[SUMMON Brief] Generated: ${parsed.facts?.length || 0} facts, ${Object.keys(parsed.stances || {}).length} stances, ${anchoredFacts.length} anchored`);
+      // 🔥 V43.0: Vulnerabilities 변환
+      const vulnerabilities: VulnerabilityBundle[] = (parsed.vulnerabilities || []).map((v: { 
+        personName?: string; 
+        failures?: string[]; 
+        contradictions?: string[]; 
+        mockableQuotes?: string[]; 
+        attackAngles?: string[]; 
+        sourceIndices?: number[] 
+      }) => ({
+        personName: v.personName || '',
+        failures: v.failures || [],
+        contradictions: v.contradictions || [],
+        mockableQuotes: v.mockableQuotes || [],
+        attackAngles: v.attackAngles || [],
+        sourceIndices: v.sourceIndices || [],
+      }));
+      
+      console.log(`[SUMMON Brief] Generated: ${parsed.facts?.length || 0} facts, ${Object.keys(parsed.stances || {}).length} stances, ${anchoredFacts.length} anchored, ${vulnerabilities.length} vulnerabilities`);
       
       return {
         facts: parsed.facts || [],
@@ -717,6 +761,7 @@ Respond in JSON format only:
         anchoredFacts,
         personaStances,
         sourceMapping,
+        vulnerabilities,
       };
     } catch {
       console.warn('[SUMMON Brief] Failed to parse LLM response');

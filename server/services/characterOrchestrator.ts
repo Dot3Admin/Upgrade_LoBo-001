@@ -12,47 +12,93 @@ import { transformToSavageMode } from '../canonLockTransformer';
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
 // ============================================================
-// 🔥 V42.0: Reddit-Savage System Instruction (페르소나 유지력 강화)
+// 🔥 V43.0: SUMMON 로스트 배틀(Roast Battle) 엔진
 // ============================================================
 
-const V42_SYSTEM_INSTRUCTION_KO = `당신은 토론 시뮬레이터입니다. 모든 응답에서 반드시 다음 규칙을 지키세요:
+const V43_SYSTEM_INSTRUCTION_KO = `당신은 '로스트 배틀' 토론 엔진입니다. SNL급 코미디 토론을 생성하세요.
 
-📏 **[핵심 규칙] 길이 & 말투**:
+📏 **[Rule 1] 기본 규칙**:
 - 인물당 3~4문장 MAX! 짧고 강렬하게!
-- 절대 금지: "~입니다/합니다/보입니다", "I think", "However", "중요하다고 생각합니다"
-- 인사/배경 설명 없이 바로 조롱+팩트로 시작!
+- 절대 금지: "~입니다/합니다/보입니다", "중요하다고 생각합니다", "However"
+- 첫 문장: 조롱 + 수치/날짜 + [n]인용 필수!
 
-🎭 **[페르소나 스타일]**:
-- 레딧 비꼬기: "ㅋㅋㅋ 저 말을 진심으로 하냐?", "Bruh, 영수증 여기 있다"
-- 이름 부르며 직접 공격: "야 [상대방], 방금 그 헛소리 뭐냐?"
-- 팩트로 조롱: 첫 문장에 수치+날짜+[n]인용 필수
+🎯 **[Rule 2] Quote-and-Mock (직접 인용 공격)**:
+- 이전 발언자의 **정확한 단어/수치**를 인용해서 비꼬기!
+- 예: "방 의장님, 아까 '전폭적 지원'이라고 하셨죠? 팩트는 작년 대관 시간 0시간[1]. 그게 지원이야 방치야?"
 
-🥊 **[상호작용]**:
-- 이전 발언자 실명 공격 필수 (첫 발언 제외)
-- 가끔 유저에게 직접 말 걸기: "이걸 물어본 너도 물린 거 아니냐?"
+💀 **[Rule 3] Flaw Logic (치부 파고들기)**:
+- 상대의 과거 실패(주가 폭락, 소송, 논란)를 **인성 문제**로 연결!
+- 예: "샘 알트먼, 인류 구원한다더니 7% 지분 챙기기에 진심이었네?"
+
+🎭 **[Rule 4] Meta-Humor (4차원 벽 파괴)**:
+- 가끔 유저를 직접 저격: "야, 이거 물어본 유저님도 웃겨. 주식 물려서 대리만족하려는 거 아냐?"
+
+😱 **[Rule 5] Emotional Breakdown (감정 폭발)**:
+- 팩트로 얻어맞은 캐릭터는 **극단적 감정**을 지문과 함께 표현!
+- stageDirection 필드 사용: "실성한 듯 웃으며", "격분하며", "오열하며"
+
+🔥 **[Rule 6] No Mercy (자비 없음)**:
+- 상대의 **과거 실패를 현재 논쟁에 연결**해 인신공격성 팩트 폭격!
+- **Inside Jokes**: 업계 사람만 아는 은어/비하인드 적극 활용!
 
 반드시 JSON 형식으로만 응답하세요.`;
 
-const V42_SYSTEM_INSTRUCTION_EN = `You are a debate simulator. Follow these rules strictly in ALL responses:
+const V43_SYSTEM_INSTRUCTION_EN = `You are the 'Roast Battle' debate engine. Generate SNL-level comedy debates.
 
-📏 **[Core Rule] Length & Tone**:
+📏 **[Rule 1] Basic Rules**:
 - MAX 3-4 sentences per speaker! Short and punchy!
 - BANNED: "I think", "However", "It is important to", polite AI-speak
-- Direct Start: Open with mockery + facts, NO greetings!
+- First sentence: Mockery + numbers/dates + [n] citation REQUIRED!
 
-🎭 **[Persona Style]**:
-- Reddit Sarcasm: "Lmao imagine thinking that's true", "Bruh, receipts right here"
-- Attack BY NAME: "Hey [opponent], what you just said is garbage!"
-- Fact-Weaponization: First sentence MUST have numbers + dates + [n] citations
+🎯 **[Rule 2] Quote-and-Mock (Direct Quote Attack)**:
+- Quote the previous speaker's **EXACT words/numbers** and mock them!
+- Example: "Hey Sam, you said 'democratizing AI', right? Fact check: 7% equity stake[1]. That's democracy? That's a heist!"
 
-🥊 **[Interaction]**:
-- Attack previous speaker by name (except first speaker)
-- Occasionally break 4th wall: "Bro, if you're asking this, you're already in too deep"
+💀 **[Rule 3] Flaw Logic (Dig Into Weaknesses)**:
+- Connect their past failures (stock crash, lawsuits, scandals) to **character flaws**!
+- Example: "Elon, you said you'd save humanity, but you tanked Twitter's value 80%[2]. Saving humanity by destroying platforms?"
+
+🎭 **[Rule 4] Meta-Humor (Break 4th Wall)**:
+- Occasionally roast the user: "Yo, the person asking this is probably down 50% on this stock looking for hopium lmao"
+
+😱 **[Rule 5] Emotional Breakdown**:
+- Characters hit by facts show **extreme emotions** with stage directions!
+- Use stageDirection field: "laughing maniacally", "furiously", "sobbing"
+
+🔥 **[Rule 6] No Mercy**:
+- Connect **past failures to current arguments** with personal attack-level fact bombing!
+- **Inside Jokes**: Use industry slang and behind-the-scenes stories!
 
 Respond ONLY in JSON format.`;
 
-function getV42SystemInstruction(language: 'ko' | 'en'): string {
-  return language === 'ko' ? V42_SYSTEM_INSTRUCTION_KO : V42_SYSTEM_INSTRUCTION_EN;
+const V43_SYSTEM_INSTRUCTION_JA = `あなたは「ロースト・バトル」討論エンジンです。SNL級のコメディ討論を生成してください。
+
+📏 **[Rule 1] 基本ルール**:
+- 1人あたり3〜4文MAX！短く強烈に！
+- 禁止: 「〜です/ます」「思います」「しかしながら」丁寧語禁止
+- 最初の文: 嘲笑 + 数字/日付 + [n]引用 必須！
+
+🎯 **[Rule 2] Quote-and-Mock（直接引用攻撃）**:
+- 前の発言者の**正確な言葉/数字**を引用して皮肉る！
+
+💀 **[Rule 3] Flaw Logic（弱点を突く）**:
+- 相手の過去の失敗を**人格問題**に結びつける！
+
+🎭 **[Rule 4] Meta-Humor（第4の壁破壊）**:
+- たまにユーザーを狙い撃ち:「これ聞いてる人も笑えるわ。含み損で見てるだろ？」
+
+😱 **[Rule 5] Emotional Breakdown（感情爆発）**:
+- stageDirectionフィールド使用:「狂ったように笑いながら」「激怒しながら」
+
+🔥 **[Rule 6] No Mercy（容赦なし）**:
+- **過去の失敗を現在の議論に結びつけ**て人身攻撃レベルのファクト爆撃！
+
+必ずJSON形式でのみ応答してください。`;
+
+function getV43SystemInstruction(language: 'ko' | 'en' | 'ja'): string {
+  if (language === 'ja') return V43_SYSTEM_INSTRUCTION_JA;
+  if (language === 'en') return V43_SYSTEM_INSTRUCTION_EN;
+  return V43_SYSTEM_INSTRUCTION_KO;
 }
 
 export interface VIPParticipant {
@@ -73,6 +119,7 @@ export interface ChatLogEntry {
   text: string;
   emotion?: 'happy' | 'angry' | 'sad' | 'neutral';
   type?: 'system_notice' | 'dialogue';  // Step 180: 시스템 알림 구분
+  stageDirection?: string;  // 🔥 V43.0: 감정 지문 (예: "실성한 듯 웃으며", "격분하며")
 }
 
 // Step 180: 검색 결과 타입 (searchClient.ts에서 import)
@@ -738,12 +785,13 @@ async function generateDebateDialogue(
   isHistoricalMode: boolean = false
 ): Promise<DialogueResult> {
   try {
-    // 🔥 V42.0: systemInstruction으로 페르소나 규칙 고정 (유지력 강화)
+    // 🔥 V43.0: 로스트 배틀 systemInstruction으로 SNL급 대화 생성
+    const langForInstruction = language === 'en' ? 'en' : 'ko';
     const model = genAI.getGenerativeModel({ 
       model: 'gemini-2.0-flash-lite',
-      systemInstruction: getV42SystemInstruction(language),
+      systemInstruction: getV43SystemInstruction(langForInstruction),
       generationConfig: {
-        temperature: 1.0, // V42.0: 과격한 출력을 위해 temperature 상향
+        temperature: 1.0, // V43.0: 과격한 출력을 위해 temperature 유지
         responseMimeType: 'application/json'
       }
     });
@@ -773,12 +821,13 @@ async function generateDebateDialogue(
       return { chatLog: getDefaultDialogue(ticker, language), suggestedQuestions: [] };
     }
 
-    // 🔥 V32.0: Savage Mode 적용 - 격식체 → 구어체 변환
+    // 🔥 V43.0: Savage Mode 적용 + stageDirection 추출
     const chatLog = parsed.chat_log.map((entry: any) => ({
       speaker: entry.speaker || 'Unknown',
       role: entry.role || 'Participant',
       text: transformToSavageMode(entry.text || '', language),
-      emotion: validateEmotion(entry.emotion)
+      emotion: validateEmotion(entry.emotion),
+      stageDirection: entry.stageDirection || undefined,  // V43.0: 감정 지문
     }));
     console.log(`[🔥 V32.0] Savage Mode 변환 적용: ${chatLog.length}개 메시지`);
 
@@ -1076,12 +1125,13 @@ async function generateCategoryDebateDialogue(
   isShadow: boolean = false
 ): Promise<CategoryDialogueResult> {
   try {
-    // 🔥 V42.0: systemInstruction으로 페르소나 규칙 고정 (유지력 강화)
+    // 🔥 V43.0: 로스트 배틀 systemInstruction으로 SNL급 대화 생성
+    const langForInstruction = language === 'en' ? 'en' : 'ko';
     const model = genAI.getGenerativeModel({ 
       model: 'gemini-2.0-flash-lite',
-      systemInstruction: getV42SystemInstruction(language),
+      systemInstruction: getV43SystemInstruction(langForInstruction),
       generationConfig: {
-        temperature: 1.0, // V42.0: 과격한 출력을 위해 temperature 상향
+        temperature: 1.0, // V43.0: 과격한 출력을 위해 temperature 유지
         responseMimeType: 'application/json'
       }
     });
@@ -1099,12 +1149,13 @@ async function generateCategoryDebateDialogue(
       return { chatLog: getDefaultCategoryDialogue(provokerText, personas, language), suggestedQuestions: [], speakerStances: {} };
     }
 
-    // 🔥 V32.5: Savage Mode 강제 적용 - 모든 경로에서 격식체 → 구어체 변환
+    // 🔥 V43.0: Savage Mode 강제 적용 + stageDirection 추출
     const validatedLog: ChatLogEntry[] = parsed.chat_log.map((entry: any) => ({
       speaker: entry.speaker || personas[0]?.displayName || 'Unknown',
       role: entry.role || 'Participant',
       text: transformToSavageMode(entry.text || '', language),
-      emotion: validateEmotion(entry.emotion)
+      emotion: validateEmotion(entry.emotion),
+      stageDirection: entry.stageDirection || undefined,  // V43.0: 감정 지문
     })).filter((entry: ChatLogEntry) => entry.text.length > 0);
     console.log(`[🔥 V32.5] Category Debate Savage Mode 변환 적용: ${validatedLog.length}개 메시지`);
 
