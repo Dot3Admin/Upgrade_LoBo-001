@@ -6582,10 +6582,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   data-testid="anchor-teaser-card-inline"
                 >
                   <div className="flex items-center gap-2 mb-3">
-                    <span className="text-sm font-medium text-emerald-400">📋 논쟁 배경</span>
+                    <span className="text-sm font-medium text-emerald-400">
+                      {countryConfig.languageCode === 'ko' ? '📋 논쟁 배경' : '📋 Discussion Background'}
+                    </span>
                     {isSimulation && (
                       <span className="text-xs px-2 py-0.5 bg-amber-500/20 text-amber-400 rounded-full">
-                        🎭 AI 시뮬레이션
+                        {countryConfig.languageCode === 'ko' ? '🎭 AI 시뮬레이션' : '🎭 AI Simulation'}
                       </span>
                     )}
                   </div>
