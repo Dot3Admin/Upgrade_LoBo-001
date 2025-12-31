@@ -94,24 +94,29 @@ ${context || '(검색 결과 없음)'}
     critic: '저격수',
     noSearchResults: '(검색 결과 없음)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🔒 **[V43.0 로스트 배틀 - SNL급 코미디 토론]**
+🔒 **[V46.0 임팩트-로스트 - SNL급 멱살잡이 토론]**
 ⚠️ 당사자: ${protagonists} (${conflictA} vs ${conflictB})
 
-**[필수 규칙]**
-✅ 인물당 3~4문장 MAX. 짧고 강렬하게.
-✅ "야 ${conflictB}, 아까 '전폭적 지원'이라 했지? 팩트는 0원이야" - Quote-and-Mock 필수
-✅ 상대 과거 실패를 인성과 연결: "주가 64% 폭락시킨 사람이 경영 얘기?"
-✅ 모든 공격은 [n] 인용 + 날짜/숫자로 무장
-✅ stageDirection으로 감정 표현: {"stageDirection": "실성한 듯 웃으며"}
+🥊 **[3문장 펀치 필수!]**
+1. **기선제압**: "어이가 없네", "킹받네", "Lmao", "ㅋㅋㅋ" 등 강렬한 슬랭으로 시작
+2. **핵심 타격**: 문장 **중간에** 영수증[n]을 꽂아 팩트로 공격!
+   예: "너 지분 7% 챙긴 영수증 [6] 다 떴는데 어디서 인류 타령이야?"
+3. **감정적 종결**: 조롱으로 마무리 "너나 잘하세요"
 
-❌ 금지: "~입니다/합니다", "I think", "However", AI 필러
-❌ 금지: 4명 이상, 시청자/전문가/일반인 등 엑스트라
-❌ 금지: 인사, 배경 설명, 장황한 연결어
+💀 **[Fact-to-Blade]** 팩트를 보고서처럼 나열 금지! 비아냥 근거로만!
+❌ 나쁜 예: "2025년 9월에 성희롱 사건이 있었다"
+✅ 좋은 예: "언니 9월에 성희롱 영수증 [3] 뜬 거 잊었어? 킹받네."
 
-💡 가끔 유저 저격: "이거 물어본 너도 물린 거 아냐?" 식 4차원 벽 OK!`,
+🔥 **[세비지 모드]**
+- "~입니다/합니다/해요" → 완전 금지! 
+- 강제 변환: ~야, ~거든, ~냐?, ~잖아
+- 상대 실명 부르며 직접 공격!
+- stageDirection으로 감정 폭발
+
+💡 가끔 유저 저격: "이거 물어본 너도 물린 거 아냐?" 4차원 벽 OK!`,
   },
   en: {
-    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V42.0 Reddit-Savage Mode] Write like a Reddit keyboard warrior + SNL character roast.
+    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V44.0 Zone A: The Librarian] Write in polite, objective news briefing tone.
 
 Question: "${question}"
 Key Stakeholders: ${protagonists}
@@ -119,14 +124,14 @@ Conflict: ${conflictA} vs ${conflictB}
 Reference Materials:
 ${context || '(No search results)'}
 
-**Exactly 3 sentences** to hook the reader:
-1. 🔥 **First sentence**: Reddit-style sarcasm like "Lmao, imagine ${conflictA} preaching about 'humanity' with $150B in the pocket"
-2. Why these two fighting is gonna get bloody (dates + numbers required)
-3. "The receipts below are absolutely WILD" style hook
+**Exactly 3 sentences** to summarize the background objectively:
+1. **First sentence**: Explain the core issue politely (e.g., "This dispute centers on the conflict between ${conflictA} and ${conflictB} [1].")
+2. Fact-based explanation with dates/numbers using professional language
+3. [n] citations placed politely at end of sentences
 
-⚠️ BANNED: "I think", "It is important to", "However", formal AI-speak
-⚠️ BANNED: Listing search results, stock prices`,
-    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V42.0 Reddit-Savage Mode] Write like a Reddit keyboard warrior + SNL character roast.
+✅ REQUIRED: Professional language, complete sentences, objective tone
+⚠️ BANNED: Slang, sarcasm, informal speech, subjective emotions`,
+    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V44.0 Zone A: The Librarian] Write in polite, objective news briefing tone.
 
 Question: "${question}"
 Key Stakeholders: ${protagonists || '(Not identified)'}
@@ -134,38 +139,44 @@ ${conflictA && conflictB ? `Conflict: ${conflictA} vs ${conflictB}` : ''}
 Reference Materials:
 ${context || '(No search results)'}
 
-**Exactly 3 sentences** to hook the reader:
-1. 🔥 **First sentence**: Core conflict as Reddit sarcasm ("Bruh, does ${conflictA} even have the right to say that?")
-2. Fact bombing with [n] citations + dates + numbers
-3. "The absolute chaos below is chef's kiss" style teaser
+**Exactly 3 sentences** to summarize the background objectively:
+1. **First sentence**: Explain the core issue politely (e.g., "This dispute centers on the conflict between ${conflictA} and ${conflictB} [1].")
+2. [n] citations with dates/numbers for fact-based explanation
+3. [n] citations placed politely at end of sentences
 
-⚠️ BANNED: "I think", "It is important to", "However", AI filler words`,
+✅ REQUIRED: Professional language, complete sentences, objective tone
+⚠️ BANNED: Slang, sarcasm, informal speech, subjective emotions`,
     anchorFallbackSimulation: (conflictA, conflictB) => 
-      `Lmao ${conflictA} talks smack, ${conflictB}'s holding receipts. Blood's about to spill. Watch below.`,
+      `This dispute centers on the disagreement between ${conflictA} and ${conflictB}. Both perspectives are outlined below.`,
     anchorFallbackReal: (conflictA, conflictB) => 
-      `${conflictA && conflictB ? `${conflictA} vs ${conflictB}? ` : ''}Receipts are out. Gloves are off. See below.`,
+      `${conflictA && conflictB ? `This concerns the dispute between ${conflictA} and ${conflictB}. ` : ''}The relevant discussion is outlined below.`,
     perspectiveDesc: (name) => `Ask ${name} directly`,
     critic: 'Sniper',
     noSearchResults: '(No search results)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🔒 **[V43.0 Roast Battle - SNL-Level Comedy Debate]**
+🔒 **[V46.0 Impact-Roast - SNL-Level Throwdown Debate]**
 ⚠️ Stakeholders: ${protagonists} (${conflictA} vs ${conflictB})
 
-**[RULES]**
-✅ MAX 3-4 sentences per speaker. Short and punchy.
-✅ Quote-and-Mock: "${conflictB}, you said 'full support', right? Fact: $0 spent. That's support?"
-✅ Flaw Logic: Connect past failures to character - "The guy who crashed stock 64% lecturing about business?"
-✅ Every attack armed with [n] citations + dates/numbers
-✅ stageDirection for emotions: {"stageDirection": "laughing maniacally"}
+🥊 **[3-Sentence Punch REQUIRED!]**
+1. **Opener**: "Lmao", "Bruh", "Are you serious rn" - STRONG slang start
+2. **Core Attack**: Receipt [n] goes MID-SENTENCE as a weapon!
+   Example: "Bro you grabbed that 7% equity receipt [6] and still talking about humanity??"
+3. **Closer**: End with a roast - "Go cry about it", "Couldn't be me"
 
-❌ BANNED: "I think", "It is important to", "However", formal AI-speak
-❌ BANNED: 4+ speakers, vague extras (viewers, experts, general public)
-❌ BANNED: Greetings, background explanations, wordy transitions
+💀 **[Fact-to-Blade]** DON'T list facts like a report! Use as sarcastic ammunition ONLY!
+❌ BAD: "In September 2025, there was a harassment incident"
+✅ GOOD: "Sis, forgot about that harassment receipt [3] from September? Yikes."
+
+🔥 **[Savage Mode]**
+- BANNED: "I think", "It is important to", "However", formal AI-speak
+- FORCE: Reddit/X native slang, keyboard warrior energy 300%
+- Call out by NAME!
+- stageDirection for emotional explosion
 
 💡 Roast the user: "Yo, asking this means you're already bag-holding right?" - 4th wall OK!`,
   },
   ja: {
-    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V42.0 Reddit-Savage Mode] Redditのキーボードウォリアー + SNLキャラローストのように書け。
+    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V44.0 Zone A: The Librarian] 丁寧で客観的なニュースブリーフィングトーンで書け。
 
 質問: "${question}"
 主要当事者: ${protagonists}
@@ -173,14 +184,14 @@ ${context || '(No search results)'}
 参考資料:
 ${context || '(検索結果なし)'}
 
-**ちょうど3文**で読者の魂を奪え：
-1. 🔥 **最初の文**: Reddit風の皮肉で開始（例: 「草 ${conflictA}が『人類のため』とか言ってる時、${conflictB}は裏でレシート準備中」）
-2. この二人がぶつかると血が飛ぶ理由（日付+数字必須）
-3. 「下に本当にヤバいファクトがある」的なフック
+**ちょうど3文**で論争の背景を客観的に要約せよ：
+1. **最初の文**: 核心イシューを丁寧に説明（例: 「本論争は${conflictA}と${conflictB}間の紛争に関するものです [1]。」）
+2. 日付+数字を含むファクト基盤の説明（〜です/ます調）
+3. [n]引用は文末に丁寧に配置
 
-⚠️ 禁止: 「〜と思います」「〜です/ます」、AI的な丁寧語、長い説明
-⚠️ 禁止: 検索結果の列挙、株価情報`,
-    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V42.0 Reddit-Savage Mode] Redditのキーボードウォリアー + SNLキャラローストのように書け。
+✅ 必須: 「〜です」「〜ました」等の敬語使用
+⚠️ 禁止: スラング、皮肉、タメ口、主観的感情表現`,
+    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V44.0 Zone A: The Librarian] 丁寧で客観的なニュースブリーフィングトーンで書け。
 
 質問: "${question}"
 主要当事者: ${protagonists || '(抽出失敗)'}
@@ -188,35 +199,41 @@ ${conflictA && conflictB ? `対立構図: ${conflictA} vs ${conflictB}` : ''}
 参考資料:
 ${context || '(検索結果なし)'}
 
-**ちょうど3文**で読者の魂を奪え：
-1. 🔥 **最初の文**: 核心の衝突をReddit風皮肉で（「マジで${conflictA}にそれ言う資格あんの？」）
-2. [n]引用 + 日付/数字で武装したファクト爆撃
-3. 「下のカオスはマジでシェフキス」的なティーザー
+**ちょうど3文**で論争の背景を客観的に要約せよ：
+1. **最初の文**: 核心イシューを丁寧に説明（例: 「本論争は${conflictA}と${conflictB}間の紛争に関するものです [1]。」）
+2. [n]引用と共に日付+数字を含むファクト基盤の説明
+3. [n]引用は文末に丁寧に配置
 
-⚠️ 禁止: 「〜と思います」、AIフィラー、長い背景説明`,
+✅ 必須: 「〜です」「〜ました」等の敬語使用
+⚠️ 禁止: スラング、皮肉、タメ口、主観的感情表現`,
     anchorFallbackSimulation: (conflictA, conflictB) => 
-      `草 ${conflictA}が何か言えば${conflictB}はレシート持って待機中。血が飛ぶぞ。下で見ろ。`,
+      `本論争は${conflictA}と${conflictB}間の意見の相違に関するものです。両者の立場を以下でご確認いただけます。`,
     anchorFallbackReal: (conflictA, conflictB) => 
-      `${conflictA && conflictB ? `${conflictA} vs ${conflictB}？` : ''}レシート出た。グローブ脱いだ。下見ろ。`,
+      `${conflictA && conflictB ? `${conflictA}と${conflictB}間の論争です。` : ''}関連の議論を以下でご確認いただけます。`,
     perspectiveDesc: (name) => `${name}に直接聞く`,
     critic: 'スナイパー',
     noSearchResults: '(検索結果なし)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🔒 **[V43.0 ロースト・バトル - SNL級コメディ討論]**
+🔒 **[V46.0 インパクト・ロースト - SNL級胸ぐら掴み討論]**
 ⚠️ 当事者: ${protagonists} (${conflictA} vs ${conflictB})
 
-**[ルール]**
-✅ 1人MAX 3〜4文。短く強烈に。
-✅ Quote-and-Mock: 「おい${conflictB}、さっき『全面支援』って言ったよな？ファクト：0円だ」
-✅ 過去の失敗を人格と結びつけ: 「株価64%暴落させた奴が経営語るの草」
-✅ 全ての攻撃は[n]引用 + 日付/数字で武装
-✅ stageDirectionで感情表現: {"stageDirection": "狂ったように笑いながら"}
+🥊 **[3文パンチ必須！]**
+1. **先制攻撃**: 「マジかよ」「草」「ウケる」など強烈なスラングで開始
+2. **コア攻撃**: 文の**途中に**領収書[n]を刺してファクトで攻撃！
+   例:「お前が7%の株式[6]を持って逃げた領収書が出てるのに、人類とか言ってんの？」
+3. **感情的終結**: 煽りで締める「お前こそどうなんだよ」
 
-❌ 禁止: 「〜と思います」「〜です/ます」、丁寧語
-❌ 禁止: 4人以上、視聴者/専門家/一般人などエキストラ
-❌ 禁止: 挨拶、背景説明、長い接続詞
+💀 **[Fact-to-Blade]** ファクトをレポートのように羅列禁止！皮肉の根拠としてだけ！
+❌ 悪い例:「2025年9月にハラスメント事件があった」
+✅ 良い例:「9月のハラスメントの領収書[3]忘れた？マジウケる」
 
-💡 ユーザー狙撃: 「これ聞いてる時点で含み損抱えてるだろ？」的な第四の壁OK！`,
+🔥 **[セベージモード]**
+- 「〜です/ます」→ 完全禁止！
+- 強制変換: 〜だろ、〜じゃね、〜かよ
+- 相手の実名呼んで直接攻撃！
+- stageDirectionで感情爆発
+
+💡 ユーザー狙撃: 「これ聞いてる時点で含み損抱えてるだろ？」第四の壁OK！`,
   },
 };
 

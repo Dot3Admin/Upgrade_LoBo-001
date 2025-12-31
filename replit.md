@@ -21,13 +21,18 @@ Key features include:
 -   **Internationalization**: Full multilingual support for UI and AI responses with intelligent language detection and persona localization.
 -   **AI Response Enhancement**: Advanced conversational diversity, context-aware personalization, robust multi-turn conversation handling, caching, and temporal context injection.
 -   **RAG System with Semantic Search**: Employs embedding-based vector search (PostgreSQL `pgvector`), hybrid search, token optimization, Smart TTL, and a One-Shot Adaptive RAG architecture with an Entity Profile database.
--   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features **V44.0 "Dual-Core Prompting"** debate system with background isolation:
-    - **[ZONE A: The Librarian]**: `discussion_background` field - polite, objective news briefing tone with `[n]` citations at sentence ends. NO Savage Mode filter applied.
-    - **[ZONE B: The Savage Arena]**: `chat_log` dialogue - SNL-level roasts with slang explosion ("야, 너", "킹받네", "Lmao"). `[n]` citations as attack weapons mid-sentence.
-    - **V43.0 Rules**: Quote-and-Mock, Flaw Logic, Meta-Humor, Emotional Breakdown (stageDirection), No Mercy inside jokes.
+-   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features **V46.0 "Impact-Roast"** debate system with dual-core architecture:
+    - **[ZONE A: The Librarian]**: `discussion_background` field - polite BBC-style news briefing tone (~입니다/~하였습니다) with `[n]` citations at sentence ends. NO Savage Mode filter applied.
+    - **[ZONE B: The Savage Arena]**: `chat_log` dialogue - SNL-level 3-Sentence Punch structure:
+      1. **Opener**: Strong slang start ("어이가 없네", "Lmao", "킹받네", "Bruh")
+      2. **Core Attack**: Mid-sentence citation [n] as weapon ("너 지분 7% 챙긴 영수증 [6] 다 떴는데...")
+      3. **Closer**: Roast finish ("너나 잘하세요", "Couldn't be me")
+    - **Fact-to-Blade**: Facts used as sarcastic weapons, NOT reports. BAD: "2025년 9월에..." → GOOD: "언니 9월에 성희롱 영수증 [3] 뜬 거 잊었어? 킹받네."
+    - **Savage Mode Overdrive**: Delete polite endings (~합니다/~해요) → force colloquial (~야/~거든/~냐?)
     - **Filter Isolation**: `transformToSavageMode` applies ONLY to `chat_log.text`, NOT to `discussion_background`.
     - **VulnerabilityBundle**: IntelligenceBrief extracts `failures`, `contradictions`, `mockableQuotes`, `attackAngles` per persona for fact-based roasts.
-    - **Full tri-language support**: ko/en/ja system instructions and language parameter throughout summonDebateEngine.
+    - **Full tri-language support**: ko/en/ja system instructions with V46.0 3-Sentence Punch across all prompts.
+    - **Model Settings**: Gemini 2.0 Flash-Lite with temperature 0.95 for creative savagery.
     - **Prompt Locations**: characterOrchestrator.ts (buildKoreanDialoguePrompt/buildEnglishDialoguePrompt), searchClient.ts (LANGUAGE_TEMPLATES), summonDebateEngine.ts (getV43SystemInstruction)
 -   **SUMMON "Podcast Edition"**: A Node-based Search Engine simulating a podcast studio with dynamic NODE orchestration and evidence-based grounding.
 -   **SUMMON Debate Engine**: Features dynamic stakeholder casting, strict A-B-A-B-C turn-taking, system tag removal, and Intelligence Brief-based logical argumentation flow.
@@ -51,7 +56,7 @@ Key features include:
 -   **Progressive Speaker Chip Activation**: Click-based activation system for inactive speaker chips.
 -   **Consecutive Speaker Prevention**: Dual-layer enforcement to ensure diverse speaker participation.
 -   **Language-Aware Debate Cache**: Debate cache includes `languageCode` to prevent cross-language contamination.
--   **MessageSummonDial 2D Radial Explosion**: Per-message persona summoning via a 2D radial explosion interface with V32.4 fixed 12-slot geometry (protagonist angles [225°, 315°] always maintained with transparent placeholders).
+-   **MessageSummonDial 2D Radial Explosion**: Per-message persona summoning via a 2D radial explosion interface with V35.0 mathematical perfect distribution (θ = i/n × 360°, R_min = 300px dynamic radius based on participant count).
 -   **Inline Objective Summary**: For new conversations, generates two opposing personas with an objective summary displayed inline before the first AI response.
 -   **V32.4 Persona Rampage Direct Injection**: LLM-generated click-bait titles pass through unchanged (no generic role overwriting). Savage Mode transformation converts formal Korean (~습니다/습니까) to casual speech patterns with comprehensive irregular verb mappings (ㅂ/ㄷ/ㅅ/르 불규칙).
 -   **V38.0 Multi-Language Prompt Template System**: Language-neutral output with `LANGUAGE_TEMPLATES` object and `getLanguageTemplates(languageCode)` helper for ko/en/ja support across all debate prompts.
