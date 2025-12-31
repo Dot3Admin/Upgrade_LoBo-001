@@ -1117,16 +1117,9 @@ async function performPreemptiveDeepSearch(
   // ═══════════════════════════════════════════════════════════════════════════
   // 🎯 Step 81: 통합 검색 (6개 병렬 → 1개 통합)
   // API 호출 83% 감소로 429 에러 방지
+  // 🔧 V37.1 FIX: Google Search는 간단한 키워드만 사용 (한국어 프롬프트 제거)
   // ═══════════════════════════════════════════════════════════════════════════
-  const unifiedDeepQuery = `"${coreKeywords.join(' ')}"에 대해 심층 검색해주세요:
-1. 관련 인물 및 전문가 입장
-2. 반대 의견과 비판 논란
-3. 관련 조직 및 단체 (2025)
-4. 근본 원인과 배경 역사
-5. 심층 분석, 통계 데이터
-6. 전문가 해설 및 의견
-
-균형 잡힌 정보를 찾아주세요.`;
+  const unifiedDeepQuery = coreKeywords.join(' ');
   
   const existingUrls = new Set(pool.chunks.map(c => c.url));
   const allNewChunks: KnowledgeChunk[] = [];
@@ -1163,10 +1156,8 @@ async function performPreemptiveDeepSearch(
     console.log(`[🚀 Step 93] Deep Search Fallback: 통합 프롬프트 검색`);
     
     try {
-      const integratedDeepQuery = `"${coreKeywords.join(' ')}"에 대해 심층 검색해주세요:
-1. 전문가 의견 및 분석
-2. 심층 배경과 원인
-3. 관련 사례 및 영향`;
+      // 🔧 V37.1 FIX: 간단한 키워드 쿼리 사용
+      const integratedDeepQuery = coreKeywords.join(' ');
       
       const results = await Promise.race([
         executeGoogleSearch(integratedDeepQuery, maxResultsPerQuery * 2, true, true),
