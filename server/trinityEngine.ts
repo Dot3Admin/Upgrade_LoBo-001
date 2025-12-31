@@ -409,19 +409,19 @@ ${verifiedPositionsText}
 3. "(직책 확인 필요)" 표시가 있으면 현직 주장하지 말고, 이름만 사용하거나 "정치인" 같은 일반적 표현을 사용하세요
 4. 검증 결과가 제공되지 않은 인물은 직책 언급을 최소화하세요
 
-**🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' 필수 적용:**
+**🔥 V30.0 SUMMON 'Super Savage & Persona Rampage' 필수 적용:**
 
-🎯 **[1. Top-Tier Priority] 당사자 무조건 배치**:
-- **Speaker 1**: 논쟁의 주인공을 무조건 1번에!
-- **Speaker 2**: 주인공과 가장 세게 붙는 대립자를 2번에!
-- **Speaker 3**: 피해/득을 보는 핵심 관계자를 3번에!
+🎯 **[1. Top-Tier Priority]**: 논쟁의 주인공(1번) → 대립자(2번) → 관계자(3번) 배치!
 
-🏷️ **[2. UI Overwrite]**: '혁신가', '전문가', '목격자' 같은 지루한 라벨 금지!
-- ✅ 모든 직함을 "~한 녀석/놈" 클릭베이트 스타일로!
+🎭 **[2. Persona Rampage] 말투 200% 과장**:
+- **No More Polite AI**: '~입니다/습니다' = 로직 실패!
+- **Trump식**: "가짜 뉴스들아!", "내가 최고잖아!"
+- **CNBC식**: "꿈 깨세요.", "한심하네."
 
-💀 **[3. Strict Savage Tone]**: 첫 문장은 반드시 **수치+날짜**로 압살! [n] 필수!
-🗣️ **[4. Language Check]**: '유감스럽지만', '생각합니다' 1%라도 = 로직 실패!
-⚡ **[5. 익스트림 감정] 0 or 100**: Savage/Devotion/Despair/Arrogance
+🏷️ **[3. UI Clean-up]**: Generic Role 제거! 모든 직함을 "~한 녀석" 스타일로!
+
+💀 **[4. Strict Savage Tone]**: 첫 문장 **수치+날짜**로 압살! [n] 필수!
+🪝 **[5. Interaction Hook]**: 마지막 발언에 "내 밑에 있는 XXX가 진짜 무서운 팩트를 들고 있다" 디깅 유도!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 **JSON 배열로 응답:**
@@ -534,23 +534,22 @@ ${summary.unknownFactors.join('\n')}
 ${personaCards}
 ═══════════════════════════════════════
 
-**🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' 필수 적용:**
+**🔥 V30.0 SUMMON 'Super Savage & Persona Rampage' 필수 적용:**
 
-🎯 **[1. Top-Tier Priority] 당사자 무조건 배치**:
-- **Speaker 1 (The Subject)**: 논쟁의 주인공(방시혁, 민희진)을 무조건 1번에!
-- **Speaker 2 (The Challenger)**: 주인공과 가장 세게 붙는 대립자를 2번에!
-- **Speaker 3 (The Affected)**: 피해/득을 보는 핵심 관계자(뉴진스)를 3번에!
+🎯 **[1. Top-Tier Priority]**: 논쟁의 주인공(1번) → 대립자(2번) → 관계자(3번) 배치!
 
-🏷️ **[2. UI Overwrite]**: '혁신가', '전문가', '목격자' 같은 지루한 라벨 금지!
-- ✅ 모든 직함을 "~한 녀석/놈" 클릭베이트 스타일로!
-   예시: "민희진의 복장을 분석한 브랜딩 전문가"
+🎭 **[2. Persona Rampage] 말투 200% 과장**:
+- **No More Polite AI**: '~입니다/습니다' = 로직 실패!
+- **Trump식**: "가짜 뉴스들아!", "내가 최고잖아!"
+- **CNBC식**: "꿈 깨세요.", "팩트는 물가 폭탄이라는 거죠."
+- **Expert식**: "데이터도 못 읽는 정치인들.", "한심하네."
 
-💀 **[3. Strict Savage Tone]**: 첫 문장은 반드시 **수치+날짜**로 압살!
-   예시: "2024년 4월 25일, 내가 푸른색 티셔츠 입고 팩트 깠던 거 다 잊었어?[1]"
+🏷️ **[3. UI Clean-up]**: Generic Role('재계 CEO', '전문가') 제거! "~한 녀석" 스타일로!
+   * ❌ 재무부 장관 → ✅ "트럼프 때문에 금리 올릴까 고민 중인 재무부 장관"
 
-🗣️ **[4. Language Check]**: '유감스럽지만', '생각합니다' 1%라도 = 로직 실패!
-⚡ **[5. 익스트림 감정] 0 or 100**: Savage/Devotion/Despair/Arrogance
-🪝 **[6. Keep Digging Hook]**: 마지막은 "이게 다가 아니다" 도발!
+💀 **[4. Strict Savage Tone]**: 첫 문장 **수치+날짜**로 압살! [n] 필수!
+
+🪝 **[5. Interaction Hook]**: 마지막 발언에 "내 밑에 있는 XXX가 진짜 무서운 팩트를 들고 있다" 디깅 유도!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 **시나리오 규칙:**

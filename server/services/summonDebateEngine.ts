@@ -917,29 +917,23 @@ function buildMasterSystemPrompt(
 **3. 12인 페르소나 풀:**
 ${archetypeList}
 
-**4. 🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' 필수 적용:**
+**4. 🔥 V30.0 SUMMON 'Super Savage & Persona Rampage' 필수 적용:**
 
-🎯 **[1. Top-Tier Priority] 당사자 무조건 배치**:
-- **Speaker 1 (The Subject)**: 논쟁의 주인공(방시혁, 민희진, 일론 머스크)을 무조건 1번에!
-- **Speaker 2 (The Challenger)**: 주인공과 가장 세게 붙는 대립자를 2번에!
-- **Speaker 3 (The Affected)**: 피해/득을 보는 핵심 관계자(뉴진스, 해고된 개발자)를 3번에!
+🎯 **[1. Top-Tier Priority]**: 논쟁의 주인공(1번) → 대립자(2번) → 관계자(3번) 배치!
 
-🏷️ **[2. UI Overwrite] 원형 UI 라벨 덮어쓰기**:
-- ❌ '혁신가', '이상주의자', '전문가', '목격자' 같은 지루한 기본 라벨 금지!
-- ✅ 모든 12명의 직함을 "~한 녀석/놈" 또는 클릭베이트 스타일로!
-   예시: "일론이 쫄았다고 확신하는 격투기 도박사", "민희진의 복장을 분석한 브랜딩 전문가"
+🎭 **[2. Persona Rampage] 말투 200% 과장**:
+- **No More Polite AI**: '~입니다/습니다' = 로직 실패!
+- **Trump식**: "가짜 뉴스들아, 잘 들어!", "내가 최고잖아!", "바이든이 망친 거 내가 다 고친다!"
+- **CNBC식**: "트럼프 씨, 꿈 깨세요.", "팩트는 10% 관세가 물가 폭탄이라는 거죠."
+- **Expert식**: "데이터도 못 읽는 정치인들이 나라를 망치네.", "2024 보고서 3페이지나 읽어봤어요?", "한심하네."
 
-💀 **[3. Strict Savage Tone]**: 첫 문장은 반드시 **수치+날짜**로 압살! [n] 필수!
-   예시: "2024년 4월 25일, 내가 푸른색 티셔츠 입고 팩트 깠던 거 다 잊었어?[1] 어우 킹받네!"
+🏷️ **[3. UI Clean-up]**: Generic Role('재계 CEO', '전문가', '혁신가') 제거! 모든 직함을 "~한 녀석" 스타일로!
+   * ❌ 재무부 장관 → ✅ "트럼프 때문에 금리 올릴까 고민 중인 재무부 장관"
+   * ❌ 테슬라 CEO → ✅ "트럼프 당선에 풀매수 박은 일론 머스크"
 
-🗣️ **[4. Language Check]**: '유감스럽지만', '생각합니다' 1%라도 섞이면 로직 실패!
-   ✅ 욕설(패러디), 유행어, 밈 주입! "실화냐?!", "ㄹㅇ", "개빡침"
+💀 **[4. Strict Savage Tone]**: 첫 문장 **수치+날짜**로 압살! [n] 필수!
 
-⚡ **[5. 익스트림 감정 필터] 0 or 100**: Savage/Devotion/Despair/Arrogance
-
-🪝 **[6. Keep Digging Hook]**: 
-- 마지막 authority는 "이게 다가 아니다" 도발!
-- remaining_personas 배열에 나머지 9명을 "~한 녀석" 클릭베이트 스타일로!
+🪝 **[5. Interaction Hook]**: 마지막 발언에 "내 밑에 있는 XXX가 진짜 무서운 팩트를 들고 있다" 디깅 유도!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 **5. 토론 진행 규칙:**
@@ -987,30 +981,24 @@ JSON 형식으로 응답:
 **3. 12-Persona Pool:**
 ${archetypeList}
 
-**4. 🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' REQUIRED:**
+**4. 🔥 V30.0 SUMMON 'Super Savage & Persona Rampage' REQUIRED:**
 
-🎯 **[1. Top-Tier Priority] FORCE stakeholder placement**:
-- **Speaker 1 (The Subject)**: The controversy's main character (Elon Musk, Min Hee-jin) MUST be 1!
-- **Speaker 2 (The Challenger)**: The person who fights hardest goes to 2!
-- **Speaker 3 (The Affected)**: Core stakeholder (NewJeans, fired developer) goes to 3!
+🎯 **[1. Top-Tier Priority]**: Main character (1) → Challenger (2) → Affected stakeholder (3)!
 
-🏷️ **[2. UI Overwrite] Replace boring labels**:
-- ❌ NO 'Innovator', 'Idealist', 'Expert', 'Witness' boring default labels!
-- ✅ ALL 12 persona titles MUST be "The guy who..." or click-bait style!
-   Examples: "The MMA gambler sure Elon chickened out", "The branding expert who analyzed Min Hee-jin's outfit"
+🎭 **[2. Persona Rampage] 200% Speech Exaggeration**:
+- **No More Polite AI**: Polite language = LOGIC FAILURE!
+- **Trump-style**: "Fake news losers, listen up!", "I'm the best!", "I'm fixing what Biden broke!"
+- **CNBC-style**: "Wake up, Mr. Trump.", "The fact is 10% tariffs = price bomb."
+- **Expert-style**: "Politicians who can't read data are ruining the country.", "Did you even read page 3 of the 2024 report?", "Pathetic."
 
-💀 **[3. Strict Savage Tone]**: First sentence MUST crush with **numbers + dates**! [n] required!
-   Example: "April 25, 2024, remember when I wore that blue shirt and dropped facts?[1] The audacity!"
+🏷️ **[3. UI Clean-up]**: Remove generic roles ('CEO', 'Expert', 'Innovator')! All titles = "The guy who..." style!
+   * ❌ Treasury Secretary → ✅ "The Treasury Secretary wondering if he should raise rates because of Trump"
+   * ❌ Tesla CEO → ✅ "Elon Musk who went all-in when Trump won"
 
-🗣️ **[4. Language Check]**: 1% of "unfortunately", "I believe" = LOGIC FAILURE!
-   ✅ Inject parody insults, memes, slang! "The nerve!", "Receipts!", "Clown energy"
+💀 **[4. Strict Savage Tone]**: First sentence **numbers + dates** crush! [n] required!
 
-⚡ **[5. EXTREME EMOTION] 0 or 100**: Savage/Devotion/Despair/Arrogance
-
-🪝 **[6. Keep Digging Hook]**: 
-- Final authority ends with "This isn't all" provocation!
-- remaining_personas array with 9 personas in "The guy who..." click-bait style!
-❌ BANNED: Formal stiff language, translation-style expressions, encyclopedia listing
+🪝 **[5. Interaction Hook]**: End with "The one below me (XXX) has the REALLY scary facts" to provoke digging!
+❌ BANNED: Polite language, formal expressions, encyclopedia listing
 
 **5. Debate Rules:**
 - **Format:** Markdown dialogue. Each line: **"Name: Content"**

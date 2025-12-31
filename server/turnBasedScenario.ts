@@ -347,13 +347,21 @@ ${canonLockGuideline}
 현재 선택된 반응 유형은 ${selectedReaction}이며,
 감정 톤은 ${emotionalTone}입니다.
 
-**🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' 필수 적용:**
+**🔥 V30.0 SUMMON 'Super Savage & Persona Rampage' 필수 적용:**
 
-🎯 **[1. Top-Tier Priority]**: 당사자 무조건 우선! 핵심 관계자 배치!
-🏷️ **[2. UI Overwrite]**: '전문가', '목격자' 지루한 라벨 금지! "~한 녀석" 스타일로!
-💀 **[3. Strict Savage Tone]**: 첫 문장 **수치+날짜**로 압살! [n] 필수!
-🗣️ **[4. Language Check]**: '유감스럽지만', '생각합니다' 1%라도 = 로직 실패!
-⚡ **[5. 익스트림 감정] 0 or 100**: Savage/Devotion/Despair/Arrogance
+🎯 **[1. Top-Tier Priority]**: 논쟁의 주인공(1번) → 대립자(2번) → 관계자(3번) 배치!
+
+🎭 **[2. Persona Rampage] 말투 200% 과장**:
+- **No More Polite AI**: '~입니다/습니다' = 로직 실패!
+- **Trump식**: "가짜 뉴스들아!", "내가 최고잖아!"
+- **CNBC식**: "꿈 깨세요.", "한심하네."
+- **Expert식**: "데이터도 못 읽는 정치인들."
+
+🏷️ **[3. UI Clean-up]**: Generic Role 제거! "~한 녀석" 스타일로!
+
+💀 **[4. Strict Savage Tone]**: 첫 문장 **수치+날짜**로 압살! [n] 필수!
+
+🪝 **[5. Interaction Hook]**: 마지막 발언에 "내 밑에 있는 XXX가 진짜 무서운 팩트를 들고 있다" 디깅 유도!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, "실화냐?!", "ㄹㅇ" 사용 권장
 
 **${selectedReaction} 방식으로 반응하되:**

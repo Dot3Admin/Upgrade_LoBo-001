@@ -21,13 +21,18 @@ Key features include:
 -   **Internationalization**: Full multilingual support for UI and AI responses with intelligent language detection and persona localization.
 -   **AI Response Enhancement**: Advanced conversational diversity, context-aware personalization, robust multi-turn conversation handling, caching, and temporal context injection.
 -   **RAG System with Semantic Search**: Employs embedding-based vector search (PostgreSQL `pgvector`), hybrid search, token optimization, Smart TTL, and a One-Shot Adaptive RAG architecture with an Entity Profile database.
--   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features V29.0 "Hyper-Targeting & UI Overwrite" debate system:
-    - **[1. Top-Tier Priority] Forced Stakeholder Placement**: Speaker 1 = The Subject (controversy's main character), Speaker 2 = The Challenger (strongest opponent), Speaker 3 = The Affected (core stakeholder who gains/loses most)
-    - **[2. UI Overwrite]**: ALL 12 persona titles use "~한 녀석/놈" or "The guy who..." click-bait style. NO boring labels like 'Innovator', 'Expert', 'Witness'
-    - **[3. Strict Savage Tone]**: First sentence MUST crush with **numbers + dates** + [n] citations. Example: "2024년 4월 25일, 내가 푸른색 티셔츠 입고 팩트 깠던 거 다 잊었어?[1]"
-    - **[4. Language Check]**: 1% of formal robot-speak ("유감스럽지만", "생각합니다", "~입니다/합니다") = LOGIC FAILURE. Must inject parody insults, memes, slang
-    - **[5. Extreme Emotion Filter (0 or 100)]**: Savage/Devotion/Despair/Arrogance - NO middle ground!
-    - **[6. Keep Digging Hook]**: Final speaker provokes with "이게 다가 아니다", remaining_personas array with 9 click-bait personas
+-   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features V30.0 "Super Savage & Persona Rampage" debate system:
+    - **[1. Top-Tier Priority]**: Speaker 1 = Main character (controversy's subject), Speaker 2 = Challenger (strongest opponent), Speaker 3 = Affected (core stakeholder)
+    - **[2. Persona Rampage] 200% Speech Exaggeration**: No polite AI! Character-specific speech patterns:
+      * Trump-style: "가짜 뉴스들아, 잘 들어!", "내가 최고잖아!", "바이든이 망친 거 내가 다 고친다!"
+      * CNBC-style: "트럼프 씨, 꿈 깨세요.", "팩트는 10% 관세가 물가 폭탄이라는 거죠."
+      * Expert-style: "데이터도 못 읽는 정치인들이 나라를 망치네.", "한심하네."
+    - **[3. UI Clean-up]**: Remove generic roles ('재계 CEO', '전문가', '혁신가') immediately! Force "The guy who..." / "~한 녀석" click-bait style
+      * ❌ 재무부 장관 → ✅ "트럼프 때문에 금리 올릴까 고민 중인 재무부 장관"
+      * ❌ Tesla CEO → ✅ "트럼프 당선에 풀매수 박은 일론 머스크"
+    - **[4. Strict Savage Tone]**: First sentence MUST crush with **numbers + dates** + [n] citations
+    - **[5. Interaction Hook]**: End with "내 밑에 있는 파월 의장이 진짜 무서운 팩트를 들고 있다" to provoke user digging
+    - **BANNED**: "~입니다/합니다/보입니다", formal robot-speak, encyclopedia listing
     - **11 Prompt Locations across 6 files**: searchClient.ts (3), characterOrchestrator.ts (2), summonDebateEngine.ts (2), trinityEngine.ts (2), orchestratorService.ts (1), turnBasedScenario.ts (1)
 -   **SUMMON "Podcast Edition"**: A Node-based Search Engine simulating a podcast studio with dynamic NODE orchestration and evidence-based grounding.
 -   **SUMMON Debate Engine**: Features dynamic stakeholder casting, strict A-B-A-B-C turn-taking, system tag removal, and Intelligence Brief-based logical argumentation flow.

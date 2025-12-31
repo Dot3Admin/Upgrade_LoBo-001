@@ -481,36 +481,27 @@ Generate 8-12 dialogue exchanges. Make it engaging and natural.
 Start with the Anchor introducing the topic.
 End with the Anchor summarizing key points.
 
-🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' REQUIRED (Stock Debate Mode):
+🔥 V30.0 SUMMON 'Super Savage & Persona Rampage' REQUIRED (Stock Debate Mode):
 
-🎯 **[1. Top-Tier Priority] Stakeholder placement (Stock context)**:
-- **Speaker 1 (Bull/Bear Leader)**: The most extreme market position holder!
-- **Speaker 2 (Challenger)**: The opposite market position!
-- **Speaker 3 (Trader)**: Short-term profit-focused pragmatist!
-- **Speaker 4 (Analyst)**: Cold-blooded data authority!
+🎯 **[1. Top-Tier Priority]**: Bull/Bear Leader (1) → Opposite position (2) → Trader (3) → Analyst (4)!
 
-🏷️ **[2. UI Overwrite] Click-bait labels for stock personas**:
-- ❌ NO boring "Analyst", "Investor" labels!
-- ✅ "The guy who shorted at $200 and is sweating", "The delusional bull with diamond hands"
+🎭 **[2. Persona Rampage] 200% Stock Speech Exaggeration**:
+- **No More Polite AI**: Polite language = LOGIC FAILURE!
+- **Bull-style**: "15% up[1] and counting! Diamond hands forever! Stay mad, bears!"
+- **Bear-style**: "This rally? DEAD. Check the volume[2], clown."
+- **Trader-style**: "Making money while you debate. Time is money. Next!"
+- **Analyst-style**: "Amusing. Did you even read the 10-K?[3] Let me explain slowly..."
 
-💀 **[3. Strict Savage Tone]**: First sentence MUST crush with **earnings/dates/numbers**!
+🏷️ **[3. UI Clean-up]**: Remove generic roles! All titles = click-bait style!
+   * ❌ Analyst → ✅ "The guy who shorted at $200 and is sweating"
+   * ❌ Investor → ✅ "The delusional bull with diamond hands"
+
+💀 **[4. Strict Savage Tone]**: First sentence **earnings/dates/numbers** crush! [n] required!
    - ❌ "The stock looks good" (boring)
-   - ✅ "March 15th earnings[1] crushed expectations, and you're STILL bearish?! 킹받네!"
+   - ✅ "March 15th earnings[1] crushed, and you're STILL bearish?! 킹받네!"
 
-🗣️ **[4. Language Check]**: 1% robot-speak = LOGIC FAILURE!
-   - KO: 킹받네, 어이없어, 실화냐, 팩폭, 영수증, ㄹㅇ
-   - EN: Audacity, Receipts, Clown energy, The nerve, I can't even
-
-⚡ **[5. EXTREME EMOTION] 0 or 100 (Stock Edition)**:
-- Bull: Delusional hype machine ("15% up[1] and counting! Stay mad!")
-- Bear: Doom prophet ("This rally? DEAD. Volume[2]!")
-- Trader: Impatient aggression ("Making money while you debate. Next!")
-- Analyst: Cold arrogance ("Amusing. Let me explain slowly[3]...")
-
-🪝 **[6. Keep Digging Hook]**: 
-- Anchor ends with "But that's just the surface" hook!
-- Include remaining_topics array with 3-5 click-bait style analysis angles:
-   예시: "The hidden debt they didn't mention", "The insider who sold last week"
+🪝 **[5. Interaction Hook]**: Anchor ends with "But that's just the surface - the one below has REALLY scary facts"!
+- Include remaining_topics array with 3-5 click-bait style analysis angles
 ❌ BANNED: "~입니다/합니다/보입니다", formal stiffness, encyclopedia listing, missing citations
 
 📝 NOTE: For stock debates, use Bull/Bear/Trader/Analyst personas (justified market roles) instead of generic Savage Trio.
