@@ -41,6 +41,145 @@ export interface SuggestionChip {
   stance: 'support' | 'oppose' | 'neutral' | 'authority';
   speaker_icon: string;
   isExisting: boolean;
+  isParticipant?: boolean;  // Phase 5: 대화에 참여한 이해관계자 여부
+  archetypeId?: string;     // Phase 5: 아키타입 ID
+  // Phase 5: 동일 아키타입의 추가 참여자 (primary 외 secondary speakers)
+  additionalParticipants?: Array<{
+    name: string;
+    title?: string;
+    stance?: 'support' | 'oppose' | 'neutral' | 'authority';
+    speaker_icon?: string;
+    reason?: string;
+  }>;
+}
+
+// ============================================================
+// 🎭 Phase 5: Full Persona Pool with isParticipant Flags
+// ============================================================
+
+/**
+ * 🎭 [Phase 5] Canonical 12 Archetype Pool for CallNAsk/VERDICT
+ * 항상 12개 페르소나를 보장하기 위한 정적 정의
+ * SUMMON 엔진과 동일한 12개 아키타입 사용
+ */
+const CANONICAL_ARCHETYPES_CALLNASK = [
+  'protagonist',
+  'antagonist', 
+  'mediator',
+  'expert',
+  'citizen',
+  'insider',
+  'outsider',
+  'disruptor',
+  'traditionalist',
+  'pragmatist',
+  'idealist',
+  'observer',
+] as const;
+
+/**
+ * 🎭 [Phase 5] Archetype Display Descriptions
+ * 사용자에게 친근한 직함으로 표시 (아키타입 라벨 대신)
+ */
+const ARCHETYPE_DESCRIPTIONS_CALLNASK: Record<string, { ko: string; en: string; icon: string; stance: 'support' | 'oppose' | 'neutral' | 'authority' }> = {
+  protagonist: { ko: '찬성측 대표', en: 'Pro Representative', icon: '🟢', stance: 'support' },
+  antagonist: { ko: '반대측 대표', en: 'Con Representative', icon: '🔴', stance: 'oppose' },
+  mediator: { ko: '중재자', en: 'Mediator', icon: '⚖️', stance: 'neutral' },
+  expert: { ko: '전문가', en: 'Expert', icon: '🎓', stance: 'authority' },
+  citizen: { ko: '시민 대표', en: 'Citizen', icon: '🧑', stance: 'neutral' },
+  insider: { ko: '내부 관계자', en: 'Insider', icon: '🔑', stance: 'authority' },
+  outsider: { ko: '외부 관찰자', en: 'Outside Observer', icon: '👀', stance: 'neutral' },
+  disruptor: { ko: '혁신가', en: 'Disruptor', icon: '💥', stance: 'oppose' },
+  traditionalist: { ko: '전통주의자', en: 'Traditionalist', icon: '🏛️', stance: 'support' },
+  pragmatist: { ko: '현실주의자', en: 'Pragmatist', icon: '📊', stance: 'neutral' },
+  idealist: { ko: '이상주의자', en: 'Idealist', icon: '✨', stance: 'support' },
+  observer: { ko: '관찰자', en: 'Observer', icon: '📝', stance: 'neutral' },
+};
+
+/**
+ * 🎭 [Phase 5] Expand Suggestion Chips to Exactly 12 Personas
+ * 정확히 12개의 칩 출력 (각 canonical 아키타입당 1개)
+ * 
+ * 로직:
+ * 1. 각 아키타입별로 첫 번째 참여자를 primary로 지정
+ * 2. 동일 아키타입의 추가 참여자는 additionalParticipants 배열에 수집
+ * 3. 빈 아키타입 슬롯은 비참여자 placeholder로 채움
+ * 
+ * 결과: 정확히 12개 칩 (모든 참여자는 primary 또는 additionalParticipants에 포함)
+ */
+function expandSuggestionChipsTo12(
+  participantChips: SuggestionChip[],
+  language: 'ko' | 'en'
+): SuggestionChip[] {
+  // 아키타입별 칩 맵 (primary + additionalParticipants)
+  const archetypeToChip = new Map<string, SuggestionChip>();
+  
+  // 1단계: 참여자를 아키타입별로 그룹화 (첫 번째=primary, 나머지=additional)
+  for (const chip of participantChips) {
+    const archetypeId = chip.archetypeId || 'expert'; // fallback
+    
+    if (!archetypeToChip.has(archetypeId)) {
+      // 첫 번째 참여자: primary로 설정
+      archetypeToChip.set(archetypeId, {
+        ...chip,
+        isParticipant: true,
+        archetypeId: archetypeId,
+        additionalParticipants: [], // 초기화
+      });
+    } else {
+      // 추가 참여자: additionalParticipants에 추가
+      const primary = archetypeToChip.get(archetypeId)!;
+      if (!primary.additionalParticipants) {
+        primary.additionalParticipants = [];
+      }
+      primary.additionalParticipants.push({
+        name: chip.name,
+        title: chip.title,
+        stance: chip.stance,
+        speaker_icon: chip.speaker_icon,
+        reason: chip.reason,
+      });
+    }
+  }
+  
+  // 2단계: 빈 canonical 슬롯을 비참여자 placeholder로 채움
+  for (const archetypeId of CANONICAL_ARCHETYPES_CALLNASK) {
+    if (archetypeToChip.has(archetypeId)) {
+      continue;
+    }
+    
+    const desc = ARCHETYPE_DESCRIPTIONS_CALLNASK[archetypeId];
+    const displayName = language === 'ko' ? desc.ko : desc.en;
+    
+    archetypeToChip.set(archetypeId, {
+      name: displayName,
+      title: displayName,
+      reason: language === 'ko' ? '토론 대기 중' : 'Ready to join',
+      stance: desc.stance,
+      speaker_icon: desc.icon,
+      isExisting: false,
+      isParticipant: false,
+      archetypeId: archetypeId,
+    });
+  }
+  
+  // 3단계: CANONICAL_ARCHETYPES_CALLNASK 순서대로 결과 배열 생성
+  // (정렬하지 않음 - canonical 순서를 유지해야 slot index ↔ archetype 정렬 보장)
+  const result: SuggestionChip[] = [];
+  for (const archetypeId of CANONICAL_ARCHETYPES_CALLNASK) {
+    const chip = archetypeToChip.get(archetypeId);
+    if (chip) {
+      result.push(chip);
+    }
+  }
+  
+  // 로깅
+  const totalParticipants = participantChips.length;
+  const primaryCount = result.filter(c => c.isParticipant).length;
+  const additionalCount = result.reduce((sum, c) => sum + (c.additionalParticipants?.length || 0), 0);
+  console.log(`[🎭 Phase 5 CallNAsk] Output: ${result.length} chips (${primaryCount} primary + ${additionalCount} additional = ${primaryCount + additionalCount} total participants out of ${totalParticipants} input)`);
+  
+  return result;
 }
 
 export interface VIPDebateResult {
@@ -333,7 +472,10 @@ export async function generateVIPDebate(
   const finalChatLog = insertSystemNoticeIfNeeded(dialogueResult.chatLog, searchType, language);
 
   // Step 181: chat_log에서 실제 발언자 목록 추출 (중복 제거, 순서 보존)
-  const suggestionChips = extractSuggestionChipsFromChatLog(finalChatLog, allParticipants, language);
+  const participantChips = extractSuggestionChipsFromChatLog(finalChatLog, allParticipants, language);
+  
+  // 🎭 Phase 5: 12개 페르소나 풀로 확장 (참여자 + 비참여자)
+  const suggestionChips = expandSuggestionChipsTo12(participantChips, language);
 
   const result: VIPDebateResult = {
     ticker,
@@ -446,6 +588,17 @@ function extractSuggestionChipsFromChatLog(
     else if (archetype === 'BEAR') icon = '🐻';
     else if (archetype === 'GUEST') icon = '⭐';
     
+    // Phase 5: VIP archetype을 Phase 5 archetype으로 매핑
+    const vipToPhase5: Record<string, string> = {
+      'BULL': 'protagonist',
+      'BEAR': 'antagonist',
+      'ANCHOR': 'mediator',
+      'CEO': 'insider',
+      'TRADER': 'pragmatist',
+      'GUEST': 'expert',
+    };
+    const phase5ArchetypeId = vipToPhase5[archetype] || 'observer';
+    
     chips.push({
       name: speaker,
       title: role,
@@ -454,7 +607,9 @@ function extractSuggestionChipsFromChatLog(
         : `Hear more from ${speaker}'s perspective`,
       stance,
       speaker_icon: icon,
-      isExisting: true
+      isExisting: true,
+      isParticipant: true,  // Phase 5: 대화에 참여한 화자
+      archetypeId: phase5ArchetypeId,  // Phase 5: 매핑된 아키타입 ID
     });
   }
   
@@ -753,10 +908,22 @@ export async function generateProvokerDebate(
   );
 
   // 🎯 Step 4: Suggestion Chips 생성 (LLM 기반 stance 사용)
-  const suggestionChips: SuggestionChip[] = participants.map((p) => {
+  // Phase 5: VIP archetype을 Phase 5 archetype으로 매핑
+  const vipToPhase5: Record<string, string> = {
+    'BULL': 'protagonist',
+    'BEAR': 'antagonist',
+    'ANCHOR': 'mediator',
+    'CEO': 'insider',
+    'TRADER': 'pragmatist',
+    'GUEST': 'expert',
+  };
+  
+  const participantChips: SuggestionChip[] = participants.map((p) => {
     // 🎯 Step 222: LLM이 분석한 stance 사용, 없으면 neutral fallback
     const llmStance = dialogueResult.speakerStances[p.name];
     const stance: 'support' | 'oppose' | 'neutral' | 'authority' = llmStance || 'neutral';
+    // Phase 5: archetype 매핑
+    const phase5ArchetypeId = vipToPhase5[p.archetype] || 'observer';
     
     return {
       name: p.name,
@@ -764,9 +931,14 @@ export async function generateProvokerDebate(
       reason: `${normalizedCat} 토론 참여자`,
       stance,
       speaker_icon: p.avatar || '',
-      isExisting: true
+      isExisting: true,
+      isParticipant: true,  // Phase 5: 대화 참여자
+      archetypeId: phase5ArchetypeId,  // Phase 5: 매핑된 아키타입 ID
     };
   });
+  
+  // 🎭 Phase 5: 12개 페르소나 풀로 확장 (참여자 + 비참여자)
+  const suggestionChips = expandSuggestionChipsTo12(participantChips, language);
 
   console.log(`[DYNAMIC CASTING] Complete: ${dialogueResult.chatLog.length} messages, ${dialogueResult.suggestedQuestions.length} suggested questions`);
 

@@ -22,6 +22,9 @@ Key features include:
 -   **AI Response Enhancement**: Advanced conversational diversity, context-aware personalization, robust multi-turn conversation handling, caching, and temporal context injection.
 -   **RAG System with Semantic Search**: Employs embedding-based vector search (PostgreSQL `pgvector`), hybrid search, token optimization, Smart TTL, and a One-Shot Adaptive RAG architecture with Entity Profile database.
 -   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture.
+    - **[Phase 5] 12-Persona Pool**: Exactly 12 suggestion chips output in canonical archetype order (protagonist, antagonist, mediator, expert, citizen, insider, outsider, disruptor, traditionalist, pragmatist, idealist, observer). VIP archetypes (BULL, BEAR, ANCHOR, CEO, TRADER, GUEST) map to Phase 5 archetypes.
+    - **Primary/Secondary Structure**: First participant per archetype becomes primary chip; additional participants stored in `additionalParticipants` array for UI rendering.
+    - **`isParticipant` Flags**: Each chip has `isParticipant: true/false` to distinguish active speakers from placeholder personas.
 -   **SUMMON "Podcast Edition"**: A Node-based Search Engine simulating a podcast studio with dynamic NODE orchestration, evidence-based grounding, and analytics tracking.
 -   **SUMMON Debate Engine (Phase 3 Complete)**:
     - **[2.1] Dynamic Stakeholder Casting**: Conflict axis identification + optimal A/B persona selection from Intelligence Brief and Persona DB. Excludes generic observers.
