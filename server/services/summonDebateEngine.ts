@@ -26,6 +26,324 @@ import {
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
+// ============================================================
+// 📊 Phase 3: Turn Control Constants
+// ============================================================
+
+const TURN_CONFIG = {
+  MIN_TURNS: 4,          // 최소 턴 수
+  MAX_TURNS: 8,          // 최대 턴 수
+  MIN_SENTENCES: 2,      // 턴당 최소 문장
+  MAX_SENTENCES: 5,      // 턴당 최대 문장
+  PATTERN: ['A', 'B', 'A', 'B', 'C'] as const,  // 기본 턴 패턴
+} as const;
+
+// 시스템 태그 정규식 패턴 (Clean UI)
+const SYSTEM_TAG_PATTERNS = [
+  /\[Protagonist\]/gi,
+  /\[Antagonist\]/gi,
+  /\[Speaker[A-Z]\]/gi,
+  /\[persona_id:[^\]]+\]/gi,
+  /\[archetype:[^\]]+\]/gi,
+  /\[stance:[^\]]+\]/gi,
+  /\[SYSTEM[^\]]*\]/gi,
+  /\[DEBUG[^\]]*\]/gi,
+  /<persona_id>[^<]*<\/persona_id>/gi,
+  /<archetype>[^<]*<\/archetype>/gi,
+];
+
+// ============================================================
+// 🎭 Phase 3 [2.1]: Conflict Axis & Stakeholder Casting
+// ============================================================
+
+interface ConflictAxis {
+  mainAxis: string;           // 핵심 갈등 축 (예: "관세 정책 찬반")
+  proponentKeywords: string[];  // 찬성측 키워드
+  opponentKeywords: string[];   // 반대측 키워드
+  suggestedProponent: string | null;
+  suggestedOpponent: string | null;
+}
+
+interface CastingResult {
+  protagonistId: string;
+  antagonistId: string;
+  protagonistName: string;
+  antagonistName: string;
+  protagonistTitle: string;
+  antagonistTitle: string;
+  moderatorId?: string;
+  conflictAxis: ConflictAxis;
+}
+
+/**
+ * 🔍 [2.1] Identify Conflict Axis from Question
+ * 질문에서 핵심 갈등 축을 식별하고 찬반 키워드 추출
+ */
+function identifyConflictAxis(
+  question: string,
+  intelligenceBrief: IntelligenceBrief,
+  language: 'ko' | 'en'
+): ConflictAxis {
+  // 1. 질문에서 갈등 키워드 추출
+  const conflictPatterns: Record<string, { pro: string[], con: string[] }> = {
+    'tariff': { pro: ['보호무역', '자국우선', 'protection'], con: ['자유무역', '세계화', 'free trade'] },
+    'policy': { pro: ['개혁', '변화', 'reform'], con: ['유지', '안정', 'stability'] },
+    'tech': { pro: ['혁신', '발전', 'innovation'], con: ['규제', '안전', 'regulation'] },
+    'economy': { pro: ['성장', '투자', 'growth'], con: ['분배', '복지', 'welfare'] },
+  };
+
+  let mainAxis = language === 'ko' ? '정책 방향성' : 'Policy Direction';
+  let proponentKeywords: string[] = [];
+  let opponentKeywords: string[] = [];
+
+  // 질문 키워드 분석
+  for (const [key, patterns] of Object.entries(conflictPatterns)) {
+    if (question.toLowerCase().includes(key)) {
+      proponentKeywords = patterns.pro;
+      opponentKeywords = patterns.con;
+      mainAxis = key;
+      break;
+    }
+  }
+
+  // 2. 인텔리전스 브리핑에서 입장 추출
+  let suggestedProponent: string | null = null;
+  let suggestedOpponent: string | null = null;
+
+  const stanceEntries = Object.entries(intelligenceBrief.stances);
+  if (stanceEntries.length >= 2) {
+    // 첫 번째를 찬성측, 두 번째를 반대측으로 가정 (실제로는 입장 분석 필요)
+    suggestedProponent = stanceEntries[0][0];
+    suggestedOpponent = stanceEntries[1][0];
+  }
+
+  // 3. personaStances에서 더 정확한 입장 추출
+  if (intelligenceBrief.personaStances && intelligenceBrief.personaStances.length >= 2) {
+    const stances = intelligenceBrief.personaStances;
+    suggestedProponent = stances[0].personName;
+    suggestedOpponent = stances[1].personName;
+  }
+
+  return {
+    mainAxis,
+    proponentKeywords,
+    opponentKeywords,
+    suggestedProponent,
+    suggestedOpponent,
+  };
+}
+
+/**
+ * 🎭 [2.1] Dynamic Stakeholder Casting
+ * Persona DB에서 최적의 이해당사자 A, B 선발
+ */
+async function castStakeholders(
+  question: string,
+  domain: string,
+  intelligenceBrief: IntelligenceBrief,
+  archetypes: SummonPersonaArchetype[],
+  knownTitles: Record<string, string>,
+  language: 'ko' | 'en'
+): Promise<CastingResult> {
+  const conflictAxis = identifyConflictAxis(question, intelligenceBrief, language);
+
+  // 1. 인텔리전스 브리핑에서 실제 인물 우선 선발
+  let protagonistName = conflictAxis.suggestedProponent || '';
+  let antagonistName = conflictAxis.suggestedOpponent || '';
+  
+  // 2. 인물이 없으면 질문에서 추출된 인물 사용
+  const extractedPersons = extractPersonNames(question);
+  if (!protagonistName && extractedPersons.length > 0) {
+    protagonistName = extractedPersons[0];
+  }
+  if (!antagonistName && extractedPersons.length > 1) {
+    antagonistName = extractedPersons[1];
+  }
+
+  // 3. 직함 매핑
+  const protagonistTitle = knownTitles[protagonistName] || (language === 'ko' ? '관계자' : 'Official');
+  const antagonistTitle = knownTitles[antagonistName] || (language === 'ko' ? '관계자' : 'Official');
+
+  // 4. Archetype ID 매핑
+  const protagonistArchetype = archetypes.find(a => a.archetypeId === 'protagonist');
+  const antagonistArchetype = archetypes.find(a => a.archetypeId === 'antagonist');
+
+  return {
+    protagonistId: 'A',
+    antagonistId: 'B',
+    protagonistName: protagonistName || (protagonistArchetype ? 
+      (language === 'ko' ? protagonistArchetype.nameKo : protagonistArchetype.nameEn) : 'Proponent'),
+    antagonistName: antagonistName || (antagonistArchetype ?
+      (language === 'ko' ? antagonistArchetype.nameKo : antagonistArchetype.nameEn) : 'Opponent'),
+    protagonistTitle,
+    antagonistTitle,
+    moderatorId: 'C',
+    conflictAxis,
+  };
+}
+
+// ============================================================
+// 🔄 Phase 3 [2.3]: Strict Turn-Taking Enforcement
+// ============================================================
+
+/**
+ * 🔄 [2.3] Enforce Turn Alternation - Consecutive Speech Prevention Only
+ * 연속 발언만 방지하고, 원본 발언자/텍스트는 유지
+ * (발언자 ID 강제 변경 X - 논거 귀속 오류 방지)
+ */
+function enforceTurnTaking(
+  dialogue: SummonDialogueTurn[],
+  personas: SummonDebatePersona[]
+): SummonDialogueTurn[] {
+  if (dialogue.length === 0) return dialogue;
+
+  const correctedDialogue: SummonDialogueTurn[] = [];
+
+  for (let i = 0; i < dialogue.length; i++) {
+    const turn = dialogue[i];
+    
+    // 연속 발언 체크: 이전 발언자와 동일하면 스킵
+    const lastTurn = correctedDialogue[correctedDialogue.length - 1];
+    if (lastTurn && turn.speakerId === lastTurn.speakerId) {
+      console.log(`[SUMMON Turn] Consecutive speech by ${turn.speakerName} at turn ${i + 1}, skipping to preserve debate integrity`);
+      continue;
+    }
+
+    // 원본 발언자 유지하며 턴 번호만 재정렬
+    correctedDialogue.push({
+      ...turn,
+      turn: correctedDialogue.length + 1,
+    });
+  }
+
+  return correctedDialogue;
+}
+
+/**
+ * 🧹 [2.3] Clean UI Processing
+ * 시스템 태그 제거 및 발언 길이 정규화
+ */
+function cleanDialogueOutput(dialogue: SummonDialogueTurn[]): SummonDialogueTurn[] {
+  return dialogue.map(turn => {
+    let cleanText = turn.text;
+
+    // 1. 시스템 태그 제거
+    for (const pattern of SYSTEM_TAG_PATTERNS) {
+      cleanText = cleanText.replace(pattern, '');
+    }
+
+    // 2. 불필요한 공백 정리
+    cleanText = cleanText.replace(/\s{2,}/g, ' ').trim();
+
+    // 3. 발언 길이 체크 (너무 긴 경우 로그만)
+    const sentences = cleanText.split(/[.!?。！？]/).filter(s => s.trim());
+    if (sentences.length > TURN_CONFIG.MAX_SENTENCES) {
+      console.log(`[SUMMON Turn] Turn ${turn.turn} exceeds max sentences (${sentences.length}/${TURN_CONFIG.MAX_SENTENCES})`);
+    }
+
+    return {
+      ...turn,
+      text: cleanText,
+    };
+  });
+}
+
+/**
+ * 🎯 [2.3] Full Turn Control Pipeline
+ * 턴 교대 강제 + Clean UI 처리 통합
+ */
+function applyTurnControl(
+  dialogue: SummonDialogueTurn[],
+  personas: SummonDebatePersona[]
+): SummonDialogueTurn[] {
+  // Step 1: 연속 발언 방지 (발언자 강제 변경 X)
+  const enforcedDialogue = enforceTurnTaking(dialogue, personas);
+  
+  // Step 2: Clean UI 처리
+  const cleanedDialogue = cleanDialogueOutput(enforcedDialogue);
+  
+  console.log(`[SUMMON Turn] Applied turn control: ${dialogue.length} -> ${cleanedDialogue.length} turns`);
+  
+  return cleanedDialogue;
+}
+
+/**
+ * 🎭 [2.1] Validate and Apply Casting to Personas (강제 적용)
+ * 캐스팅 결과를 A/B 슬롯에 항상 강제 적용
+ * - A/B는 무조건 캐스팅 결과로 덮어씀 (Dynamic Casting 핵심 원칙)
+ * - C 이상의 페르소나(moderator 등)만 모델 출력 유지
+ */
+function validateAndApplyCasting(
+  personas: SummonDebatePersona[],
+  casting: CastingResult,
+  language: 'ko' | 'en'
+): SummonDebatePersona[] {
+  // 캐스팅 결과로 A/B 강제 생성
+  const castingProponent: SummonDebatePersona = {
+    id: 'A',
+    name: casting.protagonistName,
+    title: casting.protagonistTitle,
+    stance: 'proponent',
+    archetypeId: 'protagonist',
+    domain: '',
+    isActive: true,
+  };
+
+  const castingOpponent: SummonDebatePersona = {
+    id: 'B',
+    name: casting.antagonistName,
+    title: casting.antagonistTitle,
+    stance: 'opponent',
+    archetypeId: 'antagonist',
+    domain: '',
+    isActive: true,
+  };
+
+  // 결과: A, B는 캐스팅 결과로 강제, 나머지는 모델 출력 유지
+  const result: SummonDebatePersona[] = [castingProponent, castingOpponent];
+  
+  // 모델이 출력한 C 이상의 페르소나 (A/B 제외)만 추가
+  const additionalPersonas = personas.filter(p => 
+    p.id !== 'A' && p.id !== 'B' && 
+    p.stance !== 'proponent' && p.stance !== 'opponent'
+  );
+  
+  result.push(...additionalPersonas);
+
+  // 로깅
+  const modelAB = personas.filter(p => p.id === 'A' || p.id === 'B');
+  if (modelAB.length > 0) {
+    console.log(`[SUMMON Casting] Overriding model A/B: ${modelAB.map(p => p.name).join(', ')} -> ${casting.protagonistName}, ${casting.antagonistName}`);
+  }
+  console.log(`[SUMMON Casting] Final personas: A=${castingProponent.name}, B=${castingOpponent.name}, others=${additionalPersonas.length}`);
+
+  return result;
+}
+
+/**
+ * 🔄 [2.1] Reconcile Dialogue with Enforced Casting
+ * 대화에서 A/B 발언자 이름을 캐스팅 결과와 일치시킴
+ */
+function reconcileDialogueWithCasting(
+  dialogue: SummonDialogueTurn[],
+  casting: CastingResult
+): SummonDialogueTurn[] {
+  return dialogue.map(turn => {
+    if (turn.speakerId === 'A') {
+      return {
+        ...turn,
+        speakerName: casting.protagonistName,
+      };
+    } else if (turn.speakerId === 'B') {
+      return {
+        ...turn,
+        speakerName: casting.antagonistName,
+      };
+    }
+    return turn;
+  });
+}
+
 export interface SummonDebatePersona {
   id: string;
   name: string;
@@ -292,7 +610,7 @@ function extractPersonNames(question: string): string[] {
 }
 
 /**
- * 🎭 Main SUMMON Debate Generation (with Phase 1.5 Enhanced Orchestration)
+ * 🎭 Main SUMMON Debate Generation (Phase 3: Dynamic Casting + Turn Control)
  */
 export async function generateSummonDebate(
   question: string,
@@ -303,7 +621,7 @@ export async function generateSummonDebate(
   const domain = detectDomain(question);
   const persons = extractPersonNames(question);
   
-  // Phase 1.5 Enhanced: 메가 번들 쿼리 + 티어드 캐시 + 인텔리전스 브리핑
+  // Phase 2 Enhanced: 메가 번들 쿼리 + 티어드 캐시 + 인텔리전스 브리핑
   const orchestrationResult = await orchestrateDataCollectionEnhanced(
     question,
     persons,
@@ -321,22 +639,46 @@ export async function generateSummonDebate(
   const { dbPersona: archetypes, realityContext, knownTitles, searchSnippets } = enhancedContext.rawContext;
   const { intelligenceBrief } = enhancedContext;
 
+  // [2.1] Dynamic Stakeholder Casting: 갈등 축 식별 + 최적 A/B 선발
+  const casting = await castStakeholders(
+    question,
+    domain,
+    intelligenceBrief,
+    archetypes,
+    knownTitles,
+    language
+  );
+  
+  console.log(`[SUMMON Casting] Conflict axis: ${casting.conflictAxis.mainAxis}, A: ${casting.protagonistName}, B: ${casting.antagonistName}`);
+
   const systemPrompt = buildMasterSystemPrompt(realityContext, archetypes, language);
 
-  // 인텔리전스 브리핑을 활용한 프롬프트 구성
+  // 인텔리전스 브리핑을 활용한 프롬프트 구성 (논리적 흐름 지시 포함)
   const enrichedContext = buildEnrichedContextWithBrief(enhancedContext, searchContext, language);
+  const castingInfo = buildCastingPrompt(casting, language);
+  const logicalFlowInstructions = buildLogicalFlowInstructions(intelligenceBrief, language);
   
   const userPrompt = language === 'ko' 
     ? `질문: ${question}
 
+${castingInfo}
+
 ${enrichedContext}
 
-위 질문에 대해 SUMMON 토론을 생성하세요. 반드시 JSON 형식으로 응답하세요.`
+${logicalFlowInstructions}
+
+위 질문에 대해 SUMMON 토론을 생성하세요. 반드시 JSON 형식으로 응답하세요.
+**중요:** 턴 순서는 A-B-A-B-C 패턴을 따르세요. 동일 인물이 연속으로 발언해서는 안 됩니다.`
     : `Question: ${question}
 
+${castingInfo}
+
 ${enrichedContext}
 
-Generate a SUMMON debate for this question. Respond in JSON format only.`;
+${logicalFlowInstructions}
+
+Generate a SUMMON debate for this question. Respond in JSON format only.
+**Important:** Follow the A-B-A-B-C turn pattern. No consecutive speeches by the same person.`;
 
   try {
     const model = genAI.getGenerativeModel({ 
@@ -358,16 +700,29 @@ Generate a SUMMON debate for this question. Respond in JSON format only.`;
       return createFallbackResult(question, domain, language);
     }
 
+    // [2.1] Casting Validation: 캐스팅 결과 강제 적용
+    const rawPersonas: SummonDebatePersona[] = parsed.personas || [];
+    const validatedPersonas = validateAndApplyCasting(rawPersonas, casting, language);
+    
+    // [2.1] Dialogue Reconciliation: A/B 발언자 이름을 캐스팅 결과와 일치
+    const rawDialogue: SummonDialogueTurn[] = parsed.dialogue || [];
+    const reconciledDialogue = reconcileDialogueWithCasting(rawDialogue, casting);
+    
+    // [2.3] Strict Turn-Taking: 연속 발언 방지 + Clean UI 처리
+    const processedDialogue = applyTurnControl(reconciledDialogue, validatedPersonas);
+    
+    console.log(`[SUMMON] Turn control applied: ${rawDialogue.length} -> ${processedDialogue.length} turns`);
+
     return {
       question,
       domain,
       language,
-      personas: parsed.personas || [],
-      dialogue: parsed.dialogue || [],
+      personas: validatedPersonas,
+      dialogue: processedDialogue,
       sources: parsed.sources || [],
       realityContext: realityContext.map(r => language === 'ko' ? r.factKo : (r.factEn || r.factKo)),
       suggestedQuestions: parsed.suggestedQuestions || [],
-      // Phase 1.5 비용 추적
+      // Phase 3 비용 추적
       costs: {
         searchApiCalls: costs.searchApiCalls,
         llmBriefCalls: costs.llmBriefCalls,
@@ -380,6 +735,81 @@ Generate a SUMMON debate for this question. Respond in JSON format only.`;
   } catch (error) {
     console.error('[SUMMON] Generation error:', error);
     return createFallbackResult(question, domain, language);
+  }
+}
+
+/**
+ * 🎭 [2.1] Build Casting Prompt Section
+ * 캐스팅 정보를 프롬프트에 삽입
+ */
+function buildCastingPrompt(casting: CastingResult, language: 'ko' | 'en'): string {
+  if (language === 'ko') {
+    return `**사전 캐스팅 (Dynamic Casting 결과):**
+- **A (찬성측):** ${casting.protagonistName} (${casting.protagonistTitle})
+- **B (반대측):** ${casting.antagonistName} (${casting.antagonistTitle})
+- **갈등 축:** ${casting.conflictAxis.mainAxis}
+
+이 캐스팅을 우선 사용하되, 더 적합한 이해당사자가 있다면 조정 가능합니다.`;
+  } else {
+    return `**Pre-Casting (Dynamic Casting Result):**
+- **A (Proponent):** ${casting.protagonistName} (${casting.protagonistTitle})
+- **B (Opponent):** ${casting.antagonistName} (${casting.antagonistTitle})
+- **Conflict Axis:** ${casting.conflictAxis.mainAxis}
+
+Use this casting as default, but adjust if more suitable stakeholders exist.`;
+  }
+}
+
+/**
+ * 📊 [Logical Flow] Build Logical Flow Instructions
+ * 인텔리전스 브리핑 기반 논리적 반박/강화 흐름 지시
+ */
+function buildLogicalFlowInstructions(intelligenceBrief: IntelligenceBrief, language: 'ko' | 'en'): string {
+  const hasAnchoredFacts = intelligenceBrief.anchoredFacts && intelligenceBrief.anchoredFacts.length > 0;
+  const hasPersonaStances = intelligenceBrief.personaStances && intelligenceBrief.personaStances.length > 0;
+  
+  if (language === 'ko') {
+    let instructions = `**논리적 흐름 설계:**
+- A의 주장 → B가 반박 (구체적 수치/사실 인용)
+- B의 반박 → A가 재반론 (다른 출처로 강화)
+- 각 발언은 상대의 이전 발언을 직접 참조해야 함`;
+
+    if (hasAnchoredFacts) {
+      const factRefs = intelligenceBrief.anchoredFacts!.slice(0, 3)
+        .map(f => `[${f.sourceId}] ${f.text.substring(0, 50)}...`)
+        .join('\n  ');
+      instructions += `\n\n**활용 가능한 근거 자료:**\n  ${factRefs}`;
+    }
+
+    if (hasPersonaStances) {
+      const stanceRefs = intelligenceBrief.personaStances!.slice(0, 2)
+        .map(s => `- ${s.personName}: "${s.stance.substring(0, 60)}..."`)
+        .join('\n');
+      instructions += `\n\n**당사자 공식 입장:**\n${stanceRefs}`;
+    }
+
+    return instructions;
+  } else {
+    let instructions = `**Logical Flow Design:**
+- A's claim → B refutes (citing specific numbers/facts)
+- B's refutation → A counter-argues (reinforces with different sources)
+- Each statement must directly reference the opponent's previous statement`;
+
+    if (hasAnchoredFacts) {
+      const factRefs = intelligenceBrief.anchoredFacts!.slice(0, 3)
+        .map(f => `[${f.sourceId}] ${f.text.substring(0, 50)}...`)
+        .join('\n  ');
+      instructions += `\n\n**Available Evidence:**\n  ${factRefs}`;
+    }
+
+    if (hasPersonaStances) {
+      const stanceRefs = intelligenceBrief.personaStances!.slice(0, 2)
+        .map(s => `- ${s.personName}: "${s.stance.substring(0, 60)}..."`)
+        .join('\n');
+      instructions += `\n\n**Official Stakeholder Positions:**\n${stanceRefs}`;
+    }
+
+    return instructions;
   }
 }
 

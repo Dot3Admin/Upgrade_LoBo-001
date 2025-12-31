@@ -23,7 +23,12 @@ Key features include:
 -   **RAG System with Semantic Search**: Employs embedding-based vector search (PostgreSQL `pgvector`), hybrid search, token optimization, Smart TTL, and a One-Shot Adaptive RAG architecture with Entity Profile database.
 -   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture.
 -   **SUMMON "Podcast Edition"**: A Node-based Search Engine simulating a podcast studio with dynamic NODE orchestration, evidence-based grounding, and analytics tracking.
--   **SUMMON Debate Engine (Blueprint 4.1)**: Real-time context-driven debate system with dynamic stakeholder casting from 12 persona archetypes across 5 domains (politics/economy/tech/culture/philosophy), fixed 2025-12-30 reality anchor (Lee Jae-myung ROK presidency, Trump 15% tariffs), [n] citation references, and 100 strategic questions. API endpoints: `/api/summon/debate`, `/api/summon/questions`, `/api/summon/archetypes`, `/api/summon/reality-context`.
+-   **SUMMON Debate Engine (Phase 3 Complete)**:
+    - **[2.1] Dynamic Stakeholder Casting**: Conflict axis identification + optimal A/B persona selection from Intelligence Brief and Persona DB. Excludes generic observers.
+    - **[2.3] Strict Turn-Taking**: Engine-level A-B-A-B-C pattern enforcement with `enforceTurnTaking()` and `cleanDialogueOutput()`. Controls speech length (2-5 sentences) and prevents consecutive speeches.
+    - **[Clean UI]**: System tag removal via regex patterns (10+ patterns including `[Protagonist]`, `[persona_id:]`, `<archetype>`).
+    - **[Logical Flow]**: Intelligence Brief-based argumentation flow with `buildLogicalFlowInstructions()` - A refutes B with anchored facts, B counter-argues with persona stances.
+    - Reality anchor: 2025-12-30 (Lee Jae-myung ROK presidency, Trump 15% tariffs). API endpoints: `/api/summon/debate`, `/api/summon/questions`, `/api/summon/archetypes`, `/api/summon/reality-context`.
 -   **SUMMON Phase 2 Data Orchestrator (2단계 완료)**: Intelligent data integration with cost-defense strategy and enhanced SWR:
     - **[2.2] Context-Driven SWR**: Dynamic title extraction from search results with async `publicFigureTitles` cache update (Zero-Cost Sync). Tracks `previousTitle` for change history.
     - **[4.2] Search Optimization**: Tiered cache check (news 48h, policy 7d, history permanent) before single mega bundle query execution on cache miss.
