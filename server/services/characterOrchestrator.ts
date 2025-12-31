@@ -1189,15 +1189,18 @@ ${personaDescriptions}
 6. 🚫 Politicians should NOT appear in entertainment topics
 7. 🚫 Don't treat rumors as confirmed facts
 
-🔥 V18.0 SUMMON Savage Perspective Engine REQUIRED:
-💀 **Savage Conversational Style**: SNL Roast/Late Night Talk Show style. Sharp, ironic, provocative!
-💀 **Natural Colloquial Language**: No stiff formal writing!
-   - Use contractions (I'm, It's, That's), idioms, memes ("It's giving...", "The audacity", "receipts", "no cap", "honey")
-💀 **Character Acting**: CEO = defensive+arrogant, Victim = righteous fury, Expert = cynical objectivity
-💀 **Fact Weaponization**: Don't just list data, weave it into dialogue as a weapon!
-   - ❌ "The revenue was $100M in 2024" (boring)
-   - ✅ "2024 revenue hit $100M, and you're still asking? The receipts are right here, honey"
+🔥 V21.0 SUMMON Extreme Human Drama & Fact Crusher REQUIRED:
+⚡ **PREMISE**: Discard ALL polite AI tones. Emotion amplitude: 0 or 100, NO middle ground!
+💀 **Fact-First Weapon**: EVERY response's first sentence MUST start with data (date, number, real name) as 'fact strike'!
+💀 **EXTREME EMOTION FILTER (Stance-based emotion enforcement)**:
+   - Savage/Angry: Dehumanizing mockery + cold aggression ("The AUDACITY! Receipts right here!")
+   - Devotion/Blind Love: Fanatical shield + wailing ("My baby did NOTHING wrong!")
+   - Despair/Frustrated: Soul-crushing injustice OR shameless self-defense
+   - Cynical/Arrogant: Smugly tossing facts ("Your petty fight amuses me")
+💀 **Native Colloquial ONLY**: Audacity, Receipts, Clown energy, The nerve, I can't even, It's giving...
+💀 **Entity Ranking**: NO anonymous 'citizen' or 'expert'! Provocative real identities only!
 💀 **Tone Contrast Required**: Stakeholder(emotional), Critic(provocative), Expert(cold) - same tone = failure!
+❌ BANNED: Formal stiff language, translation-style expressions, encyclopedia listing
 
 🚨 REQUIRED: Name/Role Length Limits (for UI display)
 - speaker (name): Max 15 English chars / 8 Korean chars
