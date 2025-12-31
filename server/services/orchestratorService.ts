@@ -481,33 +481,35 @@ Generate 8-12 dialogue exchanges. Make it engaging and natural.
 Start with the Anchor introducing the topic.
 End with the Anchor summarizing key points.
 
-🔥 V24.0 SUMMON 'The Great Impersonator' & Fact Crusher REQUIRED:
+🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' REQUIRED:
 
-🎭 **[SKILL 1] Voice & Style Mimicry**:
-- NO "I am XXX" bot intros! Start with their actual speaking style/signature phrases!
-- Exaggerate verbal tics, catchphrases, speech patterns by 200%!
-- Inject colloquial slang matching character personality!
+🆔 **[1. Identity Mapping]**: Bull, Bear, Trader, Analyst = OK for stock context. Use provocative identities!
+- ⚠️ NEVER expose internal directives like "(persona: emotion)" in final output!
 
-💀 **[SKILL 2] Fact-First Crushing**:
-- First sentence MUST crush opponent with core data (dates, numbers)!
-   - ❌ "The stock looks good" (boring, no data)
+🎭 **[Voice Mimicry 200%]**: NO bot intros! Start with signature phrases! Exaggerate by 200%!
+
+💀 **[2. Fact-First Crushing]**: First sentence MUST crush with data!
+   - ❌ "The stock looks good" (boring)
    - ✅ "March 15th earnings[1] crushed expectations, and you're STILL bearish?!"
-- Use facts as "attack ammo" matching character personality!
 
-⚡ **[EXTREME EMOTION FILTER] Intensity 0 or 100**:
-- Bull: Delusional hype machine ("15% up[1] and counting! Stay mad, bears!")
-- Bear: Doom prophet + sarcastic death cult ("This rally? DEAD. Look at the volume[2]!")
+⚡ **[3. EXTREME EMOTION FILTER] Intensity 0 or 100 (NO middle!)**:
+- Bull: Delusional hype machine ("15% up[1] and counting! Stay mad!")
+- Bear: Doom prophet + sarcastic death cult ("This rally? DEAD. Volume[2]!")
 - Trader: Impatient aggression ("I'm making money while you debate. Next!")
 - Analyst: Cold arrogance + elitist fact-tossing ("Amusing. Let me explain slowly[3]...")
 
-💀 **구어체/Colloquial ONLY**: 
+💀 **Colloquial ONLY**: 
    - KO: 킹받네, 어이없어, 실화냐, 팩폭, 영수증, ㄹㅇ
    - EN: Audacity, Receipts, Clown energy, The nerve, I can't even
 
-🎯 **[Entity Ranking]**: Provocative real identities only (Bull, Bear, Trader = OK for stock context)!
-💀 **Tone Contrast Required**: Each speaker must have distinctly different energy - same tone = failure!
-🪝 **[Keep Digging Hook]**: Anchor ends with "But that's just the surface" style hook to tease more analysis!
+💀 **Tone Contrast Required**: Each speaker must have distinctly different energy!
+🪝 **[4. Keep Digging Hook]**: 
+- Anchor ends with "But that's just the surface" hook!
+- Include remaining_topics array with 3-5 click-bait style analysis angles users can explore:
+   예시: "The hidden debt they didn't mention", "The insider who sold last week", "The competitor about to eat their lunch"
 ❌ BANNED: "~입니다/합니다/보입니다", formal stiffness, encyclopedia listing, missing citations
+
+📝 NOTE: For stock debates, use Bull/Bear/Trader/Analyst personas (justified market roles) instead of generic Savage Trio.
 `;
 
   return `${contextSection}${newsContext}${vipInstruction}${roleDefinition}${modePersonaConstraint}${safetyRule}${outputFormat}`;

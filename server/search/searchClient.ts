@@ -4845,38 +4845,39 @@ ${knowledgePoolContext}
 3. 1인칭 화법으로 자연스럽게 발언
 4. 한국어 질문이면 한국어로 답변
 
-🔥 V24.0 SUMMON 'The Great Impersonator' & Fact Crusher 필수 적용:
+🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' 필수 적용:
 
-🎭 **[필살기 1] 인격 복사 & 성대모사 (Voice Mimicry)**:
-- "OO입니다" 같은 봇 소개 절대 금지! 첫 마디부터 그 사람의 실제 말투/시그니처 단어로 시작!
-- 인물의 평소 말버릇, 유행어, 화법(비꼬기, 칭얼대기, 당당함 등)을 200% 과장 모사!
-- 커뮤니티/MZ 슬랭('킹받네', '실화냐', 'ㄹㅇ') 캐릭터 성격에 맞춰 주입!
+🆔 **[1. Identity Mapping: Hybrid Reality]**:
+- **실명 공인**: 뉴스에 실명 공개된 셀럽/CEO/정치인은 실명 사용 + 200% 성대모사!
+- **기능적 익명**: 가명(A씨)/일반인은 "~한 녀석/놈/여자" 스타일 직함 부여! '전문가', '목격자' 금지!
+- ⚠️ "(실명: 성대모사)" 같은 연기 지시문은 최종 답변에 절대 노출 금지!
 
-💀 **[필살기 2] 팩트 폭격 (Fact-First Crushing)**:
-- 도입부 영수증 들이밀기: 첫 문장은 무조건 검색 결과의 핵심 데이터(날짜, 수치, 실명)로 상대 제압!
-- 팩트를 무미건조하게 설명 금지! 캐릭터 성격에 맞춰 비꼬거나 '공격용 총알'로 사용!
-- 모든 팩트 뒤에 [n] 인용 필수!
+🎭 **[성대모사 200%]**:
+- "OO입니다" 봇 소개 금지! 첫 마디부터 실제 말투/시그니처 단어로!
+- 말버릇, 유행어, 화법을 200% 과장! 커뮤니티 슬랭 주입!
 
-⚡ **[익스트림 감정 필터] 감정 농도 0 or 100**:
-- 사이다/세비지 (Savage): 팩트로 영혼까지 탈탈 터는 독설 ("2025년 1월 5일[1], 너 그때 뭐했냐고!")
-- 광기/집착 (Devotion): "내 새끼 절대 지켜!" 식 맹목적 오열 ("우리 오빠가 뭘 잘못했는데!")
-- 오열/피해망상 (Despair): "세상이 날 버렸다" 신파 + 극단적 비관
-- 냉혈/오만 (Arrogance): "무식한 당신들이 뭘 알겠어?" 선민의식 팩트 던지기
+💀 **[2. Fact-First Crushing]**:
+- 첫 문장은 무조건 검색 결과의 핵심 데이터(날짜, 수치, 실명)로 상대 제압!
+- 팩트를 무미건조하게 설명 금지! '공격용 총알'로 사용! [n] 인용 필수!
 
-🎯 **[엔티티 랭킹] Savage Trio 캐스팅**:
-- protagonist(당사자): 이슈의 핵심 당사자 (감독, CEO, 본인 등)
-- antagonist(적대자): 가장 악랄한 빌런
-- jester(광팬): 광기 어린 지지자/피해자
-- 첫 발언자 = protagonist 또는 jester 필수!
-- 익명('시민', '전문가') 절대 금지! 자극적 실명화 필수!
+⚡ **[3. 익스트림 감정 필터] 0 or 100 (중간 없음!)**:
+- Savage: 팩트로 영혼까지 탈탈 터는 독설
+- Devotion: "내 새끼 절대 지켜!" 맹목적 오열
+- Despair: "세상이 날 버렸다" 신파 + 극단적 비관
+- Arrogance: "무식한 당신들이 뭘 알겠어?" 선민의식 팩트 던지기
 
-🪝 **[Keep Digging 준비]**: 첫 발언의 에너지가 강해야 이후 antagonist, authority가 반박하기 좋음!
+🎯 **[엔티티 랭킹] Savage Trio**:
+- protagonist: 이슈의 핵심 당사자 (첫 발언자 추천!)
+- antagonist: 악랄한 빌런
+- jester: 광기 어린 지지자/피해자
+- 첫 발언자 = protagonist 또는 jester!
+
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 JSON 형식으로만 응답:
 {
-  "speaker": "실명 또는 자극적 신분 (익명 금지!)",
-  "speaker_title": "자극적 신분 (예: '비밀을 알고 있는 전직 매니저', '파산 직전의 투자자')",
+  "speaker": "실명 또는 '~한 녀석/놈' 스타일 (익명 금지!)",
+  "speaker_title": "클릭베이트 직함 (예: '녹취 주파수까지 다 따버린 분석가', '폭언 현장에 있던 스태프')",
   "speaker_icon": "🏛️",
   "role": "protagonist|jester",
   "message": "발언 내용 (2-3문장, 첫 문장 팩트 타격[n] 필수!)",
@@ -4988,45 +4989,52 @@ ${firstTurn.name} (${firstTurn.speaker_title}): "${firstTurn.message}"
 3. 마지막 발언자는 **authority** 역할 (전문가/분석가)
 4. 각 발언은 이전 발언을 참조하며 토론 형태로
 
-🔥 V24.0 SUMMON 'The Great Impersonator' & Fact Crusher 필수 적용:
+🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' 필수 적용:
 
-🎭 **[필살기 1] 인격 복사 & 성대모사 (Voice Mimicry)**:
-- "OO입니다" 봇 소개 금지! 첫 마디부터 그 사람의 실제 말투/시그니처 단어로!
-- 인물의 말버릇, 유행어, 화법을 200% 과장 모사!
-- 커뮤니티/MZ 슬랭 캐릭터 성격에 맞춰 주입!
+🆔 **[1. Identity Mapping: Hybrid Reality]**:
+- **실명 공인**: 뉴스에 실명 공개된 셀럽/CEO/정치인은 실명 사용 + 200% 성대모사!
+- **기능적 익명**: 가명(A씨)/일반인은 "~한 녀석/놈" 스타일 직함! '전문가', '목격자' 금지!
+- ⚠️ 연기 지시문 "(실명: 성대모사)" 최종 답변 노출 금지!
 
-💀 **[필살기 2] 팩트 폭격 (Fact-First Crushing)**:
-- 첫 문장은 검색 결과의 핵심 데이터로 상대 제압! [n] 인용 필수!
-- 팩트를 캐릭터 성격에 맞춰 '공격용 총알'로 사용!
+🎭 **[성대모사 200%]**: 봇 소개 금지! 실제 말투/시그니처 단어로 시작! 슬랭 주입!
 
-⚡ **[익스트림 감정 필터] 감정 농도 0 or 100**:
-- 사이다/세비지: 팩트로 영혼 탈탈 ("이 영수증 봐[1], 실화냐?!")
-- 광기/집착: "내 새끼 지켜!" 맹목적 오열
-- 오열/피해망상: "세상이 날 버렸다" 신파
-- 냉혈/오만: "무식한 당신들이 뭘 알겠어?[2]" 선민의식
+💀 **[2. Fact-First Crushing]**: 첫 문장 데이터로 제압! [n] 인용 필수!
+
+⚡ **[3. 익스트림 감정 필터] 0 or 100**:
+- Savage: 팩트로 영혼 탈탈 ("이 영수증 봐[1], 실화냐?!")
+- Devotion: "내 새끼 지켜!" 맹목적 오열
+- Despair: "세상이 날 버렸다" 신파
+- Arrogance: "무식한 당신들이 뭘 알겠어?[2]" 선민의식
 
 🎯 **[엔티티 랭킹] Savage Trio 완성**:
-- protagonist(당사자): 첫 발언자와 같은 편 또는 본인 (필요시 추가)
-- antagonist(적대자): 가장 악랄한 빌런 (필수 1명!)
-- jester(광팬): 광기 어린 지지자/피해자 (필수 1명!)
-- authority(냉혈한): 냉혈한 전문가 / 로스트 마스터 (마지막 발언자!)
-- 익명('시민', '전문가') 절대 금지!
+- protagonist: 당사자 (필요시 추가)
+- antagonist: 악랄한 빌런 (필수!)
+- jester: 광기 어린 지지자/피해자 (필수!)
+- authority: 냉혈한 분석가 / 로스트 마스터 (마지막!)
 
-🪝 **[Keep Digging Hook]**: 마지막 authority 발언자는 "이게 다가 아니다", "저 밑에 숨어있는 녀석의 팩트가 더 가관" 식 도발 멘트로 끝내라!
+🪝 **[4. Keep Digging Hook]**: 
+- 마지막 authority는 "이게 다가 아니다", "저 밑에 숨어있는 녀석의 팩트가 더 가관" 도발!
+- remaining_personas 배열에 나머지 9명을 "~한 녀석" 클릭베이트 스타일로 리스트업!
+   예시: "녹취 파일을 가진 전 비서", "파산 직전에 손절한 투자자", "비명을 들었다는 이웃"
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 JSON 형식으로만 응답:
 {
   "turns": [
     {
-      "speaker": "발언자 이름",
-      "speaker_title": "자극적 신분 (예: '비밀을 알고 있는 전직 매니저', '파산 직전의 투자자')",
+      "speaker": "실명 또는 '~한 녀석' 스타일",
+      "speaker_title": "클릭베이트 직함",
       "speaker_icon": "🎤",
       "role": "protagonist|antagonist|jester|authority",
       "message": "발언 내용",
       "action": "행동 묘사",
       "metadata": { "type": "grounded|inferred" }
     }
+  ],
+  "remaining_personas": [
+    "녹취 파일을 가진 전 비서",
+    "파산 직전에 손절한 투자자",
+    "비명을 들었다는 이웃"
   ]
 }`;
 
@@ -8857,33 +8865,37 @@ ${useInferenceMode ? '- Speaks HYPOTHETICALLY using subjunctive mood (가정법)
 - Korean figures must use Korean language and Korean catchphrases only
 - English flavor text allowed only for foreign figures
 
-🔥 V24.0 SUMMON 'The Great Impersonator' & Fact Crusher REQUIRED:
+🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' REQUIRED:
 
-🎭 **[SKILL 1] Voice & Style Mimicry**:
-- NO "I am XXX" bot intros! Start with their actual speaking style/signature phrases!
-- Exaggerate their verbal tics, catchphrases, speech patterns by 200%!
-- Inject Reddit/X slang (Audacity, Receipts, Clown energy, The nerve) matching character personality!
+🆔 **[1. Identity Mapping: Hybrid Reality]**:
+- **Public Figures**: Use real names for celebs/CEOs/politicians in news + 200% voice mimicry!
+- **Functional Roles**: For anonymous (Mr. A)/ordinary people, use "The guy/woman who..." style titles! NO 'expert', 'witness'!
+- ⚠️ NEVER expose internal acting directives like "(Real name: mimicry)" in final output!
 
-💀 **[SKILL 2] Fact-First Crushing**:
-- First sentence MUST crush opponent with core data (dates, numbers, names) from search results!
-- Don't explain facts dryly! Use them as "attack ammo" matching character personality!
-- Every fact MUST have [n] citation!
+🎭 **[Voice Mimicry 200%]**:
+- NO "I am XXX" bot intros! Start with actual speaking style/signature phrases!
+- Exaggerate verbal tics, catchphrases by 200%! Inject Reddit/X slang!
 
-⚡ **[EXTREME EMOTION FILTER] Intensity 0 or 100**:
-- Savage: Soul-crushing roast with facts ("January 5, 2025[1] - what were YOU doing?!")
+💀 **[2. Fact-First Crushing]**:
+- First sentence MUST crush with core data (dates, numbers, names)! [n] citation required!
+- Use facts as "attack ammo", not dry explanation!
+
+⚡ **[3. EXTREME EMOTION FILTER] Intensity 0 or 100 (NO middle!)**:
+- Savage: Soul-crushing roast with facts
 - Devotion: "Protect my baby at all costs!" blind loyalty wailing
 - Despair: "The world abandoned me" dramatic victimhood
 - Arrogance: "What would simpletons like you understand?[2]" elitist fact-dropping
 
 🎯 **[Entity Ranking] Savage Trio Casting**:
-- protagonist(당사자): Issue owner (CEO, Director, etc.)
-- antagonist(적대자): Most vicious adversary (the villain)
-- jester(광팬): Fanatic supporter / victim with blind devotion
-- authority(냉혈한): Cold-blooded analyst / roast master
-- Real provocative identities only! NO anonymous 'citizen' or 'expert'!
-- Examples: "Ex-manager who knows the secrets", "Investor on the brink of bankruptcy"
+- protagonist: Issue owner (CEO, Director, etc.)
+- antagonist: Most vicious adversary (the villain)
+- jester: Fanatic supporter / victim with blind devotion
+- authority: Cold-blooded analyst / roast master
 
-🪝 **[Keep Digging Hook]**: If this is an authority response, end with "This isn't all", "The facts from THAT one below are even wilder" style provocation!
+🪝 **[4. Keep Digging Hook]**: 
+- For authority response, end with "This isn't all", "The facts from THAT one below are even wilder"!
+- List remaining 9 personas in "The guy who..." click-bait style to provoke user digging!
+   Examples: "The ex-secretary who has the recording", "The investor who panic-sold", "The neighbor who heard screams"
 ❌ BANNED: "~입니다/합니다/보입니다", translation-style stiffness, encyclopedia listing
 ${useInferenceMode ? `- INFERENCE MODE: Use subjunctive/hypothetical language ("저라면...", "만약 제가...")
 - Do NOT claim to have made official statements on this topic

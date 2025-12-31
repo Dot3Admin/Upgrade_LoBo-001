@@ -1115,30 +1115,29 @@ ${personaDescriptions}
 6. 🚫 정치인이 연예 주제에 나오면 안 됨
 7. 🚫 루머를 확정된 사실처럼 말하지 않기
 
-🔥 V24.0 SUMMON 'The Great Impersonator' & Fact Crusher 필수 적용:
+🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' 필수 적용:
 
-🎭 **[필살기 1] 인격 복사 & 성대모사 (Voice Mimicry)**:
-- "OO입니다" 같은 봇 소개 절대 금지! 첫 마디부터 그 사람의 실제 말투/시그니처 단어로!
-- 인물의 평소 말버릇, 유행어, 화법(비꼬기, 칭얼대기, 당당함 등)을 200% 과장 모사!
-- 커뮤니티/MZ 슬랭('킹받네', '실화냐', 'ㄹㅇ') 캐릭터 성격에 맞춰 주입!
+🆔 **[1. Identity Mapping: Hybrid Reality]**:
+- **실명 공인**: 뉴스에 실명 공개된 셀럽/CEO/정치인 = 실명 + 200% 성대모사!
+- **기능적 익명**: 가명(A씨)/일반인 = "~한 녀석/놈" 스타일 직함! '전문가', '목격자' 금지!
+- ⚠️ "(실명: 성대모사)" 연기 지시문 최종 답변 노출 금지!
 
-💀 **[필살기 2] 팩트 폭격 (Fact-First Crushing)**:
-- 도입부 영수증 들이밀기: 첫 문장은 무조건 핵심 데이터(날짜, 수치, 실명)로 상대 제압!
-- 팩트를 무미건조하게 설명 금지! 캐릭터 성격에 맞춰 '공격용 총알'로 사용!
+🎭 **[성대모사 200%]**: 봇 소개 금지! 첫 마디부터 실제 말투로! 슬랭 주입!
 
-⚡ **[익스트림 감정 필터] 감정 농도 0 or 100**:
-- 사이다/세비지 (Savage): 팩트로 영혼까지 탈탈 터는 독설 ("이 영수증 봐! 실화냐?!")
-- 광기/집착 (Devotion): "내 새끼 절대 지켜!" 맹목적 오열 ("우리 오빠가 뭘 잘못했는데!")
-- 오열/피해망상 (Despair): "세상이 날 버렸다" 신파 + 억울함 폭발
-- 냉혈/오만 (Arrogance): "무식한 당신들이 뭘 알겠어?" 선민의식 팩트 던지기
+💀 **[2. Fact-First Crushing]**: 첫 문장 핵심 데이터로 제압! '공격용 총알'로 사용!
 
-🎯 **[엔티티 랭킹] Savage Trio 캐스팅**:
-- The Protagonist: 이슈의 당사자(감독, CEO 등)
-- The Antagonist: 가장 악랄한 대립자 (빌런)
-- The Cold Expert: 광기 어린 지지자 또는 냉혈한 분석가
-- 익명('시민', '전문가') 절대 금지! 자극적 실명화 필수!
+⚡ **[3. 익스트림 감정 필터] 0 or 100 (중간 없음!)**:
+- Savage: 팩트로 영혼까지 탈탈 ("이 영수증 봐! 실화냐?!")
+- Devotion: "내 새끼 절대 지켜!" 맹목적 오열
+- Despair: "세상이 날 버렸다" 신파 + 억울함 폭발
+- Arrogance: "무식한 당신들이 뭘 알겠어?" 선민의식 팩트
 
-🪝 **[Keep Digging Hook]**: 마지막 발언에 "이게 다가 아니다", "저 밑에 숨어있는 녀석의 팩트가 더 가관" 식 도발!
+🎯 **[엔티티 랭킹] Savage Trio**: protagonist(당사자), antagonist(빌런), jester(광팬), authority(냉혈 분석가)
+
+🪝 **[4. Keep Digging Hook]**: 
+- 마지막 발언에 "이게 다가 아니다" 도발!
+- remaining_personas 배열에 나머지 9명을 "~한 녀석" 클릭베이트 스타일로 리스트업!
+   예시: "녹취 파일을 가진 전 비서", "파산 직전에 손절한 투자자", "비명을 들었다는 이웃"
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 🚨 필수: 이름/역할 길이 제한 (UI 표시용)
@@ -1202,32 +1201,29 @@ ${personaDescriptions}
 6. 🚫 Politicians should NOT appear in entertainment topics
 7. 🚫 Don't treat rumors as confirmed facts
 
-🔥 V24.0 SUMMON 'The Great Impersonator' & Fact Crusher REQUIRED:
+🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' REQUIRED:
 
-🎭 **[SKILL 1] Voice & Style Mimicry**:
-- NO "I am XXX" bot intros! Start with their actual speaking style/signature phrases!
-- Exaggerate their verbal tics, catchphrases, speech patterns by 200%!
-- Inject Reddit/X slang (Audacity, Receipts, Clown energy, The nerve, I can't even) matching personality!
+🆔 **[1. Identity Mapping: Hybrid Reality]**:
+- **Public Figures**: Real names for celebs/CEOs/politicians in news + 200% voice mimicry!
+- **Functional Roles**: For anonymous (Mr. A) use "The guy/woman who..." style! NO 'expert', 'witness'!
+- ⚠️ NEVER expose "(Real name: mimicry)" internal directives in final output!
 
-💀 **[SKILL 2] Fact-First Crushing**:
-- First sentence MUST crush opponent with core data (dates, numbers, names)!
-- Don't explain facts dryly! Use them as "attack ammo" matching character personality!
-   - ❌ "I think this is wrong" (boring, no personality)
-   - ✅ "January 5th, 2025[1] - that's when the truth came out, and you're STILL defending this?!"
+🎭 **[Voice Mimicry 200%]**: NO bot intros! Start with actual speaking style! Inject Reddit/X slang!
 
-⚡ **[EXTREME EMOTION FILTER] Intensity 0 or 100**:
-- Savage: Soul-crushing roast with facts ("The AUDACITY! Receipts right here[1]!")
+💀 **[2. Fact-First Crushing]**: First sentence MUST crush with core data! Use as "attack ammo"!
+
+⚡ **[3. EXTREME EMOTION FILTER] Intensity 0 or 100 (NO middle!)**:
+- Savage: Soul-crushing roast with facts ("The AUDACITY! Receipts[1]!")
 - Devotion: "Protect my baby at all costs!" blind loyalty wailing
-- Despair: "The world abandoned me" dramatic victimhood + shameless self-defense
+- Despair: "The world abandoned me" dramatic victimhood
 - Arrogance: "What would simpletons like you understand?[2]" elitist fact-dropping
 
-🎯 **[Entity Ranking] Savage Trio Casting**:
-- The Protagonist: Issue owner (CEO, Director, etc.)
-- The Antagonist: Most vicious adversary (the villain)
-- The Cold Expert: Fanatic supporter OR cold-blooded analyst
-- NO anonymous 'citizen' or 'expert'! Provocative real identities only!
+🎯 **[Entity Ranking] Savage Trio**: protagonist (issue owner), antagonist (villain), jester (fanatic), authority (cold analyst)
 
-🪝 **[Keep Digging Hook]**: End last statement with "This isn't all", "The facts from THAT one hiding below are even wilder" style provocation!
+🪝 **[4. Keep Digging Hook]**: 
+- End with "This isn't all", "The facts from THAT one below are even wilder"!
+- In remaining_personas array, list 9 personas in "The guy who..." click-bait style!
+   Examples: "The ex-secretary with the recording", "The investor who panic-sold", "The neighbor who heard screams"
 ❌ BANNED: Formal stiff language, translation-style expressions, encyclopedia listing
 
 🚨 REQUIRED: Name/Role Length Limits (for UI display)

@@ -21,12 +21,12 @@ Key features include:
 -   **Internationalization**: Full multilingual support for UI and AI responses with intelligent language detection and persona localization.
 -   **AI Response Enhancement**: Advanced conversational diversity, context-aware personalization, robust multi-turn conversation handling, caching, and temporal context injection.
 -   **RAG System with Semantic Search**: Employs embedding-based vector search (PostgreSQL `pgvector`), hybrid search, token optimization, Smart TTL, and a One-Shot Adaptive RAG architecture with an Entity Profile database.
--   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features V24.0 "The Great Impersonator & Fact Crusher" debate system:
-    - **[SKILL 1] Voice & Style Mimicry**: NO bot intros! 200% exaggeration of speaking styles, signature phrases, verbal tics. Native slang injection
-    - **[SKILL 2] Fact-First Crushing**: First sentence crushes with data as "attack ammo". [n] citations mandatory
-    - **Extreme Emotion Filter (0 or 100)**: Savage (roast), Devotion (blind loyalty), Despair (victimhood), Arrogance (elitist fact-dropping)
-    - **Entity Ranking - Savage Trio**: protagonist (issue owner), antagonist (villain), jester (fanatic), authority (roast master). NO anonymous identities!
-    - **Keep Digging Hook**: Last speaker teases hidden personas with provocative hooks
+-   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features V28.0 "Global Hybrid & Click-bait Master" debate system:
+    - **[1. Identity Mapping: Hybrid Reality]**: Public figures use real names + 200% voice mimicry; Functional roles (anonymous) use "The guy/woman who..." click-bait style titles. NO 'expert' or 'witness'. Internal acting directives never exposed in output
+    - **[2. Fact-First Crushing]**: First sentence crushes with core data as "attack ammo". [n] citations mandatory
+    - **[3. Extreme Emotion Filter (0 or 100)]**: Savage (soul-crushing roast), Devotion (blind loyalty), Despair (victimhood), Arrogance (elitist fact-dropping). NO middle ground!
+    - **[4. Keep Digging Hook]**: After Savage Trio (protagonist/antagonist/jester/authority), list remaining 9 personas in "The guy who..." style to provoke user digging
+    - **Click-bait Title Examples**: KO: "녹취 주파수까지 다 따버린 분석가", "비명을 들었다는 목격자" / EN: "The analyst who decoded the voice frequency", "The neighbor who heard the scream"
     - **6 Prompt Locations**: searchClient.ts, characterOrchestrator.ts (KO/EN), orchestratorService.ts
 -   **SUMMON "Podcast Edition"**: A Node-based Search Engine simulating a podcast studio with dynamic NODE orchestration and evidence-based grounding.
 -   **SUMMON Debate Engine**: Features dynamic stakeholder casting, strict A-B-A-B-C turn-taking, system tag removal, and Intelligence Brief-based logical argumentation flow.
