@@ -45,12 +45,16 @@ export async function generateEmbedding(text: string): Promise<number[]> {
 
 // 🤖 관계 매트릭스를 위한 구조화 출력 OpenAI 클라이언트 팩토리
 export function getOpenAIClient(): OpenAI {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] getOpenAIClient - OpenAI 비활성화 상태');
+    throw new Error('OpenAI API is disabled. Please use SUMMON (Gemini-based) features instead.');
+  }
+  
   const apiKey = process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || "";
   
-  if (OPENAI_DISABLED || !apiKey) {
-    console.log('[⚠️ OpenAI] getOpenAIClient - OpenAI 비활성화 상태, 더미 클라이언트 반환');
-    // 더미 클라이언트 반환 (호출 시 에러 발생)
-    return openai;
+  if (!apiKey) {
+    console.log('[⚠️ OpenAI] getOpenAIClient - API 키 없음');
+    throw new Error('OpenAI API key is required. Please set OPENAI_API_KEY environment variable.');
   }
 
   // Azure OpenAI 지원 (환경변수로 선택 가능)
@@ -80,6 +84,11 @@ export async function generateStructuredResponse<T>(
   schemaName: string = "StructuredOutput",
   maxTokens: number = 400
 ): Promise<T> {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] generateStructuredResponse 비활성화 - 에러 발생');
+    throw new Error('OpenAI API is disabled. This feature requires OpenAI.');
+  }
+  
   const client = getOpenAIClient();
   
   try {
@@ -605,6 +614,20 @@ export async function checkKnowledgeBoundary(
   knowledgeDomain?: string | null,
   agentCategory?: string | null
 ): Promise<KnowledgeBoundaryCheck> {
+  // OpenAI 비활성화 시 기본 응답 반환 (답변 가능으로 처리)
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] checkKnowledgeBoundary 비활성화 - 기본 answer 모드 반환');
+    return {
+      mode: "answer",
+      coverage: 1.0,
+      consistency: 1.0,
+      certainty: 1.0,
+      world_guard: "in",
+      needs_clarification: false,
+      reason: "OpenAI 비활성화 - 기본 answer 모드"
+    };
+  }
+  
   try {
     // 🔑 논란 키워드 직접 체크 (LLM 판단 전 우선 확인)
     const controversyKeywords = [
@@ -2491,6 +2514,15 @@ async function callOpenAIWithRetry<T>(
 }
 
 export async function analyzeDocument(content: string, filename: string): Promise<DocumentAnalysis> {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] analyzeDocument 비활성화 - 기본 응답 반환');
+    return {
+      summary: "OpenAI API가 비활성화되어 문서 분석을 수행할 수 없습니다.",
+      keyPoints: ["OpenAI API 키가 필요합니다."],
+      extractedText: content.substring(0, 1000)
+    };
+  }
+  
   try {
     console.log(`[📄 Document Analysis] 분석 시작: ${filename}, 길이: ${content.length}자`);
     
@@ -2589,6 +2621,14 @@ export async function generateChatResponse(
   groupChatId?: number,
   knowledgeDomain?: string | null
 ): Promise<ChatResponse> {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] generateChatResponse 비활성화 - 기본 응답 반환');
+    return {
+      message: "OpenAI API가 비활성화되어 채팅 응답을 생성할 수 없습니다. Gemini 기반 SUMMON을 사용해주세요.",
+      usedDocuments: []
+    };
+  }
+  
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
     
@@ -4279,6 +4319,11 @@ export async function suggestCharacters(
   userLanguage: string, 
   excludeHistory: { ids: string[], normalizedNames: string[] } = { ids: [], normalizedNames: [] }
 ): Promise<CharacterSuggestion[]> {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] suggestCharacters 비활성화 - 빈 배열 반환');
+    return [];
+  }
+  
   try {
     console.log('[Primary Character Recommendation] 시작:', topic, excludeHistory.ids.length > 0 ? `(제외: ${excludeHistory.ids.length}개)` : '');
     
@@ -6576,6 +6621,15 @@ export async function selectAgentsForQuestion(
   minAgents: number = 1,
   maxAgents: number = 3
 ): Promise<AgentSelectionResult> {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] selectAgentsForQuestion 비활성화 - 첫 번째 에이전트 반환');
+    const fallbackAgent = availableAgents[0];
+    return {
+      selectedAgentIds: fallbackAgent ? [fallbackAgent.id] : [],
+      reasoning: "OpenAI API 비활성화 - 기본 에이전트 선택"
+    };
+  }
+  
   try {
     console.log(`[🤖 자동 에이전트 선택] 질문 분석 시작: "${question.slice(0, 50)}..."`);
     console.log(`[🤖 자동 에이전트 선택] 사용 가능한 에이전트 ${availableAgents.length}명`);
@@ -6667,6 +6721,11 @@ export async function analyzeImageWithVision(
     documentId?: number;
   } = {}
 ): Promise<string> {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] analyzeImageWithVision 비활성화');
+    return "OpenAI API가 비활성화되어 이미지 분석을 수행할 수 없습니다.";
+  }
+  
   const requestStartTime = Date.now();
   
   try {
