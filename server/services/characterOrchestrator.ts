@@ -1051,13 +1051,14 @@ async function generateCategoryDebateDialogue(
       return { chatLog: getDefaultCategoryDialogue(provokerText, personas, language), suggestedQuestions: [], speakerStances: {} };
     }
 
-    // 유효성 검증 및 정제
+    // 🔥 V32.5: Savage Mode 강제 적용 - 모든 경로에서 격식체 → 구어체 변환
     const validatedLog: ChatLogEntry[] = parsed.chat_log.map((entry: any) => ({
       speaker: entry.speaker || personas[0]?.displayName || 'Unknown',
       role: entry.role || 'Participant',
-      text: entry.text || '',
+      text: transformToSavageMode(entry.text || '', language),
       emotion: validateEmotion(entry.emotion)
     })).filter((entry: ChatLogEntry) => entry.text.length > 0);
+    console.log(`[🔥 V32.5] Category Debate Savage Mode 변환 적용: ${validatedLog.length}개 메시지`);
 
     // 🆕 Parse suggested questions from LLM response
     const suggestedQuestions = Array.isArray(parsed.suggestedQuestions) 
@@ -1144,19 +1145,20 @@ ${personaDescriptions}
 - **CNBC식**: "꿈 깨세요.", "팩트는 물가 폭탄이라는 거죠."
 - **Expert식**: "데이터도 못 읽는 정치인들이 나라를 망치네.", "한심하네."
 
-🏷️ **[3. UI Clean-up]**: Generic Role('재계 CEO', '전문가') 제거! 모든 직함을 "~한 녀석" 스타일로!
-   * ❌ 재무부 장관 → ✅ "트럼프 때문에 금리 올릴까 고민 중인 재무부 장관"
+🏷️ **[3. UI Clean-up - 클릭베이트 직함 필수]**:
+   * ❌ 절대금지: "AI 주식 분석가", "음악 평론가", "경제 분석가" 같은 점잖은 직함
+   * ✅ 필수형식: "~한 녀석" 또는 "The guy who ~" 스타일!
+   * 예시: "젠슨 황의 가죽 재킷을 비웃는 애널리스트", "하이브 주식 64% 폭락에 피눈물 흘린 개미"
+   * role 필드에 클릭베이트 직함을 반드시 넣으세요!
 
 💀 **[4. Strict Savage Tone]**: 첫 문장 **수치+날짜**로 압살! [n] 필수!
 
 🪝 **[5. Interaction Hook]**: 마지막 발언에 "내 밑에 있는 XXX가 진짜 무서운 팩트를 들고 있다" 디깅 유도!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
-🚨 필수: 이름/역할 길이 제한 (UI 표시용)
-- speaker (이름): 최대 한글 8자 / 영문 15자
-- role (역할): 최대 한글 10자 / 영문 20자
-- 긴 직함은 약어나 핵심 키워드만 사용 (예: "의장", "CEO", "전문가", "교수")
-- 불필요한 수식어 생략 (Former, Senior, Professional 등)
+🚨 role 필드 형식:
+- 클릭베이트 스타일: "~한 녀석", "~에 울고 있는 사람", "~를 비웃는 전문가"
+- 최대 한글 20자 / 영문 40자 (클릭베이트 직함 수용)
 
 ★★★ 참여자별 stance 분류 필수 ★★★
 각 참여자가 이 주제에 대해 가질 입장을 분석하여 다음 3가지 중 하나로 분류:
@@ -1223,19 +1225,20 @@ ${personaDescriptions}
 - **CNBC-style**: "Wake up.", "The fact is = price bomb."
 - **Expert-style**: "Politicians who can't read data are ruining the country.", "Pathetic."
 
-🏷️ **[3. UI Clean-up]**: Remove generic roles ('CEO', 'Expert')! All titles must be "The guy who..." style!
-   * ❌ Treasury Secretary → ✅ "The Treasury Secretary wondering if he should raise rates because of Trump"
+🏷️ **[3. UI Clean-up - CLICK-BAIT TITLES REQUIRED]**:
+   * ❌ BANNED: "Stock Analyst", "Music Critic", "Economic Expert" - boring titles!
+   * ✅ REQUIRED: "The guy who..." or action-based style!
+   * Examples: "The analyst laughing at Jensen Huang's leather jacket", "The retail investor crying at 64% HYBE crash"
+   * The role field MUST contain click-bait style titles!
 
 💀 **[4. Strict Savage Tone]**: First sentence **numbers + dates** crush! [n] required!
 
 🪝 **[5. Interaction Hook]**: End with "The one below me (XXX) has the REALLY scary facts" to provoke digging!
 ❌ BANNED: Polite language, formal expressions, encyclopedia listing
 
-🚨 REQUIRED: Name/Role Length Limits (for UI display)
-- speaker (name): Max 15 English chars / 8 Korean chars
-- role: Max 20 English chars / 10 Korean chars
-- Use abbreviations for long titles (e.g., "Chair", "CEO", "Expert", "Prof")
-- Omit unnecessary modifiers (Former, Senior, Professional, etc.)
+🚨 role field format:
+- Click-bait style: "The guy who...", "The one crying at...", "The expert mocking..."
+- Max 40 English chars (to accommodate click-bait titles)
 
 ★★★ MUST classify each participant's stance ★★★
 Analyze each participant's attitude toward this topic and classify as one of:

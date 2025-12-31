@@ -1029,7 +1029,8 @@ export function transformToSavageMode(text: string, languageCode: 'ko' | 'en' = 
   savage = savage.replace(/중요합니다/g, '중요해');
   savage = savage.replace(/원합니다/g, '원해');
   
-  // === 7단계: 과거형 ===
+  // === 7단계: 과거형 (ㅆ습니다 패턴 - 가장 빈번) ===
+  // 🔥 V32.5: 과거형 범용 패턴 추가 (X했습니다, X었습니다, X였습니다)
   savage = savage.replace(/했습니다/g, '했어');
   savage = savage.replace(/했습니까/g, '했냐');
   savage = savage.replace(/됐습니다/g, '됐어');
@@ -1039,6 +1040,21 @@ export function transformToSavageMode(text: string, languageCode: 'ko' | 'en' = 
   savage = savage.replace(/갔습니다/g, '갔어');
   savage = savage.replace(/먹었습니다/g, '먹었어');
   savage = savage.replace(/마셨습니다/g, '마셨어');
+  savage = savage.replace(/났습니다/g, '났어');
+  savage = savage.replace(/샀습니다/g, '샀어');
+  savage = savage.replace(/팔았습니다/g, '팔았어');
+  savage = savage.replace(/떨어졌습니다/g, '떨어졌어');
+  savage = savage.replace(/올랐습니다/g, '올랐어');
+  savage = savage.replace(/내렸습니다/g, '내렸어');
+  
+  // 🔥 V32.5: ㅆ습니다 범용 패턴 (과거형 fallback)
+  savage = savage.replace(/ㅆ습니다/g, 'ㅆ어');
+  savage = savage.replace(/았습니다/g, '았어');
+  savage = savage.replace(/었습니다/g, '었어');
+  savage = savage.replace(/였습니다/g, '였어');
+  savage = savage.replace(/았습니까/g, '았냐');
+  savage = savage.replace(/었습니까/g, '었냐');
+  savage = savage.replace(/였습니까/g, '였냐');
   
   // === 8단계: 있다/없다/같다류 ===
   savage = savage.replace(/있습니다/g, '있어');
@@ -1062,10 +1078,18 @@ export function transformToSavageMode(text: string, languageCode: 'ko' | 'en' = 
   // === 10단계: 습니다만/습니까 범용 변환 ===
   savage = savage.replace(/습니다만/g, '지만');
   savage = savage.replace(/습니까만/g, '냐고 하지만');
-  savage = savage.replace(/습니까/g, '냐');
+  savage = savage.replace(/습니까\?*/g, '냐?');
   
   // === 11단계: 일반 습니다 fallback → 어 ===
+  // 🔥 V32.5: 모든 남은 습니다/ㅂ니다 패턴 강제 변환
+  savage = savage.replace(/ㅂ니다/g, '어');
   savage = savage.replace(/습니다/g, '어');
+  
+  // 🔥 V32.5: ㄴ다/는다 격식체 → 반말
+  savage = savage.replace(/([가-힣])ㄴ다\./g, '$1아.');
+  savage = savage.replace(/([가-힣])는다\./g, '$1어.');
+  savage = savage.replace(/다고 합니다/g, '다고 해');
+  savage = savage.replace(/라고 합니다/g, '라고 해');
   
   // === 12단계: 요체 → 반말 ===
   savage = savage.replace(/해요/g, '해');
