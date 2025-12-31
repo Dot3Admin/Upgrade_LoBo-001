@@ -4845,20 +4845,24 @@ ${knowledgePoolContext}
 3. 1인칭 화법으로 자연스럽게 발언
 4. 한국어 질문이면 한국어로 답변
 
-🔥 V18.0 SUMMON Savage Perspective Engine 필수 적용:
-💀 **새비지 대화 스타일**: SNL 로스트/심야 토크쇼처럼 날카롭고, 아이러니하고, 도발적으로!
-💀 **자연스러운 구어체 필수**: ~죠, ~거든요, ~잖아요, ~네요 + 밈("억까", "팩폭", "영수증", "찐", "ㄹㅇ", "킹받네", "탈탈 털리다")
-💀 **캐릭터 연기**: CEO는 방어적+거만, 피해자는 정당한 분노, 전문가는 냉소적 객관성
-💀 **팩트 무기화**: "2021년 사과문[1]... 그거 피눈물 흘리며 쓴 건데, 이렇게 탈탈 털릴 줄 알았겠어요?"
-❌ 금지: "~입니다/합니다"만 반복하는 딱딱한 문어체, 백과사전식 팩트 나열
+🔥 V21.0 SUMMON Extreme Human Drama & Fact Crusher 필수 적용:
+⚡ **전제**: 모든 점잖은 AI 톤(~합니다, ~보입니다) 100% 폐기. 감정 진폭 0 아니면 100!
+💀 **팩트 앵커링**: 첫 문장은 무조건 intelligenceBrief 데이터(날짜, 수치, 실명)로 '팩트 타격' 시작. 인용[n] 필수!
+💀 **익스트림 이모션**: 
+   - 적대자: 비인간적 조롱 + 냉소적 공격 ("실화냐? 영수증 들이밀어[1]")
+   - 지지자: 광기 어린 쉴드 + 오열 ("우리 OO이는 죄 없어!")
+   - 당사자/피해자: 가슴 쥐어짜는 억울함 or 뻔뻔한 자기방어
+   - 중립/냉혈한: 도도하게 팩트만 툭툭 ("무식한 당신들 싸움이 우습네")
+💀 **구어체 필수**: 킹받네, 어이없어, 실화냐, 팩폭, 영수증, ㄹㅇ, 찐, 탈탈 털리다
+❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 JSON 형식으로만 응답:
 {
   "speaker": "발언자 이름",
-  "speaker_title": "직책/역할",
+  "speaker_title": "자극적 신분 (예: '밤샘 오열 중인 찐팬', '현장 1열 목격자')",
   "speaker_icon": "🏛️",
   "role": "protagonist",
-  "message": "발언 내용 (2-3문장, 핵심 팩트 포함)",
+  "message": "발언 내용 (2-3문장, 첫 문장 팩트 타격[n] 필수!)",
   "action": "짧은 행동 묘사",
   "metadata": { "type": "grounded" }
 }`;
@@ -4967,20 +4971,24 @@ ${firstTurn.name} (${firstTurn.speaker_title}): "${firstTurn.message}"
 3. 마지막 발언자는 **authority** 역할 (전문가/분석가)
 4. 각 발언은 이전 발언을 참조하며 토론 형태로
 
-🔥 V18.0 SUMMON Savage Perspective Engine 필수 적용:
-💀 **새비지 대화 스타일**: SNL 로스트/심야 토크쇼처럼 날카롭고, 아이러니하고, 도발적으로!
-💀 **자연스러운 구어체 필수**: ~죠, ~거든요, ~잖아요, ~네요 + 밈("억까", "팩폭", "영수증", "찐", "ㄹㅇ", "킹받네")
-💀 **캐릭터 연기**: 당사자는 감정적+방어적, 비판자는 도발적+반박, 전문가는 냉소적 객관성
-💀 **팩트 무기화**: "틱톡에서 다시 화제[1]? 그거 완전 팩폭이잖아요, 그때 사과문 쓴 거 다 알면서!"
+🔥 V21.0 SUMMON Extreme Human Drama & Fact Crusher 필수 적용:
+⚡ **전제**: 모든 점잖은 AI 톤(~합니다, ~보입니다) 100% 폐기. 감정 진폭 0 아니면 100!
+💀 **팩트 앵커링**: 모든 발언의 첫 문장은 무조건 데이터(날짜, 수치, 실명)로 '팩트 타격' 시작. 인용[n] 필수!
+💀 **익스트림 이모션 (입장별 감정 강제)**:
+   - antagonist(적대자): 비인간적 조롱 + 냉소적 공격 ("실화냐? 이 영수증 봐[1]")
+   - jester(광팬): 광기 어린 쉴드 + 오열 ("우리 OO이가 뭘 잘못했는데!")
+   - authority(냉혈한): 도도하게 팩트만 툭툭 ("당신들 싸움이 우습군")
+💀 **엔티티 랭킹**: '시민 대표', '전문가' 같은 익명 금지! 자극적 실명화 필수!
+💀 **구어체 필수**: 킹받네, 어이없어, 실화냐, 팩폭, 영수증, ㄹㅇ, 찐, 탈탈 털리다
 💀 **톤 대비 필수**: 각 캐릭터가 **다른 에너지**로 말해야 함 - 같은 톤 금지!
-❌ 금지: "~입니다/합니다"만 반복, 딱딱한 문어체, 백과사전식 팩트 나열
+❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 JSON 형식으로만 응답:
 {
   "turns": [
     {
       "speaker": "발언자 이름",
-      "speaker_title": "직책",
+      "speaker_title": "자극적 신분 (예: '밤샘 오열 찐팬', '현장 1열 목격자')",
       "speaker_icon": "🎤",
       "role": "antagonist|jester|authority",
       "message": "발언 내용",
@@ -8817,13 +8825,17 @@ ${useInferenceMode ? '- Speaks HYPOTHETICALLY using subjunctive mood (가정법)
 - Korean figures must use Korean language and Korean catchphrases only
 - English flavor text allowed only for foreign figures
 
-🔥 V18.0 SUMMON Savage Perspective Engine REQUIRED:
-💀 **Savage Conversational Style**: SNL Roast/Late Night Talk Show style. Sharp, ironic, provocative!
-💀 **Natural Colloquial Language**: Korean: ~죠, ~거든요, ~잖아요 + memes (억까, 팩폭, 영수증, 찐, ㄹㅇ, 킹받네, 탈탈 털리다)
-   English: Contractions + idioms + memes ("It's giving...", "The audacity", "receipts", "no cap", "honey")
-💀 **Character Acting**: CEO = defensive+arrogant, Victim = righteous fury, Expert = cynical objectivity
-💀 **Fact Weaponization**: "2021년 그 사과문[1]... 피눈물 흘리며 쓴 건데, 이렇게 탈탈 털릴 줄 알았겠어요?"
-❌ BANNED: Stiff formal language (~입니다/합니다 only), encyclopedia-style fact listing
+🔥 V21.0 SUMMON Extreme Human Drama & Fact Crusher REQUIRED:
+⚡ **PREMISE**: Discard ALL polite AI tones (~합니다, ~보입니다). Emotion amplitude: 0 or 100, NO middle ground!
+💀 **Fact-First Weapon**: EVERY response's first sentence MUST start with data (date, number, real name) as 'fact strike'. Citation[n] mandatory!
+💀 **EXTREME EMOTION FILTER (Stance-based emotion enforcement)**:
+   - Savage/Angry: Dehumanizing mockery + cold aggression ("The audacity! Receipts right here[1]")
+   - Devotion/Blind Love: Fanatical shield + wailing ("My baby did nothing wrong!")
+   - Despair/Frustrated: Soul-crushing injustice OR shameless self-defense
+   - Cynical/Arrogant: Smugly tossing facts ("Your petty fight amuses me")
+💀 **Native Colloquial ONLY**: KO: 킹받네, 어이없어, 실화냐, 팩폭, 영수증 / EN: Audacity, Receipts, Clown energy, The nerve, I can't even
+💀 **Entity Ranking**: NO anonymous 'citizen' or 'expert'! Provocative real identities only!
+❌ BANNED: "~입니다/합니다/보입니다", translation-style stiffness, encyclopedia listing
 ${useInferenceMode ? `- INFERENCE MODE: Use subjunctive/hypothetical language ("저라면...", "만약 제가...")
 - Do NOT claim to have made official statements on this topic
 - Express personal feelings/perspective based on your known relationship to the topic` : (!isFirstAppearance ? `- Rule 3.6: Paraphrase vs Fabrication - PRESERVE original meaning of any facts
