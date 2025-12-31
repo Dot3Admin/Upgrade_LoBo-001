@@ -29,7 +29,7 @@ interface MessageSummonDialProps {
   summoningState?: SummoningState | null;
 }
 
-const BASE_ORBIT_RADIUS = 248;
+const BASE_ORBIT_RADIUS = 220;
 
 const COLORS = {
   oppose: { bg: '#EF4444', border: '#F87171', text: '#FFFFFF' },
@@ -38,26 +38,17 @@ const COLORS = {
   authority: { bg: '#8B5CF6', border: '#A78BFA', text: '#FFFFFF' },
 };
 
-function getDynamicArcConfig(totalItems: number) {
-  let totalArc: number;
-  if (totalItems <= 3) {
-    totalArc = 120;
-  } else if (totalItems <= 7) {
-    totalArc = 240;
-  } else {
-    totalArc = 360;
-  }
+function isProtagonist(persona: Persona): boolean {
+  const protagonistKeywords = ['CEO', 'ceo', '대표', '창업자', '회장', '사장', 'founder', 'Chairman', 'President'];
+  const nameOrTitle = `${persona.name} ${persona.title}`;
+  return protagonistKeywords.some(kw => nameOrTitle.includes(kw)) || persona.stance === 'authority';
+}
 
-  const startAngle = 225 - totalArc / 2;
-
-  const angleStep = totalArc === 360
-    ? totalArc / totalItems
-    : totalArc / (totalItems > 1 ? totalItems - 1 : 1);
-
-  const extraRadius = totalItems > 10 ? (totalItems - 10) * 20 : 0;
-  const orbitRadius = BASE_ORBIT_RADIUS + extraRadius;
-
-  return { totalArc, startAngle, angleStep, orbitRadius };
+function getDynamicOrbitRadius(totalItems: number): number {
+  if (totalItems <= 6) return BASE_ORBIT_RADIUS;
+  if (totalItems <= 10) return BASE_ORBIT_RADIUS + 20;
+  if (totalItems <= 14) return BASE_ORBIT_RADIUS + 40;
+  return BASE_ORBIT_RADIUS + 60;
 }
 
 function OrbitNode({
@@ -115,23 +106,48 @@ export function MessageSummonDial({
 }: MessageSummonDialProps) {
   const orbitRotation = useMotionValue(0);
   
-  const nodes = useMemo(() => personas.slice(0, 12), [personas]);
+  const { protagonists, others, allNodes } = useMemo(() => {
+    const protags: Persona[] = [];
+    const rest: Persona[] = [];
+    
+    personas.forEach(p => {
+      if (isProtagonist(p)) {
+        protags.push(p);
+      } else {
+        rest.push(p);
+      }
+    });
+    
+    const limitedProtags = protags.slice(0, 2);
+    
+    return { 
+      protagonists: limitedProtags, 
+      others: rest, 
+      allNodes: [...limitedProtags, ...rest] 
+    };
+  }, [personas]);
   
-  const totalItems = nodes.length + 1;
-  const arcConfig = useMemo(() => getDynamicArcConfig(totalItems), [totalItems]);
+  const totalItems = allNodes.length + 1;
+  const orbitRadius = useMemo(() => getDynamicOrbitRadius(totalItems), [totalItems]);
   
   const writeOpinionAngle = 270;
   
-  const personaAngles = useMemo(() => {
-    const personaCount = nodes.length;
-    if (personaCount === 0) return [];
+  const protagonistAngles = useMemo(() => {
+    if (protagonists.length === 0) return [];
+    if (protagonists.length === 1) return [225];
+    return [225, 315];
+  }, [protagonists.length]);
+  
+  const otherAngles = useMemo(() => {
+    const count = others.length;
+    if (count === 0) return [];
     
-    const personaArc = personaCount <= 3 ? 120 : personaCount <= 6 ? 180 : 270;
-    const startOffset = 270 + 45;
-    const angleStep = personaArc / Math.max(personaCount - 1, 1);
+    const availableArc = 270;
+    const startAngle = 330;
+    const angleStep = availableArc / Math.max(count, 1);
     
-    return nodes.map((_, i) => startOffset + i * angleStep);
-  }, [nodes]);
+    return others.map((_, i) => (startAngle + i * angleStep) % 360);
+  }, [others]);
 
   const centerPos = useMemo(() => {
     if (!triggerRect) return { x: 0, y: 0 };
@@ -214,7 +230,7 @@ export function MessageSummonDial({
         <OrbitNode
           angleDeg={writeOpinionAngle}
           orbitRotation={orbitRotation}
-          orbitRadius={arcConfig.orbitRadius}
+          orbitRadius={orbitRadius}
           onClick={handleWriteOpinion}
         >
           <div className="flex items-center gap-2.5 px-5 py-3 rounded-full bg-black border-2 border-white text-white font-bold text-base shadow-lg whitespace-nowrap">
@@ -223,23 +239,47 @@ export function MessageSummonDial({
           </div>
         </OrbitNode>
 
-        {nodes.map((persona, i) => {
+        {protagonists.map((persona, i) => {
           const stanceKey = persona.stance === 'authority' ? 'authority' : persona.stance === 'oppose' ? 'oppose' : persona.stance === 'support' ? 'support' : 'neutral';
           const color = COLORS[stanceKey];
           return (
             <OrbitNode
-              key={`${persona.name}-${i}`}
-              angleDeg={personaAngles[i]}
+              key={`protagonist-${persona.name}-${i}`}
+              angleDeg={protagonistAngles[i]}
               orbitRotation={orbitRotation}
-              orbitRadius={arcConfig.orbitRadius}
+              orbitRadius={orbitRadius}
               onClick={() => handleSelect(persona)}
             >
               <div
-                className="flex flex-col items-start px-4 py-2.5 rounded-xl border-2 shadow-lg max-w-[180px]"
+                className="flex flex-col items-start px-4 py-2.5 rounded-xl border-2 shadow-lg max-w-[180px] ring-2 ring-yellow-400 ring-offset-2 ring-offset-black"
                 style={{ backgroundColor: color.bg, borderColor: color.border }}
               >
-                <span className="font-bold text-base leading-tight truncate max-w-full" style={{ color: color.text }}>{persona.name}</span>
+                <span className="font-bold text-base leading-tight truncate max-w-full flex items-center gap-1" style={{ color: color.text }}>
+                  <span>⭐</span> {persona.name}
+                </span>
                 <span className="text-sm truncate max-w-full leading-tight" style={{ color: `${color.text}CC` }}>{persona.title}</span>
+              </div>
+            </OrbitNode>
+          );
+        })}
+
+        {others.map((persona, i) => {
+          const stanceKey = persona.stance === 'authority' ? 'authority' : persona.stance === 'oppose' ? 'oppose' : persona.stance === 'support' ? 'support' : 'neutral';
+          const color = COLORS[stanceKey];
+          return (
+            <OrbitNode
+              key={`other-${persona.name}-${i}`}
+              angleDeg={otherAngles[i]}
+              orbitRotation={orbitRotation}
+              orbitRadius={orbitRadius}
+              onClick={() => handleSelect(persona)}
+            >
+              <div
+                className="flex flex-col items-start px-3 py-2 rounded-xl border-2 shadow-lg max-w-[160px]"
+                style={{ backgroundColor: color.bg, borderColor: color.border }}
+              >
+                <span className="font-bold text-sm leading-tight truncate max-w-full" style={{ color: color.text }}>{persona.name}</span>
+                <span className="text-xs truncate max-w-full leading-tight" style={{ color: `${color.text}CC` }}>{persona.title}</span>
               </div>
             </OrbitNode>
           );
