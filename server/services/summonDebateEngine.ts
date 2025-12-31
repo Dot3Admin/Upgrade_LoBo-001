@@ -1303,7 +1303,7 @@ Generate a SUMMON debate for this question. Respond in JSON format only.
       model: 'gemini-2.0-flash-exp',
       systemInstruction: getV43SystemInstruction(langForInstruction),
       generationConfig: {
-        temperature: 1.0, // V43.0: 과격한 출력을 위해 temperature 유지
+        temperature: 0.95, // V46.0: 광기 어린 창의성 허용
         maxOutputTokens: 4096,
         responseMimeType: 'application/json'
       }

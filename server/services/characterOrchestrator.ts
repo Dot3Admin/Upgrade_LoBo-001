@@ -794,7 +794,7 @@ async function generateDebateDialogue(
       model: 'gemini-2.0-flash-lite',
       systemInstruction: getV43SystemInstruction(langForInstruction),
       generationConfig: {
-        temperature: 1.0, // V43.0: 과격한 출력을 위해 temperature 유지
+        temperature: 0.95, // V46.0: 광기 어린 창의성 허용
         responseMimeType: 'application/json'
       }
     });
@@ -1185,7 +1185,7 @@ async function generateCategoryDebateDialogue(
       model: 'gemini-2.0-flash-lite',
       systemInstruction: getV43SystemInstruction(langForInstruction),
       generationConfig: {
-        temperature: 1.0, // V43.0: 과격한 출력을 위해 temperature 유지
+        temperature: 0.95, // V46.0: 광기 어린 창의성 허용
         responseMimeType: 'application/json'
       }
     });
