@@ -3021,9 +3021,17 @@ JSON 응답:`;
       console.log(`[✂️ 관점 제한] ${perspectives.length}명 → 4명으로 축소`);
     }
     
-    console.log(`[🎭 역할 캐스팅 완료] ${limitedPerspectives.length}명 추출:`, limitedPerspectives.map(p => p.name).join(', '));
+    // 🎯 V10.9: 모든 perspectives에 isActive=true 기본 설정
+    // (perspectives API 호출 시: 모든 인물이 활성화됨)
+    // (VERDICT 토론 시: activeSpeakers 기반으로 별도 설정)
+    const perspectivesWithActive = limitedPerspectives.map(p => ({
+      ...p,
+      isActive: p.isActive !== undefined ? p.isActive : true
+    }));
     
-    return limitedPerspectives;
+    console.log(`[🎭 역할 캐스팅 완료] ${perspectivesWithActive.length}명 추출 (V10.9 isActive 적용):`, perspectivesWithActive.map(p => p.name).join(', '));
+    
+    return perspectivesWithActive;
     
   } catch (error) {
     console.error('[❌ 역할 캐스팅 실패]', error);
@@ -4985,6 +4993,11 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 - "누구와 누구의 가치관이 왜 충돌하는지" 갈등의 본질을 명확히 규정
 
 ## 3. [Phase 2] Debate Flow: 턴 제어 토론
+⚠️ **Ice-Breaking (V10.9 필수)**:
+- 첫 번째 발언자는 반드시 **정중한 인사와 주제 도입**으로 시작!
+- ❌ 금지: "잠깐만요", "그건 아니죠" 같은 중간 시작
+- ✅ 필수: "안녕하세요, 저는 [이름]입니다. [주제]에 대해 말씀드리자면..."
+
 ⚠️ **엄격한 교차 발언 (Strict Turn-taking)**: 
 - 동일 인물이 연속해서 말하지 않도록 A → B → A → B 순서 강제!
 - ❌ 금지: A → A → A (독백), B → B (연속 발언)
@@ -5015,6 +5028,11 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 - Define "whose values conflict with whose"
 
 ## 3. [Phase 2] Debate Flow: Turn Control
+⚠️ **Ice-Breaking (V10.9 Required)**:
+- First speaker MUST start with polite greeting and topic introduction!
+- ❌ BANNED: "Wait a moment", "That's not right" - mid-conversation starts
+- ✅ REQUIRED: "Hello, I'm [Name]. Regarding [topic]..."
+
 ⚠️ **Strict Turn-taking**: 
 - No consecutive speakers! Force A → B → A → B pattern!
 - ❌ BANNED: A → A → A (monologue), B → B (consecutive)
@@ -5858,7 +5876,54 @@ Start the debate now. Always end each statement with "|||"!`;
       'authority': 'authority'
     };
     
+    // 🎯 V10.9: 한국 정치인 이름/직함 정규화 맵
+    const KOREAN_POLITICIAN_TITLES: Record<string, { name: string; title: string }> = {
+      '이재명': { name: '이재명', title: '더불어민주당 대표' },
+      '이재명 대표': { name: '이재명', title: '더불어민주당 대표' },
+      '이 대표': { name: '이재명', title: '더불어민주당 대표' },
+      '윤석열': { name: '윤석열', title: '대통령' },
+      '윤석열 대통령': { name: '윤석열', title: '대통령' },
+      '윤 대통령': { name: '윤석열', title: '대통령' },
+      '한동훈': { name: '한동훈', title: '국민의힘 대표' },
+      '한동훈 대표': { name: '한동훈', title: '국민의힘 대표' },
+      '추미애': { name: '추미애', title: '전 법무부 장관' },
+      '조국': { name: '조국', title: '조국혁신당 대표' }
+    };
+    
+    // 🎯 V10.9: 스피커 이름 정규화 - 이름/직함 분리
+    const normalizeSpeakerName = (rawName: string): { name: string; title: string } => {
+      const trimmed = rawName.trim();
+      
+      // 1. 직접 매핑 확인
+      if (KOREAN_POLITICIAN_TITLES[trimmed]) {
+        return KOREAN_POLITICIAN_TITLES[trimmed];
+      }
+      
+      // 2. 부분 매핑 확인 (이름 포함)
+      for (const [key, value] of Object.entries(KOREAN_POLITICIAN_TITLES)) {
+        if (trimmed.includes(key) || key.includes(trimmed)) {
+          return value;
+        }
+      }
+      
+      // 3. 괄호 안 직함 추출 패턴: "이름(직함)" → { name, title }
+      const parenthesesMatch = trimmed.match(/^([^()]+)\s*\(([^)]+)\)\s*$/);
+      if (parenthesesMatch) {
+        return { name: parenthesesMatch[1].trim(), title: parenthesesMatch[2].trim() };
+      }
+      
+      // 4. 한국어 직함 패턴: "이름 직함" → 분리
+      const koreanTitlePattern = trimmed.match(/^([가-힣A-Za-z\s]+?)\s*(대통령|대표|의원|장관|총리|회장|사장|CEO|교수|박사)$/);
+      if (koreanTitlePattern) {
+        return { name: koreanTitlePattern[1].trim(), title: koreanTitlePattern[2].trim() };
+      }
+      
+      // 5. 기본값: 이름만, 직함 없음
+      return { name: trimmed, title: '' };
+    };
+    
     // 🎯 Step 228: 메시지 정리 함수 - 마크다운 코드 블록, 깨진 SPEAKER 태그 제거
+    // 🎯 V10.9: 모든 시스템 태그 완전 제거
     const cleanMessage = (msg: string): string => {
       let cleaned = msg
         // 마크다운 코드 블록 제거 (```text, ```json 등) + 뒤따르는 "text\n" 패턴
@@ -5880,10 +5945,18 @@ Start the debate now. Always end each statement with "|||"!`;
         .replace(/\[\/OBJECTIVE_SUMMARY\]/gi, '')
         .replace(/\[METADATA_PERSONAS\]/gi, '')
         .replace(/\[\/METADATA_PERSONAS\]/gi, '')
+        // 🎯 V10.9: 시스템 태그 완전 제거
+        .replace(/singular\s*leader/gi, '')
+        .replace(/metadata\.type\s*[:=]\s*["']?\w+["']?/gi, '')
+        .replace(/\btype\s*[:=]\s*["']?(grounded|inferred)["']?/gi, '')
+        .replace(/\[metadata[^\]]*\]/gi, '')
+        .replace(/\{[^}]*"type"\s*:\s*"(grounded|inferred)"[^}]*\}/gi, '')
         // 마크다운 강조 태그 정리 (메시지 시작 부분의 **🗨️ 등)
         .replace(/^\*{1,2}[🗨️💬🎤]+\*{0,2}\s*/g, '')
         // 이상한 백틱 제거
         .replace(/^[`]+/g, '')
+        // 다중 공백 정리
+        .replace(/\s{2,}/g, ' ')
         // 앞뒤 공백 정리
         .trim();
     };
@@ -5894,16 +5967,20 @@ Start the debate now. Always end each statement with "|||"!`;
         const { name, message } = speakerMatches[i];
         const cleanedMessage = cleanMessage(message);
         if (!cleanedMessage) continue; // 빈 메시지 스킵
+        
+        // 🎯 V10.9: 이름/직함 정규화 적용
+        const normalized = normalizeSpeakerName(name);
+        
         turns.push({
           role: i === 0 ? 'protagonist' : 'antagonist',
-          name: name,
+          name: normalized.name,
           message: cleanedMessage,
           speaker_icon: i === 0 ? '⭐' : '👊',
-          speaker_title: '',
+          speaker_title: normalized.title,
           metadata: { type: 'grounded' }
         });
       }
-      console.log(`[🎯 Step 225] [SPEAKER:Name] 형식으로 ${turns.length}개 턴 생성`);
+      console.log(`[🎯 Step 225] [SPEAKER:Name] 형식으로 ${turns.length}개 턴 생성 (V10.9 정규화 적용)`);
     }
     
     // 레거시 ||| 형식 파싱 (SPEAKER 형식이 없을 때만)
@@ -5919,12 +5996,14 @@ Start the debate now. Always end each statement with "|||"!`;
           const [, name, title, icon, role, message] = fullMatch;
           const cleanedMsg = cleanMessage(message);
           if (!cleanedMsg) continue;
+          // 🎯 V10.9: 이름/직함 정규화 적용 (직함이 비어있으면 정규화에서 가져옴)
+          const normalized = normalizeSpeakerName(name);
           turns.push({
             role: roleMapping[role.trim()] || 'protagonist',
-            name: name.trim(),
+            name: normalized.name,
             message: cleanedMsg,
             speaker_icon: icon.trim() || '💬',
-            speaker_title: title.trim(),
+            speaker_title: title.trim() || normalized.title,
             metadata: { type: 'grounded' }
           });
           continue;
@@ -5937,12 +6016,14 @@ Start the debate now. Always end each statement with "|||"!`;
           const hasEmoji = /[\p{Emoji}]/u.test(titleOrIcon);
           const cleanedMsg = cleanMessage(message);
           if (!cleanedMsg) continue;
+          // 🎯 V10.9: 이름/직함 정규화 적용
+          const normalized = normalizeSpeakerName(name);
           turns.push({
             role: roleMapping[role.trim()] || 'protagonist',
-            name: name.trim(),
+            name: normalized.name,
             message: cleanedMsg,
             speaker_icon: hasEmoji ? titleOrIcon.trim() : '💬',
-            speaker_title: hasEmoji ? '' : titleOrIcon.trim(),
+            speaker_title: hasEmoji ? normalized.title : (titleOrIcon.trim() || normalized.title),
             metadata: { type: 'grounded' }
           });
           continue;
@@ -5954,11 +6035,14 @@ Start the debate now. Always end each statement with "|||"!`;
           const [, name, role, message] = twoFieldMatch;
           const cleanedMsg = cleanMessage(message);
           if (!cleanedMsg) continue;
+          // 🎯 V10.9: 이름/직함 정규화 적용
+          const normalized = normalizeSpeakerName(name);
           turns.push({
             role: roleMapping[role.trim()] || 'protagonist',
-            name: name.trim(),
+            name: normalized.name,
             message: cleanedMsg,
             speaker_icon: '💬',
+            speaker_title: normalized.title,
             metadata: { type: 'grounded' }
           });
           continue;
@@ -5969,11 +6053,14 @@ Start the debate now. Always end each statement with "|||"!`;
         if (nameOnlyMatch) {
           const cleanedMsg = cleanMessage(nameOnlyMatch[2]);
           if (!cleanedMsg) continue;
+          // 🎯 V10.9: 이름/직함 정규화 적용
+          const normalized = normalizeSpeakerName(nameOnlyMatch[1]);
           turns.push({
             role: 'protagonist',
-            name: nameOnlyMatch[1].trim(),
+            name: normalized.name,
             message: cleanedMsg,
             speaker_icon: '💬',
+            speaker_title: normalized.title,
             metadata: { type: 'grounded' }
           });
           continue;
@@ -5984,11 +6071,14 @@ Start the debate now. Always end each statement with "|||"!`;
         if (simpleMatch) {
           const cleanedMsg = cleanMessage(simpleMatch[2]);
           if (cleanedMsg) {
+            // 🎯 V10.9: 이름/직함 정규화 적용
+            const normalized = normalizeSpeakerName(simpleMatch[1]);
             turns.push({
               role: 'protagonist',
-              name: simpleMatch[1].trim(),
+              name: normalized.name,
               message: cleanedMsg,
               speaker_icon: '💬',
+              speaker_title: normalized.title,
               metadata: { type: 'grounded' }
             });
             continue;
@@ -6416,6 +6506,11 @@ ${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (confidence: ${p.confidenc
 - "누구와 누구의 가치관이 왜 충돌하는지" 갈등의 본질을 명확히 규정
 
 ## 3. [Phase 2] Debate Flow: 턴 제어 토론
+⚠️ **Ice-Breaking (V10.9 필수)**:
+- 첫 번째 발언자는 반드시 **정중한 인사와 주제 도입**으로 시작!
+- ❌ 금지: "잠깐만요", "그건 아니죠" 같은 중간 시작
+- ✅ 필수: "안녕하세요, 저는 [이름]입니다. [주제]에 대해 말씀드리자면..."
+
 ⚠️ **엄격한 교차 발언 (Strict Turn-taking)**: 
 - 동일 인물이 연속해서 말하지 않도록 A → B → A → B 순서 강제!
 - ❌ 금지: A → A → A (독백), B → B (연속 발언)
@@ -6451,6 +6546,11 @@ ${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (confidence: ${p.confidenc
 - Define "whose values conflict with whose"
 
 ## 3. [Phase 2] Debate Flow: Turn Control
+⚠️ **Ice-Breaking (V10.9 Required)**:
+- First speaker MUST start with polite greeting and topic introduction!
+- ❌ BANNED: "Wait a moment", "That's not right" - mid-conversation starts
+- ✅ REQUIRED: "Hello, I'm [Name]. Regarding [topic]..."
+
 ⚠️ **Strict Turn-taking**: 
 - No consecutive speakers! Force A → B → A → B pattern!
 - ❌ BANNED: A → A → A (monologue), B → B (consecutive)
