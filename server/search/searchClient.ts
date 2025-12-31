@@ -3936,12 +3936,26 @@ export interface DebateTurn {
 }
 
 // 🎬 완성된 시나리오 (분석 + 대화) - 레거시 + V3 호환
-// 🎭 Step 46: Suggestion Chip 타입 정의
+// 🎭 Step 46: Suggestion Chip 타입 정의 (Phase 5 확장)
 export interface SuggestionChip {
   name: string;
   title: string;
   action: 'more_info' | 'new_entry';
   desc: string;
+  // Phase 5 fields for 12-persona expansion
+  stance?: 'support' | 'oppose' | 'neutral' | 'authority';
+  speaker_icon?: string;
+  isExisting?: boolean;
+  reason?: string;
+  isParticipant?: boolean;
+  archetypeId?: string;
+  additionalParticipants?: Array<{
+    name: string;
+    title?: string;
+    stance?: 'support' | 'oppose' | 'neutral' | 'authority';
+    speaker_icon?: string;
+    reason?: string;
+  }>;
 }
 
 export interface DebateScenario {
@@ -6622,19 +6636,39 @@ Start the debate now. Always end each statement with "|||"!`;
     const extractedCast = processedTurns.map(t => t.name);
     
     // 🎭 Step 181: turns에서 고유 speaker 추출하여 suggestion_chips 생성
+    // Phase 5: stance 필드 포함하여 12개 확장 지원
     const seenSpeakers = new Set<string>();
     const suggestionChips: SuggestionChip[] = [];
     for (const turn of processedTurns) {
       if (!turn.name || seenSpeakers.has(turn.name)) continue;
       seenSpeakers.add(turn.name);
+      
+      // Phase 5: role을 stance로 매핑
+      const roleToStance: Record<string, 'support' | 'oppose' | 'neutral' | 'authority'> = {
+        'support': 'support',
+        'oppose': 'oppose',
+        'neutral': 'neutral',
+        'authority': 'authority',
+        // 추가 매핑
+        'protagonist': 'support',
+        'antagonist': 'oppose',
+        'mediator': 'neutral',
+        'expert': 'authority',
+      };
+      const stance = roleToStance[turn.role?.toLowerCase() || ''] || 'neutral';
+      
       suggestionChips.push({
         name: turn.name,
         title: turn.speaker_title || turn.role || '',
         action: 'more_info',
-        desc: `${turn.name}의 관점에서 더 들어보기`
+        desc: `${turn.name}의 관점에서 더 들어보기`,
+        stance: stance, // Phase 5: stance 필드 추가
+        speaker_icon: turn.speaker_icon || '',
+        isExisting: false,
+        reason: turn.role || '',
       });
     }
-    console.log(`[🎭 Step 181] Extracted ${suggestionChips.length} unique speakers from processedTurns`);
+    console.log(`[🎭 Step 181] Extracted ${suggestionChips.length} unique speakers with stance from processedTurns`);
     
     const scenario: DebateScenario = {
       analysis: {
@@ -7808,19 +7842,38 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
     const extractedCast = [...new Set(turns.map(t => t.name).filter(Boolean))];
     
     // 🎭 Step 181: turns에서 고유 speaker 추출하여 suggestion_chips 생성
+    // Phase 5: stance 필드 포함하여 12개 확장 지원
     const seenSpeakersFallback = new Set<string>();
     const suggestionChipsFallback: SuggestionChip[] = [];
     for (const turn of turns) {
       if (!turn.name || seenSpeakersFallback.has(turn.name)) continue;
       seenSpeakersFallback.add(turn.name);
+      
+      // Phase 5: role을 stance로 매핑
+      const roleToStanceFallback: Record<string, 'support' | 'oppose' | 'neutral' | 'authority'> = {
+        'support': 'support',
+        'oppose': 'oppose',
+        'neutral': 'neutral',
+        'authority': 'authority',
+        'protagonist': 'support',
+        'antagonist': 'oppose',
+        'mediator': 'neutral',
+        'expert': 'authority',
+      };
+      const stanceFallback = roleToStanceFallback[turn.role?.toLowerCase() || ''] || 'neutral';
+      
       suggestionChipsFallback.push({
         name: turn.name,
         title: turn.speaker_title || turn.role || '',
         action: 'more_info',
-        desc: `${turn.name}의 관점에서 더 들어보기`
+        desc: `${turn.name}의 관점에서 더 들어보기`,
+        stance: stanceFallback, // Phase 5: stance 필드 추가
+        speaker_icon: turn.speaker_icon || '',
+        isExisting: false,
+        reason: turn.role || '',
       });
     }
-    console.log(`[🎭 Step 181] Fallback: Extracted ${suggestionChipsFallback.length} unique speakers from turns`);
+    console.log(`[🎭 Step 181] Fallback: Extracted ${suggestionChipsFallback.length} unique speakers with stance from turns`);
     
     // 🎯 V10.1: sourcesCatalog 생성 (서버가 정한 [1]~[8] 순서 고정)
     const sourcesCatalog: SourceCatalogEntry[] = searchResults.slice(0, MAX_CITATION_SOURCES).map((r, i) => ({

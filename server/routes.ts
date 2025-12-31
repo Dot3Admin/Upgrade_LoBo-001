@@ -54,6 +54,7 @@ import {
   clearConversationState,
   type InsightCard 
 } from './services/orchestratorService';
+import { expandSuggestionChipsTo12 } from './services/characterOrchestrator';
 import { searchSymbol } from './services/marketService';
 import { getMarketData, updateMarketData, type MarketOverview } from './services/marketWatcher';
 import { 
@@ -8162,6 +8163,81 @@ export async function setupDocumentFix(app: Express) {
                 if (suggestionChipsData.length < beforeCount) {
                   console.log(`[🔧 Step 105b] 추론 화자 필터링: ${beforeCount} → ${suggestionChipsData.length}개 칩`);
                 }
+              }
+              
+              // 🎭 [Phase 5] 12개 페르소나 풀 확장 (모든 VERDICT 입력 경로 통합)
+              if (suggestionChipsData && suggestionChipsData.length > 0) {
+                // stance 값 정규화 (다양한 표현을 4가지로 통일)
+                const normalizeStance = (rawStance: string | undefined): 'support' | 'oppose' | 'neutral' | 'authority' => {
+                  if (!rawStance) return 'neutral';
+                  const lower = rawStance.toLowerCase().trim();
+                  
+                  // 찬성 계열
+                  if (/^(support|supporting|찬성|긍정|pro|agree|endorsing|positive)/.test(lower)) {
+                    return 'support';
+                  }
+                  // 반대 계열
+                  if (/^(oppose|opposing|반대|부정|con|disagree|critical|negative|against)/.test(lower)) {
+                    return 'oppose';
+                  }
+                  // 권위/전문가 계열
+                  if (/^(authority|expert|전문|분석|analysis|anchor|mediating|official|analytical)/.test(lower)) {
+                    return 'authority';
+                  }
+                  // 중립 계열 (기본값)
+                  return 'neutral';
+                };
+                
+                // 정규화된 stance → canonical 아키타입 매핑
+                const stanceToArchetype: Record<string, string> = {
+                  'support': 'protagonist',
+                  'oppose': 'antagonist',
+                  'neutral': 'mediator',
+                  'authority': 'expert',
+                };
+                
+                // 대체 아키타입 (모두 canonical 12개 중에서만 선택)
+                const alternativeArchetypes: Record<string, string[]> = {
+                  'protagonist': ['traditionalist', 'idealist', 'insider'],
+                  'antagonist': ['disruptor', 'outsider', 'citizen'],
+                  'mediator': ['pragmatist', 'observer', 'citizen'],
+                  'expert': ['insider', 'pragmatist', 'outsider'],
+                };
+                
+                // 아키타입별 사용 카운터 (첫 번째는 canonical, 이후는 대체)
+                const archetypeUsageCount = new Map<string, number>();
+                
+                const chipsWithArchetypes = suggestionChipsData.map((chip: any) => {
+                  // stance 정규화 후 아키타입 결정
+                  const normalizedStance = normalizeStance(chip.stance);
+                  const canonicalArchetype = stanceToArchetype[normalizedStance];
+                  
+                  // 이 아키타입이 몇 번 사용되었는지 확인
+                  const usageCount = archetypeUsageCount.get(canonicalArchetype) || 0;
+                  archetypeUsageCount.set(canonicalArchetype, usageCount + 1);
+                  
+                  let archetypeId: string;
+                  if (usageCount === 0) {
+                    // 첫 번째 발생: canonical 슬롯 유지
+                    archetypeId = canonicalArchetype;
+                  } else {
+                    // 중복 발생: 대체 슬롯으로 분산
+                    const alts = alternativeArchetypes[canonicalArchetype];
+                    archetypeId = alts[(usageCount - 1) % alts.length];
+                  }
+                  
+                  return {
+                    ...chip,
+                    stance: normalizedStance, // 정규화된 값으로 업데이트
+                    archetypeId,
+                    isParticipant: true,
+                  };
+                });
+                
+                // 12개로 확장
+                const lang = (effectiveLanguageCode === 'ko' ? 'ko' : 'en') as 'ko' | 'en';
+                suggestionChipsData = expandSuggestionChipsTo12(chipsWithArchetypes, lang);
+                console.log(`[🎭 Phase 5 VERDICT] 12개 페르소나 풀 확장 완료: ${chipsWithArchetypes.length}명 참여자 → 12개 칩`);
               }
               
               // 🎯 Step 49 v3: 턴별 출처 필터링 (완화된 매칭 - Perplexity 스타일)
