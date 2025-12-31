@@ -8319,9 +8319,18 @@ stance 값: support, oppose, neutral, authority 중 하나
       };
       const stanceFallback = roleToStanceFallback[turn.role?.toLowerCase() || ''] || 'neutral';
       
+      // 🎯 V38.1: name과 title 중복 방지 - 복합 이름(소유격 등)에서 title이 name에 포함된 경우 title 생략
+      // 예: name="박나래씨의 전 매니저", title="전 매니저" → title="" (중복 방지)
+      // 예: name="Trump's Former Advisor", title="Former Advisor" → title="" (중복 방지)
+      // 🎯 V38.2: 대소문자 무시 비교 (case-insensitive) - "President" vs "president" 등 처리
+      const rawTitle = turn.speaker_title || turn.role || '';
+      const nameLower = turn.name?.toLowerCase().trim() || '';
+      const titleLower = rawTitle.toLowerCase().trim();
+      const deduplicatedTitle = (titleLower && nameLower && nameLower.includes(titleLower)) ? '' : rawTitle;
+      
       suggestionChipsFallback.push({
         name: turn.name,
-        title: turn.speaker_title || turn.role || '',
+        title: deduplicatedTitle,
         action: 'more_info',
         desc: langTemplates.perspectiveDesc(turn.name),  // 🌐 V38.0: Multi-language
         stance: stanceFallback, // Phase 5: stance 필드 추가
@@ -8346,9 +8355,15 @@ stance 값: support, oppose, neutral, authority 중 하나
         if (seenSpeakersFallback.has(persona.name)) continue;
         seenSpeakersFallback.add(persona.name);
         
+        // 🎯 V38.1: name과 title 중복 방지
+        // 🎯 V38.2: 대소문자 무시 비교 (case-insensitive)
+        const waitingNameLower = persona.name?.toLowerCase().trim() || '';
+        const waitingTitleLower = persona.title?.toLowerCase().trim() || '';
+        const waitingDeduplicatedTitle = (waitingTitleLower && waitingNameLower && waitingNameLower.includes(waitingTitleLower)) ? '' : persona.title;
+        
         suggestionChipsFallback.push({
           name: persona.name,
-          title: persona.title,
+          title: waitingDeduplicatedTitle,
           action: 'more_info',
           desc: langTemplates.perspectiveDesc(persona.name),  // 🌐 V38.0: Multi-language
           stance: stanceMapping[persona.stance] || 'neutral',

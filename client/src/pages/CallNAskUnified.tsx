@@ -7569,8 +7569,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 )}
                               </span>
                               {/* 직책 + 누적 좋아요 (아래) */}
+                              {/* 🎯 V38.1: name에 title이 포함되어 있으면 중복 표시 방지 */}
+                              {/* 🎯 V38.2: 대소문자 무시 비교 (case-insensitive) */}
                               <div className="flex items-center gap-1">
-                                {speaker.title && (
+                                {speaker.title && speaker.name && !speaker.name.toLowerCase().includes(speaker.title.toLowerCase()) && (
                                   <span className="text-[10px] text-gray-500 dark:text-gray-400 whitespace-nowrap">
                                     {speaker.title}
                                   </span>
@@ -8271,7 +8273,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       <span className={`font-medium text-sm truncate ${colors.text}`}>{speaker.name}</span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-1">
-                      <span className="text-[10px] text-slate-500 line-clamp-1">{speaker.title}</span>
+                      {/* 🎯 V38.1: name에 title이 포함되어 있으면 중복 표시 방지 */}
+                      {/* 🎯 V38.2: 대소문자 무시 비교 (case-insensitive) */}
+                      <span className="text-[10px] text-slate-500 line-clamp-1">
+                        {speaker.title && speaker.name && !speaker.name.toLowerCase().includes(speaker.title.toLowerCase()) ? speaker.title : ''}
+                      </span>
                       {/* ❤️ 캐릭터 누적 좋아요 수 */}
                       {(characterTotalLikes[speaker.name] || 0) > 0 && (
                         <span className="text-[10px] text-[#9CA3AF] flex items-center gap-0.5">
