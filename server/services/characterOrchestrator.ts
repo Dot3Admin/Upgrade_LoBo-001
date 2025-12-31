@@ -1115,6 +1115,17 @@ ${personaDescriptions}
 6. 🚫 정치인이 연예 주제에 나오면 안 됨
 7. 🚫 루머를 확정된 사실처럼 말하지 않기
 
+🔥 V18.0 SUMMON Savage Perspective Engine 필수 적용:
+💀 **새비지 대화 스타일**: SNL 로스트/심야 토크쇼 스타일. 날카롭고, 아이러니하고, 도발적으로!
+💀 **자연스러운 구어체 필수**: 딱딱한 문어체 금지! 
+   - 한국어: ~죠, ~거든요, ~잖아요, ~네요 + 밈("억까", "팩폭", "영수증", "찐", "ㄹㅇ", "킹받네")
+   - 영어: Contractions + idioms + memes ("It's giving...", "The audacity", "receipts", "no cap")
+💀 **캐릭터 연기**: CEO는 방어적+거만, 피해자는 정당한 분노, 전문가는 냉소적 객관성
+💀 **팩트 무기화**: 데이터를 단순 나열하지 말고 대사에 녹여 무기로!
+   - ❌ "2024년 매출이 1000억입니다" (지루함)
+   - ✅ "2024년 매출 1000억 찍었는데, 뭘 더 말해요? 영수증이 이거잖아요"
+💀 **톤 대비 필수**: 당사자(감정적), 비판자(도발적), 전문가(냉철) - 같은 톤 금지!
+
 🚨 필수: 이름/역할 길이 제한 (UI 표시용)
 - speaker (이름): 최대 한글 8자 / 영문 15자
 - role (역할): 최대 한글 10자 / 영문 20자
@@ -1175,6 +1186,16 @@ ${personaDescriptions}
 5. Keep statements concise (1-3 sentences)
 6. 🚫 Politicians should NOT appear in entertainment topics
 7. 🚫 Don't treat rumors as confirmed facts
+
+🔥 V18.0 SUMMON Savage Perspective Engine REQUIRED:
+💀 **Savage Conversational Style**: SNL Roast/Late Night Talk Show style. Sharp, ironic, provocative!
+💀 **Natural Colloquial Language**: No stiff formal writing!
+   - Use contractions (I'm, It's, That's), idioms, memes ("It's giving...", "The audacity", "receipts", "no cap", "honey")
+💀 **Character Acting**: CEO = defensive+arrogant, Victim = righteous fury, Expert = cynical objectivity
+💀 **Fact Weaponization**: Don't just list data, weave it into dialogue as a weapon!
+   - ❌ "The revenue was $100M in 2024" (boring)
+   - ✅ "2024 revenue hit $100M, and you're still asking? The receipts are right here, honey"
+💀 **Tone Contrast Required**: Stakeholder(emotional), Critic(provocative), Expert(cold) - same tone = failure!
 
 🚨 REQUIRED: Name/Role Length Limits (for UI display)
 - speaker (name): Max 15 English chars / 8 Korean chars
