@@ -1121,7 +1121,57 @@ export function transformToSavageMode(text: string, languageCode: 'ko' | 'en' = 
   savage = savage.replace(/제 생각에는\s*/g, '');
   savage = savage.replace(/솔직히 말해서\s*/g, '');
   
-  console.log(`[🔥 V32.4 Savage Mode] 확장 불규칙동사 매핑 격식체 → 구어체 변환 완료`);
+  // === 🔥 V42.0: 최종 차단 필터 (정규표현식 기반 어미 파괴) ===
+  // 남은 모든 정중 어미를 강제로 반말로 변환
+  
+  // 1) ~입니다/습니다 계열 최종 차단 (문장 끝)
+  savage = savage.replace(/([가-힣])입니다([.!?]?)/g, '$1야$2');
+  savage = savage.replace(/([가-힣])습니다([.!?]?)/g, '$1어$2');
+  savage = savage.replace(/([가-힣])ㅂ니다([.!?]?)/g, '$1어$2');
+  
+  // 2) ~해요/~해요 계열 최종 차단
+  savage = savage.replace(/([가-힣])해요([.!?]?)/g, '$1해$2');
+  savage = savage.replace(/([가-힣])요([.!?])$/gm, '$1$2');
+  
+  // 3) ~됩니다/~됐습니다 계열
+  savage = savage.replace(/([가-힣])됩니다([.!?]?)/g, '$1돼$2');
+  savage = savage.replace(/([가-힣])됐습니다([.!?]?)/g, '$1됐어$2');
+  
+  // 4) ~있습니다/~없습니다 계열
+  savage = savage.replace(/([가-힣])있습니다([.!?]?)/g, '$1있어$2');
+  savage = savage.replace(/([가-힣])없습니다([.!?]?)/g, '$1없어$2');
+  
+  // 5) ~보입니다/~보여집니다 계열
+  savage = savage.replace(/보입니다([.!?]?)/g, '보여$1');
+  savage = savage.replace(/보여집니다([.!?]?)/g, '보여$1');
+  savage = savage.replace(/생각됩니다([.!?]?)/g, '생각해$1');
+  savage = savage.replace(/판단됩니다([.!?]?)/g, '보여$1');
+  
+  // 6) ~드립니다/~드릴게요 계열
+  savage = savage.replace(/드립니다([.!?]?)/g, '줄게$1');
+  savage = savage.replace(/드릴게요([.!?]?)/g, '줄게$1');
+  
+  // 7) 의문형 최종 차단
+  savage = savage.replace(/([가-힣])습니까\??/g, '$1냐?');
+  savage = savage.replace(/([가-힣])입니까\??/g, '$1이냐?');
+  savage = savage.replace(/([가-힣])나요\??/g, '$1냐?');
+  savage = savage.replace(/([가-힣])까요\??/g, '$1까?');
+  
+  // 8) 범용 ~요 어미 차단 (문장 끝에서만)
+  savage = savage.replace(/요\./g, '.');
+  savage = savage.replace(/요!/g, '!');
+  savage = savage.replace(/요\?/g, '?');
+  savage = savage.replace(/요$/gm, '');
+  
+  // 9) AI 필러 단어 제거 (V42.0)
+  savage = savage.replace(/I think\s*/gi, '');
+  savage = savage.replace(/It is important to\s*/gi, '');
+  savage = savage.replace(/However,?\s*/gi, '');
+  savage = savage.replace(/중요하다고 생각합니다\.?\s*/g, '');
+  savage = savage.replace(/생각합니다\.?\s*/g, '');
+  savage = savage.replace(/라고 봅니다\.?\s*/g, '');
+  
+  console.log(`[🔥 V42.0 Savage Mode] 최종 차단 필터 + 정규표현식 어미 파괴 완료`);
   return savage;
 }
 
