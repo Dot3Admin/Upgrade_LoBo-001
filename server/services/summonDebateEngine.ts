@@ -39,6 +39,33 @@ const TURN_CONFIG = {
 } as const;
 
 // ============================================================
+// 📊 [신규] 첫 응답 페르소나 제한 설정 (Interaction Value)
+// ============================================================
+
+const FIRST_TURN_CONFIG = {
+  MAX_PERSONAS_FIRST_TURN: 3,                   // 첫 응답에서 최대 발언 인원
+  REQUIRED_ROLES: ['protagonist', 'antagonist'] as const,  // 필수 역할
+  OPTIONAL_ROLE: 'expert',                      // 선택적 추가 역할
+  CTA_MESSAGE_KO: '💬 다른 시각도 들어보고 싶으시다면, 예를 들어 "시민 의견은?", "전문가 분석은?"이라고 물어보세요.',
+  CTA_MESSAGE_EN: '💬 Want to hear other perspectives? Try asking "What do citizens think?" or "What\'s the expert analysis?"',
+} as const;
+
+// ============================================================
+// 📊 [신규] 팩트 밀도 설정 (Factual Density)
+// ============================================================
+
+const FACTUAL_DENSITY_CONFIG = {
+  MIN_FACTS_PER_TURN: 2,                        // 턴당 최소 팩트/수치
+  REQUIRED_ELEMENTS: ['number', 'proper_noun'] as const,  // 필수 요소 유형
+  NUMBER_PATTERN: /\d+[%만억원달러조개월일년]/g,  // 수치 패턴 (한국어)
+  PROPER_NOUN_PATTERNS: [
+    /WEF|IMF|OECD|UN|WHO|EU|G7|G20/gi,          // 국제기구
+    /[가-힣]{2,}(법|안|조약|협정|위원회)/g,      // 법안/협정
+    /\d{4}년\s*\d{1,2}월/g,                     // 날짜
+  ],
+} as const;
+
+// ============================================================
 // 📊 Phase 4 [2.5]: Citation Constants
 // ============================================================
 
@@ -275,6 +302,222 @@ function applyTurnControl(
   console.log(`[SUMMON Turn] Applied turn control: ${dialogue.length} -> ${cleanedDialogue.length} turns`);
   
   return cleanedDialogue;
+}
+
+/**
+ * 🎯 [신규] 첫 응답 페르소나 제한 (Interaction Value)
+ * 첫 번째 응답에서 초기 턴(4-6턴)은 A/B/C만, 이후 턴은 모든 발언자 허용
+ * - 초기 세그먼트: 원본 인덱스 기준 첫 N개 턴에서 A/B/C만 포함
+ * - 이후 세그먼트: 모든 발언자 허용 (완전한 토론 보존)
+ */
+function limitFirstTurnPersonas(
+  dialogue: SummonDialogueTurn[],
+  personas: SummonDebatePersona[],
+  isFirstResponse: boolean = true,
+  language: 'ko' | 'en' = 'ko'
+): { dialogue: SummonDialogueTurn[], ctaMessage?: string, hiddenPersonas: string[] } {
+  if (!isFirstResponse) {
+    return { dialogue, hiddenPersonas: [] };
+  }
+
+  // 초기 세그먼트 턴 수 (원본 인덱스 기준 첫 6개 턴만 제한)
+  const INITIAL_SEGMENT_TURNS = 6;
+
+  // 발언자별로 그룹화
+  const allowedSpeakers = new Set<string>();
+  
+  // 필수 역할 (A=protagonist, B=antagonist) 먼저 허용
+  for (const persona of personas) {
+    if (persona.id === 'A' || persona.id === 'B') {
+      allowedSpeakers.add(persona.id);
+    }
+  }
+  
+  // 전문가(C 또는 expert archetype)가 있으면 한 명 더 허용
+  if (allowedSpeakers.size < FIRST_TURN_CONFIG.MAX_PERSONAS_FIRST_TURN) {
+    const expertPersona = personas.find(p => 
+      p.archetypeId === 'expert' || 
+      p.archetypeId === 'academic' ||
+      p.id === 'C'
+    );
+    if (expertPersona) {
+      allowedSpeakers.add(expertPersona.id);
+    }
+  }
+
+  // 초기 세그먼트에서 제외된 발언자 추적
+  const skippedSpeakersInInitial = new Set<string>();
+
+  // 원본 인덱스 기준으로 처리
+  const limitedDialogue: SummonDialogueTurn[] = [];
+  
+  for (let originalIndex = 0; originalIndex < dialogue.length; originalIndex++) {
+    const turn = dialogue[originalIndex];
+    
+    // 초기 세그먼트 (원본 인덱스 기준 첫 N개)
+    if (originalIndex < INITIAL_SEGMENT_TURNS) {
+      if (allowedSpeakers.has(turn.speakerId)) {
+        // 허용된 발언자: 포함
+        limitedDialogue.push({
+          ...turn,
+          turn: limitedDialogue.length + 1,
+        });
+      } else {
+        // 초기 세그먼트에서 스킵된 발언자 기록
+        skippedSpeakersInInitial.add(turn.speakerId);
+      }
+    } else {
+      // 이후 세그먼트: 모든 발언자 허용 (완전한 토론 보존)
+      limitedDialogue.push({
+        ...turn,
+        turn: limitedDialogue.length + 1,
+      });
+    }
+  }
+  
+  // 숨겨진 페르소나 목록 (초기 세그먼트에서 실제로 스킵된 발언자만)
+  const hiddenPersonas = personas
+    .filter(p => skippedSpeakersInInitial.has(p.id))
+    .map(p => p.name);
+
+  console.log(`[SUMMON First Turn] Initial ${INITIAL_SEGMENT_TURNS} turns: allowed ${[...allowedSpeakers].join(', ')}, skipped in initial: ${[...skippedSpeakersInInitial].join(', ') || 'none'}`);
+
+  // 언어에 맞는 CTA 메시지 (초기 세그먼트에서 스킵된 발언자가 있을 때만)
+  const ctaMessage = hiddenPersonas.length > 0 
+    ? (language === 'ko' ? FIRST_TURN_CONFIG.CTA_MESSAGE_KO : FIRST_TURN_CONFIG.CTA_MESSAGE_EN)
+    : undefined;
+
+  return {
+    dialogue: limitedDialogue,
+    ctaMessage,
+    hiddenPersonas,
+  };
+}
+
+/**
+ * 📊 [신규] 팩트 밀도 검증 (Factual Density)
+ * 각 발언에 구체적 수치/고유명사가 포함되어 있는지 검증
+ */
+function validateFactualDensity(
+  dialogue: SummonDialogueTurn[]
+): { isValid: boolean, lowDensityTurns: number[], averageDensity: number } {
+  const lowDensityTurns: number[] = [];
+  let totalFactCount = 0;
+
+  for (const turn of dialogue) {
+    const text = turn.text;
+    let factCount = 0;
+
+    // 1. 수치 패턴 체크 (%, 만, 억, 원, 달러, 조, 개, 월, 일, 년)
+    const numberMatches = text.match(FACTUAL_DENSITY_CONFIG.NUMBER_PATTERN) || [];
+    factCount += numberMatches.length;
+
+    // 2. 일반 숫자도 체크 (예: 9,200만, 51%, 2025)
+    const generalNumbers = text.match(/\d{1,3}(,\d{3})*(\.\d+)?%?/g) || [];
+    factCount += Math.min(generalNumbers.length, 2); // 최대 2개만 카운트
+
+    // 3. 고유명사 패턴 체크
+    for (const pattern of FACTUAL_DENSITY_CONFIG.PROPER_NOUN_PATTERNS) {
+      const matches = text.match(pattern) || [];
+      factCount += matches.length;
+    }
+
+    // 4. 인용 번호 [n]도 팩트로 간주
+    const citationMatches = text.match(/\[\d+\]/g) || [];
+    factCount += citationMatches.length;
+
+    if (factCount < FACTUAL_DENSITY_CONFIG.MIN_FACTS_PER_TURN) {
+      lowDensityTurns.push(turn.turn);
+    }
+
+    totalFactCount += factCount;
+  }
+
+  const averageDensity = dialogue.length > 0 ? totalFactCount / dialogue.length : 0;
+  const isValid = lowDensityTurns.length <= Math.floor(dialogue.length * 0.3); // 30% 이하만 허용
+
+  if (lowDensityTurns.length > 0) {
+    console.log(`[SUMMON Density] Low density turns: ${lowDensityTurns.join(', ')}, average: ${averageDensity.toFixed(1)}`);
+  }
+
+  return { isValid, lowDensityTurns, averageDensity };
+}
+
+/**
+ * 📝 [신규] 논쟁 배경 생성 (Debate Background)
+ * Intelligence Brief를 기반으로 대화 전 독립적인 배경 요약 생성
+ */
+function generateDebateBackground(
+  intelligenceBrief: IntelligenceBrief,
+  question: string,
+  language: 'ko' | 'en'
+): string {
+  const { facts, stances, anchoredFacts, personaStances } = intelligenceBrief;
+
+  // 1. 핵심 팩트 요약 (최대 3개)
+  const keyFacts = (facts || []).slice(0, 3);
+  
+  // 2. 주요 이해관계자 입장 (최대 2개)
+  const keyStances = (personaStances || []).slice(0, 2);
+  
+  // 3. 근거 자료 (최대 2개)
+  const keyEvidence = (anchoredFacts || []).slice(0, 2);
+
+  if (language === 'ko') {
+    let background = `**📋 논쟁 배경**\n\n`;
+    
+    if (keyFacts.length > 0) {
+      background += `**핵심 사실:**\n`;
+      keyFacts.forEach((fact, i) => {
+        background += `${i + 1}. ${fact}\n`;
+      });
+      background += '\n';
+    }
+
+    if (keyStances.length > 0) {
+      background += `**당사자 입장:**\n`;
+      keyStances.forEach(stance => {
+        background += `- **${stance.personName}**: ${stance.stance}\n`;
+      });
+      background += '\n';
+    }
+
+    if (keyEvidence.length > 0) {
+      background += `**근거 자료:**\n`;
+      keyEvidence.forEach(evidence => {
+        background += `- ${evidence.text} [${evidence.sourceIndex}]\n`;
+      });
+    }
+
+    return background.trim();
+  } else {
+    let background = `**📋 Debate Background**\n\n`;
+    
+    if (keyFacts.length > 0) {
+      background += `**Key Facts:**\n`;
+      keyFacts.forEach((fact, i) => {
+        background += `${i + 1}. ${fact}\n`;
+      });
+      background += '\n';
+    }
+
+    if (keyStances.length > 0) {
+      background += `**Stakeholder Positions:**\n`;
+      keyStances.forEach(stance => {
+        background += `- **${stance.personName}**: ${stance.stance}\n`;
+      });
+      background += '\n';
+    }
+
+    if (keyEvidence.length > 0) {
+      background += `**Evidence:**\n`;
+      keyEvidence.forEach(evidence => {
+        background += `- ${evidence.text} [${evidence.sourceIndex}]\n`;
+      });
+    }
+
+    return background.trim();
+  }
 }
 
 /**
@@ -648,6 +891,15 @@ export interface SummonDebateResult {
     totalLlmCalls: number;
   };
   intelligenceBrief?: IntelligenceBrief;
+  // [신규] 밀도와 깊이 재설계 필드
+  debateBackground?: string;           // 논쟁 배경 (대화 전 독립 요약)
+  ctaMessage?: string;                  // 추가 질문 유도 메시지
+  hiddenPersonas?: string[];            // 첫 응답에서 숨겨진 페르소나 이름
+  factualDensity?: {                    // 팩트 밀도 검증 결과
+    isValid: boolean;
+    averageDensity: number;
+    lowDensityTurns: number[];
+  };
 }
 
 /**
@@ -755,6 +1007,15 @@ ${archetypeList}
 - **태그 금지:** 출력에 시스템 태그 노출 금지 (예: [Protagonist] 표시하지 말 것).
 - **논리적 흐름:** 이전 발언을 직접 참조하여 반박하거나 강화하세요.
 
+**5.1 [신규] 팩트 밀도 규칙 (Factual Density):**
+각 발언에는 반드시 **최소 2개 이상의 구체적 근거**를 포함해야 합니다:
+- **구체적 수치:** 퍼센트(%), 금액(원/달러), 인원(명/만명), 기간(월/년)
+- **고유명사:** 법안명, 기관명, 보고서명, 정책명
+- **날짜:** 정확한 일시 (예: 2025년 1월, 2024년 4분기)
+
+❌ 나쁜 예시: "경제가 어려워질 것 같습니다."
+✅ 좋은 예시: "WEF 2025 보고서에 따르면 향후 5년간 9,200만 개의 일자리가 자동화 위험에 처해 있으며[1], 한국은 일자리의 51%가 고노출군에 속합니다[2]."
+
 **6. [2.5] 출처 기반 추론 (Cited Inference):**
 - 모든 주장과 정보는 신뢰할 실제 출처에 근거해야 함.
 - 근거가 사용된 문장 끝에 **각주 번호** 표기 (예: "…합니다[1].")
@@ -817,6 +1078,15 @@ Each persona must have a distinct personality and speech style:
 - **Length:** 2-5 sentences per turn.
 - **No Tags:** No system tags in output.
 - **Logical Flow:** Directly reference previous statements to refute or reinforce.
+
+**5.1 [New] Factual Density Rule:**
+Each statement must include **at least 2 specific pieces of evidence**:
+- **Specific numbers:** Percentages (%), amounts (dollars/won), counts (people/units), timeframes (months/years)
+- **Proper nouns:** Bill names, organization names, report titles, policy names
+- **Dates:** Precise timing (e.g., January 2025, Q4 2024)
+
+❌ Bad example: "The economy will get worse."
+✅ Good example: "According to the WEF 2025 report, 92 million jobs are at risk of automation over the next 5 years[1], with 51% of Korea's workforce in high-exposure categories[2]."
 
 **6. [2.5] Cited Inference:**
 - All claims must be grounded in reliable sources.
@@ -1012,12 +1282,27 @@ Generate a SUMMON debate for this question. Respond in JSON format only.
     const citationCoverage = calculateCitationCoverage(citedDialogue);
     console.log(`[SUMMON Citation] Coverage: ${citationCoverage.coveragePercent}% (${citationCoverage.turnsWithCitations}/${citationCoverage.totalTurns} turns, ${citationCoverage.uniqueCitations} unique sources)`);
 
+    // [신규] 논쟁 배경 분리 생성 (대화 전 독립적 요약)
+    const debateBackground = generateDebateBackground(intelligenceBrief, question, language);
+    console.log(`[SUMMON Background] Generated ${debateBackground.length} chars background`);
+
+    // [신규] 첫 응답 페르소나 제한 (Interaction Value)
+    const { 
+      dialogue: limitedDialogue, 
+      ctaMessage, 
+      hiddenPersonas 
+    } = limitFirstTurnPersonas(citedDialogue, validatedPersonas, true, language);
+    
+    // [신규] 팩트 밀도 검증
+    const densityResult = validateFactualDensity(limitedDialogue);
+    console.log(`[SUMMON Density] Valid: ${densityResult.isValid}, Average: ${densityResult.averageDensity.toFixed(1)}`);
+
     return {
       question,
       domain,
       language,
       personas: validatedPersonas,
-      dialogue: citedDialogue,
+      dialogue: limitedDialogue,
       sources: validatedSources,
       realityContext: realityContext.map(r => language === 'ko' ? r.factKo : (r.factEn || r.factKo)),
       suggestedQuestions: parsed.suggestedQuestions || [],
@@ -1029,6 +1314,15 @@ Generate a SUMMON debate for this question. Respond in JSON format only.
         totalLlmCalls: costs.llmBriefCalls + 1,
       },
       intelligenceBrief,
+      // [신규] 밀도와 깊이 재설계 필드
+      debateBackground,
+      ctaMessage,
+      hiddenPersonas,
+      factualDensity: {
+        isValid: densityResult.isValid,
+        averageDensity: densityResult.averageDensity,
+        lowDensityTurns: densityResult.lowDensityTurns,
+      },
     };
 
   } catch (error) {
