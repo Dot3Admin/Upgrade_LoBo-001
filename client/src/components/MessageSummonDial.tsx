@@ -8,6 +8,7 @@ interface Persona {
   stance: 'support' | 'oppose' | 'neutral' | 'authority';
   reason?: string;
   speaker_icon?: string;
+  isPlaceholder?: boolean; // 🔥 V32.1: 투명 placeholder (dial 기하학 유지)
 }
 
 interface SummoningState {
@@ -106,24 +107,35 @@ export function MessageSummonDial({
 }: MessageSummonDialProps) {
   const orbitRotation = useMotionValue(0);
   
-  const { protagonists, others, allNodes } = useMemo(() => {
+  const { protagonists, others, allNodes, visibleCount } = useMemo(() => {
     const protags: Persona[] = [];
     const rest: Persona[] = [];
+    let visible = 0;
     
+    // 🔥 V32.3: 모든 페르소나를 분류 (placeholder 포함)
     personas.forEach(p => {
-      if (isProtagonist(p)) {
+      const isPlaceholder = p.isPlaceholder || !p.name || p.name.trim() === '';
+      
+      if (isProtagonist(p) && !isPlaceholder) {
         protags.push(p);
+        visible++;
       } else {
         rest.push(p);
+        if (!isPlaceholder) visible++;
       }
     });
     
-    const limitedProtags = protags.slice(0, 2);
+    // 🔥 V32.3: protagonist 슬롯 고정 (비어있으면 placeholder로 채움)
+    const filledProtags: Persona[] = [...protags.slice(0, 2)];
+    while (filledProtags.length < 2) {
+      filledProtags.push({ name: '', title: '', stance: 'neutral', isPlaceholder: true });
+    }
     
     return { 
-      protagonists: limitedProtags, 
+      protagonists: filledProtags, 
       others: rest, 
-      allNodes: [...limitedProtags, ...rest] 
+      allNodes: [...filledProtags, ...rest],
+      visibleCount: visible
     };
   }, [personas]);
   
@@ -132,11 +144,11 @@ export function MessageSummonDial({
   
   const writeOpinionAngle = 270;
   
+  // 🔥 V32.3: protagonist 각도 항상 고정 (placeholder 포함)
   const protagonistAngles = useMemo(() => {
-    if (protagonists.length === 0) return [];
-    if (protagonists.length === 1) return [225];
+    // 항상 2개 슬롯 유지 - placeholder와 상관없이 고정 각도 반환
     return [225, 315];
-  }, [protagonists.length]);
+  }, []);
   
   const otherAngles = useMemo(() => {
     const count = others.length;
@@ -240,11 +252,28 @@ export function MessageSummonDial({
         </OrbitNode>
 
         {protagonists.map((persona, i) => {
+          const isPlaceholder = persona.isPlaceholder || !persona.name || persona.name.trim() === '';
+          
+          // 🔥 V32.3: protagonist placeholder도 투명 렌더링
+          if (isPlaceholder) {
+            return (
+              <OrbitNode
+                key={`protagonist-placeholder-${i}`}
+                angleDeg={protagonistAngles[i]}
+                orbitRotation={orbitRotation}
+                orbitRadius={orbitRadius}
+                onClick={() => {}}
+              >
+                <div className="w-20 h-10 opacity-0" />
+              </OrbitNode>
+            );
+          }
+          
           const stanceKey = persona.stance === 'authority' ? 'authority' : persona.stance === 'oppose' ? 'oppose' : persona.stance === 'support' ? 'support' : 'neutral';
           const color = COLORS[stanceKey];
-          // 🔥 V32.0: 긴 직함 대응 - 폰트 크기 자동 조절
+          // 🔥 V32.3: 가독성 유지 - 최소 12px 보장 (text-xs = 12px)
           const titleLen = persona.title?.length || 0;
-          const titleFontSize = titleLen > 25 ? 'text-[10px]' : titleLen > 15 ? 'text-xs' : 'text-sm';
+          const titleFontSize = titleLen > 30 ? 'text-xs' : 'text-sm';
           return (
             <OrbitNode
               key={`protagonist-${persona.name}-${i}`}
@@ -254,7 +283,7 @@ export function MessageSummonDial({
               onClick={() => handleSelect(persona)}
             >
               <div
-                className="flex flex-col items-start px-4 py-2.5 rounded-xl border-2 shadow-lg max-w-[220px] ring-2 ring-yellow-400 ring-offset-2 ring-offset-black"
+                className="flex flex-col items-start px-4 py-2.5 rounded-xl border-2 shadow-lg max-w-[240px] ring-2 ring-yellow-400 ring-offset-2 ring-offset-black"
                 style={{ backgroundColor: color.bg, borderColor: color.border }}
               >
                 <span className="font-bold text-base leading-tight truncate max-w-full flex items-center gap-1" style={{ color: color.text }}>
@@ -267,11 +296,28 @@ export function MessageSummonDial({
         })}
 
         {others.map((persona, i) => {
+          const isPlaceholder = persona.isPlaceholder || !persona.name || persona.name.trim() === '';
+          
+          // 🔥 V32.2: placeholder는 각도 계산에 포함하되 투명 렌더링
+          if (isPlaceholder) {
+            return (
+              <OrbitNode
+                key={`placeholder-${i}`}
+                angleDeg={otherAngles[i]}
+                orbitRotation={orbitRotation}
+                orbitRadius={orbitRadius}
+                onClick={() => {}}
+              >
+                <div className="w-16 h-8 opacity-0" />
+              </OrbitNode>
+            );
+          }
+          
           const stanceKey = persona.stance === 'authority' ? 'authority' : persona.stance === 'oppose' ? 'oppose' : persona.stance === 'support' ? 'support' : 'neutral';
           const color = COLORS[stanceKey];
-          // 🔥 V32.0: 긴 직함 대응 - 폰트 크기 자동 조절
+          // 🔥 V32.2: 가독성 유지 - 최소 12px 보장 (text-xs = 12px)
           const titleLen = persona.title?.length || 0;
-          const titleFontSize = titleLen > 25 ? 'text-[9px]' : titleLen > 15 ? 'text-[10px]' : 'text-xs';
+          const titleFontSize = titleLen > 25 ? 'text-xs' : 'text-sm';
           return (
             <OrbitNode
               key={`other-${persona.name}-${i}`}
@@ -281,7 +327,7 @@ export function MessageSummonDial({
               onClick={() => handleSelect(persona)}
             >
               <div
-                className="flex flex-col items-start px-3 py-2 rounded-xl border-2 shadow-lg max-w-[180px]"
+                className="flex flex-col items-start px-3 py-2 rounded-xl border-2 shadow-lg max-w-[200px]"
                 style={{ backgroundColor: color.bg, borderColor: color.border }}
               >
                 <span className="font-bold text-sm leading-tight truncate max-w-full" style={{ color: color.text }}>{persona.name}</span>

@@ -888,6 +888,13 @@ export function transformResponseForCanonLock(
     console.log(`[🔒 Canon Lock] Custom 모드: 응답 변환 스킵 (원본 페르소나 보존)`);
     return removeRhythmTags(response);
   }
+  
+  // 🔥 V32.0: custom_savage 모드 - 격식체 → 구어체 변환
+  if (strictMode === 'custom_savage') {
+    console.log(`[🔥 V32.0] Custom Savage 모드: 격식체 → 구어체 변환 적용`);
+    let transformed = transformToSavageMode(response, 'ko');
+    return removeRhythmTags(transformed);
+  }
 
   let transformed = response;
 
@@ -919,6 +926,179 @@ export function transformResponseForCanonLock(
   transformed = removeRhythmTags(transformed);
   
   return transformed;
+}
+
+/**
+ * 🔥 V32.0 Persona Rampage: Savage Mode 변환
+ * 형식적인 ~입니다/합니다 → 구어체 ~야/~해로 변환
+ * 모든 대화방에서 200% 과장된 말투 적용
+ */
+export function transformToSavageMode(text: string, languageCode: 'ko' | 'en' = 'ko'): string {
+  if (languageCode !== 'ko') {
+    // 영어: 형식적 표현 제거 (I would like to → I wanna, etc.)
+    let savage = text;
+    savage = savage.replace(/I would like to/gi, "I wanna");
+    savage = savage.replace(/I am going to/gi, "I'm gonna");
+    savage = savage.replace(/It appears that/gi, "Look,");
+    savage = savage.replace(/In my opinion,?\s*/gi, "");
+    savage = savage.replace(/I believe that/gi, "");
+    savage = savage.replace(/It seems like/gi, "");
+    savage = savage.replace(/To be honest,?\s*/gi, "");
+    savage = savage.replace(/As a matter of fact,?\s*/gi, "");
+    return savage;
+  }
+  
+  let savage = text;
+  
+  // 🔥 V32.4: 확장된 불규칙동사 매핑 + 습니다/습니까 범용 처리
+  
+  // === 1단계: ㅂ불규칙 (먼저 처리 - 가장 복잡한 패턴) ===
+  // 습니다 형태
+  savage = savage.replace(/돕습니다/g, '도와');
+  savage = savage.replace(/굽습니다/g, '구워');
+  savage = savage.replace(/눕습니다/g, '누워');
+  savage = savage.replace(/줍습니다/g, '주워');
+  savage = savage.replace(/춥습니다/g, '추워');
+  savage = savage.replace(/덥습니다/g, '더워');
+  savage = savage.replace(/어렵습니다/g, '어려워');
+  savage = savage.replace(/쉽습니다/g, '쉬워');
+  savage = savage.replace(/무겁습니다/g, '무거워');
+  savage = savage.replace(/가볍습니다/g, '가벼워');
+  savage = savage.replace(/아름답습니다/g, '아름다워');
+  savage = savage.replace(/즐겁습니다/g, '즐거워');
+  savage = savage.replace(/괴롭습니다/g, '괴로워');
+  savage = savage.replace(/부럽습니다/g, '부러워');
+  savage = savage.replace(/새롭습니다/g, '새로워');
+  
+  // 니다 형태 (ㅂ받침 + 니다)
+  savage = savage.replace(/돕니다/g, '도와');
+  savage = savage.replace(/굽니다/g, '구워');
+  savage = savage.replace(/눕니다/g, '누워');
+  savage = savage.replace(/줍니다/g, '주워');
+  savage = savage.replace(/춥니다/g, '추워');
+  savage = savage.replace(/덥니다/g, '더워');
+  savage = savage.replace(/어렵니다/g, '어려워');
+  savage = savage.replace(/쉽니다/g, '쉬워');
+  savage = savage.replace(/무겁니다/g, '무거워');
+  savage = savage.replace(/가볍니다/g, '가벼워');
+  savage = savage.replace(/아름답니다/g, '아름다워');
+  
+  // 습니까 형태
+  savage = savage.replace(/돕습니까/g, '도와?');
+  savage = savage.replace(/어렵습니까/g, '어려워?');
+  savage = savage.replace(/무겁습니까/g, '무거워?');
+  
+  // === 2단계: 정규 ㅂ받침 동사 ===
+  savage = savage.replace(/갑니다/g, '가');
+  savage = savage.replace(/옵니다/g, '와');
+  savage = savage.replace(/봅니다/g, '봐');
+  savage = savage.replace(/잡습니다/g, '잡아');
+  savage = savage.replace(/업습니다/g, '없어');
+  savage = savage.replace(/입습니다/g, '입어');
+  
+  // === 3단계: ㄷ불규칙 ===
+  savage = savage.replace(/듣습니다/g, '들어');
+  savage = savage.replace(/묻습니다/g, '물어');
+  savage = savage.replace(/걷습니다/g, '걸어');
+  savage = savage.replace(/싣습니다/g, '실어');
+  
+  // === 4단계: ㅅ불규칙 ===
+  savage = savage.replace(/짓습니다/g, '지어');
+  savage = savage.replace(/낫습니다/g, '나아');
+  savage = savage.replace(/붓습니다/g, '부어');
+  savage = savage.replace(/젓습니다/g, '저어');
+  
+  // === 5단계: 르불규칙 ===
+  savage = savage.replace(/모릅니다/g, '몰라');
+  savage = savage.replace(/다릅니다/g, '달라');
+  savage = savage.replace(/빠릅니다/g, '빨라');
+  savage = savage.replace(/부릅니다/g, '불러');
+  savage = savage.replace(/오릅니다/g, '올라');
+  savage = savage.replace(/이릅니다/g, '일러');
+  
+  // === 6단계: 하다/되다/이다류 ===
+  savage = savage.replace(/합니다/g, '해');
+  savage = savage.replace(/합니까/g, '하냐');
+  savage = savage.replace(/됩니다/g, '돼');
+  savage = savage.replace(/됩니까/g, '되냐');
+  savage = savage.replace(/입니다/g, '야');
+  savage = savage.replace(/입니까/g, '이냐');
+  savage = savage.replace(/생각합니다/g, '생각해');
+  savage = savage.replace(/생각합니까/g, '생각하냐');
+  savage = savage.replace(/필요합니다/g, '필요해');
+  savage = savage.replace(/중요합니다/g, '중요해');
+  savage = savage.replace(/원합니다/g, '원해');
+  
+  // === 7단계: 과거형 ===
+  savage = savage.replace(/했습니다/g, '했어');
+  savage = savage.replace(/했습니까/g, '했냐');
+  savage = savage.replace(/됐습니다/g, '됐어');
+  savage = savage.replace(/됐습니까/g, '됐냐');
+  savage = savage.replace(/봤습니다/g, '봤어');
+  savage = savage.replace(/왔습니다/g, '왔어');
+  savage = savage.replace(/갔습니다/g, '갔어');
+  savage = savage.replace(/먹었습니다/g, '먹었어');
+  savage = savage.replace(/마셨습니다/g, '마셨어');
+  
+  // === 8단계: 있다/없다/같다류 ===
+  savage = savage.replace(/있습니다/g, '있어');
+  savage = savage.replace(/있습니까/g, '있냐');
+  savage = savage.replace(/없습니다/g, '없어');
+  savage = savage.replace(/없습니까/g, '없냐');
+  savage = savage.replace(/같습니다/g, '같아');
+  savage = savage.replace(/같습니까/g, '같냐');
+  savage = savage.replace(/겠습니다/g, '겠어');
+  
+  // === 9단계: 일반 동사 (열린 음절 → 아, 닫힌 음절 → 어) ===
+  savage = savage.replace(/삽니다/g, '살아');
+  savage = savage.replace(/먹습니다/g, '먹어');
+  savage = savage.replace(/마십니다/g, '마셔');
+  savage = savage.replace(/압니다/g, '알아');
+  savage = savage.replace(/봅니다/g, '봐');
+  savage = savage.replace(/줍니다/g, '줘');
+  savage = savage.replace(/놉니다/g, '놀아');
+  savage = savage.replace(/웁니다/g, '울어');
+  
+  // === 10단계: 습니다만/습니까 범용 변환 ===
+  savage = savage.replace(/습니다만/g, '지만');
+  savage = savage.replace(/습니까만/g, '냐고 하지만');
+  savage = savage.replace(/습니까/g, '냐');
+  
+  // === 11단계: 일반 습니다 fallback → 어 ===
+  savage = savage.replace(/습니다/g, '어');
+  
+  // === 12단계: 요체 → 반말 ===
+  savage = savage.replace(/해요/g, '해');
+  savage = savage.replace(/돼요/g, '돼');
+  savage = savage.replace(/어요/g, '어');
+  savage = savage.replace(/아요/g, '아');
+  savage = savage.replace(/죠/g, '지');
+  savage = savage.replace(/네요/g, '네');
+  savage = savage.replace(/군요/g, '군');
+  savage = savage.replace(/나요/g, '냐');
+  savage = savage.replace(/까요/g, '까');
+  savage = savage.replace(/거예요/g, '거야');
+  savage = savage.replace(/이에요/g, '야');
+  savage = savage.replace(/예요/g, '야');
+  
+  // === 13단계: 존칭/높임 제거 ===
+  savage = savage.replace(/주세요/g, '줘');
+  savage = savage.replace(/하세요/g, '해');
+  savage = savage.replace(/하십시오/g, '해');
+  savage = savage.replace(/주십시오/g, '줘');
+  savage = savage.replace(/드립니다/g, '줄게');
+  savage = savage.replace(/드릴게요/g, '줄게');
+  
+  // === 14단계: 백과사전 톤 제거 ===
+  savage = savage.replace(/^그것은\s+/gm, '');
+  savage = savage.replace(/^이것은\s+/gm, '');
+  savage = savage.replace(/^무엇보다\s+/gm, '');
+  savage = savage.replace(/^기본적으로\s+/gm, '');
+  savage = savage.replace(/제 생각에는\s*/g, '');
+  savage = savage.replace(/솔직히 말해서\s*/g, '');
+  
+  console.log(`[🔥 V32.4 Savage Mode] 확장 불규칙동사 매핑 격식체 → 구어체 변환 완료`);
+  return savage;
 }
 
 // 🧹 리듬태그 제거 함수 (사용자에게 보이지 않도록)

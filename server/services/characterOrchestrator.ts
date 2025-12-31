@@ -7,6 +7,7 @@
  */
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { transformToSavageMode } from '../canonLockTransformer';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -43,6 +44,7 @@ export interface SuggestionChip {
   isExisting: boolean;
   isParticipant?: boolean;  // Phase 5: 대화에 참여한 이해관계자 여부
   archetypeId?: string;     // Phase 5: 아키타입 ID
+  isPlaceholder?: boolean;  // 🔥 V32.1: 투명 placeholder 표시 (dial 기하학 유지)
   // Phase 5: 동일 아키타입의 추가 참여자 (primary 외 secondary speakers)
   additionalParticipants?: Array<{
     name: string;
@@ -177,13 +179,33 @@ export function expandSuggestionChipsTo12(
     }
   }
   
-  // 🔥 V32.0: 빈 슬롯에 Generic Role placeholder 채우기 완전 제거!
-  // LLM이 생성한 구체적인 직함만 사용, 빈 슬롯은 그대로 비워둠
-  // 이전 로직: archetype label로 빈 슬롯 채움 → Generic Role 문제 발생
-  // 새 로직: 실제 참여자만 표시 (12개 강제 확장 안 함)
-  const emptySlotCount = CANONICAL_ARCHETYPES_CALLNASK.filter(id => !archetypeToChip.has(id)).length;
-  if (emptySlotCount > 0) {
-    console.log(`[🔥 V32.0] ${emptySlotCount}개 빈 슬롯 - Generic Role placeholder 제거됨 (LLM 직함만 사용)`);
+  // 🔥 V32.1: 빈 슬롯은 투명 placeholder로 채움 (dial 기하학 유지)
+  // Generic Role 대신 isPlaceholder=true로 표시하여 UI에서 숨김 처리
+  let placeholderCount = 0;
+  for (const archetypeId of CANONICAL_ARCHETYPES_CALLNASK) {
+    if (archetypeToChip.has(archetypeId)) {
+      continue;
+    }
+    
+    const desc = ARCHETYPE_DESCRIPTIONS_CALLNASK[archetypeId];
+    
+    // 🔥 V32.1: 투명 placeholder - UI에서 보이지 않지만 slot은 차지
+    archetypeToChip.set(archetypeId, {
+      name: '', // 빈 이름
+      title: '', // 빈 직함
+      reason: '',
+      stance: desc.stance,
+      speaker_icon: '',
+      isExisting: false,
+      isParticipant: false,
+      archetypeId: archetypeId,
+      isPlaceholder: true, // 🔥 NEW: 투명 placeholder 표시
+    } as SuggestionChip);
+    placeholderCount++;
+  }
+  
+  if (placeholderCount > 0) {
+    console.log(`[🔥 V32.1] ${placeholderCount}개 투명 placeholder 생성 (dial 기하학 유지)`);
   }
   
   // 4단계: 결과 배열 생성 (아키타입 순서 + overflow 칩)
@@ -705,12 +727,14 @@ async function generateDebateDialogue(
       return { chatLog: getDefaultDialogue(ticker, language), suggestedQuestions: [] };
     }
 
+    // 🔥 V32.0: Savage Mode 적용 - 격식체 → 구어체 변환
     const chatLog = parsed.chat_log.map((entry: any) => ({
       speaker: entry.speaker || 'Unknown',
       role: entry.role || 'Participant',
-      text: entry.text || '',
+      text: transformToSavageMode(entry.text || '', language),
       emotion: validateEmotion(entry.emotion)
     }));
+    console.log(`[🔥 V32.0] Savage Mode 변환 적용: ${chatLog.length}개 메시지`);
 
     // 🆕 Parse suggested questions from LLM response
     const suggestedQuestions = Array.isArray(parsed.suggestedQuestions) 
