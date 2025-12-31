@@ -21,13 +21,14 @@ Key features include:
 -   **Internationalization**: Full multilingual support for UI and AI responses with intelligent language detection and persona localization.
 -   **AI Response Enhancement**: Advanced conversational diversity, context-aware personalization, robust multi-turn conversation handling, caching, and temporal context injection.
 -   **RAG System with Semantic Search**: Employs embedding-based vector search (PostgreSQL `pgvector`), hybrid search, token optimization, Smart TTL, and a One-Shot Adaptive RAG architecture with an Entity Profile database.
--   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features V28.0 "Global Hybrid & Click-bait Master" debate system:
-    - **[1. Identity Mapping: Hybrid Reality]**: Public figures use real names + 200% voice mimicry; Functional roles (anonymous) use "The guy/woman who..." click-bait style titles. NO 'expert' or 'witness'. Internal acting directives never exposed in output
-    - **[2. Fact-First Crushing]**: First sentence crushes with core data as "attack ammo". [n] citations mandatory
-    - **[3. Extreme Emotion Filter (0 or 100)]**: Savage (soul-crushing roast), Devotion (blind loyalty), Despair (victimhood), Arrogance (elitist fact-dropping). NO middle ground!
-    - **[4. Keep Digging Hook]**: After Savage Trio (protagonist/antagonist/jester/authority), list remaining 9 personas in "The guy who..." style to provoke user digging
-    - **Click-bait Title Examples**: KO: "녹취 주파수까지 다 따버린 분석가", "비명을 들었다는 목격자" / EN: "The analyst who decoded the voice frequency", "The neighbor who heard the scream"
-    - **6 Prompt Locations**: searchClient.ts, characterOrchestrator.ts (KO/EN), orchestratorService.ts
+-   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features V29.0 "Hyper-Targeting & UI Overwrite" debate system:
+    - **[1. Top-Tier Priority] Forced Stakeholder Placement**: Speaker 1 = The Subject (controversy's main character), Speaker 2 = The Challenger (strongest opponent), Speaker 3 = The Affected (core stakeholder who gains/loses most)
+    - **[2. UI Overwrite]**: ALL 12 persona titles use "~한 녀석/놈" or "The guy who..." click-bait style. NO boring labels like 'Innovator', 'Expert', 'Witness'
+    - **[3. Strict Savage Tone]**: First sentence MUST crush with **numbers + dates** + [n] citations. Example: "2024년 4월 25일, 내가 푸른색 티셔츠 입고 팩트 깠던 거 다 잊었어?[1]"
+    - **[4. Language Check]**: 1% of formal robot-speak ("유감스럽지만", "생각합니다", "~입니다/합니다") = LOGIC FAILURE. Must inject parody insults, memes, slang
+    - **[5. Extreme Emotion Filter (0 or 100)]**: Savage/Devotion/Despair/Arrogance - NO middle ground!
+    - **[6. Keep Digging Hook]**: Final speaker provokes with "이게 다가 아니다", remaining_personas array with 9 click-bait personas
+    - **11 Prompt Locations across 6 files**: searchClient.ts (3), characterOrchestrator.ts (2), summonDebateEngine.ts (2), trinityEngine.ts (2), orchestratorService.ts (1), turnBasedScenario.ts (1)
 -   **SUMMON "Podcast Edition"**: A Node-based Search Engine simulating a podcast studio with dynamic NODE orchestration and evidence-based grounding.
 -   **SUMMON Debate Engine**: Features dynamic stakeholder casting, strict A-B-A-B-C turn-taking, system tag removal, and Intelligence Brief-based logical argumentation flow.
 -   **SUMMON Phase 2 Data Orchestrator**: Intelligent data integration with cost-defense strategy and enhanced SWR, context-driven SWR, tiered search optimization, and enhanced Intelligence Briefing with fact mapping and persona stance anchoring.
