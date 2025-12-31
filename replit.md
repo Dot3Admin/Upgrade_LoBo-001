@@ -22,9 +22,11 @@ Key features include:
 -   **AI Response Enhancement**: Advanced conversational diversity, context-aware personalization, robust multi-turn conversation handling, caching, and temporal context injection.
 -   **RAG System with Semantic Search**: Employs embedding-based vector search (PostgreSQL `pgvector`), hybrid search, token optimization, Smart TTL, and a One-Shot Adaptive RAG architecture with Entity Profile database.
 -   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture.
-    - **[Phase 5] 12-Persona Pool**: Exactly 12 suggestion chips output in canonical archetype order (protagonist, antagonist, mediator, expert, citizen, insider, outsider, disruptor, traditionalist, pragmatist, idealist, observer). VIP archetypes (BULL, BEAR, ANCHOR, CEO, TRADER, GUEST) map to Phase 5 archetypes.
+    - **[V12.0] Dynamic 12-Persona Pool**: All 12 personas receive realistic, context-specific titles from Intelligence Brief analysis (e.g., "IEEE 기술역사위원회 학술위원" instead of "전문가"). Enforces 9:3 high-authority/anonymous ratio.
+    - **[V12.0] Strict Fact-First Anchoring**: Every statement's first sentence must start with numbers/dates/institutions; abstract openings ("내 생각에는") banned. Minimum 400 characters per response for high density.
+    - **[V12.0] ###PERSONAS### Block Parsing**: LLM generates 9-10 waiting personas in separate block with format `[name::title::icon::role::stance]`; parsed and merged with 2-3 active speakers for complete 12-chip pool.
     - **Primary/Secondary Structure**: First participant per archetype becomes primary chip; additional participants stored in `additionalParticipants` array for UI rendering.
-    - **`isParticipant` Flags**: Each chip has `isParticipant: true/false` to distinguish active speakers from placeholder personas.
+    - **`isParticipant` Flags**: Each chip has `isParticipant: true/false` to distinguish active speakers from waiting personas. Flags preserved through entire pipeline (searchClient → routes → characterOrchestrator).
 -   **SUMMON "Podcast Edition"**: A Node-based Search Engine simulating a podcast studio with dynamic NODE orchestration, evidence-based grounding, and analytics tracking.
 -   **SUMMON Debate Engine (Phase 3 Complete)**:
     - **[2.1] Dynamic Stakeholder Casting**: Conflict axis identification + optimal A/B persona selection from Intelligence Brief and Persona DB. Excludes generic observers.
