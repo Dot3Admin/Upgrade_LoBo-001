@@ -33,6 +33,186 @@ import { getMarketData, checkOutperformance, isSurging } from '../services/marke
 import { storage } from '../storage.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 🌐 V38.0: Multi-Language Prompt Templates (Language-Neutral Output)
+// All debate output (background, responses, UI text) matches input language
+// ═══════════════════════════════════════════════════════════════════════════
+
+interface LanguagePromptTemplates {
+  anchorPromptSimulation: (question: string, protagonists: string, conflictA: string, conflictB: string, context: string) => string;
+  anchorPromptReal: (question: string, protagonists: string, conflictA: string, conflictB: string, context: string) => string;
+  anchorFallbackSimulation: (conflictA: string, conflictB: string) => string;
+  anchorFallbackReal: (conflictA: string, conflictB: string) => string;
+  perspectiveDesc: (name: string) => string;
+  critic: string;
+  noSearchResults: string;
+  stakeholderHeader: (protagonists: string, conflictA: string, conflictB: string) => string;
+}
+
+const LANGUAGE_TEMPLATES: Record<string, LanguagePromptTemplates> = {
+  ko: {
+    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `당신은 지식 해설자입니다. 아래 질문은 가상 시뮬레이션입니다.
+
+질문: "${question}"
+핵심 당사자: ${protagonists}
+대립 구도: ${conflictA} vs ${conflictB}
+참고 자료:
+${context || '(검색 결과 없음)'}
+
+다음 형식으로 **정확히 3문장의 줄글**을 작성하세요:
+1. 🔥 **첫 문장**: "이것은 **${conflictA}**와(과) **${conflictB}**의 가치관 대립입니다." 형태로 시작
+2. 등장 인물들의 사회적/역사적 배경과 왜 이들의 대화가 흥미로운지
+3. 현재 맥락에서 이 대립이 갖는 의미
+
+⚠️ 절대로 검색 결과 목록을 나열하지 마세요.
+⚠️ 주식, 시세, 가격 정보는 언급하지 마세요.
+⚠️ "시청자", "전문가" 같은 모호한 표현 금지!`,
+    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `당신은 지식 해설자입니다.
+
+질문: "${question}"
+핵심 당사자: ${protagonists || '(추출 실패)'}
+${conflictA && conflictB ? `대립 구도: ${conflictA} vs ${conflictB}` : ''}
+참고 자료:
+${context || '(검색 결과 없음)'}
+
+다음 형식으로 **정확히 3문장의 줄글**을 작성하세요:
+1. 🔥 **첫 문장**: 이 주제의 핵심 대립 구도를 명시 (누구 vs 누구, 어떤 가치관 충돌인지)
+2. 관련된 사회적/기술적 배경
+3. 현재 맥락에서 왜 이 논쟁이 중요한지
+
+⚠️ 절대로 검색 결과 목록을 나열하지 마세요.
+⚠️ "시청자", "전문가", "일반인" 같은 모호한 표현 금지!`,
+    anchorFallbackSimulation: (conflictA, conflictB) => 
+      `이것은 **${conflictA}**와(과) **${conflictB}**의 가치관 대립입니다. 두 인물의 철학과 관점이 충돌하는 가상 대화를 통해 서로 다른 시각을 탐구합니다. 이를 통해 우리는 이 주제를 더 깊이 이해할 수 있습니다.`,
+    anchorFallbackReal: (conflictA, conflictB) => 
+      `${conflictA && conflictB ? `이것은 **${conflictA}**와(과) **${conflictB}**의 대립입니다. ` : ''}이 주제는 현재 많은 논쟁을 불러일으키고 있습니다. 아래에서 각 당사자의 관점을 살펴보겠습니다.`,
+    perspectiveDesc: (name) => `${name}의 관점에서 더 들어보기`,
+    critic: '비평가',
+    noSearchResults: '(검색 결과 없음)',
+    stakeholderHeader: (protagonists, conflictA, conflictB) => `
+🔒 **[V10.5 당사자 중심 대립 토론 - 엑스트라 난입 엄격 차단!]**
+⚠️ 이 토론의 핵심 당사자: ${protagonists}
+⚠️ 대립 구도: **${conflictA}** vs **${conflictB}**
+
+✅ 허용: 위 당사자들만 발언 (최대 3명)
+❌ 금지: 시청자, 전문가, 일반인, 연예인, 투자자 등 모호한 캐릭터
+❌ 금지: 4명 이상 등장, 무관한 인물 난입
+❌ 금지: CNBC 앵커, 뉴스 진행자, 패널 캐릭터
+
+💡 각 발언에는 반드시 참고한 소스 번호 [n]을 인라인으로 표기하세요!`,
+  },
+  en: {
+    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `You are a knowledge commentator. The question below is a hypothetical simulation.
+
+Question: "${question}"
+Key Stakeholders: ${protagonists}
+Conflict: ${conflictA} vs ${conflictB}
+Reference Materials:
+${context || '(No search results)'}
+
+Write **exactly 3 sentences** in the following format:
+1. 🔥 **First sentence**: Start with "This is a clash of values between **${conflictA}** and **${conflictB}**."
+2. The social/historical background of the figures and why their conversation is interesting
+3. The significance of this conflict in the current context
+
+⚠️ Never list search results.
+⚠️ Do not mention stock prices or market data.
+⚠️ Avoid vague terms like "viewers" or "experts"!`,
+    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `You are a knowledge commentator.
+
+Question: "${question}"
+Key Stakeholders: ${protagonists || '(Not identified)'}
+${conflictA && conflictB ? `Conflict: ${conflictA} vs ${conflictB}` : ''}
+Reference Materials:
+${context || '(No search results)'}
+
+Write **exactly 3 sentences** in the following format:
+1. 🔥 **First sentence**: Clarify the core conflict (who vs who, what values clash)
+2. Relevant social/technical background
+3. Why this debate matters in the current context
+
+⚠️ Never list search results.
+⚠️ Avoid vague terms like "viewers", "experts", or "general public"!`,
+    anchorFallbackSimulation: (conflictA, conflictB) => 
+      `This is a clash of values between **${conflictA}** and **${conflictB}**. Through this hypothetical conversation where their philosophies collide, we explore different perspectives. This helps us understand the topic more deeply.`,
+    anchorFallbackReal: (conflictA, conflictB) => 
+      `${conflictA && conflictB ? `This is a confrontation between **${conflictA}** and **${conflictB}**. ` : ''}This topic is currently generating significant debate. Below, we examine each party's perspective.`,
+    perspectiveDesc: (name) => `Hear more from ${name}'s perspective`,
+    critic: 'Critics',
+    noSearchResults: '(No search results)',
+    stakeholderHeader: (protagonists, conflictA, conflictB) => `
+🔒 **[V10.5 Stakeholder-Focused Debate - Strict Extra Character Block!]**
+⚠️ Key stakeholders in this debate: ${protagonists}
+⚠️ Conflict: **${conflictA}** vs **${conflictB}**
+
+✅ Allowed: Only the above stakeholders may speak (max 3)
+❌ Forbidden: Viewers, experts, general public, celebrities, investors, or vague characters
+❌ Forbidden: More than 4 speakers, unrelated character intrusion
+❌ Forbidden: CNBC anchors, news hosts, panel characters
+
+💡 Each statement must include inline source citations [n]!`,
+  },
+  ja: {
+    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `あなたは知識解説者です。以下の質問は仮想シミュレーションです。
+
+質問: "${question}"
+主要当事者: ${protagonists}
+対立構図: ${conflictA} vs ${conflictB}
+参考資料:
+${context || '(検索結果なし)'}
+
+以下の形式で**正確に3文**を書いてください：
+1. 🔥 **最初の文**: 「これは**${conflictA}**と**${conflictB}**の価値観の対立です。」で始める
+2. 登場人物の社会的/歴史的背景と、なぜ彼らの対話が興味深いのか
+3. 現在の文脈でこの対立が持つ意味
+
+⚠️ 検索結果リストは絶対に列挙しないでください。
+⚠️ 株価や市場データには言及しないでください。
+⚠️ 「視聴者」「専門家」などの曖昧な表現は禁止！`,
+    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `あなたは知識解説者です。
+
+質問: "${question}"
+主要当事者: ${protagonists || '(抽出失敗)'}
+${conflictA && conflictB ? `対立構図: ${conflictA} vs ${conflictB}` : ''}
+参考資料:
+${context || '(検索結果なし)'}
+
+以下の形式で**正確に3文**を書いてください：
+1. 🔥 **最初の文**: この話題の核心的対立構図を明示（誰 vs 誰、どんな価値観の衝突か）
+2. 関連する社会的/技術的背景
+3. 現在の文脈でなぜこの論争が重要なのか
+
+⚠️ 検索結果リストは絶対に列挙しないでください。
+⚠️ 「視聴者」「専門家」「一般人」などの曖昧な表現は禁止！`,
+    anchorFallbackSimulation: (conflictA, conflictB) => 
+      `これは**${conflictA}**と**${conflictB}**の価値観の対立です。二人の哲学と視点が衝突する仮想対話を通じて、異なる視点を探求します。これにより、このテーマをより深く理解することができます。`,
+    anchorFallbackReal: (conflictA, conflictB) => 
+      `${conflictA && conflictB ? `これは**${conflictA}**と**${conflictB}**の対立です。` : ''}このテーマは現在多くの議論を呼んでいます。以下で各当事者の視点を見ていきましょう。`,
+    perspectiveDesc: (name) => `${name}の視点からもっと聞く`,
+    critic: '批評家',
+    noSearchResults: '(検索結果なし)',
+    stakeholderHeader: (protagonists, conflictA, conflictB) => `
+🔒 **[V10.5 当事者中心討論 - エキストラ乱入厳格禁止！]**
+⚠️ この討論の主要当事者: ${protagonists}
+⚠️ 対立構図: **${conflictA}** vs **${conflictB}**
+
+✅ 許可: 上記の当事者のみ発言可能（最大3名）
+❌ 禁止: 視聴者、専門家、一般人、芸能人、投資家など曖昧なキャラクター
+❌ 禁止: 4人以上の登場、無関係な人物の乱入
+❌ 禁止: CNBCアンカー、ニュース進行者、パネルキャラクター
+
+💡 各発言には必ず参照ソース番号 [n] をインラインで表記してください！`,
+  },
+};
+
+/**
+ * 🌐 V38.0: Get language templates with fallback to English
+ */
+function getLanguageTemplates(languageCode: string): LanguagePromptTemplates {
+  const normalizedLang = languageCode?.toLowerCase()?.substring(0, 2) || 'en';
+  return LANGUAGE_TEMPLATES[normalizedLang] || LANGUAGE_TEMPLATES['en'];
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // 🎯 Step 82 v5: Reactive Rate Limiter (사전 대기 없음, 429 발생 시에만 백오프)
 // 첫 검색부터 즉시 실행, 429 에러 발생 시에만 지수적 백오프 적용
 // ═══════════════════════════════════════════════════════════════════════════
@@ -6705,6 +6885,8 @@ Start the debate now. Always end each statement with "|||"!`;
     
     // 🎭 Step 181: turns에서 고유 speaker 추출하여 suggestion_chips 생성
     // Phase 5: stance 필드 포함하여 12개 확장 지원
+    // 🌐 V38.0: Multi-language perspective descriptions
+    const langTemplatesInitial = getLanguageTemplates(userLanguage);
     const seenSpeakers = new Set<string>();
     const suggestionChips: SuggestionChip[] = [];
     for (const turn of processedTurns) {
@@ -6729,14 +6911,14 @@ Start the debate now. Always end each statement with "|||"!`;
         name: turn.name,
         title: turn.speaker_title || turn.role || '',
         action: 'more_info',
-        desc: `${turn.name}의 관점에서 더 들어보기`,
+        desc: langTemplatesInitial.perspectiveDesc(turn.name),  // 🌐 V38.0: Multi-language
         stance: stance, // Phase 5: stance 필드 추가
         speaker_icon: turn.speaker_icon || '',
         isExisting: false,
         reason: turn.role || '',
       });
     }
-    console.log(`[🎭 Step 181] Extracted ${suggestionChips.length} unique speakers with stance from processedTurns`);
+    console.log(`[🎭 Step 181] Extracted ${suggestionChips.length} unique speakers with stance from processedTurns (lang=${userLanguage})`);
     
     const scenario: DebateScenario = {
       analysis: {
@@ -8138,7 +8320,7 @@ stance 값: support, oppose, neutral, authority 중 하나
         name: turn.name,
         title: turn.speaker_title || turn.role || '',
         action: 'more_info',
-        desc: `${turn.name}의 관점에서 더 들어보기`,
+        desc: langTemplates.perspectiveDesc(turn.name),  // 🌐 V38.0: Multi-language
         stance: stanceFallback, // Phase 5: stance 필드 추가
         speaker_icon: turn.speaker_icon || '',
         isExisting: false,
@@ -8165,7 +8347,7 @@ stance 값: support, oppose, neutral, authority 중 하나
           name: persona.name,
           title: persona.title,
           action: 'more_info',
-          desc: `${persona.name}의 관점에서 더 들어보기`,
+          desc: langTemplates.perspectiveDesc(persona.name),  // 🌐 V38.0: Multi-language
           stance: stanceMapping[persona.stance] || 'neutral',
           speaker_icon: persona.icon || '💬',
           isExisting: false,
@@ -8258,26 +8440,36 @@ stance 값: support, oppose, neutral, authority 중 하나
       .filter(e => e && e.length >= 2 && !stopWords.some(sw => e.toLowerCase().includes(sw.toLowerCase())))
       .slice(0, 3); // 🎯 V10.5: 최대 3명 고정
     
-    // 🎯 V10.5: 대립 구도 설정 (A vs B)
+    // 🌐 V38.0: Get language templates for multi-language output (moved up for early use)
+    const langTemplates = getLanguageTemplates(userLanguage);
+    
+    // 🎯 V10.5: 대립 구도 설정 (A vs B) - 🌐 V38.0: Multi-language critic fallback
     if (extractedProtagonists.length >= 2) {
       conflictPartyA = extractedProtagonists[0];
       conflictPartyB = extractedProtagonists[1];
     } else if (extractedProtagonists.length === 1) {
       conflictPartyA = extractedProtagonists[0];
-      conflictPartyB = '비평가';  // 단일 인물일 경우 반대 세력을 일반화
+      conflictPartyB = langTemplates.critic;  // 🌐 V38.0: Language-specific critic fallback
     }
     
     console.log(`[🎯 V10.5] 당사자 추출: ${extractedProtagonists.join(', ')}`);
-    console.log(`[🎯 V10.5] 대립 구도: ${conflictPartyA} vs ${conflictPartyB}`);
+    console.log(`[🎯 V10.5] 대립 구도: ${conflictPartyA} vs ${conflictPartyB} (lang=${userLanguage})`);
     
     // [3] 가상 시나리오일 경우 모든 턴 metadata를 inferred로 강제 + referenceSources 연결
+    // 🌐 V38.0: Multi-language inference notes
     if (isSimulation) {
+      const inferenceNoteTemplate = userLanguage === 'ko' 
+        ? (refs: number[]) => `이 추론은 [${refs.join(', ')}]번 소스의 인물 성향 데이터를 참고했습니다.`
+        : userLanguage === 'ja'
+        ? (refs: number[]) => `この推論は[${refs.join(', ')}]番ソースの人物傾向データを参考にしました。`
+        : (refs: number[]) => `This inference references persona data from source(s) [${refs.join(', ')}].`;
+      
       for (const turn of turns) {
         if (turn.metadata) {
           const originalRefs = turn.metadata.referenceSources || [];
           turn.metadata.type = 'inferred';
           if (originalRefs.length > 0) {
-            turn.metadata.inferenceNotes = `이 추론은 [${originalRefs.join(', ')}]번 소스의 인물 성향 데이터를 참고했습니다.`;
+            turn.metadata.inferenceNotes = inferenceNoteTemplate(originalRefs);
           }
         } else {
           turn.metadata = { type: 'inferred' };
@@ -8285,23 +8477,14 @@ stance 값: support, oppose, neutral, authority 중 하나
       }
     }
     
-    // 🎯 V10.5: 2~3인 고정 헤더 (엑스트라 난입 차단 강화)
+    // 🎯 V10.5: 2~3인 고정 헤더 (엑스트라 난입 차단 강화) - 🌐 V38.0: Multi-language
     const stakeholderEnforcementHeader = extractedProtagonists.length > 0
-      ? `
-🔒 **[V10.5 당사자 중심 대립 토론 - 엑스트라 난입 엄격 차단!]**
-⚠️ 이 토론의 핵심 당사자: ${extractedProtagonists.join(', ')}
-⚠️ 대립 구도: **${conflictPartyA}** vs **${conflictPartyB}**
-
-✅ 허용: 위 당사자들만 발언 (최대 3명)
-❌ 금지: 시청자, 전문가, 일반인, 연예인, 투자자 등 모호한 캐릭터
-❌ 금지: 4명 이상 등장, 무관한 인물 난입
-❌ 금지: CNBC 앵커, 뉴스 진행자, 패널 캐릭터
-
-💡 각 발언에는 반드시 참고한 소스 번호 [n]을 인라인으로 표기하세요!`
+      ? langTemplates.stakeholderHeader(extractedProtagonists.join(', '), conflictPartyA, conflictPartyB)
       : '';
     
     // ═══════════════════════════════════════════════════════════════════════════════
     // 🎯 V10.5: anchorTeaser LLM 생성 (대립 구도 명시 + "A vs B" 형식)
+    // 🌐 V38.0: Multi-language prompt templates
     // ═══════════════════════════════════════════════════════════════════════════════
     let anchorTeaser = '';
     try {
@@ -8311,38 +8494,10 @@ stance 값: support, oppose, neutral, authority 중 하나
       // 검색 결과에서 맥락 추출
       const contextSnippets = searchResults.slice(0, 5).map(r => r.snippet || '').filter(s => s.length > 20).join('\n');
       
+      // 🌐 V38.0: Use language-specific prompt templates
       const anchorPrompt = isSimulation
-        ? `당신은 지식 해설자입니다. 아래 질문은 가상 시뮬레이션입니다.
-
-질문: "${question}"
-핵심 당사자: ${extractedProtagonists.join(', ')}
-대립 구도: ${conflictPartyA} vs ${conflictPartyB}
-참고 자료:
-${contextSnippets || '(검색 결과 없음)'}
-
-다음 형식으로 **정확히 3문장의 줄글**을 작성하세요:
-1. 🔥 **첫 문장**: "이것은 **${conflictPartyA}**와(과) **${conflictPartyB}**의 가치관 대립입니다." 형태로 시작
-2. 등장 인물들의 사회적/역사적 배경과 왜 이들의 대화가 흥미로운지
-3. 현재 맥락에서 이 대립이 갖는 의미
-
-⚠️ 절대로 검색 결과 목록을 나열하지 마세요.
-⚠️ 주식, 시세, 가격 정보는 언급하지 마세요.
-⚠️ "시청자", "전문가" 같은 모호한 표현 금지!`
-        : `당신은 지식 해설자입니다.
-
-질문: "${question}"
-핵심 당사자: ${extractedProtagonists.join(', ') || '(추출 실패)'}
-${conflictPartyA && conflictPartyB ? `대립 구도: ${conflictPartyA} vs ${conflictPartyB}` : ''}
-참고 자료:
-${contextSnippets || '(검색 결과 없음)'}
-
-다음 형식으로 **정확히 3문장의 줄글**을 작성하세요:
-1. 🔥 **첫 문장**: 이 주제의 핵심 대립 구도를 명시 (누구 vs 누구, 어떤 가치관 충돌인지)
-2. 관련된 사회적/기술적 배경
-3. 현재 맥락에서 왜 이 논쟁이 중요한지
-
-⚠️ 절대로 검색 결과 목록을 나열하지 마세요.
-⚠️ "시청자", "전문가", "일반인" 같은 모호한 표현 금지!`;
+        ? langTemplates.anchorPromptSimulation(question, extractedProtagonists.join(', '), conflictPartyA, conflictPartyB, contextSnippets)
+        : langTemplates.anchorPromptReal(question, extractedProtagonists.join(', '), conflictPartyA, conflictPartyB, contextSnippets);
 
       const anchorResult = await anchorModel.generateContent(anchorPrompt);
       const anchorResponse = anchorResult.response.text().trim();
@@ -8351,16 +8506,16 @@ ${contextSnippets || '(검색 결과 없음)'}
       const sentenceCount = (anchorResponse.match(/[.!?。！？]/g) || []).length;
       if (sentenceCount >= 2 && anchorResponse.length > 50) {
         anchorTeaser = anchorResponse;
-        console.log(`[🎯 V10.5] AnchorTeaser LLM 생성 완료 (${sentenceCount}문장, ${anchorTeaser.length}자)`);
+        console.log(`[🎯 V10.5] AnchorTeaser LLM 생성 완료 (${sentenceCount}문장, ${anchorTeaser.length}자, lang=${userLanguage})`);
       } else {
         throw new Error('생성된 텍스트가 요구사항 미달');
       }
     } catch (anchorError) {
       console.error(`[⚠️ V10.5] AnchorTeaser LLM 생성 실패, 폴백 사용:`, anchorError);
-      // 폴백: 대립 구도 명시
+      // 🌐 V38.0: Use language-specific fallback
       anchorTeaser = isSimulation
-        ? `이것은 **${conflictPartyA}**와(과) **${conflictPartyB}**의 가치관 대립입니다. 두 인물의 철학과 관점이 충돌하는 가상 대화를 통해 서로 다른 시각을 탐구합니다. 이를 통해 우리는 이 주제를 더 깊이 이해할 수 있습니다.`
-        : `${conflictPartyA && conflictPartyB ? `이것은 **${conflictPartyA}**와(과) **${conflictPartyB}**의 대립입니다. ` : ''}이 주제는 현재 많은 논쟁을 불러일으키고 있습니다. 아래에서 각 당사자의 관점을 살펴보겠습니다.`;
+        ? langTemplates.anchorFallbackSimulation(conflictPartyA, conflictPartyB)
+        : langTemplates.anchorFallbackReal(conflictPartyA, conflictPartyB);
     }
     
     // 🎯 V10.5: stakeholderEnforcementHeader 로깅
