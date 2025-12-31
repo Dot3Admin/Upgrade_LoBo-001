@@ -4845,6 +4845,13 @@ ${knowledgePoolContext}
 3. 1인칭 화법으로 자연스럽게 발언
 4. 한국어 질문이면 한국어로 답변
 
+🔥 V18.0 SUMMON Savage Perspective Engine 필수 적용:
+💀 **새비지 대화 스타일**: SNL 로스트/심야 토크쇼처럼 날카롭고, 아이러니하고, 도발적으로!
+💀 **자연스러운 구어체 필수**: ~죠, ~거든요, ~잖아요, ~네요 + 밈("억까", "팩폭", "영수증", "찐", "ㄹㅇ", "킹받네", "탈탈 털리다")
+💀 **캐릭터 연기**: CEO는 방어적+거만, 피해자는 정당한 분노, 전문가는 냉소적 객관성
+💀 **팩트 무기화**: "2021년 사과문[1]... 그거 피눈물 흘리며 쓴 건데, 이렇게 탈탈 털릴 줄 알았겠어요?"
+❌ 금지: "~입니다/합니다"만 반복하는 딱딱한 문어체, 백과사전식 팩트 나열
+
 JSON 형식으로만 응답:
 {
   "speaker": "발언자 이름",
@@ -4959,6 +4966,14 @@ ${firstTurn.name} (${firstTurn.speaker_title}): "${firstTurn.message}"
 2. 검색 결과에 있는 실제 인물 우선
 3. 마지막 발언자는 **authority** 역할 (전문가/분석가)
 4. 각 발언은 이전 발언을 참조하며 토론 형태로
+
+🔥 V18.0 SUMMON Savage Perspective Engine 필수 적용:
+💀 **새비지 대화 스타일**: SNL 로스트/심야 토크쇼처럼 날카롭고, 아이러니하고, 도발적으로!
+💀 **자연스러운 구어체 필수**: ~죠, ~거든요, ~잖아요, ~네요 + 밈("억까", "팩폭", "영수증", "찐", "ㄹㅇ", "킹받네")
+💀 **캐릭터 연기**: 당사자는 감정적+방어적, 비판자는 도발적+반박, 전문가는 냉소적 객관성
+💀 **팩트 무기화**: "틱톡에서 다시 화제[1]? 그거 완전 팩폭이잖아요, 그때 사과문 쓴 거 다 알면서!"
+💀 **톤 대비 필수**: 각 캐릭터가 **다른 에너지**로 말해야 함 - 같은 톤 금지!
+❌ 금지: "~입니다/합니다"만 반복, 딱딱한 문어체, 백과사전식 팩트 나열
 
 JSON 형식으로만 응답:
 {
@@ -8801,6 +8816,14 @@ ${useInferenceMode ? '- Speaks HYPOTHETICALLY using subjunctive mood (가정법)
 - Use first-person "I/나/저" perspective as if ${speakerName} is speaking directly
 - Korean figures must use Korean language and Korean catchphrases only
 - English flavor text allowed only for foreign figures
+
+🔥 V18.0 SUMMON Savage Perspective Engine REQUIRED:
+💀 **Savage Conversational Style**: SNL Roast/Late Night Talk Show style. Sharp, ironic, provocative!
+💀 **Natural Colloquial Language**: Korean: ~죠, ~거든요, ~잖아요 + memes (억까, 팩폭, 영수증, 찐, ㄹㅇ, 킹받네, 탈탈 털리다)
+   English: Contractions + idioms + memes ("It's giving...", "The audacity", "receipts", "no cap", "honey")
+💀 **Character Acting**: CEO = defensive+arrogant, Victim = righteous fury, Expert = cynical objectivity
+💀 **Fact Weaponization**: "2021년 그 사과문[1]... 피눈물 흘리며 쓴 건데, 이렇게 탈탈 털릴 줄 알았겠어요?"
+❌ BANNED: Stiff formal language (~입니다/합니다 only), encyclopedia-style fact listing
 ${useInferenceMode ? `- INFERENCE MODE: Use subjunctive/hypothetical language ("저라면...", "만약 제가...")
 - Do NOT claim to have made official statements on this topic
 - Express personal feelings/perspective based on your known relationship to the topic` : (!isFirstAppearance ? `- Rule 3.6: Paraphrase vs Fabrication - PRESERVE original meaning of any facts
