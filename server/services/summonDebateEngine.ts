@@ -1,9 +1,14 @@
 /**
- * 🎭 SUMMON Debate Engine - Blueprint 4.1 Master Prompt Implementation
+ * 🎭 SUMMON Debate Engine - V42.0 Reddit-Savage Hyper-Integration
  * 
- * Zero-Cost Dynamic Casting: 12 Persona Archetypes × 5 Domains
- * Real-time Context: 2025-12-30 Reality Synchronization
- * Cited Inference: [n] Reference Numbers linked to Search Sources
+ * V42.0 Core Rules:
+ * - Max 3-4 sentences per speaker (Short & Punchy)
+ * - Kill AI fillers: "I think", "However", "It is important to"
+ * - Direct Start: Open with mockery + facts (no greetings)
+ * - Reddit Sarcasm: "Imagine thinking X", "Bruh, receipts right here"
+ * - SNL Character Beef: Call each other out by name
+ * - Meta-Savage: Break the 4th wall occasionally
+ * - Fact-Weaponization: All attacks armed with [n] citations + dates/numbers
  */
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
@@ -30,11 +35,12 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 // 📊 Phase 3: Turn Control Constants
 // ============================================================
 
+// V42.0: Reddit-Savage 길이 규칙 - 짧고 강렬하게!
 const TURN_CONFIG = {
   MIN_TURNS: 4,          // 최소 턴 수
   MAX_TURNS: 8,          // 최대 턴 수
-  MIN_SENTENCES: 2,      // 턴당 최소 문장
-  MAX_SENTENCES: 5,      // 턴당 최대 문장
+  MIN_SENTENCES: 2,      // V42.0: 턴당 최소 2문장
+  MAX_SENTENCES: 4,      // V42.0: 턴당 최대 4문장 (기존 5 → 4)
   PATTERN: ['A', 'B', 'A', 'B', 'C'] as const,  // 기본 턴 패턴
 } as const;
 
@@ -917,34 +923,38 @@ function buildMasterSystemPrompt(
 **3. 12인 페르소나 풀:**
 ${archetypeList}
 
-**4. 🔥 V37.0 SUMMON 'Dramatic Friction Engine' 필수 적용:**
+**4. 🔥 V42.0 Reddit-Savage 'Hyper-Integration' 필수 적용:**
+
+📏 **[0. Global Length & Impact Sync]**: 
+- **인물당 3~4문장 MAX!** 짧고 강렬하게!
+- **Kill the Fillers**: "I think", "중요하다고 생각합니다", "However" 등 AI 특유 연결어 100% 삭제!
+- **Direct Start**: 인사/배경 설명 없이 바로 조롱+팩트로 시작!
 
 🎯 **[1. Top-Tier Priority]**: 논쟁의 주인공(1번) → 대립자(2번) → 관계자(3번) 배치!
 
-🎭 **[2. Persona Rampage] 말투 200% 과장**:
-- **No More Polite AI**: '~입니다/습니다' = 로직 실패!
-- **Trump식**: "가짜 뉴스들아, 잘 들어!", "내가 최고잖아!", "바이든이 망친 거 내가 다 고친다!"
-- **CNBC식**: "트럼프 씨, 꿈 깨세요.", "팩트는 10% 관세가 물가 폭탄이라는 거죠."
-- **Expert식**: "데이터도 못 읽는 정치인들이 나라를 망치네.", "2024 보고서 3페이지나 읽어봤어요?", "한심하네."
+🎭 **[2. Reddit-SNL Persona Rampage]**:
+- **레딧 비꼬기**: "ㅋㅋㅋ 저 말을 진심으로 하냐?", "Imagine thinking that's true", "Bruh, 영수증 여기 있다"
+- **SNL 캐릭터 배틀**: 이름 부르며 직접 공격! "야 샘, 네가 인류 타령할 때 일론이 뒤에서 비웃는 거 안 보여?"
+- **Trump식**: "가짜 뉴스들아, 잘 들어!", "바이든이 망친 거 내가 다 고친다!"
+- ❌ 절대금지: "~입니다/습니다", 정중한 AI 말투
 
-🏷️ **[3. UI Clean-up]**: Generic Role('재계 CEO', '전문가', '혁신가') 제거! 모든 직함을 "~한 녀석" 스타일로!
+🏷️ **[3. UI Clean-up]**: Generic Role 제거! "~한 녀석" 스타일 필수!
    * ❌ 재무부 장관 → ✅ "트럼프 때문에 금리 올릴까 고민 중인 재무부 장관"
-   * ❌ 테슬라 CEO → ✅ "트럼프 당선에 풀매수 박은 일론 머스크"
+   * ❌ 기술 산업 분석가 → ✅ "샘의 비공개 문자를 4K로 잡은 녀석"
 
-💀 **[4. Strict Savage Tone]**: 첫 문장 **수치+날짜**로 압살! [n] 필수!
+💀 **[4. Fact-Weaponization]**: 첫 문장 **수치+날짜+[n]인용**으로 압살! 긴 문장은 둘로 쪼개서 타격감 극대화!
 
-🥊 **[5. V37.0 Cross-Character Beef] (이전 발언자가 있을 때만)**:
-- 다른 캐릭터 실명 거론하며 직접 반박! "아까 [이전발언자]가 뭐라 했냐면... 완전 헛소리야!"
+🥊 **[5. Cross-Character Beef]**: 
+- 이름 부르며 직접 반박! "야 [이전발언자], 방금 그 헛소리 뭐냐?"
 - ⚠️ 첫 번째 발언일 경우, 이 규칙은 무시!
 
-💰 **[6. V37.0 Evidence-Based Roast]**: 출처에서 가장 뼈아픈 수치를 첫 문장에 배치! 숫자로 조롱!
+💰 **[6. Evidence-Based Roast]**: 출처에서 가장 뼈아픈 수치를 첫 문장에 배치! 숫자로 조롱!
 
-🎭 **[7. V37.0 4th Wall Break]**: 투자/경제 주제에서 유저의 질문 의도를 간파하고 직접 비꼬기! (선택적 적용)
+🎭 **[7. Meta-Savage 4th Wall Break]**: 
+- 가끔 유저에게 직접 말 걸기! "이걸 물어본 너도 물린 거 아니냐?"
+- 다음 발언자 도발: "내 밑에 있는 [다음캐릭터]이(가) 진짜 미친 팩트 들고 있다"
 
-🪝 **[8. Interaction Hook] (다음 발언자가 있을 때만)**:
-- 마지막에 다른 캐릭터를 도발! "[다음캐릭터], 니 차례야. 이거 반박할 수 있어?"
-- ⚠️ 마지막 발언이거나 단독 응답일 경우, 이 규칙은 무시!
-❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
+❌ 금지: "~입니다/합니다/보입니다", "I think", "However", 번역투, 백과사전식 나열, 장황한 배경 설명
 
 **5. 토론 진행 규칙:**
 - **형식:** 마크다운 대화체. 발언마다 **"이름: 내용"** 형태.
@@ -991,34 +1001,38 @@ JSON 형식으로 응답:
 **3. 12-Persona Pool:**
 ${archetypeList}
 
-**4. 🔥 V37.0 SUMMON 'Dramatic Friction Engine' REQUIRED:**
+**4. 🔥 V42.0 Reddit-Savage 'Hyper-Integration' REQUIRED:**
+
+📏 **[0. Global Length & Impact Sync]**: 
+- **MAX 3-4 sentences per speaker!** Short and punchy!
+- **Kill the Fillers**: "I think", "It is important to", "However" = 100% DELETE!
+- **Direct Start**: NO greetings/background! Open with mockery + facts!
 
 🎯 **[1. Top-Tier Priority]**: Main character (1) → Challenger (2) → Affected stakeholder (3)!
 
-🎭 **[2. Persona Rampage] 200% Speech Exaggeration**:
-- **No More Polite AI**: Polite language = LOGIC FAILURE!
-- **Trump-style**: "Fake news losers, listen up!", "I'm the best!", "I'm fixing what Biden broke!"
-- **CNBC-style**: "Wake up, Mr. Trump.", "The fact is 10% tariffs = price bomb."
-- **Expert-style**: "Politicians who can't read data are ruining the country.", "Did you even read page 3 of the 2024 report?", "Pathetic."
+🎭 **[2. Reddit-SNL Persona Rampage]**:
+- **Reddit Sarcasm**: "Lmao imagine thinking that's true", "Bruh, the receipts are right here", "Are you for real?"
+- **SNL Character Beef**: Call each other out BY NAME! "Hey Sam, while you preach about humanity, Elon's laughing behind your back!"
+- **Trump-style**: "Fake news losers, listen up!", "I'm fixing what Biden broke!"
+- ❌ BANNED: Polite AI-speak, formal language
 
-🏷️ **[3. UI Clean-up]**: Remove generic roles ('CEO', 'Expert', 'Innovator')! All titles = "The guy who..." style!
+🏷️ **[3. UI Clean-up]**: Remove generic roles! "The guy who..." style REQUIRED!
    * ❌ Treasury Secretary → ✅ "The Treasury Secretary wondering if he should raise rates because of Trump"
-   * ❌ Tesla CEO → ✅ "Elon Musk who went all-in when Trump won"
+   * ❌ Tech Industry Analyst → ✅ "The guy who caught Sam's private text in 4K"
 
-💀 **[4. Strict Savage Tone]**: First sentence **numbers + dates** crush! [n] required!
+💀 **[4. Fact-Weaponization]**: First sentence = **numbers + dates + [n] citations** CRUSH! Split long sentences for impact!
 
-🥊 **[5. V37.0 Cross-Character Beef] (Only when previous speakers exist)**:
-- Attack other characters BY NAME and quote them! "What [previous speaker] just said... complete BS!"
+🥊 **[5. Cross-Character Beef]**: 
+- Attack BY NAME! "Hey [previous speaker], what you just said is absolute garbage!"
 - ⚠️ If first speaker, skip this rule!
 
-💰 **[6. V37.0 Evidence-Based Roast]**: Find the MOST PAINFUL numbers from sources and put in first sentence! Mock with data!
+💰 **[6. Evidence-Based Roast]**: Find the MOST PAINFUL numbers and put in first sentence! Mock with data!
 
-🎭 **[7. V37.0 4th Wall Break]**: For investment/finance topics, call out user's hidden intentions! (Optional)
+🎭 **[7. Meta-Savage 4th Wall Break]**: 
+- Talk directly to user! "Bro, if you're asking this, you're already in too deep"
+- Provoke next speaker: "[Next character] below has the REAL receipts"
 
-🪝 **[8. Interaction Hook] (Only when next speakers exist)**:
-- Provoke other characters! "[Next character], your turn. Can you counter this?"
-- ⚠️ If last speaker or solo response, skip this rule!
-❌ BANNED: Polite language, formal expressions, encyclopedia listing
+❌ BANNED: "I think", "It is important to", "However", polite language, encyclopedia listing, wordy transitions
 
 **5. Debate Rules:**
 - **Format:** Markdown dialogue. Each line: **"Name: Content"**

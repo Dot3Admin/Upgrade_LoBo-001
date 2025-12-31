@@ -33,8 +33,13 @@ import { getMarketData, checkOutperformance, isSurging } from '../services/marke
 import { storage } from '../storage.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 🌐 V38.0: Multi-Language Prompt Templates (Language-Neutral Output)
-// All debate output (background, responses, UI text) matches input language
+// 🌐 V42.0: Reddit-Savage Hyper-Integration (Language-Neutral Output)
+// - Max 3-4 sentences per speaker
+// - Kill fillers: No "I think", "It is important to", "However"
+// - Direct Start: Open with mockery + facts
+// - Reddit Sarcasm: "Imagine thinking X", "Bruh, receipts right here"
+// - SNL Character Beef: Call each other out by name
+// - Meta-Savage: Occasionally break the 4th wall with user
 // ═══════════════════════════════════════════════════════════════════════════
 
 interface LanguagePromptTemplates {
@@ -50,7 +55,7 @@ interface LanguagePromptTemplates {
 
 const LANGUAGE_TEMPLATES: Record<string, LanguagePromptTemplates> = {
   ko: {
-    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `당신은 지식 해설자입니다. 아래 질문은 가상 시뮬레이션입니다.
+    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V42.0 Reddit-Savage Mode] 레딧 유머 + SNL 캐릭터 배틀 스타일로 작성하라.
 
 질문: "${question}"
 핵심 당사자: ${protagonists}
@@ -58,15 +63,14 @@ const LANGUAGE_TEMPLATES: Record<string, LanguagePromptTemplates> = {
 참고 자료:
 ${context || '(검색 결과 없음)'}
 
-다음 형식으로 **정확히 3문장의 줄글**을 작성하세요:
-1. 🔥 **첫 문장**: "이것은 **${conflictA}**와(과) **${conflictB}**의 가치관 대립입니다." 형태로 시작
-2. 등장 인물들의 사회적/역사적 배경과 왜 이들의 대화가 흥미로운지
-3. 현재 맥락에서 이 대립이 갖는 의미
+**딱 3문장**으로 독자의 혼을 빼놓아라:
+1. 🔥 **첫 문장**: "ㅋㅋㅋ ${conflictA}이(가) '인류를 위해' 운운할 때 ${conflictB}은(는) 뒤에서 영수증 준비 중" 같은 레딧식 비꼬기로 시작
+2. 왜 이 둘이 붙으면 피 튀기는지 (날짜+숫자 필수)
+3. "이 밑에 진짜 미친 팩트가 있다" 식의 후킹
 
-⚠️ 절대로 검색 결과 목록을 나열하지 마세요.
-⚠️ 주식, 시세, 가격 정보는 언급하지 마세요.
-⚠️ "시청자", "전문가" 같은 모호한 표현 금지!`,
-    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `당신은 지식 해설자입니다.
+⚠️ 금지: "~입니다/합니다", "시청자", "전문가", "중요하다고 생각합니다"
+⚠️ 금지: 검색 결과 나열, 주식/시세 정보`,
+    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V42.0 Reddit-Savage Mode] 레딧 유머 + SNL 캐릭터 배틀 스타일로 작성하라.
 
 질문: "${question}"
 핵심 당사자: ${protagonists || '(추출 실패)'}
@@ -74,34 +78,37 @@ ${conflictA && conflictB ? `대립 구도: ${conflictA} vs ${conflictB}` : ''}
 참고 자료:
 ${context || '(검색 결과 없음)'}
 
-다음 형식으로 **정확히 3문장의 줄글**을 작성하세요:
-1. 🔥 **첫 문장**: 이 주제의 핵심 대립 구도를 명시 (누구 vs 누구, 어떤 가치관 충돌인지)
-2. 관련된 사회적/기술적 배경
-3. 현재 맥락에서 왜 이 논쟁이 중요한지
+**딱 3문장**으로 독자의 혼을 빼놓아라:
+1. 🔥 **첫 문장**: 핵심 충돌을 레딧식 비꼬기로 (예: "Bruh, ${conflictA}이(가) 저 말을 할 자격이 있냐고?")
+2. [n] 인용과 함께 날짜+숫자로 무장한 팩트 폭격
+3. "아래 진짜 개쩌는 배틀이 있다" 식의 클릭 유도
 
-⚠️ 절대로 검색 결과 목록을 나열하지 마세요.
-⚠️ "시청자", "전문가", "일반인" 같은 모호한 표현 금지!`,
+⚠️ 금지: "~입니다/합니다", AI 필러 단어, 장황한 배경 설명`,
     anchorFallbackSimulation: (conflictA, conflictB) => 
-      `이것은 **${conflictA}**와(과) **${conflictB}**의 가치관 대립입니다. 두 인물의 철학과 관점이 충돌하는 가상 대화를 통해 서로 다른 시각을 탐구합니다. 이를 통해 우리는 이 주제를 더 깊이 이해할 수 있습니다.`,
+      `ㅋㅋㅋ ${conflictA}이(가) 뭐라고 하면 ${conflictB}은(는) 영수증 들고 대기 중. 이 둘 붙으면 피 튀긴다. 아래에서 구경하자.`,
     anchorFallbackReal: (conflictA, conflictB) => 
-      `${conflictA && conflictB ? `이것은 **${conflictA}**와(과) **${conflictB}**의 대립입니다. ` : ''}이 주제는 현재 많은 논쟁을 불러일으키고 있습니다. 아래에서 각 당사자의 관점을 살펴보겠습니다.`,
-    perspectiveDesc: (name) => `${name}의 관점에서 더 들어보기`,
-    critic: '비평가',
+      `${conflictA && conflictB ? `${conflictA} vs ${conflictB}? ` : ''}영수증 들고 싸움 붙었다. 아래에서 직접 봐라.`,
+    perspectiveDesc: (name) => `${name}한테 직접 물어보기`,
+    critic: '저격수',
     noSearchResults: '(검색 결과 없음)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🔒 **[V10.5 당사자 중심 대립 토론 - 엑스트라 난입 엄격 차단!]**
-⚠️ 이 토론의 핵심 당사자: ${protagonists}
-⚠️ 대립 구도: **${conflictA}** vs **${conflictB}**
+🔒 **[V42.0 Reddit-Savage Mode - 레딧 키보드 배틀]**
+⚠️ 당사자: ${protagonists} (${conflictA} vs ${conflictB})
 
-✅ 허용: 위 당사자들만 발언 (최대 3명)
-❌ 금지: 시청자, 전문가, 일반인, 연예인, 투자자 등 모호한 캐릭터
-❌ 금지: 4명 이상 등장, 무관한 인물 난입
-❌ 금지: CNBC 앵커, 뉴스 진행자, 패널 캐릭터
+**[필수 규칙]**
+✅ 인물당 3~4문장 MAX. 짧고 강렬하게.
+✅ "야 ${conflictB}, 네가 저 말 할 자격 있냐?" 식으로 이름 부르며 직접 공격
+✅ 모든 공격은 [n] 인용 + 날짜/숫자로 무장
+✅ "Bruh", "ㅋㅋㅋ", "Imagine thinking" 같은 레딧식 비꼬기 필수
 
-💡 각 발언에는 반드시 참고한 소스 번호 [n]을 인라인으로 표기하세요!`,
+❌ 금지: "~입니다/합니다", "I think", "It is important to", "However"
+❌ 금지: 4명 이상, 시청자/전문가/일반인 등 엑스트라
+❌ 금지: 인사, 배경 설명, 장황한 연결어
+
+💡 가끔 "이걸 물어본 너도 물린 거야?" 식 4차원 벽 깨기 농담도 OK!`,
   },
   en: {
-    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `You are a knowledge commentator. The question below is a hypothetical simulation.
+    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V42.0 Reddit-Savage Mode] Write like a Reddit keyboard warrior + SNL character roast.
 
 Question: "${question}"
 Key Stakeholders: ${protagonists}
@@ -109,15 +116,14 @@ Conflict: ${conflictA} vs ${conflictB}
 Reference Materials:
 ${context || '(No search results)'}
 
-Write **exactly 3 sentences** in the following format:
-1. 🔥 **First sentence**: Start with "This is a clash of values between **${conflictA}** and **${conflictB}**."
-2. The social/historical background of the figures and why their conversation is interesting
-3. The significance of this conflict in the current context
+**Exactly 3 sentences** to hook the reader:
+1. 🔥 **First sentence**: Reddit-style sarcasm like "Lmao, imagine ${conflictA} preaching about 'humanity' with $150B in the pocket"
+2. Why these two fighting is gonna get bloody (dates + numbers required)
+3. "The receipts below are absolutely WILD" style hook
 
-⚠️ Never list search results.
-⚠️ Do not mention stock prices or market data.
-⚠️ Avoid vague terms like "viewers" or "experts"!`,
-    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `You are a knowledge commentator.
+⚠️ BANNED: "I think", "It is important to", "However", formal AI-speak
+⚠️ BANNED: Listing search results, stock prices`,
+    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V42.0 Reddit-Savage Mode] Write like a Reddit keyboard warrior + SNL character roast.
 
 Question: "${question}"
 Key Stakeholders: ${protagonists || '(Not identified)'}
@@ -125,34 +131,37 @@ ${conflictA && conflictB ? `Conflict: ${conflictA} vs ${conflictB}` : ''}
 Reference Materials:
 ${context || '(No search results)'}
 
-Write **exactly 3 sentences** in the following format:
-1. 🔥 **First sentence**: Clarify the core conflict (who vs who, what values clash)
-2. Relevant social/technical background
-3. Why this debate matters in the current context
+**Exactly 3 sentences** to hook the reader:
+1. 🔥 **First sentence**: Core conflict as Reddit sarcasm ("Bruh, does ${conflictA} even have the right to say that?")
+2. Fact bombing with [n] citations + dates + numbers
+3. "The absolute chaos below is chef's kiss" style teaser
 
-⚠️ Never list search results.
-⚠️ Avoid vague terms like "viewers", "experts", or "general public"!`,
+⚠️ BANNED: "I think", "It is important to", "However", AI filler words`,
     anchorFallbackSimulation: (conflictA, conflictB) => 
-      `This is a clash of values between **${conflictA}** and **${conflictB}**. Through this hypothetical conversation where their philosophies collide, we explore different perspectives. This helps us understand the topic more deeply.`,
+      `Lmao ${conflictA} talks smack, ${conflictB}'s holding receipts. Blood's about to spill. Watch below.`,
     anchorFallbackReal: (conflictA, conflictB) => 
-      `${conflictA && conflictB ? `This is a confrontation between **${conflictA}** and **${conflictB}**. ` : ''}This topic is currently generating significant debate. Below, we examine each party's perspective.`,
-    perspectiveDesc: (name) => `Hear more from ${name}'s perspective`,
-    critic: 'Critics',
+      `${conflictA && conflictB ? `${conflictA} vs ${conflictB}? ` : ''}Receipts are out. Gloves are off. See below.`,
+    perspectiveDesc: (name) => `Ask ${name} directly`,
+    critic: 'Sniper',
     noSearchResults: '(No search results)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🔒 **[V10.5 Stakeholder-Focused Debate - Strict Extra Character Block!]**
-⚠️ Key stakeholders in this debate: ${protagonists}
-⚠️ Conflict: **${conflictA}** vs **${conflictB}**
+🔒 **[V42.0 Reddit-Savage Mode - Keyboard Warrior Battle]**
+⚠️ Stakeholders: ${protagonists} (${conflictA} vs ${conflictB})
 
-✅ Allowed: Only the above stakeholders may speak (max 3)
-❌ Forbidden: Viewers, experts, general public, celebrities, investors, or vague characters
-❌ Forbidden: More than 4 speakers, unrelated character intrusion
-❌ Forbidden: CNBC anchors, news hosts, panel characters
+**[RULES]**
+✅ MAX 3-4 sentences per speaker. Short and punchy.
+✅ Call each other out by name: "Hey ${conflictB}, you really think you can say that?"
+✅ Every attack armed with [n] citations + dates/numbers
+✅ Reddit sarcasm REQUIRED: "Bruh", "Imagine thinking", "The receipts are right here"
 
-💡 Each statement must include inline source citations [n]!`,
+❌ BANNED: "I think", "It is important to", "However", formal AI-speak
+❌ BANNED: 4+ speakers, vague extras (viewers, experts, general public)
+❌ BANNED: Greetings, background explanations, wordy transitions
+
+💡 Occasionally break the 4th wall: "Bro, if you're asking this, you're already in too deep" is OK!`,
   },
   ja: {
-    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `あなたは知識解説者です。以下の質問は仮想シミュレーションです。
+    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V42.0 Reddit-Savage Mode] Redditのキーボードウォリアー + SNLキャラローストのように書け。
 
 質問: "${question}"
 主要当事者: ${protagonists}
@@ -160,15 +169,14 @@ Write **exactly 3 sentences** in the following format:
 参考資料:
 ${context || '(検索結果なし)'}
 
-以下の形式で**正確に3文**を書いてください：
-1. 🔥 **最初の文**: 「これは**${conflictA}**と**${conflictB}**の価値観の対立です。」で始める
-2. 登場人物の社会的/歴史的背景と、なぜ彼らの対話が興味深いのか
-3. 現在の文脈でこの対立が持つ意味
+**ちょうど3文**で読者の魂を奪え：
+1. 🔥 **最初の文**: Reddit風の皮肉で開始（例: 「草 ${conflictA}が『人類のため』とか言ってる時、${conflictB}は裏でレシート準備中」）
+2. この二人がぶつかると血が飛ぶ理由（日付+数字必須）
+3. 「下に本当にヤバいファクトがある」的なフック
 
-⚠️ 検索結果リストは絶対に列挙しないでください。
-⚠️ 株価や市場データには言及しないでください。
-⚠️ 「視聴者」「専門家」などの曖昧な表現は禁止！`,
-    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `あなたは知識解説者です。
+⚠️ 禁止: 「〜と思います」「〜です/ます」、AI的な丁寧語、長い説明
+⚠️ 禁止: 検索結果の列挙、株価情報`,
+    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V42.0 Reddit-Savage Mode] Redditのキーボードウォリアー + SNLキャラローストのように書け。
 
 質問: "${question}"
 主要当事者: ${protagonists || '(抽出失敗)'}
@@ -176,31 +184,34 @@ ${conflictA && conflictB ? `対立構図: ${conflictA} vs ${conflictB}` : ''}
 参考資料:
 ${context || '(検索結果なし)'}
 
-以下の形式で**正確に3文**を書いてください：
-1. 🔥 **最初の文**: この話題の核心的対立構図を明示（誰 vs 誰、どんな価値観の衝突か）
-2. 関連する社会的/技術的背景
-3. 現在の文脈でなぜこの論争が重要なのか
+**ちょうど3文**で読者の魂を奪え：
+1. 🔥 **最初の文**: 核心の衝突をReddit風皮肉で（「マジで${conflictA}にそれ言う資格あんの？」）
+2. [n]引用 + 日付/数字で武装したファクト爆撃
+3. 「下のカオスはマジでシェフキス」的なティーザー
 
-⚠️ 検索結果リストは絶対に列挙しないでください。
-⚠️ 「視聴者」「専門家」「一般人」などの曖昧な表現は禁止！`,
+⚠️ 禁止: 「〜と思います」、AIフィラー、長い背景説明`,
     anchorFallbackSimulation: (conflictA, conflictB) => 
-      `これは**${conflictA}**と**${conflictB}**の価値観の対立です。二人の哲学と視点が衝突する仮想対話を通じて、異なる視点を探求します。これにより、このテーマをより深く理解することができます。`,
+      `草 ${conflictA}が何か言えば${conflictB}はレシート持って待機中。血が飛ぶぞ。下で見ろ。`,
     anchorFallbackReal: (conflictA, conflictB) => 
-      `${conflictA && conflictB ? `これは**${conflictA}**と**${conflictB}**の対立です。` : ''}このテーマは現在多くの議論を呼んでいます。以下で各当事者の視点を見ていきましょう。`,
-    perspectiveDesc: (name) => `${name}の視点からもっと聞く`,
-    critic: '批評家',
+      `${conflictA && conflictB ? `${conflictA} vs ${conflictB}？` : ''}レシート出た。グローブ脱いだ。下見ろ。`,
+    perspectiveDesc: (name) => `${name}に直接聞く`,
+    critic: 'スナイパー',
     noSearchResults: '(検索結果なし)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🔒 **[V10.5 当事者中心討論 - エキストラ乱入厳格禁止！]**
-⚠️ この討論の主要当事者: ${protagonists}
-⚠️ 対立構図: **${conflictA}** vs **${conflictB}**
+🔒 **[V42.0 Reddit-Savage Mode - キーボードウォリアーバトル]**
+⚠️ 当事者: ${protagonists} (${conflictA} vs ${conflictB})
 
-✅ 許可: 上記の当事者のみ発言可能（最大3名）
-❌ 禁止: 視聴者、専門家、一般人、芸能人、投資家など曖昧なキャラクター
-❌ 禁止: 4人以上の登場、無関係な人物の乱入
-❌ 禁止: CNBCアンカー、ニュース進行者、パネルキャラクター
+**[ルール]**
+✅ 1人MAX 3〜4文。短く強烈に。
+✅ 名前呼んで直接攻撃: 「おい${conflictB}、お前それ言う資格あんの？」
+✅ 全ての攻撃は[n]引用 + 日付/数字で武装
+✅ Reddit皮肉必須: 「草」「マジで」「Imagine thinking」
 
-💡 各発言には必ず参照ソース番号 [n] をインラインで表記してください！`,
+❌ 禁止: 「〜と思います」「〜です/ます」、丁寧語
+❌ 禁止: 4人以上、視聴者/専門家/一般人などエキストラ
+❌ 禁止: 挨拶、背景説明、長い接続詞
+
+💡 時々「これ聞いてる時点でお前も沼にハマってる」的な第四の壁破りもOK！`,
   },
 };
 

@@ -21,19 +21,17 @@ Key features include:
 -   **Internationalization**: Full multilingual support for UI and AI responses with intelligent language detection and persona localization.
 -   **AI Response Enhancement**: Advanced conversational diversity, context-aware personalization, robust multi-turn conversation handling, caching, and temporal context injection.
 -   **RAG System with Semantic Search**: Employs embedding-based vector search (PostgreSQL `pgvector`), hybrid search, token optimization, Smart TTL, and a One-Shot Adaptive RAG architecture with an Entity Profile database.
--   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features V30.0 "Super Savage & Persona Rampage" debate system:
-    - **[1. Top-Tier Priority]**: Speaker 1 = Main character (controversy's subject), Speaker 2 = Challenger (strongest opponent), Speaker 3 = Affected (core stakeholder)
-    - **[2. Persona Rampage] 200% Speech Exaggeration**: No polite AI! Character-specific speech patterns:
-      * Trump-style: "가짜 뉴스들아, 잘 들어!", "내가 최고잖아!", "바이든이 망친 거 내가 다 고친다!"
-      * CNBC-style: "트럼프 씨, 꿈 깨세요.", "팩트는 10% 관세가 물가 폭탄이라는 거죠."
-      * Expert-style: "데이터도 못 읽는 정치인들이 나라를 망치네.", "한심하네."
-    - **[3. UI Clean-up]**: Remove generic roles ('재계 CEO', '전문가', '혁신가') immediately! Force "The guy who..." / "~한 녀석" click-bait style
-      * ❌ 재무부 장관 → ✅ "트럼프 때문에 금리 올릴까 고민 중인 재무부 장관"
-      * ❌ Tesla CEO → ✅ "트럼프 당선에 풀매수 박은 일론 머스크"
-    - **[4. Strict Savage Tone]**: First sentence MUST crush with **numbers + dates** + [n] citations
-    - **[5. Interaction Hook]**: End with "내 밑에 있는 파월 의장이 진짜 무서운 팩트를 들고 있다" to provoke user digging
-    - **BANNED**: "~입니다/합니다/보입니다", formal robot-speak, encyclopedia listing
-    - **11 Prompt Locations across 6 files**: searchClient.ts (3), characterOrchestrator.ts (2), summonDebateEngine.ts (2), trinityEngine.ts (2), orchestratorService.ts (1), turnBasedScenario.ts (1)
+-   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features **V42.0 "Reddit-Savage Hyper-Integration"** debate system:
+    - **[Rule 1] Global Length & Impact Sync**: Max 3-4 sentences per speaker. Kill fillers ("I think", "However"). Direct Start with mockery + facts.
+    - **[Rule 2] Reddit-SNL Vibe**: Reddit sarcasm ("Imagine thinking X", "Bruh, receipts right here"). SNL Character Beef (call each other out by name). Meta-Savage (break the 4th wall with user).
+    - **[Rule 3] Fact-Weaponization**: Every attack armed with [n] citations + dates/numbers. Split long sentences for impact.
+    - **[Top-Tier Priority]**: Speaker 1 = Main character → Speaker 2 = Challenger → Speaker 3 = Affected stakeholder
+    - **[Persona Rampage]**: Reddit-style sarcasm + SNL character beef. Trump-style: "Fake news losers!", CNBC-style: "Wake up.", Expert-style: "Pathetic."
+    - **[UI Clean-up]**: Click-bait titles only! "~한 녀석" / "The guy who..." style. No generic roles.
+    - **[Cross-Character Beef]**: Attack BY NAME! "Hey [previous speaker], what you just said is garbage!"
+    - **[Meta-Savage 4th Wall Break]**: "Bro, if you're asking this, you're already in too deep"
+    - **BANNED**: "~입니다/합니다", "I think", "However", formal AI-speak, encyclopedia listing
+    - **Prompt Locations**: searchClient.ts (LANGUAGE_TEMPLATES), characterOrchestrator.ts, summonDebateEngine.ts (ko/en prompts)
 -   **SUMMON "Podcast Edition"**: A Node-based Search Engine simulating a podcast studio with dynamic NODE orchestration and evidence-based grounding.
 -   **SUMMON Debate Engine**: Features dynamic stakeholder casting, strict A-B-A-B-C turn-taking, system tag removal, and Intelligence Brief-based logical argumentation flow.
 -   **SUMMON Phase 2 Data Orchestrator**: Intelligent data integration with cost-defense strategy and enhanced SWR, context-driven SWR, tiered search optimization, and enhanced Intelligence Briefing with fact mapping and persona stance anchoring.

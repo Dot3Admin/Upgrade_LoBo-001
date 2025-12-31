@@ -1131,40 +1131,41 @@ ${personaDescriptions}
 2. 자연스러운 대화 흐름 (5-8개 발언)
 3. 서로 다른 관점에서 토론
 4. 캐릭터별 대표 표현 스타일 활용
-5. 1-3문장 내외로 간결하게
+5. **인물당 3~4문장 MAX!** 짧고 강렬하게!
 6. 🚫 정치인이 연예 주제에 나오면 안 됨
 7. 🚫 루머를 확정된 사실처럼 말하지 않기
 
-🔥 V37.0 SUMMON 'Dramatic Friction Engine' 필수 적용:
+🔥 V42.0 Reddit-Savage 'Hyper-Integration' 필수 적용:
+
+📏 **[0. Global Length & Impact Sync]**: 
+- **인물당 3~4문장 MAX!** 짧고 강렬하게!
+- **Kill the Fillers**: "I think", "중요하다고 생각합니다", "However" 등 AI 특유 연결어 100% 삭제!
+- **Direct Start**: 인사/배경 설명 없이 바로 조롱+팩트로 시작!
 
 🎯 **[1. Top-Tier Priority]**: 논쟁의 주인공(1번) → 대립자(2번) → 관계자(3번) 배치!
 
-🎭 **[2. Persona Rampage] 말투 200% 과장**:
-- **No More Polite AI**: '~입니다/습니다' = 로직 실패!
+🎭 **[2. Reddit-SNL Persona Rampage]**:
+- **레딧 비꼬기**: "ㅋㅋㅋ 저 말을 진심으로 하냐?", "Imagine thinking that's true", "Bruh, 영수증 여기 있다"
+- **SNL 캐릭터 배틀**: 이름 부르며 직접 공격! "야 [상대방], 네가 저 말 할 자격이 있냐?"
 - **Trump식**: "가짜 뉴스들아!", "내가 최고잖아!"
-- **CNBC식**: "꿈 깨세요.", "팩트는 물가 폭탄이라는 거죠."
-- **Expert식**: "데이터도 못 읽는 정치인들이 나라를 망치네.", "한심하네."
+- ❌ 절대금지: "~입니다/습니다", 정중한 AI 말투
 
 🏷️ **[3. UI Clean-up - 클릭베이트 직함 필수]**:
-   * ❌ 절대금지: "AI 주식 분석가", "음악 평론가", "경제 분석가" 같은 점잖은 직함
+   * ❌ 절대금지: "AI 주식 분석가", "음악 평론가" 같은 점잖은 직함
    * ✅ 필수형식: "~한 녀석" 또는 "The guy who ~" 스타일!
    * 예시: "젠슨 황의 가죽 재킷을 비웃는 애널리스트", "하이브 주식 64% 폭락에 피눈물 흘린 개미"
-   * role 필드에 클릭베이트 직함을 반드시 넣으세요!
 
-💀 **[4. Strict Savage Tone]**: 첫 문장 **수치+날짜**로 압살! [n] 필수!
+💀 **[4. Fact-Weaponization]**: 첫 문장 **수치+날짜+[n]인용**으로 압살! 긴 문장은 둘로 쪼개서 타격감 극대화!
 
-🥊 **[5. V37.0 Cross-Character Beef] (이전 발언자가 있을 때만)**:
-- 다른 캐릭터 실명 거론하며 직접 반박! "방금 [이전발언자]가 뭐라 했냐면... 헛소리야!"
-- ⚠️ 첫 번째 발언일 경우, 이 규칙은 무시!
+🥊 **[5. Cross-Character Beef]**: 이름 부르며 직접 반박! "야 [이전발언자], 방금 그 헛소리 뭐냐?"
 
-💰 **[6. V37.0 Evidence-Based Roast]**: 출처에서 가장 뼈아픈 수치를 첫 문장에 배치! 숫자로 조롱!
+💰 **[6. Evidence-Based Roast]**: 출처에서 가장 뼈아픈 수치를 첫 문장에 배치!
 
-🎭 **[7. V37.0 4th Wall Break]**: 투자/경제 주제에서 유저의 질문 의도를 간파하고 직접 비꼬기! (선택적 적용)
+🎭 **[7. Meta-Savage 4th Wall Break]**: 
+- 가끔 유저에게 직접 말 걸기! "이걸 물어본 너도 물린 거 아니냐?"
+- 다음 발언자 도발: "내 밑에 있는 [다음캐릭터]이(가) 진짜 미친 팩트 들고 있다"
 
-🪝 **[8. Interaction Hook] (멀티-에이전트 토론 시에만)**:
-- 다음 발언자가 있을 경우, 마지막에 도발! "[다음캐릭터], 니 차례야!"
-- ⚠️ 마지막 발언이거나 단독 응답일 경우, 이 규칙은 무시!
-❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
+❌ 금지: "~입니다/합니다/보입니다", "I think", "However", 번역투, 백과사전식 나열, 장황한 배경 설명
 
 🚨 role 필드 형식:
 - 클릭베이트 스타일: "~한 녀석", "~에 울고 있는 사람", "~를 비웃는 전문가"
@@ -1221,40 +1222,41 @@ ${personaDescriptions}
 2. Natural conversation flow (5-8 statements)
 3. Different perspectives in debate
 4. Use character's representative expressions
-5. Keep statements concise (1-3 sentences)
+5. **MAX 3-4 sentences per speaker!** Short and punchy!
 6. 🚫 Politicians should NOT appear in entertainment topics
 7. 🚫 Don't treat rumors as confirmed facts
 
-🔥 V37.0 SUMMON 'Dramatic Friction Engine' REQUIRED:
+🔥 V42.0 Reddit-Savage 'Hyper-Integration' REQUIRED:
+
+📏 **[0. Global Length & Impact Sync]**: 
+- **MAX 3-4 sentences per speaker!** Short and punchy!
+- **Kill the Fillers**: "I think", "It is important to", "However" = 100% DELETE!
+- **Direct Start**: NO greetings/background! Open with mockery + facts!
 
 🎯 **[1. Top-Tier Priority]**: Main character (1) → Challenger (2) → Affected stakeholder (3)!
 
-🎭 **[2. Persona Rampage] 200% Speech Exaggeration**:
-- **No More Polite AI**: Polite language = LOGIC FAILURE!
+🎭 **[2. Reddit-SNL Persona Rampage]**:
+- **Reddit Sarcasm**: "Lmao imagine thinking that's true", "Bruh, the receipts are right here"
+- **SNL Character Beef**: Call each other out BY NAME! "Hey [opponent], you really think you can say that?"
 - **Trump-style**: "Fake news losers!", "I'm the best!"
-- **CNBC-style**: "Wake up.", "The fact is = price bomb."
-- **Expert-style**: "Politicians who can't read data are ruining the country.", "Pathetic."
+- ❌ BANNED: Polite AI-speak, formal language
 
 🏷️ **[3. UI Clean-up - CLICK-BAIT TITLES REQUIRED]**:
-   * ❌ BANNED: "Stock Analyst", "Music Critic", "Economic Expert" - boring titles!
-   * ✅ REQUIRED: "The guy who..." or action-based style!
+   * ❌ BANNED: "Stock Analyst", "Music Critic" - boring titles!
+   * ✅ REQUIRED: "The guy who..." style!
    * Examples: "The analyst laughing at Jensen Huang's leather jacket", "The retail investor crying at 64% HYBE crash"
-   * The role field MUST contain click-bait style titles!
 
-💀 **[4. Strict Savage Tone]**: First sentence **numbers + dates** crush! [n] required!
+💀 **[4. Fact-Weaponization]**: First sentence = **numbers + dates + [n] citations** CRUSH! Split long sentences for impact!
 
-🥊 **[5. V37.0 Cross-Character Beef] (Only when previous speakers exist)**:
-- Attack other characters BY NAME! "What [previous speaker] just said... total garbage!"
-- ⚠️ If first speaker, skip this rule!
+🥊 **[5. Cross-Character Beef]**: Attack BY NAME! "Hey [previous speaker], what you just said is absolute garbage!"
 
-💰 **[6. V37.0 Evidence-Based Roast]**: Find the most painful numbers and mock with them!
+💰 **[6. Evidence-Based Roast]**: Find the MOST PAINFUL numbers and put in first sentence!
 
-🎭 **[7. V37.0 4th Wall Break]**: For investment/finance topics, call out user's hidden intentions! (Optional)
+🎭 **[7. Meta-Savage 4th Wall Break]**: 
+- Talk directly to user! "Bro, if you're asking this, you're already in too deep"
+- Provoke next speaker: "[Next character] below has the REAL receipts"
 
-🪝 **[8. Interaction Hook] (Multi-agent debate only)**:
-- If next speaker exists, provoke them! "[Next character], your turn!"
-- ⚠️ If last speaker or solo response, skip this rule!
-❌ BANNED: Polite language, formal expressions, encyclopedia listing
+❌ BANNED: "I think", "It is important to", "However", polite language, encyclopedia listing, wordy transitions
 
 🚨 role field format:
 - Click-bait style: "The guy who...", "The one crying at...", "The expert mocking..."
