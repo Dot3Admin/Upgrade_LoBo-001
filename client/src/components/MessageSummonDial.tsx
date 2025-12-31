@@ -30,7 +30,8 @@ interface MessageSummonDialProps {
   summoningState?: SummoningState | null;
 }
 
-const BASE_ORBIT_RADIUS = 220;
+// 🔥 V35.0: R_min = 300px (Mathematical Perfect Distribution)
+const MIN_ORBIT_RADIUS = 300;
 
 const COLORS = {
   oppose: { bg: '#EF4444', border: '#F87171', text: '#FFFFFF' },
@@ -40,16 +41,30 @@ const COLORS = {
 };
 
 function isProtagonist(persona: Persona): boolean {
-  const protagonistKeywords = ['CEO', 'ceo', '대표', '창업자', '회장', '사장', 'founder', 'Chairman', 'President'];
+  const protagonistKeywords = ['CEO', 'ceo', '대표', '창업자', '회장', '사장', 'founder', 'Chairman', 'President', '의장', '총수'];
   const nameOrTitle = `${persona.name} ${persona.title}`;
   return protagonistKeywords.some(kw => nameOrTitle.includes(kw)) || persona.stance === 'authority';
 }
 
+// 🔥 V35.0: 동적 반경 - 캡슐 수에 따라 R을 확장 (겹침 방지)
 function getDynamicOrbitRadius(totalItems: number): number {
-  if (totalItems <= 6) return BASE_ORBIT_RADIUS;
-  if (totalItems <= 10) return BASE_ORBIT_RADIUS + 20;
-  if (totalItems <= 14) return BASE_ORBIT_RADIUS + 40;
-  return BASE_ORBIT_RADIUS + 60;
+  // 기본 최소 반경 300px, 아이템 증가에 따라 확장
+  if (totalItems <= 6) return MIN_ORBIT_RADIUS;
+  if (totalItems <= 10) return MIN_ORBIT_RADIUS + 30;
+  if (totalItems <= 14) return MIN_ORBIT_RADIUS + 60;
+  return MIN_ORBIT_RADIUS + 90;
+}
+
+// 🔥 V35.0: 수학적 균등 분포 - θᵢ = (i/n) × 360°
+function calculateEqualAngles(totalItems: number, startOffset: number = 270): number[] {
+  if (totalItems === 0) return [];
+  const angles: number[] = [];
+  for (let i = 0; i < totalItems; i++) {
+    // θᵢ = startOffset + (i/n) × 360° 
+    const angle = (startOffset + (i / totalItems) * 360) % 360;
+    angles.push(angle);
+  }
+  return angles;
 }
 
 function OrbitNode({
@@ -107,59 +122,41 @@ export function MessageSummonDial({
 }: MessageSummonDialProps) {
   const orbitRotation = useMotionValue(0);
   
-  const { protagonists, others, allNodes, visibleCount } = useMemo(() => {
-    const protags: Persona[] = [];
-    const rest: Persona[] = [];
-    let visible = 0;
+  // 🔥 V35.0: 수학적 완전 분포 - 모든 페르소나를 360° 균등 배치
+  const { allPersonas, protagonistIndices, visibleCount, angles } = useMemo(() => {
+    // placeholder 제외, 실제 페르소나만 필터링
+    const realPersonas = personas.filter(p => !p.isPlaceholder && p.name && p.name.trim() !== '');
     
-    // 🔥 V32.3: 모든 페르소나를 분류 (placeholder 포함)
-    personas.forEach(p => {
-      const isPlaceholder = p.isPlaceholder || !p.name || p.name.trim() === '';
-      
-      if (isProtagonist(p) && !isPlaceholder) {
-        protags.push(p);
-        visible++;
-      } else {
-        rest.push(p);
-        if (!isPlaceholder) visible++;
-      }
+    // protagonist 인덱스 식별 (시각적 강조용)
+    const protagIndices = new Set<number>();
+    realPersonas.forEach((p, i) => {
+      if (isProtagonist(p)) protagIndices.add(i);
     });
     
-    // 🔥 V32.3: protagonist 슬롯 고정 (비어있으면 placeholder로 채움)
-    const filledProtags: Persona[] = [...protags.slice(0, 2)];
-    while (filledProtags.length < 2) {
-      filledProtags.push({ name: '', title: '', stance: 'neutral', isPlaceholder: true });
-    }
+    // +1 for "의견 작성" 버튼 (첫 번째 슬롯)
+    const totalSlots = realPersonas.length + 1;
+    
+    // 🔥 V35.0: θᵢ = (i/n) × 360° 균등 분포
+    // 270°에서 시작 (상단), "의견 작성"이 첫 번째
+    const allAngles = calculateEqualAngles(totalSlots, 270);
     
     return { 
-      protagonists: filledProtags, 
-      others: rest, 
-      allNodes: [...filledProtags, ...rest],
-      visibleCount: visible
+      allPersonas: realPersonas, 
+      protagonistIndices: protagIndices,
+      visibleCount: realPersonas.length,
+      angles: allAngles
     };
   }, [personas]);
   
-  const totalItems = allNodes.length + 1;
+  // 🔥 V35.0: 동적 반경 계산 (R_min = 300px)
+  const totalItems = allPersonas.length + 1;
   const orbitRadius = useMemo(() => getDynamicOrbitRadius(totalItems), [totalItems]);
   
-  const writeOpinionAngle = 270;
+  // 첫 번째 각도는 "의견 작성" 버튼
+  const writeOpinionAngle = angles[0] || 270;
   
-  // 🔥 V32.3: protagonist 각도 항상 고정 (placeholder 포함)
-  const protagonistAngles = useMemo(() => {
-    // 항상 2개 슬롯 유지 - placeholder와 상관없이 고정 각도 반환
-    return [225, 315];
-  }, []);
-  
-  const otherAngles = useMemo(() => {
-    const count = others.length;
-    if (count === 0) return [];
-    
-    const availableArc = 270;
-    const startAngle = 330;
-    const angleStep = availableArc / Math.max(count, 1);
-    
-    return others.map((_, i) => (startAngle + i * angleStep) % 360);
-  }, [others]);
+  // 나머지 각도는 페르소나들
+  const personaAngles = angles.slice(1);
 
   const centerPos = useMemo(() => {
     if (!triggerRect) return { x: 0, y: 0 };
@@ -251,87 +248,43 @@ export function MessageSummonDial({
           </div>
         </OrbitNode>
 
-        {protagonists.map((persona, i) => {
-          const isPlaceholder = persona.isPlaceholder || !persona.name || persona.name.trim() === '';
-          
-          // 🔥 V32.3: protagonist placeholder도 투명 렌더링
-          if (isPlaceholder) {
-            return (
-              <OrbitNode
-                key={`protagonist-placeholder-${i}`}
-                angleDeg={protagonistAngles[i]}
-                orbitRotation={orbitRotation}
-                orbitRadius={orbitRadius}
-                onClick={() => {}}
-              >
-                <div className="w-20 h-10 opacity-0" />
-              </OrbitNode>
-            );
-          }
-          
+        {/* 🔥 V35.0: 모든 페르소나를 360° 균등 배치 */}
+        {allPersonas.map((persona: Persona, i: number) => {
+          const isProtagStyle = protagonistIndices.has(i);
           const stanceKey = persona.stance === 'authority' ? 'authority' : persona.stance === 'oppose' ? 'oppose' : persona.stance === 'support' ? 'support' : 'neutral';
           const color = COLORS[stanceKey];
-          // 🔥 V32.3: 가독성 유지 - 최소 12px 보장 (text-xs = 12px)
-          const titleLen = persona.title?.length || 0;
-          const titleFontSize = titleLen > 30 ? 'text-xs' : 'text-sm';
-          return (
-            <OrbitNode
-              key={`protagonist-${persona.name}-${i}`}
-              angleDeg={protagonistAngles[i]}
-              orbitRotation={orbitRotation}
-              orbitRadius={orbitRadius}
-              onClick={() => handleSelect(persona)}
-            >
-              <div
-                className="flex flex-col items-start px-4 py-2.5 rounded-xl border-2 shadow-lg max-w-[240px] ring-2 ring-yellow-400 ring-offset-2 ring-offset-black"
-                style={{ backgroundColor: color.bg, borderColor: color.border }}
-              >
-                <span className="font-bold text-base leading-tight truncate max-w-full flex items-center gap-1" style={{ color: color.text }}>
-                  <span>⭐</span> {persona.name}
-                </span>
-                <span className={`${titleFontSize} max-w-full leading-tight line-clamp-2`} style={{ color: `${color.text}CC` }}>{persona.title}</span>
-              </div>
-            </OrbitNode>
-          );
-        })}
-
-        {others.map((persona, i) => {
-          const isPlaceholder = persona.isPlaceholder || !persona.name || persona.name.trim() === '';
-          
-          // 🔥 V32.2: placeholder는 각도 계산에 포함하되 투명 렌더링
-          if (isPlaceholder) {
-            return (
-              <OrbitNode
-                key={`placeholder-${i}`}
-                angleDeg={otherAngles[i]}
-                orbitRotation={orbitRotation}
-                orbitRadius={orbitRadius}
-                onClick={() => {}}
-              >
-                <div className="w-16 h-8 opacity-0" />
-              </OrbitNode>
-            );
-          }
-          
-          const stanceKey = persona.stance === 'authority' ? 'authority' : persona.stance === 'oppose' ? 'oppose' : persona.stance === 'support' ? 'support' : 'neutral';
-          const color = COLORS[stanceKey];
-          // 🔥 V32.2: 가독성 유지 - 최소 12px 보장 (text-xs = 12px)
           const titleLen = persona.title?.length || 0;
           const titleFontSize = titleLen > 25 ? 'text-xs' : 'text-sm';
+          const angle = personaAngles[i];
+          
+          if (angle === undefined) return null;
+          
           return (
             <OrbitNode
-              key={`other-${persona.name}-${i}`}
-              angleDeg={otherAngles[i]}
+              key={`persona-${persona.name}-${i}`}
+              angleDeg={angle}
               orbitRotation={orbitRotation}
               orbitRadius={orbitRadius}
               onClick={() => handleSelect(persona)}
             >
               <div
-                className="flex flex-col items-start px-3 py-2 rounded-xl border-2 shadow-lg max-w-[200px]"
+                className={`flex flex-col items-start rounded-xl border-2 shadow-lg ${
+                  isProtagStyle 
+                    ? 'px-4 py-2.5 max-w-[240px] ring-2 ring-yellow-400 ring-offset-2 ring-offset-black' 
+                    : 'px-3 py-2 max-w-[200px]'
+                }`}
                 style={{ backgroundColor: color.bg, borderColor: color.border }}
               >
-                <span className="font-bold text-sm leading-tight truncate max-w-full" style={{ color: color.text }}>{persona.name}</span>
-                <span className={`${titleFontSize} max-w-full leading-tight line-clamp-2`} style={{ color: `${color.text}CC` }}>{persona.title}</span>
+                <span 
+                  className={`font-bold leading-tight truncate max-w-full ${isProtagStyle ? 'text-base flex items-center gap-1' : 'text-sm'}`} 
+                  style={{ color: color.text }}
+                >
+                  {isProtagStyle && <span>⭐</span>}
+                  {persona.name}
+                </span>
+                <span className={`${titleFontSize} max-w-full leading-tight line-clamp-2`} style={{ color: `${color.text}CC` }}>
+                  {persona.title}
+                </span>
               </div>
             </OrbitNode>
           );
