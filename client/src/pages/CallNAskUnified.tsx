@@ -6392,9 +6392,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 return [];
               });
               
+              // 🔧 V32.5: sourcesCatalog를 SourceChunk 형식으로 변환 (fallback용)
+              const catalogAsChunks: SourceChunk[] = sourcesCatalog.map(c => ({
+                title: c.title,
+                url: c.url,
+                snippet: c.snippet,
+              }));
+              
+              // 🔧 V32.5: rawSources가 비어있으면 sourcesCatalog 사용 (fallback)
+              const combinedSources = rawSources.length > 0 ? rawSources : catalogAsChunks;
+              
               // URL 기반 중복 제거
               const seenUrls = new Set<string>();
-              const allConversationSources = rawSources.filter((src) => {
+              const allConversationSources = combinedSources.filter((src) => {
                 if (!src.url || seenUrls.has(src.url)) return false;
                 seenUrls.add(src.url);
                 return true;
