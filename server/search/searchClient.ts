@@ -4864,8 +4864,13 @@ ${knowledgePoolContext}
 - 냉혈/오만 (Arrogance): "무식한 당신들이 뭘 알겠어?" 선민의식 팩트 던지기
 
 🎯 **[엔티티 랭킹] Savage Trio 캐스팅**:
-- 첫 발언자: 이슈의 당사자(감독, CEO 등) 또는 광기 어린 지지자/피해자
+- protagonist(당사자): 이슈의 핵심 당사자 (감독, CEO, 본인 등)
+- antagonist(적대자): 가장 악랄한 빌런
+- jester(광팬): 광기 어린 지지자/피해자
+- 첫 발언자 = protagonist 또는 jester 필수!
 - 익명('시민', '전문가') 절대 금지! 자극적 실명화 필수!
+
+🪝 **[Keep Digging 준비]**: 첫 발언의 에너지가 강해야 이후 antagonist, authority가 반박하기 좋음!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 JSON 형식으로만 응답:
@@ -4873,7 +4878,7 @@ JSON 형식으로만 응답:
   "speaker": "실명 또는 자극적 신분 (익명 금지!)",
   "speaker_title": "자극적 신분 (예: '비밀을 알고 있는 전직 매니저', '파산 직전의 투자자')",
   "speaker_icon": "🏛️",
-  "role": "protagonist",
+  "role": "protagonist|jester",
   "message": "발언 내용 (2-3문장, 첫 문장 팩트 타격[n] 필수!)",
   "action": "짧은 행동 묘사",
   "metadata": { "type": "grounded" }
@@ -5001,12 +5006,13 @@ ${firstTurn.name} (${firstTurn.speaker_title}): "${firstTurn.message}"
 - 냉혈/오만: "무식한 당신들이 뭘 알겠어?[2]" 선민의식
 
 🎯 **[엔티티 랭킹] Savage Trio 완성**:
-- antagonist: 가장 악랄한 대립자 (빌런)
-- jester: 광기 어린 지지자/피해자
-- authority: 냉혈한 전문가 (로스트 마스터)
+- protagonist(당사자): 첫 발언자와 같은 편 또는 본인 (필요시 추가)
+- antagonist(적대자): 가장 악랄한 빌런 (필수 1명!)
+- jester(광팬): 광기 어린 지지자/피해자 (필수 1명!)
+- authority(냉혈한): 냉혈한 전문가 / 로스트 마스터 (마지막 발언자!)
 - 익명('시민', '전문가') 절대 금지!
 
-🪝 **[Keep Digging Hook]**: 마지막 발언자는 "이게 다가 아니다", "저 밑에 숨어있는 녀석의 팩트가 더 가관" 식 도발 멘트로 끝내라!
+🪝 **[Keep Digging Hook]**: 마지막 authority 발언자는 "이게 다가 아니다", "저 밑에 숨어있는 녀석의 팩트가 더 가관" 식 도발 멘트로 끝내라!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 JSON 형식으로만 응답:
@@ -5016,7 +5022,7 @@ JSON 형식으로만 응답:
       "speaker": "발언자 이름",
       "speaker_title": "자극적 신분 (예: '비밀을 알고 있는 전직 매니저', '파산 직전의 투자자')",
       "speaker_icon": "🎤",
-      "role": "antagonist|jester|authority",
+      "role": "protagonist|antagonist|jester|authority",
       "message": "발언 내용",
       "action": "행동 묘사",
       "metadata": { "type": "grounded|inferred" }
@@ -8870,8 +8876,14 @@ ${useInferenceMode ? '- Speaks HYPOTHETICALLY using subjunctive mood (가정법)
 - Arrogance: "What would simpletons like you understand?[2]" elitist fact-dropping
 
 🎯 **[Entity Ranking] Savage Trio Casting**:
+- protagonist(당사자): Issue owner (CEO, Director, etc.)
+- antagonist(적대자): Most vicious adversary (the villain)
+- jester(광팬): Fanatic supporter / victim with blind devotion
+- authority(냉혈한): Cold-blooded analyst / roast master
 - Real provocative identities only! NO anonymous 'citizen' or 'expert'!
 - Examples: "Ex-manager who knows the secrets", "Investor on the brink of bankruptcy"
+
+🪝 **[Keep Digging Hook]**: If this is an authority response, end with "This isn't all", "The facts from THAT one below are even wilder" style provocation!
 ❌ BANNED: "~입니다/합니다/보입니다", translation-style stiffness, encyclopedia listing
 ${useInferenceMode ? `- INFERENCE MODE: Use subjunctive/hypothetical language ("저라면...", "만약 제가...")
 - Do NOT claim to have made official statements on this topic

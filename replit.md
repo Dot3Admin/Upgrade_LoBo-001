@@ -21,7 +21,13 @@ Key features include:
 -   **Internationalization**: Full multilingual support for UI and AI responses with intelligent language detection and persona localization.
 -   **AI Response Enhancement**: Advanced conversational diversity, context-aware personalization, robust multi-turn conversation handling, caching, and temporal context injection.
 -   **RAG System with Semantic Search**: Employs embedding-based vector search (PostgreSQL `pgvector`), hybrid search, token optimization, Smart TTL, and a One-Shot Adaptive RAG architecture with an Entity Profile database.
--   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. This includes the "Extreme Human Drama & Fact Crusher" debate system, enforcing fact-first, emotionally charged, colloquial responses with strong tone contrast and provocative real identities, banning polite AI tones and encyclopedia-style listings.
+-   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features V24.0 "The Great Impersonator & Fact Crusher" debate system:
+    - **[SKILL 1] Voice & Style Mimicry**: NO bot intros! 200% exaggeration of speaking styles, signature phrases, verbal tics. Native slang injection
+    - **[SKILL 2] Fact-First Crushing**: First sentence crushes with data as "attack ammo". [n] citations mandatory
+    - **Extreme Emotion Filter (0 or 100)**: Savage (roast), Devotion (blind loyalty), Despair (victimhood), Arrogance (elitist fact-dropping)
+    - **Entity Ranking - Savage Trio**: protagonist (issue owner), antagonist (villain), jester (fanatic), authority (roast master). NO anonymous identities!
+    - **Keep Digging Hook**: Last speaker teases hidden personas with provocative hooks
+    - **6 Prompt Locations**: searchClient.ts, characterOrchestrator.ts (KO/EN), orchestratorService.ts
 -   **SUMMON "Podcast Edition"**: A Node-based Search Engine simulating a podcast studio with dynamic NODE orchestration and evidence-based grounding.
 -   **SUMMON Debate Engine**: Features dynamic stakeholder casting, strict A-B-A-B-C turn-taking, system tag removal, and Intelligence Brief-based logical argumentation flow.
 -   **SUMMON Phase 2 Data Orchestrator**: Intelligent data integration with cost-defense strategy and enhanced SWR, context-driven SWR, tiered search optimization, and enhanced Intelligence Briefing with fact mapping and persona stance anchoring.
