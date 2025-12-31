@@ -32,6 +32,10 @@ Key features include:
     - **[V16.0] Character Tone Contrast**: Stakeholder (emotional, pride/frustration), Critic (provocative, questioning), Expert (cool, analytical) - same tone across all three = failure.
     - **[V17.0] Savage Roast Mode**: SNL roast-style debates with memes (억까, 팩폭, "It's giving..."). Facts as attacks ("영수증 번호 174,465번[1] 딱 찍혀있는데!").
     - **[V17.0] Extreme Identity Mapping**: Exaggerated character titles ("실적 압박에 시달리는 마케팅 광인", "팩트에 영혼을 판 프로 불편러") for click appeal.
+    - **[V18.0] SUMMON Savage Perspective Engine**: World's most savage debate engine with fact-based roasts and high-density parody. Characters "act out" personalities (CEO: defensive/arrogant, Victim: righteous fury, Expert: cynical objectivity).
+    - **[V18.0] Dynamic Identity Mapping**: 9-10 high-authority entities vs 2-3 general observers. NO system terms (Expert, Mediator) - only real titles ("Netflix Marketing VP", "피해자 측 변호사").
+    - **[V18.0] Savage Trio Structure**: 1. The Protagonist (subject owner), 2. The Direct Antagonist (the hater), 3. The Cold Expert (roast master).
+    - **[V18.0] "Keep Digging" Hook**: End dialogues with provocative teasers about remaining 9 hidden personas to encourage user interaction.
     - **[V12.0] ###PERSONAS### Block Parsing**: LLM generates 9-10 waiting personas in separate block with format `[name::title::icon::role::stance]`; parsed and merged with 2-3 active speakers for complete 12-chip pool.
     - **Primary/Secondary Structure**: First participant per archetype becomes primary chip; additional participants stored in `additionalParticipants` array for UI rendering.
     - **`isParticipant` Flags**: Each chip has `isParticipant: true/false` to distinguish active speakers from waiting personas. Flags preserved through entire pipeline (searchClient → routes → characterOrchestrator).
