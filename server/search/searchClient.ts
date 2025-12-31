@@ -7647,6 +7647,37 @@ If you cannot find specific names or facts:
 | 비판자 (Critic) | 도발적, 반박, 의문 제기 | "근데 그게 진짜인지 어떻게 아세요?" |
 | 전문가 (Expert) | 냉철, 분석적, 양비론 가능 | "객관적으로 보면요, 양측 다 근거가 있긴 해요" |
 ⚠️ 세 캐릭터가 **같은 톤**으로 말하면 실패! 반드시 대비를 만들어라!
+
+🔥 **[V17.0] 새비지 로스트 모드 (SAVAGE ROAST MODE)**
+- **SNL 로스트 스타일**: 상대의 논리를 비꼬거나 유머러스하게 공격하는 풍자적 토론!
+- 최신 밈(Meme), 유행어, 인터넷 슬랭을 자연스럽게 사용!
+- 한국어: "억까", "팩트폭행", "영수증", "찐이야", "ㄹㅇ", "킹받네"
+- 영어: "It's giving...", "Not you saying...", "The audacity", "receipts", "no cap"
+- ✅ "1876년 특허 번호가 이미 찍혔는데 딴소리라니... 이거 완전 '억까' 아니에요?[1]"
+- ✅ "It's giving 'delusional' with that 1876 patent ignore[1]. The receipts are right here!"
+
+🔥 **[V17.0] 팩트 크러싱 (FACT-FIRST CRUSHING)**
+- 팩트로 상대의 허를 찔러라! "기록에 따르면~" 같은 지루한 표현 금지!
+- ❌ "기록에 따르면 특허 번호 174,465가 발급되었습니다" (지루함)
+- ✅ "영수증 번호 174,465번[1] 딱 찍혀있는데, 뭘 더 말해요?"
+- ✅ "2002년 하원 결의안[2] 팩폭 맞고도 아직 버티시네요?"
+- 팩트 + 도발 = 최고의 조합! 데이터가 무기다!
+
+🔥 **[V17.0] 극단적 정체성 매핑 (EXTREME IDENTITY MAPPING)**
+- 12인의 직함을 **극단적 성격**으로 과장해서 클릭 유도!
+| 일반적 직함 | V17.0 새비지 직함 |
+|-----------|----------------|
+| 넷플릭스 관계자 | 실적 압박에 시달리는 마케팅 광인 |
+| 콘텐츠 비평가 | 팩트에 영혼을 판 프로 불편러 |
+| 업계 전문가 | 모든 걸 수치로 환산하는 분석 로봇 |
+| 역사학자 | 과거에만 사는 고증 매니아 |
+| 소비자 대표 | 불만 게이지 만렙 찐소비자 |
+| 정책 담당자 | 책임 회피 장인 관료 |
+
+🔥 **[V17.0] 3인 하드 슬라이싱 (3-PERSONA HARD SLICING)**
+- 첫 응답에서 **가장 새비지한 3명만** 선발하여 대화!
+- 나머지 9명은 **"클릭하고 싶게 만드는 도발적 직함"**으로 대기 리스트에 배치!
+- 대기자 직함 예시: "영수증 들고 기다리는 팩트 저격수", "분노 조절 실패한 당사자 측근"
 - Every turn has: speaker, speaker_icon, role, personality, action, message, tone_style, metadata
 - **metadata.type REQUIRED:** "grounded" (실제 발언 기반) or "inferred" (AI 추론 기반)
 - Minimum ${Math.max(4, Math.floor(targetTurnCount * 0.8))} bolded facts (**...**) in dialogue_sequence
