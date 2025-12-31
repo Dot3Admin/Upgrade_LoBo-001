@@ -20,9 +20,11 @@ import {
   summonPersonaArchetypes,
   summonRealityContext,
   publicFigureTitles,
+  summonSources,
   type SummonSearchCache,
   type SummonPersonaArchetype,
   type SummonRealityContext,
+  type SummonSource,
 } from '@shared/schema';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import crypto from 'crypto';
@@ -43,10 +45,28 @@ export interface SearchResult {
   reliabilityScore: number;
 }
 
-// 새로운 출력 구조 (지시문 4번)
+// Source Anchoring을 위한 인터페이스 (지시문 추가)
+export interface AnchoredFact {
+  text: string;           // 팩트 텍스트
+  sourceId: string;       // summonSources 테이블과 매핑될 ID (예: "src_001")
+  sourceIndex: number;    // 원본 검색 결과 인덱스 [n]
+  confidence: number;     // 신뢰도 (0-100)
+}
+
+export interface PersonaStance {
+  personName: string;
+  stance: string;         // 1문장 입장 요약
+  sourceIds: string[];    // 입장의 근거가 되는 소스 ID들
+  extractedFrom: string;  // 발언 추출 원문 (일부)
+}
+
+// 새로운 출력 구조 (지시문 4번 + Source Anchoring)
 export interface IntelligenceBrief {
-  facts: string[];  // 핵심 팩트 5개 내외, 각 팩트에 [n] 소스 ID 포함
-  stances: Record<string, string>;  // 당사자별 입장 요약
+  facts: string[];                    // 핵심 팩트 5개 내외 (레거시 호환)
+  stances: Record<string, string>;    // 당사자별 입장 요약 (레거시 호환)
+  anchoredFacts: AnchoredFact[];      // Source ID 태깅된 팩트
+  personaStances: PersonaStance[];    // 강화된 입장 데이터
+  sourceMapping: Record<number, string>;  // [n] → sourceId 매핑
 }
 
 export interface EnhancedContextObject {
@@ -432,50 +452,164 @@ export function extractTitleFromResults(
 
 export async function triggerSWRUpdate(
   personName: string,
-  newTitle: string
+  newTitle: string,
+  searchQuery?: string
 ): Promise<void> {
   try {
-    // publicFigureTitles 테이블 업데이트 (V11.9 호환)
+    // 1. 기존 직함 조회 (변경 추적용)
+    const existing = await db.select()
+      .from(publicFigureTitles)
+      .where(eq(publicFigureTitles.name, personName))
+      .limit(1);
+    
+    const previousTitle = existing[0]?.title || null;
+    
+    // 2. 변경이 없으면 lastVerifiedAt만 업데이트
+    if (previousTitle === newTitle) {
+      await db.update(publicFigureTitles)
+        .set({ lastVerifiedAt: new Date() })
+        .where(eq(publicFigureTitles.name, personName));
+      console.log(`[SUMMON SWR] Verified (no change): ${personName} = ${newTitle}`);
+      return;
+    }
+    
+    // 3. publicFigureTitles 테이블 업데이트 (V11.9 호환)
     await db
       .insert(publicFigureTitles)
       .values({
         name: personName,
         title: newTitle,
-        verifiedBySearch: 'summon_search',
+        previousTitle: previousTitle,
+        verifiedBySearch: searchQuery || 'summon_search',
         lastVerifiedAt: new Date(),
       })
       .onConflictDoUpdate({
         target: publicFigureTitles.name,
         set: {
+          previousTitle: previousTitle,
           title: newTitle,
-          verifiedBySearch: 'summon_search',
+          verifiedBySearch: searchQuery || 'summon_search',
           lastVerifiedAt: new Date(),
           updatedAt: new Date(),
         }
       });
     
-    console.log(`[SUMMON SWR] Updated title: ${personName} → ${newTitle}`);
+    console.log(`[SUMMON SWR] Updated title: ${personName}: ${previousTitle || '(없음)'} → ${newTitle}`);
   } catch (error) {
     console.error('[SUMMON SWR] Update error:', error);
   }
 }
 
+/**
+ * 🔄 Context-Driven SWR (2.2) - 검색 결과에서 모든 인물 직함 동적 추출 및 비동기 업데이트
+ */
+export async function extractAndSyncAllTitles(
+  searchResults: SearchResult[],
+  persons: string[],
+  language: 'ko' | 'en',
+  bundledQuery: string
+): Promise<Record<string, string>> {
+  const extractedTitles: Record<string, string> = {};
+  
+  if (searchResults.length === 0) return extractedTitles;
+  
+  // 모든 인물에 대해 직함 추출 및 비동기 업데이트
+  const updatePromises: Promise<void>[] = [];
+  
+  for (const person of persons) {
+    const extracted = extractTitleFromResults(searchResults, person, language);
+    if (extracted) {
+      extractedTitles[person] = extracted;
+      // Zero-Cost Sync: 비동기 업데이트 (Promise 수집)
+      updatePromises.push(
+        triggerSWRUpdate(person, extracted, bundledQuery).catch(() => {})
+      );
+    }
+  }
+  
+  // 모든 업데이트를 병렬로 실행 (fire-and-forget이지만 로깅을 위해 await)
+  if (updatePromises.length > 0) {
+    Promise.all(updatePromises).then(() => {
+      console.log(`[SUMMON SWR] Zero-Cost Sync completed for ${updatePromises.length} persons`);
+    }).catch(() => {});
+  }
+  
+  return extractedTitles;
+}
+
 // ============================================================
-// 🧠 4. 인텔리전스 브리핑 (지시문 3번 - Flash LLM 요약)
+// 🔗 4. Source Anchoring (summonSources 테이블 연동)
 // ============================================================
+
+function generateSourceId(): string {
+  const timestamp = Date.now().toString(36);
+  const randomPart = crypto.randomBytes(3).toString('hex');
+  return `src_${timestamp}_${randomPart}`;
+}
+
+export async function anchorSourcesToDatabase(
+  searchResults: SearchResult[],
+  conversationId?: number
+): Promise<Record<number, string>> {
+  const sourceMapping: Record<number, string> = {};
+  
+  const sourcesToInsert = searchResults.slice(0, 10).map((result, index) => {
+    const sourceId = generateSourceId();
+    sourceMapping[index + 1] = sourceId;
+    
+    return {
+      sourceId,
+      type: result.isOfficial ? 'official' : 'news',
+      title: result.title,
+      publisher: result.source,
+      publishedAt: result.publishedAt ? new Date(result.publishedAt) : null,
+      url: result.url,
+      snippet: result.snippet,
+      language: result.url.includes('.kr') ? 'ko' : 'en',
+      reliability: result.reliabilityScore,
+      usedInConversationId: conversationId || null,
+    };
+  });
+  
+  if (sourcesToInsert.length > 0) {
+    try {
+      await db.insert(summonSources).values(sourcesToInsert);
+      console.log(`[SUMMON Sources] Anchored ${sourcesToInsert.length} sources to database`);
+    } catch (error) {
+      console.error('[SUMMON Sources] Anchor error:', error);
+    }
+  }
+  
+  return sourceMapping;
+}
+
+// ============================================================
+// 🧠 5. 인텔리전스 브리핑 (지시문 3번 - Flash LLM 요약 + Source Anchoring)
+// ============================================================
+
+function createEmptyBrief(): IntelligenceBrief {
+  return {
+    facts: [],
+    stances: {},
+    anchoredFacts: [],
+    personaStances: [],
+    sourceMapping: {},
+  };
+}
 
 export async function generateIntelligenceBrief(
   searchResults: SearchResult[],
   persons: string[],
   topic: string,
-  language: 'ko' | 'en'
+  language: 'ko' | 'en',
+  conversationId?: number
 ): Promise<IntelligenceBrief> {
   if (searchResults.length === 0) {
-    return {
-      facts: [],
-      stances: {}
-    };
+    return createEmptyBrief();
   }
+  
+  // 1. Source Anchoring - 검색 결과를 DB에 저장하고 ID 매핑 생성
+  const sourceMapping = await anchorSourcesToDatabase(searchResults, conversationId);
   
   const snippetsText = searchResults
     .slice(0, 10)
@@ -484,6 +618,7 @@ export async function generateIntelligenceBrief(
   
   const personsText = persons.length > 0 ? persons.join(', ') : '관련 당사자';
   
+  // 2. 향상된 프롬프트 - Fact Mapping + Persona Stance + Source Anchoring
   const prompt = language === 'ko'
     ? `다음 검색 결과를 분석하여 JSON 형식으로 요약하세요.
 
@@ -494,13 +629,24 @@ ${snippetsText}
 관련 인물: ${personsText}
 
 요약 요구사항:
-1. "facts": 핵심 팩트 및 수치 5개 내외 (각 팩트 끝에 출처 번호 [n] 포함)
+1. "facts": 핵심 수치, 날짜, 사건을 5개 불렛 포인트로 압축 (각 팩트 끝에 출처 번호 [n] 필수)
 2. "stances": 당사자별 최신 입장을 1문장으로 정리 (인물명을 키로 사용)
+3. "anchoredFacts": 각 팩트에 대한 상세 정보 배열
+   - "text": 팩트 텍스트
+   - "sourceIndex": 출처 번호 (1-10)
+   - "confidence": 신뢰도 (0-100, 공식 출처는 90+)
+4. "personaStances": 각 인물의 입장 상세
+   - "personName": 인물명
+   - "stance": 1문장 입장
+   - "sourceIndices": 근거 출처 번호 배열
+   - "extractedFrom": 발언 원문 일부 (30자 이내)
 
 JSON 형식으로만 응답:
 {
   "facts": ["팩트1 [1]", "팩트2 [3]", ...],
-  "stances": {"인물A": "입장", "인물B": "입장"}
+  "stances": {"인물A": "입장", "인물B": "입장"},
+  "anchoredFacts": [{"text": "...", "sourceIndex": 1, "confidence": 85}],
+  "personaStances": [{"personName": "...", "stance": "...", "sourceIndices": [1,2], "extractedFrom": "..."}]
 }`
     : `Analyze the following search results and summarize in JSON format.
 
@@ -511,13 +657,24 @@ Topic: ${topic}
 Related Persons: ${personsText}
 
 Summary Requirements:
-1. "facts": 5 key facts with source numbers [n] at the end
+1. "facts": 5 key facts (numbers, dates, events) with source numbers [n] at the end
 2. "stances": Latest stance of each stakeholder in 1 sentence
+3. "anchoredFacts": Detailed info for each fact
+   - "text": fact text
+   - "sourceIndex": source number (1-10)
+   - "confidence": reliability score (0-100, official sources 90+)
+4. "personaStances": Detailed stance for each person
+   - "personName": person name
+   - "stance": 1 sentence stance
+   - "sourceIndices": array of source numbers
+   - "extractedFrom": partial quote (under 30 chars)
 
 Respond in JSON format only:
 {
   "facts": ["Fact1 [1]", "Fact2 [3]", ...],
-  "stances": {"PersonA": "stance", "PersonB": "stance"}
+  "stances": {"PersonA": "stance", "PersonB": "stance"},
+  "anchoredFacts": [{"text": "...", "sourceIndex": 1, "confidence": 85}],
+  "personaStances": [{"personName": "...", "stance": "...", "sourceIndices": [1,2], "extractedFrom": "..."}]
 }`;
 
   try {
@@ -525,7 +682,7 @@ Respond in JSON format only:
       model: 'gemini-2.0-flash-lite',
       generationConfig: {
         temperature: 0.3,
-        maxOutputTokens: 1024,
+        maxOutputTokens: 2048,
         responseMimeType: 'application/json'
       }
     });
@@ -535,18 +692,39 @@ Respond in JSON format only:
     
     try {
       const parsed = JSON.parse(responseText);
-      console.log(`[SUMMON Brief] Generated: ${parsed.facts?.length || 0} facts, ${Object.keys(parsed.stances || {}).length} stances`);
+      
+      // AnchoredFacts 변환 - sourceIndex를 sourceId로 매핑
+      const anchoredFacts: AnchoredFact[] = (parsed.anchoredFacts || []).map((af: { text?: string; sourceIndex?: number; confidence?: number }) => ({
+        text: af.text || '',
+        sourceId: sourceMapping[af.sourceIndex || 1] || '',
+        sourceIndex: af.sourceIndex || 1,
+        confidence: af.confidence || 70,
+      }));
+      
+      // PersonaStances 변환
+      const personaStances: PersonaStance[] = (parsed.personaStances || []).map((ps: { personName?: string; stance?: string; sourceIndices?: number[]; extractedFrom?: string }) => ({
+        personName: ps.personName || '',
+        stance: ps.stance || '',
+        sourceIds: (ps.sourceIndices || []).map((idx: number) => sourceMapping[idx] || ''),
+        extractedFrom: ps.extractedFrom || '',
+      }));
+      
+      console.log(`[SUMMON Brief] Generated: ${parsed.facts?.length || 0} facts, ${Object.keys(parsed.stances || {}).length} stances, ${anchoredFacts.length} anchored`);
+      
       return {
         facts: parsed.facts || [],
-        stances: parsed.stances || {}
+        stances: parsed.stances || {},
+        anchoredFacts,
+        personaStances,
+        sourceMapping,
       };
     } catch {
       console.warn('[SUMMON Brief] Failed to parse LLM response');
-      return { facts: [], stances: {} };
+      return { ...createEmptyBrief(), sourceMapping };
     }
   } catch (error) {
     console.error('[SUMMON Brief] LLM error:', error);
-    return { facts: [], stances: {} };
+    return { ...createEmptyBrief(), sourceMapping };
   }
 }
 
@@ -810,7 +988,7 @@ export async function orchestrateDataCollectionEnhanced(
         searchCost: 0,
         llmCost: 0,
       },
-      intelligenceBrief: { facts: [], stances: {} },
+      intelligenceBrief: createEmptyBrief(),
       rawContext: {
         dbPersona: archetypes,
         realityContext,
@@ -859,7 +1037,7 @@ export async function orchestrateDataCollectionEnhanced(
     titles.forEach(t => { knownTitles[t.name] = t.title; });
     
     // 캐시된 브리핑이 있으면 사용, 없으면 새로 생성
-    let brief: IntelligenceBrief = { facts: [], stances: {} };
+    let brief: IntelligenceBrief = createEmptyBrief();
     if (!skipBriefing && cachedResults.length > 0) {
       brief = await generateIntelligenceBrief(cachedResults, persons, topic, language);
       llmBriefCalls = 1;
@@ -913,15 +1091,20 @@ export async function orchestrateDataCollectionEnhanced(
   
   let searchResults: SearchResult[] = [];
   
+  let extractedTitles: Record<string, string> = {};
+  
   if (externalSearchFn) {
     try {
       const rawResults = await externalSearchFn(megaQuery);
       searchResults = filterAndRankSources(rawResults);
       searchApiCalls = 1;
       
+      // [2.2] Context-Driven SWR: 모든 인물 직함 동적 추출 및 비동기 업데이트
+      extractedTitles = await extractAndSyncAllTitles(searchResults, persons, language, megaQuery);
+      
       // 캐시 저장 (티어드 TTL 적용)
-      const extractedTitle = extractTitleFromResults(searchResults, primaryPerson || '', language);
-      saveToCacheWithTTL(primaryPerson, topic, megaQuery, searchResults, extractedTitle, language, domainType)
+      const primaryExtractedTitle = extractedTitles[primaryPerson || ''] || null;
+      saveToCacheWithTTL(primaryPerson, topic, megaQuery, searchResults, primaryExtractedTitle, language, domainType)
         .catch(() => {});
     } catch (error) {
       console.error('[SUMMON Orchestrator] Search error:', error);
@@ -929,13 +1112,16 @@ export async function orchestrateDataCollectionEnhanced(
   }
   
   // 4. 인텔리전스 브리핑 생성
-  let brief: IntelligenceBrief = { facts: [], stances: {} };
+  let brief: IntelligenceBrief = createEmptyBrief();
   if (!skipBriefing && searchResults.length > 0) {
     brief = await generateIntelligenceBrief(searchResults, persons, topic, language);
     llmBriefCalls = 1;
   }
   
   const freshnessLabel = ttlHours <= 48 ? '48h' : '7d';
+  
+  // 기존 직함과 새로 추출된 직함 병합 (추출된 직함 우선)
+  const mergedTitles: Record<string, string> = { ...knownTitles, ...extractedTitles };
   
   const enhancedContext: EnhancedContextObject = {
     metadata: {
@@ -950,7 +1136,7 @@ export async function orchestrateDataCollectionEnhanced(
     rawContext: {
       dbPersona: archetypes,
       realityContext,
-      knownTitles,
+      knownTitles: mergedTitles,  // 병합된 직함 사용
       searchSnippets: searchResults,
     },
   };
@@ -972,20 +1158,32 @@ export async function orchestrateDataCollectionEnhanced(
 // ============================================================
 
 export default {
+  // Query Building
   buildBundledQuery,
   buildMegaBundleQuery,
+  // Caching
   getCachedSearch,
   saveToCache,
   saveToCacheWithTTL,
+  // SWR (Context-Driven Title Sync)
   extractTitleFromResults,
   triggerSWRUpdate,
+  extractAndSyncAllTitles,
+  // Source Management
   filterAndRankSources,
+  anchorSourcesToDatabase,
+  // Intelligence Briefing
   generateIntelligenceBrief,
+  createEmptyBrief,
+  // Context Building
   buildContextObject,
+  // Orchestration
   orchestrateDataCollection,
   orchestrateDataCollectionEnhanced,
+  // Domain Classification
   classifyDomain,
   getTTLForDomain,
+  // Constants
   OFFICIAL_DOMAINS,
   AUTHORITATIVE_MEDIA,
   TIERED_CACHE_TTL,

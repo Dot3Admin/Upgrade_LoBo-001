@@ -523,9 +523,13 @@ export {
   filterAndRankSources,
   orchestrateDataCollectionEnhanced,
   classifyDomain,
+  anchorSourcesToDatabase,
+  extractAndSyncAllTitles,
   type SearchResult,
   type EnhancedContextObject,
   type IntelligenceBrief,
+  type AnchoredFact,
+  type PersonaStance,
 } from './summonDataOrchestrator';
 
 export default {

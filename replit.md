@@ -24,12 +24,14 @@ Key features include:
 -   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture.
 -   **SUMMON "Podcast Edition"**: A Node-based Search Engine simulating a podcast studio with dynamic NODE orchestration, evidence-based grounding, and analytics tracking.
 -   **SUMMON Debate Engine (Blueprint 4.1)**: Real-time context-driven debate system with dynamic stakeholder casting from 12 persona archetypes across 5 domains (politics/economy/tech/culture/philosophy), fixed 2025-12-30 reality anchor (Lee Jae-myung ROK presidency, Trump 15% tariffs), [n] citation references, and 100 strategic questions. API endpoints: `/api/summon/debate`, `/api/summon/questions`, `/api/summon/archetypes`, `/api/summon/reality-context`.
--   **SUMMON Phase 1.5 Data Orchestrator (Enhanced)**: Intelligent data integration with cost-defense strategy:
-    - **Mega Bundle Query**: Single API call combining `{persons} {titles} {topic} {conflict keywords}` for all data needs.
-    - **Tiered Cache**: Domain-based TTL - permanent (history/philosophy/hypothetical), 7 days (politics/economy), 48 hours (realtime news).
-    - **Intelligence Briefing**: Flash LLM (Gemini 2.0 Flash Lite) pre-summarizes raw search data into 5 key facts + stakeholder stances before debate generation.
-    - **Enhanced Output**: `{metadata: {freshness, sourceCount, costs}, intelligenceBrief: {facts, stances}, rawContext}` structure.
-    - Cost tracking: searchApiCalls, llmBriefCalls, llmDebateCalls per request.
+-   **SUMMON Phase 2 Data Orchestrator (2단계 완료)**: Intelligent data integration with cost-defense strategy and enhanced SWR:
+    - **[2.2] Context-Driven SWR**: Dynamic title extraction from search results with async `publicFigureTitles` cache update (Zero-Cost Sync). Tracks `previousTitle` for change history.
+    - **[4.2] Search Optimization**: Tiered cache check (news 48h, policy 7d, history permanent) before single mega bundle query execution on cache miss.
+    - **[Intelligence Briefing Enhanced]**:
+      - **Fact Mapping**: 5 bullet points with key numbers, dates, events + `[n]` source citations
+      - **Persona Stance**: Latest stakeholder positions in 1 sentence based on extracted quotes
+      - **Source Anchoring**: Pre-tags source IDs (`src_*`) mapped to `summonSources` table with `AnchoredFact` and `PersonaStance` interfaces
+    - **Enhanced Output**: `{metadata, intelligenceBrief: {facts, stances, anchoredFacts, personaStances, sourceMapping}, rawContext}` structure.
 -   **Knowledge Pool System**: Hybrid Knowledge Strategy for debates, utilizing pre-chat batch search, Progressive Deep Search, and agent lifecycle management, with cross-user search result caching.
 -   **Perplexity-Style Inline Citations**: Simplified display of "Grounded" (evidence-based) and "Inferred" (AI reasoning) citations.
 -   **V10.0 Citation System**: Non-streaming JSON response architecture with inline `[n]` citations, 8-source limit (`MAX_CITATION_SOURCES`), `TurnMetadata.referenceSources` for badge linkage, and `grounded`/`inferred` classification. Frontend uses ReactMarkdown component overrides with `transformChildrenWithCitations()` for inline clickable citation badges.
