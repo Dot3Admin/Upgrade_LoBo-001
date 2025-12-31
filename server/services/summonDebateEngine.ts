@@ -288,7 +288,7 @@ function validateAndApplyCasting(
   casting: CastingResult,
   language: 'ko' | 'en'
 ): SummonDebatePersona[] {
-  // 캐스팅 결과로 A/B 강제 생성
+  // 캐스팅 결과로 A/B 강제 생성 (Phase 5: isParticipant, description 추가)
   const castingProponent: SummonDebatePersona = {
     id: 'A',
     name: casting.protagonistName,
@@ -297,6 +297,8 @@ function validateAndApplyCasting(
     archetypeId: 'protagonist',
     domain: '',
     isActive: true,
+    isParticipant: true, // 대화 참여자
+    description: casting.protagonistTitle, // 현실적 직함 사용
   };
 
   const castingOpponent: SummonDebatePersona = {
@@ -307,6 +309,8 @@ function validateAndApplyCasting(
     archetypeId: 'antagonist',
     domain: '',
     isActive: true,
+    isParticipant: true, // 대화 참여자
+    description: casting.antagonistTitle, // 현실적 직함 사용
   };
 
   // 결과: A, B는 캐스팅 결과로 강제, 나머지는 모델 출력 유지
@@ -351,6 +355,177 @@ function reconcileDialogueWithCasting(
       };
     }
     return turn;
+  });
+}
+
+// ============================================================
+// 🎭 Phase 5: Full Persona Pool with isParticipant Flags
+// ============================================================
+
+/**
+ * 🎭 [Phase 5] Canonical 12 Archetype Pool
+ * 항상 12개 페르소나를 보장하기 위한 정적 정의
+ */
+const CANONICAL_ARCHETYPES = [
+  'protagonist',
+  'antagonist', 
+  'mediator',
+  'expert',
+  'citizen',
+  'insider',
+  'outsider',
+  'disruptor',
+  'traditionalist',
+  'pragmatist',
+  'idealist',
+  'observer',
+] as const;
+
+/**
+ * 🎭 [Phase 5] Archetype to Description Mapping
+ * 아키타입 라벨을 사용자에게 노출되는 현실적 직함으로 변환
+ */
+const ARCHETYPE_DESCRIPTIONS: Record<string, { ko: string; en: string; nameKo: string; nameEn: string }> = {
+  protagonist: { ko: '정책 지지자', en: 'Policy Advocate', nameKo: '주장자', nameEn: 'Proponent' },
+  antagonist: { ko: '정책 비판자', en: 'Policy Critic', nameKo: '비판자', nameEn: 'Critic' },
+  mediator: { ko: '중재자', en: 'Mediator', nameKo: '중재자', nameEn: 'Mediator' },
+  expert: { ko: '전문가', en: 'Expert Analyst', nameKo: '전문가', nameEn: 'Expert' },
+  citizen: { ko: '시민 대표', en: 'Citizen Representative', nameKo: '시민', nameEn: 'Citizen' },
+  insider: { ko: '내부 관계자', en: 'Industry Insider', nameKo: '관계자', nameEn: 'Insider' },
+  outsider: { ko: '외부 관찰자', en: 'External Observer', nameKo: '관찰자', nameEn: 'Observer' },
+  disruptor: { ko: '혁신 주창자', en: 'Innovation Advocate', nameKo: '혁신가', nameEn: 'Disruptor' },
+  traditionalist: { ko: '전통 수호자', en: 'Traditionalist', nameKo: '전통주의자', nameEn: 'Traditionalist' },
+  pragmatist: { ko: '현실주의자', en: 'Pragmatist', nameKo: '실용주의자', nameEn: 'Pragmatist' },
+  idealist: { ko: '이상주의자', en: 'Idealist', nameKo: '이상주의자', nameEn: 'Idealist' },
+  observer: { ko: '언론인', en: 'Journalist', nameKo: '기자', nameEn: 'Journalist' },
+};
+
+/**
+ * 🎭 [Phase 5] Expand Persona Pool with Non-Participants
+ * 항상 정확히 12개의 페르소나를 출력 (참여자 + 비참여자)
+ * CANONICAL_ARCHETYPES를 사용하여 12개 보장
+ * 중복 아키타입은 첫 번째만 유지, 비표준 아키타입은 제외
+ */
+function expandPersonaPool(
+  participants: SummonDebatePersona[],
+  archetypes: SummonPersonaArchetype[],
+  dialogue: SummonDialogueTurn[],
+  language: 'ko' | 'en'
+): SummonDebatePersona[] {
+  // 대화에 실제 등장한 speakerId 수집
+  const dialogueSpeakerIds = new Set(dialogue.map(d => d.speakerId));
+  
+  // 정확히 12개 페르소나를 위한 맵 (archetypeId -> persona)
+  const archetypeToPersona = new Map<string, SummonDebatePersona>();
+  
+  // 참여자를 아키타입별로 정리 (첫 번째만 유지, canonical 아키타입만)
+  for (const p of participants) {
+    // canonical 아키타입만 허용
+    if (!CANONICAL_ARCHETYPES.includes(p.archetypeId as typeof CANONICAL_ARCHETYPES[number])) {
+      continue;
+    }
+    // 이미 해당 아키타입이 있으면 건너뛰기
+    if (archetypeToPersona.has(p.archetypeId)) {
+      continue;
+    }
+    
+    archetypeToPersona.set(p.archetypeId, {
+      ...p,
+      isParticipant: dialogueSpeakerIds.has(p.id),
+      description: p.description || p.title || ARCHETYPE_DESCRIPTIONS[p.archetypeId]?.[language] || p.archetypeId,
+    });
+  }
+  
+  // 비참여 아키타입 추가 - CANONICAL_ARCHETYPES를 사용하여 12개 보장
+  let nextIdIndex = archetypeToPersona.size;
+  const usedIds = new Set<string>();
+  for (const p of archetypeToPersona.values()) {
+    usedIds.add(p.id);
+  }
+  
+  for (const archetypeId of CANONICAL_ARCHETYPES) {
+    // 이미 참여자로 있는 아키타입은 건너뛰기
+    if (archetypeToPersona.has(archetypeId)) {
+      continue;
+    }
+    
+    // 새 ID 생성 (C, D, E, ...)
+    let newId = String.fromCharCode(65 + nextIdIndex); // 65 = 'A'
+    while (usedIds.has(newId)) {
+      nextIdIndex++;
+      newId = String.fromCharCode(65 + nextIdIndex);
+    }
+    
+    const desc = ARCHETYPE_DESCRIPTIONS[archetypeId];
+    
+    // 비참여 페르소나 생성
+    const nonParticipant: SummonDebatePersona = {
+      id: newId,
+      name: language === 'ko' ? (desc?.nameKo || archetypeId) : (desc?.nameEn || archetypeId),
+      title: language === 'ko' ? (desc?.ko || archetypeId) : (desc?.en || archetypeId),
+      stance: 'neutral',
+      archetypeId: archetypeId,
+      domain: '',
+      isActive: true,
+      isParticipant: false, // 대화 비참여자
+      description: language === 'ko' ? (desc?.ko || archetypeId) : (desc?.en || archetypeId),
+    };
+    
+    archetypeToPersona.set(archetypeId, nonParticipant);
+    usedIds.add(newId);
+    nextIdIndex++;
+  }
+  
+  // CANONICAL_ARCHETYPES 순서대로 배열 생성 (정확히 12개)
+  const fullPool: SummonDebatePersona[] = CANONICAL_ARCHETYPES
+    .map(id => archetypeToPersona.get(id))
+    .filter((p): p is SummonDebatePersona => p !== undefined);
+  
+  const participantCount = fullPool.filter(p => p.isParticipant).length;
+  console.log(`[SUMMON Persona Pool] Exactly ${fullPool.length} personas: ${participantCount} participants + ${fullPool.length - participantCount} non-participants`);
+  
+  return fullPool;
+}
+
+/**
+ * 🎭 [Phase 5] Normalize Raw Personas from Model Output
+ * 모델 출력 페르소나에 isParticipant, description 필드 추가
+ * 중복 ID 방지를 위해 고유 ID 생성
+ */
+function normalizeRawPersonas(
+  rawPersonas: any[],
+  language: 'ko' | 'en'
+): SummonDebatePersona[] {
+  const usedIds = new Set<string>();
+  let fallbackIndex = 0;
+  
+  return rawPersonas.map((p, index) => {
+    // ID가 없거나 중복인 경우 새 ID 생성
+    let id = p.id;
+    if (!id || usedIds.has(id)) {
+      // 알파벳 순서로 새 ID 생성
+      while (usedIds.has(String.fromCharCode(65 + fallbackIndex))) {
+        fallbackIndex++;
+      }
+      id = String.fromCharCode(65 + fallbackIndex);
+      fallbackIndex++;
+    }
+    usedIds.add(id);
+    
+    const archetypeId = p.archetypeId || 'unknown';
+    const desc = ARCHETYPE_DESCRIPTIONS[archetypeId];
+    
+    return {
+      id,
+      name: p.name || 'Unknown',
+      title: p.title || '',
+      stance: p.stance || 'neutral',
+      archetypeId,
+      domain: p.domain || '',
+      isActive: true,
+      isParticipant: true, // 모델이 출력한 것은 기본적으로 참여자
+      description: p.description || p.title || (desc ? (language === 'ko' ? desc.ko : desc.en) : ''),
+    };
   });
 }
 
@@ -611,6 +786,10 @@ export interface SummonDebatePersona {
   archetypeId: string;
   domain: string;
   isActive: boolean;
+  /** Phase 5: 대화에 참여한 이해관계자 여부 */
+  isParticipant: boolean;
+  /** Phase 5: 사용자에게 노출되는 현실적 직함/역할 (아키타입 라벨 대신) */
+  description: string;
 }
 
 export interface SummonDialogueTurn {
@@ -990,8 +1169,10 @@ Generate a SUMMON debate for this question. Respond in JSON format only.
       return createFallbackResult(question, domain, language);
     }
 
+    // [Phase 5] 모델 출력 페르소나 정규화
+    const rawPersonas = normalizeRawPersonas(parsed.personas || [], language);
+    
     // [2.1] Casting Validation: 캐스팅 결과 강제 적용
-    const rawPersonas: SummonDebatePersona[] = parsed.personas || [];
     const validatedPersonas = validateAndApplyCasting(rawPersonas, casting, language);
     
     // [2.1] Dialogue Reconciliation: A/B 발언자 이름을 캐스팅 결과와 일치
@@ -1012,11 +1193,14 @@ Generate a SUMMON debate for this question. Respond in JSON format only.
     const citationCoverage = calculateCitationCoverage(citedDialogue);
     console.log(`[SUMMON Citation] Coverage: ${citationCoverage.coveragePercent}% (${citationCoverage.turnsWithCitations}/${citationCoverage.totalTurns} turns, ${citationCoverage.uniqueCitations} unique sources)`);
 
+    // [Phase 5] 전체 12인 페르소나 풀 확장 (참여자 + 비참여자)
+    const fullPersonaPool = expandPersonaPool(validatedPersonas, archetypes, citedDialogue, language);
+
     return {
       question,
       domain,
       language,
-      personas: validatedPersonas,
+      personas: fullPersonaPool, // Phase 5: 전체 페르소나 풀 출력
       dialogue: citedDialogue,
       sources: validatedSources,
       realityContext: realityContext.map(r => language === 'ko' ? r.factKo : (r.factEn || r.factKo)),
