@@ -32,9 +32,10 @@ interface MessageSummonDialProps {
 const BASE_ORBIT_RADIUS = 248;
 
 const COLORS = {
-  oppose: { bg: '#FF6B35', border: '#FF8C5A' },
-  support: { bg: '#22C55E', border: '#4ADE80' },
-  neutral: { bg: '#6B7280', border: '#9CA3AF' },
+  oppose: { bg: '#EF4444', border: '#F87171', text: '#FFFFFF' },
+  support: { bg: '#3B82F6', border: '#60A5FA', text: '#FFFFFF' },
+  neutral: { bg: '#6B7280', border: '#9CA3AF', text: '#FFFFFF' },
+  authority: { bg: '#8B5CF6', border: '#A78BFA', text: '#FFFFFF' },
 };
 
 function getDynamicArcConfig(totalItems: number) {
@@ -119,11 +120,18 @@ export function MessageSummonDial({
   const totalItems = nodes.length + 1;
   const arcConfig = useMemo(() => getDynamicArcConfig(totalItems), [totalItems]);
   
-  const writeOpinionAngle = arcConfig.startAngle;
+  const writeOpinionAngle = 270;
   
   const personaAngles = useMemo(() => {
-    return nodes.map((_, i) => arcConfig.startAngle + (i + 1) * arcConfig.angleStep);
-  }, [nodes, arcConfig]);
+    const personaCount = nodes.length;
+    if (personaCount === 0) return [];
+    
+    const personaArc = personaCount <= 3 ? 120 : personaCount <= 6 ? 180 : 270;
+    const startOffset = 270 + 45;
+    const angleStep = personaArc / Math.max(personaCount - 1, 1);
+    
+    return nodes.map((_, i) => startOffset + i * angleStep);
+  }, [nodes]);
 
   const centerPos = useMemo(() => {
     if (!triggerRect) return { x: 0, y: 0 };
@@ -216,7 +224,8 @@ export function MessageSummonDial({
         </OrbitNode>
 
         {nodes.map((persona, i) => {
-          const color = COLORS[persona.stance === 'oppose' ? 'oppose' : persona.stance === 'support' ? 'support' : 'neutral'];
+          const stanceKey = persona.stance === 'authority' ? 'authority' : persona.stance === 'oppose' ? 'oppose' : persona.stance === 'support' ? 'support' : 'neutral';
+          const color = COLORS[stanceKey];
           return (
             <OrbitNode
               key={`${persona.name}-${i}`}
@@ -226,11 +235,11 @@ export function MessageSummonDial({
               onClick={() => handleSelect(persona)}
             >
               <div
-                className="flex flex-col items-start px-4 py-2.5 rounded-xl border-2 shadow-lg max-w-[160px]"
+                className="flex flex-col items-start px-4 py-2.5 rounded-xl border-2 shadow-lg max-w-[180px]"
                 style={{ backgroundColor: color.bg, borderColor: color.border }}
               >
-                <span className="font-bold text-base text-black leading-tight truncate max-w-full">{persona.name}</span>
-                <span className="text-sm text-black/70 truncate max-w-full leading-tight">{persona.title}</span>
+                <span className="font-bold text-base leading-tight truncate max-w-full" style={{ color: color.text }}>{persona.name}</span>
+                <span className="text-sm truncate max-w-full leading-tight" style={{ color: `${color.text}CC` }}>{persona.title}</span>
               </div>
             </OrbitNode>
           );
