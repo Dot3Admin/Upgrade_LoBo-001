@@ -8295,6 +8295,9 @@ stance 값: support, oppose, neutral, authority 중 하나
     // Cast 추출 (필터링 후 재계산)
     const extractedCast = [...new Set(turns.map(t => t.name).filter(Boolean))];
     
+    // 🌐 V38.0: Get language templates for multi-language output (early definition for fallback path)
+    const langTemplates = getLanguageTemplates(userLanguage);
+    
     // 🎭 Step 181: turns에서 고유 speaker 추출하여 suggestion_chips 생성
     // Phase 5: stance 필드 포함하여 12개 확장 지원
     const seenSpeakersFallback = new Set<string>();
@@ -8440,8 +8443,7 @@ stance 값: support, oppose, neutral, authority 중 하나
       .filter(e => e && e.length >= 2 && !stopWords.some(sw => e.toLowerCase().includes(sw.toLowerCase())))
       .slice(0, 3); // 🎯 V10.5: 최대 3명 고정
     
-    // 🌐 V38.0: Get language templates for multi-language output (moved up for early use)
-    const langTemplates = getLanguageTemplates(userLanguage);
+    // 🌐 V38.0: langTemplates already defined earlier at line 8302
     
     // 🎯 V10.5: 대립 구도 설정 (A vs B) - 🌐 V38.0: Multi-language critic fallback
     if (extractedProtagonists.length >= 2) {
