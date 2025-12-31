@@ -36,6 +36,9 @@ const LANGUAGE_LOCK_TTL_MS = 30 * 60 * 1000;
 
 const DEFAULT_TTL_HOURS = 24;
 
+// 🔥 V30.0 Cache Version - 버전 변경 시 기존 캐시 자동 무효화
+const CACHE_VERSION = 'v30.0-persona-rampage';
+
 function normalizeUrl(url: string): string {
   try {
     const urlObj = new URL(url);
@@ -53,7 +56,8 @@ function normalizeUrl(url: string): string {
 }
 
 function hashString(str: string): string {
-  return crypto.createHash('sha256').update(str).digest('hex');
+  // 🔥 V30.0: 버전 접두어 추가로 기존 캐시 자동 무효화
+  return crypto.createHash('sha256').update(`${CACHE_VERSION}:${str}`).digest('hex');
 }
 
 export class DebateCacheService {
