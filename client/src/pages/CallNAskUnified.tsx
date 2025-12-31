@@ -4760,12 +4760,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }
       if (activeRequestIdRef.current === newRequestId && isAwaitingSuggestedQuestions) {
         console.log("[SUGGESTED] fallback_safe_pool", { activeRequestId: newRequestId });
-        // Safe Pool 3개 (임시 질문)
-        const safePool = [
-          "이 사안에 대해 더 자세히 알려줘",
-          "다른 관점에서 분석해줘",
-          "앞으로 어떻게 될까?"
-        ];
+        // 🌐 V38.0: Multi-language Safe Pool fallback questions
+        const safePool = countryConfig.languageCode === 'ko' 
+          ? [
+              "이 사안에 대해 더 자세히 알려줘",
+              "다른 관점에서 분석해줘",
+              "앞으로 어떻게 될까?"
+            ]
+          : countryConfig.languageCode === 'ja'
+          ? [
+              "この件についてもっと詳しく教えて",
+              "別の視点から分析して",
+              "今後どうなるかな?"
+            ]
+          : [
+              "Tell me more about this issue",
+              "Analyze from a different perspective",
+              "What happens next?"
+            ];
         setCurrentSuggestedQuestions(safePool);
         setIsAwaitingSuggestedQuestions(false);
       }
@@ -7148,7 +7160,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     {!isUser && message.followUpQuestions && message.followUpQuestions.length > 0 && (
                       <div className="mt-3 space-y-2">
                         <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                          이 관점에서 더 알아보기:
+                          {countryConfig.languageCode === 'ko' ? '이 관점에서 더 알아보기:' : countryConfig.languageCode === 'ja' ? 'この視点でもっと詳しく:' : 'Explore more from this perspective:'}
                         </p>
                         <div className="flex flex-wrap gap-2">
                           {message.followUpQuestions.map((followUp) => (
@@ -7170,7 +7182,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     {!isUser && message.id && perspectivesByMessage[message.id] && perspectivesByMessage[message.id].length > 0 && (
                       <div className="mt-3 space-y-2">
                         <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                          다른 관점에서 보기:
+                          {countryConfig.languageCode === 'ko' ? '다른 관점에서 보기:' : countryConfig.languageCode === 'ja' ? '他の視点から見る:' : 'See other perspectives:'}
                         </p>
                         <div className="flex flex-wrap gap-2">
                           <TooltipProvider>
