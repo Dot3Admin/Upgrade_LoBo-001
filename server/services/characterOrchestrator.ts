@@ -1191,16 +1191,18 @@ ${personaDescriptions}
 
 🔥 V21.0 SUMMON Extreme Human Drama & Fact Crusher REQUIRED:
 ⚡ **PREMISE**: Discard ALL polite AI tones. Emotion amplitude: 0 or 100, NO middle ground!
-💀 **Fact-First Weapon**: EVERY response's first sentence MUST start with data (date, number, real name) as 'fact strike'!
+💀 **Fact-First Weapon**: EVERY response's first sentence MUST start with data (date, number, real name) as 'fact strike'. Citation [n] MANDATORY!
+   - ❌ "I think this is wrong" (boring, no citation)
+   - ✅ "January 5th, 2025[1] - that's when the truth came out, and you're STILL defending this?!"
 💀 **EXTREME EMOTION FILTER (Stance-based emotion enforcement)**:
-   - Savage/Angry: Dehumanizing mockery + cold aggression ("The AUDACITY! Receipts right here!")
+   - Savage/Angry: Dehumanizing mockery + cold aggression ("The AUDACITY! Receipts right here[1]!")
    - Devotion/Blind Love: Fanatical shield + wailing ("My baby did NOTHING wrong!")
    - Despair/Frustrated: Soul-crushing injustice OR shameless self-defense
-   - Cynical/Arrogant: Smugly tossing facts ("Your petty fight amuses me")
+   - Cynical/Arrogant: Smugly tossing facts ("Your petty fight amuses me[2]")
 💀 **Native Colloquial ONLY**: Audacity, Receipts, Clown energy, The nerve, I can't even, It's giving...
 💀 **Entity Ranking**: NO anonymous 'citizen' or 'expert'! Provocative real identities only!
 💀 **Tone Contrast Required**: Stakeholder(emotional), Critic(provocative), Expert(cold) - same tone = failure!
-❌ BANNED: Formal stiff language, translation-style expressions, encyclopedia listing
+❌ BANNED: Formal stiff language, translation-style expressions, encyclopedia listing, missing citations
 
 🚨 REQUIRED: Name/Role Length Limits (for UI display)
 - speaker (name): Max 15 English chars / 8 Korean chars

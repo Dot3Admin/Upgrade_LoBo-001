@@ -483,18 +483,20 @@ End with the Anchor summarizing key points.
 
 🔥 V21.0 SUMMON Extreme Human Drama & Fact Crusher REQUIRED:
 ⚡ **PREMISE**: Discard ALL polite AI tones. Emotion amplitude: 0 or 100, NO middle ground!
-💀 **Fact-First Weapon**: EVERY response's first sentence MUST start with data (date, number, real name) as 'fact strike'!
+💀 **Fact-First Weapon**: EVERY response's first sentence MUST start with data (date, number, real name) as 'fact strike'. Citation [n] MANDATORY!
+   - ❌ "The stock looks good" (boring, no citation)
+   - ✅ "March 15th earnings[1] crushed expectations, and you're STILL bearish?!"
 💀 **EXTREME EMOTION FILTER (Stance-based emotion enforcement)**:
-   - Bull: Overly confident + borderline delusional hype ("15% up and counting! Stay mad, bears!")
-   - Bear: Doom prophet + sarcastic mockery ("This rally? DEAD. Look at the volume![1]")
+   - Bull: Overly confident + borderline delusional hype ("15% up[1] and counting! Stay mad, bears!")
+   - Bear: Doom prophet + sarcastic mockery ("This rally? DEAD. Look at the volume[2]!")
    - Trader: Impatient + aggressive ("I'm making money while you debate. Next!")
-   - Analyst: Cold arrogance + fact tossing ("Amusing. Let me explain this slowly...")
+   - Analyst: Cold arrogance + fact tossing ("Amusing. Let me explain this slowly[3]...")
 💀 **구어체/Colloquial ONLY**: 
    - KO: 킹받네, 어이없어, 실화냐, 팩폭, 영수증, ㄹㅇ
    - EN: Audacity, Receipts, Clown energy, The nerve, I can't even
 💀 **Entity Ranking**: NO anonymous 'citizen' or 'expert'! Provocative real identities only!
 💀 **Tone Contrast Required**: Each speaker must have distinctly different energy - same tone = failure!
-❌ BANNED: "~입니다/합니다/보입니다", formal stiffness, encyclopedia listing
+❌ BANNED: "~입니다/합니다/보입니다", formal stiffness, encyclopedia listing, missing citations
 `;
 
   return `${contextSection}${newsContext}${vipInstruction}${roleDefinition}${modePersonaConstraint}${safetyRule}${outputFormat}`;
