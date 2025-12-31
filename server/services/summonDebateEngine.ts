@@ -38,6 +38,16 @@ const TURN_CONFIG = {
   PATTERN: ['A', 'B', 'A', 'B', 'C'] as const,  // 기본 턴 패턴
 } as const;
 
+// ============================================================
+// 📊 Phase 4 [2.5]: Citation Constants
+// ============================================================
+
+const CITATION_CONFIG = {
+  MAX_SOURCES: 8,                      // 최대 인용 소스 수
+  CITATION_PATTERN: /\[(\d+)\]/g,      // [n] 패턴 매칭
+  MIN_CITATIONS_PER_DEBATE: 3,         // 최소 인용 수
+} as const;
+
 // 시스템 태그 정규식 패턴 (Clean UI)
 const SYSTEM_TAG_PATTERNS = [
   /\[Protagonist\]/gi,
@@ -344,6 +354,255 @@ function reconcileDialogueWithCasting(
   });
 }
 
+// ============================================================
+// 📊 Phase 4 [2.5]: Cited Inference System
+// ============================================================
+
+/**
+ * 📚 [2.5] Extract Citations from Dialogue Text
+ * 대화 텍스트에서 [n] 인용 번호 추출
+ */
+function extractCitationsFromText(text: string): number[] {
+  const citations: number[] = [];
+  let match: RegExpExecArray | null;
+  const regex = new RegExp(CITATION_CONFIG.CITATION_PATTERN);
+  
+  while ((match = regex.exec(text)) !== null) {
+    const num = parseInt(match[1], 10);
+    if (!isNaN(num) && num > 0 && num <= CITATION_CONFIG.MAX_SOURCES) {
+      citations.push(num);
+    }
+  }
+  
+  return [...new Set(citations)]; // 중복 제거
+}
+
+/**
+ * 📚 [2.5] Validate and Enrich Dialogue Citations
+ * 대화의 인용 번호를 Intelligence Brief의 sourceMapping과 연결하여 검증
+ * - [n] 인용을 sourceMapping으로 해석하여 유효한 소스 ID로 변환
+ * - 유효하지 않은 인용은 로그 및 제거
+ */
+function validateAndEnrichCitations(
+  dialogue: SummonDialogueTurn[],
+  sources: SummonSource[],
+  intelligenceBrief: IntelligenceBrief
+): SummonDialogueTurn[] {
+  const validSourceIds = new Set(sources.map(s => s.id));
+  const sourceMapping = intelligenceBrief.sourceMapping || {};
+  
+  // 소스 매핑: [n] -> sourceId -> SummonSource.id
+  // sourceMapping의 값은 "src_001" 형태, 이를 인덱스로 변환
+  const resolveSourceId = (n: number): number | null => {
+    // 1. 직접 sources에 있는지 확인
+    if (validSourceIds.has(n)) {
+      return n;
+    }
+    
+    // 2. sourceMapping에서 해당 번호의 소스 ID 조회
+    const mappedId = sourceMapping[n];
+    if (mappedId) {
+      // src_001 -> 1로 변환 시도
+      const match = mappedId.match(/src_(\d+)/);
+      if (match) {
+        const idx = parseInt(match[1], 10);
+        if (validSourceIds.has(idx)) {
+          return idx;
+        }
+      }
+    }
+    
+    // 3. anchoredFacts에서 해당 sourceIndex 조회
+    const anchoredFact = intelligenceBrief.anchoredFacts?.find(f => f.sourceIndex === n);
+    if (anchoredFact) {
+      const factMatch = anchoredFact.sourceId.match(/src_(\d+)/);
+      if (factMatch) {
+        const idx = parseInt(factMatch[1], 10);
+        if (validSourceIds.has(idx)) {
+          return idx;
+        }
+      }
+    }
+    
+    return null;
+  };
+  
+  let invalidCitations = 0;
+  
+  const enrichedDialogue = dialogue.map(turn => {
+    // 텍스트에서 [n] 인용 추출
+    const extractedCitations = extractCitationsFromText(turn.text);
+    
+    // 각 인용을 유효한 소스 ID로 변환
+    const resolvedSourceIds: number[] = [];
+    for (const n of extractedCitations) {
+      const resolved = resolveSourceId(n);
+      if (resolved !== null) {
+        resolvedSourceIds.push(resolved);
+      } else {
+        invalidCitations++;
+      }
+    }
+    
+    // sourceIds 필드 업데이트
+    const finalSourceIds = resolvedSourceIds.length > 0
+      ? [...new Set(resolvedSourceIds)]
+      : (turn.sourceIds || []).filter(id => validSourceIds.has(id));
+    
+    return {
+      ...turn,
+      sourceIds: finalSourceIds,
+    };
+  });
+  
+  if (invalidCitations > 0) {
+    console.log(`[SUMMON Citation] Warning: ${invalidCitations} unresolved citations found`);
+  }
+  
+  return enrichedDialogue;
+}
+
+/**
+ * 📚 [2.5] Build Sources from Intelligence Brief
+ * Intelligence Brief의 sourceMapping을 기반으로 SummonSource 배열 생성
+ * - 모델 소스와 검색 결과를 sourceMapping과 일치시킴
+ * - ID 재매핑으로 [n] 인용과 정확히 연결
+ */
+function buildSourcesFromBrief(
+  parsedSources: SummonSource[],
+  intelligenceBrief: IntelligenceBrief,
+  searchResults: SearchResult[]
+): SummonSource[] {
+  const sources: SummonSource[] = [];
+  const usedIds = new Set<number>();
+  const sourceMapping = intelligenceBrief.sourceMapping || {};
+  
+  // sourceMapping에서 사용된 인덱스 수집 (대화에서 참조될 수 있는 ID)
+  const mappedIndices = new Set<number>();
+  for (const key of Object.keys(sourceMapping)) {
+    const n = parseInt(key, 10);
+    if (!isNaN(n)) {
+      mappedIndices.add(n);
+    }
+  }
+  
+  // anchoredFacts에서 사용된 인덱스 수집
+  if (intelligenceBrief.anchoredFacts && intelligenceBrief.anchoredFacts.length > 0) {
+    for (const fact of intelligenceBrief.anchoredFacts) {
+      mappedIndices.add(fact.sourceIndex);
+    }
+  }
+  
+  // 1. 모델이 출력한 sources가 있으면 ID 정규화 후 사용
+  if (parsedSources.length > 0) {
+    for (const ps of parsedSources) {
+      if (sources.length >= CITATION_CONFIG.MAX_SOURCES) break;
+      if (usedIds.has(ps.id)) continue;
+      
+      sources.push({
+        ...ps,
+        id: ps.id, // ID 유지
+      });
+      usedIds.add(ps.id);
+    }
+  }
+  
+  // 2. mappedIndices에 있는 ID가 sources에 없으면 검색 결과에서 추가
+  for (const idx of mappedIndices) {
+    if (usedIds.has(idx)) continue;
+    if (sources.length >= CITATION_CONFIG.MAX_SOURCES) break;
+    
+    const searchResult = searchResults[idx - 1]; // 1-indexed
+    if (searchResult) {
+      sources.push({
+        id: idx,
+        title: searchResult.title,
+        publisher: searchResult.source,
+        date: searchResult.publishedAt || '2025-12-30',
+        url: searchResult.url,
+        type: searchResult.isOfficial ? 'official' : 'news',
+      });
+      usedIds.add(idx);
+    }
+  }
+  
+  // 3. anchoredFacts에서 누락된 소스 추가
+  if (intelligenceBrief.anchoredFacts && intelligenceBrief.anchoredFacts.length > 0) {
+    for (const fact of intelligenceBrief.anchoredFacts) {
+      if (sources.length >= CITATION_CONFIG.MAX_SOURCES) break;
+      if (usedIds.has(fact.sourceIndex)) continue;
+      
+      const searchResult = searchResults[fact.sourceIndex - 1];
+      if (searchResult) {
+        sources.push({
+          id: fact.sourceIndex,
+          title: searchResult.title,
+          publisher: searchResult.source,
+          date: searchResult.publishedAt || '2025-12-30',
+          url: searchResult.url,
+          type: searchResult.isOfficial ? 'official' : 'news',
+        });
+        usedIds.add(fact.sourceIndex);
+      }
+    }
+  }
+  
+  // 4. 여전히 부족하면 검색 결과 순서대로 채움
+  for (let i = 0; i < searchResults.length && sources.length < CITATION_CONFIG.MAX_SOURCES; i++) {
+    const idx = i + 1;
+    if (usedIds.has(idx)) continue;
+    
+    const sr = searchResults[i];
+    sources.push({
+      id: idx,
+      title: sr.title,
+      publisher: sr.source,
+      date: sr.publishedAt || '2025-12-30',
+      url: sr.url,
+      type: sr.isOfficial ? 'official' : 'news',
+    });
+    usedIds.add(idx);
+  }
+  
+  // ID 순서대로 정렬
+  sources.sort((a, b) => a.id - b.id);
+  
+  console.log(`[SUMMON Sources] Built ${sources.length} sources (mapped: ${mappedIndices.size}, model: ${parsedSources.length})`);
+  
+  return sources;
+}
+
+/**
+ * 📊 [2.5] Calculate Citation Coverage
+ * 토론에서 인용 커버리지 계산 (품질 지표)
+ */
+function calculateCitationCoverage(dialogue: SummonDialogueTurn[]): {
+  totalTurns: number;
+  turnsWithCitations: number;
+  uniqueCitations: number;
+  coveragePercent: number;
+} {
+  const allCitations = new Set<number>();
+  let turnsWithCitations = 0;
+  
+  for (const turn of dialogue) {
+    const citations = extractCitationsFromText(turn.text);
+    if (citations.length > 0) {
+      turnsWithCitations++;
+      citations.forEach(c => allCitations.add(c));
+    }
+  }
+  
+  return {
+    totalTurns: dialogue.length,
+    turnsWithCitations,
+    uniqueCitations: allCitations.size,
+    coveragePercent: dialogue.length > 0 
+      ? Math.round((turnsWithCitations / dialogue.length) * 100) 
+      : 0,
+  };
+}
+
 export interface SummonDebatePersona {
   id: string;
   name: string;
@@ -440,7 +699,8 @@ async function getPersonaArchetypes(domain: string): Promise<SummonPersonaArchet
 }
 
 /**
- * 📋 Build SUMMON Master System Prompt (Blueprint 4.1)
+ * 📋 Build SUMMON Master System Prompt (Blueprint 4.1 Enhanced)
+ * [4.1] 페르소나 성격, 말투, 2025년 12월 현실 맥락 유지
  */
 function buildMasterSystemPrompt(
   realityContext: SummonRealityContext[],
@@ -458,14 +718,17 @@ function buildMasterSystemPrompt(
   // Blueprint 4.1: Fixed reality anchor date for 2025 context
   const REALITY_ANCHOR_DATE = '2025-12-30';
   
-  const promptKo = `[역할: SUMMON 디베이트 엔진 마스터]
+  const promptKo = `[역할: SUMMON 디베이트 엔진 마스터 v4.1]
 
 **목표:** 주어진 어떤 이슈라도, 관련 *당사자들* 간의 사실 기반 토론을 생성합니다. 토론 내용은 ${REALITY_ANCHOR_DATE} 현재의 최신 정보에 기초하며, 정확한 출처 표시와 다양한 관점 제시를 특징으로 합니다.
 
-**1. 현실 동기화 (Real-time Context):**
+**1. 현실 동기화 (Real-time Context) [2025년 12월 앵커]:**
 - 오늘 날짜: ${REALITY_ANCHOR_DATE}
-- 최신 맥락:
+- **핵심 현실 맥락 (반드시 반영):**
 - ${realityFacts}
+- 대한민국 제21대 대통령: 이재명 (2025년 취임)
+- 미국 제47대 대통령: 도널드 트럼프 (2025년 1월 취임, 15% 관세 정책 시행)
+- 이 시점의 정치/경제/사회 상황을 기준으로 발언하세요.
 
 **2. 캐스팅 (Dynamic Stakeholder Casting):**
 - 질의로부터 찬반 양측의 **핵심 이해당사자**를 2~3인 식별합니다.
@@ -475,23 +738,35 @@ function buildMasterSystemPrompt(
 **3. 12인 페르소나 풀:**
 ${archetypeList}
 
-**4. 토론 진행 규칙:**
+**4. [4.1] 페르소나 성격 및 말투 (Character Voice):**
+각 페르소나는 고유한 성격과 말투를 가져야 합니다:
+- **정치인 (Protagonist/Antagonist):** 권위적이지만 설득력 있는 어조. 데이터와 정책 근거 인용.
+- **기업인 (Corporate):** 실용적, 수치 중심. "사업적 관점에서...", "시장 논리로 보면..."
+- **학자/전문가 (Academic):** 분석적, 신중한 어조. "연구 결과에 따르면...", "역사적으로 볼 때..."
+- **시민/노동자 (Citizen):** 감정적이지만 진솔한 어조. 일상적 경험과 체감 인용.
+- **언론인 (Media):** 객관적, 균형 잡힌 어조. 양측 입장 정리.
+- 각 인물의 **실제 발언 스타일**을 반영하여 자연스러운 대화를 생성하세요.
+- 같은 표현을 반복하지 마세요. 각 발언은 새로운 논점이나 근거를 제시해야 합니다.
+
+**5. 토론 진행 규칙:**
 - **형식:** 마크다운 대화체. 발언마다 **"이름: 내용"** 형태.
 - **순서:** A 먼저 발언. 이후 **A ↔ B 교차**. 동일 인물 연속 발언 금지.
 - **길이 제어:** 각 발언은 2~5문장 내외로 핵심만 전달.
 - **태그 금지:** 출력에 시스템 태그 노출 금지 (예: [Protagonist] 표시하지 말 것).
+- **논리적 흐름:** 이전 발언을 직접 참조하여 반박하거나 강화하세요.
 
-**5. 출처 기반 추론 (Cited Inference):**
+**6. [2.5] 출처 기반 추론 (Cited Inference):**
 - 모든 주장과 정보는 신뢰할 실제 출처에 근거해야 함.
 - 근거가 사용된 문장 끝에 **각주 번호** 표기 (예: "…합니다[1].")
-- 한 문장에 하나의 [n]만 사용.
+- 한 문장에 하나의 [n]만 사용. 최대 8개 소스까지.
+- **인용 필수:** 통계, 정책 결정, 공식 발표, 언론 보도는 반드시 [n] 표기.
 - 응답 끝에 **"출처" 섹션**으로 나열:
 
 출처:
 [1] 기사 제목 – 매체명 (연도.월.일)
 [2] 데이터 보고서 – 발행기관 (연도)
 
-**6. 출력 형식:**
+**7. 출력 형식:**
 JSON 형식으로 응답:
 {
   "personas": [
@@ -506,14 +781,17 @@ JSON 형식으로 응답:
   "suggestedQuestions": ["후속 질문 1", "후속 질문 2", "후속 질문 3"]
 }`;
 
-  const promptEn = `[Role: SUMMON Debate Engine Master]
+  const promptEn = `[Role: SUMMON Debate Engine Master v4.1]
 
 **Goal:** Generate fact-based debates between *stakeholders* on any given issue. Content is based on current information as of ${REALITY_ANCHOR_DATE}, with accurate source citations and diverse perspectives.
 
-**1. Reality Synchronization:**
+**1. Reality Synchronization [December 2025 Anchor]:**
 - Today's date: ${REALITY_ANCHOR_DATE}
-- Current context:
+- **Core Reality Context (Must Reflect):**
 - ${realityFacts}
+- Republic of Korea 21st President: Lee Jae-myung (inaugurated 2025)
+- United States 47th President: Donald Trump (inaugurated January 2025, 15% tariff policy in effect)
+- All statements must reflect the political/economic/social situation as of this date.
 
 **2. Casting (Dynamic Stakeholder Casting):**
 - Identify 2-3 core stakeholders from the query for each side.
@@ -523,23 +801,35 @@ JSON 형식으로 응답:
 **3. 12-Persona Pool:**
 ${archetypeList}
 
-**4. Debate Rules:**
+**4. [4.1] Character Voice & Speech Patterns:**
+Each persona must have a distinct personality and speech style:
+- **Politicians (Protagonist/Antagonist):** Authoritative but persuasive tone. Cite data and policy rationale.
+- **Business Leaders (Corporate):** Pragmatic, numbers-focused. "From a business perspective...", "Market logic suggests..."
+- **Academics/Experts (Academic):** Analytical, careful tone. "Research shows...", "Historically speaking..."
+- **Citizens/Workers (Citizen):** Emotional but sincere tone. Reference daily experiences and personal impact.
+- **Media/Journalists (Media):** Objective, balanced tone. Summarize both sides.
+- Reflect each person's **actual speaking style** for natural dialogue.
+- Avoid repetition. Each statement must present new arguments or evidence.
+
+**5. Debate Rules:**
 - **Format:** Markdown dialogue. Each line: **"Name: Content"**
 - **Order:** A speaks first. Then **A ↔ B alternation**. No consecutive speeches.
 - **Length:** 2-5 sentences per turn.
 - **No Tags:** No system tags in output.
+- **Logical Flow:** Directly reference previous statements to refute or reinforce.
 
-**5. Cited Inference:**
+**6. [2.5] Cited Inference:**
 - All claims must be grounded in reliable sources.
 - Add **footnote numbers** at end of sourced statements (e.g., "...reported[1].")
-- One [n] per statement.
+- One [n] per statement. Maximum 8 sources.
+- **Citation Required:** Statistics, policy decisions, official announcements, media reports must have [n] citations.
 - List sources at end:
 
 Sources:
 [1] Article Title – Publisher (YYYY.MM.DD)
 [2] Report Title – Organization (YYYY)
 
-**6. Output Format:**
+**7. Output Format:**
 JSON response:
 {
   "personas": [
@@ -713,16 +1003,25 @@ Generate a SUMMON debate for this question. Respond in JSON format only.
     
     console.log(`[SUMMON] Turn control applied: ${rawDialogue.length} -> ${processedDialogue.length} turns`);
 
+    // [2.5] Cited Inference: 소스 구축 및 인용 검증
+    const rawSources: SummonSource[] = parsed.sources || [];
+    const validatedSources = buildSourcesFromBrief(rawSources, intelligenceBrief, searchSnippets);
+    const citedDialogue = validateAndEnrichCitations(processedDialogue, validatedSources, intelligenceBrief);
+    
+    // [2.5] Citation Coverage 로깅
+    const citationCoverage = calculateCitationCoverage(citedDialogue);
+    console.log(`[SUMMON Citation] Coverage: ${citationCoverage.coveragePercent}% (${citationCoverage.turnsWithCitations}/${citationCoverage.totalTurns} turns, ${citationCoverage.uniqueCitations} unique sources)`);
+
     return {
       question,
       domain,
       language,
       personas: validatedPersonas,
-      dialogue: processedDialogue,
-      sources: parsed.sources || [],
+      dialogue: citedDialogue,
+      sources: validatedSources,
       realityContext: realityContext.map(r => language === 'ko' ? r.factKo : (r.factEn || r.factKo)),
       suggestedQuestions: parsed.suggestedQuestions || [],
-      // Phase 3 비용 추적
+      // Phase 4 비용 추적
       costs: {
         searchApiCalls: costs.searchApiCalls,
         llmBriefCalls: costs.llmBriefCalls,
