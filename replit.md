@@ -30,6 +30,8 @@ Key features include:
     - **[V14.0] First-Turn Triangle**: Fixed [Stakeholder] vs [Critic] vs [Expert] structure for first response; persona #1 uses fact-anchored first-person speech ("2024년 12월[1], 저는...").
     - **[V16.0] Natural Spoken Language**: Encyclopedia-style banned; Korean uses ~죠/~거든요/~잖아요, English uses contractions/idioms. Facts woven as "weapons" in emotional dialogue, not mere listings.
     - **[V16.0] Character Tone Contrast**: Stakeholder (emotional, pride/frustration), Critic (provocative, questioning), Expert (cool, analytical) - same tone across all three = failure.
+    - **[V17.0] Savage Roast Mode**: SNL roast-style debates with memes (억까, 팩폭, "It's giving..."). Facts as attacks ("영수증 번호 174,465번[1] 딱 찍혀있는데!").
+    - **[V17.0] Extreme Identity Mapping**: Exaggerated character titles ("실적 압박에 시달리는 마케팅 광인", "팩트에 영혼을 판 프로 불편러") for click appeal.
     - **[V12.0] ###PERSONAS### Block Parsing**: LLM generates 9-10 waiting personas in separate block with format `[name::title::icon::role::stance]`; parsed and merged with 2-3 active speakers for complete 12-chip pool.
     - **Primary/Secondary Structure**: First participant per archetype becomes primary chip; additional participants stored in `additionalParticipants` array for UI rendering.
     - **`isParticipant` Flags**: Each chip has `isParticipant: true/false` to distinguish active speakers from waiting personas. Flags preserved through entire pipeline (searchClient → routes → characterOrchestrator).
