@@ -3501,3 +3501,35 @@ export const insertMessageLikeSchema = createInsertSchema(messageLikes).omit({
 
 export type MessageLike = typeof messageLikes.$inferSelect;
 export type InsertMessageLike = z.infer<typeof insertMessageLikeSchema>;
+
+// ============================================================
+// 🎭 Public Figure Titles - 공인 직함 동적 관리 시스템 (V11.9)
+// ============================================================
+// Context-Driven Update: 쿼리 맥락에서 인물 등장 시 검색 결과로 직함 자동 갱신
+
+export const publicFigureTitles = pgTable("public_figure_titles", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(), // 인물명 (한글 or 영문)
+  nameVariants: jsonb("name_variants").default(JSON.stringify([])), // 이름 변형 배열 ["이재명", "Lee Jae-myung", "재명"]
+  title: varchar("title", { length: 200 }).notNull(), // 현재 직함 (대통령, CEO 등)
+  previousTitle: varchar("previous_title", { length: 200 }), // 이전 직함 (변경 추적용)
+  country: varchar("country", { length: 50 }), // 국가 (KR, US, JP 등)
+  isDeceased: boolean("is_deceased").default(false).notNull(), // 사망 여부 (true면 직함 고정)
+  lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }).defaultNow(), // 마지막 검증 시점
+  verifiedBySearch: text("verified_by_search"), // 검증에 사용된 검색 쿼리
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  nameIdx: uniqueIndex("public_figure_titles_name_idx").on(table.name),
+  countryIdx: index("public_figure_titles_country_idx").on(table.country),
+}));
+
+export const insertPublicFigureTitleSchema = createInsertSchema(publicFigureTitles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  lastVerifiedAt: true,
+});
+
+export type PublicFigureTitle = typeof publicFigureTitles.$inferSelect;
+export type InsertPublicFigureTitle = z.infer<typeof insertPublicFigureTitleSchema>;

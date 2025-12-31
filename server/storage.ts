@@ -39,6 +39,7 @@ import {
   followUpQuestions,
   characterAvatars,
   knowledgeArchive,
+  publicFigureTitles,
   type User,
   type UpsertUser,
   type Agent,
@@ -122,6 +123,8 @@ import {
   insertCardFolderSchema,
   insertCardItemSchema,
   insertTokenUsageSchema,
+  type PublicFigureTitle,
+  type InsertPublicFigureTitle,
 } from "@shared/schema";
 import { db } from "./db";
 import { organizationCategories } from "@shared/schema";
@@ -462,6 +465,22 @@ export interface IStorage {
   
   // 소스 사용 횟수 증가
   incrementKnowledgeUseCount(urls: string[]): Promise<void>;
+  
+  // ========================================
+  // 🎭 Public Figure Titles Operations (V11.9 Context-Driven Update)
+  // ========================================
+  
+  // 인물 직함 조회 (이름 또는 변형명으로)
+  getPublicFigureTitle(name: string): Promise<PublicFigureTitle | undefined>;
+  
+  // 인물 직함 조회 (다수)
+  getPublicFigureTitles(names: string[]): Promise<PublicFigureTitle[]>;
+  
+  // 인물 직함 생성 또는 업데이트 (검색 결과 기반)
+  upsertPublicFigureTitle(data: InsertPublicFigureTitle): Promise<PublicFigureTitle>;
+  
+  // 모든 인물 직함 조회
+  getAllPublicFigureTitles(): Promise<PublicFigureTitle[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -4645,6 +4664,96 @@ export class DatabaseStorage implements IStorage {
         .where(inArray(knowledgeArchive.url, urls));
     } catch (error) {
       console.error('[KnowledgeArchive] incrementKnowledgeUseCount error:', error);
+    }
+  }
+  
+  // ========================================
+  // 🎭 Public Figure Titles (V11.9 Context-Driven Update)
+  // ========================================
+  
+  async getPublicFigureTitle(name: string): Promise<PublicFigureTitle | undefined> {
+    if (!name || name.trim() === '') return undefined;
+    
+    try {
+      // 1. 정확한 이름 매칭
+      const [exactMatch] = await db
+        .select()
+        .from(publicFigureTitles)
+        .where(eq(publicFigureTitles.name, name.trim()));
+      
+      if (exactMatch) return exactMatch;
+      
+      // 2. 이름 변형(nameVariants)에서 검색
+      const variantMatch = await db
+        .select()
+        .from(publicFigureTitles)
+        .where(sql`${publicFigureTitles.nameVariants}::text ILIKE ${'%"' + name.trim() + '"%'}`);
+      
+      return variantMatch[0];
+    } catch (error) {
+      console.error('[PublicFigureTitles] getPublicFigureTitle error:', error);
+      return undefined;
+    }
+  }
+  
+  async getPublicFigureTitles(names: string[]): Promise<PublicFigureTitle[]> {
+    if (!names || names.length === 0) return [];
+    
+    try {
+      const trimmedNames = names.map(n => n.trim()).filter(n => n !== '');
+      
+      // 정확한 이름 매칭 + 변형명 매칭
+      const nameConditions = trimmedNames.map(name => 
+        sql`(
+          ${publicFigureTitles.name} = ${name} OR
+          ${publicFigureTitles.nameVariants}::text ILIKE ${'%"' + name + '"%'}
+        )`
+      );
+      
+      const results = await db
+        .select()
+        .from(publicFigureTitles)
+        .where(sql`(${sql.join(nameConditions, sql` OR `)})`);
+      
+      return results;
+    } catch (error) {
+      console.error('[PublicFigureTitles] getPublicFigureTitles error:', error);
+      return [];
+    }
+  }
+  
+  async upsertPublicFigureTitle(data: InsertPublicFigureTitle): Promise<PublicFigureTitle> {
+    const [result] = await db
+      .insert(publicFigureTitles)
+      .values({
+        ...data,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: publicFigureTitles.name,
+        set: {
+          title: data.title,
+          previousTitle: sql`${publicFigureTitles.title}`, // 현재 직함을 이전 직함으로
+          nameVariants: data.nameVariants || sql`${publicFigureTitles.nameVariants}`,
+          country: data.country || sql`${publicFigureTitles.country}`,
+          isDeceased: data.isDeceased ?? sql`${publicFigureTitles.isDeceased}`,
+          lastVerifiedAt: new Date(),
+          verifiedBySearch: data.verifiedBySearch,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    
+    console.log(`[PublicFigureTitles] Upserted: ${data.name} → ${data.title}`);
+    return result;
+  }
+  
+  async getAllPublicFigureTitles(): Promise<PublicFigureTitle[]> {
+    try {
+      return await db.select().from(publicFigureTitles);
+    } catch (error) {
+      console.error('[PublicFigureTitles] getAllPublicFigureTitles error:', error);
+      return [];
     }
   }
 }
