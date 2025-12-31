@@ -18,11 +18,10 @@ import {
   type SummonRealityContext
 } from '@shared/schema';
 import { 
-  orchestrateDataCollection,
-  buildBundledQuery,
-  filterAndRankSources,
-  type ContextObject,
-  type SearchResult
+  orchestrateDataCollectionEnhanced,
+  type EnhancedContextObject,
+  type IntelligenceBrief,
+  type SearchResult,
 } from './summonDataOrchestrator';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
@@ -64,6 +63,14 @@ export interface SummonDebateResult {
   sources: SummonSource[];
   realityContext: string[];
   suggestedQuestions?: string[];
+  // Phase 1.5 Enhanced 메타데이터
+  costs?: {
+    searchApiCalls: number;
+    llmBriefCalls: number;
+    llmDebateCalls: number;
+    totalLlmCalls: number;
+  };
+  intelligenceBrief?: IntelligenceBrief;
 }
 
 /**
@@ -285,7 +292,7 @@ function extractPersonNames(question: string): string[] {
 }
 
 /**
- * 🎭 Main SUMMON Debate Generation (with Phase 1.5 Data Orchestration)
+ * 🎭 Main SUMMON Debate Generation (with Phase 1.5 Enhanced Orchestration)
  */
 export async function generateSummonDebate(
   question: string,
@@ -296,27 +303,28 @@ export async function generateSummonDebate(
   const domain = detectDomain(question);
   const persons = extractPersonNames(question);
   
-  // Phase 1.5: Data Orchestration - 통합 검색 및 캐시 활용
-  const orchestrationResult = await orchestrateDataCollection(
+  // Phase 1.5 Enhanced: 메가 번들 쿼리 + 티어드 캐시 + 인텔리전스 브리핑
+  const orchestrationResult = await orchestrateDataCollectionEnhanced(
     question,
     persons,
     domain,
     language,
-    externalSearchFn
+    externalSearchFn,
+    false // skipBriefing = false (브리핑 생성)
   );
   
-  const { contextObject, bundledQuery, cacheHit } = orchestrationResult;
+  const { enhancedContext, legacyContext, bundledQuery, cacheHit, costs } = orchestrationResult;
   
-  console.log(`[SUMMON] Orchestration: cache=${cacheHit}, query="${bundledQuery.substring(0, 50)}..."`);
+  console.log(`[SUMMON] Enhanced Orchestration: domain=${enhancedContext.metadata.domain}, cache=${cacheHit}, search=${costs.searchApiCalls}, brief=${costs.llmBriefCalls}`);
   
-  // DB 데이터 사용 (Phase 1.5 통합)
-  const { archetypes, realityContext, knownTitles } = contextObject.dbData;
-  const { officialSources, results: searchResults } = contextObject.realtimeSearch;
+  // Enhanced Context에서 데이터 추출
+  const { dbPersona: archetypes, realityContext, knownTitles, searchSnippets } = enhancedContext.rawContext;
+  const { intelligenceBrief } = enhancedContext;
 
   const systemPrompt = buildMasterSystemPrompt(realityContext, archetypes, language);
 
-  // Context Object를 활용한 프롬프트 구성
-  const enrichedContext = buildEnrichedContext(contextObject, searchContext, language);
+  // 인텔리전스 브리핑을 활용한 프롬프트 구성
+  const enrichedContext = buildEnrichedContextWithBrief(enhancedContext, searchContext, language);
   
   const userPrompt = language === 'ko' 
     ? `질문: ${question}
@@ -358,7 +366,15 @@ Generate a SUMMON debate for this question. Respond in JSON format only.`;
       dialogue: parsed.dialogue || [],
       sources: parsed.sources || [],
       realityContext: realityContext.map(r => language === 'ko' ? r.factKo : (r.factEn || r.factKo)),
-      suggestedQuestions: parsed.suggestedQuestions || []
+      suggestedQuestions: parsed.suggestedQuestions || [],
+      // Phase 1.5 비용 추적
+      costs: {
+        searchApiCalls: costs.searchApiCalls,
+        llmBriefCalls: costs.llmBriefCalls,
+        llmDebateCalls: 1,
+        totalLlmCalls: costs.llmBriefCalls + 1,
+      },
+      intelligenceBrief,
     };
 
   } catch (error) {
@@ -368,19 +384,36 @@ Generate a SUMMON debate for this question. Respond in JSON format only.`;
 }
 
 /**
- * 📦 Build Enriched Context from ContextObject (Phase 1.5)
+ * 📦 Build Enriched Context with Intelligence Brief (Phase 1.5 Enhanced)
  */
-function buildEnrichedContext(
-  contextObject: ContextObject,
+function buildEnrichedContextWithBrief(
+  enhancedContext: EnhancedContextObject,
   additionalSearchContext: string,
   language: 'ko' | 'en'
 ): string {
-  const { dbData, llmKnowledge, realtimeSearch, meta } = contextObject;
+  const { metadata, intelligenceBrief, rawContext } = enhancedContext;
   
   const sections: string[] = [];
   
-  // 1. 인물 직함 정보
-  const titlesInfo = Object.entries({ ...dbData.knownTitles, ...realtimeSearch.extractedTitles });
+  // 1. 인텔리전스 브리핑 (핵심 팩트)
+  if (intelligenceBrief.facts.length > 0) {
+    const factsSection = language === 'ko'
+      ? `**핵심 팩트 (출처 포함):**\n${intelligenceBrief.facts.map(f => `- ${f}`).join('\n')}`
+      : `**Key Facts (with sources):**\n${intelligenceBrief.facts.map(f => `- ${f}`).join('\n')}`;
+    sections.push(factsSection);
+  }
+  
+  // 2. 당사자별 입장 (인텔리전스 브리핑)
+  const stanceEntries = Object.entries(intelligenceBrief.stances);
+  if (stanceEntries.length > 0) {
+    const stanceSection = language === 'ko'
+      ? `**당사자별 입장:**\n${stanceEntries.map(([name, stance]) => `- ${name}: ${stance}`).join('\n')}`
+      : `**Stakeholder Stances:**\n${stanceEntries.map(([name, stance]) => `- ${name}: ${stance}`).join('\n')}`;
+    sections.push(stanceSection);
+  }
+  
+  // 3. 인물 직함 정보
+  const titlesInfo = Object.entries(rawContext.knownTitles);
   if (titlesInfo.length > 0) {
     const titleSection = language === 'ko'
       ? `**인물 정보 (2025년 12월 현재):**\n${titlesInfo.map(([name, title]) => `- ${name}: ${title}`).join('\n')}`
@@ -388,29 +421,25 @@ function buildEnrichedContext(
     sections.push(titleSection);
   }
   
-  // 2. 공식 출처 (청사진 4.2)
-  if (realtimeSearch.officialSources.length > 0) {
+  // 4. 검색 출처 (Raw, 필요시만)
+  const officialSources = rawContext.searchSnippets.filter(s => s.isOfficial);
+  if (officialSources.length > 0) {
     const officialSection = language === 'ko'
-      ? `**공식 출처 (정부/권위 매체):**\n${realtimeSearch.officialSources.slice(0, 5).map((s, i) => `[${i + 1}] ${s.title} - ${s.source}`).join('\n')}`
-      : `**Official Sources (Government/Authority):**\n${realtimeSearch.officialSources.slice(0, 5).map((s, i) => `[${i + 1}] ${s.title} - ${s.source}`).join('\n')}`;
+      ? `**공식 출처:**\n${officialSources.slice(0, 5).map((s, i) => `[${i + 1}] ${s.title} - ${s.source}`).join('\n')}`
+      : `**Official Sources:**\n${officialSources.slice(0, 5).map((s, i) => `[${i + 1}] ${s.title} - ${s.source}`).join('\n')}`;
     sections.push(officialSection);
   }
   
-  // 3. 실시간 검색 결과
-  if (realtimeSearch.results.length > 0) {
-    const searchSection = language === 'ko'
-      ? `**검색 결과 (출처로 활용):**\n${realtimeSearch.results.slice(0, 8).map((s, i) => `[${i + 1}] ${s.title}: ${s.snippet?.substring(0, 100) || ''}`).join('\n')}`
-      : `**Search Results (for citations):**\n${realtimeSearch.results.slice(0, 8).map((s, i) => `[${i + 1}] ${s.title}: ${s.snippet?.substring(0, 100) || ''}`).join('\n')}`;
-    sections.push(searchSection);
-  }
-  
-  // 4. 추가 검색 컨텍스트 (기존 호환성)
+  // 5. 추가 검색 컨텍스트 (기존 호환성)
   if (additionalSearchContext) {
     sections.push(additionalSearchContext);
   }
   
-  // 5. LLM 지식 맥락
-  sections.push(llmKnowledge.historicalBackground);
+  // 6. 데이터 신선도 메타
+  const metaInfo = language === 'ko'
+    ? `[데이터 신선도: ${metadata.freshness}, 출처 ${metadata.sourceCount}개]`
+    : `[Data freshness: ${metadata.freshness}, ${metadata.sourceCount} sources]`;
+  sections.push(metaInfo);
   
   return sections.join('\n\n');
 }
@@ -490,11 +519,13 @@ export async function listStrategicQuestions(domain?: string, limit: number = 20
 
 // Re-export orchestrator functions for external use
 export { 
-  buildBundledQuery,
+  buildMegaBundleQuery,
   filterAndRankSources,
-  orchestrateDataCollection,
+  orchestrateDataCollectionEnhanced,
+  classifyDomain,
   type SearchResult,
-  type ContextObject
+  type EnhancedContextObject,
+  type IntelligenceBrief,
 } from './summonDataOrchestrator';
 
 export default {
@@ -503,6 +534,4 @@ export default {
   listStrategicQuestions,
   getRealityContext,
   getPersonaArchetypes,
-  buildBundledQuery,
-  orchestrateDataCollection
 };
