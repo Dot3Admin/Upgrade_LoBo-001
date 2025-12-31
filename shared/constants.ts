@@ -59,3 +59,28 @@ export const SYSTEM_TAG_NAMES = [
   '/METADATA_PERSONAS',
   '/OBJECTIVE_SUMMARY',
 ] as const;
+
+// 🎯 V11.3: 페르소나 이름 유효성 검사 (정규식 기반 - 일반 단어 보존)
+// 이 함수로 잘못된 페르소나 패턴만 정확하게 필터링
+export function isInvalidPersonaName(name: string): boolean {
+  if (!name || typeof name !== 'string') return true;
+  const trimmed = name.trim();
+  if (trimmed.length < 2) return true;
+  
+  // 완전한 시스템 토큰 패턴만 필터링 (일반 문장에 포함된 경우는 허용)
+  const invalidPatterns = [
+    /^protagonist$/i,           // 정확히 "protagonist"만
+    /^antagonist$/i,            // 정확히 "antagonist"만
+    /^authority$/i,             // 정확히 "authority"만 (문장에 포함된 "authority"는 허용)
+    /^anchor$/i,                // 정확히 "anchor"만
+    /^\{[\s"]*name/i,           // { "name... 또는 {"name... (JSON 잔해)
+    /^\[?\s*(METADATA|SPEAKER|OBJECTIVE)/i,  // 시스템 태그
+    /^role\s*[:=]/i,            // role= 또는 role:
+    /^undefined$/i,
+    /^null$/i,
+    /^\s*$/,                    // 빈 문자열
+    /^[0-9]+$/,                 // 숫자만
+  ];
+  
+  return invalidPatterns.some(pattern => pattern.test(trimmed));
+}

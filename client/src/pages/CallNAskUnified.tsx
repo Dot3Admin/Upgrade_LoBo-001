@@ -52,7 +52,7 @@ import {
   trackSuggestedQuestionSubmit,
   trackPageView,
 } from "@/lib/analyticsTracker";
-import { SYSTEM_TAGS, SYSTEM_TAG_NAMES } from "@/constants/summonConfig";
+import { SYSTEM_TAGS, SYSTEM_TAG_NAMES, isInvalidPersonaName } from "@/constants/summonConfig";
 import { cleanAgentName, sanitizeMessageContent } from "@/utils/streamParser";
 
 interface Agent {
@@ -1522,15 +1522,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           }
         };
         
-        // 🎯 Step 225: 시스템 태그가 포함된 이름 필터링
+        // 🎯 V11.3: 시스템 태그가 포함된 이름 필터링 (정규식 기반)
         const cleanPersonas = personas.filter(p => {
           const name = p.name || '';
+          // V11.3: 공유 유효성 검사 함수 사용
+          if (isInvalidPersonaName(name)) return false;
+          // 추가 검사: 시스템 태그 포함 여부
           if (SYSTEM_TAG_NAMES.some(tag => name.includes(tag))) return false;
           if (name.includes(SYSTEM_TAGS.SPEAKER_PREFIX)) return false;
           if (name.includes(SYSTEM_TAGS.END_SPEAKER)) return false;
           if (name.startsWith('SPEAKER:')) return false;
           if (name.includes('[/')) return false;
-          return name.length >= 2;
+          return true;
         });
         
         // 🎯 Step 225 FIX: 중복 제거 (이름 기준)
@@ -7447,14 +7450,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <div className="flex gap-3 min-w-max pr-4">
                     {speakerChips
                       .filter(speaker => {
-                        // 🎯 Step 225: 시스템 태그 완전 필터링
+                        // 🎯 V11.3: 시스템 태그 완전 필터링 (정규식 기반)
                         const name = speaker.name || '';
+                        if (isInvalidPersonaName(name)) return false;
                         if (SYSTEM_TAG_NAMES.some(tag => name.includes(tag))) return false;
                         if (name.includes(SYSTEM_TAGS.SPEAKER_PREFIX)) return false;
                         if (name.includes(SYSTEM_TAGS.END_SPEAKER)) return false;
                         if (name.includes('[/')) return false;
                         if (name.startsWith('SPEAKER:')) return false;
-                        if (name.length < 2) return false;
                         return true;
                       })
                       .map((speaker, idx) => {

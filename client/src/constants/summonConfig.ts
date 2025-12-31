@@ -7,6 +7,7 @@ export {
   PERSONA_CONFIG, 
   TIMEOUT_CONFIG,
   SYSTEM_TAG_NAMES,
+  isInvalidPersonaName,
   createSpeakerTag,
   createSpeakerBlockRegex
 } from '@shared/constants';

@@ -2,6 +2,7 @@ import type { SearchChunk } from './snippetFilter';
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
 import { db } from '../db';
 import { searchCache as searchCacheTable, entityProfiles } from '@shared/schema';
+import { isInvalidPersonaName } from '@shared/constants';
 import { eq, and, gt } from 'drizzle-orm';
 import { logSearchUsage } from '../utils/tokenLogger';
 import { 
@@ -2970,7 +2971,18 @@ JSON 응답:`;
       throw new Error('LLM response missing "perspectives" array');
     }
     
-    const perspectives: Perspective[] = parsed.perspectives;
+    // 🎯 V11.3 [Clean UI]: 시스템 태그/JSON 잔해물 필터링
+    // 🎯 V11.3: 공유 유효성 검사 함수 사용 (shared/constants.ts)
+    const rawPerspectives: Perspective[] = parsed.perspectives;
+    const perspectives = rawPerspectives.filter(p => {
+      if (isInvalidPersonaName(p.name)) {
+        console.warn(`[🧹 V11.3] 잘못된 페르소나 필터링: "${p.name}"`);
+        return false;
+      }
+      return true;
+    });
+    
+    console.log(`[🧹 V11.3] 페르소나 필터링 결과: ${rawPerspectives.length}개 → ${perspectives.length}개`);
     
     // ✅ 관점 개수 유연화: 2명 이상이면 허용 (0개보다 낫다)
     if (perspectives.length < 2) {
@@ -4927,6 +4939,18 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
     : `🛡️ **[CONTEXT FIREWALL]** Topic keywords: [${topicKeywords.join(', ')}]
 - Only include people directly related to these keywords!`;
 
+  // 🎯 V11.3: 한미 관련 토픽 감지 (Summit Mode 조건부 적용)
+  const usKoreaPatterns = [
+    /한미|미한|korea.*us|us.*korea|한국.*미국|미국.*한국/i,
+    /trump.*이재명|이재명.*trump|트럼프.*이재명|이재명.*트럼프/i,
+    /정상회담|summit|동맹|alliance|한미동맹|bilateral/i,
+    /주한미군|usfk|한미정상|korea.*president.*us|us.*president.*korea/i,
+    /워싱턴.*회담|경주.*회담|washington.*summit|gyeongju.*summit/i
+  ];
+  const isUSKoreaTopic = usKoreaPatterns.some(pattern => pattern.test(question)) ||
+    (topicKeywords.some(kw => /trump|트럼프|biden|바이든|미국/i.test(kw)) &&
+     topicKeywords.some(kw => /이재명|윤석열|한국|korea/i.test(kw)));
+
   // 🎯 V10.3: 스트리밍 함수용 인물 격리 헤더 (시뮬레이션 전용)
   // 시뮬레이션 감지 + 주인공 추출
   const streamSimulationPatterns = [
@@ -5020,7 +5044,26 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 ## 5. [V11.0 Consistency] 12인 지식 풀
 - 실제 토론 발언자: 2~3명 (A-B-A-B 교차 토론)
 - 하단 메타데이터(METADATA_PERSONAS): 최대 12명의 관련 전문가/이해관계자 프로필
-- 토론 참여자 외에도 해당 주제와 관련된 다양한 관점의 인물들을 메타데이터에 포함`
+- 토론 참여자 외에도 해당 주제와 관련된 다양한 관점의 인물들을 메타데이터에 포함
+
+${isUSKoreaTopic ? `## 6. [V11.3 Summit Mode] 2025년 정상회담 맥락 (한미 관련 토론)
+⚠️ **2025년 12월 현재 상황**:
+- 🇰🇷 **이재명**: 2025년 취임, 현직 대한민국 대통령
+- 🇺🇸 **도널드 트럼프**: 2025년 취임, 현직 미국 대통령 (2기)
+- ❌ **윤석열**: 전직 대통령 (탄핵 후)
+
+⚠️ **역사적 정상회담 기억 (필수 반영)**:
+- 2025년 8월: 워싱턴 D.C. 백악관 첫 정상회담
+- 2025년 10월: 경주 한미정상회담 (답방)
+- 대화 시 "지난 회담 이후...", "워싱턴에서 말씀드렸듯이..." 등 맥락 반영
+
+⚠️ **METADATA_PERSONAS 12인 구성 가이드 (한미 이슈)**:
+- 당사자: 트럼프 대통령, 이재명 대통령
+- 정치/외교: 마르코 루비오(미 국무장관), 한국 외교부 장관, 주미대사
+- 경제/기술: 삼성전자 회장, 현대차 회장, 전미자동차노조(UAW) 대표
+- 안보: 주한미군 사령관, 국방부 장관, 미 국방장관
+- 분석가: 브루킹스연구소 전문가, 한국국제정치학회 학자
+` : ''}`
       : `\n🔒 **[SUMMON V10.7 Master Instructions]**
 
 ## 1. [Intent & Casting]
@@ -5056,7 +5099,26 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 ## 4. [Citation] 
 - Must include reference numbers **[n]** after key claims
 - Index max 8 most relevant sources
-- Use Inferred badge for simulations, link source numbers in metadata`
+- Use Inferred badge for simulations, link source numbers in metadata
+
+${isUSKoreaTopic ? `## 5. [V11.3 Summit Mode] 2025 US-Korea Summit Context
+⚠️ **Current Status (December 2025)**:
+- 🇰🇷 **Lee Jae-myung**: Inaugurated 2025, Current President of South Korea
+- 🇺🇸 **Donald Trump**: Inaugurated 2025, Current President of USA (2nd term)
+- ❌ **Yoon Suk-yeol**: Former President (after impeachment)
+
+⚠️ **Summit Memory (MUST Reference)**:
+- August 2025: First Summit at White House, Washington D.C.
+- October 2025: Return Summit in Gyeongju, South Korea
+- Reference in dialogue: "Since our last summit...", "As I mentioned in Washington..."
+
+⚠️ **METADATA_PERSONAS 12-Person Guide (US-Korea Issues)**:
+- Principals: President Trump, President Lee
+- Politics/Diplomacy: Marco Rubio (Secretary of State), Korean Foreign Minister, Ambassador
+- Economy/Tech: Samsung Chairman, Hyundai Chairman, UAW President
+- Security: USFK Commander, Korean Defense Minister, US Secretary of Defense
+- Analysts: Brookings Institution expert, Korean international relations scholar
+` : ''}`
     : '';
 
   // 🌐 Market Context Injection - 시장 상황을 토론에 반영
@@ -5883,46 +5945,81 @@ Start the debate now. Always end each statement with "|||"!`;
       'authority': 'authority'
     };
     
-    // 🎯 V10.9: 한국 정치인 이름/직함 정규화 맵
+    // 🎯 V11.3: 한국 정치인 이름/직함 정규화 맵 (2025년 12월 기준)
     const KOREAN_POLITICIAN_TITLES: Record<string, { name: string; title: string }> = {
-      '이재명': { name: '이재명', title: '더불어민주당 대표' },
-      '이재명 대표': { name: '이재명', title: '더불어민주당 대표' },
-      '이 대표': { name: '이재명', title: '더불어민주당 대표' },
-      '윤석열': { name: '윤석열', title: '대통령' },
-      '윤석열 대통령': { name: '윤석열', title: '대통령' },
-      '윤 대통령': { name: '윤석열', title: '대통령' },
+      // 🇰🇷 대통령 (2025년 기준)
+      '이재명': { name: '이재명', title: '대통령' },
+      '이재명 대통령': { name: '이재명', title: '대통령' },
+      '이 대통령': { name: '이재명', title: '대통령' },
+      '재명': { name: '이재명', title: '대통령' },  // 🎯 부분 이름 매핑
+      '재명 대통령': { name: '이재명', title: '대통령' },
+      // 🇰🇷 전직 대통령
+      '윤석열': { name: '윤석열', title: '전 대통령' },
+      '윤석열 전 대통령': { name: '윤석열', title: '전 대통령' },
+      '윤 전 대통령': { name: '윤석열', title: '전 대통령' },
+      // 🇰🇷 여당/야당
       '한동훈': { name: '한동훈', title: '국민의힘 대표' },
       '한동훈 대표': { name: '한동훈', title: '국민의힘 대표' },
       '추미애': { name: '추미애', title: '전 법무부 장관' },
-      '조국': { name: '조국', title: '조국혁신당 대표' }
+      '조국': { name: '조국', title: '조국혁신당 대표' },
+      // 🇺🇸 미국 대통령 (2025년 기준)
+      '트럼프': { name: 'Donald Trump', title: 'President' },
+      '도널드 트럼프': { name: 'Donald Trump', title: 'President' },
+      'Donald Trump': { name: 'Donald Trump', title: 'President' },
+      'Trump': { name: 'Donald Trump', title: 'President' }
     };
     
-    // 🎯 V10.9: 스피커 이름 정규화 - 이름/직함 분리
+    // 🎯 V11.3: 스피커 이름 정규화 - 역할 레이블 정제 후 매핑
     const normalizeSpeakerName = (rawName: string): { name: string; title: string } => {
-      const trimmed = rawName.trim();
+      let trimmed = rawName.trim();
+      
+      // 0. 역할 접두사/접미사 정제 (protagonist, antagonist 등 제거)
+      trimmed = trimmed
+        .replace(/^(protagonist|antagonist|authority|anchor)\s*[:=]?\s*/gi, '')
+        .replace(/\s*(protagonist|antagonist|authority|anchor)$/gi, '')
+        .replace(/\[\s*role\s*[:=][^\]]*\]/gi, '')
+        .replace(/\{[^}]*\}/g, '')  // JSON 잔해 제거
+        .trim();
       
       // 1. 직접 매핑 확인
       if (KOREAN_POLITICIAN_TITLES[trimmed]) {
         return KOREAN_POLITICIAN_TITLES[trimmed];
       }
       
-      // 2. 부분 매핑 확인 (이름 포함)
-      for (const [key, value] of Object.entries(KOREAN_POLITICIAN_TITLES)) {
-        if (trimmed.includes(key) || key.includes(trimmed)) {
-          return value;
+      // 2. 부분 매핑 확인 (이름 포함) - 짧은 키부터 체크하여 정확한 매칭 우선
+      const sortedKeys = Object.keys(KOREAN_POLITICIAN_TITLES).sort((a, b) => b.length - a.length);
+      for (const key of sortedKeys) {
+        if (trimmed.includes(key)) {
+          return KOREAN_POLITICIAN_TITLES[key];
+        }
+      }
+      // 역순: 입력이 키의 부분인 경우 (재명 → 이재명)
+      for (const key of sortedKeys) {
+        if (key.includes(trimmed) && trimmed.length >= 2) {
+          return KOREAN_POLITICIAN_TITLES[key];
         }
       }
       
       // 3. 괄호 안 직함 추출 패턴: "이름(직함)" → { name, title }
       const parenthesesMatch = trimmed.match(/^([^()]+)\s*\(([^)]+)\)\s*$/);
       if (parenthesesMatch) {
-        return { name: parenthesesMatch[1].trim(), title: parenthesesMatch[2].trim() };
+        const extractedName = parenthesesMatch[1].trim();
+        // 추출된 이름도 매핑 확인
+        if (KOREAN_POLITICIAN_TITLES[extractedName]) {
+          return KOREAN_POLITICIAN_TITLES[extractedName];
+        }
+        return { name: extractedName, title: parenthesesMatch[2].trim() };
       }
       
       // 4. 한국어 직함 패턴: "이름 직함" → 분리
       const koreanTitlePattern = trimmed.match(/^([가-힣A-Za-z\s]+?)\s*(대통령|대표|의원|장관|총리|회장|사장|CEO|교수|박사)$/);
       if (koreanTitlePattern) {
-        return { name: koreanTitlePattern[1].trim(), title: koreanTitlePattern[2].trim() };
+        const extractedName = koreanTitlePattern[1].trim();
+        // 추출된 이름도 매핑 확인
+        if (KOREAN_POLITICIAN_TITLES[extractedName]) {
+          return { ...KOREAN_POLITICIAN_TITLES[extractedName], title: koreanTitlePattern[2].trim() };
+        }
+        return { name: extractedName, title: koreanTitlePattern[2].trim() };
       }
       
       // 5. 기본값: 이름만, 직함 없음
@@ -6981,20 +7078,23 @@ For **Social/Policy Topics** that affect daily life, you MUST include at least O
 
 | 인물 | 올바른 직함 | 잘못된 직함 | 비고 |
 |------|-----------|-----------|------|
-| Donald Trump | 🇺🇸 **대통령** (President) | ❌ 전 대통령, ❌ Former President | 2025.1.20 취임, 현직 |
+| Donald Trump | 🇺🇸 **대통령** (President) | ❌ 전 대통령, ❌ Former President | 2025.1.20 취임, 현직 2기 |
 | Joe Biden | 🇺🇸 **전 대통령** (Former President) | ❌ 대통령, ❌ President | 2025.1.20 퇴임 |
-| 윤석열 | 🇰🇷 **대통령** | ❌ 전 대통령 | 현직 (탄핵 기각 기준) |
-| 이재명 | **더불어민주당 대표** | ❌ 대통령 후보 | 현직 |
+| 이재명 | 🇰🇷 **대통령** (President) | ❌ 대표, ❌ 후보 | 2025년 취임, 현직 |
+| 윤석열 | 🇰🇷 **전 대통령** (Former President) | ❌ 대통령, ❌ President | 탄핵 후 퇴임 |
 
 ⚠️ **사용자 질문에 잘못된 직함이 있어도 위 표를 따르세요!**
 - 사용자가 "트럼프 전 대통령"이라고 물어도 → **대통령**으로 캐스팅
 - 사용자가 "바이든 대통령"이라고 물어도 → **전 대통령**으로 캐스팅
+- 사용자가 "이재명 대표"라고 물어도 → **대통령**으로 캐스팅
+- 사용자가 "윤석열 대통령"이라고 물어도 → **전 대통령**으로 캐스팅
 - 과거 인용문("When I was President...")은 맥락상 허용, 하지만 speaker_title은 **현재 직함** 사용
 
 🔴 **Rule 4: speaker_title 우선순위 (CRITICAL)**
-- **1순위**: 사용자 질문에서 언급된 역할 그대로 사용!
-  - 질문: "이재명 대통령의..." → speaker_title: "대통령" (❌ 더불어민주당 대표)
-  - 질문: "윤석열 전 대통령이..." → speaker_title: "전 대통령"
+- **1순위**: 2025년 현재 공식 직함 표를 따르세요! (사용자 질문보다 현실 우선)
+  - 이재명: 항상 "대통령" (사용자가 "대표"라고 해도)
+  - 윤석열: 항상 "전 대통령" (사용자가 "대통령"이라고 해도)
+  - 트럼프: 항상 "대통령" (사용자가 "전 대통령"이라고 해도)
 - **2순위**: 가장 대중적으로 알려진 대표 호칭 (현재 직함과 무관)
   - 오바마: "전 대통령" (❌ 재단 이사장, ❌ Obama Foundation Chair)
   - 박근혜: "전 대통령" (❌ 무직)
