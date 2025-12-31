@@ -3533,3 +3533,157 @@ export const insertPublicFigureTitleSchema = createInsertSchema(publicFigureTitl
 
 export type PublicFigureTitle = typeof publicFigureTitles.$inferSelect;
 export type InsertPublicFigureTitle = z.infer<typeof insertPublicFigureTitleSchema>;
+
+// ============================================================
+// 🎭 SUMMON Persona Archetypes - 12인 아키타입 시스템 (청사진 2.4)
+// ============================================================
+// 토론 주제별로 12가지 관점 제공자를 정의
+
+export const PERSONA_ARCHETYPES = [
+  'protagonist',      // 1. 찬성측 핵심 (A)
+  'antagonist',       // 2. 반대측 핵심 (B)
+  'ally_pro',         // 3. 찬성측 동맹
+  'ally_con',         // 4. 반대측 동맹
+  'stakeholder',      // 5. 이해당사 조직 대표
+  'expert_economy',   // 6. 경제 관점 전문가
+  'expert_tech',      // 7. 기술 관점 전문가
+  'expert_ethics',    // 8. 윤리/법률 전문가
+  'historian',        // 9. 역사/맥락 해설자
+  'cultural_critic',  // 10. 문화/사회 평론가
+  'citizen',          // 11. 일반 시민 대표
+  'philosopher',      // 12. 풍자/철학 논객
+] as const;
+
+export type PersonaArchetype = typeof PERSONA_ARCHETYPES[number];
+
+export const DOMAIN_TYPES = [
+  'politics',         // 정치/외교
+  'economy',          // 경제/사회
+  'tech',             // 기술/윤리
+  'culture',          // 문화/K-pop
+  'philosophy',       // 가상/철학
+] as const;
+
+export type DomainType = typeof DOMAIN_TYPES[number];
+
+export const summonPersonaArchetypes = pgTable("summon_persona_archetypes", {
+  id: serial("id").primaryKey(),
+  archetypeId: varchar("archetype_id", { length: 50 }).notNull(), // protagonist, antagonist, etc.
+  domain: varchar("domain", { length: 50 }).notNull(), // politics, economy, tech, culture, philosophy
+  nameKo: varchar("name_ko", { length: 100 }).notNull(), // 한글 역할명 (예: "찬성측 핵심")
+  nameEn: varchar("name_en", { length: 100 }).notNull(), // 영문 역할명 (예: "Protagonist")
+  description: text("description").notNull(), // 역할 설명
+  examplePersonas: jsonb("example_personas").default(JSON.stringify([])), // 예시 인물 ["대통령", "장관"]
+  stance: varchar("stance", { length: 20 }).default("neutral"), // proponent, opponent, neutral
+  priority: integer("priority").default(0), // 발언 우선순위 (낮을수록 먼저)
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  archetypeDomainIdx: uniqueIndex("summon_archetypes_archetype_domain_idx").on(table.archetypeId, table.domain),
+  domainIdx: index("summon_archetypes_domain_idx").on(table.domain),
+}));
+
+export const insertSummonPersonaArchetypeSchema = createInsertSchema(summonPersonaArchetypes).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type SummonPersonaArchetype = typeof summonPersonaArchetypes.$inferSelect;
+export type InsertSummonPersonaArchetype = z.infer<typeof insertSummonPersonaArchetypeSchema>;
+
+// ============================================================
+// 📋 SUMMON Strategic Questions - 100대 전략 질문 (청사진 3절)
+// ============================================================
+// 5개 분야 x 20개 질문 = 100개 전략 질문 + 페르소나 매핑
+
+export const summonStrategicQuestions = pgTable("summon_strategic_questions", {
+  id: serial("id").primaryKey(),
+  questionNumber: integer("question_number").notNull(), // 1-100
+  domain: varchar("domain", { length: 50 }).notNull(), // politics, economy, tech, culture, philosophy
+  questionKo: text("question_ko").notNull(), // 한글 질문
+  questionEn: text("question_en"), // 영문 질문 (선택)
+  keywords: jsonb("keywords").default(JSON.stringify([])), // 키워드 배열 ["청와대", "트럼프", "관세"]
+  suggestedProtagonist: text("suggested_protagonist"), // 추천 찬성측 인물/역할
+  suggestedAntagonist: text("suggested_antagonist"), // 추천 반대측 인물/역할
+  additionalPersonas: jsonb("additional_personas").default(JSON.stringify([])), // 추가 페르소나 배열
+  difficulty: varchar("difficulty", { length: 20 }).default("medium"), // easy, medium, hard
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  questionNumberIdx: uniqueIndex("summon_questions_number_idx").on(table.questionNumber),
+  domainIdx: index("summon_questions_domain_idx").on(table.domain),
+}));
+
+export const insertSummonStrategicQuestionSchema = createInsertSchema(summonStrategicQuestions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type SummonStrategicQuestion = typeof summonStrategicQuestions.$inferSelect;
+export type InsertSummonStrategicQuestion = z.infer<typeof insertSummonStrategicQuestionSchema>;
+
+// ============================================================
+// 📰 SUMMON Sources - 토론 출처 관리 (청사진 4.2)
+// ============================================================
+// 토론에서 인용된 출처 구조화 저장
+
+export const SUMMON_SOURCE_TYPES = ['news', 'report', 'web', 'image', 'official'] as const;
+export type SummonSourceType = typeof SUMMON_SOURCE_TYPES[number];
+
+export const summonSources = pgTable("summon_sources", {
+  id: serial("id").primaryKey(),
+  sourceId: varchar("source_id", { length: 50 }).notNull(), // 고유 출처 ID (예: "src_001")
+  type: varchar("type", { length: 20 }).notNull(), // news, report, web, image, official
+  title: text("title").notNull(), // 출처 제목
+  publisher: varchar("publisher", { length: 200 }), // 발행처 (조선일보, Reuters 등)
+  publishedAt: timestamp("published_at", { withTimezone: true }), // 발행일
+  url: text("url"), // 원본 URL
+  snippet: text("snippet"), // 발췌문
+  language: varchar("language", { length: 10 }).default("ko"), // ko, en
+  reliability: integer("reliability").default(70), // 신뢰도 점수 (0-100)
+  usedInConversationId: integer("used_in_conversation_id"), // 사용된 대화 ID
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  sourceIdIdx: uniqueIndex("summon_sources_source_id_idx").on(table.sourceId),
+  typeIdx: index("summon_sources_type_idx").on(table.type),
+  conversationIdx: index("summon_sources_conversation_idx").on(table.usedInConversationId),
+}));
+
+export const insertSummonSourceSchema = createInsertSchema(summonSources).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type SummonSource = typeof summonSources.$inferSelect;
+export type InsertSummonSource = z.infer<typeof insertSummonSourceSchema>;
+
+// ============================================================
+// 🌍 SUMMON Reality Context - 2025년 현실 동기화 (청사진 1절)
+// ============================================================
+// 검색 결과가 없을 때 참조하는 백업 현실 데이터
+
+export const summonRealityContext = pgTable("summon_reality_context", {
+  id: serial("id").primaryKey(),
+  contextKey: varchar("context_key", { length: 100 }).notNull(), // 키 (예: "korea_president")
+  category: varchar("category", { length: 50 }).notNull(), // politics, economy, security
+  factKo: text("fact_ko").notNull(), // 한글 사실 기술
+  factEn: text("fact_en"), // 영문 사실 기술
+  validFrom: timestamp("valid_from", { withTimezone: true }).notNull(), // 유효 시작일
+  validUntil: timestamp("valid_until", { withTimezone: true }), // 유효 종료일 (null = 현재 유효)
+  priority: integer("priority").default(0), // 우선순위 (높을수록 우선)
+  isActive: boolean("is_active").default(true).notNull(),
+  lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }).defaultNow(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  contextKeyIdx: uniqueIndex("summon_reality_context_key_idx").on(table.contextKey),
+  categoryIdx: index("summon_reality_context_category_idx").on(table.category),
+}));
+
+export const insertSummonRealityContextSchema = createInsertSchema(summonRealityContext).omit({
+  id: true,
+  createdAt: true,
+  lastVerifiedAt: true,
+});
+
+export type SummonRealityContext = typeof summonRealityContext.$inferSelect;
+export type InsertSummonRealityContext = z.infer<typeof insertSummonRealityContextSchema>;
