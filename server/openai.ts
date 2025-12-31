@@ -10,12 +10,25 @@ import { searchDocumentChunks } from "./documentProcessor";
 import type { AgentHumor } from "@shared/schema";
 import { storage } from "./storage";
 
-// 사용자 요청으로 모든 모델을 GPT-4o로 변경 (안정성 및 성능 향상)
+// 🚫 OpenAI 비활성화 플래그 - SUMMON 전용 모드 (Gemini만 사용)
+export const OPENAI_DISABLED = !process.env.OPENAI_API_KEY && !process.env.OPENAI_KEY;
+
+if (OPENAI_DISABLED) {
+  console.log('[⚠️ OpenAI] API 키 없음 - OpenAI 기능 비활성화 (SUMMON 전용 모드)');
+  console.log('[⚠️ OpenAI] 임베딩, 이미지 생성, 대화 압축 등 OpenAI 기능 사용 불가');
+}
+
+// OpenAI 클라이언트는 항상 생성 (API 키 없어도 객체 생성 가능, 호출 시에만 에러)
 const openai = new OpenAI({ 
-  apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || ""
+  apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || "disabled"
 });
 
 export async function generateEmbedding(text: string): Promise<number[]> {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] 임베딩 비활성화 - 빈 벡터 반환');
+    return new Array(3072).fill(0); // text-embedding-3-large 차원
+  }
+  
   try {
     const response = await openai.embeddings.create({
       model: 'text-embedding-3-large',
@@ -34,8 +47,10 @@ export async function generateEmbedding(text: string): Promise<number[]> {
 export function getOpenAIClient(): OpenAI {
   const apiKey = process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || "";
   
-  if (!apiKey) {
-    throw new Error("OpenAI API key is required for relationship matrix generation");
+  if (OPENAI_DISABLED || !apiKey) {
+    console.log('[⚠️ OpenAI] getOpenAIClient - OpenAI 비활성화 상태, 더미 클라이언트 반환');
+    // 더미 클라이언트 반환 (호출 시 에러 발생)
+    return openai;
   }
 
   // Azure OpenAI 지원 (환경변수로 선택 가능)
