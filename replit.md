@@ -24,6 +24,8 @@ Key features include:
 -   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture.
     - **[V12.0] Dynamic 12-Persona Pool**: All 12 personas receive realistic, context-specific titles from Intelligence Brief analysis (e.g., "IEEE 기술역사위원회 학술위원" instead of "전문가"). Enforces 9:3 high-authority/anonymous ratio.
     - **[V12.0] Strict Fact-First Anchoring**: Every statement's first sentence must start with numbers/dates/institutions; abstract openings ("내 생각에는") banned. Minimum 400 characters per response for high density.
+    - **[V12.1] First-Person Mandatory**: Characters MUST use first-person (나/저/제가) when discussing their own experiences; third-person self-reference banned.
+    - **[V12.1] Context-Driven Emotion**: Characters express scenario-appropriate emotions (anger for injustice, pride for achievements, challenge for debate) - generic, tone-flat responses banned.
     - **[V12.0] ###PERSONAS### Block Parsing**: LLM generates 9-10 waiting personas in separate block with format `[name::title::icon::role::stance]`; parsed and merged with 2-3 active speakers for complete 12-chip pool.
     - **Primary/Secondary Structure**: First participant per archetype becomes primary chip; additional participants stored in `additionalParticipants` array for UI rendering.
     - **`isParticipant` Flags**: Each chip has `isParticipant: true/false` to distinguish active speakers from waiting personas. Flags preserved through entire pipeline (searchClient → routes → characterOrchestrator).
