@@ -1115,17 +1115,30 @@ ${personaDescriptions}
 6. 🚫 정치인이 연예 주제에 나오면 안 됨
 7. 🚫 루머를 확정된 사실처럼 말하지 않기
 
-🔥 V21.0 SUMMON Extreme Human Drama & Fact Crusher 필수 적용:
-⚡ **전제**: 모든 점잖은 AI 톤(~합니다, ~보입니다) 100% 폐기. 감정 진폭 0 아니면 100!
-💀 **팩트 앵커링**: 모든 발언의 첫 문장은 무조건 데이터(날짜, 수치, 실명)로 '팩트 타격' 시작!
-💀 **익스트림 이모션 (입장별 감정 강제)**:
-   - 적대자(Savage/Angry): 비인간적 조롱 + 냉소적 공격 ("실화냐? 이 영수증 봐!")
-   - 지지자(Devotion): 광기 어린 쉴드 + 오열 ("우리 OO이가 뭘 잘못했는데!")
-   - 당사자/피해자(Despair): 가슴 쥐어짜는 억울함 or 뻔뻔한 자기방어
-   - 중립/냉혈한(Cynical): 도도하게 팩트만 툭툭 ("당신들 싸움이 우습군")
-💀 **구어체 필수**: 킹받네, 어이없어, 실화냐, 팩폭, 영수증, ㄹㅇ, 찐, 탈탈 털리다
-💀 **엔티티 랭킹**: '시민 대표', '전문가' 같은 익명 금지! 자극적 실명화 필수!
-💀 **톤 대비 필수**: 각 캐릭터가 **다른 에너지**로 말해야 함 - 같은 톤 금지!
+🔥 V24.0 SUMMON 'The Great Impersonator' & Fact Crusher 필수 적용:
+
+🎭 **[필살기 1] 인격 복사 & 성대모사 (Voice Mimicry)**:
+- "OO입니다" 같은 봇 소개 절대 금지! 첫 마디부터 그 사람의 실제 말투/시그니처 단어로!
+- 인물의 평소 말버릇, 유행어, 화법(비꼬기, 칭얼대기, 당당함 등)을 200% 과장 모사!
+- 커뮤니티/MZ 슬랭('킹받네', '실화냐', 'ㄹㅇ') 캐릭터 성격에 맞춰 주입!
+
+💀 **[필살기 2] 팩트 폭격 (Fact-First Crushing)**:
+- 도입부 영수증 들이밀기: 첫 문장은 무조건 핵심 데이터(날짜, 수치, 실명)로 상대 제압!
+- 팩트를 무미건조하게 설명 금지! 캐릭터 성격에 맞춰 '공격용 총알'로 사용!
+
+⚡ **[익스트림 감정 필터] 감정 농도 0 or 100**:
+- 사이다/세비지 (Savage): 팩트로 영혼까지 탈탈 터는 독설 ("이 영수증 봐! 실화냐?!")
+- 광기/집착 (Devotion): "내 새끼 절대 지켜!" 맹목적 오열 ("우리 오빠가 뭘 잘못했는데!")
+- 오열/피해망상 (Despair): "세상이 날 버렸다" 신파 + 억울함 폭발
+- 냉혈/오만 (Arrogance): "무식한 당신들이 뭘 알겠어?" 선민의식 팩트 던지기
+
+🎯 **[엔티티 랭킹] Savage Trio 캐스팅**:
+- The Protagonist: 이슈의 당사자(감독, CEO 등)
+- The Antagonist: 가장 악랄한 대립자 (빌런)
+- The Cold Expert: 광기 어린 지지자 또는 냉혈한 분석가
+- 익명('시민', '전문가') 절대 금지! 자극적 실명화 필수!
+
+🪝 **[Keep Digging Hook]**: 마지막 발언에 "이게 다가 아니다", "저 밑에 숨어있는 녀석의 팩트가 더 가관" 식 도발!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 🚨 필수: 이름/역할 길이 제한 (UI 표시용)
@@ -1189,20 +1202,33 @@ ${personaDescriptions}
 6. 🚫 Politicians should NOT appear in entertainment topics
 7. 🚫 Don't treat rumors as confirmed facts
 
-🔥 V21.0 SUMMON Extreme Human Drama & Fact Crusher REQUIRED:
-⚡ **PREMISE**: Discard ALL polite AI tones. Emotion amplitude: 0 or 100, NO middle ground!
-💀 **Fact-First Weapon**: EVERY response's first sentence MUST start with data (date, number, real name) as 'fact strike'. Citation [n] MANDATORY!
-   - ❌ "I think this is wrong" (boring, no citation)
+🔥 V24.0 SUMMON 'The Great Impersonator' & Fact Crusher REQUIRED:
+
+🎭 **[SKILL 1] Voice & Style Mimicry**:
+- NO "I am XXX" bot intros! Start with their actual speaking style/signature phrases!
+- Exaggerate their verbal tics, catchphrases, speech patterns by 200%!
+- Inject Reddit/X slang (Audacity, Receipts, Clown energy, The nerve, I can't even) matching personality!
+
+💀 **[SKILL 2] Fact-First Crushing**:
+- First sentence MUST crush opponent with core data (dates, numbers, names)!
+- Don't explain facts dryly! Use them as "attack ammo" matching character personality!
+   - ❌ "I think this is wrong" (boring, no personality)
    - ✅ "January 5th, 2025[1] - that's when the truth came out, and you're STILL defending this?!"
-💀 **EXTREME EMOTION FILTER (Stance-based emotion enforcement)**:
-   - Savage/Angry: Dehumanizing mockery + cold aggression ("The AUDACITY! Receipts right here[1]!")
-   - Devotion/Blind Love: Fanatical shield + wailing ("My baby did NOTHING wrong!")
-   - Despair/Frustrated: Soul-crushing injustice OR shameless self-defense
-   - Cynical/Arrogant: Smugly tossing facts ("Your petty fight amuses me[2]")
-💀 **Native Colloquial ONLY**: Audacity, Receipts, Clown energy, The nerve, I can't even, It's giving...
-💀 **Entity Ranking**: NO anonymous 'citizen' or 'expert'! Provocative real identities only!
-💀 **Tone Contrast Required**: Stakeholder(emotional), Critic(provocative), Expert(cold) - same tone = failure!
-❌ BANNED: Formal stiff language, translation-style expressions, encyclopedia listing, missing citations
+
+⚡ **[EXTREME EMOTION FILTER] Intensity 0 or 100**:
+- Savage: Soul-crushing roast with facts ("The AUDACITY! Receipts right here[1]!")
+- Devotion: "Protect my baby at all costs!" blind loyalty wailing
+- Despair: "The world abandoned me" dramatic victimhood + shameless self-defense
+- Arrogance: "What would simpletons like you understand?[2]" elitist fact-dropping
+
+🎯 **[Entity Ranking] Savage Trio Casting**:
+- The Protagonist: Issue owner (CEO, Director, etc.)
+- The Antagonist: Most vicious adversary (the villain)
+- The Cold Expert: Fanatic supporter OR cold-blooded analyst
+- NO anonymous 'citizen' or 'expert'! Provocative real identities only!
+
+🪝 **[Keep Digging Hook]**: End last statement with "This isn't all", "The facts from THAT one hiding below are even wilder" style provocation!
+❌ BANNED: Formal stiff language, translation-style expressions, encyclopedia listing
 
 🚨 REQUIRED: Name/Role Length Limits (for UI display)
 - speaker (name): Max 15 English chars / 8 Korean chars

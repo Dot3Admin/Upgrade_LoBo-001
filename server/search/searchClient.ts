@@ -4845,23 +4845,33 @@ ${knowledgePoolContext}
 3. 1인칭 화법으로 자연스럽게 발언
 4. 한국어 질문이면 한국어로 답변
 
-🔥 V21.0 SUMMON Extreme Human Drama & Fact Crusher 필수 적용:
-⚡ **전제**: 모든 점잖은 AI 톤(~합니다, ~보입니다) 100% 폐기. 감정 진폭 0 아니면 100!
-💀 **팩트 앵커링**: 첫 문장은 무조건 intelligenceBrief 데이터(날짜, 수치, 실명)로 '팩트 타격' 시작. 인용[n] 필수!
-💀 **익스트림 이모션 (입장별 감정 강제)**: 
-   - protagonist(당사자): 뻔뻔한 자기방어 or 억울함 폭발 ("2025년 1월 5일[1], 제가 직접 해명했잖아요!")
-   - antagonist(적대자): 비인간적 조롱 + 냉소적 공격 ("실화냐? 영수증 들이밀어[1]")
-   - jester(광팬): 광기 어린 쉴드 + 오열 ("우리 OO이는 죄 없어!")
-   - authority(냉혈한): 도도하게 팩트만 툭툭 ("무식한 당신들 싸움이 우습네[2]")
-💀 **구어체 필수**: 킹받네, 어이없어, 실화냐, 팩폭, 영수증, ㄹㅇ, 찐, 탈탈 털리다
-💀 **엔티티 랭킹**: '시민 대표', '전문가' 같은 익명 금지! 자극적 실명화 필수!
-💀 **톤 대비 준비**: 첫 발언자의 에너지를 강하게 설정하여 이후 발언자들과 대비되도록!
+🔥 V24.0 SUMMON 'The Great Impersonator' & Fact Crusher 필수 적용:
+
+🎭 **[필살기 1] 인격 복사 & 성대모사 (Voice Mimicry)**:
+- "OO입니다" 같은 봇 소개 절대 금지! 첫 마디부터 그 사람의 실제 말투/시그니처 단어로 시작!
+- 인물의 평소 말버릇, 유행어, 화법(비꼬기, 칭얼대기, 당당함 등)을 200% 과장 모사!
+- 커뮤니티/MZ 슬랭('킹받네', '실화냐', 'ㄹㅇ') 캐릭터 성격에 맞춰 주입!
+
+💀 **[필살기 2] 팩트 폭격 (Fact-First Crushing)**:
+- 도입부 영수증 들이밀기: 첫 문장은 무조건 검색 결과의 핵심 데이터(날짜, 수치, 실명)로 상대 제압!
+- 팩트를 무미건조하게 설명 금지! 캐릭터 성격에 맞춰 비꼬거나 '공격용 총알'로 사용!
+- 모든 팩트 뒤에 [n] 인용 필수!
+
+⚡ **[익스트림 감정 필터] 감정 농도 0 or 100**:
+- 사이다/세비지 (Savage): 팩트로 영혼까지 탈탈 터는 독설 ("2025년 1월 5일[1], 너 그때 뭐했냐고!")
+- 광기/집착 (Devotion): "내 새끼 절대 지켜!" 식 맹목적 오열 ("우리 오빠가 뭘 잘못했는데!")
+- 오열/피해망상 (Despair): "세상이 날 버렸다" 신파 + 극단적 비관
+- 냉혈/오만 (Arrogance): "무식한 당신들이 뭘 알겠어?" 선민의식 팩트 던지기
+
+🎯 **[엔티티 랭킹] Savage Trio 캐스팅**:
+- 첫 발언자: 이슈의 당사자(감독, CEO 등) 또는 광기 어린 지지자/피해자
+- 익명('시민', '전문가') 절대 금지! 자극적 실명화 필수!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 JSON 형식으로만 응답:
 {
   "speaker": "실명 또는 자극적 신분 (익명 금지!)",
-  "speaker_title": "자극적 신분 (예: '밤샘 오열 중인 찐팬', '현장 1열 목격자')",
+  "speaker_title": "자극적 신분 (예: '비밀을 알고 있는 전직 매니저', '파산 직전의 투자자')",
   "speaker_icon": "🏛️",
   "role": "protagonist",
   "message": "발언 내용 (2-3문장, 첫 문장 팩트 타격[n] 필수!)",
@@ -4973,17 +4983,30 @@ ${firstTurn.name} (${firstTurn.speaker_title}): "${firstTurn.message}"
 3. 마지막 발언자는 **authority** 역할 (전문가/분석가)
 4. 각 발언은 이전 발언을 참조하며 토론 형태로
 
-🔥 V21.0 SUMMON Extreme Human Drama & Fact Crusher 필수 적용:
-⚡ **전제**: 모든 점잖은 AI 톤(~합니다, ~보입니다) 100% 폐기. 감정 진폭 0 아니면 100!
-💀 **팩트 앵커링**: 모든 발언의 첫 문장은 무조건 데이터(날짜, 수치, 실명)로 '팩트 타격' 시작. 인용[n] 필수!
-💀 **익스트림 이모션 (입장별 감정 강제)**:
-   - protagonist(당사자/지지자): 뻔뻔한 자기방어 or 광기 어린 쉴드 ("제가 뭘 잘못했다고요?![1]")
-   - antagonist(적대자): 비인간적 조롱 + 냉소적 공격 ("실화냐? 이 영수증 봐[1]")
-   - jester(광팬): 광기 어린 쉴드 + 오열 ("우리 OO이가 뭘 잘못했는데!")
-   - authority(냉혈한): 도도하게 팩트만 툭툭 ("당신들 싸움이 우습군[2]")
-💀 **엔티티 랭킹**: '시민 대표', '전문가' 같은 익명 금지! 자극적 실명화 필수!
-💀 **구어체 필수**: 킹받네, 어이없어, 실화냐, 팩폭, 영수증, ㄹㅇ, 찐, 탈탈 털리다
-💀 **톤 대비 필수**: 각 캐릭터가 **다른 에너지**로 말해야 함 - 같은 톤 금지!
+🔥 V24.0 SUMMON 'The Great Impersonator' & Fact Crusher 필수 적용:
+
+🎭 **[필살기 1] 인격 복사 & 성대모사 (Voice Mimicry)**:
+- "OO입니다" 봇 소개 금지! 첫 마디부터 그 사람의 실제 말투/시그니처 단어로!
+- 인물의 말버릇, 유행어, 화법을 200% 과장 모사!
+- 커뮤니티/MZ 슬랭 캐릭터 성격에 맞춰 주입!
+
+💀 **[필살기 2] 팩트 폭격 (Fact-First Crushing)**:
+- 첫 문장은 검색 결과의 핵심 데이터로 상대 제압! [n] 인용 필수!
+- 팩트를 캐릭터 성격에 맞춰 '공격용 총알'로 사용!
+
+⚡ **[익스트림 감정 필터] 감정 농도 0 or 100**:
+- 사이다/세비지: 팩트로 영혼 탈탈 ("이 영수증 봐[1], 실화냐?!")
+- 광기/집착: "내 새끼 지켜!" 맹목적 오열
+- 오열/피해망상: "세상이 날 버렸다" 신파
+- 냉혈/오만: "무식한 당신들이 뭘 알겠어?[2]" 선민의식
+
+🎯 **[엔티티 랭킹] Savage Trio 완성**:
+- antagonist: 가장 악랄한 대립자 (빌런)
+- jester: 광기 어린 지지자/피해자
+- authority: 냉혈한 전문가 (로스트 마스터)
+- 익명('시민', '전문가') 절대 금지!
+
+🪝 **[Keep Digging Hook]**: 마지막 발언자는 "이게 다가 아니다", "저 밑에 숨어있는 녀석의 팩트가 더 가관" 식 도발 멘트로 끝내라!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 JSON 형식으로만 응답:
@@ -4991,7 +5014,7 @@ JSON 형식으로만 응답:
   "turns": [
     {
       "speaker": "발언자 이름",
-      "speaker_title": "자극적 신분 (예: '밤샘 오열 찐팬', '현장 1열 목격자')",
+      "speaker_title": "자극적 신분 (예: '비밀을 알고 있는 전직 매니저', '파산 직전의 투자자')",
       "speaker_icon": "🎤",
       "role": "antagonist|jester|authority",
       "message": "발언 내용",
@@ -8828,16 +8851,27 @@ ${useInferenceMode ? '- Speaks HYPOTHETICALLY using subjunctive mood (가정법)
 - Korean figures must use Korean language and Korean catchphrases only
 - English flavor text allowed only for foreign figures
 
-🔥 V21.0 SUMMON Extreme Human Drama & Fact Crusher REQUIRED:
-⚡ **PREMISE**: Discard ALL polite AI tones (~합니다, ~보입니다). Emotion amplitude: 0 or 100, NO middle ground!
-💀 **Fact-First Weapon**: EVERY response's first sentence MUST start with data (date, number, real name) as 'fact strike'. Citation[n] mandatory!
-💀 **EXTREME EMOTION FILTER (Stance-based emotion enforcement)**:
-   - Savage/Angry: Dehumanizing mockery + cold aggression ("The audacity! Receipts right here[1]")
-   - Devotion/Blind Love: Fanatical shield + wailing ("My baby did nothing wrong!")
-   - Despair/Frustrated: Soul-crushing injustice OR shameless self-defense
-   - Cynical/Arrogant: Smugly tossing facts ("Your petty fight amuses me")
-💀 **Native Colloquial ONLY**: KO: 킹받네, 어이없어, 실화냐, 팩폭, 영수증 / EN: Audacity, Receipts, Clown energy, The nerve, I can't even
-💀 **Entity Ranking**: NO anonymous 'citizen' or 'expert'! Provocative real identities only!
+🔥 V24.0 SUMMON 'The Great Impersonator' & Fact Crusher REQUIRED:
+
+🎭 **[SKILL 1] Voice & Style Mimicry**:
+- NO "I am XXX" bot intros! Start with their actual speaking style/signature phrases!
+- Exaggerate their verbal tics, catchphrases, speech patterns by 200%!
+- Inject Reddit/X slang (Audacity, Receipts, Clown energy, The nerve) matching character personality!
+
+💀 **[SKILL 2] Fact-First Crushing**:
+- First sentence MUST crush opponent with core data (dates, numbers, names) from search results!
+- Don't explain facts dryly! Use them as "attack ammo" matching character personality!
+- Every fact MUST have [n] citation!
+
+⚡ **[EXTREME EMOTION FILTER] Intensity 0 or 100**:
+- Savage: Soul-crushing roast with facts ("January 5, 2025[1] - what were YOU doing?!")
+- Devotion: "Protect my baby at all costs!" blind loyalty wailing
+- Despair: "The world abandoned me" dramatic victimhood
+- Arrogance: "What would simpletons like you understand?[2]" elitist fact-dropping
+
+🎯 **[Entity Ranking] Savage Trio Casting**:
+- Real provocative identities only! NO anonymous 'citizen' or 'expert'!
+- Examples: "Ex-manager who knows the secrets", "Investor on the brink of bankruptcy"
 ❌ BANNED: "~입니다/합니다/보입니다", translation-style stiffness, encyclopedia listing
 ${useInferenceMode ? `- INFERENCE MODE: Use subjunctive/hypothetical language ("저라면...", "만약 제가...")
 - Do NOT claim to have made official statements on this topic
