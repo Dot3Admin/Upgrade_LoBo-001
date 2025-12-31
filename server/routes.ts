@@ -17372,6 +17372,94 @@ Output only valid JSON, no additional text.`;
   });
 
   // ============================================================
+  // 🎭 SUMMON Debate Engine API - Blueprint 4.1
+  // ============================================================
+
+  // POST /api/summon/debate - Generate SUMMON debate
+  app.post('/api/summon/debate', async (req, res) => {
+    try {
+      const { question, searchContext, language = 'ko' } = req.body;
+      
+      if (!question) {
+        return res.status(400).json({ error: 'question is required' });
+      }
+
+      const { generateSummonDebate } = await import('./services/summonDebateEngine');
+      const result = await generateSummonDebate(question, searchContext, language);
+      
+      res.json(result);
+    } catch (error) {
+      console.error('[❌ SUMMON Debate Error]:', error);
+      res.status(500).json({ error: 'Failed to generate debate' });
+    }
+  });
+
+  // GET /api/summon/questions - List strategic questions
+  app.get('/api/summon/questions', async (req, res) => {
+    try {
+      const domain = req.query.domain as string | undefined;
+      const limit = parseInt(req.query.limit as string) || 20;
+      
+      const { listStrategicQuestions } = await import('./services/summonDebateEngine');
+      const questions = await listStrategicQuestions(domain, limit);
+      
+      res.json(questions);
+    } catch (error) {
+      console.error('[❌ SUMMON Questions Error]:', error);
+      res.status(500).json({ error: 'Failed to list questions' });
+    }
+  });
+
+  // GET /api/summon/questions/:number - Get specific question
+  app.get('/api/summon/questions/:number', async (req, res) => {
+    try {
+      const questionNumber = parseInt(req.params.number);
+      
+      const { getStrategicQuestion } = await import('./services/summonDebateEngine');
+      const question = await getStrategicQuestion(questionNumber);
+      
+      if (!question) {
+        return res.status(404).json({ error: 'Question not found' });
+      }
+      
+      res.json(question);
+    } catch (error) {
+      console.error('[❌ SUMMON Question Error]:', error);
+      res.status(500).json({ error: 'Failed to get question' });
+    }
+  });
+
+  // GET /api/summon/reality-context - Get current reality context
+  app.get('/api/summon/reality-context', async (req, res) => {
+    try {
+      const category = req.query.category as string | undefined;
+      
+      const summonEngine = await import('./services/summonDebateEngine');
+      const context = await summonEngine.default.getRealityContext(category);
+      
+      res.json(context);
+    } catch (error) {
+      console.error('[❌ SUMMON Reality Context Error]:', error);
+      res.status(500).json({ error: 'Failed to get reality context' });
+    }
+  });
+
+  // GET /api/summon/archetypes - Get persona archetypes
+  app.get('/api/summon/archetypes', async (req, res) => {
+    try {
+      const domain = req.query.domain as string || 'politics';
+      
+      const summonEngine = await import('./services/summonDebateEngine');
+      const archetypes = await summonEngine.default.getPersonaArchetypes(domain);
+      
+      res.json(archetypes);
+    } catch (error) {
+      console.error('[❌ SUMMON Archetypes Error]:', error);
+      res.status(500).json({ error: 'Failed to get archetypes' });
+    }
+  });
+
+  // ============================================================
   // 📊 SUMMON Analytics v2 - Event-Based Tracking
   // ============================================================
 
