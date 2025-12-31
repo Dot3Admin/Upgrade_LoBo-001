@@ -26,6 +26,8 @@ Key features include:
     - **[V12.0] Strict Fact-First Anchoring**: Every statement's first sentence must start with numbers/dates/institutions; abstract openings ("내 생각에는") banned. Minimum 400 characters per response for high density.
     - **[V12.1] First-Person Mandatory**: Characters MUST use first-person (나/저/제가) when discussing their own experiences; third-person self-reference banned.
     - **[V12.1] Context-Driven Emotion**: Characters express scenario-appropriate emotions (anger for injustice, pride for achievements, challenge for debate) - generic, tone-flat responses banned.
+    - **[V14.0] Core Entity Priority Casting**: Subject/owner identified first and placed in slots 1-2; tiered allocation (Tier 1: 40%+ direct stakeholders, Tier 2: 30-40% experts, Tier 3: max 2 peripheral); archetype labels banned in favor of realistic titles.
+    - **[V14.0] First-Turn Triangle**: Fixed [Stakeholder] vs [Critic] vs [Expert] structure for first response; persona #1 uses fact-anchored first-person speech ("2024년 12월[1], 저는...").
     - **[V12.0] ###PERSONAS### Block Parsing**: LLM generates 9-10 waiting personas in separate block with format `[name::title::icon::role::stance]`; parsed and merged with 2-3 active speakers for complete 12-chip pool.
     - **Primary/Secondary Structure**: First participant per archetype becomes primary chip; additional participants stored in `additionalParticipants` array for UI rendering.
     - **`isParticipant` Flags**: Each chip has `isParticipant: true/false` to distinguish active speakers from waiting personas. Flags preserved through entire pipeline (searchClient → routes → characterOrchestrator).
