@@ -4987,16 +4987,17 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 - 핵심 당사자: ${streamProtagonists.join(', ')}
 - 실제 발언 인원: 최대 3명으로 제한 (토론 밀도 확보)
 
-## 2. [Phase 1] Anchor Teaser: 지식 가이드
+## 2. [Phase 1] Anchor Teaser: 지식 가이드 (Knowledge Guide)
 - 해당 주제가 왜 논쟁 중인지 배경과 사회적 맥락을 처음 듣는 사람도 이해할 수 있게 설명하라
 - 최소 3문장 이상의 서술형 줄글
 - "누구와 누구의 가치관이 왜 충돌하는지" 갈등의 본질을 명확히 규정
 
 ## 3. [Phase 2] Debate Flow: 턴 제어 토론
-⚠️ **Ice-Breaking (V10.9 필수)**:
-- 첫 번째 발언자는 반드시 **정중한 인사와 주제 도입**으로 시작!
-- ❌ 금지: "잠깐만요", "그건 아니죠" 같은 중간 시작
-- ✅ 필수: "안녕하세요, 저는 [이름]입니다. [주제]에 대해 말씀드리자면..."
+⚠️ **V11.0 [Initiation] - 화두 시작 필수**:
+- 첫 번째 발언은 Knowledge Guide 내용을 바탕으로 **화두를 먼저 던지는 방식**으로 시작!
+- 이전 대화가 있었던 것처럼 반응하지 마라! (예: "잠깐만요", "그건 아니죠")
+- ✅ 필수 패턴: "이 논쟁의 핵심은 [핵심 갈등]입니다. 저는 [이름]으로서 [입장]을 말씀드리겠습니다..."
+- ❌ 금지: 첫 대사에서 상대방 언급, 반박으로 시작, 중간 대화 느낌
 
 ⚠️ **엄격한 교차 발언 (Strict Turn-taking)**: 
 - 동일 인물이 연속해서 말하지 않도록 A → B → A → B 순서 강제!
@@ -5013,8 +5014,13 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 
 ## 4. [Citation] 인용 시스템
 - 본문 내 주요 주장 뒤에는 반드시 참조 번호 **[n]** 기입
-- 검색 결과 중 가장 관련성 높은 최대 8개 소스만 인덱싱
-- 가상 대화 시 Inferred 뱃지 사용, 근거 소스 번호 메타데이터 연결`
+- 검색 결과 중 가장 관련성 높은 최대 8개 소스만 인덱싱 (MAX_CITATION_SOURCES = 8)
+- 가상 대화 시 Inferred 뱃지 사용, 근거 소스 번호 메타데이터 연결
+
+## 5. [V11.0 Consistency] 12인 지식 풀
+- 실제 토론 발언자: 2~3명 (A-B-A-B 교차 토론)
+- 하단 메타데이터(METADATA_PERSONAS): 최대 12명의 관련 전문가/이해관계자 프로필
+- 토론 참여자 외에도 해당 주제와 관련된 다양한 관점의 인물들을 메타데이터에 포함`
       : `\n🔒 **[SUMMON V10.7 Master Instructions]**
 
 ## 1. [Intent & Casting]
@@ -5028,10 +5034,11 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 - Define "whose values conflict with whose"
 
 ## 3. [Phase 2] Debate Flow: Turn Control
-⚠️ **Ice-Breaking (V10.9 Required)**:
-- First speaker MUST start with polite greeting and topic introduction!
-- ❌ BANNED: "Wait a moment", "That's not right" - mid-conversation starts
-- ✅ REQUIRED: "Hello, I'm [Name]. Regarding [topic]..."
+⚠️ **V11.0 [Initiation] - Topic Opening Required**:
+- First speaker MUST start by presenting the core conflict based on Knowledge Guide!
+- Do NOT react as if there was a previous conversation (e.g., "Wait a moment", "That's not right")
+- ✅ REQUIRED: "The core of this debate is [key conflict]. As [Name], I'd like to share my position..."
+- ❌ BANNED: Mentioning opponent in first line, starting with rebuttal, mid-conversation feel
 
 ⚠️ **Strict Turn-taking**: 
 - No consecutive speakers! Force A → B → A → B pattern!
@@ -5924,6 +5931,7 @@ Start the debate now. Always end each statement with "|||"!`;
     
     // 🎯 Step 228: 메시지 정리 함수 - 마크다운 코드 블록, 깨진 SPEAKER 태그 제거
     // 🎯 V10.9: 모든 시스템 태그 완전 제거
+    // 🎯 V11.0: [De-Coding] 순수 텍스트 대화만 출력 (::, metadata, type 등 완전 제거)
     const cleanMessage = (msg: string): string => {
       let cleaned = msg
         // 마크다운 코드 블록 제거 (```text, ```json 등) + 뒤따르는 "text\n" 패턴
@@ -5951,6 +5959,17 @@ Start the debate now. Always end each statement with "|||"!`;
         .replace(/\btype\s*[:=]\s*["']?(grounded|inferred)["']?/gi, '')
         .replace(/\[metadata[^\]]*\]/gi, '')
         .replace(/\{[^}]*"type"\s*:\s*"(grounded|inferred)"[^}]*\}/gi, '')
+        // 🎯 V11.0 [De-Coding]: 시스템 태그 패턴만 정확하게 제거 (일반 단어 보존)
+        // 구조화된 태그 패턴만 제거: [[이름::역할::아이콘]] 형식
+        .replace(/\[\[?[가-힣A-Za-z\s]+::[가-힣A-Za-z\s]*::[^\]]*\]?\]/g, '')  // [[이름::역할::...]] 시스템 태그
+        .replace(/^\[[가-힣A-Za-z\s]+::[^\]]+\]\s*/gm, '')  // 줄 시작의 [이름::...] 태그
+        // ::역할 패턴만 제거 (:: 접두사가 있는 경우만)
+        .replace(/::\s*(protagonist|antagonist|authority|anchor)\b/gi, '')
+        // 줄 시작의 "역할:" 레이블 제거 (메시지 본문이 아닌 시스템 레이블)
+        .replace(/^(protagonist|antagonist|authority|anchor):\s*/gim, '')
+        // role="..." 또는 role: "..." 시스템 속성만 제거
+        .replace(/\[\s*role\s*[:=]\s*["']?\w+["']?\s*\]/gi, '')  // [role="..."]
+        .replace(/\brole\s*[:=]\s*["']?(protagonist|antagonist|authority|anchor)["']?/gi, '')
         // 마크다운 강조 태그 정리 (메시지 시작 부분의 **🗨️ 등)
         .replace(/^\*{1,2}[🗨️💬🎤]+\*{0,2}\s*/g, '')
         // 이상한 백틱 제거
@@ -6500,16 +6519,17 @@ ${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (confidence: ${p.confidenc
 - 핵심 당사자: ${v103Protagonists.join(', ')}
 - 실제 발언 인원: 최대 3명으로 제한 (토론 밀도 확보)
 
-## 2. [Phase 1] Anchor Teaser: 지식 가이드
+## 2. [Phase 1] Anchor Teaser: 지식 가이드 (Knowledge Guide)
 - 해당 주제가 왜 논쟁 중인지 배경과 사회적 맥락을 처음 듣는 사람도 이해할 수 있게 설명하라
 - 최소 3문장 이상의 서술형 줄글
 - "누구와 누구의 가치관이 왜 충돌하는지" 갈등의 본질을 명확히 규정
 
 ## 3. [Phase 2] Debate Flow: 턴 제어 토론
-⚠️ **Ice-Breaking (V10.9 필수)**:
-- 첫 번째 발언자는 반드시 **정중한 인사와 주제 도입**으로 시작!
-- ❌ 금지: "잠깐만요", "그건 아니죠" 같은 중간 시작
-- ✅ 필수: "안녕하세요, 저는 [이름]입니다. [주제]에 대해 말씀드리자면..."
+⚠️ **V11.0 [Initiation] - 화두 시작 필수**:
+- 첫 번째 발언은 Knowledge Guide 내용을 바탕으로 **화두를 먼저 던지는 방식**으로 시작!
+- 이전 대화가 있었던 것처럼 반응하지 마라! (예: "잠깐만요", "그건 아니죠")
+- ✅ 필수 패턴: "이 논쟁의 핵심은 [핵심 갈등]입니다. 저는 [이름]으로서 [입장]을 말씀드리겠습니다..."
+- ❌ 금지: 첫 대사에서 상대방 언급, 반박으로 시작, 중간 대화 느낌
 
 ⚠️ **엄격한 교차 발언 (Strict Turn-taking)**: 
 - 동일 인물이 연속해서 말하지 않도록 A → B → A → B 순서 강제!
@@ -6526,8 +6546,12 @@ ${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (confidence: ${p.confidenc
 
 ## 4. [Citation] 인용 시스템
 - 본문 내 주요 주장 뒤에는 반드시 참조 번호 **[n]** 기입
-- 검색 결과 중 가장 관련성 높은 최대 8개 소스만 인덱싱
+- 검색 결과 중 가장 관련성 높은 최대 8개 소스만 인덱싱 (MAX_CITATION_SOURCES = 8)
 - 가상 대화 시 Inferred 뱃지 사용, 근거 소스 번호 메타데이터 연결
+
+## 5. [V11.0 Consistency] 12인 지식 풀
+- 실제 토론 발언자: 2~3명 (A-B-A-B 교차 토론)
+- 하단 메타데이터(METADATA_PERSONAS): 최대 12명의 관련 전문가/이해관계자 프로필
 
 💡 대화 주제 예시:
 - ${conflictA}의 철학과 신념
@@ -6546,10 +6570,11 @@ ${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (confidence: ${p.confidenc
 - Define "whose values conflict with whose"
 
 ## 3. [Phase 2] Debate Flow: Turn Control
-⚠️ **Ice-Breaking (V10.9 Required)**:
-- First speaker MUST start with polite greeting and topic introduction!
-- ❌ BANNED: "Wait a moment", "That's not right" - mid-conversation starts
-- ✅ REQUIRED: "Hello, I'm [Name]. Regarding [topic]..."
+⚠️ **V11.0 [Initiation] - Topic Opening Required**:
+- First speaker MUST start by presenting the core conflict based on Knowledge Guide!
+- Do NOT react as if there was a previous conversation (e.g., "Wait a moment", "That's not right")
+- ✅ REQUIRED: "The core of this debate is [key conflict]. As [Name], I'd like to share my position..."
+- ❌ BANNED: Mentioning opponent in first line, starting with rebuttal, mid-conversation feel
 
 ⚠️ **Strict Turn-taking**: 
 - No consecutive speakers! Force A → B → A → B pattern!
