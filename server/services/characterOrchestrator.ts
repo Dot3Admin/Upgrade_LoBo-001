@@ -177,35 +177,19 @@ export function expandSuggestionChipsTo12(
     }
   }
   
-  // 3단계: 여전히 빈 슬롯은 archetype label placeholder로 채움 (최후 수단)
-  let placeholderCount = 0;
-  for (const archetypeId of CANONICAL_ARCHETYPES_CALLNASK) {
-    if (archetypeToChip.has(archetypeId)) {
-      continue;
-    }
-    
-    const desc = ARCHETYPE_DESCRIPTIONS_CALLNASK[archetypeId];
-    const displayName = language === 'ko' ? desc.ko : desc.en;
-    
-    archetypeToChip.set(archetypeId, {
-      name: displayName,
-      title: displayName,
-      reason: language === 'ko' ? '토론 대기 중' : 'Ready to join',
-      stance: desc.stance,
-      speaker_icon: desc.icon,
-      isExisting: false,
-      isParticipant: false,
-      archetypeId: archetypeId,
-    });
-    placeholderCount++;
+  // 🔥 V32.0: 빈 슬롯에 Generic Role placeholder 채우기 완전 제거!
+  // LLM이 생성한 구체적인 직함만 사용, 빈 슬롯은 그대로 비워둠
+  // 이전 로직: archetype label로 빈 슬롯 채움 → Generic Role 문제 발생
+  // 새 로직: 실제 참여자만 표시 (12개 강제 확장 안 함)
+  const emptySlotCount = CANONICAL_ARCHETYPES_CALLNASK.filter(id => !archetypeToChip.has(id)).length;
+  if (emptySlotCount > 0) {
+    console.log(`[🔥 V32.0] ${emptySlotCount}개 빈 슬롯 - Generic Role placeholder 제거됨 (LLM 직함만 사용)`);
   }
   
-  if (placeholderCount > 0) {
-    console.log(`[🎭 V12.0] 경고: ${placeholderCount}개 슬롯에 아키타입 라벨 fallback 사용됨`);
-  }
-  
-  // 4단계: CANONICAL_ARCHETYPES_CALLNASK 순서대로 결과 배열 생성
+  // 4단계: 결과 배열 생성 (아키타입 순서 + overflow 칩)
   const result: SuggestionChip[] = [];
+  
+  // 4-1: 아키타입에 배정된 칩들 (CANONICAL 순서)
   for (const archetypeId of CANONICAL_ARCHETYPES_CALLNASK) {
     const chip = archetypeToChip.get(archetypeId);
     if (chip) {
@@ -213,11 +197,22 @@ export function expandSuggestionChipsTo12(
     }
   }
   
+  // 🔥 V32.0: 아키타입 슬롯에 배정되지 못한 overflow 칩도 모두 포함
+  // (12개 제한 없이 LLM이 생성한 모든 페르소나 표시)
+  const remainingOverflow = unassignedChips.slice(unassignedIndex);
+  for (const chip of remainingOverflow) {
+    result.push({
+      ...chip,
+      isParticipant: chip.isParticipant !== undefined ? chip.isParticipant : true,
+      archetypeId: 'overflow', // 특수 아키타입
+    });
+  }
+  
   // 로깅
   const totalParticipants = participantChips.length;
   const primaryCount = result.filter(c => c.isParticipant).length;
   const additionalCount = result.reduce((sum, c) => sum + (c.additionalParticipants?.length || 0), 0);
-  console.log(`[🎭 V12.0 CallNAsk] Output: ${result.length} chips (${primaryCount} participants + ${12 - primaryCount} waiting, ${additionalCount} additional from ${totalParticipants} input, ${unassignedChips.length} overflow redistributed)`);
+  console.log(`[🔥 V32.0 CallNAsk] Output: ${result.length} chips (${primaryCount} participants, ${additionalCount} additional, ${remainingOverflow.length} overflow included)`);
   
   return result;
 }

@@ -242,6 +242,9 @@ export function MessageSummonDial({
         {protagonists.map((persona, i) => {
           const stanceKey = persona.stance === 'authority' ? 'authority' : persona.stance === 'oppose' ? 'oppose' : persona.stance === 'support' ? 'support' : 'neutral';
           const color = COLORS[stanceKey];
+          // 🔥 V32.0: 긴 직함 대응 - 폰트 크기 자동 조절
+          const titleLen = persona.title?.length || 0;
+          const titleFontSize = titleLen > 25 ? 'text-[10px]' : titleLen > 15 ? 'text-xs' : 'text-sm';
           return (
             <OrbitNode
               key={`protagonist-${persona.name}-${i}`}
@@ -251,13 +254,13 @@ export function MessageSummonDial({
               onClick={() => handleSelect(persona)}
             >
               <div
-                className="flex flex-col items-start px-4 py-2.5 rounded-xl border-2 shadow-lg max-w-[180px] ring-2 ring-yellow-400 ring-offset-2 ring-offset-black"
+                className="flex flex-col items-start px-4 py-2.5 rounded-xl border-2 shadow-lg max-w-[220px] ring-2 ring-yellow-400 ring-offset-2 ring-offset-black"
                 style={{ backgroundColor: color.bg, borderColor: color.border }}
               >
                 <span className="font-bold text-base leading-tight truncate max-w-full flex items-center gap-1" style={{ color: color.text }}>
                   <span>⭐</span> {persona.name}
                 </span>
-                <span className="text-sm truncate max-w-full leading-tight" style={{ color: `${color.text}CC` }}>{persona.title}</span>
+                <span className={`${titleFontSize} max-w-full leading-tight line-clamp-2`} style={{ color: `${color.text}CC` }}>{persona.title}</span>
               </div>
             </OrbitNode>
           );
@@ -266,6 +269,9 @@ export function MessageSummonDial({
         {others.map((persona, i) => {
           const stanceKey = persona.stance === 'authority' ? 'authority' : persona.stance === 'oppose' ? 'oppose' : persona.stance === 'support' ? 'support' : 'neutral';
           const color = COLORS[stanceKey];
+          // 🔥 V32.0: 긴 직함 대응 - 폰트 크기 자동 조절
+          const titleLen = persona.title?.length || 0;
+          const titleFontSize = titleLen > 25 ? 'text-[9px]' : titleLen > 15 ? 'text-[10px]' : 'text-xs';
           return (
             <OrbitNode
               key={`other-${persona.name}-${i}`}
@@ -275,11 +281,11 @@ export function MessageSummonDial({
               onClick={() => handleSelect(persona)}
             >
               <div
-                className="flex flex-col items-start px-3 py-2 rounded-xl border-2 shadow-lg max-w-[160px]"
+                className="flex flex-col items-start px-3 py-2 rounded-xl border-2 shadow-lg max-w-[180px]"
                 style={{ backgroundColor: color.bg, borderColor: color.border }}
               >
                 <span className="font-bold text-sm leading-tight truncate max-w-full" style={{ color: color.text }}>{persona.name}</span>
-                <span className="text-xs truncate max-w-full leading-tight" style={{ color: `${color.text}CC` }}>{persona.title}</span>
+                <span className={`${titleFontSize} max-w-full leading-tight line-clamp-2`} style={{ color: `${color.text}CC` }}>{persona.title}</span>
               </div>
             </OrbitNode>
           );
