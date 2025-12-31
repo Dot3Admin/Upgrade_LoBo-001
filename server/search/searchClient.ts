@@ -7599,13 +7599,22 @@ If you cannot find specific names or facts:
 - ✅ 허용: 현재 토론 요약, 쟁점 정리, 팩트 확인, 참가자들의 입장 비교
 
 ✅ **REQUIRED:**
-- **EXACTLY ${targetTurnCount} TURNS** in dialogue_sequence (Step 84: Dynamic Turn Count)
+- **EXACTLY 2-3 SPEAKERS MAXIMUM** in dialogue_sequence (V11.5: Focused Debate)
+  ⚠️ 초기 대화에서는 2명, 필요시 최대 3명만 발언!
+  ⚠️ 4명 이상의 발언자 절대 금지! (밀도 > 다양성)
+- **6문장 이상 발언 (1.5x Density)**: 각 발언은 최소 6문장 이상!
+  - 짧은 2-3문장 발언 금지! 
+  - 충분한 근거와 논리를 포함한 심도 있는 발언 필수!
+- **팩트 중심 대화 (Fact-First Approach)**:
+  - 각 발언에 **최소 2개 이상의 [n] 인용** 포함!
+  - 의견보다 데이터, 수치, 사실에 기반한 주장!
+  - 검색 결과에서 확인된 팩트를 적극 활용!
 - Every turn has: speaker, speaker_icon, role, personality, action, message, tone_style, metadata
 - **metadata.type REQUIRED:** "grounded" (실제 발언 기반) or "inferred" (AI 추론 기반)
-- Minimum ${Math.max(3, Math.floor(targetTurnCount * 0.6))} bolded facts (**...**) in dialogue_sequence
+- Minimum ${Math.max(4, Math.floor(targetTurnCount * 0.8))} bolded facts (**...**) in dialogue_sequence
 ${complexity.includeJester ? '- Jester role for sarcastic commentary (ONLY on current topic!)' : '- **NO jester role** for this simple topic - skip jester completely'}
-- Authority turn for summary/judgment
-- **EXACT STRUCTURE:** ${complexity.structure}
+- Authority turn for summary/judgment (첫 대화에서는 생략 가능)
+- **EXACT STRUCTURE:** A-B 교차 토론 (2명) 또는 A-B-C 삼자 토론 (3명)
 
 ═══════════════════════════════════════════════════════════════════════════════
 ## 📋 User Question
@@ -7648,7 +7657,7 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
 
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
-지금 바로 ${targetTurnCount}개의 발언으로 토론을 시작하세요. 각 발언 끝에 "|||"를 반드시 붙이세요!`;
+지금 바로 **2-3명**의 발언자가 각각 **6문장 이상**의 팩트 중심 발언으로 토론을 시작하세요. 각 발언에 **[n] 인용 2개 이상** 필수! 각 발언 끝에 "|||"를 반드시 붙이세요!`;
 
   try {
     console.log(`[🔄 v4.0] Single API Call 시작...`);
@@ -7838,7 +7847,21 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
       console.log(`[✅ Step 109-B] 검증된 직함 적용 완료`);
     }
     
-    // Cast 추출
+    // 🎯 V11.5: 3명 이하 발언자 필터링 (Focused Debate)
+    // LLM이 프롬프트를 무시하고 4명 이상 생성할 경우 안전장치
+    const MAX_INITIAL_SPEAKERS = 3;
+    let tempCast = [...new Set(turns.map(t => t.name).filter(Boolean))];
+    
+    if (tempCast.length > MAX_INITIAL_SPEAKERS) {
+      console.log(`[🎯 V11.5] 발언자 ${tempCast.length}명 → ${MAX_INITIAL_SPEAKERS}명으로 필터링`);
+      const allowedSpeakers = new Set(tempCast.slice(0, MAX_INITIAL_SPEAKERS));
+      const filteredTurns = turns.filter(t => allowedSpeakers.has(t.name));
+      turns.length = 0;
+      turns.push(...filteredTurns);
+      console.log(`[🎯 V11.5] 필터링 후 턴 수: ${turns.length}개`);
+    }
+    
+    // Cast 추출 (필터링 후 재계산)
     const extractedCast = [...new Set(turns.map(t => t.name).filter(Boolean))];
     
     // 🎭 Step 181: turns에서 고유 speaker 추출하여 suggestion_chips 생성
