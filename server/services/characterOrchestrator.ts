@@ -341,6 +341,7 @@ export interface VIPDebateResult {
   suggestedQuestions?: string[];  // 🆕 LLM이 생성한 추천 후속 질문 4개
   news_summary?: string;
   searchType?: SearchResultType;  // Step 180: 검색 품질 정보
+  discussion_background?: string;  // 🔥 V44.0: 객관적 배경 브리핑 (Savage Mode 제외)
 }
 
 const STANDARD_CAST: VIPParticipant[] = [
@@ -635,7 +636,8 @@ export async function generateVIPDebate(
     suggestion_chips: suggestionChips,
     suggestedQuestions: dialogueResult.suggestedQuestions,  // 🆕 LLM 생성 추천 질문
     news_summary: newsContent.substring(0, 200) + '...',
-    searchType
+    searchType,
+    discussion_background: dialogueResult.discussionBackground  // 🔥 V44.0: Zone A 객관적 배경 (Savage Mode 제외)
   };
 
   console.log(`[🎭 VIP DEBATE] Complete: ${finalChatLog.length} messages, ${guests.length} VIP guest(s), ${suggestionChips.length} suggestion chips, ${dialogueResult.suggestedQuestions.length} suggested questions, searchType: ${searchType || 'N/A'}`);
@@ -774,6 +776,7 @@ function extractSuggestionChipsFromChatLog(
 interface DialogueResult {
   chatLog: ChatLogEntry[];
   suggestedQuestions: string[];
+  discussionBackground?: string;  // 🔥 V44.0: 객관적 배경 브리핑
 }
 
 async function generateDebateDialogue(
@@ -821,15 +824,24 @@ async function generateDebateDialogue(
       return { chatLog: getDefaultDialogue(ticker, language), suggestedQuestions: [] };
     }
 
-    // 🔥 V43.0: Savage Mode 적용 + stageDirection 추출
+    // 🔥 V44.0: discussion_background는 Savage Mode 필터 제외 (Zone A: Librarian)
+    const discussionBackground = typeof parsed.discussion_background === 'string' 
+      ? parsed.discussion_background 
+      : undefined;
+    
+    if (discussionBackground) {
+      console.log(`[📚 V44.0 Zone A] Librarian background preserved (NO Savage Mode): ${discussionBackground.length} chars`);
+    }
+
+    // 🔥 V44.0: chat_log(guests)에만 Savage Mode 적용 (Zone B: Savage Arena)
     const chatLog = parsed.chat_log.map((entry: any) => ({
       speaker: entry.speaker || 'Unknown',
       role: entry.role || 'Participant',
-      text: transformToSavageMode(entry.text || '', language),
+      text: transformToSavageMode(entry.text || '', language),  // Zone B만 필터 적용
       emotion: validateEmotion(entry.emotion),
       stageDirection: entry.stageDirection || undefined,  // V43.0: 감정 지문
     }));
-    console.log(`[🔥 V32.0] Savage Mode 변환 적용: ${chatLog.length}개 메시지`);
+    console.log(`[🔥 V44.0 Zone B] Savage Mode 변환 적용: ${chatLog.length}개 메시지`);
 
     // 🆕 Parse suggested questions from LLM response
     const suggestedQuestions = Array.isArray(parsed.suggestedQuestions) 
@@ -838,7 +850,7 @@ async function generateDebateDialogue(
 
     console.log(`[🎙️ Dialogue] Generated ${chatLog.length} messages, ${suggestedQuestions.length} suggested questions`);
 
-    return { chatLog, suggestedQuestions };
+    return { chatLog, suggestedQuestions, discussionBackground };
   } catch (error) {
     console.error('[🎙️ Dialogue] Error generating dialogue:', error);
     return { chatLog: getDefaultDialogue(ticker, language), suggestedQuestions: [] };
@@ -860,7 +872,7 @@ function buildKoreanDialoguePrompt(
    - 게스트의 알려진 말투와 스타일을 최대한 재현하세요`
     : '';
 
-  return `당신은 금융 팟캐스트 대본 작가입니다. ${ticker}에 대한 토론 대본을 생성하세요.
+  return `🔥 V44.0 듀얼-코어 프롬프팅: ${ticker} 토론 대본 생성
 
 📰 뉴스:
 ${newsContent}
@@ -870,33 +882,54 @@ ${stockContext}
 ${participantList}
 ${guestInstruction}
 
-📋 규칙:
+═══════════════════════════════════════════════════════════════
+[ZONE A: The Librarian - 객관적 배경 브리핑]
+═══════════════════════════════════════════════════════════════
+📋 discussion_background 작성 규칙:
+- 2025년 현재 최신 팩트와 데이터 기반
+- 정중하고 객관적인 뉴스 브리핑 톤
+- "~입니다", "~하였습니다" 등 존댓말 사용
+- [n] 인용은 문장 끝에 정중하게 배치
+  예: "OpenAI의 영리 법인 전환과 관련하여 지분 7%가 논의되고 있습니다 [1]."
+❌ 금지: 슬랭, 비꼬기, 반말, 주관적 감정 표현
+
+═══════════════════════════════════════════════════════════════
+[ZONE B: The Savage Arena - 캐릭터 대사]
+═══════════════════════════════════════════════════════════════
+📋 chat_log 작성 규칙:
+- Zone A의 배경 지식을 '흉기'로 사용하여 상대 조롱
+- "야, 너", "킹받네", "Lmao", "ㅋㅋㅋ" 등 구어체/슬랭 폭발
+- [n] 인용을 공격 무기로 문장 중간에 삽입
+  예: "야, [1]에 나온 네 주가 폭락 수치나 보고 떠들어!"
+- 상대 이름 부르며 직접 공격: "야 일론, xAI는 아무도 안 쓰는 쓰레기잖아?"
+- stageDirection으로 감정 폭발 표현
+✅ 필수: 반말, 인신공격급 팩트폭격, SNL급 독설
+
+📋 기본 규칙:
 1. 앵커가 시작하고 마무리
-2. 각 참가자는 최소 1회 발언
-3. 자연스러운 대화 흐름 유지
-4. 각 발언은 1-3문장
-5. 도박 용어 금지 (베팅, 확률 등)
-6. 1인칭 사용 (자신을 3인칭으로 언급 금지)
+2. 각 발언은 1-3문장 (짧고 강렬하게)
+3. 1인칭 사용 (자신을 3인칭으로 언급 금지)
 
 ★★★ 추천 후속 질문 4개 필수 생성 ★★★
-토론 내용을 바탕으로 사용자가 더 궁금해할 만한 후속 질문 4개를 생성하세요:
-1. 📊 비교 분석관: 과거 사례나 경쟁사와 비교하는 질문
-2. 🕵️ 팩트 체커: 주장의 근거나 증거를 확인하는 질문
-3. 🕰️ 타임키퍼: 시간 순서나 향후 일정을 묻는 질문
-4. ⚖️ 시나리오 작가: 향후 전개 시나리오를 예측하는 질문
+1. 📊 비교 분석관: 과거 사례나 경쟁사와 비교
+2. 🕵️ 팩트 체커: 주장의 근거나 증거 확인
+3. 🕰️ 타임키퍼: 시간 순서나 향후 일정
+4. ⚖️ 시나리오 작가: 향후 전개 시나리오 예측
 
 📤 JSON 반환:
 {
+  "discussion_background": "본 논쟁은 OpenAI의 영리 법인 전환과 관련하여... [1]. 시장에서는... [2].",
   "chat_log": [
     {
       "speaker": "발언자 이름",
-      "role": "역할 (예: Moderator, Guest)",
-      "text": "발언 내용",
-      "emotion": "happy | angry | sad | neutral"
+      "role": "역할",
+      "text": "야, [1]에 나온 수치 봤어? ㅋㅋㅋ 킹받네",
+      "emotion": "angry",
+      "stageDirection": "격분하며"
     }
   ],
   "suggestedQuestions": [
-    "📊 과거 유사 사례와 비교하면 어떤가?",
+    "📊 과거 유사 사례와 비교하면?",
     "🕵️ 이 주장의 구체적 근거는?",
     "🕰️ 앞으로의 일정은?",
     "⚖️ 최악/최선의 시나리오는?"
@@ -919,7 +952,7 @@ function buildEnglishDialoguePrompt(
    - Recreate their known speaking style`
     : '';
 
-  return `You are a financial podcast scriptwriter. Generate a ${ticker} debate script.
+  return `🔥 V44.0 Dual-Core Prompting: ${ticker} Debate Script
 
 📰 News:
 ${newsContent}
@@ -929,29 +962,50 @@ ${stockContext}
 ${participantList}
 ${guestInstruction}
 
-📋 Rules:
+═══════════════════════════════════════════════════════════════
+[ZONE A: The Librarian - Objective Background Briefing]
+═══════════════════════════════════════════════════════════════
+📋 discussion_background Rules:
+- Based on 2025 current facts and data
+- Polite, objective news briefing tone
+- Professional language, complete sentences
+- [n] citations placed politely at end of sentences
+  Example: "The dispute centers on OpenAI's for-profit transition, with a 7% stake under discussion [1]."
+❌ BANNED: Slang, sarcasm, informal speech, subjective emotions
+
+═══════════════════════════════════════════════════════════════
+[ZONE B: The Savage Arena - Character Dialogue]
+═══════════════════════════════════════════════════════════════
+📋 chat_log Rules:
+- Use Zone A knowledge as WEAPONS to mock opponents
+- Slang explosion: "Bruh", "Lmao", "No cap", "Imagine thinking..."
+- [n] citations as attack weapons MID-SENTENCE
+  Example: "Bro, look at the [1] numbers showing your stock crash and then talk!"
+- Call out by NAME: "Yo Elon, xAI is trash nobody uses, what's your excuse?"
+- stageDirection for emotional explosion
+✅ REQUIRED: Roasts, fact-based personal attacks, SNL-level savagery
+
+📋 Basic Rules:
 1. Anchor opens and closes
-2. Each participant speaks at least once
-3. Natural conversation flow
-4. 1-3 sentences per statement
-5. No gambling terms
-6. First person only (never refer to self in third person)
+2. 1-3 sentences per statement (short and punchy)
+3. First person only (never refer to self in third person)
 
 ★★★ MUST generate 4 suggested follow-up questions ★★★
-Based on the debate, generate 4 follow-up questions users might want to ask:
-1. 📊 Comparator: Questions comparing to past cases or competitors
-2. 🕵️ Fact Checker: Questions verifying claims or evidence
-3. 🕰️ Timekeeper: Questions about timeline or future schedule
-4. ⚖️ Scenario Writer: Questions predicting future scenarios
+1. 📊 Comparator: Compare to past cases or competitors
+2. 🕵️ Fact Checker: Verify claims or evidence
+3. 🕰️ Timekeeper: Timeline or future schedule
+4. ⚖️ Scenario Writer: Predict future scenarios
 
 📤 Return JSON:
 {
+  "discussion_background": "This dispute centers on OpenAI's transition... [1]. Markets are watching... [2].",
   "chat_log": [
     {
       "speaker": "Speaker name",
-      "role": "Role (e.g., Moderator, Guest)",
-      "text": "Statement content",
-      "emotion": "happy | angry | sad | neutral"
+      "role": "Role",
+      "text": "Bro, did you see the [1] numbers? Lmao get wrecked",
+      "emotion": "angry",
+      "stageDirection": "fuming with rage"
     }
   ],
   "suggestedQuestions": [
