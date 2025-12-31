@@ -62,7 +62,7 @@ export interface SuggestionChip {
  * 항상 12개 페르소나를 보장하기 위한 정적 정의
  * SUMMON 엔진과 동일한 12개 아키타입 사용
  */
-const CANONICAL_ARCHETYPES_CALLNASK = [
+export const CANONICAL_ARCHETYPES_CALLNASK = [
   'protagonist',
   'antagonist', 
   'mediator',
@@ -107,7 +107,7 @@ const ARCHETYPE_DESCRIPTIONS_CALLNASK: Record<string, { ko: string; en: string; 
  * 
  * 결과: 정확히 12개 칩 (모든 참여자는 primary 또는 additionalParticipants에 포함)
  */
-function expandSuggestionChipsTo12(
+export function expandSuggestionChipsTo12(
   participantChips: SuggestionChip[],
   language: 'ko' | 'en'
 ): SuggestionChip[] {
