@@ -3687,3 +3687,37 @@ export const insertSummonRealityContextSchema = createInsertSchema(summonReality
 
 export type SummonRealityContext = typeof summonRealityContext.$inferSelect;
 export type InsertSummonRealityContext = z.infer<typeof insertSummonRealityContextSchema>;
+
+// ============================================================
+// 🔍 SUMMON Search Cache - 12시간 TTL 캐시 (청사진 4.2)
+// ============================================================
+// 동일 인물/주제 검색 결과를 캐싱하여 API 비용 최소화
+
+export const summonSearchCache = pgTable("summon_search_cache", {
+  id: serial("id").primaryKey(),
+  cacheKey: varchar("cache_key", { length: 255 }).notNull(), // 해시된 검색 키 (person + topic)
+  personName: varchar("person_name", { length: 100 }), // 인물명 (있는 경우)
+  topic: text("topic").notNull(), // 검색 주제/쿼리
+  bundledQuery: text("bundled_query").notNull(), // 실제 사용된 번들 쿼리
+  searchResults: jsonb("search_results").default(JSON.stringify([])), // 검색 결과 스니펫 배열
+  extractedTitle: varchar("extracted_title", { length: 200 }), // 추출된 최신 직함
+  officialSources: jsonb("official_sources").default(JSON.stringify([])), // 공식 출처 (정부/권위 언론)
+  freshnessScore: integer("freshness_score").default(100), // 신선도 점수 (0-100)
+  language: varchar("language", { length: 10 }).default("ko"),
+  hitCount: integer("hit_count").default(0), // 캐시 히트 횟수
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(), // TTL 만료 시간
+}, (table) => ({
+  cacheKeyIdx: uniqueIndex("summon_search_cache_key_idx").on(table.cacheKey),
+  personIdx: index("summon_search_cache_person_idx").on(table.personName),
+  expiresIdx: index("summon_search_cache_expires_idx").on(table.expiresAt),
+}));
+
+export const insertSummonSearchCacheSchema = createInsertSchema(summonSearchCache).omit({
+  id: true,
+  createdAt: true,
+  hitCount: true,
+});
+
+export type SummonSearchCache = typeof summonSearchCache.$inferSelect;
+export type InsertSummonSearchCache = z.infer<typeof insertSummonSearchCacheSchema>;

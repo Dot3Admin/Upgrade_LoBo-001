@@ -17,6 +17,13 @@ import {
   type SummonPersonaArchetype,
   type SummonRealityContext
 } from '@shared/schema';
+import { 
+  orchestrateDataCollection,
+  buildBundledQuery,
+  filterAndRankSources,
+  type ContextObject,
+  type SearchResult
+} from './summonDataOrchestrator';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -265,27 +272,63 @@ function detectDomain(question: string): string {
 }
 
 /**
- * 🎭 Main SUMMON Debate Generation
+ * 🔍 Extract Person Names from Question
+ */
+function extractPersonNames(question: string): string[] {
+  const knownPersons = [
+    '이재명', '윤석열', '트럼프', '바이든', '시진핑', '김정은',
+    '이낙연', '한덕수', '조국', '홍준표', '안철수',
+    'Lee Jae-myung', 'Trump', 'Biden', 'Xi Jinping', 'Kim Jong-un'
+  ];
+  
+  return knownPersons.filter(name => question.includes(name));
+}
+
+/**
+ * 🎭 Main SUMMON Debate Generation (with Phase 1.5 Data Orchestration)
  */
 export async function generateSummonDebate(
   question: string,
   searchContext: string = '',
-  language: 'ko' | 'en' = 'ko'
+  language: 'ko' | 'en' = 'ko',
+  externalSearchFn?: (query: string) => Promise<SearchResult[]>
 ): Promise<SummonDebateResult> {
   const domain = detectDomain(question);
+  const persons = extractPersonNames(question);
   
-  const [realityContext, archetypes] = await Promise.all([
-    getRealityContext(),
-    getPersonaArchetypes(domain)
-  ]);
+  // Phase 1.5: Data Orchestration - 통합 검색 및 캐시 활용
+  const orchestrationResult = await orchestrateDataCollection(
+    question,
+    persons,
+    domain,
+    language,
+    externalSearchFn
+  );
+  
+  const { contextObject, bundledQuery, cacheHit } = orchestrationResult;
+  
+  console.log(`[SUMMON] Orchestration: cache=${cacheHit}, query="${bundledQuery.substring(0, 50)}..."`);
+  
+  // DB 데이터 사용 (Phase 1.5 통합)
+  const { archetypes, realityContext, knownTitles } = contextObject.dbData;
+  const { officialSources, results: searchResults } = contextObject.realtimeSearch;
 
   const systemPrompt = buildMasterSystemPrompt(realityContext, archetypes, language);
 
-  const userPrompt = `질문: ${question}
+  // Context Object를 활용한 프롬프트 구성
+  const enrichedContext = buildEnrichedContext(contextObject, searchContext, language);
+  
+  const userPrompt = language === 'ko' 
+    ? `질문: ${question}
 
-${searchContext ? `검색 결과 (출처로 활용):\n${searchContext}` : ''}
+${enrichedContext}
 
-위 질문에 대해 SUMMON 토론을 생성하세요. 반드시 JSON 형식으로 응답하세요.`;
+위 질문에 대해 SUMMON 토론을 생성하세요. 반드시 JSON 형식으로 응답하세요.`
+    : `Question: ${question}
+
+${enrichedContext}
+
+Generate a SUMMON debate for this question. Respond in JSON format only.`;
 
   try {
     const model = genAI.getGenerativeModel({ 
@@ -322,6 +365,54 @@ ${searchContext ? `검색 결과 (출처로 활용):\n${searchContext}` : ''}
     console.error('[SUMMON] Generation error:', error);
     return createFallbackResult(question, domain, language);
   }
+}
+
+/**
+ * 📦 Build Enriched Context from ContextObject (Phase 1.5)
+ */
+function buildEnrichedContext(
+  contextObject: ContextObject,
+  additionalSearchContext: string,
+  language: 'ko' | 'en'
+): string {
+  const { dbData, llmKnowledge, realtimeSearch, meta } = contextObject;
+  
+  const sections: string[] = [];
+  
+  // 1. 인물 직함 정보
+  const titlesInfo = Object.entries({ ...dbData.knownTitles, ...realtimeSearch.extractedTitles });
+  if (titlesInfo.length > 0) {
+    const titleSection = language === 'ko'
+      ? `**인물 정보 (2025년 12월 현재):**\n${titlesInfo.map(([name, title]) => `- ${name}: ${title}`).join('\n')}`
+      : `**Person Information (as of Dec 2025):**\n${titlesInfo.map(([name, title]) => `- ${name}: ${title}`).join('\n')}`;
+    sections.push(titleSection);
+  }
+  
+  // 2. 공식 출처 (청사진 4.2)
+  if (realtimeSearch.officialSources.length > 0) {
+    const officialSection = language === 'ko'
+      ? `**공식 출처 (정부/권위 매체):**\n${realtimeSearch.officialSources.slice(0, 5).map((s, i) => `[${i + 1}] ${s.title} - ${s.source}`).join('\n')}`
+      : `**Official Sources (Government/Authority):**\n${realtimeSearch.officialSources.slice(0, 5).map((s, i) => `[${i + 1}] ${s.title} - ${s.source}`).join('\n')}`;
+    sections.push(officialSection);
+  }
+  
+  // 3. 실시간 검색 결과
+  if (realtimeSearch.results.length > 0) {
+    const searchSection = language === 'ko'
+      ? `**검색 결과 (출처로 활용):**\n${realtimeSearch.results.slice(0, 8).map((s, i) => `[${i + 1}] ${s.title}: ${s.snippet?.substring(0, 100) || ''}`).join('\n')}`
+      : `**Search Results (for citations):**\n${realtimeSearch.results.slice(0, 8).map((s, i) => `[${i + 1}] ${s.title}: ${s.snippet?.substring(0, 100) || ''}`).join('\n')}`;
+    sections.push(searchSection);
+  }
+  
+  // 4. 추가 검색 컨텍스트 (기존 호환성)
+  if (additionalSearchContext) {
+    sections.push(additionalSearchContext);
+  }
+  
+  // 5. LLM 지식 맥락
+  sections.push(llmKnowledge.historicalBackground);
+  
+  return sections.join('\n\n');
 }
 
 /**
@@ -397,10 +488,21 @@ export async function listStrategicQuestions(domain?: string, limit: number = 20
   }
 }
 
+// Re-export orchestrator functions for external use
+export { 
+  buildBundledQuery,
+  filterAndRankSources,
+  orchestrateDataCollection,
+  type SearchResult,
+  type ContextObject
+} from './summonDataOrchestrator';
+
 export default {
   generateSummonDebate,
   getStrategicQuestion,
   listStrategicQuestions,
   getRealityContext,
-  getPersonaArchetypes
+  getPersonaArchetypes,
+  buildBundledQuery,
+  orchestrateDataCollection
 };
