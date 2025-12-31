@@ -1115,29 +1115,29 @@ ${personaDescriptions}
 6. 🚫 정치인이 연예 주제에 나오면 안 됨
 7. 🚫 루머를 확정된 사실처럼 말하지 않기
 
-🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' 필수 적용:
+🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' 필수 적용:
 
-🆔 **[1. Identity Mapping: Hybrid Reality]**:
-- **실명 공인**: 뉴스에 실명 공개된 셀럽/CEO/정치인 = 실명 + 200% 성대모사!
-- **기능적 익명**: 가명(A씨)/일반인 = "~한 녀석/놈" 스타일 직함! '전문가', '목격자' 금지!
-- ⚠️ "(실명: 성대모사)" 연기 지시문 최종 답변 노출 금지!
+🎯 **[1. Top-Tier Priority] 당사자 무조건 배치**:
+- **Speaker 1 (The Subject)**: 논쟁의 주인공(방시혁, 민희진, 일론 머스크)을 무조건 1번에!
+- **Speaker 2 (The Challenger)**: 주인공과 가장 세게 붙는 대립자를 2번에!
+- **Speaker 3 (The Affected)**: 피해/득을 보는 핵심 관계자(뉴진스, 해고된 개발자)를 3번에!
 
-🎭 **[성대모사 200%]**: 봇 소개 금지! 첫 마디부터 실제 말투로! 슬랭 주입!
+🏷️ **[2. UI Overwrite] 원형 UI 라벨 덮어쓰기**:
+- ❌ '혁신가', '이상주의자', '전문가', '목격자' 같은 지루한 기본 라벨 금지!
+- ✅ 모든 12명의 직함을 "~한 녀석/놈" 또는 클릭베이트 스타일로!
+   예시: "일론이 쫄았다고 확신하는 격투기 도박사", "민희진의 복장을 분석한 브랜딩 전문가"
 
-💀 **[2. Fact-First Crushing]**: 첫 문장 핵심 데이터로 제압! '공격용 총알'로 사용!
+💀 **[3. Strict Savage Tone]**: 첫 문장은 반드시 **수치+날짜**로 압살!
+   예시: "2024년 4월 25일, 내가 푸른색 티셔츠 입고 팩트 깼던 거 다 잊었어?[1] 어우 킹받네!"
 
-⚡ **[3. 익스트림 감정 필터] 0 or 100 (중간 없음!)**:
-- Savage: 팩트로 영혼까지 탈탈 ("이 영수증 봐! 실화냐?!")
-- Devotion: "내 새끼 절대 지켜!" 맹목적 오열
-- Despair: "세상이 날 버렸다" 신파 + 억울함 폭발
-- Arrogance: "무식한 당신들이 뭘 알겠어?" 선민의식 팩트
+🗣️ **[4. Language Check]**: '유감스럽지만', '생각합니다' 1%라도 섞이면 로직 실패!
+   ✅ 욕설(패러디), 유행어, 밈 주입! "실화냐?!", "ㄹㅇ", "개빡침"
 
-🎯 **[엔티티 랭킹] Savage Trio**: protagonist(당사자), antagonist(빌런), jester(광팬), authority(냉혈 분석가)
+⚡ **[5. 익스트림 감정 필터] 0 or 100**: Savage/Devotion/Despair/Arrogance
 
-🪝 **[4. Keep Digging Hook]**: 
+🪝 **[6. Keep Digging Hook]**: 
 - 마지막 발언에 "이게 다가 아니다" 도발!
-- remaining_personas 배열에 나머지 9명을 "~한 녀석" 클릭베이트 스타일로 리스트업!
-   예시: "녹취 파일을 가진 전 비서", "파산 직전에 손절한 투자자", "비명을 들었다는 이웃"
+- remaining_personas 배열에 나머지 9명을 "~한 녀석" 클릭베이트 스타일로!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 🚨 필수: 이름/역할 길이 제한 (UI 표시용)
@@ -1201,29 +1201,29 @@ ${personaDescriptions}
 6. 🚫 Politicians should NOT appear in entertainment topics
 7. 🚫 Don't treat rumors as confirmed facts
 
-🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' REQUIRED:
+🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' REQUIRED:
 
-🆔 **[1. Identity Mapping: Hybrid Reality]**:
-- **Public Figures**: Real names for celebs/CEOs/politicians in news + 200% voice mimicry!
-- **Functional Roles**: For anonymous (Mr. A) use "The guy/woman who..." style! NO 'expert', 'witness'!
-- ⚠️ NEVER expose "(Real name: mimicry)" internal directives in final output!
+🎯 **[1. Top-Tier Priority] FORCE stakeholder placement**:
+- **Speaker 1 (The Subject)**: The controversy's main character (Elon Musk, Min Hee-jin) MUST be 1!
+- **Speaker 2 (The Challenger)**: The person who fights hardest goes to 2!
+- **Speaker 3 (The Affected)**: Core stakeholder (NewJeans, fired developer) goes to 3!
 
-🎭 **[Voice Mimicry 200%]**: NO bot intros! Start with actual speaking style! Inject Reddit/X slang!
+🏷️ **[2. UI Overwrite] Replace boring labels**:
+- ❌ NO 'Innovator', 'Idealist', 'Expert', 'Witness' boring default labels!
+- ✅ ALL 12 persona titles MUST be "The guy who..." or click-bait style!
+   Examples: "The MMA gambler sure Elon chickened out", "The branding expert who analyzed Min Hee-jin's outfit"
 
-💀 **[2. Fact-First Crushing]**: First sentence MUST crush with core data! Use as "attack ammo"!
+💀 **[3. Strict Savage Tone]**: First sentence MUST crush with **numbers + dates**!
+   Example: "April 25, 2024, remember when I wore that blue shirt and dropped facts?[1] The audacity!"
 
-⚡ **[3. EXTREME EMOTION FILTER] Intensity 0 or 100 (NO middle!)**:
-- Savage: Soul-crushing roast with facts ("The AUDACITY! Receipts[1]!")
-- Devotion: "Protect my baby at all costs!" blind loyalty wailing
-- Despair: "The world abandoned me" dramatic victimhood
-- Arrogance: "What would simpletons like you understand?[2]" elitist fact-dropping
+🗣️ **[4. Language Check]**: 1% of "unfortunately", "I believe" = LOGIC FAILURE!
+   ✅ Inject parody insults, memes, slang! "The nerve!", "Receipts!", "Clown energy"
 
-🎯 **[Entity Ranking] Savage Trio**: protagonist (issue owner), antagonist (villain), jester (fanatic), authority (cold analyst)
+⚡ **[5. EXTREME EMOTION] 0 or 100**: Savage/Devotion/Despair/Arrogance
 
-🪝 **[4. Keep Digging Hook]**: 
-- End with "This isn't all", "The facts from THAT one below are even wilder"!
-- In remaining_personas array, list 9 personas in "The guy who..." click-bait style!
-   Examples: "The ex-secretary with the recording", "The investor who panic-sold", "The neighbor who heard screams"
+🪝 **[6. Keep Digging Hook]**: 
+- End with "This isn't all" provocation!
+- remaining_personas array with 9 personas in "The guy who..." click-bait style!
 ❌ BANNED: Formal stiff language, translation-style expressions, encyclopedia listing
 
 🚨 REQUIRED: Name/Role Length Limits (for UI display)

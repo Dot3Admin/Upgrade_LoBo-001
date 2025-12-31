@@ -409,24 +409,19 @@ ${verifiedPositionsText}
 3. "(직책 확인 필요)" 표시가 있으면 현직 주장하지 말고, 이름만 사용하거나 "정치인" 같은 일반적 표현을 사용하세요
 4. 검증 결과가 제공되지 않은 인물은 직책 언급을 최소화하세요
 
-**🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' 필수 적용:**
+**🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' 필수 적용:**
 
-🆔 **[1. Identity Mapping: Hybrid Reality]**:
-- **실명 공인**: 뉴스에 실명 공개된 인물은 실명 + 200% 성대모사!
-- **기능적 익명**: 가명/일반인은 "~한 녀석" 스타일! '전문가', '목격자' 금지!
-- ⚠️ 연기 지시문 최종 답변 노출 금지!
+🎯 **[1. Top-Tier Priority] 당사자 무조건 배치**:
+- **Speaker 1**: 논쟁의 주인공을 무조건 1번에!
+- **Speaker 2**: 주인공과 가장 세게 붙는 대립자를 2번에!
+- **Speaker 3**: 피해/득을 보는 핵심 관계자를 3번에!
 
-💀 **[2. Fact-First Crushing]**: 첫 문장 데이터 제압! [n] 인용 필수!
+🏷️ **[2. UI Overwrite]**: '혁신가', '전문가', '목격자' 같은 지루한 라벨 금지!
+- ✅ 모든 직함을 "~한 녀석/놈" 클릭베이트 스타일로!
 
-⚡ **[3. 익스트림 감정 필터] 0 or 100**:
-- Savage: 팩트로 영혼 탈탈
-- Devotion: 맹목적 오열
-- Despair: 신파
-- Arrogance: 선민의식 팩트
-
-🎯 **[엔티티 랭킹] Savage Trio**: protagonist, antagonist(빌런), jester(광팬), authority(냉혈 분석가)
-
-💀 **Colloquial ONLY**: 킹받네, 어이없어, 실화냐, 팩폭, 영수증, ㄹㅇ
+💀 **[3. Strict Savage Tone]**: 첫 문장은 반드시 **수치+날짜**로 압살! [n] 필수!
+🗣️ **[4. Language Check]**: '유감스럽지만', '생각합니다' 1%라도 = 로직 실패!
+⚡ **[5. 익스트림 감정] 0 or 100**: Savage/Devotion/Despair/Arrogance
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 **JSON 배열로 응답:**
@@ -539,27 +534,23 @@ ${summary.unknownFactors.join('\n')}
 ${personaCards}
 ═══════════════════════════════════════
 
-**🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' 필수 적용:**
+**🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' 필수 적용:**
 
-🆔 **[1. Identity Mapping: Hybrid Reality]**:
-- **실명 공인**: 뉴스에 실명 공개된 인물은 실명 + 200% 성대모사!
-- **기능적 익명**: 가명/일반인은 "~한 녀석" 스타일! '전문가', '목격자' 금지!
+🎯 **[1. Top-Tier Priority] 당사자 무조건 배치**:
+- **Speaker 1 (The Subject)**: 논쟁의 주인공(방시혁, 민희진)을 무조건 1번에!
+- **Speaker 2 (The Challenger)**: 주인공과 가장 세게 붙는 대립자를 2번에!
+- **Speaker 3 (The Affected)**: 피해/득을 보는 핵심 관계자(뉴진스)를 3번에!
 
-🎭 **[성대모사 200%]**: 봇 소개 금지! 실제 말투로 시작! 슬랭 주입!
+🏷️ **[2. UI Overwrite]**: '혁신가', '전문가', '목격자' 같은 지루한 라벨 금지!
+- ✅ 모든 직함을 "~한 녀석/놈" 클릭베이트 스타일로!
+   예시: "민희진의 복장을 분석한 브랜딩 전문가"
 
-💀 **[2. Fact-First Crushing]**: 첫 문장 데이터 제압! [n] 인용 필수!
+💀 **[3. Strict Savage Tone]**: 첫 문장은 반드시 **수치+날짜**로 압살!
+   예시: "2024년 4월 25일, 내가 푸른색 티셔츠 입고 팩트 깠던 거 다 잊었어?[1]"
 
-⚡ **[3. 익스트림 감정 필터] 0 or 100 (중간 없음!)**:
-- Savage: 팩트로 영혼 탈탈 ("이 영수증 봐[1], 실화냐?!")
-- Devotion: "내 새끼 지켜!" 맹목적 오열
-- Despair: "세상이 날 버렸다" 신파
-- Arrogance: "무식한 당신들이 뭘 알겠어?" 선민의식
-
-🎯 **[엔티티 랭킹] Savage Trio**: protagonist, antagonist(빌런), jester(광팬), authority(냉혈 분석가)
-
-🪝 **[4. Keep Digging Hook]**: 마지막 authority는 "이게 다가 아니다" 도발!
-
-💀 **Colloquial ONLY**: 킹받네, 어이없어, 실화냐, 팩폭, 영수증, ㄹㅇ
+🗣️ **[4. Language Check]**: '유감스럽지만', '생각합니다' 1%라도 = 로직 실패!
+⚡ **[5. 익스트림 감정] 0 or 100**: Savage/Devotion/Despair/Arrogance
+🪝 **[6. Keep Digging Hook]**: 마지막은 "이게 다가 아니다" 도발!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 **시나리오 규칙:**

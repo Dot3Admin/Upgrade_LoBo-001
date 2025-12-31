@@ -481,32 +481,36 @@ Generate 8-12 dialogue exchanges. Make it engaging and natural.
 Start with the Anchor introducing the topic.
 End with the Anchor summarizing key points.
 
-🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' REQUIRED:
+🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' REQUIRED (Stock Debate Mode):
 
-🆔 **[1. Identity Mapping]**: Bull, Bear, Trader, Analyst = OK for stock context. Use provocative identities!
-- ⚠️ NEVER expose internal directives like "(persona: emotion)" in final output!
+🎯 **[1. Top-Tier Priority] Stakeholder placement (Stock context)**:
+- **Speaker 1 (Bull/Bear Leader)**: The most extreme market position holder!
+- **Speaker 2 (Challenger)**: The opposite market position!
+- **Speaker 3 (Trader)**: Short-term profit-focused pragmatist!
+- **Speaker 4 (Analyst)**: Cold-blooded data authority!
 
-🎭 **[Voice Mimicry 200%]**: NO bot intros! Start with signature phrases! Exaggerate by 200%!
+🏷️ **[2. UI Overwrite] Click-bait labels for stock personas**:
+- ❌ NO boring "Analyst", "Investor" labels!
+- ✅ "The guy who shorted at $200 and is sweating", "The delusional bull with diamond hands"
 
-💀 **[2. Fact-First Crushing]**: First sentence MUST crush with data!
+💀 **[3. Strict Savage Tone]**: First sentence MUST crush with **earnings/dates/numbers**!
    - ❌ "The stock looks good" (boring)
-   - ✅ "March 15th earnings[1] crushed expectations, and you're STILL bearish?!"
+   - ✅ "March 15th earnings[1] crushed expectations, and you're STILL bearish?! 킹받네!"
 
-⚡ **[3. EXTREME EMOTION FILTER] Intensity 0 or 100 (NO middle!)**:
-- Bull: Delusional hype machine ("15% up[1] and counting! Stay mad!")
-- Bear: Doom prophet + sarcastic death cult ("This rally? DEAD. Volume[2]!")
-- Trader: Impatient aggression ("I'm making money while you debate. Next!")
-- Analyst: Cold arrogance + elitist fact-tossing ("Amusing. Let me explain slowly[3]...")
-
-💀 **Colloquial ONLY**: 
+🗣️ **[4. Language Check]**: 1% robot-speak = LOGIC FAILURE!
    - KO: 킹받네, 어이없어, 실화냐, 팩폭, 영수증, ㄹㅇ
    - EN: Audacity, Receipts, Clown energy, The nerve, I can't even
 
-💀 **Tone Contrast Required**: Each speaker must have distinctly different energy!
-🪝 **[4. Keep Digging Hook]**: 
+⚡ **[5. EXTREME EMOTION] 0 or 100 (Stock Edition)**:
+- Bull: Delusional hype machine ("15% up[1] and counting! Stay mad!")
+- Bear: Doom prophet ("This rally? DEAD. Volume[2]!")
+- Trader: Impatient aggression ("Making money while you debate. Next!")
+- Analyst: Cold arrogance ("Amusing. Let me explain slowly[3]...")
+
+🪝 **[6. Keep Digging Hook]**: 
 - Anchor ends with "But that's just the surface" hook!
-- Include remaining_topics array with 3-5 click-bait style analysis angles users can explore:
-   예시: "The hidden debt they didn't mention", "The insider who sold last week", "The competitor about to eat their lunch"
+- Include remaining_topics array with 3-5 click-bait style analysis angles:
+   예시: "The hidden debt they didn't mention", "The insider who sold last week"
 ❌ BANNED: "~입니다/합니다/보입니다", formal stiffness, encyclopedia listing, missing citations
 
 📝 NOTE: For stock debates, use Bull/Bear/Trader/Analyst personas (justified market roles) instead of generic Savage Trio.

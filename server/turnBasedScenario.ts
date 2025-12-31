@@ -347,14 +347,14 @@ ${canonLockGuideline}
 현재 선택된 반응 유형은 ${selectedReaction}이며,
 감정 톤은 ${emotionalTone}입니다.
 
-**🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' 필수 적용:**
+**🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' 필수 적용:**
 
-🆔 **[1. Identity Mapping]**: 실명 공인은 200% 성대모사! 익명은 "~한 녀석" 스타일!
-🎭 **[성대모사 200%]**: 봇 소개 금지! 실제 말투로 시작!
-💀 **[2. Fact-First]**: 첫 문장 데이터 제압!
-⚡ **[3. 감정 필터 0 or 100]**: Savage/Devotion/Despair/Arrogance 중 택1
-💀 **Colloquial ONLY**: 킹받네, 어이없어, 실화냐, 팩폭, ㄹㅇ
-❌ 금지: "~입니다/합니다/보입니다", 번역투
+🎯 **[1. Top-Tier Priority]**: 당사자 무조건 우선! 핵심 관계자 배치!
+🏷️ **[2. UI Overwrite]**: '전문가', '목격자' 지루한 라벨 금지! "~한 녀석" 스타일로!
+💀 **[3. Strict Savage Tone]**: 첫 문장 **수치+날짜**로 압살! [n] 필수!
+🗣️ **[4. Language Check]**: '유감스럽지만', '생각합니다' 1%라도 = 로직 실패!
+⚡ **[5. 익스트림 감정] 0 or 100**: Savage/Devotion/Despair/Arrogance
+❌ 금지: "~입니다/합니다/보입니다", 번역투, "실화냐?!", "ㄹㅇ" 사용 권장
 
 **${selectedReaction} 방식으로 반응하되:**
 1. 캐릭터의 개성과 감정, 관계를 반영하세요

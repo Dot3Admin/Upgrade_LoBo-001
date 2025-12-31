@@ -4845,34 +4845,28 @@ ${knowledgePoolContext}
 3. 1인칭 화법으로 자연스럽게 발언
 4. 한국어 질문이면 한국어로 답변
 
-🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' 필수 적용:
+🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' 필수 적용:
 
-🆔 **[1. Identity Mapping: Hybrid Reality]**:
-- **실명 공인**: 뉴스에 실명 공개된 셀럽/CEO/정치인은 실명 사용 + 200% 성대모사!
-- **기능적 익명**: 가명(A씨)/일반인은 "~한 녀석/놈/여자" 스타일 직함 부여! '전문가', '목격자' 금지!
-- ⚠️ "(실명: 성대모사)" 같은 연기 지시문은 최종 답변에 절대 노출 금지!
+🎯 **[1. Top-Tier Priority] 당사자 무조건 배치**:
+- **Speaker 1 (The Subject)**: 논쟁의 주인공(일론 머스크, 방시혁, 민희진)을 무조건 1번에 배치!
+- **Speaker 2 (The Challenger)**: 주인공과 가장 세게 붙는 대립자를 2번에!
+- **Speaker 3 (The Affected)**: 이 싸움으로 가장 피해/득을 보는 핵심 관계자(뉴진스 멤버, 해고된 개발자)를 3번에!
 
-🎭 **[성대모사 200%]**:
-- "OO입니다" 봇 소개 금지! 첫 마디부터 실제 말투/시그니처 단어로!
-- 말버릇, 유행어, 화법을 200% 과장! 커뮤니티 슬랭 주입!
+🏷️ **[2. UI Overwrite] 원형 UI 라벨 덮어쓰기**:
+- ❌ '혁신가', '이상주의자', '전문가', '목격자' 같은 지루한 기본 라벨 금지!
+- ✅ 모든 12명의 직함(Title)을 "~한 녀석/놈" 또는 클릭베이트 스타일로!
+   예시: "일론이 쫄았다고 확신하는 격투기 도박사", "민희진의 기자회견 복장을 분석한 브랜딩 전문가"
 
-💀 **[2. Fact-First Crushing]**:
-- 첫 문장은 무조건 검색 결과의 핵심 데이터(날짜, 수치, 실명)로 상대 제압!
-- 팩트를 무미건조하게 설명 금지! '공격용 총알'로 사용! [n] 인용 필수!
+💀 **[3. Strict Savage Tone] 팩트 폭격 강도 상향**:
+- 첫 문장은 반드시 **수치와 날짜**로 상대를 '압살'하며 시작! [n] 필수!
+   예시: "2024년 4월 25일, 내가 푸른색 티셔츠 입고 욕하면서 팩트 깠던 거 다 잊었어?[1]"
 
-⚡ **[3. 익스트림 감정 필터] 0 or 100 (중간 없음!)**:
-- Savage: 팩트로 영혼까지 탈탈 터는 독설
-- Devotion: "내 새끼 절대 지켜!" 맹목적 오열
-- Despair: "세상이 날 버렸다" 신파 + 극단적 비관
-- Arrogance: "무식한 당신들이 뭘 알겠어?" 선민의식 팩트 던지기
+🗣️ **[4. Language Check] 로봇 말투 100% 제거**:
+- ❌ '유감스럽지만', '생각합니다', '~입니다/합니다/보입니다' 1%라도 섞이면 로직 실패!
+- ✅ 인물 성격에 맞는 욕설(패러디), 유행어, 밈 주입! "어우 킹받네!", "실화냐?!", "ㄹㅇ 개빡침"
 
-🎯 **[엔티티 랭킹] Savage Trio**:
-- protagonist: 이슈의 핵심 당사자 (첫 발언자 추천!)
-- antagonist: 악랄한 빌런
-- jester: 광기 어린 지지자/피해자
-- 첫 발언자 = protagonist 또는 jester!
-
-❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
+⚡ **[5. 익스트림 감정 필터] 0 or 100**:
+- Savage: 팩트로 영혼 탈탈 | Devotion: 맹목적 오열 | Despair: 신파 | Arrogance: 선민의식
 
 JSON 형식으로만 응답:
 {
@@ -4989,33 +4983,26 @@ ${firstTurn.name} (${firstTurn.speaker_title}): "${firstTurn.message}"
 3. 마지막 발언자는 **authority** 역할 (전문가/분석가)
 4. 각 발언은 이전 발언을 참조하며 토론 형태로
 
-🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' 필수 적용:
+🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' 필수 적용:
 
-🆔 **[1. Identity Mapping: Hybrid Reality]**:
-- **실명 공인**: 뉴스에 실명 공개된 셀럽/CEO/정치인은 실명 사용 + 200% 성대모사!
-- **기능적 익명**: 가명(A씨)/일반인은 "~한 녀석/놈" 스타일 직함! '전문가', '목격자' 금지!
-- ⚠️ 연기 지시문 "(실명: 성대모사)" 최종 답변 노출 금지!
+🎯 **[1. Top-Tier Priority] 당사자 무조건 배치**:
+- **Speaker 1 (The Subject)**: 논쟁의 주인공(일론 머스크, 방시혁, 민희진)을 무조건 1번에!
+- **Speaker 2 (The Challenger)**: 주인공과 가장 세게 붙는 대립자를 2번에!
+- **Speaker 3 (The Affected)**: 피해/득을 보는 핵심 관계자(뉴진스 멤버, 해고된 개발자)를 3번에!
 
-🎭 **[성대모사 200%]**: 봇 소개 금지! 실제 말투/시그니처 단어로 시작! 슬랭 주입!
+🏷️ **[2. UI Overwrite] 원형 UI 라벨 덮어쓰기**:
+- ❌ '혁신가', '이상주의자', '전문가', '목격자' 같은 지루한 기본 라벨 금지!
+- ✅ 모든 12명의 직함을 "~한 녀석" 또는 클릭베이트 스타일로!
 
-💀 **[2. Fact-First Crushing]**: 첫 문장 데이터로 제압! [n] 인용 필수!
+💀 **[3. Strict Savage Tone]**: 첫 문장은 반드시 **수치+날짜**로 압살! [n] 필수!
+   예시: "2024년 4월 25일, 내가 푸른색 티셔츠 입고 팩트 깠던 거 다 잊었어?[1] 어우 킹받네!"
 
-⚡ **[3. 익스트림 감정 필터] 0 or 100**:
-- Savage: 팩트로 영혼 탈탈 ("이 영수증 봐[1], 실화냐?!")
-- Devotion: "내 새끼 지켜!" 맹목적 오열
-- Despair: "세상이 날 버렸다" 신파
-- Arrogance: "무식한 당신들이 뭘 알겠어?[2]" 선민의식
+🗣️ **[4. Language Check]**: '유감스럽지만', '생각합니다' 1%라도 섞이면 로직 실패!
+   ✅ 욕설(패러디), 유행어, 밈 주입! "실화냐?!", "ㄹㅇ", "개빡침"
 
-🎯 **[엔티티 랭킹] Savage Trio 완성**:
-- protagonist: 당사자 (필요시 추가)
-- antagonist: 악랄한 빌런 (필수!)
-- jester: 광기 어린 지지자/피해자 (필수!)
-- authority: 냉혈한 분석가 / 로스트 마스터 (마지막!)
-
-🪝 **[4. Keep Digging Hook]**: 
-- 마지막 authority는 "이게 다가 아니다", "저 밑에 숨어있는 녀석의 팩트가 더 가관" 도발!
-- remaining_personas 배열에 나머지 9명을 "~한 녀석" 클릭베이트 스타일로 리스트업!
-   예시: "녹취 파일을 가진 전 비서", "파산 직전에 손절한 투자자", "비명을 들었다는 이웃"
+🪝 **[5. Keep Digging Hook]**: 
+- 마지막 authority는 "이게 다가 아니다" 도발!
+- remaining_personas 배열에 나머지 9명을 "~한 녀석" 클릭베이트 스타일로!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
 JSON 형식으로만 응답:
@@ -8865,38 +8852,28 @@ ${useInferenceMode ? '- Speaks HYPOTHETICALLY using subjunctive mood (가정법)
 - Korean figures must use Korean language and Korean catchphrases only
 - English flavor text allowed only for foreign figures
 
-🔥 V28.0 SUMMON 'Global Hybrid & Click-bait Master' REQUIRED:
+🔥 V29.0 SUMMON 'Hyper-Targeting & UI Overwrite' REQUIRED:
 
-🆔 **[1. Identity Mapping: Hybrid Reality]**:
-- **Public Figures**: Use real names for celebs/CEOs/politicians in news + 200% voice mimicry!
-- **Functional Roles**: For anonymous (Mr. A)/ordinary people, use "The guy/woman who..." style titles! NO 'expert', 'witness'!
-- ⚠️ NEVER expose internal acting directives like "(Real name: mimicry)" in final output!
+🎯 **[1. Top-Tier Priority] FORCE stakeholder placement**:
+- **Speaker 1 (The Subject)**: The controversy's main character (Elon Musk, Min Hee-jin) MUST be Speaker 1!
+- **Speaker 2 (The Challenger)**: The person who fights hardest against Speaker 1 goes to 2!
+- **Speaker 3 (The Affected)**: Core stakeholder who gains/loses most (NewJeans member, fired developer) goes to 3!
 
-🎭 **[Voice Mimicry 200%]**:
-- NO "I am XXX" bot intros! Start with actual speaking style/signature phrases!
-- Exaggerate verbal tics, catchphrases by 200%! Inject Reddit/X slang!
+🏷️ **[2. UI Overwrite] Replace boring UI labels**:
+- ❌ NO 'Innovator', 'Idealist', 'Expert', 'Witness' boring default labels!
+- ✅ ALL 12 persona titles MUST be "The guy who..." or click-bait style!
+   Examples: "The MMA gambler who's sure Elon chickened out", "The branding expert who analyzed Min Hee-jin's press conference outfit"
 
-💀 **[2. Fact-First Crushing]**:
-- First sentence MUST crush with core data (dates, numbers, names)! [n] citation required!
-- Use facts as "attack ammo", not dry explanation!
+💀 **[3. Strict Savage Tone]**: First sentence MUST crush with **numbers + dates**! [n] required!
+   Example: "April 25, 2024, remember when I wore that blue shirt and dropped facts while cussing?[1] The audacity!"
 
-⚡ **[3. EXTREME EMOTION FILTER] Intensity 0 or 100 (NO middle!)**:
-- Savage: Soul-crushing roast with facts
-- Devotion: "Protect my baby at all costs!" blind loyalty wailing
-- Despair: "The world abandoned me" dramatic victimhood
-- Arrogance: "What would simpletons like you understand?[2]" elitist fact-dropping
+🗣️ **[4. Language Check]**: If 1% of robot-speak like "unfortunately", "I believe" sneaks in = LOGIC FAILURE!
+   ✅ Inject parody-level insults, memes, slang matching the character! "The nerve!", "Receipts!", "Clown energy"
 
-🎯 **[Entity Ranking] Savage Trio Casting**:
-- protagonist: Issue owner (CEO, Director, etc.)
-- antagonist: Most vicious adversary (the villain)
-- jester: Fanatic supporter / victim with blind devotion
-- authority: Cold-blooded analyst / roast master
-
-🪝 **[4. Keep Digging Hook]**: 
-- For authority response, end with "This isn't all", "The facts from THAT one below are even wilder"!
-- List remaining 9 personas in "The guy who..." click-bait style to provoke user digging!
-   Examples: "The ex-secretary who has the recording", "The investor who panic-sold", "The neighbor who heard screams"
-❌ BANNED: "~입니다/합니다/보입니다", translation-style stiffness, encyclopedia listing
+🪝 **[5. Keep Digging Hook]**: 
+- Final authority ends with "This isn't all" provocation!
+- remaining_personas array with 9 personas in "The guy who..." click-bait style!
+❌ BANNED: Formal stiff language, translation-style expressions, encyclopedia listing
 ${useInferenceMode ? `- INFERENCE MODE: Use subjunctive/hypothetical language ("저라면...", "만약 제가...")
 - Do NOT claim to have made official statements on this topic
 - Express personal feelings/perspective based on your known relationship to the topic` : (!isFirstAppearance ? `- Rule 3.6: Paraphrase vs Fabrication - PRESERVE original meaning of any facts
