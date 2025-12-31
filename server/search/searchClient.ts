@@ -159,6 +159,224 @@ export function optimizeSearchQuery(query: string): string {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 🎯 V11.9: Context-Driven Dynamic Title Update System
+// 쿼리 맥락에서 연관 인물 추출 → 메인 검색 결과에서 직함 피기백 → DB 업데이트
+// ═══════════════════════════════════════════════════════════════════════════
+
+// 🎭 V11.9: 인메모리 직함 캐시 (DB 조회 최소화)
+let publicFigureTitleCache: Map<string, { name: string; title: string; country?: string }> = new Map();
+let titleCacheLoadedAt: number = 0;
+const TITLE_CACHE_TTL_MS = 5 * 60 * 1000; // 5분 캐시
+
+/**
+ * 🎯 V11.9: DB에서 직함 캐시 로드
+ */
+async function loadPublicFigureTitleCache(): Promise<void> {
+  const now = Date.now();
+  if (titleCacheLoadedAt > 0 && (now - titleCacheLoadedAt) < TITLE_CACHE_TTL_MS) {
+    return; // 캐시 유효
+  }
+  
+  try {
+    const titles = await storage.getAllPublicFigureTitles();
+    publicFigureTitleCache.clear();
+    
+    for (const t of titles) {
+      // 기본 이름으로 캐시
+      publicFigureTitleCache.set(t.name, { name: t.name, title: t.title, country: t.country || undefined });
+      
+      // 이름 변형도 캐시
+      const variants = t.nameVariants as string[] | null;
+      if (variants && Array.isArray(variants)) {
+        for (const variant of variants) {
+          publicFigureTitleCache.set(variant, { name: t.name, title: t.title, country: t.country || undefined });
+        }
+      }
+    }
+    
+    titleCacheLoadedAt = now;
+    console.log(`[🎭 V11.9] 직함 캐시 로드: ${titles.length}명`);
+  } catch (error) {
+    console.error('[🎭 V11.9] 직함 캐시 로드 실패:', error);
+  }
+}
+
+/**
+ * 🎯 V11.9: 쿼리에서 연관 인물(엔터티) 추출
+ * - "청와대 이전" → ["이재명", "대통령"]
+ * - "미국 관세" → ["트럼프", "Trump"]
+ */
+function extractRelatedEntitiesFromQuery(query: string): string[] {
+  const entities: string[] = [];
+  
+  // 한국 정치인 패턴
+  const koreanPoliticians = [
+    '이재명', '재명', '윤석열', '석열', '한동훈', '동훈', '조국', '추미애', '이낙연', '안철수'
+  ];
+  // 미국 정치인 패턴
+  const usPoliticians = [
+    'Trump', 'trump', '트럼프', 'Biden', 'biden', '바이든', 'Musk', 'musk', '머스크'
+  ];
+  // 맥락 키워드 → 연관 인물 매핑
+  const contextMappings: Record<string, string[]> = {
+    '청와대': ['이재명'],
+    '대통령': ['이재명'],
+    '집무실': ['이재명'],
+    '용산': ['이재명'],
+    '미국': ['트럼프', 'Trump'],
+    '관세': ['트럼프', 'Trump'],
+    '무역': ['트럼프', 'Trump'],
+    '한미': ['이재명', '트럼프'],
+    '미한': ['이재명', '트럼프'],
+    '정상회담': ['이재명', '트럼프'],
+    'summit': ['이재명', 'Trump'],
+    'tariff': ['Trump'],
+    '국민의힘': ['한동훈'],
+    '민주당': ['이재명'],
+  };
+  
+  // 직접 이름 매칭
+  for (const name of [...koreanPoliticians, ...usPoliticians]) {
+    if (query.includes(name)) {
+      entities.push(name);
+    }
+  }
+  
+  // 맥락 키워드 매칭
+  for (const [keyword, relatedNames] of Object.entries(contextMappings)) {
+    if (query.toLowerCase().includes(keyword.toLowerCase())) {
+      entities.push(...relatedNames);
+    }
+  }
+  
+  // 중복 제거
+  return [...new Set(entities)];
+}
+
+/**
+ * 🎯 V11.9: 검색 결과에서 직함 정보 피기백 추출 (Zero-Cost)
+ * 메인 검색 결과의 title/snippet에서 인물 직함을 추출
+ */
+function extractTitlesFromSearchResults(
+  searchResults: Array<{ title: string; snippet?: string; link?: string }>,
+  targetEntities: string[]
+): Map<string, { extractedTitle: string; source: string }> {
+  const extractedTitles = new Map<string, { extractedTitle: string; source: string }>();
+  
+  // 직함 패턴 정규식
+  const titlePatterns: Array<{ pattern: RegExp; nameGroup: number; titleGroup: number }> = [
+    // "이재명 대통령" 또는 "이재명 전 대통령"
+    { pattern: /([가-힣]{2,4})\s*(전\s*)?(대통령|대표|의원|장관|총리|회장|사장|CEO|교수)/g, nameGroup: 1, titleGroup: 0 },
+    // "President Lee" 또는 "Former President Yoon"
+    { pattern: /(Former\s+)?(President|CEO|Chairman|Senator)\s+([A-Z][a-z]+)/gi, nameGroup: 3, titleGroup: 0 },
+    // "Trump, President" 또는 "Lee, President of Korea"
+    { pattern: /([A-Z][a-z]+),?\s+(President|CEO)/gi, nameGroup: 1, titleGroup: 2 },
+  ];
+  
+  const combinedText = searchResults
+    .map(r => `${r.title || ''} ${r.snippet || ''}`)
+    .join(' ');
+  
+  for (const entity of targetEntities) {
+    // 해당 엔터티가 검색 결과에 등장하는지 확인
+    if (!combinedText.includes(entity)) continue;
+    
+    // 엔터티 주변에서 직함 추출
+    for (const { pattern } of titlePatterns) {
+      pattern.lastIndex = 0; // 정규식 리셋
+      let match;
+      while ((match = pattern.exec(combinedText)) !== null) {
+        const fullMatch = match[0];
+        // 엔터티 이름이 매치에 포함되거나 근처에 있는지 확인
+        if (fullMatch.includes(entity) || combinedText.indexOf(entity) - combinedText.indexOf(fullMatch) < 20) {
+          // 직함 추출
+          let title = fullMatch.replace(entity, '').trim();
+          // "전" 접두사 처리
+          if (fullMatch.includes('전 ') || fullMatch.toLowerCase().includes('former')) {
+            title = '전 ' + title.replace(/전\s*/, '').replace(/former\s*/i, '');
+          }
+          
+          if (title.length > 1 && !extractedTitles.has(entity)) {
+            extractedTitles.set(entity, { 
+              extractedTitle: title.trim(), 
+              source: searchResults[0]?.link || 'search' 
+            });
+          }
+        }
+      }
+    }
+  }
+  
+  return extractedTitles;
+}
+
+/**
+ * 🎯 V11.9: 백그라운드 직함 DB 업데이트 (비동기, 비차단)
+ * 검색 결과에서 추출한 직함이 DB와 다르면 업데이트
+ */
+async function backgroundUpdateTitles(
+  extractedTitles: Map<string, { extractedTitle: string; source: string }>,
+  searchQuery: string
+): Promise<void> {
+  if (extractedTitles.size === 0) return;
+  
+  // 비동기 백그라운드 실행 (응답 블로킹 없음)
+  setImmediate(async () => {
+    try {
+      for (const [name, { extractedTitle, source }] of extractedTitles) {
+        // DB에서 현재 직함 조회
+        const current = await storage.getPublicFigureTitle(name);
+        
+        if (!current) {
+          // 신규 인물 - 삽입
+          await storage.upsertPublicFigureTitle({
+            name,
+            title: extractedTitle,
+            nameVariants: JSON.stringify([name]),
+            verifiedBySearch: searchQuery,
+          });
+          console.log(`[🎭 V11.9] 신규 직함 등록: ${name} → ${extractedTitle}`);
+        } else if (current.title !== extractedTitle && !current.isDeceased) {
+          // 직함 변경 감지 (사망자는 업데이트 안함)
+          await storage.upsertPublicFigureTitle({
+            name,
+            title: extractedTitle,
+            verifiedBySearch: searchQuery,
+          });
+          console.log(`[🎭 V11.9] 직함 업데이트: ${name} "${current.title}" → "${extractedTitle}"`);
+          
+          // 인메모리 캐시도 갱신
+          publicFigureTitleCache.set(name, { name, title: extractedTitle });
+        }
+      }
+    } catch (error) {
+      console.error('[🎭 V11.9] 백그라운드 직함 업데이트 실패:', error);
+    }
+  });
+}
+
+/**
+ * 🎯 V11.9: 캐시에서 직함 조회 (DB 우선, 폴백은 하드코딩)
+ */
+async function getPublicFigureTitle(name: string): Promise<{ name: string; title: string } | null> {
+  await loadPublicFigureTitleCache();
+  
+  const cached = publicFigureTitleCache.get(name);
+  if (cached) {
+    return { name: cached.name, title: cached.title };
+  }
+  
+  // 부분 매칭 시도
+  for (const [key, value] of publicFigureTitleCache) {
+    if (key.includes(name) || name.includes(key)) {
+      return { name: value.name, title: value.title };
+    }
+  }
+  
+  return null;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // 🎯 Step 180: Quality-First 3-Stage Cascading Search
 // 신뢰도 높은 공식 자료부터 검색하고, 없으면 범위를 확장
 // ═══════════════════════════════════════════════════════════════════════════
@@ -4783,6 +5001,15 @@ export async function generateDebateScenarioStream(
   const startTime = Date.now();
   console.log(`[🚀 Step 100] Native Streaming 시작...`);
   
+  // 🎯 V11.9: 직함 캐시 로드 (Context-Driven Update)
+  await loadPublicFigureTitleCache();
+  
+  // 🎯 V11.9: 쿼리에서 연관 인물 추출
+  const relatedEntities = extractRelatedEntitiesFromQuery(question);
+  if (relatedEntities.length > 0) {
+    console.log(`[🎭 V11.9] 연관 인물 감지: ${relatedEntities.join(', ')}`);
+  }
+  
   // 🎯 Step 225: Debug log for initial debate mode
   console.log(`[🎯 Step 225] isInitialDebate=${options?.isInitialDebate}, conversationHistory=${conversationHistory?.length || 0}, replyTo=${!!options?.replyTo}, deepDiveNodeId=${!!options?.deepDiveNodeId}`);
   
@@ -4858,6 +5085,18 @@ export async function generateDebateScenarioStream(
   const customSearchResults = await executeCustomSearch(actualSearchQuery, 10);
   const searchElapsed = Date.now() - searchStartTime;
   console.log(`[✅ Step 100] Custom Search 완료: ${customSearchResults.length}개 결과 (${searchElapsed}ms)`);
+  
+  // 🎯 V11.9: 검색 결과에서 직함 피기백 추출 및 백그라운드 DB 업데이트 (Zero-Cost)
+  if (relatedEntities.length > 0 && customSearchResults.length > 0) {
+    const extractedTitles = extractTitlesFromSearchResults(
+      customSearchResults.map(r => ({ title: r.title, snippet: r.snippet, link: r.url })),
+      relatedEntities
+    );
+    if (extractedTitles.size > 0) {
+      console.log(`[🎭 V11.9] 검색에서 직함 추출: ${Array.from(extractedTitles.entries()).map(([n, t]) => `${n}→${t.extractedTitle}`).join(', ')}`);
+      backgroundUpdateTitles(extractedTitles, actualSearchQuery);
+    }
+  }
   
   // 🎯 Step 109: 검색 결과에서 인물 정보 추출 (직함 검증용 - 캐스팅 언어 사용)
   const verifiedPersons = await extractVerifiedPersonInfo(customSearchResults, castingLanguage);
@@ -5945,31 +6184,19 @@ Start the debate now. Always end each statement with "|||"!`;
       'authority': 'authority'
     };
     
-    // 🎯 V11.3: 한국 정치인 이름/직함 정규화 맵 (2025년 12월 기준)
-    const KOREAN_POLITICIAN_TITLES: Record<string, { name: string; title: string }> = {
-      // 🇰🇷 대통령 (2025년 기준)
+    // 🎯 V11.9: DB 캐시 기반 스피커 이름 정규화 (하드코딩 폴백)
+    // 폴백용 하드코딩 맵 (DB가 비어있을 때 사용)
+    const FALLBACK_TITLES: Record<string, { name: string; title: string }> = {
       '이재명': { name: '이재명', title: '대통령' },
-      '이재명 대통령': { name: '이재명', title: '대통령' },
-      '이 대통령': { name: '이재명', title: '대통령' },
-      '재명': { name: '이재명', title: '대통령' },  // 🎯 부분 이름 매핑
-      '재명 대통령': { name: '이재명', title: '대통령' },
-      // 🇰🇷 전직 대통령
+      '재명': { name: '이재명', title: '대통령' },
       '윤석열': { name: '윤석열', title: '전 대통령' },
-      '윤석열 전 대통령': { name: '윤석열', title: '전 대통령' },
-      '윤 전 대통령': { name: '윤석열', title: '전 대통령' },
-      // 🇰🇷 여당/야당
       '한동훈': { name: '한동훈', title: '국민의힘 대표' },
-      '한동훈 대표': { name: '한동훈', title: '국민의힘 대표' },
-      '추미애': { name: '추미애', title: '전 법무부 장관' },
       '조국': { name: '조국', title: '조국혁신당 대표' },
-      // 🇺🇸 미국 대통령 (2025년 기준)
       '트럼프': { name: 'Donald Trump', title: 'President' },
-      '도널드 트럼프': { name: 'Donald Trump', title: 'President' },
-      'Donald Trump': { name: 'Donald Trump', title: 'President' },
-      'Trump': { name: 'Donald Trump', title: 'President' }
+      'Trump': { name: 'Donald Trump', title: 'President' },
     };
     
-    // 🎯 V11.3: 스피커 이름 정규화 - 역할 레이블 정제 후 매핑
+    // 🎯 V11.9: 스피커 이름 정규화 - DB 캐시 우선, 폴백은 하드코딩
     const normalizeSpeakerName = (rawName: string): { name: string; title: string } => {
       let trimmed = rawName.trim();
       
@@ -5981,48 +6208,42 @@ Start the debate now. Always end each statement with "|||"!`;
         .replace(/\{[^}]*\}/g, '')  // JSON 잔해 제거
         .trim();
       
-      // 1. 직접 매핑 확인
-      if (KOREAN_POLITICIAN_TITLES[trimmed]) {
-        return KOREAN_POLITICIAN_TITLES[trimmed];
+      // 1. V11.9: DB 캐시에서 직함 조회 (동기적 접근)
+      const cached = publicFigureTitleCache.get(trimmed);
+      if (cached) {
+        return { name: cached.name, title: cached.title };
       }
       
-      // 2. 부분 매핑 확인 (이름 포함) - 짧은 키부터 체크하여 정확한 매칭 우선
-      const sortedKeys = Object.keys(KOREAN_POLITICIAN_TITLES).sort((a, b) => b.length - a.length);
-      for (const key of sortedKeys) {
-        if (trimmed.includes(key)) {
-          return KOREAN_POLITICIAN_TITLES[key];
-        }
-      }
-      // 역순: 입력이 키의 부분인 경우 (재명 → 이재명)
-      for (const key of sortedKeys) {
-        if (key.includes(trimmed) && trimmed.length >= 2) {
-          return KOREAN_POLITICIAN_TITLES[key];
+      // 2. 캐시에서 부분 매칭 시도
+      for (const [key, value] of publicFigureTitleCache) {
+        if (trimmed.includes(key) || key.includes(trimmed)) {
+          return { name: value.name, title: value.title };
         }
       }
       
-      // 3. 괄호 안 직함 추출 패턴: "이름(직함)" → { name, title }
+      // 3. 폴백: 하드코딩 맵 확인
+      if (FALLBACK_TITLES[trimmed]) {
+        return FALLBACK_TITLES[trimmed];
+      }
+      for (const key of Object.keys(FALLBACK_TITLES)) {
+        if (trimmed.includes(key) || key.includes(trimmed)) {
+          return FALLBACK_TITLES[key];
+        }
+      }
+      
+      // 4. 괄호 안 직함 추출 패턴: "이름(직함)" → { name, title }
       const parenthesesMatch = trimmed.match(/^([^()]+)\s*\(([^)]+)\)\s*$/);
       if (parenthesesMatch) {
-        const extractedName = parenthesesMatch[1].trim();
-        // 추출된 이름도 매핑 확인
-        if (KOREAN_POLITICIAN_TITLES[extractedName]) {
-          return KOREAN_POLITICIAN_TITLES[extractedName];
-        }
-        return { name: extractedName, title: parenthesesMatch[2].trim() };
+        return { name: parenthesesMatch[1].trim(), title: parenthesesMatch[2].trim() };
       }
       
-      // 4. 한국어 직함 패턴: "이름 직함" → 분리
+      // 5. 한국어 직함 패턴: "이름 직함" → 분리
       const koreanTitlePattern = trimmed.match(/^([가-힣A-Za-z\s]+?)\s*(대통령|대표|의원|장관|총리|회장|사장|CEO|교수|박사)$/);
       if (koreanTitlePattern) {
-        const extractedName = koreanTitlePattern[1].trim();
-        // 추출된 이름도 매핑 확인
-        if (KOREAN_POLITICIAN_TITLES[extractedName]) {
-          return { ...KOREAN_POLITICIAN_TITLES[extractedName], title: koreanTitlePattern[2].trim() };
-        }
-        return { name: extractedName, title: koreanTitlePattern[2].trim() };
+        return { name: koreanTitlePattern[1].trim(), title: koreanTitlePattern[2].trim() };
       }
       
-      // 5. 기본값: 이름만, 직함 없음
+      // 6. 기본값: 이름만, 직함 없음
       return { name: trimmed, title: '' };
     };
     
@@ -6350,6 +6571,15 @@ export async function generateDebateScenario(
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is required');
+  }
+
+  // 🎯 V11.9: 직함 캐시 로드 (Context-Driven Update)
+  await loadPublicFigureTitleCache();
+  
+  // 🎯 V11.9: 쿼리에서 연관 인물 추출
+  const relatedEntities = extractRelatedEntitiesFromQuery(question);
+  if (relatedEntities.length > 0) {
+    console.log(`[🎭 V11.9] 연관 인물 감지: ${relatedEntities.join(', ')}`);
   }
 
   const genAI = new GoogleGenerativeAI(apiKey);
