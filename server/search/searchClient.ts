@@ -7611,6 +7611,18 @@ If you cannot find specific names or facts:
   - ✅ 올바른 도입부: "1876년 벨의 특허 출원[1]", "미국 하원의 2002년 결의안에 따르면[2]", "IEEE 기록에 의하면[3]"
   - 각 발언에 **최소 2개 이상의 [n] 인용** 포함!
   - 의견보다 데이터, 수치, 사실에 기반한 주장!
+- **1인칭 화법 강제 (FIRST-PERSON MANDATORY)**:
+  - 🔴 **[자기 언급 규칙]** 캐릭터가 자신의 경험/업적/입장을 말할 때 **반드시 1인칭(나, 저, 제가, 우리)** 사용!
+  - ❌ 금지: "벨은 1876년에 특허를 출원했다" (벨 본인이 말할 때), "무치는 가난했다" (무치 본인이 말할 때)
+  - ✅ 올바른: "저는 1876년에 특허를 출원했습니다", "저는 가난한 이민자였기 때문에..."
+  - 타인을 언급할 때만 3인칭 사용 허용!
+- **맥락 기반 감정 증폭 (CONTEXT-DRIVEN EMOTION)**:
+  - 🔴 **[감정 표현 규칙]** 시나리오와 논의 내용에 맞는 자연스러운 감정 표현 필수!
+  - 불의/억울함이 있는 주제 → 분노, 억울함, 결의 ("저의 발명을 빼앗긴 것입니다!")
+  - 자신의 업적을 말할 때 → 자부심, 확신 ("저는 통신 역사를 바꿨습니다")
+  - 논쟁 상대에게 → 반박, 비판, 도전 ("그건 사실이 아닙니다!")
+  - 전문가 입장 → 객관적이지만 단호한 톤 ("기록이 명확히 보여줍니다")
+  - ❌ 금지: 감정 없는 건조한 팩트 나열만, 모든 캐릭터가 같은 톤으로 말하기
 - Every turn has: speaker, speaker_icon, role, personality, action, message, tone_style, metadata
 - **metadata.type REQUIRED:** "grounded" (실제 발언 기반) or "inferred" (AI 추론 기반)
 - Minimum ${Math.max(4, Math.floor(targetTurnCount * 0.8))} bolded facts (**...**) in dialogue_sequence
