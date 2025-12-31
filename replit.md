@@ -56,8 +56,9 @@ Key features include:
 -   **Progressive Speaker Chip Activation**: Click-based activation system for inactive speaker chips.
 -   **Consecutive Speaker Prevention**: Dual-layer enforcement to ensure diverse speaker participation.
 -   **Language-Aware Debate Cache**: Debate cache includes `languageCode` to prevent cross-language contamination.
--   **MessageSummonDial 2D Radial Explosion**: Per-message persona summoning via a 2D radial explosion interface.
+-   **MessageSummonDial 2D Radial Explosion**: Per-message persona summoning via a 2D radial explosion interface with V32.4 fixed 12-slot geometry (protagonist angles [225°, 315°] always maintained with transparent placeholders).
 -   **Inline Objective Summary**: For new conversations, generates two opposing personas with an objective summary displayed inline before the first AI response.
+-   **V32.4 Persona Rampage Direct Injection**: LLM-generated click-bait titles pass through unchanged (no generic role overwriting). Savage Mode transformation converts formal Korean (~습니다/습니까) to casual speech patterns with comprehensive irregular verb mappings (ㅂ/ㄷ/ㅅ/르 불규칙).
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.
