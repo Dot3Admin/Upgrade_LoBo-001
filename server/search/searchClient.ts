@@ -203,42 +203,62 @@ async function loadPublicFigureTitleCache(): Promise<void> {
 
 /**
  * 🎯 V11.9: 쿼리에서 연관 인물(엔터티) 추출
- * - "청와대 이전" → ["이재명", "대통령"]
- * - "미국 관세" → ["트럼프", "Trump"]
+ * - "청와대 이전" → ["이재명"]
+ * - "미국 관세" → ["Donald Trump"]
+ * 
+ * 🎯 V11.9 Fix: 정규 이름만 반환 (부분 이름 → 정규 이름 매핑)
  */
 function extractRelatedEntitiesFromQuery(query: string): string[] {
   const entities: string[] = [];
   
-  // 한국 정치인 패턴
-  const koreanPoliticians = [
-    '이재명', '재명', '윤석열', '석열', '한동훈', '동훈', '조국', '추미애', '이낙연', '안철수'
-  ];
-  // 미국 정치인 패턴
-  const usPoliticians = [
-    'Trump', 'trump', '트럼프', 'Biden', 'biden', '바이든', 'Musk', 'musk', '머스크'
-  ];
-  // 맥락 키워드 → 연관 인물 매핑
+  // 🎯 V11.9 Fix: 부분 이름 → 정규 이름 매핑 (DB 정규화 키)
+  const canonicalNameMap: Record<string, string> = {
+    '이재명': '이재명',
+    '재명': '이재명',
+    '이 대통령': '이재명',
+    '윤석열': '윤석열',
+    '석열': '윤석열',
+    '윤 전 대통령': '윤석열',
+    '한동훈': '한동훈',
+    '동훈': '한동훈',
+    '조국': '조국',
+    '추미애': '추미애',
+    'Trump': 'Donald Trump',
+    'trump': 'Donald Trump',
+    '트럼프': 'Donald Trump',
+    '도널드 트럼프': 'Donald Trump',
+    'Biden': 'Joe Biden',
+    'biden': 'Joe Biden',
+    '바이든': 'Joe Biden',
+    '조 바이든': 'Joe Biden',
+    'Musk': 'Elon Musk',
+    'musk': 'Elon Musk',
+    '머스크': 'Elon Musk',
+    '일론 머스크': 'Elon Musk',
+  };
+  
+  // 맥락 키워드 → 정규 이름 매핑
   const contextMappings: Record<string, string[]> = {
     '청와대': ['이재명'],
     '대통령': ['이재명'],
     '집무실': ['이재명'],
     '용산': ['이재명'],
-    '미국': ['트럼프', 'Trump'],
-    '관세': ['트럼프', 'Trump'],
-    '무역': ['트럼프', 'Trump'],
-    '한미': ['이재명', '트럼프'],
-    '미한': ['이재명', '트럼프'],
-    '정상회담': ['이재명', '트럼프'],
-    'summit': ['이재명', 'Trump'],
-    'tariff': ['Trump'],
+    '미국': ['Donald Trump'],
+    '관세': ['Donald Trump'],
+    '무역': ['Donald Trump'],
+    '한미': ['이재명', 'Donald Trump'],
+    '미한': ['이재명', 'Donald Trump'],
+    '정상회담': ['이재명', 'Donald Trump'],
+    'summit': ['이재명', 'Donald Trump'],
+    'tariff': ['Donald Trump'],
     '국민의힘': ['한동훈'],
     '민주당': ['이재명'],
   };
   
-  // 직접 이름 매칭
-  for (const name of [...koreanPoliticians, ...usPoliticians]) {
-    if (query.includes(name)) {
-      entities.push(name);
+  // 직접 이름 매칭 → 정규 이름으로 변환
+  for (const [variant, canonical] of Object.entries(canonicalNameMap)) {
+    if (query.includes(variant)) {
+      entities.push(canonical);
     }
   }
   
@@ -254,6 +274,13 @@ function extractRelatedEntitiesFromQuery(query: string): string[] {
 }
 
 /**
+ * 🎯 V11.9: regex 특수문자 이스케이프
+ */
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
  * 🎯 V11.9: 검색 결과에서 직함 정보 피기백 추출 (Zero-Cost)
  * 메인 검색 결과의 title/snippet에서 인물 직함을 추출
  */
@@ -263,47 +290,128 @@ function extractTitlesFromSearchResults(
 ): Map<string, { extractedTitle: string; source: string }> {
   const extractedTitles = new Map<string, { extractedTitle: string; source: string }>();
   
-  // 직함 패턴 정규식
-  const titlePatterns: Array<{ pattern: RegExp; nameGroup: number; titleGroup: number }> = [
-    // "이재명 대통령" 또는 "이재명 전 대통령"
-    { pattern: /([가-힣]{2,4})\s*(전\s*)?(대통령|대표|의원|장관|총리|회장|사장|CEO|교수)/g, nameGroup: 1, titleGroup: 0 },
-    // "President Lee" 또는 "Former President Yoon"
-    { pattern: /(Former\s+)?(President|CEO|Chairman|Senator)\s+([A-Z][a-z]+)/gi, nameGroup: 3, titleGroup: 0 },
-    // "Trump, President" 또는 "Lee, President of Korea"
-    { pattern: /([A-Z][a-z]+),?\s+(President|CEO)/gi, nameGroup: 1, titleGroup: 2 },
-  ];
+  // 🎯 V11.9 Fix: 직함만 추출하는 단순화된 패턴 (캡처 그룹 기반)
+  // 한국어: 이름 다음에 오는 직함만 추출
+  // 영어: 직함 + 이름 패턴에서 직함만 추출
   
   const combinedText = searchResults
     .map(r => `${r.title || ''} ${r.snippet || ''}`)
     .join(' ');
   
   for (const entity of targetEntities) {
-    // 해당 엔터티가 검색 결과에 등장하는지 확인
-    if (!combinedText.includes(entity)) continue;
+    if (extractedTitles.has(entity)) continue;
     
-    // 엔터티 주변에서 직함 추출
-    for (const { pattern } of titlePatterns) {
-      pattern.lastIndex = 0; // 정규식 리셋
-      let match;
-      while ((match = pattern.exec(combinedText)) !== null) {
-        const fullMatch = match[0];
-        // 엔터티 이름이 매치에 포함되거나 근처에 있는지 확인
-        if (fullMatch.includes(entity) || combinedText.indexOf(entity) - combinedText.indexOf(fullMatch) < 20) {
-          // 직함 추출
-          let title = fullMatch.replace(entity, '').trim();
-          // "전" 접두사 처리
-          if (fullMatch.includes('전 ') || fullMatch.toLowerCase().includes('former')) {
-            title = '전 ' + title.replace(/전\s*/, '').replace(/former\s*/i, '');
-          }
-          
-          if (title.length > 1 && !extractedTitles.has(entity)) {
-            extractedTitles.set(entity, { 
-              extractedTitle: title.trim(), 
-              source: searchResults[0]?.link || 'search' 
-            });
-          }
-        }
+    // 🎯 V11.9 Fix: 엔터티, 성/이름 일부, 또는 캐시된 변형 이름이 검색 결과에 등장하는지 확인
+    const entityParts = entity.split(/\s+/).filter(p => p.length >= 2);
+    
+    // 캐시에서 이 entity의 알려진 변형 수집
+    const knownVariants: string[] = [entity, ...entityParts];
+    for (const [cachedVariant, cachedData] of publicFigureTitleCache) {
+      if (cachedData.name === entity && cachedVariant !== entity) {
+        knownVariants.push(cachedVariant);
       }
+    }
+    
+    // 🎯 V11.9 Fix: 한국어 성씨 기반 휴리스틱 추가 (캐시에 변형이 없어도 매칭)
+    // "이재명" → 성씨 "이" 추출 → "이 대통령", "이 전 대통령" 패턴 생성
+    const koreanSurnameMap: Record<string, string> = {
+      '이재명': '이', '윤석열': '윤', '한동훈': '한', '조국': '조', '추미애': '추',
+      '이낙연': '이', '안철수': '안', '김대중': '김', '박근혜': '박', '문재인': '문'
+    };
+    const koreanSurname = koreanSurnameMap[entity];
+    if (koreanSurname) {
+      // 성씨 + 직함 패턴 추가 (예: "이 대통령", "윤 전 대통령")
+      const koreanTitles = ['대통령', '대표', '의원', '장관', '총리', '회장'];
+      for (const title of koreanTitles) {
+        knownVariants.push(`${koreanSurname} ${title}`);
+        knownVariants.push(`${koreanSurname} 전 ${title}`);
+      }
+    }
+    
+    const entityPresent = knownVariants.some(variant => 
+      variant.length >= 2 && combinedText.includes(variant)
+    );
+    if (!entityPresent) continue;
+    
+    // 🎯 V11.9 Fix: entity 특수문자 이스케이프
+    const escapedEntity = escapeRegex(entity);
+    
+    // 🇰🇷 한국어 패턴: 직함 키워드 목록
+    const koreanTitleKeywords = ['대통령', '대표', '의원', '장관', '총리', '회장', '사장', 'CEO', '교수', '박사'];
+    
+    // 🎯 V11.9 Fix: 변형 이름 자체에 직함이 포함된 경우 먼저 체크
+    // 예: "이 대통령" 변형이 combinedText에 있으면 "대통령"을 추출
+    let koreanMatched = false;
+    for (const variant of knownVariants) {
+      if (koreanMatched) break;
+      if (!combinedText.includes(variant)) continue;
+      
+      // 변형 자체에 직함이 포함되어 있는지 확인
+      const embeddedTitle = koreanTitleKeywords.find(kw => variant.includes(kw));
+      if (embeddedTitle) {
+        // "이 대통령" → "대통령", "윤 전 대통령" → "전 대통령"
+        const isFormer = variant.includes('전 ') || variant.includes('전대');
+        const title = isFormer ? '전 ' + embeddedTitle : embeddedTitle;
+        extractedTitles.set(entity, { 
+          extractedTitle: title.trim(), 
+          source: searchResults[0]?.link || 'search' 
+        });
+        koreanMatched = true;
+        break;
+      }
+      
+      // 변형 뒤에 직함이 따라오는 패턴 체크
+      const escapedVariant = escapeRegex(variant);
+      const koreanPattern = new RegExp(
+        `${escapedVariant}\\s*(전\\s*)?(대통령|대표|의원|장관|총리|회장|사장|CEO|교수|박사)`,
+        'g'
+      );
+      const koreanMatch = koreanPattern.exec(combinedText);
+      if (koreanMatch) {
+        const formerPrefix = koreanMatch[1] ? '전 ' : '';
+        const title = formerPrefix + koreanMatch[2];
+        extractedTitles.set(entity, { 
+          extractedTitle: title.trim(), 
+          source: searchResults[0]?.link || 'search' 
+        });
+        koreanMatched = true;
+      }
+    }
+    if (koreanMatched) continue;
+    
+    // 🇺🇸 영어 패턴 1: "President Joe Biden", "Former President Donald Trump"
+    // 정규 이름에서 성/이름 추출하여 매칭
+    const nameParts = entity.split(/\s+/);
+    const lastName = nameParts[nameParts.length - 1]; // 성
+    const escapedLastName = escapeRegex(lastName);
+    
+    const englishPattern1 = new RegExp(
+      `(Former\\s+)?(President|CEO|Chairman|Senator|Secretary|Director)\\s+(?:[A-Z][a-z]+\\s+)*${escapedLastName}`,
+      'gi'
+    );
+    const englishMatch1 = englishPattern1.exec(combinedText);
+    if (englishMatch1) {
+      const formerPrefix = englishMatch1[1] ? 'Former ' : '';
+      const title = formerPrefix + englishMatch1[2];
+      extractedTitles.set(entity, { 
+        extractedTitle: title.trim(), 
+        source: searchResults[0]?.link || 'search' 
+      });
+      continue;
+    }
+    
+    // 🇺🇸 영어 패턴 2: "Biden, President" 또는 "Trump, the President"
+    const englishPattern2 = new RegExp(
+      `${escapedLastName},?\\s*(?:the\\s+)?(President|CEO|Chairman)`,
+      'gi'
+    );
+    const englishMatch2 = englishPattern2.exec(combinedText);
+    if (englishMatch2) {
+      const title = englishMatch2[1];
+      extractedTitles.set(entity, { 
+        extractedTitle: title.trim(), 
+        source: searchResults[0]?.link || 'search' 
+      });
     }
   }
   
@@ -324,6 +432,19 @@ async function backgroundUpdateTitles(
   setImmediate(async () => {
     try {
       for (const [name, { extractedTitle, source }] of extractedTitles) {
+        // 🎯 V11.9 Fix: 방어적 검증 - 유효한 직함인지 확인
+        const validTitleKeywords = [
+          '대통령', '대표', '의원', '장관', '총리', '회장', '사장', 'CEO', '교수', '박사',
+          'President', 'CEO', 'Chairman', 'Senator', 'Secretary', 'Director', 'Former'
+        ];
+        const hasValidKeyword = validTitleKeywords.some(kw => 
+          extractedTitle.toLowerCase().includes(kw.toLowerCase())
+        );
+        if (!hasValidKeyword) {
+          console.log(`[🎭 V11.9] 유효하지 않은 직함 스킵: ${name} → "${extractedTitle}"`);
+          continue;
+        }
+        
         // DB에서 현재 직함 조회
         const current = await storage.getPublicFigureTitle(name);
         
