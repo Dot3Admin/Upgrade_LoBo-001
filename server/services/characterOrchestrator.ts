@@ -16,13 +16,33 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 // LLM 학습 데이터 cutoff 무시, 최신 정보 강제 적용
 // ============================================================
 export const POLITICAL_TITLE_OVERRIDES: Record<string, { ko: string; en: string }> = {
+  // 이재명 - 대한민국 제21대 대통령 (2025년 6월 취임)
   '이재명': { ko: '대한민국 제21대 대통령', en: '21st President of South Korea' },
+  'Lee Jae-myung': { ko: '대한민국 제21대 대통령', en: '21st President of South Korea' },
+  'Lee Jae Myung': { ko: '대한민국 제21대 대통령', en: '21st President of South Korea' },
+  'President Lee': { ko: '대한민국 제21대 대통령', en: '21st President of South Korea' },
+  '이 대통령': { ko: '대한민국 제21대 대통령', en: '21st President of South Korea' },
+  
+  // 윤석열 - 전 대통령 (2025년 4월 탄핵 파면)
   '윤석열': { ko: '전 대통령 (탄핵)', en: 'Former President (Impeached)' },
+  'Yoon Suk-yeol': { ko: '전 대통령 (탄핵)', en: 'Former President (Impeached)' },
+  'Yoon Suk Yeol': { ko: '전 대통령 (탄핵)', en: 'Former President (Impeached)' },
+  'Yoon Seok-youl': { ko: '전 대통령 (탄핵)', en: 'Former President (Impeached)' },
+  
+  // 한덕수 - 전 국무총리
   '한덕수': { ko: '전 국무총리', en: 'Former Prime Minister' },
+  'Han Duck-soo': { ko: '전 국무총리', en: 'Former Prime Minister' },
+  'Han Deok-su': { ko: '전 국무총리', en: 'Former Prime Minister' },
+  
+  // 김문수
   '김문수': { ko: '국민의힘 대선 후보', en: "People Power Party Presidential Candidate" },
+  'Kim Moon-soo': { ko: '국민의힘 대선 후보', en: "People Power Party Presidential Candidate" },
+  
+  // 트럼프 - 미국 제47대 대통령 (2025년 1월 취임)
   'Donald Trump': { ko: '미국 제47대 대통령', en: '47th President of the United States' },
   '도널드 트럼프': { ko: '미국 제47대 대통령', en: '47th President of the United States' },
   'Trump': { ko: '미국 제47대 대통령', en: '47th President of the United States' },
+  '트럼프': { ko: '미국 제47대 대통령', en: '47th President of the United States' },
 };
 
 /**
