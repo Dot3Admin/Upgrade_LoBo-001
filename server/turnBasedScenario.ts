@@ -372,7 +372,7 @@ ${canonLockGuideline}
 1. 캐릭터의 개성과 감정, 관계를 반영하세요
 2. 대화적 리듬과 감정 흐름을 유지하세요
 3. 획일적인 패턴("동의합니다", "좋은 지적이네요") 금지
-4. 1-3문장으로 간결하게, 즉흥적이고 자연스럽게
+4. ⚠️ MAX 1-2문장, 50자 이내! 이건 절대 규칙!
 5. ${emotionalTone} 톤을 반영하세요
 ${canonEnabled ? '6. Canon Lock 모드: 비유와 이야기로 성경적 진리를 자연스럽게 전달하세요' : ''}
 
@@ -476,8 +476,11 @@ export async function generateTurnResponse(
     
     console.log(`[🎭 아바타 감정] ${context.currentAgentName}: emotionalTone=${emotionalTone}, avatarEmotion=${avatarEmotion}`);
 
+    // 🏓 V49.0: 런타임 50자 제한 검증 & 자동 트렁케이션
+    let contentText = parsed.content || '(응답 없음)';
+    contentText = enforceV49CharLimit(contentText, context.currentAgentName);
+    
     // 🎯 Step 13: Smart Chip 분석 (카테고리가 있는 경우에만)
-    const contentText = parsed.content || '(응답 없음)';
     let smartChip: SmartChip | undefined;
     
     if (context.category) {
@@ -528,6 +531,47 @@ export async function generateTurnResponse(
       avatarEmotion: 'neutral' // 폴백 시 기본 감정
     };
   }
+}
+
+/**
+ * 🏓 V49.0: 런타임 50자 제한 + 1-2문장 제한 강제 적용
+ * MAX 1-2문장, 50자 이내 (절대 초과 불가!)
+ */
+function enforceV49CharLimit(content: string, speakerName: string): string {
+  const MAX_CHARS = 50;
+  const MAX_SENTENCES = 2;
+  
+  // 1단계: 문장 수 제한 (1-2문장만 허용)
+  const sentences = content.split(/(?<=[.!?。！？])\s*/).filter(s => s.trim().length > 0);
+  let result = sentences.slice(0, MAX_SENTENCES).join(' ').trim();
+  
+  if (sentences.length > MAX_SENTENCES) {
+    console.log(`[🏓 V49.0 SENTENCE CUT] ${speakerName}: ${sentences.length}문장 → ${MAX_SENTENCES}문장`);
+  }
+  
+  // 2단계: 50자 제한 적용 (이미 2문장 이하)
+  if (result.length <= MAX_CHARS) {
+    return result;
+  }
+  
+  console.log(`[🏓 V49.0 TRUNCATE] ${speakerName}: ${result.length}자 → ${MAX_CHARS}자 트렁케이션`);
+  
+  // 첫 번째 문장만 시도
+  const firstSentence = sentences[0] || result;
+  if (firstSentence.length <= MAX_CHARS) {
+    return firstSentence;
+  }
+  
+  // 강제 47자 자르기 (... 3자 포함 = 50자)
+  let truncated = firstSentence.substring(0, MAX_CHARS - 3).trimEnd();
+  
+  // 단어 단위로 끊기
+  const lastSpace = truncated.lastIndexOf(' ');
+  if (lastSpace > (MAX_CHARS - 3) * 0.6) {
+    truncated = truncated.substring(0, lastSpace);
+  }
+  
+  return truncated + '...';
 }
 
 /**
