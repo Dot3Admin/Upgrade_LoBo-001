@@ -5901,17 +5901,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <span className="text-[10px]">Tap for Details</span>
               </button>
               
-              {/* 🎭 Step 206: 관점 버튼 (모바일) - 탭하면 오버레이 열림 */}
-              {displayedMessages.length > 0 && speakerChips.length > 0 && !isWaitingForResponse && (
-                <button
-                  onClick={() => setShowPerspectivesOverlay(true)}
-                  className="sm:hidden flex-shrink-0 flex items-center gap-1 px-3 py-3 text-sm font-medium text-purple-400 bg-slate-800 border border-purple-700/50 rounded-lg hover:bg-purple-900/30 transition-colors"
-                  data-testid="button-perspectives"
-                >
-                  <Users className="w-4 h-4" />
-                  <span className="text-xs">{speakerChips.length}</span>
-                </button>
-              )}
+              {/* 🎯 V55.2: 모바일 관점 버튼 제거됨 - 하단 액션 바의 관점목록 버튼으로 대체 */}
             </div>
           )}
         </div>
@@ -7087,37 +7077,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   )}
                                 </div>
                                 
-                                {/* 🎯 Step 221: Summon 버튼 - 라디얼 다이얼 열기 */}
-                                {chunkIndex === chunks.length - 1 && (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      const buttonRect = e.currentTarget.getBoundingClientRect();
-                                      setActiveSummonDialMessage({
-                                        messageId: message.id,
-                                        messageContent: cleanContent,
-                                        characterName: verdictCharacterName,
-                                        themeColor: charColor.primary,
-                                        triggerRect: {
-                                          top: buttonRect.top,
-                                          left: buttonRect.left,
-                                          right: buttonRect.right,
-                                          height: buttonRect.height,
-                                        },
-                                      });
-                                    }}
-                                    className="absolute -right-2 top-1/2 -translate-y-1/2
-                                      p-1.5 rounded-full bg-slate-700/90 border border-slate-600 
-                                      hover:bg-cyan-600 hover:border-cyan-500 
-                                      transition-all duration-200 shadow-lg z-10"
-                                    style={{ borderColor: charColor.primary }}
-                                    data-testid={`button-summon-${message.id}`}
-                                    aria-label={countryConfig.languageCode === 'ko' ? '다른 관점 소환' : 'Summon perspectives'}
-                                    title={countryConfig.languageCode === 'ko' ? '다른 관점 소환하기' : 'Summon other perspectives'}
-                                  >
-                                    <Reply className="w-4 h-4" style={{ color: charColor.primary }} />
-                                  </button>
-                                )}
+                                {/* 🎯 V55.2: 말풍선 우측 원형 Summon 버튼 제거됨 - 하단 액션 바의 SUMMON 버튼으로 대체 */}
                               </div>
                               </div>
                             </div>
