@@ -1764,16 +1764,79 @@ Generate a SUMMON debate. Respond in JSON format only.
       ]
     });
 
-    // systemInstruction이 별도로 설정되었으므로, 프롬프트만 전달
-    const result = await model.generateContent(systemPrompt + '\n\n' + userPrompt);
+    // 🔴 V54.0: 스마트 재시도 로직 (4턴 미달 시 최대 3회 재시도 + 강제 경고 문구)
+    const MAX_TURN_RETRIES = 3;
+    const MIN_TURNS = 4;
+    let turnRetryCount = 0;
+    let validParsed: any = null;
+    let lastTurnCount = 0;
+    
+    while (turnRetryCount < MAX_TURN_RETRIES) {
+      turnRetryCount++;
+      console.log(`[🔄 V54.0 SUMMON] 턴 생성 시도 ${turnRetryCount}/${MAX_TURN_RETRIES}...`);
+      
+      // 🔴 V54.0: 재시도 시 강제 경고 문구 동적 추가
+      let actualPrompt = systemPrompt + '\n\n' + userPrompt;
+      if (turnRetryCount > 1) {
+        const forcedAlert = language === 'ko'
+          ? `\n\n🚨🚨🚨 [SYSTEM ALERT - CRITICAL FAILURE] 🚨🚨🚨
+이전 응답이 턴 수 검증에 실패했습니다!
 
-    const responseText = result.response?.text() || '';
-    const parsed = safeParseJSON(responseText);
+❌ 이전 응답: ${lastTurnCount}턴 (실패)
+✅ 필수 요구: 정확히 4턴 이상!
 
-    if (!parsed) {
-      console.error('[SUMMON] Failed to parse response:', responseText.substring(0, 500));
+🔴 **지금 당장 dialogue_turns에 4개 이상의 대화 턴을 생성하세요!**
+🔴 **4턴 미만은 절대 수락되지 않습니다!**
+🔴 **구조: A→B→A→B (최소 4턴)**
+
+🚨 dialogue_turns 배열에 정확히 4개 이상의 턴을 포함하세요! 🚨\n\n`
+          : `\n\n🚨🚨🚨 [SYSTEM ALERT - CRITICAL FAILURE] 🚨🚨🚨
+Previous response FAILED turn count validation!
+
+❌ Previous: ${lastTurnCount} turns (FAILED)
+✅ Required: EXACTLY 4+ turns!
+
+🔴 **Generate EXACTLY 4 OR MORE dialogue_turns NOW!**
+🔴 **Less than 4 turns will NEVER be accepted!**
+🔴 **Structure: A→B→A→B (minimum 4 turns)**
+
+🚨 Include EXACTLY 4+ turns in dialogue_turns array! 🚨\n\n`;
+        
+        actualPrompt = forcedAlert + actualPrompt;
+        console.log(`[🚨 V54.0 SUMMON] 강제 경고 문구 추가됨 (시도 ${turnRetryCount})`);
+      }
+      
+      const result = await model.generateContent(actualPrompt);
+      const responseText = result.response?.text() || '';
+      const parsed = safeParseJSON(responseText);
+      
+      if (!parsed) {
+        console.log(`[⚠️ V54.0 SUMMON] JSON 파싱 실패, 재시도...`);
+        continue;
+      }
+      
+      // 턴 수 체크
+      const rawDialogue: SummonDialogueTurn[] = parsed.dialogue_turns || parsed.dialogue || [];
+      lastTurnCount = rawDialogue.length;
+      console.log(`[📝 V54.0 SUMMON] 턴 파싱 결과: ${rawDialogue.length}개 (최소 ${MIN_TURNS}개 필요)`);
+      
+      if (rawDialogue.length >= MIN_TURNS) {
+        validParsed = parsed;
+        console.log(`[✅ V54.0 SUMMON] 턴 검증 성공! ${rawDialogue.length}턴 (시도 ${turnRetryCount})`);
+        break;
+      } else {
+        console.log(`[⚠️ V54.0 SUMMON] 턴 부족 (${rawDialogue.length}/${MIN_TURNS}) - 재시도 ${turnRetryCount}/${MAX_TURN_RETRIES}`);
+      }
+    }
+    
+    // 🔴 V54.0: 모든 재시도 소진 후에도 4턴 미달이면 fallback
+    if (!validParsed) {
+      console.log(`[❌ V54.0 SUMMON] 모든 재시도 소진! 최종 턴 수: ${lastTurnCount}/${MIN_TURNS}`);
       return createFallbackResult(question, domain, language);
     }
+
+    const parsed = validParsed;
+    // 🔴 V54.0: parsed 검증은 위 루프에서 완료됨
 
     // [Phase 5] 모델 출력 페르소나 정규화
     const rawPersonas = normalizeRawPersonas(parsed.personas || [], language);
