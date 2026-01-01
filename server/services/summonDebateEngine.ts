@@ -1305,13 +1305,13 @@ function buildMasterSystemPrompt(
 **3. 12인 페르소나 풀:**
 ${archetypeList}
 
-**4. 🏓 V47.0 SNL 핑퐁 배틀 (필수!):**
+**4. 🏓 V49.0 SNL 핑퐁 배틀 (필수!):**
 
-⚠️ **[절대 규칙] 1-2문장만! 길면 실격!**
+⚠️ **[절대 규칙] MAX 1-2문장, 50자 이내! 길면 실격!**
 
 🏓 **[Rule 1] 핑퐁 구조:**
 - 6-8턴 빠른 공방! A→B→A→B→A→B...
-- 각 턴 1-2문장만! 짧고 날카롭게!
+- **각 턴 MAX 1-2문장, 50자 이내!** 짧고 날카롭게!
 
 🥊 **[Rule 2] 시작은 슬랭으로:**
 "야 이거 실화냐?", "ㅋㅋㅋ 진심?", "어이가 없네", "Bruh" 
@@ -1367,13 +1367,13 @@ JSON 형식으로 응답:
 **3. 12-Persona Pool:**
 ${archetypeList}
 
-**4. 🏓 V47.0 SNL Ping-Pong Battle (REQUIRED!):**
+**4. 🏓 V49.0 SNL Ping-Pong Battle (REQUIRED!):**
 
-⚠️ **[ABSOLUTE RULE] 1-2 sentences only! Longer = disqualified!**
+⚠️ **[ABSOLUTE RULE] MAX 1-2 sentences, UNDER 50 CHARS! Longer = disqualified!**
 
 🏓 **[Rule 1] Ping-Pong Structure:**
 - 6-8 rapid-fire turns! A→B→A→B→A→B...
-- 1-2 sentences per turn! Short and sharp!
+- **MAX 1-2 sentences per turn, UNDER 50 CHARS!** Short and sharp!
 
 🥊 **[Rule 2] Start with Slang:**
 "Wait is this real?", "Lmao", "Bruh", "You can't be serious"

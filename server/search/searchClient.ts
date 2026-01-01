@@ -93,12 +93,12 @@ ${context || '(검색 결과 없음)'}
     critic: '저격수',
     noSearchResults: '(검색 결과 없음)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🏓 **[V47.0 SNL 핑퐁 배틀 - 티키타카 토론]**
+🏓 **[V49.0 SNL 핑퐁 배틀 - 티키타카 토론]**
 ⚠️ 당사자: ${protagonists} (${conflictA} vs ${conflictB})
 
 🏓 **[핑퐁 구조 필수!]**
 - 6-8턴 빠른 공방! A→B→A→B→A→B...
-- 각 턴 1-2문장만! 짧고 날카롭게!
+- **각 턴 MAX 1-2문장, 50자 이내!** 짧고 날카롭게!
 
 🥊 **[시작은 슬랭으로]**
 "야 이거 실화냐?", "ㅋㅋㅋ 진심?", "어이가 없네", "Bruh"
@@ -154,12 +154,12 @@ ${context || '(No search results)'}
     critic: 'Sniper',
     noSearchResults: '(No search results)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🏓 **[V47.0 SNL Ping-Pong Battle - Tiki-Taka Debate]**
+🏓 **[V49.0 SNL Ping-Pong Battle - Tiki-Taka Debate]**
 ⚠️ Stakeholders: ${protagonists} (${conflictA} vs ${conflictB})
 
 🏓 **[Ping-Pong Structure REQUIRED!]**
 - 6-8 rapid-fire turns! A→B→A→B→A→B...
-- 1-2 sentences per turn! Short and sharp!
+- **MAX 1-2 sentences per turn, UNDER 50 CHARS!** Short and sharp!
 
 🥊 **[Start with Slang]**
 "Wait is this real?", "Lmao", "Bruh", "You can't be serious"
@@ -215,12 +215,12 @@ ${context || '(検索結果なし)'}
     critic: 'スナイパー',
     noSearchResults: '(検索結果なし)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🏓 **[V47.0 SNLピンポンバトル - ティキタカ討論]**
+🏓 **[V49.0 SNLピンポンバトル - ティキタカ討論]**
 ⚠️ 当事者: ${protagonists} (${conflictA} vs ${conflictB})
 
 🏓 **[ピンポン構造必須！]**
 - 6-8ターンの速攻! A→B→A→B→A→B...
-- 各ターン1-2文だけ！短く鋭く！
+- **各ターンMAX 1-2文、50文字以内！** 短く鋭く！
 
 🥊 **[スラングで始める]**
 「マジかよ」「草」「え、本気で言ってる？」
