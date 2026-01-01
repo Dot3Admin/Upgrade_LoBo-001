@@ -7632,6 +7632,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         </button>
                       );
                     })}
+                    
+                    {/* 🎯 SUMMON 버튼 - 스피커 칩 리스트 끝에 추가 */}
+                    <button
+                      onClick={() => setShowSummonModal(true)}
+                      className="flex-shrink-0 flex flex-col items-center justify-center px-4 py-2 rounded-xl text-sm
+                        border-2 border-dashed border-cyan-500/50 bg-cyan-500/10
+                        hover:border-cyan-400 hover:bg-cyan-500/20
+                        transition-all duration-200 min-w-[90px]
+                        hover:shadow-md active:scale-95"
+                      data-testid="button-summon-bottom"
+                      title={countryConfig.languageCode === 'ko' ? '원하는 인물 소환하기' : 'Summon anyone'}
+                    >
+                      <span className="text-cyan-400 font-bold text-base">✨</span>
+                      <span className="text-cyan-400 font-medium text-xs whitespace-nowrap">
+                        {countryConfig.languageCode === 'ko' ? 'SUMMON' : 'SUMMON'}
+                      </span>
+                    </button>
                   </div>
                 </div>
               </div>

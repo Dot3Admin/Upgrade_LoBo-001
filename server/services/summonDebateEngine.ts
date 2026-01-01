@@ -833,10 +833,12 @@ function expandPersonaPool(
       continue;
     }
     
+    // 🎯 V47.0: 'ja'를 'en'으로 fallback (ARCHETYPE_DESCRIPTIONS에 ja 없음)
+    const langKey = language === 'ja' ? 'en' : language;
     archetypeToPersona.set(p.archetypeId, {
       ...p,
       isParticipant: dialogueSpeakerIds.has(p.id),
-      description: p.description || p.title || ARCHETYPE_DESCRIPTIONS[p.archetypeId]?.[language] || p.archetypeId,
+      description: p.description || p.title || ARCHETYPE_DESCRIPTIONS[p.archetypeId]?.[langKey] || p.archetypeId,
     });
   }
   
@@ -1523,12 +1525,15 @@ export async function generateSummonDebate(
   const domain = detectDomain(question);
   const persons = extractPersonNames(question);
   
+  // 🎯 V47.0: 'ja'를 'ko'로 fallback (orchestrateDataCollectionEnhanced에 ja 미지원)
+  const orchestrationLang: 'ko' | 'en' = language === 'ja' ? 'ko' : language;
+  
   // Phase 2 Enhanced: 메가 번들 쿼리 + 티어드 캐시 + 인텔리전스 브리핑
   const orchestrationResult = await orchestrateDataCollectionEnhanced(
     question,
     persons,
     domain,
-    language,
+    orchestrationLang,
     externalSearchFn,
     false // skipBriefing = false (브리핑 생성)
   );

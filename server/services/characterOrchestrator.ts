@@ -12,6 +12,49 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
 // ============================================================
+// 🎯 V47.0: 정치인 직함 오버라이드 맵 (현재 기준)
+// LLM 학습 데이터 cutoff 무시, 최신 정보 강제 적용
+// ============================================================
+export const POLITICAL_TITLE_OVERRIDES: Record<string, { ko: string; en: string }> = {
+  '이재명': { ko: '대한민국 제21대 대통령', en: '21st President of South Korea' },
+  '윤석열': { ko: '전 대통령 (탄핵)', en: 'Former President (Impeached)' },
+  '한덕수': { ko: '전 국무총리', en: 'Former Prime Minister' },
+  '김문수': { ko: '국민의힘 대선 후보', en: "People Power Party Presidential Candidate" },
+  'Donald Trump': { ko: '미국 제47대 대통령', en: '47th President of the United States' },
+  '도널드 트럼프': { ko: '미국 제47대 대통령', en: '47th President of the United States' },
+  'Trump': { ko: '미국 제47대 대통령', en: '47th President of the United States' },
+};
+
+/**
+ * 🎯 V47.0: 직함 오버라이드 적용 함수
+ * @param name - 인물 이름
+ * @param currentTitle - 현재 LLM이 생성한 직함
+ * @param language - 언어 코드
+ * @returns 올바른 직함 (오버라이드 또는 원본)
+ */
+export function applyTitleOverride(name: string, currentTitle: string, language: 'ko' | 'en' | 'ja' = 'ko'): string {
+  const normalizedName = name.trim();
+  const override = POLITICAL_TITLE_OVERRIDES[normalizedName];
+  
+  if (override) {
+    const correctTitle = language === 'ko' ? override.ko : override.en;
+    console.log(`[🎯 V47.0] 직함 오버라이드: ${name} "${currentTitle}" → "${correctTitle}"`);
+    return correctTitle;
+  }
+  
+  // 부분 일치 확인 (예: "이재명 대통령" → "이재명")
+  for (const [key, value] of Object.entries(POLITICAL_TITLE_OVERRIDES)) {
+    if (normalizedName.includes(key) || key.includes(normalizedName)) {
+      const correctTitle = language === 'ko' ? value.ko : value.en;
+      console.log(`[🎯 V47.0] 직함 오버라이드 (부분일치): ${name} "${currentTitle}" → "${correctTitle}"`);
+      return correctTitle;
+    }
+  }
+  
+  return currentTitle;
+}
+
+// ============================================================
 // 🔥 V43.0: SUMMON 로스트 배틀(Roast Battle) 엔진
 // ============================================================
 
@@ -763,9 +806,12 @@ function extractSuggestionChipsFromChatLog(
     };
     const phase5ArchetypeId = vipToPhase5[archetype] || 'observer';
     
+    // 🎯 V47.0: 정치인 직함 오버라이드 적용
+    const correctedTitle = applyTitleOverride(speaker, role, language);
+    
     chips.push({
       name: speaker,
-      title: role,
+      title: correctedTitle,
       reason: language === 'ko' 
         ? `${speaker}의 관점에서 더 들어보기`
         : `Hear more from ${speaker}'s perspective`,
