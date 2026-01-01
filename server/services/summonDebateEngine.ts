@@ -673,10 +673,141 @@ const ARCHETYPE_DESCRIPTIONS: Record<string, { ko: string; en: string; nameKo: s
 };
 
 /**
+ * 🎭 [Phase 5.1] 대화에서 언급된 인물명 추출
+ * 대화 텍스트에서 기존 페르소나에 없는 새로운 인물명을 추출
+ */
+function extractMentionedPersonas(
+  dialogue: SummonDialogueTurn[],
+  existingNames: Set<string>,
+  language: 'ko' | 'en' | 'ja'
+): { name: string; context: string }[] {
+  const mentionedPersonas: { name: string; context: string }[] = [];
+  const foundNames = new Set<string>();
+  
+  // 한국어 인물명 패턴: 2-4글자 한글이름 + 숫자(기안84) 또는 이름 뒤에 씨/님/대표 등
+  // 영어 인물명 패턴: 대문자로 시작하는 이름
+  const koreanNamePatterns = [
+    /([가-힣]{2,4}\d{0,3})(?:씨|님|대표|회장|사장|의원|작가|감독|배우|가수)?(?:\s|,|\.|\)|에게|가|이|를|을|은|는|의|와|과|랑)/g,
+    /([가-힣]{2,4}\d{0,3})(?:씨|님|대표|회장|사장|의원|작가|감독|배우|가수)(?=\s|,|\.|\)|$)/g,
+  ];
+  const englishNamePattern = /\b([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)\b/g;
+  
+  // 제외할 일반 단어들
+  const excludeWords = new Set([
+    // 한국어 일반 명사
+    '대표', '회장', '사장', '의원', '작가', '감독', '배우', '가수', '기자', '교수', '의사', '변호사',
+    '정부', '국민', '시민', '언론', '미디어', '사회', '경제', '정치', '문화', '기술',
+    '오늘', '내일', '어제', '지금', '여기', '저기', '이것', '저것', '그것',
+    '사람', '사람들', '누구', '무엇', '어디', '언제', '왜', '어떻게',
+    // 영어 일반 단어
+    'The', 'This', 'That', 'What', 'When', 'Where', 'Why', 'How', 'Who',
+    'However', 'Therefore', 'Meanwhile', 'Furthermore', 'Moreover',
+  ]);
+  
+  for (const turn of dialogue) {
+    const text = turn.text;
+    
+    // 한국어 패턴 매칭
+    for (const pattern of koreanNamePatterns) {
+      // 🔥 Fix: lastIndex 리셋 (전역 정규식 상태 초기화)
+      pattern.lastIndex = 0;
+      let match;
+      while ((match = pattern.exec(text)) !== null) {
+        const name = match[1].trim();
+        // 2글자 이상, 기존 페르소나에 없고, 제외 단어가 아닌 경우만
+        if (
+          name.length >= 2 &&
+          !existingNames.has(name) &&
+          !foundNames.has(name) &&
+          !excludeWords.has(name)
+        ) {
+          // 문맥 추출 (앞뒤 30자)
+          const matchIndex = match.index;
+          const contextStart = Math.max(0, matchIndex - 30);
+          const contextEnd = Math.min(text.length, matchIndex + name.length + 30);
+          const context = text.slice(contextStart, contextEnd);
+          
+          foundNames.add(name);
+          mentionedPersonas.push({ name, context });
+        }
+      }
+    }
+    
+    // 영어 패턴 매칭 (language가 en인 경우)
+    if (language === 'en') {
+      // 🔥 Fix: lastIndex 리셋
+      englishNamePattern.lastIndex = 0;
+      let match;
+      while ((match = englishNamePattern.exec(text)) !== null) {
+        const name = match[1].trim();
+        if (
+          name.length >= 2 &&
+          !existingNames.has(name) &&
+          !foundNames.has(name) &&
+          !excludeWords.has(name)
+        ) {
+          const matchIndex = match.index;
+          const contextStart = Math.max(0, matchIndex - 30);
+          const contextEnd = Math.min(text.length, matchIndex + name.length + 30);
+          const context = text.slice(contextStart, contextEnd);
+          
+          foundNames.add(name);
+          mentionedPersonas.push({ name, context });
+        }
+      }
+    }
+  }
+  
+  console.log(`[SUMMON] Extracted ${mentionedPersonas.length} mentioned personas: ${mentionedPersonas.map(p => p.name).join(', ')}`);
+  return mentionedPersonas;
+}
+
+/**
+ * 🎭 [Phase 5.2] 언급된 인물을 동적 페르소나로 변환
+ */
+function createMentionedPersonas(
+  mentionedNames: { name: string; context: string }[],
+  startId: number,
+  language: 'ko' | 'en' | 'ja'
+): SummonDebatePersona[] {
+  return mentionedNames.map((mentioned, index) => {
+    // 문맥에서 관계 추론 (간단한 휴리스틱)
+    const context = mentioned.context.toLowerCase();
+    let stance: 'support' | 'oppose' | 'neutral' = 'neutral';
+    let title = language === 'ko' ? '관련 인물' : 'Related Person';
+    
+    // 문맥에서 관계 힌트 추출
+    if (context.includes('친구') || context.includes('동료') || context.includes('함께')) {
+      title = language === 'ko' ? '관련 인물' : 'Associate';
+    } else if (context.includes('비판') || context.includes('반대') || context.includes('지적')) {
+      stance = 'oppose';
+      title = language === 'ko' ? '비판 대상' : 'Critic Target';
+    } else if (context.includes('지지') || context.includes('응원') || context.includes('칭찬')) {
+      stance = 'support';
+      title = language === 'ko' ? '지지자' : 'Supporter';
+    }
+    
+    return {
+      id: `M${startId + index}`, // M = Mentioned
+      name: mentioned.name,
+      title,
+      stance,
+      archetypeId: 'mentioned', // 동적으로 추가된 인물
+      domain: '',
+      isActive: true,
+      isParticipant: false, // 언급만 됨, 아직 대화 미참여
+      isMentioned: true, // 🔥 새 필드: 언급된 인물 표시
+      description: `${language === 'ko' ? '대화에서 언급됨' : 'Mentioned in dialogue'}`,
+    } as SummonDebatePersona;
+  });
+}
+
+/**
  * 🎭 [Phase 5] Expand Persona Pool with Non-Participants
  * 항상 정확히 12개의 페르소나를 출력 (참여자 + 비참여자)
  * CANONICAL_ARCHETYPES를 사용하여 12개 보장
  * 중복 아키타입은 첫 번째만 유지, 비표준 아키타입은 제외
+ * 🔥 + 대화에서 언급된 인물 동적 추가
  */
 function expandPersonaPool(
   participants: SummonDebatePersona[],
@@ -753,8 +884,19 @@ function expandPersonaPool(
     .map(id => archetypeToPersona.get(id))
     .filter((p): p is SummonDebatePersona => p !== undefined);
   
+  // 🔥 Phase 5.3: 대화에서 언급된 인물 추출 및 추가
+  const existingNames = new Set(fullPool.map(p => p.name));
+  const mentionedNames = extractMentionedPersonas(dialogue, existingNames, language);
+  
+  if (mentionedNames.length > 0) {
+    const mentionedPersonas = createMentionedPersonas(mentionedNames, fullPool.length, language);
+    fullPool.push(...mentionedPersonas);
+    console.log(`[SUMMON Persona Pool] Added ${mentionedPersonas.length} mentioned personas: ${mentionedPersonas.map(p => p.name).join(', ')}`);
+  }
+  
   const participantCount = fullPool.filter(p => p.isParticipant).length;
-  console.log(`[SUMMON Persona Pool] Exactly ${fullPool.length} personas: ${participantCount} participants + ${fullPool.length - participantCount} non-participants`);
+  const mentionedCount = fullPool.filter(p => (p as any).isMentioned).length;
+  console.log(`[SUMMON Persona Pool] Total ${fullPool.length} personas: ${participantCount} participants, ${mentionedCount} mentioned, ${fullPool.length - participantCount - mentionedCount} non-participants`);
   
   return fullPool;
 }
@@ -1054,7 +1196,7 @@ export interface SummonDebatePersona {
   id: string;
   name: string;
   title: string;
-  stance: 'proponent' | 'opponent' | 'neutral';
+  stance: 'proponent' | 'opponent' | 'neutral' | 'support' | 'oppose';
   archetypeId: string;
   domain: string;
   isActive: boolean;
@@ -1062,6 +1204,8 @@ export interface SummonDebatePersona {
   isParticipant: boolean;
   /** Phase 5: 사용자에게 노출되는 현실적 직함/역할 (아키타입 라벨 대신) */
   description: string;
+  /** Phase 5.3: 대화에서 언급된 인물 여부 (동적 추가) */
+  isMentioned?: boolean;
 }
 
 export interface SummonDialogueTurn {
