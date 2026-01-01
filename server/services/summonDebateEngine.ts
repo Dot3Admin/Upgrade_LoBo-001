@@ -1620,7 +1620,7 @@ Generate a SUMMON debate for this question. Respond in JSON format only.
       model: 'gemini-2.0-flash-exp',
       systemInstruction: getV43SystemInstruction(langForInstruction),
       generationConfig: {
-        temperature: 0.95, // V46.0: 광기 어린 창의성 허용
+        temperature: 1.0, // V47.0: SNL 핑퐁 배틀 - 극대화된 독설 창의성
         maxOutputTokens: 4096,
         responseMimeType: 'application/json'
       }
