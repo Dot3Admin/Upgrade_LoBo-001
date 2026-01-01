@@ -8006,12 +8006,19 @@ export async function setupDocumentFix(app: Express) {
             }
           }
           
-          // 🏓 V49.0: 모든 경로에 연속 발언 방지 적용 (공유 유틸리티)
+          // 🏓 V49.0 + V54.0: 모든 경로에 연속 발언 방지 적용 (단, 4턴 미만으로 줄어들면 건너뜀!)
           if (debateScenario.turns?.length) {
             const beforeGuard = debateScenario.turns.length;
-            debateScenario.turns = enforcePingPongTurns(debateScenario.turns, 'name');
-            if (debateScenario.turns.length !== beforeGuard) {
-              console.log(`[🏓 V49.0 ROUTES] 연속 발언 방지 적용: ${beforeGuard}턴 → ${debateScenario.turns.length}턴`);
+            const MIN_TURNS_AFTER_GUARD = 4;
+            const guardedTurns = enforcePingPongTurns(debateScenario.turns, 'name');
+            if (guardedTurns.length >= MIN_TURNS_AFTER_GUARD) {
+              debateScenario.turns = guardedTurns;
+              if (debateScenario.turns.length !== beforeGuard) {
+                console.log(`[🏓 V49.0 ROUTES] 연속 발언 방지 적용: ${beforeGuard}턴 → ${debateScenario.turns.length}턴`);
+              }
+            } else if (guardedTurns.length !== beforeGuard) {
+              // 🔴 V54.0: 4턴 미만으로 줄어들면 원본 유지!
+              console.log(`[⚠️ V49.0 V54.0 ROUTES] 가드 후 턴 부족 (${guardedTurns.length}/${MIN_TURNS_AFTER_GUARD}), 원본 유지: ${beforeGuard}턴`);
             }
           }
           

@@ -8713,8 +8713,10 @@ Turn4 (SpeakerB): final attack |||
         }
       }
       
-      // 필터링 결과 적용 (최소 2개 턴 보장)
-      if (alternatingTurns.length >= 2) {
+      // 🔴 V54.0 FIX: 필터링 결과 적용 - 최소 4개 턴 보장! (V54.0 턴 보장 시스템과 일관성)
+      // 기존: 2턴만 보장 → 문제: LLM이 4턴 생성해도 2턴으로 줄어듦
+      const MIN_TURNS_REQUIRED = 4;
+      if (alternatingTurns.length >= MIN_TURNS_REQUIRED) {
         filteredTurns = alternatingTurns;
         // activeSpeakers 추적
         filteredTurns.forEach(t => {
@@ -8722,7 +8724,8 @@ Turn4 (SpeakerB): final attack |||
         });
         console.log(`[🎯 V10.7] 엄격한 2인 교차: ${turns.length}턴 → ${filteredTurns.length}턴 (${speakerA} ↔ ${speakerB})`);
       } else {
-        console.log(`[⚠️ V10.7] 필터링 후 턴이 부족, 원본 유지: ${turns.length}턴`);
+        // 🔴 V54.0: 4턴 미만이면 필터링 건너뛰고 원본 유지!
+        console.log(`[⚠️ V10.7 V54.0] 필터링 후 턴 부족 (${alternatingTurns.length}/${MIN_TURNS_REQUIRED}), 원본 유지: ${turns.length}턴`);
         turns.forEach(t => {
           if (t.name) activeSpeakersSet.add(t.name);
         });
@@ -8843,11 +8846,18 @@ Turn4 (SpeakerB): final attack |||
     // (구: Step 21 Block Merge 로직 완전 삭제됨)
     console.log(`[🏓 V49.0 Ping-Pong] ${scenario.turns.length}턴 - 짧은 메시지는 정상! 확장 없음.`);
     
-    // 🏓 V49.0: 공유 유틸리티로 연속 발언 방지 강제 적용
+    // 🏓 V49.0 + V54.0: 공유 유틸리티로 연속 발언 방지 강제 적용 (단, 4턴 미만으로 줄어들면 건너뜀!)
     const beforeGuard = scenario.turns.length;
-    scenario.turns = enforcePingPongTurns(scenario.turns, 'name');
-    if (scenario.turns.length !== beforeGuard) {
-      console.log(`[🏓 V49.0 SEARCH] 연속 발언 방지 적용: ${beforeGuard}턴 → ${scenario.turns.length}턴`);
+    const MIN_TURNS_AFTER_GUARD = 4;
+    const guardedTurns = enforcePingPongTurns(scenario.turns, 'name');
+    if (guardedTurns.length >= MIN_TURNS_AFTER_GUARD) {
+      scenario.turns = guardedTurns;
+      if (scenario.turns.length !== beforeGuard) {
+        console.log(`[🏓 V49.0 SEARCH] 연속 발언 방지 적용: ${beforeGuard}턴 → ${scenario.turns.length}턴`);
+      }
+    } else if (guardedTurns.length !== beforeGuard) {
+      // 🔴 V54.0: 4턴 미만으로 줄어들면 원본 유지!
+      console.log(`[⚠️ V49.0 V54.0] 가드 후 턴 부족 (${guardedTurns.length}/${MIN_TURNS_AFTER_GUARD}), 원본 유지: ${beforeGuard}턴`);
     }
     
     // 📜 턴 로그
