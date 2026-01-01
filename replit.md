@@ -64,6 +64,19 @@ Key features include:
 -   **V38.0 Multi-Language Prompt Template System**: Language-neutral output with `LANGUAGE_TEMPLATES` object and `getLanguageTemplates(languageCode)` helper for ko/en/ja support across all debate prompts.
 -   **V38.2 Character Name/Title Deduplication**: Case-insensitive comparison prevents duplicate display when title is already included in compound character names (e.g., "박나래씨의 전 매니저" + "전 매니저" → title hidden). Null-safe guards on both server and client sides.
 
+### 🗺️ Engine Routing Map (재발 방지용)
+**코드 수정 전 반드시 확인!** 어떤 기능이 어떤 엔진을 사용하는지:
+
+| 기능 | 실제 사용 파일 | 설명 |
+|------|---------------|------|
+| **CallNAsk 멀티 에이전트 대화** | `server/turnBasedScenario.ts` | 턴 기반 다중 에이전트 대화 |
+| **SUMMON 토론 (뉴스 카드)** | `server/services/summonDebateEngine.ts` | 검색 기반 토론 생성 |
+| **Trinity 시나리오** | `server/trinityEngine.ts` | 완전 대본 생성 |
+| **캐릭터 오케스트레이션** | `server/services/characterOrchestrator.ts` | 주식 토론 대본 |
+| **검색 클라이언트** | `server/search/searchClient.ts` | 검색 + 응답 생성 |
+
+⚠️ **주의**: 화면에서 보이는 대화가 어디서 생성되는지 **로그로 확인 후** 수정할 것!
+
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.
 

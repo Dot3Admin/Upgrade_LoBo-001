@@ -347,22 +347,26 @@ ${canonLockGuideline}
 현재 선택된 반응 유형은 ${selectedReaction}이며,
 감정 톤은 ${emotionalTone}입니다.
 
-**🔥 V30.0 SUMMON 'Super Savage & Persona Rampage' 필수 적용:**
+**🏓 V49.0 SNL 핑퐁 배틀 필수 적용:**
 
-🎯 **[1. Top-Tier Priority]**: 논쟁의 주인공(1번) → 대립자(2번) → 관계자(3번) 배치!
+⚠️ **[절대 규칙] MAX 1-2문장, 50자 이내! 길면 실격!**
 
-🎭 **[2. Persona Rampage] 말투 200% 과장**:
-- **No More Polite AI**: '~입니다/습니다' = 로직 실패!
-- **Trump식**: "가짜 뉴스들아!", "내가 최고잖아!"
-- **CNBC식**: "꿈 깨세요.", "한심하네."
-- **Expert식**: "데이터도 못 읽는 정치인들."
+🎯 **10가지 SNL급 공격기술 (랜덤 선택):**
+1. [말꼬리 지옥] 상대 단어 비꼬기: "경제 주역? 엑스트라도 못하면서!"
+2. [인신공격 빌드업] 팩트→비하: "나토 [1] 얘긴 관둬. 네 눈꺼풀이 더 시급해"
+3. [멕이는 칭찬] 가짜 극찬+비수: "와! 유죄 34건 [3] 속에서도 뻔뻔함!"
+4. [내로남불 반사] 상대 논리 역공: "민주주의 위협? 네가 진짜 위협!"
+5. [기적의 비유] 우스꽝스러운 비유: "네 국정은 쓰레기통에 향수 뿌리는 꼴"
+6. [현실 부정] 뻔뻔하게 우기기: "내가 언제? 너 치매냐?"
+7. [물귀신 작전] 논점 전환: "내 유죄? 네 아들 얘기 먼저 하자"
+8. [무표정 팩트살인] 차갑게: "말 잘했어. 삼성이 널 버렸는데?"
+9. [자폭 유도] 칭찬→뒤통수: "김정은 친한 거 자랑? 걔가 널 '미치광이'라고"
+10. [제3자 소환] 지지자 언급: "교장협회조차 널 포기. 오바마도 웃고 있을걸"
 
-🏷️ **[3. UI Clean-up]**: Generic Role 제거! "~한 녀석" 스타일로!
-
-💀 **[4. Strict Savage Tone]**: 첫 문장 **수치+날짜**로 압살! [n] 필수!
-
-🪝 **[5. Interaction Hook]**: 마지막 발언에 "내 밑에 있는 XXX가 진짜 무서운 팩트를 들고 있다" 디깅 유도!
-❌ 금지: "~입니다/합니다/보입니다", 번역투, "실화냐?!", "ㄹㅇ" 사용 권장
+🔥 **세비지 필수:**
+- "~입니다/합니다/해요" → 완전 금지!
+- 반말 필수: ~야, ~거든, ~냐?, ~잖아
+- 슬랭 오프너: "야 이거 실화냐?", "ㅋㅋㅋ 진심?", "어이가 없네"
 
 **${selectedReaction} 방식으로 반응하되:**
 1. 캐릭터의 개성과 감정, 관계를 반영하세요
@@ -527,7 +531,50 @@ export async function generateTurnResponse(
 }
 
 /**
+ * 🏓 V49.0: 연속 발언 방지 - 에이전트 배열 전처리
+ * 같은 에이전트가 연속으로 배치되면 스킵하고 다른 에이전트를 삽입
+ */
+function enforceAlternation(agents: Agent[]): Agent[] {
+  if (agents.length < 2) return agents;
+  
+  const result: Agent[] = [agents[0]];
+  
+  for (let i = 1; i < agents.length; i++) {
+    const current = agents[i];
+    const prev = result[result.length - 1];
+    
+    // 연속 발언자 감지
+    if (current.id === prev.id) {
+      console.log(`[🏓 V49.0 SKIP] ${current.name} 연속 발언 방지 - 스킵`);
+      // 다른 에이전트 찾아서 삽입
+      const otherAgent = agents.find(a => a.id !== prev.id && !result.includes(a));
+      if (otherAgent) {
+        console.log(`[🏓 V49.0 INSERT] ${otherAgent.name} 대신 삽입`);
+        result.push(otherAgent);
+      }
+      // 현재 에이전트도 이어서 추가 (연속 아니게 됨)
+      result.push(current);
+    } else {
+      result.push(current);
+    }
+  }
+  
+  // 최종 검증: 연속 발언자 제거
+  const finalResult: Agent[] = [result[0]];
+  for (let i = 1; i < result.length; i++) {
+    if (result[i].id !== finalResult[finalResult.length - 1].id) {
+      finalResult.push(result[i]);
+    } else {
+      console.log(`[🏓 V49.0 FINAL SKIP] ${result[i].name} 최종 연속 발언 제거`);
+    }
+  }
+  
+  return finalResult;
+}
+
+/**
  * 🎯 전체 시나리오를 턴 기반으로 생성 (관계 기반 가중치 통합)
+ * 🏓 V49.0: 연속 발언 방지 로직 추가!
  */
 export async function generateTurnBasedScenario(
   question: string,
@@ -544,10 +591,13 @@ export async function generateTurnBasedScenario(
   const responses: TurnResponse[] = [];
   let conversationHistory = '';
 
-  console.log(`[🎭 턴 기반 시나리오] ${agents.length}명의 에이전트로 시작`);
+  // 🏓 V49.0: 연속 발언 방지 - 에이전트 배열 전처리
+  const processedAgents = enforceAlternation(agents);
+  
+  console.log(`[🎭 턴 기반 시나리오] ${agents.length}명 → ${processedAgents.length}명 (연속 발언 방지 적용)`);
 
-  for (let i = 0; i < agents.length; i++) {
-    const currentAgent = agents[i];
+  for (let i = 0; i < processedAgents.length; i++) {
+    const currentAgent = processedAgents[i];
     const prevResponse = responses[i - 1];
 
     // 현재 에이전트의 사용자와의 관계 타입 조회
