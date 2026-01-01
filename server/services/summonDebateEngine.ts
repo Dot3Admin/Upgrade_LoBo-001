@@ -39,6 +39,24 @@ const V46_CONFIG = {
   MAX_SENTENCES: 3,
   MAX_WORDS_PER_SENTENCE: 20,
   CITATION_PATTERN: /\[\d+\]/,
+  // 🔥 V46.0: 슬랭 오프너 화이트리스트 (언어별)
+  SLANG_OPENERS: {
+    ko: ['어이가 없네', '킹받네', 'ㅋㅋ', 'ㄹㅇ', '아니 진짜', 'Bruh', 'Lmao', '와', '헐'],
+    en: ['Lmao', 'Bruh', 'Bro', 'Oh please', 'Nah', 'Really?', 'Wow', 'Seriously?'],
+    ja: ['マジで', 'ちょっと', 'えー', 'ウケる', 'Bruh']
+  },
+  // 🔥 V46.0: 빈 턴 대체 폴백 (3문장 - opener/attack/closer 구조)
+  EMPTY_FALLBACK: {
+    ko: '어이가 없네. 영수증은 다 기록돼 있거든? 너나 잘하세요.',
+    en: 'Bruh. The receipts are all documented, you know? Couldn\'t be me.',
+    ja: 'マジで？ 記録は全部残ってるんだけど？ お前がやれよ。'
+  },
+  // 🔥 V46.0: 1-2문장 출력 시 보완용 closer (슬랭 톤 유지)
+  ROAST_CLOSERS: {
+    ko: ['너나 잘하세요.', '그래서요?', '킹받네.'],
+    en: ['Couldn\'t be me.', 'Just saying.', 'Receipts don\'t lie.'],
+    ja: ['お前がやれよ。', 'だからさ。', '記録は嘘つかない。']
+  }
 };
 
 /**
@@ -54,8 +72,11 @@ function enforceV46OutputRules(text: string, language: 'ko' | 'en' | 'ja'): {
   hasCitation: boolean;
   citationMidSentence: boolean;
 } {
-  if (!text || typeof text !== 'string') {
-    return { text: '', wasModified: true, sentenceCount: 0, hasCitation: false, citationMidSentence: false };
+  // 🔥 V46.0: 빈 턴 → 기본 폴백 3문장 삽입
+  if (!text || typeof text !== 'string' || text.trim().length === 0) {
+    const fallback = V46_CONFIG.EMPTY_FALLBACK[language] || V46_CONFIG.EMPTY_FALLBACK.en;
+    console.log(`[🔥 V46.0 FALLBACK] 빈 턴 → 기본 폴백 삽입: "${fallback}"`);
+    return { text: fallback, wasModified: true, sentenceCount: 3, hasCitation: false, citationMidSentence: false };
   }
 
   // 문장 분리 (한국어: .!? + 공백, 영어: 동일)
@@ -76,16 +97,15 @@ function enforceV46OutputRules(text: string, language: 'ko' | 'en' | 'ja'): {
     }, [])
     .filter(s => s.length > 0);
 
-  // 🔥 V46.0: 3문장 미만 → 패딩 처리
+  // 🔥 V46.0: 3문장 미만 → 로스트 closer로 패딩 (언어별 랜덤)
   const originalCount = sentences.length;
+  const closers = V46_CONFIG.ROAST_CLOSERS[language] || V46_CONFIG.ROAST_CLOSERS.en;
+  let closerIndex = 0;
   while (sentences.length < V46_CONFIG.MAX_SENTENCES && sentences.length > 0) {
-    // 패딩: 기본 종결어 추가 (언어별)
-    const padSentence = language === 'ko' 
-      ? '그게 진짜야?' 
-      : language === 'ja' 
-        ? 'マジで？'
-        : 'For real?';
+    // 로스트 closer로 패딩 (순환)
+    const padSentence = closers[closerIndex % closers.length];
     sentences.push(padSentence);
+    closerIndex++;
   }
 
   // 딱 3문장만 유지 (초과 시 절단)
@@ -103,24 +123,40 @@ function enforceV46OutputRules(text: string, language: 'ko' | 'en' | 'ja'): {
     return sentence;
   });
 
-  const finalText = processedSentences.join(' ');
-  const wasModified = originalCount !== V46_CONFIG.MAX_SENTENCES || finalText !== text;
+  // 🔥 V46.0: 슬랭 오프너 검증 및 자동 추가
+  const slangOpeners = V46_CONFIG.SLANG_OPENERS[language] || V46_CONFIG.SLANG_OPENERS.en;
+  const firstSentence = processedSentences[0] || '';
+  const hasSlangOpener = slangOpeners.some(slang => 
+    firstSentence.toLowerCase().startsWith(slang.toLowerCase()) ||
+    firstSentence.includes(slang)
+  );
+  
+  let finalSentences = [...processedSentences];
+  if (!hasSlangOpener && finalSentences.length > 0) {
+    // 기본 슬랭 프리픽스 추가
+    const defaultSlang = language === 'ko' ? '어이가 없네,' : language === 'ja' ? 'マジで,' : 'Bruh,';
+    finalSentences[0] = `${defaultSlang} ${finalSentences[0]}`;
+    console.log(`[🔥 V46.0 SLANG] 슬랭 오프너 추가: "${defaultSlang}"`);
+  }
+
+  const finalText = finalSentences.join(' ');
+  const wasModified = originalCount !== V46_CONFIG.MAX_SENTENCES || finalText !== text || !hasSlangOpener;
   const hasCitation = V46_CONFIG.CITATION_PATTERN.test(finalText);
   
   // 🔥 V46.0: 인용 위치 검증 - 두 번째 문장(핵심 타격)에 [n]이 있는지 확인
-  const citationMidSentence = processedSentences.length >= 2 
-    ? V46_CONFIG.CITATION_PATTERN.test(processedSentences[1])
+  const citationMidSentence = finalSentences.length >= 2 
+    ? V46_CONFIG.CITATION_PATTERN.test(finalSentences[1])
     : false;
 
   if (wasModified) {
-    const action = originalCount < V46_CONFIG.MAX_SENTENCES ? 'PAD' : 'TRUNCATE';
-    console.log(`[🔥 V46.0 ENFORCE] ${action}: ${originalCount}→${processedSentences.length} 문장`);
+    const action = originalCount < V46_CONFIG.MAX_SENTENCES ? 'PAD' : (originalCount > V46_CONFIG.MAX_SENTENCES ? 'TRUNCATE' : 'SLANG_ADD');
+    console.log(`[🔥 V46.0 ENFORCE] ${action}: ${originalCount}→${finalSentences.length} 문장`);
   }
 
   return {
     text: finalText,
     wasModified,
-    sentenceCount: processedSentences.length,
+    sentenceCount: finalSentences.length,
     hasCitation,
     citationMidSentence
   };
