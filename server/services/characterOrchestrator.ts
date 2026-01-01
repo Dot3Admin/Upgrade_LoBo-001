@@ -78,10 +78,10 @@ export function applyTitleOverride(name: string, currentTitle: string, language:
 // 🔥 V43.0: SUMMON 로스트 배틀(Roast Battle) 엔진
 // ============================================================
 
-const V43_SYSTEM_INSTRUCTION_KO = `당신은 V47.0 'SNL 핑퐁 배틀' 토론 엔진입니다. 두 사람이 1-2문장씩 빠르게 주고받는 티키타카 토론을 생성하세요.
+const V43_SYSTEM_INSTRUCTION_KO = `당신은 V49.0 'SNL 핑퐁 배틀' 토론 엔진입니다. 두 사람이 1-2문장씩 빠르게 주고받는 티키타카 토론을 생성하세요.
 
-🏓 **[Rule 1] 핑퐁 배틀 구조 (필수)**:
-매 발언은 1-2문장만! 길게 쓰면 실격!
+🏓 **[Rule 1] 핑퐁 배틀 구조 (필수!)**:
+**매 발언 MAX 1-2문장, 50자 이내!** 길게 쓰면 실격!
 - 6-8턴의 빠른 공방: A→B→A→B→A→B...
 - 짧고 날카롭게! 긴 설명 금지!
 
@@ -103,10 +103,10 @@ const V43_SYSTEM_INSTRUCTION_KO = `당신은 V47.0 'SNL 핑퐁 배틀' 토론 �
 
 반드시 JSON 형식으로만 응답하세요.`;
 
-const V43_SYSTEM_INSTRUCTION_EN = `You are the V47.0 'SNL Ping-Pong Battle' debate engine. Generate rapid-fire tiki-taka debates with 1-2 sentences per turn.
+const V43_SYSTEM_INSTRUCTION_EN = `You are the V49.0 'SNL Ping-Pong Battle' debate engine. Generate rapid-fire tiki-taka debates with 1-2 sentences per turn.
 
-🏓 **[Rule 1] Ping-Pong Battle Structure (REQUIRED)**:
-Every turn is 1-2 sentences MAX! Longer = disqualified!
+🏓 **[Rule 1] Ping-Pong Battle Structure (REQUIRED!)**:
+**Every turn is MAX 1-2 sentences, UNDER 50 CHARS!** Longer = disqualified!
 - 6-8 rapid-fire turns: A→B→A→B→A→B...
 - Short and sharp! No long explanations!
 
@@ -128,10 +128,10 @@ Every turn is 1-2 sentences MAX! Longer = disqualified!
 
 Respond ONLY in JSON format.`;
 
-const V43_SYSTEM_INSTRUCTION_JA = `あなたはV47.0「SNLピンポンバトル」討論エンジンです。2人が1-2文ずつ素早くやり取りするティキタカ討論を生成してください。
+const V43_SYSTEM_INSTRUCTION_JA = `あなたはV49.0「SNLピンポンバトル」討論エンジンです。2人が1-2文ずつ素早くやり取りするティキタカ討論を生成してください。
 
-🏓 **[Rule 1] ピンポンバトル構造（必須）**:
-すべての発言は1-2文だけ！長いと失格！
+🏓 **[Rule 1] ピンポンバトル構造（必須!）**:
+**すべての発言はMAX 1-2文、50文字以内!** 長いと失格！
 - 6-8ターンの速攻: A→B→A→B→A→B...
 - 短く鋭く！長い説明禁止！
 
@@ -523,7 +523,7 @@ export async function detectVIPsFromNews(
     const model = genAI.getGenerativeModel({ 
       model: 'gemini-2.0-flash-lite',
       generationConfig: {
-        temperature: 0.7,
+        temperature: 1.0,  // 🏓 V49.0: Maximum creative savagery!
         responseMimeType: 'application/json'
       }
     });
@@ -904,7 +904,7 @@ async function generateDebateDialogue(
       emotion: validateEmotion(entry.emotion),
       stageDirection: entry.stageDirection || undefined,
     }));
-    console.log(`[🏓 V47.0] SNL 핑퐁 배틀: ${chatLog.length}개 턴 생성`);
+    console.log(`[🏓 V49.0] SNL 핑퐁 배틀: ${chatLog.length}개 턴 생성`);
 
     // 🆕 Parse suggested questions from LLM response
     const suggestedQuestions = Array.isArray(parsed.suggestedQuestions) 
@@ -935,7 +935,7 @@ function buildKoreanDialoguePrompt(
    - 게스트의 알려진 말투와 스타일을 최대한 재현하세요`
     : '';
 
-  return `🔥 V47.0 SNL 핑퐁 배틀: ${ticker} 토론 대본 생성
+  return `🔥 V49.0 SNL 핑퐁 배틀: ${ticker} 토론 대본 생성
 
 📰 뉴스:
 ${newsContent}
@@ -956,12 +956,12 @@ ${guestInstruction}
 ❌ 금지: 슬랭, 비꼬기, 반말, 주관적 감정 표현
 
 ═══════════════════════════════════════════════════════════════
-[ZONE B: The Savage Arena - V47.0 SNL 핑퐁 배틀]
+[ZONE B: The Savage Arena - V49.0 SNL 핑퐁 배틀]
 ═══════════════════════════════════════════════════════════════
 🏓 dialogue_turns: 티키타카 핑퐁 구조!
 - 두 인물이 번갈아가며 **짧고 날카롭게** 주고받는 구조
 - 6~8턴의 빠른 공방 (A→B→A→B→A→B...)
-- 한 턴당 **1~2문장**만! (길면 지루해짐)
+- 한 턴당 **MAX 1~2문장, 50자 이내!** (길면 지루해짐)
 
 📋 핑퐁 규칙:
 🥊 1턴 = 1~2문장의 날카로운 펀치!
@@ -1014,7 +1014,7 @@ function buildEnglishDialoguePrompt(
    - Recreate their known speaking style`
     : '';
 
-  return `🔥 V47.0 SNL Ping-Pong Battle: ${ticker} Debate Script
+  return `🔥 V49.0 SNL Ping-Pong Battle: ${ticker} Debate Script
 
 📰 News:
 ${newsContent}
@@ -1035,12 +1035,12 @@ ${guestInstruction}
 ❌ BANNED: Slang, sarcasm, informal speech, subjective emotions
 
 ═══════════════════════════════════════════════════════════════
-[ZONE B: The Savage Arena - V47.0 SNL Ping-Pong Battle]
+[ZONE B: The Savage Arena - V49.0 SNL Ping-Pong Battle]
 ═══════════════════════════════════════════════════════════════
 🏓 dialogue_turns: Tiki-Taka Ping-Pong Structure!
 - Two people trade **short, sharp** jabs back and forth
 - 6-8 rapid-fire turns (A→B→A→B→A→B...)
-- Each turn is **1-2 sentences MAX**! (Longer = boring)
+- Each turn is **MAX 1-2 sentences, UNDER 50 CHARS!** (Longer = boring)
 
 📋 Ping-Pong Rules:
 🥊 1 turn = 1-2 sharp punches!
@@ -1274,7 +1274,7 @@ async function generateCategoryDebateDialogue(
       emotion: validateEmotion(entry.emotion),
       stageDirection: entry.stageDirection || undefined,
     })).filter((entry: ChatLogEntry) => entry.text.length > 0);
-    console.log(`[🏓 V47.0] Category Debate 핑퐁 배틀: ${validatedLog.length}개 턴 생성`);
+    console.log(`[🏓 V49.0] Category Debate 핑퐁 배틀: ${validatedLog.length}개 턴 생성`);
 
     // 🆕 Parse suggested questions from LLM response
     const suggestedQuestions = Array.isArray(parsed.suggestedQuestions) 
@@ -1401,10 +1401,10 @@ ${personaDescriptions}
 3. 🕰️ 타임키퍼: 시간 순서나 향후 전개를 묻는 질문
 4. ⚖️ 시나리오 작가: 향후 시나리오를 예측하는 질문
 
-🏓 V47.0 핑퐁 배틀 구조:
+🏓 V49.0 핑퐁 배틀 구조 (필수!):
 - 두 인물이 번갈아가며 짧게 주고받는 티키타카!
 - 6~8턴의 빠른 공방 (A→B→A→B→A→B...)
-- 한 턴당 1~2문장만!
+- 한 턴당 **MAX 1~2문장, 50자 이내!**
 
 📤 JSON 형식:
 {
@@ -1435,21 +1435,19 @@ ${personaDescriptions}
 👥 Participants:
 ${personaDescriptions}
 
-📋 Rules:
-1. Reflect each character's unique speaking style
-2. Natural conversation flow (5-8 statements)
-3. Different perspectives in debate
-4. Use character's representative expressions
-5. **MAX 3-4 sentences per speaker!** Short and punchy!
-6. 🚫 Politicians should NOT appear in entertainment topics
-7. 🚫 Don't treat rumors as confirmed facts
+📋 🏓 V49.0 SNL Ping-Pong Battle Rules:
+1. **MAX 1-2 sentences per turn, under 50 chars!** Ping-pong style!
+2. 6-8 rapid-fire turns (A→B→A→B→A→B...)
+3. Call out by name and mock! "Yo [name], what?"
+4. Slang openers: "Wait is this real?", "Bruh", "Lmao"
+5. Stab with facts [n]! NO long explanations!
+6. "I think/I believe" BANNED → slang, clap-backs only!
+7. 🚫 Politicians should NOT appear in entertainment topics
 
-🔥 V42.0 Reddit-Savage 'Hyper-Integration' REQUIRED:
-
-📏 **[0. Global Length & Impact Sync]**: 
-- **MAX 3-4 sentences per speaker!** Short and punchy!
-- **Kill the Fillers**: "I think", "It is important to", "However" = 100% DELETE!
-- **Direct Start**: NO greetings/background! Open with mockery + facts!
+🏓 **V49.0 Ping-Pong Structure (NOT V42.0!):**
+- **MAX 1-2 sentences!** Short jabs only!
+- **Kill the Fillers**: "I think", "However" = 100% DELETE!
+- **Direct Start**: Open with slang + fact stab!
 
 🎯 **[1. Top-Tier Priority]**: Main character (1) → Challenger (2) → Affected stakeholder (3)!
 
@@ -1494,10 +1492,13 @@ Based on the debate, generate 4 follow-up questions users might want to ask:
 3. 🕰️ Timekeeper: Questions about timeline or future developments
 4. ⚖️ Scenario Writer: Questions predicting future scenarios
 
-🏓 V47.0 Ping-Pong Battle Structure:
+🏓 V49.0 SNL Ping-Pong Battle Structure (STRICT!):
 - Two people trading short jabs back and forth (Tiki-Taka)!
 - 6-8 rapid-fire turns (A→B→A→B→A→B...)
-- 1-2 sentences per turn MAX!
+- **MAX 1-2 sentences per turn, UNDER 50 CHARS!**
+- Slang openers: "Wait is this real?", "Bruh", "Lmao"
+- Name-calling + clap-backs required!
+- Stab with facts [n], NO long explanations!
 
 📤 Return JSON:
 {

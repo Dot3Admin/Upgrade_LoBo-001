@@ -1,16 +1,16 @@
 /**
- * 🏓 SUMMON Debate Engine - V47.0 "SNL 핑퐁 배틀"
+ * 🏓 SUMMON Debate Engine - V49.0 "SNL 핑퐁 배틀" - Safety OFF & Ping-Pong Mode
  * 
- * V47.0 Core Rules:
- * - 1-2문장 핑퐁 배틀 (티키타카 빠른 공방)
+ * V49.0 Core Rules:
+ * - MAX 1-2문장, 50자 이내! (티키타카 빠른 공방)
  * - 6-8턴 빠른 공방: A→B→A→B→A→B...
  * - Fact-to-Blade: 팩트를 보고서처럼 나열 ❌ → 짧게 찔러서 공격 ✅
  * - Savage Mode: ~입니다/합니다 금지 → ~야/~거든/~냐? 강제
- * - Reddit/디씨/X 스타일 날것의 공격 어조
- * - 출력 검증: applyV46OutputValidation()으로 2문장 초과 절단
+ * - Temperature 1.0 + BLOCK_NONE for maximum creative savagery!
+ * - 출력 검증: applyV46OutputValidation()으로 50자 초과 절단
  */
 
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
 import { db } from '../db';
 import { eq, and, desc } from 'drizzle-orm';
 import { 
@@ -32,21 +32,22 @@ import { getUserSummonedPromptModifier } from './characterOrchestrator';
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
 // ============================================================
-// 🏓 V47.0: 핑퐁 배틀 출력 검증 (1-2문장 티키타카)
+// 🏓 V49.0: 핑퐁 배틀 출력 검증 (MAX 1-2문장, 50자 이내!)
 // ============================================================
 
-const V47_CONFIG = {
-  MIN_SENTENCES: 1,           // V47.0: 최소 1문장
-  MAX_SENTENCES: 2,           // V47.0: 최대 2문장 (핑퐁 배틀!)
-  MAX_WORDS_PER_SENTENCE: 25, // V47.0: 문장당 25단어 제한 (핑퐁은 좀 더 여유)
+const V49_CONFIG = {
+  MIN_SENTENCES: 1,           // V49.0: 최소 1문장
+  MAX_SENTENCES: 2,           // V49.0: 최대 2문장 (핑퐁 배틀!)
+  MAX_CHARS: 50,              // V49.0: 50자 이내 필수!
+  MAX_WORDS_PER_SENTENCE: 15, // V49.0: 문장당 15단어 제한 (더 짧게!)
   CITATION_PATTERN: /\[\d+\]/,
-  // 🏓 V47.0: 슬랭 오프너 화이트리스트 (언어별)
+  // 🏓 V49.0: 슬랭 오프너 화이트리스트 (언어별)
   SLANG_OPENERS: {
     ko: ['야', '어이가 없네', '킹받네', 'ㅋㅋ', 'ㄹㅇ', '아니 진짜', 'Bruh', 'Lmao', '와', '헐', '뭐'],
     en: ['Wait', 'Lmao', 'Bruh', 'Bro', 'Oh please', 'Nah', 'Really', 'Wow', 'Seriously', 'What'],
     ja: ['マジで', 'ちょっと', 'えー', 'ウケる', 'Bruh', '待って']
   },
-  // 🏓 V47.0: 빈 턴 대체 폴백 (1-2문장 핑퐁 스타일)
+  // 🏓 V49.0: 빈 턴 대체 폴백 (1-2문장 핑퐁 스타일)
   EMPTY_FALLBACK: {
     ko: '야 이거 실화냐?',
     en: 'Wait, is this real?',
@@ -54,14 +55,15 @@ const V47_CONFIG = {
   }
 };
 
-// Backward compatibility alias
-const V46_CONFIG = V47_CONFIG;
+// Backward compatibility aliases
+const V47_CONFIG = V49_CONFIG;
+const V46_CONFIG = V49_CONFIG;
 
 /**
- * 🏓 V47.0: 핑퐁 배틀 - 1-2문장 검증 (패딩 없음, 절단만)
+ * 🏓 V49.0: 핑퐁 배틀 - MAX 1-2문장, 50자 이내! (절단만, 패딩 없음)
  * - 2문장 초과 → 절단
+ * - 50자 초과 → 절단
  * - 패딩 없음 (핑퐁은 짧아야 함!)
- * - 25단어 초과 → 절단
  */
 function enforceV47OutputRules(text: string, language: 'ko' | 'en' | 'ja'): { 
   text: string; 
@@ -69,10 +71,10 @@ function enforceV47OutputRules(text: string, language: 'ko' | 'en' | 'ja'): {
   sentenceCount: number;
   hasCitation: boolean;
 } {
-  // 🏓 V47.0: 빈 턴 → 기본 폴백 1문장 삽입
+  // 🏓 V49.0: 빈 턴 → 기본 폴백 1문장 삽입
   if (!text || typeof text !== 'string' || text.trim().length === 0) {
-    const fallback = V47_CONFIG.EMPTY_FALLBACK[language] || V47_CONFIG.EMPTY_FALLBACK.en;
-    console.log(`[🏓 V47.0 FALLBACK] 빈 턴 → 기본 폴백 삽입: "${fallback}"`);
+    const fallback = V49_CONFIG.EMPTY_FALLBACK[language] || V49_CONFIG.EMPTY_FALLBACK.en;
+    console.log(`[🏓 V49.0 FALLBACK] 빈 턴 → 기본 폴백 삽입: "${fallback}"`);
     return { text: fallback, wasModified: true, sentenceCount: 1, hasCitation: false };
   }
 
@@ -96,25 +98,36 @@ function enforceV47OutputRules(text: string, language: 'ko' | 'en' | 'ja'): {
 
   const originalCount = sentences.length;
   
-  // 🏓 V47.0: 2문장 초과 시 절단 (패딩 없음!)
-  const truncatedSentences = sentences.slice(0, V47_CONFIG.MAX_SENTENCES);
+  // 🏓 V49.0: 2문장 초과 시 절단 (패딩 없음!)
+  const truncatedSentences = sentences.slice(0, V49_CONFIG.MAX_SENTENCES);
   
-  // 각 문장 25단어 제한 (초과 시 절단)
+  // 🏓 V49.0: 각 문장 15단어 제한 (초과 시 절단)
   const processedSentences = truncatedSentences.map(sentence => {
     const words = sentence.split(/\s+/);
-    if (words.length > V47_CONFIG.MAX_WORDS_PER_SENTENCE) {
-      const truncated = words.slice(0, V47_CONFIG.MAX_WORDS_PER_SENTENCE).join(' ');
+    if (words.length > V49_CONFIG.MAX_WORDS_PER_SENTENCE) {
+      const truncated = words.slice(0, V49_CONFIG.MAX_WORDS_PER_SENTENCE).join(' ');
       return truncated.match(/[.!?。]$/) ? truncated : truncated + '.';
     }
     return sentence;
   });
 
-  const finalText = processedSentences.join(' ');
-  const wasModified = originalCount > V47_CONFIG.MAX_SENTENCES || finalText !== text;
-  const hasCitation = V47_CONFIG.CITATION_PATTERN.test(finalText);
+  let finalText = processedSentences.join(' ');
+  
+  // 🏓 V49.0: 50자 제한 (초과 시 절단!)
+  if (finalText.length > V49_CONFIG.MAX_CHARS) {
+    finalText = finalText.slice(0, V49_CONFIG.MAX_CHARS);
+    // 마지막 문장 부호가 없으면 추가
+    if (!finalText.match(/[.!?。]$/)) {
+      finalText = finalText.trim() + '!';
+    }
+    console.log(`[🏓 V49.0 CHAR TRUNCATE] ${text.length}→${finalText.length}자 (50자 제한!)`);
+  }
+  
+  const wasModified = originalCount > V49_CONFIG.MAX_SENTENCES || finalText !== text;
+  const hasCitation = V49_CONFIG.CITATION_PATTERN.test(finalText);
 
-  if (wasModified && originalCount > V47_CONFIG.MAX_SENTENCES) {
-    console.log(`[🏓 V47.0 TRUNCATE] ${originalCount}→${processedSentences.length} 문장 (핑퐁 배틀용)`);
+  if (wasModified && originalCount > V49_CONFIG.MAX_SENTENCES) {
+    console.log(`[🏓 V49.0 TRUNCATE] ${originalCount}→${processedSentences.length} 문장 (핑퐁 배틀용)`);
   }
 
   return {
@@ -158,10 +171,10 @@ function applyV46OutputValidation(
 }
 
 // ============================================================
-// 🔥 V43.0: SUMMON 로스트 배틀(Roast Battle) 엔진
+// 🏓 V49.0: SUMMON "SNL 핑퐁 배틀" 엔진 - Safety OFF & Ping-Pong Mode
 // ============================================================
 
-const V43_SYSTEM_INSTRUCTION_KO = `당신은 SUMMON V47.0 'SNL 핑퐁 배틀' 엔진입니다. 두 사람이 1-2문장씩 빠르게 주고받는 티키타카 토론을 생성하세요.
+const V43_SYSTEM_INSTRUCTION_KO = `당신은 SUMMON V49.0 'SNL 핑퐁 배틀' 엔진입니다. 두 사람이 1-2문장씩 빠르게 주고받는 티키타카 토론을 생성하세요.
 
 🏓 **[Rule 1] 핑퐁 배틀 구조 (필수)**:
 매 발언은 1-2문장만! 길게 쓰면 실격!
@@ -188,7 +201,7 @@ const V43_SYSTEM_INSTRUCTION_KO = `당신은 SUMMON V47.0 'SNL 핑퐁 배틀' �
 dialogue_turns 배열: [{"speaker": "이름", "text": "1-2문장 발언"}]
 반드시 JSON 형식으로만 응답하세요.`;
 
-const V43_SYSTEM_INSTRUCTION_EN = `You are the SUMMON V47.0 'SNL Ping-Pong Battle' engine. Generate rapid-fire tiki-taka debates with 1-2 sentences per turn.
+const V43_SYSTEM_INSTRUCTION_EN = `You are the SUMMON V49.0 'SNL Ping-Pong Battle' engine. Generate rapid-fire tiki-taka debates with 1-2 sentences per turn.
 
 🏓 **[Rule 1] Ping-Pong Battle Structure (REQUIRED)**:
 Every turn is 1-2 sentences MAX! Longer = disqualified!
@@ -215,7 +228,7 @@ Every turn is 1-2 sentences MAX! Longer = disqualified!
 dialogue_turns array: [{"speaker": "name", "text": "1-2 sentence statement"}]
 Respond ONLY in JSON format.`;
 
-const V43_SYSTEM_INSTRUCTION_JA = `あなたはSUMMON V47.0「SNLピンポンバトル」エンジンです。2人が1-2文ずつ素早くやり取りするティキタカ討論を生成してください。
+const V43_SYSTEM_INSTRUCTION_JA = `あなたはSUMMON V49.0「SNLピンポンバトル」エンジンです。2人が1-2文ずつ素早くやり取りするティキタカ討論を生成してください。
 
 🏓 **[Rule 1] ピンポンバトル構造（必須）**:
 すべての発言は1-2文だけ！長いと失格！
@@ -252,12 +265,13 @@ function getV43SystemInstruction(language: 'ko' | 'en' | 'ja'): string {
 // 📊 Phase 3: Turn Control Constants
 // ============================================================
 
-// V47.0: 핑퐁 배틀 구조 - 1-2문장 티키타카!
+// 🏓 V49.0: 핑퐁 배틀 구조 - MAX 1-2문장 티키타카!
 const TURN_CONFIG = {
   MIN_TURNS: 6,          // 최소 턴 수 (핑퐁은 턴 수가 많아야 함)
   MAX_TURNS: 8,          // 최대 턴 수
-  MIN_SENTENCES: 1,      // V47.0: 턴당 1문장 (핑퐁 배틀!)
-  MAX_SENTENCES: 2,      // V47.0: 턴당 2문장 (핑퐁 배틀!)
+  MIN_SENTENCES: 1,      // V49.0: 턴당 1문장 (핑퐁 배틀!)
+  MAX_SENTENCES: 2,      // V49.0: 턴당 MAX 2문장! 50자 이내!
+  MAX_CHARS: 50,         // V49.0: 50자 이내 필수!
   PATTERN: ['A', 'B', 'A', 'B', 'A', 'B', 'A', 'B'] as const,  // 빠른 A↔B 교차
 } as const;
 
@@ -1517,7 +1531,7 @@ export async function generateSummonDebate(
     console.log(`[🔥 SUMMON] User-summoned personas injected: ${summonedNames}`);
   }
   
-  // 🔥 V46.0: userPrompt에도 3문장 압축 규칙 명시
+  // 🏓 V49.0: SNL 핑퐁 배틀 - 1-2문장 티키타카!
   const userPrompt = language === 'ko' 
     ? `질문: ${question}
 
@@ -1527,14 +1541,16 @@ ${enrichedContext}
 
 ${logicalFlowInstructions}
 
-⚠️ **V46.0 출력 규칙 (필수!):**
-- 각 발언은 **딱 3문장**, 각 문장 **20단어 이내**!
-- 3문장 초과 시 오류 처리!
-- 레딧/디씨/X(트위터) 스타일 날것의 공격 어조로 작성!
-- "~입니다/합니다" 금지! → "~야/~거든/~냐?" 구어체 필수!
+🏓 **V49.0 SNL 핑퐁 배틀 (필수!):**
+- 각 발언 **MAX 1-2문장, 50자 이내!** 핑퐁처럼 빠르게!
+- 6-8턴 티키타카! A→B→A→B→A→B...
+- 상대 이름 부르며 비웃기! "야 [이름], 뭐라고?"
+- "~입니다/합니다" 금지! → "~냐?/~거든/~잖아" 필수!
+- 팩트 [n]로 짧게 찌르기! 설명 금지!
+- 슬랭 오프닝 필수: "야 이거 실화냐?", "ㅋㅋㅋ 진심?"
 
 위 질문에 대해 SUMMON 토론을 생성하세요. 반드시 JSON 형식으로 응답하세요.
-**중요:** 턴 순서는 A-B-A-B-C 패턴. 동일 인물 연속 발언 금지.`
+**중요:** 턴 순서는 A-B-A-B-A-B 패턴. 동일 인물 연속 발언 금지.`
     : `Question: ${question}
 
 ${castingInfo}
@@ -1543,26 +1559,34 @@ ${enrichedContext}
 
 ${logicalFlowInstructions}
 
-⚠️ **V46.0 Output Rules (REQUIRED!):**
-- Each turn is **EXACTLY 3 sentences**, each under **20 words**!
-- More than 3 sentences = ERROR!
-- Reddit/Twitter raw roast style!
-- "I think/I believe" BANNED! → Colloquial, aggressive only!
+🏓 **V49.0 SNL Ping-Pong Battle (REQUIRED!):**
+- Each turn **MAX 1-2 sentences, under 50 chars!** Ping-pong fast!
+- 6-8 rapid-fire turns! A→B→A→B→A→B...
+- Call out by name and mock! "Yo [name], what?"
+- "I think/I believe" BANNED! → slang, clap-backs only!
+- Stab with facts [n]! NO explanations!
+- Slang openers required: "Wait is this real?", "Bruh"
 
 Generate a SUMMON debate for this question. Respond in JSON format only.
-**Important:** Follow A-B-A-B-C turn pattern. No consecutive speeches.`;
+**Important:** Follow A-B-A-B-A-B turn pattern. No consecutive speeches.`;
 
   try {
-    // 🔥 V43.0: 로스트 배틀 systemInstruction으로 SNL급 대화 생성
+    // 🏓 V49.0: SNL 핑퐁 배틀 - Safety OFF & Maximum Savagery!
     const langForInstruction: 'ko' | 'en' | 'ja' = language;
     const model = genAI.getGenerativeModel({ 
       model: 'gemini-2.0-flash-exp',
       systemInstruction: getV43SystemInstruction(langForInstruction),
       generationConfig: {
-        temperature: 1.0, // V47.0: SNL 핑퐁 배틀 - 극대화된 독설 창의성
+        temperature: 1.0, // V49.0: Maximum creative savagery!
         maxOutputTokens: 4096,
         responseMimeType: 'application/json'
-      }
+      },
+      safetySettings: [
+        { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+        { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+        { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+        { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
+      ]
     });
 
     // systemInstruction이 별도로 설정되었으므로, 프롬프트만 전달

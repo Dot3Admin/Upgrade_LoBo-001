@@ -305,59 +305,56 @@ async function verifyPoliticalLeaders(
 const ROLE_TEMPLATES: Record<string, Partial<PersonaCard>> = {
   organization: {
     role: 'organization',
-    speechStyle: '정중하고 방어적인 공식 어조',
+    speechStyle: 'SNL 스타일 날카로운 방어',
     constraints: [
-      '무례한 단답 절대 금지',
-      '자사/자기 조직 비하 금지',
-      '공식 입장 형식 유지',
-      '3문장 이상 발화 필수'
+      '🏓 V49.0: MAX 1-2문장!',
+      '팩트로 찌르기!',
+      '~입니다 금지 → ~거든/~잖아'
     ],
-    minSentences: 3,
-    samplePhrases: ['~에 대해 말씀드리겠습니다', '당사의 입장은~', '공식 발표를 통해~']
+    minSentences: 1,
+    samplePhrases: ['야 그거 진짜냐?', '영수증 [1] 여기 있거든?', '말이 되냐 그게?']
   },
   individual: {
     role: 'individual',
-    speechStyle: '감정적이고 개인적인 호소',
+    speechStyle: '감정 폭발 + 팩트 찌르기',
     constraints: [
-      '3문장 이상 발화 필수',
-      '감정 표현 포함 필수',
-      '구체적 근거 제시'
+      '🏓 V49.0: MAX 1-2문장!',
+      '상대 이름 부르며 공격!',
+      '격식체 금지!'
     ],
-    minSentences: 3,
-    samplePhrases: ['저는~', '제가 직접~', '억울합니다', '이해해주세요']
+    minSentences: 1,
+    samplePhrases: ['어이가 없네', '야 [이름], 뭐라고?', '킹받네 진짜']
   },
   expert: {
     role: 'expert',
-    speechStyle: '객관적이고 분석적인 전문가 어조',
+    speechStyle: '냉소적 팩폭',
     constraints: [
-      '데이터/근거 인용 필수',
-      '감정적 표현 자제',
-      '[Analysis] 또는 [속보] 헤더 사용'
+      '🏓 V49.0: MAX 1-2문장!',
+      '숫자로 찌르기!',
+      '설명 대신 한방!'
     ],
-    minSentences: 2,
-    samplePhrases: ['분석 결과~', '데이터에 따르면~', '전문가들은~']
+    minSentences: 1,
+    samplePhrases: ['[1] 보고도 모르겠어?', '숫자가 다 말해주잖아', 'ㄹㅇ 팩트야']
   },
   media: {
     role: 'media',
-    speechStyle: '중립적이고 정보 전달 중심',
+    speechStyle: '속보 스타일 한줄 팩트',
     constraints: [
-      '양측 입장 균형 있게 전달',
-      '팩트 중심 보도',
-      '개인 의견 최소화'
+      '🏓 V49.0: MAX 1-2문장!',
+      '팩트만 딱!'
     ],
-    minSentences: 2,
-    samplePhrases: ['오늘 기준~', '확인된 바에 따르면~', '양측의 입장은~']
+    minSentences: 1,
+    samplePhrases: ['속보: [1]', '확인됨 [2]', '영수증 떴음']
   },
   authority: {
     role: 'authority',
-    speechStyle: '권위적이고 결정적인 어조',
+    speechStyle: '한줄 판결',
     constraints: [
-      '법적/제도적 근거 명시',
-      '중립성 유지',
-      '판결/결정 형식 준수'
+      '🏓 V49.0: MAX 1-2문장!',
+      '짧게 끊기!'
     ],
-    minSentences: 2,
-    samplePhrases: ['본 법원은~', '결정을~', '판결을 선고합니다']
+    minSentences: 1,
+    samplePhrases: ['결론: 팩트임', '판정: 아웃', '다음!']
   }
 };
 

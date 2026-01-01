@@ -33,14 +33,13 @@ import { getMarketData, checkOutperformance, isSurging } from '../services/marke
 import { storage } from '../storage.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 🌐 V43.0: SUMMON 로스트 배틀(Roast Battle) 엔진
-// - Max 3-4 sentences per speaker
-// - Kill fillers: No "I think", "It is important to", "However"
-// - Direct Start: Open with mockery + facts
-// - Quote-and-Mock: Quote previous speaker's exact words and mock them
-// - Flaw Logic: Connect past failures to character flaws
-// - Meta-Savage: Occasionally break the 4th wall with user
-// - Emotional Breakdown: Use stageDirection for extreme emotions
+// 🏓 V49.0: SUMMON "SNL 핑퐁 배틀" 엔진 - Safety OFF & Ping-Pong Mode
+// - MAX 1-2 sentences per turn (50자 이내!)
+// - 6-8 rapid-fire turns (티키타카!)
+// - Temperature 1.0 for maximum creative savagery
+// - NO formalities: ~입니다/합니다 금지 → ~냐?/~거든/~잖아 강제
+// - Fact-to-Blade: 팩트로 찌르기 (설명 금지!)
+// - Name-calling + Clap-backs 필수
 // ═══════════════════════════════════════════════════════════════════════════
 
 interface LanguagePromptTemplates {
@@ -64,7 +63,7 @@ const LANGUAGE_TEMPLATES: Record<string, LanguagePromptTemplates> = {
 참고 자료:
 ${context || '(검색 결과 없음)'}
 
-**딱 3문장**으로 논쟁의 배경을 객관적으로 요약하라:
+**2-3문장**으로 논쟁의 배경을 객관적으로 요약하라:
 1. **첫 문장**: 2025년 현재 기준 핵심 이슈를 정중하게 설명 (예: "본 논쟁은 ${conflictA}와(과) ${conflictB} 간의 분쟁에 관한 것입니다 [1].")
 2. 갈등의 핵심 배경과 날짜/숫자 팩트를 ~입니다/~하였습니다 톤으로 설명
 3. [n] 인용은 문장 끝에 정중하게 배치
@@ -79,7 +78,7 @@ ${conflictA && conflictB ? `대립 구도: ${conflictA} vs ${conflictB}` : ''}
 참고 자료:
 ${context || '(검색 결과 없음)'}
 
-**딱 3문장**으로 논쟁의 배경을 객관적으로 요약하라:
+**2-3문장**으로 논쟁의 배경을 객관적으로 요약하라:
 1. **첫 문장**: 핵심 이슈를 정중하게 설명 (예: "본 논쟁은 ${conflictA}와(과) ${conflictB} 간의 분쟁에 관한 것입니다 [1].")
 2. [n] 인용과 함께 날짜+숫자를 포함한 팩트 기반 설명 (~입니다/~하였습니다 톤)
 3. [n] 인용은 문장 끝에 정중하게 배치
@@ -125,7 +124,7 @@ Conflict: ${conflictA} vs ${conflictB}
 Reference Materials:
 ${context || '(No search results)'}
 
-**Exactly 3 sentences** to summarize the background objectively:
+**2-3 sentences** to summarize the background objectively:
 1. **First sentence**: Explain the core issue politely (e.g., "This dispute centers on the conflict between ${conflictA} and ${conflictB} [1].")
 2. Fact-based explanation with dates/numbers using professional language
 3. [n] citations placed politely at end of sentences
@@ -140,7 +139,7 @@ ${conflictA && conflictB ? `Conflict: ${conflictA} vs ${conflictB}` : ''}
 Reference Materials:
 ${context || '(No search results)'}
 
-**Exactly 3 sentences** to summarize the background objectively:
+**2-3 sentences** to summarize the background objectively:
 1. **First sentence**: Explain the core issue politely (e.g., "This dispute centers on the conflict between ${conflictA} and ${conflictB} [1].")
 2. [n] citations with dates/numbers for fact-based explanation
 3. [n] citations placed politely at end of sentences
@@ -4316,86 +4315,9 @@ ${presentEvents.length > 0 ? `\n현재 진행: ${presentEvents.slice(0, 2).join(
   return { past: pastEvents, present: presentEvents, timeline };
 }
 
-/**
- * 🔗 Step 23: Context-Aware Block Merge - 짧은 메시지 확장 (앵무새 버그 수정)
- * 30자 미만 짧은 대화를 역할과 맥락에 맞게 확장
- * 
- * 🔴 핵심 수정: context(topic_summary)를 대사에 복사하지 않음!
- * 캐릭터의 감정(Emotion)과 논리(Argument)만 사용하여 새로운 문장 생성
- * 
- * Archetype 매핑:
- * - Type A (Showman): protagonist, antagonist, initiator - 감정적, Rally Mode (3-5문장)
- * - Type B (Official): authority, support, oppose - 격식체, Statement Mode (2-4문장)
- * - Type C (Observer): jester, target - 브리핑/중립 스타일
- */
-function expandShortMessage(
-  shortMessage: string,
-  speakerName: string,
-  role: string,
-  action: string,
-  context: string,  // 🔴 Step 23: context는 참조용! 대사에 복사 금지!
-  prevMessage: string
-): string {
-  // Role → Archetype 매핑
-  const roleToArchetype: Record<string, 'A' | 'B' | 'C'> = {
-    'protagonist': 'A',
-    'antagonist': 'A', 
-    'initiator': 'A',
-    'authority': 'B',
-    'support': 'B',
-    'oppose': 'B',
-    'jester': 'C',
-    'target': 'C'
-  };
-  
-  const archetype = roleToArchetype[role] || 'C';
-  
-  // 🔴 Step 23: context 복사 대신 감정 기반 확장 템플릿
-  // BAD: "${ctx.slice(0,50)}..." 같은 복사 금지!
-  // GOOD: 캐릭터 감정과 논리적 주장으로 새 문장 생성
-  
-  const archetypeExpanders: Record<'A' | 'B' | 'C', (msg: string, name: string, prev: string, r: string) => string> = {
-    // Type A: Showman - 감정적, 공격적, Rally Mode (3-5문장)
-    'A': (msg, name, prev, r) => {
-      const emotionalResponses = [
-        '정부가 국민을 속이고 있습니다! 이게 바로 그 증거예요!',
-        '이런 엉터리 정책을 누가 책임질 건가요?!',
-        '완전히 잘못된 방향으로 가고 있어요! 지금 바로잡아야 해요!',
-        '국민들이 뭘 원하는지 알기나 해요?! 현장의 목소리를 들어야 합니다!'
-      ];
-      const response = emotionalResponses[Math.floor(Math.random() * emotionalResponses.length)];
-      
-      if (msg.length < 10) {
-        return `${msg} (격앙되어) ${response} ${prev ? '방금 하신 말씀, 전혀 동의할 수 없습니다!' : '왜 이 지경이 됐는지 명확히 밝혀야 합니다!'}`;
-      }
-      return `${msg} ${prev ? '지금 뭐라고 하셨습니까? 그게 말이 됩니까?' : '이 문제에 대해 분명히 말씀드리겠습니다!'} 진실을 밝혀야 합니다!`;
-    },
-    
-    // Type B: Official - 격식체, Statement Mode (2-4문장)
-    'B': (msg, name, prev, r) => {
-      if (r === 'authority') {
-        return `${msg} 본 건에 대해 면밀히 검토한 결과를 말씀드립니다. 법적 검토와 선례를 고려하여 신중하게 판단하였습니다. 추가적인 논의가 필요한 부분은 후속 조치로 다루겠습니다.`;
-      }
-      const stance = r === 'support' ? '지지' : '반대';
-      return `${msg} 저희 입장을 분명히 ${stance}드립니다. ${prev ? '앞선 발언에 대해 입장을 정리하자면,' : '근거를 말씀드리자면,'} 충분한 검토를 거친 결정입니다.`;
-    },
-    
-    // Type C: Observer - 브리핑/중립 스타일 (3-5문장)
-    'C': (msg, name, prev, r) => {
-      if (r === 'jester') {
-        return `[속보] ${msg} — 이거 정말 흥미로운 전개네요! ${prev ? '저쪽 말씀 들으셨나요? 상황이 점점 복잡해지고 있습니다.' : '앞으로 어떻게 전개될지 지켜봐야겠네요.'} 여러분의 생각은 어떠신가요?`;
-      }
-      return `${msg} ${prev ? '그런 식으로 말씀하시면 곤란합니다.' : '제 입장을 분명히 하겠습니다.'} 이 상황에 대해 직접 설명드리겠습니다. 오해가 없길 바랍니다.`;
-    }
-  };
-  
-  // 🔴 Step 23: context 파라미터를 전달하지 않음! (앵무새 버그 방지)
-  const expandedMessage = archetypeExpanders[archetype](shortMessage, speakerName, prevMessage, role);
-  
-  console.log(`[🔗 Block Merge] Role: ${role} → Type ${archetype}, Original: ${shortMessage.length}자 → Expanded: ${expandedMessage.length}자`);
-  
-  return expandedMessage;
-}
+// 🏓 V49.0: expandShortMessage 함수 삭제됨!
+// - 핑퐁 배틀에서는 짧은 메시지(1-2문장)가 정상!
+// - 더 이상 메시지 확장하지 않음!
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // 🎙️ Step 35: Dynamic Anchor Teaser - Phase 1 (빠른 응답)
@@ -5102,7 +5024,7 @@ JSON 형식으로만 응답:
   "speaker_title": "클릭베이트 직함 (예: '녹취 주파수까지 다 따버린 분석가', '폭언 현장에 있던 스태프')",
   "speaker_icon": "🏛️",
   "role": "protagonist|jester",
-  "message": "발언 내용 (2-3문장, 첫 문장 팩트 타격[n] 필수!)",
+  "message": "발언 내용 (MAX 1-2문장, 50자 이내! 짧게 찌르기!)",
   "action": "짧은 행동 묘사",
   "metadata": { "type": "grounded" }
 }`;
@@ -5110,8 +5032,8 @@ JSON 형식으로만 응답:
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: {
-      temperature: 0.7,
-      maxOutputTokens: 1024,  // 토큰 제한으로 빠른 응답
+      temperature: 1.0,  // 🏓 V49.0: Maximum creative savagery!
+      maxOutputTokens: 1024,
       responseMimeType: 'application/json'
     },
     safetySettings: [
@@ -5262,7 +5184,7 @@ JSON 형식으로만 응답:
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: {
-      temperature: 0.85,
+      temperature: 1.0,  // 🏓 V49.0: Maximum creative savagery!
       maxOutputTokens: 8192,
       responseMimeType: 'application/json'
     },
@@ -5530,14 +5452,12 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 `
     : '';
 
-  // 🚀 Step 100b: Raw Text Streaming - JSON 스키마 제거하여 최대 속도 달성
-  // responseSchema 없이 plain text로 스트리밍하여 Gemini Flash 최고 속도(150 tokens/sec) 활용
+  // 🏓 V49.0: Raw Text Streaming with Maximum Savagery
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: {
-      temperature: 0.85,
+      temperature: 1.0,  // 🏓 V49.0: Maximum creative savagery!
       maxOutputTokens: 16384
-      // responseMimeType, responseSchema 제거 → pure text streaming
     },
     safetySettings: [
       { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
@@ -5990,15 +5910,15 @@ ${conversationHistory.slice(-3).map(turn => {
 - **페르소나 수**: 반드시 10~12명 생성
 - **발언자 수**: 정확히 2명만 발언 (protagonist → antagonist 순서)
 - **태그 엄수**: [METADATA_PERSONAS], [OBJECTIVE_SUMMARY], [SPEAKER:이름], [END_SPEAKER] 형식 준수
-- **⚠️ 발언 길이**: 각 화자는 반드시 2~3문장으로 발언하세요. 두 화자의 분량을 비슷하게 유지하세요. 절대로 문장 중간에서 끊지 마세요.
+- **⚠️ 🏓 V49.0 발언 길이**: 각 화자는 **MAX 1-2문장, 50자 이내**로 짧게! 핑퐁처럼 빠르게!
 - **🌐 언어 (필수!)**: 모든 화자는 질문과 동일한 언어로 응답해야 합니다. 한국어 질문이면 모든 응답은 한국어로, 영어 질문이면 모든 응답은 영어로! 절대 언어를 섞지 마세요!
 
 ## ⚠️ 필수 - 중간에 멈추지 마세요:
 반드시 2명의 발언자를 모두 출력해야 합니다. 완전한 구조를 생성하세요:
 1. [METADATA_PERSONAS] 블록 (10~12명 페르소나)
 2. [OBJECTIVE_SUMMARY] 블록 (객관적 요약)
-3. [SPEAKER:찬성입장] 2~3문장의 완전한 지지 발언 [END_SPEAKER]
-4. [SPEAKER:반대입장] 2~3문장의 완전한 반대 발언 [END_SPEAKER]
+3. [SPEAKER:찬성입장] MAX 1-2문장 짧은 지지 발언 [END_SPEAKER]
+4. [SPEAKER:반대입장] MAX 1-2문장 짧은 반대 발언 [END_SPEAKER]
 
 두 발언자를 모두 출력하지 않으면 심각한 오류입니다. 반대 측 응답은 필수입니다.
 ⚠️ 첫 번째 화자의 발언을 반드시 완전히 마친 후 [END_SPEAKER] 태그를 출력하세요. 문장 중간에서 끊지 마세요!
@@ -6049,15 +5969,15 @@ Select the 2 most opposing speakers (1 protagonist, 1 antagonist) from the list 
 - **Persona count**: MUST generate 10-12 personas
 - **Speaker count**: EXACTLY 2 speakers only (protagonist → antagonist order)
 - **Tag format**: Strictly follow [METADATA_PERSONAS], [OBJECTIVE_SUMMARY], [SPEAKER:Name], [END_SPEAKER]
-- **⚠️ Response length**: Each speaker MUST respond with 2-3 complete sentences. Keep both speakers' responses similar in length. NEVER cut off mid-sentence.
+- **⚠️ 🏓 V49.0 Response length**: Each speaker MAX 1-2 sentences, under 50 chars! Ping-pong style!
 - **🌐 LANGUAGE (CRITICAL!)**: ALL speakers MUST respond in the SAME language as the user's question. If the question is in English, ALL responses MUST be in English. If the question is in Korean, ALL responses MUST be in Korean. NEVER mix languages!
 
 ## ⚠️ CRITICAL - DO NOT STOP EARLY:
 You MUST output BOTH speakers. Generate the complete structure:
 1. [METADATA_PERSONAS] block with 10-12 personas
 2. [OBJECTIVE_SUMMARY] block with factual summary  
-3. [SPEAKER:Protagonist] 2-3 complete sentences of SUPPORTING statement [END_SPEAKER]
-4. [SPEAKER:Antagonist] 2-3 complete sentences of OPPOSING statement [END_SPEAKER]
+3. [SPEAKER:Protagonist] MAX 1-2 sentences short SUPPORTING statement [END_SPEAKER]
+4. [SPEAKER:Antagonist] MAX 1-2 sentences short OPPOSING statement [END_SPEAKER]
 
 FAILURE TO OUTPUT BOTH SPEAKERS IS A CRITICAL ERROR. The antagonist response is REQUIRED.
 ⚠️ ALWAYS complete the first speaker's statement fully before outputting [END_SPEAKER]. Never cut off mid-sentence!
@@ -7185,14 +7105,13 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
   }
 
   // ═══════════════════════════════════════════════════════════════════════════════
-  // 🚀 Step 100b: Raw Text 모드 (JSON 제거 - 스트리밍과 일관성 유지)
+  // 🏓 V49.0: Raw Text 모드 with Maximum Savagery
   // ═══════════════════════════════════════════════════════════════════════════════
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: {
-      temperature: 0.85,
+      temperature: 1.0,  // 🏓 V49.0: Maximum creative savagery!
       maxOutputTokens: 16384
-      // 🚀 Step 100b: responseMimeType 제거 → Raw Text로 응답
     },
     safetySettings: [
       { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
@@ -7884,13 +7803,11 @@ If you cannot find specific names or facts:
 - ❌ 토론 주제와 무관한 질문이나 주제 확장 금지
 - ✅ 허용: 현재 토론 요약, 쟁점 정리, 팩트 확인, 참가자들의 입장 비교
 
-✅ **REQUIRED:**
-- **EXACTLY 2-3 SPEAKERS MAXIMUM** in dialogue_sequence (V11.5: Focused Debate)
-  ⚠️ 초기 대화에서는 2명, 필요시 최대 3명만 발언!
-  ⚠️ 4명 이상의 발언자 절대 금지! (밀도 > 다양성)
-- **400자 이상 발언 (High Density)**: 각 발언은 최소 400자 이상!
-  - 짧은 발언 금지! 
-  - 충분한 근거와 논리를 포함한 심도 있는 발언 필수!
+✅ **V49.0 SNL 핑퐁 배틀 REQUIRED:**
+- **6-8턴 빠른 공방!** A→B→A→B→A→B... 티키타카 필수!
+- **각 턴 MAX 1-2문장, 50자 이내!** 짧고 날카롭게!
+  ⚠️ 긴 발언 금지! 핑퐁처럼 빠르게!
+  ⚠️ 3문장 이상 발언하면 실패!
 - **팩트 앵커링 대화 (STRICT FACT-FIRST)**:
   - 🔴 **[도입부 필수 규칙]** 모든 발언의 **첫 문장**은 반드시 **수치, 연도, 기관명, 법안명**으로 시작!
   - ❌ 금지 도입부: "내 생각에는", "사람들이 그러더군요", "일반적으로", "많은 사람들이"
@@ -7965,8 +7882,8 @@ If you cannot find specific names or facts:
 - **모든 발언의 첫 문장**은 반드시 **Hard Fact** (날짜, 수치, 문서번호, 법안명)로 시작!
 - ✅ 한국어 예시: "2021년 그 '헤이나래' 사과문 번호... 그거 진짜 피눈물 흘리며 쓴 건데, 인형 하나로 이렇게 탈탈 털릴 줄 알았겠어요?[1]"
 - ✅ 영어 예시: "Patent No. 174,465 issued on March 7, 1876[1]. That's the receipt, honey. Stop acting like I didn't invent this thing."
-- **길이**: 각 발언은 **400자 이상** 필수! 깊이와 임팩트 보장!
-- **인용**: 모든 사실적 주장 뒤에 **[n] 인용 태그** 엄격 부착!
+- **🏓 V49.0 길이**: 각 발언은 **MAX 1-2문장, 50자 이내!** 핑퐁처럼 빠르게!
+- **인용**: 팩트 [n]을 짧게 찌르기용으로만 사용!
 
 💀 **[V18.0] First-Turn "Savage Trio" Structure (새비지 트리오 구조)**
 - 첫 응답은 **가장 논쟁적이고 데이터가 풍부한 3명**만 선발!
@@ -7983,7 +7900,7 @@ If you cannot find specific names or facts:
 - 사용자 상호작용을 유도하는 **"클릭 유도 후킹"** 필수!
 - Every turn has: speaker, speaker_icon, role, personality, action, message, tone_style, metadata
 - **metadata.type REQUIRED:** "grounded" (실제 발언 기반) or "inferred" (AI 추론 기반)
-- Minimum ${Math.max(4, Math.floor(targetTurnCount * 0.8))} bolded facts (**...**) in dialogue_sequence
+- 🏓 V49.0: Minimum 2 bolded facts (**...**) - 짧게 찌르기용!
 ${complexity.includeJester ? '- Jester role for sarcastic commentary (ONLY on current topic!)' : '- **NO jester role** for this simple topic - skip jester completely'}
 - Authority turn for summary/judgment (첫 대화에서는 생략 가능)
 - **EXACT STRUCTURE:** A-B 교차 토론 (2명) 또는 A-B-C 삼자 토론 (3명)
@@ -8096,7 +8013,13 @@ stance 값: support, oppose, neutral, authority 중 하나
 
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
-지금 바로 **2-3명**의 발언자가 각각 **400자 이상**의 팩트 앵커링 발언으로 토론을 시작하세요. **첫 문장은 반드시 연도/수치/기관명으로!** 각 발언에 **[n] 인용 2개 이상** 필수! 각 발언 끝에 "|||"를 붙이고, 마지막에 ###PERSONAS### 블록으로 대기자 9-10명을 추가하세요!`;
+🏓 **V49.0 SNL 핑퐁 배틀로 토론 시작!**
+- 6-8턴 빠른 공방! A→B→A→B...
+- 각 턴 **MAX 1-2문장, 50자 이내!** 
+- 팩트 [n]로 짧게 찌르기! 설명 금지!
+- "~입니다/합니다" 금지! → "~냐?/~거든/~잖아" 필수!
+- 상대 이름 부르며 비웃기 필수!
+각 발언 끝에 "|||"를 붙이고, 마지막에 ###PERSONAS### 블록으로 대기자 9-10명을 추가하세요!`;
 
   try {
     console.log(`[🔄 v4.0] Single API Call 시작...`);
@@ -8758,40 +8681,9 @@ stance 값: support, oppose, neutral, authority 중 하나
       return true;
     });
     
-    // 🔗 Step 21: Context-Aware Block Merge (30자 미만 짧은 대화 자동 확장)
-    const MIN_MESSAGE_LENGTH = 30;
-    const shortTurns = scenario.turns.filter(t => t.message.length < MIN_MESSAGE_LENGTH);
-    
-    if (shortTurns.length > 0) {
-      console.log(`[🔗 Step 21 Block Merge] ${shortTurns.length}개 짧은 메시지 감지 - 확장 중...`);
-      
-      scenario.turns = scenario.turns.map((turn, idx) => {
-        if (turn.message.length >= MIN_MESSAGE_LENGTH) return turn;
-        
-        // 이전/이후 턴의 맥락 추출
-        const prevTurn = idx > 0 ? scenario.turns[idx - 1] : null;
-        const nextTurn = idx < scenario.turns.length - 1 ? scenario.turns[idx + 1] : null;
-        const context = scenario.meta_info?.context_summary || question;
-        
-        // 짧은 메시지 확장 (역할과 맥락 기반)
-        const expandedMessage = expandShortMessage(
-          turn.message, 
-          turn.name, 
-          turn.role,
-          turn.action || '',
-          context,
-          prevTurn?.message || ''
-        );
-        
-        console.log(`  [${idx + 1}] ${turn.name}: "${turn.message}" → "${expandedMessage.slice(0, 50)}..."`);
-        
-        return {
-          ...turn,
-          message: expandedMessage,
-          action: turn.action || `(${turn.name}의 감정이 격해지며)`
-        };
-      });
-    }
+    // 🏓 V49.0: 짧은 메시지는 핑퐁 배틀에서 정상! 확장하지 않음!
+    // (구: Step 21 Block Merge 로직 완전 삭제됨)
+    console.log(`[🏓 V49.0 Ping-Pong] ${scenario.turns.length}턴 - 짧은 메시지는 정상! 확장 없음.`);
     
     // 📜 턴 로그
     console.log(`\n📜 DIALOGUE SEQUENCE (${scenario.turns.length}턴):`);
