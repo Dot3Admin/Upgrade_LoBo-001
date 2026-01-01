@@ -33,13 +33,12 @@ import { getMarketData, checkOutperformance, isSurging } from '../services/marke
 import { storage } from '../storage.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 🏓 V49.0: SUMMON "SNL 핑퐁 배틀" 엔진 - Safety OFF & Ping-Pong Mode
+// 🏓 V49.0: SUMMON "SNL 핑퐁 배틀" - Attack-Logic-Chain
+// - MIN 4-TURN A→B→A→B structure (dialogue_turns에 4개+ 필수!)
 // - MAX 1-2 sentences per turn (50자 이내!)
-// - 6-8 rapid-fire turns (티키타카!)
 // - Temperature 1.0 for maximum creative savagery
+// - Attack-Logic-Chain: MOCK → STAB [n] → TAUNT
 // - NO formalities: ~입니다/합니다 금지 → ~냐?/~거든/~잖아 강제
-// - Fact-to-Blade: 팩트로 찌르기 (설명 금지!)
-// - Name-calling + Clap-backs 필수
 // ═══════════════════════════════════════════════════════════════════════════
 
 interface LanguagePromptTemplates {
@@ -91,27 +90,30 @@ ${context || '(검색 결과 없음)'}
     critic: '저격수',
     noSearchResults: '(검색 결과 없음)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🏓 **[V49.0 SNL 핑퐁 배틀 - 티키타카 토론]**
+🏓 **[V49.0 SNL 핑퐁 배틀 - Attack-Logic-Chain]**
 ⚠️ 당사자: ${protagonists} (${conflictA} vs ${conflictB})
 
-🏓 **[핑퐁 구조 필수!]**
-- 6-8턴 빠른 공방! A→B→A→B→A→B...
-- **각 턴 MAX 1-2문장, 50자 이내!** 짧고 날카롭게!
+🔴 **[4턴 최소 - 물리적 강제!]**
+- dialogue_turns 배열에 **반드시 4개 이상**!
+- ❌ 2-3턴 = 실패! ✅ 4턴 이상 = 성공!
+- 구조: A→B→A→B (필수)
 
-🥊 **[시작은 슬랭으로]**
-"야 이거 실화냐?", "ㅋㅋㅋ 진심?", "어이가 없네", "Bruh"
+🔴 **[MAX 1-2문장, 50자 이내!]**
+- 각 발언 50자 초과 = 실패!
 
-💀 **[Fact-to-Blade]** 팩트는 짧게 찌르기!
-❌ "2025년 9월에 성희롱 사건이 있었다"
-✅ "9월에 영수증 [3] 뜬 거 잊었어?"
+🔴 **[Attack-Logic-Chain: 3단 공격]**
+1. MOCK (비웃기): "야 실화냐?", "ㅋㅋ 진심?"
+2. STAB (팩트 찌르기): 증거 [n]으로 찌르기!
+3. TAUNT (조롱 반문): "이게 변명이야?"
 
-🔥 **[격식체 파괴]**
-- "~입니다/합니다/해요" → 금지! 
-- 강제: ~야, ~거든, ~냐?, ~잖아
+❌ **격식체 완전 금지!** ~입니다, ~합니다, ~해요, ~네요, ~시죠
+✅ **반말만!** ~냐?, ~거든, ~잖아, ~야
 
-🎭 **[핑퐁 응수]**
-- 상대 말 받아치기! "뭐? 그게 변명이야?"
-- 실명 부르기! "야 [이름], 방금 뭐라 했어?"`,
+🔥 **Few-Shot 예시:**
+턴1 (${conflictA}): "야 이거 실화냐? [1] 영수증 있잖아!"
+턴2 (${conflictB}): "ㅋㅋ 진심? 네 [2] 얘기나 해봐!"
+턴3 (${conflictA}): "영수증? 여기 [3] 있는데? 증거 대봐!"
+턴4 (${conflictB}): "증거? 네 [4] 먼저 해명해!"`
   },
   en: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] Write a concise news briefing.
@@ -150,27 +152,30 @@ ${context || '(No search results)'}
     critic: 'Sniper',
     noSearchResults: '(No search results)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🏓 **[V49.0 SNL Ping-Pong Battle - Tiki-Taka Debate]**
+🏓 **[V49.0 SNL Ping-Pong Battle - Attack-Logic-Chain]**
 ⚠️ Stakeholders: ${protagonists} (${conflictA} vs ${conflictB})
 
-🏓 **[Ping-Pong Structure REQUIRED!]**
-- 6-8 rapid-fire turns! A→B→A→B→A→B...
-- **MAX 1-2 sentences per turn, UNDER 50 CHARS!** Short and sharp!
+🔴 **[4-TURN MINIMUM - MANDATORY!]**
+- dialogue_turns array MUST have **4+ entries**!
+- ❌ 2-3 turns = FAIL! ✅ 4+ turns = SUCCESS!
+- Structure: A→B→A→B (required)
 
-🥊 **[Start with Slang]**
-"Wait is this real?", "Lmao", "Bruh", "You can't be serious"
+🔴 **[MAX 1-2 sentences, UNDER 50 CHARS!]**
+- Each turn over 50 chars = FAIL!
 
-💀 **[Fact-to-Blade]** Stab with facts briefly!
-❌ "In September 2025, there was a harassment incident"
-✅ "Forgot that receipt [3] from September?"
+🔴 **[Attack-Logic-Chain: 3-Step Attack]**
+1. MOCK: "Bruh", "Lmao", "You can't be serious"
+2. STAB: Fact [n] as weapon!
+3. TAUNT: "That's your excuse?"
 
-🔥 **[Kill Formality]**
-- BANNED: "I think", "It appears", "However"
-- FORCE: slang, clap-backs, attitude!
+❌ **FORMAL LANGUAGE BANNED!** "I believe", "However", "Indeed"
+✅ **SLANG ONLY!** Bruh, Lmao, Deadass, receipts
 
-🎭 **[Ping-Pong Clap-backs]**
-- Counter their words! "What? That's your excuse?"
-- Call out by name! "Yo [name], what did you just say?"`,
+🔥 **Few-Shot Example:**
+Turn1 (${conflictA}): "Bruh, you forgot [1] already?"
+Turn2 (${conflictB}): "Lmao, your receipt [2] is worse!"
+Turn3 (${conflictA}): "Receipt? Check [3], it's right here!"
+Turn4 (${conflictB}): "Proof? Explain your [4] first!"`
   },
   ja: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] 簡潔なニュースブリーフィングで書け。
@@ -209,27 +214,30 @@ ${context || '(検索結果なし)'}
     critic: 'スナイパー',
     noSearchResults: '(検索結果なし)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🏓 **[V49.0 SNLピンポンバトル - ティキタカ討論]**
+🏓 **[V49.0 SNLピンポンバトル - Attack-Logic-Chain]**
 ⚠️ 当事者: ${protagonists} (${conflictA} vs ${conflictB})
 
-🏓 **[ピンポン構造必須！]**
-- 6-8ターンの速攻! A→B→A→B→A→B...
-- **各ターンMAX 1-2文、50文字以内！** 短く鋭く！
+🔴 **[4ターン最低 - 物理的強制！]**
+- dialogue_turns配列に**必ず4つ以上**！
+- ❌ 2-3ターン = 失敗！ ✅ 4ターン以上 = 成功！
+- 構造: A→B→A→B (必須)
 
-🥊 **[スラングで始める]**
-「マジかよ」「草」「え、本気で言ってる？」
+🔴 **[MAX 1-2文、50文字以内！]**
+- 各発言50文字超過 = 失敗！
 
-💀 **[Fact-to-Blade]** ファクトは短く刺せ！
-❌「2025年9月にハラスメント事件があった」
-✅「9月のレシート[3]忘れた？」
+🔴 **[Attack-Logic-Chain: 3段攻撃]**
+1. MOCK (嘲笑): 「マジかよ」「草」
+2. STAB (ファクト刺し): 証拠 [n] で刺せ！
+3. TAUNT (挑発): 「それが言い訳？」
 
-🔥 **[敬語破壊]**
-- 「〜です/ます」→ 禁止！
-- 強制: 〜だろ、〜じゃね、〜かよ
+❌ **敬語完全禁止！** 〜です、〜ます、〜ですね
+✅ **タメ口のみ！** 〜だろ、〜じゃね、〜かよ
 
-🎭 **[ピンポン応酬]**
-- 相手の言葉を返せ！「は？それが言い訳？」
-- 実名で呼べ！「おい[名前]、今なんて言った？」`,
+🔥 **Few-Shot例:**
+ターン1 (${conflictA}): 「マジかよ、[1]忘れた？」
+ターン2 (${conflictB}): 「草、お前の[2]はどうなの？」
+ターン3 (${conflictA}): 「証拠？ここに[3]あるじゃん！」
+ターン4 (${conflictB}): 「証拠？お前の[4]説明しろ！」`
   },
 };
 
@@ -7792,53 +7800,69 @@ If you cannot find specific names or facts:
 - ❌ 토론 주제와 무관한 질문이나 주제 확장 금지
 - ✅ 허용: 현재 토론 요약, 쟁점 정리, 팩트 확인, 참가자들의 입장 비교
 
-✅ **V49.0 SNL 핑퐁 배틀 REQUIRED:**
-- **6-8턴 빠른 공방!** A→B→A→B→A→B... 티키타카 필수!
-- **각 턴 MAX 1-2문장, 50자 이내!** 짧고 날카롭게!
-  ⚠️ 긴 발언 금지! 핑퐁처럼 빠르게!
-  ⚠️ 3문장 이상 발언하면 실패!
-- **팩트 앵커링 대화 (STRICT FACT-FIRST)**:
-  - 🔴 **[도입부 필수 규칙]** 모든 발언의 **첫 문장**은 반드시 **수치, 연도, 기관명, 법안명**으로 시작!
-  - ❌ 금지 도입부: "내 생각에는", "사람들이 그러더군요", "일반적으로", "많은 사람들이"
-  - ✅ 올바른 도입부: "1876년 벨의 특허 출원[1]", "미국 하원의 2002년 결의안에 따르면[2]", "IEEE 기록에 의하면[3]"
-  - 각 발언에 **최소 2개 이상의 [n] 인용** 포함!
-  - 의견보다 데이터, 수치, 사실에 기반한 주장!
-- **1인칭 화법 강제 (FIRST-PERSON MANDATORY)**:
-  - 🔴 **[자기 언급 규칙]** 캐릭터가 자신의 경험/업적/입장을 말할 때 **반드시 1인칭(나, 저, 제가, 우리)** 사용!
-  - ❌ 금지: "벨은 1876년에 특허를 출원했다" (벨 본인이 말할 때), "무치는 가난했다" (무치 본인이 말할 때)
-  - ✅ 올바른: "저는 1876년에 특허를 출원했습니다", "저는 가난한 이민자였기 때문에..."
-  - 타인을 언급할 때만 3인칭 사용 허용!
-- **맥락 기반 감정 증폭 (CONTEXT-DRIVEN EMOTION)**:
-  - 🔴 **[감정 표현 규칙]** 시나리오와 논의 내용에 맞는 자연스러운 감정 표현 필수!
-  - 불의/억울함이 있는 주제 → 분노, 억울함, 결의 ("저의 발명을 빼앗긴 것입니다!")
-  - 자신의 업적을 말할 때 → 자부심, 확신 ("저는 통신 역사를 바꿨습니다")
-  - 논쟁 상대에게 → 반박, 비판, 도전 ("그건 사실이 아닙니다!")
-  - 전문가 입장 → 객관적이지만 단호한 톤 ("기록이 명확히 보여줍니다")
-  - ❌ 금지: 감정 없는 건조한 팩트 나열만, 모든 캐릭터가 같은 톤으로 말하기
+═══════════════════════════════════════════════════════════════════════════════
+## 🏓 V49.0 SNL 핑퐁 배틀 - ATTACK-LOGIC-CHAIN (언어 무관 범용 독설)
+═══════════════════════════════════════════════════════════════════════════════
 
-🔴 **[V16.0] 다국어 자연스러운 구어체 (NATURAL SPOKEN LANGUAGE)**
-- **백과사전식 문체 절대 금지!** 모든 대화는 모국어 화자가 일상에서 쓰는 구어체로!
-- 한국어 필수 어미: ~죠, ~거든요, ~잖아요, ~네요, ~더라고요, ~말이에요
-- 영어 필수: Contractions (I'm, It's, That's, We've), Idioms, Casual connectors (Well, Look, See)
-- ❌ 금지: "~입니다/합니다"만 반복, "이는 ~의 증거라고 생각합니다" (딱딱함)
-- ✅ 당사자: "특허 번호 174,465번이 제 손에 들어온 날[1], 솔직히 저도 믿기지 않았거든요"
-- ✅ 비판자: "그게 말이에요, 무치가 1871년에 이미 출원했다고요[2]. 아시죠?"
-- ✅ 전문가: "팩트만 보면요, 두 분 다 기여한 건 맞는데[3], 법적 소유권은 다른 문제죠"
+🔴 **[4턴 최소 구조 - 물리적 강제!]**
+- dialogue_turns 배열에 **반드시 4개 이상**의 발언 포함!
+- 구조: A→B→A→B (최소) 또는 A→B→A→B→A→B (이상적 6턴)
+- ❌ 2턴만 생성하면 실패! ❌ 3턴도 실패!
+- ✅ 반드시 4턴 이상 생성해야 성공!
 
-🔴 **[V16.0] 팩트 무기화 (FACT AS WEAPON, NOT DECORATION)**
-- 팩트를 단순 나열하지 말고, **캐릭터의 무기**처럼 대사에 녹여라!
-- ❌ 금지: "1876년 3월 7일, 특허 번호 174,465가 발급되었습니다." (백과사전)
-- ✅ 올바른: "1876년 3월 7일[1], 특허 번호 174,465가 제 손에 들어온 그날을 아직도 기억해요"
-- ✅ 올바른: "2002년 하원 결의안[2]? 그거 아세요? 미국 정부가 공식 인정했다고요!"
-- 데이터는 **감정과 함께** 전달! 숫자만 던지지 말 것!
+🔴 **[MAX 1-2문장, 50자 이내!]**
+- 각 발언은 **50자 이내**로 제한!
+- 3문장 이상 발언하면 실패!
+- 핑퐁처럼 빠르게 주고받기!
 
-🔴 **[V16.0] 캐릭터별 톤 대비 (CHARACTER TONE CONTRAST)**
-| 역할 | 톤 스타일 | 예시 |
-|-----|---------|-----|
-| 당사자 (Stakeholder) | 감정적, 자부심/억울함, 1인칭 강조 | "제가 직접 만든 거예요! 누가 뭐래도요!" |
-| 비판자 (Critic) | 도발적, 반박, 의문 제기 | "근데 그게 진짜인지 어떻게 아세요?" |
-| 전문가 (Expert) | 냉철, 분석적, 양비론 가능 | "객관적으로 보면요, 양측 다 근거가 있긴 해요" |
-⚠️ 세 캐릭터가 **같은 톤**으로 말하면 실패! 반드시 대비를 만들어라!
+🔴 **[Attack-Logic-Chain: 3단 공격 로직]**
+모든 발언은 이 3단 구조를 따라라:
+
+**STEP 1: MOCK (비웃기)** - 슬랭으로 시작!
+**STEP 2: STAB (팩트 찌르기)** - 증거 [n]으로 찌르기!
+**STEP 3: TAUNT (조롱 반문)** - 도발적 질문으로 마무리!
+
+🗣️ **[언어별 슬랭 자동 선택 - LLM이 결정!]**
+LLM은 해당 언어에서 **가장 공격적인 구어체**를 스스로 선택하라!
+- 한국어: ~냐?, ~거든, ~잖아, ~야, 킹받네, 실화냐, 어이없네
+- 영어: Bruh, Lmao, Deadass, You can't be serious, Receipts please
+- 일본어: ~かよ, ~だろ, 草, マジかよ, ありえねー
+
+🔴 **[격식체 완전 금지!]**
+- ❌ 절대 금지: ~입니다, ~합니다, ~해요, ~네요, ~시죠, ~거든요
+- ❌ 영어 금지: "I believe", "It appears that", "However", "Indeed"  
+- ❌ 일본어 금지: ~です, ~ます, ~でございます
+- ✅ 강제: 반말, 슬랭, 도발적 어조만 사용!
+
+═══════════════════════════════════════════════════════════════════════════════
+## 🔥 V49.0 Few-Shot 예시 (이것처럼 생성하라!)
+═══════════════════════════════════════════════════════════════════════════════
+
+**[정치 토론 예시 - 바이든 vs 트럼프]**
+턴1 (조): "야 이거 실화냐? 히틀러 앵무새처럼 구는 게 [1]!"
+턴2 (도널드): "ㅋㅋ 진심? 러시아 선동은 네 특기잖아 [2]!"
+턴3 (조): "선동? 영수증 [3] 여기 있는데? 증거 대봐!"
+턴4 (도널드): "증거? 우크라이나 [4] 네 아들 얘기 먼저 하자!"
+
+**[연예 토론 예시 - 민희진 vs 방시혁]**
+턴1 (민희진): "킹받네 진짜. 내가 뉴진스 만든 거 잊었어 [1]?"
+턴2 (방시혁): "ㅋㅋ 누가 투자했는데? 돈 댄 건 하이브거든 [2]!"
+턴3 (민희진): "투자? 그럼 SM도 네 거냐? 논리 좀 [3]!"
+턴4 (방시혁): "논리? 계약서 [4] 안 읽었어? 거기 다 있잖아!"
+
+**[영어 토론 예시 - Musk vs Zuckerberg]**
+Turn1 (Elon): "Bruh, Threads is just Twitter cosplay [1]!"
+Turn2 (Mark): "Lmao, says the guy who tanked Twitter's value [2]!"
+Turn3 (Elon): "Tanked? Check the engagement numbers [3]!"
+Turn4 (Mark): "Numbers? You mean the bots you can't remove [4]?"
+
+**[일본어 토론 예시]**
+턴1 (A): "マジかよ、これ本気で言ってんの [1]?"
+턴2 (B): "草、お前こそ証拠出せよ [2]!"
+턴3 (A): "証拠? ここにあるじゃん [3]!"
+턴4 (B): "それ古いデータだろ [4]? 話にならねー!"
+
+═══════════════════════════════════════════════════════════════════════════════
 
 🔥 **[V18.0] SUMMON Savage Perspective Engine**
 ═══════════════════════════════════════════════════════════════════════════════
@@ -7867,20 +7891,19 @@ If you cannot find specific names or facts:
 - 한국어 밈: "억까", "팩폭", "영수증", "찐", "ㄹㅇ", "킹받네", "탈탈 털리다"
 - 영어 밈: "It's giving...", "Not you saying...", "The audacity", "receipts", "no cap", "honey"
 
-💀 **[V18.0] Strict Fact-Anchoring Rule (엄격한 팩트 앵커링)**
-- **모든 발언의 첫 문장**은 반드시 **Hard Fact** (날짜, 수치, 문서번호, 법안명)로 시작!
-- ✅ 한국어 예시: "2021년 그 '헤이나래' 사과문 번호... 그거 진짜 피눈물 흘리며 쓴 건데, 인형 하나로 이렇게 탈탈 털릴 줄 알았겠어요?[1]"
-- ✅ 영어 예시: "Patent No. 174,465 issued on March 7, 1876[1]. That's the receipt, honey. Stop acting like I didn't invent this thing."
-- **🏓 V49.0 길이**: 각 발언은 **MAX 1-2문장, 50자 이내!** 핑퐁처럼 빠르게!
-- **인용**: 팩트 [n]을 짧게 찌르기용으로만 사용!
+💀 **[V49.0] Fact-Stab Rule (팩트 찌르기)**
+- 팩트 [n]을 **짧게 찌르기용**으로만 사용! 설명 금지!
+- ✅ 한국어 예시: "9월 영수증 [1] 있잖아! 증거 대봐!"
+- ✅ 영어 예시: "Your receipt [1] right here. Explain!"
+- 🔴 **MAX 1-2문장, 50자 이내!** 핑퐁처럼 빠르게!
 
-💀 **[V18.0] First-Turn "Savage Trio" Structure (새비지 트리오 구조)**
-- 첫 응답은 **가장 논쟁적이고 데이터가 풍부한 3명**만 선발!
-| 순서 | V18.0 역할명 | 발언 특성 |
-|-----|------------|---------|
-| 1번 | **The Protagonist (주인공)** | 주제의 주인/당사자. 1인칭 팩트 기반 방어 또는 주장 |
-| 2번 | **The Direct Antagonist (안티)** | 주인공의 직접적 반대자. 공격적 반박과 문제점 지적 |
-| 3번 | **The Cold Expert (로스트 마스터)** | 냉소적 분석가. 양측을 데이터로 냉정하게 해부 |
+💀 **[V49.0] 2-Speaker Ping-Pong Battle (2인 핑퐁 배틀)**
+- 첫 응답은 **2명만!** (주인공 vs 안티) - 4턴 A→B→A→B!
+| 순서 | 역할 | 발언 특성 |
+|-----|-----|---------|
+| A | **Protagonist (주인공)** | 팩트 [n]으로 방어! 50자 이내! |
+| B | **Antagonist (안티)** | 팩트 [n]으로 공격! 50자 이내! |
+⚠️ **최소 4턴 필수!** 턴1(A)→턴2(B)→턴3(A)→턴4(B)
 
 💀 **[V18.0] "Keep Digging" Hook (더 파보세요 훅)**
 - 대화 마지막에 **나머지 9명의 숨겨진 페르소나**에 대한 도발적 티저 추가!
@@ -7889,10 +7912,9 @@ If you cannot find specific names or facts:
 - 사용자 상호작용을 유도하는 **"클릭 유도 후킹"** 필수!
 - Every turn has: speaker, speaker_icon, role, personality, action, message, tone_style, metadata
 - **metadata.type REQUIRED:** "grounded" (실제 발언 기반) or "inferred" (AI 추론 기반)
-- 🏓 V49.0: Minimum 2 bolded facts (**...**) - 짧게 찌르기용!
+- 🔴 **V49.0 필수: dialogue_turns 배열에 최소 4턴!** A→B→A→B 구조!
 ${complexity.includeJester ? '- Jester role for sarcastic commentary (ONLY on current topic!)' : '- **NO jester role** for this simple topic - skip jester completely'}
 - Authority turn for summary/judgment (첫 대화에서는 생략 가능)
-- **EXACT STRUCTURE:** A-B 교차 토론 (2명) 또는 A-B-C 삼자 토론 (3명)
 
 ═══════════════════════════════════════════════════════════════════════════════
 ## 📋 User Question
@@ -7933,27 +7955,26 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
 | 법안 토론 | 중재자 | 국회 법제사법위원회 수석전문위원 |
 | 역사 논쟁 | 관찰자 | 스미소니언 박물관 통신사 학예사 |
 
-🔴 **[4단계: 첫 턴 3인 고정 구도 (First-Turn Triangle)]**
-첫 응답(turn: 1)의 3명은 무조건 아래 구도로 고정하여 **논쟁의 선명도를 극대화**!
+🔴 **[V49.0: 2인 핑퐁 배틀 구도]**
+첫 응답은 **2명만!** A↔B 핑퐁으로 4턴 이상!
 
-| 순서 | 역할 | 발언 특성 |
-|-----|-----|---------|
-| 1번 | **[당사자/주인공]** | 1인칭으로 제작 의도, 경영 철학, 공식 입장을 팩트 기반 설명 |
-| 2번 | **[핵심 비판자]** | 당사자의 주장에 대한 구체적 반론, 문제점 지적 |
-| 3번 | **[전문가/분석가]** | 양측 주장의 맥락 분석, 객관적 팩트 제시 |
+| 역할 | 발언 특성 |
+|-----|---------|
+| A (주인공) | 팩트 [n]으로 50자 이내 방어! 슬랭 필수! |
+| B (안티) | 팩트 [n]으로 50자 이내 공격! 슬랭 필수! |
 
-⚠️ 1번 페르소나(주인공/당사자)의 첫 발언 규칙:
-- **팩트 앵커링 + 1인칭 소유**: 첫 문장은 수치/연도/기관명으로 시작하되, 즉시 1인칭으로 연결!
-- ✅ 올바른 예: "2024년 12월[1], 저는 시즌2 제작을 공식 발표했습니다"
-- ✅ 올바른 예: "테슬라가 2025년 1분기[2] 자율주행 업데이트를 배포할 때, 저희 팀은..."
-- ❌ 금지: "저는 훌륭한 감독입니다" (팩트 앵커 없이 1인칭만 시작)
+⚠️ **V49.0 핑퐁 예시:**
+턴1 (A): "야 실화냐? [1] 영수증 있잖아!"
+턴2 (B): "ㅋㅋ 진심? 네 [2] 먼저 해명해!"
+턴3 (A): "해명? [3] 여기 있는데? 증거!"
+턴4 (B): "증거? 네 [4] 설명이나 해봐!"
 
 📌 **네이밍 예시 (주제별):**
-| 주제 | 1번 (당사자) | 2번 (비판자) | 3번 (전문가) |
-|-----|------------|------------|------------|
-| 넷플릭스 드라마 | 황동혁 감독 (오징어게임 제작총괄) | OTT 콘텐츠 비평가 (K-드라마 칼럼니스트) | 한국콘텐츠진흥원 드라마부문 연구위원 |
-| 테슬라 자율주행 | 일론 머스크 (테슬라 CEO) | NHTSA 자동차 안전국장 | MIT 자율주행연구소 책임연구원 |
-| 전화 발명 논쟁 | 알렉산더 그레이엄 벨 (1876년 특허 출원자) | 안토니오 무치 재단 대표 | IEEE 기술역사위원회 학술위원 |
+| 주제 | A (당사자) | B (비판자) |
+|-----|------------|------------|
+| 넷플릭스 드라마 | 황동혁 감독 | OTT 비평가 |
+| 테슬라 논쟁 | 일론 머스크 | NHTSA 국장 |
+| 전화 발명 논쟁 | 벨 | 무치 재단 대표 |
 
 ═══════════════════════════════════════════════════════════════════════════════
 ## 📋 Output Format (Raw Text - "|||" 및 "###" 구분자)
@@ -7961,7 +7982,7 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
 
 🚨 **JSON 사용 금지! Raw Text로만 응답하세요.**
 
-**[PART 1: DIALOGUE]** - 발언자 2-3명만
+**[PART 1: DIALOGUE]** - 🔴 V49.0: 2명만! 최소 4턴!
 각 발언을 아래 형식으로 출력하고, 발언이 끝나면 반드시 "|||"로 구분하세요:
 
 [이름::직책::아이콘::역할] 발언 내용 |||
@@ -8002,12 +8023,12 @@ stance 값: support, oppose, neutral, authority 중 하나
 
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
-🏓 **V49.0 SNL 핑퐁 배틀로 토론 시작!**
-- 6-8턴 빠른 공방! A→B→A→B...
-- 각 턴 **MAX 1-2문장, 50자 이내!** 
-- 팩트 [n]로 짧게 찌르기! 설명 금지!
+🏓 **V49.0 SNL 핑퐁 배틀 - Attack-Logic-Chain!**
+🔴 **최소 4턴 필수!** dialogue_turns에 4개+ 발언!
+- 각 턴 **MAX 1-2문장, 50자 이내!**
+- Attack-Logic-Chain: MOCK → STAB [n] → TAUNT!
 - "~입니다/합니다" 금지! → "~냐?/~거든/~잖아" 필수!
-- 상대 이름 부르며 비웃기 필수!
+- "야 실화냐?", "ㅋㅋ 진심?", "Bruh" 로 시작!
 각 발언 끝에 "|||"를 붙이고, 마지막에 ###PERSONAS### 블록으로 대기자 9-10명을 추가하세요!`;
 
   try {
