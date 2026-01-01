@@ -1,14 +1,14 @@
 /**
- * 🎭 SUMMON Debate Engine - V42.0 Reddit-Savage Hyper-Integration
+ * 🎭 SUMMON Debate Engine - V46.0 Impact-Roast 3-Sentence Punch
  * 
- * V42.0 Core Rules:
- * - Max 3-4 sentences per speaker (Short & Punchy)
- * - Kill AI fillers: "I think", "However", "It is important to"
- * - Direct Start: Open with mockery + facts (no greetings)
- * - Reddit Sarcasm: "Imagine thinking X", "Bruh, receipts right here"
- * - SNL Character Beef: Call each other out by name
- * - Meta-Savage: Break the 4th wall occasionally
- * - Fact-Weaponization: All attacks armed with [n] citations + dates/numbers
+ * V46.0 Core Rules:
+ * - EXACTLY 3 sentences per speaker, each ≤20 words (강제 절단 적용)
+ * - 3-Sentence Punch: Opener (슬랭) → Core Attack (영수증[n]) → Closer (조롱)
+ * - Fact-to-Blade: 팩트를 보고서처럼 나열 ❌ → 비아냥 무기로 활용 ✅
+ * - Savage Mode: ~입니다/합니다 금지 → ~야/~거든/~냐? 강제
+ * - Reddit/디씨/X 스타일 날것의 공격 어조
+ * - transformToSavageMode 후처리 제거 → LLM 직접 생성
+ * - 출력 검증: applyV46OutputValidation()으로 3문장 강제 절단
  */
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
@@ -30,6 +30,127 @@ import {
 } from './summonDataOrchestrator';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+
+// ============================================================
+// 🔥 V46.0: 3문장 펀치 출력 검증 및 강제 절단
+// ============================================================
+
+const V46_CONFIG = {
+  MAX_SENTENCES: 3,
+  MAX_WORDS_PER_SENTENCE: 20,
+  CITATION_PATTERN: /\[\d+\]/,
+};
+
+/**
+ * 🔥 V46.0: 발언을 딱 3문장으로 강제 (절단 + 패딩) + 20단어 제한
+ * - 3문장 초과 → 절단
+ * - 3문장 미만 → 패딩 (마지막 문장 반복 or 기본 종결어 추가)
+ * - 20단어 초과 → 절단
+ */
+function enforceV46OutputRules(text: string, language: 'ko' | 'en' | 'ja'): { 
+  text: string; 
+  wasModified: boolean;
+  sentenceCount: number;
+  hasCitation: boolean;
+  citationMidSentence: boolean;
+} {
+  if (!text || typeof text !== 'string') {
+    return { text: '', wasModified: true, sentenceCount: 0, hasCitation: false, citationMidSentence: false };
+  }
+
+  // 문장 분리 (한국어: .!? + 공백, 영어: 동일)
+  const sentenceEnders = language === 'ko' 
+    ? /([.!?。])\s*/g 
+    : /([.!?])\s*/g;
+  
+  // 문장 분리 - 마침표/물음표/느낌표 기준
+  let sentences = text
+    .split(sentenceEnders)
+    .reduce((acc: string[], part, i, arr) => {
+      // 홀수 인덱스는 구분자이므로 이전 문장에 붙임
+      if (i % 2 === 0 && part.trim()) {
+        const nextPart = arr[i + 1] || '';
+        acc.push(part.trim() + nextPart);
+      }
+      return acc;
+    }, [])
+    .filter(s => s.length > 0);
+
+  // 🔥 V46.0: 3문장 미만 → 패딩 처리
+  const originalCount = sentences.length;
+  while (sentences.length < V46_CONFIG.MAX_SENTENCES && sentences.length > 0) {
+    // 패딩: 기본 종결어 추가 (언어별)
+    const padSentence = language === 'ko' 
+      ? '그게 진짜야?' 
+      : language === 'ja' 
+        ? 'マジで？'
+        : 'For real?';
+    sentences.push(padSentence);
+  }
+
+  // 딱 3문장만 유지 (초과 시 절단)
+  const truncatedSentences = sentences.slice(0, V46_CONFIG.MAX_SENTENCES);
+  
+  // 각 문장 20단어 제한 (초과 시 절단)
+  const processedSentences = truncatedSentences.map(sentence => {
+    const words = sentence.split(/\s+/);
+    if (words.length > V46_CONFIG.MAX_WORDS_PER_SENTENCE) {
+      // 20단어에서 자르고 마침표 추가
+      const truncated = words.slice(0, V46_CONFIG.MAX_WORDS_PER_SENTENCE).join(' ');
+      // 마지막 문자가 구두점이 아니면 추가
+      return truncated.match(/[.!?。]$/) ? truncated : truncated + '.';
+    }
+    return sentence;
+  });
+
+  const finalText = processedSentences.join(' ');
+  const wasModified = originalCount !== V46_CONFIG.MAX_SENTENCES || finalText !== text;
+  const hasCitation = V46_CONFIG.CITATION_PATTERN.test(finalText);
+  
+  // 🔥 V46.0: 인용 위치 검증 - 두 번째 문장(핵심 타격)에 [n]이 있는지 확인
+  const citationMidSentence = processedSentences.length >= 2 
+    ? V46_CONFIG.CITATION_PATTERN.test(processedSentences[1])
+    : false;
+
+  if (wasModified) {
+    const action = originalCount < V46_CONFIG.MAX_SENTENCES ? 'PAD' : 'TRUNCATE';
+    console.log(`[🔥 V46.0 ENFORCE] ${action}: ${originalCount}→${processedSentences.length} 문장`);
+  }
+
+  return {
+    text: finalText,
+    wasModified,
+    sentenceCount: processedSentences.length,
+    hasCitation,
+    citationMidSentence
+  };
+}
+
+/**
+ * 🔥 V46.0: 전체 대화에 3문장 규칙 적용
+ * - 3문장 강제 (패딩/절단)
+ * - 인용 위치 검증 (두 번째 문장에 [n] 필요)
+ */
+function applyV46OutputValidation(
+  dialogue: SummonDialogueTurn[], 
+  language: 'ko' | 'en' | 'ja'
+): SummonDialogueTurn[] {
+  let modifiedCount = 0;
+  let citationMissingCount = 0;
+  let citationPositionWarnings = 0;
+
+  const validated = dialogue.map(turn => {
+    const { text, wasModified, hasCitation, citationMidSentence } = enforceV46OutputRules(turn.text, language);
+    if (wasModified) modifiedCount++;
+    if (!hasCitation) citationMissingCount++;
+    if (hasCitation && !citationMidSentence) citationPositionWarnings++;
+    return { ...turn, text };
+  });
+
+  console.log(`[🔥 V46.0] Validation: ${modifiedCount}/${dialogue.length} modified, ${citationMissingCount} no citation, ${citationPositionWarnings} citation position warnings`);
+  
+  return validated;
+}
 
 // ============================================================
 // 🔥 V43.0: SUMMON 로스트 배틀(Roast Battle) 엔진
@@ -1033,44 +1154,34 @@ function buildMasterSystemPrompt(
 **3. 12인 페르소나 풀:**
 ${archetypeList}
 
-**4. 🔥 V42.0 Reddit-Savage 'Hyper-Integration' 필수 적용:**
+**4. 🔥 V46.0 Impact-Roast 3문장 펀치 (필수!):**
 
-📏 **[0. Global Length & Impact Sync]**: 
-- **인물당 3~4문장 MAX!** 짧고 강렬하게!
-- **Kill the Fillers**: "I think", "중요하다고 생각합니다", "However" 등 AI 특유 연결어 100% 삭제!
-- **Direct Start**: 인사/배경 설명 없이 바로 조롱+팩트로 시작!
+⚠️ **[절대 규칙] 딱 3문장, 각 20단어 이내! 3문장 초과 시 오류!**
 
-🎯 **[1. Top-Tier Priority]**: 논쟁의 주인공(1번) → 대립자(2번) → 관계자(3번) 배치!
+🥊 **[Rule 1] 3문장 펀치 구조 (매 발언 필수!):**
+1️⃣ **기선제압 (Opener)**: "어이가 없네", "ㅋㅋㅋ 이게 말이야?", "킹받네", "Bruh" 등 슬랭으로 시작!
+2️⃣ **핵심 타격 (Core Attack)**: 문장 **중간에** 영수증[n] 꽂아서 팩트 공격!
+   예: "너 지분 7% 챙긴 영수증 [6] 다 떴는데 어디서 인류 타령이야?"
+3️⃣ **감정적 종결 (Closer)**: 조롱으로 마무리! "너나 잘하세요", "Couldn't be me", "ㅠㅠ"
 
-🎭 **[2. Reddit-SNL Persona Rampage]**:
-- **레딧 비꼬기**: "ㅋㅋㅋ 저 말을 진심으로 하냐?", "Imagine thinking that's true", "Bruh, 영수증 여기 있다"
-- **SNL 캐릭터 배틀**: 이름 부르며 직접 공격! "야 샘, 네가 인류 타령할 때 일론이 뒤에서 비웃는 거 안 보여?"
-- **Trump식**: "가짜 뉴스들아, 잘 들어!", "바이든이 망친 거 내가 다 고친다!"
-- ❌ 절대금지: "~입니다/습니다", 정중한 AI 말투
+💀 **[Rule 2] Fact-to-Blade (팩트를 칼날로!):**
+- ❌ 보고서식 나열 금지: "2025년 9월에 성희롱 사건이 있었다"
+- ✅ 비아냥 무기화: "언니 9월에 성희롱 영수증 [3] 뜬 거 잊었어? 킹받네."
 
-🏷️ **[3. UI Clean-up]**: Generic Role 제거! "~한 녀석" 스타일 필수!
-   * ❌ 재무부 장관 → ✅ "트럼프 때문에 금리 올릴까 고민 중인 재무부 장관"
-   * ❌ 기술 산업 분석가 → ✅ "샘의 비공개 문자를 4K로 잡은 녀석"
+🔥 **[Rule 3] 세비지 모드 격식체 파괴:**
+- "~입니다/합니다/해요" → 완전 금지!
+- 강제 변환: ~야, ~거든, ~냐?, ~잖아, ~좀
+- 레딧/디씨/X(트위터) 스타일 날것의 공격 어조!
+- 예시: "ㅋㅋㅋ 저 말을 진심으로 하냐?", "Bruh 영수증 여기 있다"
 
-💀 **[4. Fact-Weaponization]**: 첫 문장 **수치+날짜+[n]인용**으로 압살! 긴 문장은 둘로 쪼개서 타격감 극대화!
-
-🥊 **[5. Cross-Character Beef]**: 
-- 이름 부르며 직접 반박! "야 [이전발언자], 방금 그 헛소리 뭐냐?"
-- ⚠️ 첫 번째 발언일 경우, 이 규칙은 무시!
-
-💰 **[6. Evidence-Based Roast]**: 출처에서 가장 뼈아픈 수치를 첫 문장에 배치! 숫자로 조롱!
-
-🎭 **[7. Meta-Savage 4th Wall Break]**: 
-- 가끔 유저에게 직접 말 걸기! "이걸 물어본 너도 물린 거 아니냐?"
-- 다음 발언자 도발: "내 밑에 있는 [다음캐릭터]이(가) 진짜 미친 팩트 들고 있다"
-
-❌ 금지: "~입니다/합니다/보입니다", "I think", "It is important to", "However", 번역투, 백과사전식 나열, 장황한 배경 설명
+🎭 **[Rule 4] 실명 직접 공격:**
+- 이름 부르며 반박! "야 [이전발언자], 방금 그 헛소리 뭐냐?"
+- ⚠️ 첫 발언자는 유저에게 말 걸기: "이거 물어본 너도 물린 거 아냐?"
 
 **5. 토론 진행 규칙:**
-- **형식:** 마크다운 대화체. 발언마다 **"이름: 내용"** 형태.
+- **형식:** JSON dialogue 배열. 각 항목 3문장 엄수!
 - **순서:** A 먼저 발언. 이후 **A ↔ B 교차**. 동일 인물 연속 발언 금지.
 - **태그 금지:** 출력에 시스템 태그 노출 금지.
-- ⚠️ **V28.0 상기**: 모든 발언에서 극단적 감정(0 or 100) + 팩폭 + 구어체 유지!
 
 **6. 출처 (8개 최대):**
 - 모든 주장에 [n] 표기 필수. 예: "실화냐?![1]"
@@ -1111,44 +1222,33 @@ JSON 형식으로 응답:
 **3. 12-Persona Pool:**
 ${archetypeList}
 
-**4. 🔥 V42.0 Reddit-Savage 'Hyper-Integration' REQUIRED:**
+**4. 🔥 V46.0 Impact-Roast 3-Sentence Punch (REQUIRED!):**
 
-📏 **[0. Global Length & Impact Sync]**: 
-- **MAX 3-4 sentences per speaker!** Short and punchy!
-- **Kill the Fillers**: "I think", "It is important to", "However" = 100% DELETE!
-- **Direct Start**: NO greetings/background! Open with mockery + facts!
+⚠️ **[ABSOLUTE RULE] EXACTLY 3 sentences, each under 20 words! More than 3 = ERROR!**
 
-🎯 **[1. Top-Tier Priority]**: Main character (1) → Challenger (2) → Affected stakeholder (3)!
+🥊 **[Rule 1] 3-Sentence Punch Structure (EVERY TURN!):**
+1️⃣ **Opener**: "Lmao", "Bruh", "Are you for real?", "Oh hell no" - start with slang!
+2️⃣ **Core Attack**: Mid-sentence receipt [n] drop as weapon!
+   Example: "Your 7% stake receipt [6] is all over the news and you're talking about humanity?"
+3️⃣ **Closer**: Roast finish! "Couldn't be me", "Stay pressed", "Next question"
 
-🎭 **[2. Reddit-SNL Persona Rampage]**:
-- **Reddit Sarcasm**: "Lmao imagine thinking that's true", "Bruh, the receipts are right here", "Are you for real?"
-- **SNL Character Beef**: Call each other out BY NAME! "Hey Sam, while you preach about humanity, Elon's laughing behind your back!"
-- **Trump-style**: "Fake news losers, listen up!", "I'm fixing what Biden broke!"
-- ❌ BANNED: Polite AI-speak, formal language
+💀 **[Rule 2] Fact-to-Blade (Facts as Weapons!):**
+- ❌ Report-style listing: "In September 2025, there was a harassment incident"
+- ✅ Weaponized mockery: "Sis, forgot your harassment receipt [3] from September? Couldn't be me."
 
-🏷️ **[3. UI Clean-up]**: Remove generic roles! "The guy who..." style REQUIRED!
-   * ❌ Treasury Secretary → ✅ "The Treasury Secretary wondering if he should raise rates because of Trump"
-   * ❌ Tech Industry Analyst → ✅ "The guy who caught Sam's private text in 4K"
+🔥 **[Rule 3] Savage Mode - Kill Formality:**
+- "I think/I believe/It appears" → BANNED!
+- Force: colloquial, aggressive, Reddit/Twitter roast style!
+- Examples: "Lmao imagine thinking that's true", "Bruh the receipts are right here"
 
-💀 **[4. Fact-Weaponization]**: First sentence = **numbers + dates + [n] citations** CRUSH! Split long sentences for impact!
-
-🥊 **[5. Cross-Character Beef]**: 
-- Attack BY NAME! "Hey [previous speaker], what you just said is absolute garbage!"
-- ⚠️ If first speaker, skip this rule!
-
-💰 **[6. Evidence-Based Roast]**: Find the MOST PAINFUL numbers and put in first sentence! Mock with data!
-
-🎭 **[7. Meta-Savage 4th Wall Break]**: 
-- Talk directly to user! "Bro, if you're asking this, you're already in too deep"
-- Provoke next speaker: "[Next character] below has the REAL receipts"
-
-❌ BANNED: "I think", "It is important to", "However", polite language, encyclopedia listing, wordy transitions
+🎭 **[Rule 4] Direct Name Attack:**
+- Call out BY NAME! "Hey [previous speaker], that garbage take? Really?"
+- ⚠️ First speaker talks to user: "You asked this? You're cooked too."
 
 **5. Debate Rules:**
-- **Format:** Markdown dialogue. Each line: **"Name: Content"**
-- **Order:** A speaks first. Then **A ↔ B alternation**. No consecutive speeches.
+- **Format:** JSON dialogue array. EXACTLY 3 sentences per turn!
+- **Order:** A first. Then **A ↔ B alternation**. No consecutive speeches.
 - **No Tags:** No system tags in output.
-- ⚠️ **V28.0 REMINDER**: All statements MUST maintain extreme emotion (0 or 100) + fact-crushing + colloquial style!
 
 **6. Sources (max 8):**
 - All claims MUST have [n] citation. Example: "Are you serious?![1]"
@@ -1273,6 +1373,7 @@ export async function generateSummonDebate(
   const castingInfo = buildCastingPrompt(casting, language);
   const logicalFlowInstructions = buildLogicalFlowInstructions(intelligenceBrief, language);
   
+  // 🔥 V46.0: userPrompt에도 3문장 압축 규칙 명시
   const userPrompt = language === 'ko' 
     ? `질문: ${question}
 
@@ -1282,8 +1383,14 @@ ${enrichedContext}
 
 ${logicalFlowInstructions}
 
+⚠️ **V46.0 출력 규칙 (필수!):**
+- 각 발언은 **딱 3문장**, 각 문장 **20단어 이내**!
+- 3문장 초과 시 오류 처리!
+- 레딧/디씨/X(트위터) 스타일 날것의 공격 어조로 작성!
+- "~입니다/합니다" 금지! → "~야/~거든/~냐?" 구어체 필수!
+
 위 질문에 대해 SUMMON 토론을 생성하세요. 반드시 JSON 형식으로 응답하세요.
-**중요:** 턴 순서는 A-B-A-B-C 패턴을 따르세요. 동일 인물이 연속으로 발언해서는 안 됩니다.`
+**중요:** 턴 순서는 A-B-A-B-C 패턴. 동일 인물 연속 발언 금지.`
     : `Question: ${question}
 
 ${castingInfo}
@@ -1292,8 +1399,14 @@ ${enrichedContext}
 
 ${logicalFlowInstructions}
 
+⚠️ **V46.0 Output Rules (REQUIRED!):**
+- Each turn is **EXACTLY 3 sentences**, each under **20 words**!
+- More than 3 sentences = ERROR!
+- Reddit/Twitter raw roast style!
+- "I think/I believe" BANNED! → Colloquial, aggressive only!
+
 Generate a SUMMON debate for this question. Respond in JSON format only.
-**Important:** Follow the A-B-A-B-C turn pattern. No consecutive speeches by the same person.`;
+**Important:** Follow A-B-A-B-C turn pattern. No consecutive speeches.`;
 
   try {
     // 🔥 V43.0: 로스트 배틀 systemInstruction으로 SNL급 대화 생성
@@ -1343,15 +1456,18 @@ Generate a SUMMON debate for this question. Respond in JSON format only.
     const citationCoverage = calculateCitationCoverage(citedDialogue);
     console.log(`[SUMMON Citation] Coverage: ${citationCoverage.coveragePercent}% (${citationCoverage.turnsWithCitations}/${citationCoverage.totalTurns} turns, ${citationCoverage.uniqueCitations} unique sources)`);
 
+    // 🔥 V46.0: 3문장 펀치 출력 검증 및 강제 절단
+    const v46ValidatedDialogue = applyV46OutputValidation(citedDialogue, language);
+
     // [Phase 5] 전체 12인 페르소나 풀 확장 (참여자 + 비참여자)
-    const fullPersonaPool = expandPersonaPool(validatedPersonas, archetypes, citedDialogue, language);
+    const fullPersonaPool = expandPersonaPool(validatedPersonas, archetypes, v46ValidatedDialogue, language);
 
     return {
       question,
       domain,
       language,
       personas: fullPersonaPool, // Phase 5: 전체 페르소나 풀 출력
-      dialogue: citedDialogue,
+      dialogue: v46ValidatedDialogue, // V46.0: 3문장 강제 검증 적용
       sources: validatedSources,
       realityContext: realityContext.map(r => language === 'ko' ? r.factKo : (r.factEn || r.factKo)),
       suggestedQuestions: parsed.suggestedQuestions || [],
@@ -1402,44 +1518,50 @@ function buildLogicalFlowInstructions(intelligenceBrief: IntelligenceBrief, lang
   const hasPersonaStances = intelligenceBrief.personaStances && intelligenceBrief.personaStances.length > 0;
   
   if (language === 'ko') {
-    let instructions = `**논리적 흐름 설계:**
-- A의 주장 → B가 반박 (구체적 수치/사실 인용)
-- B의 반박 → A가 재반론 (다른 출처로 강화)
-- 각 발언은 상대의 이전 발언을 직접 참조해야 함`;
+    // 🔥 V46.0: 공격 지시어 추가 - 팩트를 무기로 사용하도록 명시적 지시
+    let instructions = `**🔥 V46.0 공격 임무 (Fact-to-Blade):**
+⚠️ 아래 팩트를 **무기**로 활용해 상대를 조롱하는 **딱 3문장**을 만들어라!
+- 무조건 비꼬는 톤으로, 얄밉게, SNL처럼 날카롭게 공격해!
+- 팩트를 보고서처럼 나열하지 마라 → 비아냥의 근거로만 써라!
+- A의 주장 → B가 팩트 영수증[n]으로 조롱 반박
+- B의 반박 → A가 다른 영수증으로 역공격`;
 
     if (hasAnchoredFacts) {
       const factRefs = intelligenceBrief.anchoredFacts!.slice(0, 3)
-        .map(f => `[${f.sourceId}] ${f.text.substring(0, 50)}...`)
+        .map(f => `💀 [${f.sourceId}] ${f.text.substring(0, 80)}...`)
         .join('\n  ');
-      instructions += `\n\n**활용 가능한 근거 자료:**\n  ${factRefs}`;
+      instructions += `\n\n**🗡️ 공격용 영수증 (이걸로 상대를 조롱해!):**\n  ${factRefs}`;
     }
 
     if (hasPersonaStances) {
       const stanceRefs = intelligenceBrief.personaStances!.slice(0, 2)
-        .map(s => `- ${s.personName}: "${s.stance.substring(0, 60)}..."`)
+        .map(s => `- ${s.personName}: "${s.stance.substring(0, 60)}..." ← 이거 비꼬기!`)
         .join('\n');
-      instructions += `\n\n**당사자 공식 입장:**\n${stanceRefs}`;
+      instructions += `\n\n**🎯 약점 포착 (조롱 소재):**\n${stanceRefs}`;
     }
 
     return instructions;
   } else {
-    let instructions = `**Logical Flow Design:**
-- A's claim → B refutes (citing specific numbers/facts)
-- B's refutation → A counter-argues (reinforces with different sources)
-- Each statement must directly reference the opponent's previous statement`;
+    // 🔥 V46.0: Attack instruction for English
+    let instructions = `**🔥 V46.0 Attack Mission (Fact-to-Blade):**
+⚠️ Use the facts below as **WEAPONS** to roast the opponent in **EXACTLY 3 sentences**!
+- Be sarcastic, savage, SNL-level sharp!
+- Don't list facts like a report → Use them as ammo for mockery!
+- A's claim → B roasts with receipt [n]
+- B's attack → A counter-roasts with different receipt`;
 
     if (hasAnchoredFacts) {
       const factRefs = intelligenceBrief.anchoredFacts!.slice(0, 3)
-        .map(f => `[${f.sourceId}] ${f.text.substring(0, 50)}...`)
+        .map(f => `💀 [${f.sourceId}] ${f.text.substring(0, 80)}...`)
         .join('\n  ');
-      instructions += `\n\n**Available Evidence:**\n  ${factRefs}`;
+      instructions += `\n\n**🗡️ Attack Receipts (Use these to ROAST!):**\n  ${factRefs}`;
     }
 
     if (hasPersonaStances) {
       const stanceRefs = intelligenceBrief.personaStances!.slice(0, 2)
-        .map(s => `- ${s.personName}: "${s.stance.substring(0, 60)}..."`)
+        .map(s => `- ${s.personName}: "${s.stance.substring(0, 60)}..." ← Mock this!`)
         .join('\n');
-      instructions += `\n\n**Official Stakeholder Positions:**\n${stanceRefs}`;
+      instructions += `\n\n**🎯 Weak Spots (Roast Material):**\n${stanceRefs}`;
     }
 
     return instructions;
@@ -1458,20 +1580,20 @@ function buildEnrichedContextWithBrief(
   
   const sections: string[] = [];
   
-  // 1. 인텔리전스 브리핑 (핵심 팩트)
+  // 1. 🔥 V46.0: 핵심 팩트를 공격 무기로 라벨링
   if (intelligenceBrief.facts.length > 0) {
     const factsSection = language === 'ko'
-      ? `**핵심 팩트 (출처 포함):**\n${intelligenceBrief.facts.map(f => `- ${f}`).join('\n')}`
-      : `**Key Facts (with sources):**\n${intelligenceBrief.facts.map(f => `- ${f}`).join('\n')}`;
+      ? `**🗡️ 공격용 영수증 (이 팩트로 조롱해!):**\n${intelligenceBrief.facts.map(f => `💀 ${f}`).join('\n')}`
+      : `**🗡️ Attack Receipts (Use these to ROAST!):**\n${intelligenceBrief.facts.map(f => `💀 ${f}`).join('\n')}`;
     sections.push(factsSection);
   }
   
-  // 2. 당사자별 입장 (인텔리전스 브리핑)
+  // 2. 🔥 V46.0: 당사자별 입장을 조롱 소재로 라벨링
   const stanceEntries = Object.entries(intelligenceBrief.stances);
   if (stanceEntries.length > 0) {
     const stanceSection = language === 'ko'
-      ? `**당사자별 입장:**\n${stanceEntries.map(([name, stance]) => `- ${name}: ${stance}`).join('\n')}`
-      : `**Stakeholder Stances:**\n${stanceEntries.map(([name, stance]) => `- ${name}: ${stance}`).join('\n')}`;
+      ? `**🎯 약점 포착 (이 입장 비꼬기!):**\n${stanceEntries.map(([name, stance]) => `- ${name}: "${stance}" ← 조롱 소재!`).join('\n')}`
+      : `**🎯 Weak Spots (Mock these stances!):**\n${stanceEntries.map(([name, stance]) => `- ${name}: "${stance}" ← Roast material!`).join('\n')}`;
     sections.push(stanceSection);
   }
   

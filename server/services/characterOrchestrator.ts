@@ -7,7 +7,7 @@
  */
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { transformToSavageMode } from '../canonLockTransformer';
+// V46.0: transformToSavageMode 후처리 제거 - LLM이 직접 Savage 톤 생성
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -847,15 +847,16 @@ async function generateDebateDialogue(
       console.log(`[📚 V44.0 Zone A] Librarian background preserved (NO Savage Mode): ${discussionBackground.length} chars`);
     }
 
-    // 🔥 V44.0: chat_log(guests)에만 Savage Mode 적용 (Zone B: Savage Arena)
+    // 🔥 V46.0: LLM이 직접 Savage 톤으로 생성하도록 systemInstruction에 지시함
+    // transformToSavageMode() 후처리 필터 제거 - 프롬프트에서 직접 슬랭/구어체 생성 유도
     const chatLog = parsed.chat_log.map((entry: any) => ({
       speaker: entry.speaker || 'Unknown',
       role: entry.role || 'Participant',
-      text: transformToSavageMode(entry.text || '', language),  // Zone B만 필터 적용
+      text: entry.text || '',  // V46.0: 후처리 없이 LLM 원본 사용
       emotion: validateEmotion(entry.emotion),
-      stageDirection: entry.stageDirection || undefined,  // V43.0: 감정 지문
+      stageDirection: entry.stageDirection || undefined,
     }));
-    console.log(`[🔥 V44.0 Zone B] Savage Mode 변환 적용: ${chatLog.length}개 메시지`);
+    console.log(`[🔥 V46.0 Zone B] LLM 직접 Savage 생성 (후처리 제거): ${chatLog.length}개 메시지`);
 
     // 🆕 Parse suggested questions from LLM response
     const suggestedQuestions = Array.isArray(parsed.suggestedQuestions) 
@@ -1233,15 +1234,15 @@ async function generateCategoryDebateDialogue(
       return { chatLog: getDefaultCategoryDialogue(provokerText, personas, language), suggestedQuestions: [], speakerStances: {} };
     }
 
-    // 🔥 V43.0: Savage Mode 강제 적용 + stageDirection 추출
+    // 🔥 V46.0: LLM이 직접 Savage 톤으로 생성 (후처리 필터 제거)
     const validatedLog: ChatLogEntry[] = parsed.chat_log.map((entry: any) => ({
       speaker: entry.speaker || personas[0]?.displayName || 'Unknown',
       role: entry.role || 'Participant',
-      text: transformToSavageMode(entry.text || '', language),
+      text: entry.text || '',  // V46.0: 후처리 없이 LLM 원본 사용
       emotion: validateEmotion(entry.emotion),
-      stageDirection: entry.stageDirection || undefined,  // V43.0: 감정 지문
+      stageDirection: entry.stageDirection || undefined,
     })).filter((entry: ChatLogEntry) => entry.text.length > 0);
-    console.log(`[🔥 V32.5] Category Debate Savage Mode 변환 적용: ${validatedLog.length}개 메시지`);
+    console.log(`[🔥 V46.0] Category Debate LLM 직접 Savage 생성: ${validatedLog.length}개 메시지`);
 
     // 🆕 Parse suggested questions from LLM response
     const suggestedQuestions = Array.isArray(parsed.suggestedQuestions) 
