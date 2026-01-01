@@ -4706,6 +4706,46 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   };
 
+  // 🔥 사용자 지명 소환 핸들러
+  const handleSummonByName = async (name: string): Promise<DialPersona | null> => {
+    try {
+      console.log(`[🔥 SUMMON BY NAME] 소환 요청: ${name}`);
+      
+      const response = await fetch('/api/summon/by-name', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          name, 
+          language: countryConfig.languageCode,
+          context: activeSummonDialMessage?.messageContent || ''
+        }),
+      });
+      
+      const data = await response.json();
+      
+      if (!response.ok) {
+        // 세비지 에러 메시지 표시
+        if (data.isSavageRejection) {
+          console.log(`[🔥 SUMMON REJECTED] ${data.error}`);
+        }
+        throw new Error(data.error || 'Failed to summon');
+      }
+      
+      console.log(`[🔥 SUMMON SUCCESS] ${data.persona.name} (${data.persona.title})`);
+      
+      return {
+        name: data.persona.name,
+        title: data.persona.title,
+        stance: data.persona.stance || 'neutral',
+        reason: data.persona.description,
+        isSummonedByUser: true,
+      };
+    } catch (error: any) {
+      console.error('[🔥 SUMMON ERROR]:', error);
+      throw error;
+    }
+  };
+
   // 📰 Step 47: 핵심 제출 로직 추출 (직접 호출 가능)
   // 🎯 Step 59 Fix: isFromSpeakerChip 플래그 추가 - 스피커 칩에서 온 질문은 Deep Search 리셋 안함
   // 🎯 Step 82: sourceUrl 추가 - URL 기반 캐싱용 뉴스 원본 URL
@@ -8315,6 +8355,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         triggerRect={activeSummonDialMessage?.triggerRect ?? null}
         onSelectPersona={handleSummonDialSelectPersona}
         onWriteOpinion={handleSummonDialWriteOpinion}
+        onSummonByName={handleSummonByName}
         languageCode={countryConfig.languageCode}
         summoningState={summoningState}
       />
