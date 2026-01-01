@@ -1,6 +1,6 @@
-import { useMemo, useCallback, useEffect } from 'react';
+import { useMemo, useCallback, useEffect, useState } from 'react';
 import { motion, useMotionValue, useTransform, AnimatePresence, MotionValue } from 'framer-motion';
-import { MessageCircleQuestion, X, Loader2, PenLine } from 'lucide-react';
+import { MessageCircleQuestion, X, Loader2, PenLine, UserPlus, Search } from 'lucide-react';
 
 interface Persona {
   name: string;
@@ -9,6 +9,8 @@ interface Persona {
   reason?: string;
   speaker_icon?: string;
   isPlaceholder?: boolean; // 🔥 V32.1: 투명 placeholder (dial 기하학 유지)
+  isSummonedByUser?: boolean; // 🔥 사용자 지명 소환 플래그
+  isMentioned?: boolean; // 대화에서 언급된 인물
 }
 
 interface SummoningState {
@@ -26,6 +28,7 @@ interface MessageSummonDialProps {
   triggerRect: { top: number; left: number; right: number; height: number } | null;
   onSelectPersona: (persona: Persona) => void;
   onWriteOpinion: () => void;
+  onSummonByName?: (name: string) => Promise<Persona | null>; // 🔥 사용자 지명 소환
   languageCode?: string;
   summoningState?: SummoningState | null;
 }
@@ -117,10 +120,17 @@ export function MessageSummonDial({
   triggerRect,
   onSelectPersona,
   onWriteOpinion,
+  onSummonByName,
   languageCode = 'ko',
   summoningState,
 }: MessageSummonDialProps) {
   const orbitRotation = useMotionValue(0);
+  
+  // 🔥 사용자 지명 소환 상태
+  const [showSummonInput, setShowSummonInput] = useState(false);
+  const [summonName, setSummonName] = useState('');
+  const [isSummoning, setIsSummoning] = useState(false);
+  const [summonError, setSummonError] = useState<string | null>(null);
   
   // 🔥 V35.0: 수학적 완전 분포 - 모든 페르소나를 360° 균등 배치
   const { allPersonas, protagonistIndices, visibleCount, angles } = useMemo(() => {
@@ -133,8 +143,8 @@ export function MessageSummonDial({
       if (isProtagonist(p)) protagIndices.add(i);
     });
     
-    // +1 for "의견 작성" 버튼 (첫 번째 슬롯)
-    const totalSlots = realPersonas.length + 1;
+    // +2 for "의견 작성" + "SUMMON" 버튼 (첫 두 슬롯)
+    const totalSlots = realPersonas.length + 2;
     
     // 🔥 V35.0: θᵢ = (i/n) × 360° 균등 분포
     // 270°에서 시작 (상단), "의견 작성"이 첫 번째
@@ -154,9 +164,11 @@ export function MessageSummonDial({
   
   // 첫 번째 각도는 "의견 작성" 버튼
   const writeOpinionAngle = angles[0] || 270;
+  // 두 번째 각도는 "SUMMON" 버튼
+  const summonButtonAngle = angles[1] || 300;
   
   // 나머지 각도는 페르소나들
-  const personaAngles = angles.slice(1);
+  const personaAngles = angles.slice(2);
 
   const centerPos = useMemo(() => {
     if (!triggerRect) return { x: 0, y: 0 };
@@ -193,6 +205,45 @@ export function MessageSummonDial({
     onWriteOpinion();
     onClose();
   }, [onWriteOpinion, onClose]);
+
+  // 🔥 사용자 지명 소환 핸들러
+  const handleOpenSummonInput = useCallback(() => {
+    setShowSummonInput(true);
+    setSummonError(null);
+  }, []);
+
+  const handleCloseSummonInput = useCallback(() => {
+    setShowSummonInput(false);
+    setSummonName('');
+    setSummonError(null);
+  }, []);
+
+  const handleSummonByName = useCallback(async () => {
+    if (!summonName.trim() || !onSummonByName) return;
+    
+    setIsSummoning(true);
+    setSummonError(null);
+    
+    try {
+      const persona = await onSummonByName(summonName.trim());
+      if (persona) {
+        onSelectPersona({ ...persona, isSummonedByUser: true });
+        handleCloseSummonInput();
+        onClose();
+      } else {
+        // 세비지한 거절 멘트는 서버에서 반환
+        setSummonError(languageCode === 'ko' 
+          ? '그 사람? 검색해도 안 나오던데... 유명한 척 하지 마세요 ㅋㅋ' 
+          : 'Who? Never heard of them... Stop pretending they\'re famous lol');
+      }
+    } catch (error: any) {
+      setSummonError(error.message || (languageCode === 'ko' 
+        ? '어이가 없네, 소환 실패했어요' 
+        : 'Bruh, summon failed'));
+    } finally {
+      setIsSummoning(false);
+    }
+  }, [summonName, onSummonByName, onSelectPersona, onClose, languageCode, handleCloseSummonInput]);
 
   if (summoningState?.isLoading || !isOpen || !triggerRect) return null;
 
@@ -248,6 +299,24 @@ export function MessageSummonDial({
           </div>
         </OrbitNode>
 
+        {/* 🔥 SUMMON 버튼 - 사용자 지명 소환 */}
+        {onSummonByName && (
+          <OrbitNode
+            angleDeg={summonButtonAngle}
+            orbitRotation={orbitRotation}
+            orbitRadius={orbitRadius}
+            onClick={handleOpenSummonInput}
+          >
+            <div 
+              className="flex items-center gap-2.5 px-5 py-3 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 border-2 border-purple-400 text-white font-bold text-base shadow-lg whitespace-nowrap"
+              data-testid="summon-by-name-button"
+            >
+              <UserPlus className="w-5 h-5" />
+              <span>SUMMON</span>
+            </div>
+          </OrbitNode>
+        )}
+
         {/* 🔥 V35.0: 모든 페르소나를 360° 균등 배치 */}
         {allPersonas.map((persona: Persona, i: number) => {
           const isProtagStyle = protagonistIndices.has(i);
@@ -290,6 +359,90 @@ export function MessageSummonDial({
           );
         })}
       </div>
+
+      {/* 🔥 SUMMON 입력 모달 */}
+      <AnimatePresence>
+        {showSummonInput && (
+          <motion.div
+            className="fixed inset-0 z-[200] flex items-center justify-center"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <div className="absolute inset-0 bg-black/70" onClick={handleCloseSummonInput} />
+            <motion.div
+              className="relative bg-slate-900 border border-slate-700 rounded-2xl p-6 w-[90%] max-w-md shadow-2xl"
+              initial={{ scale: 0.9, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 20 }}
+              data-testid="summon-input-modal"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-white text-lg font-bold flex items-center gap-2">
+                  <UserPlus className="w-5 h-5 text-purple-400" />
+                  {languageCode === 'ko' ? '인물 소환' : 'Summon Person'}
+                </h3>
+                <button
+                  onClick={handleCloseSummonInput}
+                  className="text-slate-400 hover:text-white transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <p className="text-slate-400 text-sm mb-4">
+                {languageCode === 'ko' 
+                  ? '소환할 인물의 이름을 입력하세요. 유명인, 전문가, 공인 등을 직접 지목해서 불러올 수 있습니다.'
+                  : 'Enter the name of the person to summon. You can directly call celebrities, experts, public figures, etc.'}
+              </p>
+
+              <div className="relative mb-4">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
+                <input
+                  type="text"
+                  value={summonName}
+                  onChange={(e) => setSummonName(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSummonByName()}
+                  placeholder={languageCode === 'ko' ? '예: 일론 머스크, 손흥민...' : 'e.g., Elon Musk, Taylor Swift...'}
+                  className="w-full bg-slate-800 border border-slate-600 rounded-xl pl-10 pr-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 transition-colors"
+                  autoFocus
+                  data-testid="summon-name-input"
+                />
+              </div>
+
+              {summonError && (
+                <motion.div
+                  className="mb-4 p-3 bg-red-900/30 border border-red-700 rounded-xl text-red-300 text-sm"
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  data-testid="summon-error-message"
+                >
+                  {summonError}
+                </motion.div>
+              )}
+
+              <button
+                onClick={handleSummonByName}
+                disabled={!summonName.trim() || isSummoning}
+                className="w-full bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold py-3 rounded-xl flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed hover:from-purple-500 hover:to-pink-500 transition-all"
+                data-testid="summon-submit-button"
+              >
+                {isSummoning ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    {languageCode === 'ko' ? '소환 중...' : 'Summoning...'}
+                  </>
+                ) : (
+                  <>
+                    <UserPlus className="w-5 h-5" />
+                    {languageCode === 'ko' ? '소환하기' : 'SUMMON'}
+                  </>
+                )}
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </motion.div>
   );
 }

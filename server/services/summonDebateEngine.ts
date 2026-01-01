@@ -28,6 +28,7 @@ import {
   type IntelligenceBrief,
   type SearchResult,
 } from './summonDataOrchestrator';
+import { getUserSummonedPromptModifier } from './characterOrchestrator';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -1206,6 +1207,10 @@ export interface SummonDebatePersona {
   description: string;
   /** Phase 5.3: 대화에서 언급된 인물 여부 (동적 추가) */
   isMentioned?: boolean;
+  /** 🔥 사용자 직접 지명 소환 여부 */
+  isSummonedByUser?: boolean;
+  /** 🔥 검색된 맥락 정보 (사용자 지명 소환 시) */
+  personContext?: string;
 }
 
 export interface SummonDialogueTurn {
@@ -1506,12 +1511,14 @@ function extractPersonNames(question: string): string[] {
 
 /**
  * 🎭 Main SUMMON Debate Generation (Phase 3: Dynamic Casting + Turn Control)
+ * @param userSummonedPersonas 🔥 사용자가 직접 지명 소환한 페르소나 목록 (isSummonedByUser: true)
  */
 export async function generateSummonDebate(
   question: string,
   searchContext: string = '',
   language: 'ko' | 'en' | 'ja' = 'ko',
-  externalSearchFn?: (query: string) => Promise<SearchResult[]>
+  externalSearchFn?: (query: string) => Promise<SearchResult[]>,
+  userSummonedPersonas?: SummonDebatePersona[]
 ): Promise<SummonDebateResult> {
   const domain = detectDomain(question);
   const persons = extractPersonNames(question);
@@ -1553,12 +1560,25 @@ export async function generateSummonDebate(
   const castingInfo = buildCastingPrompt(casting, language);
   const logicalFlowInstructions = buildLogicalFlowInstructions(intelligenceBrief, language);
   
+  // 🔥 사용자 지명 소환 페르소나 특수 지시 (있을 경우에만)
+  let userSummonedModifier = '';
+  if (userSummonedPersonas && userSummonedPersonas.length > 0) {
+    const summonedNames = userSummonedPersonas.map(p => p.name).join(', ');
+    const modifier = getUserSummonedPromptModifier(language);
+    userSummonedModifier = language === 'ko'
+      ? `\n🔥 **사용자 지명 소환 참가자: ${summonedNames}**\n${modifier}\n`
+      : language === 'ja'
+      ? `\n🔥 **ユーザー指名召喚参加者: ${summonedNames}**\n${modifier}\n`
+      : `\n🔥 **User-Summoned Participants: ${summonedNames}**\n${modifier}\n`;
+    console.log(`[🔥 SUMMON] User-summoned personas injected: ${summonedNames}`);
+  }
+  
   // 🔥 V46.0: userPrompt에도 3문장 압축 규칙 명시
   const userPrompt = language === 'ko' 
     ? `질문: ${question}
 
 ${castingInfo}
-
+${userSummonedModifier}
 ${enrichedContext}
 
 ${logicalFlowInstructions}
@@ -1574,7 +1594,7 @@ ${logicalFlowInstructions}
     : `Question: ${question}
 
 ${castingInfo}
-
+${userSummonedModifier}
 ${enrichedContext}
 
 ${logicalFlowInstructions}

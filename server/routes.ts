@@ -17470,6 +17470,76 @@ Output only valid JSON, no additional text.`;
     }
   });
 
+  // 🔥 POST /api/summon/by-name - 사용자 지명 소환
+  app.post('/api/summon/by-name', async (req, res) => {
+    try {
+      const { name, context, language = 'ko' } = req.body;
+      
+      if (!name || typeof name !== 'string' || name.trim().length < 2) {
+        // 세비지한 거절 멘트 (ko/en/ja)
+        const savageRejection = language === 'ko'
+          ? '이름이 뭔데요? 두 글자도 안 되는 게 이름이에요? ㅋㅋ'
+          : language === 'ja'
+          ? '名前って何？2文字もないの？草'
+          : 'What kind of name is that? Not even two characters? lol';
+        return res.status(400).json({ error: savageRejection, isSavageRejection: true });
+      }
+
+      const trimmedName = name.trim();
+      
+      // 🔥 Google 검색으로 인물 정보 수집
+      const { searchPersonInfo } = await import('./services/characterOrchestrator');
+      const personInfo = await searchPersonInfo(trimmedName, language);
+      
+      if (!personInfo || personInfo.isUnknown) {
+        // 세비지한 거절 멘트 - 검색 결과 없음 (ko/en/ja)
+        const savageRejections = language === 'ko' ? [
+          `${trimmedName}? 구글도 모르는 사람인데... 유명한 척 하지 마세요 ㅋㅋ`,
+          `${trimmedName} 검색했는데 안 나오던데? 본인 아니면 아는 척 그만요`,
+          `어이가 없네, ${trimmedName}이 누군데? 듣도 보도 못한 이름인데`,
+        ] : language === 'ja' ? [
+          `${trimmedName}？Googleも知らないんだけど...有名人ぶるなよ草`,
+          `${trimmedName}検索したけど出てこないんだが？架空の人物？`,
+          `マジかよ、${trimmedName}って誰？聞いたことないんだけど`,
+        ] : [
+          `${trimmedName}? Even Google doesn't know who that is... Stop pretending they're famous lol`,
+          `Searched for ${trimmedName}, got nothing. Are you making people up?`,
+          `Bruh, who is ${trimmedName}? Never heard of them in my life`,
+        ];
+        const randomRejection = savageRejections[Math.floor(Math.random() * savageRejections.length)];
+        return res.status(404).json({ error: randomRejection, isSavageRejection: true });
+      }
+      
+      // 🔥 페르소나 객체 생성
+      const persona = {
+        id: `U${Date.now()}`, // U = User-summoned
+        name: personInfo.name || trimmedName,
+        title: personInfo.title || (language === 'ko' ? '지명 소환됨' : 'User Summoned'),
+        stance: personInfo.stance || 'neutral' as const,
+        archetypeId: 'user_summoned',
+        domain: personInfo.domain || '',
+        isActive: true,
+        isParticipant: false,
+        isSummonedByUser: true, // 🔥 핵심 플래그
+        description: personInfo.description || (language === 'ko' ? '사용자가 직접 소환' : 'Directly summoned by user'),
+        personContext: personInfo.context || '', // 검색된 맥락 정보
+      };
+      
+      console.log(`[🔥 SUMMON BY NAME] 사용자 지명 소환: ${trimmedName} → ${persona.name} (${persona.title})`);
+      
+      res.json({ persona, searchInfo: personInfo });
+    } catch (error: any) {
+      console.error('[❌ SUMMON By Name Error]:', error);
+      const lang = req.body.language;
+      const savageError = lang === 'ko'
+        ? '소환 실패했어요... 서버가 삐졌나봐요 ㅋㅋ'
+        : lang === 'ja'
+        ? '召喚失敗...サーバーがキレたみたい草'
+        : 'Summon failed... Server threw a tantrum lol';
+      res.status(500).json({ error: savageError, isSavageRejection: true });
+    }
+  });
+
   // GET /api/summon/questions - List strategic questions
   app.get('/api/summon/questions', async (req, res) => {
     try {

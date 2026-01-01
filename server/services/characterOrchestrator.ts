@@ -1511,3 +1511,218 @@ function getDefaultCategoryDialogue(
 
 // Re-export Dynamic Casting utilities
 export { selectPersonasForCategory, normalizeCategory, CATEGORY_MAPPING, type ProvokerCategory };
+
+// ============================================================
+// 🔥 사용자 지명 소환 - 인물 검색 시스템
+// ============================================================
+
+interface PersonSearchResult {
+  name: string;
+  title: string;
+  description: string;
+  domain: string;
+  stance: 'support' | 'oppose' | 'neutral';
+  context: string;
+  isUnknown: boolean;
+}
+
+/**
+ * 🔥 사용자 지명 소환: 인물 정보 검색
+ * Google Custom Search API를 통해 인물 정보를 수집하고 LLM으로 정제
+ */
+export async function searchPersonInfo(
+  name: string,
+  language: 'ko' | 'en' | 'ja' = 'ko'
+): Promise<PersonSearchResult | null> {
+  try {
+    console.log(`[🔥 SEARCH PERSON] 인물 검색 시작: ${name}`);
+    
+    const apiKey = process.env.GOOGLE_API_KEY || process.env.GOOGLE_SEARCH_API_KEY;
+    const searchEngineId = process.env.GOOGLE_SEARCH_ENGINE_ID;
+    
+    if (!apiKey || !searchEngineId) {
+      console.log('[🔥 SEARCH PERSON] Google API 키 없음 - LLM 직접 생성으로 폴백');
+      return await generatePersonInfoWithLLM(name, language);
+    }
+    
+    // Google Custom Search API 호출
+    const query = language === 'ko' ? `${name} 누구 인물 프로필` : `${name} who is person profile`;
+    const searchUrl = `https://www.googleapis.com/customsearch/v1?key=${apiKey}&cx=${searchEngineId}&q=${encodeURIComponent(query)}&num=5`;
+    
+    const response = await fetch(searchUrl);
+    const data = await response.json();
+    
+    if (!data.items || data.items.length === 0) {
+      console.log(`[🔥 SEARCH PERSON] 검색 결과 없음 - LLM 폴백: ${name}`);
+      return await generatePersonInfoWithLLM(name, language);
+    }
+    
+    // 검색 결과 컨텍스트 추출
+    const searchContext = data.items.slice(0, 3).map((item: any) => 
+      `${item.title}: ${item.snippet}`
+    ).join('\n');
+    
+    // LLM으로 인물 정보 정제
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-2.0-flash-lite',
+      generationConfig: { temperature: 0.3 }
+    });
+    
+    const prompt = language === 'ko' 
+      ? `다음 검색 결과를 바탕으로 "${name}"에 대한 정보를 JSON으로 정리해줘.
+
+검색 결과:
+${searchContext}
+
+응답 형식 (JSON만):
+{
+  "name": "정제된 이름",
+  "title": "직함/역할 (예: 배우, CEO, 정치인 등)",
+  "description": "한 줄 설명",
+  "domain": "분야 (entertainment/business/politics/sports/tech)",
+  "stance": "neutral",
+  "isUnknown": false
+}
+
+만약 검색 결과가 이 사람과 관련 없거나 정보가 부족하면 isUnknown: true로 설정.`
+      : `Based on the following search results, summarize information about "${name}" in JSON.
+
+Search results:
+${searchContext}
+
+Response format (JSON only):
+{
+  "name": "Refined name",
+  "title": "Title/Role (e.g., Actor, CEO, Politician)",
+  "description": "One-line description",
+  "domain": "Field (entertainment/business/politics/sports/tech)",
+  "stance": "neutral",
+  "isUnknown": false
+}
+
+If search results are unrelated or insufficient, set isUnknown: true.`;
+
+    const result = await model.generateContent(prompt);
+    const text = result.response.text();
+    
+    // JSON 파싱
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      return {
+        name: parsed.name || name,
+        title: parsed.title || '',
+        description: parsed.description || '',
+        domain: parsed.domain || '',
+        stance: parsed.stance || 'neutral',
+        context: searchContext,
+        isUnknown: parsed.isUnknown === true,
+      };
+    }
+    
+    return null;
+  } catch (error) {
+    console.error('[🔥 SEARCH PERSON ERROR]:', error);
+    return await generatePersonInfoWithLLM(name, language);
+  }
+}
+
+/**
+ * 🔥 LLM 직접 인물 정보 생성 (검색 API 없을 때 폴백)
+ */
+async function generatePersonInfoWithLLM(
+  name: string,
+  language: 'ko' | 'en' | 'ja'
+): Promise<PersonSearchResult | null> {
+  try {
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-2.0-flash-lite',
+      generationConfig: { temperature: 0.3 }
+    });
+    
+    const prompt = language === 'ko'
+      ? `"${name}"이라는 인물에 대해 알고 있으면 JSON으로 정보를 제공해줘.
+유명인, 공인, 전문가 등 알려진 인물이면 정보를 제공하고,
+모르는 사람이면 isUnknown: true로 응답해.
+
+응답 형식 (JSON만):
+{
+  "name": "이름",
+  "title": "직함/역할",
+  "description": "한 줄 설명",
+  "domain": "분야",
+  "stance": "neutral",
+  "isUnknown": false
+}`
+      : `Provide information about "${name}" in JSON if you know them.
+If they are a known celebrity, public figure, or expert, provide info.
+If unknown, respond with isUnknown: true.
+
+Response format (JSON only):
+{
+  "name": "Name",
+  "title": "Title/Role",
+  "description": "One-line description",
+  "domain": "Field",
+  "stance": "neutral",
+  "isUnknown": false
+}`;
+
+    const result = await model.generateContent(prompt);
+    const text = result.response.text();
+    
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      const parsed = JSON.parse(jsonMatch[0]);
+      return {
+        name: parsed.name || name,
+        title: parsed.title || '',
+        description: parsed.description || '',
+        domain: parsed.domain || '',
+        stance: parsed.stance || 'neutral',
+        context: '',
+        isUnknown: parsed.isUnknown === true,
+      };
+    }
+    
+    return { name, title: '', description: '', domain: '', stance: 'neutral', context: '', isUnknown: true };
+  } catch (error) {
+    console.error('[🔥 LLM PERSON INFO ERROR]:', error);
+    return { name, title: '', description: '', domain: '', stance: 'neutral', context: '', isUnknown: true };
+  }
+}
+
+/**
+ * 🔥 사용자 지명 소환 특수 프롬프트
+ * isSummonedByUser: true인 페르소나에게 적용
+ */
+export function getUserSummonedPromptModifier(language: 'ko' | 'en' | 'ja'): string {
+  if (language === 'ko') {
+    return `
+🎯 **[특수 지시: 사용자 직접 지명 소환]**
+유저가 너를 직접 이름 불러서 소환했어! 그러니까:
+1. 조금 **당황한 바이브**로 시작해: "어? 나를 불렀어?" "갑자기 왜 나를..."
+2. 하지만 금방 **까칠한 모드**로 전환: "뭐, 부른 거니까 말해줄게"
+3. 유저한테 **은근 삐딱하게** 대응: "이런 걸 왜 나한테 물어봐?"
+4. 전문성은 유지하되 **귀찮은 티** 팍팍 내기!
+`;
+  }
+  if (language === 'ja') {
+    return `
+🎯 **[特殊指示: ユーザー直接指名召喚]**
+ユーザーがお前を名指しで呼んだ！だから:
+1. ちょっと**戸惑った感じ**で始めろ: 「え？俺を呼んだの？」「なんで急に...」
+2. でもすぐ**ツンデレモード**に切り替え: 「まあ、呼んだなら答えてやるよ」
+3. ユーザーに**ちょっと塩対応**: 「なんでこんなこと俺に聞くの？」
+4. 専門性は保ちつつ**めんどくさそう**に振る舞え！
+`;
+  }
+  return `
+🎯 **[Special Instruction: User Direct Summon]**
+The user called you out by name! So:
+1. Start with a **caught-off-guard vibe**: "Wait, you called me?" "Why me all of a sudden..."
+2. But quickly switch to **sassy mode**: "Well, since you asked, I'll tell you"
+3. Be **lowkey annoyed** with the user: "Why are you asking ME this?"
+4. Maintain expertise but show you're **mildly inconvenienced**!
+`;
+}
