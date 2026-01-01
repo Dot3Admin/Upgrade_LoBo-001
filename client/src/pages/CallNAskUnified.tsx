@@ -4596,9 +4596,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   };
 
+  // 🎯 Step 221: 중복 소환 방지 ref
+  const summonInProgressRef = useRef<string | null>(null);
+  
   // 🎯 Step 221: MessageSummonDial - 페르소나 선택 핸들러
   const handleSummonDialSelectPersona = (persona: DialPersona) => {
     if (!activeSummonDialMessage) return;
+    
+    // 🛡️ 중복 소환 방지: 동일 인물 소환 중이면 무시
+    if (summonInProgressRef.current === persona.name) {
+      console.log(`[🛡️ DUPLICATE GUARD] ${persona.name} 소환이 이미 진행 중 - 무시`);
+      return;
+    }
+    summonInProgressRef.current = persona.name;
     
     const { messageId, messageContent, characterName } = activeSummonDialMessage;
     
@@ -4640,6 +4650,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         onSettled: () => {
           // mutation 완료 후 로딩 상태 해제
           setSummoningState(null);
+          summonInProgressRef.current = null; // 🛡️ 중복 소환 방지 해제
         }
       });
     } else {
@@ -4676,6 +4687,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         onSettled: () => {
           // mutation 완료 후 로딩 상태 해제
           setSummoningState(null);
+          summonInProgressRef.current = null; // 🛡️ 중복 소환 방지 해제
         }
       });
     }
@@ -7635,7 +7647,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     
                     {/* 🎯 SUMMON 버튼 - 스피커 칩 리스트 끝에 추가 */}
                     <button
-                      onClick={() => setShowSummonModal(true)}
+                      onClick={(e) => {
+                        const lastMsg = displayedMessages[displayedMessages.length - 1];
+                        if (lastMsg) {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const senderName = typeof lastMsg.sender === 'string' 
+                            ? lastMsg.sender 
+                            : (lastMsg.sender as { username?: string })?.username ?? '';
+                          setActiveSummonDialMessage({
+                            messageId: lastMsg.id ?? 0,
+                            messageContent: typeof lastMsg.content === 'string' ? lastMsg.content : '',
+                            characterName: senderName,
+                            themeColor: '#00bcd4',
+                            triggerRect: rect,
+                          });
+                        }
+                      }}
                       className="flex-shrink-0 flex flex-col items-center justify-center px-4 py-2 rounded-xl text-sm
                         border-2 border-dashed border-cyan-500/50 bg-cyan-500/10
                         hover:border-cyan-400 hover:bg-cyan-500/20
