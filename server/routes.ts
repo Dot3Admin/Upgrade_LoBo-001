@@ -7947,12 +7947,24 @@ export async function setupDocumentFix(app: Express) {
               '조국', '문재인', '박근혜', '이명박', '노무현'
             ];
 
+            // 🏓 V49.0: 정치 관련 질문은 정치인 필터 제외
+            const politicsKeywords = [
+              '대통령', '정치', '선거', '투표', '국회', '야당', '여당', '민주당', '국민의힘',
+              'president', 'politics', 'election', 'vote', 'congress', 'democrat', 'republican',
+              '바이든', '트럼프', 'biden', 'trump', '위협', 'threat', '민주주의', 'democracy',
+              'amendment', '수정헌법', 'birthright', 'citizenship', 'immigration', '이민'
+            ];
+            const isPoliticsTopic = politicsKeywords.some(keyword => 
+              contextualQuestion.toLowerCase().includes(keyword.toLowerCase())
+            );
+
             // 질문에서 주식/금융 키워드 감지
             const isStockFinanceTopic = stockFinanceKeywords.some(keyword => 
               contextualQuestion.toLowerCase().includes(keyword.toLowerCase())
             );
 
-            if (isStockFinanceTopic) {
+            // 🏓 V49.0: 정치 질문이면 정치인 필터 건너뛰기
+            if (isStockFinanceTopic && !isPoliticsTopic) {
               const beforePoliticianFilter = debateScenario.turns.length;
               debateScenario.turns = debateScenario.turns.filter((turn: any) => {
                 if (!turn.name) return true;

@@ -69,11 +69,14 @@ Key features include:
 
 | 기능 | 실제 사용 파일 | 설명 |
 |------|---------------|------|
-| **CallNAsk 멀티 에이전트 대화** | `server/turnBasedScenario.ts` | 턴 기반 다중 에이전트 대화 |
+| **CallNAsk 직접 질문** | `server/routes.ts` → `server/search/searchClient.ts` | 사용자 자유 질문 처리 |
+| **CallNAsk 뉴스카드/추천질문** | `server/routes.ts` → `server/search/searchClient.ts` | 카드 클릭 시 토론 생성 |
+| **CallNAsk 턴 기반 시나리오** | `server/turnBasedScenario.ts` | 멀티 에이전트 턴 기반 대화 |
 | **SUMMON 토론 (뉴스 카드)** | `server/services/summonDebateEngine.ts` | 검색 기반 토론 생성 |
 | **Trinity 시나리오** | `server/trinityEngine.ts` | 완전 대본 생성 |
 | **캐릭터 오케스트레이션** | `server/services/characterOrchestrator.ts` | 주식 토론 대본 |
 | **검색 클라이언트** | `server/search/searchClient.ts` | 검색 + 응답 생성 |
+| **정치인 필터 (Step 111)** | `server/routes.ts:7953` | 주식/금융 토픽에서 정치인 필터링 (정치 질문 제외) |
 
 ⚠️ **주의**: 화면에서 보이는 대화가 어디서 생성되는지 **로그로 확인 후** 수정할 것!
 
