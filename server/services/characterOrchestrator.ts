@@ -1445,7 +1445,7 @@ ${personaDescriptions}
 
 🏓 V49.0 핑퐁 배틀 구조 (필수!):
 - 두 인물이 번갈아가며 짧게 주고받는 티키타카!
-- 6~8턴의 빠른 공방 (A→B→A→B→A→B...)
+- 🔴 **최소 4턴 필수!** A→B→A→B (2턴은 실패!)
 - 한 턴당 **MAX 1~2문장, 50자 이내!**
 
 📤 JSON 형식:
@@ -1479,7 +1479,7 @@ ${personaDescriptions}
 
 📋 🏓 V49.0 SNL Ping-Pong Battle Rules:
 1. **MAX 1-2 sentences per turn, under 50 chars!** Ping-pong style!
-2. 6-8 rapid-fire turns (A→B→A→B→A→B...)
+2. 🔴 **MIN 4 TURNS REQUIRED!** A→B→A→B (2 turns = FAIL!)
 3. Call out by name and mock! "Yo [name], what?"
 4. Slang openers: "Wait is this real?", "Bruh", "Lmao"
 5. Stab with facts [n]! NO long explanations!
@@ -1536,7 +1536,7 @@ Based on the debate, generate 4 follow-up questions users might want to ask:
 
 🏓 V49.0 SNL Ping-Pong Battle Structure (STRICT!):
 - Two people trading short jabs back and forth (Tiki-Taka)!
-- 6-8 rapid-fire turns (A→B→A→B→A→B...)
+- 🔴 **MIN 4 TURNS REQUIRED!** A→B→A→B (2 turns = FAIL!)
 - **MAX 1-2 sentences per turn, UNDER 50 CHARS!**
 - Slang openers: "Wait is this real?", "Bruh", "Lmao"
 - Name-calling + clap-backs required!

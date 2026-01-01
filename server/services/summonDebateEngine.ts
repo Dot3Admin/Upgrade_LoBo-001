@@ -3,7 +3,7 @@
  * 
  * V49.0 Core Rules:
  * - MAX 1-2문장, 50자 이내! (티키타카 빠른 공방)
- * - 6-8턴 빠른 공방: A→B→A→B→A→B...
+ * - 최소 4턴 빠른 공방: A→B→A→B...
  * - Fact-to-Blade: 팩트를 보고서처럼 나열 ❌ → 짧게 찔러서 공격 ✅
  * - Savage Mode: ~입니다/합니다 금지 → ~야/~거든/~냐? 강제
  * - Temperature 1.0 + BLOCK_NONE for maximum creative savagery!
@@ -470,56 +470,76 @@ async function castStakeholders(
 // ============================================================
 
 /**
- * 🏓 V49.0: Enforce Turn Alternation - A↔B 강제 교체!
- * 연속 발언 시 스킵하지 않고 화자를 반대로 교체!
- * 최소 4턴 보장!
+ * 🏓 V49.0: Enforce Turn Alternation - A-First 삽입 + 연속 발언 스킵 + 최소 4턴 검증
+ * 콘텐츠 보존 원칙: B-first면 삭제하지 않고 A 턴을 앞에 삽입!
  */
 function enforceTurnTaking(
   dialogue: SummonDialogueTurn[],
   personas: SummonDebatePersona[]
 ): SummonDialogueTurn[] {
-  if (dialogue.length === 0) return dialogue;
+  if (dialogue.length === 0) {
+    throw new Error('[V49.0] Empty dialogue - requires minimum 4 turns');
+  }
 
-  // A/B 페르소나 찾기
+  // A 페르소나 찾기
   const personaA = personas.find(p => p.id === 'A' || p.stance === 'proponent');
-  const personaB = personas.find(p => p.id === 'B' || p.stance === 'opponent');
   
-  if (!personaA || !personaB) {
-    console.warn('[SUMMON Turn] Missing A/B personas, returning original dialogue');
-    return dialogue;
+  if (!personaA) {
+    throw new Error('[V49.0] Missing persona A');
+  }
+
+  // 🏓 V49.0: 언어별 A-first 오프너 (언어 감지)
+  const detectLanguage = (text: string): 'ko' | 'en' | 'ja' => {
+    if (/[\u3040-\u309F\u30A0-\u30FF]/.test(text)) return 'ja';
+    if (/[\uAC00-\uD7AF]/.test(text)) return 'ko';
+    return 'en';
+  };
+  const sampleText = dialogue[0]?.text || '';
+  const detectedLang = detectLanguage(sampleText);
+  
+  const aOpeners: Record<string, string> = {
+    ko: '이거 실화냐? ㅋㅋ',
+    en: 'Wait is this real? Lmao',
+    ja: 'マジかよ、これ本気?'
+  };
+
+  // 🏓 V49.0: B-First면 A 턴 삽입 (콘텐츠 보존!)
+  const workingDialogue = [...dialogue];
+  if (workingDialogue[0].speakerId !== 'A') {
+    console.log(`[🏓 V49.0 A-INSERT] B-first detected, inserting A opener (${detectedLang})`);
+    workingDialogue.unshift({
+      turn: 0,
+      speakerId: 'A',
+      speakerName: personaA.name,
+      text: aOpeners[detectedLang],
+    });
   }
 
   const correctedDialogue: SummonDialogueTurn[] = [];
 
-  for (let i = 0; i < dialogue.length; i++) {
-    const turn = dialogue[i];
+  for (let i = 0; i < workingDialogue.length; i++) {
+    const turn = workingDialogue[i];
     const lastTurn = correctedDialogue[correctedDialogue.length - 1];
     
-    // 🏓 V49.0: 연속 발언 시 화자 강제 교체 (스킵 X!)
+    // 🏓 V49.0: 연속 발언 스킵 (텍스트 귀속 보존)
     if (lastTurn && turn.speakerId === lastTurn.speakerId) {
-      // 반대 화자로 강제 교체
-      const swapToPersona = lastTurn.speakerId === 'A' ? personaB : personaA;
-      console.log(`[🏓 V49.0 SWAP] ${turn.speakerName} → ${swapToPersona.name} (연속 발언 방지)`);
-      
-      correctedDialogue.push({
-        ...turn,
-        turn: correctedDialogue.length + 1,
-        speakerId: swapToPersona.id,
-        speakerName: swapToPersona.name,
-      });
-    } else {
-      correctedDialogue.push({
-        ...turn,
-        turn: correctedDialogue.length + 1,
-      });
+      console.log(`[🏓 V49.0 SKIP] ${turn.speakerName} 연속 발언 제거 (턴 ${i + 1})`);
+      continue;
     }
+
+    correctedDialogue.push({
+      ...turn,
+      turn: correctedDialogue.length + 1,
+    });
   }
 
-  // 🏓 V49.0: 최소 4턴 보장 - 부족하면 경고
+  // 🏓 V49.0: 최소 4턴 강제 - 미달 시 에러 throw (retry 트리거용)
   if (correctedDialogue.length < 4) {
-    console.warn(`[🏓 V49.0 WARN] Only ${correctedDialogue.length} turns! Minimum is 4!`);
+    console.error(`[🏓 V49.0 FAIL] ${correctedDialogue.length} turns < 4 minimum!`);
+    throw new Error(`[V49.0] Insufficient turns: ${correctedDialogue.length}/4 minimum`);
   }
 
+  console.log(`[🏓 V49.0 OK] ${correctedDialogue.length} turns validated (A-first guaranteed)`);
   return correctedDialogue;
 }
 
@@ -550,6 +570,81 @@ function cleanDialogueOutput(dialogue: SummonDialogueTurn[]): SummonDialogueTurn
       text: cleanText,
     };
   });
+}
+
+/**
+ * 🏓 V49.0: Pad Dialogue to Minimum Turns
+ * LLM이 4턴 미만 생성 시 자동 패딩 (대화 흐름 유지)
+ */
+function padDialogueToMinimum(
+  dialogue: SummonDialogueTurn[],
+  personas: SummonDebatePersona[],
+  minTurns: number,
+  language: 'ko' | 'en' | 'ja'
+): SummonDialogueTurn[] {
+  // 연속 발언 제거하며 교차 대화 구성
+  const cleanedDialogue: SummonDialogueTurn[] = [];
+  for (const turn of dialogue) {
+    const lastTurn = cleanedDialogue[cleanedDialogue.length - 1];
+    if (lastTurn && turn.speakerId === lastTurn.speakerId) continue;
+    cleanedDialogue.push({ ...turn, turn: cleanedDialogue.length + 1 });
+  }
+
+  // 이미 충분하면 반환
+  if (cleanedDialogue.length >= minTurns) return cleanedDialogue;
+
+  // A/B 페르소나 찾기
+  const personaA = personas.find(p => p.id === 'A' || p.stance === 'proponent');
+  const personaB = personas.find(p => p.id === 'B' || p.stance === 'opponent');
+  if (!personaA || !personaB) return cleanedDialogue;
+
+  // 패딩용 반박 템플릿 (언어별)
+  const rebuttalTemplates: Record<string, string[]> = {
+    ko: ['그건 논점 이탈이야', '증거 대봐', '아니 그게 아니라', 'ㅋㅋ 진심?'],
+    en: ['That\'s off-topic', 'Show me receipts', 'Nah that ain\'t it', 'Lmao you serious?'],
+    ja: ['それ論点ずれてる', '証拠出せよ', 'いや違うから', '草 マジ?']
+  };
+  const templates = rebuttalTemplates[language] || rebuttalTemplates.en;
+
+  // 🏓 V49.0: 항상 A→B→A→B 순서 보장
+  // 1. 빈 대화면 A부터 시작
+  // 2. 첫 발언자가 B면 A를 먼저 삽입
+  if (cleanedDialogue.length === 0) {
+    cleanedDialogue.push({
+      turn: 1,
+      speakerId: personaA.id,
+      speakerName: personaA.name,
+      text: templates[0],
+    });
+  } else if (cleanedDialogue[0].speakerId !== personaA.id) {
+    // 첫 발언자가 A가 아니면 A 삽입
+    cleanedDialogue.unshift({
+      turn: 1,
+      speakerId: personaA.id,
+      speakerName: personaA.name,
+      text: templates[0],
+    });
+    // 턴 번호 재정렬
+    cleanedDialogue.forEach((turn, idx) => turn.turn = idx + 1);
+  }
+
+  // 마지막 발언자 확인 후 교차로 패딩
+  const lastSpeaker = cleanedDialogue[cleanedDialogue.length - 1]?.speakerId || 'A';
+  let nextSpeaker = lastSpeaker === 'A' ? personaB : personaA;
+
+  while (cleanedDialogue.length < minTurns) {
+    const templateIdx = cleanedDialogue.length % templates.length;
+    cleanedDialogue.push({
+      turn: cleanedDialogue.length + 1,
+      speakerId: nextSpeaker.id,
+      speakerName: nextSpeaker.name,
+      text: templates[templateIdx],
+    });
+    nextSpeaker = nextSpeaker.id === personaA.id ? personaB : personaA;
+  }
+
+  console.log(`[🏓 V49.0 PAD] Padded dialogue from ${dialogue.length} to ${cleanedDialogue.length} turns`);
+  return cleanedDialogue;
 }
 
 /**
@@ -1367,7 +1462,7 @@ ${archetypeList}
 ⚠️ **[절대 규칙] MAX 1-2문장, 50자 이내! 길면 실격!**
 
 🏓 **[Rule 1] 핑퐁 구조:**
-- 6-8턴 빠른 공방! A→B→A→B→A→B...
+- 최소 4턴 빠른 공방! A→B→A→B...
 - **각 턴 MAX 1-2문장, 50자 이내!** 짧고 날카롭게!
 
 🥊 **[Rule 2] 시작은 슬랭으로:**
@@ -1429,7 +1524,7 @@ ${archetypeList}
 ⚠️ **[ABSOLUTE RULE] MAX 1-2 sentences, UNDER 50 CHARS! Longer = disqualified!**
 
 🏓 **[Rule 1] Ping-Pong Structure:**
-- 6-8 rapid-fire turns! A→B→A→B→A→B...
+- 🔴 **MIN 4 TURNS REQUIRED!** A→B→A→B (2 turns = FAIL!)
 - **MAX 1-2 sentences per turn, UNDER 50 CHARS!** Short and sharp!
 
 🥊 **[Rule 2] Start with Slang:**
@@ -1689,10 +1784,19 @@ Generate a SUMMON debate. Respond in JSON format only.
     const rawDialogue: SummonDialogueTurn[] = parsed.dialogue_turns || parsed.dialogue || [];
     const reconciledDialogue = reconcileDialogueWithCasting(rawDialogue, casting);
     
-    // [2.3] Strict Turn-Taking: 연속 발언 방지 + Clean UI 처리
-    const processedDialogue = applyTurnControl(reconciledDialogue, validatedPersonas);
-    
-    console.log(`[SUMMON] Turn control applied: ${rawDialogue.length} -> ${processedDialogue.length} turns`);
+    // 🏓 V49.0: Strict Turn-Taking with Retry Logic
+    let processedDialogue: SummonDialogueTurn[];
+    try {
+      processedDialogue = applyTurnControl(reconciledDialogue, validatedPersonas);
+      console.log(`[🏓 V49.0] Turn control OK: ${rawDialogue.length} -> ${processedDialogue.length} turns`);
+    } catch (turnError: any) {
+      console.warn(`[🏓 V49.0 RETRY] Turn validation failed: ${turnError.message}`);
+      
+      // 🔄 Retry: If <4 turns, pad with alternating generic turns
+      const paddedDialogue = padDialogueToMinimum(reconciledDialogue, validatedPersonas, 4, language);
+      processedDialogue = cleanDialogueOutput(paddedDialogue);
+      console.log(`[🏓 V49.0 PADDED] Dialogue padded to ${processedDialogue.length} turns`);
+    }
 
     // [2.5] Cited Inference: 소스 구축 및 인용 검증
     const rawSources: SummonSource[] = parsed.sources || [];
