@@ -8244,9 +8244,9 @@ stance 값: support, oppose, neutral, authority 중 하나
     
     console.log(`[✅ Step 100b] 파싱 완료: ${turns.length}개 턴`);
     
-    // 🏓 V50.0: 최소 4턴 검증 - 미달 시 1회 재시도
+    // 🏓 V50.0: 최소 4턴 검증 - 미달 시 1회 재시도 (모든 토론에 적용)
     const MIN_TURNS = 4;
-    if (turns.length < MIN_TURNS && !options?.isInitialDebate) {
+    if (turns.length < MIN_TURNS) {
       console.log(`[⚠️ V50.0] 턴 수 부족 (${turns.length}/${MIN_TURNS}) - 1회 재시도 필요...`);
       throw new Error(`RETRY_NEEDED: ${turns.length} turns < ${MIN_TURNS} minimum`);
     }

@@ -443,7 +443,15 @@ const transformChildrenWithCitations = (children: ReactNode, sources: SourceChun
             />
           );
         } else {
-          parts.push(match[0]);
+          // 🎯 V50.0: sources 범위 밖이어도 동그라미 숫자로 통일 (링크 없음)
+          parts.push(
+            <span
+              key={`cite-plain-${childIndex}-${match.index}`}
+              className="inline-flex items-center justify-center w-4 h-4 text-[9px] font-normal bg-slate-700/50 dark:bg-slate-700/40 text-slate-400 dark:text-slate-500 rounded-sm ml-0.5 align-super"
+            >
+              {citationNumber}
+            </span>
+          );
         }
         
         lastIndex = match.index + match[0].length;
