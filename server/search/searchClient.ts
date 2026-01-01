@@ -8040,41 +8040,123 @@ stance 값: support, oppose, neutral, authority 중 하나
 각 발언 끝에 "|||"를 붙이고, 마지막에 ###PERSONAS### 블록으로 대기자 9-10명을 추가하세요!`;
 
   try {
-    console.log(`[🔄 v4.0] Single API Call 시작...`);
+    console.log(`[🔄 V54.0] 4턴 티키타카 안정화 - Smart Retry 시작...`);
     
-    // 🔄 v4.0: 재시도 로직 + Fallback 모델 지원
-    const maxRetries = 3;
-    let lastError: any = null;
-    let result: any = null;
+    // 🔴 V54.0: 스마트 재시도 로직 (4턴 미달 시 최대 3회 재시도 + 강제 경고 문구)
+    const MAX_TURN_RETRIES = 3;
+    const MIN_TURNS = 4;
+    let turnRetryCount = 0;
+    let validResponseText: string | null = null;
+    let validRawTurns: string[] = [];
     
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
-      try {
-        console.log(`[🔄 v4.0] API 호출 시도 ${attempt}/${maxRetries}...`);
-        result = await model.generateContent(debatePrompt);
-        break; // 성공하면 루프 탈출
-      } catch (apiError: any) {
-        lastError = apiError;
-        console.log(`[⚠️ v4.0] 시도 ${attempt} 실패: ${apiError.message || apiError}`);
+    while (turnRetryCount < MAX_TURN_RETRIES) {
+      turnRetryCount++;
+      console.log(`[🔄 V54.0] 턴 생성 시도 ${turnRetryCount}/${MAX_TURN_RETRIES}...`);
+      
+      // 🔴 V54.0: 재시도 시 강제 경고 문구 동적 추가
+      let actualPrompt = debatePrompt;
+      if (turnRetryCount > 1) {
+        const forcedAlert = responseLanguage === 'ko' || responseLanguage === 'korean'
+          ? `\n\n🚨🚨🚨 [SYSTEM ALERT - CRITICAL FAILURE] 🚨🚨🚨
+이전 응답이 턴 수 검증에 실패했습니다!
+
+❌ 이전 응답: ${validRawTurns.length}턴 (실패)
+✅ 필수 요구: 정확히 4턴 이상!
+
+🔴 **지금 당장 4개 이상의 대화 턴을 생성하세요!**
+🔴 **4턴 미만은 절대 수락되지 않습니다!**
+🔴 **구조: A→B→A→B (최소 4턴)**
+
+예시:
+턴1 (화자A): 발언 내용 |||
+턴2 (화자B): 반박 내용 |||
+턴3 (화자A): 재반박 |||
+턴4 (화자B): 최종 반격 |||
+
+🚨 위 형식으로 정확히 4턴 이상 생성하세요! 🚨\n\n`
+          : `\n\n🚨🚨🚨 [SYSTEM ALERT - CRITICAL FAILURE] 🚨🚨🚨
+Previous response FAILED turn count validation!
+
+❌ Previous: ${validRawTurns.length} turns (FAILED)
+✅ Required: EXACTLY 4+ turns!
+
+🔴 **Generate EXACTLY 4 OR MORE dialogue turns NOW!**
+🔴 **Less than 4 turns will NEVER be accepted!**
+🔴 **Structure: A→B→A→B (minimum 4 turns)**
+
+Example:
+Turn1 (SpeakerA): statement |||
+Turn2 (SpeakerB): rebuttal |||
+Turn3 (SpeakerA): counter |||
+Turn4 (SpeakerB): final attack |||
+
+🚨 Generate EXACTLY 4+ turns in this format! 🚨\n\n`;
         
-        // 500/503 오류는 재시도, 다른 오류는 즉시 실패
-        if (apiError.status === 500 || apiError.status === 503 || apiError.message?.includes('Internal')) {
-          if (attempt < maxRetries) {
-            // 지수 백오프: 2초, 4초, 8초 대기
-            const waitTime = Math.pow(2, attempt) * 1000;
-            console.log(`[⏳ v4.0] ${waitTime/1000}초 대기 후 재시도...`);
-            await new Promise(resolve => setTimeout(resolve, waitTime));
+        actualPrompt = forcedAlert + debatePrompt;
+        console.log(`[🚨 V54.0] 강제 경고 문구 추가됨 (시도 ${turnRetryCount})`);
+      }
+      
+      // API 호출 (500/503 에러 재시도 포함)
+      const apiMaxRetries = 3;
+      let lastError: any = null;
+      let result: any = null;
+      
+      for (let attempt = 1; attempt <= apiMaxRetries; attempt++) {
+        try {
+          console.log(`[🔄 v4.0] API 호출 시도 ${attempt}/${apiMaxRetries}...`);
+          result = await model.generateContent(actualPrompt);
+          break;
+        } catch (apiError: any) {
+          lastError = apiError;
+          console.log(`[⚠️ v4.0] 시도 ${attempt} 실패: ${apiError.message || apiError}`);
+          
+          if (apiError.status === 500 || apiError.status === 503 || apiError.message?.includes('Internal')) {
+            if (attempt < apiMaxRetries) {
+              const waitTime = Math.pow(2, attempt) * 1000;
+              console.log(`[⏳ v4.0] ${waitTime/1000}초 대기 후 재시도...`);
+              await new Promise(resolve => setTimeout(resolve, waitTime));
+            }
+          } else {
+            throw apiError;
           }
-        } else {
-          throw apiError; // 다른 오류는 즉시 throw
         }
+      }
+      
+      if (!result) {
+        throw lastError || new Error('API 호출 실패: 모든 재시도 소진');
+      }
+      
+      const responseText = result.response.text().trim();
+      
+      // PERSONAS 블록 분리 (턴 수 카운트용)
+      let dialoguePart = responseText;
+      const personasMatch = responseText.match(/###PERSONAS###([\s\S]*?)###END_PERSONAS###/);
+      if (personasMatch) {
+        dialoguePart = responseText.replace(/###PERSONAS###[\s\S]*?###END_PERSONAS###/, '').trim();
+      }
+      
+      // 턴 수 체크
+      const rawTurns = dialoguePart.split('|||').map((t: string) => t.trim()).filter((t: string) => t.length > 0);
+      console.log(`[📝 V54.0] 턴 파싱 결과: ${rawTurns.length}개 (최소 ${MIN_TURNS}개 필요)`);
+      
+      if (rawTurns.length >= MIN_TURNS) {
+        validResponseText = responseText;
+        validRawTurns = rawTurns;
+        console.log(`[✅ V54.0] 턴 검증 성공! ${rawTurns.length}턴 (시도 ${turnRetryCount})`);
+        break;
+      } else {
+        console.log(`[⚠️ V54.0] 턴 부족 (${rawTurns.length}/${MIN_TURNS}) - 재시도 ${turnRetryCount}/${MAX_TURN_RETRIES}`);
+        validRawTurns = rawTurns; // 다음 시도의 경고 문구용
       }
     }
     
-    if (!result) {
-      throw lastError || new Error('API 호출 실패: 모든 재시도 소진');
+    // 🔴 V54.0: 모든 재시도 소진 후에도 4턴 미달이면 에러
+    if (!validResponseText || validRawTurns.length < MIN_TURNS) {
+      console.log(`[❌ V54.0] 모든 재시도 소진! 최종 턴 수: ${validRawTurns.length}/${MIN_TURNS}`);
+      throw new Error(`V54.0_TURN_VALIDATION_FAILED: ${validRawTurns.length} turns after ${MAX_TURN_RETRIES} retries`);
     }
     
-    const responseText = result.response.text().trim();
+    const responseText = validResponseText;
     
     // 🔍 Step 95: Custom Search 결과를 searchResults로 사용 (Grounding 대체)
     const searchResults: SearchChunk[] = customSearchResults;
@@ -8244,12 +8326,8 @@ stance 값: support, oppose, neutral, authority 중 하나
     
     console.log(`[✅ Step 100b] 파싱 완료: ${turns.length}개 턴`);
     
-    // 🏓 V50.0: 최소 4턴 검증 - 미달 시 1회 재시도 (모든 토론에 적용)
-    const MIN_TURNS = 4;
-    if (turns.length < MIN_TURNS) {
-      console.log(`[⚠️ V50.0] 턴 수 부족 (${turns.length}/${MIN_TURNS}) - 1회 재시도 필요...`);
-      throw new Error(`RETRY_NEEDED: ${turns.length} turns < ${MIN_TURNS} minimum`);
-    }
+    // 🔴 V54.0: MIN_TURNS 검증은 위의 스마트 재시도 루프에서 이미 처리됨
+    // (기존 V50.0 RETRY_NEEDED 로직 제거)
     
     // 🎯 Step 109-B: 검증된 직함으로 speaker_title 교체 (모든 턴에 적용)
     if (verifiedPersons.length > 0) {
