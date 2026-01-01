@@ -71,6 +71,7 @@ Key features include:
     - **Log Tags**: `[🔄 V54.0]`, `[✅ V54.0]`, `[⚠️ V54.0]`, `[❌ V54.0]`
     - **Minimum 5 Perspectives**: Search result-based persona extraction when suggestionChips < 5.
     - **Citation Fallback**: CitationContent uses `conversationSources` (from sourcesCatalog) when `message.sources` is empty, ensuring inline `[n]` citations remain clickable.
+    - **Post-Processing Protection (V54.0)**: All filters (V10.7 protagonist filter, V49.0 consecutive speaker guard) now check if result would have < 4 turns. If so, original turns are preserved instead of applying the filter. Affects `searchClient.ts` and `routes.ts`.
 
 ### 🗺️ Engine Routing Map (재발 방지용)
 **코드 수정 전 반드시 확인!** 어떤 기능이 어떤 엔진을 사용하는지:
