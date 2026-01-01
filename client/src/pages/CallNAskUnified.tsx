@@ -1847,6 +1847,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [showQuestionList, setShowQuestionList] = useState(false); // 🎯 Step 16v2: 질문 목록 팝업
   const [showSuggestedQuestionsSheet, setShowSuggestedQuestionsSheet] = useState(false); // 🎯 Step 224: 바텀 시트
   const [isCustomInputMode, setIsCustomInputMode] = useState(false); // 🎯 Step 224: 직접 입력 모드
+  const [isSummonInputMode, setIsSummonInputMode] = useState(false); // 🎯 V55.2: SUMMON 입력 모드
+  const [summonNameInput, setSummonNameInput] = useState(''); // 🎯 V55.2: SUMMON 이름 입력
   const [customQuestionInput, setCustomQuestionInput] = useState(''); // 🎯 Step 224: 직접 입력 텍스트
   
   // 🎯 Step 206: 모바일 UI 개편
@@ -7693,106 +7695,51 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
 
-          {/* Perspectives - 질문 후 & 응답 완료 후에만 표시 */}
-          {displayedMessages.length > 0 && !isWaitingForResponse && randomExamples.length > 0 && (
-            <div className="flex flex-wrap gap-2 justify-center">
-              {randomExamples.map((example: any) => {
-                // Perspective 버튼인지 확인
-                const isPerspective = 'persona' in example && example.persona;
-                
-                return (
-                  <button
-                    key={example.id}
-                    onClick={() => {
-                      if (isPerspective && lastMessage?.id) {
-                        // Perspective 클릭: dialogue 표시
-                        const persona = example.persona;
-                        const hasReplied = perspectiveReplies[lastMessage.id]?.some(
-                          r => r.persona === persona.name
-                        );
-                        
-                        if (!hasReplied && persona.dialogue) {
-                          console.log(`[💬 BOTTOM CLICK] Showing dialogue for ${persona.name}`);
-                          
-                          setPerspectiveReplies(prev => ({
-                            ...prev,
-                            [lastMessage.id!]: [
-                              ...(prev[lastMessage.id!] || []),
-                              {
-                                persona: persona.name,
-                                role: persona.role,
-                                reply: persona.dialogue || '',
-                                color: persona.color
-                              }
-                            ]
-                          }));
-                        }
-                      } else {
-                        // Trending Topic 클릭: 기존 핸들러
-                        handleQuestionExampleClick(example);
-                      }
-                    }}
-                    className="px-3 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
-                    data-testid={`question-example-${example.id}`}
-                  >
-                    {example.iconEmoji && <span className="mr-1">{example.iconEmoji}</span>}
-                    {example.title}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* 🎯 V55.1: 하단 액션 바 - SUMMON, 직접입력, 관점목록 (Desktop & Mobile 공통) */}
+          {/* 🎯 V55.2: 하단 액션 바 - SUMMON, 직접입력, 관점목록 (Desktop & Mobile 공통) */}
+          {/* 좌우 스크롤 관점 목록 제거됨 - 버튼 바로 위가 대화방 */}
           {viewMode === 'CHAT' && lastMessage && (
             <div className="pt-2 px-3 pb-3">
               <div className="flex gap-2">
-                {/* SUMMON 버튼 */}
+                {/* SUMMON 버튼 - 보라색 */}
                 <button
                   onClick={() => {
-                    if (lastMessage?.id) {
-                      const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
-                      const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
-                      setActiveSummonDialMessage({
-                        messageId: lastMessage.id,
-                        messageContent: lastMessage.content || '',
-                        characterName: lastMessage.agentName || 'AI',
-                        themeColor: '#818cf8',
-                        triggerRect: { top: rect.top, left: rect.left, right: rect.right, height: rect.height }
-                      });
-                    }
+                    setShowSuggestedQuestionsSheet(true);
+                    setIsSummonInputMode(true);
+                    setIsCustomInputMode(false);
+                    setSummonNameInput('');
                   }}
                   disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                  className="flex-1 py-3 bg-gradient-to-r from-purple-600 to-pink-600 rounded-xl text-white font-medium hover:from-purple-500 hover:to-pink-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm"
+                  className="flex-1 py-3 bg-purple-600 hover:bg-purple-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
                   data-testid="button-summon"
                 >
-                  ✨ SUMMON
+                  SUMMON
                 </button>
                 
-                {/* 직접입력 버튼 */}
+                {/* 직접입력 버튼 - 청록색 */}
                 <button
                   onClick={() => {
                     setShowSuggestedQuestionsSheet(true);
                     setIsCustomInputMode(true);
+                    setIsSummonInputMode(false);
                     setCustomQuestionInput('');
                   }}
                   disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                  className="flex-1 py-3 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl text-white font-medium hover:bg-white/15 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+                  className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
                   data-testid="button-custom-input"
                 >
-                  ✍️ {countryConfig.languageCode === 'ko' ? '직접입력' : 'Custom'}
+                  {countryConfig.languageCode === 'ko' ? '직접입력' : 'Custom'}
                 </button>
                 
-                {/* 관점목록 버튼 */}
+                {/* 관점목록 버튼 - 슬레이트 그레이 */}
                 <button
                   onClick={() => {
                     setShowPerspectivesOverlay(true);
                   }}
                   disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                  className="flex-1 py-3 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl text-white font-medium hover:bg-white/15 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+                  className="flex-1 py-3 bg-slate-600 hover:bg-slate-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
                   data-testid="button-perspectives"
                 >
-                  👥 {countryConfig.languageCode === 'ko' ? '관점목록' : 'Views'}
+                  {countryConfig.languageCode === 'ko' ? '관점목록' : 'Views'}
                 </button>
               </div>
             </div>
@@ -7810,6 +7757,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   onClick={() => {
                     setShowSuggestedQuestionsSheet(false);
                     setIsCustomInputMode(false);
+                    setIsSummonInputMode(false);
                   }}
                   className="fixed inset-0 bg-black/80 backdrop-blur-lg z-[100]"
                 />
@@ -7829,6 +7777,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     onClick={() => {
                       setShowSuggestedQuestionsSheet(false);
                       setIsCustomInputMode(false);
+                      setIsSummonInputMode(false);
                     }}
                   >
                     <div className="w-12 h-1.5 bg-slate-600 rounded-full" />
@@ -7837,13 +7786,88 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   {/* 헤더 */}
                   <div className="px-4 pb-3 border-b border-slate-700">
                     <h3 className="text-lg font-semibold text-white text-center">
-                      {isCustomInputMode ? '✍️ Type your question' : '💡 Suggested Questions'}
+                      {isSummonInputMode 
+                        ? (countryConfig.languageCode === 'ko' ? '인물 소환' : 'Summon Character')
+                        : isCustomInputMode 
+                          ? (countryConfig.languageCode === 'ko' ? '질문 입력' : 'Type your question')
+                          : (countryConfig.languageCode === 'ko' ? '추천 질문' : 'Suggested Questions')}
                     </h3>
                   </div>
                   
                   {/* 컨텐츠 영역 */}
                   <div className="flex-1 overflow-y-auto p-4">
-                    {isCustomInputMode ? (
+                    {isSummonInputMode ? (
+                      /* 🎯 V55.2: SUMMON 입력 모드 */
+                      <div className="space-y-4">
+                        <p className="text-sm text-slate-400 text-center">
+                          {countryConfig.languageCode === 'ko' 
+                            ? '소환할 인물의 이름을 입력하세요. 유명인, 전문가, 공인 등을 직접 지목해서 불러올 수 있습니다.'
+                            : 'Enter the name of the person you want to summon. You can summon celebrities, experts, or public figures.'}
+                        </p>
+                        <input
+                          type="text"
+                          value={summonNameInput}
+                          onChange={(e) => setSummonNameInput(e.target.value)}
+                          placeholder={countryConfig.languageCode === 'ko' ? '예: 전현무, 유재석, 일론 머스크...' : 'e.g., Elon Musk, Taylor Swift...'}
+                          className="w-full p-4 bg-slate-800 border border-slate-600 rounded-xl text-white placeholder:text-slate-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500/20 focus:outline-none"
+                          autoFocus
+                          disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && summonNameInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                              // 소환 실행
+                              if (lastMessage?.id) {
+                                const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
+                                const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
+                                setActiveSummonDialMessage({
+                                  messageId: lastMessage.id,
+                                  messageContent: lastMessage.content || '',
+                                  characterName: summonNameInput.trim(),
+                                  themeColor: '#818cf8',
+                                  triggerRect: { top: rect.top, left: rect.left, right: rect.right, height: rect.height }
+                                });
+                                setShowSuggestedQuestionsSheet(false);
+                                setIsSummonInputMode(false);
+                                setSummonNameInput('');
+                              }
+                            }
+                          }}
+                        />
+                        <div className="flex gap-3">
+                          <button
+                            onClick={() => {
+                              setIsSummonInputMode(false);
+                              setSummonNameInput('');
+                              setShowSuggestedQuestionsSheet(false);
+                            }}
+                            className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl transition-colors"
+                          >
+                            {countryConfig.languageCode === 'ko' ? '취소' : 'Cancel'}
+                          </button>
+                          <button
+                            onClick={() => {
+                              if (summonNameInput.trim() && lastMessage?.id && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                                const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
+                                const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
+                                setActiveSummonDialMessage({
+                                  messageId: lastMessage.id,
+                                  messageContent: lastMessage.content || '',
+                                  characterName: summonNameInput.trim(),
+                                  themeColor: '#818cf8',
+                                  triggerRect: { top: rect.top, left: rect.left, right: rect.right, height: rect.height }
+                                });
+                                setShowSuggestedQuestionsSheet(false);
+                                setIsSummonInputMode(false);
+                                setSummonNameInput('');
+                              }
+                            }}
+                            disabled={!summonNameInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
+                            className="flex-1 py-3 bg-purple-600 hover:bg-purple-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-xl transition-colors font-medium"
+                          >
+                            {countryConfig.languageCode === 'ko' ? '소환하기' : 'Summon'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : isCustomInputMode ? (
                       /* 직접 입력 모드 */
                       <div className="space-y-4">
                         <textarea
