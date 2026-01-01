@@ -76,7 +76,18 @@ Key features include:
 | **Trinity 시나리오** | `server/trinityEngine.ts` | 완전 대본 생성 |
 | **캐릭터 오케스트레이션** | `server/services/characterOrchestrator.ts` | 주식 토론 대본 |
 | **검색 클라이언트** | `server/search/searchClient.ts` | 검색 + 응답 생성 |
-| **정치인 필터 (Step 111)** | `server/routes.ts:7953` | 주식/금융 토픽에서 정치인 필터링 (정치 질문 제외) |
+| **정치인 필터 (Step 111)** | `server/routes.ts:7968` | 주식/금융 토픽에서 정치인 필터링 (정치 질문은 필터 스킵) |
+
+### 🏓 V49.0 연속 발언 방지 가드 적용 현황
+**공유 유틸리티**: `server/utils/v49PingPongGuard.ts` - `enforcePingPongTurns()` 함수
+
+| 파일 | 적용 위치 | 로그 태그 |
+|------|----------|----------|
+| `server/routes.ts` | Step 111 필터 후 | `[🏓 V49.0 ROUTES]` |
+| `server/search/searchClient.ts` | VERDICT v4.0 검증 후 | `[🏓 V49.0 SEARCH]` |
+| `server/services/summonDebateEngine.ts` | V46 검증 후 | `[🏓 V49.0 SUMMON]` |
+| `server/services/characterOrchestrator.ts` | dialogue 변환 후 (2곳) | `[🏓 V49.0 ORCH]`, `[🏓 V49.0 CAT]` |
+| `server/turnBasedScenario.ts` | 자체 구현 | `enforceV49CharLimit()` |
 
 ⚠️ **주의**: 화면에서 보이는 대화가 어디서 생성되는지 **로그로 확인 후** 수정할 것!
 

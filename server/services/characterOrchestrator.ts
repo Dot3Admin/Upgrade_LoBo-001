@@ -7,6 +7,7 @@
  */
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { enforcePingPongTurns } from '../utils/v49PingPongGuard.js';
 // V46.0: transformToSavageMode 후처리 제거 - LLM이 직접 Savage 톤 생성
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
@@ -933,13 +934,19 @@ async function generateDebateDialogue(
     }
 
     // 🏓 V47.0: dialogue_turns → ChatLogEntry 변환 (간소화된 구조 지원)
-    const chatLog = rawTurns.map((entry: any) => ({
+    const rawChatLog = rawTurns.map((entry: any) => ({
       speaker: entry.speaker || 'Unknown',
       role: entry.role || 'Participant',  // dialogue_turns에는 role이 없을 수 있음
       text: entry.text || '',
       emotion: validateEmotion(entry.emotion),
       stageDirection: entry.stageDirection || undefined,
     }));
+    
+    // 🏓 V49.0: 공유 유틸리티로 연속 발언 방지 강제 적용
+    const chatLog = enforcePingPongTurns(rawChatLog, 'speaker');
+    if (chatLog.length !== rawChatLog.length) {
+      console.log(`[🏓 V49.0 ORCH] 연속 발언 방지: ${rawChatLog.length}턴 → ${chatLog.length}턴`);
+    }
     console.log(`[🏓 V49.0] SNL 핑퐁 배틀: ${chatLog.length}개 턴 생성`);
 
     // 🆕 Parse suggested questions from LLM response
@@ -1309,13 +1316,19 @@ async function generateCategoryDebateDialogue(
     }
 
     // 🏓 V47.0: dialogue_turns → ChatLogEntry 변환
-    const validatedLog: ChatLogEntry[] = rawTurns.map((entry: any) => ({
+    const rawValidatedLog: ChatLogEntry[] = rawTurns.map((entry: any) => ({
       speaker: entry.speaker || personas[0]?.displayName || 'Unknown',
       role: entry.role || 'Participant',
       text: entry.text || '',
       emotion: validateEmotion(entry.emotion),
       stageDirection: entry.stageDirection || undefined,
     })).filter((entry: ChatLogEntry) => entry.text.length > 0);
+    
+    // 🏓 V49.0: 공유 유틸리티로 연속 발언 방지 강제 적용
+    const validatedLog = enforcePingPongTurns(rawValidatedLog, 'speaker');
+    if (validatedLog.length !== rawValidatedLog.length) {
+      console.log(`[🏓 V49.0 CAT] 연속 발언 방지: ${rawValidatedLog.length}턴 → ${validatedLog.length}턴`);
+    }
     console.log(`[🏓 V49.0] Category Debate 핑퐁 배틀: ${validatedLog.length}개 턴 생성`);
 
     // 🆕 Parse suggested questions from LLM response

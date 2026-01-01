@@ -31,6 +31,7 @@ import { getTranslations } from '../services/translationService.js';
 import { detectVIPsFromNews, type VIPParticipant } from '../services/characterOrchestrator.js';
 import { getMarketData, checkOutperformance, isSurging } from '../services/marketWatcher.js';
 import { storage } from '../storage.js';
+import { enforcePingPongTurns } from '../utils/v49PingPongGuard.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 🏓 V49.0: SUMMON "SNL 핑퐁 배틀" - Attack-Logic-Chain
@@ -8700,6 +8701,13 @@ stance 값: support, oppose, neutral, authority 중 하나
     // 🏓 V49.0: 짧은 메시지는 핑퐁 배틀에서 정상! 확장하지 않음!
     // (구: Step 21 Block Merge 로직 완전 삭제됨)
     console.log(`[🏓 V49.0 Ping-Pong] ${scenario.turns.length}턴 - 짧은 메시지는 정상! 확장 없음.`);
+    
+    // 🏓 V49.0: 공유 유틸리티로 연속 발언 방지 강제 적용
+    const beforeGuard = scenario.turns.length;
+    scenario.turns = enforcePingPongTurns(scenario.turns, 'name');
+    if (scenario.turns.length !== beforeGuard) {
+      console.log(`[🏓 V49.0 SEARCH] 연속 발언 방지 적용: ${beforeGuard}턴 → ${scenario.turns.length}턴`);
+    }
     
     // 📜 턴 로그
     console.log(`\n📜 DIALOGUE SEQUENCE (${scenario.turns.length}턴):`);

@@ -69,6 +69,7 @@ import {
 import { translateChatHistory } from './services/palantirTranslationService';
 import { collectEvent, getDashboardData, runDailyAggregation } from './analyticsV2Service';
 import type { TrafficQuality, GeoMode } from '@shared/schema';
+import { enforcePingPongTurns } from './utils/v49PingPongGuard';
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -7986,6 +7987,15 @@ export async function setupDocumentFix(app: Express) {
                 return true;
               });
               console.log(`[🎯 Step 111] Stock/finance topic - filtered politicians: ${beforePoliticianFilter} → ${debateScenario.turns.length} turns`);
+            }
+          }
+          
+          // 🏓 V49.0: 모든 경로에 연속 발언 방지 적용 (공유 유틸리티)
+          if (debateScenario.turns?.length) {
+            const beforeGuard = debateScenario.turns.length;
+            debateScenario.turns = enforcePingPongTurns(debateScenario.turns, 'name');
+            if (debateScenario.turns.length !== beforeGuard) {
+              console.log(`[🏓 V49.0 ROUTES] 연속 발언 방지 적용: ${beforeGuard}턴 → ${debateScenario.turns.length}턴`);
             }
           }
           

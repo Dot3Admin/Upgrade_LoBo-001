@@ -28,6 +28,7 @@ import {
   type SearchResult,
 } from './summonDataOrchestrator';
 import { getUserSummonedPromptModifier } from './characterOrchestrator';
+import { enforcePingPongTurns } from '../utils/v49PingPongGuard.js';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -1809,16 +1810,23 @@ Generate a SUMMON debate. Respond in JSON format only.
 
     // 🔥 V46.0: 3문장 펀치 출력 검증 및 강제 절단
     const v46ValidatedDialogue = applyV46OutputValidation(citedDialogue, language);
+    
+    // 🏓 V49.0: 공유 유틸리티로 연속 발언 방지 강제 적용
+    const beforeGuard = v46ValidatedDialogue.length;
+    const v49ValidatedDialogue = enforcePingPongTurns(v46ValidatedDialogue, 'speaker');
+    if (v49ValidatedDialogue.length !== beforeGuard) {
+      console.log(`[🏓 V49.0 SUMMON] 연속 발언 방지 적용: ${beforeGuard}턴 → ${v49ValidatedDialogue.length}턴`);
+    }
 
     // [Phase 5] 전체 12인 페르소나 풀 확장 (참여자 + 비참여자)
-    const fullPersonaPool = expandPersonaPool(validatedPersonas, archetypes, v46ValidatedDialogue, language);
+    const fullPersonaPool = expandPersonaPool(validatedPersonas, archetypes, v49ValidatedDialogue, language);
 
     return {
       question,
       domain,
       language,
       personas: fullPersonaPool, // Phase 5: 전체 페르소나 풀 출력
-      dialogue: v46ValidatedDialogue, // V46.0: 3문장 강제 검증 적용
+      dialogue: v49ValidatedDialogue, // V49.0: 연속 발언 방지 적용됨
       sources: validatedSources,
       realityContext: realityContext.map(r => language === 'ko' ? r.factKo : (r.factEn || r.factKo)),
       suggestedQuestions: parsed.suggestedQuestions || [],
