@@ -63,6 +63,10 @@ Key features include:
 -   **V32.4 Persona Rampage Direct Injection**: LLM-generated click-bait titles pass through unchanged (no generic role overwriting). Savage Mode transformation converts formal Korean (~습니다/습니까) to casual speech patterns with comprehensive irregular verb mappings (ㅂ/ㄷ/ㅅ/르 불규칙).
 -   **V38.0 Multi-Language Prompt Template System**: Language-neutral output with `LANGUAGE_TEMPLATES` object and `getLanguageTemplates(languageCode)` helper for ko/en/ja support across all debate prompts.
 -   **V38.2 Character Name/Title Deduplication**: Case-insensitive comparison prevents duplicate display when title is already included in compound character names (e.g., "박나래씨의 전 매니저" + "전 매니저" → title hidden). Null-safe guards on both server and client sides.
+-   **V50.0 Turn & Perspective Guarantees**: 
+    - **Minimum 4 Turns**: Runtime validation with 1x retry when turn count < 4 (throws `RETRY_NEEDED` error, routes.ts catches and retries once).
+    - **Minimum 5 Perspectives**: Search result-based persona extraction when suggestionChips < 5.
+    - **Citation Fallback**: CitationContent uses `conversationSources` (from sourcesCatalog) when `message.sources` is empty, ensuring inline `[n]` citations remain clickable.
 
 ### 🗺️ Engine Routing Map (재발 방지용)
 **코드 수정 전 반드시 확인!** 어떤 기능이 어떤 엔진을 사용하는지:

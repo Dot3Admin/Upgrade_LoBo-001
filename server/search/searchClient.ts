@@ -6927,6 +6927,7 @@ export async function generateDebateScenario(
     newsTitle?: string;      // 📰 Step 202: 뉴스 원본 제목 (LLM 컨텍스트용)
     newsPubDate?: string;    // 📰 Step 202: 뉴스 게시 날짜 (LLM 컨텍스트용)
     isInitialDebate?: boolean; // 🎯 Step 225: 초기 대화 모드 (객관적 요약 + 2개 대립 페르소나)
+    deepDiveNodeId?: string; // 🎯 Step 16v2: Single node deep analysis mode
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -8243,6 +8244,13 @@ stance 값: support, oppose, neutral, authority 중 하나
     
     console.log(`[✅ Step 100b] 파싱 완료: ${turns.length}개 턴`);
     
+    // 🏓 V50.0: 최소 4턴 검증 - 미달 시 1회 재시도
+    const MIN_TURNS = 4;
+    if (turns.length < MIN_TURNS && !options?.isInitialDebate) {
+      console.log(`[⚠️ V50.0] 턴 수 부족 (${turns.length}/${MIN_TURNS}) - 1회 재시도 필요...`);
+      throw new Error(`RETRY_NEEDED: ${turns.length} turns < ${MIN_TURNS} minimum`);
+    }
+    
     // 🎯 Step 109-B: 검증된 직함으로 speaker_title 교체 (모든 턴에 적용)
     if (verifiedPersons.length > 0) {
       for (const turn of turns) {
@@ -8354,6 +8362,55 @@ stance 값: support, oppose, neutral, authority 중 하나
     }
     
     console.log(`[🎭 Step 181] Fallback: Extracted ${suggestionChipsFallback.length} unique speakers with stance from turns + waiting personas`);
+    
+    // 🎯 V50.0: 최소 5명 perspectives 보장 - 검색 결과에서 추가 인물 추출
+    const MIN_PERSPECTIVES = 5;
+    if (suggestionChipsFallback.length < MIN_PERSPECTIVES) {
+      console.log(`[🎯 V50.0] Perspectives 부족 (${suggestionChipsFallback.length}/${MIN_PERSPECTIVES}) - 검색 결과에서 추가 인물 추출...`);
+      
+      // 검색 결과 스니펫에서 인물명 추출 (한국어 이름 2-4자, 영어 이름)
+      const personNamePatterns = [
+        /([가-힣]{2,4})(?:\s*(대표|의원|장관|대통령|교수|CEO|대표이사|이사|회장|사장|전무|상무|총장|원장|사장|감독|코치))/g,
+        /([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)/g  // English names
+      ];
+      
+      const extractedNames = new Set<string>();
+      for (const result of searchResults.slice(0, 8)) {
+        const text = `${result.title || ''} ${result.snippet || ''}`;
+        for (const pattern of personNamePatterns) {
+          const matches = text.matchAll(pattern);
+          for (const match of matches) {
+            const name = match[1]?.trim();
+            if (name && name.length >= 2 && !seenSpeakersFallback.has(name)) {
+              extractedNames.add(name);
+            }
+          }
+        }
+      }
+      
+      // 부족한 만큼만 추가
+      const neededCount = MIN_PERSPECTIVES - suggestionChipsFallback.length;
+      const additionalPersonas = [...extractedNames].slice(0, neededCount);
+      
+      for (const name of additionalPersonas) {
+        seenSpeakersFallback.add(name);
+        suggestionChipsFallback.push({
+          name,
+          title: '',
+          action: 'more_info',
+          desc: langTemplates.perspectiveDesc(name),
+          stance: 'neutral',
+          speaker_icon: '💬',
+          isExisting: false,
+          reason: '',
+          isParticipant: false,
+        });
+      }
+      
+      if (additionalPersonas.length > 0) {
+        console.log(`[🎯 V50.0] 추가된 인물: ${additionalPersonas.join(', ')} (총 ${suggestionChipsFallback.length}명)`);
+      }
+    }
     
     // 🎯 V10.1: sourcesCatalog 생성 (서버가 정한 [1]~[8] 순서 고정)
     const sourcesCatalog: SourceCatalogEntry[] = searchResults.slice(0, MAX_CITATION_SOURCES).map((r, i) => ({

@@ -7874,27 +7874,43 @@ export async function setupDocumentFix(app: Express) {
           
           const debateStartTime = Date.now();
           
-          // 🎯 비스트리밍 방식: generateDebateScenario로 완성된 JSON 응답 받기
-          debateScenario = await generateDebateScenario(
-            contextualQuestion,
-            knowledgeContext.length > 0 ? knowledgeContext : undefined,
-            conversationHistory.length > 0 ? conversationHistory : undefined,
-            { 
-              languageCode: effectiveLanguageCode,
-              searchQuery: effectiveSearchQuery || undefined,
-              displayTopic: displayTopic || undefined,
-              isUrgent,
-              anomalyInfo,
-              deepDiveNodeId: deepDiveNodeId || undefined,
-              replyTo: replyTo || undefined,
-              newsTitle: newsCardSnapshot?.title || newsCardSnapshot?.searchQuery || undefined,
-              newsPubDate: newsCardSnapshot?.pubDate || undefined,
-              isInitialDebate
+          // 🎯 V50.0: 재시도 로직 래퍼 (4턴 미만 시 1회 재시도)
+          const MAX_RETRIES = 1;
+          let retryCount = 0;
+          
+          while (retryCount <= MAX_RETRIES) {
+            try {
+              // 🎯 비스트리밍 방식: generateDebateScenario로 완성된 JSON 응답 받기
+              debateScenario = await generateDebateScenario(
+                contextualQuestion,
+                knowledgeContext.length > 0 ? knowledgeContext : undefined,
+                conversationHistory.length > 0 ? conversationHistory : undefined,
+                { 
+                  languageCode: effectiveLanguageCode,
+                  searchQuery: effectiveSearchQuery || undefined,
+                  displayTopic: displayTopic || undefined,
+                  isUrgent,
+                  anomalyInfo,
+                  deepDiveNodeId: deepDiveNodeId || undefined,
+                  replyTo: replyTo || undefined,
+                  newsTitle: newsCardSnapshot?.title || newsCardSnapshot?.searchQuery || undefined,
+                  newsPubDate: newsCardSnapshot?.pubDate || undefined,
+                  isInitialDebate
+                }
+              );
+              break; // 성공 시 루프 탈출
+            } catch (err: any) {
+              if (err.message?.includes('RETRY_NEEDED') && retryCount < MAX_RETRIES) {
+                retryCount++;
+                console.log(`[🔄 V50.0] 재시도 ${retryCount}/${MAX_RETRIES} - 턴 수 부족으로 재생성 시도...`);
+                continue;
+              }
+              throw err; // 다른 에러 또는 재시도 소진 시 상위로 전파
             }
-          );
+          }
           
           const debateElapsed = Date.now() - debateStartTime;
-          console.log(`[✅ Non-Streaming] 토론 시나리오 생성 완료 - ${debateScenario.turns?.length || 0}턴 (${debateElapsed}ms)`)
+          console.log(`[✅ Non-Streaming] 토론 시나리오 생성 완료 - ${debateScenario.turns?.length || 0}턴 (${debateElapsed}ms, retries: ${retryCount})`)
           
           // 🎯 Step 63: 후속 질문에서 특정 인물만 요청한 경우 필터링
           // "민희진 대표는 어떻게 생각해?" 같은 질문에서 민희진만 응답

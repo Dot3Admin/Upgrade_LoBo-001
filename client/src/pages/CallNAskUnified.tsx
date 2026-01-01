@@ -700,11 +700,14 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
   const { toast } = useToast();
   const it = getInferredTranslations(languageCode);
   
-  // 단순화: sources 배열 정규화
+  // 단순화: sources 배열 정규화 (🎯 V50.0: conversationSources fallback 추가)
   const sourcesList: SourceChunk[] = (() => {
-    if (!sources) return [];
-    if (Array.isArray(sources)) return sources;
-    if (sources.chunks && Array.isArray(sources.chunks)) return sources.chunks;
+    if (sources) {
+      if (Array.isArray(sources) && sources.length > 0) return sources;
+      if (sources.chunks && Array.isArray(sources.chunks) && sources.chunks.length > 0) return sources.chunks;
+    }
+    // 🎯 V50.0: message.sources가 없으면 대화 전체의 sources 사용 (fallback)
+    if (conversationSources && conversationSources.length > 0) return conversationSources;
     return [];
   })();
 
