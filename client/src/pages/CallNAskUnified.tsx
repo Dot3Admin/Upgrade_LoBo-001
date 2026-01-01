@@ -2929,6 +2929,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }
     }
     
+    // 🎯 V55.3: anchorTeaser 복원 (SSE 실패 시 HTTP fallback)
+    if (firstMessage?._anchorTeaser && !anchorTeaser) {
+      const httpAnchorTeaser = firstMessage._anchorTeaser as string;
+      if (httpAnchorTeaser && httpAnchorTeaser.length > 0) {
+        console.log(`[🎯 V55.3] Applying anchorTeaser from HTTP fallback: "${httpAnchorTeaser.substring(0, 50)}..."`);
+        setAnchorTeaser(httpAnchorTeaser);
+        
+        // sourcesCatalog도 함께 복원
+        if (firstMessage._sourcesCatalog && Array.isArray(firstMessage._sourcesCatalog)) {
+          setSourcesCatalog(firstMessage._sourcesCatalog);
+        }
+        if (firstMessage._isSimulation !== undefined) {
+          setIsSimulation(!!firstMessage._isSimulation);
+        }
+      }
+    }
+    
     // 가장 최근 AI 메시지의 analysisResult에서 동적 질문 정보 추출
     const latestAiMessage = messages
       .filter((m: Message) => m.agentId && m.analysisResult)

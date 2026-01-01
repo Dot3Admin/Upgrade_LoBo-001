@@ -6296,6 +6296,15 @@ export async function setupDocumentFix(app: Express) {
         console.log(`[🎯 Step 230] Injected ${cachedSuggestedQuestions.length} suggestedQuestions into API response`);
       }
       
+      // 🎯 V55.3: groupChat 메타데이터에서 anchorTeaser 가져와 첫 번째 메시지에 주입
+      const groupChatMeta = (groupChat?.metadata as any) || {};
+      if (groupChatMeta.anchorTeaser && messagesWithDetails.length > 0) {
+        (messagesWithDetails[0] as any)._anchorTeaser = groupChatMeta.anchorTeaser;
+        (messagesWithDetails[0] as any)._sourcesCatalog = groupChatMeta.sourcesCatalog || [];
+        (messagesWithDetails[0] as any)._isSimulation = groupChatMeta.isSimulation || false;
+        console.log(`[🎯 V55.3] Injected anchorTeaser into API response: "${groupChatMeta.anchorTeaser.substring(0, 50)}..."`);
+      }
+      
       res.json(messagesWithDetails);
     } catch (error) {
       console.error("Error fetching embed chat messages:", error);
@@ -8467,6 +8476,22 @@ export async function setupDocumentFix(app: Express) {
               isSimulation: debateScenario.isSimulation || false,
               groupChatId: groupChat.id
             });
+            
+            // 🎯 V55.3: anchorTeaser를 groupChat 메타데이터에 저장 (SSE 실패 시 HTTP fallback용)
+            try {
+              const currentMeta = groupChat.metadata || {};
+              await storage.updateGroupChat(groupChat.id, {
+                metadata: {
+                  ...currentMeta,
+                  anchorTeaser: debateScenario.anchorTeaser || '',
+                  sourcesCatalog: debateScenario.sourcesCatalog || [],
+                  isSimulation: debateScenario.isSimulation || false
+                }
+              });
+              console.log(`[📋 V55.3] anchorTeaser saved to groupChat metadata`);
+            } catch (metaError) {
+              console.error(`[⚠️ V55.3] Failed to save anchorTeaser to metadata:`, metaError);
+            }
           }
           
           // 🆕 LLM이 생성한 추천 질문 + Deep Dive 질문을 SSE로 프론트엔드에 전달
