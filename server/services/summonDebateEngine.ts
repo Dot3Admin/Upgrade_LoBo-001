@@ -1687,12 +1687,11 @@ function buildLogicalFlowInstructions(intelligenceBrief: IntelligenceBrief, lang
   
   if (language === 'ko') {
     // 🔥 V46.0: 공격 지시어 추가 - 팩트를 무기로 사용하도록 명시적 지시
-    let instructions = `**🔥 V46.0 공격 임무 (Fact-to-Blade):**
-⚠️ 아래 팩트를 **무기**로 활용해 상대를 조롱하는 **딱 3문장**을 만들어라!
+    let instructions = `**🔥 V49.0 핑퐁 공격 임무 (Fact-to-Blade):**
+⚠️ 아래 팩트를 **무기**로 활용해 상대를 조롱하는 **MAX 1-2문장, 50자 이내**를 만들어라!
 - 무조건 비꼬는 톤으로, 얄밉게, SNL처럼 날카롭게 공격해!
-- 팩트를 보고서처럼 나열하지 마라 → 비아냥의 근거로만 써라!
-- A의 주장 → B가 팩트 영수증[n]으로 조롱 반박
-- B의 반박 → A가 다른 영수증으로 역공격`;
+- 팩트를 보고서처럼 나열하지 마라 → 문장 중간에 [n] 찔러넣어 비아냥 근거로 써라!
+- A→B→A→B 빠른 반격! 3문장 이상 쓰면 실패!`;
 
     if (hasAnchoredFacts) {
       const factRefs = intelligenceBrief.anchoredFacts!.slice(0, 3)
@@ -1711,12 +1710,11 @@ function buildLogicalFlowInstructions(intelligenceBrief: IntelligenceBrief, lang
     return instructions;
   } else {
     // 🔥 V46.0: Attack instruction for English
-    let instructions = `**🔥 V46.0 Attack Mission (Fact-to-Blade):**
-⚠️ Use the facts below as **WEAPONS** to roast the opponent in **EXACTLY 3 sentences**!
+    let instructions = `**🔥 V49.0 Ping-Pong Attack Mission (Fact-to-Blade):**
+⚠️ Use the facts below as **WEAPONS** to roast the opponent in **MAX 1-2 sentences, UNDER 50 CHARS**!
 - Be sarcastic, savage, SNL-level sharp!
-- Don't list facts like a report → Use them as ammo for mockery!
-- A's claim → B roasts with receipt [n]
-- B's attack → A counter-roasts with different receipt`;
+- Don't list facts like a report → Stab [n] citation MID-SENTENCE as mockery ammo!
+- A→B→A→B rapid-fire! More than 2 sentences = FAIL!`;
 
     if (hasAnchoredFacts) {
       const factRefs = intelligenceBrief.anchoredFacts!.slice(0, 3)

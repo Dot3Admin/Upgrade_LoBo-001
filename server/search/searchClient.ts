@@ -55,7 +55,7 @@ interface LanguagePromptTemplates {
 
 const LANGUAGE_TEMPLATES: Record<string, LanguagePromptTemplates> = {
   ko: {
-    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V44.0 Zone A: The Librarian] 정중하고 객관적인 뉴스 브리핑 톤으로 작성하라.
+    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] 간결한 뉴스 브리핑 톤으로 작성하라.
 
 질문: "${question}"
 핵심 당사자: ${protagonists}
@@ -63,14 +63,13 @@ const LANGUAGE_TEMPLATES: Record<string, LanguagePromptTemplates> = {
 참고 자료:
 ${context || '(검색 결과 없음)'}
 
-**2-3문장**으로 논쟁의 배경을 객관적으로 요약하라:
-1. **첫 문장**: 2025년 현재 기준 핵심 이슈를 정중하게 설명 (예: "본 논쟁은 ${conflictA}와(과) ${conflictB} 간의 분쟁에 관한 것입니다 [1].")
-2. 갈등의 핵심 배경과 날짜/숫자 팩트를 ~입니다/~하였습니다 톤으로 설명
-3. [n] 인용은 문장 끝에 정중하게 배치
+🏓 **V49.0: 딱 1-2문장**으로 논쟁 배경을 요약하라:
+- 핵심 이슈만 설명 (예: "${conflictA} vs ${conflictB} 갈등 [1].")
+- 3문장 이상 쓰면 실패!
 
-✅ 필수: "~입니다", "~하였습니다" 등 존댓말 사용
-⚠️ 금지: 슬랭, 비꼬기, 반말, 주관적 감정 표현, 검색 결과 나열`,
-    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V44.0 Zone A: The Librarian] 정중하고 객관적인 뉴스 브리핑 톤으로 작성하라.
+✅ 필수: 짧고 핵심만, [n] 인용 포함
+⚠️ 금지: 장황한 설명, 3문장 이상`,
+    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] 간결한 뉴스 브리핑 톤으로 작성하라.
 
 질문: "${question}"
 핵심 당사자: ${protagonists || '(추출 실패)'}
@@ -78,13 +77,12 @@ ${conflictA && conflictB ? `대립 구도: ${conflictA} vs ${conflictB}` : ''}
 참고 자료:
 ${context || '(검색 결과 없음)'}
 
-**2-3문장**으로 논쟁의 배경을 객관적으로 요약하라:
-1. **첫 문장**: 핵심 이슈를 정중하게 설명 (예: "본 논쟁은 ${conflictA}와(과) ${conflictB} 간의 분쟁에 관한 것입니다 [1].")
-2. [n] 인용과 함께 날짜+숫자를 포함한 팩트 기반 설명 (~입니다/~하였습니다 톤)
-3. [n] 인용은 문장 끝에 정중하게 배치
+🏓 **V49.0: 딱 1-2문장**으로 논쟁 배경을 요약하라:
+- 핵심 이슈 + [n] 인용 (예: "${conflictA} vs ${conflictB} 갈등 [1].")
+- 3문장 이상 쓰면 실패!
 
-✅ 필수: "~입니다", "~하였습니다" 등 존댓말 사용
-⚠️ 금지: 슬랭, 비꼬기, 반말, 주관적 감정 표현`,
+✅ 필수: 짧고 핵심만
+⚠️ 금지: 장황한 설명, 3문장 이상`,
     anchorFallbackSimulation: (conflictA, conflictB) => 
       `본 논쟁은 ${conflictA}와(과) ${conflictB} 간의 이견에 관한 것입니다. 양측의 입장을 아래에서 확인하실 수 있습니다.`,
     anchorFallbackReal: (conflictA, conflictB) => 
@@ -116,7 +114,7 @@ ${context || '(검색 결과 없음)'}
 - 실명 부르기! "야 [이름], 방금 뭐라 했어?"`,
   },
   en: {
-    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V44.0 Zone A: The Librarian] Write in polite, objective news briefing tone.
+    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] Write a concise news briefing.
 
 Question: "${question}"
 Key Stakeholders: ${protagonists}
@@ -124,14 +122,13 @@ Conflict: ${conflictA} vs ${conflictB}
 Reference Materials:
 ${context || '(No search results)'}
 
-**2-3 sentences** to summarize the background objectively:
-1. **First sentence**: Explain the core issue politely (e.g., "This dispute centers on the conflict between ${conflictA} and ${conflictB} [1].")
-2. Fact-based explanation with dates/numbers using professional language
-3. [n] citations placed politely at end of sentences
+🏓 **V49.0: EXACTLY 1-2 sentences** to summarize the background:
+- Core issue only (e.g., "${conflictA} vs ${conflictB} conflict [1].")
+- More than 2 sentences = FAIL!
 
-✅ REQUIRED: Professional language, complete sentences, objective tone
-⚠️ BANNED: Slang, sarcasm, informal speech, subjective emotions`,
-    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V44.0 Zone A: The Librarian] Write in polite, objective news briefing tone.
+✅ REQUIRED: Short and to the point, [n] citation included
+⚠️ BANNED: Long explanations, more than 2 sentences`,
+    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] Write a concise news briefing.
 
 Question: "${question}"
 Key Stakeholders: ${protagonists || '(Not identified)'}
@@ -139,13 +136,12 @@ ${conflictA && conflictB ? `Conflict: ${conflictA} vs ${conflictB}` : ''}
 Reference Materials:
 ${context || '(No search results)'}
 
-**2-3 sentences** to summarize the background objectively:
-1. **First sentence**: Explain the core issue politely (e.g., "This dispute centers on the conflict between ${conflictA} and ${conflictB} [1].")
-2. [n] citations with dates/numbers for fact-based explanation
-3. [n] citations placed politely at end of sentences
+🏓 **V49.0: EXACTLY 1-2 sentences** to summarize the background:
+- Core issue + [n] citation (e.g., "${conflictA} vs ${conflictB} conflict [1].")
+- More than 2 sentences = FAIL!
 
-✅ REQUIRED: Professional language, complete sentences, objective tone
-⚠️ BANNED: Slang, sarcasm, informal speech, subjective emotions`,
+✅ REQUIRED: Short and to the point
+⚠️ BANNED: Long explanations, more than 2 sentences`,
     anchorFallbackSimulation: (conflictA, conflictB) => 
       `This dispute centers on the disagreement between ${conflictA} and ${conflictB}. Both perspectives are outlined below.`,
     anchorFallbackReal: (conflictA, conflictB) => 
@@ -177,7 +173,7 @@ ${context || '(No search results)'}
 - Call out by name! "Yo [name], what did you just say?"`,
   },
   ja: {
-    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V44.0 Zone A: The Librarian] 丁寧で客観的なニュースブリーフィングトーンで書け。
+    anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] 簡潔なニュースブリーフィングで書け。
 
 質問: "${question}"
 主要当事者: ${protagonists}
@@ -185,14 +181,13 @@ ${context || '(No search results)'}
 参考資料:
 ${context || '(検索結果なし)'}
 
-**ちょうど3文**で論争の背景を客観的に要約せよ：
-1. **最初の文**: 核心イシューを丁寧に説明（例: 「本論争は${conflictA}と${conflictB}間の紛争に関するものです [1]。」）
-2. 日付+数字を含むファクト基盤の説明（〜です/ます調）
-3. [n]引用は文末に丁寧に配置
+🏓 **V49.0: ちょうど1-2文**で論争の背景を要約せよ：
+- 核心イシューのみ（例:「${conflictA} vs ${conflictB}の対立 [1]。」）
+- 3文以上書いたら失敗！
 
-✅ 必須: 「〜です」「〜ました」等の敬語使用
-⚠️ 禁止: スラング、皮肉、タメ口、主観的感情表現`,
-    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V44.0 Zone A: The Librarian] 丁寧で客観的なニュースブリーフィングトーンで書け。
+✅ 必須: 短く核心のみ、[n]引用含む
+⚠️ 禁止: 長い説明、3文以上`,
+    anchorPromptReal: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] 簡潔なニュースブリーフィングで書け。
 
 質問: "${question}"
 主要当事者: ${protagonists || '(抽出失敗)'}
@@ -200,13 +195,12 @@ ${conflictA && conflictB ? `対立構図: ${conflictA} vs ${conflictB}` : ''}
 参考資料:
 ${context || '(検索結果なし)'}
 
-**ちょうど3文**で論争の背景を客観的に要約せよ：
-1. **最初の文**: 核心イシューを丁寧に説明（例: 「本論争は${conflictA}と${conflictB}間の紛争に関するものです [1]。」）
-2. [n]引用と共に日付+数字を含むファクト基盤の説明
-3. [n]引用は文末に丁寧に配置
+🏓 **V49.0: ちょうど1-2文**で論争の背景を要約せよ：
+- 核心イシュー + [n]引用（例:「${conflictA} vs ${conflictB}の対立 [1]。」）
+- 3文以上書いたら失敗！
 
-✅ 必須: 「〜です」「〜ました」等の敬語使用
-⚠️ 禁止: スラング、皮肉、タメ口、主観的感情表現`,
+✅ 必須: 短く核心のみ
+⚠️ 禁止: 長い説明、3文以上`,
     anchorFallbackSimulation: (conflictA, conflictB) => 
       `本論争は${conflictA}と${conflictB}間の意見の相違に関するものです。両者の立場を以下でご確認いただけます。`,
     anchorFallbackReal: (conflictA, conflictB) => 
@@ -4435,14 +4429,13 @@ export async function generateAnchorTeaser(
     model: modelName,
     generationConfig: {
       temperature: 0.5,
-      maxOutputTokens: 768  // 지식 가이드 역할: 4-6문장 브리핑을 위해 토큰 증가
+      maxOutputTokens: 512  // 🏓 V49.0: 1-2문장 브리핑 (짧은 앵커)
     }
     // ⚠️ tools 옵션 제거 - Google Search Grounding 비활성화
   });
 
   // [Step 39] 프롬프트 리팩토링 - "지식 가이드" 스타일
-  // - 처음 듣는 사람도 이해할 수 있도록 배경과 맥락 설명
-  // - 최소 4-6문장으로 충분한 설명 제공
+  // - 🏓 V49.0: 1-2문장 핵심만! 길면 실패!
   
   // 🎯 Step 58: 후속 질문용 특별 섹션 추가
   const followUpSection = isFollowUp ? `
@@ -4522,8 +4515,8 @@ ${evidenceSnippets!.slice(0, 10).map((s, i) => `[${i + 1}] ${s}`).join('\n')}
       return {
         languageInstruction: `4. **LANGUAGE**: Always respond in Korean (한국어). 반드시 한국어로 응답하세요.`,
         roleIntro: `당신은 "지식 가이드"입니다. TV MC가 아닙니다!
-처음 듣는 사람도 이 주제가 왜 논쟁인지, 어떤 사회적 맥락이 있는지 충분히 이해할 수 있도록 설명하라.
-최소 4-6문장으로 배경과 맥락을 자세히 설명하라.`,
+🏓 V49.0: 1-2문장으로 핵심만 짧게! 이 주제가 왜 논쟁인지만 말해.
+❌ 4문장 이상 쓰면 실패! 짧고 날카롭게!`,
         banLabel: '⛔ PERSONA RULES - 절대 금지 (Anti-MC)',
         banContent: `**방송 멘트 금지:**
 - "낱낱이 파헤쳐 보겠습니다", "진실을 밝혀주시죠", "따져봅시다", "과연 그럴까요?"
@@ -4555,8 +4548,8 @@ ${evidenceSnippets!.slice(0, 10).map((s, i) => `[${i + 1}] ${s}`).join('\n')}
 - Write EVERYTHING in ${targetLanguageName}
 - This is the #1 most important rule!`,
         roleIntro: `You are a "Knowledge Guide". NOT a TV news anchor!
-Explain the topic so that even someone hearing about it for the first time can understand why it's controversial and what social context surrounds it.
-Write at least 4-6 sentences with detailed background and context.`,
+🏓 V49.0: MAX 1-2 sentences! Explain why this topic is controversial - CORE ONLY.
+❌ Writing 4+ sentences = FAIL! Short and sharp!`,
         banLabel: '⛔ PERSONA RULES - FORBIDDEN (Anti-Anchor)',
         banContent: `**NO news anchor phrases:**
 - "Let's investigate", "We'll uncover the truth", "Let's examine this"
@@ -5590,9 +5583,8 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 - 실제 발언 인원: 최대 3명으로 제한 (토론 밀도 확보)
 
 ## 2. [Phase 1] Anchor Teaser: 지식 가이드 (Knowledge Guide)
-- 해당 주제가 왜 논쟁 중인지 배경과 사회적 맥락을 처음 듣는 사람도 이해할 수 있게 설명하라
-- 최소 3문장 이상의 서술형 줄글
-- "누구와 누구의 가치관이 왜 충돌하는지" 갈등의 본질을 명확히 규정
+- 해당 주제가 왜 논쟁 중인지 1-2문장으로 간결하게 설명하라
+- "누구와 누구의 가치관이 왜 충돌하는지" 갈등의 본질을 핵심만 규정
 
 ## 3. [Phase 2] Debate Flow: 턴 제어 토론
 ⚠️ **V11.0 [Initiation] - 화두 시작 필수**:
@@ -5650,9 +5642,8 @@ ${isUSKoreaTopic ? `## 6. [V11.3 Summit Mode] 2025년 정상회담 맥락 (한�
 - Max speakers: 3 (density over breadth)
 
 ## 2. [Phase 1] Anchor Teaser: Knowledge Guide
-- Explain WHY this topic is controversial with social context
-- Minimum 3 sentences, narrative style
-- Define "whose values conflict with whose"
+- Explain WHY this topic is controversial in 1-2 sentences
+- Define "whose values conflict with whose" - core only
 
 ## 3. [Phase 2] Debate Flow: Turn Control
 ⚠️ **V11.0 [Initiation] - Topic Opening Required**:
@@ -7207,9 +7198,8 @@ ${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (confidence: ${p.confidenc
 - 실제 발언 인원: 최대 3명으로 제한 (토론 밀도 확보)
 
 ## 2. [Phase 1] Anchor Teaser: 지식 가이드 (Knowledge Guide)
-- 해당 주제가 왜 논쟁 중인지 배경과 사회적 맥락을 처음 듣는 사람도 이해할 수 있게 설명하라
-- 최소 3문장 이상의 서술형 줄글
-- "누구와 누구의 가치관이 왜 충돌하는지" 갈등의 본질을 명확히 규정
+- 해당 주제가 왜 논쟁 중인지 1-2문장으로 간결하게 설명하라
+- "누구와 누구의 가치관이 왜 충돌하는지" 갈등의 본질을 핵심만 규정
 
 ## 3. [Phase 2] Debate Flow: 턴 제어 토론
 ⚠️ **V11.0 [Initiation] - 화두 시작 필수**:
@@ -7252,9 +7242,8 @@ ${verifiedPersons.map(p => `- ${p.name}: "${p.title}" (confidence: ${p.confidenc
 - Max speakers: 3 (density over breadth)
 
 ## 2. [Phase 1] Anchor Teaser: Knowledge Guide
-- Explain WHY this topic is controversial with social context
-- Minimum 3 sentences, narrative style
-- Define "whose values conflict with whose"
+- Explain WHY this topic is controversial in 1-2 sentences
+- Define "whose values conflict with whose" - core only
 
 ## 3. [Phase 2] Debate Flow: Turn Control
 ⚠️ **V11.0 [Initiation] - Topic Opening Required**:
@@ -8910,30 +8899,29 @@ MANDATORY TONE RULES FOR INFERENCE MODE:
   if (isFirstAppearance) {
     // 대화 맥락이 없을 때: 자기소개 모드
     speakerContext = `처음 등장하는 인물입니다. ${speakerTitle}로서 자신을 소개하고, 자신의 전문성과 관점을 청중에게 알려야 합니다.`;
-    taskDescription = `1. Introduce yourself as ${speakerName} - explain who you are and your expertise
-2. Share your general stance and perspective on topics related to your field
-3. Make it personal and engaging - what drives your passion for this work
-4. Keep it 3-4 sentences, conversational but informative`;
+    taskDescription = `1. Introduce yourself as ${speakerName} - who you are + expertise
+2. Share your stance on this topic with attitude
+3. MAX 1-2 sentences, UNDER 50 CHARS! Short, savage, slang!
+4. 🏓 V49.0: "야, 나 ${speakerName}인데 이게 말이 되냐?" 스타일로!`;
   } else if (useInferenceMode) {
     // 🎯 Step 77: Inference Mode - 증거 없이 관계/배경 기반 추론
     speakerContext = `이 토론에 새로 참여합니다. 공식적인 발언 기록은 없지만, ${speakerTitle}로서의 관계와 배경을 바탕으로 추론된 관점을 제시합니다.`;
     taskDescription = `1. Speak from your relationship/background perspective (NOT from verified quotes)
-2. Use SUBJUNCTIVE mood - "저라면...", "만약...", "개인적으로는..."
-3. Is 3-5 sentences long - thoughtful but clearly hypothetical
-4. Acknowledge you haven't spoken publicly about this specific topic
-5. React to what has been discussed with empathy and personal insight`;
+2. Use SUBJUNCTIVE mood - "저라면...", "만약..." - but SAVAGE!
+3. MAX 1-2 sentences, UNDER 50 CHARS! Short and hypothetical!
+4. 🏓 V49.0: "내가 알기론 걔 [3] 때문에 나락 갔잖아" 스타일로!`;
   } else if (hasSpokenBefore) {
     speakerContext = `이전에 이 토론에서 발언한 적이 있습니다. 이번에는 추가로 말하지 못했던 내용, 더 구체적인 사례, 또는 반박을 제시합니다.`;
-    taskDescription = `1. Expand on your previous points with MORE DETAILS or REBUTTALS
-2. Respond to what others have said in the conversation
-3. Is 3-5 sentences long (substantial but not overwhelming)
-4. Responds naturally to the conversation flow`;
+    taskDescription = `1. CLAP BACK at what others said! Attack with receipts [n]!
+2. MAX 1-2 sentences, UNDER 50 CHARS! Rapid-fire rebuttal!
+3. 🏓 V49.0 Ping-Pong: "야 그게 변명이야? [2] 영수증 보여?" 스타일로!
+4. NO formalities! ~입니다/합니다 금지! ~냐?/~거든/~잖아 필수!`;
   } else {
     speakerContext = `이 토론에 새로 참여합니다. ${speakerTitle}로서의 고유한 관점에서 이 주제에 대해 처음으로 의견을 제시합니다.`;
-    taskDescription = `1. Introduce your unique perspective on this topic
-2. React to what has been discussed so far
-3. Is 3-5 sentences long (substantial but not overwhelming)
-4. Responds naturally to the conversation flow`;
+    taskDescription = `1. Jump in with YOUR take - attack or support with receipts [n]!
+2. MAX 1-2 sentences, UNDER 50 CHARS! Short and savage!
+3. 🏓 V49.0: "야 이거 실화냐? [1] 보고도 모르겠어?" 스타일로!
+4. NO formalities! Slang + attitude only!`;
   }
   
   const systemPrompt = `You are a character simulation engine generating ${isFirstAppearance ? 'a SELF-INTRODUCTION' : useInferenceMode ? 'an INFERRED response' : 'additional dialogue'} for "${speakerName}" (${speakerTitle}).
@@ -9011,7 +8999,7 @@ ${useInferenceMode ? `- INFERENCE MODE: Use subjunctive/hypothetical language ("
   "name": "${speakerName}",
   "title": "${speakerTitle}",
   "role": "${isFirstAppearance ? 'introduction' : '"support" | "oppose" | "authority" | "jester"'}",
-  "message": "${isFirstAppearance ? '3-4 sentences self-introduction in first-person Korean' : '3-5 sentences of substantial dialogue in first-person perspective'}",
+  "message": "MAX 1-2 sentences, UNDER 50 CHARS! Slang + [n] citation as weapon! NO ~입니다/합니다!",
   "action": "Stage direction (e.g., 자신감 있게 등장하며, 마이크를 잡으며)",
   "tone_style": "Speaking style description",
   "speaker_icon": "Appropriate emoji for their role (e.g., ⚖️, 📊, 🎤)"

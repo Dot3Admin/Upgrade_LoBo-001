@@ -120,7 +120,7 @@ ${searchContext}
 **JSON 형식으로 응답하세요:**
 {
   "systemDate": "${systemDate}",
-  "currentSituation": "현재 시점(${systemDate})의 전반적인 상황 요약 (3-4문장)",
+  "currentSituation": "현재 시점(${systemDate})의 핵심 상황 요약 (🏓 V49.0: MAX 1-2문장!)",
   "keyConflicts": ["현재 진행 중인 핵심 갈등 1", "핵심 갈등 2"],
   "recentDevelopments": ["최근 확인된 진전 사항 1", "진전 사항 2"],
   "unknownFactors": ["아직 확정되지 않은 사항 1", "불확실한 요소 2"],
@@ -507,7 +507,7 @@ export async function generateCompleteScript(
 - 현재 감정: ${p.currentEmotion}
 - 말투: ${p.speechStyle}
 - 금지 사항: ${p.constraints.join(', ')}
-- 최소 문장 수: ${p.minSentences}문장
+- 발언 길이: MAX 1-2문장 (50자 이내)
 - 예시 표현: ${p.samplePhrases.join(' / ')}`).join('\n');
 
   const prompt = `당신은 토론 시나리오 작가입니다. 전체 대본을 한 번에 완성하세요.
@@ -549,10 +549,10 @@ ${personaCards}
 🪝 **[5. Interaction Hook]**: 마지막 발언에 "내 밑에 있는 XXX가 진짜 무서운 팩트를 들고 있다" 디깅 유도!
 ❌ 금지: "~입니다/합니다/보입니다", 번역투, 백과사전식 나열
 
-**시나리오 규칙:**
+**🏓 V49.0 시나리오 규칙:**
 1. 시간 인지 필수 (과거/현재 구분)
-2. 각 캐릭터 minSentences 이상 발화 필수
-3. 이전 발언에 반응하며 대화 진행
+2. 각 캐릭터 MAX 1-2문장, 50자 이내! 길면 실격!
+3. 이전 발언에 빠르게 반격! 슬랭 + 비꼬기 필수!
 
 **JSON 배열로 ${targetTurns}개 턴 생성:**
 [
@@ -561,7 +561,7 @@ ${personaCards}
     "speakerId": "char_id",
     "speakerName": "이름",
     "speakerIcon": "이모지",
-    "content": "최소 3문장 이상의 발화 내용. 구체적 근거나 감정 표현 포함.",
+    "content": "MAX 1-2문장, 50자 이내! 슬랭 + 팩트 영수증[n]으로 반격!",
     "action": "(선택) 동작 묘사",
     "emotion": "현재 감정",
     "referencedFacts": ["인용한 사실 1", "인용한 사실 2"]
@@ -584,28 +584,8 @@ ${personaCards}
     if (jsonStr) {
       let turns = JSON.parse(jsonStr) as ScenarioTurn[];
       
-      // 🔒 품질 검증: 최소 문장 수 체크
-      turns = turns.map(turn => {
-        const persona = personas.find(p => 
-          p.name === turn.speakerName || p.characterId === turn.speakerId
-        );
-        const minSentences = persona?.minSentences || 3;
-        
-        // 문장 수 계산 (마침표, 물음표, 느낌표 기준)
-        const sentenceCount = (turn.content.match(/[.?!。？！]/g) || []).length;
-        
-        if (sentenceCount < minSentences) {
-          console.warn(`[⚠️ 품질 경고] ${turn.speakerName}: ${sentenceCount}문장 (최소 ${minSentences}문장 필요)`);
-          // 짧은 응답에 보완 문구 추가
-          if (persona?.role === 'organization') {
-            turn.content += ` 이에 대한 자세한 사항은 추후 공식 채널을 통해 안내드리겠습니다. 여러분의 이해와 협조 부탁드립니다.`;
-          } else if (persona?.role === 'individual') {
-            turn.content += ` 제가 직접 겪은 일이기에 이렇게 말씀드리는 것입니다. 부디 진실이 밝혀지길 바랍니다.`;
-          }
-        }
-        
-        return turn;
-      });
+      // 🏓 V49.0: 품질 검증 삭제됨 - 짧은 메시지가 정상!
+      // 1-2문장, 50자 이내가 V49.0 표준
       
       console.log(`[🔱 Trinity Phase 3] ${turns.length}개 턴 시나리오 생성 완료`);
       return turns;

@@ -15523,7 +15523,7 @@ ${dbCandidatesList}
 
 규칙:
 - 대중적 인지도가 높은 순서로 정렬
-- primaryDescriptor에는 주요 직책, 경력, 대표 업적, 출신, 학력 등을 구체적으로 포함 (최소 2-3개 문장 분량)
+- primaryDescriptor에는 주요 직책, 경력, 대표 업적 등을 간결하게 포함 (1-2문장)
 - confidence는 입력된 이름이 해당 인물을 정확히 가리킬 확률
 - "${characterName.trim()}"이 명확히 특정 인물 1명만을 가리키면 첫 번째 항목의 isUnique=true
 - 여러 후보가 있거나 애매하면 모든 항목의 isUnique=false
@@ -15560,7 +15560,7 @@ ${dbCandidatesList}
 
 Rules:
 - Sort by highest public recognition first
-- primaryDescriptor must include main positions, career highlights, major achievements, origin, education, etc. in detail (minimum 2-3 sentence length)
+- primaryDescriptor should include main positions, career highlights, major achievements concisely (1-2 sentences)
 - confidence = probability that "${characterName.trim()}" refers to this specific person
 - Set isUnique=true for the first item ONLY if "${characterName.trim()}" clearly identifies exactly 1 person
 - If multiple candidates or ambiguous, set isUnique=false for all items

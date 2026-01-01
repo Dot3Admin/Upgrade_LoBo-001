@@ -1347,16 +1347,16 @@ ${personaDescriptions}
 2. 자연스러운 대화 흐름 (5-8개 발언)
 3. 서로 다른 관점에서 토론
 4. 캐릭터별 대표 표현 스타일 활용
-5. **인물당 3~4문장 MAX!** 짧고 강렬하게!
+5. 🏓 **V49.0: 인물당 MAX 1-2문장, 50자 이내!** 길면 실격!
 6. 🚫 정치인이 연예 주제에 나오면 안 됨
 7. 🚫 루머를 확정된 사실처럼 말하지 않기
 
 🔥 V42.0 Reddit-Savage 'Hyper-Integration' 필수 적용:
 
-📏 **[0. Global Length & Impact Sync]**: 
-- **인물당 3~4문장 MAX!** 짧고 강렬하게!
+📏 **[0. 🏓 V49.0 Global Length & Impact Sync]**: 
+- **인물당 MAX 1-2문장, 50자 이내!** 3문장 이상 쓰면 실패!
 - **Kill the Fillers**: "I think", "중요하다고 생각합니다", "However" 등 AI 특유 연결어 100% 삭제!
-- **Direct Start**: 인사/배경 설명 없이 바로 조롱+팩트로 시작!
+- **Direct Start**: 인사/배경 설명 없이 바로 슬랭+팩트 영수증[n]으로 조롱 시작!
 
 🎯 **[1. Top-Tier Priority]**: 논쟁의 주인공(1번) → 대립자(2번) → 관계자(3번) 배치!
 
