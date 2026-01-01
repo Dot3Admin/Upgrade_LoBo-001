@@ -57,6 +57,7 @@ Key features include:
 -   **Consecutive Speaker Prevention**: Dual-layer enforcement to ensure diverse speaker participation.
 -   **Language-Aware Debate Cache**: Debate cache includes `languageCode` to prevent cross-language contamination.
 -   **MessageSummonDial 2D Radial Explosion**: Per-message persona summoning via a 2D radial explosion interface with V35.0 mathematical perfect distribution (θ = i/n × 360°, R_min = 300px dynamic radius based on participant count).
+-   **Dynamic Mentioned Persona Extraction**: Automatically extracts person names mentioned in dialogue text (e.g., "기안84") and adds them to the persona pool for summoning. Uses regex patterns for Korean (2-4 char + optional numbers) and English names, with context-based stance inference.
 -   **Inline Objective Summary**: For new conversations, generates two opposing personas with an objective summary displayed inline before the first AI response.
 -   **V32.4 Persona Rampage Direct Injection**: LLM-generated click-bait titles pass through unchanged (no generic role overwriting). Savage Mode transformation converts formal Korean (~습니다/습니까) to casual speech patterns with comprehensive irregular verb mappings (ㅂ/ㄷ/ㅅ/르 불규칙).
 -   **V38.0 Multi-Language Prompt Template System**: Language-neutral output with `LANGUAGE_TEMPLATES` object and `getLanguageTemplates(languageCode)` helper for ko/en/ja support across all debate prompts.
