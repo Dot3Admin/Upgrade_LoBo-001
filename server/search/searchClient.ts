@@ -38,7 +38,7 @@ import { enforcePingPongTurns } from '../utils/v49PingPongGuard.js';
 // - MIN 4-TURN A→B→A→B structure (dialogue_turns에 4개+ 필수!)
 // - MAX 1-2 sentences per turn (50자 이내!)
 // - Temperature 1.0 for maximum creative savagery
-// - Attack-Logic-Chain: MOCK → STAB [n] → TAUNT
+// - Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT
 // - NO formalities: ~입니다/합니다 금지 → ~냐?/~거든/~잖아 강제
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -64,7 +64,7 @@ const LANGUAGE_TEMPLATES: Record<string, LanguagePromptTemplates> = {
 ${context || '(검색 결과 없음)'}
 
 🏓 **V49.0: 딱 1-2문장**으로 논쟁 배경을 요약하라:
-- 핵심 이슈만 설명 (예: "${conflictA} vs ${conflictB} 갈등 [1].")
+- 핵심 이슈만 설명 (예: "${conflictA} vs ${conflictB} 갈등. [1]")
 - 3문장 이상 쓰면 실패!
 
 ✅ 필수: 짧고 핵심만, [n] 인용 포함
@@ -78,7 +78,7 @@ ${conflictA && conflictB ? `대립 구도: ${conflictA} vs ${conflictB}` : ''}
 ${context || '(검색 결과 없음)'}
 
 🏓 **V49.0: 딱 1-2문장**으로 논쟁 배경을 요약하라:
-- 핵심 이슈 + [n] 인용 (예: "${conflictA} vs ${conflictB} 갈등 [1].")
+- 핵심 이슈 + [n] 인용 (예: "${conflictA} vs ${conflictB} 갈등. [1]")
 - 3문장 이상 쓰면 실패!
 
 ✅ 필수: 짧고 핵심만
@@ -109,14 +109,14 @@ ${context || '(검색 결과 없음)'}
 
 🏓 **[V49.0 SNL 핑퐁 배틀 - Attack-Logic-Chain]**
 - 각 턴 MAX 2문장, 50자 이내! (턴 수가 아님!)
-- Attack-Logic-Chain: MOCK → STAB [n] → TAUNT!
+- Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT!
 - 격식체 금지 (~입니다, ~합니다) → 반말만 (~냐?, ~거든, ~잖아)
 
 🔥 **예시 (4턴 필수!):**
-턴1 (${conflictA}): "야 이거 실화냐? [1] 영수증 있잖아!" |||
-턴2 (${conflictB}): "ㅋㅋ 진심? 네 [2] 얘기나 해봐!" |||
-턴3 (${conflictA}): "영수증? 여기 [3] 있는데? 증거 대봐!" |||
-턴4 (${conflictB}): "증거? 네 [4] 먼저 해명해!" |||`
+턴1 (${conflictA}): "야 이거 실화냐? 영수증 있잖아! [1]" |||
+턴2 (${conflictB}): "ㅋㅋ 진심? 네 얘기나 해봐! [2]" |||
+턴3 (${conflictA}): "영수증? 여기 있는데? [3] 증거 대봐!" |||
+턴4 (${conflictB}): "증거? 네 먼저 해명해! [4]" |||`
   },
   en: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] Write a concise news briefing.
@@ -128,7 +128,7 @@ Reference Materials:
 ${context || '(No search results)'}
 
 🏓 **V49.0: EXACTLY 1-2 sentences** to summarize the background:
-- Core issue only (e.g., "${conflictA} vs ${conflictB} conflict [1].")
+- Core issue only (e.g., "${conflictA} vs ${conflictB} conflict. [1]")
 - More than 2 sentences = FAIL!
 
 ✅ REQUIRED: Short and to the point, [n] citation included
@@ -142,7 +142,7 @@ Reference Materials:
 ${context || '(No search results)'}
 
 🏓 **V49.0: EXACTLY 1-2 sentences** to summarize the background:
-- Core issue + [n] citation (e.g., "${conflictA} vs ${conflictB} conflict [1].")
+- Core issue + [n] citation (e.g., "${conflictA} vs ${conflictB} conflict. [1]")
 - More than 2 sentences = FAIL!
 
 ✅ REQUIRED: Short and to the point
@@ -173,14 +173,14 @@ Turn4 (${conflictB}): "final attack..." |||
 
 🏓 **[V49.0 SNL Ping-Pong Battle - Attack-Logic-Chain]**
 - Each turn MAX 2 sentences, under 50 chars! (NOT turn count!)
-- Attack-Logic-Chain: MOCK → STAB [n] → TAUNT!
+- Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT!
 - Formal language banned → Slang only (Bruh, Lmao, Deadass)
 
 🔥 **Example (4 TURNS REQUIRED!):**
-Turn1 (${conflictA}): "Bruh, you forgot [1] already?" |||
-Turn2 (${conflictB}): "Lmao, your receipt [2] is worse!" |||
-Turn3 (${conflictA}): "Receipt? Check [3], it's right here!" |||
-Turn4 (${conflictB}): "Proof? Explain your [4] first!" |||`
+Turn1 (${conflictA}): "Bruh, you forgot already? [1]" |||
+Turn2 (${conflictB}): "Lmao, your receipt is worse! [2]" |||
+Turn3 (${conflictA}): "Receipt? It's right here! [3]" |||
+Turn4 (${conflictB}): "Proof? Explain yours first! [4]" |||`
   },
   ja: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] 簡潔なニュースブリーフィングで書け。
@@ -192,7 +192,7 @@ Turn4 (${conflictB}): "Proof? Explain your [4] first!" |||`
 ${context || '(検索結果なし)'}
 
 🏓 **V49.0: ちょうど1-2文**で論争の背景を要約せよ：
-- 核心イシューのみ（例:「${conflictA} vs ${conflictB}の対立 [1]。」）
+- 核心イシューのみ（例:「${conflictA} vs ${conflictB}の対立。[1]」）
 - 3文以上書いたら失敗！
 
 ✅ 必須: 短く核心のみ、[n]引用含む
@@ -206,7 +206,7 @@ ${conflictA && conflictB ? `対立構図: ${conflictA} vs ${conflictB}` : ''}
 ${context || '(検索結果なし)'}
 
 🏓 **V49.0: ちょうど1-2文**で論争の背景を要約せよ：
-- 核心イシュー + [n]引用（例:「${conflictA} vs ${conflictB}の対立 [1]。」）
+- 核心イシュー + [n]引用（例:「${conflictA} vs ${conflictB}の対立。[1]」）
 - 3文以上書いたら失敗！
 
 ✅ 必須: 短く核心のみ
@@ -237,14 +237,14 @@ ${context || '(検索結果なし)'}
 
 🏓 **[V49.0 SNLピンポンバトル - Attack-Logic-Chain]**
 - 各ターン MAX 2文、50文字以内！（ターン数ではない！）
-- Attack-Logic-Chain: MOCK → STAB [n] → TAUNT!
+- Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT!
 - 敬語禁止 (〜です、〜ます) → タメ口のみ (〜だろ、〜じゃね、〜かよ)
 
 🔥 **例 (4ターン必須！):**
-ターン1 (${conflictA}): 「マジかよ、[1]忘れた？」 |||
-ターン2 (${conflictB}): 「草、お前の[2]はどうなの？」 |||
-ターン3 (${conflictA}): 「証拠？ここに[3]あるじゃん！」 |||
-ターン4 (${conflictB}): 「証拠？お前の[4]説明しろ！」 |||`
+ターン1 (${conflictA}): 「マジかよ、忘れた？[1]」 |||
+ターン2 (${conflictB}): 「草、お前のはどうなの？[2]」 |||
+ターン3 (${conflictA}): 「証拠？ここにあるじゃん！[3]」 |||
+ターン4 (${conflictB}): 「証拠？お前の説明しろ！[4]」 |||`
   },
 };
 
@@ -8021,18 +8021,19 @@ stance 값: support, oppose, neutral, authority 중 하나
 - 최대 8개의 소스만 인용 가능
 - 인용 번호는 주장 직후에 배치
 
-✅ **올바른 예시:**
-[알렉산더 그레이엄 벨::1876년 전화 특허 출원자::📞::protagonist] 1876년 3월 7일, 미국 특허청에서 저에게 특허 번호 174,465가 정식 발급되었습니다[1]. 이 특허는 전화 발명의 법적 원천입니다[2]. |||
-[안토니오 무치 재단::이탈리아 발명가 후손 단체::🇮🇹::antagonist] 2002년 미국 하원 결의안 269호에서 무치의 전화 발명 공헌을 공식 인정했습니다[3]. 벨보다 최소 10년 앞선 1871년 Caveat 출원 기록이 있습니다[4]. |||
+✅ **올바른 예시 (마침표/물음표 뒤에 [n]):**
+[알렉산더 그레이엄 벨::1876년 전화 특허 출원자::📞::protagonist] 1876년 3월 7일, 미국 특허청에서 저에게 특허 번호 174,465가 정식 발급되었습니다. [1] 이 특허는 전화 발명의 법적 원천입니다. [2] |||
+[안토니오 무치 재단::이탈리아 발명가 후손 단체::🇮🇹::antagonist] 2002년 미국 하원 결의안 269호에서 무치의 전화 발명 공헌을 공식 인정했습니다. [3] 벨보다 최소 10년 앞선 1871년 Caveat 출원 기록이 있습니다. [4] |||
 
 ❌ **잘못된 도입부 (BANNED):**
 - "내 생각에는 전화 발명가가..." 
 - "사람들이 그러더군요..."
 - "일반적으로 알려진 바로는..."
 
-⚠️ **인용 번호 배치 규칙:**
-- 팩트 주장 직후: "~했습니다[1]."
-- 복수 소스: "~라는 분석이 있습니다[2][3]."
+⚠️ **인용 번호 배치 규칙 (마침표 뒤에!):**
+- 팩트 주장 후 마침표 다음: "~했습니다. [1]"
+- 복수 소스: "~라는 분석이 있습니다. [2][3]"
+- 물음표 다음: "~아닌가? [1]"
 - 소스 없는 의견: 인용 번호 생략 가능 (AI 추론으로 표시됨)
 
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
@@ -8040,7 +8041,7 @@ stance 값: support, oppose, neutral, authority 중 하나
 🏓 **V49.0 SNL 핑퐁 배틀 - Attack-Logic-Chain!**
 🔴 **최소 4턴 필수!** dialogue_turns에 4개+ 발언!
 - 각 턴 **MAX 1-2문장, 50자 이내!**
-- Attack-Logic-Chain: MOCK → STAB [n] → TAUNT!
+- Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT!
 - "~입니다/합니다" 금지! → "~냐?/~거든/~잖아" 필수!
 - "야 실화냐?", "ㅋㅋ 진심?", "Bruh" 로 시작!
 각 발언 끝에 "|||"를 붙이고, 마지막에 ###PERSONAS### 블록으로 대기자 9-10명을 추가하세요!`;

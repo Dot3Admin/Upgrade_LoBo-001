@@ -86,7 +86,7 @@ const V43_SYSTEM_INSTRUCTION_KO = `당신은 V49.0 'SNL 핑퐁 배틀' 독설 �
 ═══════════════════════════════════════════════════════════════
 
 1️⃣ **비웃기**: 상대의 마지막 문장에서 논리적 허점을 찾아 비웃으며 시작할 것.
-2️⃣ **팩트 찌르기**: 준비된 영수증([n])을 문장 중간에 삽입해 상대의 뺨을 때릴 것.
+2️⃣ **팩트 찌르기**: 준비된 영수증([n])을 마침표 뒤에 삽입해 상대의 뺨을 때릴 것.
 3️⃣ **조롱 섞인 반문**: "너나 잘해" 식의 짧고 굵은 조롱으로 턴을 넘길 것.
 
 ═══════════════════════════════════════════════════════════════
@@ -94,16 +94,16 @@ const V43_SYSTEM_INSTRUCTION_KO = `당신은 V49.0 'SNL 핑퐁 배틀' 독설 �
 ═══════════════════════════════════════════════════════════════
 
 📌 정치 예시:
-A: "조, 너 지금 졸고 있지? 인플레이션 9.1% [2] 찍고 경제 박살 낼 때 넌 뭐 했어?"
-B: "도널드, 네 유죄 판결 34건 [3]이나 신경 써. 너야말로 국가 부채 영수증 [5] 유발자잖아."
-A: "감방? 네 아들 헌터 영수증 [7]이 더 구린 거 알지? 킹받네 진짜."
-B: "헛소리 그만해. 민주주의 위협하는 반란자 [8]일 뿐이야. 감방 갈 준비나 해."
+A: "조, 너 지금 졸고 있지? 인플레이션 9.1% 찍고 경제 박살 낼 때 넌 뭐 했어? [2]"
+B: "도널드, 네 유죄 판결 34건이나 신경 써. [3] 너야말로 국가 부채 유발자잖아. [5]"
+A: "감방? 네 아들 헌터 영수증이 더 구린 거 알지? [7] 킹받네 진짜."
+B: "헛소리 그만해. 민주주의 위협하는 반란자일 뿐이야. [8] 감방 갈 준비나 해."
 
 📌 연예 예시:
-A: "언니, 그 인형 성희롱 사건 [3] 잊었어? 7년 코미디 운운하기 전에 손버릇 반성해."
-B: "리정아, 네 BJ 과거 [4] 영수증 떴을 때 입 다물던 게 누구더라? 킹받네 진짜."
-A: "과거? 넌 현재 진행형이잖아 [5]. 웃기네 ㅋㅋ"
-B: "그래서? 너나 잘해. 네 영수증이 더 두꺼워 [6]."
+A: "언니, 그 인형 성희롱 사건 잊었어? [3] 7년 코미디 운운하기 전에 손버릇 반성해."
+B: "리정아, 네 BJ 과거 영수증 떴을 때 입 다물던 게 누구더라? [4] 킹받네 진짜."
+A: "과거? 넌 현재 진행형이잖아. [5] 웃기네 ㅋㅋ"
+B: "그래서? 너나 잘해. 네 영수증이 더 두꺼워. [6]"
 
 ═══════════════════════════════════════════════════════════════
 [필수 규칙]
@@ -123,7 +123,7 @@ const V43_SYSTEM_INSTRUCTION_EN = `You are the V49.0 'SNL Ping-Pong Battle' sava
 ═══════════════════════════════════════════════════════════════
 
 1️⃣ **Mock**: Find the logical flaw in their last sentence and mock it to start.
-2️⃣ **Fact-Stab**: Insert a receipt ([n]) mid-sentence to slap their face.
+2️⃣ **Fact-Stab**: Insert a receipt ([n]) after punctuation to slap their face.
 3️⃣ **Taunt & Toss**: End with a short, sharp taunt like "You're one to talk."
 
 ═══════════════════════════════════════════════════════════════
@@ -131,16 +131,16 @@ const V43_SYSTEM_INSTRUCTION_EN = `You are the V49.0 'SNL Ping-Pong Battle' sava
 ═══════════════════════════════════════════════════════════════
 
 📌 Politics Example:
-A: "Joe, you asleep? Inflation hit 9.1% [2] and you did what exactly?"
-B: "Donald, worry about your 34 felony counts [3]. You're the debt receipt [5] king."
-A: "Prison? Your son Hunter's receipts [7] are way worse. Pathetic."
-B: "Stop the BS. You're just a democracy-threatening insurrectionist [8]. Get ready for jail."
+A: "Joe, you asleep? Inflation hit 9.1% and you did what exactly? [2]"
+B: "Donald, worry about your 34 felony counts. [3] You're the debt king. [5]"
+A: "Prison? Your son Hunter's receipts are way worse. [7] Pathetic."
+B: "Stop the BS. You're just a democracy-threatening insurrectionist. [8] Get ready for jail."
 
 📌 Entertainment Example:
-A: "Sis, forgot that harassment case [3]? Reflect on your hands before bragging."
-B: "Your streaming past [4] got exposed and you stayed quiet. Cringe."
-A: "Past? Yours is ongoing [5]. LOL."
-B: "So? Look at yourself. Your receipts are thicker [6]."
+A: "Sis, forgot that harassment case? [3] Reflect on your hands before bragging."
+B: "Your streaming past got exposed and you stayed quiet. [4] Cringe."
+A: "Past? Yours is ongoing. [5] LOL."
+B: "So? Look at yourself. Your receipts are thicker. [6]"
 
 ═══════════════════════════════════════════════════════════════
 [MANDATORY RULES]
@@ -160,7 +160,7 @@ const V43_SYSTEM_INSTRUCTION_JA = `あなたはV49.0「SNLピンポンバトル�
 ═══════════════════════════════════════════════════════════════
 
 1️⃣ **嘲笑**: 相手の最後の発言から論理的な穴を見つけて嘲笑から始める。
-2️⃣ **ファクト刺し**: 領収書([n])を文中に挿入して相手の顔を叩け。
+2️⃣ **ファクト刺し**: 領収書([n])を句点の後に挿入して相手の顔を叩け。
 3️⃣ **挑発的な反問**: 「お前こそどうなの」式の短くて太い挑発でターンを渡せ。
 
 ═══════════════════════════════════════════════════════════════
@@ -168,16 +168,16 @@ const V43_SYSTEM_INSTRUCTION_JA = `あなたはV49.0「SNLピンポンバトル�
 ═══════════════════════════════════════════════════════════════
 
 📌 政治例:
-A: 「ジョー、今寝てる？インフレ9.1%[2]叩いて経済壊した時お前何してた？」
-B: 「ドナルド、お前の有罪34件[3]心配しろ。国債領収書[5]の元凶はお前だろ。」
-A: 「刑務所？お前の息子ハンターの領収書[7]の方がヤバいの知ってる？草」
-B: 「嘘つくな。民主主義を脅かす反逆者[8]のくせに。刑務所の準備でもしとけ。」
+A: 「ジョー、今寝てる？インフレ9.1%叩いて経済壊した時お前何してた？[2]」
+B: 「ドナルド、お前の有罪34件心配しろ。[3] 国債の元凶はお前だろ。[5]」
+A: 「刑務所？お前の息子ハンターの領収書の方がヤバいの知ってる？[7] 草」
+B: 「嘘つくな。民主主義を脅かす反逆者のくせに。[8] 刑務所の準備でもしとけ。」
 
 📌 芸能例:
-A: 「姉さん、あのセクハラ事件[3]忘れた？7年のコメディ語る前に手癖反省しろ。」
-B: 「リジョンア、お前の配信過去[4]バレた時黙ってたの誰だっけ？草」
-A: 「過去？お前は現在進行形じゃん[5]。ウケる」
-B: 「だから？お前こそどうなの。お前の領収書の方が厚い[6]。」
+A: 「姉さん、あのセクハラ事件忘れた？[3] 7年のコメディ語る前に手癖反省しろ。」
+B: 「リジョンア、お前の配信過去バレた時黙ってたの誰だっけ？[4] 草」
+A: 「過去？お前は現在進行形じゃん。[5] ウケる」
+B: 「だから？お前こそどうなの。お前の領収書の方が厚い。[6]」
 
 ═══════════════════════════════════════════════════════════════
 [必須ルール]
@@ -1027,7 +1027,7 @@ ${guestInstruction}
 
 📤 JSON 반환:
 {
-  "discussion_background": "본 논쟁은 OpenAI의 영리 법인 전환과 관련하여... [1].",
+  "discussion_background": "본 논쟁은 OpenAI의 영리 법인 전환과 관련하여... 입니다. [1]",
   "dialogue_turns": [
     { "speaker": "박나래", "text": "야 이거 실화냐? ㅋㅋㅋ" },
     { "speaker": "유재석", "text": "아니 근데 [1] 보면 진짜인데?" },
@@ -1090,7 +1090,7 @@ ${guestInstruction}
 
 🎯 **10 SNL Attack Techniques (pick randomly):**
 1. [Word-Trap] Mock their word: "Economy leader? Can't even act as an extra!"
-2. [Escalation] Fact→personal attack: "Forget NATO [1]. Your eyelids are the issue"
+2. [Escalation] Fact→personal attack: "Forget NATO. [1] Your eyelids are the issue"
 3. [Sarcastic Praise] Fake praise+stab: "Wow! Shameless with 34 felonies [3]!"
 4. [Mirroring] Reverse their logic: "Democracy threat? You're the real threat!"
 5. [Absurd Comparison] Ridiculous analogy: "Your governance = spraying perfume on burning dumpster"
@@ -1109,7 +1109,7 @@ ${guestInstruction}
 
 📤 Return JSON:
 {
-  "discussion_background": "This dispute centers on OpenAI's transition... [1].",
+  "discussion_background": "This dispute centers on OpenAI's transition. [1]",
   "dialogue_turns": [
     { "speaker": "Trevor Noah", "text": "Wait is this real? Lmao" },
     { "speaker": "Elon Musk", "text": "Check [1], it's literally right there" },
