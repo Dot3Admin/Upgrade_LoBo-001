@@ -3561,26 +3561,11 @@ JSON 형식으로 응답하세요:
       // This ensures we verify evidence for any speaker not explicitly marked as existing
       const isNewSpeaker = isExisting !== true;
       
-      // 🚫 Step 60a: Filter out hosts/anchors/reporters - they shouldn't have debate opinions
-      // Extended taxonomy to catch various journalist/host roles
-      const hostPatterns = [
-        '진행자', '앵커', 'MC', '사회자', 'host', 'anchor', '아나운서',
-        '뉴스룸', '뉴스', '기자', '해설위원', '해설', '보도', '캐스터',
-        '리포터', 'reporter', 'journalist', 'correspondent', '특파원'
-      ];
-      const combinedText = `${speakerName} ${speakerTitle || ''}`.toLowerCase();
-      const isHost = hostPatterns.some(pattern => combinedText.includes(pattern.toLowerCase()));
-      
-      // 🎯 Step 113 Fix: isNewSpeaker만 체크 - 이미 토론에서 발언한 캐릭터(isExisting=true)는 허용
-      // 기존: 모든 host/anchor 차단 → 수정: 새로운 host/anchor만 차단
-      if (isHost && isNewSpeaker) {
-        console.log(`[🚫 Step 60a] Blocked NEW host/anchor: ${speakerName} (${speakerTitle}) - new hosts shouldn't have debate opinions`);
-        return res.status(400).json({
-          success: false,
-          message: `진행자/앵커는 토론에서 의견을 제시할 수 없습니다. 다른 인물을 선택해주세요.`,
-          errorCode: 'HOST_BLOCKED'
-        });
-      }
+      // 🎯 V55.0: Host/anchor restriction REMOVED
+      // Previously blocked hosts/anchors from debates, but user requested manual summon should override all role restrictions
+      // Now all personas (including anchors like 전현무) can be summoned and participate in debates
+      console.log(`[🎭 V55.0] No role restrictions - ${speakerName} (${speakerTitle || 'no title'}) can participate in debate`);
+      // All speakers are now allowed regardless of role type
       
       // 🎯 Step 60b: Store evidence for temporal context injection
       let verifiedEvidence: Array<{ quote: string; source: string; url: string }> = [];

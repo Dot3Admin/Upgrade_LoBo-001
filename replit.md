@@ -63,6 +63,7 @@ Key features include:
 -   **V32.4 Persona Rampage Direct Injection**: LLM-generated click-bait titles pass through unchanged (no generic role overwriting). Savage Mode transformation converts formal Korean (~습니다/습니까) to casual speech patterns with comprehensive irregular verb mappings (ㅂ/ㄷ/ㅅ/르 불규칙).
 -   **V38.0 Multi-Language Prompt Template System**: Language-neutral output with `LANGUAGE_TEMPLATES` object and `getLanguageTemplates(languageCode)` helper for ko/en/ja support across all debate prompts.
 -   **V38.2 Character Name/Title Deduplication**: Case-insensitive comparison prevents duplicate display when title is already included in compound character names (e.g., "박나래씨의 전 매니저" + "전 매니저" → title hidden). Null-safe guards on both server and client sides.
+-   **V55.0 Manual Summon Override**: Host/anchor role restrictions removed - manually summoned personas (via 인물 소환 feature) can now participate in debates regardless of their role type (진행자, 앵커, MC, 기자, etc.). All speakers are allowed when summoned manually.
 -   **V54.0 Turn Guarantee System** (Upgraded from V50.0): 
     - **Smart Retry Logic**: Maximum 3 retries with escalating forced alert messages when turn count < 4
     - **Forced Alert Messages**: Multi-language (ko/en) system alerts prepended to prompt on retry: "🚨 SYSTEM ALERT - CRITICAL FAILURE 🚨"
