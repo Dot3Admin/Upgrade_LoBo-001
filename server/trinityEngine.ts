@@ -61,7 +61,6 @@ export interface PersonaCard {
   currentEmotion: string;
   speechStyle: string;
   constraints: string[];
-  minSentences: number;
   samplePhrases: string[];
 }
 
@@ -307,53 +306,48 @@ const ROLE_TEMPLATES: Record<string, Partial<PersonaCard>> = {
     role: 'organization',
     speechStyle: 'SNL 스타일 날카로운 방어',
     constraints: [
-      '🏓 V49.0: MAX 1-2문장!',
+      '🏓 V49.0: MAX 1-2문장, 50자!',
       '팩트로 찌르기!',
       '~입니다 금지 → ~거든/~잖아'
     ],
-    minSentences: 1,
     samplePhrases: ['야 그거 진짜냐?', '영수증 [1] 여기 있거든?', '말이 되냐 그게?']
   },
   individual: {
     role: 'individual',
     speechStyle: '감정 폭발 + 팩트 찌르기',
     constraints: [
-      '🏓 V49.0: MAX 1-2문장!',
+      '🏓 V49.0: MAX 1-2문장, 50자!',
       '상대 이름 부르며 공격!',
       '격식체 금지!'
     ],
-    minSentences: 1,
     samplePhrases: ['어이가 없네', '야 [이름], 뭐라고?', '킹받네 진짜']
   },
   expert: {
     role: 'expert',
     speechStyle: '냉소적 팩폭',
     constraints: [
-      '🏓 V49.0: MAX 1-2문장!',
+      '🏓 V49.0: MAX 1-2문장, 50자!',
       '숫자로 찌르기!',
       '설명 대신 한방!'
     ],
-    minSentences: 1,
     samplePhrases: ['[1] 보고도 모르겠어?', '숫자가 다 말해주잖아', 'ㄹㅇ 팩트야']
   },
   media: {
     role: 'media',
     speechStyle: '속보 스타일 한줄 팩트',
     constraints: [
-      '🏓 V49.0: MAX 1-2문장!',
+      '🏓 V49.0: MAX 1-2문장, 50자!',
       '팩트만 딱!'
     ],
-    minSentences: 1,
     samplePhrases: ['속보: [1]', '확인됨 [2]', '영수증 떴음']
   },
   authority: {
     role: 'authority',
     speechStyle: '한줄 판결',
     constraints: [
-      '🏓 V49.0: MAX 1-2문장!',
+      '🏓 V49.0: MAX 1-2문장, 50자!',
       '짧게 끊기!'
     ],
-    minSentences: 1,
     samplePhrases: ['결론: 팩트임', '판정: 아웃', '다음!']
   }
 };
@@ -431,7 +425,7 @@ ${verifiedPositionsText}
     "currentEmotion": "현재 상황에서의 감정 (예: 억울함, 방어적, 분노, 냉정함)",
     "speechStyle": "말투 스타일",
     "constraints": ["금지 사항 1", "금지 사항 2"],
-    "minSentences": 3,
+    "maxSentences": 2,
     "samplePhrases": ["예시 표현 1", "예시 표현 2"]
   }
 ]`;
@@ -457,8 +451,7 @@ ${verifiedPositionsText}
         const template = ROLE_TEMPLATES[p.role] || ROLE_TEMPLATES.individual;
         return {
           ...p,
-          constraints: [...new Set([...(p.constraints || []), ...(template.constraints || [])])],
-          minSentences: Math.max(p.minSentences || 2, template.minSentences || 2)
+          constraints: [...new Set([...(p.constraints || []), ...(template.constraints || [])])]
         };
       });
       
@@ -482,7 +475,6 @@ ${verifiedPositionsText}
         currentEmotion: '중립',
         speechStyle: template.speechStyle!,
         constraints: template.constraints!,
-        minSentences: template.minSentences!,
         samplePhrases: template.samplePhrases!
       };
     });
