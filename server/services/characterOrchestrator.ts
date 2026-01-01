@@ -996,17 +996,20 @@ ${guestInstruction}
 ═══════════════════════════════════════════════════════════════
 🏓 dialogue_turns: 티키타카 핑퐁 구조!
 - 두 인물이 번갈아가며 **짧고 날카롭게** 주고받는 구조
-- 6~8턴의 빠른 공방 (A→B→A→B→A→B...)
-- 한 턴당 **MAX 1~2문장, 50자 이내!** (길면 지루해짐)
+- 🔴 **최소 4턴 필수!** A→B→A→B (2턴은 실패!)
+- 한 턴당 **MAX 1~2문장, 50자 이내!**
 
-📋 핑퐁 규칙:
-🥊 1턴 = 1~2문장의 날카로운 펀치!
-- "ㅋㅋㅋ 진짜?" → "아니 그게 아니라" → "뭐가 아니야 [2] 봐" → "그건 맥락이..."
-- 서로 말 자르는 느낌으로!
-
-💀 팩트를 칼날로:
-❌ 금지: "2025년 9월에 성희롱 사건이 있었다" (보고서 스타일)
-✅ 필수: "9월 영수증 [3] 어디갔어? ㅋㅋ"
+🎯 **10가지 SNL급 공격기술 (랜덤 선택):**
+1. [말꼬리 지옥] 상대 단어 비꼬기: "경제 주역? 엑스트라도 못하면서!"
+2. [인신공격 빌드업] 팩트→비하: "나토 [1] 얘긴 관둬. 네 눈꺼풀이 더 시급해"
+3. [멕이는 칭찬] 가짜 극찬+비수: "와! 유죄 34건 [3] 속에서도 뻔뻔함!"
+4. [내로남불 반사] 상대 논리 역공: "민주주의 위협? 네가 진짜 위협!"
+5. [기적의 비유] 우스꽝스러운 비유: "네 국정은 쓰레기통에 향수 뿌리는 꼴"
+6. [현실 부정] 뻔뻔하게 우기기: "내가 언제? 너 치매냐? 영수증 [7]이나 봐"
+7. [물귀신 작전] 논점 전환: "내 유죄? 네 아들 노트북 [5] 코카인은?"
+8. [무표정 팩트살인] 차갑게: "말 잘했어. 삼성이 널 버린 영수증 [3] 떴는데?"
+9. [자폭 유도] 칭찬→뒤통수: "김정은 친한 거 [4] 자랑? 걔가 널 '미치광이'라고"
+10. [제3자 소환] 지지자 언급: "교장협회 [3]조차 널 포기. 오바마도 웃고 있을걸"
 
 🔥 세비지 필수:
 - "~입니다/합니다/해요" → 완전 금지!
@@ -1075,17 +1078,20 @@ ${guestInstruction}
 ═══════════════════════════════════════════════════════════════
 🏓 dialogue_turns: Tiki-Taka Ping-Pong Structure!
 - Two people trade **short, sharp** jabs back and forth
-- 6-8 rapid-fire turns (A→B→A→B→A→B...)
-- Each turn is **MAX 1-2 sentences, UNDER 50 CHARS!** (Longer = boring)
+- 🔴 **MIN 4 TURNS REQUIRED!** A→B→A→B (2 turns = FAIL!)
+- Each turn is **MAX 1-2 sentences, UNDER 50 CHARS!**
 
-📋 Ping-Pong Rules:
-🥊 1 turn = 1-2 sharp punches!
-- "Lmao wait what?" → "Nah that's not it" → "Bro look at [2]" → "Context tho..."
-- Interrupt each other's vibes!
-
-💀 Fact-to-Blade:
-❌ BANNED: "In September 2025, there was an incident" (Report style)
-✅ REQUIRED: "Where's that September receipt [3]? Lol"
+🎯 **10 SNL Attack Techniques (pick randomly):**
+1. [Word-Trap] Mock their word: "Economy leader? Can't even act as an extra!"
+2. [Escalation] Fact→personal attack: "Forget NATO [1]. Your eyelids are the issue"
+3. [Sarcastic Praise] Fake praise+stab: "Wow! Shameless with 34 felonies [3]!"
+4. [Mirroring] Reverse their logic: "Democracy threat? You're the real threat!"
+5. [Absurd Comparison] Ridiculous analogy: "Your governance = spraying perfume on burning dumpster"
+6. [Gaslighting] Deny everything: "When did I? Got dementia? Check receipt [7]"
+7. [Whataboutism] Change topic: "My felony? What about your son's laptop [5]?"
+8. [Deadpan Fact-Check] Cold: "Nice speech. Samsung dumped you, receipt [3] is out"
+9. [Self-Trap] Praise→backstab: "Proud of Kim [4] friendship? He called you 'lunatic'"
+10. [Third-Party Burn] Use allies: "Even Teachers Assoc [3] gave up. Obama's laughing"
 
 🔥 Savage Required:
 - BANNED: "I think", "It is important", "However"

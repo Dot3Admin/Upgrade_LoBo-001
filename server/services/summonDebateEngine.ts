@@ -470,9 +470,9 @@ async function castStakeholders(
 // ============================================================
 
 /**
- * 🔄 [2.3] Enforce Turn Alternation - Consecutive Speech Prevention Only
- * 연속 발언만 방지하고, 원본 발언자/텍스트는 유지
- * (발언자 ID 강제 변경 X - 논거 귀속 오류 방지)
+ * 🏓 V49.0: Enforce Turn Alternation - A↔B 강제 교체!
+ * 연속 발언 시 스킵하지 않고 화자를 반대로 교체!
+ * 최소 4턴 보장!
  */
 function enforceTurnTaking(
   dialogue: SummonDialogueTurn[],
@@ -480,23 +480,44 @@ function enforceTurnTaking(
 ): SummonDialogueTurn[] {
   if (dialogue.length === 0) return dialogue;
 
+  // A/B 페르소나 찾기
+  const personaA = personas.find(p => p.id === 'A' || p.stance === 'proponent');
+  const personaB = personas.find(p => p.id === 'B' || p.stance === 'opponent');
+  
+  if (!personaA || !personaB) {
+    console.warn('[SUMMON Turn] Missing A/B personas, returning original dialogue');
+    return dialogue;
+  }
+
   const correctedDialogue: SummonDialogueTurn[] = [];
 
   for (let i = 0; i < dialogue.length; i++) {
     const turn = dialogue[i];
-    
-    // 연속 발언 체크: 이전 발언자와 동일하면 스킵
     const lastTurn = correctedDialogue[correctedDialogue.length - 1];
+    
+    // 🏓 V49.0: 연속 발언 시 화자 강제 교체 (스킵 X!)
     if (lastTurn && turn.speakerId === lastTurn.speakerId) {
-      console.log(`[SUMMON Turn] Consecutive speech by ${turn.speakerName} at turn ${i + 1}, skipping to preserve debate integrity`);
-      continue;
+      // 반대 화자로 강제 교체
+      const swapToPersona = lastTurn.speakerId === 'A' ? personaB : personaA;
+      console.log(`[🏓 V49.0 SWAP] ${turn.speakerName} → ${swapToPersona.name} (연속 발언 방지)`);
+      
+      correctedDialogue.push({
+        ...turn,
+        turn: correctedDialogue.length + 1,
+        speakerId: swapToPersona.id,
+        speakerName: swapToPersona.name,
+      });
+    } else {
+      correctedDialogue.push({
+        ...turn,
+        turn: correctedDialogue.length + 1,
+      });
     }
+  }
 
-    // 원본 발언자 유지하며 턴 번호만 재정렬
-    correctedDialogue.push({
-      ...turn,
-      turn: correctedDialogue.length + 1,
-    });
+  // 🏓 V49.0: 최소 4턴 보장 - 부족하면 경고
+  if (correctedDialogue.length < 4) {
+    console.warn(`[🏓 V49.0 WARN] Only ${correctedDialogue.length} turns! Minimum is 4!`);
   }
 
   return correctedDialogue;
@@ -1577,13 +1598,24 @@ ${enrichedContext}
 
 ${logicalFlowInstructions}
 
-🏓 **V49.0 SNL 핑퐁 배틀 (필수!):**
-- 각 발언 **MAX 1-2문장, 50자 이내!** 핑퐁처럼 빠르게!
-- 6-8턴 티키타카! A→B→A→B→A→B...
-- 상대 이름 부르며 비웃기! "야 [이름], 뭐라고?"
+🏓 **V49.0 SNL 핑퐁 배틀 - 10가지 티키타카 공격기술:**
+
+🔴 **필수 규칙:**
+- **최소 4턴!** A→B→A→B (2턴은 실패!)
+- 각 발언 **MAX 1-2문장, 50자 이내!**
 - "~입니다/합니다" 금지! → "~냐?/~거든/~잖아" 필수!
-- 팩트 [n]로 짧게 찌르기! 설명 금지!
-- 슬랭 오프닝 필수: "야 이거 실화냐?", "ㅋㅋㅋ 진심?"
+
+🎯 **10가지 SNL급 공격기술 (랜덤 선택):**
+1. [말꼬리 지옥] 상대 단어 비꼬기: "경제 주역? 엑스트라도 못하면서!"
+2. [인신공격 빌드업] 팩트→논리비약→외모/나이 비하: "나토 [1] 얘긴 관둬. 거기서 졸았던 눈꺼풀이 더 시급해"
+3. [멕이는 칭찬] 가짜 극찬+비수: "와 대단해! 유죄 34건 [3] 속에서도 뻔뻔함 유지하다니!"
+4. [내로남불 반사] 상대 논리 역공: "민주주의 위협? 지지율 꼴등인 네가 진짜 위협 아냐?"
+5. [기적의 비유] 우스꽝스러운 비유: "네 국정은 불타는 쓰레기통에 향수 뿌리는 꼴이야"
+6. [현실 부정] 뻔뻔하게 우기기: "내가 언제? 너 또 치매냐? 영수증 [7]이나 다시 봐"
+7. [물귀신 작전] 논점 전환: "내 유죄가 문제? 네 아들 노트북 [5] 코카인은?"
+8. [무표정 팩트살인] 차갑게 한 문장: "말 잘했어. 근데 삼성이 너 버린 영수증 [3] 떴는데?"
+9. [자폭 유도] 칭찬→자랑→뒤통수: "김정은이랑 친한 거 [4] 자랑스럽지? 걔가 너 '미치광이'라고 한 건?"
+10. [제3자 소환] 지지자/가족 언급: "전미교장협회 [3]조차 널 포기했대. 오바마도 웃고 있을걸?"
 
 위 질문에 대해 SUMMON 토론을 생성하세요. 반드시 JSON 형식으로 응답하세요.
 **중요:** 턴 순서는 A-B-A-B-A-B 패턴. 동일 인물 연속 발언 금지.`
@@ -1595,16 +1627,27 @@ ${enrichedContext}
 
 ${logicalFlowInstructions}
 
-🏓 **V49.0 SNL Ping-Pong Battle (REQUIRED!):**
-- Each turn **MAX 1-2 sentences, under 50 chars!** Ping-pong fast!
-- 6-8 rapid-fire turns! A→B→A→B→A→B...
-- Call out by name and mock! "Yo [name], what?"
-- "I think/I believe" BANNED! → slang, clap-backs only!
-- Stab with facts [n]! NO explanations!
-- Slang openers required: "Wait is this real?", "Bruh"
+🏓 **V49.0 SNL Ping-Pong Battle - 10 Attack Techniques:**
 
-Generate a SUMMON debate for this question. Respond in JSON format only.
-**Important:** Follow A-B-A-B-A-B turn pattern. No consecutive speeches.`;
+🔴 **REQUIRED:**
+- **MIN 4 TURNS!** A→B→A→B (2 turns = FAIL!)
+- Each turn **MAX 1-2 sentences, under 50 chars!**
+- "I think/I believe" BANNED! → slang only!
+
+🎯 **10 SNL Attack Techniques (pick randomly):**
+1. [Word-Trap] Mock their word choice: "Economy leader? You can't even act as an extra!"
+2. [Escalation] Fact→leap→personal attack: "Forget NATO [1]. Your eyelids at that meeting are the real issue"
+3. [Sarcastic Praise] Fake compliment+stab: "Wow amazing! Staying shameless with 34 guilty verdicts [3]!"
+4. [Mirroring] Reverse their logic: "Democracy threat? You with bottom ratings are the real threat!"
+5. [Absurd Comparison] Ridiculous analogy: "Your governance is like spraying perfume on a burning dumpster"
+6. [Gaslighting] Deny everything: "When did I? You got dementia again? Check receipt [7]"
+7. [Whataboutism] Change topic: "My guilty verdict? What about your son's laptop [5] cocaine?"
+8. [Deadpan Fact-Check] Cold one-liner: "Nice speech. But Samsung dumped you, receipt [3] is out"
+9. [Self-Trap] Praise→brag→backstab: "Proud of Kim Jong-un friendship [4]? He called you 'lunatic' tho"
+10. [Third-Party Burn] Use allies/family: "Even Teachers Association [3] gave up on you. Obama's laughing"
+
+Generate a SUMMON debate. Respond in JSON format only.
+**CRITICAL:** Turn order A-B-A-B pattern. NO consecutive same speaker.`;
 
   try {
     // 🏓 V49.0: SNL 핑퐁 배틀 - Safety OFF & Maximum Savagery!
