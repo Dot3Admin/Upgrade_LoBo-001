@@ -7474,186 +7474,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
           
-          {/* 🎭 Step 46: Interactive Speaker Chips - 토론 참여자 + 추천 인물 (질문 후에만 표시) */}
-          {/* 🎯 Step 206: 모바일에서는 상단 오버레이로 대체 (hidden sm:block) */}
-          {displayedMessages.length > 0 && speakerChips.length > 0 && !isWaitingForResponse && (
-            <div className="hidden sm:block space-y-2">
-              <p className="text-xs text-center text-slate-500 font-mono">
-                {t('otherPerspectives')}
-              </p>
-              {/* 가로 스크롤 가능한 한 행 - 좌우 드래그 */}
-              <div className="relative -mx-4 overflow-hidden">
-                <div 
-                  ref={speakerChipsRef}
-                  className="overflow-x-auto scrollbar-hide px-4 pt-2 pb-2 touch-pan-x"
-                  style={{ 
-                    WebkitOverflowScrolling: 'touch',
-                    scrollbarWidth: 'none',
-                    msOverflowStyle: 'none'
-                  }}
-                  onMouseDown={handleSpeakerChipsMouseDown}
-                  onMouseMove={handleSpeakerChipsMouseMove}
-                  onMouseUp={handleSpeakerChipsMouseUp}
-                  onMouseLeave={handleSpeakerChipsMouseLeave}
-                >
-                  <div className="flex gap-3 min-w-max pr-4">
-                    {speakerChips
-                      .filter(speaker => {
-                        // 🎯 V11.3: 시스템 태그 완전 필터링 (정규식 기반)
-                        const name = speaker.name || '';
-                        if (isInvalidPersonaName(name)) return false;
-                        if (SYSTEM_TAG_NAMES.some(tag => name.includes(tag))) return false;
-                        if (name.includes(SYSTEM_TAGS.SPEAKER_PREFIX)) return false;
-                        if (name.includes(SYSTEM_TAGS.END_SPEAKER)) return false;
-                        if (name.includes('[/')) return false;
-                        if (name.startsWith('SPEAKER:')) return false;
-                        return true;
-                      })
-                      .map((speaker, idx) => {
-                      const isExpanding = expandingSpeaker === speaker.name;
-                      const isSearching = searchingSpeaker === speaker.name;
-                      const stanceColors: Record<string, { bg: string; border: string; text: string }> = {
-                        'support': { bg: 'bg-blue-50 dark:bg-blue-900/20', border: 'border-blue-200 dark:border-blue-700', text: 'text-blue-700 dark:text-blue-300' },
-                        'oppose': { bg: 'bg-red-50 dark:bg-red-900/20', border: 'border-red-200 dark:border-red-700', text: 'text-red-700 dark:text-red-300' },
-                        'neutral': { bg: 'bg-gray-50 dark:bg-gray-800', border: 'border-gray-200 dark:border-gray-600', text: 'text-gray-700 dark:text-gray-300' },
-                        'authority': { bg: 'bg-purple-50 dark:bg-purple-900/20', border: 'border-purple-200 dark:border-purple-700', text: 'text-purple-700 dark:text-purple-300' }
-                      };
-                      
-                      // 🎯 Step 114 + Step 210: speaker.title 기반 availability 체크 + 동적 활성화
-                      const speakerCategory = speaker.title ? getRoleCategoryByKeyword(speaker.title) : null;
-                      const isActivatedDynamically = activatedSpeakers.has(speaker.name);
-                      const isAvailable = speakerCategory !== null || isActivatedDynamically;
-                      const clickCount = speakerClickCounts[speaker.name] || 0;
-                      
-                      // 🎯 Step 210: 비활성화 상태여도 클릭 가능하지만 회색 스타일 적용
-                      const colors = isAvailable 
-                        ? (stanceColors[speaker.stance] || stanceColors['neutral'])
-                        : { bg: 'bg-gray-100 dark:bg-gray-800', border: 'border-gray-300 dark:border-gray-600', text: 'text-gray-400 dark:text-gray-500' };
-                      
-                      // 🎯 Step 210: 클릭 횟수에 따른 툴팁 텍스트
-                      const tooltipText = isAvailable 
-                        ? speaker.reason 
-                        : clickCount === 0 
-                          ? '클릭하여 의견 요청' 
-                          : clickCount === 1 
-                            ? '다시 클릭하여 추가 검색' 
-                            : '검색 중...';
-                      
-                      return (
-                        <button
-                          key={`speaker-${idx}-${speaker.name}`}
-                          onClick={(e) => {
-                            // 드래그 중이면 클릭 무시
-                            if (dragStateRef.current.hasDragged) {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              return;
-                            }
-                            // 🎯 Step 210: 비활성화 상태여도 클릭 허용 (점진적 활성화)
-                            // 🆕 Step 113: 클릭 시 NEW 뱃지 숨김
-                            if (speaker.isNew) {
-                              setSpeakerChips(prev => 
-                                prev.map(s => s.name === speaker.name ? { ...s, isNew: false } : s)
-                              );
-                            }
-                            handleSpeakerChipClick(speaker);
-                          }}
-                          disabled={expandSpeakerMutation.isPending || isSearching}
-                          className={`
-                            flex-shrink-0 flex flex-col items-center px-4 py-2 rounded-xl text-sm
-                            border transition-all duration-200 min-w-[90px]
-                            ${colors.bg} ${colors.border}
-                            ${!isAvailable 
-                              ? 'opacity-60 hover:opacity-80 cursor-pointer' 
-                              : speaker.isExisting 
-                                ? 'ring-2 ring-offset-1 ring-opacity-50 ring-current' 
-                                : 'opacity-80 hover:opacity-100'}
-                            hover:shadow-md active:scale-95
-                            ${isSearching ? 'animate-pulse' : ''}
-                          `}
-                          data-testid={`speaker-chip-${idx}`}
-                          title={tooltipText}
-                        >
-                          {isExpanding || isSearching ? (
-                            <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                          ) : (
-                            <>
-                              {/* 이름 (위) */}
-                              <span className={`font-medium ${colors.text} flex items-center gap-1 whitespace-nowrap`}>
-                                {speaker.speaker_icon}
-                                <span>{speaker.name}</span>
-                                {speaker.isExisting && <span className="text-xs opacity-70">✓</span>}
-                                {/* 🎯 Step 210: 동적 활성화된 스피커 표시 */}
-                                {isActivatedDynamically && !speakerCategory && (
-                                  <span className="ml-1 px-1 py-0.5 text-[8px] font-bold bg-green-500 text-white rounded">
-                                    ✓
-                                  </span>
-                                )}
-                                {speaker.isNew && (
-                                  <span className="ml-1 px-1.5 py-0.5 text-[9px] font-bold bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-full animate-pulse">
-                                    NEW
-                                  </span>
-                                )}
-                              </span>
-                              {/* 직책 + 누적 좋아요 (아래) */}
-                              {/* 🎯 V38.1: name에 title이 포함되어 있으면 중복 표시 방지 */}
-                              {/* 🎯 V38.2: 대소문자 무시 비교 (case-insensitive) */}
-                              <div className="flex items-center gap-1">
-                                {speaker.title && speaker.name && !speaker.name.toLowerCase().includes(speaker.title.toLowerCase()) && (
-                                  <span className="text-[10px] text-gray-500 dark:text-gray-400 whitespace-nowrap">
-                                    {speaker.title}
-                                  </span>
-                                )}
-                                {/* ❤️ 캐릭터 누적 좋아요 수 */}
-                                {(characterTotalLikes[speaker.name] || 0) > 0 && (
-                                  <span className="text-[10px] text-[#9CA3AF] flex items-center gap-0.5">
-                                    <span>♡</span>
-                                    <span>{characterTotalLikes[speaker.name]}</span>
-                                  </span>
-                                )}
-                              </div>
-                            </>
-                          )}
-                        </button>
-                      );
-                    })}
-                    
-                    {/* 🎯 SUMMON 버튼 - 스피커 칩 리스트 끝에 추가 */}
-                    <button
-                      onClick={(e) => {
-                        const lastMsg = displayedMessages[displayedMessages.length - 1];
-                        if (lastMsg) {
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          const senderName = typeof lastMsg.sender === 'string' 
-                            ? lastMsg.sender 
-                            : (lastMsg.sender as { username?: string })?.username ?? '';
-                          setActiveSummonDialMessage({
-                            messageId: lastMsg.id ?? 0,
-                            messageContent: typeof lastMsg.content === 'string' ? lastMsg.content : '',
-                            characterName: senderName,
-                            themeColor: '#00bcd4',
-                            triggerRect: rect,
-                          });
-                        }
-                      }}
-                      className="flex-shrink-0 flex flex-col items-center justify-center px-4 py-2 rounded-xl text-sm
-                        border-2 border-dashed border-cyan-500/50 bg-cyan-500/10
-                        hover:border-cyan-400 hover:bg-cyan-500/20
-                        transition-all duration-200 min-w-[90px]
-                        hover:shadow-md active:scale-95"
-                      data-testid="button-summon-bottom"
-                      title={countryConfig.languageCode === 'ko' ? '원하는 인물 소환하기' : 'Summon anyone'}
-                    >
-                      <span className="text-cyan-400 font-bold text-base">✨</span>
-                      <span className="text-cyan-400 font-medium text-xs whitespace-nowrap">
-                        {countryConfig.languageCode === 'ko' ? 'SUMMON' : 'SUMMON'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+          {/* 🎯 V55.2: 스피커 칩 가로 스크롤 리스트 완전 제거됨 - 하단 관점목록 버튼으로 대체 */}
 
           {/* 🎯 V55.2: 하단 액션 바 - SUMMON, 직접입력, 관점목록 (Desktop & Mobile 공통) */}
           {/* 좌우 스크롤 관점 목록 제거됨 - 버튼 바로 위가 대화방 */}
@@ -7844,15 +7665,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             onClick={() => {
                               setIsCustomInputMode(false);
                               setCustomQuestionInput('');
+                              setShowSuggestedQuestionsSheet(false);
                             }}
                             className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl transition-colors"
                           >
-                            {countryConfig.languageCode === 'ko' ? '← 뒤로' : '← Back'}
+                            {countryConfig.languageCode === 'ko' ? '취소' : 'Cancel'}
                           </button>
                           <button
                             onClick={() => {
                               if (customQuestionInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
-                                // 🎯 Step 224 Fix: submitQuestion 사용하여 기존 플로우 활용
                                 submitQuestion(customQuestionInput.trim(), false);
                                 setShowSuggestedQuestionsSheet(false);
                                 setIsCustomInputMode(false);
@@ -7860,9 +7681,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               }
                             }}
                             disabled={!customQuestionInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
-                            className="flex-1 py-3 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-xl transition-colors font-medium"
+                            className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-xl transition-colors font-medium"
                           >
-                            {countryConfig.languageCode === 'ko' ? '전송 →' : 'Send →'}
+                            {countryConfig.languageCode === 'ko' ? '전송' : 'Send'}
                           </button>
                         </div>
                       </div>
