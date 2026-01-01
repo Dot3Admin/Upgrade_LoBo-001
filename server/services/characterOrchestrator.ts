@@ -899,8 +899,10 @@ async function generateDebateDialogue(
     
     const parsed = safeParseJSON(text);
     
-    if (!parsed || !parsed.chat_log || !Array.isArray(parsed.chat_log)) {
-      console.error('[🎙️ Dialogue] Invalid response format');
+    // 🏓 V47.0: dialogue_turns (신규) 또는 chat_log (하위 호환) 지원
+    const rawTurns = parsed?.dialogue_turns || parsed?.chat_log;
+    if (!parsed || !rawTurns || !Array.isArray(rawTurns)) {
+      console.error('[🎙️ Dialogue] Invalid response format - no dialogue_turns or chat_log');
       return { chatLog: getDefaultDialogue(ticker, language), suggestedQuestions: [] };
     }
 
@@ -913,16 +915,15 @@ async function generateDebateDialogue(
       console.log(`[📚 V44.0 Zone A] Librarian background preserved (NO Savage Mode): ${discussionBackground.length} chars`);
     }
 
-    // 🔥 V46.0: LLM이 직접 Savage 톤으로 생성하도록 systemInstruction에 지시함
-    // transformToSavageMode() 후처리 필터 제거 - 프롬프트에서 직접 슬랭/구어체 생성 유도
-    const chatLog = parsed.chat_log.map((entry: any) => ({
+    // 🏓 V47.0: dialogue_turns → ChatLogEntry 변환 (간소화된 구조 지원)
+    const chatLog = rawTurns.map((entry: any) => ({
       speaker: entry.speaker || 'Unknown',
-      role: entry.role || 'Participant',
-      text: entry.text || '',  // V46.0: 후처리 없이 LLM 원본 사용
+      role: entry.role || 'Participant',  // dialogue_turns에는 role이 없을 수 있음
+      text: entry.text || '',
       emotion: validateEmotion(entry.emotion),
       stageDirection: entry.stageDirection || undefined,
     }));
-    console.log(`[🔥 V46.0 Zone B] LLM 직접 Savage 생성 (후처리 제거): ${chatLog.length}개 메시지`);
+    console.log(`[🏓 V47.0] SNL 핑퐁 배틀: ${chatLog.length}개 턴 생성`);
 
     // 🆕 Parse suggested questions from LLM response
     const suggestedQuestions = Array.isArray(parsed.suggestedQuestions) 
@@ -953,7 +954,7 @@ function buildKoreanDialoguePrompt(
    - 게스트의 알려진 말투와 스타일을 최대한 재현하세요`
     : '';
 
-  return `🔥 V44.0 듀얼-코어 프롬프팅: ${ticker} 토론 대본 생성
+  return `🔥 V47.0 SNL 핑퐁 배틀: ${ticker} 토론 대본 생성
 
 📰 뉴스:
 ${newsContent}
@@ -971,51 +972,42 @@ ${guestInstruction}
 - 정중하고 객관적인 뉴스 브리핑 톤
 - "~입니다", "~하였습니다" 등 존댓말 사용
 - [n] 인용은 문장 끝에 정중하게 배치
-  예: "OpenAI의 영리 법인 전환과 관련하여 지분 7%가 논의되고 있습니다 [1]."
 ❌ 금지: 슬랭, 비꼬기, 반말, 주관적 감정 표현
 
 ═══════════════════════════════════════════════════════════════
-[ZONE B: The Savage Arena - V46.0 3문장 펀치]
+[ZONE B: The Savage Arena - V47.0 SNL 핑퐁 배틀]
 ═══════════════════════════════════════════════════════════════
-📋 chat_log 작성 규칙 (3문장 펀치 필수!):
-🥊 모든 발언은 딱 3문장으로!
-1. **기선제압**: "어이가 없네", "킹받네", "Lmao", "ㅋㅋㅋ" 등 강렬한 슬랭으로 시작
-2. **핵심 타격**: 문장 **중간에** 영수증[n]을 꽂아 팩트로 공격!
-   예: "너 지분 7% 챙긴 영수증 [6] 다 떴는데 어디서 인류 타령이야?"
-3. **감정적 종결**: 조롱으로 마무리 "너나 잘하세요", "Imagine thinking that..."
+🏓 dialogue_turns: 티키타카 핑퐁 구조!
+- 두 인물이 번갈아가며 **짧고 날카롭게** 주고받는 구조
+- 6~8턴의 빠른 공방 (A→B→A→B→A→B...)
+- 한 턴당 **1~2문장**만! (길면 지루해짐)
 
-💀 팩트를 칼날로 (Fact-to-Blade):
-❌ 나쁜 예: "2025년 9월에 성희롱 사건이 있었다" (보고서 스타일 금지!)
-✅ 좋은 예: "언니 9월에 성희롱 영수증 [3] 뜬 거 잊었어? 킹받네."
+📋 핑퐁 규칙:
+🥊 1턴 = 1~2문장의 날카로운 펀치!
+- "ㅋㅋㅋ 진짜?" → "아니 그게 아니라" → "뭐가 아니야 [2] 봐" → "그건 맥락이..."
+- 서로 말 자르는 느낌으로!
 
-🔥 세비지 모드:
+💀 팩트를 칼날로:
+❌ 금지: "2025년 9월에 성희롱 사건이 있었다" (보고서 스타일)
+✅ 필수: "9월 영수증 [3] 어디갔어? ㅋㅋ"
+
+🔥 세비지 필수:
 - "~입니다/합니다/해요" → 완전 금지!
-- 강제 변환: ~야, ~거든, ~냐?, ~잖아, ~좀
-- 상대 실명 부르며 직접 공격: "민 대표님, 본인 영수증이나 챙기세요"
-- stageDirection으로 감정 폭발 표현
-
-📋 기본 규칙:
-1. 앵커가 시작하고 마무리
-2. 각 발언은 딱 3문장 (3문장 펀치 구조!)
-3. 1인칭 사용 (자신을 3인칭으로 언급 금지)
+- 반말 필수: ~야, ~거든, ~냐?, ~잖아
+- 상대 이름 직접 부르기: "야 민수야"
 
 ★★★ 추천 후속 질문 4개 필수 생성 ★★★
-1. 📊 비교 분석관: 과거 사례나 경쟁사와 비교
-2. 🕵️ 팩트 체커: 주장의 근거나 증거 확인
-3. 🕰️ 타임키퍼: 시간 순서나 향후 일정
-4. ⚖️ 시나리오 작가: 향후 전개 시나리오 예측
 
 📤 JSON 반환:
 {
-  "discussion_background": "본 논쟁은 OpenAI의 영리 법인 전환과 관련하여... [1]. 시장에서는... [2].",
-  "chat_log": [
-    {
-      "speaker": "발언자 이름",
-      "role": "역할",
-      "text": "야, [1]에 나온 수치 봤어? ㅋㅋㅋ 킹받네",
-      "emotion": "angry",
-      "stageDirection": "격분하며"
-    }
+  "discussion_background": "본 논쟁은 OpenAI의 영리 법인 전환과 관련하여... [1].",
+  "dialogue_turns": [
+    { "speaker": "박나래", "text": "야 이거 실화냐? ㅋㅋㅋ" },
+    { "speaker": "유재석", "text": "아니 근데 [1] 보면 진짜인데?" },
+    { "speaker": "박나래", "text": "그래도 7% 챙긴 건 좀..." },
+    { "speaker": "유재석", "text": "그건 맥락을 봐야지! [2] 읽어봐" },
+    { "speaker": "박나래", "text": "맥락? 돈이 맥락이야 ㅋㅋ" },
+    { "speaker": "유재석", "text": "에휴... 그렇게 단순하게 보면 안 돼" }
   ],
   "suggestedQuestions": [
     "📊 과거 유사 사례와 비교하면?",
@@ -1041,7 +1033,7 @@ function buildEnglishDialoguePrompt(
    - Recreate their known speaking style`
     : '';
 
-  return `🔥 V44.0 Dual-Core Prompting: ${ticker} Debate Script
+  return `🔥 V47.0 SNL Ping-Pong Battle: ${ticker} Debate Script
 
 📰 News:
 ${newsContent}
@@ -1059,51 +1051,42 @@ ${guestInstruction}
 - Polite, objective news briefing tone
 - Professional language, complete sentences
 - [n] citations placed politely at end of sentences
-  Example: "The dispute centers on OpenAI's for-profit transition, with a 7% stake under discussion [1]."
 ❌ BANNED: Slang, sarcasm, informal speech, subjective emotions
 
 ═══════════════════════════════════════════════════════════════
-[ZONE B: The Savage Arena - V46.0 3-Sentence Punch]
+[ZONE B: The Savage Arena - V47.0 SNL Ping-Pong Battle]
 ═══════════════════════════════════════════════════════════════
-📋 chat_log Rules (3-Sentence Punch REQUIRED!):
-🥊 Every turn is EXACTLY 3 sentences!
-1. **Opener**: "Lmao", "Bruh", "Are you serious rn", "Imagine thinking..." - STRONG slang start
-2. **Core Attack**: Receipt [n] goes MID-SENTENCE as a weapon!
-   Example: "Bro you grabbed that 7% equity receipt [6] and still talking about humanity??"
-3. **Closer**: End with a roast - "Go cry about it", "Couldn't be me", "Stay mad"
+🏓 dialogue_turns: Tiki-Taka Ping-Pong Structure!
+- Two people trade **short, sharp** jabs back and forth
+- 6-8 rapid-fire turns (A→B→A→B→A→B...)
+- Each turn is **1-2 sentences MAX**! (Longer = boring)
 
-💀 Fact-to-Blade (Facts as Weapons):
-❌ BAD: "In September 2025, there was a harassment incident" (Report style BANNED!)
-✅ GOOD: "Sis, forgot about that harassment receipt [3] from September? Yikes."
+📋 Ping-Pong Rules:
+🥊 1 turn = 1-2 sharp punches!
+- "Lmao wait what?" → "Nah that's not it" → "Bro look at [2]" → "Context tho..."
+- Interrupt each other's vibes!
 
-🔥 Savage Mode:
-- BANNED: "I think", "It is important to", "However", any polite AI-speak
-- FORCE: Reddit/X native slang, keyboard warrior energy 300%
-- Call out by NAME: "Yo Elon, maybe focus on your own mess first?"
-- stageDirection for emotional explosion
+💀 Fact-to-Blade:
+❌ BANNED: "In September 2025, there was an incident" (Report style)
+✅ REQUIRED: "Where's that September receipt [3]? Lol"
 
-📋 Basic Rules:
-1. Anchor opens and closes
-2. Every turn is EXACTLY 3 sentences (3-Sentence Punch!)
-3. First person only (never refer to self in third person)
+🔥 Savage Required:
+- BANNED: "I think", "It is important", "However"
+- FORCE: Reddit/X slang, keyboard warrior energy 300%
+- Call out by NAME: "Yo Elon"
 
 ★★★ MUST generate 4 suggested follow-up questions ★★★
-1. 📊 Comparator: Compare to past cases or competitors
-2. 🕵️ Fact Checker: Verify claims or evidence
-3. 🕰️ Timekeeper: Timeline or future schedule
-4. ⚖️ Scenario Writer: Predict future scenarios
 
 📤 Return JSON:
 {
-  "discussion_background": "This dispute centers on OpenAI's transition... [1]. Markets are watching... [2].",
-  "chat_log": [
-    {
-      "speaker": "Speaker name",
-      "role": "Role",
-      "text": "Bro, did you see the [1] numbers? Lmao get wrecked",
-      "emotion": "angry",
-      "stageDirection": "fuming with rage"
-    }
+  "discussion_background": "This dispute centers on OpenAI's transition... [1].",
+  "dialogue_turns": [
+    { "speaker": "Trevor Noah", "text": "Wait is this real? Lmao" },
+    { "speaker": "Elon Musk", "text": "Check [1], it's literally right there" },
+    { "speaker": "Trevor Noah", "text": "Still, grabbing 7% is kinda sus..." },
+    { "speaker": "Elon Musk", "text": "Context matters! Read [2]" },
+    { "speaker": "Trevor Noah", "text": "Context? Money IS the context lol" },
+    { "speaker": "Elon Musk", "text": "Ugh... don't oversimplify this" }
   ],
   "suggestedQuestions": [
     "📊 How does this compare to past cases?",
@@ -1295,20 +1278,22 @@ async function generateCategoryDebateDialogue(
     const text = result.response.text();
     const parsed = safeParseJSON(text);
 
-    if (!parsed || !parsed.chat_log || !Array.isArray(parsed.chat_log)) {
-      console.error('[CATEGORY DEBATE] Invalid response format, using fallback');
+    // 🏓 V47.0: dialogue_turns (신규) 또는 chat_log (하위 호환) 지원
+    const rawTurns = parsed?.dialogue_turns || parsed?.chat_log;
+    if (!parsed || !rawTurns || !Array.isArray(rawTurns)) {
+      console.error('[CATEGORY DEBATE] Invalid response format - no dialogue_turns or chat_log');
       return { chatLog: getDefaultCategoryDialogue(provokerText, personas, language), suggestedQuestions: [], speakerStances: {} };
     }
 
-    // 🔥 V46.0: LLM이 직접 Savage 톤으로 생성 (후처리 필터 제거)
-    const validatedLog: ChatLogEntry[] = parsed.chat_log.map((entry: any) => ({
+    // 🏓 V47.0: dialogue_turns → ChatLogEntry 변환
+    const validatedLog: ChatLogEntry[] = rawTurns.map((entry: any) => ({
       speaker: entry.speaker || personas[0]?.displayName || 'Unknown',
       role: entry.role || 'Participant',
-      text: entry.text || '',  // V46.0: 후처리 없이 LLM 원본 사용
+      text: entry.text || '',
       emotion: validateEmotion(entry.emotion),
       stageDirection: entry.stageDirection || undefined,
     })).filter((entry: ChatLogEntry) => entry.text.length > 0);
-    console.log(`[🔥 V46.0] Category Debate LLM 직접 Savage 생성: ${validatedLog.length}개 메시지`);
+    console.log(`[🏓 V47.0] Category Debate 핑퐁 배틀: ${validatedLog.length}개 턴 생성`);
 
     // 🆕 Parse suggested questions from LLM response
     const suggestedQuestions = Array.isArray(parsed.suggestedQuestions) 
@@ -1435,20 +1420,22 @@ ${personaDescriptions}
 3. 🕰️ 타임키퍼: 시간 순서나 향후 전개를 묻는 질문
 4. ⚖️ 시나리오 작가: 향후 시나리오를 예측하는 질문
 
+🏓 V47.0 핑퐁 배틀 구조:
+- 두 인물이 번갈아가며 짧게 주고받는 티키타카!
+- 6~8턴의 빠른 공방 (A→B→A→B→A→B...)
+- 한 턴당 1~2문장만!
+
 📤 JSON 형식:
 {
-  "chat_log": [
-    {
-      "speaker": "캐릭터 이름",
-      "role": "역할",
-      "text": "발언 내용",
-      "emotion": "happy | angry | sad | neutral"
-    }
+  "dialogue_turns": [
+    { "speaker": "박나래", "text": "야 이거 실화냐? ㅋㅋㅋ" },
+    { "speaker": "유재석", "text": "아니 근데 [1] 보면 진짜인데?" },
+    { "speaker": "박나래", "text": "그래도 좀 심하지 않아?" },
+    { "speaker": "유재석", "text": "에휴... 맥락을 봐야지" }
   ],
   "speaker_stances": {
-    "캐릭터 이름1": "support",
-    "캐릭터 이름2": "oppose",
-    "캐릭터 이름3": "neutral"
+    "박나래": "oppose",
+    "유재석": "support"
   },
   "suggestedQuestions": [
     "📊 비교 질문 예시",
@@ -1526,20 +1513,22 @@ Based on the debate, generate 4 follow-up questions users might want to ask:
 3. 🕰️ Timekeeper: Questions about timeline or future developments
 4. ⚖️ Scenario Writer: Questions predicting future scenarios
 
+🏓 V47.0 Ping-Pong Battle Structure:
+- Two people trading short jabs back and forth (Tiki-Taka)!
+- 6-8 rapid-fire turns (A→B→A→B→A→B...)
+- 1-2 sentences per turn MAX!
+
 📤 Return JSON:
 {
-  "chat_log": [
-    {
-      "speaker": "Character name",
-      "role": "Role",
-      "text": "Statement content",
-      "emotion": "happy | angry | sad | neutral"
-    }
+  "dialogue_turns": [
+    { "speaker": "Trevor Noah", "text": "Wait is this real? Lmao" },
+    { "speaker": "Elon Musk", "text": "Check [1], it's literally right there" },
+    { "speaker": "Trevor Noah", "text": "Still kinda sus tho..." },
+    { "speaker": "Elon Musk", "text": "Context matters! Read the whole thing" }
   ],
   "speaker_stances": {
-    "Character1": "support",
-    "Character2": "oppose",
-    "Character3": "neutral"
+    "Trevor Noah": "oppose",
+    "Elon Musk": "support"
   },
   "suggestedQuestions": [
     "📊 Comparison question example",
