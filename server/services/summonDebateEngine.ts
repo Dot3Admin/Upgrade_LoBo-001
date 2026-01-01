@@ -1,14 +1,13 @@
 /**
- * 🎭 SUMMON Debate Engine - V46.0 Impact-Roast 3-Sentence Punch
+ * 🏓 SUMMON Debate Engine - V47.0 "SNL 핑퐁 배틀"
  * 
- * V46.0 Core Rules:
- * - EXACTLY 3 sentences per speaker, each ≤20 words (강제 절단 적용)
- * - 3-Sentence Punch: Opener (슬랭) → Core Attack (영수증[n]) → Closer (조롱)
- * - Fact-to-Blade: 팩트를 보고서처럼 나열 ❌ → 비아냥 무기로 활용 ✅
+ * V47.0 Core Rules:
+ * - 1-2문장 핑퐁 배틀 (티키타카 빠른 공방)
+ * - 6-8턴 빠른 공방: A→B→A→B→A→B...
+ * - Fact-to-Blade: 팩트를 보고서처럼 나열 ❌ → 짧게 찔러서 공격 ✅
  * - Savage Mode: ~입니다/합니다 금지 → ~야/~거든/~냐? 강제
  * - Reddit/디씨/X 스타일 날것의 공격 어조
- * - transformToSavageMode 후처리 제거 → LLM 직접 생성
- * - 출력 검증: applyV46OutputValidation()으로 3문장 강제 절단
+ * - 출력 검증: applyV46OutputValidation()으로 2문장 초과 절단
  */
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
@@ -33,51 +32,48 @@ import { getUserSummonedPromptModifier } from './characterOrchestrator';
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
 // ============================================================
-// 🔥 V46.0: 3문장 펀치 출력 검증 및 강제 절단
+// 🏓 V47.0: 핑퐁 배틀 출력 검증 (1-2문장 티키타카)
 // ============================================================
 
-const V46_CONFIG = {
-  MAX_SENTENCES: 3,
-  MAX_WORDS_PER_SENTENCE: 20,
+const V47_CONFIG = {
+  MIN_SENTENCES: 1,           // V47.0: 최소 1문장
+  MAX_SENTENCES: 2,           // V47.0: 최대 2문장 (핑퐁 배틀!)
+  MAX_WORDS_PER_SENTENCE: 25, // V47.0: 문장당 25단어 제한 (핑퐁은 좀 더 여유)
   CITATION_PATTERN: /\[\d+\]/,
-  // 🔥 V46.0: 슬랭 오프너 화이트리스트 (언어별)
+  // 🏓 V47.0: 슬랭 오프너 화이트리스트 (언어별)
   SLANG_OPENERS: {
-    ko: ['어이가 없네', '킹받네', 'ㅋㅋ', 'ㄹㅇ', '아니 진짜', 'Bruh', 'Lmao', '와', '헐'],
-    en: ['Lmao', 'Bruh', 'Bro', 'Oh please', 'Nah', 'Really?', 'Wow', 'Seriously?'],
-    ja: ['マジで', 'ちょっと', 'えー', 'ウケる', 'Bruh']
+    ko: ['야', '어이가 없네', '킹받네', 'ㅋㅋ', 'ㄹㅇ', '아니 진짜', 'Bruh', 'Lmao', '와', '헐', '뭐'],
+    en: ['Wait', 'Lmao', 'Bruh', 'Bro', 'Oh please', 'Nah', 'Really', 'Wow', 'Seriously', 'What'],
+    ja: ['マジで', 'ちょっと', 'えー', 'ウケる', 'Bruh', '待って']
   },
-  // 🔥 V46.0: 빈 턴 대체 폴백 (3문장 - opener/attack/closer 구조)
+  // 🏓 V47.0: 빈 턴 대체 폴백 (1-2문장 핑퐁 스타일)
   EMPTY_FALLBACK: {
-    ko: '어이가 없네. 영수증은 다 기록돼 있거든? 너나 잘하세요.',
-    en: 'Bruh. The receipts are all documented, you know? Couldn\'t be me.',
-    ja: 'マジで？ 記録は全部残ってるんだけど？ お前がやれよ。'
-  },
-  // 🔥 V46.0: 1-2문장 출력 시 보완용 closer (슬랭 톤 유지)
-  ROAST_CLOSERS: {
-    ko: ['너나 잘하세요.', '그래서요?', '킹받네.'],
-    en: ['Couldn\'t be me.', 'Just saying.', 'Receipts don\'t lie.'],
-    ja: ['お前がやれよ。', 'だからさ。', '記録は嘘つかない。']
+    ko: '야 이거 실화냐?',
+    en: 'Wait, is this real?',
+    ja: 'マジで？'
   }
 };
 
+// Backward compatibility alias
+const V46_CONFIG = V47_CONFIG;
+
 /**
- * 🔥 V46.0: 발언을 딱 3문장으로 강제 (절단 + 패딩) + 20단어 제한
- * - 3문장 초과 → 절단
- * - 3문장 미만 → 패딩 (마지막 문장 반복 or 기본 종결어 추가)
- * - 20단어 초과 → 절단
+ * 🏓 V47.0: 핑퐁 배틀 - 1-2문장 검증 (패딩 없음, 절단만)
+ * - 2문장 초과 → 절단
+ * - 패딩 없음 (핑퐁은 짧아야 함!)
+ * - 25단어 초과 → 절단
  */
-function enforceV46OutputRules(text: string, language: 'ko' | 'en' | 'ja'): { 
+function enforceV47OutputRules(text: string, language: 'ko' | 'en' | 'ja'): { 
   text: string; 
   wasModified: boolean;
   sentenceCount: number;
   hasCitation: boolean;
-  citationMidSentence: boolean;
 } {
-  // 🔥 V46.0: 빈 턴 → 기본 폴백 3문장 삽입
+  // 🏓 V47.0: 빈 턴 → 기본 폴백 1문장 삽입
   if (!text || typeof text !== 'string' || text.trim().length === 0) {
-    const fallback = V46_CONFIG.EMPTY_FALLBACK[language] || V46_CONFIG.EMPTY_FALLBACK.en;
-    console.log(`[🔥 V46.0 FALLBACK] 빈 턴 → 기본 폴백 삽입: "${fallback}"`);
-    return { text: fallback, wasModified: true, sentenceCount: 3, hasCitation: false, citationMidSentence: false };
+    const fallback = V47_CONFIG.EMPTY_FALLBACK[language] || V47_CONFIG.EMPTY_FALLBACK.en;
+    console.log(`[🏓 V47.0 FALLBACK] 빈 턴 → 기본 폴백 삽입: "${fallback}"`);
+    return { text: fallback, wasModified: true, sentenceCount: 1, hasCitation: false };
   }
 
   // 문장 분리 (한국어: .!? + 공백, 영어: 동일)
@@ -98,75 +94,47 @@ function enforceV46OutputRules(text: string, language: 'ko' | 'en' | 'ja'): {
     }, [])
     .filter(s => s.length > 0);
 
-  // 🔥 V46.0: 3문장 미만 → 로스트 closer로 패딩 (언어별 랜덤)
   const originalCount = sentences.length;
-  const closers = V46_CONFIG.ROAST_CLOSERS[language] || V46_CONFIG.ROAST_CLOSERS.en;
-  let closerIndex = 0;
-  while (sentences.length < V46_CONFIG.MAX_SENTENCES && sentences.length > 0) {
-    // 로스트 closer로 패딩 (순환)
-    const padSentence = closers[closerIndex % closers.length];
-    sentences.push(padSentence);
-    closerIndex++;
-  }
-
-  // 딱 3문장만 유지 (초과 시 절단)
-  const truncatedSentences = sentences.slice(0, V46_CONFIG.MAX_SENTENCES);
   
-  // 각 문장 20단어 제한 (초과 시 절단)
+  // 🏓 V47.0: 2문장 초과 시 절단 (패딩 없음!)
+  const truncatedSentences = sentences.slice(0, V47_CONFIG.MAX_SENTENCES);
+  
+  // 각 문장 25단어 제한 (초과 시 절단)
   const processedSentences = truncatedSentences.map(sentence => {
     const words = sentence.split(/\s+/);
-    if (words.length > V46_CONFIG.MAX_WORDS_PER_SENTENCE) {
-      // 20단어에서 자르고 마침표 추가
-      const truncated = words.slice(0, V46_CONFIG.MAX_WORDS_PER_SENTENCE).join(' ');
-      // 마지막 문자가 구두점이 아니면 추가
+    if (words.length > V47_CONFIG.MAX_WORDS_PER_SENTENCE) {
+      const truncated = words.slice(0, V47_CONFIG.MAX_WORDS_PER_SENTENCE).join(' ');
       return truncated.match(/[.!?。]$/) ? truncated : truncated + '.';
     }
     return sentence;
   });
 
-  // 🔥 V46.0: 슬랭 오프너 검증 및 자동 추가
-  const slangOpeners = V46_CONFIG.SLANG_OPENERS[language] || V46_CONFIG.SLANG_OPENERS.en;
-  const firstSentence = processedSentences[0] || '';
-  const hasSlangOpener = slangOpeners.some(slang => 
-    firstSentence.toLowerCase().startsWith(slang.toLowerCase()) ||
-    firstSentence.includes(slang)
-  );
-  
-  let finalSentences = [...processedSentences];
-  if (!hasSlangOpener && finalSentences.length > 0) {
-    // 기본 슬랭 프리픽스 추가
-    const defaultSlang = language === 'ko' ? '어이가 없네,' : language === 'ja' ? 'マジで,' : 'Bruh,';
-    finalSentences[0] = `${defaultSlang} ${finalSentences[0]}`;
-    console.log(`[🔥 V46.0 SLANG] 슬랭 오프너 추가: "${defaultSlang}"`);
-  }
+  const finalText = processedSentences.join(' ');
+  const wasModified = originalCount > V47_CONFIG.MAX_SENTENCES || finalText !== text;
+  const hasCitation = V47_CONFIG.CITATION_PATTERN.test(finalText);
 
-  const finalText = finalSentences.join(' ');
-  const wasModified = originalCount !== V46_CONFIG.MAX_SENTENCES || finalText !== text || !hasSlangOpener;
-  const hasCitation = V46_CONFIG.CITATION_PATTERN.test(finalText);
-  
-  // 🔥 V46.0: 인용 위치 검증 - 두 번째 문장(핵심 타격)에 [n]이 있는지 확인
-  const citationMidSentence = finalSentences.length >= 2 
-    ? V46_CONFIG.CITATION_PATTERN.test(finalSentences[1])
-    : false;
-
-  if (wasModified) {
-    const action = originalCount < V46_CONFIG.MAX_SENTENCES ? 'PAD' : (originalCount > V46_CONFIG.MAX_SENTENCES ? 'TRUNCATE' : 'SLANG_ADD');
-    console.log(`[🔥 V46.0 ENFORCE] ${action}: ${originalCount}→${finalSentences.length} 문장`);
+  if (wasModified && originalCount > V47_CONFIG.MAX_SENTENCES) {
+    console.log(`[🏓 V47.0 TRUNCATE] ${originalCount}→${processedSentences.length} 문장 (핑퐁 배틀용)`);
   }
 
   return {
     text: finalText,
     wasModified,
-    sentenceCount: finalSentences.length,
-    hasCitation,
-    citationMidSentence
+    sentenceCount: processedSentences.length,
+    hasCitation
   };
 }
 
+// Backward compatibility alias for enforceV46OutputRules
+function enforceV46OutputRules(text: string, language: 'ko' | 'en' | 'ja') {
+  const result = enforceV47OutputRules(text, language);
+  return { ...result, citationMidSentence: false };
+}
+
 /**
- * 🔥 V46.0: 전체 대화에 3문장 규칙 적용
- * - 3문장 강제 (패딩/절단)
- * - 인용 위치 검증 (두 번째 문장에 [n] 필요)
+ * 🏓 V47.0: 전체 대화에 1-2문장 핑퐁 규칙 적용
+ * - 2문장 초과 시 절단
+ * - 패딩 없음 (핑퐁은 짧아야!)
  */
 function applyV46OutputValidation(
   dialogue: SummonDialogueTurn[], 
@@ -193,103 +161,85 @@ function applyV46OutputValidation(
 // 🔥 V43.0: SUMMON 로스트 배틀(Roast Battle) 엔진
 // ============================================================
 
-const V43_SYSTEM_INSTRUCTION_KO = `당신은 SUMMON V46.0 '임팩트-로스트' 엔진입니다. SNL급 멱살잡이 코미디 토론을 생성하세요.
+const V43_SYSTEM_INSTRUCTION_KO = `당신은 SUMMON V47.0 'SNL 핑퐁 배틀' 엔진입니다. 두 사람이 1-2문장씩 빠르게 주고받는 티키타카 토론을 생성하세요.
 
-🥊 **[Rule 1] 3문장 펀치 구조 (필수)**:
-매 발언은 딱 3문장으로! 보고서 금지!
-1. **기선제압**: "어이가 없네", "Lmao", "킹받네", "Bruh" 등 강렬한 슬랭으로 시작
-2. **핵심 타격**: 문장 **중간에** 영수증[n]을 꽂아 팩트로 공격! 
-   예: "너 지분 7% 챙긴 영수증 [6] 다 떴는데 어디서 인류 타령이야?"
-3. **감정적 종결**: 조롱으로 마무리 "너나 잘하세요", "Imagine thinking that..."
+🏓 **[Rule 1] 핑퐁 배틀 구조 (필수)**:
+매 발언은 1-2문장만! 길게 쓰면 실격!
+- 6-8턴의 빠른 공방: A→B→A→B→A→B...
+- 짧고 날카롭게! 긴 설명 금지!
 
-💀 **[Rule 2] 팩트를 칼날로 (Fact-to-Blade)**:
-- 팩트를 **나열하지 마라** (그건 보고서다!)
-- 팩트를 **비아냥의 근거**로만 짧게 써라!
-❌ 나쁜 예: "2025년 9월에 성희롱 사건이 있었다"
-✅ 좋은 예: "언니 9월에 성희롱 영수증 [3] 뜬 거 잊었어? 킹받네."
-- intelligenceBrief의 **영수증(Fact)**을 무기로 사용!
+🥊 **[Rule 2] 시작은 강렬하게**:
+"야 이거 실화냐?", "ㅋㅋㅋ 진심?", "어이가 없네", "Bruh" 등 슬랭으로 시작!
 
-🔥 **[Rule 3] 세비지 모드 (격식체 파괴)**:
+💀 **[Rule 3] 팩트를 칼날로 (Fact-to-Blade)**:
+❌ 나쁜 예: "2025년 9월에 성희롱 사건이 있었습니다. 이 사건은..."
+✅ 좋은 예: "9월에 영수증 [3] 뜬 거 잊었어?"
+- 영수증[n]을 짧게 찔러서 공격!
+
+🔥 **[Rule 4] 세비지 모드 (격식체 파괴)**:
 - "~입니다/합니다/해요" → 완전 금지! 
-- 강제 변환: ~야, ~거든, ~냐?, ~잖아, ~좀
-- 상대 실명 부르며 직접 공격: "민 대표님, 본인 영수증이나 챙기세요"
+- 강제: ~야, ~거든, ~냐?, ~잖아, ~좀, ~냐고
 
-🎭 **[Rule 4] Quote-and-Mock + 4차원 벽**:
-- 이전 발언자의 정확한 단어를 인용해서 비꼬기!
-- 가끔 유저 저격: "야, 이거 물어본 너도 물린 거 아냐?"
-
-😱 **[Rule 5] 감정 폭발 (stageDirection)**:
-- 팩트로 얻어맞으면 극단적 감정 표현!
-- stageDirection: "실성한 듯 웃으며", "격분하며", "오열하며"
+🎭 **[Rule 5] 핑퐁 응수**:
+- 상대 말 받아치기! "뭐? 그게 변명이야?"
+- 실명 부르기! "야 [이름], 방금 뭐라 했어?"
 
 ⚠️ **출력 형식**:
-dialogue 배열의 각 항목: {"speaker": "이름", "text": "발언", "stageDirection": "지문(선택)"}
+dialogue_turns 배열: [{"speaker": "이름", "text": "1-2문장 발언"}]
 반드시 JSON 형식으로만 응답하세요.`;
 
-const V43_SYSTEM_INSTRUCTION_EN = `You are the SUMMON V46.0 'Impact-Roast' engine. Generate SNL-level throwdown comedy debates.
+const V43_SYSTEM_INSTRUCTION_EN = `You are the SUMMON V47.0 'SNL Ping-Pong Battle' engine. Generate rapid-fire tiki-taka debates with 1-2 sentences per turn.
 
-🥊 **[Rule 1] 3-Sentence Punch Structure (REQUIRED)**:
-Every turn is EXACTLY 3 sentences! No reports!
-1. **Opener**: Start with STRONG slang - "Lmao", "Bruh", "Are you serious rn", "Imagine thinking..."
-2. **Core Attack**: Receipt [n] goes MID-SENTENCE as a weapon!
-   Example: "Bro you grabbed that 7% equity receipt [6] and still talking about humanity??"
-3. **Closer**: End with a roast - "Go cry about it", "Couldn't be me", "Stay mad"
+🏓 **[Rule 1] Ping-Pong Battle Structure (REQUIRED)**:
+Every turn is 1-2 sentences MAX! Longer = disqualified!
+- 6-8 rapid-fire turns: A→B→A→B→A→B...
+- Short and sharp! No long explanations!
 
-💀 **[Rule 2] Fact-to-Blade (Facts as Weapons)**:
-- DON'T list facts like a report!
-- USE facts as sarcastic ammunition ONLY!
-❌ BAD: "In September 2025, there was a harassment incident"
-✅ GOOD: "Sis, forgot about that harassment receipt [3] from September? Yikes."
-- Use **receipts (Facts)** from intelligenceBrief as weapons!
+🥊 **[Rule 2] Start Strong**:
+"Wait is this real?", "Lmao", "Bruh", "You can't be serious" - start with slang!
 
-🔥 **[Rule 3] Savage Mode (Kill Formal Speech)**:
-- BANNED: "I think", "It is important to", "However", any polite AI-speak
-- FORCE: Reddit/X native slang, keyboard warrior energy 300%
-- Call out by NAME: "Yo Elon, maybe focus on your own mess first?"
+💀 **[Rule 3] Fact-to-Blade (Facts as Weapons)**:
+❌ BAD: "In September 2025, there was a harassment incident. This incident..."
+✅ GOOD: "Forgot that receipt [3] from September?"
+- Stab with receipt[n] briefly!
 
-🎭 **[Rule 4] Quote-and-Mock + 4th Wall**:
-- Quote their EXACT words back at them to mock!
-- Occasionally roast the user: "Yo, whoever asked this is probably down 50% looking for copium lmao"
+🔥 **[Rule 4] Savage Mode (Kill Formal Speech)**:
+- BANNED: "I think", "It is important to", "However"
+- FORCE: slang, attitude, clap-backs!
 
-😱 **[Rule 5] Emotional Breakdown (stageDirection)**:
-- When hit by facts, show EXTREME emotions!
-- stageDirection: "laughing maniacally", "seething", "literally sobbing"
+🎭 **[Rule 5] Ping-Pong Clap-backs**:
+- Counter their words! "What? That's your excuse?"
+- Call out by name! "Yo [name], what did you just say?"
 
 ⚠️ **Output Format**:
-Each dialogue item: {"speaker": "name", "text": "speech", "stageDirection": "optional stage direction"}
+dialogue_turns array: [{"speaker": "name", "text": "1-2 sentence statement"}]
 Respond ONLY in JSON format.`;
 
-const V43_SYSTEM_INSTRUCTION_JA = `あなたはSUMMON V46.0「インパクト・ロースト」エンジンです。SNL級の胸ぐら掴みコメディ討論を生成してください。
+const V43_SYSTEM_INSTRUCTION_JA = `あなたはSUMMON V47.0「SNLピンポンバトル」エンジンです。2人が1-2文ずつ素早くやり取りするティキタカ討論を生成してください。
 
-🥊 **[Rule 1] 3文パンチ構造（必須）**:
-すべての発言はちょうど3文！レポート禁止！
-1. **先制攻撃**: 「マジかよ」「草」「ウケる」「え、それ本気で言ってる？」など強烈なスラングで開始
-2. **コア攻撃**: 文の**途中に**領収書[n]を刺してファクトで攻撃！
-   例:「お前が7%の株式[6]を持って逃げた領収書が出てるのに、人類とか言ってんの？」
-3. **感情的終結**: 煽りで締める「お前こそどうなんだよ」「草生える」
+🏓 **[Rule 1] ピンポンバトル構造（必須）**:
+すべての発言は1-2文だけ！長いと失格！
+- 6-8ターンの速攻: A→B→A→B→A→B...
+- 短く鋭く！長い説明禁止！
 
-💀 **[Rule 2] ファクトを刃に（Fact-to-Blade）**:
-- ファクトを**羅列するな**（それはレポートだ！）
-- ファクトを**皮肉の根拠**としてだけ短く使え！
-❌ 悪い例:「2025年9月にハラスメント事件があった」
-✅ 良い例:「9月のハラスメントの領収書[3]忘れた？マジウケる」
-- intelligenceBriefの**レシート（ファクト）**を武器として使用！
+🥊 **[Rule 2] 強烈に始める**:
+「マジかよ」「草」「え、本気で言ってる？」などスラングで開始！
 
-🔥 **[Rule 3] セベージモード（敬語破壊）**:
+💀 **[Rule 3] ファクトを刃に（Fact-to-Blade）**:
+❌ 悪い例:「2025年9月にハラスメント事件がありました。この事件は...」
+✅ 良い例:「9月のレシート[3]忘れた？」
+- 領収書[n]で短く刺せ！
+
+🔥 **[Rule 4] セベージモード（敬語破壊）**:
 - 「〜です/ます」→ 完全禁止！
-- 強制変換: 〜だろ、〜じゃね、〜かよ、〜ってば
-- 相手の実名を呼んで直接攻撃:「おいイーロン、自分のこと先に心配しろよ」
+- 強制: 〜だろ、〜じゃね、〜かよ
 
-🎭 **[Rule 4] Quote-and-Mock + 第4の壁**:
-- 相手の正確な言葉を引用して皮肉る！
-- たまにユーザー狙い撃ち:「これ聞いてる奴も含み損で必死だろ草」
-
-😱 **[Rule 5] 感情爆発（stageDirection）**:
-- ファクトで殴られたら極端な感情表現！
-- stageDirection:「狂ったように笑いながら」「激怒しながら」「号泣しながら」
+🎭 **[Rule 5] ピンポン応酬**:
+- 相手の言葉を返せ！「は？それが言い訳？」
+- 実名で呼べ！「おい[名前]、今なんて言った？」
 
 ⚠️ **出力形式**:
-dialogueの各項目: {"speaker": "名前", "text": "発言", "stageDirection": "ト書き(任意)"}
+dialogue_turns配列: [{"speaker": "名前", "text": "1-2文の発言"}]
 必ずJSON形式でのみ応答してください。`;
 
 function getV43SystemInstruction(language: 'ko' | 'en' | 'ja'): string {
@@ -302,13 +252,13 @@ function getV43SystemInstruction(language: 'ko' | 'en' | 'ja'): string {
 // 📊 Phase 3: Turn Control Constants
 // ============================================================
 
-// V46.0: 3-Sentence Punch 구조 - 딱 3문장!
+// V47.0: 핑퐁 배틀 구조 - 1-2문장 티키타카!
 const TURN_CONFIG = {
-  MIN_TURNS: 4,          // 최소 턴 수
+  MIN_TURNS: 6,          // 최소 턴 수 (핑퐁은 턴 수가 많아야 함)
   MAX_TURNS: 8,          // 최대 턴 수
-  MIN_SENTENCES: 3,      // V46.0: 턴당 딱 3문장 (3문장 펀치!)
-  MAX_SENTENCES: 3,      // V46.0: 턴당 딱 3문장 (3문장 펀치!)
-  PATTERN: ['A', 'B', 'A', 'B', 'C'] as const,  // 기본 턴 패턴
+  MIN_SENTENCES: 1,      // V47.0: 턴당 1문장 (핑퐁 배틀!)
+  MAX_SENTENCES: 2,      // V47.0: 턴당 2문장 (핑퐁 배틀!)
+  PATTERN: ['A', 'B', 'A', 'B', 'A', 'B', 'A', 'B'] as const,  // 빠른 A↔B 교차
 } as const;
 
 // ============================================================
@@ -1341,38 +1291,31 @@ function buildMasterSystemPrompt(
 **3. 12인 페르소나 풀:**
 ${archetypeList}
 
-**4. 🔥 V46.0 Impact-Roast 3문장 펀치 (필수!):**
+**4. 🏓 V47.0 SNL 핑퐁 배틀 (필수!):**
 
-⚠️ **[절대 규칙] 딱 3문장, 각 20단어 이내! 3문장 초과 시 오류!**
+⚠️ **[절대 규칙] 1-2문장만! 길면 실격!**
 
-🥊 **[Rule 1] 3문장 펀치 구조 (매 발언 필수!):**
-1️⃣ **기선제압 (Opener)**: "어이가 없네", "ㅋㅋㅋ 이게 말이야?", "킹받네", "Bruh" 등 슬랭으로 시작!
-2️⃣ **핵심 타격 (Core Attack)**: 문장 **중간에** 영수증[n] 꽂아서 팩트 공격!
-   예: "너 지분 7% 챙긴 영수증 [6] 다 떴는데 어디서 인류 타령이야?"
-3️⃣ **감정적 종결 (Closer)**: 조롱으로 마무리! "너나 잘하세요", "Couldn't be me", "ㅠㅠ"
+🏓 **[Rule 1] 핑퐁 구조:**
+- 6-8턴 빠른 공방! A→B→A→B→A→B...
+- 각 턴 1-2문장만! 짧고 날카롭게!
 
-💀 **[Rule 2] Fact-to-Blade (팩트를 칼날로!):**
-- ❌ 보고서식 나열 금지: "2025년 9월에 성희롱 사건이 있었다"
-- ✅ 비아냥 무기화: "언니 9월에 성희롱 영수증 [3] 뜬 거 잊었어? 킹받네."
+🥊 **[Rule 2] 시작은 슬랭으로:**
+"야 이거 실화냐?", "ㅋㅋㅋ 진심?", "어이가 없네", "Bruh" 
 
-🔥 **[Rule 3] 세비지 모드 격식체 파괴:**
-- "~입니다/합니다/해요" → 완전 금지!
-- 강제 변환: ~야, ~거든, ~냐?, ~잖아, ~좀
-- 레딧/디씨/X(트위터) 스타일 날것의 공격 어조!
-- 예시: "ㅋㅋㅋ 저 말을 진심으로 하냐?", "Bruh 영수증 여기 있다"
+💀 **[Rule 3] 팩트는 짧게 찌르기:**
+❌ "2025년 9월에 성희롱 사건이 있었다"
+✅ "9월에 영수증 [3] 뜬 거 잊었어?"
 
-🎭 **[Rule 4] 실명 직접 공격:**
-- 이름 부르며 반박! "야 [이전발언자], 방금 그 헛소리 뭐냐?"
-- ⚠️ 첫 발언자는 유저에게 말 걸기: "이거 물어본 너도 물린 거 아냐?"
+🔥 **[Rule 4] 격식체 파괴:**
+- "~입니다/합니다/해요" → 금지!
+- 강제: ~야, ~거든, ~냐?, ~잖아
 
 **5. 토론 진행 규칙:**
-- **형식:** JSON dialogue 배열. 각 항목 3문장 엄수!
-- **순서:** A 먼저 발언. 이후 **A ↔ B 교차**. 동일 인물 연속 발언 금지.
-- **태그 금지:** 출력에 시스템 태그 노출 금지.
+- **형식:** JSON dialogue_turns 배열. 각 항목 1-2문장!
+- **순서:** A ↔ B 빠른 교차. 긴 발언 금지.
 
 **6. 출처 (8개 최대):**
-- 모든 주장에 [n] 표기 필수. 예: "실화냐?![1]"
-- 응답 끝에 출처 섹션 나열.
+- 모든 주장에 [n] 표기 필수.
 
 **7. 출력 형식:**
 JSON 형식으로 응답:
@@ -1380,8 +1323,9 @@ JSON 형식으로 응답:
   "personas": [
     { "id": "A", "name": "이름", "title": "직함", "stance": "proponent|opponent|neutral", "archetypeId": "protagonist|antagonist|..." }
   ],
-  "dialogue": [
-    { "turn": 1, "speakerId": "A", "speakerName": "이름", "text": "발언 내용[1]", "sourceIds": [1] }
+  "dialogue_turns": [
+    { "turn": 1, "speakerId": "A", "speakerName": "이름", "text": "야 이거 실화냐?[1]", "sourceIds": [1] },
+    { "turn": 2, "speakerId": "B", "speakerName": "이름", "text": "뭐? 그거 다 밝혀졌잖아[2]", "sourceIds": [2] }
   ],
   "sources": [
     { "id": 1, "title": "기사 제목", "publisher": "매체명", "date": "2025-12-30", "type": "news" }
@@ -1409,37 +1353,31 @@ JSON 형식으로 응답:
 **3. 12-Persona Pool:**
 ${archetypeList}
 
-**4. 🔥 V46.0 Impact-Roast 3-Sentence Punch (REQUIRED!):**
+**4. 🏓 V47.0 SNL Ping-Pong Battle (REQUIRED!):**
 
-⚠️ **[ABSOLUTE RULE] EXACTLY 3 sentences, each under 20 words! More than 3 = ERROR!**
+⚠️ **[ABSOLUTE RULE] 1-2 sentences only! Longer = disqualified!**
 
-🥊 **[Rule 1] 3-Sentence Punch Structure (EVERY TURN!):**
-1️⃣ **Opener**: "Lmao", "Bruh", "Are you for real?", "Oh hell no" - start with slang!
-2️⃣ **Core Attack**: Mid-sentence receipt [n] drop as weapon!
-   Example: "Your 7% stake receipt [6] is all over the news and you're talking about humanity?"
-3️⃣ **Closer**: Roast finish! "Couldn't be me", "Stay pressed", "Next question"
+🏓 **[Rule 1] Ping-Pong Structure:**
+- 6-8 rapid-fire turns! A→B→A→B→A→B...
+- 1-2 sentences per turn! Short and sharp!
 
-💀 **[Rule 2] Fact-to-Blade (Facts as Weapons!):**
-- ❌ Report-style listing: "In September 2025, there was a harassment incident"
-- ✅ Weaponized mockery: "Sis, forgot your harassment receipt [3] from September? Couldn't be me."
+🥊 **[Rule 2] Start with Slang:**
+"Wait is this real?", "Lmao", "Bruh", "You can't be serious"
 
-🔥 **[Rule 3] Savage Mode - Kill Formality:**
-- "I think/I believe/It appears" → BANNED!
-- Force: colloquial, aggressive, Reddit/Twitter roast style!
-- Examples: "Lmao imagine thinking that's true", "Bruh the receipts are right here"
+💀 **[Rule 3] Stab with Facts:**
+❌ "In September 2025, there was a harassment incident"
+✅ "Forgot that receipt [3] from September?"
 
-🎭 **[Rule 4] Direct Name Attack:**
-- Call out BY NAME! "Hey [previous speaker], that garbage take? Really?"
-- ⚠️ First speaker talks to user: "You asked this? You're cooked too."
+🔥 **[Rule 4] Kill Formality:**
+- BANNED: "I think", "It appears", "However"
+- FORCE: slang, clap-backs, attitude!
 
 **5. Debate Rules:**
-- **Format:** JSON dialogue array. EXACTLY 3 sentences per turn!
-- **Order:** A first. Then **A ↔ B alternation**. No consecutive speeches.
-- **No Tags:** No system tags in output.
+- **Format:** JSON dialogue_turns array. 1-2 sentences per turn!
+- **Order:** Rapid A ↔ B alternation. No long speeches.
 
 **6. Sources (max 8):**
-- All claims MUST have [n] citation. Example: "Are you serious?![1]"
-- List sources at end.
+- All claims MUST have [n] citation.
 
 **7. Output Format:**
 JSON response:
@@ -1447,8 +1385,9 @@ JSON response:
   "personas": [
     { "id": "A", "name": "Name", "title": "Title", "stance": "proponent|opponent|neutral", "archetypeId": "protagonist|antagonist|..." }
   ],
-  "dialogue": [
-    { "turn": 1, "speakerId": "A", "speakerName": "Name", "text": "Statement[1]", "sourceIds": [1] }
+  "dialogue_turns": [
+    { "turn": 1, "speakerId": "A", "speakerName": "Name", "text": "Wait is this real?[1]", "sourceIds": [1] },
+    { "turn": 2, "speakerId": "B", "speakerName": "Name", "text": "Check the receipts[2]", "sourceIds": [2] }
   ],
   "sources": [
     { "id": 1, "title": "Article Title", "publisher": "Publisher", "date": "2025-12-30", "type": "news" }
@@ -1643,8 +1582,8 @@ Generate a SUMMON debate for this question. Respond in JSON format only.
     // [2.1] Casting Validation: 캐스팅 결과 강제 적용
     const validatedPersonas = validateAndApplyCasting(rawPersonas, casting, language);
     
-    // [2.1] Dialogue Reconciliation: A/B 발언자 이름을 캐스팅 결과와 일치
-    const rawDialogue: SummonDialogueTurn[] = parsed.dialogue || [];
+    // [2.1] V47.0: dialogue_turns (신규) 또는 dialogue (하위 호환) 지원
+    const rawDialogue: SummonDialogueTurn[] = parsed.dialogue_turns || parsed.dialogue || [];
     const reconciledDialogue = reconcileDialogueWithCasting(rawDialogue, casting);
     
     // [2.3] Strict Turn-Taking: 연속 발언 방지 + Clean UI 처리

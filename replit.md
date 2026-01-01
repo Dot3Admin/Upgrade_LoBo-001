@@ -21,19 +21,18 @@ Key features include:
 -   **Internationalization**: Full multilingual support for UI and AI responses with intelligent language detection and persona localization.
 -   **AI Response Enhancement**: Advanced conversational diversity, context-aware personalization, robust multi-turn conversation handling, caching, and temporal context injection.
 -   **RAG System with Semantic Search**: Employs embedding-based vector search (PostgreSQL `pgvector`), hybrid search, token optimization, Smart TTL, and a One-Shot Adaptive RAG architecture with an Entity Profile database.
--   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features **V46.0 "Impact-Roast"** debate system with dual-core architecture:
+-   **CallNAsk System**: Enables anonymous guest access for public agent chats with Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture. Features **V47.0 "SNL 핑퐁 배틀"** debate system with dual-core architecture:
     - **[ZONE A: The Librarian]**: `discussion_background` field - polite BBC-style news briefing tone (~입니다/~하였습니다) with `[n]` citations at sentence ends. NO Savage Mode filter applied.
-    - **[ZONE B: The Savage Arena]**: `chat_log` dialogue - SNL-level 3-Sentence Punch structure:
-      1. **Opener**: Strong slang start ("어이가 없네", "Lmao", "킹받네", "Bruh")
-      2. **Core Attack**: Mid-sentence citation [n] as weapon ("너 지분 7% 챙긴 영수증 [6] 다 떴는데...")
-      3. **Closer**: Roast finish ("너나 잘하세요", "Couldn't be me")
-    - **Fact-to-Blade**: Facts used as sarcastic weapons, NOT reports. BAD: "2025년 9월에..." → GOOD: "언니 9월에 성희롱 영수증 [3] 뜬 거 잊었어? 킹받네."
+    - **[ZONE B: The Ping-Pong Arena]**: `chat_log` dialogue - SNL-level 1-2 Sentence Tiki-Taka structure:
+      - **Rapid-fire exchanges**: 6-8 turns of A→B→A→B alternating 1-2 sentence attacks
+      - **Strong slang openers**: "야 이거 실화냐?", "ㅋㅋㅋ 진심?", "어이가 없네", "Bruh", "Wait is this real?"
+      - **Quick stabs**: Citation [n] as brief weapon ("9월에 영수증 [3] 뜬 거 잊었어?")
+    - **Fact-to-Blade**: Facts used as sarcastic weapons, NOT reports. BAD: "2025년 9월에..." → GOOD: "9월에 영수증 [3] 뜬 거 잊었어?"
     - **Savage Mode Overdrive**: Delete polite endings (~합니다/~해요) → force colloquial (~야/~거든/~냐?)
-    - **Filter Isolation**: `transformToSavageMode` applies ONLY to `chat_log.text`, NOT to `discussion_background`.
     - **VulnerabilityBundle**: IntelligenceBrief extracts `failures`, `contradictions`, `mockableQuotes`, `attackAngles` per persona for fact-based roasts.
-    - **Full tri-language support**: ko/en/ja system instructions with V46.0 3-Sentence Punch across all prompts.
-    - **Model Settings**: Gemini 2.0 Flash-Lite with temperature 0.95 for creative savagery.
-    - **Prompt Locations**: characterOrchestrator.ts (buildKoreanDialoguePrompt/buildEnglishDialoguePrompt), searchClient.ts (LANGUAGE_TEMPLATES), summonDebateEngine.ts (getV43SystemInstruction)
+    - **Full tri-language support**: ko/en/ja system instructions with V47.0 Ping-Pong Battle across all prompts.
+    - **Model Settings**: Gemini 2.0 Flash-Lite with temperature 1.0 for maximum creative savagery.
+    - **Prompt Locations**: characterOrchestrator.ts, searchClient.ts (LANGUAGE_TEMPLATES), summonDebateEngine.ts
 -   **SUMMON "Podcast Edition"**: A Node-based Search Engine simulating a podcast studio with dynamic NODE orchestration and evidence-based grounding.
 -   **SUMMON Debate Engine**: Features dynamic stakeholder casting, strict A-B-A-B-C turn-taking, system tag removal, and Intelligence Brief-based logical argumentation flow.
 -   **SUMMON Phase 2 Data Orchestrator**: Intelligent data integration with cost-defense strategy and enhanced SWR, context-driven SWR, tiered search optimization, and enhanced Intelligence Briefing with fact mapping and persona stance anchoring.

@@ -94,26 +94,27 @@ ${context || '(검색 결과 없음)'}
     critic: '저격수',
     noSearchResults: '(검색 결과 없음)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🔒 **[V46.0 임팩트-로스트 - SNL급 멱살잡이 토론]**
+🏓 **[V47.0 SNL 핑퐁 배틀 - 티키타카 토론]**
 ⚠️ 당사자: ${protagonists} (${conflictA} vs ${conflictB})
 
-🥊 **[3문장 펀치 필수!]**
-1. **기선제압**: "어이가 없네", "킹받네", "Lmao", "ㅋㅋㅋ" 등 강렬한 슬랭으로 시작
-2. **핵심 타격**: 문장 **중간에** 영수증[n]을 꽂아 팩트로 공격!
-   예: "너 지분 7% 챙긴 영수증 [6] 다 떴는데 어디서 인류 타령이야?"
-3. **감정적 종결**: 조롱으로 마무리 "너나 잘하세요"
+🏓 **[핑퐁 구조 필수!]**
+- 6-8턴 빠른 공방! A→B→A→B→A→B...
+- 각 턴 1-2문장만! 짧고 날카롭게!
 
-💀 **[Fact-to-Blade]** 팩트를 보고서처럼 나열 금지! 비아냥 근거로만!
-❌ 나쁜 예: "2025년 9월에 성희롱 사건이 있었다"
-✅ 좋은 예: "언니 9월에 성희롱 영수증 [3] 뜬 거 잊었어? 킹받네."
+🥊 **[시작은 슬랭으로]**
+"야 이거 실화냐?", "ㅋㅋㅋ 진심?", "어이가 없네", "Bruh"
 
-🔥 **[세비지 모드]**
-- "~입니다/합니다/해요" → 완전 금지! 
-- 강제 변환: ~야, ~거든, ~냐?, ~잖아
-- 상대 실명 부르며 직접 공격!
-- stageDirection으로 감정 폭발
+💀 **[Fact-to-Blade]** 팩트는 짧게 찌르기!
+❌ "2025년 9월에 성희롱 사건이 있었다"
+✅ "9월에 영수증 [3] 뜬 거 잊었어?"
 
-💡 가끔 유저 저격: "이거 물어본 너도 물린 거 아냐?" 4차원 벽 OK!`,
+🔥 **[격식체 파괴]**
+- "~입니다/합니다/해요" → 금지! 
+- 강제: ~야, ~거든, ~냐?, ~잖아
+
+🎭 **[핑퐁 응수]**
+- 상대 말 받아치기! "뭐? 그게 변명이야?"
+- 실명 부르기! "야 [이름], 방금 뭐라 했어?"`,
   },
   en: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V44.0 Zone A: The Librarian] Write in polite, objective news briefing tone.
@@ -154,26 +155,27 @@ ${context || '(No search results)'}
     critic: 'Sniper',
     noSearchResults: '(No search results)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🔒 **[V46.0 Impact-Roast - SNL-Level Throwdown Debate]**
+🏓 **[V47.0 SNL Ping-Pong Battle - Tiki-Taka Debate]**
 ⚠️ Stakeholders: ${protagonists} (${conflictA} vs ${conflictB})
 
-🥊 **[3-Sentence Punch REQUIRED!]**
-1. **Opener**: "Lmao", "Bruh", "Are you serious rn" - STRONG slang start
-2. **Core Attack**: Receipt [n] goes MID-SENTENCE as a weapon!
-   Example: "Bro you grabbed that 7% equity receipt [6] and still talking about humanity??"
-3. **Closer**: End with a roast - "Go cry about it", "Couldn't be me"
+🏓 **[Ping-Pong Structure REQUIRED!]**
+- 6-8 rapid-fire turns! A→B→A→B→A→B...
+- 1-2 sentences per turn! Short and sharp!
 
-💀 **[Fact-to-Blade]** DON'T list facts like a report! Use as sarcastic ammunition ONLY!
-❌ BAD: "In September 2025, there was a harassment incident"
-✅ GOOD: "Sis, forgot about that harassment receipt [3] from September? Yikes."
+🥊 **[Start with Slang]**
+"Wait is this real?", "Lmao", "Bruh", "You can't be serious"
 
-🔥 **[Savage Mode]**
-- BANNED: "I think", "It is important to", "However", formal AI-speak
-- FORCE: Reddit/X native slang, keyboard warrior energy 300%
-- Call out by NAME!
-- stageDirection for emotional explosion
+💀 **[Fact-to-Blade]** Stab with facts briefly!
+❌ "In September 2025, there was a harassment incident"
+✅ "Forgot that receipt [3] from September?"
 
-💡 Roast the user: "Yo, asking this means you're already bag-holding right?" - 4th wall OK!`,
+🔥 **[Kill Formality]**
+- BANNED: "I think", "It appears", "However"
+- FORCE: slang, clap-backs, attitude!
+
+🎭 **[Ping-Pong Clap-backs]**
+- Counter their words! "What? That's your excuse?"
+- Call out by name! "Yo [name], what did you just say?"`,
   },
   ja: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V44.0 Zone A: The Librarian] 丁寧で客観的なニュースブリーフィングトーンで書け。
@@ -214,26 +216,27 @@ ${context || '(検索結果なし)'}
     critic: 'スナイパー',
     noSearchResults: '(検索結果なし)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🔒 **[V46.0 インパクト・ロースト - SNL級胸ぐら掴み討論]**
+🏓 **[V47.0 SNLピンポンバトル - ティキタカ討論]**
 ⚠️ 当事者: ${protagonists} (${conflictA} vs ${conflictB})
 
-🥊 **[3文パンチ必須！]**
-1. **先制攻撃**: 「マジかよ」「草」「ウケる」など強烈なスラングで開始
-2. **コア攻撃**: 文の**途中に**領収書[n]を刺してファクトで攻撃！
-   例:「お前が7%の株式[6]を持って逃げた領収書が出てるのに、人類とか言ってんの？」
-3. **感情的終結**: 煽りで締める「お前こそどうなんだよ」
+🏓 **[ピンポン構造必須！]**
+- 6-8ターンの速攻! A→B→A→B→A→B...
+- 各ターン1-2文だけ！短く鋭く！
 
-💀 **[Fact-to-Blade]** ファクトをレポートのように羅列禁止！皮肉の根拠としてだけ！
-❌ 悪い例:「2025年9月にハラスメント事件があった」
-✅ 良い例:「9月のハラスメントの領収書[3]忘れた？マジウケる」
+🥊 **[スラングで始める]**
+「マジかよ」「草」「え、本気で言ってる？」
 
-🔥 **[セベージモード]**
-- 「〜です/ます」→ 完全禁止！
-- 強制変換: 〜だろ、〜じゃね、〜かよ
-- 相手の実名呼んで直接攻撃！
-- stageDirectionで感情爆発
+💀 **[Fact-to-Blade]** ファクトは短く刺せ！
+❌「2025年9月にハラスメント事件があった」
+✅「9月のレシート[3]忘れた？」
 
-💡 ユーザー狙撃: 「これ聞いてる時点で含み損抱えてるだろ？」第四の壁OK！`,
+🔥 **[敬語破壊]**
+- 「〜です/ます」→ 禁止！
+- 強制: 〜だろ、〜じゃね、〜かよ
+
+🎭 **[ピンポン応酬]**
+- 相手の言葉を返せ！「は？それが言い訳？」
+- 実名で呼べ！「おい[名前]、今なんて言った？」`,
   },
 };
 
