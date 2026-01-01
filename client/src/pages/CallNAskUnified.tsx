@@ -7743,28 +7743,58 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
 
-          {/* 🎯 Step 224: CHAT 모드에서 Suggested Questions 버튼 */}
-          {viewMode === 'CHAT' && (
+          {/* 🎯 V55.1: 하단 액션 바 - SUMMON, 직접입력, 관점목록 (Desktop & Mobile 공통) */}
+          {viewMode === 'CHAT' && lastMessage && (
             <div className="pt-2 px-3 pb-3">
-              <button
-                onClick={() => {
-                  setShowSuggestedQuestionsSheet(true);
-                  setIsCustomInputMode(false);
-                  setCustomQuestionInput('');
-                }}
-                disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                className="w-full py-4 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl text-white font-medium hover:bg-white/15 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                data-testid="button-suggested-questions"
-              >
-                {(sendMessageMutation.isPending || isWaitingForResponse) ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    {countryConfig.languageCode === 'ko' ? '응답 생성 중...' : 'Generating...'}
-                  </span>
-                ) : (
-                  '💡 Suggested Questions'
-                )}
-              </button>
+              <div className="flex gap-2">
+                {/* SUMMON 버튼 */}
+                <button
+                  onClick={() => {
+                    if (lastMessage?.id) {
+                      const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
+                      const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
+                      setActiveSummonDialMessage({
+                        messageId: lastMessage.id,
+                        messageContent: lastMessage.content || '',
+                        characterName: lastMessage.agentName || 'AI',
+                        themeColor: '#818cf8',
+                        triggerRect: { top: rect.top, left: rect.left, right: rect.right, height: rect.height }
+                      });
+                    }
+                  }}
+                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                  className="flex-1 py-3 bg-gradient-to-r from-purple-600 to-pink-600 rounded-xl text-white font-medium hover:from-purple-500 hover:to-pink-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm"
+                  data-testid="button-summon"
+                >
+                  ✨ SUMMON
+                </button>
+                
+                {/* 직접입력 버튼 */}
+                <button
+                  onClick={() => {
+                    setShowSuggestedQuestionsSheet(true);
+                    setIsCustomInputMode(true);
+                    setCustomQuestionInput('');
+                  }}
+                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                  className="flex-1 py-3 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl text-white font-medium hover:bg-white/15 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+                  data-testid="button-custom-input"
+                >
+                  ✍️ {countryConfig.languageCode === 'ko' ? '직접입력' : 'Custom'}
+                </button>
+                
+                {/* 관점목록 버튼 */}
+                <button
+                  onClick={() => {
+                    setShowPerspectivesOverlay(true);
+                  }}
+                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                  className="flex-1 py-3 bg-white/10 backdrop-blur-md border border-white/20 rounded-xl text-white font-medium hover:bg-white/15 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+                  data-testid="button-perspectives"
+                >
+                  👥 {countryConfig.languageCode === 'ko' ? '관점목록' : 'Views'}
+                </button>
+              </div>
             </div>
           )}
           
