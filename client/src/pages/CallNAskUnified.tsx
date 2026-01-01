@@ -7543,57 +7543,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
           
-          {/* 🎯 Step 224: Suggested Questions 바텀 시트 */}
-          <AnimatePresence>
-            {showSuggestedQuestionsSheet && (
-              <>
-                {/* 배경 오버레이 - 클릭 시 닫기 */}
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  onClick={() => {
-                    setShowSuggestedQuestionsSheet(false);
-                    setIsCustomInputMode(false);
-                    setIsSummonInputMode(false);
-                  }}
-                  className="fixed inset-0 bg-black/80 backdrop-blur-lg z-[100]"
-                />
-                
-                {/* 바텀 시트 */}
-                <motion.div
-                  initial={{ y: '100%' }}
-                  animate={{ y: 0 }}
-                  exit={{ y: '100%' }}
-                  transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-                  className="fixed bottom-0 left-0 right-0 bg-slate-900 border-t border-slate-700 rounded-t-2xl z-[101] max-h-[70vh] overflow-hidden flex flex-col"
-                  style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
-                >
-                  {/* 핸들 바 */}
-                  <div 
-                    className="flex justify-center py-3 cursor-pointer"
-                    onClick={() => {
-                      setShowSuggestedQuestionsSheet(false);
-                      setIsCustomInputMode(false);
-                      setIsSummonInputMode(false);
-                    }}
-                  >
-                    <div className="w-12 h-1.5 bg-slate-600 rounded-full" />
-                  </div>
-                  
-                  {/* 헤더 */}
-                  <div className="px-4 pb-3 border-b border-slate-700">
-                    <h3 className="text-lg font-semibold text-white text-center">
-                      {isSummonInputMode 
-                        ? (countryConfig.languageCode === 'ko' ? '인물 소환' : 'Summon Character')
-                        : isCustomInputMode 
-                          ? (countryConfig.languageCode === 'ko' ? '질문 입력' : 'Type your question')
-                          : (countryConfig.languageCode === 'ko' ? '추천 질문' : 'Suggested Questions')}
-                    </h3>
-                  </div>
-                  
-                  {/* 컨텐츠 영역 */}
-                  <div className="flex-1 overflow-y-auto p-4">
+          {/* 🎯 Step 224: Suggested Questions 바텀 시트 - Drawer 사용 (스크롤 점프 방지) */}
+          <Drawer 
+            open={showSuggestedQuestionsSheet} 
+            onOpenChange={(open) => {
+              setShowSuggestedQuestionsSheet(open);
+              if (!open) {
+                setIsCustomInputMode(false);
+                setIsSummonInputMode(false);
+              }
+            }}
+          >
+            <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[70vh]">
+              <DrawerHeader className="text-center pb-2 border-b border-slate-700">
+                <DrawerTitle className="text-lg font-semibold text-white">
+                  {isSummonInputMode 
+                    ? (countryConfig.languageCode === 'ko' ? '인물 소환' : 'Summon Character')
+                    : isCustomInputMode 
+                      ? (countryConfig.languageCode === 'ko' ? '질문 입력' : 'Type your question')
+                      : (countryConfig.languageCode === 'ko' ? '추천 질문' : 'Suggested Questions')}
+                </DrawerTitle>
+              </DrawerHeader>
+              
+              {/* 컨텐츠 영역 */}
+              <div className="flex-1 overflow-y-auto p-4">
                     {isSummonInputMode ? (
                       /* 🎯 V55.2: SUMMON 입력 모드 */
                       <div className="space-y-4">
@@ -7758,11 +7731,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         </button>
                       </div>
                     )}
-                  </div>
-                </motion.div>
-              </>
-            )}
-          </AnimatePresence>
+              </div>
+            </DrawerContent>
+          </Drawer>
 
         </div>
       </div>
