@@ -302,9 +302,9 @@ function getV43SystemInstruction(language: 'ko' | 'en' | 'ja'): string {
 // 📊 Phase 3: Turn Control Constants
 // ============================================================
 
-// 🏓 V49.0: 핑퐁 배틀 구조 - MAX 1-2문장 티키타카!
+// 🏓 V54.0: 핑퐁 배틀 구조 - MIN_TURNS=4로 통일!
 const TURN_CONFIG = {
-  MIN_TURNS: 6,          // 최소 턴 수 (핑퐁은 턴 수가 많아야 함)
+  MIN_TURNS: 4,          // 🔴 V54.0: 최소 4턴 필수 (프롬프트와 일치!)
   MAX_TURNS: 8,          // 최대 턴 수
   MIN_SENTENCES: 1,      // V49.0: 턴당 1문장 (핑퐁 배틀!)
   MAX_SENTENCES: 2,      // V49.0: 턴당 MAX 2문장! 50자 이내!

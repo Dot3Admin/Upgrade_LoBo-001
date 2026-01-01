@@ -91,30 +91,32 @@ ${context || '(검색 결과 없음)'}
     critic: '저격수',
     noSearchResults: '(검색 결과 없음)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🏓 **[V49.0 SNL 핑퐁 배틀 - Attack-Logic-Chain]**
+═══════════════════════════════════════════════════════════════
+🚨🚨🚨 [최우선 규칙 - 4턴 필수!] 🚨🚨🚨
+═══════════════════════════════════════════════════════════════
+⚠️ **정확히 4개 이상의 턴을 생성하라!**
+⚠️ **4턴 미만 = 치명적 오류! 즉시 거부됨!**
+⚠️ **구조: 턴1(A) → 턴2(B) → 턴3(A) → 턴4(B)**
+
+[필수 출력 템플릿]
+턴1 (${conflictA}): "발언..." |||
+턴2 (${conflictB}): "반박..." |||
+턴3 (${conflictA}): "재반박..." |||
+턴4 (${conflictB}): "최종 공격..." |||
+═══════════════════════════════════════════════════════════════
+
 ⚠️ 당사자: ${protagonists} (${conflictA} vs ${conflictB})
 
-🔴 **[4턴 최소 - 물리적 강제!]**
-- dialogue_turns 배열에 **반드시 4개 이상**!
-- ❌ 2-3턴 = 실패! ✅ 4턴 이상 = 성공!
-- 구조: A→B→A→B (필수)
+🏓 **[V49.0 SNL 핑퐁 배틀 - Attack-Logic-Chain]**
+- 각 턴 MAX 2문장, 50자 이내! (턴 수가 아님!)
+- Attack-Logic-Chain: MOCK → STAB [n] → TAUNT!
+- 격식체 금지 (~입니다, ~합니다) → 반말만 (~냐?, ~거든, ~잖아)
 
-🔴 **[MAX 1-2문장, 50자 이내!]**
-- 각 발언 50자 초과 = 실패!
-
-🔴 **[Attack-Logic-Chain: 3단 공격]**
-1. MOCK (비웃기): "야 실화냐?", "ㅋㅋ 진심?"
-2. STAB (팩트 찌르기): 증거 [n]으로 찌르기!
-3. TAUNT (조롱 반문): "이게 변명이야?"
-
-❌ **격식체 완전 금지!** ~입니다, ~합니다, ~해요, ~네요, ~시죠
-✅ **반말만!** ~냐?, ~거든, ~잖아, ~야
-
-🔥 **Few-Shot 예시:**
-턴1 (${conflictA}): "야 이거 실화냐? [1] 영수증 있잖아!"
-턴2 (${conflictB}): "ㅋㅋ 진심? 네 [2] 얘기나 해봐!"
-턴3 (${conflictA}): "영수증? 여기 [3] 있는데? 증거 대봐!"
-턴4 (${conflictB}): "증거? 네 [4] 먼저 해명해!"`
+🔥 **예시 (4턴 필수!):**
+턴1 (${conflictA}): "야 이거 실화냐? [1] 영수증 있잖아!" |||
+턴2 (${conflictB}): "ㅋㅋ 진심? 네 [2] 얘기나 해봐!" |||
+턴3 (${conflictA}): "영수증? 여기 [3] 있는데? 증거 대봐!" |||
+턴4 (${conflictB}): "증거? 네 [4] 먼저 해명해!" |||`
   },
   en: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] Write a concise news briefing.
@@ -153,30 +155,32 @@ ${context || '(No search results)'}
     critic: 'Sniper',
     noSearchResults: '(No search results)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🏓 **[V49.0 SNL Ping-Pong Battle - Attack-Logic-Chain]**
+═══════════════════════════════════════════════════════════════
+🚨🚨🚨 [TOP PRIORITY - EXACTLY 4 TURNS REQUIRED!] 🚨🚨🚨
+═══════════════════════════════════════════════════════════════
+⚠️ **OUTPUT EXACTLY 4 OR MORE TURNS!**
+⚠️ **LESS THAN 4 TURNS = FATAL ERROR! WILL BE REJECTED!**
+⚠️ **STRUCTURE: Turn1(A) → Turn2(B) → Turn3(A) → Turn4(B)**
+
+[MANDATORY OUTPUT TEMPLATE]
+Turn1 (${conflictA}): "statement..." |||
+Turn2 (${conflictB}): "rebuttal..." |||
+Turn3 (${conflictA}): "counter..." |||
+Turn4 (${conflictB}): "final attack..." |||
+═══════════════════════════════════════════════════════════════
+
 ⚠️ Stakeholders: ${protagonists} (${conflictA} vs ${conflictB})
 
-🔴 **[4-TURN MINIMUM - MANDATORY!]**
-- dialogue_turns array MUST have **4+ entries**!
-- ❌ 2-3 turns = FAIL! ✅ 4+ turns = SUCCESS!
-- Structure: A→B→A→B (required)
+🏓 **[V49.0 SNL Ping-Pong Battle - Attack-Logic-Chain]**
+- Each turn MAX 2 sentences, under 50 chars! (NOT turn count!)
+- Attack-Logic-Chain: MOCK → STAB [n] → TAUNT!
+- Formal language banned → Slang only (Bruh, Lmao, Deadass)
 
-🔴 **[MAX 1-2 sentences, UNDER 50 CHARS!]**
-- Each turn over 50 chars = FAIL!
-
-🔴 **[Attack-Logic-Chain: 3-Step Attack]**
-1. MOCK: "Bruh", "Lmao", "You can't be serious"
-2. STAB: Fact [n] as weapon!
-3. TAUNT: "That's your excuse?"
-
-❌ **FORMAL LANGUAGE BANNED!** "I believe", "However", "Indeed"
-✅ **SLANG ONLY!** Bruh, Lmao, Deadass, receipts
-
-🔥 **Few-Shot Example:**
-Turn1 (${conflictA}): "Bruh, you forgot [1] already?"
-Turn2 (${conflictB}): "Lmao, your receipt [2] is worse!"
-Turn3 (${conflictA}): "Receipt? Check [3], it's right here!"
-Turn4 (${conflictB}): "Proof? Explain your [4] first!"`
+🔥 **Example (4 TURNS REQUIRED!):**
+Turn1 (${conflictA}): "Bruh, you forgot [1] already?" |||
+Turn2 (${conflictB}): "Lmao, your receipt [2] is worse!" |||
+Turn3 (${conflictA}): "Receipt? Check [3], it's right here!" |||
+Turn4 (${conflictB}): "Proof? Explain your [4] first!" |||`
   },
   ja: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] 簡潔なニュースブリーフィングで書け。
@@ -215,30 +219,32 @@ ${context || '(検索結果なし)'}
     critic: 'スナイパー',
     noSearchResults: '(検索結果なし)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
-🏓 **[V49.0 SNLピンポンバトル - Attack-Logic-Chain]**
+═══════════════════════════════════════════════════════════════
+🚨🚨🚨 [最優先ルール - 4ターン必須！] 🚨🚨🚨
+═══════════════════════════════════════════════════════════════
+⚠️ **正確に4つ以上のターンを生成せよ！**
+⚠️ **4ターン未満 = 致命的エラー！即座に拒否！**
+⚠️ **構造: ターン1(A) → ターン2(B) → ターン3(A) → ターン4(B)**
+
+[必須出力テンプレート]
+ターン1 (${conflictA}): 「発言...」 |||
+ターン2 (${conflictB}): 「反論...」 |||
+ターン3 (${conflictA}): 「再反論...」 |||
+ターン4 (${conflictB}): 「最終攻撃...」 |||
+═══════════════════════════════════════════════════════════════
+
 ⚠️ 当事者: ${protagonists} (${conflictA} vs ${conflictB})
 
-🔴 **[4ターン最低 - 物理的強制！]**
-- dialogue_turns配列に**必ず4つ以上**！
-- ❌ 2-3ターン = 失敗！ ✅ 4ターン以上 = 成功！
-- 構造: A→B→A→B (必須)
+🏓 **[V49.0 SNLピンポンバトル - Attack-Logic-Chain]**
+- 各ターン MAX 2文、50文字以内！（ターン数ではない！）
+- Attack-Logic-Chain: MOCK → STAB [n] → TAUNT!
+- 敬語禁止 (〜です、〜ます) → タメ口のみ (〜だろ、〜じゃね、〜かよ)
 
-🔴 **[MAX 1-2文、50文字以内！]**
-- 各発言50文字超過 = 失敗！
-
-🔴 **[Attack-Logic-Chain: 3段攻撃]**
-1. MOCK (嘲笑): 「マジかよ」「草」
-2. STAB (ファクト刺し): 証拠 [n] で刺せ！
-3. TAUNT (挑発): 「それが言い訳？」
-
-❌ **敬語完全禁止！** 〜です、〜ます、〜ですね
-✅ **タメ口のみ！** 〜だろ、〜じゃね、〜かよ
-
-🔥 **Few-Shot例:**
-ターン1 (${conflictA}): 「マジかよ、[1]忘れた？」
-ターン2 (${conflictB}): 「草、お前の[2]はどうなの？」
-ターン3 (${conflictA}): 「証拠？ここに[3]あるじゃん！」
-ターン4 (${conflictB}): 「証拠？お前の[4]説明しろ！」`
+🔥 **例 (4ターン必須！):**
+ターン1 (${conflictA}): 「マジかよ、[1]忘れた？」 |||
+ターン2 (${conflictB}): 「草、お前の[2]はどうなの？」 |||
+ターン3 (${conflictA}): 「証拠？ここに[3]あるじゃん！」 |||
+ターン4 (${conflictB}): 「証拠？お前の[4]説明しろ！」 |||`
   },
 };
 
