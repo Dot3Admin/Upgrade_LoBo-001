@@ -8284,6 +8284,28 @@ export async function setupDocumentFix(app: Express) {
               // 조금이라도 연관성(Overlap)이 있으면 포함
               let turnSources: any[] | null = null;
               
+              // 🔧 V56.0 Citation Fix: sourcesCatalog에서 id를 가져와서 turnSources에 포함
+              // sourcesCatalog는 [1]~[8] 고정 id를 가지고 있음 - 이 id를 반드시 보존!
+              const sourcesCatalog = debateScenario.sourcesCatalog || [];
+              
+              // searchResults URL → sourcesCatalog id 매핑 생성
+              const urlToSourceId = new Map<string, number>();
+              sourcesCatalog.forEach((src: { id: number; url: string }) => {
+                if (src.url) urlToSourceId.set(src.url, src.id);
+              });
+              
+              // 🔧 V56.0: sourcesCatalog 항목에 id를 포함시키는 헬퍼 함수
+              const enrichWithSourceId = (sources: any[]): any[] => {
+                return sources.map(s => {
+                  const catalogId = urlToSourceId.get(s.url);
+                  return {
+                    ...s,
+                    id: catalogId !== undefined ? catalogId : null, // sourcesCatalog의 id 보존
+                    _originalCatalogId: catalogId // 디버깅용 백업
+                  };
+                });
+              };
+              
               if (debateScenario.groundingSupports && 
                   debateScenario.groundingSupports.length > 0 &&
                   debateScenario.searchResults &&
@@ -8357,11 +8379,14 @@ export async function setupDocumentFix(app: Express) {
                   });
                   
                   // 해당 인덱스에 해당하는 searchResults만 필터링
-                  turnSources = Array.from(usedChunkIndices)
+                  const rawTurnSources = Array.from(usedChunkIndices)
                     .filter(idx => idx < debateScenario.searchResults!.length)
                     .map(idx => debateScenario.searchResults![idx]);
                   
-                  console.log(`[🎯 Step 49 v3] 턴 ${i + 1} "${turn.name}": ${matchingSupports.length}개 매칭 (최고점: ${matchingSupports[0]?.score}) → ${turnSources.length}개 sources`);
+                  // 🔧 V56.0: sourcesCatalog id 포함
+                  turnSources = enrichWithSourceId(rawTurnSources);
+                  
+                  console.log(`[🎯 Step 49 v3] 턴 ${i + 1} "${turn.name}": ${matchingSupports.length}개 매칭 (최고점: ${matchingSupports[0]?.score}) → ${turnSources.length}개 sources (with ids: ${turnSources.map(s => s.id).join(',')})`);
                   
                   // 🎯 추가 보강: 매칭된 출처가 2개 미만이면 전체에서 추가 (최소 3개 보장)
                   if (turnSources.length < 3 && debateScenario.searchResults.length > turnSources.length) {
@@ -8369,19 +8394,22 @@ export async function setupDocumentFix(app: Express) {
                     const additionalSources = debateScenario.searchResults
                       .filter((s: any) => !existingUrls.has(s.url))
                       .slice(0, 3 - turnSources.length);
-                    turnSources = [...turnSources, ...additionalSources];
-                    console.log(`[🎯 Step 49 v3] 턴 ${i + 1}: 보강하여 ${turnSources.length}개 sources`);
+                    // 🔧 V56.0: 추가 sources에도 id 포함
+                    turnSources = [...turnSources, ...enrichWithSourceId(additionalSources)];
+                    console.log(`[🎯 Step 49 v3] 턴 ${i + 1}: 보강하여 ${turnSources.length}개 sources (with ids: ${turnSources.map(s => s.id).join(',')})`);
                   }
                 } else {
                   // 매칭되는 게 없어도 전체 sources 중 일부 표시 (Perplexity 스타일)
-                  turnSources = debateScenario.searchResults.slice(0, 3);
-                  console.log(`[🎯 Step 49 v3] 턴 ${i + 1} "${turn.name}": 매칭 없음 → 상위 ${turnSources!.length}개 sources 사용`);
+                  // 🔧 V56.0: sourcesCatalog id 포함
+                  turnSources = enrichWithSourceId(debateScenario.searchResults.slice(0, 3));
+                  console.log(`[🎯 Step 49 v3] 턴 ${i + 1} "${turn.name}": 매칭 없음 → 상위 ${turnSources!.length}개 sources 사용 (with ids: ${turnSources.map(s => s.id).join(',')})`);
                 }
               } else {
                 // fallback: groundingSupports 없어도 searchResults에서 상위 3개 할당
                 if (debateScenario.searchResults && debateScenario.searchResults.length > 0) {
-                  turnSources = debateScenario.searchResults.slice(0, 3);
-                  console.log(`[🎯 Step 49 v3] 턴 ${i + 1}: groundingSupports 없음 → 상위 ${turnSources!.length}개 sources 할당`);
+                  // 🔧 V56.0: sourcesCatalog id 포함
+                  turnSources = enrichWithSourceId(debateScenario.searchResults.slice(0, 3));
+                  console.log(`[🎯 Step 49 v3] 턴 ${i + 1}: groundingSupports 없음 → 상위 ${turnSources!.length}개 sources 할당 (with ids: ${turnSources.map(s => s.id).join(',')})`);
                 } else {
                   turnSources = null;
                   console.log(`[🎯 Step 49 v3] 턴 ${i + 1}: groundingSupports 없음, searchResults도 없음`);

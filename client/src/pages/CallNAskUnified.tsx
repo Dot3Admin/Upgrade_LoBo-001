@@ -415,7 +415,9 @@ const extractDomainName = (url: string): string => {
   }
 };
 
-// 🎯 V10.0: React children에서 [n] 패턴을 CitationBadge로 변환하는 헬퍼
+// 🎯 V10.0 + V56.0: React children에서 [n] 패턴을 CitationBadge로 변환하는 헬퍼
+// 🔧 V56.0 Citation Fix: 인덱스 기반 → ID 기반 lookup으로 변경
+// [n]은 sourcesCatalog의 id를 의미하며, sources.find(s => s.id === n)으로 조회
 const transformChildrenWithCitations = (children: ReactNode, sources: SourceChunk[]): ReactNode => {
   if (!children) return children;
   
@@ -432,26 +434,45 @@ const transformChildrenWithCitations = (children: ReactNode, sources: SourceChun
         }
         
         const citationNumber = parseInt(match[1], 10);
-        const sourceIndex = citationNumber - 1;
         
-        if (sourceIndex >= 0 && sourceIndex < sources.length) {
+        // 🔧 V56.0: 인덱스 접근 대신 ID 기반 lookup 사용
+        // sources 배열에서 id === citationNumber인 항목 찾기
+        const matchedSource = sources.find(s => (s as any).id === citationNumber);
+        
+        if (matchedSource) {
           parts.push(
             <CitationBadge 
               key={`cite-${childIndex}-${match.index}`} 
               number={citationNumber} 
-              chunk={sources[sourceIndex]} 
+              chunk={matchedSource} 
             />
           );
         } else {
-          // 🎯 V50.0: sources 범위 밖이어도 동그라미 숫자로 통일 (링크 없음)
-          parts.push(
-            <span
-              key={`cite-plain-${childIndex}-${match.index}`}
-              className="inline-flex items-center justify-center w-4 h-4 text-[9px] font-normal bg-slate-700/50 dark:bg-slate-700/40 text-slate-400 dark:text-slate-500 rounded-sm ml-0.5 align-super"
-            >
-              {citationNumber}
-            </span>
-          );
+          // 🔧 V56.0: ID로 찾지 못하면 인덱스 폴백 시도 (레거시 호환)
+          const fallbackIndex = citationNumber - 1;
+          if (fallbackIndex >= 0 && fallbackIndex < sources.length) {
+            // 폴백: 기존 인덱스 방식 (레거시 데이터 호환)
+            console.warn(`[⚠️ V56.0] Citation [${citationNumber}] ID lookup 실패, 인덱스 폴백 사용`);
+            parts.push(
+              <CitationBadge 
+                key={`cite-fallback-${childIndex}-${match.index}`} 
+                number={citationNumber} 
+                chunk={sources[fallbackIndex]} 
+              />
+            );
+          } else {
+            // 🎯 V56.0: 완전히 찾을 수 없는 경우 - "source missing" 표시
+            console.error(`[❌ V56.0] Citation [${citationNumber}] 소스 없음! (sources.length=${sources.length}, ids: ${sources.map(s => (s as any).id).join(',')})`);
+            parts.push(
+              <span
+                key={`cite-missing-${childIndex}-${match.index}`}
+                className="inline-flex items-center justify-center w-4 h-4 text-[9px] font-normal bg-red-900/30 text-red-400 rounded-sm ml-0.5 align-super cursor-not-allowed"
+                title={`Citation [${citationNumber}] source not found`}
+              >
+                {citationNumber}
+              </span>
+            );
+          }
         }
         
         lastIndex = match.index + match[0].length;
@@ -778,15 +799,16 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
         {content}
       </ReactMarkdown>
       
-      {/* 🎯 Step 74+216+218: Grounded (사실 기반) - 인용 번호 배지 + 하트 버튼 같은 행 (마지막 청크만) */}
+      {/* 🎯 Step 74+216+218 + V56.0: Grounded (사실 기반) - 인용 번호 배지 + 하트 버튼 같은 행 (마지막 청크만) */}
+      {/* 🔧 V56.0: id 기반 표시 - chunk.id가 있으면 사용, 없으면 인덱스+1 폴백 */}
       {isLastChunk && (isGrounded || (!metadata && sourcesList.length > 0)) && sourcesList.length > 0 && (
         <div className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-700">
           <div className="flex items-center justify-between gap-2">
             <div className="inline-flex flex-wrap gap-1.5">
               {sourcesList.map((chunk, idx) => (
                 <CitationBadge 
-                  key={`cite-${idx}`} 
-                  number={idx + 1} 
+                  key={`cite-${(chunk as any).id ?? idx}`} 
+                  number={(chunk as any).id ?? (idx + 1)} 
                   chunk={chunk} 
                 />
               ))}
