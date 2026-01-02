@@ -7,6 +7,42 @@ LoBo is a full-stack TypeScript AI chatbot system designed for Korean universiti
 Preferred communication style: Simple, everyday language.
 Performance optimization priority: Fast startup and responsive UI.
 
+## 🚨 서비스 수정 전 필수 체크리스트 (Entry Path Analysis)
+
+**⚠️ 모든 서비스 수정 전에 반드시 아래 순서를 따를 것!**
+
+### 1단계: Entry Path Matrix 분석 (코드 수정 전 필수)
+```
+Frontend component → called endpoint → server route handler → final service function
+```
+- grep으로 실제 endpoint가 어떤 함수를 호출하는지 확인
+- "추정" 금지! 실제 코드 흐름을 팩트로 확인
+
+### 2단계: Single Hook Point 확정
+- 모든 입력 경로가 수렴하는 공통 함수 1개 확정
+- 해당 함수에만 로직 추가 (분산 구현 금지)
+
+### 3단계: TRACE_ID 로깅 추가
+- 수정 후 런타임 로그로 실제 호출 여부 확인
+- 로그 포맷: `[🎯 TRACE] TRACE_ID=... hook=... APPLIED=true/false`
+
+### 4단계: Proof-of-Effect 검증
+- 최종 출력에 변경사항이 반영되었는지 확인
+- 호출만 되고 반영 안되면 실패
+
+---
+
+## 📍 Entry Path Map (주요 서비스별 경로)
+
+| 서비스 | 입력 경로 | Endpoint | Hook 함수 | 파일 |
+|--------|----------|----------|-----------|------|
+| **CallNAsk** | 직접 입력 / 뉴스카드 / 추천질문 | POST /api/embed/:embedCode/messages | `executeOneShotAdaptiveRAG()` | server/search/searchClient.ts |
+| **SUMMON 토론** | /api/summon/debate | POST /api/summon/debate | `generateSummonDebate()` | server/services/summonDebateEngine.ts |
+| **SUMMON 인물검색** | /api/summon/by-name | GET /api/summon/by-name | `searchByName()` | server/services/summonDebateEngine.ts |
+| **일반 채팅** | 로그인 사용자 채팅 | POST /api/group-chats/:id/messages | `generateGroupChatResponse()` | server/routes.ts |
+
+**⚠️ 주의**: CallNAsk의 모든 입력(직접/뉴스카드/추천질문)은 `executeOneShotAdaptiveRAG()`로 수렴함. summonDebateEngine은 별도 endpoint에서만 호출됨.
+
 ## System Architecture
 ### UI/UX Decisions
 The frontend uses React 18, TypeScript, and Vite, with Radix UI and Tailwind CSS for a responsive, mobile-first design inspired by Apple Messages. It features an adaptive color scheme, standardized components, and a card-based home layout with customizable grids and drag-and-drop editing, optimized for readability and user experience.
