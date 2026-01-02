@@ -120,7 +120,7 @@ const TYPING_STATUS_THROTTLE = 500; // 500ms 내 동일한 상태는 중복 차�
 export function broadcastGroupChatStatus(
   groupChatId: number, 
   status: 'typing_start' | 'typing_end' | 'suggested_questions' | 'objective_summary' | 'metadata_personas' | 'anchor_teaser' | 'watch_script_ready' | 'watch_typing' | 'watch_turn' | 'watch_stop', 
-  extraData?: {name?: string, icon?: string, backgroundColor?: string, questions?: string[], clientRequestId?: string | null, groupChatId?: number, summary?: string, personas?: Array<{ name: string; title: string; icon: string; role: string }>, deepDiveQuestions?: Array<{ id: string; icon: string; nickname: string; question: string }>, anchorTeaser?: string, sourcesCatalog?: Array<{id: number; title: string; url: string; snippet?: string; personaTag?: string}>, fullCatalog?: Array<{id: number; title: string; url: string; snippet?: string; canonicalUrl?: string; trustTier?: number; deltaGeneration?: number; fetchedAt?: string}>, isSimulation?: boolean, watchScript?: any, watchTyping?: { speakerIds: string[], durationMs: number }, watchTurn?: { turnIndex: number, speakerId: string, speakerLabel: string, text: string, linkedReceiptIds?: number[] }, watchStopReason?: 'user_interrupted' | 'ended'}
+  extraData?: {name?: string, icon?: string, backgroundColor?: string, questions?: string[], clientRequestId?: string | null, groupChatId?: number, summary?: string, personas?: Array<{ name: string; title: string; icon: string; role: string }>, deepDiveQuestions?: Array<{ id: string; icon: string; nickname: string; question: string }>, anchorTeaser?: string, sourcesCatalog?: Array<{id: number; title: string; url: string; snippet?: string; personaTag?: string}>, fullCatalog?: Array<{id: number; title: string; url: string; snippet?: string; canonicalUrl?: string; trustTier?: number; deltaGeneration?: number; fetchedAt?: string}>, isSimulation?: boolean, watchScript?: any, watchTyping?: { speakerIds: string[], durationMs: number }, watchTurn?: { turnIndex: number, speakerId: string, speakerLabel: string, text: string, linkedReceiptIds?: number[] }, watchStopReason?: 'user_interrupted' | 'ended', traceId?: string}
 ) {
   const statusKey = `${groupChatId}_${status}`;
   const now = Date.now();
@@ -168,7 +168,8 @@ export function broadcastGroupChatStatus(
     watchScript: extraData?.watchScript,
     watchTyping: extraData?.watchTyping,
     watchTurn: extraData?.watchTurn,
-    watchStopReason: extraData?.watchStopReason
+    watchStopReason: extraData?.watchStopReason,
+    traceId: extraData?.traceId
   }, eventKey);
 }
 

@@ -1593,6 +1593,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const watchModeSchedulerRef = useRef<NodeJS.Timeout[]>([]);
   const watchStateRef = useRef<'idle' | 'running' | 'stopped'>('idle');
   
+  // 🎬 V59.0: HOME 세션에서 자동 POST 방지 (세션당 1회만)
+  const hasAutoPostedWatchModeRef = useRef<boolean>(false);
+  
   // 🎬 V59.0: Watch Loop 중단 함수 (사용자 개입 시 호출)
   const stopWatchLoop = useCallback(() => {
     console.log('[WATCH] stopWatchLoop called');
@@ -1727,6 +1730,68 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
     };
   }, [stopWatchLoop]);
+  
+  // 🎬 V59.0: HOME 세션에서 자동 synthetic POST (Watch Mode 트리거)
+  // 조건: HOME + groupChatId 있음 + 새 세션 (10초 이내) + provoker item 있음 + 1회만
+  useEffect(() => {
+    // 이미 자동 POST 했으면 스킵
+    if (hasAutoPostedWatchModeRef.current) return;
+    
+    // HOME 모드가 아니면 스킵
+    if (viewMode !== 'HOME') return;
+    
+    // groupChatId가 없으면 스킵 (세션 미생성)
+    if (!groupChatId) return;
+    
+    // guestToken이 없으면 스킵
+    if (!guestToken) return;
+    
+    // 🛡️ V59.0: 세션 시작 후 10초 이내에만 synthetic POST 허용 (기존 대화 복귀 방지)
+    const sessionAge = Date.now() - sessionStartTimeRef.current;
+    if (sessionAge > 10000) {
+      console.log(`[🎬 WATCH] synthetic POST skipped - session too old (${Math.round(sessionAge/1000)}s)`);
+      return;
+    }
+    
+    // provoker item이 없으면 스킵
+    const provokerItems = provokerData?.items || [];
+    if (provokerItems.length === 0) return;
+    
+    // 🎬 V59.0: 랜덤 provoker item 선택하여 synthetic POST 실행
+    hasAutoPostedWatchModeRef.current = true;
+    const randomItem = provokerItems[Math.floor(Math.random() * provokerItems.length)];
+    const syntheticQuestion = randomItem.text;
+    
+    console.log('%c[🎬 WATCH] synthetic POST triggered', 'color: lime; font-size: 14px; font-weight: bold;',
+      `question="${syntheticQuestion.substring(0, 50)}...", groupChatId=${groupChatId}, sessionAge=${Math.round(sessionAge/1000)}s`);
+    
+    // 짧은 지연 후 POST 실행 (세션 완전 초기화 대기)
+    setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/embed/${embedCode}/messages`, {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${guestToken}`,
+            'X-Synthetic-Post': 'true', // 서버에서 synthetic POST 식별용
+          },
+          body: JSON.stringify({ content: syntheticQuestion }),
+        });
+        
+        if (!response.ok) {
+          console.error('[🎬 WATCH] synthetic POST failed:', await response.text());
+          return;
+        }
+        
+        console.log('[🎬 WATCH] synthetic POST success - Watch Mode should start');
+        
+        // 메시지 캐시 무효화
+        queryClient.invalidateQueries({ queryKey: ['embed', embedCode, 'messages'] });
+      } catch (error) {
+        console.error('[🎬 WATCH] synthetic POST error:', error);
+      }
+    }, 2000); // 세션 초기화 완료 대기
+  }, [viewMode, groupChatId, guestToken, provokerData, embedCode, queryClient]);
   
   // 🎯 V57.0 GATE 3.3: catalog_update SSE 이벤트로 deltaEntries append
   useEffect(() => {

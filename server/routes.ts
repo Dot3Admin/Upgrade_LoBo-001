@@ -141,6 +141,9 @@ interface WatchScriptCache {
 const watchScriptCache = new Map<number, WatchScriptCache>(); // groupChatId → WatchScript
 const WATCH_SCRIPT_TTL_MS = 5 * 60 * 1000; // 5분 TTL
 
+// 🎬 V59.0: Watch Mode 중복 실행 방지 guard (groupChatId당 1회만)
+const watchModeTriggeredGuard = new Set<number>(); // groupChatId Set
+
 // 🎭 CallNAsk Guest Token 관리 (DB 기반)
 const GUEST_TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24시간
 
@@ -6405,7 +6408,16 @@ export async function setupDocumentFix(app: Express) {
               // 🎬 V59.0: Watch Mode 스크립트 생성 (비동기, 응답 차단 안 함)
               // 서버는 전체 스크립트만 SSE로 전송, 프론트가 스케줄링
               const watchTraceId = `WATCH_${Date.now()}_${groupChat.id}`;
-              console.log(`[WATCH] started TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
+              
+              // 🛡️ V59.0: 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
+              if (watchModeTriggeredGuard.has(groupChat.id)) {
+                console.log(`[WATCH] skipped TRACE_ID=${watchTraceId} - already triggered for groupChatId=${groupChat.id}`);
+              } else {
+                watchModeTriggeredGuard.add(groupChat.id);
+                // 5분 후 guard 해제 (watchScriptCache TTL과 동일)
+                setTimeout(() => watchModeTriggeredGuard.delete(groupChat.id), WATCH_SCRIPT_TTL_MS);
+                
+                console.log(`[WATCH] started TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
               
               (async () => {
                 try {
@@ -6467,6 +6479,7 @@ export async function setupDocumentFix(app: Express) {
                   console.error(`[WATCH] error TRACE_ID=${watchTraceId}`, watchModeError);
                 }
               })();
+              } // 🛡️ V59.0: guard else 블록 닫기
               
             } catch (oneShotError) {
               console.error('[❌ One-Shot RAG 실패, Fallback 시작]', oneShotError);
