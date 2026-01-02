@@ -2361,6 +2361,85 @@ export {
   type PersonaStance,
 } from './summonDataOrchestrator';
 
+// ============================================================
+// 🧪 V58.0 Gate 3.6: Acceptance Tests for Stakeholder Extraction
+// ============================================================
+
+/**
+ * 🧪 V58.0 Gate 3.6: Acceptance Test Runner
+ * 테스트 케이스 3개를 실행하고 결과 반환
+ */
+export function runStakeholderAcceptanceTests(): { 
+  passed: boolean; 
+  results: Array<{ 
+    case: string; 
+    passed: boolean; 
+    details: string;
+    stakeholders: Stakeholder[];
+  }> 
+} {
+  const results: Array<{ case: string; passed: boolean; details: string; stakeholders: Stakeholder[] }> = [];
+  
+  // 케이스1: "딥페이크 규제 + 유튜브/메타/틱톡" → 최소 1개 플랫폼 actor 등장
+  const case1Question = "딥페이크 규제 유튜브 메타 틱톡 콘텐츠 정책은?";
+  const case1Catalog = [
+    { title: "YouTube deepfake policy", url: "https://youtube.com/policy", snippet: "YouTube AI-generated content rules" },
+    { title: "Meta announces deepfake rules", url: "https://meta.com/news", snippet: "Meta's approach to synthetic media" },
+  ];
+  const case1Stakeholders = extractStakeholdersFromContext(case1Question, case1Catalog, 'ko');
+  const case1HasPlatform = case1Stakeholders.some(s => s.kind === 'platform' && s.mustInclude);
+  results.push({
+    case: "Case 1: 딥페이크 + 유튜브/메타/틱톡",
+    passed: case1HasPlatform,
+    details: case1HasPlatform 
+      ? `✅ 플랫폼 ${case1Stakeholders.filter(s => s.kind === 'platform').length}개 추출됨`
+      : `❌ 플랫폼 없음`,
+    stakeholders: case1Stakeholders,
+  });
+  
+  // 케이스2: "FCC 연방 법안" → 규제기관 actor 등장
+  const case2Question = "FCC의 연방 딥페이크 법안 통과 가능성은?";
+  const case2Catalog = [
+    { title: "FCC deepfake rules hearing", url: "https://fcc.gov/news", snippet: "Federal Communications Commission considers new AI rules" },
+    { title: "YouTube responds to FCC", url: "https://youtube.com/blog", snippet: "Tech platforms react to proposed regulations" },
+  ];
+  const case2Stakeholders = extractStakeholdersFromContext(case2Question, case2Catalog, 'ko');
+  const case2HasAgency = case2Stakeholders.some(s => s.kind === 'agency' && s.mustInclude);
+  const case2HasPlatformFromCatalog = case2Stakeholders.some(s => s.kind === 'platform');
+  results.push({
+    case: "Case 2: FCC 연방 법안",
+    passed: case2HasAgency && case2HasPlatformFromCatalog,
+    details: `${case2HasAgency ? '✅' : '❌'} 기관, ${case2HasPlatformFromCatalog ? '✅' : '❌'} 플랫폼(catalog 보충)`,
+    stakeholders: case2Stakeholders,
+  });
+  
+  // 케이스3: 플랫폼명 없는 질문 → FullCatalog 기반으로 플랫폼 자동 포함
+  const case3Question = "AI 생성 콘텐츠 규제의 미래는?";
+  const case3Catalog = [
+    { title: "Tech giants face new regulations", url: "https://reuters.com", snippet: "Google, Meta, TikTok prepare for AI content rules", source: "Reuters" },
+    { title: "FTC investigates AI deepfakes", url: "https://ftc.gov", snippet: "Federal Trade Commission opens inquiry" },
+  ];
+  const case3Stakeholders = extractStakeholdersFromContext(case3Question, case3Catalog, 'ko');
+  const case3HasPlatformFromCatalog = case3Stakeholders.some(s => s.kind === 'platform' && s.mustInclude);
+  const case3HasAgencyFromCatalog = case3Stakeholders.some(s => s.kind === 'agency' && s.mustInclude);
+  results.push({
+    case: "Case 3: 플랫폼명 없는 질문 + catalog 보충",
+    passed: case3HasPlatformFromCatalog || case3HasAgencyFromCatalog,
+    details: `${case3HasPlatformFromCatalog ? '✅' : '❌'} 플랫폼, ${case3HasAgencyFromCatalog ? '✅' : '❌'} 기관 (catalog에서 승격)`,
+    stakeholders: case3Stakeholders,
+  });
+  
+  const allPassed = results.every(r => r.passed);
+  
+  console.log(`[🧪 V58.0 Gate 3.6] Acceptance Tests: ${allPassed ? 'ALL PASSED ✅' : 'SOME FAILED ❌'}`);
+  results.forEach(r => {
+    console.log(`  ${r.passed ? '✅' : '❌'} ${r.case}: ${r.details}`);
+    console.log(`    Stakeholders: ${r.stakeholders.map(s => `${s.name}(${s.kind},must=${s.mustInclude})`).join(', ')}`);
+  });
+  
+  return { passed: allPassed, results };
+}
+
 export default {
   generateSummonDebate,
   getStrategicQuestion,

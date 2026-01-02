@@ -17713,6 +17713,18 @@ Output only valid JSON, no additional text.`;
     }
   });
 
+  // 🧪 GET /api/summon/test/stakeholder-extraction - V58.0 Gate 3.6 Acceptance Tests
+  app.get('/api/summon/test/stakeholder-extraction', async (req, res) => {
+    try {
+      const { runStakeholderAcceptanceTests } = await import('./services/summonDebateEngine');
+      const results = runStakeholderAcceptanceTests();
+      res.json(results);
+    } catch (error) {
+      console.error('[❌ SUMMON Stakeholder Test Error]:', error);
+      res.status(500).json({ error: 'Failed to run stakeholder tests' });
+    }
+  });
+
   // ============================================================
   // 📊 SUMMON Analytics v2 - Event-Based Tracking
   // ============================================================
