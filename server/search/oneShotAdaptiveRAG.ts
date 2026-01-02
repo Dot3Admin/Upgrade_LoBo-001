@@ -199,6 +199,9 @@ export interface PerspectiveDialogue {
   name: string;
   role: string;
   dialogue: string;
+  label?: string;                    // V58.2: 표시용 라벨 (예: "SBS 제작3팀 PD")
+  basis?: 'catalog' | 'archetype';   // V58.2: 근거 출처 (catalog=FullCatalog 기반, archetype=템플릿)
+  linkedReceiptIds?: number[];       // V58.2: 매칭된 FullCatalog entry IDs
 }
 
 export interface TimelineData {

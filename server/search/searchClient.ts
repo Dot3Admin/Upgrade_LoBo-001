@@ -4092,6 +4092,70 @@ Year:`;
   // ✅ searchResults를 response에 첨부 (citation용)
   response.searchResults = searchResults;
   
+  // ============================================================
+  // 🎯 V58.2: Entity-Based Perspective Casting (Single Hook)
+  // ============================================================
+  const v58_2_traceId = `V58.2-${Date.now().toString(36)}`;
+  console.log(`\n[🎯 V58.2 PERSPECTIVE CASTING] ═══════════════════════════════════════`);
+  console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} hook=executeOneShotAdaptiveRAG line=4095`);
+  
+  try {
+    // 1. FullCatalog 생성 (searchResults에서)
+    const { harvestEntities, slotBasedCasting, validateV58_2, fixupPerspectives, summarizeCandidatePool } = await import('./entityHarvest');
+    
+    const v58_2_fullCatalog = searchResults.map((r: any, i: number) => ({
+      id: i + 1,
+      title: r.title || '',
+      snippet: r.snippet || '',
+      source: r.source || r.displayLink || '',
+      link: r.link || r.url || ''
+    }));
+    
+    // 2. Entity Harvest: CandidatePool 추출
+    const candidatePool = harvestEntities(v58_2_fullCatalog);
+    console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} CANDIDATE_POOL: ${summarizeCandidatePool(candidatePool)}`);
+    console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} orgs_count=${candidatePool.orgs.length} people_count=${candidatePool.people.length} shows_count=${candidatePool.showsOrPlatforms.length}`);
+    
+    // 3. 8-Slot Based Casting
+    const castedPerspectives = slotBasedCasting(candidatePool, v58_2_fullCatalog, userQuestion, 8);
+    console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} raw_casted_count=${castedPerspectives.length}`);
+    
+    // 4. Validation
+    let v58_2_validation = validateV58_2(castedPerspectives);
+    console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} validation: total=${v58_2_validation.totalCount} catalog=${v58_2_validation.catalogCount} org=${v58_2_validation.orgBasedCount} people=${v58_2_validation.peopleBasedCount}`);
+    console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} mapping_failure_rate=${v58_2_validation.mappingFailureRate.toFixed(1)}%`);
+    
+    // 5. Fixup if needed (NO LLM recall) - candidatePool과 catalog 전달
+    let finalPerspectives = castedPerspectives;
+    if (!v58_2_validation.isValid) {
+      console.log(`[🛡️ V58.2 FIXUP] TRACE_ID=${v58_2_traceId} reasons=${v58_2_validation.failureReasons.join(', ')}`);
+      finalPerspectives = fixupPerspectives(castedPerspectives, 8, candidatePool, v58_2_fullCatalog);
+      v58_2_validation = validateV58_2(finalPerspectives);
+      console.log(`[🎯 V58.2 POST-FIXUP] TRACE_ID=${v58_2_traceId} final_count=${finalPerspectives.length} valid=${v58_2_validation.isValid}`);
+    }
+    
+    // 6. Replace response.perspectives with V58.2 casted perspectives
+    response.perspectives = finalPerspectives.map(p => ({
+      name: p.name,
+      role: p.role,
+      dialogue: p.dialogue,
+      label: p.label,
+      basis: p.basis,
+      linkedReceiptIds: p.linkedReceiptIds
+    }));
+    
+    // 7. Log final perspectives JSON for Proof-of-Invocation
+    console.log(`[🎯 V58.2 FINAL] TRACE_ID=${v58_2_traceId} perspectives=`);
+    for (const p of response.perspectives.slice(0, 8)) {
+      console.log(`  - name="${p.name}" label="${p.label}" basis=${p.basis} linkedIds=[${(p.linkedReceiptIds || []).join(',')}]`);
+    }
+    console.log(`[🎯 V58.2 PERSPECTIVE CASTING] ═══════════════════════════════════════\n`);
+  } catch (v58_2_error) {
+    console.error(`[❌ V58.2 ERROR] TRACE_ID=${v58_2_traceId}`, v58_2_error);
+    // V58.2 실패 시 기존 V58.1 perspectives 유지
+  }
+  // ============================================================
+  
   // 🎯 V58.0 TRACE: Proof-of-Effect - 최종 응답에 stakeholder 반영 확인
   const finalSpeakers = response.perspectives?.map((p: any) => p.speaker || p.name) || [];
   console.log(`\n[🎯 V58.0 PROOF-OF-EFFECT] ═══════════════════════════════════════`);
