@@ -32,6 +32,7 @@ import { detectVIPsFromNews, type VIPParticipant } from '../services/characterOr
 import { getMarketData, checkOutperformance, isSurging } from '../services/marketWatcher.js';
 import { storage } from '../storage.js';
 import { enforcePingPongTurns } from '../utils/v49PingPongGuard.js';
+import PQueue from 'p-queue';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 🏓 V49.0: SUMMON "SNL 핑퐁 배틀" - Attack-Logic-Chain
@@ -4184,6 +4185,54 @@ export function normalizeUrl(url: string): string {
   }
 }
 
+// 🎯 V57.2: Redirect Follow로 최종 URL 확인 (타임아웃 + 동시성 제한)
+const urlResolveQueue = new PQueue({ concurrency: 3 }); // 동시성 3개 제한
+
+export async function resolveFinalUrl(url: string, timeoutMs: number = 2500): Promise<{
+  finalUrl: string;
+  ok: boolean;
+  redirectedToSection: boolean;
+  error?: string;
+}> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  
+  try {
+    const response = await fetch(url, {
+      method: 'HEAD', // HEAD가 더 빠름
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; LoBo/1.0; +https://lobo.ai)'
+      }
+    });
+    
+    clearTimeout(timeoutId);
+    
+    const finalUrl = response.url || url;
+    
+    // 최종 URL이 섹션/홈으로 리다이렉트되었는지 확인
+    const sectionCheck = isLikelySectionPage(finalUrl);
+    
+    return {
+      finalUrl,
+      ok: response.ok,
+      redirectedToSection: sectionCheck.isSection,
+      error: undefined
+    };
+  } catch (err: any) {
+    clearTimeout(timeoutId);
+    
+    const isTimeout = err.name === 'AbortError';
+    return {
+      finalUrl: url, // 실패 시 원본 URL 유지
+      ok: false,
+      redirectedToSection: false,
+      error: isTimeout ? 'timeout' : (err.message || 'unknown')
+    };
+  }
+}
+
 // 🎯 V57.1: 링크 품질 게이트 - 섹션/홈 페이지 감지 휴리스틱
 export function isLikelySectionPage(url: string): { isSection: boolean; reason?: string } {
   try {
@@ -4329,6 +4378,124 @@ function extractSourceFromUrl(url: string): string {
   } catch {
     return 'unknown';
   }
+}
+
+// 🎯 V57.2: 비동기 FullCatalog 생성 (Redirect Follow + 동시성 제한)
+// 선택적으로 URL 검증을 수행하여 리다이렉트된 섹션 페이지 제외
+export async function createFullCatalogAsync(
+  searchResults: any[], 
+  deltaGeneration: number = 0,
+  options: { validateUrls?: boolean; timeoutMs?: number } = {}
+): Promise<FullCatalogEntry[]> {
+  const { validateUrls = true, timeoutMs = 2500 } = options;
+  const MAX_FULL_CATALOG = 10;
+  const seenCanonicalUrls = new Set<string>();
+  const candidateResults: any[] = [];
+  
+  // 1차: 휴리스틱 필터링 (빠름)
+  for (const r of searchResults) {
+    const rawUrl = r.url || '';
+    const canonicalUrl = normalizeUrl(rawUrl);
+    
+    // V57.1: 휴리스틱 섹션 페이지 제외
+    const sectionCheck = isLikelySectionPage(rawUrl);
+    if (sectionCheck.isSection) {
+      console.log(`[🚫 V57.1] Skipping section/home page: ${rawUrl} (reason: ${sectionCheck.reason})`);
+      continue;
+    }
+    
+    // 중복 제거
+    if (seenCanonicalUrls.has(canonicalUrl)) {
+      console.log(`[🎯 V57.0] Skipping duplicate URL: ${canonicalUrl}`);
+      continue;
+    }
+    seenCanonicalUrls.add(canonicalUrl);
+    
+    candidateResults.push({ ...r, canonicalUrl });
+    
+    // 여유분 확보 (URL 검증 실패 대비)
+    if (candidateResults.length >= MAX_FULL_CATALOG + 5) break;
+  }
+  
+  // 2차: URL 검증 (선택적, 동시성 제한)
+  if (validateUrls && candidateResults.length > 0) {
+    console.log(`[🔗 V57.2] Validating ${candidateResults.length} URLs with redirect follow...`);
+    
+    const validationResults = await Promise.all(
+      candidateResults.map(r => 
+        urlResolveQueue.add(async () => {
+          const result = await resolveFinalUrl(r.url, timeoutMs);
+          return { ...r, urlValidation: result };
+        })
+      )
+    );
+    
+    // 리다이렉트된 섹션 페이지 제외
+    const validResults = validationResults.filter(r => {
+      if (!r) return false;
+      if (r.urlValidation?.redirectedToSection) {
+        console.log(`[🚫 V57.2] Redirected to section: ${r.url} → ${r.urlValidation.finalUrl}`);
+        return false;
+      }
+      if (r.urlValidation?.error) {
+        console.log(`[⚠️ V57.2] URL validation failed: ${r.url} (${r.urlValidation.error})`);
+        // 에러 시에도 포함 (휴리스틱 통과했으므로)
+      }
+      return true;
+    });
+    
+    // 최종 FullCatalog 생성
+    const dedupedResults: FullCatalogEntry[] = [];
+    let idCounter = 1;
+    
+    for (const r of validResults) {
+      if (dedupedResults.length >= MAX_FULL_CATALOG) break;
+      if (!r) continue;
+      
+      dedupedResults.push({
+        id: deltaGeneration === 0 ? idCounter++ : -1,
+        title: r.title || '',
+        url: r.urlValidation?.finalUrl || r.url || '',
+        canonicalUrl: r.canonicalUrl,
+        snippet: r.snippet || '',
+        source: r.source || extractSourceFromUrl(r.url || ''),
+        publishedAt: r.publishedTime || r.publishedAt || null,
+        trustTier: classifyTrustTier(r.source || '', r.url || ''),
+        stanceTag: 'neutral' as const,
+        relevanceScore: r.relevanceScore || 80,
+        deltaGeneration,
+        fetchedAt: new Date().toISOString()
+      });
+    }
+    
+    console.log(`[✅ V57.2] Created FullCatalog with ${dedupedResults.length} validated entries`);
+    return dedupedResults;
+  }
+  
+  // URL 검증 없이 동기 방식으로 처리
+  const dedupedResults: FullCatalogEntry[] = [];
+  let idCounter = 1;
+  
+  for (const r of candidateResults) {
+    if (dedupedResults.length >= MAX_FULL_CATALOG) break;
+    
+    dedupedResults.push({
+      id: deltaGeneration === 0 ? idCounter++ : -1,
+      title: r.title || '',
+      url: r.url || '',
+      canonicalUrl: r.canonicalUrl,
+      snippet: r.snippet || '',
+      source: r.source || extractSourceFromUrl(r.url || ''),
+      publishedAt: r.publishedTime || r.publishedAt || null,
+      trustTier: classifyTrustTier(r.source || '', r.url || ''),
+      stanceTag: 'neutral' as const,
+      relevanceScore: r.relevanceScore || 80,
+      deltaGeneration,
+      fetchedAt: new Date().toISOString()
+    });
+  }
+  
+  return dedupedResults;
 }
 
 // 🎯 Step 74 + V10.1: 발언 유형 메타데이터 (Grounded vs Inferred)
