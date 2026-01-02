@@ -139,6 +139,53 @@ function generateFallbackPerspectives(
 }
 
 /**
+ * 🎯 V58.1: Generate slot-specific fallback perspectives for missing categories
+ */
+function generateSlotSpecificFallbacks(
+  userQuestion: string,
+  missingSlots: string[]
+): PerspectiveDialogue[] {
+  const isKorean = /[\uAC00-\uD7AF]/.test(userQuestion);
+  const fallbacks: PerspectiveDialogue[] = [];
+  
+  const slotTemplates: Record<string, { ko: PerspectiveDialogue; en: PerspectiveDialogue }> = {
+    regulator: {
+      ko: { name: '규제기관 관계자', role: 'Regulator / Government', dialogue: '[V58.1 추론] 제도적 감독과 정책 개선 관점에서 검토가 필요합니다.' },
+      en: { name: 'Regulatory Official', role: 'Government Regulator', dialogue: '[V58.1 inferred] Regulatory oversight and policy considerations are essential.' }
+    },
+    platform: {
+      ko: { name: '플랫폼/기업 대변인', role: 'Platform / Company', dialogue: '[V58.1 추론] 기업 입장에서의 정책과 대응 방안입니다.' },
+      en: { name: 'Platform Spokesperson', role: 'Platform / Company', dialogue: '[V58.1 inferred] The corporate perspective and response strategy.' }
+    },
+    expert: {
+      ko: { name: '법률 전문가', role: 'Legal Expert / 변호사', dialogue: '[V58.1 추론] 법적 쟁점과 판례를 종합적으로 검토해야 합니다.' },
+      en: { name: 'Legal Expert', role: 'Attorney / Policy Analyst', dialogue: '[V58.1 inferred] Legal considerations and precedents require examination.' }
+    },
+    victim: {
+      ko: { name: '피해자 측 대리인', role: 'Victim Advocate', dialogue: '[V58.1 추론] 피해 당사자의 권리 보호가 우선입니다.' },
+      en: { name: 'Victim Representative', role: 'Victim Advocate', dialogue: '[V58.1 inferred] Protection of affected parties is paramount.' }
+    },
+    industry: {
+      ko: { name: '업계 관계자', role: 'Industry Insider', dialogue: '[V58.1 추론] 업계 관행과 구조적 문제를 함께 봐야 합니다.' },
+      en: { name: 'Industry Representative', role: 'Industry Insider', dialogue: '[V58.1 inferred] Industry practices and structural issues need examination.' }
+    },
+    public: {
+      ko: { name: '시민단체 대표', role: 'Public Opinion / NGO', dialogue: '[V58.1 추론] 대중의 권익과 사회적 영향을 고려해야 합니다.' },
+      en: { name: 'Public Advocate', role: 'Public Opinion / NGO', dialogue: '[V58.1 inferred] Public interest and societal impact must be weighed.' }
+    }
+  };
+  
+  for (const slot of missingSlots) {
+    const template = slotTemplates[slot];
+    if (template) {
+      fallbacks.push(isKorean ? template.ko : template.en);
+    }
+  }
+  
+  return fallbacks;
+}
+
+/**
  * 🏛️ One-Shot Adaptive RAG Architecture
  * 
  * 목표: 1 Search + 1 LLM Call로 모든 것을 생성
@@ -437,27 +484,95 @@ Generate the complete response as a JSON object following the schema above.`;
       console.log(`[🎯 V58.1 PERSPECTIVE] TRACE_ID=${traceId} validated=${validation.isValid ? 'PASS' : 'FAIL'} reason=${validation.reason}`);
       console.log(`[🎯 V58.1 PERSPECTIVE] TRACE_ID=${traceId} slots_found=[${validation.slotsFound.join(',')}] slots_missing=[${validation.slotsMissing.join(',')}]`);
       
-      // Step 2: If validation fails and this is first attempt, trigger retry
-      if (!validation.isValid && attempt < MAX_REGENERATION_ATTEMPTS) {
-        console.log(`[🔄 V58.1 RETRY] TRACE_ID=${traceId} Retrying with enhanced perspectives prompt...`);
-        continue; // Will retry with same prompts (for now - could enhance prompt here)
-      }
-      
-      // Step 3: Apply deterministic fallback if still insufficient
+      // Step 2: Iterative remediation loop until PASS or max iterations
       let perspectiveSource = 'LLM';
-      if (validation.dedupedCount < MIN_PERSPECTIVES) {
-        const fallbacks = generateFallbackPerspectives(userQuestion, response.perspectives, MIN_PERSPECTIVES);
-        if (fallbacks.length > 0) {
-          response.perspectives.push(...fallbacks);
-          perspectiveSource = 'LLM+FALLBACK';
-          console.log(`[🛡️ V58.1 FALLBACK] TRACE_ID=${traceId} Added ${fallbacks.length} fallback perspectives: [${fallbacks.map(f => f.name).join(', ')}]`);
+      let currentValidation = validation;
+      const MAX_REMEDIATION_ITERATIONS = 3;
+      
+      for (let remediationIter = 0; remediationIter < MAX_REMEDIATION_ITERATIONS && !currentValidation.isValid; remediationIter++) {
+        perspectiveSource = 'LLM+FALLBACK';
+        console.log(`[🔧 V58.1 REMEDIATION] TRACE_ID=${traceId} iteration=${remediationIter + 1} reason=${currentValidation.reason}`);
+        
+        // Remediation by failure type
+        if (currentValidation.reason === 'generic_names_only') {
+          console.log(`[🛡️ V58.1 GENERIC-FIX] TRACE_ID=${traceId} Replacing generic-only perspectives...`);
+          response.perspectives = generateFallbackPerspectives(userQuestion, [], MIN_PERSPECTIVES);
         }
-      } else if (!validation.isValid && attempt >= MAX_REGENERATION_ATTEMPTS) {
-        perspectiveSource = 'RETRY';
+        
+        if (currentValidation.dedupedCount < MIN_PERSPECTIVES) {
+          const fallbacks = generateFallbackPerspectives(userQuestion, response.perspectives, MIN_PERSPECTIVES);
+          if (fallbacks.length > 0) {
+            response.perspectives.push(...fallbacks);
+            console.log(`[🛡️ V58.1 COUNT-FIX] TRACE_ID=${traceId} Added ${fallbacks.length} fallbacks`);
+          }
+        }
+        
+        if (currentValidation.slotsMissing.length > 0 && currentValidation.slotsFound.length < 3) {
+          console.log(`[🛡️ V58.1 SLOT-FIX] TRACE_ID=${traceId} Adding slots: [${currentValidation.slotsMissing.join(', ')}]`);
+          const slotFallbacks = generateSlotSpecificFallbacks(userQuestion, currentValidation.slotsMissing);
+          const existingNames = new Set(response.perspectives.map(p => p.name.toLowerCase()));
+          response.perspectives.push(...slotFallbacks.filter(f => !existingNames.has(f.name.toLowerCase())));
+        }
+        
+        // Force-fill to reach minimum count
+        if (response.perspectives.length < MIN_PERSPECTIVES) {
+          const needed = MIN_PERSPECTIVES - response.perspectives.length;
+          console.log(`[🛡️ V58.1 FORCE-FILL] TRACE_ID=${traceId} Adding ${needed} more...`);
+          
+          const isKorean = /[\uAC00-\uD7AF]/.test(userQuestion);
+          const emergencyFallbacks: PerspectiveDialogue[] = isKorean ? [
+            { name: '미디어 평론가', role: 'Media Critic / 언론분석가', dialogue: '[V58.1 추론] 미디어 보도의 관점에서 분석이 필요합니다.' },
+            { name: '학계 연구자', role: 'Academic Researcher / 교수', dialogue: '[V58.1 추론] 학술적 관점에서 사안을 검토해야 합니다.' },
+            { name: '소비자 대표', role: 'Consumer Advocate / 시민단체', dialogue: '[V58.1 추론] 소비자/이용자 권익 보호 관점입니다.' },
+            { name: '정책연구원', role: 'Policy Researcher / 싱크탱크', dialogue: '[V58.1 추론] 정책적 함의와 제도 개선 방향을 검토해야 합니다.' },
+            { name: '현장 관계자', role: 'Field Expert / 실무자', dialogue: '[V58.1 추론] 현장 경험에 기반한 실질적 의견입니다.' },
+          ] : [
+            { name: 'Media Analyst', role: 'Media Critic', dialogue: '[V58.1 inferred] A media perspective analysis is needed.' },
+            { name: 'Academic Researcher', role: 'Scholar / Professor', dialogue: '[V58.1 inferred] An academic examination of this issue is warranted.' },
+            { name: 'Consumer Advocate', role: 'Consumer Rights / NGO', dialogue: '[V58.1 inferred] Consumer and user rights must be considered.' },
+            { name: 'Policy Researcher', role: 'Think Tank Analyst', dialogue: '[V58.1 inferred] Policy implications and institutional reforms need review.' },
+            { name: 'Field Expert', role: 'Practitioner', dialogue: '[V58.1 inferred] Practical insights from field experience.' },
+          ];
+          
+          const existingNames = new Set(response.perspectives.map(p => p.name.toLowerCase()));
+          const available = emergencyFallbacks.filter(f => !existingNames.has(f.name.toLowerCase()));
+          response.perspectives.push(...available.slice(0, needed));
+        }
+        
+        // Re-validate after remediation
+        currentValidation = validatePerspectives(response.perspectives);
+        console.log(`[🎯 V58.1 REVALIDATE] TRACE_ID=${traceId} iter=${remediationIter + 1} count=${currentValidation.dedupedCount} valid=${currentValidation.isValid ? 'PASS' : 'FAIL'} reason=${currentValidation.reason}`);
       }
       
       // Final count log
-      console.log(`[🎯 V58.1 PERSPECTIVE] TRACE_ID=${traceId} final_count=${response.perspectives.length} source=${perspectiveSource}`);
+      console.log(`[🎯 V58.1 PERSPECTIVE] TRACE_ID=${traceId} final_count=${response.perspectives.length} source=${perspectiveSource} final_valid=${currentValidation.isValid}`);
+      
+      // Final guard: If still invalid after max remediation, force compliance
+      if (!currentValidation.isValid) {
+        console.log(`[⚠️ V58.1 FINAL-GUARD] TRACE_ID=${traceId} Still invalid after remediation. Force applying all missing slots...`);
+        
+        // Ultimate fallback: Add ALL slot fallbacks to ensure compliance
+        const allSlotFallbacks = generateSlotSpecificFallbacks(userQuestion, Object.keys(SLOT_CATEGORIES));
+        const existingNames = new Set(response.perspectives.map(p => p.name.toLowerCase()));
+        const newFallbacks = allSlotFallbacks.filter(f => !existingNames.has(f.name.toLowerCase()));
+        response.perspectives.push(...newFallbacks);
+        
+        // Update validation state
+        currentValidation = validatePerspectives(response.perspectives);
+        console.log(`[🎯 V58.1 FINAL-GUARD] TRACE_ID=${traceId} After ultimate fallback: count=${currentValidation.dedupedCount} valid=${currentValidation.isValid}`);
+        
+        // If STILL failing, throw error to trigger retry
+        if (!currentValidation.isValid && attempt < MAX_REGENERATION_ATTEMPTS) {
+          console.log(`[🔄 V58.1 RETRY] TRACE_ID=${traceId} Triggering regeneration due to persistent validation failure...`);
+          continue; // Retry LLM generation
+        }
+        
+        // Last resort: If still failing on final attempt, throw error
+        if (!currentValidation.isValid) {
+          console.error(`[❌ V58.1 CRITICAL] TRACE_ID=${traceId} Failed to meet V58.1 requirements after all remediation. reason=${currentValidation.reason}`);
+          throw new Error(`V58.1 perspectives validation failed: ${currentValidation.reason}`);
+        }
+      }
       // ============================================================
 
       // ✅ Runtime Validation: Systemic Critic 및 main_answer Architect 검증
