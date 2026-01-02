@@ -6296,13 +6296,18 @@ export async function setupDocumentFix(app: Express) {
         console.log(`[🎯 Step 230] Injected ${cachedSuggestedQuestions.length} suggestedQuestions into API response`);
       }
       
-      // 🎯 V55.3: groupChat 메타데이터에서 anchorTeaser 가져와 첫 번째 메시지에 주입
+      // 🎯 V57.0: groupChat 메타데이터에서 anchorTeaser + fullCatalog 가져와 첫 번째 메시지에 주입
       const groupChatMeta = (groupChat?.metadata as any) || {};
-      if (groupChatMeta.anchorTeaser && messagesWithDetails.length > 0) {
-        (messagesWithDetails[0] as any)._anchorTeaser = groupChatMeta.anchorTeaser;
+      if (messagesWithDetails.length > 0) {
+        if (groupChatMeta.anchorTeaser) {
+          (messagesWithDetails[0] as any)._anchorTeaser = groupChatMeta.anchorTeaser;
+        }
         (messagesWithDetails[0] as any)._sourcesCatalog = groupChatMeta.sourcesCatalog || [];
+        (messagesWithDetails[0] as any)._fullCatalog = groupChatMeta.fullCatalog || []; // 🎯 V57.0: FullCatalog 주입
         (messagesWithDetails[0] as any)._isSimulation = groupChatMeta.isSimulation || false;
-        console.log(`[🎯 V55.3] Injected anchorTeaser into API response: "${groupChatMeta.anchorTeaser.substring(0, 50)}..."`);
+        if (groupChatMeta.anchorTeaser || groupChatMeta.fullCatalog?.length > 0) {
+          console.log(`[🎯 V57.0] Injected anchorTeaser + fullCatalog(${groupChatMeta.fullCatalog?.length || 0}개) into API response`);
+        }
       }
       
       res.json(messagesWithDetails);
@@ -8495,30 +8500,33 @@ export async function setupDocumentFix(app: Express) {
             });
           }
           
-          // 🎯 V10.1: 논쟁 배경 설명 (anchorTeaser) + 소스 카탈로그 SSE 전달
-          if (debateScenario.anchorTeaser || debateScenario.sourcesCatalog) {
-            console.log(`[📋 V10.1] Broadcasting anchor teaser: "${(debateScenario.anchorTeaser || '').substring(0, 50)}...", sourcesCatalog: ${debateScenario.sourcesCatalog?.length || 0}개`);
+          // 🎯 V57.0: 논쟁 배경 설명 (anchorTeaser) + 소스 카탈로그 + FullCatalog SSE 전달
+          if (debateScenario.anchorTeaser || debateScenario.sourcesCatalog || debateScenario.fullCatalog) {
+            console.log(`[📋 V57.0] Broadcasting anchor teaser: "${(debateScenario.anchorTeaser || '').substring(0, 50)}...", fullCatalog: ${debateScenario.fullCatalog?.length || 0}개`);
             broadcastGroupChatStatus(groupChat.id, 'anchor_teaser', {
               anchorTeaser: debateScenario.anchorTeaser || '',
               sourcesCatalog: debateScenario.sourcesCatalog || [],
+              fullCatalog: debateScenario.fullCatalog || [], // 🎯 V57.0: FullCatalog 추가
               isSimulation: debateScenario.isSimulation || false,
               groupChatId: groupChat.id
             });
             
-            // 🎯 V55.3: anchorTeaser를 groupChat 메타데이터에 저장 (SSE 실패 시 HTTP fallback용)
+            // 🎯 V57.0: anchorTeaser + fullCatalog를 groupChat 메타데이터에 저장 (SSE 실패 시 HTTP fallback용)
             try {
-              const currentMeta = groupChat.metadata || {};
+              const currentMeta = (groupChat.metadata as any) || {};
               await storage.updateGroupChat(groupChat.id, {
                 metadata: {
                   ...currentMeta,
                   anchorTeaser: debateScenario.anchorTeaser || '',
                   sourcesCatalog: debateScenario.sourcesCatalog || [],
-                  isSimulation: debateScenario.isSimulation || false
+                  fullCatalog: debateScenario.fullCatalog || [], // 🎯 V57.0: FullCatalog 저장
+                  isSimulation: debateScenario.isSimulation || false,
+                  lastDeltaGeneration: 0 // 초기 세대
                 }
               });
-              console.log(`[📋 V55.3] anchorTeaser saved to groupChat metadata`);
+              console.log(`[📋 V57.0] anchorTeaser + fullCatalog(${debateScenario.fullCatalog?.length || 0}개) saved to groupChat metadata`);
             } catch (metaError) {
-              console.error(`[⚠️ V55.3] Failed to save anchorTeaser to metadata:`, metaError);
+              console.error(`[⚠️ V57.0] Failed to save metadata:`, metaError);
             }
           }
           

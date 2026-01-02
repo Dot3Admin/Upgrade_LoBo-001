@@ -4126,13 +4126,132 @@ export interface GroundingSupport {
   chunkIndices: number[];
 }
 
-// 🎯 V10.1: 소스 카탈로그 엔트리 (서버가 정한 [1]~[8] 순서 고정)
+// 🎯 V10.1: 소스 카탈로그 엔트리 (서버가 정한 [1]~[8] 순서 고정) - 레거시 호환
 export interface SourceCatalogEntry {
   id: number;           // 1~8 인덱스 (불변)
   title: string;        // 기사/문서 제목
   url: string;          // 원본 URL
   snippet?: string;     // 발췌 텍스트
   personaTag?: string;  // 인물 성향 참고 시 태그 (예: "일론 머스크 인터뷰")
+}
+
+// 🎯 V57.0 FullCatalog: 대화 단위 소스 카탈로그 (초기 1~10, delta 11~N)
+export interface FullCatalogEntry {
+  id: number;                // 1~N (초기 1~10, delta 11~N)
+  title: string;
+  url: string;
+  canonicalUrl: string;      // 정규화된 URL (http/https, www, utm 등 제거)
+  snippet: string;
+  source: string;            // 매체명
+  publishedAt: string | null;
+  trustTier: 1 | 2 | 3 | 4;  // 1=공식, 2=메이저, 3=전문, 4=커뮤니티
+  stanceTag: 'pro' | 'con' | 'neutral' | 'factcheck';
+  relevanceScore: number;    // 0~100
+  deltaGeneration: number;   // 0=초기, 1+=DELTASEARCH
+  fetchedAt: string;
+}
+
+// 🎯 V57.0: URL 정규화 함수 (중복 제거 및 매핑용)
+export function normalizeUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    
+    // 1. http → https 통일
+    parsed.protocol = 'https:';
+    
+    // 2. www, m. 제거
+    parsed.hostname = parsed.hostname.replace(/^www\./, '').replace(/^m\./, '');
+    
+    // 3. trailing slash 제거
+    parsed.pathname = parsed.pathname.replace(/\/$/, '');
+    
+    // 4. AMP 변형 정규화
+    parsed.pathname = parsed.pathname
+      .replace(/\/amp\/?$/, '')
+      .replace(/\.amp\.html$/, '.html')
+      .replace(/\/amp\//, '/');
+    
+    // 5. hash fragment 제거
+    parsed.hash = '';
+    
+    // 6. utm/tracking params 제거
+    const REMOVE_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'ref', 'fbclid', 'gclid'];
+    REMOVE_PARAMS.forEach(p => parsed.searchParams.delete(p));
+    
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
+
+// 🎯 V57.0: TrustTier 분류 함수
+export function classifyTrustTier(source: string, url: string): 1 | 2 | 3 | 4 {
+  const lowerSource = source.toLowerCase();
+  const lowerUrl = url.toLowerCase();
+  
+  // Tier 1: 공식 소스 (정부, 공식 기관)
+  const tier1Patterns = ['.gov', '.go.kr', 'whitehouse', 'assembly', 'mofa', 'mof.go', 'bok.or.kr'];
+  if (tier1Patterns.some(p => lowerUrl.includes(p))) return 1;
+  
+  // Tier 2: 메이저 언론
+  const tier2Sources = ['reuters', 'ap news', 'afp', 'bbc', 'cnn', 'nyt', 'wsj', 'ft', 'bloomberg', 
+    '연합뉴스', 'yonhap', '조선일보', '중앙일보', '동아일보', 'kbs', 'mbc', 'sbs', 'jtbc'];
+  if (tier2Sources.some(s => lowerSource.includes(s) || lowerUrl.includes(s))) return 2;
+  
+  // Tier 4: 커뮤니티
+  const tier4Patterns = ['dcinside', 'reddit', 'twitter', 'x.com', 'facebook', 'instagram', 'naver.com/cafe', 'blog.'];
+  if (tier4Patterns.some(p => lowerUrl.includes(p))) return 4;
+  
+  // Tier 3: 전문 매체 (기본값)
+  return 3;
+}
+
+// 🎯 V57.0: 검색 결과 → FullCatalogEntry 변환 (canonicalUrl 기반 중복 제거 포함)
+export function createFullCatalog(searchResults: any[], deltaGeneration: number = 0): FullCatalogEntry[] {
+  const MAX_FULL_CATALOG = 10;
+  const seenCanonicalUrls = new Set<string>();
+  const dedupedResults: FullCatalogEntry[] = [];
+  let idCounter = 1;
+  
+  for (const r of searchResults) {
+    if (dedupedResults.length >= MAX_FULL_CATALOG) break;
+    
+    const canonicalUrl = normalizeUrl(r.url || '');
+    
+    // 🎯 V57.0: canonicalUrl 기반 중복 제거
+    if (seenCanonicalUrls.has(canonicalUrl)) {
+      console.log(`[🎯 V57.0] Skipping duplicate URL: ${canonicalUrl}`);
+      continue;
+    }
+    seenCanonicalUrls.add(canonicalUrl);
+    
+    dedupedResults.push({
+      id: deltaGeneration === 0 ? idCounter++ : -1, // delta일 경우 나중에 ID 할당
+      title: r.title || '',
+      url: r.url || '',
+      canonicalUrl,
+      snippet: r.snippet || '',
+      source: r.source || extractSourceFromUrl(r.url || ''),
+      publishedAt: r.publishedTime || r.publishedAt || null,
+      trustTier: classifyTrustTier(r.source || '', r.url || ''),
+      stanceTag: 'neutral' as const,
+      relevanceScore: r.relevanceScore || 80,
+      deltaGeneration,
+      fetchedAt: new Date().toISOString()
+    });
+  }
+  
+  return dedupedResults;
+}
+
+// 헬퍼: URL에서 소스명 추출
+function extractSourceFromUrl(url: string): string {
+  try {
+    const hostname = new URL(url).hostname.replace(/^www\./, '').replace(/^m\./, '');
+    return hostname.split('.')[0];
+  } catch {
+    return 'unknown';
+  }
 }
 
 // 🎯 Step 74 + V10.1: 발언 유형 메타데이터 (Grounded vs Inferred)
@@ -4207,8 +4326,10 @@ export interface DebateScenario {
   objectiveSummary?: string;
   // 🎯 V10.1: 논쟁 배경 설명 (≥3문장, 지식 가이드 역할)
   anchorTeaser?: string;
-  // 🎯 V10.1: 서버가 정한 [1]~[8] 소스 카탈로그 (순서 불변)
+  // 🎯 V10.1: 서버가 정한 [1]~[10] 소스 카탈로그 (순서 불변) - 레거시 호환
   sourcesCatalog?: SourceCatalogEntry[];
+  // 🎯 V57.0: FullCatalog (확장된 메타데이터, 초기 1~10, delta 11~N)
+  fullCatalog?: FullCatalogEntry[];
   // 🎯 V10.1: 가상 시나리오 여부 (true면 모든 턴 Inferred 강제)
   isSimulation?: boolean;
   // 🎯 V10.7: 실제 발언자 목록 (cast 중 isActive=true인 인물들)
@@ -7075,7 +7196,7 @@ export async function generateDebateScenario(
   console.log(`[🔍 Step 95] Custom Search API 시작: "${actualSearchQuery.substring(0, 50)}..."`);
   
   // 🎯 V10.3: 시뮬레이션이면 동적 검색어로 검색, 아니면 기존 쿼리
-  const MAX_CITATION_SOURCES = 8;
+  const MAX_CITATION_SOURCES = 10; // 🎯 V57.0: 8 → 10 확장 (GCS API 최대치)
   let rawSearchResults: any[] = [];
   
   if (isV103Simulation && searchQueries.length > 0) {
@@ -8497,7 +8618,7 @@ Turn4 (SpeakerB): final attack |||
       }
     }
     
-    // 🎯 V10.1: sourcesCatalog 생성 (서버가 정한 [1]~[8] 순서 고정)
+    // 🎯 V10.1: sourcesCatalog 생성 (서버가 정한 [1]~[10] 순서 고정) - 레거시 호환
     const sourcesCatalog: SourceCatalogEntry[] = searchResults.slice(0, MAX_CITATION_SOURCES).map((r, i) => ({
       id: i + 1, // 1-based 인덱스 (불변)
       title: r.title || '',
@@ -8506,6 +8627,10 @@ Turn4 (SpeakerB): final attack |||
       personaTag: undefined // 인물 성향 태그 (추후 설정)
     }));
     console.log(`[🎯 V10.1] SourcesCatalog 생성: ${sourcesCatalog.length}개 (순서 불변)`);
+    
+    // 🎯 V57.0: FullCatalog 생성 (확장된 메타데이터 포함)
+    const fullCatalog: FullCatalogEntry[] = createFullCatalog(searchResults, 0);
+    console.log(`[🎯 V57.0] FullCatalog 생성: ${fullCatalog.length}개 (id: 1~${fullCatalog.length})`);
     
     // ═══════════════════════════════════════════════════════════════════════════════
     // 🎯 V10.5: 당사자 중심 대립 토론 시스템 (Core Persona Extraction + Conflict Definition)
@@ -8766,6 +8891,7 @@ Turn4 (SpeakerB): final attack |||
       // 🎯 V10.1: 새 필드 추가
       anchorTeaser,
       sourcesCatalog,
+      fullCatalog, // 🎯 V57.0: FullCatalog (확장된 메타데이터)
       isSimulation,
       // 🎯 V10.7: 실제 발언자 목록 (링 위에 올라간 2명)
       activeSpeakers

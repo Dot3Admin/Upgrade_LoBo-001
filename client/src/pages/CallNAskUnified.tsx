@@ -1201,8 +1201,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [objectiveSummary, setObjectiveSummary] = useState<string | null>(null);
   // 🎯 V10.1: 논쟁 배경 설명 (anchorTeaser)
   const [anchorTeaser, setAnchorTeaser] = useState<string | null>(null);
-  // 🎯 V10.1: 서버 제공 sourcesCatalog (순서 불변)
+  // 🎯 V10.1: 서버 제공 sourcesCatalog (순서 불변) - 레거시 호환
   const [sourcesCatalog, setSourcesCatalog] = useState<Array<{id: number; title: string; url: string; snippet?: string; personaTag?: string}>>([]);
+  // 🎯 V57.0: FullCatalog (확장된 메타데이터, 단일 SourceOfTruth)
+  const [fullCatalog, setFullCatalog] = useState<Array<{id: number; title: string; url: string; snippet?: string; canonicalUrl?: string; trustTier?: string; deltaGeneration?: number; fetchedAt?: string}>>([]);
   // 🎯 V10.1: 가상 시나리오 여부
   const [isSimulation, setIsSimulation] = useState<boolean>(false);
   // 🎯 Step 160: 추천 질문 수신 시점 추적 (grace period용)
@@ -1473,13 +1475,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     };
   }, []);
   
-  // 🎯 V10.1: 논쟁 배경 설명 (anchorTeaser) SSE 이벤트 수신 리스너
+  // 🎯 V57.0: 논쟁 배경 설명 (anchorTeaser) + FullCatalog SSE 이벤트 수신 리스너
   useEffect(() => {
     const handleAnchorTeaser = (e: CustomEvent<{
       status: string;
       groupChatId: number;
       anchorTeaser?: string;
       sourcesCatalog?: Array<{id: number; title: string; url: string; snippet?: string; personaTag?: string}>;
+      fullCatalog?: Array<{id: number; title: string; url: string; snippet?: string; canonicalUrl?: string; trustTier?: string; deltaGeneration?: number; fetchedAt?: string}>;
       isSimulation?: boolean;
     }>) => {
       // 'anchor_teaser' 상태 이벤트만 처리
@@ -1490,26 +1493,32 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       // 다른 대화방의 이벤트는 무시
       if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
-        console.log(`[📋 V10.1] Skipping anchor_teaser for different groupChat: event=${eventGroupChatId}, current=${currentGroupChatId}`);
+        console.log(`[📋 V57.0] Skipping anchor_teaser for different groupChat: event=${eventGroupChatId}, current=${currentGroupChatId}`);
         return;
       }
       
       // anchorTeaser 설정
       const trimmedTeaser = e.detail.anchorTeaser?.trim();
       if (trimmedTeaser && trimmedTeaser.length > 0) {
-        console.log(`[📋 V10.1] Received anchor teaser: "${trimmedTeaser.substring(0, 50)}..."`);
+        console.log(`[📋 V57.0] Received anchor teaser: "${trimmedTeaser.substring(0, 50)}..."`);
         setAnchorTeaser(trimmedTeaser);
       }
       
-      // sourcesCatalog 설정 (순서 불변)
+      // sourcesCatalog 설정 (순서 불변) - 레거시 호환
       if (e.detail.sourcesCatalog && e.detail.sourcesCatalog.length > 0) {
-        console.log(`[📋 V10.1] Received sourcesCatalog: ${e.detail.sourcesCatalog.length}개`);
+        console.log(`[📋 V57.0] Received sourcesCatalog: ${e.detail.sourcesCatalog.length}개`);
         setSourcesCatalog(e.detail.sourcesCatalog);
+      }
+      
+      // 🎯 V57.0: fullCatalog 설정 (단일 SourceOfTruth)
+      if (e.detail.fullCatalog && e.detail.fullCatalog.length > 0) {
+        console.log(`[📋 V57.0] Received fullCatalog: ${e.detail.fullCatalog.length}개`);
+        setFullCatalog(e.detail.fullCatalog);
       }
       
       // isSimulation 설정
       if (e.detail.isSimulation !== undefined) {
-        console.log(`[📋 V10.1] Received isSimulation: ${e.detail.isSimulation}`);
+        console.log(`[📋 V57.0] Received isSimulation: ${e.detail.isSimulation}`);
         setIsSimulation(e.detail.isSimulation);
       }
     };
@@ -2951,21 +2960,28 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }
     }
     
-    // 🎯 V55.3: anchorTeaser 복원 (SSE 실패 시 HTTP fallback)
+    // 🎯 V57.0: anchorTeaser + fullCatalog 복원 (SSE 실패 시 HTTP fallback)
     if (firstMessage?._anchorTeaser && !anchorTeaser) {
       const httpAnchorTeaser = firstMessage._anchorTeaser as string;
       if (httpAnchorTeaser && httpAnchorTeaser.length > 0) {
-        console.log(`[🎯 V55.3] Applying anchorTeaser from HTTP fallback: "${httpAnchorTeaser.substring(0, 50)}..."`);
+        console.log(`[🎯 V57.0] Applying anchorTeaser from HTTP fallback: "${httpAnchorTeaser.substring(0, 50)}..."`);
         setAnchorTeaser(httpAnchorTeaser);
-        
-        // sourcesCatalog도 함께 복원
-        if (firstMessage._sourcesCatalog && Array.isArray(firstMessage._sourcesCatalog)) {
-          setSourcesCatalog(firstMessage._sourcesCatalog);
-        }
-        if (firstMessage._isSimulation !== undefined) {
-          setIsSimulation(!!firstMessage._isSimulation);
-        }
       }
+    }
+    
+    // sourcesCatalog 복원 (레거시 호환)
+    if (firstMessage._sourcesCatalog && Array.isArray(firstMessage._sourcesCatalog)) {
+      setSourcesCatalog(firstMessage._sourcesCatalog);
+    }
+    
+    // 🎯 V57.0: fullCatalog 복원 (단일 SourceOfTruth)
+    if (firstMessage._fullCatalog && Array.isArray(firstMessage._fullCatalog)) {
+      console.log(`[🎯 V57.0] Applying fullCatalog from HTTP fallback: ${firstMessage._fullCatalog.length}개`);
+      setFullCatalog(firstMessage._fullCatalog);
+    }
+    
+    if (firstMessage._isSimulation !== undefined) {
+      setIsSimulation(!!firstMessage._isSimulation);
     }
     
     // 가장 최근 AI 메시지의 analysisResult에서 동적 질문 정보 추출
@@ -6498,15 +6514,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 return [];
               });
               
-              // 🔧 V32.5: sourcesCatalog를 SourceChunk 형식으로 변환 (fallback용)
-              const catalogAsChunks: SourceChunk[] = sourcesCatalog.map(c => ({
+              // 🎯 V57.0: fullCatalog를 SourceChunk 형식으로 변환 (단일 SourceOfTruth)
+              const fullCatalogAsChunks: SourceChunk[] = fullCatalog.map(c => ({
+                id: c.id,
                 title: c.title,
                 url: c.url,
                 snippet: c.snippet,
               }));
               
-              // 🔧 V32.5: rawSources가 비어있으면 sourcesCatalog 사용 (fallback)
-              const combinedSources = rawSources.length > 0 ? rawSources : catalogAsChunks;
+              // 🔧 V32.5: sourcesCatalog를 SourceChunk 형식으로 변환 (레거시 fallback용)
+              const catalogAsChunks: SourceChunk[] = sourcesCatalog.map(c => ({
+                id: c.id,
+                title: c.title,
+                url: c.url,
+                snippet: c.snippet,
+              }));
+              
+              // 🎯 V57.0: fullCatalog > rawSources > sourcesCatalog 우선순위
+              const combinedSources = fullCatalogAsChunks.length > 0 
+                ? fullCatalogAsChunks 
+                : (rawSources.length > 0 ? rawSources : catalogAsChunks);
               
               // URL 기반 중복 제거
               const seenUrls = new Set<string>();
