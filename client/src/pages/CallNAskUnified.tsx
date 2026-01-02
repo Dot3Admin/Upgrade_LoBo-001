@@ -1650,6 +1650,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
         watchModeSchedulerRef.current = [];
         
+        // 🎬 V59.0: 즉시 가짜 타이핑 인디케이터 표시 + 스크롤
+        // 첫 번째 턴의 발언자로 가짜 인디케이터 표시
+        const firstTurn = script.turns[0];
+        if (firstTurn) {
+          setTypingState({ 
+            speakerIds: [firstTurn.speakerId], 
+            speakerLabels: [firstTurn.speakerLabel], 
+            visible: true 
+          });
+          // 스크롤
+          setTimeout(() => {
+            messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+          }, 100);
+        }
+        
         // 🎬 WATCH LOOP: Cadence + Typing + DualTyping
         let cumulativeDelay = 5000; // 초기 4턴 전달 후 5초 대기
         const DUAL_TYPING_CHANCE = 0.18; // 18% 확률로 2명 동시 타이핑
@@ -7883,31 +7898,48 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   })}
                                 </div>
                                 
-                                {/* 출처 행 - VERDICT SourceAttributionRow와 동일한 스타일 */}
+                                {/* 출처 번호 뱃지 + 하트 버튼 - VERDICT와 동일 */}
                                 {(() => {
                                   const citationIds = [...turn.text.matchAll(/\[(\d+)\]/g)].map(m => parseInt(m[1]));
-                                  const uniqueCitationIds = [...new Set(citationIds)].slice(0, 3);
-                                  const sources = uniqueCitationIds.map(id => fullCatalog.find(c => c.id === id)).filter(Boolean);
+                                  const uniqueCitationIds = [...new Set(citationIds)].slice(0, 6);
                                   
-                                  if (sources.length > 0) {
-                                    return (
-                                      <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-500">
-                                        {sources.map((source, sIdx) => (
-                                          <a
-                                            key={sIdx}
-                                            href={source?.url || '#'}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="flex items-center gap-1 hover:text-cyan-400 transition-colors truncate max-w-[150px]"
-                                          >
-                                            <span className="w-1 h-1 bg-slate-500 rounded-full flex-shrink-0" />
-                                            <span className="truncate">{source?.title || 'Source'}</span>
-                                          </a>
-                                        ))}
+                                  return (
+                                    <div className="mt-2 flex items-center justify-between">
+                                      {/* 출처 번호 뱃지들 */}
+                                      <div className="flex items-center gap-1">
+                                        {uniqueCitationIds.map((citationId, sIdx) => {
+                                          const catalogItem = fullCatalog.find(c => c.id === citationId);
+                                          return (
+                                            <a
+                                              key={sIdx}
+                                              href={catalogItem?.url || '#'}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="inline-flex items-center justify-center w-5 h-5 text-[10px] bg-slate-600/60 text-slate-300 rounded-full hover:bg-slate-500/60 transition-colors cursor-pointer"
+                                              title={catalogItem?.title || `출처 ${citationId}`}
+                                            >
+                                              {citationId}
+                                            </a>
+                                          );
+                                        })}
                                       </div>
-                                    );
-                                  }
-                                  return null;
+                                      
+                                      {/* 하트 버튼 */}
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          // Watch Mode 메시지용 임시 좋아요 (ID가 없으므로 turnIndex 사용)
+                                          const fakeId = turn.turnIndex * -1;
+                                          toggleMessageLike(fakeId, turn.speakerLabel);
+                                        }}
+                                        className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 touch-manipulation cursor-pointer"
+                                        data-testid={`button-like-watch-${idx}`}
+                                        aria-label="좋아요"
+                                      >
+                                        <span className="text-slate-400 text-base">♡</span>
+                                      </button>
+                                    </div>
+                                  );
                                 })()}
                               </div>
                             </div>
