@@ -55,6 +55,7 @@ import {
   type InsightCard 
 } from './services/orchestratorService';
 import { expandSuggestionChipsTo12 } from './services/characterOrchestrator';
+import { slotBasedCasting, harvestEntities, type CandidatePool } from './search/entityHarvest';
 import { searchSymbol } from './services/marketService';
 import { getMarketData, updateMarketData, type MarketOverview } from './services/marketWatcher';
 import { 
@@ -8200,9 +8201,29 @@ export async function setupDocumentFix(app: Express) {
               // @ts-ignore
               const inferredSpeakers = sessionCache.get(sessionInferredKey) as Set<string> | undefined;
               
-              let suggestionChipsData = isLastTurn && debateScenario.suggestion_chips?.length 
-                ? debateScenario.suggestion_chips 
-                : null;
+              // 🎯 V58.2: suggestion_chips 생성 (LLM 제공 또는 turns에서 fallback 추출)
+              let suggestionChipsData: any[] | null = null;
+              
+              if (isLastTurn) {
+                if (debateScenario.suggestion_chips?.length > 0) {
+                  suggestionChipsData = debateScenario.suggestion_chips;
+                  console.log(`[🎭 V58.2] LLM suggestion_chips 사용: ${suggestionChipsData.length}개`);
+                } else if (debateScenario.turns?.length > 0) {
+                  // 🎯 V58.2 Fallback: turns에서 화자 추출하여 suggestion_chips 생성
+                  const seenNames = new Set<string>();
+                  suggestionChipsData = debateScenario.turns
+                    .filter((t: any) => t.name && !seenNames.has(t.name) && (seenNames.add(t.name), true))
+                    .map((t: any) => ({
+                      name: t.name,
+                      title: t.title || t.role || '',
+                      stance: t.role === 'oppose' ? 'oppose' : t.role === 'support' ? 'support' : 'neutral',
+                      desc: '',
+                      action: 'more_info',
+                      isParticipant: true
+                    }));
+                  console.log(`[🎭 V58.2] Fallback: turns에서 ${suggestionChipsData.length}개 화자 추출`);
+                }
+              }
               
               // 마지막 턴에서 추론 화자 필터링 (집합체 예외)
               if (suggestionChipsData && inferredSpeakers && inferredSpeakers.size > 0) {
@@ -8219,8 +8240,58 @@ export async function setupDocumentFix(app: Express) {
                 }
               }
               
-              // 🎭 [Phase 5] 12개 페르소나 풀 확장 (모든 VERDICT 입력 경로 통합)
-              if (suggestionChipsData && suggestionChipsData.length > 0) {
+              // 🎭 [Phase 5] V58.2: 12개 페르소나 풀 확장 (빈 배열이어도 항상 확장)
+              // Edge case: turns가 없거나 화자가 없어도 archetype fallback으로 12개 생성
+              if (!suggestionChipsData) suggestionChipsData = [];
+              
+              // 🎯 V58.2: Catalog-backed 캐릭터 주입 (suggestionChips가 부족할 때)
+              if (isLastTurn && suggestionChipsData.length < 12 && debateScenario.fullCatalog?.length > 0) {
+                // fullCatalog에서 엔티티 수확하여 CandidatePool 생성
+                const harvestedPool = harvestEntities(debateScenario.fullCatalog);
+                console.log(`[🎯 V58.2] Harvested pool: ${harvestedPool.orgs.length} orgs, ${harvestedPool.people.length} people, ${harvestedPool.showsOrPlatforms.length} shows`);
+                
+                const catalogCasted = slotBasedCasting(
+                  harvestedPool,
+                  debateScenario.fullCatalog,
+                  debateScenario.userQuestion || '',
+                  12 - suggestionChipsData.length
+                );
+                
+                // CastedPerspective → SuggestionChip 변환 (slot별 stance 매핑)
+                const existingNames = new Set(suggestionChipsData.map((c: any) => c.name?.toLowerCase()));
+                // V58.2: 모든 PERSPECTIVE_SLOTS slotId에 대한 완전한 stance 매핑
+                const slotToStance: Record<string, string> = {
+                  // 기존 archetypes
+                  'protagonist': 'support', 'traditionalist': 'support', 'idealist': 'support',
+                  'antagonist': 'oppose', 'disruptor': 'oppose', 'outsider': 'neutral',
+                  'mediator': 'neutral', 'pragmatist': 'neutral', 'observer': 'neutral',
+                  'expert': 'authority', 'insider': 'authority', 'citizen': 'neutral',
+                  // PERSPECTIVE_SLOTS slotIds (entityHarvest.ts)
+                  'party1': 'support', 'party2': 'oppose',
+                  'regulator': 'authority', 'platform': 'neutral',
+                  'victim_advocate': 'oppose', 'factchecker': 'authority',
+                  'association': 'authority', 'expert1': 'authority', 'expert2': 'authority',
+                  'journalist': 'neutral', 'public': 'neutral',
+                  'competitor': 'oppose' // 경쟁자는 기본적으로 반대
+                };
+                const catalogChips = catalogCasted
+                  .filter(p => !existingNames.has(p.name?.toLowerCase()))
+                  .map(p => ({
+                    name: p.name,
+                    title: p.label || p.role,
+                    stance: slotToStance[p.slotId || ''] || 'neutral',
+                    desc: p.dialogue || '',
+                    action: 'more_info',
+                    isParticipant: false,
+                    isCatalogBacked: true,
+                    archetypeId: p.slotId
+                  }));
+                
+                suggestionChipsData = [...suggestionChipsData, ...catalogChips];
+                console.log(`[🎯 V58.2] Catalog-backed 주입: ${catalogChips.length}개 추가 → 총 ${suggestionChipsData.length}개`);
+              }
+              
+              if (isLastTurn) {
                 // stance 값 정규화 (다양한 표현을 4가지로 통일)
                 const normalizeStance = (rawStance: string | undefined): 'support' | 'oppose' | 'neutral' | 'authority' => {
                   if (!rawStance) return 'neutral';

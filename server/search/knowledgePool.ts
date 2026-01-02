@@ -726,12 +726,12 @@ function extractPerspectivesFromChunks(
           sourceUrl: chunk.url
         });
         
-        // 최대 5개까지만
-        if (perspectives.length >= 5) break;
+        // 🎯 V58.2: 최대 12개까지
+        if (perspectives.length >= 12) break;
       }
     }
     
-    if (perspectives.length >= 5) break;
+    if (perspectives.length >= 12) break;
   }
   
   return perspectives;
