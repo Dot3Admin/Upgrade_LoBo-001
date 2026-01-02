@@ -11,6 +11,133 @@ import {
 } from '../services/stanceGuard';
 import { type Stakeholder } from '../services/summonDebateEngine';
 
+// ============================================================
+// 🎯 V58.1: Perspectives Minimum Guarantee System
+// ============================================================
+const MIN_PERSPECTIVES = 6;
+
+// Slot categories for perspective diversity enforcement
+const SLOT_CATEGORIES = {
+  regulator: ['규제기관', '입법자', 'Regulator', 'Legislator', 'FCC', 'FTC', 'DOJ', '공정위', '방통위', '노동부', 'Government', 'Official', '정부'],
+  platform: ['플랫폼', '사업자', 'Platform', 'Company', 'YouTube', 'Meta', 'TikTok', 'Google', 'Apple', 'Tech', '방송사', '소속사', '매니지먼트', 'Entertainment', 'Agency'],
+  expert: ['전문가', 'Expert', 'Analyst', 'Professor', 'Lawyer', 'Attorney', '변호사', '교수', '학자', 'Scholar', 'Legal', 'Policy'],
+  victim: ['피해자', '당사자', 'Victim', 'Subject', 'Affected', '본인', '관련자'],
+  industry: ['업계', '협회', 'Industry', 'Union', 'Association', '연예계', '노조', '협단체'],
+  public: ['대중', '여론', 'Public', 'Opinion', 'Netizen', '네티즌', '시민', 'Community', 'Citizen']
+};
+
+interface PerspectiveValidation {
+  isValid: boolean;
+  rawCount: number;
+  dedupedCount: number;
+  slotsFound: string[];
+  slotsMissing: string[];
+  reason: string;
+}
+
+/**
+ * 🔍 V58.1: Validate perspectives array
+ */
+function validatePerspectives(perspectives: PerspectiveDialogue[]): PerspectiveValidation {
+  const rawCount = perspectives.length;
+  
+  // Deduplicate by name (case-insensitive)
+  const seenNames = new Set<string>();
+  const dedupedPerspectives = perspectives.filter(p => {
+    const normalized = p.name.toLowerCase().trim();
+    if (seenNames.has(normalized)) return false;
+    seenNames.add(normalized);
+    return true;
+  });
+  const dedupedCount = dedupedPerspectives.length;
+  
+  // Check for generic names only (A vs B pattern)
+  const genericNames = ['Proponent', 'Opponent', 'Supporter', 'Critic', 'Side A', 'Side B', '찬성자', '반대자'];
+  const hasOnlyGeneric = dedupedPerspectives.every(p => 
+    genericNames.some(g => p.name.toLowerCase().includes(g.toLowerCase()) || p.role.toLowerCase().includes(g.toLowerCase()))
+  );
+  
+  // Check slot coverage
+  const slotsFound: string[] = [];
+  const slotsMissing: string[] = [];
+  
+  for (const [slotName, keywords] of Object.entries(SLOT_CATEGORIES)) {
+    const found = dedupedPerspectives.some(p => 
+      keywords.some(kw => 
+        p.name.toLowerCase().includes(kw.toLowerCase()) || 
+        p.role.toLowerCase().includes(kw.toLowerCase())
+      )
+    );
+    if (found) {
+      slotsFound.push(slotName);
+    } else {
+      slotsMissing.push(slotName);
+    }
+  }
+  
+  // Validation logic
+  let isValid = true;
+  let reason = 'PASS';
+  
+  if (dedupedCount < MIN_PERSPECTIVES) {
+    isValid = false;
+    reason = `count_insufficient: ${dedupedCount} < ${MIN_PERSPECTIVES}`;
+  } else if (hasOnlyGeneric && dedupedCount > 0) {
+    isValid = false;
+    reason = 'generic_names_only';
+  } else if (slotsFound.length < 3) {
+    isValid = false;
+    reason = `slot_diversity_low: ${slotsFound.length}/6 slots`;
+  }
+  
+  return { isValid, rawCount, dedupedCount, slotsFound, slotsMissing, reason };
+}
+
+/**
+ * 🛡️ V58.1: Generate deterministic fallback perspectives
+ */
+function generateFallbackPerspectives(
+  userQuestion: string,
+  existingPerspectives: PerspectiveDialogue[],
+  targetCount: number
+): PerspectiveDialogue[] {
+  const isKorean = /[\uAC00-\uD7AF]/.test(userQuestion);
+  const isEntertainment = /연예|매니저|갑질|소속사|방송|아이돌|가수|배우|개그|연기/i.test(userQuestion);
+  const isTech = /플랫폼|앱|알고리즘|AI|규제|독점|빅테크|YouTube|TikTok|Meta|Google/i.test(userQuestion);
+  const isLabor = /노동|갑질|해고|임금|근로|직장|괴롭힘/i.test(userQuestion);
+  
+  // Domain-specific fallback templates
+  const fallbackTemplates: PerspectiveDialogue[] = isKorean ? [
+    // Korean fallbacks
+    { name: '법률 전문가', role: 'Legal Expert / 변호사', dialogue: '[V58.1 추론] 이 사안은 법적 쟁점이 복잡합니다. 관련 법률과 판례를 종합적으로 검토해야 합니다.' },
+    { name: isEntertainment ? '연예계 관계자' : '업계 관계자', role: isEntertainment ? 'Entertainment Industry' : 'Industry Insider', dialogue: '[V58.1 추론] 업계 관행과 구조적 문제를 함께 봐야 합니다.' },
+    { name: isLabor ? '노동부 관계자' : '규제기관 관계자', role: 'Regulator / Government', dialogue: '[V58.1 추론] 제도적 보완과 감독 강화가 필요한 사안입니다.' },
+    { name: isTech ? '플랫폼 대변인' : '기업 관계자', role: 'Platform / Company', dialogue: '[V58.1 추론] 기업 입장에서의 정책과 대응을 설명드리겠습니다.' },
+    { name: '시민단체 대표', role: 'Public Opinion / NGO', dialogue: '[V58.1 추론] 대중의 권익과 사회적 영향을 고려해야 합니다.' },
+    { name: '피해자 측 대리인', role: 'Victim Advocate', dialogue: '[V58.1 추론] 피해 당사자의 입장과 권리 보호가 우선입니다.' },
+  ] : [
+    // English fallbacks
+    { name: 'Legal Expert', role: 'Attorney / Policy Analyst', dialogue: '[V58.1 inferred] This issue involves complex legal considerations that require careful analysis.' },
+    { name: 'Industry Representative', role: 'Industry Insider', dialogue: '[V58.1 inferred] The industry perspective and structural issues need examination.' },
+    { name: 'Regulatory Official', role: 'Government Regulator', dialogue: '[V58.1 inferred] Institutional oversight and policy reform may be necessary.' },
+    { name: isTech ? 'Platform Spokesperson' : 'Corporate Representative', role: 'Platform / Company', dialogue: '[V58.1 inferred] The corporate position and response strategy should be considered.' },
+    { name: 'Public Advocate', role: 'Public Opinion / NGO', dialogue: '[V58.1 inferred] Public interest and societal impact must be weighed.' },
+    { name: 'Affected Party Representative', role: 'Victim Advocate', dialogue: '[V58.1 inferred] The rights and perspective of affected individuals are paramount.' },
+  ];
+  
+  // Filter out templates that match existing perspective names/roles
+  const existingNamesLower = new Set(existingPerspectives.map(p => p.name.toLowerCase()));
+  const existingRolesLower = new Set(existingPerspectives.map(p => p.role.toLowerCase()));
+  
+  const availableFallbacks = fallbackTemplates.filter(fb => 
+    !existingNamesLower.has(fb.name.toLowerCase()) &&
+    !existingRolesLower.has(fb.role.toLowerCase())
+  );
+  
+  const needed = targetCount - existingPerspectives.length;
+  return availableFallbacks.slice(0, Math.max(0, needed));
+}
+
 /**
  * 🏛️ One-Shot Adaptive RAG Architecture
  * 
@@ -213,9 +340,19 @@ Generate ALL of the following in a single JSON response:
    - Speak naturally as if ${agentName} is directly answering.
    - If the question is about a phenomenon/problem, INCLUDE the name of "The Architect" in your answer.
 
-2. **perspectives**: Array of 3-4 opposing/supporting viewpoints.
+2. **perspectives**: Array of **MINIMUM 6** diverse opposing/supporting viewpoints. (V58.1 MANDATORY)
    - Each perspective should be a dialogue snippet from a different person.
    - Include their name, role, and a direct quote/rebuttal.
+   - ⚠️ **CRITICAL V58.1**: You MUST generate at least 6 UNIQUE perspectives covering diverse viewpoints.
+   
+   **REQUIRED SLOT COVERAGE (at least 3 of these 6 categories):**
+   - 🏛️ Regulator/Government (규제기관, FCC, FTC, 노동부, 공정위 등)
+   - 🏢 Platform/Company (플랫폼, 사업자, 방송사, 소속사, 기업)
+   - 📚 Legal/Policy Expert (법률 전문가, 변호사, 교수, 학자)
+   - 👤 Victim/Subject (피해자, 당사자, 본인)
+   - 🏭 Industry/Union (업계 관계자, 협회, 노조)
+   - 🗣️ Public Opinion (대중 여론, 시민단체, 네티즌)
+   
    - ⚠️ **MANDATORY**: At least ONE perspective MUST be a "Systemic Critic" (role: "Policy Analyst", "Legal Scholar", "Investigative Journalist", etc.)
    - The Systemic Critic MUST:
      * Mention the SPECIFIC law/policy/decision by name
@@ -282,6 +419,46 @@ Generate the complete response as a JSON object following the schema above.`;
 
       const responseText = result.response.text();
       const response = JSON.parse(responseText) as UltimateResponse;
+
+      // ============================================================
+      // 🎯 V58.1: Perspectives Minimum Guarantee (Validator + Fallback)
+      // ============================================================
+      const traceId = `V58.1-${Date.now().toString(36)}`;
+      
+      // Ensure perspectives array exists
+      if (!response.perspectives) {
+        response.perspectives = [];
+      }
+      
+      // Step 1: Validate
+      const validation = validatePerspectives(response.perspectives);
+      console.log(`[🎯 V58.1 PERSPECTIVE] TRACE_ID=${traceId} raw_count=${validation.rawCount}`);
+      console.log(`[🎯 V58.1 PERSPECTIVE] TRACE_ID=${traceId} deduped_count=${validation.dedupedCount}`);
+      console.log(`[🎯 V58.1 PERSPECTIVE] TRACE_ID=${traceId} validated=${validation.isValid ? 'PASS' : 'FAIL'} reason=${validation.reason}`);
+      console.log(`[🎯 V58.1 PERSPECTIVE] TRACE_ID=${traceId} slots_found=[${validation.slotsFound.join(',')}] slots_missing=[${validation.slotsMissing.join(',')}]`);
+      
+      // Step 2: If validation fails and this is first attempt, trigger retry
+      if (!validation.isValid && attempt < MAX_REGENERATION_ATTEMPTS) {
+        console.log(`[🔄 V58.1 RETRY] TRACE_ID=${traceId} Retrying with enhanced perspectives prompt...`);
+        continue; // Will retry with same prompts (for now - could enhance prompt here)
+      }
+      
+      // Step 3: Apply deterministic fallback if still insufficient
+      let perspectiveSource = 'LLM';
+      if (validation.dedupedCount < MIN_PERSPECTIVES) {
+        const fallbacks = generateFallbackPerspectives(userQuestion, response.perspectives, MIN_PERSPECTIVES);
+        if (fallbacks.length > 0) {
+          response.perspectives.push(...fallbacks);
+          perspectiveSource = 'LLM+FALLBACK';
+          console.log(`[🛡️ V58.1 FALLBACK] TRACE_ID=${traceId} Added ${fallbacks.length} fallback perspectives: [${fallbacks.map(f => f.name).join(', ')}]`);
+        }
+      } else if (!validation.isValid && attempt >= MAX_REGENERATION_ATTEMPTS) {
+        perspectiveSource = 'RETRY';
+      }
+      
+      // Final count log
+      console.log(`[🎯 V58.1 PERSPECTIVE] TRACE_ID=${traceId} final_count=${response.perspectives.length} source=${perspectiveSource}`);
+      // ============================================================
 
       // ✅ Runtime Validation: Systemic Critic 및 main_answer Architect 검증
       const isPhenomenon = isPhenomenonQuestion(userQuestion);
