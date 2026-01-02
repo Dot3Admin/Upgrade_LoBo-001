@@ -3993,6 +3993,14 @@ Year:`;
     .map((r, i) => `[${i + 1}] ${r.title}\n${r.snippet || ''}\nURL: ${r.url}`)
     .join('\n\n');
   
+  // 🎯 V58.0 TRACE: 추적용 ID 생성
+  const traceId = `V58_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  console.log(`\n[🎯 V58.0 TRACE] ═══════════════════════════════════════`);
+  console.log(`[🎯 V58.0 TRACE] TRACE_ID=${traceId}`);
+  console.log(`[🎯 V58.0 TRACE] ENTRY_PATH=CallNAsk (executeOneShotAdaptiveRAG)`);
+  console.log(`[🎯 V58.0 TRACE] hook=executeOneShotAdaptiveRAG`);
+  console.log(`[🎯 V58.0 TRACE] question="${userQuestion.slice(0, 50)}..."`);
+  
   // ✅ V58.0: searchResults 배열에서 직접 Stakeholder 추출 (파싱 문제 해결)
   const catalogForStakeholders = searchResults.map(r => ({
     title: r.title || '',
@@ -4063,9 +4071,13 @@ Year:`;
     }
   }
   
+  // 🎯 V58.0 TRACE: Stakeholder 추출 결과 로깅
+  console.log(`[🎯 V58.0 TRACE] STAKEHOLDERS_APPLIED=${mustIncludeStakeholders.length > 0}`);
+  console.log(`[🎯 V58.0 TRACE] stakeholders=${JSON.stringify(mustIncludeStakeholders.map(s => ({ name: s.name, kind: s.kind })))}`);
   if (stakeholders.length > 0 || mustIncludeStakeholders.length > 0) {
     console.log(`[🎯 V58.0 Stakeholder Extraction] Found ${stakeholders.length} from searchResults, mustInclude=${mustIncludeStakeholders.length}: ${mustIncludeStakeholders.map(s => `${s.name}(${s.kind})`).join(', ')}`);
   }
+  console.log(`[🎯 V58.0 TRACE] ═══════════════════════════════════════\n`);
   
   // ✅ 4단계: One-Shot Generation (CoT + Main Answer + Perspectives + Entity Info + Volatility)
   const response = await generateUltimateResponse(
@@ -4079,6 +4091,23 @@ Year:`;
   
   // ✅ searchResults를 response에 첨부 (citation용)
   response.searchResults = searchResults;
+  
+  // 🎯 V58.0 TRACE: Proof-of-Effect - 최종 응답에 stakeholder 반영 확인
+  const finalSpeakers = response.perspectives?.map((p: any) => p.speaker || p.name) || [];
+  console.log(`\n[🎯 V58.0 PROOF-OF-EFFECT] ═══════════════════════════════════════`);
+  console.log(`[🎯 V58.0 PROOF-OF-EFFECT] TRACE_ID=${traceId}`);
+  console.log(`[🎯 V58.0 PROOF-OF-EFFECT] finalSpeakers=${JSON.stringify(finalSpeakers)}`);
+  
+  // stakeholder 이름이 finalSpeakers에 포함되었는지 확인
+  const appliedStakeholders = mustIncludeStakeholders.filter(s => 
+    finalSpeakers.some((speaker: string) => 
+      speaker?.toLowerCase().includes(s.name.toLowerCase().split(' ')[0]) ||
+      s.name.toLowerCase().includes(speaker?.toLowerCase().split(' ')[0] || '')
+    )
+  );
+  console.log(`[🎯 V58.0 PROOF-OF-EFFECT] STAKEHOLDER_MATCH=${appliedStakeholders.length}/${mustIncludeStakeholders.length}`);
+  console.log(`[🎯 V58.0 PROOF-OF-EFFECT] matched=${JSON.stringify(appliedStakeholders.map(s => s.name))}`);
+  console.log(`[🎯 V58.0 PROOF-OF-EFFECT] ═══════════════════════════════════════\n`);
   
   console.log(`[✅ One-Shot 생성 완료] Volatility: ${response.volatility}, Entity: ${response.entity_info ? 'Yes' : 'No'}, Sources: ${searchResults.length}개`);
   
