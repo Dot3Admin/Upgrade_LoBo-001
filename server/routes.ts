@@ -6094,23 +6094,31 @@ export async function setupDocumentFix(app: Express) {
         }
       }
       
-      // 🎬 V59.0: Watch Mode HTTP Fallback - 캐시된 스크립트 주입 (SSE 누락 시 복구)
-      const cachedWatchScript = watchScriptCache.get(groupChatId);
-      if (cachedWatchScript && messagesWithDetails.length > 0) {
-        const age = Date.now() - cachedWatchScript.createdAt;
+      // 🎬 V59.0: Watch Mode HTTP Fallback - DB에서 스크립트 주입 (프로덕션 Autoscale 호환)
+      const dbWatchScript = groupChatMeta.watchScript;
+      if (dbWatchScript && messagesWithDetails.length > 0) {
+        const age = Date.now() - (dbWatchScript.createdAt || 0);
         if (age < WATCH_SCRIPT_TTL_MS) {
           (messagesWithDetails[0] as any)._watchScript = {
-            scriptId: cachedWatchScript.scriptId,
-            totalTurns: cachedWatchScript.totalTurns,
-            turns: cachedWatchScript.turns,
-            cadence: cachedWatchScript.cadence
+            scriptId: dbWatchScript.scriptId,
+            totalTurns: dbWatchScript.totalTurns,
+            turns: dbWatchScript.turns,
+            cadence: dbWatchScript.cadence
           };
-          console.log(`[WATCH] http_fallback groupChatId=${groupChatId} scriptId=${cachedWatchScript.scriptId} age=${Math.round(age/1000)}s`);
-          // 전달 후 캐시에서 제거 (한 번만 전달)
-          watchScriptCache.delete(groupChatId);
+          console.log(`[WATCH] http_fallback groupChatId=${groupChatId} scriptId=${dbWatchScript.scriptId} age=${Math.round(age/1000)}s`);
+          // 전달 후 DB에서 제거 (한 번만 전달)
+          const cleanedMeta = { ...groupChatMeta };
+          delete cleanedMeta.watchScript;
+          await db.update(groupChats)
+            .set({ metadata: cleanedMeta })
+            .where(eq(groupChats.id, groupChatId));
         } else {
-          // TTL 만료 시 캐시 정리
-          watchScriptCache.delete(groupChatId);
+          // TTL 만료 시 DB에서 정리
+          const cleanedMeta = { ...groupChatMeta };
+          delete cleanedMeta.watchScript;
+          await db.update(groupChats)
+            .set({ metadata: cleanedMeta })
+            .where(eq(groupChats.id, groupChatId));
         }
       }
       
@@ -6451,15 +6459,23 @@ export async function setupDocumentFix(app: Express) {
                   
                   console.log(`[WATCH] script_ready TRACE_ID=${watchTraceId} turns=${watchScript.totalTurns}`);
                   
-                  // 🎬 V59.0: HTTP Fallback용 캐시 저장 (SSE 누락 시 복구)
-                  watchScriptCache.set(groupChat.id, {
-                    scriptId: watchScript.scriptId,
-                    totalTurns: watchScript.totalTurns,
-                    turns: watchScript.turns,
-                    cadence: watchScript.cadence,
-                    createdAt: Date.now()
-                  });
-                  console.log(`[WATCH] cached TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
+                  // 🎬 V59.0: HTTP Fallback용 DB 저장 (프로덕션 Autoscale 호환)
+                  const existingMeta = (groupChat.metadata as any) || {};
+                  await db.update(groupChats)
+                    .set({
+                      metadata: {
+                        ...existingMeta,
+                        watchScript: {
+                          scriptId: watchScript.scriptId,
+                          totalTurns: watchScript.totalTurns,
+                          turns: watchScript.turns,
+                          cadence: watchScript.cadence,
+                          createdAt: Date.now()
+                        }
+                      }
+                    })
+                    .where(eq(groupChats.id, groupChat.id));
+                  console.log(`[WATCH] saved_to_db TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
                   
                   // SSE: watch_script_ready (전체 스크립트 + cadence 정보)
                   broadcastGroupChatStatus(groupChat.id, 'watch_script_ready', {
@@ -8563,15 +8579,23 @@ export async function setupDocumentFix(app: Express) {
                   
                   console.log(`[WATCH] script_ready (VERDICT v2) TRACE_ID=${watchTraceId} turns=${watchScript.totalTurns}`);
                   
-                  // HTTP Fallback용 캐시 저장
-                  watchScriptCache.set(groupChat.id, {
-                    scriptId: watchScript.scriptId,
-                    totalTurns: watchScript.totalTurns,
-                    turns: watchScript.turns,
-                    cadence: watchScript.cadence,
-                    createdAt: Date.now()
-                  });
-                  console.log(`[WATCH] cached (VERDICT v2) TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
+                  // 🎬 V59.0: HTTP Fallback용 DB 저장 (프로덕션 Autoscale 호환)
+                  const existingMeta = (groupChat.metadata as any) || {};
+                  await db.update(groupChats)
+                    .set({
+                      metadata: {
+                        ...existingMeta,
+                        watchScript: {
+                          scriptId: watchScript.scriptId,
+                          totalTurns: watchScript.totalTurns,
+                          turns: watchScript.turns,
+                          cadence: watchScript.cadence,
+                          createdAt: Date.now()
+                        }
+                      }
+                    })
+                    .where(eq(groupChats.id, groupChat.id));
+                  console.log(`[WATCH] saved_to_db (VERDICT v2) TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
                   
                   // SSE: watch_script_ready
                   broadcastGroupChatStatus(groupChat.id, 'watch_script_ready', {
