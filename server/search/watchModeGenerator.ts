@@ -86,13 +86,21 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   ).join('\n');
   
   // Build speaker list from perspectives (Reality Cast + archetype)
-  const speakerList = input.perspectives.slice(0, 12).map(p => ({
-    id: p.name.replace(/\s+/g, '_').toLowerCase(),
-    label: p.label || p.name,
-    role: p.role || 'commentator',
-    basis: p.basis || '',
-    linkedReceiptIds: p.linkedReceiptIds || []
-  }));
+  // 🎯 V59.0: label에 전체 이름+역할 포함 (VERDICT 메시지와 동일한 형식)
+  const speakerList = input.perspectives.slice(0, 12).map(p => {
+    const name = p.name || 'Unknown';
+    const role = p.role || '';
+    // 전체 형식: "이름 역할" (예: "일론 머스크 테슬라 CEO")
+    const fullLabel = role ? `${name} ${role}` : name;
+    return {
+      id: name.replace(/\s+/g, '_').toLowerCase(),
+      label: fullLabel,
+      shortName: name,
+      role: role,
+      basis: p.basis || '',
+      linkedReceiptIds: p.linkedReceiptIds || []
+    };
+  });
   
   // Build initial turns context (4 turns)
   const initialContext = input.initialTurns.slice(0, 4).map((t, i) => 
@@ -117,7 +125,7 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
 ${catalogContext}
 
 👥 Speakers (사용 가능한 발언자 ${speakerList.length}명):
-${speakerList.map(s => `- ${s.id}: ${s.label} (${s.role})`).join('\n')}
+${speakerList.map(s => `- speakerId: "${s.id}", speakerLabel: "${s.label}"`).join('\n')}
 
 📜 Initial Dialogue (이미 진행된 4턴):
 ${initialContext}
@@ -127,9 +135,11 @@ ${initialContext}
 위 재료만 사용하여 30턴의 후속 대화를 생성하세요.
 JSON 배열 형식:
 [
-  {"i":5,"speakerId":"발언자_id","speakerLabel":"화면표시명","text":"발언[n]","linkedReceiptIds":[n]},
+  {"i":5,"speakerId":"위 Speakers의 speakerId","speakerLabel":"위 Speakers의 speakerLabel (전체 이름+역할)","text":"발언[n]","linkedReceiptIds":[n]},
   ...
 ]
+
+⚠️ speakerLabel은 반드시 위 Speakers 목록의 speakerLabel을 그대로 사용 (예: "일론 머스크 테슬라 CEO")
 
 규칙:
 - i는 5부터 34까지
