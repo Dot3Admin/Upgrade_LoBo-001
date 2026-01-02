@@ -7939,7 +7939,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     languageCode={countryConfig.languageCode}
                                     sources={undefined}
                                     metadata={undefined}
-                                    conversationSources={allConversationSources}
+                                    conversationSources={fullCatalog}
                                     isLastChunk={true}
                                     likeButton={(
                                       <button
