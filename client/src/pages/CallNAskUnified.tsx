@@ -7827,19 +7827,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
             {/* 🎯 Step 215: Legal disclaimer removed from chat area - now only in top bar + modal */}
             
-            {/* 🎬 V59.0: Watch Mode 턴 렌더링 - VERDICT 메시지와 완전히 동일한 형식 */}
+            {/* 🎬 V59.0: Watch Mode 턴 렌더링 - VERDICT 메시지와 완전히 동일한 CSS/컴포넌트 공유 */}
             {watchModeTurns.length > 0 && (
               <div className="space-y-3" data-testid="watch-mode-turns">
                 {watchModeTurns.map((turn, idx) => {
                   const charColor = getCharacterColor(turn.speakerLabel);
                   const avatarInitial = turn.speakerLabel?.charAt(0)?.toUpperCase() || '?';
                   const { displayName, role } = parseCharacterForAvatar(turn.speakerLabel);
+                  // Watch Mode 임시 메시지 ID (음수로 구분)
+                  const watchMessageId = -(turn.turnIndex + 1000);
                   
                   return (
                     <div key={`watch-${turn.turnIndex}-${idx}`} className="flex justify-start animate-fadeIn" data-testid={`watch-turn-${idx}`}>
                       <div className="max-w-[95%] sm:max-w-[85%]">
+                        {/* 🎯 VERDICT와 완전히 동일한 구조 */}
                         <div className="relative">
-                          {/* 🎯 아바타 - VERDICT와 동일한 위치/스타일 */}
+                          {/* 🎯 아바타 - VERDICT와 동일한 CSS */}
                           <div 
                             className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
                             style={{ backgroundColor: charColor.primary }}
@@ -7847,9 +7850,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             {avatarInitial}
                           </div>
                           
-                          {/* 이름+역할 헤더와 말풍선 - VERDICT와 동일한 들여쓰기 */}
+                          {/* 이름+역할 헤더와 말풍선 - VERDICT와 동일한 CSS (ml-12) */}
                           <div className="ml-12 sm:ml-14">
-                            {/* 🎯 이름+역할 헤더 - 말풍선 위에 표시 (VERDICT와 동일) */}
+                            {/* 🎯 이름+역할 헤더 - VERDICT와 동일한 CSS */}
                             <div className="flex items-baseline gap-2 mb-1 min-w-0">
                               <span 
                                 className="font-semibold text-sm sm:text-base truncate"
@@ -7864,7 +7867,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               )}
                             </div>
                             
-                            {/* 말풍선 - VERDICT와 동일한 스타일 */}
+                            {/* 말풍선 - VERDICT와 동일한 CSS */}
                             <div className="flex-1 relative group">
                               <div
                                 className="rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100"
@@ -7873,74 +7876,51 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   borderColor: charColor.border
                                 }}
                               >
-                                {/* 메시지 내용 - VERDICT와 동일한 텍스트 스타일 */}
-                                <div className="text-[16px] leading-[1.6]">
-                                  {turn.text.split(/\[(\d+)\]/g).map((part, i) => {
-                                    if (i % 2 === 1) {
-                                      const citationId = parseInt(part);
-                                      const catalogItem = fullCatalog.find(c => c.id === citationId);
-                                      // 인용 뱃지 - VERDICT CitationBadge와 동일한 스타일
-                                      return (
-                                        <a
-                                          key={i}
-                                          href={catalogItem?.url || '#'}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="inline-flex items-center justify-center w-4 h-4 text-[9px] bg-cyan-600/80 text-white rounded-sm mx-0.5 hover:bg-cyan-500 transition-colors cursor-pointer font-medium align-text-top"
-                                          title={catalogItem?.title || `출처 ${citationId}`}
-                                          data-testid={`watch-citation-${citationId}`}
-                                        >
-                                          {citationId}
-                                        </a>
-                                      );
-                                    }
-                                    return <span key={i}>{part}</span>;
-                                  })}
-                                </div>
-                                
-                                {/* 출처 번호 뱃지 + 하트 버튼 - VERDICT와 동일 */}
-                                {(() => {
-                                  const citationIds = [...turn.text.matchAll(/\[(\d+)\]/g)].map(m => parseInt(m[1]));
-                                  const uniqueCitationIds = [...new Set(citationIds)].slice(0, 6);
-                                  
-                                  return (
-                                    <div className="mt-2 flex items-center justify-between">
-                                      {/* 출처 번호 뱃지들 */}
-                                      <div className="flex items-center gap-1">
-                                        {uniqueCitationIds.map((citationId, sIdx) => {
-                                          const catalogItem = fullCatalog.find(c => c.id === citationId);
-                                          return (
-                                            <a
-                                              key={sIdx}
-                                              href={catalogItem?.url || '#'}
-                                              target="_blank"
-                                              rel="noopener noreferrer"
-                                              className="inline-flex items-center justify-center w-5 h-5 text-[10px] bg-slate-600/60 text-slate-300 rounded-full hover:bg-slate-500/60 transition-colors cursor-pointer"
-                                              title={catalogItem?.title || `출처 ${citationId}`}
-                                            >
-                                              {citationId}
-                                            </a>
-                                          );
-                                        })}
-                                      </div>
-                                      
-                                      {/* 하트 버튼 */}
+                                {/* 🎯 CitationContent 컴포넌트 사용 - VERDICT와 완전히 동일 */}
+                                <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
+                                  <CitationContent
+                                    content={turn.text}
+                                    languageCode={countryConfig.languageCode}
+                                    sources={undefined}
+                                    metadata={undefined}
+                                    conversationSources={allConversationSources}
+                                    isLastChunk={true}
+                                    likeButton={(
                                       <button
                                         type="button"
-                                        onClick={() => {
-                                          // Watch Mode 메시지용 임시 좋아요 (ID가 없으므로 turnIndex 사용)
-                                          const fakeId = turn.turnIndex * -1;
-                                          toggleMessageLike(fakeId, turn.speakerLabel);
-                                        }}
-                                        className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 touch-manipulation cursor-pointer"
+                                        onClick={() => toggleMessageLike(watchMessageId, turn.speakerLabel)}
+                                        className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative touch-manipulation cursor-pointer"
                                         data-testid={`button-like-watch-${idx}`}
                                         aria-label="좋아요"
                                       >
-                                        <span className="text-slate-400 text-base">♡</span>
+                                        {/* +1 애니메이션 */}
+                                        {messageLikesState[watchMessageId]?.showPlusOne && (
+                                          <span 
+                                            className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none"
+                                          >
+                                            +1
+                                          </span>
+                                        )}
+                                        {/* 숫자 먼저 표시 */}
+                                        <span className={`text-sm font-medium ${
+                                          messageLikesState[watchMessageId]?.isLiked 
+                                            ? 'text-red-400' 
+                                            : 'text-slate-400'
+                                        }`}>
+                                          {(messageLikesState[watchMessageId]?.count || 0) > 0 
+                                            ? messageLikesState[watchMessageId]?.count
+                                            : ''}
+                                        </span>
+                                        {/* 하트 아이콘 */}
+                                        {messageLikesState[watchMessageId]?.isLiked ? (
+                                          <span className="text-red-500 text-base">❤️</span>
+                                        ) : (
+                                          <span className="text-slate-400 text-base">♡</span>
+                                        )}
                                       </button>
-                                    </div>
-                                  );
-                                })()}
+                                    )}
+                                  />
+                                </div>
                               </div>
                             </div>
                           </div>
