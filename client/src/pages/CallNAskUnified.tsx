@@ -483,21 +483,39 @@ const transformChildrenWithCitations = (children: ReactNode, fullCatalog: Array<
   });
 };
 
+// 🎯 V57.5: 링크 상태에 따른 폴백 검색 URL 생성
+const createFallbackSearchUrl = (url: string, title: string): string => {
+  try {
+    const domain = new URL(url).hostname.replace(/^www\./, '').replace(/^m\./, '');
+    return `https://www.google.com/search?q=site:${domain}+${encodeURIComponent(title)}`;
+  } catch {
+    return `https://www.google.com/search?q=${encodeURIComponent(title)}`;
+  }
+};
+
 // 인용 번호 뱃지 컴포넌트
 interface CitationBadgeProps {
   number: number;
-  chunk: SourceChunk;
+  chunk: SourceChunk & { linkStatus?: string };
 }
 
 const CitationBadge = ({ number, chunk }: CitationBadgeProps) => {
   const [open, setOpen] = useState(false);
   const sourceName = extractDomainName(chunk.url);
   
+  // 🎯 V57.5: 링크 상태 확인 (section 또는 redirected-to-section인 경우 폴백 버튼 표시)
+  const isBadLink = chunk.linkStatus === 'section' || chunk.linkStatus === 'redirected-to-section';
+  const fallbackSearchUrl = isBadLink ? createFallbackSearchUrl(chunk.url, chunk.title) : null;
+  
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
-          className="inline-flex items-center justify-center w-4 h-4 text-[9px] font-normal bg-slate-700/50 dark:bg-slate-700/40 text-slate-400 dark:text-slate-500 rounded-sm hover:bg-slate-600/60 dark:hover:bg-slate-600/50 hover:text-slate-300 transition-colors ml-0.5 align-super cursor-pointer"
+          className={`inline-flex items-center justify-center w-4 h-4 text-[9px] font-normal rounded-sm transition-colors ml-0.5 align-super cursor-pointer ${
+            isBadLink 
+              ? 'bg-amber-700/50 dark:bg-amber-700/40 text-amber-400 hover:bg-amber-600/60' 
+              : 'bg-slate-700/50 dark:bg-slate-700/40 text-slate-400 dark:text-slate-500 hover:bg-slate-600/60 dark:hover:bg-slate-600/50 hover:text-slate-300'
+          }`}
           data-testid={`citation-badge-${number}`}
         >
           {number}
@@ -512,17 +530,23 @@ const CitationBadge = ({ number, chunk }: CitationBadgeProps) => {
           href={chunk.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="block p-3 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors rounded-lg"
+          className="block p-3 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors rounded-t-lg"
           onClick={() => setOpen(false)}
           data-testid={`citation-link-${number}`}
         >
           <div className="flex items-start gap-2">
-            <div className="flex-shrink-0 w-6 h-6 bg-blue-100 dark:bg-blue-900/30 rounded flex items-center justify-center">
-              <Link2 className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+            <div className={`flex-shrink-0 w-6 h-6 rounded flex items-center justify-center ${
+              isBadLink ? 'bg-amber-100 dark:bg-amber-900/30' : 'bg-blue-100 dark:bg-blue-900/30'
+            }`}>
+              <Link2 className={`w-3 h-3 ${isBadLink ? 'text-amber-600 dark:text-amber-400' : 'text-blue-600 dark:text-blue-400'}`} />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5 mb-1">
-                <span className="text-[10px] font-medium text-blue-600 dark:text-blue-400 px-1.5 py-0.5 bg-blue-50 dark:bg-blue-900/20 rounded">
+                <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded ${
+                  isBadLink 
+                    ? 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20' 
+                    : 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20'
+                }`}>
                   {sourceName}
                 </span>
                 <ExternalLink className="w-3 h-3 text-gray-400" />
@@ -538,6 +562,26 @@ const CitationBadge = ({ number, chunk }: CitationBadgeProps) => {
             </div>
           </div>
         </a>
+        
+        {/* 🎯 V57.5: 링크 상태가 불량인 경우 폴백 버튼 표시 */}
+        {isBadLink && fallbackSearchUrl && (
+          <div className="border-t border-gray-200 dark:border-gray-700 p-2">
+            <p className="text-[10px] text-amber-600 dark:text-amber-400 mb-1.5 px-1">
+              ⚠️ 링크가 섹션 페이지로 연결될 수 있습니다
+            </p>
+            <a
+              href={fallbackSearchUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-1.5 w-full px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 rounded transition-colors"
+              onClick={() => setOpen(false)}
+              data-testid={`citation-fallback-${number}`}
+            >
+              <Search className="w-3 h-3" />
+              제목으로 다시 찾기
+            </a>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );
