@@ -7608,19 +7608,37 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           
           {/* 🎯 V55.2: 스피커 칩 가로 스크롤 리스트 완전 제거됨 - 하단 관점목록 버튼으로 대체 */}
 
-          {/* 🎯 V59.0: 하단 SUMMON 버튼 (통합) - 관점목록 + 직접입력 통합 */}
+          {/* 🎯 V59.0: 하단 액션 바 - Ask + SUMMON */}
           {viewMode === 'CHAT' && lastMessage && (
             <div className="pt-2 px-3 pb-3">
-              <button
-                onClick={() => {
-                  setShowPerspectivesOverlay(true);
-                }}
-                disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                className="w-full py-3 bg-purple-600 hover:bg-purple-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
-                data-testid="button-summon"
-              >
-                SUMMON
-              </button>
+              <div className="flex gap-2">
+                {/* Ask 버튼 - 사용자 직접 질문 입력 */}
+                <button
+                  onClick={() => {
+                    setShowSuggestedQuestionsSheet(true);
+                    setIsCustomInputMode(true);
+                    setIsSummonInputMode(false);
+                    setCustomQuestionInput('');
+                  }}
+                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                  className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+                  data-testid="button-ask"
+                >
+                  Ask
+                </button>
+                
+                {/* SUMMON 버튼 - 관점목록 + 직접호출 */}
+                <button
+                  onClick={() => {
+                    setShowPerspectivesOverlay(true);
+                  }}
+                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                  className="flex-1 py-3 bg-purple-600 hover:bg-purple-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+                  data-testid="button-summon"
+                >
+                  SUMMON
+                </button>
+              </div>
             </div>
           )}
           
