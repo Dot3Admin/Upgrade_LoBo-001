@@ -9,6 +9,7 @@ import {
   generateStanceInstruction, 
   applyStanceGuard 
 } from '../services/stanceGuard';
+import { type Stakeholder } from '../services/summonDebateEngine';
 
 /**
  * 🏛️ One-Shot Adaptive RAG Architecture
@@ -55,6 +56,7 @@ export interface UltimateResponse {
  * @param searchContext 검색 결과 컨텍스트
  * @param entityContext Entity DB에서 가져온 기존 정보 (있는 경우)
  * @param provokerMetadata (Optional) Shadow Provoker 메타데이터 - UNVERIFIED 모드 판단용
+ * @param mustIncludeStakeholders (Optional) V58.0: 필수 포함 이해관계자 목록
  * @returns UltimateResponse
  */
 export async function generateUltimateResponse(
@@ -62,7 +64,8 @@ export async function generateUltimateResponse(
   userQuestion: string,
   searchContext: string,
   entityContext?: string,
-  provokerMetadata?: ProvokerMetadata
+  provokerMetadata?: ProvokerMetadata,
+  mustIncludeStakeholders?: Stakeholder[]
 ): Promise<UltimateResponse> {
   const stanceContext = detectStanceContext(provokerMetadata);
   if (stanceContext.isShadow) {
@@ -118,6 +121,22 @@ export async function generateUltimateResponse(
   
   if (isHistoricalQuery) {
     console.log(`[🕰️ Historical Query Detected] "${userQuestion.slice(0, 50)}..." - Entity context critical for timeline`);
+  }
+
+  // ✅ V58.0: MUST INCLUDE 섹션 생성 (파라미터로 전달받은 stakeholders 사용)
+  let stakeholderPromptSection = '';
+  if (mustIncludeStakeholders && mustIncludeStakeholders.length > 0) {
+    const platformNames = mustIncludeStakeholders.filter(s => s.kind === 'platform').map(s => s.name);
+    const agencyNames = mustIncludeStakeholders.filter(s => s.kind === 'agency').map(s => s.name);
+    
+    stakeholderPromptSection = `
+🎯 **MUST INCLUDE STAKEHOLDERS (V58.0 - DO NOT SKIP!):**
+${platformNames.length > 0 ? `- PLATFORMS: ${platformNames.join(', ')} → Include as perspective speakers (tech company representatives)` : ''}
+${agencyNames.length > 0 ? `- AGENCIES: ${agencyNames.join(', ')} → Include as perspective speakers (regulatory/government officials)` : ''}
+
+⚠️ **CRITICAL**: If the topic involves tech platforms or regulatory agencies, you MUST include at least one platform representative AND one agency official in the "perspectives" array. Do not generate only generic experts.
+`;
+    console.log(`[🎯 V58.0 Stakeholder Injection] mustInclude: ${mustIncludeStakeholders.map(s => `${s.name}(${s.kind})`).join(', ')}`);
   }
 
   const systemPrompt = `You are an expert analyst engine with a focus on INSIGHT GENERATION. Your goal is to generate a persona-based answer, diverse perspectives (including systemic criticism), and entity profile data in ONE pass.
@@ -202,7 +221,7 @@ Generate ALL of the following in a single JSON response:
      * Mention the SPECIFIC law/policy/decision by name
      * Explain the structural mechanism that caused the problem
      * Name "The Architect" (the person/group who created the system)
-   
+${stakeholderPromptSection}
 3. **entity_info**: Summary of ${agentName} for database storage.
    - "summary": Brief bio including DEBUT/START year and major milestones (e.g., "Son Heung-min debuted in 2011 Asian Cup...")
    - "tags": Array of categories including temporal markers (e.g., ["Sports", "2011-debut", "Korean-footballer"])

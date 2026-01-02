@@ -20,6 +20,10 @@ import {
   calculateAdaptiveTTL,
   type UltimateResponse
 } from './oneShotAdaptiveRAG.js';
+import { 
+  extractStakeholdersFromContext, 
+  type Stakeholder 
+} from '../services/summonDebateEngine.js';
 import { type ProvokerMetadata } from '../services/stanceGuard.js';
 import {
   getCachedResults,
@@ -3989,13 +3993,88 @@ Year:`;
     .map((r, i) => `[${i + 1}] ${r.title}\n${r.snippet || ''}\nURL: ${r.url}`)
     .join('\n\n');
   
+  // ✅ V58.0: searchResults 배열에서 직접 Stakeholder 추출 (파싱 문제 해결)
+  const catalogForStakeholders = searchResults.map(r => ({
+    title: r.title || '',
+    url: r.url || '',
+    snippet: r.snippet || '',
+    source: (() => { try { return new URL(r.url || '').hostname.replace('www.', ''); } catch { return ''; } })()
+  }));
+  
+  // 언어 감지: 질문에 한글이 포함되면 ko, 아니면 en
+  const hasKorean = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(userQuestion);
+  const detectedLang: 'ko' | 'en' = hasKorean ? 'ko' : 'en';
+  
+  const stakeholders = extractStakeholdersFromContext(userQuestion, catalogForStakeholders, detectedLang);
+  let mustIncludeStakeholders = stakeholders.filter(s => s.mustInclude);
+  
+  // 🔥 V58.0 Fallback: 질문에 규제/정책 키워드가 있지만 stakeholder가 비어있으면 기본 추가
+  const regulationKeywords = /규제|regulation|법안|bill|law|policy|정책|딥페이크|deepfake|AI\s*(생성|콘텐츠|generated)|fcc|ftc|doj|sec/i;
+  const techKeywords = /플랫폼|platform|소셜|social|유튜브|youtube|틱톡|tiktok|메타|meta|페이스북|facebook|인스타|instagram|구글|google/i;
+  
+  // 질문 + 검색 결과 스니펫 모두 검사 (news card/recommended question 시나리오 커버)
+  const combinedContext = userQuestion + ' ' + searchResults.map(r => r.title + ' ' + (r.snippet || '')).join(' ');
+  const hasRegulationContext = regulationKeywords.test(combinedContext);
+  const hasTechContext = techKeywords.test(combinedContext);
+  
+  // 🔥 V58.0 Fallback: 실제 플랫폼/기관 이름으로 기본값 제공
+  const DEFAULT_PLATFORMS = [
+    { nameKo: '유튜브', nameEn: 'YouTube' },
+    { nameKo: '메타', nameEn: 'Meta' },
+    { nameKo: '틱톡', nameEn: 'TikTok' },
+  ];
+  const DEFAULT_AGENCIES = [
+    { nameKo: 'FCC (연방통신위원회)', nameEn: 'FCC' },
+    { nameKo: 'FTC (연방거래위원회)', nameEn: 'FTC' },
+    { nameKo: 'EU (유럽연합)', nameEn: 'EU' },
+  ];
+  
+  // 🔥 V58.0 Fallback: 규제/테크 컨텍스트에서는 항상 platform+agency 쌍 보장
+  if (hasRegulationContext || hasTechContext) {
+    const fallbackStakeholders: Stakeholder[] = [];
+    const hasPlatform = mustIncludeStakeholders.some(s => s.kind === 'platform');
+    const hasAgency = mustIncludeStakeholders.some(s => s.kind === 'agency');
+    
+    // 플랫폼 없으면 기본 플랫폼 추가
+    if (!hasPlatform) {
+      const randomPlatform = DEFAULT_PLATFORMS[Math.floor(Math.random() * DEFAULT_PLATFORMS.length)];
+      fallbackStakeholders.push({
+        name: detectedLang === 'ko' ? randomPlatform.nameKo : randomPlatform.nameEn,
+        kind: 'platform',
+        source: 'catalog',
+        mustInclude: true
+      });
+    }
+    
+    // 기관 없으면 기본 기관 추가
+    if (!hasAgency) {
+      const randomAgency = DEFAULT_AGENCIES[Math.floor(Math.random() * DEFAULT_AGENCIES.length)];
+      fallbackStakeholders.push({
+        name: detectedLang === 'ko' ? randomAgency.nameKo : randomAgency.nameEn,
+        kind: 'agency',
+        source: 'catalog',
+        mustInclude: true
+      });
+    }
+    
+    if (fallbackStakeholders.length > 0) {
+      mustIncludeStakeholders = [...mustIncludeStakeholders, ...fallbackStakeholders];
+      console.log(`[🔥 V58.0 Fallback] Supplemented missing types: ${fallbackStakeholders.map(s => `${s.name}(${s.kind})`).join(', ')}`);
+    }
+  }
+  
+  if (stakeholders.length > 0 || mustIncludeStakeholders.length > 0) {
+    console.log(`[🎯 V58.0 Stakeholder Extraction] Found ${stakeholders.length} from searchResults, mustInclude=${mustIncludeStakeholders.length}: ${mustIncludeStakeholders.map(s => `${s.name}(${s.kind})`).join(', ')}`);
+  }
+  
   // ✅ 4단계: One-Shot Generation (CoT + Main Answer + Perspectives + Entity Info + Volatility)
   const response = await generateUltimateResponse(
     agentName,
     userQuestion,
     searchContext || 'No search results available. Use your internal knowledge.',
     entityContext || undefined,
-    provokerMetadata
+    provokerMetadata,
+    mustIncludeStakeholders // V58.0: 필수 포함 이해관계자 전달
   );
   
   // ✅ searchResults를 response에 첨부 (citation용)
