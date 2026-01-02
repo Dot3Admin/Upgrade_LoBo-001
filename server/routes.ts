@@ -8511,6 +8511,89 @@ export async function setupDocumentFix(app: Express) {
             }
           }
           
+          // 🎬 V59.0: VERDICT v2용 Watch Mode 트리거 (비동기, 응답 차단 안 함)
+          // SUMMON 서비스에서도 Watch Mode가 작동하도록 추가
+          if (debateScenario.fullCatalog && debateScenario.fullCatalog.length > 0) {
+            const watchTraceId = `WATCH_VERDICT_${Date.now()}_${groupChat.id}`;
+            
+            // 🛡️ 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
+            if (watchModeTriggeredGuard.has(groupChat.id)) {
+              console.log(`[WATCH] skipped TRACE_ID=${watchTraceId} - already triggered for groupChatId=${groupChat.id}`);
+            } else {
+              watchModeTriggeredGuard.add(groupChat.id);
+              setTimeout(() => watchModeTriggeredGuard.delete(groupChat.id), WATCH_SCRIPT_TTL_MS);
+              
+              console.log(`[WATCH] started (VERDICT v2) TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
+              
+              (async () => {
+                try {
+                  const { generateWatchModeScript } = await import('./search/watchModeGenerator');
+                  
+                  // FullCatalog 구성 (최대 15개)
+                  const watchFullCatalog = (debateScenario.fullCatalog || []).slice(0, 15).map((r: any, i: number) => ({
+                    id: r.id || (i + 1),
+                    title: r.title || '',
+                    snippet: r.snippet || '',
+                    source: r.source || r.displayLink || '',
+                    link: r.link || r.url || ''
+                  }));
+                  
+                  // 초기 4턴 구성
+                  const initialTurns = (debateScenario.turns || []).slice(0, 4).map((t: any) => ({
+                    name: t.name || 'Unknown',
+                    message: t.message || t.content || ''
+                  }));
+                  
+                  // perspectives 구성 (turns에서 추출)
+                  const watchPerspectives = (debateScenario.turns || []).slice(0, 4).map((t: any) => ({
+                    name: t.name || 'Unknown',
+                    role: t.speaker_title || t.role || 'expert',
+                    dialogue: t.message || t.content || ''
+                  }));
+                  
+                  console.log(`[WATCH] generating (VERDICT v2) TRACE_ID=${watchTraceId} fullCatalog=${watchFullCatalog.length} turns=${initialTurns.length}`);
+                  
+                  const watchScript = await generateWatchModeScript({
+                    question: question.trim(),
+                    fullCatalog: watchFullCatalog,
+                    perspectives: watchPerspectives,
+                    initialTurns,
+                    groupChatId: groupChat.id
+                  });
+                  
+                  console.log(`[WATCH] script_ready (VERDICT v2) TRACE_ID=${watchTraceId} turns=${watchScript.totalTurns}`);
+                  
+                  // HTTP Fallback용 캐시 저장
+                  watchScriptCache.set(groupChat.id, {
+                    scriptId: watchScript.scriptId,
+                    totalTurns: watchScript.totalTurns,
+                    turns: watchScript.turns,
+                    cadence: watchScript.cadence,
+                    createdAt: Date.now()
+                  });
+                  console.log(`[WATCH] cached (VERDICT v2) TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
+                  
+                  // SSE: watch_script_ready
+                  broadcastGroupChatStatus(groupChat.id, 'watch_script_ready', {
+                    watchScript: {
+                      scriptId: watchScript.scriptId,
+                      totalTurns: watchScript.totalTurns,
+                      turns: watchScript.turns,
+                      cadence: watchScript.cadence
+                    },
+                    groupChatId: groupChat.id,
+                    traceId: watchTraceId
+                  });
+                  
+                  console.log(`[WATCH] broadcast_sent (VERDICT v2) TRACE_ID=${watchTraceId} event=watch_script_ready`);
+                  
+                } catch (watchModeError) {
+                  console.error(`[WATCH] error (VERDICT v2) TRACE_ID=${watchTraceId}`, watchModeError);
+                }
+              })();
+            }
+          }
+          
           // 🆕 LLM이 생성한 추천 질문 + Deep Dive 질문을 SSE로 프론트엔드에 전달
           if ((debateScenario.suggestedQuestions && debateScenario.suggestedQuestions.length > 0) ||
               (debateScenario.deepDiveQuestions && debateScenario.deepDiveQuestions.length > 0)) {
