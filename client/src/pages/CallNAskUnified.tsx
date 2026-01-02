@@ -1691,6 +1691,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             
             setTypingState({ speakerIds, speakerLabels, visible: true });
             setCurrentTurnIndex(idx);
+            
+            // 🎬 V59.0: 타이핑 인디케이터가 보이도록 스크롤
+            setTimeout(() => {
+              messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }, 100);
           }, cumulativeDelay);
           watchModeSchedulerRef.current.push(typingTimer);
           
