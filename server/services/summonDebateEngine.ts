@@ -29,6 +29,7 @@ import {
 } from './summonDataOrchestrator';
 import { getUserSummonedPromptModifier } from './characterOrchestrator';
 import { enforcePingPongTurns } from '../utils/v49PingPongGuard.js';
+import { normalizeUrl } from '../search/searchClient.js';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -2026,12 +2027,14 @@ function buildEnrichedContextWithBrief(
     sections.push(titleSection);
   }
   
-  // 4. 검색 출처 (Raw, 필요시만)
+  // 4. 🎯 V57.0 GATE 3.5: 검색 출처 - 재인덱싱 금지, "공식 출처 참고" 텍스트만
+  // officialSources의 [n] 번호 매핑은 fullCatalog와 충돌을 일으킴
+  // → 프롬프트에서는 출처 존재 여부만 알리고, LLM이 fullCatalog ID를 사용하도록 함
   const officialSources = rawContext.searchSnippets.filter(s => s.isOfficial);
   if (officialSources.length > 0) {
     const officialSection = language === 'ko'
-      ? `**공식 출처:**\n${officialSources.slice(0, 5).map((s, i) => `[${i + 1}] ${s.title} - ${s.source}`).join('\n')}`
-      : `**Official Sources:**\n${officialSources.slice(0, 5).map((s, i) => `[${i + 1}] ${s.title} - ${s.source}`).join('\n')}`;
+      ? `**공식 출처 ${officialSources.length}개 참고 가능** (인라인 인용 [n] 사용 권장)`
+      : `**${officialSources.length} official sources available** (use inline citation [n] as appropriate)`;
     sections.push(officialSection);
   }
   

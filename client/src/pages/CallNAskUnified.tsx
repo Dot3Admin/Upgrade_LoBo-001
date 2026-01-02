@@ -415,10 +415,10 @@ const extractDomainName = (url: string): string => {
   }
 };
 
-// 🎯 V10.0 + V56.0: React children에서 [n] 패턴을 CitationBadge로 변환하는 헬퍼
-// 🔧 V56.0 Citation Fix: 인덱스 기반 → ID 기반 lookup으로 변경
-// [n]은 sourcesCatalog의 id를 의미하며, sources.find(s => s.id === n)으로 조회
-const transformChildrenWithCitations = (children: ReactNode, sources: SourceChunk[]): ReactNode => {
+// 🎯 V57.0 GATE 3.4: React children에서 [n] 패턴을 CitationBadge로 변환
+// 🔧 V57.0: fullCatalog만 사용, 인덱스 폴백 완전 제거
+// [n]은 fullCatalog의 id를 의미하며, fullCatalog.find(s => s.id === n)으로만 조회
+const transformChildrenWithCitations = (children: ReactNode, fullCatalog: Array<{id: number; title: string; url: string; snippet?: string}>): ReactNode => {
   if (!children) return children;
   
   return Children.map(children, (child, childIndex) => {
@@ -435,44 +435,29 @@ const transformChildrenWithCitations = (children: ReactNode, sources: SourceChun
         
         const citationNumber = parseInt(match[1], 10);
         
-        // 🔧 V56.0: 인덱스 접근 대신 ID 기반 lookup 사용
-        // sources 배열에서 id === citationNumber인 항목 찾기
-        const matchedSource = sources.find(s => (s as any).id === citationNumber);
+        // 🎯 V57.0 GATE 3.4: fullCatalog ID 기반 lookup만 사용 (인덱스 폴백 제거)
+        const matchedSource = fullCatalog.find(s => s.id === citationNumber);
         
         if (matchedSource) {
           parts.push(
             <CitationBadge 
               key={`cite-${childIndex}-${match.index}`} 
               number={citationNumber} 
-              chunk={matchedSource} 
+              chunk={matchedSource as SourceChunk} 
             />
           );
         } else {
-          // 🔧 V56.0: ID로 찾지 못하면 인덱스 폴백 시도 (레거시 호환)
-          const fallbackIndex = citationNumber - 1;
-          if (fallbackIndex >= 0 && fallbackIndex < sources.length) {
-            // 폴백: 기존 인덱스 방식 (레거시 데이터 호환)
-            console.warn(`[⚠️ V56.0] Citation [${citationNumber}] ID lookup 실패, 인덱스 폴백 사용`);
-            parts.push(
-              <CitationBadge 
-                key={`cite-fallback-${childIndex}-${match.index}`} 
-                number={citationNumber} 
-                chunk={sources[fallbackIndex]} 
-              />
-            );
-          } else {
-            // 🎯 V56.0: 완전히 찾을 수 없는 경우 - "source missing" 표시
-            console.error(`[❌ V56.0] Citation [${citationNumber}] 소스 없음! (sources.length=${sources.length}, ids: ${sources.map(s => (s as any).id).join(',')})`);
-            parts.push(
-              <span
-                key={`cite-missing-${childIndex}-${match.index}`}
-                className="inline-flex items-center justify-center w-4 h-4 text-[9px] font-normal bg-red-900/30 text-red-400 rounded-sm ml-0.5 align-super cursor-not-allowed"
-                title={`Citation [${citationNumber}] source not found`}
-              >
-                {citationNumber}
-              </span>
-            );
-          }
+          // 🎯 V57.0 GATE 3.4: 인덱스 폴백 제거, 회색 배지로 표시
+          console.warn(`[⚠️ V57.0] Citation [${citationNumber}] not found in fullCatalog (length=${fullCatalog.length})`);
+          parts.push(
+            <span
+              key={`cite-legacy-${childIndex}-${match.index}`}
+              className="inline-flex items-center justify-center w-4 h-4 text-[9px] font-normal bg-slate-600/30 text-slate-500 rounded-sm ml-0.5 align-super cursor-not-allowed"
+              title={`Citation [${citationNumber}] - source not found`}
+            >
+              {citationNumber}
+            </span>
+          );
         }
         
         lastIndex = match.index + match[0].length;
@@ -490,7 +475,7 @@ const transformChildrenWithCitations = (children: ReactNode, sources: SourceChun
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return cloneElement(child as any, {
         ...child.props,
-        children: transformChildrenWithCitations((child.props as any).children, sources)
+        children: transformChildrenWithCitations((child.props as any).children, fullCatalog)
       });
     }
     
@@ -723,9 +708,10 @@ interface CitationContentProps {
   conversationSources?: SourceChunk[];  // 🔧 대화 전체에서 사용된 검색 결과 (AI 추론 배지용)
   likeButton?: React.ReactNode;  // 🎯 Step 216: 번호 배지 행의 오른쪽에 배치할 하트 버튼
   isLastChunk?: boolean;  // 🎯 Step 218: 마지막 청크일 때만 배지 영역 표시
+  fullCatalog?: Array<{id: number; title: string; url: string; snippet?: string}>;  // 🎯 V57.0 GATE 3.4: citation lookup용 (필수)
 }
 
-const CitationContent = ({ content, sources, metadata, languageCode = 'en', conversationSources = [], likeButton, isLastChunk = true }: CitationContentProps) => {
+const CitationContent = ({ content, sources, metadata, languageCode = 'en', conversationSources = [], likeButton, isLastChunk = true, fullCatalog = [] }: CitationContentProps) => {
   const { toast } = useToast();
   const it = getInferredTranslations(languageCode);
   
@@ -756,10 +742,15 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
   // 🔧 AI 추론 배지에 보여줄 소스: 현재 메시지의 소스 또는 대화 전체의 소스
   const inferredSources = sourcesList.length > 0 ? sourcesList : conversationSources;
 
-  // 🎯 V10.0: 마크다운 렌더링 후 [n] 인용을 인라인 클릭 가능한 뱃지로 변환
-  // ReactMarkdown components prop을 사용하여 모든 텍스트 컨테이너에서 [n] 패턴을 파싱
+  // 🎯 V57.0 GATE 3.4: 마크다운 렌더링 후 [n] 인용을 인라인 클릭 가능한 뱃지로 변환
+  // fullCatalog만 사용하여 citation lookup (인덱스 폴백 제거)
   const citationComponents = useMemo(() => {
-    if (sourcesList.length === 0) {
+    // 🎯 V57.0: fullCatalog가 없으면 sourcesList를 임시 catalog로 변환
+    const catalogForLookup = fullCatalog.length > 0 
+      ? fullCatalog 
+      : sourcesList.map((s, i) => ({ id: (s as any).id ?? (i + 1), title: s.title, url: s.url, snippet: s.snippet }));
+    
+    if (catalogForLookup.length === 0) {
       return {}; // 소스가 없으면 기본 렌더링
     }
     
@@ -769,7 +760,7 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
         const Component = Tag as keyof JSX.IntrinsicElements;
         return (
           <Component {...(props as object)}>
-            {transformChildrenWithCitations(children, sourcesList)}
+            {transformChildrenWithCitations(children, catalogForLookup)}
           </Component>
         );
       };
@@ -790,7 +781,7 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
       strong: createCitationWrapper('strong'),
       em: createCitationWrapper('em'),
     };
-  }, [sourcesList]);
+  }, [fullCatalog, sourcesList]);
 
   return (
     <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit">
@@ -1527,6 +1518,37 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     return () => {
       window.removeEventListener('groupChatStatus', handleAnchorTeaser as EventListener);
+    };
+  }, []);
+  
+  // 🎯 V57.0 GATE 3.3: catalog_update SSE 이벤트로 deltaEntries append
+  useEffect(() => {
+    const handleCatalogUpdate = (e: CustomEvent<{
+      status: string;
+      groupChatId: number;
+      deltaEntries?: Array<{id: number; title: string; url: string; snippet?: string; canonicalUrl?: string; trustTier?: string; deltaGeneration?: number; fetchedAt?: string}>;
+    }>) => {
+      if (e.detail.status !== 'catalog_update') return;
+      
+      const eventGroupChatId = Number(e.detail.groupChatId);
+      const currentGroupChatId = Number(groupChatIdRef.current);
+      
+      if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+        console.log(`[📋 V57.0] Skipping catalog_update for different groupChat: event=${eventGroupChatId}, current=${currentGroupChatId}`);
+        return;
+      }
+      
+      const deltaEntries = e.detail.deltaEntries || [];
+      if (deltaEntries.length > 0) {
+        console.log(`[📋 V57.0 GATE 3.3] Appending ${deltaEntries.length} deltaEntries to fullCatalog`);
+        setFullCatalog(prev => [...prev, ...deltaEntries]);
+      }
+    };
+    
+    window.addEventListener('groupChatStatus', handleCatalogUpdate as EventListener);
+    
+    return () => {
+      window.removeEventListener('groupChatStatus', handleCatalogUpdate as EventListener);
     };
   }, []);
   
