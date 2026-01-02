@@ -341,6 +341,154 @@ const SYSTEM_TAG_PATTERNS = [
 // 🎭 Phase 3 [2.1]: Conflict Axis & Stakeholder Casting
 // ============================================================
 
+// 🎯 V58.0 Gate 3.3: Stakeholder 모델 (Person/Org/Platform/Agency 통합)
+export type StakeholderKind = 'person' | 'org' | 'platform' | 'agency';
+export type StakeholderSource = 'query' | 'catalog' | 'llm' | 'brief';
+
+export interface Stakeholder {
+  name: string;
+  kind: StakeholderKind;
+  mustInclude: boolean;         // 반드시 토론에 포함되어야 하는지
+  source: StakeholderSource;    // 어디서 추출되었는지
+  title?: string;               // 직함/설명 (옵션)
+  stance?: 'proponent' | 'opponent' | 'neutral';  // 입장 (옵션)
+}
+
+// 🎯 V58.0: 플랫폼/규제기관 사전 (하드코딩 대체용 참조 데이터)
+const KNOWN_PLATFORMS: Record<string, { nameKo: string; nameEn: string; kind: StakeholderKind }> = {
+  'youtube': { nameKo: '유튜브', nameEn: 'YouTube', kind: 'platform' },
+  'meta': { nameKo: '메타', nameEn: 'Meta', kind: 'platform' },
+  'facebook': { nameKo: '페이스북', nameEn: 'Facebook', kind: 'platform' },
+  'tiktok': { nameKo: '틱톡', nameEn: 'TikTok', kind: 'platform' },
+  'twitter': { nameKo: '트위터', nameEn: 'Twitter/X', kind: 'platform' },
+  'x': { nameKo: 'X', nameEn: 'X', kind: 'platform' },
+  'instagram': { nameKo: '인스타그램', nameEn: 'Instagram', kind: 'platform' },
+  'google': { nameKo: '구글', nameEn: 'Google', kind: 'org' },
+  'apple': { nameKo: '애플', nameEn: 'Apple', kind: 'org' },
+  'microsoft': { nameKo: '마이크로소프트', nameEn: 'Microsoft', kind: 'org' },
+  'amazon': { nameKo: '아마존', nameEn: 'Amazon', kind: 'org' },
+  'openai': { nameKo: 'OpenAI', nameEn: 'OpenAI', kind: 'org' },
+  'nvidia': { nameKo: '엔비디아', nameEn: 'NVIDIA', kind: 'org' },
+  'samsung': { nameKo: '삼성전자', nameEn: 'Samsung', kind: 'org' },
+};
+
+const KNOWN_AGENCIES: Record<string, { nameKo: string; nameEn: string; kind: StakeholderKind }> = {
+  'fcc': { nameKo: 'FCC (연방통신위원회)', nameEn: 'FCC', kind: 'agency' },
+  'ftc': { nameKo: 'FTC (연방거래위원회)', nameEn: 'FTC', kind: 'agency' },
+  'doj': { nameKo: 'DOJ (법무부)', nameEn: 'DOJ', kind: 'agency' },
+  'sec': { nameKo: 'SEC (증권거래위원회)', nameEn: 'SEC', kind: 'agency' },
+  'fda': { nameKo: 'FDA (식약청)', nameEn: 'FDA', kind: 'agency' },
+  'congress': { nameKo: '미국 의회', nameEn: 'US Congress', kind: 'agency' },
+  'whitehouse': { nameKo: '백악관', nameEn: 'White House', kind: 'agency' },
+  'eu': { nameKo: 'EU (유럽연합)', nameEn: 'EU', kind: 'agency' },
+  '국회': { nameKo: '국회', nameEn: 'National Assembly', kind: 'agency' },
+  '청와대': { nameKo: '청와대', nameEn: 'Blue House', kind: 'agency' },
+  '방통위': { nameKo: '방송통신위원회', nameEn: 'KCC', kind: 'agency' },
+  '공정위': { nameKo: '공정거래위원회', nameEn: 'KFTC', kind: 'agency' },
+};
+
+/**
+ * 🎯 V58.0 Gate 3.4: 질문 + FullCatalog에서 Stakeholder 추출
+ * 하드코딩 리스트가 아닌 동적 추출
+ * 🔥 FIX: catalog에서 추출된 플랫폼/기관도 mustInclude로 승격
+ */
+export function extractStakeholdersFromContext(
+  question: string,
+  fullCatalog: Array<{ title: string; url: string; snippet?: string; source?: string }> = [],
+  language: 'ko' | 'en' = 'ko'
+): Stakeholder[] {
+  const stakeholders: Stakeholder[] = [];
+  const seenNames = new Set<string>();
+  
+  const addStakeholder = (name: string, kind: StakeholderKind, source: StakeholderSource, mustInclude: boolean) => {
+    const normalizedName = name.toLowerCase().trim();
+    if (seenNames.has(normalizedName) || !name || name.length < 2) return;
+    seenNames.add(normalizedName);
+    stakeholders.push({ name, kind, source, mustInclude });
+  };
+  
+  // 1️⃣ 질문에서 직접 언급된 플랫폼/기관 추출 (mustInclude: true)
+  const questionLower = question.toLowerCase();
+  let foundInQuery = false;
+  
+  for (const [key, info] of Object.entries(KNOWN_PLATFORMS)) {
+    if (questionLower.includes(key) || questionLower.includes(info.nameKo.toLowerCase())) {
+      addStakeholder(language === 'ko' ? info.nameKo : info.nameEn, info.kind, 'query', true);
+      foundInQuery = true;
+    }
+  }
+  
+  for (const [key, info] of Object.entries(KNOWN_AGENCIES)) {
+    if (questionLower.includes(key) || questionLower.includes(info.nameKo.toLowerCase())) {
+      addStakeholder(language === 'ko' ? info.nameKo : info.nameEn, info.kind, 'query', true);
+      foundInQuery = true;
+    }
+  }
+  
+  // 2️⃣ FullCatalog에서 플랫폼/기관 추출
+  // 🔥 FIX: 질문에 플랫폼/기관이 없으면 catalog에서 첫 2개를 mustInclude로 승격
+  const catalogPlatformsAgencies: Array<{ name: string; kind: StakeholderKind }> = [];
+  
+  for (const entry of fullCatalog.slice(0, 10)) {
+    const combinedText = `${entry.title || ''} ${entry.snippet || ''} ${entry.source || ''} ${entry.url || ''}`.toLowerCase();
+    
+    for (const [key, info] of Object.entries(KNOWN_PLATFORMS)) {
+      if (combinedText.includes(key) || combinedText.includes(info.nameKo.toLowerCase())) {
+        if (!seenNames.has(info.nameKo.toLowerCase()) && !seenNames.has(info.nameEn.toLowerCase())) {
+          catalogPlatformsAgencies.push({ 
+            name: language === 'ko' ? info.nameKo : info.nameEn, 
+            kind: info.kind 
+          });
+        }
+      }
+    }
+    
+    for (const [key, info] of Object.entries(KNOWN_AGENCIES)) {
+      if (combinedText.includes(key) || combinedText.includes(info.nameKo.toLowerCase())) {
+        if (!seenNames.has(info.nameKo.toLowerCase()) && !seenNames.has(info.nameEn.toLowerCase())) {
+          catalogPlatformsAgencies.push({ 
+            name: language === 'ko' ? info.nameKo : info.nameEn, 
+            kind: info.kind 
+          });
+        }
+      }
+    }
+  }
+  
+  // 🔥 FIX2: 플랫폼/기관 중 한쪽이라도 빠지면 catalog에서 보충
+  const uniqueCatalogItems = [...new Map(catalogPlatformsAgencies.map(item => [item.name.toLowerCase(), item])).values()];
+  
+  // 현재 stakeholders에서 플랫폼/기관 유무 확인
+  const hasPlatformInQuery = stakeholders.some(s => s.kind === 'platform');
+  const hasAgencyInQuery = stakeholders.some(s => s.kind === 'agency');
+  
+  // catalog에서 플랫폼/기관 분리
+  const catalogPlatforms = uniqueCatalogItems.filter(i => i.kind === 'platform');
+  const catalogAgencies = uniqueCatalogItems.filter(i => i.kind === 'agency');
+  
+  // 🔥 FIX2: 플랫폼이 없으면 catalog에서 첫 번째 플랫폼을 mustInclude로 승격
+  if (!hasPlatformInQuery && catalogPlatforms.length > 0) {
+    console.log(`[🎯 V58.0 Gate 3.4] No platform in query, promoting from catalog: ${catalogPlatforms[0].name}`);
+    addStakeholder(catalogPlatforms[0].name, catalogPlatforms[0].kind, 'catalog', true);
+    catalogPlatforms.slice(1).forEach(item => addStakeholder(item.name, item.kind, 'catalog', false));
+  } else {
+    catalogPlatforms.forEach(item => addStakeholder(item.name, item.kind, 'catalog', false));
+  }
+  
+  // 🔥 FIX2: 기관이 없으면 catalog에서 첫 번째 기관을 mustInclude로 승격
+  if (!hasAgencyInQuery && catalogAgencies.length > 0) {
+    console.log(`[🎯 V58.0 Gate 3.4] No agency in query, promoting from catalog: ${catalogAgencies[0].name}`);
+    addStakeholder(catalogAgencies[0].name, catalogAgencies[0].kind, 'catalog', true);
+    catalogAgencies.slice(1).forEach(item => addStakeholder(item.name, item.kind, 'catalog', false));
+  } else {
+    catalogAgencies.forEach(item => addStakeholder(item.name, item.kind, 'catalog', false));
+  }
+  
+  console.log(`[🎯 V58.0 Gate 3.4] Extracted ${stakeholders.length} stakeholders: ${stakeholders.map(s => `${s.name}(${s.kind},${s.source},must=${s.mustInclude})`).join(', ')}`);
+  
+  return stakeholders;
+}
+
 interface ConflictAxis {
   mainAxis: string;           // 핵심 갈등 축 (예: "관세 정책 찬반")
   proponentKeywords: string[];  // 찬성측 키워드
@@ -358,6 +506,8 @@ interface CastingResult {
   antagonistTitle: string;
   moderatorId?: string;
   conflictAxis: ConflictAxis;
+  // 🎯 V58.0 Gate 3.5: mustInclude stakeholders
+  mustIncludeStakeholders: Stakeholder[];
 }
 
 /**
@@ -422,6 +572,8 @@ function identifyConflictAxis(
 /**
  * 🎭 [2.1] Dynamic Stakeholder Casting
  * Persona DB에서 최적의 이해당사자 A, B 선발
+ * 🎯 V58.0 Gate 3.5: mustInclude stakeholders 우선 선발
+ * 🔥 FIX: mustInclude가 A/B에 최우선으로 배치되도록 수정
  */
 async function castStakeholders(
   question: string,
@@ -429,28 +581,66 @@ async function castStakeholders(
   intelligenceBrief: IntelligenceBrief,
   archetypes: SummonPersonaArchetype[],
   knownTitles: Record<string, string>,
-  language: 'ko' | 'en' | 'ja'
+  language: 'ko' | 'en' | 'ja',
+  stakeholders: Stakeholder[] = []  // 🎯 V58.0: 추출된 stakeholders
 ): Promise<CastingResult> {
   const conflictAxis = identifyConflictAxis(question, intelligenceBrief, language);
 
-  // 1. 인텔리전스 브리핑에서 실제 인물 우선 선발
-  let protagonistName = conflictAxis.suggestedProponent || '';
-  let antagonistName = conflictAxis.suggestedOpponent || '';
+  // 🎯 V58.0 Gate 3.5: mustInclude stakeholders 우선 선발
+  const mustIncludeStakeholders = stakeholders.filter(s => s.mustInclude);
+  const allPlatformsAgencies = stakeholders.filter(s => s.kind === 'platform' || s.kind === 'agency');
   
-  // 2. 인물이 없으면 질문에서 추출된 인물 사용
-  const extractedPersons = extractPersonNames(question);
-  if (!protagonistName && extractedPersons.length > 0) {
-    protagonistName = extractedPersons[0];
-  }
-  if (!antagonistName && extractedPersons.length > 1) {
-    antagonistName = extractedPersons[1];
+  // 🔥 FIX2: mustInclude + optional 모두에서 플랫폼/기관 찾기
+  const allPlatforms = allPlatformsAgencies.filter(s => s.kind === 'platform');
+  const allAgencies = allPlatformsAgencies.filter(s => s.kind === 'agency');
+  const mustIncludePlatforms = mustIncludeStakeholders.filter(s => s.kind === 'platform');
+  const mustIncludeAgencies = mustIncludeStakeholders.filter(s => s.kind === 'agency');
+  
+  let protagonistName = '';
+  let antagonistName = '';
+  
+  // 🔥 FIX2: 플랫폼 vs 기관 대결 구도 우선 (mustInclude + optional 모두 고려)
+  const bestPlatform = mustIncludePlatforms[0] || allPlatforms[0];
+  const bestAgency = mustIncludeAgencies[0] || allAgencies[0];
+  
+  if (bestPlatform && bestAgency) {
+    // 플랫폼 vs 기관 대결 구도
+    protagonistName = bestPlatform.name;  // 플랫폼이 A (방어측)
+    antagonistName = bestAgency.name;     // 기관이 B (공격측/규제측)
+    console.log(`[🎯 V58.0 Gate 3.5] 플랫폼 vs 기관 구도: A=${protagonistName}, B=${antagonistName}`);
+  } else if (bestPlatform || bestAgency) {
+    // 한쪽만 있으면 B에 배치
+    const singleEntity = bestPlatform || bestAgency;
+    antagonistName = singleEntity!.name;
+    console.log(`[🎯 V58.0 Gate 3.5] 단일 플랫폼/기관을 B에 배치: ${antagonistName}`);
+    
+    // A는 인텔리전스 브리핑 또는 추출된 인물에서
+    protagonistName = conflictAxis.suggestedProponent || '';
+    if (!protagonistName) {
+      const extractedPersons = extractPersonNames(question);
+      if (extractedPersons.length > 0) {
+        protagonistName = extractedPersons[0];
+      }
+    }
+  } else {
+    // 플랫폼/기관이 전혀 없으면 기존 로직
+    protagonistName = conflictAxis.suggestedProponent || '';
+    antagonistName = conflictAxis.suggestedOpponent || '';
+    
+    const extractedPersons = extractPersonNames(question);
+    if (!protagonistName && extractedPersons.length > 0) {
+      protagonistName = extractedPersons[0];
+    }
+    if (!antagonistName && extractedPersons.length > 1) {
+      antagonistName = extractedPersons[1];
+    }
   }
 
   // 3. 직함 매핑
   const protagonistTitle = knownTitles[protagonistName] || (language === 'ko' ? '관계자' : 'Official');
   const antagonistTitle = knownTitles[antagonistName] || (language === 'ko' ? '관계자' : 'Official');
 
-  // 4. Archetype ID 매핑
+  // 4. Archetype ID 매핑 (fallback용)
   const protagonistArchetype = archetypes.find(a => a.archetypeId === 'protagonist');
   const antagonistArchetype = archetypes.find(a => a.archetypeId === 'antagonist');
 
@@ -460,6 +650,7 @@ async function castStakeholders(
     (language === 'ko' ? antagonistArchetype.nameKo : antagonistArchetype.nameEn) : 'Opponent');
   
   console.log(`[🔍 FORENSIC-4] castStakeholders FINAL: A=${finalProtagonist}${protagonistName ? '' : ' (FALLBACK)'}, B=${finalAntagonist}${antagonistName ? '' : ' (FALLBACK)'}`);
+  console.log(`[🎯 V58.0 Gate 3.5] mustIncludeStakeholders: ${mustIncludeStakeholders.map(s => s.name).join(', ') || 'NONE'}`);
   
   return {
     protagonistId: 'A',
@@ -470,6 +661,7 @@ async function castStakeholders(
     antagonistTitle,
     moderatorId: 'C',
     conflictAxis,
+    mustIncludeStakeholders,  // 🎯 V58.0: 반드시 포함해야 할 stakeholders
   };
 }
 
@@ -1662,16 +1854,25 @@ export async function generateSummonDebate(
   
   // Enhanced Context에서 데이터 추출
   const { dbPersona: archetypes, realityContext, knownTitles, searchSnippets } = enhancedContext.rawContext;
-  const { intelligenceBrief } = enhancedContext;
+  const { intelligenceBrief, fullCatalog } = enhancedContext;
+
+  // 🎯 V58.0 Gate 3.4: FullCatalog 기반 stakeholder 추출
+  const stakeholders = extractStakeholdersFromContext(
+    question,
+    fullCatalog || [],
+    language === 'ja' ? 'ko' : language
+  );
 
   // [2.1] Dynamic Stakeholder Casting: 갈등 축 식별 + 최적 A/B 선발
+  // 🎯 V58.0 Gate 3.5: stakeholders 전달
   const casting = await castStakeholders(
     question,
     domain,
     intelligenceBrief,
     archetypes,
     knownTitles,
-    language
+    language,
+    stakeholders  // 🎯 V58.0: stakeholders 전달
   );
   
   console.log(`[SUMMON Casting] Conflict axis: ${casting.conflictAxis.mainAxis}, A: ${casting.protagonistName}, B: ${casting.antagonistName}`);
@@ -1924,22 +2125,31 @@ Previous response FAILED turn count validation!
 /**
  * 🎭 [2.1] Build Casting Prompt Section
  * 캐스팅 정보를 프롬프트에 삽입
+ * 🎯 V58.0 Gate 3.5: MUST INCLUDE 섹션 추가
  */
 function buildCastingPrompt(casting: CastingResult, language: 'ko' | 'en' | 'ja'): string {
+  // 🎯 V58.0: mustInclude stakeholders 목록 생성
+  const mustIncludeNames = casting.mustIncludeStakeholders?.map(s => s.name) || [];
+  const mustIncludeSection = mustIncludeNames.length > 0 
+    ? (language === 'ko' 
+        ? `\n\n**🚨 MUST INCLUDE (반드시 A/B 또는 발언자로 포함):**
+${mustIncludeNames.map(n => `- ${n}`).join('\n')}
+⚠️ 위 당사자가 한 번도 등장하지 않으면 토론 실패로 간주!`
+        : `\n\n**🚨 MUST INCLUDE (Must appear as A/B or speaker):**
+${mustIncludeNames.map(n => `- ${n}`).join('\n')}
+⚠️ If ANY above stakeholder never appears, debate is INVALID!`)
+    : '';
+  
   if (language === 'ko') {
     return `**사전 캐스팅 (Dynamic Casting 결과):**
 - **A (찬성측):** ${casting.protagonistName} (${casting.protagonistTitle})
 - **B (반대측):** ${casting.antagonistName} (${casting.antagonistTitle})
-- **갈등 축:** ${casting.conflictAxis.mainAxis}
-
-이 캐스팅을 우선 사용하되, 더 적합한 이해당사자가 있다면 조정 가능합니다.`;
+- **갈등 축:** ${casting.conflictAxis.mainAxis}${mustIncludeSection}`;
   } else {
     return `**Pre-Casting (Dynamic Casting Result):**
 - **A (Proponent):** ${casting.protagonistName} (${casting.protagonistTitle})
 - **B (Opponent):** ${casting.antagonistName} (${casting.antagonistTitle})
-- **Conflict Axis:** ${casting.conflictAxis.mainAxis}
-
-Use this casting as default, but adjust if more suitable stakeholders exist.`;
+- **Conflict Axis:** ${casting.conflictAxis.mainAxis}${mustIncludeSection}`;
   }
 }
 
