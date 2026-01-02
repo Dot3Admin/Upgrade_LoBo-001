@@ -8190,10 +8190,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 {/* Ask 버튼 - 사용자 직접 질문 입력 */}
                 <button
                   onClick={() => {
-                    // Watch Mode 실행 중이면 중지
-                    if (watchState === 'running') {
-                      stopWatchLoop();
-                    }
+                    // 🎬 V59.0: 버튼 클릭만으로는 Watch Mode 중단 안함 (메시지 전송 시에만 중단)
                     setShowSuggestedQuestionsSheet(true);
                     setIsCustomInputMode(true);
                     setIsSummonInputMode(false);
@@ -8209,10 +8206,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 {/* SUMMON 버튼 - 관점목록 + 직접호출 */}
                 <button
                   onClick={() => {
-                    // Watch Mode 실행 중이면 중지
-                    if (watchState === 'running') {
-                      stopWatchLoop();
-                    }
+                    // 🎬 V59.0: 버튼 클릭만으로는 Watch Mode 중단 안함 (메시지 전송 시에만 중단)
                     setShowPerspectivesOverlay(true);
                   }}
                   disabled={sendMessageMutation.isPending || isWaitingForResponse}
