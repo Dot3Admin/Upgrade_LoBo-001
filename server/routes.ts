@@ -6367,6 +6367,9 @@ export async function setupDocumentFix(app: Express) {
               
               // 🎬 V59.0: Watch Mode 스크립트 생성 (비동기, 응답 차단 안 함)
               // 서버는 전체 스크립트만 SSE로 전송, 프론트가 스케줄링
+              const watchTraceId = `WATCH_${Date.now()}_${groupChat.id}`;
+              console.log(`[WATCH] started TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
+              
               (async () => {
                 try {
                   const { generateWatchModeScript } = await import('./search/watchModeGenerator');
@@ -6387,7 +6390,7 @@ export async function setupDocumentFix(app: Express) {
                     message: p.dialogue || p.stance || ''
                   }));
                   
-                  console.log(`[WATCH] Script generation started: groupChatId=${groupChat.id}`);
+                  console.log(`[WATCH] generating TRACE_ID=${watchTraceId} fullCatalog=${watchFullCatalog.length} perspectives=${(oneShotResult.perspectives || []).length}`);
                   
                   const watchScript = await generateWatchModeScript({
                     question: content.trim(),
@@ -6397,6 +6400,8 @@ export async function setupDocumentFix(app: Express) {
                     groupChatId: groupChat.id
                   });
                   
+                  console.log(`[WATCH] script_ready TRACE_ID=${watchTraceId} turns=${watchScript.totalTurns}`);
+                  
                   // SSE: watch_script_ready (전체 스크립트 + cadence 정보)
                   broadcastGroupChatStatus(groupChat.id, 'watch_script_ready', {
                     watchScript: {
@@ -6405,13 +6410,14 @@ export async function setupDocumentFix(app: Express) {
                       turns: watchScript.turns,
                       cadence: watchScript.cadence
                     },
-                    groupChatId: groupChat.id
+                    groupChatId: groupChat.id,
+                    traceId: watchTraceId
                   });
                   
-                  console.log(`[WATCH] watch_script_ready broadcast: ${watchScript.totalTurns} turns, cadence=${watchScript.cadence.baseMs}±${watchScript.cadence.jitterMs}ms`);
+                  console.log(`[WATCH] broadcast_sent TRACE_ID=${watchTraceId} event=watch_script_ready`);
                   
                 } catch (watchModeError) {
-                  console.error('[WATCH] Error:', watchModeError);
+                  console.error(`[WATCH] error TRACE_ID=${watchTraceId}`, watchModeError);
                 }
               })();
               

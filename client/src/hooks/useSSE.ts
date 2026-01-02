@@ -393,6 +393,12 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
               `chatId=${dataGroupChatId}, questions=${data.questions.length}개:`, data.questions.slice(0, 3));
           }
           
+          // 🎬 V59.0: Watch Mode 스크립트 수신 시 특별 로그
+          if (data.status === 'watch_script_ready' && data.watchScript) {
+            console.log("%c[🎬 WATCH] script received", "color: cyan; font-size: 16px; font-weight: bold;", 
+              `chatId=${dataGroupChatId}, scriptId=${data.watchScript.scriptId}, turns=${data.watchScript.totalTurns}, traceId=${data.traceId || 'N/A'}`);
+          }
+          
           const customEvent = new CustomEvent('groupChatStatus', {
             detail: data
           });
