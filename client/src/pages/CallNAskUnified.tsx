@@ -7812,18 +7812,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
             {/* 🎯 Step 215: Legal disclaimer removed from chat area - now only in top bar + modal */}
             
-            {/* 🎬 V59.0: Watch Mode 턴 렌더링 - 기존 메시지 형식과 동일 */}
+            {/* 🎬 V59.0: Watch Mode 턴 렌더링 - VERDICT 메시지와 완전히 동일한 형식 */}
             {watchModeTurns.length > 0 && (
-              <div className="space-y-4 px-4 py-2" data-testid="watch-mode-turns">
+              <div className="space-y-3" data-testid="watch-mode-turns">
                 {watchModeTurns.map((turn, idx) => {
                   const charColor = getCharacterColor(turn.speakerLabel);
                   const avatarInitial = turn.speakerLabel?.charAt(0)?.toUpperCase() || '?';
+                  const { displayName, role } = parseCharacterForAvatar(turn.speakerLabel);
                   
                   return (
                     <div key={`watch-${turn.turnIndex}-${idx}`} className="flex justify-start animate-fadeIn" data-testid={`watch-turn-${idx}`}>
                       <div className="max-w-[95%] sm:max-w-[85%]">
                         <div className="relative">
-                          {/* 아바타 - 왼쪽에 배치 */}
+                          {/* 🎯 아바타 - VERDICT와 동일한 위치/스타일 */}
                           <div 
                             className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
                             style={{ backgroundColor: charColor.primary }}
@@ -7831,77 +7832,85 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             {avatarInitial}
                           </div>
                           
-                          {/* 말풍선 */}
-                          <div 
-                            className="ml-12 sm:ml-14 px-4 py-3 sm:py-4 rounded-2xl sm:rounded-3xl border shadow-lg"
-                            style={{
-                              background: `linear-gradient(135deg, ${charColor.primary}15 0%, ${charColor.secondary}10 100%)`,
-                              borderColor: `${charColor.primary}40`,
-                            }}
-                          >
-                            {/* 발화자 이름 헤더 */}
-                            <div className="flex items-center gap-2 mb-2">
+                          {/* 이름+역할 헤더와 말풍선 - VERDICT와 동일한 들여쓰기 */}
+                          <div className="ml-12 sm:ml-14">
+                            {/* 🎯 이름+역할 헤더 - 말풍선 위에 표시 (VERDICT와 동일) */}
+                            <div className="flex items-baseline gap-2 mb-1 min-w-0">
                               <span 
-                                className="text-xs sm:text-sm font-semibold"
+                                className="font-semibold text-sm sm:text-base truncate"
                                 style={{ color: charColor.primary }}
                               >
-                                {turn.speakerLabel}
+                                {displayName}
                               </span>
+                              {role && (
+                                <span className="text-xs sm:text-sm text-slate-400 truncate">
+                                  {role}
+                                </span>
+                              )}
                             </div>
                             
-                            {/* 메시지 내용 */}
-                            <div className="text-[15px] sm:text-base leading-relaxed text-slate-200">
-                              {turn.text.split(/\[(\d+)\]/g).map((part, i) => {
-                                if (i % 2 === 1) {
-                                  const citationId = parseInt(part);
-                                  const catalogItem = fullCatalog.find(c => c.id === citationId);
-                                  // 항상 인용 뱃지 표시 (fallback 포함)
-                                  return (
-                                    <a
-                                      key={i}
-                                      href={catalogItem?.url || '#'}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className={`inline-flex items-center justify-center w-5 h-5 text-[11px] rounded-full mx-0.5 transition-colors cursor-pointer font-medium ${
-                                        catalogItem 
-                                          ? 'bg-cyan-500/30 text-cyan-300 hover:bg-cyan-500/50' 
-                                          : 'bg-slate-600/50 text-slate-400 hover:bg-slate-600/70'
-                                      }`}
-                                      title={catalogItem?.title || `출처 ${citationId}`}
-                                      data-testid={`watch-citation-${citationId}`}
-                                    >
-                                      {citationId}
-                                    </a>
-                                  );
-                                }
-                                return <span key={i}>{part}</span>;
-                              })}
+                            {/* 말풍선 - VERDICT와 동일한 스타일 */}
+                            <div className="flex-1 relative group">
+                              <div
+                                className="rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100"
+                                style={{ 
+                                  backgroundColor: charColor.light,
+                                  borderColor: charColor.border
+                                }}
+                              >
+                                {/* 메시지 내용 - VERDICT와 동일한 텍스트 스타일 */}
+                                <div className="text-[16px] leading-[1.6]">
+                                  {turn.text.split(/\[(\d+)\]/g).map((part, i) => {
+                                    if (i % 2 === 1) {
+                                      const citationId = parseInt(part);
+                                      const catalogItem = fullCatalog.find(c => c.id === citationId);
+                                      // 인용 뱃지 - VERDICT CitationBadge와 동일한 스타일
+                                      return (
+                                        <a
+                                          key={i}
+                                          href={catalogItem?.url || '#'}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center justify-center w-4 h-4 text-[9px] bg-cyan-600/80 text-white rounded-sm mx-0.5 hover:bg-cyan-500 transition-colors cursor-pointer font-medium align-text-top"
+                                          title={catalogItem?.title || `출처 ${citationId}`}
+                                          data-testid={`watch-citation-${citationId}`}
+                                        >
+                                          {citationId}
+                                        </a>
+                                      );
+                                    }
+                                    return <span key={i}>{part}</span>;
+                                  })}
+                                </div>
+                                
+                                {/* 출처 행 - VERDICT SourceAttributionRow와 동일한 스타일 */}
+                                {(() => {
+                                  const citationIds = [...turn.text.matchAll(/\[(\d+)\]/g)].map(m => parseInt(m[1]));
+                                  const uniqueCitationIds = [...new Set(citationIds)].slice(0, 3);
+                                  const sources = uniqueCitationIds.map(id => fullCatalog.find(c => c.id === id)).filter(Boolean);
+                                  
+                                  if (sources.length > 0) {
+                                    return (
+                                      <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-500">
+                                        {sources.map((source, sIdx) => (
+                                          <a
+                                            key={sIdx}
+                                            href={source?.url || '#'}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="flex items-center gap-1 hover:text-cyan-400 transition-colors truncate max-w-[150px]"
+                                          >
+                                            <span className="w-1 h-1 bg-slate-500 rounded-full flex-shrink-0" />
+                                            <span className="truncate">{source?.title || 'Source'}</span>
+                                          </a>
+                                        ))}
+                                      </div>
+                                    );
+                                  }
+                                  return null;
+                                })()}
+                              </div>
                             </div>
-                            
-                            {/* 출처 뱃지 (첫 번째 출처만 표시) */}
-                            {(() => {
-                              const citationMatch = turn.text.match(/\[(\d+)\]/);
-                              if (citationMatch) {
-                                const citationId = parseInt(citationMatch[1]);
-                                const catalogItem = fullCatalog.find(c => c.id === citationId);
-                                if (catalogItem) {
-                                  return (
-                                    <div className="mt-2 pt-2 border-t border-slate-700/50">
-                                      <a
-                                        href={catalogItem.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-cyan-400 transition-colors"
-                                      >
-                                        <span className="w-1.5 h-1.5 bg-cyan-500 rounded-full" />
-                                        <span className="truncate max-w-[200px]">{catalogItem.title || catalogItem.source}</span>
-                                      </a>
-                                    </div>
-                                  );
-                                }
-                              }
-                              return null;
-                            })()}
                           </div>
                         </div>
                       </div>
@@ -7911,38 +7920,59 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </div>
             )}
             
-            {/* 🎬 V59.0: Watch Mode 타이핑 인디케이터 - 새 메시지가 나올 자리에 표시 */}
-            {watchState === 'running' && typingState.visible && typingState.speakerLabels.length > 0 && (
-              <div className="px-4 py-3 animate-fadeIn" data-testid="watch-mode-typing">
-                <div className="flex justify-start">
-                  <div className="max-w-[95%] sm:max-w-[85%]">
-                    <div className="relative">
-                      {/* 아바타 */}
-                      <div 
-                        className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
-                        style={{ backgroundColor: getCharacterColor(typingState.speakerLabels[0] || '').primary }}
-                      >
-                        {typingState.speakerLabels[0]?.charAt(0)?.toUpperCase() || '?'}
-                      </div>
-                      
-                      {/* 타이핑 버블 */}
-                      <div className="ml-12 sm:ml-14 bg-slate-700/80 rounded-2xl px-4 py-3 flex items-center gap-2">
-                        <span className="text-slate-300 text-sm">
-                          {typingState.speakerLabels.length === 1 
-                            ? `${typingState.speakerLabels[0]} 입력 중`
-                            : `${typingState.speakerLabels.join(', ')} 입력 중`}
-                        </span>
-                        <div className="flex gap-1 ml-1">
-                          <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                          <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                          <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+            {/* 🎬 V59.0: Watch Mode 타이핑 인디케이터 - VERDICT 형식과 동일 */}
+            {watchState === 'running' && typingState.visible && typingState.speakerLabels.length > 0 && (() => {
+              const speakerName = typingState.speakerLabels[0] || '';
+              const charColor = getCharacterColor(speakerName);
+              const avatarInitial = speakerName?.charAt(0)?.toUpperCase() || '?';
+              const { displayName } = parseCharacterForAvatar(speakerName);
+              
+              return (
+                <div className="animate-fadeIn" data-testid="watch-mode-typing">
+                  <div className="flex justify-start">
+                    <div className="max-w-[95%] sm:max-w-[85%]">
+                      <div className="relative">
+                        {/* 아바타 - VERDICT와 동일 */}
+                        <div 
+                          className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
+                          style={{ backgroundColor: charColor.primary }}
+                        >
+                          {avatarInitial}
+                        </div>
+                        
+                        {/* 이름 헤더와 타이핑 버블 - VERDICT와 동일한 들여쓰기 */}
+                        <div className="ml-12 sm:ml-14">
+                          {/* 이름 헤더 */}
+                          <div className="flex items-baseline gap-2 mb-1 min-w-0">
+                            <span 
+                              className="font-semibold text-sm sm:text-base truncate"
+                              style={{ color: charColor.primary }}
+                            >
+                              {displayName}
+                            </span>
+                          </div>
+                          
+                          {/* 타이핑 버블 - VERDICT 말풍선과 동일한 스타일 */}
+                          <div
+                            className="rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border flex items-center gap-2"
+                            style={{ 
+                              backgroundColor: charColor.light,
+                              borderColor: charColor.border
+                            }}
+                          >
+                            <div className="flex gap-1">
+                              <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                              <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                              <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
             
             <div ref={messagesEndRef} />
           </div>
@@ -8014,28 +8044,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           {/* 🎯 V59.0: 하단 액션 바 - Ask + SUMMON */}
           {viewMode === 'CHAT' && lastMessage && (
             <div className="pt-2 px-3 pb-3">
-              {/* 🎬 V59.0: Watch Mode 진행률 + 팁 말풍선 */}
-              {watchState === 'running' && (
-                <div className="mb-2 animate-fadeIn">
-                  {/* 진행률 표시 */}
-                  <div className="flex items-center justify-center gap-2 mb-2">
-                    <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-800/60 rounded-full border border-slate-700/50">
-                      <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                      <span className="text-xs text-slate-400">
-                        지켜보는 중... ({currentTurnIndex}/{watchModeScript?.totalTurns || 30})
-                      </span>
-                    </div>
-                  </div>
-                  {/* 팁 말풍선 - 3턴까지 표시 후 페이드 아웃 */}
-                  {currentTurnIndex <= 3 && (
-                    <div 
-                      className={`text-center transition-opacity duration-700 ${currentTurnIndex === 3 ? 'opacity-0' : 'opacity-100'}`}
-                    >
-                      <span className="inline-flex items-center gap-1 px-3 py-1.5 bg-cyan-500/20 border border-cyan-500/40 rounded-full text-xs text-cyan-400 animate-pulse">
-                        💡 참견하거나 다른 질문자를 소환할 수 있습니다
-                      </span>
-                    </div>
-                  )}
+              {/* 🎬 V59.0: Watch Mode 팁 말풍선 - 진행률 표시 제거 */}
+              {watchState === 'running' && currentTurnIndex <= 3 && (
+                <div 
+                  className={`text-center mb-2 transition-opacity duration-700 ${currentTurnIndex === 3 ? 'opacity-0' : 'opacity-100'}`}
+                >
+                  <span className="inline-flex items-center gap-1 px-3 py-1.5 bg-cyan-500/20 border border-cyan-500/40 rounded-full text-xs text-cyan-400 animate-pulse">
+                    💡 참견하거나 다른 질문자를 소환할 수 있습니다
+                  </span>
                 </div>
               )}
               
