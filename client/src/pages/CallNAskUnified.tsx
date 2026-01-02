@@ -8250,8 +8250,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
       {/* 🎭 Step 206: 관점 오버레이 (모바일) */}
       <Drawer open={showPerspectivesOverlay} onOpenChange={setShowPerspectivesOverlay}>
-        <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[70vh]">
-          <DrawerHeader className="text-left pb-2">
+        <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[70vh] flex flex-col">
+          <DrawerHeader className="text-left pb-2 flex-shrink-0">
             <DrawerTitle className="text-base font-bold text-white flex items-center gap-2">
               <Users className="w-4 h-4 text-purple-400" />
               {countryConfig.languageCode === 'ko' ? '다른 관점 듣기' : 'Other Perspectives'}
@@ -8260,8 +8260,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {countryConfig.languageCode === 'ko' ? '아래 인물을 탭하면 해당 관점으로 대화합니다' : 'Tap a person to chat from their perspective'}
             </p>
           </DrawerHeader>
-          <div className="px-4 pb-6 overflow-y-auto">
-            <div className="grid grid-cols-2 gap-2">
+          
+          {/* 🎯 스크롤 가능한 목록 영역 */}
+          <div className="flex-1 px-4 overflow-y-auto min-h-0">
+            <div className="grid grid-cols-2 gap-2 pb-2">
               {speakerChips
                 .filter(speaker => 
                   speaker.name !== 'OBJECTIVE_SUMMARY' &&
@@ -8308,41 +8310,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 );
               })}
             </div>
-            
-            {/* 🎯 V59.0: 직접 호출 입력 섹션 - 맨 아래 */}
-            <div className="mt-4 pt-4 border-t border-slate-700">
-              <p className="text-xs text-slate-500 mb-2">
-                {countryConfig.languageCode === 'ko' ? '직접 호출하고 싶은 인물이 있나요?' : 'Want to summon someone specific?'}
-              </p>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={summonNameInput}
-                  onChange={(e) => setSummonNameInput(e.target.value)}
-                  placeholder={countryConfig.languageCode === 'ko' ? '이름 입력 (예: 일론 머스크)' : 'Enter name (e.g., Elon Musk)'}
-                  className="flex-1 p-3 bg-slate-800 border border-slate-600 rounded-xl text-white text-sm placeholder:text-slate-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500/20 focus:outline-none"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && summonNameInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
-                      if (lastMessage?.id) {
-                        const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
-                        const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
-                        setActiveSummonDialMessage({
-                          messageId: lastMessage.id,
-                          messageContent: lastMessage.content || '',
-                          characterName: summonNameInput.trim(),
-                          themeColor: '#818cf8',
-                          triggerRect: { top: rect.top, left: rect.left, right: rect.right, height: rect.height }
-                        });
-                        setShowPerspectivesOverlay(false);
-                        setSummonNameInput('');
-                      }
-                    }
-                  }}
-                  data-testid="input-summon-name"
-                />
-                <button
-                  onClick={() => {
-                    if (summonNameInput.trim() && lastMessage?.id && !sendMessageMutation.isPending && !isWaitingForResponse) {
+          </div>
+          
+          {/* 🎯 V59.0: 직접 호출 입력 섹션 - 하단 고정 */}
+          <div className="flex-shrink-0 px-4 pb-6 pt-4 border-t border-slate-700 bg-slate-900">
+            <p className="text-xs text-slate-500 mb-2">
+              {countryConfig.languageCode === 'ko' ? '직접 호출하고 싶은 인물이 있나요?' : 'Want to summon someone specific?'}
+            </p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={summonNameInput}
+                onChange={(e) => setSummonNameInput(e.target.value)}
+                placeholder={countryConfig.languageCode === 'ko' ? '이름 입력 (예: 일론 머스크)' : 'Enter name (e.g., Elon Musk)'}
+                className="flex-1 p-3 bg-slate-800 border border-slate-600 rounded-xl text-white text-sm placeholder:text-slate-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500/20 focus:outline-none"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && summonNameInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                    if (lastMessage?.id) {
                       const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
                       const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
                       setActiveSummonDialMessage({
@@ -8355,14 +8339,32 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       setShowPerspectivesOverlay(false);
                       setSummonNameInput('');
                     }
-                  }}
-                  disabled={!summonNameInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
-                  className="px-4 py-3 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
-                  data-testid="button-summon-custom"
-                >
-                  {countryConfig.languageCode === 'ko' ? '호출' : 'Call'}
-                </button>
-              </div>
+                  }
+                }}
+                data-testid="input-summon-name"
+              />
+              <button
+                onClick={() => {
+                  if (summonNameInput.trim() && lastMessage?.id && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                    const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
+                    const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
+                    setActiveSummonDialMessage({
+                      messageId: lastMessage.id,
+                      messageContent: lastMessage.content || '',
+                      characterName: summonNameInput.trim(),
+                      themeColor: '#818cf8',
+                      triggerRect: { top: rect.top, left: rect.left, right: rect.right, height: rect.height }
+                    });
+                    setShowPerspectivesOverlay(false);
+                    setSummonNameInput('');
+                  }
+                }}
+                disabled={!summonNameInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
+                className="px-4 py-3 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+                data-testid="button-summon-custom"
+              >
+                {countryConfig.languageCode === 'ko' ? '호출' : 'Call'}
+              </button>
             </div>
           </div>
         </DrawerContent>
