@@ -119,14 +119,15 @@ const TYPING_STATUS_THROTTLE = 500; // 500ms 내 동일한 상태는 중복 차�
 // 🎯 V10.1: anchor_teaser 상태 추가 (논쟁 배경 설명)
 export function broadcastGroupChatStatus(
   groupChatId: number, 
-  status: 'typing_start' | 'typing_end' | 'suggested_questions' | 'objective_summary' | 'metadata_personas' | 'anchor_teaser', 
-  extraData?: {name?: string, icon?: string, backgroundColor?: string, questions?: string[], clientRequestId?: string | null, groupChatId?: number, summary?: string, personas?: Array<{ name: string; title: string; icon: string; role: string }>, deepDiveQuestions?: Array<{ id: string; icon: string; nickname: string; question: string }>, anchorTeaser?: string, sourcesCatalog?: Array<{id: number; title: string; url: string; snippet?: string; personaTag?: string}>, fullCatalog?: Array<{id: number; title: string; url: string; snippet?: string; canonicalUrl?: string; trustTier?: number; deltaGeneration?: number; fetchedAt?: string}>, isSimulation?: boolean}
+  status: 'typing_start' | 'typing_end' | 'suggested_questions' | 'objective_summary' | 'metadata_personas' | 'anchor_teaser' | 'watch_script_ready' | 'watch_typing' | 'watch_turn' | 'watch_stop', 
+  extraData?: {name?: string, icon?: string, backgroundColor?: string, questions?: string[], clientRequestId?: string | null, groupChatId?: number, summary?: string, personas?: Array<{ name: string; title: string; icon: string; role: string }>, deepDiveQuestions?: Array<{ id: string; icon: string; nickname: string; question: string }>, anchorTeaser?: string, sourcesCatalog?: Array<{id: number; title: string; url: string; snippet?: string; personaTag?: string}>, fullCatalog?: Array<{id: number; title: string; url: string; snippet?: string; canonicalUrl?: string; trustTier?: number; deltaGeneration?: number; fetchedAt?: string}>, isSimulation?: boolean, watchScript?: any, watchTyping?: { speakerIds: string[], durationMs: number }, watchTurn?: { turnIndex: number, speakerId: string, speakerLabel: string, text: string, linkedReceiptIds?: number[] }, watchStopReason?: 'user_interrupted' | 'ended'}
 ) {
   const statusKey = `${groupChatId}_${status}`;
   const now = Date.now();
   
-  // 🚫 타이핑 상태 중복 방지: 짧은 시간 내 동일한 상태는 차단 (suggested_questions, objective_summary, metadata_personas, anchor_teaser는 제외)
-  if (status !== 'suggested_questions' && status !== 'objective_summary' && status !== 'metadata_personas' && status !== 'anchor_teaser') {
+  // 🚫 타이핑 상태 중복 방지: 짧은 시간 내 동일한 상태는 차단 (suggested_questions, objective_summary, metadata_personas, anchor_teaser, watch_*는 제외)
+  const noThrottleStatuses = ['suggested_questions', 'objective_summary', 'metadata_personas', 'anchor_teaser', 'watch_script_ready', 'watch_typing', 'watch_turn', 'watch_stop'];
+  if (!noThrottleStatuses.includes(status)) {
     const cachedStatus = typingStatusCache.get(statusKey);
     if (cachedStatus && (now - cachedStatus.timestamp) < TYPING_STATUS_THROTTLE) {
       console.log(`[🚫 TYPING THROTTLE] ${statusKey} within ${TYPING_STATUS_THROTTLE}ms - skipping`);
@@ -144,8 +145,8 @@ export function broadcastGroupChatStatus(
     }
   }
   
-  // suggested_questions, objective_summary, metadata_personas, anchor_teaser는 매번 고유한 키 사용 (throttle 우회)
-  const eventKey = (status === 'suggested_questions' || status === 'objective_summary' || status === 'metadata_personas' || status === 'anchor_teaser')
+  // suggested_questions, objective_summary, metadata_personas, anchor_teaser, watch_*는 매번 고유한 키 사용 (throttle 우회)
+  const eventKey = noThrottleStatuses.includes(status)
     ? `group_chat_status_${groupChatId}_${status}_${now}_${Math.random().toString(36).slice(2, 8)}`
     : `group_chat_status_${groupChatId}_${status}_${Math.floor(now / TYPING_STATUS_THROTTLE)}`;
   
@@ -162,7 +163,12 @@ export function broadcastGroupChatStatus(
     anchorTeaser: extraData?.anchorTeaser,
     sourcesCatalog: extraData?.sourcesCatalog,
     fullCatalog: extraData?.fullCatalog,  // 🎯 V57.0: FullCatalog (단일 SourceOfTruth)
-    isSimulation: extraData?.isSimulation
+    isSimulation: extraData?.isSimulation,
+    // 🎬 V59.0: Watch Mode 데이터
+    watchScript: extraData?.watchScript,
+    watchTyping: extraData?.watchTyping,
+    watchTurn: extraData?.watchTurn,
+    watchStopReason: extraData?.watchStopReason
   }, eventKey);
 }
 

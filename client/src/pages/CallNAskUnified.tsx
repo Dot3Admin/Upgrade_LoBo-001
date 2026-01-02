@@ -1242,6 +1242,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [fullCatalog, setFullCatalog] = useState<Array<{id: number; title: string; url: string; snippet?: string; canonicalUrl?: string; trustTier?: string; deltaGeneration?: number; fetchedAt?: string}>>([]);
   // 🎯 V10.1: 가상 시나리오 여부
   const [isSimulation, setIsSimulation] = useState<boolean>(false);
+  // 🎬 V59.0: Watch Mode 상태
+  const [watchModeActive, setWatchModeActive] = useState<boolean>(false);
+  const [watchModeScript, setWatchModeScript] = useState<{
+    scriptId: string;
+    totalTurns: number;
+    turns: Array<{
+      i: number;
+      speakerId: string;
+      speakerLabel: string;
+      text: string;
+      linkedReceiptIds?: number[];
+    }>;
+  } | null>(null);
+  const [watchModeTyping, setWatchModeTyping] = useState<{ speakerIds: string[]; durationMs: number } | null>(null);
+  const [watchModeTurns, setWatchModeTurns] = useState<Array<{
+    turnIndex: number;
+    speakerId: string;
+    speakerLabel: string;
+    text: string;
+    linkedReceiptIds?: number[];
+  }>>([]);
   // 🎯 Step 160: 추천 질문 수신 시점 추적 (grace period용)
   // 🎯 Step 160-FIX: sessionStorage에서 복원한 경우 해당 시점으로 초기화
   const suggestedQuestionsReceivedAtRef = useRef<number>(restoredQuestionsData.receivedAt);
@@ -1562,6 +1583,79 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     return () => {
       window.removeEventListener('groupChatStatus', handleAnchorTeaser as EventListener);
+    };
+  }, []);
+  
+  // 🎬 V59.0: Watch Mode SSE 이벤트 핸들러
+  useEffect(() => {
+    const handleWatchMode = (e: CustomEvent<{
+      status: string;
+      groupChatId: number;
+      watchScript?: {
+        scriptId: string;
+        totalTurns: number;
+        turns: Array<{
+          i: number;
+          speakerId: string;
+          speakerLabel: string;
+          text: string;
+          linkedReceiptIds?: number[];
+        }>;
+      };
+      watchTyping?: { speakerIds: string[]; durationMs: number };
+      watchTurn?: {
+        turnIndex: number;
+        speakerId: string;
+        speakerLabel: string;
+        text: string;
+        linkedReceiptIds?: number[];
+      };
+      watchStopReason?: 'user_interrupted' | 'ended';
+    }>) => {
+      const eventGroupChatId = Number(e.detail.groupChatId);
+      const currentGroupChatId = Number(groupChatIdRef.current);
+      
+      // 다른 대화방의 이벤트는 무시
+      if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+        return;
+      }
+      
+      // watch_script_ready: 관전 모드 시작
+      if (e.detail.status === 'watch_script_ready' && e.detail.watchScript) {
+        console.log(`[🎬 V59.0] Watch Mode script ready: ${e.detail.watchScript.totalTurns} turns`);
+        setWatchModeScript(e.detail.watchScript);
+        setWatchModeActive(true);
+        setWatchModeTurns([]);
+      }
+      
+      // watch_typing: 타이핑 인디케이터
+      if (e.detail.status === 'watch_typing' && e.detail.watchTyping) {
+        setWatchModeTyping(e.detail.watchTyping);
+        // 타이핑 인디케이터 자동 해제 (durationMs 후)
+        setTimeout(() => {
+          setWatchModeTyping(null);
+        }, e.detail.watchTyping.durationMs);
+      }
+      
+      // watch_turn: 새 턴 드랍
+      if (e.detail.status === 'watch_turn' && e.detail.watchTurn) {
+        console.log(`[🎬 V59.0] Watch Mode turn ${e.detail.watchTurn.turnIndex}: ${e.detail.watchTurn.speakerLabel}`);
+        setWatchModeTurns(prev => [...prev, e.detail.watchTurn!]);
+        setWatchModeTyping(null); // 타이핑 인디케이터 해제
+      }
+      
+      // watch_stop: 관전 모드 종료
+      if (e.detail.status === 'watch_stop') {
+        console.log(`[🎬 V59.0] Watch Mode stopped: ${e.detail.watchStopReason}`);
+        setWatchModeActive(false);
+        setWatchModeTyping(null);
+      }
+    };
+    
+    window.addEventListener('groupChatStatus', handleWatchMode as EventListener);
+    
+    return () => {
+      window.removeEventListener('groupChatStatus', handleWatchMode as EventListener);
     };
   }, []);
   
