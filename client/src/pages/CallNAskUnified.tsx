@@ -6031,45 +6031,44 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       <div className="overflow-y-auto overflow-x-hidden min-h-0" style={{ overscrollBehaviorY: 'contain', touchAction: 'pan-y pinch-zoom' }}>
         {/* 🏠 Step 123: viewMode 기반 렌더링 */}
         {viewMode === 'HOME' ? (
-          /* Empty State - VERDICT Dashboard (Trading App Style) */
+          /* Empty State - Search Only Mode (News Disabled) */
           <div className="flex flex-col flex-1 overflow-hidden bg-slate-950">
-            {/* 📰 고정 프레임: 섹션 탭 (Hero는 상단 헤더에 이미 있음) */}
-            <div className="flex-shrink-0 bg-slate-900 border-b border-slate-800 px-4 pt-4 pb-3">
-              {/* 📰 5-Category Tabs */}
-              <div 
-                ref={newsSectionRef}
-                className="overflow-x-auto scrollbar-hide -mx-4 px-4"
-                onMouseDown={handleNewsSectionMouseDown}
-                onMouseMove={handleNewsSectionMouseMove}
-                onMouseUp={handleNewsSectionMouseUp}
-                onMouseLeave={handleNewsSectionMouseLeave}
-              >
-                <div className="flex gap-1 min-w-max pb-1 max-w-6xl mx-auto">
-                  {NEWS_CATEGORIES.map((category) => (
-                    <button
-                      key={category.id}
-                      onClick={() => {
-                        if (!newsSectionDragRef.current.hasDragged) {
-                          setSelectedNewsSection(category.id);
-                        }
-                      }}
-                      className={`flex items-center gap-1.5 px-4 py-2 text-sm font-bold transition-colors whitespace-nowrap border-b-2 ${
-                        selectedNewsSection === category.id
-                          ? 'border-cyan-500 text-cyan-400 bg-slate-800/50'
-                          : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
-                      }`}
-                      data-testid={`news-section-${category.id}`}
-                    >
-                      <span className="text-base">{category.emoji}</span>
-                      {category.label}
-                    </button>
-                  ))}
+            {/* 🔍 검색 전용 모드 - 뉴스 기능 비활성화 */}
+            <div className="flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
+              <div className="max-w-2xl mx-auto text-center py-16">
+                {/* 검색 안내 메시지 */}
+                <div className="mb-8">
+                  <Search className="w-16 h-16 mx-auto mb-4 text-cyan-400 opacity-60" />
+                  <h2 className="text-xl font-bold text-white mb-2">무엇이든 물어보세요</h2>
+                  <p className="text-slate-400 text-sm">
+                    궁금한 주제를 검색창에 입력하면 다양한 관점에서 분석해 드립니다
+                  </p>
+                </div>
+                
+                {/* 예시 질문들 */}
+                <div className="space-y-2">
+                  <p className="text-xs text-slate-500 mb-3">예시 질문:</p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    {['AI 기술의 미래', '비트코인 전망', '기후변화 대응', '글로벌 경제 동향'].map((example) => (
+                      <button
+                        key={example}
+                        onClick={() => {
+                          setMessageInput(example);
+                          submitQuestion(example, false);
+                        }}
+                        className="px-3 py-1.5 text-sm bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg border border-slate-700 transition-colors"
+                        data-testid={`example-question-${example}`}
+                      >
+                        {example}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
-
-            {/* 스크롤 가능한 뉴스 그리드 영역 */}
-            <div className="flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
+            
+            {/* Legacy: 뉴스 그리드 영역 숨김 처리 */}
+            <div className="hidden flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
               <div className="max-w-6xl mx-auto">
                 
                 {/* 💸 MONEY TAB v3.5 - Stock Arena Layout */}

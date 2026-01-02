@@ -1094,10 +1094,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Initialize Google News cache (background, non-blocking)
-  initializeNewsCache().catch(err => {
-    console.error('[GoogleNews] Failed to initialize cache:', err);
-  });
+  // 🚫 DISABLED: Google News cache initialization (뉴스 기능 비활성화)
+  // initializeNewsCache().catch(err => {
+  //   console.error('[GoogleNews] Failed to initialize cache:', err);
+  // });
+  console.log('[GoogleNews] News feature DISABLED - cache initialization skipped');
 
   // Initialize translations (seed if empty)
   seedTranslations().catch(err => {
@@ -1116,90 +1117,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // 📰 Google News API Routes (공개 - 인증 불필요)
-  // Stale-While-Revalidate 패턴: 기존 캐시 즉시 반환, 백그라운드에서 업데이트
+  // 🚫 DISABLED: Google News API Routes (뉴스 기능 비활성화)
   app.get('/api/news', async (req, res) => {
-    try {
-      const forceRefresh = req.query.refresh === 'true';
-      const hl = req.query.hl as string || 'ko';
-      const gl = req.query.gl as string || 'KR';
-      const ceid = req.query.ceid as string || 'KR:ko';
-      
-      // 🌍 국가별 뉴스 지원
-      const isKorea = gl === 'KR' && hl === 'ko';
-      
-      if (isKorea) {
-        // 한국 뉴스: 기존 캐시 시스템 사용
-        const cacheStatus = getCacheStatus();
-        const updating = isUpdating();
-        
-        if (cacheStatus.itemCount === 0 && updating) {
-          console.log('[GoogleNews] Cache empty, returning empty state with isUpdating=true');
-          return res.json({
-            success: true,
-            sections: SECTION_NAMES,
-            news: {},
-            cacheStatus,
-            isUpdating: true
-          });
-        }
-        
-        const news = await getAllNews(forceRefresh);
-        
-        res.json({
-          success: true,
-          sections: SECTION_NAMES,
-          news,
-          cacheStatus: getCacheStatus(),
-          isUpdating: updating
-        });
-      } else {
-        // 🌍 다른 국가: 실시간 RSS 가져오기
-        const internationalNews = await fetchInternationalNews(hl, gl, ceid);
-        res.json(internationalNews);
-      }
-    } catch (error) {
-      console.error('[GoogleNews] API error:', error);
-      res.status(500).json({ success: false, error: 'Failed to fetch news' });
-    }
+    res.status(410).json({ success: false, error: 'News feature has been disabled' });
   });
 
-  // 🎯 Auto-Provoker: Hot Keywords API (MUST be before /api/news/:section catch-all)
-  // Generates provocative search suggestions from trending news
+  // 🚫 DISABLED: Hot Keywords API
   app.get('/api/news/hot-keywords', async (req, res) => {
-    try {
-      const { getLiveNewsByCategory, generateHotKeywords, isLiveNewsReady } = await import('./googleNewsService');
-      const lang = (req.query.lang as string) || 'ko';
-      
-      if (!isLiveNewsReady()) {
-        const { processHotKeywords } = await import('./googleNewsService');
-        return res.json({
-          success: true,
-          keywords: processHotKeywords([]),
-          source: 'fallback'
-        });
-      }
-      
-      const moneyNews = getLiveNewsByCategory('money', 'US');
-      const newsItems = moneyNews.data?.items || [];
-      
-      const keywords = await generateHotKeywords(newsItems, lang);
-      
-      res.json({
-        success: true,
-        keywords,
-        source: 'live',
-        count: keywords.length
-      });
-    } catch (error) {
-      console.error('[HotKeywords] API error:', error);
-      const { processHotKeywords } = await import('./googleNewsService');
-      res.json({
-        success: true,
-        keywords: processHotKeywords([]),
-        source: 'fallback'
-      });
-    }
+    res.status(410).json({ success: false, keywords: [], error: 'News feature has been disabled' });
   });
 
   // ============================================================
@@ -1778,42 +1703,19 @@ JSON 형식으로 응답하세요:
     }
   });
 
+  // 🚫 DISABLED: News section API
   app.get('/api/news/:section', async (req, res) => {
-    try {
-      const { section } = req.params;
-      const sectionNews = await getNewsBySection(section);
-      
-      if (!sectionNews) {
-        return res.status(404).json({ success: false, error: 'Section not found' });
-      }
-      
-      res.json({
-        success: true,
-        section,
-        sectionName: SECTION_NAMES[section] || section,
-        ...sectionNews
-      });
-    } catch (error) {
-      console.error(`[GoogleNews] API error for section ${req.params.section}:`, error);
-      res.status(500).json({ success: false, error: 'Failed to fetch section news' });
-    }
+    res.status(410).json({ success: false, error: 'News feature has been disabled' });
   });
 
+  // 🚫 DISABLED: News status API
   app.get('/api/news-status', async (req, res) => {
-    res.json(getCacheStatus());
+    res.status(410).json({ success: false, error: 'News feature has been disabled' });
   });
 
-  // Force refresh news cache (one-time manual trigger)
+  // 🚫 DISABLED: Force refresh news
   app.post('/api/news/force-refresh', async (req, res) => {
-    try {
-      const { runScheduledNewsUpdate } = await import('./googleNewsService');
-      console.log('[NEWS] 🔄 Manual force refresh triggered');
-      runScheduledNewsUpdate(); // Run async in background
-      res.json({ success: true, message: 'News refresh started in background. Wait ~30 seconds for completion.' });
-    } catch (error) {
-      console.error('[NEWS] Force refresh error:', error);
-      res.status(500).json({ success: false, error: 'Failed to trigger refresh' });
-    }
+    res.status(410).json({ success: false, error: 'News feature has been disabled' });
   });
 
   // ============================================================
@@ -1957,156 +1859,17 @@ JSON 형식으로 응답하세요:
   });
 
   // ============================================================
-  // 📰 NEW: Category-based News API (5-tab system)
+  // 🚫 DISABLED: Category-based News API (뉴스 기능 비활성화)
   // ============================================================
   
-  // Get all available categories
+  // 🚫 DISABLED: Get all available categories
   app.get('/api/news/categories', async (req, res) => {
-    try {
-      const { getNewsCategories } = await import('./googleNewsService');
-      const categories = getNewsCategories();
-      res.json({
-        success: true,
-        categories
-      });
-    } catch (error) {
-      console.error('[GoogleNews] Categories API error:', error);
-      res.status(500).json({ success: false, error: 'Failed to fetch categories' });
-    }
+    res.status(410).json({ success: false, categories: [], error: 'News feature has been disabled' });
   });
   
-  // Get news by category - INSTANT (0ms latency, no Gemini call)
-  // Uses pre-computed liveNewsData from scheduled updates (twice daily)
-  // 🌍 Supports IP-based country detection for localized news
+  // 🚫 DISABLED: Get news by category
   app.get('/api/news/category/:categoryId', async (req, res) => {
-    try {
-      const { categoryId } = req.params;
-      
-      const { getLiveNewsByCategory, getNewsCategories, isLiveNewsReady, getAllLiveNews, SUPPORTED_COUNTRIES, DEFAULT_COUNTRY } = await import('./googleNewsService');
-      
-      // Validate category exists
-      const categories = getNewsCategories();
-      const category = categories.find(c => c.id === categoryId);
-      
-      if (!category) {
-        return res.status(404).json({ 
-          success: false, 
-          error: `Category not found: ${categoryId}`,
-          availableCategories: categories.map(c => c.id)
-        });
-      }
-      
-      // 🌍 IP-based country detection
-      // Accept both 'country' and 'gl' parameters (frontend uses gl=XX)
-      let countryCode = (req.query.country as string)?.toUpperCase() 
-        || (req.query.gl as string)?.toUpperCase() 
-        || null;
-      
-      // If no country specified, detect from IP using internal geo API
-      if (!countryCode) {
-        const clientIP = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() 
-          || (req.headers['x-real-ip'] as string) 
-          || req.ip 
-          || req.socket?.remoteAddress;
-        
-        if (clientIP) {
-          // Use ip-api.com for geo detection (non-blocking, with 2s timeout)
-          try {
-            const response = await fetch(`http://ip-api.com/json/${clientIP}?fields=countryCode`, {
-              signal: AbortSignal.timeout(2000)
-            });
-            if (response.ok) {
-              const data = await response.json();
-              if (data.countryCode) {
-                countryCode = data.countryCode.toUpperCase();
-              }
-            }
-          } catch (geoError) {
-            // Silent fallback - geo detection is non-blocking
-          }
-        }
-      }
-      
-      // Validate country code is supported, fallback to default
-      const supportedCodes = SUPPORTED_COUNTRIES.map((c: { code: string }) => c.code);
-      if (!countryCode || !supportedCodes.includes(countryCode)) {
-        countryCode = DEFAULT_COUNTRY;
-      }
-      
-      console.log(`[🌍 News] Category ${categoryId} for country: ${countryCode}`);
-      
-      // Check if live data is ready
-      if (!isLiveNewsReady()) {
-        return res.status(503).json({
-          success: false,
-          error: 'News data is initializing, please try again shortly',
-          retryAfter: 5
-        });
-      }
-      
-      // Get pre-computed news from liveNewsData (instant) - with country code
-      const newsResult = getLiveNewsByCategory(categoryId, countryCode);
-      const liveData = getAllLiveNews();
-      
-      if (!newsResult.data) {
-        return res.status(500).json({ 
-          success: false, 
-          error: 'Failed to fetch category news',
-          requestedCountry: countryCode
-        });
-      }
-      
-      // Empty state handling
-      if (newsResult.data.items.length === 0) {
-        return res.json({
-          success: true,
-          category,
-          items: [],
-          isEmpty: true,
-          emptyMessage: '현재 싸움 구경 중입니다... (No news found)',
-          countryCode: newsResult.usedCountry,
-          isFallback: newsResult.isFallback,
-          lastUpdated: liveData?.lastUpdated || newsResult.data.lastUpdated,
-          nextUpdate: liveData?.nextUpdate || newsResult.data.nextUpdate
-        });
-      }
-      
-      // 🙋 v3.0 - Apply fallback questions for cached items with empty suggestedQuestions
-      const FALLBACK_QUESTIONS_KO = [
-        '이 뉴스의 진짜 의도는 뭘까?',
-        '누가 가장 이득을 보는 거지?',
-        '이거 찬성하는 사람들은 왜 그런 거야?',
-        '반대 입장에서 볼 때 문제점은?',
-        '비슷한 일이 과거에도 있었나?',
-        '이게 나한테 직접적인 영향 있어?',
-        '언론이 숨기고 있는 게 있을까?',
-        '전문가들은 어떻게 생각해?',
-        '이 상황이 앞으로 어떻게 전개될까?',
-        '결국 승자는 누구야?'
-      ];
-      
-      const itemsWithQuestions = newsResult.data.items.map((item: any) => ({
-        ...item,
-        suggestedQuestions: (Array.isArray(item.suggestedQuestions) && item.suggestedQuestions.length > 0)
-          ? item.suggestedQuestions
-          : FALLBACK_QUESTIONS_KO
-      }));
-      
-      res.json({
-        success: true,
-        category,
-        items: itemsWithQuestions,
-        isEmpty: false,
-        countryCode: newsResult.usedCountry,  // 🌍 Actual country used (may be fallback)
-        requestedCountry: countryCode,  // 🌍 Original requested country
-        isFallback: newsResult.isFallback,  // 🌍 True if fallback to default country
-        lastUpdated: liveData?.lastUpdated || newsResult.data.lastUpdated,
-        nextUpdate: liveData?.nextUpdate || newsResult.data.nextUpdate
-      });
-    } catch (error) {
-      console.error(`[GoogleNews] Category API error for ${req.params.categoryId}:`, error);
-      res.status(500).json({ success: false, error: 'Failed to fetch category news' });
-    }
+    res.status(410).json({ success: false, items: [], error: 'News feature has been disabled' });
   });
 
   // 🎯 VERDICT Conflict Routes (공개 - 인증 불필요)
@@ -18618,110 +18381,14 @@ Output only valid JSON, no additional text.`;
     }
   });
 
-  // POST /api/news/analysis - AI 기반 뉴스 심층 분석 (MANA 차감 포함)
+  // 🚫 DISABLED: News analysis API (뉴스 기능 비활성화)
   app.post('/api/news/analysis', async (req, res) => {
-    try {
-      const { userId, newsId, newsTitle, cleanTitle, analysisType, languageCode } = req.body;
-      
-      if (!userId || !newsId || !newsTitle || !analysisType) {
-        return res.status(400).json({ error: "Missing required fields" });
-      }
-      
-      const validTypes = ['risk', 'history', 'sentiment'];
-      if (!validTypes.includes(analysisType)) {
-        return res.status(400).json({ error: "Invalid analysis type" });
-      }
-
-      const ANALYSIS_COST = 5;
-
-      // MANA 잔액 확인 및 차감
-      const [user] = await db.select().from(ghostUsers).where(eq(ghostUsers.id, userId)).limit(1);
-      if (!user) {
-        return res.status(404).json({ error: "User not found" });
-      }
-      if (user.points < ANALYSIS_COST) {
-        return res.status(400).json({ error: "Insufficient MANA", currentPoints: user.points, required: ANALYSIS_COST });
-      }
-
-      // MANA 차감
-      const [updatedUser] = await db.update(ghostUsers)
-        .set({
-          points: sql`${ghostUsers.points} - ${ANALYSIS_COST}`,
-          updatedAt: new Date(),
-        })
-        .where(eq(ghostUsers.id, userId))
-        .returning();
-
-      console.log(`[🔍 AI Analysis] User ${userId}: -${ANALYSIS_COST} MANA for ${analysisType} analysis on news ${newsId}`);
-
-      // AI 분석 실행
-      const result = await newsAnalysisService.analyzeNews(
-        newsTitle,
-        cleanTitle || newsTitle,
-        analysisType as 'risk' | 'history' | 'sentiment',
-        languageCode || 'ko'
-      );
-
-      res.json({
-        success: true,
-        analysis: result,
-        spent: ANALYSIS_COST,
-        user: {
-          ...updatedUser,
-          tier: calculateTier(updatedUser.points),
-        }
-      });
-    } catch (error: any) {
-      console.error("[❌ News Analysis Error]:", error);
-      res.status(500).json({ error: "Failed to generate analysis", message: error.message });
-    }
+    res.status(410).json({ success: false, error: 'News feature has been disabled' });
   });
 
-  // ============================================================
-  // 🔥 SUMMON v3.5 - Chat Chaos Multi-Persona API
-  // ============================================================
-  
+  // 🚫 DISABLED: Chat Chaos Multi-Persona API (뉴스 기능 비활성화)
   app.post('/api/news/chaos-chat', async (req, res) => {
-    try {
-      const { 
-        newsTitle, 
-        newsContent, 
-        userQuestion, 
-        turnCount, 
-        previousHeat, 
-        isVerified,
-        languageCode 
-      } = req.body;
-      
-      if (!newsTitle || !userQuestion) {
-        return res.status(400).json({ error: "Missing required fields (newsTitle, userQuestion)" });
-      }
-      
-      const { generateChaosResponse } = await import('./gemini');
-      
-      const sourceTier = isVerified === false ? "unverified_buzz" : "verified_cluster";
-      
-      const result = await generateChaosResponse({
-        newsTitle,
-        newsContent: newsContent || newsTitle,
-        userQuestion,
-        turnCount: Math.min(Math.max(1, turnCount || 1), 10), // clamp 1-10
-        previousHeat: Math.min(Math.max(0, previousHeat || 0), 100), // clamp 0-100
-        sourceTier,
-        languageCode: languageCode || 'ko'
-      });
-      
-      res.json({
-        success: true,
-        ...result
-      });
-    } catch (error: any) {
-      console.error("[❌ Chaos Chat Error]:", error);
-      res.status(500).json({ 
-        error: "Failed to generate chaos response", 
-        message: error.message 
-      });
-    }
+    res.status(410).json({ success: false, error: 'News feature has been disabled' });
   });
 
   // ============================================================
