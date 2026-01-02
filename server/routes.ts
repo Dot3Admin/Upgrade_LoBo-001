@@ -7802,6 +7802,23 @@ export async function setupDocumentFix(app: Express) {
             console.log(`[🎭 AVATAR DISABLED] 시나리오에서 ${characterNames.length}명 캐릭터 추출 - 아바타 생성 비활성화됨`);
           }
           
+          // 🎯 V59.0 FIX: anchor_teaser를 AI 응답 전에 먼저 전송 (순서 보장)
+          // 논쟁 배경 → AI 응답 순서가 보장되어야 함
+          // NOTE: 메타데이터 저장은 턴 처리 후에 수행 (기존 위치 유지 - race condition 방지)
+          if (debateScenario.anchorTeaser || debateScenario.sourcesCatalog || debateScenario.fullCatalog) {
+            console.log(`[📋 V59.0] Broadcasting anchor teaser BEFORE turns: "${(debateScenario.anchorTeaser || '').substring(0, 50)}...", fullCatalog: ${debateScenario.fullCatalog?.length || 0}개`);
+            broadcastGroupChatStatus(groupChat.id, 'anchor_teaser', {
+              anchorTeaser: debateScenario.anchorTeaser || '',
+              sourcesCatalog: debateScenario.sourcesCatalog || [],
+              fullCatalog: debateScenario.fullCatalog || [],
+              isSimulation: debateScenario.isSimulation || false,
+              groupChatId: groupChat.id
+            });
+            
+            // 🎯 V59.0: SSE 전달 후 약간의 딜레이 (프론트엔드가 state 업데이트할 시간)
+            await new Promise(resolve => setTimeout(resolve, 50));
+          }
+          
           // 각 턴을 순차적으로 저장 및 브로드캐스트 (broadcastGroupChatMessage는 Phase 1에서 이미 import됨)
           for (let i = 0; i < debateScenario.turns.length; i++) {
             const turn = debateScenario.turns[i];
@@ -8344,18 +8361,9 @@ export async function setupDocumentFix(app: Express) {
             });
           }
           
-          // 🎯 V57.0: 논쟁 배경 설명 (anchorTeaser) + 소스 카탈로그 + FullCatalog SSE 전달
+          // 🎯 V59.0: anchor_teaser SSE는 AI 응답 전에 전송됨 (7811-7819행)
+          // 메타데이터 저장은 턴 처리 후에 수행 (race condition 방지)
           if (debateScenario.anchorTeaser || debateScenario.sourcesCatalog || debateScenario.fullCatalog) {
-            console.log(`[📋 V57.0] Broadcasting anchor teaser: "${(debateScenario.anchorTeaser || '').substring(0, 50)}...", fullCatalog: ${debateScenario.fullCatalog?.length || 0}개`);
-            broadcastGroupChatStatus(groupChat.id, 'anchor_teaser', {
-              anchorTeaser: debateScenario.anchorTeaser || '',
-              sourcesCatalog: debateScenario.sourcesCatalog || [],
-              fullCatalog: debateScenario.fullCatalog || [], // 🎯 V57.0: FullCatalog 추가
-              isSimulation: debateScenario.isSimulation || false,
-              groupChatId: groupChat.id
-            });
-            
-            // 🎯 V57.0: anchorTeaser + fullCatalog를 groupChat 메타데이터에 저장 (SSE 실패 시 HTTP fallback용)
             try {
               const currentMeta = (groupChat.metadata as any) || {};
               await storage.updateGroupChat(groupChat.id, {
@@ -8363,14 +8371,14 @@ export async function setupDocumentFix(app: Express) {
                   ...currentMeta,
                   anchorTeaser: debateScenario.anchorTeaser || '',
                   sourcesCatalog: debateScenario.sourcesCatalog || [],
-                  fullCatalog: debateScenario.fullCatalog || [], // 🎯 V57.0: FullCatalog 저장
+                  fullCatalog: debateScenario.fullCatalog || [],
                   isSimulation: debateScenario.isSimulation || false,
-                  lastDeltaGeneration: 0 // 초기 세대
+                  lastDeltaGeneration: 0
                 }
               });
-              console.log(`[📋 V57.0] anchorTeaser + fullCatalog(${debateScenario.fullCatalog?.length || 0}개) saved to groupChat metadata`);
+              console.log(`[📋 V59.0] anchorTeaser + fullCatalog(${debateScenario.fullCatalog?.length || 0}개) saved to groupChat metadata (after turns)`);
             } catch (metaError) {
-              console.error(`[⚠️ V57.0] Failed to save metadata:`, metaError);
+              console.error(`[⚠️ V59.0] Failed to save metadata:`, metaError);
             }
           }
           
