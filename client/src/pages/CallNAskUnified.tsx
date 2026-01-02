@@ -7952,18 +7952,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             </span>
                           </div>
                           
-                          {/* 타이핑 버블 - VERDICT 말풍선과 동일한 스타일 */}
+                          {/* 타이핑 버블 - 메신저 스타일 "..." 인디케이터 */}
                           <div
-                            className="rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border flex items-center gap-2"
+                            className="inline-flex rounded-2xl px-4 py-3 shadow-sm border"
                             style={{ 
                               backgroundColor: charColor.light,
                               borderColor: charColor.border
                             }}
                           >
-                            <div className="flex gap-1">
-                              <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                              <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                              <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                            <div className="flex items-center gap-1.5">
+                              <div 
+                                className="w-2.5 h-2.5 rounded-full animate-pulse"
+                                style={{ backgroundColor: charColor.primary, animationDelay: '0ms', animationDuration: '1s' }} 
+                              />
+                              <div 
+                                className="w-2.5 h-2.5 rounded-full animate-pulse"
+                                style={{ backgroundColor: charColor.primary, animationDelay: '333ms', animationDuration: '1s' }} 
+                              />
+                              <div 
+                                className="w-2.5 h-2.5 rounded-full animate-pulse"
+                                style={{ backgroundColor: charColor.primary, animationDelay: '666ms', animationDuration: '1s' }} 
+                              />
                             </div>
                           </div>
                         </div>
