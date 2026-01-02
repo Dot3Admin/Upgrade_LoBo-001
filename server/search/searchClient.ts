@@ -4259,6 +4259,38 @@ export async function fetchCanonicalUrl(url: string, timeoutMs: number = 2000): 
   }
 }
 
+// 🎯 V57.6: 불량 링크 도메인 카운트 (로그/검증용)
+const badLinkDomainCount: Record<string, { section: number; redirected: number; dead: number }> = {};
+
+export function logBadLinkDomain(url: string, reason: 'section' | 'redirected-to-section' | 'dead') {
+  try {
+    const hostname = new URL(url).hostname.replace(/^www\./, '').replace(/^m\./, '');
+    if (!badLinkDomainCount[hostname]) {
+      badLinkDomainCount[hostname] = { section: 0, redirected: 0, dead: 0 };
+    }
+    if (reason === 'section') badLinkDomainCount[hostname].section++;
+    else if (reason === 'redirected-to-section') badLinkDomainCount[hostname].redirected++;
+    else if (reason === 'dead') badLinkDomainCount[hostname].dead++;
+    
+    const total = badLinkDomainCount[hostname].section + badLinkDomainCount[hostname].redirected + badLinkDomainCount[hostname].dead;
+    console.log(`[📊 V57.6] Bad link: ${hostname} (${reason}) - Total: ${total}`);
+  } catch { /* ignore */ }
+}
+
+export function getBadLinkStats(): Record<string, { section: number; redirected: number; dead: number; total: number }> {
+  const stats: Record<string, { section: number; redirected: number; dead: number; total: number }> = {};
+  for (const [domain, counts] of Object.entries(badLinkDomainCount)) {
+    stats[domain] = {
+      ...counts,
+      total: counts.section + counts.redirected + counts.dead
+    };
+  }
+  // 총합 기준 정렬된 상위 10개 반환을 위한 변환
+  return Object.fromEntries(
+    Object.entries(stats).sort((a, b) => b[1].total - a[1].total).slice(0, 20)
+  );
+}
+
 // 🎯 V57.2: Redirect Follow로 최종 URL 확인 (타임아웃 + 동시성 제한)
 const urlResolveQueue = new PQueue({ concurrency: 3 }); // 동시성 3개 제한
 
@@ -4475,6 +4507,7 @@ export async function createFullCatalogAsync(
     const sectionCheck = isLikelySectionPage(rawUrl);
     if (sectionCheck.isSection) {
       console.log(`[🚫 V57.1] Skipping section/home page: ${rawUrl} (reason: ${sectionCheck.reason})`);
+      logBadLinkDomain(rawUrl, 'section');  // 🎯 V57.6: 통계 기록
       continue;
     }
     
@@ -4518,10 +4551,12 @@ export async function createFullCatalogAsync(
       if (!r) return false;
       if (r.linkStatus === 'redirected-to-section') {
         console.log(`[🚫 V57.4] Excluded (redirected-to-section): ${r.url} → ${r.finalUrl}`);
+        logBadLinkDomain(r.url, 'redirected-to-section');  // 🎯 V57.6: 통계 기록
         return false;
       }
       if (r.linkStatus === 'dead') {
         console.log(`[🚫 V57.4] Excluded (dead link): ${r.url}`);
+        logBadLinkDomain(r.url, 'dead');  // 🎯 V57.6: 통계 기록
         return false;
       }
       // timeout은 포함 (휴리스틱 통과했으므로)
