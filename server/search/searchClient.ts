@@ -6566,14 +6566,16 @@ ${knowledgeContext.slice(0, 5).map((c, i) => `${i + 1}. ${c}`).join('\n')}
 `
     : '';
 
-  const conversationContextHeader = conversationHistory && conversationHistory.length > 0
-    ? `\n🔄 **[CONTEXT]** ${isKoreanLang ? '(이어지는 토론)' : '(Continuing debate)'}
+  // 🔒 CONTEXT_ISOLATION 2차 차단: isInitialDebate=true면 히스토리 헤더 생성 금지
+  const conversationContextHeader = (options?.isInitialDebate || !conversationHistory || conversationHistory.length === 0)
+    ? ''
+    : `\n🔄 **[CONTEXT]** ${isKoreanLang ? '(이어지는 토론)' : '(Continuing debate)'}
 ${conversationHistory.slice(-3).map(turn => {
   const speaker = turn.speaker || (turn.role === 'user' ? (isKoreanLang ? '사용자' : 'User') : 'AI');
   return `${speaker}: ${turn.content.slice(0, 100)}${turn.content.length > 100 ? '...' : ''}`;
 }).join('\n')}
-`
-    : '';
+`;
+  console.log(`[🔒 CONTEXT_ISOLATION] INITIAL_DEBATE=${options?.isInitialDebate || false} CONTEXT_HEADER_LEN=${conversationContextHeader.length}`);
 
   // 🎯 Step 225 Revised: 초기 대화 모드 헤더 - 전체 페르소나 명단 + 객관적 요약 + 2명 발언
   const initialDebateHeader = options?.isInitialDebate
@@ -8013,18 +8015,16 @@ ${knowledgeContext.map((c, i) => `${i + 1}. ${c}`).join('\n')}
   }
   
   // 🔄 Context Amnesia Fix: 대화 히스토리 주입 (토큰 최적화: 3개, 100자)
-  const conversationContextHeader = conversationHistory && conversationHistory.length > 0
-    ? `\n🔄 **[CONTEXT]** ${isKoreanLangFallback ? '(이어지는 토론 - 인사 금지!)' : '(Continuing debate - No greetings!)'}
+  // 🔒 CONTEXT_ISOLATION 2차 차단 (Fallback path): isInitialDebate=true면 히스토리 헤더 생성 금지
+  const conversationContextHeader = (options?.isInitialDebate || !conversationHistory || conversationHistory.length === 0)
+    ? ''
+    : `\n🔄 **[CONTEXT]** ${isKoreanLangFallback ? '(이어지는 토론 - 인사 금지!)' : '(Continuing debate - No greetings!)'}
 ${conversationHistory.slice(-3).map((turn, i) => {
   const speaker = turn.speaker || (turn.role === 'user' ? (isKoreanLangFallback ? '사용자' : 'User') : 'AI');
   return `${speaker}: ${turn.content.slice(0, 100)}${turn.content.length > 100 ? '...' : ''}`;
 }).join('\n')}
-`
-    : '';
-  
-  if (conversationHistory && conversationHistory.length > 0) {
-    console.log(`[🔄 CONTEXT] 히스토리 주입: ${Math.min(conversationHistory.length, 3)}개 턴`);
-  }
+`;
+  console.log(`[🔒 CONTEXT_ISOLATION Fallback] INITIAL_DEBATE=${options?.isInitialDebate || false} CONTEXT_HEADER_LEN=${conversationContextHeader.length}`);
   
   // 🚨 Step 121: Urgent Market Alert Header (Fallback path) - 급등/급락 시 "속보" 톤으로 토론 진행
   let urgentMarketHeaderFallback = '';

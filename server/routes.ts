@@ -7862,7 +7862,13 @@ export async function setupDocumentFix(app: Express) {
           
           // 🎯 Step 225: 초기 대화 모드 - isInitialDebateEarly 사용 (캐시 체크 전에 이미 계산됨)
           const isInitialDebate = isInitialDebateEarly;
-          console.log(`[🎯 Step 225 DEBUG] isInitialDebate=${isInitialDebate} (from early check)`);
+          
+          // 🔒 CONTEXT_ISOLATION: isInitialDebate=true면 conversationHistory 강제 초기화 (컨텍스트 오염 방지)
+          const historyLenBefore = conversationHistory.length;
+          if (isInitialDebate) {
+            conversationHistory = []; // 1차 차단: 새 토론 시작 시 이전 대화 완전 격리
+          }
+          console.log(`[🔒 CONTEXT_ISOLATION] INITIAL_DEBATE=${isInitialDebate} HISTORY_LEN=${conversationHistory.length} (before=${historyLenBefore})`);
           
           console.log(`[🎯 Non-Streaming Mode] 비스트리밍 JSON 응답 모드`);
           
@@ -7910,6 +7916,10 @@ export async function setupDocumentFix(app: Express) {
           
           const debateElapsed = Date.now() - debateStartTime;
           console.log(`[✅ Non-Streaming] 토론 시나리오 생성 완료 - ${debateScenario.turns?.length || 0}턴 (${debateElapsed}ms, retries: ${retryCount})`)
+          
+          // 🔒 CONTEXT_ISOLATION: CAST 검증 로그 - 첫 2명 화자 확인 (컨텍스트 오염 여부 증명)
+          const castNames = debateScenario.turns?.slice(0, 2).map((t: any) => t.name).filter(Boolean) || [];
+          console.log(`[🔒 CONTEXT_ISOLATION] CAST=[${castNames.join(', ')}] INITIAL_DEBATE=${isInitialDebate} QUESTION="${contextualQuestion.slice(0, 50)}..."`);
           
           // 🎯 Step 63: 후속 질문에서 특정 인물만 요청한 경우 필터링
           // "민희진 대표는 어떻게 생각해?" 같은 질문에서 민희진만 응답
