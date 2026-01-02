@@ -7608,53 +7608,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           
           {/* 🎯 V55.2: 스피커 칩 가로 스크롤 리스트 완전 제거됨 - 하단 관점목록 버튼으로 대체 */}
 
-          {/* 🎯 V55.2: 하단 액션 바 - SUMMON, 직접입력, 관점목록 (Desktop & Mobile 공통) */}
-          {/* 좌우 스크롤 관점 목록 제거됨 - 버튼 바로 위가 대화방 */}
+          {/* 🎯 V59.0: 하단 SUMMON 버튼 (통합) - 관점목록 + 직접입력 통합 */}
           {viewMode === 'CHAT' && lastMessage && (
             <div className="pt-2 px-3 pb-3">
-              <div className="flex gap-2">
-                {/* SUMMON 버튼 - 보라색 */}
-                <button
-                  onClick={() => {
-                    setShowSuggestedQuestionsSheet(true);
-                    setIsSummonInputMode(true);
-                    setIsCustomInputMode(false);
-                    setSummonNameInput('');
-                  }}
-                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                  className="flex-1 py-3 bg-purple-600 hover:bg-purple-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
-                  data-testid="button-summon"
-                >
-                  SUMMON
-                </button>
-                
-                {/* 직접입력 버튼 - 청록색 */}
-                <button
-                  onClick={() => {
-                    setShowSuggestedQuestionsSheet(true);
-                    setIsCustomInputMode(true);
-                    setIsSummonInputMode(false);
-                    setCustomQuestionInput('');
-                  }}
-                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                  className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
-                  data-testid="button-custom-input"
-                >
-                  {countryConfig.languageCode === 'ko' ? '직접입력' : 'Custom'}
-                </button>
-                
-                {/* 관점목록 버튼 - 슬레이트 그레이 */}
-                <button
-                  onClick={() => {
-                    setShowPerspectivesOverlay(true);
-                  }}
-                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                  className="flex-1 py-3 bg-slate-600 hover:bg-slate-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
-                  data-testid="button-perspectives"
-                >
-                  {countryConfig.languageCode === 'ko' ? '관점목록' : 'Views'}
-                </button>
-              </div>
+              <button
+                onClick={() => {
+                  setShowPerspectivesOverlay(true);
+                }}
+                disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                className="w-full py-3 bg-purple-600 hover:bg-purple-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+                data-testid="button-summon"
+              >
+                SUMMON
+              </button>
             </div>
           )}
           
@@ -8324,6 +8290,62 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </button>
                 );
               })}
+            </div>
+            
+            {/* 🎯 V59.0: 직접 호출 입력 섹션 - 맨 아래 */}
+            <div className="mt-4 pt-4 border-t border-slate-700">
+              <p className="text-xs text-slate-500 mb-2">
+                {countryConfig.languageCode === 'ko' ? '직접 호출하고 싶은 인물이 있나요?' : 'Want to summon someone specific?'}
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={summonNameInput}
+                  onChange={(e) => setSummonNameInput(e.target.value)}
+                  placeholder={countryConfig.languageCode === 'ko' ? '이름 입력 (예: 일론 머스크)' : 'Enter name (e.g., Elon Musk)'}
+                  className="flex-1 p-3 bg-slate-800 border border-slate-600 rounded-xl text-white text-sm placeholder:text-slate-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500/20 focus:outline-none"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && summonNameInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                      if (lastMessage?.id) {
+                        const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
+                        const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
+                        setActiveSummonDialMessage({
+                          messageId: lastMessage.id,
+                          messageContent: lastMessage.content || '',
+                          characterName: summonNameInput.trim(),
+                          themeColor: '#818cf8',
+                          triggerRect: { top: rect.top, left: rect.left, right: rect.right, height: rect.height }
+                        });
+                        setShowPerspectivesOverlay(false);
+                        setSummonNameInput('');
+                      }
+                    }
+                  }}
+                  data-testid="input-summon-name"
+                />
+                <button
+                  onClick={() => {
+                    if (summonNameInput.trim() && lastMessage?.id && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                      const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
+                      const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
+                      setActiveSummonDialMessage({
+                        messageId: lastMessage.id,
+                        messageContent: lastMessage.content || '',
+                        characterName: summonNameInput.trim(),
+                        themeColor: '#818cf8',
+                        triggerRect: { top: rect.top, left: rect.left, right: rect.right, height: rect.height }
+                      });
+                      setShowPerspectivesOverlay(false);
+                      setSummonNameInput('');
+                    }
+                  }}
+                  disabled={!summonNameInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
+                  className="px-4 py-3 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+                  data-testid="button-summon-custom"
+                >
+                  {countryConfig.languageCode === 'ko' ? '호출' : 'Call'}
+                </button>
+              </div>
             </div>
           </div>
         </DrawerContent>
