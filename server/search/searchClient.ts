@@ -4184,6 +4184,74 @@ export function normalizeUrl(url: string): string {
   }
 }
 
+// 🎯 V57.1: 링크 품질 게이트 - 섹션/홈 페이지 감지 휴리스틱
+export function isLikelySectionPage(url: string): { isSection: boolean; reason?: string } {
+  try {
+    const parsed = new URL(url);
+    const pathname = parsed.pathname.replace(/\/$/, ''); // 트레일링 슬래시 제거
+    const segments = pathname.split('/').filter(s => s.length > 0);
+    
+    // 1. 홈페이지 (패스가 없거나 루트만)
+    if (segments.length === 0) {
+      return { isSection: true, reason: 'homepage' };
+    }
+    
+    // 2. 패스 세그먼트가 1개이고 카테고리 이름인 경우
+    const CATEGORY_NAMES = [
+      'world', 'politics', 'economy', 'business', 'tech', 'technology', 'science',
+      'sports', 'entertainment', 'culture', 'opinion', 'editorial', 'lifestyle',
+      'health', 'travel', 'food', 'fashion', 'auto', 'money', 'finance',
+      'news', 'breaking', 'latest', 'top', 'featured', 'popular', 'trending',
+      // 한국어 섹션
+      '정치', '경제', '사회', '국제', '문화', '스포츠', '연예', '오피니언', '사설',
+      '뉴스', '속보', '인기', '추천', '최신', '종합'
+    ];
+    
+    const lastSegment = segments[segments.length - 1].toLowerCase();
+    
+    if (segments.length === 1 && CATEGORY_NAMES.includes(lastSegment)) {
+      return { isSection: true, reason: `category_page:${lastSegment}` };
+    }
+    
+    // 3. 마지막 세그먼트가 카테고리명이고 숫자/ID 패턴이 전혀 없는 경우
+    const hasArticleId = segments.some(s => {
+      // 기사 ID 패턴: 숫자 6자리 이상, 또는 숫자-문자 혼합 8자리 이상
+      const hasNumericId = /\d{6,}/.test(s);
+      const hasAlphanumericId = /[a-zA-Z0-9]{8,}/.test(s) && /\d/.test(s);
+      // 날짜 패턴: 2024/01/15 또는 20240115
+      const hasDatePattern = /\d{4}[-/]?\d{2}[-/]?\d{2}/.test(s);
+      return hasNumericId || hasAlphanumericId || hasDatePattern;
+    });
+    
+    if (!hasArticleId && CATEGORY_NAMES.includes(lastSegment)) {
+      return { isSection: true, reason: `no_article_id:${lastSegment}` };
+    }
+    
+    // 4. 전형적인 섹션 URL 패턴
+    const SECTION_PATTERNS = [
+      /^\/[a-z]+\/?$/i,                    // /politics/
+      /^\/[a-z]+\/[a-z]+\/?$/i,            // /news/world/
+      /\/section\//i,                       // /section/
+      /\/category\//i,                      // /category/
+      /\/tag\//i,                           // /tag/
+      /\/topics?\//i,                       // /topic/ or /topics/
+      /\/archive\/?$/i,                     // /archive/
+      /\/index\.html?$/i,                   // /index.html
+    ];
+    
+    if (SECTION_PATTERNS.some(p => p.test(pathname))) {
+      // 하지만 숫자 ID가 있으면 기사일 수 있음
+      if (!hasArticleId) {
+        return { isSection: true, reason: 'section_pattern' };
+      }
+    }
+    
+    return { isSection: false };
+  } catch {
+    return { isSection: false };
+  }
+}
+
 // 🎯 V57.0: TrustTier 분류 함수
 export function classifyTrustTier(source: string, url: string): 1 | 2 | 3 | 4 {
   const lowerSource = source.toLowerCase();
@@ -4207,6 +4275,7 @@ export function classifyTrustTier(source: string, url: string): 1 | 2 | 3 | 4 {
 }
 
 // 🎯 V57.0: 검색 결과 → FullCatalogEntry 변환 (canonicalUrl 기반 중복 제거 포함)
+// 🎯 V57.1: 링크 품질 게이트 추가 - 섹션/홈 페이지 필터링
 export function createFullCatalog(searchResults: any[], deltaGeneration: number = 0): FullCatalogEntry[] {
   const MAX_FULL_CATALOG = 10;
   const seenCanonicalUrls = new Set<string>();
@@ -4216,7 +4285,15 @@ export function createFullCatalog(searchResults: any[], deltaGeneration: number 
   for (const r of searchResults) {
     if (dedupedResults.length >= MAX_FULL_CATALOG) break;
     
-    const canonicalUrl = normalizeUrl(r.url || '');
+    const rawUrl = r.url || '';
+    const canonicalUrl = normalizeUrl(rawUrl);
+    
+    // 🎯 V57.1: 링크 품질 게이트 - 섹션/홈 페이지 제외
+    const sectionCheck = isLikelySectionPage(rawUrl);
+    if (sectionCheck.isSection) {
+      console.log(`[🚫 V57.1] Skipping section/home page: ${rawUrl} (reason: ${sectionCheck.reason})`);
+      continue;
+    }
     
     // 🎯 V57.0: canonicalUrl 기반 중복 제거
     if (seenCanonicalUrls.has(canonicalUrl)) {
