@@ -8780,6 +8780,9 @@ export async function setupDocumentFix(app: Express) {
 
       const messages = await storage.getGroupChatMessages(groupChatId, limit, offset);
       
+      // 🎯 V57.0: groupChat 메타데이터 조회 (fullCatalog HTTP fallback용)
+      const groupChat = await storage.getGroupChat(groupChatId);
+      
       // 메시지에 발신자/에이전트 정보 추가
       const messagesWithDetails = await Promise.all(
         messages.map(async (message) => {
@@ -8801,6 +8804,20 @@ export async function setupDocumentFix(app: Express) {
           };
         })
       );
+
+      // 🎯 V57.0: groupChat 메타데이터에서 fullCatalog 가져와 첫 번째 메시지에 주입
+      const groupChatMeta = (groupChat?.metadata as any) || {};
+      if (messagesWithDetails.length > 0) {
+        if (groupChatMeta.anchorTeaser) {
+          (messagesWithDetails[0] as any)._anchorTeaser = groupChatMeta.anchorTeaser;
+        }
+        (messagesWithDetails[0] as any)._sourcesCatalog = groupChatMeta.sourcesCatalog || [];
+        (messagesWithDetails[0] as any)._fullCatalog = groupChatMeta.fullCatalog || [];
+        (messagesWithDetails[0] as any)._isSimulation = groupChatMeta.isSimulation || false;
+        if (groupChatMeta.fullCatalog?.length > 0) {
+          console.log(`[🎯 V57.0] Injected fullCatalog(${groupChatMeta.fullCatalog.length}개) into groupChats API response`);
+        }
+      }
 
       res.json(messagesWithDetails);
     } catch (error) {
