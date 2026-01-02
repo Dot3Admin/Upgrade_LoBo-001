@@ -4137,10 +4137,14 @@ export interface SourceCatalogEntry {
 }
 
 // 🎯 V57.0 FullCatalog: 대화 단위 소스 카탈로그 (초기 1~10, delta 11~N)
+// 🎯 V57.4: 링크 상태 타입
+export type LinkStatus = 'ok' | 'section' | 'redirected-to-section' | 'dead' | 'timeout';
+
 export interface FullCatalogEntry {
   id: number;                // 1~N (초기 1~10, delta 11~N)
   title: string;
   url: string;
+  finalUrl?: string;         // 🎯 V57.4: 리다이렉트 후 최종 URL
   canonicalUrl: string;      // 정규화된 URL (http/https, www, utm 등 제거)
   snippet: string;
   source: string;            // 매체명
@@ -4150,6 +4154,7 @@ export interface FullCatalogEntry {
   relevanceScore: number;    // 0~100
   deltaGeneration: number;   // 0=초기, 1+=DELTASEARCH
   fetchedAt: string;
+  linkStatus?: LinkStatus;   // 🎯 V57.4: 링크 상태 (ok만 DB 저장)
 }
 
 // 🎯 V57.0: URL 정규화 함수 (중복 제거 및 매핑용)
@@ -4494,21 +4499,34 @@ export async function createFullCatalogAsync(
       candidateResults.map(r => 
         urlResolveQueue.add(async () => {
           const result = await resolveFinalUrl(r.url, timeoutMs);
-          return { ...r, urlValidation: result };
+          // 🎯 V57.4: linkStatus 결정
+          let linkStatus: LinkStatus = 'ok';
+          if (result.redirectedToSection) {
+            linkStatus = 'redirected-to-section';
+          } else if (result.error === 'timeout') {
+            linkStatus = 'timeout';
+          } else if (!result.ok && result.error) {
+            linkStatus = 'dead';
+          }
+          return { ...r, urlValidation: result, linkStatus, finalUrl: result.finalUrl };
         })
       )
     );
     
-    // 리다이렉트된 섹션 페이지 제외
+    // 🎯 V57.4: linkStatus='ok' 또는 'timeout'(에러지만 휴리스틱 통과)만 포함
     const validResults = validationResults.filter(r => {
       if (!r) return false;
-      if (r.urlValidation?.redirectedToSection) {
-        console.log(`[🚫 V57.2] Redirected to section: ${r.url} → ${r.urlValidation.finalUrl}`);
+      if (r.linkStatus === 'redirected-to-section') {
+        console.log(`[🚫 V57.4] Excluded (redirected-to-section): ${r.url} → ${r.finalUrl}`);
         return false;
       }
-      if (r.urlValidation?.error) {
-        console.log(`[⚠️ V57.2] URL validation failed: ${r.url} (${r.urlValidation.error})`);
-        // 에러 시에도 포함 (휴리스틱 통과했으므로)
+      if (r.linkStatus === 'dead') {
+        console.log(`[🚫 V57.4] Excluded (dead link): ${r.url}`);
+        return false;
+      }
+      // timeout은 포함 (휴리스틱 통과했으므로)
+      if (r.linkStatus === 'timeout') {
+        console.log(`[⚠️ V57.4] Included despite timeout: ${r.url}`);
       }
       return true;
     });
@@ -4542,7 +4560,7 @@ export async function createFullCatalogAsync(
       );
     }
     
-    // 최종 FullCatalog 생성
+    // 🎯 V57.4: 최종 FullCatalog 생성 (linkStatus='ok' 또는 'timeout'만)
     const dedupedResults: FullCatalogEntry[] = [];
     let idCounter = 1;
     
@@ -4550,10 +4568,14 @@ export async function createFullCatalogAsync(
       if (dedupedResults.length >= MAX_FULL_CATALOG) break;
       if (!r) continue;
       
+      // 🎯 V57.4: timeout은 ok로 정규화 (DB 저장용)
+      const normalizedLinkStatus: LinkStatus = r.linkStatus === 'timeout' ? 'ok' : (r.linkStatus || 'ok');
+      
       dedupedResults.push({
         id: deltaGeneration === 0 ? idCounter++ : -1,
         title: r.title || '',
         url: r.url || '',
+        finalUrl: r.finalUrl,
         canonicalUrl: r.canonicalUrl,
         snippet: r.snippet || '',
         source: r.source || extractSourceFromUrl(r.url || ''),
@@ -4562,15 +4584,16 @@ export async function createFullCatalogAsync(
         stanceTag: 'neutral' as const,
         relevanceScore: r.relevanceScore || 80,
         deltaGeneration,
-        fetchedAt: new Date().toISOString()
+        fetchedAt: new Date().toISOString(),
+        linkStatus: normalizedLinkStatus
       });
     }
     
-    console.log(`[✅ V57.3] Created FullCatalog with ${dedupedResults.length} validated entries`);
+    console.log(`[✅ V57.4] Created FullCatalog with ${dedupedResults.length} validated entries (all linkStatus=ok)`);
     return dedupedResults;
   }
   
-  // URL 검증 없이 동기 방식으로 처리
+  // URL 검증 없이 동기 방식으로 처리 (휴리스틱만 통과했으므로 linkStatus='ok')
   const dedupedResults: FullCatalogEntry[] = [];
   let idCounter = 1;
   
@@ -4589,7 +4612,8 @@ export async function createFullCatalogAsync(
       stanceTag: 'neutral' as const,
       relevanceScore: r.relevanceScore || 80,
       deltaGeneration,
-      fetchedAt: new Date().toISOString()
+      fetchedAt: new Date().toISOString(),
+      linkStatus: 'ok' as LinkStatus  // 🎯 V57.4: 휴리스틱 통과 = ok
     });
   }
   
