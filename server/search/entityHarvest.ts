@@ -15,6 +15,7 @@ export interface FullCatalogEntry {
   snippet: string;
   source?: string;
   link?: string;
+  displayLink?: string;
 }
 
 // 한국어 기관명 패턴
@@ -311,95 +312,148 @@ export interface PerspectiveSlot {
 }
 
 // 8개 슬롯 정의
+/**
+ * V58.2 12-SLOT PERSPECTIVE SYSTEM
+ * 핵심 6슬롯 + 확장 6슬롯 = 12개 고정
+ * 
+ * Reality Cast (A층): FullCatalog에서 실명/실기관 우선
+ * Perspective Cast (B층): 부족분은 archetype으로 보충
+ */
 export const PERSPECTIVE_SLOTS: PerspectiveSlot[] = [
+  // ===== 핵심 6슬롯 (거의 매번 필요) =====
   {
     slotId: 'party1',
-    slotName: '당사자',
+    slotName: '당사자 A',
     priority: 1,
-    candidateKeywords: ['본인', '당사자', '피의자', '피해자'],
+    candidateKeywords: ['본인', '당사자', '피의자', '가해자', '피고', '피소인'],
     archetypeTemplate: {
-      name: '당사자 측 대변인',
+      name: '당사자 A 대변인',
       role: '직접 관련 당사자',
-      dialoguePrefix: '[당사자 입장] '
+      dialoguePrefix: '[당사자A 입장] '
     }
   },
   {
     slotId: 'party2',
-    slotName: '상대 당사자',
+    slotName: '당사자 B',
     priority: 2,
-    candidateKeywords: ['상대방', '피해자', '고소인', '피고소인'],
+    candidateKeywords: ['상대방', '피해자', '고소인', '원고', '피고소인'],
     archetypeTemplate: {
-      name: '상대측 대리인',
+      name: '당사자 B 대변인',
       role: '상대 당사자 측',
-      dialoguePrefix: '[상대측 입장] '
+      dialoguePrefix: '[당사자B 입장] '
     }
   },
   {
-    slotId: 'agency',
-    slotName: '소속사/매니지먼트',
+    slotId: 'regulator',
+    slotName: '규제자/정부/수사기관',
     priority: 3,
-    candidateKeywords: ['소속사', '엔터테인먼트', '에이전시', '매니지먼트', '기획사', 'SM', 'JYP', 'YG', 'HYBE'],
+    candidateKeywords: ['FTC', 'DOJ', 'FCC', 'SEC', '경찰', '검찰', '법원', '공정위', '방통위', '노동부', '고용노동부', '국세청', '금감원'],
     archetypeTemplate: {
-      name: '소속사 관계자',
-      role: '매니지먼트 / 소속사 직원',
-      dialoguePrefix: '[소속사 입장] '
+      name: '정부 규제기관 대변인',
+      role: '규제/수사 기관',
+      dialoguePrefix: '[규제기관 입장] '
     }
   },
   {
-    slotId: 'broadcaster',
-    slotName: '방송사/제작진',
+    slotId: 'platform',
+    slotName: '플랫폼/유통자',
     priority: 4,
-    candidateKeywords: ['방송', 'KBS', 'MBC', 'SBS', 'JTBC', 'tvN', 'PD', '제작', '연출'],
+    candidateKeywords: ['YouTube', 'Meta', 'TikTok', 'X', 'Instagram', 'Facebook', '유튜브', '넷플릭스', '네이버', '카카오', 'KBS', 'MBC', 'SBS', 'JTBC', 'tvN'],
     archetypeTemplate: {
-      name: '방송사 제작팀 PD',
-      role: '방송국 제작진',
-      dialoguePrefix: '[제작진 시각] '
+      name: '플랫폼 정책 담당자',
+      role: '플랫폼/방송사 대표',
+      dialoguePrefix: '[플랫폼 입장] '
     }
   },
+  {
+    slotId: 'victim_advocate',
+    slotName: '피해자/당사자 영향권',
+    priority: 5,
+    candidateKeywords: ['피해자', '피해자 측', '대리인', '유족', '피해자 단체', '소비자', '이용자'],
+    archetypeTemplate: {
+      name: '피해자 측 대리인',
+      role: '피해자 권익 대변',
+      dialoguePrefix: '[피해자측 입장] '
+    }
+  },
+  {
+    slotId: 'factchecker',
+    slotName: '팩트체커/검증자',
+    priority: 6,
+    candidateKeywords: ['FactCheck', 'PolitiFact', 'Snopes', 'AP', '팩트체크', '검증', 'SNU팩트체크', '뉴스톱'],
+    archetypeTemplate: {
+      name: '팩트체크 전문가',
+      role: '사실 검증 기관',
+      dialoguePrefix: '[팩트체크] '
+    }
+  },
+  // ===== 확장 6슬롯 (사건 성격 따라 채움) =====
   {
     slotId: 'association',
-    slotName: '업계단체/협회',
-    priority: 5,
-    candidateKeywords: ['협회', '연합회', '조합', '연맹', '연매협', '노조', '단체'],
+    slotName: '업계 단체/협회',
+    priority: 7,
+    candidateKeywords: ['협회', '연합회', '조합', '연맹', '연매협', '노조', '단체', '학회', '위원회'],
     archetypeTemplate: {
       name: '업계 협회 대표',
-      role: '연예/방송 업계 단체',
+      role: '업계 단체 대변인',
       dialoguePrefix: '[업계 입장] '
     }
   },
   {
-    slotId: 'legal',
-    slotName: '법률/제도',
-    priority: 6,
-    candidateKeywords: ['법원', '검찰', '경찰', '변호사', '노동청', '고용노동부', '법률'],
+    slotId: 'expert1',
+    slotName: '전문가 1 (법률/기술/경제)',
+    priority: 8,
+    candidateKeywords: ['변호사', '법률', '교수', '박사', '연구원', '애널리스트'],
     archetypeTemplate: {
-      name: '노동법 전문 변호사',
-      role: '법률 전문가',
-      dialoguePrefix: '[법적 관점] '
+      name: '법률/기술 전문가',
+      role: '분야별 전문가',
+      dialoguePrefix: '[전문가 의견] '
     }
   },
   {
-    slotId: 'public',
-    slotName: '여론/커뮤니티',
-    priority: 7,
-    candidateKeywords: ['네티즌', '팬', '커뮤니티', '시청자', '대중', '여론'],
+    slotId: 'expert2',
+    slotName: '전문가 2 (반대 성향/다른 분야)',
+    priority: 9,
+    candidateKeywords: ['평론가', '칼럼니스트', '전문위원', '자문', '컨설턴트'],
     archetypeTemplate: {
-      name: '온라인 커뮤니티 여론',
-      role: '네티즌 / 팬덤 대표',
-      dialoguePrefix: '[여론 반응] '
+      name: '반대 측 전문가',
+      role: '대안적 시각 제공',
+      dialoguePrefix: '[다른 시각] '
     }
   },
   {
     slotId: 'journalist',
-    slotName: '기자/팩트체크',
-    priority: 8,
-    candidateKeywords: ['기자', '언론', '뉴스', '취재', '보도', '팩트체크'],
+    slotName: '언론 대표',
+    priority: 10,
+    candidateKeywords: ['기자', '뉴스', '매체', '언론', '조선일보', '중앙일보', '동아일보', '한겨레', '경향신문'],
     archetypeTemplate: {
-      name: '연예부 데스크',
-      role: '중립 기자 / 팩트체커',
-      dialoguePrefix: '[취재 결과] '
+      name: '탐사보도 기자',
+      role: '언론/미디어 대표',
+      dialoguePrefix: '[언론 보도] '
     }
-  }
+  },
+  {
+    slotId: 'public',
+    slotName: '대중 여론 대표',
+    priority: 11,
+    candidateKeywords: ['네티즌', '팬', '커뮤니티', '시청자', '대중', '여론', '댓글', 'SNS'],
+    archetypeTemplate: {
+      name: '온라인 여론 대변인',
+      role: '대중/커뮤니티 반응',
+      dialoguePrefix: '[여론 반응] '
+    }
+  },
+  {
+    slotId: 'competitor',
+    slotName: '경쟁자/반사이익 플레이어',
+    priority: 12,
+    candidateKeywords: ['경쟁', '라이벌', '대안', '경쟁사', '경쟁 플랫폼', '경쟁 후보'],
+    archetypeTemplate: {
+      name: '경쟁자 측 대변인',
+      role: '경쟁/대안 세력',
+      dialoguePrefix: '[경쟁자 시각] '
+    }
+  },
 ];
 
 export interface CastedPerspective {
@@ -413,20 +467,58 @@ export interface CastedPerspective {
 }
 
 /**
- * V58.2: 8-Slot 기반 Perspective Casting
- * 결정론적 접근: catalog source + title 엔티티 → linkedReceiptIds 보장
+ * 도메인별 경쟁자 결정형 룰 테이블
+ * catalog에서 경쟁자를 찾지 못했을 때 도메인에 따라 archetype 제공
+ */
+const DOMAIN_COMPETITOR_TABLE: Record<string, { name: string; role: string }> = {
+  entertainment: { name: '경쟁 기획사', role: '경쟁 연예 기획사' },
+  tech: { name: '경쟁 플랫폼', role: '대안 플랫폼 대표' },
+  politics: { name: '야당/경쟁 정치세력', role: '정치적 반대 세력' },
+  economy: { name: '경쟁 기업', role: '경쟁 업체 대표' },
+  sports: { name: '라이벌 팀/선수', role: '스포츠 경쟁 관계' },
+  default: { name: '대안 제시자', role: '경쟁/대안 세력' }
+};
+
+/**
+ * 질문에서 도메인 감지 (경쟁자 슬롯용)
+ */
+function detectDomain(question: string, catalog: FullCatalogEntry[]): string {
+  const text = `${question} ${catalog.map(c => c.title).join(' ')}`.toLowerCase();
+  
+  if (/연예|엔터|아이돌|가수|배우|드라마|예능/.test(text)) return 'entertainment';
+  if (/플랫폼|앱|it|테크|기술|ai|소프트웨어|유튜브|넷플릭스/.test(text)) return 'tech';
+  if (/정치|선거|대통령|국회|여당|야당|정권/.test(text)) return 'politics';
+  if (/경제|주식|금융|투자|기업|회사/.test(text)) return 'economy';
+  if (/스포츠|축구|야구|농구|올림픽|선수|팀/.test(text)) return 'sports';
+  
+  return 'default';
+}
+
+/**
+ * V58.2: 12-Slot Perspective Casting (결정론적)
+ * 
+ * A층 Reality Cast: FullCatalog에서 실명/실기관 우선
+ * B층 Perspective Cast: 부족분은 archetype으로 보충
+ * 
+ * 규칙:
+ * 1. catalog entities → slot 우선 할당
+ * 2. CandidatePool 매칭 → slot 할당
+ * 3. archetype fallback → 12개 완성
+ * 4. 경쟁자 슬롯은 도메인별 테이블 사용
+ * 5. 추가 검색 절대 금지 (SEARCH_LOCK)
  */
 export function slotBasedCasting(
   candidatePool: CandidatePool,
   catalog: FullCatalogEntry[],
   userQuestion: string,
-  targetCount: number = 8
+  targetCount: number = 12
 ): CastedPerspective[] {
   const isKorean = /[\uAC00-\uD7AF]/.test(userQuestion);
   const usedLabels = new Set<string>();
   const perspectives: CastedPerspective[] = [];
+  const usedSlots = new Set<string>();
   
-  // 1. catalog source 추출 + title에서 주요 엔티티 추출
+  // === Phase 1: Catalog Entity 추출 ===
   const catalogEntities: { name: string; receiptId: number; type: 'source' | 'title' }[] = [];
   const seenNames = new Set<string>();
   
@@ -435,144 +527,88 @@ export function slotBasedCasting(
     if (entry.source && entry.source.trim().length >= 2 && entry.source.length <= 30) {
       const source = entry.source.trim();
       const normalized = source.toLowerCase();
-      // 일반적인 aggregator 제외
       if (!seenNames.has(normalized) && 
-          !normalized.includes('naver') && 
-          !normalized.includes('daum') &&
-          !normalized.includes('google') &&
-          !normalized.includes('news.')) {
+          !normalized.includes('naver') && !normalized.includes('daum') &&
+          !normalized.includes('google') && !normalized.includes('news.')) {
         seenNames.add(normalized);
         catalogEntities.push({ name: source, receiptId: entry.id, type: 'source' });
       }
     }
   }
   
-  // 1b. title에서 주요 엔티티 추출 (source가 부족할 때)
-  if (catalogEntities.length < 4) {
-    for (const entry of catalog) {
-      if (catalogEntities.length >= 6) break;
-      
-      // title에서 따옴표 안 텍스트 추출
-      const quotedMatches = entry.title.matchAll(/[「『"']([^「『"'」』"']{2,15})[」』"']/g);
-      for (const match of quotedMatches) {
-        const term = match[1].trim();
-        if (term.length >= 2 && !seenNames.has(term.toLowerCase()) && !GENERIC_ROLE_NAMES.has(term)) {
-          seenNames.add(term.toLowerCase());
-          catalogEntities.push({ name: term, receiptId: entry.id, type: 'title' });
-        }
-      }
-      
-      // title에서 한글 기관명 패턴 추출
-      const orgMatches = entry.title.matchAll(/([가-힣]{2,8})(방송|엔터|협회|소속사|경찰|검찰|법원|위원회)/g);
-      for (const match of orgMatches) {
-        const fullOrg = match[0].trim();
-        if (!seenNames.has(fullOrg.toLowerCase())) {
-          seenNames.add(fullOrg.toLowerCase());
-          catalogEntities.push({ name: fullOrg, receiptId: entry.id, type: 'title' });
-        }
-      }
-      
-      // title에서 영문 조직명 추출 (2-20자)
-      const englishOrgs = entry.title.matchAll(/\b([A-Z][A-Za-z]{1,19}(?:\s+[A-Z][a-z]+)*)\b/g);
-      for (const match of englishOrgs) {
-        const org = match[1].trim();
-        if (org.length >= 2 && !seenNames.has(org.toLowerCase()) && 
-            !['The', 'This', 'That', 'With', 'From', 'About'].includes(org)) {
-          seenNames.add(org.toLowerCase());
-          catalogEntities.push({ name: org, receiptId: entry.id, type: 'title' });
-        }
-      }
-    }
-  }
-  
-  // 1c. 최소 3개 보장을 위한 catalog-driven direct extraction
-  // displayLink를 org 이름으로 직접 사용 (항상 receiptId 보장)
-  if (catalogEntities.length < 3) {
-    for (const entry of catalog.slice(0, 6)) {
-      if (catalogEntities.length >= 4) break;
-      
-      // displayLink 또는 source에서 도메인 이름 추출
-      let orgName = '';
-      if (entry.displayLink) {
-        // www. 제거하고 도메인 첫 부분 사용
-        orgName = entry.displayLink.replace(/^www\./, '').split('.')[0];
-      } else if (entry.source) {
-        orgName = entry.source;
-      }
-      
-      // 유효한 이름인지 확인
-      if (orgName && orgName.length >= 2 && !seenNames.has(orgName.toLowerCase())) {
-        seenNames.add(orgName.toLowerCase());
-        catalogEntities.push({ name: orgName, receiptId: entry.id, type: 'source' });
-      }
-    }
-  }
-  
-  // 1d. 최종 보장: title의 첫 번째 명사구를 사용
-  // catalog가 있으면 최소 3개 엔티티 반드시 생성 (실제 의미있는 이름 사용)
-  if (catalogEntities.length < 3 && catalog.length >= 3) {
-    for (let i = 0; i < catalog.length && catalogEntities.length < 4; i++) {
-      const entry = catalog[i];
-      
-      // title에서 첫 번째 의미있는 명사구 추출 (2-20자)
-      // 한글: 첫 공백 전까지 또는 첫 조사 전까지
-      // 영문: 첫 3단어
-      let nounPhrase = '';
-      
-      // 한글 명사구 패턴
-      const koreanMatch = entry.title.match(/^([가-힣a-zA-Z0-9]{2,20})/);
-      if (koreanMatch) {
-        nounPhrase = koreanMatch[1];
-      } else {
-        // 영문: 첫 2-3 단어
-        const words = entry.title.split(/\s+/).slice(0, 3);
-        nounPhrase = words.join(' ').substring(0, 20);
-      }
-      
-      // 정제 및 중복 확인
-      nounPhrase = nounPhrase.trim();
-      if (nounPhrase.length >= 2 && !seenNames.has(nounPhrase.toLowerCase()) && 
-          !GENERIC_ROLE_NAMES.has(nounPhrase)) {
-        seenNames.add(nounPhrase.toLowerCase());
-        catalogEntities.push({ name: nounPhrase, receiptId: entry.id, type: 'title' });
-      }
-    }
-  }
-  
-  // 2. org 슬롯에 catalog entities 먼저 할당 (catalog 보장)
-  const orgSlots = ['broadcaster', 'agency', 'association', 'legal'];
-  for (let i = 0; i < Math.min(catalogEntities.length, orgSlots.length); i++) {
-    const entity = catalogEntities[i];
-    const slotId = orgSlots[i];
-    const slot = PERSPECTIVE_SLOTS.find(s => s.slotId === slotId);
-    if (!slot || usedLabels.has(entity.name.toLowerCase())) continue;
+  // 1b. title에서 엔티티 추출
+  for (const entry of catalog) {
+    if (catalogEntities.length >= 8) break;
     
-    const label = generateLabel(entity.name, 'org', slot, isKorean);
-    usedLabels.add(entity.name.toLowerCase());
-    usedLabels.add(label.toLowerCase());
+    // 따옴표 안 텍스트
+    const quotedMatches = entry.title.matchAll(/[「『"']([^「『"'」』"']{2,15})[」』"']/g);
+    for (const match of quotedMatches) {
+      const term = match[1].trim();
+      if (term.length >= 2 && !seenNames.has(term.toLowerCase()) && !GENERIC_ROLE_NAMES.has(term)) {
+        seenNames.add(term.toLowerCase());
+        catalogEntities.push({ name: term, receiptId: entry.id, type: 'title' });
+      }
+    }
     
-    perspectives.push({
-      name: entity.name,
-      role: slot.archetypeTemplate.role,
-      dialogue: `${slot.archetypeTemplate.dialoguePrefix}${entity.name}의 입장에서 분석이 필요합니다.`,
-      label,
-      basis: 'catalog', // catalog에서 왔으므로 항상 catalog
-      linkedReceiptIds: [entity.receiptId],
-      slotId
-    });
+    // 한글 기관명 패턴
+    const orgMatches = entry.title.matchAll(/([가-힣]{2,8})(방송|엔터|협회|소속사|경찰|검찰|법원|위원회)/g);
+    for (const match of orgMatches) {
+      const fullOrg = match[0].trim();
+      if (!seenNames.has(fullOrg.toLowerCase())) {
+        seenNames.add(fullOrg.toLowerCase());
+        catalogEntities.push({ name: fullOrg, receiptId: entry.id, type: 'title' });
+      }
+    }
+    
+    // 영문 조직명
+    const englishOrgs = entry.title.matchAll(/\b([A-Z][A-Za-z]{1,19}(?:\s+[A-Z][a-z]+)*)\b/g);
+    for (const match of englishOrgs) {
+      const org = match[1].trim();
+      if (org.length >= 2 && !seenNames.has(org.toLowerCase()) && 
+          !['The', 'This', 'That', 'With', 'From', 'About'].includes(org)) {
+        seenNames.add(org.toLowerCase());
+        catalogEntities.push({ name: org, receiptId: entry.id, type: 'title' });
+      }
+    }
   }
   
-  // 3. 사용된 슬롯 추적
-  const usedSlots = new Set(perspectives.map(p => p.slotId));
-  
-  // 4. 나머지 슬롯에 CandidatePool 매칭 또는 archetype
+  // === Phase 2: 슬롯별 할당 (catalog 우선) ===
   for (const slot of PERSPECTIVE_SLOTS) {
     if (perspectives.length >= targetCount) break;
-    if (usedSlots.has(slot.slotId)) continue;
     
-    // CandidatePool에서 후보 찾기
-    let matched: { name: string; type: 'org' | 'people' | 'show' } | null = null;
+    let assigned = false;
     
+    // 2a. catalogEntities에서 슬롯 키워드 매칭
+    for (const entity of catalogEntities) {
+      if (usedLabels.has(entity.name.toLowerCase())) continue;
+      
+      const matchesSlot = slot.candidateKeywords.some(kw => 
+        entity.name.toLowerCase().includes(kw.toLowerCase())
+      );
+      
+      if (matchesSlot) {
+        const label = generateLabel(entity.name, 'org', slot, isKorean);
+        usedLabels.add(entity.name.toLowerCase());
+        usedLabels.add(label.toLowerCase());
+        
+        perspectives.push({
+          name: entity.name,
+          role: slot.archetypeTemplate.role,
+          dialogue: `${slot.archetypeTemplate.dialoguePrefix}${entity.name}의 입장에서 분석이 필요합니다.`,
+          label,
+          basis: 'catalog',
+          linkedReceiptIds: [entity.receiptId],
+          slotId: slot.slotId
+        });
+        usedSlots.add(slot.slotId);
+        assigned = true;
+        break;
+      }
+    }
+    
+    if (assigned) continue;
+    
+    // 2b. CandidatePool에서 매칭
     const allCandidates = [
       ...candidatePool.orgs.map(c => ({ name: c, type: 'org' as const })),
       ...candidatePool.people.map(c => ({ name: c, type: 'people' as const })),
@@ -586,59 +622,107 @@ export function slotBasedCasting(
         candidate.name.toLowerCase().includes(kw.toLowerCase())
       );
       
-      const isOrgSlot = orgSlots.includes(slot.slotId);
-      const isPeopleSlot = ['party1', 'party2'].includes(slot.slotId);
-      
-      if (matchesSlot || (isOrgSlot && candidate.type === 'org') || (isPeopleSlot && candidate.type === 'people')) {
-        matched = candidate;
+      if (matchesSlot) {
+        const linkedIds = findLinkedReceiptIds(candidate.name, catalog);
+        const label = generateLabel(candidate.name, candidate.type, slot, isKorean);
+        
+        usedLabels.add(candidate.name.toLowerCase());
+        usedLabels.add(label.toLowerCase());
+        
+        perspectives.push({
+          name: candidate.name,
+          role: slot.archetypeTemplate.role,
+          dialogue: `${slot.archetypeTemplate.dialoguePrefix}${candidate.name}의 입장에서 분석이 필요합니다.`,
+          label,
+          basis: linkedIds.length > 0 ? 'catalog' : 'archetype',
+          linkedReceiptIds: linkedIds,
+          slotId: slot.slotId
+        });
+        usedSlots.add(slot.slotId);
+        assigned = true;
         break;
       }
     }
     
-    if (matched) {
-      const linkedIds = findLinkedReceiptIds(matched.name, catalog);
-      const label = generateLabel(matched.name, matched.type, slot, isKorean);
-      
-      usedLabels.add(matched.name.toLowerCase());
-      usedLabels.add(label.toLowerCase());
+    if (assigned) continue;
+    
+    // 2c. 경쟁자 슬롯 특별 처리 (도메인 기반)
+    if (slot.slotId === 'competitor') {
+      const domain = detectDomain(userQuestion, catalog);
+      const competitorTemplate = DOMAIN_COMPETITOR_TABLE[domain] || DOMAIN_COMPETITOR_TABLE.default;
       
       perspectives.push({
-        name: matched.name,
-        role: slot.archetypeTemplate.role,
-        dialogue: `${slot.archetypeTemplate.dialoguePrefix}${matched.name}의 입장에서 분석이 필요합니다.`,
-        label,
-        basis: linkedIds.length > 0 ? 'catalog' : 'archetype',
-        linkedReceiptIds: linkedIds,
+        name: competitorTemplate.name,
+        role: competitorTemplate.role,
+        dialogue: `${slot.archetypeTemplate.dialoguePrefix}${competitorTemplate.name}의 시각에서 분석합니다.`,
+        label: competitorTemplate.name,
+        basis: 'archetype',
+        linkedReceiptIds: [],
         slotId: slot.slotId
       });
-    } else {
-      // Archetype 보충
-      const template = slot.archetypeTemplate;
-      const label = template.name;
-      
-      if (!usedLabels.has(label.toLowerCase())) {
-        usedLabels.add(label.toLowerCase());
-        
-        perspectives.push({
-          name: template.name,
-          role: template.role,
-          dialogue: `${template.dialoguePrefix}이 사안에 대한 분석이 필요합니다.`,
-          label,
-          basis: 'archetype',
-          linkedReceiptIds: [],
-          slotId: slot.slotId
-        });
-      }
+      usedSlots.add(slot.slotId);
+      continue;
     }
     
-    usedSlots.add(slot.slotId);
+    // 2d. Archetype fallback
+    const template = slot.archetypeTemplate;
+    if (!usedLabels.has(template.name.toLowerCase())) {
+      usedLabels.add(template.name.toLowerCase());
+      
+      perspectives.push({
+        name: template.name,
+        role: template.role,
+        dialogue: `${template.dialoguePrefix}이 사안에 대한 분석이 필요합니다.`,
+        label: template.name,
+        basis: 'archetype',
+        linkedReceiptIds: [],
+        slotId: slot.slotId
+      });
+      usedSlots.add(slot.slotId);
+    }
   }
   
   return perspectives;
 }
 
 /**
- * 후보 이름과 타입에 따라 표시용 라벨 생성
+ * V58.2 ensure12Slots: 12개 perspectives 보장
+ * slotBasedCasting 결과가 12개 미만이면 archetype으로 채움
+ */
+export function ensure12Slots(
+  perspectives: CastedPerspective[],
+  isKorean: boolean = true
+): CastedPerspective[] {
+  const result = [...perspectives];
+  const usedSlots = new Set(result.map(p => p.slotId));
+  const usedLabels = new Set(result.map(p => p.label.toLowerCase()));
+  
+  for (const slot of PERSPECTIVE_SLOTS) {
+    if (result.length >= 12) break;
+    if (usedSlots.has(slot.slotId)) continue;
+    
+    const template = slot.archetypeTemplate;
+    if (!usedLabels.has(template.name.toLowerCase())) {
+      usedLabels.add(template.name.toLowerCase());
+      
+      result.push({
+        name: template.name,
+        role: template.role,
+        dialogue: `${template.dialoguePrefix}이 사안에 대한 분석이 필요합니다.`,
+        label: template.name,
+        basis: 'archetype',
+        linkedReceiptIds: [],
+        slotId: slot.slotId
+      });
+      usedSlots.add(slot.slotId);
+    }
+  }
+  
+  return result;
+}
+
+/**
+ * 후보 이름과 타입에 따라 표시용 라벨 생성 (12슬롯 지원)
  */
 function generateLabel(
   name: string,
@@ -646,20 +730,33 @@ function generateLabel(
   slot: PerspectiveSlot,
   isKorean: boolean
 ): string {
-  if (type === 'org') {
-    if (slot.slotId === 'broadcaster') {
-      return isKorean ? `${name} 제작팀 PD` : `${name} Production Team`;
-    } else if (slot.slotId === 'agency') {
-      return isKorean ? `${name} 관계자` : `${name} Representative`;
-    } else if (slot.slotId === 'association') {
-      return isKorean ? `${name} 대표` : `${name} Representative`;
-    } else if (slot.slotId === 'legal') {
-      return isKorean ? `${name} 담당자` : `${name} Official`;
-    }
-  } else if (type === 'people') {
+  if (type === 'people') {
     return name; // 실명은 그대로 사용
-  } else if (type === 'show') {
+  }
+  
+  if (type === 'show') {
     return isKorean ? `'${name}' 관계자` : `'${name}' Representative`;
+  }
+  
+  // type === 'org'
+  const slotLabelMap: Record<string, { ko: string; en: string }> = {
+    party1: { ko: `${name} 측`, en: `${name} Side` },
+    party2: { ko: `${name} 측`, en: `${name} Side` },
+    regulator: { ko: `${name} 관계자`, en: `${name} Official` },
+    platform: { ko: `${name} 정책팀`, en: `${name} Policy Team` },
+    victim_advocate: { ko: `${name} 대리인`, en: `${name} Advocate` },
+    factchecker: { ko: `${name} 검증팀`, en: `${name} Verification Team` },
+    association: { ko: `${name} 대표`, en: `${name} Representative` },
+    expert1: { ko: `${name} 전문가`, en: `${name} Expert` },
+    expert2: { ko: `${name} 전문가`, en: `${name} Expert` },
+    journalist: { ko: `${name} 기자`, en: `${name} Reporter` },
+    public: { ko: `${name} 여론`, en: `${name} Public Opinion` },
+    competitor: { ko: `${name} 측`, en: `${name} Side` },
+  };
+  
+  const labels = slotLabelMap[slot.slotId];
+  if (labels) {
+    return isKorean ? labels.ko : labels.en;
   }
   
   return name;
@@ -683,20 +780,26 @@ export function validateV58_2(perspectives: CastedPerspective[]): V58_2_Validati
   const totalCount = perspectives.length;
   const catalogCount = perspectives.filter(p => p.basis === 'catalog').length;
   const archetypeCount = perspectives.filter(p => p.basis === 'archetype').length;
+  
+  // 12슬롯 기준 org 슬롯: regulator, platform, association, expert1, expert2, journalist
   const orgBasedCount = perspectives.filter(p => 
-    ['agency', 'broadcaster', 'association', 'legal'].includes(p.slotId)
+    ['regulator', 'platform', 'association', 'factchecker', 'expert1', 'expert2', 'journalist'].includes(p.slotId)
   ).length;
   const peopleBasedCount = perspectives.filter(p => 
-    ['party1', 'party2'].includes(p.slotId)
+    ['party1', 'party2', 'victim_advocate'].includes(p.slotId)
   ).length;
+  
+  // competitor 슬롯 존재 여부
+  const hasCompetitor = perspectives.some(p => p.slotId === 'competitor');
   
   const totalWithLinkedIds = perspectives.filter(p => p.linkedReceiptIds.length > 0).length;
   const mappingFailureRate = totalCount > 0 ? ((totalCount - totalWithLinkedIds) / totalCount) * 100 : 100;
   
   const failureReasons: string[] = [];
   
-  if (totalCount < 6) {
-    failureReasons.push(`count_insufficient: ${totalCount} < 6`);
+  // 12슬롯 기준으로 변경
+  if (totalCount < 12) {
+    failureReasons.push(`count_insufficient: ${totalCount} < 12`);
   }
   if (catalogCount < 3) {
     failureReasons.push(`catalog_insufficient: ${catalogCount} < 3`);
@@ -704,7 +807,9 @@ export function validateV58_2(perspectives: CastedPerspective[]): V58_2_Validati
   if (orgBasedCount < 2) {
     failureReasons.push(`org_insufficient: ${orgBasedCount} < 2`);
   }
-  // people >= 1 is soft requirement (가능하면)
+  if (!hasCompetitor) {
+    failureReasons.push(`competitor_missing`);
+  }
   
   return {
     isValid: failureReasons.length === 0,

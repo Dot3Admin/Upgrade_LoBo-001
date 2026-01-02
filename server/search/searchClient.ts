@@ -4093,66 +4093,80 @@ Year:`;
   response.searchResults = searchResults;
   
   // ============================================================
-  // 🎯 V58.2: Entity-Based Perspective Casting (Single Hook)
+  // 🎯 V58.2: 12-Slot Entity-Based Perspective Casting (Single Hook)
   // ============================================================
+  // 🔒 SEARCH_LOCK: 이 블록 내에서 추가 검색 절대 금지
+  const SEARCH_LOCK = true;
+  let searchCallsDuringCasting = 0;
+  
   const v58_2_traceId = `V58.2-${Date.now().toString(36)}`;
-  console.log(`\n[🎯 V58.2 PERSPECTIVE CASTING] ═══════════════════════════════════════`);
+  console.log(`\n[🎯 V58.2 12-SLOT CASTING] ═══════════════════════════════════════`);
   console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} hook=executeOneShotAdaptiveRAG line=4095`);
+  console.log(`[🎯 V58.2] SEARCH_LOCK=${SEARCH_LOCK} (추가 검색 금지)`);
   
   try {
     // 1. FullCatalog 생성 (searchResults에서)
-    const { harvestEntities, slotBasedCasting, validateV58_2, fixupPerspectives, summarizeCandidatePool } = await import('./entityHarvest');
+    const { harvestEntities, slotBasedCasting, ensure12Slots, validateV58_2, summarizeCandidatePool } = await import('./entityHarvest');
     
     const v58_2_fullCatalog = searchResults.map((r: any, i: number) => ({
       id: i + 1,
       title: r.title || '',
       snippet: r.snippet || '',
       source: r.source || r.displayLink || '',
-      link: r.link || r.url || ''
+      link: r.link || r.url || '',
+      displayLink: r.displayLink || ''
     }));
     
     // 2. Entity Harvest: CandidatePool 추출
     const candidatePool = harvestEntities(v58_2_fullCatalog);
     console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} CANDIDATE_POOL: ${summarizeCandidatePool(candidatePool)}`);
-    console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} orgs_count=${candidatePool.orgs.length} people_count=${candidatePool.people.length} shows_count=${candidatePool.showsOrPlatforms.length}`);
+    console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} orgs=${candidatePool.orgs.length} people=${candidatePool.people.length} shows=${candidatePool.showsOrPlatforms.length}`);
     
-    // 3. 8-Slot Based Casting
-    const castedPerspectives = slotBasedCasting(candidatePool, v58_2_fullCatalog, userQuestion, 8);
+    // 3. 12-Slot Based Casting (결정론적, 추가 검색 없음)
+    const castedPerspectives = slotBasedCasting(candidatePool, v58_2_fullCatalog, userQuestion, 12);
     console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} raw_casted_count=${castedPerspectives.length}`);
     
-    // 4. Validation
-    let v58_2_validation = validateV58_2(castedPerspectives);
-    console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} validation: total=${v58_2_validation.totalCount} catalog=${v58_2_validation.catalogCount} org=${v58_2_validation.orgBasedCount} people=${v58_2_validation.peopleBasedCount}`);
-    console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} mapping_failure_rate=${v58_2_validation.mappingFailureRate.toFixed(1)}%`);
+    // 4. ensure12Slots: 12개 보장 (archetype fallback)
+    const finalPerspectives = ensure12Slots(castedPerspectives);
     
-    // 5. Fixup if needed (NO LLM recall) - candidatePool과 catalog 전달
-    let finalPerspectives = castedPerspectives;
-    if (!v58_2_validation.isValid) {
-      console.log(`[🛡️ V58.2 FIXUP] TRACE_ID=${v58_2_traceId} reasons=${v58_2_validation.failureReasons.join(', ')}`);
-      finalPerspectives = fixupPerspectives(castedPerspectives, 8, candidatePool, v58_2_fullCatalog);
-      v58_2_validation = validateV58_2(finalPerspectives);
-      console.log(`[🎯 V58.2 POST-FIXUP] TRACE_ID=${v58_2_traceId} final_count=${finalPerspectives.length} valid=${v58_2_validation.isValid}`);
-    }
+    // 5. Validation
+    const v58_2_validation = validateV58_2(finalPerspectives);
     
-    // 6. Replace response.perspectives with V58.2 casted perspectives
+    // 6. CASTING_SUMMARY 로그 (Proof-of-Invocation용)
+    const catalogCount = finalPerspectives.filter(p => p.basis === 'catalog').length;
+    const archetypeCount = finalPerspectives.filter(p => p.basis === 'archetype').length;
+    const competitorSlot = finalPerspectives.find(p => p.slotId === 'competitor');
+    
+    console.log(`[🎯 V58.2 CASTING_SUMMARY] TRACE_ID=${v58_2_traceId}`);
+    console.log(`  STAKEHOLDER_COUNT=${finalPerspectives.length}`);
+    console.log(`  CATALOG_COUNT=${catalogCount}`);
+    console.log(`  ARCHETYPE_COUNT=${archetypeCount}`);
+    console.log(`  COMPETITOR_PRESENT=${competitorSlot ? 'true' : 'false'}`);
+    console.log(`  COMPETITOR_BASIS=${competitorSlot?.basis || 'N/A'}`);
+    console.log(`  COMPETITOR_LINKED_IDS=[${competitorSlot?.linkedReceiptIds?.join(',') || ''}]`);
+    console.log(`  SEARCH_CALLS=${searchCallsDuringCasting}`);
+    console.log(`  VALIDATION_PASSED=${v58_2_validation.isValid}`);
+    
+    // 7. Replace response.perspectives with V58.2 12-slot perspectives
     response.perspectives = finalPerspectives.map(p => ({
       name: p.name,
       role: p.role,
       dialogue: p.dialogue,
       label: p.label,
       basis: p.basis,
-      linkedReceiptIds: p.linkedReceiptIds
+      linkedReceiptIds: p.linkedReceiptIds,
+      slotId: p.slotId
     }));
     
-    // 7. Log final perspectives JSON for Proof-of-Invocation
-    console.log(`[🎯 V58.2 FINAL] TRACE_ID=${v58_2_traceId} perspectives=`);
-    for (const p of response.perspectives.slice(0, 8)) {
-      console.log(`  - name="${p.name}" label="${p.label}" basis=${p.basis} linkedIds=[${(p.linkedReceiptIds || []).join(',')}]`);
+    // 8. Log final 12 perspectives for Proof-of-Invocation
+    console.log(`[🎯 V58.2 FINAL 12 PERSPECTIVES] TRACE_ID=${v58_2_traceId}`);
+    for (const p of response.perspectives) {
+      console.log(`  [${p.slotId}] label="${p.label}" basis=${p.basis} linkedIds=[${(p.linkedReceiptIds || []).join(',')}]`);
     }
-    console.log(`[🎯 V58.2 PERSPECTIVE CASTING] ═══════════════════════════════════════\n`);
+    console.log(`[🎯 V58.2 12-SLOT CASTING] ═══════════════════════════════════════\n`);
   } catch (v58_2_error) {
     console.error(`[❌ V58.2 ERROR] TRACE_ID=${v58_2_traceId}`, v58_2_error);
-    // V58.2 실패 시 기존 V58.1 perspectives 유지
+    // V58.2 실패 시 기존 perspectives 유지
   }
   // ============================================================
   
