@@ -1697,6 +1697,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             setCurrentTurnIndex(idx + 1);
             console.log(`[WATCH] turn ${turn.i}: ${turn.speakerLabel}`);
             
+            // 🎬 V59.0: Watch Mode 새 메시지 자동 스크롤
+            setTimeout(() => {
+              messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }, 100);
+            
             // 마지막 턴이면 자동 종료
             if (idx === script.turns.length - 1) {
               setTimeout(() => {
@@ -7807,87 +7812,135 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
             {/* 🎯 Step 215: Legal disclaimer removed from chat area - now only in top bar + modal */}
             
-            {/* 🎬 V59.0: Watch Mode 타이핑 인디케이터 + 상태 텍스트 */}
-            {watchState === 'running' && (
-              <div className="px-4 py-2 space-y-2" data-testid="watch-mode-container">
-                {/* 타이핑 인디케이터 */}
-                {typingState.visible && typingState.speakerLabels.length > 0 && (
-                  <div className="flex items-center gap-2 animate-fadeIn">
-                    <div className="flex -space-x-1">
-                      {typingState.speakerLabels.map((label, idx) => (
-                        <div 
-                          key={idx} 
-                          className="w-8 h-8 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-white text-xs font-bold border-2 border-slate-900"
-                        >
-                          {label.slice(0, 1)}
+            {/* 🎬 V59.0: Watch Mode 턴 렌더링 - 기존 메시지 형식과 동일 */}
+            {watchModeTurns.length > 0 && (
+              <div className="space-y-4 px-4 py-2" data-testid="watch-mode-turns">
+                {watchModeTurns.map((turn, idx) => {
+                  const charColor = getCharacterColor(turn.speakerLabel);
+                  const avatarInitial = turn.speakerLabel?.charAt(0)?.toUpperCase() || '?';
+                  
+                  return (
+                    <div key={`watch-${turn.turnIndex}-${idx}`} className="flex justify-start animate-fadeIn" data-testid={`watch-turn-${idx}`}>
+                      <div className="max-w-[95%] sm:max-w-[85%]">
+                        <div className="relative">
+                          {/* 아바타 - 왼쪽에 배치 */}
+                          <div 
+                            className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
+                            style={{ backgroundColor: charColor.primary }}
+                          >
+                            {avatarInitial}
+                          </div>
+                          
+                          {/* 말풍선 */}
+                          <div 
+                            className="ml-12 sm:ml-14 px-4 py-3 sm:py-4 rounded-2xl sm:rounded-3xl border shadow-lg"
+                            style={{
+                              background: `linear-gradient(135deg, ${charColor.primary}15 0%, ${charColor.secondary}10 100%)`,
+                              borderColor: `${charColor.primary}40`,
+                            }}
+                          >
+                            {/* 발화자 이름 헤더 */}
+                            <div className="flex items-center gap-2 mb-2">
+                              <span 
+                                className="text-xs sm:text-sm font-semibold"
+                                style={{ color: charColor.primary }}
+                              >
+                                {turn.speakerLabel}
+                              </span>
+                            </div>
+                            
+                            {/* 메시지 내용 */}
+                            <div className="text-[15px] sm:text-base leading-relaxed text-slate-200">
+                              {turn.text.split(/\[(\d+)\]/g).map((part, i) => {
+                                if (i % 2 === 1) {
+                                  const citationId = parseInt(part);
+                                  const catalogItem = fullCatalog.find(c => c.id === citationId);
+                                  // 항상 인용 뱃지 표시 (fallback 포함)
+                                  return (
+                                    <a
+                                      key={i}
+                                      href={catalogItem?.url || '#'}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className={`inline-flex items-center justify-center w-5 h-5 text-[11px] rounded-full mx-0.5 transition-colors cursor-pointer font-medium ${
+                                        catalogItem 
+                                          ? 'bg-cyan-500/30 text-cyan-300 hover:bg-cyan-500/50' 
+                                          : 'bg-slate-600/50 text-slate-400 hover:bg-slate-600/70'
+                                      }`}
+                                      title={catalogItem?.title || `출처 ${citationId}`}
+                                      data-testid={`watch-citation-${citationId}`}
+                                    >
+                                      {citationId}
+                                    </a>
+                                  );
+                                }
+                                return <span key={i}>{part}</span>;
+                              })}
+                            </div>
+                            
+                            {/* 출처 뱃지 (첫 번째 출처만 표시) */}
+                            {(() => {
+                              const citationMatch = turn.text.match(/\[(\d+)\]/);
+                              if (citationMatch) {
+                                const citationId = parseInt(citationMatch[1]);
+                                const catalogItem = fullCatalog.find(c => c.id === citationId);
+                                if (catalogItem) {
+                                  return (
+                                    <div className="mt-2 pt-2 border-t border-slate-700/50">
+                                      <a
+                                        href={catalogItem.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-cyan-400 transition-colors"
+                                      >
+                                        <span className="w-1.5 h-1.5 bg-cyan-500 rounded-full" />
+                                        <span className="truncate max-w-[200px]">{catalogItem.title || catalogItem.source}</span>
+                                      </a>
+                                    </div>
+                                  );
+                                }
+                              }
+                              return null;
+                            })()}
+                          </div>
                         </div>
-                      ))}
-                    </div>
-                    <div className="bg-slate-700/80 rounded-2xl px-3 py-2 flex items-center gap-1">
-                      <span className="text-slate-300 text-sm">
-                        {typingState.speakerLabels.length === 1 
-                          ? `${typingState.speakerLabels[0]} 입력 중`
-                          : `${typingState.speakerLabels.join(', ')} 입력 중`}
-                      </span>
-                      <div className="flex gap-1 ml-1">
-                        <div className="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                        <div className="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                        <div className="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
                       </div>
                     </div>
-                  </div>
-                )}
-                
-                {/* 관전 모드 상태 텍스트 */}
-                <div className="flex items-center justify-center gap-2 py-1">
-                  <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-800/60 rounded-full border border-slate-700/50">
-                    <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                    <span className="text-xs text-slate-400">
-                      지켜보는 중... ({currentTurnIndex}/{watchModeScript?.totalTurns || 30})
-                    </span>
-                    <span className="text-xs text-cyan-400/80 ml-1">
-                      참견하려면 질문을 입력하세요
-                    </span>
-                  </div>
-                </div>
+                  );
+                })}
               </div>
             )}
             
-            {/* 🎬 V59.0: Watch Mode 턴 렌더링 */}
-            {watchModeTurns.length > 0 && (
-              <div className="space-y-2 px-4 py-2" data-testid="watch-mode-turns">
-                {watchModeTurns.map((turn, idx) => (
-                  <div key={`watch-${turn.turnIndex}-${idx}`} className="flex items-start gap-2 animate-fadeIn">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-pink-600 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-                      {turn.speakerLabel.slice(0, 1)}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-xs text-slate-400 mb-0.5">{turn.speakerLabel}</div>
-                      <div className="bg-slate-700/60 rounded-2xl rounded-tl-sm px-3 py-2 text-sm text-slate-200">
-                        {turn.text.split(/\[(\d+)\]/g).map((part, i) => {
-                          if (i % 2 === 1) {
-                            const citationId = parseInt(part);
-                            const catalogItem = fullCatalog.find(c => c.id === citationId);
-                            return (
-                              <a
-                                key={i}
-                                href={catalogItem?.url || '#'}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center justify-center w-4 h-4 text-[10px] bg-cyan-500/30 text-cyan-300 rounded-full mx-0.5 hover:bg-cyan-500/50 transition-colors cursor-pointer"
-                                title={catalogItem?.title || `출처 ${citationId}`}
-                                data-testid={`citation-badge-${citationId}`}
-                              >
-                                {citationId}
-                              </a>
-                            );
-                          }
-                          return <span key={i}>{part}</span>;
-                        })}
+            {/* 🎬 V59.0: Watch Mode 타이핑 인디케이터 - 새 메시지가 나올 자리에 표시 */}
+            {watchState === 'running' && typingState.visible && typingState.speakerLabels.length > 0 && (
+              <div className="px-4 py-3 animate-fadeIn" data-testid="watch-mode-typing">
+                <div className="flex justify-start">
+                  <div className="max-w-[95%] sm:max-w-[85%]">
+                    <div className="relative">
+                      {/* 아바타 */}
+                      <div 
+                        className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
+                        style={{ backgroundColor: getCharacterColor(typingState.speakerLabels[0] || '').primary }}
+                      >
+                        {typingState.speakerLabels[0]?.charAt(0)?.toUpperCase() || '?'}
+                      </div>
+                      
+                      {/* 타이핑 버블 */}
+                      <div className="ml-12 sm:ml-14 bg-slate-700/80 rounded-2xl px-4 py-3 flex items-center gap-2">
+                        <span className="text-slate-300 text-sm">
+                          {typingState.speakerLabels.length === 1 
+                            ? `${typingState.speakerLabels[0]} 입력 중`
+                            : `${typingState.speakerLabels.join(', ')} 입력 중`}
+                        </span>
+                        <div className="flex gap-1 ml-1">
+                          <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                          <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                          <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                        </div>
                       </div>
                     </div>
                   </div>
-                ))}
+                </div>
               </div>
             )}
             
@@ -7961,10 +8014,39 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           {/* 🎯 V59.0: 하단 액션 바 - Ask + SUMMON */}
           {viewMode === 'CHAT' && lastMessage && (
             <div className="pt-2 px-3 pb-3">
+              {/* 🎬 V59.0: Watch Mode 진행률 + 팁 말풍선 */}
+              {watchState === 'running' && (
+                <div className="mb-2 animate-fadeIn">
+                  {/* 진행률 표시 */}
+                  <div className="flex items-center justify-center gap-2 mb-2">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-800/60 rounded-full border border-slate-700/50">
+                      <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+                      <span className="text-xs text-slate-400">
+                        지켜보는 중... ({currentTurnIndex}/{watchModeScript?.totalTurns || 30})
+                      </span>
+                    </div>
+                  </div>
+                  {/* 팁 말풍선 - 3턴까지 표시 후 페이드 아웃 */}
+                  {currentTurnIndex <= 3 && (
+                    <div 
+                      className={`text-center transition-opacity duration-700 ${currentTurnIndex === 3 ? 'opacity-0' : 'opacity-100'}`}
+                    >
+                      <span className="inline-flex items-center gap-1 px-3 py-1.5 bg-cyan-500/20 border border-cyan-500/40 rounded-full text-xs text-cyan-400 animate-pulse">
+                        💡 참견하거나 다른 질문자를 소환할 수 있습니다
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+              
               <div className="flex gap-2">
                 {/* Ask 버튼 - 사용자 직접 질문 입력 */}
                 <button
                   onClick={() => {
+                    // Watch Mode 실행 중이면 중지
+                    if (watchState === 'running') {
+                      stopWatchLoop();
+                    }
                     setShowSuggestedQuestionsSheet(true);
                     setIsCustomInputMode(true);
                     setIsSummonInputMode(false);
@@ -7980,6 +8062,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 {/* SUMMON 버튼 - 관점목록 + 직접호출 */}
                 <button
                   onClick={() => {
+                    // Watch Mode 실행 중이면 중지
+                    if (watchState === 'running') {
+                      stopWatchLoop();
+                    }
                     setShowPerspectivesOverlay(true);
                   }}
                   disabled={sendMessageMutation.isPending || isWaitingForResponse}
