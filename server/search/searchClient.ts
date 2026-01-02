@@ -4185,6 +4185,75 @@ export function normalizeUrl(url: string): string {
   }
 }
 
+// 🎯 V57.3: Canonical URL 추출 (HTML에서 link[rel=canonical] 또는 og:url 파싱)
+export function extractCanonicalUrl(html: string): string | null {
+  try {
+    // 1순위: <link rel="canonical" href="...">
+    const canonicalMatch = html.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i)
+      || html.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["']canonical["']/i);
+    if (canonicalMatch && canonicalMatch[1]) {
+      return canonicalMatch[1].trim();
+    }
+    
+    // 2순위: <meta property="og:url" content="...">
+    const ogUrlMatch = html.match(/<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']/i)
+      || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:url["']/i);
+    if (ogUrlMatch && ogUrlMatch[1]) {
+      return ogUrlMatch[1].trim();
+    }
+    
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+// 🎯 V57.3: Tier 1~2 소스에 대해 canonical URL 조회 (HTML GET)
+export async function fetchCanonicalUrl(url: string, timeoutMs: number = 2000): Promise<string | null> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  
+  try {
+    const response = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; LoBo/1.0; +https://lobo.ai)',
+        'Accept': 'text/html'
+      }
+    });
+    
+    clearTimeout(timeoutId);
+    
+    if (!response.ok) return null;
+    
+    // HTML 앞부분만 읽기 (canonical은 보통 <head>에 있음)
+    const reader = response.body?.getReader();
+    if (!reader) return null;
+    
+    let html = '';
+    const decoder = new TextDecoder();
+    const MAX_BYTES = 50000; // 50KB만 읽기
+    
+    while (html.length < MAX_BYTES) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      html += decoder.decode(value, { stream: true });
+      
+      // </head> 발견하면 조기 종료
+      if (html.includes('</head>')) break;
+    }
+    
+    reader.cancel();
+    
+    return extractCanonicalUrl(html);
+  } catch {
+    clearTimeout(timeoutId);
+    return null;
+  }
+}
+
 // 🎯 V57.2: Redirect Follow로 최종 URL 확인 (타임아웃 + 동시성 제한)
 const urlResolveQueue = new PQueue({ concurrency: 3 }); // 동시성 3개 제한
 
@@ -4444,6 +4513,35 @@ export async function createFullCatalogAsync(
       return true;
     });
     
+    // 🎯 V57.3: Tier 1~2 소스에 대해 canonical URL 조회 (HTML GET)
+    const tier12Results = validResults.filter(r => {
+      if (!r) return false;
+      const tier = classifyTrustTier(r.source || '', r.url || '');
+      return tier <= 2;
+    });
+    
+    if (tier12Results.length > 0) {
+      console.log(`[📄 V57.3] Fetching canonical URLs for ${tier12Results.length} Tier 1~2 sources...`);
+      
+      await Promise.all(
+        tier12Results.map(r => 
+          urlResolveQueue.add(async () => {
+            if (!r) return;
+            const finalUrl = r.urlValidation?.finalUrl || r.url;
+            const canonicalFromHtml = await fetchCanonicalUrl(finalUrl, 2000);
+            if (canonicalFromHtml) {
+              const normalizedCanonical = normalizeUrl(canonicalFromHtml);
+              if (normalizedCanonical !== r.canonicalUrl) {
+                console.log(`[📄 V57.3] Found canonical: ${r.url} → ${canonicalFromHtml}`);
+                r.canonicalUrl = normalizedCanonical;
+                r.url = canonicalFromHtml; // 원본 URL도 canonical로 교체
+              }
+            }
+          })
+        )
+      );
+    }
+    
     // 최종 FullCatalog 생성
     const dedupedResults: FullCatalogEntry[] = [];
     let idCounter = 1;
@@ -4455,7 +4553,7 @@ export async function createFullCatalogAsync(
       dedupedResults.push({
         id: deltaGeneration === 0 ? idCounter++ : -1,
         title: r.title || '',
-        url: r.urlValidation?.finalUrl || r.url || '',
+        url: r.url || '',
         canonicalUrl: r.canonicalUrl,
         snippet: r.snippet || '',
         source: r.source || extractSourceFromUrl(r.url || ''),
@@ -4468,7 +4566,7 @@ export async function createFullCatalogAsync(
       });
     }
     
-    console.log(`[✅ V57.2] Created FullCatalog with ${dedupedResults.length} validated entries`);
+    console.log(`[✅ V57.3] Created FullCatalog with ${dedupedResults.length} validated entries`);
     return dedupedResults;
   }
   
