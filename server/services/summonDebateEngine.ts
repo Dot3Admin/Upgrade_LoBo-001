@@ -409,6 +409,7 @@ function identifyConflictAxis(
     suggestedOpponent = stances[1].personName;
   }
 
+  console.log(`[🔍 FORENSIC-3] conflictAxis: suggestedProponent=${suggestedProponent || 'NULL'}, suggestedOpponent=${suggestedOpponent || 'NULL'}, mainAxis=${mainAxis}`);
   return {
     mainAxis,
     proponentKeywords,
@@ -453,13 +454,18 @@ async function castStakeholders(
   const protagonistArchetype = archetypes.find(a => a.archetypeId === 'protagonist');
   const antagonistArchetype = archetypes.find(a => a.archetypeId === 'antagonist');
 
+  const finalProtagonist = protagonistName || (protagonistArchetype ? 
+    (language === 'ko' ? protagonistArchetype.nameKo : protagonistArchetype.nameEn) : 'Proponent');
+  const finalAntagonist = antagonistName || (antagonistArchetype ?
+    (language === 'ko' ? antagonistArchetype.nameKo : antagonistArchetype.nameEn) : 'Opponent');
+  
+  console.log(`[🔍 FORENSIC-4] castStakeholders FINAL: A=${finalProtagonist}${protagonistName ? '' : ' (FALLBACK)'}, B=${finalAntagonist}${antagonistName ? '' : ' (FALLBACK)'}`);
+  
   return {
     protagonistId: 'A',
     antagonistId: 'B',
-    protagonistName: protagonistName || (protagonistArchetype ? 
-      (language === 'ko' ? protagonistArchetype.nameKo : protagonistArchetype.nameEn) : 'Proponent'),
-    antagonistName: antagonistName || (antagonistArchetype ?
-      (language === 'ko' ? antagonistArchetype.nameKo : antagonistArchetype.nameEn) : 'Opponent'),
+    protagonistName: finalProtagonist,
+    antagonistName: finalAntagonist,
     protagonistTitle,
     antagonistTitle,
     moderatorId: 'C',
@@ -721,6 +727,7 @@ function validateAndApplyCasting(
     console.log(`[SUMMON Casting] Overriding model A/B: ${modelAB.map(p => p.name).join(', ')} -> ${casting.protagonistName}, ${casting.antagonistName}`);
   }
   console.log(`[SUMMON Casting] Final personas: A=${castingProponent.name}, B=${castingOpponent.name}, others=${additionalPersonas.length}`);
+  console.log(`[🔍 FORENSIC-5] validatedPersonas names: ${result.map(p => p.name).join(', ')}`);
 
   return result;
 }
@@ -733,7 +740,7 @@ function reconcileDialogueWithCasting(
   dialogue: SummonDialogueTurn[],
   casting: CastingResult
 ): SummonDialogueTurn[] {
-  return dialogue.map(turn => {
+  const result = dialogue.map(turn => {
     if (turn.speakerId === 'A') {
       return {
         ...turn,
@@ -747,6 +754,8 @@ function reconcileDialogueWithCasting(
     }
     return turn;
   });
+  console.log(`[🔍 FORENSIC-6] Final dialogue speakers: ${result.map(t => t.speakerName).join(' → ')}`);
+  return result;
 }
 
 // ============================================================
@@ -1615,7 +1624,9 @@ function extractPersonNames(question: string): string[] {
     'Lee Jae-myung', 'Trump', 'Biden', 'Xi Jinping', 'Kim Jong-un'
   ];
   
-  return knownPersons.filter(name => question.includes(name));
+  const result = knownPersons.filter(name => question.includes(name));
+  console.log(`[🔍 FORENSIC-1] extractedPersons from question: ${JSON.stringify(result)} (하드코딩 ${knownPersons.length}명 중 매칭)`);
+  return result;
 }
 
 /**

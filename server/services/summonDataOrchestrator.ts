@@ -754,6 +754,8 @@ Respond in JSON format only:
       }));
       
       console.log(`[SUMMON Brief] Generated: ${parsed.facts?.length || 0} facts, ${Object.keys(parsed.stances || {}).length} stances, ${anchoredFacts.length} anchored, ${vulnerabilities.length} vulnerabilities`);
+      console.log(`[🔍 FORENSIC-2] intelligenceBrief.stances keys: ${JSON.stringify(Object.keys(parsed.stances || {}))}`);
+      console.log(`[🔍 FORENSIC-2] intelligenceBrief.personaStances: ${JSON.stringify(personaStances.map(p => p.personName))}`);
       
       return {
         facts: parsed.facts || [],
