@@ -1586,7 +1586,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     };
   }, []);
   
-  // 🎬 V59.0: Watch Mode SSE 이벤트 핸들러
+  // 🎬 V59.0: Watch Mode SSE 이벤트 핸들러 (서버에서 전체 스크립트 수신)
+  // watchModeSchedulerRef: 스케줄링 타이머 저장 (cleanup용)
+  const watchModeSchedulerRef = useRef<NodeJS.Timeout[]>([]);
+  const watchModeActiveRef = useRef<boolean>(false);
+  
   useEffect(() => {
     const handleWatchMode = (e: CustomEvent<{
       status: string;
@@ -1601,53 +1605,85 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           text: string;
           linkedReceiptIds?: number[];
         }>;
-      };
-      watchTyping?: { speakerIds: string[]; durationMs: number };
-      watchTurn?: {
-        turnIndex: number;
-        speakerId: string;
-        speakerLabel: string;
-        text: string;
-        linkedReceiptIds?: number[];
+        cadence?: { baseMs: number; jitterMs: number };
       };
       watchStopReason?: 'user_interrupted' | 'ended';
     }>) => {
       const eventGroupChatId = Number(e.detail.groupChatId);
       const currentGroupChatId = Number(groupChatIdRef.current);
       
-      // 다른 대화방의 이벤트는 무시
       if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
         return;
       }
       
-      // watch_script_ready: 관전 모드 시작
+      // watch_script_ready: 전체 스크립트 수신 + 프론트 스케줄링 시작
       if (e.detail.status === 'watch_script_ready' && e.detail.watchScript) {
-        console.log(`[🎬 V59.0] Watch Mode script ready: ${e.detail.watchScript.totalTurns} turns`);
-        setWatchModeScript(e.detail.watchScript);
+        const script = e.detail.watchScript;
+        const cadence = script.cadence || { baseMs: 12000, jitterMs: 3000 };
+        
+        console.log(`[🎬 V59.0] Watch Mode script ready: ${script.totalTurns} turns, cadence=${cadence.baseMs}±${cadence.jitterMs}ms`);
+        
+        setWatchModeScript(script);
         setWatchModeActive(true);
+        watchModeActiveRef.current = true;
         setWatchModeTurns([]);
+        
+        // 기존 타이머 정리
+        watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
+        watchModeSchedulerRef.current = [];
+        
+        // 프론트엔드 스케줄링: 각 턴을 cadence 간격으로 드랍
+        let cumulativeDelay = 5000; // 초기 4턴 전달 후 5초 대기
+        const typingDuration = 1500; // 타이핑 인디케이터 지속 시간
+        
+        script.turns.forEach((turn, idx) => {
+          // 타이핑 인디케이터 표시
+          const typingTimer = setTimeout(() => {
+            if (!watchModeActiveRef.current) return;
+            setWatchModeTyping({ speakerIds: [turn.speakerId], durationMs: typingDuration });
+          }, cumulativeDelay);
+          watchModeSchedulerRef.current.push(typingTimer);
+          
+          // 턴 드랍 (타이핑 후)
+          const turnTimer = setTimeout(() => {
+            if (!watchModeActiveRef.current) return;
+            setWatchModeTyping(null);
+            setWatchModeTurns(prev => [...prev, {
+              turnIndex: turn.i,
+              speakerId: turn.speakerId,
+              speakerLabel: turn.speakerLabel,
+              text: turn.text,
+              linkedReceiptIds: turn.linkedReceiptIds
+            }]);
+            console.log(`[🎬 V59.0] Watch turn ${turn.i}: ${turn.speakerLabel}`);
+            
+            // 마지막 턴이면 자동 종료
+            if (idx === script.turns.length - 1) {
+              setTimeout(() => {
+                setWatchModeActive(false);
+                watchModeActiveRef.current = false;
+                console.log(`[🎬 V59.0] Watch Mode ended naturally`);
+              }, 2000);
+            }
+          }, cumulativeDelay + typingDuration);
+          watchModeSchedulerRef.current.push(turnTimer);
+          
+          // 다음 턴 시간 계산 (baseMs ± jitter)
+          const jitter = (Math.random() - 0.5) * 2 * cadence.jitterMs;
+          cumulativeDelay += cadence.baseMs + jitter + typingDuration;
+        });
       }
       
-      // watch_typing: 타이핑 인디케이터
-      if (e.detail.status === 'watch_typing' && e.detail.watchTyping) {
-        setWatchModeTyping(e.detail.watchTyping);
-        // 타이핑 인디케이터 자동 해제 (durationMs 후)
-        setTimeout(() => {
-          setWatchModeTyping(null);
-        }, e.detail.watchTyping.durationMs);
-      }
-      
-      // watch_turn: 새 턴 드랍
-      if (e.detail.status === 'watch_turn' && e.detail.watchTurn) {
-        console.log(`[🎬 V59.0] Watch Mode turn ${e.detail.watchTurn.turnIndex}: ${e.detail.watchTurn.speakerLabel}`);
-        setWatchModeTurns(prev => [...prev, e.detail.watchTurn!]);
-        setWatchModeTyping(null); // 타이핑 인디케이터 해제
-      }
-      
-      // watch_stop: 관전 모드 종료
+      // watch_stop: 서버에서 중단 신호 (사용자 개입)
       if (e.detail.status === 'watch_stop') {
         console.log(`[🎬 V59.0] Watch Mode stopped: ${e.detail.watchStopReason}`);
+        
+        // 모든 스케줄된 타이머 취소
+        watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
+        watchModeSchedulerRef.current = [];
+        
         setWatchModeActive(false);
+        watchModeActiveRef.current = false;
         setWatchModeTyping(null);
       }
     };
@@ -1656,6 +1692,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     return () => {
       window.removeEventListener('groupChatStatus', handleWatchMode as EventListener);
+      // 컴포넌트 언마운트 시 타이머 정리
+      watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
     };
   }, []);
   

@@ -8,6 +8,10 @@
  * - 새 사실 생성 금지
  * - FullCatalog + 첫 응답(4턴) + 12슬롯 perspectives만 사용
  * - citations [n]은 FullCatalog id 체계만 사용 (id=1..N)
+ * 
+ * V59.0 SIMPLIFIED:
+ * - 서버는 전체 스크립트만 SSE로 전송 (watch_script_ready)
+ * - 프론트엔드가 턴 스케줄링 담당 (서버 부담 최소화, 재연 가능)
  */
 
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
@@ -20,24 +24,17 @@ export interface WatchModeTurn {
   speakerLabel: string;
   text: string;
   linkedReceiptIds: number[];
-  typingHint: {
-    showMs: number;
-    dualTypingChance: number;
-  };
 }
 
 export interface WatchModeScript {
   scriptId: string;
+  totalTurns: number;
   turns: WatchModeTurn[];
   cadence: {
     baseMs: number;
     jitterMs: number;
   };
-  rules: {
-    noNewSearch: boolean;
-    noNewFacts: boolean;
-    citationsMustUseFullCatalog: boolean;
-  };
+  createdAt: string;
 }
 
 export interface FullCatalogItem {
@@ -70,70 +67,77 @@ export interface WatchModeInput {
 /**
  * 🎬 Generate 30-turn watch mode script
  * Uses only existing FullCatalog + perspectives (no new search)
+ * 
+ * Returns full script for SSE broadcast (프론트가 스케줄링)
  */
 export async function generateWatchModeScript(input: WatchModeInput): Promise<WatchModeScript> {
-  const traceId = `WM-${Date.now().toString(36)}`;
-  console.log(`\n[🎬 V59.0 WATCH MODE] ═══════════════════════════════════════`);
-  console.log(`[🎬 V59.0] TRACE_ID=${traceId} groupChatId=${input.groupChatId}`);
-  console.log(`[🎬 V59.0] SEARCH_LOCK=true (추가 검색 절대 금지)`);
-  console.log(`[🎬 V59.0] fullCatalog=${input.fullCatalog.length}개, perspectives=${input.perspectives.length}개, initialTurns=${input.initialTurns.length}개`);
+  const traceId = `WM-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+  
+  console.log(`\n[WATCH] ═══════════════════════════════════════════════════════`);
+  console.log(`[WATCH] TRACE=${traceId} groupChatId=${input.groupChatId}`);
+  console.log(`[WATCH] SEARCH_LOCK=true (GCS/web fetch 0회)`);
+  console.log(`[WATCH] fullCatalog=${input.fullCatalog.length}개, perspectives=${input.perspectives.length}개, initialTurns=${input.initialTurns.length}개`);
   
   const scriptId = `watch-${input.groupChatId}-${Date.now()}`;
   
-  // Build context from FullCatalog
-  const catalogContext = input.fullCatalog.slice(0, 10).map(item => 
-    `[${item.id}] ${item.title}: ${item.snippet.slice(0, 150)}...`
+  // Build context from FullCatalog (최대 10개 initial + delta)
+  const catalogContext = input.fullCatalog.slice(0, 15).map(item => 
+    `[${item.id}] ${item.title}: ${item.snippet.slice(0, 120)}...`
   ).join('\n');
   
-  // Build speaker list from perspectives
-  const speakerList = input.perspectives.slice(0, 8).map(p => ({
+  // Build speaker list from perspectives (Reality Cast + archetype)
+  const speakerList = input.perspectives.slice(0, 12).map(p => ({
     id: p.name.replace(/\s+/g, '_').toLowerCase(),
     label: p.label || p.name,
-    role: p.role || 'commentator'
+    role: p.role || 'commentator',
+    basis: p.basis || '',
+    linkedReceiptIds: p.linkedReceiptIds || []
   }));
   
-  // Build initial turns context
-  const initialContext = input.initialTurns.map((t, i) => 
-    `턴${i + 1} (${t.name}): "${t.message.slice(0, 100)}..."`
+  // Build initial turns context (4 turns)
+  const initialContext = input.initialTurns.slice(0, 4).map((t, i) => 
+    `턴${i + 1} (${t.name}): "${t.message.slice(0, 80)}..."`
   ).join('\n');
-  
-  const prompt = `[V59.0 Watch Mode Script Generator]
 
-당신은 토론 시나리오 작가입니다. 아래 재료만 사용하여 30턴의 후속 대화를 생성하세요.
+  const systemPrompt = `당신은 토론 시나리오 작가입니다.
 
-🚨 STRICT RULES (절대 준수):
-1. 새로운 사실 생성 금지 - FullCatalog에 없는 정보 사용 불가
-2. 모든 인용은 [n] 형식으로 FullCatalog id만 사용
-3. 각 턴은 1-2문장, 최대 80자
-4. SNL 핑퐁 스타일: 짧고 날카롭게, 반말 사용
+🚨 ABSOLUTE RULES (위반 시 전체 무효):
+1. 새 검색 금지 - 주어진 FullCatalog만 사용
+2. 새 사실 생성 금지 - 없는 정보 만들지 마세요
+3. 새 인물/기관을 사실처럼 만들지 마세요
+4. 모든 인용 [n]은 FullCatalog id 범위(1~${input.fullCatalog.length})만 사용
 
-📋 FullCatalog (사용 가능한 영수증):
+📝 STYLE GUIDE:
+- SNL 티키타카: 짧고 날카로운 핑퐁
+- 턴당 1-2문장, 최대 80자
+- 반복개그, 빌드업, 놀림 가능
+- 반말/캐주얼 톤 OK`;
+
+  const userPrompt = `📋 FullCatalog (사용 가능한 영수증 - 이것만 인용):
 ${catalogContext}
 
-👥 Speakers (사용 가능한 발언자):
+👥 Speakers (사용 가능한 발언자 ${speakerList.length}명):
 ${speakerList.map(s => `- ${s.id}: ${s.label} (${s.role})`).join('\n')}
 
-📜 Initial Turns (이미 진행된 대화):
+📜 Initial Dialogue (이미 진행된 4턴):
 ${initialContext}
 
-🎯 질문: ${input.question}
+🎯 주제: ${input.question}
 
-위 재료만 사용하여 30턴의 후속 대화를 JSON 배열로 생성하세요.
-각 턴은 다음 형식입니다:
-{
-  "i": 턴번호(5부터 시작),
-  "speakerId": "발언자_id",
-  "speakerLabel": "화면표시명",
-  "text": "1-2문장 발언 [n]",
-  "linkedReceiptIds": [사용한 영수증 id들]
-}
+위 재료만 사용하여 30턴의 후속 대화를 생성하세요.
+JSON 배열 형식:
+[
+  {"i":5,"speakerId":"발언자_id","speakerLabel":"화면표시명","text":"발언[n]","linkedReceiptIds":[n]},
+  ...
+]
 
-중요: 
-- 연속으로 같은 발언자 3번 이상 금지
-- 다양한 발언자 순환
-- [n] 인용은 linkedReceiptIds에 반드시 포함
+규칙:
+- i는 5부터 34까지
+- 연속 같은 발언자 2회까지만 (3회 금지)
+- linkedReceiptIds는 text의 [n]과 일치
+- 30턴 정확히 생성
 
-JSON 배열만 출력하세요:`;
+JSON 배열만 출력:`;
 
   try {
     const model = genAI.getGenerativeModel({
@@ -147,16 +151,20 @@ JSON 배열만 출력하세요:`;
     });
     
     const result = await model.generateContent({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      contents: [
+        { role: 'user', parts: [{ text: systemPrompt }] },
+        { role: 'model', parts: [{ text: '네, 규칙을 이해했습니다. FullCatalog와 주어진 발언자만 사용하여 30턴을 생성하겠습니다.' }] },
+        { role: 'user', parts: [{ text: userPrompt }] }
+      ],
       generationConfig: {
-        temperature: 0.9,
-        topP: 0.95,
-        maxOutputTokens: 4096
+        temperature: 0.85,
+        topP: 0.92,
+        maxOutputTokens: 6000
       }
     });
     
     const responseText = result.response.text();
-    console.log(`[🎬 V59.0] LLM response length: ${responseText.length}`);
+    console.log(`[WATCH] TRACE=${traceId} LLM_response_length=${responseText.length}`);
     
     // Parse JSON from response
     const jsonMatch = responseText.match(/\[[\s\S]*\]/);
@@ -165,44 +173,51 @@ JSON 배열만 출력하세요:`;
     }
     
     const rawTurns = JSON.parse(jsonMatch[0]) as any[];
-    console.log(`[🎬 V59.0] Parsed ${rawTurns.length} turns`);
     
-    // Transform to WatchModeTurn format with typing hints
-    const turns: WatchModeTurn[] = rawTurns.slice(0, 30).map((t, idx) => ({
-      i: t.i || (idx + 5),
-      speakerId: t.speakerId || speakerList[idx % speakerList.length]?.id || 'unknown',
-      speakerLabel: t.speakerLabel || t.speakerId || 'Unknown',
-      text: (t.text || '').slice(0, 200),
-      linkedReceiptIds: Array.isArray(t.linkedReceiptIds) ? t.linkedReceiptIds : [],
-      typingHint: {
-        showMs: 1200 + Math.random() * 1000,
-        dualTypingChance: Math.random() < 0.18 ? 0.18 : 0
-      }
-    }));
+    // Validate and transform turns
+    const validCatalogIds = new Set(input.fullCatalog.map(c => c.id));
+    
+    const turns: WatchModeTurn[] = rawTurns.slice(0, 30).map((t, idx) => {
+      // Validate linkedReceiptIds are within FullCatalog range
+      const linkedIds = Array.isArray(t.linkedReceiptIds) 
+        ? t.linkedReceiptIds.filter((id: number) => validCatalogIds.has(id))
+        : [];
+      
+      return {
+        i: t.i || (idx + 5),
+        speakerId: t.speakerId || speakerList[idx % speakerList.length]?.id || 'unknown',
+        speakerLabel: t.speakerLabel || t.speakerId || 'Unknown',
+        text: (t.text || '').slice(0, 200),
+        linkedReceiptIds: linkedIds
+      };
+    });
+    
+    // Count catalog-backed turns (at least 3 required)
+    const catalogBackedCount = turns.filter(t => t.linkedReceiptIds.length > 0).length;
     
     const script: WatchModeScript = {
       scriptId,
+      totalTurns: turns.length,
       turns,
       cadence: {
         baseMs: 12000,
         jitterMs: 3000
       },
-      rules: {
-        noNewSearch: true,
-        noNewFacts: true,
-        citationsMustUseFullCatalog: true
-      }
+      createdAt: new Date().toISOString()
     };
     
-    console.log(`[🎬 V59.0] watch_script_ready: ${turns.length} turns generated`);
-    console.log(`[🎬 V59.0] ═══════════════════════════════════════\n`);
+    // Required log proof
+    console.log(`[WATCH] TRACE=${traceId} script_generated turns=${turns.length} noNewSearch=true`);
+    console.log(`[WATCH] TRACE=${traceId} first_turn_speaker=${turns[0]?.speakerLabel} citations=${JSON.stringify(turns[0]?.linkedReceiptIds || [])}`);
+    console.log(`[WATCH] TRACE=${traceId} catalog_backed_turns=${catalogBackedCount}/${turns.length}`);
+    console.log(`[WATCH] ═══════════════════════════════════════════════════════\n`);
     
     return script;
     
   } catch (error) {
-    console.error(`[❌ V59.0 WATCH MODE ERROR] TRACE_ID=${traceId}`, error);
+    console.error(`[WATCH] TRACE=${traceId} ERROR:`, error);
     
-    // Fallback: Generate simple placeholder turns
+    // Fallback: Generate minimal placeholder turns
     const fallbackTurns: WatchModeTurn[] = [];
     for (let i = 0; i < 10; i++) {
       const speaker = speakerList[i % speakerList.length] || { id: 'system', label: 'System' };
@@ -210,142 +225,35 @@ JSON 배열만 출력하세요:`;
         i: i + 5,
         speakerId: speaker.id,
         speakerLabel: speaker.label,
-        text: `(관전 모드 생성 실패 - 턴 ${i + 5})`,
-        linkedReceiptIds: [],
-        typingHint: {
-          showMs: 1500,
-          dualTypingChance: 0
-        }
+        text: `(관전 모드 일시 중단)`,
+        linkedReceiptIds: []
       });
     }
     
+    console.log(`[WATCH] TRACE=${traceId} script_generated turns=${fallbackTurns.length} noNewSearch=true (fallback)`);
+    
     return {
       scriptId,
+      totalTurns: fallbackTurns.length,
       turns: fallbackTurns,
       cadence: { baseMs: 12000, jitterMs: 3000 },
-      rules: { noNewSearch: true, noNewFacts: true, citationsMustUseFullCatalog: true }
+      createdAt: new Date().toISOString()
     };
   }
 }
 
 /**
- * 🎯 Watch Mode Turn Dripper
- * Manages the async dripping of turns with random intervals
+ * 🎯 V59.0 Storage Helper (Optional)
+ * Save watch script to groupChats.metadata for replay
  */
-export class WatchModeDripper {
-  private script: WatchModeScript;
-  private currentIndex: number = 0;
-  private isRunning: boolean = false;
-  private timer: NodeJS.Timeout | null = null;
-  private onTurn: (turn: WatchModeTurn, nextSpeakers?: string[]) => void;
-  private onTyping: (speakerIds: string[], durationMs: number) => void;
-  private onStop: (reason: 'user_interrupted' | 'ended') => void;
-  
-  constructor(
-    script: WatchModeScript,
-    callbacks: {
-      onTurn: (turn: WatchModeTurn, nextSpeakers?: string[]) => void;
-      onTyping: (speakerIds: string[], durationMs: number) => void;
-      onStop: (reason: 'user_interrupted' | 'ended') => void;
-    }
-  ) {
-    this.script = script;
-    this.onTurn = callbacks.onTurn;
-    this.onTyping = callbacks.onTyping;
-    this.onStop = callbacks.onStop;
-  }
-  
-  start(): void {
-    if (this.isRunning) return;
-    this.isRunning = true;
-    this.scheduleNextTurn();
-  }
-  
-  stop(reason: 'user_interrupted' | 'ended' = 'user_interrupted'): void {
-    if (this.timer) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
-    this.isRunning = false;
-    this.onStop(reason);
-  }
-  
-  private scheduleNextTurn(): void {
-    if (!this.isRunning || this.currentIndex >= this.script.turns.length) {
-      if (this.isRunning) {
-        this.stop('ended');
-      }
-      return;
-    }
-    
-    const turn = this.script.turns[this.currentIndex];
-    const nextTurn = this.script.turns[this.currentIndex + 1];
-    
-    // Calculate random interval
-    const jitter = (Math.random() - 0.5) * 2 * this.script.cadence.jitterMs;
-    const intervalMs = this.script.cadence.baseMs + jitter;
-    
-    // Schedule typing indicator first
-    const typingDuration = turn.typingHint.showMs;
-    
-    this.timer = setTimeout(() => {
-      if (!this.isRunning) return;
-      
-      // Show typing indicator
-      const speakerIds = [turn.speakerId];
-      
-      // Dual typing chance
-      if (turn.typingHint.dualTypingChance > 0 && nextTurn && Math.random() < 0.18) {
-        speakerIds.push(nextTurn.speakerId);
-      }
-      
-      this.onTyping(speakerIds, typingDuration);
-      
-      // After typing duration, show the actual turn
-      setTimeout(() => {
-        if (!this.isRunning) return;
-        
-        const nextSpeakers = nextTurn ? [nextTurn.speakerId] : undefined;
-        this.onTurn(turn, nextSpeakers);
-        
-        this.currentIndex++;
-        this.scheduleNextTurn();
-        
-      }, typingDuration);
-      
-    }, intervalMs - typingDuration);
-  }
-  
-  getCurrentIndex(): number {
-    return this.currentIndex;
-  }
-  
-  getTotalTurns(): number {
-    return this.script.turns.length;
-  }
-}
-
-// Active drippers map (groupChatId -> dripper)
-const activeDrippers = new Map<number, WatchModeDripper>();
-
-export function getActiveDripper(groupChatId: number): WatchModeDripper | undefined {
-  return activeDrippers.get(groupChatId);
-}
-
-export function setActiveDripper(groupChatId: number, dripper: WatchModeDripper): void {
-  activeDrippers.set(groupChatId, dripper);
-}
-
-export function removeActiveDripper(groupChatId: number): void {
-  const dripper = activeDrippers.get(groupChatId);
-  if (dripper) {
-    // 🎯 FIX: 먼저 맵에서 제거한 후 stop 호출 (재귀 방지)
-    activeDrippers.delete(groupChatId);
-    dripper.stop('user_interrupted');
-  }
-}
-
-// 🎯 내부 전용: onStop 콜백에서 호출 (stop 호출 없이 맵에서만 제거)
-export function unregisterDripper(groupChatId: number): void {
-  activeDrippers.delete(groupChatId);
+export function buildWatchMetadata(script: WatchModeScript): {
+  scriptId: string;
+  turns: WatchModeTurn[];
+  createdAt: string;
+} {
+  return {
+    scriptId: script.scriptId,
+    turns: script.turns,
+    createdAt: script.createdAt
+  };
 }

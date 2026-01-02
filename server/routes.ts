@@ -6126,13 +6126,17 @@ export async function setupDocumentFix(app: Express) {
         return res.status(403).json({ message: "This chat is not embeddable" });
       }
 
-      // 🎬 V59.0: 사용자 메시지 도착 시 Watch Mode 중단
+      // 🎬 V59.0: 사용자 메시지 도착 시 Watch Mode 중단 SSE 전송
+      // (프론트가 스케줄링하므로 서버는 중단 신호만 전송)
       try {
-        const { removeActiveDripper } = await import('./search/watchModeGenerator');
-        removeActiveDripper(groupChatId);
-        console.log(`[🎬 V59.0] User message received - Watch Mode stopped for groupChatId=${groupChatId}`);
+        const { broadcastGroupChatStatus } = await import('./broadcast');
+        broadcastGroupChatStatus(groupChatId, 'watch_stop', {
+          watchStopReason: 'user_interrupted',
+          groupChatId
+        });
+        console.log(`[WATCH] User message received - watch_stop broadcast for groupChatId=${groupChatId}`);
       } catch {
-        // Watch Mode 모듈 로드 실패 시 무시
+        // broadcast 모듈 로드 실패 시 무시
       }
       
       // CallNAsk 모드 처리
@@ -6362,14 +6366,14 @@ export async function setupDocumentFix(app: Express) {
               oneShotSuccess = true;
               
               // 🎬 V59.0: Watch Mode 스크립트 생성 (비동기, 응답 차단 안 함)
-              // 첫 4턴 응답 후 30턴 관전 모드 스크립트 생성
+              // 서버는 전체 스크립트만 SSE로 전송, 프론트가 스케줄링
               (async () => {
                 try {
-                  const { generateWatchModeScript, WatchModeDripper, setActiveDripper, unregisterDripper } = await import('./search/watchModeGenerator');
+                  const { generateWatchModeScript } = await import('./search/watchModeGenerator');
                   const { broadcastGroupChatStatus } = await import('./broadcast');
                   
-                  // FullCatalog 구성
-                  const watchFullCatalog = (oneShotResult.searchResults || []).map((r: any, i: number) => ({
+                  // FullCatalog 구성 (최대 15개)
+                  const watchFullCatalog = (oneShotResult.searchResults || []).slice(0, 15).map((r: any, i: number) => ({
                     id: i + 1,
                     title: r.title || '',
                     snippet: r.snippet || '',
@@ -6377,10 +6381,13 @@ export async function setupDocumentFix(app: Express) {
                     link: r.link || r.url || ''
                   }));
                   
-                  // 초기 턴 (빈 배열 - 아직 메시지 저장 전)
-                  const initialTurns: { name: string; message: string }[] = [];
+                  // 초기 4턴 구성 (perspectives에서 가져오기)
+                  const initialTurns = (oneShotResult.perspectives || []).slice(0, 4).map((p: any) => ({
+                    name: p.name || 'Unknown',
+                    message: p.dialogue || p.stance || ''
+                  }));
                   
-                  console.log(`[🎬 V59.0] Watch Mode 스크립트 생성 시작: groupChatId=${groupChat.id}`);
+                  console.log(`[WATCH] Script generation started: groupChatId=${groupChat.id}`);
                   
                   const watchScript = await generateWatchModeScript({
                     question: content.trim(),
@@ -6390,60 +6397,21 @@ export async function setupDocumentFix(app: Express) {
                     groupChatId: groupChat.id
                   });
                   
-                  // SSE: watch_script_ready
+                  // SSE: watch_script_ready (전체 스크립트 + cadence 정보)
                   broadcastGroupChatStatus(groupChat.id, 'watch_script_ready', {
                     watchScript: {
                       scriptId: watchScript.scriptId,
-                      totalTurns: watchScript.turns.length,
-                      turns: watchScript.turns
+                      totalTurns: watchScript.totalTurns,
+                      turns: watchScript.turns,
+                      cadence: watchScript.cadence
                     },
                     groupChatId: groupChat.id
                   });
                   
-                  console.log(`[🎬 V59.0] watch_script_ready broadcast: ${watchScript.turns.length} turns`);
-                  
-                  // Watch Mode Dripper 설정 및 시작
-                  const dripper = new WatchModeDripper(watchScript, {
-                    onTurn: (turn, nextSpeakers) => {
-                      broadcastGroupChatStatus(groupChat.id, 'watch_turn', {
-                        watchTurn: {
-                          turnIndex: turn.i,
-                          speakerId: turn.speakerId,
-                          speakerLabel: turn.speakerLabel,
-                          text: turn.text,
-                          linkedReceiptIds: turn.linkedReceiptIds
-                        },
-                        groupChatId: groupChat.id
-                      });
-                      console.log(`[🎬 V59.0] watch_turn ${turn.i}: ${turn.speakerLabel}`);
-                    },
-                    onTyping: (speakerIds, durationMs) => {
-                      broadcastGroupChatStatus(groupChat.id, 'watch_typing', {
-                        watchTyping: { speakerIds, durationMs },
-                        groupChatId: groupChat.id
-                      });
-                    },
-                    onStop: (reason) => {
-                      broadcastGroupChatStatus(groupChat.id, 'watch_stop', {
-                        watchStopReason: reason,
-                        groupChatId: groupChat.id
-                      });
-                      // 🎯 FIX: unregisterDripper 사용 (재귀 방지 - stop 호출 없이 맵에서만 제거)
-                      unregisterDripper(groupChat.id);
-                      console.log(`[🎬 V59.0] watch_stop: ${reason}`);
-                    }
-                  });
-                  
-                  setActiveDripper(groupChat.id, dripper);
-                  
-                  // 5초 후 드리퍼 시작 (초기 4턴이 먼저 전달되도록)
-                  setTimeout(() => {
-                    dripper.start();
-                    console.log(`[🎬 V59.0] Watch Mode Dripper started for groupChatId=${groupChat.id}`);
-                  }, 5000);
+                  console.log(`[WATCH] watch_script_ready broadcast: ${watchScript.totalTurns} turns, cadence=${watchScript.cadence.baseMs}±${watchScript.cadence.jitterMs}ms`);
                   
                 } catch (watchModeError) {
-                  console.error('[❌ V59.0 Watch Mode Error]', watchModeError);
+                  console.error('[WATCH] Error:', watchModeError);
                 }
               })();
               
