@@ -1243,7 +1243,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎯 V10.1: 가상 시나리오 여부
   const [isSimulation, setIsSimulation] = useState<boolean>(false);
   // 🎬 V59.0: Watch Mode 상태
-  const [watchModeActive, setWatchModeActive] = useState<boolean>(false);
+  const [watchState, setWatchState] = useState<'idle' | 'running' | 'stopped'>('idle');
   const [watchModeScript, setWatchModeScript] = useState<{
     scriptId: string;
     totalTurns: number;
@@ -1254,8 +1254,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       text: string;
       linkedReceiptIds?: number[];
     }>;
+    cadence?: { baseMs: number; jitterMs: number };
   } | null>(null);
-  const [watchModeTyping, setWatchModeTyping] = useState<{ speakerIds: string[]; durationMs: number } | null>(null);
+  const [typingState, setTypingState] = useState<{ speakerIds: string[]; speakerLabels: string[]; visible: boolean }>({ speakerIds: [], speakerLabels: [], visible: false });
+  const [currentTurnIndex, setCurrentTurnIndex] = useState<number>(0);
   const [watchModeTurns, setWatchModeTurns] = useState<Array<{
     turnIndex: number;
     speakerId: string;
@@ -1586,10 +1588,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     };
   }, []);
   
-  // 🎬 V59.0: Watch Mode SSE 이벤트 핸들러 (서버에서 전체 스크립트 수신)
+  // 🎬 V59.0: Watch Mode SSE 이벤트 핸들러 + 스케줄러
   // watchModeSchedulerRef: 스케줄링 타이머 저장 (cleanup용)
   const watchModeSchedulerRef = useRef<NodeJS.Timeout[]>([]);
-  const watchModeActiveRef = useRef<boolean>(false);
+  const watchStateRef = useRef<'idle' | 'running' | 'stopped'>('idle');
+  
+  // 🎬 V59.0: Watch Loop 중단 함수 (사용자 개입 시 호출)
+  const stopWatchLoop = useCallback(() => {
+    console.log('[WATCH] stopWatchLoop called');
+    watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
+    watchModeSchedulerRef.current = [];
+    setWatchState('stopped');
+    watchStateRef.current = 'stopped';
+    setTypingState({ speakerIds: [], speakerLabels: [], visible: false });
+  }, []);
   
   useEffect(() => {
     const handleWatchMode = (e: CustomEvent<{
@@ -1621,33 +1633,57 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         const script = e.detail.watchScript;
         const cadence = script.cadence || { baseMs: 12000, jitterMs: 3000 };
         
-        console.log(`[🎬 V59.0] Watch Mode script ready: ${script.totalTurns} turns, cadence=${cadence.baseMs}±${cadence.jitterMs}ms`);
+        // 🎯 DEVTOOLS PROOF
+        console.log('[WATCH] script received', script.scriptId, script.turns.length);
+        console.log(`[WATCH] cadence: base=${cadence.baseMs}ms, jitter=±${cadence.jitterMs}ms`);
         
         setWatchModeScript(script);
-        setWatchModeActive(true);
-        watchModeActiveRef.current = true;
+        setWatchState('running');
+        watchStateRef.current = 'running';
+        setCurrentTurnIndex(0);
         setWatchModeTurns([]);
         
         // 기존 타이머 정리
         watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
         watchModeSchedulerRef.current = [];
         
-        // 프론트엔드 스케줄링: 각 턴을 cadence 간격으로 드랍
+        // 🎬 WATCH LOOP: Cadence + Typing + DualTyping
         let cumulativeDelay = 5000; // 초기 4턴 전달 후 5초 대기
-        const typingDuration = 1500; // 타이핑 인디케이터 지속 시간
+        const DUAL_TYPING_CHANCE = 0.18; // 18% 확률로 2명 동시 타이핑
         
         script.turns.forEach((turn, idx) => {
+          // (a) typingDuration = random(1200..2200)
+          const typingDuration = 1200 + Math.random() * 1000;
+          
+          // (b) dualTypingChance = 0.18
+          const nextTurn = script.turns[idx + 1];
+          const isDualTyping = Math.random() < DUAL_TYPING_CHANCE && nextTurn;
+          
           // 타이핑 인디케이터 표시
           const typingTimer = setTimeout(() => {
-            if (!watchModeActiveRef.current) return;
-            setWatchModeTyping({ speakerIds: [turn.speakerId], durationMs: typingDuration });
+            if (watchStateRef.current !== 'running') return;
+            
+            // (c) typingState visible=true
+            const speakerIds = isDualTyping && nextTurn 
+              ? [turn.speakerId, nextTurn.speakerId]
+              : [turn.speakerId];
+            const speakerLabels = isDualTyping && nextTurn
+              ? [turn.speakerLabel, nextTurn.speakerLabel]
+              : [turn.speakerLabel];
+            
+            setTypingState({ speakerIds, speakerLabels, visible: true });
+            setCurrentTurnIndex(idx);
           }, cumulativeDelay);
           watchModeSchedulerRef.current.push(typingTimer);
           
-          // 턴 드랍 (타이핑 후)
+          // (d) wait typingDuration → (e) visible=false → (f) emit turn
           const turnTimer = setTimeout(() => {
-            if (!watchModeActiveRef.current) return;
-            setWatchModeTyping(null);
+            if (watchStateRef.current !== 'running') return;
+            
+            // (e) typingState visible=false
+            setTypingState({ speakerIds: [], speakerLabels: [], visible: false });
+            
+            // (f) emit/render watch_turn
             setWatchModeTurns(prev => [...prev, {
               turnIndex: turn.i,
               speakerId: turn.speakerId,
@@ -1655,36 +1691,32 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               text: turn.text,
               linkedReceiptIds: turn.linkedReceiptIds
             }]);
-            console.log(`[🎬 V59.0] Watch turn ${turn.i}: ${turn.speakerLabel}`);
+            setCurrentTurnIndex(idx + 1);
+            console.log(`[WATCH] turn ${turn.i}: ${turn.speakerLabel}`);
             
             // 마지막 턴이면 자동 종료
             if (idx === script.turns.length - 1) {
               setTimeout(() => {
-                setWatchModeActive(false);
-                watchModeActiveRef.current = false;
-                console.log(`[🎬 V59.0] Watch Mode ended naturally`);
+                setWatchState('idle');
+                watchStateRef.current = 'idle';
+                console.log('[WATCH] ended naturally');
               }, 2000);
             }
           }, cumulativeDelay + typingDuration);
           watchModeSchedulerRef.current.push(turnTimer);
           
-          // 다음 턴 시간 계산 (baseMs ± jitter)
+          // (g) wait remaining time (nextDelay - typingDuration), 최소 1500ms 보장
           const jitter = (Math.random() - 0.5) * 2 * cadence.jitterMs;
-          cumulativeDelay += cadence.baseMs + jitter + typingDuration;
+          const nextDelay = cadence.baseMs + jitter;
+          const remainingTime = Math.max(1500, nextDelay - typingDuration);
+          cumulativeDelay += typingDuration + remainingTime;
         });
       }
       
       // watch_stop: 서버에서 중단 신호 (사용자 개입)
       if (e.detail.status === 'watch_stop') {
-        console.log(`[🎬 V59.0] Watch Mode stopped: ${e.detail.watchStopReason}`);
-        
-        // 모든 스케줄된 타이머 취소
-        watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
-        watchModeSchedulerRef.current = [];
-        
-        setWatchModeActive(false);
-        watchModeActiveRef.current = false;
-        setWatchModeTyping(null);
+        console.log(`[WATCH] stopped by server: ${e.detail.watchStopReason}`);
+        stopWatchLoop();
       }
     };
     
@@ -1692,10 +1724,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     return () => {
       window.removeEventListener('groupChatStatus', handleWatchMode as EventListener);
-      // 컴포넌트 언마운트 시 타이머 정리
       watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
     };
-  }, []);
+  }, [stopWatchLoop]);
   
   // 🎯 V57.0 GATE 3.3: catalog_update SSE 이벤트로 deltaEntries append
   useEffect(() => {
@@ -4267,6 +4298,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   const sendMessageMutation = useMutation({
     mutationFn: async (content: string) => {
+      // 🎬 V59.0: 사용자 입력 시 Watch Mode 중단
+      if (watchStateRef.current === 'running') {
+        stopWatchLoop();
+      }
+      
       // 🛡️ Step 126: 요청 시작 시점의 epoch 캡처
       const startEpoch = sessionEpochRef.current;
       const startSessionId = chatSessionIdRef.current;
@@ -4352,6 +4388,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       };
       clientRequestId?: string;       // 🎯 Task 3: 추천 질문 매칭용 요청 ID
     }) => {
+      // 🎬 V59.0: 사용자 입력 시 Watch Mode 중단
+      if (watchStateRef.current === 'running') {
+        stopWatchLoop();
+      }
+      
       // 🛡️ Step 126: 요청 시작 시점의 epoch 캡처 (늦게 도착하는 응답 폐기용)
       const startEpoch = sessionEpochRef.current;
       const startSessionId = chatSessionIdRef.current;
@@ -7671,6 +7712,91 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             />
 
             {/* 🎯 Step 215: Legal disclaimer removed from chat area - now only in top bar + modal */}
+            
+            {/* 🎬 V59.0: Watch Mode 타이핑 인디케이터 + 상태 텍스트 */}
+            {watchState === 'running' && (
+              <div className="px-4 py-2 space-y-2" data-testid="watch-mode-container">
+                {/* 타이핑 인디케이터 */}
+                {typingState.visible && typingState.speakerLabels.length > 0 && (
+                  <div className="flex items-center gap-2 animate-fadeIn">
+                    <div className="flex -space-x-1">
+                      {typingState.speakerLabels.map((label, idx) => (
+                        <div 
+                          key={idx} 
+                          className="w-8 h-8 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-white text-xs font-bold border-2 border-slate-900"
+                        >
+                          {label.slice(0, 1)}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="bg-slate-700/80 rounded-2xl px-3 py-2 flex items-center gap-1">
+                      <span className="text-slate-300 text-sm">
+                        {typingState.speakerLabels.length === 1 
+                          ? `${typingState.speakerLabels[0]} 입력 중`
+                          : `${typingState.speakerLabels.join(', ')} 입력 중`}
+                      </span>
+                      <div className="flex gap-1 ml-1">
+                        <div className="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                        <div className="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                        <div className="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                      </div>
+                    </div>
+                  </div>
+                )}
+                
+                {/* 관전 모드 상태 텍스트 */}
+                <div className="flex items-center justify-center gap-2 py-1">
+                  <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-800/60 rounded-full border border-slate-700/50">
+                    <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+                    <span className="text-xs text-slate-400">
+                      지켜보는 중... ({currentTurnIndex}/{watchModeScript?.totalTurns || 30})
+                    </span>
+                    <span className="text-xs text-cyan-400/80 ml-1">
+                      참견하려면 질문을 입력하세요
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            {/* 🎬 V59.0: Watch Mode 턴 렌더링 */}
+            {watchModeTurns.length > 0 && (
+              <div className="space-y-2 px-4 py-2" data-testid="watch-mode-turns">
+                {watchModeTurns.map((turn, idx) => (
+                  <div key={`watch-${turn.turnIndex}-${idx}`} className="flex items-start gap-2 animate-fadeIn">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-pink-600 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+                      {turn.speakerLabel.slice(0, 1)}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs text-slate-400 mb-0.5">{turn.speakerLabel}</div>
+                      <div className="bg-slate-700/60 rounded-2xl rounded-tl-sm px-3 py-2 text-sm text-slate-200">
+                        {turn.text.split(/\[(\d+)\]/g).map((part, i) => {
+                          if (i % 2 === 1) {
+                            const citationId = parseInt(part);
+                            const catalogItem = fullCatalog.find(c => c.id === citationId);
+                            return (
+                              <a
+                                key={i}
+                                href={catalogItem?.url || '#'}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center justify-center w-4 h-4 text-[10px] bg-cyan-500/30 text-cyan-300 rounded-full mx-0.5 hover:bg-cyan-500/50 transition-colors cursor-pointer"
+                                title={catalogItem?.title || `출처 ${citationId}`}
+                                data-testid={`citation-badge-${citationId}`}
+                              >
+                                {citationId}
+                              </a>
+                            );
+                          }
+                          return <span key={i}>{part}</span>;
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            
             <div ref={messagesEndRef} />
           </div>
           </div>
