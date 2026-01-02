@@ -3213,6 +3213,35 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setIsSimulation(!!firstMessage._isSimulation);
     }
     
+    // 🎬 V59.0: Watch Mode HTTP Fallback - SSE 누락 시 스크립트 복구
+    if (firstMessage._watchScript && watchStateRef.current === 'idle') {
+      const script = firstMessage._watchScript as {
+        scriptId: string;
+        totalTurns: number;
+        turns: Array<{
+          i: number;
+          speakerId: string;
+          speakerLabel: string;
+          text: string;
+          linkedReceiptIds?: number[];
+        }>;
+        cadence?: { baseMs: number; jitterMs: number };
+      };
+      
+      console.log('%c[🎬 WATCH] http_fallback received', 'color: orange; font-size: 14px; font-weight: bold;',
+        `scriptId=${script.scriptId}, turns=${script.totalTurns}`);
+      
+      // SSE 이벤트와 동일하게 처리 - groupChatStatus 이벤트 발행
+      const watchEvent = new CustomEvent('groupChatStatus', {
+        detail: {
+          status: 'watch_script_ready',
+          groupChatId: currentGroupChatId,
+          watchScript: script
+        }
+      });
+      window.dispatchEvent(watchEvent);
+    }
+    
     // 가장 최근 AI 메시지의 analysisResult에서 동적 질문 정보 추출
     const latestAiMessage = messages
       .filter((m: Message) => m.agentId && m.analysisResult)

@@ -124,6 +124,23 @@ interface UserMessageEntry {
 const recentUserMessages = new Map<string, UserMessageEntry>();
 const MESSAGE_DUPLICATE_WINDOW_MS = 10000; // 🔧 10초로 단축 (락 해제 대기 시간 단축)
 
+// 🎬 V59.0: Watch Mode 스크립트 캐시 (HTTP Fallback용, SSE 누락 시 복구)
+interface WatchScriptCache {
+  scriptId: string;
+  totalTurns: number;
+  turns: Array<{
+    i: number;
+    speakerId: string;
+    speakerLabel: string;
+    text: string;
+    linkedReceiptIds?: number[];
+  }>;
+  cadence: { baseMs: number; jitterMs: number };
+  createdAt: number;
+}
+const watchScriptCache = new Map<number, WatchScriptCache>(); // groupChatId → WatchScript
+const WATCH_SCRIPT_TTL_MS = 5 * 60 * 1000; // 5분 TTL
+
 // 🎭 CallNAsk Guest Token 관리 (DB 기반)
 const GUEST_TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24시간
 
@@ -6074,6 +6091,26 @@ export async function setupDocumentFix(app: Express) {
         }
       }
       
+      // 🎬 V59.0: Watch Mode HTTP Fallback - 캐시된 스크립트 주입 (SSE 누락 시 복구)
+      const cachedWatchScript = watchScriptCache.get(groupChatId);
+      if (cachedWatchScript && messagesWithDetails.length > 0) {
+        const age = Date.now() - cachedWatchScript.createdAt;
+        if (age < WATCH_SCRIPT_TTL_MS) {
+          (messagesWithDetails[0] as any)._watchScript = {
+            scriptId: cachedWatchScript.scriptId,
+            totalTurns: cachedWatchScript.totalTurns,
+            turns: cachedWatchScript.turns,
+            cadence: cachedWatchScript.cadence
+          };
+          console.log(`[WATCH] http_fallback groupChatId=${groupChatId} scriptId=${cachedWatchScript.scriptId} age=${Math.round(age/1000)}s`);
+          // 전달 후 캐시에서 제거 (한 번만 전달)
+          watchScriptCache.delete(groupChatId);
+        } else {
+          // TTL 만료 시 캐시 정리
+          watchScriptCache.delete(groupChatId);
+        }
+      }
+      
       res.json(messagesWithDetails);
     } catch (error) {
       console.error("Error fetching embed chat messages:", error);
@@ -6401,6 +6438,16 @@ export async function setupDocumentFix(app: Express) {
                   });
                   
                   console.log(`[WATCH] script_ready TRACE_ID=${watchTraceId} turns=${watchScript.totalTurns}`);
+                  
+                  // 🎬 V59.0: HTTP Fallback용 캐시 저장 (SSE 누락 시 복구)
+                  watchScriptCache.set(groupChat.id, {
+                    scriptId: watchScript.scriptId,
+                    totalTurns: watchScript.totalTurns,
+                    turns: watchScript.turns,
+                    cadence: watchScript.cadence,
+                    createdAt: Date.now()
+                  });
+                  console.log(`[WATCH] cached TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
                   
                   // SSE: watch_script_ready (전체 스크립트 + cadence 정보)
                   broadcastGroupChatStatus(groupChat.id, 'watch_script_ready', {
