@@ -1244,6 +1244,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [isSimulation, setIsSimulation] = useState<boolean>(false);
   // 🎬 V59.0: Watch Mode 상태
   const [watchState, setWatchState] = useState<'idle' | 'running' | 'stopped'>('idle');
+  // 🎬 V59.0: Watch Mode 비활성 타이머 (10분 경고 + 강퇴)
+  const [watchInactivityWarning, setWatchInactivityWarning] = useState(false);
+  const watchInactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const watchKickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const watchUserRespondedRef = useRef(false);
   const [watchModeScript, setWatchModeScript] = useState<{
     scriptId: string;
     totalTurns: number;
@@ -1722,12 +1727,34 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
             }, 100);
             
-            // 마지막 턴이면 자동 종료
+            // 마지막 턴이면 자동 종료 + 비활성 타이머 시작
             if (idx === script.turns.length - 1) {
               setTimeout(() => {
                 setWatchState('idle');
                 watchStateRef.current = 'idle';
                 console.log('[WATCH] ended naturally');
+                
+                // 🎬 V59.0: 10분 비활성 타이머 시작
+                if (!watchUserRespondedRef.current) {
+                  console.log('[WATCH] Starting 10-minute inactivity timer');
+                  watchInactivityTimerRef.current = setTimeout(() => {
+                    if (watchUserRespondedRef.current) return;
+                    
+                    // 경고 메시지 표시
+                    setWatchInactivityWarning(true);
+                    console.log('[WATCH] Showing inactivity warning');
+                    
+                    // 경고 후 30초 더 기다린 후 강퇴
+                    watchKickTimerRef.current = setTimeout(() => {
+                      if (watchUserRespondedRef.current) {
+                        setWatchInactivityWarning(false);
+                        return;
+                      }
+                      console.log('[WATCH] Kicking user due to inactivity');
+                      window.location.href = '/';
+                    }, 30000); // 30초 후 강퇴
+                  }, 10 * 60 * 1000); // 10분 후 경고
+                }
               }, 2000);
             }
           }, cumulativeDelay + typingDuration);
@@ -1753,6 +1780,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     return () => {
       window.removeEventListener('groupChatStatus', handleWatchMode as EventListener);
       watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
+      // 🎬 V59.0: 비활성 타이머도 cleanup
+      if (watchInactivityTimerRef.current) {
+        clearTimeout(watchInactivityTimerRef.current);
+        watchInactivityTimerRef.current = null;
+      }
+      if (watchKickTimerRef.current) {
+        clearTimeout(watchKickTimerRef.current);
+        watchKickTimerRef.current = null;
+      }
     };
   }, [stopWatchLoop]);
   
@@ -5421,6 +5457,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
     lastSubmitTimeStamp.current = currentTimeStamp;
     
+    // 🎬 V59.0: 사용자 반응 시 비활성 타이머 취소
+    if (!watchUserRespondedRef.current) {
+      watchUserRespondedRef.current = true;
+      setWatchInactivityWarning(false);
+      if (watchInactivityTimerRef.current) {
+        clearTimeout(watchInactivityTimerRef.current);
+        watchInactivityTimerRef.current = null;
+      }
+      if (watchKickTimerRef.current) {
+        clearTimeout(watchKickTimerRef.current);
+        watchKickTimerRef.current = null;
+      }
+      console.log('[WATCH] User responded, inactivity timer cancelled');
+    }
+    
     // 📊 Analytics v2: 손아이콘으로 삽입된 질문 제출 추적
     if (suggestedQuestion && messageInput === suggestedQuestion.text) {
       trackSuggestedQuestionSubmit(activeTab, messageInput, suggestedQuestion.source);
@@ -7999,6 +8050,60 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </div>
               );
             })()}
+            
+            {/* 🎬 V59.0: Watch Mode 비활성 경고 메시지 (방장으로부터) */}
+            {watchInactivityWarning && (
+              <div className="animate-fadeIn" data-testid="watch-inactivity-warning">
+                <div className="flex justify-start">
+                  <div className="max-w-[95%] sm:max-w-[85%]">
+                    <div className="relative">
+                      {/* 방장 아바타 */}
+                      <div 
+                        className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md bg-gradient-to-br from-red-500 to-orange-500"
+                      >
+                        🚨
+                      </div>
+                      
+                      <div className="ml-12 sm:ml-14">
+                        {/* 방장 헤더 */}
+                        <div className="flex items-baseline gap-2 mb-1 min-w-0">
+                          <span className="font-semibold text-sm sm:text-base text-red-400">
+                            방장
+                          </span>
+                          <span className="text-xs sm:text-sm text-slate-400">
+                            시스템
+                          </span>
+                        </div>
+                        
+                        {/* 경고 메시지 버블 */}
+                        <div
+                          className="rounded-2xl px-4 py-3 shadow-sm border border-red-500/50 bg-red-500/10"
+                        >
+                          <p className="text-red-300 text-[16px] leading-[1.6]">
+                            ⚠️ 오랫동안 반응이 없네요! 30초 내에 질문하거나 반응하지 않으면 대화방에서 나가게 됩니다.
+                          </p>
+                          <button
+                            onClick={() => {
+                              watchUserRespondedRef.current = true;
+                              setWatchInactivityWarning(false);
+                              if (watchKickTimerRef.current) {
+                                clearTimeout(watchKickTimerRef.current);
+                                watchKickTimerRef.current = null;
+                              }
+                              console.log('[WATCH] User dismissed warning, staying in room');
+                            }}
+                            className="mt-2 px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-medium transition-colors"
+                            data-testid="button-stay-in-room"
+                          >
+                            계속 있을게요
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
             
             <div ref={messagesEndRef} />
           </div>
