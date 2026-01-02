@@ -5962,7 +5962,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {renderSearchInputForm(false)}
             </>
           ) : (
-            /* 채팅 화면: 홈 버튼 + 통합 고지 + 공유 버튼 + 관점 버튼 */
+            /* 채팅 화면: 홈 버튼 + 통합 고지 + 공유 버튼 */
             <div className="flex items-center gap-2">
               {/* 🏠 홈 버튼 */}
               <button
@@ -5978,7 +5978,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 )}
                 <span className="hidden sm:inline">{t('home')}</span>
               </button>
-              {/* 📢 공유 버튼 - Fork 링크 복사 (AI 응답 중 비활성화) */}
+              
+              {/* 🎯 Step 213: 데스크탑 전용 법적 고지 */}
+              <button
+                onClick={() => setShowDisclaimerSheet(true)}
+                className="hidden md:flex items-center text-xs text-slate-500 cursor-pointer hover:text-blue-400 transition-colors flex-1 min-w-0"
+                data-testid="button-disclaimer-desktop"
+              >
+                <span className="truncate">ⓘ SUMMON: AI-Generated Synthetic Perspectives for Research & Analysis • Click for Important Notice</span>
+              </button>
+              
+              {/* 🎯 Step 206: 통합 고지 바 (모바일) - 탭하면 Bottom Sheet 열림 */}
+              <button
+                onClick={() => setShowDisclaimerSheet(true)}
+                className="flex-1 md:hidden flex flex-col items-center justify-center px-2 py-1.5 text-xs font-medium text-slate-600 cursor-pointer hover:text-slate-500 transition-colors"
+                data-testid="button-disclaimer"
+              >
+                <span>ⓘ AI Sim • Simulated Perspectives</span>
+                <span className="text-[10px]">Tap for Details</span>
+              </button>
+              
+              {/* 📢 공유 버튼 - 오른쪽 끝 배치 */}
               <button
                 onClick={() => {
                   const forkUrl = `${window.location.origin}/callnask/fork/${embedCode}`;
@@ -6002,27 +6022,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <Share2 className="w-4 h-4" />
                 <span className="hidden sm:inline">{t('share')}</span>
               </button>
-              
-              {/* 🎯 Step 213: 데스크탑 전용 법적 고지 (Share 버튼 오른쪽, md 이상에서만 표시) */}
-              <button
-                onClick={() => setShowDisclaimerSheet(true)}
-                className="hidden md:flex items-center text-xs text-slate-500 cursor-pointer hover:text-blue-400 transition-colors flex-1 min-w-0"
-                data-testid="button-disclaimer-desktop"
-              >
-                <span className="truncate">ⓘ SUMMON: AI-Generated Synthetic Perspectives for Research & Analysis • Click for Important Notice</span>
-              </button>
-              
-              {/* 🎯 Step 206: 통합 고지 바 (모바일) - 탭하면 Bottom Sheet 열림 */}
-              <button
-                onClick={() => setShowDisclaimerSheet(true)}
-                className="flex-1 md:hidden flex flex-col items-center justify-center px-2 py-1.5 text-xs font-medium text-slate-600 cursor-pointer hover:text-slate-500 transition-colors"
-                data-testid="button-disclaimer"
-              >
-                <span>ⓘ AI Sim • Simulated Perspectives</span>
-                <span className="text-[10px]">Tap for Details</span>
-              </button>
-              
-              {/* 🎯 V55.2: 모바일 관점 버튼 제거됨 - 하단 액션 바의 관점목록 버튼으로 대체 */}
             </div>
           )}
         </div>
