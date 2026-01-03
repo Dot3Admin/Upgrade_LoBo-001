@@ -331,6 +331,204 @@ function buildFallbackStanceCast(language: 'ko' | 'en' | 'ja'): StanceCast {
   };
 }
 
+// ========== V60.5 BLOCK 3: DIALOGUE GENERATION (LLM 1회 호출) ==========
+/**
+ * 🎬 Block 3: Watch Mode 대사 생성
+ * 핵심 변화: LLM은 메시지 텍스트 30턴만 생성, 타이핑 연출은 서버가 자동 생성
+ */
+export interface Block3Turn {
+  speakerId: string;
+  text: string;
+  factIds?: string[];  // optional, only if text contains factual content
+}
+
+export interface Block3Output {
+  language: 'ko' | 'en' | 'ja';
+  turns: Block3Turn[];
+}
+
+/**
+ * Block 3 대사 생성 - LLM은 메시지만, 타이핑 연출은 서버가 자동
+ */
+export async function generateBlock3Dialogue(
+  userQuestion: string,
+  factPack: FactPack,
+  cast: StanceCastMember[]
+): Promise<Block3Output> {
+  const traceId = `B3-${Date.now().toString(36)}`;
+  console.log(`[BLOCK3] TRACE=${traceId} Generating dialogue for: "${userQuestion.slice(0, 50)}..."`);
+  
+  const systemPrompt = `You write a realistic multi-speaker messenger conversation.
+You MUST ground factual statements in the provided FactPack only.
+You MUST output valid JSON only.`;
+
+  const userPrompt = `INPUT:
+{
+  "userQuestion": "${userQuestion.replace(/"/g, '\\"')}",
+  "factPack": {
+    "language": "${factPack.language}",
+    "facts": [
+${factPack.facts.slice(0, 12).map(f => `      {"id":"${f.id}","text":"${f.text.slice(0, 100).replace(/"/g, '\\"')}...","source":"${f.source.replace(/"/g, '\\"')}"}`).join(',\n')}
+    ]
+  },
+  "cast": [
+${cast.map(c => `    {"id":"${c.id}","displayName":"${c.displayName}","role":"${c.role}","stance":"${c.stance}","tone":"${c.tone}"}`).join(',\n')}
+  ]
+}
+
+OUTPUT JSON SCHEMA:
+{
+  "language": "${factPack.language}",
+  "turns": [
+    {
+      "speakerId": "S1",
+      "text": "...",
+      "factIds": ["F1","F3"]
+    }
+  ]
+}
+
+HARD RULES:
+1) turns length must be EXACTLY 30.
+2) Use at least 4 different speakerId across the 30 turns.
+3) Any sentence that sounds like a factual claim (dates, numbers, accusations, "confirmed", "it is true") MUST cite factIds.
+4) If you are not sure or fact is missing, rewrite as opinion/uncertainty WITHOUT factIds.
+5) Keep messenger realism: short bursts, interruptions, occasional emojis, but avoid excessive profanity.
+6) Language must match factPack.language (${factPack.language}).
+7) speakerId must be from cast: ${cast.map(c => c.id).join(', ')}
+
+JSON only. No markdown. No explanations.`;
+
+  try {
+    const model = genAI.getGenerativeModel({
+      model: 'gemini-2.0-flash',
+      safetySettings: [
+        { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+        { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+        { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+        { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
+      ]
+    });
+    
+    const result = await model.generateContent({
+      contents: [
+        { role: 'user', parts: [{ text: systemPrompt }] },
+        { role: 'model', parts: [{ text: 'Understood. I will generate exactly 30 turns of messenger dialogue using only the provided FactPack. JSON only.' }] },
+        { role: 'user', parts: [{ text: userPrompt }] }
+      ],
+      generationConfig: {
+        temperature: 0.85,
+        topP: 0.92,
+        maxOutputTokens: 6000
+      }
+    });
+    
+    const responseText = result.response.text();
+    console.log(`[BLOCK3] TRACE=${traceId} response_length=${responseText.length}`);
+    
+    // Parse JSON from response
+    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      throw new Error('No JSON object found in response');
+    }
+    
+    const parsed = JSON.parse(jsonMatch[0]) as Block3Output;
+    
+    // Validate turns
+    if (!parsed.turns || parsed.turns.length < 20) {
+      console.log(`[BLOCK3] TRACE=${traceId} turns too short (${parsed.turns?.length || 0}), padding...`);
+      // Pad with fallback turns if needed
+      while (parsed.turns.length < 30) {
+        const castMember = cast[parsed.turns.length % cast.length];
+        parsed.turns.push({
+          speakerId: castMember.id,
+          text: parsed.language === 'ko' ? '음...' : parsed.language === 'ja' ? 'うーん...' : 'Hmm...'
+        });
+      }
+    }
+    
+    // Validate speakerIds and limit to 30 turns
+    const validSpeakerIds = new Set(cast.map(c => c.id));
+    parsed.turns = parsed.turns.slice(0, 30).map((turn, idx) => {
+      if (!validSpeakerIds.has(turn.speakerId)) {
+        // Fallback to round-robin
+        turn.speakerId = cast[idx % cast.length].id;
+      }
+      return turn;
+    });
+    
+    console.log(`[BLOCK3] TRACE=${traceId} turns=${parsed.turns.length} language=${parsed.language}`);
+    return parsed;
+    
+  } catch (error) {
+    console.error(`[BLOCK3] TRACE=${traceId} error:`, error);
+    return buildFallbackBlock3Output(factPack.language, cast);
+  }
+}
+
+/**
+ * Fallback Block 3 output when LLM fails
+ */
+function buildFallbackBlock3Output(language: 'ko' | 'en' | 'ja', cast: StanceCastMember[]): Block3Output {
+  const turns: Block3Turn[] = [];
+  const fillers = {
+    ko: ['음...', '그게 말이야...', '아 진짜?', '헐...', 'ㅋㅋㅋ', '그건 좀...'],
+    en: ['Hmm...', 'Well, you see...', 'Really?', 'Whoa...', 'lol', 'That\'s a bit...'],
+    ja: ['うーん...', 'えーとね...', 'マジ?', 'えっ...', '草', 'それはちょっと...']
+  };
+  const phrases = fillers[language] || fillers['en'];
+  
+  for (let i = 0; i < 30; i++) {
+    const castMember = cast[i % cast.length];
+    turns.push({
+      speakerId: castMember.id,
+      text: phrases[i % phrases.length]
+    });
+  }
+  
+  return { language, turns };
+}
+
+/**
+ * 🎬 타이핑 연출 자동 생성 - 메시지 길이 기반
+ * LLM이 생성하지 않고 서버가 안전하게 처리
+ */
+export function generateTypingMeta(text: string, turnIndex: number, locale: 'ko' | 'en' | 'ja'): {
+  typingProfile: 'burst' | 'slow' | 'hesitate' | 'multi-bubble';
+  plannedDelayMs: number;
+  messageStyle: 'short' | 'medium' | 'long';
+  isContinuation: boolean;
+} {
+  const textLength = text.length;
+  
+  // Message style based on length
+  const messageStyle: 'short' | 'medium' | 'long' = 
+    textLength < 20 ? 'short' : textLength < 80 ? 'medium' : 'long';
+  
+  // Typing profile based on message style and randomness
+  const rand = Math.random();
+  let typingProfile: 'burst' | 'slow' | 'hesitate' | 'multi-bubble';
+  if (messageStyle === 'short') {
+    typingProfile = rand < 0.6 ? 'burst' : 'slow';
+  } else if (messageStyle === 'medium') {
+    typingProfile = rand < 0.3 ? 'burst' : rand < 0.7 ? 'slow' : 'hesitate';
+  } else {
+    typingProfile = rand < 0.4 ? 'slow' : rand < 0.7 ? 'hesitate' : 'multi-bubble';
+  }
+  
+  // Base delay based on message length (50ms per character, capped)
+  const baseDelay = Math.min(textLength * 50, 5000);
+  // Random jitter ±30%
+  const jitter = baseDelay * (0.7 + Math.random() * 0.6);
+  // Minimum delay 2s, maximum 12s
+  const plannedDelayMs = Math.max(2000, Math.min(12000, Math.round(jitter)));
+  
+  // Continuation detection (same speaker in consecutive turns handled externally)
+  const isContinuation = false; // Will be set by caller if needed
+  
+  return { typingProfile, plannedDelayMs, messageStyle, isContinuation };
+}
+
 export interface Perspective {
   name: string;
   role?: string;
