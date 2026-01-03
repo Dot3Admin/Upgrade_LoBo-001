@@ -5073,6 +5073,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const handleSpeakerChipClick = async (speaker: RecommendedSpeaker) => {
     if (expandSpeakerMutation.isPending || searchingSpeaker) return;
     
+    // 🎯 V60.5: 관점 선택 시 워치모드 즉시 정지
+    if (watchStateRef.current === 'running') {
+      console.log('[WATCH] Stopping due to perspective selection');
+      stopWatchLoop();
+    }
+    
     // 현재 클릭 횟수 가져오기
     const currentClickCount = speakerClickCounts[speaker.name] || 0;
     const newClickCount = currentClickCount + 1;
@@ -5181,6 +5187,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎯 Step 221: MessageSummonDial - 페르소나 선택 핸들러
   const handleSummonDialSelectPersona = (persona: DialPersona) => {
     if (!activeSummonDialMessage) return;
+    
+    // 🎯 V60.5: 페르소나 선택 시 워치모드 즉시 정지
+    if (watchStateRef.current === 'running') {
+      console.log('[WATCH] Stopping due to SummonDial persona selection');
+      stopWatchLoop();
+    }
     
     // 🛡️ 중복 소환 방지: 동일 인물 소환 중이면 무시
     if (summonInProgressRef.current === persona.name) {
@@ -5299,6 +5311,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   // 🔥 사용자 지명 소환 핸들러
   const handleSummonByName = async (name: string): Promise<DialPersona | null> => {
+    // 🎯 V60.5: 이름 소환 시 워치모드 즉시 정지
+    if (watchStateRef.current === 'running') {
+      console.log('[WATCH] Stopping due to handleSummonByName');
+      stopWatchLoop();
+    }
+    
     try {
       console.log(`[🔥 SUMMON BY NAME] 소환 요청: ${name}`);
       
@@ -9057,6 +9075,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 className="flex-1 p-3 bg-slate-800 border border-slate-600 rounded-xl text-white text-sm placeholder:text-slate-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500/20 focus:outline-none"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && summonNameInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                    // 🎯 V60.5: 이름 입력 호출 시 워치모드 즉시 정지
+                    if (watchStateRef.current === 'running') {
+                      console.log('[WATCH] Stopping due to custom summon');
+                      stopWatchLoop();
+                    }
                     if (lastMessage?.id) {
                       const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
                       const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
@@ -9077,6 +9100,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               <button
                 onClick={() => {
                   if (summonNameInput.trim() && lastMessage?.id && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                    // 🎯 V60.5: 호출 버튼 클릭 시 워치모드 즉시 정지
+                    if (watchStateRef.current === 'running') {
+                      console.log('[WATCH] Stopping due to custom summon button');
+                      stopWatchLoop();
+                    }
                     const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
                     const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
                     setActiveSummonDialMessage({
