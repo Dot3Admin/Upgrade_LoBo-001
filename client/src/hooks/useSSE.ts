@@ -161,19 +161,18 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           // 🎯 /callnask 또는 /callnask/unified 경로 (ID 없이) 감지
           const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
+          // 🚨 V60.4 대화방 격리: activeId 미설정 시 스트리밍 거부
+          if (!activeId && (callnaskUuidMatch || isCallnaskUnifiedPath)) {
+            return;
+          }
+          
           const isOnThisGroupChat = 
-            // 🎯 activeGroupChatId가 전달되었으면 그것으로 비교 (통합 모드 우선)
             (activeId && activeId === groupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
             (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === groupChatId) ||
-            // 🔵 UUID embedCode 경로: activeId가 설정될 때까지 허용 (embed 방식과 동일)
-            (callnaskUuidMatch && !activeId) ||
-            // 🎯 통합 모드 경로에서 activeId가 없어도 일단 허용 (초기 로딩)
-            (isCallnaskUnifiedPath && !activeId) ||
-            embedMatch; // embed은 embedCode 기반이라 ID 매칭 어려움 - 일단 허용
+            embedMatch;
           
           if (!isOnThisGroupChat) {
-            // 해당 대화방 페이지가 아니면 조용히 무시 (백그라운드 스트리밍)
             return;
           }
           
@@ -209,17 +208,18 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
           const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
+          // 🚨 V60.4 대화방 격리: activeId 미설정 시 완료 신호 거부
+          if (!activeId && (callnaskUuidMatch || isCallnaskUnifiedPath)) {
+            return;
+          }
+          
           const isOnThisGroupChat = 
             (activeId && activeId === groupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
             (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === groupChatId) ||
-            // 🔵 UUID embedCode 경로: activeId가 설정될 때까지 허용
-            (callnaskUuidMatch && !activeId) ||
-            (isCallnaskUnifiedPath && !activeId) ||
             embedMatch;
           
           if (!isOnThisGroupChat) {
-            // 해당 대화방 페이지가 아니면 조용히 무시
             return;
           }
           
@@ -252,20 +252,23 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
           const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
+          // 🚨 V60.4 대화방 격리: activeId가 설정되지 않았으면 메시지 거부
+          // 이전 문제: activeId 없을 때 모든 메시지 허용 → 대화방 전환 시 메시지 섞임
+          // 해결: activeId가 없으면 SSE 메시지 무시, React Query가 초기 메시지 로드
+          if (!activeId && (callnaskUuidMatch || isCallnaskUnifiedPath)) {
+            // console.log(`[🚫 SSE SKIP] activeId 미설정 - 초기 로딩은 React Query로 처리`);
+            return;
+          }
+          
           const isOnThisGroupChat = 
             // 🎯 activeGroupChatId가 전달되었으면 그것으로 비교 (통합 모드 우선)
             (activeId && activeId === groupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
             (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === groupChatId) ||
-            // 🔵 UUID embedCode 경로: activeId가 설정될 때까지 허용
-            (callnaskUuidMatch && !activeId) ||
-            // 🎯 통합 모드 경로에서 activeId가 없어도 일단 허용 (초기 로딩)
-            (isCallnaskUnifiedPath && !activeId) ||
             embedMatch;
           
           if (!isOnThisGroupChat) {
             // 해당 대화방 페이지가 아니면 메시지 캐싱 스킵
-            // 사용자가 대화방으로 돌아오면 React Query가 자동으로 새 메시지 로드
             // console.log(`[🚫 SSE SKIP] 대화방 ${groupChatId} 페이지가 아님 - 메시지 캐싱 스킵`);
             return;
           }
@@ -366,21 +369,19 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           const dataGroupChatId = Number(data.groupChatId);
           const activeIdNum = activeId ? Number(activeId) : null;
           
+          // 🚨 V60.4 대화방 격리: activeId 미설정 시 상태 이벤트 거부
+          if (!activeIdNum && (callnaskUuidMatch || isCallnaskUnifiedPath)) {
+            return;
+          }
+          
           const isOnThisGroupChat = 
-            // 🎯 activeGroupChatId가 전달되었으면 그것으로 비교 (통합 모드 우선)
             (activeIdNum && activeIdNum === dataGroupChatId) ||
-            // 숫자 ID 경로: /group-chat/123 또는 /callnask/123
             (groupChatMatch && parseInt(groupChatMatch[1]) === dataGroupChatId) ||
             (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === dataGroupChatId) ||
-            // 🔵 UUID embedCode 경로: activeId가 설정될 때까지 허용 (embed 방식과 동일)
-            (callnaskUuidMatch && !activeIdNum) ||
-            (isCallnaskUnifiedPath && !activeIdNum) ||
-            // embed 경로도 허용
             embedMatch;
           
           if (!isOnThisGroupChat) {
-            // 해당 대화방 페이지가 아니면 상태 이벤트 스킵
-            console.log(`[🔮 SSE SKIP] groupChatId 불일치 - activeId: ${activeIdNum}, dataId: ${dataGroupChatId}, status: ${data.status}, path: ${currentPath}`);
+            console.log(`[🔮 SSE SKIP] groupChatId 불일치 - activeId: ${activeIdNum}, dataId: ${dataGroupChatId}, status: ${data.status}`);
             return;
           }
           
