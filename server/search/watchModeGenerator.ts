@@ -251,6 +251,8 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
 2. 새 사실 생성 금지 - 없는 정보 만들지 마세요
 3. 새 인물/기관을 사실처럼 만들지 마세요
 4. 모든 인용 [n]은 FullCatalog id 범위만 사용
+5. ⚠️ speakerId는 반드시 Speakers 목록에 있는 id만 사용! (변호사, 전문가 등 제3자 화자 생성 금지)
+6. 텍스트에 화자 이름/역할을 반복하지 마세요 (예: "변호사: ..." 금지)
 
 🎭 HARD RULES: DRAMA ENGINE (위반 시 Beat 재생성):
 
@@ -376,11 +378,36 @@ JSON 배열만 출력:`;
     
     // Validate and transform turns
     const validCatalogIds = new Set(input.fullCatalog.map(c => c.id));
+    const validSpeakerIds = new Set(speakerList.map(s => s.id));
     
-    const turns: WatchModeTurn[] = rawTurns.slice(0, 34).map((t, idx) => {
+    // 🎯 Filter out turns with invalid speakerIds (변호사, 전문가 등 제3자 제거)
+    const filteredRawTurns = rawTurns.filter((t, idx) => {
+      const sid = t.speakerId || '';
+      if (sid && !validSpeakerIds.has(sid)) {
+        console.log(`[WATCH] TRACE=${traceId} INVALID_SPEAKER: Removing turn ${idx} with speakerId="${sid}" (not in perspectives)`);
+        return false;
+      }
+      return true;
+    });
+    
+    console.log(`[WATCH] TRACE=${traceId} SPEAKER_FILTER: ${rawTurns.length} -> ${filteredRawTurns.length} turns (removed ${rawTurns.length - filteredRawTurns.length} invalid speakers)`);
+    
+    const turns: WatchModeTurn[] = filteredRawTurns.slice(0, 34).map((t, idx) => {
       const linkedIds = Array.isArray(t.linkedReceiptIds) 
         ? t.linkedReceiptIds.filter((id: number) => validCatalogIds.has(id))
         : [];
+      
+      // 🎯 Strip role prefixes from text (예: "변호사: ", "전문가: ", "A씨: ")
+      let cleanText = (t.text || '').slice(0, 300);
+      cleanText = cleanText.replace(/^(변호사|전문가|피해자|가해자|관계자|기자|팬|매니저|A씨|B씨|C씨|호스트)\s*[:：]\s*/i, '');
+      // Also strip speaker label prefix if LLM repeated it
+      const speakerLabel = t.speakerLabel || t.speakerId || '';
+      if (speakerLabel && cleanText.startsWith(speakerLabel + ':')) {
+        cleanText = cleanText.slice(speakerLabel.length + 1).trim();
+      }
+      if (speakerLabel && cleanText.startsWith(speakerLabel + ' :')) {
+        cleanText = cleanText.slice(speakerLabel.length + 2).trim();
+      }
       
       // Generate human-like timing
       const baseDelay = 8000 + Math.random() * 8000; // 8-16초
@@ -402,7 +429,7 @@ JSON 배열만 출력:`;
         i: turnIdx,
         speakerId: t.speakerId || speakerList[idx % speakerList.length]?.id || 'unknown',
         speakerLabel: t.speakerLabel || t.speakerId || 'Unknown',
-        text: (t.text || '').slice(0, 300),
+        text: cleanText,
         linkedReceiptIds: linkedIds,
         act: act as 1 | 2 | 3,
         beatType: t.beatType || 'normal',
