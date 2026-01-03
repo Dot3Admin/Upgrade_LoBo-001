@@ -453,6 +453,29 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   const factPack = buildFactPack(input.fullCatalog, input.question, locale as 'ko' | 'en' | 'ja');
   console.log(`[WATCH] TRACE=${traceId} FactPack: ${factPack.facts.length} facts, ${factPack.allowedEntities.length} entities`);
   
+  // ========== V60.5 STANCE CAST (Block 2) ==========
+  // perspectives가 4명 미만이면 StanceCast로 캐스팅 보완
+  let stanceCast: StanceCast | null = null;
+  if (speakerList.length < 4) {
+    console.log(`[WATCH] TRACE=${traceId} perspectives=${speakerList.length} < 4, calling StanceCast...`);
+    stanceCast = await extractStanceCast(input.question, factPack);
+    
+    // StanceCast로 speakerList 보완
+    stanceCast.cast.forEach((member, idx) => {
+      if (!speakerList.find(s => s.id === member.id.toLowerCase())) {
+        speakerList.push({
+          id: member.id.toLowerCase(),
+          label: `${member.displayName} (${member.role})`,
+          shortName: member.displayName,
+          role: member.role,
+          basis: member.goal,
+          linkedReceiptIds: []
+        });
+      }
+    });
+    console.log(`[WATCH] TRACE=${traceId} StanceCast applied, speakerList now ${speakerList.length}`);
+  }
+  
   // ========== BEAT-BASED PROMPT ==========
   const systemPrompt = `당신은 예능/토크쇼 시나리오 작가입니다.
 목표: 시청자가 30턴 동안 화면을 못 떼는 "단톡방 관전" 경험을 만드세요.

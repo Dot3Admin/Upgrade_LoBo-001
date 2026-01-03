@@ -128,6 +128,26 @@ interface FactPack {
 **검증 로그**:
 - `[WATCH] TRACE=... FactPack: N facts, M entities`
 
+### 🎭 V60.5 StanceCast (Block 2) - 인물 캐스팅
+
+**핵심**: 여기서 "사실"을 말하게 하면 소설 시작됨. 역할/목표/말투만 뽑음.
+
+**StanceCast 스키마**:
+```typescript
+interface StanceCastMember {
+  id: string;           // "S1", "S2", ...
+  displayName: string;
+  role: 'supporter' | 'skeptic' | 'moderator' | 'reporter' | 'expert' | 'memeUser' | 'bystander';
+  stance: 'pro' | 'con' | 'mixed' | 'neutral';
+  goal: string;
+  tone: string;
+  forbidden: string[];  // ["invent_facts", "defamation", "explicit_content"]
+}
+```
+
+**트리거 조건**: perspectives < 4명일 때 자동 호출
+**검증 로그**: `[STANCE] TRACE=... cast_size=N language=...`
+
 ## System Architecture
 ### UI/UX Decisions
 The frontend uses React 18, TypeScript, and Vite, with Radix UI and Tailwind CSS for a responsive, mobile-first design inspired by Apple Messages. It features an adaptive color scheme, standardized components, and a card-based home layout with customizable grids and drag-and-drop editing, optimized for readability and user experience.
