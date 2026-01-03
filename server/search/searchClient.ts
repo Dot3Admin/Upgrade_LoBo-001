@@ -1,5 +1,6 @@
 import type { SearchChunk } from './snippetFilter';
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
+import * as crypto from 'crypto';
 import { db } from '../db';
 import { searchCache as searchCacheTable, entityProfiles } from '@shared/schema';
 import { isInvalidPersonaName } from '@shared/constants';
@@ -8885,6 +8886,37 @@ stance 값: support, oppose, neutral, authority 중 하나
   try {
     console.log(`[🔄 V54.0] 4턴 티키타카 안정화 - Smart Retry 시작...`);
     
+    // ═══════════════════════════════════════════════════════════════════════════════
+    // 📊 V60.1: Structured Logging - Before Casting Call
+    // ═══════════════════════════════════════════════════════════════════════════════
+    const traceId = `VERDICT-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+    
+    // Evidence Pack Hash (titles + snippets 해시) - 실제 SHA256 해시 사용
+    const evidencePackContent = customSearchResults.map(r => `${r.title}|${r.snippet}`).join('|||');
+    const evidencePackHash = evidencePackContent.length > 0 
+      ? `SHA256:${crypto.createHash('sha256').update(evidencePackContent).digest('hex').substring(0, 16)}`
+      : 'EMPTY';
+    const first3EvidenceTitles = customSearchResults.slice(0, 3).map(r => r.title?.substring(0, 50) || 'N/A');
+    
+    // Cache key computation
+    const cacheKey = `verdict-${actualSearchQuery.substring(0, 30).replace(/[^a-zA-Z0-9가-힣]/g, '_')}`;
+    
+    console.log(`\n═══════════════════════════════════════════════════════════════════`);
+    console.log(`[📊 V60.1 PRE-CASTING LOG] trace_id: ${traceId}`);
+    console.log(`[📊 V60.1] normalized_query: "${question.substring(0, 80)}..."`);
+    console.log(`[📊 V60.1] mode_flags: { watchMode: ${options?.watchMode || false}, isInitialDebate: ${options?.isInitialDebate || false}, language: ${userLanguage} }`);
+    console.log(`[📊 V60.1] evidencePack_hash: ${evidencePackHash}`);
+    console.log(`[📊 V60.1] evidencePack_count: ${customSearchResults.length}`);
+    console.log(`[📊 V60.1] first3_evidence_titles: ${JSON.stringify(first3EvidenceTitles)}`);
+    console.log(`[📊 V60.1] cacheKey: ${cacheKey}, cache_hit: false (no cache in v4.0)`);
+    console.log(`[📊 V60.1] prompt_payload_size: ${debatePrompt.length} chars`);
+    
+    // Redacted prompt preview - EvidencePack 주입 위치 확인
+    const searchContextIndex = debatePrompt.indexOf('[REAL-TIME SEARCH RESULTS]');
+    const groundingHeaderIndex = debatePrompt.indexOf('[V60.0 EVIDENCE-GROUNDED CASTING');
+    console.log(`[📊 V60.1] prompt_preview: { searchContext_injected: ${searchContextIndex !== -1}, position: ${searchContextIndex}, groundingHeader_injected: ${groundingHeaderIndex !== -1}, position: ${groundingHeaderIndex} }`);
+    console.log(`═══════════════════════════════════════════════════════════════════\n`);
+    
     // 🔴 V54.0: 스마트 재시도 로직 (4턴 미달 시 최대 3회 재시도 + 강제 경고 문구)
     const MAX_TURN_RETRIES = 3;
     const MIN_TURNS = 4;
@@ -9168,6 +9200,68 @@ Turn4 (SpeakerB): final attack |||
     }
     
     console.log(`[✅ Step 100b] 파싱 완료: ${turns.length}개 턴`);
+    
+    // ═══════════════════════════════════════════════════════════════════════════════
+    // 📊 V60.1: Structured Logging - After Casting Result
+    // ═══════════════════════════════════════════════════════════════════════════════
+    
+    // 페르소나 목록 (name, role) + supportingEvidenceIds
+    const personasWithEvidence = turns.map(turn => {
+      const citations = turn.metadata?.referenceSources || [];
+      return {
+        name: turn.name,
+        role: turn.role,
+        supportingEvidenceIds: citations
+      };
+    });
+    
+    // 도메인 키워드 검증을 위한 간단한 키워드 오버랩 계산
+    const calculateTopicRelevance = (personaName: string, personaTitle: string): { score: number; matchedKeywords: string[] } => {
+      const personaText = `${personaName} ${personaTitle}`.toLowerCase();
+      const topicText = `${question} ${customSearchResults.map(r => r.title).join(' ')}`.toLowerCase();
+      
+      // 공통 키워드 추출 (2자 이상 단어)
+      const personaWords = personaText.match(/[가-힣a-z]{2,}/g) || [];
+      const topicWords = topicText.match(/[가-힣a-z]{2,}/g) || [];
+      
+      const matchedKeywords = personaWords.filter(w => topicWords.includes(w));
+      const score = matchedKeywords.length > 0 ? Math.min(matchedKeywords.length / 3, 1) : 0;
+      
+      return { score, matchedKeywords };
+    };
+    
+    // 각 페르소나의 topicRelevanceScore 계산
+    const personaRelevanceScores = turns.map(turn => {
+      const relevance = calculateTopicRelevance(turn.name, turn.speaker_title || '');
+      return {
+        name: turn.name,
+        relevanceScore: Math.round(relevance.score * 100) / 100,
+        matchedKeywords: relevance.matchedKeywords.slice(0, 3)
+      };
+    });
+    
+    // 전체 검증 결과
+    const totalRelevanceScore = personaRelevanceScores.reduce((sum, p) => sum + p.relevanceScore, 0) / Math.max(personaRelevanceScores.length, 1);
+    const hasEvidenceBackedPersonas = personasWithEvidence.some(p => p.supportingEvidenceIds.length > 0);
+    
+    const validationOutcome = {
+      pass: totalRelevanceScore >= 0.3 || hasEvidenceBackedPersonas,
+      reason: totalRelevanceScore >= 0.3 
+        ? `Relevance score ${Math.round(totalRelevanceScore * 100)}% meets threshold`
+        : hasEvidenceBackedPersonas 
+          ? 'Has evidence-backed personas'
+          : `Low relevance (${Math.round(totalRelevanceScore * 100)}%) and no evidence backing`
+    };
+    
+    console.log(`\n═══════════════════════════════════════════════════════════════════`);
+    console.log(`[📊 V60.1 POST-CASTING LOG] trace_id: ${traceId}`);
+    console.log(`[📊 V60.1] personas_list: ${JSON.stringify(personasWithEvidence.map(p => ({ name: p.name, role: p.role, evidenceIds: p.supportingEvidenceIds })))}`);
+    console.log(`[📊 V60.1] waiting_personas: ${waitingPersonas.length} (${waitingPersonas.slice(0, 3).map(p => p.name).join(', ')}...)`);
+    console.log(`[📊 V60.1] topic_relevance_scores: ${JSON.stringify(personaRelevanceScores)}`);
+    console.log(`[📊 V60.1] validation_outcome: { pass: ${validationOutcome.pass}, reason: "${validationOutcome.reason}" }`);
+    console.log(`[📊 V60.1] pipeline_branch: v4.0_single_call (new)`);
+    console.log(`[📊 V60.1] total_turns: ${turns.length}, unique_speakers: ${[...new Set(turns.map(t => t.name))].length}`);
+    console.log(`═══════════════════════════════════════════════════════════════════\n`);
     
     // 🔴 V54.0: MIN_TURNS 검증은 위의 스마트 재시도 루프에서 이미 처리됨
     // (기존 V50.0 RETRY_NEEDED 로직 제거)
