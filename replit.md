@@ -103,3 +103,26 @@ Watch 스크립트가 서버에서 생성되었지만 클라이언트에 전달�
 ### 검증 완료
 - 브라우저 로그: `[🎬 WATCH] script received` 확인
 - SSE 이벤트 수신 및 chatId 필터링 정상 작동
+
+## V66.3 Watch Broadcast Retry System (2026-01-03)
+
+### 문제
+새 대화방 생성 직후 Watch 스크립트 브로드캐스트 시 SSE 클라이언트 연결이 아직 수립되지 않아 스크립트 전달 실패.
+
+### 해결책
+**비동기 재시도 로직** (`broadcastWithRetryAsync`):
+1. **Fire-and-forget 패턴**: 요청 파이프라인 블로킹 없이 백그라운드에서 재시도
+2. **5회 재시도, 1초 간격**: 클라이언트 연결 대기 (총 5초)
+3. **successCount 기반 성공 판정**: `broadcastAndGetSuccessCount()` 사용
+4. **Stale client 처리**: successCount=0이면 stale로 간주하고 계속 재시도
+5. **Auto-cancel 보존**: 재시도 소진 시에만 `broadcastWithEventId()` 호출하여 훅 발동
+
+### 주요 로그
+- `[🔄 BROADCAST_RETRY]`: 재시도 시도
+- `[✅ BROADCAST_RETRY_SUCCESS]`: 성공적 전달
+- `[⚠️ BROADCAST_RETRY_STALE]`: stale client 감지, 재시도 계속
+- `[❌ BROADCAST_RETRY_EXHAUSTED]`: 재시도 소진, auto-cancel 발동
+
+### 수정 파일
+- `server/broadcast.ts`: `broadcastAndGetSuccessCount()`, `broadcastWithRetryAsync()` 추가
+- `server/routes.ts`: 2곳에서 `broadcastWithRetryAsync` 사용 (non-VERDICT v2, VERDICT v2)
