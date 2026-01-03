@@ -115,6 +115,60 @@ export interface FullCatalogItem {
   displayLink?: string;
 }
 
+// ========== V60.5 FACTPACK SYSTEM ==========
+/**
+ * 🎯 FactPack: 팩트-연출 분리 규칙
+ * LLM은 FactPack.facts에 없는 새 사실/날짜/숫자/범죄/단정을 만들면 안 됨
+ */
+export interface FactPackFact {
+  id: string;        // "F1", "F2", ...
+  text: string;      // 팩트 내용
+  source: string;    // 출처
+  catalogId: number; // FullCatalog id 참조
+}
+
+export interface FactPack {
+  topic: string;
+  language: 'ko' | 'en' | 'ja';
+  facts: FactPackFact[];
+  allowedEntities: string[];  // 팩트에서 추출한 고유명사 목록
+}
+
+/**
+ * FullCatalog에서 FactPack 생성
+ */
+export function buildFactPack(
+  fullCatalog: FullCatalogItem[],
+  question: string,
+  language: 'ko' | 'en' | 'ja'
+): FactPack {
+  const facts: FactPackFact[] = fullCatalog.slice(0, 15).map((item, idx) => ({
+    id: `F${idx + 1}`,
+    text: `${item.title}: ${item.snippet}`,
+    source: item.source || item.displayLink || '',
+    catalogId: item.id
+  }));
+  
+  // 간단한 고유명사 추출 (큰따옴표, 대문자 단어, 한글 고유명사)
+  const allText = fullCatalog.map(c => `${c.title} ${c.snippet}`).join(' ');
+  const quotedMatches = allText.match(/"[^"]+"/g) || [];
+  const capitalizedMatches = allText.match(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b/g) || [];
+  const koreanProperNouns = allText.match(/[가-힣]{2,}(그룹|증권|은행|대학|기업|회사|협회)/g) || [];
+  
+  const allowedEntities = [...new Set([
+    ...quotedMatches.map(s => s.replace(/"/g, '')),
+    ...capitalizedMatches,
+    ...koreanProperNouns
+  ])].slice(0, 50);
+  
+  return {
+    topic: question,
+    language,
+    facts,
+    allowedEntities
+  };
+}
+
 export interface Perspective {
   name: string;
   role?: string;
@@ -242,14 +296,36 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
     `턴${i + 1} (${t.name}): "${t.message.slice(0, 100)}..."`
   ).join('\n');
 
+  // ========== V60.5 FACTPACK BUILD ==========
+  const factPack = buildFactPack(input.fullCatalog, input.question, locale as 'ko' | 'en' | 'ja');
+  console.log(`[WATCH] TRACE=${traceId} FactPack: ${factPack.facts.length} facts, ${factPack.allowedEntities.length} entities`);
+  
   // ========== BEAT-BASED PROMPT ==========
   const systemPrompt = `당신은 예능/토크쇼 시나리오 작가입니다.
 목표: 시청자가 30턴 동안 화면을 못 떼는 "단톡방 관전" 경험을 만드세요.
 
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎯 V60.5 FACT-PERFORMANCE SPLIT (팩트-연출 분리)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔒 FactPack (사용 가능한 팩트 목록):
+${factPack.facts.map(f => `[${f.id}] ${f.text.slice(0, 120)}... (출처: ${f.source})`).join('\n')}
+
+📌 허용된 고유명사:
+${factPack.allowedEntities.slice(0, 30).join(', ')}
+
+절대 규칙:
+1) FactPack.facts에 없는 "새 사실/날짜/숫자/범죄/단정"을 만들면 안 됨
+2) 사실처럼 보이는 문장(단정/고발/수치/날짜)은 반드시 [Fn] 형식으로 factId를 붙여야 함
+3) "의견/감정/추측/비유/농담"은 허용 (factId 불필요)
+4) 스피커는 사건에 고정되지 않는 범용 역할(roles) 기반으로 구성
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
 🚨 ABSOLUTE RULES (위반 시 전체 무효):
 1. 새 검색 금지 - 주어진 FullCatalog만 사용
-2. 새 사실 생성 금지 - 없는 정보 만들지 마세요
-3. 새 인물/기관을 사실처럼 만들지 마세요
+2. 새 사실 생성 금지 - FactPack 밖 사실은 절대 불가
+3. 새 인물/기관을 사실처럼 만들지 마세요 (allowedEntities만 사용)
 4. 모든 인용 [n]은 FullCatalog id 범위만 사용
 5. ⚠️ speakerId는 반드시 Speakers 목록에 있는 id만 사용! (변호사, 전문가 등 제3자 화자 생성 금지)
 6. 텍스트에 화자 이름/역할을 반복하지 마세요 (예: "변호사: ..." 금지)
