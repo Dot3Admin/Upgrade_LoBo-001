@@ -8022,9 +8022,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             {watchModeTurns.length > 0 && (
               <div className="space-y-3" data-testid="watch-mode-turns">
                 {watchModeTurns.map((turn, idx) => {
-                  const charColor = getCharacterColor(turn.speakerLabel);
-                  const avatarInitial = turn.speakerLabel?.charAt(0)?.toUpperCase() || '?';
-                  const { displayName, role } = parseCharacterForAvatar(turn.speakerLabel);
+                  const effectiveLabel = turn.speakerLabel || turn.speakerId || 'Guest';
+                  const charColor = getCharacterColor(effectiveLabel);
+                  const avatarInitial = effectiveLabel.charAt(0)?.toUpperCase() || '?';
+                  const { displayName, role } = parseCharacterForAvatar(effectiveLabel);
                   // Watch Mode 임시 메시지 ID (음수로 구분)
                   const watchMessageId = -(turn.turnIndex + 1000);
                   // 🎯 V59.1: linkedReceiptIds를 fullCatalog에서 매칭하여 sources로 변환
