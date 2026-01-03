@@ -301,24 +301,33 @@ RULES:
 }
 
 /**
- * Fallback cast when LLM fails
+ * Fallback cast when LLM fails - fully localized per language
  */
 function buildFallbackStanceCast(language: 'ko' | 'en' | 'ja'): StanceCast {
-  const namesByLang: Record<string, string[]> = {
-    ko: ['찬성파', '회의론자', '중립 진행자', '현장 기자'],
-    en: ['Supporter', 'Skeptic', 'Moderator', 'Reporter'],
-    ja: ['賛成派', '懐疑派', '司会者', 'レポーター']
+  const castByLang: Record<string, StanceCastMember[]> = {
+    ko: [
+      { id: 'S1', displayName: '찬성파', role: 'supporter', stance: 'pro', goal: '주장을 옹호함', tone: '열정적', forbidden: ['invent_facts', 'defamation', 'explicit_content'] },
+      { id: 'S2', displayName: '회의론자', role: 'skeptic', stance: 'con', goal: '가정에 의문 제기', tone: '분석적', forbidden: ['invent_facts', 'defamation', 'explicit_content'] },
+      { id: 'S3', displayName: '진행자', role: 'moderator', stance: 'neutral', goal: '논의 균형 유지', tone: '차분함', forbidden: ['invent_facts', 'defamation', 'explicit_content'] },
+      { id: 'S4', displayName: '기자', role: 'reporter', stance: 'neutral', goal: '팩트 객관적 전달', tone: '전문적', forbidden: ['invent_facts', 'defamation', 'explicit_content'] }
+    ],
+    en: [
+      { id: 'S1', displayName: 'Supporter', role: 'supporter', stance: 'pro', goal: 'Defend the main position', tone: 'passionate', forbidden: ['invent_facts', 'defamation', 'explicit_content'] },
+      { id: 'S2', displayName: 'Skeptic', role: 'skeptic', stance: 'con', goal: 'Challenge assumptions', tone: 'analytical', forbidden: ['invent_facts', 'defamation', 'explicit_content'] },
+      { id: 'S3', displayName: 'Moderator', role: 'moderator', stance: 'neutral', goal: 'Keep discussion balanced', tone: 'calm', forbidden: ['invent_facts', 'defamation', 'explicit_content'] },
+      { id: 'S4', displayName: 'Reporter', role: 'reporter', stance: 'neutral', goal: 'Present facts objectively', tone: 'professional', forbidden: ['invent_facts', 'defamation', 'explicit_content'] }
+    ],
+    ja: [
+      { id: 'S1', displayName: '賛成派', role: 'supporter', stance: 'pro', goal: '主張を擁護', tone: '情熱的', forbidden: ['invent_facts', 'defamation', 'explicit_content'] },
+      { id: 'S2', displayName: '懐疑派', role: 'skeptic', stance: 'con', goal: '仮定に疑問', tone: '分析的', forbidden: ['invent_facts', 'defamation', 'explicit_content'] },
+      { id: 'S3', displayName: '司会者', role: 'moderator', stance: 'neutral', goal: '議論のバランス維持', tone: '冷静', forbidden: ['invent_facts', 'defamation', 'explicit_content'] },
+      { id: 'S4', displayName: 'レポーター', role: 'reporter', stance: 'neutral', goal: '事実を客観的に伝達', tone: 'プロフェッショナル', forbidden: ['invent_facts', 'defamation', 'explicit_content'] }
+    ]
   };
-  const names = namesByLang[language] || namesByLang['en'];
   
   return {
     language,
-    cast: [
-      { id: 'S1', displayName: names[0], role: 'supporter', stance: 'pro', goal: 'Defend the main position', tone: 'passionate', forbidden: ['invent_facts', 'defamation', 'explicit_content'] },
-      { id: 'S2', displayName: names[1], role: 'skeptic', stance: 'con', goal: 'Challenge assumptions', tone: 'analytical', forbidden: ['invent_facts', 'defamation', 'explicit_content'] },
-      { id: 'S3', displayName: names[2], role: 'moderator', stance: 'neutral', goal: 'Keep discussion balanced', tone: 'calm', forbidden: ['invent_facts', 'defamation', 'explicit_content'] },
-      { id: 'S4', displayName: names[3], role: 'reporter', stance: 'neutral', goal: 'Present facts objectively', tone: 'professional', forbidden: ['invent_facts', 'defamation', 'explicit_content'] }
-    ]
+    cast: castByLang[language] || castByLang['en']
   };
 }
 
