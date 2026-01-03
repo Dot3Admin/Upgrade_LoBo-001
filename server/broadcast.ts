@@ -6,6 +6,14 @@ export interface SSEClient {
   lastEventId: number;
 }
 
+// 🔐 V60.6: clients=0 시 Watch 자동 취소 콜백 (순환 참조 방지)
+type WatchCancelCallback = (groupChatId: number) => void;
+let onNoClientsWatchCancel: WatchCancelCallback | null = null;
+
+export function registerWatchCancelCallback(callback: WatchCancelCallback) {
+  onNoClientsWatchCancel = callback;
+}
+
 export interface BroadcastEvent {
   id: number;
   type: string;
@@ -89,6 +97,17 @@ export function broadcastWithEventId(eventType: string, eventData: any, uniqueKe
     console.log(`[✅ BROADCAST SUCCESS] eventId=${eventId}, type=${eventType}, clients=${successCount}`);
   } else {
     console.log(`[❌ BROADCAST FAILED] eventId=${eventId}, type=${eventType}, no active clients`);
+    
+    // 🔐 V60.6: clients=0이고 Watch 관련 이벤트면 자동 취소
+    if (onNoClientsWatchCancel && uniqueKey) {
+      // uniqueKey 형식: group_chat_status_{groupChatId}_watch_script_ready_...
+      const watchMatch = uniqueKey.match(/group_chat_status_(\d+)_watch/);
+      if (watchMatch) {
+        const groupChatId = parseInt(watchMatch[1], 10);
+        console.log(`[WATCH_AUTO_CANCEL_NO_CLIENTS] groupChatId=${groupChatId} - 클라이언트 없음, Watch 자동 취소`);
+        onNoClientsWatchCancel(groupChatId);
+      }
+    }
   }
   
   return eventId;

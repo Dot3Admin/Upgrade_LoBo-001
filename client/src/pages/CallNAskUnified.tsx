@@ -1653,14 +1653,51 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const hasAutoPostedWatchModeRef = useRef<boolean>(false);
   
   // 🎬 V59.0: Watch Loop 중단 함수 (사용자 개입 시 호출)
-  const stopWatchLoop = useCallback(() => {
-    console.log('[WATCH] stopWatchLoop called');
+  // 🔐 V60.6: 서버에 Watch 취소 요청 추가 (대화방 격리 강화)
+  const stopWatchLoop = useCallback(async (options?: { groupChatIdToCancel?: number }) => {
+    const targetGroupChatId = options?.groupChatIdToCancel || groupChatIdRef.current;
+    console.log(`[WATCH] stopWatchLoop called - groupChatId=${targetGroupChatId}`);
+    
+    // 1. 클라이언트 타이머 정리
     watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
     watchModeSchedulerRef.current = [];
     setWatchState('stopped');
     watchStateRef.current = 'stopped';
     setTypingState({ speakerIds: [], speakerLabels: [], visible: false });
-  }, []);
+    
+    // 2. 서버에 Watch 취소 요청 (groupChatId가 있을 때만)
+    if (targetGroupChatId) {
+      const cancelServerWatch = async (retry = 0): Promise<void> => {
+        try {
+          const response = await fetch('/api/watch/cancel', {
+            method: 'POST',
+            headers: { 
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${guestToken}`
+            },
+            body: JSON.stringify({ groupChatId: targetGroupChatId })
+          });
+          if (response.ok) {
+            console.log(`[WATCH_CANCEL_API] Success: groupChatId=${targetGroupChatId}`);
+          } else if (retry < 1) {
+            console.log(`[WATCH_CANCEL_API] Retry 1: groupChatId=${targetGroupChatId}`);
+            await cancelServerWatch(retry + 1);
+          } else {
+            console.error(`[WATCH_CANCEL_API] Failed after retry: groupChatId=${targetGroupChatId}`);
+          }
+        } catch (error) {
+          if (retry < 1) {
+            console.log(`[WATCH_CANCEL_API] Error, retry 1: groupChatId=${targetGroupChatId}`, error);
+            await cancelServerWatch(retry + 1);
+          } else {
+            console.error(`[WATCH_CANCEL_API] Failed after retry: groupChatId=${targetGroupChatId}`, error);
+          }
+        }
+      };
+      // 비동기로 실행하되 실패해도 UI 블로킹 없음
+      cancelServerWatch().catch(() => {});
+    }
+  }, [guestToken]);
   
   useEffect(() => {
     const handleWatchMode = (e: CustomEvent<{
@@ -2876,10 +2913,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const resetSessionForNewQuestion = async (): Promise<void> => {
     console.log('[🔄 Step 205] resetSessionForNewQuestion called - clearing session for new question');
     
-    // 0. Watch Mode 정리 (대화방 격리 유지)
-    if (watchStateRef.current === 'running') {
-      console.log('[🔄 Step 205] Stopping Watch Mode for chat room isolation');
-      stopWatchLoop();
+    // 0. 🔐 V60.6: Watch Mode 정리 + 서버 취소 (대화방 격리 강화)
+    // 이전 groupChatId 저장 후 서버에 취소 요청
+    const oldGroupChatId = groupChatIdRef.current;
+    if (watchStateRef.current === 'running' || oldGroupChatId) {
+      console.log(`[🔄 Step 205] Stopping Watch Mode for chat room isolation - oldGroupChatId=${oldGroupChatId}`);
+      await stopWatchLoop({ groupChatIdToCancel: oldGroupChatId });
     }
     setWatchState('idle');
     
@@ -2951,10 +2990,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🏠 Step 123: 홈으로 돌아가기 핸들러 - 즉시 모든 상태 초기화
   const handleGoHome = () => {
     console.log('[🏠 Step 123] handleGoHome called - switching to HOME mode');
-    // 0. Watch Mode 정리 (대화방 격리 유지)
-    if (watchStateRef.current === 'running') {
-      console.log('[🏠 Step 123] Stopping Watch Mode for chat room isolation');
-      stopWatchLoop();
+    // 0. 🔐 V60.6: Watch Mode 정리 + 서버 취소 (대화방 격리 강화)
+    // 이전 groupChatId 저장 후 서버에 취소 요청
+    const oldGroupChatId = groupChatIdRef.current;
+    if (watchStateRef.current === 'running' || oldGroupChatId) {
+      console.log(`[🏠 Step 123] Stopping Watch Mode for chat room isolation - oldGroupChatId=${oldGroupChatId}`);
+      stopWatchLoop({ groupChatIdToCancel: oldGroupChatId });
     }
     setWatchState('idle');
     // 1. 즉시 화면 전환 (가장 먼저!)

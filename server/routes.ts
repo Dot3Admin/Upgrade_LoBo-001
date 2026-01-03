@@ -26,7 +26,7 @@ import {
 } from "./ai-services";
 import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
-import { sseClients, getNextEventId, broadcastGroupChatMessage, broadcastMessageSourcesUpdate, type SSEClient } from "./broadcast";
+import { sseClients, getNextEventId, broadcastGroupChatMessage, broadcastMessageSourcesUpdate, registerWatchCancelCallback, type SSEClient } from "./broadcast";
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
@@ -165,13 +165,34 @@ function cancelWatchRun(watchRunId: string): void {
   console.log(`[WATCH_CANCEL] watchRunId=${watchRunId}`);
 }
 
-// 🔐 V60.5: groupChatId 기반 Watch 취소 (새 세션 시작 시 호출)
+// 🔐 V60.6: groupChatId 기반 Watch 취소 (idempotent - 중복 호출 안전)
+// 새 세션 시작 시 또는 clients=0 자동 취소 시 호출
 function cancelWatchByGroupChatId(groupChatId: number): void {
+  // 이미 처리 중인지 체크 (중복 호출 방지)
+  const wasAlreadyCanceled = canceledGroupChatIds.has(groupChatId);
+  if (wasAlreadyCanceled) {
+    console.log(`[WATCH_CANCEL_BY_GROUPCHAT] groupChatId=${groupChatId} - 이미 취소됨 (idempotent skip)`);
+    return;
+  }
+  
+  // 진행 중인 Watch 브로드캐스트를 중단시키기 위해 임시로 추가
   canceledGroupChatIds.add(groupChatId);
-  // 10분 후 자동 정리
-  setTimeout(() => canceledGroupChatIds.delete(groupChatId), WATCH_RUN_CANCEL_TTL_MS);
-  console.log(`[WATCH_CANCEL_BY_GROUPCHAT] groupChatId=${groupChatId} - 새 세션 시작으로 이전 Watch 폐기`);
+  
+  // Watch 상태 맵들 정리 (완벽한 대화방 격리)
+  watchModeTriggeredGuard.delete(groupChatId);
+  watchScriptCache.delete(groupChatId);
+  console.log(`[WATCH_CANCEL_BY_GROUPCHAT] groupChatId=${groupChatId} - Watch 상태 초기화 완료`);
+  
+  // 5초 후 canceledGroupChatIds에서 삭제 (새 Watch 시작 허용)
+  // 5초면 진행 중인 브로드캐스트 루프가 체크하기 충분한 시간
+  setTimeout(() => {
+    canceledGroupChatIds.delete(groupChatId);
+    console.log(`[WATCH_CANCEL_BY_GROUPCHAT] groupChatId=${groupChatId} - 취소 해제, 새 Watch 가능`);
+  }, 5000);
 }
+
+// 🔐 V60.6: broadcast.ts에 콜백 등록 (clients=0 시 자동 취소)
+registerWatchCancelCallback(cancelWatchByGroupChatId);
 
 // 🎭 CallNAsk Guest Token 관리 (DB 기반)
 const GUEST_TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24시간
@@ -1111,12 +1132,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // 🔐 V60.4: Watch Mode 취소 API - 클라이언트가 방 이동 시 호출
   app.post('/api/watch/cancel', (req, res) => {
-    const { watchRunId } = req.body;
-    if (!watchRunId || typeof watchRunId !== 'string') {
-      return res.status(400).json({ success: false, error: 'watchRunId required' });
+    const { watchRunId, groupChatId } = req.body;
+    
+    // groupChatId로 취소 (우선)
+    if (groupChatId && typeof groupChatId === 'number') {
+      cancelWatchByGroupChatId(groupChatId);
+      // watchModeTriggeredGuard에서도 제거하여 재실행 가능하게
+      watchModeTriggeredGuard.delete(groupChatId);
+      // watchScriptCache에서도 제거
+      watchScriptCache.delete(groupChatId);
+      console.log(`[WATCH_CANCEL_API] groupChatId=${groupChatId} - 모든 Watch 상태 정리 완료`);
+      return res.json({ success: true, groupChatId, canceled: true });
     }
-    cancelWatchRun(watchRunId);
-    res.json({ success: true, watchRunId });
+    
+    // watchRunId로 취소 (레거시 지원)
+    if (watchRunId && typeof watchRunId === 'string') {
+      cancelWatchRun(watchRunId);
+      return res.json({ success: true, watchRunId });
+    }
+    
+    return res.status(400).json({ success: false, error: 'groupChatId (number) or watchRunId (string) required' });
   });
 
   // 🏥 Health Check API - 프로덕션 DB 연결 상태 확인
