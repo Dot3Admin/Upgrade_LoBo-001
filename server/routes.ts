@@ -204,6 +204,100 @@ function cancelWatchByGroupChatId(groupChatId: number): void {
 // 🔐 V60.6: broadcast.ts에 콜백 등록 (clients=0 시 자동 취소)
 registerWatchCancelCallback(cancelWatchByGroupChatId);
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// 🎯 V60.8: Watch Lease 시스템 - 세션 기반 대화방 격리 (SSE 전역 카운트 대체)
+// ═══════════════════════════════════════════════════════════════════════════════
+interface WatchLease {
+  groupChatId: number;
+  leaseId: string;
+  issuedAt: number;
+}
+// 세션 키 → 활성 Lease (guestSessionId 또는 userId 사용)
+const activeLeaseBySession = new Map<string, WatchLease>();
+const WATCH_LEASE_TTL_MS = 10 * 60 * 1000; // 10분 TTL
+
+// 🎯 새 lease 발급 (Watch 시작 시 호출)
+function issueWatchLease(sessionId: string, groupChatId: number): string {
+  const leaseId = `lease_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  const lease: WatchLease = { groupChatId, leaseId, issuedAt: Date.now() };
+  
+  // 기존 lease가 있으면 덮어쓰기 (이전 Watch는 자동 무효화)
+  const oldLease = activeLeaseBySession.get(sessionId);
+  if (oldLease) {
+    console.log(`[WATCH_LEASE_REPLACE] sessionId=${sessionId} oldGroupChatId=${oldLease.groupChatId} → newGroupChatId=${groupChatId}`);
+  }
+  
+  activeLeaseBySession.set(sessionId, lease);
+  
+  // TTL 후 자동 정리
+  setTimeout(() => {
+    const currentLease = activeLeaseBySession.get(sessionId);
+    if (currentLease && currentLease.leaseId === leaseId) {
+      activeLeaseBySession.delete(sessionId);
+      console.log(`[WATCH_LEASE_EXPIRED] sessionId=${sessionId} leaseId=${leaseId}`);
+    }
+  }, WATCH_LEASE_TTL_MS);
+  
+  console.log(`[WATCH_LEASE_ISSUED] sessionId=${sessionId} groupChatId=${groupChatId} leaseId=${leaseId}`);
+  return leaseId;
+}
+
+// 🎯 lease 유효성 검사 (Watch 루프 체크포인트에서 호출)
+function isLeaseValid(sessionId: string, groupChatId: number, leaseId: string): boolean {
+  const currentLease = activeLeaseBySession.get(sessionId);
+  if (!currentLease) {
+    console.log(`[WATCH_LEASE_INVALID] sessionId=${sessionId} - no active lease`);
+    return false;
+  }
+  if (currentLease.groupChatId !== groupChatId) {
+    console.log(`[WATCH_LEASE_INVALID] sessionId=${sessionId} - groupChatId mismatch: current=${currentLease.groupChatId}, expected=${groupChatId}`);
+    return false;
+  }
+  if (currentLease.leaseId !== leaseId) {
+    console.log(`[WATCH_LEASE_INVALID] sessionId=${sessionId} - leaseId mismatch: current=${currentLease.leaseId}, expected=${leaseId}`);
+    return false;
+  }
+  return true;
+}
+
+// 🎯 lease 명시적 무효화 (새 질문/리셋 시 호출)
+function invalidateWatchLease(sessionId: string): void {
+  const oldLease = activeLeaseBySession.get(sessionId);
+  if (oldLease) {
+    activeLeaseBySession.delete(sessionId);
+    console.log(`[WATCH_LEASE_INVALIDATED] sessionId=${sessionId} oldGroupChatId=${oldLease.groupChatId}`);
+  }
+}
+
+// 🎯 세션 ID 추출 헬퍼 (guestToken에서 guestSessionId 조회 또는 userId 사용)
+async function getSessionIdForLease(guestToken: string | null, userId: number | null): Promise<string> {
+  // 1. Guest 세션이면 guestToken 기반 세션 ID 사용
+  if (guestToken) {
+    // DB에서 guestSessionId 조회 (guestSessions.token 컬럼 사용)
+    try {
+      const session = await db.select({ id: guestSessions.id })
+        .from(guestSessions)
+        .where(eq(guestSessions.token, guestToken))
+        .limit(1);
+      if (session.length > 0) {
+        return `guest_${session[0].id}`;
+      }
+    } catch (e) {
+      // DB 조회 실패 시 fallback
+    }
+    // fallback: guestToken 자체를 세션 키로 사용
+    return `token_${guestToken}`;
+  }
+  
+  // 2. 로그인 사용자면 userId 사용
+  if (userId) {
+    return `user_${userId}`;
+  }
+  
+  // 3. 익명 (세션 없음) - Watch 시작 불가
+  return '';
+}
+
 // 🎭 CallNAsk Guest Token 관리 (DB 기반)
 const GUEST_TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24시간
 
@@ -6506,19 +6600,22 @@ export async function setupDocumentFix(app: Express) {
               const watchTraceId = `WATCH_${Date.now()}_${fixedGroupChatId}`;
               const watchRunId = `${fixedGroupChatId}:${watchTraceId}`; // 🔐 V60.4: 취소 토큰용 ID
               
-              // 🔐 V60.7: Watch 시작 전 active client 확인 (clients=0이면 LLM 호출도 안 함)
-              const clientCountAtStart = getSseClientCount();
-              if (clientCountAtStart === 0) {
-                console.log(`[WATCH_SKIP_NO_CLIENTS] groupChatId=${fixedGroupChatId} - clients=0, Watch 생성 생략`);
+              // 🎯 V60.8: Watch Lease 시스템 - 세션 기반 대화방 격리
+              const watchSessionId = await getSessionIdForLease(guestToken || null, null);
+              if (!watchSessionId) {
+                console.log(`[WATCH_SKIP_NO_SESSION] groupChatId=${fixedGroupChatId} - 세션 없음, Watch 생성 생략`);
               } else if (watchModeTriggeredGuard.has(fixedGroupChatId)) {
                 // 🛡️ V59.0: 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
                 console.log(`[WATCH] skipped TRACE_ID=${watchTraceId} - already triggered for groupChatId=${fixedGroupChatId}`);
               } else {
+                // 🎯 V60.8: Lease 발급 (기존 lease는 자동 무효화)
+                const watchLeaseId = issueWatchLease(watchSessionId, fixedGroupChatId);
+                
                 watchModeTriggeredGuard.add(fixedGroupChatId);
                 // 5분 후 guard 해제 (watchScriptCache TTL과 동일)
                 setTimeout(() => watchModeTriggeredGuard.delete(fixedGroupChatId), WATCH_SCRIPT_TTL_MS);
                 
-                console.log(`[WATCH_START] groupChatId=${fixedGroupChatId} traceId=${watchTraceId} watchRunId=${watchRunId} clients=${clientCountAtStart}`);
+                console.log(`[WATCH_START] groupChatId=${fixedGroupChatId} traceId=${watchTraceId} watchRunId=${watchRunId} sessionId=${watchSessionId} leaseId=${watchLeaseId}`);
               
               (async () => {
                 try {
@@ -6574,10 +6671,14 @@ export async function setupDocumentFix(app: Express) {
                   
                   console.log(`[WATCH] postprocess_done TRACE_ID=${watchTraceId} mode=watch speakers=${debugInfo.speakers} turns=${finalTotalTurns}`);
                   
-                  // 🔐 V60.7: DB 저장 전 client count + 취소 체크 (clients=0이면 저장도 안 함)
-                  const clientsBeforeDbSave = getSseClientCount();
-                  if (clientsBeforeDbSave === 0 || isGroupChatCanceled(fixedGroupChatId)) {
-                    console.log(`[WATCH_ABORT_NO_CLIENTS] groupChatId=${fixedGroupChatId} clients=${clientsBeforeDbSave} canceled=${isGroupChatCanceled(fixedGroupChatId)} - DB 저장 생략`);
+                  // 🎯 V60.8: DB 저장 전 lease 유효성 검사 (세션 기반 대화방 격리)
+                  if (!isLeaseValid(watchSessionId, fixedGroupChatId, watchLeaseId)) {
+                    console.log(`[WATCH_LEASE_INVALID_ABORT] groupChatId=${fixedGroupChatId} sessionId=${watchSessionId} - DB 저장 생략 (lease 무효화됨)`);
+                    return;
+                  }
+                  // 기존 취소 체크도 유지 (이중 안전장치)
+                  if (isGroupChatCanceled(fixedGroupChatId)) {
+                    console.log(`[WATCH_CANCELED_BY_GROUPCHAT] groupChatId=${fixedGroupChatId} - DB 저장 생략`);
                     return;
                   }
                   
@@ -6601,22 +6702,14 @@ export async function setupDocumentFix(app: Express) {
                     .where(eq(groupChats.id, fixedGroupChatId));
                   console.log(`[WATCH] saved_to_db TRACE_ID=${watchTraceId} groupChatId=${fixedGroupChatId} [FIXED]`);
                   
-                  // 🔐 V60.4: 브로드캐스트 전 취소 체크
-                  if (isWatchRunCanceled(watchRunId)) {
-                    console.log(`[WATCH_CANCELED] watchRunId=${watchRunId} - skipping broadcast`);
+                  // 🎯 V60.8: 브로드캐스트 전 lease 유효성 검사 (세션 기반 대화방 격리)
+                  if (!isLeaseValid(watchSessionId, fixedGroupChatId, watchLeaseId)) {
+                    console.log(`[WATCH_LEASE_INVALID_ABORT] groupChatId=${fixedGroupChatId} sessionId=${watchSessionId} - 브로드캐스트 생략 (lease 무효화됨)`);
                     return;
                   }
-                  
-                  // 🔐 V60.5: groupChatId 기반 취소 체크 (새 세션 시작으로 인한 폐기)
-                  if (isGroupChatCanceled(fixedGroupChatId)) {
-                    console.log(`[WATCH_CANCELED_BY_GROUPCHAT] groupChatId=${fixedGroupChatId} - 새 세션 시작으로 브로드캐스트 생략`);
-                    return;
-                  }
-                  
-                  // 🔐 V60.7: 브로드캐스트 전 client count 재확인 (clients=0이면 즉시 종료)
-                  const clientsBeforeBroadcast = getSseClientCount();
-                  if (clientsBeforeBroadcast === 0) {
-                    console.log(`[WATCH_ABORT_NO_CLIENTS] groupChatId=${fixedGroupChatId} - 브로드캐스트 전 clients=0, 즉시 종료`);
+                  // 기존 취소 체크도 유지 (이중 안전장치)
+                  if (isWatchRunCanceled(watchRunId) || isGroupChatCanceled(fixedGroupChatId)) {
+                    console.log(`[WATCH_CANCELED] groupChatId=${fixedGroupChatId} - 브로드캐스트 생략`);
                     return;
                   }
                   
@@ -8697,18 +8790,21 @@ export async function setupDocumentFix(app: Express) {
             const watchTraceId = `WATCH_VERDICT_${Date.now()}_${fixedGroupChatId}`;
             const watchRunId = `${fixedGroupChatId}:${watchTraceId}`; // 🔐 V60.4: 취소 토큰용 ID
             
-            // 🔐 V60.7: Watch 시작 전 active client 확인 (clients=0이면 LLM 호출도 안 함)
-            const clientCountAtStart2 = getSseClientCount();
-            if (clientCountAtStart2 === 0) {
-              console.log(`[WATCH_SKIP_NO_CLIENTS] groupChatId=${fixedGroupChatId} - clients=0, Watch 생성 생략 (VERDICT v2)`);
+            // 🎯 V60.8: Watch Lease 시스템 - 세션 기반 대화방 격리 (VERDICT v2)
+            const watchSessionId2 = await getSessionIdForLease(guestToken || null, null);
+            if (!watchSessionId2) {
+              console.log(`[WATCH_SKIP_NO_SESSION] groupChatId=${fixedGroupChatId} - 세션 없음, Watch 생성 생략 (VERDICT v2)`);
             } else if (watchModeTriggeredGuard.has(fixedGroupChatId)) {
               // 🛡️ 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
               console.log(`[WATCH] skipped TRACE_ID=${watchTraceId} - already triggered for groupChatId=${fixedGroupChatId}`);
             } else {
+              // 🎯 V60.8: Lease 발급 (기존 lease는 자동 무효화)
+              const watchLeaseId2 = issueWatchLease(watchSessionId2, fixedGroupChatId);
+              
               watchModeTriggeredGuard.add(fixedGroupChatId);
               setTimeout(() => watchModeTriggeredGuard.delete(fixedGroupChatId), WATCH_SCRIPT_TTL_MS);
               
-              console.log(`[WATCH_START] groupChatId=${fixedGroupChatId} traceId=${watchTraceId} watchRunId=${watchRunId} clients=${clientCountAtStart2}`);
+              console.log(`[WATCH_START] groupChatId=${fixedGroupChatId} traceId=${watchTraceId} watchRunId=${watchRunId} sessionId=${watchSessionId2} leaseId=${watchLeaseId2} (VERDICT v2)`);
               
               (async () => {
                 try {
@@ -8770,10 +8866,14 @@ export async function setupDocumentFix(app: Express) {
                   
                   console.log(`[WATCH] postprocess_done (VERDICT v2) TRACE_ID=${watchTraceId} mode=watch speakers=${debugInfo.speakers} turns=${finalTotalTurns}`);
                   
-                  // 🔐 V60.7: DB 저장 전 client count + 취소 체크 (clients=0이면 저장도 안 함)
-                  const clientsBeforeDbSave2 = getSseClientCount();
-                  if (clientsBeforeDbSave2 === 0 || isGroupChatCanceled(fixedGroupChatId)) {
-                    console.log(`[WATCH_ABORT_NO_CLIENTS] (VERDICT v2) groupChatId=${fixedGroupChatId} clients=${clientsBeforeDbSave2} - DB 저장 생략`);
+                  // 🎯 V60.8: DB 저장 전 lease 유효성 검사 (세션 기반 대화방 격리)
+                  if (!isLeaseValid(watchSessionId2, fixedGroupChatId, watchLeaseId2)) {
+                    console.log(`[WATCH_LEASE_INVALID_ABORT] (VERDICT v2) groupChatId=${fixedGroupChatId} sessionId=${watchSessionId2} - DB 저장 생략 (lease 무효화됨)`);
+                    return;
+                  }
+                  // 기존 취소 체크도 유지 (이중 안전장치)
+                  if (isGroupChatCanceled(fixedGroupChatId)) {
+                    console.log(`[WATCH_CANCELED_BY_GROUPCHAT] (VERDICT v2) groupChatId=${fixedGroupChatId} - DB 저장 생략`);
                     return;
                   }
                   
@@ -8797,22 +8897,14 @@ export async function setupDocumentFix(app: Express) {
                     .where(eq(groupChats.id, fixedGroupChatId));
                   console.log(`[WATCH] saved_to_db (VERDICT v2) TRACE_ID=${watchTraceId} groupChatId=${fixedGroupChatId} [FIXED]`);
                   
-                  // 🔐 V60.4: 브로드캐스트 전 취소 체크
-                  if (isWatchRunCanceled(watchRunId)) {
-                    console.log(`[WATCH_CANCELED] watchRunId=${watchRunId} - skipping broadcast`);
+                  // 🎯 V60.8: 브로드캐스트 전 lease 유효성 검사 (세션 기반 대화방 격리)
+                  if (!isLeaseValid(watchSessionId2, fixedGroupChatId, watchLeaseId2)) {
+                    console.log(`[WATCH_LEASE_INVALID_ABORT] (VERDICT v2) groupChatId=${fixedGroupChatId} sessionId=${watchSessionId2} - 브로드캐스트 생략 (lease 무효화됨)`);
                     return;
                   }
-                  
-                  // 🔐 V60.5: groupChatId 기반 취소 체크 (새 세션 시작으로 인한 폐기)
-                  if (isGroupChatCanceled(fixedGroupChatId)) {
-                    console.log(`[WATCH_CANCELED_BY_GROUPCHAT] (VERDICT v2) groupChatId=${fixedGroupChatId} - 새 세션 시작으로 브로드캐스트 생략`);
-                    return;
-                  }
-                  
-                  // 🔐 V60.7: 브로드캐스트 전 client count 재확인 (clients=0이면 즉시 종료)
-                  const clientsBeforeBroadcast2 = getSseClientCount();
-                  if (clientsBeforeBroadcast2 === 0) {
-                    console.log(`[WATCH_ABORT_NO_CLIENTS] (VERDICT v2) groupChatId=${fixedGroupChatId} - 브로드캐스트 전 clients=0, 즉시 종료`);
+                  // 기존 취소 체크도 유지 (이중 안전장치)
+                  if (isWatchRunCanceled(watchRunId) || isGroupChatCanceled(fixedGroupChatId)) {
+                    console.log(`[WATCH_CANCELED] (VERDICT v2) groupChatId=${fixedGroupChatId} - 브로드캐스트 생략`);
                     return;
                   }
                   
