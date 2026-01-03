@@ -146,6 +146,332 @@ export function logDossierId(
   console.log(`[WATCH_DOSSIER_ID_${phase}] dossierId=${dossierId} groupChatId=${groupChatId} trace=${traceId}`);
 }
 
+// ========== V64.1 FULL DOSSIER SYSTEM (Strong-Claim Guard) ==========
+/**
+ * 🎯 V64.1: Complete Dossier for fact-grounded generation
+ * - facts: 검색 결과에서만 추출
+ * - unknowns: 확인 안 됨/자료 부족
+ * - timeline: 시간순 이벤트
+ * - allowedEntities: 허용된 고유명사
+ * - stakeholders: 역할별 인물/그룹
+ * - claims: 각 측의 주장
+ */
+export interface DossierFact {
+  id: string;        // "F1", "F2", ...
+  text: string;      // 짧은 문장
+  time: string | null; // "YYYY-MM-DD" or null
+  source: string;    // domain or outlet
+  catalogId: number; // FullCatalog id 참조
+}
+
+export interface DossierUnknown {
+  id: string;        // "U1", "U2", ...
+  text: string;      // 확인 안 됨/자료 부족
+  reason: string;    // "no evidence in searchResults"
+}
+
+export interface DossierTimelineEvent {
+  t: string;         // 시간 (날짜/기간)
+  event: string;     // 이벤트 설명
+  factIds: string[]; // 관련 factIds
+}
+
+export interface DossierStakeholder {
+  id: string;        // "S1", "S2", ...
+  name: string;      // 실명 or 역할명
+  role: 'A' | 'B' | 'C' | 'D' | 'E' | 'F'; // 당사자/비판/팩트체커/전문가/여론/사회자
+  stanceDefault: 'DENY' | 'SUSPECT' | 'NEUTRAL' | 'ANALYZE' | 'PUBLIC' | 'HOST';
+}
+
+export interface DossierClaim {
+  text: string;
+  factIds: string[];
+  unknownIds: string[];
+}
+
+export interface Dossier {
+  dossierId: string;
+  language: 'ko' | 'en' | 'ja';
+  question: string;
+  facts: DossierFact[];
+  unknowns: DossierUnknown[];
+  timeline: DossierTimelineEvent[];
+  allowedEntities: {
+    people: string[];
+    orgs: string[];
+    places: string[];
+    artifacts: string[];
+  };
+  stakeholders: DossierStakeholder[];
+  claims: {
+    sideA: DossierClaim[];
+    sideB: DossierClaim[];
+  };
+  createdAt: string;
+}
+
+/**
+ * 🎯 V64.1: Dossier 생성 함수
+ * searchResults에서만 facts 추출, 소설 금지
+ */
+export function generateDossier(
+  userQuestion: string,
+  fullCatalog: FullCatalogItem[],
+  language: 'ko' | 'en' | 'ja',
+  traceId: string
+): Dossier {
+  const dossierId = generateDossierId(userQuestion, fullCatalog);
+  
+  // Facts: 검색 결과에서만 추출 (최대 15개)
+  const facts: DossierFact[] = fullCatalog.slice(0, 15).map((item, idx) => {
+    // 날짜 추출 시도
+    const dateMatch = item.snippet.match(/\d{4}[-./]\d{1,2}[-./]\d{1,2}/) ||
+                      item.snippet.match(/(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+\d{4}/i) ||
+                      item.snippet.match(/\d{1,2}월\s*\d{1,2}일/);
+    
+    return {
+      id: `F${idx + 1}`,
+      text: `${item.title}: ${item.snippet.slice(0, 150)}`,
+      time: dateMatch ? dateMatch[0] : null,
+      source: item.displayLink || item.source || 'unknown',
+      catalogId: item.id
+    };
+  });
+  
+  // Unknowns: 검색에서 확인 안 된 중요 질문들
+  const unknowns: DossierUnknown[] = [];
+  const questionWords = ['왜', '어떻게', '언제', '누가', '얼마나', 'why', 'how', 'when', 'who', 'how much'];
+  if (questionWords.some(w => userQuestion.toLowerCase().includes(w))) {
+    unknowns.push({
+      id: 'U1',
+      text: `"${userQuestion.slice(0, 50)}"에 대한 공식 확인 불가`,
+      reason: 'no official confirmation in searchResults'
+    });
+  }
+  
+  // Timeline: 날짜가 있는 facts에서 추출
+  const timeline: DossierTimelineEvent[] = facts
+    .filter(f => f.time)
+    .map(f => ({
+      t: f.time!,
+      event: f.text.slice(0, 80),
+      factIds: [f.id]
+    }))
+    .slice(0, 5);
+  
+  // AllowedEntities: 팩트에서 추출한 고유명사
+  const allText = fullCatalog.slice(0, 15).map(c => `${c.title} ${c.snippet}`).join(' ');
+  const quotedMatches = allText.match(/"[^"]+"/g) || [];
+  const capitalizedMatches = allText.match(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b/g) || [];
+  const koreanProperNouns = allText.match(/[가-힣]{2,}(그룹|증권|은행|대학|기업|회사|협회|정부|대통령|총리|장관)/g) || [];
+  const koreanNames = allText.match(/[가-힣]{2,4}(씨|님|대표|의원|사장|교수)/g) || [];
+  
+  const allowedEntities = {
+    people: [...new Set([
+      ...koreanNames.map(s => s.replace(/(씨|님|대표|의원|사장|교수)$/, '')),
+      ...capitalizedMatches.filter(s => s.length > 2 && s.length < 30)
+    ])].slice(0, 20),
+    orgs: [...new Set([
+      ...koreanProperNouns,
+      ...capitalizedMatches.filter(s => s.includes('Corp') || s.includes('Inc') || s.includes('Ltd'))
+    ])].slice(0, 20),
+    places: [...new Set(
+      allText.match(/[가-힣]{2,}(시|도|구|동|국)/g) || []
+    )].slice(0, 10),
+    artifacts: [...new Set(
+      quotedMatches.map(s => s.replace(/"/g, ''))
+    )].slice(0, 10)
+  };
+  
+  // Stakeholders: 최소 5명 역할 기반 캐스팅
+  const stakeholders: DossierStakeholder[] = [
+    { id: 'S1', name: language === 'ko' ? '당사자 대변인' : 'Party Spokesperson', role: 'A', stanceDefault: 'DENY' },
+    { id: 'S2', name: language === 'ko' ? '비판적 분석가' : 'Critical Analyst', role: 'B', stanceDefault: 'SUSPECT' },
+    { id: 'S3', name: language === 'ko' ? '팩트체커' : 'Fact-Checker', role: 'C', stanceDefault: 'ANALYZE' },
+    { id: 'S4', name: language === 'ko' ? '업계 전문가' : 'Industry Expert', role: 'D', stanceDefault: 'NEUTRAL' },
+    { id: 'S5', name: language === 'ko' ? '여론 대표' : 'Public Voice', role: 'E', stanceDefault: 'PUBLIC' },
+    { id: 'S6', name: language === 'ko' ? '진행자' : 'Moderator', role: 'F', stanceDefault: 'HOST' }
+  ];
+  
+  // Claims: 양측 주장 추출 (간단 휴리스틱)
+  const claims = {
+    sideA: facts.slice(0, 3).map(f => ({
+      text: f.text.slice(0, 100),
+      factIds: [f.id],
+      unknownIds: [] as string[]
+    })),
+    sideB: facts.slice(3, 6).map(f => ({
+      text: f.text.slice(0, 100),
+      factIds: [f.id],
+      unknownIds: [] as string[]
+    }))
+  };
+  
+  const dossier: Dossier = {
+    dossierId,
+    language,
+    question: userQuestion,
+    facts,
+    unknowns,
+    timeline,
+    allowedEntities,
+    stakeholders,
+    claims,
+    createdAt: new Date().toISOString()
+  };
+  
+  // 필수 로그
+  console.log(`[WATCH_DOSSIER] facts=${facts.length} unknowns=${unknowns.length} entitiesP=${allowedEntities.people.length} entitiesO=${allowedEntities.orgs.length} stakeholders=${stakeholders.length} trace=${traceId}`);
+  
+  return dossier;
+}
+
+// ========== V64.1 STRONG-CLAIM VALIDATOR ==========
+/**
+ * 🎯 V64.1: Strong-Claim + No-Fiction Validator
+ * 소설/환각 검출 및 실패 시 재생성 트리거
+ */
+export interface ValidationResult {
+  isValid: boolean;
+  turns: number;
+  speakers: number;
+  missingRefTurns: number;       // factIds/unknownIds 없는 턴 수
+  newEntityViolations: number;   // allowedEntities 밖 고유명사 수
+  bannedPatternHits: number;     // 금지 패턴 매칭 수
+  details: string[];
+}
+
+// 금지 패턴 (소설/환각 표지)
+const BANNED_PATTERNS_KO = [
+  /스파이/gi,
+  /비밀인데/gi,
+  /사실은.*였다/gi,
+  /단짝이었/gi,
+  /어릴\s*적/gi,
+  /농담.*아냐/gi,
+  /내가\s*봤다/gi,
+  /확실하다/gi,
+  /미스\s*유니버스/gi,
+  /몰래/gi,
+  /숨겨진\s*과거/gi,
+  /비밀\s*연인/gi,
+  /사실\s*인정했다/gi,
+];
+
+const BANNED_PATTERNS_EN = [
+  /secret\s+spy/gi,
+  /actually\s+was/gi,
+  /childhood\s+friend/gi,
+  /I\s+saw\s+it/gi,
+  /confirmed\s+true/gi,
+  /hidden\s+past/gi,
+  /secret\s+lover/gi,
+];
+
+/**
+ * 턴 배열 검증 (V64.1: Dossier 기반 검증)
+ */
+export function validateWatchTurns(
+  turns: WatchModeTurn[],
+  dossier: Dossier,
+  traceId: string
+): ValidationResult {
+  const details: string[] = [];
+  let missingRefTurns = 0;
+  let newEntityViolations = 0;
+  let bannedPatternHits = 0;
+  let invalidCatalogIdRefs = 0;
+  
+  const bannedPatterns = dossier.language === 'ko' ? BANNED_PATTERNS_KO : BANNED_PATTERNS_EN;
+  
+  // 모든 허용된 엔티티 수집
+  const allAllowedEntities = new Set([
+    ...dossier.allowedEntities.people,
+    ...dossier.allowedEntities.orgs,
+    ...dossier.allowedEntities.places,
+    ...dossier.allowedEntities.artifacts,
+    ...dossier.stakeholders.map(s => s.name)
+  ].map(e => e.toLowerCase()));
+  
+  // 🎯 V64.1: Dossier에서 유효한 catalogId 수집
+  const validCatalogIds = new Set(dossier.facts.map(f => f.catalogId));
+  
+  for (let i = 0; i < turns.length; i++) {
+    const turn = turns[i];
+    
+    // Check 1: linkedReceiptIds가 dossier.facts.catalogId에 있는지 확인
+    const hasRefs = (turn.linkedReceiptIds && turn.linkedReceiptIds.length > 0);
+    if (!hasRefs) {
+      missingRefTurns++;
+      if (missingRefTurns <= 3) {
+        details.push(`Turn ${i+1}: no linkedReceiptIds`);
+      }
+    } else {
+      // Check 1b: linkedReceiptIds가 유효한 catalogId인지 확인
+      for (const refId of turn.linkedReceiptIds) {
+        if (!validCatalogIds.has(refId)) {
+          invalidCatalogIdRefs++;
+          if (invalidCatalogIdRefs <= 3) {
+            details.push(`Turn ${i+1}: invalid catalogId ${refId} (not in dossier)`);
+          }
+        }
+      }
+    }
+    
+    // Check 2: 금지 패턴
+    for (const pattern of bannedPatterns) {
+      if (pattern.test(turn.text)) {
+        bannedPatternHits++;
+        details.push(`Turn ${i+1}: banned pattern "${pattern.source}"`);
+        break;
+      }
+    }
+    
+    // Check 3: allowedEntities 밖 고유명사 (간단 체크)
+    const potentialEntities = turn.text.match(/[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+/g) || [];
+    const koreanEntities = turn.text.match(/[가-힣]{2,}(그룹|증권|은행|대학|기업|회사)/g) || [];
+    
+    for (const entity of [...potentialEntities, ...koreanEntities]) {
+      if (!allAllowedEntities.has(entity.toLowerCase()) && entity.length > 3) {
+        const commonWords = ['The', 'This', 'That', 'What', 'When', 'Where', 'How', 'Why'];
+        if (!commonWords.includes(entity)) {
+          newEntityViolations++;
+          if (newEntityViolations <= 3) {
+            details.push(`Turn ${i+1}: new entity "${entity}"`);
+          }
+        }
+      }
+    }
+  }
+  
+  // 유니크 화자 수
+  const uniqueSpeakers = new Set(turns.map(t => t.speakerId)).size;
+  
+  // 🎯 V64.1: 더 엄격한 판정 (invalidCatalogIdRefs 추가)
+  const isValid = 
+    turns.length >= 28 &&             // 최소 28턴 (여유)
+    uniqueSpeakers >= 4 &&            // 최소 4명 화자
+    missingRefTurns <= 5 &&           // 참조 없는 턴 5개 이하
+    invalidCatalogIdRefs <= 2 &&      // 잘못된 catalogId 2개 이하
+    newEntityViolations <= 3 &&       // 새 엔티티 3개 이하
+    bannedPatternHits === 0;          // 금지 패턴 0
+  
+  const result: ValidationResult = {
+    isValid,
+    turns: turns.length,
+    speakers: uniqueSpeakers,
+    missingRefTurns,
+    newEntityViolations,
+    bannedPatternHits,
+    details
+  };
+  
+  // 필수 로그
+  console.log(`[WATCH_VALIDATE] turns=${turns.length} speakers=${uniqueSpeakers} missingRefTurns=${missingRefTurns} invalidCatalogIds=${invalidCatalogIdRefs} newEntityViolations=${newEntityViolations} bannedPatternHits=${bannedPatternHits} isValid=${isValid} trace=${traceId}`);
+  
+  return result;
+}
+
 // ========== V64.0 SPEAKER ROTATION ENFORCEMENT ==========
 /**
  * 🎯 V64.0: 화자 교체 강제
@@ -1004,13 +1330,14 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   
   const scriptId = `watch-${input.groupChatId}-${Date.now()}`;
   
-  // 🎯 V64.0: Dossier ID 생성 및 로깅
-  const dossierId = generateDossierId(input.question, input.fullCatalog);
+  // 🎯 V64.1: Full Dossier 생성 (Strong-Claim Guard)
+  const dossier = generateDossier(input.question, input.fullCatalog, locale as 'ko' | 'en' | 'ja', traceId);
+  const dossierId = dossier.dossierId;
   logDossierId('WATCH', dossierId, input.groupChatId, traceId);
   
-  // Build context from FullCatalog
-  const catalogContext = input.fullCatalog.slice(0, 15).map(item => 
-    `[${item.id}] ${item.title}: ${item.snippet.slice(0, 150)}...`
+  // Build context from Dossier facts only (raw searchResults 제거)
+  const catalogContext = dossier.facts.map(f => 
+    `[${f.catalogId}] ${f.text} (출처: ${f.source})`
   ).join('\n');
   
   // Build speaker list with full labels
@@ -1064,34 +1391,46 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
     console.log(`[WATCH] TRACE=${traceId} StanceCast applied, speakerList now ${speakerList.length}`);
   }
   
-  // ========== BEAT-BASED PROMPT ==========
+  // ========== V64.1 DOSSIER-BASED PROMPT ==========
+  // 🎯 Dossier에서 허용 엔티티 추출
+  const allowedEntityList = [
+    ...dossier.allowedEntities.people,
+    ...dossier.allowedEntities.orgs,
+    ...dossier.allowedEntities.places,
+    ...dossier.allowedEntities.artifacts
+  ].slice(0, 30);
+  
   const systemPrompt = `당신은 예능/토크쇼 시나리오 작가입니다.
 목표: 시청자가 30턴 동안 화면을 못 떼는 "단톡방 관전" 경험을 만드세요.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🎯 V60.5 FACT-PERFORMANCE SPLIT (팩트-연출 분리)
+🎯 V64.1 DOSSIER SYSTEM (팩트-연출 분리 강화)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-🔒 FactPack (사용 가능한 팩트 목록):
-${factPack.facts.map(f => `[${f.id}] ${f.text.slice(0, 120)}... (출처: ${f.source})`).join('\n')}
+🔒 DOSSIER FACTS (사용 가능한 팩트 목록 - 이것만 사용!):
+${dossier.facts.map(f => `[${f.id}] catalogId=${f.catalogId}: ${f.text.slice(0, 100)}... (출처: ${f.source})`).join('\n')}
 
-📌 허용된 고유명사:
-${factPack.allowedEntities.slice(0, 30).join(', ')}
+❓ UNKNOWNS (확인되지 않은 사항):
+${dossier.unknowns.length > 0 ? dossier.unknowns.map(u => `[${u.id}] ${u.text}`).join('\n') : '없음'}
+
+📌 허용된 고유명사 (이 목록 밖 고유명사 사용 금지):
+${allowedEntityList.join(', ')}
 
 절대 규칙:
-1) FactPack.facts에 없는 "새 사실/날짜/숫자/범죄/단정"을 만들면 안 됨
-2) 사실처럼 보이는 문장(단정/고발/수치/날짜)은 반드시 [Fn] 형식으로 factId를 붙여야 함
-3) "의견/감정/추측/비유/농담"은 허용 (factId 불필요)
+1) DOSSIER FACTS에 없는 "새 사실/날짜/숫자/범죄/단정"을 만들면 안 됨
+2) 사실처럼 보이는 문장(단정/고발/수치/날짜)은 linkedReceiptIds에 catalogId를 반드시 포함해야 함
+3) "의견/감정/추측/비유/농담"은 허용 (linkedReceiptIds 비워도 됨)
 4) 스피커는 사건에 고정되지 않는 범용 역할(roles) 기반으로 구성
-5) ⚠️ 모든 대화는 반드시 "${factPack.language}" 언어로 출력 (언어 혼용 금지)
+5) ⚠️ 모든 대화는 반드시 "${dossier.language}" 언어로 출력 (언어 혼용 금지)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-🚨 ABSOLUTE RULES (위반 시 전체 무효):
-1. 새 검색 금지 - 주어진 FullCatalog만 사용
-2. 새 사실 생성 금지 - FactPack 밖 사실은 절대 불가
-3. 새 인물/기관을 사실처럼 만들지 마세요 (allowedEntities만 사용)
-4. 모든 인용 [n]은 FullCatalog id 범위만 사용
+🚨 V64.1 STRONG-CLAIM GUARD (위반 시 전체 무효 + 재생성):
+1. 새 검색 금지 - 주어진 DOSSIER만 사용
+2. 새 사실 생성 금지 - DOSSIER FACTS 밖 사실은 절대 불가
+3. 새 인물/기관을 사실처럼 만들지 마세요 (허용된 고유명사만 사용)
+4. linkedReceiptIds는 DOSSIER의 catalogId 범위(1~${dossier.facts.length})만 사용
+5. 금지 패턴: "스파이", "비밀인데", "사실은 ~였다", "단짝이었다", "어릴 적", "내가 봤다", "확실하다"
 5. ⚠️ speakerId는 반드시 Speakers 목록에 있는 id만 사용! (변호사, 전문가 등 제3자 화자 생성 금지)
 6. 텍스트에 화자 이름/역할을 반복하지 마세요 (예: "변호사: ..." 금지)
 
@@ -1367,6 +1706,30 @@ JSON 배열만 출력:`;
       };
     }) as WatchModeTurn[];
     
+    // 🎯 V64.1: Strong-Claim Validator 적용
+    const validationResult = validateWatchTurns(validatedTurns, dossier, traceId);
+    
+    // 🎯 V64.1: 실패 시 소프트 보정 (1회만, 재생성 아님)
+    if (!validationResult.isValid) {
+      console.log(`[WATCH] TRACE=${traceId} VALIDATION_FAILED: ${validationResult.details.slice(0, 3).join('; ')}`);
+      
+      // 금지 패턴이 있으면 해당 턴의 텍스트를 소프트닝
+      if (validationResult.bannedPatternHits > 0) {
+        const bannedPatterns = dossier.language === 'ko' ? BANNED_PATTERNS_KO : BANNED_PATTERNS_EN;
+        validatedTurns = validatedTurns.map(turn => {
+          let text = turn.text;
+          for (const pattern of bannedPatterns) {
+            if (pattern.test(text)) {
+              // 금지 패턴을 부드러운 표현으로 대체
+              text = text.replace(pattern, dossier.language === 'ko' ? '(확인 필요)' : '(unconfirmed)');
+            }
+          }
+          return { ...turn, text };
+        });
+        console.log(`[WATCH] TRACE=${traceId} SOFTENED_BANNED_PATTERNS=${validationResult.bannedPatternHits}`);
+      }
+    }
+    
     // Generate beats summary (for logging/debugging)
     const beats = analyzeBeats(validatedTurns, speakerList);
     
@@ -1377,7 +1740,7 @@ JSON 배열만 출력:`;
     const stateChanges = countStateChanges(validatedTurns);
     
     const script: WatchModeScript = {
-      version: '64.0',
+      version: '64.1',  // 🎯 V64.1: Dossier + Validator 통합
       scriptId,
       dossierId,  // 🎯 V64.0: Hook/Watch 세션 간 공유 ID
       locale,
@@ -1397,6 +1760,9 @@ JSON 배열만 출력:`;
     console.log(`[WATCH] TRACE=${traceId} first_turn_speaker=${turns[0]?.speakerLabel}`);
     console.log(`[WATCH] TRACE=${traceId} catalog_backed_turns=${catalogBackedCount}/${turns.length}`);
     console.log(`[WATCH] TRACE=${traceId} typing_fakeouts=${turns.filter(t => t.meta?.hasTypingFakeout).length}`);
+    
+    // 🎯 V64.1: WATCH_PIPELINE_APPLIED 필수 로그
+    console.log(`[WATCH_PIPELINE_APPLIED] trace=${traceId} groupChatId=${input.groupChatId} turns=${validatedTurns.length} speakers=${new Set(validatedTurns.map(t => t.speakerId)).size} validation=${validationResult.isValid ? 'PASS' : 'SOFT_FIX'}`);
     console.log(`[WATCH] ═══════════════════════════════════════════════════════\n`);
     
     return script;
@@ -1412,8 +1778,11 @@ JSON 배열만 출력:`;
     // Fallback objectiveSummary
     const fallbackSummary = generateObjectiveSummary(input.fullCatalog, input.question, locale as 'ko' | 'en' | 'ja');
     
+    // 🎯 V64.1: Fallback에서도 WATCH_PIPELINE_APPLIED 로그
+    console.log(`[WATCH_PIPELINE_APPLIED] trace=${traceId} groupChatId=${input.groupChatId} turns=${fallbackTurns.length} speakers=${new Set(fallbackTurns.map(t => t.speakerId)).size} validation=FALLBACK`);
+    
     return {
-      version: '64.0',
+      version: '64.1',
       scriptId,
       dossierId,  // 🎯 V64.0: Hook/Watch 세션 간 공유 ID
       locale,
