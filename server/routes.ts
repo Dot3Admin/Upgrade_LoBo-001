@@ -8559,19 +8559,22 @@ export async function setupDocumentFix(app: Express) {
           // 🎬 V59.0: VERDICT v2용 Watch Mode 트리거 (비동기, 응답 차단 안 함)
           // SUMMON 서비스에서도 Watch Mode가 작동하도록 추가
           if (debateScenario.fullCatalog && debateScenario.fullCatalog.length > 0) {
-            const watchTraceId = `WATCH_VERDICT_${Date.now()}_${groupChat.id}`;
+            // 🔐 V60.4: groupChatId 격리 - 비동기 블록 시작 전에 고정 캡처
+            const fixedGroupChatId = groupChat.id;
+            const watchTraceId = `WATCH_VERDICT_${Date.now()}_${fixedGroupChatId}`;
             
             // 🛡️ 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
-            if (watchModeTriggeredGuard.has(groupChat.id)) {
-              console.log(`[WATCH] skipped TRACE_ID=${watchTraceId} - already triggered for groupChatId=${groupChat.id}`);
+            if (watchModeTriggeredGuard.has(fixedGroupChatId)) {
+              console.log(`[WATCH] skipped TRACE_ID=${watchTraceId} - already triggered for groupChatId=${fixedGroupChatId}`);
             } else {
-              watchModeTriggeredGuard.add(groupChat.id);
-              setTimeout(() => watchModeTriggeredGuard.delete(groupChat.id), WATCH_SCRIPT_TTL_MS);
+              watchModeTriggeredGuard.add(fixedGroupChatId);
+              setTimeout(() => watchModeTriggeredGuard.delete(fixedGroupChatId), WATCH_SCRIPT_TTL_MS);
               
-              console.log(`[WATCH] started (VERDICT v2) TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
+              console.log(`[WATCH] started (VERDICT v2) TRACE_ID=${watchTraceId} groupChatId=${fixedGroupChatId} [FIXED]`);
               
               (async () => {
                 try {
+                  // 🔐 V60.4: 비동기 블록 내에서 fixedGroupChatId만 사용 (groupChat.id 참조 금지)
                   const { generateWatchModeScript } = await import('./search/watchModeGenerator');
                   const { postProcessWatchMode } = await import('./services/summonDebateEngine');
                   
@@ -8610,10 +8613,10 @@ export async function setupDocumentFix(app: Express) {
                     fullCatalog: watchFullCatalog,
                     perspectives: watchPerspectives,
                     initialTurns,
-                    groupChatId: groupChat.id
+                    groupChatId: fixedGroupChatId // 🔐 V60.4: 고정된 groupChatId 사용
                   });
                   
-                  console.log(`[WATCH] script_ready (VERDICT v2) TRACE_ID=${watchTraceId} turns=${watchScript.totalTurns}`);
+                  console.log(`[WATCH] script_ready (VERDICT v2) TRACE_ID=${watchTraceId} turns=${watchScript.totalTurns} groupChatId=${fixedGroupChatId}`);
                   
                   // 🎬 V59.2: Watch Mode Post-Process Pipeline 적용 (핵심!)
                   const processedWatch = postProcessWatchMode(watchScript, {
@@ -8630,11 +8633,10 @@ export async function setupDocumentFix(app: Express) {
                   console.log(`[WATCH] postprocess_done (VERDICT v2) TRACE_ID=${watchTraceId} mode=watch speakers=${debugInfo.speakers} turns=${finalTotalTurns}`);
                   
                   // 🎬 V59.2: HTTP Fallback용 DB 저장 (기존 스키마 호환 + debug 추가)
-                  const existingMeta = (groupChat.metadata as any) || {};
+                  // 🔐 V60.4: fixedGroupChatId만 사용 (groupChat.id 참조 금지)
                   await db.update(groupChats)
                     .set({
                       metadata: {
-                        ...existingMeta,
                         watchScript: {
                           scriptId: watchScript.scriptId,
                           totalTurns: finalTotalTurns,
@@ -8646,11 +8648,12 @@ export async function setupDocumentFix(app: Express) {
                         }
                       }
                     })
-                    .where(eq(groupChats.id, groupChat.id));
-                  console.log(`[WATCH] saved_to_db (VERDICT v2) TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
+                    .where(eq(groupChats.id, fixedGroupChatId));
+                  console.log(`[WATCH] saved_to_db (VERDICT v2) TRACE_ID=${watchTraceId} groupChatId=${fixedGroupChatId} [FIXED]`);
                   
+                  // 🔐 V60.4: 브로드캐스트 전 안전장치 - fixedGroupChatId만 사용
                   // SSE: watch_script_ready (기존 스키마 호환 + mode/debug 추가)
-                  broadcastGroupChatStatus(groupChat.id, 'watch_script_ready', {
+                  broadcastGroupChatStatus(fixedGroupChatId, 'watch_script_ready', {
                     watchScript: {
                       scriptId: watchScript.scriptId,
                       totalTurns: finalTotalTurns,
@@ -8659,11 +8662,11 @@ export async function setupDocumentFix(app: Express) {
                       mode: 'watch',
                       debug: debugInfo,
                     },
-                    groupChatId: groupChat.id,
+                    groupChatId: fixedGroupChatId,
                     traceId: watchTraceId
                   });
                   
-                  console.log(`[WATCH] broadcast_sent (VERDICT v2) TRACE_ID=${watchTraceId} event=watch_script_ready mode=watch`);
+                  console.log(`[WATCH] broadcast_sent (VERDICT v2) TRACE_ID=${watchTraceId} event=watch_script_ready groupChatId=${fixedGroupChatId} [FIXED]`);
                   
                 } catch (watchModeError) {
                   console.error(`[WATCH] error (VERDICT v2) TRACE_ID=${watchTraceId}`, watchModeError);
