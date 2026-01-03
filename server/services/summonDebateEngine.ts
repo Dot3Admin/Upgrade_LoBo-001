@@ -65,15 +65,56 @@ const WATCH_MODE_CONFIG = {
   TARGET_TURNS: 30,
   MIN_SPEAKERS: 4,
   MAX_CONSECUTIVE_PAIR: 4,
+  MAX_SPEAKER_DOMINANCE: 0.40, // 40% 지배 방지
+  FACT_CHECKER_INTERVAL: 6, // 6턴마다 FACT_CHECKER 필수
+  EXTERNAL_INPUT_INTERVAL: [5, 7] as const, // 5-7턴마다 외부 입력
+  
   ACT_BOUNDARIES: { act1: [1, 10], act2: [11, 20], act3: [21, 30] } as const,
-  DRAMA_BEATS: {
-    act1: ['ignite', 'define'] as const,
-    act2: ['external', 'reframe', 'clash'] as const,
-    act3: ['split', 'conclusion', 'cliffhanger'] as const,
+  
+  // 🎭 Speaker Roles (동적 할당)
+  SPEAKER_ROLES: {
+    CORE: ['PROTAGONIST', 'ANTAGONIST', 'FACT_CHECKER', 'STRATEGIST'] as const,
+    OPTIONAL: ['INSIDER', 'MODERATOR'] as const,
   },
+  
+  // 🎯 Intent Tags (Progression Engine)
+  INTENT_TAGS: ['CLAIM', 'CHALLENGE', 'CLARIFY', 'SUMMARY', 'EVIDENCE', 'ACTION', 'SHIFT', 'AFTERSHOCK', 'HOOK'] as const,
+  
+  // 📋 Act별 Intent Recipe
+  ACT_RECIPES: {
+    act1: { CLAIM: 2, CHALLENGE: 2, CLARIFY: 2, SUMMARY: 2, SHIFT: 2 },
+    act2: { EVIDENCE: 3, SHIFT: 2, CHALLENGE: 2, ACTION: 2, SUMMARY: 1 },
+    act3: { AFTERSHOCK: 2, CHALLENGE: 2, ACTION: 2, SUMMARY: 2, HOOK: 2 },
+  } as const,
+  
+  // 📨 Message Types
   MESSAGE_TYPES: ['TEXT', 'LINK', 'TIMELINE', 'QUOTE', 'DM', 'MOD_NOTE'] as const,
-  EXTERNAL_INPUT_INTERVALS: [10, 20] as const,
+  
+  // ⌨️ Typing Indicator Config
+  TYPING: {
+    PULSE_ON_MS: [600, 1400] as const,
+    PULSE_OFF_MS: [250, 900] as const,
+    PULSES: [1, 4] as const,
+    JITTER_MS: [-120, 180] as const,
+    FALSE_START_PROB: 0.12,
+    OVERLAP_TYPING_PROB: 0.18,
+    MAX_CONTINUOUS_MS: 2500,
+    MAX_CONCURRENT_TYPERS: 2,
+  },
+  
+  // 🌍 Micro-reactions (언어별)
+  MICRO_REACTIONS: {
+    ko: ['...', '잠깐', '어', '음', '그래서', '아'],
+    en: ['...', 'wait', 'hmm', 'uh', 'so', 'ah'],
+    ja: ['...', '待って', 'えーと', 'うーん', 'そうだね', 'あ'],
+  },
 };
+
+// 🎭 Speaker Role Type
+type SpeakerRole = 'PROTAGONIST' | 'ANTAGONIST' | 'FACT_CHECKER' | 'STRATEGIST' | 'INSIDER' | 'MODERATOR';
+
+// 🎯 Intent Tag Type
+type IntentTag = 'CLAIM' | 'CHALLENGE' | 'CLARIFY' | 'SUMMARY' | 'EVIDENCE' | 'ACTION' | 'SHIFT' | 'AFTERSHOCK' | 'HOOK';
 
 // Backward compatibility aliases
 const V47_CONFIG = V49_CONFIG;
@@ -1564,10 +1605,16 @@ export interface SummonDialogueTurn {
   act?: 1 | 2 | 3;
   beatType?: 'ignite' | 'define' | 'external' | 'reframe' | 'clash' | 'split' | 'conclusion' | 'cliffhanger' | 'normal';
   messageType?: 'TEXT' | 'LINK' | 'TIMELINE' | 'QUOTE' | 'DM' | 'MOD_NOTE';
+  // 🎭 V59.1: Speaker Role & Intent Tag
+  role?: SpeakerRole;
+  intentTag?: IntentTag;
   meta?: {
     isInferred?: boolean;
     traceId?: string;
     typingDelayMs?: number;
+    // ⌨️ Typing pulse data
+    typingPulses?: number;
+    falseStart?: boolean;
   };
 }
 
@@ -2133,34 +2180,55 @@ Previous response FAILED turn count validation!
       console.log(`[🏓 V49.0 SUMMON] 연속 발언 방지 적용: ${beforeGuard}턴 → ${v49ValidatedDialogue.length}턴`);
     }
 
-    // 🎬 V59.1: Watch Mode 후처리 - 30턴 보장 + 4명 화자 + Act/beatType 적용 + 외부 입력 삽입
+    // 🎬 V59.1: Watch Mode 후처리 - 완전한 파이프라인
     let finalDialogue = v49ValidatedDialogue;
     if (watchMode) {
       console.log(`[🎬 SUMMON] TRACE=${traceId} WATCH_MODE_POSTPROCESS_START: ${finalDialogue.length} turns`);
       
-      // 정확히 30턴 보장 (부족 시 백필, 초과 시 trim)
+      // 1. 정확히 30턴 보장 (부족 시 백필, 초과 시 trim)
       finalDialogue = await ensure30TurnsForSummon(finalDialogue, validatedPersonas, language, traceId);
       
-      // 최소 4명 화자 강제 보장
+      // 2. 2명 화자 시 SYSTEM pseudo-speaker 삽입
+      finalDialogue = injectPseudoSpeakerForTwoPersons(finalDialogue, language, traceId);
+      
+      // 3. 최소 4명 화자 강제 보장 (synthetic fallback 포함)
       finalDialogue = ensureMinimumSpeakers(finalDialogue, validatedPersonas, language, traceId);
       
-      // 같은 쌍 4턴 연속 방지
+      // 4. 화자 지배 방지 (40% 초과 금지)
+      finalDialogue = enforceSpeakerDominanceLimit(finalDialogue, validatedPersonas, traceId);
+      
+      // 5. 같은 쌍 4턴 연속 방지
       finalDialogue = enforceNoPairRepetition(finalDialogue, validatedPersonas, traceId);
       
-      // Act 및 beatType 강제 적용
+      // 6. Speaker Role 동적 할당 (dialogue의 speakerId 기반)
+      const roleMap = assignSpeakerRoles(finalDialogue, traceId);
+      
+      // 7. Act 및 beatType 강제 적용
       finalDialogue = applyActAndBeatTypes(finalDialogue, traceId);
       
-      // 외부 입력 이벤트 삽입
-      finalDialogue = insertExternalInputEvents(finalDialogue, language, traceId);
+      // 8. Intent Tag 할당 (Act별 Recipe 기반)
+      finalDialogue = assignIntentTags(finalDialogue, traceId);
       
-      // 최종 30턴 확인 (화자 삽입으로 초과 가능)
+      // 9. Anti-Loop Guard (Intent 반복 방지 + FACT_CHECKER 간격)
+      finalDialogue = applyAntiLoopGuards(finalDialogue, roleMap, traceId, validatedPersonas);
+      
+      // 10. 외부 입력 삽입 (Act 경계 + 5-7턴 간격 통합)
+      finalDialogue = insertExternalInputEvents(finalDialogue, language, traceId);
+      finalDialogue = insertExternalInputsAtIntervals(finalDialogue, language, traceId);
+      
+      // 11. Typing 메타데이터 추가
+      finalDialogue = addTypingMetadata(finalDialogue, traceId);
+      
+      // 12. 최종 30턴 확인 (화자 삽입으로 초과 가능)
       if (finalDialogue.length > 30) {
         finalDialogue = finalDialogue.slice(0, 30);
         finalDialogue.forEach((t, idx) => { t.turn = idx + 1; });
       }
       
       const finalSpeakers = new Set(finalDialogue.map(t => t.speakerId)).size;
-      console.log(`[🎬 SUMMON] TRACE=${traceId} WATCH_MODE_POSTPROCESS_DONE: ${finalDialogue.length} turns, ${finalSpeakers} speakers`);
+      const finalRoles = new Set(finalDialogue.map(t => t.role).filter(Boolean)).size;
+      const finalIntents = new Set(finalDialogue.map(t => t.intentTag).filter(Boolean)).size;
+      console.log(`[🎬 SUMMON] TRACE=${traceId} WATCH_MODE_POSTPROCESS_DONE: ${finalDialogue.length} turns, ${finalSpeakers} speakers, ${finalRoles} roles, ${finalIntents} intent types`);
     }
 
     // [Phase 5] 전체 12인 페르소나 풀 확장 (참여자 + 비참여자)
@@ -2913,7 +2981,7 @@ function insertExternalInputEvents(
   traceId: string
 ): SummonDialogueTurn[] {
   const result = [...turns];
-  const intervals = WATCH_MODE_CONFIG.EXTERNAL_INPUT_INTERVALS;
+  const intervals = [10, 20]; // Act 경계에서 외부 입력
   
   const externalTexts = {
     ko: {
@@ -2950,6 +3018,439 @@ function insertExternalInputEvents(
   }
   
   return result;
+}
+
+/**
+ * 🎭 V59.1: Speaker Role 동적 할당 (dialogue의 speakerId 기반)
+ */
+function assignSpeakerRoles(
+  dialogue: SummonDialogueTurn[],
+  traceId: string
+): Map<string, SpeakerRole> {
+  const roleMap = new Map<string, SpeakerRole>();
+  
+  // dialogue에서 고유 speakerId 추출 (등장 순서대로)
+  const uniqueSpeakerIds: string[] = [];
+  for (const turn of dialogue) {
+    if (!uniqueSpeakerIds.includes(turn.speakerId)) {
+      uniqueSpeakerIds.push(turn.speakerId);
+    }
+  }
+  
+  const coreRoles: SpeakerRole[] = ['PROTAGONIST', 'ANTAGONIST', 'FACT_CHECKER', 'STRATEGIST'];
+  const optionalRoles: SpeakerRole[] = ['INSIDER', 'MODERATOR'];
+  
+  // 4명 이상: 모든 core 역할 할당
+  if (uniqueSpeakerIds.length >= 4) {
+    for (let i = 0; i < Math.min(uniqueSpeakerIds.length, 4); i++) {
+      roleMap.set(uniqueSpeakerIds[i], coreRoles[i]);
+    }
+    // 추가 화자에 optional 역할 할당
+    for (let i = 4; i < uniqueSpeakerIds.length && i - 4 < optionalRoles.length; i++) {
+      roleMap.set(uniqueSpeakerIds[i], optionalRoles[i - 4]);
+    }
+  }
+  // 3명: STRATEGIST를 FACT_CHECKER에 병합
+  else if (uniqueSpeakerIds.length === 3) {
+    roleMap.set(uniqueSpeakerIds[0], 'PROTAGONIST');
+    roleMap.set(uniqueSpeakerIds[1], 'ANTAGONIST');
+    roleMap.set(uniqueSpeakerIds[2], 'FACT_CHECKER'); // STRATEGIST 역할도 수행
+  }
+  // 2명: 기본 역할만
+  else if (uniqueSpeakerIds.length === 2) {
+    roleMap.set(uniqueSpeakerIds[0], 'PROTAGONIST');
+    roleMap.set(uniqueSpeakerIds[1], 'ANTAGONIST');
+  }
+  // 1명: 기본
+  else if (uniqueSpeakerIds.length >= 1) {
+    roleMap.set(uniqueSpeakerIds[0], 'PROTAGONIST');
+  }
+  
+  console.log(`[🎭 SUMMON] TRACE=${traceId} ROLES_ASSIGNED: ${Array.from(roleMap.entries()).map(([id, role]) => `${id}:${role}`).join(', ')}`);
+  return roleMap;
+}
+
+/**
+ * 🎯 V59.1: Intent Tag 할당 (Act별 Recipe 기반)
+ */
+function assignIntentTags(
+  turns: SummonDialogueTurn[],
+  traceId: string
+): SummonDialogueTurn[] {
+  const recipes = WATCH_MODE_CONFIG.ACT_RECIPES;
+  
+  // Act별 intent 풀 생성
+  const act1Pool: IntentTag[] = [];
+  const act2Pool: IntentTag[] = [];
+  const act3Pool: IntentTag[] = [];
+  
+  for (const [intent, count] of Object.entries(recipes.act1)) {
+    for (let i = 0; i < count; i++) act1Pool.push(intent as IntentTag);
+  }
+  for (const [intent, count] of Object.entries(recipes.act2)) {
+    for (let i = 0; i < count; i++) act2Pool.push(intent as IntentTag);
+  }
+  for (const [intent, count] of Object.entries(recipes.act3)) {
+    for (let i = 0; i < count; i++) act3Pool.push(intent as IntentTag);
+  }
+  
+  // 셔플
+  const shuffle = <T>(arr: T[]): T[] => arr.sort(() => Math.random() - 0.5);
+  shuffle(act1Pool);
+  shuffle(act2Pool);
+  shuffle(act3Pool);
+  
+  return turns.map((turn, idx) => {
+    const turnNum = idx + 1;
+    let intentTag: IntentTag;
+    
+    if (turnNum <= 10) {
+      intentTag = act1Pool[idx % act1Pool.length] || 'CLAIM';
+    } else if (turnNum <= 20) {
+      intentTag = act2Pool[(idx - 10) % act2Pool.length] || 'EVIDENCE';
+    } else {
+      intentTag = act3Pool[(idx - 20) % act3Pool.length] || 'ACTION';
+    }
+    
+    return { ...turn, intentTag };
+  });
+}
+
+/**
+ * 🔄 V59.1: Anti-Loop Guard - Intent 반복 방지 + FACT_CHECKER 강제 발언
+ * speakerId는 dialogue에서 사용되는 ID (speaker_0, speaker_1 등)
+ * roleMap은 speakerId를 키로 사용
+ */
+function applyAntiLoopGuards(
+  turns: SummonDialogueTurn[],
+  roleMap: Map<string, SpeakerRole>,
+  traceId: string,
+  personas?: SummonDebatePersona[]
+): SummonDialogueTurn[] {
+  const result = [...turns];
+  
+  // FACT_CHECKER role을 가진 speakerId 찾기
+  const factCheckerEntry = Array.from(roleMap.entries())
+    .find(([_, role]) => role === 'FACT_CHECKER');
+  
+  if (!factCheckerEntry) {
+    // FACT_CHECKER가 없으면 기존 dialogue에서 3번째 화자를 FACT_CHECKER로 지정
+    const uniqueSpeakers = [...new Set(result.map(t => t.speakerId))];
+    if (uniqueSpeakers.length >= 3) {
+      roleMap.set(uniqueSpeakers[2], 'FACT_CHECKER');
+    }
+  }
+  
+  // speakerId → speakerName 매핑 테이블 구축 (dialogue에서)
+  const speakerNameMap = new Map<string, string>();
+  for (const turn of result) {
+    if (!speakerNameMap.has(turn.speakerId)) {
+      speakerNameMap.set(turn.speakerId, turn.speakerName);
+    }
+  }
+  
+  // FACT_CHECKER ID 및 이름 찾기
+  const factCheckerIds = Array.from(roleMap.entries())
+    .filter(([_, role]) => role === 'FACT_CHECKER')
+    .map(([id]) => id);
+  const factCheckerId = factCheckerIds[0];
+  const factCheckerDisplayName = factCheckerId ? speakerNameMap.get(factCheckerId) : null;
+  
+  for (let i = 0; i < result.length; i++) {
+    // Intent 반복 체크: 최근 6턴 중 같은 intent가 3번 이상
+    if (i >= 2) {
+      const lastIntents = result.slice(Math.max(0, i - 5), i).map(t => t.intentTag);
+      const currentIntent = result[i].intentTag;
+      const repeatCount = lastIntents.filter(t => t === currentIntent).length;
+      
+      if (repeatCount >= 3) {
+        // SHIFT 또는 EVIDENCE로 강제 변경
+        const alternatives: IntentTag[] = ['SHIFT', 'EVIDENCE', 'CLARIFY'];
+        result[i].intentTag = alternatives[Math.floor(Math.random() * alternatives.length)];
+        console.log(`[🔄 SUMMON] TRACE=${traceId} INTENT_REPEAT_FIX at turn ${i + 1}: forced ${result[i].intentTag}`);
+      }
+    }
+    
+    // FACT_CHECKER 6턴마다 강제 발언 (speaker + intentTag 변경)
+    if ((i + 1) % WATCH_MODE_CONFIG.FACT_CHECKER_INTERVAL === 0 && factCheckerId && factCheckerDisplayName) {
+      // 최근 6턴 내 FACT_CHECKER가 발언했는지 확인
+      const recentTurns = result.slice(Math.max(0, i - 5), i);
+      const factCheckerSpoke = recentTurns.some(t => factCheckerIds.includes(t.speakerId));
+      
+      if (!factCheckerSpoke) {
+        // FACT_CHECKER가 발언하지 않았다면 이 턴을 FACT_CHECKER로 교체
+        const originalSpeaker = result[i].speakerName;
+        result[i].speakerId = factCheckerId;
+        result[i].speakerName = factCheckerDisplayName; // dialogue에서 가져온 실제 이름
+        result[i].intentTag = 'SUMMARY';
+        result[i].role = 'FACT_CHECKER';
+        console.log(`[🔄 SUMMON] TRACE=${traceId} FACT_CHECKER_FORCED at turn ${i + 1}: ${originalSpeaker} → ${result[i].speakerName} (SUMMARY)`);
+      }
+    }
+    
+    // 역할 할당
+    if (!result[i].role) {
+      result[i].role = roleMap.get(result[i].speakerId);
+    }
+  }
+  
+  return result;
+}
+
+/**
+ * 📊 V59.1: 화자 지배 방지 (40% 초과 금지)
+ */
+function enforceSpeakerDominanceLimit(
+  turns: SummonDialogueTurn[],
+  personas: SummonDebatePersona[],
+  traceId: string
+): SummonDialogueTurn[] {
+  const result = [...turns];
+  const speakerCounts = new Map<string, number>();
+  
+  // 카운트
+  for (const turn of result) {
+    speakerCounts.set(turn.speakerId, (speakerCounts.get(turn.speakerId) || 0) + 1);
+  }
+  
+  const maxAllowed = Math.floor(result.length * WATCH_MODE_CONFIG.MAX_SPEAKER_DOMINANCE);
+  const allSpeakers = personas.filter(p => p.isActive || p.isParticipant);
+  
+  for (const [speakerId, count] of speakerCounts.entries()) {
+    if (count > maxAllowed) {
+      const excess = count - maxAllowed;
+      console.log(`[📊 SUMMON] TRACE=${traceId} DOMINANCE_LIMIT: ${speakerId} has ${count} turns, max ${maxAllowed}, reducing ${excess}`);
+      
+      // 초과 발언을 다른 화자로 교체
+      let replaced = 0;
+      for (let i = result.length - 1; i >= 0 && replaced < excess; i--) {
+        if (result[i].speakerId === speakerId) {
+          const alternative = allSpeakers.find(p => 
+            p.id !== speakerId && (speakerCounts.get(p.id) || 0) < maxAllowed
+          );
+          if (alternative) {
+            result[i].speakerId = alternative.id;
+            result[i].speakerName = alternative.name;
+            speakerCounts.set(speakerId, (speakerCounts.get(speakerId) || 1) - 1);
+            speakerCounts.set(alternative.id, (speakerCounts.get(alternative.id) || 0) + 1);
+            replaced++;
+          }
+        }
+      }
+    }
+  }
+  
+  return result;
+}
+
+/**
+ * 📨 V59.1: 5-7턴마다 외부 입력 삽입 (중복 방지 버전)
+ */
+function insertExternalInputsAtIntervals(
+  turns: SummonDialogueTurn[],
+  language: 'ko' | 'en' | 'ja',
+  traceId: string
+): SummonDialogueTurn[] {
+  const result = [...turns];
+  const [minInterval, maxInterval] = WATCH_MODE_CONFIG.EXTERNAL_INPUT_INTERVAL;
+  
+  const externalTemplates = {
+    ko: {
+      LINK: ['[🔗 관련 기사가 공유되었습니다]', '[🔗 새로운 정보 링크]'],
+      TIMELINE: ['[📅 타임라인 업데이트]', '[📅 사건 전개 정리]'],
+      QUOTE: ['[💬 "관련 발언 확인됨"]', '[💬 공식 입장 인용]'],
+      DM: ['[📩 익명 제보: 미확인 정보]', '[📩 DM 도착: 검증 필요]'],
+      MOD_NOTE: ['[📝 잠시 정리하면...]', '[📝 핵심에 집중합시다]'],
+    },
+    en: {
+      LINK: ['[🔗 Related article shared]', '[🔗 New source link]'],
+      TIMELINE: ['[📅 Timeline update]', '[📅 Event progression]'],
+      QUOTE: ['[💬 "Statement confirmed"]', '[💬 Official quote]'],
+      DM: ['[📩 Anonymous tip: unverified]', '[📩 DM received: needs verification]'],
+      MOD_NOTE: ['[📝 Let\'s recap...]', '[📝 Focus on the key points]'],
+    },
+    ja: {
+      LINK: ['[🔗 関連記事が共有されました]', '[🔗 新情報リンク]'],
+      TIMELINE: ['[📅 タイムライン更新]', '[📅 事件の流れ]'],
+      QUOTE: ['[💬 「発言確認」]', '[💬 公式引用]'],
+      DM: ['[📩 匿名情報: 未確認]', '[📩 DM到着: 確認必要]'],
+      MOD_NOTE: ['[📝 整理すると...]', '[📝 重要点に集中]'],
+    },
+  };
+  
+  const templates = externalTemplates[language] || externalTemplates.en;
+  const types: ('LINK' | 'TIMELINE' | 'QUOTE' | 'DM' | 'MOD_NOTE')[] = ['LINK', 'TIMELINE', 'QUOTE', 'DM', 'MOD_NOTE'];
+  
+  // 이미 외부 입력이 있는 턴 찾기
+  const existingExternalTurns = new Set<number>();
+  for (let i = 0; i < result.length; i++) {
+    if (result[i].messageType !== 'TEXT') {
+      existingExternalTurns.add(i);
+    }
+  }
+  
+  // 가변 간격 생성 함수
+  const getNewInterval = () => minInterval + Math.floor(Math.random() * (maxInterval - minInterval + 1));
+  
+  let lastExternalTurn = -getNewInterval(); // 첫 번째 삽입을 위해 초기값 설정
+  let currentInterval = getNewInterval(); // 첫 번째 간격
+  const MIN_COOLDOWN = 3; // Act 경계 이후 최소 쿨다운
+  
+  for (let i = 0; i < result.length; i++) {
+    // 이미 외부 입력이 있는 턴은 건너뛰고 쿨다운 적용
+    if (existingExternalTurns.has(i)) {
+      lastExternalTurn = i; // 외부 입력이 있으면 카운터 리셋
+      currentInterval = getNewInterval(); // 새로운 가변 간격 생성
+      continue;
+    }
+    
+    const turnsSinceExternal = i - lastExternalTurn;
+    
+    // 쿨다운 체크: 이전 외부 입력 후 최소 3턴 대기
+    if (turnsSinceExternal < MIN_COOLDOWN) {
+      continue;
+    }
+    
+    if (turnsSinceExternal >= currentInterval && result[i].messageType === 'TEXT') {
+      const randomType = types[Math.floor(Math.random() * types.length)];
+      const typeTemplates = templates[randomType];
+      const randomTemplate = typeTemplates[Math.floor(Math.random() * typeTemplates.length)];
+      
+      result[i].messageType = randomType;
+      result[i].text = `${randomTemplate} ${result[i].text}`;
+      lastExternalTurn = i;
+      currentInterval = getNewInterval(); // 삽입 후 새로운 가변 간격 생성
+      console.log(`[📨 SUMMON] TRACE=${traceId} INTERVAL_INPUT at turn ${i + 1}: ${randomType} (next interval: ${currentInterval})`);
+    }
+  }
+  
+  return result;
+}
+
+/**
+ * ⌨️ V59.1: Typing 지연 계산 (Human-like pulses)
+ */
+function calculateTypingDelay(
+  turn: SummonDialogueTurn,
+  textLength: number
+): { typingDelayMs: number; typingPulses: number; falseStart: boolean } {
+  const cfg = WATCH_MODE_CONFIG.TYPING;
+  
+  // 메시지 길이에 따른 펄스 수 결정
+  let pulses: number;
+  if (textLength < 30) {
+    pulses = 1 + Math.floor(Math.random() * 2); // 1-2
+  } else if (textLength < 80) {
+    pulses = 2 + Math.floor(Math.random() * 2); // 2-3
+  } else {
+    pulses = 2 + Math.floor(Math.random() * 3); // 2-4
+  }
+  
+  // 각 펄스 시간 계산
+  let totalMs = 0;
+  for (let i = 0; i < pulses; i++) {
+    const onMs = cfg.PULSE_ON_MS[0] + Math.floor(Math.random() * (cfg.PULSE_ON_MS[1] - cfg.PULSE_ON_MS[0]));
+    const offMs = cfg.PULSE_OFF_MS[0] + Math.floor(Math.random() * (cfg.PULSE_OFF_MS[1] - cfg.PULSE_OFF_MS[0]));
+    const jitter = cfg.JITTER_MS[0] + Math.floor(Math.random() * (cfg.JITTER_MS[1] - cfg.JITTER_MS[0]));
+    totalMs += onMs + offMs + jitter;
+  }
+  
+  // 최대 연속 시간 제한
+  totalMs = Math.min(totalMs, cfg.MAX_CONTINUOUS_MS * pulses);
+  
+  // False start 확률
+  const falseStart = Math.random() < cfg.FALSE_START_PROB;
+  
+  return { typingDelayMs: totalMs, typingPulses: pulses, falseStart };
+}
+
+/**
+ * ⌨️ V59.1: 모든 턴에 Typing 메타데이터 추가
+ */
+function addTypingMetadata(
+  turns: SummonDialogueTurn[],
+  traceId: string
+): SummonDialogueTurn[] {
+  return turns.map((turn, idx) => {
+    const { typingDelayMs, typingPulses, falseStart } = calculateTypingDelay(turn, turn.text.length);
+    
+    return {
+      ...turn,
+      meta: {
+        ...turn.meta,
+        traceId,
+        typingDelayMs,
+        typingPulses,
+        falseStart: falseStart && idx < turns.length - 5 // 마지막 5턴은 false start 없음
+      }
+    };
+  });
+}
+
+/**
+ * 🎭 V59.1: 2명 화자 시 SYSTEM/ROOM pseudo-speaker 삽입
+ */
+function injectPseudoSpeakerForTwoPersons(
+  turns: SummonDialogueTurn[],
+  language: 'ko' | 'en' | 'ja',
+  traceId: string
+): SummonDialogueTurn[] {
+  const uniqueSpeakers = new Set(turns.map(t => t.speakerId));
+  
+  if (uniqueSpeakers.size > 2) {
+    return turns; // 3명 이상이면 패스
+  }
+  
+  console.log(`[🎭 SUMMON] TRACE=${traceId} PSEUDO_SPEAKER_INJECT: only ${uniqueSpeakers.size} speakers, adding SYSTEM events`);
+  
+  const result = [...turns];
+  const systemTexts = {
+    ko: {
+      MOD_NOTE: ['[📝 잠시, 핵심 정리]', '[📝 여기서 중요한 건]', '[📝 논점 확인]'],
+      QUOTE: ['[💬 외부 의견 인용]', '[💬 관련 발언]'],
+      TIMELINE: ['[📅 타임라인 참고]', '[📅 지금까지 흐름]'],
+    },
+    en: {
+      MOD_NOTE: ['[📝 Quick summary]', '[📝 Key point here]', '[📝 Let\'s clarify]'],
+      QUOTE: ['[💬 External quote]', '[💬 Related statement]'],
+      TIMELINE: ['[📅 Timeline reference]', '[📅 So far...]'],
+    },
+    ja: {
+      MOD_NOTE: ['[📝 整理すると]', '[📝 重要点]', '[📝 確認]'],
+      QUOTE: ['[💬 外部意見]', '[💬 関連発言]'],
+      TIMELINE: ['[📅 タイムライン]', '[📅 これまでの流れ]'],
+    },
+  };
+  
+  const texts = systemTexts[language] || systemTexts.en;
+  const injectionPoints = [7, 14, 22]; // Act당 1회씩
+  
+  for (const point of injectionPoints) {
+    if (point < result.length) {
+      const types: ('MOD_NOTE' | 'QUOTE' | 'TIMELINE')[] = ['MOD_NOTE', 'QUOTE', 'TIMELINE'];
+      const randomType = types[Math.floor(Math.random() * types.length)];
+      const typeTexts = texts[randomType];
+      const randomText = typeTexts[Math.floor(Math.random() * typeTexts.length)];
+      
+      result.splice(point, 0, {
+        turn: point + 1,
+        speakerId: 'SYSTEM',
+        speakerName: language === 'ko' ? '시스템' : language === 'ja' ? 'システム' : 'System',
+        text: randomText,
+        sourceIds: [],
+        act: point <= 10 ? 1 : point <= 20 ? 2 : 3,
+        messageType: randomType,
+        role: 'MODERATOR',
+        intentTag: 'SUMMARY',
+        meta: { isInferred: true, traceId }
+      });
+    }
+  }
+  
+  // 턴 번호 재할당
+  result.forEach((t, idx) => { t.turn = idx + 1; });
+  
+  return result.slice(0, 30);
 }
 
 export default {
