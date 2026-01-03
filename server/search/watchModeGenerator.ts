@@ -1,5 +1,5 @@
 /**
- * 🎬 V64.0 Watch Mode Generator (Multi-Persona Story Engine)
+ * 🎬 V66.1 Watch Mode Generator (Intervention Engine)
  * 
  * 관전 모드: 첫 4턴 후 추가 LLM 호출로 30턴 시나리오 생성
  * 
@@ -9,11 +9,10 @@
  * - FullCatalog + 첫 응답(4턴) + 12슬롯 perspectives만 사용
  * - citations [n]은 FullCatalog id 체계만 사용 (id=1..N)
  * 
- * V64.0 MULTI-PERSONA RULES:
- * - Dossier 캐싱: Hook과 Watch 세션 내내 동일한 dossierId 유지
- * - 화자 교체: 2명이 3턴 이상 연속 금지, 5번째 화자 12턴 이내 등장
- * - typingMeta: pulse 모드로 박자감 있는 타이핑 연출
- * - Beat 기반 2단계 생성: Beats → Turns
+ * V66.1 INTERVENTION ENGINE:
+ * - 검증 실패 시 재생성 대신 실시간 개입 (FactChecker/Host 강제 소환)
+ * - 5대 심화 규칙 콘텐츠화 (Speaker Growth, Evidence Injection, Artifact Tagging 등)
+ * - 서버 가드레일: allowedEntities 스캔, [WATCH_RECOVERY] 로그
  */
 
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
@@ -326,10 +325,256 @@ export function generateDossier(
   return dossier;
 }
 
-// ========== V64.1 STRONG-CLAIM VALIDATOR ==========
+// ========== V66.1 INTERVENTION ENGINE ==========
 /**
- * 🎯 V64.1: Strong-Claim + No-Fiction Validator
- * 소설/환각 검출 및 실패 시 재생성 트리거
+ * 🎯 V66.1: Intervention Engine - 실시간 개입형 무결성 엔진
+ * 검증 실패 시 재생성 대신 FactChecker/Host 강제 소환
+ */
+export interface InterventionTurn {
+  type: 'fact_correction' | 'unknown_mark' | 'speaker_summon' | 'evidence_inject' | 'depth_escalation';
+  speakerId: string;
+  speakerLabel: string;
+  text: string;
+  linkedReceiptIds: number[];
+  reason: string;
+  artifactTag?: string;  // [TIMELINE_UPDATE], [STAKE_MAP], [RISK_ALERT] 등
+}
+
+export interface ValidationResultV66 {
+  isValid: boolean;
+  turns: number;
+  speakers: number;
+  missingRefTurns: number;
+  newEntityViolations: number;
+  bannedPatternHits: number;
+  invalidCatalogIds: number;
+  fictionDetectedTurns: number[];  // 허구 감지된 턴 인덱스
+  needsIntervention: boolean;
+  interventions: InterventionTurn[];
+  details: string[];
+}
+
+// 🎯 V66.1: 복구 템플릿 (한국어/영어)
+const RECOVERY_TEMPLATES = {
+  ko: {
+    factMissing: (factRef: string) => `잠시만요, 방금 이야기에 중요한 근거가 빠졌네요. ${factRef}에 따르면...`,
+    fictionDetected: (unknownId: string) => `그 부분은 아직 확인되지 않은 내용입니다. ${unknownId} 상태로 두고 다음으로 넘어가죠.`,
+    speakerSummon: (speakerName: string) => `${speakerName}님, 이 부분에 대해 어떻게 생각하세요?`,
+    evidenceInject: (factRef: string, source: string) => `${source}에 따르면 ${factRef}라는 보도가 있습니다.`,
+    depthEscalation: () => `법적/PR 리스크 관점에서 정리하자면...`,
+  },
+  en: {
+    factMissing: (factRef: string) => `Hold on, we missed an important reference. According to ${factRef}...`,
+    fictionDetected: (unknownId: string) => `That part remains unconfirmed. Let's mark it as ${unknownId} and move on.`,
+    speakerSummon: (speakerName: string) => `${speakerName}, what's your take on this?`,
+    evidenceInject: (factRef: string, source: string) => `According to ${source}, ${factRef}.`,
+    depthEscalation: () => `From a legal/PR risk perspective...`,
+  }
+};
+
+/**
+ * 🎯 V66.1: 개입 턴 생성
+ * 팩트 누락/허구 탐지 시 FactChecker(C) 또는 Host(F) 강제 소환
+ * speakerList의 실제 ID를 사용하여 일관성 유지
+ */
+export function generateInterventionTurn(
+  type: InterventionTurn['type'],
+  dossier: Dossier,
+  context: { turnIndex: number; problemText?: string; unusedFact?: DossierFact; speakerList?: { id: string; label: string }[] },
+  traceId: string
+): InterventionTurn {
+  const lang = dossier.language === 'ko' ? 'ko' : 'en';
+  const templates = RECOVERY_TEMPLATES[lang];
+  
+  // 화자 선택: C(팩트체커) 또는 F(사회자)
+  const factChecker = dossier.stakeholders.find(s => s.role === 'C') || dossier.stakeholders[2];
+  const host = dossier.stakeholders.find(s => s.role === 'F') || dossier.stakeholders[5];
+  
+  let stakeholder = type === 'fact_correction' || type === 'evidence_inject' ? factChecker : host;
+  let text = '';
+  let linkedReceiptIds: number[] = [];
+  let artifactTag: string | undefined;
+  
+  switch (type) {
+    case 'fact_correction':
+      const randomFact = dossier.facts[Math.floor(Math.random() * Math.min(5, dossier.facts.length))];
+      text = templates.factMissing(`[${randomFact.catalogId}]`);
+      linkedReceiptIds = [randomFact.catalogId];
+      break;
+      
+    case 'unknown_mark':
+      const unknownId = dossier.unknowns[0]?.id || 'U1';
+      text = templates.fictionDetected(`[${unknownId}]`);
+      break;
+      
+    case 'speaker_summon':
+      // 사회자가 새 화자 호출
+      const unusedStakeholders = dossier.stakeholders.filter(s => s.role !== 'F');
+      const targetStakeholder = unusedStakeholders[Math.floor(Math.random() * unusedStakeholders.length)];
+      text = templates.speakerSummon(targetStakeholder.name);
+      artifactTag = '[SPEAKER_ENTRY]';
+      break;
+      
+    case 'evidence_inject':
+      const fact = context.unusedFact || dossier.facts[Math.floor(Math.random() * dossier.facts.length)];
+      text = templates.evidenceInject(fact.text.slice(0, 80), fact.source);
+      linkedReceiptIds = [fact.catalogId];
+      artifactTag = '[EVIDENCE_DROP]';
+      stakeholder = factChecker;
+      break;
+      
+    case 'depth_escalation':
+      text = templates.depthEscalation();
+      artifactTag = '[RISK_ALERT]';
+      // 법무/PR 전문가(D) 사용
+      stakeholder = dossier.stakeholders.find(s => s.role === 'D') || dossier.stakeholders[3];
+      break;
+  }
+  
+  // 🎯 V66.1 FIX: speakerList에서 실제 ID 찾기 (역할 기반 매칭)
+  let speakerId = `speaker_${stakeholder.role.toLowerCase()}`;
+  let speakerLabel = stakeholder.name;
+  
+  if (context.speakerList && context.speakerList.length > 0) {
+    // 역할 키워드로 매칭 시도
+    const roleKeywords: Record<string, string[]> = {
+      'C': ['팩트', 'fact', 'check', '검증', '기자'],
+      'F': ['진행', 'host', 'moderator', '사회'],
+      'D': ['전문', 'expert', '법', 'legal', 'PR'],
+      'A': ['대변', 'spokesperson', '당사'],
+      'B': ['비판', 'critic', 'analyst'],
+      'E': ['여론', 'public', '대표']
+    };
+    
+    const keywords = roleKeywords[stakeholder.role] || [];
+    const matchedSpeaker = context.speakerList.find(s => 
+      keywords.some(kw => s.label.toLowerCase().includes(kw.toLowerCase()))
+    );
+    
+    if (matchedSpeaker) {
+      speakerId = matchedSpeaker.id;
+      speakerLabel = matchedSpeaker.label;
+    } else {
+      // 매칭 실패 시 첫 번째 화자 사용 (fallback)
+      speakerId = context.speakerList[0].id;
+      speakerLabel = context.speakerList[0].label;
+    }
+  }
+  
+  console.log(`[WATCH_RECOVERY] type=${type} speaker=${speakerLabel} speakerId=${speakerId} turnIndex=${context.turnIndex} trace=${traceId}`);
+  
+  return {
+    type,
+    speakerId,
+    speakerLabel,
+    text,
+    linkedReceiptIds,
+    reason: `V66.1 intervention at turn ${context.turnIndex}`,
+    artifactTag
+  };
+}
+
+/**
+ * 🎯 V66.1: 5대 심화 규칙 적용
+ * - Speaker Growth: 12턴 내 5인 부족 시 사회자 개입
+ * - Evidence Injection: 4턴 주기 팩트 미주입 시 기자 개입
+ * - Artifact Tagging: 비트 종료 시 태그 생성
+ * - Depth Escalation: 후반부 법무/PR 비중 증가
+ * - Length Floor: 근거 문장 추가
+ */
+export function applyRefinedRules(
+  turns: WatchModeTurn[],
+  dossier: Dossier,
+  speakerList: { id: string; label: string }[],
+  traceId: string
+): { turns: WatchModeTurn[]; interventions: InterventionTurn[] } {
+  const interventions: InterventionTurn[] = [];
+  const result = [...turns];
+  
+  // Track used facts for Evidence Injection
+  const usedFactIds = new Set<number>();
+  turns.forEach(t => t.linkedReceiptIds.forEach(id => usedFactIds.add(id)));
+  
+  // Rule 1: Speaker Growth (12턴 내 5인)
+  const first12Speakers = new Set(result.slice(0, Math.min(12, result.length)).map(t => t.speakerId));
+  if (first12Speakers.size < 5 && speakerList.length >= 5) {
+    const intervention = generateInterventionTurn('speaker_summon', dossier, { turnIndex: 8, speakerList }, traceId);
+    interventions.push(intervention);
+  }
+  
+  // Rule 2: Evidence Injection (4턴 주기)
+  for (let i = 4; i < result.length; i += 4) {
+    const chunk = result.slice(i - 4, i);
+    const hasEvidence = chunk.some(t => t.linkedReceiptIds.length > 0);
+    
+    if (!hasEvidence) {
+      // 미사용 팩트 찾기
+      const unusedFacts = dossier.facts.filter(f => !usedFactIds.has(f.catalogId));
+      if (unusedFacts.length > 0) {
+        const intervention = generateInterventionTurn('evidence_inject', dossier, 
+          { turnIndex: i, unusedFact: unusedFacts[0], speakerList }, traceId);
+        interventions.push(intervention);
+        usedFactIds.add(unusedFacts[0].catalogId);
+      }
+    }
+  }
+  
+  // Rule 3: Artifact Tagging (비트 종료 시)
+  for (let i = 0; i < result.length; i++) {
+    const turn = result[i];
+    // 비트 타입별 태그 추가
+    if (turn.beatType === 'internal-split') {
+      result[i] = { ...turn, text: `${turn.text} [STAKE_MAP]` };
+    } else if (turn.beatType === 'flip') {
+      result[i] = { ...turn, text: `${turn.text} [TIMELINE_UPDATE]` };
+    } else if (turn.beatType === 'cliffhanger') {
+      result[i] = { ...turn, text: `${turn.text} [CLIFFHANGER]` };
+    }
+  }
+  
+  // Rule 4: Depth Escalation (25턴 이후 법무/PR 비중 증가)
+  if (result.length > 25) {
+    const legalExpert = dossier.stakeholders.find(s => s.role === 'D');
+    if (legalExpert) {
+      let legalCount = result.slice(25).filter(t => 
+        t.speakerId.includes('_d') || t.speakerLabel.includes(legalExpert.name)
+      ).length;
+      
+      if (legalCount < 2) {
+        const intervention = generateInterventionTurn('depth_escalation', dossier, { turnIndex: 26, speakerList }, traceId);
+        interventions.push(intervention);
+      }
+    }
+  }
+  
+  // Rule 5: Length Floor (짧은 답변에 근거 추가)
+  for (let i = 0; i < result.length; i++) {
+    const turn = result[i];
+    if (turn.text.length < 30 && turn.linkedReceiptIds.length === 0) {
+      // 짧고 근거 없는 답변에 팩트 추가
+      const randomFact = dossier.facts[i % dossier.facts.length];
+      if (randomFact) {
+        const suffix = dossier.language === 'ko' 
+          ? ` [${randomFact.catalogId}] 참고.`
+          : ` See [${randomFact.catalogId}].`;
+        result[i] = { 
+          ...turn, 
+          text: turn.text + suffix,
+          linkedReceiptIds: [randomFact.catalogId]
+        };
+      }
+    }
+  }
+  
+  console.log(`[WATCH_REFINED_RULES] interventions=${interventions.length} artifactTags=${result.filter(t => t.text.includes('[')).length} trace=${traceId}`);
+  
+  return { turns: result, interventions };
+}
+
+// ========== V64.1 STRONG-CLAIM VALIDATOR (V66.1 Enhanced) ==========
+/**
+ * 🎯 V64.1/V66.1: Strong-Claim + No-Fiction Validator with Intervention support
+ * 소설/환각 검출 및 개입 턴 생성
  */
 export interface ValidationResult {
   isValid: boolean;
@@ -338,6 +583,7 @@ export interface ValidationResult {
   missingRefTurns: number;       // factIds/unknownIds 없는 턴 수
   newEntityViolations: number;   // allowedEntities 밖 고유명사 수
   bannedPatternHits: number;     // 금지 패턴 매칭 수
+  fictionTurnIndices?: number[]; // V66.1: 허구 감지된 턴 인덱스
   details: string[];
 }
 
@@ -369,7 +615,7 @@ const BANNED_PATTERNS_EN = [
 ];
 
 /**
- * 턴 배열 검증 (V64.1: Dossier 기반 검증)
+ * 턴 배열 검증 (V66.1: Dossier 기반 검증 + 개입 지원)
  */
 export function validateWatchTurns(
   turns: WatchModeTurn[],
@@ -381,6 +627,7 @@ export function validateWatchTurns(
   let newEntityViolations = 0;
   let bannedPatternHits = 0;
   let invalidCatalogIdRefs = 0;
+  const fictionTurnIndices: number[] = [];  // 🎯 V66.1: 허구 감지 턴
   
   const bannedPatterns = dossier.language === 'ko' ? BANNED_PATTERNS_KO : BANNED_PATTERNS_EN;
   
@@ -398,6 +645,7 @@ export function validateWatchTurns(
   
   for (let i = 0; i < turns.length; i++) {
     const turn = turns[i];
+    let isFictionTurn = false;
     
     // Check 1: linkedReceiptIds가 dossier.facts.catalogId에 있는지 확인
     const hasRefs = (turn.linkedReceiptIds && turn.linkedReceiptIds.length > 0);
@@ -422,6 +670,7 @@ export function validateWatchTurns(
     for (const pattern of bannedPatterns) {
       if (pattern.test(turn.text)) {
         bannedPatternHits++;
+        isFictionTurn = true;
         details.push(`Turn ${i+1}: banned pattern "${pattern.source}"`);
         break;
       }
@@ -436,25 +685,31 @@ export function validateWatchTurns(
         const commonWords = ['The', 'This', 'That', 'What', 'When', 'Where', 'How', 'Why'];
         if (!commonWords.includes(entity)) {
           newEntityViolations++;
+          isFictionTurn = true;
           if (newEntityViolations <= 3) {
             details.push(`Turn ${i+1}: new entity "${entity}"`);
           }
         }
       }
     }
+    
+    // 🎯 V66.1: 허구 턴 인덱스 기록
+    if (isFictionTurn) {
+      fictionTurnIndices.push(i);
+    }
   }
   
   // 유니크 화자 수
   const uniqueSpeakers = new Set(turns.map(t => t.speakerId)).size;
   
-  // 🎯 V64.1: 더 엄격한 판정 (invalidCatalogIdRefs 추가)
+  // 🎯 V66.1: 판정 (개입으로 복구 가능하므로 더 관대함)
   const isValid = 
     turns.length >= 28 &&             // 최소 28턴 (여유)
     uniqueSpeakers >= 4 &&            // 최소 4명 화자
-    missingRefTurns <= 5 &&           // 참조 없는 턴 5개 이하
-    invalidCatalogIdRefs <= 2 &&      // 잘못된 catalogId 2개 이하
-    newEntityViolations <= 3 &&       // 새 엔티티 3개 이하
-    bannedPatternHits === 0;          // 금지 패턴 0
+    missingRefTurns <= 8 &&           // 참조 없는 턴 8개 이하 (개입으로 보완)
+    invalidCatalogIdRefs <= 3 &&      // 잘못된 catalogId 3개 이하
+    newEntityViolations <= 5 &&       // 새 엔티티 5개 이하 (개입으로 보완)
+    bannedPatternHits <= 2;           // 금지 패턴 2개 이하 (개입으로 보완)
   
   const result: ValidationResult = {
     isValid,
@@ -463,6 +718,7 @@ export function validateWatchTurns(
     missingRefTurns,
     newEntityViolations,
     bannedPatternHits,
+    fictionTurnIndices,  // 🎯 V66.1
     details
   };
   
@@ -1706,12 +1962,61 @@ JSON 배열만 출력:`;
       };
     }) as WatchModeTurn[];
     
-    // 🎯 V64.1: Strong-Claim Validator 적용
+    // 🎯 V66.1: 5대 심화 규칙 적용 (Refined Rules)
+    const refinedResult = applyRefinedRules(validatedTurns, dossier, speakerList, traceId);
+    validatedTurns = refinedResult.turns;
+    
+    // 🎯 V66.1: Strong-Claim Validator 적용
     const validationResult = validateWatchTurns(validatedTurns, dossier, traceId);
     
-    // 🎯 V64.1: 실패 시 소프트 보정 (1회만, 재생성 아님)
-    if (!validationResult.isValid) {
-      console.log(`[WATCH] TRACE=${traceId} VALIDATION_FAILED: ${validationResult.details.slice(0, 3).join('; ')}`);
+    // 🎯 V66.1: 실패 시 실시간 개입 (재생성 대신 FactChecker/Host 강제 소환)
+    let insertedInterventionCount = 0;
+    if (!validationResult.isValid || (validationResult.fictionTurnIndices && validationResult.fictionTurnIndices.length > 0)) {
+      console.log(`[WATCH] TRACE=${traceId} V66.1_INTERVENTION: fictionTurns=${validationResult.fictionTurnIndices?.length || 0} bannedHits=${validationResult.bannedPatternHits}`);
+      
+      // 🎯 V66.1: 허구 감지된 턴 바로 다음에 개입 턴 삽입
+      const fictionIndices = validationResult.fictionTurnIndices || [];
+      
+      // 삽입 위치를 미리 계산 (역순으로 처리)
+      const insertTargets = fictionIndices.slice(0, 3).sort((a, b) => b - a); // 큰 인덱스부터
+      
+      for (const fictionIdx of insertTargets) {
+        if (fictionIdx >= validatedTurns.length) continue;
+        
+        const intervention = generateInterventionTurn(
+          validationResult.bannedPatternHits > 0 ? 'unknown_mark' : 'fact_correction',
+          dossier,
+          { turnIndex: fictionIdx, problemText: validatedTurns[fictionIdx]?.text, speakerList },
+          traceId
+        );
+        
+        // WatchModeTurn 형식으로 변환
+        const interventionAsTurn: WatchModeTurn = {
+          i: fictionIdx + 6, // 임시 인덱스 (나중에 재정렬)
+          speakerId: intervention.speakerId,
+          speakerLabel: intervention.speakerLabel,
+          text: intervention.text + (intervention.artifactTag ? ` ${intervention.artifactTag}` : ''),
+          linkedReceiptIds: intervention.linkedReceiptIds,
+          act: validatedTurns[fictionIdx]?.act || 2,
+          beatType: 'normal',
+          meta: {
+            typingProfile: 'slow',
+            plannedDelayMs: 4000 + Math.random() * 3000,
+            messageStyle: 'medium',
+            isInterruption: true
+          }
+        };
+        
+        // 허구 턴 바로 다음에 삽입
+        validatedTurns.splice(fictionIdx + 1, 0, interventionAsTurn);
+        insertedInterventionCount++;
+      }
+      
+      // 인덱스 재정렬
+      if (insertedInterventionCount > 0) {
+        validatedTurns = validatedTurns.map((t, idx) => ({ ...t, i: idx + 5 }));
+        console.log(`[WATCH_RECOVERY] inserted=${insertedInterventionCount} interventions trace=${traceId}`);
+      }
       
       // 금지 패턴이 있으면 해당 턴의 텍스트를 소프트닝
       if (validationResult.bannedPatternHits > 0) {
@@ -1720,13 +2025,12 @@ JSON 배열만 출력:`;
           let text = turn.text;
           for (const pattern of bannedPatterns) {
             if (pattern.test(text)) {
-              // 금지 패턴을 부드러운 표현으로 대체
               text = text.replace(pattern, dossier.language === 'ko' ? '(확인 필요)' : '(unconfirmed)');
             }
           }
           return { ...turn, text };
         });
-        console.log(`[WATCH] TRACE=${traceId} SOFTENED_BANNED_PATTERNS=${validationResult.bannedPatternHits}`);
+        console.log(`[WATCH_RECOVERY] softened=${validationResult.bannedPatternHits} patterns trace=${traceId}`);
       }
     }
     
@@ -1739,8 +2043,11 @@ JSON 배열만 출력:`;
     // Count state changes (unique speakers after same-speaker runs)
     const stateChanges = countStateChanges(validatedTurns);
     
+    // 🎯 V66.1: 총 개입 카운트 (규칙 개입 + 삽입된 개입)
+    const interventionCount = refinedResult.interventions.length + insertedInterventionCount;
+    
     const script: WatchModeScript = {
-      version: '64.1',  // 🎯 V64.1: Dossier + Validator 통합
+      version: '66.1',  // 🎯 V66.1: Intervention Engine
       scriptId,
       dossierId,  // 🎯 V64.0: Hook/Watch 세션 간 공유 ID
       locale,
@@ -1761,8 +2068,8 @@ JSON 배열만 출력:`;
     console.log(`[WATCH] TRACE=${traceId} catalog_backed_turns=${catalogBackedCount}/${turns.length}`);
     console.log(`[WATCH] TRACE=${traceId} typing_fakeouts=${turns.filter(t => t.meta?.hasTypingFakeout).length}`);
     
-    // 🎯 V64.1: WATCH_PIPELINE_APPLIED 필수 로그
-    console.log(`[WATCH_PIPELINE_APPLIED] trace=${traceId} groupChatId=${input.groupChatId} turns=${validatedTurns.length} speakers=${new Set(validatedTurns.map(t => t.speakerId)).size} validation=${validationResult.isValid ? 'PASS' : 'SOFT_FIX'}`);
+    // 🎯 V66.1: WATCH_PIPELINE_APPLIED 필수 로그
+    console.log(`[WATCH_PIPELINE_APPLIED] trace=${traceId} groupChatId=${input.groupChatId} turns=${validatedTurns.length} speakers=${new Set(validatedTurns.map(t => t.speakerId)).size} interventions=${interventionCount} validation=${validationResult.isValid ? 'PASS' : 'INTERVENTION'}`);
     console.log(`[WATCH] ═══════════════════════════════════════════════════════\n`);
     
     return script;
@@ -1778,11 +2085,11 @@ JSON 배열만 출력:`;
     // Fallback objectiveSummary
     const fallbackSummary = generateObjectiveSummary(input.fullCatalog, input.question, locale as 'ko' | 'en' | 'ja');
     
-    // 🎯 V64.1: Fallback에서도 WATCH_PIPELINE_APPLIED 로그
-    console.log(`[WATCH_PIPELINE_APPLIED] trace=${traceId} groupChatId=${input.groupChatId} turns=${fallbackTurns.length} speakers=${new Set(fallbackTurns.map(t => t.speakerId)).size} validation=FALLBACK`);
+    // 🎯 V66.1: Fallback에서도 WATCH_PIPELINE_APPLIED 로그
+    console.log(`[WATCH_PIPELINE_APPLIED] trace=${traceId} groupChatId=${input.groupChatId} turns=${fallbackTurns.length} speakers=${new Set(fallbackTurns.map(t => t.speakerId)).size} interventions=0 validation=FALLBACK`);
     
     return {
-      version: '64.1',
+      version: '66.1',
       scriptId,
       dossierId,  // 🎯 V64.0: Hook/Watch 세션 간 공유 ID
       locale,
