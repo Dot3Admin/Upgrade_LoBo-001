@@ -561,6 +561,123 @@ export function generateTypingMeta(text: string, turnIndex: number, locale: 'ko'
   return { typingProfile, plannedDelayMs, messageStyle, isContinuation };
 }
 
+// ========== V60.5 BLOCK 4: STRONG-CLAIM FILTER (서버 규칙, LLM 호출 없음) ==========
+/**
+ * 🛡️ Strong-Claim 패턴 감지 (규칙 기반)
+ * - 숫자/날짜/퍼센트/금액
+ * - 단정 키워드 (확정/사실/고발/범죄 등)
+ * - 비방/범죄 암시 문장
+ */
+const STRONG_CLAIM_PATTERNS = {
+  // 숫자/날짜/금액 패턴
+  numbers: /\d{1,3}(,\d{3})*(\.\d+)?(%|원|억|만|달러|엔|won|yen|dollar|percent)?/i,
+  dates: /\d{4}년|\d{1,2}월|\d{1,2}일|\d{4}\/\d{1,2}|\d{4}-\d{2}/,
+  
+  // 단정 키워드 (ko)
+  assertiveKo: /확정|사실|공식|인정|고발|범죄|형사|불법|입증|확인됨|밝혀짐|드러남|판명|적발/,
+  
+  // 단정 키워드 (en)
+  assertiveEn: /confirmed|official|proven|verified|convicted|criminal|illegal|charged|indicted|revealed|exposed|found guilty/i,
+  
+  // 단정 키워드 (ja)
+  assertiveJa: /確定|事実|公式|認定|告発|犯罪|刑事|違法|立証|確認された|判明|発覚/,
+  
+  // 비방/범죄 암시 패턴
+  defamation: /사기|횡령|배임|뇌물|성추행|성폭행|fraud|embezzlement|bribery|assault|詐欺|横領|賄賂/i
+};
+
+/**
+ * 문장이 "Strong Claim"인지 판단
+ */
+function isStrongClaim(text: string, language: 'ko' | 'en' | 'ja'): boolean {
+  // 숫자/날짜 패턴 체크
+  if (STRONG_CLAIM_PATTERNS.numbers.test(text)) return true;
+  if (STRONG_CLAIM_PATTERNS.dates.test(text)) return true;
+  
+  // 언어별 단정 키워드 체크
+  if (language === 'ko' && STRONG_CLAIM_PATTERNS.assertiveKo.test(text)) return true;
+  if (language === 'en' && STRONG_CLAIM_PATTERNS.assertiveEn.test(text)) return true;
+  if (language === 'ja' && STRONG_CLAIM_PATTERNS.assertiveJa.test(text)) return true;
+  
+  // 비방/범죄 암시 패턴 (모든 언어)
+  if (STRONG_CLAIM_PATTERNS.defamation.test(text)) return true;
+  
+  return false;
+}
+
+/**
+ * Softening prefix 언어별 정의
+ */
+const SOFTENING_PREFIXES: Record<'ko' | 'en' | 'ja', string[]> = {
+  ko: ['정확한 근거는 아직 없지만, ', '추측이지만, ', '확인은 안 됐는데, '],
+  en: ["I'm not fully sure, but ", 'It seems that ', 'Unconfirmed, but '],
+  ja: ['確証はないけど、', '推測だけど、', '未確認だけど、']
+};
+
+/**
+ * Block 4 턴에 추가되는 플래그
+ */
+export interface Block4Turn extends Block3Turn {
+  flags?: string[];
+}
+
+/**
+ * 🛡️ Strong-Claim Filter 적용
+ * LLM 호출 없이 규칙 기반으로 처리
+ * factIds 없이 strong-claim이면 softening prefix 추가
+ */
+export function applyStrongClaimFilter(
+  turns: Block3Turn[],
+  language: 'ko' | 'en' | 'ja',
+  traceId: string
+): { turns: Block4Turn[]; softenedCount: number } {
+  let softenedCount = 0;
+  const prefixes = SOFTENING_PREFIXES[language] || SOFTENING_PREFIXES['en'];
+  
+  const processedTurns: Block4Turn[] = turns.map((turn, idx) => {
+    const result: Block4Turn = { ...turn };
+    
+    // Strong-claim 감지 AND factIds 누락
+    const hasFactIds = turn.factIds && turn.factIds.length > 0;
+    const isClaim = isStrongClaim(turn.text, language);
+    
+    if (isClaim && !hasFactIds) {
+      // Softening prefix 추가 (랜덤 선택)
+      const prefix = prefixes[idx % prefixes.length];
+      result.text = prefix + turn.text;
+      result.flags = ['softened_no_evidence'];
+      softenedCount++;
+    }
+    
+    return result;
+  });
+  
+  // 로깅 (필수)
+  console.log(`[STRONG_CLAIM_FILTER] TRACE=${traceId} softenedCount=${softenedCount}/${turns.length}`);
+  
+  return { turns: processedTurns, softenedCount };
+}
+
+/**
+ * 🎬 Watch Pipeline 완료 로깅
+ */
+export function logWatchPipelineApplied(
+  traceId: string,
+  groupChatId: number,
+  turns: Block4Turn[]
+): void {
+  const uniqueSpeakers = new Set(turns.map(t => t.speakerId)).size;
+  const softenedCount = turns.filter(t => t.flags?.includes('softened_no_evidence')).length;
+  
+  console.log(`[WATCH_PIPELINE_APPLIED]`, {
+    traceId,
+    groupChatId,
+    turns: turns.length,
+    speakers: uniqueSpeakers,
+    softenedCount
+  });
+}
+
 export interface Perspective {
   name: string;
   role?: string;
