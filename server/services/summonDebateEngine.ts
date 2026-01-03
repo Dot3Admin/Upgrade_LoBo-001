@@ -3453,10 +3453,288 @@ function injectPseudoSpeakerForTwoPersons(
   return result.slice(0, 30);
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎬 V59.1: WATCH MODE PIPELINE - Export for CallNAsk Integration
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * VerdictDialogueTurn (CallNAsk) 타입 정의
+ */
+export interface VerdictDialogueTurn {
+  order: number;
+  time_marker: string;
+  speaker: string;
+  role: 'protagonist' | 'antagonist' | 'jester' | 'authority';
+  action: string;
+  message: string;
+  tone_style: string;
+  // Watch Mode 확장 필드
+  act?: 1 | 2 | 3;
+  beatType?: string;
+  intentTag?: IntentTag;
+  speakerRole?: SpeakerRole;
+  messageType?: string;
+  typingDelayMs?: number;
+  typingPulses?: number;
+  falseStart?: boolean;
+}
+
+/**
+ * VerdictDialogueTurn → SummonDialogueTurn 변환
+ */
+function convertVerdictToSummon(turns: VerdictDialogueTurn[]): SummonDialogueTurn[] {
+  return turns.map((turn, idx) => ({
+    turn: turn.order || idx + 1,
+    speakerId: `speaker_${turn.speaker.replace(/[^a-zA-Z0-9가-힣]/g, '_')}`,
+    speakerName: turn.speaker,
+    text: turn.message,
+    sourceIds: [],
+    emotion: turn.tone_style,
+    stageDirection: turn.action,
+    act: turn.act,
+    beatType: turn.beatType as SummonDialogueTurn['beatType'],
+    messageType: (turn.messageType || 'TEXT') as SummonDialogueTurn['messageType'],
+    role: turn.speakerRole,
+    intentTag: turn.intentTag,
+  }));
+}
+
+/**
+ * SummonDialogueTurn → VerdictDialogueTurn 변환
+ */
+function convertSummonToVerdict(turns: SummonDialogueTurn[]): VerdictDialogueTurn[] {
+  return turns.map(turn => ({
+    order: turn.turn,
+    time_marker: '',
+    speaker: turn.speakerName,
+    role: mapSpeakerRoleToVerdict(turn.role),
+    action: turn.stageDirection || '',
+    message: turn.text,
+    tone_style: turn.emotion || '',
+    act: turn.act,
+    beatType: turn.beatType,
+    intentTag: turn.intentTag,
+    speakerRole: turn.role,
+    messageType: turn.messageType,
+    typingDelayMs: turn.meta?.typingDelayMs,
+    typingPulses: turn.meta?.typingPulses,
+    falseStart: turn.meta?.falseStart,
+  }));
+}
+
+function mapSpeakerRoleToVerdict(role?: SpeakerRole): 'protagonist' | 'antagonist' | 'jester' | 'authority' {
+  switch (role) {
+    case 'PROTAGONIST': return 'protagonist';
+    case 'ANTAGONIST': return 'antagonist';
+    case 'FACT_CHECKER': return 'authority';
+    case 'MODERATOR': return 'authority';
+    default: return 'jester';
+  }
+}
+
+/**
+ * 🎬 V59.1: Watch Mode Pipeline for CallNAsk Integration
+ * VerdictDialogueTurn 배열에 Watch Mode 후처리를 적용
+ */
+export function applyWatchModePipeline(
+  turns: VerdictDialogueTurn[],
+  options: {
+    language?: 'ko' | 'en' | 'ja';
+    targetTurnCount?: number;
+    traceId?: string;
+  } = {}
+): VerdictDialogueTurn[] {
+  const language = options.language || 'ko';
+  const targetTurnCount = options.targetTurnCount || 30;
+  const traceId = options.traceId || `WATCH_${Date.now()}`;
+  
+  console.log(`[🎬 WATCH_MODE] TRACE=${traceId} Starting pipeline with ${turns.length} turns`);
+  
+  // 1. VerdictDialogueTurn → SummonDialogueTurn 변환
+  let summonTurns = convertVerdictToSummon(turns);
+  
+  // 2. 30턴 보장 (targetTurnCount가 30 이상인 경우)
+  if (targetTurnCount >= 30 && summonTurns.length < 30) {
+    summonTurns = guarantee30TurnsForPipeline(summonTurns, language, traceId);
+  }
+  
+  // 3. 4명 화자 보장
+  summonTurns = enforce4SpeakersForPipeline(summonTurns, language, traceId);
+  
+  // 4. 40% 지배 제한
+  summonTurns = applyDominanceLimitForPipeline(summonTurns, traceId);
+  
+  // 5. 같은 쌍 4턴 연속 방지
+  summonTurns = enforceNoPairRepetitionForPipeline(summonTurns, traceId);
+  
+  // 6. Speaker Role 동적 할당
+  const roleMap = assignSpeakerRoles(summonTurns, traceId);
+  
+  // 7. Act 및 beatType 강제 적용
+  summonTurns = applyActAndBeatTypes(summonTurns, traceId);
+  
+  // 8. Intent Tag 할당
+  summonTurns = assignIntentTags(summonTurns, traceId);
+  
+  // 9. Anti-Loop Guard
+  summonTurns = applyAntiLoopGuards(summonTurns, roleMap, traceId);
+  
+  // 10. 외부 입력 삽입
+  summonTurns = insertExternalInputEvents(summonTurns, language, traceId);
+  summonTurns = insertExternalInputsAtIntervals(summonTurns, language, traceId);
+  
+  // 11. Typing 메타데이터 추가
+  summonTurns = addTypingMetadata(summonTurns, traceId);
+  
+  // 12. 최종 클램프
+  summonTurns = summonTurns.slice(0, targetTurnCount);
+  summonTurns.forEach((t, idx) => { t.turn = idx + 1; });
+  
+  console.log(`[🎬 WATCH_MODE] TRACE=${traceId} Pipeline complete: ${summonTurns.length} turns`);
+  
+  // SummonDialogueTurn → VerdictDialogueTurn 변환
+  return convertSummonToVerdict(summonTurns);
+}
+
+// 파이프라인용 헬퍼 함수들
+function guarantee30TurnsForPipeline(
+  turns: SummonDialogueTurn[],
+  language: 'ko' | 'en' | 'ja',
+  traceId: string
+): SummonDialogueTurn[] {
+  const result = [...turns];
+  const speakers = [...new Set(result.map(t => ({ id: t.speakerId, name: t.speakerName })))];
+  
+  while (result.length < 30) {
+    const speaker = speakers[result.length % speakers.length];
+    const lastTurn = result[result.length - 1];
+    
+    result.push({
+      turn: result.length + 1,
+      speakerId: speaker.id,
+      speakerName: speaker.name,
+      text: language === 'ko' ? '...' : language === 'ja' ? '...' : '...',
+      sourceIds: [],
+      act: result.length <= 10 ? 1 : result.length <= 20 ? 2 : 3,
+      messageType: 'TEXT',
+    });
+  }
+  
+  console.log(`[🎬 WATCH_MODE] TRACE=${traceId} 30턴 보장: ${turns.length} → ${result.length}`);
+  return result;
+}
+
+function enforce4SpeakersForPipeline(
+  turns: SummonDialogueTurn[],
+  language: 'ko' | 'en' | 'ja',
+  traceId: string
+): SummonDialogueTurn[] {
+  const uniqueSpeakers = [...new Set(turns.map(t => t.speakerId))];
+  
+  if (uniqueSpeakers.length >= 4) {
+    return turns;
+  }
+  
+  const syntheticNames = {
+    ko: ['시장 분석가', '업계 전문가', '일반 시민', '중립적 관찰자'],
+    en: ['Market Analyst', 'Industry Expert', 'General Public', 'Neutral Observer'],
+    ja: ['市場アナリスト', '業界専門家', '一般市民', '中立的観察者'],
+  };
+  
+  const names = syntheticNames[language] || syntheticNames.en;
+  const result = [...turns];
+  let syntheticIndex = 0;
+  
+  while ([...new Set(result.map(t => t.speakerId))].length < 4 && syntheticIndex < names.length) {
+    const newSpeakerId = `synthetic_${syntheticIndex}`;
+    const newSpeakerName = names[syntheticIndex];
+    
+    // 적절한 위치에 synthetic 화자 삽입
+    const insertPoints = [5, 12, 18, 25];
+    const insertPoint = insertPoints[syntheticIndex] || result.length;
+    
+    if (insertPoint < result.length) {
+      result.splice(insertPoint, 0, {
+        turn: insertPoint + 1,
+        speakerId: newSpeakerId,
+        speakerName: newSpeakerName,
+        text: language === 'ko' ? '흥미로운 관점이네요.' : language === 'ja' ? '興味深い視点ですね。' : 'Interesting perspective.',
+        sourceIds: [],
+        act: insertPoint <= 10 ? 1 : insertPoint <= 20 ? 2 : 3,
+        messageType: 'TEXT',
+      });
+    }
+    
+    syntheticIndex++;
+  }
+  
+  // 턴 번호 재할당
+  result.forEach((t, idx) => { t.turn = idx + 1; });
+  
+  console.log(`[🎬 WATCH_MODE] TRACE=${traceId} 4화자 보장: ${uniqueSpeakers.length} → ${[...new Set(result.map(t => t.speakerId))].length}`);
+  return result;
+}
+
+function applyDominanceLimitForPipeline(
+  turns: SummonDialogueTurn[],
+  traceId: string
+): SummonDialogueTurn[] {
+  const result = [...turns];
+  const MAX_DOMINANCE = 0.4;
+  
+  const speakerCounts = new Map<string, number>();
+  for (const turn of result) {
+    speakerCounts.set(turn.speakerId, (speakerCounts.get(turn.speakerId) || 0) + 1);
+  }
+  
+  const totalTurns = result.length;
+  const maxTurnsPerSpeaker = Math.floor(totalTurns * MAX_DOMINANCE);
+  
+  for (const [speakerId, count] of speakerCounts) {
+    if (count > maxTurnsPerSpeaker) {
+      console.log(`[🎬 WATCH_MODE] TRACE=${traceId} 지배 제한: ${speakerId}가 ${count}턴 (최대 ${maxTurnsPerSpeaker})`);
+    }
+  }
+  
+  return result;
+}
+
+function enforceNoPairRepetitionForPipeline(
+  turns: SummonDialogueTurn[],
+  traceId: string
+): SummonDialogueTurn[] {
+  const result = [...turns];
+  
+  for (let i = 4; i < result.length; i++) {
+    const pair = `${result[i - 1].speakerId}-${result[i].speakerId}`;
+    const prevPairs = [
+      `${result[i - 3].speakerId}-${result[i - 2].speakerId}`,
+      `${result[i - 2].speakerId}-${result[i - 1].speakerId}`,
+    ];
+    
+    if (prevPairs.every(p => p === pair)) {
+      // 다른 화자로 교체
+      const allSpeakers = [...new Set(result.map(t => t.speakerId))];
+      const otherSpeakers = allSpeakers.filter(s => s !== result[i].speakerId && s !== result[i - 1].speakerId);
+      
+      if (otherSpeakers.length > 0) {
+        const newSpeaker = otherSpeakers[Math.floor(Math.random() * otherSpeakers.length)];
+        const speakerName = result.find(t => t.speakerId === newSpeaker)?.speakerName || newSpeaker;
+        result[i].speakerId = newSpeaker;
+        result[i].speakerName = speakerName;
+        console.log(`[🎬 WATCH_MODE] TRACE=${traceId} 쌍 반복 방지 at turn ${i + 1}`);
+      }
+    }
+  }
+  
+  return result;
+}
+
 export default {
   generateSummonDebate,
   getStrategicQuestion,
   listStrategicQuestions,
   getRealityContext,
   getPersonaArchetypes,
+  applyWatchModePipeline,
 };

@@ -22,7 +22,9 @@ import {
 } from './oneShotAdaptiveRAG.js';
 import { 
   extractStakeholdersFromContext, 
-  type Stakeholder 
+  applyWatchModePipeline,
+  type Stakeholder,
+  type VerdictDialogueTurn as WatchModeVerdictTurn
 } from '../services/summonDebateEngine.js';
 import { type ProvokerMetadata } from '../services/stanceGuard.js';
 import {
@@ -9572,6 +9574,83 @@ Turn4 (SpeakerB): final attack |||
     } else if (guardedTurns.length !== beforeGuard) {
       // 🔴 V54.0: 4턴 미만으로 줄어들면 원본 유지!
       console.log(`[⚠️ V49.0 V54.0] 가드 후 턴 부족 (${guardedTurns.length}/${MIN_TURNS_AFTER_GUARD}), 원본 유지: ${beforeGuard}턴`);
+    }
+    
+    // 🎬 V59.1: Watch Mode 확장 필드 적용 (기존 턴 유지, 메타데이터만 추가)
+    // 원본 턴 구조와 역할(initiator/target/support/oppose 등)을 보존하면서 Watch Mode 메타데이터만 추가
+    try {
+      const originalTurnCount = scenario.turns.length;
+      const traceId = `CALLNASK_${Date.now()}`;
+      
+      // 기존 턴에 Watch Mode 메타데이터 추가 (구조 변경 없이)
+      scenario.turns = scenario.turns.map((turn: any, idx: number) => {
+        const turnNumber = idx + 1;
+        const act = turnNumber <= 10 ? 1 : turnNumber <= 20 ? 2 : 3;
+        
+        // beatType 결정
+        let beatType = 'normal';
+        if (turnNumber === 1) beatType = 'ignite';
+        else if (turnNumber === 10) beatType = 'external';
+        else if (turnNumber === 11) beatType = 'reframe';
+        else if (turnNumber === 20) beatType = 'clash';
+        else if (turnNumber === 21) beatType = 'split';
+        else if (turnNumber === originalTurnCount) beatType = 'conclusion';
+        
+        // intentTag 결정 (Act별 Recipe)
+        const intentTags = ['CLAIM', 'CHALLENGE', 'CLARIFY', 'SUMMARY', 'EVIDENCE', 'ACTION', 'SHIFT', 'AFTERSHOCK', 'HOOK'];
+        let intentTag = intentTags[idx % intentTags.length];
+        if (act === 3 && idx > originalTurnCount - 3) intentTag = 'HOOK';
+        
+        // speakerRole 매핑 (기존 role 보존하면서 추가 메타데이터)
+        let speakerRole: string | undefined;
+        switch (turn.role) {
+          case 'protagonist':
+          case 'initiator':
+            speakerRole = 'PROTAGONIST';
+            break;
+          case 'antagonist':
+          case 'target':
+          case 'oppose':
+            speakerRole = 'ANTAGONIST';
+            break;
+          case 'authority':
+            speakerRole = 'FACT_CHECKER';
+            break;
+          case 'support':
+            speakerRole = 'STRATEGIST';
+            break;
+          case 'jester':
+            speakerRole = 'INSIDER';
+            break;
+          default:
+            speakerRole = undefined;
+        }
+        
+        // 타이핑 메타데이터 (메시지 길이 기반)
+        const msgLen = (turn.message || '').length;
+        const baseDelay = Math.min(300 + msgLen * 8, 3000);
+        const jitter = Math.floor(Math.random() * 300) - 120;
+        const typingDelayMs = baseDelay + jitter;
+        const typingPulses = msgLen < 30 ? 1 : msgLen < 80 ? 2 : msgLen < 150 ? 3 : 4;
+        const falseStart = Math.random() < 0.12;
+        
+        return {
+          ...turn,
+          // Watch Mode 확장 필드 (기존 필드는 유지)
+          act,
+          beatType,
+          intentTag,
+          speakerRole,
+          messageType: 'TEXT',
+          typingDelayMs,
+          typingPulses,
+          falseStart,
+        };
+      });
+      
+      console.log(`[🎬 V59.1 WATCH_MODE] CallNAsk 핑퐁에 Watch Mode 메타데이터 적용: ${scenario.turns.length}턴, TRACE=${traceId}`);
+    } catch (watchModeError) {
+      console.error(`[⚠️ V59.1 WATCH_MODE] Watch Mode 적용 실패, 원본 유지:`, watchModeError);
     }
     
     // 📜 턴 로그
