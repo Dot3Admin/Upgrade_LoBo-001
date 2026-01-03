@@ -1665,37 +1665,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     watchStateRef.current = 'stopped';
     setTypingState({ speakerIds: [], speakerLabels: [], visible: false });
     
-    // 2. 서버에 Watch 취소 요청 (groupChatId가 있을 때만)
-    if (targetGroupChatId) {
-      const cancelServerWatch = async (retry = 0): Promise<void> => {
-        try {
-          const response = await fetch('/api/watch/cancel', {
+    // 2. 🎯 V60.8: 서버에 Watch 취소 요청 (keepalive로 SPA 네비게이션 중에도 안정적 전송)
+    if (targetGroupChatId && guestToken) {
+      try {
+        // 🎯 V60.8: sendBeacon 우선 사용 (페이지 언로드 시에도 안정적)
+        // Authorization 헤더를 보낼 수 없으므로 body에 guestToken 포함
+        const payload = JSON.stringify({ 
+          groupChatId: targetGroupChatId,
+          guestToken: guestToken
+        });
+        
+        if (navigator.sendBeacon) {
+          const blob = new Blob([payload], { type: 'application/json' });
+          const sent = navigator.sendBeacon('/api/watch/cancel', blob);
+          console.log(`[WATCH_CANCEL_BEACON] ${sent ? 'Success' : 'Failed'}: groupChatId=${targetGroupChatId}`);
+        } else {
+          // sendBeacon 미지원 시 fetch keepalive 사용
+          fetch('/api/watch/cancel', {
             method: 'POST',
-            headers: { 
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${guestToken}`
-            },
-            body: JSON.stringify({ groupChatId: targetGroupChatId })
-          });
-          if (response.ok) {
-            console.log(`[WATCH_CANCEL_API] Success: groupChatId=${targetGroupChatId}`);
-          } else if (retry < 1) {
-            console.log(`[WATCH_CANCEL_API] Retry 1: groupChatId=${targetGroupChatId}`);
-            await cancelServerWatch(retry + 1);
-          } else {
-            console.error(`[WATCH_CANCEL_API] Failed after retry: groupChatId=${targetGroupChatId}`);
-          }
-        } catch (error) {
-          if (retry < 1) {
-            console.log(`[WATCH_CANCEL_API] Error, retry 1: groupChatId=${targetGroupChatId}`, error);
-            await cancelServerWatch(retry + 1);
-          } else {
-            console.error(`[WATCH_CANCEL_API] Failed after retry: groupChatId=${targetGroupChatId}`, error);
-          }
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+            keepalive: true
+          }).catch(() => {});
+          console.log(`[WATCH_CANCEL_KEEPALIVE] Sent: groupChatId=${targetGroupChatId}`);
         }
-      };
-      // 비동기로 실행하되 실패해도 UI 블로킹 없음
-      cancelServerWatch().catch(() => {});
+      } catch (error) {
+        console.error(`[WATCH_CANCEL_API] Failed: groupChatId=${targetGroupChatId}`, error);
+      }
     }
   }, [guestToken]);
   

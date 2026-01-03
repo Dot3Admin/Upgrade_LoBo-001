@@ -1234,11 +1234,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup document fix endpoint
   setupDocumentFix(app);
 
-  // 🔐 V60.4: Watch Mode 취소 API - 클라이언트가 방 이동 시 호출
-  app.post('/api/watch/cancel', (req, res) => {
-    const { watchRunId, groupChatId } = req.body;
+  // 🎯 V60.8: Watch Mode 취소 API - 클라이언트가 방 이동 시 호출
+  // sendBeacon은 Authorization 헤더를 보낼 수 없으므로 body에서 guestToken도 받음
+  app.post('/api/watch/cancel', async (req, res) => {
+    const { watchRunId, groupChatId, guestToken } = req.body;
     
-    // groupChatId로 취소 (우선)
+    // 🎯 V60.8: guestToken으로 세션 기반 lease 무효화 (최우선)
+    if (guestToken && typeof guestToken === 'string') {
+      try {
+        const sessionResult = await db.select({ id: guestSessions.id })
+          .from(guestSessions)
+          .where(eq(guestSessions.token, guestToken))
+          .limit(1);
+        
+        if (sessionResult.length > 0) {
+          const sessionIdForLease = `guest:${sessionResult[0].id}`;
+          invalidateWatchLease(sessionIdForLease);
+          console.log(`[WATCH_CANCEL_API] Lease invalidated for sessionId=${sessionIdForLease} (via sendBeacon)`);
+        }
+      } catch (err) {
+        console.error(`[WATCH_CANCEL_API] Failed to lookup session for guestToken`, err);
+      }
+    }
+    
+    // groupChatId로 취소 (기존 호환성)
     if (groupChatId && typeof groupChatId === 'number') {
       cancelWatchByGroupChatId(groupChatId);
       // watchModeTriggeredGuard에서도 제거하여 재실행 가능하게
@@ -1255,7 +1274,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.json({ success: true, watchRunId });
     }
     
-    return res.status(400).json({ success: false, error: 'groupChatId (number) or watchRunId (string) required' });
+    // guestToken만 보내온 경우도 성공 응답
+    if (guestToken) {
+      return res.json({ success: true, leaseInvalidated: true });
+    }
+    
+    return res.status(400).json({ success: false, error: 'groupChatId (number), watchRunId (string), or guestToken (string) required' });
   });
 
   // 🏥 Health Check API - 프로덕션 DB 연결 상태 확인
@@ -6986,7 +7010,12 @@ export async function setupDocumentFix(app: Express) {
 
       const oldGroupChatId = validation.session.groupChatId;
       
-      // 🔐 V60.5: 이전 groupChatId의 활성 Watch 작업 취소 (브로드캐스트 충돌 방지)
+      // 🎯 V60.8: 세션의 활성 Watch Lease 무효화 (세션 기반 격리)
+      const sessionIdForLease = `guest:${validation.session.id}`;
+      invalidateWatchLease(sessionIdForLease);
+      console.log(`[🏠 Step 127] 🔐 Watch Lease invalidated for sessionId=${sessionIdForLease}`);
+      
+      // 🔐 V60.5: 이전 groupChatId의 활성 Watch 작업 취소 (기존 호환성 유지)
       if (oldGroupChatId) {
         cancelWatchByGroupChatId(oldGroupChatId);
       }
