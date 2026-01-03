@@ -1715,6 +1715,31 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // watchState로 Watch Mode 상태를 별도 추적
         console.log('[WATCH] watchState=running, viewMode stays CHAT');
         
+        // 🎯 V60.5: Watch Mode 스크립트에서 고유 캐릭터 추출하여 speakerChips 설정
+        const uniqueSpeakers = new Map<string, RecommendedSpeaker>();
+        script.turns.forEach(turn => {
+          if (turn.speakerLabel && !uniqueSpeakers.has(turn.speakerId)) {
+            // Parse "이름 (역할)" format into separate name and title
+            const labelMatch = turn.speakerLabel.match(/^(.+?)\s*\(([^)]+)\)$/);
+            const parsedName = labelMatch ? labelMatch[1].trim() : turn.speakerLabel;
+            const parsedTitle = labelMatch ? labelMatch[2].trim() : '';
+            
+            uniqueSpeakers.set(turn.speakerId, {
+              name: parsedName,
+              title: parsedTitle,
+              reason: '',
+              stance: 'neutral',
+              speaker_icon: '',
+              isExisting: true  // Treat as existing to skip progressive activation
+            });
+          }
+        });
+        const watchSpeakers = Array.from(uniqueSpeakers.values());
+        if (watchSpeakers.length > 0) {
+          setSpeakerChips(watchSpeakers);
+          console.log(`[WATCH] Set speakerChips from script: ${watchSpeakers.map(s => `${s.name} (${s.title})`).join(', ')}`);
+        }
+        
         // 기존 타이머 정리
         watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
         watchModeSchedulerRef.current = [];
