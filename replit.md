@@ -43,14 +43,14 @@ Frontend component → called endpoint → server route handler → final servic
 
 **⚠️ 주의**: CallNAsk의 모든 입력(직접/뉴스카드/추천질문)은 `executeOneShotAdaptiveRAG()`로 수렴함. summonDebateEngine은 별도 endpoint에서만 호출됨.
 
-## 🎬 Watch Mode 경로 매트릭스 (V59.2)
+## 🎬 Watch Mode 경로 매트릭스 (V60.4)
 
 **⚠️ Watch Mode 수정 시 반드시 모든 경로에 적용할 것!**
 
 | 경로 이름 | 트리거 | 파일:라인 | 후처리 함수 | 적용됨 |
 |-----------|--------|-----------|-------------|--------|
-| **One-Shot RAG** | CallNAsk 직접 입력 | routes.ts:~6430 | `postProcessWatchMode()` | ✅ |
-| **VERDICT v2** | CallNAsk 토론 모드 | routes.ts:~8566 | `postProcessWatchMode()` | ✅ |
+| **One-Shot RAG** | CallNAsk 직접 입력 | routes.ts:~6423 | `postProcessWatchMode()` | ✅ |
+| **VERDICT v2** | CallNAsk 토론 모드 | routes.ts:~8568 | `postProcessWatchMode()` | ✅ |
 
 **통합 후처리 파이프라인** (`postProcessWatchMode`):
 ```
@@ -59,10 +59,37 @@ generateWatchModeScript() → postProcessWatchMode() → SSE broadcast + DB save
 - `strongClaimFilter` → `ensure30turns` → `ensure4speakers` → `typingPlan`
 - 모든 경로에서 `mode:"watch"` + `debug.watchApplied:true` 반환 필수
 
+### 🔐 V60.4 groupChatId 격리 패턴 (필수!)
+
+**⚠️ Watch Mode 비동기 블록에서는 반드시 아래 패턴 사용!**
+
+```typescript
+// 비동기 블록 시작 전에 고정 캡처 (필수!)
+const fixedGroupChatId = groupChat.id;
+const fixedMetadata = (groupChat.metadata as any) || {};
+
+(async () => {
+  // 🔐 비동기 블록 내에서 groupChat 객체 참조 금지!
+  // 모든 작업에 fixedGroupChatId, fixedMetadata만 사용
+  
+  await db.update(groupChats)
+    .set({ metadata: { ...fixedMetadata, watchScript: {...} } })
+    .where(eq(groupChats.id, fixedGroupChatId));
+    
+  broadcastGroupChatStatus(fixedGroupChatId, 'watch_script_ready', {...});
+})();
+```
+
+**검증**: 로그에 `[FIXED]` 태그가 포함되어야 함
+- `[WATCH] started TRACE_ID=... groupChatId=... [FIXED]`
+- `[WATCH] saved_to_db TRACE_ID=... groupChatId=... [FIXED]`
+- `[WATCH] broadcast_sent TRACE_ID=... groupChatId=... [FIXED]`
+
 **새 Watch Mode 경로 추가 시**:
 1. `grep "generateWatchModeScript" server/`로 모든 호출 위치 확인
 2. 각 위치에 `postProcessWatchMode()` 호출 추가
-3. 이 테이블 업데이트
+3. **반드시 fixedGroupChatId/fixedMetadata 캡처 패턴 적용**
+4. 이 테이블 업데이트
 
 ## System Architecture
 ### UI/UX Decisions
