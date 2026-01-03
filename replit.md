@@ -104,6 +104,30 @@ const fixedMetadata = (groupChat.metadata as any) || {};
 4. **watchRunId 생성 및 isWatchRunCanceled 체크 추가**
 5. 이 테이블 업데이트
 
+### 🎯 V60.5 FactPack 팩트-연출 분리 규칙
+
+**핵심**: LLM이 사실을 '발명'하면 망가져. 서버가 FactPack을 주고, LLM은 그 밖 사실을 말하면 안 됨.
+
+**FactPack 스키마** (server/search/watchModeGenerator.ts):
+```typescript
+interface FactPack {
+  topic: string;
+  language: 'ko' | 'en' | 'ja';
+  facts: Array<{ id: string; text: string; source: string; catalogId: number }>;
+  allowedEntities: string[];  // 팩트에서 추출한 고유명사 목록
+}
+```
+
+**절대 규칙**:
+1. FactPack.facts에 없는 "새 사실/날짜/숫자/범죄/단정"을 만들면 안 됨
+2. 사실처럼 보이는 문장은 반드시 `[Fn]` factId 필수
+3. "의견/감정/추측/비유/농담"은 허용 (factId 불필요)
+4. 스피커는 사건 고정 금지 - 질문이 뭐든 적용 가능한 역할(roles) 기반
+5. 모든 대화는 `FactPack.language`로 통일 (언어 혼용 금지)
+
+**검증 로그**:
+- `[WATCH] TRACE=... FactPack: N facts, M entities`
+
 ## System Architecture
 ### UI/UX Decisions
 The frontend uses React 18, TypeScript, and Vite, with Radix UI and Tailwind CSS for a responsive, mobile-first design inspired by Apple Messages. It features an adaptive color scheme, standardized components, and a card-based home layout with customizable grids and drag-and-drop editing, optimized for readability and user experience.
