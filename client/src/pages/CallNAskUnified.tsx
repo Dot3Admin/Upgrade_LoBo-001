@@ -1647,7 +1647,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       const eventGroupChatId = Number(e.detail.groupChatId);
       const currentGroupChatId = Number(groupChatIdRef.current);
       
-      if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+      // 🛡️ V59.1 FIX: STRICT groupChatId filtering to prevent cross-chat contamination
+      // Must match exactly - reject if either is missing or if they don't match
+      if (!eventGroupChatId || !currentGroupChatId || eventGroupChatId !== currentGroupChatId) {
+        console.log(`[WATCH] Ignoring event for different/invalid chatId: event=${eventGroupChatId}, current=${currentGroupChatId}`);
         return;
       }
       

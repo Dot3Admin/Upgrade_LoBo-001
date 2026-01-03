@@ -380,11 +380,23 @@ JSON 배열만 출력:`;
     const validCatalogIds = new Set(input.fullCatalog.map(c => c.id));
     const validSpeakerIds = new Set(speakerList.map(s => s.id));
     
+    // 🎯 V59.1 FIX: Build speaker lookup maps for STRICT validation
+    const speakerIdToLabel = new Map(speakerList.map(s => [s.id, s.label]));
+    const speakerLabelToId = new Map(speakerList.map(s => [s.label, s.id]));
+    const validSpeakerLabels = new Set(speakerList.map(s => s.label));
+    
     // 🎯 Filter out turns with invalid speakerIds (변호사, 전문가 등 제3자 제거)
     const filteredRawTurns = rawTurns.filter((t, idx) => {
       const sid = t.speakerId || '';
+      const slabel = t.speakerLabel || '';
+      
+      // Check if speakerId is valid
       if (sid && !validSpeakerIds.has(sid)) {
-        console.log(`[WATCH] TRACE=${traceId} INVALID_SPEAKER: Removing turn ${idx} with speakerId="${sid}" (not in perspectives)`);
+        // Try to find by speakerLabel fallback
+        if (slabel && speakerLabelToId.has(slabel)) {
+          return true; // speakerLabel is valid, we'll fix speakerId later
+        }
+        console.log(`[WATCH] TRACE=${traceId} INVALID_SPEAKER: Removing turn ${idx} with speakerId="${sid}", speakerLabel="${slabel}" (not in perspectives)`);
         return false;
       }
       return true;
@@ -397,16 +409,43 @@ JSON 배열만 출력:`;
         ? t.linkedReceiptIds.filter((id: number) => validCatalogIds.has(id))
         : [];
       
+      // 🎯 V59.1 FIX: FORCE speakerId and speakerLabel from speakerList only!
+      // This prevents cross-chat contamination from LLM hallucination
+      let validSpeakerId = t.speakerId;
+      let validSpeakerLabel = t.speakerLabel;
+      
+      // If speakerId is invalid, try to find by speakerLabel
+      if (!validSpeakerIds.has(validSpeakerId)) {
+        const foundId = speakerLabelToId.get(validSpeakerLabel);
+        if (foundId) {
+          validSpeakerId = foundId;
+        } else {
+          // Fallback to round-robin from speakerList
+          const fallbackSpeaker = speakerList[idx % speakerList.length];
+          validSpeakerId = fallbackSpeaker?.id || 'unknown';
+          validSpeakerLabel = fallbackSpeaker?.label || 'Unknown';
+          console.log(`[WATCH] TRACE=${traceId} SPEAKER_FALLBACK: Turn ${idx} using fallback speaker "${validSpeakerLabel}" instead of LLM's "${t.speakerLabel}"`);
+        }
+      }
+      
+      // If speakerLabel is invalid, force from speakerList lookup
+      if (!validSpeakerLabels.has(validSpeakerLabel)) {
+        const correctLabel = speakerIdToLabel.get(validSpeakerId);
+        if (correctLabel) {
+          console.log(`[WATCH] TRACE=${traceId} LABEL_FIX: Turn ${idx} forcing label "${correctLabel}" instead of LLM's "${validSpeakerLabel}"`);
+          validSpeakerLabel = correctLabel;
+        }
+      }
+      
       // 🎯 Strip role prefixes from text (예: "변호사: ", "전문가: ", "A씨: ")
       let cleanText = (t.text || '').slice(0, 300);
       cleanText = cleanText.replace(/^(변호사|전문가|피해자|가해자|관계자|기자|팬|매니저|A씨|B씨|C씨|호스트)\s*[:：]\s*/i, '');
       // Also strip speaker label prefix if LLM repeated it
-      const speakerLabel = t.speakerLabel || t.speakerId || '';
-      if (speakerLabel && cleanText.startsWith(speakerLabel + ':')) {
-        cleanText = cleanText.slice(speakerLabel.length + 1).trim();
+      if (validSpeakerLabel && cleanText.startsWith(validSpeakerLabel + ':')) {
+        cleanText = cleanText.slice(validSpeakerLabel.length + 1).trim();
       }
-      if (speakerLabel && cleanText.startsWith(speakerLabel + ' :')) {
-        cleanText = cleanText.slice(speakerLabel.length + 2).trim();
+      if (validSpeakerLabel && cleanText.startsWith(validSpeakerLabel + ' :')) {
+        cleanText = cleanText.slice(validSpeakerLabel.length + 2).trim();
       }
       
       // Generate human-like timing
@@ -427,8 +466,8 @@ JSON 배열만 출력:`;
       
       return {
         i: turnIdx,
-        speakerId: t.speakerId || speakerList[idx % speakerList.length]?.id || 'unknown',
-        speakerLabel: t.speakerLabel || t.speakerId || 'Unknown',
+        speakerId: validSpeakerId,
+        speakerLabel: validSpeakerLabel,
         text: cleanText,
         linkedReceiptIds: linkedIds,
         act: act as 1 | 2 | 3,
