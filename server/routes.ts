@@ -6246,25 +6246,34 @@ export async function setupDocumentFix(app: Express) {
       // 🔍 V62.0 BLOCK A: 6개 항목 단일행 진단 로그
       console.log(`[🔍 V62.0 TRACE_ID=${traceId}] EMBED_RESOLVE | requestedEmbedCode=${embedCode} | guestToken=${!!guestToken} | guestSessionId=${guestSessionInfo.id || 'N/A'} | guestSession.embed_code=${guestSessionInfo.embed_code || 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId || 'N/A'} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode} | resolveMethod=${resolveMethod}`);
       
-      // 🛡️ V62.0 BLOCK B: Hybrid Resolve & 409 차단
-      // guestToken이 있을 경우, 세션의 embed_code 또는 resolved chat의 embed_code가 요청과 불일치하면 409 반환
+      // 🛡️ V62.0 BLOCK B: Hybrid Resolve & 409 차단 (빈 문자열도 mismatch로 처리)
+      // guestToken이 있을 경우, 세션/resolved chat의 embed_code가 요청과 불일치하면 409 반환
       if (guestToken && resolveMethod === 'guestSession') {
-        // Case 1: 세션의 embed_code가 요청 embedCode와 불일치
-        const sessionEmbedMismatch = guestSessionInfo.embed_code && guestSessionInfo.embed_code !== embedCode;
-        // Case 2: resolved chat의 embed_code가 요청 embedCode와 불일치 (빈 문자열이 아닐 경우만)
-        const resolvedEmbedMismatch = resolvedEmbedCode && resolvedEmbedCode !== embedCode;
+        const sessionEmbed = guestSessionInfo.embed_code; // undefined, '', 또는 유효값
+        const resolvedEmbed = resolvedEmbedCode; // '', 또는 유효값
         
-        if (sessionEmbedMismatch || resolvedEmbedMismatch) {
-          console.log(`[🚨 V62.0 TRACE_ID=${traceId}] 409_EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${guestSessionInfo.embed_code || 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode} | mismatchType=${sessionEmbedMismatch ? 'session' : 'resolved'}`);
+        // Case 1: 세션의 embed_code가 빈 문자열 (손상된 세션)
+        const sessionEmbedEmpty = sessionEmbed === '';
+        // Case 2: 세션의 embed_code가 유효하지만 요청과 다름
+        const sessionEmbedMismatch = sessionEmbed && sessionEmbed !== embedCode;
+        // Case 3: resolved chat의 embed_code가 빈 문자열 (손상된 데이터)
+        const resolvedEmbedEmpty = resolvedEmbed === '';
+        // Case 4: resolved chat의 embed_code가 유효하지만 요청과 다름
+        const resolvedEmbedMismatch = resolvedEmbed && resolvedEmbed !== embedCode;
+        
+        if (sessionEmbedEmpty || sessionEmbedMismatch || resolvedEmbedEmpty || resolvedEmbedMismatch) {
+          const mismatchType = sessionEmbedEmpty ? 'empty_session' : (resolvedEmbedEmpty ? 'empty_resolved' : (sessionEmbedMismatch ? 'session' : 'resolved'));
+          console.log(`[🚨 V62.0 TRACE_ID=${traceId}] 409_EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${sessionEmbed ?? 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbed || '(empty)'} | mismatchType=${mismatchType}`);
           
           return res.status(409).json({
             code: 'EMBED_SESSION_MISMATCH',
             message: '세션의 대화방과 요청한 embedCode가 일치하지 않습니다. 세션을 갱신해주세요.',
             requestedEmbedCode: embedCode,
-            sessionEmbedCode: guestSessionInfo.embed_code || null,
+            sessionEmbedCode: sessionEmbed || null,
             sessionGroupChatId: guestSessionInfo.groupChatId,
             resolvedGroupChatId: groupChatId,
-            resolvedEmbedCode: resolvedEmbedCode || null,
+            resolvedEmbedCode: resolvedEmbed || null,
+            mismatchType,
             traceId
           });
         }
@@ -6444,22 +6453,29 @@ export async function setupDocumentFix(app: Express) {
       const resolvedEmbedCode = resolvedGroupChat?.embedCode || '';
       console.log(`[🔍 V62.0 TRACE_ID=${traceId}] POST_RESOLVE | requestedEmbedCode=${embedCode} | guestToken=${!!guestToken} | guestSessionId=${guestSessionInfo.id || 'N/A'} | guestSession.embed_code=${guestSessionInfo.embed_code || 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId || 'N/A'} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode} | resolveMethod=${resolveMethod}`);
       
-      // 🛡️ V62.0 BLOCK B: POST 요청 Hybrid Resolve & 409 차단
+      // 🛡️ V62.0 BLOCK B: POST 요청 Hybrid Resolve & 409 차단 (빈 문자열도 mismatch로 처리)
       if (guestToken && resolveMethod === 'guestSession') {
-        const sessionEmbedMismatch = guestSessionInfo.embed_code && guestSessionInfo.embed_code !== embedCode;
-        const resolvedEmbedMismatch = resolvedEmbedCode && resolvedEmbedCode !== embedCode;
+        const sessionEmbed = guestSessionInfo.embed_code;
+        const resolvedEmbed = resolvedEmbedCode;
         
-        if (sessionEmbedMismatch || resolvedEmbedMismatch) {
-          console.log(`[🚨 V62.0 TRACE_ID=${traceId}] POST_409_EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${guestSessionInfo.embed_code || 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode}`);
+        const sessionEmbedEmpty = sessionEmbed === '';
+        const sessionEmbedMismatch = sessionEmbed && sessionEmbed !== embedCode;
+        const resolvedEmbedEmpty = resolvedEmbed === '';
+        const resolvedEmbedMismatch = resolvedEmbed && resolvedEmbed !== embedCode;
+        
+        if (sessionEmbedEmpty || sessionEmbedMismatch || resolvedEmbedEmpty || resolvedEmbedMismatch) {
+          const mismatchType = sessionEmbedEmpty ? 'empty_session' : (resolvedEmbedEmpty ? 'empty_resolved' : (sessionEmbedMismatch ? 'session' : 'resolved'));
+          console.log(`[🚨 V62.0 TRACE_ID=${traceId}] POST_409_EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${sessionEmbed ?? 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbed || '(empty)'} | mismatchType=${mismatchType}`);
           
           return res.status(409).json({
             code: 'EMBED_SESSION_MISMATCH',
             message: '세션의 대화방과 요청한 embedCode가 일치하지 않습니다. 세션을 갱신해주세요.',
             requestedEmbedCode: embedCode,
-            sessionEmbedCode: guestSessionInfo.embed_code || null,
+            sessionEmbedCode: sessionEmbed || null,
             sessionGroupChatId: guestSessionInfo.groupChatId,
             resolvedGroupChatId: groupChatId,
-            resolvedEmbedCode: resolvedEmbedCode || null,
+            resolvedEmbedCode: resolvedEmbed || null,
+            mismatchType,
             traceId
           });
         }
@@ -15771,13 +15787,20 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         }
       } else {
         // 템플릿 채팅방 → 새로운 채팅방 생성
+        // 🛡️ V62.0 BLOCK C: embedCode 빈 문자열 방지 - 반드시 템플릿의 embedCode 상속
+        const inheritedEmbedCode = embedCode || templateChat.embedCode;
+        if (!inheritedEmbedCode) {
+          console.log('[🚨 V62.0 BLOCK C] embedCode 누락 - 클론 생성 거부:', { embedCode, templateEmbedCode: templateChat.embedCode });
+          return res.status(400).json({ message: 'embedCode가 필요합니다.' });
+        }
+        
         targetGroupChat = await storage.createGroupChat({
           title: `${templateChat.title || 'CallNAsk'} - ${new Date().toLocaleString('ko-KR')}`,
           description: templateChat.description,
           createdBy: 'guest',
           callnaskEnabled: true,
           embedEnabled: false, // 새로 만든 채팅방은 embed 비활성화
-          embedCode: null, // 새 채팅방은 embedCode 없음
+          embedCode: inheritedEmbedCode, // 🛡️ V62.0: 템플릿의 embedCode 상속
           allowedDomains: templateChat.allowedDomains,
           callnaskConfig: templateChat.callnaskConfig,
           // 🎯 CallNAsk는 무조건 Gemini 2.5 Flash 사용 (사용자 요구사항)
@@ -15786,7 +15809,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
           temperature: templateChat.temperature ?? 0.35,
         });
         
-        console.log('[🆕 NEW ROOM] 새 채팅방 생성:', { id: targetGroupChat.id, title: targetGroupChat.title });
+        console.log('[🆕 NEW ROOM] 새 채팅방 생성:', { id: targetGroupChat.id, title: targetGroupChat.title, embedCode: inheritedEmbedCode });
       }
       
       // 5. User-Agent 파싱
