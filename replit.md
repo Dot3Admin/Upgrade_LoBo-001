@@ -40,6 +40,7 @@ The backend is built with Node.js, Express.js (TypeScript), and Replit Auth. Key
 -   **Persona Orchestration**: Dynamic mentioned persona extraction, inline objective summary for new conversations, and "Persona Rampage Direct Injection" for LLM-generated titles and casual speech patterns.
 -   **Multi-Language Prompt Template System**: Supports ko/en/ja across all debate prompts with language-neutral output.
 -   **Turn Guarantee System**: Smart retry logic with forced alert messages to ensure minimum turn counts.
+-   **V64.0 Multi-Persona Story Engine**: (1) Dossier caching via `generateDossierId()` using SHA-256 hash of question + top 5 search snippets, with `WATCH_DOSSIER_ID_HOOK` and `WATCH_DOSSIER_ID_WATCH` logging for Hook/Watch phase tracking, (2) Speaker rotation enforcement via `enforceSpeakerRotation()` preventing 2-speaker 3-turn dominance and requiring 5th unique speaker within first 12 turns, (3) Enhanced `TypingMetaV64` with pulse/steady/burst modes, 3-phase tempo waves (Phase 1: quick bursts turns 1-10, Phase 2: longer pauses turns 11-22, Phase 3: jitter peaks turns 23-30), and configurable false-start/overlap-typing probabilities.
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.

@@ -1,5 +1,5 @@
 /**
- * 🎬 V59.1 Watch Mode Generator (Beat-Based + Fun Rules)
+ * 🎬 V64.0 Watch Mode Generator (Multi-Persona Story Engine)
  * 
  * 관전 모드: 첫 4턴 후 추가 LLM 호출로 30턴 시나리오 생성
  * 
@@ -9,14 +9,15 @@
  * - FullCatalog + 첫 응답(4턴) + 12슬롯 perspectives만 사용
  * - citations [n]은 FullCatalog id 체계만 사용 (id=1..N)
  * 
- * V59.1 FUN RULES (재미 보장 강제 규칙):
- * - 6~10번 상태 변화 (판 뒤집기) 필수
- * - 제3자 개입은 "룰 변경" 역할
- * - 단톡방 스타일: 끊어쓰기, 동시 타이핑, 수정/취소
+ * V64.0 MULTI-PERSONA RULES:
+ * - Dossier 캐싱: Hook과 Watch 세션 내내 동일한 dossierId 유지
+ * - 화자 교체: 2명이 3턴 이상 연속 금지, 5번째 화자 12턴 이내 등장
+ * - typingMeta: pulse 모드로 박자감 있는 타이핑 연출
  * - Beat 기반 2단계 생성: Beats → Turns
  */
 
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
+import crypto from 'crypto';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -81,6 +82,16 @@ export interface WatchModeTurn {
       offDurationMs: number;  // 300~900ms
       cancelTyping?: boolean; // true = type then cancel (no message sent)
     };
+    // 🎯 V64.0: Enhanced typing meta with pulse mode
+    typingMetaV64?: {
+      mode: 'pulse' | 'steady' | 'burst';
+      minOnMs: number;
+      maxOnMs: number;
+      minOffMs: number;
+      maxOffMs: number;
+      falseStartProb: number;
+      overlapTypingProb: number;
+    };
     // Multi-bubble / correction flags
     isMultiBubble?: boolean;     // 25% - same speaker, split message
     isCorrection?: boolean;      // 15% - false start then correction
@@ -95,6 +106,7 @@ export interface WatchModeTurn {
 export interface WatchModeScript {
   version: string;
   scriptId: string;
+  dossierId: string;  // 🎯 V64.0: Hook/Watch 세션 간 공유되는 고유 ID
   locale: string;
   totalTurns: number;
   beats: Beat[];
@@ -105,6 +117,175 @@ export interface WatchModeScript {
   };
   createdAt: string;
   objectiveSummary?: string;  // 🎯 V60.5: 논쟁 배경 설명 (Block 1)
+}
+
+// ========== V64.0 DOSSIER SYSTEM ==========
+/**
+ * 🎯 V64.0: Dossier ID 생성
+ * Hook과 Watch 세션 내내 동일한 ID 유지
+ * hash(userQuestion + topSearchSnippets)
+ */
+export function generateDossierId(
+  userQuestion: string,
+  fullCatalog: FullCatalogItem[]
+): string {
+  const topSnippets = fullCatalog.slice(0, 5).map(c => c.snippet.slice(0, 100)).join('|');
+  const input = `${userQuestion.toLowerCase().trim()}|${topSnippets}`;
+  return crypto.createHash('sha256').update(input).digest('hex').substring(0, 16);
+}
+
+/**
+ * 🎯 V64.0: Dossier ID 로깅 (Hook/Watch 매칭 증명)
+ */
+export function logDossierId(
+  phase: 'HOOK' | 'WATCH',
+  dossierId: string,
+  groupChatId: number,
+  traceId: string
+): void {
+  console.log(`[WATCH_DOSSIER_ID_${phase}] dossierId=${dossierId} groupChatId=${groupChatId} trace=${traceId}`);
+}
+
+// ========== V64.0 SPEAKER ROTATION ENFORCEMENT ==========
+/**
+ * 🎯 V64.0: 화자 교체 강제
+ * - 2명이 3턴 이상 연속 금지
+ * - 5번째 화자가 12턴 이내에 등장
+ */
+export function enforceSpeakerRotation(
+  turns: WatchModeTurn[],
+  speakerList: { id: string; label: string }[],
+  traceId: string
+): WatchModeTurn[] {
+  if (turns.length === 0 || speakerList.length < 4) return turns;
+  
+  const result = [...turns];
+  let rotationFixes = 0;
+  let fifthSpeakerFix = false;
+  
+  // Rule 1: No 2 speakers dominating for 3+ consecutive turns
+  for (let i = 2; i < result.length; i++) {
+    const last3Speakers = [result[i-2].speakerId, result[i-1].speakerId, result[i].speakerId];
+    const uniqueIn3 = new Set(last3Speakers);
+    
+    // If only 2 or fewer unique speakers in last 3 turns, force rotation
+    if (uniqueIn3.size <= 2) {
+      const usedIds = new Set(last3Speakers);
+      const unusedSpeakers = speakerList.filter(s => !usedIds.has(s.id));
+      if (unusedSpeakers.length > 0) {
+        const newSpeaker = unusedSpeakers[Math.floor(Math.random() * unusedSpeakers.length)];
+        result[i] = { ...result[i], speakerId: newSpeaker.id, speakerLabel: newSpeaker.label };
+        rotationFixes++;
+      }
+    }
+  }
+  
+  // Rule 2: 5th unique speaker must appear within first 12 turns
+  if (speakerList.length >= 5) {
+    const first12Speakers = result.slice(0, Math.min(12, result.length)).map(t => t.speakerId);
+    const uniqueFirst12 = new Set(first12Speakers);
+    
+    if (uniqueFirst12.size < 5) {
+      // Find missing speakers
+      const missingSpeakers = speakerList.filter(s => !uniqueFirst12.has(s.id));
+      // Insert them into turns 8-12
+      for (let i = 0; i < Math.min(5 - uniqueFirst12.size, missingSpeakers.length); i++) {
+        const insertIdx = 8 + i;
+        if (insertIdx < result.length) {
+          result[insertIdx] = { 
+            ...result[insertIdx], 
+            speakerId: missingSpeakers[i].id, 
+            speakerLabel: missingSpeakers[i].label 
+          };
+          fifthSpeakerFix = true;
+        }
+      }
+    }
+  }
+  
+  // Validate final result
+  const first12Unique = new Set(result.slice(0, Math.min(12, result.length)).map(t => t.speakerId)).size;
+  console.log(`[SPEAKER_ROTATION] TRACE=${traceId} rotationFixes=${rotationFixes} fifthSpeakerFix=${fifthSpeakerFix} first12UniqueCount=${first12Unique}`);
+  
+  return result;
+}
+
+// ========== V64.0 TYPING META GENERATOR ==========
+/**
+ * 🎯 V64.0: Pulse 모드 typingMeta 생성
+ * UI에서 박자감 있는 타이핑 연출 적용
+ */
+export interface TypingMetaV64 {
+  mode: 'pulse' | 'steady' | 'burst';
+  minOnMs: number;   // 600~1400ms
+  maxOnMs: number;
+  minOffMs: number;  // 300~900ms
+  maxOffMs: number;
+  falseStartProb: number;    // 0.12
+  overlapTypingProb: number; // 0.18
+}
+
+export function generateTypingMetaV64(
+  text: string,
+  turnIndex: number,
+  totalTurns: number
+): TypingMetaV64 {
+  const textLength = text.length;
+  
+  // Phase-based timing (Tempo Waves)
+  // Phase 1 (turn 1-10): quick bursts
+  // Phase 2 (turn 11-22): longer pauses
+  // Phase 3 (turn 23-30): jitter + overlap peaks
+  const phase = turnIndex <= 10 ? 1 : turnIndex <= 22 ? 2 : 3;
+  
+  let mode: 'pulse' | 'steady' | 'burst';
+  let minOnMs: number, maxOnMs: number, minOffMs: number, maxOffMs: number;
+  let falseStartProb: number, overlapTypingProb: number;
+  
+  if (phase === 1) {
+    // Quick bursts, short messages
+    mode = textLength < 30 ? 'burst' : 'pulse';
+    minOnMs = 400;
+    maxOnMs = 1000;
+    minOffMs = 200;
+    maxOffMs = 600;
+    falseStartProb = 0.08;
+    overlapTypingProb = 0.15;
+  } else if (phase === 2) {
+    // Longer pauses, deeper discussion
+    mode = 'steady';
+    minOnMs = 600;
+    maxOnMs = 1400;
+    minOffMs = 400;
+    maxOffMs = 1000;
+    falseStartProb = 0.12;
+    overlapTypingProb = 0.10;
+  } else {
+    // Cliffhanger phase - jitter + overlap peaks
+    mode = 'pulse';
+    minOnMs = 500;
+    maxOnMs = 1200;
+    minOffMs = 300;
+    maxOffMs = 900;
+    falseStartProb = 0.15;
+    overlapTypingProb = 0.22;
+  }
+  
+  // Adjust for message length
+  if (textLength > 80) {
+    minOnMs = Math.min(minOnMs + 200, 1600);
+    maxOnMs = Math.min(maxOnMs + 400, 2000);
+  }
+  
+  return {
+    mode,
+    minOnMs,
+    maxOnMs,
+    minOffMs,
+    maxOffMs,
+    falseStartProb,
+    overlapTypingProb
+  };
 }
 
 export interface FullCatalogItem {
@@ -823,6 +1004,10 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   
   const scriptId = `watch-${input.groupChatId}-${Date.now()}`;
   
+  // 🎯 V64.0: Dossier ID 생성 및 로깅
+  const dossierId = generateDossierId(input.question, input.fullCatalog);
+  logDossierId('WATCH', dossierId, input.groupChatId, traceId);
+  
   // Build context from FullCatalog
   const catalogContext = input.fullCatalog.slice(0, 15).map(item => 
     `[${item.id}] ${item.title}: ${item.snippet.slice(0, 150)}...`
@@ -1157,12 +1342,30 @@ JSON 배열만 출력:`;
     let validatedTurns = validateAndFixFunRules(filledTurns, speakerList, traceId);
     validatedTurns = validateDramaRules(validatedTurns, speakerList, traceId);
     
+    // 🎯 V64.0: Speaker Rotation Enforcement (2명 3턴 연속 금지, 5번째 화자 12턴 이내)
+    validatedTurns = enforceSpeakerRotation(validatedTurns, speakerList, traceId);
+    
     // 🎯 V59.1: 드라마 비트 대사 품질 검증 및 재생성
     validatedTurns = await enhanceDramaBeatDialogue(validatedTurns, input, speakerList, localeStyle, traceId);
     
     // 🎯 MESSENGER REALISM: Apply timing mode, multi-bubble, corrections
     const timingMode = input.timingMode || 'spectator';
     validatedTurns = applyMessengerRealism(validatedTurns, localeStyle, timingMode, traceId);
+    
+    // 🎯 V64.0: Apply typingMeta V64 to all turns
+    validatedTurns = validatedTurns.map((turn, idx) => {
+      const typingMetaV64 = generateTypingMetaV64(turn.text, idx + 1, validatedTurns.length);
+      return {
+        ...turn,
+        meta: {
+          typingProfile: turn.meta?.typingProfile || 'slow',
+          plannedDelayMs: turn.meta?.plannedDelayMs || 3000,
+          messageStyle: turn.meta?.messageStyle || 'medium',
+          ...turn.meta,
+          typingMetaV64
+        }
+      };
+    }) as WatchModeTurn[];
     
     // Generate beats summary (for logging/debugging)
     const beats = analyzeBeats(validatedTurns, speakerList);
@@ -1174,8 +1377,9 @@ JSON 배열만 출력:`;
     const stateChanges = countStateChanges(validatedTurns);
     
     const script: WatchModeScript = {
-      version: '1.1',
+      version: '64.0',
       scriptId,
+      dossierId,  // 🎯 V64.0: Hook/Watch 세션 간 공유 ID
       locale,
       totalTurns: validatedTurns.length,
       beats,
@@ -1209,8 +1413,9 @@ JSON 배열만 출력:`;
     const fallbackSummary = generateObjectiveSummary(input.fullCatalog, input.question, locale as 'ko' | 'en' | 'ja');
     
     return {
-      version: '1.1',
+      version: '64.0',
       scriptId,
+      dossierId,  // 🎯 V64.0: Hook/Watch 세션 간 공유 ID
       locale,
       totalTurns: fallbackTurns.length,
       beats: [],
