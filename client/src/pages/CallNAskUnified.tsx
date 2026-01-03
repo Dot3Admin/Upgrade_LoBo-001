@@ -2876,6 +2876,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const resetSessionForNewQuestion = async (): Promise<void> => {
     console.log('[🔄 Step 205] resetSessionForNewQuestion called - clearing session for new question');
     
+    // 0. Watch Mode 정리 (대화방 격리 유지)
+    if (watchStateRef.current === 'running') {
+      console.log('[🔄 Step 205] Stopping Watch Mode for chat room isolation');
+      stopWatchLoop();
+    }
+    setWatchState('idle');
+    
     // 1. 진행 중인 요청 취소
     abortAllRequests();
     
@@ -2944,6 +2951,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🏠 Step 123: 홈으로 돌아가기 핸들러 - 즉시 모든 상태 초기화
   const handleGoHome = () => {
     console.log('[🏠 Step 123] handleGoHome called - switching to HOME mode');
+    // 0. Watch Mode 정리 (대화방 격리 유지)
+    if (watchStateRef.current === 'running') {
+      console.log('[🏠 Step 123] Stopping Watch Mode for chat room isolation');
+      stopWatchLoop();
+    }
+    setWatchState('idle');
     // 1. 즉시 화면 전환 (가장 먼저!)
     setViewMode('HOME');
     // 2. 진행 중인 요청 취소
