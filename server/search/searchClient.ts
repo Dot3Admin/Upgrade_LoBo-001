@@ -6170,6 +6170,94 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
 `
     : '';
 
+  // 🛡️ V60.0: Evidence-Grounded Casting Guard - 검색 결과 기반 캐스팅 강제
+  // 검색 결과에서 주요 주제/도메인 추출하여 캐스팅 범위 제한
+  const extractSearchDomain = (results: typeof customSearchResults, query: string): string => {
+    const allText = results.map(r => `${r.title} ${r.snippet}`).join(' ').toLowerCase();
+    const queryLower = query.toLowerCase();
+    
+    // 도메인별 키워드 매핑
+    const domainKeywords: Record<string, string[]> = {
+      'gaming': ['게임', 'game', 'gaming', 'esports', 'gamer', 'steam', 'ps5', 'xbox', 'nintendo', '플레이'],
+      'tech': ['ai', '인공지능', 'software', 'tech', '기술', 'apple', 'google', 'microsoft', 'samsung'],
+      'politics': ['대통령', 'president', '정치', 'politics', '국회', 'congress', '선거', 'election'],
+      'finance': ['주식', 'stock', '투자', 'investment', '금융', 'finance', 'market', '시장'],
+      'entertainment': ['연예', 'entertainment', '영화', 'movie', '드라마', 'drama', 'celebrity'],
+      'sports': ['스포츠', 'sports', '축구', 'soccer', '야구', 'baseball', 'nba', 'nfl'],
+      'science': ['과학', 'science', '연구', 'research', '논문', 'study']
+    };
+    
+    // 검색 결과와 쿼리에서 도메인 감지
+    for (const [domain, keywords] of Object.entries(domainKeywords)) {
+      const matchCount = keywords.filter(k => allText.includes(k) || queryLower.includes(k)).length;
+      if (matchCount >= 2) return domain;
+    }
+    return 'general';
+  };
+  
+  const detectedDomain = extractSearchDomain(customSearchResults, question);
+  console.log(`[🛡️ V60.0 GROUNDING] Domain detected: ${detectedDomain}, query: "${question.substring(0, 50)}..."`);
+  console.log(`[🛡️ V60.0 GROUNDING] Search results injected: ${customSearchResults.length} items`);
+  
+  // 🛡️ V60.0: Hallucination Prevention Header - 검색 결과 기반 캐스팅 강제 지침
+  const groundingHeader = customSearchResults.length > 0
+    ? isKoreanLang
+      ? `\n🛡️ **[V60.0 EVIDENCE-GROUNDED CASTING - 검색 결과 기반 캐스팅 필수!]**
+⚠️ **절대 규칙 - 위반 시 심각한 오류!**
+
+## 1. 캐스팅 범위 제한
+- 위 검색 결과([1]~[${customSearchResults.length}])에 언급된 **인물/조직/주제만** 캐스팅 가능
+- 검색 결과에 없는 역사적 인물(예: 에디슨, 벨, 테슬라)은 **절대 캐스팅 금지**
+- 질문 키워드 "${topicKeywords.slice(0, 3).join(', ')}"와 **직접 관련된** 페르소나만 생성
+
+## 2. 도메인 일치 검증 (감지된 도메인: ${detectedDomain})
+- 페르소나의 전문 분야가 "${detectedDomain}" 도메인과 일치해야 함
+- 예: 게임 질문 → 게임 개발자/e스포츠 선수/게이머 캐스팅
+- 예: 금융 질문 → 애널리스트/투자자/경제학자 캐스팅
+
+## 3. Hallucination 방지
+❌ **금지**: 검색 결과에 없는 유명인 임의 생성
+❌ **금지**: 질문과 무관한 분야의 전문가 캐스팅
+❌ **금지**: 역사적 발명/사건 관련 인물 (질문에 명시되지 않은 경우)
+
+✅ **허용**: 검색 결과에서 언급된 인물/조직
+✅ **허용**: 도메인 관련 일반 역할 (예: "게임 평론가", "업계 전문가")
+✅ **허용**: 질문에 직접 언급된 특정 인물
+
+## 4. 폴백 규칙 (관련 인물 없을 시)
+검색 결과에서 구체적 인물을 찾을 수 없으면:
+- "${detectedDomain}" 분야의 **일반적 역할**로 캐스팅 (예: "게임 평론가", "업계 전문가")
+- 다른 분야의 유명인을 가져오지 마라!
+`
+      : `\n🛡️ **[V60.0 EVIDENCE-GROUNDED CASTING - SEARCH-BASED CASTING REQUIRED!]**
+⚠️ **ABSOLUTE RULES - VIOLATION IS A CRITICAL ERROR!**
+
+## 1. Casting Scope Limitation
+- ONLY cast personas mentioned in search results ([1]-[${customSearchResults.length}]) above
+- NEVER cast historical figures NOT in search results (e.g., Edison, Bell, Tesla)
+- Personas MUST be directly related to query keywords: "${topicKeywords.slice(0, 3).join(', ')}"
+
+## 2. Domain Match Verification (Detected domain: ${detectedDomain})
+- Persona's expertise MUST match "${detectedDomain}" domain
+- Example: Gaming question → Game developers/esports players/gamers
+- Example: Finance question → Analysts/investors/economists
+
+## 3. Hallucination Prevention
+❌ **BANNED**: Generating celebrities not in search results
+❌ **BANNED**: Casting experts from unrelated fields
+❌ **BANNED**: Historical invention/event figures (unless explicitly in query)
+
+✅ **ALLOWED**: Persons/organizations mentioned in search results
+✅ **ALLOWED**: Domain-relevant generic roles (e.g., "Game Critic", "Industry Expert")
+✅ **ALLOWED**: Specific persons explicitly mentioned in the query
+
+## 4. Fallback Rules (When no specific persons found)
+If no specific persons in search results:
+- Cast **generic roles** from "${detectedDomain}" domain (e.g., "Game Reviewer", "Industry Analyst")
+- Do NOT import celebrities from other domains!
+`
+    : '';
+
   // 🏓 V49.0: Raw Text Streaming with Maximum Savagery
   const model = genAI.getGenerativeModel({
     model: modelName,
@@ -6938,6 +7026,7 @@ ${initialDebateHeader}
 
 📅 오늘: ${currentDateKorean} (2025년 현재)
 ${searchContext}
+${groundingHeader}
 ${knowledgePoolHeader}
 ${conversationContextHeader}
 
@@ -7001,6 +7090,7 @@ ${initialDebateHeader}
 
 📅 Today: ${currentDateISO.split('T')[0]} (Current Year: 2025)
 ${searchContext}
+${groundingHeader}
 ${knowledgePoolHeader}
 ${conversationContextHeader}
 
@@ -7552,6 +7642,42 @@ Start the debate now. Always end each statement with "|||"!`;
         }
       }
       console.log(`[✅ Step 109-B] 검증된 직함 적용 완료`);
+    }
+    
+    // 🛡️ V60.0: Post-Processing Validation - 도메인 일치 검증
+    // 생성된 페르소나가 검색 도메인과 일치하는지 확인
+    if (detectedDomain !== 'general' && processedTurns.length > 0) {
+      const domainValidators: Record<string, RegExp[]> = {
+        'gaming': [/게임/i, /game/i, /gamer/i, /플레이/i, /esports/i, /스팀/i, /플스/i, /닌텐도/i, /developer/i, /개발자/i, /평론가/i, /critic/i],
+        'tech': [/tech/i, /기술/i, /ai/i, /ceo/i, /cto/i, /개발자/i, /소프트웨어/i, /애플/i, /구글/i, /삼성/i, /마이크로/i],
+        'politics': [/대통령/i, /president/i, /의원/i, /장관/i, /정치/i, /정당/i, /국회/i, /청와대/i, /행정/i],
+        'finance': [/투자/i, /주식/i, /애널/i, /analyst/i, /fund/i, /펀드/i, /금융/i, /은행/i, /경제/i, /stock/i],
+        'entertainment': [/배우/i, /가수/i, /연예/i, /감독/i, /director/i, /actor/i, /singer/i, /celebrity/i],
+        'sports': [/선수/i, /감독/i, /코치/i, /축구/i, /야구/i, /농구/i, /player/i, /athlete/i, /coach/i],
+        'science': [/박사/i, /교수/i, /연구/i, /과학/i, /논문/i, /professor/i, /phd/i, /scientist/i, /researcher/i]
+      };
+      
+      const validators = domainValidators[detectedDomain] || [];
+      let domainMatchCount = 0;
+      let mismatchedPersonas: string[] = [];
+      
+      for (const turn of processedTurns) {
+        const personaText = `${turn.name} ${turn.speaker_title || ''} ${turn.role || ''}`;
+        const matchesDomain = validators.some(regex => regex.test(personaText));
+        if (matchesDomain) {
+          domainMatchCount++;
+        } else {
+          mismatchedPersonas.push(turn.name);
+        }
+      }
+      
+      const matchRate = processedTurns.length > 0 ? (domainMatchCount / processedTurns.length) * 100 : 0;
+      console.log(`[🛡️ V60.0 GROUNDING VALIDATION] Domain: ${detectedDomain}, Match rate: ${matchRate.toFixed(1)}% (${domainMatchCount}/${processedTurns.length})`);
+      
+      if (mismatchedPersonas.length > 0 && matchRate < 30) {
+        console.log(`[⚠️ V60.0 GROUNDING WARNING] Low domain match! Mismatched personas: ${mismatchedPersonas.join(', ')}`);
+        console.log(`[⚠️ V60.0 GROUNDING WARNING] Query: "${question.substring(0, 60)}..." should have ${detectedDomain}-related personas`);
+      }
     }
     
     // 🚀 Step 100b: Raw Text에서 cast 추출
