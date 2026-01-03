@@ -1258,10 +1258,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       speakerLabel: string;
       text: string;
       linkedReceiptIds?: number[];
+      meta?: {
+        typingProfile?: 'burst' | 'slow' | 'hesitate' | 'multi-bubble' | 'correction';
+        plannedDelayMs?: number;
+        messageStyle?: 'short' | 'medium' | 'long';
+        isContinuation?: boolean;
+        isInterruption?: boolean;
+        hasTypingFakeout?: boolean;
+      };
     }>;
     cadence?: { baseMs: number; jitterMs: number };
   } | null>(null);
-  const [typingState, setTypingState] = useState<{ speakerIds: string[]; speakerLabels: string[]; visible: boolean }>({ speakerIds: [], speakerLabels: [], visible: false });
+  // 🎬 V59.1: 타이핑 펄스 상태 (on/off 반복 효과)
+  const [typingState, setTypingState] = useState<{ 
+    speakerIds: string[]; 
+    speakerLabels: string[]; 
+    visible: boolean;
+    isPulsing?: boolean; // 펄스 효과 활성화
+  }>({ speakerIds: [], speakerLabels: [], visible: false, isPulsing: false });
   const [currentTurnIndex, setCurrentTurnIndex] = useState<number>(0);
   const [watchModeTurns, setWatchModeTurns] = useState<Array<{
     turnIndex: number;
@@ -1670,23 +1684,52 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           }, 100);
         }
         
-        // 🎬 WATCH LOOP: Cadence + Typing + DualTyping
+        // 🎬 V59.1 WATCH LOOP: Meta-aware timing + Typing pulses
         let cumulativeDelay = 5000; // 초기 4턴 전달 후 5초 대기
         const DUAL_TYPING_CHANCE = 0.18; // 18% 확률로 2명 동시 타이핑
+        const TYPING_FAKEOUT_CHANCE = 0.12; // 12% 확률로 타이핑 취소
         
         script.turns.forEach((turn, idx) => {
-          // (a) typingDuration = random(1200..2200)
-          const typingDuration = 1200 + Math.random() * 1000;
+          const meta = turn.meta || {};
           
-          // (b) dualTypingChance = 0.18
+          // 🎬 V59.1: meta.plannedDelayMs 사용 (없으면 fallback)
+          const baseDelay = meta.plannedDelayMs || (cadence.baseMs + (Math.random() - 0.5) * 2 * cadence.jitterMs);
+          
+          // 타이핑 프로필에 따른 duration 계산
+          let typingDuration: number;
+          switch (meta.typingProfile) {
+            case 'burst':
+              typingDuration = 800 + Math.random() * 600; // 0.8~1.4초 (빠른 연타)
+              break;
+            case 'hesitate':
+              typingDuration = 2500 + Math.random() * 1500; // 2.5~4초 (망설임)
+              break;
+            case 'multi-bubble':
+              typingDuration = 1800 + Math.random() * 800; // 1.8~2.6초
+              break;
+            case 'correction':
+              typingDuration = 3000 + Math.random() * 1000; // 3~4초 (수정 중)
+              break;
+            default: // 'slow'
+              typingDuration = 1400 + Math.random() * 1200; // 1.4~2.6초
+          }
+          
+          // 연속 발언이면 더 빠르게
+          if (meta.isContinuation) {
+            typingDuration = Math.min(typingDuration, 1200);
+          }
+          
+          // 듀얼 타이핑 여부
           const nextTurn = script.turns[idx + 1];
-          const isDualTyping = Math.random() < DUAL_TYPING_CHANCE && nextTurn;
+          const isDualTyping = Math.random() < DUAL_TYPING_CHANCE && nextTurn && !meta.isContinuation;
           
-          // 타이핑 인디케이터 표시
+          // 🎬 V59.1: 타이핑 fakeout (시작했다가 취소)
+          const hasFakeout = meta.hasTypingFakeout || (Math.random() < TYPING_FAKEOUT_CHANCE);
+          
+          // (1) 타이핑 인디케이터 표시
           const typingTimer = setTimeout(() => {
             if (watchStateRef.current !== 'running') return;
             
-            // (c) typingState visible=true
             const speakerIds = isDualTyping && nextTurn 
               ? [turn.speakerId, nextTurn.speakerId]
               : [turn.speakerId];
@@ -1694,24 +1737,37 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               ? [turn.speakerLabel, nextTurn.speakerLabel]
               : [turn.speakerLabel];
             
-            setTypingState({ speakerIds, speakerLabels, visible: true });
+            setTypingState({ speakerIds, speakerLabels, visible: true, isPulsing: true });
             setCurrentTurnIndex(idx);
             
-            // 🎬 V59.0: 타이핑 인디케이터가 보이도록 스크롤
+            // 스크롤
             setTimeout(() => {
               messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
             }, 100);
+            
+            // 🎬 V59.1: Fakeout - 타이핑 시작했다가 잠시 멈춤
+            if (hasFakeout) {
+              const fakeoutOff = setTimeout(() => {
+                if (watchStateRef.current !== 'running') return;
+                setTypingState(prev => ({ ...prev, visible: false }));
+              }, 800 + Math.random() * 400);
+              watchModeSchedulerRef.current.push(fakeoutOff);
+              
+              const fakeoutBack = setTimeout(() => {
+                if (watchStateRef.current !== 'running') return;
+                setTypingState({ speakerIds, speakerLabels, visible: true, isPulsing: true });
+              }, 1500 + Math.random() * 500);
+              watchModeSchedulerRef.current.push(fakeoutBack);
+            }
           }, cumulativeDelay);
           watchModeSchedulerRef.current.push(typingTimer);
           
-          // (d) wait typingDuration → (e) visible=false → (f) emit turn
+          // (2) 메시지 전송
           const turnTimer = setTimeout(() => {
             if (watchStateRef.current !== 'running') return;
             
-            // (e) typingState visible=false
-            setTypingState({ speakerIds: [], speakerLabels: [], visible: false });
+            setTypingState({ speakerIds: [], speakerLabels: [], visible: false, isPulsing: false });
             
-            // (f) emit/render watch_turn
             setWatchModeTurns(prev => [...prev, {
               turnIndex: turn.i,
               speakerId: turn.speakerId,
@@ -1720,31 +1776,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               linkedReceiptIds: turn.linkedReceiptIds
             }]);
             setCurrentTurnIndex(idx + 1);
-            console.log(`[WATCH] turn ${turn.i}: ${turn.speakerLabel}`);
+            console.log(`[WATCH] turn ${turn.i}: ${turn.speakerLabel} (${meta.typingProfile || 'slow'})`);
             
-            // 🎬 V59.0: Watch Mode 새 메시지 자동 스크롤
+            // 스크롤
             setTimeout(() => {
               messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
             }, 100);
             
-            // 마지막 턴이면 자동 종료 + 비활성 타이머 시작
+            // 마지막 턴이면 종료
             if (idx === script.turns.length - 1) {
               setTimeout(() => {
                 setWatchState('idle');
                 watchStateRef.current = 'idle';
                 console.log('[WATCH] ended naturally');
                 
-                // 🎬 V59.0: 10분 비활성 타이머 시작
                 if (!watchUserRespondedRef.current) {
                   console.log('[WATCH] Starting 10-minute inactivity timer');
                   watchInactivityTimerRef.current = setTimeout(() => {
                     if (watchUserRespondedRef.current) return;
-                    
-                    // 경고 메시지 표시
                     setWatchInactivityWarning(true);
                     console.log('[WATCH] Showing inactivity warning');
                     
-                    // 경고 후 30초 더 기다린 후 강퇴
                     watchKickTimerRef.current = setTimeout(() => {
                       if (watchUserRespondedRef.current) {
                         setWatchInactivityWarning(false);
@@ -1752,19 +1804,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       }
                       console.log('[WATCH] Kicking user due to inactivity');
                       window.location.href = '/';
-                    }, 30000); // 30초 후 강퇴
-                  }, 10 * 60 * 1000); // 10분 후 경고
+                    }, 30000);
+                  }, 10 * 60 * 1000);
                 }
               }, 2000);
             }
-          }, cumulativeDelay + typingDuration);
+          }, cumulativeDelay + typingDuration + (hasFakeout ? 1000 : 0));
           watchModeSchedulerRef.current.push(turnTimer);
           
-          // (g) wait remaining time (nextDelay - typingDuration), 최소 1500ms 보장
-          const jitter = (Math.random() - 0.5) * 2 * cadence.jitterMs;
-          const nextDelay = cadence.baseMs + jitter;
-          const remainingTime = Math.max(1500, nextDelay - typingDuration);
-          cumulativeDelay += typingDuration + remainingTime;
+          // (3) 다음 턴까지 대기 시간 계산
+          const effectiveDelay = meta.isContinuation 
+            ? 1500 + Math.random() * 1500  // 연속 발언: 1.5~3초
+            : baseDelay;
+          const remainingTime = Math.max(1500, effectiveDelay - typingDuration);
+          cumulativeDelay += typingDuration + remainingTime + (hasFakeout ? 1000 : 0);
         });
       }
       
@@ -7988,65 +8041,84 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </div>
             )}
             
-            {/* 🎬 V59.0: Watch Mode 타이핑 인디케이터 - VERDICT 형식과 동일 */}
+            {/* 🎬 V59.1: Watch Mode 타이핑 인디케이터 - 펄스 효과 + 동시 타이핑 지원 */}
             {watchState === 'running' && typingState.visible && typingState.speakerLabels.length > 0 && (() => {
-              const speakerName = typingState.speakerLabels[0] || '';
-              const charColor = getCharacterColor(speakerName);
-              const avatarInitial = speakerName?.charAt(0)?.toUpperCase() || '?';
-              const { displayName } = parseCharacterForAvatar(speakerName);
+              const isDualTyping = typingState.speakerLabels.length >= 2;
               
               return (
-                <div className="animate-fadeIn" data-testid="watch-mode-typing">
-                  <div className="flex justify-start">
-                    <div className="max-w-[95%] sm:max-w-[85%]">
-                      <div className="relative">
-                        {/* 아바타 - VERDICT와 동일 */}
-                        <div 
-                          className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
-                          style={{ backgroundColor: charColor.primary }}
-                        >
-                          {avatarInitial}
-                        </div>
-                        
-                        {/* 이름 헤더와 타이핑 버블 - VERDICT와 동일한 들여쓰기 */}
-                        <div className="ml-12 sm:ml-14">
-                          {/* 이름 헤더 */}
-                          <div className="flex items-baseline gap-2 mb-1 min-w-0">
-                            <span 
-                              className="font-semibold text-sm sm:text-base truncate"
-                              style={{ color: charColor.primary }}
+                <div className="space-y-2 animate-fadeIn" data-testid="watch-mode-typing">
+                  {typingState.speakerLabels.slice(0, 2).map((speakerName, speakerIdx) => {
+                    const charColor = getCharacterColor(speakerName);
+                    const avatarInitial = speakerName?.charAt(0)?.toUpperCase() || '?';
+                    const { displayName, role } = parseCharacterForAvatar(speakerName);
+                    
+                    return (
+                      <div key={speakerIdx} className="flex justify-start">
+                        <div className="max-w-[95%] sm:max-w-[85%]">
+                          <div className="relative">
+                            {/* 아바타 */}
+                            <div 
+                              className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
+                              style={{ backgroundColor: charColor.primary }}
                             >
-                              {displayName}
-                            </span>
-                          </div>
-                          
-                          {/* 타이핑 버블 - 메신저 스타일 "..." 인디케이터 */}
-                          <div
-                            className="inline-flex rounded-2xl px-4 py-3 shadow-sm border"
-                            style={{ 
-                              backgroundColor: charColor.light,
-                              borderColor: charColor.border
-                            }}
-                          >
-                            <div className="flex items-center gap-1.5">
-                              <div 
-                                className="w-2.5 h-2.5 rounded-full animate-pulse"
-                                style={{ backgroundColor: charColor.primary, animationDelay: '0ms', animationDuration: '1s' }} 
-                              />
-                              <div 
-                                className="w-2.5 h-2.5 rounded-full animate-pulse"
-                                style={{ backgroundColor: charColor.primary, animationDelay: '333ms', animationDuration: '1s' }} 
-                              />
-                              <div 
-                                className="w-2.5 h-2.5 rounded-full animate-pulse"
-                                style={{ backgroundColor: charColor.primary, animationDelay: '666ms', animationDuration: '1s' }} 
-                              />
+                              {avatarInitial}
+                            </div>
+                            
+                            {/* 이름 헤더와 타이핑 버블 */}
+                            <div className="ml-12 sm:ml-14">
+                              {/* 이름 헤더 */}
+                              <div className="flex items-baseline gap-2 mb-1 min-w-0">
+                                <span 
+                                  className="font-semibold text-sm sm:text-base truncate"
+                                  style={{ color: charColor.primary }}
+                                >
+                                  {displayName}
+                                </span>
+                                {role && (
+                                  <span className="text-xs sm:text-sm text-slate-400 truncate">
+                                    {role}
+                                  </span>
+                                )}
+                              </div>
+                              
+                              {/* 타이핑 버블 - 펄스 효과 */}
+                              <div
+                                className={`inline-flex rounded-2xl px-4 py-3 shadow-sm border transition-opacity ${
+                                  typingState.isPulsing ? 'opacity-100' : 'opacity-60'
+                                }`}
+                                style={{ 
+                                  backgroundColor: charColor.light,
+                                  borderColor: charColor.border
+                                }}
+                              >
+                                <div className="flex items-center gap-1.5">
+                                  <div 
+                                    className="w-2.5 h-2.5 rounded-full animate-bounce"
+                                    style={{ backgroundColor: charColor.primary, animationDelay: '0ms', animationDuration: '0.6s' }} 
+                                  />
+                                  <div 
+                                    className="w-2.5 h-2.5 rounded-full animate-bounce"
+                                    style={{ backgroundColor: charColor.primary, animationDelay: '150ms', animationDuration: '0.6s' }} 
+                                  />
+                                  <div 
+                                    className="w-2.5 h-2.5 rounded-full animate-bounce"
+                                    style={{ backgroundColor: charColor.primary, animationDelay: '300ms', animationDuration: '0.6s' }} 
+                                  />
+                                </div>
+                              </div>
+                              
+                              {/* 동시 타이핑일 때 힌트 */}
+                              {isDualTyping && speakerIdx === 0 && (
+                                <div className="text-xs text-slate-500 mt-1">
+                                  +1 {countryConfig?.languageCode === 'ko' ? '입력 중' : 'typing'}...
+                                </div>
+                              )}
                             </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  </div>
+                    );
+                  })}
                 </div>
               );
             })()}
