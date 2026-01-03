@@ -652,8 +652,8 @@ export function applyStrongClaimFilter(
     return result;
   });
   
-  // 로깅 (필수)
-  console.log(`[STRONG_CLAIM_FILTER] TRACE=${traceId} softenedCount=${softenedCount}/${turns.length}`);
+  // 로깅 (필수) - 구조화된 객체 형식
+  console.log("[STRONG_CLAIM_FILTER]", { traceId, softenedCount });
   
   return { turns: processedTurns, softenedCount };
 }
