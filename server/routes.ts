@@ -6863,8 +6863,11 @@ export async function setupDocumentFix(app: Express) {
                     });
                   }
                   
-                  // SSE: watch_script_ready (기존 스키마 호환 + mode/debug 추가)
-                  broadcastGroupChatStatus(fixedGroupChatId, 'watch_script_ready', {
+                  // 🎯 V66.3: SSE 재시도 로직 - 새 대화방에서 클라이언트 연결 대기 (fire-and-forget)
+                  const { broadcastWithRetryAsync } = await import('./broadcast');
+                  const watchScriptData = {
+                    groupChatId: fixedGroupChatId,
+                    status: 'watch_script_ready',
                     watchScript: {
                       scriptId: watchScript.scriptId,
                       totalTurns: finalTotalTurns,
@@ -6872,14 +6875,21 @@ export async function setupDocumentFix(app: Express) {
                       cadence: watchScript.cadence,
                       mode: 'watch',
                       debug: debugInfo,
-                      objectiveSummary: watchScript.objectiveSummary,  // 🎯 V60.5: 논쟁 배경 설명 포함
+                      objectiveSummary: watchScript.objectiveSummary,
                     },
-                    groupChatId: fixedGroupChatId,
                     traceId: watchTraceId,
-                    watchRunId: watchRunId // 🔐 V60.4: 클라이언트가 방 이동 시 취소 요청용
-                  });
+                    watchRunId: watchRunId
+                  };
                   
-                  console.log(`[WATCH_BROADCAST] groupChatId=${fixedGroupChatId} watchRunId=${watchRunId}`);
+                  // 최대 5회 재시도, 1초 간격으로 클라이언트 연결 대기 (비동기, 논블로킹)
+                  broadcastWithRetryAsync(
+                    'group_chat_status',
+                    watchScriptData,
+                    `group_chat_status_${fixedGroupChatId}_watch_script_ready`,
+                    { maxRetries: 5, delayMs: 1000, groupChatId: fixedGroupChatId }
+                  );
+                  
+                  console.log(`[WATCH_BROADCAST] groupChatId=${fixedGroupChatId} watchRunId=${watchRunId} (async retry initiated)`);
                   
                 } catch (watchModeError) {
                   console.error(`[WATCH] error TRACE_ID=${watchTraceId}`, watchModeError);
@@ -9064,8 +9074,11 @@ export async function setupDocumentFix(app: Express) {
                     });
                   }
                   
-                  // SSE: watch_script_ready (기존 스키마 호환 + mode/debug 추가)
-                  broadcastGroupChatStatus(fixedGroupChatId, 'watch_script_ready', {
+                  // 🎯 V66.3: SSE 재시도 로직 - 새 대화방에서 클라이언트 연결 대기 (VERDICT v2, fire-and-forget)
+                  const { broadcastWithRetryAsync } = await import('./broadcast');
+                  const watchScriptData = {
+                    groupChatId: fixedGroupChatId,
+                    status: 'watch_script_ready',
                     watchScript: {
                       scriptId: watchScript.scriptId,
                       totalTurns: finalTotalTurns,
@@ -9073,14 +9086,21 @@ export async function setupDocumentFix(app: Express) {
                       cadence: watchScript.cadence,
                       mode: 'watch',
                       debug: debugInfo,
-                      objectiveSummary: watchScript.objectiveSummary,  // 🎯 V60.5: 논쟁 배경 설명 포함
+                      objectiveSummary: watchScript.objectiveSummary,
                     },
-                    groupChatId: fixedGroupChatId,
                     traceId: watchTraceId,
-                    watchRunId: watchRunId // 🔐 V60.4: 클라이언트가 방 이동 시 취소 요청용
-                  });
+                    watchRunId: watchRunId
+                  };
                   
-                  console.log(`[WATCH_BROADCAST] groupChatId=${fixedGroupChatId} watchRunId=${watchRunId}`);
+                  // 최대 5회 재시도, 1초 간격으로 클라이언트 연결 대기 (비동기, 논블로킹)
+                  broadcastWithRetryAsync(
+                    'group_chat_status',
+                    watchScriptData,
+                    `group_chat_status_${fixedGroupChatId}_watch_script_ready`,
+                    { maxRetries: 5, delayMs: 1000, groupChatId: fixedGroupChatId }
+                  );
+                  
+                  console.log(`[WATCH_BROADCAST] groupChatId=${fixedGroupChatId} watchRunId=${watchRunId} (async retry initiated, VERDICT v2)`);
                   
                 } catch (watchModeError) {
                   console.error(`[WATCH] error (VERDICT v2) TRACE_ID=${watchTraceId}`, watchModeError);

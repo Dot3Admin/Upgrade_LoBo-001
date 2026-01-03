@@ -118,6 +118,108 @@ export function broadcastWithEventId(eventType: string, eventData: any, uniqueKe
   return eventId;
 }
 
+// 🎯 V66.3: 브로드캐스트 + successCount 반환 (재시도 로직용)
+// broadcastWithEventId와 동일하지만 successCount를 반환하고, auto-cancel 훅은 발동하지 않음
+// auto-cancel은 retry 소진 시에만 별도로 처리
+function broadcastAndGetSuccessCount(eventType: string, eventData: any, uniqueKey: string): number {
+  console.log(`[📡 BROADCAST CALLED] 타입: ${eventType}, uniqueKey: ${uniqueKey}, 현재 클라이언트: ${sseClients.size}개`);
+  
+  // 🚫 중복 방지: uniqueKey가 있다면 이미 브로드캐스트된 것인지 확인
+  if (broadcastedEventIds.has(uniqueKey)) {
+    console.log(`[🚫 BROADCAST DUPLICATE] ${uniqueKey} already sent - skipping`);
+    return 0;
+  }
+
+  const eventId = getNextEventId();
+  const message = JSON.stringify({
+    type: eventType,
+    eventId,
+    timestamp: new Date().toISOString(),
+    ...eventData
+  });
+  
+  const messageData = `id: ${eventId}\ndata: ${message}\n\n`;
+  
+  let successCount = 0;
+  const clientsToRemove: SSEClient[] = [];
+  
+  sseClients.forEach((client) => {
+    try {
+      client.response.write(messageData);
+      if (client.response.flush) {
+        client.response.flush();
+      }
+      client.lastEventId = eventId;
+      successCount++;
+    } catch (error) {
+      clientsToRemove.push(client);
+    }
+  });
+  
+  // Remove dead connections
+  clientsToRemove.forEach(client => sseClients.delete(client));
+  
+  if (successCount > 0) {
+    broadcastedEventIds.add(uniqueKey);
+    cleanupOldBroadcastEvents();
+    console.log(`[✅ BROADCAST SUCCESS] eventId=${eventId}, type=${eventType}, clients=${successCount}, key=${uniqueKey}`);
+  } else {
+    // 🎯 V66.3: auto-cancel 훅은 여기서 발동하지 않음 - retry 소진 시에만 처리
+    console.log(`[⚠️ BROADCAST RETRY ATTEMPT FAILED] eventId=${eventId}, type=${eventType}, no active clients (will retry)`);
+  }
+  
+  return successCount;
+}
+
+// 🎯 V66.3: 비동기 재시도 브로드캐스트 (Watch 스크립트 전달용)
+// 새 대화방 생성 시 SSE 연결이 아직 안 되어 있을 수 있음
+// fire-and-forget 방식으로 요청 파이프라인 블로킹 안함
+export function broadcastWithRetryAsync(
+  eventType: string,
+  eventData: any,
+  uniqueKeyPrefix: string,
+  options?: { maxRetries?: number; delayMs?: number; groupChatId?: number }
+): void {
+  const maxRetries = options?.maxRetries ?? 5;
+  const delayMs = options?.delayMs ?? 1000;
+  const groupChatId = options?.groupChatId;
+  
+  // fire-and-forget: 즉시 반환, 백그라운드에서 재시도
+  (async () => {
+    for (let attempt = 0; attempt < maxRetries; attempt++) {
+      // 매 시도마다 고유한 키 생성
+      const uniqueKey = `${uniqueKeyPrefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      
+      // 클라이언트 수 확인
+      const clientCount = sseClients.size;
+      console.log(`[🔄 BROADCAST_RETRY] attempt=${attempt + 1}/${maxRetries} clients=${clientCount} type=${eventType} groupChatId=${groupChatId || 'N/A'}`);
+      
+      // 클라이언트가 있으면 브로드캐스트 시도
+      if (clientCount > 0) {
+        const successCount = broadcastAndGetSuccessCount(eventType, eventData, uniqueKey);
+        if (successCount > 0) {
+          console.log(`[✅ BROADCAST_RETRY_SUCCESS] attempt=${attempt + 1} successCount=${successCount} type=${eventType}`);
+          return; // 실제로 전달된 클라이언트가 있으면 성공
+        }
+        // successCount = 0이면 stale clients였으므로 계속 재시도
+        console.log(`[⚠️ BROADCAST_RETRY_STALE] attempt=${attempt + 1} stale clients detected, continuing retry`);
+      }
+      
+      // 마지막 시도가 아니면 대기 후 재시도
+      if (attempt < maxRetries - 1) {
+        console.log(`[⏳ BROADCAST_RETRY_WAIT] waiting ${delayMs}ms before retry ${attempt + 2}/${maxRetries}`);
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+      }
+    }
+    
+    // 재시도 소진: broadcastWithEventId 호출하여 auto-cancel 훅 발동
+    console.log(`[❌ BROADCAST_RETRY_EXHAUSTED] maxRetries=${maxRetries} type=${eventType} groupChatId=${groupChatId || 'N/A'}`);
+    const finalKey = `${uniqueKeyPrefix}_final_${Date.now()}`;
+    // broadcastWithEventId는 successCount=0일 때 onNoClientsWatchCancel 훅 발동
+    broadcastWithEventId(eventType, eventData, finalKey);
+  })();
+}
+
 // Broadcast function for sending updates to all clients
 export function broadcastAgentUpdate(agentId: number, updateData: any) {
   return broadcastWithEventId('agent_update', {
