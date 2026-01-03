@@ -6201,29 +6201,59 @@ export async function setupDocumentFix(app: Express) {
       const embedCode = req.params.embedCode;
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
+      const traceId = `MSG_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       
       let groupChatId: number;
+      let resolveMethod: string = 'unknown';
+      let guestSessionInfo: { id?: number; embed_code?: string; groupChatId?: number } = {};
       
       // 🎭 게스트 토큰이 있으면 해당 세션의 채팅방 ID 사용 (템플릿 모드)
       if (guestToken) {
         const validation = await validateGuestSession(guestToken);
         if (validation.valid && validation.session?.groupChatId) {
           groupChatId = validation.session.groupChatId;
+          resolveMethod = 'guestSession';
+          guestSessionInfo = {
+            id: validation.session.id,
+            embed_code: validation.session.embedCode || '',
+            groupChatId: validation.session.groupChatId
+          };
         } else {
           // 토큰이 유효하지 않으면 원본 템플릿 채팅방 사용
           const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
           if (!groupChat) {
+            console.log(`[🔍 V62.0 TRACE_ID=${traceId}] EMBED_RESOLVE_FAIL | requestedEmbedCode=${embedCode} guestToken=${!!guestToken} resolveMethod=embedCode_fallback | NOT_FOUND`);
             return res.status(404).json({ message: "Embed chat not found" });
           }
           groupChatId = groupChat.id;
+          resolveMethod = 'embedCode_fallback';
         }
       } else {
         // 게스트 토큰이 없으면 embedCode로 조회 (일반 임베드 모드)
         const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
         if (!groupChat) {
+          console.log(`[🔍 V62.0 TRACE_ID=${traceId}] EMBED_RESOLVE_FAIL | requestedEmbedCode=${embedCode} guestToken=false resolveMethod=embedCode | NOT_FOUND`);
           return res.status(404).json({ message: "Embed chat not found" });
         }
         groupChatId = groupChat.id;
+        resolveMethod = 'embedCode';
+      }
+      
+      // 🔍 V62.0 BLOCK A: 정밀 진단 로그 - resolvedGroupChat 정보 조회
+      const resolvedGroupChat = await storage.getGroupChat(groupChatId);
+      const resolvedEmbedCode = resolvedGroupChat?.embedCode || '';
+      
+      // 🔍 V62.0 BLOCK A: 6개 항목 단일행 진단 로그
+      console.log(`[🔍 V62.0 TRACE_ID=${traceId}] EMBED_RESOLVE | requestedEmbedCode=${embedCode} | guestToken=${!!guestToken} | guestSessionId=${guestSessionInfo.id || 'N/A'} | guestSession.embed_code=${guestSessionInfo.embed_code || 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId || 'N/A'} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode} | resolveMethod=${resolveMethod}`);
+      
+      // 🚨 V62.0: embedCode 불일치 감지 (경고 로그)
+      if (guestToken && guestSessionInfo.embed_code && guestSessionInfo.embed_code !== embedCode) {
+        console.log(`[⚠️ V62.0 TRACE_ID=${traceId}] EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${guestSessionInfo.embed_code} | guestSession.groupChatId=${guestSessionInfo.groupChatId} | resolvedGroupChatId=${groupChatId}`);
+      }
+      
+      // 🚨 V62.0: resolvedGroupChat.embed_code와 요청 embedCode 불일치 감지
+      if (resolvedEmbedCode && resolvedEmbedCode !== embedCode) {
+        console.log(`[⚠️ V62.0 TRACE_ID=${traceId}] RESOLVED_EMBED_MISMATCH | requestedEmbedCode=${embedCode} | resolvedGroupChat.embed_code=${resolvedEmbedCode} | resolvedGroupChatId=${groupChatId}`);
       }
 
       const messages = await storage.getGroupChatMessages(groupChatId);
@@ -6355,31 +6385,54 @@ export async function setupDocumentFix(app: Express) {
       const { content, senderName } = req.body;
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
+      const traceId = `POST_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
       if (!content || !content.trim()) {
         return res.status(400).json({ message: "메시지 내용이 필요합니다." });
       }
 
       let groupChatId: number;
+      let resolveMethod: string = 'unknown';
+      let guestSessionInfo: { id?: number; embed_code?: string; groupChatId?: number } = {};
       
       // 🎭 게스트 토큰이 있으면 해당 세션의 채팅방 ID 사용 (템플릿 모드)
       if (guestToken) {
         const validation = await validateGuestSession(guestToken);
         if (validation.valid && validation.session?.groupChatId) {
           groupChatId = validation.session.groupChatId;
+          resolveMethod = 'guestSession';
+          guestSessionInfo = {
+            id: validation.session.id,
+            embed_code: validation.session.embedCode || '',
+            groupChatId: validation.session.groupChatId
+          };
         } else {
           const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
           if (!groupChat) {
+            console.log(`[🔍 V62.0 TRACE_ID=${traceId}] POST_RESOLVE_FAIL | requestedEmbedCode=${embedCode} | NOT_FOUND`);
             return res.status(404).json({ message: "Embed chat not found" });
           }
           groupChatId = groupChat.id;
+          resolveMethod = 'embedCode_fallback';
         }
       } else {
         const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
         if (!groupChat) {
+          console.log(`[🔍 V62.0 TRACE_ID=${traceId}] POST_RESOLVE_FAIL | requestedEmbedCode=${embedCode} | NOT_FOUND`);
           return res.status(404).json({ message: "Embed chat not found" });
         }
         groupChatId = groupChat.id;
+        resolveMethod = 'embedCode';
+      }
+      
+      // 🔍 V62.0 BLOCK A: POST 요청 정밀 진단 로그
+      const resolvedGroupChat = await storage.getGroupChat(groupChatId);
+      const resolvedEmbedCode = resolvedGroupChat?.embedCode || '';
+      console.log(`[🔍 V62.0 TRACE_ID=${traceId}] POST_RESOLVE | requestedEmbedCode=${embedCode} | guestToken=${!!guestToken} | guestSessionId=${guestSessionInfo.id || 'N/A'} | guestSession.embed_code=${guestSessionInfo.embed_code || 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId || 'N/A'} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode} | resolveMethod=${resolveMethod}`);
+      
+      // 🚨 V62.0: embedCode 불일치 감지 (경고 로그)
+      if (guestToken && guestSessionInfo.embed_code && guestSessionInfo.embed_code !== embedCode) {
+        console.log(`[⚠️ V62.0 TRACE_ID=${traceId}] POST_EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${guestSessionInfo.embed_code} | guestSession.groupChatId=${guestSessionInfo.groupChatId}`);
       }
 
       // ✅ embedEnabled 또는 callnaskEnabled가 활성화되어야 접근 가능
