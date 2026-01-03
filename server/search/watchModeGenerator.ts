@@ -75,6 +75,20 @@ export interface WatchModeTurn {
     isInterruption?: boolean;
     hasTypingFakeout?: boolean;
     isThirdParty?: boolean;
+    // Typing pulse control
+    typingPulse?: {
+      onDurationMs: number;   // 600~1400ms
+      offDurationMs: number;  // 300~900ms
+      cancelTyping?: boolean; // true = type then cancel (no message sent)
+    };
+    // Multi-bubble / correction flags
+    isMultiBubble?: boolean;     // 25% - same speaker, split message
+    isCorrection?: boolean;      // 15% - false start then correction
+    isDualTyping?: boolean;      // 18% - two people typing simultaneously
+    bubbleIndex?: number;        // which bubble in multi-bubble (1, 2)
+    // Silence marker
+    isSilence?: boolean;         // dramatic pause before this message
+    silenceDurationMs?: number;
   };
 }
 
@@ -118,28 +132,74 @@ export interface WatchModeInput {
   initialTurns: { name: string; message: string }[];
   groupChatId: number;
   locale?: string;
+  timingMode?: TimingMode;  // snack | spectator(default) | drama
 }
 
-// ========== LOCALE STYLE PRESETS ==========
+// ========== LOCALE STYLE PRESETS (MESSENGER REALISM) ==========
 const LOCALE_STYLES: Record<string, {
   fillerWords: string[];
   exclamations: string[];
+  hesitations: string[];      // 망설임 표현
+  interruptions: string[];    // 끼어들기 표현
+  corrections: string[];      // 수정 표현
+  shortReactions: string[];   // 짧은 리액션만
   style: string;
 }> = {
   'ko': {
-    fillerWords: ['아', '에', '음', '그', '뭐'],
-    exclamations: ['ㅋㅋ', 'ㅎㅎ', '와', '헐', '대박', 'ㄷㄷ', '??', '!!!'],
-    style: '반말/캐주얼, 이모티콘 자유, 끊어쓰기'
+    fillerWords: ['아', '에', '음', '그', '뭐', '엥', '잠깐'],
+    exclamations: ['ㅋㅋ', 'ㅎㅎ', '와', '헐', '대박', 'ㄷㄷ', '??', '!!!', 'ㄹㅇ', '아니'],
+    hesitations: ['아...', '그게...', '음...', '잠깐만...'],
+    interruptions: ['아니 근데', '잠깐', '헐 그건', '뭐???'],
+    corrections: ['아 아니', '그게 아니라', '다시 말하면', '아 잠깐'],
+    shortReactions: ['ㅋㅋㅋ', '???', 'ㄹㅇ', '헐', 'ㄷㄷ', '와', '아'],
+    style: '반말/캐주얼, 끊어쓰기 필수, 한 메시지당 1~2문장 MAX, 가끔 리액션만'
   },
   'en': {
-    fillerWords: ['um', 'well', 'like', 'so'],
-    exclamations: ['lol', 'wow', 'wtf', 'omg', '??', '!!!'],
-    style: 'casual/informal, contractions OK, broken sentences'
+    fillerWords: ['um', 'well', 'like', 'so', 'wait', 'huh'],
+    exclamations: ['lol', 'wow', 'wtf', 'omg', '??', '!!!', 'bruh', 'nah'],
+    hesitations: ['um...', 'well...', 'so...', 'wait...'],
+    interruptions: ['wait what', 'hold on', 'but like', 'no but'],
+    corrections: ['wait no', 'I mean', 'actually', 'sorry I meant'],
+    shortReactions: ['lol', '???', 'omg', 'bruh', 'wow', 'nah'],
+    style: 'casual/informal, 1-2 sentences max per msg, reactions only sometimes'
   },
   'ja': {
-    fillerWords: ['えー', 'あー', 'まあ', 'その'],
-    exclamations: ['草', 'www', 'マジ', 'えっ', '??', '!!!'],
-    style: 'タメ口OK, 砕けた表現, 句点省略'
+    fillerWords: ['えー', 'あー', 'まあ', 'その', 'ちょっと', 'え'],
+    exclamations: ['草', 'www', 'マジ', 'えっ', '??', '!!!', 'やば', 'うそ'],
+    hesitations: ['えーと...', 'あの...', 'まあ...', 'ちょっと...'],
+    interruptions: ['ちょっと待って', 'え、それ', 'いや', 'てか'],
+    corrections: ['あ、違う', 'というか', '待って', 'ごめん'],
+    shortReactions: ['草', 'www', 'マジ', 'えっ', 'やば', 'うそ'],
+    style: 'タメ口OK, 1~2文MAX, 砕けた表現, 句点省略'
+  }
+};
+
+// ========== TIMING MODES ==========
+export type TimingMode = 'snack' | 'spectator' | 'drama';
+
+const TIMING_PRESETS: Record<TimingMode, {
+  avgDelayMs: { min: number; max: number };
+  silenceCount: { min: number; max: number };
+  silenceDurationMs: { min: number; max: number };
+  totalDurationMinutes: { min: number; max: number };
+}> = {
+  'snack': {
+    avgDelayMs: { min: 4000, max: 7000 },
+    silenceCount: { min: 0, max: 1 },
+    silenceDurationMs: { min: 5000, max: 10000 },
+    totalDurationMinutes: { min: 2, max: 3.5 }
+  },
+  'spectator': {
+    avgDelayMs: { min: 8000, max: 12000 },
+    silenceCount: { min: 1, max: 2 },
+    silenceDurationMs: { min: 20000, max: 30000 },
+    totalDurationMinutes: { min: 4, max: 7 }
+  },
+  'drama': {
+    avgDelayMs: { min: 10000, max: 18000 },
+    silenceCount: { min: 2, max: 3 },
+    silenceDurationMs: { min: 25000, max: 40000 },
+    totalDurationMinutes: { min: 7, max: 10 }
   }
 };
 
@@ -371,6 +431,10 @@ JSON 배열만 출력:`;
     // 🎯 V59.1: DRAMA ENGINE VALIDATION & FIX
     let validatedTurns = validateAndFixFunRules(turns, speakerList, traceId);
     validatedTurns = validateDramaRules(validatedTurns, speakerList, traceId);
+    
+    // 🎯 MESSENGER REALISM: Apply timing mode, multi-bubble, corrections
+    const timingMode = input.timingMode || 'spectator';
+    validatedTurns = applyMessengerRealism(validatedTurns, localeStyle, timingMode, traceId);
     
     // Generate beats summary (for logging/debugging)
     const beats = analyzeBeats(validatedTurns, speakerList);
@@ -968,6 +1032,164 @@ function validateDramaRules(
   const finalCliffhanger = result.some(t => t.beatType === 'cliffhanger');
   
   console.log(`[WATCH] TRACE=${traceId} DRAMA_VALIDATION: act2FrameShifts=${finalAct2Shifts} internalSplit=${finalInternalSplit} ignite=${finalIgnite} cliffhanger=${finalCliffhanger} fixes=${fixCount}`);
+  
+  return result;
+}
+
+/**
+ * 🎯 MESSENGER REALISM: Apply timing, multi-bubble, corrections
+ * 
+ * A) Timing mode (snack/spectator/drama)
+ * B) Multi-bubble 25%, Correction 15%, Dual typing 18%
+ * C) Typing pulse ON/OFF patterns
+ * D) Risk/conflict level affects behavior
+ */
+function applyMessengerRealism(
+  turns: WatchModeTurn[],
+  localeStyle: typeof LOCALE_STYLES['ko'],
+  timingMode: TimingMode,
+  traceId: string
+): WatchModeTurn[] {
+  const result: WatchModeTurn[] = [];
+  const preset = TIMING_PRESETS[timingMode];
+  
+  // Calculate delays based on timing mode
+  const avgDelay = preset.avgDelayMs.min + Math.random() * (preset.avgDelayMs.max - preset.avgDelayMs.min);
+  
+  // Determine silence positions
+  const silenceCount = preset.silenceCount.min + Math.floor(Math.random() * (preset.silenceCount.max - preset.silenceCount.min + 1));
+  const silencePositions = new Set<number>();
+  for (let s = 0; s < silenceCount; s++) {
+    silencePositions.add(5 + Math.floor(Math.random() * (turns.length - 5)));
+  }
+  
+  let multiBubbleCount = 0;
+  let correctionCount = 0;
+  let dualTypingCount = 0;
+  
+  for (let i = 0; i < turns.length; i++) {
+    const turn = { ...turns[i] };
+    const sd = turn.stateDelta;
+    
+    // Calculate base delay for this turn
+    let delay = avgDelay + (Math.random() - 0.5) * 4000;
+    
+    // Adjust based on conflict/risk levels
+    if (sd?.conflictLevel && sd.conflictLevel >= 1) {
+      delay *= 0.7; // Faster when conflict is high
+    }
+    if (sd?.riskLevel && sd.riskLevel >= 1) {
+      delay *= 0.8;
+    }
+    
+    // Add silence before this turn
+    if (silencePositions.has(i)) {
+      turn.meta = {
+        ...turn.meta!,
+        isSilence: true,
+        silenceDurationMs: preset.silenceDurationMs.min + Math.random() * (preset.silenceDurationMs.max - preset.silenceDurationMs.min)
+      };
+    }
+    
+    // Generate typing pulse
+    turn.meta = {
+      ...turn.meta!,
+      plannedDelayMs: Math.round(delay),
+      typingPulse: {
+        onDurationMs: 600 + Math.random() * 800,  // 600-1400ms
+        offDurationMs: 300 + Math.random() * 600, // 300-900ms
+        cancelTyping: false
+      }
+    };
+    
+    // Risk level increases cancel probability
+    if (sd?.riskLevel && sd.riskLevel >= 2 && Math.random() < 0.2) {
+      turn.meta.typingPulse!.cancelTyping = true;
+    }
+    
+    // 25% chance: Multi-bubble (split into 2 messages)
+    if (Math.random() < 0.25 && turn.text.length > 30 && !turn.meta.isContinuation) {
+      multiBubbleCount++;
+      
+      // Split the message
+      const sentences = turn.text.match(/[^.!?。？！]+[.!?。？！]*/g) || [turn.text];
+      if (sentences.length >= 2) {
+        const midpoint = Math.floor(sentences.length / 2);
+        const firstPart = sentences.slice(0, midpoint).join('').trim();
+        const secondPart = sentences.slice(midpoint).join('').trim();
+        
+        // First bubble
+        const bubble1: WatchModeTurn = {
+          ...turn,
+          text: firstPart,
+          meta: {
+            ...turn.meta!,
+            typingProfile: 'multi-bubble',
+            isMultiBubble: true,
+            bubbleIndex: 1,
+            plannedDelayMs: Math.round(delay * 0.6)
+          }
+        };
+        
+        // Second bubble (quick follow-up)
+        const bubble2: WatchModeTurn = {
+          ...turn,
+          i: turn.i + 0.5, // Will be re-indexed later
+          text: secondPart,
+          meta: {
+            ...turn.meta!,
+            typingProfile: 'burst',
+            isMultiBubble: true,
+            bubbleIndex: 2,
+            isContinuation: true,
+            plannedDelayMs: 1000 + Math.random() * 1500
+          }
+        };
+        
+        result.push(bubble1, bubble2);
+        continue;
+      }
+    }
+    
+    // 15% chance: Correction (false start then fix)
+    if (Math.random() < 0.15 && turn.text.length > 20) {
+      correctionCount++;
+      
+      const correction = localeStyle.corrections[Math.floor(Math.random() * localeStyle.corrections.length)];
+      turn.meta = {
+        ...turn.meta!,
+        typingProfile: 'correction',
+        isCorrection: true
+      };
+      turn.text = `${correction} ${turn.text}`;
+    }
+    
+    // 18% chance: Dual typing indicator
+    if (Math.random() < 0.18 && i < turns.length - 1) {
+      dualTypingCount++;
+      turn.meta = {
+        ...turn.meta!,
+        isDualTyping: true
+      };
+    }
+    
+    // Add short reactions occasionally (from locale style)
+    if (Math.random() < 0.1 && turn.text.length < 50) {
+      const reaction = localeStyle.shortReactions[Math.floor(Math.random() * localeStyle.shortReactions.length)];
+      if (!turn.text.includes(reaction)) {
+        turn.text = `${reaction} ${turn.text}`;
+      }
+    }
+    
+    result.push(turn);
+  }
+  
+  // Re-index turns
+  result.forEach((turn, idx) => {
+    turn.i = idx + 5;
+  });
+  
+  console.log(`[WATCH] TRACE=${traceId} MESSENGER_REALISM: mode=${timingMode} multiBubble=${multiBubbleCount} corrections=${correctionCount} dualTyping=${dualTypingCount} silences=${silenceCount}`);
   
   return result;
 }
