@@ -89,8 +89,15 @@ function Router() {
   // 운영자 권한 확인
   const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
   
-  // Setup SSE for real-time updates - connect when authenticated OR on guest embed paths
-  useSSE(isAuthenticated, user?.id, location);
+  // 🎯 V66.1: CallNAsk/embed 경로에서는 무조건 SSE 연결 강제
+  const isCallNAskOrEmbedPath = location.startsWith('/callnask') || 
+                                 location.startsWith('/embed') || 
+                                 location.startsWith('/api/embed') ||
+                                 window.location.pathname.startsWith('/callnask') ||
+                                 window.location.pathname.startsWith('/embed');
+  
+  // Setup SSE for real-time updates - connect when authenticated OR on guest embed paths OR forceConnect
+  useSSE(isAuthenticated, user?.id, location, null, isCallNAskOrEmbedPath);
 
   // 글로벌 프리로딩 - 인증된 사용자만
   const { data: preloadedChats, isLoading: preloadingLoading, isSuccess: preloadingSuccess } = useQuery<any>({

@@ -50,7 +50,7 @@ function messageReducer(state: MessageState, action: MessageAction): MessageStat
   }
 }
 
-export function useSSE(isAuthenticated: boolean, currentUserId?: string, currentPath?: string, activeGroupChatId?: number | null) {
+export function useSSE(isAuthenticated: boolean, currentUserId?: string, currentPath?: string, activeGroupChatId?: number | null, forceConnect?: boolean) {
   const queryClient = useQueryClient();
   const eventSourceRef = useRef<EventSource | null>(null);
   const sequenceCounterRef = useRef<number>(0);
@@ -83,17 +83,23 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
   }, []);
 
   useEffect(() => {
-    // 🎯 V60.5 FIX: window.location.pathname을 항상 우선 사용 (wouter 초기화 지연 문제 방지)
+    // 🎯 V66.1 FIX: window.location.pathname을 항상 우선 사용 (wouter 초기화 지연 문제 방지)
     // wouter의 useLocation이 초기 렌더링 시 '/'를 반환하는 문제가 있음
     const pathToCheck = window.location.pathname;
+    
+    // 🎯 V66.1: 더 관대한 경로 인식 - /api/embed/, /embed/, /callnask 모든 변형 지원
     const isGuestEmbedPath = pathToCheck.includes('/callnask/') || 
                              pathToCheck.includes('/embed/') ||
+                             pathToCheck.includes('/api/embed/') ||
                              pathToCheck.includes('/callnask-guest') ||
-                             pathToCheck.startsWith('/callnask');
+                             pathToCheck.startsWith('/callnask') ||
+                             pathToCheck.startsWith('/embed') ||
+                             pathToCheck.startsWith('/api/embed');
     
-    const shouldConnect = isAuthenticated || isGuestEmbedPath;
+    // 🎯 V66.1: forceConnect가 true이면 무조건 연결 (watchMode 활성화 시)
+    const shouldConnect = isAuthenticated || isGuestEmbedPath || forceConnect;
     
-    console.log('[🔄 SSE EFFECT] useEffect 실행 - isAuthenticated:', isAuthenticated, 'path:', pathToCheck, 'isGuestEmbedPath:', isGuestEmbedPath, 'shouldConnect:', shouldConnect);
+    console.log('[🔄 SSE EFFECT] useEffect 실행 - isAuthenticated:', isAuthenticated, 'path:', pathToCheck, 'isGuestEmbedPath:', isGuestEmbedPath, 'forceConnect:', forceConnect, 'shouldConnect:', shouldConnect);
     
     if (!shouldConnect) {
       if (eventSourceRef.current) {
@@ -500,7 +506,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       }
       dispatch({ type: 'CLEAR_ALL' });
     };
-  }, [isAuthenticated, currentPath]); // Reconnect when auth or path changes (guest mode support)
+  }, [isAuthenticated, currentPath, forceConnect]); // Reconnect when auth, path, or forceConnect changes (guest mode + watchMode support)
 
   useEffect(() => {
     const sortedMessages = Array.from(messageState.pendingMessages.values())
