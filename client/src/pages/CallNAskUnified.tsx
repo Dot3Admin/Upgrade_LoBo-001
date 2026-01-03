@@ -780,8 +780,9 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
 
   // 🎯 Step 74: metadata.type에 따른 분기 렌더링
   // 🔧 Step 104 Fix: metadata가 없고 sources도 없으면 AI 추론으로 간주
+  // 🎯 V59.1: metadata.type === 'inferred'면 sourcesList와 관계없이 AI 추론 배지 표시
   const isInferred = metadata?.type === 'inferred' || (!metadata && sourcesList.length === 0);
-  const isGrounded = metadata?.type === 'grounded' || (!metadata && sourcesList.length > 0);
+  const isGrounded = metadata?.type === 'grounded' || (!metadata && !isInferred && sourcesList.length > 0);
   
   // 🔧 AI 추론 배지에 보여줄 소스: 현재 메시지의 소스 또는 대화 전체의 소스
   const inferredSources = sourcesList.length > 0 ? sourcesList : conversationSources;
@@ -7945,6 +7946,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   const { displayName, role } = parseCharacterForAvatar(turn.speakerLabel);
                   // Watch Mode 임시 메시지 ID (음수로 구분)
                   const watchMessageId = -(turn.turnIndex + 1000);
+                  // 🎯 V59.1: linkedReceiptIds를 fullCatalog에서 매칭하여 sources로 변환
+                  const turnSources: SourceChunk[] = (turn.linkedReceiptIds || [])
+                    .map(id => fullCatalog.find(c => c.id === id))
+                    .filter((c): c is typeof fullCatalog[number] => !!c)
+                    .map(c => ({
+                      title: c.title,
+                      url: c.url || '',
+                      text: c.snippet || '',
+                      id: c.id
+                    }));
+                  const turnConversationSources: SourceChunk[] = fullCatalog.map(c => ({ 
+                    title: c.title, 
+                    url: c.url || '', 
+                    text: c.snippet || '', 
+                    id: c.id 
+                  }));
                   
                   return (
                     <div key={`watch-${turn.turnIndex}-${idx}`} className="flex justify-start animate-fadeIn" data-testid={`watch-turn-${idx}`}>
@@ -7991,8 +8008,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     content={turn.text}
                                     languageCode={countryConfig.languageCode}
                                     sources={undefined}
-                                    metadata={undefined}
-                                    conversationSources={fullCatalog}
+                                    metadata={{ type: 'inferred', referenceSources: turn.linkedReceiptIds || [] }}
+                                    conversationSources={turnSources}
                                     isLastChunk={true}
                                     likeButton={(
                                       <button
@@ -8028,6 +8045,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         )}
                                       </button>
                                     )}
+                                    fullCatalog={fullCatalog}
                                   />
                                 </div>
                               </div>
