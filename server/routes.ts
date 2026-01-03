@@ -6246,14 +6246,28 @@ export async function setupDocumentFix(app: Express) {
       // 🔍 V62.0 BLOCK A: 6개 항목 단일행 진단 로그
       console.log(`[🔍 V62.0 TRACE_ID=${traceId}] EMBED_RESOLVE | requestedEmbedCode=${embedCode} | guestToken=${!!guestToken} | guestSessionId=${guestSessionInfo.id || 'N/A'} | guestSession.embed_code=${guestSessionInfo.embed_code || 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId || 'N/A'} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode} | resolveMethod=${resolveMethod}`);
       
-      // 🚨 V62.0: embedCode 불일치 감지 (경고 로그)
-      if (guestToken && guestSessionInfo.embed_code && guestSessionInfo.embed_code !== embedCode) {
-        console.log(`[⚠️ V62.0 TRACE_ID=${traceId}] EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${guestSessionInfo.embed_code} | guestSession.groupChatId=${guestSessionInfo.groupChatId} | resolvedGroupChatId=${groupChatId}`);
-      }
-      
-      // 🚨 V62.0: resolvedGroupChat.embed_code와 요청 embedCode 불일치 감지
-      if (resolvedEmbedCode && resolvedEmbedCode !== embedCode) {
-        console.log(`[⚠️ V62.0 TRACE_ID=${traceId}] RESOLVED_EMBED_MISMATCH | requestedEmbedCode=${embedCode} | resolvedGroupChat.embed_code=${resolvedEmbedCode} | resolvedGroupChatId=${groupChatId}`);
+      // 🛡️ V62.0 BLOCK B: Hybrid Resolve & 409 차단
+      // guestToken이 있을 경우, 세션의 embed_code 또는 resolved chat의 embed_code가 요청과 불일치하면 409 반환
+      if (guestToken && resolveMethod === 'guestSession') {
+        // Case 1: 세션의 embed_code가 요청 embedCode와 불일치
+        const sessionEmbedMismatch = guestSessionInfo.embed_code && guestSessionInfo.embed_code !== embedCode;
+        // Case 2: resolved chat의 embed_code가 요청 embedCode와 불일치 (빈 문자열이 아닐 경우만)
+        const resolvedEmbedMismatch = resolvedEmbedCode && resolvedEmbedCode !== embedCode;
+        
+        if (sessionEmbedMismatch || resolvedEmbedMismatch) {
+          console.log(`[🚨 V62.0 TRACE_ID=${traceId}] 409_EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${guestSessionInfo.embed_code || 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode} | mismatchType=${sessionEmbedMismatch ? 'session' : 'resolved'}`);
+          
+          return res.status(409).json({
+            code: 'EMBED_SESSION_MISMATCH',
+            message: '세션의 대화방과 요청한 embedCode가 일치하지 않습니다. 세션을 갱신해주세요.',
+            requestedEmbedCode: embedCode,
+            sessionEmbedCode: guestSessionInfo.embed_code || null,
+            sessionGroupChatId: guestSessionInfo.groupChatId,
+            resolvedGroupChatId: groupChatId,
+            resolvedEmbedCode: resolvedEmbedCode || null,
+            traceId
+          });
+        }
       }
 
       const messages = await storage.getGroupChatMessages(groupChatId);
@@ -6430,9 +6444,25 @@ export async function setupDocumentFix(app: Express) {
       const resolvedEmbedCode = resolvedGroupChat?.embedCode || '';
       console.log(`[🔍 V62.0 TRACE_ID=${traceId}] POST_RESOLVE | requestedEmbedCode=${embedCode} | guestToken=${!!guestToken} | guestSessionId=${guestSessionInfo.id || 'N/A'} | guestSession.embed_code=${guestSessionInfo.embed_code || 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId || 'N/A'} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode} | resolveMethod=${resolveMethod}`);
       
-      // 🚨 V62.0: embedCode 불일치 감지 (경고 로그)
-      if (guestToken && guestSessionInfo.embed_code && guestSessionInfo.embed_code !== embedCode) {
-        console.log(`[⚠️ V62.0 TRACE_ID=${traceId}] POST_EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${guestSessionInfo.embed_code} | guestSession.groupChatId=${guestSessionInfo.groupChatId}`);
+      // 🛡️ V62.0 BLOCK B: POST 요청 Hybrid Resolve & 409 차단
+      if (guestToken && resolveMethod === 'guestSession') {
+        const sessionEmbedMismatch = guestSessionInfo.embed_code && guestSessionInfo.embed_code !== embedCode;
+        const resolvedEmbedMismatch = resolvedEmbedCode && resolvedEmbedCode !== embedCode;
+        
+        if (sessionEmbedMismatch || resolvedEmbedMismatch) {
+          console.log(`[🚨 V62.0 TRACE_ID=${traceId}] POST_409_EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${guestSessionInfo.embed_code || 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode}`);
+          
+          return res.status(409).json({
+            code: 'EMBED_SESSION_MISMATCH',
+            message: '세션의 대화방과 요청한 embedCode가 일치하지 않습니다. 세션을 갱신해주세요.',
+            requestedEmbedCode: embedCode,
+            sessionEmbedCode: guestSessionInfo.embed_code || null,
+            sessionGroupChatId: guestSessionInfo.groupChatId,
+            resolvedGroupChatId: groupChatId,
+            resolvedEmbedCode: resolvedEmbedCode || null,
+            traceId
+          });
+        }
       }
 
       // ✅ embedEnabled 또는 callnaskEnabled가 활성화되어야 접근 가능
