@@ -2323,6 +2323,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setPerspectiveReplies({});
       setSpeakerChips([]);
       speakersLoadedRef.current = false;
+      // 🔐 V62.1: Watch Mode 턴 상태 초기화 (이전 대화방 메시지가 새 방에서 보이지 않도록)
+      setWatchModeTurns([]);
+      setWatchModeScript(null);
+      setCurrentTurnIndex(0);
       // 🎯 Step 154 FINAL: 추천질문 상태도 초기화 (이전 대화방의 질문이 남지 않도록)
       setCurrentDeepDiveQuestions(null);
       setHasNoSearchResults(false);
@@ -2961,6 +2965,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       await stopWatchLoop({ groupChatIdToCancel: oldGroupChatId });
     }
     setWatchState('idle');
+    // 🔐 V62.1: Watch Mode 턴 상태 초기화 (이전 대화방 메시지가 새 방에서 보이지 않도록)
+    setWatchModeTurns([]);
+    setWatchModeScript(null);
+    setCurrentTurnIndex(0);
     
     // 1. 진행 중인 요청 취소
     abortAllRequests();
@@ -3038,6 +3046,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       stopWatchLoop({ groupChatIdToCancel: oldGroupChatId });
     }
     setWatchState('idle');
+    // 🔐 V62.1: Watch Mode 턴 상태 초기화 (이전 대화방 메시지가 새 방에서 보이지 않도록)
+    setWatchModeTurns([]);
+    setWatchModeScript(null);
+    setCurrentTurnIndex(0);
     // 1. 즉시 화면 전환 (가장 먼저!)
     setViewMode('HOME');
     // 2. 진행 중인 요청 취소
