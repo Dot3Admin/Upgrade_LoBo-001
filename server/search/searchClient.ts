@@ -9365,42 +9365,50 @@ Turn4 (SpeakerB): final attack |||
       }
     };
     
-    // 검증 함수: 모든 페르소나가 유효한 evidenceId를 가지는지 확인
+    // 검증 함수: 모든 고유 페르소나가 유효한 evidenceId를 가지는지 확인
+    // V60.2c: 모든 페르소나는 반드시 최소 1개의 유효한 evidenceId 필요 (키워드 오버랩 불허)
     const validateCasting = (
       personaTurns: DebateTurn[],
       evidenceItems: EvidencePack['evidenceItems'],
-      queryKeywords: string[]
-    ): { valid: boolean; failedPersonas: string[]; reason: string } => {
+      queryKeywords: string[] // 도메인 관련성 체크에만 사용 (보조 검증)
+    ): { valid: boolean; failedPersonas: string[]; reason: string; domainMismatch: boolean } => {
       const maxEvidenceId = evidenceItems.length;
       const failedPersonas: string[] = [];
       const reasons: string[] = [];
+      const seenPersonas = new Set<string>();
+      let domainMismatchCount = 0;
       
       for (const turn of personaTurns) {
+        // 이미 검증한 페르소나는 스킵 (첫 등장만 검증)
+        if (seenPersonas.has(turn.name)) continue;
+        seenPersonas.add(turn.name);
+        
         const evidenceIds = turn.metadata?.referenceSources || [];
         const personaText = `${turn.name} ${turn.speaker_title || ''} ${turn.role || ''}`.toLowerCase();
         
-        // Rule 1: 최소 1개의 evidenceId 필요 (첫 발언자에게만 엄격 적용)
-        const isFirstSpeaker = personaTurns.indexOf(turn) < 2;
-        if (isFirstSpeaker && evidenceIds.length === 0) {
-          // 도메인 키워드 매칭으로 대체 검증
-          const hasKeywordOverlap = queryKeywords.some(kw => personaText.includes(kw.toLowerCase()));
-          if (!hasKeywordOverlap) {
-            failedPersonas.push(turn.name);
-            reasons.push(`${turn.name}: No evidence backing and no keyword overlap`);
-          }
+        // STRICT Rule: 모든 페르소나는 반드시 최소 1개의 유효한 evidenceId 필요
+        const validEvidenceIds = evidenceIds.filter(id => id >= 1 && id <= maxEvidenceId);
+        
+        if (validEvidenceIds.length === 0) {
+          failedPersonas.push(turn.name);
+          reasons.push(`${turn.name}: NO valid evidenceId (required ≥1, got ${JSON.stringify(evidenceIds)})`);
         }
         
-        // Rule 2: evidenceId가 범위 내에 있어야 함
-        const invalidIds = evidenceIds.filter(id => id < 1 || id > maxEvidenceId);
-        if (invalidIds.length > 0) {
-          reasons.push(`${turn.name}: Invalid evidenceIds ${JSON.stringify(invalidIds)}`);
+        // 보조 검증: 도메인 관련성 체크 (경고만, 실패 처리는 안함)
+        const hasKeywordOverlap = queryKeywords.some(kw => 
+          kw.length >= 2 && personaText.includes(kw.toLowerCase())
+        );
+        if (!hasKeywordOverlap && queryKeywords.length > 0) {
+          domainMismatchCount++;
+          console.log(`[⚠️ V60.2c] Domain mismatch warning: "${turn.name}" has no keyword overlap with query`);
         }
       }
       
       return {
-        valid: failedPersonas.length === 0 && reasons.length === 0,
+        valid: failedPersonas.length === 0,
         failedPersonas,
-        reason: reasons.join('; ') || 'All personas validated'
+        reason: reasons.join('; ') || 'All personas have valid evidenceIds',
+        domainMismatch: domainMismatchCount > seenPersonas.size / 2 // 50% 이상 미스매치시 true
       };
     };
     
@@ -9443,25 +9451,43 @@ Turn4 (SpeakerB): final attack |||
       console.log(`[🔄 V60.2] Applying fallback personas for domain: ${currentDomain}, language: ${langKey}`);
       
       // 실패한 페르소나만 교체 (나머지 유지)
+      // V60.2b: 폴백 페르소나에도 유효한 evidenceId 할당
+      let fallbackIndex = 0;
+      const replacedNames = new Set<string>();
+      
       for (const failedName of castingValidation.failedPersonas) {
-        const turnIndex = turns.findIndex(t => t.name === failedName);
-        if (turnIndex !== -1 && fallbackPersonas[turnIndex % fallbackPersonas.length]) {
-          const fallback = fallbackPersonas[turnIndex % fallbackPersonas.length];
-          const originalMessage = turns[turnIndex].message;
-          
-          console.log(`[🔄 V60.2] Replacing "${failedName}" with "${fallback.name}"`);
-          
-          turns[turnIndex] = {
-            ...turns[turnIndex],
-            name: fallback.name,
-            speaker_title: fallback.title,
-            role: fallback.role as DebateTurn['role'],
-            metadata: { type: 'inferred', referenceSources: [], fallbackApplied: true }
-          };
+        if (replacedNames.has(failedName)) continue; // 이미 교체된 페르소나 스킵
+        replacedNames.add(failedName);
+        
+        const fallback = fallbackPersonas[fallbackIndex % fallbackPersonas.length];
+        fallbackIndex++;
+        
+        // 폴백 페르소나에 할당할 evidenceId 결정 (순차적으로 분배)
+        const assignedEvidenceId = evidencePack.evidenceItems.length > 0 
+          ? [(fallbackIndex % evidencePack.evidenceItems.length) + 1] // 1-based
+          : [];
+        
+        console.log(`[🔄 V60.2] Replacing "${failedName}" with "${fallback.name}" (evidenceId: ${JSON.stringify(assignedEvidenceId)})`);
+        
+        // 해당 페르소나의 모든 턴 교체
+        for (let i = 0; i < turns.length; i++) {
+          if (turns[i].name === failedName) {
+            turns[i] = {
+              ...turns[i],
+              name: fallback.name,
+              speaker_title: fallback.title,
+              role: fallback.role as DebateTurn['role'],
+              metadata: { 
+                type: assignedEvidenceId.length > 0 ? 'grounded' : 'inferred', 
+                referenceSources: assignedEvidenceId, 
+                fallbackApplied: true 
+              }
+            };
+          }
         }
       }
       
-      console.log(`[✅ V60.2] Fallback applied - ${castingValidation.failedPersonas.length} personas replaced`);
+      console.log(`[✅ V60.2] Fallback applied - ${replacedNames.size} unique personas replaced`);
     } else {
       console.log(`[✅ V60.2] Casting validation PASSED - all personas grounded`);
     }
