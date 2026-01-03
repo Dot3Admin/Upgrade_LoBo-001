@@ -47,19 +47,34 @@ export interface Beat {
   };
 }
 
+/**
+ * State change tracking for DRAMA ENGINE
+ */
+export interface StateDelta {
+  conflictLevel: -2 | -1 | 0 | 1 | 2;
+  riskLevel: -2 | -1 | 0 | 1 | 2;
+  relationshipShift: 'none' | 'ally->doubt' | 'doubt->hostile' | 'hostile->ally' | 'split';
+  frameShift: 'none' | 'privacy' | 'fan-rights' | 'pr-crisis' | 'legal-risk' | 'timeline';
+}
+
 export interface WatchModeTurn {
   i: number;
   speakerId: string;
   speakerLabel: string;
   text: string;
   linkedReceiptIds: number[];
+  act?: 1 | 2 | 3;
+  beatType?: 'ignite' | 'frame-clash' | 'flip' | 'internal-split' | 'aftershock' | 'cliffhanger' | 'normal';
+  stateDelta?: StateDelta;
+  argumentHash?: string;
   meta?: {
     typingProfile: 'burst' | 'slow' | 'hesitate' | 'multi-bubble' | 'correction';
     plannedDelayMs: number;
     messageStyle: 'short' | 'medium' | 'long';
-    isContinuation?: boolean;  // 같은 사람 연속 발언
-    isInterruption?: boolean;  // 끼어들기
-    hasTypingFakeout?: boolean; // 타이핑 시작했다 취소
+    isContinuation?: boolean;
+    isInterruption?: boolean;
+    hasTypingFakeout?: boolean;
+    isThirdParty?: boolean;
   };
 }
 
@@ -177,31 +192,39 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
 3. 새 인물/기관을 사실처럼 만들지 마세요
 4. 모든 인용 [n]은 FullCatalog id 범위만 사용
 
-🎭 FUN RULES (재미 보장 강제 규칙):
-1. 📊 상태 변화 6~10회 필수:
-   - "판이 뒤집히는" 순간이 6~10번 있어야 함
-   - 예: 새 증거 등장, 제3자 개입, 내부 분열, 반전, 폭로
-   
-2. 👥 발언자 로테이션:
-   - 같은 2명이 5턴 이상 핑퐁 금지
-   - 3~4턴마다 다른 발언자 등장 필수
-   - 제3자는 "구경꾼"이 아니라 "룰을 바꾸는 개입자"
-   
-3. 💬 단톡방 스타일:
-   - 1문장짜리 짧은 메시지 허용 (끊어쓰기)
-   - 같은 사람이 2~3개 메시지 연속 가능 (연타)
-   - 가끔 "ㅋㅋㅋ" "???" 같은 리액션만 있는 턴
-   - 때로는 2~3문장 긴 메시지로 주장 펼치기
-   
-4. 🎬 3막 구조:
-   - 턴 5~12: 갈등 점화 + 격화 (상태변화 2~3회)
-   - 턴 13~24: 제3자 개입 + 반전 (상태변화 3~4회)
-   - 턴 25~34: 클라이맥스 + 여운 (상태변화 2~3회)
+🎭 HARD RULES: DRAMA ENGINE (위반 시 Beat 재생성):
 
-5. 🔥 긴장감 곡선:
-   - 평탄하게 가다가 갑자기 터지는 순간 필요
-   - 침묵/리액션 후 폭탄 발언
-   - 예상 못한 인물이 핵심 정보 폭로
+1) 📊 STATE DELTA 의무 (모든 턴 필수):
+   각 턴마다 stateDelta 포함:
+   - conflictLevel: -2~+2 (갈등 수준 변화)
+   - riskLevel: -2~+2 (리스크 수준 변화)
+   - relationshipShift: "none"|"ally->doubt"|"doubt->hostile"|"hostile->ally"|"split"
+   - frameShift: "none"|"privacy"|"fan-rights"|"pr-crisis"|"legal-risk"|"timeline"
+   ⚠️ 모든 값이 0/none이면 해당 턴 무효 - 재생성 필요
+
+2) 🎬 3막 구조 고정:
+   - 1막(턴 5~14): ignite + frame-clash (프레임 충돌)
+   - 2막(턴 15~26): 최소 2번 "판 뒤집기" (frameShift != none 필수)
+   - 3막(턴 27~34): internal-split + aftershock + cliffhanger
+
+3) 👥 제3자 개입 = 룰 변경 필수:
+   제3자가 한 마디 구경은 금지. 반드시 1개 이상 충족:
+   - frameShift != none
+   - riskLevel +1 이상
+   - relationshipShift = "split"
+
+4) 💥 internal_split 최소 1회 필수:
+   '같은 편이 적대적으로 변하는' 순간을 명확히 1번 이상 표현
+   트리거: 목표 불일치 / 리스크 회피 / 희생양 만들기 / 도덕 프레임 / 전략 노선 충돌
+
+5) 🔄 반복 루프 방지:
+   같은 논점 6턴 이상 반복 금지
+   반복 감지 시 강제 전환: reframe / timeline / evidence / legal-risk / pr constraint / callback twist
+
+6) 💬 단톡방 스타일:
+   - 끊어쓰기 (1문장 메시지)
+   - 연타 (같은 사람 2~3개 연속)
+   - 리액션 ("ㅋㅋㅋ", "???", "ㄹㅇ")
 
 📝 STYLE (${locale}):
 ${localeStyle.style}
@@ -229,21 +252,30 @@ JSON 형식 (turns 배열):
     "speakerLabel": "이름 (역할)",
     "text": "발언 내용 [인용번호]",
     "linkedReceiptIds": [1, 3],
+    "act": 1,
+    "beatType": "ignite|frame-clash|flip|internal-split|aftershock|cliffhanger|normal",
+    "stateDelta": {
+      "conflictLevel": 1,
+      "riskLevel": 0,
+      "relationshipShift": "none",
+      "frameShift": "privacy"
+    },
     "meta": {
       "typingProfile": "burst|slow|hesitate|multi-bubble|correction",
       "messageStyle": "short|medium|long",
       "isContinuation": false,
-      "isInterruption": false
+      "isInterruption": false,
+      "isThirdParty": false
     }
   }
 ]
 
-⚠️ 체크리스트:
-□ 상태 변화 6~10회 포함?
-□ 같은 2명 5턴 이상 핑퐁 없음?
-□ 제3자가 "룰 변경" 역할 수행?
-□ 3막 구조 지킴?
-□ 단톡방 느낌 (연타, 끊어쓰기, 리액션)?
+⚠️ DRAMA ENGINE 체크리스트:
+□ 모든 턴에 stateDelta 포함? (0/none만 있으면 안됨)
+□ 2막에 frameShift != none 최소 2회?
+□ internal-split beatType 최소 1회?
+□ 제3자 개입이 룰 변경 역할 수행?
+□ 같은 논점 6턴 이상 반복 없음?
 
 JSON 배열만 출력:`;
 
@@ -294,19 +326,36 @@ JSON 배열만 출력:`;
       const baseDelay = 8000 + Math.random() * 8000; // 8-16초
       const jitter = (Math.random() - 0.5) * 4000; // ±2초
       
+      // Determine act based on turn index
+      const turnIdx = t.i || (idx + 5);
+      const act = turnIdx <= 14 ? 1 : turnIdx <= 26 ? 2 : 3;
+      
+      // Parse stateDelta from LLM output
+      const stateDelta: StateDelta = {
+        conflictLevel: Math.max(-2, Math.min(2, t.stateDelta?.conflictLevel || 0)) as any,
+        riskLevel: Math.max(-2, Math.min(2, t.stateDelta?.riskLevel || 0)) as any,
+        relationshipShift: t.stateDelta?.relationshipShift || 'none',
+        frameShift: t.stateDelta?.frameShift || 'none'
+      };
+      
       return {
-        i: t.i || (idx + 5),
+        i: turnIdx,
         speakerId: t.speakerId || speakerList[idx % speakerList.length]?.id || 'unknown',
         speakerLabel: t.speakerLabel || t.speakerId || 'Unknown',
         text: (t.text || '').slice(0, 300),
         linkedReceiptIds: linkedIds,
+        act: act as 1 | 2 | 3,
+        beatType: t.beatType || 'normal',
+        stateDelta,
+        argumentHash: generateArgumentHash(t.text || ''),
         meta: {
           typingProfile: t.meta?.typingProfile || 'slow',
           plannedDelayMs: Math.round(baseDelay + jitter),
           messageStyle: t.meta?.messageStyle || 'medium',
           isContinuation: t.meta?.isContinuation || false,
           isInterruption: t.meta?.isInterruption || false,
-          hasTypingFakeout: Math.random() < 0.12 // 12% 확률로 타이핑 취소
+          hasTypingFakeout: Math.random() < 0.12,
+          isThirdParty: t.meta?.isThirdParty || false
         }
       };
     });
@@ -319,8 +368,9 @@ JSON 배열만 출력:`;
       }
     }
     
-    // 🎯 V59.1: FUN RULES VALIDATION & FIX
-    const validatedTurns = validateAndFixFunRules(turns, speakerList, traceId);
+    // 🎯 V59.1: DRAMA ENGINE VALIDATION & FIX
+    let validatedTurns = validateAndFixFunRules(turns, speakerList, traceId);
+    validatedTurns = validateDramaRules(validatedTurns, speakerList, traceId);
     
     // Generate beats summary (for logging/debugging)
     const beats = analyzeBeats(validatedTurns, speakerList);
@@ -674,6 +724,156 @@ function generateFallbackTurns(speakerList: any[], count: number): WatchModeTurn
   }
   
   return fallbackTurns;
+}
+
+/**
+ * Generate a simple hash of the argument content for loop detection
+ */
+function generateArgumentHash(text: string): string {
+  // Extract key words (nouns, verbs) and create a simple hash
+  const keywords = text
+    .replace(/\[[\d,\s]+\]/g, '') // Remove citations
+    .replace(/[ㄱ-ㅎㅏ-ㅣ]/g, '') // Remove Korean consonants/vowels only
+    .split(/\s+/)
+    .filter(w => w.length > 2)
+    .slice(0, 5)
+    .join('_');
+  return keywords.toLowerCase();
+}
+
+/**
+ * 🎯 V59.1: DRAMA ENGINE VALIDATION
+ * 
+ * Enforces HARD RULES:
+ * 1. stateDelta cannot be all 0/none (inject drama if needed)
+ * 2. 2막 must have 2+ frameShift != none
+ * 3. internal-split must appear at least once
+ * 4. Third-party interventions must change rules
+ * 5. No 6+ turn argument loops
+ */
+function validateDramaRules(
+  turns: WatchModeTurn[],
+  speakerList: any[],
+  traceId: string
+): WatchModeTurn[] {
+  const result = [...turns];
+  let fixCount = 0;
+  
+  // Rule 1: Ensure stateDelta is meaningful (not all 0/none)
+  const frameShiftOptions: StateDelta['frameShift'][] = ['privacy', 'fan-rights', 'pr-crisis', 'legal-risk', 'timeline'];
+  const relationshipOptions: StateDelta['relationshipShift'][] = ['ally->doubt', 'doubt->hostile', 'hostile->ally', 'split'];
+  
+  for (let i = 0; i < result.length; i++) {
+    const turn = result[i];
+    const sd = turn.stateDelta;
+    
+    // Check if stateDelta is all 0/none
+    if (sd && sd.conflictLevel === 0 && sd.riskLevel === 0 && 
+        sd.relationshipShift === 'none' && sd.frameShift === 'none') {
+      // Inject drama based on position
+      const dramaType = i % 3;
+      if (dramaType === 0) {
+        sd.conflictLevel = 1;
+      } else if (dramaType === 1) {
+        sd.riskLevel = 1;
+      } else {
+        sd.frameShift = frameShiftOptions[i % frameShiftOptions.length];
+      }
+      fixCount++;
+    }
+  }
+  
+  // Rule 2: 2막 (turns 15-26, indices 10-21) must have 2+ frameShift
+  const act2Turns = result.filter(t => t.act === 2);
+  const act2FrameShifts = act2Turns.filter(t => t.stateDelta?.frameShift !== 'none');
+  
+  if (act2FrameShifts.length < 2) {
+    // Inject frameShifts into act 2
+    const neededShifts = 2 - act2FrameShifts.length;
+    let injected = 0;
+    
+    for (let i = 0; i < result.length && injected < neededShifts; i++) {
+      if (result[i].act === 2 && result[i].stateDelta?.frameShift === 'none') {
+        result[i].stateDelta!.frameShift = frameShiftOptions[injected % frameShiftOptions.length];
+        result[i].beatType = 'flip';
+        injected++;
+        fixCount++;
+        console.log(`[WATCH] TRACE=${traceId} DRAMA_FIX: Added frameShift to turn ${result[i].i}`);
+      }
+    }
+  }
+  
+  // Rule 3: internal-split must appear at least once
+  const hasInternalSplit = result.some(t => 
+    t.beatType === 'internal-split' || 
+    t.stateDelta?.relationshipShift === 'split' ||
+    t.stateDelta?.relationshipShift === 'ally->doubt'
+  );
+  
+  if (!hasInternalSplit) {
+    // Inject internal-split in act 3 (turns 27-34, indices 22+)
+    const act3Start = result.findIndex(t => t.act === 3);
+    if (act3Start >= 0 && act3Start < result.length) {
+      result[act3Start].beatType = 'internal-split';
+      result[act3Start].stateDelta = {
+        ...result[act3Start].stateDelta!,
+        relationshipShift: 'ally->doubt',
+        conflictLevel: 2
+      };
+      fixCount++;
+      console.log(`[WATCH] TRACE=${traceId} DRAMA_FIX: Injected internal-split at turn ${result[act3Start].i}`);
+    }
+  }
+  
+  // Rule 4: Third-party interventions must change rules
+  for (let i = 0; i < result.length; i++) {
+    if (result[i].meta?.isThirdParty || result[i].meta?.isInterruption) {
+      const sd = result[i].stateDelta;
+      const changesRules = 
+        (sd?.frameShift !== 'none') ||
+        (sd?.riskLevel && sd.riskLevel >= 1) ||
+        (sd?.relationshipShift === 'split');
+      
+      if (!changesRules && sd) {
+        // Make the third-party actually change rules
+        sd.frameShift = frameShiftOptions[i % frameShiftOptions.length];
+        fixCount++;
+        console.log(`[WATCH] TRACE=${traceId} DRAMA_FIX: Third-party at turn ${result[i].i} now changes rules`);
+      }
+    }
+  }
+  
+  // Rule 5: Detect and break 6+ turn argument loops (same argumentHash)
+  const hashWindow: string[] = [];
+  for (let i = 0; i < result.length; i++) {
+    const hash = result[i].argumentHash || '';
+    
+    // Check if this hash appeared in the last 6 turns
+    const repeatCount = hashWindow.filter(h => h === hash).length;
+    
+    if (repeatCount >= 2) { // Same argument appearing 3+ times in 6-turn window
+      // Force angle change
+      const reframeOptions = ['reframe', 'timeline', 'evidence', 'legal-risk', 'pr constraint'];
+      result[i].stateDelta!.frameShift = frameShiftOptions[i % frameShiftOptions.length];
+      result[i].text = `[새로운 시각] ${result[i].text}`;
+      result[i].argumentHash = `reframe_${i}`;
+      fixCount++;
+      console.log(`[WATCH] TRACE=${traceId} DRAMA_FIX: Broke argument loop at turn ${result[i].i}`);
+    }
+    
+    hashWindow.push(hash);
+    if (hashWindow.length > 6) {
+      hashWindow.shift();
+    }
+  }
+  
+  // Log drama validation results
+  const finalAct2Shifts = result.filter(t => t.act === 2 && t.stateDelta?.frameShift !== 'none').length;
+  const finalInternalSplit = result.some(t => t.beatType === 'internal-split');
+  
+  console.log(`[WATCH] TRACE=${traceId} DRAMA_VALIDATION: act2FrameShifts=${finalAct2Shifts} internalSplit=${finalInternalSplit} fixes=${fixCount}`);
+  
+  return result;
 }
 
 /**
