@@ -6418,6 +6418,7 @@ export async function setupDocumentFix(app: Express) {
               
               // 🔐 V60.4: groupChatId 격리 - 비동기 블록 시작 전에 고정 캡처
               const fixedGroupChatId = groupChat.id;
+              const fixedMetadata = (groupChat.metadata as any) || {}; // 🔐 metadata도 고정 캡처
               const watchTraceId = `WATCH_${Date.now()}_${fixedGroupChatId}`;
               
               // 🛡️ V59.0: 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
@@ -6485,10 +6486,11 @@ export async function setupDocumentFix(app: Express) {
                   console.log(`[WATCH] postprocess_done TRACE_ID=${watchTraceId} mode=watch speakers=${debugInfo.speakers} turns=${finalTotalTurns}`);
                   
                   // 🎬 V59.2: HTTP Fallback용 DB 저장 (기존 스키마 호환 + debug 추가)
-                  // 🔐 V60.4: fixedGroupChatId만 사용 (groupChat.id 참조 금지)
+                  // 🔐 V60.4: fixedGroupChatId + fixedMetadata만 사용 (groupChat 참조 금지)
                   await db.update(groupChats)
                     .set({
                       metadata: {
+                        ...fixedMetadata, // 🔐 V60.4: 기존 metadata 보존 (고정 스냅샷 사용)
                         watchScript: {
                           scriptId: watchScript.scriptId,
                           totalTurns: finalTotalTurns,
@@ -8561,6 +8563,7 @@ export async function setupDocumentFix(app: Express) {
           if (debateScenario.fullCatalog && debateScenario.fullCatalog.length > 0) {
             // 🔐 V60.4: groupChatId 격리 - 비동기 블록 시작 전에 고정 캡처
             const fixedGroupChatId = groupChat.id;
+            const fixedMetadata = (groupChat.metadata as any) || {}; // 🔐 metadata도 고정 캡처
             const watchTraceId = `WATCH_VERDICT_${Date.now()}_${fixedGroupChatId}`;
             
             // 🛡️ 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
@@ -8633,10 +8636,11 @@ export async function setupDocumentFix(app: Express) {
                   console.log(`[WATCH] postprocess_done (VERDICT v2) TRACE_ID=${watchTraceId} mode=watch speakers=${debugInfo.speakers} turns=${finalTotalTurns}`);
                   
                   // 🎬 V59.2: HTTP Fallback용 DB 저장 (기존 스키마 호환 + debug 추가)
-                  // 🔐 V60.4: fixedGroupChatId만 사용 (groupChat.id 참조 금지)
+                  // 🔐 V60.4: fixedGroupChatId + fixedMetadata만 사용 (groupChat 참조 금지)
                   await db.update(groupChats)
                     .set({
                       metadata: {
+                        ...fixedMetadata, // 🔐 V60.4: 기존 metadata 보존 (고정 스냅샷 사용)
                         watchScript: {
                           scriptId: watchScript.scriptId,
                           totalTurns: finalTotalTurns,
