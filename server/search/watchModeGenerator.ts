@@ -530,6 +530,19 @@ function validateAndFixFunRules(
     return candidates[Math.floor(Math.random() * candidates.length)];
   };
   
+  // Helper: Create default stateDelta for injected turns
+  const createDefaultStateDelta = (): StateDelta => ({
+    conflictLevel: 1,
+    riskLevel: 0,
+    relationshipShift: 'none',
+    frameShift: 'none'
+  });
+  
+  // Helper: Determine act from turn index
+  const getActFromIndex = (turnIdx: number): 1 | 2 | 3 => {
+    return turnIdx <= 14 ? 1 : turnIdx <= 26 ? 2 : 3;
+  };
+  
   // Rule 1: Break 5+ turn ping-pong between same 2 speakers
   let iterations = 0;
   let hasPingPong = true;
@@ -549,17 +562,23 @@ function validateAndFixFunRules(
         
         if (thirdPartySpeaker) {
           const insertIdx = i + 3;
+          const turnIdx = result[insertIdx].i;
           result[insertIdx] = {
-            i: result[insertIdx].i,
+            i: turnIdx,
             speakerId: thirdPartySpeaker.id,
             speakerLabel: thirdPartySpeaker.label,
             text: getInterruptionText(thirdPartySpeaker.shortName || thirdPartySpeaker.label),
             linkedReceiptIds: [],
+            act: getActFromIndex(turnIdx),
+            beatType: 'normal',
+            stateDelta: { ...createDefaultStateDelta(), frameShift: 'timeline' },
+            argumentHash: `interrupt_${insertIdx}`,
             meta: {
               typingProfile: 'burst',
               plannedDelayMs: 2000 + Math.random() * 2000,
               messageStyle: 'short',
-              isInterruption: true
+              isInterruption: true,
+              isThirdParty: true
             }
           };
           fixCount++;
@@ -567,12 +586,17 @@ function validateAndFixFunRules(
         } else if (speakerList.length <= 2) {
           // Edge case: Only 2 speakers available - insert neutral system turn
           const insertIdx = i + 3;
+          const turnIdx = result[insertIdx].i;
           result[insertIdx] = {
-            i: result[insertIdx].i,
+            i: turnIdx,
             speakerId: 'narrator',
             speakerLabel: '해설',
             text: getNarratorText(),
             linkedReceiptIds: [],
+            act: getActFromIndex(turnIdx),
+            beatType: 'normal',
+            stateDelta: createDefaultStateDelta(),
+            argumentHash: `narrator_${insertIdx}`,
             meta: {
               typingProfile: 'slow',
               plannedDelayMs: 4000,
@@ -610,11 +634,16 @@ function validateAndFixFunRules(
     }
     
     if (newSpeaker && newSpeaker.id !== prevSpeakerId) {
+      const turnIdx = result[pos].i;
       result[pos] = {
         ...result[pos],
         speakerId: newSpeaker.id,
         speakerLabel: newSpeaker.label,
         text: result[pos].text || getInterruptionText(newSpeaker.shortName || newSpeaker.label),
+        act: getActFromIndex(turnIdx),
+        beatType: result[pos].beatType || 'normal',
+        stateDelta: result[pos].stateDelta || createDefaultStateDelta(),
+        argumentHash: result[pos].argumentHash || `rotated_${pos}`,
         meta: {
           typingProfile: 'burst',
           plannedDelayMs: 3000 + Math.random() * 2000,
@@ -635,12 +664,17 @@ function validateAndFixFunRules(
   while (countStateChanges(result) < 6 && narratorCount < 6) {
     const pos = 6 + narratorCount * 4;
     if (pos < result.length && result[pos].speakerId !== 'narrator') {
+      const turnIdx = result[pos].i;
       result[pos] = {
-        i: result[pos].i,
+        i: turnIdx,
         speakerId: 'narrator',
         speakerLabel: '해설',
         text: getNarratorText(),
         linkedReceiptIds: [],
+        act: getActFromIndex(turnIdx),
+        beatType: 'normal',
+        stateDelta: createDefaultStateDelta(),
+        argumentHash: `narrator_forced_${pos}`,
         meta: {
           typingProfile: 'slow',
           plannedDelayMs: 4000,
@@ -803,15 +837,16 @@ function validateDramaRules(
     }
   }
   
-  // Rule 3: internal-split must appear at least once
-  const hasInternalSplit = result.some(t => 
+  // Rule 3: internal-split must appear in Act 3 specifically
+  const act3TurnsForSplit = result.filter(t => t.act === 3);
+  const hasAct3InternalSplit = act3TurnsForSplit.some(t => 
     t.beatType === 'internal-split' || 
     t.stateDelta?.relationshipShift === 'split' ||
     t.stateDelta?.relationshipShift === 'ally->doubt'
   );
   
-  if (!hasInternalSplit) {
-    // Inject internal-split in act 3 (turns 27-34, indices 22+)
+  if (!hasAct3InternalSplit) {
+    // Inject internal-split in Act 3 (must be in Act 3, not earlier)
     const act3Start = result.findIndex(t => t.act === 3);
     if (act3Start >= 0 && act3Start < result.length) {
       result[act3Start].beatType = 'internal-split';
@@ -821,7 +856,7 @@ function validateDramaRules(
         conflictLevel: 2
       };
       fixCount++;
-      console.log(`[WATCH] TRACE=${traceId} DRAMA_FIX: Injected internal-split at turn ${result[act3Start].i}`);
+      console.log(`[WATCH] TRACE=${traceId} DRAMA_FIX: Injected internal-split in Act 3 at turn ${result[act3Start].i}`);
     }
   }
   
@@ -867,11 +902,72 @@ function validateDramaRules(
     }
   }
   
+  // Rule 6: Act 1 must have ignite + frame-clash
+  const act1Turns = result.filter(t => t.act === 1);
+  const hasIgnite = act1Turns.some(t => t.beatType === 'ignite');
+  const hasFrameClash = act1Turns.some(t => t.beatType === 'frame-clash');
+  
+  if (!hasIgnite && act1Turns.length > 0) {
+    // First turn of Act 1 should be ignite
+    const firstAct1Idx = result.findIndex(t => t.act === 1);
+    if (firstAct1Idx >= 0) {
+      result[firstAct1Idx].beatType = 'ignite';
+      result[firstAct1Idx].stateDelta!.conflictLevel = 1;
+      fixCount++;
+      console.log(`[WATCH] TRACE=${traceId} DRAMA_FIX: Set ignite at turn ${result[firstAct1Idx].i}`);
+    }
+  }
+  
+  if (!hasFrameClash && act1Turns.length > 2) {
+    // Third turn of Act 1 should be frame-clash
+    const act1Indices = result.map((t, i) => t.act === 1 ? i : -1).filter(i => i >= 0);
+    if (act1Indices.length >= 3) {
+      const frameClashIdx = act1Indices[2];
+      result[frameClashIdx].beatType = 'frame-clash';
+      result[frameClashIdx].stateDelta!.frameShift = frameShiftOptions[0];
+      fixCount++;
+      console.log(`[WATCH] TRACE=${traceId} DRAMA_FIX: Set frame-clash at turn ${result[frameClashIdx].i}`);
+    }
+  }
+  
+  // Rule 7: Act 3 must have aftershock + cliffhanger
+  const act3Turns = result.filter(t => t.act === 3);
+  const hasAftershock = act3Turns.some(t => t.beatType === 'aftershock');
+  const hasCliffhanger = act3Turns.some(t => t.beatType === 'cliffhanger');
+  
+  if (!hasAftershock && act3Turns.length > 2) {
+    // Middle of Act 3 should have aftershock
+    const act3Indices = result.map((t, i) => t.act === 3 ? i : -1).filter(i => i >= 0);
+    if (act3Indices.length >= 3) {
+      const aftershockIdx = act3Indices[Math.floor(act3Indices.length / 2)];
+      result[aftershockIdx].beatType = 'aftershock';
+      result[aftershockIdx].stateDelta!.riskLevel = 2;
+      fixCount++;
+      console.log(`[WATCH] TRACE=${traceId} DRAMA_FIX: Set aftershock at turn ${result[aftershockIdx].i}`);
+    }
+  }
+  
+  if (!hasCliffhanger && act3Turns.length > 0) {
+    // Last turn should be cliffhanger
+    const lastIdx = result.length - 1;
+    if (result[lastIdx].act === 3) {
+      result[lastIdx].beatType = 'cliffhanger';
+      result[lastIdx].stateDelta!.riskLevel = 1;
+      result[lastIdx].text = result[lastIdx].text.endsWith('...') 
+        ? result[lastIdx].text 
+        : result[lastIdx].text + '...';
+      fixCount++;
+      console.log(`[WATCH] TRACE=${traceId} DRAMA_FIX: Set cliffhanger at turn ${result[lastIdx].i}`);
+    }
+  }
+  
   // Log drama validation results
   const finalAct2Shifts = result.filter(t => t.act === 2 && t.stateDelta?.frameShift !== 'none').length;
   const finalInternalSplit = result.some(t => t.beatType === 'internal-split');
+  const finalIgnite = result.some(t => t.beatType === 'ignite');
+  const finalCliffhanger = result.some(t => t.beatType === 'cliffhanger');
   
-  console.log(`[WATCH] TRACE=${traceId} DRAMA_VALIDATION: act2FrameShifts=${finalAct2Shifts} internalSplit=${finalInternalSplit} fixes=${fixCount}`);
+  console.log(`[WATCH] TRACE=${traceId} DRAMA_VALIDATION: act2FrameShifts=${finalAct2Shifts} internalSplit=${finalInternalSplit} ignite=${finalIgnite} cliffhanger=${finalCliffhanger} fixes=${fixCount}`);
   
   return result;
 }
