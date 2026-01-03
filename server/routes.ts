@@ -6430,6 +6430,7 @@ export async function setupDocumentFix(app: Express) {
               (async () => {
                 try {
                   const { generateWatchModeScript } = await import('./search/watchModeGenerator');
+                  const { postProcessWatchMode } = await import('./services/summonDebateEngine');
                   const { broadcastGroupChatStatus } = await import('./broadcast');
                   
                   // FullCatalog 구성 (최대 15개)
@@ -6447,7 +6448,13 @@ export async function setupDocumentFix(app: Express) {
                     message: p.dialogue || p.stance || ''
                   }));
                   
-                  console.log(`[WATCH] generating TRACE_ID=${watchTraceId} fullCatalog=${watchFullCatalog.length} perspectives=${(oneShotResult.perspectives || []).length}`);
+                  // 언어 감지
+                  const hasKorean = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(content.trim());
+                  const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(content.trim());
+                  const watchLang: 'ko' | 'en' | 'ja' = hasKorean ? 'ko' : hasJapanese ? 'ja' : 'en';
+                  
+                  console.log(`[WATCH] generating TRACE_ID=${watchTraceId} fullCatalog=${watchFullCatalog.length} perspectives=${(oneShotResult.perspectives || []).length} lang=${watchLang}`);
+                  console.log(`[WATCH] MODE: computed watchMode=true`);
                   
                   const watchScript = await generateWatchModeScript({
                     question: content.trim(),
@@ -6459,7 +6466,16 @@ export async function setupDocumentFix(app: Express) {
                   
                   console.log(`[WATCH] script_ready TRACE_ID=${watchTraceId} turns=${watchScript.totalTurns}`);
                   
-                  // 🎬 V59.0: HTTP Fallback용 DB 저장 (프로덕션 Autoscale 호환)
+                  // 🎬 V59.2: Watch Mode Post-Process Pipeline 적용 (핵심!)
+                  const processedWatch = postProcessWatchMode(watchScript, {
+                    language: watchLang,
+                    traceId: watchTraceId,
+                    entityStances: null, // 필요시 extractEntityStances로 전달 가능
+                  });
+                  
+                  console.log(`[WATCH] postprocess_done TRACE_ID=${watchTraceId} mode=${processedWatch.mode} speakers=${processedWatch.debug.speakers} turns=${processedWatch.debug.turns}`);
+                  
+                  // 🎬 V59.2: HTTP Fallback용 DB 저장 (후처리된 데이터 포함)
                   const existingMeta = (groupChat.metadata as any) || {};
                   await db.update(groupChats)
                     .set({
@@ -6467,9 +6483,11 @@ export async function setupDocumentFix(app: Express) {
                         ...existingMeta,
                         watchScript: {
                           scriptId: watchScript.scriptId,
-                          totalTurns: watchScript.totalTurns,
-                          turns: watchScript.turns,
+                          totalTurns: processedWatch.debug.turns,
+                          turns: processedWatch.turns,
                           cadence: watchScript.cadence,
+                          mode: 'watch',
+                          debug: processedWatch.debug,
                           createdAt: Date.now()
                         }
                       }
@@ -6477,19 +6495,21 @@ export async function setupDocumentFix(app: Express) {
                     .where(eq(groupChats.id, groupChat.id));
                   console.log(`[WATCH] saved_to_db TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
                   
-                  // SSE: watch_script_ready (전체 스크립트 + cadence 정보)
+                  // SSE: watch_script_ready (후처리된 전체 스크립트 + mode:"watch" + debug 포함)
                   broadcastGroupChatStatus(groupChat.id, 'watch_script_ready', {
                     watchScript: {
                       scriptId: watchScript.scriptId,
-                      totalTurns: watchScript.totalTurns,
-                      turns: watchScript.turns,
-                      cadence: watchScript.cadence
+                      totalTurns: processedWatch.debug.turns,
+                      turns: processedWatch.turns,
+                      cadence: watchScript.cadence,
+                      mode: processedWatch.mode,
+                      debug: processedWatch.debug,
                     },
                     groupChatId: groupChat.id,
                     traceId: watchTraceId
                   });
                   
-                  console.log(`[WATCH] broadcast_sent TRACE_ID=${watchTraceId} event=watch_script_ready`);
+                  console.log(`[WATCH] broadcast_sent TRACE_ID=${watchTraceId} event=watch_script_ready mode=${processedWatch.mode}`);
                   
                 } catch (watchModeError) {
                   console.error(`[WATCH] error TRACE_ID=${watchTraceId}`, watchModeError);

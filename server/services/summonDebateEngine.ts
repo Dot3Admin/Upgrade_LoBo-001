@@ -4219,6 +4219,210 @@ function enforceNoPairRepetitionForPipeline(
   return result;
 }
 
+// ============================================================
+// 🎬 BLOCK 4: Human-like Typing Plan (인간적 타이핑 연출)
+// ============================================================
+
+export interface TypingPulse {
+  onMs: number;   // 600~1400ms
+  offMs: number;  // 300~900ms
+}
+
+export interface TypingPlan {
+  pulses: TypingPulse[];
+  falseStart: boolean;
+  simulWith?: string[];  // 동시 타이핑하는 다른 speakerId
+}
+
+const TYPING_CONFIG = {
+  PULSE_ON_MIN: 600,
+  PULSE_ON_MAX: 1400,
+  PULSE_OFF_MIN: 300,
+  PULSE_OFF_MAX: 900,
+  SIMULTANEOUS_TYPING_RATE: 0.18,  // 18%
+  FALSE_START_RATE: 0.12,           // 12%
+  MIN_PULSES: 1,
+  MAX_PULSES: 3,
+};
+
+/**
+ * 🎬 V59.2: Human-like Typing Plan - 인간적 타이핑 연출 메타 생성
+ * typing ON: 600–1400ms, OFF: 300–900ms
+ * 동시 타이핑 확률 18%, 거짓 시작 12%
+ */
+export function attachHumanTimingPlan<T extends { speakerId: string; meta?: any }>(
+  turns: T[],
+  traceId: string
+): (T & { typing: TypingPlan })[] {
+  console.log(`[🎬 TYPING_PLAN] TRACE_ID=${traceId} Attaching typing plans to ${turns.length} turns`);
+  
+  const rand = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min;
+  
+  const allSpeakerIds = [...new Set(turns.map(t => t.speakerId))];
+  
+  return turns.map((turn, idx) => {
+    // 1. Pulse 개수 결정 (1~3개)
+    const pulseCount = rand(TYPING_CONFIG.MIN_PULSES, TYPING_CONFIG.MAX_PULSES);
+    const pulses: TypingPulse[] = [];
+    
+    for (let i = 0; i < pulseCount; i++) {
+      pulses.push({
+        onMs: rand(TYPING_CONFIG.PULSE_ON_MIN, TYPING_CONFIG.PULSE_ON_MAX),
+        offMs: rand(TYPING_CONFIG.PULSE_OFF_MIN, TYPING_CONFIG.PULSE_OFF_MAX),
+      });
+    }
+    
+    // 2. 거짓 시작 (12%)
+    const falseStart = Math.random() < TYPING_CONFIG.FALSE_START_RATE;
+    
+    // 3. 동시 타이핑 (18%) - 다른 화자와 동시에 타이핑
+    let simulWith: string[] | undefined;
+    if (Math.random() < TYPING_CONFIG.SIMULTANEOUS_TYPING_RATE) {
+      const otherSpeakers = allSpeakerIds.filter(id => id !== turn.speakerId);
+      if (otherSpeakers.length > 0) {
+        simulWith = [otherSpeakers[rand(0, otherSpeakers.length - 1)]];
+      }
+    }
+    
+    const typingPlan: TypingPlan = {
+      pulses,
+      falseStart,
+      ...(simulWith && { simulWith }),
+    };
+    
+    return {
+      ...turn,
+      typing: typingPlan,
+      meta: {
+        ...turn.meta,
+        typingPulses: pulses,
+        falseStart,
+        isDualTyping: !!simulWith,
+      },
+    };
+  });
+}
+
+/**
+ * 🎬 V59.2: Full Watch Mode Post-Process Pipeline
+ * routes.ts에서 호출하는 통합 후처리 함수
+ */
+export function postProcessWatchMode(
+  watchScript: { turns: any[]; totalTurns?: number; scriptId?: string; cadence?: any },
+  options: {
+    language: 'ko' | 'en' | 'ja';
+    traceId: string;
+    entityStances?: any;
+  }
+): {
+  mode: 'watch';
+  traceId: string;
+  turns: any[];
+  debug: {
+    watchApplied: true;
+    speakers: number;
+    turns: number;
+    pipelineStages: string[];
+  };
+} {
+  const { language, traceId, entityStances } = options;
+  const pipelineStages: string[] = [];
+  
+  console.log(`\n[🎬 WATCH_PIPELINE_APPLIED] TRACE_ID=${traceId} Starting Watch Mode Post-Process`);
+  console.log(`[WATCH_STAGE] traceId=${traceId} input_turns=${watchScript.turns?.length || 0}`);
+  
+  let processedTurns = watchScript.turns || [];
+  
+  // Stage 1: Strong-Claim Filter
+  try {
+    const filtered = applyStrongClaimFilter(
+      processedTurns.map(t => ({
+        turn: t.i || t.turn || 0,
+        speaker: {
+          entity_id: t.speakerId || t.speaker?.entity_id || '',
+          display_name: t.speakerLabel || t.speakerName || t.speaker?.display_name || '',
+          role_type: t.meta?.role_type || '',
+        },
+        text: t.text || '',
+        meta: t.meta || {},
+        timing_plan: t.timing_plan,
+      })),
+      entityStances,
+      language,
+      traceId
+    );
+    processedTurns = filtered.map((f, idx) => ({
+      ...processedTurns[idx],
+      text: f.text,
+      meta: { ...processedTurns[idx]?.meta, ...f.meta },
+    }));
+    pipelineStages.push('strongClaimFilter');
+    console.log(`[WATCH_STAGE] strongClaimFilter=ok`);
+  } catch (err) {
+    console.error(`[WATCH_STAGE] strongClaimFilter=FAILED`, err);
+  }
+  
+  // Stage 2: Convert to SummonDialogueTurn format (if needed)
+  const summonTurns: SummonDialogueTurn[] = processedTurns.map((t, idx) => ({
+    turn: idx + 1,
+    speakerId: t.speakerId || `speaker_${idx}`,
+    speakerName: t.speakerLabel || t.speakerName || 'Unknown',
+    text: t.text || '',
+    sourceIds: t.linkedReceiptIds || [],
+    act: (idx < 10 ? 1 : idx < 20 ? 2 : 3) as 1 | 2 | 3,
+    beatType: t.beatType || 'normal',
+    messageType: (t.messageType || 'TEXT') as 'TEXT' | 'LINK' | 'TIMELINE' | 'QUOTE' | 'MOD_NOTE',
+    meta: t.meta,
+  }));
+  pipelineStages.push('scriptToTurns');
+  console.log(`[WATCH_STAGE] scriptToTurns=ok`);
+  
+  // Stage 3: Ensure 30 turns
+  let ensuredTurns = guarantee30TurnsForPipeline(summonTurns, language, traceId);
+  pipelineStages.push('ensure30');
+  console.log(`[WATCH_STAGE] ensure30=ok turns=${ensuredTurns.length}`);
+  
+  // Stage 4: Ensure 4 speakers
+  ensuredTurns = enforce4SpeakersForPipeline(ensuredTurns, language, traceId);
+  const uniqueSpeakers = [...new Set(ensuredTurns.map(t => t.speakerId))];
+  pipelineStages.push('ensureSpeakers');
+  console.log(`[WATCH_STAGE] ensureSpeakers=ok speakers=${uniqueSpeakers.length}`);
+  
+  // Stage 5: Attach Human Typing Plan
+  const withTyping = attachHumanTimingPlan(ensuredTurns, traceId);
+  pipelineStages.push('typingPlan');
+  console.log(`[WATCH_STAGE] typingPlan=ok`);
+  
+  // Final output
+  const finalTurns = withTyping.map(t => ({
+    id: `turn_${t.turn}`,
+    turn: t.turn,
+    speakerId: t.speakerId,
+    speakerName: t.speakerName,
+    text: t.text,
+    sourceIds: t.sourceIds,
+    act: t.act,
+    beatType: t.beatType,
+    messageType: t.messageType,
+    typing: t.typing,
+    meta: t.meta,
+  }));
+  
+  console.log(`[🎬 WATCH_PIPELINE_APPLIED] TRACE_ID=${traceId} Complete: turns=${finalTurns.length} speakers=${uniqueSpeakers.length} lang=${language}`);
+  
+  return {
+    mode: 'watch',
+    traceId,
+    turns: finalTurns,
+    debug: {
+      watchApplied: true,
+      speakers: uniqueSpeakers.length,
+      turns: finalTurns.length,
+      pipelineStages,
+    },
+  };
+}
+
 export default {
   generateSummonDebate,
   getStrategicQuestion,
@@ -4226,4 +4430,6 @@ export default {
   getRealityContext,
   getPersonaArchetypes,
   applyWatchModePipeline,
+  attachHumanTimingPlan,
+  postProcessWatchMode,
 };
