@@ -146,10 +146,16 @@ const watchModeTriggeredGuard = new Set<number>(); // groupChatId Set
 
 // 🔐 V60.4: Watch Mode 취소 토큰 시스템 - 방 이동 시 이전 방 브로드캐스트 중단
 const canceledWatchRuns = new Set<string>(); // watchRunId Set (format: "groupChatId:traceId")
+const canceledGroupChatIds = new Set<number>(); // 🔐 V60.5: groupChatId 기반 취소 (새 세션 시작 시)
 const WATCH_RUN_CANCEL_TTL_MS = 10 * 60 * 1000; // 10분 후 자동 정리
 
 function isWatchRunCanceled(watchRunId: string): boolean {
   return canceledWatchRuns.has(watchRunId);
+}
+
+// 🔐 V60.5: groupChatId 기반 취소 체크 (새 세션 시작으로 인한 폐기)
+function isGroupChatCanceled(groupChatId: number): boolean {
+  return canceledGroupChatIds.has(groupChatId);
 }
 
 function cancelWatchRun(watchRunId: string): void {
@@ -157,6 +163,14 @@ function cancelWatchRun(watchRunId: string): void {
   // 10분 후 자동 정리
   setTimeout(() => canceledWatchRuns.delete(watchRunId), WATCH_RUN_CANCEL_TTL_MS);
   console.log(`[WATCH_CANCEL] watchRunId=${watchRunId}`);
+}
+
+// 🔐 V60.5: groupChatId 기반 Watch 취소 (새 세션 시작 시 호출)
+function cancelWatchByGroupChatId(groupChatId: number): void {
+  canceledGroupChatIds.add(groupChatId);
+  // 10분 후 자동 정리
+  setTimeout(() => canceledGroupChatIds.delete(groupChatId), WATCH_RUN_CANCEL_TTL_MS);
+  console.log(`[WATCH_CANCEL_BY_GROUPCHAT] groupChatId=${groupChatId} - 새 세션 시작으로 이전 Watch 폐기`);
 }
 
 // 🎭 CallNAsk Guest Token 관리 (DB 기반)
@@ -6537,6 +6551,12 @@ export async function setupDocumentFix(app: Express) {
                     return;
                   }
                   
+                  // 🔐 V60.5: groupChatId 기반 취소 체크 (새 세션 시작으로 인한 폐기)
+                  if (isGroupChatCanceled(fixedGroupChatId)) {
+                    console.log(`[WATCH_CANCELED_BY_GROUPCHAT] groupChatId=${fixedGroupChatId} - 새 세션 시작으로 브로드캐스트 생략`);
+                    return;
+                  }
+                  
                   // 🎯 V60.5: Watch Mode objective_summary 브로드캐스트 (논쟁 배경 설명)
                   if (watchScript.objectiveSummary) {
                     console.log(`[📋 V60.5 Watch] Broadcasting objective summary: "${watchScript.objectiveSummary.substring(0, 50)}..."`);
@@ -6809,6 +6829,11 @@ export async function setupDocumentFix(app: Express) {
       }
 
       const oldGroupChatId = validation.session.groupChatId;
+      
+      // 🔐 V60.5: 이전 groupChatId의 활성 Watch 작업 취소 (브로드캐스트 충돌 방지)
+      if (oldGroupChatId) {
+        cancelWatchByGroupChatId(oldGroupChatId);
+      }
       
       // 🎯 Step 127: 새 groupChat 생성
       // 템플릿 groupChat 정보 가져오기 (embedCode로 조회)
@@ -8701,6 +8726,12 @@ export async function setupDocumentFix(app: Express) {
                   // 🔐 V60.4: 브로드캐스트 전 취소 체크
                   if (isWatchRunCanceled(watchRunId)) {
                     console.log(`[WATCH_CANCELED] watchRunId=${watchRunId} - skipping broadcast`);
+                    return;
+                  }
+                  
+                  // 🔐 V60.5: groupChatId 기반 취소 체크 (새 세션 시작으로 인한 폐기)
+                  if (isGroupChatCanceled(fixedGroupChatId)) {
+                    console.log(`[WATCH_CANCELED_BY_GROUPCHAT] (VERDICT v2) groupChatId=${fixedGroupChatId} - 새 세션 시작으로 브로드캐스트 생략`);
                     return;
                   }
                   
