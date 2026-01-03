@@ -1666,28 +1666,40 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setTypingState({ speakerIds: [], speakerLabels: [], visible: false });
     
     // 2. 🎯 V60.8: 서버에 Watch 취소 요청 (keepalive로 SPA 네비게이션 중에도 안정적 전송)
-    if (targetGroupChatId && guestToken) {
+    if (targetGroupChatId) {
       try {
-        // 🎯 V60.8: sendBeacon 우선 사용 (페이지 언로드 시에도 안정적)
-        // Authorization 헤더를 보낼 수 없으므로 body에 guestToken 포함
-        const payload = JSON.stringify({ 
-          groupChatId: targetGroupChatId,
-          guestToken: guestToken
-        });
-        
-        if (navigator.sendBeacon) {
-          const blob = new Blob([payload], { type: 'application/json' });
-          const sent = navigator.sendBeacon('/api/watch/cancel', blob);
-          console.log(`[WATCH_CANCEL_BEACON] ${sent ? 'Success' : 'Failed'}: groupChatId=${targetGroupChatId}`);
+        if (guestToken) {
+          // 🎯 V60.8: Guest 세션 - sendBeacon 우선 사용 (페이지 언로드 시에도 안정적)
+          // Authorization 헤더를 보낼 수 없으므로 body에 guestToken 포함
+          const payload = JSON.stringify({ 
+            groupChatId: targetGroupChatId,
+            guestToken: guestToken
+          });
+          
+          if (navigator.sendBeacon) {
+            const blob = new Blob([payload], { type: 'application/json' });
+            const sent = navigator.sendBeacon('/api/watch/cancel', blob);
+            console.log(`[WATCH_CANCEL_BEACON] ${sent ? 'Success' : 'Failed'}: groupChatId=${targetGroupChatId}`);
+          } else {
+            // sendBeacon 미지원 시 fetch keepalive 사용
+            fetch('/api/watch/cancel', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: payload,
+              keepalive: true
+            }).catch(() => {});
+            console.log(`[WATCH_CANCEL_KEEPALIVE] Sent: groupChatId=${targetGroupChatId}`);
+          }
         } else {
-          // sendBeacon 미지원 시 fetch keepalive 사용
+          // 🎯 V60.8: 인증된 사용자 - fetch keepalive 사용 (credentials 필요)
           fetch('/api/watch/cancel', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: payload,
+            body: JSON.stringify({ groupChatId: targetGroupChatId }),
+            credentials: 'include',
             keepalive: true
           }).catch(() => {});
-          console.log(`[WATCH_CANCEL_KEEPALIVE] Sent: groupChatId=${targetGroupChatId}`);
+          console.log(`[WATCH_CANCEL_KEEPALIVE_AUTH] Sent: groupChatId=${targetGroupChatId}`);
         }
       } catch (error) {
         console.error(`[WATCH_CANCEL_API] Failed: groupChatId=${targetGroupChatId}`, error);

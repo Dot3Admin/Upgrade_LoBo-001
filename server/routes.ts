@@ -1236,10 +1236,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // 🎯 V60.8: Watch Mode 취소 API - 클라이언트가 방 이동 시 호출
   // sendBeacon은 Authorization 헤더를 보낼 수 없으므로 body에서 guestToken도 받음
-  app.post('/api/watch/cancel', async (req, res) => {
+  app.post('/api/watch/cancel', async (req: any, res) => {
     const { watchRunId, groupChatId, guestToken } = req.body;
+    let leaseInvalidated = false;
     
-    // 🎯 V60.8: guestToken으로 세션 기반 lease 무효화 (최우선)
+    // 🎯 V60.8: 인증된 사용자 (req.user) - userId 기반 lease 무효화
+    if (req.user?.id) {
+      const sessionIdForLease = `user_${req.user.id}`;
+      invalidateWatchLease(sessionIdForLease);
+      leaseInvalidated = true;
+      console.log(`[WATCH_CANCEL_API] Lease invalidated for authenticated user sessionId=${sessionIdForLease}`);
+    }
+    
+    // 🎯 V60.8: guestToken으로 세션 기반 lease 무효화 (Guest 세션)
     if (guestToken && typeof guestToken === 'string') {
       try {
         const sessionResult = await db.select({ id: guestSessions.id })
@@ -1248,8 +1257,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           .limit(1);
         
         if (sessionResult.length > 0) {
-          const sessionIdForLease = `guest:${sessionResult[0].id}`;
+          // 키 형식: getSessionIdForLease()와 동일하게 guest_${id} 사용 (underscore)
+          const sessionIdForLease = `guest_${sessionResult[0].id}`;
           invalidateWatchLease(sessionIdForLease);
+          leaseInvalidated = true;
           console.log(`[WATCH_CANCEL_API] Lease invalidated for sessionId=${sessionIdForLease} (via sendBeacon)`);
         }
       } catch (err) {
@@ -1257,29 +1268,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     }
     
-    // groupChatId로 취소 (기존 호환성)
+    // 🎯 V60.8: lease가 무효화되었으면 그룹 전체 취소는 건너뜀 (세션 격리 유지)
+    // groupChatId 기반 전체 취소는 레거시 지원용으로만 (lease 무효화 실패 시)
     if (groupChatId && typeof groupChatId === 'number') {
-      cancelWatchByGroupChatId(groupChatId);
-      // watchModeTriggeredGuard에서도 제거하여 재실행 가능하게
-      watchModeTriggeredGuard.delete(groupChatId);
-      // watchScriptCache에서도 제거
-      watchScriptCache.delete(groupChatId);
-      console.log(`[WATCH_CANCEL_API] groupChatId=${groupChatId} - 모든 Watch 상태 정리 완료`);
-      return res.json({ success: true, groupChatId, canceled: true });
+      if (leaseInvalidated) {
+        // 세션별 lease만 무효화됨 - 그룹 전체 취소는 하지 않음
+        console.log(`[WATCH_CANCEL_API] leaseInvalidated=true, skipping group-wide cancelWatchByGroupChatId for groupChatId=${groupChatId}`);
+        return res.json({ success: true, groupChatId, leaseInvalidated, canceled: false });
+      } else {
+        // 레거시 지원: lease 무효화 실패 시에만 그룹 전체 취소
+        cancelWatchByGroupChatId(groupChatId);
+        watchModeTriggeredGuard.delete(groupChatId);
+        watchScriptCache.delete(groupChatId);
+        console.log(`[WATCH_CANCEL_API] Legacy: groupChatId=${groupChatId} - Watch 상태 정리 완료 (no lease found)`);
+        return res.json({ success: true, groupChatId, canceled: true, leaseInvalidated: false });
+      }
     }
     
     // watchRunId로 취소 (레거시 지원)
     if (watchRunId && typeof watchRunId === 'string') {
       cancelWatchRun(watchRunId);
-      return res.json({ success: true, watchRunId });
+      return res.json({ success: true, watchRunId, leaseInvalidated });
     }
     
-    // guestToken만 보내온 경우도 성공 응답
-    if (guestToken) {
+    // lease만 무효화된 경우도 성공 응답
+    if (leaseInvalidated) {
       return res.json({ success: true, leaseInvalidated: true });
     }
     
-    return res.status(400).json({ success: false, error: 'groupChatId (number), watchRunId (string), or guestToken (string) required' });
+    return res.status(400).json({ success: false, error: 'groupChatId (number), watchRunId (string), or authenticated session required' });
   });
 
   // 🏥 Health Check API - 프로덕션 DB 연결 상태 확인
@@ -7011,7 +7028,8 @@ export async function setupDocumentFix(app: Express) {
       const oldGroupChatId = validation.session.groupChatId;
       
       // 🎯 V60.8: 세션의 활성 Watch Lease 무효화 (세션 기반 격리)
-      const sessionIdForLease = `guest:${validation.session.id}`;
+      // 키 형식: getSessionIdForLease()와 동일하게 guest_${id} 사용 (underscore)
+      const sessionIdForLease = `guest_${validation.session.id}`;
       invalidateWatchLease(sessionIdForLease);
       console.log(`[🏠 Step 127] 🔐 Watch Lease invalidated for sessionId=${sessionIdForLease}`);
       
