@@ -2106,7 +2106,8 @@ export async function generateSummonDebate(
   
   // Enhanced Context에서 데이터 추출
   const { dbPersona: archetypes, realityContext, knownTitles, searchSnippets } = enhancedContext.rawContext;
-  const { intelligenceBrief, fullCatalog } = enhancedContext;
+  const { intelligenceBrief } = enhancedContext;
+  const fullCatalog = (enhancedContext as any).fullCatalog || [];
 
   // 🎯 V58.0 Gate 3.4: FullCatalog 기반 stakeholder 추출
   const stakeholders = extractStakeholdersFromContext(
@@ -2153,10 +2154,10 @@ export async function generateSummonDebate(
   let entityStances: StanceExtractorResult | null = null;
   if (watchMode) {
     // fullCatalog에서 entities 추출
-    const entities = (fullCatalog || [])
-      .filter(item => item.kind === 'PERSON' || item.kind === 'ORG')
+    const entities = (fullCatalog as any[])
+      .filter((item: any) => item.kind === 'PERSON' || item.kind === 'ORG')
       .slice(0, 10)
-      .map((item, idx) => ({
+      .map((item: any, idx: number) => ({
         id: `entity_${idx}`,
         name: item.name,
         type: item.kind
@@ -2783,10 +2784,10 @@ export function runStakeholderAcceptanceTests(): {
 // ============================================================
 
 /**
- * 🎬 V59.1: Watch Mode 30턴 3막 프롬프트 생성
- * - Act 1 (1-10): ignite + define key questions
- * - Act 2 (11-20): external inputs shift frame
- * - Act 3 (21-30): internal split + conclusion + cliffhanger
+ * 🎬 V59.2: Watch Mode Conversation Director 프롬프트 생성
+ * - BLOCK 3: 엄격한 FACT vs DRAMA 분리
+ * - Involved entities는 stance lock 준수 필수
+ * - Third-party roles만 루머 언급 가능
  */
 function buildWatchModePrompt(
   question: string,
@@ -2798,209 +2799,239 @@ function buildWatchModePrompt(
   traceId: string,
   entityStances?: StanceExtractorResult | null
 ): string {
-  // 🛡️ Entity Stances 섹션 생성
-  let stanceSection = '';
-  if (entityStances && entityStances.entity_stances.length > 0) {
-    const stanceLines = entityStances.entity_stances.map(es => {
-      const allowed = es.allowed_claims.length > 0 ? es.allowed_claims.join(', ') : '없음';
-      const forbidden = es.forbidden_claims.length > 0 ? es.forbidden_claims.join(', ') : '없음';
-      return `  - ${es.entity_name}: stance=${es.stance}, official=${es.official_statement_present}, type=${es.statement_type}
-    허용 발언: ${allowed}
-    금지 발언: ${forbidden}`;
-    }).join('\n');
-    
-    stanceSection = language === 'ko' 
-      ? `\n🛡️ **증거 기반 Entity Stances (반드시 준수!):**
-주제 요약: ${entityStances.topic_summary}
-${stanceLines}
-⚠️ 위 stances를 무시하고 허구적 발언을 만들면 실패!
-`
-      : language === 'ja'
-      ? `\n🛡️ **証拠ベースのEntity Stances (必ず遵守!):**
-トピック要約: ${entityStances.topic_summary}
-${stanceLines}
-⚠️ 上記のstancesを無視して架空の発言を作ると失敗!
-`
-      : `\n🛡️ **Evidence-Based Entity Stances (MUST FOLLOW!):**
-Topic Summary: ${entityStances.topic_summary}
-${stanceLines}
-⚠️ Ignoring these stances and creating fictional statements = FAIL!
-`;
-  }
+  // 🛡️ STANCE_JSON 섹션 생성
+  const stanceJson = entityStances ? JSON.stringify({
+    topic_summary: entityStances.topic_summary,
+    entity_stances: entityStances.entity_stances,
+    global_rules: entityStances.global_rules
+  }, null, 2) : '{}';
+  
+  // SYSTEM 프롬프트 (모든 언어 공통)
+  const systemPrompt = `You are a "Watch Mode Conversation Director" for a messenger-style simulation.
+Your number one rule: DO NOT invent or attribute unverified claims to real entities.
+You must obey the extracted stances and attribution rules.`;
 
   const prompts = {
-    ko: `🎬 **WATCH MODE V59.1 - 30턴 3막 드라마 대본** [TRACE_ID: ${traceId}]
+    ko: `${systemPrompt}
 
-질문: ${question}
-${stanceSection}
+[TRACE_ID: ${traceId}]
+
+OUTPUT_LANG: ko
+TOPIC: ${question}
+STANCE_EXTRACTOR_OUTPUT: ${stanceJson}
+
 ${castingInfo}
 ${userSummonedModifier}
 ${enrichedContext}
 
 ${logicalFlowInstructions}
 
-🎭 **드라마 구조 (30턴 필수!):**
+🎭 **CAST (역할 유형 고정; 이름은 언어별로 변경 가능)**
+- INVOLVED_ENTITY: 실제 관련 인물/단체 (stance lock 필수 준수!)
+- THIRD_PARTY_ROLES: 다음 중 3~6개 선택:
+  reporter(기자), fan(팬), critic(비평가), analyst(분석가), lawyer(변호사), PR_manager(홍보담당), moderator(사회자), eyewitness(목격자), fact_checker(팩트체커)
 
-**Act 1 (턴 1-10): 점화와 정의**
-- 턴 1-2: 🔥 ignite - 도발적 오프닝, 갈등 점화
-- 턴 3-10: define - 핵심 질문 2가지 정의, 입장 표명
-
-**Act 2 (턴 11-20): 프레임 전환**
-- 턴 10-11 사이: 🔗 LINK 또는 TIMELINE 외부 입력 삽입
-- 턴 11-15: reframe - 새로운 관점 제시, 프레임 전환
-- 턴 16-20: clash - 본격적 충돌, 반박과 재반박
-
-**Act 3 (턴 21-30): 분열과 결론**
-- 턴 20-21 사이: 🔗 외부 입력 (QUOTE, DM, 또는 MOD_NOTE)
-- 턴 21-25: split - 내부 분열, 같은 편끼리 갈등
-- 턴 26-29: conclusion - 잠정적 결론, 각 입장 정리
-- 턴 30: 🎬 cliffhanger - 다음 이야기를 암시하는 후크
-
-🔴 **필수 규칙:**
-- **정확히 30턴 생성!** (30턴 미만 = 실패!)
-- **최소 4명 이상의 화자** (주요 2명 + 보조 2명 이상)
-- **같은 쌍이 4턴 연속 금지** (A→B→A→B→A→B = 위반!)
-- 각 발언 1-3문장, 메신저 스타일
-- Act 경계(10, 20)에서 외부 입력 이벤트 삽입
-
-🛡️ **FACT vs DRAMA 분리 규칙 (필수!):**
-- **DIRECT_STATEMENT** ("X가 ~라고 말했다"): sourceIds가 있어야만 허용! 없으면 "공식 발언 미확인" 사용
-- **STRONG_FACT** ("X가 Y를 했다"): sourceIds가 있어야만 허용! 없으면 "확인되지 않은 정보"로 표기
-- **SOFT_RUMOR** ("추측", "소문"): 당사자가 아닌 제3자(기자/팬/분석가)가 말해야 함
-- **실제 인물 기본 입장**: 증거 없으면 "deny(부인)" 또는 "no_comment(무응답)" 기본
-- **허구적 인용 금지**: 실제 인물의 말/행동을 지어내지 말 것! 증거 기반만!
-
-🎯 **JSON 출력 형식:**
+🎯 **JSON 출력 형식 (반드시 준수!):**
 {
-  "personas": [...], // 최소 4명
-  "dialogue_turns": [
-    {
-      "turn": 1,
-      "speakerId": "...",
-      "speakerName": "...",
-      "text": "...",
-      "sourceIds": [],
-      "act": 1,
-      "beatType": "ignite",
-      "messageType": "TEXT",
-      "meta": {
-        "claim_tags": ["SOFT_RUMOR"],
-        "stance_tag": "speculate",
-        "confidence": "low"
+  "watch_script": {
+    "turns": [
+      {
+        "turn": 1,
+        "speaker": {
+          "entity_id": "E?",
+          "display_name": "...",
+          "role_type": "INVOLVED_ENTITY | reporter | fan | analyst | lawyer | PR_manager | moderator | fact_checker"
+        },
+        "text": "...",
+        "meta": {
+          "stance_tag": "deny|confirm|no_comment|mixed|unknown",
+          "claim_tags": ["rumor","grounded_fact","direct_statement","question","emotion","reframe","evidence_request"],
+          "evidence_source_ids": ["S1","S2"],
+          "confidence": 0.0
+        },
+        "timing_plan": {
+          "typing_pulses": [{"on_ms": 900, "off_ms": 400}, {"on_ms": 700, "off_ms": 600}],
+          "send_delay_ms": 350,
+          "simultaneous_typing": false,
+          "false_start": false
+        }
       }
-    },
-    // claim_tags: DIRECT_STATEMENT | STRONG_FACT | SOFT_RUMOR
-    // stance_tag: assert | deny | speculate | no_comment
-    // confidence: high (증거있음) | medium | low (추측)
-    // ... 30개 턴
-  ],
-  "sources": [...]
+    ]
+  }
 }
 
-**중요:** dialogue_turns 배열에 정확히 30개의 턴을 포함하세요!`,
+🔴 **DIRECTING RULES (엄격 준수!):**
+1) Involved entities (INVOLVED_ENTITY):
+   - STANCE_JSON.entity_stances의 stance lock을 반드시 따라야 함
+   - stance=deny/no_comment/unknown이면 절대로 확인/인정 불가!
+   - 가능한 발언: deny/no comment, 경계 표현, 확인된 사실만 언급, 증거 요청
+2) 루머/추측:
+   - third-party roles만 루머 언급 가능, 반드시 "확인되지 않은 정보"로 표시
+3) 증거 사용:
+   - grounded facts/direct statements에는 evidence_source_ids 포함 + confidence >= 0.6
+   - evidence_source_ids 없으면 confidence <= 0.35 + claim_tags에 "rumor" 또는 "question" 필수
+4) 스토리 진행 (단순 핑퐁 금지!):
+   - 턴 1~4: 알려진 사실 vs 미확인 정보 정리 (fact_checker + reporter)
+   - 턴 5~12: 경쟁 해석 도입 (analyst, lawyer, PR_manager)
+   - 턴 13~22: 새로운 앵글로 에스컬레이션 (타임라인, PR 리스크, 법적 리스크) - 사실 날조 금지!
+   - 턴 23~30: 수렴 또는 클리프행어 (moderator 요약 + 다음 단계)
+5) 캐스트 다양성:
+   - 최소 4명 이상의 화자 필수
+   - 한 화자가 40% 이상 발언 금지
+6) 자연스러운 메신저 느낌:
+   - typing_pulses에 지터 적용
+   - 가끔 simultaneous_typing (<= 18%) 및 false_start (<= 12%)
+   - 짧은 감탄사, 멈춤, 정정 가능하지만 읽기 쉽게 유지
 
-    en: `🎬 **WATCH MODE V59.1 - 30-Turn 3-Act Drama Script** [TRACE_ID: ${traceId}]
+**언어:** 모든 "text"는 한국어로!
+**중요:** 정확히 30턴을 생성하세요! (30턴 미만 = 실패!)`,
 
-Question: ${question}
-${stanceSection}
+    en: `${systemPrompt}
+
+[TRACE_ID: ${traceId}]
+
+OUTPUT_LANG: en
+TOPIC: ${question}
+STANCE_EXTRACTOR_OUTPUT: ${stanceJson}
+
 ${castingInfo}
 ${userSummonedModifier}
 ${enrichedContext}
 
 ${logicalFlowInstructions}
 
-🎭 **Drama Structure (30 TURNS REQUIRED!):**
+🎭 **CAST (fixed role types; names may vary by language)**
+- INVOLVED_ENTITY: the real involved persons/orgs (must follow stance lock!)
+- THIRD_PARTY_ROLES: choose 3~6 among:
+  reporter, fan, critic, analyst, lawyer, PR_manager, moderator, eyewitness, fact_checker
 
-**Act 1 (Turns 1-10): Ignite & Define**
-- Turns 1-2: 🔥 ignite - Provocative opening, spark conflict
-- Turns 3-10: define - Define 2 key questions, state positions
-
-**Act 2 (Turns 11-20): Frame Shift**
-- Between turns 10-11: 🔗 Insert LINK or TIMELINE external input
-- Turns 11-15: reframe - New perspective, shift the frame
-- Turns 16-20: clash - Full confrontation, rebuttals
-
-**Act 3 (Turns 21-30): Split & Conclusion**
-- Between turns 20-21: 🔗 External input (QUOTE, DM, or MOD_NOTE)
-- Turns 21-25: split - Internal division, allies clash
-- Turns 26-29: conclusion - Tentative resolution, summarize positions
-- Turn 30: 🎬 cliffhanger - Hook for the next story
-
-🔴 **REQUIRED RULES:**
-- **EXACTLY 30 TURNS!** (Less than 30 = FAIL!)
-- **Minimum 4 distinct speakers** (2 main + 2+ supporting)
-- **No same pair for 4+ consecutive turns** (A→B→A→B→A→B = VIOLATION!)
-- Each turn 1-3 sentences, messenger style
-- Insert external input events at Act boundaries (10, 20)
-
-🛡️ **FACT vs DRAMA Separation Rules (REQUIRED!):**
-- **DIRECT_STATEMENT** ("X said..."): sourceIds REQUIRED! If none, use "No official statement confirmed"
-- **STRONG_FACT** ("X did Y"): sourceIds REQUIRED! If none, mark as "Unverified information"
-- **SOFT_RUMOR** ("speculation", "rumors"): Must be spoken by third-party (reporter/fan/analyst), NOT the involved entity
-- **Real person default stance**: If no evidence, default to "deny" or "no_comment"
-- **No fictional attribution**: NEVER invent quotes/actions for real people! Evidence-based only!
-
-🎯 **JSON Output Format:**
+🎯 **REQUIRED JSON FORMAT:**
 {
-  "personas": [...], // minimum 4
-  "dialogue_turns": [
-    {
-      "turn": 1,
-      "speakerId": "...",
-      "speakerName": "...",
-      "text": "...",
-      "sourceIds": [],
-      "act": 1,
-      "beatType": "ignite",
-      "messageType": "TEXT"
-    },
-    // ... 30 turns
-  ],
-  "sources": [...]
+  "watch_script": {
+    "turns": [
+      {
+        "turn": 1,
+        "speaker": {
+          "entity_id": "E?",
+          "display_name": "...",
+          "role_type": "INVOLVED_ENTITY | reporter | fan | analyst | lawyer | PR_manager | moderator | fact_checker"
+        },
+        "text": "...",
+        "meta": {
+          "stance_tag": "deny|confirm|no_comment|mixed|unknown",
+          "claim_tags": ["rumor","grounded_fact","direct_statement","question","emotion","reframe","evidence_request"],
+          "evidence_source_ids": ["S1","S2"],
+          "confidence": 0.0
+        },
+        "timing_plan": {
+          "typing_pulses": [{"on_ms": 900, "off_ms": 400}, {"on_ms": 700, "off_ms": 600}],
+          "send_delay_ms": 350,
+          "simultaneous_typing": false,
+          "false_start": false
+        }
+      }
+    ]
+  }
 }
 
-**CRITICAL:** Include EXACTLY 30 turns in dialogue_turns array!`,
+🔴 **DIRECTING RULES (STRICT!):**
+1) Involved entities (INVOLVED_ENTITY):
+   - Must follow stance lock from STANCE_JSON.entity_stances
+   - If stance=deny/no_comment/unknown: they must NOT confirm anything.
+   - They can say: deny/no comment, express boundaries, clarify what is verified, request evidence.
+2) Rumors/speculation:
+   - Only third-party roles can mention rumors, and must label them as unverified.
+3) Evidence usage:
+   - If a turn contains grounded facts or direct statements, include evidence_source_ids and confidence >= 0.6
+   - If no evidence_source_ids, confidence must be <= 0.35 and claim_tags must include "rumor" or "question"
+4) Story progression (not just ping-pong!):
+   - Turns 1~4: establish what is known vs unknown (fact_checker + reporter)
+   - Turns 5~12: introduce competing interpretations (analyst, lawyer, PR_manager)
+   - Turns 13~22: escalate with a new angle WITHOUT inventing facts (timeline framing, PR risk, legal risk)
+   - Turns 23~30: converge or cliffhanger (moderator summary + next steps)
+5) Cast diversity:
+   - At least 4 distinct speakers must appear.
+   - No speaker may speak more than 40% of turns.
+6) Natural messenger feel:
+   - Use typing_pulses with jitter.
+   - Occasional simultaneous_typing (<= 18%) and false_start (<= 12%).
+   - Short interjections, pauses, backtracks, but keep it readable.
 
-    ja: `🎬 **WATCH MODE V59.1 - 30ターン3幕ドラマ脚本** [TRACE_ID: ${traceId}]
+**LANGUAGE:** All "text" must be in English!
+**CRITICAL:** Include EXACTLY 30 turns! (Less than 30 = FAIL!)`,
 
-質問: ${question}
-${stanceSection}
+    ja: `${systemPrompt}
+
+[TRACE_ID: ${traceId}]
+
+OUTPUT_LANG: ja
+TOPIC: ${question}
+STANCE_EXTRACTOR_OUTPUT: ${stanceJson}
+
 ${castingInfo}
 ${userSummonedModifier}
 ${enrichedContext}
 
 ${logicalFlowInstructions}
 
-🎭 **ドラマ構造 (30ターン必須!):**
+🎭 **CAST (役割タイプは固定; 名前は言語別に変更可)**
+- INVOLVED_ENTITY: 実際の関係者/組織 (stance lock必須遵守!)
+- THIRD_PARTY_ROLES: 以下から3~6個選択:
+  reporter(記者), fan(ファン), critic(批評家), analyst(アナリスト), lawyer(弁護士), PR_manager(広報), moderator(司会者), eyewitness(目撃者), fact_checker(ファクトチェッカー)
 
-**Act 1 (ターン1-10): 着火と定義**
-- ターン1-2: 🔥 ignite - 挑発的なオープニング
-- ターン3-10: define - 核心質問2つを定義
+🎯 **JSON出力形式 (必須遵守!):**
+{
+  "watch_script": {
+    "turns": [
+      {
+        "turn": 1,
+        "speaker": {
+          "entity_id": "E?",
+          "display_name": "...",
+          "role_type": "INVOLVED_ENTITY | reporter | fan | analyst | lawyer | PR_manager | moderator | fact_checker"
+        },
+        "text": "...",
+        "meta": {
+          "stance_tag": "deny|confirm|no_comment|mixed|unknown",
+          "claim_tags": ["rumor","grounded_fact","direct_statement","question","emotion","reframe","evidence_request"],
+          "evidence_source_ids": ["S1","S2"],
+          "confidence": 0.0
+        },
+        "timing_plan": {
+          "typing_pulses": [{"on_ms": 900, "off_ms": 400}, {"on_ms": 700, "off_ms": 600}],
+          "send_delay_ms": 350,
+          "simultaneous_typing": false,
+          "false_start": false
+        }
+      }
+    ]
+  }
+}
 
-**Act 2 (ターン11-20): フレーム転換**
-- ターン10-11の間: 🔗 LINK または TIMELINE 挿入
-- ターン11-15: reframe - 新しい視点
-- ターン16-20: clash - 本格的な衝突
+🔴 **DIRECTING RULES (厳守!):**
+1) Involved entities (INVOLVED_ENTITY):
+   - STANCE_JSON.entity_stancesのstance lockに必ず従う
+   - stance=deny/no_comment/unknownなら確認/認定は絶対禁止!
+   - 可能な発言: deny/no comment、境界表現、確認済み事実のみ言及、証拠要求
+2) ルーマー/推測:
+   - third-party rolesのみがルーマー言及可能、必ず「未確認情報」として表示
+3) 証拠使用:
+   - grounded facts/direct statementsにはevidence_source_ids含む + confidence >= 0.6
+   - evidence_source_idsなしならconfidence <= 0.35 + claim_tagsに"rumor"または"question"必須
+4) ストーリー進行 (単純なピンポン禁止!):
+   - ターン1~4: 既知 vs 未確認情報を整理 (fact_checker + reporter)
+   - ターン5~12: 競合する解釈を導入 (analyst, lawyer, PR_manager)
+   - ターン13~22: 新しい角度でエスカレーション (事実捏造禁止!)
+   - ターン23~30: 収束またはクリフハンガー (moderator要約 + 次のステップ)
+5) キャスト多様性:
+   - 最低4人以上の話者必須
+   - 1人の話者が40%以上発言禁止
+6) 自然なメッセンジャー感:
+   - typing_pulsesにジッター適用
+   - 時々simultaneous_typing (<= 18%)およびfalse_start (<= 12%)
 
-**Act 3 (ターン21-30): 分裂と結論**
-- ターン20-21の間: 🔗 外部入力
-- ターン21-25: split - 内部分裂
-- ターン26-29: conclusion - 暫定的結論
-- ターン30: 🎬 cliffhanger - 次への伏線
-
-🔴 **必須ルール:**
-- **正確に30ターン!** 
-- **最低4人の話者**
-- **同じペアが4ターン連続禁止**
-
-🛡️ **FACT vs DRAMA 分離ルール (必須!):**
-- **DIRECT_STATEMENT** ("Xが~と言った"): sourceIdsが必要! なければ「公式発言未確認」使用
-- **STRONG_FACT** ("XがYをした"): sourceIdsが必要! なければ「未確認情報」と表記
-- **SOFT_RUMOR** ("推測", "噂"): 当事者ではなく第三者(記者/ファン/アナリスト)が発言すること
-- **実在人物デフォルト立場**: 証拠がなければ"deny(否定)"または"no_comment(ノーコメント)"
-- **架空の引用禁止**: 実在人物の発言/行動を捏造しない! 証拠ベースのみ!
-
-dialogue_turnsに正確に30ターンを含めてください!`
+**言語:** すべての"text"は日本語で!
+**重要:** 正確に30ターンを生成! (30ターン未満 = 失敗!)`
   };
 
   return prompts[language] || prompts.en;
