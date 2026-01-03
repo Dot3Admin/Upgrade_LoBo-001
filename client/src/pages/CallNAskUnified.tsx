@@ -1381,26 +1381,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const hasFetchedTeaserRef = useRef(false);
   
   // 🎯 Step 16: embedCode 변경 시 티저 상태 및 추천 질문 리셋
+  // 🎯 V60.8: Watch 취소 로직은 stopWatchLoop 정의 후에 배치 (아래 참조)
   const prevEmbedCodeRef = useRef(embedCode);
+  const prevGroupChatIdForCleanupRef = useRef<number | null>(null);
+  
+  // 🎯 V60.8: groupChatId 변경 시 이전 값 추적 (cleanup 패턴)
+  // cleanup에서 현재 값을 저장하여 다음 대화방 전환 시 사용
   useEffect(() => {
-    if (prevEmbedCodeRef.current !== embedCode) {
-      console.log(`[🎯 Step 16] embedCode changed: ${prevEmbedCodeRef.current} → ${embedCode}, resetting teaser and suggested questions`);
-      prevEmbedCodeRef.current = embedCode;
-      setTeaserCards([]);
-      setTeaserVisible(false);
-      hasFetchedTeaserRef.current = false;
-      // 🎯 Step 152+153: 대화방 전환 시 추천 질문 및 검색 결과 없음 플래그 초기화
-      setCurrentDeepDiveQuestions(null);
-      setHasNoSearchResults(false);
-      // 🆕 Room-change Fix: embedCode가 완전히 다른 대화방이면 무조건 초기화
-      // (embedCode 변경은 실제 다른 대화방으로 이동을 의미하므로 grace period 적용 안함)
-      setSuggestedQuestion(null);
-      setCurrentSuggestedQuestions([]);
-      try {
-        sessionStorage.removeItem(`summon_suggested_questions_${prevEmbedCodeRef.current}`);
-      } catch (e) { /* ignore */ }
+    // 새 groupChatId 설정 시 로그
+    if (groupChatId) {
+      console.log(`[🎯 V60.8] groupChatId effect: current=${groupChatId}, prev stored=${prevGroupChatIdForCleanupRef.current}`);
     }
-  }, [embedCode]);
+    
+    // cleanup: 이 effect가 다시 실행되기 전에 현재 값을 저장
+    return () => {
+      if (groupChatId) {
+        prevGroupChatIdForCleanupRef.current = groupChatId;
+        console.log(`[🎯 V60.8] cleanup: storing ${groupChatId} for next room transition`);
+      }
+    };
+  }, [groupChatId]);
   
   // 🎯 Step 152+153+154: SSE로 전달된 동적 추천 질문 수신 리스너
   // 🎯 Step 154: groupChatId 검증 추가 - 현재 대화방의 이벤트만 처리
@@ -1706,6 +1706,38 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }
     }
   }, [guestToken]);
+  
+  // 🎯 V60.8: embedCode 변경 시 이전 대화방 Watch 정리 (stopWatchLoop 정의 후 배치)
+  useEffect(() => {
+    if (prevEmbedCodeRef.current !== embedCode) {
+      // 🎯 V60.8: 먼저 이전 값들을 캡처 (ref 업데이트 전)
+      const oldEmbedCode = prevEmbedCodeRef.current;
+      const oldGroupChatId = prevGroupChatIdForCleanupRef.current || groupChatIdRef.current;
+      
+      // 🎯 V60.8: 이전 대화방 Watch 정리 - stopWatchLoop 헬퍼 사용
+      if (oldGroupChatId) {
+        console.log(`[🎯 V60.8] embedCode changed: ${oldEmbedCode} → ${embedCode}, calling stopWatchLoop for oldGroupChatId=${oldGroupChatId}`);
+        stopWatchLoop({ groupChatIdToCancel: oldGroupChatId });
+      }
+      
+      console.log(`[🎯 Step 16] embedCode changed: ${oldEmbedCode} → ${embedCode}, resetting teaser and suggested questions`);
+      
+      // 🎯 V60.8: 이전 embedCode로 sessionStorage 정리 (ref 업데이트 전)
+      try {
+        sessionStorage.removeItem(`summon_suggested_questions_${oldEmbedCode}`);
+      } catch (e) { /* ignore */ }
+      
+      // 🎯 V60.8: ref 업데이트는 정리 작업 완료 후
+      prevEmbedCodeRef.current = embedCode;
+      setTeaserCards([]);
+      setTeaserVisible(false);
+      hasFetchedTeaserRef.current = false;
+      setCurrentDeepDiveQuestions(null);
+      setHasNoSearchResults(false);
+      setSuggestedQuestion(null);
+      setCurrentSuggestedQuestions([]);
+    }
+  }, [embedCode, stopWatchLoop]);
   
   useEffect(() => {
     const handleWatchMode = (e: CustomEvent<{
