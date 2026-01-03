@@ -165,7 +165,7 @@ function cancelWatchRun(watchRunId: string): void {
   console.log(`[WATCH_CANCEL] watchRunId=${watchRunId}`);
 }
 
-// 🔐 V60.6: groupChatId 기반 Watch 취소 (idempotent - 중복 호출 안전)
+// 🔐 V60.7: groupChatId 기반 Watch 완전 취소 (idempotent - 중복 호출 안전)
 // 새 세션 시작 시 또는 clients=0 자동 취소 시 호출
 function cancelWatchByGroupChatId(groupChatId: number): void {
   // 이미 처리 중인지 체크 (중복 호출 방지)
@@ -178,10 +178,20 @@ function cancelWatchByGroupChatId(groupChatId: number): void {
   // 진행 중인 Watch 브로드캐스트를 중단시키기 위해 임시로 추가
   canceledGroupChatIds.add(groupChatId);
   
+  // 🔐 V60.7: canceledWatchRuns에서 해당 groupChatId로 시작하는 모든 watchRunId 정리
+  const prefix = `${groupChatId}:`;
+  let purgedCount = 0;
+  for (const watchRunId of canceledWatchRuns) {
+    if (watchRunId.startsWith(prefix)) {
+      canceledWatchRuns.delete(watchRunId);
+      purgedCount++;
+    }
+  }
+  
   // Watch 상태 맵들 정리 (완벽한 대화방 격리)
   watchModeTriggeredGuard.delete(groupChatId);
   watchScriptCache.delete(groupChatId);
-  console.log(`[WATCH_CANCEL_BY_GROUPCHAT] groupChatId=${groupChatId} - Watch 상태 초기화 완료`);
+  console.log(`[WATCH_CANCEL_BY_GROUPCHAT] groupChatId=${groupChatId} - Watch 상태 초기화 완료 (purged ${purgedCount} watchRunIds)`);
   
   // 5초 후 canceledGroupChatIds에서 삭제 (새 Watch 시작 허용)
   // 5초면 진행 중인 브로드캐스트 루프가 체크하기 충분한 시간
