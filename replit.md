@@ -43,6 +43,27 @@ Frontend component → called endpoint → server route handler → final servic
 
 **⚠️ 주의**: CallNAsk의 모든 입력(직접/뉴스카드/추천질문)은 `executeOneShotAdaptiveRAG()`로 수렴함. summonDebateEngine은 별도 endpoint에서만 호출됨.
 
+## 🎬 Watch Mode 경로 매트릭스 (V59.2)
+
+**⚠️ Watch Mode 수정 시 반드시 모든 경로에 적용할 것!**
+
+| 경로 이름 | 트리거 | 파일:라인 | 후처리 함수 | 적용됨 |
+|-----------|--------|-----------|-------------|--------|
+| **One-Shot RAG** | CallNAsk 직접 입력 | routes.ts:~6430 | `postProcessWatchMode()` | ✅ |
+| **VERDICT v2** | CallNAsk 토론 모드 | routes.ts:~8566 | `postProcessWatchMode()` | ✅ |
+
+**통합 후처리 파이프라인** (`postProcessWatchMode`):
+```
+generateWatchModeScript() → postProcessWatchMode() → SSE broadcast + DB save
+```
+- `strongClaimFilter` → `ensure30turns` → `ensure4speakers` → `typingPlan`
+- 모든 경로에서 `mode:"watch"` + `debug.watchApplied:true` 반환 필수
+
+**새 Watch Mode 경로 추가 시**:
+1. `grep "generateWatchModeScript" server/`로 모든 호출 위치 확인
+2. 각 위치에 `postProcessWatchMode()` 호출 추가
+3. 이 테이블 업데이트
+
 ## System Architecture
 ### UI/UX Decisions
 The frontend uses React 18, TypeScript, and Vite, with Radix UI and Tailwind CSS for a responsive, mobile-first design inspired by Apple Messages. It features an adaptive color scheme, standardized components, and a card-based home layout with customizable grids and drag-and-drop editing, optimized for readability and user experience.
