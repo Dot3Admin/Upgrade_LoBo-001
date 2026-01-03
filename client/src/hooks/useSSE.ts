@@ -83,8 +83,9 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
   }, []);
 
   useEffect(() => {
-    // 🎯 게스트/임베드 경로 감지: callnask, embed 경로에서는 인증 없이도 SSE 연결 허용
-    const pathToCheck = currentPath || window.location.pathname;
+    // 🎯 V60.5 FIX: window.location.pathname을 항상 우선 사용 (wouter 초기화 지연 문제 방지)
+    // wouter의 useLocation이 초기 렌더링 시 '/'를 반환하는 문제가 있음
+    const pathToCheck = window.location.pathname;
     const isGuestEmbedPath = pathToCheck.includes('/callnask/') || 
                              pathToCheck.includes('/embed/') ||
                              pathToCheck.includes('/callnask-guest') ||
@@ -369,8 +370,16 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           const dataGroupChatId = Number(data.groupChatId);
           const activeIdNum = activeId ? Number(activeId) : null;
           
+          // 🎬 V60.5 Watch Mode 이벤트는 필터링 우회 - CallNAskUnified에서 자체 필터링
+          const isWatchModeEvent = data.status === 'watch_script_ready' || 
+                                   data.status === 'objective_summary' || 
+                                   data.status === 'anchor_teaser' ||
+                                   data.status === 'metadata_personas' ||
+                                   data.status === 'catalog_update';
+          
           // 🚨 V60.4 대화방 격리: activeId 미설정 시 상태 이벤트 거부
-          if (!activeIdNum && (callnaskUuidMatch || isCallnaskUnifiedPath)) {
+          // 🎬 V60.5: Watch Mode 이벤트는 예외 (groupChatId로 자체 필터링)
+          if (!activeIdNum && (callnaskUuidMatch || isCallnaskUnifiedPath) && !isWatchModeEvent) {
             return;
           }
           
@@ -378,7 +387,8 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
             (activeIdNum && activeIdNum === dataGroupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === dataGroupChatId) ||
             (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === dataGroupChatId) ||
-            embedMatch;
+            embedMatch ||
+            isWatchModeEvent; // 🎬 V60.5: Watch Mode 이벤트는 항상 통과 (컴포넌트에서 필터링)
           
           if (!isOnThisGroupChat) {
             console.log(`[🔮 SSE SKIP] groupChatId 불일치 - activeId: ${activeIdNum}, dataId: ${dataGroupChatId}, status: ${data.status}`);

@@ -1012,6 +1012,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎯 Step 154: groupChatId ref (queryFn closure stale 방지)
   const groupChatIdRef = useRef(groupChatId);
   const prevGroupChatIdRef = useRef(groupChatId);
+  
+  // 🎯 V60.5: Watch Mode 이벤트 큐 (groupChatId 초기화 전 도착한 이벤트 상세 저장)
+  // CustomEvent 객체 대신 detail만 저장하여 브라우저 재사용 문제 방지
+  const watchModeEventQueueRef = useRef<Array<{ status: string; groupChatId: number; [key: string]: any }>>([]);
   useEffect(() => { 
     // groupChatId 변경 시 추천 질문 리셋 (threaded room jump 등에서도 적용)
     if (prevGroupChatIdRef.current !== groupChatId) {
@@ -1055,6 +1059,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       window.dispatchEvent(new CustomEvent('activeGroupChatChange', {
         detail: { groupChatId }
       }));
+      
+      // 🎯 V60.5: 큐에 저장된 Watch Mode 이벤트 플러시 (FIFO 순서 유지)
+      if (watchModeEventQueueRef.current.length > 0) {
+        console.log(`[🎯 V60.5 QUEUE] Flushing ${watchModeEventQueueRef.current.length} queued Watch Mode events for groupChatId=${groupChatId}`);
+        const queuedDetails = [...watchModeEventQueueRef.current];
+        watchModeEventQueueRef.current = [];
+        
+        // 일치하는 이벤트만 다시 dispatch (FIFO 순서 유지)
+        queuedDetails.forEach(detail => {
+          const eventGroupChatId = Number(detail.groupChatId);
+          if (eventGroupChatId === groupChatId) {
+            console.log(`[🎯 V60.5 QUEUE] Re-dispatching queued event: ${detail.status}`);
+            window.dispatchEvent(new CustomEvent('groupChatStatus', { detail: { ...detail } }));
+          } else {
+            console.log(`[🎯 V60.5 QUEUE] Discarding queued event (ID mismatch): ${eventGroupChatId} !== ${groupChatId}`);
+          }
+        });
+      }
     }
   }, [groupChatId]);
   // 🎯 Step 155: messages 처리 기록 ref (동일 메시지셋 재처리 방지)
@@ -1532,8 +1554,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       const eventGroupChatId = Number(e.detail.groupChatId);
       const currentGroupChatId = Number(groupChatIdRef.current);
       
+      // 🛡️ V60.5 FIX: currentGroupChatId가 없으면 이벤트 detail을 큐에 저장
+      if (!currentGroupChatId) {
+        console.log(`[📋 Step 225] Queuing objective_summary - groupChatId not initialized`);
+        watchModeEventQueueRef.current.push({ ...e.detail });
+        return;
+      }
+      
       // 다른 대화방의 이벤트는 무시
-      if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+      if (eventGroupChatId && eventGroupChatId !== currentGroupChatId) {
         console.log(`[📋 Step 225] Skipping objective_summary for different groupChat: event=${eventGroupChatId}, current=${currentGroupChatId}`);
         return;
       }
@@ -1569,8 +1598,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       const eventGroupChatId = Number(e.detail.groupChatId);
       const currentGroupChatId = Number(groupChatIdRef.current);
       
+      // 🛡️ V60.5 FIX: currentGroupChatId가 없으면 이벤트 detail을 큐에 저장
+      if (!currentGroupChatId) {
+        console.log(`[📋 V57.0] Queuing anchor_teaser - groupChatId not initialized`);
+        watchModeEventQueueRef.current.push({ ...e.detail });
+        return;
+      }
+      
       // 다른 대화방의 이벤트는 무시
-      if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+      if (eventGroupChatId && eventGroupChatId !== currentGroupChatId) {
         console.log(`[📋 V57.0] Skipping anchor_teaser for different groupChat: event=${eventGroupChatId}, current=${currentGroupChatId}`);
         return;
       }
@@ -1647,15 +1683,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       const eventGroupChatId = Number(e.detail.groupChatId);
       const currentGroupChatId = Number(groupChatIdRef.current);
       
-      // 🛡️ V59.1 FIX: STRICT groupChatId filtering to prevent cross-chat contamination
-      // Only reject if BOTH IDs are defined AND they don't match (preserves early events)
-      if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
-        console.log(`[WATCH] Ignoring event for different chatId: event=${eventGroupChatId}, current=${currentGroupChatId}`);
+      // 🛡️ V60.5 FIX: currentGroupChatId가 없으면 이벤트 detail을 큐에 저장
+      if (!currentGroupChatId) {
+        console.log(`[WATCH] Queuing event - groupChatId not yet initialized, event=${eventGroupChatId}`);
+        watchModeEventQueueRef.current.push({ ...e.detail });
         return;
       }
-      // Log for debugging if either ID is missing
-      if (!eventGroupChatId || !currentGroupChatId) {
-        console.log(`[WATCH] Processing event with incomplete IDs: event=${eventGroupChatId}, current=${currentGroupChatId}`);
+      
+      // 🛡️ V59.1 FIX: STRICT groupChatId filtering to prevent cross-chat contamination
+      if (eventGroupChatId && eventGroupChatId !== currentGroupChatId) {
+        console.log(`[WATCH] Ignoring event for different chatId: event=${eventGroupChatId}, current=${currentGroupChatId}`);
+        return;
       }
       
       // watch_script_ready: 전체 스크립트 수신 + 프론트 스케줄링 시작
@@ -1869,7 +1907,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       const eventGroupChatId = Number(e.detail.groupChatId);
       const currentGroupChatId = Number(groupChatIdRef.current);
       
-      if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+      // 🛡️ V60.5 FIX: currentGroupChatId가 없으면 이벤트 detail을 큐에 저장
+      if (!currentGroupChatId) {
+        console.log(`[📋 V57.0] Queuing catalog_update - groupChatId not initialized`);
+        watchModeEventQueueRef.current.push({ ...e.detail });
+        return;
+      }
+      
+      if (eventGroupChatId && eventGroupChatId !== currentGroupChatId) {
         console.log(`[📋 V57.0] Skipping catalog_update for different groupChat: event=${eventGroupChatId}, current=${currentGroupChatId}`);
         return;
       }
@@ -1901,8 +1946,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       const eventGroupChatId = Number(e.detail.groupChatId);
       const currentGroupChatId = Number(groupChatIdRef.current);
       
+      // 🛡️ V60.5 FIX: currentGroupChatId가 없으면 이벤트 detail을 큐에 저장
+      if (!currentGroupChatId) {
+        console.log(`[📋 Step 225] Queuing metadata_personas - groupChatId not initialized`);
+        watchModeEventQueueRef.current.push({ ...e.detail });
+        return;
+      }
+      
       // 다른 대화방의 이벤트는 무시
-      if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+      if (eventGroupChatId && eventGroupChatId !== currentGroupChatId) {
         console.log(`[📋 Step 225] Skipping metadata_personas for different groupChat: event=${eventGroupChatId}, current=${currentGroupChatId}`);
         return;
       }
