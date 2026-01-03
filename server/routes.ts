@@ -144,6 +144,21 @@ const WATCH_SCRIPT_TTL_MS = 5 * 60 * 1000; // 5분 TTL
 // 🎬 V59.0: Watch Mode 중복 실행 방지 guard (groupChatId당 1회만)
 const watchModeTriggeredGuard = new Set<number>(); // groupChatId Set
 
+// 🔐 V60.4: Watch Mode 취소 토큰 시스템 - 방 이동 시 이전 방 브로드캐스트 중단
+const canceledWatchRuns = new Set<string>(); // watchRunId Set (format: "groupChatId:traceId")
+const WATCH_RUN_CANCEL_TTL_MS = 10 * 60 * 1000; // 10분 후 자동 정리
+
+function isWatchRunCanceled(watchRunId: string): boolean {
+  return canceledWatchRuns.has(watchRunId);
+}
+
+function cancelWatchRun(watchRunId: string): void {
+  canceledWatchRuns.add(watchRunId);
+  // 10분 후 자동 정리
+  setTimeout(() => canceledWatchRuns.delete(watchRunId), WATCH_RUN_CANCEL_TTL_MS);
+  console.log(`[WATCH_CANCEL] watchRunId=${watchRunId}`);
+}
+
 // 🎭 CallNAsk Guest Token 관리 (DB 기반)
 const GUEST_TOKEN_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24시간
 
@@ -1079,6 +1094,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Setup document fix endpoint
   setupDocumentFix(app);
+
+  // 🔐 V60.4: Watch Mode 취소 API - 클라이언트가 방 이동 시 호출
+  app.post('/api/watch/cancel', (req, res) => {
+    const { watchRunId } = req.body;
+    if (!watchRunId || typeof watchRunId !== 'string') {
+      return res.status(400).json({ success: false, error: 'watchRunId required' });
+    }
+    cancelWatchRun(watchRunId);
+    res.json({ success: true, watchRunId });
+  });
 
   // 🏥 Health Check API - 프로덕션 DB 연결 상태 확인
   app.get('/api/health', async (req, res) => {
@@ -6420,6 +6445,7 @@ export async function setupDocumentFix(app: Express) {
               const fixedGroupChatId = groupChat.id;
               const fixedMetadata = (groupChat.metadata as any) || {}; // 🔐 metadata도 고정 캡처
               const watchTraceId = `WATCH_${Date.now()}_${fixedGroupChatId}`;
+              const watchRunId = `${fixedGroupChatId}:${watchTraceId}`; // 🔐 V60.4: 취소 토큰용 ID
               
               // 🛡️ V59.0: 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
               if (watchModeTriggeredGuard.has(fixedGroupChatId)) {
@@ -6429,7 +6455,7 @@ export async function setupDocumentFix(app: Express) {
                 // 5분 후 guard 해제 (watchScriptCache TTL과 동일)
                 setTimeout(() => watchModeTriggeredGuard.delete(fixedGroupChatId), WATCH_SCRIPT_TTL_MS);
                 
-                console.log(`[WATCH] started TRACE_ID=${watchTraceId} groupChatId=${fixedGroupChatId} [FIXED]`);
+                console.log(`[WATCH_START] groupChatId=${fixedGroupChatId} traceId=${watchTraceId} watchRunId=${watchRunId}`);
               
               (async () => {
                 try {
@@ -6505,7 +6531,12 @@ export async function setupDocumentFix(app: Express) {
                     .where(eq(groupChats.id, fixedGroupChatId));
                   console.log(`[WATCH] saved_to_db TRACE_ID=${watchTraceId} groupChatId=${fixedGroupChatId} [FIXED]`);
                   
-                  // 🔐 V60.4: 브로드캐스트 전 안전장치 - fixedGroupChatId만 사용
+                  // 🔐 V60.4: 브로드캐스트 전 취소 체크
+                  if (isWatchRunCanceled(watchRunId)) {
+                    console.log(`[WATCH_CANCELED] watchRunId=${watchRunId} - skipping broadcast`);
+                    return;
+                  }
+                  
                   // SSE: watch_script_ready (기존 스키마 호환 + mode/debug 추가)
                   broadcastGroupChatStatus(fixedGroupChatId, 'watch_script_ready', {
                     watchScript: {
@@ -6517,10 +6548,11 @@ export async function setupDocumentFix(app: Express) {
                       debug: debugInfo,
                     },
                     groupChatId: fixedGroupChatId,
-                    traceId: watchTraceId
+                    traceId: watchTraceId,
+                    watchRunId: watchRunId // 🔐 V60.4: 클라이언트가 방 이동 시 취소 요청용
                   });
                   
-                  console.log(`[WATCH] broadcast_sent TRACE_ID=${watchTraceId} event=watch_script_ready groupChatId=${fixedGroupChatId} [FIXED]`);
+                  console.log(`[WATCH_BROADCAST] groupChatId=${fixedGroupChatId} watchRunId=${watchRunId}`);
                   
                 } catch (watchModeError) {
                   console.error(`[WATCH] error TRACE_ID=${watchTraceId}`, watchModeError);
@@ -8565,6 +8597,7 @@ export async function setupDocumentFix(app: Express) {
             const fixedGroupChatId = groupChat.id;
             const fixedMetadata = (groupChat.metadata as any) || {}; // 🔐 metadata도 고정 캡처
             const watchTraceId = `WATCH_VERDICT_${Date.now()}_${fixedGroupChatId}`;
+            const watchRunId = `${fixedGroupChatId}:${watchTraceId}`; // 🔐 V60.4: 취소 토큰용 ID
             
             // 🛡️ 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
             if (watchModeTriggeredGuard.has(fixedGroupChatId)) {
@@ -8573,7 +8606,7 @@ export async function setupDocumentFix(app: Express) {
               watchModeTriggeredGuard.add(fixedGroupChatId);
               setTimeout(() => watchModeTriggeredGuard.delete(fixedGroupChatId), WATCH_SCRIPT_TTL_MS);
               
-              console.log(`[WATCH] started (VERDICT v2) TRACE_ID=${watchTraceId} groupChatId=${fixedGroupChatId} [FIXED]`);
+              console.log(`[WATCH_START] groupChatId=${fixedGroupChatId} traceId=${watchTraceId} watchRunId=${watchRunId}`);
               
               (async () => {
                 try {
@@ -8655,7 +8688,12 @@ export async function setupDocumentFix(app: Express) {
                     .where(eq(groupChats.id, fixedGroupChatId));
                   console.log(`[WATCH] saved_to_db (VERDICT v2) TRACE_ID=${watchTraceId} groupChatId=${fixedGroupChatId} [FIXED]`);
                   
-                  // 🔐 V60.4: 브로드캐스트 전 안전장치 - fixedGroupChatId만 사용
+                  // 🔐 V60.4: 브로드캐스트 전 취소 체크
+                  if (isWatchRunCanceled(watchRunId)) {
+                    console.log(`[WATCH_CANCELED] watchRunId=${watchRunId} - skipping broadcast`);
+                    return;
+                  }
+                  
                   // SSE: watch_script_ready (기존 스키마 호환 + mode/debug 추가)
                   broadcastGroupChatStatus(fixedGroupChatId, 'watch_script_ready', {
                     watchScript: {
@@ -8667,10 +8705,11 @@ export async function setupDocumentFix(app: Express) {
                       debug: debugInfo,
                     },
                     groupChatId: fixedGroupChatId,
-                    traceId: watchTraceId
+                    traceId: watchTraceId,
+                    watchRunId: watchRunId // 🔐 V60.4: 클라이언트가 방 이동 시 취소 요청용
                   });
                   
-                  console.log(`[WATCH] broadcast_sent (VERDICT v2) TRACE_ID=${watchTraceId} event=watch_script_ready groupChatId=${fixedGroupChatId} [FIXED]`);
+                  console.log(`[WATCH_BROADCAST] groupChatId=${fixedGroupChatId} watchRunId=${watchRunId}`);
                   
                 } catch (watchModeError) {
                   console.error(`[WATCH] error (VERDICT v2) TRACE_ID=${watchTraceId}`, watchModeError);
