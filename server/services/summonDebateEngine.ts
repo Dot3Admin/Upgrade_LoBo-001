@@ -2634,6 +2634,13 @@ ${logicalFlowInstructions}
 - 각 발언 1-3문장, 메신저 스타일
 - Act 경계(10, 20)에서 외부 입력 이벤트 삽입
 
+🛡️ **FACT vs DRAMA 분리 규칙 (필수!):**
+- **DIRECT_STATEMENT** ("X가 ~라고 말했다"): sourceIds가 있어야만 허용! 없으면 "공식 발언 미확인" 사용
+- **STRONG_FACT** ("X가 Y를 했다"): sourceIds가 있어야만 허용! 없으면 "확인되지 않은 정보"로 표기
+- **SOFT_RUMOR** ("추측", "소문"): 당사자가 아닌 제3자(기자/팬/분석가)가 말해야 함
+- **실제 인물 기본 입장**: 증거 없으면 "deny(부인)" 또는 "no_comment(무응답)" 기본
+- **허구적 인용 금지**: 실제 인물의 말/행동을 지어내지 말 것! 증거 기반만!
+
 🎯 **JSON 출력 형식:**
 {
   "personas": [...], // 최소 4명
@@ -2646,16 +2653,17 @@ ${logicalFlowInstructions}
       "sourceIds": [],
       "act": 1,
       "beatType": "ignite",
-      "messageType": "TEXT"
+      "messageType": "TEXT",
+      "meta": {
+        "claim_tags": ["SOFT_RUMOR"],
+        "stance_tag": "speculate",
+        "confidence": "low"
+      }
     },
+    // claim_tags: DIRECT_STATEMENT | STRONG_FACT | SOFT_RUMOR
+    // stance_tag: assert | deny | speculate | no_comment
+    // confidence: high (증거있음) | medium | low (추측)
     // ... 30개 턴
-    {
-      "turn": 10,
-      "messageType": "LINK",
-      "text": "[🔗 관련 기사 링크 공유]",
-      "act": 1
-    },
-    // ...
   ],
   "sources": [...]
 }
@@ -2695,6 +2703,13 @@ ${logicalFlowInstructions}
 - **No same pair for 4+ consecutive turns** (A→B→A→B→A→B = VIOLATION!)
 - Each turn 1-3 sentences, messenger style
 - Insert external input events at Act boundaries (10, 20)
+
+🛡️ **FACT vs DRAMA Separation Rules (REQUIRED!):**
+- **DIRECT_STATEMENT** ("X said..."): sourceIds REQUIRED! If none, use "No official statement confirmed"
+- **STRONG_FACT** ("X did Y"): sourceIds REQUIRED! If none, mark as "Unverified information"
+- **SOFT_RUMOR** ("speculation", "rumors"): Must be spoken by third-party (reporter/fan/analyst), NOT the involved entity
+- **Real person default stance**: If no evidence, default to "deny" or "no_comment"
+- **No fictional attribution**: NEVER invent quotes/actions for real people! Evidence-based only!
 
 🎯 **JSON Output Format:**
 {
@@ -2748,6 +2763,13 @@ ${logicalFlowInstructions}
 - **正確に30ターン!** 
 - **最低4人の話者**
 - **同じペアが4ターン連続禁止**
+
+🛡️ **FACT vs DRAMA 分離ルール (必須!):**
+- **DIRECT_STATEMENT** ("Xが~と言った"): sourceIdsが必要! なければ「公式発言未確認」使用
+- **STRONG_FACT** ("XがYをした"): sourceIdsが必要! なければ「未確認情報」と表記
+- **SOFT_RUMOR** ("推測", "噂"): 当事者ではなく第三者(記者/ファン/アナリスト)が発言すること
+- **実在人物デフォルト立場**: 証拠がなければ"deny(否定)"または"no_comment(ノーコメント)"
+- **架空の引用禁止**: 実在人物の発言/行動を捏造しない! 証拠ベースのみ!
 
 dialogue_turnsに正確に30ターンを含めてください!`
   };
