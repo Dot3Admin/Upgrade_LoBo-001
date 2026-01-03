@@ -104,6 +104,7 @@ export interface WatchModeScript {
     jitterMs: number;
   };
   createdAt: string;
+  objectiveSummary?: string;  // 🎯 V60.5: 논쟁 배경 설명 (Block 1)
 }
 
 export interface FullCatalogItem {
@@ -113,6 +114,48 @@ export interface FullCatalogItem {
   source: string;
   link: string;
   displayLink?: string;
+}
+
+// ========== V60.5 BLOCK 1: OBJECTIVE SUMMARY (논쟁 배경 설명) ==========
+/**
+ * 🎯 Block 1: 논쟁 배경 설명 생성
+ * LLM 호출 없이 FullCatalog 기반으로 배경 설명 생성
+ */
+function generateObjectiveSummary(
+  fullCatalog: FullCatalogItem[],
+  question: string,
+  language: 'ko' | 'en' | 'ja'
+): string {
+  if (fullCatalog.length === 0) {
+    const noData: Record<string, string> = {
+      ko: '이 주제에 대한 검색 결과가 제한적입니다.',
+      en: 'Search results for this topic are limited.',
+      ja: 'このトピックの検索結果は限られています。'
+    };
+    return noData[language] || noData['en'];
+  }
+  
+  // 상위 3개 검색 결과에서 핵심 정보 추출
+  const topItems = fullCatalog.slice(0, 3);
+  const sources = topItems.map(item => item.source || item.displayLink || '').filter(Boolean);
+  const uniqueSources = [...new Set(sources)].slice(0, 3);
+  
+  // 언어별 배경 설명 템플릿
+  const templates: Record<string, (q: string, sources: string[], snippet: string) => string> = {
+    ko: (q, src, snip) => 
+      `"${q}"에 대해 ${src.join(', ')} 등에서 관련 보도가 있습니다. ${snip} 이 논쟁에서 다양한 시각의 전문가들이 의견을 나눕니다.`,
+    en: (q, src, snip) => 
+      `Regarding "${q}", relevant reports are available from ${src.join(', ')}. ${snip} In this debate, experts with diverse perspectives share their views.`,
+    ja: (q, src, snip) => 
+      `「${q}」について、${src.join('、')}などで関連報道があります。${snip} この議論では、多様な視点を持つ専門家が意見を交わします。`
+  };
+  
+  // 첫 번째 검색 결과의 스니펫에서 핵심 문장 추출
+  const firstSnippet = topItems[0]?.snippet || '';
+  const cleanSnippet = firstSnippet.slice(0, 100).replace(/\.{3,}$/, '');
+  
+  const template = templates[language] || templates['en'];
+  return template(question.slice(0, 50), uniqueSources, cleanSnippet);
 }
 
 // ========== V60.5 FACTPACK SYSTEM ==========
@@ -805,6 +848,10 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
     `턴${i + 1} (${t.name}): "${t.message.slice(0, 100)}..."`
   ).join('\n');
 
+  // ========== V60.5 BLOCK 1: OBJECTIVE SUMMARY (논쟁 배경 설명) ==========
+  const objectiveSummary = generateObjectiveSummary(input.fullCatalog, input.question, locale as 'ko' | 'en' | 'ja');
+  console.log(`[WATCH] TRACE=${traceId} objectiveSummary: "${objectiveSummary.slice(0, 80)}..."`);
+
   // ========== V60.5 FACTPACK BUILD ==========
   const factPack = buildFactPack(input.fullCatalog, input.question, locale as 'ko' | 'en' | 'ja');
   console.log(`[WATCH] TRACE=${traceId} FactPack: ${factPack.facts.length} facts, ${factPack.allowedEntities.length} entities`);
@@ -1137,7 +1184,8 @@ JSON 배열만 출력:`;
         baseMs: 10000,
         jitterMs: 4000
       },
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      objectiveSummary  // 🎯 V60.5 Block 1: 논쟁 배경 설명
     };
     
     // Required log proof
@@ -1157,6 +1205,9 @@ JSON 배열만 출력:`;
     
     console.log(`[WATCH] TRACE=${traceId} script_generated turns=${fallbackTurns.length} noNewSearch=true (fallback)`);
     
+    // Fallback objectiveSummary
+    const fallbackSummary = generateObjectiveSummary(input.fullCatalog, input.question, locale as 'ko' | 'en' | 'ja');
+    
     return {
       version: '1.1',
       scriptId,
@@ -1165,7 +1216,8 @@ JSON 배열만 출력:`;
       beats: [],
       turns: fallbackTurns,
       cadence: { baseMs: 10000, jitterMs: 4000 },
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      objectiveSummary: fallbackSummary  // 🎯 V60.5 Block 1: 논쟁 배경 설명
     };
   }
 }

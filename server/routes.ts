@@ -6537,6 +6537,15 @@ export async function setupDocumentFix(app: Express) {
                     return;
                   }
                   
+                  // 🎯 V60.5: Watch Mode objective_summary 브로드캐스트 (논쟁 배경 설명)
+                  if (watchScript.objectiveSummary) {
+                    console.log(`[📋 V60.5 Watch] Broadcasting objective summary: "${watchScript.objectiveSummary.substring(0, 50)}..."`);
+                    broadcastGroupChatStatus(fixedGroupChatId, 'objective_summary', {
+                      summary: watchScript.objectiveSummary,
+                      groupChatId: fixedGroupChatId
+                    });
+                  }
+                  
                   // SSE: watch_script_ready (기존 스키마 호환 + mode/debug 추가)
                   broadcastGroupChatStatus(fixedGroupChatId, 'watch_script_ready', {
                     watchScript: {
@@ -6546,6 +6555,7 @@ export async function setupDocumentFix(app: Express) {
                       cadence: watchScript.cadence,
                       mode: 'watch',
                       debug: debugInfo,
+                      objectiveSummary: watchScript.objectiveSummary,  // 🎯 V60.5: 논쟁 배경 설명 포함
                     },
                     groupChatId: fixedGroupChatId,
                     traceId: watchTraceId,
@@ -8694,6 +8704,15 @@ export async function setupDocumentFix(app: Express) {
                     return;
                   }
                   
+                  // 🎯 V60.5: Watch Mode objective_summary 브로드캐스트 (논쟁 배경 설명)
+                  if (watchScript.objectiveSummary) {
+                    console.log(`[📋 V60.5 Watch] Broadcasting objective summary: "${watchScript.objectiveSummary.substring(0, 50)}..."`);
+                    broadcastGroupChatStatus(fixedGroupChatId, 'objective_summary', {
+                      summary: watchScript.objectiveSummary,
+                      groupChatId: fixedGroupChatId
+                    });
+                  }
+                  
                   // SSE: watch_script_ready (기존 스키마 호환 + mode/debug 추가)
                   broadcastGroupChatStatus(fixedGroupChatId, 'watch_script_ready', {
                     watchScript: {
@@ -8703,6 +8722,7 @@ export async function setupDocumentFix(app: Express) {
                       cadence: watchScript.cadence,
                       mode: 'watch',
                       debug: debugInfo,
+                      objectiveSummary: watchScript.objectiveSummary,  // 🎯 V60.5: 논쟁 배경 설명 포함
                     },
                     groupChatId: fixedGroupChatId,
                     traceId: watchTraceId,
