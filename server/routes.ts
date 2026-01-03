@@ -6415,20 +6415,24 @@ export async function setupDocumentFix(app: Express) {
               
               // 🎬 V59.0: Watch Mode 스크립트 생성 (비동기, 응답 차단 안 함)
               // 서버는 전체 스크립트만 SSE로 전송, 프론트가 스케줄링
-              const watchTraceId = `WATCH_${Date.now()}_${groupChat.id}`;
+              
+              // 🔐 V60.4: groupChatId 격리 - 비동기 블록 시작 전에 고정 캡처
+              const fixedGroupChatId = groupChat.id;
+              const watchTraceId = `WATCH_${Date.now()}_${fixedGroupChatId}`;
               
               // 🛡️ V59.0: 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
-              if (watchModeTriggeredGuard.has(groupChat.id)) {
-                console.log(`[WATCH] skipped TRACE_ID=${watchTraceId} - already triggered for groupChatId=${groupChat.id}`);
+              if (watchModeTriggeredGuard.has(fixedGroupChatId)) {
+                console.log(`[WATCH] skipped TRACE_ID=${watchTraceId} - already triggered for groupChatId=${fixedGroupChatId}`);
               } else {
-                watchModeTriggeredGuard.add(groupChat.id);
+                watchModeTriggeredGuard.add(fixedGroupChatId);
                 // 5분 후 guard 해제 (watchScriptCache TTL과 동일)
-                setTimeout(() => watchModeTriggeredGuard.delete(groupChat.id), WATCH_SCRIPT_TTL_MS);
+                setTimeout(() => watchModeTriggeredGuard.delete(fixedGroupChatId), WATCH_SCRIPT_TTL_MS);
                 
-                console.log(`[WATCH] started TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
+                console.log(`[WATCH] started TRACE_ID=${watchTraceId} groupChatId=${fixedGroupChatId} [FIXED]`);
               
               (async () => {
                 try {
+                  // 🔐 V60.4: 비동기 블록 내에서 fixedGroupChatId만 사용 (groupChat.id 참조 금지)
                   const { generateWatchModeScript } = await import('./search/watchModeGenerator');
                   const { postProcessWatchMode } = await import('./services/summonDebateEngine');
                   const { broadcastGroupChatStatus } = await import('./broadcast');
@@ -6461,10 +6465,10 @@ export async function setupDocumentFix(app: Express) {
                     fullCatalog: watchFullCatalog,
                     perspectives: oneShotResult.perspectives || [],
                     initialTurns,
-                    groupChatId: groupChat.id
+                    groupChatId: fixedGroupChatId // 🔐 V60.4: 고정된 groupChatId 사용
                   });
                   
-                  console.log(`[WATCH] script_ready TRACE_ID=${watchTraceId} turns=${watchScript.totalTurns}`);
+                  console.log(`[WATCH] script_ready TRACE_ID=${watchTraceId} turns=${watchScript.totalTurns} groupChatId=${fixedGroupChatId}`);
                   
                   // 🎬 V59.2: Watch Mode Post-Process Pipeline 적용 (핵심!)
                   const processedWatch = postProcessWatchMode(watchScript, {
@@ -6481,11 +6485,10 @@ export async function setupDocumentFix(app: Express) {
                   console.log(`[WATCH] postprocess_done TRACE_ID=${watchTraceId} mode=watch speakers=${debugInfo.speakers} turns=${finalTotalTurns}`);
                   
                   // 🎬 V59.2: HTTP Fallback용 DB 저장 (기존 스키마 호환 + debug 추가)
-                  const existingMeta = (groupChat.metadata as any) || {};
+                  // 🔐 V60.4: fixedGroupChatId만 사용 (groupChat.id 참조 금지)
                   await db.update(groupChats)
                     .set({
                       metadata: {
-                        ...existingMeta,
                         watchScript: {
                           scriptId: watchScript.scriptId,
                           totalTurns: finalTotalTurns,
@@ -6497,11 +6500,12 @@ export async function setupDocumentFix(app: Express) {
                         }
                       }
                     })
-                    .where(eq(groupChats.id, groupChat.id));
-                  console.log(`[WATCH] saved_to_db TRACE_ID=${watchTraceId} groupChatId=${groupChat.id}`);
+                    .where(eq(groupChats.id, fixedGroupChatId));
+                  console.log(`[WATCH] saved_to_db TRACE_ID=${watchTraceId} groupChatId=${fixedGroupChatId} [FIXED]`);
                   
+                  // 🔐 V60.4: 브로드캐스트 전 안전장치 - fixedGroupChatId만 사용
                   // SSE: watch_script_ready (기존 스키마 호환 + mode/debug 추가)
-                  broadcastGroupChatStatus(groupChat.id, 'watch_script_ready', {
+                  broadcastGroupChatStatus(fixedGroupChatId, 'watch_script_ready', {
                     watchScript: {
                       scriptId: watchScript.scriptId,
                       totalTurns: finalTotalTurns,
@@ -6510,11 +6514,11 @@ export async function setupDocumentFix(app: Express) {
                       mode: 'watch',
                       debug: debugInfo,
                     },
-                    groupChatId: groupChat.id,
+                    groupChatId: fixedGroupChatId,
                     traceId: watchTraceId
                   });
                   
-                  console.log(`[WATCH] broadcast_sent TRACE_ID=${watchTraceId} event=watch_script_ready mode=watch`);
+                  console.log(`[WATCH] broadcast_sent TRACE_ID=${watchTraceId} event=watch_script_ready groupChatId=${fixedGroupChatId} [FIXED]`);
                   
                 } catch (watchModeError) {
                   console.error(`[WATCH] error TRACE_ID=${watchTraceId}`, watchModeError);
