@@ -1711,9 +1711,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         setCurrentTurnIndex(0);
         setWatchModeTurns([]);
         
-        // 🎯 V60.5 FIX: Watch Mode로 viewMode 전환 (핵심!)
-        setViewMode('WATCH');
-        console.log('[WATCH] viewMode switched to WATCH');
+        // 🎯 V60.5 FIX: Watch Mode에서도 viewMode는 'CHAT' 유지 (버튼 표시 유지)
+        // watchState로 Watch Mode 상태를 별도 추적
+        console.log('[WATCH] watchState=running, viewMode stays CHAT');
         
         // 기존 타이머 정리
         watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
