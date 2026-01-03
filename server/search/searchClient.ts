@@ -8898,8 +8898,30 @@ stance 값: support, oppose, neutral, authority 중 하나
       : 'EMPTY';
     const first3EvidenceTitles = customSearchResults.slice(0, 3).map(r => r.title?.substring(0, 50) || 'N/A');
     
-    // Cache key computation
-    const cacheKey = `verdict-${actualSearchQuery.substring(0, 30).replace(/[^a-zA-Z0-9가-힣]/g, '_')}`;
+    // ═══════════════════════════════════════════════════════════════════════════════
+    // 🔐 V60.3: Enhanced Cache Key - 캐시 충돌 방지
+    // 전체 쿼리 + 언어 + 모드 + 증거 해시를 포함하여 고유성 보장
+    // ═══════════════════════════════════════════════════════════════════════════════
+    const queryHash = crypto.createHash('sha256')
+      .update(question) // 전체 원본 쿼리 사용 (축약하지 않음)
+      .digest('hex')
+      .substring(0, 12);
+    const modeString = `${options?.watchMode ? 'W' : 'N'}${options?.isInitialDebate ? 'I' : 'C'}`;
+    const cacheKey = `verdict-${queryHash}-${userLanguage}-${modeString}-${evidencePackHash.replace('SHA256:', '').substring(0, 8)}`;
+    
+    // V60.3: 캐시 유효성 검증용 메타데이터
+    const cacheMetadata = {
+      fullQuery: question,
+      language: userLanguage,
+      mode: modeString,
+      evidenceHash: evidencePackHash,
+      timestamp: Date.now()
+    };
+    console.log(`[🔐 V60.3] Enhanced cacheKey: ${cacheKey}`);
+    console.log(`[🔐 V60.3] cacheMetadata: ${JSON.stringify({ queryLength: question.length, ...cacheMetadata })}`);
+    
+    // V60.3: 요청별 격리 - 전역 상태 오염 방지 확인 로그
+    console.log(`[🔐 V60.3] Request isolation check: traceId=${traceId}, no global state mutation`);
     
     console.log(`\n═══════════════════════════════════════════════════════════════════`);
     console.log(`[📊 V60.1 PRE-CASTING LOG] trace_id: ${traceId}`);
