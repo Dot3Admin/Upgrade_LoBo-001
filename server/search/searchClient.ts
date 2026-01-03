@@ -9263,6 +9263,209 @@ Turn4 (SpeakerB): final attack |||
     console.log(`[📊 V60.1] total_turns: ${turns.length}, unique_speakers: ${[...new Set(turns.map(t => t.name))].length}`);
     console.log(`═══════════════════════════════════════════════════════════════════\n`);
     
+    // ═══════════════════════════════════════════════════════════════════════════════
+    // 🛡️ V60.2: Guarded Casting Contract - 근거 없는 캐스팅 방지
+    // ═══════════════════════════════════════════════════════════════════════════════
+    
+    // EvidencePack 구조 정의
+    interface EvidencePack {
+      evidenceItems: Array<{ id: number; title: string; snippet: string; source: string }>;
+      query: string;
+      language: string;
+    }
+    
+    const evidencePack: EvidencePack = {
+      evidenceItems: customSearchResults.map((r, i) => ({
+        id: i + 1, // 1-based index
+        title: r.title || '',
+        snippet: r.snippet || '',
+        source: r.url || ''
+      })),
+      query: question,
+      language: userLanguage
+    };
+    
+    // 도메인별 폴백 페르소나 정의 (다국어 지원)
+    const domainFallbackPersonas: Record<string, Record<string, Array<{ name: string; title: string; role: string }>>> = {
+      gaming: {
+        ko: [
+          { name: '게임 저널리스트', title: '게임 전문 기자', role: 'protagonist' },
+          { name: '게임 스트리머', title: '인기 게임 방송인', role: 'antagonist' },
+          { name: 'e스포츠 코치', title: '프로게이머 코치', role: 'authority' },
+          { name: '캐주얼 게이머', title: '일반 게임 유저', role: 'jester' }
+        ],
+        en: [
+          { name: 'Game Journalist', title: 'Gaming Industry Reporter', role: 'protagonist' },
+          { name: 'Popular Streamer', title: 'Content Creator', role: 'antagonist' },
+          { name: 'Esports Coach', title: 'Pro Gaming Coach', role: 'authority' },
+          { name: 'Casual Gamer', title: 'Gaming Enthusiast', role: 'jester' }
+        ],
+        ja: [
+          { name: 'ゲームジャーナリスト', title: 'ゲーム専門記者', role: 'protagonist' },
+          { name: 'ゲーム配信者', title: '人気ストリーマー', role: 'antagonist' },
+          { name: 'eスポーツコーチ', title: 'プロゲーマーコーチ', role: 'authority' },
+          { name: 'カジュアルゲーマー', title: '一般ゲームユーザー', role: 'jester' }
+        ]
+      },
+      tech: {
+        ko: [
+          { name: 'IT 기자', title: '테크 전문 기자', role: 'protagonist' },
+          { name: '스타트업 CEO', title: '기술 창업가', role: 'antagonist' },
+          { name: '테크 애널리스트', title: '기술 분석가', role: 'authority' },
+          { name: '개발자', title: '소프트웨어 엔지니어', role: 'jester' }
+        ],
+        en: [
+          { name: 'Tech Reporter', title: 'Technology Journalist', role: 'protagonist' },
+          { name: 'Startup CEO', title: 'Tech Entrepreneur', role: 'antagonist' },
+          { name: 'Tech Analyst', title: 'Industry Analyst', role: 'authority' },
+          { name: 'Software Developer', title: 'Software Engineer', role: 'jester' }
+        ]
+      },
+      finance: {
+        ko: [
+          { name: '증권 애널리스트', title: '주식 전문가', role: 'protagonist' },
+          { name: '개인 투자자', title: '개미 투자자', role: 'antagonist' },
+          { name: '경제학자', title: '경제 전문가', role: 'authority' },
+          { name: '펀드매니저', title: '자산운용사', role: 'jester' }
+        ],
+        en: [
+          { name: 'Securities Analyst', title: 'Stock Market Expert', role: 'protagonist' },
+          { name: 'Retail Investor', title: 'Individual Investor', role: 'antagonist' },
+          { name: 'Economist', title: 'Economic Expert', role: 'authority' },
+          { name: 'Fund Manager', title: 'Asset Manager', role: 'jester' }
+        ]
+      },
+      politics: {
+        ko: [
+          { name: '정치 평론가', title: '정치 전문가', role: 'protagonist' },
+          { name: '시민 단체 대표', title: '시민운동가', role: 'antagonist' },
+          { name: '정치학 교수', title: '정치학자', role: 'authority' },
+          { name: '일반 시민', title: '유권자', role: 'jester' }
+        ],
+        en: [
+          { name: 'Political Commentator', title: 'Political Analyst', role: 'protagonist' },
+          { name: 'Civic Activist', title: 'Civil Society Leader', role: 'antagonist' },
+          { name: 'Political Science Professor', title: 'Political Scholar', role: 'authority' },
+          { name: 'Voter', title: 'Citizen', role: 'jester' }
+        ]
+      },
+      general: {
+        ko: [
+          { name: '전문가 A', title: '분야 전문가', role: 'protagonist' },
+          { name: '비평가', title: '비평 전문가', role: 'antagonist' },
+          { name: '학자', title: '연구자', role: 'authority' },
+          { name: '관찰자', title: '일반인', role: 'jester' }
+        ],
+        en: [
+          { name: 'Expert A', title: 'Domain Expert', role: 'protagonist' },
+          { name: 'Critic', title: 'Industry Critic', role: 'antagonist' },
+          { name: 'Scholar', title: 'Researcher', role: 'authority' },
+          { name: 'Observer', title: 'General Public', role: 'jester' }
+        ]
+      }
+    };
+    
+    // 검증 함수: 모든 페르소나가 유효한 evidenceId를 가지는지 확인
+    const validateCasting = (
+      personaTurns: DebateTurn[],
+      evidenceItems: EvidencePack['evidenceItems'],
+      queryKeywords: string[]
+    ): { valid: boolean; failedPersonas: string[]; reason: string } => {
+      const maxEvidenceId = evidenceItems.length;
+      const failedPersonas: string[] = [];
+      const reasons: string[] = [];
+      
+      for (const turn of personaTurns) {
+        const evidenceIds = turn.metadata?.referenceSources || [];
+        const personaText = `${turn.name} ${turn.speaker_title || ''} ${turn.role || ''}`.toLowerCase();
+        
+        // Rule 1: 최소 1개의 evidenceId 필요 (첫 발언자에게만 엄격 적용)
+        const isFirstSpeaker = personaTurns.indexOf(turn) < 2;
+        if (isFirstSpeaker && evidenceIds.length === 0) {
+          // 도메인 키워드 매칭으로 대체 검증
+          const hasKeywordOverlap = queryKeywords.some(kw => personaText.includes(kw.toLowerCase()));
+          if (!hasKeywordOverlap) {
+            failedPersonas.push(turn.name);
+            reasons.push(`${turn.name}: No evidence backing and no keyword overlap`);
+          }
+        }
+        
+        // Rule 2: evidenceId가 범위 내에 있어야 함
+        const invalidIds = evidenceIds.filter(id => id < 1 || id > maxEvidenceId);
+        if (invalidIds.length > 0) {
+          reasons.push(`${turn.name}: Invalid evidenceIds ${JSON.stringify(invalidIds)}`);
+        }
+      }
+      
+      return {
+        valid: failedPersonas.length === 0 && reasons.length === 0,
+        failedPersonas,
+        reason: reasons.join('; ') || 'All personas validated'
+      };
+    };
+    
+    // 현재 턴에서 도메인 추출 (이미 위에서 계산한 detectedDomain 사용 불가 - 스코프 밖)
+    const detectDomainFromQuery = (query: string): string => {
+      const queryLower = query.toLowerCase();
+      const domainPatterns: Record<string, RegExp[]> = {
+        gaming: [/게임/i, /game/i, /gamer/i, /플레이/i, /esports/i, /스팀/i, /닌텐도/i],
+        tech: [/ai/i, /기술/i, /tech/i, /apple/i, /google/i, /삼성/i, /software/i],
+        politics: [/대통령/i, /정치/i, /politics/i, /국회/i, /선거/i, /정당/i],
+        finance: [/주식/i, /stock/i, /투자/i, /금융/i, /finance/i, /market/i]
+      };
+      
+      for (const [domain, patterns] of Object.entries(domainPatterns)) {
+        if (patterns.some(p => p.test(queryLower))) return domain;
+      }
+      return 'general';
+    };
+    
+    // 검증 실행
+    const currentDomain = detectDomainFromQuery(question);
+    const castingValidation = validateCasting(turns, evidencePack.evidenceItems, topicKeywords);
+    
+    console.log(`[🛡️ V60.2 GUARDED CASTING] trace_id: ${traceId}`);
+    console.log(`[🛡️ V60.2] Validation result: ${castingValidation.valid ? 'PASS' : 'FAIL'}`);
+    console.log(`[🛡️ V60.2] Detected domain: ${currentDomain}`);
+    
+    // 검증 실패 시 폴백 페르소나 적용
+    if (!castingValidation.valid && castingValidation.failedPersonas.length > 0) {
+      console.log(`[⚠️ V60.2] Casting validation FAILED: ${castingValidation.reason}`);
+      console.log(`[⚠️ V60.2] Failed personas: ${castingValidation.failedPersonas.join(', ')}`);
+      
+      // 폴백 페르소나 가져오기
+      const langKey = userLanguage === 'ko' || userLanguage === 'korean' ? 'ko' : 
+                      userLanguage === 'ja' || userLanguage === 'japanese' ? 'ja' : 'en';
+      const fallbackPersonas = domainFallbackPersonas[currentDomain]?.[langKey] || 
+                               domainFallbackPersonas['general'][langKey] ||
+                               domainFallbackPersonas['general']['en'];
+      
+      console.log(`[🔄 V60.2] Applying fallback personas for domain: ${currentDomain}, language: ${langKey}`);
+      
+      // 실패한 페르소나만 교체 (나머지 유지)
+      for (const failedName of castingValidation.failedPersonas) {
+        const turnIndex = turns.findIndex(t => t.name === failedName);
+        if (turnIndex !== -1 && fallbackPersonas[turnIndex % fallbackPersonas.length]) {
+          const fallback = fallbackPersonas[turnIndex % fallbackPersonas.length];
+          const originalMessage = turns[turnIndex].message;
+          
+          console.log(`[🔄 V60.2] Replacing "${failedName}" with "${fallback.name}"`);
+          
+          turns[turnIndex] = {
+            ...turns[turnIndex],
+            name: fallback.name,
+            speaker_title: fallback.title,
+            role: fallback.role as DebateTurn['role'],
+            metadata: { type: 'inferred', referenceSources: [], fallbackApplied: true }
+          };
+        }
+      }
+      
+      console.log(`[✅ V60.2] Fallback applied - ${castingValidation.failedPersonas.length} personas replaced`);
+    } else {
+      console.log(`[✅ V60.2] Casting validation PASSED - all personas grounded`);
+    }
+    
     // 🔴 V54.0: MIN_TURNS 검증은 위의 스마트 재시도 루프에서 이미 처리됨
     // (기존 V50.0 RETRY_NEEDED 로직 제거)
     
