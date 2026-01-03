@@ -455,9 +455,15 @@ JSON 배열만 출력:`;
       }
     }
     
+    // 🎯 V59.1: 30턴 강제 보장 - 부족하면 백필
+    let filledTurns = await ensure30Turns(turns, speakerList, input, localeStyle, traceId);
+    
     // 🎯 V59.1: DRAMA ENGINE VALIDATION & FIX
-    let validatedTurns = validateAndFixFunRules(turns, speakerList, traceId);
+    let validatedTurns = validateAndFixFunRules(filledTurns, speakerList, traceId);
     validatedTurns = validateDramaRules(validatedTurns, speakerList, traceId);
+    
+    // 🎯 V59.1: 드라마 비트 대사 품질 검증 및 재생성
+    validatedTurns = await enhanceDramaBeatDialogue(validatedTurns, input, speakerList, localeStyle, traceId);
     
     // 🎯 MESSENGER REALISM: Apply timing mode, multi-bubble, corrections
     const timingMode = input.timingMode || 'spectator';
@@ -1207,4 +1213,295 @@ export function buildWatchMetadata(script: WatchModeScript): {
     turns: script.turns,
     createdAt: script.createdAt
   };
+}
+
+// ========== V59.1 30턴 강제 보장 ==========
+
+/**
+ * 🎯 V59.1: 30턴 강제 보장
+ * LLM이 30턴 미만 생성 시 추가 턴 요청 또는 스마트 백필
+ */
+async function ensure30Turns(
+  turns: WatchModeTurn[],
+  speakerList: any[],
+  input: WatchModeInput,
+  localeStyle: typeof LOCALE_STYLES['ko'],
+  traceId: string
+): Promise<WatchModeTurn[]> {
+  const TARGET_TURNS = 30;
+  
+  if (turns.length >= TARGET_TURNS) {
+    console.log(`[WATCH] TRACE=${traceId} TURN_COUNT_OK: ${turns.length} >= ${TARGET_TURNS}`);
+    return turns;
+  }
+  
+  const missing = TARGET_TURNS - turns.length;
+  console.log(`[WATCH] TRACE=${traceId} TURN_BACKFILL_START: need ${missing} more turns (have ${turns.length})`);
+  
+  // 스마트 백필: 대화 흐름에 맞는 턴 생성
+  const backfillTurns = await generateBackfillTurns(
+    turns,
+    speakerList,
+    input,
+    localeStyle,
+    missing,
+    traceId
+  );
+  
+  // 턴 병합 및 재인덱싱
+  const merged = [...turns, ...backfillTurns];
+  
+  // 재인덱싱 (턴 5부터 시작)
+  merged.forEach((turn, idx) => {
+    turn.i = idx + 5;
+    // Act 재계산
+    turn.act = turn.i <= 14 ? 1 : turn.i <= 26 ? 2 : 3;
+  });
+  
+  console.log(`[WATCH] TRACE=${traceId} TURN_BACKFILL_DONE: ${turns.length} -> ${merged.length} turns`);
+  
+  return merged.slice(0, 34); // 최대 34턴 (4+30)
+}
+
+/**
+ * 스마트 백필: 대화 흐름에 맞는 추가 턴 생성
+ */
+async function generateBackfillTurns(
+  existingTurns: WatchModeTurn[],
+  speakerList: any[],
+  input: WatchModeInput,
+  localeStyle: typeof LOCALE_STYLES['ko'],
+  count: number,
+  traceId: string
+): Promise<WatchModeTurn[]> {
+  try {
+    // 최근 5개 턴의 컨텍스트
+    const recentTurns = existingTurns.slice(-5);
+    const recentContext = recentTurns.map(t => 
+      `${t.speakerLabel}: "${t.text}"`
+    ).join('\n');
+    
+    const prompt = `당신은 토크쇼 시나리오 작가입니다.
+
+주제: ${input.question}
+
+최근 대화:
+${recentContext}
+
+위 대화의 자연스러운 후속 ${count}개의 발언을 생성하세요.
+
+규칙:
+- 발언자: ${speakerList.map(s => s.id).join(', ')} 중에서만 선택
+- 스타일: ${localeStyle.style}
+- 각 발언은 1-2문장, 단톡방 스타일
+- 갈등/긴장을 유지하며 자연스럽게 이어가세요
+
+JSON 배열로 출력:
+[{"speakerId": "...", "speakerLabel": "...", "text": "..."}]`;
+
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const result = await model.generateContent(prompt);
+    const responseText = result.response.text();
+    
+    const jsonMatch = responseText.match(/\[[\s\S]*\]/);
+    if (!jsonMatch) {
+      throw new Error('No JSON in backfill response');
+    }
+    
+    const rawBackfill = JSON.parse(jsonMatch[0]) as any[];
+    const validSpeakerIds = new Set(speakerList.map(s => s.id));
+    
+    return rawBackfill.slice(0, count).map((t, idx) => {
+      const baseIdx = existingTurns.length + idx;
+      const turnIdx = baseIdx + 5;
+      
+      // 유효한 speakerId 확인
+      const validSpeaker = validSpeakerIds.has(t.speakerId) 
+        ? t.speakerId 
+        : speakerList[idx % speakerList.length]?.id;
+      const speaker = speakerList.find(s => s.id === validSpeaker) || speakerList[0];
+      
+      return {
+        i: turnIdx,
+        speakerId: speaker.id,
+        speakerLabel: speaker.label,
+        text: (t.text || '...').slice(0, 200),
+        linkedReceiptIds: [],
+        act: turnIdx <= 14 ? 1 : turnIdx <= 26 ? 2 : 3 as 1 | 2 | 3,
+        beatType: 'normal' as const,
+        stateDelta: {
+          conflictLevel: 0 as const,
+          riskLevel: 0 as const,
+          relationshipShift: 'none' as const,
+          frameShift: 'none' as const
+        },
+        argumentHash: `backfill_${baseIdx}`,
+        meta: {
+          typingProfile: 'slow' as const,
+          plannedDelayMs: 8000 + Math.random() * 4000,
+          messageStyle: 'medium' as const
+        }
+      };
+    });
+    
+  } catch (error) {
+    console.error(`[WATCH] TRACE=${traceId} BACKFILL_ERROR:`, error);
+    
+    // 폴백: 라운드로빈 화자 배치
+    return Array.from({ length: count }, (_, idx) => {
+      const speaker = speakerList[idx % speakerList.length] || speakerList[0];
+      const baseIdx = existingTurns.length + idx;
+      const turnIdx = baseIdx + 5;
+      
+      return {
+        i: turnIdx,
+        speakerId: speaker.id,
+        speakerLabel: speaker.label,
+        text: getGenericContinuation(localeStyle),
+        linkedReceiptIds: [],
+        act: turnIdx <= 14 ? 1 : turnIdx <= 26 ? 2 : 3 as 1 | 2 | 3,
+        beatType: 'normal' as const,
+        stateDelta: {
+          conflictLevel: 0 as const,
+          riskLevel: 0 as const,
+          relationshipShift: 'none' as const,
+          frameShift: 'none' as const
+        },
+        argumentHash: `fallback_${baseIdx}`,
+        meta: {
+          typingProfile: 'slow' as const,
+          plannedDelayMs: 10000,
+          messageStyle: 'short' as const
+        }
+      };
+    });
+  }
+}
+
+function getGenericContinuation(localeStyle: typeof LOCALE_STYLES['ko']): string {
+  const continuations = [
+    '그 부분은 더 생각해봐야 할 것 같아요',
+    '흠, 일리가 있는 말이네요',
+    '저도 그 점이 궁금했어요',
+    '그런 관점도 있군요',
+    '좀 더 구체적으로 말씀해주실 수 있나요?',
+    '그건 확실히 논쟁의 여지가 있네요'
+  ];
+  return continuations[Math.floor(Math.random() * continuations.length)];
+}
+
+// ========== V59.1 드라마 비트 대사 품질 개선 ==========
+
+/**
+ * 🎯 V59.1: 핵심 드라마 비트의 대사 품질 검증 및 재생성
+ * ignite, frame-clash, internal-split, cliffhanger 대사가 밋밋하면 강화
+ */
+async function enhanceDramaBeatDialogue(
+  turns: WatchModeTurn[],
+  input: WatchModeInput,
+  speakerList: any[],
+  localeStyle: typeof LOCALE_STYLES['ko'],
+  traceId: string
+): Promise<WatchModeTurn[]> {
+  const result = [...turns];
+  const dramaBeatTypes: (typeof turns[0]['beatType'])[] = ['ignite', 'frame-clash', 'internal-split', 'aftershock', 'cliffhanger'];
+  
+  // 핵심 드라마 비트 턴 찾기
+  const dramaTurns = result
+    .map((turn, idx) => ({ turn, idx }))
+    .filter(({ turn }) => dramaBeatTypes.includes(turn.beatType));
+  
+  if (dramaTurns.length === 0) {
+    console.log(`[WATCH] TRACE=${traceId} DRAMA_ENHANCE: No drama beats found`);
+    return result;
+  }
+  
+  // 대사 품질 체크: 너무 짧거나 평범한 대사 감지
+  const weakDramaTurns = dramaTurns.filter(({ turn }) => {
+    const text = turn.text || '';
+    // 밋밋한 대사 패턴
+    const isWeak = 
+      text.length < 20 || 
+      text.match(/^(네|예|아|음|글쎄|그래요|맞아요|그럴 수 있어요|일리가 있네요)/);
+    return isWeak;
+  });
+  
+  if (weakDramaTurns.length === 0) {
+    console.log(`[WATCH] TRACE=${traceId} DRAMA_ENHANCE: All drama beats look strong`);
+    return result;
+  }
+  
+  console.log(`[WATCH] TRACE=${traceId} DRAMA_ENHANCE: Enhancing ${weakDramaTurns.length} weak drama turns`);
+  
+  // 각 약한 드라마 턴을 강화
+  for (const { turn, idx } of weakDramaTurns) {
+    const enhancedText = await enhanceSingleDramaTurn(turn, input, speakerList, localeStyle, traceId);
+    if (enhancedText) {
+      result[idx] = {
+        ...result[idx],
+        text: enhancedText
+      };
+      console.log(`[WATCH] TRACE=${traceId} DRAMA_ENHANCE: Enhanced turn ${turn.i} (${turn.beatType})`);
+    }
+  }
+  
+  return result;
+}
+
+/**
+ * 단일 드라마 턴 대사 강화
+ */
+async function enhanceSingleDramaTurn(
+  turn: WatchModeTurn,
+  input: WatchModeInput,
+  speakerList: any[],
+  localeStyle: typeof LOCALE_STYLES['ko'],
+  traceId: string
+): Promise<string | null> {
+  try {
+    const beatDescriptions: Record<string, string> = {
+      'ignite': '갈등을 점화하는 강렬한 도발적 발언. 상대방이 반응하지 않을 수 없는 자극적인 주장.',
+      'frame-clash': '완전히 다른 프레임으로 반격. "그게 아니라 이건 ~의 문제야"처럼 논점 자체를 전환.',
+      'internal-split': '같은 편이었던 사람이 배신/의심을 표현. "잠깐, 나도 그건 좀..."',
+      'aftershock': '예상치 못한 폭로나 반전. 모두가 놀라는 새로운 정보.',
+      'cliffhanger': '궁금증을 유발하는 열린 결말. 해결되지 않은 긴장감.'
+    };
+    
+    const beatDesc = beatDescriptions[turn.beatType || 'normal'] || '일반적인 발언';
+    
+    const prompt = `당신은 예능 작가입니다.
+
+화자: ${turn.speakerLabel}
+주제: ${input.question}
+비트 유형: ${turn.beatType}
+요구사항: ${beatDesc}
+
+현재 대사 (너무 밋밋함):
+"${turn.text}"
+
+위 대사를 더 드라마틱하고 시청자의 관심을 끄는 대사로 재작성하세요.
+
+규칙:
+- 스타일: ${localeStyle.style}
+- 1-3문장, 단톡방 스타일
+- 감정/긴장감 표현
+- 구체적인 표현 사용
+
+재작성된 대사만 출력 (따옴표 없이):`;
+
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
+    const result = await model.generateContent(prompt);
+    const enhancedText = result.response.text().trim();
+    
+    // 기본 검증
+    if (enhancedText.length > 10 && enhancedText.length < 400) {
+      return enhancedText;
+    }
+    
+    return null;
+    
+  } catch (error) {
+    console.error(`[WATCH] TRACE=${traceId} ENHANCE_ERROR:`, error);
+    return null;
+  }
 }
