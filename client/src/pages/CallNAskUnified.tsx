@@ -1648,10 +1648,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       const currentGroupChatId = Number(groupChatIdRef.current);
       
       // 🛡️ V59.1 FIX: STRICT groupChatId filtering to prevent cross-chat contamination
-      // Must match exactly - reject if either is missing or if they don't match
-      if (!eventGroupChatId || !currentGroupChatId || eventGroupChatId !== currentGroupChatId) {
-        console.log(`[WATCH] Ignoring event for different/invalid chatId: event=${eventGroupChatId}, current=${currentGroupChatId}`);
+      // Only reject if BOTH IDs are defined AND they don't match (preserves early events)
+      if (eventGroupChatId && currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+        console.log(`[WATCH] Ignoring event for different chatId: event=${eventGroupChatId}, current=${currentGroupChatId}`);
         return;
+      }
+      // Log for debugging if either ID is missing
+      if (!eventGroupChatId || !currentGroupChatId) {
+        console.log(`[WATCH] Processing event with incomplete IDs: event=${eventGroupChatId}, current=${currentGroupChatId}`);
       }
       
       // watch_script_ready: 전체 스크립트 수신 + 프론트 스케줄링 시작
