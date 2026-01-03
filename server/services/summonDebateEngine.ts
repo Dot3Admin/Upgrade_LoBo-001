@@ -57,6 +57,24 @@ const V49_CONFIG = {
   }
 };
 
+// ============================================================
+// 🎬 V59.1: Universal Watch Mode Config (30턴 3막 구조)
+// ============================================================
+
+const WATCH_MODE_CONFIG = {
+  TARGET_TURNS: 30,
+  MIN_SPEAKERS: 4,
+  MAX_CONSECUTIVE_PAIR: 4,
+  ACT_BOUNDARIES: { act1: [1, 10], act2: [11, 20], act3: [21, 30] } as const,
+  DRAMA_BEATS: {
+    act1: ['ignite', 'define'] as const,
+    act2: ['external', 'reframe', 'clash'] as const,
+    act3: ['split', 'conclusion', 'cliffhanger'] as const,
+  },
+  MESSAGE_TYPES: ['TEXT', 'LINK', 'TIMELINE', 'QUOTE', 'DM', 'MOD_NOTE'] as const,
+  EXTERNAL_INPUT_INTERVALS: [10, 20] as const,
+};
+
 // Backward compatibility aliases
 const V47_CONFIG = V49_CONFIG;
 const V46_CONFIG = V49_CONFIG;
@@ -1542,6 +1560,15 @@ export interface SummonDialogueTurn {
   sourceIds: number[];
   emotion?: string;
   stageDirection?: string;  // 🔥 V43.0: 감정 지문 (예: "실성한 듯 웃으며", "격분하며")
+  // 🎬 V59.1: Watch Mode 확장 필드
+  act?: 1 | 2 | 3;
+  beatType?: 'ignite' | 'define' | 'external' | 'reframe' | 'clash' | 'split' | 'conclusion' | 'cliffhanger' | 'normal';
+  messageType?: 'TEXT' | 'LINK' | 'TIMELINE' | 'QUOTE' | 'DM' | 'MOD_NOTE';
+  meta?: {
+    isInferred?: boolean;
+    traceId?: string;
+    typingDelayMs?: number;
+  };
 }
 
 export interface SummonSource {
@@ -1570,6 +1597,9 @@ export interface SummonDebateResult {
     totalLlmCalls: number;
   };
   intelligenceBrief?: IntelligenceBrief;
+  // 🎬 V59.1: Watch Mode 메타데이터
+  watchMode?: boolean;
+  traceId?: string;
 }
 
 /**
@@ -1824,14 +1854,20 @@ function extractPersonNames(question: string): string[] {
 /**
  * 🎭 Main SUMMON Debate Generation (Phase 3: Dynamic Casting + Turn Control)
  * @param userSummonedPersonas 🔥 사용자가 직접 지명 소환한 페르소나 목록 (isSummonedByUser: true)
+ * @param watchMode 🎬 V59.1: Watch Mode 활성화 시 30턴 3막 구조 적용
  */
 export async function generateSummonDebate(
   question: string,
   searchContext: string = '',
   language: 'ko' | 'en' | 'ja' = 'ko',
   externalSearchFn?: (query: string) => Promise<SearchResult[]>,
-  userSummonedPersonas?: SummonDebatePersona[]
+  userSummonedPersonas?: SummonDebatePersona[],
+  watchMode: boolean = true  // 🎬 V59.1: 기본값 true로 Watch Mode 활성화
 ): Promise<SummonDebateResult> {
+  // 🎬 V59.1: TRACE_ID 생성
+  const traceId = `SUMMON_${Date.now().toString(36).toUpperCase()}`;
+  console.log(`[🎬 SUMMON] TRACE_ID=${traceId} watchMode=${watchMode}`);
+  
   const domain = detectDomain(question);
   const persons = extractPersonNames(question);
   
@@ -1897,8 +1933,9 @@ export async function generateSummonDebate(
     console.log(`[🔥 SUMMON] User-summoned personas injected: ${summonedNames}`);
   }
   
-  // 🏓 V49.0: SNL 핑퐁 배틀 - 1-2문장 티키타카!
-  const userPrompt = language === 'ko' 
+  // 🎬 V59.1: Watch Mode 30턴 3막 프롬프트 vs 핑퐁 4턴 프롬프트
+  const userPrompt = watchMode ? buildWatchModePrompt(question, castingInfo, userSummonedModifier, enrichedContext, logicalFlowInstructions, language, traceId)
+    : (language === 'ko' 
     ? `질문: ${question}
 
 ${castingInfo}
@@ -1956,7 +1993,7 @@ ${logicalFlowInstructions}
 10. [Third-Party Burn] Use allies/family: "Even Teachers Association [3] gave up on you. Obama's laughing"
 
 Generate a SUMMON debate. Respond in JSON format only.
-**CRITICAL:** Turn order A-B-A-B pattern. NO consecutive same speaker.`;
+**CRITICAL:** Turn order A-B-A-B pattern. NO consecutive same speaker.`);
 
   try {
     // 🏓 V49.0: SNL 핑퐁 배틀 - Safety OFF & Maximum Savagery!
@@ -1977,12 +2014,14 @@ Generate a SUMMON debate. Respond in JSON format only.
       ]
     });
 
-    // 🔴 V54.0: 스마트 재시도 로직 (4턴 미달 시 최대 3회 재시도 + 강제 경고 문구)
+    // 🎬 V59.1: Watch Mode일 때 최소 턴 수 조정 (30턴 목표, 최소 10턴 수락 후 백필)
     const MAX_TURN_RETRIES = 3;
-    const MIN_TURNS = 4;
+    const MIN_TURNS = watchMode ? 10 : 4;  // Watch Mode: 최소 10턴 수락 후 30으로 백필
+    const TARGET_TURNS = watchMode ? WATCH_MODE_CONFIG.TARGET_TURNS : 4;
     let turnRetryCount = 0;
     let validParsed: any = null;
     let lastTurnCount = 0;
+    console.log(`[🎬 SUMMON] TRACE=${traceId} MIN_TURNS=${MIN_TURNS} TARGET=${TARGET_TURNS} watchMode=${watchMode}`);
     
     while (turnRetryCount < MAX_TURN_RETRIES) {
       turnRetryCount++;
@@ -2089,20 +2128,50 @@ Previous response FAILED turn count validation!
     
     // 🏓 V49.0: 공유 유틸리티로 연속 발언 방지 강제 적용
     const beforeGuard = v46ValidatedDialogue.length;
-    const v49ValidatedDialogue = enforcePingPongTurns(v46ValidatedDialogue, 'speaker');
+    let v49ValidatedDialogue = enforcePingPongTurns(v46ValidatedDialogue, 'speaker');
     if (v49ValidatedDialogue.length !== beforeGuard) {
       console.log(`[🏓 V49.0 SUMMON] 연속 발언 방지 적용: ${beforeGuard}턴 → ${v49ValidatedDialogue.length}턴`);
     }
 
+    // 🎬 V59.1: Watch Mode 후처리 - 30턴 보장 + 4명 화자 + Act/beatType 적용 + 외부 입력 삽입
+    let finalDialogue = v49ValidatedDialogue;
+    if (watchMode) {
+      console.log(`[🎬 SUMMON] TRACE=${traceId} WATCH_MODE_POSTPROCESS_START: ${finalDialogue.length} turns`);
+      
+      // 정확히 30턴 보장 (부족 시 백필, 초과 시 trim)
+      finalDialogue = await ensure30TurnsForSummon(finalDialogue, validatedPersonas, language, traceId);
+      
+      // 최소 4명 화자 강제 보장
+      finalDialogue = ensureMinimumSpeakers(finalDialogue, validatedPersonas, language, traceId);
+      
+      // 같은 쌍 4턴 연속 방지
+      finalDialogue = enforceNoPairRepetition(finalDialogue, validatedPersonas, traceId);
+      
+      // Act 및 beatType 강제 적용
+      finalDialogue = applyActAndBeatTypes(finalDialogue, traceId);
+      
+      // 외부 입력 이벤트 삽입
+      finalDialogue = insertExternalInputEvents(finalDialogue, language, traceId);
+      
+      // 최종 30턴 확인 (화자 삽입으로 초과 가능)
+      if (finalDialogue.length > 30) {
+        finalDialogue = finalDialogue.slice(0, 30);
+        finalDialogue.forEach((t, idx) => { t.turn = idx + 1; });
+      }
+      
+      const finalSpeakers = new Set(finalDialogue.map(t => t.speakerId)).size;
+      console.log(`[🎬 SUMMON] TRACE=${traceId} WATCH_MODE_POSTPROCESS_DONE: ${finalDialogue.length} turns, ${finalSpeakers} speakers`);
+    }
+
     // [Phase 5] 전체 12인 페르소나 풀 확장 (참여자 + 비참여자)
-    const fullPersonaPool = expandPersonaPool(validatedPersonas, archetypes, v49ValidatedDialogue, language);
+    const fullPersonaPool = expandPersonaPool(validatedPersonas, archetypes, finalDialogue, language);
 
     return {
       question,
       domain,
       language,
       personas: fullPersonaPool, // Phase 5: 전체 페르소나 풀 출력
-      dialogue: v49ValidatedDialogue, // V49.0: 연속 발언 방지 적용됨
+      dialogue: finalDialogue, // 🎬 V59.1: Watch Mode 적용된 dialogue
       sources: validatedSources,
       realityContext: realityContext.map(r => language === 'ko' ? r.factKo : (r.factEn || r.factKo)),
       suggestedQuestions: parsed.suggestedQuestions || [],
@@ -2114,6 +2183,9 @@ Previous response FAILED turn count validation!
         totalLlmCalls: costs.llmBriefCalls + 1,
       },
       intelligenceBrief,
+      // 🎬 V59.1: Watch Mode 메타데이터
+      watchMode,
+      traceId,
     };
 
   } catch (error) {
@@ -2438,6 +2510,446 @@ export function runStakeholderAcceptanceTests(): {
   });
   
   return { passed: allPassed, results };
+}
+
+// ============================================================
+// 🎬 V59.1: Universal Watch Mode Functions (30턴 3막 구조)
+// ============================================================
+
+/**
+ * 🎬 V59.1: Watch Mode 30턴 3막 프롬프트 생성
+ * - Act 1 (1-10): ignite + define key questions
+ * - Act 2 (11-20): external inputs shift frame
+ * - Act 3 (21-30): internal split + conclusion + cliffhanger
+ */
+function buildWatchModePrompt(
+  question: string,
+  castingInfo: string,
+  userSummonedModifier: string,
+  enrichedContext: string,
+  logicalFlowInstructions: string,
+  language: 'ko' | 'en' | 'ja',
+  traceId: string
+): string {
+  const prompts = {
+    ko: `🎬 **WATCH MODE V59.1 - 30턴 3막 드라마 대본** [TRACE_ID: ${traceId}]
+
+질문: ${question}
+
+${castingInfo}
+${userSummonedModifier}
+${enrichedContext}
+
+${logicalFlowInstructions}
+
+🎭 **드라마 구조 (30턴 필수!):**
+
+**Act 1 (턴 1-10): 점화와 정의**
+- 턴 1-2: 🔥 ignite - 도발적 오프닝, 갈등 점화
+- 턴 3-10: define - 핵심 질문 2가지 정의, 입장 표명
+
+**Act 2 (턴 11-20): 프레임 전환**
+- 턴 10-11 사이: 🔗 LINK 또는 TIMELINE 외부 입력 삽입
+- 턴 11-15: reframe - 새로운 관점 제시, 프레임 전환
+- 턴 16-20: clash - 본격적 충돌, 반박과 재반박
+
+**Act 3 (턴 21-30): 분열과 결론**
+- 턴 20-21 사이: 🔗 외부 입력 (QUOTE, DM, 또는 MOD_NOTE)
+- 턴 21-25: split - 내부 분열, 같은 편끼리 갈등
+- 턴 26-29: conclusion - 잠정적 결론, 각 입장 정리
+- 턴 30: 🎬 cliffhanger - 다음 이야기를 암시하는 후크
+
+🔴 **필수 규칙:**
+- **정확히 30턴 생성!** (30턴 미만 = 실패!)
+- **최소 4명 이상의 화자** (주요 2명 + 보조 2명 이상)
+- **같은 쌍이 4턴 연속 금지** (A→B→A→B→A→B = 위반!)
+- 각 발언 1-3문장, 메신저 스타일
+- Act 경계(10, 20)에서 외부 입력 이벤트 삽입
+
+🎯 **JSON 출력 형식:**
+{
+  "personas": [...], // 최소 4명
+  "dialogue_turns": [
+    {
+      "turn": 1,
+      "speakerId": "...",
+      "speakerName": "...",
+      "text": "...",
+      "sourceIds": [],
+      "act": 1,
+      "beatType": "ignite",
+      "messageType": "TEXT"
+    },
+    // ... 30개 턴
+    {
+      "turn": 10,
+      "messageType": "LINK",
+      "text": "[🔗 관련 기사 링크 공유]",
+      "act": 1
+    },
+    // ...
+  ],
+  "sources": [...]
+}
+
+**중요:** dialogue_turns 배열에 정확히 30개의 턴을 포함하세요!`,
+
+    en: `🎬 **WATCH MODE V59.1 - 30-Turn 3-Act Drama Script** [TRACE_ID: ${traceId}]
+
+Question: ${question}
+
+${castingInfo}
+${userSummonedModifier}
+${enrichedContext}
+
+${logicalFlowInstructions}
+
+🎭 **Drama Structure (30 TURNS REQUIRED!):**
+
+**Act 1 (Turns 1-10): Ignite & Define**
+- Turns 1-2: 🔥 ignite - Provocative opening, spark conflict
+- Turns 3-10: define - Define 2 key questions, state positions
+
+**Act 2 (Turns 11-20): Frame Shift**
+- Between turns 10-11: 🔗 Insert LINK or TIMELINE external input
+- Turns 11-15: reframe - New perspective, shift the frame
+- Turns 16-20: clash - Full confrontation, rebuttals
+
+**Act 3 (Turns 21-30): Split & Conclusion**
+- Between turns 20-21: 🔗 External input (QUOTE, DM, or MOD_NOTE)
+- Turns 21-25: split - Internal division, allies clash
+- Turns 26-29: conclusion - Tentative resolution, summarize positions
+- Turn 30: 🎬 cliffhanger - Hook for the next story
+
+🔴 **REQUIRED RULES:**
+- **EXACTLY 30 TURNS!** (Less than 30 = FAIL!)
+- **Minimum 4 distinct speakers** (2 main + 2+ supporting)
+- **No same pair for 4+ consecutive turns** (A→B→A→B→A→B = VIOLATION!)
+- Each turn 1-3 sentences, messenger style
+- Insert external input events at Act boundaries (10, 20)
+
+🎯 **JSON Output Format:**
+{
+  "personas": [...], // minimum 4
+  "dialogue_turns": [
+    {
+      "turn": 1,
+      "speakerId": "...",
+      "speakerName": "...",
+      "text": "...",
+      "sourceIds": [],
+      "act": 1,
+      "beatType": "ignite",
+      "messageType": "TEXT"
+    },
+    // ... 30 turns
+  ],
+  "sources": [...]
+}
+
+**CRITICAL:** Include EXACTLY 30 turns in dialogue_turns array!`,
+
+    ja: `🎬 **WATCH MODE V59.1 - 30ターン3幕ドラマ脚本** [TRACE_ID: ${traceId}]
+
+質問: ${question}
+
+${castingInfo}
+${userSummonedModifier}
+${enrichedContext}
+
+${logicalFlowInstructions}
+
+🎭 **ドラマ構造 (30ターン必須!):**
+
+**Act 1 (ターン1-10): 着火と定義**
+- ターン1-2: 🔥 ignite - 挑発的なオープニング
+- ターン3-10: define - 核心質問2つを定義
+
+**Act 2 (ターン11-20): フレーム転換**
+- ターン10-11の間: 🔗 LINK または TIMELINE 挿入
+- ターン11-15: reframe - 新しい視点
+- ターン16-20: clash - 本格的な衝突
+
+**Act 3 (ターン21-30): 分裂と結論**
+- ターン20-21の間: 🔗 外部入力
+- ターン21-25: split - 内部分裂
+- ターン26-29: conclusion - 暫定的結論
+- ターン30: 🎬 cliffhanger - 次への伏線
+
+🔴 **必須ルール:**
+- **正確に30ターン!** 
+- **最低4人の話者**
+- **同じペアが4ターン連続禁止**
+
+dialogue_turnsに正確に30ターンを含めてください!`
+  };
+
+  return prompts[language] || prompts.en;
+}
+
+/**
+ * 🎬 V59.1: 정확히 30턴 보장 - 부족 시 백필, 초과 시 trim
+ */
+async function ensure30TurnsForSummon(
+  turns: SummonDialogueTurn[],
+  personas: SummonDebatePersona[],
+  language: 'ko' | 'en' | 'ja',
+  traceId: string
+): Promise<SummonDialogueTurn[]> {
+  const TARGET_TURNS = WATCH_MODE_CONFIG.TARGET_TURNS; // 30
+  
+  // 🎬 30턴 초과 시 trim
+  if (turns.length > TARGET_TURNS) {
+    console.log(`[🎬 SUMMON] TRACE=${traceId} TURN_TRIM: ${turns.length} -> ${TARGET_TURNS}`);
+    const trimmed = turns.slice(0, TARGET_TURNS);
+    trimmed.forEach((t, idx) => { t.turn = idx + 1; });
+    return trimmed;
+  }
+  
+  if (turns.length === TARGET_TURNS) {
+    console.log(`[🎬 SUMMON] TRACE=${traceId} TURN_COUNT_OK: ${turns.length} == ${TARGET_TURNS}`);
+    return turns;
+  }
+  
+  const missing = TARGET_TURNS - turns.length;
+  console.log(`[🎬 SUMMON] TRACE=${traceId} TURN_BACKFILL_START: need ${missing} more turns`);
+  
+  const speakerPool = personas.filter(p => p.isParticipant || p.isActive).slice(0, 6);
+  
+  const backfillTurns: SummonDialogueTurn[] = [];
+  for (let i = 0; i < missing; i++) {
+    const turnNum = turns.length + i + 1;
+    const speaker = speakerPool[i % speakerPool.length];
+    const act = turnNum <= 10 ? 1 : turnNum <= 20 ? 2 : 3;
+    
+    const fillers = {
+      ko: ['그 부분은 더 생각해봐야 할 것 같은데요', '일리 있는 말씀이네요', '제 생각은 좀 다른데요', '흥미로운 관점이에요'],
+      en: ['That point needs more thought', 'You have a point there', 'I see it differently', 'Interesting perspective'],
+      ja: ['その点はもう少し考える必要がありますね', 'なるほど、一理ありますね', '私は少し違う見方をしています', '興味深い視点ですね']
+    };
+    const fillerTexts = fillers[language] || fillers.en;
+    
+    backfillTurns.push({
+      turn: turnNum,
+      speakerId: speaker?.id || 'unknown',
+      speakerName: speaker?.name || 'Unknown',
+      text: fillerTexts[i % fillerTexts.length],
+      sourceIds: [],
+      act: act as 1 | 2 | 3,
+      beatType: 'normal',
+      messageType: 'TEXT',
+      meta: { isInferred: true, traceId }
+    });
+  }
+  
+  const merged = [...turns, ...backfillTurns];
+  merged.forEach((t, idx) => { t.turn = idx + 1; });
+  
+  console.log(`[🎬 SUMMON] TRACE=${traceId} TURN_BACKFILL_DONE: ${turns.length} -> ${merged.length}`);
+  return merged.slice(0, TARGET_TURNS); // 정확히 30턴
+}
+
+/**
+ * 🎬 V59.1: 최소 4명 화자 강제 보장 (fallback synthetic speaker 포함)
+ */
+function ensureMinimumSpeakers(
+  turns: SummonDialogueTurn[],
+  personas: SummonDebatePersona[],
+  language: 'ko' | 'en' | 'ja',
+  traceId: string
+): SummonDialogueTurn[] {
+  const MIN_SPEAKERS = WATCH_MODE_CONFIG.MIN_SPEAKERS; // 4
+  
+  const uniqueSpeakers = new Set(turns.map(t => t.speakerId));
+  if (uniqueSpeakers.size >= MIN_SPEAKERS) {
+    console.log(`[🎬 SUMMON] TRACE=${traceId} SPEAKER_COUNT_OK: ${uniqueSpeakers.size} >= ${MIN_SPEAKERS}`);
+    return turns;
+  }
+  
+  console.log(`[🎬 SUMMON] TRACE=${traceId} SPEAKER_INJECT_START: have ${uniqueSpeakers.size}, need ${MIN_SPEAKERS}`);
+  
+  const result = [...turns];
+  const allPersonas = personas.filter(p => p.isActive || p.isParticipant);
+  const unusedPersonas = allPersonas.filter(p => !uniqueSpeakers.has(p.id));
+  
+  const speakersNeeded = MIN_SPEAKERS - uniqueSpeakers.size;
+  const injectionPoints = [5, 15, 25, 8, 18, 28].slice(0, Math.max(speakersNeeded, 0));
+  
+  // 🎬 Fallback synthetic speakers when not enough personas
+  const syntheticSpeakers = {
+    ko: [
+      { id: 'synthetic-analyst-1', name: '시장 분석가' },
+      { id: 'synthetic-expert-2', name: '업계 전문가' },
+      { id: 'synthetic-citizen-3', name: '일반 시민' },
+      { id: 'synthetic-observer-4', name: '중립적 관찰자' }
+    ],
+    en: [
+      { id: 'synthetic-analyst-1', name: 'Market Analyst' },
+      { id: 'synthetic-expert-2', name: 'Industry Expert' },
+      { id: 'synthetic-citizen-3', name: 'General Public' },
+      { id: 'synthetic-observer-4', name: 'Neutral Observer' }
+    ],
+    ja: [
+      { id: 'synthetic-analyst-1', name: '市場アナリスト' },
+      { id: 'synthetic-expert-2', name: '業界専門家' },
+      { id: 'synthetic-citizen-3', name: '一般市民' },
+      { id: 'synthetic-observer-4', name: '中立的観察者' }
+    ]
+  };
+  
+  const availableSpeakers = [
+    ...unusedPersonas,
+    ...(syntheticSpeakers[language] || syntheticSpeakers.en).filter(s => !uniqueSpeakers.has(s.id))
+  ];
+  
+  const fillers = {
+    ko: ['잠깐, 제 의견도 들어주세요', '저도 한마디 하겠습니다', '그건 좀 다르게 봐야 해요', '한 가지 더 생각해볼 점이 있어요', '여기서 중요한 건요'],
+    en: ['Wait, let me add to that', 'I have something to say here', 'Let me offer a different view', 'There\'s another point to consider', 'The key thing here is'],
+    ja: ['ちょっと、私の意見も聞いてください', '私も一言言わせてください', 'それは違う見方もあります', 'もう一つ考えるべき点があります', 'ここで重要なのは']
+  };
+  const fillerTexts = fillers[language] || fillers.en;
+  
+  for (let i = 0; i < speakersNeeded && i < availableSpeakers.length && i < injectionPoints.length; i++) {
+    const injectAt = Math.min(injectionPoints[i] - 1, result.length - 1);
+    const newSpeaker = availableSpeakers[i];
+    
+    result.splice(injectAt, 0, {
+      turn: injectAt + 1,
+      speakerId: newSpeaker.id,
+      speakerName: newSpeaker.name,
+      text: fillerTexts[i % fillerTexts.length],
+      sourceIds: [],
+      act: injectAt < 10 ? 1 : injectAt < 20 ? 2 : 3,
+      beatType: 'normal',
+      messageType: 'TEXT',
+      meta: { isInferred: true, traceId }
+    });
+    
+    uniqueSpeakers.add(newSpeaker.id);
+    console.log(`[🎬 SUMMON] TRACE=${traceId} SPEAKER_INJECTED: ${newSpeaker.name} at turn ${injectAt + 1}`);
+  }
+  
+  result.forEach((t, idx) => { t.turn = idx + 1; });
+  console.log(`[🎬 SUMMON] TRACE=${traceId} SPEAKER_INJECT_DONE: now ${uniqueSpeakers.size} speakers`);
+  
+  return result.slice(0, 30);
+}
+
+/**
+ * 🎬 V59.1: 같은 쌍 4턴 연속 방지
+ */
+function enforceNoPairRepetition(
+  turns: SummonDialogueTurn[],
+  personas: SummonDebatePersona[],
+  traceId: string
+): SummonDialogueTurn[] {
+  const result = [...turns];
+  const speakerPool = personas.filter(p => p.isParticipant || p.isActive);
+  
+  for (let i = 4; i < result.length; i++) {
+    const last4 = result.slice(i - 4, i).map(t => t.speakerId);
+    const pairPattern = last4.length === 4 && 
+      last4[0] === last4[2] && last4[1] === last4[3] &&
+      result[i].speakerId === last4[0];
+    
+    if (pairPattern) {
+      const alternativeSpeaker = speakerPool.find(p => 
+        p.id !== last4[0] && p.id !== last4[1]
+      );
+      if (alternativeSpeaker) {
+        console.log(`[🎬 SUMMON] TRACE=${traceId} PAIR_REPETITION_FIX at turn ${i + 1}`);
+        result[i] = {
+          ...result[i],
+          speakerId: alternativeSpeaker.id,
+          speakerName: alternativeSpeaker.name
+        };
+      }
+    }
+  }
+  
+  return result;
+}
+
+/**
+ * 🎬 V59.1: Act 및 beatType 강제 적용
+ */
+function applyActAndBeatTypes(turns: SummonDialogueTurn[], traceId: string): SummonDialogueTurn[] {
+  return turns.map((turn, idx) => {
+    const turnNum = idx + 1;
+    let act: 1 | 2 | 3 = turnNum <= 10 ? 1 : turnNum <= 20 ? 2 : 3;
+    
+    let beatType: SummonDialogueTurn['beatType'] = 'normal';
+    if (turnNum <= 2) beatType = 'ignite';
+    else if (turnNum <= 10) beatType = 'define';
+    else if (turnNum === 11) beatType = 'external';
+    else if (turnNum <= 15) beatType = 'reframe';
+    else if (turnNum <= 20) beatType = 'clash';
+    else if (turnNum === 21) beatType = 'external';
+    else if (turnNum <= 25) beatType = 'split';
+    else if (turnNum <= 29) beatType = 'conclusion';
+    else if (turnNum === 30) beatType = 'cliffhanger';
+    
+    return {
+      ...turn,
+      turn: turnNum,
+      act,
+      beatType: turn.beatType || beatType,
+      messageType: turn.messageType || 'TEXT',
+      meta: {
+        ...turn.meta,
+        isInferred: true,
+        traceId
+      }
+    };
+  });
+}
+
+/**
+ * 🎬 V59.1: 외부 입력 이벤트 삽입 (Act 경계)
+ */
+function insertExternalInputEvents(
+  turns: SummonDialogueTurn[],
+  language: 'ko' | 'en' | 'ja',
+  traceId: string
+): SummonDialogueTurn[] {
+  const result = [...turns];
+  const intervals = WATCH_MODE_CONFIG.EXTERNAL_INPUT_INTERVALS;
+  
+  const externalTexts = {
+    ko: {
+      LINK: '[🔗 관련 기사가 공유되었습니다]',
+      TIMELINE: '[📅 타임라인: 주요 사건 정리]',
+      QUOTE: '[💬 인용: 공식 발언 확인됨]',
+      MOD_NOTE: '[📝 진행자 노트]'
+    },
+    en: {
+      LINK: '[🔗 Related article shared]',
+      TIMELINE: '[📅 Timeline: Key events summary]',
+      QUOTE: '[💬 Quote: Official statement confirmed]',
+      MOD_NOTE: '[📝 Moderator note]'
+    },
+    ja: {
+      LINK: '[🔗 関連記事が共有されました]',
+      TIMELINE: '[📅 タイムライン: 主要イベント]',
+      QUOTE: '[💬 引用: 公式発言確認]',
+      MOD_NOTE: '[📝 進行者ノート]'
+    }
+  };
+  
+  const texts = externalTexts[language] || externalTexts.en;
+  
+  for (const boundary of intervals) {
+    const turnAtBoundary = result.find(t => t.turn === boundary);
+    if (turnAtBoundary && turnAtBoundary.messageType === 'TEXT') {
+      const types: ('LINK' | 'TIMELINE' | 'QUOTE')[] = ['LINK', 'TIMELINE', 'QUOTE'];
+      const randomType = types[Math.floor(Math.random() * types.length)];
+      turnAtBoundary.messageType = randomType;
+      turnAtBoundary.text = `${texts[randomType]} ${turnAtBoundary.text}`;
+      console.log(`[🎬 SUMMON] TRACE=${traceId} EXTERNAL_INPUT at turn ${boundary}: ${randomType}`);
+    }
+  }
+  
+  return result;
 }
 
 export default {
