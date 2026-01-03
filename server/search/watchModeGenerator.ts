@@ -1039,8 +1039,11 @@ function validateDramaRules(
 /**
  * 🎯 MESSENGER REALISM: Apply timing, multi-bubble, corrections
  * 
+ * CRITICAL: Does NOT alter turn count (34-turn cap preserved)
+ * Multi-bubble is marked in metadata only, not by splitting turns
+ * 
  * A) Timing mode (snack/spectator/drama)
- * B) Multi-bubble 25%, Correction 15%, Dual typing 18%
+ * B) Multi-bubble 25%, Correction 15%, Dual typing 18% (metadata flags only)
  * C) Typing pulse ON/OFF patterns
  * D) Risk/conflict level affects behavior
  */
@@ -1056,11 +1059,15 @@ function applyMessengerRealism(
   // Calculate delays based on timing mode
   const avgDelay = preset.avgDelayMs.min + Math.random() * (preset.avgDelayMs.max - preset.avgDelayMs.min);
   
-  // Determine silence positions
+  // Determine silence positions (avoid drama beats)
   const silenceCount = preset.silenceCount.min + Math.floor(Math.random() * (preset.silenceCount.max - preset.silenceCount.min + 1));
   const silencePositions = new Set<number>();
   for (let s = 0; s < silenceCount; s++) {
-    silencePositions.add(5 + Math.floor(Math.random() * (turns.length - 5)));
+    const pos = 3 + Math.floor(Math.random() * (turns.length - 6));
+    // Don't add silence before drama beats
+    if (turns[pos]?.beatType === 'normal') {
+      silencePositions.add(pos);
+    }
   }
   
   let multiBubbleCount = 0;
@@ -1082,7 +1089,7 @@ function applyMessengerRealism(
       delay *= 0.8;
     }
     
-    // Add silence before this turn
+    // Add silence before this turn (metadata only, no new turns)
     if (silencePositions.has(i)) {
       turn.meta = {
         ...turn.meta!,
@@ -1107,54 +1114,21 @@ function applyMessengerRealism(
       turn.meta.typingPulse!.cancelTyping = true;
     }
     
-    // 25% chance: Multi-bubble (split into 2 messages)
-    if (Math.random() < 0.25 && turn.text.length > 30 && !turn.meta.isContinuation) {
+    // 25% chance: Multi-bubble FLAG ONLY (client splits the text)
+    // Mark in metadata; client handles rendering as split bubbles
+    if (Math.random() < 0.25 && turn.text.length > 30 && !turn.meta.isContinuation && turn.beatType === 'normal') {
       multiBubbleCount++;
-      
-      // Split the message
-      const sentences = turn.text.match(/[^.!?。？！]+[.!?。？！]*/g) || [turn.text];
-      if (sentences.length >= 2) {
-        const midpoint = Math.floor(sentences.length / 2);
-        const firstPart = sentences.slice(0, midpoint).join('').trim();
-        const secondPart = sentences.slice(midpoint).join('').trim();
-        
-        // First bubble
-        const bubble1: WatchModeTurn = {
-          ...turn,
-          text: firstPart,
-          meta: {
-            ...turn.meta!,
-            typingProfile: 'multi-bubble',
-            isMultiBubble: true,
-            bubbleIndex: 1,
-            plannedDelayMs: Math.round(delay * 0.6)
-          }
-        };
-        
-        // Second bubble (quick follow-up)
-        const bubble2: WatchModeTurn = {
-          ...turn,
-          i: turn.i + 0.5, // Will be re-indexed later
-          text: secondPart,
-          meta: {
-            ...turn.meta!,
-            typingProfile: 'burst',
-            isMultiBubble: true,
-            bubbleIndex: 2,
-            isContinuation: true,
-            plannedDelayMs: 1000 + Math.random() * 1500
-          }
-        };
-        
-        result.push(bubble1, bubble2);
-        continue;
-      }
+      turn.meta = {
+        ...turn.meta!,
+        typingProfile: 'multi-bubble',
+        isMultiBubble: true,
+        bubbleIndex: 1  // Client can split based on sentence boundaries
+      };
     }
     
-    // 15% chance: Correction (false start then fix)
-    if (Math.random() < 0.15 && turn.text.length > 20) {
+    // 15% chance: Correction prefix (no extra turn)
+    if (Math.random() < 0.15 && turn.text.length > 20 && turn.beatType === 'normal') {
       correctionCount++;
-      
       const correction = localeStyle.corrections[Math.floor(Math.random() * localeStyle.corrections.length)];
       turn.meta = {
         ...turn.meta!,
@@ -1164,7 +1138,7 @@ function applyMessengerRealism(
       turn.text = `${correction} ${turn.text}`;
     }
     
-    // 18% chance: Dual typing indicator
+    // 18% chance: Dual typing indicator (next turn will show both typing)
     if (Math.random() < 0.18 && i < turns.length - 1) {
       dualTypingCount++;
       turn.meta = {
@@ -1174,7 +1148,7 @@ function applyMessengerRealism(
     }
     
     // Add short reactions occasionally (from locale style)
-    if (Math.random() < 0.1 && turn.text.length < 50) {
+    if (Math.random() < 0.1 && turn.text.length < 50 && turn.beatType === 'normal') {
       const reaction = localeStyle.shortReactions[Math.floor(Math.random() * localeStyle.shortReactions.length)];
       if (!turn.text.includes(reaction)) {
         turn.text = `${reaction} ${turn.text}`;
@@ -1184,12 +1158,10 @@ function applyMessengerRealism(
     result.push(turn);
   }
   
-  // Re-index turns
-  result.forEach((turn, idx) => {
-    turn.i = idx + 5;
-  });
+  // CRITICAL: Do NOT re-index - preserve act boundaries from drama validation
+  // Turn i values and act assignments must remain locked
   
-  console.log(`[WATCH] TRACE=${traceId} MESSENGER_REALISM: mode=${timingMode} multiBubble=${multiBubbleCount} corrections=${correctionCount} dualTyping=${dualTypingCount} silences=${silenceCount}`);
+  console.log(`[WATCH] TRACE=${traceId} MESSENGER_REALISM: mode=${timingMode} multiBubble=${multiBubbleCount} corrections=${correctionCount} dualTyping=${dualTypingCount} silences=${silencePositions.size}`);
   
   return result;
 }
