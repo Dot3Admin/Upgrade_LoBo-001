@@ -26,7 +26,7 @@ import {
 } from "./ai-services";
 import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
-import { sseClients, getNextEventId, broadcastGroupChatMessage, broadcastMessageSourcesUpdate, registerWatchCancelCallback, type SSEClient } from "./broadcast";
+import { sseClients, getNextEventId, broadcastGroupChatMessage, broadcastMessageSourcesUpdate, registerWatchCancelCallback, getSseClientCount, type SSEClient } from "./broadcast";
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
@@ -6496,15 +6496,19 @@ export async function setupDocumentFix(app: Express) {
               const watchTraceId = `WATCH_${Date.now()}_${fixedGroupChatId}`;
               const watchRunId = `${fixedGroupChatId}:${watchTraceId}`; // 🔐 V60.4: 취소 토큰용 ID
               
-              // 🛡️ V59.0: 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
-              if (watchModeTriggeredGuard.has(fixedGroupChatId)) {
+              // 🔐 V60.7: Watch 시작 전 active client 확인 (clients=0이면 LLM 호출도 안 함)
+              const clientCountAtStart = getSseClientCount();
+              if (clientCountAtStart === 0) {
+                console.log(`[WATCH_SKIP_NO_CLIENTS] groupChatId=${fixedGroupChatId} - clients=0, Watch 생성 생략`);
+              } else if (watchModeTriggeredGuard.has(fixedGroupChatId)) {
+                // 🛡️ V59.0: 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
                 console.log(`[WATCH] skipped TRACE_ID=${watchTraceId} - already triggered for groupChatId=${fixedGroupChatId}`);
               } else {
                 watchModeTriggeredGuard.add(fixedGroupChatId);
                 // 5분 후 guard 해제 (watchScriptCache TTL과 동일)
                 setTimeout(() => watchModeTriggeredGuard.delete(fixedGroupChatId), WATCH_SCRIPT_TTL_MS);
                 
-                console.log(`[WATCH_START] groupChatId=${fixedGroupChatId} traceId=${watchTraceId} watchRunId=${watchRunId}`);
+                console.log(`[WATCH_START] groupChatId=${fixedGroupChatId} traceId=${watchTraceId} watchRunId=${watchRunId} clients=${clientCountAtStart}`);
               
               (async () => {
                 try {
@@ -6560,6 +6564,13 @@ export async function setupDocumentFix(app: Express) {
                   
                   console.log(`[WATCH] postprocess_done TRACE_ID=${watchTraceId} mode=watch speakers=${debugInfo.speakers} turns=${finalTotalTurns}`);
                   
+                  // 🔐 V60.7: DB 저장 전 client count + 취소 체크 (clients=0이면 저장도 안 함)
+                  const clientsBeforeDbSave = getSseClientCount();
+                  if (clientsBeforeDbSave === 0 || isGroupChatCanceled(fixedGroupChatId)) {
+                    console.log(`[WATCH_ABORT_NO_CLIENTS] groupChatId=${fixedGroupChatId} clients=${clientsBeforeDbSave} canceled=${isGroupChatCanceled(fixedGroupChatId)} - DB 저장 생략`);
+                    return;
+                  }
+                  
                   // 🎬 V59.2: HTTP Fallback용 DB 저장 (기존 스키마 호환 + debug 추가)
                   // 🔐 V60.4: fixedGroupChatId + fixedMetadata만 사용 (groupChat 참조 금지)
                   await db.update(groupChats)
@@ -6589,6 +6600,13 @@ export async function setupDocumentFix(app: Express) {
                   // 🔐 V60.5: groupChatId 기반 취소 체크 (새 세션 시작으로 인한 폐기)
                   if (isGroupChatCanceled(fixedGroupChatId)) {
                     console.log(`[WATCH_CANCELED_BY_GROUPCHAT] groupChatId=${fixedGroupChatId} - 새 세션 시작으로 브로드캐스트 생략`);
+                    return;
+                  }
+                  
+                  // 🔐 V60.7: 브로드캐스트 전 client count 재확인 (clients=0이면 즉시 종료)
+                  const clientsBeforeBroadcast = getSseClientCount();
+                  if (clientsBeforeBroadcast === 0) {
+                    console.log(`[WATCH_ABORT_NO_CLIENTS] groupChatId=${fixedGroupChatId} - 브로드캐스트 전 clients=0, 즉시 종료`);
                     return;
                   }
                   
@@ -8669,14 +8687,18 @@ export async function setupDocumentFix(app: Express) {
             const watchTraceId = `WATCH_VERDICT_${Date.now()}_${fixedGroupChatId}`;
             const watchRunId = `${fixedGroupChatId}:${watchTraceId}`; // 🔐 V60.4: 취소 토큰용 ID
             
-            // 🛡️ 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
-            if (watchModeTriggeredGuard.has(fixedGroupChatId)) {
+            // 🔐 V60.7: Watch 시작 전 active client 확인 (clients=0이면 LLM 호출도 안 함)
+            const clientCountAtStart2 = getSseClientCount();
+            if (clientCountAtStart2 === 0) {
+              console.log(`[WATCH_SKIP_NO_CLIENTS] groupChatId=${fixedGroupChatId} - clients=0, Watch 생성 생략 (VERDICT v2)`);
+            } else if (watchModeTriggeredGuard.has(fixedGroupChatId)) {
+              // 🛡️ 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
               console.log(`[WATCH] skipped TRACE_ID=${watchTraceId} - already triggered for groupChatId=${fixedGroupChatId}`);
             } else {
               watchModeTriggeredGuard.add(fixedGroupChatId);
               setTimeout(() => watchModeTriggeredGuard.delete(fixedGroupChatId), WATCH_SCRIPT_TTL_MS);
               
-              console.log(`[WATCH_START] groupChatId=${fixedGroupChatId} traceId=${watchTraceId} watchRunId=${watchRunId}`);
+              console.log(`[WATCH_START] groupChatId=${fixedGroupChatId} traceId=${watchTraceId} watchRunId=${watchRunId} clients=${clientCountAtStart2}`);
               
               (async () => {
                 try {
@@ -8738,6 +8760,13 @@ export async function setupDocumentFix(app: Express) {
                   
                   console.log(`[WATCH] postprocess_done (VERDICT v2) TRACE_ID=${watchTraceId} mode=watch speakers=${debugInfo.speakers} turns=${finalTotalTurns}`);
                   
+                  // 🔐 V60.7: DB 저장 전 client count + 취소 체크 (clients=0이면 저장도 안 함)
+                  const clientsBeforeDbSave2 = getSseClientCount();
+                  if (clientsBeforeDbSave2 === 0 || isGroupChatCanceled(fixedGroupChatId)) {
+                    console.log(`[WATCH_ABORT_NO_CLIENTS] (VERDICT v2) groupChatId=${fixedGroupChatId} clients=${clientsBeforeDbSave2} - DB 저장 생략`);
+                    return;
+                  }
+                  
                   // 🎬 V59.2: HTTP Fallback용 DB 저장 (기존 스키마 호환 + debug 추가)
                   // 🔐 V60.4: fixedGroupChatId + fixedMetadata만 사용 (groupChat 참조 금지)
                   await db.update(groupChats)
@@ -8767,6 +8796,13 @@ export async function setupDocumentFix(app: Express) {
                   // 🔐 V60.5: groupChatId 기반 취소 체크 (새 세션 시작으로 인한 폐기)
                   if (isGroupChatCanceled(fixedGroupChatId)) {
                     console.log(`[WATCH_CANCELED_BY_GROUPCHAT] (VERDICT v2) groupChatId=${fixedGroupChatId} - 새 세션 시작으로 브로드캐스트 생략`);
+                    return;
+                  }
+                  
+                  // 🔐 V60.7: 브로드캐스트 전 client count 재확인 (clients=0이면 즉시 종료)
+                  const clientsBeforeBroadcast2 = getSseClientCount();
+                  if (clientsBeforeBroadcast2 === 0) {
+                    console.log(`[WATCH_ABORT_NO_CLIENTS] (VERDICT v2) groupChatId=${fixedGroupChatId} - 브로드캐스트 전 clients=0, 즉시 종료`);
                     return;
                   }
                   

@@ -24,6 +24,11 @@ export interface BroadcastEvent {
 // Store connected SSE clients with metadata
 export const sseClients = new Set<SSEClient>();
 
+// 🔐 V60.7: 현재 SSE 클라이언트 수 조회 (Watch 시작/루프 체크용)
+export function getSseClientCount(): number {
+  return sseClients.size;
+}
+
 // 🆔 단조 증가 Event ID 시스템
 let globalEventId = Date.now(); // ISO timestamp 기반 시작점
 
