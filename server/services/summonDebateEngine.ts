@@ -116,6 +116,175 @@ type SpeakerRole = 'PROTAGONIST' | 'ANTAGONIST' | 'FACT_CHECKER' | 'STRATEGIST' 
 // 🎯 Intent Tag Type
 type IntentTag = 'CLAIM' | 'CHALLENGE' | 'CLARIFY' | 'SUMMARY' | 'EVIDENCE' | 'ACTION' | 'SHIFT' | 'AFTERSHOCK' | 'HOOK';
 
+// ============================================================
+// 🛡️ V59.1: Stance Extractor Types (FACT vs DRAMA 분리)
+// ============================================================
+
+export type StanceType = 'deny' | 'confirm' | 'no_comment' | 'mixed' | 'unknown';
+export type StatementType = 'direct_quote' | 'paraphrase' | 'none';
+export type ClaimTag = 'DIRECT_STATEMENT' | 'STRONG_FACT' | 'SOFT_RUMOR';
+export type ConfidenceLevel = 'high' | 'medium' | 'low';
+
+export interface EntityStance {
+  entity_id: string;
+  entity_name: string;
+  stance: StanceType;
+  official_statement_present: boolean;
+  statement_type: StatementType;
+  evidence_source_ids: string[];
+  allowed_claims: string[];
+  forbidden_claims: string[];
+}
+
+export interface StanceExtractorResult {
+  topic_summary: string;
+  entity_stances: EntityStance[];
+  global_rules: {
+    require_third_party_for_rumors: boolean;
+    default_stance_if_missing: StanceType;
+    max_confidence_without_evidence: number;
+  };
+}
+
+/**
+ * 🛡️ V59.1: Stance Extractor - 증거 기반 entity stance 추출
+ * - 실제 인물/단체의 입장을 증거에서 추출
+ * - 허구적 인용 방지를 위한 allowed_claims/forbidden_claims 생성
+ */
+export async function extractEntityStances(
+  topic: string,
+  entities: Array<{ id: string; name: string; type: string }>,
+  evidenceList: Array<{ source_id: string; url: string; title: string; text: string; published_at?: string }>,
+  language: 'ko' | 'en' | 'ja' = 'ko'
+): Promise<StanceExtractorResult> {
+  const traceId = `STANCE_${Date.now().toString(36)}`;
+  console.log(`[🛡️ STANCE_EXTRACTOR] TRACE_ID=${traceId} topic="${topic}" entities=${entities.length} evidence=${evidenceList.length}`);
+  
+  const langLabels = {
+    ko: { unknown: '알 수 없음', noEvidence: '관련 증거 없음' },
+    en: { unknown: 'unknown', noEvidence: 'No relevant evidence' },
+    ja: { unknown: '不明', noEvidence: '関連する証拠なし' }
+  };
+  
+  // 증거가 없으면 모든 entity를 unknown으로 설정
+  if (evidenceList.length === 0) {
+    console.log(`[🛡️ STANCE_EXTRACTOR] No evidence → all entities set to "unknown"`);
+    return {
+      topic_summary: langLabels[language].noEvidence,
+      entity_stances: entities.map(e => ({
+        entity_id: e.id,
+        entity_name: e.name,
+        stance: 'unknown' as StanceType,
+        official_statement_present: false,
+        statement_type: 'none' as StatementType,
+        evidence_source_ids: [],
+        allowed_claims: [],
+        forbidden_claims: [`${e.name}의 직접 발언`, `${e.name}의 구체적 행동`]
+      })),
+      global_rules: {
+        require_third_party_for_rumors: true,
+        default_stance_if_missing: 'unknown',
+        max_confidence_without_evidence: 0.35
+      }
+    };
+  }
+  
+  const systemPrompt = `You are a "Stance Extractor". Your job is to extract verifiable stances and attribution constraints from evidence.
+Never invent. If not explicitly supported, output "unknown".`;
+  
+  const userPrompt = `OUTPUT_LANG: ${language}
+TOPIC: ${topic}
+ENTITIES: ${JSON.stringify(entities)}
+EVIDENCE_LIST: ${JSON.stringify(evidenceList.slice(0, 10))}
+
+TASK
+Return a JSON object ONLY (no markdown) with:
+1) topic_summary:
+   - 2~3 sentences max, strictly grounded. If unclear -> say unclear.
+2) entity_stances: array
+   For each entity:
+   - entity_id (string)
+   - entity_name (string)
+   - stance: one of [deny, confirm, no_comment, mixed, unknown]
+   - official_statement_present: boolean
+   - statement_type: one of [direct_quote, paraphrase, none]
+   - evidence_source_ids: string[]
+   - allowed_claims: string[]  (what this entity is allowed to say)
+   - forbidden_claims: string[] (must not be said)
+3) global_rules:
+   - require_third_party_for_rumors: true
+   - default_stance_if_missing: "unknown"
+   - max_confidence_without_evidence: 0.35
+
+CONSTRAINTS
+- "official_statement_present=true" ONLY if evidence contains explicit official statement or direct quote.
+- If evidence contains ONLY rumors/speculation -> stance must be "unknown" (or "no_comment" if evidence says "no comment").
+- Never turn rumor into confession/confirmation.
+- Output language for any free-text fields must be ${language}.`;
+
+  try {
+    const model = genAI.getGenerativeModel({ 
+      model: 'gemini-2.0-flash',
+      generationConfig: { temperature: 0.1, maxOutputTokens: 2000 }
+    });
+    
+    const result = await model.generateContent([
+      { text: systemPrompt + '\n\n' + userPrompt }
+    ]);
+    
+    const responseText = result.response.text();
+    
+    // JSON 파싱 (마크다운 코드블록 제거)
+    const jsonMatch = responseText.match(/```(?:json)?\s*([\s\S]*?)```/) || [null, responseText];
+    const jsonStr = (jsonMatch[1] || responseText).trim();
+    
+    const parsed = JSON.parse(jsonStr) as StanceExtractorResult;
+    
+    console.log(`[🛡️ STANCE_EXTRACTOR] ✅ Extracted ${parsed.entity_stances?.length || 0} stances`);
+    
+    // 결과 검증 및 기본값 적용
+    return {
+      topic_summary: parsed.topic_summary || langLabels[language].noEvidence,
+      entity_stances: (parsed.entity_stances || []).map(es => ({
+        entity_id: es.entity_id || '',
+        entity_name: es.entity_name || '',
+        stance: es.stance || 'unknown',
+        official_statement_present: es.official_statement_present || false,
+        statement_type: es.statement_type || 'none',
+        evidence_source_ids: es.evidence_source_ids || [],
+        allowed_claims: es.allowed_claims || [],
+        forbidden_claims: es.forbidden_claims || []
+      })),
+      global_rules: {
+        require_third_party_for_rumors: parsed.global_rules?.require_third_party_for_rumors ?? true,
+        default_stance_if_missing: parsed.global_rules?.default_stance_if_missing ?? 'unknown',
+        max_confidence_without_evidence: parsed.global_rules?.max_confidence_without_evidence ?? 0.35
+      }
+    };
+  } catch (error) {
+    console.error(`[🛡️ STANCE_EXTRACTOR] ❌ Error:`, error);
+    // 오류 시 안전한 기본값 반환
+    return {
+      topic_summary: langLabels[language].noEvidence,
+      entity_stances: entities.map(e => ({
+        entity_id: e.id,
+        entity_name: e.name,
+        stance: 'unknown' as StanceType,
+        official_statement_present: false,
+        statement_type: 'none' as StatementType,
+        evidence_source_ids: [],
+        allowed_claims: [],
+        forbidden_claims: [`${e.name}의 직접 발언`, `${e.name}의 구체적 행동`]
+      })),
+      global_rules: {
+        require_third_party_for_rumors: true,
+        default_stance_if_missing: 'unknown',
+        max_confidence_without_evidence: 0.35
+      }
+    };
+  }
+}
+
 // Backward compatibility aliases
 const V47_CONFIG = V49_CONFIG;
 const V46_CONFIG = V49_CONFIG;
@@ -1980,8 +2149,37 @@ export async function generateSummonDebate(
     console.log(`[🔥 SUMMON] User-summoned personas injected: ${summonedNames}`);
   }
   
+  // 🛡️ V59.1: Stance Extractor 호출 (Watch Mode에서만)
+  let entityStances: StanceExtractorResult | null = null;
+  if (watchMode) {
+    // fullCatalog에서 entities 추출
+    const entities = (fullCatalog || [])
+      .filter(item => item.kind === 'PERSON' || item.kind === 'ORG')
+      .slice(0, 10)
+      .map((item, idx) => ({
+        id: `entity_${idx}`,
+        name: item.name,
+        type: item.kind
+      }));
+    
+    // searchSnippets에서 evidence 추출
+    const evidenceList = (searchSnippets || []).slice(0, 10).map((s: any, idx: number) => ({
+      source_id: `src_${idx}`,
+      url: s.url || '',
+      title: s.title || '',
+      text: s.snippet || s.text || '',
+      published_at: s.date || ''
+    }));
+    
+    if (entities.length > 0) {
+      console.log(`[🛡️ STANCE] Extracting stances for ${entities.length} entities from ${evidenceList.length} sources`);
+      entityStances = await extractEntityStances(question, entities, evidenceList, language);
+      console.log(`[🛡️ STANCE] Result: ${entityStances.entity_stances.length} stances extracted`);
+    }
+  }
+  
   // 🎬 V59.1: Watch Mode 30턴 3막 프롬프트 vs 핑퐁 4턴 프롬프트
-  const userPrompt = watchMode ? buildWatchModePrompt(question, castingInfo, userSummonedModifier, enrichedContext, logicalFlowInstructions, language, traceId)
+  const userPrompt = watchMode ? buildWatchModePrompt(question, castingInfo, userSummonedModifier, enrichedContext, logicalFlowInstructions, language, traceId, entityStances)
     : (language === 'ko' 
     ? `질문: ${question}
 
@@ -2597,13 +2795,44 @@ function buildWatchModePrompt(
   enrichedContext: string,
   logicalFlowInstructions: string,
   language: 'ko' | 'en' | 'ja',
-  traceId: string
+  traceId: string,
+  entityStances?: StanceExtractorResult | null
 ): string {
+  // 🛡️ Entity Stances 섹션 생성
+  let stanceSection = '';
+  if (entityStances && entityStances.entity_stances.length > 0) {
+    const stanceLines = entityStances.entity_stances.map(es => {
+      const allowed = es.allowed_claims.length > 0 ? es.allowed_claims.join(', ') : '없음';
+      const forbidden = es.forbidden_claims.length > 0 ? es.forbidden_claims.join(', ') : '없음';
+      return `  - ${es.entity_name}: stance=${es.stance}, official=${es.official_statement_present}, type=${es.statement_type}
+    허용 발언: ${allowed}
+    금지 발언: ${forbidden}`;
+    }).join('\n');
+    
+    stanceSection = language === 'ko' 
+      ? `\n🛡️ **증거 기반 Entity Stances (반드시 준수!):**
+주제 요약: ${entityStances.topic_summary}
+${stanceLines}
+⚠️ 위 stances를 무시하고 허구적 발언을 만들면 실패!
+`
+      : language === 'ja'
+      ? `\n🛡️ **証拠ベースのEntity Stances (必ず遵守!):**
+トピック要約: ${entityStances.topic_summary}
+${stanceLines}
+⚠️ 上記のstancesを無視して架空の発言を作ると失敗!
+`
+      : `\n🛡️ **Evidence-Based Entity Stances (MUST FOLLOW!):**
+Topic Summary: ${entityStances.topic_summary}
+${stanceLines}
+⚠️ Ignoring these stances and creating fictional statements = FAIL!
+`;
+  }
+
   const prompts = {
     ko: `🎬 **WATCH MODE V59.1 - 30턴 3막 드라마 대본** [TRACE_ID: ${traceId}]
 
 질문: ${question}
-
+${stanceSection}
 ${castingInfo}
 ${userSummonedModifier}
 ${enrichedContext}
@@ -2673,7 +2902,7 @@ ${logicalFlowInstructions}
     en: `🎬 **WATCH MODE V59.1 - 30-Turn 3-Act Drama Script** [TRACE_ID: ${traceId}]
 
 Question: ${question}
-
+${stanceSection}
 ${castingInfo}
 ${userSummonedModifier}
 ${enrichedContext}
@@ -2735,7 +2964,7 @@ ${logicalFlowInstructions}
     ja: `🎬 **WATCH MODE V59.1 - 30ターン3幕ドラマ脚本** [TRACE_ID: ${traceId}]
 
 質問: ${question}
-
+${stanceSection}
 ${castingInfo}
 ${userSummonedModifier}
 ${enrichedContext}
