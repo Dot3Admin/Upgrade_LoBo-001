@@ -432,32 +432,64 @@ JSON only. No markdown. No explanations.`;
       throw new Error('No JSON object found in response');
     }
     
-    const parsed = JSON.parse(jsonMatch[0]) as Block3Output;
+    const rawParsed = JSON.parse(jsonMatch[0]) as Partial<Block3Output>;
     
-    // Validate turns
-    if (!parsed.turns || parsed.turns.length < 20) {
-      console.log(`[BLOCK3] TRACE=${traceId} turns too short (${parsed.turns?.length || 0}), padding...`);
-      // Pad with fallback turns if needed
-      while (parsed.turns.length < 30) {
-        const castMember = cast[parsed.turns.length % cast.length];
-        parsed.turns.push({
-          speakerId: castMember.id,
-          text: parsed.language === 'ko' ? '음...' : parsed.language === 'ja' ? 'うーん...' : 'Hmm...'
-        });
-      }
+    // Normalize turns to array (LLM may omit or return null)
+    const turns: Block3Turn[] = Array.isArray(rawParsed.turns) ? rawParsed.turns : [];
+    const language = rawParsed.language || factPack.language;
+    
+    console.log(`[BLOCK3] TRACE=${traceId} raw_turns=${turns.length}`);
+    
+    // If too few turns, pad to exactly 30
+    const fillerPhrases = {
+      ko: ['음...', '그게 말이야...', '아 진짜?', '헐...', 'ㅋㅋㅋ', '그건 좀...'],
+      en: ['Hmm...', 'Well, you see...', 'Really?', 'Whoa...', 'lol', 'That\'s a bit...'],
+      ja: ['うーん...', 'えーとね...', 'マジ?', 'えっ...', '草', 'それはちょっと...']
+    };
+    const phrases = fillerPhrases[language] || fillerPhrases['en'];
+    
+    while (turns.length < 30) {
+      const castMember = cast[turns.length % cast.length];
+      turns.push({
+        speakerId: castMember.id,
+        text: phrases[turns.length % phrases.length]
+      });
     }
     
-    // Validate speakerIds and limit to 30 turns
+    // Limit to exactly 30 turns
+    const finalTurns = turns.slice(0, 30);
+    
+    // Validate speakerIds
     const validSpeakerIds = new Set(cast.map(c => c.id));
-    parsed.turns = parsed.turns.slice(0, 30).map((turn, idx) => {
+    finalTurns.forEach((turn, idx) => {
       if (!validSpeakerIds.has(turn.speakerId)) {
-        // Fallback to round-robin
         turn.speakerId = cast[idx % cast.length].id;
       }
-      return turn;
     });
     
-    console.log(`[BLOCK3] TRACE=${traceId} turns=${parsed.turns.length} language=${parsed.language}`);
+    // Enforce ≥4 unique speakers rule
+    const uniqueSpeakers = new Set(finalTurns.map(t => t.speakerId));
+    if (uniqueSpeakers.size < 4 && cast.length >= 4) {
+      console.log(`[BLOCK3] TRACE=${traceId} only ${uniqueSpeakers.size} speakers, enforcing 4+ rule`);
+      // Force diversity by replacing some turns with underrepresented speakers
+      const speakerCounts = new Map<string, number>();
+      finalTurns.forEach(t => speakerCounts.set(t.speakerId, (speakerCounts.get(t.speakerId) || 0) + 1));
+      
+      const missingSpeakers = cast.filter(c => !uniqueSpeakers.has(c.id)).slice(0, 4 - uniqueSpeakers.size);
+      missingSpeakers.forEach((speaker, idx) => {
+        // Replace a turn from the most frequent speaker
+        const mostFrequent = [...speakerCounts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+        const turnToReplace = finalTurns.findIndex((t, i) => i > 5 && t.speakerId === mostFrequent);
+        if (turnToReplace !== -1) {
+          finalTurns[turnToReplace].speakerId = speaker.id;
+          speakerCounts.set(mostFrequent, (speakerCounts.get(mostFrequent) || 1) - 1);
+          speakerCounts.set(speaker.id, 1);
+        }
+      });
+    }
+    
+    const parsed: Block3Output = { language, turns: finalTurns };
+    console.log(`[BLOCK3] TRACE=${traceId} turns=${parsed.turns.length} language=${parsed.language} unique_speakers=${new Set(parsed.turns.map(t => t.speakerId)).size}`);
     return parsed;
     
   } catch (error) {
