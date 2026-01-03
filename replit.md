@@ -7,6 +7,13 @@ LoBo is a full-stack TypeScript AI chatbot system designed for Korean universiti
 Preferred communication style: Simple, everyday language.
 Performance optimization priority: Fast startup and responsive UI.
 
+### Work Scope Restriction (중요)
+- **기본 작업 대상**: SUMMON/CallNAsk (`/callnask/` 경로, `CallNAskUnified.tsx` 등)
+- **별도 요청 없으면 수정 금지**: 
+  - 그룹챗 (`/group-chat/` 경로, `GroupChat.tsx` 등)
+  - 임베드 모드 (`/embed/` 경로, `EmbedChat.tsx` 등)
+- 챗봇 응답 퀄리티 개선, 기능 추가 등 모든 작업은 SUMMON/CallNAsk에만 적용
+
 ## System Architecture
 ### UI/UX Decisions
 The frontend uses React 18, TypeScript, and Vite, with Radix UI and Tailwind CSS for a responsive, mobile-first design inspired by Apple Messages. It features an adaptive color scheme, standardized components, and a card-based home layout with customizable grids and drag-and-drop editing, optimized for readability and user experience.
