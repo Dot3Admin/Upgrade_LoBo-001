@@ -80,16 +80,29 @@ const fixedMetadata = (groupChat.metadata as any) || {};
 })();
 ```
 
-**검증**: 로그에 `[FIXED]` 태그가 포함되어야 함
-- `[WATCH] started TRACE_ID=... groupChatId=... [FIXED]`
-- `[WATCH] saved_to_db TRACE_ID=... groupChatId=... [FIXED]`
-- `[WATCH] broadcast_sent TRACE_ID=... groupChatId=... [FIXED]`
+**검증 로그 포맷** (V60.4):
+- `[WATCH_START] groupChatId=... traceId=... watchRunId=...` - 시작 시
+- `[WATCH_BROADCAST] groupChatId=... watchRunId=...` - 브로드캐스트 시
+- `[WATCH_CANCELED] watchRunId=... - skipping broadcast` - 취소 시
+
+### 🔐 V60.4 취소 토큰 시스템
+
+**방 이동 시 이전 방의 Watch Mode 브로드캐스트 중단**:
+- `watchRunId = ${fixedGroupChatId}:${watchTraceId}` 형식으로 생성
+- `canceledWatchRuns` Set에서 취소된 watchRunId 추적 (10분 TTL)
+- 브로드캐스트 전 `isWatchRunCanceled(watchRunId)` 체크
+
+**취소 API**: `POST /api/watch/cancel`
+```json
+{ "watchRunId": "2653:WATCH_1736123456789_2653" }
+```
 
 **새 Watch Mode 경로 추가 시**:
 1. `grep "generateWatchModeScript" server/`로 모든 호출 위치 확인
 2. 각 위치에 `postProcessWatchMode()` 호출 추가
 3. **반드시 fixedGroupChatId/fixedMetadata 캡처 패턴 적용**
-4. 이 테이블 업데이트
+4. **watchRunId 생성 및 isWatchRunCanceled 체크 추가**
+5. 이 테이블 업데이트
 
 ## System Architecture
 ### UI/UX Decisions
