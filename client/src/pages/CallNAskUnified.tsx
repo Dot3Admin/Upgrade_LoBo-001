@@ -3103,6 +3103,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     resetChatMutation.mutate({ showToast: false });
   };
   
+  // 🛡️ V62.0 BLOCK E: 409 세션 불일치 복구 헬퍼
+  // 서버가 EMBED_SESSION_MISMATCH를 반환하면 handleGoHome을 재사용하여 전체 리셋
+  const handle409SessionMismatch = (errorData: { code?: string; mismatchType?: string; traceId?: string }) => {
+    console.error(`[🚨 V62.0 BLOCK E] 409 EMBED_SESSION_MISMATCH detected - mismatchType=${errorData.mismatchType}, traceId=${errorData.traceId}`);
+    
+    // 토스트로 사용자에게 알림
+    toast({
+      title: "세션 오류",
+      description: "대화방 세션이 만료되었습니다. 새로운 질문을 시작해주세요.",
+      variant: "destructive",
+    });
+    
+    // handleGoHome 호출하여 전체 리셋 (groupChatId 초기화, Watch Mode 중단, 서버 리셋 포함)
+    handleGoHome();
+    console.log(`[🛡️ V62.0 BLOCK E] Recovery complete via handleGoHome`);
+  };
+  
   // ❤️ 좋아요 토글 함수 (낙관적 업데이트 + +1 애니메이션)
   const toggleMessageLike = async (messageId: number, agentName: string | null) => {
     const currentState = messageLikesState[messageId] || { isLiked: false, count: 0 };
@@ -3324,6 +3341,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           'Cache-Control': 'no-cache'
         }
       });
+      // 🛡️ V62.0 BLOCK E: 409 세션 불일치 시 복구 플로우
+      if (response.status === 409) {
+        const errorData = await response.json();
+        if (errorData.code === 'EMBED_SESSION_MISMATCH') {
+          handle409SessionMismatch(errorData);
+          return []; // 빈 배열 반환하여 메시지 추가 차단
+        }
+      }
       if (!response.ok) throw new Error('Failed to fetch messages');
       
       const rawMessages = await response.json();
@@ -4138,6 +4163,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           body: JSON.stringify({ content: syntheticQuestion }),
         });
         
+        // 🛡️ V62.0 BLOCK E: 409 세션 불일치 시 복구 플로우
+        if (response.status === 409) {
+          const errorData = await response.json();
+          if (errorData.code === 'EMBED_SESSION_MISMATCH') {
+            handle409SessionMismatch(errorData);
+            return;
+          }
+        }
         if (!response.ok) {
           console.error('[🎬 WATCH] synthetic POST failed:', await response.text());
           return;
@@ -4712,6 +4745,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           body: JSON.stringify({ content }),
           signal: controller.signal,
         });
+        // 🛡️ V62.0 BLOCK E: 409 세션 불일치 시 복구 플로우
+        if (response.status === 409) {
+          const errorData = await response.json();
+          if (errorData.code === 'EMBED_SESSION_MISMATCH') {
+            handle409SessionMismatch(errorData);
+            throw new Error('SESSION_MISMATCH'); // mutation 중단
+          }
+        }
         if (!response.ok) {
           const error = await response.json();
           throw new Error(error.message || 'Failed to send message');
@@ -4802,6 +4843,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId }),
           signal: controller.signal,
         });
+        // 🛡️ V62.0 BLOCK E: 409 세션 불일치 시 복구 플로우
+        if (response.status === 409) {
+          const errorData = await response.json();
+          if (errorData.code === 'EMBED_SESSION_MISMATCH') {
+            handle409SessionMismatch(errorData);
+            throw new Error('SESSION_MISMATCH'); // mutation 중단
+          }
+        }
         if (!response.ok) {
           const error = await response.json();
           throw new Error(error.message || 'Failed to generate scenario');
