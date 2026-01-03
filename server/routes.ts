@@ -6241,29 +6241,27 @@ export async function setupDocumentFix(app: Express) {
       
       // 🔍 V62.0 BLOCK A: 정밀 진단 로그 - resolvedGroupChat 정보 조회
       const resolvedGroupChat = await storage.getGroupChat(groupChatId);
-      const resolvedEmbedCode = resolvedGroupChat?.embedCode || '';
+      const resolvedEmbedCode = resolvedGroupChat?.embedCode ?? null; // NULL 유지 (클론은 NULL이 정상)
       
       // 🔍 V62.0 BLOCK A: 6개 항목 단일행 진단 로그
       console.log(`[🔍 V62.0 TRACE_ID=${traceId}] EMBED_RESOLVE | requestedEmbedCode=${embedCode} | guestToken=${!!guestToken} | guestSessionId=${guestSessionInfo.id || 'N/A'} | guestSession.embed_code=${guestSessionInfo.embed_code || 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId || 'N/A'} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode} | resolveMethod=${resolveMethod}`);
       
-      // 🛡️ V62.0 BLOCK B: Hybrid Resolve & 409 차단 (빈 문자열도 mismatch로 처리)
-      // guestToken이 있을 경우, 세션/resolved chat의 embed_code가 요청과 불일치하면 409 반환
+      // 🛡️ V62.0 BLOCK B: Hybrid Resolve & 409 차단
+      // guestToken이 있을 경우, 세션/resolved chat 검증
+      // 클론 채팅방은 embed_code = NULL이 정상이므로 NULL은 허용하지만 non-null mismatch는 차단
       if (guestToken && resolveMethod === 'guestSession') {
         const sessionEmbed = guestSessionInfo.embed_code; // undefined, '', 또는 유효값
-        const resolvedEmbed = resolvedEmbedCode; // '', 또는 유효값
         
         // Case 1: 세션의 embed_code가 빈 문자열 (손상된 세션)
         const sessionEmbedEmpty = sessionEmbed === '';
         // Case 2: 세션의 embed_code가 유효하지만 요청과 다름
         const sessionEmbedMismatch = sessionEmbed && sessionEmbed !== embedCode;
-        // Case 3: resolved chat의 embed_code가 빈 문자열 (손상된 데이터)
-        const resolvedEmbedEmpty = resolvedEmbed === '';
-        // Case 4: resolved chat의 embed_code가 유효하지만 요청과 다름
-        const resolvedEmbedMismatch = resolvedEmbed && resolvedEmbed !== embedCode;
+        // Case 3: resolved chat의 embed_code가 non-null이고 요청과 다름 (템플릿 불일치)
+        const resolvedEmbedMismatch = resolvedEmbedCode !== null && resolvedEmbedCode !== embedCode;
         
-        if (sessionEmbedEmpty || sessionEmbedMismatch || resolvedEmbedEmpty || resolvedEmbedMismatch) {
-          const mismatchType = sessionEmbedEmpty ? 'empty_session' : (resolvedEmbedEmpty ? 'empty_resolved' : (sessionEmbedMismatch ? 'session' : 'resolved'));
-          console.log(`[🚨 V62.0 TRACE_ID=${traceId}] 409_EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${sessionEmbed ?? 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbed || '(empty)'} | mismatchType=${mismatchType}`);
+        if (sessionEmbedEmpty || sessionEmbedMismatch || resolvedEmbedMismatch) {
+          const mismatchType = sessionEmbedEmpty ? 'empty_session' : (resolvedEmbedMismatch ? 'resolved_nonmatch' : 'session');
+          console.log(`[🚨 V62.0 TRACE_ID=${traceId}] 409_EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${sessionEmbed ?? 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode ?? '(null)'} | mismatchType=${mismatchType}`);
           
           return res.status(409).json({
             code: 'EMBED_SESSION_MISMATCH',
@@ -6272,7 +6270,7 @@ export async function setupDocumentFix(app: Express) {
             sessionEmbedCode: sessionEmbed || null,
             sessionGroupChatId: guestSessionInfo.groupChatId,
             resolvedGroupChatId: groupChatId,
-            resolvedEmbedCode: resolvedEmbed || null,
+            resolvedEmbedCode: resolvedEmbedCode,
             mismatchType,
             traceId
           });
@@ -6450,22 +6448,21 @@ export async function setupDocumentFix(app: Express) {
       
       // 🔍 V62.0 BLOCK A: POST 요청 정밀 진단 로그
       const resolvedGroupChat = await storage.getGroupChat(groupChatId);
-      const resolvedEmbedCode = resolvedGroupChat?.embedCode || '';
+      const resolvedEmbedCode = resolvedGroupChat?.embedCode ?? null; // NULL 유지 (클론은 NULL이 정상)
       console.log(`[🔍 V62.0 TRACE_ID=${traceId}] POST_RESOLVE | requestedEmbedCode=${embedCode} | guestToken=${!!guestToken} | guestSessionId=${guestSessionInfo.id || 'N/A'} | guestSession.embed_code=${guestSessionInfo.embed_code || 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId || 'N/A'} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode} | resolveMethod=${resolveMethod}`);
       
-      // 🛡️ V62.0 BLOCK B: POST 요청 Hybrid Resolve & 409 차단 (빈 문자열도 mismatch로 처리)
+      // 🛡️ V62.0 BLOCK B: POST 요청 Hybrid Resolve & 409 차단
+      // 클론은 embed_code = NULL이 정상이므로 NULL 허용, non-null mismatch는 차단
       if (guestToken && resolveMethod === 'guestSession') {
         const sessionEmbed = guestSessionInfo.embed_code;
-        const resolvedEmbed = resolvedEmbedCode;
         
         const sessionEmbedEmpty = sessionEmbed === '';
         const sessionEmbedMismatch = sessionEmbed && sessionEmbed !== embedCode;
-        const resolvedEmbedEmpty = resolvedEmbed === '';
-        const resolvedEmbedMismatch = resolvedEmbed && resolvedEmbed !== embedCode;
+        const resolvedEmbedMismatch = resolvedEmbedCode !== null && resolvedEmbedCode !== embedCode;
         
-        if (sessionEmbedEmpty || sessionEmbedMismatch || resolvedEmbedEmpty || resolvedEmbedMismatch) {
-          const mismatchType = sessionEmbedEmpty ? 'empty_session' : (resolvedEmbedEmpty ? 'empty_resolved' : (sessionEmbedMismatch ? 'session' : 'resolved'));
-          console.log(`[🚨 V62.0 TRACE_ID=${traceId}] POST_409_EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${sessionEmbed ?? 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbed || '(empty)'} | mismatchType=${mismatchType}`);
+        if (sessionEmbedEmpty || sessionEmbedMismatch || resolvedEmbedMismatch) {
+          const mismatchType = sessionEmbedEmpty ? 'empty_session' : (resolvedEmbedMismatch ? 'resolved_nonmatch' : 'session');
+          console.log(`[🚨 V62.0 TRACE_ID=${traceId}] POST_409_EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${sessionEmbed ?? 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode ?? '(null)'} | mismatchType=${mismatchType}`);
           
           return res.status(409).json({
             code: 'EMBED_SESSION_MISMATCH',
@@ -6474,7 +6471,7 @@ export async function setupDocumentFix(app: Express) {
             sessionEmbedCode: sessionEmbed || null,
             sessionGroupChatId: guestSessionInfo.groupChatId,
             resolvedGroupChatId: groupChatId,
-            resolvedEmbedCode: resolvedEmbed || null,
+            resolvedEmbedCode: resolvedEmbedCode,
             mismatchType,
             traceId
           });
@@ -15787,20 +15784,15 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         }
       } else {
         // 템플릿 채팅방 → 새로운 채팅방 생성
-        // 🛡️ V62.0 BLOCK C: embedCode 빈 문자열 방지 - 반드시 템플릿의 embedCode 상속
-        const inheritedEmbedCode = embedCode || templateChat.embedCode;
-        if (!inheritedEmbedCode) {
-          console.log('[🚨 V62.0 BLOCK C] embedCode 누락 - 클론 생성 거부:', { embedCode, templateEmbedCode: templateChat.embedCode });
-          return res.status(400).json({ message: 'embedCode가 필요합니다.' });
-        }
-        
+        // 🛡️ V62.0 BLOCK C (수정): 클론은 embed_code = NULL 유지 (unique constraint)
+        // guest_sessions.embed_code로 검증하므로 클론에 embedCode 불필요
         targetGroupChat = await storage.createGroupChat({
           title: `${templateChat.title || 'CallNAsk'} - ${new Date().toLocaleString('ko-KR')}`,
           description: templateChat.description,
           createdBy: 'guest',
           callnaskEnabled: true,
           embedEnabled: false, // 새로 만든 채팅방은 embed 비활성화
-          embedCode: inheritedEmbedCode, // 🛡️ V62.0: 템플릿의 embedCode 상속
+          embedCode: null, // 🛡️ V62.0: 클론은 NULL (unique constraint + session으로 검증)
           allowedDomains: templateChat.allowedDomains,
           callnaskConfig: templateChat.callnaskConfig,
           // 🎯 CallNAsk는 무조건 Gemini 2.5 Flash 사용 (사용자 요구사항)
@@ -15809,7 +15801,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
           temperature: templateChat.temperature ?? 0.35,
         });
         
-        console.log('[🆕 NEW ROOM] 새 채팅방 생성:', { id: targetGroupChat.id, title: targetGroupChat.title, embedCode: inheritedEmbedCode });
+        console.log('[🆕 NEW ROOM] 새 채팅방 생성:', { id: targetGroupChat.id, title: targetGroupChat.title, templateEmbedCode: embedCode });
       }
       
       // 5. User-Agent 파싱
