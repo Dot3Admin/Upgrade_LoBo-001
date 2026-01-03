@@ -89,3 +89,17 @@ The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database sch
 ### DB 정합성 상태 (2026-01-03 확인)
 - group_chats: 빈문자열 embed_code 0개 ✅
 - guest_sessions: 모두 valid embed_code ✅
+
+## V66.2 SSE forceConnect Fix (2026-01-03)
+
+### 문제
+Watch 스크립트가 서버에서 생성되었지만 클라이언트에 전달되지 않는 문제 발생. 원인: CallNAsk 경로에서 SSE 연결이 설정되지 않음.
+
+### 해결책
+1. **useSSE.ts**: `forceConnect` 파라미터 추가, `isGuestEmbedPath` 확장 (`/api/embed/`, `/embed/` 포함)
+2. **App.tsx**: `isCallNAskOrEmbedPath` 체크 추가, wouter location과 window.location 모두 확인
+3. **연결 조건**: `isAuthenticated || isGuestEmbedPath || forceConnect`
+
+### 검증 완료
+- 브라우저 로그: `[🎬 WATCH] script received` 확인
+- SSE 이벤트 수신 및 chatId 필터링 정상 작동
