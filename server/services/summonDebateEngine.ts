@@ -3037,6 +3037,213 @@ ${logicalFlowInstructions}
   return prompts[language] || prompts.en;
 }
 
+// ============================================================
+// 🛡️ BLOCK 4: Strong-Claim 필터 (서버 검증 로깅)
+// ============================================================
+
+const CLAIM_POLICY = {
+  direct_statement_patterns: [
+    'said', 'stated', 'announced', 'denied', 'confirmed', 'apologized',
+    '발표', '입장', '해명', '부인', '인정', '사과', '밝혔', '전했', '말했'
+  ],
+  strong_fact_patterns: [
+    'dating', 'relationship', 'broke up', 'secretly met', 'married', 'divorced',
+    '열애', '사귄', '커플', '동거', '목격', '증거', '확정', '결혼', '이혼', '사실혼'
+  ],
+  rewrite_templates: {
+    unattributed_direct_statement: {
+      ko: '현재 확인된 공식 발언은 없습니다. (추정/미확인)',
+      en: 'No verified official statement is confirmed. (Unverified)',
+      ja: '現在確認された公式発言はありません。(推定/未確認)'
+    },
+    unattributed_strong_fact: {
+      ko: '이 부분은 근거가 부족해 확인할 수 없습니다.',
+      en: 'This part cannot be verified due to insufficient evidence.',
+      ja: 'この部分は根拠が不足しており確認できません。'
+    },
+    stance_lock_compliance: {
+      ko: '확인되지 않은 내용이라 말씀드릴 수 없습니다. 공식 입장이 나오면 그때 공유하겠습니다.',
+      en: "I can't comment on unverified claims. If there is an official update, it will be shared then.",
+      ja: '未確認の内容なのでお話しできません。公式見解が出たらその時に共有します。'
+    }
+  },
+  confidence_cap: 0.35
+};
+
+interface WatchScriptTurn {
+  turn: number;
+  speaker: {
+    entity_id: string;
+    display_name: string;
+    role_type: string;
+  };
+  text: string;
+  meta: {
+    stance_tag?: string;
+    claim_tags?: string[];
+    evidence_source_ids?: string[];
+    confidence?: number;
+  };
+  timing_plan?: any;
+}
+
+/**
+ * 🛡️ V59.2: Strong-Claim 필터 - 증거 없는 강한 주장 필터링
+ * - Rule 1: direct_statement + evidence 없음 → 불확실한 표현으로 재작성
+ * - Rule 2: grounded_fact + strong_fact_patterns + evidence 없음 → 불확실한 표현으로 재작성
+ * - Rule 3: INVOLVED_ENTITY + stance_lock(deny/no_comment/unknown) + strong_fact_patterns → stance compliant로 재작성
+ */
+export function applyStrongClaimFilter(
+  turns: WatchScriptTurn[],
+  entityStances: StanceExtractorResult | null,
+  language: 'ko' | 'en' | 'ja',
+  traceId: string
+): WatchScriptTurn[] {
+  console.log(`[🛡️ WATCH][GUARD] TRACE_ID=${traceId} Starting Strong-Claim Filter on ${turns.length} turns`);
+  
+  // Entity stance lock 맵 생성
+  const stanceLockMap = new Map<string, StanceType>();
+  if (entityStances) {
+    entityStances.entity_stances.forEach(es => {
+      stanceLockMap.set(es.entity_id, es.stance);
+      stanceLockMap.set(es.entity_name.toLowerCase(), es.stance);
+    });
+  }
+  
+  let rewriteCount = 0;
+  
+  const filteredTurns = turns.map(turn => {
+    const claimTags = turn.meta?.claim_tags || [];
+    const evidenceSourceIds = turn.meta?.evidence_source_ids || [];
+    const roleType = turn.speaker?.role_type || '';
+    const text = turn.text || '';
+    
+    // 패턴 매칭 헬퍼
+    const containsDirectStatementPattern = CLAIM_POLICY.direct_statement_patterns.some(p => 
+      text.toLowerCase().includes(p.toLowerCase())
+    );
+    const containsStrongFactPattern = CLAIM_POLICY.strong_fact_patterns.some(p => 
+      text.toLowerCase().includes(p.toLowerCase())
+    );
+    
+    // Rule 1: Unattributed Direct Statement
+    if (claimTags.includes('direct_statement') && evidenceSourceIds.length === 0) {
+      console.log(`[🛡️ WATCH][GUARD] TRACE_ID=${traceId} rule=block_unattributed_direct_statement turn=${turn.turn} speaker=${turn.speaker?.entity_id} action=REWRITE`);
+      rewriteCount++;
+      return {
+        ...turn,
+        text: CLAIM_POLICY.rewrite_templates.unattributed_direct_statement[language],
+        meta: {
+          ...turn.meta,
+          confidence: CLAIM_POLICY.confidence_cap,
+          claim_tags: [...claimTags.filter(t => t !== 'direct_statement'), 'rewritten', 'rumor'],
+          rewrite_rule: 'block_unattributed_direct_statement'
+        }
+      };
+    }
+    
+    // Rule 2: Unattributed Strong Fact
+    if (claimTags.includes('grounded_fact') && containsStrongFactPattern && evidenceSourceIds.length === 0) {
+      console.log(`[🛡️ WATCH][GUARD] TRACE_ID=${traceId} rule=block_unattributed_strong_fact turn=${turn.turn} speaker=${turn.speaker?.entity_id} action=REWRITE`);
+      rewriteCount++;
+      return {
+        ...turn,
+        text: CLAIM_POLICY.rewrite_templates.unattributed_strong_fact[language],
+        meta: {
+          ...turn.meta,
+          confidence: CLAIM_POLICY.confidence_cap,
+          claim_tags: [...claimTags.filter(t => t !== 'grounded_fact'), 'rewritten', 'rumor'],
+          rewrite_rule: 'block_unattributed_strong_fact'
+        }
+      };
+    }
+    
+    // Rule 3: Stance Lock Enforcement for INVOLVED_ENTITY
+    if (roleType === 'INVOLVED_ENTITY' && containsStrongFactPattern) {
+      const entityId = turn.speaker?.entity_id || '';
+      const displayName = (turn.speaker?.display_name || '').toLowerCase();
+      const stanceLock = stanceLockMap.get(entityId) || stanceLockMap.get(displayName);
+      
+      if (stanceLock && ['deny', 'no_comment', 'unknown'].includes(stanceLock)) {
+        console.log(`[🛡️ WATCH][GUARD] TRACE_ID=${traceId} rule=enforce_stance_lock turn=${turn.turn} speaker=${entityId} stance=${stanceLock} action=REWRITE`);
+        rewriteCount++;
+        return {
+          ...turn,
+          text: CLAIM_POLICY.rewrite_templates.stance_lock_compliance[language],
+          meta: {
+            ...turn.meta,
+            stance_tag: stanceLock,
+            confidence: CLAIM_POLICY.confidence_cap,
+            claim_tags: [...claimTags.filter(t => !['grounded_fact', 'direct_statement'].includes(t)), 'rewritten', 'stance_compliant'],
+            rewrite_rule: 'enforce_stance_lock'
+          }
+        };
+      }
+    }
+    
+    // Rule 4: 증거 없는 direct_statement 패턴 감지 (claim_tags에 없어도)
+    if (containsDirectStatementPattern && evidenceSourceIds.length === 0 && !claimTags.includes('rumor') && !claimTags.includes('question')) {
+      // 패턴은 있지만 claim_tags가 제대로 설정되지 않은 경우 confidence 제한
+      const newConfidence = Math.min(turn.meta?.confidence || 0.5, CLAIM_POLICY.confidence_cap);
+      if (newConfidence < (turn.meta?.confidence || 0.5)) {
+        console.log(`[🛡️ WATCH][GUARD] TRACE_ID=${traceId} rule=pattern_confidence_cap turn=${turn.turn} speaker=${turn.speaker?.entity_id} action=CONFIDENCE_CAP`);
+        return {
+          ...turn,
+          meta: {
+            ...turn.meta,
+            confidence: newConfidence,
+            claim_tags: [...claimTags, 'confidence_capped']
+          }
+        };
+      }
+    }
+    
+    return turn;
+  });
+  
+  console.log(`[🛡️ WATCH][GUARD] TRACE_ID=${traceId} Filter Complete: ${rewriteCount}/${turns.length} turns rewritten`);
+  
+  return filteredTurns;
+}
+
+/**
+ * 🛡️ V59.2: watch_script 형식을 SummonDialogueTurn으로 변환
+ */
+export function convertWatchScriptToDialogueTurns(
+  watchScript: { turns: WatchScriptTurn[] },
+  language: 'ko' | 'en' | 'ja',
+  traceId: string
+): SummonDialogueTurn[] {
+  console.log(`[🎬 CONVERT] TRACE_ID=${traceId} Converting ${watchScript.turns?.length || 0} watch_script turns`);
+  
+  if (!watchScript.turns || watchScript.turns.length === 0) {
+    console.warn(`[🎬 CONVERT] TRACE_ID=${traceId} No turns to convert!`);
+    return [];
+  }
+  
+  return watchScript.turns.map((wt, idx) => {
+    const turnNum = wt.turn || (idx + 1);
+    const act = turnNum <= 10 ? 1 : turnNum <= 20 ? 2 : 3;
+    
+    return {
+      turn: turnNum,
+      speakerId: wt.speaker?.entity_id || `speaker_${idx}`,
+      speakerName: wt.speaker?.display_name || 'Unknown',
+      text: wt.text || '',
+      sourceIds: wt.meta?.evidence_source_ids || [],
+      act: act as 1 | 2 | 3,
+      beatType: 'normal',
+      messageType: 'TEXT' as const,
+      meta: {
+        ...wt.meta,
+        role_type: wt.speaker?.role_type,
+        timing_plan: wt.timing_plan,
+        traceId
+      }
+    };
+  });
+}
+
 /**
  * 🎬 V59.1: 정확히 30턴 보장 - 부족 시 백필, 초과 시 trim
  */
