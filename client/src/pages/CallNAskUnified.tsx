@@ -3115,10 +3115,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     resetChatMutation.mutate({ showToast: false });
   };
   
-  // 🛡️ V62.0 BLOCK E: 409 세션 불일치 복구 헬퍼
-  // 서버가 EMBED_SESSION_MISMATCH를 반환하면 handleGoHome을 재사용하여 전체 리셋
-  const handle409SessionMismatch = (errorData: { code?: string; mismatchType?: string; traceId?: string }) => {
-    console.error(`[🚨 V62.0 BLOCK E] 409 EMBED_SESSION_MISMATCH detected - mismatchType=${errorData.mismatchType}, traceId=${errorData.traceId}`);
+  // 🛡️ V62.1 BLOCK E: 409 세션 불일치 복구 헬퍼 (재시도 로직 포함)
+  // 서버가 EMBED_GROUPCHAT_MISMATCH를 반환하면 세션 갱신 후 1회 재시도, 실패 시 홈으로 이동
+  const retry409CountRef = useRef<number>(0);
+  const handle409SessionMismatch = async (errorData: { code?: string; mismatchType?: string; traceId?: string }) => {
+    console.error(`[🚨 V62.1 BLOCK E] 409 EMBED_GROUPCHAT_MISMATCH detected - mismatchType=${errorData.mismatchType}, traceId=${errorData.traceId}, retryCount=${retry409CountRef.current}`);
+    
+    // 최대 1회 재시도
+    if (retry409CountRef.current < 1) {
+      retry409CountRef.current += 1;
+      console.log(`[🔄 V62.1 BLOCK E] Attempting recovery - refreshing session (attempt ${retry409CountRef.current})`);
+      
+      try {
+        // 세션 갱신: 서버 리셋 API 호출
+        await resetChatMutation.mutateAsync({ showToast: false });
+        console.log(`[✅ V62.1 BLOCK E] Session refresh successful - retry will happen automatically via React Query`);
+        // React Query가 자동으로 메시지를 다시 가져옴
+        return;
+      } catch (refreshError) {
+        console.error(`[❌ V62.1 BLOCK E] Session refresh failed:`, refreshError);
+      }
+    }
+    
+    // 재시도 실패 또는 최대 횟수 초과: 홈으로 이동
+    retry409CountRef.current = 0; // 카운터 리셋
     
     // 토스트로 사용자에게 알림
     toast({
@@ -3129,7 +3149,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // handleGoHome 호출하여 전체 리셋 (groupChatId 초기화, Watch Mode 중단, 서버 리셋 포함)
     handleGoHome();
-    console.log(`[🛡️ V62.0 BLOCK E] Recovery complete via handleGoHome`);
+    console.log(`[🛡️ V62.1 BLOCK E] Recovery complete via handleGoHome after max retries`);
   };
   
   // ❤️ 좋아요 토글 함수 (낙관적 업데이트 + +1 애니메이션)
@@ -3353,11 +3373,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           'Cache-Control': 'no-cache'
         }
       });
-      // 🛡️ V62.0 BLOCK E: 409 세션 불일치 시 복구 플로우
+      // 🛡️ V62.1 BLOCK E: 409 세션 불일치 시 복구 플로우 (async 함수 호출)
       if (response.status === 409) {
         const errorData = await response.json();
-        if (errorData.code === 'EMBED_SESSION_MISMATCH') {
-          handle409SessionMismatch(errorData);
+        if (errorData.code === 'EMBED_GROUPCHAT_MISMATCH' || errorData.code === 'EMBED_SESSION_MISMATCH') {
+          await handle409SessionMismatch(errorData);
           return []; // 빈 배열 반환하여 메시지 추가 차단
         }
       }
@@ -4175,11 +4195,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           body: JSON.stringify({ content: syntheticQuestion }),
         });
         
-        // 🛡️ V62.0 BLOCK E: 409 세션 불일치 시 복구 플로우
+        // 🛡️ V62.1 BLOCK E: 409 세션 불일치 시 복구 플로우
         if (response.status === 409) {
           const errorData = await response.json();
-          if (errorData.code === 'EMBED_SESSION_MISMATCH') {
-            handle409SessionMismatch(errorData);
+          if (errorData.code === 'EMBED_GROUPCHAT_MISMATCH' || errorData.code === 'EMBED_SESSION_MISMATCH') {
+            await handle409SessionMismatch(errorData);
             return;
           }
         }
@@ -4757,11 +4777,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           body: JSON.stringify({ content }),
           signal: controller.signal,
         });
-        // 🛡️ V62.0 BLOCK E: 409 세션 불일치 시 복구 플로우
+        // 🛡️ V62.1 BLOCK E: 409 세션 불일치 시 복구 플로우
         if (response.status === 409) {
           const errorData = await response.json();
-          if (errorData.code === 'EMBED_SESSION_MISMATCH') {
-            handle409SessionMismatch(errorData);
+          if (errorData.code === 'EMBED_GROUPCHAT_MISMATCH' || errorData.code === 'EMBED_SESSION_MISMATCH') {
+            await handle409SessionMismatch(errorData);
             throw new Error('SESSION_MISMATCH'); // mutation 중단
           }
         }
@@ -4855,11 +4875,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId }),
           signal: controller.signal,
         });
-        // 🛡️ V62.0 BLOCK E: 409 세션 불일치 시 복구 플로우
+        // 🛡️ V62.1 BLOCK E: 409 세션 불일치 시 복구 플로우
         if (response.status === 409) {
           const errorData = await response.json();
-          if (errorData.code === 'EMBED_SESSION_MISMATCH') {
-            handle409SessionMismatch(errorData);
+          if (errorData.code === 'EMBED_GROUPCHAT_MISMATCH' || errorData.code === 'EMBED_SESSION_MISMATCH') {
+            await handle409SessionMismatch(errorData);
             throw new Error('SESSION_MISMATCH'); // mutation 중단
           }
         }

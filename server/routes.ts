@@ -6243,38 +6243,42 @@ export async function setupDocumentFix(app: Express) {
       const resolvedGroupChat = await storage.getGroupChat(groupChatId);
       const resolvedEmbedCode = resolvedGroupChat?.embedCode ?? null; // NULL 유지 (클론은 NULL이 정상)
       
-      // 🔍 V62.0 BLOCK A: 6개 항목 단일행 진단 로그
-      console.log(`[🔍 V62.0 TRACE_ID=${traceId}] EMBED_RESOLVE | requestedEmbedCode=${embedCode} | guestToken=${!!guestToken} | guestSessionId=${guestSessionInfo.id || 'N/A'} | guestSession.embed_code=${guestSessionInfo.embed_code || 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId || 'N/A'} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode} | resolveMethod=${resolveMethod}`);
+      // 🔍 V62.1: 템플릿 groupChatId 조회 (embedCode의 원본 템플릿)
+      const templateGroupChat = await storage.getGroupChatByEmbedCode(embedCode);
+      const requestedEmbedOwnerGc = templateGroupChat?.id || null;
       
-      // 🛡️ V62.0 BLOCK B: Hybrid Resolve & 409 차단
-      // guestToken이 있을 경우, 세션/resolved chat 검증
-      // 클론 채팅방은 embed_code = NULL이 정상이므로 NULL은 허용하지만 non-null mismatch는 차단
-      if (guestToken && resolveMethod === 'guestSession') {
-        const sessionEmbed = guestSessionInfo.embed_code; // undefined, '', 또는 유효값
-        
-        // Case 1: 세션의 embed_code가 빈 문자열 (손상된 세션)
+      // 🛡️ V62.1: Mismatch 계산 (세션 gc가 요청 embedCode의 템플릿과 다른 계열인지)
+      // 클론은 embed_code = NULL이므로, mismatch 조건:
+      // 1. 세션의 embed_code가 빈 문자열 (손상)
+      // 2. 세션의 embed_code가 유효하지만 요청과 다름
+      // 3. resolved chat의 embed_code가 non-null이고 요청과 다름
+      const sessionEmbed = guestSessionInfo.embed_code;
+      const mismatchDetected = guestToken && resolveMethod === 'guestSession' && (
+        sessionEmbed === '' || 
+        (sessionEmbed && sessionEmbed !== embedCode) ||
+        (resolvedEmbedCode !== null && resolvedEmbedCode !== embedCode)
+      );
+      
+      // 📋 V62.1 FINAL: 사용자 요청 로그 형식 - 5초 안에 원인 판정 가능
+      console.log(`[EMBED_MESSAGES_RESOLVE] embedCode=${embedCode} guestToken=${guestToken ? 'yes' : 'no'} guestSessionGc=${guestSessionInfo.groupChatId || 'null'} requestedEmbedOwnerGc=${requestedEmbedOwnerGc || 'null'} resolvedGc=${groupChatId} mismatch=${mismatchDetected} trace=${traceId}`);
+      
+      // 🛡️ V62.1 BLOCK B: Mismatch 감지 시 409 반환 (중복 계산 제거)
+      if (mismatchDetected) {
         const sessionEmbedEmpty = sessionEmbed === '';
-        // Case 2: 세션의 embed_code가 유효하지만 요청과 다름
-        const sessionEmbedMismatch = sessionEmbed && sessionEmbed !== embedCode;
-        // Case 3: resolved chat의 embed_code가 non-null이고 요청과 다름 (템플릿 불일치)
         const resolvedEmbedMismatch = resolvedEmbedCode !== null && resolvedEmbedCode !== embedCode;
+        const mismatchType = sessionEmbedEmpty ? 'empty_session' : (resolvedEmbedMismatch ? 'resolved_nonmatch' : 'session');
         
-        if (sessionEmbedEmpty || sessionEmbedMismatch || resolvedEmbedMismatch) {
-          const mismatchType = sessionEmbedEmpty ? 'empty_session' : (resolvedEmbedMismatch ? 'resolved_nonmatch' : 'session');
-          console.log(`[🚨 V62.0 TRACE_ID=${traceId}] 409_EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${sessionEmbed ?? 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode ?? '(null)'} | mismatchType=${mismatchType}`);
-          
-          return res.status(409).json({
-            code: 'EMBED_SESSION_MISMATCH',
-            message: '세션의 대화방과 요청한 embedCode가 일치하지 않습니다. 세션을 갱신해주세요.',
-            requestedEmbedCode: embedCode,
-            sessionEmbedCode: sessionEmbed || null,
-            sessionGroupChatId: guestSessionInfo.groupChatId,
-            resolvedGroupChatId: groupChatId,
-            resolvedEmbedCode: resolvedEmbedCode,
-            mismatchType,
-            traceId
-          });
-        }
+        console.log(`[EMBED_GROUPCHAT_MISMATCH] embedCode=${embedCode} guestSessionGc=${guestSessionInfo.groupChatId || 'null'} expectedEmbedCodeOrTemplateGc=${requestedEmbedOwnerGc} mismatchType=${mismatchType} trace=${traceId}`);
+        
+        return res.status(409).json({
+          code: 'EMBED_GROUPCHAT_MISMATCH',
+          embedCode,
+          guestSessionGc: guestSessionInfo.groupChatId || null,
+          expectedEmbedCodeOrTemplateGc: requestedEmbedOwnerGc,
+          resolvedGc: groupChatId,
+          mismatchType,
+          traceId
+        });
       }
 
       const messages = await storage.getGroupChatMessages(groupChatId);

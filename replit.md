@@ -62,3 +62,27 @@ The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database sch
 -   **Google News RSS Feeds**: For real-time news integration.
 -   **Google Custom Search API**: For search functionalities.
 -   **yahoo-finance2**: For real-time market data.
+
+## V62.1 대화방 격리 회귀 테스트
+
+### 테스트 시나리오 (대화방 섞임 방지)
+**시나리오**: A방에서 Watch 진행 중 → Home → 새 질문으로 B방 생성 → B방 메시지 확인 → A방으로 다시 진입
+
+**기대 결과**:
+- A에는 A만, B에는 B만 표시
+- 409는 정상 (복구 후 200)
+- 섞임 0
+
+### 서버 로그 형식 (EMBED_MESSAGES_RESOLVE)
+```
+[EMBED_MESSAGES_RESOLVE] embedCode=<req> guestToken=<yes/no> guestSessionGc=<id|null> requestedEmbedOwnerGc=<id|null> resolvedGc=<id> mismatch=<true/false> trace=<traceId>
+```
+
+### 409 복구 로직
+1. 서버가 `EMBED_GROUPCHAT_MISMATCH` 409 반환 시
+2. 클라이언트: 세션 갱신 API 1회 호출 → 재시도
+3. 재시도도 409면: 홈으로 이동 + 세션 초기화
+
+### DB 정합성 상태 (2026-01-03 확인)
+- group_chats: 빈문자열 embed_code 0개 ✅
+- guest_sessions: 모두 valid embed_code ✅
