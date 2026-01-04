@@ -9317,9 +9317,9 @@ export async function setupDocumentFix(app: Express) {
                   const relevanceCheckV2 = checkRelevance(question.trim(), watchFullCatalog, 10);
                   console.log(`[WATCH_RELEVANCE] traceId=${watchTraceId} relevant=${relevanceCheckV2.relevantCount}/15 threshold=10 passed=${relevanceCheckV2.isRelevant}`);
                   
-                  // 초기 4턴 구성
+                  // 🎯 V79.0: 초기 4턴 구성 - speakerLabel 우선 사용
                   const initialTurns = (debateScenario.turns || []).slice(0, 4).map((t: any) => ({
-                    name: t.name || 'Unknown',
+                    name: t.speakerLabel || t.name || 'Unknown',
                     message: t.message || t.content || ''
                   }));
                   
@@ -9338,44 +9338,52 @@ export async function setupDocumentFix(app: Express) {
                     return partialPatterns.some(p => p.test(normalized));
                   };
                   
-                  // 🎯 V68.1: debateScenario.cast를 우선 사용 (전체 캐스트 정보)
-                  // 기존: turns에서 unique speakers 추출 → 초기 4턴에만 등장한 2명만 추출됨
-                  // 수정: cast를 우선 사용하여 전체 캐스팅된 인물 활용
-                  // 🔧 V68.1.1: cast는 문자열 배열 (이름만) 또는 객체 배열일 수 있음
-                  const castPerspectives: Array<{name: string; role: string; dialogue: string}> = [];
-                  if (debateScenario.cast && Array.isArray(debateScenario.cast) && debateScenario.cast.length > 0) {
-                    for (const c of debateScenario.cast) {
-                      // 🔧 V68.1.1: cast가 문자열 배열인 경우 (extractedCast = turns.map(t => t.name))
-                      // 또는 객체 배열인 경우 모두 처리
-                      const name = typeof c === 'string' ? c : (c.name || c.displayName || 'Unknown');
-                      if (name && name !== 'Unknown' && !isInterventionRole(name)) {
-                        castPerspectives.push({
-                          name,
-                          role: typeof c === 'string' ? 'expert' : (c.title || c.role || 'expert'),
-                          dialogue: typeof c === 'string' ? '' : (c.position || c.stance || '')
-                        });
+                  // 🎯 V79.0: Generic name 감지 함수 (VERDICT v2 전용)
+                  const isGenericNameV79 = (name: string): boolean => {
+                    if (!name) return true;
+                    const normalized = name.trim().replace(/\s+/g, ' ');
+                    if (normalized === '' || normalized === 'Unknown') return true;
+                    const exactGeneric = new Set(['참여자', 'Participant', 'Speaker', '패널', '관계자', 'Unknown', '화자', 'Guest', '발언자']);
+                    if (exactGeneric.has(normalized)) return true;
+                    if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest|발언자)[\s\-_·.\d\w가-힣]*$/i.test(normalized)) return true;
+                    if (/^speaker[\s_\-]?[\da-z]+$/i.test(normalized)) return true;
+                    return false;
+                  };
+                  
+                  // 🎯 V79.0: VERDICT v2 turns에서 speakerLabel 우선 사용하여 speaker 추출
+                  // 핵심 변경: t.name 대신 t.speakerLabel을 우선 사용 (LLM이 생성한 좋은 라벨)
+                  const allTurns = debateScenario.turns || [];
+                  const seenSpeakerIds = new Set<string>();
+                  const turnsPerspectives: Array<{name: string; role: string; dialogue: string; speakerId: string}> = [];
+                  
+                  for (const t of allTurns) {
+                    // 🎯 V79.0: speakerLabel 우선, name 폴백, generic이면 role 사용
+                    let bestName = t.speakerLabel || t.name || 'Unknown';
+                    
+                    // generic name이면 role 기반으로 대체
+                    if (isGenericNameV79(bestName)) {
+                      const roleBasedName = t.speaker_title || t.role || t.speaker?.title || '';
+                      if (roleBasedName && !isGenericNameV79(roleBasedName)) {
+                        console.log(`[V79.0_LABEL_FIX] (VERDICT v2) Generic "${bestName}" → Role-based "${roleBasedName}"`);
+                        bestName = roleBasedName;
                       }
                     }
-                    console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) cast에서 추출: ${castPerspectives.length}명 [${castPerspectives.map(p => p.name).join(', ')}]`);
-                  }
-                  
-                  // cast가 없거나 부족하면 turns에서 추출 (폴백)
-                  const allTurns = debateScenario.turns || [];
-                  const seenSpeakers = new Set<string>(castPerspectives.map(p => p.name));
-                  const turnsPerspectives: Array<{name: string; role: string; dialogue: string}> = [...castPerspectives];
-                  for (const t of allTurns) {
-                    const name = t.name || 'Unknown';
+                    
+                    const speakerId = t.speakerId || bestName.replace(/\s+/g, '_').toLowerCase();
+                    
                     // 🎯 V67.3: intervention 역할 제외
-                    if (!seenSpeakers.has(name) && !isInterventionRole(name)) {
-                      seenSpeakers.add(name);
+                    if (!seenSpeakerIds.has(speakerId) && !isInterventionRole(bestName) && !isGenericNameV79(bestName)) {
+                      seenSpeakerIds.add(speakerId);
                       turnsPerspectives.push({
-                        name,
+                        name: bestName,
                         role: t.speaker_title || t.role || 'expert',
-                        dialogue: t.message || t.content || ''
+                        dialogue: t.message || t.content || '',
+                        speakerId
                       });
                     }
                   }
-                  console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) 최종 perspectives: ${turnsPerspectives.length}명 [${turnsPerspectives.map(p => p.name).join(', ')}] (cast=${castPerspectives.length}, turns_added=${turnsPerspectives.length - castPerspectives.length})`);
+                  
+                  console.log(`[🎯 V79.0 SPEAKER_SYNC] (VERDICT v2) turns에서 추출: ${turnsPerspectives.length}명 [${turnsPerspectives.map(p => p.name).join(', ')}]`);
                   
                   const rawWatchPerspectives = fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0
                     ? fixedMetadata.hookPerspectives
