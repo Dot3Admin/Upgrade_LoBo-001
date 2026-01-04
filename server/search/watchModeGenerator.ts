@@ -2160,6 +2160,11 @@ export interface Perspective {
   basis?: string;
   linkedReceiptIds?: number[];
   slotId?: string;
+  // 🎯 V74.0: Unified speakerId (searchClient.ts에서 미리 주입)
+  speakerId?: string;
+  // 🎯 V74.0: searchClient.ts 호환 필드
+  stance?: string;
+  supportive_indices?: number[];
 }
 
 export interface WatchModeInput {
@@ -2317,17 +2322,22 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   ).join('\n');
   
   // Build speaker list with full labels
+  // 🎯 V74.0c: speakerId가 미리 주입되어 있으면 우선 사용 (ID 통합)
   const baseSpeakerList = input.perspectives.slice(0, 12).map(p => {
     const name = p.name || 'Unknown';
     const role = p.role || '';
     const fullLabel = role ? `${name} (${role})` : name;
+    // 🎯 V74.0c: 제공된 speakerId 우선 사용, 없으면 생성
+    const speakerId = p.speakerId || name.replace(/\s+/g, '_').toLowerCase();
+    // 🎯 V74.0d: basis가 없으면 stance + role 조합으로 폴백
+    const basisText = p.basis || (p.stance ? `${role} - ${p.stance}` : role);
     return {
-      id: name.replace(/\s+/g, '_').toLowerCase(),
+      id: speakerId,
       label: fullLabel,
       shortName: name,
       role: role,
-      basis: p.basis || '',
-      linkedReceiptIds: p.linkedReceiptIds || [],
+      basis: basisText,
+      linkedReceiptIds: p.linkedReceiptIds || p.supportive_indices?.map(i => i + 1) || [],
       isExpert: false,  // 🎯 V68.4: 전문가 역할 플래그
       entranceTrigger: null as string | null,  // 합류 조건
       mission: null as string | null  // 역할 미션

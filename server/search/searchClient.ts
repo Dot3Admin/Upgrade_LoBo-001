@@ -3153,6 +3153,7 @@ export async function generateCompositeQuery(topic: string, agentName?: string):
 
 /**
  * 관점 인물 데이터 타입
+ * 🎯 V74.0: watchModeGenerator.ts와 데이터 규격 통일
  */
 export interface Perspective {
   name: string;
@@ -3163,6 +3164,10 @@ export interface Perspective {
   color?: string;
   dialogue?: string; // 1인칭 반박 대사 (시나리오 작가 모드)
   isActive?: boolean; // 🎯 V10.7: 실제 발언자(true) vs 대기자(false) 구분
+  // 🎯 V74.0: Unified Perspective Interface - watchModeGenerator.ts와 호환
+  speakerId?: string; // name.replace(/\s+/g, '_').toLowerCase()로 미리 생성
+  basis?: string; // stance를 basis로 매핑하여 입장 근거 제공
+  linkedReceiptIds?: number[]; // 관련 검색 결과 인덱스
 }
 
 /**
@@ -3607,12 +3612,44 @@ JSON 응답:`;
     // 🎯 V10.9: 모든 perspectives에 isActive=true 기본 설정
     // (perspectives API 호출 시: 모든 인물이 활성화됨)
     // (VERDICT 토론 시: activeSpeakers 기반으로 별도 설정)
-    const perspectivesWithActive = limitedPerspectives.map(p => ({
-      ...p,
-      isActive: p.isActive !== undefined ? p.isActive : true
-    }));
+    // 🎯 V74.0: speakerId, basis, linkedReceiptIds 주입 (Unified Perspective Interface)
+    const perspectivesWithActive = limitedPerspectives.map((p, idx) => {
+      // 🎯 V74.0a: basis = 검색 결과 snippet에서 실제 근거 추출
+      // supportive_indices를 사용하여 해당 인물에게 유리한 검색 결과의 snippet 결합
+      let extractedBasis = '';
+      if (p.supportive_indices && p.supportive_indices.length > 0 && searchResults.length > 0) {
+        // 검색 결과에서 해당 인물의 supportive_indices에 해당하는 snippet 추출
+        const supportiveSnippets = p.supportive_indices
+          .slice(0, 2) // 최대 2개 snippet
+          .map(i => searchResults[i]?.snippet || searchResults[i]?.text || '')
+          .filter(s => s.length > 0)
+          .map(s => s.slice(0, 80).replace(/\n/g, ' ').trim());
+        extractedBasis = supportiveSnippets.join(' | ');
+      }
+      // 폴백: dialogue가 있으면 사용, 없으면 stance + role 조합
+      if (!extractedBasis) {
+        extractedBasis = p.dialogue 
+          ? p.dialogue.slice(0, 120).replace(/\n/g, ' ').trim()
+          : `${p.role} - ${p.stance}`;
+      }
+      
+      // 🎯 V74.0b: supportive_indices(0-based)를 catalogId(1-based)로 변환
+      const catalogIds = (p.supportive_indices || []).map(i => i + 1);
+      
+      return {
+        ...p,
+        isActive: p.isActive !== undefined ? p.isActive : true,
+        // 🎯 V74.0: 화자 ID 미리 생성 (watchModeGenerator.ts와 동일 로직)
+        speakerId: p.name.replace(/\s+/g, '_').toLowerCase(),
+        // 🎯 V74.0a: 실제 입장 근거 텍스트 (검색 결과 snippet 기반)
+        basis: extractedBasis,
+        // 🎯 V74.0b: 1-based catalog IDs (FullCatalog receipt ID와 정렬)
+        linkedReceiptIds: catalogIds
+      };
+    });
     
-    console.log(`[🎭 역할 캐스팅 완료] ${perspectivesWithActive.length}명 추출 (V10.9 isActive 적용):`, perspectivesWithActive.map(p => p.name).join(', '));
+    console.log(`[🎭 역할 캐스팅 완료] ${perspectivesWithActive.length}명 추출 (V74.0 Unified Interface):`, 
+      perspectivesWithActive.map(p => `${p.name}(id=${p.speakerId}, basis=${p.basis?.slice(0, 40)}...)`).join(', '));
     
     return perspectivesWithActive;
     
