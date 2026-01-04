@@ -2736,13 +2736,12 @@ JSON 오브젝트만 출력 (배열 아님!):`;
         }
       }
       
-      // If speakerLabel is invalid, force from speakerList lookup
-      if (!validSpeakerLabels.has(validSpeakerLabel)) {
-        const correctLabel = speakerIdToLabel.get(validSpeakerId);
-        if (correctLabel) {
-          console.log(`[WATCH] TRACE=${traceId} LABEL_FIX: Turn ${idx} forcing label "${correctLabel}" instead of LLM's "${validSpeakerLabel}"`);
-          validSpeakerLabel = correctLabel;
-        }
+      // 🎯 V67.3.2: speakerLabel을 항상 speakerId에서 강제로 가져옴 (LLM 환각 방지)
+      // 기존 로직: validSpeakerLabels에 없으면만 수정 → 변경: 항상 강제 수정
+      const correctLabelFromId = speakerIdToLabel.get(validSpeakerId);
+      if (correctLabelFromId && correctLabelFromId !== validSpeakerLabel) {
+        console.log(`[WATCH] TRACE=${traceId} LABEL_FIX: Turn ${idx} forcing label "${correctLabelFromId}" instead of LLM's "${validSpeakerLabel}"`);
+        validSpeakerLabel = correctLabelFromId;
       }
       
       // 🎯 Strip role prefixes from text (예: "변호사: ", "전문가: ", "A씨: ")
