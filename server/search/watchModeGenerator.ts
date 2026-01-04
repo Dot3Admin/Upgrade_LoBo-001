@@ -426,22 +426,27 @@ export function createBeatPlan(manifest: CastManifest, totalTurns: number = 30):
 }
 
 /**
- * 🎯 V80.0c Cast Manifest 생성 (개선)
- * - 모든 perspectives를 포함 (6명 제한 제거)
- * - 최소 2명 보장 (주연)
- * - 최대 조연 4명 제한 (대화 품질 유지)
+ * 🎯 V80.0d Cast Manifest 생성 (엄격한 형태 검증)
+ * 
+ * 형태 계약:
+ * - 정확히 2명의 주연 (leads)
+ * - 0~4명의 조연 (supports) - Beat Plan entrances [7,13,19,25]와 일치
+ * 
+ * 검증:
+ * - perspectives < 2: 오류 throw
+ * - supports > 4: 4명으로 trim (Beat Plan 용량 제한)
  */
 export function buildCastManifest(
   perspectives: Perspective[],
   language: 'ko' | 'en' | 'ja',
   topic: string
 ): CastManifest {
-  // 🎯 V80.0c: 최소 2명 검증
+  // 🎯 V80.0d: 엄격한 최소 요구사항 검증 (fail-fast)
   if (perspectives.length < 2) {
-    console.warn(`[V80.0c_WARN] perspectives ${perspectives.length}명 - 최소 2명 필요, 그대로 진행`);
+    throw new Error(`[V80.0d_FAIL] Cast Manifest requires minimum 2 perspectives, got ${perspectives.length}`);
   }
   
-  // 🎯 V80.0c: 모든 perspectives를 멤버로 변환 (slice 제거)
+  // 모든 perspectives를 멤버로 변환
   const allMembers: CastManifestMember[] = perspectives.map(p => ({
     speakerId: p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase(),
     name: p.name,
@@ -450,13 +455,19 @@ export function buildCastManifest(
     type: 'lead' as const
   }));
   
-  // 처음 2명은 주연 (최소 보장)
+  // 🎯 V80.0d: 정확히 2명의 주연
   const leads = allMembers.slice(0, 2).map(m => ({ ...m, type: 'lead' as const }));
   
-  // 나머지는 모두 조연 (제한 없음 - 대신 조연 4명까지만 Beat Plan에서 입장 스케줄)
-  const supports = allMembers.slice(2).map(m => ({ ...m, type: 'support' as const }));
+  // 🎯 V80.0d: 조연은 최대 4명까지만 (Beat Plan ENTRANCE_TURNS = [7,13,19,25]와 일치)
+  const MAX_SUPPORTS = 4;
+  const rawSupports = allMembers.slice(2);
+  const supports = rawSupports.slice(0, MAX_SUPPORTS).map(m => ({ ...m, type: 'support' as const }));
   
-  console.log(`[V80.0c_BUILD] total=${allMembers.length} leads=${leads.length} supports=${supports.length}`);
+  if (rawSupports.length > MAX_SUPPORTS) {
+    console.log(`[V80.0d_TRIM] supports trimmed from ${rawSupports.length} to ${MAX_SUPPORTS} (Beat Plan capacity)`);
+  }
+  
+  console.log(`[V80.0d_BUILD] leads=${leads.length} supports=${supports.length} (max=${MAX_SUPPORTS})`);
   
   return {
     language,
@@ -541,9 +552,11 @@ export function generateSpeakerSequence(
       candidates = activeSpeakers;
     }
     
-    // 🎯 V68.2: 합류 직후 턴은 새 합류자가 말하도록 강제
-    if (ENTRANCE_TURNS.includes(turnNum) && entranceLog.length > 0) {
-      const justJoined = reserveCast[reserveIndex - 1];
+    // 🎯 V80.0d: 합류 직후 턴은 새 합류자가 말하도록 강제
+    // 조건: (1) 현재 턴이 entrance turn이고 (2) 이번 턴에 실제로 누군가 합류함 (entranceLog 마지막 항목 확인)
+    const lastEntrance = entranceLog[entranceLog.length - 1];
+    if (lastEntrance && lastEntrance.startsWith(`Turn${turnNum}:`)) {
+      const justJoined = lastEntrance.split(':')[1];
       if (justJoined && candidates.includes(justJoined)) {
         candidates = [justJoined]; // 합류자 강제 발언
       }
