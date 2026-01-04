@@ -1647,6 +1647,9 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
     console.log(`[WATCH] TRACE=${traceId} StanceCast applied, speakerList now ${speakerList.length}`);
   }
   
+  // 🎯 CP1-LOG1: SPEAKERLIST_INIT (체크포인트 1 필수 로그)
+  console.log(`[WATCH_CP1] TRACE=${traceId} SPEAKERLIST_INIT size=${speakerList.length} ids=[${speakerList.map(s => s.id).join(',')}]`);
+  
   // ========== V64.1 DOSSIER-BASED PROMPT ==========
   // 🎯 Dossier에서 허용 엔티티 추출
   const allowedEntityList = [
@@ -1812,6 +1815,10 @@ JSON 배열만 출력:`;
     
     const rawTurns = JSON.parse(jsonMatch[0]) as any[];
     
+    // 🎯 CP1-LOG2: RAW_TURNS (체크포인트 1 필수 로그)
+    const rawUniqueSpeakers = [...new Set(rawTurns.map(t => t.speakerId || 'undefined'))];
+    console.log(`[WATCH_CP1] TRACE=${traceId} RAW_TURNS n=${rawTurns.length} UNIQUE_SPEAKERS_RAW=${rawUniqueSpeakers.length} speakers=[${rawUniqueSpeakers.join(',')}]`);
+    
     // Validate and transform turns
     const validCatalogIds = new Set(input.fullCatalog.map(c => c.id));
     const validSpeakerIds = new Set(speakerList.map(s => s.id));
@@ -1822,6 +1829,11 @@ JSON 배열만 출력:`;
     const validSpeakerLabels = new Set(speakerList.map(s => s.label));
     
     // 🎯 Filter out turns with invalid speakerIds (변호사, 전문가 등 제3자 제거)
+    // 🎯 CP1-LOG3: 추적 변수
+    let cp1Dropped = 0;
+    let cp1Remapped = 0;
+    const cp1InvalidSpeakerTurns: number[] = [];
+    
     const filteredRawTurns = rawTurns.filter((t, idx) => {
       const sid = t.speakerId || '';
       const slabel = t.speakerLabel || '';
@@ -1830,15 +1842,19 @@ JSON 배열만 출력:`;
       if (sid && !validSpeakerIds.has(sid)) {
         // Try to find by speakerLabel fallback
         if (slabel && speakerLabelToId.has(slabel)) {
+          cp1Remapped++;
           return true; // speakerLabel is valid, we'll fix speakerId later
         }
+        cp1Dropped++;
+        cp1InvalidSpeakerTurns.push(idx);
         console.log(`[WATCH] TRACE=${traceId} INVALID_SPEAKER: Removing turn ${idx} with speakerId="${sid}", speakerLabel="${slabel}" (not in perspectives)`);
         return false;
       }
       return true;
     });
     
-    console.log(`[WATCH] TRACE=${traceId} SPEAKER_FILTER: ${rawTurns.length} -> ${filteredRawTurns.length} turns (removed ${rawTurns.length - filteredRawTurns.length} invalid speakers)`);
+    // 🎯 CP1-LOG3: SPEAKER_FILTER (체크포인트 1 필수 로그)
+    console.log(`[WATCH_CP1] TRACE=${traceId} SPEAKER_FILTER dropped=${cp1Dropped} remapped=${cp1Remapped} invalidSpeakerTurns=[${cp1InvalidSpeakerTurns.join(',')}]`);
     
     const turns: WatchModeTurn[] = filteredRawTurns.slice(0, 34).map((t, idx) => {
       const linkedIds = Array.isArray(t.linkedReceiptIds) 
@@ -1940,6 +1956,20 @@ JSON 배열만 출력:`;
     // 🎯 V64.0: Speaker Rotation Enforcement (2명 3턴 연속 금지, 5번째 화자 12턴 이내)
     validatedTurns = enforceSpeakerRotation(validatedTurns, speakerList, traceId);
     
+    // 🎯 CP1-LOG4: POST_ROTATION (체크포인트 1 필수 로그)
+    const postRotationUniqueSpeakers = new Set(validatedTurns.map(t => t.speakerId)).size;
+    let maxConsecutiveSameSpeaker = 1;
+    let currentConsecutive = 1;
+    for (let i = 1; i < validatedTurns.length; i++) {
+      if (validatedTurns[i].speakerId === validatedTurns[i - 1].speakerId) {
+        currentConsecutive++;
+        maxConsecutiveSameSpeaker = Math.max(maxConsecutiveSameSpeaker, currentConsecutive);
+      } else {
+        currentConsecutive = 1;
+      }
+    }
+    console.log(`[WATCH_CP1] TRACE=${traceId} POST_ROTATION uniqueSpeakers=${postRotationUniqueSpeakers} maxConsecutiveSameSpeaker=${maxConsecutiveSameSpeaker}`);
+    
     // 🎯 V59.1: 드라마 비트 대사 품질 검증 및 재생성
     validatedTurns = await enhanceDramaBeatDialogue(validatedTurns, input, speakerList, localeStyle, traceId);
     
@@ -1968,6 +1998,10 @@ JSON 배열만 출력:`;
     
     // 🎯 V66.1: Strong-Claim Validator 적용
     const validationResult = validateWatchTurns(validatedTurns, dossier, traceId);
+    
+    // 🎯 CP1-LOG5: STRONGCLAIM (체크포인트 1 필수 로그)
+    const cp1Flagged = (validationResult.fictionTurnIndices?.length || 0) + validationResult.bannedPatternHits + validationResult.newEntityViolations;
+    console.log(`[WATCH_CP1] TRACE=${traceId} STRONGCLAIM flagged=${cp1Flagged} rewritten=0 insertedInterventions=pending`);
     
     // 🎯 V66.1: 실패 시 실시간 개입 (재생성 대신 FactChecker/Host 강제 소환)
     let insertedInterventionCount = 0;
@@ -2036,6 +2070,22 @@ JSON 배열만 출력:`;
     
     // Generate beats summary (for logging/debugging)
     const beats = analyzeBeats(validatedTurns, speakerList);
+    
+    // 🎯 CP1-LOG5 UPDATE: STRONGCLAIM 최종 (insertedInterventions 업데이트)
+    console.log(`[WATCH_CP1] TRACE=${traceId} STRONGCLAIM_FINAL flagged=${cp1Flagged} insertedInterventions=${insertedInterventionCount}`);
+    
+    // 🎯 CP1-LOG6: BEAT_STATS (체크포인트 1 필수 로그)
+    const evidenceBeats = beats.filter(b => b.type === 'evidence').length;
+    const frameShifts = validatedTurns.filter(t => t.stateDelta?.frameShift && t.stateDelta.frameShift !== 'none').length;
+    const seenSpeakers = new Set<string>();
+    let newEntrances = 0;
+    for (const t of validatedTurns) {
+      if (!seenSpeakers.has(t.speakerId)) {
+        if (seenSpeakers.size > 0) newEntrances++;
+        seenSpeakers.add(t.speakerId);
+      }
+    }
+    console.log(`[WATCH_CP1] TRACE=${traceId} BEAT_STATS evidenceBeats=${evidenceBeats} frameShifts=${frameShifts} newEntrances=${newEntrances}`);
     
     // Count catalog-backed turns
     const catalogBackedCount = validatedTurns.filter(t => t.linkedReceiptIds.length > 0).length;
