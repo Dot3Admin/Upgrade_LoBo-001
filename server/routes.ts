@@ -6980,11 +6980,40 @@ export async function setupDocumentFix(app: Express) {
                   const rawFinalTurns = processedWatch?.turns ?? watchScript.turns ?? [];
                   const debugInfo = processedWatch?.debug ?? { watchApplied: true, speakers: 0, turns: finalTotalTurns, pipelineStages: [] };
                   
+                  // 🎯 V75.0: 스크립트에서 사용된 실제 speakerLabel 추출 (역동기화)
+                  // LLM이 스크립트에서 사용한 이름이 perspectives와 다를 수 있음
+                  // 스크립트의 speakerId→speakerLabel 매핑을 추출하여 우선 사용
+                  const scriptLabelMap: Record<string, string> = {};
+                  
+                  // 🎯 V75.0c: generic label 패턴 (정규화 + regex로 모든 변형 포함)
+                  const isGenericLabel = (label: string): boolean => {
+                    if (!label) return true;
+                    const normalized = label.trim().replace(/\s+/g, ' ');
+                    if (normalized === '') return true;
+                    // 정확한 일치
+                    const exactGeneric = new Set(['참여자', 'Participant', 'Speaker', '패널', '관계자', 'Unknown', '화자', 'Guest']);
+                    if (exactGeneric.has(normalized)) return true;
+                    // 패턴 매칭: "패널 1", "참여자12", "Speaker 11", "화자A1" 등 모든 suffix
+                    if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest)[\s\-_.0-9A-Za-z]*$/i.test(normalized)) return true;
+                    // 역할 템플릿: "speaker_a", "speaker_b", "speaker_1" 등
+                    if (/^speaker[\s_\-]?[a-z0-9]+$/i.test(normalized)) return true;
+                    return false;
+                  };
+                  
+                  for (const t of rawFinalTurns) {
+                    if (t.speakerId && t.speakerLabel && !isGenericLabel(t.speakerLabel)) {
+                      // 첫 번째로 나온 non-generic label만 저장 (일관성)
+                      if (!scriptLabelMap[t.speakerId]) {
+                        scriptLabelMap[t.speakerId] = t.speakerLabel.trim();
+                      }
+                    }
+                  }
+                  console.log(`[V75.0_SCRIPT_LABEL_EXTRACT] scriptLabels=${Object.keys(scriptLabelMap).length} samples=[${Object.entries(scriptLabelMap).slice(0, 3).map(([k,v]) => `${k}:${v}`).join(', ')}]`);
+                  
                   // 🎯 딜레이 비활성화 플래그 적용 (모든 턴)
                   const { applyWatchDelay, WATCH_DELAY_DISABLED } = await import('./search/watchModeGenerator');
                   
-                  // 🎯 V67.3.3: speakerLabel 최종 검증 - speakerId에서 올바른 한국어 label 추출
-                  // intervention 역할(host, fact 등)이 그대로 노출되지 않도록 강제 수정
+                  // 🎯 V67.3.3 + V75.0: speakerLabel 최종 검증 - 스크립트 이름 우선, perspectives 폴백
                   const speakerIdToLabelMap: Record<string, string> = {
                     'host_진행자': '진행자',
                     'factchecker_팩트체커': '팩트체커',
@@ -6997,16 +7026,22 @@ export async function setupDocumentFix(app: Express) {
                     'speaker_e': '여론 대표 (E)'
                   };
                   
-                  // 🎯 V74.0: watchPerspectives에서 동적 speakerId→label 맵 구축
-                  // perspectives의 실제 화자들(캐시 우드, 루크 그로멘 등)을 맵에 추가
-                  // V74.0: speakerId가 미리 주입되어 있으면 직접 사용, 없으면 생성
+                  // 🎯 V75.0: 스크립트에서 추출한 실제 이름 먼저 적용 (최우선)
+                  for (const [speakerId, label] of Object.entries(scriptLabelMap)) {
+                    speakerIdToLabelMap[speakerId] = label;
+                  }
+                  
+                  // 🎯 V74.0: watchPerspectives에서 보완 (스크립트에 없는 화자만)
                   for (const p of watchPerspectives) {
-                    if (p.name) {
+                    if (p.name && !isGenericLabel(p.name)) {
                       const speakerId = p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase();
-                      speakerIdToLabelMap[speakerId] = p.name;
+                      // 스크립트에서 이미 추출한 레이블이 없을 때만 perspectives 이름 사용
+                      if (!speakerIdToLabelMap[speakerId]) {
+                        speakerIdToLabelMap[speakerId] = p.name.trim();
+                      }
                     }
                   }
-                  console.log(`[V74.0_UNIFIED_LABEL_MAP] perspectives=${watchPerspectives.length} mapSize=${Object.keys(speakerIdToLabelMap).length}`);
+                  console.log(`[V75.0_UNIFIED_LABEL_MAP] scriptLabels=${Object.keys(scriptLabelMap).length} perspectives=${watchPerspectives.length} finalMapSize=${Object.keys(speakerIdToLabelMap).length}`);
                   
                   const finalTurns = rawFinalTurns.map((t: any) => {
                     let correctedLabel = t.speakerLabel || '';
@@ -9445,11 +9480,34 @@ export async function setupDocumentFix(app: Express) {
                   const rawFinalTurnsV2 = processedWatch?.turns ?? watchScript.turns ?? [];
                   const debugInfo = processedWatch?.debug ?? { watchApplied: true, speakers: 0, turns: finalTotalTurns, pipelineStages: [] };
                   
+                  // 🎯 V75.0: 스크립트에서 사용된 실제 speakerLabel 추출 (역동기화) (VERDICT v2)
+                  const scriptLabelMapV2: Record<string, string> = {};
+                  
+                  // 🎯 V75.0c: generic label 패턴 (정규화 + regex로 모든 변형 포함) (VERDICT v2)
+                  const isGenericLabelV2 = (label: string): boolean => {
+                    if (!label) return true;
+                    const normalized = label.trim().replace(/\s+/g, ' ');
+                    if (normalized === '') return true;
+                    const exactGeneric = new Set(['참여자', 'Participant', 'Speaker', '패널', '관계자', 'Unknown', '화자', 'Guest']);
+                    if (exactGeneric.has(normalized)) return true;
+                    if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest)[\s\-_.0-9A-Za-z]*$/i.test(normalized)) return true;
+                    if (/^speaker[\s_\-]?[a-z0-9]+$/i.test(normalized)) return true;
+                    return false;
+                  };
+                  
+                  for (const t of rawFinalTurnsV2) {
+                    if (t.speakerId && t.speakerLabel && !isGenericLabelV2(t.speakerLabel)) {
+                      if (!scriptLabelMapV2[t.speakerId]) {
+                        scriptLabelMapV2[t.speakerId] = t.speakerLabel.trim();
+                      }
+                    }
+                  }
+                  console.log(`[V75.0_SCRIPT_LABEL_EXTRACT] (VERDICT v2) scriptLabels=${Object.keys(scriptLabelMapV2).length} samples=[${Object.entries(scriptLabelMapV2).slice(0, 3).map(([k,v]) => `${k}:${v}`).join(', ')}]`);
+                  
                   // 🎯 딜레이 비활성화 플래그 적용 (VERDICT v2)
                   const { applyWatchDelay, WATCH_DELAY_DISABLED } = await import('./search/watchModeGenerator');
                   
-                  // 🎯 V67.3.3: speakerLabel 최종 검증 - speakerId에서 올바른 한국어 label 추출
-                  // intervention 역할(host, fact 등)이 그대로 노출되지 않도록 강제 수정
+                  // 🎯 V67.3.3 + V75.0: speakerLabel 최종 검증 - 스크립트 이름 우선, perspectives 폴백
                   const speakerIdToLabelMap: Record<string, string> = {
                     'host_진행자': '진행자',
                     'factchecker_팩트체커': '팩트체커',
@@ -9462,15 +9520,21 @@ export async function setupDocumentFix(app: Express) {
                     'speaker_e': '여론 대표 (E)'
                   };
                   
-                  // 🎯 V74.0: watchPerspectives에서 동적 speakerId→label 맵 구축 (VERDICT v2)
-                  // V74.0: speakerId가 미리 주입되어 있으면 직접 사용, 없으면 생성
+                  // 🎯 V75.0: 스크립트에서 추출한 실제 이름 먼저 적용 (최우선)
+                  for (const [speakerId, label] of Object.entries(scriptLabelMapV2)) {
+                    speakerIdToLabelMap[speakerId] = label;
+                  }
+                  
+                  // 🎯 V74.0: watchPerspectives에서 보완 (스크립트에 없는 화자만)
                   for (const p of watchPerspectives) {
-                    if (p.name) {
+                    if (p.name && !isGenericLabelV2(p.name)) {
                       const speakerId = p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase();
-                      speakerIdToLabelMap[speakerId] = p.name;
+                      if (!speakerIdToLabelMap[speakerId]) {
+                        speakerIdToLabelMap[speakerId] = p.name.trim();
+                      }
                     }
                   }
-                  console.log(`[V74.0_UNIFIED_LABEL_MAP] (VERDICT v2) perspectives=${watchPerspectives.length} mapSize=${Object.keys(speakerIdToLabelMap).length}`);
+                  console.log(`[V75.0_UNIFIED_LABEL_MAP] (VERDICT v2) scriptLabels=${Object.keys(scriptLabelMapV2).length} perspectives=${watchPerspectives.length} finalMapSize=${Object.keys(speakerIdToLabelMap).length}`);
                   
                   const finalTurns = rawFinalTurnsV2.map((t: any) => {
                     let correctedLabel = t.speakerLabel || '';
