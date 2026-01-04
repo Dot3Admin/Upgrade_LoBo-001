@@ -8654,9 +8654,19 @@ export async function setupDocumentFix(app: Express) {
                   console.log(`[🎭 V58.2] LLM suggestion_chips 사용: ${suggestionChipsData.length}개`);
                 } else if (debateScenario.turns?.length > 0) {
                   // 🎯 V58.2 Fallback: turns에서 화자 추출하여 suggestion_chips 생성
+                  // 🎯 V67.3: Intervention 역할 필터링 (host, fact 등 중재자 역할 제외)
+                  // 🔧 V67.3.1: 대소문자, 공백, 변형 모두 처리하는 강화된 필터
+                  const isInterventionRoleChips = (name: string): boolean => {
+                    const normalized = name.toLowerCase().replace(/[\s_-]/g, '').trim();
+                    const exactMatches = ['host', 'fact', 'factchecker', 'h', 'f', 'c', '진행자', '팩트체커', '사회자', 'mc', 'anchor', 'moderator'];
+                    if (exactMatches.includes(normalized)) return true;
+                    const partialPatterns = [/^host/, /^fact/, /checker$/, /진행/, /팩트/, /사회/, /moderator/, /anchor/, /intervention/];
+                    return partialPatterns.some(p => p.test(normalized));
+                  };
+                  
                   const seenNames = new Set<string>();
                   suggestionChipsData = debateScenario.turns
-                    .filter((t: any) => t.name && !seenNames.has(t.name) && (seenNames.add(t.name), true))
+                    .filter((t: any) => t.name && !seenNames.has(t.name) && !isInterventionRoleChips(t.name) && (seenNames.add(t.name), true))
                     .map((t: any) => ({
                       name: t.name,
                       title: t.title || t.role || '',
@@ -8665,7 +8675,7 @@ export async function setupDocumentFix(app: Express) {
                       action: 'more_info',
                       isParticipant: true
                     }));
-                  console.log(`[🎭 V58.2] Fallback: turns에서 ${suggestionChipsData.length}개 화자 추출`);
+                  console.log(`[🎭 V58.2] Fallback: turns에서 ${suggestionChipsData.length}개 화자 추출 (V67.3: intervention 제외)`);
                 }
               }
               
@@ -9153,12 +9163,25 @@ export async function setupDocumentFix(app: Express) {
                   // 🎯 V67.2: Hook Perspectives 우선 사용 (Speaker Sync - VERDICT v2)
                   // DB에 저장된 hookPerspectives가 있으면 그것을 사용, 없으면 debateScenario.turns에서 모든 unique speakers 추출
                   // 🔧 FIX: .slice(0, 4) 제거 → 전체 turns에서 unique speakers 추출
+                  // 🎯 V67.3: Intervention 역할 필터링 (host, fact 등 중재자 역할 제외)
+                  // 🔧 V67.3.1: 대소문자, 공백, 변형 모두 처리하는 강화된 필터
+                  const isInterventionRole = (name: string): boolean => {
+                    const normalized = name.toLowerCase().replace(/[\s_-]/g, '').trim();
+                    // 정확히 매칭되는 패턴
+                    const exactMatches = ['host', 'fact', 'factchecker', 'h', 'f', 'c', '진행자', '팩트체커', '사회자', 'mc', 'anchor', 'moderator'];
+                    if (exactMatches.includes(normalized)) return true;
+                    // 부분 매칭 패턴 (intervention 관련 키워드 포함)
+                    const partialPatterns = [/^host/, /^fact/, /checker$/, /진행/, /팩트/, /사회/, /moderator/, /anchor/, /intervention/];
+                    return partialPatterns.some(p => p.test(normalized));
+                  };
+                  
                   const allTurns = debateScenario.turns || [];
                   const seenSpeakers = new Set<string>();
                   const turnsPerspectives: Array<{name: string; role: string; dialogue: string}> = [];
                   for (const t of allTurns) {
                     const name = t.name || 'Unknown';
-                    if (!seenSpeakers.has(name)) {
+                    // 🎯 V67.3: intervention 역할 제외
+                    if (!seenSpeakers.has(name) && !isInterventionRole(name)) {
                       seenSpeakers.add(name);
                       turnsPerspectives.push({
                         name,
@@ -9167,7 +9190,7 @@ export async function setupDocumentFix(app: Express) {
                       });
                     }
                   }
-                  console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) turns에서 추출된 unique speakers: ${turnsPerspectives.length}명 [${turnsPerspectives.map(p => p.name).join(', ')}]`);
+                  console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) turns에서 추출된 unique speakers (intervention 제외): ${turnsPerspectives.length}명 [${turnsPerspectives.map(p => p.name).join(', ')}]`);
                   
                   const watchPerspectives = fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0
                     ? fixedMetadata.hookPerspectives
