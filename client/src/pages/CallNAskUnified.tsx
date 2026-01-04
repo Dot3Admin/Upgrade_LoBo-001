@@ -447,17 +447,48 @@ const transformChildrenWithCitations = (children: ReactNode, fullCatalog: Array<
             />
           );
         } else {
-          // 🎯 V57.0 GATE 3.4: 인덱스 폴백 제거, 회색 배지로 표시
-          console.warn(`[⚠️ V57.0] Citation [${citationNumber}] not found in fullCatalog (length=${fullCatalog.length})`);
-          parts.push(
-            <span
-              key={`cite-legacy-${childIndex}-${match.index}`}
-              className="inline-flex items-center justify-center w-4 h-4 text-[9px] font-normal bg-slate-600/30 text-slate-500 rounded-sm ml-0.5 align-super cursor-not-allowed"
-              title={`Citation [${citationNumber}] - source not found`}
-            >
-              {citationNumber}
-            </span>
-          );
+          // 🎯 V67.0: 인덱스 기반 폴백 - fullCatalog 순서로 검색 (ID 불일치 시)
+          const fallbackSource = fullCatalog[citationNumber - 1]; // 1-based index
+          
+          if (fallbackSource) {
+            // 인덱스 기반 폴백 성공 - 클릭 가능한 동그라미 배지
+            parts.push(
+              <CitationBadge 
+                key={`cite-fallback-${childIndex}-${match.index}`} 
+                number={citationNumber} 
+                chunk={fallbackSource as SourceChunk} 
+              />
+            );
+          } else {
+            // 🎯 V67.0: 검색 기반 폴백 - 구글 검색 링크로 동그라미 배지 생성
+            console.warn(`[⚠️ V67.0] Citation [${citationNumber}] not found, using search fallback`);
+            const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(`citation ${citationNumber}`)}`;
+            parts.push(
+              <Popover key={`cite-search-${childIndex}-${match.index}`}>
+                <PopoverTrigger asChild>
+                  <button
+                    className="inline-flex items-center justify-center w-4 h-4 text-[9px] font-normal rounded-full transition-colors ml-0.5 align-super cursor-pointer bg-blue-600/50 text-blue-300 hover:bg-blue-500/60"
+                    data-testid={`citation-fallback-${citationNumber}`}
+                    title={`Citation ${citationNumber}`}
+                  >
+                    {citationNumber}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-64 p-2 bg-slate-900 border-slate-700">
+                  <p className="text-xs text-slate-400">인용 #{citationNumber}</p>
+                  <a 
+                    href={searchUrl} 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="text-xs text-blue-400 hover:underline flex items-center gap-1 mt-1"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    관련 자료 검색
+                  </a>
+                </PopoverContent>
+              </Popover>
+            );
+          }
         }
         
         lastIndex = match.index + match[0].length;
