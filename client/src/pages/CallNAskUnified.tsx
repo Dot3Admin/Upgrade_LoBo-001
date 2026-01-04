@@ -1043,8 +1043,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const groupChatId = localGroupChatId ?? initialGroupChatId;
   
   // SSE 연결 (forceConnect=true: 인증 없이도 /callnask 경로에서 연결)
-  // 🎯 V67.0: SSE 연결 상태를 받아서 폴링 제어
-  const { isConnected: isSSEConnected } = useSSE(false, undefined, window.location.pathname, groupChatId, true);
+  useSSE(false, undefined, window.location.pathname, groupChatId, true);
   
   // 🎯 Step 154: groupChatId ref (queryFn closure stale 방지)
   const groupChatIdRef = useRef(groupChatId);
@@ -1579,17 +1578,36 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }, [embedCode]);
   
   // 🎯 Step 225: 초기 대화 객관적 요약 SSE 이벤트 수신 리스너
-  // 🚫 V67.0: objective_summary UI 패널 비활성화 - Watch 모드에서 불필요한 패널 표시 방지
   useEffect(() => {
     const handleObjectiveSummary = (e: CustomEvent<{
       status: string;
       groupChatId: number;
       summary?: string;
     }>) => {
-      // 🚫 V67.0 핫픽스: objective_summary 이벤트 완전 무시 (UI 패널 표시 방지)
-      if (e.detail.status === 'objective_summary') {
-        console.log(`[🚫 V67.0] objective_summary 이벤트 무시 (UI 비활성화)`);
+      // 'objective_summary' 상태 이벤트만 처리
+      if (e.detail.status !== 'objective_summary') return;
+      
+      const eventGroupChatId = Number(e.detail.groupChatId);
+      const currentGroupChatId = Number(groupChatIdRef.current);
+      
+      // 🛡️ V60.5 FIX: currentGroupChatId가 없으면 이벤트 detail을 큐에 저장
+      if (!currentGroupChatId) {
+        console.log(`[📋 Step 225] Queuing objective_summary - groupChatId not initialized`);
+        watchModeEventQueueRef.current.push({ ...e.detail });
         return;
+      }
+      
+      // 다른 대화방의 이벤트는 무시
+      if (eventGroupChatId && eventGroupChatId !== currentGroupChatId) {
+        console.log(`[📋 Step 225] Skipping objective_summary for different groupChat: event=${eventGroupChatId}, current=${currentGroupChatId}`);
+        return;
+      }
+      
+      // 🔒 방어 코드: 빈 문자열/공백 무시
+      const trimmedSummary = e.detail.summary?.trim();
+      if (trimmedSummary && trimmedSummary.length > 0) {
+        console.log(`[📋 Step 225] Received objective summary: "${trimmedSummary.substring(0, 50)}..."`);
+        setObjectiveSummary(trimmedSummary);
       }
     };
     
@@ -3379,9 +3397,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     queryKey: messagesQueryKey,
     // 🔥 Step 125: HOME 모드에서는 쿼리 비활성화 - refetch로 인한 메시지 중첩 방지
     enabled: !!guestToken && viewMode === 'CHAT',
-    // 🎯 V67.0: SSE 연결 시 폴링 중지 - 이중 업데이트로 인한 중복/순서 꼬임 방지
-    // SSE가 끊기면 폴링 재개 (fallback)
-    refetchInterval: (viewMode === 'CHAT' && !isSSEConnected) ? 3000 : false,
+    refetchInterval: viewMode === 'CHAT' ? 3000 : false,
     // 🛡️ Step 126: 캐시된 빈 배열을 3초간 신선하게 유지
     // handleGoHome에서 setQueryData로 빈 배열 설정 후 DELETE 완료 전까지 서버 요청 방지
     staleTime: 3000,

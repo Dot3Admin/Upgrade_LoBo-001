@@ -6920,9 +6920,8 @@ export async function setupDocumentFix(app: Express) {
                     return;
                   }
                   
-                  // 🚫 V67.0: objective_summary 브로드캐스트 비활성화 (UI 패널 표시 방지)
-                  // 환경변수 ENABLE_OBJECTIVE_SUMMARY=true 로 활성화 가능
-                  if (watchScript.objectiveSummary && process.env.ENABLE_OBJECTIVE_SUMMARY === 'true') {
+                  // 🎯 V60.5: Watch Mode objective_summary 브로드캐스트 (논쟁 배경 설명)
+                  if (watchScript.objectiveSummary) {
                     console.log(`[📋 V60.5 Watch] Broadcasting objective summary: "${watchScript.objectiveSummary.substring(0, 50)}..."`);
                     broadcastGroupChatStatus(fixedGroupChatId, 'objective_summary', {
                       summary: watchScript.objectiveSummary,
@@ -8304,35 +8303,6 @@ export async function setupDocumentFix(app: Express) {
           const debateElapsed = Date.now() - debateStartTime;
           console.log(`[✅ Non-Streaming] 토론 시나리오 생성 완료 - ${debateScenario.turns?.length || 0}턴 (${debateElapsed}ms, retries: ${retryCount})`)
           
-          // 🎯 V67.1 FIX: Phase 1에서 생성된 anchorTeaser를 debateScenario에 할당
-          // 논쟁 배경이 SSE로 브로드캐스트되지 않던 버그 수정
-          if (anchorTeaser?.summary) {
-            debateScenario.anchorTeaser = anchorTeaser.summary;
-            console.log(`[🎯 V67.1] anchorTeaser 할당 완료: "${anchorTeaser.summary.substring(0, 50)}..."`);
-            
-            // 🎯 V67.2: HTTP Fallback 지원 - DB에 즉시 저장 (SSE 실패 시 대비)
-            // NOTE: fullCatalog/sourcesCatalog는 이 시점에서 아직 없을 수 있으므로 anchorTeaser만 저장
-            try {
-              const currentMeta = (groupChat.metadata as any) || {};
-              const metadataUpdate: Record<string, any> = {
-                ...currentMeta,
-                anchorTeaser: anchorTeaser.summary
-              };
-              // fullCatalog가 존재할 때만 업데이트 (기존 데이터 보존)
-              if (debateScenario.fullCatalog && debateScenario.fullCatalog.length > 0) {
-                metadataUpdate.fullCatalog = debateScenario.fullCatalog;
-              }
-              // sourcesCatalog가 존재할 때만 업데이트 (기존 데이터 보존)
-              if (debateScenario.sourcesCatalog && debateScenario.sourcesCatalog.length > 0) {
-                metadataUpdate.sourcesCatalog = debateScenario.sourcesCatalog;
-              }
-              await storage.updateGroupChat(groupChat.id, { metadata: metadataUpdate });
-              console.log(`[🎯 V67.2] anchorTeaser saved to DB immediately (HTTP fallback support)`);
-            } catch (metaSaveError) {
-              console.warn(`[⚠️ V67.2] Failed to save anchorTeaser to DB:`, metaSaveError);
-            }
-          }
-          
           // 🔒 CONTEXT_ISOLATION: CAST 검증 로그 - 첫 2명 화자 확인 (컨텍스트 오염 여부 증명)
           const castNames = debateScenario.turns?.slice(0, 2).map((t: any) => t.name).filter(Boolean) || [];
           console.log(`[🔒 CONTEXT_ISOLATION] CAST=[${castNames.join(', ')}] INITIAL_DEBATE=${isInitialDebate} QUESTION="${contextualQuestion.slice(0, 50)}..."`);
@@ -9004,9 +8974,8 @@ export async function setupDocumentFix(app: Express) {
           
           console.log(`[🎭 VERDICT v2] 전체 완료: ${debateScenario.turns.length}턴, Authority: ${debateScenario.analysis?.identified_authority}`);
           
-          // 🚫 V67.0: objective_summary 브로드캐스트 비활성화 (UI 패널 표시 방지)
-          // 환경변수 ENABLE_OBJECTIVE_SUMMARY=true 로 활성화 가능
-          if (debateScenario.objectiveSummary && process.env.ENABLE_OBJECTIVE_SUMMARY === 'true') {
+          // 🎯 Step 225: 초기 대화 모드 객관적 요약 SSE 전달
+          if (debateScenario.objectiveSummary) {
             console.log(`[📋 Step 225] Broadcasting objective summary: "${debateScenario.objectiveSummary.substring(0, 50)}..."`);
             broadcastGroupChatStatus(groupChat.id, 'objective_summary', {
               summary: debateScenario.objectiveSummary,
@@ -9224,9 +9193,8 @@ export async function setupDocumentFix(app: Express) {
                     return;
                   }
                   
-                  // 🚫 V67.0: objective_summary 브로드캐스트 비활성화 (UI 패널 표시 방지)
-                  // 환경변수 ENABLE_OBJECTIVE_SUMMARY=true 로 활성화 가능
-                  if (watchScript.objectiveSummary && process.env.ENABLE_OBJECTIVE_SUMMARY === 'true') {
+                  // 🎯 V60.5: Watch Mode objective_summary 브로드캐스트 (논쟁 배경 설명)
+                  if (watchScript.objectiveSummary) {
                     console.log(`[📋 V60.5 Watch] Broadcasting objective summary: "${watchScript.objectiveSummary.substring(0, 50)}..."`);
                     broadcastGroupChatStatus(fixedGroupChatId, 'objective_summary', {
                       summary: watchScript.objectiveSummary,

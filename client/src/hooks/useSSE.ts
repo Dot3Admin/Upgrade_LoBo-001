@@ -1,4 +1,4 @@
-import { useEffect, useRef, useReducer, useState, useCallback } from 'react';
+import { useEffect, useRef, useReducer } from 'react';
 import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { cleanAgentName, isValidAgentName } from '@/utils/streamParser';
@@ -56,9 +56,6 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
   const sequenceCounterRef = useRef<number>(0);
   const currentUserIdRef = useRef<string | undefined>(currentUserId);
   const activeGroupChatIdRef = useRef<number | null | undefined>(activeGroupChatId);
-  
-  // 🎯 V67.0: SSE 연결 상태 추적 (폴링 제어용)
-  const [isConnected, setIsConnected] = useState(false);
   
   // Update refs when values change (but don't trigger reconnection)
   currentUserIdRef.current = currentUserId;
@@ -125,7 +122,6 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
 
     eventSource.onopen = () => {
       console.log('[🔗 SSE OPENED] Connection established for real-time updates');
-      setIsConnected(true);
     };
 
     eventSource.onmessage = (event) => {
@@ -136,12 +132,6 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
         // 🎯 추천 질문 전용 로그 (파란색 큰 글씨)
         if (data.type === 'suggested_questions') {
           console.log("%c[🎯 SUGGESTED QUESTIONS ARRIVED]", "color: blue; font-size: 16px; font-weight: bold;", data);
-        }
-        
-        // 🎯 V67.2: anchor_teaser 전용 로그 (초록색 큰 글씨)
-        if (data.type === 'group_chat_status' && data.status === 'anchor_teaser') {
-          console.log("%c[📋 V67.2 SSE ANCHOR_TEASER RECEIVED]", "color: green; font-size: 16px; font-weight: bold;", 
-            `groupChatId=${data.groupChatId}, anchorTeaser=${data.anchorTeaser?.substring(0, 50)}...`);
         }
         
         if (data.type === 'agent_update') {
@@ -370,9 +360,6 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           
           console.log(`[✅ CHAT LIST ONLY] 메시지 목록은 SSE로만 업데이트 - 깜빡임 방지`);
         } else if (data.type === 'group_chat_status') {
-          // 🎯 V67.2: 모든 group_chat_status 이벤트 수신 로그 (필터링 전)
-          console.log(`[📡 V67.2 SSE STATUS RAW] status=${data.status}, groupChatId=${data.groupChatId}, hasAnchorTeaser=${!!data.anchorTeaser}`);
-          
           // 🚫 페이지 이동 시 상태 이벤트 무시
           const currentPath = window.location.pathname;
           // 🎯 통합 모드 지원: activeGroupChatIdRef가 있으면 우선 사용
@@ -504,10 +491,8 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       // ReadyState: 0 = CONNECTING, 1 = OPEN, 2 = CLOSED
       if (eventSource.readyState === EventSource.CLOSED) {
         console.error('[❌ SSE ERROR] 연결이 서버에 의해 닫혔습니다');
-        setIsConnected(false);
       } else if (eventSource.readyState === EventSource.CONNECTING) {
         console.error('[❌ SSE ERROR] 재연결 시도 중...');
-        setIsConnected(false);
       }
     };
 
@@ -517,7 +502,6 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
         console.log('[🛑 SSE] EventSource 연결 종료 중...');
         eventSourceRef.current.close();
         eventSourceRef.current = null;
-        setIsConnected(false);
         console.log('[✅ SSE] 연결 종료 완료');
       }
       dispatch({ type: 'CLEAR_ALL' });
@@ -580,7 +564,4 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       }
     }
   }, [messageState, queryClient]);
-  
-  // 🎯 V67.0: SSE 연결 상태 반환 (폴링 제어용)
-  return { isConnected };
 }
