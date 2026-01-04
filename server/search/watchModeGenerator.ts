@@ -348,6 +348,101 @@ export function logSourceStats(stats: SourceStats, traceId: string): void {
   console.log(`[WATCH_SOURCE_STATS] traceId=${traceId} total=${stats.total} filtered=${stats.filtered} removed=${stats.removed} trustTiers=[high:${stats.trustTierDistribution.high},medium:${stats.trustTierDistribution.medium},low:${stats.trustTierDistribution.low}] topDomains=[${topDomainsStr}]`);
 }
 
+// ========== V67.0: SPEAKER SEQUENCE LOCK ==========
+/**
+ * 🎯 V67.0: 화자 순서 사전 결정 (LLM에게 선택권 없음)
+ * 
+ * 규칙:
+ * 1. 30턴 고정
+ * 2. 연속 2턴 같은 화자 금지
+ * 3. 첫 12턴 내 최소 5명 등장
+ * 4. 3막 구조 반영 (1~10: 점화, 11~22: 격화, 23~30: 클라이맥스)
+ */
+export interface SpeakerSequence {
+  sequence: string[];  // ["S1", "S2", "S4", "S1", "S3", ...]
+  distribution: Record<string, number>;  // { "S1": 8, "S2": 7, ... }
+}
+
+export function generateSpeakerSequence(
+  speakerIds: string[],
+  totalTurns: number = 30,
+  traceId: string
+): SpeakerSequence {
+  if (speakerIds.length < 4) {
+    throw new Error(`[SPEAKER_SEQ] TRACE=${traceId} 최소 4명 필요, 현재: ${speakerIds.length}`);
+  }
+  
+  const sequence: string[] = [];
+  const distribution: Record<string, number> = {};
+  speakerIds.forEach(id => distribution[id] = 0);
+  
+  // 3막 구조 정의
+  const ACT1_END = 10;
+  const ACT2_END = 22;
+  
+  // 첫 12턴: 모든 화자 최소 1회씩 등장 보장
+  const shuffledForIntro = [...speakerIds].sort(() => Math.random() - 0.5);
+  
+  for (let i = 0; i < totalTurns; i++) {
+    let candidates: string[];
+    
+    // 연속 발언 금지
+    const lastSpeaker = sequence[sequence.length - 1];
+    const availableSpeakers = speakerIds.filter(id => id !== lastSpeaker);
+    
+    if (i < 5) {
+      // 첫 5턴: 서로 다른 5명 무조건 등장
+      candidates = shuffledForIntro.filter(id => !sequence.includes(id));
+      if (candidates.length === 0) {
+        candidates = availableSpeakers;
+      }
+    } else if (i < 12) {
+      // 6~12턴: 아직 미등장 화자 우선
+      const unspoken = speakerIds.filter(id => distribution[id] === 0);
+      if (unspoken.length > 0 && !unspoken.includes(lastSpeaker)) {
+        candidates = unspoken;
+      } else {
+        candidates = availableSpeakers;
+      }
+    } else if (i >= ACT2_END) {
+      // 3막 (23~30): 주요 화자 집중 (발언 많은 상위 3명)
+      const top3 = Object.entries(distribution)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([id]) => id)
+        .filter(id => id !== lastSpeaker);
+      candidates = top3.length > 0 ? top3 : availableSpeakers;
+    } else {
+      // 2막 (11~22): 균등 분배
+      const minCount = Math.min(...Object.values(distribution));
+      const leastSpoken = speakerIds.filter(id => distribution[id] === minCount && id !== lastSpeaker);
+      candidates = leastSpoken.length > 0 ? leastSpoken : availableSpeakers;
+    }
+    
+    // 랜덤 선택
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    sequence.push(chosen);
+    distribution[chosen]++;
+  }
+  
+  // 검증: 첫 12턴 내 5명 이상
+  const first12Unique = new Set(sequence.slice(0, 12)).size;
+  if (first12Unique < 5) {
+    console.log(`[SPEAKER_SEQ] TRACE=${traceId} WARNING first12Unique=${first12Unique} < 5`);
+  }
+  
+  console.log(`[SPEAKER_SEQ] TRACE=${traceId} generated totalTurns=${totalTurns} uniqueSpeakers=${Object.keys(distribution).length} first12Unique=${first12Unique} distribution=${JSON.stringify(distribution)}`);
+  
+  return { sequence, distribution };
+}
+
+/**
+ * 🎯 V67.0: 프롬프트용 화자 순서 문자열 생성
+ */
+export function formatSpeakerSequenceForPrompt(sequence: string[]): string {
+  return sequence.map((id, i) => `Turn ${i + 1}: ${id}`).join('\n');
+}
+
 /**
  * 🎯 CP1: 관련성 검사 (질문과 catalog 매칭)
  */
@@ -1376,8 +1471,8 @@ RULES:
         { role: 'user', parts: [{ text: userPrompt }] }
       ],
       generationConfig: {
-        temperature: 0.7,
-        topP: 0.9,
+        temperature: 0.45,  // 🎯 V67.0: Dossier 준수 우선 (창의성 < 정확성)
+        topP: 0.85,
         maxOutputTokens: 2000
       }
     });
@@ -1464,6 +1559,7 @@ export interface Block3Output {
 
 /**
  * Block 3 대사 생성 - LLM은 메시지만, 타이핑 연출은 서버가 자동
+ * 🎯 V67.0: 화자 순서 서버 사전 결정 (LLM 선택권 없음)
  */
 export async function generateBlock3Dialogue(
   userQuestion: string,
@@ -1473,8 +1569,14 @@ export async function generateBlock3Dialogue(
   const traceId = `B3-${Date.now().toString(36)}`;
   console.log(`[BLOCK3] TRACE=${traceId} Generating dialogue for: "${userQuestion.slice(0, 50)}..."`);
   
+  // 🎯 V67.0: 화자 순서 사전 생성 (서버에서 결정)
+  const speakerIds = cast.map(c => c.id);
+  const { sequence: speakerSequence } = generateSpeakerSequence(speakerIds, 30, traceId);
+  const speakerSequencePrompt = speakerSequence.map((id, i) => `${i + 1}. ${id}`).join(', ');
+  
   const systemPrompt = `You write a realistic multi-speaker messenger conversation.
 You MUST ground factual statements in the provided FactPack only.
+You MUST follow the EXACT speaker sequence provided - NO deviation allowed.
 You MUST output valid JSON only.`;
 
   const userPrompt = `INPUT:
@@ -1491,6 +1593,9 @@ ${cast.map(c => `    {"id":"${c.id}","displayName":"${c.displayName}","role":"${
   ]
 }
 
+🔒 LOCKED SPEAKER SEQUENCE (DO NOT CHANGE):
+[${speakerSequencePrompt}]
+
 OUTPUT JSON SCHEMA:
 {
   "language": "${factPack.language}",
@@ -1505,12 +1610,12 @@ OUTPUT JSON SCHEMA:
 
 HARD RULES:
 1) turns length must be EXACTLY 30.
-2) Use at least 4 different speakerId across the 30 turns.
+2) speakerId for each turn MUST follow the LOCKED SPEAKER SEQUENCE above. Turn 1 = ${speakerSequence[0]}, Turn 2 = ${speakerSequence[1]}, etc.
 3) Any sentence that sounds like a factual claim (dates, numbers, accusations, "confirmed", "it is true") MUST cite factIds.
 4) If you are not sure or fact is missing, rewrite as opinion/uncertainty WITHOUT factIds.
 5) Keep messenger realism: short bursts, interruptions, occasional emojis, but avoid excessive profanity.
 6) Language must match factPack.language (${factPack.language}).
-7) speakerId must be from cast: ${cast.map(c => c.id).join(', ')}
+7) You have NO choice in speaker order. Follow the sequence exactly.
 
 JSON only. No markdown. No explanations.`;
 
@@ -1532,8 +1637,8 @@ JSON only. No markdown. No explanations.`;
         { role: 'user', parts: [{ text: userPrompt }] }
       ],
       generationConfig: {
-        temperature: 0.85,
-        topP: 0.92,
+        temperature: 0.45,  // 🎯 V67.0: Dossier 준수 우선 (창의성 < 정확성)
+        topP: 0.85,
         maxOutputTokens: 6000
       }
     });
@@ -2192,6 +2297,15 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   // 🎯 CP1-LOG1: SPEAKERLIST_INIT (체크포인트 1 필수 로그)
   console.log(`[WATCH_CP1] TRACE=${traceId} SPEAKERLIST_INIT size=${speakerList.length} ids=[${speakerList.map(s => s.id).join(',')}]`);
   
+  // 🎯 V67.0: 화자 순서 사전 결정 (LLM 선택권 없음)
+  const speakerIdsForSequence = speakerList.map(s => s.id);
+  const { sequence: lockedSpeakerSequence } = generateSpeakerSequence(speakerIdsForSequence, 30, traceId);
+  const speakerSequencePromptLines = lockedSpeakerSequence.map((id, i) => {
+    const speaker = speakerList.find(s => s.id === id);
+    return `턴${i + 5}: ${id} (${speaker?.label || id})`;  // 턴 5부터 시작 (4턴 이미 완료)
+  }).join('\n');
+  console.log(`[WATCH_CP1] TRACE=${traceId} SPEAKER_SEQUENCE_LOCKED first5=[${lockedSpeakerSequence.slice(0, 5).join(',')}] last5=[${lockedSpeakerSequence.slice(-5).join(',')}]`);
+  
   // ========== V64.1 DOSSIER-BASED PROMPT ==========
   // 🎯 Dossier에서 허용 엔티티 추출
   const allowedEntityList = [
@@ -2284,6 +2398,12 @@ ${initialContext}
 
 🎯 주제: ${input.question}
 
+🔒 V67.0 LOCKED SPEAKER SEQUENCE (화자 순서 변경 금지!):
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+${speakerSequencePromptLines}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⚠️ 위 순서를 절대 변경하지 마세요! 각 턴의 speakerId는 반드시 위 순서를 따라야 합니다.
+
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 위 재료만 사용하여 30턴의 "재미있는" 후속 대화를 생성하세요.
 
@@ -2361,8 +2481,8 @@ JSON 오브젝트만 출력 (배열 아님!):`;
         { role: 'user', parts: [{ text: userPrompt }] }
       ],
       generationConfig: {
-        temperature: 0.92,
-        topP: 0.95,
+        temperature: 0.45,  // 🎯 V67.0: Dossier 준수 우선 (창의성 < 정확성)
+        topP: 0.85,
         maxOutputTokens: 8000
       }
     });
