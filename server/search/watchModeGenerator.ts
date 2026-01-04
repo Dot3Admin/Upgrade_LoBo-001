@@ -2097,6 +2097,7 @@ export interface WatchModeInput {
   locale?: string;
   timingMode?: TimingMode;  // snack | spectator(default) | drama
   _isRetry?: boolean;  // 🎯 CP4: JSON 파싱 실패 시 재시도 플래그
+  useSyncedSpeakers?: boolean;  // 🎯 V67.0: Hook 화자 고정 모드 (새 화자 생성 금지)
 }
 
 /**
@@ -2267,9 +2268,15 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   console.log(`[WATCH] TRACE=${traceId} FactPack: ${factPack.facts.length} facts, ${factPack.allowedEntities.length} entities`);
   
   // ========== V60.5 STANCE CAST (Block 2) ==========
-  // 🎯 CP2: speakerList 최소 5명 보장
+  // 🎯 V67.0: useSyncedSpeakers=true면 Hook 화자 고정, 새 화자 생성 건너뜀
   let stanceCast: StanceCast | null = null;
-  if (speakerList.length < 5) {
+  
+  if (input.useSyncedSpeakers && speakerList.length >= 3) {
+    // 🎯 V67.0: Hook에서 가져온 화자 고정 모드 - StanceCast/템플릿 추가 없이 그대로 사용
+    console.log(`[🎯 SPEAKER_SYNC] TRACE=${traceId} useSyncedSpeakers=true, Hook 화자 ${speakerList.length}명 고정 (StanceCast/템플릿 건너뜀)`);
+    console.log(`[🎯 SPEAKER_SYNC] 고정된 화자: [${speakerList.map(s => `${s.shortName}(${s.role})`).join(', ')}]`);
+  } else if (speakerList.length < 5) {
+    // 기존 로직: 5명 미만이면 StanceCast로 보완
     console.log(`[WATCH] TRACE=${traceId} perspectives=${speakerList.length} < 5, calling StanceCast...`);
     stanceCast = await extractStanceCast(input.question, factPack);
     
@@ -2289,31 +2296,34 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
     console.log(`[WATCH] TRACE=${traceId} StanceCast applied, speakerList now ${speakerList.length}`);
   }
   
-  // 🎯 CP2: 여전히 5명 미만이면 역할 템플릿 A~F로 채움
-  const roleTemplates: { id: string; label: string; shortName: string; role: string }[] = [
-    { id: 'speaker_a', label: locale === 'ko' ? '당사자 대변인 (A)' : 'Party Spokesperson (A)', shortName: locale === 'ko' ? '당사자 대변인' : 'Spokesperson', role: 'A' },
-    { id: 'speaker_b', label: locale === 'ko' ? '비판적 분석가 (B)' : 'Critical Analyst (B)', shortName: locale === 'ko' ? '비판적 분석가' : 'Analyst', role: 'B' },
-    { id: 'speaker_c', label: locale === 'ko' ? '팩트체커 (C)' : 'Fact-Checker (C)', shortName: locale === 'ko' ? '팩트체커' : 'Fact-Checker', role: 'C' },
-    { id: 'speaker_d', label: locale === 'ko' ? '법무/PR 전문가 (D)' : 'Legal/PR Expert (D)', shortName: locale === 'ko' ? '법무/PR 전문가' : 'Legal Expert', role: 'D' },
-    { id: 'speaker_e', label: locale === 'ko' ? '여론 대표 (E)' : 'Public Voice (E)', shortName: locale === 'ko' ? '여론 대표' : 'Public Voice', role: 'E' },
-    { id: 'speaker_f', label: locale === 'ko' ? '진행자 (F)' : 'Moderator (F)', shortName: locale === 'ko' ? '진행자' : 'Moderator', role: 'F' }
-  ];
-  
-  let templateIdx = 0;
-  while (speakerList.length < 5 && templateIdx < roleTemplates.length) {
-    const template = roleTemplates[templateIdx];
-    if (!speakerList.find(s => s.id === template.id || s.role === template.role)) {
-      speakerList.push({
-        id: template.id,
-        label: template.label,
-        shortName: template.shortName,
-        role: template.role,
-        basis: '',
-        linkedReceiptIds: []
-      });
-      console.log(`[WATCH] TRACE=${traceId} CP2_TEMPLATE_FILL: Added ${template.id} (role=${template.role})`);
+  // 🎯 V67.0: useSyncedSpeakers=true면 템플릿 채우기도 건너뜀
+  if (!input.useSyncedSpeakers) {
+    // 🎯 CP2: 여전히 5명 미만이면 역할 템플릿 A~F로 채움
+    const roleTemplates: { id: string; label: string; shortName: string; role: string }[] = [
+      { id: 'speaker_a', label: locale === 'ko' ? '당사자 대변인 (A)' : 'Party Spokesperson (A)', shortName: locale === 'ko' ? '당사자 대변인' : 'Spokesperson', role: 'A' },
+      { id: 'speaker_b', label: locale === 'ko' ? '비판적 분석가 (B)' : 'Critical Analyst (B)', shortName: locale === 'ko' ? '비판적 분석가' : 'Analyst', role: 'B' },
+      { id: 'speaker_c', label: locale === 'ko' ? '팩트체커 (C)' : 'Fact-Checker (C)', shortName: locale === 'ko' ? '팩트체커' : 'Fact-Checker', role: 'C' },
+      { id: 'speaker_d', label: locale === 'ko' ? '법무/PR 전문가 (D)' : 'Legal/PR Expert (D)', shortName: locale === 'ko' ? '법무/PR 전문가' : 'Legal Expert', role: 'D' },
+      { id: 'speaker_e', label: locale === 'ko' ? '여론 대표 (E)' : 'Public Voice (E)', shortName: locale === 'ko' ? '여론 대표' : 'Public Voice', role: 'E' },
+      { id: 'speaker_f', label: locale === 'ko' ? '진행자 (F)' : 'Moderator (F)', shortName: locale === 'ko' ? '진행자' : 'Moderator', role: 'F' }
+    ];
+    
+    let templateIdx = 0;
+    while (speakerList.length < 5 && templateIdx < roleTemplates.length) {
+      const template = roleTemplates[templateIdx];
+      if (!speakerList.find(s => s.id === template.id || s.role === template.role)) {
+        speakerList.push({
+          id: template.id,
+          label: template.label,
+          shortName: template.shortName,
+          role: template.role,
+          basis: '',
+          linkedReceiptIds: []
+        });
+        console.log(`[WATCH] TRACE=${traceId} CP2_TEMPLATE_FILL: Added ${template.id} (role=${template.role})`);
+      }
+      templateIdx++;
     }
-    templateIdx++;
   }
   
   // 🎯 CP1-LOG1: SPEAKERLIST_INIT (체크포인트 1 필수 로그)

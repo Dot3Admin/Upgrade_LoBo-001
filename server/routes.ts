@@ -6732,12 +6732,46 @@ export async function setupDocumentFix(app: Express) {
               
               oneShotSuccess = true;
               
+              // 🎯 V67.0: Hook Perspectives 영구 저장 (Speaker Sync)
+              // Watch에서 동일한 화자를 사용하도록 DB에 즉시 저장
+              const hookPerspectives = oneShotResult.perspectives || [];
+              try {
+                await db.update(groupChats)
+                  .set({
+                    metadata: {
+                      ...((groupChat.metadata as any) || {}),
+                      hookPerspectives: hookPerspectives.map((p: any) => ({
+                        name: p.name,
+                        role: p.role,
+                        dialogue: p.dialogue,
+                        basis: p.basis || '',
+                        linkedReceiptIds: p.linkedReceiptIds || []
+                      })),
+                      hookPerspectivesSavedAt: Date.now()
+                    }
+                  })
+                  .where(eq(groupChats.id, groupChat.id));
+                console.log(`[🎯 SPEAKER_SYNC] Hook perspectives 저장 완료: ${hookPerspectives.length}명 -> groupChatId=${groupChat.id}`);
+              } catch (perspSaveErr) {
+                console.error(`[❌ SPEAKER_SYNC] Hook perspectives 저장 실패:`, perspSaveErr);
+              }
+              
               // 🎬 V59.0: Watch Mode 스크립트 생성 (비동기, 응답 차단 안 함)
               // 서버는 전체 스크립트만 SSE로 전송, 프론트가 스케줄링
               
               // 🔐 V60.4: groupChatId 격리 - 비동기 블록 시작 전에 고정 캡처
               const fixedGroupChatId = groupChat.id;
-              const fixedMetadata = (groupChat.metadata as any) || {}; // 🔐 metadata도 고정 캡처
+              // 🎯 V67.0: 저장된 hookPerspectives 포함한 최신 metadata 사용
+              const fixedMetadata = {
+                ...((groupChat.metadata as any) || {}),
+                hookPerspectives: hookPerspectives.map((p: any) => ({
+                  name: p.name,
+                  role: p.role,
+                  dialogue: p.dialogue,
+                  basis: p.basis || '',
+                  linkedReceiptIds: p.linkedReceiptIds || []
+                }))
+              };
               const watchTraceId = `WATCH_${Date.now()}_${fixedGroupChatId}`;
               const watchRunId = `${fixedGroupChatId}:${watchTraceId}`; // 🔐 V60.4: 취소 토큰용 ID
               
@@ -6840,15 +6874,23 @@ export async function setupDocumentFix(app: Express) {
                   const embedCode = groupChat?.embedCode || fixedMetadata?.embedCode || 'N/A';
                   console.log(`[WATCH_QUERY] traceId=${watchTraceId} question="${content.trim().slice(0, 100)}" finalQuery="${content.trim()}" locale=${watchLang} embedCode=${embedCode} source=${catalogSourceLabel}`);
                   
-                  console.log(`[WATCH] generating TRACE_ID=${watchTraceId} fullCatalog=${watchFullCatalog.length} perspectives=${(oneShotResult.perspectives || []).length} lang=${watchLang}`);
+                  // 🎯 V67.0: Hook Perspectives 우선 사용 (Speaker Sync)
+                  // DB에 저장된 hookPerspectives가 있으면 그것을 사용, 없으면 oneShotResult.perspectives 사용
+                  const watchPerspectives = fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0
+                    ? fixedMetadata.hookPerspectives
+                    : (oneShotResult.perspectives || []);
+                  
+                  console.log(`[WATCH] generating TRACE_ID=${watchTraceId} fullCatalog=${watchFullCatalog.length} perspectives=${watchPerspectives.length} (source=${fixedMetadata.hookPerspectives ? 'hookPerspectives' : 'oneShotResult'}) lang=${watchLang}`);
                   console.log(`[WATCH] MODE: computed watchMode=true`);
+                  console.log(`[🎯 SPEAKER_SYNC] Watch에서 사용할 화자: [${watchPerspectives.map((p: any) => p.name).join(', ')}]`);
                   
                   const watchScript = await generateWatchModeScript({
                     question: content.trim(),
                     fullCatalog: watchFullCatalog,
-                    perspectives: oneShotResult.perspectives || [],
+                    perspectives: watchPerspectives, // 🎯 V67.0: hookPerspectives 우선 사용
                     initialTurns,
-                    groupChatId: fixedGroupChatId // 🔐 V60.4: 고정된 groupChatId 사용
+                    groupChatId: fixedGroupChatId, // 🔐 V60.4: 고정된 groupChatId 사용
+                    useSyncedSpeakers: true // 🎯 V67.0: Hook 화자 고정 모드
                   });
                   
                   console.log(`[WATCH] script_ready TRACE_ID=${watchTraceId} turns=${watchScript.totalTurns} groupChatId=${fixedGroupChatId}`);
