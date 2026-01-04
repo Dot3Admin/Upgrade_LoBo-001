@@ -2655,39 +2655,66 @@ ${expertsToAdd.map((e) => {
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ` : '';
 
-  const userPrompt = `📋 FullCatalog (사용 가능한 영수증):
-${catalogContext}
-
-👥 Speakers (${speakerList.length}명):
-${speakerList.map(s => {
-    const expertInfo = (s as any).isExpert 
-      ? ` [전문가 - 합류조건: ${(s as any).entranceTrigger}, MISSION: ${(s as any).mission}]` 
-      : '';
-    return `- id: "${s.id}", label: "${s.label}", 입장: ${s.basis || '미정'}${expertInfo}`;
-  }).join('\n')}
-${expertBrief}
-📜 Initial Dialogue (이미 진행된 4턴):
-${initialContext}
-
-🎯 주제: ${input.question}
-
+  // 🎯 V73.2: Showrunner 모드 여부에 따른 시퀀스 섹션 분기
+  const sequenceSection = enableShowrunner 
+    ? `
+🎬 V73.2 SHOWRUNNER SEQUENCE (자유 배역):
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+주연 ${speakerList.length}명을 고정하고, 검색결과에서 조연을 생성하세요.
+- 주연: 각 10턴 이상 발언 필수
+- 조연: 각 2~5턴 발언
+- 총 30턴 구성
+- 조연은 검색결과에서 언급된 실제 인물/기관만 사용
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+`
+    : `
 🔒 V67.0 LOCKED SPEAKER SEQUENCE (화자 순서 변경 금지!):
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ${speakerSequencePromptLines}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ⚠️ 위 순서를 절대 변경하지 마세요! 각 턴의 speakerId는 반드시 위 순서를 따라야 합니다.
+`;
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-위 재료만 사용하여 30턴의 "재미있는" 후속 대화를 생성하세요.
-
-🚨 JSON 출력 규칙 (파싱 실패 시 전체 무효):
-1. 반드시 단일 JSON 오브젝트로 출력: { "turns": [...], "debug": {...} }
-2. 모든 문자열 값은 반드시 큰따옴표로 감싸기
-3. ⚠️ enum 값도 반드시 문자열로 출력! (beatType, typingProfile, messageStyle, relationshipShift, frameShift)
-   - ❌ 금지: "messageStyle": medium, "beatType": normal
-   - ✅ 필수: "messageStyle": "medium", "beatType": "normal"
-4. 배열과 오브젝트는 콤마로 구분, 마지막 요소 뒤에 콤마 금지
-
+  // 🎯 V73.2: Showrunner 모드일 때 generatedCast 필드 추가
+  const jsonFormatSection = enableShowrunner 
+    ? `
+JSON 형식 (Showrunner 모드):
+{
+  "generatedCast": [
+    { 
+      "id": "이름_역할", 
+      "name": "이름", 
+      "role": "역할", 
+      "stance": "입장",
+      "basis": "검색결과 기반 근거",
+      "linkedReceiptIds": [1, 2]
+    }
+  ],
+  "turns": [
+    {
+      "i": 5,
+      "speakerId": "speaker_id",
+      "speakerLabel": "이름 (역할)",
+      "text": "발언 내용 [인용번호]",
+      "linkedReceiptIds": [1, 3],
+      "act": 1,
+      "beatType": "normal",
+      "stateDelta": {
+        "conflictLevel": 1,
+        "riskLevel": 0,
+        "relationshipShift": "none",
+        "frameShift": "privacy"
+      },
+      "meta": {
+        "typingProfile": "slow",
+        "messageStyle": "medium",
+        "isContinuation": false,
+        "isInterruption": false,
+        "isThirdParty": false
+      }
+    }
+`
+    : `
 JSON 형식 (단일 오브젝트):
 {
   "turns": [
@@ -2713,6 +2740,36 @@ JSON 형식 (단일 오브젝트):
         "isThirdParty": false
       }
     }
+`;
+
+  const userPrompt = `📋 FullCatalog (사용 가능한 영수증):
+${catalogContext}
+
+👥 Speakers (${speakerList.length}명 - 주연):
+${speakerList.map(s => {
+    const expertInfo = (s as any).isExpert 
+      ? ` [전문가 - 합류조건: ${(s as any).entranceTrigger}, MISSION: ${(s as any).mission}]` 
+      : '';
+    return `- id: "${s.id}", label: "${s.label}", 입장: ${s.basis || '미정'}${expertInfo}`;
+  }).join('\n')}
+${expertBrief}
+📜 Initial Dialogue (이미 진행된 4턴):
+${initialContext}
+
+🎯 주제: ${input.question}
+${sequenceSection}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+위 재료만 사용하여 30턴의 "재미있는" 후속 대화를 생성하세요.
+
+🚨 JSON 출력 규칙 (파싱 실패 시 전체 무효):
+1. 반드시 단일 JSON 오브젝트로 출력: { ${enableShowrunner ? '"generatedCast": [...], ' : ''}"turns": [...], "debug": {...} }
+2. 모든 문자열 값은 반드시 큰따옴표로 감싸기
+3. ⚠️ enum 값도 반드시 문자열로 출력! (beatType, typingProfile, messageStyle, relationshipShift, frameShift)
+   - ❌ 금지: "messageStyle": medium, "beatType": normal
+   - ✅ 필수: "messageStyle": "medium", "beatType": "normal"
+4. 배열과 오브젝트는 콤마로 구분, 마지막 요소 뒤에 콤마 금지
+${enableShowrunner ? '5. ⚠️ generatedCast의 각 조연에 반드시 linkedReceiptIds 포함 (없으면 필터링됨!)' : ''}
+${jsonFormatSection}
   ],
   "debug": {
     "totalTurns": 30,
@@ -2819,11 +2876,93 @@ JSON 오브젝트만 출력 (배열 아님!):`;
       console.log(`[WATCH_JSON_SANITIZED] TRACE=${traceId} fixCount=${sanitizerFixCount}`);
     }
     
-    const parsed = JSON.parse(sanitizedJson) as { turns: any[]; debug?: any };
+    const parsed = JSON.parse(sanitizedJson) as { turns: any[]; debug?: any; generatedCast?: any[] };
     const rawTurns = parsed.turns || [];
     
     // 🎯 CP1: JSON 파싱 성공 로그
     console.log(`[WATCH_JSON_PARSE_OK] TRACE=${traceId} format=object turns=${rawTurns.length} sanitizerFixes=${sanitizerFixCount} debug=${JSON.stringify(parsed.debug || {})}`);
+    
+    // ========== V73.2 SHOWRUNNER CAST ACTIVATION ==========
+    // 🎯 Step 1: Parse & Verify generatedCast (linkedReceiptIds 없으면 필터링)
+    type GeneratedCastMember = {
+      id: string;
+      name: string;
+      role: string;
+      stance: string;
+      basis: string;
+      linkedReceiptIds?: number[];
+    };
+    
+    let finalSpeakerList = [...speakerList]; // 주연 우선
+    const generatedCastRaw: GeneratedCastMember[] = parsed.generatedCast || [];
+    
+    if (enableShowrunner && generatedCastRaw.length > 0) {
+      console.log(`[🎬 V73.2 SHOWRUNNER] TRACE=${traceId} generatedCast RAW count=${generatedCastRaw.length}`);
+      
+      // 🎯 V73.2 Parse & Verify: 소설 화자 필터링 (관대한 검증)
+      // linkedReceiptIds가 있거나, basis/stance가 있으면 허용 (완전 허구만 차단)
+      const validCatalogIdsSet = new Set(input.fullCatalog.map(c => c.id));
+      const verifiedCast = generatedCastRaw.filter(member => {
+        // 1순위: linkedReceiptIds가 있고 최소 1개가 유효한 catalogId
+        const hasValidEvidence = Array.isArray(member.linkedReceiptIds) && 
+          member.linkedReceiptIds.some(id => validCatalogIdsSet.has(id));
+        
+        // 2순위: basis 또는 stance가 존재 (검색결과 기반 근거)
+        const hasBasis = (member.basis && member.basis.length > 10) || 
+                         (member.stance && member.stance.length > 10);
+        
+        // 3순위: 최소한 이름과 역할이 있어야 함
+        const hasMinimalInfo = member.name && member.role && member.id;
+        
+        if (hasValidEvidence) {
+          console.log(`[🎬 V73.2 SHOWRUNNER_VERIFY] TRACE=${traceId} ACCEPT with evidence: "${member.name}" linkedReceiptIds=[${member.linkedReceiptIds?.join(',')}]`);
+          return true;
+        } else if (hasBasis && hasMinimalInfo) {
+          console.log(`[🎬 V73.2 SHOWRUNNER_VERIFY] TRACE=${traceId} ACCEPT with basis: "${member.name}" (no linkedReceiptIds, but has basis)`);
+          return true;
+        } else {
+          console.log(`[🎬 V73.2 SHOWRUNNER_FILTER] TRACE=${traceId} DROPPED fictional cast: "${member.name}" (no evidence or basis)`);
+          return false;
+        }
+      });
+      
+      console.log(`[🎬 V73.2 SHOWRUNNER] TRACE=${traceId} verifiedCast after evidence filter: ${verifiedCast.length}/${generatedCastRaw.length}`);
+      
+      // 🎯 Step 2: Unified Cast Map - Hook 주연 우선, 조연 병합
+      const existingIds = new Set(speakerList.map(s => s.id));
+      let addedCount = 0;
+      
+      for (const member of verifiedCast) {
+        // 중복 방지: 이미 존재하는 ID/이름 건너뛰기
+        if (existingIds.has(member.id)) {
+          console.log(`[🎬 V73.2 SHOWRUNNER] TRACE=${traceId} SKIP duplicate id="${member.id}"`);
+          continue;
+        }
+        
+        // 조연으로 추가
+        const newSpeaker = {
+          id: member.id,
+          label: `${member.name} (${member.role})`,
+          shortName: member.name,
+          role: member.role,
+          basis: member.basis || member.stance,
+          linkedReceiptIds: member.linkedReceiptIds || [],
+          isExpert: false,
+          entranceTrigger: null as string | null,
+          mission: null as string | null
+        };
+        
+        finalSpeakerList.push(newSpeaker);
+        existingIds.add(member.id);
+        addedCount++;
+        console.log(`[🎬 V73.2 SHOWRUNNER] TRACE=${traceId} ADDED supporting cast: "${member.name}" (${member.role}) id="${member.id}"`);
+      }
+      
+      console.log(`[🎬 V73.2 SHOWRUNNER] TRACE=${traceId} UNIFIED_CAST leads=${speakerList.length} supporting=${addedCount} total=${finalSpeakerList.length}`);
+    }
+    
+    // 🎯 V73.2: finalSpeakerList로 모든 후속 로직 진행
+    const activeSpeakerList = enableShowrunner ? finalSpeakerList : speakerList;
     
     // 🎯 CP1-LOG2: RAW_TURNS (체크포인트 1 필수 로그)
     const rawUniqueSpeakers = [...new Set(rawTurns.map(t => t.speakerId || 'undefined'))];
@@ -2831,12 +2970,20 @@ JSON 오브젝트만 출력 (배열 아님!):`;
     
     // Validate and transform turns
     const validCatalogIds = new Set(input.fullCatalog.map(c => c.id));
-    const validSpeakerIds = new Set(speakerList.map(s => s.id));
+    // 🎯 V73.2: activeSpeakerList 기준으로 validSpeakerIds 생성 (조연 포함)
+    const validSpeakerIds = new Set(activeSpeakerList.map(s => s.id));
     
-    // 🎯 V59.1 FIX: Build speaker lookup maps for STRICT validation
-    const speakerIdToLabel = new Map(speakerList.map(s => [s.id, s.label]));
-    const speakerLabelToId = new Map(speakerList.map(s => [s.label, s.id]));
-    const validSpeakerLabels = new Set(speakerList.map(s => s.label));
+    // 🎯 V73.2 Label Enforcement: Build speaker lookup maps from activeSpeakerList (조연 포함)
+    const speakerIdToLabel = new Map(activeSpeakerList.map(s => [s.id, s.label]));
+    const speakerLabelToId = new Map(activeSpeakerList.map(s => [s.label, s.id]));
+    const validSpeakerLabels = new Set(activeSpeakerList.map(s => s.label));
+    
+    // 🎯 V73.2: finalSpeakerMap 생성 (s1, s2 노출 영구 차단용)
+    const finalSpeakerMap = new Map<string, { label: string; shortName: string; role: string }>();
+    for (const s of activeSpeakerList) {
+      finalSpeakerMap.set(s.id, { label: s.label, shortName: s.shortName, role: s.role });
+    }
+    console.log(`[🎬 V73.2 LABEL_ENFORCEMENT] TRACE=${traceId} finalSpeakerMap size=${finalSpeakerMap.size} keys=[${[...finalSpeakerMap.keys()].join(',')}]`);
     
     // 🎯 CP2: Speaker 필터 - turn drop 금지, remap으로 대체
     // 🎯 CP1-LOG3: 추적 변수
@@ -2844,7 +2991,7 @@ JSON 오브젝트만 출력 (배열 아님!):`;
     let cp1Remapped = 0;
     const cp1InvalidSpeakerTurns: number[] = [];
     
-    // 🎯 CP2: 역할 기반 remap 헬퍼 - speakerLabel/role 키워드로 A~F 매칭
+    // 🎯 V73.2: 역할 기반 remap 헬퍼 - activeSpeakerList 사용 (조연 포함)
     const findBestRemapSpeaker = (sid: string, slabel: string, role: string): { id: string; label: string } | null => {
       const combined = `${sid} ${slabel} ${role}`.toLowerCase();
       
@@ -2860,16 +3007,16 @@ JSON 오브젝트만 출력 (배열 아님!):`;
       
       for (const { pattern, roleChar } of roleKeywords) {
         if (pattern.test(combined)) {
-          const found = speakerList.find(s => s.role === roleChar || s.id === `speaker_${roleChar.toLowerCase()}`);
+          const found = activeSpeakerList.find(s => s.role === roleChar || s.id === `speaker_${roleChar.toLowerCase()}`);
           if (found) return { id: found.id, label: found.label };
         }
       }
       return null;
     };
     
-    // 🎯 CP2: 호스트(F) 폴백 찾기
-    const hostSpeaker = speakerList.find(s => s.role === 'F' || s.id === 'speaker_f' || /진행|host|moderator/i.test(s.label));
-    const fallbackHost = hostSpeaker || speakerList[speakerList.length - 1]; // 없으면 마지막 스피커
+    // 🎯 V73.2: 호스트(F) 폴백 찾기 - activeSpeakerList 사용 (조연 포함)
+    const hostSpeaker = activeSpeakerList.find(s => s.role === 'F' || s.id === 'speaker_f' || /진행|host|moderator/i.test(s.label));
+    const fallbackHost = hostSpeaker || activeSpeakerList[activeSpeakerList.length - 1]; // 없으면 마지막 스피커
     
     // 🎯 V68.0: 잘못된 speakerId를 가진 턴 탈락 (perspectives에서 온 ID만 허용)
     // 템플릿 화자(host, factchecker, speaker_a~f, s1, s2 등) 완전 차단
@@ -3031,7 +3178,8 @@ JSON 오브젝트만 출력 (배열 아님!):`;
     console.log(`[WATCH_CP1] TRACE=${traceId} POST_ROTATION uniqueSpeakers=${postRotationUniqueSpeakers} maxConsecutiveSameSpeaker=${maxConsecutiveSameSpeaker}`);
     
     // 🎯 V59.1: 드라마 비트 대사 품질 검증 및 재생성
-    validatedTurns = await enhanceDramaBeatDialogue(validatedTurns, input, speakerList, localeStyle, traceId);
+    // 🎯 V73.2: activeSpeakerList 사용 (조연 포함)
+    validatedTurns = await enhanceDramaBeatDialogue(validatedTurns, input, activeSpeakerList, localeStyle, traceId);
     
     // 🎯 MESSENGER REALISM: Apply timing mode, multi-bubble, corrections
     const timingMode = input.timingMode || 'spectator';
@@ -3053,7 +3201,8 @@ JSON 오브젝트만 출력 (배열 아님!):`;
     }) as WatchModeTurn[];
     
     // 🎯 V66.1: 5대 심화 규칙 적용 (Refined Rules)
-    const refinedResult = applyRefinedRules(validatedTurns, dossier, speakerList, traceId);
+    // 🎯 V73.2: activeSpeakerList 사용 (조연 포함)
+    const refinedResult = applyRefinedRules(validatedTurns, dossier, activeSpeakerList, traceId);
     validatedTurns = refinedResult.turns;
     
     // 🎯 CP3: Strong-Claim Rewrite 먼저 적용 (개입 엔진보다 우선)
@@ -3082,10 +3231,11 @@ JSON 오브젝트만 출력 (배열 아님!):`;
       for (const fictionIdx of insertTargets) {
         if (fictionIdx >= validatedTurns.length) continue;
         
+        // 🎯 V73.2: activeSpeakerList 사용 (조연 포함)
         const intervention = generateInterventionTurn(
           validationResult.bannedPatternHits > 0 ? 'unknown_mark' : 'fact_correction',
           dossier,
-          { turnIndex: fictionIdx, problemText: validatedTurns[fictionIdx]?.text, speakerList },
+          { turnIndex: fictionIdx, problemText: validatedTurns[fictionIdx]?.text, speakerList: activeSpeakerList },
           traceId
         );
         
@@ -3134,7 +3284,8 @@ JSON 오브젝트만 출력 (배열 아님!):`;
     }
     
     // Generate beats summary (for logging/debugging)
-    const beats = analyzeBeats(validatedTurns, speakerList);
+    // 🎯 V73.2: activeSpeakerList 사용 (조연 포함)
+    const beats = analyzeBeats(validatedTurns, activeSpeakerList);
     
     // 🎯 CP1-LOG5 UPDATE: STRONGCLAIM 최종 (insertedInterventions 업데이트)
     console.log(`[WATCH_CP1] TRACE=${traceId} STRONGCLAIM_FINAL flagged=${cp1Flagged} insertedInterventions=${insertedInterventionCount}`);
@@ -3161,13 +3312,13 @@ JSON 오브젝트만 출력 (배열 아님!):`;
     // 🎯 V66.1: 총 개입 카운트 (규칙 개입 + 삽입된 개입)
     const interventionCount = refinedResult.interventions.length + insertedInterventionCount;
     
-    // 🎯 V68.0: 최종 검증 - 모든 턴의 speakerId가 perspectives에서 온 것인지 확인
-    const finalValidSpeakerIds = new Set(speakerList.map(s => s.id));
+    // 🎯 V73.2: 최종 검증 - activeSpeakerList 기준으로 검증 (조연 포함)
+    const finalValidSpeakerIds = new Set(activeSpeakerList.map(s => s.id));
     let v68FinalDropped = 0;
     validatedTurns = validatedTurns.filter(turn => {
       if (!finalValidSpeakerIds.has(turn.speakerId)) {
         v68FinalDropped++;
-        console.log(`[WATCH] TRACE=${traceId} V68_FINAL_DROP: speakerId="${turn.speakerId}" (perspectives 외 화자 최종 탈락)`);
+        console.log(`[WATCH] TRACE=${traceId} V73.2_FINAL_DROP: speakerId="${turn.speakerId}" (activeSpeakerList 외 화자 최종 탈락)`);
         return false;
       }
       return true;
