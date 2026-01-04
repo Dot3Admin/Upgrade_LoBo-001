@@ -1796,11 +1796,16 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   console.log(`[WATCH] SEARCH_LOCK=true (GCS/web fetch 0회)`);
   console.log(`[WATCH] fullCatalog=${input.fullCatalog.length}개, perspectives=${input.perspectives.length}개, initialTurns=${input.initialTurns.length}개`);
   
-  // 🎯 V67.0: WATCH_CATALOG_DUMP - FullCatalog 디버깅 로그
-  console.log(`[WATCH_CATALOG_DUMP] trace=${traceId} q="${input.question.slice(0, 60)}..."`);
+  // 🎯 CP0: WATCH_CATALOG_DUMP - FullCatalog 상세 디버깅 로그
+  console.log(`[WATCH_CATALOG_DUMP] trace=${traceId} q="${input.question.slice(0, 80)}" count=${input.fullCatalog.length}`);
   input.fullCatalog.slice(0, 15).forEach((item, idx) => {
-    const snippet80 = (item.snippet || '').slice(0, 80).replace(/\n/g, ' ');
-    console.log(`[#${idx + 1}] id=${item.id} source=${item.url?.match(/\/\/([^/]+)/)?.[1] || 'unknown'} title="${item.title?.slice(0, 40) || 'N/A'}" snippet="${snippet80}..."`);
+    const snippet = (item.snippet || '').replace(/\n/g, ' ');
+    const link = item.link || item.url || 'N/A';
+    const source = item.source || item.url?.match(/\/\/([^/]+)/)?.[1] || 'unknown';
+    const trustTier = (item as any).trustTier || 'unrated';
+    const fetchedAt = (item as any).fetchedAt || (item as any).createdAt || 'unknown';
+    console.log(`  [#${idx + 1}] id=${item.id} source="${source}" title="${(item.title || 'N/A').slice(0, 60)}" link="${link.slice(0, 80)}" trustTier=${trustTier} fetchedAt=${fetchedAt}`);
+    console.log(`    snippet: "${snippet.slice(0, 200)}${snippet.length > 200 ? '...' : ''}"`);
   });
   
   const scriptId = `watch-${input.groupChatId}-${Date.now()}`;

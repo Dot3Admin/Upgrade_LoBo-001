@@ -6815,6 +6815,10 @@ export async function setupDocumentFix(app: Express) {
                   const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(content.trim());
                   const watchLang: 'ko' | 'en' | 'ja' = hasKorean ? 'ko' : hasJapanese ? 'ja' : 'en';
                   
+                  // 🎯 CP0: WATCH_QUERY 로그 - 최종 검색 쿼리, embedCode, locale
+                  const embedCode = groupChat?.embedCode || fixedMetadata?.embedCode || 'N/A';
+                  console.log(`[WATCH_QUERY] traceId=${watchTraceId} finalQuery="${content.trim()}" embedCode=${embedCode} locale=${watchLang} originalQuestion="${content.trim().slice(0, 100)}"`);
+                  
                   console.log(`[WATCH] generating TRACE_ID=${watchTraceId} fullCatalog=${watchFullCatalog.length} perspectives=${(oneShotResult.perspectives || []).length} lang=${watchLang}`);
                   console.log(`[WATCH] MODE: computed watchMode=true`);
                   
