@@ -4118,50 +4118,12 @@ function enforce4SpeakersForPipeline(
   language: 'ko' | 'en' | 'ja',
   traceId: string
 ): SummonDialogueTurn[] {
+  // 🔧 V68.2: synthetic 화자 삽입 비활성화
+  // V68.1 정책: 최소 화자 2명까지 허용, synthetic 삽입 금지
+  // "syntheti" 표시 문제 및 "흥미로운 관점이네요." 하드코딩 메시지 방지
   const uniqueSpeakers = [...new Set(turns.map(t => t.speakerId))];
-  
-  if (uniqueSpeakers.length >= 4) {
-    return turns;
-  }
-  
-  const syntheticNames = {
-    ko: ['시장 분석가', '업계 전문가', '일반 시민', '중립적 관찰자'],
-    en: ['Market Analyst', 'Industry Expert', 'General Public', 'Neutral Observer'],
-    ja: ['市場アナリスト', '業界専門家', '一般市民', '中立的観察者'],
-  };
-  
-  const names = syntheticNames[language] || syntheticNames.en;
-  const result = [...turns];
-  let syntheticIndex = 0;
-  
-  while ([...new Set(result.map(t => t.speakerId))].length < 4 && syntheticIndex < names.length) {
-    const newSpeakerId = `synthetic_${syntheticIndex}`;
-    const newSpeakerName = names[syntheticIndex];
-    
-    // 적절한 위치에 synthetic 화자 삽입
-    const insertPoints = [5, 12, 18, 25];
-    const insertPoint = insertPoints[syntheticIndex] || result.length;
-    
-    if (insertPoint < result.length) {
-      result.splice(insertPoint, 0, {
-        turn: insertPoint + 1,
-        speakerId: newSpeakerId,
-        speakerName: newSpeakerName,
-        text: language === 'ko' ? '흥미로운 관점이네요.' : language === 'ja' ? '興味深い視点ですね。' : 'Interesting perspective.',
-        sourceIds: [],
-        act: insertPoint <= 10 ? 1 : insertPoint <= 20 ? 2 : 3,
-        messageType: 'TEXT',
-      });
-    }
-    
-    syntheticIndex++;
-  }
-  
-  // 턴 번호 재할당
-  result.forEach((t, idx) => { t.turn = idx + 1; });
-  
-  console.log(`[🎬 WATCH_MODE] TRACE=${traceId} 4화자 보장: ${uniqueSpeakers.length} → ${[...new Set(result.map(t => t.speakerId))].length}`);
-  return result;
+  console.log(`[🎬 WATCH_MODE] TRACE=${traceId} enforce4Speakers 비활성화: ${uniqueSpeakers.length}명 화자 유지 (synthetic 삽입 없음)`);
+  return turns;
 }
 
 function applyDominanceLimitForPipeline(
