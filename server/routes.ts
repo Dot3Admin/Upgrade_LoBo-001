@@ -8304,6 +8304,13 @@ export async function setupDocumentFix(app: Express) {
           const debateElapsed = Date.now() - debateStartTime;
           console.log(`[✅ Non-Streaming] 토론 시나리오 생성 완료 - ${debateScenario.turns?.length || 0}턴 (${debateElapsed}ms, retries: ${retryCount})`)
           
+          // 🎯 V67.1 FIX: Phase 1에서 생성된 anchorTeaser를 debateScenario에 할당
+          // 논쟁 배경이 SSE로 브로드캐스트되지 않던 버그 수정
+          if (anchorTeaser?.summary) {
+            debateScenario.anchorTeaser = anchorTeaser.summary;
+            console.log(`[🎯 V67.1] anchorTeaser 할당 완료: "${anchorTeaser.summary.substring(0, 50)}..."`);
+          }
+          
           // 🔒 CONTEXT_ISOLATION: CAST 검증 로그 - 첫 2명 화자 확인 (컨텍스트 오염 여부 증명)
           const castNames = debateScenario.turns?.slice(0, 2).map((t: any) => t.name).filter(Boolean) || [];
           console.log(`[🔒 CONTEXT_ISOLATION] CAST=[${castNames.join(', ')}] INITIAL_DEBATE=${isInitialDebate} QUESTION="${contextualQuestion.slice(0, 50)}..."`);
