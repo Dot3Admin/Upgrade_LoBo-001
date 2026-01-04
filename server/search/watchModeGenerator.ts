@@ -2078,16 +2078,14 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   console.log(`[WATCH] SEARCH_LOCK=true (GCS/web fetch 0회)`);
   console.log(`[WATCH] fullCatalog=${input.fullCatalog.length}개, perspectives=${input.perspectives.length}개, initialTurns=${input.initialTurns.length}개`);
   
-  // 🎯 CP0: WATCH_CATALOG_DUMP - FullCatalog 상세 디버깅 로그
+  // 🎯 CP1-STEP1: WATCH_CATALOG_DUMP - FullCatalog 상세 디버깅 로그 (id/source/domain/title/snippet80)
   console.log(`[WATCH_CATALOG_DUMP] trace=${traceId} q="${input.question.slice(0, 80)}" count=${input.fullCatalog.length}`);
   input.fullCatalog.slice(0, 15).forEach((item, idx) => {
-    const snippet = (item.snippet || '').replace(/\n/g, ' ');
+    const snippet = (item.snippet || '').replace(/\n/g, ' ').slice(0, 80);
     const link = item.link || item.url || 'N/A';
-    const source = item.source || item.url?.match(/\/\/([^/]+)/)?.[1] || 'unknown';
-    const trustTier = (item as any).trustTier || 'unrated';
-    const fetchedAt = (item as any).fetchedAt || (item as any).createdAt || 'unknown';
-    console.log(`  [#${idx + 1}] id=${item.id} source="${source}" title="${(item.title || 'N/A').slice(0, 60)}" link="${link.slice(0, 80)}" trustTier=${trustTier} fetchedAt=${fetchedAt}`);
-    console.log(`    snippet: "${snippet.slice(0, 200)}${snippet.length > 200 ? '...' : ''}"`);
+    const source = item.source || 'unknown';
+    const domain = link.match(/\/\/([^/]+)/)?.[1] || source || 'unknown';
+    console.log(`  [#${idx + 1}] id=${item.id} source="${source}" domain="${domain}" title="${(item.title || 'N/A').slice(0, 50)}" snippet80="${snippet}"`);
   });
   
   const scriptId = `watch-${input.groupChatId}-${Date.now()}`;
@@ -2097,10 +2095,12 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   const dossierId = dossier.dossierId;
   logDossierId('WATCH', dossierId, input.groupChatId, traceId);
   
-  // 🎯 V67.0: WATCH_DOSSIER_FACTS_DUMP - Dossier Facts 디버깅 로그
-  console.log(`[WATCH_DOSSIER_FACTS_DUMP] trace=${traceId} facts=[F1..F${dossier.facts.length}]`);
-  dossier.facts.forEach((f, idx) => {
-    console.log(`  [F${idx + 1}] catalogId=${f.catalogId} source=${f.source?.slice(0, 30) || 'N/A'} text="${f.text?.slice(0, 60) || 'N/A'}..."`);
+  // 🎯 CP1-STEP1: WATCH_DOSSIER_FACTS_DUMP - Dossier Facts 디버깅 로그 (factIndex, catalogId, factSnippet, linkedReceiptIds)
+  console.log(`[WATCH_DOSSIER_FACTS_DUMP] trace=${traceId} totalFacts=${dossier.facts.length}`);
+  dossier.facts.slice(0, 15).forEach((f, idx) => {
+    const factSnippet = (f.text || '').replace(/\n/g, ' ').slice(0, 80);
+    const linkedReceiptIds = (f as any).linkedReceiptIds || [f.catalogId];
+    console.log(`  [F${idx + 1}] catalogId=${f.catalogId} factSnippet="${factSnippet}" linkedReceiptIds=[${linkedReceiptIds.join(',')}]`);
   });
   
   // Build context from Dossier facts only (raw searchResults 제거)

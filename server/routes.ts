@@ -6836,9 +6836,9 @@ export async function setupDocumentFix(app: Express) {
                     message: p.dialogue || p.stance || ''
                   }));
                   
-                  // 🎯 CP0: WATCH_QUERY 로그 - 최종 검색 쿼리, embedCode, locale
+                  // 🎯 CP1-STEP1: WATCH_QUERY 로그 - question, finalQuery, lang/locale
                   const embedCode = groupChat?.embedCode || fixedMetadata?.embedCode || 'N/A';
-                  console.log(`[WATCH_QUERY] traceId=${watchTraceId} finalQuery="${content.trim()}" embedCode=${embedCode} locale=${watchLang} originalQuestion="${content.trim().slice(0, 100)}" source=${catalogSourceLabel}`);
+                  console.log(`[WATCH_QUERY] traceId=${watchTraceId} question="${content.trim().slice(0, 100)}" finalQuery="${content.trim()}" locale=${watchLang} embedCode=${embedCode} source=${catalogSourceLabel}`);
                   
                   console.log(`[WATCH] generating TRACE_ID=${watchTraceId} fullCatalog=${watchFullCatalog.length} perspectives=${(oneShotResult.perspectives || []).length} lang=${watchLang}`);
                   console.log(`[WATCH] MODE: computed watchMode=true`);
@@ -9109,9 +9109,9 @@ export async function setupDocumentFix(app: Express) {
                     dialogue: t.message || t.content || ''
                   }));
                   
-                  // 🎯 CP0: WATCH_QUERY 로그 - 최종 검색 쿼리, embedCode, locale (VERDICT v2)
+                  // 🎯 CP1-STEP1: WATCH_QUERY 로그 - question, finalQuery, lang/locale (VERDICT v2)
                   const embedCodeV2 = groupChat?.embedCode || fixedMetadata?.embedCode || 'N/A';
-                  console.log(`[WATCH_QUERY] traceId=${watchTraceId} finalQuery="${question.trim()}" embedCode=${embedCodeV2} locale=${watchLang} originalQuestion="${question.trim().slice(0, 100)}" source=${catalogSourceLabelV2} raw=${rawCatalogV2.length} filtered=${watchFullCatalog.length}`);
+                  console.log(`[WATCH_QUERY] traceId=${watchTraceId} question="${question.trim().slice(0, 100)}" finalQuery="${question.trim()}" locale=${watchLang} embedCode=${embedCodeV2} source=${catalogSourceLabelV2} raw=${rawCatalogV2.length} filtered=${watchFullCatalog.length}`);
                   
                   console.log(`[WATCH] generating (VERDICT v2) TRACE_ID=${watchTraceId} fullCatalog=${watchFullCatalog.length} turns=${initialTurns.length} lang=${watchLang}`);
                   console.log(`[WATCH] MODE: computed watchMode=true`);
