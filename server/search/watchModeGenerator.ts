@@ -2314,7 +2314,7 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   ).join('\n');
   
   // Build speaker list with full labels
-  const speakerList = input.perspectives.slice(0, 12).map(p => {
+  const baseSpeakerList = input.perspectives.slice(0, 12).map(p => {
     const name = p.name || 'Unknown';
     const role = p.role || '';
     const fullLabel = role ? `${name} (${role})` : name;
@@ -2324,9 +2324,77 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
       shortName: name,
       role: role,
       basis: p.basis || '',
-      linkedReceiptIds: p.linkedReceiptIds || []
+      linkedReceiptIds: p.linkedReceiptIds || [],
+      isExpert: false,  // 🎯 V68.4: 전문가 역할 플래그
+      entranceTrigger: null as string | null,  // 합류 조건
+      mission: null as string | null  // 역할 미션
     };
   });
+
+  // 🎯 V68.4: roleRoster 시스템 - 화자 5명 미만이면 전문가 역할 자동 추가
+  const MIN_SPEAKERS_FOR_DEPTH = 5;
+  const EXPERT_ROLES = [
+    {
+      id: 'factchecker_팩트체커',
+      shortName: '팩트체커',
+      label: '팩트체커 (검증 전문가)',
+      role: '사실 검증 전문가',
+      basis: '주장에 대한 근거 확인, 체크리스트 제시',
+      entranceTrigger: '근거 부족',
+      mission: '검증 가능한 팩트 체크리스트 제시, 출처 명시'
+    },
+    {
+      id: 'policy_정책담당',
+      shortName: '정책담당자',
+      label: '정책담당자 (플랫폼 정책)',
+      role: '플랫폼 정책 담당',
+      basis: '실제 대응 가능한 정책 (라벨링, 확산 제한, 신고 처리)',
+      entranceTrigger: '정책 논쟁',
+      mission: '구체적인 플랫폼 대응 방안 제시'
+    },
+    {
+      id: 'legal_법률가',
+      shortName: '법률 전문가',
+      label: '법률 전문가 (미디어법)',
+      role: '미디어법 전문가',
+      basis: '명예훼손, 허위사실 유포, 플랫폼 면책 범위',
+      entranceTrigger: '법적 책임 논쟁',
+      mission: '법적 쟁점 정리, 판례/규정 인용'
+    },
+    {
+      id: 'victim_피해자대변인',
+      shortName: '피해자 대변인',
+      label: '피해자 대변인',
+      role: '피해 당사자 관점 대변',
+      basis: '현실 피해 (정정 지연, 낙인 효과, 2차 피해)',
+      entranceTrigger: '피해 사례 언급',
+      mission: '구체적 피해 사례와 회복 어려움 설명'
+    },
+    {
+      id: 'algo_알고리즘전문가',
+      shortName: '알고리즘 전문가',
+      label: '알고리즘 전문가 (데이터 과학)',
+      role: '데이터 과학자',
+      basis: '정정이 늦게 퍼지는 이유 (추천 알고리즘, 참여도 최적화)',
+      entranceTrigger: '확산 메커니즘 질문',
+      mission: '정보 확산의 구조적 메커니즘 설명'
+    }
+  ];
+
+  // 화자 수에 따라 필요한 전문가 추가
+  const neededExperts = Math.max(0, MIN_SPEAKERS_FOR_DEPTH - baseSpeakerList.length);
+  const expertsToAdd = EXPERT_ROLES.slice(0, neededExperts).map(expert => ({
+    ...expert,
+    linkedReceiptIds: [] as number[],
+    isExpert: true
+  }));
+
+  const speakerList = [...baseSpeakerList, ...expertsToAdd];
+  
+  if (expertsToAdd.length > 0) {
+    console.log(`[🎯 V68.4 ROLE_ROSTER] TRACE=${traceId} base=${baseSpeakerList.length} added=${expertsToAdd.length} total=${speakerList.length}`);
+    console.log(`[🎯 V68.4 ROLE_ROSTER] 추가된 전문가: [${expertsToAdd.map(e => e.shortName).join(', ')}]`);
+  }
   
   // Build initial turns context
   const initialContext = input.initialTurns.slice(0, 4).map((t, i) => 
@@ -2477,12 +2545,44 @@ ${allowedEntityList.join(', ')}
 ${localeStyle.style}
 - 예시 감탄사: ${localeStyle.exclamations.join(', ')}`;
 
+  // 🎯 V68.4: 전문가 미션 브리프 생성
+  const expertBrief = expertsToAdd.length > 0 
+    ? `
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎓 V68.4 EXPERT MISSION BRIEF (전문가 합류 규칙)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🚪 합류 규칙:
+- 전문가들은 Turn 7, 13, 19에 순차적으로 합류합니다
+- 합류 시 자신의 MISSION을 수행해야 합니다
+- 각 전문가는 최소 3턴 이상 발언해야 합니다
+
+${expertsToAdd.map((e, i) => `
+👤 ${e.shortName} (${e.role})
+   - 합류 조건: ${e.entranceTrigger}
+   - MISSION: ${e.mission}
+   - 발언 스타일: 구체적 데이터/메커니즘 설명, 근거 기반
+`).join('\n')}
+
+⚠️ 전문가 발언 필수 요소:
+1. 구조적 메커니즘 설명 (단순 의견 X)
+2. DOSSIER FACTS에서 근거 인용 [linkedReceiptIds]
+3. 기존 논쟁을 한 단계 깊게 확장
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+` : '';
+
   const userPrompt = `📋 FullCatalog (사용 가능한 영수증):
 ${catalogContext}
 
 👥 Speakers (${speakerList.length}명):
-${speakerList.map(s => `- id: "${s.id}", label: "${s.label}", 입장: ${s.basis || '미정'}`).join('\n')}
-
+${speakerList.map(s => {
+    const expertInfo = (s as any).isExpert 
+      ? ` [전문가 - 합류조건: ${(s as any).entranceTrigger}, MISSION: ${(s as any).mission}]` 
+      : '';
+    return `- id: "${s.id}", label: "${s.label}", 입장: ${s.basis || '미정'}${expertInfo}`;
+  }).join('\n')}
+${expertBrief}
 📜 Initial Dialogue (이미 진행된 4턴):
 ${initialContext}
 
