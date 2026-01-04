@@ -729,20 +729,22 @@ export interface ValidationResultV66 {
   details: string[];
 }
 
-// 🎯 V66.1: 복구 템플릿 (한국어/영어)
+// 🎯 V66.1/V67.0: 복구 템플릿 (한국어/영어) - Evidence Injection 강화
 const RECOVERY_TEMPLATES = {
   ko: {
     factMissing: (factRef: string) => `잠시만요, 방금 이야기에 중요한 근거가 빠졌네요. ${factRef}에 따르면...`,
     fictionDetected: (unknownId: string) => `그 부분은 아직 확인되지 않은 내용입니다. ${unknownId} 상태로 두고 다음으로 넘어가죠.`,
     speakerSummon: (speakerName: string) => `${speakerName}님, 이 부분에 대해 어떻게 생각하세요?`,
-    evidenceInject: (factRef: string, source: string) => `${source}에 따르면 ${factRef}라는 보도가 있습니다.`,
+    // 🎯 V67.0: 강제 주제 전환 템플릿 (팩트 앵커)
+    evidenceInject: (factRef: string, source: string) => `잠깐! 이건 꼭 짚고 넘어가야 해요. ${source} 보도에 따르면, "${factRef}" 이 부분이 핵심인데, 다들 이걸 빠뜨리고 계시네요. 여기서부터 다시 논의해봐요.`,
     depthEscalation: () => `법적/PR 리스크 관점에서 정리하자면...`,
   },
   en: {
     factMissing: (factRef: string) => `Hold on, we missed an important reference. According to ${factRef}...`,
     fictionDetected: (unknownId: string) => `That part remains unconfirmed. Let's mark it as ${unknownId} and move on.`,
     speakerSummon: (speakerName: string) => `${speakerName}, what's your take on this?`,
-    evidenceInject: (factRef: string, source: string) => `According to ${source}, ${factRef}.`,
+    // 🎯 V67.0: Forced topic shift template (Fact Anchor)
+    evidenceInject: (factRef: string, source: string) => `Wait! Let's not skip this. According to ${source}: "${factRef}" - This is crucial and everyone's been missing it. Let's restart the discussion from here.`,
     depthEscalation: () => `From a legal/PR risk perspective...`,
   }
 };
@@ -877,19 +879,39 @@ export function applyRefinedRules(
     interventions.push(intervention);
   }
   
-  // Rule 2: Evidence Injection (4턴 주기)
+  // 🎯 V67.0: Evidence Injection 강화 (4턴 주기 + 무작위 팩트 앵커)
+  // 기자가 미사용 Dossier.facts 중 하나를 무작위로 골라 강제 주제 전환
   for (let i = 4; i < result.length; i += 4) {
     const chunk = result.slice(i - 4, i);
     const hasEvidence = chunk.some(t => t.linkedReceiptIds.length > 0);
     
-    if (!hasEvidence) {
-      // 미사용 팩트 찾기
-      const unusedFacts = dossier.facts.filter(f => !usedFactIds.has(f.catalogId));
-      if (unusedFacts.length > 0) {
+    // 조건: 4턴간 근거 없거나, 루핑 방지를 위해 항상 새 팩트 주입 권장
+    const unusedFacts = dossier.facts.filter(f => !usedFactIds.has(f.catalogId));
+    
+    if (!hasEvidence && unusedFacts.length > 0) {
+      // 🎯 V67.0: 무작위 팩트 선택 (첫 번째 것만 쓰지 않음)
+      const randomIndex = Math.floor(Math.random() * unusedFacts.length);
+      const selectedFact = unusedFacts[randomIndex];
+      
+      const intervention = generateInterventionTurn('evidence_inject', dossier, 
+        { turnIndex: i, unusedFact: selectedFact, speakerList }, traceId);
+      interventions.push(intervention);
+      usedFactIds.add(selectedFact.catalogId);
+      
+      console.log(`[WATCH_FACT_ANCHOR] turn=${i} injected catalogId=${selectedFact.catalogId} remainingUnused=${unusedFacts.length - 1} trace=${traceId}`);
+    } else if (unusedFacts.length > 0 && i >= 12) {
+      // 🎯 V67.0: 12턴 이후에도 미사용 팩트가 많으면 강제 주입 (루핑 방지)
+      const unusedRatio = unusedFacts.length / dossier.facts.length;
+      if (unusedRatio > 0.5) {  // 50% 이상 미사용이면 강제 주입
+        const randomIndex = Math.floor(Math.random() * unusedFacts.length);
+        const selectedFact = unusedFacts[randomIndex];
+        
         const intervention = generateInterventionTurn('evidence_inject', dossier, 
-          { turnIndex: i, unusedFact: unusedFacts[0], speakerList }, traceId);
+          { turnIndex: i, unusedFact: selectedFact, speakerList }, traceId);
         interventions.push(intervention);
-        usedFactIds.add(unusedFacts[0].catalogId);
+        usedFactIds.add(selectedFact.catalogId);
+        
+        console.log(`[WATCH_FACT_ANCHOR_FORCE] turn=${i} unusedRatio=${(unusedRatio * 100).toFixed(0)}% catalogId=${selectedFact.catalogId} trace=${traceId}`);
       }
     }
   }
