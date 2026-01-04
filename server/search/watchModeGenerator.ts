@@ -1528,7 +1528,10 @@ RULES:
 - Roles must be generic and reusable for any topic.
 - Do NOT name real people unless they appear in allowedEntities.
 - Keep it short. No extra keys. JSON only.
-- All displayName, goal, tone must be in "${factPack.language}" language.`;
+- All displayName, goal, tone must be in "${factPack.language}" language.
+- 🚨 GENERIC NAMES FORBIDDEN: NEVER use "참여자", "참가자", "패널", "패널리스트", "Speaker", "Participant", "Guest", "화자", "발언자", "Panelist"
+- 🚨 NUMBERED NAMES FORBIDDEN: NEVER use "참여자 1", "참가자 2", "패널 3", "Speaker_4" or any numbered variants
+- ✅ USE SPECIFIC ROLE NAMES: "팬클럽 회원", "비평가", "업계 관계자", "미디어 분석가", "소비자 대표", "열성 팬", "안티팬", "연예 기자", "경제 전문가", "시민운동가"`;
 
   try {
     const model = genAI.getGenerativeModel({
