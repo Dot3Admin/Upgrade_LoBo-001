@@ -3,6 +3,7 @@ import compression from "compression";
 import cron from "node-cron";
 import { registerRoutes } from "./routes";
 import { isAuthenticated } from "./auth";
+import { sseRouter } from "./routes/sse";
 import { setupVite, serveStatic, log } from "./vite";
 // 🚫 DISABLED: 미사용 초기화 및 서비스 (서버 시작 최적화)
 // import { initializeSampleAgents } from "./initialize-sample-agents";
@@ -31,7 +32,7 @@ const app = express();
 app.use(compression({
   filter: (req, res) => {
     // 🚫 SSE 엔드포인트는 압축 제외 (실시간 스트리밍 보장)
-    if (req.path === '/events') {
+    if (req.path === '/events' || req.path.includes('/api/sse/')) {
       console.log('[🚫 COMPRESSION] SSE 엔드포인트 압축 제외');
       return false;
     }
@@ -117,6 +118,9 @@ app.get('/api/health', (_req, res) => {
 
 // Use top-level await instead of async IIFE for better bundling compatibility
 await registerRoutes(app);
+
+// 🔵 V67.0: groupChatId별 SSE 엔드포인트 마운트
+app.use("/api/sse", sseRouter);
 
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   const status = err.status || err.statusCode || 500;
