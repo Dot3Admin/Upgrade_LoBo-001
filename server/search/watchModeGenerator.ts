@@ -118,6 +118,260 @@ export interface WatchModeScript {
   objectiveSummary?: string;  // 🎯 V60.5: 논쟁 배경 설명 (Block 1)
 }
 
+// ========== CP1: SEARCH QUALITY GATE ==========
+/**
+ * 🎯 CP1: Low-trust 도메인 블랙리스트
+ * 포럼/커뮤니티/취미 사이트는 Watch 모드에서 제외
+ */
+const LOW_TRUST_DOMAIN_PATTERNS: RegExp[] = [
+  // 포럼/커뮤니티
+  /forum\./i, /community\./i, /board\./i, /bbs\./i,
+  /reddit\.com/i, /quora\.com/i, /answers\.yahoo/i,
+  // 취미/동호회
+  /club\./i, /leicaclub/i, /photoclub/i, /fanclub/i,
+  // 블로그 플랫폼 (개인 의견 중심)
+  /tistory\.com/i, /naver\.blog/i, /ameblo\.jp/i, /medium\.com/i,
+  // 위키 (편집 가능)
+  /fandom\.com/i, /wikia\.com/i,
+  // SNS
+  /twitter\.com/i, /x\.com/i, /facebook\.com/i, /instagram\.com/i,
+  // 기타 신뢰도 낮음
+  /yahoo\.answers/i, /ask\.com/i
+];
+
+const HIGH_TRUST_DOMAIN_PATTERNS: RegExp[] = [
+  // 주요 언론사
+  /reuters\.com/i, /apnews\.com/i, /bbc\.com/i, /bbc\.co\.uk/i,
+  /cnn\.com/i, /nytimes\.com/i, /washingtonpost\.com/i, /wsj\.com/i,
+  /theguardian\.com/i, /bloomberg\.com/i, /ft\.com/i,
+  // 한국 언론
+  /chosun\.com/i, /donga\.com/i, /joongang\.co\.kr/i, /hani\.co\.kr/i,
+  /yonhapnews/i, /yna\.co\.kr/i, /newsis\.com/i, /news1\.kr/i,
+  /mk\.co\.kr/i, /hankyung\.com/i, /sedaily\.com/i,
+  /sbs\.co\.kr/i, /kbs\.co\.kr/i, /mbc\.co\.kr/i,
+  // 일본 언론
+  /nhk\.or\.jp/i, /asahi\.com/i, /mainichi\.jp/i, /yomiuri\.co\.jp/i,
+  /nikkei\.com/i,
+  // 정부/공공기관
+  /\.gov$/i, /\.go\.kr/i, /\.go\.jp/i, /\.gov\.uk/i,
+  // 학술/연구
+  /\.edu$/i, /\.ac\.kr/i, /\.ac\.jp/i, /scholar\.google/i,
+  /nature\.com/i, /science\.org/i, /ieee\.org/i,
+  // 산업 전문지
+  /techcrunch\.com/i, /theverge\.com/i, /wired\.com/i,
+  /variety\.com/i, /hollywoodreporter\.com/i, /deadline\.com/i
+];
+
+/**
+ * 🎯 CP1: 도메인 신뢰도 분류
+ */
+export type TrustTier = 'high' | 'medium' | 'low';
+
+export function getDomainTrustTier(domain: string): TrustTier {
+  if (!domain) return 'low';
+  const d = domain.toLowerCase();
+  
+  // 먼저 high-trust 체크
+  if (HIGH_TRUST_DOMAIN_PATTERNS.some(p => p.test(d))) {
+    return 'high';
+  }
+  
+  // low-trust 체크
+  if (LOW_TRUST_DOMAIN_PATTERNS.some(p => p.test(d))) {
+    return 'low';
+  }
+  
+  return 'medium';
+}
+
+/**
+ * 🎯 CP1: 개념형 질문 감지
+ * 사건명이 아닌 설명형 키워드가 필요한 질문 유형
+ */
+const CONCEPTUAL_QUESTION_PATTERNS = [
+  // 한국어
+  /왜.*갈등/i, /어떻게.*논란/i, /무엇이.*문제/i,
+  /책임.*누구/i, /법적.*쟁점/i, /윤리적.*문제/i,
+  /루머.*확산/i, /소문.*사실/i, /팩트체크/i,
+  /논쟁.*배경/i, /갈등.*원인/i, /규제.*왜/i,
+  // 영어
+  /why.*controversy/i, /how.*debate/i, /what.*issue/i,
+  /legal.*implications/i, /ethical.*concerns/i,
+  /rumor.*spread/i, /fact.*check/i,
+  // 공통
+  /vs\./i, /versus/i, /대립/i, /찬반/i
+];
+
+export function isConceptualQuestion(question: string): boolean {
+  return CONCEPTUAL_QUESTION_PATTERNS.some(p => p.test(question));
+}
+
+/**
+ * 🎯 CP1: 개념형 질문을 설명형 키워드로 변환
+ */
+export function transformToExplanatoryKeywords(question: string, language: 'ko' | 'en' | 'ja'): string[] {
+  const keywords: string[] = [];
+  
+  if (language === 'ko') {
+    if (/루머|소문|팩트/.test(question)) {
+      keywords.push('온라인 루머 법적 책임', '명예훼손 기준', '정정보도 의무', '허위사실 유포 처벌');
+    }
+    if (/규제|정책|법/.test(question)) {
+      keywords.push('규제 찬반 논쟁', '정책 시행 배경', '법적 근거', '이해관계자 갈등');
+    }
+    if (/갈등|논쟁|대립/.test(question)) {
+      keywords.push('이해관계 충돌', '갈등 원인 분석', '해결 방안', '전문가 의견');
+    }
+    if (/책임|윤리/.test(question)) {
+      keywords.push('책임 소재 논쟁', '윤리적 기준', '사회적 합의', '법적 판단');
+    }
+    // 스트리밍/계정공유 관련
+    if (/계정\s*공유|스트리밍|OTT|넷플릭스/.test(question)) {
+      keywords.push('OTT 계정공유 정책', '스트리밍 서비스 규제', '넷플릭스 계정공유 제한', '콘텐츠 플랫폼 정책 논란');
+    }
+    // 게임/확률형 아이템 관련
+    if (/게임|루트박스|확률형|가챠/.test(question)) {
+      keywords.push('게임 확률형 아이템 규제', '루트박스 법적 규제', '게임 과금 정책', '확률형 아이템 공시 의무');
+    }
+  } else {
+    if (/rumor|fact.?check/i.test(question)) {
+      keywords.push('online rumor legal liability', 'defamation standards', 'fact-checking methodology');
+    }
+    if (/regulat|policy|law/i.test(question)) {
+      keywords.push('regulation debate pros cons', 'policy background', 'legal framework');
+    }
+    if (/conflict|controversy|debate/i.test(question)) {
+      keywords.push('stakeholder conflict analysis', 'controversy causes', 'expert opinions');
+    }
+  }
+  
+  return keywords;
+}
+
+/**
+ * 🎯 CP1: FullCatalog 필터링 (low-trust 도메인 제외)
+ */
+export function filterLowTrustSources(
+  catalog: FullCatalogItem[],
+  traceId: string
+): { filtered: FullCatalogItem[]; removed: FullCatalogItem[]; stats: SourceStats } {
+  const filtered: FullCatalogItem[] = [];
+  const removed: FullCatalogItem[] = [];
+  const domainCount: Record<string, number> = {};
+  const trustTierCount: Record<TrustTier, number> = { high: 0, medium: 0, low: 0 };
+  
+  for (const item of catalog) {
+    const domain = item.displayLink || item.source || '';
+    const tier = getDomainTrustTier(domain);
+    
+    // 도메인 카운트
+    domainCount[domain] = (domainCount[domain] || 0) + 1;
+    
+    if (tier === 'low') {
+      removed.push(item);
+      trustTierCount.low++;
+    } else {
+      filtered.push(item);
+      trustTierCount[tier]++;
+    }
+  }
+  
+  // 상위 10개 도메인
+  const topDomains = Object.entries(domainCount)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .map(([domain, count]) => ({ domain, count, tier: getDomainTrustTier(domain) }));
+  
+  const stats: SourceStats = {
+    total: catalog.length,
+    filtered: filtered.length,
+    removed: removed.length,
+    topDomains,
+    trustTierDistribution: trustTierCount
+  };
+  
+  return { filtered, removed, stats };
+}
+
+export interface SourceStats {
+  total: number;
+  filtered: number;
+  removed: number;
+  topDomains: { domain: string; count: number; tier: TrustTier }[];
+  trustTierDistribution: Record<TrustTier, number>;
+}
+
+/**
+ * 🎯 CP1: 검색 쿼리 계획 로그
+ */
+export function logQueryPlan(
+  originalQuestion: string,
+  finalQuery: string,
+  isConceptual: boolean,
+  transformedKeywords: string[],
+  traceId: string
+): void {
+  console.log(`[WATCH_QUERY_PLAN] traceId=${traceId} isConceptual=${isConceptual} originalLen=${originalQuestion.length} finalQueryLen=${finalQuery.length} transformedKeywords=${transformedKeywords.length > 0 ? transformedKeywords.join(';') : 'NONE'}`);
+}
+
+/**
+ * 🎯 CP1: 소스 통계 로그
+ */
+export function logSourceStats(stats: SourceStats, traceId: string): void {
+  const topDomainsStr = stats.topDomains.map(d => `${d.domain}(${d.count},${d.tier})`).join(', ');
+  console.log(`[WATCH_SOURCE_STATS] traceId=${traceId} total=${stats.total} filtered=${stats.filtered} removed=${stats.removed} trustTiers=[high:${stats.trustTierDistribution.high},medium:${stats.trustTierDistribution.medium},low:${stats.trustTierDistribution.low}] topDomains=[${topDomainsStr}]`);
+}
+
+/**
+ * 🎯 CP1: 관련성 검사 (질문과 catalog 매칭)
+ */
+export function checkRelevance(
+  question: string,
+  catalog: FullCatalogItem[],
+  threshold: number = 10
+): { isRelevant: boolean; relevantCount: number; irrelevantItems: FullCatalogItem[] } {
+  // 질문에서 핵심 키워드 추출
+  const questionKeywords = extractKeywords(question);
+  
+  let relevantCount = 0;
+  const irrelevantItems: FullCatalogItem[] = [];
+  
+  for (const item of catalog.slice(0, 15)) {
+    const itemText = `${item.title} ${item.snippet}`.toLowerCase();
+    const matchCount = questionKeywords.filter(kw => itemText.includes(kw.toLowerCase())).length;
+    
+    if (matchCount >= 1) {
+      relevantCount++;
+    } else {
+      irrelevantItems.push(item);
+    }
+  }
+  
+  return {
+    isRelevant: relevantCount >= threshold,
+    relevantCount,
+    irrelevantItems
+  };
+}
+
+function extractKeywords(text: string): string[] {
+  // 한국어: 2글자 이상 명사/키워드
+  const koreanWords = text.match(/[가-힣]{2,}/g) || [];
+  // 영어: 4글자 이상 단어
+  const englishWords = text.match(/[a-zA-Z]{4,}/g) || [];
+  // 숫자 포함 패턴 (연도, 버전 등)
+  const numericPatterns = text.match(/\d{4}|\d+%|\$[\d,]+/g) || [];
+  
+  // 불용어 제거
+  const stopWords = ['무엇', '어떤', '왜', '어떻게', '언제', '누가', '이것', '저것', '그것',
+    'what', 'which', 'why', 'how', 'when', 'who', 'this', 'that', 'these', 'those'];
+  
+  const keywords = [...koreanWords, ...englishWords, ...numericPatterns]
+    .filter(w => !stopWords.includes(w.toLowerCase()) && w.length > 1);
+  
+  return [...new Set(keywords)];
+}
+
 // ========== V64.0 DOSSIER SYSTEM ==========
 /**
  * 🎯 V64.0: Dossier ID 생성

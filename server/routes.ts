@@ -6761,7 +6761,7 @@ export async function setupDocumentFix(app: Express) {
               (async () => {
                 try {
                   // 🔐 V60.4: 비동기 블록 내에서 fixedGroupChatId만 사용 (groupChat.id 참조 금지)
-                  const { generateWatchModeScript } = await import('./search/watchModeGenerator');
+                  const { generateWatchModeScript, filterLowTrustSources, logQueryPlan, logSourceStats, isConceptualQuestion, transformToExplanatoryKeywords, checkRelevance } = await import('./search/watchModeGenerator');
                   const { postProcessWatchMode } = await import('./services/summonDebateEngine');
                   const { broadcastGroupChatStatus } = await import('./broadcast');
                   
@@ -6790,17 +6790,43 @@ export async function setupDocumentFix(app: Express) {
                     }
                   }
                   
-                  const watchFullCatalog = searchResultsSource.slice(0, 15).map((r: any, i: number) => ({
+                  // 언어 감지 (품질 게이트 전에 필요)
+                  const hasKorean = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(content.trim());
+                  const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(content.trim());
+                  const watchLang: 'ko' | 'en' | 'ja' = hasKorean ? 'ko' : hasJapanese ? 'ja' : 'en';
+                  
+                  // 🎯 CP1: 개념형 질문 감지 및 쿼리 플랜 로그
+                  const isConceptual = isConceptualQuestion(content.trim());
+                  const transformedKeywords = isConceptual ? transformToExplanatoryKeywords(content.trim(), watchLang) : [];
+                  logQueryPlan(content.trim(), content.trim(), isConceptual, transformedKeywords, watchTraceId);
+                  
+                  // FullCatalog 초기 구성 (필터링 전)
+                  let rawCatalog = searchResultsSource.slice(0, 15).map((r: any, i: number) => ({
                     id: i + 1,
                     title: r.title || '',
                     snippet: r.snippet || '',
                     source: r.source || r.displayLink || '',
+                    displayLink: r.displayLink || r.source || '',
                     link: r.link || r.url || ''
                   }));
                   
+                  // 🎯 CP1: Low-trust 도메인 필터링
+                  const { filtered, removed, stats } = filterLowTrustSources(rawCatalog, watchTraceId);
+                  logSourceStats(stats, watchTraceId);
+                  
+                  // 필터링된 결과 사용 (id 재할당)
+                  const watchFullCatalog = filtered.slice(0, 15).map((r: any, i: number) => ({
+                    ...r,
+                    id: i + 1
+                  }));
+                  
+                  // 🎯 CP1: 관련성 검사
+                  const relevanceCheck = checkRelevance(content.trim(), watchFullCatalog, 10);
+                  console.log(`[WATCH_RELEVANCE] traceId=${watchTraceId} relevant=${relevanceCheck.relevantCount}/15 threshold=10 passed=${relevanceCheck.isRelevant}`);
+                  
                   // 🎯 V67.0: searchResults → watchFullCatalog 변환 로그
-                  console.log(`[ONESHOT_TO_CATALOG] TRACE=${watchTraceId} q="${content.trim().slice(0, 50)}..." source=${catalogSourceLabel} searchResults=${searchResultsSource.length}개`);
-                  searchResultsSource.slice(0, 15).forEach((r: any, idx: number) => {
+                  console.log(`[ONESHOT_TO_CATALOG] TRACE=${watchTraceId} q="${content.trim().slice(0, 50)}..." source=${catalogSourceLabel} raw=${rawCatalog.length} filtered=${watchFullCatalog.length} removed=${removed.length}`);
+                  watchFullCatalog.slice(0, 15).forEach((r: any, idx: number) => {
                     console.log(`  [SR#${idx + 1}] title="${(r.title || 'N/A').slice(0, 40)}" source=${r.source || r.displayLink || 'unknown'} snippet="${(r.snippet || '').slice(0, 60).replace(/\n/g, ' ')}..."`);
                   });
                   
@@ -6810,14 +6836,9 @@ export async function setupDocumentFix(app: Express) {
                     message: p.dialogue || p.stance || ''
                   }));
                   
-                  // 언어 감지
-                  const hasKorean = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(content.trim());
-                  const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(content.trim());
-                  const watchLang: 'ko' | 'en' | 'ja' = hasKorean ? 'ko' : hasJapanese ? 'ja' : 'en';
-                  
                   // 🎯 CP0: WATCH_QUERY 로그 - 최종 검색 쿼리, embedCode, locale
                   const embedCode = groupChat?.embedCode || fixedMetadata?.embedCode || 'N/A';
-                  console.log(`[WATCH_QUERY] traceId=${watchTraceId} finalQuery="${content.trim()}" embedCode=${embedCode} locale=${watchLang} originalQuestion="${content.trim().slice(0, 100)}"`);
+                  console.log(`[WATCH_QUERY] traceId=${watchTraceId} finalQuery="${content.trim()}" embedCode=${embedCode} locale=${watchLang} originalQuestion="${content.trim().slice(0, 100)}" source=${catalogSourceLabel}`);
                   
                   console.log(`[WATCH] generating TRACE_ID=${watchTraceId} fullCatalog=${watchFullCatalog.length} perspectives=${(oneShotResult.perspectives || []).length} lang=${watchLang}`);
                   console.log(`[WATCH] MODE: computed watchMode=true`);
@@ -9001,7 +9022,7 @@ export async function setupDocumentFix(app: Express) {
               (async () => {
                 try {
                   // 🔐 V60.4: 비동기 블록 내에서 fixedGroupChatId만 사용 (groupChat.id 참조 금지)
-                  const { generateWatchModeScript } = await import('./search/watchModeGenerator');
+                  const { generateWatchModeScript, filterLowTrustSources, logQueryPlan, logSourceStats, isConceptualQuestion, transformToExplanatoryKeywords, checkRelevance } = await import('./search/watchModeGenerator');
                   const { postProcessWatchMode } = await import('./services/summonDebateEngine');
                   
                   // 🎯 V67.0: FullCatalog 구성 - debateScenario 또는 KnowledgePool 캐시 Fallback
@@ -9030,13 +9051,39 @@ export async function setupDocumentFix(app: Express) {
                     }
                   }
                   
-                  const watchFullCatalog = searchResultsSourceV2.slice(0, 15).map((r: any, i: number) => ({
+                  // 언어 감지 (품질 게이트 전에 필요)
+                  const hasKorean = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(question.trim());
+                  const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(question.trim());
+                  const watchLang: 'ko' | 'en' | 'ja' = hasKorean ? 'ko' : hasJapanese ? 'ja' : 'en';
+                  
+                  // 🎯 CP1: 개념형 질문 감지 및 쿼리 플랜 로그 (VERDICT v2)
+                  const isConceptualV2 = isConceptualQuestion(question.trim());
+                  const transformedKeywordsV2 = isConceptualV2 ? transformToExplanatoryKeywords(question.trim(), watchLang) : [];
+                  logQueryPlan(question.trim(), question.trim(), isConceptualV2, transformedKeywordsV2, watchTraceId);
+                  
+                  // FullCatalog 초기 구성 (필터링 전)
+                  let rawCatalogV2 = searchResultsSourceV2.slice(0, 15).map((r: any, i: number) => ({
                     id: r.id || (i + 1),
                     title: r.title || '',
                     snippet: r.snippet || '',
                     source: r.source || r.displayLink || '',
+                    displayLink: r.displayLink || r.source || '',
                     link: r.link || r.url || ''
                   }));
+                  
+                  // 🎯 CP1: Low-trust 도메인 필터링 (VERDICT v2)
+                  const { filtered: filteredV2, removed: removedV2, stats: statsV2 } = filterLowTrustSources(rawCatalogV2, watchTraceId);
+                  logSourceStats(statsV2, watchTraceId);
+                  
+                  // 필터링된 결과 사용 (id 재할당)
+                  const watchFullCatalog = filteredV2.slice(0, 15).map((r: any, i: number) => ({
+                    ...r,
+                    id: i + 1
+                  }));
+                  
+                  // 🎯 CP1: 관련성 검사 (VERDICT v2)
+                  const relevanceCheckV2 = checkRelevance(question.trim(), watchFullCatalog, 10);
+                  console.log(`[WATCH_RELEVANCE] traceId=${watchTraceId} relevant=${relevanceCheckV2.relevantCount}/15 threshold=10 passed=${relevanceCheckV2.isRelevant}`);
                   
                   // 초기 4턴 구성
                   const initialTurns = (debateScenario.turns || []).slice(0, 4).map((t: any) => ({
@@ -9051,14 +9098,9 @@ export async function setupDocumentFix(app: Express) {
                     dialogue: t.message || t.content || ''
                   }));
                   
-                  // 언어 감지
-                  const hasKorean = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(question.trim());
-                  const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(question.trim());
-                  const watchLang: 'ko' | 'en' | 'ja' = hasKorean ? 'ko' : hasJapanese ? 'ja' : 'en';
-                  
                   // 🎯 CP0: WATCH_QUERY 로그 - 최종 검색 쿼리, embedCode, locale (VERDICT v2)
                   const embedCodeV2 = groupChat?.embedCode || fixedMetadata?.embedCode || 'N/A';
-                  console.log(`[WATCH_QUERY] traceId=${watchTraceId} finalQuery="${question.trim()}" embedCode=${embedCodeV2} locale=${watchLang} originalQuestion="${question.trim().slice(0, 100)}" source=${catalogSourceLabelV2}`);
+                  console.log(`[WATCH_QUERY] traceId=${watchTraceId} finalQuery="${question.trim()}" embedCode=${embedCodeV2} locale=${watchLang} originalQuestion="${question.trim().slice(0, 100)}" source=${catalogSourceLabelV2} raw=${rawCatalogV2.length} filtered=${watchFullCatalog.length}`);
                   
                   console.log(`[WATCH] generating (VERDICT v2) TRACE_ID=${watchTraceId} fullCatalog=${watchFullCatalog.length} turns=${initialTurns.length} lang=${watchLang}`);
                   console.log(`[WATCH] MODE: computed watchMode=true`);
