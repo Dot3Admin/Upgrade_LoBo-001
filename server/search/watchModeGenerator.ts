@@ -2073,6 +2073,9 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   const locale = input.locale || 'ko';
   const localeStyle = LOCALE_STYLES[locale] || LOCALE_STYLES['ko'];
   
+  // 🎯 CP1-STEP1A: 진입 확인 로그 (무조건 출력)
+  console.log(`\n[WATCH_ENTRY] traceId=${traceId} mode=watch question="${input.question.slice(0, 120)}" fullCatalog=${input.fullCatalog.length} perspectives=${input.perspectives.length}`);
+  
   console.log(`\n[WATCH] ═══════════════════════════════════════════════════════`);
   console.log(`[WATCH] TRACE=${traceId} groupChatId=${input.groupChatId} locale=${locale}`);
   console.log(`[WATCH] SEARCH_LOCK=true (GCS/web fetch 0회)`);
