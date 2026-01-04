@@ -2306,7 +2306,8 @@ JSON 오브젝트만 출력 (배열 아님!):`;
     
     // 🎯 V59.1: DRAMA ENGINE VALIDATION & FIX
     let validatedTurns = validateAndFixFunRules(filledTurns, speakerList, traceId);
-    validatedTurns = validateDramaRules(validatedTurns, speakerList, traceId);
+    // 🎯 CP4: dossier 전달하여 전개/심화 비트 강제
+    validatedTurns = validateDramaRules(validatedTurns, speakerList, traceId, dossier);
     
     // 🎯 V64.0: Speaker Rotation Enforcement (2명 3턴 연속 금지, 5번째 화자 12턴 이내)
     validatedTurns = enforceSpeakerRotation(validatedTurns, speakerList, traceId);
@@ -3122,6 +3123,7 @@ function generateArgumentHash(text: string): string {
 
 /**
  * 🎯 V59.1: DRAMA ENGINE VALIDATION
+ * 🎯 CP4: 전개/심화 비트 강제 추가
  * 
  * Enforces HARD RULES:
  * 1. stateDelta cannot be all 0/none (inject drama if needed)
@@ -3129,17 +3131,40 @@ function generateArgumentHash(text: string): string {
  * 3. internal-split must appear at least once
  * 4. Third-party interventions must change rules
  * 5. No 6+ turn argument loops
+ * 
+ * 🎯 CP4 RULES:
+ * 6. Evidence Beat 강제: 매 4턴마다 C(팩트체커)가 영수증 공개
+ * 7. Frame Shift 강제: 매 6~8턴마다 F(호스트)가 프레임 전환
+ * 8. New Entrance 강제: 8~10턴 사이에 미발언자 첫 발언
+ * 9. 클리프행어 제한: Act3에서 1회만 허용
  */
 function validateDramaRules(
   turns: WatchModeTurn[],
   speakerList: any[],
-  traceId: string
+  traceId: string,
+  dossier?: Dossier
 ): WatchModeTurn[] {
   const result = [...turns];
   let fixCount = 0;
   
+  // 🎯 CP4: Speaker role lookup
+  const factCheckerIds = speakerList.filter(s => 
+    /팩트|fact|check|기자|reporter|C/i.test(`${s.id} ${s.label} ${s.role || ''}`)
+  ).map(s => s.id);
+  const hostIds = speakerList.filter(s => 
+    /호스트|host|진행|moderator|F/i.test(`${s.id} ${s.label} ${s.role || ''}`)
+  ).map(s => s.id);
+  
+  // 🎯 CP4 Stats
+  let cp4EvidenceBeats = 0;
+  let cp4FrameShifts = 0;
+  let cp4NewEntrances = 0;
+  let cp4CliffhangerCount = 0;
+  
   // Rule 1: Ensure stateDelta is meaningful (not all 0/none)
   const frameShiftOptions: StateDelta['frameShift'][] = ['privacy', 'fan-rights', 'pr-crisis', 'legal-risk', 'timeline'];
+  // 🎯 CP4: 일반 프레임 추가 (비용/책임/정책/규제/시장/현장)
+  const cp4FrameKeywords = ['cost', 'responsibility', 'policy', 'regulation', 'market', 'field'];
   const relationshipOptions: StateDelta['relationshipShift'][] = ['ally->doubt', 'doubt->hostile', 'hostile->ally', 'split'];
   
   for (let i = 0; i < result.length; i++) {
@@ -3306,6 +3331,179 @@ function validateDramaRules(
     }
   }
   
+  // =========================================================
+  // 🎯 CP4 RULES: 전개/심화 비트 강제
+  // =========================================================
+  
+  // 🎯 CP4-Rule 6: Evidence Beat 강제 (매 4턴마다 C가 영수증 공개)
+  const facts = dossier?.facts || [];
+  const factsByIdx = new Map(facts.map((f, idx) => [idx, f]));
+  let lastEvidenceTurn = -4; // 시작부터 가능
+  
+  // 🎯 CP4 FIX: C(팩트체커) 스피커 정보 찾기
+  const factCheckerSpeaker = speakerList.find(s => factCheckerIds.includes(s.id)) || speakerList.find(s => /팩트|fact|check|기자|reporter/i.test(`${s.id} ${s.label} ${s.role || ''}`));
+  
+  // 🎯 CP4 FIX: fallback 스피커 ID를 role 세트에 추가하여 후속 턴 인식
+  if (factCheckerSpeaker && !factCheckerIds.includes(factCheckerSpeaker.id)) {
+    factCheckerIds.push(factCheckerSpeaker.id);
+  }
+  
+  for (let i = 0; i < result.length; i++) {
+    const turnsSinceEvidence = i - lastEvidenceTurn;
+    
+    // 🎯 CP4 FIX: C 역할이 영수증 공개한 경우에만 카운터 리셋
+    const isFactCheckerSpeaking = factCheckerIds.includes(result[i].speakerId);
+    if (result[i].linkedReceiptIds && result[i].linkedReceiptIds.length > 0 && isFactCheckerSpeaking) {
+      lastEvidenceTurn = i;
+      cp4EvidenceBeats++;
+      continue;
+    }
+    
+    // 4턴 이상 C의 영수증 공개 없으면 주입
+    if (turnsSinceEvidence >= 4 && facts.length > 0 && factCheckerSpeaker) {
+      // 팩트 선택
+      const factIdx = Math.floor(i / 4) % facts.length;
+      const fact = facts[factIdx];
+      const catalogIdNum = typeof fact.catalogId === 'number' ? fact.catalogId : Number(fact.catalogId);
+      
+      // 영수증 공개 텍스트 주입
+      const evidenceIntro = dossier?.language === 'ko' 
+        ? '잠깐, 여기 확인해볼 자료가 있어요.'
+        : 'Wait, I have something to verify here.';
+      const factSnippet = fact.text.slice(0, 60) + (fact.text.length > 60 ? '...' : '');
+      
+      // 🎯 CP4 FIX: speakerId와 speakerLabel 모두 업데이트
+      result[i].speakerId = factCheckerSpeaker.id;
+      result[i].speakerLabel = factCheckerSpeaker.label || factCheckerSpeaker.shortName;
+      result[i].text = `${evidenceIntro} ${factSnippet} [${catalogIdNum}]`;
+      result[i].linkedReceiptIds = [catalogIdNum];
+      
+      lastEvidenceTurn = i;
+      cp4EvidenceBeats++;
+      fixCount++;
+      console.log(`[WATCH_CP4] TRACE=${traceId} EVIDENCE_INJECT turn=${result[i].i} speaker=${factCheckerSpeaker.id} factId=${catalogIdNum}`);
+    }
+  }
+  
+  // 🎯 CP4-Rule 7: Frame Shift 강제 (매 6~8턴마다 F가 프레임 전환)
+  let lastFrameShiftTurn = -6;
+  const frameShiftInterval = 6 + Math.floor(Math.random() * 3); // 6~8턴
+  
+  // 🎯 CP4 FIX: F(호스트) 스피커 정보 찾기
+  const hostSpeaker = speakerList.find(s => hostIds.includes(s.id)) || speakerList.find(s => /호스트|host|진행|moderator/i.test(`${s.id} ${s.label} ${s.role || ''}`));
+  
+  // 🎯 CP4 FIX: fallback 스피커 ID를 role 세트에 추가하여 후속 턴 인식
+  if (hostSpeaker && !hostIds.includes(hostSpeaker.id)) {
+    hostIds.push(hostSpeaker.id);
+  }
+  
+  for (let i = 0; i < result.length; i++) {
+    const turnsSinceFrameShift = i - lastFrameShiftTurn;
+    const sd = result[i].stateDelta;
+    
+    // 🎯 CP4 FIX: F 역할이 frameShift 한 경우에만 카운터 리셋
+    const isHostSpeaking = hostIds.includes(result[i].speakerId);
+    if (sd?.frameShift && sd.frameShift !== 'none' && isHostSpeaking) {
+      lastFrameShiftTurn = i;
+      cp4FrameShifts++;
+      continue;
+    }
+    
+    // 6~8턴 이상 F의 프레임 전환 없으면 주입
+    if (turnsSinceFrameShift >= frameShiftInterval && hostSpeaker && sd) {
+      // 프레임 전환 선택
+      const newFrame = frameShiftOptions[Math.floor(i / frameShiftInterval) % frameShiftOptions.length];
+      const frameKeyword = cp4FrameKeywords[Math.floor(i / frameShiftInterval) % cp4FrameKeywords.length];
+      
+      // 프레임 전환 텍스트 주입
+      const frameIntro = dossier?.language === 'ko'
+        ? `자, 여기서 ${frameKeyword === 'cost' ? '비용' : frameKeyword === 'responsibility' ? '책임' : frameKeyword === 'policy' ? '정책' : frameKeyword === 'regulation' ? '규제' : frameKeyword === 'market' ? '시장' : '현장'} 관점에서 살펴볼까요?`
+        : `Let's look at this from a ${frameKeyword} perspective.`;
+      
+      // 🎯 CP4 FIX: speakerId와 speakerLabel 모두 업데이트
+      result[i].speakerId = hostSpeaker.id;
+      result[i].speakerLabel = hostSpeaker.label || hostSpeaker.shortName;
+      result[i].text = frameIntro + ' ' + result[i].text;
+      sd.frameShift = newFrame;
+      result[i].beatType = 'flip';
+      
+      lastFrameShiftTurn = i;
+      cp4FrameShifts++;
+      fixCount++;
+      console.log(`[WATCH_CP4] TRACE=${traceId} FRAME_SHIFT_INJECT turn=${result[i].i} speaker=${hostSpeaker.id} frame=${newFrame}`);
+    }
+  }
+  
+  // 🎯 CP4-Rule 8: New Entrance 강제 (8~10턴 사이에 미발언자 첫 발언)
+  const speakerFirstTurn = new Map<string, number>();
+  for (let i = 0; i < result.length; i++) {
+    if (!speakerFirstTurn.has(result[i].speakerId)) {
+      speakerFirstTurn.set(result[i].speakerId, i);
+    }
+  }
+  
+  // 8~10턴 사이에 아직 말 안 한 화자 찾기
+  const unseenInRange = speakerList.filter(s => {
+    const firstTurn = speakerFirstTurn.get(s.id);
+    return firstTurn === undefined || firstTurn > 10;
+  });
+  
+  if (unseenInRange.length > 0) {
+    // 8~10턴 사이 중 한 곳에 미발언자 배치
+    const targetTurn = 7 + Math.floor(Math.random() * 3); // 인덱스 7,8,9 = 턴 8,9,10
+    
+    if (targetTurn < result.length) {
+      const newSpeaker = unseenInRange[0];
+      const entranceText = dossier?.language === 'ko'
+        ? '제가 한 말씀 드려도 될까요?'
+        : 'May I add something here?';
+      
+      result[targetTurn].speakerId = newSpeaker.id;
+      result[targetTurn].speakerLabel = newSpeaker.label;
+      result[targetTurn].text = entranceText + ' ' + result[targetTurn].text;
+      // CP4: Mark as new entrance
+      if (result[targetTurn].meta) {
+        result[targetTurn].meta.isThirdParty = true;
+      }
+      
+      cp4NewEntrances++;
+      fixCount++;
+      console.log(`[WATCH_CP4] TRACE=${traceId} NEW_ENTRANCE turn=${result[targetTurn].i} speaker=${newSpeaker.id}`);
+    }
+  }
+  
+  // 8~10턴 이후에도 미발언자가 있으면 분산 배치
+  for (let i = 11; i < result.length && unseenInRange.length > 1; i += 5) {
+    const speaker = unseenInRange.shift();
+    if (speaker && i < result.length) {
+      result[i].speakerId = speaker.id;
+      result[i].speakerLabel = speaker.label;
+      cp4NewEntrances++;
+    }
+  }
+  
+  // 🎯 CP4-Rule 9: 클리프행어 제한 (Act3에서 1회만 허용)
+  const act3Cliffhangers = result.filter(t => t.act === 3 && t.beatType === 'cliffhanger');
+  
+  if (act3Cliffhangers.length > 1) {
+    // 마지막 것만 유지, 나머지는 normal로 변경
+    let kept = false;
+    for (let i = result.length - 1; i >= 0; i--) {
+      if (result[i].act === 3 && result[i].beatType === 'cliffhanger') {
+        if (!kept) {
+          kept = true;
+          cp4CliffhangerCount = 1;
+        } else {
+          result[i].beatType = 'normal';
+          fixCount++;
+          console.log(`[WATCH_CP4] TRACE=${traceId} CLIFFHANGER_LIMIT removed extra at turn=${result[i].i}`);
+        }
+      }
+    }
+  } else if (act3Cliffhangers.length === 1) {
+    cp4CliffhangerCount = 1;
+  }
+  
   // Log drama validation results
   const finalAct2Shifts = result.filter(t => t.act === 2 && t.stateDelta?.frameShift !== 'none').length;
   const finalInternalSplit = result.some(t => t.beatType === 'internal-split');
@@ -3313,6 +3511,9 @@ function validateDramaRules(
   const finalCliffhanger = result.some(t => t.beatType === 'cliffhanger');
   
   console.log(`[WATCH] TRACE=${traceId} DRAMA_VALIDATION: act2FrameShifts=${finalAct2Shifts} internalSplit=${finalInternalSplit} ignite=${finalIgnite} cliffhanger=${finalCliffhanger} fixes=${fixCount}`);
+  
+  // 🎯 CP4: BEAT_STATS 로그 추가
+  console.log(`[WATCH_CP4] TRACE=${traceId} BEAT_STATS evidenceBeats=${cp4EvidenceBeats} frameShifts=${cp4FrameShifts} newEntrances=${cp4NewEntrances} cliffhangerCount=${cp4CliffhangerCount}`);
   
   return result;
 }
