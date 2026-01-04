@@ -1402,6 +1402,7 @@ export function generateTypingMeta(text: string, turnIndex: number, locale: 'ko'
  * - 숫자/날짜/퍼센트/금액
  * - 단정 키워드 (확정/사실/고발/범죄 등)
  * - 비방/범죄 암시 문장
+ * - 🎯 CP3: 폭로/내부소식/소설 패턴 추가
  */
 const STRONG_CLAIM_PATTERNS = {
   // 숫자/날짜/금액 패턴
@@ -1418,11 +1419,24 @@ const STRONG_CLAIM_PATTERNS = {
   assertiveJa: /確定|事実|公式|認定|告発|犯罪|刑事|違法|立証|確認された|判明|発覚/,
   
   // 비방/범죄 암시 패턴
-  defamation: /사기|횡령|배임|뇌물|성추행|성폭행|fraud|embezzlement|bribery|assault|詐欺|横領|賄賂/i
+  defamation: /사기|횡령|배임|뇌물|성추행|성폭행|fraud|embezzlement|bribery|assault|詐欺|横領|賄賂/i,
+  
+  // 🎯 CP3: 폭로/내부소식/소설 패턴 (ko)
+  exposureKo: /폭로|내부.*소식|비밀.*알아냈|몰래.*확인|독점.*입수|단독|긴급.*속보|내부.*제보|관계자.*밝혔|알고보니|사실은|진실은|결국.*드러났/,
+  
+  // 🎯 CP3: 폭로/내부소식/소설 패턴 (en)
+  exposureEn: /exclusive|insider|secret.*revealed|whistleblow|breaking.*news|sources.*say|leaked|bombshell|scandal|truth.*is|turns.*out|actually/i,
+  
+  // 🎯 CP3: 법적 단정/확정 판단 패턴 (ko)
+  legalAssertKo: /유죄|무죄|판결.*났|기소됐|구속됐|체포됐|수사.*착수|소환됐|징역.*선고|벌금.*부과|법원.*결정/,
+  
+  // 🎯 CP3: 법적 단정/확정 판단 패턴 (en)
+  legalAssertEn: /guilty|innocent|verdict|indicted|arrested|detained|sentenced|convicted|acquitted|court.*ruled|judge.*ordered/i
 };
 
 /**
  * 문장이 "Strong Claim"인지 판단
+ * 🎯 CP3: 확장된 패턴 포함
  */
 function isStrongClaim(text: string, language: 'ko' | 'en' | 'ja'): boolean {
   // 숫자/날짜 패턴 체크
@@ -1437,7 +1451,149 @@ function isStrongClaim(text: string, language: 'ko' | 'en' | 'ja'): boolean {
   // 비방/범죄 암시 패턴 (모든 언어)
   if (STRONG_CLAIM_PATTERNS.defamation.test(text)) return true;
   
+  // 🎯 CP3: 폭로/내부소식/소설 패턴
+  if (language === 'ko' && STRONG_CLAIM_PATTERNS.exposureKo.test(text)) return true;
+  if (language === 'en' && STRONG_CLAIM_PATTERNS.exposureEn.test(text)) return true;
+  
+  // 🎯 CP3: 법적 단정 패턴
+  if (language === 'ko' && STRONG_CLAIM_PATTERNS.legalAssertKo.test(text)) return true;
+  if (language === 'en' && STRONG_CLAIM_PATTERNS.legalAssertEn.test(text)) return true;
+  
   return false;
+}
+
+// ========== CP3: STRONG-CLAIM REWRITE SYSTEM ==========
+/**
+ * 🎯 CP3: Strong-Claim Rewrite 템플릿
+ * 확정/폭로/단정 표현을 "가능성/추정/확인 필요" 톤으로 변환
+ */
+const CP3_REWRITE_TEMPLATES: Record<'ko' | 'en' | 'ja', {
+  withUnknown: (unknownText: string) => string;
+  noEvidence: string[];
+}> = {
+  ko: {
+    withUnknown: (u) => `[확인 필요: ${u}] `,
+    noEvidence: [
+      '(아직 근거 부족) ',
+      '(추정) ',
+      '(가능성) ',
+      '(확인 필요) ',
+      '(출처 불분명) '
+    ]
+  },
+  en: {
+    withUnknown: (u) => `[Needs verification: ${u}] `,
+    noEvidence: [
+      '(Unverified) ',
+      '(Possibly) ',
+      '(Speculation) ',
+      '(Needs confirmation) ',
+      '(Source unclear) '
+    ]
+  },
+  ja: {
+    withUnknown: (u) => `[要確認: ${u}] `,
+    noEvidence: [
+      '(根拠不足) ',
+      '(推測) ',
+      '(可能性) ',
+      '(確認必要) ',
+      '(出典不明) '
+    ]
+  }
+};
+
+/**
+ * 🎯 CP3: 단정 표현을 완화 표현으로 치환
+ */
+const CP3_ASSERTION_REPLACEMENTS: Record<'ko' | 'en', { pattern: RegExp; replacement: string }[]> = {
+  ko: [
+    { pattern: /확정됐다|확정되었다|확정이다/g, replacement: '가능성이 있다' },
+    { pattern: /밝혀졌다|밝혀지다/g, replacement: '추정된다' },
+    { pattern: /드러났다|드러나다/g, replacement: '의혹이 있다' },
+    { pattern: /판명됐다|판명되었다/g, replacement: '알려졌다' },
+    { pattern: /알아냈다|알아내다/g, replacement: '추측한다' },
+    { pattern: /폭로했다|폭로하다/g, replacement: '주장했다' },
+    { pattern: /입증됐다|입증되었다/g, replacement: '제기됐다' },
+    { pattern: /사실이다|사실입니다/g, replacement: '가능성이 있다' },
+    { pattern: /확인됐다|확인되었다/g, replacement: '보도됐다' },
+    { pattern: /비밀을/g, replacement: '내용을' },
+    { pattern: /내부 소식/g, replacement: '일부 의견' }
+  ],
+  en: [
+    { pattern: /confirmed|is confirmed/gi, replacement: 'is reportedly' },
+    { pattern: /revealed|was revealed/gi, replacement: 'is claimed' },
+    { pattern: /exposed/gi, replacement: 'allegedly' },
+    { pattern: /proven|was proven/gi, replacement: 'is suggested' },
+    { pattern: /found out/gi, replacement: 'speculated' },
+    { pattern: /the truth is/gi, replacement: 'some believe' },
+    { pattern: /secret/gi, replacement: 'matter' },
+    { pattern: /insider/gi, replacement: 'source' }
+  ]
+};
+
+/**
+ * 🎯 CP3: WatchModeTurn에 Strong-Claim Rewrite 적용
+ * - linkedReceiptIds 비어있고 Strong-Claim이면 rewrite
+ * - unknowns가 있으면 연결, 없으면 "근거 부족" 표기
+ * - 개입 엔진보다 먼저 호출
+ */
+export function applyStrongClaimRewrite(
+  turns: WatchModeTurn[],
+  dossier: Dossier,
+  traceId: string
+): { turns: WatchModeTurn[]; rewrittenCount: number; rewrittenIndices: number[] } {
+  const language = dossier.language as 'ko' | 'en' | 'ja';
+  const templates = CP3_REWRITE_TEMPLATES[language] || CP3_REWRITE_TEMPLATES['en'];
+  const langKey = (language === 'ja' ? 'ko' : language) as 'ko' | 'en';
+  const replacements = CP3_ASSERTION_REPLACEMENTS[langKey];
+  
+  let rewrittenCount = 0;
+  const rewrittenIndices: number[] = [];
+  
+  const processedTurns = turns.map((turn, idx) => {
+    // linkedReceiptIds가 있으면 근거가 있는 것 - skip
+    if (turn.linkedReceiptIds && turn.linkedReceiptIds.length > 0) {
+      return turn;
+    }
+    
+    // Strong-Claim 여부 확인
+    if (!isStrongClaim(turn.text, language)) {
+      return turn;
+    }
+    
+    // 🎯 CP3: Rewrite 적용
+    let newText = turn.text;
+    
+    // Step 1: 단정 표현 치환
+    for (const { pattern, replacement } of replacements) {
+      newText = newText.replace(pattern, replacement);
+    }
+    
+    // Step 2: unknowns가 있으면 연결, 없으면 "근거 부족" prefix
+    if (dossier.unknowns && dossier.unknowns.length > 0) {
+      // 가장 관련 있는 unknown 찾기 (간단히 첫 번째 사용)
+      const relevantUnknown = dossier.unknowns[idx % dossier.unknowns.length];
+      newText = templates.withUnknown(relevantUnknown.text.slice(0, 30)) + newText;
+    } else {
+      // 근거 부족 prefix 추가
+      const prefix = templates.noEvidence[idx % templates.noEvidence.length];
+      newText = prefix + newText;
+    }
+    
+    // 변경이 있으면 카운트
+    if (newText !== turn.text) {
+      rewrittenCount++;
+      rewrittenIndices.push(idx);
+      console.log(`[WATCH_CP3_REWRITE] TRACE=${traceId} turn=${idx} before="${turn.text.slice(0, 50)}..." after="${newText.slice(0, 50)}..."`);
+    }
+    
+    return { ...turn, text: newText };
+  });
+  
+  console.log(`[WATCH_CP3_REWRITE_SUMMARY] TRACE=${traceId} rewrittenCount=${rewrittenCount} indices=[${rewrittenIndices.join(',')}]`);
+  
+  return { turns: processedTurns, rewrittenCount, rewrittenIndices };
 }
 
 /**
@@ -2093,12 +2249,17 @@ JSON 배열만 출력:`;
     const refinedResult = applyRefinedRules(validatedTurns, dossier, speakerList, traceId);
     validatedTurns = refinedResult.turns;
     
+    // 🎯 CP3: Strong-Claim Rewrite 먼저 적용 (개입 엔진보다 우선)
+    const rewriteResult = applyStrongClaimRewrite(validatedTurns, dossier, traceId);
+    validatedTurns = rewriteResult.turns;
+    const cp3RewrittenCount = rewriteResult.rewrittenCount;
+    
     // 🎯 V66.1: Strong-Claim Validator 적용
     const validationResult = validateWatchTurns(validatedTurns, dossier, traceId);
     
-    // 🎯 CP1-LOG5: STRONGCLAIM (체크포인트 1 필수 로그)
+    // 🎯 CP1-LOG5: STRONGCLAIM (체크포인트 1 필수 로그) - CP3 rewritten 포함
     const cp1Flagged = (validationResult.fictionTurnIndices?.length || 0) + validationResult.bannedPatternHits + validationResult.newEntityViolations;
-    console.log(`[WATCH_CP1] TRACE=${traceId} STRONGCLAIM flagged=${cp1Flagged} rewritten=0 insertedInterventions=pending`);
+    console.log(`[WATCH_CP1] TRACE=${traceId} STRONGCLAIM flagged=${cp1Flagged} rewritten=${cp3RewrittenCount} insertedInterventions=pending`);
     
     // 🎯 V66.1: 실패 시 실시간 개입 (재생성 대신 FactChecker/Host 강제 소환)
     let insertedInterventionCount = 0;
