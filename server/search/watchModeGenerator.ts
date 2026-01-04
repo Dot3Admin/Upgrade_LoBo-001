@@ -1596,11 +1596,24 @@ export async function generateBlock3Dialogue(
   const { sequence: speakerSequence } = generateSpeakerSequence(speakerIds, 30, traceId);
   const speakerSequencePrompt = speakerSequence.map((id, i) => `${i + 1}. ${id}`).join(', ');
   
+  // 🎯 V67.1: 화자 명단 명시적 나열 (displayName 사용)
+  const castRoster = cast.map(c => `- ${c.id} (${c.displayName}): ${c.role}, ${c.stance}, ${c.tone}`).join('\n');
+  
   const systemPrompt = `You write a realistic multi-speaker messenger conversation.
+
+⚠️ CRITICAL CASTING RULES:
+1. You may ONLY use speakers from the CAST ROSTER below. NO NEW NAMES.
+2. Do NOT invent speakers like "s1", "s2", "ott_비평가", "시청자", "익명" etc.
+3. Use EXACTLY the speakerId provided (${cast.map(c => c.id).join(', ')}).
+
 You MUST ground factual statements in the provided FactPack only.
 You MUST follow the EXACT speaker sequence provided - NO deviation allowed.
 You MUST output valid JSON only.`;
 
+  // 🎯 V67.1: 핵심/지원 화자 구조 + 팩트 밀도 유지 규칙
+  const leadSpeakers = cast.slice(0, 2).map(c => c.displayName).join(', ');
+  const supportSpeakers = cast.slice(2).map(c => c.displayName).join(', ');
+  
   const userPrompt = `INPUT:
 {
   "userQuestion": "${userQuestion.replace(/"/g, '\\"')}",
@@ -1609,11 +1622,14 @@ You MUST output valid JSON only.`;
     "facts": [
 ${factPack.facts.slice(0, 12).map(f => `      {"id":"${f.id}","text":"${f.text.slice(0, 100).replace(/"/g, '\\"')}...","source":"${f.source.replace(/"/g, '\\"')}"}`).join(',\n')}
     ]
-  },
-  "cast": [
-${cast.map(c => `    {"id":"${c.id}","displayName":"${c.displayName}","role":"${c.role}","stance":"${c.stance}","tone":"${c.tone}"}`).join(',\n')}
-  ]
+  }
 }
+
+🎭 CAST ROSTER (USE ONLY THESE - NO NEW NAMES):
+${castRoster}
+
+- Lead Speakers (drive the conversation): ${leadSpeakers}
+- Support Speakers (add expert opinions): ${supportSpeakers}
 
 🔒 LOCKED SPEAKER SEQUENCE (DO NOT CHANGE):
 [${speakerSequencePrompt}]
@@ -1623,7 +1639,7 @@ OUTPUT JSON SCHEMA:
   "language": "${factPack.language}",
   "turns": [
     {
-      "speakerId": "S1",
+      "speakerId": "${cast[0]?.id || 'S1'}",
       "text": "...",
       "factIds": ["F1","F3"]
     }
@@ -1633,11 +1649,13 @@ OUTPUT JSON SCHEMA:
 HARD RULES:
 1) turns length must be EXACTLY 30.
 2) speakerId for each turn MUST follow the LOCKED SPEAKER SEQUENCE above. Turn 1 = ${speakerSequence[0]}, Turn 2 = ${speakerSequence[1]}, etc.
-3) Any sentence that sounds like a factual claim (dates, numbers, accusations, "confirmed", "it is true") MUST cite factIds.
-4) If you are not sure or fact is missing, rewrite as opinion/uncertainty WITHOUT factIds.
-5) Keep messenger realism: short bursts, interruptions, occasional emojis, but avoid excessive profanity.
-6) Language must match factPack.language (${factPack.language}).
-7) You have NO choice in speaker order. Follow the sequence exactly.
+3) ⚠️ ONLY use speakerIds from CAST ROSTER: [${cast.map(c => c.id).join(', ')}]. Any other name = INVALID.
+4) Any sentence that sounds like a factual claim (dates, numbers, accusations, "confirmed", "it is true") MUST cite factIds.
+5) If you are not sure or fact is missing, rewrite as opinion/uncertainty WITHOUT factIds.
+6) Keep messenger realism: short bursts, interruptions, occasional emojis, but avoid excessive profanity.
+7) Language must match factPack.language (${factPack.language}).
+8) You have NO choice in speaker order. Follow the sequence exactly.
+9) 🔥 FACT DENSITY RULE: When facts run low, rotate to a support speaker who can introduce related facts from their expertise area.
 
 JSON only. No markdown. No explanations.`;
 
@@ -2268,15 +2286,43 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   console.log(`[WATCH] TRACE=${traceId} FactPack: ${factPack.facts.length} facts, ${factPack.allowedEntities.length} entities`);
   
   // ========== V60.5 STANCE CAST (Block 2) ==========
-  // 🎯 V67.0: useSyncedSpeakers=true면 Hook 화자 고정, 새 화자 생성 건너뜀
+  // 🎯 V67.1: useSyncedSpeakers=true면 Hook 화자 고정, 새 화자 생성 건너뜀 (speaker count 무관)
   let stanceCast: StanceCast | null = null;
   
-  if (input.useSyncedSpeakers && speakerList.length >= 3) {
-    // 🎯 V67.0: Hook에서 가져온 화자 고정 모드 - StanceCast/템플릿 추가 없이 그대로 사용
-    console.log(`[🎯 SPEAKER_SYNC] TRACE=${traceId} useSyncedSpeakers=true, Hook 화자 ${speakerList.length}명 고정 (StanceCast/템플릿 건너뜀)`);
+  if (input.useSyncedSpeakers) {
+    // 🎯 V67.1: Hook에서 가져온 화자 고정 모드 - StanceCast 건너뜀
+    console.log(`[🎯 SPEAKER_SYNC] TRACE=${traceId} useSyncedSpeakers=true, Hook 화자 ${speakerList.length}명 (StanceCast 건너뜀)`);
     console.log(`[🎯 SPEAKER_SYNC] 고정된 화자: [${speakerList.map(s => `${s.shortName}(${s.role})`).join(', ')}]`);
+    
+    // 🎯 V67.1: Hook 화자가 4명 미만이면 최소한의 지원 역할 추가 (실제 이름 유지)
+    // S1, S2 같은 generic ID 대신 역할 기반 한국어/영어 이름 사용
+    if (speakerList.length < 4) {
+      const minimalSupport: { id: string; label: string; shortName: string; role: string }[] = [
+        { id: 'host_진행자', label: locale === 'ko' ? '진행자' : 'Host', shortName: locale === 'ko' ? '진행자' : 'Host', role: 'moderator' },
+        { id: 'factchecker_팩트체커', label: locale === 'ko' ? '팩트체커' : 'Fact-Checker', shortName: locale === 'ko' ? '팩트체커' : 'Fact-Checker', role: 'factchecker' },
+        { id: 'analyst_분석가', label: locale === 'ko' ? '분석가' : 'Analyst', shortName: locale === 'ko' ? '분석가' : 'Analyst', role: 'analyst' }
+      ];
+      
+      let addedCount = 0;
+      for (const support of minimalSupport) {
+        if (speakerList.length >= 4) break;
+        if (!speakerList.find(s => s.role === support.role || s.id === support.id)) {
+          speakerList.push({
+            id: support.id,
+            label: support.label,
+            shortName: support.shortName,
+            role: support.role,
+            basis: '',
+            linkedReceiptIds: []
+          });
+          addedCount++;
+          console.log(`[🎯 SPEAKER_SYNC] TRACE=${traceId} 최소 지원 화자 추가: ${support.shortName} (role=${support.role})`);
+        }
+      }
+      console.log(`[🎯 SPEAKER_SYNC] TRACE=${traceId} Hook 화자 부족으로 ${addedCount}명 추가, 최종 ${speakerList.length}명`);
+    }
   } else if (speakerList.length < 5) {
-    // 기존 로직: 5명 미만이면 StanceCast로 보완
+    // 기존 로직: useSyncedSpeakers=false이고 5명 미만이면 StanceCast로 보완
     console.log(`[WATCH] TRACE=${traceId} perspectives=${speakerList.length} < 5, calling StanceCast...`);
     stanceCast = await extractStanceCast(input.question, factPack);
     
@@ -2296,7 +2342,7 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
     console.log(`[WATCH] TRACE=${traceId} StanceCast applied, speakerList now ${speakerList.length}`);
   }
   
-  // 🎯 V67.0: useSyncedSpeakers=true면 템플릿 채우기도 건너뜀
+  // 🎯 V67.1: useSyncedSpeakers=true면 템플릿 채우기도 건너뜀 (위에서 이미 처리)
   if (!input.useSyncedSpeakers) {
     // 🎯 CP2: 여전히 5명 미만이면 역할 템플릿 A~F로 채움
     const roleTemplates: { id: string; label: string; shortName: string; role: string }[] = [

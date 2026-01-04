@@ -9144,12 +9144,17 @@ export async function setupDocumentFix(app: Express) {
                     message: t.message || t.content || ''
                   }));
                   
-                  // perspectives 구성 (turns에서 추출)
-                  const watchPerspectives = (debateScenario.turns || []).slice(0, 4).map((t: any) => ({
+                  // 🎯 V67.1: Hook Perspectives 우선 사용 (Speaker Sync - VERDICT v2)
+                  // DB에 저장된 hookPerspectives가 있으면 그것을 사용, 없으면 debateScenario.turns에서 추출
+                  const turnsPerspectives = (debateScenario.turns || []).slice(0, 4).map((t: any) => ({
                     name: t.name || 'Unknown',
                     role: t.speaker_title || t.role || 'expert',
                     dialogue: t.message || t.content || ''
                   }));
+                  const watchPerspectives = fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0
+                    ? fixedMetadata.hookPerspectives
+                    : turnsPerspectives;
+                  console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) Watch에서 사용할 화자: [${watchPerspectives.map((p: any) => p.name).join(', ')}] (source=${fixedMetadata.hookPerspectives ? 'hookPerspectives' : 'turns'})`);
                   
                   // 🎯 CP1-STEP1: WATCH_QUERY 로그 - question, finalQuery, lang/locale (VERDICT v2)
                   const embedCodeV2 = groupChat?.embedCode || fixedMetadata?.embedCode || 'N/A';
@@ -9163,7 +9168,8 @@ export async function setupDocumentFix(app: Express) {
                     fullCatalog: watchFullCatalog,
                     perspectives: watchPerspectives,
                     initialTurns,
-                    groupChatId: fixedGroupChatId // 🔐 V60.4: 고정된 groupChatId 사용
+                    groupChatId: fixedGroupChatId, // 🔐 V60.4: 고정된 groupChatId 사용
+                    useSyncedSpeakers: true // 🎯 V67.1: Hook 화자 고정 모드 (StanceCast 건너뜀)
                   });
                   
                   console.log(`[WATCH] script_ready (VERDICT v2) TRACE_ID=${watchTraceId} turns=${watchScript.totalTurns} groupChatId=${fixedGroupChatId}`);
