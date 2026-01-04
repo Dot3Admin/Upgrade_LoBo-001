@@ -348,6 +348,113 @@ export function logSourceStats(stats: SourceStats, traceId: string): void {
   console.log(`[WATCH_SOURCE_STATS] traceId=${traceId} total=${stats.total} filtered=${stats.filtered} removed=${stats.removed} trustTiers=[high:${stats.trustTierDistribution.high},medium:${stats.trustTierDistribution.medium},low:${stats.trustTierDistribution.low}] topDomains=[${topDomainsStr}]`);
 }
 
+// ========== V80.0: CAST MANIFEST SYSTEM ==========
+/**
+ * 🎭 V80.0 Cast Manifest: 주연2 + 조연2~4 고정 캐스트 시스템
+ * 
+ * 핵심 원칙:
+ * 1. VERDICT v2에서 주연 2명 + 조연 후보 2~4명 결정 (총 4~6명)
+ * 2. speakerId는 여기서 고정 (Watch Mode에서 변경 금지)
+ * 3. Beat Planning은 규칙 기반으로 조연 등장 턴 배치
+ * 4. Watch Mode LLM은 Manifest speakerId만 사용 (새 화자/generic name 금지)
+ */
+export interface CastManifestMember {
+  speakerId: string;       // 고정 ID (변경 금지)
+  name: string;            // 표시 이름
+  role: string;            // 역할 (찬성파, 회의론자, 전문가 등)
+  stance: string;          // 한줄 입장
+  type: 'lead' | 'support'; // 주연/조연 구분
+}
+
+export interface CastManifest {
+  language: 'ko' | 'en' | 'ja';
+  topic: string;
+  leads: CastManifestMember[];    // 주연 2명 (대화 주도)
+  supports: CastManifestMember[]; // 조연 2~4명 (필요시 합류)
+  createdAt: string;
+}
+
+/**
+ * 🎯 V80.0 Beat Planning: 규칙 기반 조연 등장 스케줄
+ * LLM 호출 없이 대화 밀도에 따라 조연 합류 턴 결정
+ */
+export interface BeatPlan {
+  totalTurns: number;
+  starterPhase: { start: number; end: number };  // 주연만 대화 (턴 1-6)
+  entrances: Array<{ turn: number; speakerId: string; reason: string }>;  // 조연 합류
+  climaxPhase: { start: number; end: number };   // 클라이맥스 (턴 23-30)
+}
+
+/**
+ * 🎯 V80.0 Beat Planning 규칙
+ * - 턴 1~6: 주연 2명만 대화 (기본 갈등 설정)
+ * - 턴 7: 첫 번째 조연 합류 (대화 확장)
+ * - 턴 13: 두 번째 조연 합류 (심화)
+ * - 턴 19: 세 번째 조연 합류 (있으면)
+ * - 턴 25: 네 번째 조연 합류 (있으면)
+ * - 턴 23~30: 클라이맥스 (발언 많은 상위 3명 집중)
+ */
+export function createBeatPlan(manifest: CastManifest, totalTurns: number = 30): BeatPlan {
+  const STARTER_PHASE_END = 6;
+  const ENTRANCE_TURNS = [7, 13, 19, 25]; // 조연 합류 타이밍
+  const CLIMAX_START = 23;
+  
+  const entrances: BeatPlan['entrances'] = [];
+  
+  manifest.supports.forEach((support, idx) => {
+    if (idx < ENTRANCE_TURNS.length) {
+      const reasons = [
+        '대화 확장을 위한 새 관점 필요',
+        '논쟁 심화를 위한 전문 의견 필요',
+        '갈등 고조를 위한 새 시각 도입',
+        '클라이맥스 전 마지막 합류'
+      ];
+      entrances.push({
+        turn: ENTRANCE_TURNS[idx],
+        speakerId: support.speakerId,
+        reason: reasons[idx] || '대화 다양화'
+      });
+    }
+  });
+  
+  return {
+    totalTurns,
+    starterPhase: { start: 1, end: STARTER_PHASE_END },
+    entrances,
+    climaxPhase: { start: CLIMAX_START, end: totalTurns }
+  };
+}
+
+/**
+ * 🎯 V80.0 Cast Manifest에서 perspectives 변환
+ * VERDICT v2 또는 perspectives 배열에서 Cast Manifest 생성
+ */
+export function buildCastManifest(
+  perspectives: Perspective[],
+  language: 'ko' | 'en' | 'ja',
+  topic: string
+): CastManifest {
+  const members: CastManifestMember[] = perspectives.slice(0, 6).map(p => ({
+    speakerId: p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase(),
+    name: p.name,
+    role: p.role || 'expert',
+    stance: p.dialogue || p.stance || p.basis || '',
+    type: 'lead' as const // 일단 모두 lead로, 아래에서 분류
+  }));
+  
+  // 처음 2명은 주연, 나머지는 조연
+  const leads = members.slice(0, 2).map(m => ({ ...m, type: 'lead' as const }));
+  const supports = members.slice(2).map(m => ({ ...m, type: 'support' as const }));
+  
+  return {
+    language,
+    topic,
+    leads,
+    supports,
+    createdAt: new Date().toISOString()
+  };
+}
+
 // ========== V67.0: SPEAKER SEQUENCE LOCK ==========
 /**
  * 🎯 V67.0: 화자 순서 사전 결정 (LLM에게 선택권 없음)
@@ -2704,6 +2811,20 @@ ${speakerList.map(s => `- ${s.shortName} (${s.role}): ${s.basis}`).join('\n')}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ` : '';
 
+  // 🎯 V80.0: Cast Manifest 생성 및 Beat Plan 적용
+  const castManifest = buildCastManifest(input.perspectives, locale as 'ko' | 'en' | 'ja', input.question);
+  const beatPlan = createBeatPlan(castManifest, 30);
+  
+  console.log(`[V80.0_CAST_MANIFEST] TRACE=${traceId} leads=${castManifest.leads.length} supports=${castManifest.supports.length}`);
+  console.log(`[V80.0_CAST_MANIFEST] 주연: [${castManifest.leads.map(l => l.name).join(', ')}]`);
+  console.log(`[V80.0_CAST_MANIFEST] 조연: [${castManifest.supports.map(s => s.name).join(', ')}]`);
+  console.log(`[V80.0_BEAT_PLAN] entrances: [${beatPlan.entrances.map(e => `Turn${e.turn}:${e.speakerId}`).join(', ')}]`);
+  
+  // 🎯 V80.0: Cast Manifest 기반 speakerId 고정 목록
+  const allManifestSpeakerIds = [...castManifest.leads, ...castManifest.supports].map(m => m.speakerId);
+  const leadSpeakerIds = castManifest.leads.map(l => l.speakerId);
+  const supportSpeakerIds = castManifest.supports.map(s => s.speakerId);
+
   const speakerControlSection = enableShowrunner 
     ? `
 ⚠️ V73.0 화자 규칙:
@@ -2713,13 +2834,35 @@ ${speakerList.map(s => `- ${s.shortName} (${s.role}): ${s.basis}`).join('\n')}
 4) DOSSIER FACTS에 없는 사실 생성 금지
 5) 모든 대화는 반드시 "${dossier.language}" 언어로 출력`
     : `
-⚠️ 절대 규칙:
-1) speakerId는 반드시 Speakers 목록에 있는 id만 사용! 
-2) 새 화자(s1, s2, 변호사, 전문가, host, factchecker 등) 생성 절대 금지
-3) 제공된 ${speakerList.length}명의 실제 인물만 대본에 등장 가능
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎭 V80.0 CAST MANIFEST (고정 캐스트 시스템)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🌟 주연 (대화 주도 - 턴 1~30 전체 참여):
+${castManifest.leads.map(l => `- speakerId: "${l.speakerId}" | 이름: ${l.name} | 역할: ${l.role} | 입장: ${l.stance.slice(0, 50)}...`).join('\n')}
+
+👥 조연 (필요시 합류 - 대화 확장/심화):
+${castManifest.supports.map((s, i) => {
+  const entrance = beatPlan.entrances[i];
+  const entranceInfo = entrance ? `턴 ${entrance.turn}에 합류` : '대기';
+  return `- speakerId: "${s.speakerId}" | 이름: ${s.name} | 역할: ${s.role} | ${entranceInfo}`;
+}).join('\n')}
+
+📋 조연 합류 스케줄 (Beat Plan):
+${beatPlan.entrances.map(e => `- 턴 ${e.turn}: ${e.speakerId} 합류 (${e.reason})`).join('\n')}
+
+⚠️ V80.0 절대 규칙 (위반 시 전체 무효):
+1) speakerId는 반드시 이 목록만 사용: [${allManifestSpeakerIds.join(', ')}]
+2) 새 화자 생성 절대 금지 (s1, s2, host, factchecker, 변호사, 전문가 등)
+3) 제공된 ${castManifest.leads.length + castManifest.supports.length}명의 실제 인물만 대본에 등장 가능
 4) DOSSIER FACTS에 없는 "새 사실/날짜/숫자/범죄/단정"을 만들면 안 됨
-5) 사실처럼 보이는 문장은 linkedReceiptIds에 catalogId를 반드시 포함
-6) ⚠️ 모든 대화는 반드시 "${dossier.language}" 언어로 출력 (언어 혼용 금지)`;
+5) 모든 대화는 반드시 "${dossier.language}" 언어로 출력 (언어 혼용 금지)
+
+🚫 GENERIC NAME 완전 금지 (아래 이름 사용 시 전체 무효):
+- 금지 한국어: "참여자", "패널", "관계자", "화자", "발언자", "참가자", "패널리스트"
+- 금지 영어: "Participant", "Speaker", "Guest", "Panelist", "Unknown"
+- 금지 패턴: "참여자 1", "패널 2", "Speaker_3", "speaker_a", "s1", "s2" 등 번호/문자 조합
+✅ 반드시 구체적 역할명 사용: 이미 제공된 speakerId와 이름만 사용하세요!`;
 
   const systemPrompt = `당신은 각 분야 전문가들의 끝장 토론을 기획하는 전략가입니다.
 목표: ${enableShowrunner ? `주연 ${speakerList.length}명을 중심으로 조연 ${targetCastSize - speakerList.length}명을 생성하고 30턴 시나리오를 작성하세요.` : `제공된 ${speakerList.length}명의 구체적인 논리를 바탕으로 논쟁의 본질을 파헤치세요.`}
