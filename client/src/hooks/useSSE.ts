@@ -138,6 +138,12 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           console.log("%c[🎯 SUGGESTED QUESTIONS ARRIVED]", "color: blue; font-size: 16px; font-weight: bold;", data);
         }
         
+        // 🎯 V67.2: anchor_teaser 전용 로그 (초록색 큰 글씨)
+        if (data.type === 'group_chat_status' && data.status === 'anchor_teaser') {
+          console.log("%c[📋 V67.2 SSE ANCHOR_TEASER RECEIVED]", "color: green; font-size: 16px; font-weight: bold;", 
+            `groupChatId=${data.groupChatId}, anchorTeaser=${data.anchorTeaser?.substring(0, 50)}...`);
+        }
+        
         if (data.type === 'agent_update') {
           queryClient.invalidateQueries({ queryKey: ['/api/agents'] });
           queryClient.invalidateQueries({ queryKey: ['/api/admin/agents'] });
@@ -364,6 +370,9 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           
           console.log(`[✅ CHAT LIST ONLY] 메시지 목록은 SSE로만 업데이트 - 깜빡임 방지`);
         } else if (data.type === 'group_chat_status') {
+          // 🎯 V67.2: 모든 group_chat_status 이벤트 수신 로그 (필터링 전)
+          console.log(`[📡 V67.2 SSE STATUS RAW] status=${data.status}, groupChatId=${data.groupChatId}, hasAnchorTeaser=${!!data.anchorTeaser}`);
+          
           // 🚫 페이지 이동 시 상태 이벤트 무시
           const currentPath = window.location.pathname;
           // 🎯 통합 모드 지원: activeGroupChatIdRef가 있으면 우선 사용

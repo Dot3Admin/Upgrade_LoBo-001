@@ -8309,6 +8309,28 @@ export async function setupDocumentFix(app: Express) {
           if (anchorTeaser?.summary) {
             debateScenario.anchorTeaser = anchorTeaser.summary;
             console.log(`[🎯 V67.1] anchorTeaser 할당 완료: "${anchorTeaser.summary.substring(0, 50)}..."`);
+            
+            // 🎯 V67.2: HTTP Fallback 지원 - DB에 즉시 저장 (SSE 실패 시 대비)
+            // NOTE: fullCatalog/sourcesCatalog는 이 시점에서 아직 없을 수 있으므로 anchorTeaser만 저장
+            try {
+              const currentMeta = (groupChat.metadata as any) || {};
+              const metadataUpdate: Record<string, any> = {
+                ...currentMeta,
+                anchorTeaser: anchorTeaser.summary
+              };
+              // fullCatalog가 존재할 때만 업데이트 (기존 데이터 보존)
+              if (debateScenario.fullCatalog && debateScenario.fullCatalog.length > 0) {
+                metadataUpdate.fullCatalog = debateScenario.fullCatalog;
+              }
+              // sourcesCatalog가 존재할 때만 업데이트 (기존 데이터 보존)
+              if (debateScenario.sourcesCatalog && debateScenario.sourcesCatalog.length > 0) {
+                metadataUpdate.sourcesCatalog = debateScenario.sourcesCatalog;
+              }
+              await storage.updateGroupChat(groupChat.id, { metadata: metadataUpdate });
+              console.log(`[🎯 V67.2] anchorTeaser saved to DB immediately (HTTP fallback support)`);
+            } catch (metaSaveError) {
+              console.warn(`[⚠️ V67.2] Failed to save anchorTeaser to DB:`, metaSaveError);
+            }
           }
           
           // 🔒 CONTEXT_ISOLATION: CAST 검증 로그 - 첫 2명 화자 확인 (컨텍스트 오염 여부 증명)
