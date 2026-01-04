@@ -6765,8 +6765,32 @@ export async function setupDocumentFix(app: Express) {
                   const { postProcessWatchMode } = await import('./services/summonDebateEngine');
                   const { broadcastGroupChatStatus } = await import('./broadcast');
                   
-                  // FullCatalog 구성 (최대 15개)
-                  const watchFullCatalog = (oneShotResult.searchResults || []).slice(0, 15).map((r: any, i: number) => ({
+                  // 🎯 V67.0: FullCatalog 구성 - searchResults 또는 KnowledgePool 캐시 Fallback
+                  let searchResultsSource = oneShotResult.searchResults || [];
+                  let catalogSourceLabel = 'oneShotResult';
+                  
+                  // searchResults가 비어있으면 KnowledgePool 캐시에서 가져오기 시도
+                  if (searchResultsSource.length === 0) {
+                    console.log(`[WATCH_FALLBACK] oneShotResult.searchResults=0, KnowledgePool 캐시 확인 중...`);
+                    const { getOriginalQueryCache } = await import('./search/persistentKnowledgePool');
+                    const cachedResults = await getOriginalQueryCache(content.trim());
+                    if (cachedResults && cachedResults.results.length > 0) {
+                      searchResultsSource = cachedResults.results.map(r => ({
+                        title: r.title,
+                        snippet: r.snippet || '',
+                        source: r.source || '',
+                        link: r.url,
+                        url: r.url,
+                        displayLink: r.source
+                      }));
+                      catalogSourceLabel = 'KnowledgePool';
+                      console.log(`[WATCH_FALLBACK] ✅ KnowledgePool 캐시에서 ${searchResultsSource.length}개 결과 복구`);
+                    } else {
+                      console.log(`[WATCH_FALLBACK] ❌ KnowledgePool 캐시도 비어있음`);
+                    }
+                  }
+                  
+                  const watchFullCatalog = searchResultsSource.slice(0, 15).map((r: any, i: number) => ({
                     id: i + 1,
                     title: r.title || '',
                     snippet: r.snippet || '',
@@ -6774,9 +6798,9 @@ export async function setupDocumentFix(app: Express) {
                     link: r.link || r.url || ''
                   }));
                   
-                  // 🎯 V67.0: oneShotResult.searchResults → watchFullCatalog 변환 로그
-                  console.log(`[ONESHOT_TO_CATALOG] TRACE=${watchTraceId} q="${content.trim().slice(0, 50)}..." searchResults=${(oneShotResult.searchResults || []).length}개`);
-                  (oneShotResult.searchResults || []).slice(0, 15).forEach((r: any, idx: number) => {
+                  // 🎯 V67.0: searchResults → watchFullCatalog 변환 로그
+                  console.log(`[ONESHOT_TO_CATALOG] TRACE=${watchTraceId} q="${content.trim().slice(0, 50)}..." source=${catalogSourceLabel} searchResults=${searchResultsSource.length}개`);
+                  searchResultsSource.slice(0, 15).forEach((r: any, idx: number) => {
                     console.log(`  [SR#${idx + 1}] title="${(r.title || 'N/A').slice(0, 40)}" source=${r.source || r.displayLink || 'unknown'} snippet="${(r.snippet || '').slice(0, 60).replace(/\n/g, ' ')}..."`);
                   });
                   
