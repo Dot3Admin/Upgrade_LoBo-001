@@ -1687,6 +1687,33 @@ export interface WatchModeInput {
   groupChatId: number;
   locale?: string;
   timingMode?: TimingMode;  // snack | spectator(default) | drama
+  _isRetry?: boolean;  // 🎯 CP4: JSON 파싱 실패 시 재시도 플래그
+}
+
+/**
+ * 🎯 CP2: JSON Sanitizer Helper - 따옴표 없는 enum 값 교정
+ */
+function sanitizeEnumValuesHelper(text: string): { sanitized: string; fixCount: number } {
+  let fixCount = 0;
+  const enumPatterns = [
+    { regex: /"messageStyle"\s*:\s*(short|medium|long)(?=[,\s\}])/g, values: ['short', 'medium', 'long'] },
+    { regex: /"typingProfile"\s*:\s*(burst|slow|hesitate|multi-bubble|correction)(?=[,\s\}])/g, values: ['burst', 'slow', 'hesitate', 'multi-bubble', 'correction'] },
+    { regex: /"beatType"\s*:\s*(ignite|frame-clash|flip|internal-split|aftershock|cliffhanger|normal)(?=[,\s\}])/g, values: ['ignite', 'frame-clash', 'flip', 'internal-split', 'aftershock', 'cliffhanger', 'normal'] },
+    { regex: /"relationshipShift"\s*:\s*(none|ally->doubt|doubt->hostile|hostile->ally|split)(?=[,\s\}])/g, values: ['none', 'ally->doubt', 'doubt->hostile', 'hostile->ally', 'split'] },
+    { regex: /"frameShift"\s*:\s*(none|privacy|fan-rights|pr-crisis|legal-risk|timeline)(?=[,\s\}])/g, values: ['none', 'privacy', 'fan-rights', 'pr-crisis', 'legal-risk', 'timeline'] }
+  ];
+  
+  let result = text;
+  for (const { regex } of enumPatterns) {
+    result = result.replace(regex, (match, value) => {
+      if (match.includes(`"${value}"`)) return match;
+      fixCount++;
+      const key = match.split(':')[0];
+      return `${key}: "${value}"`;
+    });
+  }
+  
+  return { sanitized: result, fixCount };
 }
 
 // ========== LOCALE STYLE PRESETS (MESSENGER REALISM) ==========
@@ -1957,31 +1984,52 @@ ${initialContext}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 위 재료만 사용하여 30턴의 "재미있는" 후속 대화를 생성하세요.
 
-JSON 형식 (turns 배열):
-[
-  {
-    "i": 5,
-    "speakerId": "speaker_id",
-    "speakerLabel": "이름 (역할)",
-    "text": "발언 내용 [인용번호]",
-    "linkedReceiptIds": [1, 3],
-    "act": 1,
-    "beatType": "ignite|frame-clash|flip|internal-split|aftershock|cliffhanger|normal",
-    "stateDelta": {
-      "conflictLevel": 1,
-      "riskLevel": 0,
-      "relationshipShift": "none",
-      "frameShift": "privacy"
-    },
-    "meta": {
-      "typingProfile": "burst|slow|hesitate|multi-bubble|correction",
-      "messageStyle": "short|medium|long",
-      "isContinuation": false,
-      "isInterruption": false,
-      "isThirdParty": false
+🚨 JSON 출력 규칙 (파싱 실패 시 전체 무효):
+1. 반드시 단일 JSON 오브젝트로 출력: { "turns": [...], "debug": {...} }
+2. 모든 문자열 값은 반드시 큰따옴표로 감싸기
+3. ⚠️ enum 값도 반드시 문자열로 출력! (beatType, typingProfile, messageStyle, relationshipShift, frameShift)
+   - ❌ 금지: "messageStyle": medium, "beatType": normal
+   - ✅ 필수: "messageStyle": "medium", "beatType": "normal"
+4. 배열과 오브젝트는 콤마로 구분, 마지막 요소 뒤에 콤마 금지
+
+JSON 형식 (단일 오브젝트):
+{
+  "turns": [
+    {
+      "i": 5,
+      "speakerId": "speaker_id",
+      "speakerLabel": "이름 (역할)",
+      "text": "발언 내용 [인용번호]",
+      "linkedReceiptIds": [1, 3],
+      "act": 1,
+      "beatType": "normal",
+      "stateDelta": {
+        "conflictLevel": 1,
+        "riskLevel": 0,
+        "relationshipShift": "none",
+        "frameShift": "privacy"
+      },
+      "meta": {
+        "typingProfile": "slow",
+        "messageStyle": "medium",
+        "isContinuation": false,
+        "isInterruption": false,
+        "isThirdParty": false
+      }
     }
+  ],
+  "debug": {
+    "totalTurns": 30,
+    "uniqueSpeakers": 5
   }
-]
+}
+
+enum 허용값 참고:
+- beatType: "ignite", "frame-clash", "flip", "internal-split", "aftershock", "cliffhanger", "normal"
+- typingProfile: "burst", "slow", "hesitate", "multi-bubble", "correction"
+- messageStyle: "short", "medium", "long"
+- relationshipShift: "none", "ally->doubt", "doubt->hostile", "hostile->ally", "split"
+- frameShift: "none", "privacy", "fan-rights", "pr-crisis", "legal-risk", "timeline"
 
 ⚠️ DRAMA ENGINE 체크리스트:
 □ 모든 턴에 stateDelta 포함? (0/none만 있으면 안됨)
@@ -1990,7 +2038,7 @@ JSON 형식 (turns 배열):
 □ 제3자 개입이 룰 변경 역할 수행?
 □ 같은 논점 6턴 이상 반복 없음?
 
-JSON 배열만 출력:`;
+JSON 오브젝트만 출력 (배열 아님!):`;
 
   try {
     const model = genAI.getGenerativeModel({
@@ -2017,15 +2065,69 @@ JSON 배열만 출력:`;
     });
     
     const responseText = result.response.text();
-    console.log(`[WATCH] TRACE=${traceId} LLM_response_length=${responseText.length}`);
     
-    // Parse JSON from response
-    const jsonMatch = responseText.match(/\[[\s\S]*\]/);
-    if (!jsonMatch) {
-      throw new Error('No JSON array found in response');
+    // 🎯 CP1: LLM raw 로깅 (첫 200자 + 마지막 200자)
+    const rawFirst200 = responseText.slice(0, 200).replace(/\n/g, '\\n');
+    const rawLast200 = responseText.slice(-200).replace(/\n/g, '\\n');
+    console.log(`[WATCH] TRACE=${traceId} LLM_response_length=${responseText.length}`);
+    console.log(`[WATCH_LLM_RAW] TRACE=${traceId} first200="${rawFirst200}" last200="${rawLast200}"`);
+    
+    // 🎯 CP1: Parse JSON object from response (changed from array to object)
+    let jsonMatch = responseText.match(/\{[\s\S]*\}/);
+    let jsonText = jsonMatch ? jsonMatch[0] : null;
+    
+    if (!jsonText) {
+      // Fallback: try array format for backward compatibility
+      const arrayMatch = responseText.match(/\[[\s\S]*\]/);
+      if (arrayMatch) {
+        console.log(`[WATCH] TRACE=${traceId} LEGACY_ARRAY_FORMAT detected, using array fallback`);
+        jsonText = `{"turns": ${arrayMatch[0]}}`;
+      } else {
+        throw new Error('No JSON object found in response');
+      }
     }
     
-    const rawTurns = JSON.parse(jsonMatch[0]) as any[];
+    // 🎯 CP2: JSON Sanitizer - 따옴표 없는 enum 값 교정
+    const sanitizeEnumValues = (text: string): { sanitized: string; fixCount: number } => {
+      let fixCount = 0;
+      const enumPatterns = [
+        // messageStyle: medium → messageStyle: "medium"
+        { regex: /"messageStyle"\s*:\s*(short|medium|long)(?=[,\s\}])/g, values: ['short', 'medium', 'long'] },
+        // typingProfile: burst → typingProfile: "burst"
+        { regex: /"typingProfile"\s*:\s*(burst|slow|hesitate|multi-bubble|correction)(?=[,\s\}])/g, values: ['burst', 'slow', 'hesitate', 'multi-bubble', 'correction'] },
+        // beatType: normal → beatType: "normal"
+        { regex: /"beatType"\s*:\s*(ignite|frame-clash|flip|internal-split|aftershock|cliffhanger|normal)(?=[,\s\}])/g, values: ['ignite', 'frame-clash', 'flip', 'internal-split', 'aftershock', 'cliffhanger', 'normal'] },
+        // relationshipShift: none → relationshipShift: "none"
+        { regex: /"relationshipShift"\s*:\s*(none|ally->doubt|doubt->hostile|hostile->ally|split)(?=[,\s\}])/g, values: ['none', 'ally->doubt', 'doubt->hostile', 'hostile->ally', 'split'] },
+        // frameShift: privacy → frameShift: "privacy"
+        { regex: /"frameShift"\s*:\s*(none|privacy|fan-rights|pr-crisis|legal-risk|timeline)(?=[,\s\}])/g, values: ['none', 'privacy', 'fan-rights', 'pr-crisis', 'legal-risk', 'timeline'] }
+      ];
+      
+      let result = text;
+      for (const { regex } of enumPatterns) {
+        result = result.replace(regex, (match, value) => {
+          // Check if already quoted
+          if (match.includes(`"${value}"`)) return match;
+          fixCount++;
+          const key = match.split(':')[0];
+          return `${key}: "${value}"`;
+        });
+      }
+      
+      return { sanitized: result, fixCount };
+    };
+    
+    const { sanitized: sanitizedJson, fixCount: sanitizerFixCount } = sanitizeEnumValues(jsonText);
+    
+    if (sanitizerFixCount > 0) {
+      console.log(`[WATCH_JSON_SANITIZED] TRACE=${traceId} fixCount=${sanitizerFixCount}`);
+    }
+    
+    const parsed = JSON.parse(sanitizedJson) as { turns: any[]; debug?: any };
+    const rawTurns = parsed.turns || [];
+    
+    // 🎯 CP1: JSON 파싱 성공 로그
+    console.log(`[WATCH_JSON_PARSE_OK] TRACE=${traceId} format=object turns=${rawTurns.length} sanitizerFixes=${sanitizerFixCount} debug=${JSON.stringify(parsed.debug || {})}`);
     
     // 🎯 CP1-LOG2: RAW_TURNS (체크포인트 1 필수 로그)
     const rawUniqueSpeakers = [...new Set(rawTurns.map(t => t.speakerId || 'undefined'))];
@@ -2382,11 +2484,110 @@ JSON 배열만 출력:`;
     
     return script;
     
-  } catch (error) {
-    console.error(`[WATCH] TRACE=${traceId} ERROR:`, error);
+  } catch (error: any) {
+    const errorMsg = error instanceof Error ? error.message : String(error);
+    console.error(`[WATCH] TRACE=${traceId} ERROR:`, errorMsg);
     
-    // Fallback: Generate minimal placeholder turns with variety
-    const fallbackTurns = generateFallbackTurns(speakerList, 15);
+    // 🎯 CP4: 재시도 1회 (JSON 파싱 실패 시 low-temp로 재시도)
+    const isJsonParseError = errorMsg.includes('JSON') || errorMsg.includes('Unexpected token') || errorMsg.includes('parse');
+    
+    if (isJsonParseError && !input._isRetry) {
+      console.log(`[WATCH_JSON_RETRY] TRACE=${traceId} reason=parse_fail retrying with low-temp`);
+      
+      try {
+        const retryModel = genAI.getGenerativeModel({
+          model: 'gemini-2.0-flash',
+          safetySettings: [
+            { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+            { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+            { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+            { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
+          ]
+        });
+        
+        // 재시도용 간략화된 프롬프트
+        const retryPrompt = `이전 JSON 출력이 파싱 실패했습니다. 정확한 JSON 형식으로 다시 생성해주세요.
+
+규칙:
+1. 모든 문자열 값은 반드시 큰따옴표로 감싸기
+2. enum 값도 문자열: "messageStyle": "medium", "beatType": "normal"
+3. 마지막 요소 뒤에 콤마 금지
+
+주제: ${input.question}
+스피커: ${speakerList.map(s => s.id).join(', ')}
+
+JSON 오브젝트 출력:
+{"turns": [...], "debug": {}}`;
+
+        const retryResult = await retryModel.generateContent({
+          contents: [{ role: 'user', parts: [{ text: retryPrompt }] }],
+          generationConfig: {
+            temperature: 0.4,  // 🎯 CP4: low-temp
+            topP: 0.9,
+            maxOutputTokens: 6000
+          }
+        });
+        
+        const retryText = retryResult.response.text();
+        console.log(`[WATCH_JSON_RETRY] TRACE=${traceId} retry_response_length=${retryText.length}`);
+        
+        // 재시도 파싱
+        const retryJsonMatch = retryText.match(/\{[\s\S]*\}/);
+        if (retryJsonMatch) {
+          const { sanitized: retrySanitized, fixCount } = sanitizeEnumValuesHelper(retryJsonMatch[0]);
+          const retryParsed = JSON.parse(retrySanitized) as { turns: any[]; debug?: any };
+          
+          if (retryParsed.turns && retryParsed.turns.length > 0) {
+            console.log(`[WATCH_JSON_RETRY_SUCCESS] TRACE=${traceId} turns=${retryParsed.turns.length} sanitizerFixes=${fixCount}`);
+            
+            // 재시도 성공 - 재귀 호출 대신 직접 처리
+            input._isRetry = true;
+            // 🎯 CP4: catch 블록 내에서 validSpeakerIds 재생성
+            const retryValidSpeakerIds = new Set(speakerList.map(s => s.id));
+            // 기본적인 턴 변환 수행
+            const retryTurns = retryParsed.turns.slice(0, 30).map((t: any, idx: number) => ({
+              i: idx + 5,
+              speakerId: retryValidSpeakerIds.has(t.speakerId) ? t.speakerId : speakerList[idx % speakerList.length].id,
+              speakerLabel: t.speakerLabel || speakerList[idx % speakerList.length].label,
+              text: t.text || '...',
+              linkedReceiptIds: Array.isArray(t.linkedReceiptIds) ? t.linkedReceiptIds : [],
+              act: t.act || (idx <= 9 ? 1 : idx <= 19 ? 2 : 3) as 1 | 2 | 3,
+              beatType: t.beatType || 'normal' as const,
+              stateDelta: t.stateDelta || { conflictLevel: 0, riskLevel: 0, relationshipShift: 'none', frameShift: 'none' },
+              meta: {
+                typingProfile: t.meta?.typingProfile || 'slow',
+                plannedDelayMs: t.meta?.plannedDelayMs || 8000,
+                messageStyle: t.meta?.messageStyle || 'medium'
+              }
+            }));
+            
+            const fallbackSummary = generateObjectiveSummary(input.fullCatalog, input.question, locale as 'ko' | 'en' | 'ja');
+            console.log(`[WATCH_PIPELINE_APPLIED] trace=${traceId} groupChatId=${input.groupChatId} turns=${retryTurns.length} speakers=${new Set(retryTurns.map(t => t.speakerId)).size} interventions=0 validation=RETRY_SUCCESS`);
+            
+            return {
+              version: '66.1',
+              scriptId,
+              dossierId,
+              locale,
+              totalTurns: retryTurns.length,
+              beats: [],
+              turns: retryTurns,
+              cadence: { baseMs: 10000, jitterMs: 4000 },
+              createdAt: new Date().toISOString(),
+              objectiveSummary: fallbackSummary
+            };
+          }
+        }
+        
+        console.log(`[WATCH_JSON_RETRY_FAIL] TRACE=${traceId} falling back to fact-based generation`);
+      } catch (retryError) {
+        console.error(`[WATCH_JSON_RETRY_ERROR] TRACE=${traceId}:`, retryError);
+      }
+    }
+    
+    // 🎯 CP3: dossier.facts 기반 Fallback (하드코딩 제거)
+    const fallbackReason = isJsonParseError ? 'parse_fail' : 'llm_error';
+    const fallbackTurns = generateFactBasedFallbackTurns(speakerList, dossier, 20, traceId, fallbackReason);
     
     console.log(`[WATCH] TRACE=${traceId} script_generated turns=${fallbackTurns.length} noNewSearch=true (fallback)`);
     
@@ -2394,7 +2595,7 @@ JSON 배열만 출력:`;
     const fallbackSummary = generateObjectiveSummary(input.fullCatalog, input.question, locale as 'ko' | 'en' | 'ja');
     
     // 🎯 V66.1: Fallback에서도 WATCH_PIPELINE_APPLIED 로그
-    console.log(`[WATCH_PIPELINE_APPLIED] trace=${traceId} groupChatId=${input.groupChatId} turns=${fallbackTurns.length} speakers=${new Set(fallbackTurns.map(t => t.speakerId)).size} interventions=0 validation=FALLBACK`);
+    console.log(`[WATCH_PIPELINE_APPLIED] trace=${traceId} groupChatId=${input.groupChatId} turns=${fallbackTurns.length} speakers=${new Set(fallbackTurns.map(t => t.speakerId)).size} interventions=0 validation=FALLBACK_FACTS`);
     
     return {
       version: '66.1',
@@ -2724,8 +2925,166 @@ function getInterruptionText(speakerName: string): string {
   return interruptions[Math.floor(Math.random() * interruptions.length)];
 }
 
+/**
+ * 🎯 CP3: dossier.facts 기반 Fallback 스크립트 생성
+ * "(토론 일시 중단)" 하드코딩 제거, 팩트 기반 대화 생성
+ */
+function generateFactBasedFallbackTurns(
+  speakerList: any[], 
+  dossier: Dossier,
+  count: number = 20,
+  traceId: string,
+  reason: string
+): WatchModeTurn[] {
+  const fallbackTurns: WatchModeTurn[] = [];
+  // 🎯 CP3 FIX: facts/unknowns 안전하게 추출 + catalogId 타입 검증
+  const facts = (dossier?.facts || []).filter(f => f && f.text && (typeof f.catalogId === 'number' || !isNaN(Number(f.catalogId))));
+  const unknowns = (dossier?.unknowns || []).filter(u => u && u.text);
+  const language = dossier?.language || 'ko';
+  
+  // 최소 4명 스피커 보장
+  const minSpeakers = Math.min(speakerList.length, Math.max(4, Math.floor(speakerList.length * 0.7)));
+  
+  // 팩트 인용 템플릿 (언어별)
+  const factTemplates = language === 'ko' ? {
+    intro: ['이 부분이 중요해요.', '보도에 따르면요.', '이건 확인된 사실이에요.', '관련 정보가 있어요.'],
+    reaction: ['그건 좀 다를 수도 있어요.', '흥미롭네요.', '그 부분은요...', '저도 봤어요.'],
+    question: ['근데 이건 확인 필요해요.', '아직 불확실한 부분이에요.', '이건 공식 발표 없어요.'],
+    opinion: ['제 생각엔요...', '솔직히 말하면요...', '객관적으로 보면요...']
+  } : {
+    intro: ["This is important.", "According to reports.", "This is confirmed.", "There's relevant information."],
+    reaction: ["That could be different.", "Interesting.", "About that...", "I saw that too."],
+    question: ["But this needs confirmation.", "This is uncertain.", "No official statement."],
+    opinion: ["In my opinion...", "Honestly speaking...", "Objectively speaking..."]
+  };
+  
+  // 스피커 로테이션 (연속 2회 초과 금지)
+  let lastSpeakerIdx = -1;
+  let consecutiveCount = 0;
+  const usedSpeakers = new Set<number>();
+  
+  for (let i = 0; i < count; i++) {
+    // 스피커 선택 (로테이션 + 연속 제한)
+    let speakerIdx: number;
+    if (i < minSpeakers) {
+      // 처음 minSpeakers 턴: 순차적으로 다른 스피커
+      speakerIdx = i % speakerList.length;
+    } else if (consecutiveCount >= 2 || Math.random() > 0.3) {
+      // 연속 2회 후 또는 70% 확률로 다른 스피커
+      do {
+        speakerIdx = Math.floor(Math.random() * speakerList.length);
+      } while (speakerIdx === lastSpeakerIdx && speakerList.length > 1);
+    } else {
+      speakerIdx = lastSpeakerIdx;
+    }
+    
+    usedSpeakers.add(speakerIdx);
+    consecutiveCount = (speakerIdx === lastSpeakerIdx) ? consecutiveCount + 1 : 1;
+    lastSpeakerIdx = speakerIdx;
+    
+    const speaker = speakerList[speakerIdx] || { id: 'system', label: 'System' };
+    
+    // 텍스트 생성: 2~3턴마다 팩트 인용
+    let text: string;
+    let linkedReceiptIds: number[] = [];
+    
+    if (i % 3 === 0 && facts.length > 0) {
+      // 팩트 인용 턴
+      const factIdx = Math.floor(i / 3) % facts.length;
+      const fact = facts[factIdx];
+      const template = factTemplates.intro[i % factTemplates.intro.length];
+      // 팩트 텍스트 요약 (80자 제한)
+      const factSnippet = fact.text.slice(0, 80) + (fact.text.length > 80 ? '...' : '');
+      // 🎯 CP3 FIX: catalogId를 숫자로 변환
+      const catalogIdNum = typeof fact.catalogId === 'number' ? fact.catalogId : Number(fact.catalogId);
+      text = `${template} ${factSnippet} [${catalogIdNum}]`;
+      linkedReceiptIds = [catalogIdNum];
+    } else if (i % 5 === 0 && unknowns.length > 0) {
+      // 불확실 사항 언급 턴
+      const unknownIdx = Math.floor(i / 5) % unknowns.length;
+      const unknown = unknowns[unknownIdx];
+      const template = factTemplates.question[i % factTemplates.question.length];
+      text = `${template} ${unknown.text.slice(0, 60)}`;
+    } else if (i % 2 === 0) {
+      // 리액션 턴
+      text = factTemplates.reaction[i % factTemplates.reaction.length];
+      // 이전 팩트 참조
+      if (facts.length > 0 && Math.random() > 0.5) {
+        const prevFactIdx = Math.floor((i - 1) / 3) % facts.length;
+        // 🎯 CP3 FIX: catalogId를 숫자로 변환
+        const prevCatalogIdNum = typeof facts[prevFactIdx].catalogId === 'number' 
+          ? facts[prevFactIdx].catalogId 
+          : Number(facts[prevFactIdx].catalogId);
+        linkedReceiptIds = [prevCatalogIdNum];
+      }
+    } else {
+      // 의견 턴
+      text = factTemplates.opinion[i % factTemplates.opinion.length];
+      if (facts.length > 0) {
+        const snippet = facts[i % facts.length].text.slice(0, 40);
+        text += ` ${snippet}...`;
+      } else {
+        // 🎯 CP3 FIX: facts가 비어있을 때 기본 토론 문구 사용
+        const genericAdditions = language === 'ko' 
+          ? ['이 부분은 더 논의가 필요해 보여요.', '다양한 시각이 있네요.', '확인이 필요한 부분이에요.']
+          : ["This needs more discussion.", "There are various perspectives.", "This needs verification."];
+        text += ` ${genericAdditions[i % genericAdditions.length]}`;
+      }
+    }
+    
+    fallbackTurns.push({
+      i: i + 5,
+      speakerId: speaker.id,
+      speakerLabel: speaker.label,
+      text,
+      linkedReceiptIds,
+      act: i <= 9 ? 1 : i <= 19 ? 2 : 3 as 1 | 2 | 3,
+      beatType: 'normal' as const,
+      stateDelta: {
+        conflictLevel: i % 5 === 0 ? 1 : 0 as -2 | -1 | 0 | 1 | 2,
+        riskLevel: 0 as -2 | -1 | 0 | 1 | 2,
+        relationshipShift: 'none' as const,
+        frameShift: 'none' as const
+      },
+      meta: {
+        typingProfile: text.length > 60 ? 'slow' : 'burst' as 'burst' | 'slow' | 'hesitate' | 'multi-bubble' | 'correction',
+        plannedDelayMs: 5000 + Math.floor(Math.random() * 5000),
+        messageStyle: text.length > 80 ? 'medium' : 'short' as 'short' | 'medium' | 'long'
+      }
+    });
+  }
+  
+  // 🎯 CP3: Fallback 로그 (reason, factCount, turnCount)
+  console.log(`[WATCH_FALLBACK_FACTS] TRACE=${traceId} reason=${reason} factCount=${facts.length} unknownCount=${unknowns.length} turnCount=${fallbackTurns.length} uniqueSpeakers=${usedSpeakers.size}`);
+  
+  // 샘플 5개 출력
+  const samples = fallbackTurns.slice(0, 5).map(t => ({
+    i: t.i,
+    speaker: t.speakerLabel,
+    textLen: t.text.length,
+    textPreview: t.text.slice(0, 50) + '...',
+    linkedIds: t.linkedReceiptIds
+  }));
+  console.log(`[WATCH_FALLBACK_SAMPLES] TRACE=${traceId} samples=${JSON.stringify(samples)}`);
+  
+  return fallbackTurns;
+}
+
+/**
+ * @deprecated Use generateFactBasedFallbackTurns instead
+ * Legacy fallback for cases without dossier
+ */
 function generateFallbackTurns(speakerList: any[], count: number): WatchModeTurn[] {
   const fallbackTurns: WatchModeTurn[] = [];
+  
+  // 🎯 CP3: 하드코딩 "(토론 일시 중단)" 제거 - 최소한의 대화 생성
+  const genericTexts = [
+    '이 부분은 좀 더 확인이 필요해 보여요.',
+    '관련 정보를 찾아보고 있어요.',
+    '흥미로운 논점이네요.',
+    '다른 관점도 있을 것 같아요.',
+    '공식 발표를 기다려봐야 할 것 같아요.'
+  ];
   
   for (let i = 0; i < count; i++) {
     const speaker = speakerList[i % speakerList.length] || { id: 'system', label: 'System' };
@@ -2733,7 +3092,7 @@ function generateFallbackTurns(speakerList: any[], count: number): WatchModeTurn
       i: i + 5,
       speakerId: speaker.id,
       speakerLabel: speaker.label,
-      text: `(토론 일시 중단)`,
+      text: genericTexts[i % genericTexts.length],
       linkedReceiptIds: [],
       meta: {
         typingProfile: 'slow',
