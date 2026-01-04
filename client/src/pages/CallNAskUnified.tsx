@@ -1578,36 +1578,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }, [embedCode]);
   
   // 🎯 Step 225: 초기 대화 객관적 요약 SSE 이벤트 수신 리스너
+  // 🚫 V67.0: objective_summary UI 패널 비활성화 - Watch 모드에서 불필요한 패널 표시 방지
   useEffect(() => {
     const handleObjectiveSummary = (e: CustomEvent<{
       status: string;
       groupChatId: number;
       summary?: string;
     }>) => {
-      // 'objective_summary' 상태 이벤트만 처리
-      if (e.detail.status !== 'objective_summary') return;
-      
-      const eventGroupChatId = Number(e.detail.groupChatId);
-      const currentGroupChatId = Number(groupChatIdRef.current);
-      
-      // 🛡️ V60.5 FIX: currentGroupChatId가 없으면 이벤트 detail을 큐에 저장
-      if (!currentGroupChatId) {
-        console.log(`[📋 Step 225] Queuing objective_summary - groupChatId not initialized`);
-        watchModeEventQueueRef.current.push({ ...e.detail });
+      // 🚫 V67.0 핫픽스: objective_summary 이벤트 완전 무시 (UI 패널 표시 방지)
+      if (e.detail.status === 'objective_summary') {
+        console.log(`[🚫 V67.0] objective_summary 이벤트 무시 (UI 비활성화)`);
         return;
-      }
-      
-      // 다른 대화방의 이벤트는 무시
-      if (eventGroupChatId && eventGroupChatId !== currentGroupChatId) {
-        console.log(`[📋 Step 225] Skipping objective_summary for different groupChat: event=${eventGroupChatId}, current=${currentGroupChatId}`);
-        return;
-      }
-      
-      // 🔒 방어 코드: 빈 문자열/공백 무시
-      const trimmedSummary = e.detail.summary?.trim();
-      if (trimmedSummary && trimmedSummary.length > 0) {
-        console.log(`[📋 Step 225] Received objective summary: "${trimmedSummary.substring(0, 50)}..."`);
-        setObjectiveSummary(trimmedSummary);
       }
     };
     

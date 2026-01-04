@@ -6920,8 +6920,9 @@ export async function setupDocumentFix(app: Express) {
                     return;
                   }
                   
-                  // 🎯 V60.5: Watch Mode objective_summary 브로드캐스트 (논쟁 배경 설명)
-                  if (watchScript.objectiveSummary) {
+                  // 🚫 V67.0: objective_summary 브로드캐스트 비활성화 (UI 패널 표시 방지)
+                  // 환경변수 ENABLE_OBJECTIVE_SUMMARY=true 로 활성화 가능
+                  if (watchScript.objectiveSummary && process.env.ENABLE_OBJECTIVE_SUMMARY === 'true') {
                     console.log(`[📋 V60.5 Watch] Broadcasting objective summary: "${watchScript.objectiveSummary.substring(0, 50)}..."`);
                     broadcastGroupChatStatus(fixedGroupChatId, 'objective_summary', {
                       summary: watchScript.objectiveSummary,
@@ -8974,8 +8975,9 @@ export async function setupDocumentFix(app: Express) {
           
           console.log(`[🎭 VERDICT v2] 전체 완료: ${debateScenario.turns.length}턴, Authority: ${debateScenario.analysis?.identified_authority}`);
           
-          // 🎯 Step 225: 초기 대화 모드 객관적 요약 SSE 전달
-          if (debateScenario.objectiveSummary) {
+          // 🚫 V67.0: objective_summary 브로드캐스트 비활성화 (UI 패널 표시 방지)
+          // 환경변수 ENABLE_OBJECTIVE_SUMMARY=true 로 활성화 가능
+          if (debateScenario.objectiveSummary && process.env.ENABLE_OBJECTIVE_SUMMARY === 'true') {
             console.log(`[📋 Step 225] Broadcasting objective summary: "${debateScenario.objectiveSummary.substring(0, 50)}..."`);
             broadcastGroupChatStatus(groupChat.id, 'objective_summary', {
               summary: debateScenario.objectiveSummary,
@@ -9193,8 +9195,9 @@ export async function setupDocumentFix(app: Express) {
                     return;
                   }
                   
-                  // 🎯 V60.5: Watch Mode objective_summary 브로드캐스트 (논쟁 배경 설명)
-                  if (watchScript.objectiveSummary) {
+                  // 🚫 V67.0: objective_summary 브로드캐스트 비활성화 (UI 패널 표시 방지)
+                  // 환경변수 ENABLE_OBJECTIVE_SUMMARY=true 로 활성화 가능
+                  if (watchScript.objectiveSummary && process.env.ENABLE_OBJECTIVE_SUMMARY === 'true') {
                     console.log(`[📋 V60.5 Watch] Broadcasting objective summary: "${watchScript.objectiveSummary.substring(0, 50)}..."`);
                     broadcastGroupChatStatus(fixedGroupChatId, 'objective_summary', {
                       summary: watchScript.objectiveSummary,
