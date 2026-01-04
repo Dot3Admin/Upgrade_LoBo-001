@@ -53,6 +53,11 @@ The backend is built with Node.js, Express.js (TypeScript), and Replit Auth. Key
     - **Catalog change adaptation (V74.0k)**: Always remaps when `supportive_indices` present, ensuring linkedReceiptIds stay aligned when catalogs evolve.
     - **Persistent hookPerspectives**: DB storage of remapped perspectives with both `linkedReceiptIds` and original `supportive_indices` for future re-alignment.
     - **Dynamic label mapping**: Builds speakerIdToLabelMap from watchPerspectives to display famous speakers correctly (e.g., "Cathy Wood" instead of "참여자").
+-   **V75.0 Script-Perspectives Reconciliation System**: Post-script name synchronization that copies actual speaker names from LLM-generated scripts back to hookPerspectives:
+    - **Name priority (V75.0b)**: Extracts `turn.name` first, falls back to `speakerLabel`, filtering out generic labels ("참여자", "Participant", "화자", "speaker").
+    - **Metadata merge (V75.0c)**: Fetches latest DB metadata before persisting reconciled perspectives, preventing field overwrites.
+    - **_reconciled flag**: Marks perspectives that have been synchronized with script-generated names.
+    - Applied to both Watch and VERDICT v2 pipelines.
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.
