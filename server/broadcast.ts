@@ -283,14 +283,23 @@ export function broadcastGroupChatStatus(
   if (sanitizedWatchTurn?.text) {
     let cleanedText = sanitizedWatchTurn.text;
     
-    // 1) 내부 태그 제거
+    // 1) 내부 태그 제거 (V68.5: 가드레일 태그 추가)
     cleanedText = cleanedText
       .replace(/\s*\[STAKE_MAP\]\s*/g, '')
       .replace(/\s*\[CLIFFHANGER\]\s*/g, '')
       .replace(/\s*\[TIMELINE_UPDATE\]\s*/g, '')
       .replace(/\s*\[RISK_ALERT\]\s*/g, '')
       .replace(/\s*\[EVIDENCE_INJECT\]\s*/g, '')
-      .replace(/\s*\[EVIDENCE_DROP\]\s*/g, '');
+      .replace(/\s*\[EVIDENCE_DROP\]\s*/g, '')
+      // 🎯 V68.5: 가드레일 태그 제거 (사용자 출력에서 숨김)
+      .replace(/\s*\[확인 필요:[^\]]*\]\s*/g, '')
+      .replace(/\s*\[Needs verification:[^\]]*\]\s*/g, '')
+      .replace(/\s*\[要確認:[^\]]*\]\s*/g, '')
+      .replace(/\s*\(확인 필요\)\s*/g, '')
+      .replace(/\s*\(아직 근거 부족\)\s*/g, '')
+      .replace(/\s*\(추정\)\s*/g, '')
+      .replace(/\s*\(가능성\)\s*/g, '')
+      .replace(/\s*\(출처 불분명\)\s*/g, '');
     
     // 2) 출처 표기 정리: [숫자] 패턴 추출 후 마지막에만 배치
     const citationPattern = /\[(\d+)\]/g;

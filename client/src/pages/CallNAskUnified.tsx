@@ -8258,7 +8258,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             {watchModeTurns.length > 0 && (
               <div className="space-y-3" data-testid="watch-mode-turns">
                 {watchModeTurns.map((turn, idx) => {
-                  const effectiveLabel = turn.speakerLabel || turn.speakerId || 'Guest';
+                  // 🎯 V68.5: speakerId는 내부용 - UI에는 speakerLabel만 표시 (축약 ID 노출 방지)
+                  const effectiveLabel = turn.speakerLabel || '참여자';
                   const charColor = getCharacterColor(effectiveLabel);
                   const avatarInitial = effectiveLabel.charAt(0)?.toUpperCase() || '?';
                   const { displayName, role } = parseCharacterForAvatar(effectiveLabel);

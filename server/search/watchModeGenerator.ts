@@ -2335,7 +2335,7 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   const MIN_SPEAKERS_FOR_DEPTH = 5;
   const EXPERT_ROLES = [
     {
-      id: 'factchecker_팩트체커',
+      id: '팩트체커_검증전문가',
       shortName: '팩트체커',
       label: '팩트체커 (검증 전문가)',
       role: '사실 검증 전문가',
@@ -2344,7 +2344,7 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
       mission: '검증 가능한 팩트 체크리스트 제시, 출처 명시'
     },
     {
-      id: 'policy_정책담당',
+      id: '정책담당자_플랫폼정책',
       shortName: '정책담당자',
       label: '정책담당자 (플랫폼 정책)',
       role: '플랫폼 정책 담당',
@@ -2353,7 +2353,7 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
       mission: '구체적인 플랫폼 대응 방안 제시'
     },
     {
-      id: 'legal_법률가',
+      id: '법률전문가_미디어법',
       shortName: '법률 전문가',
       label: '법률 전문가 (미디어법)',
       role: '미디어법 전문가',
@@ -2362,7 +2362,7 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
       mission: '법적 쟁점 정리, 판례/규정 인용'
     },
     {
-      id: 'victim_피해자대변인',
+      id: '피해자대변인_당사자관점',
       shortName: '피해자 대변인',
       label: '피해자 대변인',
       role: '피해 당사자 관점 대변',
@@ -2371,7 +2371,7 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
       mission: '구체적 피해 사례와 회복 어려움 설명'
     },
     {
-      id: 'algo_알고리즘전문가',
+      id: '알고리즘전문가_데이터과학',
       shortName: '알고리즘 전문가',
       label: '알고리즘 전문가 (데이터 과학)',
       role: '데이터 과학자',
@@ -2838,9 +2838,13 @@ JSON 오브젝트만 출력 (배열 아님!):`;
     // 🎯 V68.0: 두 번째 검증 단계 - 잘못된 speakerId 최종 탈락 (flatMap 사용)
     let secondPassDropped = 0;
     const turns: WatchModeTurn[] = filteredRawTurns.slice(0, 34).flatMap((t, idx) => {
-      const linkedIds = Array.isArray(t.linkedReceiptIds) 
-        ? t.linkedReceiptIds.filter((id: number) => validCatalogIds.has(id))
-        : [];
+      // 🎯 V68.5: catalog 외부 인용 차단 - validCatalogIds에 없는 ID는 drop
+      const rawLinkedIds = Array.isArray(t.linkedReceiptIds) ? t.linkedReceiptIds : [];
+      const linkedIds = rawLinkedIds.filter((id: number) => validCatalogIds.has(id));
+      const droppedIds = rawLinkedIds.filter((id: number) => !validCatalogIds.has(id));
+      if (droppedIds.length > 0) {
+        console.log(`[V68.5_CITATION_DROP] TRACE=${traceId} Turn ${idx} dropped invalid catalogIds=[${droppedIds.join(',')}] kept=[${linkedIds.join(',')}]`);
+      }
       
       // 🎯 V68.0: 엄격한 speakerId 검증 - perspectives ID만 허용
       let validSpeakerId = t.speakerId;
@@ -4012,10 +4016,23 @@ function validateDramaRules(
       const fact = facts[factIdx];
       const catalogIdNum = typeof fact.catalogId === 'number' ? fact.catalogId : Number(fact.catalogId);
       
-      // 영수증 공개 텍스트 주입
-      const evidenceIntro = dossier?.language === 'ko' 
-        ? '잠깐, 여기 확인해볼 자료가 있어요.'
-        : 'Wait, I have something to verify here.';
+      // 🎯 V68.5: 다양한 영수증 공개 문장 (canned 반복 방지)
+      const evidenceIntrosKo = [
+        '이 부분, 실제 데이터를 보면요.',
+        '관련 자료가 있습니다.',
+        '여기 근거가 있어요.',
+        '출처를 확인해보면요.',
+        '실제 보도 내용입니다.'
+      ];
+      const evidenceIntrosEn = [
+        'Looking at the actual data here.',
+        'There\'s relevant evidence for this.',
+        'Here\'s the source.',
+        'According to the reports.',
+        'The documentation shows.'
+      ];
+      const evidenceIntros = dossier?.language === 'ko' ? evidenceIntrosKo : evidenceIntrosEn;
+      const evidenceIntro = evidenceIntros[cp4EvidenceBeats % evidenceIntros.length];
       const factSnippet = fact.text.slice(0, 60) + (fact.text.length > 60 ? '...' : '');
       
       // 🎯 CP4 FIX: speakerId와 speakerLabel 모두 업데이트
