@@ -2812,16 +2812,36 @@ ${speakerList.map(s => `- ${s.shortName} (${s.role}): ${s.basis}`).join('\n')}
 ` : '';
 
   // 🎯 V80.0: Cast Manifest 생성 및 Beat Plan 적용
-  const castManifest = buildCastManifest(input.perspectives, locale as 'ko' | 'en' | 'ja', input.question);
+  // ⚠️ V80.0b: speakerList 기반으로 Manifest 생성 (roleRoster 전문가 포함)
+  const castManifest = buildCastManifest(
+    speakerList.map(s => ({
+      name: s.shortName,
+      role: s.role,
+      dialogue: s.basis,
+      basis: s.basis,
+      speakerId: s.id,
+      linkedReceiptIds: s.linkedReceiptIds,
+      stance: '',
+      supportive_indices: []
+    })),
+    locale as 'ko' | 'en' | 'ja',
+    input.question
+  );
   const beatPlan = createBeatPlan(castManifest, 30);
   
-  console.log(`[V80.0_CAST_MANIFEST] TRACE=${traceId} leads=${castManifest.leads.length} supports=${castManifest.supports.length}`);
-  console.log(`[V80.0_CAST_MANIFEST] 주연: [${castManifest.leads.map(l => l.name).join(', ')}]`);
-  console.log(`[V80.0_CAST_MANIFEST] 조연: [${castManifest.supports.map(s => s.name).join(', ')}]`);
+  console.log(`[V80.0_CAST_MANIFEST] TRACE=${traceId} leads=${castManifest.leads.length} supports=${castManifest.supports.length} (from speakerList=${speakerList.length})`);
+  console.log(`[V80.0_CAST_MANIFEST] 주연: [${castManifest.leads.map(l => `${l.name}(${l.speakerId})`).join(', ')}]`);
+  console.log(`[V80.0_CAST_MANIFEST] 조연: [${castManifest.supports.map(s => `${s.name}(${s.speakerId})`).join(', ')}]`);
   console.log(`[V80.0_BEAT_PLAN] entrances: [${beatPlan.entrances.map(e => `Turn${e.turn}:${e.speakerId}`).join(', ')}]`);
   
-  // 🎯 V80.0: Cast Manifest 기반 speakerId 고정 목록
+  // 🎯 V80.0b: Cast Manifest와 speakerList 일치 검증
   const allManifestSpeakerIds = [...castManifest.leads, ...castManifest.supports].map(m => m.speakerId);
+  const speakerListIds = speakerList.map(s => s.id);
+  const manifestMismatch = speakerListIds.filter(id => !allManifestSpeakerIds.includes(id));
+  if (manifestMismatch.length > 0) {
+    console.warn(`[V80.0b_MISMATCH] speakerList에 있지만 manifest에 없음: [${manifestMismatch.join(', ')}]`);
+  }
+  
   const leadSpeakerIds = castManifest.leads.map(l => l.speakerId);
   const supportSpeakerIds = castManifest.supports.map(s => s.speakerId);
 
