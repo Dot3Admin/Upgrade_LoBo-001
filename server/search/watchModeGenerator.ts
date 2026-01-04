@@ -20,6 +20,32 @@ import crypto from 'crypto';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
+// ========== WATCH DELAY CONTROL ==========
+/**
+ * 🎯 Watch 모드 딜레이 비활성화 플래그
+ * true = 딜레이 없음 (100ms 고정), false = 정상 딜레이 (2~12초)
+ * 테스트용으로 임시 비활성화할 때 사용
+ */
+export let WATCH_DELAY_DISABLED = true; // 🔧 현재: 딜레이 비활성화
+
+/**
+ * 딜레이 적용 함수 - 모든 plannedDelayMs에서 사용
+ */
+export function applyWatchDelay(originalDelayMs: number): number {
+  if (WATCH_DELAY_DISABLED) {
+    return 100; // 거의 즉시 (100ms)
+  }
+  return originalDelayMs;
+}
+
+/**
+ * 딜레이 활성화/비활성화 토글
+ */
+export function setWatchDelayDisabled(disabled: boolean): void {
+  WATCH_DELAY_DISABLED = disabled;
+  console.log(`[WATCH_DELAY] 딜레이 ${disabled ? '비활성화' : '활성화'} 설정됨`);
+}
+
 // ========== TYPE DEFINITIONS ==========
 
 export type BeatType = 
@@ -1642,7 +1668,9 @@ export function generateTypingMeta(text: string, turnIndex: number, locale: 'ko'
   // Random jitter ±30%
   const jitter = baseDelay * (0.7 + Math.random() * 0.6);
   // Minimum delay 2s, maximum 12s
-  const plannedDelayMs = Math.max(2000, Math.min(12000, Math.round(jitter)));
+  const rawDelayMs = Math.max(2000, Math.min(12000, Math.round(jitter)));
+  // 🎯 딜레이 비활성화 플래그 적용
+  const plannedDelayMs = applyWatchDelay(rawDelayMs);
   
   // Continuation detection (same speaker in consecutive turns handled externally)
   const isContinuation = false; // Will be set by caller if needed

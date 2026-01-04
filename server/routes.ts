@@ -6862,8 +6862,19 @@ export async function setupDocumentFix(app: Express) {
                   
                   // 🛡️ 기존 스키마 호환성 유지 + debug 추가
                   const finalTotalTurns = processedWatch?.debug?.turns ?? watchScript.totalTurns ?? 30;
-                  const finalTurns = processedWatch?.turns ?? watchScript.turns ?? [];
+                  const rawFinalTurns = processedWatch?.turns ?? watchScript.turns ?? [];
                   const debugInfo = processedWatch?.debug ?? { watchApplied: true, speakers: 0, turns: finalTotalTurns, pipelineStages: [] };
+                  
+                  // 🎯 딜레이 비활성화 플래그 적용 (모든 턴)
+                  const { applyWatchDelay, WATCH_DELAY_DISABLED } = await import('./search/watchModeGenerator');
+                  const finalTurns = rawFinalTurns.map((t: any) => ({
+                    ...t,
+                    meta: t.meta ? {
+                      ...t.meta,
+                      plannedDelayMs: applyWatchDelay(t.meta.plannedDelayMs || 3000)
+                    } : t.meta
+                  }));
+                  console.log(`[WATCH] delay_mode=${WATCH_DELAY_DISABLED ? 'INSTANT' : 'NORMAL'}`);
                   
                   console.log(`[WATCH] postprocess_done TRACE_ID=${watchTraceId} mode=watch speakers=${debugInfo.speakers} turns=${finalTotalTurns}`);
                   
@@ -9124,8 +9135,19 @@ export async function setupDocumentFix(app: Express) {
                   
                   // 🛡️ 기존 스키마 호환성 유지 + debug 추가
                   const finalTotalTurns = processedWatch?.debug?.turns ?? watchScript.totalTurns ?? 30;
-                  const finalTurns = processedWatch?.turns ?? watchScript.turns ?? [];
+                  const rawFinalTurnsV2 = processedWatch?.turns ?? watchScript.turns ?? [];
                   const debugInfo = processedWatch?.debug ?? { watchApplied: true, speakers: 0, turns: finalTotalTurns, pipelineStages: [] };
+                  
+                  // 🎯 딜레이 비활성화 플래그 적용 (VERDICT v2)
+                  const { applyWatchDelay, WATCH_DELAY_DISABLED } = await import('./search/watchModeGenerator');
+                  const finalTurns = rawFinalTurnsV2.map((t: any) => ({
+                    ...t,
+                    meta: t.meta ? {
+                      ...t.meta,
+                      plannedDelayMs: applyWatchDelay(t.meta.plannedDelayMs || 3000)
+                    } : t.meta
+                  }));
+                  console.log(`[WATCH] delay_mode=${WATCH_DELAY_DISABLED ? 'INSTANT' : 'NORMAL'} (VERDICT v2)`);
                   
                   console.log(`[WATCH] postprocess_done (VERDICT v2) TRACE_ID=${watchTraceId} mode=watch speakers=${debugInfo.speakers} turns=${finalTotalTurns}`);
                   
