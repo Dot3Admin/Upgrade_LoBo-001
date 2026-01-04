@@ -2545,7 +2545,15 @@ ${allowedEntityList.join(', ')}
 ${localeStyle.style}
 - 예시 감탄사: ${localeStyle.exclamations.join(', ')}`;
 
-  // 🎯 V68.4: 전문가 미션 브리프 생성
+  // 🎯 V68.4: 전문가 미션 브리프 생성 (실제 entrance 스케줄 기반)
+  const expertEntranceMap = new Map<string, number>();
+  for (const entrance of entrances) {
+    const expert = expertsToAdd.find(e => e.id === entrance.speakerId);
+    if (expert) {
+      expertEntranceMap.set(expert.id, entrance.turn + 4); // sequence index → actual turn
+    }
+  }
+  
   const expertBrief = expertsToAdd.length > 0 
     ? `
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -2553,16 +2561,19 @@ ${localeStyle.style}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 🚪 합류 규칙:
-- 전문가들은 Turn 7, 13, 19에 순차적으로 합류합니다
 - 합류 시 자신의 MISSION을 수행해야 합니다
 - 각 전문가는 최소 3턴 이상 발언해야 합니다
 
-${expertsToAdd.map((e, i) => `
-👤 ${e.shortName} (${e.role})
+${expertsToAdd.map((e) => {
+  const entranceTurn = expertEntranceMap.get(e.id);
+  const entranceNote = entranceTurn ? `Turn ${entranceTurn}에 합류` : '초반부터 참여';
+  return `
+👤 ${e.shortName} (${e.role}) - ${entranceNote}
    - 합류 조건: ${e.entranceTrigger}
    - MISSION: ${e.mission}
    - 발언 스타일: 구체적 데이터/메커니즘 설명, 근거 기반
-`).join('\n')}
+`;
+}).join('\n')}
 
 ⚠️ 전문가 발언 필수 요소:
 1. 구조적 메커니즘 설명 (단순 의견 X)
