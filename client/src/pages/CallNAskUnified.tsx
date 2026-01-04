@@ -19,6 +19,7 @@ import { MessageSummonDial, SummonFAB, InlineSummoningIndicator, type Persona as
 import { TeaserCarousel, type TeaserCard } from "@/components/TeaserCarousel";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
+import { useSSE } from "@/hooks/useSSE";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { MessageReference, FollowUpQuestion, TrendingTopic } from "@shared/schema";
@@ -1036,10 +1037,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
-  // 🎯 Step 128: groupChatId를 로컬 상태로 관리
-  // DELETE API가 새 groupChatId를 반환할 때 업데이트하여 세션 격리
+  // 🎯 V67.0: SSE 연결 강제 - CallNAsk에서 Watch 브로드캐스트 수신
+  // groupChatId가 있으면 forceConnect=true로 SSE 클라이언트 유지
   const [localGroupChatId, setLocalGroupChatId] = useState(initialGroupChatId);
   const groupChatId = localGroupChatId ?? initialGroupChatId;
+  
+  // SSE 연결 (forceConnect=true: 인증 없이도 /callnask 경로에서 연결)
+  useSSE(false, undefined, window.location.pathname, groupChatId, true);
+  
   // 🎯 Step 154: groupChatId ref (queryFn closure stale 방지)
   const groupChatIdRef = useRef(groupChatId);
   const prevGroupChatIdRef = useRef(groupChatId);
