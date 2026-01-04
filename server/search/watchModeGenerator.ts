@@ -730,7 +730,8 @@ export function validateWatchTurns(
 
 // ========== V64.0 SPEAKER ROTATION ENFORCEMENT ==========
 /**
- * 🎯 V64.0: 화자 교체 강제
+ * 🎯 V64.0 + CP2: 화자 교체 강제
+ * - 같은 화자 2턴 연속 금지 (maxConsecutiveSameSpeaker <= 2 보장)
  * - 2명이 3턴 이상 연속 금지
  * - 5번째 화자가 12턴 이내에 등장
  */
@@ -743,7 +744,22 @@ export function enforceSpeakerRotation(
   
   const result = [...turns];
   let rotationFixes = 0;
+  let consecutiveFixes = 0;
   let fifthSpeakerFix = false;
+  
+  // 🎯 CP2 Rule 0: 같은 화자 2턴 연속 금지 (maxConsecutiveSameSpeaker <= 2)
+  for (let i = 1; i < result.length; i++) {
+    if (result[i].speakerId === result[i - 1].speakerId) {
+      // 같은 화자가 연속 - 다른 화자로 교체
+      const usedId = result[i].speakerId;
+      const unusedSpeakers = speakerList.filter(s => s.id !== usedId);
+      if (unusedSpeakers.length > 0) {
+        const newSpeaker = unusedSpeakers[Math.floor(Math.random() * unusedSpeakers.length)];
+        result[i] = { ...result[i], speakerId: newSpeaker.id, speakerLabel: newSpeaker.label };
+        consecutiveFixes++;
+      }
+    }
+  }
   
   // Rule 1: No 2 speakers dominating for 3+ consecutive turns
   for (let i = 2; i < result.length; i++) {
@@ -785,9 +801,22 @@ export function enforceSpeakerRotation(
     }
   }
   
+  // 🎯 CP2: Final consecutive check (2차 검증)
+  for (let i = 1; i < result.length; i++) {
+    if (result[i].speakerId === result[i - 1].speakerId) {
+      const usedId = result[i].speakerId;
+      const unusedSpeakers = speakerList.filter(s => s.id !== usedId);
+      if (unusedSpeakers.length > 0) {
+        const newSpeaker = unusedSpeakers[Math.floor(Math.random() * unusedSpeakers.length)];
+        result[i] = { ...result[i], speakerId: newSpeaker.id, speakerLabel: newSpeaker.label };
+        consecutiveFixes++;
+      }
+    }
+  }
+  
   // Validate final result
   const first12Unique = new Set(result.slice(0, Math.min(12, result.length)).map(t => t.speakerId)).size;
-  console.log(`[SPEAKER_ROTATION] TRACE=${traceId} rotationFixes=${rotationFixes} fifthSpeakerFix=${fifthSpeakerFix} first12UniqueCount=${first12Unique}`);
+  console.log(`[SPEAKER_ROTATION] TRACE=${traceId} consecutiveFixes=${consecutiveFixes} rotationFixes=${rotationFixes} fifthSpeakerFix=${fifthSpeakerFix} first12UniqueCount=${first12Unique}`);
   
   return result;
 }
@@ -1625,10 +1654,10 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   console.log(`[WATCH] TRACE=${traceId} FactPack: ${factPack.facts.length} facts, ${factPack.allowedEntities.length} entities`);
   
   // ========== V60.5 STANCE CAST (Block 2) ==========
-  // perspectives가 4명 미만이면 StanceCast로 캐스팅 보완
+  // 🎯 CP2: speakerList 최소 5명 보장
   let stanceCast: StanceCast | null = null;
-  if (speakerList.length < 4) {
-    console.log(`[WATCH] TRACE=${traceId} perspectives=${speakerList.length} < 4, calling StanceCast...`);
+  if (speakerList.length < 5) {
+    console.log(`[WATCH] TRACE=${traceId} perspectives=${speakerList.length} < 5, calling StanceCast...`);
     stanceCast = await extractStanceCast(input.question, factPack);
     
     // StanceCast로 speakerList 보완
@@ -1645,6 +1674,33 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
       }
     });
     console.log(`[WATCH] TRACE=${traceId} StanceCast applied, speakerList now ${speakerList.length}`);
+  }
+  
+  // 🎯 CP2: 여전히 5명 미만이면 역할 템플릿 A~F로 채움
+  const roleTemplates: { id: string; label: string; shortName: string; role: string }[] = [
+    { id: 'speaker_a', label: locale === 'ko' ? '당사자 대변인 (A)' : 'Party Spokesperson (A)', shortName: locale === 'ko' ? '당사자 대변인' : 'Spokesperson', role: 'A' },
+    { id: 'speaker_b', label: locale === 'ko' ? '비판적 분석가 (B)' : 'Critical Analyst (B)', shortName: locale === 'ko' ? '비판적 분석가' : 'Analyst', role: 'B' },
+    { id: 'speaker_c', label: locale === 'ko' ? '팩트체커 (C)' : 'Fact-Checker (C)', shortName: locale === 'ko' ? '팩트체커' : 'Fact-Checker', role: 'C' },
+    { id: 'speaker_d', label: locale === 'ko' ? '법무/PR 전문가 (D)' : 'Legal/PR Expert (D)', shortName: locale === 'ko' ? '법무/PR 전문가' : 'Legal Expert', role: 'D' },
+    { id: 'speaker_e', label: locale === 'ko' ? '여론 대표 (E)' : 'Public Voice (E)', shortName: locale === 'ko' ? '여론 대표' : 'Public Voice', role: 'E' },
+    { id: 'speaker_f', label: locale === 'ko' ? '진행자 (F)' : 'Moderator (F)', shortName: locale === 'ko' ? '진행자' : 'Moderator', role: 'F' }
+  ];
+  
+  let templateIdx = 0;
+  while (speakerList.length < 5 && templateIdx < roleTemplates.length) {
+    const template = roleTemplates[templateIdx];
+    if (!speakerList.find(s => s.id === template.id || s.role === template.role)) {
+      speakerList.push({
+        id: template.id,
+        label: template.label,
+        shortName: template.shortName,
+        role: template.role,
+        basis: '',
+        linkedReceiptIds: []
+      });
+      console.log(`[WATCH] TRACE=${traceId} CP2_TEMPLATE_FILL: Added ${template.id} (role=${template.role})`);
+    }
+    templateIdx++;
   }
   
   // 🎯 CP1-LOG1: SPEAKERLIST_INIT (체크포인트 1 필수 로그)
@@ -1828,32 +1884,73 @@ JSON 배열만 출력:`;
     const speakerLabelToId = new Map(speakerList.map(s => [s.label, s.id]));
     const validSpeakerLabels = new Set(speakerList.map(s => s.label));
     
-    // 🎯 Filter out turns with invalid speakerIds (변호사, 전문가 등 제3자 제거)
+    // 🎯 CP2: Speaker 필터 - turn drop 금지, remap으로 대체
     // 🎯 CP1-LOG3: 추적 변수
     let cp1Dropped = 0;
     let cp1Remapped = 0;
     const cp1InvalidSpeakerTurns: number[] = [];
     
-    const filteredRawTurns = rawTurns.filter((t, idx) => {
+    // 🎯 CP2: 역할 기반 remap 헬퍼 - speakerLabel/role 키워드로 A~F 매칭
+    const findBestRemapSpeaker = (sid: string, slabel: string, role: string): { id: string; label: string } | null => {
+      const combined = `${sid} ${slabel} ${role}`.toLowerCase();
+      
+      // 역할 키워드 매칭 (A: 당사자, B: 비판, C: 팩트체커, D: 법무/PR, E: 여론, F: 진행자/호스트)
+      const roleKeywords: { pattern: RegExp; roleChar: string }[] = [
+        { pattern: /당사자|spokesperson|party|주인공|본인|관계자/i, roleChar: 'A' },
+        { pattern: /비판|critic|analyst|반대|비평|skeptic/i, roleChar: 'B' },
+        { pattern: /팩트|fact|check|검증|기자|reporter/i, roleChar: 'C' },
+        { pattern: /법무|legal|pr|홍보|변호사|lawyer|expert|전문가/i, roleChar: 'D' },
+        { pattern: /여론|public|fan|팬|대중|netizen|시민/i, roleChar: 'E' },
+        { pattern: /진행|host|moderator|사회자|호스트|앵커/i, roleChar: 'F' }
+      ];
+      
+      for (const { pattern, roleChar } of roleKeywords) {
+        if (pattern.test(combined)) {
+          const found = speakerList.find(s => s.role === roleChar || s.id === `speaker_${roleChar.toLowerCase()}`);
+          if (found) return { id: found.id, label: found.label };
+        }
+      }
+      return null;
+    };
+    
+    // 🎯 CP2: 호스트(F) 폴백 찾기
+    const hostSpeaker = speakerList.find(s => s.role === 'F' || s.id === 'speaker_f' || /진행|host|moderator/i.test(s.label));
+    const fallbackHost = hostSpeaker || speakerList[speakerList.length - 1]; // 없으면 마지막 스피커
+    
+    // 🎯 CP2: filter 대신 map으로 모든 턴 보존 (drop 금지)
+    const filteredRawTurns = rawTurns.map((t, idx) => {
       const sid = t.speakerId || '';
       const slabel = t.speakerLabel || '';
+      const role = t.role || '';
       
       // Check if speakerId is valid
       if (sid && !validSpeakerIds.has(sid)) {
+        cp1InvalidSpeakerTurns.push(idx);
+        
         // Try to find by speakerLabel fallback
         if (slabel && speakerLabelToId.has(slabel)) {
           cp1Remapped++;
-          return true; // speakerLabel is valid, we'll fix speakerId later
+          console.log(`[WATCH] TRACE=${traceId} CP2_REMAP_LABEL: Turn ${idx} speakerId="${sid}" remapped via label="${slabel}"`);
+          return { ...t, speakerId: speakerLabelToId.get(slabel) };
         }
-        cp1Dropped++;
-        cp1InvalidSpeakerTurns.push(idx);
-        console.log(`[WATCH] TRACE=${traceId} INVALID_SPEAKER: Removing turn ${idx} with speakerId="${sid}", speakerLabel="${slabel}" (not in perspectives)`);
-        return false;
+        
+        // 🎯 CP2: 역할 기반 remap 시도
+        const remappedSpeaker = findBestRemapSpeaker(sid, slabel, role);
+        if (remappedSpeaker) {
+          cp1Remapped++;
+          console.log(`[WATCH] TRACE=${traceId} CP2_REMAP_ROLE: Turn ${idx} speakerId="${sid}" remapped to ${remappedSpeaker.id} via role keywords`);
+          return { ...t, speakerId: remappedSpeaker.id, speakerLabel: remappedSpeaker.label };
+        }
+        
+        // 🎯 CP2: 호스트(F)로 최종 폴백 (drop 금지)
+        cp1Remapped++;
+        console.log(`[WATCH] TRACE=${traceId} CP2_REMAP_HOST: Turn ${idx} speakerId="${sid}" remapped to host ${fallbackHost.id}`);
+        return { ...t, speakerId: fallbackHost.id, speakerLabel: fallbackHost.label };
       }
-      return true;
+      return t;
     });
     
-    // 🎯 CP1-LOG3: SPEAKER_FILTER (체크포인트 1 필수 로그)
+    // 🎯 CP1-LOG3: SPEAKER_FILTER (체크포인트 1 필수 로그) - dropped는 항상 0
     console.log(`[WATCH_CP1] TRACE=${traceId} SPEAKER_FILTER dropped=${cp1Dropped} remapped=${cp1Remapped} invalidSpeakerTurns=[${cp1InvalidSpeakerTurns.join(',')}]`);
     
     const turns: WatchModeTurn[] = filteredRawTurns.slice(0, 34).map((t, idx) => {
