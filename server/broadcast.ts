@@ -276,20 +276,42 @@ export function broadcastGroupChatStatus(
     ? `group_chat_status_${groupChatId}_${status}_${now}_${Math.random().toString(36).slice(2, 8)}`
     : `group_chat_status_${groupChatId}_${status}_${Math.floor(now / TYPING_STATUS_THROTTLE)}`;
   
-  // 🎯 V68.3: watchTurn 텍스트에서 내부 태그 제거 ([STAKE_MAP], [CLIFFHANGER], [TIMELINE_UPDATE] 등)
+  // 🎯 V68.3: watchTurn 텍스트 정리
+  // 1. 내부 태그 제거 ([STAKE_MAP], [CLIFFHANGER], [TIMELINE_UPDATE] 등)
+  // 2. 출처 표기([1][3]...) 추출 → 중복 제거 → 마지막에만 배치
   let sanitizedWatchTurn = extraData?.watchTurn;
   if (sanitizedWatchTurn?.text) {
-    const originalText = sanitizedWatchTurn.text;
-    const cleanedText = originalText
+    let cleanedText = sanitizedWatchTurn.text;
+    
+    // 1) 내부 태그 제거
+    cleanedText = cleanedText
       .replace(/\s*\[STAKE_MAP\]\s*/g, '')
       .replace(/\s*\[CLIFFHANGER\]\s*/g, '')
       .replace(/\s*\[TIMELINE_UPDATE\]\s*/g, '')
       .replace(/\s*\[RISK_ALERT\]\s*/g, '')
       .replace(/\s*\[EVIDENCE_INJECT\]\s*/g, '')
-      .trim();
+      .replace(/\s*\[EVIDENCE_DROP\]\s*/g, '');
     
-    if (cleanedText !== originalText) {
-      console.log(`[🧹 WATCH_TAG_SANITIZE] groupChatId=${groupChatId} removed internal tags from turn`);
+    // 2) 출처 표기 정리: [숫자] 패턴 추출 후 마지막에만 배치
+    const citationPattern = /\[(\d+)\]/g;
+    const citations: number[] = [];
+    let match;
+    while ((match = citationPattern.exec(cleanedText)) !== null) {
+      citations.push(parseInt(match[1]));
+    }
+    
+    // 출처 표기 모두 제거
+    cleanedText = cleanedText.replace(/\s*\[\d+\]\s*/g, ' ').replace(/\s+/g, ' ').trim();
+    
+    // 중복 제거 후 정렬하여 마지막에 한 번만 추가
+    if (citations.length > 0) {
+      const uniqueCitations = [...new Set(citations)].sort((a, b) => a - b);
+      const citationSuffix = ' ' + uniqueCitations.map(n => `[${n}]`).join('');
+      cleanedText = cleanedText + citationSuffix;
+    }
+    
+    if (cleanedText !== sanitizedWatchTurn.text) {
+      console.log(`[🧹 WATCH_TEXT_SANITIZE] groupChatId=${groupChatId} cleaned text, citations=${citations.length}`);
       sanitizedWatchTurn = { ...sanitizedWatchTurn, text: cleanedText };
     }
   }

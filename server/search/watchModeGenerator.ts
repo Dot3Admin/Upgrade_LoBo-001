@@ -1001,19 +1001,15 @@ export function applyRefinedRules(
     }
   }
   
-  // Rule 5: Length Floor (짧은 답변에 근거 추가)
+  // Rule 5: Length Floor (짧은 답변에 근거 추가) - 🎯 V68.3: linkedReceiptIds만 설정, 텍스트에 직접 추가 안함
   for (let i = 0; i < result.length; i++) {
     const turn = result[i];
     if (turn.text.length < 30 && turn.linkedReceiptIds.length === 0) {
-      // 짧고 근거 없는 답변에 팩트 추가
+      // 짧고 근거 없는 답변에 linkedReceiptIds만 추가 (텍스트에 직접 삽입하지 않음)
       const randomFact = dossier.facts[i % dossier.facts.length];
       if (randomFact) {
-        const suffix = dossier.language === 'ko' 
-          ? ` [${randomFact.catalogId}] 참고.`
-          : ` See [${randomFact.catalogId}].`;
         result[i] = { 
           ...turn, 
-          text: turn.text + suffix,
           linkedReceiptIds: [randomFact.catalogId]
         };
       }
