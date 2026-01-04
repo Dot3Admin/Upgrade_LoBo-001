@@ -9222,15 +9222,18 @@ export async function setupDocumentFix(app: Express) {
                   // 🎯 V68.1: debateScenario.cast를 우선 사용 (전체 캐스트 정보)
                   // 기존: turns에서 unique speakers 추출 → 초기 4턴에만 등장한 2명만 추출됨
                   // 수정: cast를 우선 사용하여 전체 캐스팅된 인물 활용
+                  // 🔧 V68.1.1: cast는 문자열 배열 (이름만) 또는 객체 배열일 수 있음
                   const castPerspectives: Array<{name: string; role: string; dialogue: string}> = [];
                   if (debateScenario.cast && Array.isArray(debateScenario.cast) && debateScenario.cast.length > 0) {
                     for (const c of debateScenario.cast) {
-                      const name = c.name || c.displayName || 'Unknown';
-                      if (!isInterventionRole(name)) {
+                      // 🔧 V68.1.1: cast가 문자열 배열인 경우 (extractedCast = turns.map(t => t.name))
+                      // 또는 객체 배열인 경우 모두 처리
+                      const name = typeof c === 'string' ? c : (c.name || c.displayName || 'Unknown');
+                      if (name && name !== 'Unknown' && !isInterventionRole(name)) {
                         castPerspectives.push({
                           name,
-                          role: c.title || c.role || 'expert',
-                          dialogue: c.position || c.stance || ''
+                          role: typeof c === 'string' ? 'expert' : (c.title || c.role || 'expert'),
+                          dialogue: typeof c === 'string' ? '' : (c.position || c.stance || '')
                         });
                       }
                     }
