@@ -2289,86 +2289,22 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   // 🎯 V67.1: useSyncedSpeakers=true면 Hook 화자 고정, 새 화자 생성 건너뜀 (speaker count 무관)
   let stanceCast: StanceCast | null = null;
   
+  // 🎯 V68.0: 고정 템플릿 완전 삭제 - perspectives에서 온 실제 인물만 사용
+  // minimalSupport, speaker_a~f 역할 채우기 로직 제거됨
   if (input.useSyncedSpeakers) {
-    // 🎯 V67.1: Hook에서 가져온 화자 고정 모드 - StanceCast 건너뜀
-    console.log(`[🎯 SPEAKER_SYNC] TRACE=${traceId} useSyncedSpeakers=true, Hook 화자 ${speakerList.length}명 (StanceCast 건너뜀)`);
-    console.log(`[🎯 SPEAKER_SYNC] 고정된 화자: [${speakerList.map(s => `${s.shortName}(${s.role})`).join(', ')}]`);
+    console.log(`[🎯 SPEAKER_SYNC] TRACE=${traceId} useSyncedSpeakers=true, perspectives 화자 ${speakerList.length}명만 사용 (템플릿 채우기 없음)`);
+    console.log(`[🎯 SPEAKER_SYNC] 실제 인물: [${speakerList.map(s => `${s.shortName}(${s.role})`).join(', ')}]`);
     
-    // 🎯 V67.1: Hook 화자가 4명 미만이면 최소한의 지원 역할 추가 (실제 이름 유지)
-    // S1, S2 같은 generic ID 대신 역할 기반 한국어/영어 이름 사용
-    if (speakerList.length < 4) {
-      const minimalSupport: { id: string; label: string; shortName: string; role: string }[] = [
-        { id: 'host_진행자', label: locale === 'ko' ? '진행자' : 'Host', shortName: locale === 'ko' ? '진행자' : 'Host', role: 'moderator' },
-        { id: 'factchecker_팩트체커', label: locale === 'ko' ? '팩트체커' : 'Fact-Checker', shortName: locale === 'ko' ? '팩트체커' : 'Fact-Checker', role: 'factchecker' },
-        { id: 'analyst_분석가', label: locale === 'ko' ? '분석가' : 'Analyst', shortName: locale === 'ko' ? '분석가' : 'Analyst', role: 'analyst' }
-      ];
-      
-      let addedCount = 0;
-      for (const support of minimalSupport) {
-        if (speakerList.length >= 4) break;
-        if (!speakerList.find(s => s.role === support.role || s.id === support.id)) {
-          speakerList.push({
-            id: support.id,
-            label: support.label,
-            shortName: support.shortName,
-            role: support.role,
-            basis: '',
-            linkedReceiptIds: []
-          });
-          addedCount++;
-          console.log(`[🎯 SPEAKER_SYNC] TRACE=${traceId} 최소 지원 화자 추가: ${support.shortName} (role=${support.role})`);
-        }
-      }
-      console.log(`[🎯 SPEAKER_SYNC] TRACE=${traceId} Hook 화자 부족으로 ${addedCount}명 추가, 최종 ${speakerList.length}명`);
+    // 화자가 부족하면 경고만 로그 (템플릿 추가 없음)
+    if (speakerList.length < 3) {
+      console.warn(`[⚠️ SPEAKER_SYNC] TRACE=${traceId} 화자 ${speakerList.length}명 - 최소 3명 권장, 그대로 진행`);
     }
-  } else if (speakerList.length < 5) {
-    // 기존 로직: useSyncedSpeakers=false이고 5명 미만이면 StanceCast로 보완
-    console.log(`[WATCH] TRACE=${traceId} perspectives=${speakerList.length} < 5, calling StanceCast...`);
-    stanceCast = await extractStanceCast(input.question, factPack);
+  } else {
+    // useSyncedSpeakers=false: perspectives만 사용, StanceCast 및 템플릿 채우기 생략
+    console.log(`[🎯 WATCH] TRACE=${traceId} perspectives ${speakerList.length}명만 사용 (StanceCast/템플릿 생략)`);
     
-    // StanceCast로 speakerList 보완
-    stanceCast.cast.forEach((member, idx) => {
-      if (!speakerList.find(s => s.id === member.id.toLowerCase())) {
-        speakerList.push({
-          id: member.id.toLowerCase(),
-          label: `${member.displayName} (${member.role})`,
-          shortName: member.displayName,
-          role: member.role,
-          basis: member.goal,
-          linkedReceiptIds: []
-        });
-      }
-    });
-    console.log(`[WATCH] TRACE=${traceId} StanceCast applied, speakerList now ${speakerList.length}`);
-  }
-  
-  // 🎯 V67.1: useSyncedSpeakers=true면 템플릿 채우기도 건너뜀 (위에서 이미 처리)
-  if (!input.useSyncedSpeakers) {
-    // 🎯 CP2: 여전히 5명 미만이면 역할 템플릿 A~F로 채움
-    const roleTemplates: { id: string; label: string; shortName: string; role: string }[] = [
-      { id: 'speaker_a', label: locale === 'ko' ? '당사자 대변인 (A)' : 'Party Spokesperson (A)', shortName: locale === 'ko' ? '당사자 대변인' : 'Spokesperson', role: 'A' },
-      { id: 'speaker_b', label: locale === 'ko' ? '비판적 분석가 (B)' : 'Critical Analyst (B)', shortName: locale === 'ko' ? '비판적 분석가' : 'Analyst', role: 'B' },
-      { id: 'speaker_c', label: locale === 'ko' ? '팩트체커 (C)' : 'Fact-Checker (C)', shortName: locale === 'ko' ? '팩트체커' : 'Fact-Checker', role: 'C' },
-      { id: 'speaker_d', label: locale === 'ko' ? '법무/PR 전문가 (D)' : 'Legal/PR Expert (D)', shortName: locale === 'ko' ? '법무/PR 전문가' : 'Legal Expert', role: 'D' },
-      { id: 'speaker_e', label: locale === 'ko' ? '여론 대표 (E)' : 'Public Voice (E)', shortName: locale === 'ko' ? '여론 대표' : 'Public Voice', role: 'E' },
-      { id: 'speaker_f', label: locale === 'ko' ? '진행자 (F)' : 'Moderator (F)', shortName: locale === 'ko' ? '진행자' : 'Moderator', role: 'F' }
-    ];
-    
-    let templateIdx = 0;
-    while (speakerList.length < 5 && templateIdx < roleTemplates.length) {
-      const template = roleTemplates[templateIdx];
-      if (!speakerList.find(s => s.id === template.id || s.role === template.role)) {
-        speakerList.push({
-          id: template.id,
-          label: template.label,
-          shortName: template.shortName,
-          role: template.role,
-          basis: '',
-          linkedReceiptIds: []
-        });
-        console.log(`[WATCH] TRACE=${traceId} CP2_TEMPLATE_FILL: Added ${template.id} (role=${template.role})`);
-      }
-      templateIdx++;
+    if (speakerList.length < 3) {
+      console.warn(`[⚠️ WATCH] TRACE=${traceId} 화자 ${speakerList.length}명 - 최소 3명 권장, 그대로 진행`);
     }
   }
   
@@ -2393,12 +2329,19 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
     ...dossier.allowedEntities.artifacts
   ].slice(0, 30);
   
-  const systemPrompt = `당신은 예능/토크쇼 시나리오 작가입니다.
-목표: 시청자가 30턴 동안 화면을 못 떼는 "단톡방 관전" 경험을 만드세요.
+  const systemPrompt = `당신은 각 분야 전문가들의 끝장 토론을 기획하는 전략가입니다.
+목표: 제공된 ${speakerList.length}명의 구체적인 논리를 바탕으로 논쟁의 본질을 파헤치세요.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🎯 V64.1 DOSSIER SYSTEM (팩트-연출 분리 강화)
+🎯 V68.0 ESCALATION SYSTEM (심화 토론 엔진)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📈 ESCALATION 원칙 (각 인물의 입장을 한 단계 더 깊게 발전):
+1) 표면적 주장 → 근본 원인 파헤치기
+2) 감정적 반응 → 구조적 분석으로 전환
+3) 단순 비판 → 대안 제시 요구
+4) 과거 사례 → 현재 시스템 문제로 연결
+5) 개인 책임 → 시스템/제도 책임으로 확장
 
 🔒 DOSSIER FACTS (사용 가능한 팩트 목록 - 이것만 사용!):
 ${dossier.facts.map(f => `[${f.id}] catalogId=${f.catalogId}: ${f.text.slice(0, 100)}... (출처: ${f.source})`).join('\n')}
@@ -2409,25 +2352,28 @@ ${dossier.unknowns.length > 0 ? dossier.unknowns.map(u => `[${u.id}] ${u.text}`)
 📌 허용된 고유명사 (이 목록 밖 고유명사 사용 금지):
 ${allowedEntityList.join(', ')}
 
-절대 규칙:
-1) DOSSIER FACTS에 없는 "새 사실/날짜/숫자/범죄/단정"을 만들면 안 됨
-2) 사실처럼 보이는 문장(단정/고발/수치/날짜)은 linkedReceiptIds에 catalogId를 반드시 포함해야 함
-3) "의견/감정/추측/비유/농담"은 허용 (linkedReceiptIds 비워도 됨)
-4) 스피커는 사건에 고정되지 않는 범용 역할(roles) 기반으로 구성
-5) ⚠️ 모든 대화는 반드시 "${dossier.language}" 언어로 출력 (언어 혼용 금지)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🚨 V68.0 STRICT SPEAKER CONTROL (화자 제한 강화)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+⚠️ 절대 규칙:
+1) speakerId는 반드시 Speakers 목록에 있는 id만 사용! 
+2) 새 화자(s1, s2, 변호사, 전문가, host, factchecker 등) 생성 절대 금지
+3) 제공된 ${speakerList.length}명의 실제 인물만 대본에 등장 가능
+4) DOSSIER FACTS에 없는 "새 사실/날짜/숫자/범죄/단정"을 만들면 안 됨
+5) 사실처럼 보이는 문장은 linkedReceiptIds에 catalogId를 반드시 포함
+6) ⚠️ 모든 대화는 반드시 "${dossier.language}" 언어로 출력 (언어 혼용 금지)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-🚨 V64.1 STRONG-CLAIM GUARD (위반 시 전체 무효 + 재생성):
+🚨 STRONG-CLAIM GUARD (위반 시 전체 무효):
 1. 새 검색 금지 - 주어진 DOSSIER만 사용
 2. 새 사실 생성 금지 - DOSSIER FACTS 밖 사실은 절대 불가
 3. 새 인물/기관을 사실처럼 만들지 마세요 (허용된 고유명사만 사용)
 4. linkedReceiptIds는 DOSSIER의 catalogId 범위(1~${dossier.facts.length})만 사용
 5. 금지 패턴: "스파이", "비밀인데", "사실은 ~였다", "단짝이었다", "어릴 적", "내가 봤다", "확실하다"
-5. ⚠️ speakerId는 반드시 Speakers 목록에 있는 id만 사용! (변호사, 전문가 등 제3자 화자 생성 금지)
-6. 텍스트에 화자 이름/역할을 반복하지 마세요 (예: "변호사: ..." 금지)
 
-🎭 HARD RULES: DRAMA ENGINE (위반 시 Beat 재생성):
+🎭 DEBATE DEPTH ENGINE (토론 심화 규칙):
 
 1) 📊 STATE DELTA 의무 (모든 턴 필수):
    각 턴마다 stateDelta 포함:
@@ -2437,29 +2383,29 @@ ${allowedEntityList.join(', ')}
    - frameShift: "none"|"privacy"|"fan-rights"|"pr-crisis"|"legal-risk"|"timeline"
    ⚠️ 모든 값이 0/none이면 해당 턴 무효 - 재생성 필요
 
-2) 🎬 3막 구조 고정:
-   - 1막(턴 5~14): ignite + frame-clash (프레임 충돌)
-   - 2막(턴 15~26): 최소 2번 "판 뒤집기" (frameShift != none 필수)
-   - 3막(턴 27~34): internal-split + aftershock + cliffhanger
+2) 🎬 3막 구조 (심화 단계):
+   - 1막(턴 5~14): 입장 표명 + 프레임 충돌 (각자의 핵심 논리 제시)
+   - 2막(턴 15~26): 논쟁 심화 + 최소 2번 "프레임 전환" (구조적 문제로 확장)
+   - 3막(턴 27~34): 결론 도출 + 대안 제시 + 미해결 과제 정리
 
-3) 👥 제3자 개입 = 룰 변경 필수:
-   제3자가 한 마디 구경은 금지. 반드시 1개 이상 충족:
-   - frameShift != none
-   - riskLevel +1 이상
-   - relationshipShift = "split"
+3) 🔥 ESCALATION 트리거 (매 5턴마다 체크):
+   - "왜 그런 구조가 생겼는가?" (근본 원인 추적)
+   - "누가 책임져야 하는가?" (책임 소재 명확화)
+   - "대안은 무엇인가?" (해결책 제시 요구)
+   - "과거에 비슷한 사례가 있었는가?" (역사적 맥락 연결)
 
 4) 💥 internal_split 최소 1회 필수:
    '같은 편이 적대적으로 변하는' 순간을 명확히 1번 이상 표현
-   트리거: 목표 불일치 / 리스크 회피 / 희생양 만들기 / 도덕 프레임 / 전략 노선 충돌
 
 5) 🔄 반복 루프 방지:
    같은 논점 6턴 이상 반복 금지
-   반복 감지 시 강제 전환: reframe / timeline / evidence / legal-risk / pr constraint / callback twist
+   반복 감지 시 강제 전환: 구조적 분석 / 역사적 맥락 / 대안 논쟁 / 책임 소재
 
-6) 💬 단톡방 스타일:
-   - 끊어쓰기 (1문장 메시지)
-   - 연타 (같은 사람 2~3개 연속)
-   - 리액션 ("ㅋㅋㅋ", "???", "ㄹㅇ")
+6) 💬 전문가 토론 스타일:
+   - 논리적 근거 제시 (감정적 반응보다 분석 우선)
+   - 구체적 데이터/사례 인용 [linkedReceiptIds 활용]
+   - 상대 논리의 약점 지적 + 대안 제시
+   - 단, 자연스러운 대화체 유지 (딱딱한 학술 문체 금지)
 
 📝 STYLE (${locale}):
 ${localeStyle.style}
@@ -2676,63 +2622,64 @@ JSON 오브젝트만 출력 (배열 아님!):`;
     const hostSpeaker = speakerList.find(s => s.role === 'F' || s.id === 'speaker_f' || /진행|host|moderator/i.test(s.label));
     const fallbackHost = hostSpeaker || speakerList[speakerList.length - 1]; // 없으면 마지막 스피커
     
-    // 🎯 CP2: filter 대신 map으로 모든 턴 보존 (drop 금지)
-    const filteredRawTurns = rawTurns.map((t, idx) => {
+    // 🎯 V68.0: 잘못된 speakerId를 가진 턴 탈락 (perspectives에서 온 ID만 허용)
+    // 템플릿 화자(host, factchecker, speaker_a~f, s1, s2 등) 완전 차단
+    const filteredRawTurns = rawTurns.filter((t, idx) => {
       const sid = t.speakerId || '';
       const slabel = t.speakerLabel || '';
-      const role = t.role || '';
       
-      // Check if speakerId is valid
-      if (sid && !validSpeakerIds.has(sid)) {
-        cp1InvalidSpeakerTurns.push(idx);
-        
-        // Try to find by speakerLabel fallback
+      // speakerId가 유효한 perspectives ID인지 검사
+      if (!sid || !validSpeakerIds.has(sid)) {
+        // 🎯 V68.0: speakerLabel로 ID 복구 시도 (마지막 기회)
         if (slabel && speakerLabelToId.has(slabel)) {
           cp1Remapped++;
-          console.log(`[WATCH] TRACE=${traceId} CP2_REMAP_LABEL: Turn ${idx} speakerId="${sid}" remapped via label="${slabel}"`);
-          return { ...t, speakerId: speakerLabelToId.get(slabel) };
+          console.log(`[WATCH] TRACE=${traceId} V68_REMAP_LABEL: Turn ${idx} speakerId="${sid}" → "${speakerLabelToId.get(slabel)}" via label`);
+          t.speakerId = speakerLabelToId.get(slabel);
+          return true;
         }
         
-        // 🎯 CP2: 역할 기반 remap 시도
-        const remappedSpeaker = findBestRemapSpeaker(sid, slabel, role);
-        if (remappedSpeaker) {
-          cp1Remapped++;
-          console.log(`[WATCH] TRACE=${traceId} CP2_REMAP_ROLE: Turn ${idx} speakerId="${sid}" remapped to ${remappedSpeaker.id} via role keywords`);
-          return { ...t, speakerId: remappedSpeaker.id, speakerLabel: remappedSpeaker.label };
+        // 🎯 V68.0: 템플릿/제3자 화자 감지 시 탈락 (host, fact, s1, s2, speaker_a 등)
+        const isTemplateId = /^(host|fact|analyst|speaker_[a-f]|s[0-9]+|변호사|전문가|기자|팬|매니저)/i.test(sid);
+        if (isTemplateId) {
+          cp1Dropped++;
+          console.log(`[WATCH] TRACE=${traceId} V68_DROP_TEMPLATE: Turn ${idx} speakerId="${sid}" (템플릿/제3자 화자 탈락)`);
+          return false; // 탈락
         }
         
-        // 🎯 CP2: 호스트(F)로 최종 폴백 (drop 금지)
-        cp1Remapped++;
-        console.log(`[WATCH] TRACE=${traceId} CP2_REMAP_HOST: Turn ${idx} speakerId="${sid}" remapped to host ${fallbackHost.id}`);
-        return { ...t, speakerId: fallbackHost.id, speakerLabel: fallbackHost.label };
+        // 그 외 알 수 없는 ID도 탈락
+        cp1Dropped++;
+        cp1InvalidSpeakerTurns.push(idx);
+        console.log(`[WATCH] TRACE=${traceId} V68_DROP_UNKNOWN: Turn ${idx} speakerId="${sid}" (perspectives 외 화자 탈락)`);
+        return false;
       }
-      return t;
+      return true;
     });
     
     // 🎯 CP1-LOG3: SPEAKER_FILTER (체크포인트 1 필수 로그) - dropped는 항상 0
     console.log(`[WATCH_CP1] TRACE=${traceId} SPEAKER_FILTER dropped=${cp1Dropped} remapped=${cp1Remapped} invalidSpeakerTurns=[${cp1InvalidSpeakerTurns.join(',')}]`);
     
-    const turns: WatchModeTurn[] = filteredRawTurns.slice(0, 34).map((t, idx) => {
+    // 🎯 V68.0: 두 번째 검증 단계 - 잘못된 speakerId 최종 탈락 (flatMap 사용)
+    let secondPassDropped = 0;
+    const turns: WatchModeTurn[] = filteredRawTurns.slice(0, 34).flatMap((t, idx) => {
       const linkedIds = Array.isArray(t.linkedReceiptIds) 
         ? t.linkedReceiptIds.filter((id: number) => validCatalogIds.has(id))
         : [];
       
-      // 🎯 V59.1 FIX: FORCE speakerId and speakerLabel from speakerList only!
-      // This prevents cross-chat contamination from LLM hallucination
+      // 🎯 V68.0: 엄격한 speakerId 검증 - perspectives ID만 허용
       let validSpeakerId = t.speakerId;
       let validSpeakerLabel = t.speakerLabel;
       
-      // If speakerId is invalid, try to find by speakerLabel
+      // speakerId가 유효하지 않으면 speakerLabel로 복구 시도
       if (!validSpeakerIds.has(validSpeakerId)) {
         const foundId = speakerLabelToId.get(validSpeakerLabel);
         if (foundId) {
           validSpeakerId = foundId;
+          console.log(`[WATCH] TRACE=${traceId} V68_SECONDPASS_REMAP: Turn ${idx} speakerId="${t.speakerId}" → "${foundId}" via label`);
         } else {
-          // Fallback to round-robin from speakerList
-          const fallbackSpeaker = speakerList[idx % speakerList.length];
-          validSpeakerId = fallbackSpeaker?.id || 'unknown';
-          validSpeakerLabel = fallbackSpeaker?.label || 'Unknown';
-          console.log(`[WATCH] TRACE=${traceId} SPEAKER_FALLBACK: Turn ${idx} using fallback speaker "${validSpeakerLabel}" instead of LLM's "${t.speakerLabel}"`);
+          // 🎯 V68.0: round-robin fallback 제거 - 탈락 처리
+          secondPassDropped++;
+          console.log(`[WATCH] TRACE=${traceId} V68_SECONDPASS_DROP: Turn ${idx} speakerId="${t.speakerId}" label="${validSpeakerLabel}" (perspectives 외 화자 최종 탈락)`);
+          return []; // 탈락 (flatMap에서 빈 배열 반환)
         }
       }
       
@@ -2771,7 +2718,8 @@ JSON 오브젝트만 출력 (배열 아님!):`;
         frameShift: t.stateDelta?.frameShift || 'none'
       };
       
-      return {
+      // 🎯 V68.0: flatMap이므로 배열로 감싸서 반환
+      return [{
         i: turnIdx,
         speakerId: validSpeakerId,
         speakerLabel: validSpeakerLabel,
@@ -2790,8 +2738,11 @@ JSON 오브젝트만 출력 (배열 아님!):`;
           hasTypingFakeout: Math.random() < 0.12,
           isThirdParty: t.meta?.isThirdParty || false
         }
-      };
+      }];
     });
+    
+    // 🎯 V68.0: 두 번째 검증 통과 로그
+    console.log(`[WATCH_CP1] TRACE=${traceId} V68_SECONDPASS_FILTER dropped=${secondPassDropped} remaining=${turns.length}`);
     
     // Post-process: Add burst timing for continuations
     for (let i = 1; i < turns.length; i++) {
@@ -2956,6 +2907,24 @@ JSON 오브젝트만 출력 (배열 아님!):`;
     
     // 🎯 V66.1: 총 개입 카운트 (규칙 개입 + 삽입된 개입)
     const interventionCount = refinedResult.interventions.length + insertedInterventionCount;
+    
+    // 🎯 V68.0: 최종 검증 - 모든 턴의 speakerId가 perspectives에서 온 것인지 확인
+    const finalValidSpeakerIds = new Set(speakerList.map(s => s.id));
+    let v68FinalDropped = 0;
+    validatedTurns = validatedTurns.filter(turn => {
+      if (!finalValidSpeakerIds.has(turn.speakerId)) {
+        v68FinalDropped++;
+        console.log(`[WATCH] TRACE=${traceId} V68_FINAL_DROP: speakerId="${turn.speakerId}" (perspectives 외 화자 최종 탈락)`);
+        return false;
+      }
+      return true;
+    });
+    
+    // 탈락 후 인덱스 재정렬
+    if (v68FinalDropped > 0) {
+      validatedTurns = validatedTurns.map((t, idx) => ({ ...t, i: idx + 5 }));
+      console.log(`[WATCH_CP1] TRACE=${traceId} V68_FINAL_FILTER dropped=${v68FinalDropped} remaining=${validatedTurns.length}`);
+    }
     
     const script: WatchModeScript = {
       version: '66.1',  // 🎯 V66.1: Intervention Engine
