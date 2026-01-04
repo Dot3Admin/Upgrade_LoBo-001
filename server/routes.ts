@@ -8974,7 +8974,8 @@ export async function setupDocumentFix(app: Express) {
           
           // 🎬 V59.0: VERDICT v2용 Watch Mode 트리거 (비동기, 응답 차단 안 함)
           // SUMMON 서비스에서도 Watch Mode가 작동하도록 추가
-          if (debateScenario.fullCatalog && debateScenario.fullCatalog.length > 0) {
+          // 🎯 V67.0: fullCatalog 비어있어도 KnowledgePool fallback으로 시도
+          {
             // 🔐 V60.4: groupChatId 격리 - 비동기 블록 시작 전에 고정 캡처
             const fixedGroupChatId = groupChat.id;
             const fixedMetadata = (groupChat.metadata as any) || {}; // 🔐 metadata도 고정 캡처
@@ -9003,8 +9004,33 @@ export async function setupDocumentFix(app: Express) {
                   const { generateWatchModeScript } = await import('./search/watchModeGenerator');
                   const { postProcessWatchMode } = await import('./services/summonDebateEngine');
                   
-                  // FullCatalog 구성 (최대 15개)
-                  const watchFullCatalog = (debateScenario.fullCatalog || []).slice(0, 15).map((r: any, i: number) => ({
+                  // 🎯 V67.0: FullCatalog 구성 - debateScenario 또는 KnowledgePool 캐시 Fallback
+                  let searchResultsSourceV2 = debateScenario.fullCatalog || [];
+                  let catalogSourceLabelV2 = 'debateScenario';
+                  
+                  // fullCatalog가 비어있으면 KnowledgePool 캐시에서 가져오기 시도
+                  if (searchResultsSourceV2.length === 0) {
+                    console.log(`[WATCH_FALLBACK] (VERDICT v2) debateScenario.fullCatalog=0, KnowledgePool 캐시 확인 중...`);
+                    const { getOriginalQueryCache } = await import('./search/persistentKnowledgePool');
+                    const cachedResults = await getOriginalQueryCache(question.trim());
+                    if (cachedResults && cachedResults.results.length > 0) {
+                      searchResultsSourceV2 = cachedResults.results.map(r => ({
+                        title: r.title,
+                        snippet: r.snippet || '',
+                        source: r.source || '',
+                        link: r.url,
+                        url: r.url,
+                        displayLink: r.source
+                      }));
+                      catalogSourceLabelV2 = 'KnowledgePool';
+                      console.log(`[WATCH_FALLBACK] (VERDICT v2) ✅ KnowledgePool 캐시에서 ${searchResultsSourceV2.length}개 결과 복구`);
+                    } else {
+                      console.log(`[WATCH_FALLBACK] (VERDICT v2) ❌ KnowledgePool 캐시도 비어있음 - Watch 생성 생략`);
+                      return; // fullCatalog 없으면 Watch 생성 불가
+                    }
+                  }
+                  
+                  const watchFullCatalog = searchResultsSourceV2.slice(0, 15).map((r: any, i: number) => ({
                     id: r.id || (i + 1),
                     title: r.title || '',
                     snippet: r.snippet || '',
@@ -9029,6 +9055,10 @@ export async function setupDocumentFix(app: Express) {
                   const hasKorean = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(question.trim());
                   const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(question.trim());
                   const watchLang: 'ko' | 'en' | 'ja' = hasKorean ? 'ko' : hasJapanese ? 'ja' : 'en';
+                  
+                  // 🎯 CP0: WATCH_QUERY 로그 - 최종 검색 쿼리, embedCode, locale (VERDICT v2)
+                  const embedCodeV2 = groupChat?.embedCode || fixedMetadata?.embedCode || 'N/A';
+                  console.log(`[WATCH_QUERY] traceId=${watchTraceId} finalQuery="${question.trim()}" embedCode=${embedCodeV2} locale=${watchLang} originalQuestion="${question.trim().slice(0, 100)}" source=${catalogSourceLabelV2}`);
                   
                   console.log(`[WATCH] generating (VERDICT v2) TRACE_ID=${watchTraceId} fullCatalog=${watchFullCatalog.length} turns=${initialTurns.length} lang=${watchLang}`);
                   console.log(`[WATCH] MODE: computed watchMode=true`);
