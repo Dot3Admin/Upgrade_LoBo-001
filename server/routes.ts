@@ -6924,6 +6924,17 @@ export async function setupDocumentFix(app: Express) {
                     'speaker_e': '여론 대표 (E)'
                   };
                   
+                  // 🎯 V73.3: watchPerspectives에서 동적 speakerId→label 맵 구축
+                  // perspectives의 실제 화자들(캐시 우드, 루크 그로멘 등)을 맵에 추가
+                  // watchModeGenerator.ts와 동일한 ID 생성 로직: name.replace(/\s+/g, '_').toLowerCase()
+                  for (const p of watchPerspectives) {
+                    if (p.name) {
+                      const generatedId = p.name.replace(/\s+/g, '_').toLowerCase();
+                      speakerIdToLabelMap[generatedId] = p.name;
+                    }
+                  }
+                  console.log(`[V73.3_DYNAMIC_LABEL_MAP] perspectives=${watchPerspectives.length} mapSize=${Object.keys(speakerIdToLabelMap).length}`);
+                  
                   const finalTurns = rawFinalTurns.map((t: any) => {
                     let correctedLabel = t.speakerLabel || '';
                     const speakerId = t.speakerId || '';
@@ -9309,6 +9320,16 @@ export async function setupDocumentFix(app: Express) {
                     'speaker_d': '법무/PR 전문가 (D)',
                     'speaker_e': '여론 대표 (E)'
                   };
+                  
+                  // 🎯 V73.3: watchPerspectives에서 동적 speakerId→label 맵 구축 (VERDICT v2)
+                  // watchModeGenerator.ts와 동일한 ID 생성 로직: name.replace(/\s+/g, '_').toLowerCase()
+                  for (const p of watchPerspectives) {
+                    if (p.name) {
+                      const generatedId = p.name.replace(/\s+/g, '_').toLowerCase();
+                      speakerIdToLabelMap[generatedId] = p.name;
+                    }
+                  }
+                  console.log(`[V73.3_DYNAMIC_LABEL_MAP] (VERDICT v2) perspectives=${watchPerspectives.length} mapSize=${Object.keys(speakerIdToLabelMap).length}`);
                   
                   const finalTurns = rawFinalTurnsV2.map((t: any) => {
                     let correctedLabel = t.speakerLabel || '';
