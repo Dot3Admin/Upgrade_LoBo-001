@@ -972,16 +972,17 @@ export function applyRefinedRules(
     }
   }
   
-  // Rule 3: Artifact Tagging (비트 종료 시)
+  // Rule 3: Artifact Tagging (비트 종료 시) - 🎯 V68.3: 태그를 텍스트가 아닌 메타데이터로만 저장
+  // 태그는 artifactTag 필드로 저장하고, UI에서 별도 처리 (텍스트에 직접 삽입하지 않음)
   for (let i = 0; i < result.length; i++) {
     const turn = result[i];
-    // 비트 타입별 태그 추가
+    // 비트 타입별 artifactTag 설정 (텍스트에 추가하지 않음)
     if (turn.beatType === 'internal-split') {
-      result[i] = { ...turn, text: `${turn.text} [STAKE_MAP]` };
+      (result[i] as any).artifactTag = 'STAKE_MAP';
     } else if (turn.beatType === 'flip') {
-      result[i] = { ...turn, text: `${turn.text} [TIMELINE_UPDATE]` };
+      (result[i] as any).artifactTag = 'TIMELINE_UPDATE';
     } else if (turn.beatType === 'cliffhanger') {
-      result[i] = { ...turn, text: `${turn.text} [CLIFFHANGER]` };
+      (result[i] as any).artifactTag = 'CLIFFHANGER';
     }
   }
   

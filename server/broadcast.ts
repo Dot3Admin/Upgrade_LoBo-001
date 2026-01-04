@@ -276,6 +276,24 @@ export function broadcastGroupChatStatus(
     ? `group_chat_status_${groupChatId}_${status}_${now}_${Math.random().toString(36).slice(2, 8)}`
     : `group_chat_status_${groupChatId}_${status}_${Math.floor(now / TYPING_STATUS_THROTTLE)}`;
   
+  // 🎯 V68.3: watchTurn 텍스트에서 내부 태그 제거 ([STAKE_MAP], [CLIFFHANGER], [TIMELINE_UPDATE] 등)
+  let sanitizedWatchTurn = extraData?.watchTurn;
+  if (sanitizedWatchTurn?.text) {
+    const originalText = sanitizedWatchTurn.text;
+    const cleanedText = originalText
+      .replace(/\s*\[STAKE_MAP\]\s*/g, '')
+      .replace(/\s*\[CLIFFHANGER\]\s*/g, '')
+      .replace(/\s*\[TIMELINE_UPDATE\]\s*/g, '')
+      .replace(/\s*\[RISK_ALERT\]\s*/g, '')
+      .replace(/\s*\[EVIDENCE_INJECT\]\s*/g, '')
+      .trim();
+    
+    if (cleanedText !== originalText) {
+      console.log(`[🧹 WATCH_TAG_SANITIZE] groupChatId=${groupChatId} removed internal tags from turn`);
+      sanitizedWatchTurn = { ...sanitizedWatchTurn, text: cleanedText };
+    }
+  }
+  
   return broadcastWithEventId('group_chat_status', {
     groupChatId,
     status,
@@ -293,7 +311,7 @@ export function broadcastGroupChatStatus(
     // 🎬 V59.0: Watch Mode 데이터
     watchScript: extraData?.watchScript,
     watchTyping: extraData?.watchTyping,
-    watchTurn: extraData?.watchTurn,
+    watchTurn: sanitizedWatchTurn,  // 🎯 V68.3: 태그 제거된 버전 사용
     watchStopReason: extraData?.watchStopReason,
     traceId: extraData?.traceId
   }, eventKey);
