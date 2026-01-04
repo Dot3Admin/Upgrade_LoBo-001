@@ -3614,11 +3614,59 @@ JSON 응답:`;
       console.log(`[✂️ 관점 제한] ${perspectives.length}명 → 4명으로 축소`);
     }
     
+    // 🎯 V78.5: Generic name 필터링 함수 (상위 단계에서 차단)
+    const isGenericNameUpstream = (name: string): boolean => {
+      if (!name) return true;
+      const normalized = name.trim().replace(/\s+/g, ' ');
+      if (normalized === '' || normalized.length <= 1) return true;
+      
+      // 괄호/하이픈/언더스코어 제거 후 기본 이름 추출
+      const nameOnly = normalized.replace(/\s*\([^)]*\)/g, '').trim();
+      const nameBase = nameOnly.split(/[\-_·]/)[0].trim();
+      
+      const exactGeneric = new Set(['참여자', 'Participant', 'Speaker', '패널', '관계자', 'Unknown', '화자', 'Guest', '발언자']);
+      if (exactGeneric.has(normalized) || exactGeneric.has(nameOnly) || exactGeneric.has(nameBase)) return true;
+      
+      // 확장된 패턴 (한글 포함)
+      if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest|발언자)[\s\-_·.\d\w가-힣]*$/i.test(normalized)) return true;
+      if (/^speaker[\s_\-]?[\da-z]+$/i.test(normalized)) return true;
+      if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest|발언자)\s*(\([^)]*\)\s*)+$/i.test(normalized)) return true;
+      return false;
+    };
+    
+    // 🎯 V78.6: Generic name을 가진 perspectives 필터링하고, 비-generic 이름으로 대체
+    const uniqueRoleLabels = ['정치 분석가', '경제 전문가', '사회 비평가', '미디어 평론가', '정책 연구자', '시장 분석가'];
+    const sanitizedPerspectives = limitedPerspectives.map((p, idx) => {
+      if (isGenericNameUpstream(p.name)) {
+        // 1차 시도: role이 있고 non-generic이면 사용
+        let candidate = p.role && !isGenericNameUpstream(p.role) 
+          ? p.role 
+          : null;
+        
+        // 2차 시도: stance에서 추출 (첫 3단어, 한글/영문 2자 이상)
+        if (!candidate && p.stance) {
+          const stanceWords = p.stance.split(/[\s,]+/).filter((w: string) => w.length >= 2).slice(0, 3);
+          if (stanceWords.length > 0 && !isGenericNameUpstream(stanceWords.join(' '))) {
+            candidate = stanceWords.join(' ');
+          }
+        }
+        
+        // 3차 폴백: 고정 역할 라벨 (절대 generic 아님)
+        if (!candidate || isGenericNameUpstream(candidate)) {
+          candidate = uniqueRoleLabels[idx % uniqueRoleLabels.length];
+        }
+        
+        console.log(`[V78.6_UPSTREAM_GENERIC_FIX] Replaced generic name "${p.name}" → "${candidate}" (role: ${p.role}, stance: ${p.stance?.slice(0, 30)})`);
+        return { ...p, name: candidate };
+      }
+      return p;
+    });
+    
     // 🎯 V10.9: 모든 perspectives에 isActive=true 기본 설정
     // (perspectives API 호출 시: 모든 인물이 활성화됨)
     // (VERDICT 토론 시: activeSpeakers 기반으로 별도 설정)
     // 🎯 V74.0: speakerId, basis, linkedReceiptIds 주입 (Unified Perspective Interface)
-    const perspectivesWithActive = limitedPerspectives.map((p, idx) => {
+    const perspectivesWithActive = sanitizedPerspectives.map((p, idx) => {
       // 🎯 V74.0a: basis = 검색 결과 snippet에서 실제 근거 추출
       // supportive_indices를 사용하여 해당 인물에게 유리한 검색 결과의 snippet 결합
       let extractedBasis = '';

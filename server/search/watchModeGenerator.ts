@@ -3111,10 +3111,40 @@ JSON 오브젝트만 출력 (배열 아님!):`;
       const existingIds = new Set(speakerList.map(s => s.id));
       let addedCount = 0;
       
+      // 🎯 V78.0 + V78.2: Generic name 체크 함수 - 더 포괄적인 패턴 감지
+      const isGenericNameForCast = (name: string): boolean => {
+        if (!name) return true;
+        const normalized = name.trim().replace(/\s+/g, ' ');
+        if (normalized === '') return true;
+        
+        // V78.2: 모든 괄호 제거하고 이름 부분만 추출 (여러 괄호도 처리)
+        const nameOnly = normalized.replace(/\s*\([^)]*\)/g, '').trim();
+        
+        // V78.2: 하이픈/언더스코어 뒤의 부분 제거
+        const nameBase = nameOnly.split(/[\-_]/)[0].trim();
+        
+        const exactGeneric = new Set(['참여자', 'Participant', 'Speaker', '패널', '관계자', 'Unknown', '화자', 'Guest', '발언자']);
+        if (exactGeneric.has(normalized) || exactGeneric.has(nameOnly) || exactGeneric.has(nameBase)) return true;
+        
+        // V78.2: 한글 문자 포함한 확장된 패턴 (하이픈/언더스코어/숫자/영문/한글 접미사)
+        if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest|발언자)[\s\-_.\d\w가-힣]*$/i.test(normalized)) return true;
+        if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest|발언자)[\s\-_.\d\w가-힣]*$/i.test(nameOnly)) return true;
+        if (/^speaker[\s_\-]?[\da-z]+$/i.test(normalized) || /^speaker[\s_\-]?[\da-z]+$/i.test(nameOnly)) return true;
+        // V78.2: "참여자 (역할)" 패턴 (모든 괄호 조합)
+        if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest|발언자)\s*(\([^)]*\)\s*)+$/i.test(normalized)) return true;
+        return false;
+      };
+      
       for (const member of verifiedCast) {
         // 중복 방지: 이미 존재하는 ID/이름 건너뛰기
         if (existingIds.has(member.id)) {
           console.log(`[🎬 V73.2 SHOWRUNNER] TRACE=${traceId} SKIP duplicate id="${member.id}"`);
+          continue;
+        }
+        
+        // 🎯 V78.0: Generic name 필터링 - "참여자" 등 generic name은 건너뛰기
+        if (isGenericNameForCast(member.name)) {
+          console.log(`[V78.0_SHOWRUNNER_GENERIC_SKIP] TRACE=${traceId} SKIP generic name="${member.name}" role="${member.role}"`);
           continue;
         }
         
@@ -3262,12 +3292,130 @@ JSON 오브젝트만 출력 (배열 아님!):`;
         }
       }
       
-      // 🎯 V67.3.2: speakerLabel을 항상 speakerId에서 강제로 가져옴 (LLM 환각 방지)
-      // 기존 로직: validSpeakerLabels에 없으면만 수정 → 변경: 항상 강제 수정
+      // 🎯 V67.3.2 + V78.0: speakerLabel 결정 로직 개선
+      // - speakerIdToLabel의 label이 generic이면 LLM의 원본 label 유지
+      // - LLM의 label이 generic이면 speakerIdToLabel 사용
+      // - 둘 다 유효하면 speakerIdToLabel 우선 (원래 동작)
       const correctLabelFromId = speakerIdToLabel.get(validSpeakerId);
+      
+      // V78.0 + V78.2: Generic label 체크 함수 - 더 포괄적인 패턴 감지
+      const isGenericLabelInline = (label: string): boolean => {
+        if (!label) return true;
+        const normalized = label.trim().replace(/\s+/g, ' ');
+        if (normalized === '') return true;
+        
+        // V78.2: 모든 괄호 제거하고 이름 부분만 추출 (여러 괄호도 처리)
+        // 예: "참여자 (expert) (A팀)" → "참여자", "Speaker (analyst)" → "Speaker"
+        const nameOnly = normalized.replace(/\s*\([^)]*\)/g, '').trim();
+        
+        // V78.2: 하이픈/언더스코어 뒤의 부분 제거
+        // 예: "참여자-패널" → "참여자", "Speaker_1" → "Speaker"
+        const nameBase = nameOnly.split(/[\-_]/)[0].trim();
+        
+        const exactGeneric = new Set(['참여자', 'Participant', 'Speaker', '패널', '관계자', 'Unknown', '화자', 'Guest', '발언자']);
+        if (exactGeneric.has(normalized) || exactGeneric.has(nameOnly) || exactGeneric.has(nameBase)) return true;
+        
+        // V78.2: 한글 문자 포함한 확장된 패턴 (하이픈/언더스코어/숫자/영문/한글 접미사)
+        if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest|발언자)[\s\-_.\d\w가-힣]*$/i.test(normalized)) return true;
+        if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest|발언자)[\s\-_.\d\w가-힣]*$/i.test(nameOnly)) return true;
+        if (/^speaker[\s_\-]?[\da-z]+$/i.test(normalized) || /^speaker[\s_\-]?[\da-z]+$/i.test(nameOnly)) return true;
+        // V78.2: "참여자 (역할)" 패턴 (모든 괄호 조합)
+        if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest|발언자)\s*(\([^)]*\)\s*)+$/i.test(normalized)) return true;
+        return false;
+      };
+      
+      const llmLabelIsGeneric = isGenericLabelInline(validSpeakerLabel);
+      const mapLabelIsGeneric = isGenericLabelInline(correctLabelFromId || '');
+      
+      // V78.3: 먼저 best available label 선택
       if (correctLabelFromId && correctLabelFromId !== validSpeakerLabel) {
-        console.log(`[WATCH] TRACE=${traceId} LABEL_FIX: Turn ${idx} forcing label "${correctLabelFromId}" instead of LLM's "${validSpeakerLabel}"`);
-        validSpeakerLabel = correctLabelFromId;
+        if (mapLabelIsGeneric && !llmLabelIsGeneric) {
+          // speakerIdToLabel이 generic이고 LLM이 좋은 label을 제공하면 LLM 유지
+          console.log(`[V78.0_KEEP_LLM_LABEL] TRACE=${traceId} Turn ${idx} keeping LLM's "${validSpeakerLabel}" (map was generic: "${correctLabelFromId}")`);
+        } else if (!mapLabelIsGeneric) {
+          // speakerIdToLabel이 좋은 label을 가지면 그것 사용 (원래 동작)
+          console.log(`[WATCH] TRACE=${traceId} LABEL_FIX: Turn ${idx} forcing label "${correctLabelFromId}" instead of LLM's "${validSpeakerLabel}"`);
+          validSpeakerLabel = correctLabelFromId;
+        }
+        // else: 둘 다 generic - 아래 fallback에서 처리
+      }
+      
+      // V78.4: 최종 label이 여전히 generic이면 다단계 fallback 시도
+      if (isGenericLabelInline(validSpeakerLabel)) {
+        let foundGoodLabel = false;
+        
+        // 1단계: activeSpeakerList에서 해당 speakerId의 shortName/role 찾기
+        const speakerEntry = activeSpeakerList.find(s => s.id === validSpeakerId);
+        if (speakerEntry) {
+          // shortName이 non-generic이면 사용
+          if (speakerEntry.shortName && !isGenericLabelInline(speakerEntry.shortName)) {
+            console.log(`[V78.4_SPEAKER_SHORTNAME] TRACE=${traceId} Turn ${idx} using shortName "${speakerEntry.shortName}" (was: "${validSpeakerLabel}")`);
+            validSpeakerLabel = speakerEntry.role 
+              ? `${speakerEntry.shortName} (${speakerEntry.role})` 
+              : speakerEntry.shortName;
+            foundGoodLabel = true;
+          }
+          // basis에서 이름 추출 시도 (예: "Arjun Berera의 관점")
+          else if (speakerEntry.basis && speakerEntry.basis.length > 5) {
+            const basisNameMatch = speakerEntry.basis.match(/^([가-힣A-Za-z\s]+?)의?\s*(관점|주장|입장)/);
+            if (basisNameMatch && basisNameMatch[1] && !isGenericLabelInline(basisNameMatch[1])) {
+              console.log(`[V78.4_BASIS_NAME] TRACE=${traceId} Turn ${idx} extracted "${basisNameMatch[1]}" from basis (was: "${validSpeakerLabel}")`);
+              validSpeakerLabel = basisNameMatch[1].trim();
+              foundGoodLabel = true;
+            }
+          }
+        }
+        
+        // 2단계: speakerId에서 이름 추출 (언더스코어 → 공백, 첫글자 대문자)
+        if (!foundGoodLabel) {
+          const fallbackName = validSpeakerId
+            .replace(/_/g, ' ')
+            .replace(/\b\w/g, c => c.toUpperCase())
+            .trim();
+          
+          if (!isGenericLabelInline(fallbackName) && fallbackName.length >= 2) {
+            console.log(`[V78.4_SPEAKERID_EXTRACT] TRACE=${traceId} Turn ${idx} extracted "${fallbackName}" from speakerId (was: "${validSpeakerLabel}")`);
+            validSpeakerLabel = fallbackName;
+            foundGoodLabel = true;
+          }
+        }
+        
+        // 3단계: 역할 기반 fallback (speakerEntry.role 사용)
+        if (!foundGoodLabel && speakerEntry?.role && !isGenericLabelInline(speakerEntry.role)) {
+          // 인덱스 추가해서 고유하게 만들기
+          const roleBasedLabel = `${speakerEntry.role} ${idx + 1}`;
+          console.log(`[V78.4_ROLE_FALLBACK] TRACE=${traceId} Turn ${idx} using role-based label "${roleBasedLabel}" (was: "${validSpeakerLabel}")`);
+          validSpeakerLabel = roleBasedLabel;
+          foundGoodLabel = true;
+        }
+        
+        // 4단계: 최종 fallback - speakerId 기반 일관된 라벨 (generic 완전 차단)
+        if (!foundGoodLabel) {
+          // speakerId에서 추출한 이름도 generic인지 확인
+          const speakerIdAsName = validSpeakerId.replace(/_/g, ' ').trim();
+          
+          if (speakerIdAsName && !isGenericLabelInline(speakerIdAsName)) {
+            // speakerId가 실제 이름을 포함하면 사용
+            console.log(`[V78.6_SPEAKERID_NAME] TRACE=${traceId} Turn ${idx} using speakerId as name: "${speakerIdAsName}" (original: "${validSpeakerLabel}")`);
+            validSpeakerLabel = speakerIdAsName;
+          } else {
+            // V78.6: speakerId 기반 일관된 라벨 생성 (같은 speaker는 항상 같은 라벨)
+            // speakerId를 해시하여 고정 역할 할당 (턴마다 바뀌지 않음)
+            const uniqueRoles = ['정치 분석가', '경제 전문가', '사회 비평가', '미디어 평론가', '정책 연구자', '시장 분석가'];
+            
+            // speakerId의 간단한 해시값 계산 (동일 speakerId → 동일 인덱스)
+            let hash = 0;
+            for (let i = 0; i < validSpeakerId.length; i++) {
+              hash = ((hash << 5) - hash) + validSpeakerId.charCodeAt(i);
+              hash = hash & hash; // 32bit integer로 변환
+            }
+            const roleIndex = Math.abs(hash) % uniqueRoles.length;
+            const consistentLabel = uniqueRoles[roleIndex];
+            
+            console.log(`[V78.6_CONSISTENT_FALLBACK] TRACE=${traceId} Turn ${idx} speakerId="${validSpeakerId}" → consistent label: "${consistentLabel}"`);
+            validSpeakerLabel = consistentLabel;
+          }
+        }
       }
       
       // 🎯 Strip role prefixes from text (예: "변호사: ", "전문가: ", "A씨: ")
