@@ -1796,12 +1796,25 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   console.log(`[WATCH] SEARCH_LOCK=true (GCS/web fetch 0회)`);
   console.log(`[WATCH] fullCatalog=${input.fullCatalog.length}개, perspectives=${input.perspectives.length}개, initialTurns=${input.initialTurns.length}개`);
   
+  // 🎯 V67.0: WATCH_CATALOG_DUMP - FullCatalog 디버깅 로그
+  console.log(`[WATCH_CATALOG_DUMP] trace=${traceId} q="${input.question.slice(0, 60)}..."`);
+  input.fullCatalog.slice(0, 15).forEach((item, idx) => {
+    const snippet80 = (item.snippet || '').slice(0, 80).replace(/\n/g, ' ');
+    console.log(`[#${idx + 1}] id=${item.id} source=${item.url?.match(/\/\/([^/]+)/)?.[1] || 'unknown'} title="${item.title?.slice(0, 40) || 'N/A'}" snippet="${snippet80}..."`);
+  });
+  
   const scriptId = `watch-${input.groupChatId}-${Date.now()}`;
   
   // 🎯 V64.1: Full Dossier 생성 (Strong-Claim Guard)
   const dossier = generateDossier(input.question, input.fullCatalog, locale as 'ko' | 'en' | 'ja', traceId);
   const dossierId = dossier.dossierId;
   logDossierId('WATCH', dossierId, input.groupChatId, traceId);
+  
+  // 🎯 V67.0: WATCH_DOSSIER_FACTS_DUMP - Dossier Facts 디버깅 로그
+  console.log(`[WATCH_DOSSIER_FACTS_DUMP] trace=${traceId} facts=[F1..F${dossier.facts.length}]`);
+  dossier.facts.forEach((f, idx) => {
+    console.log(`  [F${idx + 1}] catalogId=${f.catalogId} source=${f.source?.slice(0, 30) || 'N/A'} text="${f.text?.slice(0, 60) || 'N/A'}..."`);
+  });
   
   // Build context from Dossier facts only (raw searchResults 제거)
   const catalogContext = dossier.facts.map(f => 

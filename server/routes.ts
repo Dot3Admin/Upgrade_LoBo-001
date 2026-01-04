@@ -6774,6 +6774,12 @@ export async function setupDocumentFix(app: Express) {
                     link: r.link || r.url || ''
                   }));
                   
+                  // 🎯 V67.0: oneShotResult.searchResults → watchFullCatalog 변환 로그
+                  console.log(`[ONESHOT_TO_CATALOG] TRACE=${watchTraceId} q="${content.trim().slice(0, 50)}..." searchResults=${(oneShotResult.searchResults || []).length}개`);
+                  (oneShotResult.searchResults || []).slice(0, 15).forEach((r: any, idx: number) => {
+                    console.log(`  [SR#${idx + 1}] title="${(r.title || 'N/A').slice(0, 40)}" source=${r.source || r.displayLink || 'unknown'} snippet="${(r.snippet || '').slice(0, 60).replace(/\n/g, ' ')}..."`);
+                  });
+                  
                   // 초기 4턴 구성 (perspectives에서 가져오기)
                   const initialTurns = (oneShotResult.perspectives || []).slice(0, 4).map((p: any) => ({
                     name: p.name || 'Unknown',
