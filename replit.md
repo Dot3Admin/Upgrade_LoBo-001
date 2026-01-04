@@ -59,6 +59,12 @@ The backend is built with Node.js, Express.js (TypeScript), and Replit Auth. Key
 -   **V78.6 Two-Tier Generic Label Defense**: Complete elimination of generic speaker labels in Watch mode through two-pronged approach:
     - **Upstream (extractPerspectives)**: `isGenericNameUpstream()` detector with 3-tier fallback: (1) role if non-generic, (2) stance-derived words, (3) curated role labels ('정치 분석가', '경제 전문가', etc.). Re-validates replacement candidates to ensure no generic survives.
     - **Downstream (watchModeGenerator)**: `isGenericLabelInline()` detector with speakerId-hash based consistent labeling. Same speaker always gets same fallback label (not turn-index based). Prevents "참여자", "패널", "Speaker", "Participant" and all variants from reaching UI.
+-   **V79.0 VERDICT v2 Speaker Label Priority**: Root cause fix for generic speaker labels in VERDICT v2 path. Changed speaker extraction to prioritize `t.speakerLabel` (LLM-generated good labels like "동물 복지 운동가 (expert)") over `t.name` (often contains "참여자"). Features:
+    - **isGenericNameV79()**: Comprehensive generic name detection function for VERDICT v2 route.
+    - **speakerLabel priority**: Extracts speakers from `debateScenario.turns` using `t.speakerLabel` first, with fallback to `t.name`, then role-based labels.
+    - **watchPerspectives sanitization**: Even cached `hookPerspectives` with generic names are sanitized at mapping time using `roleLabelsV79` fallback array.
+    - **initialTurns alignment**: Initial 4 turns also use speakerLabel priority for consistency.
+    - Logs: `[V79.0_LABEL_FIX]`, `[V79.0_WATCH_SANITIZE]`.
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.
