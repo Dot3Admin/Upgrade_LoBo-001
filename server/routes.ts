@@ -55,7 +55,7 @@ import {
   type InsightCard 
 } from './services/orchestratorService';
 import { expandSuggestionChipsTo12 } from './services/characterOrchestrator';
-import { slotBasedCasting, harvestEntities, type CandidatePool } from './search/entityHarvest';
+import { slotBasedCasting, harvestEntities, type CandidatePool, PERSPECTIVE_SLOTS } from './search/entityHarvest';
 import { searchSymbol } from './services/marketService';
 import { getMarketData, updateMarketData, type MarketOverview } from './services/marketWatcher';
 import { 
@@ -8718,8 +8718,14 @@ export async function setupDocumentFix(app: Express) {
                   'journalist': 'neutral', 'public': 'neutral',
                   'competitor': 'oppose' // 경쟁자는 기본적으로 반대
                 };
+                // 🎯 V67.2: Archetype 템플릿 이름 동적 수집 (PERSPECTIVE_SLOTS에서)
+                const archetypeTemplateNames = PERSPECTIVE_SLOTS.map(slot => slot.archetypeTemplate.name.toLowerCase());
+                const isArchetypeTemplate = (name: string) => 
+                  archetypeTemplateNames.includes(name.toLowerCase().trim());
+                
                 const catalogChips = catalogCasted
                   .filter(p => !existingNames.has(p.name?.toLowerCase()))
+                  .filter(p => !isArchetypeTemplate(p.name || '')) // 🎯 V67.2: 템플릿 화자 제외
                   .map(p => ({
                     name: p.name,
                     title: p.label || p.role,
@@ -8732,7 +8738,7 @@ export async function setupDocumentFix(app: Express) {
                   }));
                 
                 suggestionChipsData = [...suggestionChipsData, ...catalogChips];
-                console.log(`[🎯 V58.2] Catalog-backed 주입: ${catalogChips.length}개 추가 → 총 ${suggestionChipsData.length}개`);
+                console.log(`[🎯 V58.2] Catalog-backed 주입: ${catalogChips.length}개 추가 → 총 ${suggestionChipsData.length}개 (V67.2: 템플릿 제외)`);
               }
               
               if (isLastTurn) {
