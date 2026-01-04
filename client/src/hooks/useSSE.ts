@@ -1,4 +1,4 @@
-import { useEffect, useRef, useReducer } from 'react';
+import { useEffect, useRef, useReducer, useState, useCallback } from 'react';
 import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { cleanAgentName, isValidAgentName } from '@/utils/streamParser';
@@ -56,6 +56,9 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
   const sequenceCounterRef = useRef<number>(0);
   const currentUserIdRef = useRef<string | undefined>(currentUserId);
   const activeGroupChatIdRef = useRef<number | null | undefined>(activeGroupChatId);
+  
+  // 🎯 V67.0: SSE 연결 상태 추적 (폴링 제어용)
+  const [isConnected, setIsConnected] = useState(false);
   
   // Update refs when values change (but don't trigger reconnection)
   currentUserIdRef.current = currentUserId;
@@ -122,6 +125,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
 
     eventSource.onopen = () => {
       console.log('[🔗 SSE OPENED] Connection established for real-time updates');
+      setIsConnected(true);
     };
 
     eventSource.onmessage = (event) => {
@@ -491,8 +495,10 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       // ReadyState: 0 = CONNECTING, 1 = OPEN, 2 = CLOSED
       if (eventSource.readyState === EventSource.CLOSED) {
         console.error('[❌ SSE ERROR] 연결이 서버에 의해 닫혔습니다');
+        setIsConnected(false);
       } else if (eventSource.readyState === EventSource.CONNECTING) {
         console.error('[❌ SSE ERROR] 재연결 시도 중...');
+        setIsConnected(false);
       }
     };
 
@@ -502,6 +508,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
         console.log('[🛑 SSE] EventSource 연결 종료 중...');
         eventSourceRef.current.close();
         eventSourceRef.current = null;
+        setIsConnected(false);
         console.log('[✅ SSE] 연결 종료 완료');
       }
       dispatch({ type: 'CLEAR_ALL' });
@@ -564,4 +571,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       }
     }
   }, [messageState, queryClient]);
+  
+  // 🎯 V67.0: SSE 연결 상태 반환 (폴링 제어용)
+  return { isConnected };
 }

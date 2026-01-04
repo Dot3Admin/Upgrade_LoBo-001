@@ -1043,7 +1043,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const groupChatId = localGroupChatId ?? initialGroupChatId;
   
   // SSE 연결 (forceConnect=true: 인증 없이도 /callnask 경로에서 연결)
-  useSSE(false, undefined, window.location.pathname, groupChatId, true);
+  // 🎯 V67.0: SSE 연결 상태를 받아서 폴링 제어
+  const { isConnected: isSSEConnected } = useSSE(false, undefined, window.location.pathname, groupChatId, true);
   
   // 🎯 Step 154: groupChatId ref (queryFn closure stale 방지)
   const groupChatIdRef = useRef(groupChatId);
@@ -3378,7 +3379,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     queryKey: messagesQueryKey,
     // 🔥 Step 125: HOME 모드에서는 쿼리 비활성화 - refetch로 인한 메시지 중첩 방지
     enabled: !!guestToken && viewMode === 'CHAT',
-    refetchInterval: viewMode === 'CHAT' ? 3000 : false,
+    // 🎯 V67.0: SSE 연결 시 폴링 중지 - 이중 업데이트로 인한 중복/순서 꼬임 방지
+    // SSE가 끊기면 폴링 재개 (fallback)
+    refetchInterval: (viewMode === 'CHAT' && !isSSEConnected) ? 3000 : false,
     // 🛡️ Step 126: 캐시된 빈 배열을 3초간 신선하게 유지
     // handleGoHome에서 setQueryData로 빈 배열 설정 후 DELETE 완료 전까지 서버 요청 방지
     staleTime: 3000,
