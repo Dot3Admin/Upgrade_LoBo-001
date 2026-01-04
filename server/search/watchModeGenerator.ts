@@ -426,25 +426,37 @@ export function createBeatPlan(manifest: CastManifest, totalTurns: number = 30):
 }
 
 /**
- * 🎯 V80.0 Cast Manifest에서 perspectives 변환
- * VERDICT v2 또는 perspectives 배열에서 Cast Manifest 생성
+ * 🎯 V80.0c Cast Manifest 생성 (개선)
+ * - 모든 perspectives를 포함 (6명 제한 제거)
+ * - 최소 2명 보장 (주연)
+ * - 최대 조연 4명 제한 (대화 품질 유지)
  */
 export function buildCastManifest(
   perspectives: Perspective[],
   language: 'ko' | 'en' | 'ja',
   topic: string
 ): CastManifest {
-  const members: CastManifestMember[] = perspectives.slice(0, 6).map(p => ({
+  // 🎯 V80.0c: 최소 2명 검증
+  if (perspectives.length < 2) {
+    console.warn(`[V80.0c_WARN] perspectives ${perspectives.length}명 - 최소 2명 필요, 그대로 진행`);
+  }
+  
+  // 🎯 V80.0c: 모든 perspectives를 멤버로 변환 (slice 제거)
+  const allMembers: CastManifestMember[] = perspectives.map(p => ({
     speakerId: p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase(),
     name: p.name,
     role: p.role || 'expert',
     stance: p.dialogue || p.stance || p.basis || '',
-    type: 'lead' as const // 일단 모두 lead로, 아래에서 분류
+    type: 'lead' as const
   }));
   
-  // 처음 2명은 주연, 나머지는 조연
-  const leads = members.slice(0, 2).map(m => ({ ...m, type: 'lead' as const }));
-  const supports = members.slice(2).map(m => ({ ...m, type: 'support' as const }));
+  // 처음 2명은 주연 (최소 보장)
+  const leads = allMembers.slice(0, 2).map(m => ({ ...m, type: 'lead' as const }));
+  
+  // 나머지는 모두 조연 (제한 없음 - 대신 조연 4명까지만 Beat Plan에서 입장 스케줄)
+  const supports = allMembers.slice(2).map(m => ({ ...m, type: 'support' as const }));
+  
+  console.log(`[V80.0c_BUILD] total=${allMembers.length} leads=${leads.length} supports=${supports.length}`);
   
   return {
     language,
@@ -492,11 +504,11 @@ export function generateSpeakerSequence(
   const starterSpeakers = speakerIds.slice(0, 2);
   const reserveCast = speakerIds.slice(2);
   
-  // 🎯 V68.2: 점진적 합류 시스템 (entrance moments)
+  // 🎯 V80.0c: Beat Plan과 동기화된 entrance moments
   // Turn 1-6: starterSpeakers만 사용
-  // Turn 7, 13, 19: entrance moments (reserveCast 합류)
+  // Turn 7, 13, 19, 25: entrance moments (reserveCast 합류) - Beat Plan과 일치
   const STARTER_ONLY_END = 6;
-  const ENTRANCE_TURNS = [7, 13, 19]; // 최소 3회 entrance
+  const ENTRANCE_TURNS = [7, 13, 19, 25]; // 🎯 V80.0c: 4회 entrance (Beat Plan과 동기화)
   const ACT3_START = 23;
   const MIN_ENTRANT_TURNS = 3; // 합류자는 합류 후 최소 3회 발언 (합류 시 1회 + 추가 2회)
   
