@@ -361,6 +361,9 @@ export function logSourceStats(stats: SourceStats, traceId: string): void {
 export interface SpeakerSequence {
   sequence: string[];  // ["S1", "S2", "S4", "S1", "S3", ...]
   distribution: Record<string, number>;  // { "S1": 8, "S2": 7, ... }
+  // 🎯 V68.2: 점진적 합류 시스템 정보
+  starterSpeakers: string[];  // 처음 2명
+  entrances: Array<{ turn: number; speakerId: string }>; // 합류 이벤트
 }
 
 export function generateSpeakerSequence(
@@ -368,7 +371,7 @@ export function generateSpeakerSequence(
   totalTurns: number = 30,
   traceId: string
 ): SpeakerSequence {
-  // 🎯 V68.1: 최소 화자 수 2명으로 완화 (기존 4명)
+  // 🎯 V68.2: 최소 화자 수 2명으로 완화 (기존 4명)
   if (speakerIds.length < 2) {
     throw new Error(`[SPEAKER_SEQ] TRACE=${traceId} 최소 2명 필요, 현재: ${speakerIds.length}`);
   }
@@ -378,72 +381,115 @@ export function generateSpeakerSequence(
   const distribution: Record<string, number> = {};
   speakerIds.forEach(id => distribution[id] = 0);
   
-  // 3막 구조 정의
-  const ACT1_END = 10;
-  const ACT2_END = 22;
+  // 🎯 V68.2: starterSpeakers (처음 2명) vs reserveCast (나머지)
+  const starterSpeakers = speakerIds.slice(0, 2);
+  const reserveCast = speakerIds.slice(2);
   
-  // 첫 12턴: 모든 화자 최소 1회씩 등장 보장
-  const shuffledForIntro = [...speakerIds].sort(() => Math.random() - 0.5);
+  // 🎯 V68.2: 점진적 합류 시스템 (entrance moments)
+  // Turn 1-6: starterSpeakers만 사용
+  // Turn 7, 13, 19: entrance moments (reserveCast 합류)
+  const STARTER_ONLY_END = 6;
+  const ENTRANCE_TURNS = [7, 13, 19]; // 최소 3회 entrance
+  const ACT3_START = 23;
+  const MIN_ENTRANT_TURNS = 3; // 합류자는 합류 후 최소 3회 발언 (합류 시 1회 + 추가 2회)
   
-  // 🎯 V68.1: 화자 수에 따른 동적 임계값 계산
-  const introThreshold = Math.min(speakerCount, 5); // 첫 N턴 동안 모든 화자 등장 (최대 5턴)
-  const expectedFirst12Unique = Math.min(speakerCount, 5); // 첫 12턴 내 기대 unique 화자 수
+  // 현재 활성 화자 풀 (처음엔 starterSpeakers만)
+  let activeSpeakers = [...starterSpeakers];
+  let reserveIndex = 0;
+  const entranceLog: string[] = [];
   
-  for (let i = 0; i < totalTurns; i++) {
-    let candidates: string[];
+  // 🎯 V68.2: must-speak 쿼타 추적 (합류자별 남은 필수 발언 횟수)
+  const mustSpeakQuota: Record<string, number> = {};
+  
+  for (let turnNum = 1; turnNum <= totalTurns; turnNum++) {
+    const i = turnNum - 1; // 0-based index
+    
+    // 🎯 V68.2: entrance moment 체크 - 새 화자 합류
+    if (ENTRANCE_TURNS.includes(turnNum) && reserveIndex < reserveCast.length) {
+      const newSpeaker = reserveCast[reserveIndex];
+      activeSpeakers.push(newSpeaker);
+      entranceLog.push(`Turn${turnNum}:${newSpeaker}`);
+      mustSpeakQuota[newSpeaker] = MIN_ENTRANT_TURNS; // 합류 시 쿼타 설정
+      reserveIndex++;
+    }
     
     // 연속 발언 금지
     const lastSpeaker = sequence[sequence.length - 1];
-    const availableSpeakers = speakerIds.filter(id => id !== lastSpeaker);
+    let candidates = activeSpeakers.filter(id => id !== lastSpeaker);
     
-    // 🎯 V68.1: 화자가 1명만 남으면 어쩔 수 없이 연속 허용
-    if (availableSpeakers.length === 0) {
-      candidates = speakerIds;
-    } else if (i < introThreshold) {
-      // 첫 N턴: 서로 다른 화자 무조건 등장 (N = min(speakerCount, 5))
-      candidates = shuffledForIntro.filter(id => !sequence.includes(id));
-      if (candidates.length === 0) {
-        candidates = availableSpeakers;
+    // 화자가 1명만 남으면 어쩔 수 없이 연속 허용
+    if (candidates.length === 0) {
+      candidates = activeSpeakers;
+    }
+    
+    // 🎯 V68.2: 합류 직후 턴은 새 합류자가 말하도록 강제
+    if (ENTRANCE_TURNS.includes(turnNum) && entranceLog.length > 0) {
+      const justJoined = reserveCast[reserveIndex - 1];
+      if (justJoined && candidates.includes(justJoined)) {
+        candidates = [justJoined]; // 합류자 강제 발언
       }
-    } else if (i < 12) {
-      // 6~12턴: 아직 미등장 화자 우선
-      const unspoken = speakerIds.filter(id => distribution[id] === 0);
-      if (unspoken.length > 0 && !unspoken.includes(lastSpeaker)) {
-        candidates = unspoken;
-      } else {
-        candidates = availableSpeakers;
-      }
-    } else if (i >= ACT2_END) {
-      // 3막 (23~30): 주요 화자 집중 (발언 많은 상위 N명, 최대 3명)
-      const topN = Math.min(speakerCount, 3);
-      const topSpeakers = Object.entries(distribution)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, topN)
-        .map(([id]) => id)
-        .filter(id => id !== lastSpeaker);
-      candidates = topSpeakers.length > 0 ? topSpeakers : availableSpeakers;
+    }
+    
+    // 🎯 V68.2: must-speak 쿼타 강제 - 쿼타가 남은 화자를 우선 선택 (결정론적)
+    const quotaRemaining = Object.entries(mustSpeakQuota)
+      .filter(([id, quota]) => quota > 0 && id !== lastSpeaker && candidates.includes(id))
+      .sort((a, b) => b[1] - a[1]); // 쿼타 많이 남은 순
+    
+    if (quotaRemaining.length > 0) {
+      // 쿼타가 남은 화자 중 가장 급한 화자 선택 (결정론적)
+      candidates = [quotaRemaining[0][0]];
     } else {
-      // 2막 (11~22): 균등 분배
-      const minCount = Math.min(...Object.values(distribution));
-      const leastSpoken = speakerIds.filter(id => distribution[id] === minCount && id !== lastSpeaker);
-      candidates = leastSpoken.length > 0 ? leastSpoken : availableSpeakers;
+      // 쿼타 충족 후: 균등 분배 로직
+      if (turnNum > STARTER_ONLY_END && turnNum < ACT3_START) {
+        const minCount = Math.min(...activeSpeakers.map(id => distribution[id]));
+        const leastSpoken = activeSpeakers.filter(id => distribution[id] === minCount && id !== lastSpeaker);
+        if (leastSpoken.length > 0) {
+          candidates = leastSpoken;
+        }
+      }
+      
+      // 3막 (23~30): 주요 화자 집중 (발언 많은 상위 3명)
+      if (turnNum >= ACT3_START) {
+        const topSpeakers = Object.entries(distribution)
+          .filter(([id]) => activeSpeakers.includes(id))
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 3)
+          .map(([id]) => id)
+          .filter(id => id !== lastSpeaker);
+        if (topSpeakers.length > 0) {
+          candidates = topSpeakers;
+        }
+      }
     }
     
     // 랜덤 선택
     const chosen = candidates[Math.floor(Math.random() * candidates.length)];
     sequence.push(chosen);
     distribution[chosen]++;
+    
+    // 🎯 V68.2: 선택된 화자의 쿼타 감소
+    if (mustSpeakQuota[chosen] !== undefined && mustSpeakQuota[chosen] > 0) {
+      mustSpeakQuota[chosen]--;
+    }
   }
   
-  // 검증: 첫 12턴 내 기대 unique 화자 수 충족 여부
-  const first12Unique = new Set(sequence.slice(0, 12)).size;
-  if (first12Unique < expectedFirst12Unique) {
-    console.log(`[SPEAKER_SEQ] TRACE=${traceId} WARNING first12Unique=${first12Unique} < expected=${expectedFirst12Unique}`);
+  // 🎯 V68.2: 합류 검증 - 모든 합류자가 최소 3회 발언했는지 확인 (결정론적 보장)
+  const entranceSpeakers = entranceLog.map(e => e.split(':')[1]);
+  const underSpoken = entranceSpeakers.filter(id => distribution[id] < MIN_ENTRANT_TURNS);
+  if (underSpoken.length > 0) {
+    // 결정론적 스케줄링으로 이 상황은 발생하면 안 됨 - 심각한 오류
+    console.error(`[SPEAKER_SEQ] TRACE=${traceId} CRITICAL entrance speakers with <${MIN_ENTRANT_TURNS} turns: [${underSpoken.map(id => `${id}:${distribution[id]}`).join(',')}]`);
   }
   
-  console.log(`[SPEAKER_SEQ] TRACE=${traceId} generated totalTurns=${totalTurns} uniqueSpeakers=${Object.keys(distribution).length} first12Unique=${first12Unique} (expected=${expectedFirst12Unique}) distribution=${JSON.stringify(distribution)}`);
+  // 🎯 V68.2: entrances 배열 구성
+  const entrances = entranceLog.map(e => {
+    const [turnPart, speakerId] = e.split(':');
+    return { turn: parseInt(turnPart.replace('Turn', '')), speakerId };
+  });
   
-  return { sequence, distribution };
+  console.log(`[SPEAKER_SEQ] TRACE=${traceId} V68.2 generated totalTurns=${totalTurns} starters=[${starterSpeakers.join(',')}] entrances=[${entranceLog.join(',')}] activeFinal=${activeSpeakers.length} distribution=${JSON.stringify(distribution)}`);
+  
+  return { sequence, distribution, starterSpeakers, entrances };
 }
 
 /**
@@ -2326,11 +2372,21 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   
   // 🎯 V67.0: 화자 순서 사전 결정 (LLM 선택권 없음)
   const speakerIdsForSequence = speakerList.map(s => s.id);
-  const { sequence: lockedSpeakerSequence } = generateSpeakerSequence(speakerIdsForSequence, 30, traceId);
+  const { sequence: lockedSpeakerSequence, starterSpeakers, entrances } = generateSpeakerSequence(speakerIdsForSequence, 30, traceId);
+  
+  // 🎯 V68.2: entrance 정보 포함한 프롬프트 라인 생성
+  const entranceTurns = new Set(entrances.map(e => e.turn));
   const speakerSequencePromptLines = lockedSpeakerSequence.map((id, i) => {
+    const turnNum = i + 5; // 턴 5부터 시작 (4턴 이미 완료)
     const speaker = speakerList.find(s => s.id === id);
-    return `턴${i + 5}: ${id} (${speaker?.label || id})`;  // 턴 5부터 시작 (4턴 이미 완료)
+    const entrance = entrances.find(e => e.turn === turnNum - 4); // sequence index 기준으로 변환
+    const entranceMarker = entrance ? ` 🚪[신규 합류]` : '';
+    return `턴${turnNum}: ${id} (${speaker?.label || id})${entranceMarker}`;
   }).join('\n');
+  
+  // 🎯 V68.2: starterSpeakers 및 entrances 로그
+  const starterLabels = starterSpeakers.map(id => speakerList.find(s => s.id === id)?.shortName || id);
+  console.log(`[WATCH_CP1] TRACE=${traceId} V68.2_STARTERS=[${starterLabels.join(',')}] ENTRANCES=[${entrances.map(e => `Turn${e.turn}:${e.speakerId}`).join(',')}]`);
   console.log(`[WATCH_CP1] TRACE=${traceId} SPEAKER_SEQUENCE_LOCKED first5=[${lockedSpeakerSequence.slice(0, 5).join(',')}] last5=[${lockedSpeakerSequence.slice(-5).join(',')}]`);
   
   // ========== V64.1 DOSSIER-BASED PROMPT ==========
