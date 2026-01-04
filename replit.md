@@ -54,6 +54,7 @@ The backend is built with Node.js, Express.js (TypeScript), and Replit Auth. Key
     - **Persistent hookPerspectives**: DB storage of remapped perspectives with both `linkedReceiptIds` and original `supportive_indices` for future re-alignment.
     - **Dynamic label mapping**: Builds speakerIdToLabelMap from watchPerspectives to display famous speakers correctly (e.g., "Cathy Wood" instead of "참여자").
 -   **V75.0c Script Label Back-Synchronization**: Extracts real speaker names from LLM-generated script and prioritizes them over stored perspectives. Features `isGenericLabel()` function with comprehensive regex patterns to filter all generic variants ("참여자12", "패널 10", "Speaker_3", "speaker-c", etc.). Script-first label priority ensures real persona names survive end-to-end across Watch and VERDICT v2 pipelines.
+-   **V76.0h Real Name Extraction Disabled**: Generic speaker name replacement feature disabled due to high false-positive risk (Korean person/organization name disambiguation is too difficult without NER models). The `isGenericSpeakerName()` and `extractRealPersonNames()` helper functions remain as dormant reference code. System relies on V74.0/V75.0 label mapping from perspectives and script extraction.
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.
