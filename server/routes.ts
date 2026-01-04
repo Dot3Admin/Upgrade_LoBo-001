@@ -6745,7 +6745,10 @@ export async function setupDocumentFix(app: Express) {
                         role: p.role,
                         dialogue: p.dialogue,
                         basis: p.basis || '',
-                        linkedReceiptIds: p.linkedReceiptIds || []
+                        linkedReceiptIds: p.linkedReceiptIds || [],
+                        supportive_indices: p.supportive_indices || [], // 🎯 V74.0i: 원본 indices 보존
+                        speakerId: p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase()
+                        // 🎯 V74.0i: _remapped는 저장 시점에 설정하지 않음 (재매핑 전이므로)
                       })),
                       hookPerspectivesSavedAt: Date.now()
                     }
@@ -6769,7 +6772,10 @@ export async function setupDocumentFix(app: Express) {
                   role: p.role,
                   dialogue: p.dialogue,
                   basis: p.basis || '',
-                  linkedReceiptIds: p.linkedReceiptIds || []
+                  linkedReceiptIds: p.linkedReceiptIds || [],
+                  supportive_indices: p.supportive_indices || [], // 🎯 V74.0i: 원본 indices 보존
+                  speakerId: p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase()
+                  // 🎯 V74.0i: _remapped는 Watch에서 재매핑 후 설정
                 }))
               };
               const watchTraceId = `WATCH_${Date.now()}_${fixedGroupChatId}`;
@@ -6876,9 +6882,76 @@ export async function setupDocumentFix(app: Express) {
                   
                   // 🎯 V67.0: Hook Perspectives 우선 사용 (Speaker Sync)
                   // DB에 저장된 hookPerspectives가 있으면 그것을 사용, 없으면 oneShotResult.perspectives 사용
-                  const watchPerspectives = fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0
+                  const rawWatchPerspectives = fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0
                     ? fixedMetadata.hookPerspectives
                     : (oneShotResult.perspectives || []);
+                  
+                  // 🎯 V74.0e: linkedReceiptIds를 FullCatalog ID로 재매핑
+                  // rawCatalog id → watchFullCatalog id 매핑 생성 (filtered 후 id 재할당 반영)
+                  const rawIdToNewIdMap: Record<number, number> = {};
+                  filtered.slice(0, 15).forEach((r: any, i: number) => {
+                    rawIdToNewIdMap[r.id] = i + 1; // r.id는 원본 rawCatalog의 id, i+1은 watchFullCatalog의 새 id
+                  });
+                  
+                  // 🎯 V74.0k: supportive_indices가 있으면 항상 재매핑 (catalog 변경 대응)
+                  const watchPerspectives = rawWatchPerspectives.map((p: any) => {
+                    // supportive_indices가 있으면 항상 재매핑 시도 (catalog 변경에 적응)
+                    if (p.supportive_indices && p.supportive_indices.length > 0) {
+                      const originalIds = p.supportive_indices.map((i: number) => i + 1);
+                      const remappedIds = originalIds
+                        .map((oldId: number) => rawIdToNewIdMap[oldId])
+                        .filter((newId: number | undefined) => newId !== undefined);
+                      
+                      console.log(`[V74.0k_REMAP] ${p.name}: supportive_indices=[${p.supportive_indices.join(',')}] -> linkedReceiptIds=[${remappedIds.join(',')}]`);
+                      return {
+                        ...p,
+                        linkedReceiptIds: remappedIds,
+                        _remapped: true
+                      };
+                    }
+                    
+                    // supportive_indices 없으면 기존 linkedReceiptIds 사용 (재매핑 불가)
+                    if (p.linkedReceiptIds && p.linkedReceiptIds.length > 0) {
+                      console.log(`[V74.0k_KEEP] ${p.name}: using existing linkedReceiptIds=[${p.linkedReceiptIds.join(',')}] (no supportive_indices)`);
+                      return p;
+                    }
+                    
+                    // 둘 다 없으면 빈 배열
+                    console.log(`[V74.0k_EMPTY] ${p.name}: no supportive_indices or linkedReceiptIds`);
+                    return { ...p, linkedReceiptIds: [], _remapped: true };
+                  });
+                  
+                  const skippedCount = rawWatchPerspectives.filter((p: any) => p._remapped === true).length;
+                  const remappedCount = watchPerspectives.length - skippedCount;
+                  console.log(`[V74.0e_REMAP] rawIdMap=${JSON.stringify(rawIdToNewIdMap)} total=${watchPerspectives.length} skipped=${skippedCount} remapped=${remappedCount}`);
+                  
+                  // 🎯 V74.0i: 재매핑 완료 후 hookPerspectives를 DB에 다시 저장 (Option A)
+                  // supportive_indices도 보존하여 catalog 변경 시 재매핑 가능
+                  if (remappedCount > 0) {
+                    try {
+                      await db.update(groupChats)
+                        .set({
+                          metadata: {
+                            ...fixedMetadata,
+                            hookPerspectives: watchPerspectives.map((p: any) => ({
+                              name: p.name,
+                              role: p.role,
+                              dialogue: p.dialogue,
+                              basis: p.basis || '',
+                              linkedReceiptIds: p.linkedReceiptIds || [],
+                              supportive_indices: p.supportive_indices || [], // 🎯 V74.0j: 원본 indices 보존
+                              speakerId: p.speakerId,
+                              _remapped: true
+                            })),
+                            hookPerspectivesRemappedAt: Date.now()
+                          }
+                        })
+                        .where(eq(groupChats.id, fixedGroupChatId));
+                      console.log(`[V74.0i_PERSIST] 재매핑된 hookPerspectives DB 저장 완료: ${watchPerspectives.length}명`);
+                    } catch (persistErr) {
+                      console.error(`[V74.0i_PERSIST] 재매핑된 hookPerspectives 저장 실패:`, persistErr);
+                    }
+                  }
                   
                   console.log(`[WATCH] generating TRACE_ID=${watchTraceId} fullCatalog=${watchFullCatalog.length} perspectives=${watchPerspectives.length} (source=${fixedMetadata.hookPerspectives ? 'hookPerspectives' : 'oneShotResult'}) lang=${watchLang}`);
                   console.log(`[WATCH] MODE: computed watchMode=true`);
@@ -9269,9 +9342,77 @@ export async function setupDocumentFix(app: Express) {
                   }
                   console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) 최종 perspectives: ${turnsPerspectives.length}명 [${turnsPerspectives.map(p => p.name).join(', ')}] (cast=${castPerspectives.length}, turns_added=${turnsPerspectives.length - castPerspectives.length})`);
                   
-                  const watchPerspectives = fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0
+                  const rawWatchPerspectives = fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0
                     ? fixedMetadata.hookPerspectives
                     : turnsPerspectives;
+                  
+                  // 🎯 V74.0e: linkedReceiptIds를 FullCatalog ID로 재매핑 (VERDICT v2)
+                  // rawCatalogV2 id → watchFullCatalog id 매핑 생성 (filtered 후 id 재할당 반영)
+                  const rawIdToNewIdMapV2: Record<number, number> = {};
+                  filteredV2.slice(0, 15).forEach((r: any, i: number) => {
+                    const originalId = r.id || (i + 1);
+                    rawIdToNewIdMapV2[originalId] = i + 1;
+                  });
+                  
+                  // 🎯 V74.0k: supportive_indices가 있으면 항상 재매핑 (catalog 변경 대응) (VERDICT v2)
+                  const watchPerspectives = rawWatchPerspectives.map((p: any) => {
+                    // supportive_indices가 있으면 항상 재매핑 시도 (catalog 변경에 적응)
+                    if (p.supportive_indices && p.supportive_indices.length > 0) {
+                      const originalIds = p.supportive_indices.map((i: number) => i + 1);
+                      const remappedIds = originalIds
+                        .map((oldId: number) => rawIdToNewIdMapV2[oldId])
+                        .filter((newId: number | undefined) => newId !== undefined);
+                      
+                      console.log(`[V74.0k_REMAP] (VERDICT v2) ${p.name}: supportive_indices=[${p.supportive_indices.join(',')}] -> linkedReceiptIds=[${remappedIds.join(',')}]`);
+                      return {
+                        ...p,
+                        linkedReceiptIds: remappedIds,
+                        _remapped: true
+                      };
+                    }
+                    
+                    // supportive_indices 없으면 기존 linkedReceiptIds 사용
+                    if (p.linkedReceiptIds && p.linkedReceiptIds.length > 0) {
+                      console.log(`[V74.0k_KEEP] (VERDICT v2) ${p.name}: using existing linkedReceiptIds`);
+                      return p;
+                    }
+                    
+                    console.log(`[V74.0k_EMPTY] (VERDICT v2) ${p.name}: no supportive_indices or linkedReceiptIds`);
+                    return { ...p, linkedReceiptIds: [], _remapped: true };
+                  });
+                  
+                  const skippedCountV2 = rawWatchPerspectives.filter((p: any) => p._remapped === true).length;
+                  const remappedCountV2 = watchPerspectives.length - skippedCountV2;
+                  console.log(`[V74.0e_REMAP] (VERDICT v2) rawIdMap=${JSON.stringify(rawIdToNewIdMapV2)} total=${watchPerspectives.length} skipped=${skippedCountV2} remapped=${remappedCountV2}`);
+                  
+                  // 🎯 V74.0i: 재매핑 완료 후 hookPerspectives를 DB에 다시 저장 (VERDICT v2)
+                  // supportive_indices도 보존하여 catalog 변경 시 재매핑 가능
+                  if (remappedCountV2 > 0) {
+                    try {
+                      await db.update(groupChats)
+                        .set({
+                          metadata: {
+                            ...fixedMetadata,
+                            hookPerspectives: watchPerspectives.map((p: any) => ({
+                              name: p.name,
+                              role: p.role,
+                              dialogue: p.dialogue,
+                              basis: p.basis || '',
+                              linkedReceiptIds: p.linkedReceiptIds || [],
+                              supportive_indices: p.supportive_indices || [], // 🎯 V74.0j: 원본 indices 보존
+                              speakerId: p.speakerId,
+                              _remapped: true
+                            })),
+                            hookPerspectivesRemappedAt: Date.now()
+                          }
+                        })
+                        .where(eq(groupChats.id, fixedGroupChatId));
+                      console.log(`[V74.0i_PERSIST] (VERDICT v2) 재매핑된 hookPerspectives DB 저장 완료: ${watchPerspectives.length}명`);
+                    } catch (persistErr) {
+                      console.error(`[V74.0i_PERSIST] (VERDICT v2) 재매핑된 hookPerspectives 저장 실패:`, persistErr);
+                    }
+                  }
+                  
                   console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) Watch에서 사용할 화자: [${watchPerspectives.map((p: any) => p.name).join(', ')}] (source=${fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0 ? 'hookPerspectives' : 'cast+turns'})`);
                   
                   // 🎯 CP1-STEP1: WATCH_QUERY 로그 - question, finalQuery, lang/locale (VERDICT v2)

@@ -2323,26 +2323,53 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   
   // Build speaker list with full labels
   // 🎯 V74.0c: speakerId가 미리 주입되어 있으면 우선 사용 (ID 통합)
+  // 🎯 V74.0g: dossier facts에서 basis 보강 (evidentiary rationale)
+  const dossierFactsById = new Map<number, string>();
+  dossier.facts.forEach(f => {
+    dossierFactsById.set(f.catalogId, f.text.slice(0, 100));
+  });
+  
   const baseSpeakerList = input.perspectives.slice(0, 12).map(p => {
     const name = p.name || 'Unknown';
     const role = p.role || '';
     const fullLabel = role ? `${name} (${role})` : name;
     // 🎯 V74.0c: 제공된 speakerId 우선 사용, 없으면 생성
     const speakerId = p.speakerId || name.replace(/\s+/g, '_').toLowerCase();
-    // 🎯 V74.0d: basis가 없으면 stance + role 조합으로 폴백
-    const basisText = p.basis || (p.stance ? `${role} - ${p.stance}` : role);
+    
+    // 🎯 V74.0g: basis 우선순위: 기존 basis > dossier facts > stance > role
+    let basisText = p.basis || '';
+    const receiptIds = p.linkedReceiptIds || p.supportive_indices?.map(i => i + 1) || [];
+    
+    // basis가 약하거나 없으면 dossier facts에서 보강
+    if (!basisText || basisText.includes(' - ') || basisText === role) {
+      const dossierSnippets = receiptIds
+        .slice(0, 2)
+        .map(id => dossierFactsById.get(id))
+        .filter((s): s is string => !!s);
+      
+      if (dossierSnippets.length > 0) {
+        basisText = dossierSnippets.join(' | ');
+      } else if (p.stance) {
+        basisText = p.stance; // stance 자체가 관점 요약이므로 유의미
+      } else {
+        basisText = role || '[evidence unavailable]';
+      }
+    }
+    
     return {
       id: speakerId,
       label: fullLabel,
       shortName: name,
       role: role,
       basis: basisText,
-      linkedReceiptIds: p.linkedReceiptIds || p.supportive_indices?.map(i => i + 1) || [],
+      linkedReceiptIds: receiptIds,
       isExpert: false,  // 🎯 V68.4: 전문가 역할 플래그
       entranceTrigger: null as string | null,  // 합류 조건
       mission: null as string | null  // 역할 미션
     };
   });
+  
+  console.log(`[V74.0g_BASIS] dossierFacts=${dossier.facts.length} speakers=${baseSpeakerList.length} basisEnriched=${baseSpeakerList.filter(s => !s.basis.includes('unavailable')).length}`);
 
   // 🎯 V73.0: Showrunner 모드 - LLM이 배역 확장
   const enableShowrunner = input.enableShowrunnerMode === true;
