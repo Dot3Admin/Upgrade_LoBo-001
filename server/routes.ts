@@ -6909,13 +6909,57 @@ export async function setupDocumentFix(app: Express) {
                   
                   // 🎯 딜레이 비활성화 플래그 적용 (모든 턴)
                   const { applyWatchDelay, WATCH_DELAY_DISABLED } = await import('./search/watchModeGenerator');
-                  const finalTurns = rawFinalTurns.map((t: any) => ({
-                    ...t,
-                    meta: t.meta ? {
-                      ...t.meta,
-                      plannedDelayMs: applyWatchDelay(t.meta.plannedDelayMs || 3000)
-                    } : t.meta
-                  }));
+                  
+                  // 🎯 V67.3.3: speakerLabel 최종 검증 - speakerId에서 올바른 한국어 label 추출
+                  // intervention 역할(host, fact 등)이 그대로 노출되지 않도록 강제 수정
+                  const speakerIdToLabelMap: Record<string, string> = {
+                    'host_진행자': '진행자',
+                    'factchecker_팩트체커': '팩트체커',
+                    'analyst_분석가': '분석가',
+                    'speaker_c': '팩트체커 (C)',
+                    'speaker_f': '진행자 (F)',
+                    'speaker_a': '당사자 대변인 (A)',
+                    'speaker_b': '비판적 분석가 (B)',
+                    'speaker_d': '법무/PR 전문가 (D)',
+                    'speaker_e': '여론 대표 (E)'
+                  };
+                  
+                  const finalTurns = rawFinalTurns.map((t: any) => {
+                    let correctedLabel = t.speakerLabel || '';
+                    const speakerId = t.speakerId || '';
+                    
+                    // speakerId 기반 label 매핑 확인 (우선 순위 1)
+                    if (speakerIdToLabelMap[speakerId]) {
+                      correctedLabel = speakerIdToLabelMap[speakerId];
+                    }
+                    // 🎯 V67.3.3b: 더 넓은 영문 label 감지 (부분 문자열 매치)
+                    // "fact", "factchecker_C", "fact checker", "HOST" 등 모든 변형 캐치
+                    else if (/fact|host|moderator|anchor|mc/i.test(correctedLabel) && !/[가-힣]/.test(correctedLabel)) {
+                      // 한국어가 없는 영문 intervention 역할 감지
+                      const idParts = speakerId.split('_');
+                      if (idParts.length > 1 && /[가-힣]/.test(idParts.slice(1).join('_'))) {
+                        // speakerId에 한국어 부분이 있으면 추출: host_진행자 → 진행자
+                        correctedLabel = idParts.slice(1).join('_');
+                      } else {
+                        // 역할명 기반 폴백 - 영문 키워드로 한국어 역할 결정
+                        if (/host|moderator|anchor|mc/i.test(correctedLabel)) {
+                          correctedLabel = '진행자';
+                        } else if (/fact/i.test(correctedLabel)) {
+                          correctedLabel = '팩트체커';
+                        }
+                      }
+                      console.log(`[WATCH_LABEL_FIX_BROADCAST] speakerId=${speakerId} oldLabel=${t.speakerLabel} newLabel=${correctedLabel}`);
+                    }
+                    
+                    return {
+                      ...t,
+                      speakerLabel: correctedLabel,
+                      meta: t.meta ? {
+                        ...t.meta,
+                        plannedDelayMs: applyWatchDelay(t.meta.plannedDelayMs || 3000)
+                      } : t.meta
+                    };
+                  });
                   console.log(`[WATCH] delay_mode=${WATCH_DELAY_DISABLED ? 'INSTANT' : 'NORMAL'}`);
                   
                   console.log(`[WATCH] postprocess_done TRACE_ID=${watchTraceId} mode=watch speakers=${debugInfo.speakers} turns=${finalTotalTurns}`);
@@ -9229,13 +9273,57 @@ export async function setupDocumentFix(app: Express) {
                   
                   // 🎯 딜레이 비활성화 플래그 적용 (VERDICT v2)
                   const { applyWatchDelay, WATCH_DELAY_DISABLED } = await import('./search/watchModeGenerator');
-                  const finalTurns = rawFinalTurnsV2.map((t: any) => ({
-                    ...t,
-                    meta: t.meta ? {
-                      ...t.meta,
-                      plannedDelayMs: applyWatchDelay(t.meta.plannedDelayMs || 3000)
-                    } : t.meta
-                  }));
+                  
+                  // 🎯 V67.3.3: speakerLabel 최종 검증 - speakerId에서 올바른 한국어 label 추출
+                  // intervention 역할(host, fact 등)이 그대로 노출되지 않도록 강제 수정
+                  const speakerIdToLabelMap: Record<string, string> = {
+                    'host_진행자': '진행자',
+                    'factchecker_팩트체커': '팩트체커',
+                    'analyst_분석가': '분석가',
+                    'speaker_c': '팩트체커 (C)',
+                    'speaker_f': '진행자 (F)',
+                    'speaker_a': '당사자 대변인 (A)',
+                    'speaker_b': '비판적 분석가 (B)',
+                    'speaker_d': '법무/PR 전문가 (D)',
+                    'speaker_e': '여론 대표 (E)'
+                  };
+                  
+                  const finalTurns = rawFinalTurnsV2.map((t: any) => {
+                    let correctedLabel = t.speakerLabel || '';
+                    const speakerId = t.speakerId || '';
+                    
+                    // speakerId 기반 label 매핑 확인 (우선 순위 1)
+                    if (speakerIdToLabelMap[speakerId]) {
+                      correctedLabel = speakerIdToLabelMap[speakerId];
+                    }
+                    // 🎯 V67.3.3b: 더 넓은 영문 label 감지 (부분 문자열 매치)
+                    // "fact", "factchecker_C", "fact checker", "HOST" 등 모든 변형 캐치
+                    else if (/fact|host|moderator|anchor|mc/i.test(correctedLabel) && !/[가-힣]/.test(correctedLabel)) {
+                      // 한국어가 없는 영문 intervention 역할 감지
+                      const idParts = speakerId.split('_');
+                      if (idParts.length > 1 && /[가-힣]/.test(idParts.slice(1).join('_'))) {
+                        // speakerId에 한국어 부분이 있으면 추출: host_진행자 → 진행자
+                        correctedLabel = idParts.slice(1).join('_');
+                      } else {
+                        // 역할명 기반 폴백 - 영문 키워드로 한국어 역할 결정
+                        if (/host|moderator|anchor|mc/i.test(correctedLabel)) {
+                          correctedLabel = '진행자';
+                        } else if (/fact/i.test(correctedLabel)) {
+                          correctedLabel = '팩트체커';
+                        }
+                      }
+                      console.log(`[WATCH_LABEL_FIX_BROADCAST] speakerId=${speakerId} oldLabel=${t.speakerLabel} newLabel=${correctedLabel}`);
+                    }
+                    
+                    return {
+                      ...t,
+                      speakerLabel: correctedLabel,
+                      meta: t.meta ? {
+                        ...t.meta,
+                        plannedDelayMs: applyWatchDelay(t.meta.plannedDelayMs || 3000)
+                      } : t.meta
+                    };
+                  });
                   console.log(`[WATCH] delay_mode=${WATCH_DELAY_DISABLED ? 'INSTANT' : 'NORMAL'} (VERDICT v2)`);
                   
                   console.log(`[WATCH] postprocess_done (VERDICT v2) TRACE_ID=${watchTraceId} mode=watch speakers=${debugInfo.speakers} turns=${finalTotalTurns}`);
