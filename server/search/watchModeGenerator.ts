@@ -2321,6 +2321,141 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
     `[${f.catalogId}] ${f.text} (출처: ${f.source})`
   ).join('\n');
   
+  // 🎯 V76.0: Generic 이름 감지 및 실명 추출 시스템
+  const isGenericSpeakerName = (name: string): boolean => {
+    if (!name) return true;
+    const normalized = name.trim().replace(/\s+/g, ' ');
+    if (normalized === '' || normalized === 'Unknown') return true;
+    // 정확한 일치
+    const exactGeneric = new Set(['참여자', 'Participant', 'Speaker', '패널', '관계자', 'Unknown', '화자', 'Guest', '전문가', 'Expert', '시청자', '대중', '업계', '당사자']);
+    if (exactGeneric.has(normalized)) return true;
+    // 패턴 매칭: "패널 1", "참여자12", "Speaker 11", "화자A1" 등 모든 suffix
+    if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest|전문가|Expert|시청자|대중|업계|당사자)[\s\-_.0-9A-Za-z]*$/i.test(normalized)) return true;
+    // 역할 템플릿: "speaker_a", "speaker_b", "speaker_1" 등
+    if (/^speaker[\s_\-]?[a-z0-9]+$/i.test(normalized)) return true;
+    // archetype 템플릿 이름 (entityHarvest.ts의 기본값)
+    if (/^(업계\s*전문가|정책\s*담당자|피해\s*당사자|여론\s*대표|경쟁\s*플랫폼|대안\s*제시자)/i.test(normalized)) return true;
+    return false;
+  };
+  
+  // 🎯 V76.0b: Catalog/Dossier에서 실명 인물 추출 (엄격한 휴리스틱)
+  const extractRealPersonNames = (catalog: typeof input.fullCatalog, facts: typeof dossier.facts): string[] => {
+    const realNames = new Set<string>();
+    const allText = [
+      ...catalog.map(c => `${c.title} ${c.snippet}`),
+      ...facts.map(f => f.text)
+    ].join(' ');
+    
+    // 🎯 V76.0d: 한글 인물명 패턴 - 성씨 검증 필수 (가장 엄격)
+    // 한국 대표 성씨 목록 (상위 30개)
+    const koreanSurnames = new Set([
+      '김', '이', '박', '최', '정', '강', '조', '윤', '장', '임',
+      '한', '오', '서', '신', '권', '황', '안', '송', '류', '전',
+      '홍', '고', '문', '양', '손', '배', '백', '허', '유', '남'
+    ]);
+    
+    // 기업/조직 suffix (인물 이름이 아닌 조직명) - 확장된 목록
+    const organizationSuffixes = new Set([
+      // 기업 suffix
+      '전자', '물산', '건설', '금융', '증권', '은행', '보험', '카드', '중공업', '화학', '제약',
+      '통신', '텔레콤', '모바일', '소프트', '시스템', '네트웍', '플랫폼', '테크', '랩스',
+      // 공공기관 suffix
+      '전력', '공사', '공단', '공단', '공기업', '시청', '구청', '군청', '도청', '부처', '부',
+      // 교육/연구 suffix
+      '대학', '대학교', '학교', '병원', '의료', '재단', '연구소', '연구원', '센터', '원',
+      // 투자/비즈니스 suffix
+      '그룹', '홀딩스', '파트너스', '캐피탈', '벤처스', '엔터', '미디어', '펀드', '자산운용'
+    ]);
+    
+    // 패턴: "홍길동 씨", "김철수 대표" 등 (인물 존칭만)
+    const koreanNamePattern = /([가-힣]{2,4})\s*(씨|님|대표|장관|의원|교수|박사|작가|감독|선수|기자|대통령|총리|회장|사장|이사|변호사|판사|검사|위원장|총장|원장|소장|연구원|분석가|애널리스트)(?=\s|,|\.|\)|$)/g;
+    
+    // 🎯 V76.0d: 조직명/정부/기업 키워드 필터 (제외 대상)
+    const organizationKeywords = new Set([
+      '정부', '당국', '경찰', '검찰', '법원', '국회', '청와대', '대통령실',
+      '넷플릭스', '구글', '애플', '삼성', '현대', '카카오', '네이버', '쿠팡',
+      '회사', '기업', '업체', '단체', '협회', '연합', '연맹', '위원회',
+      '미국', '중국', '일본', '한국', '러시아', '독일', '프랑스', '영국',
+      '주민', '시민', '국민', '소비자', '고객', '사용자', '이용자', '가입자',
+      '우리', '그들', '이것', '저것', '여기', '거기', '오늘', '어제', '내일', '지금',
+      // 추가 기업명
+      '삼성전자', '현대차', '엘지', 'SK', '롯데', '한화', '포스코', '신세계',
+      '테슬라', '마이크로소프트', '아마존', '메타', '엔비디아', '오픈AI'
+    ]);
+    
+    let match;
+    while ((match = koreanNamePattern.exec(allText)) !== null) {
+      const name = match[1];
+      if (name && name.length >= 2 && name.length <= 4 && !isGenericSpeakerName(name)) {
+        // 🎯 V76.0e: 성씨 검증 - 첫 글자가 한국 성씨인지 확인
+        const firstChar = name.charAt(0);
+        const isKoreanSurname = koreanSurnames.has(firstChar);
+        
+        // 🎯 V76.0e: 한국 인명 구조 검증 (성씨 1자 + 이름 1-2자)
+        // 2자: 성 1자 + 이름 1자 (예: 김구, 이순신)
+        // 3자: 성 1자 + 이름 2자 (예: 홍길동, 김철수)
+        // 4자: 복성 2자 + 이름 2자 (예: 제갈공명) - 드물지만 허용
+        const isValidNameStructure = (name.length === 2 || name.length === 3) && isKoreanSurname;
+        
+        // 🎯 V76.0e: 조직 suffix 검증 - 끝부분이 조직 suffix인지 확인
+        const hasOrgSuffix = [...organizationSuffixes].some(suffix => name.endsWith(suffix));
+        
+        // 🎯 V76.0e: 조직명 prefix 검증 (한국전력, 삼성물산 등)
+        // 성씨가 아닌 첫 글자로 시작하는 경우 조직명으로 간주
+        const commonOrgPrefixes = new Set(['한국', '대한', '국민', '서울', '부산', '인천', '대구', '광주', '대전', '울산', '세종']);
+        const hasOrgPrefix = commonOrgPrefixes.has(name.substring(0, 2));
+        
+        // 조직명/일반단어 필터 + 인명 구조 검증
+        if (!organizationKeywords.has(name) && !hasOrgSuffix && !hasOrgPrefix && isValidNameStructure) {
+          realNames.add(name);
+        }
+      }
+    }
+    
+    // 🎯 V76.0b: 영문 인물명 패턴 - 직함 컨텍스트 필수 (더 엄격)
+    // 패턴: "CEO Elon Musk", "President Biden", "Dr. Fauci" 등
+    const englishContextPatterns = [
+      /(?:CEO|President|Director|Chairman|Professor|Dr\.?|Mr\.?|Mrs\.?|Ms\.?|Senator|Governor|Mayor)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/g,
+      /([A-Z][a-z]+\s+[A-Z][a-z]+)(?:,\s*(?:CEO|President|Director|founder|analyst|expert))/gi,
+    ];
+    
+    englishContextPatterns.forEach(pattern => {
+      let match;
+      while ((match = pattern.exec(allText)) !== null) {
+        const name = match[1]?.trim();
+        if (name && name.length >= 4 && !isGenericSpeakerName(name)) {
+          // 일반 단어 필터링
+          const stopWords = new Set(['The', 'This', 'That', 'With', 'From', 'About', 'New', 'Old', 'First', 'Last', 'South', 'North', 'East', 'West', 'Watch', 'Mode', 'Account', 'Sharing']);
+          const words = name.split(/\s+/);
+          if (!stopWords.has(words[0]) && words.every(w => !stopWords.has(w))) {
+            realNames.add(name);
+          }
+        }
+      }
+    });
+    
+    // 🎯 V76.0b: 따옴표 안 인물명 - 존칭 컨텍스트 필수 (더 엄격)
+    // 패턴: "'홍길동' 씨는", "「김철수」 대표가" 등
+    const quotedWithContext = allText.match(/[「『"']([가-힣]{2,4})[」』"']\s*(씨|님|대표|장관|의원|교수)/g) || [];
+    quotedWithContext.forEach(match => {
+      const nameMatch = match.match(/[「『"']([가-힣]{2,4})[」』"']/);
+      if (nameMatch && nameMatch[1]) {
+        const name = nameMatch[1].trim();
+        if (name.length >= 2 && name.length <= 4 && !isGenericSpeakerName(name)) {
+          realNames.add(name);
+        }
+      }
+    });
+    
+    return [...realNames].slice(0, 15);
+  };
+  
+  // 🎯 V76.0h: 실명 교체 기능 완전 비활성화
+  // 이유: 한국어 인물명/조직명 구별이 너무 어렵고 오탐 위험이 높음
+  // 해결책: perspectives에서 이미 제공된 이름만 사용 (V74.0/V75.0 시스템)
+  // 향후 개선 시: NER 모델이나 외부 API 사용 검토
+  console.log(`[V76.0h_DISABLED] trace=${traceId} real_name_extraction=disabled - using perspectives as-is`);
+  
   // Build speaker list with full labels
   // 🎯 V74.0c: speakerId가 미리 주입되어 있으면 우선 사용 (ID 통합)
   // 🎯 V74.0g: dossier facts에서 basis 보강 (evidentiary rationale)
@@ -2329,9 +2464,13 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
     dossierFactsById.set(f.catalogId, f.text.slice(0, 100));
   });
   
+  // 🎯 V76.0h: 실명 교체 로직 완전 비활성화
+  // perspectives에서 제공된 이름을 그대로 사용 (V74.0/V75.0 시스템 유지)
+  
   const baseSpeakerList = input.perspectives.slice(0, 12).map(p => {
     const name = p.name || 'Unknown';
     const role = p.role || '';
+    
     const fullLabel = role ? `${name} (${role})` : name;
     // 🎯 V74.0c: 제공된 speakerId 우선 사용, 없으면 생성
     const speakerId = p.speakerId || name.replace(/\s+/g, '_').toLowerCase();
