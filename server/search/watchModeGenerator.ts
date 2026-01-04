@@ -368,10 +368,12 @@ export function generateSpeakerSequence(
   totalTurns: number = 30,
   traceId: string
 ): SpeakerSequence {
-  if (speakerIds.length < 4) {
-    throw new Error(`[SPEAKER_SEQ] TRACE=${traceId} 최소 4명 필요, 현재: ${speakerIds.length}`);
+  // 🎯 V68.1: 최소 화자 수 2명으로 완화 (기존 4명)
+  if (speakerIds.length < 2) {
+    throw new Error(`[SPEAKER_SEQ] TRACE=${traceId} 최소 2명 필요, 현재: ${speakerIds.length}`);
   }
   
+  const speakerCount = speakerIds.length;
   const sequence: string[] = [];
   const distribution: Record<string, number> = {};
   speakerIds.forEach(id => distribution[id] = 0);
@@ -383,6 +385,10 @@ export function generateSpeakerSequence(
   // 첫 12턴: 모든 화자 최소 1회씩 등장 보장
   const shuffledForIntro = [...speakerIds].sort(() => Math.random() - 0.5);
   
+  // 🎯 V68.1: 화자 수에 따른 동적 임계값 계산
+  const introThreshold = Math.min(speakerCount, 5); // 첫 N턴 동안 모든 화자 등장 (최대 5턴)
+  const expectedFirst12Unique = Math.min(speakerCount, 5); // 첫 12턴 내 기대 unique 화자 수
+  
   for (let i = 0; i < totalTurns; i++) {
     let candidates: string[];
     
@@ -390,8 +396,11 @@ export function generateSpeakerSequence(
     const lastSpeaker = sequence[sequence.length - 1];
     const availableSpeakers = speakerIds.filter(id => id !== lastSpeaker);
     
-    if (i < 5) {
-      // 첫 5턴: 서로 다른 5명 무조건 등장
+    // 🎯 V68.1: 화자가 1명만 남으면 어쩔 수 없이 연속 허용
+    if (availableSpeakers.length === 0) {
+      candidates = speakerIds;
+    } else if (i < introThreshold) {
+      // 첫 N턴: 서로 다른 화자 무조건 등장 (N = min(speakerCount, 5))
       candidates = shuffledForIntro.filter(id => !sequence.includes(id));
       if (candidates.length === 0) {
         candidates = availableSpeakers;
@@ -405,13 +414,14 @@ export function generateSpeakerSequence(
         candidates = availableSpeakers;
       }
     } else if (i >= ACT2_END) {
-      // 3막 (23~30): 주요 화자 집중 (발언 많은 상위 3명)
-      const top3 = Object.entries(distribution)
+      // 3막 (23~30): 주요 화자 집중 (발언 많은 상위 N명, 최대 3명)
+      const topN = Math.min(speakerCount, 3);
+      const topSpeakers = Object.entries(distribution)
         .sort((a, b) => b[1] - a[1])
-        .slice(0, 3)
+        .slice(0, topN)
         .map(([id]) => id)
         .filter(id => id !== lastSpeaker);
-      candidates = top3.length > 0 ? top3 : availableSpeakers;
+      candidates = topSpeakers.length > 0 ? topSpeakers : availableSpeakers;
     } else {
       // 2막 (11~22): 균등 분배
       const minCount = Math.min(...Object.values(distribution));
@@ -425,13 +435,13 @@ export function generateSpeakerSequence(
     distribution[chosen]++;
   }
   
-  // 검증: 첫 12턴 내 5명 이상
+  // 검증: 첫 12턴 내 기대 unique 화자 수 충족 여부
   const first12Unique = new Set(sequence.slice(0, 12)).size;
-  if (first12Unique < 5) {
-    console.log(`[SPEAKER_SEQ] TRACE=${traceId} WARNING first12Unique=${first12Unique} < 5`);
+  if (first12Unique < expectedFirst12Unique) {
+    console.log(`[SPEAKER_SEQ] TRACE=${traceId} WARNING first12Unique=${first12Unique} < expected=${expectedFirst12Unique}`);
   }
   
-  console.log(`[SPEAKER_SEQ] TRACE=${traceId} generated totalTurns=${totalTurns} uniqueSpeakers=${Object.keys(distribution).length} first12Unique=${first12Unique} distribution=${JSON.stringify(distribution)}`);
+  console.log(`[SPEAKER_SEQ] TRACE=${traceId} generated totalTurns=${totalTurns} uniqueSpeakers=${Object.keys(distribution).length} first12Unique=${first12Unique} (expected=${expectedFirst12Unique}) distribution=${JSON.stringify(distribution)}`);
   
   return { sequence, distribution };
 }
@@ -1100,9 +1110,10 @@ export function validateWatchTurns(
   const uniqueSpeakers = new Set(turns.map(t => t.speakerId)).size;
   
   // 🎯 V66.1: 판정 (개입으로 복구 가능하므로 더 관대함)
+  // 🎯 V68.1: 최소 화자 수 2명으로 완화 (기존 4명)
   const isValid = 
     turns.length >= 28 &&             // 최소 28턴 (여유)
-    uniqueSpeakers >= 4 &&            // 최소 4명 화자
+    uniqueSpeakers >= 2 &&            // 최소 2명 화자 (V68.1: 기존 4명)
     missingRefTurns <= 8 &&           // 참조 없는 턴 8개 이하 (개입으로 보완)
     invalidCatalogIdRefs <= 3 &&      // 잘못된 catalogId 3개 이하
     newEntityViolations <= 5 &&       // 새 엔티티 5개 이하 (개입으로 보완)
@@ -1137,7 +1148,8 @@ export function enforceSpeakerRotation(
   speakerList: { id: string; label: string }[],
   traceId: string
 ): WatchModeTurn[] {
-  if (turns.length === 0 || speakerList.length < 4) return turns;
+  // 🎯 V68.1: 최소 화자 수 2명으로 완화 (기존 4명)
+  if (turns.length === 0 || speakerList.length < 2) return turns;
   
   const result = [...turns];
   let rotationFixes = 0;
@@ -1469,7 +1481,7 @@ OUTPUT SCHEMA:
 }
 
 RULES:
-- cast length must be 4~6 (minimum 4 speakers).
+- cast length must be 2~6 (minimum 2 speakers).
 - Roles must be generic and reusable for any topic.
 - Do NOT name real people unless they appear in allowedEntities.
 - Keep it short. No extra keys. JSON only.
@@ -1510,8 +1522,8 @@ RULES:
     
     const parsed = JSON.parse(jsonMatch[0]) as StanceCast;
     
-    // Validate cast length (minimum 4)
-    if (!parsed.cast || parsed.cast.length < 4) {
+    // 🎯 V68.1: Validate cast length (minimum 2, 기존 4)
+    if (!parsed.cast || parsed.cast.length < 2) {
       console.log(`[STANCE] TRACE=${traceId} cast too short (${parsed.cast?.length || 0}), using fallback`);
       return buildFallbackStanceCast(factPack.language);
     }
@@ -1727,15 +1739,16 @@ JSON only. No markdown. No explanations.`;
       }
     });
     
-    // Enforce ≥4 unique speakers rule
+    // 🎯 V68.1: Enforce dynamic unique speakers rule (최소 2명, 최대 cast 수)
     const uniqueSpeakers = new Set(finalTurns.map(t => t.speakerId));
-    if (uniqueSpeakers.size < 4 && cast.length >= 4) {
-      console.log(`[BLOCK3] TRACE=${traceId} only ${uniqueSpeakers.size} speakers, enforcing 4+ rule`);
+    const minRequiredSpeakers = Math.min(cast.length, 2); // 최소 2명, 하지만 cast보다 많을 수 없음
+    if (uniqueSpeakers.size < minRequiredSpeakers && cast.length >= minRequiredSpeakers) {
+      console.log(`[BLOCK3] TRACE=${traceId} only ${uniqueSpeakers.size} speakers, enforcing ${minRequiredSpeakers}+ rule`);
       // Force diversity by replacing some turns with underrepresented speakers
       const speakerCounts = new Map<string, number>();
       finalTurns.forEach(t => speakerCounts.set(t.speakerId, (speakerCounts.get(t.speakerId) || 0) + 1));
       
-      const missingSpeakers = cast.filter(c => !uniqueSpeakers.has(c.id)).slice(0, 4 - uniqueSpeakers.size);
+      const missingSpeakers = cast.filter(c => !uniqueSpeakers.has(c.id)).slice(0, minRequiredSpeakers - uniqueSpeakers.size);
       missingSpeakers.forEach((speaker, idx) => {
         // Replace a turn from the most frequent speaker
         const mostFrequent = [...speakerCounts.entries()].sort((a, b) => b[1] - a[1])[0][0];
