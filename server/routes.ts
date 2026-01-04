@@ -9219,9 +9219,28 @@ export async function setupDocumentFix(app: Express) {
                     return partialPatterns.some(p => p.test(normalized));
                   };
                   
+                  // 🎯 V68.1: debateScenario.cast를 우선 사용 (전체 캐스트 정보)
+                  // 기존: turns에서 unique speakers 추출 → 초기 4턴에만 등장한 2명만 추출됨
+                  // 수정: cast를 우선 사용하여 전체 캐스팅된 인물 활용
+                  const castPerspectives: Array<{name: string; role: string; dialogue: string}> = [];
+                  if (debateScenario.cast && Array.isArray(debateScenario.cast) && debateScenario.cast.length > 0) {
+                    for (const c of debateScenario.cast) {
+                      const name = c.name || c.displayName || 'Unknown';
+                      if (!isInterventionRole(name)) {
+                        castPerspectives.push({
+                          name,
+                          role: c.title || c.role || 'expert',
+                          dialogue: c.position || c.stance || ''
+                        });
+                      }
+                    }
+                    console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) cast에서 추출: ${castPerspectives.length}명 [${castPerspectives.map(p => p.name).join(', ')}]`);
+                  }
+                  
+                  // cast가 없거나 부족하면 turns에서 추출 (폴백)
                   const allTurns = debateScenario.turns || [];
-                  const seenSpeakers = new Set<string>();
-                  const turnsPerspectives: Array<{name: string; role: string; dialogue: string}> = [];
+                  const seenSpeakers = new Set<string>(castPerspectives.map(p => p.name));
+                  const turnsPerspectives: Array<{name: string; role: string; dialogue: string}> = [...castPerspectives];
                   for (const t of allTurns) {
                     const name = t.name || 'Unknown';
                     // 🎯 V67.3: intervention 역할 제외
@@ -9234,12 +9253,12 @@ export async function setupDocumentFix(app: Express) {
                       });
                     }
                   }
-                  console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) turns에서 추출된 unique speakers (intervention 제외): ${turnsPerspectives.length}명 [${turnsPerspectives.map(p => p.name).join(', ')}]`);
+                  console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) 최종 perspectives: ${turnsPerspectives.length}명 [${turnsPerspectives.map(p => p.name).join(', ')}] (cast=${castPerspectives.length}, turns_added=${turnsPerspectives.length - castPerspectives.length})`);
                   
                   const watchPerspectives = fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0
                     ? fixedMetadata.hookPerspectives
                     : turnsPerspectives;
-                  console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) Watch에서 사용할 화자: [${watchPerspectives.map((p: any) => p.name).join(', ')}] (source=${fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0 ? 'hookPerspectives' : 'turns'})`);
+                  console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) Watch에서 사용할 화자: [${watchPerspectives.map((p: any) => p.name).join(', ')}] (source=${fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0 ? 'hookPerspectives' : 'cast+turns'})`);
                   
                   // 🎯 CP1-STEP1: WATCH_QUERY 로그 - question, finalQuery, lang/locale (VERDICT v2)
                   const embedCodeV2 = groupChat?.embedCode || fixedMetadata?.embedCode || 'N/A';
