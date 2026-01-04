@@ -2172,6 +2172,9 @@ export interface WatchModeInput {
   timingMode?: TimingMode;  // snack | spectator(default) | drama
   _isRetry?: boolean;  // 🎯 CP4: JSON 파싱 실패 시 재시도 플래그
   useSyncedSpeakers?: boolean;  // 🎯 V67.0: Hook 화자 고정 모드 (새 화자 생성 금지)
+  // 🎯 V73.0: Showrunner 모드 - 배역 확장 권한
+  enableShowrunnerMode?: boolean;  // true면 주연 고정 + 조연 10명 LLM 생성
+  targetCastSize?: number;  // 목표 캐스트 수 (기본 12명)
 }
 
 /**
@@ -2331,7 +2334,16 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
     };
   });
 
-  // 🎯 V68.4: roleRoster 시스템 - 화자 5명 미만이면 전문가 역할 자동 추가
+  // 🎯 V73.0: Showrunner 모드 - LLM이 배역 확장
+  const enableShowrunner = input.enableShowrunnerMode === true;
+  const targetCastSize = input.targetCastSize || 12;
+  
+  if (enableShowrunner) {
+    console.log(`[🎬 V73.0 SHOWRUNNER] TRACE=${traceId} mode=ENABLED targetCast=${targetCastSize} leads=${baseSpeakerList.length}`);
+    console.log(`[🎬 V73.0 SHOWRUNNER] 주연 고정: [${baseSpeakerList.map(s => s.shortName).join(', ')}]`);
+  }
+
+  // 🎯 V68.4: roleRoster 시스템 - 화자 5명 미만이면 전문가 역할 자동 추가 (Showrunner 모드 아닐 때만)
   const MIN_SPEAKERS_FOR_DEPTH = 5;
   const EXPERT_ROLES = [
     {
@@ -2381,19 +2393,36 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
     }
   ];
 
-  // 화자 수에 따라 필요한 전문가 추가
-  const neededExperts = Math.max(0, MIN_SPEAKERS_FOR_DEPTH - baseSpeakerList.length);
-  const expertsToAdd = EXPERT_ROLES.slice(0, neededExperts).map(expert => ({
-    ...expert,
-    linkedReceiptIds: [] as number[],
-    isExpert: true
-  }));
-
-  const speakerList = [...baseSpeakerList, ...expertsToAdd];
+  // 🎯 V73.0: Showrunner 모드면 roleRoster 건너뛰고 LLM에게 배역 확장 맡김
+  type ExpertSpeaker = typeof baseSpeakerList[0];
+  let expertsToAdd: ExpertSpeaker[] = [];
+  let speakerList: typeof baseSpeakerList;
   
-  if (expertsToAdd.length > 0) {
-    console.log(`[🎯 V68.4 ROLE_ROSTER] TRACE=${traceId} base=${baseSpeakerList.length} added=${expertsToAdd.length} total=${speakerList.length}`);
-    console.log(`[🎯 V68.4 ROLE_ROSTER] 추가된 전문가: [${expertsToAdd.map(e => e.shortName).join(', ')}]`);
+  if (enableShowrunner) {
+    // Showrunner 모드: 주연만 고정, 조연은 LLM이 생성
+    speakerList = [...baseSpeakerList];
+    console.log(`[🎬 V73.0 SHOWRUNNER] TRACE=${traceId} roleRoster SKIPPED - LLM이 조연 ${targetCastSize - baseSpeakerList.length}명 생성 예정`);
+  } else {
+    // 기존 모드: roleRoster로 전문가 자동 추가
+    const neededExperts = Math.max(0, MIN_SPEAKERS_FOR_DEPTH - baseSpeakerList.length);
+    expertsToAdd = EXPERT_ROLES.slice(0, neededExperts).map(expert => ({
+      id: expert.id,
+      label: expert.label,
+      shortName: expert.shortName,
+      role: expert.role,
+      basis: expert.basis,
+      linkedReceiptIds: [] as number[],
+      isExpert: true,
+      entranceTrigger: expert.entranceTrigger as string | null,
+      mission: expert.mission as string | null
+    }));
+
+    speakerList = [...baseSpeakerList, ...expertsToAdd];
+    
+    if (expertsToAdd.length > 0) {
+      console.log(`[🎯 V68.4 ROLE_ROSTER] TRACE=${traceId} base=${baseSpeakerList.length} added=${expertsToAdd.length} total=${speakerList.length}`);
+      console.log(`[🎯 V68.4 ROLE_ROSTER] 추가된 전문가: [${expertsToAdd.map(e => e.shortName).join(', ')}]`);
+    }
   }
   
   // Build initial turns context
@@ -2463,9 +2492,59 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
     ...dossier.allowedEntities.artifacts
   ].slice(0, 30);
   
-  const systemPrompt = `당신은 각 분야 전문가들의 끝장 토론을 기획하는 전략가입니다.
-목표: 제공된 ${speakerList.length}명의 구체적인 논리를 바탕으로 논쟁의 본질을 파헤치세요.
+  // 🎯 V73.0: Showrunner 모드 프롬프트 분기
+  const showrunnerCastingSection = enableShowrunner ? `
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎬 V73.0 SHOWRUNNER MODE (배역 확장 권한)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
+당신은 "쇼러너"입니다. 주연 ${speakerList.length}명을 고정하고, 검색결과를 바탕으로 조연 ${targetCastSize - speakerList.length}명을 직접 생성합니다.
+
+🎭 주연 (고정 - 변경 금지):
+${speakerList.map(s => `- ${s.shortName} (${s.role}): ${s.basis}`).join('\n')}
+
+📋 조연 생성 규칙:
+1) 검색결과에서 언급된 실제 인물/기관/단체를 조연으로 추출
+2) 각 조연에게 고유한 관점과 역할 부여
+3) 주연과 대립/협력하는 관계 설정
+4) 총 ${targetCastSize}명의 캐스트 구성
+
+🎯 조연 역할 예시:
+- 업계 관계자: 해당 분야 이해관계자
+- 피해 당사자: 직접 영향받는 사람
+- 규제 전문가: 정책/법률 관점
+- 팩트체커: 주장 검증 역할
+- 알고리즘 전문가: 기술적 메커니즘 설명
+
+📝 생성된 조연 정보를 "generatedCast" 필드에 포함:
+{
+  "generatedCast": [
+    { "id": "이름_역할", "name": "이름", "role": "역할", "stance": "입장", "basis": "근거" }
+  ]
+}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+` : '';
+
+  const speakerControlSection = enableShowrunner 
+    ? `
+⚠️ V73.0 화자 규칙:
+1) 주연 ${speakerList.length}명은 반드시 유지 (삭제/변경 금지)
+2) 조연은 검색결과에서 추출한 실제 인물/기관만 사용
+3) 완전히 새로운 가상 인물 생성 금지
+4) DOSSIER FACTS에 없는 사실 생성 금지
+5) 모든 대화는 반드시 "${dossier.language}" 언어로 출력`
+    : `
+⚠️ 절대 규칙:
+1) speakerId는 반드시 Speakers 목록에 있는 id만 사용! 
+2) 새 화자(s1, s2, 변호사, 전문가, host, factchecker 등) 생성 절대 금지
+3) 제공된 ${speakerList.length}명의 실제 인물만 대본에 등장 가능
+4) DOSSIER FACTS에 없는 "새 사실/날짜/숫자/범죄/단정"을 만들면 안 됨
+5) 사실처럼 보이는 문장은 linkedReceiptIds에 catalogId를 반드시 포함
+6) ⚠️ 모든 대화는 반드시 "${dossier.language}" 언어로 출력 (언어 혼용 금지)`;
+
+  const systemPrompt = `당신은 각 분야 전문가들의 끝장 토론을 기획하는 전략가입니다.
+목표: ${enableShowrunner ? `주연 ${speakerList.length}명을 중심으로 조연 ${targetCastSize - speakerList.length}명을 생성하고 30턴 시나리오를 작성하세요.` : `제공된 ${speakerList.length}명의 구체적인 논리를 바탕으로 논쟁의 본질을 파헤치세요.`}
+${showrunnerCastingSection}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🎯 V68.0 ESCALATION SYSTEM (심화 토론 엔진)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -2487,16 +2566,9 @@ ${dossier.unknowns.length > 0 ? dossier.unknowns.map(u => `[${u.id}] ${u.text}`)
 ${allowedEntityList.join(', ')}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🚨 V68.0 STRICT SPEAKER CONTROL (화자 제한 강화)
+🚨 ${enableShowrunner ? 'V73.0 SHOWRUNNER SPEAKER CONTROL' : 'V68.0 STRICT SPEAKER CONTROL'} (화자 제한 강화)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-⚠️ 절대 규칙:
-1) speakerId는 반드시 Speakers 목록에 있는 id만 사용! 
-2) 새 화자(s1, s2, 변호사, 전문가, host, factchecker 등) 생성 절대 금지
-3) 제공된 ${speakerList.length}명의 실제 인물만 대본에 등장 가능
-4) DOSSIER FACTS에 없는 "새 사실/날짜/숫자/범죄/단정"을 만들면 안 됨
-5) 사실처럼 보이는 문장은 linkedReceiptIds에 catalogId를 반드시 포함
-6) ⚠️ 모든 대화는 반드시 "${dossier.language}" 언어로 출력 (언어 혼용 금지)
+${speakerControlSection}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
