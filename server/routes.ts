@@ -9397,8 +9397,28 @@ export async function setupDocumentFix(app: Express) {
                     rawIdToNewIdMapV2[originalId] = i + 1;
                   });
                   
-                  // 🎯 V74.0k: supportive_indices가 있으면 항상 재매핑 (catalog 변경 대응) (VERDICT v2)
+                  // 🎯 V79.0: Role-based fallback labels (VERDICT v2)
+                  const roleLabelsV79 = ['정치 분석가', '경제 전문가', '사회 논평가', '미디어 분석가', '법률 전문가', '역사 연구자', '시민 운동가', '업계 관계자', '기술 전문가', '문화 평론가'];
+                  let roleLabelIndexV79 = 0;
+                  
+                  // 🎯 V74.0k + V79.0: supportive_indices 재매핑 + Generic name 필터링 (VERDICT v2)
                   const watchPerspectives = rawWatchPerspectives.map((p: any) => {
+                    // 🎯 V79.0: Generic name 검증 및 대체
+                    let sanitizedName = p.name;
+                    if (isGenericNameV79(sanitizedName)) {
+                      // role 기반 대체 시도
+                      if (p.role && !isGenericNameV79(p.role) && p.role !== 'expert') {
+                        sanitizedName = p.role;
+                      } else {
+                        // fallback: 고정 라벨 사용
+                        sanitizedName = roleLabelsV79[roleLabelIndexV79 % roleLabelsV79.length];
+                        roleLabelIndexV79++;
+                      }
+                      console.log(`[V79.0_WATCH_SANITIZE] Generic "${p.name}" → "${sanitizedName}"`);
+                    }
+                    
+                    const basePerspective = { ...p, name: sanitizedName };
+                    
                     // supportive_indices가 있으면 항상 재매핑 시도 (catalog 변경에 적응)
                     if (p.supportive_indices && p.supportive_indices.length > 0) {
                       const originalIds = p.supportive_indices.map((i: number) => i + 1);
@@ -9406,9 +9426,9 @@ export async function setupDocumentFix(app: Express) {
                         .map((oldId: number) => rawIdToNewIdMapV2[oldId])
                         .filter((newId: number | undefined) => newId !== undefined);
                       
-                      console.log(`[V74.0k_REMAP] (VERDICT v2) ${p.name}: supportive_indices=[${p.supportive_indices.join(',')}] -> linkedReceiptIds=[${remappedIds.join(',')}]`);
+                      console.log(`[V74.0k_REMAP] (VERDICT v2) ${sanitizedName}: supportive_indices=[${p.supportive_indices.join(',')}] -> linkedReceiptIds=[${remappedIds.join(',')}]`);
                       return {
-                        ...p,
+                        ...basePerspective,
                         linkedReceiptIds: remappedIds,
                         _remapped: true
                       };
@@ -9416,12 +9436,12 @@ export async function setupDocumentFix(app: Express) {
                     
                     // supportive_indices 없으면 기존 linkedReceiptIds 사용
                     if (p.linkedReceiptIds && p.linkedReceiptIds.length > 0) {
-                      console.log(`[V74.0k_KEEP] (VERDICT v2) ${p.name}: using existing linkedReceiptIds`);
-                      return p;
+                      console.log(`[V74.0k_KEEP] (VERDICT v2) ${sanitizedName}: using existing linkedReceiptIds`);
+                      return basePerspective;
                     }
                     
-                    console.log(`[V74.0k_EMPTY] (VERDICT v2) ${p.name}: no supportive_indices or linkedReceiptIds`);
-                    return { ...p, linkedReceiptIds: [], _remapped: true };
+                    console.log(`[V74.0k_EMPTY] (VERDICT v2) ${sanitizedName}: no supportive_indices or linkedReceiptIds`);
+                    return { ...basePerspective, linkedReceiptIds: [], _remapped: true };
                   });
                   
                   const skippedCountV2 = rawWatchPerspectives.filter((p: any) => p._remapped === true).length;
