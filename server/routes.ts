@@ -9144,17 +9144,29 @@ export async function setupDocumentFix(app: Express) {
                     message: t.message || t.content || ''
                   }));
                   
-                  // 🎯 V67.1: Hook Perspectives 우선 사용 (Speaker Sync - VERDICT v2)
-                  // DB에 저장된 hookPerspectives가 있으면 그것을 사용, 없으면 debateScenario.turns에서 추출
-                  const turnsPerspectives = (debateScenario.turns || []).slice(0, 4).map((t: any) => ({
-                    name: t.name || 'Unknown',
-                    role: t.speaker_title || t.role || 'expert',
-                    dialogue: t.message || t.content || ''
-                  }));
+                  // 🎯 V67.2: Hook Perspectives 우선 사용 (Speaker Sync - VERDICT v2)
+                  // DB에 저장된 hookPerspectives가 있으면 그것을 사용, 없으면 debateScenario.turns에서 모든 unique speakers 추출
+                  // 🔧 FIX: .slice(0, 4) 제거 → 전체 turns에서 unique speakers 추출
+                  const allTurns = debateScenario.turns || [];
+                  const seenSpeakers = new Set<string>();
+                  const turnsPerspectives: Array<{name: string; role: string; dialogue: string}> = [];
+                  for (const t of allTurns) {
+                    const name = t.name || 'Unknown';
+                    if (!seenSpeakers.has(name)) {
+                      seenSpeakers.add(name);
+                      turnsPerspectives.push({
+                        name,
+                        role: t.speaker_title || t.role || 'expert',
+                        dialogue: t.message || t.content || ''
+                      });
+                    }
+                  }
+                  console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) turns에서 추출된 unique speakers: ${turnsPerspectives.length}명 [${turnsPerspectives.map(p => p.name).join(', ')}]`);
+                  
                   const watchPerspectives = fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0
                     ? fixedMetadata.hookPerspectives
                     : turnsPerspectives;
-                  console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) Watch에서 사용할 화자: [${watchPerspectives.map((p: any) => p.name).join(', ')}] (source=${fixedMetadata.hookPerspectives ? 'hookPerspectives' : 'turns'})`);
+                  console.log(`[🎯 SPEAKER_SYNC] (VERDICT v2) Watch에서 사용할 화자: [${watchPerspectives.map((p: any) => p.name).join(', ')}] (source=${fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0 ? 'hookPerspectives' : 'turns'})`);
                   
                   // 🎯 CP1-STEP1: WATCH_QUERY 로그 - question, finalQuery, lang/locale (VERDICT v2)
                   const embedCodeV2 = groupChat?.embedCode || fixedMetadata?.embedCode || 'N/A';
