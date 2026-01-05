@@ -824,6 +824,285 @@ export function validateV58_2(perspectives: CastedPerspective[]): V58_2_Validati
 }
 
 /**
+ * V80.3 Enhancement: Real-Name People Enrichment Interface
+ * publicFigureTitles DB 매칭 결과 및 LLM 제안 전문가를 담는 인터페이스
+ */
+export interface EnrichedPerson {
+  name: string;              // 인물명
+  title: string;             // 직함 (DB에서 가져온 값 또는 LLM 제안)
+  source: 'db' | 'llm' | 'harvest';  // 출처: DB 매칭 / LLM 제안 / 원본 추출
+  confidence: number;        // 신뢰도 (0-1)
+}
+
+export interface EnrichedCandidatePool extends CandidatePool {
+  enrichedPeople: EnrichedPerson[];  // 실명 인물 + 직함 정보
+}
+
+/**
+ * V80.3: Enrich harvested people with publicFigureTitles DB matching
+ * FullCatalog에서 추출된 인물명을 DB와 매칭하여 직함 정보 추가
+ * 
+ * @param harvestedPeople - entityHarvest에서 추출된 인물 목록
+ * @param getPublicFigureTitlesFn - storage.getPublicFigureTitles 함수
+ * @returns EnrichedPerson[] - DB 매칭된 실명 인물 목록
+ */
+export async function enrichWithPublicFigureTitles(
+  harvestedPeople: string[],
+  getPublicFigureTitlesFn: (names: string[]) => Promise<Array<{ name: string; title: string; nameVariants?: any }>>
+): Promise<EnrichedPerson[]> {
+  if (harvestedPeople.length === 0) {
+    console.log('[🎯 V80.3] No harvested people to enrich');
+    return [];
+  }
+  
+  console.log(`[🎯 V80.3] Enriching ${harvestedPeople.length} harvested people with DB...`);
+  
+  try {
+    // DB에서 인물 직함 조회
+    const dbMatches = await getPublicFigureTitlesFn(harvestedPeople);
+    
+    // DB 매칭 결과를 Map으로 변환
+    const titleMap = new Map<string, string>();
+    for (const match of dbMatches) {
+      titleMap.set(match.name.toLowerCase(), match.title);
+      // nameVariants도 체크
+      if (match.nameVariants && Array.isArray(match.nameVariants)) {
+        for (const variant of match.nameVariants) {
+          titleMap.set(String(variant).toLowerCase(), match.title);
+        }
+      }
+    }
+    
+    // 결과 생성
+    const enrichedPeople: EnrichedPerson[] = [];
+    for (const person of harvestedPeople) {
+      const normalizedName = person.toLowerCase();
+      const dbTitle = titleMap.get(normalizedName);
+      
+      if (dbTitle) {
+        enrichedPeople.push({
+          name: person,
+          title: dbTitle,
+          source: 'db',
+          confidence: 1.0  // DB 매칭은 높은 신뢰도
+        });
+        console.log(`[🎯 V80.3] ✅ DB match: "${person}" → "${dbTitle}"`);
+      } else {
+        enrichedPeople.push({
+          name: person,
+          title: '',  // 직함 없음
+          source: 'harvest',
+          confidence: 0.5  // 추출만 된 경우 중간 신뢰도
+        });
+      }
+    }
+    
+    const dbMatchCount = enrichedPeople.filter(p => p.source === 'db').length;
+    console.log(`[🎯 V80.3] DB enrichment result: ${dbMatchCount}/${harvestedPeople.length} matched`);
+    
+    return enrichedPeople;
+  } catch (error) {
+    console.error('[🎯 V80.3] DB enrichment error:', error);
+    // 에러 시 원본 반환
+    return harvestedPeople.map(name => ({
+      name,
+      title: '',
+      source: 'harvest' as const,
+      confidence: 0.3
+    }));
+  }
+}
+
+/**
+ * V80.3: Suggest famous experts using LLM internal knowledge
+ * 실명 인물이 5명 미만일 때 LLM을 사용해 해당 주제의 유명 전문가 제안
+ * 
+ * @param topic - 토론 주제
+ * @param existingPeople - 이미 추출된 실명 인물 목록
+ * @param targetCount - 목표 실명 인물 수 (기본 5명)
+ * @param language - 언어 (ko/en/ja)
+ * @returns EnrichedPerson[] - LLM이 제안한 전문가 목록
+ */
+export async function suggestFamousExperts(
+  topic: string,
+  existingPeople: EnrichedPerson[],
+  targetCount: number = 5,
+  language: 'ko' | 'en' | 'ja' = 'ko'
+): Promise<EnrichedPerson[]> {
+  // 🎯 V80.3 Fix: GEMINI_API_KEY 체크 - 없으면 graceful fallback
+  const geminiApiKey = process.env.GEMINI_API_KEY;
+  if (!geminiApiKey || geminiApiKey.trim() === '') {
+    console.log(`[🎯 V80.3] ⚠️ GEMINI_API_KEY not set, skipping LLM expert suggestion`);
+    return [];
+  }
+  
+  // 이미 충분한 실명 인물이 있으면 패스
+  const realNameCount = existingPeople.filter(p => p.source === 'db' || p.confidence >= 0.7).length;
+  if (realNameCount >= targetCount) {
+    console.log(`[🎯 V80.3] Already have ${realNameCount} real-name people (target: ${targetCount}), skipping LLM suggestion`);
+    return [];
+  }
+  
+  const neededCount = targetCount - realNameCount;
+  console.log(`[🎯 V80.3] Need ${neededCount} more real-name experts, calling LLM...`);
+  
+  try {
+    const { GoogleGenerativeAI } = await import('@google/generative-ai');
+    const genAI = new GoogleGenerativeAI(geminiApiKey);
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+    
+    const existingNames = existingPeople.map(p => p.name).join(', ');
+    
+    const prompts: Record<string, string> = {
+      ko: `다음 주제에 대해 토론할 수 있는 세계적으로 유명한 실제 인물 ${neededCount}명을 추천해주세요.
+주제: "${topic}"
+
+제외할 인물 (이미 포함됨): ${existingNames || '없음'}
+
+조건:
+1. 실제로 존재하는 유명인 (정치인, CEO, 학자, 전문가, 유명인사 등)
+2. 해당 주제에 대해 발언하거나 관련 있는 인물
+3. 일반인, 가상 인물, 역할명(팩트체커, 전문가 등) 제외
+4. 반드시 실명(full name) 사용
+
+JSON 형식으로만 응답:
+[{"name": "실명", "title": "현재 직함"}]`,
+      en: `Recommend ${neededCount} globally famous real people who can discuss this topic.
+Topic: "${topic}"
+
+Exclude (already included): ${existingNames || 'none'}
+
+Requirements:
+1. Real, famous people (politicians, CEOs, scholars, experts, celebrities)
+2. People who have spoken about or are relevant to this topic
+3. No fictional characters, generic roles (fact-checker, expert, etc.)
+4. Must use full real names
+
+Respond in JSON only:
+[{"name": "Full Name", "title": "Current Title"}]`,
+      ja: `このトピックについて議論できる世界的に有名な実在の人物${neededCount}名を推薦してください。
+トピック: "${topic}"
+
+除外する人物 (既に含まれている): ${existingNames || 'なし'}
+
+条件:
+1. 実在する有名人 (政治家、CEO、学者、専門家、著名人など)
+2. このトピックについて発言したか関連がある人物
+3. 架空の人物、一般的な役割名 (ファクトチェッカー、専門家など) は除外
+4. 必ずフルネームを使用
+
+JSON形式のみで回答:
+[{"name": "フルネーム", "title": "現在の肩書"}]`
+    };
+    
+    const result = await model.generateContent(prompts[language] || prompts.ko);
+    const responseText = result.response.text().trim();
+    
+    // JSON 파싱
+    const jsonMatch = responseText.match(/\[[\s\S]*\]/);
+    if (!jsonMatch) {
+      console.error('[🎯 V80.3] LLM response not valid JSON:', responseText.substring(0, 100));
+      return [];
+    }
+    
+    const parsed = JSON.parse(jsonMatch[0]) as Array<{ name: string; title: string }>;
+    
+    // Generic name 필터링 (V78.6 방식 적용)
+    const GENERIC_PATTERNS = [
+      /^(participant|참여자|참가자|패널|panelist|host|사회자|진행자)$/i,
+      /^(expert|전문가|analyst|분석가|critic|비평가|observer|관찰자)$/i,
+      /^(speaker|발언자|guest|게스트|commentator|해설자)$/i,
+      /^(팩트체커|fact.?checker|moderator|중재자|리포터|reporter)$/i,
+    ];
+    
+    const suggestedExperts: EnrichedPerson[] = [];
+    for (const item of parsed) {
+      if (!item.name || !item.title) continue;
+      
+      // Generic name 체크
+      const isGeneric = GENERIC_PATTERNS.some(p => p.test(item.name));
+      if (isGeneric) {
+        console.log(`[🎯 V80.3] ⚠️ Skipping generic name from LLM: "${item.name}"`);
+        continue;
+      }
+      
+      // 이미 존재하는 이름 체크
+      const exists = existingPeople.some(p => 
+        p.name.toLowerCase() === item.name.toLowerCase()
+      );
+      if (exists) continue;
+      
+      suggestedExperts.push({
+        name: item.name,
+        title: item.title,
+        source: 'llm',
+        confidence: 0.8  // LLM 제안은 높은 신뢰도
+      });
+      
+      console.log(`[🎯 V80.3] 💡 LLM suggested: "${item.name}" (${item.title})`);
+      
+      if (suggestedExperts.length >= neededCount) break;
+    }
+    
+    console.log(`[🎯 V80.3] LLM suggested ${suggestedExperts.length} experts`);
+    return suggestedExperts;
+    
+  } catch (error) {
+    console.error('[🎯 V80.3] LLM expert suggestion error:', error);
+    return [];
+  }
+}
+
+/**
+ * V80.3: Complete enrichment pipeline
+ * DB 매칭 + LLM 제안을 통합한 실명 인물 확보 파이프라인
+ * 
+ * @param candidatePool - 원본 CandidatePool
+ * @param topic - 토론 주제
+ * @param getPublicFigureTitlesFn - DB 조회 함수
+ * @param language - 언어
+ * @returns EnrichedCandidatePool - 강화된 후보 풀
+ */
+export async function enrichCandidatePool(
+  candidatePool: CandidatePool,
+  topic: string,
+  getPublicFigureTitlesFn: (names: string[]) => Promise<Array<{ name: string; title: string; nameVariants?: any }>>,
+  language: 'ko' | 'en' | 'ja' = 'ko'
+): Promise<EnrichedCandidatePool> {
+  console.log(`[🎯 V80.3] Starting candidate pool enrichment...`);
+  console.log(`[🎯 V80.3] Input: ${candidatePool.people.length} people, ${candidatePool.orgs.length} orgs`);
+  
+  // Step 1: DB 매칭
+  const enrichedFromDB = await enrichWithPublicFigureTitles(
+    candidatePool.people,
+    getPublicFigureTitlesFn
+  );
+  
+  // Step 2: LLM 제안 (실명 인물 5명 미만일 때)
+  const llmSuggestions = await suggestFamousExperts(
+    topic,
+    enrichedFromDB,
+    5,  // 목표 5명
+    language
+  );
+  
+  // Step 3: 결과 통합
+  const allEnriched = [...enrichedFromDB, ...llmSuggestions];
+  
+  // 실명 인물 통계
+  const dbCount = allEnriched.filter(p => p.source === 'db').length;
+  const llmCount = allEnriched.filter(p => p.source === 'llm').length;
+  const harvestCount = allEnriched.filter(p => p.source === 'harvest').length;
+  
+  console.log(`[🎯 V80.3] Enrichment complete: DB=${dbCount}, LLM=${llmCount}, harvest=${harvestCount}, total=${allEnriched.length}`);
+  
+  return {
+    ...candidatePool,
+    enrichedPeople: allEnriched
+  };
+}
+
+/**
  * V58.2 Fixup: Add perspectives to meet requirements (NO LLM recall)
  * 개선: catalog-backed perspectives 우선 추가, 그 다음 archetype
  */

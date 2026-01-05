@@ -4199,7 +4199,7 @@ Year:`;
   
   try {
     // 1. FullCatalog 생성 (searchResults에서)
-    const { harvestEntities, slotBasedCasting, ensure12Slots, validateV58_2, summarizeCandidatePool } = await import('./entityHarvest');
+    const { harvestEntities, slotBasedCasting, ensure12Slots, validateV58_2, summarizeCandidatePool, enrichCandidatePool } = await import('./entityHarvest');
     
     const v58_2_fullCatalog = searchResults.map((r: any, i: number) => ({
       id: i + 1,
@@ -4215,8 +4215,41 @@ Year:`;
     console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} CANDIDATE_POOL: ${summarizeCandidatePool(candidatePool)}`);
     console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} orgs=${candidatePool.orgs.length} people=${candidatePool.people.length} shows=${candidatePool.showsOrPlatforms.length}`);
     
-    // 3. 12-Slot Based Casting (결정론적, 추가 검색 없음)
-    const castedPerspectives = slotBasedCasting(candidatePool, v58_2_fullCatalog, userQuestion, 12);
+    // 🎯 V80.3: Real-Name People Enrichment (DB + LLM)
+    const detectedLang = /[\uAC00-\uD7AF]/.test(userQuestion) ? 'ko' : 
+                         /[\u3040-\u30FF\u4E00-\u9FFF]/.test(userQuestion) ? 'ja' : 'en';
+    const enrichedPool = await enrichCandidatePool(
+      candidatePool,
+      userQuestion,
+      async (names: string[]) => storage.getPublicFigureTitles(names),
+      detectedLang as 'ko' | 'en' | 'ja'
+    );
+    
+    // 로그: Enrichment 결과
+    const dbMatched = enrichedPool.enrichedPeople?.filter(p => p.source === 'db').length || 0;
+    const llmSuggested = enrichedPool.enrichedPeople?.filter(p => p.source === 'llm').length || 0;
+    console.log(`[🎯 V80.3] TRACE_ID=${v58_2_traceId} ENRICHED: db=${dbMatched}, llm=${llmSuggested}, total=${enrichedPool.enrichedPeople?.length || 0}`);
+    
+    // 🎯 V80.3: LLM 제안 전문가를 people 목록에 추가 (상위에 배치하여 우선 캐스팅)
+    const llmExperts = enrichedPool.enrichedPeople?.filter(p => p.source === 'llm').map(p => p.name) || [];
+    const dbEnriched = enrichedPool.enrichedPeople?.filter(p => p.source === 'db').map(p => p.name) || [];
+    const mergedPeople = [...new Set([...dbEnriched, ...llmExperts, ...enrichedPool.people])];
+    const enrichedPoolForCasting = {
+      ...enrichedPool,
+      people: mergedPeople
+    };
+    
+    // V80.3: 실명 인물 직함 맵 생성 (perspective label 보강용)
+    const titleMap = new Map<string, string>();
+    for (const p of enrichedPool.enrichedPeople || []) {
+      if (p.title) {
+        titleMap.set(p.name.toLowerCase(), p.title);
+      }
+    }
+    console.log(`[🎯 V80.3] TRACE_ID=${v58_2_traceId} Title map: ${titleMap.size} entries (for label enrichment)`);
+    
+    // 3. 12-Slot Based Casting (결정론적, 추가 검색 없음) - V80.3 enriched pool 사용
+    const castedPerspectives = slotBasedCasting(enrichedPoolForCasting, v58_2_fullCatalog, userQuestion, 12);
     console.log(`[🎯 V58.2] TRACE_ID=${v58_2_traceId} raw_casted_count=${castedPerspectives.length}`);
     
     // 4. ensure12Slots: 12개 보장 (archetype fallback)
@@ -4241,15 +4274,41 @@ Year:`;
     console.log(`  VALIDATION_PASSED=${v58_2_validation.isValid}`);
     
     // 7. Replace response.perspectives with V58.2 12-slot perspectives
-    response.perspectives = finalPerspectives.map(p => ({
-      name: p.name,
-      role: p.role,
-      dialogue: p.dialogue,
-      label: p.label,
-      basis: p.basis,
-      linkedReceiptIds: p.linkedReceiptIds,
-      slotId: p.slotId
-    }));
+    // 🎯 V80.3: Label enrichment with DB/LLM title information
+    response.perspectives = finalPerspectives.map(p => {
+      let enrichedLabel = p.label;
+      
+      // V80.3: titleMap에서 직함 찾아서 label 보강
+      const normalizedName = p.name.toLowerCase();
+      const title = titleMap.get(normalizedName);
+      if (title) {
+        // 기존 label이 generic하면 실명 + 직함으로 교체
+        const genericPatterns = [
+          /^(팩트체커|전문가|분석가|해설자|관계자|정책담당자|경제전문가|기술전문가)$/,
+          /^(Fact.?Checker|Expert|Analyst|Commentator|Specialist)$/i,
+          /^(ファクトチェッカー|専門家|アナリスト|解説者)$/,
+        ];
+        const isGenericLabel = genericPatterns.some(pat => pat.test(p.label));
+        
+        if (isGenericLabel) {
+          enrichedLabel = `${p.name} (${title})`;
+          console.log(`[🎯 V80.3] Label enriched: "${p.label}" → "${enrichedLabel}"`);
+        } else if (!p.label.includes(title) && !p.label.includes(p.name)) {
+          // label에 이름과 직함이 없으면 추가
+          enrichedLabel = `${p.name} (${title})`;
+        }
+      }
+      
+      return {
+        name: p.name,
+        role: p.role,
+        dialogue: p.dialogue,
+        label: enrichedLabel,
+        basis: p.basis,
+        linkedReceiptIds: p.linkedReceiptIds,
+        slotId: p.slotId
+      };
+    });
     
     // 8. Log final 12 perspectives for Proof-of-Invocation
     console.log(`[🎯 V58.2 FINAL 12 PERSPECTIVES] TRACE_ID=${v58_2_traceId}`);
