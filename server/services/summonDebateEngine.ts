@@ -117,6 +117,87 @@ type SpeakerRole = 'PROTAGONIST' | 'ANTAGONIST' | 'FACT_CHECKER' | 'STRATEGIST' 
 type IntentTag = 'CLAIM' | 'CHALLENGE' | 'CLARIFY' | 'SUMMARY' | 'EVIDENCE' | 'ACTION' | 'SHIFT' | 'AFTERSHOCK' | 'HOOK';
 
 // ============================================================
+// 🔥 V82.0: Ultimate Debate Engine - 끝장 토론 엔진
+// PersonaProfile 인터페이스: 신념, 금지 논리, 말투 JSON 구조
+// ============================================================
+
+export interface PersonaProfile {
+  // 기본 정보
+  id: string;
+  name: string;
+  title: string;
+  language: 'ko' | 'en' | 'ja';
+  
+  // 🎯 Core Beliefs - 절대 포기할 수 없는 신념들
+  beliefs: {
+    core: string[];           // 핵심 신념 (예: "비트코인은 디지털 금이다")
+    supporting: string[];     // 보조 신념 (예: "법정화폐는 인플레이션에 취약하다")
+    emotional: string[];      // 감정적 동기 (예: "탈중앙화는 자유의 상징")
+  };
+  
+  // 🚫 Forbidden Logic - 절대 사용해선 안 되는 논리
+  forbiddenLogic: {
+    arguments: string[];      // 금지 논증 (예: "비트코인이 사기일 수 있다")
+    concessions: string[];    // 금지 양보 (예: "중앙은행도 장점이 있다")
+    phrases: string[];        // 금지 표현 (예: "당신 말도 일리가 있네요")
+  };
+  
+  // 🎭 Speaking Style - 말투 및 표현 방식
+  speakingStyle: {
+    tone: 'aggressive' | 'sarcastic' | 'professorial' | 'passionate' | 'calm';
+    catchphrases: string[];   // 특유의 표현 (예: "Have fun staying poor!")
+    attackPatterns: string[]; // 공격 패턴 (예: "{opponent}는 기본도 모르네")
+    defensePatterns: string[];// 방어 패턴 (예: "그건 완전히 틀린 프레이밍이야")
+  };
+  
+  // 📊 Debate Behavior
+  debateBehavior: {
+    maxConcessionLevel: number;  // 0.0 = 절대 양보 안함, 1.0 = 완전 양보 가능
+    evidenceWeight: number;      // 증거 중시 정도 (0.0 ~ 1.0)
+    emotionalIntensity: number;  // 감정 강도 (0.0 ~ 1.0)
+    interruptFrequency: number;  // 끼어들기 빈도 (0.0 ~ 1.0)
+  };
+}
+
+// 🎯 Conflict Analysis Result - 대립점 분석 결과
+export interface ConflictAnalysis {
+  irreconcilablePoints: Array<{
+    topic: string;              // 대립 주제
+    personaA_position: string;  // A의 입장
+    personaB_position: string;  // B의 입장
+    intensity: number;          // 대립 강도 (1-10)
+    attackAngle_A: string;      // A가 B를 공격할 각도
+    attackAngle_B: string;      // B가 A를 공격할 각도
+  }>;
+  battlegroundTopic: string;    // 메인 전장
+  predictedFlashpoints: string[];// 예상 격화 지점
+}
+
+// 🛡️ Self-Critic Result - 셀프 비평 결과
+export interface SelfCriticResult {
+  passed: boolean;
+  violations: Array<{
+    type: 'persuaded' | 'forbidden_logic' | 'out_of_character' | 'too_weak';
+    description: string;
+    lineNumber?: number;
+    severity: 'critical' | 'warning';
+  }>;
+  suggestion: string;
+}
+
+// 🎬 Ultimate Debate Turn
+export interface UltimateDebateTurn {
+  speakerId: string;
+  speakerName: string;
+  message: string;
+  intent: 'attack' | 'defend' | 'counter' | 'provoke' | 'evidence';
+  targetConflictPoint?: string;
+  citations?: number[];
+  selfCriticPassed: boolean;
+  regenerationCount: number;
+}
+
+// ============================================================
 // 🛡️ V59.1: Stance Extractor Types (FACT vs DRAMA 분리)
 // ============================================================
 
@@ -4379,6 +4460,433 @@ export function postProcessWatchMode(
   };
 }
 
+// ============================================================
+// 🔥 V82.0: Ultimate Debate Engine - 끝장 토론 엔진 함수들
+// ============================================================
+
+/**
+ * 🎯 V82.0: Persona Profile 자동 생성
+ * 주제와 인물 정보를 기반으로 PersonaProfile JSON 생성
+ */
+export async function generatePersonaProfile(
+  personaName: string,
+  personaTitle: string,
+  topic: string,
+  language: 'ko' | 'en' | 'ja' = 'ko'
+): Promise<PersonaProfile> {
+  const traceId = `PERSONA_${Date.now().toString(36)}`;
+  console.log(`[🔥 V82.0] Generating PersonaProfile for ${personaName} on topic: ${topic}`);
+  
+  const model = genAI.getGenerativeModel({
+    model: 'gemini-2.0-flash',
+    generationConfig: {
+      temperature: 0.7,
+      maxOutputTokens: 2048,
+      responseMimeType: 'application/json'
+    }
+  });
+  
+  const prompt = `Generate a debate persona profile JSON for "${personaName}" (${personaTitle}) on the topic: "${topic}"
+
+OUTPUT LANGUAGE: ${language}
+
+Return ONLY valid JSON matching this structure:
+{
+  "id": "unique_id",
+  "name": "${personaName}",
+  "title": "${personaTitle}",
+  "language": "${language}",
+  "beliefs": {
+    "core": ["3-5 absolutely non-negotiable core beliefs about ${topic}"],
+    "supporting": ["3-5 supporting arguments that back up core beliefs"],
+    "emotional": ["2-3 emotional/personal motivations behind their stance"]
+  },
+  "forbiddenLogic": {
+    "arguments": ["3-5 arguments they would NEVER use - would contradict their identity"],
+    "concessions": ["3-5 things they would NEVER admit or agree to"],
+    "phrases": ["3-5 phrases they would NEVER say - like agreeing with opponent"]
+  },
+  "speakingStyle": {
+    "tone": "one of: aggressive, sarcastic, professorial, passionate, calm",
+    "catchphrases": ["3-5 signature phrases this person is known for"],
+    "attackPatterns": ["3-5 ways they attack opponents, use {opponent} as placeholder"],
+    "defensePatterns": ["3-5 ways they defend their position when challenged"]
+  },
+  "debateBehavior": {
+    "maxConcessionLevel": 0.1,
+    "evidenceWeight": 0.7,
+    "emotionalIntensity": 0.8,
+    "interruptFrequency": 0.5
+  }
+}
+
+CRITICAL: 
+- Beliefs must be STRONGLY HELD positions that define this person
+- Forbidden logic must include anything that would make them seem to "lose" the debate
+- Speaking style must capture their REAL personality and manner of speech
+- Make it specific to ${personaName}'s known public persona`;
+
+  try {
+    const result = await model.generateContent(prompt);
+    let text = result.response.text().trim();
+    if (text.startsWith('```')) {
+      text = text.replace(/^```(?:json)?\s*\n/, '').replace(/\n```\s*$/, '');
+    }
+    const profile = JSON.parse(text) as PersonaProfile;
+    console.log(`[🔥 V82.0] PersonaProfile generated: ${profile.name} with ${profile.beliefs.core.length} core beliefs`);
+    return profile;
+  } catch (err) {
+    console.error(`[🔥 V82.0] PersonaProfile generation failed:`, err);
+    // Return default profile
+    return {
+      id: `persona_${Date.now()}`,
+      name: personaName,
+      title: personaTitle,
+      language,
+      beliefs: { core: [`${topic}에 대한 강한 입장`], supporting: [], emotional: [] },
+      forbiddenLogic: { arguments: [], concessions: ['상대방 의견에 동의'], phrases: ['당신 말도 일리가 있네요'] },
+      speakingStyle: { tone: 'passionate', catchphrases: [], attackPatterns: [], defensePatterns: [] },
+      debateBehavior: { maxConcessionLevel: 0.1, evidenceWeight: 0.7, emotionalIntensity: 0.8, interruptFrequency: 0.5 }
+    };
+  }
+}
+
+/**
+ * 🎯 V82.0: Conflict Analyzer - 대립점 분석
+ * 두 페르소나 간의 '절대 합의 불가' 대립점 추출
+ */
+export async function analyzeConflicts(
+  profileA: PersonaProfile,
+  profileB: PersonaProfile,
+  topic: string,
+  language: 'ko' | 'en' | 'ja' = 'ko'
+): Promise<ConflictAnalysis> {
+  const traceId = `CONFLICT_${Date.now().toString(36)}`;
+  console.log(`[🎯 V82.0] Analyzing conflicts: ${profileA.name} vs ${profileB.name}`);
+  
+  const model = genAI.getGenerativeModel({
+    model: 'gemini-2.0-flash',
+    generationConfig: {
+      temperature: 0.6,
+      maxOutputTokens: 2048,
+      responseMimeType: 'application/json'
+    }
+  });
+  
+  const prompt = `Analyze the IRRECONCILABLE conflict points between two debate personas on "${topic}".
+
+PERSONA A: ${profileA.name} (${profileA.title})
+Core Beliefs: ${JSON.stringify(profileA.beliefs.core)}
+Forbidden Logic: ${JSON.stringify(profileA.forbiddenLogic)}
+
+PERSONA B: ${profileB.name} (${profileB.title})
+Core Beliefs: ${JSON.stringify(profileB.beliefs.core)}
+Forbidden Logic: ${JSON.stringify(profileB.forbiddenLogic)}
+
+OUTPUT LANGUAGE: ${language}
+
+Return ONLY valid JSON:
+{
+  "irreconcilablePoints": [
+    {
+      "topic": "specific sub-topic where they clash",
+      "personaA_position": "${profileA.name}'s position",
+      "personaB_position": "${profileB.name}'s position",
+      "intensity": 8,
+      "attackAngle_A": "How ${profileA.name} would attack ${profileB.name} on this",
+      "attackAngle_B": "How ${profileB.name} would attack ${profileA.name} on this"
+    }
+  ],
+  "battlegroundTopic": "The single most explosive point of conflict",
+  "predictedFlashpoints": ["3-5 moments that could escalate the debate dramatically"]
+}
+
+RULES:
+- Find 3-5 irreconcilable points where NEITHER can back down without betraying their identity
+- intensity should be 7-10 (we want MAXIMUM conflict)
+- attackAngle must be PERSONAL and SAVAGE, not polite academic disagreement
+- predictedFlashpoints should identify moments where emotions might explode`;
+
+  try {
+    const result = await model.generateContent(prompt);
+    let text = result.response.text().trim();
+    if (text.startsWith('```')) {
+      text = text.replace(/^```(?:json)?\s*\n/, '').replace(/\n```\s*$/, '');
+    }
+    const analysis = JSON.parse(text) as ConflictAnalysis;
+    console.log(`[🎯 V82.0] Conflict analysis complete: ${analysis.irreconcilablePoints.length} points, battleground: ${analysis.battlegroundTopic}`);
+    return analysis;
+  } catch (err) {
+    console.error(`[🎯 V82.0] Conflict analysis failed:`, err);
+    return {
+      irreconcilablePoints: [{
+        topic,
+        personaA_position: `${profileA.name}의 입장`,
+        personaB_position: `${profileB.name}의 입장`,
+        intensity: 8,
+        attackAngle_A: `${profileB.name}는 기본도 모르네`,
+        attackAngle_B: `${profileA.name}는 현실을 모르네`
+      }],
+      battlegroundTopic: topic,
+      predictedFlashpoints: ['초반 대립', '증거 제시 시점', '결론 도출']
+    };
+  }
+}
+
+/**
+ * 🛡️ V82.0: Self-Critic - 셀프 비평 검증
+ * 생성된 대사가 페르소나 일관성을 유지하는지 검증
+ */
+export async function selfCriticValidation(
+  message: string,
+  profile: PersonaProfile,
+  opponentProfile: PersonaProfile,
+  language: 'ko' | 'en' | 'ja' = 'ko'
+): Promise<SelfCriticResult> {
+  console.log(`[🛡️ V82.0] Self-Critic validation for ${profile.name}: "${message.slice(0, 50)}..."`);
+  
+  const model = genAI.getGenerativeModel({
+    model: 'gemini-2.0-flash',
+    generationConfig: {
+      temperature: 0.3,
+      maxOutputTokens: 1024,
+      responseMimeType: 'application/json'
+    }
+  });
+  
+  const prompt = `You are a "Self-Critic" validator. Check if this debate message maintains persona integrity.
+
+SPEAKER: ${profile.name} (${profile.title})
+SPEAKER'S CORE BELIEFS: ${JSON.stringify(profile.beliefs.core)}
+SPEAKER'S FORBIDDEN LOGIC: ${JSON.stringify(profile.forbiddenLogic)}
+OPPONENT: ${opponentProfile.name}
+
+MESSAGE TO VALIDATE:
+"${message}"
+
+OUTPUT LANGUAGE: ${language}
+
+Return ONLY valid JSON:
+{
+  "passed": true/false,
+  "violations": [
+    {
+      "type": "persuaded | forbidden_logic | out_of_character | too_weak",
+      "description": "What exactly is wrong",
+      "severity": "critical | warning"
+    }
+  ],
+  "suggestion": "If failed, how to fix it (make it more aggressive/in-character)"
+}
+
+VALIDATION RULES:
+1. "persuaded" - Speaker seems to AGREE with opponent or acknowledge their point has merit
+2. "forbidden_logic" - Speaker used an argument from their forbidden list
+3. "out_of_character" - Speaker's tone doesn't match their persona (too polite, too weak, etc.)
+4. "too_weak" - The attack is not savage enough, sounds like academic discussion
+
+CRITICAL = must regenerate, WARNING = can pass but could be improved`;
+
+  try {
+    const result = await model.generateContent(prompt);
+    let text = result.response.text().trim();
+    if (text.startsWith('```')) {
+      text = text.replace(/^```(?:json)?\s*\n/, '').replace(/\n```\s*$/, '');
+    }
+    const validation = JSON.parse(text) as SelfCriticResult;
+    console.log(`[🛡️ V82.0] Self-Critic result: passed=${validation.passed}, violations=${validation.violations.length}`);
+    return validation;
+  } catch (err) {
+    console.error(`[🛡️ V82.0] Self-Critic validation failed:`, err);
+    return { passed: true, violations: [], suggestion: '' };
+  }
+}
+
+/**
+ * 🔥 V82.0: Ultimate Debate Turn Generator
+ * 대립점 방어 기반 대사 생성 + Self-Critic 재생성
+ */
+export async function generateUltimateDebateTurn(
+  speaker: PersonaProfile,
+  opponent: PersonaProfile,
+  conflictAnalysis: ConflictAnalysis,
+  previousTurns: UltimateDebateTurn[],
+  targetConflictIndex: number = 0,
+  language: 'ko' | 'en' | 'ja' = 'ko',
+  maxRegenerations: number = 3
+): Promise<UltimateDebateTurn> {
+  const traceId = `TURN_${Date.now().toString(36)}`;
+  console.log(`[🔥 V82.0] Generating turn for ${speaker.name} (target conflict: ${targetConflictIndex})`);
+  
+  const targetConflict = conflictAnalysis.irreconcilablePoints[targetConflictIndex] || conflictAnalysis.irreconcilablePoints[0];
+  const isAttacker = previousTurns.length % 2 === 0; // Alternate attacker/defender
+  
+  const attackAngle = speaker.name === conflictAnalysis.irreconcilablePoints[0]?.personaA_position?.split('의')[0]
+    ? targetConflict.attackAngle_A
+    : targetConflict.attackAngle_B;
+  
+  const previousContext = previousTurns.slice(-4).map(t => `${t.speakerName}: ${t.message}`).join('\n');
+  
+  const model = genAI.getGenerativeModel({
+    model: 'gemini-2.0-flash',
+    generationConfig: {
+      temperature: 0.9,
+      maxOutputTokens: 512,
+      responseMimeType: 'application/json'
+    }
+  });
+  
+  const generateMessage = async (): Promise<string> => {
+    const prompt = `Generate a debate turn for "${speaker.name}" defending their position and attacking "${opponent.name}".
+
+SPEAKER PROFILE:
+- Name: ${speaker.name}
+- Core Beliefs: ${JSON.stringify(speaker.beliefs.core)}
+- Catchphrases: ${JSON.stringify(speaker.speakingStyle.catchphrases)}
+- Attack Patterns: ${JSON.stringify(speaker.speakingStyle.attackPatterns)}
+- Tone: ${speaker.speakingStyle.tone}
+
+OPPONENT: ${opponent.name}
+OPPONENT FORBIDDEN (things they can't admit): ${JSON.stringify(opponent.forbiddenLogic.concessions)}
+
+CURRENT CONFLICT POINT:
+- Topic: ${targetConflict.topic}
+- Your Position: ${speaker.name === conflictAnalysis.irreconcilablePoints[0]?.personaA_position?.split('의')[0] ? targetConflict.personaA_position : targetConflict.personaB_position}
+- Attack Angle: ${attackAngle}
+
+PREVIOUS DIALOGUE:
+${previousContext || '(First turn - open strong!)'}
+
+OUTPUT LANGUAGE: ${language}
+
+Return ONLY valid JSON:
+{
+  "message": "MAX 2 sentences! SAVAGE attack defending your position! Use catchphrases!",
+  "intent": "attack | defend | counter | provoke | evidence"
+}
+
+RULES:
+- DEFEND your conflict position with passion
+- ATTACK opponent's weak point (their forbidden concessions)
+- Use your catchphrases and speaking patterns
+- MAX 2 sentences, be BRUTAL, no politeness
+- If opponent just spoke, COUNTER their specific point`;
+
+    const result = await model.generateContent(prompt);
+    let text = result.response.text().trim();
+    if (text.startsWith('```')) {
+      text = text.replace(/^```(?:json)?\s*\n/, '').replace(/\n```\s*$/, '');
+    }
+    const parsed = JSON.parse(text);
+    return parsed.message;
+  };
+  
+  let message = '';
+  let regenerationCount = 0;
+  let selfCriticPassed = false;
+  
+  // Generate with Self-Critic loop
+  while (!selfCriticPassed && regenerationCount < maxRegenerations) {
+    message = await generateMessage();
+    
+    const criticResult = await selfCriticValidation(message, speaker, opponent, language);
+    
+    if (criticResult.passed) {
+      selfCriticPassed = true;
+      console.log(`[🔥 V82.0] Turn passed Self-Critic on attempt ${regenerationCount + 1}`);
+    } else {
+      regenerationCount++;
+      const criticalViolations = criticResult.violations.filter(v => v.severity === 'critical');
+      if (criticalViolations.length > 0) {
+        console.log(`[🔥 V82.0] Regenerating (attempt ${regenerationCount}): ${criticalViolations.map(v => v.type).join(', ')}`);
+      } else {
+        // Only warnings, can pass
+        selfCriticPassed = true;
+        console.log(`[🔥 V82.0] Passing with warnings on attempt ${regenerationCount + 1}`);
+      }
+    }
+  }
+  
+  if (!selfCriticPassed) {
+    console.log(`[🔥 V82.0] Max regenerations reached, using last attempt`);
+  }
+  
+  return {
+    speakerId: speaker.id,
+    speakerName: speaker.name,
+    message,
+    intent: 'attack',
+    targetConflictPoint: targetConflict.topic,
+    selfCriticPassed,
+    regenerationCount
+  };
+}
+
+/**
+ * 🔥 V82.0: Ultimate Debate Session
+ * 완전한 끝장 토론 세션 생성 (N턴)
+ */
+export async function runUltimateDebate(
+  topic: string,
+  personaAInfo: { name: string; title: string },
+  personaBInfo: { name: string; title: string },
+  totalTurns: number = 8,
+  language: 'ko' | 'en' | 'ja' = 'ko'
+): Promise<{
+  profileA: PersonaProfile;
+  profileB: PersonaProfile;
+  conflictAnalysis: ConflictAnalysis;
+  turns: UltimateDebateTurn[];
+  stats: { totalRegenerations: number; avgRegenerationsPerTurn: number };
+}> {
+  console.log(`[🔥 V82.0] Starting Ultimate Debate: ${personaAInfo.name} vs ${personaBInfo.name} on "${topic}"`);
+  
+  // Step 1: Generate Persona Profiles
+  const [profileA, profileB] = await Promise.all([
+    generatePersonaProfile(personaAInfo.name, personaAInfo.title, topic, language),
+    generatePersonaProfile(personaBInfo.name, personaBInfo.title, topic, language)
+  ]);
+  
+  // Step 2: Analyze Conflicts
+  const conflictAnalysis = await analyzeConflicts(profileA, profileB, topic, language);
+  
+  // Step 3: Generate Debate Turns
+  const turns: UltimateDebateTurn[] = [];
+  let totalRegenerations = 0;
+  
+  for (let i = 0; i < totalTurns; i++) {
+    const isPersonaA = i % 2 === 0;
+    const speaker = isPersonaA ? profileA : profileB;
+    const opponent = isPersonaA ? profileB : profileA;
+    
+    // Rotate through conflict points
+    const conflictIndex = Math.floor(i / 2) % conflictAnalysis.irreconcilablePoints.length;
+    
+    const turn = await generateUltimateDebateTurn(
+      speaker,
+      opponent,
+      conflictAnalysis,
+      turns,
+      conflictIndex,
+      language
+    );
+    
+    turns.push(turn);
+    totalRegenerations += turn.regenerationCount;
+    
+    console.log(`[🔥 V82.0] Turn ${i + 1}/${totalTurns}: ${speaker.name} (regens: ${turn.regenerationCount})`);
+  }
+  
+  const stats = {
+    totalRegenerations,
+    avgRegenerationsPerTurn: totalRegenerations / totalTurns
+  };
+  
+  console.log(`[🔥 V82.0] Ultimate Debate complete: ${turns.length} turns, ${totalRegenerations} total regenerations`);
+  
+  return { profileA, profileB, conflictAnalysis, turns, stats };
+}
+
 export default {
   generateSummonDebate,
   getStrategicQuestion,
@@ -4388,4 +4896,10 @@ export default {
   applyWatchModePipeline,
   attachHumanTimingPlan,
   postProcessWatchMode,
+  // V82.0 Ultimate Debate Engine exports
+  generatePersonaProfile,
+  analyzeConflicts,
+  selfCriticValidation,
+  generateUltimateDebateTurn,
+  runUltimateDebate,
 };
