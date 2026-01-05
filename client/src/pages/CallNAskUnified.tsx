@@ -7492,6 +7492,28 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
             {/* 🎯 Step 213: Current NODE 박스 제거됨 - 데스크탑 상단 바에 법적 고지 통합 */}
             
+            {/* 🎯 V87.7: anchorTeaser 카드를 메시지 리스트 앞에 한 번만 렌더링 (사용자 질문 위치 보존) */}
+            {anchorTeaser && displayedMessages.length > 0 && (
+              <div 
+                className="w-full my-4 p-5 bg-gradient-to-r from-slate-900/60 to-slate-800/40 border-l-4 border-emerald-500 rounded-r-lg"
+                data-testid="anchor-teaser-card-top"
+              >
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="text-sm font-medium text-emerald-400">
+                    {countryConfig.languageCode === 'ko' ? '📋 논쟁 배경' : '📋 Discussion Background'}
+                  </span>
+                  {isSimulation && (
+                    <span className="text-xs px-2 py-0.5 bg-amber-500/20 text-amber-400 rounded-full">
+                      {countryConfig.languageCode === 'ko' ? '🎭 AI 시뮬레이션' : '🎭 AI Simulation'}
+                    </span>
+                  )}
+                </div>
+                <div className="text-[15px] leading-relaxed text-slate-200 whitespace-pre-line">
+                  {anchorTeaser}
+                </div>
+              </div>
+            )}
+            
             {/* 🎯 Step 225: Objective Summary 카드는 메시지 리스트 내에서 렌더링됨 (첫 번째 AI 응답 전에) */}
             
             {/* 🎯 Step 208-INLINE: 인라인 Reply 블록은 타겟 메시지 바로 다음에 렌더링됨 (아래 참조) */}
@@ -7686,30 +7708,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 return null;
               }
               
-              // 🎯 V10.1: anchorTeaser 카드 - 논쟁 배경 설명 (최상단 렌더링)
-              // 🔧 FIX: objectiveSummary 유무와 독립적으로 anchorTeaser만 있으면 표시
-              const shouldShowAnchorTeaser = msgIndex === firstAiMessageIndex && anchorTeaser;
-              const anchorTeaserCard = shouldShowAnchorTeaser ? (
-                <div 
-                  key="anchor-teaser-inline"
-                  className="w-full my-4 p-5 bg-gradient-to-r from-slate-900/60 to-slate-800/40 border-l-4 border-emerald-500 rounded-r-lg"
-                  data-testid="anchor-teaser-card-inline"
-                >
-                  <div className="flex items-center gap-2 mb-3">
-                    <span className="text-sm font-medium text-emerald-400">
-                      {countryConfig.languageCode === 'ko' ? '📋 논쟁 배경' : '📋 Discussion Background'}
-                    </span>
-                    {isSimulation && (
-                      <span className="text-xs px-2 py-0.5 bg-amber-500/20 text-amber-400 rounded-full">
-                        {countryConfig.languageCode === 'ko' ? '🎭 AI 시뮬레이션' : '🎭 AI Simulation'}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[15px] leading-relaxed text-slate-200 whitespace-pre-line">
-                    {anchorTeaser}
-                  </div>
-                </div>
-              ) : null;
+              // 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 (7498-7518 라인)
               
               // 🎯 Step 225 Fix: 요약 카드 - 전체 폭 카드 디자인 (border-l-4)
               const summaryCard = shouldShowSummaryHere ? (
@@ -7844,8 +7843,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               
               return (
                 <Fragment key={`${message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}>
-                {/* 🎯 V10.1: 첫 번째 AI 메시지 앞에 anchorTeaser (논쟁 배경) 렌더링 */}
-                {anchorTeaserCard}
+                {/* 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 */}
                 {/* 🎯 Step 225: 첫 번째 AI 메시지 앞에 요약 카드 인라인 렌더링 */}
                 {summaryCard}
                 <div
