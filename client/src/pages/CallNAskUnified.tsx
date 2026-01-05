@@ -639,11 +639,20 @@ const getInferredTranslations = (languageCode: string) => {
   return INFERRED_TRANSLATIONS[languageCode] || INFERRED_TRANSLATIONS['en'];
 };
 
+// 🎯 V86.0: AI 추론 근거 참조 타입 (서버에서 주입)
+interface TurnReference {
+  id: number;
+  title: string;
+  url: string;
+  source?: string;
+}
+
 interface InferredBadgeProps {
   onShowDisclaimer: () => void;
   languageCode?: string;
   sources?: SourceChunk[];  // 🔧 AI 추론에 사용된 검색 소스
   referenceSources?: number[];  // 🎯 V10.3: 해당 추론에 참조된 소스 번호 [1,3,5]
+  references?: TurnReference[];  // 🎯 V86.0: 서버에서 주입된 AI 추론 근거
 }
 
 // 도메인명 추출 헬퍼
@@ -656,7 +665,7 @@ const extractDomain = (url: string): string => {
   }
 };
 
-const InferredBadge = ({ onShowDisclaimer, languageCode = 'en', sources = [], referenceSources = [] }: InferredBadgeProps) => {
+const InferredBadge = ({ onShowDisclaimer, languageCode = 'en', sources = [], referenceSources = [], references = [] }: InferredBadgeProps) => {
   const [showTooltip, setShowTooltip] = useState(false);
   const it = getInferredTranslations(languageCode);
   
@@ -665,11 +674,19 @@ const InferredBadge = ({ onShowDisclaimer, languageCode = 'en', sources = [], re
                       languageCode === 'ja' ? '参考資料' : 
                       languageCode === 'zh' ? '参考资料' : 'Sources';
   
+  // 🎯 V86.0: 근거 자료 라벨 (다국어)
+  const evidenceLabel = languageCode === 'ko' ? 'AI 추론 근거' : 
+                        languageCode === 'ja' ? 'AI推論の根拠' : 
+                        languageCode === 'zh' ? 'AI推断依据' : 'Evidence';
+  
   // 🎯 V10.3: 참조 소스 표시 텍스트
   const hasReferenceSources = referenceSources && referenceSources.length > 0;
   const referenceText = hasReferenceSources 
     ? `[${referenceSources.join(',')}]` 
     : '';
+  
+  // 🎯 V86.0: 서버에서 주입된 references 우선 사용
+  const hasReferences = references && references.length > 0;
   
   return (
     <Popover open={showTooltip} onOpenChange={setShowTooltip}>
@@ -709,8 +726,50 @@ const InferredBadge = ({ onShowDisclaimer, languageCode = 'en', sources = [], re
             </div>
           </div>
           
-          {/* 🔧 참고 자료 목록 */}
-          {sources.length > 0 && (
+          {/* 🎯 V86.0: AI 추론 근거 목록 (서버에서 주입된 references 우선) */}
+          {hasReferences && (
+            <div className="border-t border-slate-700 pt-2">
+              <p className="text-[10px] font-medium text-cyan-400 uppercase tracking-wide mb-2">
+                🔗 {evidenceLabel} ({references.length})
+              </p>
+              <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                {references.slice(0, 5).map((ref, idx) => (
+                  <a
+                    key={`ref-${ref.id}-${idx}`}
+                    href={ref.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block p-2 bg-slate-700/50 rounded hover:bg-slate-700 transition-colors group"
+                    data-testid={`reference-source-${idx}`}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-start gap-2">
+                      <span className="flex-shrink-0 w-5 h-5 bg-cyan-500/20 rounded text-[10px] font-medium text-cyan-400 flex items-center justify-center">
+                        [{idx + 1}]
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[11px] font-medium text-slate-200 truncate group-hover:text-cyan-300 transition-colors">
+                          {ref.title}
+                        </p>
+                        <p className="text-[10px] text-slate-500 truncate">
+                          {ref.source || extractDomain(ref.url)}
+                        </p>
+                      </div>
+                      <ExternalLink className="w-3 h-3 text-slate-500 group-hover:text-cyan-400 flex-shrink-0" />
+                    </div>
+                  </a>
+                ))}
+              </div>
+              {references.length > 5 && (
+                <p className="text-[10px] text-slate-500 text-center mt-1">
+                  +{references.length - 5} more
+                </p>
+              )}
+            </div>
+          )}
+          
+          {/* 🔧 참고 자료 목록 (fallback - references가 없을 때만) */}
+          {!hasReferences && sources.length > 0 && (
             <div className="border-t border-slate-700 pt-2">
               <p className="text-[10px] font-medium text-slate-500 uppercase tracking-wide mb-2">
                 📚 {sourceLabel} ({sources.length})

@@ -85,12 +85,21 @@ export interface StateDelta {
   frameShift: 'none' | 'privacy' | 'fan-rights' | 'pr-crisis' | 'legal-risk' | 'timeline';
 }
 
+// 🎯 V86.0: AI 추론 근거 참조 타입
+export interface TurnReference {
+  id: number;           // FullCatalog ID
+  title: string;        // 원본 제목
+  url: string;          // 원본 URL
+  source?: string;      // 출처명 (도메인)
+}
+
 export interface WatchModeTurn {
   i: number;
   speakerId: string;
   speakerLabel: string;
   text: string;
   linkedReceiptIds: number[];
+  references?: TurnReference[];  // 🎯 V86.0: 인용된 소스의 상세 정보
   act?: 1 | 2 | 3;
   beatType?: 'ignite' | 'frame-clash' | 'flip' | 'internal-split' | 'aftershock' | 'cliffhanger' | 'normal';
   stateDelta?: StateDelta;
@@ -210,6 +219,106 @@ export function getDomainTrustTier(domain: string): TrustTier {
   }
   
   return 'medium';
+}
+
+// ========== V86.0: NO-SEARCH EVIDENCE MAPPING ==========
+/**
+ * 🎯 V86.0: 스팸 도메인 블랙리스트 (references에서 제외)
+ * sun33.*, apk*, 토렌트 등 신뢰도 낮은 도메인
+ */
+const SPAM_DOMAIN_PATTERNS_FOR_REFERENCES: RegExp[] = [
+  /sun33\./i,
+  /aptoide\./i,
+  /apkpure\./i,
+  /apkmirror\./i,
+  /apk-dl\./i,
+  /modapk\./i,
+  /happymod\./i,
+  /uptodown\./i,
+  /softonic\./i,
+  /filehippo\./i,
+  /torrent/i,
+  /piratebay/i,
+  /1337x\./i,
+  /fmkorea\./i,
+  /theqoo\./i,
+  /instiz\./i,
+  /ruliweb\./i
+];
+
+/**
+ * 🎯 V86.0: 도메인이 스팸인지 확인 (호스트네임만 검사 - V82.6 가이드라인 준수)
+ */
+function isSpamDomainForReferences(url: string): boolean {
+  if (!url) return true;
+  
+  // 호스트네임만 추출해서 검사 (경로의 'torrent' 등은 통과)
+  const hostname = extractDomainFromUrl(url);
+  if (!hostname) return true;
+  
+  return SPAM_DOMAIN_PATTERNS_FOR_REFERENCES.some(p => p.test(hostname));
+}
+
+/**
+ * 🎯 V86.0: URL에서 도메인 추출
+ */
+function extractDomainFromUrl(url: string): string {
+  try {
+    const hostname = new URL(url).hostname;
+    return hostname.replace(/^www\./, '').replace(/^m\./, '');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 🎯 V86.0: linkedReceiptIds와 FullCatalog를 매핑하여 TurnReference 배열 생성
+ * 스팸 도메인은 자동으로 필터링됨
+ */
+export function mapReferencesFromCatalog(
+  linkedReceiptIds: number[],
+  fullCatalog: FullCatalogItem[]
+): TurnReference[] {
+  if (!linkedReceiptIds || linkedReceiptIds.length === 0) {
+    return [];
+  }
+
+  const references: TurnReference[] = [];
+  const catalogMap = new Map(fullCatalog.map(item => [item.id, item]));
+
+  for (const id of linkedReceiptIds) {
+    const item = catalogMap.get(id);
+    if (!item) continue;
+
+    // 스팸 도메인 필터링
+    if (isSpamDomainForReferences(item.link)) {
+      console.log(`[V86.0] Spam domain filtered from references: ${item.link}`);
+      continue;
+    }
+
+    references.push({
+      id: item.id,
+      title: item.title || '(제목 없음)',
+      url: item.link,
+      source: item.source || item.displayLink || extractDomainFromUrl(item.link)
+    });
+  }
+
+  return references;
+}
+
+/**
+ * 🎯 V86.0: 모든 턴에 references 필드 자동 매핑
+ * Watch 스크립트 생성 후 호출하여 references 주입
+ */
+export function injectReferencesToTurns(
+  turns: WatchModeTurn[],
+  fullCatalog: FullCatalogItem[]
+): WatchModeTurn[] {
+  return turns.map(turn => ({
+    ...turn,
+    references: mapReferencesFromCatalog(turn.linkedReceiptIds, fullCatalog)
+  }));
 }
 
 /**

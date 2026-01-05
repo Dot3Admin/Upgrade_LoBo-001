@@ -6973,7 +6973,7 @@ export async function setupDocumentFix(app: Express) {
                   console.log(`[V80.1_SCRIPT_LABEL_EXTRACT] scriptLabels=${Object.keys(scriptLabelMap).length} samples=[${Object.entries(scriptLabelMap).slice(0, 3).map(([k,v]) => `${k}:${v}`).join(', ')}]`);
                   
                   // 🎯 딜레이 비활성화 플래그 적용 (모든 턴)
-                  const { applyWatchDelay, WATCH_DELAY_DISABLED } = await import('./search/watchModeGenerator');
+                  const { applyWatchDelay, WATCH_DELAY_DISABLED, injectReferencesToTurns } = await import('./search/watchModeGenerator');
                   
                   // 🎯 V80.2: speakerLabel 최종 검증 - perspectives 풀네임 우선, 스크립트 폴백
                   // 대화방 표시에서는 풀네임(perspectives)을 사용하고, 메시지 내용에서는 LLM이 자연스럽게 축약 사용
@@ -7004,7 +7004,11 @@ export async function setupDocumentFix(app: Express) {
                   }
                   console.log(`[V80.2_UNIFIED_LABEL_MAP] scriptLabels=${Object.keys(scriptLabelMap).length} perspectives=${watchPerspectives.length} finalMapSize=${Object.keys(speakerIdToLabelMap).length}`);
                   
-                  const finalTurns = rawFinalTurns.map((t: any) => {
+                  // 🎯 V86.0: references 필드 주입 (AI 추론 근거)
+                  const turnsWithReferences = injectReferencesToTurns(rawFinalTurns, watchFullCatalog);
+                  console.log(`[V86.0] References injected: ${turnsWithReferences.filter((t: any) => t.references?.length > 0).length}/${turnsWithReferences.length} turns have references`);
+                  
+                  const finalTurns = turnsWithReferences.map((t: any) => {
                     // 🎯 V80.1: speakerLabel 또는 speakerName 사용
                     let correctedLabel = t.speakerLabel || t.speakerName || '';
                     const speakerId = t.speakerId || '';
@@ -9497,7 +9501,7 @@ export async function setupDocumentFix(app: Express) {
                   console.log(`[V80.1_SCRIPT_LABEL_EXTRACT] (VERDICT v2) scriptLabels=${Object.keys(scriptLabelMapV2).length} samples=[${Object.entries(scriptLabelMapV2).slice(0, 3).map(([k,v]) => `${k}:${v}`).join(', ')}]`);
                   
                   // 🎯 딜레이 비활성화 플래그 적용 (VERDICT v2)
-                  const { applyWatchDelay, WATCH_DELAY_DISABLED } = await import('./search/watchModeGenerator');
+                  const { applyWatchDelay, WATCH_DELAY_DISABLED, injectReferencesToTurns } = await import('./search/watchModeGenerator');
                   
                   // 🎯 V80.2: speakerLabel 최종 검증 - perspectives 풀네임 우선, 스크립트 폴백 (VERDICT v2)
                   // 대화방 표시에서는 풀네임(perspectives)을 사용하고, 메시지 내용에서는 LLM이 자연스럽게 축약 사용
@@ -9528,7 +9532,11 @@ export async function setupDocumentFix(app: Express) {
                   }
                   console.log(`[V80.2_UNIFIED_LABEL_MAP] (VERDICT v2) scriptLabels=${Object.keys(scriptLabelMapV2).length} perspectives=${watchPerspectives.length} finalMapSize=${Object.keys(speakerIdToLabelMap).length}`);
                   
-                  const finalTurns = rawFinalTurnsV2.map((t: any) => {
+                  // 🎯 V86.0: references 필드 주입 (AI 추론 근거) - VERDICT v2
+                  const turnsWithReferencesV2 = injectReferencesToTurns(rawFinalTurnsV2, watchFullCatalog);
+                  console.log(`[V86.0] (VERDICT v2) References injected: ${turnsWithReferencesV2.filter((t: any) => t.references?.length > 0).length}/${turnsWithReferencesV2.length} turns have references`);
+                  
+                  const finalTurns = turnsWithReferencesV2.map((t: any) => {
                     // 🎯 V80.1: speakerLabel 또는 speakerName 사용
                     let correctedLabel = t.speakerLabel || t.speakerName || '';
                     const speakerId = t.speakerId || '';
