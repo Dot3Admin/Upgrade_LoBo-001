@@ -17,6 +17,7 @@
 
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
 import crypto from 'crypto';
+import { suggestFamousExperts, EnrichedPerson } from './entityHarvest';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -2769,15 +2770,56 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
         console.log(`[🎯 V80.5 IDENTITY_FIRST] 복구된 실명 인물: [${toAddFromRecovered.map(e => e.shortName).join(', ')}]`);
       }
       
-      // Step 2: 그래도 5명 미만이면 주제에 맞는 보조 역할 추가
-      const stillNeeded = Math.max(0, MIN_SPEAKERS_FOR_DEPTH - speakerList.length);
-      if (stillNeeded > 0) {
+      // Step 2: LLM으로 실명 전문가 제안 (suggestFamousExperts)
+      const stillNeededAfterRecover = Math.max(0, MIN_SPEAKERS_FOR_DEPTH - speakerList.length);
+      if (stillNeededAfterRecover > 0) {
+        try {
+          // 현재 화자 목록을 EnrichedPerson 형태로 변환
+          const existingAsEnriched: EnrichedPerson[] = speakerList.map(s => ({
+            name: s.shortName,
+            title: s.role || '',
+            source: 'harvest' as const,
+            confidence: 0.8
+          }));
+          
+          const suggestedExperts = await suggestFamousExperts(
+            input.question,
+            existingAsEnriched,
+            MIN_SPEAKERS_FOR_DEPTH,
+            (locale as 'ko' | 'en' | 'ja') || 'ko'
+          );
+          
+          if (suggestedExperts.length > 0) {
+            const expertsToAdd = suggestedExperts.slice(0, stillNeededAfterRecover).map(expert => ({
+              id: expert.name.replace(/\s+/g, '_'),
+              label: `${expert.name} (${expert.title})`,
+              shortName: expert.name,
+              role: expert.title,
+              basis: `LLM 제안 전문가: ${expert.title}`,
+              linkedReceiptIds: [] as number[],
+              isExpert: true,
+              entranceTrigger: null as string | null,
+              mission: null as string | null
+            }));
+            speakerList = [...speakerList, ...expertsToAdd];
+            
+            console.log(`[🎯 V80.5 LLM_EXPERTS] TRACE=${traceId} suggested=${expertsToAdd.length} total=${speakerList.length}`);
+            console.log(`[🎯 V80.5 LLM_EXPERTS] LLM 제안 실명 전문가: [${expertsToAdd.map(e => `${e.shortName}(${e.role})`).join(', ')}]`);
+          }
+        } catch (llmError) {
+          console.log(`[🎯 V80.5 LLM_EXPERTS] TRACE=${traceId} LLM 호출 실패, fallback 진행:`, llmError);
+        }
+      }
+      
+      // Step 3: 그래도 5명 미만이면 주제에 맞는 보조 역할 추가 (최후의 fallback)
+      const stillNeededFinal = Math.max(0, MIN_SPEAKERS_FOR_DEPTH - speakerList.length);
+      if (stillNeededFinal > 0) {
         const topic = detectTopicContext(input.question, input.fullCatalog);
-        const contextSupporters = generateContextAwareSupporters(topic, stillNeeded, input.question);
+        const contextSupporters = generateContextAwareSupporters(topic, stillNeededFinal, input.question);
         speakerList = [...speakerList, ...contextSupporters];
         
-        console.log(`[🎯 V80.5 CONTEXT_AWARE] TRACE=${traceId} topic=${topic} added=${contextSupporters.length} total=${speakerList.length}`);
-        console.log(`[🎯 V80.5 CONTEXT_AWARE] 주제 맞춤 조연: [${contextSupporters.map(e => e.shortName).join(', ')}]`);
+        console.log(`[🎯 V80.5 CONTEXT_FALLBACK] TRACE=${traceId} topic=${topic} added=${contextSupporters.length} total=${speakerList.length}`);
+        console.log(`[🎯 V80.5 CONTEXT_FALLBACK] 주제 맞춤 조연: [${contextSupporters.map(e => e.shortName).join(', ')}]`);
       }
     }
   }
