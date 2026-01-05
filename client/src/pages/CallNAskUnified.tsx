@@ -8420,15 +8420,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             });
             })()}
 
-            {/* 🎯 V81.9: 표준 챗봇 타이핑 인디케이터 - 오른쪽 배치 (사용자 요청에 따른 AI 응답 대기) */}
+            {/* 🎯 V87.6: 표준 챗봇 타이핑 인디케이터 - 왼쪽 배치 (AI 응답이 올 자리) */}
             {/* isWaitingForResponse 또는 expandingSpeaker가 있으면 즉시 표시 */}
             {(isWaitingForResponse || expandingSpeaker) && (
-              <div className="flex justify-end">
-                <div className="bg-teal-600/60 rounded-2xl px-4 py-3">
+              <div className="flex justify-start">
+                <div className="bg-slate-700/60 rounded-2xl px-4 py-3">
                   <div className="flex gap-1">
-                    <div className="w-2 h-2 bg-white rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
-                    <div className="w-2 h-2 bg-white rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
-                    <div className="w-2 h-2 bg-white rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
+                    <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
+                    <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
+                    <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
                   </div>
                 </div>
               </div>
