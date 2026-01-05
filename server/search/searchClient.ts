@@ -10459,6 +10459,35 @@ export async function generateExpandedSpeakerResponse(
   
   console.log(`[🎭 EXPAND SPEAKER] ${speakerName} (${speakerTitle}) - hasSpokenBefore: ${hasSpokenBefore}, isFirstAppearance: ${isFirstAppearance}, requiresEvidence: ${requiresEvidence}`);
   
+  // 🎯 V81.9: 대화 컨텍스트에서 언어 감지
+  const detectLanguage = (text: string): 'ko' | 'en' | 'ja' => {
+    if (!text) return 'ko';
+    // 한글 문자 비율 체크
+    const koreanChars = text.match(/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/g) || [];
+    // 일본어 문자 비율 체크
+    const japaneseChars = text.match(/[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAF]/g) || [];
+    const totalChars = text.replace(/\s/g, '').length;
+    
+    if (totalChars === 0) return 'ko';
+    
+    const koreanRatio = koreanChars.length / totalChars;
+    const japaneseRatio = japaneseChars.length / totalChars;
+    
+    if (koreanRatio > 0.1) return 'ko';
+    if (japaneseRatio > 0.1) return 'ja';
+    return 'en';
+  };
+  
+  const detectedLang = detectLanguage(previousContext || originalQuestion);
+  console.log(`[🎯 V81.9 LANGUAGE] Detected language: ${detectedLang} from context`);
+  
+  // 언어별 강제 지시
+  const languageInstruction = detectedLang === 'ko'
+    ? `🚨 LANGUAGE LOCK: 한국어로만 응답하세요! 영어 문장 사용 금지! 한국인 인물은 반드시 한국어로만 말해야 합니다.`
+    : detectedLang === 'ja'
+    ? `🚨 LANGUAGE LOCK: 日本語のみで応答してください！英語の文章は禁止！日本人は必ず日本語で話してください。`
+    : `🚨 LANGUAGE LOCK: Respond in English only! Non-English characters allowed only for names.`;
+  
   // 🎯 Step 77: 증거 없어도 Inference Mode로 fallback (SUMMON_FAILED 제거)
   let useInferenceMode = false;
   const hasValidEvidence = evidenceContext && evidenceContext.trim().length > 50;
@@ -10526,6 +10555,9 @@ MANDATORY TONE RULES FOR INFERENCE MODE:
   const systemPrompt = `You are a character simulation engine generating ${isFirstAppearance ? 'a SELF-INTRODUCTION' : useInferenceMode ? 'an INFERRED response' : 'additional dialogue'} for "${speakerName}" (${speakerTitle}).
 
 📅 CURRENT DATE: ${currentDateKorean}
+
+${languageInstruction}
+
 ${inferenceInstructions}
 🎭 CHARACTER CONTEXT:
 ${speakerContext}
