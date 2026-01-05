@@ -4858,7 +4858,20 @@ RULES:
 4. 🤖 AI META-TALK - 시스템 개입 암시 금지:
    ❌ "중요한 근거가 빠졌네요", "데이터를 보면", "객관적으로 보면"
    ❌ "둘 다 일리가 있어요", "양쪽 다 맞아요"
-   ✅ 직접 팩트를 "내 주장"처럼 말하라! 분석가처럼 말하지 마라!`;
+   ✅ 직접 팩트를 "내 주장"처럼 말하라! 분석가처럼 말하지 마라!
+
+5. 📝 NEGATIVE PROMPT - 불필요한 서두 문구 금지:
+   ❌ "제 입장에서 보면요", "다시 말하면", "정리하자면", "요약하면"
+   ❌ "제가 보기에는", "저는 생각하기에", "말씀드리자면"
+   ❌ "From my perspective", "In my view", "Let me summarize"
+   ✅ 바로 핵심 주장/공격으로 시작! 서론 없이 본론으로!
+
+6. 🏛️ STATESMAN TONE - 정치인/외교관은 품위있게:
+   - 바이든, 오바마, 외교관 → "동맹", "국제규범", "협력" 강조
+   - 강경 발언보다 원칙과 가치 중심으로 설득력 있게!
+   - 트럼프 → "거래", "미국 우선", "힘" 강조 (예외)
+   ✅ 인물의 실제 정치 성향/어조를 반영하라!`;
+
 
     const result = await model.generateContent(prompt);
     let text = result.response.text().trim();
@@ -4883,6 +4896,7 @@ RULES:
     unprofessional_tone_patterns: RegExp[];
     conversation_starters: string[];  // V82.5: 앵무새식 반복 방지
     ai_meta_talk: string[];           // V82.5: AI 메타 발언 금지
+    intro_phrases: string[];          // V82.6: 불필요한 서두 문구
   } = {
     // 비트코인 관련 - CZ, 마이클 세일러 등은 이런 말 금지
     bitcoin_negative: [
@@ -4958,6 +4972,19 @@ RULES:
       'the evidence shows', 'based on my analysis',
       // 일본어 메타 발언
       'データによると', '統計的に', '客観的に見ると'
+    ],
+    // 📝 V82.6: 불필요한 서두 문구 (Negative Prompt) - 대화 품질 저하 방지
+    intro_phrases: [
+      // 한국어 불필요한 서두
+      '제 입장에서 보면', '제 입장에서 보면요', '제가 보기에는', '저는 생각하기에',
+      '말씀드리자면', '정리하자면', '요약하면', '결론적으로',
+      '다시 말하면', '다시 말씀드리면', '간단히 말하면', '솔직히 말해서',
+      // 영어 불필요한 서두
+      'from my perspective', 'in my view', 'let me summarize', 'to summarize',
+      'in conclusion', 'to put it simply', 'honestly speaking', 'to be honest',
+      'as i see it', 'if i may say', 'in other words',
+      // 일본어 불필요한 서두
+      '私の立場から見ると', '私の意見では', 'まとめると', '結論として'
     ]
   };
   
@@ -5067,6 +5094,20 @@ RULES:
     for (const phrase of IDENTITY_SUICIDE_PATTERNS.ai_meta_talk) {
       if (lowerMsg.includes(phrase.toLowerCase())) {
         return { failed: true, matchedPhrase: `[AI META-TALK] Persona revealed AI nature: "${phrase}"` };
+      }
+    }
+    
+    // 9. 📝 V82.6: Intro Phrases Removal - 불필요한 서두 문구 금지 (문장 시작 부분에서만)
+    for (const phrase of IDENTITY_SUICIDE_PATTERNS.intro_phrases) {
+      const phraseLower = phrase.toLowerCase();
+      if (trimmedMsgLower.startsWith(phraseLower)) {
+        return { failed: true, matchedPhrase: `[UNNECESSARY INTRO] Message starts with: "${phrase}"` };
+      }
+      // 감탄사 뒤에 오는 경우도 체크
+      const afterInterjection = /^(아[,\s]+|아니[,\s]+|어[,\s]+|음[,\s]+|그[,\s]+|well[,\s]+|so[,\s]+|hmm[,\s]+)/i;
+      const introMatch = trimmedMsgLower.match(afterInterjection);
+      if (introMatch && trimmedMsgLower.substring(introMatch[0].length).startsWith(phraseLower)) {
+        return { failed: true, matchedPhrase: `[UNNECESSARY INTRO] After interjection: "${phrase}"` };
       }
     }
     

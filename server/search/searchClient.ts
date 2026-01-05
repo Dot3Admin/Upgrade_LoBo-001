@@ -1260,8 +1260,38 @@ export async function executeCustomSearchWithStart(
       /interpark\.com\/shop/i,    // 인터파크 쇼핑
     ];
     
+    // 🎯 V82.6: Hard Drop 도메인 블랙리스트 (신뢰도 극히 낮음 - 무조건 제외)
+    // 🛡️ 도메인 수준에서만 매칭하여 정상 URL (예: wikipedia.org/wiki/APK) 보호
+    const hardDropDomains = [
+      /^https?:\/\/[^\/]*sun33\.com/i,              // 저품질 콘텐츠 사이트
+      /^https?:\/\/[^\/]*aptoide\.com/i,            // 비공식 앱 스토어
+      /^https?:\/\/[^\/]*apkpure\.com/i,            // APK 다운로드 사이트
+      /^https?:\/\/[^\/]*apkmirror\.com/i,          // APK 미러 사이트
+      /^https?:\/\/[^\/]*apk-dl\.com/i,             // APK 다운로드 사이트
+      /^https?:\/\/[^\/]*getapk/i,                  // APK 다운로드 사이트
+      /^https?:\/\/[^\/]*modapk/i,                  // 모드 APK 사이트
+      /^https?:\/\/[^\/]*happymod\.com/i,           // 모드 앱 사이트
+      /^https?:\/\/[^\/]*uptodown\.com/i,           // 앱 다운로드 사이트
+      /^https?:\/\/[^\/]*softonic\.com/i,           // 소프트웨어 다운로드 (광고 과다)
+      /^https?:\/\/download\.cnet\.com/i,           // 다운로드 사이트
+      /^https?:\/\/[^\/]*filehippo\.com/i,          // 파일 다운로드 사이트
+      /^https?:\/\/[^\/]*softpedia\.com/i,          // 소프트웨어 사이트
+      /^https?:\/\/[^\/]*crackwatch/i,              // 불법 소프트웨어
+      /^https?:\/\/[^\/]*igg-games/i,               // 불법 게임
+      /^https?:\/\/[^\/]*fitgirl-repacks/i,         // 불법 게임
+      /^https?:\/\/[^\/]*torrent/i,                 // 토렌트 사이트 (도메인에 torrent 포함)
+      /^https?:\/\/[^\/]*piratebay/i,               // 해적 사이트
+      /^https?:\/\/[^\/]*1337x\./i,                 // 토렌트 사이트
+      /^https?:\/\/[^\/]*rarbg\./i,                 // 토렌트 사이트
+      /^https?:\/\/[^\/]*fmkorea\.com/i,            // 커뮤니티 (낮은 신뢰도)
+      /^https?:\/\/[^\/]*theqoo\.net/i,             // 커뮤니티 (낮은 신뢰도)
+      /^https?:\/\/[^\/]*instiz\.net/i,             // 커뮤니티 (낮은 신뢰도)
+      /^https?:\/\/[^\/]*ruliweb\.com/i,            // 게임 커뮤니티
+    ];
+    
     let step110Count = 0;
     let step111Count = 0;
+    let hardDropCount = 0;  // 🎯 V82.6: Hard Drop 도메인 필터링
     let step202Count = 0;  // 🔧 Step 202: 코드 저장소 필터링
     let step203Count = 0;  // 🔧 Step 203: 코드 스니펫 필터링
     
@@ -1272,6 +1302,12 @@ export async function executeCustomSearchWithStart(
       }
       if (step111SpamDomains.some(pattern => pattern.test(item.link))) {
         step111Count++;
+        return false;
+      }
+      // 🎯 V82.6: Hard Drop 도메인 - 무조건 제외
+      if (hardDropDomains.some(pattern => pattern.test(item.link))) {
+        hardDropCount++;
+        console.log(`[🚫 V82.6 HARD DROP] ${item.displayLink || item.link.substring(0, 50)}`);
         return false;
       }
       // 🔧 Step 202: 코드 저장소 도메인 필터링
@@ -1294,6 +1330,9 @@ export async function executeCustomSearchWithStart(
     }
     if (step111Count > 0) {
       console.log(`[🚫 Step 111] 스팸/쇼핑몰 ${step111Count}개 필터링됨`);
+    }
+    if (hardDropCount > 0) {
+      console.log(`[🚫 V82.6] Hard Drop 도메인 ${hardDropCount}개 무조건 제외됨`);
     }
     if (step202Count > 0) {
       console.log(`[🚫 Step 202] 코드 저장소 ${step202Count}개 필터링됨`);
