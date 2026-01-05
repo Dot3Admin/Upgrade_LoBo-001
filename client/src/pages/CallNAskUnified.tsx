@@ -5295,6 +5295,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [messages, isWaitingForResponse, groupChatId, sendMessageMutation.isPending, scenarioMutation.isPending, speakerChips.length, loadingSpeakers]);
 
+  // 🎯 V81.5: 사용자 선택/호출 메시지 생성 헬퍼 (오른쪽 말풍선으로 표시)
+  const addUserSelectionMessage = (speakerName: string, speakerTitle?: string, isDirectSummon: boolean = false) => {
+    const selectionMessage = {
+      id: Date.now() + Math.random(), // 고유 ID
+      content: isDirectSummon 
+        ? `📢 ${speakerName} 호출` 
+        : `👆 ${speakerName}${speakerTitle ? ` (${speakerTitle})` : ''} 선택`,
+      createdAt: new Date().toISOString(),
+      agentName: null,
+      agentId: null,
+      senderId: 'user-selection', // senderId가 있으면 isUser=true
+      senderName: null,
+      groupChatId: groupChatId,
+      sources: null,
+    };
+    setDisplayedMessages(prev => [...prev, selectionMessage as any]);
+  };
+
   // 🎯 Step 210: 스피커 칩 점진적 활성화 클릭 핸들러
   const handleSpeakerChipClick = async (speaker: RecommendedSpeaker) => {
     if (expandSpeakerMutation.isPending || searchingSpeaker) return;
@@ -5318,6 +5336,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 이미 활성화되었거나 카테고리가 있으면 기존 로직 실행
     if (speakerCategory || isAlreadyActivated) {
+      // 🎯 V81.5: 사용자 선택 메시지 추가 (오른쪽 말풍선)
+      addUserSelectionMessage(speaker.name, speaker.title, false);
+      
       setIsWaitingForResponse(true); isWaitingForResponseRef.current = true;
       userHasScrolledUpRef.current = false;
       firstResponseReceivedRef.current = false;
@@ -5334,6 +5355,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     if (newClickCount === 1) {
       // 첫 번째 클릭: 기존 자료로 답변 시도
       console.log(`[🎯 Step 210] First click on inactive speaker: ${speaker.name}, attempting response with existing data`);
+      // 🎯 V81.5: 사용자 선택 메시지 추가 (오른쪽 말풍선)
+      addUserSelectionMessage(speaker.name, speaker.title, false);
+      
       setIsWaitingForResponse(true); isWaitingForResponseRef.current = true;
       userHasScrolledUpRef.current = false;
       firstResponseReceivedRef.current = false;
@@ -5430,6 +5454,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     const { messageId, messageContent, characterName } = activeSummonDialMessage;
     
     console.log(`[🎯 Step 221] Summon dial persona selected: ${persona.name} for message ${messageId}`);
+    
+    // 🎯 V81.5: 사용자 선택 메시지 추가 (오른쪽 말풍선)
+    addUserSelectionMessage(persona.name, persona.title, false);
     
     // 다이얼 닫고 로딩 상태 시작 (로딩 오버레이는 summoningState로 표시)
     setActiveSummonDialMessage(null);
@@ -9358,6 +9385,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     }
                     summonInProgressRef.current = nameToSummon;
                     
+                    // 🎯 V81.5: 사용자 호출 메시지 추가 (오른쪽 말풍선)
+                    addUserSelectionMessage(nameToSummon, undefined, true);
+                    
                     // 🎯 V81.4: 즉시 로딩 상태 설정 (API 호출 전)
                     setIsWaitingForResponse(true);
                     isWaitingForResponseRef.current = true;
@@ -9435,6 +9465,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       return;
                     }
                     summonInProgressRef.current = nameToSummon;
+                    
+                    // 🎯 V81.5: 사용자 호출 메시지 추가 (오른쪽 말풍선)
+                    addUserSelectionMessage(nameToSummon, undefined, true);
                     
                     // 🎯 V81.4: 즉시 로딩 상태 설정 (API 호출 전)
                     setIsWaitingForResponse(true);
