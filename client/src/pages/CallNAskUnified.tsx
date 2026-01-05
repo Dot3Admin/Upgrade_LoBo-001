@@ -1176,6 +1176,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
   // 🎯 Step 206 Fix: 동기적 가드 ref (React 상태 업데이트 전 race condition 방지)
   const isWaitingForResponseRef = useRef(false);
+  // 🎯 V81.8: 4번째 AI 메시지 후 12초 지연 로딩 인디케이터
+  const [showDelayedLoading, setShowDelayedLoading] = useState(false);
+  const delayedLoadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAiMessageCountRef = useRef(0);
   // 🎯 Step 16v2: 노드 질문 제출 시 단일 노드만 응답하도록 추적
   const [pendingNodeId, setPendingNodeId] = useState<string | null>(null);
   // 🎯 Step 19: Threaded Reply - 특정 발언 꼬리 물기
@@ -3372,6 +3376,53 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setLoadingMessage(t('loadingMessage'));
     }
   }, [isWaitingForResponse]);
+
+  // 🎯 V81.8: 4번째 AI 메시지 후 12초 지연 로딩 인디케이터
+  // 워치 모드가 시작되기 전 30초+ 대기 시간 동안 사용자에게 피드백 제공
+  useEffect(() => {
+    // AI 메시지 개수 계산 (사용자 메시지 및 시스템 메시지 제외)
+    const aiMessages = displayedMessages.filter(m => 
+      m.senderId !== 'user' && 
+      m.senderId !== 'user-selection' && 
+      m.agentName && 
+      !m.agentName.includes('METADATA')
+    );
+    const aiMessageCount = aiMessages.length;
+    
+    // 새 AI 메시지가 도착하면 타이머 취소 및 지연 로딩 숨김
+    if (aiMessageCount > lastAiMessageCountRef.current) {
+      lastAiMessageCountRef.current = aiMessageCount;
+      setShowDelayedLoading(false);
+      if (delayedLoadingTimerRef.current) {
+        clearTimeout(delayedLoadingTimerRef.current);
+        delayedLoadingTimerRef.current = null;
+      }
+    }
+    
+    // 정확히 4개 AI 메시지일 때 12초 타이머 시작
+    if (aiMessageCount === 4 && !delayedLoadingTimerRef.current && !isWaitingForResponse) {
+      console.log('[🎯 V81.8] 4번째 AI 메시지 감지, 12초 타이머 시작');
+      delayedLoadingTimerRef.current = setTimeout(() => {
+        console.log('[🎯 V81.8] 12초 경과, 지연 로딩 인디케이터 표시');
+        setShowDelayedLoading(true);
+        delayedLoadingTimerRef.current = null;
+      }, 12000);
+    }
+    
+    // 5개 이상 메시지가 있으면 타이머 취소 (이미 워치 모드 진입)
+    if (aiMessageCount >= 5 && delayedLoadingTimerRef.current) {
+      clearTimeout(delayedLoadingTimerRef.current);
+      delayedLoadingTimerRef.current = null;
+      setShowDelayedLoading(false);
+    }
+    
+    // Cleanup on unmount
+    return () => {
+      if (delayedLoadingTimerRef.current) {
+        clearTimeout(delayedLoadingTimerRef.current);
+      }
+    };
+  }, [displayedMessages, isWaitingForResponse]);
 
   // Initialize selectedAgentId when agents change
   useEffect(() => {
@@ -8311,6 +8362,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <div className="w-2 h-2 bg-white rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
                     <div className="w-2 h-2 bg-white rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
                     <div className="w-2 h-2 bg-white rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            {/* 🎯 V81.8: 4번째 AI 메시지 후 12초 지연 로딩 인디케이터 - 왼쪽 배치 (AI가 곧 응답할 예정) */}
+            {showDelayedLoading && !isWaitingForResponse && (
+              <div className="flex justify-start">
+                <div className="bg-slate-700/60 rounded-2xl px-4 py-3">
+                  <div className="flex gap-1">
+                    <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
+                    <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
+                    <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
                   </div>
                 </div>
               </div>
