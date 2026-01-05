@@ -7000,15 +7000,17 @@ export async function setupDocumentFix(app: Express) {
                     return false;
                   };
                   
+                  // 🎯 V80.1: speakerLabel 또는 speakerName 둘 다 확인 (postProcessWatchMode는 speakerName 사용)
                   for (const t of rawFinalTurns) {
-                    if (t.speakerId && t.speakerLabel && !isGenericLabel(t.speakerLabel)) {
+                    const labelValue = t.speakerLabel || t.speakerName;
+                    if (t.speakerId && labelValue && !isGenericLabel(labelValue)) {
                       // 첫 번째로 나온 non-generic label만 저장 (일관성)
                       if (!scriptLabelMap[t.speakerId]) {
-                        scriptLabelMap[t.speakerId] = t.speakerLabel.trim();
+                        scriptLabelMap[t.speakerId] = labelValue.trim();
                       }
                     }
                   }
-                  console.log(`[V75.0_SCRIPT_LABEL_EXTRACT] scriptLabels=${Object.keys(scriptLabelMap).length} samples=[${Object.entries(scriptLabelMap).slice(0, 3).map(([k,v]) => `${k}:${v}`).join(', ')}]`);
+                  console.log(`[V80.1_SCRIPT_LABEL_EXTRACT] scriptLabels=${Object.keys(scriptLabelMap).length} samples=[${Object.entries(scriptLabelMap).slice(0, 3).map(([k,v]) => `${k}:${v}`).join(', ')}]`);
                   
                   // 🎯 딜레이 비활성화 플래그 적용 (모든 턴)
                   const { applyWatchDelay, WATCH_DELAY_DISABLED } = await import('./search/watchModeGenerator');
@@ -7044,7 +7046,8 @@ export async function setupDocumentFix(app: Express) {
                   console.log(`[V75.0_UNIFIED_LABEL_MAP] scriptLabels=${Object.keys(scriptLabelMap).length} perspectives=${watchPerspectives.length} finalMapSize=${Object.keys(speakerIdToLabelMap).length}`);
                   
                   const finalTurns = rawFinalTurns.map((t: any) => {
-                    let correctedLabel = t.speakerLabel || '';
+                    // 🎯 V80.1: speakerLabel 또는 speakerName 사용
+                    let correctedLabel = t.speakerLabel || t.speakerName || '';
                     const speakerId = t.speakerId || '';
                     
                     // speakerId 기반 label 매핑 확인 (우선 순위 1)
@@ -9523,14 +9526,16 @@ export async function setupDocumentFix(app: Express) {
                     return false;
                   };
                   
+                  // 🎯 V80.1: speakerLabel 또는 speakerName 둘 다 확인 (postProcessWatchMode는 speakerName 사용)
                   for (const t of rawFinalTurnsV2) {
-                    if (t.speakerId && t.speakerLabel && !isGenericLabelV2(t.speakerLabel)) {
+                    const labelValue = t.speakerLabel || t.speakerName;
+                    if (t.speakerId && labelValue && !isGenericLabelV2(labelValue)) {
                       if (!scriptLabelMapV2[t.speakerId]) {
-                        scriptLabelMapV2[t.speakerId] = t.speakerLabel.trim();
+                        scriptLabelMapV2[t.speakerId] = labelValue.trim();
                       }
                     }
                   }
-                  console.log(`[V75.0_SCRIPT_LABEL_EXTRACT] (VERDICT v2) scriptLabels=${Object.keys(scriptLabelMapV2).length} samples=[${Object.entries(scriptLabelMapV2).slice(0, 3).map(([k,v]) => `${k}:${v}`).join(', ')}]`);
+                  console.log(`[V80.1_SCRIPT_LABEL_EXTRACT] (VERDICT v2) scriptLabels=${Object.keys(scriptLabelMapV2).length} samples=[${Object.entries(scriptLabelMapV2).slice(0, 3).map(([k,v]) => `${k}:${v}`).join(', ')}]`);
                   
                   // 🎯 딜레이 비활성화 플래그 적용 (VERDICT v2)
                   const { applyWatchDelay, WATCH_DELAY_DISABLED } = await import('./search/watchModeGenerator');
@@ -9565,7 +9570,8 @@ export async function setupDocumentFix(app: Express) {
                   console.log(`[V75.0_UNIFIED_LABEL_MAP] (VERDICT v2) scriptLabels=${Object.keys(scriptLabelMapV2).length} perspectives=${watchPerspectives.length} finalMapSize=${Object.keys(speakerIdToLabelMap).length}`);
                   
                   const finalTurns = rawFinalTurnsV2.map((t: any) => {
-                    let correctedLabel = t.speakerLabel || '';
+                    // 🎯 V80.1: speakerLabel 또는 speakerName 사용
+                    let correctedLabel = t.speakerLabel || t.speakerName || '';
                     const speakerId = t.speakerId || '';
                     
                     // speakerId 기반 label 매핑 확인 (우선 순위 1)
