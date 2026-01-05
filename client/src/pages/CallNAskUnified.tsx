@@ -5013,6 +5013,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     },
   });
 
+  // 🎯 V81.6: 자동 티키타카 시스템 상수 및 refs (expandSpeakerMutation보다 먼저 선언)
+  const autoDialogueActiveRef = useRef<boolean>(false);
+  const autoDialogueTurnCountRef = useRef<number>(0);
+  const MAX_AUTO_DIALOGUE_TURNS = 4; // 최대 자동 대화 턴 수
+  const triggerAutoDialogueRef = useRef<((lastSpeakerName: string) => Promise<void>) | null>(null);
+
   // 🎭 Step 46: Speaker Chips - 발언자 목록 가져오기
   const fetchSpeakersMutation = useMutation({
     mutationFn: async () => {
@@ -5135,6 +5141,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       queryClient.invalidateQueries({ queryKey: ['embed', embedCode, 'messages', chatSessionIdRef.current] });
       // 🎯 Step 223: Toast 알림 제거 - 메시지 자체가 피드백이므로 불필요
+      
+      // 🎯 V81.6: 자동 티키타카 트리거 - 응답 후 다른 스피커와 자동 대화
+      const respondedSpeaker = data.speakerName || data.name;
+      if (respondedSpeaker && autoDialogueTurnCountRef.current < MAX_AUTO_DIALOGUE_TURNS) {
+        // 다음 프레임에서 자동 대화 트리거 (순환 참조 방지)
+        setTimeout(() => {
+          if (!autoDialogueActiveRef.current && triggerAutoDialogueRef.current) {
+            triggerAutoDialogueRef.current(respondedSpeaker);
+          }
+        }, 100);
+      } else {
+        // 자동 대화 종료 시 턴 카운트 리셋
+        autoDialogueTurnCountRef.current = 0;
+      }
     },
     onError: (error: any) => {
       // 🛑 Step 86: AbortError는 무시 (사용자가 네비게이션으로 취소한 경우)
@@ -5433,6 +5453,58 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
 
   // 🎯 Step 221: 중복 소환 방지 ref
   const summonInProgressRef = useRef<string | null>(null);
+  
+  // 🎯 V81.6: triggerAutoDialogueRef에 실제 함수 할당
+  triggerAutoDialogueRef.current = async (lastSpeakerName: string) => {
+    // 이미 자동 대화 중이거나 최대 턴 도달 시 종료
+    if (autoDialogueActiveRef.current || autoDialogueTurnCountRef.current >= MAX_AUTO_DIALOGUE_TURNS) {
+      console.log(`[🎯 V81.6 AUTO-DIALOGUE] Stopping - active: ${autoDialogueActiveRef.current}, turns: ${autoDialogueTurnCountRef.current}`);
+      autoDialogueTurnCountRef.current = 0;
+      return;
+    }
+    
+    // 대화 가능한 다른 스피커 찾기 (마지막 발언자 제외)
+    const availableSpeakers = speakerChips.filter(s => 
+      s.name !== lastSpeakerName && 
+      (activatedSpeakers.has(s.name) || s.title) // 활성화되었거나 카테고리가 있는 스피커
+    );
+    
+    if (availableSpeakers.length === 0) {
+      console.log(`[🎯 V81.6 AUTO-DIALOGUE] No available speakers for dialogue`);
+      autoDialogueTurnCountRef.current = 0;
+      return;
+    }
+    
+    // 랜덤하게 또는 가장 적합한 스피커 선택 (첫 번째 스피커 사용)
+    const nextSpeaker = availableSpeakers[0];
+    console.log(`[🎯 V81.6 AUTO-DIALOGUE] Turn ${autoDialogueTurnCountRef.current + 1}: ${nextSpeaker.name} responding to ${lastSpeakerName}`);
+    
+    autoDialogueActiveRef.current = true;
+    autoDialogueTurnCountRef.current += 1;
+    
+    // 잠시 대기 후 다음 스피커 응답 (자연스러운 대화 흐름)
+    await new Promise(resolve => setTimeout(resolve, 800));
+    
+    // 로딩 상태 설정
+    setIsWaitingForResponse(true);
+    isWaitingForResponseRef.current = true;
+    setExpandingSpeaker(nextSpeaker.name);
+    
+    // 스크롤
+    requestAnimationFrame(() => {
+      messagesContainerRef.current?.scrollTo({
+        top: messagesContainerRef.current.scrollHeight,
+        behavior: 'smooth'
+      });
+    });
+    
+    // 다음 스피커 응답 트리거
+    expandSpeakerMutation.mutate(nextSpeaker, {
+      onSettled: () => {
+        autoDialogueActiveRef.current = false;
+      }
+    });
+  };
   
   // 🎯 Step 221: MessageSummonDial - 페르소나 선택 핸들러
   const handleSummonDialSelectPersona = (persona: DialPersona) => {
@@ -8226,19 +8298,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             });
             })()}
 
-            {/* 🎯 Step 215: Enhanced indicator with smoother pulse animation and transparent bg */}
+            {/* 🎯 V81.5: 표준 챗봇 타이핑 인디케이터 (텍스트 없음) */}
             {isWaitingForResponse && (
               <div className="flex justify-start">
-                <div className="bg-slate-800/50 backdrop-blur-sm rounded-xl px-5 py-4 border border-slate-700/50">
-                  <div className="flex items-center gap-3">
-                    <div className="flex gap-1.5">
-                      <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDuration: '1.4s', animationDelay: '0ms' }}></div>
-                      <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDuration: '1.4s', animationDelay: '200ms' }}></div>
-                      <div className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDuration: '1.4s', animationDelay: '400ms' }}></div>
-                    </div>
-                    <div className="text-sm text-slate-300">
-                      <span className="font-mono text-cyan-400">Summoning perspectives from public records...</span>
-                    </div>
+                <div className="bg-slate-800/60 rounded-2xl px-4 py-3">
+                  <div className="flex gap-1">
+                    <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
+                    <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
+                    <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
                   </div>
                 </div>
               </div>
