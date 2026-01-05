@@ -51,6 +51,28 @@ import PQueue from 'p-queue';
 //   시민/일반인만 슬랭 허용, 공인은 공적 어조 유지 (Rule 5 참조)
 // ═══════════════════════════════════════════════════════════════════════════
 
+// 🌐 V91.0: 언어 감지 함수 - 질문 언어에 맞춰 응답 언어 결정
+function detectLanguage(text: string): string {
+  if (!text) return 'en';
+  
+  // 한국어 문자 감지 (가-힣)
+  const koreanChars = (text.match(/[\uAC00-\uD7A3]/g) || []).length;
+  // 일본어 문자 감지 (히라가나, 가타카나, 일부 한자)
+  const japaneseChars = (text.match(/[\u3040-\u30FF\u4E00-\u9FAF]/g) || []).length;
+  // 중국어 문자 감지 (한자 - 일본어와 구분 위해 히라가나/가타카나 없을 때)
+  const chineseChars = japaneseChars > 0 ? 0 : (text.match(/[\u4E00-\u9FAF]/g) || []).length;
+  
+  const totalChars = text.length;
+  const koreanRatio = koreanChars / totalChars;
+  const japaneseRatio = japaneseChars / totalChars;
+  const chineseRatio = chineseChars / totalChars;
+  
+  if (koreanRatio > 0.1) return 'ko';
+  if (japaneseRatio > 0.1) return 'ja';
+  if (chineseRatio > 0.1) return 'zh';
+  return 'en';
+}
+
 interface LanguagePromptTemplates {
   anchorPromptSimulation: (question: string, protagonists: string, conflictA: string, conflictB: string, context: string) => string;
   anchorPromptReal: (question: string, protagonists: string, conflictA: string, conflictB: string, context: string) => string;
@@ -3236,13 +3258,19 @@ export async function extractPerspectives(
   query: string,
   searchResults: SearchChunk[],
   originalAnswer?: string,
-  agentName?: string
+  agentName?: string,
+  languageCode?: string  // 🌐 V91.0: 언어 일관성 파라미터 추가
 ): Promise<Perspective[]> {
   // 🚨 V89.5: Speaker List Zero-Reset - 이전 세션 화자 오염 방지
   // 이 함수는 매번 새로운 화자 목록을 처음부터 생성함
   // "소방당국 관계자", "바 매니저" 등 이전 세션 화자가 여기서 유입되지 않도록 보장
   console.log(`[🔄 V89.5 SPEAKER RESET] extractPerspectives 진입 - 새 화자 목록 생성 시작 (이전 세션 화자 없음)`);
   console.log(`[🔄 V89.5 SPEAKER RESET] Query: "${query.substring(0, 50)}..." | Search Results: ${searchResults.length}개`);
+  
+  // 🌐 V91.0: 질문 언어 감지 (명시적 languageCode 없으면 질문에서 자동 감지)
+  const detectedLang = detectLanguage(query);
+  const outputLanguage = languageCode || detectedLang;
+  console.log(`[🌐 V91.0 LANGUAGE] Query language: detected="${detectedLang}", provided="${languageCode || 'none'}", using="${outputLanguage}"`);
   
   try {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -3311,8 +3339,41 @@ export async function extractPerspectives(
     // 🎬 시나리오 작가 모드: originalAnswer가 있으면 dialogue까지 생성
     const hasOriginalAnswer = originalAnswer && originalAnswer.trim().length > 0;
     
+    // 🌐 V91.0: 언어별 프롬프트 지침 생성
+    const languageInstructions = outputLanguage === 'ko' 
+      ? `🌐 **LANGUAGE CONSISTENCY RULE (CRITICAL)**:
+- Output MUST be in **Korean (한국어)** ONLY
+- ALL perspective names MUST be in Korean (예: "마르코 루비오", "카말라 해리스")
+- ALL roles/titles MUST be in Korean (예: "미국 국무장관", "민주당 대선 후보")
+- ALL dialogues MUST be in Korean only - NO English mixing
+- DO NOT use romanized names like "Marco Rubio" - use Korean: "마르코 루비오"
+- This is a Korean language session - maintain 100% Korean throughout`
+      : outputLanguage === 'ja'
+      ? `🌐 **LANGUAGE CONSISTENCY RULE (CRITICAL)**:
+- Output MUST be in **Japanese (日本語)** ONLY
+- ALL perspective names MUST be in Japanese katakana (例: "マルコ・ルビオ", "カマラ・ハリス")
+- ALL roles/titles MUST be in Japanese (例: "米国国務長官")
+- ALL dialogues MUST be in Japanese only - NO other language mixing
+- This is a Japanese language session - maintain 100% Japanese throughout`
+      : outputLanguage === 'zh'
+      ? `🌐 **LANGUAGE CONSISTENCY RULE (CRITICAL)**:
+- Output MUST be in **Chinese (中文)** ONLY
+- ALL perspective names MUST be in Chinese (例: "马可·卢比奥", "卡马拉·哈里斯")
+- ALL roles/titles MUST be in Chinese (例: "美国国务卿")
+- ALL dialogues MUST be in Chinese only - NO other language mixing
+- This is a Chinese language session - maintain 100% Chinese throughout`
+      : `🌐 **LANGUAGE CONSISTENCY RULE (CRITICAL)**:
+- Output MUST be in **English** ONLY
+- ALL perspective names MUST be in English (e.g., "Marco Rubio", "Kamala Harris")
+- ALL roles/titles MUST be in English (e.g., "U.S. Secretary of State", "Democratic Presidential Candidate")
+- ALL dialogues MUST be in English only - NO Korean, Japanese, or other language mixing
+- DO NOT use non-English names like "마르코 루비오" or "일라이자 베데르" - use English only
+- This is an English language session - maintain 100% English throughout`;
+    
     const prompt = hasOriginalAnswer
       ? `Current Date: ${currentDate}
+
+${languageInstructions}
 
 ⚠️ CRITICAL INSTRUCTIONS - GROUNDING ENFORCEMENT:
 - Current Date: ${currentDate}
@@ -3419,33 +3480,23 @@ ${topicCountry.relatedCountries.includes('kp') ? `- 🇰🇵 North Korea: 김정
 - 🌍 **국제/양자 이슈** (미중 무역, 한미 동맹, 러-우 휴전): 관련국 인물 모두 허용
 `}
 
-# 명령 (Task)
+${outputLanguage === 'ko' ? `# 명령 (Task)
 1. **실제 인물만 추출**: 검색 결과에 **실제로 명시된 인물**만 찾으십시오. 이름이 명확하게 언급된 인물만 허용됩니다. 검색 결과가 질문과 맞지 않으면 Internal Knowledge를 사용하여 적절한 실제 인물을 생성하십시오.
 2. **다양한 관점 확보**: 갈등 관계에 있는 인물(찬성/반대, 검사/변호인, 고발인/피고발인, 지지자/비판자)을 우선적으로 찾으십시오.
 3. **🚨 GENERIC 이름 사용 절대 금지 (CRITICAL)**:
    - ❌ **절대 금지**: "참여자", "참가자", "패널", "화자", "Speaker", "Participant", "Guest", "발언자"
    - ❌ **숫자 붙은 이름 금지**: "참여자 1", "패널 2", "Speaker 3" 등
    - ✅ **반드시 구체적 이름 사용**: 실명, 직책명, 그룹명, 역할명 (예: "팬클럽 회원", "비평가", "업계 관계자", "미디어 분석가", "소비자 대표")
-   - 검색 결과에 인물이 없으면 **구체적인 역할/그룹명**을 사용 (예: "연예 기자", "음악 평론가", "팬덤 대표", "안티팬")
-4. **역할/호칭 정의 (CRITICAL - 검색 결과 우선)**:
-   - **1순위**: 검색 결과(Search Results)에 명시된 직책을 그대로 복사 (예: 검색에 "장동혁 국민의힘 당대표"라고 나오면 → "국민의힘 당대표")
-   - **2순위**: 사용자 질문에서 언급된 역할 그대로 사용 (예: 질문에 "이재명 대통령"이면 → "대통령")
-   - **3순위**: 검색 결과에 직책이 없을 경우에만 "의원", "정치인", "전문가" 등 일반 호칭 사용
-   - **금지**: 검색 결과에 없는 직책을 LLM 내부 지식으로 추론하여 만들어내기 금지
-   - **예시**: 검색에 "장동혁 의원"만 나오면 → "의원" 사용 / 검색에 "장동혁 국민의힘 당대표"로 나오면 → "국민의힘 당대표" 사용
+4. **역할/호칭 정의**: 검색 결과(Search Results)에 명시된 직책을 그대로 복사하십시오.
 5. **관점 요약**: 그 사람이 이 사건/주제를 바라보는 관점을 한 문장으로 요약하십시오.
 6. **기사 분류**: 각 인물에게 유리한(supportive) 내용이 담긴 기사의 인덱스 번호를 찾아 배열로 반환하십시오.
 7. **대사 작성 (dialogue)**: 각 인물이 **위 답변에 대해** 반박하거나 코멘트하는 대사를 작성하십시오.
    - **1인칭 화법 필수** ("저는", "우리는", "저희 OOO는")
-   - **3인칭 서술 금지** ("~라고 주장합니다" 같은 표현 X)
-   - **검색 결과의 최신 팩트 기반 필수** (제공된 기사의 구체적 날짜/수치/사건 언급)
-   - **CRITICAL: Citation 번호 사용 절대 금지** - "[1]번 기사", "[5]번 보도" 같은 표현 절대 금지. 대신 "최근 보도에 따르면", "당시 상황을 보면", "실제로" 같은 자연스러운 표현 사용
-   - **과거 이벤트를 현재 상황으로 언급 절대 금지** (2022년 공약, 2021년 정책을 현재형으로 말하지 말 것)
-   - **"메인 답변", "참고 답변" 같은 메타 용어 사용 금지** (대화에 자연스럽게 녹여서 표현)
+   - **검색 결과의 최신 팩트 기반 필수**
    - **대화하듯 자연스러운 존댓말**
    - **2~3문장, 임팩트 있게**
 
-# 출력 형식 (JSON)
+# 출력 형식 (JSON) - 반드시 한국어로 작성
 {
   "perspectives": [
     {
@@ -3455,7 +3506,7 @@ ${topicCountry.relatedCountries.includes('kp') ? `- 🇰🇵 North Korea: 김정
       "sentiment": "CRITICAL",
       "supportive_indices": [1, 3, 5],
       "color": "red",
-      "dialogue": "피의자는 정치 탄압을 주장하지만, 확보된 물증은 거짓말을 하지 않습니다. 대장동 개발 이익이 어디로 흘러갔는지 계좌 추적 결과가 명백히 말해주고 있습니다. 저희는 법과 원칙에 따라 끝까지 책임을 물을 것입니다."
+      "dialogue": "피의자는 정치 탄압을 주장하지만, 확보된 물증은 거짓말을 하지 않습니다."
     }
   ]
 }
@@ -3467,62 +3518,54 @@ ${topicCountry.relatedCountries.includes('kp') ? `- 🇰🇵 North Korea: 김정
 - blue: 전문가/학자 (분석가)
 - gray: 언론/관찰자 (중립)
 
-# Few-Shot Examples (실제 케이스 예시)
+⚠️ KEY TAKEAWAY: 반드시 3-4명의 다양한 관점을 생성하고, 검색 결과의 구체적 날짜와 사실을 기반으로 하십시오.
 
-## Example 1: Political Election (정치 선거)
-Query: "트럼프 3번째 선거에서 맞붙은 경쟁자"
-Search Results:
-[0] Donald Trump wins 2024 presidential election against Kamala Harris (Date: 2024-11-06)
-[1] Harris concedes defeat, calls for peaceful transition (Date: 2024-11-06)
-[2] Republican sweep: Trump secures both White House and Congress (Date: 2024-11-07)
+JSON 응답:` : `# Task Instructions (ENGLISH OUTPUT ONLY)
+1. **Extract Real Figures Only**: Only extract figures explicitly mentioned in the search results. If search results don't match the query context, use Internal Knowledge to generate relevant real figures.
+2. **Diverse Perspectives**: Prioritize figures with conflicting viewpoints (pro/con, prosecutor/defense, accuser/accused, supporter/critic).
+3. **🚨 NO GENERIC NAMES (CRITICAL)**:
+   - ❌ **FORBIDDEN**: "Participant", "Speaker", "Guest", "Panelist", "Expert #1"
+   - ❌ **NO numbered names**: "Speaker 1", "Panel 2", etc.
+   - ✅ **USE specific names**: Real names, official titles, group names, role descriptions (e.g., "Industry Analyst", "Consumer Advocate", "Media Critic")
+4. **Role Definition**: Copy titles exactly as stated in search results.
+5. **Stance Summary**: Summarize each person's perspective on the issue in one sentence IN ENGLISH.
+6. **Article Classification**: Find article indices that support each figure's position.
+7. **Dialogue Writing**: Write each figure's rebuttal or comment on the answer above.
+   - **First-person voice required** ("I believe", "We think", "Our organization")
+   - **Ground in search result facts** (mention specific dates/figures/events)
+   - **Natural conversational tone**
+   - **2-3 sentences, impactful**
+   - **ALL DIALOGUE MUST BE IN ENGLISH - NO KOREAN**
 
-✅ GOOD Output (3-4 diverse perspectives):
+# Output Format (JSON) - ALL IN ENGLISH
 {
   "perspectives": [
     {
-      "name": "Kamala Harris",
-      "role": "민주당 후보",
-      "stance": "선거 결과를 수용하며 평화적 권력 이양을 강조",
+      "name": "Prosecution Office",
+      "role": "Investigation Authority",
+      "stance": "Conducting evidence-based investigation, committed to accountability under the law",
       "sentiment": "CRITICAL",
-      "supportive_indices": [1],
-      "color": "blue",
-      "dialogue": "저는 패배를 인정하고 평화적 권력 이양을 약속했습니다. 하지만 우리가 싸운 민주주의와 평등의 가치들은 계속될 것이며, 이는 단순한 선거의 끝이 아닙니다."
-    },
-    {
-      "name": "Republican Party Leadership",
-      "role": "여당",
-      "stance": "역사적 승리를 축하하며 정책 실행 준비",
-      "sentiment": "SUPPORTIVE",
-      "supportive_indices": [0, 2],
+      "supportive_indices": [1, 3, 5],
       "color": "red",
-      "dialogue": "우리는 백악관과 의회를 모두 장악했습니다. 이제 미국을 다시 위대하게 만들 시간이며, 국민들이 원하는 변화를 실현할 준비가 되어 있습니다."
-    },
-    {
-      "name": "Political Analysts",
-      "role": "분석가",
-      "stance": "양극화 심화와 향후 정치 지형 변화 주시",
-      "sentiment": "NEUTRAL",
-      "supportive_indices": [2],
-      "color": "gray",
-      "dialogue": "이번 선거는 단순한 승패를 넘어 미국 정치의 패러다임 전환을 의미합니다. 향후 4년간 정책 방향을 면밀히 분석해야 합니다."
+      "dialogue": "The defendant claims political persecution, but the evidence speaks for itself. The account tracing clearly shows where the development profits went."
     }
   ]
 }
 
-## Example 2: Interest Rate Policy (금리 정책)
-Query: "Recent interest rate policy"
-Search Result: "[Central Bank News] (Date: 2025-11-01): The base rate was lowered to 2.5% yesterday."
+# Color Guide
+- green: Protagonist/Defendant (defense side)
+- red: Accuser/Prosecutor (attack side)
+- yellow: Judge/Court (mediator)
+- blue: Expert/Scholar (analyst)
+- gray: Media/Observer (neutral)
 
-❌ BAD Output (Internal knowledge hallucination):
-"dialogue": "금리는 계속 상승하고 있습니다." (Ignores search results)
+⚠️ KEY TAKEAWAY: ALWAYS generate 3-4 perspectives with diverse viewpoints IN ENGLISH, grounded in search results with specific dates and facts.
 
-✅ GOOD Output (Grounded in search results):
-"dialogue": "바로 어제 11월 1일, 기준금리가 드디어 2.5%로 인하되었습니다. 저희 중앙은행은 이 결정이 경제 회복에 긍정적 영향을 미칠 것으로 기대합니다."
-
-⚠️ KEY TAKEAWAY: ALWAYS generate 3-4 perspectives with diverse viewpoints, grounded in search results with specific dates and facts.
-
-JSON 응답:`
+JSON response:`}
+`
       : `Current Date: ${currentDate}
+
+${languageInstructions}
 
 ⚠️ CRITICAL INSTRUCTIONS - GROUNDING ENFORCEMENT:
 - You MUST prioritize the provided "Search Results" over your internal training data.
@@ -3530,7 +3573,13 @@ JSON 응답:`
 - DO NOT reference outdated events (like 2022 election pledges) as current situations.
 - The provided context contains the top 20 most relevant articles with publication dates.
 
-다음은 "${query}"에 대한 검색 결과입니다. 이 사건/주제와 관련된 주요 인물들을 **최소 3명, 최대 4명** 추출하고, 각 인물별로 유리한 기사의 인덱스를 분류하십시오.
+${outputLanguage === 'en' 
+  ? `Extract **3-4 key figures** related to "${query}" from the search results below. For each figure, identify the article indices that support their perspective.`
+  : outputLanguage === 'ja'
+  ? `以下の検索結果から「${query}」に関連する主要人物を**3〜4人**抽出し、各人物に有利な記事のインデックスを分類してください。`
+  : outputLanguage === 'zh'
+  ? `从以下搜索结果中提取与"${query}"相关的**3-4位关键人物**，并为每位人物分类有利的文章索引。`
+  : `다음은 "${query}"에 대한 검색 결과입니다. 이 사건/주제와 관련된 주요 인물들을 **최소 3명, 최대 4명** 추출하고, 각 인물별로 유리한 기사의 인덱스를 분류하십시오.`}
 
 ⚠️ CRITICAL CONSTRAINT - NO FICTIONAL CHARACTERS:
 - **ONLY extract real figures explicitly mentioned in the search results above**
