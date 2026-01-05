@@ -358,23 +358,10 @@ const parseCharacterForAvatar = (fullName: string): { displayName: string; role:
   // 한글 이름인지 확인 (한글이 포함되어 있으면)
   const isKorean = /[\uAC00-\uD7AF]/.test(nameWithoutRole);
   
-  if (isKorean) {
-    // 한글 이름: 첫 번째 단어를 displayName으로 사용
-    // "쿠팡 관계자" → "쿠팡", "박상혁" → "박상혁", "남동일" → "남동일"
-    const parts = nameWithoutRole.split(/\s+/);
-    const firstName = parts[0];
-    
-    // 2-3글자 이름이면 그대로 사용 (인명)
-    // 그 외에는 첫 단어 사용 (기관명, 브랜드명)
-    if (firstName.length <= 4) {
-      return { displayName: firstName, role };
-    }
-    return { displayName: firstName.slice(0, 4), role };
-  } else {
-    // 영문 이름: 전체 이름 그대로 사용 (자르지 않음)
-    // 🎯 V80.5: 관점 목록과 말풍선 이름 일치를 위해 자르기 제거
-    return { displayName: nameWithoutRole, role };
-  }
+  // 🎯 V80.6: 관점 목록과 말풍선 이름 완전 일치
+  // 모든 이름(한글/영문)을 자르지 않고 전체 표시
+  // "표트르 톨스토이" → "표트르 톨스토이", "안나레나 배어복" → "안나레나 배어복"
+  return { displayName: nameWithoutRole, role };
 };
 
 // 📚 Perplexity 스타일 인라인 인용 컴포넌트
@@ -1843,7 +1830,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               reason: '',
               stance: 'neutral',
               speaker_icon: '',
-              isExisting: true  // Treat as existing to skip progressive activation
+              isExisting: true,  // Treat as existing to skip progressive activation
+              speakerId: turn.speakerId  // 🎯 V80.6: speakerId 기반 매칭용
             });
           }
         });
@@ -2580,6 +2568,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🎯 Step 210: 점진적 활성화용 추가 필드
     searchedEvidence?: { title: string; snippet: string; url: string }[];
     useProxyCharacter?: boolean;
+    // 🎯 V80.6: speakerId 기반 매칭용
+    speakerId?: string;
   }
   const [speakerChips, setSpeakerChips] = useState<RecommendedSpeaker[]>([]);
   const [loadingSpeakers, setLoadingSpeakers] = useState(false);
@@ -8262,7 +8252,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   const effectiveLabel = turn.speakerLabel || '참여자';
                   const charColor = getCharacterColor(effectiveLabel);
                   const avatarInitial = effectiveLabel.charAt(0)?.toUpperCase() || '?';
-                  const { displayName, role } = parseCharacterForAvatar(effectiveLabel);
+                  let { displayName, role } = parseCharacterForAvatar(effectiveLabel);
+                  
+                  // 🎯 V80.6: speakerId 기반으로 speakerChips에서 정확한 정보 조회
+                  // speakerLabel에 역할이 없거나, 관점 목록과 일치시키기 위해 speakerChips 참조
+                  const matchingSpeaker = speakerChips.find(s => s.speakerId === turn.speakerId);
+                  if (matchingSpeaker) {
+                    displayName = matchingSpeaker.name; // 관점 목록과 동일한 이름 사용
+                    role = matchingSpeaker.title || role; // 관점 목록의 역할 우선
+                  } else if (!role) {
+                    // speakerId 매칭 실패 시 이름 기반 fallback
+                    const fallbackSpeaker = speakerChips.find(s => 
+                      displayName.includes(s.name) || s.name.includes(displayName)
+                    );
+                    if (fallbackSpeaker?.title) {
+                      role = fallbackSpeaker.title;
+                      displayName = fallbackSpeaker.name;
+                    }
+                  }
                   // Watch Mode 임시 메시지 ID (음수로 구분)
                   const watchMessageId = -(turn.turnIndex + 1000);
                   // 🎯 V59.1: linkedReceiptIds를 fullCatalog에서 매칭하여 sources로 변환
@@ -8385,9 +8392,28 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               return (
                 <div className="space-y-2 animate-fadeIn" data-testid="watch-mode-typing">
                   {typingState.speakerLabels.slice(0, 2).map((speakerName, speakerIdx) => {
+                    const speakerId = typingState.speakerIds?.[speakerIdx];
                     const charColor = getCharacterColor(speakerName);
                     const avatarInitial = speakerName?.charAt(0)?.toUpperCase() || '?';
-                    const { displayName, role } = parseCharacterForAvatar(speakerName);
+                    let { displayName, role } = parseCharacterForAvatar(speakerName);
+                    
+                    // 🎯 V80.6: speakerId 기반으로 speakerChips에서 정확한 정보 조회
+                    const matchingSpeaker = speakerId 
+                      ? speakerChips.find(s => s.speakerId === speakerId)
+                      : null;
+                    if (matchingSpeaker) {
+                      displayName = matchingSpeaker.name;
+                      role = matchingSpeaker.title || role;
+                    } else if (!role) {
+                      // speakerId 매칭 실패 시 이름 기반 fallback
+                      const fallbackSpeaker = speakerChips.find(s => 
+                        displayName.includes(s.name) || s.name.includes(displayName)
+                      );
+                      if (fallbackSpeaker?.title) {
+                        role = fallbackSpeaker.title;
+                        displayName = fallbackSpeaker.name;
+                      }
+                    }
                     
                     return (
                       <div key={speakerIdx} className="flex justify-start">

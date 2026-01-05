@@ -3601,8 +3601,13 @@ JSON 오브젝트만 출력 (배열 아님!):`;
           else if (speakerEntry.basis && speakerEntry.basis.length > 5) {
             const basisNameMatch = speakerEntry.basis.match(/^([가-힣A-Za-z\s]+?)의?\s*(관점|주장|입장)/);
             if (basisNameMatch && basisNameMatch[1] && !isGenericLabelInline(basisNameMatch[1])) {
-              console.log(`[V78.4_BASIS_NAME] TRACE=${traceId} Turn ${idx} extracted "${basisNameMatch[1]}" from basis (was: "${validSpeakerLabel}")`);
-              validSpeakerLabel = basisNameMatch[1].trim();
+              const extractedName = basisNameMatch[1].trim();
+              // 🎯 V80.6: 역할이 있으면 포함 (관점 목록과 일치)
+              const basisLabel = speakerEntry.role 
+                ? `${extractedName} (${speakerEntry.role})`
+                : extractedName;
+              console.log(`[V78.4_BASIS_NAME] TRACE=${traceId} Turn ${idx} extracted "${basisLabel}" from basis (was: "${validSpeakerLabel}")`);
+              validSpeakerLabel = basisLabel;
               foundGoodLabel = true;
             }
           }
@@ -3616,8 +3621,13 @@ JSON 오브젝트만 출력 (배열 아님!):`;
             .trim();
           
           if (!isGenericLabelInline(fallbackName) && fallbackName.length >= 2) {
-            console.log(`[V78.4_SPEAKERID_EXTRACT] TRACE=${traceId} Turn ${idx} extracted "${fallbackName}" from speakerId (was: "${validSpeakerLabel}")`);
-            validSpeakerLabel = fallbackName;
+            // 🎯 V80.6: speakerEntry에서 역할 가져와서 포함
+            const speakerRole = speakerEntry?.role;
+            const fullLabel = speakerRole 
+              ? `${fallbackName} (${speakerRole})`
+              : fallbackName;
+            console.log(`[V78.4_SPEAKERID_EXTRACT] TRACE=${traceId} Turn ${idx} extracted "${fullLabel}" from speakerId (was: "${validSpeakerLabel}")`);
+            validSpeakerLabel = fullLabel;
             foundGoodLabel = true;
           }
         }
@@ -3637,13 +3647,24 @@ JSON 오브젝트만 출력 (배열 아님!):`;
           const speakerIdAsName = validSpeakerId.replace(/_/g, ' ').trim();
           
           if (speakerIdAsName && !isGenericLabelInline(speakerIdAsName)) {
-            // speakerId가 실제 이름을 포함하면 사용
-            console.log(`[V78.6_SPEAKERID_NAME] TRACE=${traceId} Turn ${idx} using speakerId as name: "${speakerIdAsName}" (original: "${validSpeakerLabel}")`);
-            validSpeakerLabel = speakerIdAsName;
+            // 🎯 V80.6: speakerId가 실제 이름을 포함하면 역할과 함께 사용
+            const speakerRole = speakerEntry?.role;
+            const fullLabel = speakerRole 
+              ? `${speakerIdAsName} (${speakerRole})`
+              : speakerIdAsName;
+            console.log(`[V78.6_SPEAKERID_NAME] TRACE=${traceId} Turn ${idx} using speakerId as name: "${fullLabel}" (original: "${validSpeakerLabel}")`);
+            validSpeakerLabel = fullLabel;
           } else {
-            // V78.6: speakerId 기반 일관된 라벨 생성 (같은 speaker는 항상 같은 라벨)
+            // 🎯 V80.6: speakerId 기반 일관된 라벨 생성 (이름 + 역할)
             // speakerId를 해시하여 고정 역할 할당 (턴마다 바뀌지 않음)
-            const uniqueRoles = ['정치 분석가', '경제 전문가', '사회 비평가', '미디어 평론가', '정책 연구자', '시장 분석가'];
+            const uniquePersonas = [
+              { name: '박준형', role: '정치 분석가' },
+              { name: '김서연', role: '경제 전문가' },
+              { name: '이동민', role: '사회 비평가' },
+              { name: '최유진', role: '미디어 평론가' },
+              { name: '정현우', role: '정책 연구자' },
+              { name: '한수빈', role: '시장 분석가' }
+            ];
             
             // speakerId의 간단한 해시값 계산 (동일 speakerId → 동일 인덱스)
             let hash = 0;
@@ -3651,8 +3672,9 @@ JSON 오브젝트만 출력 (배열 아님!):`;
               hash = ((hash << 5) - hash) + validSpeakerId.charCodeAt(i);
               hash = hash & hash; // 32bit integer로 변환
             }
-            const roleIndex = Math.abs(hash) % uniqueRoles.length;
-            const consistentLabel = uniqueRoles[roleIndex];
+            const personaIndex = Math.abs(hash) % uniquePersonas.length;
+            const selectedPersona = uniquePersonas[personaIndex];
+            const consistentLabel = `${selectedPersona.name} (${selectedPersona.role})`;
             
             console.log(`[V78.6_CONSISTENT_FALLBACK] TRACE=${traceId} Turn ${idx} speakerId="${validSpeakerId}" → consistent label: "${consistentLabel}"`);
             validSpeakerLabel = consistentLabel;
