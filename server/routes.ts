@@ -8681,6 +8681,98 @@ export async function setupDocumentFix(app: Express) {
             if (debateScenario.turns.length !== beforeEmptyFilter) {
               console.log(`[🧹 V89.3] 빈 메시지 턴 필터링: ${beforeEmptyFilter} → ${debateScenario.turns.length}턴`);
             }
+            
+            // 🔒 V90.0: Persona Stance Guard - 페르소나 자아 무결성 검증
+            // 정치적 인물의 자기 부정적 발언 탐지 및 수정
+            const conflictEntities = {
+              protagonists: debateScenario.protagonists || '',
+              conflictA: debateScenario.conflictA || '',
+              conflictB: debateScenario.conflictB || ''
+            };
+            
+            // 🔒 V90.0 FIX: 각 턴마다 새 정규식 생성하여 lastIndex 문제 해결
+            const createPersonaSuicidePatterns = () => [
+              // 마두로 관련
+              { speaker: /마두로|maduro|nicolás/i, forbiddenSrc: '마두로\\s*정권을?\\s*무너뜨려|마두로\\s*정권\\s*붕괴', replacement: '미국의 내정간섭을 규탄합니다' },
+              { speaker: /마두로|maduro|nicolás/i, forbiddenSrc: '민주주의를?\\s*회복해야', replacement: '베네수엘라 국민의 선택을 존중하라' },
+              // 푸틴 관련
+              { speaker: /푸틴|putin|vladimir/i, forbiddenSrc: '러시아가?\\s*침략을?\\s*중단|러시아\\s*철군', replacement: '특별군사작전은 정당합니다' },
+              // 트럼프 관련
+              { speaker: /트럼프|trump|donald/i, forbiddenSrc: '제가\\s*유죄|저는\\s*유죄|감옥에\\s*가야', replacement: '완전한 마녀사냥입니다' },
+              // 김정은 관련
+              { speaker: /김정은|kim jong/i, forbiddenSrc: '북한\\s*정권\\s*붕괴|핵\\s*포기해야', replacement: '자위적 핵억제력을 강화할 것입니다' },
+            ];
+            
+            debateScenario.turns = debateScenario.turns.map((turn: any) => {
+              if (!turn.message || !turn.name) return turn;
+              let message = turn.message;
+              const speakerName = turn.name.toLowerCase();
+              const originalMsg = message;
+              
+              // 🔒 V90.0 FIX: 각 턴마다 새 정규식 인스턴스 생성
+              const personaSuicidePatterns = createPersonaSuicidePatterns();
+              
+              for (const pattern of personaSuicidePatterns) {
+                // 매번 새 정규식 인스턴스 생성하여 lastIndex 문제 방지
+                const forbidden = new RegExp(pattern.forbiddenSrc, 'gi');
+                if (pattern.speaker.test(speakerName) && forbidden.test(message)) {
+                  console.warn(`[🚨 V90.0 PERSONA SUICIDE] "${turn.name}" 자아 붕괴 발언 탐지 → 수정`);
+                  // replace를 위해 새 정규식 생성 (test에서 lastIndex가 변경되었으므로)
+                  const forbiddenReplace = new RegExp(pattern.forbiddenSrc, 'gi');
+                  message = message.replace(forbiddenReplace, pattern.replacement);
+                }
+              }
+              
+              // 🔒 V90.0 FIX: Ambiguous Pronoun Replacement - 매번 새 정규식 사용
+              const pronounPatterns = [
+                { src: '걔네가?', getEntity: () => conflictEntities.conflictB || conflictEntities.protagonists || '상대측' },
+                { src: '그들이?(?!\\s*말)', getEntity: () => conflictEntities.conflictB || '상대측' },
+                { src: '저쪽이?', getEntity: () => conflictEntities.conflictB || '상대측' },
+              ];
+              
+              for (const { src, getEntity } of pronounPatterns) {
+                const pattern = new RegExp(src, 'g');
+                if (pattern.test(message)) {
+                  const entity = getEntity();
+                  if (entity && entity !== '상대측') {
+                    const before = message;
+                    // replace를 위해 새 정규식 생성
+                    const replacePattern = new RegExp(src, 'g');
+                    message = message.replace(replacePattern, entity + '이');
+                    if (before !== message) {
+                      console.log(`[🔄 V90.0] 대명사 교체: "${turn.name}" - "${src}" → "${entity}"`);
+                    }
+                  }
+                }
+              }
+              
+              // 🔒 V90.0: Slang Subject Guard (슬랭 주어 체크)
+              const subjectlessSlangPatterns = [
+                '^짜고\\s*치는\\s*고스톱',
+                '^킹받네',
+                '^말이\\s*되냐',
+                '^어이없네',
+              ];
+              
+              for (const patternSrc of subjectlessSlangPatterns) {
+                const pattern = new RegExp(patternSrc);
+                if (pattern.test(message.trim())) {
+                  console.warn(`[⚠️ V90.0 SLANG GUARD] "${turn.name}" 주어 없는 슬랭 탐지: "${message.substring(0, 30)}..."`);
+                  // 주어가 없는 경우 conflictB 엔티티를 앞에 추가
+                  if (conflictEntities.conflictB) {
+                    message = `${conflictEntities.conflictB}이 ${message}`;
+                    console.log(`[🔄 V90.0] 주어 추가: "${conflictEntities.conflictB}"`);
+                  }
+                  break; // 한 번만 추가
+                }
+              }
+              
+              if (message !== originalMsg) {
+                console.log(`[🔒 V90.0] 페르소나 무결성 수정: "${turn.name}"`);
+              }
+              
+              return { ...turn, message };
+            });
           }
           
           // 🎯 V89.3: 모든 턴이 필터링되어 비어있는 경우 fallback 메시지 제공
