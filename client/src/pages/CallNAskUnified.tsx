@@ -8354,8 +8354,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             });
             })()}
 
-            {/* 🎯 V81.7: 표준 챗봇 타이핑 인디케이터 - 오른쪽 배치 (사용자 요청에 따른 AI 응답 대기) */}
-            {isWaitingForResponse && (
+            {/* 🎯 V81.9: 표준 챗봇 타이핑 인디케이터 - 오른쪽 배치 (사용자 요청에 따른 AI 응답 대기) */}
+            {/* isWaitingForResponse 또는 expandingSpeaker가 있으면 즉시 표시 */}
+            {(isWaitingForResponse || expandingSpeaker) && (
               <div className="flex justify-end">
                 <div className="bg-teal-600/60 rounded-2xl px-4 py-3">
                   <div className="flex gap-1">
@@ -8368,7 +8369,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             )}
             
             {/* 🎯 V81.8: 4번째 AI 메시지 후 12초 지연 로딩 인디케이터 - 왼쪽 배치 (AI가 곧 응답할 예정) */}
-            {showDelayedLoading && !isWaitingForResponse && (
+            {showDelayedLoading && !isWaitingForResponse && !expandingSpeaker && (
               <div className="flex justify-start">
                 <div className="bg-slate-700/60 rounded-2xl px-4 py-3">
                   <div className="flex gap-1">
