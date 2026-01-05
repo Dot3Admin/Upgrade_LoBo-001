@@ -9364,8 +9364,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           speaker_icon: '',
                           isExisting: false,
                         };
+                        // 🎯 V81.2: handleSpeakerChipClick과 동일한 상태 설정
                         setIsWaitingForResponse(true);
                         isWaitingForResponseRef.current = true;
+                        userHasScrolledUpRef.current = false;
+                        firstResponseReceivedRef.current = false;
+                        const lastMsg = messages[messages.length - 1];
+                        responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
+                        isProgrammaticScrollRef.current = false;
+                        scrollCountDuringLoadingRef.current = 0;
                         setExpandingSpeaker(persona.name);
                         expandSpeakerMutation.mutate(newSpeaker);
                       }
@@ -9400,8 +9407,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           speaker_icon: '',
                           isExisting: false,
                         };
+                        // 🎯 V81.2: handleSpeakerChipClick과 동일한 상태 설정
                         setIsWaitingForResponse(true);
                         isWaitingForResponseRef.current = true;
+                        userHasScrolledUpRef.current = false;
+                        firstResponseReceivedRef.current = false;
+                        const lastMsg = messages[messages.length - 1];
+                        responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
+                        isProgrammaticScrollRef.current = false;
+                        scrollCountDuringLoadingRef.current = 0;
                         setExpandingSpeaker(persona.name);
                         expandSpeakerMutation.mutate(newSpeaker);
                       }
