@@ -12,6 +12,28 @@ const KOREAN_STOPWORDS = new Set([
   '있다', '없다', '하다', '되다', '이다', '아니다'
 ]);
 
+// ════════════════════════════════════════════════════════════════════════════
+// 🎯 V81.0: 인물 중심 검색 키워드 - 실명 인물이 스니펫에 더 많이 노출되도록
+// ════════════════════════════════════════════════════════════════════════════
+const PERSON_CENTRIC_KEYWORDS = {
+  ko: {
+    stakeholders: ['당사자', '본인', '측', '입장'],
+    critics: ['비판자', '비판', '반박', '지적', '문제제기'],
+    competitors: ['경쟁자', '경쟁사', '라이벌', '대항마'],
+    issueMakers: ['이슈 메이커', '논란', '발언', '주장', '폭로'],
+    authorities: ['전문가', '교수', '박사', '연구원', '변호사', '검사'],
+    witnesses: ['증인', '목격자', '관련자', '내부자'],
+  },
+  en: {
+    stakeholders: ['stakeholder', 'party', 'side', 'position'],
+    critics: ['critic', 'criticism', 'rebuttal', 'skeptic'],
+    competitors: ['competitor', 'rival', 'opposition'],
+    issueMakers: ['issue maker', 'controversy', 'claim', 'allegation', 'whistleblower'],
+    authorities: ['expert', 'professor', 'analyst', 'researcher', 'attorney'],
+    witnesses: ['witness', 'insider', 'source'],
+  }
+};
+
 /**
  * 검색 쿼리 스펙
  */
@@ -191,4 +213,61 @@ export function buildSearchQuery(
       fullQuery: simpleFallbackQuery
     }
   ];
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 🎯 V81.0: 인물 중심 검색 쿼리 생성 함수
+// 당사자/비판자/경쟁자/이슈 메이커 키워드 조합으로 실명 인물 노출 극대화
+// ════════════════════════════════════════════════════════════════════════════
+
+export interface PersonCentricQuerySpec {
+  query: string;
+  targetRole: 'stakeholder' | 'critic' | 'competitor' | 'issueMaker' | 'authority' | 'witness';
+  language: 'ko' | 'en';
+}
+
+export function buildPersonCentricQueries(
+  topic: string,
+  language: 'ko' | 'en' = 'ko'
+): PersonCentricQuerySpec[] {
+  const keywords = PERSON_CENTRIC_KEYWORDS[language];
+  const queries: PersonCentricQuerySpec[] = [];
+  
+  // 핵심 토픽에서 키워드 추출 (3개까지)
+  const topicKeywords = extractKeywords(topic).slice(0, 3).join(' ');
+  
+  // 당사자 쿼리 (가장 중요)
+  const stakeholderKw = keywords.stakeholders[Math.floor(Math.random() * 2)];
+  queries.push({
+    query: `${topicKeywords} ${stakeholderKw}`,
+    targetRole: 'stakeholder',
+    language
+  });
+  
+  // 비판자 쿼리
+  const criticKw = keywords.critics[Math.floor(Math.random() * 2)];
+  queries.push({
+    query: `${topicKeywords} ${criticKw}`,
+    targetRole: 'critic',
+    language
+  });
+  
+  // 경쟁자/대항마 쿼리
+  const competitorKw = keywords.competitors[Math.floor(Math.random() * 2)];
+  queries.push({
+    query: `${topicKeywords} ${competitorKw}`,
+    targetRole: 'competitor',
+    language
+  });
+  
+  // 이슈 메이커/논란 쿼리
+  const issueMakerKw = keywords.issueMakers[Math.floor(Math.random() * 2)];
+  queries.push({
+    query: `${topicKeywords} ${issueMakerKw}`,
+    targetRole: 'issueMaker',
+    language
+  });
+  
+  console.log(`[V81.0_PERSON_CENTRIC] Generated ${queries.length} person-centric queries for: "${topic}"`);
+  return queries;
 }

@@ -1104,6 +1104,137 @@ export async function enrichCandidatePool(
   };
 }
 
+// ════════════════════════════════════════════════════════════════════════════
+// 🎯 V81.0: Public Figure vs Role-Based Speaker Scoring
+// 실명 인물(Public Figures) 80% 이상 쿼터 보장
+// ════════════════════════════════════════════════════════════════════════════
+
+/**
+ * V81.0: 실명 인물인지 역할 기반 화자인지 분류
+ * @returns true if public figure (실명), false if role-based (역할)
+ */
+export function isPublicFigure(name: string): boolean {
+  const normalized = name.trim().toLowerCase();
+  
+  // 역할 기반 패턴 (Public Figure가 아님)
+  const ROLE_PATTERNS = [
+    // 일반 역할명
+    /^(참여자|패널|화자|speaker|participant|guest|게스트)/i,
+    /^(전문가|expert|analyst|분석가|평론가|critic)/i,
+    /^(관계자|대표|측|side|representative|official)/i,
+    /^(기자|reporter|journalist|언론인|취재원)/i,
+    /^(팩트체커|fact.?checker|검증자|verifier)/i,
+    /^(피해자|가해자|victim|perpetrator)/i,
+    /^(증인|목격자|witness|observer|관찰자)/i,
+    /^(변호사|검사|판사|attorney|prosecutor|judge)/i,
+    /^(교수|professor|학자|scholar|연구원|researcher)/i,
+    // 한국어 역할 + 숫자 패턴 (예: "전문가 1", "패널 2")
+    /(전문가|분석가|패널|참여자|화자)\s*\d+/i,
+    // 영문 역할 + 숫자 패턴 (예: "Expert 1", "Panelist 2")
+    /(expert|analyst|panelist|participant|speaker)\s*\d+/i,
+    // 대변인 패턴 (예: "당사자 A 대변인")
+    /.*(대변인|spokesperson|representative)$/i,
+    // 익명 패턴
+    /^[A-Z]\s*씨$/i,
+    /[가-힣]\s*모\s*씨/,
+  ];
+  
+  // 역할 기반 패턴 매칭
+  for (const pattern of ROLE_PATTERNS) {
+    if (pattern.test(normalized)) {
+      return false;
+    }
+  }
+  
+  // GENERIC_ROLE_NAMES 체크
+  if (GENERIC_ROLE_NAMES.has(name.trim())) {
+    return false;
+  }
+  
+  // 최소 이름 길이 체크 (한글 2글자, 영문 3글자 이상)
+  const koreanCharCount = (name.match(/[가-힣]/g) || []).length;
+  const englishCharCount = (name.match(/[a-zA-Z]/g) || []).length;
+  
+  if (koreanCharCount >= 2 || englishCharCount >= 3) {
+    return true;  // 실명으로 간주
+  }
+  
+  return false;
+}
+
+/**
+ * V81.0: CastedPerspective 배열에서 실명 인물 비율 계산
+ */
+export function calculatePublicFigureRatio(perspectives: CastedPerspective[]): {
+  total: number;
+  publicFigures: number;
+  roleBased: number;
+  ratio: number;  // 0-1 사이 값
+  meetsQuota: boolean;  // 80% 이상인지
+} {
+  const publicFigures = perspectives.filter(p => isPublicFigure(p.name));
+  const roleBased = perspectives.filter(p => !isPublicFigure(p.name));
+  
+  const ratio = perspectives.length > 0 
+    ? publicFigures.length / perspectives.length 
+    : 0;
+  
+  return {
+    total: perspectives.length,
+    publicFigures: publicFigures.length,
+    roleBased: roleBased.length,
+    ratio,
+    meetsQuota: ratio >= 0.8
+  };
+}
+
+/**
+ * V81.0: 80% 실명 쿼터 달성을 위한 perspectives 정렬 및 보완
+ * 카디널리티(개수)를 유지하면서 실명 인물 우선순위 적용
+ * 
+ * 핵심 변경사항 (V81.0 Fix):
+ * - 원본 개수를 절대 줄이지 않음 (카디널리티 보장)
+ * - 역할 기반 화자를 삭제하지 않고, 우선순위만 재정렬
+ * - 실명 80% 미달 시 경고 로그만 출력 (후속 LLM enrichment에서 보완)
+ */
+export function enforcePublicFigureQuota(
+  perspectives: CastedPerspective[],
+  minCount: number = 5,
+  targetRatio: number = 0.8
+): CastedPerspective[] {
+  const stats = calculatePublicFigureRatio(perspectives);
+  
+  console.log(`[V81.0_QUOTA] Input: ${stats.total} perspectives, ${stats.publicFigures} public figures (${(stats.ratio * 100).toFixed(1)}%)`);
+  
+  // 이미 쿼터 충족 시 그대로 반환
+  if (stats.meetsQuota) {
+    console.log(`[V81.0_QUOTA] ✅ Quota met: ${(stats.ratio * 100).toFixed(1)}% >= 80%`);
+    return perspectives;
+  }
+  
+  // 쿼터 미달 시 경고 (카디널리티는 유지)
+  console.log(`[V81.0_QUOTA] ⚠️ Quota not met: ${(stats.ratio * 100).toFixed(1)}% < 80% - consider LLM enrichment`);
+  
+  // 실명 인물 우선 정렬 (catalog 기반 > archetype 기반, 실명 > 역할)
+  // 개수는 유지하되 순서만 변경
+  const sorted = [...perspectives].sort((a, b) => {
+    const aIsPublic = isPublicFigure(a.name) ? 1 : 0;
+    const bIsPublic = isPublicFigure(b.name) ? 1 : 0;
+    const aCatalog = a.basis === 'catalog' ? 1 : 0;
+    const bCatalog = b.basis === 'catalog' ? 1 : 0;
+    
+    // 1. 실명 우선
+    if (aIsPublic !== bIsPublic) return bIsPublic - aIsPublic;
+    // 2. catalog 기반 우선
+    return bCatalog - aCatalog;
+  });
+  
+  const finalStats = calculatePublicFigureRatio(sorted);
+  console.log(`[V81.0_QUOTA] Output: ${finalStats.total} perspectives (sorted by priority), ${finalStats.publicFigures} public figures (${(finalStats.ratio * 100).toFixed(1)}%)`);
+  
+  return sorted;
+}
+
 /**
  * V58.2 Fixup: Add perspectives to meet requirements (NO LLM recall)
  * 개선: catalog-backed perspectives 우선 추가, 그 다음 archetype

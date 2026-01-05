@@ -4047,8 +4047,10 @@ export function applyWatchModePipeline(
     summonTurns = guarantee30TurnsForPipeline(summonTurns, language, traceId);
   }
   
-  // 3. 4명 화자 보장
-  summonTurns = enforce4SpeakersForPipeline(summonTurns, language, traceId);
+  // 3. V81.0: enforce4SpeakersForPipeline 제거 - 합성 화자 주입 완벽 차단
+  // 기존 화자 그대로 유지 (synthetic speaker 생성 없음)
+  const uniqueSpeakerCount = [...new Set(summonTurns.map(t => t.speakerId))].length;
+  console.log(`[🎬 WATCH_MODE] TRACE=${traceId} V81.0: ${uniqueSpeakerCount}명 화자 유지 (합성 화자 주입 차단)`);
   
   // 4. 40% 지배 제한
   summonTurns = applyDominanceLimitForPipeline(summonTurns, traceId);
@@ -4113,18 +4115,10 @@ function guarantee30TurnsForPipeline(
   return result;
 }
 
-function enforce4SpeakersForPipeline(
-  turns: SummonDialogueTurn[],
-  language: 'ko' | 'en' | 'ja',
-  traceId: string
-): SummonDialogueTurn[] {
-  // 🔧 V68.2: synthetic 화자 삽입 비활성화
-  // V68.1 정책: 최소 화자 2명까지 허용, synthetic 삽입 금지
-  // "syntheti" 표시 문제 및 "흥미로운 관점이네요." 하드코딩 메시지 방지
-  const uniqueSpeakers = [...new Set(turns.map(t => t.speakerId))];
-  console.log(`[🎬 WATCH_MODE] TRACE=${traceId} enforce4Speakers 비활성화: ${uniqueSpeakers.length}명 화자 유지 (synthetic 삽입 없음)`);
-  return turns;
-}
+// 🎯 V81.0: enforce4SpeakersForPipeline 완전 제거
+// V68.2에서 이미 비활성화되었으나, 함수 호출 자체를 제거하여 레거시 코드 정리
+// 이 함수는 더 이상 사용되지 않음 - 모든 호출부에서 직접 turns를 반환하도록 수정
+// 합성 화자 주입은 완벽히 차단됨
 
 function applyDominanceLimitForPipeline(
   turns: SummonDialogueTurn[],
@@ -4344,11 +4338,11 @@ export function postProcessWatchMode(
   pipelineStages.push('ensure30');
   console.log(`[WATCH_STAGE] ensure30=ok turns=${ensuredTurns.length}`);
   
-  // Stage 4: Ensure 4 speakers
-  ensuredTurns = enforce4SpeakersForPipeline(ensuredTurns, language, traceId);
+  // Stage 4: V81.0 - 합성 화자 주입 차단 (enforce4SpeakersForPipeline 제거)
+  // 기존 화자 그대로 유지, synthetic speaker 생성 없음
   const uniqueSpeakers = [...new Set(ensuredTurns.map(t => t.speakerId))];
-  pipelineStages.push('ensureSpeakers');
-  console.log(`[WATCH_STAGE] ensureSpeakers=ok speakers=${uniqueSpeakers.length}`);
+  pipelineStages.push('v81_no_synthetic');
+  console.log(`[WATCH_STAGE] v81_no_synthetic=ok speakers=${uniqueSpeakers.length} (합성 화자 주입 차단)`);
   
   // Stage 5: Attach Human Typing Plan
   const withTyping = attachHumanTimingPlan(ensuredTurns, traceId);
