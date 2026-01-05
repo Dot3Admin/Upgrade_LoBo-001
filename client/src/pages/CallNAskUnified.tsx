@@ -5823,6 +5823,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     if (!question.trim()) return;
 
+    // 🎯 V87.9: 사용자 직접 입력 시 워치모드 즉시 정지
+    if (watchStateRef.current === 'running') {
+      console.log('[WATCH] Stopping due to user question submission');
+      stopWatchLoop();
+    }
+
     // 🛑 Step 122: 새 질문 시작 시 리셋 플래그 해제
     isResettingRef.current = false;
     
