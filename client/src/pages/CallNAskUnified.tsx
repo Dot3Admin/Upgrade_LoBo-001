@@ -7699,9 +7699,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               const agent = cleanedMessage.agent;
               const hasPerspectives = cleanedMessage.id && perspectivesByMessage[cleanedMessage.id]?.length > 0;
               
-              // 🎯 Step 16v2 Fix: 앵커 티저도 사용자처럼 오른쪽 정렬
-              // 🎯 Step 206: 배경 설명 메시지는 왼쪽 정렬 (AI 스타일)
-              const isRightAligned = (isUser || isAnchorTeaser) && !isContextBriefing;
+              // 🎯 V87.8: 사용자가 선택한 관점 또는 소환한 인물 감지
+              const isUserSelection = cleanedMessage.senderId === 'user-selection';
+              const isUserSummoned = !!(cleanedMessage as any).isSummonedByUser || 
+                (cleanedMessage.analysisResult as any)?.isSummonedByUser === true;
+              
+              // 🎯 V87.8: 오른쪽 정렬 조건 확장
+              // 1. 사용자 질문 (isUser)
+              // 2. 사용자가 선택한 관점 (isUserSelection)
+              // 3. 사용자가 소환한 인물 (isUserSummoned)
+              // 4. 앵커 티저 (isAnchorTeaser)
+              // 단, 배경 설명 메시지(isContextBriefing)는 왼쪽 정렬 유지
+              const isRightAligned = (isUser || isAnchorTeaser || isUserSelection || isUserSummoned) && !isContextBriefing;
               
               // 사용자 질문이 앵커 티저로 교체될 경우 렌더링 건너뛰기
               if (hideUserQuestion) {
