@@ -5536,7 +5536,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   };
 
   // 🔥 사용자 지명 소환 핸들러
-  const handleSummonByName = async (name: string): Promise<DialPersona | null> => {
+  // 🎯 V81.1: context 파라미터 추가 - 직접 호출 시 lastMessage.content 전달 가능
+  const handleSummonByName = async (name: string, contextOverride?: string): Promise<DialPersona | null> => {
     // 🎯 V60.5: 이름 소환 시 워치모드 즉시 정지
     if (watchStateRef.current === 'running') {
       console.log('[WATCH] Stopping due to handleSummonByName');
@@ -5546,13 +5547,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     try {
       console.log(`[🔥 SUMMON BY NAME] 소환 요청: ${name}`);
       
+      // 🎯 V81.1: contextOverride > activeSummonDialMessage > lastMessage 순서로 context 결정
+      const context = contextOverride || activeSummonDialMessage?.messageContent || lastMessage?.content || '';
+      
       const response = await fetch('/api/summon/by-name', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ 
           name, 
           language: countryConfig.languageCode,
-          context: activeSummonDialMessage?.messageContent || ''
+          context
         }),
       });
       
@@ -9337,49 +9341,73 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 onChange={(e) => setSummonNameInput(e.target.value)}
                 placeholder={countryConfig.languageCode === 'ko' ? '이름 입력 (예: 일론 머스크)' : 'Enter name (e.g., Elon Musk)'}
                 className="flex-1 p-3 bg-slate-800 border border-slate-600 rounded-xl text-white text-sm placeholder:text-slate-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500/20 focus:outline-none"
-                onKeyDown={(e) => {
+                onKeyDown={async (e) => {
                   if (e.key === 'Enter' && summonNameInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
                     // 🎯 V60.5: 이름 입력 호출 시 워치모드 즉시 정지
                     if (watchStateRef.current === 'running') {
                       console.log('[WATCH] Stopping due to custom summon');
                       stopWatchLoop();
                     }
-                    if (lastMessage?.id) {
-                      const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
-                      const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
-                      setActiveSummonDialMessage({
-                        messageId: lastMessage.id,
-                        messageContent: lastMessage.content || '',
-                        characterName: summonNameInput.trim(),
-                        themeColor: '#818cf8',
-                        triggerRect: { top: rect.top, left: rect.left, right: rect.right, height: rect.height }
-                      });
-                      setShowPerspectivesOverlay(false);
-                      setSummonNameInput('');
+                    // 🎯 V81.1: 직접 호출 - persona 받아서 expandSpeakerMutation 호출
+                    const nameToSummon = summonNameInput.trim();
+                    setShowPerspectivesOverlay(false);
+                    setSummonNameInput('');
+                    try {
+                      const persona = await handleSummonByName(nameToSummon);
+                      if (persona) {
+                        // persona를 RecommendedSpeaker로 변환하여 mutation 호출
+                        const newSpeaker: RecommendedSpeaker = {
+                          name: persona.name,
+                          title: persona.title,
+                          reason: persona.reason || '',
+                          stance: persona.stance,
+                          speaker_icon: '',
+                          isExisting: false,
+                        };
+                        setIsWaitingForResponse(true);
+                        isWaitingForResponseRef.current = true;
+                        setExpandingSpeaker(persona.name);
+                        expandSpeakerMutation.mutate(newSpeaker);
+                      }
+                    } catch (err) {
+                      console.error('[직접 호출 오류]', err);
                     }
                   }
                 }}
                 data-testid="input-summon-name"
               />
               <button
-                onClick={() => {
-                  if (summonNameInput.trim() && lastMessage?.id && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                onClick={async () => {
+                  if (summonNameInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
                     // 🎯 V60.5: 호출 버튼 클릭 시 워치모드 즉시 정지
                     if (watchStateRef.current === 'running') {
                       console.log('[WATCH] Stopping due to custom summon button');
                       stopWatchLoop();
                     }
-                    const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
-                    const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
-                    setActiveSummonDialMessage({
-                      messageId: lastMessage.id,
-                      messageContent: lastMessage.content || '',
-                      characterName: summonNameInput.trim(),
-                      themeColor: '#818cf8',
-                      triggerRect: { top: rect.top, left: rect.left, right: rect.right, height: rect.height }
-                    });
+                    // 🎯 V81.1: 직접 호출 - persona 받아서 expandSpeakerMutation 호출
+                    const nameToSummon = summonNameInput.trim();
                     setShowPerspectivesOverlay(false);
                     setSummonNameInput('');
+                    try {
+                      const persona = await handleSummonByName(nameToSummon);
+                      if (persona) {
+                        // persona를 RecommendedSpeaker로 변환하여 mutation 호출
+                        const newSpeaker: RecommendedSpeaker = {
+                          name: persona.name,
+                          title: persona.title,
+                          reason: persona.reason || '',
+                          stance: persona.stance,
+                          speaker_icon: '',
+                          isExisting: false,
+                        };
+                        setIsWaitingForResponse(true);
+                        isWaitingForResponseRef.current = true;
+                        setExpandingSpeaker(persona.name);
+                        expandSpeakerMutation.mutate(newSpeaker);
+                      }
+                    } catch (err) {
+                      console.error('[직접 호출 오류]', err);
+                    }
                   }
                 }}
                 disabled={!summonNameInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
