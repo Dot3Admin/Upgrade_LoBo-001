@@ -1369,6 +1369,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       speakerLabel: string;
       text: string;
       linkedReceiptIds?: number[];
+      references?: TurnReference[];  // 🎯 V86.0: AI 추론 근거
       meta?: {
         typingProfile?: 'burst' | 'slow' | 'hesitate' | 'multi-bubble' | 'correction';
         plannedDelayMs?: number;
@@ -1394,6 +1395,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     speakerLabel: string;
     text: string;
     linkedReceiptIds?: number[];
+    references?: TurnReference[];  // 🎯 V86.0: AI 추론 근거
   }>>([]);
   // 🎯 Step 160: 추천 질문 수신 시점 추적 (grace period용)
   // 🎯 Step 160-FIX: sessionStorage에서 복원한 경우 해당 시점으로 초기화
@@ -2014,7 +2016,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               speakerId: turn.speakerId,
               speakerLabel: turn.speakerLabel,
               text: turn.text,
-              linkedReceiptIds: turn.linkedReceiptIds
+              linkedReceiptIds: turn.linkedReceiptIds,
+              references: turn.references  // 🎯 V86.0: AI 추론 근거 전달
             }]);
             setCurrentTurnIndex(idx + 1);
             console.log(`[WATCH] turn ${turn.i}: ${turn.speakerLabel} (${meta.typingProfile || 'slow'})`);
