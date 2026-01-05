@@ -7015,7 +7015,8 @@ export async function setupDocumentFix(app: Express) {
                   // 🎯 딜레이 비활성화 플래그 적용 (모든 턴)
                   const { applyWatchDelay, WATCH_DELAY_DISABLED } = await import('./search/watchModeGenerator');
                   
-                  // 🎯 V67.3.3 + V75.0: speakerLabel 최종 검증 - 스크립트 이름 우선, perspectives 폴백
+                  // 🎯 V80.2: speakerLabel 최종 검증 - perspectives 풀네임 우선, 스크립트 폴백
+                  // 대화방 표시에서는 풀네임(perspectives)을 사용하고, 메시지 내용에서는 LLM이 자연스럽게 축약 사용
                   const speakerIdToLabelMap: Record<string, string> = {
                     'host_진행자': '진행자',
                     'factchecker_팩트체커': '팩트체커',
@@ -7028,22 +7029,20 @@ export async function setupDocumentFix(app: Express) {
                     'speaker_e': '여론 대표 (E)'
                   };
                   
-                  // 🎯 V75.0: 스크립트에서 추출한 실제 이름 먼저 적용 (최우선)
+                  // 🎯 V80.2: 스크립트에서 추출한 이름 먼저 적용 (폴백용)
                   for (const [speakerId, label] of Object.entries(scriptLabelMap)) {
                     speakerIdToLabelMap[speakerId] = label;
                   }
                   
-                  // 🎯 V74.0: watchPerspectives에서 보완 (스크립트에 없는 화자만)
+                  // 🎯 V80.2: watchPerspectives 풀네임으로 덮어쓰기 (최우선 - 대화방 표시용)
                   for (const p of watchPerspectives) {
                     if (p.name && !isGenericLabel(p.name)) {
                       const speakerId = p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase();
-                      // 스크립트에서 이미 추출한 레이블이 없을 때만 perspectives 이름 사용
-                      if (!speakerIdToLabelMap[speakerId]) {
-                        speakerIdToLabelMap[speakerId] = p.name.trim();
-                      }
+                      // perspectives의 풀네임이 스크립트 축약명보다 우선 (덮어쓰기)
+                      speakerIdToLabelMap[speakerId] = p.name.trim();
                     }
                   }
-                  console.log(`[V75.0_UNIFIED_LABEL_MAP] scriptLabels=${Object.keys(scriptLabelMap).length} perspectives=${watchPerspectives.length} finalMapSize=${Object.keys(speakerIdToLabelMap).length}`);
+                  console.log(`[V80.2_UNIFIED_LABEL_MAP] scriptLabels=${Object.keys(scriptLabelMap).length} perspectives=${watchPerspectives.length} finalMapSize=${Object.keys(speakerIdToLabelMap).length}`);
                   
                   const finalTurns = rawFinalTurns.map((t: any) => {
                     // 🎯 V80.1: speakerLabel 또는 speakerName 사용
@@ -9540,7 +9539,8 @@ export async function setupDocumentFix(app: Express) {
                   // 🎯 딜레이 비활성화 플래그 적용 (VERDICT v2)
                   const { applyWatchDelay, WATCH_DELAY_DISABLED } = await import('./search/watchModeGenerator');
                   
-                  // 🎯 V67.3.3 + V75.0: speakerLabel 최종 검증 - 스크립트 이름 우선, perspectives 폴백
+                  // 🎯 V80.2: speakerLabel 최종 검증 - perspectives 풀네임 우선, 스크립트 폴백 (VERDICT v2)
+                  // 대화방 표시에서는 풀네임(perspectives)을 사용하고, 메시지 내용에서는 LLM이 자연스럽게 축약 사용
                   const speakerIdToLabelMap: Record<string, string> = {
                     'host_진행자': '진행자',
                     'factchecker_팩트체커': '팩트체커',
@@ -9553,21 +9553,20 @@ export async function setupDocumentFix(app: Express) {
                     'speaker_e': '여론 대표 (E)'
                   };
                   
-                  // 🎯 V75.0: 스크립트에서 추출한 실제 이름 먼저 적용 (최우선)
+                  // 🎯 V80.2: 스크립트에서 추출한 이름 먼저 적용 (폴백용)
                   for (const [speakerId, label] of Object.entries(scriptLabelMapV2)) {
                     speakerIdToLabelMap[speakerId] = label;
                   }
                   
-                  // 🎯 V74.0: watchPerspectives에서 보완 (스크립트에 없는 화자만)
+                  // 🎯 V80.2: watchPerspectives 풀네임으로 덮어쓰기 (최우선 - 대화방 표시용)
                   for (const p of watchPerspectives) {
                     if (p.name && !isGenericLabelV2(p.name)) {
                       const speakerId = p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase();
-                      if (!speakerIdToLabelMap[speakerId]) {
-                        speakerIdToLabelMap[speakerId] = p.name.trim();
-                      }
+                      // perspectives의 풀네임이 스크립트 축약명보다 우선 (덮어쓰기)
+                      speakerIdToLabelMap[speakerId] = p.name.trim();
                     }
                   }
-                  console.log(`[V75.0_UNIFIED_LABEL_MAP] (VERDICT v2) scriptLabels=${Object.keys(scriptLabelMapV2).length} perspectives=${watchPerspectives.length} finalMapSize=${Object.keys(speakerIdToLabelMap).length}`);
+                  console.log(`[V80.2_UNIFIED_LABEL_MAP] (VERDICT v2) scriptLabels=${Object.keys(scriptLabelMapV2).length} perspectives=${watchPerspectives.length} finalMapSize=${Object.keys(speakerIdToLabelMap).length}`);
                   
                   const finalTurns = rawFinalTurnsV2.map((t: any) => {
                     // 🎯 V80.1: speakerLabel 또는 speakerName 사용
