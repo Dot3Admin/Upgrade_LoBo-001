@@ -2654,59 +2654,99 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
     console.log(`[🎬 V73.0 SHOWRUNNER] 주연 고정: [${baseSpeakerList.map(s => s.shortName).join(', ')}]`);
   }
 
-  // 🎯 V68.4: roleRoster 시스템 - 화자 5명 미만이면 전문가 역할 자동 추가 (Showrunner 모드 아닐 때만)
+  // 🎯 V80.5: 하드코딩된 EXPERT_ROLES 완전 삭제
+  // 대신 탈락했던 실명 인물을 복구하거나 주제에 맞는 조연 유지
   const MIN_SPEAKERS_FOR_DEPTH = 5;
-  const EXPERT_ROLES = [
-    {
-      id: '팩트체커_검증전문가',
-      shortName: '팩트체커',
-      label: '팩트체커 (검증 전문가)',
-      role: '사실 검증 전문가',
-      basis: '주장에 대한 근거 확인, 체크리스트 제시',
-      entranceTrigger: '근거 부족',
-      mission: '검증 가능한 팩트 체크리스트 제시, 출처 명시'
-    },
-    {
-      id: '정책담당자_플랫폼정책',
-      shortName: '정책담당자',
-      label: '정책담당자 (플랫폼 정책)',
-      role: '플랫폼 정책 담당',
-      basis: '실제 대응 가능한 정책 (라벨링, 확산 제한, 신고 처리)',
-      entranceTrigger: '정책 논쟁',
-      mission: '구체적인 플랫폼 대응 방안 제시'
-    },
-    {
-      id: '법률전문가_미디어법',
-      shortName: '법률 전문가',
-      label: '법률 전문가 (미디어법)',
-      role: '미디어법 전문가',
-      basis: '명예훼손, 허위사실 유포, 플랫폼 면책 범위',
-      entranceTrigger: '법적 책임 논쟁',
-      mission: '법적 쟁점 정리, 판례/규정 인용'
-    },
-    {
-      id: '피해자대변인_당사자관점',
-      shortName: '피해자 대변인',
-      label: '피해자 대변인',
-      role: '피해 당사자 관점 대변',
-      basis: '현실 피해 (정정 지연, 낙인 효과, 2차 피해)',
-      entranceTrigger: '피해 사례 언급',
-      mission: '구체적 피해 사례와 회복 어려움 설명'
-    },
-    {
-      id: '알고리즘전문가_데이터과학',
-      shortName: '알고리즘 전문가',
-      label: '알고리즘 전문가 (데이터 과학)',
-      role: '데이터 과학자',
-      basis: '정정이 늦게 퍼지는 이유 (추천 알고리즘, 참여도 최적화)',
-      entranceTrigger: '확산 메커니즘 질문',
-      mission: '정보 확산의 구조적 메커니즘 설명'
-    }
-  ];
+
+  // 🎯 V80.5: 탈락했던 perspectives (12개 이후) 복구 함수
+  const recoverDroppedPerspectives = (allPerspectives: typeof input.perspectives, used: typeof baseSpeakerList): typeof baseSpeakerList => {
+    const usedIds = new Set(used.map(s => s.id));
+    const dropped = allPerspectives.slice(12).filter(p => !usedIds.has(p.speakerId || p.name));
+    
+    return dropped.slice(0, 5).map(p => {
+      const speakerId = p.speakerId || p.name.replace(/\s+/g, '_');
+      const name = p.name;
+      const role = p.role || '';
+      const fullLabel = role ? `${name} (${role})` : name;
+      
+      return {
+        id: speakerId,
+        label: fullLabel,
+        shortName: name,
+        role: role,
+        basis: p.basis || p.stance || p.dialogue?.slice(0, 100) || '[evidence from search]',
+        linkedReceiptIds: p.linkedReceiptIds || [] as number[],
+        isExpert: false,
+        entranceTrigger: null as string | null,
+        mission: null as string | null
+      };
+    });
+  };
+
+  // 🎯 V80.5: 주제에서 맥락 키워드 추출 함수
+  const detectTopicContext = (question: string, catalog: typeof input.fullCatalog): string => {
+    const allText = question + ' ' + catalog.slice(0, 5).map(c => c.title + ' ' + c.snippet).join(' ');
+    
+    // 주제 카테고리 탐지
+    if (/영화|드라마|넷플릭스|배우|감독|시리즈|출연|촬영|개봉/i.test(allText)) return 'entertainment';
+    if (/주식|경제|금융|투자|기업|CEO|실적|매출|성장/i.test(allText)) return 'business';
+    if (/정치|대통령|국회|선거|정당|정책|의원|장관/i.test(allText)) return 'politics';
+    if (/과학|연구|기술|AI|인공지능|개발|논문|실험/i.test(allText)) return 'tech';
+    if (/스포츠|축구|야구|선수|경기|리그|월드컵|올림픽/i.test(allText)) return 'sports';
+    return 'general';
+  };
+
+  // 🎯 V80.5: 주제에 맞는 보조 역할 생성 (하드코딩 대신)
+  const generateContextAwareSupporters = (topic: string, needed: number, question: string): typeof baseSpeakerList => {
+    const contextRoles: Record<string, Array<{id: string, shortName: string, role: string}>> = {
+      entertainment: [
+        { id: '영화_평론가', shortName: '영화 평론가', role: '작품 분석 전문가' },
+        { id: '팬_대표', shortName: '팬 대표', role: '팬덤 관점 대변' },
+        { id: '제작진_관계자', shortName: '제작진 관계자', role: '제작 현장 시각' },
+      ],
+      business: [
+        { id: '증권_애널리스트', shortName: '증권 애널리스트', role: '투자 분석 전문가' },
+        { id: '업계_인사이더', shortName: '업계 인사이더', role: '내부 사정 파악' },
+        { id: '소비자_대표', shortName: '소비자 대표', role: '고객 관점' },
+      ],
+      politics: [
+        { id: '정치_평론가', shortName: '정치 평론가', role: '정치 분석' },
+        { id: '시민단체_대표', shortName: '시민단체 대표', role: '시민 관점' },
+        { id: '지역_주민', shortName: '지역 주민', role: '현장 목소리' },
+      ],
+      tech: [
+        { id: '기술_전문가', shortName: '기술 전문가', role: '기술 분석' },
+        { id: '스타트업_대표', shortName: '스타트업 대표', role: '업계 시각' },
+        { id: '사용자_대표', shortName: '사용자 대표', role: '일반 사용자 관점' },
+      ],
+      sports: [
+        { id: '스포츠_해설가', shortName: '스포츠 해설가', role: '경기 분석' },
+        { id: '팬_대표', shortName: '팬 대표', role: '팬 관점' },
+        { id: '전직_선수', shortName: '전직 선수', role: '현장 경험' },
+      ],
+      general: [
+        { id: '전문_기자', shortName: '전문 기자', role: '취재 기반 분석' },
+        { id: '일반_시민', shortName: '일반 시민', role: '대중 관점' },
+        { id: '현장_관계자', shortName: '현장 관계자', role: '실무 경험' },
+      ],
+    };
+
+    const roles = contextRoles[topic] || contextRoles.general;
+    return roles.slice(0, needed).map(r => ({
+      id: r.id,
+      label: `${r.shortName} (${r.role})`,
+      shortName: r.shortName,
+      role: r.role,
+      basis: `${question.slice(0, 50)}에 대한 ${r.role} 관점`,
+      linkedReceiptIds: [] as number[],
+      isExpert: true,
+      entranceTrigger: null as string | null,
+      mission: null as string | null
+    }));
+  };
 
   // 🎯 V73.0: Showrunner 모드면 roleRoster 건너뛰고 LLM에게 배역 확장 맡김
   type ExpertSpeaker = typeof baseSpeakerList[0];
-  let expertsToAdd: ExpertSpeaker[] = [];
   let speakerList: typeof baseSpeakerList;
   
   if (enableShowrunner) {
@@ -2714,25 +2754,31 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
     speakerList = [...baseSpeakerList];
     console.log(`[🎬 V73.0 SHOWRUNNER] TRACE=${traceId} roleRoster SKIPPED - LLM이 조연 ${targetCastSize - baseSpeakerList.length}명 생성 예정`);
   } else {
-    // 기존 모드: roleRoster로 전문가 자동 추가
-    const neededExperts = Math.max(0, MIN_SPEAKERS_FOR_DEPTH - baseSpeakerList.length);
-    expertsToAdd = EXPERT_ROLES.slice(0, neededExperts).map(expert => ({
-      id: expert.id,
-      label: expert.label,
-      shortName: expert.shortName,
-      role: expert.role,
-      basis: expert.basis,
-      linkedReceiptIds: [] as number[],
-      isExpert: true,
-      entranceTrigger: expert.entranceTrigger as string | null,
-      mission: expert.mission as string | null
-    }));
-
-    speakerList = [...baseSpeakerList, ...expertsToAdd];
+    // 🎯 V80.5: 하드코딩 전문가 대신 맥락 기반 조연 추가
+    speakerList = [...baseSpeakerList];
+    const neededMore = Math.max(0, MIN_SPEAKERS_FOR_DEPTH - speakerList.length);
     
-    if (expertsToAdd.length > 0) {
-      console.log(`[🎯 V68.4 ROLE_ROSTER] TRACE=${traceId} base=${baseSpeakerList.length} added=${expertsToAdd.length} total=${speakerList.length}`);
-      console.log(`[🎯 V68.4 ROLE_ROSTER] 추가된 전문가: [${expertsToAdd.map(e => e.shortName).join(', ')}]`);
+    if (neededMore > 0) {
+      // Step 1: 탈락했던 perspectives에서 실명 인물 복구 (12개 이후)
+      const recovered = recoverDroppedPerspectives(input.perspectives, baseSpeakerList);
+      const toAddFromRecovered = recovered.slice(0, neededMore);
+      speakerList = [...speakerList, ...toAddFromRecovered];
+      
+      if (toAddFromRecovered.length > 0) {
+        console.log(`[🎯 V80.5 IDENTITY_FIRST] TRACE=${traceId} base=${baseSpeakerList.length} recovered=${toAddFromRecovered.length} total=${speakerList.length}`);
+        console.log(`[🎯 V80.5 IDENTITY_FIRST] 복구된 실명 인물: [${toAddFromRecovered.map(e => e.shortName).join(', ')}]`);
+      }
+      
+      // Step 2: 그래도 5명 미만이면 주제에 맞는 보조 역할 추가
+      const stillNeeded = Math.max(0, MIN_SPEAKERS_FOR_DEPTH - speakerList.length);
+      if (stillNeeded > 0) {
+        const topic = detectTopicContext(input.question, input.fullCatalog);
+        const contextSupporters = generateContextAwareSupporters(topic, stillNeeded, input.question);
+        speakerList = [...speakerList, ...contextSupporters];
+        
+        console.log(`[🎯 V80.5 CONTEXT_AWARE] TRACE=${traceId} topic=${topic} added=${contextSupporters.length} total=${speakerList.length}`);
+        console.log(`[🎯 V80.5 CONTEXT_AWARE] 주제 맞춤 조연: [${contextSupporters.map(e => e.shortName).join(', ')}]`);
+      }
     }
   }
   
@@ -2984,43 +3030,9 @@ ${speakerControlSection}
 ${localeStyle.style}
 - 예시 감탄사: ${localeStyle.exclamations.join(', ')}`;
 
-  // 🎯 V68.4: 전문가 미션 브리프 생성 (실제 entrance 스케줄 기반)
-  const expertEntranceMap = new Map<string, number>();
-  for (const entrance of entrances) {
-    const expert = expertsToAdd.find(e => e.id === entrance.speakerId);
-    if (expert) {
-      expertEntranceMap.set(expert.id, entrance.turn + 4); // sequence index → actual turn
-    }
-  }
-  
-  const expertBrief = expertsToAdd.length > 0 
-    ? `
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🎓 V68.4 EXPERT MISSION BRIEF (전문가 합류 규칙)
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-🚪 합류 규칙:
-- 합류 시 자신의 MISSION을 수행해야 합니다
-- 각 전문가는 최소 3턴 이상 발언해야 합니다
-
-${expertsToAdd.map((e) => {
-  const entranceTurn = expertEntranceMap.get(e.id);
-  const entranceNote = entranceTurn ? `Turn ${entranceTurn}에 합류` : '초반부터 참여';
-  return `
-👤 ${e.shortName} (${e.role}) - ${entranceNote}
-   - 합류 조건: ${e.entranceTrigger}
-   - MISSION: ${e.mission}
-   - 발언 스타일: 구체적 데이터/메커니즘 설명, 근거 기반
-`;
-}).join('\n')}
-
-⚠️ 전문가 발언 필수 요소:
-1. 구조적 메커니즘 설명 (단순 의견 X)
-2. DOSSIER FACTS에서 근거 인용 [linkedReceiptIds]
-3. 기존 논쟁을 한 단계 깊게 확장
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-` : '';
+  // 🎯 V80.5: 하드코딩 전문가 제거로 인해 EXPERT MISSION BRIEF 비활성화
+  // 모든 화자는 perspectives에서 온 실명 인물이므로 별도 미션 브리프 불필요
+  const expertBrief = '';
 
   // 🎯 V73.2: Showrunner 모드 여부에 따른 시퀀스 섹션 분기
   const sequenceSection = enableShowrunner 
