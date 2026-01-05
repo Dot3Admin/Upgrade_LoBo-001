@@ -3730,7 +3730,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     const displayedIds = new Set(displayedMessages.map(m => m.id));
     
     // displayedMessages에 있지만 서버에 없는 메시지 = 삭제됨
-    const deletedFromDisplay = displayedMessages.filter(m => !serverIds.has(m.id));
+    // 🎯 V81.7: 사용자 선택 메시지(senderId='user-selection')는 보존
+    const deletedFromDisplay = displayedMessages.filter(m => 
+      !serverIds.has(m.id) && m.senderId !== 'user-selection'
+    );
     
     // 방 전환 감지: 첫 메시지 ID가 완전히 다르면 완전 리셋
     const currentFirstId = sessionFilteredMessages[0]?.id;
@@ -3751,9 +3754,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
     
     // 삭제된 메시지가 있으면 displayedMessages에서 제거
+    // 🎯 V81.7: 사용자 선택 메시지(senderId='user-selection')는 보존
     if (deletedFromDisplay.length > 0) {
       console.log(`[🎬 Step 44] ${deletedFromDisplay.length}개 메시지 삭제 감지, UI 동기화`);
-      setDisplayedMessages(prev => prev.filter(m => serverIds.has(m.id)));
+      setDisplayedMessages(prev => prev.filter(m => serverIds.has(m.id) || m.senderId === 'user-selection'));
       deletedFromDisplay.forEach(m => queuedIdsRef.current.delete(m.id));
     }
     
@@ -3769,8 +3773,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 🔧 Fix4: displayedIds를 삭제 동기화 후 다시 계산 (레이스 컨디션 방지)
     // 이렇게 해야 삭제 후 다시 나타난 메시지를 올바르게 처리
+    // 🎯 V81.7: 사용자 선택 메시지도 포함
     const updatedDisplayedIds = new Set(
-      displayedMessages.filter(m => serverIds.has(m.id)).map(m => m.id)
+      displayedMessages.filter(m => serverIds.has(m.id) || m.senderId === 'user-selection').map(m => m.id)
     );
     
     // 🔧 Fix: 이미 표시됐거나 큐에 있는 메시지는 제외
@@ -8298,14 +8303,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             });
             })()}
 
-            {/* 🎯 V81.5: 표준 챗봇 타이핑 인디케이터 (텍스트 없음) */}
+            {/* 🎯 V81.7: 표준 챗봇 타이핑 인디케이터 - 오른쪽 배치 (사용자 요청에 따른 AI 응답 대기) */}
             {isWaitingForResponse && (
-              <div className="flex justify-start">
-                <div className="bg-slate-800/60 rounded-2xl px-4 py-3">
+              <div className="flex justify-end">
+                <div className="bg-teal-600/60 rounded-2xl px-4 py-3">
                   <div className="flex gap-1">
-                    <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
-                    <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
-                    <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
+                    <div className="w-2 h-2 bg-white rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
+                    <div className="w-2 h-2 bg-white rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
+                    <div className="w-2 h-2 bg-white rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
                   </div>
                 </div>
               </div>
