@@ -4848,7 +4848,17 @@ RULES:
    
 2. PROFESSIONAL TONE - CEO/창업자/회장은 품위있게:
    ❌ "ㅋㅋㅋ", "ㅎㅎ", "lol", "lmao" 
-   ✅ 날카로운 비꼬기, 냉소, 업계 전문용어로 우아하게 공격하라!`;
+   ✅ 날카로운 비꼬기, 냉소, 업계 전문용어로 우아하게 공격하라!
+
+3. 🔄 ANTI-REPETITION - 앵무새식 상용구 금지:
+   ❌ "저도 끼어도 될까요?", "잠시만요", "흥미로운 논쟁이네요"
+   ❌ "제 생각엔", "다시 말하면", "결국", "요약하면"
+   ✅ 바로 공격/반박으로 시작하라! 허락 구하지 마라!
+
+4. 🤖 AI META-TALK - 시스템 개입 암시 금지:
+   ❌ "중요한 근거가 빠졌네요", "데이터를 보면", "객관적으로 보면"
+   ❌ "둘 다 일리가 있어요", "양쪽 다 맞아요"
+   ✅ 직접 팩트를 "내 주장"처럼 말하라! 분석가처럼 말하지 마라!`;
 
     const result = await model.generateContent(prompt);
     let text = result.response.text().trim();
@@ -4922,6 +4932,32 @@ RULES:
       /草+/,         // 草, 草草草 등
       /w{3,}/i,      // www, wwwww 등
       /ワロタ/       // 일본어 웃음
+    ],
+    // 🔄 V82.5: 앵무새식 반복 방지 - 대화 진입 허락 상용구만 금지 (너무 일반적인 단어는 제외)
+    conversation_starters: [
+      // 한국어 - 대화 진입 허락 요청 (앵무새 패턴)
+      '저도 끼어도 될까요', '끼어도 될까요', '저도 한마디 해도', '잠시만요',
+      '흥미로운 논쟁이네요', '흥미로운 대화네요', '재밌는 논쟁이네요',
+      '제 의견을 말씀드리자면', '저도 참여해도',
+      // 영어 - 대화 진입 허락 요청
+      'can i join', 'let me join', 'interesting debate', 'interesting discussion',
+      'may i add something', 'if i may say',
+      // 일본어 - 대화 진입 허락 요청
+      '私も参加してもいいですか', '面白い議論ですね'
+    ],
+    // 🤖 V82.5: AI 메타 발언 금지 - 시스템 개입 암시 제거
+    ai_meta_talk: [
+      // 한국어 메타 발언
+      '중요한 근거가 빠졌', '근거가 빠졌네요', '데이터를 보면', '통계를 보면',
+      '분석에 따르면', '연구에 따르면', '객관적으로 보면', '논리적으로 보면',
+      '팩트체크', '사실 확인', 'AI 추론', '알고리즘',
+      '둘 다 일리가 있', '양쪽 다 맞', '모두 일리',
+      // 영어 메타 발언
+      'according to data', 'statistically speaking', 'logically speaking',
+      'objectively speaking', 'both sides have a point', 'fact check',
+      'the evidence shows', 'based on my analysis',
+      // 일본어 메타 발언
+      'データによると', '統計的に', '客観的に見ると'
     ]
   };
   
@@ -5007,6 +5043,30 @@ RULES:
           const match = msg.match(pattern)?.[0] || pattern.source;
           return { failed: true, matchedPhrase: `[UNPROFESSIONAL TONE] Executive/expert used: "${match}"` };
         }
+      }
+    }
+    
+    // 7. 🔄 V82.5: Anti-Repetition - 대화 시작 상용구 금지 (문장 시작 부분에서만 체크)
+    const trimmedMsg = msg.trim();
+    const trimmedMsgLower = trimmedMsg.toLowerCase();
+    for (const phrase of IDENTITY_SUICIDE_PATTERNS.conversation_starters) {
+      const phraseLower = phrase.toLowerCase();
+      // 문장이 해당 상용구로 시작하는 경우만 차단 (중간에 나타나는 건 허용)
+      if (trimmedMsgLower.startsWith(phraseLower)) {
+        return { failed: true, matchedPhrase: `[REPETITIVE STARTER] Message starts with: "${phrase}"` };
+      }
+      // 또는 "아, ", "아니, " 등 감탄사 뒤에 오는 경우도 체크
+      const afterInterjection = /^(아[,\s]+|아니[,\s]+|어[,\s]+|음[,\s]+|그[,\s]+)/i;
+      const match = trimmedMsgLower.match(afterInterjection);
+      if (match && trimmedMsgLower.substring(match[0].length).startsWith(phraseLower)) {
+        return { failed: true, matchedPhrase: `[REPETITIVE STARTER] After interjection: "${phrase}"` };
+      }
+    }
+    
+    // 8. 🤖 V82.5: AI Meta-talk Removal - 시스템 개입 암시 발언 금지
+    for (const phrase of IDENTITY_SUICIDE_PATTERNS.ai_meta_talk) {
+      if (lowerMsg.includes(phrase.toLowerCase())) {
+        return { failed: true, matchedPhrase: `[AI META-TALK] Persona revealed AI nature: "${phrase}"` };
       }
     }
     
