@@ -1842,6 +1842,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           speakerLabel: string;
           text: string;
           linkedReceiptIds?: number[];
+          references?: TurnReference[];  // 🎯 V86.0: AI 추론 근거
         }>;
         cadence?: { baseMs: number; jitterMs: number };
       };
@@ -3722,6 +3723,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           speakerLabel: string;
           text: string;
           linkedReceiptIds?: number[];
+          references?: TurnReference[];  // 🎯 V86.0: AI 추론 근거
         }>;
         cadence?: { baseMs: number; jitterMs: number };
       };

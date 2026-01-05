@@ -143,6 +143,7 @@ interface WatchScriptCache {
     speakerLabel: string;
     text: string;
     linkedReceiptIds?: number[];
+    references?: Array<{ id: number; title: string; url: string; source?: string }>;  // 🎯 V86.0: AI 추론 근거
   }>;
   cadence: { baseMs: number; jitterMs: number };
   createdAt: number;
