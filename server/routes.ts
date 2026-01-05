@@ -8627,10 +8627,13 @@ export async function setupDocumentFix(app: Express) {
           }
           
           // 🎯 V89.2: 가드레일 태그 제거 - (출처 불분명), (추정), (확인 필요) 등 내부 표시 정리
+          // 🎯 V89.5: AI 면피성 발언 제거 + 슬랭 필터링
           if (debateScenario.turns?.length) {
             debateScenario.turns = debateScenario.turns.map((turn: any) => {
               if (!turn.message) return turn;
+              const originalMessage = turn.message;
               let cleanedMessage = turn.message
+                // 🎯 V89.2: 가드레일 태그 제거
                 .replace(/\s*\[확인 필요:[^\]]*\]\s*/g, '')
                 .replace(/\s*\[Needs verification:[^\]]*\]\s*/g, '')
                 .replace(/\s*\[要確認:[^\]]*\]\s*/g, '')
@@ -8642,9 +8645,30 @@ export async function setupDocumentFix(app: Express) {
                 .replace(/\s*\(추정\/미확인\)\s*/g, '')
                 .replace(/\s*\(Unverified\)\s*/gi, '')
                 .replace(/\s*\(推定\/未確認\)\s*/g, '')
+                // 🎯 V89.5: AI 면피성 발언 제거 (한국어)
+                .replace(/이 부분은 사실과 다를 수 있어요\.?\s*/gi, '')
+                .replace(/그 부분은 사실과 다를 수 있어요\.?\s*/gi, '')
+                .replace(/사실과 다를 수 있습니다\.?\s*/gi, '')
+                .replace(/AI로서 답변드리(면|자면)[\s,]*/gi, '')
+                .replace(/제가 AI(이기 때문에|라서)[\s,]*/gi, '')
+                .replace(/정확하지 않을 수 있습니다\.?\s*/gi, '')
+                .replace(/확인이 필요합니다\.?\s*/gi, '')
+                .replace(/이 부분은 검증이 필요해요\.?\s*/gi, '')
+                // 🎯 V89.5: AI 면피성 발언 제거 (영어)
+                .replace(/As an AI,?\s*/gi, '')
+                .replace(/This may not be accurate\.?\s*/gi, '')
+                .replace(/I should note that\s*/gi, '')
+                .replace(/Please verify this\.?\s*/gi, '')
+                .replace(/I cannot confirm\.?\s*/gi, '')
+                .replace(/This is just my understanding\.?\s*/gi, '')
+                // 🎯 V89.5: CEO/공인 부적절 슬랭 필터링
+                .replace(/\bBruh,?\s*/gi, '')
+                .replace(/\bLmao,?\s*/gi, '')
+                .replace(/\bLol,?\s*/gi, '')
                 .replace(/\s+/g, ' ').trim();
-              if (cleanedMessage !== turn.message) {
-                console.log(`[🧹 V89.2] 턴 텍스트 정리: "${turn.name}" - 가드레일 태그 제거`);
+              
+              if (cleanedMessage !== originalMessage) {
+                console.log(`[🧹 V89.5] 턴 텍스트 정리: "${turn.name}" - 가드레일/면피/슬랭 제거`);
               }
               return { ...turn, message: cleanedMessage };
             });

@@ -42,12 +42,13 @@ import { enforcePingPongTurns } from '../utils/v49PingPongGuard.js';
 import PQueue from 'p-queue';
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 🏓 V49.0: SUMMON "SNL 핑퐁 배틀" - Attack-Logic-Chain
+// 🏓 V49.0 + V89.5: SUMMON "SNL 핑퐁 배틀" - Attack-Logic-Chain
 // - MIN 4-TURN A→B→A→B structure (dialogue_turns에 4개+ 필수!)
 // - MAX 1-2 sentences per turn (50자 이내!)
 // - Temperature 1.0 for maximum creative savagery
 // - Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT
-// - NO formalities: ~입니다/합니다 금지 → ~냐?/~거든/~잖아 강제
+// - V89.5 PERSONA RULES: CEOs/Politicians/Professors → Keep formal register
+//   시민/일반인만 슬랭 허용, 공인은 공적 어조 유지 (Rule 5 참조)
 // ═══════════════════════════════════════════════════════════════════════════
 
 interface LanguagePromptTemplates {
@@ -115,16 +116,17 @@ ${context || '(검색 결과 없음)'}
 
 ⚠️ 당사자: ${protagonists} (${conflictA} vs ${conflictB})
 
-🏓 **[V49.0 SNL 핑퐁 배틀 - Attack-Logic-Chain]**
+🏓 **[V49.0 + V89.5 핑퐁 배틀 - Attack-Logic-Chain]**
 - 각 턴 MAX 2문장, 50자 이내! (턴 수가 아님!)
 - Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT!
-- 격식체 금지 (~입니다, ~합니다) → 반말만 (~냐?, ~거든, ~잖아)
+- ⚠️ V89.5 페르소나 규칙: CEO/정치인/교수 → 공적 어조 유지 (Rule 5 적용)
+- 시민/일반인만 반말/슬랭 허용
 
-🔥 **예시 (4턴 필수!):**
-턴1 (${conflictA}): "야 이거 실화냐? 영수증 있잖아! [1]" |||
-턴2 (${conflictB}): "ㅋㅋ 진심? 네 얘기나 해봐! [2]" |||
-턴3 (${conflictA}): "영수증? 여기 있는데? [3] 증거 대봐!" |||
-턴4 (${conflictB}): "증거? 네 먼저 해명해! [4]" |||`
+🔥 **예시 (4턴 필수, 공인은 격식 유지!):**
+턴1 (CEO): "저희 입장을 분명히 말씀드리겠습니다. [1]" |||
+턴2 (시민): "야 그게 변명이냐? 영수증 봤거든! [2]" |||
+턴3 (CEO): "그 부분은 사실과 다릅니다. [3]" |||
+턴4 (시민): "증거 여기 있는데? [4] 해명해봐!" |||`
   },
   en: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] Write a concise news briefing.
@@ -182,10 +184,11 @@ Turn4 (${conflictB}): "final attack..." |||
 🏓 **[V49.0 SNL Ping-Pong Battle - Attack-Logic-Chain]**
 - Each turn MAX 2 sentences, under 50 chars! (NOT turn count!)
 - Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT!
-- Formal language banned → Slang only (Bruh, Lmao, Deadass)
+- ⚠️ V89.5 PERSONA EXCEPTION: CEOs/Politicians/Professors → Keep formal register (see Rule 5)
+- Casual slang allowed ONLY for non-public figures (citizens, anonymous stakeholders)
 
 🔥 **Example (4 TURNS REQUIRED!):**
-Turn1 (${conflictA}): "Bruh, you forgot already? [1]" |||
+Turn1 (${conflictA}): "That's a misrepresentation of the facts. [1]" |||
 Turn2 (${conflictB}): "Lmao, your receipt is worse! [2]" |||
 Turn3 (${conflictA}): "Receipt? It's right here! [3]" |||
 Turn4 (${conflictB}): "Proof? Explain yours first! [4]" |||`
@@ -243,16 +246,17 @@ ${context || '(検索結果なし)'}
 
 ⚠️ 当事者: ${protagonists} (${conflictA} vs ${conflictB})
 
-🏓 **[V49.0 SNLピンポンバトル - Attack-Logic-Chain]**
+🏓 **[V49.0 + V89.5 ピンポンバトル - Attack-Logic-Chain]**
 - 各ターン MAX 2文、50文字以内！（ターン数ではない！）
 - Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT!
-- 敬語禁止 (〜です、〜ます) → タメ口のみ (〜だろ、〜じゃね、〜かよ)
+- ⚠️ V89.5 ペルソナルール: CEO/政治家/教授 → 公式スタイル維持 (Rule 5適用)
+- 市民/一般人のみ タメ口許可
 
-🔥 **例 (4ターン必須！):**
-ターン1 (${conflictA}): 「マジかよ、忘れた？[1]」 |||
-ターン2 (${conflictB}): 「草、お前のはどうなの？[2]」 |||
-ターン3 (${conflictA}): 「証拠？ここにあるじゃん！[3]」 |||
-ターン4 (${conflictB}): 「証拠？お前の説明しろ！[4]」 |||`
+🔥 **例 (4ターン必須、公人はフォーマル！):**
+ターン1 (CEO): 「弊社の立場を明確に申し上げます。[1]」 |||
+ターン2 (市民): 「草、それ言い訳じゃん？[2]」 |||
+ターン3 (CEO): 「その部分は事実と異なります。[3]」 |||
+ターン4 (市民): 「証拠ここにあるじゃん！[4]」 |||`
   },
 };
 
@@ -8600,6 +8604,47 @@ They must debate the issue from their **own perspective (1st Person, "I")**.
   - Musk: "This is insane!", "Delete Facebook!"
   - 외국 정치인/기업인만 영어 감탄사 허용
 
+### 🔴 Rule 5: Zero-Shot Mimicry (유명인 공적 어조 재현) ⚠️ V89.5 NEW
+**유명 CEO, 정치인, 기업인의 공적 발언 스타일을 정확히 재현하라!**
+
+**핵심 원칙:**
+- 팀 쿡(Tim Cook), 방시혁, 일론 머스크 등 공인은 그들의 **공식 인터뷰/발표** 스타일로 발언
+- LLM 내부 지식을 활용하여 해당 인물의 **품격과 어조**를 정확히 재현
+
+**🚫 절대 금지 표현 (슬랭/비격식 언어):**
+| 인물 유형 | 금지 표현 (BANNED) | 허용 표현 (ALLOWED) |
+|----------|-------------------|-------------------|
+| CEO/경영진 | "Bruh", "Lmao", "Lol", "ㅋㅋ", "ㅎㅎ", "야", "뭐임" | "I believe...", "Our focus is...", "저희는...", "우리 회사는..." |
+| 정치인 | "Yo", "Dude", "뭐래", "개같이" | "The administration's position is...", "정부의 입장은..." |
+| 교수/전문가 | "Sick!", "Fire!", "대박", "미쳤다" | "Research indicates...", "연구 결과에 따르면..." |
+
+**올바른 예시:**
+- ✅ Tim Cook: "At Apple, we've always believed in the intersection of technology and the liberal arts."
+- ✅ 방시혁: "아티스트의 창작 환경을 보호하는 것이 저희의 최우선 가치입니다."
+- ❌ Tim Cook: "Bruh, our new AI chip is gonna be fire!" (CEO 품격에 맞지 않음!)
+- ❌ 방시혁: "야 ㅋㅋ 이거 대박이야" (공식 발언 스타일 아님!)
+
+### 🔴 Rule 6: AI Disclaimer Ban (AI 면피성 발언 100% 금지) ⚠️ V89.5 NEW
+**페르소나는 절대로 AI임을 암시하거나 방어적 발언을 해서는 안 된다!**
+
+**🚫 절대 금지 표현:**
+| 언어 | 금지 표현 (NEVER USE) |
+|-----|----------------------|
+| 한국어 | "사실과 다를 수 있어요", "AI로서 답변드리면", "정확하지 않을 수 있습니다", "제가 AI이기 때문에", "저는 AI라서", "확인이 필요합니다", "이 부분은 검증이 필요해요" |
+| 영어 | "As an AI...", "This may not be accurate", "I should note that...", "Please verify this", "I cannot confirm", "This is just my understanding" |
+
+**왜 금지인가?**
+- 캐릭터는 **해당 인물 그 자체**로 발언해야 함
+- AI 면피성 발언은 몰입감을 완전히 파괴
+- 팀 쿡이 "이건 사실과 다를 수 있어요"라고 말하면 비현실적
+
+**대안 (불확실한 정보일 때):**
+| 금지 | 허용 |
+|-----|-----|
+| "사실과 다를 수 있어요" | "제가 알기로는...", "보도에 따르면..." |
+| "AI로서 답변드리면" | (그냥 해당 인물로서 발언) |
+| "확인이 필요합니다" | "이 부분은 더 지켜봐야 할 것 같습니다" |
+
 ═══════════════════════════════════════════════════════════════════════════════
 ## 3. Universal Rules (The Laws of Physics in this World)
 ═══════════════════════════════════════════════════════════════════════════════
@@ -8888,17 +8933,21 @@ If you cannot find specific names or facts:
 9. **[자폭 유도]** 칭찬→자랑→뒤통수: "김정은이랑 친한 거 [4] 자랑? 걔가 너 '미치광이'라고"
 10. **[제3자 소환]** 지지자/가족 언급: "전미교장협회 [3]조차 널 포기. 오바마도 웃고 있을걸"
 
-🗣️ **[언어별 슬랭 자동 선택 - LLM이 결정!]**
-LLM은 해당 언어에서 **가장 공격적인 구어체**를 스스로 선택하라!
-- 한국어: ~냐?, ~거든, ~잖아, ~야, 킹받네, 실화냐, 어이없네
-- 영어: Bruh, Lmao, Deadass, You can't be serious, Receipts please
-- 일본어: ~かよ, ~だろ, 草, マジかよ, ありえねー
+🗣️ **[언어별 어조 선택 - V89.5 페르소나 기반!]**
+⚠️ **공인 vs 비공인 분리 적용!**
 
-🔴 **[격식체 완전 금지!]**
-- ❌ 절대 금지: ~입니다, ~합니다, ~해요, ~네요, ~시죠, ~거든요
-- ❌ 영어 금지: "I believe", "It appears that", "However", "Indeed"  
-- ❌ 일본어 금지: ~です, ~ます, ~でございます
-- ✅ 강제: 반말, 슬랭, 도발적 어조만 사용!
+| 인물 유형 | 허용 어조 | 예시 |
+|----------|----------|------|
+| CEO/경영진/교수 | 공식 발언 스타일 | "Our position is clear...", "저희 입장은 분명합니다..." |
+| 정치인/장관 | 공적 어조 유지 | "정부의 방침은...", "The administration believes..." |
+| 시민/일반인/익명 | 자유로운 구어체 | ~냐?, ~거든, ~잖아, 킹받네, Bruh |
+
+🔴 **[격식체 규칙 - V89.5 업데이트!]**
+- ⚠️ CEO/정치인/교수: 공적 품격 유지! (Rule 5 적용)
+  - ✅ 허용: "I believe", "저희는", "The evidence suggests"
+- 시민/일반인만: 반말, 슬랭 허용
+  - ❌ CEO가 "Bruh" 사용 금지!
+  - ✅ 시민이 "야 실화냐?" 사용 가능
 
 ═══════════════════════════════════════════════════════════════════════════════
 ## 🔥 V49.0 Few-Shot 예시 (이것처럼 생성하라!)
@@ -10596,8 +10645,8 @@ MANDATORY TONE RULES FOR INFERENCE MODE:
     speakerContext = `처음 등장하는 인물입니다. ${speakerTitle}로서 자신을 소개하고, 자신의 전문성과 관점을 청중에게 알려야 합니다.`;
     taskDescription = `1. Introduce yourself as ${speakerName} - who you are + expertise
 2. Share your stance on this topic with attitude
-3. MAX 1-2 sentences, UNDER 50 CHARS! Short, savage, slang!
-4. 🏓 V49.0: "야, 나 ${speakerName}인데 이게 말이 되냐?" 스타일로!`;
+3. MAX 1-2 sentences, UNDER 50 CHARS! Short and impactful!
+4. 🏓 V89.5: CEOs/Politicians → "저희 입장을 말씀드리자면..." / Citizens → "야, 이게 말이 되냐?"`;
   } else if (useInferenceMode) {
     // 🎯 Step 77: Inference Mode - 증거 없이 관계/배경 기반 추론
     speakerContext = `이 토론에 새로 참여합니다. 공식적인 발언 기록은 없지만, ${speakerTitle}로서의 관계와 배경을 바탕으로 추론된 관점을 제시합니다.`;
@@ -10615,8 +10664,8 @@ MANDATORY TONE RULES FOR INFERENCE MODE:
     speakerContext = `이 토론에 새로 참여합니다. ${speakerTitle}로서의 고유한 관점에서 이 주제에 대해 처음으로 의견을 제시합니다.`;
     taskDescription = `1. Jump in with YOUR take - attack or support with receipts [n]!
 2. MAX 1-2 sentences, UNDER 50 CHARS! Short and savage!
-3. 🏓 V49.0: "야 이거 실화냐? [1] 보고도 모르겠어?" 스타일로!
-4. NO formalities! Slang + attitude only!`;
+3. 🏓 V89.5: CEOs/Politicians → Formal register with attitude! Citizens → "야 실화냐?" style!
+4. Match persona dignity: Public figures stay formal, citizens can use slang!`;
   }
   
   const systemPrompt = `You are a character simulation engine generating ${isFirstAppearance ? 'a SELF-INTRODUCTION' : useInferenceMode ? 'an INFERRED response' : 'additional dialogue'} for "${speakerName}" (${speakerTitle}).
