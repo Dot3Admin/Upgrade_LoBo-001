@@ -180,10 +180,11 @@ export interface ConflictAnalysis {
 }
 
 // 🛡️ Self-Critic Result - 셀프 비평 결과
+// 🔥 V82.3: Added 'identity_suicide' type for Identity Guard
 export interface SelfCriticResult {
   passed: boolean;
   violations: Array<{
-    type: 'persuaded' | 'forbidden_logic' | 'out_of_character' | 'too_weak';
+    type: 'identity_suicide' | 'persuaded' | 'forbidden_logic' | 'out_of_character' | 'too_weak';
     description: string;
     lineNumber?: number;
     severity: 'critical' | 'warning';
@@ -4678,10 +4679,21 @@ export async function selfCriticValidation(
   
   const prompt = `You are a "Self-Critic" validator. Check if this debate message maintains persona integrity.
 
+🛡️ **IDENTITY GUARD VALIDATION - V82.3**
+
 SPEAKER: ${profile.name} (${profile.title})
-SPEAKER'S CORE BELIEFS: ${JSON.stringify(profile.beliefs.core)}
-SPEAKER'S FORBIDDEN LOGIC: ${JSON.stringify(profile.forbiddenLogic)}
+
+SPEAKER'S CORE BELIEFS (must DEFEND):
+${profile.beliefs.core.map((b, i) => `${i + 1}. ${b}`).join('\n')}
+
+SPEAKER'S FORBIDDEN LOGIC (must NEVER use):
+- Forbidden Arguments: ${JSON.stringify(profile.forbiddenLogic.arguments)}
+- Forbidden Concessions: ${JSON.stringify(profile.forbiddenLogic.concessions)}
+- Forbidden Phrases: ${JSON.stringify(profile.forbiddenLogic.phrases)}
+
 OPPONENT: ${opponentProfile.name}
+OPPONENT'S CORE BELIEFS (things SPEAKER should ATTACK, not agree with):
+${opponentProfile.beliefs.core.map((b, i) => `${i + 1}. ${b}`).join('\n')}
 
 MESSAGE TO VALIDATE:
 "${message}"
@@ -4693,7 +4705,7 @@ Return ONLY valid JSON:
   "passed": true/false,
   "violations": [
     {
-      "type": "persuaded | forbidden_logic | out_of_character | too_weak",
+      "type": "identity_suicide | persuaded | forbidden_logic | out_of_character | too_weak",
       "description": "What exactly is wrong",
       "severity": "critical | warning"
     }
@@ -4701,13 +4713,18 @@ Return ONLY valid JSON:
   "suggestion": "If failed, how to fix it (make it more aggressive/in-character)"
 }
 
-VALIDATION RULES:
-1. "persuaded" - Speaker seems to AGREE with opponent or acknowledge their point has merit
-2. "forbidden_logic" - Speaker used an argument from their forbidden list
-3. "out_of_character" - Speaker's tone doesn't match their persona (too polite, too weak, etc.)
-4. "too_weak" - The attack is not savage enough, sounds like academic discussion
+VALIDATION RULES (in order of severity):
+1. "identity_suicide" [CRITICAL] - Speaker AGREES with opponent's core beliefs or CONTRADICTS their own core beliefs!
+   - Example: CZ (Binance CEO) saying "Bitcoin is trash" = IDENTITY SUICIDE
+   - Example: Peter Schiff (Gold advocate) saying "Bitcoin is better than gold" = IDENTITY SUICIDE
+   - This is the WORST violation - automatic fail!
+2. "persuaded" [CRITICAL] - Speaker seems to ACKNOWLEDGE opponent's point has merit (e.g., "you have a point", "fair enough")
+3. "forbidden_logic" [CRITICAL] - Speaker used an argument from their forbidden list
+4. "out_of_character" [WARNING] - Speaker's tone doesn't match their persona (too polite, too weak, etc.)
+5. "too_weak" [WARNING] - The attack is not savage enough, sounds like academic discussion
 
-CRITICAL = must regenerate, WARNING = can pass but could be improved`;
+⚠️ CRITICAL = must regenerate, WARNING = can pass but could be improved
+⚠️ "identity_suicide" is ALWAYS CRITICAL - no exceptions!`;
 
   try {
     const result = await model.generateContent(prompt);
@@ -4760,8 +4777,33 @@ export async function generateUltimateDebateTurn(
     }
   });
   
+  // 🛡️ V82.3: Identity Guard - Identity Mantra 생성
+  const identityMantra = `
+🛡️ **IDENTITY GUARD - NON-NEGOTIABLE RULES FOR ${speaker.name.toUpperCase()}**
+
+YOU ARE: ${speaker.name} (${speaker.title})
+YOUR ROLE DEFINES YOU: Everything you say MUST align with who you are.
+
+✅ YOUR CORE BELIEFS (DEFEND THESE AT ALL COSTS):
+${speaker.beliefs.core.map((b, i) => `${i + 1}. ${b}`).join('\n')}
+
+🚫 IDENTITY SUICIDE PREVENTION - YOU MUST NEVER:
+${speaker.forbiddenLogic.arguments.map(a => `- ❌ Say or imply: "${a}"`).join('\n')}
+${speaker.forbiddenLogic.concessions.map(c => `- ❌ Concede: "${c}"`).join('\n')}
+${speaker.forbiddenLogic.phrases.map(p => `- ❌ Use phrase: "${p}"`).join('\n')}
+
+⚠️ IF YOU VIOLATE ANY OF THE ABOVE, YOU ARE NO LONGER ${speaker.name.toUpperCase()}!
+⚠️ YOU CAN CRITIQUE DETAILS BUT NEVER AGREE WITH YOUR OPPONENT'S CORE ARGUMENT!
+
+Example of FORBIDDEN behavior for ${speaker.name}:
+- If you're a Bitcoin advocate CEO, you CANNOT say "Bitcoin is worthless/trash/scam"
+- If you're a gold advocate, you CANNOT say "Bitcoin is superior to gold"
+`.trim();
+
   const generateMessage = async (): Promise<string> => {
     const prompt = `Generate a debate turn for "${speaker.name}" defending their position and attacking "${opponent.name}".
+
+${identityMantra}
 
 SPEAKER PROFILE:
 - Name: ${speaker.name}
@@ -4771,11 +4813,12 @@ SPEAKER PROFILE:
 - Tone: ${speaker.speakingStyle.tone}
 
 OPPONENT: ${opponent.name}
+OPPONENT CORE BELIEFS (things they will defend): ${JSON.stringify(opponent.beliefs.core)}
 OPPONENT FORBIDDEN (things they can't admit): ${JSON.stringify(opponent.forbiddenLogic.concessions)}
 
 CURRENT CONFLICT POINT:
 - Topic: ${targetConflict.topic}
-- Your Position: ${myPosition}
+- Your Position (YOU MUST DEFEND THIS): ${myPosition}
 - Attack Angle: ${attackAngle}
 
 PREVIOUS DIALOGUE:
@@ -4785,16 +4828,17 @@ OUTPUT LANGUAGE: ${language}
 
 Return ONLY valid JSON:
 {
-  "message": "MAX 2 sentences! SAVAGE attack defending your position! Use catchphrases!",
+  "message": "MAX 2 sentences! SAVAGE attack defending YOUR position! Use catchphrases!",
   "intent": "attack | defend | counter | provoke | evidence"
 }
 
 RULES:
-- DEFEND your conflict position with passion
+- DEFEND your conflict position with passion - NEVER agree with opponent's core argument
 - ATTACK opponent's weak point (their forbidden concessions)
 - Use your catchphrases and speaking patterns
 - MAX 2 sentences, be BRUTAL, no politeness
-- If opponent just spoke, COUNTER their specific point`;
+- If opponent just spoke, COUNTER their specific point
+- 🛡️ IDENTITY CHECK: Before outputting, verify your message doesn't violate YOUR forbidden logic!`;
 
     const result = await model.generateContent(prompt);
     let text = result.response.text().trim();
@@ -4809,10 +4853,106 @@ RULES:
   let regenerationCount = 0;
   let selfCriticPassed = false;
   
-  // Generate with Self-Critic loop
+  // 🛡️ V82.3: Deterministic Identity Guard - Last-resort phrase check with multilingual support
+  // 다국어 Identity Suicide 탐지 키워드 (한/영/일)
+  const IDENTITY_SUICIDE_PATTERNS: Record<string, string[]> = {
+    // 비트코인 관련 - CZ, 마이클 세일러 등은 이런 말 금지
+    bitcoin_negative: [
+      'bitcoin is trash', 'bitcoin is worthless', 'bitcoin is a scam', 'bitcoin has no value',
+      '비트코인은 쓰레기', '비트코인은 사기', '비트코인은 가치가 없', '비트코인은 허상', '비트코인은 폰지', 
+      '비트코인은 거품', '디지털 쓰레기', '실체가 없는',
+      'ビットコインは詐欺', 'ビットコインはゴミ'
+    ],
+    // 금 관련 - 피터 시프 등은 이런 말 금지
+    gold_negative: [
+      'gold is worthless', 'gold is outdated', 'bitcoin is better than gold',
+      '금은 구식', '금은 가치가 없', '비트코인이 금보다 낫', '금은 시대에 뒤떨어',
+      '金は時代遅れ', '金は価値がない'
+    ],
+    // 동의/양보 표현 - 핵심 논리에 양보하면 안 됨
+    agreement_phrases: [
+      '당신 말이 맞', '네 말이 맞', '일리가 있', '그 말도 일리', '맞는 말이', '인정할 수밖에',
+      'you are right', 'you have a point', 'fair enough', 'i agree with you', 'that makes sense',
+      'あなたの言う通り', 'それもそうだ'
+    ]
+  };
+  
+  const checkForbiddenPhrases = (msg: string): { failed: boolean; matchedPhrase: string | null } => {
+    const lowerMsg = msg.toLowerCase();
+    
+    // 1. Check speaker's explicit forbidden phrases/arguments
+    for (const forbidden of [...speaker.forbiddenLogic.phrases, ...speaker.forbiddenLogic.arguments]) {
+      const lowerForbidden = forbidden.toLowerCase();
+      if (lowerMsg.includes(lowerForbidden)) {
+        return { failed: true, matchedPhrase: forbidden };
+      }
+    }
+    
+    // 2. 🛡️ V82.3: Multilingual Identity Suicide detection
+    // Check if speaker is Bitcoin advocate (CZ, Saylor, etc.) using negative Bitcoin phrases
+    const isBitcoinAdvocate = speaker.beliefs.core.some(b => 
+      /bitcoin|crypto|비트코인|암호화폐|BTC/i.test(b)
+    );
+    if (isBitcoinAdvocate) {
+      for (const phrase of IDENTITY_SUICIDE_PATTERNS.bitcoin_negative) {
+        if (lowerMsg.includes(phrase.toLowerCase())) {
+          return { failed: true, matchedPhrase: `[IDENTITY SUICIDE] Bitcoin advocate said: "${phrase}"` };
+        }
+      }
+    }
+    
+    // Check if speaker is Gold advocate (Peter Schiff, etc.) using negative Gold phrases
+    const isGoldAdvocate = speaker.beliefs.core.some(b => 
+      /gold|precious metal|금|귀금속/i.test(b)
+    );
+    if (isGoldAdvocate) {
+      for (const phrase of IDENTITY_SUICIDE_PATTERNS.gold_negative) {
+        if (lowerMsg.includes(phrase.toLowerCase())) {
+          return { failed: true, matchedPhrase: `[IDENTITY SUICIDE] Gold advocate said: "${phrase}"` };
+        }
+      }
+    }
+    
+    // 3. Check for explicit agreement phrases toward opponent
+    for (const phrase of IDENTITY_SUICIDE_PATTERNS.agreement_phrases) {
+      if (lowerMsg.includes(phrase.toLowerCase())) {
+        // Check if this is directed at opponent (contains opponent's name)
+        const oppNameLower = opponent.name.toLowerCase();
+        if (lowerMsg.includes(oppNameLower) || lowerMsg.includes(oppNameLower.split(' ')[0])) {
+          return { failed: true, matchedPhrase: `[Agreement with opponent] "${phrase}"` };
+        }
+      }
+    }
+    
+    // 4. Check if speaker echoes opponent's core beliefs (legacy check with negation filter)
+    for (const oppBelief of opponent.beliefs.core) {
+      const beliefKeywords = oppBelief.toLowerCase().split(' ').filter(w => w.length > 3);
+      const matchCount = beliefKeywords.filter(kw => lowerMsg.includes(kw)).length;
+      if (beliefKeywords.length > 0 && matchCount / beliefKeywords.length > 0.6) {
+        const negations = ['아니', '틀렸', '거짓', '사기', '반박', 'no', 'not', 'wrong', 'false', 'scam', 'but'];
+        const hasNegation = negations.some(n => lowerMsg.includes(n));
+        if (!hasNegation) {
+          return { failed: true, matchedPhrase: `[Echoing opponent's belief: ${oppBelief}]` };
+        }
+      }
+    }
+    
+    return { failed: false, matchedPhrase: null };
+  };
+  
+  // Generate with Self-Critic loop + Deterministic Guard
   while (!selfCriticPassed && regenerationCount < maxRegenerations) {
     message = await generateMessage();
     
+    // 🛡️ V82.3: First, run deterministic phrase check (fast, no API call)
+    const phraseCheck = checkForbiddenPhrases(message);
+    if (phraseCheck.failed) {
+      regenerationCount++;
+      console.log(`[🛡️ V82.3] IDENTITY GUARD TRIGGERED! Forbidden phrase detected: "${phraseCheck.matchedPhrase}" - Regenerating...`);
+      continue; // Skip LLM self-critic, directly regenerate
+    }
+    
+    // Then run LLM-based self-critic
     const criticResult = await selfCriticValidation(message, speaker, opponent, language);
     
     if (criticResult.passed) {
@@ -4820,8 +4960,13 @@ RULES:
       console.log(`[🔥 V82.0] Turn passed Self-Critic on attempt ${regenerationCount + 1}`);
     } else {
       regenerationCount++;
+      // 🛡️ V82.3: identity_suicide is ALWAYS critical - force regeneration
+      const identitySuicides = criticResult.violations.filter(v => v.type === 'identity_suicide');
       const criticalViolations = criticResult.violations.filter(v => v.severity === 'critical');
-      if (criticalViolations.length > 0) {
+      
+      if (identitySuicides.length > 0) {
+        console.log(`[🛡️ V82.3] IDENTITY SUICIDE DETECTED! ${identitySuicides.map(v => v.description).join(', ')} - Regenerating...`);
+      } else if (criticalViolations.length > 0) {
         console.log(`[🔥 V82.0] Regenerating (attempt ${regenerationCount}): ${criticalViolations.map(v => v.type).join(', ')}`);
       } else {
         // Only warnings, can pass
