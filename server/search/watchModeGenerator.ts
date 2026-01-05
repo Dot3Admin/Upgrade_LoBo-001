@@ -1774,7 +1774,12 @@ RULES:
 - All displayName, goal, tone must be in "${factPack.language}" language.
 - 🚨 GENERIC NAMES FORBIDDEN: NEVER use "참여자", "참가자", "패널", "패널리스트", "Speaker", "Participant", "Guest", "화자", "발언자", "Panelist"
 - 🚨 NUMBERED NAMES FORBIDDEN: NEVER use "참여자 1", "참가자 2", "패널 3", "Speaker_4" or any numbered variants
-- ✅ USE SPECIFIC ROLE NAMES: "팬클럽 회원", "비평가", "업계 관계자", "미디어 분석가", "소비자 대표", "열성 팬", "안티팬", "연예 기자", "경제 전문가", "시민운동가"`;
+- ✅ USE SPECIFIC ROLE NAMES: "팬클럽 회원", "비평가", "업계 관계자", "미디어 분석가", "소비자 대표", "열성 팬", "안티팬", "연예 기자", "경제 전문가", "시민운동가"
+
+🎭 V87.5 PERSONA TONE GUIDANCE:
+- If a person in allowedEntities is a well-known public figure, describe their AUTHENTIC speaking style in the "tone" field (e.g., "트럼프 특유의 직설적이고 단정적인 화법", "일론 머스크 스타일의 밈과 트윗체", "손석희 앵커 스타일의 차분하고 날카로운 질문")
+- If the person is NOT well-known, use a neutral professional descriptor (e.g., "논리적이고 데이터 중심", "친근하면서 설득력 있는")
+- NEVER describe tone as "AI-like" or "robotic"`;
 
   try {
     const model = genAI.getGenerativeModel({
@@ -1907,6 +1912,12 @@ export async function generateBlock3Dialogue(
 2. Do NOT invent speakers like "s1", "s2", "ott_비평가", "시청자", "익명" etc.
 3. Use EXACTLY the speakerId provided (${cast.map(c => c.id).join(', ')}).
 
+🎭 V87.5 ZERO-SHOT PERSONA INTEGRATION:
+1. ZERO-SHOT MIMICRY: If a speaker is a well-known public figure (celebrity, politician, expert, etc.) that you recognize from your training data, channel their authentic speaking style, catchphrases, and mannerisms directly. Embody them fully.
+2. NEUTRAL FALLBACK: If you do NOT recognize a speaker or have insufficient knowledge about their persona, do NOT fabricate a fake style. Use a professional, fact-grounded tone based solely on the provided basis/facts.
+3. KILL AI-ISMS: FORBIDDEN opening phrases - "제 생각에는", "데이터를 보면", "확인해 보겠습니다", "In my opinion", "Looking at the data", "Let me check", "I think", "Based on my analysis". Start EVERY turn with the speaker's natural voice diving straight into the topic.
+4. IDENTITY BINDING: For EACH turn, internally remind yourself: "I am [speakerName], my role is [role], my stance is [stance]" before writing. This prevents persona drift mid-conversation.
+
 You MUST ground factual statements in the provided FactPack only.
 You MUST follow the EXACT speaker sequence provided - NO deviation allowed.
 You MUST output valid JSON only.`;
@@ -1957,6 +1968,9 @@ HARD RULES:
 7) Language must match factPack.language (${factPack.language}).
 8) You have NO choice in speaker order. Follow the sequence exactly.
 9) 🔥 FACT DENSITY RULE: When facts run low, rotate to a support speaker who can introduce related facts from their expertise area.
+10) 🎭 PERSONA FIRST: Before writing each turn, recall who the speaker is. Famous figures → authentic style. Unknown figures → neutral expert tone.
+11) ❌ NO AI-ISMS: Never start with "제 생각에는", "In my opinion", "데이터를 보면", "Based on", "Let me". Jump straight into the point.
+12) 🔒 IDENTITY LOCK: Each speaker maintains their persona throughout. No generic filler like "음..." or "Hmm..." for public figures - use their characteristic expressions.
 
 JSON only. No markdown. No explanations.`;
 
