@@ -7897,6 +7897,15 @@ export async function setupDocumentFix(app: Express) {
       // @ts-ignore
       const sessionCache = global.verdictSessionCache as Map<string, any>;
       
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 🔥 V89.4: Force Destruct - Watch 모드 시작 시 타 세션 pool 선제 삭제
+      // poolId 체크 전에 먼저 실행하여 오염된 데이터 완전 제거
+      // ═══════════════════════════════════════════════════════════════════════════════
+      const purgedCount = purgeOrphanedPools(groupChatId);
+      if (purgedCount > 0) {
+        console.log(`[🔥 V89.4 FORCE_DESTRUCT] Watch 시작 시 ${purgedCount}개 타 세션 pool 선제 삭제 (currentGroupChatId=${groupChatId})`);
+      }
+      
       // 현재 세션의 턴 카운트 가져오기 (없으면 0)
       const currentTurnCount = sessionCache.get(sessionTurnKey) || 0;
       const newTurnCount = currentTurnCount + 1;
@@ -8377,54 +8386,74 @@ export async function setupDocumentFix(app: Express) {
           const { generateDebateScenarioStream, generateDebateScenario } = await import('./search/searchClient');
           const { broadcastStreamingChunk } = await import('./broadcast');
           
-          // 🎯 Step 227 FIX: 실시간 언어 감지 - 질문 기반으로 언어 결정 (stale languageCode 무시)
+          // ═══════════════════════════════════════════════════════════════════════════════
+          // 🔒 V89.4: Language Lock - 세션 첫 질문 언어를 저장하고 이후 강제 적용
+          // 문제: 영어 질문 → 한국어 응답 혼용 (Objective Summary 등에서 언어 전환)
+          // 해결: 첫 질문 언어를 세션에 저장, 이후 모든 응답에 동일 언어 강제
+          // ═══════════════════════════════════════════════════════════════════════════════
+          const sessionLanguageKey = `verdict_lang_${groupChatId}`;
           let effectiveLanguageCode = 'ko'; // 기본값
-          try {
-            const langDetectResult = await detectLanguage(question.trim());
-            // detectLanguage는 { language: string, confidence: number } 객체 반환
-            const detectedLang = langDetectResult?.language;
-            const confidence = langDetectResult?.confidence || 0;
-            
-            // 감지된 언어를 무조건 사용 (stale languageCode 오버라이드)
-            if (detectedLang && confidence >= 0.5) {
-              // 언어 코드 정규화: 소문자 변환 + 로케일 접미사 제거 + ISO 코드 매핑
-              const normalizedLang = detectedLang.toLowerCase().split(/[\s\(\-]/)[0].trim();
-              
-              // ISO 코드 매핑
-              const langMap: Record<string, string> = {
-                'english': 'en', 'en': 'en',
-                'korean': 'ko', 'ko': 'ko', '한국어': 'ko',
-                'japanese': 'ja', 'ja': 'ja', '日本語': 'ja',
-                'chinese': 'zh', 'zh': 'zh', '中文': 'zh',
-                'german': 'de', 'de': 'de',
-                'french': 'fr', 'fr': 'fr',
-                'spanish': 'es', 'es': 'es'
-              };
-              
-              effectiveLanguageCode = langMap[normalizedLang] || normalizedLang;
-              console.log(`[🌍 Step 227] 질문 언어 감지: ${detectedLang} → normalized: ${normalizedLang} → ${effectiveLanguageCode} (신뢰도: ${confidence})`);
-            } else {
-              effectiveLanguageCode = languageCode || 'ko';
-              console.log(`[🌍 Step 227] 언어 감지 신뢰도 낮음 (${confidence}), fallback: ${effectiveLanguageCode}`);
+          
+          // 🔄 V89.4: 새 대화 시작 시 언어 잠금 리셋 (이전 세션 언어 오염 방지)
+          if (isInitialDebateEarly) {
+            const previousLang = sessionCache.get(sessionLanguageKey);
+            if (previousLang) {
+              sessionCache.delete(sessionLanguageKey);
+              console.log(`[🔄 V89.4 LANGUAGE_RESET] 새 대화 시작 - 이전 언어 잠금 리셋 (was: ${previousLang})`);
             }
-          } catch (langDetectError) {
-            effectiveLanguageCode = languageCode || 'ko';
-            console.warn(`[🌍 Step 227] 언어 감지 에러, fallback: ${effectiveLanguageCode}`, langDetectError);
           }
           
-          // 최종 검증: 지원되는 언어 코드인지 확인
-          const supportedCodes = ['ko', 'en', 'ja', 'zh', 'de', 'fr', 'es'];
-          if (!supportedCodes.includes(effectiveLanguageCode)) {
-            console.warn(`[🌍 Step 227] 지원되지 않는 언어 코드 "${effectiveLanguageCode}", fallback to ko`);
-            effectiveLanguageCode = 'ko';
-          }
-          console.log(`[🌍 Step 227] 최종 응답 언어: ${effectiveLanguageCode}`);
+          // 세션에 저장된 언어가 있는지 확인
+          const lockedLanguage = sessionCache.get(sessionLanguageKey) as string | undefined;
           
-          // 🎯 V89.1 FIX: 언어 잠금 비활성화 - 각 질문의 언어를 독립적으로 감지
-          // 이전 로직은 첫 질문의 언어를 이후 모든 질문에 강제 적용하여
-          // 영어 질문에 한국어 응답이 나오는 버그 발생
-          // 이제 매 질문마다 실시간 언어 감지 결과를 사용
-          console.log(`[🌍 V89.1] 언어 잠금 비활성화 - 실시간 감지된 언어 사용: ${effectiveLanguageCode}`);
+          if (lockedLanguage) {
+            // 🔒 기존 세션 언어 사용 (Language Lock 활성)
+            effectiveLanguageCode = lockedLanguage;
+            console.log(`[🔒 V89.4 LANGUAGE_LOCK] 세션 언어 잠금 적용: ${effectiveLanguageCode} (첫 질문에서 감지됨)`);
+          } else {
+            // 첫 질문 - 언어 감지 후 세션에 저장
+            try {
+              const langDetectResult = await detectLanguage(question.trim());
+              const detectedLang = langDetectResult?.language;
+              const confidence = langDetectResult?.confidence || 0;
+              
+              if (detectedLang && confidence >= 0.5) {
+                const normalizedLang = detectedLang.toLowerCase().split(/[\s\(\-]/)[0].trim();
+                
+                const langMap: Record<string, string> = {
+                  'english': 'en', 'en': 'en',
+                  'korean': 'ko', 'ko': 'ko', '한국어': 'ko',
+                  'japanese': 'ja', 'ja': 'ja', '日本語': 'ja',
+                  'chinese': 'zh', 'zh': 'zh', '中文': 'zh',
+                  'german': 'de', 'de': 'de',
+                  'french': 'fr', 'fr': 'fr',
+                  'spanish': 'es', 'es': 'es'
+                };
+                
+                effectiveLanguageCode = langMap[normalizedLang] || normalizedLang;
+                console.log(`[🌍 V89.4] 첫 질문 언어 감지: ${detectedLang} → ${effectiveLanguageCode} (신뢰도: ${confidence})`);
+              } else {
+                effectiveLanguageCode = languageCode || 'ko';
+                console.log(`[🌍 V89.4] 언어 감지 신뢰도 낮음 (${confidence}), fallback: ${effectiveLanguageCode}`);
+              }
+            } catch (langDetectError) {
+              effectiveLanguageCode = languageCode || 'ko';
+              console.warn(`[🌍 V89.4] 언어 감지 에러, fallback: ${effectiveLanguageCode}`, langDetectError);
+            }
+            
+            // 최종 검증: 지원되는 언어 코드인지 확인
+            const supportedCodes = ['ko', 'en', 'ja', 'zh', 'de', 'fr', 'es'];
+            if (!supportedCodes.includes(effectiveLanguageCode)) {
+              console.warn(`[🌍 V89.4] 지원되지 않는 언어 코드 "${effectiveLanguageCode}", fallback to ko`);
+              effectiveLanguageCode = 'ko';
+            }
+            
+            // 🔒 세션에 언어 잠금 저장
+            sessionCache.set(sessionLanguageKey, effectiveLanguageCode);
+            console.log(`[🔒 V89.4 LANGUAGE_LOCK] 세션 언어 잠금 설정: ${effectiveLanguageCode} (이후 모든 응답에 적용)`);
+          }
+          
+          console.log(`[🔒 V89.4] 최종 응답 언어: ${effectiveLanguageCode}`);
           
           // 🎯 Step 225: 초기 대화 모드 - isInitialDebateEarly 사용 (캐시 체크 전에 이미 계산됨)
           const isInitialDebate = isInitialDebateEarly;
