@@ -9353,6 +9353,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     setShowPerspectivesOverlay(false);
                     setSummonNameInput('');
                     try {
+                      // 🛡️ 중복 소환 방지
+                      if (summonInProgressRef.current === nameToSummon) {
+                        console.log(`[🛡️ DUPLICATE GUARD] ${nameToSummon} 소환이 이미 진행 중 - 무시`);
+                        return;
+                      }
+                      summonInProgressRef.current = nameToSummon;
+                      
                       const persona = await handleSummonByName(nameToSummon);
                       if (persona) {
                         // persona를 RecommendedSpeaker로 변환하여 mutation 호출
@@ -9364,7 +9371,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           speaker_icon: '',
                           isExisting: false,
                         };
-                        // 🎯 V81.2: handleSpeakerChipClick과 동일한 상태 설정
+                        // 🎯 V81.2: handleSummonDialSelectPersona와 동일한 상태 설정
                         setIsWaitingForResponse(true);
                         isWaitingForResponseRef.current = true;
                         userHasScrolledUpRef.current = false;
@@ -9374,10 +9381,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         isProgrammaticScrollRef.current = false;
                         scrollCountDuringLoadingRef.current = 0;
                         setExpandingSpeaker(persona.name);
-                        expandSpeakerMutation.mutate(newSpeaker);
+                        
+                        // 🎯 Step 223: 맨 아래로 스크롤
+                        requestAnimationFrame(() => {
+                          messagesContainerRef.current?.scrollTo({
+                            top: messagesContainerRef.current.scrollHeight,
+                            behavior: 'smooth'
+                          });
+                        });
+                        
+                        expandSpeakerMutation.mutate(newSpeaker, {
+                          onSettled: () => {
+                            summonInProgressRef.current = null;
+                          }
+                        });
+                      } else {
+                        summonInProgressRef.current = null;
                       }
                     } catch (err) {
                       console.error('[직접 호출 오류]', err);
+                      summonInProgressRef.current = null;
                     }
                   }
                 }}
@@ -9396,6 +9419,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     setShowPerspectivesOverlay(false);
                     setSummonNameInput('');
                     try {
+                      // 🛡️ 중복 소환 방지
+                      if (summonInProgressRef.current === nameToSummon) {
+                        console.log(`[🛡️ DUPLICATE GUARD] ${nameToSummon} 소환이 이미 진행 중 - 무시`);
+                        return;
+                      }
+                      summonInProgressRef.current = nameToSummon;
+                      
                       const persona = await handleSummonByName(nameToSummon);
                       if (persona) {
                         // persona를 RecommendedSpeaker로 변환하여 mutation 호출
@@ -9407,7 +9437,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           speaker_icon: '',
                           isExisting: false,
                         };
-                        // 🎯 V81.2: handleSpeakerChipClick과 동일한 상태 설정
+                        // 🎯 V81.2: handleSummonDialSelectPersona와 동일한 상태 설정
                         setIsWaitingForResponse(true);
                         isWaitingForResponseRef.current = true;
                         userHasScrolledUpRef.current = false;
@@ -9417,10 +9447,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         isProgrammaticScrollRef.current = false;
                         scrollCountDuringLoadingRef.current = 0;
                         setExpandingSpeaker(persona.name);
-                        expandSpeakerMutation.mutate(newSpeaker);
+                        
+                        // 🎯 Step 223: 맨 아래로 스크롤
+                        requestAnimationFrame(() => {
+                          messagesContainerRef.current?.scrollTo({
+                            top: messagesContainerRef.current.scrollHeight,
+                            behavior: 'smooth'
+                          });
+                        });
+                        
+                        expandSpeakerMutation.mutate(newSpeaker, {
+                          onSettled: () => {
+                            summonInProgressRef.current = null;
+                          }
+                        });
+                      } else {
+                        summonInProgressRef.current = null;
                       }
                     } catch (err) {
                       console.error('[직접 호출 오류]', err);
+                      summonInProgressRef.current = null;
                     }
                   }
                 }}
