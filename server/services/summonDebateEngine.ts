@@ -161,6 +161,12 @@ export interface PersonaProfile {
 
 // 🎯 Conflict Analysis Result - 대립점 분석 결과
 export interface ConflictAnalysis {
+  // 🔥 V82.1: Explicit persona IDs for accurate matching
+  personaAId: string;
+  personaAName: string;
+  personaBId: string;
+  personaBName: string;
+  
   irreconcilablePoints: Array<{
     topic: string;              // 대립 주제
     personaA_position: string;  // A의 입장
@@ -4613,12 +4619,28 @@ RULES:
     if (text.startsWith('```')) {
       text = text.replace(/^```(?:json)?\s*\n/, '').replace(/\n```\s*$/, '');
     }
-    const analysis = JSON.parse(text) as ConflictAnalysis;
+    const rawAnalysis = JSON.parse(text);
+    
+    // 🔥 V82.1: Inject explicit persona IDs for accurate matching
+    const analysis: ConflictAnalysis = {
+      personaAId: profileA.id,
+      personaAName: profileA.name,
+      personaBId: profileB.id,
+      personaBName: profileB.name,
+      irreconcilablePoints: rawAnalysis.irreconcilablePoints || [],
+      battlegroundTopic: rawAnalysis.battlegroundTopic || topic,
+      predictedFlashpoints: rawAnalysis.predictedFlashpoints || []
+    };
+    
     console.log(`[🎯 V82.0] Conflict analysis complete: ${analysis.irreconcilablePoints.length} points, battleground: ${analysis.battlegroundTopic}`);
     return analysis;
   } catch (err) {
     console.error(`[🎯 V82.0] Conflict analysis failed:`, err);
     return {
+      personaAId: profileA.id,
+      personaAName: profileA.name,
+      personaBId: profileB.id,
+      personaBName: profileB.name,
       irreconcilablePoints: [{
         topic,
         personaA_position: `${profileA.name}의 입장`,
@@ -4719,11 +4741,13 @@ export async function generateUltimateDebateTurn(
   console.log(`[🔥 V82.0] Generating turn for ${speaker.name} (target conflict: ${targetConflictIndex})`);
   
   const targetConflict = conflictAnalysis.irreconcilablePoints[targetConflictIndex] || conflictAnalysis.irreconcilablePoints[0];
-  const isAttacker = previousTurns.length % 2 === 0; // Alternate attacker/defender
   
-  const attackAngle = speaker.name === conflictAnalysis.irreconcilablePoints[0]?.personaA_position?.split('의')[0]
-    ? targetConflict.attackAngle_A
-    : targetConflict.attackAngle_B;
+  // 🔥 V82.1: Use explicit persona ID matching (not string parsing)
+  const isPersonaA = speaker.id === conflictAnalysis.personaAId;
+  const attackAngle = isPersonaA ? targetConflict.attackAngle_A : targetConflict.attackAngle_B;
+  const myPosition = isPersonaA ? targetConflict.personaA_position : targetConflict.personaB_position;
+  
+  console.log(`[🔥 V82.1] Speaker ${speaker.name} (${speaker.id}) → isPersonaA=${isPersonaA}, position="${myPosition.slice(0, 30)}..."`);
   
   const previousContext = previousTurns.slice(-4).map(t => `${t.speakerName}: ${t.message}`).join('\n');
   
@@ -4751,7 +4775,7 @@ OPPONENT FORBIDDEN (things they can't admit): ${JSON.stringify(opponent.forbidde
 
 CURRENT CONFLICT POINT:
 - Topic: ${targetConflict.topic}
-- Your Position: ${speaker.name === conflictAnalysis.irreconcilablePoints[0]?.personaA_position?.split('의')[0] ? targetConflict.personaA_position : targetConflict.personaB_position}
+- Your Position: ${myPosition}
 - Attack Angle: ${attackAngle}
 
 PREVIOUS DIALOGUE:
