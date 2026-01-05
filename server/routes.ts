@@ -8410,17 +8410,11 @@ export async function setupDocumentFix(app: Express) {
           }
           console.log(`[🌍 Step 227] 최종 응답 언어: ${effectiveLanguageCode}`);
           
-          // 🔒 Stage 4: 언어 잠금 - 초기 질문의 언어를 세션에 저장하여 추가 질문에도 동일 언어 사용
-          if (isInitialDebateEarly) {
-            debateCacheService.setLanguageLock(groupChatId, effectiveLanguageCode);
-          } else {
-            // 추가 질문: 저장된 언어 잠금 확인
-            const lockedLanguage = debateCacheService.getLanguageLock(groupChatId);
-            if (lockedLanguage) {
-              console.log(`[🔒 Stage 4] 언어 잠금 적용: ${effectiveLanguageCode} → ${lockedLanguage}`);
-              effectiveLanguageCode = lockedLanguage;
-            }
-          }
+          // 🎯 V89.1 FIX: 언어 잠금 비활성화 - 각 질문의 언어를 독립적으로 감지
+          // 이전 로직은 첫 질문의 언어를 이후 모든 질문에 강제 적용하여
+          // 영어 질문에 한국어 응답이 나오는 버그 발생
+          // 이제 매 질문마다 실시간 언어 감지 결과를 사용
+          console.log(`[🌍 V89.1] 언어 잠금 비활성화 - 실시간 감지된 언어 사용: ${effectiveLanguageCode}`);
           
           // 🎯 Step 225: 초기 대화 모드 - isInitialDebateEarly 사용 (캐시 체크 전에 이미 계산됨)
           const isInitialDebate = isInitialDebateEarly;
