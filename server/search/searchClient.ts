@@ -3238,6 +3238,12 @@ export async function extractPerspectives(
   originalAnswer?: string,
   agentName?: string
 ): Promise<Perspective[]> {
+  // 🚨 V89.5: Speaker List Zero-Reset - 이전 세션 화자 오염 방지
+  // 이 함수는 매번 새로운 화자 목록을 처음부터 생성함
+  // "소방당국 관계자", "바 매니저" 등 이전 세션 화자가 여기서 유입되지 않도록 보장
+  console.log(`[🔄 V89.5 SPEAKER RESET] extractPerspectives 진입 - 새 화자 목록 생성 시작 (이전 세션 화자 없음)`);
+  console.log(`[🔄 V89.5 SPEAKER RESET] Query: "${query.substring(0, 50)}..." | Search Results: ${searchResults.length}개`);
+  
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -3794,8 +3800,14 @@ export async function searchWithPerspectives(
     console.log(`[🚦 v4.0] Temporal Intent: ${temporalIntent} (Question: "${normalizedQuestion.substring(0, 50)}...")`);
     
     {
-      // SEARCH_REQUIRED인 경우에만 캐시 조회 및 검색 수행
-      // 💡 우선순위 2: DB 캐시 조회
+      // 🚨 V89.5: Perspectives 캐시 완전 비활성화 (세션 오염 방지)
+      // 이전 세션의 화자(소방당국 관계자, 바 매니저)가 새 세션에 등장하는 버그 해결
+      // 캐시 키에 groupChatId가 포함되지 않아 세션 간 오염 발생
+      console.log(`[🚫 V89.5 SESSION ISOLATION] Perspectives 캐시 비활성화 - 세션 격리 강화`);
+      
+      // 기존 캐시 조회 로직 주석 처리
+      // 💡 우선순위 2: DB 캐시 조회 (세션 오염으로 인해 비활성화)
+      /*
     try {
       const cachedResults = await db
         .select()
@@ -3839,6 +3851,7 @@ export async function searchWithPerspectives(
     } catch (dbError) {
       console.error('[❌ 관점 캐시 조회 실패]', dbError);
     }
+      */
     
     // 💡 우선순위 3: 새 검색 수행
     console.log(`[🎯 1단계] 검색 메타데이터 생성 중... (통합 LLM 호출)`);

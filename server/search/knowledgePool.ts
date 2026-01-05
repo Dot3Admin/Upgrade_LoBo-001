@@ -74,12 +74,26 @@ const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;  // 5분마다 만료 pool 정리
 const activePools = new Map<string, KnowledgePool>();
 
 /**
- * 🎯 V89.0: groupChatId로 poolId 생성 (세션 격리 보장)
+ * 🎯 V89.5: Namespace Hard-Lock - SESSION_{groupChatId}_{topicHash} 형식 강제
  * 동일 주제라도 세션이 다르면 완전히 다른 pool 사용
+ * 이 형식을 따르지 않는 모든 데이터 접근 원천 차단
  */
 export function generatePoolId(groupChatId: number, topicHash?: string): string {
   const hash = topicHash || Math.random().toString(36).substr(2, 9);
-  return `pool_g${groupChatId}_${Date.now()}_${hash}`;
+  // 🚨 V89.5: SESSION_ 접두사 필수 - 세션 격리 네임스페이스
+  return `SESSION_${groupChatId}_${Date.now()}_${hash}`;
+}
+
+/**
+ * 🎯 V89.5: poolId 형식 검증 - SESSION_{groupChatId}_ 형식이 아니면 거부
+ */
+export function validatePoolIdFormat(poolId: string, expectedGroupChatId: number): boolean {
+  const expectedPrefix = `SESSION_${expectedGroupChatId}_`;
+  if (!poolId.startsWith(expectedPrefix)) {
+    console.error(`[🚨 V89.5 NAMESPACE VIOLATION] poolId "${poolId}" does not match expected namespace "${expectedPrefix}*"`);
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -127,24 +141,30 @@ export function cleanupExpiredPools(): number {
 }
 
 /**
- * 🎯 V89.0: Security Check - poolId와 groupChatId 일치 검증
+ * 🎯 V89.5: Security Check - poolId와 groupChatId 일치 검증 + 네임스페이스 검증
  * LLM에 지식 전달 전 최종 검증
  */
 export function verifyPoolOwnership(poolId: string, requestGroupChatId: number): boolean {
+  // 🚨 V89.5: 네임스페이스 형식 검증 먼저
+  if (!validatePoolIdFormat(poolId, requestGroupChatId)) {
+    console.error(`[🚨 V89.5 SECURITY] Namespace format validation failed: ${poolId}`);
+    return false;
+  }
+  
   const pool = activePools.get(poolId);
   if (!pool) {
-    console.warn(`[🔒 V89.0 SECURITY] Pool not found: ${poolId}`);
+    console.warn(`[🔒 V89.5 SECURITY] Pool not found: ${poolId}`);
     return false;
   }
   
   if (pool.groupChatId !== requestGroupChatId) {
-    console.error(`[🚨 V89.0 SECURITY VIOLATION] Pool ownership mismatch! poolId=${poolId}, pool.groupChatId=${pool.groupChatId}, request.groupChatId=${requestGroupChatId}`);
+    console.error(`[🚨 V89.5 SECURITY VIOLATION] Pool ownership mismatch! poolId=${poolId}, pool.groupChatId=${pool.groupChatId}, request.groupChatId=${requestGroupChatId}`);
     return false;
   }
   
   // TTL 검증
   if (new Date() > pool.expiresAt) {
-    console.warn(`[🔒 V89.0 SECURITY] Pool expired: ${poolId}`);
+    console.warn(`[🔒 V89.5 SECURITY] Pool expired: ${poolId}`);
     return false;
   }
   
@@ -289,21 +309,32 @@ export async function initializeKnowledgePool(
   // 🎯 V89.0: 현재 세션과 불일치하는 기존 pool 선제 파괴
   purgeOrphanedPools(groupChatId);
   
+  // 🚨 V89.5: 이전 세션의 background search 상태 정리 (화자 오염 방지)
+  clearAllBackgroundSearchStates(groupChatId);
+  console.log(`[🧹 V89.5 SESSION RESET] Background search states purged for new session (groupChatId=${groupChatId})`);
+
+  
   console.log(`[🧠 Knowledge Pool] 초기화 시작: "${topic.slice(0, 50)}..."${sourceUrl ? ` (URL: ${sourceUrl.slice(0, 50)}...)` : ''}`);
   onProgress?.('주제를 분석하고 있습니다...');
   
   // ═══════════════════════════════════════════════════════════════════════════
-  // 🎯 Step 83: URL 기반 캐시 체크 (검색 전 최우선)
-  // - sourceUrl이 있으면 URL 기반 캐시 조회 (동일 뉴스 = 동일 캐시)
-  // - 없으면 기존처럼 질문 텍스트로 조회
+  // 🚨 V89.5: 검색 결과 캐시 완전 비활성화 (세션 오염 방지)
+  // - getOriginalQueryCache는 groupChatId를 필터링하지 않음
+  // - 이전 세션의 검색 결과(소방당국, 바 매니저)가 새 세션에 유입되는 근본 원인
+  // - 캐시 비활성화로 매번 새 검색 수행하여 세션 격리 보장
   // ═══════════════════════════════════════════════════════════════════════════
-  // 🎯 Step 114 v4: 캐시 HIT 경로에서도 티커 감지 (Deep Search에서 재사용)
+  console.log(`[🚫 V89.5 SESSION ISOLATION] Knowledge Pool 캐시 완전 비활성화 - 세션 격리 강화`);
+  console.log(`[🚫 V89.5] groupChatId=${groupChatId}, poolId=${poolId} - 새 검색 강제 수행`);
+  
+  // 🎯 Step 114 v4: 티커 감지 (캐시 경로 스킵해도 필요)
   const earlyDetectedTicker = extractUSTickerFromTopic(topic);
   const earlySearchLocale = earlyDetectedTicker ? 'en' as const : undefined;
   if (earlyDetectedTicker) {
-    console.log(`[🇺🇸 Step 114 v4] 캐시 경로 US 티커 감지: "${earlyDetectedTicker}"`);
+    console.log(`[🇺🇸 Step 114 v4] US 티커 감지: "${earlyDetectedTicker}"`);
   }
   
+  // 🚫 V89.5: 캐시 조회 비활성화 - 세션 오염 원인
+  /*
   try {
     const cached = await getOriginalQueryCache(topic, sourceUrl);
     if (cached && !cached.isStale && cached.results.length > 0) {
@@ -331,18 +362,13 @@ export async function initializeKnowledgePool(
         nextSearchInterval: 2,
         nextSearchTurn: 2,
         searchCount: 0,
-        // 🎯 Step 114 v4: 캐시 HIT 시에도 티커/로케일 저장
         detectedTicker: earlyDetectedTicker || undefined,
         searchLocale: earlySearchLocale || undefined,
-        // 🎯 V89.0: 세션 격리 필수 필드
         groupChatId,
         expiresAt
       };
       
       activePools.set(poolId, pool);
-      
-      // 🎯 Step 79 Fix: 캐시 HIT 시에도 Background Search 초기화 필수
-      // Phase 2 토론 생성이 backgroundSearchStates를 참조하므로 반드시 초기화해야 함
       initBackgroundSearch(poolId);
       console.log(`[🎯 Step 79] Background Search 초기화 완료 (캐시 HIT 경로)`);
       
@@ -361,6 +387,7 @@ export async function initializeKnowledgePool(
   } catch (cacheError) {
     console.error('[🎯 Step 78] 캐시 조회 오류 (검색 진행):', cacheError);
   }
+  */
   
   // ═══════════════════════════════════════════════════════════════════════════
   // 🎯 Step 81: 통합 검색 (8개 병렬 → 1개 통합)
@@ -1100,6 +1127,29 @@ interface BackgroundSearchState {
 }
 
 const backgroundSearchStates = new Map<string, BackgroundSearchState>();
+
+/**
+ * 🚨 V89.5: Clear ALL background search states for session isolation
+ * 이전 세션의 검색 상태/화자가 새 세션에 유입되지 않도록 보장
+ */
+export function clearAllBackgroundSearchStates(groupChatId: number): void {
+  const keysToDelete: string[] = [];
+  
+  for (const [poolId, state] of backgroundSearchStates.entries()) {
+    // SESSION_{groupChatId}_ 형식 체크
+    if (!poolId.includes(`SESSION_${groupChatId}_`)) {
+      keysToDelete.push(poolId);
+    }
+  }
+  
+  if (keysToDelete.length > 0) {
+    console.log(`[🧹 V89.5 SESSION PURGE] Clearing ${keysToDelete.length} orphaned background search states`);
+    for (const poolId of keysToDelete) {
+      backgroundSearchStates.delete(poolId);
+      console.log(`[🧹 V89.5] Deleted: ${poolId}`);
+    }
+  }
+}
 
 /**
  * 🚀 Initialize background search state for a pool

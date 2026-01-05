@@ -108,6 +108,14 @@ function calculateTTL(query: string, category?: string): Date {
 }
 
 export async function getCachedResults(query: string): Promise<CachedQuery | null> {
+  // 🚫 V89.5: 세션 격리를 위해 캐시 완전 비활성화
+  // - 캐시는 groupChatId 스코핑 없이 query hash만으로 작동
+  // - 이전 세션의 검색 결과(소방당국, 바 매니저)가 새 세션에 유입되는 근본 원인
+  // - 세션 간 격리를 보장하기 위해 캐시 조회 비활성화
+  console.log(`[🚫 V89.5 SESSION ISOLATION] getCachedResults 비활성화 - 세션 오염 방지`);
+  return null;
+  
+  /* 🚫 V89.5: 비활성화됨 - 세션 격리 강화
   try {
     const normalized = normalizeQuery(query);
     const hash = hashQuery(normalized);
@@ -163,6 +171,7 @@ export async function getCachedResults(query: string): Promise<CachedQuery | nul
     console.error('[KnowledgePool] Cache lookup error:', error);
     return null;
   }
+  */
 }
 
 export async function cacheSearchResults(
@@ -170,6 +179,13 @@ export async function cacheSearchResults(
   results: Array<{ url: string; title: string; snippet?: string; source?: string; publishedAt?: Date }>,
   category?: string
 ): Promise<number | null> {
+  // 🚫 V89.5: 세션 격리를 위해 캐시 저장 비활성화
+  // - 캐시 저장이 groupChatId 스코핑 없이 작동하면 향후 재활성화 시 오염 발생
+  // - 캐시 저장도 비활성화하여 세션 격리 보장
+  console.log(`[🚫 V89.5 SESSION ISOLATION] cacheSearchResults 비활성화 - 세션 오염 방지`);
+  return null;
+  
+  /* 🚫 V89.5: 비활성화됨 - 세션 격리 강화
   try {
     const normalized = normalizeQuery(query);
     const hash = hashQuery(normalized);
@@ -233,6 +249,7 @@ export async function cacheSearchResults(
     console.error('[KnowledgePool] Cache save error:', error);
     return null;
   }
+  */
 }
 
 export async function refreshStaleCache(queryId: number, newResults: Array<{ url: string; title: string; snippet?: string; source?: string; publishedAt?: Date }>): Promise<boolean> {
@@ -328,8 +345,17 @@ export interface OriginalQueryCacheResult {
  * 🎯 Step 83: 원본 질문 또는 뉴스 URL로 캐시된 Deep Search 결과 조회
  * - sourceUrl이 있으면 URL 기반 캐시 조회 (우선)
  * - 없으면 기존처럼 질문 텍스트로 조회 (Fallback)
+ * 
+ * 🚫 V89.5: 세션 격리를 위해 캐시 조회 비활성화
  */
 export async function getOriginalQueryCache(originalQuery: string, sourceUrl?: string): Promise<OriginalQueryCacheResult | null> {
+  // 🚫 V89.5: 세션 격리를 위해 캐시 완전 비활성화
+  // - 캐시는 groupChatId 스코핑 없이 query hash만으로 작동
+  // - 이전 세션의 검색 결과가 새 세션에 유입되는 근본 원인
+  console.log(`[🚫 V89.5 SESSION ISOLATION] getOriginalQueryCache 비활성화 - 세션 오염 방지`);
+  return null;
+  
+  /* 🚫 V89.5: 비활성화됨 - 세션 격리 강화
   try {
     const cacheKey = generateCacheKey(originalQuery, sourceUrl);
     const hash = hashQuery(cacheKey);
@@ -391,18 +417,27 @@ export async function getOriginalQueryCache(originalQuery: string, sourceUrl?: s
     console.error('[🔍 Original Cache] Lookup error:', error);
     return null;
   }
+  */
 }
 
 /**
  * 🎯 Step 83: 원본 질문 또는 뉴스 URL + Deep Search 전체 결과를 캐시에 저장
  * - sourceUrl이 있으면 URL 기반 캐시 키 사용
  * - 없으면 기존처럼 질문 텍스트 사용 (Fallback)
+ * 
+ * 🚫 V89.5: 세션 격리를 위해 캐시 저장 비활성화
  */
 export async function saveOriginalQueryCache(
   originalQuery: string,
   results: Array<{ url: string; title: string; snippet?: string; source?: string; publishedAt?: Date }>,
   sourceUrl?: string
 ): Promise<number | null> {
+  // 🚫 V89.5: 세션 격리를 위해 캐시 저장 완전 비활성화
+  // - 캐시 저장이 groupChatId 스코핑 없이 작동하면 향후 재활성화 시 오염 발생
+  console.log(`[🚫 V89.5 SESSION ISOLATION] saveOriginalQueryCache 비활성화 - 세션 오염 방지`);
+  return null;
+  
+  /* 🚫 V89.5: 비활성화됨 - 세션 격리 강화
   try {
     const cacheKey = generateCacheKey(originalQuery, sourceUrl);
     const hash = hashQuery(cacheKey);
@@ -479,6 +514,7 @@ export async function saveOriginalQueryCache(
     console.error('[🔍 Original Cache] Save error:', error);
     return null;
   }
+  */
 }
 
 export async function getCacheStats(): Promise<{

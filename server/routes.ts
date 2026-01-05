@@ -8690,17 +8690,25 @@ export async function setupDocumentFix(app: Express) {
               conflictB: debateScenario.conflictB || ''
             };
             
-            // 🔒 V90.0 FIX: 각 턴마다 새 정규식 생성하여 lastIndex 문제 해결
+            // 🔒 V90.0 FIX + V89.5 강화: 각 턴마다 새 정규식 생성하여 lastIndex 문제 해결
+            // 마두로 한국어 패턴 추가 - "마두로 정권을 무너뜨리고 민주주의를 회복해야 합니다" 탐지
             const createPersonaSuicidePatterns = () => [
-              // 마두로 관련
-              { speaker: /마두로|maduro|nicolás/i, forbiddenSrc: '마두로\\s*정권을?\\s*무너뜨려|마두로\\s*정권\\s*붕괴', replacement: '미국의 내정간섭을 규탄합니다' },
-              { speaker: /마두로|maduro|nicolás/i, forbiddenSrc: '민주주의를?\\s*회복해야', replacement: '베네수엘라 국민의 선택을 존중하라' },
+              // 마두로 관련 (한국어 패턴 강화)
+              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '마두로\\s*정권을?\\s*무너뜨려|마두로\\s*정권\\s*붕괴', replacement: '미국의 내정간섭을 규탄합니다' },
+              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '민주주의를?\\s*회복해야', replacement: '베네수엘라는 이미 민주주의 국가입니다' },
+              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '정권을?\\s*무너뜨리고', replacement: '미국의 제국주의적 내정간섭을 규탄합니다. ' },
+              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '독재\\s*정권|독재자', replacement: '국민이 선출한 정당한 정부' },
+              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '마두로는?\\s*물러나야|마두로\\s*퇴진', replacement: '국민의 선택을 존중하라' },
               // 푸틴 관련
               { speaker: /푸틴|putin|vladimir/i, forbiddenSrc: '러시아가?\\s*침략을?\\s*중단|러시아\\s*철군', replacement: '특별군사작전은 정당합니다' },
+              { speaker: /푸틴|putin|vladimir/i, forbiddenSrc: '우크라이나\\s*침공을?\\s*중단', replacement: '나토의 동진을 막아야 합니다' },
               // 트럼프 관련
               { speaker: /트럼프|trump|donald/i, forbiddenSrc: '제가\\s*유죄|저는\\s*유죄|감옥에\\s*가야', replacement: '완전한 마녀사냥입니다' },
+              { speaker: /트럼프|trump|donald/i, forbiddenSrc: '불법\\s*행위를?\\s*인정', replacement: '민주당의 정치적 박해입니다' },
               // 김정은 관련
               { speaker: /김정은|kim jong/i, forbiddenSrc: '북한\\s*정권\\s*붕괴|핵\\s*포기해야', replacement: '자위적 핵억제력을 강화할 것입니다' },
+              // 시진핑 관련
+              { speaker: /시진핑|xi jinping|习近平/i, forbiddenSrc: '중국\\s*공산당\\s*해체|민주화해야', replacement: '중국 특색 사회주의를 발전시킬 것입니다' },
             ];
             
             debateScenario.turns = debateScenario.turns.map((turn: any) => {
