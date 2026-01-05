@@ -1,9 +1,15 @@
 /**
- * 🧠 Knowledge Pool System v1.0
+ * 🧠 Knowledge Pool System v2.0 - V89.0 Radical Session Isolation
  * 
  * Hybrid Knowledge Strategy for VERDICT debates:
  * - Phase A: Pre-Chat Batch Search (6-8 parallel queries)
  * - Phase B: Cyclic Deep-Dive (Every 4 turns)
+ * 
+ * 🎯 V89.0: Radical Session Isolation & Zero-Downtime Purge
+ * - poolId에 groupChatId 필수 바인딩 → 세션 간 데이터 완전 격리
+ * - TTL 기반 캐시 시스템 → 30분 자동 만료
+ * - Security Check 레이어 → LLM 전달 전 groupChatId 검증
+ * - Force Destruct → 불일치 세션 데이터 자동 파괴
  * 
  * 🎯 Step 82 v4: Rate Limiter는 searchClient.ts에 통합
  * - executeGoogleSearch 내부에서 자동 Rate Limiting 적용
@@ -40,6 +46,9 @@ export interface KnowledgePool {
   // 🎯 Step 114 v4: 초기화 시 감지된 US 티커/로케일 저장 (Deep Search 재사용)
   detectedTicker?: string;     // 감지된 US 티커 (예: "AVGO")
   searchLocale?: 'en' | 'ko';  // 검색 언어 ('en' = US 주식, 'ko' = 한국)
+  // 🎯 V89.0: 세션 격리를 위한 필수 필드
+  groupChatId: number;         // 세션 식별자 (필수)
+  expiresAt: Date;             // TTL 만료 시간 (30분)
 }
 
 export interface AgentState {
@@ -58,7 +67,117 @@ export interface BatchSearchResult {
   searchTimeMs: number;
 }
 
+// 🎯 V89.0: TTL 기반 세션 격리 캐시 시스템
+const POOL_TTL_MS = 30 * 60 * 1000;  // 30분 TTL
+const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;  // 5분마다 만료 pool 정리
+
 const activePools = new Map<string, KnowledgePool>();
+
+/**
+ * 🎯 V89.0: groupChatId로 poolId 생성 (세션 격리 보장)
+ * 동일 주제라도 세션이 다르면 완전히 다른 pool 사용
+ */
+export function generatePoolId(groupChatId: number, topicHash?: string): string {
+  const hash = topicHash || Math.random().toString(36).substr(2, 9);
+  return `pool_g${groupChatId}_${Date.now()}_${hash}`;
+}
+
+/**
+ * 🎯 V89.0: 현재 세션과 불일치하는 모든 pool 강제 파괴
+ * Watch 모드/시나리오 생성 시작 시 서버가 선제적으로 호출
+ */
+export function purgeOrphanedPools(currentGroupChatId: number): number {
+  let purgedCount = 0;
+  const now = new Date();
+  
+  for (const [poolId, pool] of activePools.entries()) {
+    // 현재 세션과 불일치하거나 TTL 만료된 pool 삭제
+    if (pool.groupChatId !== currentGroupChatId || now > pool.expiresAt) {
+      console.log(`[🗑️ V89.0 PURGE] Destroying orphaned pool: ${poolId} (groupChatId=${pool.groupChatId}, current=${currentGroupChatId}, expired=${now > pool.expiresAt})`);
+      activePools.delete(poolId);
+      backgroundSearchStates.delete(poolId);
+      purgedCount++;
+    }
+  }
+  
+  if (purgedCount > 0) {
+    console.log(`[🗑️ V89.0 PURGE] Force destroyed ${purgedCount} orphaned pools for session ${currentGroupChatId}`);
+  }
+  
+  return purgedCount;
+}
+
+/**
+ * 🎯 V89.0: TTL 만료된 pool 자동 정리 (주기적 호출)
+ */
+export function cleanupExpiredPools(): number {
+  let cleanedCount = 0;
+  const now = new Date();
+  
+  for (const [poolId, pool] of activePools.entries()) {
+    if (now > pool.expiresAt) {
+      console.log(`[🧹 V89.0 CLEANUP] TTL expired pool: ${poolId} (created=${pool.createdAt.toISOString()})`);
+      activePools.delete(poolId);
+      backgroundSearchStates.delete(poolId);
+      cleanedCount++;
+    }
+  }
+  
+  return cleanedCount;
+}
+
+/**
+ * 🎯 V89.0: Security Check - poolId와 groupChatId 일치 검증
+ * LLM에 지식 전달 전 최종 검증
+ */
+export function verifyPoolOwnership(poolId: string, requestGroupChatId: number): boolean {
+  const pool = activePools.get(poolId);
+  if (!pool) {
+    console.warn(`[🔒 V89.0 SECURITY] Pool not found: ${poolId}`);
+    return false;
+  }
+  
+  if (pool.groupChatId !== requestGroupChatId) {
+    console.error(`[🚨 V89.0 SECURITY VIOLATION] Pool ownership mismatch! poolId=${poolId}, pool.groupChatId=${pool.groupChatId}, request.groupChatId=${requestGroupChatId}`);
+    return false;
+  }
+  
+  // TTL 검증
+  if (new Date() > pool.expiresAt) {
+    console.warn(`[🔒 V89.0 SECURITY] Pool expired: ${poolId}`);
+    return false;
+  }
+  
+  return true;
+}
+
+/**
+ * 🎯 V89.0: 현재 groupChatId에 속한 pool 찾기
+ */
+export function findPoolByGroupChatId(groupChatId: number): KnowledgePool | undefined {
+  for (const pool of activePools.values()) {
+    if (pool.groupChatId === groupChatId && new Date() <= pool.expiresAt) {
+      return pool;
+    }
+  }
+  return undefined;
+}
+
+// 🎯 V89.0: 주기적 TTL 정리 (서버 시작 시 1회 실행)
+let cleanupIntervalStarted = false;
+export function startPoolCleanupInterval(): void {
+  if (cleanupIntervalStarted) return;
+  cleanupIntervalStarted = true;
+  
+  setInterval(() => {
+    const cleaned = cleanupExpiredPools();
+    if (cleaned > 0) {
+      console.log(`[🧹 V89.0] Periodic cleanup: removed ${cleaned} expired pools`);
+    }
+  }, CLEANUP_INTERVAL_MS);
+  
+  console.log(`[🧹 V89.0] Pool cleanup interval started (every ${CLEANUP_INTERVAL_MS / 60000} minutes)`);
+}
 
 /**
  * 🎯 Step 120: 통합 검색 쿼리 생성 (Universal US Stock Search Logic)
@@ -148,17 +267,27 @@ function generateBatchQueries(topic: string): { horizontal: string[]; vertical: 
  * 🎯 Step 83: Phase A - Pre-Chat Batch Search
  * Execute 6-8 parallel searches before conversation starts
  * 
+ * 🎯 V89.0: groupChatId 필수 - 세션 격리 보장
+ * 
  * @param topic 사용자 질문 또는 뉴스 제목
+ * @param groupChatId 세션 식별자 (필수 - 세션 격리용)
  * @param onProgress 진행 상황 콜백
  * @param sourceUrl 뉴스 기사 URL (있으면 URL 기반 캐싱, 없으면 질문 텍스트 기반)
  */
 export async function initializeKnowledgePool(
   topic: string,
+  groupChatId: number,
   onProgress?: (message: string) => void,
   sourceUrl?: string
 ): Promise<BatchSearchResult> {
   const startTime = Date.now();
-  const poolId = `pool_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  
+  // 🎯 V89.0: groupChatId 포함 poolId 생성 (세션 격리)
+  const poolId = generatePoolId(groupChatId);
+  const expiresAt = new Date(Date.now() + POOL_TTL_MS);
+  
+  // 🎯 V89.0: 현재 세션과 불일치하는 기존 pool 선제 파괴
+  purgeOrphanedPools(groupChatId);
   
   console.log(`[🧠 Knowledge Pool] 초기화 시작: "${topic.slice(0, 50)}..."${sourceUrl ? ` (URL: ${sourceUrl.slice(0, 50)}...)` : ''}`);
   onProgress?.('주제를 분석하고 있습니다...');
@@ -204,7 +333,10 @@ export async function initializeKnowledgePool(
         searchCount: 0,
         // 🎯 Step 114 v4: 캐시 HIT 시에도 티커/로케일 저장
         detectedTicker: earlyDetectedTicker || undefined,
-        searchLocale: earlySearchLocale || undefined
+        searchLocale: earlySearchLocale || undefined,
+        // 🎯 V89.0: 세션 격리 필수 필드
+        groupChatId,
+        expiresAt
       };
       
       activePools.set(poolId, pool);
@@ -337,7 +469,10 @@ export async function initializeKnowledgePool(
     searchCount: 0,
     // 🎯 Step 114 v4: 초기화 시 감지된 US 티커/로케일 저장 (Deep Search 재사용)
     detectedTicker: detectedTicker || undefined,
-    searchLocale: searchLocale || undefined
+    searchLocale: searchLocale || undefined,
+    // 🎯 V89.0: 세션 격리 필수 필드
+    groupChatId,
+    expiresAt
   };
   
   activePools.set(poolId, pool);
@@ -868,9 +1003,30 @@ export function advanceSearchInterval(poolId: string): void {
 
 /**
  * Get pool by ID
+ * 🎯 V89.0: 선택적 groupChatId 검증 지원
+ * @param poolId Pool ID
+ * @param verifyGroupChatId 선택적 검증용 groupChatId (제공 시 Security Check 수행)
  */
-export function getKnowledgePool(poolId: string): KnowledgePool | undefined {
-  return activePools.get(poolId);
+export function getKnowledgePool(poolId: string, verifyGroupChatId?: number): KnowledgePool | undefined {
+  const pool = activePools.get(poolId);
+  
+  // 🎯 V89.0: Security Check - groupChatId 검증 요청 시 수행
+  if (pool && verifyGroupChatId !== undefined) {
+    if (!verifyPoolOwnership(poolId, verifyGroupChatId)) {
+      console.error(`[🚨 V89.0 SECURITY] getKnowledgePool blocked: poolId=${poolId}, requested groupChatId=${verifyGroupChatId}`);
+      return undefined;
+    }
+  }
+  
+  // 🎯 V89.0: TTL 만료 체크
+  if (pool && new Date() > pool.expiresAt) {
+    console.warn(`[🔒 V89.0] Pool TTL expired, removing: ${poolId}`);
+    activePools.delete(poolId);
+    backgroundSearchStates.delete(poolId);
+    return undefined;
+  }
+  
+  return pool;
 }
 
 /**

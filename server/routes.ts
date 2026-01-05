@@ -7875,7 +7875,11 @@ export async function setupDocumentFix(app: Express) {
         performDeepSearchWithPreload,
         getBackgroundSearchStatus,
         // 🎯 Step 59 Fix: Deep Search 리셋
-        resetDeepSearchIntervals
+        resetDeepSearchIntervals,
+        // 🎯 V89.0: 세션 격리 함수들
+        purgeOrphanedPools,
+        verifyPoolOwnership,
+        findPoolByGroupChatId
       } = await import('./search/knowledgePool');
       
       // 🎭 새 관점 저장소 (Deep Search에서 발견된 관점)
@@ -8025,8 +8029,8 @@ export async function setupDocumentFix(app: Express) {
       let knowledgePoolPromise: Promise<any> | null = null;
       if (!poolId || newTurnCount === 1) {
         console.log(`[🧠 Step 51] Knowledge Pool 초기화 시작 (Phase 1과 병렬)${sourceUrl ? ' [URL 기반 캐싱]' : ''}`);
-        // 🎯 Step 83: sourceUrl이 있으면 URL 기반 캐싱, 없으면 질문 텍스트 기반
-        knowledgePoolPromise = initializeKnowledgePool(question.trim(), undefined, sourceUrl).then(result => {
+        // 🎯 V89.0: groupChatId 필수 전달 (세션 격리)
+        knowledgePoolPromise = initializeKnowledgePool(question.trim(), groupChatId, undefined, sourceUrl).then(result => {
           poolId = result.pool.id;
           sessionCache.set(sessionPoolKey, poolId);
           console.log(`[🧠 Step 51] Knowledge Pool 완료: ${result.totalChunks}개 청크 (${result.searchTimeMs}ms)`);
@@ -9782,8 +9786,8 @@ export async function setupDocumentFix(app: Express) {
         if (poolCreationFailed && !finalPoolId) {
           try {
             console.log(`[🧠 Step 51 FIX] 🔄 Knowledge Pool 재시도 (동기)...`);
-            // 🎯 Step 83: sourceUrl 전달
-            const retryResult = await initializeKnowledgePool(question.trim(), undefined, sourceUrl);
+            // 🎯 V89.0: groupChatId 필수 전달 (세션 격리)
+            const retryResult = await initializeKnowledgePool(question.trim(), groupChatId, undefined, sourceUrl);
             if (retryResult && retryResult.pool && retryResult.pool.id) {
               finalPoolId = retryResult.pool.id;
               sessionCache.set(sessionPoolKey, finalPoolId);

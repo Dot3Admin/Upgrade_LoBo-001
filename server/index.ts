@@ -147,6 +147,15 @@ const server = app.listen({
   server.headersTimeout = 610000; // 10분 10초
   console.log('[⏱️ TIMEOUT] HTTP 타임아웃 10분으로 설정 (멀티-에이전트 처리용)');
 
+  // 🎯 V89.0: Knowledge Pool TTL Cleanup 스케줄러 시작
+  try {
+    const { startPoolCleanupInterval } = await import('./search/knowledgePool');
+    startPoolCleanupInterval();
+    console.log('[🔒 V89.0] Knowledge Pool cleanup scheduler active - runs every 5 minutes');
+  } catch (error) {
+    console.error('[🔒 V89.0] Knowledge Pool cleanup scheduler failed to start:', error);
+  }
+
   // System now uses admin center managed database files only
   console.log("LoBo AI messenger now using admin center managed database files");
 });
