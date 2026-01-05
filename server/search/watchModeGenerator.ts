@@ -18,6 +18,7 @@
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
 import crypto from 'crypto';
 import { suggestFamousExperts, EnrichedPerson } from './entityHarvest';
+import { checkWatchCancellation, WatchCancellationError } from '../watchCancellation';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -2422,6 +2423,11 @@ export async function generateWatchModeScript(input: WatchModeInput): Promise<Wa
   // 🎯 CP1-STEP1A: 진입 확인 로그 (무조건 출력)
   console.log(`\n[WATCH_ENTRY] traceId=${traceId} mode=watch question="${input.question.slice(0, 120)}" fullCatalog=${input.fullCatalog.length} perspectives=${input.perspectives.length}`);
   
+  // 🎯 V81.1: 함수 진입 시 취소 상태 체크
+  if (input.groupChatId) {
+    checkWatchCancellation(input.groupChatId, 'generateWatchModeScript_entry');
+  }
+  
   console.log(`\n[WATCH] ═══════════════════════════════════════════════════════`);
   console.log(`[WATCH] TRACE=${traceId} groupChatId=${input.groupChatId} locale=${locale}`);
   console.log(`[WATCH] SEARCH_LOCK=true (GCS/web fetch 0회)`);
@@ -3215,6 +3221,11 @@ enum 허용값 참고:
 JSON 오브젝트만 출력 (배열 아님!):`;
 
   try {
+    // 🎯 V81.1: LLM 호출 전 취소 상태 체크
+    if (input.groupChatId) {
+      checkWatchCancellation(input.groupChatId, 'generateWatchModeScript_before_llm');
+    }
+    
     const model = genAI.getGenerativeModel({
       model: 'gemini-2.0-flash',
       safetySettings: [
@@ -3950,6 +3961,12 @@ JSON 오브젝트만 출력 (배열 아님!):`;
     return script;
     
   } catch (error: any) {
+    // 🎯 V81.1: Watch 취소 에러는 즉시 재throw (재시도 없이 중단)
+    if (error instanceof WatchCancellationError) {
+      console.log(`[WATCH] TRACE=${traceId} CANCELLED - ${error.message}`);
+      throw error;
+    }
+    
     const errorMsg = error instanceof Error ? error.message : String(error);
     console.error(`[WATCH] TRACE=${traceId} ERROR:`, errorMsg);
     
@@ -3958,6 +3975,11 @@ JSON 오브젝트만 출력 (배열 아님!):`;
     
     if (isJsonParseError && !input._isRetry) {
       console.log(`[WATCH_JSON_RETRY] TRACE=${traceId} reason=parse_fail retrying with low-temp`);
+      
+      // 🎯 V81.1: 재시도 전 취소 상태 체크
+      if (input.groupChatId) {
+        checkWatchCancellation(input.groupChatId, 'generateWatchModeScript_before_retry');
+      }
       
       try {
         const retryModel = genAI.getGenerativeModel({

@@ -71,6 +71,15 @@ import { translateChatHistory } from './services/palantirTranslationService';
 import { collectEvent, getDashboardData, runDailyAggregation } from './analyticsV2Service';
 import type { TrafficQuality, GeoMode } from '@shared/schema';
 import { enforcePingPongTurns } from './utils/v49PingPongGuard';
+import { 
+  isGroupChatCanceled, 
+  isWatchRunCanceled, 
+  cancelWatchRun, 
+  cancelWatchByGroupChatId, 
+  registerCacheCleanupCallback,
+  checkWatchCancellation,
+  WatchCancellationError 
+} from './watchCancellation';
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -144,62 +153,13 @@ const WATCH_SCRIPT_TTL_MS = 5 * 60 * 1000; // 5분 TTL
 // 🎬 V59.0: Watch Mode 중복 실행 방지 guard (groupChatId당 1회만)
 const watchModeTriggeredGuard = new Set<number>(); // groupChatId Set
 
-// 🔐 V60.4: Watch Mode 취소 토큰 시스템 - 방 이동 시 이전 방 브로드캐스트 중단
-const canceledWatchRuns = new Set<string>(); // watchRunId Set (format: "groupChatId:traceId")
-const canceledGroupChatIds = new Set<number>(); // 🔐 V60.5: groupChatId 기반 취소 (새 세션 시작 시)
-const WATCH_RUN_CANCEL_TTL_MS = 10 * 60 * 1000; // 10분 후 자동 정리
-
-function isWatchRunCanceled(watchRunId: string): boolean {
-  return canceledWatchRuns.has(watchRunId);
-}
-
-// 🔐 V60.5: groupChatId 기반 취소 체크 (새 세션 시작으로 인한 폐기)
-function isGroupChatCanceled(groupChatId: number): boolean {
-  return canceledGroupChatIds.has(groupChatId);
-}
-
-function cancelWatchRun(watchRunId: string): void {
-  canceledWatchRuns.add(watchRunId);
-  // 10분 후 자동 정리
-  setTimeout(() => canceledWatchRuns.delete(watchRunId), WATCH_RUN_CANCEL_TTL_MS);
-  console.log(`[WATCH_CANCEL] watchRunId=${watchRunId}`);
-}
-
-// 🔐 V60.7: groupChatId 기반 Watch 완전 취소 (idempotent - 중복 호출 안전)
-// 새 세션 시작 시 또는 clients=0 자동 취소 시 호출
-function cancelWatchByGroupChatId(groupChatId: number): void {
-  // 이미 처리 중인지 체크 (중복 호출 방지)
-  const wasAlreadyCanceled = canceledGroupChatIds.has(groupChatId);
-  if (wasAlreadyCanceled) {
-    console.log(`[WATCH_CANCEL_BY_GROUPCHAT] groupChatId=${groupChatId} - 이미 취소됨 (idempotent skip)`);
-    return;
-  }
-  
-  // 진행 중인 Watch 브로드캐스트를 중단시키기 위해 임시로 추가
-  canceledGroupChatIds.add(groupChatId);
-  
-  // 🔐 V60.7: canceledWatchRuns에서 해당 groupChatId로 시작하는 모든 watchRunId 정리
-  const prefix = `${groupChatId}:`;
-  let purgedCount = 0;
-  for (const watchRunId of canceledWatchRuns) {
-    if (watchRunId.startsWith(prefix)) {
-      canceledWatchRuns.delete(watchRunId);
-      purgedCount++;
-    }
-  }
-  
-  // Watch 상태 맵들 정리 (완벽한 대화방 격리)
+// 🔐 V81.1: Watch Mode 취소 시스템은 watchCancellation.ts에서 관리
+// 캐시 정리 콜백 등록 (취소 시 로컬 캐시 정리)
+registerCacheCleanupCallback((groupChatId: number) => {
   watchModeTriggeredGuard.delete(groupChatId);
   watchScriptCache.delete(groupChatId);
-  console.log(`[WATCH_CANCEL_BY_GROUPCHAT] groupChatId=${groupChatId} - Watch 상태 초기화 완료 (purged ${purgedCount} watchRunIds)`);
-  
-  // 5초 후 canceledGroupChatIds에서 삭제 (새 Watch 시작 허용)
-  // 5초면 진행 중인 브로드캐스트 루프가 체크하기 충분한 시간
-  setTimeout(() => {
-    canceledGroupChatIds.delete(groupChatId);
-    console.log(`[WATCH_CANCEL_BY_GROUPCHAT] groupChatId=${groupChatId} - 취소 해제, 새 Watch 가능`);
-  }, 5000);
-}
+  console.log(`[V81.1_CACHE_CLEANUP] groupChatId=${groupChatId} - 로컬 캐시 정리 완료`);
+});
 
 // 🔐 V60.6: broadcast.ts에 콜백 등록 (clients=0 시 자동 취소)
 registerWatchCancelCallback(cancelWatchByGroupChatId);
