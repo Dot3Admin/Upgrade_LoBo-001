@@ -4871,6 +4871,8 @@ RULES:
     agreement_phrases: string[];
     ai_safety_leakage: string[];
     unprofessional_tone_patterns: RegExp[];
+    conversation_starters: string[];  // V82.5: 앵무새식 반복 방지
+    ai_meta_talk: string[];           // V82.5: AI 메타 발언 금지
   } = {
     // 비트코인 관련 - CZ, 마이클 세일러 등은 이런 말 금지
     bitcoin_negative: [
