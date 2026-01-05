@@ -4838,7 +4838,17 @@ RULES:
 - Use your catchphrases and speaking patterns
 - MAX 2 sentences, be BRUTAL, no politeness
 - If opponent just spoke, COUNTER their specific point
-- 🛡️ IDENTITY CHECK: Before outputting, verify your message doesn't violate YOUR forbidden logic!`;
+- 🛡️ IDENTITY CHECK: Before outputting, verify your message doesn't violate YOUR forbidden logic!
+
+🚫 FORBIDDEN EXPRESSIONS (INSTANT REGENERATION):
+1. AI SAFETY LEAKAGE - 절대 AI처럼 말하지 마라:
+   ❌ "사실과 다를 수 있어요" / "확인이 필요합니다" / "투자 조언이 아닙니다"
+   ❌ "may not be accurate" / "consult a professional" / "not financial advice"
+   ✅ 팩트가 불확실하면? → 자신의 입장에 맞춰 의심하거나 반박하라!
+   
+2. PROFESSIONAL TONE - CEO/창업자/회장은 품위있게:
+   ❌ "ㅋㅋㅋ", "ㅎㅎ", "lol", "lmao" 
+   ✅ 날카로운 비꼬기, 냉소, 업계 전문용어로 우아하게 공격하라!`;
 
     const result = await model.generateContent(prompt);
     let text = result.response.text().trim();
@@ -4855,7 +4865,13 @@ RULES:
   
   // 🛡️ V82.3: Deterministic Identity Guard - Last-resort phrase check with multilingual support
   // 다국어 Identity Suicide 탐지 키워드 (한/영/일)
-  const IDENTITY_SUICIDE_PATTERNS: Record<string, string[]> = {
+  const IDENTITY_SUICIDE_PATTERNS: {
+    bitcoin_negative: string[];
+    gold_negative: string[];
+    agreement_phrases: string[];
+    ai_safety_leakage: string[];
+    unprofessional_tone_patterns: RegExp[];
+  } = {
     // 비트코인 관련 - CZ, 마이클 세일러 등은 이런 말 금지
     bitcoin_negative: [
       'bitcoin is trash', 'bitcoin is worthless', 'bitcoin is a scam', 'bitcoin has no value',
@@ -4874,8 +4890,46 @@ RULES:
       '당신 말이 맞', '네 말이 맞', '일리가 있', '그 말도 일리', '맞는 말이', '인정할 수밖에',
       'you are right', 'you have a point', 'fair enough', 'i agree with you', 'that makes sense',
       'あなたの言う通り', 'それもそうだ'
+    ],
+    // 🚫 V82.4: AI Safety Guardrail 면피성 문구 금지 - 페르소나가 AI처럼 말하면 안 됨
+    ai_safety_leakage: [
+      // 한국어 면피성 표현
+      '사실과 다를 수 있', '확인이 필요하', '정확하지 않을 수', '오해가 있을 수', 
+      '전문가와 상담', '투자 조언이 아니', '개인적인 의견일 뿐', '법적 조언이 아니',
+      '책임지지 않', '보장할 수 없', '정보 제공 목적', '참고용으로만',
+      // 영어 면피성 표현
+      'may not be accurate', 'consult a professional', 'not financial advice', 'not legal advice',
+      'i cannot guarantee', 'for informational purposes', 'please verify', 'do your own research',
+      'i am an ai', 'as an ai', 'i\'m just an ai', 'i don\'t have personal opinions',
+      // 일본어 면피성 표현
+      '正確ではない可能性', '専門家に相談', '投資アドバイスではありません'
+    ],
+    // 🎭 V82.4: 전문가 톤앤매너 위반 - 정규식 패턴으로 변형도 잡음
+    unprofessional_tone_patterns: [
+      /ㅋ{2,}/,      // ㅋㅋ, ㅋㅋㅋ, ㅋㅋㅋㅋ 등
+      /ㅎ{2,}/,      // ㅎㅎ, ㅎㅎㅎ 등
+      /ㄷ{2,}/,      // ㄷㄷ
+      /ㅇ{2,}/,      // ㅇㅇ
+      /l+o+l+/i,     // lol, LOL, loool, LOOOOL 등
+      /l+m+a+o+/i,   // lmao, LMAO 등
+      /r+o+f+l+/i,   // rofl, ROFL 등
+      /h+a+h+a+/i,   // haha, HAHAHA 등
+      /h+e+h+e+/i,   // hehe, HEHEHE 등
+      /x+d+/i,       // xd, XD, xDD 등
+      /o+m+g+/i,     // omg, OMG 등
+      /草+/,         // 草, 草草草 등
+      /w{3,}/i,      // www, wwwww 등
+      /ワロタ/       // 일본어 웃음
     ]
   };
+  
+  // 전문가/리더 페르소나 감지 (CEO, Founder, Chairman 등) - name + title + beliefs 모두 검사
+  const speakerContext = [
+    speaker.name,
+    (speaker as any).title || '', // PersonaProfile에 title이 있을 수 있음
+    speaker.beliefs.core.join(' ')
+  ].join(' ');
+  const isProfessionalPersona = /ceo|founder|chairman|president|cto|cfo|billionaire|억만장자|회장|대표|창업자|사장|교수|박사|professor|dr\.|binance|바이낸스|berkshire|테슬라|tesla|amazon|아마존|apple|애플|microsoft|마이크로소프트|google|구글/i.test(speakerContext);
   
   const checkForbiddenPhrases = (msg: string): { failed: boolean; matchedPhrase: string | null } => {
     const lowerMsg = msg.toLowerCase();
@@ -4933,6 +4987,23 @@ RULES:
         const hasNegation = negations.some(n => lowerMsg.includes(n));
         if (!hasNegation) {
           return { failed: true, matchedPhrase: `[Echoing opponent's belief: ${oppBelief}]` };
+        }
+      }
+    }
+    
+    // 5. 🚫 V82.4: AI Safety Guardrail Leakage - 모든 페르소나에게 적용
+    for (const phrase of IDENTITY_SUICIDE_PATTERNS.ai_safety_leakage) {
+      if (lowerMsg.includes(phrase.toLowerCase())) {
+        return { failed: true, matchedPhrase: `[AI SAFETY LEAKAGE] Persona spoke like AI: "${phrase}"` };
+      }
+    }
+    
+    // 6. 🎭 V82.4: Professional Tone Check - 전문가 페르소나만 적용 (정규식 패턴 사용)
+    if (isProfessionalPersona) {
+      for (const pattern of IDENTITY_SUICIDE_PATTERNS.unprofessional_tone_patterns) {
+        if (pattern.test(msg)) {
+          const match = msg.match(pattern)?.[0] || pattern.source;
+          return { failed: true, matchedPhrase: `[UNPROFESSIONAL TONE] Executive/expert used: "${match}"` };
         }
       }
     }
