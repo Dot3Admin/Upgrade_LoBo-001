@@ -8767,8 +8767,73 @@ export async function setupDocumentFix(app: Express) {
                 }
               }
               
+              // 🔒 V90.1: Friendly Fire Guard (내부 총질 탐지)
+              // 조직 내 직책자가 자기 조직 수장을 비판하는 패턴 탐지 및 교정
+              const friendlyFirePatterns: Array<{
+                speakerRole: RegExp,
+                leaderKeywords: string[],
+                forbiddenSrc: string,
+                reframedPrefix: string
+              }> = [
+                // 미국 행정부 관료 → 대통령 비판 금지
+                {
+                  speakerRole: /국무부|state\s*department|국방부|pentagon|백악관|white\s*house|보좌관|advisor|고문|counsel/i,
+                  leaderKeywords: ['트럼프', 'trump', '바이든', 'biden', '대통령', 'president'],
+                  forbiddenSrc: '(대통령|트럼프|바이든).*(정책|결정|액션).*(낭비|실패|잘못|문제|무모|위험)',
+                  reframedPrefix: '비용 우려가 있다는 건 알지만, 이건 미국의 국익을 위한 전략적 투자입니다. '
+                },
+                // 기업 임원 → CEO 비판 금지
+                {
+                  speakerRole: /부사장|vp|부회장|상무|전무|이사|director|executive/i,
+                  leaderKeywords: ['ceo', '회장', '대표', 'chief'],
+                  forbiddenSrc: '(CEO|회장|대표).*(결정|전략|경영).*(잘못|실패|문제)',
+                  reframedPrefix: 'CEO의 전략적 판단을 신뢰합니다. '
+                },
+                // 여당 의원 → 같은 당 대통령 비판 금지  
+                {
+                  speakerRole: /국민의힘|더불어민주당|republican|democrat|여당|ruling\s*party/i,
+                  leaderKeywords: ['대통령', 'president', '당 대표', 'party leader'],
+                  forbiddenSrc: '(우리|저희).*(대통령|지도부).*(틀렸|잘못|실패)',
+                  reframedPrefix: '당 지도부의 결정을 존중합니다. '
+                },
+              ];
+              
+              for (const ffPattern of friendlyFirePatterns) {
+                if (ffPattern.speakerRole.test(speakerName) || ffPattern.speakerRole.test(turn.speaker_title || '')) {
+                  const forbidden = new RegExp(ffPattern.forbiddenSrc, 'gi');
+                  if (forbidden.test(message)) {
+                    console.warn(`[🚨 V90.1 FRIENDLY FIRE] "${turn.name}" 내부 총질 탐지 → Reframe`);
+                    // 비판적 발언을 방어적 발언으로 변환
+                    const reframeForbidden = new RegExp(ffPattern.forbiddenSrc, 'gi');
+                    message = message.replace(reframeForbidden, ffPattern.reframedPrefix);
+                    console.log(`[🔄 V90.1] 내부 총질 교정: "${turn.name}"`);
+                  }
+                }
+              }
+              
+              // 🔒 V90.1: Generic Friendly Fire Patterns (범용 패턴)
+              // "돈 낭비", "예산 낭비" 등의 비판을 정부측 인사가 하는 경우
+              const govOfficialsPattern = /국무부|state\s*department|국방부|pentagon|백악관|advisor|고문|담당|차관|장관|secretary/i;
+              if (govOfficialsPattern.test(speakerName) || govOfficialsPattern.test(turn.speaker_title || '')) {
+                const costCriticismPatterns = [
+                  { pattern: /돈\s*낭비/gi, replacement: '필요한 투자' },
+                  { pattern: /예산\s*낭비/gi, replacement: '전략적 예산 배분' },
+                  { pattern: /세금\s*낭비/gi, replacement: '국민을 위한 투자' },
+                  { pattern: /waste\s*of\s*money/gi, replacement: 'strategic investment' },
+                  { pattern: /waste\s*of\s*budget/gi, replacement: 'necessary allocation' },
+                ];
+                
+                for (const { pattern, replacement } of costCriticismPatterns) {
+                  if (pattern.test(message)) {
+                    console.warn(`[🚨 V90.1 COST CRITICISM] "${turn.name}" 정부 관료가 정책 비용 비판 → 교정`);
+                    const replacePattern = new RegExp(pattern.source, pattern.flags);
+                    message = message.replace(replacePattern, replacement);
+                  }
+                }
+              }
+              
               if (message !== originalMsg) {
-                console.log(`[🔒 V90.0] 페르소나 무결성 수정: "${turn.name}"`);
+                console.log(`[🔒 V90.0/V90.1] 페르소나 무결성 수정: "${turn.name}"`);
               }
               
               return { ...turn, message };
