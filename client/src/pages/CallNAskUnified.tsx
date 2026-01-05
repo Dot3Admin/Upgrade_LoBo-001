@@ -831,9 +831,10 @@ interface CitationContentProps {
   likeButton?: React.ReactNode;  // 🎯 Step 216: 번호 배지 행의 오른쪽에 배치할 하트 버튼
   isLastChunk?: boolean;  // 🎯 Step 218: 마지막 청크일 때만 배지 영역 표시
   fullCatalog?: Array<{id: number; title: string; url: string; snippet?: string}>;  // 🎯 V57.0 GATE 3.4: citation lookup용 (필수)
+  references?: TurnReference[];  // 🎯 V86.0: 서버에서 주입된 AI 추론 근거
 }
 
-const CitationContent = ({ content, sources, metadata, languageCode = 'en', conversationSources = [], likeButton, isLastChunk = true, fullCatalog = [] }: CitationContentProps) => {
+const CitationContent = ({ content, sources, metadata, languageCode = 'en', conversationSources = [], likeButton, isLastChunk = true, fullCatalog = [], references = [] }: CitationContentProps) => {
   const { toast } = useToast();
   const it = getInferredTranslations(languageCode);
   
@@ -941,6 +942,7 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
               languageCode={languageCode}
               sources={inferredSources}
               referenceSources={metadata?.referenceSources}
+              references={references}
             />
             {likeButton}
           </div>
@@ -8564,6 +8566,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     metadata={{ type: 'inferred', referenceSources: turn.linkedReceiptIds || [] }}
                                     conversationSources={turnSources}
                                     isLastChunk={true}
+                                    references={turn.references || []}
                                     likeButton={(
                                       <button
                                         type="button"
