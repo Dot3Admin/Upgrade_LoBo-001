@@ -964,9 +964,11 @@ export async function suggestFamousExperts(
 2. 해당 주제에 대해 발언하거나 관련 있는 인물
 3. 일반인, 가상 인물, 역할명(팩트체커, 전문가 등) 제외
 4. 반드시 실명(full name) 사용
+5. ⚠️ 반드시 한국어로 응답: 이름과 직함 모두 한글로 작성 (예: "이수만", "SM엔터테인먼트 전 회장")
+6. ⚠️ 외국인 이름도 한글 표기 사용 (예: "Simon Cowell" → "사이먼 코웰", "Elon Musk" → "일론 머스크")
 
 JSON 형식으로만 응답:
-[{"name": "실명", "title": "현재 직함"}]`,
+[{"name": "한글 실명", "title": "한글 직함"}]`,
       en: `Recommend ${neededCount} globally famous real people who can discuss this topic.
 Topic: "${topic}"
 

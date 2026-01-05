@@ -371,9 +371,9 @@ const parseCharacterForAvatar = (fullName: string): { displayName: string; role:
     }
     return { displayName: firstName.slice(0, 4), role };
   } else {
-    // 영문 이름: 전체 이름 사용 (최대 8자)
-    const displayName = nameWithoutRole.length > 8 ? nameWithoutRole.slice(0, 8) : nameWithoutRole;
-    return { displayName, role };
+    // 영문 이름: 전체 이름 그대로 사용 (자르지 않음)
+    // 🎯 V80.5: 관점 목록과 말풍선 이름 일치를 위해 자르기 제거
+    return { displayName: nameWithoutRole, role };
   }
 };
 
