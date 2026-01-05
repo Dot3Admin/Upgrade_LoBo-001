@@ -3668,13 +3668,14 @@ JSON 오브젝트만 출력 (배열 아님!):`;
           } else {
             // 🎯 V80.6: speakerId 기반 일관된 라벨 생성 (이름 + 역할)
             // speakerId를 해시하여 고정 역할 할당 (턴마다 바뀌지 않음)
+            // 🔥 V82.2: generic '비평가' 제거 - 모두 구체적 직함으로 변경
             const uniquePersonas = [
-              { name: '박준형', role: '정치 분석가' },
-              { name: '김서연', role: '경제 전문가' },
-              { name: '이동민', role: '사회 비평가' },
-              { name: '최유진', role: '미디어 평론가' },
-              { name: '정현우', role: '정책 연구자' },
-              { name: '한수빈', role: '시장 분석가' }
+              { name: '박준형', role: '정치학 교수' },
+              { name: '김서연', role: '금융공학 박사' },
+              { name: '이동민', role: '사회학 연구원' },
+              { name: '최유진', role: '언론학 교수' },
+              { name: '정현우', role: '공공정책 전문가' },
+              { name: '한수빈', role: '증권 애널리스트' }
             ];
             
             // speakerId의 간단한 해시값 계산 (동일 speakerId → 동일 인덱스)

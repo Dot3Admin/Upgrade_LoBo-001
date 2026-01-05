@@ -3635,7 +3635,8 @@ JSON 응답:`;
     };
     
     // 🎯 V78.6: Generic name을 가진 perspectives 필터링하고, 비-generic 이름으로 대체
-    const uniqueRoleLabels = ['정치 분석가', '경제 전문가', '사회 비평가', '미디어 평론가', '정책 연구자', '시장 분석가'];
+    // 🔥 V82.2: '비평가', '평론가' 등 generic 역할명 제거 - 모두 구체적 직함으로
+    const uniqueRoleLabels = ['정치학 교수', '금융공학 박사', '사회학 연구원', '언론학 교수', '공공정책 전문가', '증권 애널리스트'];
     const sanitizedPerspectives = limitedPerspectives.map((p, idx) => {
       if (isGenericNameUpstream(p.name)) {
         // 1차 시도: role이 있고 non-generic이면 사용
@@ -6521,12 +6522,14 @@ If no specific persons in search results:
       .slice(0, 3); // 🎯 V10.5: 최대 3명
     
     // 🎯 V10.5: 대립 구도 설정
+    // 🔥 V82.2b: 하드코딩 '비평가' 제거 - 대신 LLM이 자연스럽게 상대 역할 캐스팅하도록 명시적 지시
     if (streamProtagonists.length >= 2) {
       streamConflictA = streamProtagonists[0];
       streamConflictB = streamProtagonists[1];
     } else if (streamProtagonists.length === 1) {
       streamConflictA = streamProtagonists[0];
-      streamConflictB = '비평가';
+      // V82.2b: 프롬프트에서 LLM이 적합한 실명 반대자를 캐스팅하도록 지시
+      streamConflictB = '[자동 캐스팅 대기]'; // placeholder - 프롬프트에서 LLM에게 실명 추천 요청
     }
     
     if (streamProtagonists.length > 0) {
@@ -6541,9 +6544,14 @@ If no specific persons in search results:
       ? `\n🔒 **[SUMMON V10.7 통합 시스템 - Master Instructions]**
 
 ## 1. [Intent & Casting] 질문 분석 및 주인공 발탁
-- 모드: **가상 시뮬레이션** (${streamConflictA} vs ${streamConflictB})
+- 모드: **가상 시뮬레이션** (${streamConflictA} vs ${streamConflictB === '[자동 캐스팅 대기]' ? '[LLM이 실명 상대 캐스팅]' : streamConflictB})
 - 핵심 당사자: ${streamProtagonists.join(', ')}
 - 실제 발언 인원: 최대 3명으로 제한 (토론 밀도 확보)
+${streamConflictB === '[자동 캐스팅 대기]' ? `
+⚠️ **V82.2b 자동 상대 캐스팅 필수**:
+- "${streamConflictA}"의 반대 입장을 대표할 **실명 인물**을 검색 결과에서 찾아 캐스팅하라
+- ❌ 금지: "비평가", "전문가", "분석가" 등 generic 역할명
+- ✅ 필수: 검색 결과에 언급된 실명 인물 또는 해당 분야의 유명 인물 (예: 경쟁사 CEO, 반대 진영 정치인, 비판적 학자 등)` : ''}
 
 ## 2. [Phase 1] Anchor Teaser: 지식 가이드 (Knowledge Guide)
 - 해당 주제가 왜 논쟁 중인지 1-2문장으로 간결하게 설명하라
@@ -6600,9 +6608,14 @@ ${isUSKoreaTopic ? `## 6. [V11.3 Summit Mode] 2025년 정상회담 맥락 (한�
       : `\n🔒 **[SUMMON V10.7 Master Instructions]**
 
 ## 1. [Intent & Casting]
-- Mode: **Simulation** (${streamConflictA} vs ${streamConflictB})
+- Mode: **Simulation** (${streamConflictA} vs ${streamConflictB === '[자동 캐스팅 대기]' ? '[LLM auto-cast opponent]' : streamConflictB})
 - Core stakeholders: ${streamProtagonists.join(', ')}
 - Max speakers: 3 (density over breadth)
+${streamConflictB === '[자동 캐스팅 대기]' ? `
+⚠️ **V82.2b Auto-Cast Opponent Required**:
+- Find a **real-name person** from search results to represent the opposing view to "${streamConflictA}"
+- ❌ FORBIDDEN: "critic", "expert", "analyst" or any generic role names
+- ✅ REQUIRED: Named individuals from search results or famous figures in the field (e.g., rival CEO, opposing politician, critical scholar)` : ''}
 
 ## 2. [Phase 1] Anchor Teaser: Knowledge Guide
 - Explain WHY this topic is controversial in 1-2 sentences
@@ -9521,17 +9534,18 @@ Turn4 (SpeakerB): final attack |||
         ]
       },
       general: {
+        // 🔥 V82.2: generic 이름 제거 - 모든 폴백에 구체적 역할명 사용
         ko: [
-          { name: '전문가 A', title: '분야 전문가', role: 'protagonist' },
-          { name: '비평가', title: '비평 전문가', role: 'antagonist' },
-          { name: '학자', title: '연구자', role: 'authority' },
-          { name: '관찰자', title: '일반인', role: 'jester' }
+          { name: '주제 전문 교수', title: '대학교수', role: 'protagonist' },
+          { name: '산업 현장 전문가', title: '업계 종사자', role: 'antagonist' },
+          { name: '정책 연구원', title: '싱크탱크 연구원', role: 'authority' },
+          { name: '미디어 저널리스트', title: '전문 기자', role: 'jester' }
         ],
         en: [
-          { name: 'Expert A', title: 'Domain Expert', role: 'protagonist' },
-          { name: 'Critic', title: 'Industry Critic', role: 'antagonist' },
-          { name: 'Scholar', title: 'Researcher', role: 'authority' },
-          { name: 'Observer', title: 'General Public', role: 'jester' }
+          { name: 'Subject Matter Professor', title: 'University Professor', role: 'protagonist' },
+          { name: 'Industry Practitioner', title: 'Field Expert', role: 'antagonist' },
+          { name: 'Policy Researcher', title: 'Think Tank Analyst', role: 'authority' },
+          { name: 'Investigative Journalist', title: 'Media Correspondent', role: 'jester' }
         ]
       }
     };

@@ -1010,6 +1010,8 @@ JSON形式のみで回答:
     const parsed = JSON.parse(jsonMatch[0]) as Array<{ name: string; title: string }>;
     
     // Generic name 필터링 (V78.6 방식 적용)
+    // 🔥 V82.2c: 수식어 붙은 generic 이름도 차단하되, 실명+직함은 허용
+    // 예: "기술 비평가" (X) vs "김철수 비평가" (O - 3자 실명 포함)
     const GENERIC_PATTERNS = [
       /^(participant|참여자|참가자|패널|panelist|host|사회자|진행자)$/i,
       /^(expert|전문가|analyst|분석가|critic|비평가|observer|관찰자)$/i,
@@ -1017,14 +1019,32 @@ JSON形式のみで回答:
       /^(팩트체커|fact.?checker|moderator|중재자|리포터|reporter)$/i,
     ];
     
+    // 🔥 V82.2c: 별도 함수로 수식어+generic 조합 체크 (실명 3자 이상은 허용)
+    const isModifierPlusGeneric = (name: string): boolean => {
+      const genericSuffixes = ['비평가', '평론가', '전문가', '분석가', '관찰자', '진행자', 'critic', 'expert', 'analyst', 'observer'];
+      const lower = name.toLowerCase();
+      
+      for (const suffix of genericSuffixes) {
+        if (lower.endsWith(suffix)) {
+          const prefix = name.slice(0, -suffix.length).trim();
+          // 3자 이상 한글 (실명 가능성) 또는 영문 이름 형태 (Capitalized) → 허용
+          if (/^[가-힣]{3,}$/.test(prefix) || /^[A-Z][a-z]+(\s+[A-Z][a-z]+)*$/.test(prefix)) {
+            return false; // 실명 + 역할 → generic 아님
+          }
+          return true; // 수식어 + 역할 → generic
+        }
+      }
+      return false;
+    };
+    
     const suggestedExperts: EnrichedPerson[] = [];
     for (const item of parsed) {
       if (!item.name || !item.title) continue;
       
-      // Generic name 체크
-      const isGeneric = GENERIC_PATTERNS.some(p => p.test(item.name));
+      // Generic name 체크 (기본 패턴 + 수식어+역할 조합)
+      const isGeneric = GENERIC_PATTERNS.some(p => p.test(item.name)) || isModifierPlusGeneric(item.name);
       if (isGeneric) {
-        console.log(`[🎯 V80.3] ⚠️ Skipping generic name from LLM: "${item.name}"`);
+        console.log(`[🎯 V82.2c] ⚠️ Skipping generic name from LLM: "${item.name}"`);
         continue;
       }
       
