@@ -9350,17 +9350,38 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     }
                     // 🎯 V81.1: 직접 호출 - persona 받아서 expandSpeakerMutation 호출
                     const nameToSummon = summonNameInput.trim();
+                    
+                    // 🛡️ 중복 소환 방지
+                    if (summonInProgressRef.current === nameToSummon) {
+                      console.log(`[🛡️ DUPLICATE GUARD] ${nameToSummon} 소환이 이미 진행 중 - 무시`);
+                      return;
+                    }
+                    summonInProgressRef.current = nameToSummon;
+                    
+                    // 🎯 V81.4: 즉시 로딩 상태 설정 (API 호출 전)
+                    setIsWaitingForResponse(true);
+                    isWaitingForResponseRef.current = true;
+                    userHasScrolledUpRef.current = false;
+                    firstResponseReceivedRef.current = false;
+                    const lastMsg = messages[messages.length - 1];
+                    responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
+                    isProgrammaticScrollRef.current = false;
+                    scrollCountDuringLoadingRef.current = 0;
+                    setExpandingSpeaker(nameToSummon);
+                    
                     setShowPerspectivesOverlay(false);
                     setSummonNameInput('');
+                    
+                    // 🎯 V81.4: 즉시 맨 아래로 스크롤 (로딩 인디케이터 보이도록)
+                    requestAnimationFrame(() => {
+                      messagesContainerRef.current?.scrollTo({
+                        top: messagesContainerRef.current.scrollHeight,
+                        behavior: 'smooth'
+                      });
+                    });
+                    
                     try {
-                      // 🛡️ 중복 소환 방지
-                      if (summonInProgressRef.current === nameToSummon) {
-                        console.log(`[🛡️ DUPLICATE GUARD] ${nameToSummon} 소환이 이미 진행 중 - 무시`);
-                        return;
-                      }
-                      summonInProgressRef.current = nameToSummon;
-                      
-                      const persona = await handleSummonByName(nameToSummon);
+                      const persona = await handleSummonByName(nameToSummon, lastMsg?.content);
                       if (persona) {
                         // persona를 RecommendedSpeaker로 변환하여 mutation 호출
                         const newSpeaker: RecommendedSpeaker = {
@@ -9371,24 +9392,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           speaker_icon: '',
                           isExisting: false,
                         };
-                        // 🎯 V81.2: handleSummonDialSelectPersona와 동일한 상태 설정
-                        setIsWaitingForResponse(true);
-                        isWaitingForResponseRef.current = true;
-                        userHasScrolledUpRef.current = false;
-                        firstResponseReceivedRef.current = false;
-                        const lastMsg = messages[messages.length - 1];
-                        responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
-                        isProgrammaticScrollRef.current = false;
-                        scrollCountDuringLoadingRef.current = 0;
                         setExpandingSpeaker(persona.name);
-                        
-                        // 🎯 Step 223: 맨 아래로 스크롤
-                        requestAnimationFrame(() => {
-                          messagesContainerRef.current?.scrollTo({
-                            top: messagesContainerRef.current.scrollHeight,
-                            behavior: 'smooth'
-                          });
-                        });
                         
                         expandSpeakerMutation.mutate(newSpeaker, {
                           onSettled: () => {
@@ -9396,10 +9400,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           }
                         });
                       } else {
+                        // persona가 null인 경우 상태 복구
+                        setIsWaitingForResponse(false);
+                        isWaitingForResponseRef.current = false;
+                        setExpandingSpeaker(null);
                         summonInProgressRef.current = null;
                       }
                     } catch (err) {
                       console.error('[직접 호출 오류]', err);
+                      // 에러 시 상태 복구
+                      setIsWaitingForResponse(false);
+                      isWaitingForResponseRef.current = false;
+                      setExpandingSpeaker(null);
                       summonInProgressRef.current = null;
                     }
                   }
@@ -9416,17 +9428,38 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     }
                     // 🎯 V81.1: 직접 호출 - persona 받아서 expandSpeakerMutation 호출
                     const nameToSummon = summonNameInput.trim();
+                    
+                    // 🛡️ 중복 소환 방지
+                    if (summonInProgressRef.current === nameToSummon) {
+                      console.log(`[🛡️ DUPLICATE GUARD] ${nameToSummon} 소환이 이미 진행 중 - 무시`);
+                      return;
+                    }
+                    summonInProgressRef.current = nameToSummon;
+                    
+                    // 🎯 V81.4: 즉시 로딩 상태 설정 (API 호출 전)
+                    setIsWaitingForResponse(true);
+                    isWaitingForResponseRef.current = true;
+                    userHasScrolledUpRef.current = false;
+                    firstResponseReceivedRef.current = false;
+                    const lastMsg = messages[messages.length - 1];
+                    responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
+                    isProgrammaticScrollRef.current = false;
+                    scrollCountDuringLoadingRef.current = 0;
+                    setExpandingSpeaker(nameToSummon);
+                    
                     setShowPerspectivesOverlay(false);
                     setSummonNameInput('');
+                    
+                    // 🎯 V81.4: 즉시 맨 아래로 스크롤 (로딩 인디케이터 보이도록)
+                    requestAnimationFrame(() => {
+                      messagesContainerRef.current?.scrollTo({
+                        top: messagesContainerRef.current.scrollHeight,
+                        behavior: 'smooth'
+                      });
+                    });
+                    
                     try {
-                      // 🛡️ 중복 소환 방지
-                      if (summonInProgressRef.current === nameToSummon) {
-                        console.log(`[🛡️ DUPLICATE GUARD] ${nameToSummon} 소환이 이미 진행 중 - 무시`);
-                        return;
-                      }
-                      summonInProgressRef.current = nameToSummon;
-                      
-                      const persona = await handleSummonByName(nameToSummon);
+                      const persona = await handleSummonByName(nameToSummon, lastMsg?.content);
                       if (persona) {
                         // persona를 RecommendedSpeaker로 변환하여 mutation 호출
                         const newSpeaker: RecommendedSpeaker = {
@@ -9437,24 +9470,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           speaker_icon: '',
                           isExisting: false,
                         };
-                        // 🎯 V81.2: handleSummonDialSelectPersona와 동일한 상태 설정
-                        setIsWaitingForResponse(true);
-                        isWaitingForResponseRef.current = true;
-                        userHasScrolledUpRef.current = false;
-                        firstResponseReceivedRef.current = false;
-                        const lastMsg = messages[messages.length - 1];
-                        responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
-                        isProgrammaticScrollRef.current = false;
-                        scrollCountDuringLoadingRef.current = 0;
                         setExpandingSpeaker(persona.name);
-                        
-                        // 🎯 Step 223: 맨 아래로 스크롤
-                        requestAnimationFrame(() => {
-                          messagesContainerRef.current?.scrollTo({
-                            top: messagesContainerRef.current.scrollHeight,
-                            behavior: 'smooth'
-                          });
-                        });
                         
                         expandSpeakerMutation.mutate(newSpeaker, {
                           onSettled: () => {
@@ -9462,10 +9478,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           }
                         });
                       } else {
+                        // persona가 null인 경우 상태 복구
+                        setIsWaitingForResponse(false);
+                        isWaitingForResponseRef.current = false;
+                        setExpandingSpeaker(null);
                         summonInProgressRef.current = null;
                       }
                     } catch (err) {
                       console.error('[직접 호출 오류]', err);
+                      // 에러 시 상태 복구
+                      setIsWaitingForResponse(false);
+                      isWaitingForResponseRef.current = false;
+                      setExpandingSpeaker(null);
                       summonInProgressRef.current = null;
                     }
                   }
