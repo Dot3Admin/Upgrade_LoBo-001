@@ -8221,12 +8221,22 @@ export async function setupDocumentFix(app: Express) {
           } else if (poolId) {
             // 기존 세션에서 poolId가 있는 경우
             const existingPoolId: string = poolId;
-            activePoolId = existingPoolId;
-            const pool = getKnowledgePool(existingPoolId);
-            if (pool) {
-              const chunks = getPoolAsSearchChunks(existingPoolId);
-              knowledgeContext = chunks.slice(0, 15).map(c => `[${c.title}] ${c.snippet}`);
-              console.log(`[🧠 Step 51] 기존 Knowledge Pool 사용: poolId=${existingPoolId}, ${knowledgeContext.length}개 청크`);
+            
+            // 🔒 V89.3: 세션 격리 검증 - poolId가 현재 groupChatId에 속하는지 확인
+            const isOwnershipValid = verifyPoolOwnership(existingPoolId, groupChatId);
+            if (isOwnershipValid) {
+              activePoolId = existingPoolId;
+              const pool = getKnowledgePool(existingPoolId);
+              if (pool) {
+                const chunks = getPoolAsSearchChunks(existingPoolId);
+                knowledgeContext = chunks.slice(0, 15).map(c => `[${c.title}] ${c.snippet}`);
+                console.log(`[🧠 Step 51] 기존 Knowledge Pool 사용: poolId=${existingPoolId}, ${knowledgeContext.length}개 청크`);
+              }
+            } else {
+              // 🚨 V89.3: 세션 불일치 - 오염된 pool 무시하고 새로 시작
+              console.warn(`[🚨 V89.3 SESSION_ISOLATION] Pool ownership mismatch! poolId=${existingPoolId} does not belong to groupChatId=${groupChatId}. Ignoring contaminated pool.`);
+              sessionCache.delete(sessionPoolKey); // 오염된 poolId 삭제
+              activePoolId = null;
             }
           }
           
@@ -8609,6 +8619,33 @@ export async function setupDocumentFix(app: Express) {
               }
               return { ...turn, message: cleanedMessage };
             });
+            
+            // 🎯 V89.3: 빈 메시지 턴 필터링 (정리 후 빈 메시지 제거)
+            const beforeEmptyFilter = debateScenario.turns.length;
+            debateScenario.turns = debateScenario.turns.filter((turn: any) => 
+              turn.message && turn.message.trim().length > 0
+            );
+            if (debateScenario.turns.length !== beforeEmptyFilter) {
+              console.log(`[🧹 V89.3] 빈 메시지 턴 필터링: ${beforeEmptyFilter} → ${debateScenario.turns.length}턴`);
+            }
+          }
+          
+          // 🎯 V89.3: 모든 턴이 필터링되어 비어있는 경우 fallback 메시지 제공
+          if (!debateScenario.turns || debateScenario.turns.length === 0) {
+            console.warn(`[🚨 V89.3] 모든 턴이 필터링됨 - fallback 메시지 제공`);
+            const fallbackLanguage = effectiveLanguageCode || 'ko';
+            const fallbackMessages: Record<string, string> = {
+              ko: '해당 주제에 대해 현재 확인할 수 있는 정보가 제한적입니다. 다른 질문을 시도해 주세요.',
+              en: 'Available information on this topic is currently limited. Please try a different question.',
+              ja: 'このトピックに関する情報は現在限られています。別の質問をお試しください。'
+            };
+            debateScenario.turns = [{
+              role: 'authority',
+              name: fallbackLanguage === 'ko' ? '시스템' : fallbackLanguage === 'ja' ? 'システム' : 'System',
+              message: fallbackMessages[fallbackLanguage] || fallbackMessages.en,
+              speaker_icon: '⚠️',
+              speaker_title: ''
+            }];
           }
           
           // 🎭 PARALLEL AVATAR: 비활성화됨 (2024-12-02)
