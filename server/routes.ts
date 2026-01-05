@@ -8587,6 +8587,30 @@ export async function setupDocumentFix(app: Express) {
             }
           }
           
+          // 🎯 V89.2: 가드레일 태그 제거 - (출처 불분명), (추정), (확인 필요) 등 내부 표시 정리
+          if (debateScenario.turns?.length) {
+            debateScenario.turns = debateScenario.turns.map((turn: any) => {
+              if (!turn.message) return turn;
+              let cleanedMessage = turn.message
+                .replace(/\s*\[확인 필요:[^\]]*\]\s*/g, '')
+                .replace(/\s*\[Needs verification:[^\]]*\]\s*/g, '')
+                .replace(/\s*\[要確認:[^\]]*\]\s*/g, '')
+                .replace(/\s*\(확인 필요\)\s*/g, '')
+                .replace(/\s*\(아직 근거 부족\)\s*/g, '')
+                .replace(/\s*\(추정\)\s*/g, '')
+                .replace(/\s*\(가능성\)\s*/g, '')
+                .replace(/\s*\(출처 불분명\)\s*/g, '')
+                .replace(/\s*\(추정\/미확인\)\s*/g, '')
+                .replace(/\s*\(Unverified\)\s*/gi, '')
+                .replace(/\s*\(推定\/未確認\)\s*/g, '')
+                .replace(/\s+/g, ' ').trim();
+              if (cleanedMessage !== turn.message) {
+                console.log(`[🧹 V89.2] 턴 텍스트 정리: "${turn.name}" - 가드레일 태그 제거`);
+              }
+              return { ...turn, message: cleanedMessage };
+            });
+          }
+          
           // 🎭 PARALLEL AVATAR: 비활성화됨 (2024-12-02)
           // 아바타 생성 기능이 비활성화되었습니다. Imagen 3 할당량 문제로 인해 일시 중지.
           const characterNames = [...new Set(debateScenario.turns.map((t: any) => t.name).filter((n: any): n is string => !!n))];

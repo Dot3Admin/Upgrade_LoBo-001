@@ -3140,9 +3140,9 @@ const CLAIM_POLICY = {
   ],
   rewrite_templates: {
     unattributed_direct_statement: {
-      ko: '현재 확인된 공식 발언은 없습니다. (추정/미확인)',
-      en: 'No verified official statement is confirmed. (Unverified)',
-      ja: '現在確認された公式発言はありません。(推定/未確認)'
+      ko: '현재 확인된 공식 발언은 없습니다.',
+      en: 'No verified official statement is confirmed.',
+      ja: '現在確認された公式発言はありません。'
     },
     unattributed_strong_fact: {
       ko: '이 부분은 근거가 부족해 확인할 수 없습니다.',
