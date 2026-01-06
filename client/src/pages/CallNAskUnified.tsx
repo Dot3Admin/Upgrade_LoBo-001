@@ -11,6 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from "@/components/ui/drawer";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle, Edit3, Trash2, ArrowLeftRight, Save } from "lucide-react";
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
@@ -2515,6 +2516,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     newPosition?: 'left' | 'right';
   } | null>(null);
   
+  // 🎬 V98.7: Three-Step Scenario Flow - 확장 필드 상태
+  const [isScenarioExpanded, setIsScenarioExpanded] = useState(false);
+  const [scenarioFields, setScenarioFields] = useState({
+    time: '',
+    location: '',
+    worldview: '',
+    plot: '',
+  });
+  const [isScenarioFieldsLoading, setIsScenarioFieldsLoading] = useState(false);
+  const [scenarioAutoRecommendCooldown, setScenarioAutoRecommendCooldown] = useState(0); // 남은 초
+  const scenarioCooldownTimerRef = useRef<NodeJS.Timeout | null>(null);
+  
   // 🎬 V94.0: Director Mode 진입 시 Watch Mode 취소 (기존 메시지는 유지)
   useEffect(() => {
     if (isDirectorMode && groupChatId) {
@@ -3557,6 +3570,123 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     });
     setCascadeDialog(null);
   }, [displayedMessages, watchModeTurns]);
+  
+  // 🎬 V98.7: Three-Step Scenario Flow - 쿨다운 관리
+  const SCENARIO_COOLDOWN_SECONDS = 10 * 60; // 10분
+  const SCENARIO_COOLDOWN_KEY = `summon_scenario_cooldown_${embedCode}`; // embed별 분리
+  
+  // 쿨다운 초기화 (페이지 로드 시)
+  useEffect(() => {
+    const stored = localStorage.getItem(SCENARIO_COOLDOWN_KEY);
+    if (stored) {
+      const endTime = parseInt(stored, 10);
+      const remaining = Math.max(0, Math.floor((endTime - Date.now()) / 1000));
+      if (remaining > 0) {
+        setScenarioAutoRecommendCooldown(remaining);
+      } else {
+        localStorage.removeItem(SCENARIO_COOLDOWN_KEY);
+      }
+    }
+  }, []);
+  
+  // 쿨다운 타이머 효과
+  useEffect(() => {
+    if (scenarioAutoRecommendCooldown > 0) {
+      scenarioCooldownTimerRef.current = setTimeout(() => {
+        setScenarioAutoRecommendCooldown(prev => Math.max(0, prev - 1));
+      }, 1000);
+      return () => {
+        if (scenarioCooldownTimerRef.current) {
+          clearTimeout(scenarioCooldownTimerRef.current);
+        }
+      };
+    }
+  }, [scenarioAutoRecommendCooldown]);
+  
+  // 🎬 V98.7: 시나리오 자동 추천 요청
+  const requestScenarioAutoRecommend = useCallback(async () => {
+    if (scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading) return;
+    
+    // 현재 선택된 캐릭터와 질문/주제 수집
+    const selectedCharacters = speakerChips.filter(s => s.isExisting || s.isNew).map(s => s.name);
+    const currentTopic = messageInput.trim();
+    
+    if (selectedCharacters.length === 0 && !currentTopic) {
+      toast({
+        title: "정보가 부족합니다",
+        description: "인물 또는 주제를 먼저 입력해주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setIsScenarioFieldsLoading(true);
+    setIsScenarioExpanded(true);
+    
+    try {
+      const response = await fetch('/api/scenario/auto-recommend', {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          ...(guestToken ? { 'Authorization': `Bearer ${guestToken}` } : {})
+        },
+        body: JSON.stringify({
+          characters: selectedCharacters,
+          topic: currentTopic,
+          embedCode,
+        }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to get recommendations');
+      }
+      
+      const data = await response.json();
+      
+      // 작가 타이핑 효과로 필드 채우기 (단어 단위로 최적화)
+      const fields: Array<'time' | 'location' | 'worldview' | 'plot'> = ['time', 'location', 'worldview', 'plot'];
+      for (const field of fields) {
+        if (data[field]) {
+          const text = data[field];
+          const words = text.split(/(\s+)/); // 공백 포함 분리
+          let accumulated = '';
+          
+          for (const word of words) {
+            accumulated += word;
+            setScenarioFields(prev => ({ ...prev, [field]: accumulated }));
+            await new Promise(resolve => setTimeout(resolve, 30)); // 단어당 30ms
+          }
+          await new Promise(resolve => setTimeout(resolve, 80));
+        }
+      }
+      
+      // 쿨다운 시작
+      const endTime = Date.now() + SCENARIO_COOLDOWN_SECONDS * 1000;
+      localStorage.setItem(SCENARIO_COOLDOWN_KEY, endTime.toString());
+      setScenarioAutoRecommendCooldown(SCENARIO_COOLDOWN_SECONDS);
+      
+      toast({
+        title: "시나리오 설정 완료",
+        description: "AI가 추천한 설정을 확인하고 자유롭게 수정하세요.",
+      });
+    } catch (error) {
+      console.error('[🎬 V98.7] Auto-recommend error:', error);
+      toast({
+        title: "추천 실패",
+        description: "시나리오 설정을 가져오는 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsScenarioFieldsLoading(false);
+    }
+  }, [scenarioAutoRecommendCooldown, isScenarioFieldsLoading, speakerChips, messageInput, embedCode, guestToken, toast]);
+  
+  // 🎬 V98.7: 쿨다운 시간 포맷
+  const formatCooldown = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
   
   // ❤️ 좋아요 토글 함수 (낙관적 업데이트 + +1 애니메이션)
   const toggleMessageLike = async (messageId: number, agentName: string | null) => {
@@ -7138,6 +7268,144 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         )}
       </Button>
       </div>
+      
+      {/* 🎬 V98.7: Three-Step Scenario Flow - 확장 설정 패널 */}
+      {!isFollowUp && (
+        <Collapsible open={isScenarioExpanded} onOpenChange={setIsScenarioExpanded}>
+          <div className="flex items-center justify-between">
+            <CollapsibleTrigger asChild>
+              <button
+                type="button"
+                className="flex items-center gap-2 text-xs text-slate-400 hover:text-cyan-400 transition-colors py-1"
+                data-testid="button-scenario-expand"
+              >
+                <ChevronDown className={`w-4 h-4 transition-transform ${isScenarioExpanded ? 'rotate-180' : ''}`} />
+                <span>상세 시나리오 설정</span>
+                {(scenarioFields.time || scenarioFields.location || scenarioFields.worldview || scenarioFields.plot) && (
+                  <span className="px-1.5 py-0.5 bg-cyan-500/20 text-cyan-400 rounded text-[10px]">설정됨</span>
+                )}
+              </button>
+            </CollapsibleTrigger>
+            
+            <button
+              type="button"
+              onClick={requestScenarioAutoRecommend}
+              disabled={scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading}
+              className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors ${
+                scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
+                  ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
+                  : 'bg-purple-600/20 text-purple-400 hover:bg-purple-600/30 border border-purple-500/30'
+              }`}
+              data-testid="button-scenario-auto-recommend"
+            >
+              {isScenarioFieldsLoading ? (
+                <>
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>작가가 쓰는 중...</span>
+                </>
+              ) : scenarioAutoRecommendCooldown > 0 ? (
+                <>
+                  <span>⏱️ {formatCooldown(scenarioAutoRecommendCooldown)}</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-3 h-3" />
+                  <span>AI 추천</span>
+                </>
+              )}
+            </button>
+          </div>
+          
+          <CollapsibleContent className="mt-2 space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              {/* 시간 */}
+              <div className="space-y-1">
+                <label className="text-[10px] text-slate-500 uppercase tracking-wide flex items-center gap-1">
+                  🕐 Time
+                </label>
+                <input
+                  type="text"
+                  value={scenarioFields.time}
+                  onChange={(e) => setScenarioFields(prev => ({ ...prev, time: e.target.value }))}
+                  placeholder="예: 2030년 여름"
+                  className={`w-full px-2 py-1.5 text-xs bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none ${
+                    isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
+                  }`}
+                  disabled={isScenarioFieldsLoading}
+                  data-testid="input-scenario-time"
+                />
+              </div>
+              
+              {/* 장소 */}
+              <div className="space-y-1">
+                <label className="text-[10px] text-slate-500 uppercase tracking-wide flex items-center gap-1">
+                  📍 Location
+                </label>
+                <input
+                  type="text"
+                  value={scenarioFields.location}
+                  onChange={(e) => setScenarioFields(prev => ({ ...prev, location: e.target.value }))}
+                  placeholder="예: UN 본부"
+                  className={`w-full px-2 py-1.5 text-xs bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none ${
+                    isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
+                  }`}
+                  disabled={isScenarioFieldsLoading}
+                  data-testid="input-scenario-location"
+                />
+              </div>
+            </div>
+            
+            {/* 세계관 */}
+            <div className="space-y-1">
+              <label className="text-[10px] text-slate-500 uppercase tracking-wide flex items-center gap-1">
+                🌍 Worldview
+              </label>
+              <input
+                type="text"
+                value={scenarioFields.worldview}
+                onChange={(e) => setScenarioFields(prev => ({ ...prev, worldview: e.target.value }))}
+                placeholder="예: 기후 위기로 국제 긴장이 고조된 상황"
+                className={`w-full px-2 py-1.5 text-xs bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none ${
+                  isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
+                }`}
+                disabled={isScenarioFieldsLoading}
+                data-testid="input-scenario-worldview"
+              />
+            </div>
+            
+            {/* 플롯 */}
+            <div className="space-y-1">
+              <label className="text-[10px] text-slate-500 uppercase tracking-wide flex items-center gap-1">
+                📖 Plot
+              </label>
+              <textarea
+                value={scenarioFields.plot}
+                onChange={(e) => setScenarioFields(prev => ({ ...prev, plot: e.target.value }))}
+                placeholder="예: 각 리더들이 자신의 입장을 발표하고 논쟁이 격화되는 상황"
+                rows={2}
+                className={`w-full px-2 py-1.5 text-xs bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none ${
+                  isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
+                }`}
+                disabled={isScenarioFieldsLoading}
+                data-testid="input-scenario-plot"
+              />
+            </div>
+            
+            {/* 작가 애니메이션 */}
+            {isScenarioFieldsLoading && (
+              <div className="flex items-center gap-2 text-xs text-purple-400 animate-pulse">
+                <Edit3 className="w-3 h-3" />
+                <span>작가가 시나리오를 구상하고 있습니다...</span>
+                <span className="inline-flex gap-0.5">
+                  <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
+                  <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
+                  <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
+                </span>
+              </div>
+            )}
+          </CollapsibleContent>
+        </Collapsible>
+      )}
       
       {/* ✋ PROVOKER Disclaimer (PROVOKER 소스일 때만 표시) */}
       {isFollowUp && showUnverifiedBadge && suggestedQuestion?.source === 'PROVOKER' && (

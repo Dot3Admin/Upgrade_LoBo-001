@@ -7537,6 +7537,76 @@ export async function setupDocumentFix(app: Express) {
       res.status(500).json({ message: "Failed to save director edits" });
     }
   });
+  
+  // 🎬 V98.7: Scenario Auto-Recommend API
+  // AI가 캐릭터와 주제를 분석하여 시나리오 세부 설정을 자동 추천
+  app.post('/api/scenario/auto-recommend', async (req: any, res) => {
+    try {
+      const { characters, topic, embedCode } = req.body;
+      
+      console.log(`[🎬 V98.7] Scenario auto-recommend request:`, { characters, topic: topic?.substring(0, 50) });
+      
+      if (!characters?.length && !topic) {
+        return res.status(400).json({ message: "캐릭터 또는 주제가 필요합니다." });
+      }
+      
+      // Gemini API 호출로 시나리오 설정 생성
+      const characterList = (characters || []).join(', ') || '다양한 인물들';
+      const topicDesc = topic || '자유 토론';
+      
+      const prompt = `당신은 창의적인 시나리오 작가입니다. 다음 정보를 바탕으로 흥미로운 토론/대화 시나리오의 세부 설정을 생성해주세요.
+
+참여 인물: ${characterList}
+토론 주제: ${topicDesc}
+
+다음 4가지 항목을 각각 한 문장으로 간결하게 작성해주세요:
+
+1. **Time (시간)**: 시나리오가 발생하는 시간적 배경 (예: "2030년 봄, 기후 정상회담 직전")
+2. **Location (장소)**: 대화가 이루어지는 장소 (예: "제네바 UN 본부 대회의실")
+3. **Worldview (세계관)**: 시나리오의 배경이 되는 세계 상황 (예: "탄소 중립 목표 달성 실패로 국제 긴장이 고조된 상황")
+4. **Plot (플롯)**: 대화의 전개 방향이나 갈등 구조 (예: "각국 대표들이 책임 전가를 시도하며 격론이 벌어지는 상황")
+
+JSON 형식으로 응답해주세요:
+{
+  "time": "...",
+  "location": "...",
+  "worldview": "...",
+  "plot": "..."
+}`;
+
+      // Gemini API 호출
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const result = await model.generateContent(prompt);
+      const responseText = result.response.text();
+      
+      // JSON 추출
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('Failed to parse AI response');
+      }
+      
+      const scenarioData = JSON.parse(jsonMatch[0]);
+      
+      console.log(`[🎬 V98.7] Scenario auto-recommend success:`, {
+        time: scenarioData.time?.substring(0, 30),
+        location: scenarioData.location?.substring(0, 30),
+      });
+      
+      res.json(scenarioData);
+    } catch (error: any) {
+      console.error("[🎬 V98.7] Scenario auto-recommend error:", error);
+      // 에러 시에도 200으로 fallback 값 반환 (UX 유지)
+      res.json({ 
+        time: "현재 시점",
+        location: "토론의 장",
+        worldview: "다양한 입장이 충돌하는 상황",
+        plot: "각자의 관점에서 주장을 펼치며 논쟁이 시작된다"
+      });
+    }
+  });
 
   // 🎬 VERDICT 시나리오 생성 API - 질문 우선 방식
   // 질문을 분석하여 메인 인물을 추출하고, 다양한 관점의 시나리오를 생성
