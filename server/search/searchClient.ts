@@ -8065,7 +8065,7 @@ export async function generateDebateScenario(
     newsPubDate?: string;    // 📰 Step 202: 뉴스 게시 날짜 (LLM 컨텍스트용)
     isInitialDebate?: boolean; // 🎯 Step 225: 초기 대화 모드 (객관적 요약 + 2개 대립 페르소나)
     deepDiveNodeId?: string; // 🎯 Step 16v2: Single node deep analysis mode
-    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string }; // 🎬 V99.0: Dynamic Context Injection
+    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string }; // 🎬 V99.0 + V113.0: Dynamic Context Injection + Character Lockdown
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -8529,12 +8529,51 @@ ${conversationHistory.slice(-3).map((turn, i) => {
 - If future info is mentioned: "That hasn't happened yet...?" type reaction`
         : '';
       
-      // 🎬 V109.0: 창작 장르 (fanfic, comedy) 특별 규칙
+      // 🎬 V109.0 + V113.0: 창작 장르 + 캐릭터 격리 강화
       const genre = options?.scenarioContext?.genre || '';
+      const characters = options?.scenarioContext?.characters || [];
       const isCreativeGenre = ['fanfic', 'comedy'].includes(genre.toLowerCase());
+      const hasExplicitCast = characters.length > 0;
       
-      // 🎬 V109.0: Character Isolation - 창작 장르에서는 캐스팅된 인물만 사용
-      const characterIsolationRule = isCreativeGenre ? (isKoreanLangFallback
+      // 🎬 V113.0: Character Lockdown - 시나리오 모드에서는 항상 캐릭터 격리 적용
+      const characterListStr = characters.join(', ');
+      const shouldEnforceLockdown = isSummonScenario && hasExplicitCast;
+      
+      // 🎬 V113.0: Character Isolation - 더욱 엄격한 격리 규칙
+      const characterIsolationRule = shouldEnforceLockdown ? (isKoreanLangFallback
+        ? `\n🔒 **[V113.0 CHARACTER LOCKDOWN - 캐릭터 격리 강제]**
+═══════════════════════════════════════════════════════════════════════════════
+🚫 **절대 규칙: 사용자 지정 인물 외 자동 난입 전면 차단!**
+
+**✅ 허용된 캐릭터 (오직 이들만 대화 가능!):**
+${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
+
+**❌ 금지 사항:**
+- 빌 게이츠, 반기문, 워렌 버핏 등 시스템 추천 전문가 자동 난입 금지!
+- Dossier(검색 결과)에 언급된 드라마/영화 캐릭터(주단태, 배로나 등) 난입 금지!
+- "다른 관점" 인물 자동 생성 금지!
+- "전문가", "분석가", "평론가" 등 일반 호칭 인물 생성 금지!
+- 검색 결과에서 언급된 제3자 인물 대화 참여 금지!
+
+⚠️ **이 규칙 위반 시 시나리오 생성 실패 처리됨!**
+═══════════════════════════════════════════════════════════════════════════════`
+        : `\n🔒 **[V113.0 CHARACTER LOCKDOWN]**
+═══════════════════════════════════════════════════════════════════════════════
+🚫 **ABSOLUTE RULE: Block ALL auto-injected characters!**
+
+**✅ ALLOWED CHARACTERS (Only these may speak!):**
+${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
+
+**❌ FORBIDDEN:**
+- No auto-injection of system experts (Bill Gates, Ban Ki-moon, etc.)!
+- No drama/movie characters from Dossier (search results)!
+- No "other perspectives" auto-generation!
+- No generic "Expert", "Analyst", "Critic" characters!
+- No third-party mentions from search results participating in dialogue!
+
+⚠️ **Violating this rule = scenario generation failure!**
+═══════════════════════════════════════════════════════════════════════════════`)
+      : (isCreativeGenre ? (isKoreanLangFallback
         ? `\n🎭 **[V109.0 CHARACTER ISOLATION - 캐릭터 격리]**
 ⚠️ **창작 장르 모드 (${genre}) - 캐스팅된 인물만 사용!**
 - 사용자가 지정한 캐릭터만 대화에 참여시키세요
@@ -8544,7 +8583,12 @@ ${conversationHistory.slice(-3).map((turn, i) => {
 ⚠️ **Creative Genre Mode (${genre}) - Only use cast characters!**
 - Only characters specified by the user participate in dialogue
 - Do NOT auto-inject system experts (Bill Gates, Ban Ki-moon, etc.)
-- No external characters - only the cast!`) : '';
+- No external characters - only the cast!`) : '');
+      
+      // 🎬 V113.0 로그
+      if (shouldEnforceLockdown) {
+        console.log(`[🔒 V113.0] Character Lockdown 적용: ${characters.length}명 (${characterListStr})`);
+      }
       
       // 🎬 V109.0: Dossier Filtering - 창작 장르에서는 출처 표기 제거
       const dossierFilterRule = isCreativeGenre ? (isKoreanLangFallback

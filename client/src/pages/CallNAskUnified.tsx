@@ -5687,7 +5687,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         content: string; 
       };
       clientRequestId?: string;       // 🎯 Task 3: 추천 질문 매칭용 요청 ID
-      scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string }; // 🎬 V99.0: Director Mode Context
+      scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string }; // 🎬 V99.0 + V113.0: Director Mode Context + Character Lockdown
     }) => {
       // 🎬 V59.0: 사용자 입력 시 Watch Mode 중단
       if (watchStateRef.current === 'running') {
@@ -6717,12 +6717,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 🎯 Step 206 Fix: Context briefing을 먼저 표시하고 지연 후 mutation 시작
     const startMutation = () => {
-      // 🎬 V99.0: ScenarioObject 통합 - BasicInput + ExpandedInput
+      // 🎬 V99.0 + V113.0: ScenarioObject 통합 - BasicInput + ExpandedInput + Character Lockdown
+      // V113.0: characters와 genre를 포함하여 백엔드에서 캐릭터 격리 가능
+      const selectedCharactersForContext = characterInputChips.length > 0 
+        ? characterInputChips 
+        : speakerChips.filter(s => s.isExisting || s.isNew).map(s => s.name);
+      
       const scenarioContext = {
         time: scenarioFields.time || undefined,
         location: scenarioFields.location || undefined,
         worldview: scenarioFields.worldview || undefined,
-        plot: scenarioFields.plot || undefined
+        plot: scenarioFields.plot || undefined,
+        characters: selectedCharactersForContext.length > 0 ? selectedCharactersForContext : undefined, // 🎬 V113.0
+        genre: selectedGenre || undefined // 🎬 V113.0
       };
       
       scenarioMutation.mutate({ 
@@ -9641,7 +9648,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       </div>
                     )}
 
-                    {!isUser && message.id && perspectivesByMessage[message.id] && perspectivesByMessage[message.id].length > 0 && (
+                    {/* 🎬 V113.0: 시나리오 모드에서는 "다른 관점" 섹션 숨김 (Character Lockdown) */}
+                    {!isUser && message.id && perspectivesByMessage[message.id] && perspectivesByMessage[message.id].length > 0 && !selectedGenre && (
                       <div className="mt-3 space-y-2">
                         <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
                           {countryConfig.languageCode === 'ko' ? '다른 관점에서 보기:' : countryConfig.languageCode === 'ja' ? '他の視点から見る:' : 'See other perspectives:'}

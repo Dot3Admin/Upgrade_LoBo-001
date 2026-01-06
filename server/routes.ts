@@ -7868,13 +7868,15 @@ ${lastScene.cliffhanger}
       const embedCode = req.params.embedCode;
       const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext } = req.body;
       
-      // 🎬 V99.0: Dynamic Context Injection - 시나리오 컨텍스트 로깅
+      // 🎬 V99.0 + V113.0: Dynamic Context Injection - 시나리오 컨텍스트 로깅
       if (scenarioContext) {
-        console.log(`[🎬 V99.0] ScenarioContext received:`, {
+        console.log(`[🎬 V99.0 + V113.0] ScenarioContext received:`, {
           time: scenarioContext.time?.substring(0, 30),
           location: scenarioContext.location?.substring(0, 30),
           worldview: scenarioContext.worldview?.substring(0, 30),
-          plot: scenarioContext.plot?.substring(0, 30)
+          plot: scenarioContext.plot?.substring(0, 30),
+          characters: scenarioContext.characters, // 🎬 V113.0: Character Lockdown
+          genre: scenarioContext.genre // 🎬 V113.0: Character Lockdown
         });
       }
       const authHeader = req.headers.authorization;
