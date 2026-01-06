@@ -3404,7 +3404,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // global 또는 forward: 여러 메시지 변경
         const targetIndex = displayedMessages.findIndex(m => m.id === messageId);
         
-        // 🎬 V94.3: 정규화 함수 - 괄호 내용 제거 + 공백 정리
+        // 🎬 V94.4: 정규화 함수 - 괄호 내용 제거 + 공백 정리 + 소문자 변환
         const normalizeName = (name: string): string => {
           const { displayName } = parseCharacterForAvatar(name);
           return displayName.trim().toLowerCase();
@@ -3413,23 +3413,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         const normalizedOriginal = normalizeName(originalName);
         
         displayedMessages.forEach((msg, idx) => {
-          // 🎬 V94.1: VERDICT 메시지도 매칭 (extractCharacterNameFromMessage로 추출된 이름 포함)
+          // 🎬 V94.4: 모든 가능한 이름 소스 수집 (agentName, senderName, content에서 추출)
           const msgName = msg.agentName || msg.senderName || '';
-          const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
+          const verdictName = extractCharacterNameFromMessage(msg.content); // 항상 추출 시도
           
           const normalizedMsgName = normalizeName(msgName);
           const normalizedVerdictName = verdictName ? normalizeName(verdictName) : '';
           
-          // 🎬 V94.3: 유연한 매칭 - 정규화된 이름끼리 비교 또는 포함 관계 확인
-          const isDirectMatch = normalizedMsgName === normalizedOriginal || 
+          // 🎬 V94.4: 두 가지 매칭 조건 - 정규화된 이름끼리 비교 또는 포함 관계 확인
+          const isDirectMatch = normalizedMsgName && (
+            normalizedMsgName === normalizedOriginal || 
             normalizedMsgName.includes(normalizedOriginal) ||
-            normalizedOriginal.includes(normalizedMsgName);
-          const isVerdictMatch = verdictName && (
+            normalizedOriginal.includes(normalizedMsgName)
+          );
+          const isVerdictMatch = normalizedVerdictName && (
             normalizedVerdictName === normalizedOriginal ||
             normalizedVerdictName.includes(normalizedOriginal) ||
             normalizedOriginal.includes(normalizedVerdictName)
           );
-          const isMatch = (normalizedMsgName && isDirectMatch) || isVerdictMatch;
+          const isMatch = isDirectMatch || isVerdictMatch;
           
           if (isMatch) {
             if (scope === 'global' || (scope === 'forward' && idx >= targetIndex)) {
@@ -3462,23 +3464,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         
         // global: 같은 화자의 모든 메시지 위치 변경
         displayedMessages.forEach(msg => {
-          // 🎬 V94.1: VERDICT 메시지도 매칭
+          // 🎬 V94.4: 모든 가능한 이름 소스 수집 (agentName, senderName, content에서 추출)
           const msgName = msg.agentName || msg.senderName || '';
-          const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
+          const verdictName = extractCharacterNameFromMessage(msg.content); // 항상 추출 시도
           
           const normalizedMsgName = normalizeName(msgName);
           const normalizedVerdictName = verdictName ? normalizeName(verdictName) : '';
           
-          // 🎬 V94.3: 유연한 매칭 - 정규화된 이름끼리 비교 또는 포함 관계 확인
-          const isDirectMatch = normalizedMsgName === normalizedOriginal || 
+          // 🎬 V94.4: 세 가지 매칭 조건 - 정규화된 이름끼리 비교 또는 포함 관계 확인
+          const isDirectMatch = normalizedMsgName && (
+            normalizedMsgName === normalizedOriginal || 
             normalizedMsgName.includes(normalizedOriginal) ||
-            normalizedOriginal.includes(normalizedMsgName);
-          const isVerdictMatch = verdictName && (
+            normalizedOriginal.includes(normalizedMsgName)
+          );
+          const isVerdictMatch = normalizedVerdictName && (
             normalizedVerdictName === normalizedOriginal ||
             normalizedVerdictName.includes(normalizedOriginal) ||
             normalizedOriginal.includes(normalizedVerdictName)
           );
-          const isMatch = (normalizedMsgName && isDirectMatch) || isVerdictMatch;
+          const isMatch = isDirectMatch || isVerdictMatch;
           
           if (isMatch) {
             newEdits[msg.id] = { ...newEdits[msg.id], position: newPosition };
