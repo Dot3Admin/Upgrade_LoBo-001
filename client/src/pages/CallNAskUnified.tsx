@@ -7969,12 +7969,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 return null;
               }
               
-              // 🎬 V94.0: Director Mode - 삭제된 메시지 필터링 (편집 모드가 아닐 때)
+              // 🎬 V94.5: Director Mode - 삭제된 메시지 완전 숨김
               // 1. 로컬 편집 상태에서 삭제된 경우
               // 2. 서버에서 이미 삭제된 경우 (metadata.directorDeleted)
+              // Director Mode에서도 삭제된 메시지는 보이지 않음 (저장 후 영구 삭제)
               const isLocallyDeleted = directorEditedMessages[message.id]?.deleted;
               const isPersistedDeleted = (message as any).metadata?.directorDeleted === true;
-              if (!isDirectorMode && (isLocallyDeleted || isPersistedDeleted)) {
+              if (isLocallyDeleted || isPersistedDeleted) {
                 return null;
               }
               
