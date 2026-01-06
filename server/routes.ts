@@ -7538,13 +7538,13 @@ export async function setupDocumentFix(app: Express) {
     }
   });
   
-  // 🎬 V103.0: Scenario Auto-Recommend API - Genre-Specific Logic
-  // AI가 캐릭터, 주제, 장르를 분석하여 시나리오 세부 설정을 지능형 생성
+  // 🎬 V104.0: Master Prompt Architecture for Genre-Specific Creativity
+  // Genre Persona + Creative DNA + Smart Clean + Professional Finishing + 기승전결 Output
   app.post('/api/scenario/auto-recommend', async (req: any, res) => {
     try {
       const { characters, topic, genre, embedCode } = req.body;
       
-      console.log(`[🎬 V103.0] Scenario auto-recommend request:`, { characters, topic: topic?.substring(0, 50), genre });
+      console.log(`[🎬 V104.0] Scenario auto-recommend request:`, { characters, topic: topic?.substring(0, 50), genre });
       
       if (!characters?.length || characters.length < 2) {
         return res.status(400).json({ message: "최소 2명 이상의 캐릭터가 필요합니다." });
@@ -7553,90 +7553,139 @@ export async function setupDocumentFix(app: Express) {
       const characterList = characters.join(', ');
       const topicDesc = topic || '자유 대화';
       
-      // 🎬 V103.0: Genre-Specific Prompt Logic
-      let genreInstructions = '';
-      let factGuardRule = '';
+      // 🎬 V104.0: Genre Persona Assignment - 전문 작가 페르소나
+      const genrePersonas: Record<string, string> = {
+        documentary: `당신은 **다큐멘터리 전문 PD/작가**입니다. 
+BBC, NHK, KBS 스페셜급의 심층 다큐멘터리를 제작해온 경력 20년의 베테랑입니다.
+진실을 추구하고, 복잡한 현실을 명료하게 풀어내며, 시청자의 지적 호기심을 자극하는 것이 당신의 특기입니다.`,
+        
+        debate: `당신은 **토론 프로그램 수석 연출가**입니다.
+'100분 토론', 'SNL 끝장 배틀'을 연출한 경험으로, 논쟁의 불꽃이 튀는 순간을 포착합니다.
+각 입장의 핵심 논리를 부각시키고, 관객이 손에 땀을 쥐게 하는 긴장감을 설계합니다.`,
+        
+        fanfic: `당신은 **인기 웹소설 작가**입니다.
+수십만 독자를 사로잡은 로맨스/판타지 연재 경험으로, 캐릭터 케미스트리의 달인입니다.
+팬들의 상상력을 자극하고, "설렘"과 "두근거림"을 극대화하는 상황을 만듭니다.`,
+        
+        comedy: `당신은 **SNL 코리아 출신 개그 작가**입니다.
+날카로운 시사 풍자와 언어 유희의 달인으로, 웃음 뒤에 통찰을 숨깁니다.
+캐릭터의 약점과 허세를 귀여운 방식으로 비틀어 관객을 웃기면서 생각하게 합니다.`,
+        
+        default: `당신은 **종합 방송국 드라마 작가**입니다.
+다양한 장르를 넘나드는 유연함으로, 캐릭터의 매력을 살린 자연스러운 대화를 설계합니다.`
+      };
+      
+      // 🎬 V104.0: Creative DNA - 장르별 흥행 요소
+      const creativeDNA: Record<string, string> = {
+        documentary: `[Creative DNA - 다큐멘터리 흥행 요소]
+• 충격적 사실 발굴: 알려지지 않은 비하인드, 반전 정보
+• 인간적 면모 조명: 공인의 숨겨진 고뇌나 딜레마
+• 역사적 순간 재현: "그날 무슨 일이 있었는지" 재구성
+• 양측 입장 균형: 편향 없이 복잡성을 드러내기`,
+        
+        debate: `[Creative DNA - 끝장토론 흥행 요소]
+• 피할 수 없는 대립: 양보 불가능한 핵심 가치 충돌
+• 킬러 반박: "하지만 당신은..." 으로 시작하는 공격
+• 감정 폭발 순간: 이성이 무너지는 결정적 장면
+• 예상치 못한 동맹/배신: 진영 논리를 깨는 반전`,
+        
+        fanfic: `[Creative DNA - 팬픽 흥행 요소]
+• 운명적 만남/재회: 시공을 초월한 인연의 끈
+• 밀당과 케미: 긴장감 있는 신경전과 설렘
+• 갭 모에: 공식 이미지와 반대되는 숨겨진 면모
+• 상황극: "만약 둘이 ~한다면?" 설정의 매력`,
+        
+        comedy: `[Creative DNA - 코미디 흥행 요소]
+• 허세와 추락: 뻔뻔함이 무너지는 순간의 카타르시스
+• 상황 아이러니: 의도와 결과의 희극적 불일치
+• 언어 유희: 말장난, 오해, 이중 의미 활용
+• 캐릭터 과장: 실제 특성을 극단까지 밀어붙이기`,
+        
+        default: `[Creative DNA - 일반 흥행 요소]
+• 관계의 긴장: 캐릭터 간 미묘한 갈등과 협력
+• 캐릭터 성장: 대화를 통해 변화하는 관점
+• 예상치 못한 전개: 뻔하지 않은 방향 전환`
+      };
       
       // 🎬 V103.0: Fact Guard - 실명 인물 사용 시 제한 (팬픽 제외)
-      // 한국어 + 영어 유명 인물 이름 패턴
       const realPeoplePatterns = [
-        // 정치 (영어)
         /trump|biden|obama|clinton|bush|putin|zelensky|xi\s*jinping|macron|merkel|modi|netanyahu|maduro|bolsonaro/i,
-        // 정치 (한국어)
         /트럼프|마두로|바이든|시진핑|푸틴|젤렌스키|윤석열|이재명|김정은|오바마|클린턴|마크롱|메르켈|모디/i,
-        // 기업인 (영어)
         /elon|musk|bezos|zuckerberg|gates|cook|pichai|nadella|altman|sam\s*bankman|warren\s*buffett/i,
-        // 기업인 (한국어)
         /일론|머스크|베조스|저커버그|게이츠|쿡|알트만|이재용|정의선|최태원|김범수/i,
-        // 연예인/유명인
         /taylor\s*swift|kanye|kardashian|bts|blackpink|손흥민|류현진|이강인|손석희|유재석/i
       ];
       const isRealPeopleLikely = characters.some((c: string) => 
         realPeoplePatterns.some(pattern => pattern.test(c))
       );
       
+      let factGuardRule = '';
       if (isRealPeopleLikely && genre !== 'fanfic') {
         factGuardRule = `
 ⚠️ Fact Guard (실명 인물 규칙):
 - 참여 인물들은 실제 공인/유명인으로 추정됩니다.
 - 역사적 사실이나 인물의 본질과 너무 동떨어진 설정은 지양하세요.
-- 인물들의 실제 성향, 정치적 입장, 알려진 갈등 관계를 반영하세요.
-- 과도하게 비현실적이거나 명예훼손적인 상황은 피하세요.`;
+- 인물들의 실제 성향, 정치적 입장, 알려진 갈등 관계를 반영하세요.`;
       }
       
-      switch (genre) {
-        case 'documentary':
-        case 'debate':
-          // 다큐멘터리/끝장토론: 사실 기반 시나리오
-          genreInstructions = `
-🎥 장르: ${genre === 'documentary' ? '다큐멘터리' : '끝장토론'}
-- 이 장르는 사실 기반의 시나리오가 필요합니다.
-- 참여 인물들 간의 실제 사건, 갈등, 역사적 맥락을 반영하세요.
-- 현실에서 이들이 마주할 수 있는 상황을 설정하세요.
-- 날카로운 논쟁과 긴장감 있는 대립 구조를 설계하세요.
-${factGuardRule}`;
-          break;
-          
-        case 'fanfic':
-          // 팬픽: 창의적 픽션 허용
-          genreInstructions = `
-💕 장르: 팬픽 (Fan Fiction)
-- 창의적이고 로맨틱한 시나리오를 자유롭게 생성하세요.
-- 현실에 구애받지 않고 상상력을 발휘하세요.
-- 인물들의 매력을 살린 흥미로운 상황을 설정하세요.
-- 팬들이 즐길 수 있는 재미있는 설정을 만드세요.`;
-          break;
-          
-        case 'comedy':
-          // 코미디: 유머러스한 상황
-          genreInstructions = `
-😂 장르: 코미디
-- 유머러스하고 가벼운 시나리오를 생성하세요.
-- 인물들의 성격과 특징을 과장하거나 패러디하세요.
-- 웃음을 유발하는 아이러니한 상황을 설정하세요.
-- 풍자적이지만 악의적이지 않은 톤을 유지하세요.
-${factGuardRule}`;
-          break;
-          
-        default:
-          genreInstructions = `
-🎬 장르: 일반 대화
-- 인물들의 특성에 맞는 자연스러운 상황을 설정하세요.
-${factGuardRule}`;
-      }
+      // 🎬 V104.0: Smart Clean Filter 지침 (창작 장르용)
+      const isCreativeGenre = genre === 'fanfic' || genre === 'comedy';
+      const smartCleanDirective = isCreativeGenre ? `
+📝 Smart Clean (서사 정제):
+- 뉴스 출처 URL, 각주 [1][2], 공문서 표현은 모두 제거하세요.
+- 사실 정보는 "맥락"으로만 활용하고, 자연스러운 서사에 녹여내세요.
+- 딱딱한 정보 나열이 아닌 캐릭터의 말과 행동으로 표현하세요.` : '';
       
-      const prompt = `당신은 창의적인 시나리오 작가입니다. 다음 정보를 바탕으로 흥미로운 시나리오의 세부 설정을 생성해주세요.
+      // 🎬 V104.0: Professional Finishing 요구사항
+      const professionalFinishing = `
+🎬 Professional Finishing (연출 요소):
+[Stage Direction] - 장소의 분위기, 인물의 표정/제스처를 연극 지문처럼 묘사
+  예: "(긴장감이 감도는 회의실. A는 서류를 탁 내려놓으며)"
+[Dialogue Beats] - 대화 중 끊김, 한숨, 웃음 등 생생한 표현 포함
+  예: "그건... (잠시 침묵) ...말이 안 되죠."`;
+      
+      // 🎬 V104.0: 기승전결 Output Format
+      const outputFormatGuide = `
+📖 기승전결 구조 설계:
+- 사용자의 '핵심 상황'이 시나리오의 가장 큰 **갈등 지점(Conflict)**이 되도록 설계하세요.
+- 기(起): 인물들이 만나는 상황 설정
+- 승(承): 핵심 상황으로 인한 긴장 고조
+- 전(轉): 예상치 못한 반전이나 감정 폭발
+- 결(結): 갈등의 일시적 봉합 또는 새로운 국면 암시`;
+      
+      const selectedPersona = genrePersonas[genre] || genrePersonas.default;
+      const selectedDNA = creativeDNA[genre] || creativeDNA.default;
+      
+      const prompt = `${selectedPersona}
 
+${selectedDNA}
+${factGuardRule}
+${smartCleanDirective}
+${professionalFinishing}
+${outputFormatGuide}
+
+───────────────────────────────
+[입력 정보]
 참여 인물: ${characterList}
-핵심 상황: ${topicDesc}
-${genreInstructions}
+핵심 상황 (=갈등의 핵심): ${topicDesc}
+장르: ${genre || '일반'}
+───────────────────────────────
 
-다음 4가지 항목을 각각 한 문장으로 간결하게 작성해주세요:
+위 정보를 바탕으로 흥미진진한 시나리오의 세부 설정을 생성하세요.
 
-1. **Time (시간)**: 시나리오가 발생하는 시간적 배경 (예: "2030년 봄, 기후 정상회담 직전")
-2. **Location (장소)**: 대화가 이루어지는 장소 (예: "제네바 UN 본부 대회의실")
-3. **Worldview (세계관)**: 시나리오의 배경이 되는 세계 상황 (예: "탄소 중립 목표 달성 실패로 국제 긴장이 고조된 상황")
-4. **Plot (플롯)**: 대화의 전개 방향이나 갈등 구조 (예: "각국 대표들이 책임 전가를 시도하며 격론이 벌어지는 상황")
+다음 4가지 항목을 각각 1-2문장으로 작성해주세요:
+
+1. **Time (시간)**: 시나리오가 발생하는 시간적 배경
+   - Stage Direction을 포함하세요: "(어떤 분위기의 공간에서...)"
+   
+2. **Location (장소)**: 대화가 이루어지는 장소
+   - 구체적이고 시각적인 묘사를 포함하세요
+   
+3. **Worldview (세계관)**: 시나리오의 배경이 되는 세계 상황
+   - 핵심 상황이 왜 갈등이 되는지 맥락을 제공하세요
+   
+4. **Plot (플롯)**: 기승전결 구조로 대화 전개를 설계하세요
+   - Dialogue Beats 예시를 포함하세요: "A가 '...'라고 말하자 B는..."
 
 JSON 형식으로 응답해주세요:
 {
