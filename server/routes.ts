@@ -7538,26 +7538,98 @@ export async function setupDocumentFix(app: Express) {
     }
   });
   
-  // 🎬 V98.7: Scenario Auto-Recommend API
-  // AI가 캐릭터와 주제를 분석하여 시나리오 세부 설정을 자동 추천
+  // 🎬 V103.0: Scenario Auto-Recommend API - Genre-Specific Logic
+  // AI가 캐릭터, 주제, 장르를 분석하여 시나리오 세부 설정을 지능형 생성
   app.post('/api/scenario/auto-recommend', async (req: any, res) => {
     try {
-      const { characters, topic, embedCode } = req.body;
+      const { characters, topic, genre, embedCode } = req.body;
       
-      console.log(`[🎬 V98.7] Scenario auto-recommend request:`, { characters, topic: topic?.substring(0, 50) });
+      console.log(`[🎬 V103.0] Scenario auto-recommend request:`, { characters, topic: topic?.substring(0, 50), genre });
       
-      if (!characters?.length && !topic) {
-        return res.status(400).json({ message: "캐릭터 또는 주제가 필요합니다." });
+      if (!characters?.length || characters.length < 2) {
+        return res.status(400).json({ message: "최소 2명 이상의 캐릭터가 필요합니다." });
       }
       
-      // Gemini API 호출로 시나리오 설정 생성
-      const characterList = (characters || []).join(', ') || '다양한 인물들';
-      const topicDesc = topic || '자유 토론';
+      const characterList = characters.join(', ');
+      const topicDesc = topic || '자유 대화';
       
-      const prompt = `당신은 창의적인 시나리오 작가입니다. 다음 정보를 바탕으로 흥미로운 토론/대화 시나리오의 세부 설정을 생성해주세요.
+      // 🎬 V103.0: Genre-Specific Prompt Logic
+      let genreInstructions = '';
+      let factGuardRule = '';
+      
+      // 🎬 V103.0: Fact Guard - 실명 인물 사용 시 제한 (팬픽 제외)
+      // 한국어 + 영어 유명 인물 이름 패턴
+      const realPeoplePatterns = [
+        // 정치 (영어)
+        /trump|biden|obama|clinton|bush|putin|zelensky|xi\s*jinping|macron|merkel|modi|netanyahu|maduro|bolsonaro/i,
+        // 정치 (한국어)
+        /트럼프|마두로|바이든|시진핑|푸틴|젤렌스키|윤석열|이재명|김정은|오바마|클린턴|마크롱|메르켈|모디/i,
+        // 기업인 (영어)
+        /elon|musk|bezos|zuckerberg|gates|cook|pichai|nadella|altman|sam\s*bankman|warren\s*buffett/i,
+        // 기업인 (한국어)
+        /일론|머스크|베조스|저커버그|게이츠|쿡|알트만|이재용|정의선|최태원|김범수/i,
+        // 연예인/유명인
+        /taylor\s*swift|kanye|kardashian|bts|blackpink|손흥민|류현진|이강인|손석희|유재석/i
+      ];
+      const isRealPeopleLikely = characters.some((c: string) => 
+        realPeoplePatterns.some(pattern => pattern.test(c))
+      );
+      
+      if (isRealPeopleLikely && genre !== 'fanfic') {
+        factGuardRule = `
+⚠️ Fact Guard (실명 인물 규칙):
+- 참여 인물들은 실제 공인/유명인으로 추정됩니다.
+- 역사적 사실이나 인물의 본질과 너무 동떨어진 설정은 지양하세요.
+- 인물들의 실제 성향, 정치적 입장, 알려진 갈등 관계를 반영하세요.
+- 과도하게 비현실적이거나 명예훼손적인 상황은 피하세요.`;
+      }
+      
+      switch (genre) {
+        case 'documentary':
+        case 'debate':
+          // 다큐멘터리/끝장토론: 사실 기반 시나리오
+          genreInstructions = `
+🎥 장르: ${genre === 'documentary' ? '다큐멘터리' : '끝장토론'}
+- 이 장르는 사실 기반의 시나리오가 필요합니다.
+- 참여 인물들 간의 실제 사건, 갈등, 역사적 맥락을 반영하세요.
+- 현실에서 이들이 마주할 수 있는 상황을 설정하세요.
+- 날카로운 논쟁과 긴장감 있는 대립 구조를 설계하세요.
+${factGuardRule}`;
+          break;
+          
+        case 'fanfic':
+          // 팬픽: 창의적 픽션 허용
+          genreInstructions = `
+💕 장르: 팬픽 (Fan Fiction)
+- 창의적이고 로맨틱한 시나리오를 자유롭게 생성하세요.
+- 현실에 구애받지 않고 상상력을 발휘하세요.
+- 인물들의 매력을 살린 흥미로운 상황을 설정하세요.
+- 팬들이 즐길 수 있는 재미있는 설정을 만드세요.`;
+          break;
+          
+        case 'comedy':
+          // 코미디: 유머러스한 상황
+          genreInstructions = `
+😂 장르: 코미디
+- 유머러스하고 가벼운 시나리오를 생성하세요.
+- 인물들의 성격과 특징을 과장하거나 패러디하세요.
+- 웃음을 유발하는 아이러니한 상황을 설정하세요.
+- 풍자적이지만 악의적이지 않은 톤을 유지하세요.
+${factGuardRule}`;
+          break;
+          
+        default:
+          genreInstructions = `
+🎬 장르: 일반 대화
+- 인물들의 특성에 맞는 자연스러운 상황을 설정하세요.
+${factGuardRule}`;
+      }
+      
+      const prompt = `당신은 창의적인 시나리오 작가입니다. 다음 정보를 바탕으로 흥미로운 시나리오의 세부 설정을 생성해주세요.
 
 참여 인물: ${characterList}
-토론 주제: ${topicDesc}
+핵심 상황: ${topicDesc}
+${genreInstructions}
 
 다음 4가지 항목을 각각 한 문장으로 간결하게 작성해주세요:
 

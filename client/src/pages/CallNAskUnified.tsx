@@ -3610,18 +3610,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [scenarioAutoRecommendCooldown]);
   
-  // 🎬 V98.7: 시나리오 자동 추천 요청
+  // 🎬 V103.0: 시나리오 자동 추천 요청 - 장르별 지능형 생성
   const requestScenarioAutoRecommend = useCallback(async () => {
     if (scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading) return;
     
-    // 현재 선택된 캐릭터와 질문/주제 수집
-    const selectedCharacters = speakerChips.filter(s => s.isExisting || s.isNew).map(s => s.name);
+    // 🎬 V102.1: characterInputChips 사용 (최소 2명 필요)
+    const selectedCharacters = characterInputChips.length > 0 
+      ? characterInputChips 
+      : speakerChips.filter(s => s.isExisting || s.isNew).map(s => s.name);
     const currentTopic = messageInput.trim();
     
-    if (selectedCharacters.length === 0 && !currentTopic) {
+    if (selectedCharacters.length < 2) {
       toast({
-        title: "정보가 부족합니다",
-        description: "인물 또는 주제를 먼저 입력해주세요.",
+        title: "인물이 부족합니다",
+        description: "최소 2명 이상의 인물을 입력해주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    if (!selectedGenre) {
+      toast({
+        title: "장르를 선택하세요",
+        description: "AI가 장르에 맞는 시나리오를 추천합니다.",
         variant: "destructive",
       });
       return;
@@ -3640,6 +3651,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         body: JSON.stringify({
           characters: selectedCharacters,
           topic: currentTopic,
+          genre: selectedGenre,  // 🎬 V103.0: 장르 추가
           embedCode,
         }),
       });
@@ -3686,7 +3698,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     } finally {
       setIsScenarioFieldsLoading(false);
     }
-  }, [scenarioAutoRecommendCooldown, isScenarioFieldsLoading, speakerChips, messageInput, embedCode, guestToken, toast]);
+  }, [scenarioAutoRecommendCooldown, isScenarioFieldsLoading, speakerChips, characterInputChips, messageInput, selectedGenre, embedCode, guestToken, toast]);
   
   // 🎬 V98.7: 쿨다운 시간 포맷
   const formatCooldown = (seconds: number): string => {
@@ -7025,11 +7037,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </button>
               </div>
             ))}
-            {/* 캐릭터 입력 필드 */}
+            {/* 🎬 V102.1: 캐릭터 입력 필드 - 쉼표/엔터로 칩 변환 */}
             <input
               type="text"
               value={characterInputValue}
-              onChange={(e) => setCharacterInputValue(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value;
+                // 쉼표 입력 시 즉시 칩으로 변환
+                if (value.includes(',')) {
+                  const parts = value.split(',').map(p => p.trim()).filter(p => p.length > 0);
+                  if (parts.length > 0) {
+                    setCharacterInputChips(prev => [...prev, ...parts]);
+                    setCharacterInputValue('');
+                    return;
+                  }
+                }
+                setCharacterInputValue(value);
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && characterInputValue.trim()) {
                   e.preventDefault();
@@ -7039,7 +7063,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   setCharacterInputChips(prev => prev.slice(0, -1));
                 }
               }}
-              placeholder={characterInputChips.length === 0 ? "예: 트럼프와 마두로 (정적 관계)" : "추가 인물..."}
+              placeholder={characterInputChips.length === 0 ? "예: 트럼프, 마두로 (쉼표로 구분)" : "추가 인물..."}
               className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
               data-testid="input-character"
             />
@@ -7298,7 +7322,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         )}
       </div>
       
-      {/* 🎬 V100.0: HOME 모드에서는 Next 버튼, CHAT 모드에서는 Send 버튼 */}
+      {/* 🎬 V102.1: HOME 모드에서는 Next/Start Summon 버튼, CHAT 모드에서는 Send 버튼 */}
       {isFollowUp ? (
         <Button
           type="submit"
@@ -7313,27 +7337,62 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             <Send className="h-5 w-5" />
           )}
         </Button>
-      ) : (
-        <Button
-          type="button"
-          disabled={characterInputChips.length === 0 || !selectedGenre || !messageInput.trim()}
-          onClick={() => {
-            setShowScenarioSettings(true);
-          }}
-          className={`h-12 px-6 text-white font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
-            characterInputChips.length > 0 && selectedGenre && messageInput.trim()
-              ? 'bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 ring-2 ring-emerald-400/50 shadow-lg shadow-emerald-500/30'
-              : 'bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500'
-          }`}
-          data-testid="button-next"
-          aria-label="다음"
-        >
-          <span className="flex items-center gap-2">
-            Next
-            <ChevronRight className="h-4 w-4" />
-          </span>
-        </Button>
-      )}
+      ) : (() => {
+        // 🎬 V102.1: isReadyToStart - 7개 필드 검증 (기본 3개 + 상세 4개)
+        const hasMinChars = characterInputChips.length >= 2;
+        const hasGenre = !!selectedGenre;
+        const hasTopic = !!messageInput.trim();
+        const hasAllScenario = 
+          scenarioFields.time.trim() !== '' &&
+          scenarioFields.location.trim() !== '' &&
+          scenarioFields.worldview.trim() !== '' &&
+          scenarioFields.plot.trim() !== '';
+        const isReadyToStart = hasMinChars && hasGenre && hasTopic && hasAllScenario && showScenarioSettings;
+        const canOpenSettings = hasMinChars && hasGenre && hasTopic;
+        
+        return (
+          <Button
+            type="button"
+            disabled={!hasMinChars || !hasGenre || !hasTopic}
+            onClick={() => {
+              if (isReadyToStart) {
+                // 모든 7개 필드 완료 - 바로 시나리오 시작
+                const genreLabel = selectedGenre === 'fanfic' ? '팬픽' : selectedGenre === 'comedy' ? '코미디' : selectedGenre === 'debate' ? '끝장토론' : '다큐멘터리';
+                const topic = messageInput.trim() || `${characterInputChips.join(' vs ')} ${genreLabel}`;
+                console.log('[V102.1] Start Summon - all 7 fields ready:', { characters: characterInputChips, genre: selectedGenre, topic, scenarioFields });
+                submitQuestion(topic, false, characterInputChips[0]);
+                setShowScenarioSettings(false);
+              } else {
+                // 상세 설정 펼치기
+                setShowScenarioSettings(true);
+              }
+            }}
+            className={`h-12 px-6 text-white font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+              isReadyToStart
+                ? 'bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-400 hover:to-pink-400 ring-2 ring-purple-400/50 shadow-lg shadow-purple-500/30 animate-pulse'
+                : canOpenSettings
+                  ? 'bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 ring-2 ring-emerald-400/50 shadow-lg shadow-emerald-500/30'
+                  : 'bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500'
+            }`}
+            data-testid="button-next"
+            aria-label={isReadyToStart ? "시나리오 시작" : "다음"}
+          >
+            <span className="flex items-center gap-2">
+              {isReadyToStart ? (
+                <>
+                  <Sparkles className="h-4 w-4" />
+                  Start Summon
+                </>
+              ) : (
+                <>
+                  Next
+                  <ChevronRight className="h-4 w-4" />
+                </>
+              )}
+            </span>
+          </Button>
+        );
+      })()}
       </div>
       
       {/* 🎬 V100.0: Genre 선택 버튼 그룹 (HOME 모드에서만) */}
@@ -7927,48 +7986,58 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       />
                     </div>
                     
-                    {/* 🎬 V102.0: Start Directing 버튼 - 모든 필드 입력 시에만 활성화 */}
+                    {/* 🎬 V102.1: "이 설정으로 시나리오 소환하기" 버튼 - 모든 필드 입력 시에만 활성화 */}
                     {(() => {
                       const isAllFieldsFilled = 
                         scenarioFields.time.trim() !== '' &&
                         scenarioFields.location.trim() !== '' &&
                         scenarioFields.worldview.trim() !== '' &&
                         scenarioFields.plot.trim() !== '';
-                      const isSubmitDisabled = isScenarioFieldsLoading || !isAllFieldsFilled;
+                      // 기본 3개 필드도 확인 (7개 필드 검증)
+                      const hasMinChars = characterInputChips.length >= 2;
+                      const hasGenre = !!selectedGenre;
+                      const hasTopic = !!messageInput.trim();
+                      const isReadyToStart = hasMinChars && hasGenre && hasTopic && isAllFieldsFilled;
+                      const isSubmitDisabled = isScenarioFieldsLoading || !isReadyToStart;
                       
                       return (
                         <button
                           onClick={() => {
-                            // 🎬 V102.0: Early return guard - 모든 필드가 채워지지 않으면 실행 안 함
-                            if (!isAllFieldsFilled || isScenarioFieldsLoading) {
-                              console.log('[V102.0] Start Directing blocked - fields not filled');
+                            // 🎬 V102.1: Early return guard - 7개 필드 모두 검증
+                            if (!isReadyToStart || isScenarioFieldsLoading) {
+                              console.log('[V102.1] Start Summon blocked - not all fields ready');
                               return;
                             }
                             
-                            // 시나리오 시작 로직 - 모든 필드 검증 통과
+                            // 시나리오 시작 로직 - 모든 7개 필드 검증 통과
                             const genreLabel = selectedGenre === 'fanfic' ? '팬픽' : selectedGenre === 'comedy' ? '코미디' : selectedGenre === 'debate' ? '끝장토론' : '다큐멘터리';
                             const topic = messageInput.trim() || `${characterInputChips.join(' vs ')} ${genreLabel}`;
                             
-                            console.log('[V102.0] Start Directing - scenarioFields:', scenarioFields);
+                            console.log('[V102.1] Start Summon - all 7 fields ready:', { characters: characterInputChips, genre: selectedGenre, topic, scenarioFields });
                             
                             // scenarioContext 포함하여 submitQuestion 호출
                             submitQuestion(topic, false, characterInputChips[0]);
                             setShowScenarioSettings(false);
                           }}
                           disabled={isSubmitDisabled}
-                          className={`w-full py-3 text-white font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2 ${
+                          className={`w-full py-4 text-white font-bold text-lg rounded-xl transition-all duration-200 flex items-center justify-center gap-3 ${
                             isSubmitDisabled
                               ? 'bg-slate-700 opacity-50 cursor-not-allowed'
-                              : 'bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 ring-2 ring-emerald-400/50 shadow-lg shadow-emerald-500/30'
+                              : 'bg-gradient-to-r from-purple-500 via-pink-500 to-rose-500 hover:from-purple-400 hover:via-pink-400 hover:to-rose-400 ring-2 ring-purple-400/50 shadow-xl shadow-purple-500/40 animate-pulse'
                           }`}
-                          data-testid="button-start-directing"
+                          data-testid="button-start-summon-v102"
                         >
                           {isScenarioFieldsLoading ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <Loader2 className="w-5 h-5 animate-spin" />
                           ) : (
-                            <Sparkles className="w-4 h-4" />
+                            <Sparkles className="w-5 h-5" />
                           )}
-                          {isAllFieldsFilled ? 'Start Directing' : '모든 필드를 입력하세요'}
+                          {isReadyToStart ? '이 설정으로 시나리오 소환하기' : (
+                            !hasMinChars ? '인물 2명 이상 필요' :
+                            !hasGenre ? '장르를 선택하세요' :
+                            !hasTopic ? '주제를 입력하세요' :
+                            '모든 설정을 입력하세요'
+                          )}
                         </button>
                       );
                     })()}
