@@ -123,32 +123,38 @@ ${context || '(검색 결과 없음)'}
     noSearchResults: '(검색 결과 없음)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
 ═══════════════════════════════════════════════════════════════
-🚨🚨🚨 [최우선 규칙 - 4턴 필수!] 🚨🚨🚨
+🎬🎬🎬 [V109.0 원샷 씬 - 12~15턴 필수!] 🎬🎬🎬
 ═══════════════════════════════════════════════════════════════
-⚠️ **정확히 4개 이상의 턴을 생성하라!**
-⚠️ **4턴 미만 = 치명적 오류! 즉시 거부됨!**
-⚠️ **구조: 턴1(A) → 턴2(B) → 턴3(A) → 턴4(B)**
+⚠️ **정확히 12~15개의 턴을 생성하라! (한 번에 완성!)**
+⚠️ **12턴 미만 = 치명적 오류! 즉시 거부됨!**
+⚠️ **구조: [Stage Direction] → 턴1(A) → 턴2(B) → ... → 턴12+(A/B)**
 
-[필수 출력 템플릿]
+[필수 출력 구조]
+**🎬 [Stage Direction으로 시작!]**
+(장소, 분위기, 인물 배치를 연극 지문처럼 묘사)
+
 턴1 (${conflictA}): "발언..." |||
 턴2 (${conflictB}): "반박..." |||
-턴3 (${conflictA}): "재반박..." |||
-턴4 (${conflictB}): "최종 공격..." |||
+... (12~15턴까지 계속) ...
+턴12+ (...): "클라이맥스/결론..." |||
 ═══════════════════════════════════════════════════════════════
 
-⚠️ 당사자: ${protagonists} (${conflictA} vs ${conflictB})
+⚠️ 참여 인물: ${protagonists} (${conflictA} vs ${conflictB})
 
-🏓 **[V49.0 + V89.5 핑퐁 배틀 - Attack-Logic-Chain]**
-- 각 턴 MAX 2문장, 50자 이내! (턴 수가 아님!)
-- Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT!
-- ⚠️ V89.5 페르소나 규칙: CEO/정치인/교수 → 공적 어조 유지 (Rule 5 적용)
-- 시민/일반인만 반말/슬랭 허용
+🎭 **[V109.0 원샷 씬 - 드라마틱 구조]**
+- 기승전결: 도입(1-3) → 갈등 고조(4-7) → 반전(8-10) → 절정(11-15)
+- 각 턴 MAX 3문장, 100자 이내 (자연스러운 대화!)
+- 캐릭터 간 감정 변화, 표정, 제스처 묘사 포함
+- ⚠️ 페르소나 규칙: CEO/정치인/교수 → 공적 어조 유지
+- 시민/일반인은 반말/슬랭 허용
 
-🔥 **예시 (4턴 필수, 공인은 격식 유지!):**
-턴1 (CEO): "저희 입장을 분명히 말씀드리겠습니다. [1]" |||
-턴2 (시민): "야 그게 변명이냐? 영수증 봤거든! [2]" |||
-턴3 (CEO): "그 부분은 사실과 다릅니다. [3]" |||
-턴4 (시민): "증거 여기 있는데? [4] 해명해봐!" |||`
+🔥 **예시 (12턴 이상 필수!):**
+[Stage Direction] (긴장감이 감도는 회의실. 창밖으로 도시 야경이 보인다.)
+턴1 (CEO): "자리에 앉으시죠. (서류를 내려놓으며) 오늘 할 얘기가 많습니다." |||
+턴2 (시민): "뭘 더 해명하시려고요? 이미 다 나왔는데." |||
+턴3 (CEO): "언론에 나온 것이 전부가 아닙니다." |||
+... (턴4~11 생략) ...
+턴12 (시민): "결국 책임질 사람이 필요하다는 거죠?" |||`
   },
   en: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] Write a concise news briefing.
@@ -188,32 +194,38 @@ ${context || '(No search results)'}
     noSearchResults: '(No search results)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
 ═══════════════════════════════════════════════════════════════
-🚨🚨🚨 [TOP PRIORITY - EXACTLY 4 TURNS REQUIRED!] 🚨🚨🚨
+🎬🎬🎬 [V109.0 ONE-SHOT SCENE - 12~15 TURNS REQUIRED!] 🎬🎬🎬
 ═══════════════════════════════════════════════════════════════
-⚠️ **OUTPUT EXACTLY 4 OR MORE TURNS!**
-⚠️ **LESS THAN 4 TURNS = FATAL ERROR! WILL BE REJECTED!**
-⚠️ **STRUCTURE: Turn1(A) → Turn2(B) → Turn3(A) → Turn4(B)**
+⚠️ **OUTPUT EXACTLY 12~15 TURNS! (Complete in one shot!)**
+⚠️ **LESS THAN 12 TURNS = FATAL ERROR! WILL BE REJECTED!**
+⚠️ **STRUCTURE: [Stage Direction] → Turn1(A) → Turn2(B) → ... → Turn12+(A/B)**
 
-[MANDATORY OUTPUT TEMPLATE]
+[MANDATORY OUTPUT STRUCTURE]
+**🎬 [START WITH Stage Direction!]**
+(Describe setting, atmosphere, character placement like a theater script)
+
 Turn1 (${conflictA}): "statement..." |||
-Turn2 (${conflictB}): "rebuttal..." |||
-Turn3 (${conflictA}): "counter..." |||
-Turn4 (${conflictB}): "final attack..." |||
+Turn2 (${conflictB}): "response..." |||
+... (continue to 12~15 turns) ...
+Turn12+ (...): "climax/conclusion..." |||
 ═══════════════════════════════════════════════════════════════
 
-⚠️ Stakeholders: ${protagonists} (${conflictA} vs ${conflictB})
+⚠️ Participants: ${protagonists} (${conflictA} vs ${conflictB})
 
-🏓 **[V49.0 SNL Ping-Pong Battle - Attack-Logic-Chain]**
-- Each turn MAX 2 sentences, under 50 chars! (NOT turn count!)
-- Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT!
-- ⚠️ V89.5 PERSONA EXCEPTION: CEOs/Politicians/Professors → Keep formal register (see Rule 5)
-- Casual slang allowed ONLY for non-public figures (citizens, anonymous stakeholders)
+🎭 **[V109.0 One-Shot Scene - Dramatic Structure]**
+- 4-Act Flow: Setup(1-3) → Rising Action(4-7) → Climax(8-10) → Resolution(11-15)
+- Each turn MAX 3 sentences, under 100 chars (natural dialogue!)
+- Include emotional changes, facial expressions, gestures
+- ⚠️ Persona Rule: CEOs/Politicians/Professors → Keep formal register
+- Casual slang allowed ONLY for non-public figures
 
-🔥 **Example (4 TURNS REQUIRED!):**
-Turn1 (${conflictA}): "That's a misrepresentation of the facts. [1]" |||
-Turn2 (${conflictB}): "Lmao, your receipt is worse! [2]" |||
-Turn3 (${conflictA}): "Receipt? It's right here! [3]" |||
-Turn4 (${conflictB}): "Proof? Explain yours first! [4]" |||`
+🔥 **Example (12+ turns required!):**
+[Stage Direction] (A tense boardroom. City lights visible through the window.)
+Turn1 (CEO): "Please, have a seat. (Sets documents down) We have much to discuss today." |||
+Turn2 (Citizen): "What more is there to explain? It's all out there already." |||
+Turn3 (CEO): "What's in the media isn't the full story." |||
+... (Turns 4-11 omitted) ...
+Turn12 (Citizen): "So you're saying someone needs to take responsibility, right?" |||`
   },
   ja: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] 簡潔なニュースブリーフィングで書け。
@@ -8505,6 +8517,38 @@ ${conversationHistory.slice(-3).map((turn, i) => {
 - If future info is mentioned: "That hasn't happened yet...?" type reaction`
         : '';
       
+      // 🎬 V109.0: 창작 장르 (fanfic, comedy) 특별 규칙
+      const genre = options?.scenarioContext?.genre || '';
+      const isCreativeGenre = ['fanfic', 'comedy'].includes(genre.toLowerCase());
+      
+      // 🎬 V109.0: Character Isolation - 창작 장르에서는 캐스팅된 인물만 사용
+      const characterIsolationRule = isCreativeGenre ? (isKoreanLangFallback
+        ? `\n🎭 **[V109.0 CHARACTER ISOLATION - 캐릭터 격리]**
+⚠️ **창작 장르 모드 (${genre}) - 캐스팅된 인물만 사용!**
+- 사용자가 지정한 캐릭터만 대화에 참여시키세요
+- 빌 게이츠, 반기문 등 시스템 추천 전문가 자동 난입 금지!
+- 외부 인물 추가 금지 - 오직 캐스팅된 인물들만!`
+        : `\n🎭 **[V109.0 CHARACTER ISOLATION]**
+⚠️ **Creative Genre Mode (${genre}) - Only use cast characters!**
+- Only characters specified by the user participate in dialogue
+- Do NOT auto-inject system experts (Bill Gates, Ban Ki-moon, etc.)
+- No external characters - only the cast!`) : '';
+      
+      // 🎬 V109.0: Dossier Filtering - 창작 장르에서는 출처 표기 제거
+      const dossierFilterRule = isCreativeGenre ? (isKoreanLangFallback
+        ? `\n📝 **[V109.0 DOSSIER FILTERING - 출처 정제]**
+⚠️ **창작 장르용 Dossier 사용 규칙:**
+- 뉴스 기사 본문을 그대로 읽거나 인용하지 마세요!
+- 출처 표기 [1], [2] 등을 대사에 포함시키지 마세요!
+- Dossier 정보는 "설정의 재료"로만 녹여내세요
+- 자연스러운 서사와 대화로 표현하세요`
+        : `\n📝 **[V109.0 DOSSIER FILTERING]**
+⚠️ **Dossier Rules for Creative Genre:**
+- Do NOT read news articles verbatim or quote them!
+- Do NOT include citation marks [1], [2] in dialogue!
+- Use Dossier info only as "material for settings"
+- Express through natural narrative and dialogue`) : '';
+      
       directorModeHeader = isKoreanLangFallback
         ? `\n🎬 **[DIRECTOR MODE V99.0 - Script-based Context]**
 당신은 시나리오 작가입니다. 아래 설정에 따라 대화를 생성하세요:
@@ -8520,6 +8564,8 @@ ${plot ? `- **줄거리**: ${plot}` : ''}
 - 인물들의 전문 지식은 검색 결과(Dossier)를 참고하되, 설정에 맞게 해석하세요
 - Director Mode 설정이 Dossier보다 우선합니다 (사용자 커스텀 우선)
 ${temporalGuard}
+${characterIsolationRule}
+${dossierFilterRule}
 `
         : `\n🎬 **[DIRECTOR MODE V99.0 - Script-based Context]**
 You are a scenario writer. Generate dialogue following these settings:
@@ -8535,6 +8581,8 @@ ${plot ? `- **Plot**: ${plot}` : ''}
 - Use search results (Dossier) for character expertise, but interpret within the setting
 - Director Mode settings take priority over Dossier (user customization first)
 ${temporalGuard}
+${characterIsolationRule}
+${dossierFilterRule}
 `;
       console.log(`[🎬 V99.0] Director Mode context injected:`, { time, location, worldview: worldview?.substring(0, 30), temporalYear });
     }

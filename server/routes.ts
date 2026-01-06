@@ -9399,9 +9399,18 @@ ${lastScene.cliffhanger}
               };
               
               // 메시지 정화 (짧은 원본 메시지는 그대로 유지)
-              const sanitizedMessage = turn.message.length <= 50 
+              let sanitizedMessage = turn.message.length <= 50 
                 ? turn.message  // 짧은 메시지는 정화 없이 유지
                 : sanitizeMessage(turn.message);
+              
+              // 🎬 V109.0: Dossier Filtering - 창작 장르에서는 [n] 출처 표기 제거
+              const scenarioGenreForCitations = scenarioContext?.genre || '';
+              const isCreativeGenreForCitations = ['fanfic', 'comedy'].includes(scenarioGenreForCitations.toLowerCase());
+              if (isCreativeGenreForCitations) {
+                // [1], [2], [3] 등 출처 표기 제거
+                sanitizedMessage = sanitizedMessage.replace(/\[\d+\]/g, '').replace(/\s{2,}/g, ' ').trim();
+                console.log(`[🎬 V109.0 DOSSIER FILTERING] Creative genre (${scenarioGenreForCitations}) - 출처 표기 제거`);
+              }
               
               // 🎭 VERDICT v3: speaker_icon 우선 사용, 없으면 role 기반 fallback
               // speaker_icon: LLM이 직접 지정한 직업/역할 기반 이모지
@@ -9642,10 +9651,22 @@ ${lastScene.cliffhanger}
                   };
                 });
                 
-                // 12개로 확장
+                // 🎬 V109.0: Character Isolation - 창작 장르에서는 12개 확장 스킵
+                // fanfic/comedy 장르는 사용자가 캐스팅한 인물만 사용
+                const scenarioGenreForChips = scenarioContext?.genre || '';
+                const isCreativeGenreForChips = ['fanfic', 'comedy'].includes(scenarioGenreForChips.toLowerCase());
+                
                 const lang = (effectiveLanguageCode === 'ko' ? 'ko' : 'en') as 'ko' | 'en';
-                suggestionChipsData = expandSuggestionChipsTo12(chipsWithArchetypes, lang);
-                console.log(`[🎭 Phase 5 VERDICT] 12개 페르소나 풀 확장 완료: ${chipsWithArchetypes.length}명 참여자 → 12개 칩`);
+                
+                if (isCreativeGenreForChips) {
+                  // 🎬 V109.0: 창작 장르 - 확장 없이 사용자 캐스팅만 사용
+                  suggestionChipsData = chipsWithArchetypes;
+                  console.log(`[🎬 V109.0 CHARACTER ISOLATION] Creative genre (${scenarioGenreForChips}) - 12개 확장 스킵, 캐스팅된 ${chipsWithArchetypes.length}명만 사용`);
+                } else {
+                  // 기존 로직: 12개로 확장
+                  suggestionChipsData = expandSuggestionChipsTo12(chipsWithArchetypes, lang);
+                  console.log(`[🎭 Phase 5 VERDICT] 12개 페르소나 풀 확장 완료: ${chipsWithArchetypes.length}명 참여자 → 12개 칩`);
+                }
               }
               
               // 🎯 Step 49 v3: 턴별 출처 필터링 (완화된 매칭 - Perplexity 스타일)
@@ -9885,6 +9906,20 @@ ${lastScene.cliffhanger}
             }
           }
           
+          // 🎬 V109.0: One-Shot Scene 적용 - Watch Mode 완전 비활성화
+          // 이제 12~15턴을 한 번에 생성하므로 Watch Mode가 필요 없음
+          // scenarioContext의 genre 확인하여 창작 장르면 Watch Mode 스킵
+          const scenarioGenre = scenarioContext?.genre || '';
+          const isCreativeGenreForWatch = ['fanfic', 'comedy'].includes(scenarioGenre.toLowerCase());
+          
+          // 🎬 V109.0: 원샷 씬 모드 - Watch Mode 완전 비활성화
+          // debateScenario가 이미 12턴 이상을 포함하면 추가 생성 불필요
+          // 또는 창작 장르면 Watch Mode 스킵
+          // 또는 SUMMON 시나리오 컨텍스트가 있으면 스킵
+          const skipWatchModeV109 = (debateScenario.turns?.length >= 12) || isCreativeGenreForWatch || !!scenarioContext;
+          
+          // 🎬 V109.0: Watch Mode 전역 스킵 가드
+          if (!skipWatchModeV109) {
           // 🎬 V59.0: VERDICT v2용 Watch Mode 트리거 (비동기, 응답 차단 안 함)
           // SUMMON 서비스에서도 Watch Mode가 작동하도록 추가
           // 🎯 V67.0: fullCatalog 비어있어도 KnowledgePool fallback으로 시도
@@ -10355,6 +10390,12 @@ ${lastScene.cliffhanger}
                 }
               })();
             }
+          }
+          } // 🎬 V109.0: Watch Mode 스킵 조건 종료 (if (!skipWatchModeV109))
+          
+          // 🎬 V109.0: Watch Mode 스킵 로그
+          if (skipWatchModeV109) {
+            console.log(`[🎬 V109.0] One-Shot Scene 완료 - Watch Mode 전체 스킵. Turns: ${debateScenario.turns?.length || 0}, Genre: ${scenarioGenre}, hasScenarioContext: ${!!scenarioContext}`);
           }
           
           // 🆕 LLM이 생성한 추천 질문 + Deep Dive 질문을 SSE로 프론트엔드에 전달

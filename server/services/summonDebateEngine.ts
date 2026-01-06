@@ -619,14 +619,23 @@ function getV43SystemInstruction(language: 'ko' | 'en' | 'ja'): string {
 // 📊 Phase 3: Turn Control Constants
 // ============================================================
 
-// 🏓 V54.0: 핑퐁 배틀 구조 - MIN_TURNS=4로 통일!
+// 🎬 V109.0: One-Shot Scene 구조 - 12~15턴 연속 생성!
 const TURN_CONFIG = {
-  MIN_TURNS: 4,          // 🔴 V54.0: 최소 4턴 필수 (프롬프트와 일치!)
-  MAX_TURNS: 8,          // 최대 턴 수
+  MIN_TURNS: 12,          // 🎬 V109.0: 최소 12턴 필수 (원샷 씬!)
+  MAX_TURNS: 15,          // 🎬 V109.0: 최대 15턴 (한 번에 완성!)
   MIN_SENTENCES: 1,      // V49.0: 턴당 1문장 (핑퐁 배틀!)
-  MAX_SENTENCES: 2,      // V49.0: 턴당 MAX 2문장! 50자 이내!
-  MAX_CHARS: 50,         // V49.0: 50자 이내 필수!
-  PATTERN: ['A', 'B', 'A', 'B', 'A', 'B', 'A', 'B'] as const,  // 빠른 A↔B 교차
+  MAX_SENTENCES: 3,      // 🎬 V109.0: 턴당 MAX 3문장 (더 풍성한 대사!)
+  MAX_CHARS: 100,        // 🎬 V109.0: 100자 이내 (자연스러운 대화!)
+  PATTERN: ['A', 'B', 'A', 'B', 'A', 'B', 'A', 'B', 'A', 'B', 'A', 'B', 'A', 'B', 'A'] as const,  // 15턴 패턴
+} as const;
+
+// 🎬 V109.0: 장르별 턴 설정 (창작 장르는 Watch Mode 없이 원샷!)
+export const GENRE_TURN_CONFIG = {
+  fanfic: { minTurns: 12, maxTurns: 15, skipWatchMode: true, skipCitations: true },
+  comedy: { minTurns: 12, maxTurns: 15, skipWatchMode: true, skipCitations: true },
+  documentary: { minTurns: 12, maxTurns: 15, skipWatchMode: true, skipCitations: false },
+  debate: { minTurns: 12, maxTurns: 15, skipWatchMode: true, skipCitations: false },
+  default: { minTurns: 12, maxTurns: 15, skipWatchMode: true, skipCitations: false }
 } as const;
 
 // ============================================================
