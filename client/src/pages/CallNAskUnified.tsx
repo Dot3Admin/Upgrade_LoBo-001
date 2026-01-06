@@ -2514,6 +2514,39 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     newName?: string;
     newPosition?: 'left' | 'right';
   } | null>(null);
+  
+  // 🎬 V94.0: Director Mode 진입 시 Watch Mode 취소
+  useEffect(() => {
+    if (isDirectorMode && groupChatId) {
+      // Watch Mode 타이머 정리
+      watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
+      watchModeSchedulerRef.current = [];
+      
+      // Watch Mode 상태 초기화
+      setWatchModeTurns([]);
+      setWatchModeScript(null);
+      
+      // 서버에 Watch Mode 취소 요청
+      fetch('/api/watch/cancel', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(guestToken ? { 'Authorization': `Bearer ${guestToken}` } : {})
+        },
+        body: JSON.stringify({
+          groupChatId,
+          guestToken
+        })
+      }).then(res => {
+        if (res.ok) {
+          console.log('[🎬 Director Mode] Watch Mode 취소 완료');
+        }
+      }).catch(err => {
+        console.error('[🎬 Director Mode] Watch Mode 취소 실패:', err);
+      });
+    }
+  }, [isDirectorMode, groupChatId, guestToken]);
+  
   const mainInputRef = useRef<HTMLTextAreaElement>(null);
   const replyInputRef = useRef<HTMLTextAreaElement>(null); // 🎯 Step 208: 전용 reply textarea ref
   
