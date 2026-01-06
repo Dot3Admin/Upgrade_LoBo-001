@@ -2551,6 +2551,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   } | null>(null); // 생성 중인 Scene 요약 (전체 구조)
   const [isGeneratingSceneSummary, setIsGeneratingSceneSummary] = useState(false);
   
+  // 🎯 Step 58: 첫 질문 (후속 질문 맥락 유지용) - V108.0 Scene API에서 사용
+  const [originalTopic, setOriginalTopic] = useState<string | null>(null);
+  
   // 🎬 V94.0: Director Mode 진입 시 Watch Mode 취소 (기존 메시지는 유지)
   useEffect(() => {
     if (isDirectorMode && groupChatId) {
@@ -3166,7 +3169,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }, [activeTab]);
   
   const [lastDebateQuestion, setLastDebateQuestion] = useState<string | null>(null); // 🧠 Step 51 Fix: Deep Search용 원래 질문
-  const [originalTopic, setOriginalTopic] = useState<string | null>(null); // 🎯 Step 58: 첫 질문 (후속 질문 맥락 유지용)
   const speakersLoadedRef = useRef(false);
   
   // 🛑 Step 86: 네비게이션 시 스트리밍 취소를 위한 AbortController Set
