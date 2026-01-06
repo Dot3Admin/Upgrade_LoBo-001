@@ -7039,7 +7039,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   setCharacterInputChips(prev => prev.slice(0, -1));
                 }
               }}
-              placeholder={characterInputChips.length === 0 ? "인물 이름 입력 후 Enter" : "추가 인물..."}
+              placeholder={characterInputChips.length === 0 ? "예: 트럼프와 마두로 (라이벌 관계)" : "추가 인물..."}
               className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
               data-testid="input-character"
             />
@@ -7284,9 +7284,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           placeholder={
             isFollowUp 
               ? (countryConfig.languageCode === 'ko' ? '👈 칩을 탭해서 인사이트 얻기' : '👈 Tap for insights')
-              : (hotKeywords.length > 0 
-                  ? (countryConfig.languageCode === 'ko' ? '👈 탭해서 핫토픽 확인' : '👈 Tap for hot topics')
-                  : t('placeholder'))
+              : (countryConfig.languageCode === 'ko' 
+                  ? '어떤 사건이나 상황에서 대화가 시작될까요?' 
+                  : 'What event or situation starts the conversation?')
           }
           rows={1}
           className="w-full py-3 px-3 text-base sm:text-base text-[13px] font-mono bg-slate-800 border border-slate-700 rounded-md text-slate-100 placeholder:text-slate-500 placeholder:whitespace-nowrap placeholder:tracking-tight focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 focus:outline-none resize-none"
@@ -7334,11 +7334,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       ) : (
         <Button
           type="button"
-          disabled={characterInputChips.length === 0 || !selectedGenre}
+          disabled={characterInputChips.length === 0 || !selectedGenre || !messageInput.trim()}
           onClick={() => {
             setShowScenarioSettings(true);
           }}
-          className="h-12 px-6 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+          className={`h-12 px-6 text-white font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+            characterInputChips.length > 0 && selectedGenre && messageInput.trim()
+              ? 'bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 ring-2 ring-emerald-400/50 shadow-lg shadow-emerald-500/30'
+              : 'bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500'
+          }`}
           data-testid="button-next"
           aria-label="다음"
         >
@@ -7839,15 +7843,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-medium text-cyan-400">📍 시나리오 설정</h3>
                       <div className="flex items-center gap-2">
-                        {/* AI 추천 버튼 */}
+                        {/* 🎬 V101.0: AI 추천 버튼 with Blinking Animation */}
                         <button
                           type="button"
                           onClick={requestScenarioAutoRecommend}
                           disabled={scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading}
-                          className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors ${
+                          className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition-all ${
                             scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
                               ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
-                              : 'bg-purple-600/20 text-purple-400 hover:bg-purple-600/30 border border-purple-500/30'
+                              : 'bg-gradient-to-r from-purple-600/40 to-pink-600/40 text-purple-300 hover:from-purple-600/60 hover:to-pink-600/60 border border-purple-500/50 shadow-lg shadow-purple-500/20 animate-pulse'
                           }`}
                           data-testid="button-scenario-auto-recommend-v100"
                         >
@@ -7860,8 +7864,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             <span>⏱️ {formatCooldown(scenarioAutoRecommendCooldown)}</span>
                           ) : (
                             <>
-                              <Sparkles className="w-3 h-3" />
-                              <span>AI 추천</span>
+                              <Sparkles className="w-3.5 h-3.5 animate-bounce" />
+                              <span className="font-medium">AI 추천</span>
                             </>
                           )}
                         </button>
