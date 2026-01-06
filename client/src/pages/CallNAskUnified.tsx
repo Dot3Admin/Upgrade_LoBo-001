@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from "@/components/ui/drawer";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle, Edit3, Trash2, ArrowLeftRight, Save } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle, Edit3, Trash2, ArrowLeftRight, Save, Play, RefreshCw } from "lucide-react";
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
 import { DeepDivePanel } from "@/components/DeepDivePanel";
@@ -2543,7 +2543,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     messageStartIndex: number; // 해당 Scene의 시작 메시지 인덱스
     messageEndIndex: number; // 해당 Scene의 종료 메시지 인덱스
   }>>([]); // Scene 히스토리
-  const [pendingSceneSummary, setPendingSceneSummary] = useState<string | null>(null); // 생성 중인 Scene 요약
+  const [pendingSceneSummary, setPendingSceneSummary] = useState<{
+    summary: string;
+    keyConflict: string;
+    characterRelations: string;
+    cliffhanger: string;
+  } | null>(null); // 생성 중인 Scene 요약 (전체 구조)
   const [isGeneratingSceneSummary, setIsGeneratingSceneSummary] = useState(false);
   
   // 🎬 V94.0: Director Mode 진입 시 Watch Mode 취소 (기존 메시지는 유지)
@@ -2985,46 +2990,113 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           })),
           currentSettings: scenarioFields,
           genre: selectedGenre,
-          topic
+          topic: originalTopic || ''
         })
       });
       
       if (response.ok) {
-        const summary = await response.json();
-        setPendingSceneSummary(summary.cliffhanger || '이야기는 계속됩니다...');
+        const summaryData = await response.json();
+        // 전체 구조를 저장 (summary, keyConflict, characterRelations, cliffhanger)
+        setPendingSceneSummary({
+          summary: summaryData.summary || '',
+          keyConflict: summaryData.keyConflict || '',
+          characterRelations: summaryData.characterRelations || '',
+          cliffhanger: summaryData.cliffhanger || '이야기는 계속됩니다...'
+        });
         setShowSceneTransition(true);
-        console.log(`[🎬 V108.0] Scene ${currentSceneNumber} summary generated:`, summary);
+        console.log(`[🎬 V108.0] Scene ${currentSceneNumber} summary generated:`, summaryData);
       } else {
-        // Fallback cliffhanger
-        setPendingSceneSummary('긴장감 속에서 이야기는 새로운 국면으로 접어든다...');
+        // Fallback
+        setPendingSceneSummary({
+          summary: `Scene ${currentSceneNumber} 완료`,
+          keyConflict: '갈등이 고조되는 중',
+          characterRelations: '인물들 사이의 긴장감이 느껴진다',
+          cliffhanger: '긴장감 속에서 이야기는 새로운 국면으로 접어든다...'
+        });
         setShowSceneTransition(true);
       }
     } catch (error) {
       console.error('[🎬 V108.0] Scene summary error:', error);
-      setPendingSceneSummary('이야기는 계속됩니다...');
+      setPendingSceneSummary({
+        summary: `Scene ${currentSceneNumber} 완료`,
+        keyConflict: '',
+        characterRelations: '',
+        cliffhanger: '이야기는 계속됩니다...'
+      });
       setShowSceneTransition(true);
     } finally {
       setIsGeneratingSceneSummary(false);
     }
-  }, [currentSceneNumber, displayedMessages, sceneHistory, scenarioFields, selectedGenre, topic, guestToken, isGeneratingSceneSummary]);
+  }, [currentSceneNumber, displayedMessages, sceneHistory, scenarioFields, selectedGenre, originalTopic, guestToken, isGeneratingSceneSummary]);
   
-  // 🎬 V108.0: 다음 Scene 시작 (Infinite Append)
-  const handleStartNextScene = useCallback(() => {
+  // 🎬 V108.0: 다음 Scene 시작 (Infinite Append) + Context Carry-over
+  const handleStartNextScene = useCallback(async () => {
+    // pendingSceneSummary에서 구조화된 데이터 직접 추출 (state 의존 없이)
+    const summaryData = pendingSceneSummary || {
+      summary: '',
+      keyConflict: '',
+      characterRelations: '',
+      cliffhanger: ''
+    };
+    
     // 현재 Scene을 히스토리에 저장
     const startIdx = sceneHistory.length > 0 
       ? sceneHistory[sceneHistory.length - 1].messageEndIndex 
       : 0;
     
-    setSceneHistory(prev => [...prev, {
+    // 구조화된 Scene 엔트리 생성 (pendingSceneSummary 직접 참조)
+    const newSceneEntry = {
       sceneNumber: currentSceneNumber,
-      summary: pendingSceneSummary || '',
-      keyConflict: '', // Will be populated by API
-      characterRelations: '',
-      cliffhanger: pendingSceneSummary || '',
+      summary: summaryData.summary,
+      keyConflict: summaryData.keyConflict,
+      characterRelations: summaryData.characterRelations,
+      cliffhanger: summaryData.cliffhanger,
       settings: { ...scenarioFields },
       messageStartIndex: startIdx,
       messageEndIndex: displayedMessages.length
-    }]);
+    };
+    
+    // 로컬 변수로 히스토리 구성 (state 비동기 문제 방지)
+    const updatedHistory = [...sceneHistory, newSceneEntry];
+    
+    console.log(`[🎬 V108.0] Scene ${currentSceneNumber} saved to history:`, {
+      summary: newSceneEntry.summary.slice(0, 50),
+      keyConflict: newSceneEntry.keyConflict.slice(0, 50),
+      cliffhanger: newSceneEntry.cliffhanger.slice(0, 50)
+    });
+    
+    // State 업데이트
+    setSceneHistory(updatedHistory);
+    
+    // 🎬 V108.0: Context Carry-over API 호출 - 다음 Scene 배경 지식 생성
+    // updatedHistory를 직접 전달하여 최신 데이터 보장
+    try {
+      const response = await fetch('/api/scene/context', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(guestToken ? { 'Authorization': `Bearer ${guestToken}` } : {})
+        },
+        body: JSON.stringify({
+          sceneHistory: updatedHistory, // 로컬 변수 사용 (state 아님)
+          newSettings: scenarioFields
+        })
+      });
+      
+      if (response.ok) {
+        const { contextBridge } = await response.json();
+        if (contextBridge) {
+          console.log(`[🎬 V108.0] Context bridge for Scene ${currentSceneNumber + 1}:`, contextBridge.slice(0, 100));
+          // Context bridge를 worldview에 주입하여 다음 AI 응답에 반영
+          setScenarioFields(prev => ({
+            ...prev,
+            worldview: contextBridge
+          }));
+        }
+      }
+    } catch (error) {
+      console.error('[🎬 V108.0] Context bridge error:', error);
+    }
     
     // 다음 Scene으로 전환
     setCurrentSceneNumber(prev => prev + 1);
@@ -3033,7 +3105,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setPendingSceneSummary(null);
     
     console.log(`[🎬 V108.0] Starting Scene ${currentSceneNumber + 1}`);
-  }, [currentSceneNumber, sceneHistory, scenarioFields, displayedMessages.length, pendingSceneSummary]);
+  }, [currentSceneNumber, sceneHistory, scenarioFields, displayedMessages.length, pendingSceneSummary, guestToken]);
   
   const handleProvokerShuffle = useCallback(() => {
     if (!suggestedQuestion) return;
@@ -10182,8 +10254,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {/* Cliffhanger */}
               <div className="bg-black/30 rounded-xl p-3 mb-4 border border-slate-700">
                 <p className="text-white italic text-sm leading-relaxed">
-                  "{pendingSceneSummary || '이야기는 계속됩니다...'}"
+                  "{pendingSceneSummary?.cliffhanger || '이야기는 계속됩니다...'}"
                 </p>
+                {pendingSceneSummary?.keyConflict && (
+                  <p className="text-xs text-slate-400 mt-2">
+                    <span className="text-amber-400">핵심 갈등:</span> {pendingSceneSummary.keyConflict}
+                  </p>
+                )}
               </div>
               
               {/* Setting Pivot - TIME/LOCATION/PLOT 수정 가능 */}
