@@ -2515,16 +2515,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     newPosition?: 'left' | 'right';
   } | null>(null);
   
-  // 🎬 V94.0: Director Mode 진입 시 Watch Mode 취소
+  // 🎬 V94.0: Director Mode 진입 시 Watch Mode 취소 (기존 메시지는 유지)
   useEffect(() => {
     if (isDirectorMode && groupChatId) {
-      // Watch Mode 타이머 정리
+      // Watch Mode 타이머 정리 (진행 중인 스케줄링만 중단, 기존 메시지는 유지)
       watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
       watchModeSchedulerRef.current = [];
-      
-      // Watch Mode 상태 초기화
-      setWatchModeTurns([]);
-      setWatchModeScript(null);
       
       // 서버에 Watch Mode 취소 요청
       fetch('/api/watch/cancel', {
@@ -2539,7 +2535,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         })
       }).then(res => {
         if (res.ok) {
-          console.log('[🎬 Director Mode] Watch Mode 취소 완료');
+          console.log('[🎬 Director Mode] Watch Mode 취소 완료 (기존 메시지 유지)');
         }
       }).catch(err => {
         console.error('[🎬 Director Mode] Watch Mode 취소 실패:', err);
