@@ -3401,10 +3401,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // 현재 메시지만 변경
         newEdits[messageId] = { ...newEdits[messageId], senderName: newName };
       } else {
-        // global 또는 forward: 여러 메시지 변경
-        const targetIndex = displayedMessages.findIndex(m => m.id === messageId);
-        
-        // 🎬 V94.4: 정규화 함수 - 괄호 내용 제거 + 공백 정리 + 소문자 변환
+        // 🎬 V94.8: 정규화 함수 - 괄호 내용 제거 + 공백 정리 + 소문자 변환
         const normalizeName = (name: string): string => {
           const { displayName } = parseCharacterForAvatar(name);
           return displayName.trim().toLowerCase();
@@ -3412,15 +3409,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         
         const normalizedOriginal = normalizeName(originalName);
         
+        // 🎬 V94.8: displayedMessages + watchModeTurns 통합 처리
+        // displayedMessages 인덱스 계산
+        const displayedTargetIndex = displayedMessages.findIndex(m => m.id === messageId);
+        // watchModeTurns 인덱스 계산 (음수 ID 사용)
+        const watchTargetIndex = watchModeTurns.findIndex((_, idx) => -(idx + 1000) === messageId);
+        // 통합 인덱스: displayedMessages 먼저, 그 다음 watchModeTurns
+        const targetIndex = displayedTargetIndex >= 0 
+          ? displayedTargetIndex 
+          : displayedMessages.length + (watchTargetIndex >= 0 ? watchTargetIndex : 0);
+        
+        // displayedMessages 처리
         displayedMessages.forEach((msg, idx) => {
-          // 🎬 V94.4: 모든 가능한 이름 소스 수집 (agentName, senderName, content에서 추출)
           const msgName = msg.agentName || msg.senderName || '';
-          const verdictName = extractCharacterNameFromMessage(msg.content); // 항상 추출 시도
+          const verdictName = extractCharacterNameFromMessage(msg.content);
           
           const normalizedMsgName = normalizeName(msgName);
           const normalizedVerdictName = verdictName ? normalizeName(verdictName) : '';
           
-          // 🎬 V94.4: 두 가지 매칭 조건 - 정규화된 이름끼리 비교 또는 포함 관계 확인
           const isDirectMatch = normalizedMsgName && (
             normalizedMsgName === normalizedOriginal || 
             normalizedMsgName.includes(normalizedOriginal) ||
@@ -3439,12 +3445,32 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             }
           }
         });
+        
+        // 🎬 V94.8: watchModeTurns 처리 (음수 ID 사용)
+        watchModeTurns.forEach((turn, idx) => {
+          const watchId = -(idx + 1000);
+          const turnName = turn.speakerLabel || '';
+          const normalizedTurnName = normalizeName(turnName);
+          
+          const isMatch = normalizedTurnName && (
+            normalizedTurnName === normalizedOriginal || 
+            normalizedTurnName.includes(normalizedOriginal) ||
+            normalizedOriginal.includes(normalizedTurnName)
+          );
+          
+          if (isMatch) {
+            const combinedIdx = displayedMessages.length + idx;
+            if (scope === 'global' || (scope === 'forward' && combinedIdx >= targetIndex)) {
+              newEdits[watchId] = { ...newEdits[watchId], senderName: newName };
+            }
+          }
+        });
       }
       
       return newEdits;
     });
     setCascadeDialog(null);
-  }, [displayedMessages]);
+  }, [displayedMessages, watchModeTurns]);
   
   // 🎬 V94.0: Director Mode - 캐스케이드 위치 변경
   const applyCascadePositionChange = useCallback((scope: 'current' | 'global', messageId: number, originalName: string, newPosition: 'left' | 'right') => {
@@ -3454,7 +3480,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       if (scope === 'current') {
         newEdits[messageId] = { ...newEdits[messageId], position: newPosition };
       } else {
-        // 🎬 V94.3: 정규화 함수 - 괄호 내용 제거 + 공백 정리
+        // 🎬 V94.8: 정규화 함수 - 괄호 내용 제거 + 공백 정리
         const normalizeName = (name: string): string => {
           const { displayName } = parseCharacterForAvatar(name);
           return displayName.trim().toLowerCase();
@@ -3462,16 +3488,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         
         const normalizedOriginal = normalizeName(originalName);
         
-        // global: 같은 화자의 모든 메시지 위치 변경
+        // global: 같은 화자의 모든 메시지 위치 변경 (displayedMessages)
         displayedMessages.forEach(msg => {
-          // 🎬 V94.4: 모든 가능한 이름 소스 수집 (agentName, senderName, content에서 추출)
           const msgName = msg.agentName || msg.senderName || '';
-          const verdictName = extractCharacterNameFromMessage(msg.content); // 항상 추출 시도
+          const verdictName = extractCharacterNameFromMessage(msg.content);
           
           const normalizedMsgName = normalizeName(msgName);
           const normalizedVerdictName = verdictName ? normalizeName(verdictName) : '';
           
-          // 🎬 V94.4: 세 가지 매칭 조건 - 정규화된 이름끼리 비교 또는 포함 관계 확인
           const isDirectMatch = normalizedMsgName && (
             normalizedMsgName === normalizedOriginal || 
             normalizedMsgName.includes(normalizedOriginal) ||
@@ -3488,12 +3512,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             newEdits[msg.id] = { ...newEdits[msg.id], position: newPosition };
           }
         });
+        
+        // 🎬 V94.8: watchModeTurns 처리 (음수 ID 사용)
+        watchModeTurns.forEach((turn, idx) => {
+          const watchId = -(idx + 1000);
+          const turnName = turn.speakerLabel || '';
+          const normalizedTurnName = normalizeName(turnName);
+          
+          const isMatch = normalizedTurnName && (
+            normalizedTurnName === normalizedOriginal || 
+            normalizedTurnName.includes(normalizedOriginal) ||
+            normalizedOriginal.includes(normalizedTurnName)
+          );
+          
+          if (isMatch) {
+            newEdits[watchId] = { ...newEdits[watchId], position: newPosition };
+          }
+        });
       }
       
       return newEdits;
     });
     setCascadeDialog(null);
-  }, [displayedMessages]);
+  }, [displayedMessages, watchModeTurns]);
   
   // ❤️ 좋아요 토글 함수 (낙관적 업데이트 + +1 애니메이션)
   const toggleMessageLike = async (messageId: number, agentName: string | null) => {
@@ -8944,14 +8985,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             {watchModeTurns.length > 0 && (
               <div className="space-y-3" data-testid="watch-mode-turns">
                 {watchModeTurns.map((turn, idx) => {
-                  // Watch Mode 임시 메시지 ID (음수로 구분) - 맨 위로 이동하여 삭제 체크에 사용
-                  const watchMessageId = -(turn.turnIndex + 1000);
+                  // 🎬 V94.8: Watch Mode 임시 메시지 ID (음수 + idx 기반으로 각 메시지 고유 ID)
+                  const watchMessageId = -(idx + 1000);
                   
                   // 🎬 V94.7: Director Mode - 삭제된 Watch Mode 메시지 숨김
                   const isLocallyDeleted = directorEditedMessages[watchMessageId]?.deleted;
                   if (isLocallyDeleted) {
                     return null;
                   }
+                  
+                  // 🎬 V94.8: Director Mode - 위치 변경 적용
+                  const editedPosition = directorEditedMessages[watchMessageId]?.position;
                   
                   // 🎯 V68.5: speakerId는 내부용 - UI에는 speakerLabel만 표시 (축약 ID 노출 방지)
                   const effectiveLabel = turn.speakerLabel || '참여자';
@@ -8993,7 +9037,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   }));
                   
                   return (
-                    <div key={`watch-${turn.turnIndex}-${idx}`} className="flex justify-start animate-fadeIn" data-testid={`watch-turn-${idx}`}>
+                    <div key={`watch-${idx}-${watchMessageId}`} className={`flex ${editedPosition === 'right' ? 'justify-end' : 'justify-start'} animate-fadeIn`} data-testid={`watch-turn-${idx}`}>
                       <div className="max-w-[95%] sm:max-w-[85%]">
                         {/* 🎯 VERDICT와 완전히 동일한 구조 */}
                         <div className="relative">
@@ -9050,14 +9094,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 </span>
                               )}
                               
-                              {/* 🎬 V94.7: Director Mode - Watch Mode 편집 툴바 */}
+                              {/* 🎬 V94.8: Director Mode - Watch Mode 편집 툴바 */}
                               {isDirectorMode && (
                                 <div className="flex items-center gap-1 ml-auto">
                                   {/* 위치 변경 토글 */}
                                   <button
                                     onClick={() => {
-                                      const currentPosition = directorEditedMessages[watchMessageId]?.position;
-                                      const isCurrentlyLeft = currentPosition ? currentPosition === 'left' : true;
+                                      const isCurrentlyLeft = editedPosition ? editedPosition === 'left' : true;
                                       setCascadeDialog({
                                         type: 'position',
                                         messageId: watchMessageId,
