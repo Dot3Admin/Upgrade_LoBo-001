@@ -7361,24 +7361,68 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <span className="hidden sm:inline">편집</span>
                   </button>
                   
-                  {/* 📢 공유 버튼 - 오른쪽 끝 배치 */}
+                  {/* 📢 V95.0: 공유 버튼 - Cinematic Share 스냅샷 저장 후 공유 */}
                   <button
-                    onClick={() => {
-                      const forkUrl = `${window.location.origin}/callnask/fork/${embedCode}`;
-                      navigator.clipboard.writeText(forkUrl).then(() => {
-                        toast({
-                          title: t('share'),
-                          description: t('shareCopied'),
+                    onClick={async () => {
+                      try {
+                        if (!displayedMessages || displayedMessages.length === 0) {
+                          toast({
+                            title: '공유할 수 없음',
+                            description: '공유할 메시지가 없습니다.',
+                            variant: 'destructive',
+                          });
+                          return;
+                        }
+                        
+                        const response = await fetch('/api/share', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            embedCode,
+                            groupChatId: groupChatId,
+                            title: messageInput || '대화',
+                            messages: displayedMessages.map((msg: Message) => ({
+                              id: msg.id,
+                              content: msg.content,
+                              agentName: msg.agentName,
+                              senderName: msg.senderName,
+                              sources: msg.sources,
+                              isGrounded: msg.isGrounded,
+                              metadata: msg.metadata,
+                              position: msg.position,
+                            })),
+                            speakerChips: speakerChips,
+                            metadata: { 
+                              directorMode: isDirectorMode,
+                              watchMode: !!watchModeScript,
+                              createdAt: new Date().toISOString()
+                            },
+                            createdBy: guestToken || 'anonymous',
+                          }),
                         });
-                      }).catch(() => {
+                        
+                        const data = await response.json();
+                        
+                        if (data.success && data.shareUrl) {
+                          const fullShareUrl = `${window.location.origin}${data.shareUrl}`;
+                          await navigator.clipboard.writeText(fullShareUrl);
+                          toast({
+                            title: '🎬 공유 링크 생성 완료',
+                            description: '링크가 클립보드에 복사되었습니다. 이 링크를 통해 대화를 재생할 수 있습니다.',
+                          });
+                        } else {
+                          throw new Error(data.message || '공유 링크 생성 실패');
+                        }
+                      } catch (error: any) {
+                        console.error('[Share Error]', error);
                         toast({
-                          title: t('share'),
-                          description: forkUrl,
-                          variant: "destructive",
+                          title: '공유 실패',
+                          description: error.message || '공유 링크를 생성할 수 없습니다.',
+                          variant: 'destructive',
                         });
-                      });
+                      }
                     }}
-                    disabled={isWaitingForResponse || isDirectorMode}
+                    disabled={isWaitingForResponse || displayedMessages.length === 0}
                     className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     data-testid="button-share"
                   >

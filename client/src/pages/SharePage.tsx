@@ -5,7 +5,6 @@ import { Home, ExternalLink, Play, Share2, Copy, Check } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useState, useEffect, useRef, useCallback } from "react";
-import { EmotionAvatar, type EmotionType, type AvatarStyle } from "@/components/EmotionAvatar";
 
 interface SharedMessage {
   id: number;
@@ -18,7 +17,6 @@ interface SharedMessage {
   metadata?: any;
   position?: 'left' | 'right';
   emotion?: string;
-  avatarStyle?: AvatarStyle;
 }
 
 interface SnapshotData {
@@ -32,7 +30,7 @@ interface SnapshotData {
 }
 
 export default function SharePage() {
-  const { groupChatId } = useParams<{ groupChatId: string }>();
+  const { shareId } = useParams<{ shareId: string }>();
   const [expandedSources, setExpandedSources] = useState<number | null>(null);
   const [visibleCount, setVisibleCount] = useState(0);
   const [isTyping, setIsTyping] = useState(false);
@@ -44,32 +42,32 @@ export default function SharePage() {
   const playbackRef = useRef<NodeJS.Timeout | null>(null);
 
   const { data: sharedData, isLoading, error } = useQuery<SnapshotData>({
-    queryKey: ['/api/share', groupChatId],
+    queryKey: ['/api/share', shareId],
     queryFn: async () => {
-      const response = await fetch(`/api/share/${groupChatId}`);
+      const response = await fetch(`/api/share/${shareId}`);
       if (!response.ok) {
         throw new Error('공유된 대화를 불러올 수 없습니다.');
       }
       return response.json();
     },
-    enabled: !!groupChatId,
+    enabled: !!shareId,
   });
 
   const messages = sharedData?.messages || [];
-  const agentMessages = messages.filter(m => m.agentName || (!m.senderName));
+  const allMessages = messages;
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, []);
 
   const showNextMessage = useCallback(() => {
-    if (visibleCount >= agentMessages.length || playbackPaused) {
+    if (visibleCount >= allMessages.length || playbackPaused) {
       setIsTyping(false);
       setTypingSpeaker(null);
       return;
     }
 
-    const currentMessage = agentMessages[visibleCount];
+    const currentMessage = allMessages[visibleCount];
     const speaker = currentMessage?.agentName || currentMessage?.senderName || '발언자';
     
     setIsTyping(true);
@@ -88,7 +86,7 @@ export default function SharePage() {
         showNextMessage();
       }, 300);
     }, typingDuration);
-  }, [visibleCount, agentMessages, playbackPaused, scrollToBottom]);
+  }, [visibleCount, allMessages, playbackPaused, scrollToBottom]);
 
   const startPlayback = useCallback(() => {
     if (playbackStarted && !playbackPaused) return;
@@ -109,18 +107,18 @@ export default function SharePage() {
 
   const skipToEnd = useCallback(() => {
     pausePlayback();
-    setVisibleCount(agentMessages.length);
+    setVisibleCount(allMessages.length);
     setTimeout(scrollToBottom, 100);
-  }, [pausePlayback, agentMessages.length, scrollToBottom]);
+  }, [pausePlayback, allMessages.length, scrollToBottom]);
 
   useEffect(() => {
-    if (sharedData && !playbackStarted && agentMessages.length > 0) {
+    if (sharedData && !playbackStarted && allMessages.length > 0) {
       const timer = setTimeout(() => {
         startPlayback();
       }, 500);
       return () => clearTimeout(timer);
     }
-  }, [sharedData, playbackStarted, agentMessages.length, startPlayback]);
+  }, [sharedData, playbackStarted, allMessages.length, startPlayback]);
 
   useEffect(() => {
     return () => {
@@ -188,8 +186,8 @@ export default function SharePage() {
 
   const userMessages = messages.filter(m => m.senderName && !m.agentName);
   const firstQuestion = userMessages[0]?.content || sharedData.title || '';
-  const visibleMessages = agentMessages.slice(0, visibleCount);
-  const isPlaybackComplete = visibleCount >= agentMessages.length;
+  const visibleMessages = allMessages.slice(0, visibleCount);
+  const isPlaybackComplete = visibleCount >= allMessages.length;
 
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col">
@@ -253,7 +251,7 @@ export default function SharePage() {
         <div className="flex-shrink-0 bg-slate-800/50 border-b border-slate-700">
           <div className="px-4 py-2 max-w-4xl mx-auto flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs text-slate-400">
-              <span>{visibleCount} / {agentMessages.length} 메시지</span>
+              <span>{visibleCount} / {allMessages.length} 메시지</span>
               {isTyping && typingSpeaker && (
                 <span className="text-cyan-400 animate-pulse">
                   {typingSpeaker} 입력 중...
@@ -297,11 +295,11 @@ export default function SharePage() {
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-4xl mx-auto px-4 py-6 space-y-4">
           {visibleMessages.map((message, idx) => {
+            const isUser = !message.agentName && message.senderName;
             const isAnchor = message.agentName?.includes('앵커') || message.agentName?.includes('진행자') || message.agentName?.includes('Host');
             const isInferred = message.isGrounded === false || message.metadata?.type === 'inferred';
-            const position = message.position || (idx % 2 === 0 ? 'left' : 'right');
-            const emotion = (message.emotion || message.metadata?.emotion || 'neutral') as EmotionType;
-            const avatarStyle = message.avatarStyle || message.metadata?.avatarStyle;
+            const position = message.position || (isUser ? 'right' : 'left');
+            const speakerName = message.agentName || message.senderName || '발언자';
 
             return (
               <div 
@@ -310,28 +308,26 @@ export default function SharePage() {
                 data-testid={`message-${message.id || idx}`}
               >
                 <div className={`max-w-[85%] ${position === 'right' ? 'items-end' : 'items-start'}`}>
-                  <div className={`bg-slate-800/50 rounded-xl p-4 border border-slate-700/50 ${
-                    position === 'right' ? 'rounded-tr-sm' : 'rounded-tl-sm'
+                  <div className={`rounded-xl p-4 border ${
+                    isUser 
+                      ? 'bg-cyan-900/30 border-cyan-700/50 rounded-tr-sm' 
+                      : 'bg-slate-800/50 border-slate-700/50 rounded-tl-sm'
                   }`}>
                     {/* 발화자 헤더 */}
                     <div className="flex items-center gap-2 mb-3">
-                      {avatarStyle ? (
-                        <EmotionAvatar
-                          avatarStyle={avatarStyle}
-                          emotion={emotion}
-                          size={32}
-                          speakerName={message.agentName || ''}
-                        />
-                      ) : (
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
-                          isAnchor ? 'bg-purple-600' : 'bg-cyan-600'
-                        }`}>
-                          {message.agentName?.charAt(0) || '?'}
-                        </div>
-                      )}
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
+                        isUser ? 'bg-cyan-600' : isAnchor ? 'bg-purple-600' : 'bg-slate-600'
+                      }`}>
+                        {speakerName.charAt(0)}
+                      </div>
                       <div>
-                        <span className="font-medium text-white">{message.agentName}</span>
-                        {isInferred && (
+                        <span className="font-medium text-white">{speakerName}</span>
+                        {isUser && (
+                          <span className="ml-2 text-xs bg-cyan-500/20 text-cyan-400 px-1.5 py-0.5 rounded font-mono">
+                            질문
+                          </span>
+                        )}
+                        {!isUser && isInferred && (
                           <span className="ml-2 text-xs bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded font-mono">
                             AI 추론
                           </span>
