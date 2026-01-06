@@ -3722,3 +3722,36 @@ export const insertSummonSearchCacheSchema = createInsertSchema(summonSearchCach
 
 export type SummonSearchCache = typeof summonSearchCache.$inferSelect;
 export type InsertSummonSearchCache = z.infer<typeof insertSummonSearchCacheSchema>;
+
+// ============================================================
+// 🎬 V95.0: Share Snapshots - Cinematic Share & Public Playback
+// ============================================================
+// 대화 스냅샷을 저장하여 공개 URL로 공유 가능
+
+export const shareSnapshots = pgTable("share_snapshots", {
+  id: serial("id").primaryKey(),
+  shareId: varchar("share_id", { length: 36 }).notNull(), // UUID 기반 고유 공유 ID
+  embedCode: varchar("embed_code", { length: 100 }), // 원본 대화방 embedCode
+  groupChatId: integer("group_chat_id"), // 원본 대화방 ID
+  title: text("title"), // 대화 주제/제목
+  messages: jsonb("messages").notNull(), // 전체 메시지 배열 (편집된 내용 포함)
+  speakerChips: jsonb("speaker_chips").default(JSON.stringify([])), // 참여자 정보
+  metadata: jsonb("metadata").default(JSON.stringify({})), // 추가 메타데이터 (편집 정보 등)
+  viewCount: integer("view_count").default(0), // 조회수
+  createdBy: varchar("created_by", { length: 100 }), // 생성자 (guest token 또는 userId)
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }), // 선택적 만료 시간
+}, (table) => ({
+  shareIdIdx: uniqueIndex("share_snapshots_share_id_idx").on(table.shareId),
+  embedCodeIdx: index("share_snapshots_embed_code_idx").on(table.embedCode),
+  createdAtIdx: index("share_snapshots_created_at_idx").on(table.createdAt),
+}));
+
+export const insertShareSnapshotSchema = createInsertSchema(shareSnapshots).omit({
+  id: true,
+  createdAt: true,
+  viewCount: true,
+});
+
+export type ShareSnapshot = typeof shareSnapshots.$inferSelect;
+export type InsertShareSnapshot = z.infer<typeof insertShareSnapshotSchema>;
