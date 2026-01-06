@@ -5421,7 +5421,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎬 시나리오 기반 질문 처리 Mutation
   // 🎯 Dual-Track: displayTopic (AI Hook) + searchQuery (Original Title) 분리
   const scenarioMutation = useMutation({
-    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId }: { 
+    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext }: { 
       question: string; 
       mainCharacter?: string;
       originalTopic?: string | null;  // 🎯 Step 58: 첫 질문 (후속 질문 맥락용)
@@ -5440,6 +5440,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         content: string; 
       };
       clientRequestId?: string;       // 🎯 Task 3: 추천 질문 매칭용 요청 ID
+      scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string }; // 🎬 V99.0: Director Mode Context
     }) => {
       // 🎬 V59.0: 사용자 입력 시 Watch Mode 중단
       if (watchStateRef.current === 'running') {
@@ -5461,7 +5462,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             'Authorization': `Bearer ${guestToken}`,
             'Origin': window.location.origin
           },
-          body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId }),
+          body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext }),
           signal: controller.signal,
         });
         // 🛡️ V62.1 BLOCK E: 409 세션 불일치 시 복구 플로우
@@ -6458,6 +6459,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 🎯 Step 206 Fix: Context briefing을 먼저 표시하고 지연 후 mutation 시작
     const startMutation = () => {
+      // 🎬 V99.0: ScenarioObject 통합 - BasicInput + ExpandedInput
+      const scenarioContext = {
+        time: scenarioFields.time || undefined,
+        location: scenarioFields.location || undefined,
+        worldview: scenarioFields.worldview || undefined,
+        plot: scenarioFields.plot || undefined
+      };
+      
       scenarioMutation.mutate({ 
         question: input,
         mainCharacter: extractedMainCharacter,
@@ -6470,7 +6479,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         searchQuery: searchQuery,
         newsCardSnapshot: newsCardSnapshot,
         replyTo: replyToData,
-        clientRequestId: newRequestId
+        clientRequestId: newRequestId,
+        scenarioContext: Object.values(scenarioContext).some(v => v) ? scenarioContext : undefined
       });
     };
     

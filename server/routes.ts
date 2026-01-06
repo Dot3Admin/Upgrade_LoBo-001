@@ -7614,7 +7614,17 @@ JSON 형식으로 응답해주세요:
   app.post('/api/embed/:embedCode/scenario', async (req: any, res) => {
     try {
       const embedCode = req.params.embedCode;
-      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId } = req.body;
+      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext } = req.body;
+      
+      // 🎬 V99.0: Dynamic Context Injection - 시나리오 컨텍스트 로깅
+      if (scenarioContext) {
+        console.log(`[🎬 V99.0] ScenarioContext received:`, {
+          time: scenarioContext.time?.substring(0, 30),
+          location: scenarioContext.location?.substring(0, 30),
+          worldview: scenarioContext.worldview?.substring(0, 30),
+          plot: scenarioContext.plot?.substring(0, 30)
+        });
+      }
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
       
@@ -8648,7 +8658,8 @@ JSON 형식으로 응답해주세요:
                   replyTo: replyTo || undefined,
                   newsTitle: newsCardSnapshot?.title || newsCardSnapshot?.searchQuery || undefined,
                   newsPubDate: newsCardSnapshot?.pubDate || undefined,
-                  isInitialDebate
+                  isInitialDebate,
+                  scenarioContext: scenarioContext || undefined // 🎬 V99.0: Dynamic Context Injection
                 }
               );
               break; // 성공 시 루프 탈출

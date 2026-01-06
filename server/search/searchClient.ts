@@ -8047,6 +8047,7 @@ export async function generateDebateScenario(
     newsPubDate?: string;    // 📰 Step 202: 뉴스 게시 날짜 (LLM 컨텍스트용)
     isInitialDebate?: boolean; // 🎯 Step 225: 초기 대화 모드 (객관적 요약 + 2개 대립 페르소나)
     deepDiveNodeId?: string; // 🎯 Step 16v2: Single node deep analysis mode
+    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string }; // 🎬 V99.0: Dynamic Context Injection
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -8472,6 +8473,71 @@ ${conversationHistory.slice(-3).map((turn, i) => {
 ⏰ This debate was generated fresh, bypassing cache due to market anomaly.
 `;
     console.log(`[🚨 Step 121 Fallback] Urgent mode activated: ${ticker} ${status} - "${reason}"`);
+  }
+  
+  // 🎬 V99.0: Dynamic Context Injection - Script-based prompt (Director Mode)
+  let directorModeHeader = '';
+  if (options?.scenarioContext) {
+    const { time, location, worldview, plot } = options.scenarioContext;
+    const hasAnyField = time || location || worldview || plot;
+    
+    if (hasAnyField) {
+      // 🕐 V99.0 Temporal Logic: 시간 설정에서 연도 추출
+      let temporalYear: number | null = null;
+      if (time) {
+        const yearMatch = time.match(/(\d{4})년?/);
+        if (yearMatch) {
+          temporalYear = parseInt(yearMatch[1], 10);
+        }
+      }
+      
+      const temporalGuard = temporalYear && temporalYear < new Date().getFullYear()
+        ? isKoreanLangFallback
+          ? `\n⏰ **[TEMPORAL LOGIC - 시간 가드레일]**
+- 설정 연도: ${temporalYear}년
+- ⚠️ 인물들은 ${temporalYear}년 이후에 발생한 사건을 알 수 없습니다!
+- 검색 결과 중 ${temporalYear}년 이후의 뉴스/정보는 "미래 지식"으로 처리
+- 인물이 미래 정보를 언급하면: "그건 아직 일어나지 않은 일인데요...?" 형태로 반응`
+          : `\n⏰ **[TEMPORAL LOGIC - Time Guard]**
+- Setting Year: ${temporalYear}
+- ⚠️ Characters do NOT know events after ${temporalYear}!
+- Search results after ${temporalYear} are "future knowledge" - characters cannot reference them
+- If future info is mentioned: "That hasn't happened yet...?" type reaction`
+        : '';
+      
+      directorModeHeader = isKoreanLangFallback
+        ? `\n🎬 **[DIRECTOR MODE V99.0 - Script-based Context]**
+당신은 시나리오 작가입니다. 아래 설정에 따라 대화를 생성하세요:
+
+**📍 배경 설정:**
+${time ? `- **시간**: ${time}` : ''}
+${location ? `- **장소**: ${location}` : ''}
+${worldview ? `- **세계관**: ${worldview}` : ''}
+${plot ? `- **줄거리**: ${plot}` : ''}
+
+**🎭 연출 지시:**
+- 위 설정에 맞게 인물들의 대화 톤과 분위기를 조절하세요
+- 인물들의 전문 지식은 검색 결과(Dossier)를 참고하되, 설정에 맞게 해석하세요
+- Director Mode 설정이 Dossier보다 우선합니다 (사용자 커스텀 우선)
+${temporalGuard}
+`
+        : `\n🎬 **[DIRECTOR MODE V99.0 - Script-based Context]**
+You are a scenario writer. Generate dialogue following these settings:
+
+**📍 Setting:**
+${time ? `- **Time**: ${time}` : ''}
+${location ? `- **Location**: ${location}` : ''}
+${worldview ? `- **Worldview**: ${worldview}` : ''}
+${plot ? `- **Plot**: ${plot}` : ''}
+
+**🎭 Direction:**
+- Adjust dialogue tone and atmosphere to match the settings above
+- Use search results (Dossier) for character expertise, but interpret within the setting
+- Director Mode settings take priority over Dossier (user customization first)
+${temporalGuard}
+`;
+      console.log(`[🎬 V99.0] Director Mode context injected:`, { time, location, worldview: worldview?.substring(0, 30), temporalYear });
+    }
   }
   
   // 🔑 VERDICT v6.0: The Verdict Constitution - Natural Debate Style
@@ -9052,6 +9118,7 @@ ${languageHeader}
 ${usStockModeHeader}
 ${verifiedTitlesHeaderFallback}
 ${urgentMarketHeaderFallback}
+${directorModeHeader}
 ${personaIsolationHeader}
 
 ${firewallHeader}
