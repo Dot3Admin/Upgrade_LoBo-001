@@ -8065,7 +8065,7 @@ export async function generateDebateScenario(
     newsPubDate?: string;    // 📰 Step 202: 뉴스 게시 날짜 (LLM 컨텍스트용)
     isInitialDebate?: boolean; // 🎯 Step 225: 초기 대화 모드 (객관적 요약 + 2개 대립 페르소나)
     deepDiveNodeId?: string; // 🎯 Step 16v2: Single node deep analysis mode
-    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string }; // 🎬 V99.0 + V113.0: Dynamic Context Injection + Character Lockdown
+    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string }; // 🎬 V99.0 + V113.0 + V116.0: Dynamic Context Injection + Character Lockdown + Director's Situation Priority
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -8499,11 +8499,11 @@ ${conversationHistory.slice(-3).map((turn, i) => {
     console.log(`[🚨 Step 121 Fallback] Urgent mode activated: ${ticker} ${status} - "${reason}"`);
   }
   
-  // 🎬 V99.0: Dynamic Context Injection - Script-based prompt (Director Mode)
+  // 🎬 V99.0 + V116.0: Dynamic Context Injection - Script-based prompt (Director Mode)
   let directorModeHeader = '';
   if (options?.scenarioContext) {
-    const { time, location, worldview, plot } = options.scenarioContext;
-    const hasAnyField = time || location || worldview || plot;
+    const { time, location, worldview, plot, coreSituation } = options.scenarioContext;
+    const hasAnyField = time || location || worldview || plot || coreSituation;
     
     if (hasAnyField) {
       // 🕐 V99.0 Temporal Logic: 시간 설정에서 연도 추출
@@ -8605,6 +8605,81 @@ ${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
 - Use Dossier info only as "material for settings"
 - Express through natural narrative and dialogue`) : '';
       
+      // 🎬 V116.0: Label Override & Role Sync - 시나리오 모드 캐릭터 명칭 동기화
+      const labelSyncRule = shouldEnforceLockdown ? (isKoreanLangFallback
+        ? `\n🏷️ **[V116.0 LABEL SYNC - 캐릭터 명칭 동기화 강제]**
+═══════════════════════════════════════════════════════════════════════════════
+📛 **Label Override (라벨 덮어쓰기):**
+- 말풍선의 화자 이름(speaker)은 반드시 사용자가 캐스팅한 **정확한 이름**을 사용!
+- ❌ 금지: "대학교수", "정책 연구원", "경제 전문가", "싱크탱크 연구원" 등 일반 직함
+- ✅ 필수: "${characterListStr}" 이 이름들을 그대로 사용!
+- 예시: "BTS 뷔", "IVE 장원영", "BTS 정국" 등 캐스팅된 이름 100% 일치
+
+🎭 **Role Sync (역할 동기화):**
+- 인물 설명(role)도 검색 기반 직함이 아닌 사용자 의도 반영!
+- ❌ 금지: "싱크탱크 연구원", "대한민국 경제인연합회 전문위원" 등 검색 결과 기반 역할
+- ✅ 필수: "아이돌", "가수", "배우", "래퍼" 등 캐릭터 본연의 역할
+- 캐릭터가 실제 인물이라면 해당 인물의 **공식 직함/역할**만 사용
+
+🚪 **Natural Entry (자연스러운 난입):**
+- 새 캐릭터가 대화에 참여할 때는 반드시 **난입 지문**과 함께!
+- 형식: "[지문 설명...] 캐릭터이름: 대사"
+- 예시: "[복도 끝에서 정국이 나타나며] 정국: 뭔 얘기야?"
+- stageDirection 필드에 난입 지문을 반드시 포함시키세요
+
+⚠️ **위반 시 시나리오 품질 저하로 처리됨!**
+═══════════════════════════════════════════════════════════════════════════════`
+        : `\n🏷️ **[V116.0 LABEL SYNC - Character Name Sync Enforcement]**
+═══════════════════════════════════════════════════════════════════════════════
+📛 **Label Override:**
+- Speaker name MUST use the EXACT cast names provided by user!
+- ❌ FORBIDDEN: "Professor", "Policy Researcher", "Economic Expert" etc.
+- ✅ REQUIRED: Use "${characterListStr}" exactly as provided!
+
+🎭 **Role Sync:**
+- Character roles must reflect user intent, not search-based titles!
+- ❌ FORBIDDEN: Search-result-based roles like "Think Tank Researcher"
+- ✅ REQUIRED: "Idol", "Singer", "Actor", "Rapper" - authentic roles
+
+🚪 **Natural Entry:**
+- When new character joins, include ENTRANCE STAGE DIRECTION!
+- Format: "[Direction...] CharacterName: Dialogue"
+- Include entrance in stageDirection field
+
+⚠️ **Violation = scenario quality failure!**
+═══════════════════════════════════════════════════════════════════════════════`)
+      : '';
+      
+      // 🎬 V116.0: Director's Situation Priority - 핵심 상황이 PLOT보다 우선
+      const situationPriorityRule = coreSituation ? (isKoreanLangFallback
+        ? `\n🎯 **[V116.0 DIRECTOR'S SITUATION PRIORITY - 핵심 상황 우선]**
+═══════════════════════════════════════════════════════════════════════════════
+⚡ **연출하고 싶은 핵심 상황 (최우선!):**
+"${coreSituation}"
+
+📌 **우선순위 규칙:**
+1. 위 **핵심 상황**이 다음 대사의 방향을 결정!
+2. PLOT은 전체적인 흐름 참고용, 핵심 상황이 즉각적인 대화 톤과 내용 결정!
+3. 첫 대사는 반드시 이 핵심 상황을 반영하여 시작!
+4. 인물들의 감정과 반응도 이 상황에 맞게 조절!
+
+⚠️ **핵심 상황 무시 = 시나리오 방향 이탈로 처리됨!**
+═══════════════════════════════════════════════════════════════════════════════`
+        : `\n🎯 **[V116.0 DIRECTOR'S SITUATION PRIORITY]**
+═══════════════════════════════════════════════════════════════════════════════
+⚡ **Core Situation to Direct (HIGHEST PRIORITY!):**
+"${coreSituation}"
+
+📌 **Priority Rules:**
+1. Above **Core Situation** determines the direction of next dialogue!
+2. PLOT is for overall flow reference, Core Situation determines immediate tone & content!
+3. First dialogue MUST reflect this Core Situation!
+4. Character emotions and reactions must align with this situation!
+
+⚠️ **Ignoring Core Situation = Scenario direction failure!**
+═══════════════════════════════════════════════════════════════════════════════`)
+      : '';
+      
       directorModeHeader = isKoreanLangFallback
         ? `\n🎬 **[DIRECTOR MODE V99.0 - Script-based Context]**
 당신은 시나리오 작가입니다. 아래 설정에 따라 대화를 생성하세요:
@@ -8622,6 +8697,8 @@ ${plot ? `- **줄거리**: ${plot}` : ''}
 ${temporalGuard}
 ${characterIsolationRule}
 ${dossierFilterRule}
+${labelSyncRule}
+${situationPriorityRule}
 `
         : `\n🎬 **[DIRECTOR MODE V99.0 - Script-based Context]**
 You are a scenario writer. Generate dialogue following these settings:
@@ -8639,6 +8716,8 @@ ${plot ? `- **Plot**: ${plot}` : ''}
 ${temporalGuard}
 ${characterIsolationRule}
 ${dossierFilterRule}
+${labelSyncRule}
+${situationPriorityRule}
 `;
       console.log(`[🎬 V99.0] Director Mode context injected:`, { time, location, worldview: worldview?.substring(0, 30), temporalYear });
     }

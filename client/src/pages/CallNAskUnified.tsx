@@ -2526,6 +2526,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     location: '',
     worldview: '',
     plot: '',
+    coreSituation: '', // 🎬 V116.0: Director's Situation Priority
   });
   const [isScenarioFieldsLoading, setIsScenarioFieldsLoading] = useState(false);
   const [scenarioAutoRecommendCooldown, setScenarioAutoRecommendCooldown] = useState(0); // 남은 초
@@ -3220,13 +3221,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 설정 해시 업데이트
     setLastScenarioSettingsHash(currentHash);
     
-    // scenarioFields에 Director's Note 필드 동기화
+    // scenarioFields에 Director's Note 필드 동기화 (V116.0: coreSituation 포함)
     setScenarioFields(prev => ({
       ...prev,
       time: directorsNoteFields.time || prev.time,
       location: directorsNoteFields.location || prev.location,
       plot: directorsNoteFields.plot || prev.plot,
-      worldview: directorsNoteFields.coreSituation || prev.worldview
+      worldview: directorsNoteFields.coreSituation || prev.worldview,
+      coreSituation: directorsNoteFields.coreSituation || prev.coreSituation // 🎬 V116.0
     }));
     
     // Case A: 설정 변경 → 새로운 Scene 생성
@@ -5859,7 +5861,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         content: string; 
       };
       clientRequestId?: string;       // 🎯 Task 3: 추천 질문 매칭용 요청 ID
-      scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string }; // 🎬 V99.0 + V113.0: Director Mode Context + Character Lockdown
+      scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string }; // 🎬 V99.0 + V113.0 + V116.0: Director Mode Context + Character Lockdown + Situation Priority
     }) => {
       // 🎬 V59.0: 사용자 입력 시 Watch Mode 중단
       if (watchStateRef.current === 'running') {
@@ -6895,13 +6897,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         ? characterInputChips 
         : speakerChips.filter(s => s.isExisting || s.isNew).map(s => s.name);
       
+      // 🎬 V116.0: coreSituation 우선순위 - directorsNoteFields (최신) > scenarioFields (기존)
+      const activeSituation = directorsNoteFields.coreSituation || scenarioFields.coreSituation || undefined;
+      
       const scenarioContext = {
         time: scenarioFields.time || undefined,
         location: scenarioFields.location || undefined,
         worldview: scenarioFields.worldview || undefined,
         plot: scenarioFields.plot || undefined,
         characters: selectedCharactersForContext.length > 0 ? selectedCharactersForContext : undefined, // 🎬 V113.0
-        genre: selectedGenre || undefined // 🎬 V113.0
+        genre: selectedGenre || undefined, // 🎬 V113.0
+        coreSituation: activeSituation // 🎬 V116.0: Director's Situation Priority
       };
       
       scenarioMutation.mutate({ 
