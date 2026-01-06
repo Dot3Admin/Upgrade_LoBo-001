@@ -8440,6 +8440,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     {isDirectorMode ? (
                                       <input
                                         type="text"
+                                        // 🎬 V94.6: key를 추가하여 cascade 변경 시 input 재렌더링
+                                        key={`name-input-${message.id}-${directorEditedMessages[message.id]?.senderName || displayName}`}
                                         defaultValue={directorEditedMessages[message.id]?.senderName ?? displayName}
                                         onBlur={(e) => {
                                           const newName = e.target.value.trim();
