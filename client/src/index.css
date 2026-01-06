@@ -68,6 +68,16 @@ html, body {
     20%, 40%, 60%, 80% { transform: translateX(2px); }
   }
 
+  /* 🎬 V102.0: Blink animation for AI 추천 button (Opacity 1 to 0.5) */
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+  
+  .animate-blink {
+    animation: blink 1.5s ease-in-out infinite;
+  }
+
   .line-clamp-2 {
     display: -webkit-box;
     -webkit-line-clamp: 2;

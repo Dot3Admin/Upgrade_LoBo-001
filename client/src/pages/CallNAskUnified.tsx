@@ -7039,7 +7039,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   setCharacterInputChips(prev => prev.slice(0, -1));
                 }
               }}
-              placeholder={characterInputChips.length === 0 ? "예: 트럼프와 마두로 (라이벌 관계)" : "추가 인물..."}
+              placeholder={characterInputChips.length === 0 ? "예: 트럼프와 마두로 (정적 관계)" : "추가 인물..."}
               className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
               data-testid="input-character"
             />
@@ -7239,27 +7239,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         );
       })()}
       
-      {/* 🎯 Auto-Provoker: HOME 모드 손든 아이콘 (트렌딩 질문 잡기) */}
-      {!isFollowUp && hotKeywords.length > 0 && (
-        <button
-          type="button"
-          onClick={handleHandButtonClick}
-          disabled={!currentHotKeyword}
-          className={`flex-shrink-0 w-12 h-12 flex items-center justify-center rounded-md border-2 
-            ${isHandAnimating ? 'scale-90 border-amber-400 bg-amber-900/30' : 'border-amber-500/30 bg-gradient-to-br from-amber-500/20 to-orange-500/20'}
-            hover:bg-amber-500/30 hover:border-amber-400/50 hover:drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]
-            active:scale-95
-            transition-all duration-100 ease-in-out
-            disabled:opacity-50 disabled:cursor-not-allowed`}
-          data-testid="button-auto-provoker-hand"
-          aria-label="트렌딩 질문 입력하기"
-          title="현재 보이는 질문 입력하기"
-        >
-          <PixelHand className={`w-10 h-10 ${!isHandAnimating && currentHotKeyword ? 'animate-[wiggle_1s_ease-in-out_infinite]' : ''}`} />
-        </button>
-      )}
+      {/* 🎬 V102.0: Hot-Topic 버튼 제거됨 */}
       
-      {/* 입력창 래퍼 - Auto-Provoker 고스트 텍스트 지원 */}
+      {/* 입력창 래퍼 */}
       <div className="relative flex-1 flex items-end">
         <textarea
           ref={mainInputRef}
@@ -7285,8 +7267,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             isFollowUp 
               ? (countryConfig.languageCode === 'ko' ? '👈 칩을 탭해서 인사이트 얻기' : '👈 Tap for insights')
               : (countryConfig.languageCode === 'ko' 
-                  ? '어떤 사건이나 상황에서 대화가 시작될까요?' 
-                  : 'What event or situation starts the conversation?')
+                  ? '연출하고 싶은 핵심 상황을 입력하세요 (예: 비밀 회동)' 
+                  : 'Enter the key scenario you want to direct (e.g., secret meeting)')
           }
           rows={1}
           className="w-full py-3 px-3 text-base sm:text-base text-[13px] font-mono bg-slate-800 border border-slate-700 rounded-md text-slate-100 placeholder:text-slate-500 placeholder:whitespace-nowrap placeholder:tracking-tight focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 focus:outline-none resize-none"
@@ -7843,7 +7825,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-medium text-cyan-400">📍 시나리오 설정</h3>
                       <div className="flex items-center gap-2">
-                        {/* 🎬 V101.0: AI 추천 버튼 with Blinking Animation */}
+                        {/* 🎬 V102.0: AI 추천 버튼 with CSS Keyframe Blinking (Opacity 1→0.5) */}
                         <button
                           type="button"
                           onClick={requestScenarioAutoRecommend}
@@ -7851,9 +7833,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg transition-all ${
                             scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
                               ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
-                              : 'bg-gradient-to-r from-purple-600/40 to-pink-600/40 text-purple-300 hover:from-purple-600/60 hover:to-pink-600/60 border border-purple-500/50 shadow-lg shadow-purple-500/20 animate-pulse'
+                              : 'bg-gradient-to-r from-purple-600/40 to-pink-600/40 text-purple-300 hover:from-purple-600/60 hover:to-pink-600/60 border border-purple-500/50 shadow-lg shadow-purple-500/20 animate-blink'
                           }`}
-                          data-testid="button-scenario-auto-recommend-v100"
+                          data-testid="button-scenario-auto-recommend-v102"
                         >
                           {isScenarioFieldsLoading ? (
                             <>
@@ -7864,7 +7846,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             <span>⏱️ {formatCooldown(scenarioAutoRecommendCooldown)}</span>
                           ) : (
                             <>
-                              <Sparkles className="w-3.5 h-3.5 animate-bounce" />
+                              <Sparkles className="w-3.5 h-3.5" />
                               <span className="font-medium">AI 추천</span>
                             </>
                           )}
@@ -7945,28 +7927,51 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       />
                     </div>
                     
-                    {/* Start Directing 버튼 */}
-                    <button
-                      onClick={() => {
-                        // 🎬 V100.0: 시나리오 시작 로직 - scenarioFields + characterInputChips + selectedGenre 통합
-                        const genreLabel = selectedGenre === 'fanfic' ? '팬픽' : selectedGenre === 'comedy' ? '코미디' : selectedGenre === 'debate' ? '끝장토론' : '다큐멘터리';
-                        const topic = messageInput.trim() || `${characterInputChips.join(' vs ')} ${genreLabel}`;
-                        
-                        // scenarioContext 포함하여 submitQuestion 호출
-                        submitQuestion(topic, false, characterInputChips[0]);
-                        setShowScenarioSettings(false);
-                      }}
-                      disabled={isScenarioFieldsLoading}
-                      className="w-full py-3 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                      data-testid="button-start-directing"
-                    >
-                      {isScenarioFieldsLoading ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Sparkles className="w-4 h-4" />
-                      )}
-                      Start Directing
-                    </button>
+                    {/* 🎬 V102.0: Start Directing 버튼 - 모든 필드 입력 시에만 활성화 */}
+                    {(() => {
+                      const isAllFieldsFilled = 
+                        scenarioFields.time.trim() !== '' &&
+                        scenarioFields.location.trim() !== '' &&
+                        scenarioFields.worldview.trim() !== '' &&
+                        scenarioFields.plot.trim() !== '';
+                      const isSubmitDisabled = isScenarioFieldsLoading || !isAllFieldsFilled;
+                      
+                      return (
+                        <button
+                          onClick={() => {
+                            // 🎬 V102.0: Early return guard - 모든 필드가 채워지지 않으면 실행 안 함
+                            if (!isAllFieldsFilled || isScenarioFieldsLoading) {
+                              console.log('[V102.0] Start Directing blocked - fields not filled');
+                              return;
+                            }
+                            
+                            // 시나리오 시작 로직 - 모든 필드 검증 통과
+                            const genreLabel = selectedGenre === 'fanfic' ? '팬픽' : selectedGenre === 'comedy' ? '코미디' : selectedGenre === 'debate' ? '끝장토론' : '다큐멘터리';
+                            const topic = messageInput.trim() || `${characterInputChips.join(' vs ')} ${genreLabel}`;
+                            
+                            console.log('[V102.0] Start Directing - scenarioFields:', scenarioFields);
+                            
+                            // scenarioContext 포함하여 submitQuestion 호출
+                            submitQuestion(topic, false, characterInputChips[0]);
+                            setShowScenarioSettings(false);
+                          }}
+                          disabled={isSubmitDisabled}
+                          className={`w-full py-3 text-white font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2 ${
+                            isSubmitDisabled
+                              ? 'bg-slate-700 opacity-50 cursor-not-allowed'
+                              : 'bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 ring-2 ring-emerald-400/50 shadow-lg shadow-emerald-500/30'
+                          }`}
+                          data-testid="button-start-directing"
+                        >
+                          {isScenarioFieldsLoading ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Sparkles className="w-4 h-4" />
+                          )}
+                          {isAllFieldsFilled ? 'Start Directing' : '모든 필드를 입력하세요'}
+                        </button>
+                      );
+                    })()}
                   </div>
                 )}
               </div>
