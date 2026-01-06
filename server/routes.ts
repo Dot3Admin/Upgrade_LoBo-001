@@ -31,7 +31,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema } from '@shared/schema';
 import { db } from './db';
 import { eq, and, desc, sql, gte, lt, isNotNull, like } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
@@ -16518,6 +16518,106 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     } catch (error: any) {
       console.error('[❌ FORK] 세션 Fork 실패:', error);
       res.status(500).json({ message: '세션 Fork 중 오류가 발생했습니다.' });
+    }
+  });
+
+  // ============================================================
+  // 🎬 V95.0: Cinematic Share & Public Playback Engine
+  // ============================================================
+  
+  // POST /api/share - 대화 스냅샷 저장 및 공유 링크 생성
+  app.post('/api/share', async (req, res) => {
+    try {
+      const { embedCode, groupChatId, title, messages, speakerChips, metadata, createdBy } = req.body;
+      
+      console.log('[🎬 SHARE] 스냅샷 저장 요청:', { 
+        embedCode, 
+        groupChatId, 
+        messageCount: messages?.length,
+        speakerCount: speakerChips?.length 
+      });
+      
+      if (!messages || !Array.isArray(messages) || messages.length === 0) {
+        return res.status(400).json({ message: '메시지가 필요합니다.' });
+      }
+      
+      // UUID 기반 고유 공유 ID 생성
+      const shareId = crypto.randomUUID();
+      
+      // 스냅샷 저장
+      const [snapshot] = await db.insert(shareSnapshots).values({
+        shareId,
+        embedCode: embedCode || null,
+        groupChatId: groupChatId || null,
+        title: title || 'SUMMON 대화',
+        messages: messages,
+        speakerChips: speakerChips || [],
+        metadata: metadata || {},
+        createdBy: createdBy || 'anonymous',
+      }).returning();
+      
+      console.log('[✅ SHARE] 스냅샷 저장 완료:', { shareId, id: snapshot.id });
+      
+      res.json({
+        success: true,
+        shareId,
+        shareUrl: `/share/${shareId}`,
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ SHARE] 스냅샷 저장 실패:', error);
+      res.status(500).json({ message: '스냅샷 저장 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // GET /api/share/:shareId - 공유된 스냅샷 조회 (공개 엔드포인트)
+  app.get('/api/share/:shareId', async (req, res) => {
+    try {
+      const { shareId } = req.params;
+      
+      console.log('[🎬 SHARE] 스냅샷 조회 요청:', { shareId });
+      
+      // 스냅샷 조회
+      const [snapshot] = await db
+        .select()
+        .from(shareSnapshots)
+        .where(eq(shareSnapshots.shareId, shareId))
+        .limit(1);
+      
+      if (!snapshot) {
+        return res.status(404).json({ message: '공유된 대화를 찾을 수 없습니다.' });
+      }
+      
+      // 만료 체크
+      if (snapshot.expiresAt && new Date(snapshot.expiresAt) < new Date()) {
+        return res.status(410).json({ message: '공유 링크가 만료되었습니다.' });
+      }
+      
+      // 조회수 증가
+      await db
+        .update(shareSnapshots)
+        .set({ viewCount: (snapshot.viewCount || 0) + 1 })
+        .where(eq(shareSnapshots.id, snapshot.id));
+      
+      console.log('[✅ SHARE] 스냅샷 조회 완료:', { 
+        shareId, 
+        messageCount: (snapshot.messages as any[])?.length,
+        viewCount: (snapshot.viewCount || 0) + 1 
+      });
+      
+      res.json({
+        shareId: snapshot.shareId,
+        title: snapshot.title,
+        messages: snapshot.messages,
+        speakerChips: snapshot.speakerChips,
+        metadata: snapshot.metadata,
+        viewCount: (snapshot.viewCount || 0) + 1,
+        createdAt: snapshot.createdAt,
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ SHARE] 스냅샷 조회 실패:', error);
+      res.status(500).json({ message: '스냅샷 조회 중 오류가 발생했습니다.' });
     }
   });
   
