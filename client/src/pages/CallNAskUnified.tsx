@@ -3270,7 +3270,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [
     characterInputChips, directorsNoteFields, lastScenarioSettingsHash, getSettingsHash,
-    displayedMessages.length, currentSceneNumber, groupChatId, submitQuestion
+    displayedMessages.length, currentSceneNumber, groupChatId
+    // Note: submitQuestion is intentionally omitted - defined later in component
   ]);
   
   // 🎬 V115.2: Director's Note 열 때 현재 설정으로 초기화
