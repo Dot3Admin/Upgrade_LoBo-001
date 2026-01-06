@@ -3473,14 +3473,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }, [displayedMessages, watchModeTurns]);
   
   // 🎬 V94.0: Director Mode - 캐스케이드 위치 변경
-  const applyCascadePositionChange = useCallback((scope: 'current' | 'global', messageId: number, originalName: string, newPosition: 'left' | 'right') => {
+  const applyCascadePositionChange = useCallback((scope: 'current' | 'global' | 'forward', messageId: number, originalName: string, newPosition: 'left' | 'right') => {
     setDirectorEditedMessages(prev => {
       const newEdits = { ...prev };
       
       if (scope === 'current') {
         newEdits[messageId] = { ...newEdits[messageId], position: newPosition };
       } else {
-        // 🎬 V94.8: 정규화 함수 - 괄호 내용 제거 + 공백 정리
+        // 🎬 V94.9: 정규화 함수 - 괄호 내용 제거 + 공백 정리
         const normalizeName = (name: string): string => {
           const { displayName } = parseCharacterForAvatar(name);
           return displayName.trim().toLowerCase();
@@ -3488,8 +3488,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         
         const normalizedOriginal = normalizeName(originalName);
         
-        // global: 같은 화자의 모든 메시지 위치 변경 (displayedMessages)
-        displayedMessages.forEach(msg => {
+        // 🎬 V94.9: displayedMessages + watchModeTurns 통합 처리 (forward 지원)
+        const displayedTargetIndex = displayedMessages.findIndex(m => m.id === messageId);
+        const watchTargetIndex = watchModeTurns.findIndex((_, idx) => -(idx + 1000) === messageId);
+        const targetIndex = displayedTargetIndex >= 0 
+          ? displayedTargetIndex 
+          : displayedMessages.length + (watchTargetIndex >= 0 ? watchTargetIndex : 0);
+        
+        // displayedMessages 처리
+        displayedMessages.forEach((msg, idx) => {
           const msgName = msg.agentName || msg.senderName || '';
           const verdictName = extractCharacterNameFromMessage(msg.content);
           
@@ -3509,11 +3516,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           const isMatch = isDirectMatch || isVerdictMatch;
           
           if (isMatch) {
-            newEdits[msg.id] = { ...newEdits[msg.id], position: newPosition };
+            if (scope === 'global' || (scope === 'forward' && idx >= targetIndex)) {
+              newEdits[msg.id] = { ...newEdits[msg.id], position: newPosition };
+            }
           }
         });
         
-        // 🎬 V94.8: watchModeTurns 처리 (음수 ID 사용)
+        // 🎬 V94.9: watchModeTurns 처리 (음수 ID 사용)
         watchModeTurns.forEach((turn, idx) => {
           const watchId = -(idx + 1000);
           const turnName = turn.speakerLabel || '';
@@ -3526,7 +3535,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           );
           
           if (isMatch) {
-            newEdits[watchId] = { ...newEdits[watchId], position: newPosition };
+            const combinedIdx = displayedMessages.length + idx;
+            if (scope === 'global' || (scope === 'forward' && combinedIdx >= targetIndex)) {
+              newEdits[watchId] = { ...newEdits[watchId], position: newPosition };
+            }
           }
         });
       }
@@ -7187,12 +7199,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <div className="text-xs text-slate-400">현재 말풍선만 위치 변경</div>
                   </button>
                   <button
+                    onClick={() => cascadeDialog && applyCascadePositionChange('forward', cascadeDialog.messageId, cascadeDialog.originalName!, cascadeDialog.newPosition!)}
+                    className="w-full py-3 px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-left transition-colors"
+                    data-testid="button-cascade-position-forward"
+                  >
+                    <div className="font-medium text-white">이후 발언 전체</div>
+                    <div className="text-xs text-slate-400">이 시점부터 이후 모든 동일 화자 위치 변경</div>
+                  </button>
+                  <button
                     onClick={() => cascadeDialog && applyCascadePositionChange('global', cascadeDialog.messageId, cascadeDialog.originalName!, cascadeDialog.newPosition!)}
                     className="w-full py-3 px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-left transition-colors"
                     data-testid="button-cascade-position-global"
                   >
-                    <div className="font-medium text-white">같은 화자 전체</div>
-                    <div className="text-xs text-slate-400">이 화자의 모든 말풍선 위치 일괄 변경</div>
+                    <div className="font-medium text-white">전체 대화</div>
+                    <div className="text-xs text-slate-400">세션 내 모든 동일 화자 위치 일괄 변경</div>
                   </button>
                 </div>
               </>
