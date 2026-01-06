@@ -2528,6 +2528,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [scenarioAutoRecommendCooldown, setScenarioAutoRecommendCooldown] = useState(0); // 남은 초
   const scenarioCooldownTimerRef = useRef<NodeJS.Timeout | null>(null);
   
+  // 🎬 V108.0: Episodic Storytelling & Context Bridge
+  const SCENE_TURN_THRESHOLD = 12; // Scene 종료 기준 턴 수 (10-15턴 중간값)
+  const [currentSceneNumber, setCurrentSceneNumber] = useState(1); // 현재 Scene 번호
+  const [turnsInCurrentScene, setTurnsInCurrentScene] = useState(0); // 현재 Scene의 턴 수
+  const [showSceneTransition, setShowSceneTransition] = useState(false); // Scene 전환 UI 표시
+  const [sceneHistory, setSceneHistory] = useState<Array<{
+    sceneNumber: number;
+    summary: string; // LLM이 생성한 Scene 요약
+    keyConflict: string; // 핵심 갈등
+    characterRelations: string; // 인물 관계
+    cliffhanger: string; // Scene 종료 시 클리프행어
+    settings: { time: string; location: string; worldview: string; plot: string; };
+    messageStartIndex: number; // 해당 Scene의 시작 메시지 인덱스
+    messageEndIndex: number; // 해당 Scene의 종료 메시지 인덱스
+  }>>([]); // Scene 히스토리
+  const [pendingSceneSummary, setPendingSceneSummary] = useState<string | null>(null); // 생성 중인 Scene 요약
+  const [isGeneratingSceneSummary, setIsGeneratingSceneSummary] = useState(false);
+  
   // 🎬 V94.0: Director Mode 진입 시 Watch Mode 취소 (기존 메시지는 유지)
   useEffect(() => {
     if (isDirectorMode && groupChatId) {
@@ -2919,6 +2937,103 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       source: 'FALLBACK',
     });
   }, [viewMode, displayedMessages, perspectivesByMessage, provokerQueue, provokerIndex]);
+  
+  // 🎬 V108.0: Scene Turn Detection - 메시지 수 기반 Scene 전환 감지
+  useEffect(() => {
+    if (viewMode !== 'CHAT') return;
+    
+    // AI 응답 메시지만 카운트 (사용자 메시지 제외)
+    const aiMessages = displayedMessages.filter(m => m.agentId !== null);
+    const turnsThisScene = aiMessages.length - (sceneHistory.length > 0 
+      ? sceneHistory[sceneHistory.length - 1].messageEndIndex 
+      : 0);
+    
+    setTurnsInCurrentScene(turnsThisScene);
+    
+    // Scene 전환 트리거: threshold 도달 + 아직 전환 UI 미표시 + 요약 생성 중 아님
+    if (turnsThisScene >= SCENE_TURN_THRESHOLD && !showSceneTransition && !isGeneratingSceneSummary && !isWaitingForResponse) {
+      console.log(`[🎬 V108.0] Scene ${currentSceneNumber} reached ${turnsThisScene} turns - triggering transition`);
+      handleSceneComplete();
+    }
+  }, [displayedMessages.length, viewMode, showSceneTransition, isGeneratingSceneSummary, isWaitingForResponse]);
+  
+  // 🎬 V108.0: Scene 완료 처리 - Cliffhanger + Summary 생성
+  const handleSceneComplete = useCallback(async () => {
+    if (isGeneratingSceneSummary) return;
+    
+    setIsGeneratingSceneSummary(true);
+    
+    try {
+      // 현재 Scene의 메시지들 수집
+      const startIdx = sceneHistory.length > 0 
+        ? sceneHistory[sceneHistory.length - 1].messageEndIndex 
+        : 0;
+      const sceneMessages = displayedMessages.slice(startIdx);
+      
+      // Scene 요약 API 호출
+      const response = await fetch('/api/scene/summarize', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(guestToken ? { 'Authorization': `Bearer ${guestToken}` } : {})
+        },
+        body: JSON.stringify({
+          sceneNumber: currentSceneNumber,
+          messages: sceneMessages.map(m => ({
+            speaker: m.agentName || 'Unknown',
+            content: m.content?.slice(0, 500)
+          })),
+          currentSettings: scenarioFields,
+          genre: selectedGenre,
+          topic
+        })
+      });
+      
+      if (response.ok) {
+        const summary = await response.json();
+        setPendingSceneSummary(summary.cliffhanger || '이야기는 계속됩니다...');
+        setShowSceneTransition(true);
+        console.log(`[🎬 V108.0] Scene ${currentSceneNumber} summary generated:`, summary);
+      } else {
+        // Fallback cliffhanger
+        setPendingSceneSummary('긴장감 속에서 이야기는 새로운 국면으로 접어든다...');
+        setShowSceneTransition(true);
+      }
+    } catch (error) {
+      console.error('[🎬 V108.0] Scene summary error:', error);
+      setPendingSceneSummary('이야기는 계속됩니다...');
+      setShowSceneTransition(true);
+    } finally {
+      setIsGeneratingSceneSummary(false);
+    }
+  }, [currentSceneNumber, displayedMessages, sceneHistory, scenarioFields, selectedGenre, topic, guestToken, isGeneratingSceneSummary]);
+  
+  // 🎬 V108.0: 다음 Scene 시작 (Infinite Append)
+  const handleStartNextScene = useCallback(() => {
+    // 현재 Scene을 히스토리에 저장
+    const startIdx = sceneHistory.length > 0 
+      ? sceneHistory[sceneHistory.length - 1].messageEndIndex 
+      : 0;
+    
+    setSceneHistory(prev => [...prev, {
+      sceneNumber: currentSceneNumber,
+      summary: pendingSceneSummary || '',
+      keyConflict: '', // Will be populated by API
+      characterRelations: '',
+      cliffhanger: pendingSceneSummary || '',
+      settings: { ...scenarioFields },
+      messageStartIndex: startIdx,
+      messageEndIndex: displayedMessages.length
+    }]);
+    
+    // 다음 Scene으로 전환
+    setCurrentSceneNumber(prev => prev + 1);
+    setTurnsInCurrentScene(0);
+    setShowSceneTransition(false);
+    setPendingSceneSummary(null);
+    
+    console.log(`[🎬 V108.0] Starting Scene ${currentSceneNumber + 1}`);
+  }, [currentSceneNumber, sceneHistory, scenarioFields, displayedMessages.length, pendingSceneSummary]);
   
   const handleProvokerShuffle = useCallback(() => {
     if (!suggestedQuestion) return;
@@ -10049,6 +10164,87 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           )}
           
           {/* 🎯 V55.2: 스피커 칩 가로 스크롤 리스트 완전 제거됨 - 하단 관점목록 버튼으로 대체 */}
+
+          {/* 🎬 V108.0: Scene Transition UI - Cliffhanger + Setting Pivot */}
+          {showSceneTransition && (
+            <div className="mx-3 mb-4 bg-gradient-to-br from-slate-800 via-purple-900/30 to-slate-800 border border-purple-500/40 rounded-2xl p-4 shadow-xl animate-in fade-in slide-in-from-bottom-4 duration-500">
+              {/* Scene 완료 헤더 */}
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-2xl">🎬</span>
+                  <span className="text-sm font-bold text-purple-300">Scene {currentSceneNumber} 완료</span>
+                </div>
+                <span className="text-xs text-slate-400">
+                  {turnsInCurrentScene} turns
+                </span>
+              </div>
+              
+              {/* Cliffhanger */}
+              <div className="bg-black/30 rounded-xl p-3 mb-4 border border-slate-700">
+                <p className="text-white italic text-sm leading-relaxed">
+                  "{pendingSceneSummary || '이야기는 계속됩니다...'}"
+                </p>
+              </div>
+              
+              {/* Setting Pivot - TIME/LOCATION/PLOT 수정 가능 */}
+              <div className="space-y-2 mb-4">
+                <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
+                  <RefreshCw className="w-3 h-3" />
+                  <span>다음 Scene 설정 변경 (선택사항)</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={scenarioFields.time}
+                    onChange={(e) => setScenarioFields(prev => ({ ...prev, time: e.target.value }))}
+                    placeholder="🕐 시간"
+                    className="w-full px-3 py-2 bg-slate-800/80 border border-slate-600 rounded-lg text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+                    data-testid="input-scene-pivot-time"
+                  />
+                  <input
+                    type="text"
+                    value={scenarioFields.location}
+                    onChange={(e) => setScenarioFields(prev => ({ ...prev, location: e.target.value }))}
+                    placeholder="📍 장소"
+                    className="w-full px-3 py-2 bg-slate-800/80 border border-slate-600 rounded-lg text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+                    data-testid="input-scene-pivot-location"
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={scenarioFields.plot}
+                  onChange={(e) => setScenarioFields(prev => ({ ...prev, plot: e.target.value }))}
+                  placeholder="📖 새로운 플롯 방향"
+                  className="w-full px-3 py-2 bg-slate-800/80 border border-slate-600 rounded-lg text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+                  data-testid="input-scene-pivot-plot"
+                />
+              </div>
+              
+              {/* 다음 Scene 시작 버튼 */}
+              <button
+                onClick={handleStartNextScene}
+                className="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold rounded-xl transition-all shadow-lg hover:shadow-purple-500/30 flex items-center justify-center gap-2"
+                data-testid="button-start-next-scene"
+              >
+                <Play className="w-4 h-4" />
+                Scene {currentSceneNumber + 1} 시작하기
+              </button>
+            </div>
+          )}
+          
+          {/* 🎬 V108.0: Scene 진행 표시 (상단 인디케이터) */}
+          {viewMode === 'CHAT' && currentSceneNumber > 0 && !showSceneTransition && displayedMessages.length > 0 && (
+            <div className="flex justify-center mb-2">
+              <div className="flex items-center gap-2 px-3 py-1 bg-slate-800/60 border border-slate-700 rounded-full text-xs">
+                <span className="text-purple-400 font-medium">Scene {currentSceneNumber}</span>
+                <div className="w-px h-3 bg-slate-600" />
+                <span className="text-slate-400">{turnsInCurrentScene}/{SCENE_TURN_THRESHOLD} turns</span>
+                {turnsInCurrentScene >= SCENE_TURN_THRESHOLD - 2 && !isGeneratingSceneSummary && (
+                  <span className="text-amber-400 animate-pulse">곧 전환</span>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* 🎯 V59.0: 하단 액션 바 - Ask + SUMMON (편집 모드에서는 숨김) */}
           {viewMode === 'CHAT' && lastMessage && !isDirectorMode && (

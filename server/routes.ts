@@ -7728,6 +7728,137 @@ JSON 형식으로 응답해주세요:
       });
     }
   });
+  
+  // 🎬 V108.0: Scene Summarization API - Episodic Storytelling
+  // Scene 종료 시 요약, 클리프행어, 인물 관계 추출
+  app.post('/api/scene/summarize', async (req: any, res) => {
+    try {
+      const { sceneNumber, messages, currentSettings, genre, topic, previousSceneSummary } = req.body;
+      
+      console.log(`[🎬 V108.0] Scene ${sceneNumber} summarization request:`, { 
+        messageCount: messages?.length, 
+        genre,
+        topic: topic?.substring(0, 30)
+      });
+      
+      if (!messages?.length) {
+        return res.status(400).json({ message: "No messages to summarize" });
+      }
+      
+      // 대화 내용 정리
+      const dialogueText = messages.map((m: any) => `${m.speaker}: ${m.content}`).join('\n');
+      
+      const prompt = `당신은 숙련된 **TV 드라마 시나리오 작가**입니다. 
+
+다음 대화를 분석하여 에피소드 요약을 작성하세요.
+
+[현재 Scene 정보]
+Scene 번호: ${sceneNumber}
+장르: ${genre || '일반'}
+주제: ${topic || '자유 대화'}
+배경 설정:
+- 시간: ${currentSettings?.time || '미정'}
+- 장소: ${currentSettings?.location || '미정'}
+- 세계관: ${currentSettings?.worldview || '미정'}
+- 플롯: ${currentSettings?.plot || '미정'}
+
+${previousSceneSummary ? `[이전 Scene 요약]\n${previousSceneSummary}\n` : ''}
+
+[대화 내용]
+${dialogueText.slice(0, 3000)}
+
+다음 항목을 JSON 형식으로 작성해주세요:
+
+{
+  "summary": "이번 Scene에서 일어난 일을 2-3문장으로 요약",
+  "keyConflict": "이번 Scene의 핵심 갈등을 한 문장으로",
+  "characterRelations": "인물 간 관계 변화나 감정을 한 문장으로",
+  "cliffhanger": "다음 Scene이 궁금해지는 클리프행어 문장 (예: '그때, 예상치 못한 인물이 등장했다...')"
+}
+
+⚠️ cliffhanger는 반드시 "..."로 끝나며, 독자가 다음 장면을 보고 싶어지도록 긴장감 있게 작성하세요.`;
+
+      // Gemini API 호출
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const result = await model.generateContent(prompt);
+      const responseText = result.response.text();
+      
+      // JSON 추출
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('Failed to parse scene summary');
+      }
+      
+      const summaryData = JSON.parse(jsonMatch[0]);
+      
+      console.log(`[🎬 V108.0] Scene ${sceneNumber} summary generated:`, {
+        cliffhanger: summaryData.cliffhanger?.substring(0, 50)
+      });
+      
+      res.json(summaryData);
+    } catch (error: any) {
+      console.error("[🎬 V108.0] Scene summarization error:", error);
+      // Fallback 응답
+      res.json({
+        summary: `Scene ${req.body.sceneNumber || 1} 완료`,
+        keyConflict: "갈등이 고조되는 중",
+        characterRelations: "인물들 사이의 긴장감이 느껴진다",
+        cliffhanger: "하지만 이야기는 여기서 끝나지 않는다..."
+      });
+    }
+  });
+  
+  // 🎬 V108.0: Context Carry-over API - 이전 Scene 배경 지식 생성
+  app.post('/api/scene/context', async (req: any, res) => {
+    try {
+      const { sceneHistory, newSettings } = req.body;
+      
+      if (!sceneHistory?.length) {
+        return res.json({ contextBridge: '' });
+      }
+      
+      // 이전 Scene들의 핵심 정보 수집
+      const lastScene = sceneHistory[sceneHistory.length - 1];
+      const recentScenes = sceneHistory.slice(-3); // 최근 3개 Scene만 참조
+      
+      const contextSummary = recentScenes.map((s: any) => 
+        `Scene ${s.sceneNumber}: ${s.summary} (핵심갈등: ${s.keyConflict})`
+      ).join('\n');
+      
+      const prompt = `당신은 시나리오 연결 전문가입니다.
+
+[이전 Scene 요약]
+${contextSummary}
+
+[마지막 Scene 클리프행어]
+${lastScene.cliffhanger}
+
+[새로운 Scene 설정]
+- 시간: ${newSettings?.time || '이전과 동일'}
+- 장소: ${newSettings?.location || '이전과 동일'}
+- 플롯: ${newSettings?.plot || '자연스럽게 이어감'}
+
+이전 이야기와 자연스럽게 연결되도록 새 Scene의 도입부 배경 지식을 2-3문장으로 작성하세요.
+인물들의 심리 상태, 갈등의 연속성, 시공간 전환을 자연스럽게 연결해주세요.`;
+
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const result = await model.generateContent(prompt);
+      const contextBridge = result.response.text();
+      
+      console.log(`[🎬 V108.0] Context bridge generated for Scene ${sceneHistory.length + 1}`);
+      
+      res.json({ contextBridge });
+    } catch (error: any) {
+      console.error("[🎬 V108.0] Context bridge error:", error);
+      res.json({ contextBridge: '' });
+    }
+  });
 
   // 🎬 VERDICT 시나리오 생성 API - 질문 우선 방식
   // 질문을 분석하여 메인 인물을 추출하고, 다양한 관점의 시나리오를 생성
