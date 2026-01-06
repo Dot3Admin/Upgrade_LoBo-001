@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from "@/components/ui/drawer";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle, Edit3, Trash2, ArrowLeftRight, Save } from "lucide-react";
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
 import { DeepDivePanel } from "@/components/DeepDivePanel";
@@ -2495,6 +2495,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [showDisclaimerSheet, setShowDisclaimerSheet] = useState(false); // 통합 고지 Bottom Sheet
   const [showPerspectivesOverlay, setShowPerspectivesOverlay] = useState(false); // 관점 오버레이 (모바일)
   const autoProvokerAnimationRef = useRef<NodeJS.Timeout | null>(null);
+  
+  // 🎬 V94.0: Director Mode - 편집 모드 상태
+  const [isDirectorMode, setIsDirectorMode] = useState(false); // 편집 모드 활성화 여부
+  const [directorEditedMessages, setDirectorEditedMessages] = useState<Record<number, {
+    content?: string;
+    senderName?: string;
+    position?: 'left' | 'right';
+    deleted?: boolean;
+  }>>({}); // 편집된 메시지 내용
+  const [originalMessagesSnapshot, setOriginalMessagesSnapshot] = useState<Message[]>([]); // 취소 시 복원용 원본
+  
+  // 🎬 V94.0: Director Mode - 이름/위치 변경 캐스케이드 다이얼로그
+  const [cascadeDialog, setCascadeDialog] = useState<{
+    type: 'name' | 'position';
+    messageId: number;
+    originalName?: string;
+    newName?: string;
+    newPosition?: 'left' | 'right';
+  } | null>(null);
   const mainInputRef = useRef<HTMLTextAreaElement>(null);
   const replyInputRef = useRef<HTMLTextAreaElement>(null); // 🎯 Step 208: 전용 reply textarea ref
   
@@ -3246,6 +3265,155 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     handleGoHome();
     console.log(`[🛡️ V62.1 BLOCK E] Recovery complete via handleGoHome after max retries`);
   };
+  
+  // 🎬 V94.0: Director Mode - 편집 모드 진입
+  const enterDirectorMode = useCallback(() => {
+    if (displayedMessages.length === 0) {
+      toast({
+        title: "편집할 메시지가 없습니다",
+        description: "먼저 대화를 시작해주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setOriginalMessagesSnapshot([...displayedMessages]);
+    setDirectorEditedMessages({});
+    setIsDirectorMode(true);
+    console.log('[🎬 V94.0] Director Mode: Entered');
+  }, [displayedMessages, toast]);
+  
+  // 🎬 V94.0: Director Mode - 편집 모드 취소
+  const cancelDirectorMode = useCallback(() => {
+    setDirectorEditedMessages({});
+    setIsDirectorMode(false);
+    setCascadeDialog(null);
+    console.log('[🎬 V94.0] Director Mode: Cancelled');
+  }, []);
+  
+  // 🎬 V94.0: Director Mode - 메시지 편집 저장
+  const saveDirectorEdits = useCallback(async () => {
+    const editCount = Object.keys(directorEditedMessages).length;
+    if (editCount === 0) {
+      setIsDirectorMode(false);
+      return;
+    }
+    
+    try {
+      // 서버에 편집 내용 전송
+      const response = await fetch(`/api/embed/${embedCode}/messages/director-edit`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          edits: directorEditedMessages,
+          groupChatId: groupChatIdRef.current,
+        }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to save edits');
+      }
+      
+      // 로컬 상태 업데이트
+      setDisplayedMessages(prev => {
+        const updated = prev.map(msg => {
+          const edit = directorEditedMessages[msg.id];
+          if (!edit) return msg;
+          if (edit.deleted) return null;
+          return {
+            ...msg,
+            content: edit.content ?? msg.content,
+            senderName: edit.senderName ?? msg.senderName,
+            agentName: edit.senderName ?? msg.agentName,
+          };
+        }).filter((msg): msg is Message => msg !== null);
+        return updated;
+      });
+      
+      toast({
+        title: "저장 완료",
+        description: `${editCount}개의 변경사항이 저장되었습니다.`,
+      });
+      
+      setDirectorEditedMessages({});
+      setIsDirectorMode(false);
+      console.log('[🎬 V94.0] Director Mode: Saved', editCount, 'edits');
+    } catch (error) {
+      console.error('[🎬 V94.0] Director Mode save error:', error);
+      toast({
+        title: "저장 실패",
+        description: "변경사항을 저장하는 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    }
+  }, [directorEditedMessages, embedCode, toast]);
+  
+  // 🎬 V94.0: Director Mode - 개별 메시지 편집
+  const updateDirectorEdit = useCallback((messageId: number, update: {
+    content?: string;
+    senderName?: string;
+    position?: 'left' | 'right';
+    deleted?: boolean;
+  }) => {
+    setDirectorEditedMessages(prev => ({
+      ...prev,
+      [messageId]: {
+        ...prev[messageId],
+        ...update,
+      },
+    }));
+  }, []);
+  
+  // 🎬 V94.0: Director Mode - 캐스케이드 이름 변경
+  const applyCascadeNameChange = useCallback((scope: 'current' | 'global' | 'forward', messageId: number, originalName: string, newName: string) => {
+    setDirectorEditedMessages(prev => {
+      const newEdits = { ...prev };
+      
+      if (scope === 'current') {
+        // 현재 메시지만 변경
+        newEdits[messageId] = { ...newEdits[messageId], senderName: newName };
+      } else {
+        // global 또는 forward: 여러 메시지 변경
+        const targetIndex = displayedMessages.findIndex(m => m.id === messageId);
+        displayedMessages.forEach((msg, idx) => {
+          const msgName = msg.agentName || msg.senderName || '';
+          const isMatch = msgName === originalName || msgName.startsWith(originalName + ' ') || msgName.includes('(' + originalName + ')');
+          
+          if (isMatch) {
+            if (scope === 'global' || (scope === 'forward' && idx >= targetIndex)) {
+              newEdits[msg.id] = { ...newEdits[msg.id], senderName: newName };
+            }
+          }
+        });
+      }
+      
+      return newEdits;
+    });
+    setCascadeDialog(null);
+  }, [displayedMessages]);
+  
+  // 🎬 V94.0: Director Mode - 캐스케이드 위치 변경
+  const applyCascadePositionChange = useCallback((scope: 'current' | 'global', messageId: number, originalName: string, newPosition: 'left' | 'right') => {
+    setDirectorEditedMessages(prev => {
+      const newEdits = { ...prev };
+      
+      if (scope === 'current') {
+        newEdits[messageId] = { ...newEdits[messageId], position: newPosition };
+      } else {
+        // global: 같은 화자의 모든 메시지 위치 변경
+        displayedMessages.forEach(msg => {
+          const msgName = msg.agentName || msg.senderName || '';
+          const isMatch = msgName === originalName || msgName.startsWith(originalName + ' ') || msgName.includes('(' + originalName + ')');
+          
+          if (isMatch) {
+            newEdits[msg.id] = { ...newEdits[msg.id], position: newPosition };
+          }
+        });
+      }
+      
+      return newEdits;
+    });
+    setCascadeDialog(null);
+  }, [displayedMessages]);
   
   // ❤️ 좋아요 토글 함수 (낙관적 업데이트 + +1 애니메이션)
   const toggleMessageLike = async (messageId: number, agentName: string | null) => {
@@ -6842,6 +7010,83 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       {/* 🎭 Onboarding Modal - First-time visitor welcome */}
       <OnboardingModal />
       
+      {/* 🎬 V94.0: Director Mode - 캐스케이드 옵션 다이얼로그 */}
+      <Dialog open={cascadeDialog !== null} onOpenChange={(open) => !open && setCascadeDialog(null)}>
+        <DialogContent className="bg-slate-900 border-slate-700 max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-white">
+              {cascadeDialog?.type === 'name' ? '이름 변경 범위 선택' : '위치 변경 범위 선택'}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 pt-2">
+            {cascadeDialog?.type === 'name' ? (
+              <>
+                <p className="text-sm text-slate-400">
+                  "{cascadeDialog?.originalName}" → "{cascadeDialog?.newName}"
+                </p>
+                <div className="space-y-2">
+                  <button
+                    onClick={() => cascadeDialog && applyCascadeNameChange('current', cascadeDialog.messageId, cascadeDialog.originalName!, cascadeDialog.newName!)}
+                    className="w-full py-3 px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-left transition-colors"
+                    data-testid="button-cascade-current"
+                  >
+                    <div className="font-medium text-white">이 발언만</div>
+                    <div className="text-xs text-slate-400">현재 말풍선의 이름만 변경합니다</div>
+                  </button>
+                  <button
+                    onClick={() => cascadeDialog && applyCascadeNameChange('forward', cascadeDialog.messageId, cascadeDialog.originalName!, cascadeDialog.newName!)}
+                    className="w-full py-3 px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-left transition-colors"
+                    data-testid="button-cascade-forward"
+                  >
+                    <div className="font-medium text-white">이후 발언 전체</div>
+                    <div className="text-xs text-slate-400">이 시점부터 이후 모든 동일 화자 변경</div>
+                  </button>
+                  <button
+                    onClick={() => cascadeDialog && applyCascadeNameChange('global', cascadeDialog.messageId, cascadeDialog.originalName!, cascadeDialog.newName!)}
+                    className="w-full py-3 px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-left transition-colors"
+                    data-testid="button-cascade-global"
+                  >
+                    <div className="font-medium text-white">전체 대화</div>
+                    <div className="text-xs text-slate-400">세션 내 모든 동일 화자 이름 변경</div>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-slate-400">
+                  "{cascadeDialog?.originalName}" 말풍선을 {cascadeDialog?.newPosition === 'left' ? '왼쪽' : '오른쪽'}으로 이동
+                </p>
+                <div className="space-y-2">
+                  <button
+                    onClick={() => cascadeDialog && applyCascadePositionChange('current', cascadeDialog.messageId, cascadeDialog.originalName!, cascadeDialog.newPosition!)}
+                    className="w-full py-3 px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-left transition-colors"
+                    data-testid="button-cascade-position-current"
+                  >
+                    <div className="font-medium text-white">이 발언만</div>
+                    <div className="text-xs text-slate-400">현재 말풍선만 위치 변경</div>
+                  </button>
+                  <button
+                    onClick={() => cascadeDialog && applyCascadePositionChange('global', cascadeDialog.messageId, cascadeDialog.originalName!, cascadeDialog.newPosition!)}
+                    className="w-full py-3 px-4 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-left transition-colors"
+                    data-testid="button-cascade-position-global"
+                  >
+                    <div className="font-medium text-white">같은 화자 전체</div>
+                    <div className="text-xs text-slate-400">이 화자의 모든 말풍선 위치 일괄 변경</div>
+                  </button>
+                </div>
+              </>
+            )}
+            <button
+              onClick={() => setCascadeDialog(null)}
+              className="w-full py-2 text-sm text-slate-400 hover:text-white transition-colors"
+              data-testid="button-cascade-cancel"
+            >
+              취소
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      
       <div className="h-[100dvh] grid grid-rows-[auto_1fr_auto] bg-slate-950 overflow-x-hidden">
       {/* 1. 상단 Hero 영역 - Terminal Style (고정: 스크롤 영향 없음) */}
       <div className="sticky top-0 z-50 border-b border-slate-800 bg-slate-900">
@@ -6897,66 +7142,110 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               {renderSearchInputForm(false)}
             </>
           ) : (
-            /* 채팅 화면: 홈 버튼 + 통합 고지 + 공유 버튼 */
+            /* 채팅 화면: 홈 버튼 + 통합 고지 + 편집/공유 버튼 */
             <div className="flex items-center gap-2">
-              {/* 🏠 홈 버튼 */}
-              <button
-                onClick={handleGoHome}
-                disabled={resetChatMutation.isPending}
-                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                data-testid="button-new-chat"
-              >
-                {resetChatMutation.isPending ? (
-                  <RotateCcw className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Home className="w-4 h-4" />
-                )}
-                <span className="hidden sm:inline">{t('home')}</span>
-              </button>
-              
-              {/* 🎯 Step 213: 데스크탑 전용 법적 고지 */}
-              <button
-                onClick={() => setShowDisclaimerSheet(true)}
-                className="hidden md:flex items-center text-xs text-slate-500 cursor-pointer hover:text-blue-400 transition-colors flex-1 min-w-0"
-                data-testid="button-disclaimer-desktop"
-              >
-                <span className="truncate">ⓘ SUMMON: AI-Generated Synthetic Perspectives for Research & Analysis • Click for Important Notice</span>
-              </button>
-              
-              {/* 🎯 Step 206: 통합 고지 바 (모바일) - 탭하면 Bottom Sheet 열림 */}
-              <button
-                onClick={() => setShowDisclaimerSheet(true)}
-                className="flex-1 md:hidden flex flex-col items-center justify-center px-2 py-1.5 text-xs font-medium text-slate-600 cursor-pointer hover:text-slate-500 transition-colors"
-                data-testid="button-disclaimer"
-              >
-                <span>ⓘ AI Sim • Simulated Perspectives</span>
-                <span className="text-[10px]">Tap for Details</span>
-              </button>
-              
-              {/* 📢 공유 버튼 - 오른쪽 끝 배치 */}
-              <button
-                onClick={() => {
-                  const forkUrl = `${window.location.origin}/callnask/fork/${embedCode}`;
-                  navigator.clipboard.writeText(forkUrl).then(() => {
-                    toast({
-                      title: t('share'),
-                      description: t('shareCopied'),
-                    });
-                  }).catch(() => {
-                    toast({
-                      title: t('share'),
-                      description: forkUrl,
-                      variant: "destructive",
-                    });
-                  });
-                }}
-                disabled={isWaitingForResponse}
-                className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                data-testid="button-share"
-              >
-                <Share2 className="w-4 h-4" />
-                <span className="hidden sm:inline">{t('share')}</span>
-              </button>
+              {/* 🎬 V94.0: Director Mode - 취소/저장 버튼 (편집 모드일 때) */}
+              {isDirectorMode ? (
+                <>
+                  <button
+                    onClick={cancelDirectorMode}
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
+                    data-testid="button-director-cancel"
+                  >
+                    <X className="w-4 h-4" />
+                    <span className="hidden sm:inline">취소</span>
+                  </button>
+                  
+                  {/* 편집 모드 표시 */}
+                  <div className="flex-1 flex items-center justify-center">
+                    <span className="text-sm text-amber-400 font-medium">
+                      ✏️ 편집 모드 {Object.keys(directorEditedMessages).length > 0 && `(${Object.keys(directorEditedMessages).length}개 변경)`}
+                    </span>
+                  </div>
+                  
+                  <button
+                    onClick={saveDirectorEdits}
+                    disabled={Object.keys(directorEditedMessages).length === 0}
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-white bg-green-600 border border-green-500 rounded-lg hover:bg-green-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    data-testid="button-director-save"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span className="hidden sm:inline">저장</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  {/* 🏠 홈 버튼 */}
+                  <button
+                    onClick={handleGoHome}
+                    disabled={resetChatMutation.isPending || isDirectorMode}
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    data-testid="button-new-chat"
+                  >
+                    {resetChatMutation.isPending ? (
+                      <RotateCcw className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Home className="w-4 h-4" />
+                    )}
+                    <span className="hidden sm:inline">{t('home')}</span>
+                  </button>
+                  
+                  {/* 🎯 Step 213: 데스크탑 전용 법적 고지 */}
+                  <button
+                    onClick={() => setShowDisclaimerSheet(true)}
+                    className="hidden md:flex items-center text-xs text-slate-500 cursor-pointer hover:text-blue-400 transition-colors flex-1 min-w-0"
+                    data-testid="button-disclaimer-desktop"
+                  >
+                    <span className="truncate">ⓘ SUMMON: AI-Generated Synthetic Perspectives for Research & Analysis • Click for Important Notice</span>
+                  </button>
+                  
+                  {/* 🎯 Step 206: 통합 고지 바 (모바일) - 탭하면 Bottom Sheet 열림 */}
+                  <button
+                    onClick={() => setShowDisclaimerSheet(true)}
+                    className="flex-1 md:hidden flex flex-col items-center justify-center px-2 py-1.5 text-xs font-medium text-slate-600 cursor-pointer hover:text-slate-500 transition-colors"
+                    data-testid="button-disclaimer"
+                  >
+                    <span>ⓘ AI Sim • Simulated Perspectives</span>
+                    <span className="text-[10px]">Tap for Details</span>
+                  </button>
+                  
+                  {/* 🎬 V94.0: 편집 버튼 - 공유 버튼 좌측 */}
+                  <button
+                    onClick={enterDirectorMode}
+                    disabled={isWaitingForResponse || displayedMessages.length === 0}
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-amber-400 bg-slate-800 border border-amber-700/50 rounded-lg hover:bg-amber-900/30 hover:border-amber-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    data-testid="button-director-edit"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                    <span className="hidden sm:inline">편집</span>
+                  </button>
+                  
+                  {/* 📢 공유 버튼 - 오른쪽 끝 배치 */}
+                  <button
+                    onClick={() => {
+                      const forkUrl = `${window.location.origin}/callnask/fork/${embedCode}`;
+                      navigator.clipboard.writeText(forkUrl).then(() => {
+                        toast({
+                          title: t('share'),
+                          description: t('shareCopied'),
+                        });
+                      }).catch(() => {
+                        toast({
+                          title: t('share'),
+                          description: forkUrl,
+                          variant: "destructive",
+                        });
+                      });
+                    }}
+                    disabled={isWaitingForResponse || isDirectorMode}
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    data-testid="button-share"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    <span className="hidden sm:inline">{t('share')}</span>
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -7600,6 +7889,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 return null;
               }
               
+              // 🎬 V94.0: Director Mode - 삭제된 메시지 필터링 (편집 모드가 아닐 때)
+              // 1. 로컬 편집 상태에서 삭제된 경우
+              // 2. 서버에서 이미 삭제된 경우 (metadata.directorDeleted)
+              const isLocallyDeleted = directorEditedMessages[message.id]?.deleted;
+              const isPersistedDeleted = (message as any).metadata?.directorDeleted === true;
+              if (!isDirectorMode && (isLocallyDeleted || isPersistedDeleted)) {
+                return null;
+              }
+              
               // 🎯 Stage 4: streamParser 함수 사용으로 태그 처리 통합
               const cleanedAgentName = cleanAgentName(agentNameRaw);
               
@@ -7716,7 +8014,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               // 3. 사용자가 소환한 인물 (isUserSummoned)
               // 4. 앵커 티저 (isAnchorTeaser)
               // 단, 배경 설명 메시지(isContextBriefing)는 왼쪽 정렬 유지
-              const isRightAligned = (isUser || isAnchorTeaser || isUserSelection || isUserSummoned) && !isContextBriefing;
+              // 🎬 V94.0: Director Mode - 편집된 위치 우선 적용
+              const directorPosition = directorEditedMessages[message.id]?.position;
+              const defaultAlignment = (isUser || isAnchorTeaser || isUserSelection || isUserSummoned) && !isContextBriefing;
+              const isRightAligned = directorPosition ? directorPosition === 'right' : defaultAlignment;
               
               // 사용자 질문이 앵커 티저로 교체될 경우 렌더링 건너뛰기
               if (hideUserQuestion) {
@@ -7903,7 +8204,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     {/* 🎯 Step 16v2: 긴 메시지는 의미 기반으로 2-3개 말풍선으로 분할 */}
                     {isVerdictMessage && verdictCharacterName && (() => {
                       const charColor = getCharacterColor(verdictCharacterName);
-                      const { displayName, role } = parseCharacterForAvatar(verdictCharacterName);
+                      const { displayName: parsedName, role } = parseCharacterForAvatar(verdictCharacterName);
+                      // 🎬 V94.0: Director Mode - 편집된 이름 우선 사용
+                      const displayName = directorEditedMessages[message.id]?.senderName ?? parsedName;
                       
                       // 메시지 내용 정리
                       let cleanContent = message.content;
@@ -8052,16 +8355,77 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 {/* 🎯 Step 217v3: 이름+역할 헤더 - 말풍선과 동일한 왼쪽 가이드 */}
                                 {chunkIndex === 0 && (
                                   <div className="flex items-baseline gap-2 mb-1 min-w-0">
-                                    <span 
-                                      className="font-semibold text-sm sm:text-base truncate"
-                                      style={{ color: charColor.primary }}
-                                    >
-                                      {displayName}
-                                    </span>
+                                    {/* 🎬 V94.0: Director Mode - 이름 편집 가능 */}
+                                    {isDirectorMode ? (
+                                      <input
+                                        type="text"
+                                        defaultValue={directorEditedMessages[message.id]?.senderName ?? displayName}
+                                        onBlur={(e) => {
+                                          const newName = e.target.value.trim();
+                                          const originalValue = directorEditedMessages[message.id]?.senderName ?? displayName;
+                                          if (newName && newName !== originalValue) {
+                                            setCascadeDialog({
+                                              type: 'name',
+                                              messageId: message.id,
+                                              originalName: displayName,
+                                              newName: newName,
+                                            });
+                                          }
+                                        }}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter') {
+                                            e.currentTarget.blur();
+                                          }
+                                        }}
+                                        className="font-semibold text-sm sm:text-base bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none px-1"
+                                        style={{ color: charColor.primary, maxWidth: '180px' }}
+                                        data-testid={`input-edit-name-${message.id}`}
+                                      />
+                                    ) : (
+                                      <span 
+                                        className="font-semibold text-sm sm:text-base truncate"
+                                        style={{ color: charColor.primary }}
+                                      >
+                                        {displayName}
+                                      </span>
+                                    )}
                                     {role && (
                                       <span className="text-xs sm:text-sm text-slate-400 truncate">
                                         {role}
                                       </span>
+                                    )}
+                                    
+                                    {/* 🎬 V94.0: Director Mode - 편집 툴바 */}
+                                    {isDirectorMode && chunkIndex === 0 && (
+                                      <div className="flex items-center gap-1 ml-auto">
+                                        {/* 위치 변경 토글 */}
+                                        <button
+                                          onClick={() => {
+                                            const currentPosition = directorEditedMessages[message.id]?.position;
+                                            const isCurrentlyLeft = currentPosition ? currentPosition === 'left' : true;
+                                            setCascadeDialog({
+                                              type: 'position',
+                                              messageId: message.id,
+                                              originalName: displayName,
+                                              newPosition: isCurrentlyLeft ? 'right' : 'left',
+                                            });
+                                          }}
+                                          className="p-1 rounded hover:bg-amber-500/20 text-amber-400 transition-colors"
+                                          title="위치 변경"
+                                          data-testid={`button-swap-position-${message.id}`}
+                                        >
+                                          <ArrowLeftRight className="w-4 h-4" />
+                                        </button>
+                                        {/* 삭제 버튼 */}
+                                        <button
+                                          onClick={() => updateDirectorEdit(message.id, { deleted: true })}
+                                          className="p-1 rounded hover:bg-red-500/20 text-red-400 transition-colors"
+                                          title="삭제"
+                                          data-testid={`button-delete-message-${message.id}`}
+                                        >
+                                          <Trash2 className="w-4 h-4" />
+                                        </button>
+                                      </div>
                                     )}
                                   </div>
                                 )}
@@ -8069,10 +8433,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 {/* 말풍선 영역 */}
                                 <div className="flex-1 relative group">
                                 <div
-                                  className="rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100"
+                                  className={`rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100 ${
+                                    (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'opacity-30 line-through' : ''
+                                  }`}
                                   style={{ 
                                     backgroundColor: charColor.light,
-                                    borderColor: charColor.border
+                                    borderColor: (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'rgba(239, 68, 68, 0.5)' : charColor.border
                                   }}
                                 >
                                   {/* 🎯 Step 216: Citation content with inline heart button in citation row */}
@@ -8855,8 +9221,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           
           {/* 🎯 V55.2: 스피커 칩 가로 스크롤 리스트 완전 제거됨 - 하단 관점목록 버튼으로 대체 */}
 
-          {/* 🎯 V59.0: 하단 액션 바 - Ask + SUMMON */}
-          {viewMode === 'CHAT' && lastMessage && (
+          {/* 🎯 V59.0: 하단 액션 바 - Ask + SUMMON (편집 모드에서는 숨김) */}
+          {viewMode === 'CHAT' && lastMessage && !isDirectorMode && (
             <div className="pt-2 px-3 pb-3">
               {/* 🎬 V59.0: Watch Mode 팁 말풍선 - 진행률 표시 제거 */}
               {watchState === 'running' && currentTurnIndex <= 3 && (

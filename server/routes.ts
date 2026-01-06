@@ -7455,6 +7455,89 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 🎬 V94.0: Director Mode - 메시지 편집 API
+  app.patch('/api/embed/:embedCode/messages/director-edit', async (req: any, res) => {
+    try {
+      const embedCode = req.params.embedCode;
+      const { edits, groupChatId } = req.body;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+
+      if (!guestToken) {
+        return res.status(401).json({ message: "Guest token required" });
+      }
+
+      // 게스트 세션 검증
+      const validation = await validateGuestSession(guestToken, embedCode);
+      if (!validation.valid || !validation.session) {
+        return res.status(401).json({ message: validation.error || "Invalid guest session" });
+      }
+
+      // 편집 내용이 없으면 성공 반환
+      if (!edits || Object.keys(edits).length === 0) {
+        return res.json({ success: true, editCount: 0 });
+      }
+
+      let editCount = 0;
+      const targetGroupChatId = groupChatId || validation.session.groupChatId;
+
+      // 각 편집 내용을 DB에 반영
+      for (const [messageIdStr, edit] of Object.entries(edits)) {
+        const messageId = parseInt(messageIdStr, 10);
+        if (isNaN(messageId)) continue;
+
+        const editData = edit as {
+          content?: string;
+          senderName?: string;
+          position?: 'left' | 'right';
+          deleted?: boolean;
+        };
+
+        if (editData.deleted) {
+          // 메시지 삭제 - metadata에 deleted 플래그 저장 (실제 삭제 대신)
+          await db.update(groupChatMessages)
+            .set({ 
+              metadata: sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('directorDeleted', true)`,
+              updatedAt: new Date()
+            })
+            .where(and(
+              eq(groupChatMessages.id, messageId),
+              eq(groupChatMessages.groupChatId, targetGroupChatId)
+            ));
+          editCount++;
+        } else {
+          // 메시지 내용 및 화자명 업데이트
+          const updateFields: any = { updatedAt: new Date() };
+          if (editData.content !== undefined) {
+            updateFields.content = editData.content;
+          }
+          if (editData.senderName !== undefined) {
+            // agentName 필드에 편집된 이름 저장
+            updateFields.agentName = editData.senderName;
+          }
+          if (editData.position !== undefined) {
+            // metadata에 위치 정보 저장
+            updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('directorPosition', ${editData.position})`;
+          }
+
+          await db.update(groupChatMessages)
+            .set(updateFields)
+            .where(and(
+              eq(groupChatMessages.id, messageId),
+              eq(groupChatMessages.groupChatId, targetGroupChatId)
+            ));
+          editCount++;
+        }
+      }
+
+      console.log(`[🎬 V94.0] Director Mode: ${editCount} edits saved for groupChatId=${targetGroupChatId}`);
+      res.json({ success: true, editCount });
+    } catch (error) {
+      console.error("[🎬 V94.0] Director Mode edit error:", error);
+      res.status(500).json({ message: "Failed to save director edits" });
+    }
+  });
+
   // 🎬 VERDICT 시나리오 생성 API - 질문 우선 방식
   // 질문을 분석하여 메인 인물을 추출하고, 다양한 관점의 시나리오를 생성
   // 🎯 Dual-Track: displayTopic (AI Hook for Persona) + searchQuery (Original Title for Search)
