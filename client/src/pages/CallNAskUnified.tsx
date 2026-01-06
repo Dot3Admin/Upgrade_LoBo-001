@@ -2714,6 +2714,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [activatedSpeakers, setActivatedSpeakers] = useState<Set<string>>(new Set());
   const [searchingSpeaker, setSearchingSpeaker] = useState<string | null>(null);
   
+  // 🎬 V100.0: Scenario Studio Interface - 캐릭터 + 장르 선택 시스템
+  type ScenarioGenre = 'fanfic' | 'comedy' | 'debate' | 'documentary';
+  const [selectedGenre, setSelectedGenre] = useState<ScenarioGenre | null>(null);
+  const [characterInputChips, setCharacterInputChips] = useState<string[]>([]); // 캐릭터 칩 목록
+  const [characterInputValue, setCharacterInputValue] = useState(''); // 현재 입력 중인 캐릭터
+  const [showScenarioSettings, setShowScenarioSettings] = useState(false); // 상세 설정 아코디언 표시
+  
   // 🆕 Step 113: NEW 뱃지 5초 후 자동 숨김
   useEffect(() => {
     const hasNewSpeakers = speakerChips.some(s => s.isNew);
@@ -6994,7 +7001,52 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 검색 입력 폼 렌더링 함수 (컴포넌트 아닌 함수로 변경하여 포커스 유지)
   // isFollowUp: true이면 채팅 중 추가 질문 모드
   const renderSearchInputForm = (isFollowUp: boolean) => (
-    <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-2 p-3 bg-slate-900 rounded-lg border border-slate-700">
+    <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700">
+      {/* 🎬 V100.0: Characters 입력 영역 (HOME 모드에서만) */}
+      {!isFollowUp && (
+        <div className="space-y-2">
+          <label className="text-xs text-slate-400 font-medium">🎭 Characters (인물)</label>
+          <div className="flex flex-wrap gap-2 items-center">
+            {/* 입력된 캐릭터 칩들 */}
+            {characterInputChips.map((char, idx) => (
+              <div
+                key={`char-chip-${idx}`}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-purple-600/30 to-pink-600/30 border border-purple-500/50 rounded-full text-sm text-white"
+                data-testid={`chip-character-${idx}`}
+              >
+                <span>{char}</span>
+                <button
+                  type="button"
+                  onClick={() => setCharacterInputChips(prev => prev.filter((_, i) => i !== idx))}
+                  className="w-4 h-4 flex items-center justify-center hover:bg-white/20 rounded-full transition-colors"
+                  data-testid={`button-remove-character-${idx}`}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+            {/* 캐릭터 입력 필드 */}
+            <input
+              type="text"
+              value={characterInputValue}
+              onChange={(e) => setCharacterInputValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && characterInputValue.trim()) {
+                  e.preventDefault();
+                  setCharacterInputChips(prev => [...prev, characterInputValue.trim()]);
+                  setCharacterInputValue('');
+                } else if (e.key === 'Backspace' && !characterInputValue && characterInputChips.length > 0) {
+                  setCharacterInputChips(prev => prev.slice(0, -1));
+                }
+              }}
+              placeholder={characterInputChips.length === 0 ? "인물 이름 입력 후 Enter" : "추가 인물..."}
+              className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+              data-testid="input-character"
+            />
+          </div>
+        </div>
+      )}
+      
       {/* 🎯 Step 208-FIX: Reply Context Bar 완전 제거 - ReplyOverlay가 대체함 */}
       {/* [REPLY_BAR] rendered=false (overlay handles reply UI) */}
       <div className="flex gap-3">
@@ -7264,20 +7316,69 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         )}
       </div>
       
-      <Button
-        type="submit"
-        disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
-        className="h-12 px-6 bg-cyan-600 hover:bg-cyan-500 text-white font-medium transition-colors"
-        data-testid="button-send"
-        aria-label="전송"
-      >
-        {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) ? (
-          <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
-        ) : (
-          <Send className="h-5 w-5" />
-        )}
-      </Button>
+      {/* 🎬 V100.0: HOME 모드에서는 Next 버튼, CHAT 모드에서는 Send 버튼 */}
+      {isFollowUp ? (
+        <Button
+          type="submit"
+          disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
+          className="h-12 px-6 bg-cyan-600 hover:bg-cyan-500 text-white font-medium transition-colors"
+          data-testid="button-send"
+          aria-label="전송"
+        >
+          {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) ? (
+            <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
+          ) : (
+            <Send className="h-5 w-5" />
+          )}
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          disabled={characterInputChips.length === 0 || !selectedGenre}
+          onClick={() => {
+            setShowScenarioSettings(true);
+          }}
+          className="h-12 px-6 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+          data-testid="button-next"
+          aria-label="다음"
+        >
+          <span className="flex items-center gap-2">
+            Next
+            <ChevronRight className="h-4 w-4" />
+          </span>
+        </Button>
+      )}
       </div>
+      
+      {/* 🎬 V100.0: Genre 선택 버튼 그룹 (HOME 모드에서만) */}
+      {!isFollowUp && (
+        <div className="space-y-2">
+          <label className="text-xs text-slate-400 font-medium">🎬 Genre (장르)</label>
+          <div className="flex flex-wrap gap-2">
+            {[
+              { id: 'fanfic' as ScenarioGenre, label: '팬픽', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
+              { id: 'comedy' as ScenarioGenre, label: '코미디', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
+              { id: 'debate' as ScenarioGenre, label: '끝장 토론', icon: '⚔️', color: 'from-red-600/30 to-orange-600/30 border-red-500/50' },
+              { id: 'documentary' as ScenarioGenre, label: '다큐멘터리', icon: '🎥', color: 'from-blue-600/30 to-cyan-600/30 border-blue-500/50' },
+            ].map((genre) => (
+              <button
+                key={genre.id}
+                type="button"
+                onClick={() => setSelectedGenre(prev => prev === genre.id ? null : genre.id)}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                  selectedGenre === genre.id
+                    ? `bg-gradient-to-r ${genre.color} text-white ring-2 ring-white/30`
+                    : 'bg-slate-800 border border-slate-600 text-slate-300 hover:bg-slate-700'
+                }`}
+                data-testid={`button-genre-${genre.id}`}
+              >
+                <span>{genre.icon}</span>
+                <span>{genre.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       
       {/* 🎬 V98.7: Three-Step Scenario Flow - 확장 설정 패널 */}
       {!isFollowUp && (
@@ -7535,7 +7636,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     SUMMON
                   </h1>
                   <p className="text-xs font-mono font-medium text-cyan-500 tracking-tight" style={{ wordSpacing: '-0.15em' }}>
-                    {t('tagline')}
+                    이슈를 소환해 플레이하라. AI 시나리오 스튜디오
                   </p>
                 </div>
                 <div className="flex-1 flex justify-end">
@@ -7728,39 +7829,142 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       <div className="overflow-y-auto overflow-x-hidden min-h-0" style={{ overscrollBehaviorY: 'contain', touchAction: 'pan-y pinch-zoom' }}>
         {/* 🏠 Step 123: viewMode 기반 렌더링 */}
         {viewMode === 'HOME' ? (
-          /* Empty State - Search Only Mode (News Disabled) */
+          /* 🎬 V100.0: Scenario Studio Interface */
           <div className="flex flex-col flex-1 overflow-hidden bg-slate-950">
-            {/* 🔍 검색 전용 모드 - 뉴스 기능 비활성화 */}
             <div className="flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
-              <div className="max-w-2xl mx-auto text-center py-16">
-                {/* 검색 안내 메시지 */}
-                <div className="mb-8">
-                  <Search className="w-16 h-16 mx-auto mb-4 text-cyan-400 opacity-60" />
-                  <h2 className="text-xl font-bold text-white mb-2">무엇이든 물어보세요</h2>
-                  <p className="text-slate-400 text-sm">
-                    궁금한 주제를 검색창에 입력하면 다양한 관점에서 분석해 드립니다
-                  </p>
-                </div>
-                
-                {/* 예시 질문들 */}
-                <div className="space-y-2">
-                  <p className="text-xs text-slate-500 mb-3">예시 질문:</p>
-                  <div className="flex flex-wrap justify-center gap-2">
-                    {['AI 기술의 미래', '비트코인 전망', '기후변화 대응', '글로벌 경제 동향'].map((example) => (
-                      <button
-                        key={example}
-                        onClick={() => {
-                          setMessageInput(example);
-                          submitQuestion(example, false);
-                        }}
-                        className="px-3 py-1.5 text-sm bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg border border-slate-700 transition-colors"
-                        data-testid={`example-question-${example}`}
-                      >
-                        {example}
-                      </button>
-                    ))}
+              <div className="max-w-2xl mx-auto py-8">
+                  {/* 🎬 V100.0: Scenario Settings Accordion (Next 클릭 시 펼쳐짐) */}
+                {showScenarioSettings && (
+                  <div className="mb-6 p-4 bg-slate-900 rounded-xl border border-slate-700 space-y-4 animate-in slide-in-from-top-2 duration-300">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-medium text-cyan-400">📍 시나리오 설정</h3>
+                      <div className="flex items-center gap-2">
+                        {/* AI 추천 버튼 */}
+                        <button
+                          type="button"
+                          onClick={requestScenarioAutoRecommend}
+                          disabled={scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading}
+                          className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors ${
+                            scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
+                              ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
+                              : 'bg-purple-600/20 text-purple-400 hover:bg-purple-600/30 border border-purple-500/30'
+                          }`}
+                          data-testid="button-scenario-auto-recommend-v100"
+                        >
+                          {isScenarioFieldsLoading ? (
+                            <>
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                              <span>작가가 쓰는 중...</span>
+                            </>
+                          ) : scenarioAutoRecommendCooldown > 0 ? (
+                            <span>⏱️ {formatCooldown(scenarioAutoRecommendCooldown)}</span>
+                          ) : (
+                            <>
+                              <Sparkles className="w-3 h-3" />
+                              <span>AI 추천</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          onClick={() => setShowScenarioSettings(false)}
+                          className="text-slate-400 hover:text-white transition-colors"
+                          data-testid="button-close-scenario-settings"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-3">
+                      {/* TIME */}
+                      <div className="space-y-1">
+                        <label className="text-xs text-slate-400">🕐 TIME (시간)</label>
+                        <input
+                          type="text"
+                          value={scenarioFields.time}
+                          onChange={(e) => setScenarioFields(prev => ({ ...prev, time: e.target.value }))}
+                          placeholder="예: 2024년 현재"
+                          className={`w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none ${
+                            isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
+                          }`}
+                          disabled={isScenarioFieldsLoading}
+                          data-testid="input-scenario-time-v100"
+                        />
+                      </div>
+                      
+                      {/* LOCATION */}
+                      <div className="space-y-1">
+                        <label className="text-xs text-slate-400">📍 LOCATION (장소)</label>
+                        <input
+                          type="text"
+                          value={scenarioFields.location}
+                          onChange={(e) => setScenarioFields(prev => ({ ...prev, location: e.target.value }))}
+                          placeholder="예: 서울, 뉴욕"
+                          className={`w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none ${
+                            isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
+                          }`}
+                          disabled={isScenarioFieldsLoading}
+                          data-testid="input-scenario-location-v100"
+                        />
+                      </div>
+                    </div>
+                    
+                    {/* WORLDVIEW */}
+                    <div className="space-y-1">
+                      <label className="text-xs text-slate-400">🌍 WORLDVIEW (세계관)</label>
+                      <input
+                        type="text"
+                        value={scenarioFields.worldview}
+                        onChange={(e) => setScenarioFields(prev => ({ ...prev, worldview: e.target.value }))}
+                        placeholder="예: 현실 세계, 사이버펑크, 판타지..."
+                        className={`w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none ${
+                          isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
+                        }`}
+                        disabled={isScenarioFieldsLoading}
+                        data-testid="input-scenario-worldview-v100"
+                      />
+                    </div>
+                    
+                    {/* PLOT */}
+                    <div className="space-y-1">
+                      <label className="text-xs text-slate-400">📖 PLOT (플롯)</label>
+                      <textarea
+                        value={scenarioFields.plot}
+                        onChange={(e) => setScenarioFields(prev => ({ ...prev, plot: e.target.value }))}
+                        placeholder="예: 두 인물이 논쟁을 벌이다가..."
+                        className={`w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none resize-none ${
+                          isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
+                        }`}
+                        rows={2}
+                        disabled={isScenarioFieldsLoading}
+                        data-testid="input-scenario-plot-v100"
+                      />
+                    </div>
+                    
+                    {/* Start Directing 버튼 */}
+                    <button
+                      onClick={() => {
+                        // 🎬 V100.0: 시나리오 시작 로직 - scenarioFields + characterInputChips + selectedGenre 통합
+                        const genreLabel = selectedGenre === 'fanfic' ? '팬픽' : selectedGenre === 'comedy' ? '코미디' : selectedGenre === 'debate' ? '끝장토론' : '다큐멘터리';
+                        const topic = messageInput.trim() || `${characterInputChips.join(' vs ')} ${genreLabel}`;
+                        
+                        // scenarioContext 포함하여 submitQuestion 호출
+                        submitQuestion(topic, false, characterInputChips[0]);
+                        setShowScenarioSettings(false);
+                      }}
+                      disabled={isScenarioFieldsLoading}
+                      className="w-full py-3 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                      data-testid="button-start-directing"
+                    >
+                      {isScenarioFieldsLoading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-4 h-4" />
+                      )}
+                      Start Directing
+                    </button>
                   </div>
-                </div>
+                )}
               </div>
             </div>
             
