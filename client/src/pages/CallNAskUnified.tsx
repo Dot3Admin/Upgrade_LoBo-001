@@ -3403,9 +3403,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       } else {
         // global 또는 forward: 여러 메시지 변경
         const targetIndex = displayedMessages.findIndex(m => m.id === messageId);
+        
+        // 🎬 V94.3: 정규화 함수 - 괄호 내용 제거 + 공백 정리
+        const normalizeName = (name: string): string => {
+          const { displayName } = parseCharacterForAvatar(name);
+          return displayName.trim().toLowerCase();
+        };
+        
+        const normalizedOriginal = normalizeName(originalName);
+        
         displayedMessages.forEach((msg, idx) => {
+          // 🎬 V94.1: VERDICT 메시지도 매칭 (extractCharacterNameFromMessage로 추출된 이름 포함)
           const msgName = msg.agentName || msg.senderName || '';
-          const isMatch = msgName === originalName || msgName.startsWith(originalName + ' ') || msgName.includes('(' + originalName + ')');
+          const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
+          
+          const normalizedMsgName = normalizeName(msgName);
+          const normalizedVerdictName = verdictName ? normalizeName(verdictName) : '';
+          
+          // 🎬 V94.3: 유연한 매칭 - 정규화된 이름끼리 비교 또는 포함 관계 확인
+          const isDirectMatch = normalizedMsgName === normalizedOriginal || 
+            normalizedMsgName.includes(normalizedOriginal) ||
+            normalizedOriginal.includes(normalizedMsgName);
+          const isVerdictMatch = verdictName && (
+            normalizedVerdictName === normalizedOriginal ||
+            normalizedVerdictName.includes(normalizedOriginal) ||
+            normalizedOriginal.includes(normalizedVerdictName)
+          );
+          const isMatch = (normalizedMsgName && isDirectMatch) || isVerdictMatch;
           
           if (isMatch) {
             if (scope === 'global' || (scope === 'forward' && idx >= targetIndex)) {
@@ -3428,10 +3452,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       if (scope === 'current') {
         newEdits[messageId] = { ...newEdits[messageId], position: newPosition };
       } else {
+        // 🎬 V94.3: 정규화 함수 - 괄호 내용 제거 + 공백 정리
+        const normalizeName = (name: string): string => {
+          const { displayName } = parseCharacterForAvatar(name);
+          return displayName.trim().toLowerCase();
+        };
+        
+        const normalizedOriginal = normalizeName(originalName);
+        
         // global: 같은 화자의 모든 메시지 위치 변경
         displayedMessages.forEach(msg => {
+          // 🎬 V94.1: VERDICT 메시지도 매칭
           const msgName = msg.agentName || msg.senderName || '';
-          const isMatch = msgName === originalName || msgName.startsWith(originalName + ' ') || msgName.includes('(' + originalName + ')');
+          const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
+          
+          const normalizedMsgName = normalizeName(msgName);
+          const normalizedVerdictName = verdictName ? normalizeName(verdictName) : '';
+          
+          // 🎬 V94.3: 유연한 매칭 - 정규화된 이름끼리 비교 또는 포함 관계 확인
+          const isDirectMatch = normalizedMsgName === normalizedOriginal || 
+            normalizedMsgName.includes(normalizedOriginal) ||
+            normalizedOriginal.includes(normalizedMsgName);
+          const isVerdictMatch = verdictName && (
+            normalizedVerdictName === normalizedOriginal ||
+            normalizedVerdictName.includes(normalizedOriginal) ||
+            normalizedOriginal.includes(normalizedVerdictName)
+          );
+          const isMatch = (normalizedMsgName && isDirectMatch) || isVerdictMatch;
           
           if (isMatch) {
             newEdits[msg.id] = { ...newEdits[msg.id], position: newPosition };
