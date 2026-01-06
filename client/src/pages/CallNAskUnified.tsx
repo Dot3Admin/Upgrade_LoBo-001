@@ -2531,6 +2531,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [scenarioAutoRecommendCooldown, setScenarioAutoRecommendCooldown] = useState(0); // 남은 초
   const scenarioCooldownTimerRef = useRef<NodeJS.Timeout | null>(null);
   
+  // 🎬 V115.2: Director's Note - 통합 연출 엔진
+  const [showDirectorsNote, setShowDirectorsNote] = useState(false); // Director's Note 팝업 표시
+  const [directorsNoteFields, setDirectorsNoteFields] = useState({
+    coreSituation: '', // 연출하고 싶은 핵심 상황
+    time: '',
+    location: '',
+    plot: '',
+  });
+  const [directorsNoteNewCharacter, setDirectorsNoteNewCharacter] = useState(''); // 새 인물 입력
+  const [isDirectorsNoteAILoading, setIsDirectorsNoteAILoading] = useState(false); // AI 추천 로딩 상태
+  const [lastScenarioSettingsHash, setLastScenarioSettingsHash] = useState(''); // 설정 변경 감지용 해시
+  
   // 🎬 V108.0: Episodic Storytelling & Context Bridge
   const SCENE_TURN_THRESHOLD = 12; // Scene 종료 기준 턴 수 (10-15턴 중간값)
   const [currentSceneNumber, setCurrentSceneNumber] = useState(1); // 현재 Scene 번호
@@ -3112,6 +3124,165 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     console.log(`[🎬 V108.0] Starting Scene ${currentSceneNumber + 1}`);
   }, [currentSceneNumber, sceneHistory, scenarioFields, displayedMessages.length, pendingSceneSummary, guestToken]);
+  
+  // 🎬 V115.2: Director's Note - 설정 해시 생성 (변경 감지용)
+  const getSettingsHash = useCallback((characters: string[], plot: string, coreSituation: string, time: string, location: string) => {
+    // Clone array before sort to avoid mutating state
+    const sortedCharacters = [...characters].sort().join(',');
+    return `${sortedCharacters}|${plot}|${coreSituation}|${time}|${location}`;
+  }, []);
+  
+  // 🎬 V115.2: Director's Note - 새 인물 추가
+  const handleDirectorsNoteAddCharacter = useCallback(() => {
+    const trimmed = directorsNoteNewCharacter.trim();
+    if (trimmed && !characterInputChips.includes(trimmed)) {
+      setCharacterInputChips(prev => [...prev, trimmed]);
+      setDirectorsNoteNewCharacter('');
+      console.log(`[🎬 V115.2] Director's Note: Added character "${trimmed}"`);
+    }
+  }, [directorsNoteNewCharacter, characterInputChips]);
+  
+  // 🎬 V115.2: Director's Note - 인물 제거
+  const handleDirectorsNoteRemoveCharacter = useCallback((name: string) => {
+    setCharacterInputChips(prev => prev.filter(c => c !== name));
+    console.log(`[🎬 V115.2] Director's Note: Removed character "${name}"`);
+  }, []);
+  
+  // 🎬 V115.2: Director's Note - AI 추천 (핵심 상황 → PLOT, TIME, LOCATION)
+  const handleDirectorsNoteAIRecommend = useCallback(async () => {
+    if (!directorsNoteFields.coreSituation.trim()) {
+      toast({
+        title: '핵심 상황을 먼저 입력해주세요',
+        description: 'AI가 추천할 내용의 방향을 알려주세요.',
+        variant: 'destructive'
+      });
+      return;
+    }
+    
+    setIsDirectorsNoteAILoading(true);
+    
+    try {
+      const response = await fetch('/api/scenario/ai-recommend', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(guestToken ? { 'Authorization': `Bearer ${guestToken}` } : {})
+        },
+        body: JSON.stringify({
+          coreSituation: directorsNoteFields.coreSituation,
+          characters: characterInputChips,
+          genre: selectedGenre,
+          currentContext: originalTopic
+        })
+      });
+      
+      if (response.ok) {
+        const { time, location, plot } = await response.json();
+        setDirectorsNoteFields(prev => ({
+          ...prev,
+          time: time || prev.time,
+          location: location || prev.location,
+          plot: plot || prev.plot
+        }));
+        console.log(`[🎬 V115.2] AI Recommendation applied:`, { time, location, plot });
+      } else {
+        toast({
+          title: 'AI 추천 실패',
+          description: '잠시 후 다시 시도해주세요.',
+          variant: 'destructive'
+        });
+      }
+    } catch (error) {
+      console.error('[🎬 V115.2] AI Recommendation error:', error);
+      toast({
+        title: 'AI 추천 오류',
+        description: '네트워크 문제가 발생했습니다.',
+        variant: 'destructive'
+      });
+    } finally {
+      setIsDirectorsNoteAILoading(false);
+    }
+  }, [directorsNoteFields.coreSituation, characterInputChips, selectedGenre, originalTopic, guestToken, toast]);
+  
+  // 🎬 V115.2: Director's Note - 진행 (Update vs Continue 로직)
+  const handleDirectorsNoteSubmit = useCallback(async () => {
+    // 현재 설정의 해시 계산 (characters, plot, coreSituation, time, location 모두 포함)
+    const currentHash = getSettingsHash(
+      characterInputChips, 
+      directorsNoteFields.plot, 
+      directorsNoteFields.coreSituation,
+      directorsNoteFields.time,
+      directorsNoteFields.location
+    );
+    const isSettingChanged = lastScenarioSettingsHash !== '' && currentHash !== lastScenarioSettingsHash;
+    const hasNewSettings = directorsNoteFields.coreSituation.trim() !== '' || directorsNoteFields.plot.trim() !== '' || directorsNoteFields.time.trim() !== '' || directorsNoteFields.location.trim() !== '';
+    
+    // 설정 해시 업데이트
+    setLastScenarioSettingsHash(currentHash);
+    
+    // scenarioFields에 Director's Note 필드 동기화
+    setScenarioFields(prev => ({
+      ...prev,
+      time: directorsNoteFields.time || prev.time,
+      location: directorsNoteFields.location || prev.location,
+      plot: directorsNoteFields.plot || prev.plot,
+      worldview: directorsNoteFields.coreSituation || prev.worldview
+    }));
+    
+    // Case A: 설정 변경 → 새로운 Scene 생성
+    if (isSettingChanged || (displayedMessages.length > 0 && (directorsNoteFields.coreSituation.trim() || directorsNoteFields.plot.trim()))) {
+      console.log(`[🎬 V115.2] Director's Note: Scene change detected - creating Scene ${currentSceneNumber + 1}`);
+      
+      // 현재 Scene 요약 생성 후 다음 Scene 시작
+      if (displayedMessages.length > 0) {
+        // Scene 구분선용 메시지 추가 (시각적 구분)
+        const sceneBreakMessage: Message = {
+          id: Date.now(),
+          groupChatId: groupChatId || 0,
+          senderType: 'system',
+          senderName: 'Scene Break',
+          senderAgentId: null,
+          content: `--- Scene ${currentSceneNumber + 1} ---`,
+          isRead: true,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          replyToId: null,
+          likeCount: 0,
+          reactions: null
+        };
+        
+        setDisplayedMessages(prev => [...prev, sceneBreakMessage]);
+        setCurrentSceneNumber(prev => prev + 1);
+        setTurnsInCurrentScene(0);
+      }
+    } else {
+      // Case B: 설정 유지 → 대화 이어가기
+      console.log(`[🎬 V115.2] Director's Note: No setting change - continuing current scene`);
+    }
+    
+    // Director's Note 팝업 닫기
+    setShowDirectorsNote(false);
+    
+    // 대화 생성 트리거 (핵심 상황 또는 plot이 있으면)
+    if (directorsNoteFields.coreSituation.trim() || directorsNoteFields.plot.trim()) {
+      const directionPrompt = directorsNoteFields.coreSituation.trim() || directorsNoteFields.plot.trim();
+      submitQuestion(directionPrompt, displayedMessages.length > 0);
+    }
+  }, [
+    characterInputChips, directorsNoteFields, lastScenarioSettingsHash, getSettingsHash,
+    displayedMessages.length, currentSceneNumber, groupChatId, submitQuestion
+  ]);
+  
+  // 🎬 V115.2: Director's Note 열 때 현재 설정으로 초기화
+  const handleOpenDirectorsNote = useCallback(() => {
+    setDirectorsNoteFields({
+      coreSituation: '',
+      time: scenarioFields.time,
+      location: scenarioFields.location,
+      plot: scenarioFields.plot
+    });
+    setShowDirectorsNote(true);
+  }, [scenarioFields]);
   
   const handleProvokerShuffle = useCallback(() => {
     if (!suggestedQuestion) return;
@@ -10417,21 +10588,34 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               )}
               
               <div className="flex gap-2">
-                {/* Ask 버튼 - 사용자 직접 질문 입력 */}
-                <button
-                  onClick={() => {
-                    // 🎬 V59.0: 버튼 클릭만으로는 Watch Mode 중단 안함 (메시지 전송 시에만 중단)
-                    setShowSuggestedQuestionsSheet(true);
-                    setIsCustomInputMode(true);
-                    setIsSummonInputMode(false);
-                    setCustomQuestionInput('');
-                  }}
-                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                  className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
-                  data-testid="button-ask"
-                >
-                  Ask
-                </button>
+                {/* 🎬 V115.2: Director's Note 버튼 - 연출 전용 팝업 */}
+                {selectedGenre ? (
+                  <button
+                    onClick={handleOpenDirectorsNote}
+                    disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                    className="flex-1 py-3 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm flex items-center justify-center gap-2"
+                    data-testid="button-directors-note"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                    </svg>
+                    Director's Note
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => {
+                      setShowSuggestedQuestionsSheet(true);
+                      setIsCustomInputMode(true);
+                      setIsSummonInputMode(false);
+                      setCustomQuestionInput('');
+                    }}
+                    disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                    className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+                    data-testid="button-ask"
+                  >
+                    Ask
+                  </button>
+                )}
                 
                 {/* SUMMON 버튼 - 관점목록 + 직접호출 */}
                 <button
@@ -10637,6 +10821,196 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         </button>
                       </div>
                     )}
+              </div>
+            </DrawerContent>
+          </Drawer>
+          
+          {/* 🎬 V115.2: Director's Note Drawer */}
+          <Drawer 
+            open={showDirectorsNote} 
+            onOpenChange={(open) => setShowDirectorsNote(open)}
+          >
+            <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[85vh]">
+              <DrawerHeader className="text-center pb-3 border-b border-slate-700">
+                <DrawerTitle className="text-lg font-bold text-white flex items-center justify-center gap-2">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                  </svg>
+                  Director's Note
+                </DrawerTitle>
+                <p className="text-xs text-slate-400 mt-1">장면과 인물을 연출하세요</p>
+              </DrawerHeader>
+              
+              <div className="flex-1 overflow-y-auto p-4 space-y-5">
+                {/* 📍 Section 1: Casting (인물 관리) */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">CASTING</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  
+                  {/* 현재 참여 인물 리스트 */}
+                  <div className="flex flex-wrap gap-2">
+                    {characterInputChips.length === 0 ? (
+                      <span className="text-xs text-slate-500 italic">참여 인물이 없습니다</span>
+                    ) : (
+                      characterInputChips.map((char, idx) => (
+                        <div 
+                          key={idx}
+                          className="flex items-center gap-1 px-2 py-1 bg-purple-600/30 border border-purple-500/50 rounded-full text-xs text-purple-300"
+                        >
+                          <span>{char}</span>
+                          <button
+                            onClick={() => handleDirectorsNoteRemoveCharacter(char)}
+                            className="w-4 h-4 flex items-center justify-center hover:bg-purple-500/50 rounded-full transition-colors"
+                            data-testid={`button-remove-character-${idx}`}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  
+                  {/* 새 인물 추가 */}
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={directorsNoteNewCharacter}
+                      onChange={(e) => setDirectorsNoteNewCharacter(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && handleDirectorsNoteAddCharacter()}
+                      placeholder="새 인물 추가..."
+                      className="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-purple-500 focus:outline-none"
+                      data-testid="input-new-character"
+                    />
+                    <button
+                      onClick={handleDirectorsNoteAddCharacter}
+                      disabled={!directorsNoteNewCharacter.trim()}
+                      className="px-3 py-2 bg-purple-600 hover:bg-purple-500 disabled:bg-slate-700 disabled:text-slate-500 text-white text-sm rounded-lg transition-colors"
+                      data-testid="button-add-character"
+                    >
+                      + 추가
+                    </button>
+                  </div>
+                </div>
+                
+                {/* 📍 Section 2: Scene Direction (장면 연출) */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">SCENE DIRECTION</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  
+                  {/* 핵심 상황 (최상단) */}
+                  <div className="space-y-1">
+                    <label className="text-xs text-slate-400 font-medium">연출하고 싶은 핵심 상황</label>
+                    <div className="flex gap-2">
+                      <textarea
+                        value={directorsNoteFields.coreSituation}
+                        onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }))}
+                        placeholder="예: 두 사람이 처음으로 진심을 털어놓는 장면..."
+                        className="flex-1 px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none"
+                        rows={2}
+                        data-testid="input-core-situation"
+                      />
+                      <button
+                        onClick={handleDirectorsNoteAIRecommend}
+                        disabled={isDirectorsNoteAILoading || !directorsNoteFields.coreSituation.trim()}
+                        className="px-3 py-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 disabled:from-slate-700 disabled:to-slate-700 text-white text-xs rounded-lg transition-all whitespace-nowrap flex items-center gap-1"
+                        data-testid="button-ai-recommend"
+                      >
+                        {isDirectorsNoteAILoading ? (
+                          <>
+                            <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                            </svg>
+                            AI...
+                          </>
+                        ) : (
+                          <>
+                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                            </svg>
+                            AI 추천
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                  
+                  {/* TIME */}
+                  <div className="space-y-1">
+                    <label className="text-xs text-slate-400">TIME</label>
+                    <input
+                      type="text"
+                      value={directorsNoteFields.time}
+                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, time: e.target.value }))}
+                      placeholder="예: 심야, 새벽 3시..."
+                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none"
+                      data-testid="input-directors-time"
+                    />
+                  </div>
+                  
+                  {/* LOCATION */}
+                  <div className="space-y-1">
+                    <label className="text-xs text-slate-400">LOCATION</label>
+                    <input
+                      type="text"
+                      value={directorsNoteFields.location}
+                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, location: e.target.value }))}
+                      placeholder="예: 빗속의 공원 벤치..."
+                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none"
+                      data-testid="input-directors-location"
+                    />
+                  </div>
+                  
+                  {/* PLOT */}
+                  <div className="space-y-1">
+                    <label className="text-xs text-slate-400">PLOT</label>
+                    <textarea
+                      value={directorsNoteFields.plot}
+                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, plot: e.target.value }))}
+                      placeholder="예: 숨겨온 비밀이 드러나며 관계가 시험대에 오른다..."
+                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
+                      rows={2}
+                      data-testid="input-directors-plot"
+                    />
+                  </div>
+                </div>
+              </div>
+              
+              {/* 하단 액션 버튼 */}
+              <div className="flex-shrink-0 border-t border-slate-700 p-4 flex gap-3">
+                <button
+                  onClick={() => setShowDirectorsNote(false)}
+                  className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl transition-colors"
+                  data-testid="button-directors-cancel"
+                >
+                  취소
+                </button>
+                <button
+                  onClick={handleDirectorsNoteSubmit}
+                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                  className="flex-1 py-3 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 disabled:from-slate-700 disabled:to-slate-700 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2"
+                  data-testid="button-directors-submit"
+                >
+                  {displayedMessages.length > 0 ? (
+                    <>
+                      <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <polygon points="5 3 19 12 5 21 5 3"/>
+                      </svg>
+                      진행
+                    </>
+                  ) : (
+                    <>
+                      <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <polygon points="5 3 19 12 5 21 5 3"/>
+                      </svg>
+                      시작
+                    </>
+                  )}
+                </button>
               </div>
             </DrawerContent>
           </Drawer>

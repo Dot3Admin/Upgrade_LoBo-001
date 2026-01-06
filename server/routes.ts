@@ -7811,6 +7811,95 @@ ${dialogueText.slice(0, 3000)}
     }
   });
   
+  // 🎬 V115.2: Director's Note - AI 추천 API (핵심 상황 → TIME, LOCATION, PLOT 자동 제안)
+  app.post('/api/scenario/ai-recommend', async (req: any, res) => {
+    try {
+      const { coreSituation, characters, genre, currentContext } = req.body;
+      
+      console.log(`[🎬 V115.2] Director's Note AI Recommend:`, {
+        coreSituation: coreSituation?.substring(0, 50),
+        characters: characters?.length,
+        genre
+      });
+      
+      if (!coreSituation?.trim()) {
+        return res.status(400).json({ message: "핵심 상황이 필요합니다." });
+      }
+      
+      const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
+      
+      // 장르별 연출 스타일 힌트
+      const genreHints: Record<string, string> = {
+        fanfic: '로맨틱하고 감성적인 분위기를 조성하세요. 두근거림과 설렘을 유발하는 상황을 설계하세요.',
+        comedy: '코믹한 상황이 자연스럽게 발생할 수 있는 설정을 만드세요. 아이러니와 반전이 있는 장면을 고려하세요.',
+        debate: '논쟁이 격화될 수 있는 팽팽한 긴장감을 조성하세요. 각 입장이 첨예하게 대립할 수 있는 상황을 설계하세요.',
+        documentary: '사실적이고 심층적인 분위기를 조성하세요. 인터뷰나 탐사 상황에 어울리는 설정을 고려하세요.',
+        default: '자연스럽고 몰입감 있는 상황을 설계하세요.'
+      };
+      
+      const genreHint = genreHints[genre || 'default'] || genreHints.default;
+      
+      const prompt = `당신은 드라마/시나리오 연출 전문가입니다.
+      
+사용자가 연출하고 싶은 핵심 상황을 제시했습니다. 이 상황에 어울리는 시간(TIME), 장소(LOCATION), 전개(PLOT)를 추천해주세요.
+
+[참여 인물]
+${characterList}
+
+[장르]
+${genre || '일반'}
+
+[장르별 연출 힌트]
+${genreHint}
+
+[현재 맥락]
+${currentContext || '새로운 시나리오 시작'}
+
+[사용자가 원하는 핵심 상황]
+${coreSituation}
+
+위 핵심 상황에 가장 어울리는 연출 요소를 JSON 형식으로 추천하세요:
+
+{
+  "time": "구체적인 시간대 (예: 심야 2시, 화창한 오후, 비 오는 저녁 등)",
+  "location": "분위기를 살리는 장소 (예: 텅 빈 주차장, 고급 레스토랑, 폐공장 등)",
+  "plot": "이 장면에서 벌어질 핵심 전개를 한두 문장으로 (예: 숨겨온 진실이 밝혀지며 관계가 전환점을 맞는다)"
+}
+
+⚠️ 핵심 상황의 감정과 분위기에 맞게 설정을 조율하세요. 창의적이고 몰입감 있게 작성해주세요.`;
+
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const result = await model.generateContent(prompt);
+      const responseText = result.response.text();
+      
+      // JSON 추출
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('Failed to parse AI recommendation');
+      }
+      
+      const recommendation = JSON.parse(jsonMatch[0]);
+      
+      console.log(`[🎬 V115.2] AI Recommendation generated:`, {
+        time: recommendation.time?.substring(0, 30),
+        location: recommendation.location?.substring(0, 30)
+      });
+      
+      res.json(recommendation);
+    } catch (error: any) {
+      console.error("[🎬 V115.2] Director's Note AI Recommend error:", error);
+      // Fallback 응답
+      res.json({
+        time: '밤늦게',
+        location: '조용한 공간에서',
+        plot: '긴장감 속에 대화가 이어진다'
+      });
+    }
+  });
+  
   // 🎬 V108.0: Context Carry-over API - 이전 Scene 배경 지식 생성
   app.post('/api/scene/context', async (req: any, res) => {
     try {
