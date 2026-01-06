@@ -2550,15 +2550,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [turnsInCurrentScene, setTurnsInCurrentScene] = useState(0); // 현재 Scene의 턴 수
   const [showSceneTransition, setShowSceneTransition] = useState(false); // Scene 전환 UI 표시
   const [sceneHistory, setSceneHistory] = useState<Array<{
+    id: string; // 🎬 V117.0: 고유 Scene ID
     sceneNumber: number;
     summary: string; // LLM이 생성한 Scene 요약
     keyConflict: string; // 핵심 갈등
     characterRelations: string; // 인물 관계
     cliffhanger: string; // Scene 종료 시 클리프행어
-    settings: { time: string; location: string; worldview: string; plot: string; };
+    settings: { time: string; location: string; worldview: string; plot: string; coreSituation: string; }; // 🎬 V117.0: coreSituation 추가
+    characters: string[]; // 🎬 V117.0: 해당 Scene의 캐릭터 목록
     messageStartIndex: number; // 해당 Scene의 시작 메시지 인덱스
     messageEndIndex: number; // 해당 Scene의 종료 메시지 인덱스
   }>>([]); // Scene 히스토리
+  
+  // 🎬 V117.0: Scene Focus & Navigation
+  const [focusedSceneIndex, setFocusedSceneIndex] = useState<number | null>(null); // 포커스된 Scene 인덱스 (null = 새 Scene 모드)
+  const [directorsNoteMode, setDirectorsNoteMode] = useState<'new' | 'edit'>('new'); // Director's Note 모드
   const [pendingSceneSummary, setPendingSceneSummary] = useState<{
     summary: string;
     keyConflict: string;
@@ -3065,12 +3071,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 구조화된 Scene 엔트리 생성 (pendingSceneSummary 직접 참조)
     const newSceneEntry = {
+      id: `scene_${Date.now()}_${currentSceneNumber}`, // 🎬 V117.0: 고유 ID
       sceneNumber: currentSceneNumber,
       summary: summaryData.summary,
       keyConflict: summaryData.keyConflict,
       characterRelations: summaryData.characterRelations,
       cliffhanger: summaryData.cliffhanger,
-      settings: { ...scenarioFields },
+      settings: { 
+        ...scenarioFields,
+        coreSituation: scenarioFields.coreSituation || directorsNoteFields.coreSituation || '' // 🎬 V117.0
+      },
+      characters: [...characterInputChips], // 🎬 V117.0: 해당 Scene의 캐릭터
       messageStartIndex: startIdx,
       messageEndIndex: displayedMessages.length
     };
@@ -3205,9 +3216,66 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [directorsNoteFields.coreSituation, characterInputChips, selectedGenre, originalTopic, guestToken, toast]);
   
-  // 🎬 V115.2: Director's Note - 진행 (Update vs Continue 로직)
+  // 🎬 V115.2 + V117.0: Director's Note - 진행 (모드별 분기)
   const handleDirectorsNoteSubmit = useCallback(async () => {
-    // 현재 설정의 해시 계산 (characters, plot, coreSituation, time, location 모두 포함)
+    // 🎬 V117.0: Edit 모드 - 기존 Scene 수정 및 재생성
+    if (directorsNoteMode === 'edit' && focusedSceneIndex !== null) {
+      const scene = sceneHistory[focusedSceneIndex];
+      if (!scene) {
+        console.error('[🎬 V117.0] Cannot find focused scene');
+        setShowDirectorsNote(false);
+        return;
+      }
+      
+      console.log(`[🎬 V117.0] Updating Scene ${scene.sceneNumber} settings`);
+      
+      // Scene 설정 업데이트
+      const updatedScene = {
+        ...scene,
+        settings: {
+          time: directorsNoteFields.time || scene.settings.time,
+          location: directorsNoteFields.location || scene.settings.location,
+          worldview: directorsNoteFields.coreSituation || scene.settings.worldview,
+          plot: directorsNoteFields.plot || scene.settings.plot,
+          coreSituation: directorsNoteFields.coreSituation || scene.settings.coreSituation
+        },
+        characters: [...characterInputChips]
+      };
+      
+      // sceneHistory 업데이트
+      setSceneHistory(prev => {
+        const updated = [...prev];
+        updated[focusedSceneIndex] = updatedScene;
+        return updated;
+      });
+      
+      // 해당 Scene 메시지 범위 삭제 (재생성 준비)
+      const startIdx = scene.messageStartIndex;
+      const endIdx = scene.messageEndIndex;
+      
+      setDisplayedMessages(prev => {
+        // Scene 구분선 메시지 유지, 내용만 삭제
+        const before = prev.slice(0, startIdx);
+        const after = prev.slice(endIdx);
+        return [...before, ...after];
+      });
+      
+      // Director's Note 팝업 닫기
+      setShowDirectorsNote(false);
+      setFocusedSceneIndex(null);
+      setDirectorsNoteMode('new');
+      
+      // Scene 재생성 트리거
+      const regeneratePrompt = directorsNoteFields.coreSituation.trim() || directorsNoteFields.plot.trim() || `Scene ${scene.sceneNumber} 재생성`;
+      toast({
+        title: `Scene ${scene.sceneNumber} 재생성 중...`,
+        description: '설정이 변경되어 대화를 다시 생성합니다.'
+      });
+      submitQuestion(regeneratePrompt, true);
+      return;
+    }
+    
+    // 🎬 V115.2: New 모드 - 기존 로직 (새 Scene 추가)
     const currentHash = getSettingsHash(
       characterInputChips, 
       directorsNoteFields.plot, 
@@ -3216,7 +3284,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       directorsNoteFields.location
     );
     const isSettingChanged = lastScenarioSettingsHash !== '' && currentHash !== lastScenarioSettingsHash;
-    const hasNewSettings = directorsNoteFields.coreSituation.trim() !== '' || directorsNoteFields.plot.trim() !== '' || directorsNoteFields.time.trim() !== '' || directorsNoteFields.location.trim() !== '';
     
     // 설정 해시 업데이트
     setLastScenarioSettingsHash(currentHash);
@@ -3272,20 +3339,74 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [
     characterInputChips, directorsNoteFields, lastScenarioSettingsHash, getSettingsHash,
-    displayedMessages.length, currentSceneNumber, groupChatId
+    displayedMessages.length, currentSceneNumber, groupChatId, 
+    directorsNoteMode, focusedSceneIndex, sceneHistory, toast
     // Note: submitQuestion is intentionally omitted - defined later in component
   ]);
   
-  // 🎬 V115.2: Director's Note 열 때 현재 설정으로 초기화
-  const handleOpenDirectorsNote = useCallback(() => {
+  // 🎬 V117.0: Scene 포커스 핸들러 (클릭 시 해당 Scene 설정 로드)
+  const handleFocusScene = useCallback((sceneIndex: number) => {
+    const scene = sceneHistory[sceneIndex];
+    if (!scene) return;
+    
+    console.log(`[🎬 V117.0] Focusing Scene ${scene.sceneNumber}:`, scene.settings);
+    
+    setFocusedSceneIndex(sceneIndex);
+    setDirectorsNoteMode('edit');
     setDirectorsNoteFields({
-      coreSituation: '',
-      time: scenarioFields.time,
-      location: scenarioFields.location,
-      plot: scenarioFields.plot
+      coreSituation: scene.settings.coreSituation || '',
+      time: scene.settings.time || '',
+      location: scene.settings.location || '',
+      plot: scene.settings.plot || ''
     });
+    // Scene의 캐릭터도 로드
+    if (scene.characters && scene.characters.length > 0) {
+      setCharacterInputChips(scene.characters);
+    }
     setShowDirectorsNote(true);
-  }, [scenarioFields]);
+  }, [sceneHistory]);
+  
+  // 🎬 V117.0: Scene 클릭으로 스크롤 및 포커스
+  const handleSceneNavClick = useCallback((sceneIndex: number) => {
+    const scene = sceneHistory[sceneIndex];
+    if (!scene) return;
+    
+    // 해당 Scene의 첫 메시지로 스크롤
+    const messageElement = document.querySelector(`[data-message-index="${scene.messageStartIndex}"]`);
+    if (messageElement) {
+      messageElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    
+    // Scene 포커스 설정 (Director's Note 자동으로 열지 않음)
+    setFocusedSceneIndex(sceneIndex);
+    console.log(`[🎬 V117.0] Navigated to Scene ${scene.sceneNumber}`);
+  }, [sceneHistory]);
+  
+  // 🎬 V115.2 + V117.0: Director's Note 열 때 모드에 따른 초기화
+  const handleOpenDirectorsNote = useCallback(() => {
+    if (focusedSceneIndex !== null && sceneHistory[focusedSceneIndex]) {
+      // 🎬 V117.0: 기존 Scene 수정 모드
+      const scene = sceneHistory[focusedSceneIndex];
+      setDirectorsNoteMode('edit');
+      setDirectorsNoteFields({
+        coreSituation: scene.settings.coreSituation || '',
+        time: scene.settings.time || '',
+        location: scene.settings.location || '',
+        plot: scene.settings.plot || ''
+      });
+    } else {
+      // 새로운 Scene 추가 모드
+      setDirectorsNoteMode('new');
+      setFocusedSceneIndex(null);
+      setDirectorsNoteFields({
+        coreSituation: '',
+        time: scenarioFields.time,
+        location: scenarioFields.location,
+        plot: scenarioFields.plot
+      });
+    }
+    setShowDirectorsNote(true);
+  }, [scenarioFields, focusedSceneIndex, sceneHistory]);
   
   const handleProvokerShuffle = useCallback(() => {
     if (!suggestedQuestion) return;
@@ -10846,6 +10967,68 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   Director's Note
                 </DrawerTitle>
                 <p className="text-xs text-slate-400 mt-1">장면과 인물을 연출하세요</p>
+                
+                {/* 🎬 V117.0: Mode Toggle */}
+                <div className="flex justify-center gap-2 mt-3">
+                  <button
+                    onClick={() => {
+                      setDirectorsNoteMode('new');
+                      setFocusedSceneIndex(null);
+                      setDirectorsNoteFields({
+                        coreSituation: '',
+                        time: scenarioFields.time,
+                        location: scenarioFields.location,
+                        plot: scenarioFields.plot
+                      });
+                    }}
+                    className={`px-3 py-1.5 text-xs rounded-full transition-all ${
+                      directorsNoteMode === 'new' 
+                        ? 'bg-green-600 text-white' 
+                        : 'bg-slate-700 text-slate-400 hover:bg-slate-600'
+                    }`}
+                    data-testid="button-mode-new-scene"
+                  >
+                    + 새 Scene
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (sceneHistory.length > 0) {
+                        handleFocusScene(sceneHistory.length - 1);
+                      }
+                    }}
+                    disabled={sceneHistory.length === 0}
+                    className={`px-3 py-1.5 text-xs rounded-full transition-all ${
+                      directorsNoteMode === 'edit' 
+                        ? 'bg-amber-600 text-white' 
+                        : 'bg-slate-700 text-slate-400 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed'
+                    }`}
+                    data-testid="button-mode-edit-scene"
+                  >
+                    {focusedSceneIndex !== null && sceneHistory[focusedSceneIndex] 
+                      ? `Scene ${sceneHistory[focusedSceneIndex].sceneNumber} 수정` 
+                      : '기존 Scene 수정'}
+                  </button>
+                </div>
+                
+                {/* 🎬 V117.0: Scene Selector (Edit 모드에서만 표시) */}
+                {directorsNoteMode === 'edit' && sceneHistory.length > 0 && (
+                  <div className="flex gap-1 mt-2 justify-center flex-wrap">
+                    {sceneHistory.map((scene, idx) => (
+                      <button
+                        key={scene.id}
+                        onClick={() => handleFocusScene(idx)}
+                        className={`w-8 h-8 rounded-full text-xs font-bold transition-all ${
+                          focusedSceneIndex === idx
+                            ? 'bg-amber-500 text-white scale-110'
+                            : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                        }`}
+                        data-testid={`button-select-scene-${scene.sceneNumber}`}
+                      >
+                        {scene.sceneNumber}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </DrawerHeader>
               
               <div className="flex-1 overflow-y-auto p-4 space-y-5">
