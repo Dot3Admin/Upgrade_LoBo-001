@@ -16204,59 +16204,8 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
   // 주기적으로 만료된 세션 정리 (1시간마다)
   setInterval(cleanupExpiredGuestSessions, 60 * 60 * 1000);
   
-  // 🔗 GET /api/share/:groupChatId - 공유된 대화 읽기 전용 조회 (인증 불필요)
-  app.get('/api/share/:groupChatId', async (req, res) => {
-    try {
-      const groupChatId = parseInt(req.params.groupChatId);
-      
-      if (isNaN(groupChatId)) {
-        return res.status(400).json({ message: '유효하지 않은 대화 ID입니다.' });
-      }
-      
-      // 채팅방 조회
-      const groupChat = await storage.getGroupChat(groupChatId);
-      if (!groupChat) {
-        return res.status(404).json({ message: '대화를 찾을 수 없습니다.' });
-      }
-      
-      // CallNAsk 활성화된 채팅방만 공유 가능
-      if (!groupChat.callnaskEnabled) {
-        return res.status(403).json({ message: '공유가 허용되지 않은 대화입니다.' });
-      }
-      
-      // 메시지 조회
-      const messages = await storage.getGroupChatMessages(groupChatId);
-      
-      // 사용자 메시지와 에이전트 메시지만 필터링 (시스템 메시지 제외)
-      const sharedMessages = messages
-        .filter((msg: any) => msg.content && msg.content.trim() !== '')
-        .map((msg: any) => ({
-          id: msg.id,
-          content: msg.content,
-          agentName: msg.agentName,
-          createdAt: msg.createdAt,
-          sources: msg.sources,
-          isGrounded: msg.isGrounded,
-          metadata: msg.metadata,
-        }));
-      
-      // 첫 번째 사용자 질문 추출
-      const userMessage = messages.find((msg: any) => !msg.agentName && msg.content);
-      const question = userMessage?.content || '';
-      
-      console.log(`[🔗 SHARE] 대화 공유 조회: groupChatId=${groupChatId}, messages=${sharedMessages.length}개`);
-      
-      res.json({
-        messages: sharedMessages,
-        title: groupChat.title,
-        question,
-      });
-      
-    } catch (error: any) {
-      console.error('[❌ SHARE] 공유 대화 조회 실패:', error);
-      res.status(500).json({ message: '공유된 대화를 불러오는 중 오류가 발생했습니다.' });
-    }
-  });
+  // 🔗 (V95.0 제거됨) GET /api/share/:groupChatId - 스냅샷 기반 공유로 대체됨
+  // 스냅샷 공유 엔드포인트: GET /api/share/:shareId (UUID 기반)
   
   // 📋 GET /api/callnask/rooms - CallNAsk 활성화된 공개 채팅방 목록 조회 (인증 불필요)
   app.get('/api/callnask/rooms', async (req, res) => {

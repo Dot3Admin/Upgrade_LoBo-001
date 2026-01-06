@@ -3328,10 +3328,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
     
     try {
+      // Guest token 가져오기
+      const guestToken = localStorage.getItem('guestToken');
+      if (!guestToken) {
+        throw new Error('Guest token not found');
+      }
+      
       // 서버에 편집 내용 전송
       const response = await fetch(`/api/embed/${embedCode}/messages/director-edit`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${guestToken}`,
+        },
         body: JSON.stringify({
           edits: directorEditedMessages,
           groupChatId: groupChatIdRef.current,
@@ -3339,7 +3348,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       });
       
       if (!response.ok) {
-        throw new Error('Failed to save edits');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Failed to save edits');
       }
       
       // 로컬 상태 업데이트
