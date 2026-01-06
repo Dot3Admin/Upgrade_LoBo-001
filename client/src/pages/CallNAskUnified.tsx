@@ -8944,6 +8944,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             {watchModeTurns.length > 0 && (
               <div className="space-y-3" data-testid="watch-mode-turns">
                 {watchModeTurns.map((turn, idx) => {
+                  // Watch Mode 임시 메시지 ID (음수로 구분) - 맨 위로 이동하여 삭제 체크에 사용
+                  const watchMessageId = -(turn.turnIndex + 1000);
+                  
+                  // 🎬 V94.7: Director Mode - 삭제된 Watch Mode 메시지 숨김
+                  const isLocallyDeleted = directorEditedMessages[watchMessageId]?.deleted;
+                  if (isLocallyDeleted) {
+                    return null;
+                  }
+                  
                   // 🎯 V68.5: speakerId는 내부용 - UI에는 speakerLabel만 표시 (축약 ID 노출 방지)
                   const effectiveLabel = turn.speakerLabel || '참여자';
                   const charColor = getCharacterColor(effectiveLabel);
@@ -8966,8 +8975,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       displayName = fallbackSpeaker.name;
                     }
                   }
-                  // Watch Mode 임시 메시지 ID (음수로 구분)
-                  const watchMessageId = -(turn.turnIndex + 1000);
                   // 🎯 V59.1: linkedReceiptIds를 fullCatalog에서 매칭하여 sources로 변환
                   const turnSources: SourceChunk[] = (turn.linkedReceiptIds || [])
                     .map(id => fullCatalog.find(c => c.id === id))
@@ -9002,16 +9009,78 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           <div className="ml-12 sm:ml-14">
                             {/* 🎯 이름+역할 헤더 - VERDICT와 동일한 CSS */}
                             <div className="flex items-baseline gap-2 mb-1 min-w-0">
-                              <span 
-                                className="font-semibold text-sm sm:text-base truncate"
-                                style={{ color: charColor.primary }}
-                              >
-                                {displayName}
-                              </span>
+                              {/* 🎬 V94.7: Director Mode - Watch Mode 메시지도 이름 편집 가능 */}
+                              {isDirectorMode ? (
+                                <input
+                                  type="text"
+                                  key={`watch-name-input-${watchMessageId}-${directorEditedMessages[watchMessageId]?.senderName || displayName}`}
+                                  defaultValue={directorEditedMessages[watchMessageId]?.senderName ?? displayName}
+                                  onBlur={(e) => {
+                                    const newName = e.target.value.trim();
+                                    const originalValue = directorEditedMessages[watchMessageId]?.senderName ?? displayName;
+                                    if (newName && newName !== originalValue) {
+                                      setCascadeDialog({
+                                        type: 'name',
+                                        messageId: watchMessageId,
+                                        originalName: displayName,
+                                        newName: newName,
+                                      });
+                                    }
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.currentTarget.blur();
+                                    }
+                                  }}
+                                  className="font-semibold text-sm sm:text-base bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none px-1"
+                                  style={{ color: charColor.primary, maxWidth: '180px' }}
+                                  data-testid={`input-edit-watch-name-${idx}`}
+                                />
+                              ) : (
+                                <span 
+                                  className="font-semibold text-sm sm:text-base truncate"
+                                  style={{ color: charColor.primary }}
+                                >
+                                  {displayName}
+                                </span>
+                              )}
                               {role && (
                                 <span className="text-xs sm:text-sm text-slate-400 truncate">
                                   {role}
                                 </span>
+                              )}
+                              
+                              {/* 🎬 V94.7: Director Mode - Watch Mode 편집 툴바 */}
+                              {isDirectorMode && (
+                                <div className="flex items-center gap-1 ml-auto">
+                                  {/* 위치 변경 토글 */}
+                                  <button
+                                    onClick={() => {
+                                      const currentPosition = directorEditedMessages[watchMessageId]?.position;
+                                      const isCurrentlyLeft = currentPosition ? currentPosition === 'left' : true;
+                                      setCascadeDialog({
+                                        type: 'position',
+                                        messageId: watchMessageId,
+                                        originalName: displayName,
+                                        newPosition: isCurrentlyLeft ? 'right' : 'left',
+                                      });
+                                    }}
+                                    className="p-1 rounded hover:bg-amber-500/20 text-amber-400 transition-colors"
+                                    title="위치 변경"
+                                    data-testid={`button-swap-watch-position-${idx}`}
+                                  >
+                                    <ArrowLeftRight className="w-4 h-4" />
+                                  </button>
+                                  {/* 삭제 버튼 */}
+                                  <button
+                                    onClick={() => updateDirectorEdit(watchMessageId, { deleted: true })}
+                                    className="p-1 rounded hover:bg-red-500/20 text-red-400 transition-colors"
+                                    title="삭제"
+                                    data-testid={`button-delete-watch-message-${idx}`}
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
                               )}
                             </div>
                             
