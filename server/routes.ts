@@ -9292,12 +9292,24 @@ ${lastScene.cliffhanger}
           // 🎯 V59.0 FIX: anchor_teaser를 AI 응답 전에 먼저 전송 (순서 보장)
           // 논쟁 배경 → AI 응답 순서가 보장되어야 함
           // NOTE: 메타데이터 저장은 턴 처리 후에 수행 (기존 위치 유지 - race condition 방지)
+          // 🎬 V109.2: Dossier Context Lockdown - 창작 장르에서는 뉴스 출처 완전 제거
+          const scenarioGenreForSources = scenarioContext?.genre || '';
+          const isCreativeGenreForSources = ['fanfic', 'comedy'].includes(scenarioGenreForSources.toLowerCase());
+          
           if (debateScenario.anchorTeaser || debateScenario.sourcesCatalog || debateScenario.fullCatalog) {
-            console.log(`[📋 V59.0] Broadcasting anchor teaser BEFORE turns: "${(debateScenario.anchorTeaser || '').substring(0, 50)}...", fullCatalog: ${debateScenario.fullCatalog?.length || 0}개`);
+            // 🎬 V109.2: 창작 장르에서는 sourcesCatalog와 fullCatalog를 빈 배열로 전송
+            const filteredSourcesCatalog = isCreativeGenreForSources ? [] : (debateScenario.sourcesCatalog || []);
+            const filteredFullCatalog = isCreativeGenreForSources ? [] : (debateScenario.fullCatalog || []);
+            
+            if (isCreativeGenreForSources) {
+              console.log(`[🎬 V109.2 DOSSIER LOCKDOWN] Creative genre (${scenarioGenreForSources}) - sourcesCatalog/fullCatalog 완전 제거`);
+            }
+            
+            console.log(`[📋 V59.0] Broadcasting anchor teaser BEFORE turns: "${(debateScenario.anchorTeaser || '').substring(0, 50)}...", fullCatalog: ${filteredFullCatalog.length}개`);
             broadcastGroupChatStatus(groupChat.id, 'anchor_teaser', {
               anchorTeaser: debateScenario.anchorTeaser || '',
-              sourcesCatalog: debateScenario.sourcesCatalog || [],
-              fullCatalog: debateScenario.fullCatalog || [],
+              sourcesCatalog: filteredSourcesCatalog,
+              fullCatalog: filteredFullCatalog,
               isSimulation: debateScenario.isSimulation || false,
               groupChatId: groupChat.id
             });
@@ -9887,20 +9899,25 @@ ${lastScene.cliffhanger}
           
           // 🎯 V59.0: anchor_teaser SSE는 AI 응답 전에 전송됨 (7811-7819행)
           // 메타데이터 저장은 턴 처리 후에 수행 (race condition 방지)
+          // 🎬 V109.2: 메타데이터 저장 시에도 창작 장르 필터링 적용
           if (debateScenario.anchorTeaser || debateScenario.sourcesCatalog || debateScenario.fullCatalog) {
             try {
               const currentMeta = (groupChat.metadata as any) || {};
+              // 🎬 V109.2: 창작 장르에서는 sourcesCatalog와 fullCatalog를 저장하지 않음
+              const savedSourcesCatalog = isCreativeGenreForSources ? [] : (debateScenario.sourcesCatalog || []);
+              const savedFullCatalog = isCreativeGenreForSources ? [] : (debateScenario.fullCatalog || []);
+              
               await storage.updateGroupChat(groupChat.id, {
                 metadata: {
                   ...currentMeta,
                   anchorTeaser: debateScenario.anchorTeaser || '',
-                  sourcesCatalog: debateScenario.sourcesCatalog || [],
-                  fullCatalog: debateScenario.fullCatalog || [],
+                  sourcesCatalog: savedSourcesCatalog,
+                  fullCatalog: savedFullCatalog,
                   isSimulation: debateScenario.isSimulation || false,
                   lastDeltaGeneration: 0
                 }
               });
-              console.log(`[📋 V59.0] anchorTeaser + fullCatalog(${debateScenario.fullCatalog?.length || 0}개) saved to groupChat metadata (after turns)`);
+              console.log(`[📋 V59.0] anchorTeaser + fullCatalog(${savedFullCatalog.length}개) saved to groupChat metadata (after turns)`);
             } catch (metaError) {
               console.error(`[⚠️ V59.0] Failed to save metadata:`, metaError);
             }

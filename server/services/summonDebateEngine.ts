@@ -2357,10 +2357,11 @@ Generate a SUMMON debate. Respond in JSON format only.
       ]
     });
 
-    // 🎬 V59.1: Watch Mode일 때 최소 턴 수 조정 (30턴 목표, 최소 10턴 수락 후 백필)
+    // 🎬 V109.2: One-Shot Scene 연속 생성 - 12~15턴을 한 번에 생성
+    // Watch Mode가 아닌 일반 SUMMON은 TURN_CONFIG 사용 (V109.0)
     const MAX_TURN_RETRIES = 3;
-    const MIN_TURNS = watchMode ? 10 : 4;  // Watch Mode: 최소 10턴 수락 후 30으로 백필
-    const TARGET_TURNS = watchMode ? WATCH_MODE_CONFIG.TARGET_TURNS : 4;
+    const MIN_TURNS = watchMode ? 10 : TURN_CONFIG.MIN_TURNS;  // 🎬 V109.2: 일반 모드도 12턴 필수
+    const TARGET_TURNS = watchMode ? WATCH_MODE_CONFIG.TARGET_TURNS : TURN_CONFIG.MAX_TURNS;
     let turnRetryCount = 0;
     let validParsed: any = null;
     let lastTurnCount = 0;
@@ -2370,7 +2371,7 @@ Generate a SUMMON debate. Respond in JSON format only.
       turnRetryCount++;
       console.log(`[🔄 V54.0 SUMMON] 턴 생성 시도 ${turnRetryCount}/${MAX_TURN_RETRIES}...`);
       
-      // 🔴 V54.0: 재시도 시 강제 경고 문구 동적 추가
+      // 🔴 V109.2: 재시도 시 강제 경고 문구 동적 추가 (12턴 필수)
       let actualPrompt = systemPrompt + '\n\n' + userPrompt;
       if (turnRetryCount > 1) {
         const forcedAlert = language === 'ko'
@@ -2378,24 +2379,24 @@ Generate a SUMMON debate. Respond in JSON format only.
 이전 응답이 턴 수 검증에 실패했습니다!
 
 ❌ 이전 응답: ${lastTurnCount}턴 (실패)
-✅ 필수 요구: 정확히 4턴 이상!
+✅ 필수 요구: 정확히 ${MIN_TURNS}턴 이상!
 
-🔴 **지금 당장 dialogue_turns에 4개 이상의 대화 턴을 생성하세요!**
-🔴 **4턴 미만은 절대 수락되지 않습니다!**
-🔴 **구조: A→B→A→B (최소 4턴)**
+🔴 **지금 당장 dialogue_turns에 ${MIN_TURNS}개 이상의 대화 턴을 생성하세요!**
+🔴 **${MIN_TURNS}턴 미만은 절대 수락되지 않습니다!**
+🔴 **구조: A→B→A→B... (최소 ${MIN_TURNS}턴 연속 생성)**
 
-🚨 dialogue_turns 배열에 정확히 4개 이상의 턴을 포함하세요! 🚨\n\n`
+🚨 dialogue_turns 배열에 정확히 ${MIN_TURNS}개 이상의 턴을 포함하세요! 🚨\n\n`
           : `\n\n🚨🚨🚨 [SYSTEM ALERT - CRITICAL FAILURE] 🚨🚨🚨
 Previous response FAILED turn count validation!
 
 ❌ Previous: ${lastTurnCount} turns (FAILED)
-✅ Required: EXACTLY 4+ turns!
+✅ Required: EXACTLY ${MIN_TURNS}+ turns!
 
-🔴 **Generate EXACTLY 4 OR MORE dialogue_turns NOW!**
-🔴 **Less than 4 turns will NEVER be accepted!**
-🔴 **Structure: A→B→A→B (minimum 4 turns)**
+🔴 **Generate EXACTLY ${MIN_TURNS} OR MORE dialogue_turns NOW!**
+🔴 **Less than ${MIN_TURNS} turns will NEVER be accepted!**
+🔴 **Structure: A→B→A→B... (minimum ${MIN_TURNS} turns continuous)**
 
-🚨 Include EXACTLY 4+ turns in dialogue_turns array! 🚨\n\n`;
+🚨 Include EXACTLY ${MIN_TURNS}+ turns in dialogue_turns array! 🚨\n\n`;
         
         actualPrompt = forcedAlert + actualPrompt;
         console.log(`[🚨 V54.0 SUMMON] 강제 경고 문구 추가됨 (시도 ${turnRetryCount})`);
@@ -2451,8 +2452,8 @@ Previous response FAILED turn count validation!
     } catch (turnError: any) {
       console.warn(`[🏓 V49.0 RETRY] Turn validation failed: ${turnError.message}`);
       
-      // 🔄 Retry: If <4 turns, pad with alternating generic turns
-      const paddedDialogue = padDialogueToMinimum(reconciledDialogue, validatedPersonas, 4, language);
+      // 🔄 V109.2 Retry: If < MIN_TURNS, pad with alternating generic turns
+      const paddedDialogue = padDialogueToMinimum(reconciledDialogue, validatedPersonas, MIN_TURNS, language);
       processedDialogue = cleanDialogueOutput(paddedDialogue);
       console.log(`[🏓 V49.0 PADDED] Dialogue padded to ${processedDialogue.length} turns`);
     }

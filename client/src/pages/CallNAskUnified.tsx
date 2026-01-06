@@ -1238,6 +1238,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
   // 🎯 Step 206 Fix: 동기적 가드 ref (React 상태 업데이트 전 race condition 방지)
   const isWaitingForResponseRef = useRef(false);
+  // 🎬 V109.2: 턴 생성 진행률 추적 (0/12 형식)
+  const [generationProgress, setGenerationProgress] = useState<{ current: number; total: number } | null>(null);
+  const generationStartAiMessageCountRef = useRef(0); // AI 메시지만 카운트
   // 🎯 V81.8: 4번째 AI 메시지 후 12초 지연 로딩 인디케이터
   const [showDelayedLoading, setShowDelayedLoading] = useState(false);
   const delayedLoadingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -4138,6 +4141,42 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     };
   }, [displayedMessages, isWaitingForResponse]);
 
+  // 🎬 V109.2: 턴 생성 진행률 실시간 업데이트
+  // displayedMessages 개수 변화를 감지하여 progress 업데이트
+  useEffect(() => {
+    if (!generationProgress) return;
+    
+    // 현재 AI 메시지 개수 계산
+    const currentAiMessages = displayedMessages.filter(m => 
+      m.senderId !== 'user' && 
+      m.senderId !== 'user-selection' && 
+      m.agentName && 
+      !m.agentName.includes('METADATA')
+    ).length;
+    
+    // 생성 시작 시점 기준으로 새로 추가된 턴 수 계산
+    const newTurnsGenerated = Math.max(0, currentAiMessages - generationStartAiMessageCountRef.current);
+    
+    // 진행률 업데이트 (최소 0, 최대 total)
+    if (newTurnsGenerated !== generationProgress.current && newTurnsGenerated >= 0) {
+      setGenerationProgress(prev => prev ? { 
+        ...prev, 
+        current: Math.min(newTurnsGenerated, prev.total) 
+      } : null);
+    }
+  }, [displayedMessages.length, generationProgress]);
+  
+  // 🎬 V109.2: 로딩 종료 시 progress bar 숨김
+  useEffect(() => {
+    if (!isWaitingForResponse && generationProgress) {
+      // 로딩 종료 후 1.5초 뒤에 progress 숨김 (마지막 턴 표시 시간 확보)
+      const hideTimer = setTimeout(() => {
+        setGenerationProgress(null);
+      }, 1500);
+      return () => clearTimeout(hideTimer);
+    }
+  }, [isWaitingForResponse, generationProgress]);
+
   // Initialize selectedAgentId when agents change
   useEffect(() => {
     if (!selectedAgentId && agents.length > 0) {
@@ -6593,6 +6632,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 🔧 Fix: mutation 호출 전에 로딩 상태 설정 (onSuccess에서 제거)
     setIsWaitingForResponse(true); isWaitingForResponseRef.current = true;
+    
+    // 🎬 V109.2: 턴 생성 진행률 초기화 (12턴 목표)
+    // AI 메시지만 카운트하여 정확한 baseline 설정
+    const currentAiCount = displayedMessages.filter(m => 
+      m.senderId !== 'user' && 
+      m.senderId !== 'user-selection' && 
+      m.agentName && 
+      !m.agentName.includes('METADATA')
+    ).length;
+    generationStartAiMessageCountRef.current = currentAiCount;
+    setGenerationProgress({ current: 0, total: 12 });
     
     // 🎯 Step 204 v13: 새 질문 전송 시 스크롤 상태 리셋
     userHasScrolledUpRef.current = false;
@@ -9751,10 +9801,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             {(isWaitingForResponse || expandingSpeaker) && (
               <div className="flex justify-start">
                 <div className="bg-slate-700/60 rounded-2xl px-4 py-3">
-                  <div className="flex gap-1">
-                    <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
-                    <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
-                    <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
+                  <div className="flex flex-col gap-2">
+                    <div className="flex gap-1">
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
+                    </div>
+                    {/* 🎬 V109.2: 턴 생성 진행률 표시 */}
+                    {generationProgress && (
+                      <div className="flex flex-col gap-1" data-testid="generation-progress">
+                        <div className="flex items-center gap-2 text-xs text-slate-300">
+                          <span>{generationProgress.current}/{generationProgress.total}</span>
+                          <span className="text-slate-400">
+                            {countryConfig.languageCode === 'ko' ? '턴 생성 중' : 'turns generating'}
+                          </span>
+                        </div>
+                        <div className="w-32 h-1.5 bg-slate-600 rounded-full overflow-hidden">
+                          <div 
+                            className="h-full bg-gradient-to-r from-blue-500 to-purple-500 rounded-full transition-all duration-300 ease-out"
+                            style={{ width: `${(generationProgress.current / generationProgress.total) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
