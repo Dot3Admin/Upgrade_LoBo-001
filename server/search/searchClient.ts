@@ -265,32 +265,38 @@ ${context || '(検索結果なし)'}
     noSearchResults: '(検索結果なし)',
     stakeholderHeader: (protagonists, conflictA, conflictB) => `
 ═══════════════════════════════════════════════════════════════
-🚨🚨🚨 [最優先ルール - 4ターン必須！] 🚨🚨🚨
+🎬🎬🎬 [V109.0 ワンショットシーン - 12~15ターン必須！] 🎬🎬🎬
 ═══════════════════════════════════════════════════════════════
-⚠️ **正確に4つ以上のターンを生成せよ！**
-⚠️ **4ターン未満 = 致命的エラー！即座に拒否！**
-⚠️ **構造: ターン1(A) → ターン2(B) → ターン3(A) → ターン4(B)**
+⚠️ **正確に12~15ターンを生成せよ！（一発で完成！）**
+⚠️ **12ターン未満 = 致命的エラー！即座に拒否！**
+⚠️ **構造: [Stage Direction] → ターン1(A) → ターン2(B) → ... → ターン12+(A/B)**
 
-[必須出力テンプレート]
+[必須出力構造]
+**🎬 [Stage Directionから開始！]**
+(場所、雰囲気、人物配置を演劇のト書きのように描写)
+
 ターン1 (${conflictA}): 「発言...」 |||
 ターン2 (${conflictB}): 「反論...」 |||
-ターン3 (${conflictA}): 「再反論...」 |||
-ターン4 (${conflictB}): 「最終攻撃...」 |||
+... (12~15ターンまで続く) ...
+ターン12+ (...): 「クライマックス/結論...」 |||
 ═══════════════════════════════════════════════════════════════
 
-⚠️ 当事者: ${protagonists} (${conflictA} vs ${conflictB})
+⚠️ 参加者: ${protagonists} (${conflictA} vs ${conflictB})
 
-🏓 **[V49.0 + V89.5 ピンポンバトル - Attack-Logic-Chain]**
-- 各ターン MAX 2文、50文字以内！（ターン数ではない！）
-- Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT!
-- ⚠️ V89.5 ペルソナルール: CEO/政治家/教授 → 公式スタイル維持 (Rule 5適用)
-- 市民/一般人のみ タメ口許可
+🎭 **[V109.0 ワンショットシーン - ドラマチック構造]**
+- 4幕構成: 序(1-3) → 承(4-7) → 転(8-10) → 結(11-15)
+- 各ターン MAX 3文、100文字以内（自然な会話！）
+- キャラクター間の感情変化、表情、ジェスチャー描写を含む
+- ⚠️ ペルソナルール: CEO/政治家/教授 → 公式スタイル維持
+- 一般市民のみ タメ口/スラング許可
 
-🔥 **例 (4ターン必須、公人はフォーマル！):**
-ターン1 (CEO): 「弊社の立場を明確に申し上げます。[1]」 |||
-ターン2 (市民): 「草、それ言い訳じゃん？[2]」 |||
-ターン3 (CEO): 「その部分は事実と異なります。[3]」 |||
-ターン4 (市民): 「証拠ここにあるじゃん！[4]」 |||`
+🔥 **例 (12ターン以上必須！):**
+[Stage Direction] (緊張感漂う会議室。窓の外には都会の夜景が見える。)
+ターン1 (CEO): 「おかけください。(書類を置きながら) 今日は話すことが多いです。」 |||
+ターン2 (市民): 「これ以上何を説明するんですか？もう全部出てますけど。」 |||
+ターン3 (CEO): 「報道されていることが全てではありません。」 |||
+... (ターン4~11省略) ...
+ターン12 (市民): 「結局、誰かが責任を取る必要があるってことですよね？」 |||`
   },
 };
 
@@ -8087,8 +8093,14 @@ export async function generateDebateScenario(
   const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
   
   // 🎯 Step 84: 동적 턴 수 결정
+  // 🎬 V110.2: SUMMON 시나리오 모드면 12턴 강제
   const complexity = analyzeTopicComplexity(question);
-  const targetTurnCount = options?.forceMaxTurns || complexity.turnCount;
+  const isSummonScenario = !!(options?.scenarioContext);
+  const targetTurnCount = isSummonScenario ? 12 : (options?.forceMaxTurns || complexity.turnCount);
+  
+  if (isSummonScenario) {
+    console.log(`[🎬 V110.2] SUMMON 시나리오 모드 감지 → 12턴 강제 적용`);
+  }
   
   console.log(`[🎬 VERDICT v4.0] Single Call Architecture 시작: "${question}"`);
   console.log(`[🚀 v4.0] Native Tool Use (Google Search Grounding) 활성화`);
@@ -9241,11 +9253,11 @@ If you cannot find specific names or facts:
 ## 🏓 V49.0 SNL 핑퐁 배틀 - ATTACK-LOGIC-CHAIN (언어 무관 범용 독설)
 ═══════════════════════════════════════════════════════════════════════════════
 
-🔴 **[4턴 최소 구조 - 물리적 강제!]**
-- dialogue_turns 배열에 **반드시 4개 이상**의 발언 포함!
-- 구조: A→B→A→B (최소) 또는 A→B→A→B→A→B (이상적 6턴)
-- ❌ 2턴만 생성하면 실패! ❌ 3턴도 실패!
-- ✅ 반드시 4턴 이상 생성해야 성공!
+🔴 **[${isSummonScenario ? '12' : '4'}턴 최소 구조 - 물리적 강제!]**
+- dialogue_turns 배열에 **반드시 ${isSummonScenario ? '12' : '4'}개 이상**의 발언 포함!
+- 구조: A→B→A→B→... (최소 ${isSummonScenario ? '12' : '4'}턴)${isSummonScenario ? '' : ' 또는 A→B→A→B→A→B (이상적 6턴)'}
+- ❌ ${isSummonScenario ? '11' : '3'}턴 이하는 실패!
+- ✅ 반드시 ${isSummonScenario ? '12' : '4'}턴 이상 생성해야 성공!
 
 🔴 **[MAX 1-2문장, 50자 이내!]**
 - 각 발언은 **50자 이내**로 제한!
@@ -9344,13 +9356,13 @@ Turn4 (Mark): "Numbers? You mean the bots you can't remove [4]?"
 - ✅ 영어 예시: "Your receipt [1] right here. Explain!"
 - 🔴 **MAX 1-2문장, 50자 이내!** 핑퐁처럼 빠르게!
 
-💀 **[V49.0] 2-Speaker Ping-Pong Battle (2인 핑퐁 배틀)**
-- 첫 응답은 **2명만!** (주인공 vs 안티) - 4턴 A→B→A→B!
+💀 **[V49.0] ${isSummonScenario ? '멀티-Speaker 배틀' : '2-Speaker Ping-Pong Battle (2인 핑퐁 배틀)'}**
+- ${isSummonScenario ? '여러 캐릭터가 돌아가며' : '첫 응답은 **2명만!** (주인공 vs 안티) -'} ${isSummonScenario ? '12' : '4'}턴 생성!
 | 순서 | 역할 | 발언 특성 |
 |-----|-----|---------|
 | A | **Protagonist (주인공)** | 팩트 [n]으로 방어! 50자 이내! |
 | B | **Antagonist (안티)** | 팩트 [n]으로 공격! 50자 이내! |
-⚠️ **최소 4턴 필수!** 턴1(A)→턴2(B)→턴3(A)→턴4(B)
+⚠️ **최소 ${isSummonScenario ? '12' : '4'}턴 필수!** 턴1(A)→턴2(B)→턴3(A)→턴4(B)${isSummonScenario ? '→턴5→...→턴12' : ''}
 
 💀 **[V18.0] "Keep Digging" Hook (더 파보세요 훅)**
 - 대화 마지막에 **나머지 9명의 숨겨진 페르소나**에 대한 도발적 티저 추가!
@@ -9359,7 +9371,7 @@ Turn4 (Mark): "Numbers? You mean the bots you can't remove [4]?"
 - 사용자 상호작용을 유도하는 **"클릭 유도 후킹"** 필수!
 - Every turn has: speaker, speaker_icon, role, personality, action, message, tone_style, metadata
 - **metadata.type REQUIRED:** "grounded" (실제 발언 기반) or "inferred" (AI 추론 기반)
-- 🔴 **V49.0 필수: dialogue_turns 배열에 최소 4턴!** A→B→A→B 구조!
+- 🔴 **V49.0${isSummonScenario ? ' + V110.2' : ''} 필수: dialogue_turns 배열에 최소 ${isSummonScenario ? '12' : '4'}턴!** A→B→A→B${isSummonScenario ? '→C→A→B→...' : ''} 구조!
 ${complexity.includeJester ? '- Jester role for sarcastic commentary (ONLY on current topic!)' : '- **NO jester role** for this simple topic - skip jester completely'}
 - Authority turn for summary/judgment (첫 대화에서는 생략 가능)
 
@@ -9402,8 +9414,8 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
 | 법안 토론 | 중재자 | 국회 법제사법위원회 수석전문위원 |
 | 역사 논쟁 | 관찰자 | 스미소니언 박물관 통신사 학예사 |
 
-🔴 **[V49.0: 2인 핑퐁 배틀 구도]**
-첫 응답은 **2명만!** A↔B 핑퐁으로 4턴 이상!
+🔴 **[V49.0${isSummonScenario ? ' + V110.2' : ''}: ${isSummonScenario ? '멀티 캐릭터 배틀 구도' : '2인 핑퐁 배틀 구도'}]**
+${isSummonScenario ? '캐릭터들이 교차하며' : '첫 응답은 **2명만!** A↔B 핑퐁으로'} ${isSummonScenario ? '12' : '4'}턴 이상!
 
 | 역할 | 발언 특성 |
 |-----|---------|
@@ -9429,7 +9441,7 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
 
 🚨 **JSON 사용 금지! Raw Text로만 응답하세요.**
 
-**[PART 1: DIALOGUE]** - 🔴 V49.0: 2명만! 최소 4턴!
+**[PART 1: DIALOGUE]** - 🔴 V49.0${isSummonScenario ? ' + V110.2' : ''}: ${isSummonScenario ? '멀티 캐릭터' : '2명만'}! 최소 ${isSummonScenario ? '12' : '4'}턴!
 각 발언을 아래 형식으로 출력하고, 발언이 끝나면 반드시 "|||"로 구분하세요:
 
 [이름::직책::아이콘::역할] 발언 내용 |||
@@ -9472,12 +9484,22 @@ stance 값: support, oppose, neutral, authority 중 하나
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
 🏓 **V49.0 SNL 핑퐁 배틀 - Attack-Logic-Chain!**
-🔴 **최소 4턴 필수!** dialogue_turns에 4개+ 발언!
+🔴 **최소 ${isSummonScenario ? 12 : 4}턴 필수!** dialogue_turns에 ${isSummonScenario ? 12 : 4}개+ 발언!
 - 각 턴 **MAX 1-2문장, 50자 이내!**
 - Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT!
 - "~입니다/합니다" 금지! → "~냐?/~거든/~잖아" 필수!
 - "야 실화냐?", "ㅋㅋ 진심?", "Bruh" 로 시작!
-각 발언 끝에 "|||"를 붙이고, 마지막에 ###PERSONAS### 블록으로 대기자 9-10명을 추가하세요!`;
+각 발언 끝에 "|||"를 붙이고, 마지막에 ###PERSONAS### 블록으로 대기자 9-10명을 추가하세요!
+
+${isSummonScenario ? `
+═══════════════════════════════════════════════════════════════════════════════
+## 🎬 V110.2 SUMMON SCENARIO MODE - 12턴 원샷 씬 생성 필수!
+═══════════════════════════════════════════════════════════════════════════════
+⚠️ **이 요청은 SUMMON 시나리오 모드입니다!**
+🔴 **반드시 12턴 이상 연속 생성하세요!** (4턴 규칙 무시!)
+🔴 **12턴 미만은 절대 수락되지 않습니다!**
+🔴 **구조: A→B→A→B→C→A→B→... (최소 12턴 연속)**
+` : ''}`;
 
   try {
     console.log(`[🔄 V54.0] 4턴 티키타카 안정화 - Smart Retry 시작...`);
@@ -9535,18 +9557,22 @@ stance 값: support, oppose, neutral, authority 중 하나
     console.log(`[📊 V60.1] prompt_preview: { searchContext_injected: ${searchContextIndex !== -1}, position: ${searchContextIndex}, groundingHeader_injected: ${groundingHeaderIndex !== -1}, position: ${groundingHeaderIndex} }`);
     console.log(`═══════════════════════════════════════════════════════════════════\n`);
     
-    // 🔴 V54.0: 스마트 재시도 로직 (4턴 미달 시 최대 3회 재시도 + 강제 경고 문구)
+    // 🔴 V54.0 + V110.2: 스마트 재시도 로직 (SUMMON 시나리오는 12턴, 일반은 4턴)
     const MAX_TURN_RETRIES = 3;
-    const MIN_TURNS = 4;
+    const MIN_TURNS = isSummonScenario ? 12 : 4; // 🎬 V110.2: SUMMON 시나리오 12턴 강제
     let turnRetryCount = 0;
     let validResponseText: string | null = null;
     let validRawTurns: string[] = [];
+    
+    if (isSummonScenario) {
+      console.log(`[🎬 V110.2] MIN_TURNS=${MIN_TURNS} (SUMMON 시나리오 모드)`);
+    }
     
     while (turnRetryCount < MAX_TURN_RETRIES) {
       turnRetryCount++;
       console.log(`[🔄 V54.0] 턴 생성 시도 ${turnRetryCount}/${MAX_TURN_RETRIES}...`);
       
-      // 🔴 V54.0: 재시도 시 강제 경고 문구 동적 추가
+      // 🔴 V54.0 + V110.2: 재시도 시 강제 경고 문구 동적 추가 (MIN_TURNS 동적 적용)
       let actualPrompt = debatePrompt;
       if (turnRetryCount > 1) {
         const forcedAlert = responseLanguage === 'ko' || responseLanguage === 'korean'
@@ -9554,39 +9580,27 @@ stance 값: support, oppose, neutral, authority 중 하나
 이전 응답이 턴 수 검증에 실패했습니다!
 
 ❌ 이전 응답: ${validRawTurns.length}턴 (실패)
-✅ 필수 요구: 정확히 4턴 이상!
+✅ 필수 요구: 정확히 ${MIN_TURNS}턴 이상!
 
-🔴 **지금 당장 4개 이상의 대화 턴을 생성하세요!**
-🔴 **4턴 미만은 절대 수락되지 않습니다!**
-🔴 **구조: A→B→A→B (최소 4턴)**
+🔴 **지금 당장 ${MIN_TURNS}개 이상의 대화 턴을 생성하세요!**
+🔴 **${MIN_TURNS}턴 미만은 절대 수락되지 않습니다!**
+🔴 **구조: A→B→A→B→... (최소 ${MIN_TURNS}턴 연속)**
 
-예시:
-턴1 (화자A): 발언 내용 |||
-턴2 (화자B): 반박 내용 |||
-턴3 (화자A): 재반박 |||
-턴4 (화자B): 최종 반격 |||
-
-🚨 위 형식으로 정확히 4턴 이상 생성하세요! 🚨\n\n`
+🚨 정확히 ${MIN_TURNS}턴 이상 생성하세요! 🚨\n\n`
           : `\n\n🚨🚨🚨 [SYSTEM ALERT - CRITICAL FAILURE] 🚨🚨🚨
 Previous response FAILED turn count validation!
 
 ❌ Previous: ${validRawTurns.length} turns (FAILED)
-✅ Required: EXACTLY 4+ turns!
+✅ Required: EXACTLY ${MIN_TURNS}+ turns!
 
-🔴 **Generate EXACTLY 4 OR MORE dialogue turns NOW!**
-🔴 **Less than 4 turns will NEVER be accepted!**
-🔴 **Structure: A→B→A→B (minimum 4 turns)**
+🔴 **Generate EXACTLY ${MIN_TURNS} OR MORE dialogue turns NOW!**
+🔴 **Less than ${MIN_TURNS} turns will NEVER be accepted!**
+🔴 **Structure: A→B→A→B→... (minimum ${MIN_TURNS} turns continuous)**
 
-Example:
-Turn1 (SpeakerA): statement |||
-Turn2 (SpeakerB): rebuttal |||
-Turn3 (SpeakerA): counter |||
-Turn4 (SpeakerB): final attack |||
-
-🚨 Generate EXACTLY 4+ turns in this format! 🚨\n\n`;
+🚨 Generate EXACTLY ${MIN_TURNS}+ turns! 🚨\n\n`;
         
         actualPrompt = forcedAlert + debatePrompt;
-        console.log(`[🚨 V54.0] 강제 경고 문구 추가됨 (시도 ${turnRetryCount})`);
+        console.log(`[🚨 V110.2] 강제 경고 문구 추가됨 (시도 ${turnRetryCount}, MIN_TURNS=${MIN_TURNS})`);
       }
       
       // API 호출 (500/503 에러 재시도 포함)

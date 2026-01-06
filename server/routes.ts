@@ -8911,7 +8911,8 @@ ${lastScene.cliffhanger}
                   newsTitle: newsCardSnapshot?.title || newsCardSnapshot?.searchQuery || undefined,
                   newsPubDate: newsCardSnapshot?.pubDate || undefined,
                   isInitialDebate,
-                  scenarioContext: scenarioContext || undefined // 🎬 V99.0: Dynamic Context Injection
+                  scenarioContext: scenarioContext || undefined, // 🎬 V99.0: Dynamic Context Injection
+                  forceMaxTurns: scenarioContext ? 12 : undefined // 🎬 V110.2: SUMMON 시나리오 12턴 강제
                 }
               );
               break; // 성공 시 루프 탈출
