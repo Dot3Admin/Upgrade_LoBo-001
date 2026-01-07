@@ -6720,7 +6720,12 @@ export async function setupDocumentFix(app: Express) {
                 console.error(`[❌ SPEAKER_SYNC] Hook perspectives 저장 실패:`, perspSaveErr);
               }
               
-              // 🎬 V59.0: Watch Mode 스크립트 생성 (비동기, 응답 차단 안 함)
+              // 🎬 V127.0: Watch Mode 완전 제거 - One-Shot 방식으로 통일
+              // 모든 턴 수를 한 번에 생성하므로 Watch Mode 불필요
+              const skipWatchModeCallNAsk = true; // 🎬 V127.0: 항상 Watch Mode 스킵
+              
+              if (!skipWatchModeCallNAsk) {
+              // 🎬 V59.0: Watch Mode 스크립트 생성 (비동기, 응답 차단 안 함) - V127.0에서 비활성화
               // 서버는 전체 스크립트만 SSE로 전송, 프론트가 스케줄링
               
               // 🔐 V60.4: groupChatId 격리 - 비동기 블록 시작 전에 고정 캡처
@@ -7134,6 +7139,7 @@ export async function setupDocumentFix(app: Express) {
                 }
               })();
               } // 🛡️ V59.0: guard else 블록 닫기
+              } // 🎬 V127.0: Watch Mode 스킵 블록 닫기
               
             } catch (oneShotError) {
               console.error('[❌ One-Shot RAG 실패, Fallback 시작]', oneShotError);
@@ -9247,7 +9253,7 @@ ${lastScene.cliffhanger}
                   newsPubDate: newsCardSnapshot?.pubDate || undefined,
                   isInitialDebate,
                   scenarioContext: scenarioContext || undefined, // 🎬 V99.0: Dynamic Context Injection
-                  forceMaxTurns: scenarioContext?.targetTurns || (scenarioContext ? 12 : undefined) // 🎬 V126.1: 사용자 지정 턴 수, 기본값 12
+                  forceMaxTurns: scenarioContext?.targetTurns || 12 // 🎬 V127.0: 사용자 지정 턴 수, 기본값 12 (One-Shot 방식)
                 }
               );
               break; // 성공 시 루프 탈출
@@ -10259,17 +10265,10 @@ ${lastScene.cliffhanger}
             }
           }
           
-          // 🎬 V109.0: One-Shot Scene 적용 - Watch Mode 완전 비활성화
-          // 이제 12~15턴을 한 번에 생성하므로 Watch Mode가 필요 없음
-          // scenarioContext의 genre 확인하여 창작 장르면 Watch Mode 스킵
-          const scenarioGenre = scenarioContext?.genre || '';
-          const isCreativeGenreForWatch = ['fanfic', 'comedy'].includes(scenarioGenre.toLowerCase());
-          
-          // 🎬 V109.0: 원샷 씬 모드 - Watch Mode 완전 비활성화
-          // debateScenario가 이미 12턴 이상을 포함하면 추가 생성 불필요
-          // 또는 창작 장르면 Watch Mode 스킵
-          // 또는 SUMMON 시나리오 컨텍스트가 있으면 스킵
-          const skipWatchModeV109 = (debateScenario.turns?.length >= 12) || isCreativeGenreForWatch || !!scenarioContext;
+          // 🎬 V127.0: Watch Mode 완전 제거 - One-Shot 방식으로 통일
+          // 모든 턴 수(4턴, 12턴, 50턴 등)를 한 번에 생성
+          // Watch Mode는 더 이상 사용하지 않음
+          const skipWatchModeV109 = true; // 🎬 V127.0: 항상 Watch Mode 스킵
           
           // 🎬 V109.0: Watch Mode 전역 스킵 가드
           if (!skipWatchModeV109) {

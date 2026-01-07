@@ -2531,7 +2531,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [isScenarioFieldsLoading, setIsScenarioFieldsLoading] = useState(false);
   const [scenarioAutoRecommendCooldown, setScenarioAutoRecommendCooldown] = useState(0); // 남은 초
   const scenarioCooldownTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const [scenarioTargetTurns, setScenarioTargetTurns] = useState(12); // 🎬 V126.1: 턴 수 조절 (12-30)
+  const [scenarioTargetTurns, setScenarioTargetTurns] = useState(12); // 🎬 V127.0: 턴 수 조절 (4-50, One-Shot 방식)
   
   // 🎬 V126.0: Textarea refs for auto-resize during AI typing animation
   const scenarioTimeRef = useRef<HTMLTextAreaElement>(null);
@@ -7324,7 +7324,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         characters: selectedCharactersForContext.length > 0 ? selectedCharactersForContext : undefined, // 🎬 V113.0
         genre: selectedGenre || undefined, // 🎬 V113.0
         coreSituation: activeSituation, // 🎬 V116.0: Director's Situation Priority
-        targetTurns: scenarioTargetTurns !== 12 ? scenarioTargetTurns : undefined // 🎬 V126.1: 기본값 12가 아닐 때만 전송
+        targetTurns: scenarioTargetTurns // 🎬 V127.0: 항상 전송 (One-Shot 방식, 4-50턴)
       };
       
       scenarioMutation.mutate({ 
@@ -8405,7 +8405,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             />
           </div>
           
-          {/* 🎬 V126.1: 턴 수 조절 슬라이더 */}
+          {/* 🎬 V127.0: 턴 수 조절 슬라이더 (4-50, One-Shot 방식) */}
           <div className="space-y-2 pt-2">
             <div className="flex items-center justify-between">
               <label className="text-[10px] text-slate-500 uppercase tracking-wide flex items-center gap-1">
@@ -8415,8 +8415,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
             <input
               type="range"
-              min={12}
-              max={30}
+              min={4}
+              max={50}
               step={1}
               value={scenarioTargetTurns}
               onChange={(e) => setScenarioTargetTurns(Number(e.target.value))}
@@ -8424,8 +8424,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               data-testid="slider-scenario-turns"
             />
             <div className="flex justify-between text-[10px] text-slate-500">
-              <span>12턴 (기본)</span>
-              <span>30턴 (풍부)</span>
+              <span>4턴 (간단)</span>
+              <span>12턴</span>
+              <span>50턴 (풍부)</span>
             </div>
           </div>
           
