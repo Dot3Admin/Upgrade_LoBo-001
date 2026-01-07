@@ -4016,7 +4016,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     console.log('[🎬 V94.0] Director Mode: Cancelled');
   }, []);
   
-  // 🎬 V122.0: Director Mode - 메시지 편집 저장 (음수 ID 필터링 + 안정성 강화)
+  // 🎬 V122.1: Director Mode - 메시지 편집 저장 (음수 ID 필터링 + props guestToken 사용)
   const saveDirectorEdits = useCallback(async () => {
     const allEditCount = Object.keys(directorEditedMessages).length;
     if (allEditCount === 0) {
@@ -4025,8 +4025,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
     
     try {
-      // Guest token 가져오기
-      const guestToken = localStorage.getItem('guestToken');
+      // 🎬 V122.1: props로 전달된 guestToken 사용 (localStorage 아님!)
       if (!guestToken) {
         throw new Error('Guest token not found');
       }
