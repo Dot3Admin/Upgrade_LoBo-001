@@ -3369,6 +3369,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       const startIdx = scene.messageStartIndex;
       const endIdx = scene.messageEndIndex;
       
+      // 🎬 V119.2 FIX: 재생성 가드를 DB 삭제 **전에** 설정
+      // 이렇게 해야 DB 삭제 중 useQuery refetch가 발생해도 메시지 동기화가 차단됨
+      regenerationStartIndexRef.current = startIdx;
+      console.log(`[🎬 V119.2] Regeneration guard set BEFORE DB delete: startIdx=${startIdx}`);
+      
       // 🎬 V119.1: 삭제할 메시지 ID 수집 (DB에서 삭제하기 위해)
       const messagesToDelete = displayedMessages.slice(startIdx, endIdx);
       const messageIdsToDelete = messagesToDelete
@@ -3420,8 +3425,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         pendingSubsequentMessagesRef.current = [];
         pendingSubsequentScenesRef.current = [];
       }
-      
-      regenerationStartIndexRef.current = startIdx;
       
       // 🎬 V119.0: 해당 Scene + 후속 메시지 모두 삭제 (재생성 시 append로 추가됨)
       setDisplayedMessages(prev => prev.slice(0, startIdx));
