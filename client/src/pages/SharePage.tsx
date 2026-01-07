@@ -467,42 +467,6 @@ export default function SharePage() {
         </div>
       </div>
 
-      {/* 하단 CTA */}
-      <div className="flex-shrink-0 bg-slate-900 border-t border-slate-800 px-4 py-4">
-        <div className="max-w-4xl mx-auto text-center">
-          <p className="text-sm text-slate-400 mb-3">
-            나만의 이슈로 토론을 시작해보세요
-          </p>
-          <div className="flex items-center justify-center gap-3">
-            <Button
-              onClick={handleShare}
-              variant="outline"
-              size="lg"
-              className="border-slate-700 text-slate-300 hover:bg-slate-800 px-6"
-              data-testid="button-share-bottom"
-            >
-              {copied ? <Check className="w-5 h-5 mr-2 text-green-400" /> : <Share2 className="w-5 h-5 mr-2" />}
-              {copied ? '복사됨' : '공유하기'}
-            </Button>
-            <Button
-              onClick={handleStartNew}
-              size="lg"
-              className="bg-cyan-600 hover:bg-cyan-500 text-white px-8"
-              data-testid="button-start-summon"
-            >
-              <Play className="w-5 h-5 mr-2" />
-              SUMMON 시작하기
-            </Button>
-          </div>
-        </div>
-      </div>
-
-      {/* 면책 문구 */}
-      <div className="flex-shrink-0 bg-slate-900 border-t border-slate-800 px-4 py-3">
-        <p className="text-xs text-center text-slate-500 max-w-4xl mx-auto font-mono">
-          SUMMON은 공개된 뉴스를 기반으로 인물의 관점을 시뮬레이션하는 AI 도구입니다. 생성된 대화는 실제 사실과 다를 수 있으며, 법적 효력이 없습니다.
-        </p>
-      </div>
     </div>
   );
 }
