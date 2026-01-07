@@ -4016,10 +4016,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     console.log('[🎬 V94.0] Director Mode: Cancelled');
   }, []);
   
-  // 🎬 V94.0: Director Mode - 메시지 편집 저장
+  // 🎬 V122.0: Director Mode - 메시지 편집 저장 (음수 ID 필터링 + 안정성 강화)
   const saveDirectorEdits = useCallback(async () => {
-    const editCount = Object.keys(directorEditedMessages).length;
-    if (editCount === 0) {
+    const allEditCount = Object.keys(directorEditedMessages).length;
+    if (allEditCount === 0) {
       setIsDirectorMode(false);
       return;
     }
@@ -4031,25 +4031,61 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         throw new Error('Guest token not found');
       }
       
-      // 서버에 편집 내용 전송
-      const response = await fetch(`/api/embed/${embedCode}/messages/director-edit`, {
-        method: 'PATCH',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${guestToken}`,
-        },
-        body: JSON.stringify({
-          edits: directorEditedMessages,
-          groupChatId: groupChatIdRef.current,
-        }),
-      });
-      
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.message || 'Failed to save edits');
+      // 🎬 V122.0: groupChatId 유효성 검증
+      const currentGroupChatId = groupChatIdRef.current;
+      if (!currentGroupChatId) {
+        console.warn('[🎬 V122.0] groupChatId is null - attempting to save without it');
       }
       
-      // 로컬 상태 업데이트
+      // 🎬 V122.0: Anti-Ghost Save - 음수 ID 필터링 (Watch Mode 임시 메시지 제외)
+      // 음수 ID는 DB에 실재하지 않으므로 서버 전송에서 제외
+      const dbEdits: Record<number, {
+        content?: string;
+        senderName?: string;
+        position?: 'left' | 'right';
+        deleted?: boolean;
+      }> = {};
+      const watchModeEditCount = { skipped: 0 };
+      
+      for (const [idStr, edit] of Object.entries(directorEditedMessages)) {
+        const id = parseInt(idStr, 10);
+        if (id >= 0) {
+          // 양수 ID만 서버로 전송 (DB에 실재하는 레코드)
+          dbEdits[id] = edit;
+        } else {
+          // 음수 ID는 Watch Mode 임시 메시지 - 로컬 편집만 유지
+          watchModeEditCount.skipped++;
+          console.log(`[🎬 V122.0] Skipping Watch Mode message ID=${id} (not in DB)`);
+        }
+      }
+      
+      const dbEditCount = Object.keys(dbEdits).length;
+      console.log(`[🎬 V122.0] Filtering edits: total=${allEditCount}, DB=${dbEditCount}, WatchMode=${watchModeEditCount.skipped}`);
+      
+      // DB에 저장할 편집이 있는 경우에만 서버 호출
+      if (dbEditCount > 0) {
+        const response = await fetch(`/api/embed/${embedCode}/messages/director-edit`, {
+          method: 'PATCH',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${guestToken}`,
+          },
+          body: JSON.stringify({
+            edits: dbEdits,
+            groupChatId: currentGroupChatId,
+          }),
+        });
+        
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.message || 'Failed to save edits');
+        }
+        
+        const result = await response.json();
+        console.log(`[🎬 V122.0] Server saved ${result.editCount} edits`);
+      }
+      
+      // 로컬 상태 업데이트 (모든 편집 적용 - Watch Mode 포함)
       setDisplayedMessages(prev => {
         const updated = prev.map(msg => {
           const edit = directorEditedMessages[msg.id];
@@ -4065,19 +4101,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         return updated;
       });
       
+      // 성공 메시지 표시
+      const savedMsg = dbEditCount > 0 
+        ? `${dbEditCount}개의 변경사항이 저장되었습니다.`
+        : '로컬 변경사항이 적용되었습니다.';
+      const watchModeNote = watchModeEditCount.skipped > 0 
+        ? ` (Watch Mode ${watchModeEditCount.skipped}개는 세션 내에서만 유지)`
+        : '';
+      
       toast({
         title: "저장 완료",
-        description: `${editCount}개의 변경사항이 저장되었습니다.`,
+        description: savedMsg + watchModeNote,
       });
       
       setDirectorEditedMessages({});
       setIsDirectorMode(false);
-      console.log('[🎬 V94.0] Director Mode: Saved', editCount, 'edits');
+      console.log(`[🎬 V122.0] Director Mode: Saved DB=${dbEditCount}, Local=${watchModeEditCount.skipped}`);
     } catch (error) {
-      console.error('[🎬 V94.0] Director Mode save error:', error);
+      console.error('[🎬 V122.0] Director Mode save error:', error);
       toast({
         title: "저장 실패",
-        description: "변경사항을 저장하는 중 오류가 발생했습니다.",
+        description: error instanceof Error ? error.message : "변경사항을 저장하는 중 오류가 발생했습니다.",
         variant: "destructive",
       });
     }

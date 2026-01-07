@@ -7518,8 +7518,10 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
-  // 🎬 V94.0: Director Mode - 메시지 편집 API
+  // 🎬 V122.0: Director Mode - 메시지 편집 API (음수 ID 필터링 + 안정성 강화)
   app.patch('/api/embed/:embedCode/messages/director-edit', async (req: any, res) => {
+    const failedEdits: { messageId: number; reason: string }[] = [];
+    
     try {
       const embedCode = req.params.embedCode;
       const { edits, groupChatId } = req.body;
@@ -7541,13 +7543,37 @@ export async function setupDocumentFix(app: Express) {
         return res.json({ success: true, editCount: 0 });
       }
 
-      let editCount = 0;
+      // 🎬 V122.0: groupChatId 안정화 - 강력한 폴백 체인
       const targetGroupChatId = groupChatId || validation.session.groupChatId;
+      if (!targetGroupChatId) {
+        console.error(`[🎬 V122.0] ❌ groupChatId is null - cannot save edits`);
+        return res.status(400).json({ 
+          message: "groupChatId is required but not provided",
+          details: "Both request body and session are missing groupChatId"
+        });
+      }
+
+      let editCount = 0;
+      let skippedNegativeIds = 0;
+      let skippedEmptyUpdates = 0;
 
       // 각 편집 내용을 DB에 반영
       for (const [messageIdStr, edit] of Object.entries(edits)) {
         const messageId = parseInt(messageIdStr, 10);
-        if (isNaN(messageId)) continue;
+        
+        // 🎬 V122.0: NaN 체크
+        if (isNaN(messageId)) {
+          console.warn(`[🎬 V122.0] ⚠️ Invalid messageId: ${messageIdStr} (NaN)`);
+          failedEdits.push({ messageId: NaN, reason: 'Invalid ID format' });
+          continue;
+        }
+        
+        // 🎬 V122.0: Anti-Ghost Save - 음수 ID 필터링 (Watch Mode 임시 메시지)
+        if (messageId < 0) {
+          skippedNegativeIds++;
+          console.log(`[🎬 V122.0] ⏭️ Skipping negative ID=${messageId} (Watch Mode temporary message)`);
+          continue;
+        }
 
         const editData = edit as {
           content?: string;
@@ -7556,48 +7582,98 @@ export async function setupDocumentFix(app: Express) {
           deleted?: boolean;
         };
 
-        if (editData.deleted) {
-          // 메시지 삭제 - metadata에 deleted 플래그 저장 (실제 삭제 대신)
-          await db.update(groupChatMessages)
-            .set({ 
-              metadata: sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('directorDeleted', true)`,
-              updatedAt: new Date()
-            })
-            .where(and(
-              eq(groupChatMessages.id, messageId),
-              eq(groupChatMessages.groupChatId, targetGroupChatId)
-            ));
-          editCount++;
-        } else {
-          // 메시지 내용 및 화자명 업데이트
-          const updateFields: any = { updatedAt: new Date() };
-          if (editData.content !== undefined) {
-            updateFields.content = editData.content;
-          }
-          if (editData.senderName !== undefined) {
-            // agentName 필드에 편집된 이름 저장
-            updateFields.agentName = editData.senderName;
-          }
-          if (editData.position !== undefined) {
-            // metadata에 위치 정보 저장
-            updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('directorPosition', ${editData.position})`;
-          }
+        try {
+          if (editData.deleted) {
+            // 메시지 삭제 - metadata에 deleted 플래그 저장 (실제 삭제 대신)
+            // 🎬 V122.0: JSONB 원자적 업데이트
+            await db.update(groupChatMessages)
+              .set({ 
+                metadata: sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('directorDeleted', true)`,
+                updatedAt: new Date()
+              })
+              .where(and(
+                eq(groupChatMessages.id, messageId),
+                eq(groupChatMessages.groupChatId, targetGroupChatId)
+              ));
+            editCount++;
+          } else {
+            // 🎬 V122.0: 빈 UPDATE 방지 - 실제 변경 필드가 있는지 확인
+            const hasContentChange = editData.content !== undefined;
+            const hasSenderChange = editData.senderName !== undefined;
+            const hasPositionChange = editData.position !== undefined;
+            
+            if (!hasContentChange && !hasSenderChange && !hasPositionChange) {
+              skippedEmptyUpdates++;
+              console.log(`[🎬 V122.0] ⏭️ Skipping messageId=${messageId} (no actual changes)`);
+              continue;
+            }
+            
+            // 메시지 내용 및 화자명 업데이트
+            const updateFields: any = { updatedAt: new Date() };
+            
+            if (hasContentChange) {
+              updateFields.content = editData.content;
+            }
+            if (hasSenderChange) {
+              // agentName 필드에 편집된 이름 저장
+              updateFields.agentName = editData.senderName;
+            }
+            if (hasPositionChange) {
+              // 🎬 V122.0: JSONB 원자적 업데이트 - 기존 metadata 보존
+              updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('directorPosition', ${editData.position})`;
+            }
 
-          await db.update(groupChatMessages)
-            .set(updateFields)
-            .where(and(
-              eq(groupChatMessages.id, messageId),
-              eq(groupChatMessages.groupChatId, targetGroupChatId)
-            ));
-          editCount++;
+            await db.update(groupChatMessages)
+              .set(updateFields)
+              .where(and(
+                eq(groupChatMessages.id, messageId),
+                eq(groupChatMessages.groupChatId, targetGroupChatId)
+              ));
+            editCount++;
+          }
+        } catch (editError) {
+          // 🎬 V122.0: 개별 편집 실패 로깅 (전체 실패 방지)
+          const errorMsg = editError instanceof Error ? editError.message : 'Unknown error';
+          console.error(`[🎬 V122.0] ❌ Failed to edit messageId=${messageId}:`, errorMsg);
+          failedEdits.push({ messageId, reason: errorMsg });
         }
       }
 
-      console.log(`[🎬 V94.0] Director Mode: ${editCount} edits saved for groupChatId=${targetGroupChatId}`);
-      res.json({ success: true, editCount });
+      // 🎬 V122.0: 상세 로그 출력
+      console.log(`[🎬 V122.0] Director Mode Summary:`, {
+        groupChatId: targetGroupChatId,
+        saved: editCount,
+        skippedNegativeIds,
+        skippedEmptyUpdates,
+        failed: failedEdits.length
+      });
+
+      // 일부 실패가 있어도 성공한 편집 수 반환
+      if (failedEdits.length > 0) {
+        console.warn(`[🎬 V122.0] ⚠️ Some edits failed:`, failedEdits);
+      }
+
+      res.json({ 
+        success: true, 
+        editCount,
+        skippedNegativeIds,
+        skippedEmptyUpdates,
+        failedEdits: failedEdits.length > 0 ? failedEdits : undefined
+      });
     } catch (error) {
-      console.error("[🎬 V94.0] Director Mode edit error:", error);
-      res.status(500).json({ message: "Failed to save director edits" });
+      // 🎬 V122.0: 상세 에러 로깅
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const errorStack = error instanceof Error ? error.stack : undefined;
+      console.error("[🎬 V122.0] Director Mode edit error:", {
+        message: errorMessage,
+        stack: errorStack,
+        failedEdits
+      });
+      res.status(500).json({ 
+        message: "Failed to save director edits",
+        details: errorMessage,
+        failedEdits
+      });
     }
   });
   
