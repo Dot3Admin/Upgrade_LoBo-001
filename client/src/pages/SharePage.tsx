@@ -45,6 +45,9 @@ export default function SharePage() {
   const visibleCountRef = useRef(0);
   const playbackPausedRef = useRef(false);
   
+  // 🎬 V123.1: 이미 애니메이션된 메시지 인덱스 추적 (깜빡임 방지)
+  const animatedIndicesRef = useRef<Set<number>>(new Set());
+  
   // 🎬 V123.0: state 변경 시 ref 동기화
   useEffect(() => {
     visibleCountRef.current = visibleCount;
@@ -101,21 +104,26 @@ export default function SharePage() {
       // 🎬 V123.0: state와 ref 둘 다 업데이트
       const nextIndex = visibleCountRef.current + 1;
       visibleCountRef.current = nextIndex;
+      
+      // 🎬 V123.1: 새 메시지를 애니메이션된 인덱스로 추가 (재애니메이션 방지)
+      animatedIndicesRef.current.add(currentIndex);
+      
       setVisibleCount(nextIndex);
       
-      setTimeout(scrollToBottom, 100);
+      // 🎬 V123.1: scrollToBottom을 애니메이션 완료 후로 지연 (300ms 애니메이션 + 100ms 여유)
+      setTimeout(scrollToBottom, 400);
       
-      // 🎬 V123.0: 다음 메시지 표시 전 종료 조건 재확인
+      // 🎬 V123.1: 다음 메시지 표시를 애니메이션 완료 후로 지연 (300ms → 500ms)
       setTimeout(() => {
         if (visibleCountRef.current >= allMessages.length) {
           // 플레이백 완료 - 타이핑 인디케이터 확실히 제거
           setIsTyping(false);
           setTypingSpeaker(null);
-          console.log(`[🎬 V123.0] Playback finished after timeout check`);
+          console.log(`[🎬 V123.1] Playback finished after timeout check`);
           return;
         }
         showNextMessage();
-      }, 300);
+      }, 500);
     }, typingDuration);
   }, [allMessages, scrollToBottom]); // 🎬 V123.0: visibleCount, playbackPaused 제거 (ref 사용)
 
@@ -140,9 +148,15 @@ export default function SharePage() {
     setTypingSpeaker(null);
   }, []);
 
-  // 🎬 V123.0: skipToEnd에서도 ref 업데이트
+  // 🎬 V123.1: skipToEnd에서 모든 메시지를 애니메이션 없이 표시
   const skipToEnd = useCallback(() => {
     pausePlayback();
+    
+    // 🎬 V123.1: 모든 메시지를 애니메이션 완료로 표시 (깜빡임 방지)
+    for (let i = 0; i < allMessages.length; i++) {
+      animatedIndicesRef.current.add(i);
+    }
+    
     visibleCountRef.current = allMessages.length;
     setVisibleCount(allMessages.length);
     setIsTyping(false);
@@ -339,11 +353,17 @@ export default function SharePage() {
             const isInferred = message.isGrounded === false || message.metadata?.type === 'inferred';
             const position = message.position || (isUser ? 'right' : 'left');
             const speakerName = message.agentName || message.senderName || '발언자';
+            
+            // 🎬 V123.1: 이미 애니메이션된 메시지는 애니메이션 클래스 제거 (깜빡임 방지)
+            const isNewMessage = idx === visibleCount - 1 && !animatedIndicesRef.current.has(idx);
+            const animationClass = isNewMessage 
+              ? 'animate-in fade-in slide-in-from-bottom-2 duration-300' 
+              : '';
 
             return (
               <div 
                 key={message.id || idx} 
-                className={`flex ${position === 'right' ? 'justify-end' : 'justify-start'} animate-in fade-in slide-in-from-bottom-2 duration-300`}
+                className={`flex ${position === 'right' ? 'justify-end' : 'justify-start'} ${animationClass}`}
                 data-testid={`message-${message.id || idx}`}
               >
                 <div className={`max-w-[85%] ${position === 'right' ? 'items-end' : 'items-start'}`}>
