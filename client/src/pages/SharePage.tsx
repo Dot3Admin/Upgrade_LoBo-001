@@ -252,7 +252,7 @@ export default function SharePage() {
   const isPlaybackComplete = visibleCount >= allMessages.length;
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col">
+    <div className="h-screen bg-slate-950 flex flex-col overflow-hidden">
       {/* 헤더 */}
       <div className="flex-shrink-0 border-b border-slate-800 bg-slate-900">
         <div className="px-4 py-4 max-w-4xl mx-auto">
