@@ -2539,6 +2539,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     time: '',
     location: '',
     plot: '',
+    worldview: '', // 🎬 V118.0: 세계관 필드 복구
   });
   const [directorsNoteNewCharacter, setDirectorsNoteNewCharacter] = useState(''); // 새 인물 입력
   const [isDirectorsNoteAILoading, setIsDirectorsNoteAILoading] = useState(false); // AI 추천 로딩 상태
@@ -3357,7 +3358,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       coreSituation: scene.settings.coreSituation || '',
       time: scene.settings.time || '',
       location: scene.settings.location || '',
-      plot: scene.settings.plot || ''
+      plot: scene.settings.plot || '',
+      worldview: scene.settings.worldview || '' // 🎬 V118.0
     });
     // Scene의 캐릭터도 로드
     if (scene.characters && scene.characters.length > 0) {
@@ -3392,7 +3394,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         coreSituation: scene.settings.coreSituation || '',
         time: scene.settings.time || '',
         location: scene.settings.location || '',
-        plot: scene.settings.plot || ''
+        plot: scene.settings.plot || '',
+        worldview: scene.settings.worldview || '' // 🎬 V118.0
       });
     } else {
       // 새로운 Scene 추가 모드
@@ -3402,7 +3405,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         coreSituation: '',
         time: scenarioFields.time,
         location: scenarioFields.location,
-        plot: scenarioFields.plot
+        plot: scenarioFields.plot,
+        worldview: scenarioFields.worldview // 🎬 V118.0
       });
     }
     setShowDirectorsNote(true);
@@ -9088,7 +9092,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             {/* 🎯 Step 213: Current NODE 박스 제거됨 - 데스크탑 상단 바에 법적 고지 통합 */}
             
             {/* 🎯 V87.7: anchorTeaser 카드를 메시지 리스트 앞에 한 번만 렌더링 (사용자 질문 위치 보존) */}
-            {anchorTeaser && displayedMessages.length > 0 && (
+            {/* 🎬 V118.0: 시나리오 모드에서는 논쟁 배경 숨김 */}
+            {anchorTeaser && displayedMessages.length > 0 && !selectedGenre && (
               <div 
                 className="w-full my-4 p-5 bg-gradient-to-r from-slate-900/60 to-slate-800/40 border-l-4 border-emerald-500 rounded-r-lg"
                 data-testid="anchor-teaser-card-top"
@@ -9266,7 +9271,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               const isSystemMessage = cleanedMessage.agentName === 'System' || 
                 (cleanedMessage.content && cleanedMessage.content.startsWith('🚫'));
               
-              const isUser = !cleanedMessage.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && !isContextBriefing;
+              // 🎬 V118.0: Scene Break 메시지 감지
+              const isSceneBreak = (cleanedMessage as any).senderName === 'Scene Break' || 
+                (cleanedMessage.content && cleanedMessage.content.match(/^---\s*Scene\s+\d+\s*---$/i));
+              
+              const isUser = !cleanedMessage.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && !isContextBriefing && !isSceneBreak;
               
               // 🎯 Step 16v2: 앵커 티저 감지 헬퍼 함수
               const checkIsAnchorTeaser = (msg: typeof message) => {
@@ -9299,7 +9308,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               // 다음 메시지가 앵커 티저라면 현재 사용자 질문은 숨김 (교체 효과)
               const nextMessage = displayedMessages[msgIndex + 1];
               const nextIsAnchorTeaser = nextMessage && checkIsAnchorTeaser(nextMessage);
-              const hideUserQuestion = isUser && nextIsAnchorTeaser;
+              // 🎬 V118.0: 시나리오 모드에서 첫 번째 사용자 질문 숨김
+              const isFirstUserMessage = isUser && msgIndex === 0;
+              const hideUserQuestion = isUser && (nextIsAnchorTeaser || (selectedGenre && isFirstUserMessage));
               
               const agent = cleanedMessage.agent;
               const hasPerspectives = cleanedMessage.id && perspectivesByMessage[cleanedMessage.id]?.length > 0;
@@ -9507,7 +9518,38 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       const charColor = getCharacterColor(verdictCharacterName);
                       const { displayName: parsedName, role } = parseCharacterForAvatar(verdictCharacterName);
                       // 🎬 V94.0: Director Mode - 편집된 이름 우선 사용
-                      const displayName = directorEditedMessages[message.id]?.senderName ?? parsedName;
+                      let displayName = directorEditedMessages[message.id]?.senderName ?? parsedName;
+                      
+                      // 🎬 V118.0: Persona Identity Lockdown - 시나리오 모드에서 Casting 이름으로 100% 강제 치환
+                      if (selectedGenre && characterInputChips.length > 0) {
+                        // Casting 이름과 가장 유사한 이름 찾기 (부분 매칭)
+                        const matchedCastName = characterInputChips.find(castName => {
+                          const castNameNormalized = castName.toLowerCase().trim();
+                          const displayNameNormalized = displayName.toLowerCase().trim();
+                          // 정확 매칭 또는 포함 관계
+                          return castNameNormalized === displayNameNormalized ||
+                                 castNameNormalized.includes(displayNameNormalized) ||
+                                 displayNameNormalized.includes(castNameNormalized);
+                        });
+                        if (matchedCastName) {
+                          displayName = matchedCastName; // Casting 이름으로 치환
+                        } else {
+                          // 🎬 V118.0 Fix: 시스템 페르소나 명칭이면 role에서 힌트 찾기, 없으면 원본 유지
+                          const systemLabels = ['교수', '박사', '전문가', 'professor', 'expert', 'doctor', '연구원', '분석가', '학자'];
+                          const isSystemLabel = systemLabels.some(label => displayName.toLowerCase().includes(label.toLowerCase()));
+                          if (isSystemLabel && role) {
+                            // role에서 캐스팅 매칭 시도
+                            const roleMatchedCast = characterInputChips.find(castName => 
+                              role.toLowerCase().includes(castName.toLowerCase()) ||
+                              castName.toLowerCase().includes(role.toLowerCase())
+                            );
+                            if (roleMatchedCast) {
+                              displayName = roleMatchedCast;
+                            }
+                            // 매칭 안 되면 원본 displayName 유지 (misattribution 방지)
+                          }
+                        }
+                      }
                       
                       // 메시지 내용 정리
                       let cleanContent = message.content;
@@ -9520,6 +9562,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Role] 패턴 제거
                         .replace(/\[[^\]]+::[^\]]+\]/g, ''); // [Name::Role] 패턴 제거
                       cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
+                      
+                      // 🎬 V118.0: 시나리오 모드에서 뉴스 주석([1], [2] 등) 완벽 필터링
+                      if (selectedGenre) {
+                        cleanContent = cleanContent.replace(/\[\d+\]/g, ''); // [1], [2], [3] 등 제거
+                        cleanContent = cleanContent.replace(/\s+/g, ' '); // 연속 공백 정리
+                      }
                       cleanContent = cleanContent.trim();
                       
                       // 🎯 의미 기반 분할 로직
@@ -9861,6 +9909,54 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       </div>
                     )}
                     
+                    {/* 🎬 V118.0: Scene Break - Professional Stage Direction */}
+                    {isSceneBreak && selectedGenre && (() => {
+                      // Scene 번호 추출
+                      const sceneMatch = message.content?.match(/Scene\s+(\d+)/i);
+                      const sceneNumber = sceneMatch ? parseInt(sceneMatch[1], 10) : currentSceneNumber;
+                      
+                      // 해당 Scene의 설정 가져오기
+                      const sceneData = sceneHistory.find(s => s.sceneNumber === sceneNumber);
+                      const time = sceneData?.settings?.time || directorsNoteFields.time || scenarioFields.time || '';
+                      const location = sceneData?.settings?.location || directorsNoteFields.location || scenarioFields.location || '';
+                      
+                      return (
+                        <div 
+                          className="w-full my-6 text-center"
+                          data-testid={`scene-break-${sceneNumber}`}
+                          onClick={() => {
+                            const idx = sceneHistory.findIndex(s => s.sceneNumber === sceneNumber);
+                            if (idx >= 0) handleFocusScene(idx);
+                          }}
+                        >
+                          {/* Scene Title */}
+                          <div className="mb-3">
+                            <span className="text-lg font-bold text-amber-400 tracking-wider">
+                              SCENE {sceneNumber}
+                            </span>
+                          </div>
+                          
+                          {/* Stage Direction Block */}
+                          {(time || location) && (
+                            <div className="inline-block px-6 py-3 bg-slate-800/60 border border-slate-700 rounded-lg">
+                              <p className="text-sm text-slate-300 italic">
+                                {time && <span className="text-cyan-400">[{time}]</span>}
+                                {time && location && ' '}
+                                {location && <span className="text-emerald-400">{location}</span>}
+                              </p>
+                            </div>
+                          )}
+                          
+                          {/* Decorative Line */}
+                          <div className="flex items-center justify-center gap-4 mt-3">
+                            <div className="w-16 h-px bg-gradient-to-r from-transparent to-amber-500/50" />
+                            <span className="text-amber-500/50 text-xs">✦</span>
+                            <div className="w-16 h-px bg-gradient-to-l from-transparent to-amber-500/50" />
+                          </div>
+                        </div>
+                      );
+                    })()}
+                    
                     {/* 일반 에이전트 메시지 헤더 */}
                     {!isUser && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && agent && (
                       <div className="flex items-center gap-2 mb-2">
@@ -9879,8 +9975,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       </div>
                     )}
                     
-                    {/* 일반 메시지 (VERDICT이 아닌 경우, 앵커 티저도 아닌 경우, 시스템 메시지도 아닌 경우) */}
-                    {!isVerdictMessage && !isAnchorTeaser && !isSystemMessage && (
+                    {/* 일반 메시지 (VERDICT이 아닌 경우, 앵커 티저도 아닌 경우, 시스템 메시지도 아닌 경우, Scene Break도 아닌 경우) */}
+                    {!isVerdictMessage && !isAnchorTeaser && !isSystemMessage && !isSceneBreak && (
                       <div
                         className={isUser ? 'user-question' : 'minimal-message assistant'}
                         style={{ marginBottom: '8px' }}
@@ -10978,7 +11074,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         coreSituation: '',
                         time: scenarioFields.time,
                         location: scenarioFields.location,
-                        plot: scenarioFields.plot
+                        plot: scenarioFields.plot,
+                        worldview: scenarioFields.worldview // 🎬 V118.0
                       });
                     }}
                     className={`px-3 py-1.5 text-xs rounded-full transition-all ${
@@ -11155,6 +11252,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     />
                   </div>
                   
+                  {/* 🎬 V118.0: WORLDVIEW */}
+                  <div className="space-y-1">
+                    <label className="text-xs text-slate-400">WORLDVIEW</label>
+                    <textarea
+                      value={directorsNoteFields.worldview}
+                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, worldview: e.target.value }))}
+                      placeholder="예: 현실 세계에서 마법이 갑자기 발현된 2025년..."
+                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
+                      rows={2}
+                      data-testid="input-directors-worldview"
+                    />
+                  </div>
+                  
                   {/* PLOT */}
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">PLOT</label>
@@ -11182,10 +11292,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <button
                   onClick={handleDirectorsNoteSubmit}
                   disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                  className="flex-1 py-3 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 disabled:from-slate-700 disabled:to-slate-700 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2"
+                  className={`flex-1 py-3 ${
+                    directorsNoteMode === 'edit' 
+                      ? 'bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500' 
+                      : 'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500'
+                  } disabled:from-slate-700 disabled:to-slate-700 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2`}
                   data-testid="button-directors-submit"
                 >
-                  {displayedMessages.length > 0 ? (
+                  {/* 🎬 V117.0: 모드에 따른 버튼 텍스트 */}
+                  {directorsNoteMode === 'edit' ? (
+                    <>
+                      <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                        <path d="M16 21h5v-5"/>
+                      </svg>
+                      Scene 재생성
+                    </>
+                  ) : displayedMessages.length > 0 ? (
                     <>
                       <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <polygon points="5 3 19 12 5 21 5 3"/>
