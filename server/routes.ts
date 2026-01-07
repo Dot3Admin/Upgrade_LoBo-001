@@ -7868,6 +7868,110 @@ JSON 형식으로 응답해주세요:
     }
   });
   
+  // 🎬 V126.0: Scenario Suggestion API - 빈 필드만 채우기 (사용자 입력 보존)
+  app.post('/api/scenario/suggest', async (req: any, res) => {
+    try {
+      const { characters, topic, genre, embedCode, existingFields, emptyFields } = req.body;
+      
+      console.log(`[🎬 V126.0] Scenario suggest request:`, { 
+        characters, 
+        topic: topic?.substring(0, 50), 
+        genre,
+        emptyFields,
+        existingFields: Object.keys(existingFields || {}).filter(k => existingFields[k])
+      });
+      
+      if (!characters?.length || characters.length < 2) {
+        return res.status(400).json({ message: "최소 2명 이상의 캐릭터가 필요합니다." });
+      }
+      
+      if (!emptyFields?.length) {
+        return res.status(400).json({ message: "채울 빈 필드가 없습니다." });
+      }
+      
+      const characterList = characters.join(', ');
+      const topicDesc = topic || '자유 대화';
+      
+      // 기존 필드 정보 문자열 생성
+      const existingInfo = Object.entries(existingFields || {})
+        .filter(([_, v]) => v)
+        .map(([k, v]) => `- ${k}: ${v}`)
+        .join('\n');
+      
+      // 장르별 페르소나
+      const genrePersonas: Record<string, string> = {
+        documentary: `당신은 다큐멘터리 전문 작가입니다. BBC/NHK급 심층 다큐를 제작해온 베테랑입니다.`,
+        debate: `당신은 토론 프로그램 연출가입니다. 논쟁의 불꽃이 튀는 순간을 포착합니다.`,
+        fanfic: `당신은 인기 웹소설 작가입니다. 캐릭터 케미스트리와 설렘의 달인입니다.`,
+        comedy: `당신은 SNL 코리아 출신 개그 작가입니다. 시사 풍자와 언어 유희의 달인입니다.`,
+        default: `당신은 종합 드라마 작가입니다. 다양한 장르를 넘나드는 유연함이 있습니다.`
+      };
+      
+      const selectedPersona = genrePersonas[genre] || genrePersonas.default;
+      
+      // V126.0: 빈 필드만 요청하는 프롬프트
+      const fieldDescriptions: Record<string, string> = {
+        time: 'Time (시간): 시나리오가 발생하는 시간적 배경. 1-2문장으로 작성.',
+        location: 'Location (장소): 대화가 이루어지는 구체적인 장소. 1-2문장으로 작성.',
+        worldview: 'Worldview (세계관): 시나리오의 배경이 되는 세계 상황과 갈등의 맥락. 1-2문장으로 작성.',
+        plot: 'Plot (플롯): 기승전결 구조로 대화 전개 설계. 2-3문장으로 작성.'
+      };
+      
+      const fieldsToGenerate = emptyFields
+        .map((f: string) => fieldDescriptions[f] || f)
+        .join('\n');
+      
+      const prompt = `${selectedPersona}
+
+[입력 정보]
+참여 인물: ${characterList}
+핵심 상황: ${topicDesc}
+장르: ${genre || '일반'}
+${existingInfo ? `\n[사용자가 이미 입력한 설정 - 이 내용과 개연성 있게 연결하세요]\n${existingInfo}` : ''}
+
+[작성 요청]
+다음 빈 필드만 채워주세요. 사용자가 이미 입력한 내용과 자연스럽게 연결되도록 작성하세요:
+${fieldsToGenerate}
+
+JSON 형식으로 응답:
+{
+${emptyFields.map((f: string) => `  "${f}": "..."`).join(',\n')}
+}`;
+
+      // Gemini API 호출
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const result = await model.generateContent(prompt);
+      const responseText = result.response.text();
+      
+      // JSON 추출
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('Failed to parse AI response');
+      }
+      
+      const scenarioData = JSON.parse(jsonMatch[0]);
+      
+      console.log(`[🎬 V126.0] Scenario suggest success:`, {
+        filledFields: Object.keys(scenarioData)
+      });
+      
+      res.json(scenarioData);
+    } catch (error: any) {
+      console.error("[🎬 V126.0] Scenario suggest error:", error);
+      // 에러 시 fallback 값 반환
+      const { emptyFields } = req.body;
+      const fallback: Record<string, string> = {};
+      if (emptyFields?.includes('time')) fallback.time = '현재 시점';
+      if (emptyFields?.includes('location')) fallback.location = '대화의 장';
+      if (emptyFields?.includes('worldview')) fallback.worldview = '다양한 입장이 충돌하는 상황';
+      if (emptyFields?.includes('plot')) fallback.plot = '각자의 관점에서 주장을 펼치며 대화가 시작된다';
+      res.json(fallback);
+    }
+  });
+  
   // 🎬 V108.0: Scene Summarization API - Episodic Storytelling
   // Scene 종료 시 요약, 클리프행어, 인물 관계 추출
   app.post('/api/scene/summarize', async (req: any, res) => {

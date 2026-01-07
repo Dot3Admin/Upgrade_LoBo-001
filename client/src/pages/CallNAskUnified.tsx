@@ -2532,6 +2532,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [scenarioAutoRecommendCooldown, setScenarioAutoRecommendCooldown] = useState(0); // 남은 초
   const scenarioCooldownTimerRef = useRef<NodeJS.Timeout | null>(null);
   
+  // 🎬 V126.0: Textarea refs for auto-resize during AI typing animation
+  const scenarioTimeRef = useRef<HTMLTextAreaElement>(null);
+  const scenarioLocationRef = useRef<HTMLTextAreaElement>(null);
+  const scenarioWorldviewRef = useRef<HTMLTextAreaElement>(null);
+  const scenarioPlotRef = useRef<HTMLTextAreaElement>(null);
+  
   // 🎬 V115.2: Director's Note - 통합 연출 엔진
   const [showDirectorsNote, setShowDirectorsNote] = useState(false); // Director's Note 팝업 표시
   const [directorsNoteFields, setDirectorsNoteFields] = useState({
@@ -4330,7 +4336,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [scenarioAutoRecommendCooldown]);
   
-  // 🎬 V103.0: 시나리오 자동 추천 요청 - 장르별 지능형 생성
+  // 🎬 V126.0: Textarea auto-resize on scenarioFields change (for AI typing animation)
+  useEffect(() => {
+    const resizeTextarea = (el: HTMLTextAreaElement | null) => {
+      if (el) {
+        el.style.height = 'auto';
+        el.style.height = el.scrollHeight + 'px';
+      }
+    };
+    resizeTextarea(scenarioTimeRef.current);
+    resizeTextarea(scenarioLocationRef.current);
+    resizeTextarea(scenarioWorldviewRef.current);
+    resizeTextarea(scenarioPlotRef.current);
+  }, [scenarioFields.time, scenarioFields.location, scenarioFields.worldview, scenarioFields.plot]);
+  
+  // 🎬 V126.0: 시나리오 자동 추천 요청 - 빈 필드만 채우기 (사용자 입력 보존)
   const requestScenarioAutoRecommend = useCallback(async () => {
     if (scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading) return;
     
@@ -4358,11 +4378,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return;
     }
     
+    // 🎬 V126.0: 빈 필드만 식별
+    const emptyFields: string[] = [];
+    if (!scenarioFields.time.trim()) emptyFields.push('time');
+    if (!scenarioFields.location.trim()) emptyFields.push('location');
+    if (!scenarioFields.worldview.trim()) emptyFields.push('worldview');
+    if (!scenarioFields.plot.trim()) emptyFields.push('plot');
+    
+    if (emptyFields.length === 0) {
+      toast({
+        title: "모든 필드가 입력되었습니다",
+        description: "AI 추천이 필요한 빈 필드가 없습니다.",
+      });
+      return;
+    }
+    
     setIsScenarioFieldsLoading(true);
-    setIsScenarioExpanded(true);
     
     try {
-      const response = await fetch('/api/scenario/auto-recommend', {
+      // 🎬 V126.0: 새로운 /api/scenario/suggest 엔드포인트 사용
+      const response = await fetch('/api/scenario/suggest', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -4371,8 +4406,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         body: JSON.stringify({
           characters: selectedCharacters,
           topic: currentTopic,
-          genre: selectedGenre,  // 🎬 V103.0: 장르 추가
+          genre: selectedGenre,
           embedCode,
+          // V126.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지)
+          existingFields: {
+            time: scenarioFields.time.trim() || null,
+            location: scenarioFields.location.trim() || null,
+            worldview: scenarioFields.worldview.trim() || null,
+            plot: scenarioFields.plot.trim() || null,
+          },
+          emptyFields, // 채워야 할 필드 목록
         }),
       });
       
@@ -4382,9 +4425,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       const data = await response.json();
       
-      // 작가 타이핑 효과로 필드 채우기 (단어 단위로 최적화)
-      const fields: Array<'time' | 'location' | 'worldview' | 'plot'> = ['time', 'location', 'worldview', 'plot'];
-      for (const field of fields) {
+      // 🎬 V126.0: 타이핑 애니메이션으로 빈 필드만 채우기
+      const fieldsToFill: Array<'time' | 'location' | 'worldview' | 'plot'> = emptyFields as Array<'time' | 'location' | 'worldview' | 'plot'>;
+      for (const field of fieldsToFill) {
         if (data[field]) {
           const text = data[field];
           const words = text.split(/(\s+)/); // 공백 포함 분리
@@ -4393,23 +4436,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           for (const word of words) {
             accumulated += word;
             setScenarioFields(prev => ({ ...prev, [field]: accumulated }));
-            await new Promise(resolve => setTimeout(resolve, 30)); // 단어당 30ms
+            await new Promise(resolve => setTimeout(resolve, 25)); // 단어당 25ms (빠르게)
           }
-          await new Promise(resolve => setTimeout(resolve, 80));
+          await new Promise(resolve => setTimeout(resolve, 60)); // 필드 간 딜레이
         }
       }
       
-      // 쿨다운 시작
-      const endTime = Date.now() + SCENARIO_COOLDOWN_SECONDS * 1000;
+      // 쿨다운 시작 (10초로 단축 - 빈 필드만 채우므로)
+      const shortCooldown = 10;
+      const endTime = Date.now() + shortCooldown * 1000;
       localStorage.setItem(SCENARIO_COOLDOWN_KEY, endTime.toString());
-      setScenarioAutoRecommendCooldown(SCENARIO_COOLDOWN_SECONDS);
+      setScenarioAutoRecommendCooldown(shortCooldown);
       
       toast({
-        title: "시나리오 설정 완료",
-        description: "AI가 추천한 설정을 확인하고 자유롭게 수정하세요.",
+        title: "AI 추천 완료",
+        description: `${fieldsToFill.length}개 필드가 채워졌습니다. 자유롭게 수정하세요.`,
       });
     } catch (error) {
-      console.error('[🎬 V98.7] Auto-recommend error:', error);
+      console.error('[🎬 V126.0] Scenario suggest error:', error);
       toast({
         title: "추천 실패",
         description: "시나리오 설정을 가져오는 중 오류가 발생했습니다.",
@@ -4418,7 +4462,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     } finally {
       setIsScenarioFieldsLoading(false);
     }
-  }, [scenarioAutoRecommendCooldown, isScenarioFieldsLoading, speakerChips, characterInputChips, messageInput, selectedGenre, embedCode, guestToken, toast]);
+  }, [scenarioAutoRecommendCooldown, isScenarioFieldsLoading, speakerChips, characterInputChips, messageInput, selectedGenre, embedCode, guestToken, toast, scenarioFields]);
   
   // 🎬 V98.7: 쿨다운 시간 포맷
   const formatCooldown = (seconds: number): string => {
@@ -8211,32 +8255,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </div>
       )}
       
-      {/* 🎬 V98.7: Three-Step Scenario Flow - 확장 설정 패널 */}
+      {/* 🎬 V126.0: Scenario Studio Dashboard - 상시 노출 패널 */}
       {!isFollowUp && (
-        <Collapsible open={isScenarioExpanded} onOpenChange={setIsScenarioExpanded}>
+        <div className="space-y-3 pt-2 border-t border-slate-700/50">
           <div className="flex items-center justify-between">
-            <CollapsibleTrigger asChild>
-              <button
-                type="button"
-                className="flex items-center gap-2 text-xs text-slate-400 hover:text-cyan-400 transition-colors py-1"
-                data-testid="button-scenario-expand"
-              >
-                <ChevronDown className={`w-4 h-4 transition-transform ${isScenarioExpanded ? 'rotate-180' : ''}`} />
-                <span>상세 시나리오 설정</span>
-                {(scenarioFields.time || scenarioFields.location || scenarioFields.worldview || scenarioFields.plot) && (
-                  <span className="px-1.5 py-0.5 bg-cyan-500/20 text-cyan-400 rounded text-[10px]">설정됨</span>
-                )}
-              </button>
-            </CollapsibleTrigger>
+            <span className="text-xs text-slate-400 font-medium">🎬 시나리오 설정</span>
             
+            {/* V126.0: 빈 필드만 채우는 AI 추천 버튼 */}
             <button
               type="button"
               onClick={requestScenarioAutoRecommend}
-              disabled={scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading}
+              disabled={scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading || 
+                (scenarioFields.time.trim() !== '' && scenarioFields.location.trim() !== '' && 
+                 scenarioFields.worldview.trim() !== '' && scenarioFields.plot.trim() !== '')}
               className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded transition-colors ${
                 scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
                   ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
-                  : 'bg-purple-600/20 text-purple-400 hover:bg-purple-600/30 border border-purple-500/30'
+                  : (scenarioFields.time.trim() !== '' && scenarioFields.location.trim() !== '' && 
+                     scenarioFields.worldview.trim() !== '' && scenarioFields.plot.trim() !== '')
+                    ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
+                    : 'bg-purple-600/20 text-purple-400 hover:bg-purple-600/30 border border-purple-500/30'
               }`}
               data-testid="button-scenario-auto-recommend"
             >
@@ -8252,101 +8290,123 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               ) : (
                 <>
                   <Sparkles className="w-3 h-3" />
-                  <span>AI 추천</span>
+                  <span>✨ 빈 필드 AI 채우기</span>
                 </>
               )}
             </button>
           </div>
           
-          <CollapsibleContent className="mt-2 space-y-2">
-            <div className="grid grid-cols-2 gap-2">
-              {/* 시간 */}
-              <div className="space-y-1">
-                <label className="text-[10px] text-slate-500 uppercase tracking-wide flex items-center gap-1">
-                  🕐 Time
-                </label>
-                <input
-                  type="text"
-                  value={scenarioFields.time}
-                  onChange={(e) => setScenarioFields(prev => ({ ...prev, time: e.target.value }))}
-                  placeholder="예: 2030년 여름"
-                  className={`w-full px-2 py-1.5 text-xs bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none ${
-                    isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
-                  }`}
-                  disabled={isScenarioFieldsLoading}
-                  data-testid="input-scenario-time"
-                />
-              </div>
-              
-              {/* 장소 */}
-              <div className="space-y-1">
-                <label className="text-[10px] text-slate-500 uppercase tracking-wide flex items-center gap-1">
-                  📍 Location
-                </label>
-                <input
-                  type="text"
-                  value={scenarioFields.location}
-                  onChange={(e) => setScenarioFields(prev => ({ ...prev, location: e.target.value }))}
-                  placeholder="예: UN 본부"
-                  className={`w-full px-2 py-1.5 text-xs bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none ${
-                    isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
-                  }`}
-                  disabled={isScenarioFieldsLoading}
-                  data-testid="input-scenario-location"
-                />
-              </div>
-            </div>
-            
-            {/* 세계관 */}
+          <div className="grid grid-cols-2 gap-2">
+            {/* 시간 - V126.0: Auto-resize textarea with ref */}
             <div className="space-y-1">
               <label className="text-[10px] text-slate-500 uppercase tracking-wide flex items-center gap-1">
-                🌍 Worldview
-              </label>
-              <input
-                type="text"
-                value={scenarioFields.worldview}
-                onChange={(e) => setScenarioFields(prev => ({ ...prev, worldview: e.target.value }))}
-                placeholder="예: 기후 위기로 국제 긴장이 고조된 상황"
-                className={`w-full px-2 py-1.5 text-xs bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none ${
-                  isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
-                }`}
-                disabled={isScenarioFieldsLoading}
-                data-testid="input-scenario-worldview"
-              />
-            </div>
-            
-            {/* 플롯 */}
-            <div className="space-y-1">
-              <label className="text-[10px] text-slate-500 uppercase tracking-wide flex items-center gap-1">
-                📖 Plot
+                🕐 Time
               </label>
               <textarea
-                value={scenarioFields.plot}
-                onChange={(e) => setScenarioFields(prev => ({ ...prev, plot: e.target.value }))}
-                placeholder="예: 각 리더들이 자신의 입장을 발표하고 논쟁이 격화되는 상황"
-                rows={2}
+                ref={scenarioTimeRef}
+                value={scenarioFields.time}
+                onChange={(e) => {
+                  setScenarioFields(prev => ({ ...prev, time: e.target.value }));
+                  e.target.style.height = 'auto';
+                  e.target.style.height = e.target.scrollHeight + 'px';
+                }}
+                placeholder="예: 2030년 여름"
+                rows={1}
                 className={`w-full px-2 py-1.5 text-xs bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none ${
                   isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
                 }`}
                 disabled={isScenarioFieldsLoading}
-                data-testid="input-scenario-plot"
+                data-testid="input-scenario-time"
+                style={{ minHeight: '32px' }}
               />
             </div>
             
-            {/* 작가 애니메이션 */}
-            {isScenarioFieldsLoading && (
-              <div className="flex items-center gap-2 text-xs text-purple-400 animate-pulse">
-                <Edit3 className="w-3 h-3" />
-                <span>작가가 시나리오를 구상하고 있습니다...</span>
-                <span className="inline-flex gap-0.5">
-                  <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
-                  <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
-                  <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
-                </span>
-              </div>
-            )}
-          </CollapsibleContent>
-        </Collapsible>
+            {/* 장소 - V126.0: Auto-resize textarea with ref */}
+            <div className="space-y-1">
+              <label className="text-[10px] text-slate-500 uppercase tracking-wide flex items-center gap-1">
+                📍 Location
+              </label>
+              <textarea
+                ref={scenarioLocationRef}
+                value={scenarioFields.location}
+                onChange={(e) => {
+                  setScenarioFields(prev => ({ ...prev, location: e.target.value }));
+                  e.target.style.height = 'auto';
+                  e.target.style.height = e.target.scrollHeight + 'px';
+                }}
+                placeholder="예: UN 본부"
+                rows={1}
+                className={`w-full px-2 py-1.5 text-xs bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none ${
+                  isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
+                }`}
+                disabled={isScenarioFieldsLoading}
+                data-testid="input-scenario-location"
+                style={{ minHeight: '32px' }}
+              />
+            </div>
+          </div>
+          
+          {/* 세계관 - V126.0: Auto-resize textarea with ref */}
+          <div className="space-y-1">
+            <label className="text-[10px] text-slate-500 uppercase tracking-wide flex items-center gap-1">
+              🌍 Worldview
+            </label>
+            <textarea
+              ref={scenarioWorldviewRef}
+              value={scenarioFields.worldview}
+              onChange={(e) => {
+                setScenarioFields(prev => ({ ...prev, worldview: e.target.value }));
+                e.target.style.height = 'auto';
+                e.target.style.height = e.target.scrollHeight + 'px';
+              }}
+              placeholder="예: 기후 위기로 국제 긴장이 고조된 상황"
+              rows={1}
+              className={`w-full px-2 py-1.5 text-xs bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none ${
+                isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
+              }`}
+              disabled={isScenarioFieldsLoading}
+              data-testid="input-scenario-worldview"
+              style={{ minHeight: '32px' }}
+            />
+          </div>
+          
+          {/* 플롯 - V126.0: Auto-resize textarea with ref */}
+          <div className="space-y-1">
+            <label className="text-[10px] text-slate-500 uppercase tracking-wide flex items-center gap-1">
+              📖 Plot
+            </label>
+            <textarea
+              ref={scenarioPlotRef}
+              value={scenarioFields.plot}
+              onChange={(e) => {
+                setScenarioFields(prev => ({ ...prev, plot: e.target.value }));
+                e.target.style.height = 'auto';
+                e.target.style.height = e.target.scrollHeight + 'px';
+              }}
+              placeholder="예: 각 리더들이 자신의 입장을 발표하고 논쟁이 격화되는 상황"
+              rows={2}
+              className={`w-full px-2 py-1.5 text-xs bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none ${
+                isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
+              }`}
+              disabled={isScenarioFieldsLoading}
+              data-testid="input-scenario-plot"
+              style={{ minHeight: '48px' }}
+            />
+          </div>
+          
+          {/* 작가 애니메이션 */}
+          {isScenarioFieldsLoading && (
+            <div className="flex items-center gap-2 text-xs text-purple-400 animate-pulse">
+              <Edit3 className="w-3 h-3" />
+              <span>작가가 시나리오를 구상하고 있습니다...</span>
+              <span className="inline-flex gap-0.5">
+                <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
+                <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
+                <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
+              </span>
+            </div>
+          )}
+        </div>
       )}
       
       {/* ✋ PROVOKER Disclaimer (PROVOKER 소스일 때만 표시) */}
