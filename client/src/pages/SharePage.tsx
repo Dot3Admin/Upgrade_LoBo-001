@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Home, ExternalLink, Play, Share2, Copy, Check } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useLayoutEffect } from "react";
 
 interface SharedMessage {
   id: number;
@@ -45,8 +45,18 @@ export default function SharePage() {
   const visibleCountRef = useRef(0);
   const playbackPausedRef = useRef(false);
   
-  // 🎬 V123.1: 이미 애니메이션된 메시지 인덱스 추적 (깜빡임 방지)
+  // 🎬 V123.2: 이미 애니메이션된 메시지 인덱스 추적 (깜빡임 방지)
   const animatedIndicesRef = useRef<Set<number>>(new Set());
+  // 🎬 V123.2: 방금 렌더된 새 메시지 인덱스 (첫 렌더 후 즉시 Set에 추가)
+  const justRenderedIndexRef = useRef<number | null>(null);
+  
+  // 🎬 V123.2: 렌더 직후 즉시 애니메이션 완료로 표시 (깜빡임 방지)
+  useLayoutEffect(() => {
+    if (justRenderedIndexRef.current !== null) {
+      animatedIndicesRef.current.add(justRenderedIndexRef.current);
+      justRenderedIndexRef.current = null;
+    }
+  });
   
   // 🎬 V123.0: state 변경 시 ref 동기화
   useEffect(() => {
@@ -105,24 +115,20 @@ export default function SharePage() {
       const nextIndex = visibleCountRef.current + 1;
       visibleCountRef.current = nextIndex;
       
+      // 🎬 V123.2: 렌더 전에 justRenderedIndexRef 설정 (useLayoutEffect에서 즉시 처리)
+      justRenderedIndexRef.current = currentIndex;
       setVisibleCount(nextIndex);
       
-      // 🎬 V123.1: 애니메이션 완료 후 인덱스 추가 (렌더 후 지연)
-      // 300ms 애니메이션이 끝난 후에 추가해야 첫 애니메이션이 적용됨
-      setTimeout(() => {
-        animatedIndicesRef.current.add(currentIndex);
-      }, 350);
-      
-      // 🎬 V123.1: scrollToBottom을 애니메이션 완료 후로 지연 (300ms 애니메이션 + 100ms 여유)
+      // 🎬 V123.2: scrollToBottom을 애니메이션 완료 후로 지연 (300ms 애니메이션 + 100ms 여유)
       setTimeout(scrollToBottom, 400);
       
-      // 🎬 V123.1: 다음 메시지 표시를 애니메이션 완료 후로 지연 (300ms → 500ms)
+      // 🎬 V123.2: 다음 메시지 표시를 애니메이션 완료 후로 지연 (500ms)
       setTimeout(() => {
         if (visibleCountRef.current >= allMessages.length) {
           // 플레이백 완료 - 타이핑 인디케이터 확실히 제거
           setIsTyping(false);
           setTypingSpeaker(null);
-          console.log(`[🎬 V123.1] Playback finished after timeout check`);
+          console.log(`[🎬 V123.2] Playback finished after timeout check`);
           return;
         }
         showNextMessage();
