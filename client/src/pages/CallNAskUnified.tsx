@@ -2609,61 +2609,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [isDirectorMode, groupChatId, guestToken]);
   
-  // 🎬 V119.0: Scene 1 즉시 인덱싱 - 시나리오 시작 시 sceneHistory[0] 자동 생성
-  useEffect(() => {
-    // 조건: 시나리오 모드 + 메시지 존재 + sceneHistory 비어있음
-    if (selectedGenre && displayedMessages.length > 0 && sceneHistory.length === 0) {
-      const scene1Entry = {
-        id: `scene_${Date.now()}_1`,
-        sceneNumber: 1,
-        summary: '',
-        keyConflict: '',
-        characterRelations: '',
-        cliffhanger: '',
-        settings: {
-          time: scenarioFields.time || '',
-          location: scenarioFields.location || '',
-          worldview: scenarioFields.worldview || '',
-          plot: scenarioFields.plot || '',
-          coreSituation: scenarioFields.coreSituation || ''
-        },
-        characters: [...characterInputChips],
-        messageStartIndex: 0,
-        messageEndIndex: displayedMessages.length
-      };
-      
-      setSceneHistory([scene1Entry]);
-      console.log('[🎬 V119.0] Scene 1 auto-indexed:', scene1Entry);
-    }
-  }, [selectedGenre, displayedMessages.length, sceneHistory.length, scenarioFields, characterInputChips]);
-  
-  // 🎬 V119.0: 현재/재생성 중 Scene의 messageEndIndex 실시간 동기화
-  useEffect(() => {
-    if (sceneHistory.length === 0 || !selectedGenre) return;
-    
-    // 재생성 중이면 해당 Scene, 아니면 마지막 Scene 업데이트
-    const targetSceneIdx = regeneratingSceneIndex !== null ? regeneratingSceneIndex : sceneHistory.length - 1;
-    const targetScene = sceneHistory[targetSceneIdx];
-    
-    if (!targetScene) return;
-    
-    // 재생성 중일 때 후속 Scene들은 -1 마킹되어 있으므로 shift 불필요
-    // 단순히 현재 메시지 수를 endIndex로 설정
-    const newEndIndex = displayedMessages.length;
-    
-    if (targetScene.messageEndIndex !== newEndIndex && targetScene.messageEndIndex >= 0) {
-      setSceneHistory(prev => {
-        const updated = [...prev];
-        updated[targetSceneIdx] = {
-          ...updated[targetSceneIdx],
-          messageEndIndex: newEndIndex
-        };
-        return updated;
-      });
-      console.log(`[🎬 V119.0] Scene ${targetScene.sceneNumber} messageEndIndex synced: ${newEndIndex}${regeneratingSceneIndex !== null ? ' (regenerating)' : ''}`);
-    }
-  }, [displayedMessages.length, selectedGenre, regeneratingSceneIndex]);
-  
   const mainInputRef = useRef<HTMLTextAreaElement>(null);
   const replyInputRef = useRef<HTMLTextAreaElement>(null); // 🎯 Step 208: 전용 reply textarea ref
   
@@ -2828,6 +2773,61 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [characterInputChips, setCharacterInputChips] = useState<string[]>([]); // 캐릭터 칩 목록
   const [characterInputValue, setCharacterInputValue] = useState(''); // 현재 입력 중인 캐릭터
   const [showScenarioSettings, setShowScenarioSettings] = useState(false); // 상세 설정 아코디언 표시
+  
+  // 🎬 V119.0: Scene 1 즉시 인덱싱 - 시나리오 시작 시 sceneHistory[0] 자동 생성
+  useEffect(() => {
+    // 조건: 시나리오 모드 + 메시지 존재 + sceneHistory 비어있음
+    if (selectedGenre && displayedMessages.length > 0 && sceneHistory.length === 0) {
+      const scene1Entry = {
+        id: `scene_${Date.now()}_1`,
+        sceneNumber: 1,
+        summary: '',
+        keyConflict: '',
+        characterRelations: '',
+        cliffhanger: '',
+        settings: {
+          time: scenarioFields.time || '',
+          location: scenarioFields.location || '',
+          worldview: scenarioFields.worldview || '',
+          plot: scenarioFields.plot || '',
+          coreSituation: scenarioFields.coreSituation || ''
+        },
+        characters: [...characterInputChips],
+        messageStartIndex: 0,
+        messageEndIndex: displayedMessages.length
+      };
+      
+      setSceneHistory([scene1Entry]);
+      console.log('[🎬 V119.0] Scene 1 auto-indexed:', scene1Entry);
+    }
+  }, [selectedGenre, displayedMessages.length, sceneHistory.length, scenarioFields, characterInputChips]);
+  
+  // 🎬 V119.0: 현재/재생성 중 Scene의 messageEndIndex 실시간 동기화
+  useEffect(() => {
+    if (sceneHistory.length === 0 || !selectedGenre) return;
+    
+    // 재생성 중이면 해당 Scene, 아니면 마지막 Scene 업데이트
+    const targetSceneIdx = regeneratingSceneIndex !== null ? regeneratingSceneIndex : sceneHistory.length - 1;
+    const targetScene = sceneHistory[targetSceneIdx];
+    
+    if (!targetScene) return;
+    
+    // 재생성 중일 때 후속 Scene들은 -1 마킹되어 있으므로 shift 불필요
+    // 단순히 현재 메시지 수를 endIndex로 설정
+    const newEndIndex = displayedMessages.length;
+    
+    if (targetScene.messageEndIndex !== newEndIndex && targetScene.messageEndIndex >= 0) {
+      setSceneHistory(prev => {
+        const updated = [...prev];
+        updated[targetSceneIdx] = {
+          ...updated[targetSceneIdx],
+          messageEndIndex: newEndIndex
+        };
+        return updated;
+      });
+      console.log(`[🎬 V119.0] Scene ${targetScene.sceneNumber} messageEndIndex synced: ${newEndIndex}${regeneratingSceneIndex !== null ? ' (regenerating)' : ''}`);
+    }
+  }, [displayedMessages.length, selectedGenre, regeneratingSceneIndex]);
   
   // 🆕 Step 113: NEW 뱃지 5초 후 자동 숨김
   useEffect(() => {
