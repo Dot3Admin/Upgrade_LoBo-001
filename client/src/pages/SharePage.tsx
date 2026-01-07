@@ -105,10 +105,13 @@ export default function SharePage() {
       const nextIndex = visibleCountRef.current + 1;
       visibleCountRef.current = nextIndex;
       
-      // 🎬 V123.1: 새 메시지를 애니메이션된 인덱스로 추가 (재애니메이션 방지)
-      animatedIndicesRef.current.add(currentIndex);
-      
       setVisibleCount(nextIndex);
+      
+      // 🎬 V123.1: 애니메이션 완료 후 인덱스 추가 (렌더 후 지연)
+      // 300ms 애니메이션이 끝난 후에 추가해야 첫 애니메이션이 적용됨
+      setTimeout(() => {
+        animatedIndicesRef.current.add(currentIndex);
+      }, 350);
       
       // 🎬 V123.1: scrollToBottom을 애니메이션 완료 후로 지연 (300ms 애니메이션 + 100ms 여유)
       setTimeout(scrollToBottom, 400);
