@@ -9114,6 +9114,53 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </div>
             )}
             
+            {/* 🎬 V118.0: 시나리오 모드 Initial Stage Direction (Scene 1 + TIME/LOCATION) */}
+            {selectedGenre && displayedMessages.length > 0 && (() => {
+              const scene1 = sceneHistory[0];
+              const time = scene1?.settings?.time || scenarioFields.time || '';
+              const location = scene1?.settings?.location || scenarioFields.location || '';
+              const worldview = scene1?.settings?.worldview || scenarioFields.worldview || '';
+              
+              // Scene 1 정보가 있을 때만 표시
+              if (!time && !location && !worldview) return null;
+              
+              return (
+                <div 
+                  className="w-full my-6 text-center"
+                  data-testid="initial-stage-direction"
+                >
+                  {/* Scene Title */}
+                  <div className="mb-3">
+                    <span className="text-lg font-bold text-amber-400 tracking-wider">
+                      SCENE 1
+                    </span>
+                  </div>
+                  
+                  {/* Stage Direction Block */}
+                  <div className="inline-block px-6 py-3 bg-slate-800/60 border border-slate-700 rounded-lg">
+                    <div className="text-sm text-slate-300 italic space-y-1">
+                      {time && (
+                        <p><span className="text-cyan-400 font-medium">[TIME]</span> {time}</p>
+                      )}
+                      {location && (
+                        <p><span className="text-emerald-400 font-medium">[LOCATION]</span> {location}</p>
+                      )}
+                      {worldview && (
+                        <p className="text-slate-400 text-xs mt-2">{worldview}</p>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {/* Decorative Line */}
+                  <div className="flex items-center justify-center gap-4 mt-3">
+                    <div className="w-16 h-px bg-gradient-to-r from-transparent to-amber-500/50" />
+                    <span className="text-amber-500/50 text-xs">✦</span>
+                    <div className="w-16 h-px bg-gradient-to-l from-transparent to-amber-500/50" />
+                  </div>
+                </div>
+              );
+            })()}
+            
             {/* 🎯 Step 225: Objective Summary 카드는 메시지 리스트 내에서 렌더링됨 (첫 번째 AI 응답 전에) */}
             
             {/* 🎯 Step 208-INLINE: 인라인 Reply 블록은 타겟 메시지 바로 다음에 렌더링됨 (아래 참조) */}
