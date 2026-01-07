@@ -40,6 +40,19 @@ export default function SharePage() {
   const [copied, setCopied] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const playbackRef = useRef<NodeJS.Timeout | null>(null);
+  
+  // 🎬 V123.0: Closure 버그 수정 - visibleCount를 ref로 실시간 추적
+  const visibleCountRef = useRef(0);
+  const playbackPausedRef = useRef(false);
+  
+  // 🎬 V123.0: state 변경 시 ref 동기화
+  useEffect(() => {
+    visibleCountRef.current = visibleCount;
+  }, [visibleCount]);
+  
+  useEffect(() => {
+    playbackPausedRef.current = playbackPaused;
+  }, [playbackPaused]);
 
   const { data: sharedData, isLoading, error } = useQuery<SnapshotData>({
     queryKey: ['/api/share', shareId],
@@ -60,14 +73,20 @@ export default function SharePage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, []);
 
+  // 🎬 V123.0: Closure 버그 수정 - ref를 사용하여 최신 값 참조
   const showNextMessage = useCallback(() => {
-    if (visibleCount >= allMessages.length || playbackPaused) {
+    // 🎬 V123.0: ref로 최신 visibleCount 확인 (stale closure 방지)
+    const currentIndex = visibleCountRef.current;
+    
+    if (currentIndex >= allMessages.length || playbackPausedRef.current) {
+      // 🎬 V123.0: 플레이백 완료 시 타이핑 인디케이터 확실히 초기화
       setIsTyping(false);
       setTypingSpeaker(null);
+      console.log(`[🎬 V123.0] Playback complete: index=${currentIndex}, total=${allMessages.length}`);
       return;
     }
 
-    const currentMessage = allMessages[visibleCount];
+    const currentMessage = allMessages[currentIndex];
     const speaker = currentMessage?.agentName || currentMessage?.senderName || '발언자';
     
     setIsTyping(true);
@@ -78,24 +97,40 @@ export default function SharePage() {
     playbackRef.current = setTimeout(() => {
       setIsTyping(false);
       setTypingSpeaker(null);
-      setVisibleCount(prev => prev + 1);
+      
+      // 🎬 V123.0: state와 ref 둘 다 업데이트
+      const nextIndex = visibleCountRef.current + 1;
+      visibleCountRef.current = nextIndex;
+      setVisibleCount(nextIndex);
       
       setTimeout(scrollToBottom, 100);
       
+      // 🎬 V123.0: 다음 메시지 표시 전 종료 조건 재확인
       setTimeout(() => {
+        if (visibleCountRef.current >= allMessages.length) {
+          // 플레이백 완료 - 타이핑 인디케이터 확실히 제거
+          setIsTyping(false);
+          setTypingSpeaker(null);
+          console.log(`[🎬 V123.0] Playback finished after timeout check`);
+          return;
+        }
         showNextMessage();
       }, 300);
     }, typingDuration);
-  }, [visibleCount, allMessages, playbackPaused, scrollToBottom]);
+  }, [allMessages, scrollToBottom]); // 🎬 V123.0: visibleCount, playbackPaused 제거 (ref 사용)
 
+  // 🎬 V123.0: startPlayback에서 pause ref도 초기화
   const startPlayback = useCallback(() => {
     if (playbackStarted && !playbackPaused) return;
     setPlaybackStarted(true);
+    playbackPausedRef.current = false;
     setPlaybackPaused(false);
     showNextMessage();
   }, [playbackStarted, playbackPaused, showNextMessage]);
 
+  // 🎬 V123.0: pausePlayback에서도 ref 업데이트
   const pausePlayback = useCallback(() => {
+    playbackPausedRef.current = true;
     setPlaybackPaused(true);
     if (playbackRef.current) {
       clearTimeout(playbackRef.current);
@@ -105,9 +140,13 @@ export default function SharePage() {
     setTypingSpeaker(null);
   }, []);
 
+  // 🎬 V123.0: skipToEnd에서도 ref 업데이트
   const skipToEnd = useCallback(() => {
     pausePlayback();
+    visibleCountRef.current = allMessages.length;
     setVisibleCount(allMessages.length);
+    setIsTyping(false);
+    setTypingSpeaker(null);
     setTimeout(scrollToBottom, 100);
   }, [pausePlayback, allMessages.length, scrollToBottom]);
 
