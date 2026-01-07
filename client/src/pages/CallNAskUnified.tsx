@@ -2569,7 +2569,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [regeneratingSceneIndex, setRegeneratingSceneIndex] = useState<number | null>(null); // 🎬 V119.0: 재생성 중인 Scene 인덱스
   const pendingSubsequentMessagesRef = useRef<typeof displayedMessages>([]); // 🎬 V119.0: 재생성 시 후속 Scene 메시지 보관
   const pendingSubsequentScenesRef = useRef<typeof sceneHistory>([]); // 🎬 V119.0: 재생성 시 후속 Scene 객체 전체 보관
-  const regenerationStartIndexRef = useRef<number>(0); // 🎬 V119.0: 재생성 시작 인덱스
+  const regenerationStartIndexRef = useRef<number | null>(null); // 🎬 V119.2: 재생성 시작 인덱스 (null = 재생성 아님)
   const [pendingSceneSummary, setPendingSceneSummary] = useState<{
     summary: string;
     keyConflict: string;
@@ -3105,6 +3105,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         pendingSubsequentScenesRef.current = [];
       }
       
+      // 🎬 V119.2: 재생성 상태 클리어 (서버 메시지 동기화 재활성화)
+      regenerationStartIndexRef.current = null;
       setRegeneratingSceneIndex(null);
     }
   }, [isWaitingForResponse, regeneratingSceneIndex, displayedMessages.length]);
@@ -4979,6 +4981,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 백그라운드에서 메시지가 들어와도 UI가 변경되지 않음
     if (viewModeRef.current === 'HOME') {
       // console.log('[🏠 Step 123] viewMode=HOME, skipping message display update');
+      return;
+    }
+    
+    // 🎬 V119.2: Scene 재생성 중에는 서버 메시지 동기화 차단
+    // regenerationStartIndexRef가 설정되어 있으면 재생성 진행 중
+    // 이 상태에서 useQuery refetch가 발생해도 삭제된 메시지가 다시 표시되지 않음
+    if (regenerationStartIndexRef.current !== null) {
+      console.log('[🎬 V119.2] Scene regeneration in progress, skipping server message sync');
       return;
     }
     
