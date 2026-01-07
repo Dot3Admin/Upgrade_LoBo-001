@@ -7355,6 +7355,69 @@ export async function setupDocumentFix(app: Express) {
     }
   });
 
+  // 🎬 V119.1: Scene 재생성을 위한 특정 메시지 삭제 엔드포인트
+  app.delete('/api/embed/:embedCode/messages/range', async (req: any, res) => {
+    try {
+      const embedCode = req.params.embedCode;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      const { messageIds } = req.body;
+
+      if (!guestToken) {
+        return res.status(401).json({ message: "Guest token required" });
+      }
+
+      if (!messageIds || !Array.isArray(messageIds) || messageIds.length === 0) {
+        return res.status(400).json({ message: "Message IDs array required" });
+      }
+
+      // 게스트 세션 검증
+      const validation = await validateGuestSession(guestToken, embedCode);
+      if (!validation.valid || !validation.session) {
+        return res.status(401).json({ message: validation.error || "Invalid guest session" });
+      }
+
+      const groupChatId = validation.session.groupChatId;
+      if (!groupChatId) {
+        return res.status(400).json({ message: "No active chat session" });
+      }
+
+      // 메시지가 해당 groupChat에 속하는지 확인
+      const validMessageIds: number[] = [];
+      for (const msgId of messageIds) {
+        if (typeof msgId === 'number' && msgId > 0) {
+          const message = await db.query.groupChatMessages.findFirst({
+            where: and(
+              eq(groupChatMessages.id, msgId),
+              eq(groupChatMessages.groupChatId, groupChatId)
+            )
+          });
+          if (message) {
+            validMessageIds.push(msgId);
+          }
+        }
+      }
+
+      if (validMessageIds.length === 0) {
+        return res.status(400).json({ message: "No valid messages to delete" });
+      }
+
+      // 메시지 삭제
+      await storage.deleteGroupChatMessages(validMessageIds);
+      
+      console.log(`[🎬 V119.1] Deleted ${validMessageIds.length} messages for scene regeneration (groupChatId: ${groupChatId})`);
+
+      res.json({ 
+        success: true, 
+        deletedCount: validMessageIds.length,
+        deletedIds: validMessageIds
+      });
+    } catch (error) {
+      console.error('[🎬 V119.1] Scene message deletion error:', error);
+      res.status(500).json({ message: "Failed to delete scene messages" });
+    }
+  });
+
   // 🏠 새 대화 시작 (새 groupChatId 생성) - CallNAsk 전용
   // 🛡️ Step 127: 세션 격리를 위해 새 groupChatId를 생성하여 이전 대화방 메시지가 섞이지 않도록 함
   app.delete('/api/embed/:embedCode/messages', async (req: any, res) => {

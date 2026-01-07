@@ -3367,6 +3367,36 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       const startIdx = scene.messageStartIndex;
       const endIdx = scene.messageEndIndex;
       
+      // 🎬 V119.1: 삭제할 메시지 ID 수집 (DB에서 삭제하기 위해)
+      const messagesToDelete = displayedMessages.slice(startIdx, endIdx);
+      const messageIdsToDelete = messagesToDelete
+        .map(m => m.id)
+        .filter((id): id is number => typeof id === 'number' && id > 0);
+      
+      // 🎬 V119.1: DB에서 메시지 삭제
+      if (messageIdsToDelete.length > 0 && embedCode && guestToken) {
+        try {
+          console.log(`[🎬 V119.1] Deleting ${messageIdsToDelete.length} messages from DB:`, messageIdsToDelete);
+          const response = await fetch(`/api/embed/${embedCode}/messages/range`, {
+            method: 'DELETE',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${guestToken}`
+            },
+            body: JSON.stringify({ messageIds: messageIdsToDelete })
+          });
+          
+          if (response.ok) {
+            const result = await response.json();
+            console.log(`[🎬 V119.1] Successfully deleted ${result.deletedCount} messages from DB`);
+          } else {
+            console.error('[🎬 V119.1] Failed to delete messages from DB:', await response.text());
+          }
+        } catch (error) {
+          console.error('[🎬 V119.1] Error deleting messages from DB:', error);
+        }
+      }
+      
       // 🎬 V119.0: 후속 Scene 메시지 임시 보관 (detach pattern)
       // 중간 Scene 재생성 시 후속 메시지를 분리하고, 재생성 완료 후 다시 붙임
       const isMiddleSceneRegen = focusedSceneIndex < sceneHistory.length - 1;
