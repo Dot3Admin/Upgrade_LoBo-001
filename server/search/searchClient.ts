@@ -8680,6 +8680,116 @@ ${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
 ═══════════════════════════════════════════════════════════════════════════════`)
       : '';
       
+      // 🎬 V124.0: Separation Guard - 지문과 대사의 엄격한 분리
+      const separationGuardRule = shouldEnforceLockdown ? (isKoreanLangFallback
+        ? `\n📜 **[V124.0 SEPARATION GUARD - 지문과 대사 분리]**
+═══════════════════════════════════════════════════════════════════════════════
+🎭 **지문 vs 대사 엄격 분리 (Professional Screenplay Standard):**
+
+**1. 지문(Stage Direction)의 역할:**
+- "몸이 휘어졌다", "눈빛이 흔들린다" 등 3인칭 묘사는 **반드시 지문**으로!
+- 대화 사이에 독립된 지문 블록으로 처리
+- 형식: [인물의 행동/표정/분위기 묘사]
+
+**2. 대사(Dialogue)의 역할:**
+- 오직 캐릭터가 입으로 직접 말하는 내용만!
+- 사용자가 입력한 '연출하고 싶은 상황'을 대사로 그대로 출력하지 마라!
+- 상황은 **지문**으로 묘사하거나 대사의 **어조(Tone)**에 반영!
+
+**3. 올바른 예시:**
+❌ 잘못됨: "BTS 뷔: 망설이다 USB를 받아 든다...뭐가 그렇게 대단한 진실인데?"
+✅ 올바름: "[망설이다 USB를 받아 든다] BTS 뷔: 뭐가 그렇게 대단한 진실인데?"
+
+**4. 감정 전달 방식:**
+- 지문: "[초조하게 손가락을 두드리며]" (행동 묘사)
+- 대사: 어조와 단어 선택으로 감정 표현 (직접 묘사 X)
+
+⚠️ **지문-대사 혼합 = 각본 품질 저하!**
+═══════════════════════════════════════════════════════════════════════════════`
+        : `\n📜 **[V124.0 SEPARATION GUARD - Stage Direction vs Dialogue]**
+═══════════════════════════════════════════════════════════════════════════════
+🎭 **Strict Separation (Professional Screenplay Standard):**
+
+**1. Stage Direction:**
+- "Body swayed", "Eyes trembled" = 3rd person descriptions as **stage direction ONLY**!
+- Place as independent direction blocks between dialogues
+- Format: [Character's action/expression/atmosphere]
+
+**2. Dialogue:**
+- Only what the character speaks out loud!
+- NEVER output user's 'situation to direct' as direct dialogue!
+- Reflect situation in **stage direction** or dialogue **tone** only!
+
+**3. Correct Example:**
+❌ WRONG: "V: Hesitates then takes the USB...What's so important about this truth?"
+✅ CORRECT: "[Hesitates then takes the USB] V: What's so important about this truth?"
+
+**4. Emotion Delivery:**
+- Stage Direction: "[Tapping fingers nervously]" (action)
+- Dialogue: Express through tone and word choice (no direct description)
+
+⚠️ **Mixing direction with dialogue = screenplay quality failure!**
+═══════════════════════════════════════════════════════════════════════════════`)
+      : '';
+      
+      // 🎬 V125.0: Honorifics Freeze - 호칭 및 어조 락다운
+      const honorificsFreeze = shouldEnforceLockdown ? (isKoreanLangFallback
+        ? `\n🔐 **[V125.0 HONORIFICS FREEZE - 호칭/어조 락다운]**
+═══════════════════════════════════════════════════════════════════════════════
+🗣️ **호칭 고정 규칙 (Relationship-based, NOT job-based):**
+
+**1. 호칭(Honorifics) 락다운:**
+- 시나리오 시작 시 설정된 호칭을 **절대 변경 금지!**
+- 예: "오빠/원영아" → 연장 생성 시에도 "정국 씨" 등으로 변경 금지!
+- 캐릭터 간 관계성(오랜 친구, 연인, 선후배 등)에 따른 호칭 유지!
+
+**2. 어조 일관성 (Speech Style Consistency):**
+- 인물의 **'직업'**보다 **'인물 간의 관계'**가 우선!
+- 재벌 CEO라도 친한 친구에게는 반말 유지!
+- 상황이 격렬해져도 초기 설정된 반말/존댓말 어조 유지!
+
+**3. 우선순위:**
+  1순위: 사용자가 설정한 관계 (친구, 연인, 선후배)
+  2순위: 캐릭터 간 나이/친밀도
+  3순위: 직업/사회적 지위 (최하위!)
+
+**4. 금지 패턴:**
+- ❌ 친구 관계인데 갑자기 "~씨" 붙이기
+- ❌ 연인 관계인데 존댓말로 전환
+- ❌ 반말하던 사이에서 "말씀하시죠" 등 경어 사용
+- ❌ 직업 변경 시 호칭 자동 변경 (CEO 됐다고 존댓말 X)
+
+⚠️ **호칭/어조 변경 = 캐릭터 붕괴로 처리됨!**
+═══════════════════════════════════════════════════════════════════════════════`
+        : `\n🔐 **[V125.0 HONORIFICS FREEZE - Speech Style Lockdown]**
+═══════════════════════════════════════════════════════════════════════════════
+🗣️ **Honorifics Lock Rules (Relationship-based, NOT job-based):**
+
+**1. Honorifics Lockdown:**
+- NEVER change honorifics set at scenario start!
+- Example: "Oppa/Wonyoung-ah" → DON'T change to "Mr. Jungkook" etc.!
+- Maintain address style based on relationship (close friends, lovers, etc.)!
+
+**2. Speech Style Consistency:**
+- **'Relationship'** takes priority over **'job title'**!
+- Even a CEO uses casual speech with close friends!
+- Maintain initial formal/informal register even in heated scenes!
+
+**3. Priority Order:**
+  1st: User-set relationship (friends, lovers, seniors/juniors)
+  2nd: Age/intimacy between characters
+  3rd: Job/social status (LOWEST priority!)
+
+**4. Forbidden Patterns:**
+- ❌ Adding "-ssi/-san" between established friends
+- ❌ Switching to formal speech between lovers
+- ❌ Using honorifics in previously casual relationships
+- ❌ Auto-changing address style based on job change
+
+⚠️ **Changing honorifics/style = Character collapse failure!**
+═══════════════════════════════════════════════════════════════════════════════`)
+      : '';
+      
       directorModeHeader = isKoreanLangFallback
         ? `\n🎬 **[DIRECTOR MODE V99.0 - Script-based Context]**
 당신은 시나리오 작가입니다. 아래 설정에 따라 대화를 생성하세요:
@@ -8699,6 +8809,8 @@ ${characterIsolationRule}
 ${dossierFilterRule}
 ${labelSyncRule}
 ${situationPriorityRule}
+${separationGuardRule}
+${honorificsFreeze}
 `
         : `\n🎬 **[DIRECTOR MODE V99.0 - Script-based Context]**
 You are a scenario writer. Generate dialogue following these settings:
@@ -8718,6 +8830,8 @@ ${characterIsolationRule}
 ${dossierFilterRule}
 ${labelSyncRule}
 ${situationPriorityRule}
+${separationGuardRule}
+${honorificsFreeze}
 `;
       console.log(`[🎬 V99.0] Director Mode context injected:`, { time, location, worldview: worldview?.substring(0, 30), temporalYear });
     }
