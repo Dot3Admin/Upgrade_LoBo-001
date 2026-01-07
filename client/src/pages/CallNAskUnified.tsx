@@ -4124,7 +4124,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         variant: "destructive",
       });
     }
-  }, [directorEditedMessages, embedCode, toast]);
+  }, [directorEditedMessages, embedCode, guestToken, toast]);
   
   // 🎬 V94.0: Director Mode - 개별 메시지 편집
   const updateDirectorEdit = useCallback((messageId: number, update: {
