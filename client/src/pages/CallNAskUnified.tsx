@@ -2531,6 +2531,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [isScenarioFieldsLoading, setIsScenarioFieldsLoading] = useState(false);
   const [scenarioAutoRecommendCooldown, setScenarioAutoRecommendCooldown] = useState(0); // 남은 초
   const scenarioCooldownTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [scenarioTargetTurns, setScenarioTargetTurns] = useState(12); // 🎬 V126.1: 턴 수 조절 (12-30)
   
   // 🎬 V126.0: Textarea refs for auto-resize during AI typing animation
   const scenarioTimeRef = useRef<HTMLTextAreaElement>(null);
@@ -3896,6 +3897,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setWatchModeTurns([]);
     setWatchModeScript(null);
     setCurrentTurnIndex(0);
+    
+    // 🎬 V126.1: 시나리오 설정 완전 리셋 (홈/뒤로가기 시)
+    setCharacterInputChips([]);
+    setSelectedGenre(null);
+    setMessageInput('');
+    setScenarioFields({ time: '', location: '', worldview: '', plot: '', coreSituation: '' });
+    setScenarioTargetTurns(12);
+    console.log('[🏠 V126.1] Scenario settings reset - characters, genre, input, fields, turns');
+    
     // 1. 즉시 화면 전환 (가장 먼저!)
     setViewMode('HOME');
     // 2. 진행 중인 요청 취소
@@ -6267,7 +6277,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         content: string; 
       };
       clientRequestId?: string;       // 🎯 Task 3: 추천 질문 매칭용 요청 ID
-      scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string }; // 🎬 V99.0 + V113.0 + V116.0: Director Mode Context + Character Lockdown + Situation Priority
+      scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; targetTurns?: number }; // 🎬 V99.0 + V113.0 + V116.0 + V126.1: Director Mode Context + Character Lockdown + Situation Priority + Target Turns
     }) => {
       // 🎬 V59.0: 사용자 입력 시 Watch Mode 중단
       if (watchStateRef.current === 'running') {
@@ -7313,7 +7323,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         plot: scenarioFields.plot || undefined,
         characters: selectedCharactersForContext.length > 0 ? selectedCharactersForContext : undefined, // 🎬 V113.0
         genre: selectedGenre || undefined, // 🎬 V113.0
-        coreSituation: activeSituation // 🎬 V116.0: Director's Situation Priority
+        coreSituation: activeSituation, // 🎬 V116.0: Director's Situation Priority
+        targetTurns: scenarioTargetTurns !== 12 ? scenarioTargetTurns : undefined // 🎬 V126.1: 기본값 12가 아닐 때만 전송
       };
       
       scenarioMutation.mutate({ 
@@ -8392,6 +8403,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               data-testid="input-scenario-plot"
               style={{ minHeight: '48px' }}
             />
+          </div>
+          
+          {/* 🎬 V126.1: 턴 수 조절 슬라이더 */}
+          <div className="space-y-2 pt-2">
+            <div className="flex items-center justify-between">
+              <label className="text-[10px] text-slate-500 uppercase tracking-wide flex items-center gap-1">
+                🎬 턴 수
+              </label>
+              <span className="text-xs text-cyan-400 font-medium">{scenarioTargetTurns}턴</span>
+            </div>
+            <input
+              type="range"
+              min={12}
+              max={30}
+              step={1}
+              value={scenarioTargetTurns}
+              onChange={(e) => setScenarioTargetTurns(Number(e.target.value))}
+              className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+              data-testid="slider-scenario-turns"
+            />
+            <div className="flex justify-between text-[10px] text-slate-500">
+              <span>12턴 (기본)</span>
+              <span>30턴 (풍부)</span>
+            </div>
           </div>
           
           {/* 작가 애니메이션 */}

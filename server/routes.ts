@@ -8200,15 +8200,16 @@ ${lastScene.cliffhanger}
       const embedCode = req.params.embedCode;
       const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext } = req.body;
       
-      // 🎬 V99.0 + V113.0: Dynamic Context Injection - 시나리오 컨텍스트 로깅
+      // 🎬 V99.0 + V113.0 + V126.1: Dynamic Context Injection - 시나리오 컨텍스트 로깅
       if (scenarioContext) {
-        console.log(`[🎬 V99.0 + V113.0] ScenarioContext received:`, {
+        console.log(`[🎬 V99.0 + V113.0 + V126.1] ScenarioContext received:`, {
           time: scenarioContext.time?.substring(0, 30),
           location: scenarioContext.location?.substring(0, 30),
           worldview: scenarioContext.worldview?.substring(0, 30),
           plot: scenarioContext.plot?.substring(0, 30),
           characters: scenarioContext.characters, // 🎬 V113.0: Character Lockdown
-          genre: scenarioContext.genre // 🎬 V113.0: Character Lockdown
+          genre: scenarioContext.genre, // 🎬 V113.0: Character Lockdown
+          targetTurns: scenarioContext.targetTurns // 🎬 V126.1: 사용자 지정 턴 수
         });
       }
       const authHeader = req.headers.authorization;
@@ -9246,7 +9247,7 @@ ${lastScene.cliffhanger}
                   newsPubDate: newsCardSnapshot?.pubDate || undefined,
                   isInitialDebate,
                   scenarioContext: scenarioContext || undefined, // 🎬 V99.0: Dynamic Context Injection
-                  forceMaxTurns: scenarioContext ? 12 : undefined // 🎬 V110.2: SUMMON 시나리오 12턴 강제
+                  forceMaxTurns: scenarioContext?.targetTurns || (scenarioContext ? 12 : undefined) // 🎬 V126.1: 사용자 지정 턴 수, 기본값 12
                 }
               );
               break; // 성공 시 루프 탈출
