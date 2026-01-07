@@ -10192,13 +10192,14 @@ Previous response FAILED turn count validation!
     console.log(`[🛡️ V60.2] Validation result: ${castingValidation.valid ? 'PASS' : 'FAIL'}`);
     console.log(`[🛡️ V60.2] Detected domain: ${currentDomain}`);
     
-    // 🎬 V119.0: SUMMON 시나리오 모드에서는 사용자 캐스팅 보호 - 폴백 교체 건너뛰기
+    // 🎬 V120.0: SUMMON 시나리오 모드에서는 사용자 캐스팅 완전 보호
+    // isSummonScenario가 true면 characters 배열 유무와 관계없이 모든 폴백/필터링 건너뛰기
     const hasExplicitScenarioCharacters = isSummonScenario && 
       options?.scenarioContext?.characters && 
       options.scenarioContext.characters.length > 0;
     
-    // 검증 실패 시 폴백 페르소나 적용 (🎬 V119.0: 시나리오 모드 제외)
-    if (!castingValidation.valid && castingValidation.failedPersonas.length > 0 && !hasExplicitScenarioCharacters) {
+    // 검증 실패 시 폴백 페르소나 적용 (🎬 V120.0: isSummonScenario면 무조건 건너뛰기)
+    if (!castingValidation.valid && castingValidation.failedPersonas.length > 0 && !isSummonScenario) {
       console.log(`[⚠️ V60.2] Casting validation FAILED: ${castingValidation.reason}`);
       console.log(`[⚠️ V60.2] Failed personas: ${castingValidation.failedPersonas.join(', ')}`);
       
@@ -10249,9 +10250,10 @@ Previous response FAILED turn count validation!
       }
       
       console.log(`[✅ V60.2] Fallback applied - ${replacedNames.size} unique personas replaced`);
-    } else if (hasExplicitScenarioCharacters) {
-      // 🎬 V119.0: 시나리오 모드에서 사용자 캐스팅 유지
-      console.log(`[🎬 V119.0] SUMMON 시나리오 모드 - 사용자 캐스팅 유지, 폴백 건너뛰기 (${options?.scenarioContext?.characters?.join(', ')})`);
+    } else if (isSummonScenario) {
+      // 🎬 V120.0: 시나리오 모드에서 사용자 캐스팅 완전 유지 (characters 배열 유무 무관)
+      const charList = options?.scenarioContext?.characters?.join(', ') || '(no explicit chars)';
+      console.log(`[🎬 V120.0] SUMMON 시나리오 모드 - 사용자 캐스팅 유지, 폴백 건너뛰기 (${charList})`);
     } else {
       console.log(`[✅ V60.2] Casting validation PASSED - all personas grounded`);
     }
@@ -10272,19 +10274,19 @@ Previous response FAILED turn count validation!
     
     // 🎯 V11.5: 3명 이하 발언자 필터링 (Focused Debate)
     // LLM이 프롬프트를 무시하고 4명 이상 생성할 경우 안전장치
-    // 🎬 V119.0: 시나리오 모드에서는 사용자 캐스팅 전체 유지
+    // 🎬 V120.0: isSummonScenario면 무조건 건너뛰기 (characters 배열 유무 무관)
     const MAX_INITIAL_SPEAKERS = 3;
     let tempCast = [...new Set(turns.map(t => t.name).filter(Boolean))];
     
-    if (tempCast.length > MAX_INITIAL_SPEAKERS && !hasExplicitScenarioCharacters) {
+    if (tempCast.length > MAX_INITIAL_SPEAKERS && !isSummonScenario) {
       console.log(`[🎯 V11.5] 발언자 ${tempCast.length}명 → ${MAX_INITIAL_SPEAKERS}명으로 필터링`);
       const allowedSpeakers = new Set(tempCast.slice(0, MAX_INITIAL_SPEAKERS));
       const filteredTurns = turns.filter(t => allowedSpeakers.has(t.name));
       turns.length = 0;
       turns.push(...filteredTurns);
       console.log(`[🎯 V11.5] 필터링 후 턴 수: ${turns.length}개`);
-    } else if (hasExplicitScenarioCharacters && tempCast.length > MAX_INITIAL_SPEAKERS) {
-      console.log(`[🎬 V119.0] SUMMON 시나리오 모드 - ${tempCast.length}명 캐스팅 전체 유지 (3명 제한 건너뛰기)`);
+    } else if (isSummonScenario && tempCast.length > MAX_INITIAL_SPEAKERS) {
+      console.log(`[🎬 V120.0] SUMMON 시나리오 모드 - ${tempCast.length}명 캐스팅 전체 유지 (3명 제한 건너뛰기)`);
     }
     
     // Cast 추출 (필터링 후 재계산)
@@ -10590,11 +10592,11 @@ Previous response FAILED turn count validation!
     
     // 🎯 V10.7: 런타임 턴 필터링 - 엄격한 2인 교차 (A→B→A→B) 강제
     // 핵심 당사자만 발언하도록 turns 필터링
-    // 🎬 V119.0: 시나리오 모드에서는 2인 필터링 건너뛰기 - 모든 캐스팅 캐릭터 유지
+    // 🎬 V120.0: isSummonScenario면 무조건 건너뛰기 (characters 배열 유무 무관)
     let filteredTurns = turns;
     const activeSpeakersSet = new Set<string>();
     
-    if (extractedProtagonists.length >= 2 && !hasExplicitScenarioCharacters) {
+    if (extractedProtagonists.length >= 2 && !isSummonScenario) {
       // 허용된 발언자 목록 (대소문자 무시, 부분 매칭)
       const allowedSpeakers = extractedProtagonists.slice(0, 2).map(p => p.toLowerCase()); // 🎯 V10.7: 정확히 2명만
       
@@ -10662,9 +10664,9 @@ Previous response FAILED turn count validation!
           if (t.name) activeSpeakersSet.add(t.name);
         });
       }
-    } else if (hasExplicitScenarioCharacters) {
-      // 🎬 V119.0: 시나리오 모드에서 2인 필터링 건너뛰기
-      console.log(`[🎬 V119.0] SUMMON 시나리오 모드 - 2인 필터링 건너뛰기, 모든 캐스팅 캐릭터 유지`);
+    } else if (isSummonScenario) {
+      // 🎬 V120.0: 시나리오 모드에서 2인 필터링 건너뛰기 (characters 배열 유무 무관)
+      console.log(`[🎬 V120.0] SUMMON 시나리오 모드 - 2인 필터링 건너뛰기, 모든 캐스팅 캐릭터 유지`);
       turns.forEach(t => {
         if (t.name) activeSpeakersSet.add(t.name);
       });
