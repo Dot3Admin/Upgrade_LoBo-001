@@ -2566,6 +2566,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎬 V117.0: Scene Focus & Navigation
   const [focusedSceneIndex, setFocusedSceneIndex] = useState<number | null>(null); // 포커스된 Scene 인덱스 (null = 새 Scene 모드)
   const [directorsNoteMode, setDirectorsNoteMode] = useState<'new' | 'edit'>('new'); // Director's Note 모드
+  const [regeneratingSceneIndex, setRegeneratingSceneIndex] = useState<number | null>(null); // 🎬 V119.0: 재생성 중인 Scene 인덱스
+  const pendingSubsequentMessagesRef = useRef<typeof displayedMessages>([]); // 🎬 V119.0: 재생성 시 후속 Scene 메시지 보관
+  const pendingSubsequentScenesRef = useRef<typeof sceneHistory>([]); // 🎬 V119.0: 재생성 시 후속 Scene 객체 전체 보관
+  const regenerationStartIndexRef = useRef<number>(0); // 🎬 V119.0: 재생성 시작 인덱스
   const [pendingSceneSummary, setPendingSceneSummary] = useState<{
     summary: string;
     keyConflict: string;
@@ -2604,6 +2608,61 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       });
     }
   }, [isDirectorMode, groupChatId, guestToken]);
+  
+  // 🎬 V119.0: Scene 1 즉시 인덱싱 - 시나리오 시작 시 sceneHistory[0] 자동 생성
+  useEffect(() => {
+    // 조건: 시나리오 모드 + 메시지 존재 + sceneHistory 비어있음
+    if (selectedGenre && displayedMessages.length > 0 && sceneHistory.length === 0) {
+      const scene1Entry = {
+        id: `scene_${Date.now()}_1`,
+        sceneNumber: 1,
+        summary: '',
+        keyConflict: '',
+        characterRelations: '',
+        cliffhanger: '',
+        settings: {
+          time: scenarioFields.time || '',
+          location: scenarioFields.location || '',
+          worldview: scenarioFields.worldview || '',
+          plot: scenarioFields.plot || '',
+          coreSituation: scenarioFields.coreSituation || ''
+        },
+        characters: [...characterInputChips],
+        messageStartIndex: 0,
+        messageEndIndex: displayedMessages.length
+      };
+      
+      setSceneHistory([scene1Entry]);
+      console.log('[🎬 V119.0] Scene 1 auto-indexed:', scene1Entry);
+    }
+  }, [selectedGenre, displayedMessages.length, sceneHistory.length, scenarioFields, characterInputChips]);
+  
+  // 🎬 V119.0: 현재/재생성 중 Scene의 messageEndIndex 실시간 동기화
+  useEffect(() => {
+    if (sceneHistory.length === 0 || !selectedGenre) return;
+    
+    // 재생성 중이면 해당 Scene, 아니면 마지막 Scene 업데이트
+    const targetSceneIdx = regeneratingSceneIndex !== null ? regeneratingSceneIndex : sceneHistory.length - 1;
+    const targetScene = sceneHistory[targetSceneIdx];
+    
+    if (!targetScene) return;
+    
+    // 재생성 중일 때 후속 Scene들은 -1 마킹되어 있으므로 shift 불필요
+    // 단순히 현재 메시지 수를 endIndex로 설정
+    const newEndIndex = displayedMessages.length;
+    
+    if (targetScene.messageEndIndex !== newEndIndex && targetScene.messageEndIndex >= 0) {
+      setSceneHistory(prev => {
+        const updated = [...prev];
+        updated[targetSceneIdx] = {
+          ...updated[targetSceneIdx],
+          messageEndIndex: newEndIndex
+        };
+        return updated;
+      });
+      console.log(`[🎬 V119.0] Scene ${targetScene.sceneNumber} messageEndIndex synced: ${newEndIndex}${regeneratingSceneIndex !== null ? ' (regenerating)' : ''}`);
+    }
+  }, [displayedMessages.length, selectedGenre, regeneratingSceneIndex]);
   
   const mainInputRef = useRef<HTMLTextAreaElement>(null);
   const replyInputRef = useRef<HTMLTextAreaElement>(null); // 🎯 Step 208: 전용 reply textarea ref
@@ -2969,15 +3028,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     });
   }, [viewMode, displayedMessages, perspectivesByMessage, provokerQueue, provokerIndex]);
   
-  // 🎬 V108.0: Scene Turn Detection - 메시지 수 기반 Scene 전환 감지
+  // 🎬 V108.0 + V119.0: Scene Turn Detection - 메시지 인덱스 기반 Scene 전환 감지
   useEffect(() => {
     if (viewMode !== 'CHAT') return;
     
-    // AI 응답 메시지만 카운트 (사용자 메시지 제외)
-    const aiMessages = displayedMessages.filter(m => m.agentId !== null);
-    const turnsThisScene = aiMessages.length - (sceneHistory.length > 0 
-      ? sceneHistory[sceneHistory.length - 1].messageEndIndex 
-      : 0);
+    // 🎬 V119.0: 재생성 중에는 전환 감지 스킵
+    if (regeneratingSceneIndex !== null) return;
+    
+    // 🎬 V119.0: currentSceneNumber로 해당 Scene 찾기 (마지막 Scene이 아닐 수 있음)
+    const activeSceneIdx = sceneHistory.findIndex(s => s.sceneNumber === currentSceneNumber);
+    const activeScene = activeSceneIdx >= 0 ? sceneHistory[activeSceneIdx] : null;
+    const currentSceneStartIdx = activeScene ? activeScene.messageStartIndex : 0;
+    
+    // AI 응답 메시지만 카운트 (현재 Scene 범위 내에서)
+    const currentSceneMessages = displayedMessages.slice(currentSceneStartIdx);
+    const aiMessagesInScene = currentSceneMessages.filter(m => m.agentId !== null);
+    const turnsThisScene = aiMessagesInScene.length;
     
     setTurnsInCurrentScene(turnsThisScene);
     
@@ -2986,7 +3052,62 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       console.log(`[🎬 V108.0] Scene ${currentSceneNumber} reached ${turnsThisScene} turns - triggering transition`);
       handleSceneComplete();
     }
-  }, [displayedMessages.length, viewMode, showSceneTransition, isGeneratingSceneSummary, isWaitingForResponse]);
+  }, [displayedMessages.length, viewMode, showSceneTransition, isGeneratingSceneSummary, isWaitingForResponse, regeneratingSceneIndex, currentSceneNumber, sceneHistory]);
+
+  // 🎬 V119.0: 재생성 완료 시 후속 메시지 재첨부 및 Scene 복원
+  useEffect(() => {
+    // 재생성 중이었고 응답이 완료되면 클리어
+    if (regeneratingSceneIndex !== null && !isWaitingForResponse) {
+      const regenIdx = regeneratingSceneIndex;
+      console.log(`[🎬 V119.0] Regeneration complete for scene index ${regenIdx}`);
+      
+      // 후속 Scene 메시지 및 객체가 있으면 다시 append
+      if (pendingSubsequentMessagesRef.current.length > 0 || pendingSubsequentScenesRef.current.length > 0) {
+        const subsequentMsgs = pendingSubsequentMessagesRef.current;
+        const subsequentScenes = pendingSubsequentScenesRef.current as Array<typeof sceneHistory[0] & { _originalMsgCount?: number }>;
+        const currentMsgCount = displayedMessages.length;
+        
+        // 후속 메시지 재첨부
+        setDisplayedMessages(prev => [...prev, ...subsequentMsgs]);
+        
+        // Scene 복원 및 인덱스 재계산
+        setSceneHistory(prev => {
+          const updated = [...prev];
+          
+          // 재생성된 Scene의 endIndex 업데이트
+          updated[regenIdx] = {
+            ...updated[regenIdx],
+            messageEndIndex: currentMsgCount
+          };
+          
+          // 후속 Scene들 복원 (저장된 개수 기반으로 인덱스 재계산)
+          let runningIndex = currentMsgCount;
+          for (const savedScene of subsequentScenes) {
+            const msgCount = (savedScene as any)._originalMsgCount ?? 0;
+            
+            const restoredScene = {
+              ...savedScene,
+              messageStartIndex: runningIndex,
+              messageEndIndex: runningIndex + msgCount
+            };
+            delete (restoredScene as any)._originalMsgCount;
+            
+            updated.push(restoredScene);
+            console.log(`[🎬 V119.0] Scene ${restoredScene.sceneNumber} restored: ${runningIndex}-${runningIndex + msgCount} (count: ${msgCount})`);
+            runningIndex += msgCount;
+          }
+          
+          return updated;
+        });
+        
+        console.log(`[🎬 V119.0] Reattached ${subsequentMsgs.length} subsequent messages, ${subsequentScenes.length} scenes`);
+        pendingSubsequentMessagesRef.current = [];
+        pendingSubsequentScenesRef.current = [];
+      }
+      
+      setRegeneratingSceneIndex(null);
+    }
+  }, [isWaitingForResponse, regeneratingSceneIndex, displayedMessages.length]);
   
   // 🎬 V108.0: Scene 완료 처리 - Cliffhanger + Summary 생성
   const handleSceneComplete = useCallback(async () => {
@@ -2995,10 +3116,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setIsGeneratingSceneSummary(true);
     
     try {
-      // 현재 Scene의 메시지들 수집
-      const startIdx = sceneHistory.length > 0 
-        ? sceneHistory[sceneHistory.length - 1].messageEndIndex 
-        : 0;
+      // 🎬 V119.0: 현재 Scene의 메시지들 수집 (마지막 Scene의 startIndex 사용)
+      const currentScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
+      const startIdx = currentScene ? currentScene.messageStartIndex : 0;
       const sceneMessages = displayedMessages.slice(startIdx);
       
       // Scene 요약 API 호출
@@ -3230,41 +3350,72 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       console.log(`[🎬 V117.0] Updating Scene ${scene.sceneNumber} settings`);
       
-      // Scene 설정 업데이트
+      // 🎬 V119.0: Scene 설정 업데이트 (worldview와 coreSituation 독립 관리)
       const updatedScene = {
         ...scene,
         settings: {
           time: directorsNoteFields.time || scene.settings.time,
           location: directorsNoteFields.location || scene.settings.location,
-          worldview: directorsNoteFields.coreSituation || scene.settings.worldview,
+          worldview: directorsNoteFields.worldview || scene.settings.worldview, // V119.0: 독립 필드
           plot: directorsNoteFields.plot || scene.settings.plot,
-          coreSituation: directorsNoteFields.coreSituation || scene.settings.coreSituation
+          coreSituation: directorsNoteFields.coreSituation || scene.settings.coreSituation // V119.0: 독립 필드
         },
         characters: [...characterInputChips]
       };
-      
-      // sceneHistory 업데이트
-      setSceneHistory(prev => {
-        const updated = [...prev];
-        updated[focusedSceneIndex] = updatedScene;
-        return updated;
-      });
       
       // 해당 Scene 메시지 범위 삭제 (재생성 준비)
       const startIdx = scene.messageStartIndex;
       const endIdx = scene.messageEndIndex;
       
-      setDisplayedMessages(prev => {
-        // Scene 구분선 메시지 유지, 내용만 삭제
-        const before = prev.slice(0, startIdx);
-        const after = prev.slice(endIdx);
-        return [...before, ...after];
+      // 🎬 V119.0: 후속 Scene 메시지 임시 보관 (detach pattern)
+      // 중간 Scene 재생성 시 후속 메시지를 분리하고, 재생성 완료 후 다시 붙임
+      const isMiddleSceneRegen = focusedSceneIndex < sceneHistory.length - 1;
+      
+      if (isMiddleSceneRegen) {
+        // 후속 Scene 메시지들 저장 (재생성 완료 후 다시 append)
+        pendingSubsequentMessagesRef.current = displayedMessages.slice(endIdx);
+        
+        // 🎬 V119.0: 후속 Scene 객체들 전체 저장 (메시지 개수 포함)
+        const subsequentScenes = sceneHistory.slice(focusedSceneIndex + 1).map(s => ({
+          ...s,
+          // 원래 메시지 개수 저장 (인덱스 재계산에 사용)
+          _originalMsgCount: s.messageEndIndex - s.messageStartIndex
+        }));
+        pendingSubsequentScenesRef.current = subsequentScenes as any;
+        
+        console.log(`[🎬 V119.0] Detached ${pendingSubsequentMessagesRef.current.length} subsequent messages, ${subsequentScenes.length} scenes`);
+      } else {
+        pendingSubsequentMessagesRef.current = [];
+        pendingSubsequentScenesRef.current = [];
+      }
+      
+      regenerationStartIndexRef.current = startIdx;
+      
+      // 🎬 V119.0: 해당 Scene + 후속 메시지 모두 삭제 (재생성 시 append로 추가됨)
+      setDisplayedMessages(prev => prev.slice(0, startIdx));
+      
+      // 🎬 V119.0: Scene history 업데이트 - 재생성 대상 Scene만 리셋
+      // 후속 Scene들은 sceneHistory에서 일시적으로 제거 (재생성 완료 후 복원)
+      setSceneHistory(prev => {
+        const updated = [...prev];
+        // 현재 Scene 설정 업데이트 + messageEndIndex를 startIdx로 리셋
+        updated[focusedSceneIndex] = {
+          ...updatedScene,
+          messageEndIndex: startIdx
+        };
+        
+        // 후속 Scene들 제거 (재생성 완료 시 다시 추가)
+        return updated.slice(0, focusedSceneIndex + 1);
       });
       
       // Director's Note 팝업 닫기
       setShowDirectorsNote(false);
       setFocusedSceneIndex(null);
       setDirectorsNoteMode('new');
+      
+      // 🎬 V119.0: 재생성할 Scene 추적 (messageEndIndex 동기화용)
+      setRegeneratingSceneIndex(focusedSceneIndex);
+      setCurrentSceneNumber(scene.sceneNumber);
       
       // Scene 재생성 트리거
       const regeneratePrompt = directorsNoteFields.coreSituation.trim() || directorsNoteFields.plot.trim() || `Scene ${scene.sceneNumber} 재생성`;
@@ -3289,14 +3440,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 설정 해시 업데이트
     setLastScenarioSettingsHash(currentHash);
     
-    // scenarioFields에 Director's Note 필드 동기화 (V116.0: coreSituation 포함)
+    // 🎬 V119.0: scenarioFields에 Director's Note 필드 동기화 (worldview와 coreSituation 독립 관리)
     setScenarioFields(prev => ({
       ...prev,
       time: directorsNoteFields.time || prev.time,
       location: directorsNoteFields.location || prev.location,
       plot: directorsNoteFields.plot || prev.plot,
-      worldview: directorsNoteFields.coreSituation || prev.worldview,
-      coreSituation: directorsNoteFields.coreSituation || prev.coreSituation // 🎬 V116.0
+      worldview: directorsNoteFields.worldview || prev.worldview, // V119.0: 독립 필드
+      coreSituation: directorsNoteFields.coreSituation || prev.coreSituation
     }));
     
     // Case A: 설정 변경 → 새로운 Scene 생성
