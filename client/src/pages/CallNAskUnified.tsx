@@ -4187,44 +4187,82 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         console.log(`[🎬 V122.0] Server saved ${result.editCount} edits`);
       }
       
-      // 로컬 상태 업데이트 (모든 편집 적용 - Watch Mode 포함)
+      // 🎬 V133.2: 로컬 상태 업데이트 - 렌더링 로직과 완전히 동일한 정렬 판별
       setDisplayedMessages(prev => {
         const updated = prev.map(msg => {
           const edit = directorEditedMessages[msg.id];
           if (!edit) return msg;
           if (edit.deleted) return null;
+          
+          // 🎬 V133.2: 렌더링 로직 완전 미러링 (9613-9678 라인 참조)
+          const existingPosition = (msg as any).metadata?.speakerPosition;
+          
+          // isVerdictMessage: 【캐릭터명】 패턴
+          const firstLine = msg.content?.split('\n')[0] || '';
+          const isVerdictMessage = msg.senderName && /^【.+】$/.test(firstLine);
+          
+          // isAnchorTeaser: 🎙️ 진행자 또는 metadata.isAnchor
+          const hasAnchorMeta = (msg.metadata as any)?.isAnchor === true || msg.agentName === '🎙️ 진행자';
+          const isLegacyAnchorPattern = msg.content?.includes('논쟁을 시작합니다') || 
+            msg.content?.includes('다양한 관점') || 
+            msg.content?.includes('흥미로운 상황입니다');
+          const isAnchorTeaser = !isVerdictMessage && (hasAnchorMeta || isLegacyAnchorPattern);
+          
+          // isUser: agentId가 없고 verdict/anchor/system 아님
+          const isSystemMsg = msg.agentName === 'System' || (msg.content && msg.content.startsWith('🚫'));
+          const isUser = !msg.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMsg;
+          
+          // isUserSelection, isUserSummoned
+          const isUserSelection = (msg as any).senderId === 'user-selection';
+          const isUserSummoned = !!(msg as any).isSummonedByUser || (msg as any).analysisResult?.isSummonedByUser === true;
+          const isContextBriefing = (msg.metadata as any)?.isContextBriefing;
+          
+          // 최종 정렬 계산 (렌더링 로직과 동일)
+          const defaultRightAligned = (isUser || isAnchorTeaser || isUserSelection || isUserSummoned) && !isContextBriefing;
+          const defaultPosition = defaultRightAligned ? 'right' : 'left';
+          const computedPosition = edit.position ?? existingPosition ?? defaultPosition;
+          
           return {
             ...msg,
             content: edit.content ?? msg.content,
             senderName: edit.senderName ?? msg.senderName,
             agentName: edit.senderName ?? msg.agentName,
-            metadata: {  // 🎬 V132.9: 위치 편집을 metadata에 저장
+            metadata: {
               ...((msg as any).metadata || {}),
-              speakerPosition: edit.position ?? (msg as any).metadata?.speakerPosition,
+              speakerPosition: computedPosition,
             },
           };
         }).filter((msg): msg is Message => msg !== null);
         return updated;
       });
       
-      // 🎬 V132.0: Watch Mode 턴 업데이트 (음수 ID 메시지)
-      // watchTurnsRef.current 및 watchModeTurns 상태 모두 업데이트하여 편집 내용 유지 + 리렌더링 트리거
-      // ID 계산: -(idx + 1000) - 렌더링 코드와 동일하게 유지
+      // 🎬 V133.0: Watch Mode 턴 업데이트 - 편집된 턴의 현재 위치를 명시적으로 저장
+      // 위치가 undefined인 경우 현재 렌더링 시점의 alignment를 계산하여 저장
       if (watchTurnsRef.current.length > 0) {
+        // 첫 번째 발화자(주인공) 계산 - 렌더링 로직과 동일
+        const firstSpeakerId = watchTurnsRef.current.find(t => t.speakerId)?.speakerId || '';
+        
         const updatedWatchTurns = watchTurnsRef.current.map((turn, idx) => {
-          const watchMessageId = -(idx + 1000); // V132.0: 렌더링 코드와 동일한 ID 계산
+          const watchMessageId = -(idx + 1000);
           const edit = directorEditedMessages[watchMessageId];
           if (!edit) return turn;
           if (edit.deleted) return null;
+          
+          // 🎬 V133.0: 편집된 턴의 현재 위치를 명시적으로 계산하여 저장
+          // 우선순위: 1) edit.position (사용자가 명시적으로 변경) 2) turn.speakerPosition (이전 저장값) 3) isProtagonist 계산
+          const isProtagonist = turn.speakerId === firstSpeakerId;
+          const computedPosition = edit.position 
+            ?? turn.speakerPosition 
+            ?? (isProtagonist ? 'right' : 'left');
+          
           return {
             ...turn,
             text: edit.content ?? turn.text,
             speakerLabel: edit.senderName ?? turn.speakerLabel,
-            speakerPosition: edit.position ?? turn.speakerPosition,  // 🎬 V132.9: 위치 편집 저장
+            speakerPosition: computedPosition,  // 🎬 V133.0: 항상 명시적 위치 저장
           };
         }).filter((turn): turn is NonNullable<typeof turn> => turn !== null);
         watchTurnsRef.current = updatedWatchTurns;
-        // V132.0: 상태도 업데이트하여 리렌더링 트리거
         setWatchModeTurns(updatedWatchTurns);
       }
       
@@ -10123,22 +10161,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     borderColor: (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'rgba(239, 68, 68, 0.5)' : charColor.border
                                   }}
                                 >
-                                  {/* 🎬 V132.9: Director Mode - displayedMessages 말풍선 내용 편집 (초기 높이 유지 + auto-resize) */}
+                                  {/* 🎬 V133.0: Director Mode - displayedMessages 말풍선 내용 편집 (높이 안정화) */}
                                   {isDirectorMode ? (
                                     <textarea
                                       ref={(el) => {
-                                        // 🎬 V132.9: 마운트 시 즉시 높이 설정 (말풍선 크기 유지)
-                                        if (el) {
-                                          el.style.height = 'auto';
-                                          el.style.height = `${Math.max(el.scrollHeight, 60)}px`;
+                                        // 🎬 V133.0: requestAnimationFrame으로 레이아웃 후 높이 설정
+                                        if (el && !el.dataset.heightSet) {
+                                          el.dataset.heightSet = 'true';
+                                          requestAnimationFrame(() => {
+                                            el.style.height = `${Math.max(el.scrollHeight, 60)}px`;
+                                          });
                                         }
                                       }}
                                       value={directorEditedMessages[message.id]?.content ?? cleanContent}
                                       onChange={(e) => {
                                         updateDirectorEdit(message.id, { content: e.target.value });
                                         e.target.style.height = 'auto';
-                                        e.target.style.height = `${e.target.scrollHeight}px`;
+                                        e.target.style.height = `${Math.max(e.target.scrollHeight, 60)}px`;
                                       }}
+                                      rows={Math.max(3, Math.ceil((cleanContent?.length || 0) / 35))}
                                       className="w-full bg-transparent border-none resize-none focus:outline-none text-slate-100 text-[16px] leading-[1.6]"
                                       style={{ overflow: 'hidden' }}
                                       placeholder="메시지 내용을 입력하세요..."
@@ -10784,21 +10825,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             ? 'px-6 py-4 text-sm text-slate-300 bg-slate-800/60 border border-slate-700 rounded-lg'
                             : 'px-6 py-3 text-sm text-slate-400 italic opacity-70 w-full'
                         } ${isSceneBoxDeleted ? 'line-through border-red-500/50' : ''}`}>
-                          {/* 🎬 V132.9: Director Mode - Scene 박스 편집 (초기 높이 유지 + auto-resize) */}
+                          {/* 🎬 V133.0: Director Mode - Scene 박스 편집 (높이 안정화) */}
                           {isDirectorMode ? (
                             <div className="relative">
                               <textarea
                                 ref={(el) => {
-                                  if (el) {
-                                    el.style.height = 'auto';
-                                    el.style.height = `${Math.max(el.scrollHeight, 60)}px`;
+                                  if (el && !el.dataset.heightSet) {
+                                    el.dataset.heightSet = 'true';
+                                    requestAnimationFrame(() => {
+                                      el.style.height = `${Math.max(el.scrollHeight, 60)}px`;
+                                    });
                                   }
                                 }}
                                 value={sceneBoxContent}
                                 onChange={(e) => {
                                   updateDirectorEdit(watchMessageId, { content: e.target.value });
                                   e.target.style.height = 'auto';
-                                  e.target.style.height = `${e.target.scrollHeight}px`;
+                                  e.target.style.height = `${Math.max(e.target.scrollHeight, 60)}px`;
                                 }}
                                 onBlur={(e) => {
                                   const newValue = e.target.value.trim();
@@ -10806,6 +10849,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     updateDirectorEdit(watchMessageId, { content: newValue });
                                   }
                                 }}
+                                rows={Math.max(3, Math.ceil((turn.text?.length || 0) / 40))}
                                 className="w-full bg-slate-900/50 border border-slate-600 rounded px-3 py-2 text-sm text-slate-300 resize-none focus:outline-none focus:border-blue-500"
                                 style={{ overflow: 'hidden' }}
                                 placeholder="Scene 내용을 입력하세요..."
@@ -10973,21 +11017,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   borderColor: charColor.border
                                 }}
                               >
-                                {/* 🎬 V132.9: Director Mode - 말풍선 내용 편집 (초기 높이 유지 + auto-resize) */}
+                                {/* 🎬 V133.0: Director Mode - 말풍선 내용 편집 (높이 안정화) */}
                                 {isDirectorMode ? (
                                   <textarea
                                     ref={(el) => {
-                                      if (el) {
-                                        el.style.height = 'auto';
-                                        el.style.height = `${Math.max(el.scrollHeight, 60)}px`;
+                                      if (el && !el.dataset.heightSet) {
+                                        el.dataset.heightSet = 'true';
+                                        requestAnimationFrame(() => {
+                                          el.style.height = `${Math.max(el.scrollHeight, 60)}px`;
+                                        });
                                       }
                                     }}
                                     value={directorEditedMessages[watchMessageId]?.content ?? turn.text}
                                     onChange={(e) => {
                                       updateDirectorEdit(watchMessageId, { content: e.target.value });
                                       e.target.style.height = 'auto';
-                                      e.target.style.height = `${e.target.scrollHeight}px`;
+                                      e.target.style.height = `${Math.max(e.target.scrollHeight, 60)}px`;
                                     }}
+                                    rows={Math.max(3, Math.ceil((turn.text?.length || 0) / 35))}
                                     className="w-full bg-transparent border-none resize-none focus:outline-none text-slate-100 text-[16px] leading-[1.6]"
                                     style={{ overflow: 'hidden' }}
                                     placeholder="대사 내용을 입력하세요..."
