@@ -2563,6 +2563,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }>>({}); // 편집된 메시지 내용
   const [originalMessagesSnapshot, setOriginalMessagesSnapshot] = useState<Message[]>([]); // 취소 시 복원용 원본
   const [originalWatchTurnsSnapshot, setOriginalWatchTurnsSnapshot] = useState<WatchModeTurn[]>([]); // V132.1: Watch Mode 취소 시 복원용
+  // 🎬 V133.7: Director Mode 진입 전 각 메시지 버블의 렌더링 높이 저장
+  const [bubbleHeightsSnapshot, setBubbleHeightsSnapshot] = useState<Record<number, number>>({});
   
   // 🎬 V94.0: Director Mode - 이름/위치 변경 캐스케이드 다이얼로그
   const [cascadeDialog, setCascadeDialog] = useState<{
@@ -4140,8 +4142,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     console.log(`[🛡️ V62.1 BLOCK E] Recovery complete via handleGoHome after max retries`);
   };
   
-  // 🎬 V94.0 + V132.1: Director Mode - 편집 모드 진입
+  // 🎬 V94.0 + V132.1 + V133.7: Director Mode - 편집 모드 진입
   // V132.1: Watch Mode 메시지만 있는 경우에도 진입 가능하도록 조건 수정 + Watch Mode 스냅샷 저장
+  // V133.7: 진입 전 각 메시지 버블의 높이를 캡처하여 textarea 높이에 적용
   const enterDirectorMode = useCallback(() => {
     if (displayedMessages.length === 0 && watchModeTurns.length === 0) {
       toast({
@@ -4151,6 +4154,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       });
       return;
     }
+    
+    // 🎬 V133.7: 진입 전 모든 메시지 버블의 높이 캡처
+    const heights: Record<number, number> = {};
+    
+    // displayedMessages의 버블 높이 캡처
+    displayedMessages.forEach(msg => {
+      const bubbleEl = document.querySelector(`[data-bubble-id="${msg.id}"]`);
+      if (bubbleEl) {
+        heights[msg.id] = bubbleEl.clientHeight;
+      }
+    });
+    
+    // Watch Mode 턴의 버블 높이 캡처 (음수 ID 사용)
+    watchModeTurns.forEach((_, idx) => {
+      const watchMessageId = -(idx + 1000);
+      const bubbleEl = document.querySelector(`[data-bubble-id="${watchMessageId}"]`);
+      if (bubbleEl) {
+        heights[watchMessageId] = bubbleEl.clientHeight;
+      }
+    });
+    
+    setBubbleHeightsSnapshot(heights);
+    console.log('[🎬 V133.7] Captured bubble heights:', Object.keys(heights).length);
+    
     setOriginalMessagesSnapshot([...displayedMessages]);
     // V132.1: Watch Mode 턴도 스냅샷 저장 (취소 시 복원용)
     setOriginalWatchTurnsSnapshot([...watchModeTurns]);
@@ -10184,6 +10211,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 {/* 말풍선 영역 */}
                                 <div className="flex-1 relative group">
                                 <div
+                                  data-bubble-id={message.id}
                                   className={`rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100 ${
                                     (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'opacity-30 line-through' : ''
                                   }`}
@@ -10192,16 +10220,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     borderColor: (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'rgba(239, 68, 68, 0.5)' : charColor.border
                                   }}
                                 >
-                                  {/* 🎬 V133.4: Director Mode - displayedMessages 말풍선 내용 편집 (스타일 동기화) */}
+                                  {/* 🎬 V133.7: Director Mode - displayedMessages 말풍선 내용 편집 (스냅샷 높이 사용) */}
                                   {isDirectorMode ? (
                                     <textarea
                                       ref={(el) => {
-                                        // 🎬 V133.4: 스크롤 높이 기반 자동 크기 조정
+                                        // 🎬 V133.7: 스냅샷에서 캡처한 높이 사용, 없으면 scrollHeight
                                         if (el && !el.dataset.heightSet) {
                                           el.dataset.heightSet = 'true';
                                           requestAnimationFrame(() => {
-                                            el.style.height = 'auto';
-                                            el.style.height = `${el.scrollHeight}px`;
+                                            const capturedHeight = bubbleHeightsSnapshot[message.id];
+                                            if (capturedHeight) {
+                                              // 스냅샷 높이에서 버블 패딩 제외 (py-2.5 = 10px * 2 = 20px, sm:py-3 = 12px * 2 = 24px)
+                                              const paddingOffset = window.innerWidth >= 640 ? 24 : 20;
+                                              el.style.height = `${capturedHeight - paddingOffset}px`;
+                                            } else {
+                                              el.style.height = `${el.scrollHeight}px`;
+                                            }
                                           });
                                         }
                                       }}
@@ -10849,24 +10883,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         className={`flex justify-center animate-fadeIn relative group ${isSceneBoxDeleted ? 'opacity-30' : ''}`} 
                         data-testid={`watch-turn-${idx}`}
                       >
-                        <div className={`text-center max-w-[95%] relative ${
+                        <div 
+                          data-bubble-id={watchMessageId}
+                          className={`text-center max-w-[95%] relative ${
                           isSceneTitle 
                             ? 'px-4 py-2 text-sm text-slate-400 italic border-t border-b border-slate-700/50' 
                             : isSceneIntro
                             ? 'px-6 py-4 text-sm text-slate-300 bg-slate-800/60 border border-slate-700 rounded-lg'
                             : 'px-6 py-3 text-sm text-slate-400 italic opacity-70 w-full'
                         } ${isSceneBoxDeleted ? 'line-through border-red-500/50' : ''}`}>
-                          {/* 🎬 V133.4: Director Mode - Scene 박스 편집 (스타일 동기화) */}
+                          {/* 🎬 V133.7: Director Mode - Scene 박스 편집 (스냅샷 높이 사용) */}
                           {isDirectorMode ? (
                             <div className="relative">
                               <textarea
                                 ref={(el) => {
-                                  // 🎬 V133.4: 스크롤 높이 기반 자동 크기 조정
+                                  // 🎬 V133.7: 스냅샷에서 캡처한 높이 사용, 없으면 scrollHeight
                                   if (el && !el.dataset.heightSet) {
                                     el.dataset.heightSet = 'true';
                                     requestAnimationFrame(() => {
-                                      el.style.height = 'auto';
-                                      el.style.height = `${el.scrollHeight}px`;
+                                      const capturedHeight = bubbleHeightsSnapshot[watchMessageId];
+                                      if (capturedHeight) {
+                                        // Scene 박스는 패딩이 다양하므로 상위 div에서 캡처한 높이 그대로 사용
+                                        // (패딩은 이미 포함된 상태)
+                                        const paddingOffset = isSceneTitle ? 16 : isSceneIntro ? 32 : 24; // py-2=16, py-4=32, py-3=24
+                                        el.style.height = `${capturedHeight - paddingOffset}px`;
+                                      } else {
+                                        el.style.height = `${el.scrollHeight}px`;
+                                      }
                                     });
                                   }
                                 }}
@@ -11037,6 +11080,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             {/* 🎬 V132.0: Director Mode에서 말풍선 내용 편집 가능 */}
                             <div className={`flex-1 relative group ${isScenarioMode && isConsecutiveSameSpeaker ? 'mt-1' : ''}`}>
                               <div
+                                data-bubble-id={watchMessageId}
                                 className={`px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100 relative ${
                                   isScenarioMode 
                                     ? isRightAligned 
@@ -11049,16 +11093,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   borderColor: charColor.border
                                 }}
                               >
-                                {/* 🎬 V133.4: Director Mode - 말풍선 내용 편집 (스타일 동기화) */}
+                                {/* 🎬 V133.7: Director Mode - 말풍선 내용 편집 (스냅샷 높이 사용) */}
                                 {isDirectorMode ? (
                                   <textarea
                                     ref={(el) => {
-                                      // 🎬 V133.4: 스크롤 높이 기반 자동 크기 조정
+                                      // 🎬 V133.7: 스냅샷에서 캡처한 높이 사용, 없으면 scrollHeight
                                       if (el && !el.dataset.heightSet) {
                                         el.dataset.heightSet = 'true';
                                         requestAnimationFrame(() => {
-                                          el.style.height = 'auto';
-                                          el.style.height = `${el.scrollHeight}px`;
+                                          const capturedHeight = bubbleHeightsSnapshot[watchMessageId];
+                                          if (capturedHeight) {
+                                            const paddingOffset = window.innerWidth >= 640 ? 24 : 20;
+                                            el.style.height = `${capturedHeight - paddingOffset}px`;
+                                          } else {
+                                            el.style.height = `${el.scrollHeight}px`;
+                                          }
                                         });
                                       }
                                     }}
