@@ -4434,39 +4434,51 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     return escaped.replace(/\n/g, '<br>');
   }, [escapeHtml]);
   
-  // 🎬 V134.5: Director Mode - contentEditable에서 텍스트 추출 (레이아웃 줄바꿈 무시)
-  // 핵심: innerText는 레이아웃 기반 줄바꿈을 포함하므로 사용 금지
-  // 대신 innerHTML에서 명시적인 <br> 태그만 줄바꿈으로 인식
-  // 
-  // 양방향 일관성 보장 (round-trip):
-  //   textToSafeHtml: '\n' → '<br>'
-  //   getTextFromContentEditable: '<br>' → '\n', '<div>'도 줄바꿈으로 처리
+  // 🎬 V134.8: Director Mode - contentEditable에서 텍스트 추출 (브라우저 삽입 태그 무시)
+  // 핵심: 브라우저가 focus/blur 시 삽입하는 <br>/<div>는 무시하고
+  //       사용자가 Shift+Enter로 입력한 명시적 줄바꿈만 \n으로 변환
+  //
+  // 브라우저 동작 패턴:
+  //   - Safari/Chrome: 빈 contentEditable에 <br> 삽입
+  //   - 일부 브라우저: 텍스트를 <div>로 래핑
+  //   - Enter 키: <div>text</div> 구조 생성
+  //   - Shift+Enter: 텍스트 중간에 <br> 삽입 (의도적 줄바꿈)
   const getTextFromContentEditable = useCallback((element: HTMLElement): string => {
-    const html = element.innerHTML;
+    let html = element.innerHTML;
     if (!html) return '';
     
-    // 1. <br> 태그를 줄바꿈으로 치환 (사용자가 Shift+Enter로 입력한 명시적 줄바꿈)
-    let text = html.replace(/<br\s*\/?>/gi, '\n');
+    // 1. 먼저 경계에 있는 브라우저 삽입 <br> 제거 (텍스트 끝의 <br>)
+    // 예: "텍스트<br>" → "텍스트"
+    html = html.replace(/<br\s*\/?>\s*$/gi, '');
+    html = html.replace(/^\s*<br\s*\/?>/gi, '');
     
-    // 2. 브라우저가 자동으로 삽입하는 <div> 태그 처리
-    // 일부 브라우저는 Enter 시 <div>를 삽입함
-    text = text.replace(/<\/div>\s*<div[^>]*>/gi, '\n');
-    text = text.replace(/^<div[^>]*>/i, '');
-    text = text.replace(/<\/div>$/i, '');
+    // 2. 단일 <div> 래퍼 제거 (브라우저가 전체를 감싼 경우)
+    // 예: "<div>텍스트</div>" → "텍스트"
+    const singleDivMatch = html.match(/^<div[^>]*>([\s\S]*)<\/div>$/i);
+    if (singleDivMatch && !singleDivMatch[1].includes('<div')) {
+      html = singleDivMatch[1];
+    }
     
-    // 3. <p> 태그 처리 (혹시 있다면)
-    text = text.replace(/<\/p>\s*<p[^>]*>/gi, '\n\n');
-    text = text.replace(/^<p[^>]*>/i, '');
-    text = text.replace(/<\/p>$/i, '');
+    // 3. 다중 <div> 블록 처리 (사용자가 Enter를 눌러 생성한 경우만 줄바꿈으로)
+    // 하지만 우리는 Enter를 blur로 처리하므로 이런 경우가 거의 없음
+    // 안전을 위해 </div><div>만 줄바꿈으로 변환
+    html = html.replace(/<\/div>\s*<div[^>]*>/gi, '\n');
     
-    // 4. 남은 모든 div, p 태그 제거
-    text = text.replace(/<\/?(?:div|p)[^>]*>/gi, '');
+    // 4. 남은 <div> 태그 제거 (래핑만 제거, 내용 유지)
+    html = html.replace(/<\/?div[^>]*>/gi, '');
     
-    // 5. 나머지 모든 HTML 태그 제거 (span, strong, em 등)
-    text = text.replace(/<[^>]+>/g, '');
+    // 5. 이제 남은 <br>은 사용자가 Shift+Enter로 입력한 의도적 줄바꿈
+    html = html.replace(/<br\s*\/?>/gi, '\n');
     
-    // 6. HTML 엔티티 디코딩
-    text = text
+    // 6. <p> 태그 처리
+    html = html.replace(/<\/p>\s*<p[^>]*>/gi, '\n\n');
+    html = html.replace(/<\/?p[^>]*>/gi, '');
+    
+    // 7. 나머지 HTML 태그 제거 (span, strong, em 등)
+    html = html.replace(/<[^>]+>/g, '');
+    
+    // 8. HTML 엔티티 디코딩
+    let text = html
       .replace(/&nbsp;/g, ' ')
       .replace(/&amp;/g, '&')
       .replace(/&lt;/g, '<')
@@ -4474,12 +4486,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       .replace(/&quot;/g, '"')
       .replace(/&#039;/g, "'");
     
-    // 7. 줄바꿈 정규화: Windows 줄바꿈 통일, 3개 이상 연속은 2개로
-    text = text
-      .replace(/\r\n/g, '\n')
-      .replace(/\n{3,}/g, '\n\n');
+    // 9. 줄바꿈 정규화: 3개 이상 연속은 2개로
+    text = text.replace(/\n{3,}/g, '\n\n');
     
-    // 8. 앞뒤 공백만 트림 (내부 줄바꿈/빈 줄은 보존)
+    // 10. 앞뒤 공백만 트림 (내부 줄바꿈/빈 줄은 보존)
     text = text.trim();
     
     return text;
@@ -10361,8 +10371,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       contentEditable
                                       suppressContentEditableWarning
                                       onBlur={(e) => {
+                                        // 🎬 V134.7: 디버그 로깅 - 브라우저가 삽입하는 태그 확인
+                                        const rawHtml = e.currentTarget.innerHTML;
+                                        console.log('[🎬 DEBUG] onBlur innerHTML:', rawHtml);
+                                        console.log('[🎬 DEBUG] Has <br>:', rawHtml.includes('<br'));
+                                        console.log('[🎬 DEBUG] Has <div>:', rawHtml.includes('<div'));
+                                        
                                         // 🎬 V134.2: innerHTML에서 명시적 <br>만 줄바꿈으로 추출 (레이아웃 줄바꿈 무시)
                                         const newContent = getTextFromContentEditable(e.currentTarget);
+                                        console.log('[🎬 DEBUG] Extracted content:', JSON.stringify(newContent));
+                                        console.log('[🎬 DEBUG] Has \\n:', newContent.includes('\n'));
+                                        
                                         updateDirectorEdit(message.id, { content: newContent });
                                       }}
                                       onKeyDown={(e) => {
