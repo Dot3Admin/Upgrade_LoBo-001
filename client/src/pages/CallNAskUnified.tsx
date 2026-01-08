@@ -4350,22 +4350,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [directorEditedMessages, embedCode, guestToken, toast]);
   
-  // 🎬 V133.8: Director Mode - 단일 줄바꿈을 공백으로 변환 (ReactMarkdown과 동일한 렌더링)
-  // ReactMarkdown은 단일 \n을 soft break(공백)로 처리하지만, textarea는 hard break(실제 줄바꿈)로 처리
-  // 이 차이로 인해 Director Mode 진입 시 텍스트 너비가 달라지고 높이가 증가함
-  const normalizeSoftBreaks = useCallback((text: string): string => {
-    if (!text) return text;
-    // 이중 줄바꿈(\n\n)은 문단 구분으로 유지, 단일 줄바꿈(\n)은 공백으로 변환
-    // 1. 먼저 \r\n을 \n으로 통일
-    // 2. \n\n을 임시 플레이스홀더로 교체
-    // 3. 남은 단일 \n을 공백으로 교체
-    // 4. 플레이스홀더를 \n\n으로 복원
+  // 🎬 V134.0: Director Mode - HTML 이스케이프 (XSS 방지)
+  // contentEditable에서 dangerouslySetInnerHTML 사용 시 필수
+  const escapeHtml = useCallback((text: string): string => {
+    if (!text) return '';
     return text
-      .replace(/\r\n/g, '\n')
-      .replace(/\n\n/g, '{{DOUBLE_NEWLINE}}')
-      .replace(/\n/g, ' ')
-      .replace(/{{DOUBLE_NEWLINE}}/g, '\n\n');
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
   }, []);
+  
+  // 🎬 V134.0: Director Mode - 텍스트를 안전한 HTML로 변환 (이스케이프 + 줄바꿈 처리)
+  const textToSafeHtml = useCallback((text: string): string => {
+    if (!text) return '<p></p>';
+    const escaped = escapeHtml(text);
+    // 줄바꿈을 HTML로 변환
+    return '<p>' + escaped
+      .replace(/\n\n/g, '</p><p>')
+      .replace(/\n/g, '<br/>') + '</p>';
+  }, [escapeHtml]);
   
   // 🎬 V94.0: Director Mode - 개별 메시지 편집
   const updateDirectorEdit = useCallback((messageId: number, update: {
@@ -10237,35 +10242,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     borderColor: (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'rgba(239, 68, 68, 0.5)' : charColor.border
                                   }}
                                 >
-                                  {/* 🎬 V133.7: Director Mode - displayedMessages 말풍선 내용 편집 (스냅샷 높이 사용) */}
+                                  {/* 🎬 V134.0: Director Mode - contentEditable div로 변경 (prose와 동일한 렌더링) */}
                                   {isDirectorMode ? (
-                                    <textarea
-                                      ref={(el) => {
-                                        // 🎬 V133.7: 스냅샷에서 캡처한 높이 사용, 없으면 scrollHeight
-                                        if (el && !el.dataset.heightSet) {
-                                          el.dataset.heightSet = 'true';
-                                          requestAnimationFrame(() => {
-                                            const capturedHeight = bubbleHeightsSnapshot[message.id];
-                                            if (capturedHeight) {
-                                              // 스냅샷 높이에서 버블 패딩 제외 (py-2.5 = 10px * 2 = 20px, sm:py-3 = 12px * 2 = 24px)
-                                              const paddingOffset = window.innerWidth >= 640 ? 24 : 20;
-                                              el.style.height = `${capturedHeight - paddingOffset}px`;
-                                            } else {
-                                              el.style.height = `${el.scrollHeight}px`;
-                                            }
-                                          });
+                                    <div
+                                      contentEditable
+                                      suppressContentEditableWarning
+                                      onBlur={(e) => {
+                                        const newContent = e.currentTarget.innerText;
+                                        updateDirectorEdit(message.id, { content: newContent });
+                                      }}
+                                      onKeyDown={(e) => {
+                                        // Enter 키로 줄바꿈 허용
+                                        if (e.key === 'Enter' && !e.shiftKey) {
+                                          e.preventDefault();
+                                          document.execCommand('insertLineBreak');
                                         }
                                       }}
-                                      value={normalizeSoftBreaks(directorEditedMessages[message.id]?.content ?? cleanContent)}
-                                      onChange={(e) => {
-                                        updateDirectorEdit(message.id, { content: e.target.value });
-                                        e.target.style.height = 'auto';
-                                        e.target.style.height = `${e.target.scrollHeight}px`;
+                                      className="prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit focus:outline-none focus:ring-1 focus:ring-amber-500/50 rounded min-h-[1.6em] text-slate-100 [&_p]:text-slate-100"
+                                      data-testid={`editable-message-content-${message.id}`}
+                                      dangerouslySetInnerHTML={{ 
+                                        __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
                                       }}
-                                      className="w-full bg-transparent border-none resize-none focus:outline-none text-slate-100 text-[16px] leading-[1.6] p-0 m-0 box-border min-h-0"
-                                      style={{ overflow: 'hidden', boxSizing: 'border-box' }}
-                                      placeholder="메시지 내용을 입력하세요..."
-                                      data-testid={`textarea-message-content-${message.id}`}
                                     />
                                   ) : (
                                     <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
@@ -10887,8 +10884,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   // V132.0: Scene 박스도 편집/삭제 가능
                   if (isScenarioMode && (isSceneTitle || isStageDirection || isSceneIntro)) {
                     const isSceneBoxDeleted = directorEditedMessages[watchMessageId]?.deleted;
-                    // 🎬 V133.8: Scene 박스 콘텐츠도 항상 normalizeSoftBreaks 적용 (편집 내용 포함)
-                    const sceneBoxContent = normalizeSoftBreaks(directorEditedMessages[watchMessageId]?.content ?? turn.text);
+                    // 🎬 V134.0: contentEditable 사용으로 normalizeSoftBreaks 불필요
+                    const sceneBoxContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
                     
                     // 삭제된 Scene 박스는 표시하지 않음
                     if (isSceneBoxDeleted && !isDirectorMode) {
@@ -10910,43 +10907,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             ? 'px-6 py-4 text-sm text-slate-300 bg-slate-800/60 border border-slate-700 rounded-lg'
                             : 'px-6 py-3 text-sm text-slate-400 italic opacity-70 w-full'
                         } ${isSceneBoxDeleted ? 'line-through border-red-500/50' : ''}`}>
-                          {/* 🎬 V133.7: Director Mode - Scene 박스 편집 (스냅샷 높이 사용) */}
+                          {/* 🎬 V134.0: Director Mode - Scene 박스도 contentEditable div로 변경 */}
                           {isDirectorMode ? (
                             <div className="relative">
-                              <textarea
-                                ref={(el) => {
-                                  // 🎬 V133.7: 스냅샷에서 캡처한 높이 사용, 없으면 scrollHeight
-                                  if (el && !el.dataset.heightSet) {
-                                    el.dataset.heightSet = 'true';
-                                    requestAnimationFrame(() => {
-                                      const capturedHeight = bubbleHeightsSnapshot[watchMessageId];
-                                      if (capturedHeight) {
-                                        // Scene 박스는 패딩이 다양하므로 상위 div에서 캡처한 높이 그대로 사용
-                                        // (패딩은 이미 포함된 상태)
-                                        const paddingOffset = isSceneTitle ? 16 : isSceneIntro ? 32 : 24; // py-2=16, py-4=32, py-3=24
-                                        el.style.height = `${capturedHeight - paddingOffset}px`;
-                                      } else {
-                                        el.style.height = `${el.scrollHeight}px`;
-                                      }
-                                    });
-                                  }
-                                }}
-                                value={sceneBoxContent}
-                                onChange={(e) => {
-                                  updateDirectorEdit(watchMessageId, { content: e.target.value });
-                                  e.target.style.height = 'auto';
-                                  e.target.style.height = `${e.target.scrollHeight}px`;
-                                }}
+                              <div
+                                contentEditable
+                                suppressContentEditableWarning
                                 onBlur={(e) => {
-                                  const newValue = e.target.value.trim();
-                                  if (newValue !== turn.text) {
-                                    updateDirectorEdit(watchMessageId, { content: newValue });
+                                  const newContent = e.currentTarget.innerText.trim();
+                                  if (newContent !== turn.text) {
+                                    updateDirectorEdit(watchMessageId, { content: newContent });
                                   }
                                 }}
-                                className="w-full bg-slate-900/50 border border-slate-600 rounded text-sm text-slate-300 resize-none focus:outline-none focus:border-blue-500 p-0 m-0 box-border min-h-0"
-                                style={{ overflow: 'hidden', boxSizing: 'border-box' }}
-                                placeholder="Scene 내용을 입력하세요..."
-                                data-testid={`textarea-scene-box-${idx}`}
+                                className="w-full bg-slate-900/50 border border-slate-600 rounded text-sm text-slate-300 focus:outline-none focus:border-blue-500 min-h-[1.6em]"
+                                data-testid={`editable-scene-box-${idx}`}
+                                dangerouslySetInnerHTML={{ 
+                                  __html: textToSafeHtml(sceneBoxContent)
+                                }}
                               />
                               {/* 삭제/복원 버튼 */}
                               <div className="absolute -top-2 -right-2 flex gap-1">
@@ -11111,34 +11088,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   borderColor: charColor.border
                                 }}
                               >
-                                {/* 🎬 V133.7: Director Mode - 말풍선 내용 편집 (스냅샷 높이 사용) */}
+                                {/* 🎬 V134.0: Director Mode - contentEditable div로 변경 (prose와 동일한 렌더링) */}
                                 {isDirectorMode ? (
-                                  <textarea
-                                    ref={(el) => {
-                                      // 🎬 V133.7: 스냅샷에서 캡처한 높이 사용, 없으면 scrollHeight
-                                      if (el && !el.dataset.heightSet) {
-                                        el.dataset.heightSet = 'true';
-                                        requestAnimationFrame(() => {
-                                          const capturedHeight = bubbleHeightsSnapshot[watchMessageId];
-                                          if (capturedHeight) {
-                                            const paddingOffset = window.innerWidth >= 640 ? 24 : 20;
-                                            el.style.height = `${capturedHeight - paddingOffset}px`;
-                                          } else {
-                                            el.style.height = `${el.scrollHeight}px`;
-                                          }
-                                        });
+                                  <div
+                                    contentEditable
+                                    suppressContentEditableWarning
+                                    onBlur={(e) => {
+                                      const newContent = e.currentTarget.innerText;
+                                      updateDirectorEdit(watchMessageId, { content: newContent });
+                                    }}
+                                    onKeyDown={(e) => {
+                                      // Enter 키로 줄바꿈 허용
+                                      if (e.key === 'Enter' && !e.shiftKey) {
+                                        e.preventDefault();
+                                        document.execCommand('insertLineBreak');
                                       }
                                     }}
-                                    value={normalizeSoftBreaks(directorEditedMessages[watchMessageId]?.content ?? turn.text)}
-                                    onChange={(e) => {
-                                      updateDirectorEdit(watchMessageId, { content: e.target.value });
-                                      e.target.style.height = 'auto';
-                                      e.target.style.height = `${e.target.scrollHeight}px`;
+                                    className="prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit focus:outline-none focus:ring-1 focus:ring-amber-500/50 rounded min-h-[1.6em] text-slate-100 [&_p]:text-slate-100"
+                                    data-testid={`editable-bubble-content-${idx}`}
+                                    dangerouslySetInnerHTML={{ 
+                                      __html: textToSafeHtml(directorEditedMessages[watchMessageId]?.content ?? turn.text)
                                     }}
-                                    className="w-full bg-transparent border-none resize-none focus:outline-none text-slate-100 text-[16px] leading-[1.6] p-0 m-0 box-border min-h-0"
-                                    style={{ overflow: 'hidden', boxSizing: 'border-box' }}
-                                    placeholder="대사 내용을 입력하세요..."
-                                    data-testid={`textarea-bubble-content-${idx}`}
                                   />
                                 ) : (
                                   /* 🎬 V128.0: 시나리오 모드에서 citation/heart 숨김 */
