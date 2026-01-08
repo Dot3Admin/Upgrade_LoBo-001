@@ -9862,23 +9862,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       }
                       
                       // 메시지 내용 정리
-                      let cleanContent = message.content;
-                      // 🎯 Step 225 Fix: 시스템 태그 완전 제거
-                      cleanContent = cleanContent
-                        .replace(new RegExp(`${SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
-                        .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                        .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                        .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Icon::Role] 패턴 제거
-                        .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Role] 패턴 제거
-                        .replace(/\[[^\]]+::[^\]]+\]/g, ''); // [Name::Role] 패턴 제거
-                      cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
-                      
-                      // 🎬 V118.0: 시나리오 모드에서 뉴스 주석([1], [2] 등) 완벽 필터링
-                      if (selectedGenre) {
-                        cleanContent = cleanContent.replace(/\[\d+\]/g, ''); // [1], [2], [3] 등 제거
-                        cleanContent = cleanContent.replace(/\s+/g, ' '); // 연속 공백 정리
+                      // 🎬 V132.5: Director 편집 내용이 있으면 우선 적용 (편집 후에도 입력 유지)
+                      let cleanContent = directorEditedMessages[message.id]?.content ?? message.content;
+                      // 🎯 Step 225 Fix: 시스템 태그 완전 제거 (Director 편집이 없을 때만 정제)
+                      if (!directorEditedMessages[message.id]?.content) {
+                        cleanContent = cleanContent
+                          .replace(new RegExp(`${SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
+                          .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                          .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                          .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Icon::Role] 패턴 제거
+                          .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Role] 패턴 제거
+                          .replace(/\[[^\]]+::[^\]]+\]/g, ''); // [Name::Role] 패턴 제거
+                        cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
+                        
+                        // 🎬 V118.0: 시나리오 모드에서 뉴스 주석([1], [2] 등) 완벽 필터링
+                        if (selectedGenre) {
+                          cleanContent = cleanContent.replace(/\[\d+\]/g, ''); // [1], [2], [3] 등 제거
+                          cleanContent = cleanContent.replace(/\s+/g, ' '); // 연속 공백 정리
+                        }
+                        cleanContent = cleanContent.trim();
                       }
-                      cleanContent = cleanContent.trim();
                       
                       // 🎯 의미 기반 분할 로직
                       const computeSemanticChunks = (text: string): string[] => {
@@ -9984,7 +9987,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         return chunks.length > 0 ? chunks : [text];
                       };
                       
-                      const chunks = computeSemanticChunks(cleanContent);
+                      // 🎬 V132.4: Director Mode일 때 chunk 분할 건너뛰기 - 전체 내용을 단일 블록으로 편집
+                      const chunks = isDirectorMode ? [cleanContent] : computeSemanticChunks(cleanContent);
                       
                       // 🎯 Step 207: 디버그 로그 - VERDICT 메시지 렌더링 확인 (세션당 1회)
                       if (typeof window !== 'undefined' && !(window as any).__step207LogShown) {
@@ -10102,10 +10106,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     borderColor: (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'rgba(239, 68, 68, 0.5)' : charColor.border
                                   }}
                                 >
-                                  {/* 🎬 V132.3: Director Mode - displayedMessages 말풍선 내용 편집 */}
+                                  {/* 🎬 V132.4: Director Mode - displayedMessages 말풍선 내용 편집 (정제된 cleanContent 사용) */}
                                   {isDirectorMode ? (
                                     <textarea
-                                      value={directorEditedMessages[message.id]?.content ?? message.content}
+                                      value={directorEditedMessages[message.id]?.content ?? cleanContent}
                                       onChange={(e) => {
                                         updateDirectorEdit(message.id, { content: e.target.value });
                                       }}
