@@ -4400,23 +4400,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       .replace(/'/g, '&#039;');
   }, []);
   
-  // 🎬 V134.0: Director Mode - 텍스트를 안전한 HTML로 변환 (이스케이프 + 줄바꿈 처리)
+  // 🎬 V134.5: Director Mode - 텍스트를 안전한 HTML로 변환 (이스케이프 + 줄바꿈 처리)
+  // 핵심 변경: <p> 래퍼 제거 → 브라우저가 블록 요소로 처리하지 않음
+  // 단순히 줄바꿈만 <br>로 변환하여 인라인 렌더링 유지
   const textToSafeHtml = useCallback((text: string): string => {
-    if (!text) return '<p></p>';
+    if (!text) return '';
     const escaped = escapeHtml(text);
-    // 줄바꿈을 HTML로 변환
-    return '<p>' + escaped
-      .replace(/\n\n/g, '</p><p>')
-      .replace(/\n/g, '<br/>') + '</p>';
+    // 줄바꿈을 <br>로 변환 (인라인 유지, 블록 요소 없음)
+    return escaped.replace(/\n/g, '<br>');
   }, [escapeHtml]);
   
-  // 🎬 V134.4: Director Mode - contentEditable에서 텍스트 추출 (레이아웃 줄바꿈 무시)
+  // 🎬 V134.5: Director Mode - contentEditable에서 텍스트 추출 (레이아웃 줄바꿈 무시)
   // 핵심: innerText는 레이아웃 기반 줄바꿈을 포함하므로 사용 금지
   // 대신 innerHTML에서 명시적인 <br> 태그만 줄바꿈으로 인식
   // 
   // 양방향 일관성 보장 (round-trip):
-  //   textToSafeHtml: '\n' → '<br/>', '\n\n' → '</p><p>'
-  //   getTextFromContentEditable: '<br>' → '\n', '</p><p>' → '\n\n'
+  //   textToSafeHtml: '\n' → '<br>'
+  //   getTextFromContentEditable: '<br>' → '\n', '<div>'도 줄바꿈으로 처리
   const getTextFromContentEditable = useCallback((element: HTMLElement): string => {
     const html = element.innerHTML;
     if (!html) return '';
@@ -4424,16 +4424,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 1. <br> 태그를 줄바꿈으로 치환 (사용자가 Shift+Enter로 입력한 명시적 줄바꿈)
     let text = html.replace(/<br\s*\/?>/gi, '\n');
     
-    // 2. 단락 경계 처리: </p><p> 패턴을 \n\n으로 (문단 구분 보존)
-    // 이것이 textToSafeHtml의 역변환: '\n\n' → '</p><p>' 의 역
-    text = text.replace(/<\/p>\s*<p[^>]*>/gi, '\n\n');
+    // 2. 브라우저가 자동으로 삽입하는 <div> 태그 처리
+    // 일부 브라우저는 Enter 시 <div>를 삽입함
+    text = text.replace(/<\/div>\s*<div[^>]*>/gi, '\n');
+    text = text.replace(/^<div[^>]*>/i, '');
+    text = text.replace(/<\/div>$/i, '');
     
-    // 3. 첫 번째 <p>와 마지막 </p> 제거 (wrapper 태그)
+    // 3. <p> 태그 처리 (혹시 있다면)
+    text = text.replace(/<\/p>\s*<p[^>]*>/gi, '\n\n');
     text = text.replace(/^<p[^>]*>/i, '');
     text = text.replace(/<\/p>$/i, '');
     
-    // 4. 남은 <p> 태그 제거 (혹시 있다면)
-    text = text.replace(/<\/?p[^>]*>/gi, '');
+    // 4. 남은 모든 div, p 태그 제거
+    text = text.replace(/<\/?(?:div|p)[^>]*>/gi, '');
     
     // 5. 나머지 모든 HTML 태그 제거 (span, strong, em 등)
     text = text.replace(/<[^>]+>/g, '');
@@ -10350,7 +10353,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                           }
                                         }
                                       }}
-                                      className="prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit focus:outline-none focus:ring-1 focus:ring-amber-500/50 rounded min-h-[1.6em] text-slate-100 [&_p]:text-slate-100"
+                                      className="text-[16px] leading-[1.6] focus:outline-none focus:ring-1 focus:ring-amber-500/50 rounded min-h-[1.6em] text-slate-100 whitespace-pre-wrap"
                                       data-testid={`editable-message-content-${message.id}`}
                                       dangerouslySetInnerHTML={{ 
                                         __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
@@ -11012,7 +11015,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     updateDirectorEdit(watchMessageId, { content: newContent });
                                   }
                                 }}
-                                className="w-full bg-slate-900/50 border border-slate-600 rounded text-sm text-slate-300 focus:outline-none focus:border-blue-500 min-h-[1.6em]"
+                                className="w-full bg-slate-900/50 border border-slate-600 rounded text-sm text-slate-300 focus:outline-none focus:border-blue-500 min-h-[1.6em] whitespace-pre-wrap"
                                 data-testid={`editable-scene-box-${idx}`}
                                 dangerouslySetInnerHTML={{ 
                                   __html: textToSafeHtml(sceneBoxContent)
@@ -11203,7 +11206,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         }
                                       }
                                     }}
-                                    className="prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit focus:outline-none focus:ring-1 focus:ring-amber-500/50 rounded min-h-[1.6em] text-slate-100 [&_p]:text-slate-100"
+                                    className="text-[16px] leading-[1.6] focus:outline-none focus:ring-1 focus:ring-amber-500/50 rounded min-h-[1.6em] text-slate-100 whitespace-pre-wrap"
                                     data-testid={`editable-bubble-content-${idx}`}
                                     dangerouslySetInnerHTML={{ 
                                       __html: textToSafeHtml(directorEditedMessages[watchMessageId]?.content ?? turn.text)
