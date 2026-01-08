@@ -328,6 +328,31 @@ const CHARACTER_COLORS = [
   { primary: '#84CC16', light: 'rgba(132, 204, 22, 0.08)', border: 'rgba(132, 204, 22, 0.3)' },  // Lime
 ];
 
+// 🎬 V128.0: 시나리오 전용 파스텔 메신저 색상
+const SCENARIO_PASTEL_COLORS = [
+  { primary: '#6366F1', light: 'rgba(99, 102, 241, 0.15)', border: 'rgba(99, 102, 241, 0.25)' },   // Indigo pastel
+  { primary: '#F472B6', light: 'rgba(244, 114, 182, 0.15)', border: 'rgba(244, 114, 182, 0.25)' }, // Pink pastel
+  { primary: '#34D399', light: 'rgba(52, 211, 153, 0.15)', border: 'rgba(52, 211, 153, 0.25)' },   // Emerald pastel
+  { primary: '#FBBF24', light: 'rgba(251, 191, 36, 0.15)', border: 'rgba(251, 191, 36, 0.25)' },   // Amber pastel
+  { primary: '#A78BFA', light: 'rgba(167, 139, 250, 0.15)', border: 'rgba(167, 139, 250, 0.25)' }, // Violet pastel
+  { primary: '#22D3EE', light: 'rgba(34, 211, 238, 0.15)', border: 'rgba(34, 211, 238, 0.25)' },   // Cyan pastel
+  { primary: '#FB7185', light: 'rgba(251, 113, 133, 0.15)', border: 'rgba(251, 113, 133, 0.25)' }, // Rose pastel
+  { primary: '#4ADE80', light: 'rgba(74, 222, 128, 0.15)', border: 'rgba(74, 222, 128, 0.25)' },   // Green pastel
+];
+
+const scenarioPastelColorCache: Record<string, typeof SCENARIO_PASTEL_COLORS[0]> = {};
+let scenarioPastelColorIndex = 0;
+
+const getScenarioPastelColor = (characterName: string) => {
+  if (scenarioPastelColorCache[characterName]) {
+    return scenarioPastelColorCache[characterName];
+  }
+  const color = SCENARIO_PASTEL_COLORS[scenarioPastelColorIndex % SCENARIO_PASTEL_COLORS.length];
+  scenarioPastelColorCache[characterName] = color;
+  scenarioPastelColorIndex++;
+  return color;
+};
+
 const characterColorCache: Record<string, typeof CHARACTER_COLORS[0]> = {};
 let colorIndex = 0;
 
@@ -833,9 +858,10 @@ interface CitationContentProps {
   isLastChunk?: boolean;  // 🎯 Step 218: 마지막 청크일 때만 배지 영역 표시
   fullCatalog?: Array<{id: number; title: string; url: string; snippet?: string}>;  // 🎯 V57.0 GATE 3.4: citation lookup용 (필수)
   references?: TurnReference[];  // 🎯 V86.0: 서버에서 주입된 AI 추론 근거
+  hideReactionsAndCitations?: boolean;  // 🎬 V128.0: 시나리오 모드에서 citation/heart/divider 숨김
 }
 
-const CitationContent = ({ content, sources, metadata, languageCode = 'en', conversationSources = [], likeButton, isLastChunk = true, fullCatalog = [], references = [] }: CitationContentProps) => {
+const CitationContent = ({ content, sources, metadata, languageCode = 'en', conversationSources = [], likeButton, isLastChunk = true, fullCatalog = [], references = [], hideReactionsAndCitations = false }: CitationContentProps) => {
   const { toast } = useToast();
   const it = getInferredTranslations(languageCode);
   
@@ -908,53 +934,73 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
     };
   }, [fullCatalog, sourcesList]);
 
+  // 🎬 V128.0: 시나리오 모드에서 지문(괄호) 스타일링 - 불투명도 낮추기
+  const processContentForStageDirections = (text: string): string => {
+    if (!hideReactionsAndCitations) return text;
+    // 괄호로 감싼 지문을 span으로 래핑하여 스타일링
+    return text.replace(/(\([^)]+\))/g, '<span class="stage-direction">$1</span>');
+  };
+
+  const processedContent = hideReactionsAndCitations 
+    ? processContentForStageDirections(content) 
+    : content;
+
   return (
-    <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit">
+    <div className={`prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit ${hideReactionsAndCitations ? '[&_.stage-direction]:opacity-60 [&_.stage-direction]:text-[0.9em] [&_.stage-direction]:italic' : ''}`}>
       {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={citationComponents as any}>
-        {content}
+      <ReactMarkdown 
+        remarkPlugins={[remarkGfm]} 
+        components={hideReactionsAndCitations ? {} : citationComponents as any}
+        allowedElements={hideReactionsAndCitations ? undefined : undefined}
+      >
+        {processedContent}
       </ReactMarkdown>
       
-      {/* 🎯 Step 74+216+218 + V56.0: Grounded (사실 기반) - 인용 번호 배지 + 하트 버튼 같은 행 (마지막 청크만) */}
-      {/* 🔧 V56.0: id 기반 표시 - chunk.id가 있으면 사용, 없으면 인덱스+1 폴백 */}
-      {isLastChunk && (isGrounded || (!metadata && sourcesList.length > 0)) && sourcesList.length > 0 && (
-        <div className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-700">
-          <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex flex-wrap gap-1.5">
-              {sourcesList.map((chunk, idx) => (
-                <CitationBadge 
-                  key={`cite-${(chunk as any).id ?? idx}`} 
-                  number={(chunk as any).id ?? (idx + 1)} 
-                  chunk={chunk} 
-                />
-              ))}
+      {/* 🎬 V128.0: 시나리오 모드에서는 citation/reaction/divider 완전 숨김 */}
+      {!hideReactionsAndCitations && (
+        <>
+          {/* 🎯 Step 74+216+218 + V56.0: Grounded (사실 기반) - 인용 번호 배지 + 하트 버튼 같은 행 (마지막 청크만) */}
+          {/* 🔧 V56.0: id 기반 표시 - chunk.id가 있으면 사용, 없으면 인덱스+1 폴백 */}
+          {isLastChunk && (isGrounded || (!metadata && sourcesList.length > 0)) && sourcesList.length > 0 && (
+            <div className="mt-3 pt-2 border-t border-gray-200 dark:border-gray-700">
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex flex-wrap gap-1.5">
+                  {sourcesList.map((chunk, idx) => (
+                    <CitationBadge 
+                      key={`cite-${(chunk as any).id ?? idx}`} 
+                      number={(chunk as any).id ?? (idx + 1)} 
+                      chunk={chunk} 
+                    />
+                  ))}
+                </div>
+                {likeButton}
+              </div>
             </div>
-            {likeButton}
-          </div>
-        </div>
-      )}
-      
-      {/* 🎯 Step 74+216+218: Inferred (AI 추론) - "AI 추론" 배지 + 하트 버튼 같은 행 (마지막 청크만) */}
-      {isLastChunk && isInferred && (
-        <div className="mt-3 pt-2 border-t border-slate-700/50">
-          <div className="flex items-center justify-between gap-2">
-            <InferredBadge 
-              onShowDisclaimer={handleShowDisclaimer} 
-              languageCode={languageCode}
-              sources={inferredSources}
-              referenceSources={metadata?.referenceSources}
-              references={references}
-            />
-            {likeButton}
-          </div>
-        </div>
-      )}
-      
-      {/* 🎯 Step 216+218: 소스 없는 경우에도 하트 버튼 표시 (마지막 청크만) */}
-      {isLastChunk && !isGrounded && !isInferred && sourcesList.length === 0 && likeButton && (
-        <div className="mt-2 flex justify-end">
-          {likeButton}
-        </div>
+          )}
+          
+          {/* 🎯 Step 74+216+218: Inferred (AI 추론) - "AI 추론" 배지 + 하트 버튼 같은 행 (마지막 청크만) */}
+          {isLastChunk && isInferred && (
+            <div className="mt-3 pt-2 border-t border-slate-700/50">
+              <div className="flex items-center justify-between gap-2">
+                <InferredBadge 
+                  onShowDisclaimer={handleShowDisclaimer} 
+                  languageCode={languageCode}
+                  sources={inferredSources}
+                  referenceSources={metadata?.referenceSources}
+                  references={references}
+                />
+                {likeButton}
+              </div>
+            </div>
+          )}
+          
+          {/* 🎯 Step 216+218: 소스 없는 경우에도 하트 버튼 표시 (마지막 청크만) */}
+          {isLastChunk && !isGrounded && !isInferred && sourcesList.length === 0 && likeButton && (
+            <div className="mt-2 flex justify-end">
+              {likeButton}
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -10490,8 +10536,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             {/* 🎯 Step 215: Legal disclaimer removed from chat area - now only in top bar + modal */}
             
             {/* 🎬 V59.0: Watch Mode 턴 렌더링 - VERDICT 메시지와 완전히 동일한 CSS/컴포넌트 공유 */}
+            {/* 🎬 V128.0: 시나리오 모드에서 메신저 스타일 간격 조정 */}
             {watchModeTurns.length > 0 && (
-              <div className="space-y-3" data-testid="watch-mode-turns">
+              <div className={selectedGenre ? "space-y-4" : "space-y-3"} data-testid="watch-mode-turns">
                 {watchModeTurns.map((turn, idx) => {
                   // 🎬 V94.8: Watch Mode 임시 메시지 ID (음수 + idx 기반으로 각 메시지 고유 ID)
                   const watchMessageId = -(idx + 1000);
@@ -10507,7 +10554,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   
                   // 🎯 V68.5: speakerId는 내부용 - UI에는 speakerLabel만 표시 (축약 ID 노출 방지)
                   const effectiveLabel = turn.speakerLabel || '참여자';
-                  const charColor = getCharacterColor(effectiveLabel);
+                  
+                  // 🎬 V128.0: 시나리오 모드 판별 및 파스텔 색상 사용
+                  const isScenarioMode = !!selectedGenre;
+                  const charColor = isScenarioMode 
+                    ? getScenarioPastelColor(effectiveLabel) 
+                    : getCharacterColor(effectiveLabel);
                   const avatarInitial = effectiveLabel.charAt(0)?.toUpperCase() || '?';
                   let { displayName, role } = parseCharacterForAvatar(effectiveLabel);
                   
@@ -10516,16 +10568,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   const matchingSpeaker = speakerChips.find(s => s.speakerId === turn.speakerId);
                   if (matchingSpeaker) {
                     displayName = matchingSpeaker.name; // 관점 목록과 동일한 이름 사용
-                    role = matchingSpeaker.title || role; // 관점 목록의 역할 우선
+                    // 🎬 V128.0: 시나리오 모드에서는 자동 직함 숨김
+                    role = isScenarioMode ? '' : (matchingSpeaker.title || role);
                   } else if (!role) {
                     // speakerId 매칭 실패 시 이름 기반 fallback
                     const fallbackSpeaker = speakerChips.find(s => 
                       displayName.includes(s.name) || s.name.includes(displayName)
                     );
-                    if (fallbackSpeaker?.title) {
+                    if (fallbackSpeaker?.title && !isScenarioMode) {
                       role = fallbackSpeaker.title;
                       displayName = fallbackSpeaker.name;
+                    } else if (fallbackSpeaker) {
+                      displayName = fallbackSpeaker.name;
+                      role = ''; // 🎬 V128.0: 시나리오 모드 직함 숨김
                     }
+                  }
+                  
+                  // 🎬 V128.0: 시나리오 모드에서 자동 생성 직함 제거
+                  if (isScenarioMode) {
+                    role = '';
                   }
                   // 🎯 V59.1: linkedReceiptIds를 fullCatalog에서 매칭하여 sources로 변환
                   const turnSources: SourceChunk[] = (turn.linkedReceiptIds || [])
@@ -10635,16 +10696,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               )}
                             </div>
                             
-                            {/* 말풍선 - VERDICT와 동일한 CSS */}
+                            {/* 🎬 V128.0: 말풍선 - 시나리오 모드에서 메신저 스타일 적용 */}
                             <div className="flex-1 relative group">
                               <div
-                                className="rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100"
+                                className={`px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100 ${
+                                  isScenarioMode 
+                                    ? 'rounded-[16px]' // 🎬 V128.0: 메신저 스타일 둥근 모서리
+                                    : 'rounded-2xl'
+                                }`}
                                 style={{ 
                                   backgroundColor: charColor.light,
                                   borderColor: charColor.border
                                 }}
                               >
-                                {/* 🎯 CitationContent 컴포넌트 사용 - VERDICT와 완전히 동일 */}
+                                {/* 🎬 V128.0: 시나리오 모드에서 citation/heart 숨김 */}
                                 <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
                                   <CitationContent
                                     content={turn.text}
@@ -10654,7 +10719,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     conversationSources={turnSources}
                                     isLastChunk={true}
                                     references={turn.references || []}
-                                    likeButton={(
+                                    hideReactionsAndCitations={isScenarioMode}
+                                    likeButton={isScenarioMode ? undefined : (
                                       <button
                                         type="button"
                                         onClick={() => toggleMessageLike(watchMessageId, turn.speakerLabel)}
@@ -10662,7 +10728,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         data-testid={`button-like-watch-${idx}`}
                                         aria-label="좋아요"
                                       >
-                                        {/* +1 애니메이션 */}
                                         {messageLikesState[watchMessageId]?.showPlusOne && (
                                           <span 
                                             className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none"
@@ -10670,7 +10735,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                             +1
                                           </span>
                                         )}
-                                        {/* 숫자 먼저 표시 */}
                                         <span className={`text-sm font-medium ${
                                           messageLikesState[watchMessageId]?.isLiked 
                                             ? 'text-red-400' 
@@ -10680,7 +10744,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                             ? messageLikesState[watchMessageId]?.count
                                             : ''}
                                         </span>
-                                        {/* 하트 아이콘 */}
                                         {messageLikesState[watchMessageId]?.isLiked ? (
                                           <span className="text-red-500 text-base">❤️</span>
                                         ) : (
