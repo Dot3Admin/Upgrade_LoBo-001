@@ -4186,6 +4186,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         return updated;
       });
       
+      // 🎬 V132.0: Watch Mode 턴 업데이트 (음수 ID 메시지)
+      // watchTurnsRef.current 및 watchModeTurns 상태 모두 업데이트하여 편집 내용 유지 + 리렌더링 트리거
+      // ID 계산: -(idx + 1000) - 렌더링 코드와 동일하게 유지
+      if (watchTurnsRef.current.length > 0) {
+        const updatedWatchTurns = watchTurnsRef.current.map((turn, idx) => {
+          const watchMessageId = -(idx + 1000); // V132.0: 렌더링 코드와 동일한 ID 계산
+          const edit = directorEditedMessages[watchMessageId];
+          if (!edit) return turn;
+          if (edit.deleted) return null;
+          return {
+            ...turn,
+            text: edit.content ?? turn.text,
+            speakerLabel: edit.senderName ?? turn.speakerLabel,
+          };
+        }).filter((turn): turn is NonNullable<typeof turn> => turn !== null);
+        watchTurnsRef.current = updatedWatchTurns;
+        // V132.0: 상태도 업데이트하여 리렌더링 트리거
+        setWatchModeTurns(updatedWatchTurns);
+      }
+      
       // 성공 메시지 표시
       const savedMsg = dbEditCount > 0 
         ? `${dbEditCount}개의 변경사항이 저장되었습니다.`
@@ -10683,18 +10703,71 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   
                   const isSceneIntro = isScenarioMode && (hasSceneIntroTag || isNarratorSpeaker);
                   
-                  // 🎬 V129.0 + V130.0 + V131.0: Scene 타이틀, 지문, Scene 소개는 중앙 배치
+                  // 🎬 V129.0 + V130.0 + V131.0 + V132.0: Scene 타이틀, 지문, Scene 소개는 중앙 배치
+                  // V132.0: Scene 박스도 편집/삭제 가능
                   if (isScenarioMode && (isSceneTitle || isStageDirection || isSceneIntro)) {
+                    const isSceneBoxDeleted = directorEditedMessages[watchMessageId]?.deleted;
+                    const sceneBoxContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
+                    
+                    // 삭제된 Scene 박스는 표시하지 않음
+                    if (isSceneBoxDeleted && !isDirectorMode) {
+                      return null;
+                    }
+                    
                     return (
-                      <div key={`watch-${idx}-${watchMessageId}`} className="flex justify-center animate-fadeIn" data-testid={`watch-turn-${idx}`}>
-                        <div className={`text-center max-w-[95%] ${
+                      <div 
+                        key={`watch-${idx}-${watchMessageId}`} 
+                        className={`flex justify-center animate-fadeIn relative group ${isSceneBoxDeleted ? 'opacity-30' : ''}`} 
+                        data-testid={`watch-turn-${idx}`}
+                      >
+                        <div className={`text-center max-w-[95%] relative ${
                           isSceneTitle 
                             ? 'px-4 py-2 text-sm text-slate-400 italic border-t border-b border-slate-700/50' 
                             : isSceneIntro
                             ? 'px-6 py-4 text-sm text-slate-300 bg-slate-800/60 border border-slate-700 rounded-lg'
                             : 'px-6 py-3 text-sm text-slate-400 italic opacity-70 w-full'
-                        }`}>
-                          {turn.text}
+                        } ${isSceneBoxDeleted ? 'line-through border-red-500/50' : ''}`}>
+                          {/* 🎬 V132.0: Director Mode - Scene 박스 편집 */}
+                          {isDirectorMode ? (
+                            <div className="relative">
+                              <textarea
+                                defaultValue={sceneBoxContent}
+                                onBlur={(e) => {
+                                  const newValue = e.target.value.trim();
+                                  if (newValue !== turn.text) {
+                                    updateDirectorEdit(watchMessageId, { content: newValue });
+                                  }
+                                }}
+                                className="w-full min-h-[60px] bg-slate-900/50 border border-slate-600 rounded px-3 py-2 text-sm text-slate-300 resize-y focus:outline-none focus:border-blue-500"
+                                placeholder="Scene 내용을 입력하세요..."
+                                data-testid={`textarea-scene-box-${idx}`}
+                              />
+                              {/* 삭제/복원 버튼 */}
+                              <div className="absolute -top-2 -right-2 flex gap-1">
+                                {isSceneBoxDeleted ? (
+                                  <button
+                                    onClick={() => updateDirectorEdit(watchMessageId, { deleted: false })}
+                                    className="p-1.5 rounded-full bg-green-500/20 hover:bg-green-500/40 text-green-400 transition-colors"
+                                    title="복원"
+                                    data-testid={`button-restore-scene-${idx}`}
+                                  >
+                                    <RotateCcw className="w-3.5 h-3.5" />
+                                  </button>
+                                ) : (
+                                  <button
+                                    onClick={() => updateDirectorEdit(watchMessageId, { deleted: true })}
+                                    className="p-1.5 rounded-full bg-red-500/20 hover:bg-red-500/40 text-red-400 transition-colors"
+                                    title="삭제"
+                                    data-testid={`button-delete-scene-${idx}`}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          ) : (
+                            sceneBoxContent
+                          )}
                         </div>
                       </div>
                     );
@@ -10814,8 +10887,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             </div>
                             ) : null}
                             
-                            {/* 🎬 V128.0 + V129.0 + V130.0: 말풍선 - 좌우 정렬에 따른 꼬리 포함 메신저 스타일 */}
+                            {/* 🎬 V128.0 + V129.0 + V130.0 + V132.0: 말풍선 - 좌우 정렬에 따른 꼬리 포함 메신저 스타일 */}
                             {/* 🎬 V130.0: 연속 발화 시 간격 축소 */}
+                            {/* 🎬 V132.0: Director Mode에서 말풍선 내용 편집 가능 */}
                             <div className={`flex-1 relative group ${isScenarioMode && isConsecutiveSameSpeaker ? 'mt-1' : ''}`}>
                               <div
                                 className={`px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100 relative ${
@@ -10830,51 +10904,67 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   borderColor: charColor.border
                                 }}
                               >
-                                {/* 🎬 V128.0: 시나리오 모드에서 citation/heart 숨김 */}
-                                <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
-                                  <CitationContent
-                                    content={turn.text}
-                                    languageCode={countryConfig.languageCode}
-                                    sources={undefined}
-                                    metadata={{ type: 'inferred', referenceSources: turn.linkedReceiptIds || [] }}
-                                    conversationSources={turnSources}
-                                    isLastChunk={true}
-                                    references={turn.references || []}
-                                    hideReactionsAndCitations={isScenarioMode}
-                                    likeButton={isScenarioMode ? undefined : (
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleMessageLike(watchMessageId, turn.speakerLabel)}
-                                        className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative touch-manipulation cursor-pointer"
-                                        data-testid={`button-like-watch-${idx}`}
-                                        aria-label="좋아요"
-                                      >
-                                        {messageLikesState[watchMessageId]?.showPlusOne && (
-                                          <span 
-                                            className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none"
-                                          >
-                                            +1
-                                          </span>
-                                        )}
-                                        <span className={`text-sm font-medium ${
-                                          messageLikesState[watchMessageId]?.isLiked 
-                                            ? 'text-red-400' 
-                                            : 'text-slate-400'
-                                        }`}>
-                                          {(messageLikesState[watchMessageId]?.count || 0) > 0 
-                                            ? messageLikesState[watchMessageId]?.count
-                                            : ''}
-                                        </span>
-                                        {messageLikesState[watchMessageId]?.isLiked ? (
-                                          <span className="text-red-500 text-base">❤️</span>
-                                        ) : (
-                                          <span className="text-slate-400 text-base">♡</span>
-                                        )}
-                                      </button>
-                                    )}
-                                    fullCatalog={fullCatalog}
+                                {/* 🎬 V132.0: Director Mode - 말풍선 내용 편집 */}
+                                {isDirectorMode ? (
+                                  <textarea
+                                    defaultValue={directorEditedMessages[watchMessageId]?.content ?? turn.text}
+                                    onBlur={(e) => {
+                                      const newValue = e.target.value.trim();
+                                      if (newValue !== turn.text) {
+                                        updateDirectorEdit(watchMessageId, { content: newValue });
+                                      }
+                                    }}
+                                    className="w-full min-h-[60px] bg-transparent border-none resize-y focus:outline-none text-slate-100 text-[16px] leading-[1.6]"
+                                    placeholder="대사 내용을 입력하세요..."
+                                    data-testid={`textarea-bubble-content-${idx}`}
                                   />
-                                </div>
+                                ) : (
+                                  /* 🎬 V128.0: 시나리오 모드에서 citation/heart 숨김 */
+                                  <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
+                                    <CitationContent
+                                      content={directorEditedMessages[watchMessageId]?.content ?? turn.text}
+                                      languageCode={countryConfig.languageCode}
+                                      sources={undefined}
+                                      metadata={{ type: 'inferred', referenceSources: turn.linkedReceiptIds || [] }}
+                                      conversationSources={turnSources}
+                                      isLastChunk={true}
+                                      references={turn.references || []}
+                                      hideReactionsAndCitations={isScenarioMode}
+                                      likeButton={isScenarioMode ? undefined : (
+                                        <button
+                                          type="button"
+                                          onClick={() => toggleMessageLike(watchMessageId, turn.speakerLabel)}
+                                          className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative touch-manipulation cursor-pointer"
+                                          data-testid={`button-like-watch-${idx}`}
+                                          aria-label="좋아요"
+                                        >
+                                          {messageLikesState[watchMessageId]?.showPlusOne && (
+                                            <span 
+                                              className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none"
+                                            >
+                                              +1
+                                            </span>
+                                          )}
+                                          <span className={`text-sm font-medium ${
+                                            messageLikesState[watchMessageId]?.isLiked 
+                                              ? 'text-red-400' 
+                                              : 'text-slate-400'
+                                          }`}>
+                                            {(messageLikesState[watchMessageId]?.count || 0) > 0 
+                                              ? messageLikesState[watchMessageId]?.count
+                                              : ''}
+                                          </span>
+                                          {messageLikesState[watchMessageId]?.isLiked ? (
+                                            <span className="text-red-500 text-base">❤️</span>
+                                          ) : (
+                                            <span className="text-slate-400 text-base">♡</span>
+                                          )}
+                                        </button>
+                                      )}
+                                      fullCatalog={fullCatalog}
+                                    />
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </div>
