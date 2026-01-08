@@ -367,34 +367,47 @@ const BUBBLE_STYLE = {
   maxWidthNormal: 'max-w-[95%] sm:max-w-[85%]',
 } as const;
 
-// 📖 V131.0: 시나리오 전용 웹소설 스타일 - 채팅 UI 완전 제거, 독서 경험 제공
+// 📖 V133.0: 웹소설 전용 UI - image_1767872467886.png 레퍼런스 기반
 // 핵심 원칙:
 // 1. 말풍선, 아바타, 하트 아이콘 완전 제거
 // 2. 단일 컬럼 중앙 흐름, 좌우 정렬 폐기
-// 3. 대사: [화자 이름]: "대사" 형식, 화자별 고유 색상
+// 3. 대사: 화자이름: "대사" 형식 (화자별 고유 색상)
 // 4. 지문: 이탤릭체 + 연한 회색
-// 5. 씬 타이틀: 중앙 정렬 블록
+// 5. 씬 헤더: SCENE N + [TIME]/[LOCATION] + 줄거리
 const NOVEL_STYLE = {
+  // 전체 배경: 다크 페이퍼 테마
+  wrapper: 'bg-[#0a1929] min-h-screen',
   // 컨테이너: 중앙 정렬, 최대 너비 제한, 충분한 패딩
-  container: 'max-w-2xl mx-auto px-5 sm:px-8 py-4',
-  // 배경: 눈이 편안한 다크 테마
-  background: 'bg-slate-950',
+  container: 'max-w-3xl mx-auto px-6 sm:px-10 py-5',
+  // === 씬 헤더 영역 ===
+  // 씬 타이틀: SCENE N (볼드 중앙)
+  sceneHeader: 'text-center mb-6',
+  sceneTitle: 'text-lg font-bold text-slate-100 tracking-widest mb-4',
+  // 씬 메타 박스: [TIME]/[LOCATION] + 줄거리 (반투명 배경)
+  sceneMeta: 'bg-slate-900/60 border border-slate-700/50 rounded-lg px-5 py-4 mb-4 text-center',
+  sceneMetaTag: 'text-cyan-400 font-medium',
+  sceneMetaText: 'text-slate-300 text-sm leading-relaxed',
+  sceneMetaSummary: 'text-slate-500 text-xs mt-2 leading-relaxed italic',
+  // 데코레이티브 디바이더: ---✦---
+  divider: 'flex items-center justify-center gap-3 my-6',
+  dividerLine: 'w-20 h-px bg-gradient-to-r from-transparent via-slate-600 to-transparent',
+  dividerStar: 'text-slate-500 text-sm',
+  // === 대사 영역 ===
   // 대사 텍스트: 가독성 최적화 (line-height 1.8)
-  dialogue: 'text-[17px] leading-[1.8] text-slate-100 mb-4',
-  // 화자 이름 스타일
-  speaker: 'font-semibold mr-1',
+  dialogue: 'text-[17px] leading-[1.85] text-slate-100 mb-6',
+  // 화자 이름 스타일: 볼드 + 고유 색상
+  speaker: 'font-bold mr-0.5',
   // 대사 내용 (따옴표 포함)
   quote: 'text-slate-100',
   // 지문/내레이션: 이탤릭 + 연한 회색
-  narration: 'text-[16px] leading-[1.8] text-slate-400 italic mb-4',
-  // 씬 타이틀: 중앙 정렬, 강조
-  sceneTitle: 'text-center py-6 mb-4 border-y border-slate-800',
-  sceneTitleText: 'text-lg font-bold text-slate-200 tracking-wide',
-  sceneInfo: 'text-sm text-slate-500 mt-2',
+  narration: 'text-[16px] leading-[1.8] text-slate-400 italic mb-5 text-center',
   // 문단 간격
-  paragraph: 'mb-4',
+  paragraph: 'mb-5',
   // Director Mode 편집 시 추가 스타일
-  editable: 'focus:outline-none cursor-text whitespace-pre-wrap',
+  editable: 'focus:outline-none cursor-text whitespace-pre-wrap inline',
+  // 씬 타이틀 텍스트 (기존 호환용)
+  sceneTitleText: 'text-lg font-bold text-slate-100 tracking-widest',
+  sceneInfo: 'text-sm text-slate-500 mt-2',
 } as const;
 
 const getScenarioPastelColor = (characterName: string) => {
@@ -8920,9 +8933,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </DialogContent>
       </Dialog>
       
-      <div className="h-[100dvh] grid grid-rows-[auto_1fr_auto] bg-slate-950 overflow-x-hidden">
+      {/* 📖 V133.0: 시나리오 모드 루트 래퍼 - 다크 페이퍼 테마 (HOME 제외) */}
+      <div className={`h-[100dvh] grid grid-rows-[auto_1fr_auto] overflow-x-hidden ${selectedGenre && viewMode !== 'HOME' ? 'bg-[#0a1929]' : 'bg-slate-950'}`}>
       {/* 1. 상단 Hero 영역 - Terminal Style (고정: 스크롤 영향 없음) */}
-      <div className="sticky top-0 z-50 border-b border-slate-800 bg-slate-900">
+      {/* 📖 V133.0: 시나리오 모드 헤더 - 다크 페이퍼 테마 적용 */}
+      <div className={`sticky top-0 z-50 border-b ${selectedGenre && viewMode !== 'HOME' ? 'border-slate-700/50 bg-[#0a1929]/95 backdrop-blur-sm' : 'border-slate-800 bg-slate-900'}`}>
         <div className="px-4 py-4 space-y-4 max-w-6xl mx-auto">
           {/* 랜딩 페이지: 로고 + 검색창 */}
           {/* 🏠 Step 123: viewMode 기반 렌더링 (데이터 유무가 아닌 명시적 상태로 분기) */}
@@ -9633,8 +9648,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
           /* 🎯 Step 204: 스크롤 컨테이너 ref 추가 - 사용자 스크롤 감지용 */
           /* 🎯 Step 205 v3: Grid 레이아웃에서 중앙 영역 스크롤 컨테이너 */
+          /* 📖 V133.0: 시나리오 모드 - 중앙 정렬 너비 조정 */
           <div ref={messagesContainerRef} className="h-full px-2 sm:px-4 py-4">
-          <div className="space-y-3 sm:space-y-4 max-w-4xl mx-auto">
+          <div className={`space-y-3 sm:space-y-4 ${selectedGenre ? 'max-w-3xl' : 'max-w-4xl'} mx-auto`}>
             {/* 🎯 Step 213: Current NODE 박스 제거됨 - 데스크탑 상단 바에 법적 고지 통합 */}
             
             {/* 🎯 V87.7: anchorTeaser 카드를 메시지 리스트 앞에 한 번만 렌더링 (사용자 질문 위치 보존) */}
@@ -9660,48 +9676,49 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </div>
             )}
             
-            {/* 🎬 V118.0: 시나리오 모드 Initial Stage Direction (Scene 1 + TIME/LOCATION) */}
+            {/* 📖 V133.0: 시나리오 모드 Initial Stage Direction (Scene 1 + TIME/LOCATION) */}
             {selectedGenre && displayedMessages.length > 0 && (() => {
               const scene1 = sceneHistory[0];
               const time = scene1?.settings?.time || scenarioFields.time || '';
               const location = scene1?.settings?.location || scenarioFields.location || '';
               const worldview = scene1?.settings?.worldview || scenarioFields.worldview || '';
+              const coreSituation = scene1?.settings?.coreSituation || scenarioFields.coreSituation || '';
               
               // Scene 1 정보가 있을 때만 표시
-              if (!time && !location && !worldview) return null;
+              if (!time && !location && !worldview && !coreSituation) return null;
               
               return (
                 <div 
-                  className="w-full my-6 text-center"
+                  className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
                   data-testid="initial-stage-direction"
                 >
-                  {/* Scene Title */}
-                  <div className="mb-3">
-                    <span className="text-lg font-bold text-amber-400 tracking-wider">
-                      SCENE 1
-                    </span>
+                  {/* Scene Title: SCENE 1 */}
+                  <div className={NOVEL_STYLE.sceneTitle}>
+                    SCENE 1
                   </div>
                   
-                  {/* Stage Direction Block */}
-                  <div className="inline-block px-6 py-3 bg-slate-800/60 border border-slate-700 rounded-lg">
-                    <div className="text-sm text-slate-300 italic space-y-1">
-                      {time && (
-                        <p><span className="text-cyan-400 font-medium">[TIME]</span> {time}</p>
-                      )}
-                      {location && (
-                        <p><span className="text-emerald-400 font-medium">[LOCATION]</span> {location}</p>
-                      )}
-                      {worldview && (
-                        <p className="text-slate-400 text-xs mt-2">{worldview}</p>
-                      )}
-                    </div>
+                  {/* Scene Meta Box: [TIME] / [LOCATION] + Summary */}
+                  <div className={NOVEL_STYLE.sceneMeta}>
+                    {time && (
+                      <div className={NOVEL_STYLE.sceneMetaText}>
+                        <span className={NOVEL_STYLE.sceneMetaTag}>[TIME]</span> {time}
+                      </div>
+                    )}
+                    {location && (
+                      <div className={NOVEL_STYLE.sceneMetaText}>
+                        <span className={NOVEL_STYLE.sceneMetaTag}>[LOCATION]</span> {location}
+                      </div>
+                    )}
+                    {(worldview || coreSituation) && (
+                      <div className={NOVEL_STYLE.sceneMetaSummary}>{coreSituation || worldview}</div>
+                    )}
                   </div>
                   
-                  {/* Decorative Line */}
-                  <div className="flex items-center justify-center gap-4 mt-3">
-                    <div className="w-16 h-px bg-gradient-to-r from-transparent to-amber-500/50" />
-                    <span className="text-amber-500/50 text-xs">✦</span>
-                    <div className="w-16 h-px bg-gradient-to-l from-transparent to-amber-500/50" />
+                  {/* Decorative Divider: ---✦--- */}
+                  <div className={NOVEL_STYLE.divider}>
+                    <div className={NOVEL_STYLE.dividerLine} />
+                    <span className={NOVEL_STYLE.dividerStar}>✦</span>
+                    <div className={NOVEL_STYLE.dividerLine} />
                   </div>
                 </div>
               );
@@ -10658,7 +10675,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       </div>
                     )}
                     
-                    {/* 📖 V131.0: Scene Break - 웹소설 스타일 씬 타이틀 */}
+                    {/* 📖 V133.0: Scene Break - 웹소설 스타일 씬 헤더 (이미지 레퍼런스 기반) */}
                     {isSceneBreak && selectedGenre && (() => {
                       // Scene 번호 추출
                       const sceneMatch = message.content?.match(/Scene\s+(\d+)/i);
@@ -10668,29 +10685,47 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       const sceneData = sceneHistory.find(s => s.sceneNumber === sceneNumber);
                       const time = sceneData?.settings?.time || directorsNoteFields.time || scenarioFields.time || '';
                       const location = sceneData?.settings?.location || directorsNoteFields.location || scenarioFields.location || '';
+                      const summary = sceneData?.settings?.coreSituation || directorsNoteFields.coreSituation || scenarioFields.coreSituation || '';
                       
                       return (
                         <div 
-                          className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneTitle}`}
+                          className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
                           data-testid={`scene-break-${sceneNumber}`}
                           onClick={() => {
                             const idx = sceneHistory.findIndex(s => s.sceneNumber === sceneNumber);
                             if (idx >= 0) handleFocusScene(idx);
                           }}
                         >
-                          {/* Scene Title */}
-                          <div className={NOVEL_STYLE.sceneTitleText}>
+                          {/* Scene Title: SCENE N */}
+                          <div className={NOVEL_STYLE.sceneTitle}>
                             SCENE {sceneNumber}
                           </div>
                           
-                          {/* Stage Direction: TIME / LOCATION */}
-                          {(time || location) && (
-                            <div className={NOVEL_STYLE.sceneInfo}>
-                              {time && <span className="text-slate-400">{time}</span>}
-                              {time && location && <span className="mx-2 text-slate-600">|</span>}
-                              {location && <span className="text-slate-400">{location}</span>}
+                          {/* Scene Meta Box: [TIME] / [LOCATION] + Summary */}
+                          {(time || location || summary) && (
+                            <div className={NOVEL_STYLE.sceneMeta}>
+                              {time && (
+                                <div className={NOVEL_STYLE.sceneMetaText}>
+                                  <span className={NOVEL_STYLE.sceneMetaTag}>[TIME]</span> {time}
+                                </div>
+                              )}
+                              {location && (
+                                <div className={NOVEL_STYLE.sceneMetaText}>
+                                  <span className={NOVEL_STYLE.sceneMetaTag}>[LOCATION]</span> {location}
+                                </div>
+                              )}
+                              {summary && (
+                                <div className={NOVEL_STYLE.sceneMetaSummary}>{summary}</div>
+                              )}
                             </div>
                           )}
+                          
+                          {/* Decorative Divider: ---✦--- */}
+                          <div className={NOVEL_STYLE.divider}>
+                            <div className={NOVEL_STYLE.dividerLine} />
+                            <span className={NOVEL_STYLE.dividerStar}>✦</span>
+                            <div className={NOVEL_STYLE.dividerLine} />
+                          </div>
                         </div>
                       );
                     })()}
@@ -11720,7 +11755,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       </div>
       
       {/* 3. 하단 영역 (질문 입력 및 흥미 유발) - 고정: 스크롤 영향 없음 */}
-      <div className="sticky bottom-0 z-50 border-t border-slate-800 bg-slate-900 overflow-x-hidden">
+      {/* 📖 V133.0: 시나리오 모드 푸터 - 다크 페이퍼 테마 적용 */}
+      <div className={`sticky bottom-0 z-50 border-t overflow-x-hidden ${selectedGenre && viewMode !== 'HOME' ? 'border-slate-700/50 bg-[#0a1929]/95 backdrop-blur-sm' : 'border-slate-800 bg-slate-900'}`}>
         <div className="max-w-6xl mx-auto space-y-3 p-4">
           {/* 🔮 Palantir Prediction Button - PLTR 토론방에서만 표시 (stockQuoteData.ticker로 판별) */}
           {palantirRoundData && stockQuoteData?.ticker === 'PLTR' && displayedMessages.length > 0 && !isWaitingForResponse && (
