@@ -10396,6 +10396,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       // 📖 V131.0: 시나리오 모드 - 웹소설 스타일 렌더링
                       // 말풍선, 아바타, 하트 아이콘 제거, 대사 형식으로 변환
                       if (selectedGenre) {
+                        // 📖 V136.0: fanfic/comedy 장르는 웹소설 포맷 (화자 라벨 숨김 + 지문/대사 분리)
+                        const isWebNovelFormat = ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase());
+                        
                         // 📖 V131.1: 확장된 지문/내레이션 감지 패턴
                         const narrationPatterns = [
                           /^\(/, // (지문)
@@ -10439,6 +10442,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 ) : (
                                   <span>{cleanContent}</span>
                                 )}
+                              </div>
+                            ) : isWebNovelFormat ? (
+                              // 📖 V136.0: 웹소설 포맷 - 화자 라벨 숨김 + 지문/대사 분리 행갈이
+                              <div className={NOVEL_STYLE.webNovelBlock}>
+                                <WebNovelContent content={cleanContent} speakerColor={charColor.primary} />
                               </div>
                             ) : (
                               // 대사 스타일: [화자 이름]: "대사"
