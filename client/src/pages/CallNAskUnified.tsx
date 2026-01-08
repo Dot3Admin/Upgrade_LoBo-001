@@ -11513,6 +11513,34 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </div>
                 </div>
                 
+                {/* 📍 Section 1.5: Turn Count Slider (턴 수 조절) - V131.0 */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">TURN COUNT</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center">
+                      <label className="text-xs text-slate-400">이번 Scene의 턴 수</label>
+                      <span className="text-sm font-bold text-cyan-400">{scenarioTargetTurns} 턴</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="4"
+                      max="50"
+                      value={scenarioTargetTurns}
+                      onChange={(e) => setScenarioTargetTurns(Number(e.target.value))}
+                      className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                      data-testid="slider-directors-note-turns"
+                    />
+                    <div className="flex justify-between text-xs text-slate-500">
+                      <span>4턴</span>
+                      <span>50턴</span>
+                    </div>
+                  </div>
+                </div>
+                
                 {/* 📍 Section 2: Scene Direction (장면 연출) */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
