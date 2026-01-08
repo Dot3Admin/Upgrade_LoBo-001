@@ -4078,9 +4078,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     console.log(`[🛡️ V62.1 BLOCK E] Recovery complete via handleGoHome after max retries`);
   };
   
-  // 🎬 V94.0: Director Mode - 편집 모드 진입
+  // 🎬 V94.0 + V132.1: Director Mode - 편집 모드 진입
+  // V132.1: Watch Mode 메시지만 있는 경우에도 진입 가능하도록 조건 수정
   const enterDirectorMode = useCallback(() => {
-    if (displayedMessages.length === 0) {
+    if (displayedMessages.length === 0 && watchModeTurns.length === 0) {
       toast({
         title: "편집할 메시지가 없습니다",
         description: "먼저 대화를 시작해주세요.",
@@ -4091,8 +4092,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setOriginalMessagesSnapshot([...displayedMessages]);
     setDirectorEditedMessages({});
     setIsDirectorMode(true);
-    console.log('[🎬 V94.0] Director Mode: Entered');
-  }, [displayedMessages, toast]);
+    console.log('[🎬 V132.1] Director Mode: Entered (displayedMessages=%d, watchModeTurns=%d)', displayedMessages.length, watchModeTurns.length);
+  }, [displayedMessages, watchModeTurns, toast]);
   
   // 🎬 V94.0: Director Mode - 편집 모드 취소
   const cancelDirectorMode = useCallback(() => {
@@ -8749,10 +8750,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <span className="text-[10px]">Tap for Details</span>
                   </button>
                   
-                  {/* 🎬 V94.0: 편집 버튼 - 공유 버튼 좌측 */}
+                  {/* 🎬 V94.0 + V132.1: 편집 버튼 - 공유 버튼 좌측 */}
+                  {/* V132.1: Watch Mode 메시지만 있어도 편집 가능하도록 조건 수정 */}
                   <button
                     onClick={enterDirectorMode}
-                    disabled={isWaitingForResponse || displayedMessages.length === 0}
+                    disabled={isWaitingForResponse || (displayedMessages.length === 0 && watchModeTurns.length === 0)}
                     className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-amber-400 bg-slate-800 border border-amber-700/50 rounded-lg hover:bg-amber-900/30 hover:border-amber-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     data-testid="button-director-edit"
                   >
@@ -10727,10 +10729,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             ? 'px-6 py-4 text-sm text-slate-300 bg-slate-800/60 border border-slate-700 rounded-lg'
                             : 'px-6 py-3 text-sm text-slate-400 italic opacity-70 w-full'
                         } ${isSceneBoxDeleted ? 'line-through border-red-500/50' : ''}`}>
-                          {/* 🎬 V132.0: Director Mode - Scene 박스 편집 */}
+                          {/* 🎬 V132.0 + V132.1: Director Mode - Scene 박스 편집 */}
+                          {/* V132.1: key prop 추가로 directorEditedMessages 변경 시 리렌더링 보장 */}
                           {isDirectorMode ? (
                             <div className="relative">
                               <textarea
+                                key={`scene-edit-${watchMessageId}-${directorEditedMessages[watchMessageId]?.content?.length ?? 0}`}
                                 defaultValue={sceneBoxContent}
                                 onBlur={(e) => {
                                   const newValue = e.target.value.trim();
@@ -10904,9 +10908,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   borderColor: charColor.border
                                 }}
                               >
-                                {/* 🎬 V132.0: Director Mode - 말풍선 내용 편집 */}
+                                {/* 🎬 V132.0 + V132.1: Director Mode - 말풍선 내용 편집 */}
+                                {/* V132.1: key prop 추가로 directorEditedMessages 변경 시 리렌더링 보장 */}
                                 {isDirectorMode ? (
                                   <textarea
+                                    key={`bubble-edit-${watchMessageId}-${directorEditedMessages[watchMessageId]?.content?.length ?? 0}`}
                                     defaultValue={directorEditedMessages[watchMessageId]?.content ?? turn.text}
                                     onBlur={(e) => {
                                       const newValue = e.target.value.trim();
