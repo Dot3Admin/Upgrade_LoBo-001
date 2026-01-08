@@ -10643,22 +10643,45 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     /^\[.*\]$/.test(turn.text.trim())    // [배경 설명]
                   );
                   
-                  // 🎬 V131.0: Scene 소개/내레이션 감지 (첫 턴이거나 내레이터 역할)
+                  // 🎬 V131.0: Scene 소개/내레이션 감지 (개선된 패턴 매칭)
                   // Scene 소개는 말풍선 없이 중앙 정렬로 표시
-                  const isSceneIntro = isScenarioMode && (
-                    // 내레이터/시스템 speakerId (빈 문자열이거나 narrator/system 등)
+                  // 감지 기준: 텍스트 내용에 Scene 설정 태그 포함 또는 speakerId가 narrator
+                  
+                  // 확장된 Scene 소개 패턴 (대소문자 무관)
+                  const sceneIntroPatterns = [
+                    // 영어 태그
+                    /\[time\]/i, /\[location\]/i, /\[setting\]/i, /\[scene\]/i, /\[mood\]/i, /\[place\]/i,
+                    // 한국어 태그
+                    /\[시간\]/, /\[장소\]/, /\[배경\]/, /\[분위기\]/, /\[상황\]/,
+                    // 한국어 시간/장소 표현 (대괄호 포함)
+                    /\[늦은\s*(밤|오후|아침|저녁|새벽)/i,
+                    /\[어느\s*(날|늦은|이른|화창한)/i,
+                    /\[오후|오전|아침|저녁|밤|새벽]/,
+                    // 영어 시간 표현
+                    /\[(late|early|morning|evening|night|afternoon|dawn|dusk)/i,
+                    // 장소 시작 패턴
+                    /\[(서울|부산|대전|인천|카페|학교|공원|거리|집|사무실|연습실)/,
+                    /\[(seoul|tokyo|new york|café|school|park|street|home|office)/i
+                  ];
+                  
+                  const hasSceneIntroTag = sceneIntroPatterns.some(pattern => pattern.test(turn.text));
+                  
+                  // 내레이터/시스템 감지 (대소문자 무관)
+                  const speakerIdLower = (turn.speakerId || '').toLowerCase();
+                  const speakerLabelLower = (turn.speakerLabel || '').toLowerCase();
+                  const isNarratorSpeaker = 
                     !turn.speakerId || 
-                    turn.speakerId === 'narrator' || 
-                    turn.speakerId === 'system' ||
-                    turn.speakerId === 'NARRATOR' ||
-                    turn.speakerId === 'SYSTEM' ||
-                    // 또는 speakerLabel이 없거나 내레이터 역할
+                    speakerIdLower === 'narrator' || 
+                    speakerIdLower === 'system' ||
+                    speakerIdLower.includes('narrator') ||
                     !turn.speakerLabel ||
-                    turn.speakerLabel.toLowerCase().includes('narrator') ||
-                    turn.speakerLabel.toLowerCase().includes('내레이터') ||
-                    turn.speakerLabel === '진행자' ||
-                    turn.speakerLabel === '해설'
-                  );
+                    speakerLabelLower.includes('narrator') ||
+                    speakerLabelLower.includes('내레이터') ||
+                    speakerLabelLower === '진행자' ||
+                    speakerLabelLower === '해설' ||
+                    speakerLabelLower === '나레이션';
+                  
+                  const isSceneIntro = isScenarioMode && (hasSceneIntroTag || isNarratorSpeaker);
                   
                   // 🎬 V129.0 + V130.0 + V131.0: Scene 타이틀, 지문, Scene 소개는 중앙 배치
                   if (isScenarioMode && (isSceneTitle || isStageDirection || isSceneIntro)) {
