@@ -19835,14 +19835,23 @@ Output only valid JSON, no additional text.`;
   // POST /api/summon/debate - Generate SUMMON debate
   app.post('/api/summon/debate', async (req, res) => {
     try {
-      const { question, searchContext, language = 'ko' } = req.body;
+      const { question, searchContext, language = 'ko', forceMaxTurns } = req.body;  // 🎬 V131.0: forceMaxTurns 추출
       
       if (!question) {
         return res.status(400).json({ error: 'question is required' });
       }
 
       const { generateSummonDebate } = await import('./services/summonDebateEngine');
-      const result = await generateSummonDebate(question, searchContext, language);
+      // 🎬 V131.0: forceMaxTurns 전달 (사용자 지정 턴 수 지원)
+      const result = await generateSummonDebate(
+        question, 
+        searchContext, 
+        language, 
+        undefined,  // externalSearchFn
+        undefined,  // userSummonedPersonas
+        true,       // watchMode (기본값)
+        forceMaxTurns  // 🎬 V131.0: 사용자 지정 턴 수
+      );
       
       res.json(result);
     } catch (error) {

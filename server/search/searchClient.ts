@@ -8096,7 +8096,8 @@ export async function generateDebateScenario(
   // 🎬 V131.0: SUMMON 시나리오 모드 - 사용자 지정 턴 수 우선 적용 (forceMaxTurns)
   const complexity = analyzeTopicComplexity(question);
   const isSummonScenario = !!(options?.scenarioContext);
-  const targetTurnCount = options?.forceMaxTurns || (isSummonScenario ? 12 : complexity.turnCount);
+  // 🎬 V131.0: forceMaxTurns가 있으면 무조건 사용, 없으면 complexity 기반 결정
+  const targetTurnCount = options?.forceMaxTurns || complexity.turnCount;
   
   if (isSummonScenario) {
     console.log(`[🎬 V131.0] SUMMON 시나리오 모드 감지 → ${targetTurnCount}턴 적용 (사용자 지정: ${options?.forceMaxTurns || '없음'})`);

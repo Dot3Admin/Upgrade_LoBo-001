@@ -2176,11 +2176,12 @@ export async function generateSummonDebate(
   language: 'ko' | 'en' | 'ja' = 'ko',
   externalSearchFn?: (query: string) => Promise<SearchResult[]>,
   userSummonedPersonas?: SummonDebatePersona[],
-  watchMode: boolean = true  // 🎬 V59.1: 기본값 true로 Watch Mode 활성화
+  watchMode: boolean = true,  // 🎬 V59.1: 기본값 true로 Watch Mode 활성화
+  forceMaxTurns?: number  // 🎬 V131.0: 사용자 지정 턴 수 (4-50 범위)
 ): Promise<SummonDebateResult> {
   // 🎬 V59.1: TRACE_ID 생성
   const traceId = `SUMMON_${Date.now().toString(36).toUpperCase()}`;
-  console.log(`[🎬 SUMMON] TRACE_ID=${traceId} watchMode=${watchMode}`);
+  console.log(`[🎬 SUMMON] TRACE_ID=${traceId} watchMode=${watchMode} forceMaxTurns=${forceMaxTurns || '없음'}`);
   
   const domain = detectDomain(question);
   const persons = extractPersonNames(question);
@@ -2358,11 +2359,12 @@ Generate a SUMMON debate. Respond in JSON format only.
       ]
     });
 
-    // 🎬 V109.2: One-Shot Scene 연속 생성 - 12~15턴을 한 번에 생성
-    // Watch Mode가 아닌 일반 SUMMON은 TURN_CONFIG 사용 (V109.0)
+    // 🎬 V131.0: One-Shot Scene - 사용자 지정 턴 수 우선 적용!
+    // forceMaxTurns가 있으면 무조건 사용, 없으면 DEFAULT_TURNS(12) 사용
     const MAX_TURN_RETRIES = 3;
-    const MIN_TURNS = watchMode ? 10 : TURN_CONFIG.MIN_TURNS;  // 🎬 V109.2: 일반 모드도 12턴 필수
-    const TARGET_TURNS = watchMode ? WATCH_MODE_CONFIG.TARGET_TURNS : TURN_CONFIG.MAX_TURNS;
+    const userTargetTurns = forceMaxTurns || TURN_CONFIG.DEFAULT_TURNS;  // 🎬 V131.0: 사용자 지정 턴 수 우선!
+    const MIN_TURNS = userTargetTurns;  // 🎬 V131.0: 정확히 목표 턴 수 필수! (26턴 요청 → 26턴 이상 생성)
+    const TARGET_TURNS = userTargetTurns;  // 🎬 V131.0: 사용자 지정 턴 수 그대로 사용!
     let turnRetryCount = 0;
     let validParsed: any = null;
     let lastTurnCount = 0;
