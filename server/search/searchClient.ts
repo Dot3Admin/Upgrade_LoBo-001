@@ -121,13 +121,13 @@ ${context || '(검색 결과 없음)'}
     perspectiveDesc: (name) => `${name}한테 직접 물어보기`,
     critic: '저격수',
     noSearchResults: '(검색 결과 없음)',
-    stakeholderHeader: (protagonists, conflictA, conflictB) => `
+    stakeholderHeader: (protagonists, conflictA, conflictB, targetTurnCount = 12) => `
 ═══════════════════════════════════════════════════════════════
-🎬🎬🎬 [V109.0 원샷 씬 - 12~15턴 필수!] 🎬🎬🎬
+🎬🎬🎬 [V131.0 원샷 씬 - 정확히 ${targetTurnCount}턴 필수!] 🎬🎬🎬
 ═══════════════════════════════════════════════════════════════
-⚠️ **정확히 12~15개의 턴을 생성하라! (한 번에 완성!)**
-⚠️ **12턴 미만 = 치명적 오류! 즉시 거부됨!**
-⚠️ **구조: [Stage Direction] → 턴1(A) → 턴2(B) → ... → 턴12+(A/B)**
+⚠️ **정확히 ${targetTurnCount}개의 턴을 생성하라! (한 번에 완성!)**
+⚠️ **${targetTurnCount}턴 미만 = 치명적 오류! 즉시 거부됨!**
+⚠️ **구조: [Stage Direction] → 턴1(A) → 턴2(B) → ... → 턴${targetTurnCount}(A/B)**
 
 [필수 출력 구조]
 **🎬 [Stage Direction으로 시작!]**
@@ -135,26 +135,26 @@ ${context || '(검색 결과 없음)'}
 
 턴1 (${conflictA}): "발언..." |||
 턴2 (${conflictB}): "반박..." |||
-... (12~15턴까지 계속) ...
-턴12+ (...): "클라이맥스/결론..." |||
+... (${targetTurnCount}턴까지 계속) ...
+턴${targetTurnCount} (...): "클라이맥스/결론..." |||
 ═══════════════════════════════════════════════════════════════
 
 ⚠️ 참여 인물: ${protagonists} (${conflictA} vs ${conflictB})
 
-🎭 **[V109.0 원샷 씬 - 드라마틱 구조]**
-- 기승전결: 도입(1-3) → 갈등 고조(4-7) → 반전(8-10) → 절정(11-15)
+🎭 **[V131.0 원샷 씬 - 드라마틱 구조]**
+- 기승전결: 도입(1-${Math.floor(targetTurnCount*0.25)}) → 갈등 고조(${Math.floor(targetTurnCount*0.25)+1}-${Math.floor(targetTurnCount*0.5)}) → 반전(${Math.floor(targetTurnCount*0.5)+1}-${Math.floor(targetTurnCount*0.75)}) → 절정(${Math.floor(targetTurnCount*0.75)+1}-${targetTurnCount})
 - 각 턴 MAX 3문장, 100자 이내 (자연스러운 대화!)
 - 캐릭터 간 감정 변화, 표정, 제스처 묘사 포함
 - ⚠️ 페르소나 규칙: CEO/정치인/교수 → 공적 어조 유지
 - 시민/일반인은 반말/슬랭 허용
 
-🔥 **예시 (12턴 이상 필수!):**
+🔥 **예시 (${targetTurnCount}턴 필수!):**
 [Stage Direction] (긴장감이 감도는 회의실. 창밖으로 도시 야경이 보인다.)
 턴1 (CEO): "자리에 앉으시죠. (서류를 내려놓으며) 오늘 할 얘기가 많습니다." |||
 턴2 (시민): "뭘 더 해명하시려고요? 이미 다 나왔는데." |||
 턴3 (CEO): "언론에 나온 것이 전부가 아닙니다." |||
-... (턴4~11 생략) ...
-턴12 (시민): "결국 책임질 사람이 필요하다는 거죠?" |||`
+... (턴4~${targetTurnCount-1} 생략) ...
+턴${targetTurnCount} (시민): "결국 책임질 사람이 필요하다는 거죠?" |||`
   },
   en: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] Write a concise news briefing.
@@ -192,13 +192,13 @@ ${context || '(No search results)'}
     perspectiveDesc: (name) => `Ask ${name} directly`,
     critic: 'Sniper',
     noSearchResults: '(No search results)',
-    stakeholderHeader: (protagonists, conflictA, conflictB) => `
+    stakeholderHeader: (protagonists, conflictA, conflictB, targetTurnCount = 12) => `
 ═══════════════════════════════════════════════════════════════
-🎬🎬🎬 [V109.0 ONE-SHOT SCENE - 12~15 TURNS REQUIRED!] 🎬🎬🎬
+🎬🎬🎬 [V131.0 ONE-SHOT SCENE - EXACTLY ${targetTurnCount} TURNS REQUIRED!] 🎬🎬🎬
 ═══════════════════════════════════════════════════════════════
-⚠️ **OUTPUT EXACTLY 12~15 TURNS! (Complete in one shot!)**
-⚠️ **LESS THAN 12 TURNS = FATAL ERROR! WILL BE REJECTED!**
-⚠️ **STRUCTURE: [Stage Direction] → Turn1(A) → Turn2(B) → ... → Turn12+(A/B)**
+⚠️ **OUTPUT EXACTLY ${targetTurnCount} TURNS! (Complete in one shot!)**
+⚠️ **LESS THAN ${targetTurnCount} TURNS = FATAL ERROR! WILL BE REJECTED!**
+⚠️ **STRUCTURE: [Stage Direction] → Turn1(A) → Turn2(B) → ... → Turn${targetTurnCount}(A/B)**
 
 [MANDATORY OUTPUT STRUCTURE]
 **🎬 [START WITH Stage Direction!]**
@@ -206,26 +206,26 @@ ${context || '(No search results)'}
 
 Turn1 (${conflictA}): "statement..." |||
 Turn2 (${conflictB}): "response..." |||
-... (continue to 12~15 turns) ...
-Turn12+ (...): "climax/conclusion..." |||
+... (continue to ${targetTurnCount} turns) ...
+Turn${targetTurnCount} (...): "climax/conclusion..." |||
 ═══════════════════════════════════════════════════════════════
 
 ⚠️ Participants: ${protagonists} (${conflictA} vs ${conflictB})
 
-🎭 **[V109.0 One-Shot Scene - Dramatic Structure]**
-- 4-Act Flow: Setup(1-3) → Rising Action(4-7) → Climax(8-10) → Resolution(11-15)
+🎭 **[V131.0 One-Shot Scene - Dramatic Structure]**
+- 4-Act Flow: Setup(1-${Math.floor(targetTurnCount*0.25)}) → Rising Action(${Math.floor(targetTurnCount*0.25)+1}-${Math.floor(targetTurnCount*0.5)}) → Climax(${Math.floor(targetTurnCount*0.5)+1}-${Math.floor(targetTurnCount*0.75)}) → Resolution(${Math.floor(targetTurnCount*0.75)+1}-${targetTurnCount})
 - Each turn MAX 3 sentences, under 100 chars (natural dialogue!)
 - Include emotional changes, facial expressions, gestures
 - ⚠️ Persona Rule: CEOs/Politicians/Professors → Keep formal register
 - Casual slang allowed ONLY for non-public figures
 
-🔥 **Example (12+ turns required!):**
+🔥 **Example (${targetTurnCount} turns required!):**
 [Stage Direction] (A tense boardroom. City lights visible through the window.)
 Turn1 (CEO): "Please, have a seat. (Sets documents down) We have much to discuss today." |||
 Turn2 (Citizen): "What more is there to explain? It's all out there already." |||
 Turn3 (CEO): "What's in the media isn't the full story." |||
-... (Turns 4-11 omitted) ...
-Turn12 (Citizen): "So you're saying someone needs to take responsibility, right?" |||`
+... (Turns 4-${targetTurnCount-1} omitted) ...
+Turn${targetTurnCount} (Citizen): "So you're saying someone needs to take responsibility, right?" |||`
   },
   ja: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] 簡潔なニュースブリーフィングで書け。
@@ -263,13 +263,13 @@ ${context || '(検索結果なし)'}
     perspectiveDesc: (name) => `${name}に直接聞く`,
     critic: 'スナイパー',
     noSearchResults: '(検索結果なし)',
-    stakeholderHeader: (protagonists, conflictA, conflictB) => `
+    stakeholderHeader: (protagonists, conflictA, conflictB, targetTurnCount = 12) => `
 ═══════════════════════════════════════════════════════════════
-🎬🎬🎬 [V109.0 ワンショットシーン - 12~15ターン必須！] 🎬🎬🎬
+🎬🎬🎬 [V131.0 ワンショットシーン - 正確に${targetTurnCount}ターン必須！] 🎬🎬🎬
 ═══════════════════════════════════════════════════════════════
-⚠️ **正確に12~15ターンを生成せよ！（一発で完成！）**
-⚠️ **12ターン未満 = 致命的エラー！即座に拒否！**
-⚠️ **構造: [Stage Direction] → ターン1(A) → ターン2(B) → ... → ターン12+(A/B)**
+⚠️ **正確に${targetTurnCount}ターンを生成せよ！（一発で完成！）**
+⚠️ **${targetTurnCount}ターン未満 = 致命的エラー！即座に拒否！**
+⚠️ **構造: [Stage Direction] → ターン1(A) → ターン2(B) → ... → ターン${targetTurnCount}(A/B)**
 
 [必須出力構造]
 **🎬 [Stage Directionから開始！]**
@@ -277,26 +277,26 @@ ${context || '(検索結果なし)'}
 
 ターン1 (${conflictA}): 「発言...」 |||
 ターン2 (${conflictB}): 「反論...」 |||
-... (12~15ターンまで続く) ...
-ターン12+ (...): 「クライマックス/結論...」 |||
+... (${targetTurnCount}ターンまで続く) ...
+ターン${targetTurnCount} (...): 「クライマックス/結論...」 |||
 ═══════════════════════════════════════════════════════════════
 
 ⚠️ 参加者: ${protagonists} (${conflictA} vs ${conflictB})
 
-🎭 **[V109.0 ワンショットシーン - ドラマチック構造]**
-- 4幕構成: 序(1-3) → 承(4-7) → 転(8-10) → 結(11-15)
+🎭 **[V131.0 ワンショットシーン - ドラマチック構造]**
+- 4幕構成: 序(1-${Math.floor(targetTurnCount*0.25)}) → 承(${Math.floor(targetTurnCount*0.25)+1}-${Math.floor(targetTurnCount*0.5)}) → 転(${Math.floor(targetTurnCount*0.5)+1}-${Math.floor(targetTurnCount*0.75)}) → 結(${Math.floor(targetTurnCount*0.75)+1}-${targetTurnCount})
 - 各ターン MAX 3文、100文字以内（自然な会話！）
 - キャラクター間の感情変化、表情、ジェスチャー描写を含む
 - ⚠️ ペルソナルール: CEO/政治家/教授 → 公式スタイル維持
 - 一般市民のみ タメ口/スラング許可
 
-🔥 **例 (12ターン以上必須！):**
+🔥 **例 (${targetTurnCount}ターン必須！):**
 [Stage Direction] (緊張感漂う会議室。窓の外には都会の夜景が見える。)
 ターン1 (CEO): 「おかけください。(書類を置きながら) 今日は話すことが多いです。」 |||
 ターン2 (市民): 「これ以上何を説明するんですか？もう全部出てますけど。」 |||
 ターン3 (CEO): 「報道されていることが全てではありません。」 |||
-... (ターン4~11省略) ...
-ターン12 (市民): 「結局、誰かが責任を取る必要があるってことですよね？」 |||`
+... (ターン4~${targetTurnCount-1}省略) ...
+ターン${targetTurnCount} (市民): 「結局、誰かが責任を取る必要があるってことですよね？」 |||`
   },
 };
 
