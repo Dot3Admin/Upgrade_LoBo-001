@@ -2573,6 +2573,60 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     newPosition?: 'left' | 'right';
   } | null>(null);
   
+  // 🎬 V133.3: 정렬 판별 헬퍼 함수 - 저장/렌더링에서 공유 사용
+  // displayedMessages용 (일반 채팅 메시지)
+  const computeMessageAlignment = useCallback((msg: {
+    agentId?: number | null;
+    agentName?: string | null;
+    senderName?: string | null;
+    senderId?: string | null;
+    content?: string | null;
+    isContextBriefing?: boolean;
+    isSummonedByUser?: boolean;
+    analysisResult?: { isSummonedByUser?: boolean };
+    metadata?: { speakerPosition?: 'left' | 'right'; isContextBriefing?: boolean };
+  }): 'left' | 'right' => {
+    // 1. 배경 설명 메시지 체크
+    const isContextBriefing = msg.isContextBriefing === true || (msg.metadata as any)?.isContextBriefing === true;
+    
+    // 2. Verdict 메시지 체크 (【캐릭터명】 패턴)
+    const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content || '') : null;
+    const isVerdictMessage = !!verdictName;
+    
+    // 3. 앵커 티저 체크
+    const hasAnchorMeta = msg.agentName === '🎙️ 진행자';
+    const isLegacyAnchorPattern = !msg.agentName && !msg.senderId && !msg.agentId &&
+      msg.content && (
+        msg.content.includes('시작합니다') ||
+        msg.content.includes('알아보겠습니다') ||
+        msg.content.includes('따져보겠습니다') ||
+        msg.content.includes('입장을 들어보겠습니다') ||
+        msg.content.includes('검증하겠습니다') ||
+        msg.content.includes('흥미로운 상황입니다') ||
+        msg.content.includes('답변을') ||
+        msg.content.includes('관계자들 입장')
+      );
+    const isAnchorTeaser = !isVerdictMessage && (hasAnchorMeta || isLegacyAnchorPattern);
+    
+    // 4. 시스템 메시지 체크
+    const isSystemMessage = msg.agentName === 'System' || (msg.content && msg.content.startsWith('🚫'));
+    
+    // 5. Scene Break 체크
+    const isSceneBreak = msg.senderName === 'Scene Break' || 
+      (msg.content && /^---\s*Scene\s+\d+\s*---$/i.test(msg.content));
+    
+    // 6. 사용자 메시지 체크
+    const isUser = !msg.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && !isContextBriefing && !isSceneBreak;
+    
+    // 7. 사용자 선택/소환 체크
+    const isUserSelection = msg.senderId === 'user-selection';
+    const isUserSummoned = !!msg.isSummonedByUser || (msg.analysisResult as any)?.isSummonedByUser === true;
+    
+    // 8. 최종 정렬 결정 (렌더링 로직과 동일: 9692 라인)
+    const defaultRightAligned = (isUser || isAnchorTeaser || isUserSelection || isUserSummoned) && !isContextBriefing;
+    return defaultRightAligned ? 'right' : 'left';
+  }, []);
+  
   // 🎬 V98.7: Three-Step Scenario Flow - 확장 필드 상태
   const [isScenarioExpanded, setIsScenarioExpanded] = useState(false);
   const [scenarioFields, setScenarioFields] = useState({
@@ -4187,39 +4241,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         console.log(`[🎬 V122.0] Server saved ${result.editCount} edits`);
       }
       
-      // 🎬 V133.2: 로컬 상태 업데이트 - 렌더링 로직과 완전히 동일한 정렬 판별
+      // 🎬 V133.3: 로컬 상태 업데이트 - 공유 헬퍼 함수 사용
       setDisplayedMessages(prev => {
         const updated = prev.map(msg => {
           const edit = directorEditedMessages[msg.id];
           if (!edit) return msg;
           if (edit.deleted) return null;
           
-          // 🎬 V133.2: 렌더링 로직 완전 미러링 (9613-9678 라인 참조)
+          // 🎬 V133.3: 공유 헬퍼 함수로 기본 정렬 계산
           const existingPosition = (msg as any).metadata?.speakerPosition;
-          
-          // isVerdictMessage: 【캐릭터명】 패턴
-          const firstLine = msg.content?.split('\n')[0] || '';
-          const isVerdictMessage = msg.senderName && /^【.+】$/.test(firstLine);
-          
-          // isAnchorTeaser: 🎙️ 진행자 또는 metadata.isAnchor
-          const hasAnchorMeta = (msg.metadata as any)?.isAnchor === true || msg.agentName === '🎙️ 진행자';
-          const isLegacyAnchorPattern = msg.content?.includes('논쟁을 시작합니다') || 
-            msg.content?.includes('다양한 관점') || 
-            msg.content?.includes('흥미로운 상황입니다');
-          const isAnchorTeaser = !isVerdictMessage && (hasAnchorMeta || isLegacyAnchorPattern);
-          
-          // isUser: agentId가 없고 verdict/anchor/system 아님
-          const isSystemMsg = msg.agentName === 'System' || (msg.content && msg.content.startsWith('🚫'));
-          const isUser = !msg.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMsg;
-          
-          // isUserSelection, isUserSummoned
-          const isUserSelection = (msg as any).senderId === 'user-selection';
-          const isUserSummoned = !!(msg as any).isSummonedByUser || (msg as any).analysisResult?.isSummonedByUser === true;
-          const isContextBriefing = (msg.metadata as any)?.isContextBriefing;
-          
-          // 최종 정렬 계산 (렌더링 로직과 동일)
-          const defaultRightAligned = (isUser || isAnchorTeaser || isUserSelection || isUserSummoned) && !isContextBriefing;
-          const defaultPosition = defaultRightAligned ? 'right' : 'left';
+          const defaultPosition = computeMessageAlignment(msg as any);
           const computedPosition = edit.position ?? existingPosition ?? defaultPosition;
           
           return {
