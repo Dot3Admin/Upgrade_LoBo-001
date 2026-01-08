@@ -4350,6 +4350,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [directorEditedMessages, embedCode, guestToken, toast]);
   
+  // 🎬 V133.8: Director Mode - 단일 줄바꿈을 공백으로 변환 (ReactMarkdown과 동일한 렌더링)
+  // ReactMarkdown은 단일 \n을 soft break(공백)로 처리하지만, textarea는 hard break(실제 줄바꿈)로 처리
+  // 이 차이로 인해 Director Mode 진입 시 텍스트 너비가 달라지고 높이가 증가함
+  const normalizeSoftBreaks = useCallback((text: string): string => {
+    if (!text) return text;
+    // 이중 줄바꿈(\n\n)은 문단 구분으로 유지, 단일 줄바꿈(\n)은 공백으로 변환
+    // 1. 먼저 \r\n을 \n으로 통일
+    // 2. \n\n을 임시 플레이스홀더로 교체
+    // 3. 남은 단일 \n을 공백으로 교체
+    // 4. 플레이스홀더를 \n\n으로 복원
+    return text
+      .replace(/\r\n/g, '\n')
+      .replace(/\n\n/g, '{{DOUBLE_NEWLINE}}')
+      .replace(/\n/g, ' ')
+      .replace(/{{DOUBLE_NEWLINE}}/g, '\n\n');
+  }, []);
+  
   // 🎬 V94.0: Director Mode - 개별 메시지 편집
   const updateDirectorEdit = useCallback((messageId: number, update: {
     content?: string;
@@ -10239,7 +10256,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                           });
                                         }
                                       }}
-                                      value={directorEditedMessages[message.id]?.content ?? cleanContent}
+                                      value={directorEditedMessages[message.id]?.content ?? normalizeSoftBreaks(cleanContent)}
                                       onChange={(e) => {
                                         updateDirectorEdit(message.id, { content: e.target.value });
                                         e.target.style.height = 'auto';
@@ -10870,7 +10887,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   // V132.0: Scene 박스도 편집/삭제 가능
                   if (isScenarioMode && (isSceneTitle || isStageDirection || isSceneIntro)) {
                     const isSceneBoxDeleted = directorEditedMessages[watchMessageId]?.deleted;
-                    const sceneBoxContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
+                    // 🎬 V133.8: Scene 박스 콘텐츠도 normalizeSoftBreaks 적용
+                    const sceneBoxContent = directorEditedMessages[watchMessageId]?.content ?? normalizeSoftBreaks(turn.text);
                     
                     // 삭제된 Scene 박스는 표시하지 않음
                     if (isSceneBoxDeleted && !isDirectorMode) {
@@ -11111,7 +11129,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         });
                                       }
                                     }}
-                                    value={directorEditedMessages[watchMessageId]?.content ?? turn.text}
+                                    value={directorEditedMessages[watchMessageId]?.content ?? normalizeSoftBreaks(turn.text)}
                                     onChange={(e) => {
                                       updateDirectorEdit(watchMessageId, { content: e.target.value });
                                       e.target.style.height = 'auto';
