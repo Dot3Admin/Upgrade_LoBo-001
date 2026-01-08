@@ -7718,11 +7718,19 @@ export async function setupDocumentFix(app: Express) {
     }
   });
   
-  // 🎬 V104.0: Master Prompt Architecture for Genre-Specific Creativity
+  // 🎬 V140.0: Ultimate Creator Engine with 5-Tier Fanfic Options
   // Genre Persona + Creative DNA + Smart Clean + Professional Finishing + 기승전결 Output
+  // + Dynamic Prompt Assembly based on Tone/Style/Plot/Genre/Trope
   app.post('/api/scenario/auto-recommend', async (req: any, res) => {
     try {
-      const { characters, topic, genre, embedCode } = req.body;
+      const { 
+        characters, 
+        topic, 
+        genre, 
+        embedCode,
+        // 📖 V140.0: 5-Tier Fanfic Options
+        fanficOptions 
+      } = req.body;
       
       console.log(`[🎬 V104.0] Scenario auto-recommend request:`, { characters, topic: topic?.substring(0, 50), genre });
       

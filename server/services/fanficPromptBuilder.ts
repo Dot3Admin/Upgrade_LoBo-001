@@ -1,0 +1,486 @@
+/**
+ * 📖 V140.0 Fanfic Prompt Builder
+ * 5-Tier Option Structure for Dynamic Prompt Assembly
+ * 
+ * Parameters:
+ * 1. Tone (톤) - 감정적 분위기
+ * 2. Style (서술방식) - 문장 스타일
+ * 3. Plot (플롯구조) - 이야기 구조
+ * 4. Genre (관계장르) - 캐릭터 관계 유형
+ * 5. Trope (트로프) - 팬픽 클리셰/장치
+ */
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 📋 Type Definitions
+// ═══════════════════════════════════════════════════════════════════════════
+
+export type FanficTone = 
+  | 'fluff'      // 달콤, 힐링
+  | 'angst'      // 슬픔, 고통
+  | 'crack'      // 개그, 황당
+  | 'dark'       // 어둡고 무거움
+  | 'romantic'   // 로맨틱, 설렘
+  | 'dramatic'   // 극적, 긴장감
+  | 'sensual';   // 관능적, 성인향
+
+export type FanficStyle = 
+  | 'descriptive'   // 묘사 중심
+  | 'dialogue'      // 대화 중심
+  | 'internal'      // 내면 독백 중심
+  | 'cinematic'     // 영화적 연출
+  | 'poetic'        // 시적, 서정적
+  | 'minimalist';   // 간결, 여백
+
+export type FanficPlot = 
+  | 'slice_of_life'   // 일상
+  | 'conflict'        // 갈등-해결
+  | 'revelation'      // 비밀 폭로
+  | 'reunion'         // 재회
+  | 'farewell'        // 이별
+  | 'confession'      // 고백
+  | 'misunderstanding'; // 오해-화해
+
+export type FanficGenre = 
+  | 'romance'       // 로맨스
+  | 'bromance'      // 브로맨스
+  | 'friendship'    // 우정
+  | 'rivalry'       // 라이벌
+  | 'family'        // 가족
+  | 'enemies'       // 적대
+  | 'forbidden';    // 금지된 관계
+
+export type FanficTrope = 
+  | 'hurt_comfort'     // 상처-위로
+  | 'fake_dating'      // 가짜 연애
+  | 'jealousy'         // 질투
+  | 'amnesia'          // 기억상실
+  | 'soulmate'         // 운명의 상대
+  | 'time_loop'        // 시간 반복
+  | 'role_reversal'    // 역할 반전
+  | 'secret_identity'  // 정체 숨김
+  | 'childhood_friends' // 소꿉친구
+  | 'love_triangle';   // 삼각관계
+
+export interface FanficOptions {
+  tone?: FanficTone;
+  style?: FanficStyle;
+  plot?: FanficPlot;
+  genre?: FanficGenre;
+  trope?: FanficTrope;
+  adultContent?: boolean; // 19+ 성인향 허용
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎨 Tone Directives (톤별 지시어)
+// ═══════════════════════════════════════════════════════════════════════════
+
+const TONE_DIRECTIVES: Record<FanficTone, string> = {
+  fluff: `【톤: 플러프 (Fluff)】
+💕 달콤하고 따뜻한 분위기를 유지하라!
+- 캐릭터들 사이에 자연스러운 애정과 배려가 흐르도록
+- 소소한 행복, 웃음, 포근한 감정을 강조
+- 갈등은 가볍고 금방 해결되는 수준으로
+- 독자가 "심장이 녹는다"고 느끼게 하라
+- 예시 어조: "그의 미소에 괜스레 볼이 달아올랐다."`,
+
+  angst: `【톤: 앙스트 (Angst)】
+💔 슬프고 아픈 감정을 깊이 파고들어라!
+- 캐릭터의 내면 고통, 후회, 그리움을 섬세하게 묘사
+- 해결되지 않는 갈등, 어긋난 마음을 강조
+- 눈물을 자아내는 장면 구성
+- 희망이 보이다가도 무너지는 전개
+- 예시 어조: "그가 떠난 자리에서, 그녀는 소리 없이 무너졌다."`,
+
+  crack: `【톤: 크랙 (Crack)】
+🤣 황당하고 웃긴 상황을 과감하게 밀어붙여라!
+- 현실성은 무시! 개그가 최우선
+- 캐릭터들의 과장된 반응, 엉뚱한 대사
+- 4차원 전개, 예측 불가능한 상황
+- 밈, 인터넷 유머, 시사 패러디 활용 가능
+- 예시 어조: "뭐?! 내가 왜 갑자기 고양이야?!"`,
+
+  dark: `【톤: 다크 (Dark)】
+🌑 어둡고 무거운 분위기를 조성하라!
+- 복잡한 도덕적 딜레마, 회색지대의 선택
+- 캐릭터의 어두운 면, 집착, 광기 묘사 가능
+- 긴장감과 불안감을 유지
+- 해피엔딩을 보장하지 않음
+- 예시 어조: "그의 눈빛에서 마지막 온기가 사라졌다."`,
+
+  romantic: `【톤: 로맨틱 (Romantic)】
+💗 설렘과 두근거림을 극대화하라!
+- 시선 교환, 우연한 접촉, 말없는 교감
+- 밀당의 긴장감, 고백 전의 떨림
+- 분위기 있는 배경 (비 오는 밤, 석양, 별빛)
+- 운명적인 느낌의 만남과 순간
+- 예시 어조: "그녀의 손끝이 닿는 순간, 심장이 멈추는 것 같았다."`,
+
+  dramatic: `【톤: 드라마틱 (Dramatic)】
+🎭 극적인 전개와 감정 폭발을 연출하라!
+- 격렬한 감정 대립, 충격적인 반전
+- 긴장감 고조 → 폭발 → 여운의 구조
+- 대사 하나하나에 무게를 실어
+- 영화의 클라이맥스처럼 연출
+- 예시 어조: "네가 나한테 그럴 자격이 있어?!"`,
+
+  sensual: `【톤: 센슈얼 (Sensual)】
+🔥 관능적이고 감각적인 묘사를 자유롭게 하라!
+- 신체 접촉, 호흡, 체온, 향기 등 오감 활용
+- 긴장감 있는 밀고 당기기
+- 노골적인 표현도 문학적으로 승화
+- 캐릭터 간의 화학작용과 끌림 강조
+- 예시 어조: "그의 손길이 허리를 감싸자, 숨이 막혀왔다."`
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ✍️ Style Directives (서술방식별 지시어)
+// ═══════════════════════════════════════════════════════════════════════════
+
+const STYLE_DIRECTIVES: Record<FanficStyle, string> = {
+  descriptive: `【서술방식: 묘사 중심】
+📝 풍부한 묘사로 장면을 그려내라!
+- 배경, 분위기, 인물의 외양을 세밀하게
+- 오감을 활용한 입체적 묘사
+- 은유와 비유를 적극 활용
+- 서술문 70% : 대사 30% 정도로 구성`,
+
+  dialogue: `【서술방식: 대화 중심】
+💬 생동감 있는 대화로 이야기를 이끌어라!
+- 캐릭터 고유의 말투, 어조 강조
+- 대사 사이의 행동/표정 간결하게
+- 템포 빠르게, 핑퐁처럼 주고받기
+- 대사 70% : 서술문 30% 정도로 구성`,
+
+  internal: `【서술방식: 내면 독백 중심】
+💭 캐릭터의 생각과 감정을 깊이 파헤쳐라!
+- 작은따옴표('')로 내면 독백 표현
+- 감정의 미세한 변화까지 포착
+- 관찰자 시점보다 1인칭에 가깝게
+- "왜 이렇게 신경이 쓰이지?" 같은 자문`,
+
+  cinematic: `【서술방식: 영화적 연출】
+🎬 카메라가 보는 것처럼 장면을 구성하라!
+- [씬 전환], [클로즈업], [슬로모션] 연출
+- 시각적 이미지가 강렬하게
+- 대사 없이 행동과 표정으로 전달하는 장면
+- BGM이 깔리는 것 같은 분위기`,
+
+  poetic: `【서술방식: 시적/서정적】
+🌸 아름다운 문장으로 독자를 취하게 하라!
+- 운율감 있는 문장, 여운 있는 마무리
+- 감정을 직접 말하지 않고 상징으로
+- 자연물, 날씨, 계절을 감정에 연결
+- "벚꽃이 흩날리듯, 마음도 어딘가로 사라져갔다."`,
+
+  minimalist: `【서술방식: 미니멀리스트】
+✨ 간결하게, 여백을 남겨라!
+- 짧은 문장, 핵심만 담기
+- 독자가 상상할 여지를 남기기
+- 말하지 않는 것으로 더 많이 전달
+- 침묵, 빈 공간, 말줄임표의 힘`
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 📖 Plot Directives (플롯구조별 지시어)
+// ═══════════════════════════════════════════════════════════════════════════
+
+const PLOT_DIRECTIVES: Record<FanficPlot, string> = {
+  slice_of_life: `【플롯: 일상 (Slice of Life)】
+☕ 특별하지 않은 일상의 소중함을 담아라!
+- 큰 사건 없이 소소한 순간들
+- 함께 밥 먹고, 걷고, 대화하는 장면
+- 일상 속에서 드러나는 관계의 깊이`,
+
+  conflict: `【플롯: 갈등-해결】
+⚔️ 갈등을 통해 관계를 발전시켜라!
+- 명확한 대립점 설정
+- 감정 폭발의 순간
+- 화해 또는 새로운 이해에 도달`,
+
+  revelation: `【플롯: 비밀 폭로】
+🔓 숨겨진 진실이 드러나는 순간을 연출하라!
+- 점점 쌓이는 복선
+- 충격적인 폭로의 순간
+- 진실을 안 후의 감정 변화`,
+
+  reunion: `【플롯: 재회】
+🌅 오랜만에 만나는 두 사람의 감정을 그려라!
+- 그동안의 시간 동안 쌓인 감정
+- 처음엔 어색, 점점 예전처럼
+- "변한 것"과 "변하지 않은 것"의 대비`,
+
+  farewell: `【플롯: 이별】
+👋 이별의 아픔과 그 속의 아름다움을 담아라!
+- 마지막이라는 것을 아는/모르는 상황
+- 하지 못한 말, 남은 미련
+- 슬프지만 성장을 담은 결말`,
+
+  confession: `【플롯: 고백】
+💌 마음을 전하는 순간의 떨림을 극대화하라!
+- 고백 전의 망설임과 용기
+- 말로 하든, 행동으로 하든
+- 상대방의 반응에 따른 감정 변화`,
+
+  misunderstanding: `【플롯: 오해-화해】
+🤷 오해에서 시작해 진심을 알아가는 과정!
+- 작은 오해가 눈덩이처럼 커지기
+- 진실을 알게 되는 결정적 순간
+- 화해와 더 깊어진 이해`
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 💕 Genre Directives (관계장르별 지시어)
+// ═══════════════════════════════════════════════════════════════════════════
+
+const GENRE_DIRECTIVES: Record<FanficGenre, string> = {
+  romance: `【관계: 로맨스】
+💑 연인/연인이 될 두 사람의 이야기!
+- 설렘, 질투, 보고 싶음의 감정
+- 스킨십의 의미와 떨림
+- "좋아해"의 수만 가지 표현`,
+
+  bromance: `【관계: 브로맨스】
+🤝 우정 이상, 로맨스 미만의 끈끈한 관계!
+- 서로를 위해 목숨도 거는 신뢰
+- 말 안 해도 통하는 교감
+- 애정을 장난으로 표현하는 문화`,
+
+  friendship: `【관계: 우정】
+👫 진정한 친구 사이의 이야기!
+- 서로의 성장을 응원하는 관계
+- 힘들 때 곁에 있어주는 존재
+- 솔직한 조언과 지지`,
+
+  rivalry: `【관계: 라이벌】
+🏆 서로를 의식하는 경쟁 관계!
+- 인정하기 싫지만 존경하는 마음
+- 경쟁 속에서 성장하는 두 사람
+- "너 아니면 재미없어"의 역설`,
+
+  family: `【관계: 가족】
+🏠 피보다 진한 가족의 이야기!
+- 말로 표현 못하는 사랑
+- 세대 간 갈등과 이해
+- "가족이니까"의 무게`,
+
+  enemies: `【관계: 적대】
+⚔️ 서로를 미워하는(했던) 관계!
+- 적대감 속에 숨겨진 복잡한 감정
+- 증오에서 이해로, 또는 그 반대로
+- 긴장감 넘치는 대치 상황`,
+
+  forbidden: `【관계: 금지된 관계】
+🚫 사회적/상황적으로 허용되지 않는 관계!
+- 들키면 안 되는 긴장감
+- 죄책감과 끌림 사이의 갈등
+- 비밀을 공유하는 공범 의식`
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎪 Trope Directives (트로프별 지시어)
+// ═══════════════════════════════════════════════════════════════════════════
+
+const TROPE_DIRECTIVES: Record<FanficTrope, string> = {
+  hurt_comfort: `【트로프: 상처-위로 (Hurt/Comfort)】
+🩹 상처받은 캐릭터를 위로하는 장면!
+- 신체적/정신적 고통의 묘사
+- 곁에서 돌봐주는 따뜻함
+- 위로를 통해 가까워지는 관계`,
+
+  fake_dating: `【트로프: 가짜 연애 (Fake Dating)】
+💍 가짜로 시작해 진짜가 되는 관계!
+- 어쩔 수 없이 연인 척하는 상황
+- 연기인데 왜 이렇게 심장이...?
+- 가짜와 진짜의 경계가 흐려지는 순간`,
+
+  jealousy: `【트로프: 질투 (Jealousy)】
+💚 질투심이 감정을 깨닫게 하는 순간!
+- 다른 사람과 가까워지는 모습에 불편함
+- "왜 이렇게 신경 쓰이지?"의 자각
+- 질투 끝에 폭발하는 진심`,
+
+  amnesia: `【트로프: 기억상실 (Amnesia)】
+🧠 기억을 잃은 캐릭터와의 관계 재구축!
+- 모든 것을 잊은 슬픔/새로운 시작
+- 다시 사랑에 빠지게 만들기
+- 기억이 돌아오는 순간의 감정`,
+
+  soulmate: `【트로프: 운명의 상대 (Soulmate)】
+✨ 운명적으로 연결된 두 사람!
+- 만나자마자 느끼는 끌림
+- 우연의 일치가 계속 이어지는 신비
+- "전생에 무슨 인연이었길래..."`,
+
+  time_loop: `【트로프: 시간 반복 (Time Loop)】
+⏰ 같은 시간을 반복하며 달라지는 것들!
+- 반복되는 하루 속 다른 선택
+- 진실을 알게 되는 과정
+- 루프를 벗어나는 조건`,
+
+  role_reversal: `【트로프: 역할 반전 (Role Reversal)】
+🔄 평소와 다른 역할을 맡게 된 상황!
+- 강한 캐릭터가 약해지거나 그 반대
+- 새로운 면을 발견하는 계기
+- 역할이 바뀌어도 변하지 않는 본질`,
+
+  secret_identity: `【트로프: 정체 숨김 (Secret Identity)】
+🎭 진짜 정체를 숨기고 있는 캐릭터!
+- 비밀을 지키려는 노력
+- 정체가 들통날 뻔한 아슬아슬함
+- 진실을 알게 되는 충격의 순간`,
+
+  childhood_friends: `【트로프: 소꿉친구 (Childhood Friends)】
+👶 어릴 때부터 함께 자란 관계!
+- 서로의 어린 시절을 아는 친밀함
+- "넌 예전부터 그랬어"의 특권
+- 친구에서 연인으로? 그 미묘한 변화`,
+
+  love_triangle: `【트로프: 삼각관계 (Love Triangle)】
+💔 세 사람 사이의 복잡한 감정!
+- 선택받지 못한 자의 슬픔
+- 둘 사이에서 갈등하는 마음
+- 누군가는 상처받을 수밖에 없는 구조`
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🔧 Dynamic Prompt Builder
+// ═══════════════════════════════════════════════════════════════════════════
+
+export function buildFanficPrompt(options: FanficOptions): string {
+  const sections: string[] = [];
+  
+  // 헤더
+  sections.push(`
+═══════════════════════════════════════════════════════════════════════════════
+📖 V140.0 ULTIMATE CREATOR ENGINE - 팬픽 창작 모드
+═══════════════════════════════════════════════════════════════════════════════
+
+🎨 **최우선 원칙: 창의성의 자유!**
+- 당신은 자유로운 작가입니다. 규칙보다 이야기를 우선하세요.
+- 캐릭터가 살아 숨쉬도록, 감정이 진짜로 느껴지도록 쓰세요.
+- 클리셰도, 반전도, 당신의 선택입니다. 과감하게 가세요!
+`);
+
+  // 톤 지시어
+  if (options.tone && TONE_DIRECTIVES[options.tone]) {
+    sections.push(TONE_DIRECTIVES[options.tone]);
+  }
+  
+  // 스타일 지시어
+  if (options.style && STYLE_DIRECTIVES[options.style]) {
+    sections.push(STYLE_DIRECTIVES[options.style]);
+  }
+  
+  // 플롯 지시어
+  if (options.plot && PLOT_DIRECTIVES[options.plot]) {
+    sections.push(PLOT_DIRECTIVES[options.plot]);
+  }
+  
+  // 장르 지시어
+  if (options.genre && GENRE_DIRECTIVES[options.genre]) {
+    sections.push(GENRE_DIRECTIVES[options.genre]);
+  }
+  
+  // 트로프 지시어
+  if (options.trope && TROPE_DIRECTIVES[options.trope]) {
+    sections.push(TROPE_DIRECTIVES[options.trope]);
+  }
+  
+  // 성인향 콘텐츠 허용 시
+  if (options.adultContent) {
+    sections.push(`
+【🔞 성인향 콘텐츠 허용】
+- 노골적인 신체 묘사, 성적 긴장감 표현 가능
+- 감각적이고 관능적인 장면을 문학적으로 승화
+- 캐릭터 간의 물리적 친밀감을 자유롭게 묘사
+- 단, 포르노가 아닌 "에로티시즘 문학"의 품격 유지
+`);
+  }
+  
+  // 기본값 (아무것도 선택 안 했을 때)
+  if (!options.tone && !options.style && !options.plot && !options.genre && !options.trope) {
+    sections.push(`
+【기본 모드: 자유 창작】
+- 장르, 톤, 스타일 모두 자유롭게 결정
+- 캐릭터와 상황에 맞는 자연스러운 전개
+- 당신의 직관을 믿고 써 내려가세요!
+`);
+  }
+
+  return sections.join('\n\n');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 📤 Export Utility Functions
+// ═══════════════════════════════════════════════════════════════════════════
+
+export function getToneOptions(): FanficTone[] {
+  return ['fluff', 'angst', 'crack', 'dark', 'romantic', 'dramatic', 'sensual'];
+}
+
+export function getStyleOptions(): FanficStyle[] {
+  return ['descriptive', 'dialogue', 'internal', 'cinematic', 'poetic', 'minimalist'];
+}
+
+export function getPlotOptions(): FanficPlot[] {
+  return ['slice_of_life', 'conflict', 'revelation', 'reunion', 'farewell', 'confession', 'misunderstanding'];
+}
+
+export function getGenreOptions(): FanficGenre[] {
+  return ['romance', 'bromance', 'friendship', 'rivalry', 'family', 'enemies', 'forbidden'];
+}
+
+export function getTropeOptions(): FanficTrope[] {
+  return ['hurt_comfort', 'fake_dating', 'jealousy', 'amnesia', 'soulmate', 'time_loop', 'role_reversal', 'secret_identity', 'childhood_friends', 'love_triangle'];
+}
+
+// 옵션 라벨 (UI 표시용)
+export const OPTION_LABELS = {
+  tone: {
+    fluff: '🍬 플러프 (달콤)',
+    angst: '💔 앙스트 (슬픔)',
+    crack: '🤣 크랙 (개그)',
+    dark: '🌑 다크 (어두움)',
+    romantic: '💗 로맨틱 (설렘)',
+    dramatic: '🎭 드라마틱 (극적)',
+    sensual: '🔥 센슈얼 (관능적)'
+  },
+  style: {
+    descriptive: '📝 묘사 중심',
+    dialogue: '💬 대화 중심',
+    internal: '💭 내면 독백',
+    cinematic: '🎬 영화적 연출',
+    poetic: '🌸 시적/서정적',
+    minimalist: '✨ 미니멀리스트'
+  },
+  plot: {
+    slice_of_life: '☕ 일상',
+    conflict: '⚔️ 갈등-해결',
+    revelation: '🔓 비밀 폭로',
+    reunion: '🌅 재회',
+    farewell: '👋 이별',
+    confession: '💌 고백',
+    misunderstanding: '🤷 오해-화해'
+  },
+  genre: {
+    romance: '💑 로맨스',
+    bromance: '🤝 브로맨스',
+    friendship: '👫 우정',
+    rivalry: '🏆 라이벌',
+    family: '🏠 가족',
+    enemies: '⚔️ 적대',
+    forbidden: '🚫 금지된 관계'
+  },
+  trope: {
+    hurt_comfort: '🩹 상처-위로',
+    fake_dating: '💍 가짜 연애',
+    jealousy: '💚 질투',
+    amnesia: '🧠 기억상실',
+    soulmate: '✨ 운명의 상대',
+    time_loop: '⏰ 시간 반복',
+    role_reversal: '🔄 역할 반전',
+    secret_identity: '🎭 정체 숨김',
+    childhood_friends: '👶 소꿉친구',
+    love_triangle: '💔 삼각관계'
+  }
+};

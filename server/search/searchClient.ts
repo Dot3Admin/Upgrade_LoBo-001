@@ -40,6 +40,7 @@ import { getMarketData, checkOutperformance, isSurging } from '../services/marke
 import { storage } from '../storage.js';
 import { enforcePingPongTurns } from '../utils/v49PingPongGuard.js';
 import PQueue from 'p-queue';
+import { buildFanficPrompt, type FanficOptions } from '../services/fanficPromptBuilder.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 🏓 V49.0 + V89.5: SUMMON "SNL 핑퐁 배틀" - Attack-Logic-Chain
@@ -8103,10 +8104,17 @@ export async function generateDebateScenario(
   const scenarioGenre = options?.scenarioContext?.genre || '';
   const isCreativeGenreGlobal = ['fanfic', 'comedy'].includes(scenarioGenre.toLowerCase());
   
+  // 📖 V140.0: 5-Tier Fanfic Options 추출 및 동적 프롬프트 생성
+  const fanficOptions: FanficOptions = options?.scenarioContext?.fanficOptions || {};
+  const dynamicFanficPrompt = isCreativeGenreGlobal ? buildFanficPrompt(fanficOptions) : '';
+  
   if (isSummonScenario) {
     console.log(`[🎬 V131.0] SUMMON 시나리오 모드 감지 → ${targetTurnCount}턴 적용 (사용자 지정: ${options?.forceMaxTurns || '없음'})`);
     if (isCreativeGenreGlobal) {
       console.log(`[📖 V136.0] 웹소설 포맷 엔진 활성화 (장르: ${scenarioGenre})`);
+      if (Object.keys(fanficOptions).length > 0) {
+        console.log(`[📖 V140.0] 5-Tier 팬픽 옵션 적용:`, fanficOptions);
+      }
     }
   }
   
@@ -9850,11 +9858,13 @@ ${isSummonScenario ? '캐릭터들이 교차하며' : '첫 응답은 **2명만!*
 🚨 **JSON 사용 금지! Raw Text로만 응답하세요.**
 
 ${isCreativeGenreGlobal ? `
+${dynamicFanficPrompt}
+
 ═══════════════════════════════════════════════════════════════════════════════
 ## 📖 V136.0 WEB NOVEL FORMAT ENGINE - 웹소설 스타일 출력
 ═══════════════════════════════════════════════════════════════════════════════
 
-🔴 **창작 장르(${scenarioGenre}) 전용 웹소설 포맷 강제!**
+🔴 **창작 장르(${scenarioGenre}) 전용 웹소설 포맷!**
 
 **[핵심 원칙] "이름:" 라벨 절대 금지!**
 - ❌ 금지: "장원영: 오빠 뭐해?"
