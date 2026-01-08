@@ -367,6 +367,36 @@ const BUBBLE_STYLE = {
   maxWidthNormal: 'max-w-[95%] sm:max-w-[85%]',
 } as const;
 
+// 📖 V131.0: 시나리오 전용 웹소설 스타일 - 채팅 UI 완전 제거, 독서 경험 제공
+// 핵심 원칙:
+// 1. 말풍선, 아바타, 하트 아이콘 완전 제거
+// 2. 단일 컬럼 중앙 흐름, 좌우 정렬 폐기
+// 3. 대사: [화자 이름]: "대사" 형식, 화자별 고유 색상
+// 4. 지문: 이탤릭체 + 연한 회색
+// 5. 씬 타이틀: 중앙 정렬 블록
+const NOVEL_STYLE = {
+  // 컨테이너: 중앙 정렬, 최대 너비 제한, 충분한 패딩
+  container: 'max-w-2xl mx-auto px-5 sm:px-8 py-4',
+  // 배경: 눈이 편안한 다크 테마
+  background: 'bg-slate-950',
+  // 대사 텍스트: 가독성 최적화 (line-height 1.8)
+  dialogue: 'text-[17px] leading-[1.8] text-slate-100 mb-4',
+  // 화자 이름 스타일
+  speaker: 'font-semibold mr-1',
+  // 대사 내용 (따옴표 포함)
+  quote: 'text-slate-100',
+  // 지문/내레이션: 이탤릭 + 연한 회색
+  narration: 'text-[16px] leading-[1.8] text-slate-400 italic mb-4',
+  // 씬 타이틀: 중앙 정렬, 강조
+  sceneTitle: 'text-center py-6 mb-4 border-y border-slate-800',
+  sceneTitleText: 'text-lg font-bold text-slate-200 tracking-wide',
+  sceneInfo: 'text-sm text-slate-500 mt-2',
+  // 문단 간격
+  paragraph: 'mb-4',
+  // Director Mode 편집 시 추가 스타일
+  editable: 'focus:outline-none cursor-text whitespace-pre-wrap',
+} as const;
+
 const getScenarioPastelColor = (characterName: string) => {
   if (scenarioPastelColorCache[characterName]) {
     return scenarioPastelColorCache[characterName];
@@ -10042,11 +10072,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 {/* 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 */}
                 {/* 🎯 Step 225: 첫 번째 AI 메시지 앞에 요약 카드 인라인 렌더링 */}
                 {summaryCard}
+                {/* 📖 V131.0: 시나리오 모드 - 중앙 정렬 단일 컬럼 / 일반 모드 - 좌우 정렬 */}
                 <div
-                  className={`flex ${isRightAligned ? 'justify-end' : 'justify-start'} transition-opacity ${shouldDimMessage ? 'opacity-30 sm:opacity-100' : ''}`}
+                  className={`flex ${selectedGenre ? 'justify-center' : (isRightAligned ? 'justify-end' : 'justify-start')} transition-opacity ${shouldDimMessage ? 'opacity-30 sm:opacity-100' : ''}`}
                   data-testid={`message-${message.id}`}
                 >
-                  <div className={`${isRightAligned ? 'max-w-[85%]' : 'max-w-[95%] sm:max-w-[85%]'} ${isRightAligned ? '' : 'order-1'}`}>
+                  <div className={`${selectedGenre ? 'w-full' : (isRightAligned ? 'max-w-[85%]' : 'max-w-[95%] sm:max-w-[85%]')} ${isRightAligned && !selectedGenre ? '' : 'order-1'}`}>
                     {/* 🎯 Step 206: 배경 설명 메시지 - 질문 맥락을 AI 응답 전에 표시 */}
                     {isContextBriefing && (
                       <div className="flex items-start gap-2 sm:gap-3">
@@ -10257,6 +10288,111 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       // 🎯 Step 217v3: 아바타에 표시할 첫 글자 추출
                       const avatarInitial = verdictCharacterName?.charAt(0)?.toUpperCase() || '?';
                       
+                      // 📖 V131.0: 시나리오 모드 - 웹소설 스타일 렌더링
+                      // 말풍선, 아바타, 하트 아이콘 제거, 대사 형식으로 변환
+                      if (selectedGenre) {
+                        // 지문(괄호 내용, *로 감싼 내용) 감지
+                        const isNarration = cleanContent.startsWith('(') || cleanContent.startsWith('*') ||
+                          cleanContent.startsWith('[장면') || cleanContent.startsWith('[지문');
+                        
+                        return (
+                          <div 
+                            className={NOVEL_STYLE.container}
+                            data-testid={`novel-message-${message.id}`}
+                          >
+                            {isNarration ? (
+                              // 지문/내레이션 스타일
+                              <div className={NOVEL_STYLE.narration}>
+                                {isDirectorMode ? (
+                                  <div
+                                    contentEditable
+                                    suppressContentEditableWarning
+                                    onBlur={(e) => {
+                                      const newContent = getTextFromContentEditable(e.currentTarget);
+                                      updateDirectorEdit(message.id, { content: newContent });
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' && !e.shiftKey) {
+                                        e.preventDefault();
+                                        e.currentTarget.blur();
+                                      }
+                                    }}
+                                    className={NOVEL_STYLE.editable}
+                                    data-testid={`editable-narration-${message.id}`}
+                                    dangerouslySetInnerHTML={{ 
+                                      __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
+                                    }}
+                                  />
+                                ) : (
+                                  <span>{cleanContent}</span>
+                                )}
+                              </div>
+                            ) : (
+                              // 대사 스타일: [화자 이름]: "대사"
+                              <div className={NOVEL_STYLE.dialogue}>
+                                <span 
+                                  className={NOVEL_STYLE.speaker}
+                                  style={{ color: charColor.primary }}
+                                >
+                                  {isDirectorMode ? (
+                                    <input
+                                      type="text"
+                                      key={`novel-name-${message.id}-${displayName}`}
+                                      defaultValue={directorEditedMessages[message.id]?.senderName ?? displayName}
+                                      onBlur={(e) => {
+                                        const newName = e.target.value.trim();
+                                        const originalValue = directorEditedMessages[message.id]?.senderName ?? displayName;
+                                        if (newName && newName !== originalValue) {
+                                          setCascadeDialog({
+                                            type: 'name',
+                                            messageId: message.id,
+                                            originalName: displayName,
+                                            newName: newName,
+                                          });
+                                        }
+                                      }}
+                                      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                                      className="bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none font-semibold"
+                                      style={{ color: charColor.primary }}
+                                      data-testid={`novel-edit-name-${message.id}`}
+                                    />
+                                  ) : (
+                                    displayName
+                                  )}
+                                  :
+                                </span>
+                                {isDirectorMode ? (
+                                  <span
+                                    contentEditable
+                                    suppressContentEditableWarning
+                                    onBlur={(e) => {
+                                      const newContent = getTextFromContentEditable(e.currentTarget);
+                                      updateDirectorEdit(message.id, { content: newContent });
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' && !e.shiftKey) {
+                                        e.preventDefault();
+                                        e.currentTarget.blur();
+                                      }
+                                    }}
+                                    className={`${NOVEL_STYLE.quote} ${NOVEL_STYLE.editable}`}
+                                    data-testid={`editable-dialogue-${message.id}`}
+                                    dangerouslySetInnerHTML={{ 
+                                      __html: `"${textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)}"`
+                                    }}
+                                  />
+                                ) : (
+                                  <span className={NOVEL_STYLE.quote}>
+                                    "{cleanContent}"
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
+                      
+                      // 일반 모드 - 기존 말풍선 스타일 유지
                       return (
                         <div className="flex flex-col gap-3">
                           {chunks.map((chunk, chunkIndex) => (
@@ -10511,7 +10647,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       </div>
                     )}
                     
-                    {/* 🎬 V118.0: Scene Break - Professional Stage Direction */}
+                    {/* 📖 V131.0: Scene Break - 웹소설 스타일 씬 타이틀 */}
                     {isSceneBreak && selectedGenre && (() => {
                       // Scene 번호 추출
                       const sceneMatch = message.content?.match(/Scene\s+(\d+)/i);
@@ -10524,7 +10660,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       
                       return (
                         <div 
-                          className="w-full my-6 text-center"
+                          className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneTitle}`}
                           data-testid={`scene-break-${sceneNumber}`}
                           onClick={() => {
                             const idx = sceneHistory.findIndex(s => s.sceneNumber === sceneNumber);
@@ -10532,29 +10668,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           }}
                         >
                           {/* Scene Title */}
-                          <div className="mb-3">
-                            <span className="text-lg font-bold text-amber-400 tracking-wider">
-                              SCENE {sceneNumber}
-                            </span>
+                          <div className={NOVEL_STYLE.sceneTitleText}>
+                            SCENE {sceneNumber}
                           </div>
                           
-                          {/* Stage Direction Block */}
+                          {/* Stage Direction: TIME / LOCATION */}
                           {(time || location) && (
-                            <div className="inline-block px-6 py-3 bg-slate-800/60 border border-slate-700 rounded-lg">
-                              <p className="text-sm text-slate-300 italic">
-                                {time && <span className="text-cyan-400">[{time}]</span>}
-                                {time && location && ' '}
-                                {location && <span className="text-emerald-400">{location}</span>}
-                              </p>
+                            <div className={NOVEL_STYLE.sceneInfo}>
+                              {time && <span className="text-slate-400">{time}</span>}
+                              {time && location && <span className="mx-2 text-slate-600">|</span>}
+                              {location && <span className="text-slate-400">{location}</span>}
                             </div>
                           )}
-                          
-                          {/* Decorative Line */}
-                          <div className="flex items-center justify-center gap-4 mt-3">
-                            <div className="w-16 h-px bg-gradient-to-r from-transparent to-amber-500/50" />
-                            <span className="text-amber-500/50 text-xs">✦</span>
-                            <div className="w-16 h-px bg-gradient-to-l from-transparent to-amber-500/50" />
-                          </div>
                         </div>
                       );
                     })()}
