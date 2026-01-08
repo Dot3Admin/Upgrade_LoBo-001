@@ -10256,7 +10256,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                           });
                                         }
                                       }}
-                                      value={directorEditedMessages[message.id]?.content ?? normalizeSoftBreaks(cleanContent)}
+                                      value={normalizeSoftBreaks(directorEditedMessages[message.id]?.content ?? cleanContent)}
                                       onChange={(e) => {
                                         updateDirectorEdit(message.id, { content: e.target.value });
                                         e.target.style.height = 'auto';
@@ -10887,8 +10887,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   // V132.0: Scene 박스도 편집/삭제 가능
                   if (isScenarioMode && (isSceneTitle || isStageDirection || isSceneIntro)) {
                     const isSceneBoxDeleted = directorEditedMessages[watchMessageId]?.deleted;
-                    // 🎬 V133.8: Scene 박스 콘텐츠도 normalizeSoftBreaks 적용
-                    const sceneBoxContent = directorEditedMessages[watchMessageId]?.content ?? normalizeSoftBreaks(turn.text);
+                    // 🎬 V133.8: Scene 박스 콘텐츠도 항상 normalizeSoftBreaks 적용 (편집 내용 포함)
+                    const sceneBoxContent = normalizeSoftBreaks(directorEditedMessages[watchMessageId]?.content ?? turn.text);
                     
                     // 삭제된 Scene 박스는 표시하지 않음
                     if (isSceneBoxDeleted && !isDirectorMode) {
@@ -11129,7 +11129,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         });
                                       }
                                     }}
-                                    value={directorEditedMessages[watchMessageId]?.content ?? normalizeSoftBreaks(turn.text)}
+                                    value={normalizeSoftBreaks(directorEditedMessages[watchMessageId]?.content ?? turn.text)}
                                     onChange={(e) => {
                                       updateDirectorEdit(watchMessageId, { content: e.target.value });
                                       e.target.style.height = 'auto';
