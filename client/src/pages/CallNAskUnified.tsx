@@ -10291,9 +10291,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       // 📖 V131.0: 시나리오 모드 - 웹소설 스타일 렌더링
                       // 말풍선, 아바타, 하트 아이콘 제거, 대사 형식으로 변환
                       if (selectedGenre) {
-                        // 지문(괄호 내용, *로 감싼 내용) 감지
-                        const isNarration = cleanContent.startsWith('(') || cleanContent.startsWith('*') ||
-                          cleanContent.startsWith('[장면') || cleanContent.startsWith('[지문');
+                        // 📖 V131.1: 확장된 지문/내레이션 감지 패턴
+                        const narrationPatterns = [
+                          /^\(/, // (지문)
+                          /^\*/, // *액션*
+                          /^\[장면/, /^\[지문/, /^\[시간\]/, /^\[장소\]/, /^\[배경\]/, /^\[분위기\]/, /^\[상황\]/,
+                          /^\[time\]/i, /^\[location\]/i, /^\[setting\]/i, /^\[scene\]/i, /^\[mood\]/i, /^\[place\]/i,
+                          /^\[늦은/, /^\[어느/, /^\[오후/, /^\[오전/, /^\[아침/, /^\[저녁/, /^\[밤/, /^\[새벽/,
+                          /^\[(late|early|morning|evening|night|afternoon|dawn|dusk)/i,
+                        ];
+                        const trimmedContent = cleanContent.trim();
+                        const isNarration = narrationPatterns.some(pattern => pattern.test(trimmedContent));
                         
                         return (
                           <div 
@@ -10361,36 +10369,39 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   )}
                                   :
                                 </span>
-                                {isDirectorMode ? (
-                                  <span
-                                    contentEditable
-                                    suppressContentEditableWarning
-                                    onBlur={(e) => {
-                                      const newContent = getTextFromContentEditable(e.currentTarget);
-                                      updateDirectorEdit(message.id, { content: newContent });
-                                    }}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter' && !e.shiftKey) {
-                                        e.preventDefault();
-                                        e.currentTarget.blur();
-                                      }
-                                    }}
-                                    className={`${NOVEL_STYLE.quote} ${NOVEL_STYLE.editable}`}
-                                    data-testid={`editable-dialogue-${message.id}`}
-                                    dangerouslySetInnerHTML={{ 
-                                      __html: `"${textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)}"`
-                                    }}
-                                  />
-                                ) : (
-                                  <span className={NOVEL_STYLE.quote}>
-                                    "{cleanContent}"
-                                  </span>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      }
+                                {/* 📖 V131.2: 따옴표는 contentEditable 외부에 배치하여 중복 방지 */}
+                                <span className={NOVEL_STYLE.quote}>
+                                  <span className="select-none pointer-events-none">"</span>
+                                  {isDirectorMode ? (
+                                    <span
+                                      contentEditable
+                                      suppressContentEditableWarning
+                                      onBlur={(e) => {
+                                        const newContent = getTextFromContentEditable(e.currentTarget);
+                                        updateDirectorEdit(message.id, { content: newContent });
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' && !e.shiftKey) {
+                                          e.preventDefault();
+                                          e.currentTarget.blur();
+                                        }
+                                      }}
+                                      className={NOVEL_STYLE.editable}
+                                      data-testid={`editable-dialogue-${message.id}`}
+                                      dangerouslySetInnerHTML={{ 
+                                        __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
+                                      }}
+                                    />
+                                  ) : (
+                                    cleanContent
+                                  )}
+                                  <span className="select-none pointer-events-none">"</span>
+                                </span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
                       
                       // 일반 모드 - 기존 말풍선 스타일 유지
                       return (
@@ -11227,6 +11238,123 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     id: c.id 
                   }));
                   
+                  // 📖 V131.0: Watch Mode + 시나리오 모드 - 웹소설 스타일 렌더링
+                  if (isScenarioMode && selectedGenre) {
+                    // 📖 V131.1: 확장된 지문/내레이션 감지 패턴 (메인 렌더링과 동일)
+                    const narrationPatterns = [
+                      /^\(/, /^\*/,
+                      /^\[장면/, /^\[지문/, /^\[시간\]/, /^\[장소\]/, /^\[배경\]/, /^\[분위기\]/, /^\[상황\]/,
+                      /^\[time\]/i, /^\[location\]/i, /^\[setting\]/i, /^\[scene\]/i, /^\[mood\]/i, /^\[place\]/i,
+                      /^\[늦은/, /^\[어느/, /^\[오후/, /^\[오전/, /^\[아침/, /^\[저녁/, /^\[밤/, /^\[새벽/,
+                      /^\[(late|early|morning|evening|night|afternoon|dawn|dusk)/i,
+                    ];
+                    const trimmedText = turn.text.trim();
+                    const isNarrationContent = narrationPatterns.some(pattern => pattern.test(trimmedText));
+                    
+                    const watchContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
+                    
+                    return (
+                      <div 
+                        key={`watch-${idx}-${watchMessageId}`} 
+                        className={NOVEL_STYLE.container}
+                        data-testid={`watch-novel-${idx}`}
+                      >
+                        {isNarrationContent ? (
+                          // 지문/내레이션 스타일
+                          <div className={NOVEL_STYLE.narration}>
+                            {isDirectorMode ? (
+                              <div
+                                contentEditable
+                                suppressContentEditableWarning
+                                onBlur={(e) => {
+                                  const newContent = getTextFromContentEditable(e.currentTarget);
+                                  updateDirectorEdit(watchMessageId, { content: newContent });
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' && !e.shiftKey) {
+                                    e.preventDefault();
+                                    e.currentTarget.blur();
+                                  }
+                                }}
+                                className={NOVEL_STYLE.editable}
+                                data-testid={`editable-watch-narration-${idx}`}
+                                dangerouslySetInnerHTML={{ 
+                                  __html: textToSafeHtml(watchContent)
+                                }}
+                              />
+                            ) : (
+                              <span>{watchContent}</span>
+                            )}
+                          </div>
+                        ) : (
+                          // 대사 스타일: [화자 이름]: "대사"
+                          <div className={NOVEL_STYLE.dialogue}>
+                            <span 
+                              className={NOVEL_STYLE.speaker}
+                              style={{ color: charColor.primary }}
+                            >
+                              {isDirectorMode ? (
+                                <input
+                                  type="text"
+                                  key={`watch-novel-name-${watchMessageId}-${displayName}`}
+                                  defaultValue={directorEditedMessages[watchMessageId]?.senderName ?? displayName}
+                                  onBlur={(e) => {
+                                    const newName = e.target.value.trim();
+                                    const originalValue = directorEditedMessages[watchMessageId]?.senderName ?? displayName;
+                                    if (newName && newName !== originalValue) {
+                                      setCascadeDialog({
+                                        type: 'name',
+                                        messageId: watchMessageId,
+                                        originalName: displayName,
+                                        newName: newName,
+                                      });
+                                    }
+                                  }}
+                                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                                  className="bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none font-semibold"
+                                  style={{ color: charColor.primary }}
+                                  data-testid={`watch-novel-edit-name-${idx}`}
+                                />
+                              ) : (
+                                displayName
+                              )}
+                              :
+                            </span>
+                            {/* 📖 V131.2: 따옴표는 contentEditable 외부에 배치하여 중복 방지 */}
+                            <span className={NOVEL_STYLE.quote}>
+                              <span className="select-none pointer-events-none">"</span>
+                              {isDirectorMode ? (
+                                <span
+                                  contentEditable
+                                  suppressContentEditableWarning
+                                  onBlur={(e) => {
+                                    const newContent = getTextFromContentEditable(e.currentTarget);
+                                    updateDirectorEdit(watchMessageId, { content: newContent });
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                      e.preventDefault();
+                                      e.currentTarget.blur();
+                                    }
+                                  }}
+                                  className={NOVEL_STYLE.editable}
+                                  data-testid={`editable-watch-dialogue-${idx}`}
+                                  dangerouslySetInnerHTML={{ 
+                                    __html: textToSafeHtml(watchContent)
+                                  }}
+                                />
+                              ) : (
+                                watchContent
+                              )}
+                              <span className="select-none pointer-events-none">"</span>
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+                  
+                  // 일반 Watch Mode - 기존 말풍선 스타일
                   return (
                     <div key={`watch-${idx}-${watchMessageId}`} className={`flex ${isScenarioMode && isRightAligned ? 'justify-end' : (editedPosition === 'right' ? 'justify-end' : 'justify-start')} animate-fadeIn`} data-testid={`watch-turn-${idx}`}>
                       {/* 🎬 V129.0: 모바일 최적화 - 80% 너비 제한 */}
