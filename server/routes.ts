@@ -7586,6 +7586,7 @@ export async function setupDocumentFix(app: Express) {
           senderName?: string;
           position?: 'left' | 'right';
           deleted?: boolean;
+          textColor?: string; // 📖 V136.6: 웹소설 포맷 텍스트 색상
         };
 
         try {
@@ -7607,8 +7608,9 @@ export async function setupDocumentFix(app: Express) {
             const hasContentChange = editData.content !== undefined;
             const hasSenderChange = editData.senderName !== undefined;
             const hasPositionChange = editData.position !== undefined;
+            const hasTextColorChange = editData.textColor !== undefined; // 📖 V136.6: 텍스트 색상 변경
             
-            if (!hasContentChange && !hasSenderChange && !hasPositionChange) {
+            if (!hasContentChange && !hasSenderChange && !hasPositionChange && !hasTextColorChange) {
               skippedEmptyUpdates++;
               console.log(`[🎬 V122.0] ⏭️ Skipping messageId=${messageId} (no actual changes)`);
               continue;
@@ -7624,9 +7626,15 @@ export async function setupDocumentFix(app: Express) {
               // agentName 필드에 편집된 이름 저장
               updateFields.agentName = editData.senderName;
             }
-            if (hasPositionChange) {
+            if (hasPositionChange && hasTextColorChange) {
+              // 📖 V136.6: 위치와 색상 둘 다 변경 - JSONB 원자적 업데이트
+              updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('directorPosition', ${editData.position}, 'textColor', ${editData.textColor})`;
+            } else if (hasPositionChange) {
               // 🎬 V122.0: JSONB 원자적 업데이트 - 기존 metadata 보존
               updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('directorPosition', ${editData.position})`;
+            } else if (hasTextColorChange) {
+              // 📖 V136.6: 텍스트 색상만 변경 - JSONB 원자적 업데이트
+              updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('textColor', ${editData.textColor})`;
             }
 
             await db.update(groupChatMessages)
