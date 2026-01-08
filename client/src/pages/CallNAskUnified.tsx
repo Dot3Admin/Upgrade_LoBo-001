@@ -1446,6 +1446,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     text: string;
     linkedReceiptIds?: number[];
     references?: TurnReference[];  // 🎯 V86.0: AI 추론 근거
+    speakerPosition?: 'left' | 'right';  // 🎬 V132.9: Director Mode 위치 편집 저장용
   }>>([]);
   // 🎬 V132.6: watchModeTurns ref - Director Mode 저장/취소 시 사용
   const watchTurnsRef = useRef<typeof watchModeTurns>([]);
@@ -4197,6 +4198,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             content: edit.content ?? msg.content,
             senderName: edit.senderName ?? msg.senderName,
             agentName: edit.senderName ?? msg.agentName,
+            metadata: {  // 🎬 V132.9: 위치 편집을 metadata에 저장
+              ...((msg as any).metadata || {}),
+              speakerPosition: edit.position ?? (msg as any).metadata?.speakerPosition,
+            },
           };
         }).filter((msg): msg is Message => msg !== null);
         return updated;
@@ -4215,6 +4220,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             ...turn,
             text: edit.content ?? turn.text,
             speakerLabel: edit.senderName ?? turn.speakerLabel,
+            speakerPosition: edit.position ?? turn.speakerPosition,  // 🎬 V132.9: 위치 편집 저장
           };
         }).filter((turn): turn is NonNullable<typeof turn> => turn !== null);
         watchTurnsRef.current = updatedWatchTurns;
@@ -9642,10 +9648,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               // 3. 사용자가 소환한 인물 (isUserSummoned)
               // 4. 앵커 티저 (isAnchorTeaser)
               // 단, 배경 설명 메시지(isContextBriefing)는 왼쪽 정렬 유지
-              // 🎬 V94.0: Director Mode - 편집된 위치 우선 적용
+              // 🎬 V132.9: Director Mode - 위치 우선순위: 현재 편집 > 저장된 metadata > 기본 정렬
               const directorPosition = directorEditedMessages[message.id]?.position;
+              const savedPosition = (message.metadata as any)?.speakerPosition;
               const defaultAlignment = (isUser || isAnchorTeaser || isUserSelection || isUserSummoned) && !isContextBriefing;
-              const isRightAligned = directorPosition ? directorPosition === 'right' : defaultAlignment;
+              const isRightAligned = directorPosition 
+                ? directorPosition === 'right' 
+                : savedPosition 
+                  ? savedPosition === 'right'
+                  : defaultAlignment;
               
               // 사용자 질문이 앵커 티저로 교체될 경우 렌더링 건너뛰기
               if (hideUserQuestion) {
@@ -10112,21 +10123,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     borderColor: (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'rgba(239, 68, 68, 0.5)' : charColor.border
                                   }}
                                 >
-                                  {/* 🎬 V132.8: Director Mode - displayedMessages 말풍선 내용 편집 (auto-resize) */}
+                                  {/* 🎬 V132.9: Director Mode - displayedMessages 말풍선 내용 편집 (초기 높이 유지 + auto-resize) */}
                                   {isDirectorMode ? (
                                     <textarea
+                                      ref={(el) => {
+                                        // 🎬 V132.9: 마운트 시 즉시 높이 설정 (말풍선 크기 유지)
+                                        if (el) {
+                                          el.style.height = 'auto';
+                                          el.style.height = `${Math.max(el.scrollHeight, 60)}px`;
+                                        }
+                                      }}
                                       value={directorEditedMessages[message.id]?.content ?? cleanContent}
                                       onChange={(e) => {
                                         updateDirectorEdit(message.id, { content: e.target.value });
                                         e.target.style.height = 'auto';
                                         e.target.style.height = `${e.target.scrollHeight}px`;
                                       }}
-                                      onFocus={(e) => {
-                                        e.target.style.height = 'auto';
-                                        e.target.style.height = `${e.target.scrollHeight}px`;
-                                      }}
                                       className="w-full bg-transparent border-none resize-none focus:outline-none text-slate-100 text-[16px] leading-[1.6]"
-                                      style={{ minHeight: '60px', overflow: 'hidden' }}
+                                      style={{ overflow: 'hidden' }}
                                       placeholder="메시지 내용을 입력하세요..."
                                       data-testid={`textarea-message-content-${message.id}`}
                                     />
@@ -10653,10 +10667,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   
                   // 🎬 V129.0: 첫 번째 발화자(주인공)는 오른쪽, 나머지는 왼쪽
                   const isProtagonist = isScenarioMode && turn.speakerId === firstSpeakerId;
-                  // Director Mode 위치 편집이 우선, 없으면 V129.0 자동 배치
+                  // 🎬 V132.9: Director Mode 위치 우선순위: 현재 편집 > 저장된 위치 > 자동 배치
+                  const savedPosition = turn.speakerPosition;
                   const isRightAligned = editedPosition 
                     ? editedPosition === 'right' 
-                    : isProtagonist;
+                    : savedPosition 
+                      ? savedPosition === 'right'
+                      : isProtagonist;
                   
                   const charColor = isScenarioMode 
                     ? getScenarioPastelColor(effectiveLabel) 
@@ -10767,14 +10784,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             ? 'px-6 py-4 text-sm text-slate-300 bg-slate-800/60 border border-slate-700 rounded-lg'
                             : 'px-6 py-3 text-sm text-slate-400 italic opacity-70 w-full'
                         } ${isSceneBoxDeleted ? 'line-through border-red-500/50' : ''}`}>
-                          {/* 🎬 V132.0 + V132.2: Director Mode - Scene 박스 편집 */}
-                          {/* V132.2: controlled textarea로 변경하여 편집 내용 즉시 반영 */}
+                          {/* 🎬 V132.9: Director Mode - Scene 박스 편집 (초기 높이 유지 + auto-resize) */}
                           {isDirectorMode ? (
                             <div className="relative">
                               <textarea
+                                ref={(el) => {
+                                  if (el) {
+                                    el.style.height = 'auto';
+                                    el.style.height = `${Math.max(el.scrollHeight, 60)}px`;
+                                  }
+                                }}
                                 value={sceneBoxContent}
                                 onChange={(e) => {
                                   updateDirectorEdit(watchMessageId, { content: e.target.value });
+                                  e.target.style.height = 'auto';
+                                  e.target.style.height = `${e.target.scrollHeight}px`;
                                 }}
                                 onBlur={(e) => {
                                   const newValue = e.target.value.trim();
@@ -10782,7 +10806,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     updateDirectorEdit(watchMessageId, { content: newValue });
                                   }
                                 }}
-                                className="w-full min-h-[60px] bg-slate-900/50 border border-slate-600 rounded px-3 py-2 text-sm text-slate-300 resize-y focus:outline-none focus:border-blue-500"
+                                className="w-full bg-slate-900/50 border border-slate-600 rounded px-3 py-2 text-sm text-slate-300 resize-none focus:outline-none focus:border-blue-500"
+                                style={{ overflow: 'hidden' }}
                                 placeholder="Scene 내용을 입력하세요..."
                                 data-testid={`textarea-scene-box-${idx}`}
                               />
@@ -10948,15 +10973,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   borderColor: charColor.border
                                 }}
                               >
-                                {/* 🎬 V132.0 + V132.2: Director Mode - 말풍선 내용 편집 */}
-                                {/* V132.2: controlled textarea로 변경하여 편집 내용 즉시 반영 */}
+                                {/* 🎬 V132.9: Director Mode - 말풍선 내용 편집 (초기 높이 유지 + auto-resize) */}
                                 {isDirectorMode ? (
                                   <textarea
+                                    ref={(el) => {
+                                      if (el) {
+                                        el.style.height = 'auto';
+                                        el.style.height = `${Math.max(el.scrollHeight, 60)}px`;
+                                      }
+                                    }}
                                     value={directorEditedMessages[watchMessageId]?.content ?? turn.text}
                                     onChange={(e) => {
                                       updateDirectorEdit(watchMessageId, { content: e.target.value });
+                                      e.target.style.height = 'auto';
+                                      e.target.style.height = `${e.target.scrollHeight}px`;
                                     }}
-                                    className="w-full min-h-[60px] bg-transparent border-none resize-y focus:outline-none text-slate-100 text-[16px] leading-[1.6]"
+                                    className="w-full bg-transparent border-none resize-none focus:outline-none text-slate-100 text-[16px] leading-[1.6]"
+                                    style={{ overflow: 'hidden' }}
                                     placeholder="대사 내용을 입력하세요..."
                                     data-testid={`textarea-bubble-content-${idx}`}
                                   />
