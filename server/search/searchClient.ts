@@ -8831,32 +8831,47 @@ ${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
 
 💡 **핵심: 독자가 "단순한 대화가 아닌 진짜 소설을 읽고 있다"고 느끼게 하라!**
 
-🏷️ **[V135.0 FORMAT UNIFICATION ENGINE - 형식 통일]**
+📚 **[V136.0 WEB NOVEL FORMAT ENGINE - 웹소설 포맷]**
 ═══════════════════════════════════════════════════════════════════════════════
 
-【1. Speaker Label Enforcement (화자 식별 강제)】
-🔴 모든 대화 턴은 반드시 **[화자 이름]:** 형식으로 시작!
-🔴 화자 이름 없이 괄호()나 지문으로만 시작하는 '유령 대사' 전면 금지!
-✅ 유진: "오빠, 오늘 뭐 해?"
-❌ (유진이 장난스레 웃으며) "오빠, 오늘 뭐 해?"
+【핵심 원칙】
+🎯 지문 = 설명 / 대사 = 행동
+🎯 지문이 길어지면 대사로 끊어 속도감 확보!
 
-【2. Parentheses Purge (괄호 정화)】
-🔴 (당황), (진지) 같은 감정 태그 괄호 금지!
-🔴 감정은 서술문으로 자연스럽게 표현!
-✅ 정국: "뭐...뭐라고?" 정국은 당황한 기색을 감추지 못했다.
-❌ 정국: (당황) "뭐...뭐라고?"
+【1. 분리형 배치 (SEPARATION LAYOUT)】
+🔴 대사와 지문을 각각 **다른 줄**에 배치!
+🔴 대사 전후로 **줄바꿈**하여 시각적 여백 확보!
 
-【3. Visual Consistency (V133.0 Sync)】
-🔴 전반부와 후반부 형식 일관성 유지!
-🔴 대사는 항상 **큰따옴표(" ")**, 속마음은 **작은따옴표(' ')**!
-🔴 화자 이름은 **고유 컬러**로 렌더링 (화자별 색상 구분)!
-🔴 서술/지문은 **연한 색상 이탤릭체**로 표현!
+✅ 올바른 예시:
+그는 고개를 돌려 창밖을 바라보았다.
 
-【4. Internal Monologue Standard】
-✅ '이게 진심이라면 어쩌지...' 유진은 가슴이 뛰었다.
-❌ (이게 진심이라면 어쩌지...) 유진은 가슴이 뛰었다.
+"오늘도 비가 오네. 이 비가 그치면 우리도 헤어질 시간이겠지."
 
-⚠️ **V135.0 위반 시 시나리오 품질 실패 처리!**
+그녀는 말없이 고개를 끄덕였다.
+
+❌ 잘못된 예시:
+정국: "오늘도 비가 오네."  ← 이름표 금지!
+
+【2. 화자 식별 3가지 기술】
+🔴 "이름:" 형식 금지! 대신:
+
+**기술 1: 지문에 주어 명시**
+민수가 미간을 찌푸렸다.
+"그건 말이 안 되잖아."
+
+**기술 2: 대사 속 호칭**
+"지현 씨, 어제 그 자료 정리됐나요?"
+
+**기술 3: 캐릭터 고유 행동**
+그녀가 창가에 기대어 한숨을 내쉬었다.
+"왜 이렇게 복잡한 거야..."
+
+【3. 스타일 가이드】
+📝 지문: 2~3줄, 따옴표 없이, 압축적 묘사
+💬 대사: 큰따옴표(""), 구어체, 서사 중심
+💭 내적 독백: 작은따옴표(''), 예: '이게 진심이라면...'
+
+⚠️ **V136.0 위반 시 시나리오 품질 실패!**
 ═══════════════════════════════════════════════════════════════════════════════`
         : `\n📖 **[V134.0 LITERARY CONTENT ENGINE - Web Novel Literary Depth]**
 ═══════════════════════════════════════════════════════════════════════════════
@@ -8896,32 +8911,47 @@ ${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
 
 💡 **Core: Make readers feel they're reading a real NOVEL, not just dialogue!**
 
-🏷️ **[V135.0 FORMAT UNIFICATION ENGINE]**
+📚 **[V136.0 WEB NOVEL FORMAT ENGINE]**
 ═══════════════════════════════════════════════════════════════════════════════
 
-【1. Speaker Label Enforcement】
-🔴 Every dialogue turn MUST start with **[Speaker Name]:** format!
-🔴 FORBID 'ghost dialogue' starting with only parentheses or stage direction!
-✅ Yujin: "Oppa, what are you doing today?"
-❌ (Yujin smiles playfully) "Oppa, what are you doing today?"
+【Core Principle】
+🎯 Narration = Description / Dialogue = Action
+🎯 When narration gets long, break with dialogue for pacing!
 
-【2. Parentheses Purge】
-🔴 FORBID emotion tags like (confused), (serious)!
-🔴 Express emotions through narrative sentences!
-✅ Jungkook: "Wh...what?" He couldn't hide his confusion.
-❌ Jungkook: (confused) "Wh...what?"
+【1. SEPARATION LAYOUT】
+🔴 Place dialogue and narration on **separate lines**!
+🔴 Add **line breaks** before/after dialogue for visual spacing!
 
-【3. Visual Consistency (V133.0 Sync)】
-🔴 Maintain format consistency throughout!
-🔴 Dialogue uses **double quotes (" ")**, thoughts use **single quotes (' ')**!
-🔴 Speaker names rendered in **unique colors** (color per speaker)!
-🔴 Narration/stage directions in **lighter italic** style!
+✅ Correct:
+He turned and looked out the window. The rain had begun to fall.
 
-【4. Internal Monologue Standard】
-✅ 'What if this is actually serious...' Yujin's heart raced.
-❌ (What if this is actually serious...) Yujin's heart raced.
+"It's raining again today. When this rain stops, it'll be time for us to part."
 
-⚠️ **V135.0 violation = scenario quality failure!**
+She nodded silently at his words.
+
+❌ Wrong:
+Jungkook: "It's raining again."  ← No name labels!
+
+【2. 3 Speaker Identification Techniques】
+🔴 NO "Name:" format! Instead use:
+
+**Technique 1: Subject in Narration**
+Minsu furrowed his brow.
+"That doesn't make any sense."
+
+**Technique 2: Names in Dialogue**
+"Jihyun, did you finish that report from yesterday?"
+
+**Technique 3: Character-Specific Actions**
+She leaned against the window and sighed.
+"Why is this so complicated..."
+
+【3. Style Guide】
+📝 Narration: 2-3 lines, no quotes, compressed description
+💬 Dialogue: Double quotes (""), colloquial, narrative-focused
+💭 Internal Monologue: Single quotes (''), e.g., 'What if this is serious...'
+
+⚠️ **V136.0 violation = scenario quality failure!**
 ═══════════════════════════════════════════════════════════════════════════════`)
       : '';
       
