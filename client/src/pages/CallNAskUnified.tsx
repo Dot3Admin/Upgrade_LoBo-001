@@ -7280,7 +7280,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       !m.agentName.includes('METADATA')
     ).length;
     generationStartAiMessageCountRef.current = currentAiCount;
-    setGenerationProgress({ current: 0, total: 12 });
+    // 🎬 V131.0: 시나리오 모드에서는 사용자 선택 턴 수 사용
+    setGenerationProgress({ current: 0, total: selectedGenre ? scenarioTargetTurns : 12 });
     
     // 🎯 Step 204 v13: 새 질문 전송 시 스크롤 상태 리셋
     userHasScrolledUpRef.current = false;
@@ -11120,7 +11121,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               <div className="flex items-center gap-2 px-3 py-1 bg-slate-800/60 border border-slate-700 rounded-full text-xs">
                 <span className="text-purple-400 font-medium">Scene {currentSceneNumber}</span>
                 <div className="w-px h-3 bg-slate-600" />
-                <span className="text-slate-400">{turnsInCurrentScene}/{SCENE_TURN_THRESHOLD} turns</span>
+                <span className="text-slate-400">{turnsInCurrentScene}/{selectedGenre ? scenarioTargetTurns : SCENE_TURN_THRESHOLD} turns</span>
                 {turnsInCurrentScene >= SCENE_TURN_THRESHOLD - 2 && !isGeneratingSceneSummary && (
                   <span className="text-amber-400 animate-pulse">곧 전환</span>
                 )}
