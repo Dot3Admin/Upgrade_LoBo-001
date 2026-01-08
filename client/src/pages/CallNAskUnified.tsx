@@ -10537,7 +10537,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             
             {/* 🎬 V59.0: Watch Mode 턴 렌더링 - VERDICT 메시지와 완전히 동일한 CSS/컴포넌트 공유 */}
             {/* 🎬 V128.0: 시나리오 모드에서 메신저 스타일 간격 조정 */}
-            {watchModeTurns.length > 0 && (
+            {/* 🎬 V129.0: 첫 번째 발화자를 주인공으로 판별 */}
+            {watchModeTurns.length > 0 && (() => {
+              // 🎬 V129.0: 첫 번째 발화자(주인공) 판별 - 시나리오 모드에서만
+              const firstSpeakerId = watchModeTurns.find(t => t.speakerId)?.speakerId || '';
+              
+              return (
               <div className={selectedGenre ? "space-y-4" : "space-y-3"} data-testid="watch-mode-turns">
                 {watchModeTurns.map((turn, idx) => {
                   // 🎬 V94.8: Watch Mode 임시 메시지 ID (음수 + idx 기반으로 각 메시지 고유 ID)
@@ -10557,6 +10562,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   
                   // 🎬 V128.0: 시나리오 모드 판별 및 파스텔 색상 사용
                   const isScenarioMode = !!selectedGenre;
+                  
+                  // 🎬 V129.0: 첫 번째 발화자(주인공)는 오른쪽, 나머지는 왼쪽
+                  const isProtagonist = isScenarioMode && turn.speakerId === firstSpeakerId;
+                  // Director Mode 위치 편집이 우선, 없으면 V129.0 자동 배치
+                  const isRightAligned = editedPosition 
+                    ? editedPosition === 'right' 
+                    : isProtagonist;
+                  
                   const charColor = isScenarioMode 
                     ? getScenarioPastelColor(effectiveLabel) 
                     : getCharacterColor(effectiveLabel);
@@ -10588,6 +10601,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   if (isScenarioMode) {
                     role = '';
                   }
+                  
+                  // 🎬 V129.0: Scene 타이틀 중앙 배치 검사 (--- Scene N --- 패턴)
+                  const isSceneTitle = /^---\s*Scene\s*\d+/i.test(turn.text.trim()) || 
+                                       /^【.*】$/.test(turn.text.trim()) ||
+                                       turn.text.trim().startsWith('---') && turn.text.trim().endsWith('---');
+                  
+                  // 🎬 V129.0: Scene 타이틀은 중앙 배치
+                  if (isScenarioMode && isSceneTitle) {
+                    return (
+                      <div key={`watch-${idx}-${watchMessageId}`} className="flex justify-center animate-fadeIn" data-testid={`watch-turn-${idx}`}>
+                        <div className="px-4 py-2 text-center text-slate-400 text-sm italic border-t border-b border-slate-700/50 max-w-[90%]">
+                          {turn.text}
+                        </div>
+                      </div>
+                    );
+                  }
                   // 🎯 V59.1: linkedReceiptIds를 fullCatalog에서 매칭하여 sources로 변환
                   const turnSources: SourceChunk[] = (turn.linkedReceiptIds || [])
                     .map(id => fullCatalog.find(c => c.id === id))
@@ -10606,22 +10635,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   }));
                   
                   return (
-                    <div key={`watch-${idx}-${watchMessageId}`} className={`flex ${editedPosition === 'right' ? 'justify-end' : 'justify-start'} animate-fadeIn`} data-testid={`watch-turn-${idx}`}>
-                      <div className="max-w-[95%] sm:max-w-[85%]">
-                        {/* 🎯 VERDICT와 완전히 동일한 구조 */}
-                        <div className="relative">
-                          {/* 🎯 아바타 - VERDICT와 동일한 CSS */}
-                          <div 
-                            className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
-                            style={{ backgroundColor: charColor.primary }}
-                          >
-                            {avatarInitial}
-                          </div>
+                    <div key={`watch-${idx}-${watchMessageId}`} className={`flex ${isScenarioMode && isRightAligned ? 'justify-end' : (editedPosition === 'right' ? 'justify-end' : 'justify-start')} animate-fadeIn`} data-testid={`watch-turn-${idx}`}>
+                      {/* 🎬 V129.0: 모바일 최적화 - 80% 너비 제한 */}
+                      <div className={isScenarioMode ? "max-w-[80%] sm:max-w-[75%]" : "max-w-[95%] sm:max-w-[85%]"}>
+                        {/* 🎯 V129.0: 좌우 정렬에 따른 레이아웃 변경 */}
+                        <div className={`relative ${isScenarioMode && isRightAligned ? 'flex flex-col items-end' : ''}`}>
+                          {/* 🎯 아바타 - 오른쪽 정렬 시 숨김 또는 오른쪽에 배치 */}
+                          {!(isScenarioMode && isRightAligned) && (
+                            <div 
+                              className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
+                              style={{ backgroundColor: charColor.primary }}
+                            >
+                              {avatarInitial}
+                            </div>
+                          )}
                           
-                          {/* 이름+역할 헤더와 말풍선 - VERDICT와 동일한 CSS (ml-12) */}
-                          <div className="ml-12 sm:ml-14">
-                            {/* 🎯 이름+역할 헤더 - VERDICT와 동일한 CSS */}
-                            <div className="flex items-baseline gap-2 mb-1 min-w-0">
+                          {/* 이름+역할 헤더와 말풍선 */}
+                          <div className={isScenarioMode && isRightAligned ? '' : 'ml-12 sm:ml-14'}>
+                            {/* 🎯 V129.0: 이름+역할 헤더 - 오른쪽 정렬 시 오른쪽에 표시하거나 생략 */}
+                            <div className={`flex items-baseline gap-2 mb-1 min-w-0 ${isScenarioMode && isRightAligned ? 'justify-end' : ''}`}>
                               {/* 🎬 V94.7: Director Mode - Watch Mode 메시지도 이름 편집 가능 */}
                               {isDirectorMode ? (
                                 <input
@@ -10696,12 +10728,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               )}
                             </div>
                             
-                            {/* 🎬 V128.0: 말풍선 - 시나리오 모드에서 메신저 스타일 적용 */}
+                            {/* 🎬 V128.0 + V129.0: 말풍선 - 좌우 정렬에 따른 꼬리 포함 메신저 스타일 */}
                             <div className="flex-1 relative group">
                               <div
-                                className={`px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100 ${
+                                className={`px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100 relative ${
                                   isScenarioMode 
-                                    ? 'rounded-[16px]' // 🎬 V128.0: 메신저 스타일 둥근 모서리
+                                    ? isRightAligned 
+                                      ? 'rounded-[16px] rounded-br-[4px]' // 🎬 V129.0: 오른쪽 말풍선 꼬리
+                                      : 'rounded-[16px] rounded-bl-[4px]' // 🎬 V129.0: 왼쪽 말풍선 꼬리
                                     : 'rounded-2xl'
                                 }`}
                                 style={{ 
@@ -10763,7 +10797,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   );
                 })}
               </div>
-            )}
+              );
+            })()}
             
             {/* 🎬 V59.1: Watch Mode 타이핑 인디케이터 - 펄스 효과 + 동시 타이핑 지원 */}
             {watchState === 'running' && typingState.visible && typingState.speakerLabels.length > 0 && (() => {
