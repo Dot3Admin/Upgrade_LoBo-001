@@ -500,83 +500,79 @@ const WebNovelContent = ({
   if (segments.length === 0) {
     segments.push({ type: 'narration', text: cleanedContent });
   }
-  
-  // 📖 V136.7: 색상 피커 상태 (컴포넌트 레벨)
-  const [showColorPicker, setShowColorPicker] = useState(false);
-  
-  // 📖 V136.12: contentEditable에서 텍스트 추출 - 구조 보존 + 줄바꿈 유지
-  // 각 div[data-type] 사이에 줄바꿈 두 개 추가하여 지문/대사 분리 보존
-  const extractTextFromHtml = (element: HTMLElement): string => {
-    const children = element.querySelectorAll('div[data-type]');
-    if (children.length > 0) {
-      // 구조화된 div들이 있는 경우 - 각 div의 텍스트를 줄바꿈으로 연결
-      const parts: string[] = [];
-      children.forEach((child) => {
-        const text = (child.textContent || '').trim();
-        if (text) {
-          parts.push(text);
-        }
-      });
-      return parts.join('\n\n'); // 문단 구분을 위해 줄바꿈 두 개
-    }
-    // div 구조가 없는 경우 (직접 텍스트 입력) - innerText 사용
-    return element.innerText || element.textContent || '';
-  };
 
-  // 📖 V136.8: 세그먼트를 HTML로 변환 (스타일 유지하면서 편집 가능)
-  const renderAsHtml = () => {
-    return segments.map((segment, idx) => {
-      if (segment.type === 'dialogue') {
-        return `<div data-type="dialogue" style="color: ${speakerColor};" class="${NOVEL_STYLE.webNovelDialogue}">${segment.text}</div>`;
-      } else {
-        return `<div data-type="narration" class="${NOVEL_STYLE.webNovelNarration}">${segment.text}</div>`;
-      }
-    }).join('');
-  };
-
-  // 📖 V136.8: 편집 모드일 때는 전체를 단일 contentEditable로 처리 (WYSIWYG)
+  // 📖 V136.13: 편집 모드 - 각 세그먼트별로 개별 편집 가능
+  // 대사에는 색상 피커 표시, 지문에는 표시하지 않음
   if (isEditable) {
     return (
-      <div className="space-y-2 relative">
-        {/* 색상 피커 - 포커스 시 표시 */}
-        {showColorPicker && (
-          <div className="absolute -top-8 left-0 flex gap-1 z-10 bg-slate-900/90 rounded-lg px-2 py-1 shadow-lg">
-            {colorPalette.map((color) => (
-              <button
-                key={color}
-                type="button"
-                onClick={() => {
-                  onDialogueColorChange?.(color);
+      <div className="space-y-2">
+        {segments.map((segment, idx) => {
+          if (segment.type === 'dialogue') {
+            // 대사: 색상 피커 + 편집 가능
+            return (
+              <div key={idx} className="relative group">
+                {/* 대사 색상 피커 - 호버 시 표시 */}
+                <div className="absolute -top-7 left-0 hidden group-focus-within:flex gap-1 z-10 bg-slate-900/90 rounded-lg px-2 py-1 shadow-lg">
+                  {colorPalette.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault(); // blur 방지
+                        onDialogueColorChange?.(color);
+                      }}
+                      className={`w-4 h-4 rounded-full border-2 transition-all ${
+                        speakerColor === color 
+                          ? 'border-white scale-110' 
+                          : 'border-transparent hover:border-slate-400'
+                      }`}
+                      style={{ backgroundColor: color }}
+                      data-testid={`inline-color-${messageId}-${idx}-${color}`}
+                    />
+                  ))}
+                </div>
+                <div
+                  contentEditable
+                  suppressContentEditableWarning
+                  onBlur={(e) => {
+                    const newText = e.currentTarget.textContent || '';
+                    // 전체 content 재구성
+                    const newSegments = [...segments];
+                    newSegments[idx] = { ...segment, text: newText };
+                    const newContent = newSegments.map(s => s.text).join('\n\n');
+                    onContentChange?.(newContent);
+                  }}
+                  className={`${NOVEL_STYLE.webNovelDialogue} ${NOVEL_STYLE.editable}`}
+                  style={{ color: speakerColor }}
+                  data-testid={`editable-dialogue-${messageId}-${idx}`}
+                >
+                  {segment.text}
+                </div>
+              </div>
+            );
+          } else {
+            // 지문: 색상 피커 없이 편집만 가능
+            return (
+              <div
+                key={idx}
+                contentEditable
+                suppressContentEditableWarning
+                onBlur={(e) => {
+                  const newText = e.currentTarget.textContent || '';
+                  // 전체 content 재구성
+                  const newSegments = [...segments];
+                  newSegments[idx] = { ...segment, text: newText };
+                  const newContent = newSegments.map(s => s.text).join('\n\n');
+                  onContentChange?.(newContent);
                 }}
-                className={`w-5 h-5 rounded-full border-2 transition-all ${
-                  speakerColor === color 
-                    ? 'border-white scale-110' 
-                    : 'border-transparent hover:border-slate-400'
-                }`}
-                style={{ backgroundColor: color }}
-                data-testid={`inline-color-${messageId}-${color}`}
-              />
-            ))}
-          </div>
-        )}
-        {/* 전체 콘텐츠 영역 - 단일 contentEditable */}
-        <div
-          contentEditable
-          suppressContentEditableWarning
-          onFocus={() => setShowColorPicker(true)}
-          onBlur={(e) => {
-            const newContent = extractTextFromHtml(e.currentTarget);
-            // 📖 V136.9: 정규화된 비교 - 공백/줄바꿈 차이로 인한 불필요한 저장 방지
-            const normalizeText = (text: string) => text.replace(/\s+/g, ' ').trim();
-            if (normalizeText(newContent) !== normalizeText(content)) {
-              onContentChange?.(newContent);
-            }
-            setTimeout(() => setShowColorPicker(false), 200);
-          }}
-          className="focus:outline-none cursor-text space-y-2"
-          data-testid={`editable-webnovel-${messageId}`}
-          dangerouslySetInnerHTML={{ __html: renderAsHtml() }}
-        />
+                className={`${NOVEL_STYLE.webNovelNarration} ${NOVEL_STYLE.editable}`}
+                data-testid={`editable-narration-${messageId}-${idx}`}
+              >
+                {segment.text}
+              </div>
+            );
+          }
+        })}
       </div>
     );
   }
