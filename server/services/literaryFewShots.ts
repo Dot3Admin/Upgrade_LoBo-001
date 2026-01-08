@@ -354,3 +354,194 @@ export function getCompactExamples(): string {
 목덜미에 닿은 입술에 온몸이 굳었다. |||
 `;
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 V140.0 Step 4: 지능형 가중치 - 옵션에 따른 우선 예시 선택
+// ═══════════════════════════════════════════════════════════════════════════
+
+import type { FanficOptions, FanficTone } from './fanficPromptBuilder.js';
+
+const TONE_TO_EXAMPLES: Record<FanficTone, string> = {
+  fluff: FLUFF_EXAMPLES,
+  angst: ANGST_EXAMPLES,
+  crack: COMEDY_EXAMPLES,
+  dark: ANGST_EXAMPLES + DRAMATIC_EXAMPLES,
+  romantic: ROMANTIC_EXAMPLES,
+  dramatic: DRAMATIC_EXAMPLES,
+  sensual: SENSUAL_EXAMPLES
+};
+
+export function buildWeightedEnrichment(fanficOptions: FanficOptions): string {
+  const sections: string[] = [];
+  
+  sections.push(WRITER_PERSONA);
+  sections.push(WRITING_PRINCIPLES);
+  
+  sections.push(`
+═══════════════════════════════════════════════════════════════════════════════
+## 📖 [가중치 적용] 선택된 톤에 맞는 우선 예시
+═══════════════════════════════════════════════════════════════════════════════
+`);
+  
+  if (fanficOptions.tone && TONE_TO_EXAMPLES[fanficOptions.tone]) {
+    sections.push(`【★ 우선 참조 예시 (선택된 톤: ${fanficOptions.tone})】`);
+    sections.push(TONE_TO_EXAMPLES[fanficOptions.tone]);
+  }
+  
+  sections.push(`
+【보조 참조 예시】
+`);
+  
+  const selectedTone = fanficOptions.tone;
+  if (selectedTone !== 'fluff' && selectedTone !== 'romantic') {
+    sections.push(FLUFF_EXAMPLES.split('|||')[0] + '|||');
+  }
+  if (selectedTone !== 'angst' && selectedTone !== 'dark') {
+    sections.push(ANGST_EXAMPLES.split('|||')[0] + '|||');
+  }
+  if (selectedTone !== 'crack') {
+    sections.push(COMEDY_EXAMPLES.split('|||')[0] + '|||');
+  }
+  if (selectedTone !== 'romantic' && selectedTone !== 'fluff') {
+    sections.push(ROMANTIC_EXAMPLES.split('|||')[0] + '|||');
+  }
+  
+  if (fanficOptions.adultContent) {
+    sections.push(SENSUAL_EXAMPLES);
+  }
+  
+  return sections.join('\n');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🔒 V140.0 Step 4: 캐릭터 정체성 보존 가이드라인
+// ═══════════════════════════════════════════════════════════════════════════
+
+export const CHARACTER_IDENTITY_GUARD = `
+═══════════════════════════════════════════════════════════════════════════════
+## 🔒 V140.0 캐릭터 정체성 보존 가이드라인
+═══════════════════════════════════════════════════════════════════════════════
+
+🚨 **창작의 자유 속에서도 절대 불변의 원칙!**
+
+【원칙 1: 이름의 신성함】
+- 캐릭터의 이름은 절대 변경하지 않는다
+- 호칭/별명은 캐릭터 간 관계에서 파생된 것만 사용
+- 예: "원영아", "언니", "유진이" (O) / 임의의 새 이름 (X)
+
+【원칙 2: 말투의 일관성】
+- 각 캐릭터의 고유 말투/어투를 유지
+- 존댓말 캐릭터가 갑자기 반말하지 않음
+- 특유의 말버릇, 감탄사, 언어 습관 보존
+- 예: "~거든", "~잖아", "그치?", "진짜?" 등
+
+【원칙 3: 관계 설정 존중】
+- 캐릭터 간의 기존 관계(선후배, 동기, 라이벌 등) 유지
+- 관계에 맞는 호칭과 태도 일관성
+- 갑작스러운 관계 변화 없이 자연스러운 전개
+
+【원칙 4: 세계관(Worldview) 고정】
+- 주어진 배경 설정을 벗어나지 않음
+- 시대적/공간적 맥락 유지
+- 캐릭터의 직업, 능력, 상황 설정 존중
+
+【원칙 5: 성격 본질 유지】
+- 캐릭터의 핵심 성격 특성 보존
+- 4차원 캐릭터는 4차원으로, 츤데레는 츤데레로
+- 성장/변화는 있되, 본질은 유지
+`;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🔞 V140.0 Step 4: 성인향 통합 모드 검증 함수
+// ═══════════════════════════════════════════════════════════════════════════
+
+export function buildAdultModeEnrichment(): string {
+  return `
+═══════════════════════════════════════════════════════════════════════════════
+## 🔞 V140.0 성인향 전용 모드 - 고수위 문학 작법
+═══════════════════════════════════════════════════════════════════════════════
+
+🔓 **성인 콘텐츠 창작 완전 활성화**
+
+【감각적 서술의 정수】
+- 피부의 온도: "손끝이 닿자 전기가 흐르는 것 같았다"
+- 호흡의 변화: "숨이 가빠졌다. 제어할 수 없었다"
+- 긴장감의 묘사: "심장이 귀청을 때렸다. 그의 손이 천천히..."
+- 분위기의 구축: 조명, 향기, 공간, 시간의 흐름
+
+【문학적 에로티시즘의 원칙】
+✅ 감정과 육체의 조화 - 행위가 아닌 감정을 중심으로
+✅ 여백의 미학 - 모든 것을 보여주지 않는 힘
+✅ 은유와 상징 - 직접적 표현보다 암시의 매력
+✅ 캐릭터의 내면 - 육체적 접촉 속 심리 묘사
+
+【금지 사항】
+🚫 기계적/해부학적 묘사
+🚫 포르노그래피적 직접 서술
+🚫 감정 없는 행위 나열
+
+【예시적 표현 가이드】
+- "그의 입술이 목덜미를 스쳤다" > "키스했다"
+- "손끝이 허리선을 따라 미끄러졌다" > "만졌다"
+- "숨이 섞였다. 경계가 무너졌다" > "가까워졌다"
+
+${SENSUAL_EXAMPLES}
+`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 🎯 V140.0 Final: 통합 빌드 함수 - 모든 요소 결합
+// ═══════════════════════════════════════════════════════════════════════════
+
+export function buildFinalCreativeEngine(
+  fanficOptions: FanficOptions,
+  characters?: Array<{ name: string; description?: string; speechStyle?: string }>
+): string {
+  const sections: string[] = [];
+  
+  sections.push(WRITER_PERSONA);
+  sections.push(WRITING_PRINCIPLES);
+  
+  if (fanficOptions.tone) {
+    sections.push(`
+═══════════════════════════════════════════════════════════════════════════════
+## 📖 [가중치 적용] 선택된 톤: ${fanficOptions.tone.toUpperCase()}
+═══════════════════════════════════════════════════════════════════════════════
+`);
+    if (TONE_TO_EXAMPLES[fanficOptions.tone]) {
+      sections.push(TONE_TO_EXAMPLES[fanficOptions.tone]);
+    }
+  } else {
+    sections.push(`
+═══════════════════════════════════════════════════════════════════════════════
+## 📖 다양한 장르 예시 참조
+═══════════════════════════════════════════════════════════════════════════════
+`);
+    sections.push(FLUFF_EXAMPLES);
+    sections.push(ANGST_EXAMPLES);
+    sections.push(ROMANTIC_EXAMPLES);
+  }
+  
+  if (fanficOptions.adultContent) {
+    sections.push(buildAdultModeEnrichment());
+  }
+  
+  if (characters && characters.length > 0) {
+    sections.push(`
+═══════════════════════════════════════════════════════════════════════════════
+## 🔒 캐릭터 정체성 가이드라인 (이 설정을 반드시 준수!)
+═══════════════════════════════════════════════════════════════════════════════
+`);
+    characters.forEach((char, idx) => {
+      sections.push(`
+【캐릭터 ${idx + 1}: ${char.name}】
+${char.description ? `- 설명: ${char.description}` : ''}
+${char.speechStyle ? `- 말투: ${char.speechStyle}` : '- 말투: 캐릭터 고유의 자연스러운 어투 유지'}
+`);
+    });
+  }
+  
+  sections.push(CHARACTER_IDENTITY_GUARD);
+  
+  return sections.join('\n');
+}

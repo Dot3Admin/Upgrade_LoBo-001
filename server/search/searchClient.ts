@@ -41,7 +41,14 @@ import { storage } from '../storage.js';
 import { enforcePingPongTurns } from '../utils/v49PingPongGuard.js';
 import PQueue from 'p-queue';
 import { buildFanficPrompt, type FanficOptions } from '../services/fanficPromptBuilder.js';
-import { buildLiteraryEnrichment, getCompactExamples, WRITER_PERSONA, WRITING_PRINCIPLES } from '../services/literaryFewShots.js';
+import { 
+  buildLiteraryEnrichment, 
+  buildFinalCreativeEngine, 
+  buildAdultModeEnrichment,
+  CHARACTER_IDENTITY_GUARD,
+  WRITER_PERSONA, 
+  WRITING_PRINCIPLES 
+} from '../services/literaryFewShots.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 🏓 V49.0 + V89.5: SUMMON "SNL 핑퐁 배틀" - Attack-Logic-Chain
@@ -8109,23 +8116,35 @@ export async function generateDebateScenario(
   const fanficOptions: FanficOptions = options?.scenarioContext?.fanficOptions || {};
   const dynamicFanficPrompt = isCreativeGenreGlobal ? buildFanficPrompt(fanficOptions) : '';
   
-  // 📖 V140.0 Step 3: Literary Enrichment - 고퀄리티 Few-shot 예시 생성
-  const literaryEnrichment = isCreativeGenreGlobal ? buildLiteraryEnrichment({
-    includeFluff: true,
-    includeAngst: true,
-    includeComedy: true,
-    includeRomantic: true,
-    includeSensual: fanficOptions.adultContent === true,
-    includeDramatic: true
-  }) : '';
+  // 📖 V140.0 Step 4: Final Creative Engine - 지능형 가중치 + 캐릭터 정체성 보존
+  const scenarioCharacters = options?.scenarioContext?.characters || [];
+  const literaryEnrichment = isCreativeGenreGlobal ? buildFinalCreativeEngine(
+    fanficOptions,
+    scenarioCharacters.map((c: any) => ({
+      name: c.name || c.realName || '',
+      description: c.description || c.role || '',
+      speechStyle: c.speechStyle || ''
+    }))
+  ) : '';
   
   if (isSummonScenario) {
     console.log(`[🎬 V131.0] SUMMON 시나리오 모드 감지 → ${targetTurnCount}턴 적용 (사용자 지정: ${options?.forceMaxTurns || '없음'})`);
     if (isCreativeGenreGlobal) {
       console.log(`[📖 V136.0] 웹소설 포맷 엔진 활성화 (장르: ${scenarioGenre})`);
-      if (Object.keys(fanficOptions).length > 0) {
-        console.log(`[📖 V140.0] 5-Tier 팬픽 옵션 적용:`, fanficOptions);
-      }
+      
+      // 📖 V140.0 Step 4: 옵션 동기화 검증 로그
+      console.log(`[📖 V140.0 SYNC] ═══════════════════════════════════════════`);
+      console.log(`[📖 V140.0 SYNC] 5-Tier 옵션 수신 확인:`);
+      console.log(`[📖 V140.0 SYNC] - Tone: ${fanficOptions.tone || '(미선택)'}`);
+      console.log(`[📖 V140.0 SYNC] - Style: ${fanficOptions.style || '(미선택)'}`);
+      console.log(`[📖 V140.0 SYNC] - Plot: ${fanficOptions.plot || '(미선택)'}`);
+      console.log(`[📖 V140.0 SYNC] - Genre: ${fanficOptions.genre || '(미선택)'}`);
+      console.log(`[📖 V140.0 SYNC] - Trope: ${fanficOptions.trope || '(미선택)'}`);
+      console.log(`[📖 V140.0 SYNC] - Adult(19+): ${fanficOptions.adultContent ? '✅ 활성화' : '❌ 비활성화'}`);
+      console.log(`[📖 V140.0 SYNC] - 캐릭터 수: ${scenarioCharacters.length}명`);
+      console.log(`[📖 V140.0 SYNC] - 동적 프롬프트 길이: ${dynamicFanficPrompt.length}자`);
+      console.log(`[📖 V140.0 SYNC] - 문학 강화 길이: ${literaryEnrichment.length}자`);
+      console.log(`[📖 V140.0 SYNC] ═══════════════════════════════════════════`);
     }
   }
   
