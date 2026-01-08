@@ -383,8 +383,8 @@ const NOVEL_STYLE = {
   // 씬 타이틀: SCENE N (볼드 중앙)
   sceneHeader: 'text-center mb-6',
   sceneTitle: 'text-lg font-bold text-slate-100 tracking-widest mb-4',
-  // 씬 메타 박스: [TIME]/[LOCATION] + 줄거리 (반투명 배경)
-  sceneMeta: 'bg-slate-900/60 border border-slate-700/50 rounded-lg px-5 py-4 mb-4 text-center',
+  // 씬 메타 박스: [TIME]/[LOCATION] + 줄거리 (반투명 배경 - 다크 페이퍼 테마)
+  sceneMeta: 'bg-[#0a1929]/80 border border-slate-700/50 rounded-lg px-5 py-4 mb-4 text-center',
   sceneMetaTag: 'text-cyan-400 font-medium',
   sceneMetaText: 'text-slate-300 text-sm leading-relaxed',
   sceneMetaSummary: 'text-slate-500 text-xs mt-2 leading-relaxed italic',
@@ -2965,6 +2965,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [characterInputChips, setCharacterInputChips] = useState<string[]>([]); // 캐릭터 칩 목록
   const [characterInputValue, setCharacterInputValue] = useState(''); // 현재 입력 중인 캐릭터
   const [showScenarioSettings, setShowScenarioSettings] = useState(false); // 상세 설정 아코디언 표시
+  
+  // 📖 V133.0: 웹소설 전용 UI 플래그 - 시나리오 모드 + CHAT/Watch/Director 뷰에서 활성화
+  const isNovelMode = !!selectedGenre && viewMode !== 'HOME';
   
   // 🎬 V119.0: Scene 1 즉시 인덱싱 - 시나리오 시작 시 sceneHistory[0] 자동 생성
   useEffect(() => {
