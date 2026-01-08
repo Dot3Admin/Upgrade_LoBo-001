@@ -10371,17 +10371,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       contentEditable
                                       suppressContentEditableWarning
                                       onBlur={(e) => {
-                                        // 🎬 V134.7: 디버그 로깅 - 브라우저가 삽입하는 태그 확인
-                                        const rawHtml = e.currentTarget.innerHTML;
-                                        console.log('[🎬 DEBUG] onBlur innerHTML:', rawHtml);
-                                        console.log('[🎬 DEBUG] Has <br>:', rawHtml.includes('<br'));
-                                        console.log('[🎬 DEBUG] Has <div>:', rawHtml.includes('<div'));
-                                        
-                                        // 🎬 V134.2: innerHTML에서 명시적 <br>만 줄바꿈으로 추출 (레이아웃 줄바꿈 무시)
+                                        // 🎬 V134.8: innerHTML에서 브라우저 삽입 태그 무시, Shift+Enter만 줄바꿈으로 처리
                                         const newContent = getTextFromContentEditable(e.currentTarget);
-                                        console.log('[🎬 DEBUG] Extracted content:', JSON.stringify(newContent));
-                                        console.log('[🎬 DEBUG] Has \\n:', newContent.includes('\n'));
-                                        
                                         updateDirectorEdit(message.id, { content: newContent });
                                       }}
                                       onKeyDown={(e) => {
