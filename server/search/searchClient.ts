@@ -41,6 +41,7 @@ import { storage } from '../storage.js';
 import { enforcePingPongTurns } from '../utils/v49PingPongGuard.js';
 import PQueue from 'p-queue';
 import { buildFanficPrompt, type FanficOptions } from '../services/fanficPromptBuilder.js';
+import { buildLiteraryEnrichment, getCompactExamples, WRITER_PERSONA, WRITING_PRINCIPLES } from '../services/literaryFewShots.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 🏓 V49.0 + V89.5: SUMMON "SNL 핑퐁 배틀" - Attack-Logic-Chain
@@ -8108,6 +8109,16 @@ export async function generateDebateScenario(
   const fanficOptions: FanficOptions = options?.scenarioContext?.fanficOptions || {};
   const dynamicFanficPrompt = isCreativeGenreGlobal ? buildFanficPrompt(fanficOptions) : '';
   
+  // 📖 V140.0 Step 3: Literary Enrichment - 고퀄리티 Few-shot 예시 생성
+  const literaryEnrichment = isCreativeGenreGlobal ? buildLiteraryEnrichment({
+    includeFluff: true,
+    includeAngst: true,
+    includeComedy: true,
+    includeRomantic: true,
+    includeSensual: fanficOptions.adultContent === true,
+    includeDramatic: true
+  }) : '';
+  
   if (isSummonScenario) {
     console.log(`[🎬 V131.0] SUMMON 시나리오 모드 감지 → ${targetTurnCount}턴 적용 (사용자 지정: ${options?.forceMaxTurns || '없음'})`);
     if (isCreativeGenreGlobal) {
@@ -9860,50 +9871,31 @@ ${isSummonScenario ? '캐릭터들이 교차하며' : '첫 응답은 **2명만!*
 ${isCreativeGenreGlobal ? `
 ${dynamicFanficPrompt}
 
+${literaryEnrichment}
+
 ═══════════════════════════════════════════════════════════════════════════════
-## 📖 V136.0 WEB NOVEL FORMAT ENGINE - 웹소설 스타일 출력
+## 📖 V140.0 WEB NOVEL FORMAT ENGINE - 베테랑 작가 출력
 ═══════════════════════════════════════════════════════════════════════════════
 
-🔴 **창작 장르(${scenarioGenre}) 전용 웹소설 포맷!**
+🔴 **창작 장르(${scenarioGenre}) 전용 - 문학적 웹소설 포맷!**
 
 **[핵심 원칙] "이름:" 라벨 절대 금지!**
 - ❌ 금지: "장원영: 오빠 뭐해?"
-- ❌ 금지: "[장원영] 오빠 뭐해?"
-- ✅ 올바른 포맷: 서술문에서 화자 식별 + 대사만 따옴표로
+- ✅ 올바른: 서술문에서 화자 식별 → 대사만 따옴표로
 
-**[V136.0 출력 형식]** - 각 턴을 아래처럼 출력하고 "|||"로 구분:
+**[V140.0 출력 형식]** - 각 턴을 아래처럼:
 
 [이름::아이콘::역할]
-서술문 (2-3문장, 화자의 행동/표정/심리 묘사로 화자 식별)
+서술문 (감각적 묘사, 심리, 배경의 은유 - Show Don't Tell!)
+'내적 독백은 작은따옴표로'
 "대사 내용" |||
 
-**[화자 식별 3가지 기술 - 반드시 적용!]**
-1. 서술문 주어로 식별: "원영이 눈을 반짝이며 다가왔다."
-2. 대사 내 이름 언급: "유진 언니 뭐해?"
-3. 캐릭터 고유 행동 태그: 원영=고개 갸웃, 유진=팔짱
-
-**[Few-Shot 예시 - 이 스타일로 생성!]**
-
-[장원영::🦊::protagonist]
-원영이 눈을 동그랗게 뜨고 손을 흔들었다.
-고개를 살짝 갸웃하며 말했다.
-"유진 언니! 나 배고파~" |||
-
-[안유진::🐿️::antagonist]
-유진이 팔짱을 끼고 한숨을 쉬었다.
-동생의 배고프다는 말에 피식 웃으며 대답했다.
-"또? 아까 라면 먹었잖아." |||
-
-[장원영::🦊::protagonist]
-볼을 부풀리며 억울한 표정을 지었다.
-"그건 간식이지 밥이 아니야!" |||
-
-**[V140.0 자유 창작 스타일]**
-- 서술과 대사 비율은 장면 흐름에 따라 자유롭게 조절
-- 긴장감 있는 장면 → 짧은 대사 연속 OK
-- 감정 묘사 장면 → 긴 서술 OK (최대 500자까지)
-- 구어체 대사: "~야", "~지", "~거든", "~잖아"
-- 서술문에서 화자 식별 권장 (강제 아님)
+**[창작 최우선 원칙]**
+✅ 감정을 '설명'하지 말고 '묘사'하라 (Show, Don't Tell)
+✅ 숫자/팩트/통계 완전 배제 - 서사와 감정에만 집중
+✅ 내적 독백은 반드시 작은따옴표('...')
+✅ 배경은 감정의 거울 - 비, 바람, 빛을 감정에 연결
+✅ 침묵과 여백의 힘을 활용
 
 ` : `
 **[PART 1: DIALOGUE]** - 🔴 V49.0${isSummonScenario ? ' + V131.0' : ''}: ${isSummonScenario ? '멀티 캐릭터' : '2명만'}! 최소 ${targetTurnCount}턴!
