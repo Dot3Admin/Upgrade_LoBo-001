@@ -343,6 +343,30 @@ const SCENARIO_PASTEL_COLORS = [
 const scenarioPastelColorCache: Record<string, typeof SCENARIO_PASTEL_COLORS[0]> = {};
 let scenarioPastelColorIndex = 0;
 
+// 🎬 V134.6: 통일된 말풍선 스타일 법칙 - 모든 메시지에 동일 적용
+// 핵심 원칙:
+// 1. 모든 말풍선은 동일한 폰트 크기, 줄 높이, 패딩 사용
+// 2. Director Mode 편집 시에도 완전히 동일한 스타일 적용 (줄바꿈 위치 동일)
+// 3. 같은 인물 = 같은 색상, 다른 인물 = 다른 색상
+// 4. 시나리오 모드: 말풍선 꼬리 + 80% 너비 제한
+const BUBBLE_STYLE = {
+  // 말풍선 컨테이너 공통 스타일
+  container: 'px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border',
+  // 말풍선 라운딩 (일반)
+  rounded: 'rounded-2xl',
+  // 말풍선 라운딩 (시나리오 모드 - 꼬리 포함)
+  roundedLeft: 'rounded-[16px] rounded-bl-[4px]',
+  roundedRight: 'rounded-[16px] rounded-br-[4px]',
+  // 말풍선 내용 텍스트 스타일 (핵심: 모든 모드에서 동일)
+  text: 'text-[16px] leading-[1.6] text-slate-100',
+  // Director Mode 편집 시 추가 스타일 (whitespace-pre-wrap 필수!)
+  editable: 'focus:outline-none cursor-text whitespace-pre-wrap min-h-[1.6em]',
+  // 너비 제한 (시나리오 모드)
+  maxWidthScenario: 'max-w-[80%] sm:max-w-[75%]',
+  // 너비 제한 (일반 모드)
+  maxWidthNormal: 'max-w-[95%] sm:max-w-[85%]',
+} as const;
+
 const getScenarioPastelColor = (characterName: string) => {
   if (scenarioPastelColorCache[characterName]) {
     return scenarioPastelColorCache[characterName];
@@ -10323,7 +10347,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 <div className="flex-1 relative group">
                                 <div
                                   data-bubble-id={message.id}
-                                  className={`rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100 ${
+                                  className={`${BUBBLE_STYLE.container} ${BUBBLE_STYLE.rounded} ${BUBBLE_STYLE.text} ${
                                     (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'opacity-30 line-through' : ''
                                   }`}
                                   style={{ 
@@ -10353,14 +10377,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                           }
                                         }
                                       }}
-                                      className="text-[16px] leading-[1.6] focus:outline-none focus:ring-1 focus:ring-amber-500/50 rounded min-h-[1.6em] text-slate-100 whitespace-pre-wrap"
+                                      className={`${BUBBLE_STYLE.text} ${BUBBLE_STYLE.editable}`}
                                       data-testid={`editable-message-content-${message.id}`}
                                       dangerouslySetInnerHTML={{ 
                                         __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
                                       }}
                                     />
                                   ) : (
-                                    <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
+                                    <div className={`${BUBBLE_STYLE.text} [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100`}>
                                       <CitationContent
                                         content={chunk}
                                         languageCode={countryConfig.languageCode}
@@ -11172,12 +11196,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             <div className={`flex-1 relative group ${isScenarioMode && isConsecutiveSameSpeaker ? 'mt-1' : ''}`}>
                               <div
                                 data-bubble-id={watchMessageId}
-                                className={`px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100 relative ${
+                                className={`${BUBBLE_STYLE.container} ${BUBBLE_STYLE.text} relative ${
                                   isScenarioMode 
                                     ? isRightAligned 
-                                      ? 'rounded-[16px] rounded-br-[4px]' // 🎬 V129.0: 오른쪽 말풍선 꼬리
-                                      : 'rounded-[16px] rounded-bl-[4px]' // 🎬 V129.0: 왼쪽 말풍선 꼬리
-                                    : 'rounded-2xl'
+                                      ? BUBBLE_STYLE.roundedRight
+                                      : BUBBLE_STYLE.roundedLeft
+                                    : BUBBLE_STYLE.rounded
                                 }`}
                                 style={{ 
                                   backgroundColor: charColor.light,
@@ -11206,7 +11230,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         }
                                       }
                                     }}
-                                    className="text-[16px] leading-[1.6] focus:outline-none focus:ring-1 focus:ring-amber-500/50 rounded min-h-[1.6em] text-slate-100 whitespace-pre-wrap"
+                                    className={`${BUBBLE_STYLE.text} ${BUBBLE_STYLE.editable}`}
                                     data-testid={`editable-bubble-content-${idx}`}
                                     dangerouslySetInnerHTML={{ 
                                       __html: textToSafeHtml(directorEditedMessages[watchMessageId]?.content ?? turn.text)
@@ -11214,7 +11238,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   />
                                 ) : (
                                   /* 🎬 V128.0: 시나리오 모드에서 citation/heart 숨김 */
-                                  <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
+                                  <div className={`${BUBBLE_STYLE.text} [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100`}>
                                     <CitationContent
                                       content={directorEditedMessages[watchMessageId]?.content ?? turn.text}
                                       languageCode={countryConfig.languageCode}
