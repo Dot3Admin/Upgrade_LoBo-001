@@ -422,11 +422,11 @@ const NOVEL_STYLE = {
 // 대사: 따옴표로 감싸진 텍스트 (강조 + 스피커 색상)
 const WebNovelContent = ({ content, speakerColor }: { content: string; speakerColor: string }) => {
   // 📖 V136.1: [name::icon::role] 메타데이터 스트리핑
-  // V136.2: 모든 위치에서 메타데이터 제거 (줄 시작뿐만 아니라 중간에도)
-  // 패턴: [이름::아이콘::역할] 또는 [Name::Icon::Role] 형식 제거
+  // V136.4: 대괄호 유무와 관계없이 메타데이터 제거
+  // 패턴: [이름::아이콘::역할] 또는 이름::아이콘::역할 (대괄호 없음) 형식 제거
   const cleanedContent = content
-    .replace(/\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*/g, '') // 3필드 형식 제거 (모든 위치)
-    .replace(/\[([^\[\]]+)::([^\[\]]+)\]\s*/g, '') // 2필드 형식도 제거 (폴백, 모든 위치)
+    .replace(/^\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, '') // 줄 시작의 메타데이터 제거 (대괄호 유무 무관)
+    .replace(/\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*/g, '') // 중간의 대괄호 있는 형식 제거
     .trim();
   
   // 줄바꿈으로 분리하여 각 줄 분석
@@ -11147,17 +11147,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   const isScenarioMode = !!selectedGenre;
                   
                   // 📖 V136.0: 웹소설 포맷 엔진 - fanfic/comedy 장르에서 화자 라벨 숨기고 서술+대사 분리 표시
-                  // V136.3: 웹소설 포맷 감지 개선 - 텍스트 구조 분석
-                  // 웹소설 포맷 특징: [metadata] 다음 줄에 서술문이 있고, 그 다음에 따옴표 대사
-                  // 토론 포맷 특징: [metadata] 직후 같은 줄에 대사가 붙음
+                  // V136.4: 웹소설 포맷 감지 개선 - 대괄호 유무와 관계없이 감지
+                  // 웹소설 포맷 특징: 서술문(주어가 화자) + 따옴표 대사 (분리 레이아웃)
+                  // 토론 포맷 특징: 메타데이터 + 대사가 한 줄에 붙어있음
                   const hasQuotedDialogue = /"[^"]+"|"[^"]+"|「[^」]+」/.test(turn.text);
                   const lines = turn.text.split('\n').filter(l => l.trim());
-                  // 웹소설 포맷: 3줄 이상 (메타데이터 + 서술문 + 대사) AND 첫 줄이 메타데이터만 있음
-                  const firstLineIsMetadataOnly = lines.length > 0 && /^\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*$/.test(lines[0]);
-                  const hasNarrationBeforeDialogue = lines.length >= 3 && firstLineIsMetadataOnly;
+                  // 메타데이터 패턴: [name::icon::role] 또는 name::icon::role (대괄호 없음)
+                  // 이모지 포함 지원: (?:[^\[\]]+) 대신 더 넓은 패턴 사용
+                  const metadataOnlyPattern = /^(?:\[)?([^:\[\]\n]+)::[^:\[\]\n]+::[^:\[\]\n]*(?:\])?\s*$/;
+                  const firstLineIsMetadataOnly = lines.length > 0 && metadataOnlyPattern.test(lines[0]);
+                  // 서술문 패턴: 한글/영어 주어로 시작하는 문장 (화자 이름 포함)
+                  const hasNarrationStyle = lines.length >= 2 && 
+                    !lines[0].startsWith('"') && 
+                    !lines[0].startsWith('"') &&
+                    (firstLineIsMetadataOnly || /^[가-힣A-Za-z]/.test(lines[0]));
                   const isWebNovelFormat = selectedGenre 
                     ? ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase())
-                    : (hasNarrationBeforeDialogue && hasQuotedDialogue);
+                    : (hasNarrationStyle && hasQuotedDialogue);
                   
                   // 🎬 V129.0: 첫 번째 발화자(주인공)는 오른쪽, 나머지는 왼쪽
                   const isProtagonist = isScenarioMode && turn.speakerId === firstSpeakerId;
