@@ -10538,13 +10538,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             {/* 🎬 V59.0: Watch Mode 턴 렌더링 - VERDICT 메시지와 완전히 동일한 CSS/컴포넌트 공유 */}
             {/* 🎬 V128.0: 시나리오 모드에서 메신저 스타일 간격 조정 */}
             {/* 🎬 V129.0: 첫 번째 발화자를 주인공으로 판별 */}
+            {/* 🎬 V130.0: 다인원 시나리오를 위한 지능형 단체 채팅 레이아웃 */}
             {watchModeTurns.length > 0 && (() => {
               // 🎬 V129.0: 첫 번째 발화자(주인공) 판별 - 시나리오 모드에서만
               const firstSpeakerId = watchModeTurns.find(t => t.speakerId)?.speakerId || '';
               
+              // 🎬 V130.0: 참여자 수 파악 (3인 이상 대화 감지)
+              const uniqueSpeakerIds = new Set(watchModeTurns.map(t => t.speakerId).filter(Boolean));
+              const isMultilateralConversation = uniqueSpeakerIds.size >= 3;
+              
               return (
               <div className={selectedGenre ? "space-y-4" : "space-y-3"} data-testid="watch-mode-turns">
                 {watchModeTurns.map((turn, idx) => {
+                  // 🎬 V130.0: 이전 발화자 확인 (연속 발화 감지)
+                  const prevTurn = idx > 0 ? watchModeTurns[idx - 1] : null;
+                  const isConsecutiveSameSpeaker = prevTurn && prevTurn.speakerId === turn.speakerId;
                   // 🎬 V94.8: Watch Mode 임시 메시지 ID (음수 + idx 기반으로 각 메시지 고유 ID)
                   const watchMessageId = -(idx + 1000);
                   
@@ -10607,11 +10615,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                        /^【.*】$/.test(turn.text.trim()) ||
                                        turn.text.trim().startsWith('---') && turn.text.trim().endsWith('---');
                   
-                  // 🎬 V129.0: Scene 타이틀은 중앙 배치
-                  if (isScenarioMode && isSceneTitle) {
+                  // 🎬 V130.0: 지문(Stage Direction) 감지 - 3인 이상 대화에서만 특별 처리
+                  // 지문 패턴: (지문 텍스트), *액션*, [배경 설명]
+                  const isStageDirection = isScenarioMode && isMultilateralConversation && (
+                    /^\(.*\)$/.test(turn.text.trim()) || // (지문)
+                    /^\*.*\*$/.test(turn.text.trim()) || // *액션*
+                    /^\[.*\]$/.test(turn.text.trim())    // [배경 설명]
+                  );
+                  
+                  // 🎬 V129.0 + V130.0: Scene 타이틀 또는 지문은 중앙 배치
+                  if (isScenarioMode && (isSceneTitle || isStageDirection)) {
                     return (
                       <div key={`watch-${idx}-${watchMessageId}`} className="flex justify-center animate-fadeIn" data-testid={`watch-turn-${idx}`}>
-                        <div className="px-4 py-2 text-center text-slate-400 text-sm italic border-t border-b border-slate-700/50 max-w-[90%]">
+                        <div className={`text-center text-slate-400 italic max-w-[95%] ${
+                          isSceneTitle 
+                            ? 'px-4 py-2 text-sm border-t border-b border-slate-700/50' 
+                            : 'px-6 py-3 text-sm opacity-70 w-full'
+                        }`}>
                           {turn.text}
                         </div>
                       </div>
@@ -10639,9 +10659,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       {/* 🎬 V129.0: 모바일 최적화 - 80% 너비 제한 */}
                       <div className={isScenarioMode ? "max-w-[80%] sm:max-w-[75%]" : "max-w-[95%] sm:max-w-[85%]"}>
                         {/* 🎯 V129.0: 좌우 정렬에 따른 레이아웃 변경 */}
+                        {/* 🎬 V130.0: 연속 발화 시 세로 길이 최적화 */}
                         <div className={`relative ${isScenarioMode && isRightAligned ? 'flex flex-col items-end' : ''}`}>
-                          {/* 🎯 아바타 - 오른쪽 정렬 시 숨김 또는 오른쪽에 배치 */}
-                          {!(isScenarioMode && isRightAligned) && (
+                          {/* 🎯 아바타 - 오른쪽 정렬 시 숨김, 연속 발화 시에도 숨김 */}
+                          {!(isScenarioMode && isRightAligned) && !(isScenarioMode && isConsecutiveSameSpeaker) && (
                             <div 
                               className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
                               style={{ backgroundColor: charColor.primary }}
@@ -10651,8 +10672,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           )}
                           
                           {/* 이름+역할 헤더와 말풍선 */}
+                          {/* 🎬 V130.0: 연속 발화 시 ml-12 유지하되 왼쪽 정렬 시에만 (아바타 공간 확보) */}
                           <div className={isScenarioMode && isRightAligned ? '' : 'ml-12 sm:ml-14'}>
-                            {/* 🎯 V129.0: 이름+역할 헤더 - 오른쪽 정렬 시 오른쪽에 표시하거나 생략 */}
+                            {/* 🎯 V129.0 + V130.0: 이름+역할 헤더 - 오른쪽 정렬 또는 연속 발화 시 생략 */}
+                            {!(isScenarioMode && isConsecutiveSameSpeaker) ? (
                             <div className={`flex items-baseline gap-2 mb-1 min-w-0 ${isScenarioMode && isRightAligned ? 'justify-end' : ''}`}>
                               {/* 🎬 V94.7: Director Mode - Watch Mode 메시지도 이름 편집 가능 */}
                               {isDirectorMode ? (
@@ -10727,9 +10750,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 </div>
                               )}
                             </div>
+                            ) : null}
                             
-                            {/* 🎬 V128.0 + V129.0: 말풍선 - 좌우 정렬에 따른 꼬리 포함 메신저 스타일 */}
-                            <div className="flex-1 relative group">
+                            {/* 🎬 V128.0 + V129.0 + V130.0: 말풍선 - 좌우 정렬에 따른 꼬리 포함 메신저 스타일 */}
+                            {/* 🎬 V130.0: 연속 발화 시 간격 축소 */}
+                            <div className={`flex-1 relative group ${isScenarioMode && isConsecutiveSameSpeaker ? 'mt-1' : ''}`}>
                               <div
                                 className={`px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border text-slate-100 relative ${
                                   isScenarioMode 
