@@ -8791,6 +8791,86 @@ ${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
 ═══════════════════════════════════════════════════════════════════════════════`)
       : '';
       
+      // 📖 V134.0: Literary Content Engine - 웹소설 문학적 깊이 최적화
+      const literaryContentEngine = isCreativeGenre ? (isKoreanLangFallback
+        ? `\n📖 **[V134.0 LITERARY CONTENT ENGINE - 웹소설 문학적 깊이]**
+═══════════════════════════════════════════════════════════════════════════════
+🎯 **황금 비율: 서술문 60% : 대사 40%**
+  • 대사만 나열하는 '핑퐁 현상'을 절대 금지!
+  • 모든 대사 전후에 반드시 1-2문장의 서술문 삽입!
+
+📚 **Few-Shot 문학 예시 (이 톤을 100% 복제하라!):**
+
+【서술형 지문 Standard】
+✅ "유진은 장난스레 웃었지만, 창문에 비친 그녀의 눈동자는 진심을 담은 듯 깊게 가라앉아 있었다."
+✅ "정국은 입술을 깨물며 고개를 돌렸다. 쏟아지는 빗줄기가 그의 복잡한 심경을 대변하는 듯했다."
+✅ "장원영은 미소를 지었지만, 그 미소 아래에는 형언할 수 없는 쓸쓸함이 스며 있었다."
+✅ "그가 말을 멈추자, 침묵이 방 안을 가득 채웠다. 시계 초침 소리만이 두 사람 사이를 오갔다."
+
+【내적 독백 Format】 - 반드시 작은따옴표('...')로 구분!
+✅ '이 장난이 진심이라면 어쩌지?' 그녀는 속으로 자문했다.
+✅ '왜 이렇게 가슴이 뛰는 거야...' 그는 애써 시선을 피했다.
+✅ 그의 마음 한편에서 작은 목소리가 속삭였다. '지금 아니면 영원히 후회할 거야.'
+
+【대사 + 서술 통합 예시】
+✅ 유진: "오빠, 나 오늘 예쁘지?"
+   유진은 장난스레 물었지만, 그녀의 눈동자에는 진심이 서려 있었다.
+   '이 질문에 어떻게 대답할까...' 정국은 잠시 망설였다.
+✅ 정국: "...항상 예뻐."
+   짧은 대답이었지만, 그 안에 담긴 무게는 결코 가볍지 않았다.
+
+【필수 규칙】
+🔴 모든 dialogue_turn의 text 필드에 **대사 + 서술문**을 함께 포함!
+🔴 대사 후 반드시 심리 묘사나 행동 서술 1-2문장 추가!
+🔴 장면 전환 시 분위기/조명/소리 묘사로 시작!
+
+【금지 사항】
+❌ 대사만 연속으로 나열 (A: "..." → B: "..." → A: "...")
+❌ 괄호 지문 (A가 고개를 저었다)
+❌ 감정 없는 동작 나열 ("A가 말했다. B가 대답했다.")
+
+💡 **핵심: 독자가 "단순한 대화가 아닌 진짜 소설을 읽고 있다"고 느끼게 하라!**
+═══════════════════════════════════════════════════════════════════════════════`
+        : `\n📖 **[V134.0 LITERARY CONTENT ENGINE - Web Novel Literary Depth]**
+═══════════════════════════════════════════════════════════════════════════════
+🎯 **Golden Ratio: Narration 60% : Dialogue 40%**
+  • Absolutely FORBID the 'ping-pong phenomenon' of only listing dialogues!
+  • Every dialogue MUST have 1-2 sentences of narration before/after!
+
+📚 **Few-Shot Literary Examples (Copy this tone 100%!):**
+
+【Narrative Standard】
+✅ "Yujin smiled playfully, but her eyes reflected in the window seemed to hold a deep sincerity."
+✅ "Jungkook bit his lip and turned away. The pouring rain seemed to speak for his complicated feelings."
+✅ "Wonyoung smiled, but beneath that smile lay an inexplicable loneliness."
+✅ "When he stopped speaking, silence filled the room. Only the ticking of the clock passed between them."
+
+【Internal Monologue Format】 - Use single quotes ('...')!
+✅ 'What if this joke is actually serious?' she asked herself.
+✅ 'Why is my heart racing like this...' he averted his gaze.
+✅ A small voice whispered in his heart. 'If not now, you'll regret it forever.'
+
+【Dialogue + Narration Integration】
+✅ Yujin: "Oppa, do I look pretty today?"
+   Yujin asked playfully, but her eyes held genuine sincerity.
+   'How should I answer this...' Jungkook hesitated for a moment.
+✅ Jungkook: "...Always pretty."
+   It was a short answer, but the weight within it was not light at all.
+
+【Required Rules】
+🔴 Every dialogue_turn's text field must include **dialogue + narration**!
+🔴 Always add 1-2 sentences of psychological or action description after dialogue!
+🔴 Start scene transitions with atmosphere/lighting/sound descriptions!
+
+【Forbidden】
+❌ Only listing dialogues consecutively (A: "..." → B: "..." → A: "...")
+❌ Parenthetical stage directions (A nodded)
+❌ Emotionless action listing ("A said. B replied.")
+
+💡 **Core: Make readers feel they're reading a real NOVEL, not just dialogue!**
+═══════════════════════════════════════════════════════════════════════════════`)
+      : '';
+      
       directorModeHeader = isKoreanLangFallback
         ? `\n🎬 **[DIRECTOR MODE V99.0 - Script-based Context]**
 당신은 시나리오 작가입니다. 아래 설정에 따라 대화를 생성하세요:
@@ -8812,6 +8892,7 @@ ${labelSyncRule}
 ${situationPriorityRule}
 ${separationGuardRule}
 ${honorificsFreeze}
+${literaryContentEngine}
 `
         : `\n🎬 **[DIRECTOR MODE V99.0 - Script-based Context]**
 You are a scenario writer. Generate dialogue following these settings:
@@ -8833,6 +8914,7 @@ ${labelSyncRule}
 ${situationPriorityRule}
 ${separationGuardRule}
 ${honorificsFreeze}
+${literaryContentEngine}
 `;
       console.log(`[🎬 V99.0] Director Mode context injected:`, { time, location, worldview: worldview?.substring(0, 30), temporalYear });
     }
