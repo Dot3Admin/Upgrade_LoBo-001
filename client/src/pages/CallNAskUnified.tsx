@@ -10102,51 +10102,63 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     borderColor: (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'rgba(239, 68, 68, 0.5)' : charColor.border
                                   }}
                                 >
-                                  {/* 🎯 Step 216: Citation content with inline heart button in citation row */}
-                                  <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
-                                    <CitationContent
-                                      content={chunk}
-                                      languageCode={countryConfig.languageCode}
-                                      sources={message.sources}
-                                      metadata={message.metadata}
-                                      conversationSources={allConversationSources}
-                                      isLastChunk={chunkIndex === chunks.length - 1}
-                                      likeButton={chunkIndex === chunks.length - 1 ? (
-                                        <button
-                                          type="button"
-                                          onClick={() => toggleMessageLike(message.id, verdictCharacterName)}
-                                          className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative touch-manipulation cursor-pointer"
-                                          data-testid={`button-like-${message.id}`}
-                                          aria-label="좋아요"
-                                        >
-                                          {/* +1 애니메이션 */}
-                                          {messageLikesState[message.id]?.showPlusOne && (
-                                            <span 
-                                              className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none"
-                                            >
-                                              +1
-                                            </span>
-                                          )}
-                                          {/* 숫자 먼저 표시 */}
-                                          <span className={`text-sm font-medium ${
-                                            messageLikesState[message.id]?.isLiked 
-                                              ? 'text-red-400' 
-                                              : 'text-slate-400'
-                                          }`}>
-                                            {(messageLikesState[message.id]?.count || message.likeCount || 0) > 0 
-                                              ? (messageLikesState[message.id]?.count || message.likeCount || 0)
-                                              : ''}
-                                          </span>
-                                          {/* 하트 아이콘 */}
-                                          {messageLikesState[message.id]?.isLiked ? (
-                                            <span className="text-red-500 text-base">❤️</span>
-                                          ) : (
-                                            <span className="text-slate-400 text-base">♡</span>
-                                          )}
-                                        </button>
-                                      ) : undefined}
+                                  {/* 🎬 V132.3: Director Mode - displayedMessages 말풍선 내용 편집 */}
+                                  {isDirectorMode ? (
+                                    <textarea
+                                      value={directorEditedMessages[message.id]?.content ?? message.content}
+                                      onChange={(e) => {
+                                        updateDirectorEdit(message.id, { content: e.target.value });
+                                      }}
+                                      className="w-full min-h-[60px] bg-transparent border-none resize-y focus:outline-none text-slate-100 text-[16px] leading-[1.6]"
+                                      placeholder="메시지 내용을 입력하세요..."
+                                      data-testid={`textarea-message-content-${message.id}`}
                                     />
-                                  </div>
+                                  ) : (
+                                    <div className="[&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100 text-[16px] leading-[1.6]">
+                                      <CitationContent
+                                        content={chunk}
+                                        languageCode={countryConfig.languageCode}
+                                        sources={message.sources}
+                                        metadata={message.metadata}
+                                        conversationSources={allConversationSources}
+                                        isLastChunk={chunkIndex === chunks.length - 1}
+                                        likeButton={chunkIndex === chunks.length - 1 ? (
+                                          <button
+                                            type="button"
+                                            onClick={() => toggleMessageLike(message.id, verdictCharacterName)}
+                                            className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative touch-manipulation cursor-pointer"
+                                            data-testid={`button-like-${message.id}`}
+                                            aria-label="좋아요"
+                                          >
+                                            {/* +1 애니메이션 */}
+                                            {messageLikesState[message.id]?.showPlusOne && (
+                                              <span 
+                                                className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none"
+                                              >
+                                                +1
+                                              </span>
+                                            )}
+                                            {/* 숫자 먼저 표시 */}
+                                            <span className={`text-sm font-medium ${
+                                              messageLikesState[message.id]?.isLiked 
+                                                ? 'text-red-400' 
+                                                : 'text-slate-400'
+                                            }`}>
+                                              {(messageLikesState[message.id]?.count || message.likeCount || 0) > 0 
+                                                ? (messageLikesState[message.id]?.count || message.likeCount || 0)
+                                                : ''}
+                                            </span>
+                                            {/* 하트 아이콘 */}
+                                            {messageLikesState[message.id]?.isLiked ? (
+                                              <span className="text-red-500 text-base">❤️</span>
+                                            ) : (
+                                              <span className="text-slate-400 text-base">♡</span>
+                                            )}
+                                          </button>
+                                        ) : undefined}
+                                      />
+                                    </div>
+                                  )}
                                   
                                   {/* Smart Chip - 마지막 말풍선에만 표시 */}
                                   {chunkIndex === chunks.length - 1 && message.smartChip && message.smartChip.targetNodeId && message.smartChip.label && (
