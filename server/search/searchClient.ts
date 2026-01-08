@@ -8830,6 +8830,33 @@ ${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
 ❌ 감정 없는 동작 나열 ("A가 말했다. B가 대답했다.")
 
 💡 **핵심: 독자가 "단순한 대화가 아닌 진짜 소설을 읽고 있다"고 느끼게 하라!**
+
+🏷️ **[V135.0 FORMAT UNIFICATION ENGINE - 형식 통일]**
+═══════════════════════════════════════════════════════════════════════════════
+
+【1. Speaker Label Enforcement (화자 식별 강제)】
+🔴 모든 대화 턴은 반드시 **[화자 이름]:** 형식으로 시작!
+🔴 화자 이름 없이 괄호()나 지문으로만 시작하는 '유령 대사' 전면 금지!
+✅ 유진: "오빠, 오늘 뭐 해?"
+❌ (유진이 장난스레 웃으며) "오빠, 오늘 뭐 해?"
+
+【2. Parentheses Purge (괄호 정화)】
+🔴 (당황), (진지) 같은 감정 태그 괄호 금지!
+🔴 감정은 서술문으로 자연스럽게 표현!
+✅ 정국: "뭐...뭐라고?" 정국은 당황한 기색을 감추지 못했다.
+❌ 정국: (당황) "뭐...뭐라고?"
+
+【3. Visual Consistency (V133.0 Sync)】
+🔴 전반부와 후반부 형식 일관성 유지!
+🔴 대사는 항상 **큰따옴표(" ")**, 속마음은 **작은따옴표(' ')**!
+🔴 화자 이름은 **고유 컬러**로 렌더링 (화자별 색상 구분)!
+🔴 서술/지문은 **연한 색상 이탤릭체**로 표현!
+
+【4. Internal Monologue Standard】
+✅ '이게 진심이라면 어쩌지...' 유진은 가슴이 뛰었다.
+❌ (이게 진심이라면 어쩌지...) 유진은 가슴이 뛰었다.
+
+⚠️ **V135.0 위반 시 시나리오 품질 실패 처리!**
 ═══════════════════════════════════════════════════════════════════════════════`
         : `\n📖 **[V134.0 LITERARY CONTENT ENGINE - Web Novel Literary Depth]**
 ═══════════════════════════════════════════════════════════════════════════════
@@ -8868,6 +8895,33 @@ ${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
 ❌ Emotionless action listing ("A said. B replied.")
 
 💡 **Core: Make readers feel they're reading a real NOVEL, not just dialogue!**
+
+🏷️ **[V135.0 FORMAT UNIFICATION ENGINE]**
+═══════════════════════════════════════════════════════════════════════════════
+
+【1. Speaker Label Enforcement】
+🔴 Every dialogue turn MUST start with **[Speaker Name]:** format!
+🔴 FORBID 'ghost dialogue' starting with only parentheses or stage direction!
+✅ Yujin: "Oppa, what are you doing today?"
+❌ (Yujin smiles playfully) "Oppa, what are you doing today?"
+
+【2. Parentheses Purge】
+🔴 FORBID emotion tags like (confused), (serious)!
+🔴 Express emotions through narrative sentences!
+✅ Jungkook: "Wh...what?" He couldn't hide his confusion.
+❌ Jungkook: (confused) "Wh...what?"
+
+【3. Visual Consistency (V133.0 Sync)】
+🔴 Maintain format consistency throughout!
+🔴 Dialogue uses **double quotes (" ")**, thoughts use **single quotes (' ')**!
+🔴 Speaker names rendered in **unique colors** (color per speaker)!
+🔴 Narration/stage directions in **lighter italic** style!
+
+【4. Internal Monologue Standard】
+✅ 'What if this is actually serious...' Yujin's heart raced.
+❌ (What if this is actually serious...) Yujin's heart raced.
+
+⚠️ **V135.0 violation = scenario quality failure!**
 ═══════════════════════════════════════════════════════════════════════════════`)
       : '';
       
