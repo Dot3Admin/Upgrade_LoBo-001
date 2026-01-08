@@ -4222,6 +4222,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       // 🎬 V122.0: Anti-Ghost Save - 음수 ID 필터링 (Watch Mode 임시 메시지 제외)
       // 음수 ID는 DB에 실재하지 않으므로 서버 전송에서 제외
+      // 🎬 V134.1: Verdict 메시지의 senderName 보존 - DB에도 저장하여 리로드 후에도 유지
       const dbEdits: Record<number, {
         content?: string;
         senderName?: string;
@@ -4234,7 +4235,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         const id = parseInt(idStr, 10);
         if (id >= 0) {
           // 양수 ID만 서버로 전송 (DB에 실재하는 레코드)
-          dbEdits[id] = edit;
+          // 🎬 V134.1: Verdict 메시지의 경우 senderName이 없으면 원본에서 추출하여 포함
+          const originalMsg = displayedMessages.find(m => m.id === id);
+          let enrichedEdit = { ...edit };
+          
+          if (!edit.senderName && originalMsg) {
+            // senderName이 없고 원본도 senderName이 null인 verdict 메시지인 경우
+            if (!originalMsg.senderName) {
+              const verdictName = extractCharacterNameFromMessage(originalMsg.content || '');
+              if (verdictName) {
+                enrichedEdit.senderName = verdictName;
+                console.log(`[🎬 V134.1] Preserving verdict name for ID=${id}: ${verdictName}`);
+              }
+            }
+          }
+          
+          dbEdits[id] = enrichedEdit;
         } else {
           // 음수 ID는 Watch Mode 임시 메시지 - 로컬 편집만 유지
           watchModeEditCount.skipped++;
@@ -4269,6 +4285,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }
       
       // 🎬 V133.3: 로컬 상태 업데이트 - 공유 헬퍼 함수 사용
+      // 🎬 V134.1: Verdict 메시지의 캐릭터 이름 보존 - 편집 후에도 아바타/이름 유지
       setDisplayedMessages(prev => {
         const updated = prev.map(msg => {
           const edit = directorEditedMessages[msg.id];
@@ -4280,11 +4297,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           const defaultPosition = computeMessageAlignment(msg as any);
           const computedPosition = edit.position ?? existingPosition ?? defaultPosition;
           
+          // 🎬 V134.1: Verdict 메시지 (senderName이 null이고 내용에서 【캐릭터명】 추출하는 경우)
+          // 편집 시 senderName이 명시적으로 설정되지 않았으면 원본 캐릭터 이름 보존
+          let preservedSenderName = edit.senderName ?? msg.senderName;
+          let preservedAgentName = edit.senderName ?? msg.agentName;
+          
+          // senderName이 여전히 null이면 원본 내용에서 캐릭터 이름 추출하여 보존
+          if (!preservedSenderName && !edit.senderName) {
+            const originalVerdictName = extractCharacterNameFromMessage(msg.content || '');
+            if (originalVerdictName) {
+              preservedSenderName = originalVerdictName;
+              preservedAgentName = originalVerdictName;
+            }
+          }
+          
           return {
             ...msg,
             content: edit.content ?? msg.content,
-            senderName: edit.senderName ?? msg.senderName,
-            agentName: edit.senderName ?? msg.agentName,
+            senderName: preservedSenderName,
+            agentName: preservedAgentName,
             metadata: {
               ...((msg as any).metadata || {}),
               speakerPosition: computedPosition,
@@ -4296,6 +4327,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       // 🎬 V133.0: Watch Mode 턴 업데이트 - 편집된 턴의 현재 위치를 명시적으로 저장
       // 위치가 undefined인 경우 현재 렌더링 시점의 alignment를 계산하여 저장
+      // 🎬 V134.1: speakerLabel 보존 - 편집 후에도 아바타/이름 유지
       if (watchTurnsRef.current.length > 0) {
         // 첫 번째 발화자(주인공) 계산 - 렌더링 로직과 동일
         const firstSpeakerId = watchTurnsRef.current.find(t => t.speakerId)?.speakerId || '';
@@ -4313,10 +4345,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             ?? turn.speakerPosition 
             ?? (isProtagonist ? 'right' : 'left');
           
+          // 🎬 V134.1: speakerLabel 보존 - edit.senderName이 undefined면 원본 유지
+          // null coalescing이 정확히 작동하도록 명시적 체크
+          const preservedSpeakerLabel = edit.senderName !== undefined 
+            ? edit.senderName 
+            : turn.speakerLabel;
+          
           return {
             ...turn,
             text: edit.content ?? turn.text,
-            speakerLabel: edit.senderName ?? turn.speakerLabel,
+            speakerLabel: preservedSpeakerLabel,
             speakerPosition: computedPosition,  // 🎬 V133.0: 항상 명시적 위치 저장
           };
         }).filter((turn): turn is NonNullable<typeof turn> => turn !== null);
@@ -4371,6 +4409,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       .replace(/\n\n/g, '</p><p>')
       .replace(/\n/g, '<br/>') + '</p>';
   }, [escapeHtml]);
+  
+  // 🎬 V134.1: Director Mode - contentEditable innerText를 마크다운 형식으로 정규화
+  // contentEditable에서 추출한 innerText는 <p> 태그가 \n\n으로, <br>가 \n으로 변환됨
+  // 이를 원본 마크다운 형식(단일 \n만 사용)으로 역변환
+  const normalizeContentEditableText = useCallback((text: string): string => {
+    if (!text) return '';
+    // 연속된 빈 줄을 단일 줄바꿈으로 정규화 (paragraph breaks → single newline)
+    // 마지막 줄바꿈 제거
+    return text
+      .replace(/\r\n/g, '\n')  // Windows 줄바꿈 통일
+      .replace(/\n{3,}/g, '\n\n')  // 3개 이상 연속 줄바꿈 → 2개
+      .replace(/\n{2}/g, '\n')  // 2개 연속 줄바꿈 → 1개 (paragraph를 soft break로)
+      .trim();
+  }, []);
   
   // 🎬 V94.0: Director Mode - 개별 메시지 편집
   const updateDirectorEdit = useCallback((messageId: number, update: {
@@ -10248,7 +10300,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       contentEditable
                                       suppressContentEditableWarning
                                       onBlur={(e) => {
-                                        const newContent = e.currentTarget.innerText;
+                                        // 🎬 V134.1: contentEditable 출력을 마크다운 형식으로 정규화
+                                        const newContent = normalizeContentEditableText(e.currentTarget.innerText);
                                         updateDirectorEdit(message.id, { content: newContent });
                                       }}
                                       onKeyDown={(e) => {
@@ -10914,7 +10967,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 contentEditable
                                 suppressContentEditableWarning
                                 onBlur={(e) => {
-                                  const newContent = e.currentTarget.innerText.trim();
+                                  // 🎬 V134.1: contentEditable 출력을 마크다운 형식으로 정규화
+                                  const newContent = normalizeContentEditableText(e.currentTarget.innerText);
                                   if (newContent !== turn.text) {
                                     updateDirectorEdit(watchMessageId, { content: newContent });
                                   }
@@ -11094,7 +11148,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     contentEditable
                                     suppressContentEditableWarning
                                     onBlur={(e) => {
-                                      const newContent = e.currentTarget.innerText;
+                                      // 🎬 V134.1: contentEditable 출력을 마크다운 형식으로 정규화
+                                      const newContent = normalizeContentEditableText(e.currentTarget.innerText);
                                       updateDirectorEdit(watchMessageId, { content: newContent });
                                     }}
                                     onKeyDown={(e) => {
