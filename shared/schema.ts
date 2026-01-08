@@ -746,6 +746,8 @@ export const groupChatMessages = pgTable("group_chat_messages", {
   suggestionChips: jsonb("suggestion_chips"), // 🎭 Step 46: 추천 화자 칩 [{name, title, action, desc}]
   smartChip: jsonb("smart_chip"), // 🎯 Step 13: Smart Chip 트리거 {targetNodeId, label, contextForNode}
   likeCount: integer("like_count").default(0), // 🎯 메시지별 좋아요 수
+  metadata: jsonb("metadata"), // 📖 V136.11: Director Mode 메타데이터 {speakerPosition, textColor, webNovelFormat, directorPosition, directorDeleted}
+  updatedAt: timestamp("updated_at"), // 📖 V136.11: 메시지 수정 시간
   createdAt: timestamp("created_at").defaultNow(),
 });
 

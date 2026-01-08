@@ -4492,9 +4492,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             }
           }
           
-          // 📖 V136.10: fanfic/comedy 장르인 경우 webNovelFormat 플래그 추가
+          // 📖 V136.11: webNovelFormat 플래그 보존/설정
+          // 우선순위: 1) 현재 장르가 fanfic/comedy 2) 기존 메시지에 webNovelFormat 플래그가 있는 경우 보존
           const isWebNovelGenre = selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase());
-          if (isWebNovelGenre) {
+          const existingWebNovelFormat = (originalMsg?.metadata as any)?.webNovelFormat;
+          if (isWebNovelGenre || existingWebNovelFormat === true) {
             enrichedEdit.webNovelFormat = true;
           }
           dbEdits[id] = enrichedEdit;
@@ -4567,10 +4569,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               ...((msg as any).metadata || {}),
               speakerPosition: computedPosition,
               textColor: edit.textColor ?? (msg as any).metadata?.textColor, // 📖 V136.6: 웹소설 포맷 텍스트 색상 보존
-              // 📖 V136.10: fanfic/comedy 장르인 경우에만 웹소설 포맷 플래그 설정
-              ...(selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase()) 
-                ? { webNovelFormat: true } 
-                : {}),
+              // 📖 V136.11: webNovelFormat 플래그 보존/설정 - 장르 또는 기존 플래그 기준
+              webNovelFormat: (selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase())) 
+                || (msg as any).metadata?.webNovelFormat === true 
+                ? true 
+                : (msg as any).metadata?.webNovelFormat,
             },
           };
         }).filter((msg): msg is Message => msg !== null);
@@ -10040,7 +10043,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               const isContextBriefing = cleanedMessage.isContextBriefing === true;
               
               // 🎯 Step 206 Fix: isContextBriefing이면 verdict 추출 스킵
-              const verdictCharacterName = !isContextBriefing && !cleanedMessage.senderName ? extractCharacterNameFromMessage(cleanedMessage.content) : null;
+              // 📖 V136.11: fanfic/comedy 장르에서는 senderName이 있어도 캐릭터 메시지로 처리
+              // 편집 후 senderName이 설정되어도 웹소설 포맷 렌더링이 유지되어야 함
+              const isWebNovelGenre = selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase());
+              const hasWebNovelFormatFlag = (cleanedMessage.metadata as any)?.webNovelFormat === true;
+              const extractedCharName = !isContextBriefing ? extractCharacterNameFromMessage(cleanedMessage.content) : null;
+              // 웹소설 장르/플래그인 경우: senderName 또는 추출된 이름 사용
+              // 일반 모드: 기존 로직 유지 (senderName 없을 때만 추출)
+              const verdictCharacterName = isContextBriefing ? null 
+                : (isWebNovelGenre || hasWebNovelFormatFlag) 
+                  ? (cleanedMessage.senderName || extractedCharName)
+                  : (!cleanedMessage.senderName ? extractedCharName : null);
               const isVerdictMessage = !!verdictCharacterName;
               
               // 🎙️ Step 48: 앵커 티저 감지 - 하이브리드 방식
