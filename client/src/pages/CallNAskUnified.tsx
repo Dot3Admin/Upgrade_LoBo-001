@@ -422,22 +422,27 @@ const NOVEL_STYLE = {
 // 대사: 따옴표로 감싸진 텍스트 (강조 + 스피커 색상)
 // V136.5: 지문과 대사가 한 줄에 붙어있어도 분리하여 행갈이
 // 📖 V136.7: Director Mode WYSIWYG - 일반 모드 레이아웃 유지하면서 인라인 편집
+// 📖 V136.14: 지문/대사 독립 색상 관리
 interface WebNovelContentProps {
   content: string;
   speakerColor: string;
+  narrationColor?: string; // V136.14: 지문 전용 색상
   isEditable?: boolean;
   messageId?: number;
   onContentChange?: (newContent: string) => void;
   onDialogueColorChange?: (color: string) => void;
+  onNarrationColorChange?: (color: string) => void; // V136.14: 지문 색상 변경 콜백
   colorPalette?: string[];
 }
 const WebNovelContent = ({ 
   content, 
   speakerColor, 
+  narrationColor,
   isEditable = false,
   messageId,
   onContentChange,
   onDialogueColorChange,
+  onNarrationColorChange,
   colorPalette = ['#f472b6', '#60a5fa', '#4ade80', '#fbbf24', '#a78bfa', '#f87171', '#2dd4bf', '#e2e8f0']
 }: WebNovelContentProps) => {
   // 📖 V136.1: [name::icon::role] 메타데이터 스트리핑
@@ -551,7 +556,8 @@ const WebNovelContent = ({
               </div>
             );
           } else {
-            // 지문: 색상 피커 + 편집 가능 (대화와 동일)
+            // 📖 V136.14: 지문 - 별도 색상 피커 + 독립 색상 관리
+            const currentNarrationColor = narrationColor || '#cbd5e1'; // 기본값: slate-300
             return (
               <div key={idx} className="relative group">
                 {/* 지문 색상 피커 - 호버 시 표시 */}
@@ -562,10 +568,10 @@ const WebNovelContent = ({
                       type="button"
                       onMouseDown={(e) => {
                         e.preventDefault(); // blur 방지
-                        onDialogueColorChange?.(color);
+                        onNarrationColorChange?.(color); // V136.14: 지문 전용 콜백
                       }}
                       className={`w-4 h-4 rounded-full border-2 transition-all ${
-                        speakerColor === color 
+                        currentNarrationColor === color 
                           ? 'border-white scale-110' 
                           : 'border-transparent hover:border-slate-400'
                       }`}
@@ -586,6 +592,7 @@ const WebNovelContent = ({
                     onContentChange?.(newContent);
                   }}
                   className={`${NOVEL_STYLE.webNovelNarration} ${NOVEL_STYLE.editable}`}
+                  style={{ color: currentNarrationColor }} // V136.14: 지문 색상 적용
                   data-testid={`editable-narration-${messageId}-${idx}`}
                 >
                   {segment.text}
@@ -599,6 +606,8 @@ const WebNovelContent = ({
   }
 
   // 일반 모드 렌더링
+  // 📖 V136.14: 지문에도 색상 적용
+  const currentNarrationColor = narrationColor || '#cbd5e1'; // 기본값: slate-300
   return (
     <div className="space-y-2">
       {segments.map((segment, idx) => {
@@ -614,7 +623,11 @@ const WebNovelContent = ({
           );
         } else {
           return (
-            <div key={idx} className={NOVEL_STYLE.webNovelNarration}>
+            <div 
+              key={idx} 
+              className={NOVEL_STYLE.webNovelNarration}
+              style={{ color: currentNarrationColor }} // V136.14: 지문 색상 적용
+            >
               {segment.text}
             </div>
           );
@@ -2841,7 +2854,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     senderName?: string;
     position?: 'left' | 'right';
     deleted?: boolean;
-    textColor?: string; // 📖 V136.6: 웹소설 포맷 텍스트 색상
+    textColor?: string; // 📖 V136.6: 웹소설 포맷 대사 텍스트 색상
+    narrationColor?: string; // 📖 V136.14: 웹소설 포맷 지문 색상
   }>>({}); // 편집된 메시지 내용
   const [originalMessagesSnapshot, setOriginalMessagesSnapshot] = useState<Message[]>([]); // 취소 시 복원용 원본
   const [originalWatchTurnsSnapshot, setOriginalWatchTurnsSnapshot] = useState<WatchModeTurn[]>([]); // V132.1: Watch Mode 취소 시 복원용
@@ -4513,7 +4527,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         senderName?: string;
         position?: 'left' | 'right';
         deleted?: boolean;
-        textColor?: string; // 📖 V136.6: 웹소설 포맷 텍스트 색상
+        textColor?: string; // 📖 V136.6: 웹소설 포맷 대사 색상
+        narrationColor?: string; // 📖 V136.14: 웹소설 포맷 지문 색상
         webNovelFormat?: boolean; // 📖 V136.10: 웹소설 포맷 플래그
       }> = {};
       const watchModeEditCount = { skipped: 0 };
@@ -4613,7 +4628,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             metadata: {
               ...((msg as any).metadata || {}),
               speakerPosition: computedPosition,
-              textColor: edit.textColor ?? (msg as any).metadata?.textColor, // 📖 V136.6: 웹소설 포맷 텍스트 색상 보존
+              textColor: edit.textColor ?? (msg as any).metadata?.textColor, // 📖 V136.6: 웹소설 포맷 대사 색상 보존
+              narrationColor: edit.narrationColor ?? (msg as any).metadata?.narrationColor, // 📖 V136.14: 웹소설 포맷 지문 색상 보존
               // 📖 V136.11: webNovelFormat 플래그 보존/설정 - 장르 또는 기존 플래그 기준
               webNovelFormat: (selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase())) 
                 || (msg as any).metadata?.webNovelFormat === true 
@@ -4656,7 +4672,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             text: edit.content ?? turn.text,
             speakerLabel: preservedSpeakerLabel,
             speakerPosition: computedPosition,  // 🎬 V133.0: 항상 명시적 위치 저장
-            textColor: edit.textColor ?? (turn as any).textColor,  // 📖 V136.6: 텍스트 색상 유지
+            textColor: edit.textColor ?? (turn as any).textColor,  // 📖 V136.6: 대사 색상 유지
+            narrationColor: edit.narrationColor ?? (turn as any).narrationColor,  // 📖 V136.14: 지문 색상 유지
           };
         }).filter((turn): turn is NonNullable<typeof turn> => turn !== null);
         watchTurnsRef.current = updatedWatchTurns;
@@ -10609,10 +10626,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 <WebNovelContent 
                                   content={directorEditedMessages[message.id]?.content ?? cleanContent} 
                                   speakerColor={directorEditedMessages[message.id]?.textColor ?? (message.metadata as any)?.textColor ?? charColor.primary}
+                                  narrationColor={directorEditedMessages[message.id]?.narrationColor ?? (message.metadata as any)?.narrationColor}
                                   isEditable={isDirectorMode}
                                   messageId={message.id}
                                   onContentChange={(newContent) => updateDirectorEdit(message.id, { content: newContent })}
                                   onDialogueColorChange={(color) => updateDirectorEdit(message.id, { textColor: color })}
+                                  onNarrationColorChange={(color) => updateDirectorEdit(message.id, { narrationColor: color })}
                                 />
                               </div>
                             ) : (

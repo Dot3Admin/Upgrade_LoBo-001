@@ -7586,7 +7586,8 @@ export async function setupDocumentFix(app: Express) {
           senderName?: string;
           position?: 'left' | 'right';
           deleted?: boolean;
-          textColor?: string; // 📖 V136.6: 웹소설 포맷 텍스트 색상
+          textColor?: string; // 📖 V136.6: 웹소설 포맷 대사 색상
+          narrationColor?: string; // 📖 V136.14: 웹소설 포맷 지문 색상
           webNovelFormat?: boolean; // 📖 V136.10: 웹소설 포맷 플래그
         };
 
@@ -7609,10 +7610,11 @@ export async function setupDocumentFix(app: Express) {
             const hasContentChange = editData.content !== undefined;
             const hasSenderChange = editData.senderName !== undefined;
             const hasPositionChange = editData.position !== undefined;
-            const hasTextColorChange = editData.textColor !== undefined; // 📖 V136.6: 텍스트 색상 변경
+            const hasTextColorChange = editData.textColor !== undefined; // 📖 V136.6: 대사 색상 변경
+            const hasNarrationColorChange = editData.narrationColor !== undefined; // 📖 V136.14: 지문 색상 변경
             const hasWebNovelFormatChange = editData.webNovelFormat !== undefined; // 📖 V136.10: 웹소설 포맷 플래그
             
-            if (!hasContentChange && !hasSenderChange && !hasPositionChange && !hasTextColorChange && !hasWebNovelFormatChange) {
+            if (!hasContentChange && !hasSenderChange && !hasPositionChange && !hasTextColorChange && !hasNarrationColorChange && !hasWebNovelFormatChange) {
               skippedEmptyUpdates++;
               console.log(`[🎬 V122.0] ⏭️ Skipping messageId=${messageId} (no actual changes)`);
               continue;
@@ -7640,6 +7642,10 @@ export async function setupDocumentFix(app: Express) {
               metadataUpdates.push(`'textColor'`);
               metadataValues.push(editData.textColor);
             }
+            if (hasNarrationColorChange) {
+              metadataUpdates.push(`'narrationColor'`);
+              metadataValues.push(editData.narrationColor);
+            }
             if (hasWebNovelFormatChange) {
               metadataUpdates.push(`'webNovelFormat'`);
               metadataValues.push(editData.webNovelFormat);
@@ -7653,6 +7659,8 @@ export async function setupDocumentFix(app: Express) {
                 updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(${sql.raw(metadataUpdates[0])}, ${metadataValues[0]}, ${sql.raw(metadataUpdates[1])}, ${metadataValues[1]})`;
               } else if (metadataUpdates.length === 3) {
                 updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(${sql.raw(metadataUpdates[0])}, ${metadataValues[0]}, ${sql.raw(metadataUpdates[1])}, ${metadataValues[1]}, ${sql.raw(metadataUpdates[2])}, ${metadataValues[2]})`;
+              } else if (metadataUpdates.length === 4) {
+                updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(${sql.raw(metadataUpdates[0])}, ${metadataValues[0]}, ${sql.raw(metadataUpdates[1])}, ${metadataValues[1]}, ${sql.raw(metadataUpdates[2])}, ${metadataValues[2]}, ${sql.raw(metadataUpdates[3])}, ${metadataValues[3]})`;
               }
             }
 
