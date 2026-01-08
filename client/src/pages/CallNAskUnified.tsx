@@ -4410,18 +4410,52 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       .replace(/\n/g, '<br/>') + '</p>';
   }, [escapeHtml]);
   
-  // 🎬 V134.1: Director Mode - contentEditable innerText를 마크다운 형식으로 정규화
-  // contentEditable에서 추출한 innerText는 <p> 태그가 \n\n으로, <br>가 \n으로 변환됨
-  // 이를 원본 마크다운 형식(단일 \n만 사용)으로 역변환
-  const normalizeContentEditableText = useCallback((text: string): string => {
-    if (!text) return '';
-    // 연속된 빈 줄을 단일 줄바꿈으로 정규화 (paragraph breaks → single newline)
-    // 마지막 줄바꿈 제거
-    return text
-      .replace(/\r\n/g, '\n')  // Windows 줄바꿈 통일
-      .replace(/\n{3,}/g, '\n\n')  // 3개 이상 연속 줄바꿈 → 2개
-      .replace(/\n{2}/g, '\n')  // 2개 연속 줄바꿈 → 1개 (paragraph를 soft break로)
-      .trim();
+  // 🎬 V134.4: Director Mode - contentEditable에서 텍스트 추출 (레이아웃 줄바꿈 무시)
+  // 핵심: innerText는 레이아웃 기반 줄바꿈을 포함하므로 사용 금지
+  // 대신 innerHTML에서 명시적인 <br> 태그만 줄바꿈으로 인식
+  // 
+  // 양방향 일관성 보장 (round-trip):
+  //   textToSafeHtml: '\n' → '<br/>', '\n\n' → '</p><p>'
+  //   getTextFromContentEditable: '<br>' → '\n', '</p><p>' → '\n\n'
+  const getTextFromContentEditable = useCallback((element: HTMLElement): string => {
+    const html = element.innerHTML;
+    if (!html) return '';
+    
+    // 1. <br> 태그를 줄바꿈으로 치환 (사용자가 Shift+Enter로 입력한 명시적 줄바꿈)
+    let text = html.replace(/<br\s*\/?>/gi, '\n');
+    
+    // 2. 단락 경계 처리: </p><p> 패턴을 \n\n으로 (문단 구분 보존)
+    // 이것이 textToSafeHtml의 역변환: '\n\n' → '</p><p>' 의 역
+    text = text.replace(/<\/p>\s*<p[^>]*>/gi, '\n\n');
+    
+    // 3. 첫 번째 <p>와 마지막 </p> 제거 (wrapper 태그)
+    text = text.replace(/^<p[^>]*>/i, '');
+    text = text.replace(/<\/p>$/i, '');
+    
+    // 4. 남은 <p> 태그 제거 (혹시 있다면)
+    text = text.replace(/<\/?p[^>]*>/gi, '');
+    
+    // 5. 나머지 모든 HTML 태그 제거 (span, strong, em 등)
+    text = text.replace(/<[^>]+>/g, '');
+    
+    // 6. HTML 엔티티 디코딩
+    text = text
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#039;/g, "'");
+    
+    // 7. 줄바꿈 정규화: Windows 줄바꿈 통일, 3개 이상 연속은 2개로
+    text = text
+      .replace(/\r\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n');
+    
+    // 8. 앞뒤 공백만 트림 (내부 줄바꿈/빈 줄은 보존)
+    text = text.trim();
+    
+    return text;
   }, []);
   
   // 🎬 V94.0: Director Mode - 개별 메시지 편집
@@ -10300,15 +10334,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       contentEditable
                                       suppressContentEditableWarning
                                       onBlur={(e) => {
-                                        // 🎬 V134.1: contentEditable 출력을 마크다운 형식으로 정규화
-                                        const newContent = normalizeContentEditableText(e.currentTarget.innerText);
+                                        // 🎬 V134.2: innerHTML에서 명시적 <br>만 줄바꿈으로 추출 (레이아웃 줄바꿈 무시)
+                                        const newContent = getTextFromContentEditable(e.currentTarget);
                                         updateDirectorEdit(message.id, { content: newContent });
                                       }}
                                       onKeyDown={(e) => {
-                                        // Enter 키로 줄바꿈 허용
-                                        if (e.key === 'Enter' && !e.shiftKey) {
-                                          e.preventDefault();
-                                          document.execCommand('insertLineBreak');
+                                        // 🎬 V134.2: Shift+Enter만 줄바꿈, Enter는 blur 처리
+                                        if (e.key === 'Enter') {
+                                          if (e.shiftKey) {
+                                            e.preventDefault();
+                                            document.execCommand('insertLineBreak');
+                                          } else {
+                                            e.preventDefault();
+                                            e.currentTarget.blur();
+                                          }
                                         }
                                       }}
                                       className="prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit focus:outline-none focus:ring-1 focus:ring-amber-500/50 rounded min-h-[1.6em] text-slate-100 [&_p]:text-slate-100"
@@ -10967,8 +11006,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 contentEditable
                                 suppressContentEditableWarning
                                 onBlur={(e) => {
-                                  // 🎬 V134.1: contentEditable 출력을 마크다운 형식으로 정규화
-                                  const newContent = normalizeContentEditableText(e.currentTarget.innerText);
+                                  // 🎬 V134.2: innerHTML에서 명시적 <br>만 줄바꿈으로 추출 (레이아웃 줄바꿈 무시)
+                                  const newContent = getTextFromContentEditable(e.currentTarget);
                                   if (newContent !== turn.text) {
                                     updateDirectorEdit(watchMessageId, { content: newContent });
                                   }
@@ -11148,15 +11187,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     contentEditable
                                     suppressContentEditableWarning
                                     onBlur={(e) => {
-                                      // 🎬 V134.1: contentEditable 출력을 마크다운 형식으로 정규화
-                                      const newContent = normalizeContentEditableText(e.currentTarget.innerText);
+                                      // 🎬 V134.2: innerHTML에서 명시적 <br>만 줄바꿈으로 추출 (레이아웃 줄바꿈 무시)
+                                      const newContent = getTextFromContentEditable(e.currentTarget);
                                       updateDirectorEdit(watchMessageId, { content: newContent });
                                     }}
                                     onKeyDown={(e) => {
-                                      // Enter 키로 줄바꿈 허용
-                                      if (e.key === 'Enter' && !e.shiftKey) {
-                                        e.preventDefault();
-                                        document.execCommand('insertLineBreak');
+                                      // 🎬 V134.2: Shift+Enter만 줄바꿈, Enter는 blur 처리
+                                      if (e.key === 'Enter') {
+                                        if (e.shiftKey) {
+                                          e.preventDefault();
+                                          document.execCommand('insertLineBreak');
+                                        } else {
+                                          e.preventDefault();
+                                          e.currentTarget.blur();
+                                        }
                                       }
                                     }}
                                     className="prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit focus:outline-none focus:ring-1 focus:ring-amber-500/50 rounded min-h-[1.6em] text-slate-100 [&_p]:text-slate-100"
