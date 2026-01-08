@@ -4469,6 +4469,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         position?: 'left' | 'right';
         deleted?: boolean;
         textColor?: string; // 📖 V136.6: 웹소설 포맷 텍스트 색상
+        webNovelFormat?: boolean; // 📖 V136.10: 웹소설 포맷 플래그
       }> = {};
       const watchModeEditCount = { skipped: 0 };
       
@@ -4491,6 +4492,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             }
           }
           
+          // 📖 V136.10: fanfic/comedy 장르인 경우 webNovelFormat 플래그 추가
+          const isWebNovelGenre = selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase());
+          if (isWebNovelGenre) {
+            enrichedEdit.webNovelFormat = true;
+          }
           dbEdits[id] = enrichedEdit;
         } else {
           // 음수 ID는 Watch Mode 임시 메시지 - 로컬 편집만 유지
@@ -4561,6 +4567,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               ...((msg as any).metadata || {}),
               speakerPosition: computedPosition,
               textColor: edit.textColor ?? (msg as any).metadata?.textColor, // 📖 V136.6: 웹소설 포맷 텍스트 색상 보존
+              // 📖 V136.10: fanfic/comedy 장르인 경우에만 웹소설 포맷 플래그 설정
+              ...(selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase()) 
+                ? { webNovelFormat: true } 
+                : {}),
             },
           };
         }).filter((msg): msg is Message => msg !== null);
@@ -10486,7 +10496,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       // 말풍선, 아바타, 하트 아이콘 제거, 대사 형식으로 변환
                       if (selectedGenre) {
                         // 📖 V136.0: fanfic/comedy 장르는 웹소설 포맷 (화자 라벨 숨김 + 지문/대사 분리)
-                        const isWebNovelFormat = ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase());
+                        // 📖 V136.10: metadata.webNovelFormat 플래그로 편집 후에도 웹소설 렌더링 유지
+                        const isWebNovelFormat = ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase()) 
+                          || (message.metadata as any)?.webNovelFormat === true;
                         
                         // 📖 V131.1: 확장된 지문/내레이션 감지 패턴
                         const narrationPatterns = [

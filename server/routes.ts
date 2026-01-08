@@ -7587,6 +7587,7 @@ export async function setupDocumentFix(app: Express) {
           position?: 'left' | 'right';
           deleted?: boolean;
           textColor?: string; // 📖 V136.6: 웹소설 포맷 텍스트 색상
+          webNovelFormat?: boolean; // 📖 V136.10: 웹소설 포맷 플래그
         };
 
         try {
@@ -7609,8 +7610,9 @@ export async function setupDocumentFix(app: Express) {
             const hasSenderChange = editData.senderName !== undefined;
             const hasPositionChange = editData.position !== undefined;
             const hasTextColorChange = editData.textColor !== undefined; // 📖 V136.6: 텍스트 색상 변경
+            const hasWebNovelFormatChange = editData.webNovelFormat !== undefined; // 📖 V136.10: 웹소설 포맷 플래그
             
-            if (!hasContentChange && !hasSenderChange && !hasPositionChange && !hasTextColorChange) {
+            if (!hasContentChange && !hasSenderChange && !hasPositionChange && !hasTextColorChange && !hasWebNovelFormatChange) {
               skippedEmptyUpdates++;
               console.log(`[🎬 V122.0] ⏭️ Skipping messageId=${messageId} (no actual changes)`);
               continue;
@@ -7626,15 +7628,32 @@ export async function setupDocumentFix(app: Express) {
               // agentName 필드에 편집된 이름 저장
               updateFields.agentName = editData.senderName;
             }
-            if (hasPositionChange && hasTextColorChange) {
-              // 📖 V136.6: 위치와 색상 둘 다 변경 - JSONB 원자적 업데이트
-              updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('directorPosition', ${editData.position}, 'textColor', ${editData.textColor})`;
-            } else if (hasPositionChange) {
-              // 🎬 V122.0: JSONB 원자적 업데이트 - 기존 metadata 보존
-              updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('directorPosition', ${editData.position})`;
-            } else if (hasTextColorChange) {
-              // 📖 V136.6: 텍스트 색상만 변경 - JSONB 원자적 업데이트
-              updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('textColor', ${editData.textColor})`;
+            // 📖 V136.10: JSONB 메타데이터 업데이트 - 변경된 필드만 병합
+            const metadataUpdates: string[] = [];
+            const metadataValues: any[] = [];
+            
+            if (hasPositionChange) {
+              metadataUpdates.push(`'directorPosition'`);
+              metadataValues.push(editData.position);
+            }
+            if (hasTextColorChange) {
+              metadataUpdates.push(`'textColor'`);
+              metadataValues.push(editData.textColor);
+            }
+            if (hasWebNovelFormatChange) {
+              metadataUpdates.push(`'webNovelFormat'`);
+              metadataValues.push(editData.webNovelFormat);
+            }
+            
+            if (metadataUpdates.length > 0) {
+              // 동적 jsonb_build_object 생성
+              if (metadataUpdates.length === 1) {
+                updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(${sql.raw(metadataUpdates[0])}, ${metadataValues[0]})`;
+              } else if (metadataUpdates.length === 2) {
+                updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(${sql.raw(metadataUpdates[0])}, ${metadataValues[0]}, ${sql.raw(metadataUpdates[1])}, ${metadataValues[1]})`;
+              } else if (metadataUpdates.length === 3) {
+                updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(${sql.raw(metadataUpdates[0])}, ${metadataValues[0]}, ${sql.raw(metadataUpdates[1])}, ${metadataValues[1]}, ${sql.raw(metadataUpdates[2])}, ${metadataValues[2]})`;
+              }
             }
 
             await db.update(groupChatMessages)
