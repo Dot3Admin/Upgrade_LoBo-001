@@ -10643,14 +10643,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     /^\[.*\]$/.test(turn.text.trim())    // [배경 설명]
                   );
                   
-                  // 🎬 V129.0 + V130.0: Scene 타이틀 또는 지문은 중앙 배치
-                  if (isScenarioMode && (isSceneTitle || isStageDirection)) {
+                  // 🎬 V131.0: Scene 소개/내레이션 감지 (첫 턴이거나 내레이터 역할)
+                  // Scene 소개는 말풍선 없이 중앙 정렬로 표시
+                  const isSceneIntro = isScenarioMode && (
+                    // 내레이터/시스템 speakerId (빈 문자열이거나 narrator/system 등)
+                    !turn.speakerId || 
+                    turn.speakerId === 'narrator' || 
+                    turn.speakerId === 'system' ||
+                    turn.speakerId === 'NARRATOR' ||
+                    turn.speakerId === 'SYSTEM' ||
+                    // 또는 speakerLabel이 없거나 내레이터 역할
+                    !turn.speakerLabel ||
+                    turn.speakerLabel.toLowerCase().includes('narrator') ||
+                    turn.speakerLabel.toLowerCase().includes('내레이터') ||
+                    turn.speakerLabel === '진행자' ||
+                    turn.speakerLabel === '해설'
+                  );
+                  
+                  // 🎬 V129.0 + V130.0 + V131.0: Scene 타이틀, 지문, Scene 소개는 중앙 배치
+                  if (isScenarioMode && (isSceneTitle || isStageDirection || isSceneIntro)) {
                     return (
                       <div key={`watch-${idx}-${watchMessageId}`} className="flex justify-center animate-fadeIn" data-testid={`watch-turn-${idx}`}>
-                        <div className={`text-center text-slate-400 italic max-w-[95%] ${
+                        <div className={`text-center max-w-[95%] ${
                           isSceneTitle 
-                            ? 'px-4 py-2 text-sm border-t border-b border-slate-700/50' 
-                            : 'px-6 py-3 text-sm opacity-70 w-full'
+                            ? 'px-4 py-2 text-sm text-slate-400 italic border-t border-b border-slate-700/50' 
+                            : isSceneIntro
+                            ? 'px-6 py-4 text-sm text-slate-300 bg-slate-800/60 border border-slate-700 rounded-lg'
+                            : 'px-6 py-3 text-sm text-slate-400 italic opacity-70 w-full'
                         }`}>
                           {turn.text}
                         </div>
