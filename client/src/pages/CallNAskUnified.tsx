@@ -4388,8 +4388,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return;
     }
     
-    // 🎬 V126.0: 빈 필드만 식별
+    // 🎬 V128.0: 빈 필드만 식별 (coreSituation 포함)
     const emptyFields: string[] = [];
+    if (!scenarioFields.coreSituation?.trim()) emptyFields.push('coreSituation');
     if (!scenarioFields.time.trim()) emptyFields.push('time');
     if (!scenarioFields.location.trim()) emptyFields.push('location');
     if (!scenarioFields.worldview.trim()) emptyFields.push('worldview');
@@ -4418,8 +4419,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           topic: currentTopic,
           genre: selectedGenre,
           embedCode,
-          // V126.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지)
+          // V128.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지) - coreSituation 포함
           existingFields: {
+            coreSituation: scenarioFields.coreSituation?.trim() || null,
             time: scenarioFields.time.trim() || null,
             location: scenarioFields.location.trim() || null,
             worldview: scenarioFields.worldview.trim() || null,
@@ -4435,8 +4437,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       const data = await response.json();
       
-      // 🎬 V126.0: 타이핑 애니메이션으로 빈 필드만 채우기
-      const fieldsToFill: Array<'time' | 'location' | 'worldview' | 'plot'> = emptyFields as Array<'time' | 'location' | 'worldview' | 'plot'>;
+      // 🎬 V128.0: 타이핑 애니메이션으로 빈 필드만 채우기 (coreSituation 포함)
+      const fieldsToFill: Array<'coreSituation' | 'time' | 'location' | 'worldview' | 'plot'> = emptyFields as Array<'coreSituation' | 'time' | 'location' | 'worldview' | 'plot'>;
       for (const field of fieldsToFill) {
         if (data[field]) {
           const text = data[field];
@@ -8137,7 +8139,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       
       {/* 🎬 V102.0: Hot-Topic 버튼 제거됨 */}
       
-      {/* 입력창 래퍼 */}
+      {/* 🎬 V128.0: 입력창 래퍼 - CHAT 모드에서만 표시 (HOME 모드에서는 하단 coreSituation 사용) */}
+      {isFollowUp && (
       <div className="relative flex-1 flex items-end">
         <textarea
           ref={mainInputRef}
@@ -8159,19 +8162,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               });
             }
           }}
-          placeholder={
-            isFollowUp 
-              ? (countryConfig.languageCode === 'ko' ? '👈 칩을 탭해서 인사이트 얻기' : '👈 Tap for insights')
-              : (countryConfig.languageCode === 'ko' 
-                  ? '연출하고 싶은 핵심 상황을 입력하세요 (예: 비밀 회동)' 
-                  : 'Enter the key scenario you want to direct (e.g., secret meeting)')
-          }
+          placeholder={countryConfig.languageCode === 'ko' ? '👈 칩을 탭해서 인사이트 얻기' : '👈 Tap for insights'}
           rows={1}
           className="w-full py-3 px-3 text-base sm:text-base text-[13px] font-mono bg-slate-800 border border-slate-700 rounded-md text-slate-100 placeholder:text-slate-500 placeholder:whitespace-nowrap placeholder:tracking-tight focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 focus:outline-none resize-none"
           style={{ height: '48px', maxHeight: '120px', overflowY: 'auto' }}
           disabled={sendMessageMutation.isPending || isWaitingForResponse || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
           data-testid="input-message"
-          aria-label={isFollowUp ? "추가 질문 입력" : "질문 입력"}
+          aria-label="추가 질문 입력"
           onKeyDown={(e) => {
             // Enter로 전송, Shift+Enter로 줄바꿈
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -8193,6 +8190,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </div>
         )}
       </div>
+      )}
       
       {/* 🎬 V128.0: CHAT 모드에서만 Send 버튼 표시, HOME 모드에서는 하단 시나리오 설정의 버튼 사용 */}
       {isFollowUp && (
@@ -8366,6 +8364,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           {/* 🎬 V128.0: 조건부 버튼 - 빈 필드면 AI 채우기, 채워졌으면 NEXT */}
           {(() => {
             const hasEmptyFields = 
+              !scenarioFields.coreSituation?.trim() ||
               !scenarioFields.time.trim() ||
               !scenarioFields.location.trim() ||
               !scenarioFields.worldview.trim() ||

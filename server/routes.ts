@@ -7915,8 +7915,9 @@ JSON 형식으로 응답해주세요:
       
       const selectedPersona = genrePersonas[genre] || genrePersonas.default;
       
-      // V126.0: 빈 필드만 요청하는 프롬프트
+      // V128.0: 빈 필드만 요청하는 프롬프트 (coreSituation 포함)
       const fieldDescriptions: Record<string, string> = {
+        coreSituation: 'CoreSituation (핵심 상황): 연출하고 싶은 가장 중요한 장면이나 순간. 인물들이 어떤 감정적/극적 상황에 놓이는지 구체적으로. 2-3문장으로 작성.',
         time: 'Time (시간): 시나리오가 발생하는 시간적 배경. 1-2문장으로 작성.',
         location: 'Location (장소): 대화가 이루어지는 구체적인 장소. 1-2문장으로 작성.',
         worldview: 'Worldview (세계관): 시나리오의 배경이 되는 세계 상황과 갈등의 맥락. 1-2문장으로 작성.',
@@ -7967,9 +7968,10 @@ ${emptyFields.map((f: string) => `  "${f}": "..."`).join(',\n')}
       res.json(scenarioData);
     } catch (error: any) {
       console.error("[🎬 V126.0] Scenario suggest error:", error);
-      // 에러 시 fallback 값 반환
+      // 에러 시 fallback 값 반환 (V128.0: coreSituation 추가)
       const { emptyFields } = req.body;
       const fallback: Record<string, string> = {};
+      if (emptyFields?.includes('coreSituation')) fallback.coreSituation = '두 인물이 처음으로 본심을 드러내는 긴장된 순간';
       if (emptyFields?.includes('time')) fallback.time = '현재 시점';
       if (emptyFields?.includes('location')) fallback.location = '대화의 장';
       if (emptyFields?.includes('worldview')) fallback.worldview = '다양한 입장이 충돌하는 상황';
