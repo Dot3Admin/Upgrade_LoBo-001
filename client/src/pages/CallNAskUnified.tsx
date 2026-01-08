@@ -10192,15 +10192,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     borderColor: (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'rgba(239, 68, 68, 0.5)' : charColor.border
                                   }}
                                 >
-                                  {/* 🎬 V133.0: Director Mode - displayedMessages 말풍선 내용 편집 (높이 안정화) */}
+                                  {/* 🎬 V133.4: Director Mode - displayedMessages 말풍선 내용 편집 (스타일 동기화) */}
                                   {isDirectorMode ? (
                                     <textarea
                                       ref={(el) => {
-                                        // 🎬 V133.0: requestAnimationFrame으로 레이아웃 후 높이 설정
+                                        // 🎬 V133.4: 스크롤 높이 기반 자동 크기 조정
                                         if (el && !el.dataset.heightSet) {
                                           el.dataset.heightSet = 'true';
                                           requestAnimationFrame(() => {
-                                            el.style.height = `${Math.max(el.scrollHeight, 60)}px`;
+                                            el.style.height = 'auto';
+                                            el.style.height = `${el.scrollHeight}px`;
                                           });
                                         }
                                       }}
@@ -10208,11 +10209,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       onChange={(e) => {
                                         updateDirectorEdit(message.id, { content: e.target.value });
                                         e.target.style.height = 'auto';
-                                        e.target.style.height = `${Math.max(e.target.scrollHeight, 60)}px`;
+                                        e.target.style.height = `${e.target.scrollHeight}px`;
                                       }}
-                                      rows={Math.max(3, Math.ceil((cleanContent?.length || 0) / 35))}
-                                      className="w-full bg-transparent border-none resize-none focus:outline-none text-slate-100 text-[16px] leading-[1.6]"
-                                      style={{ overflow: 'hidden' }}
+                                      className="w-full bg-transparent border-none resize-none focus:outline-none text-slate-100 text-[16px] leading-[1.6] p-0 m-0 box-border min-h-0"
+                                      style={{ overflow: 'hidden', boxSizing: 'border-box' }}
                                       placeholder="메시지 내용을 입력하세요..."
                                       data-testid={`textarea-message-content-${message.id}`}
                                     />
@@ -10856,15 +10856,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             ? 'px-6 py-4 text-sm text-slate-300 bg-slate-800/60 border border-slate-700 rounded-lg'
                             : 'px-6 py-3 text-sm text-slate-400 italic opacity-70 w-full'
                         } ${isSceneBoxDeleted ? 'line-through border-red-500/50' : ''}`}>
-                          {/* 🎬 V133.0: Director Mode - Scene 박스 편집 (높이 안정화) */}
+                          {/* 🎬 V133.4: Director Mode - Scene 박스 편집 (스타일 동기화) */}
                           {isDirectorMode ? (
                             <div className="relative">
                               <textarea
                                 ref={(el) => {
+                                  // 🎬 V133.4: 스크롤 높이 기반 자동 크기 조정
                                   if (el && !el.dataset.heightSet) {
                                     el.dataset.heightSet = 'true';
                                     requestAnimationFrame(() => {
-                                      el.style.height = `${Math.max(el.scrollHeight, 60)}px`;
+                                      el.style.height = 'auto';
+                                      el.style.height = `${el.scrollHeight}px`;
                                     });
                                   }
                                 }}
@@ -10872,7 +10874,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 onChange={(e) => {
                                   updateDirectorEdit(watchMessageId, { content: e.target.value });
                                   e.target.style.height = 'auto';
-                                  e.target.style.height = `${Math.max(e.target.scrollHeight, 60)}px`;
+                                  e.target.style.height = `${e.target.scrollHeight}px`;
                                 }}
                                 onBlur={(e) => {
                                   const newValue = e.target.value.trim();
@@ -10880,9 +10882,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     updateDirectorEdit(watchMessageId, { content: newValue });
                                   }
                                 }}
-                                rows={Math.max(3, Math.ceil((turn.text?.length || 0) / 40))}
-                                className="w-full bg-slate-900/50 border border-slate-600 rounded px-3 py-2 text-sm text-slate-300 resize-none focus:outline-none focus:border-blue-500"
-                                style={{ overflow: 'hidden' }}
+                                className="w-full bg-slate-900/50 border border-slate-600 rounded text-sm text-slate-300 resize-none focus:outline-none focus:border-blue-500 p-0 m-0 box-border min-h-0"
+                                style={{ overflow: 'hidden', boxSizing: 'border-box' }}
                                 placeholder="Scene 내용을 입력하세요..."
                                 data-testid={`textarea-scene-box-${idx}`}
                               />
@@ -11048,14 +11049,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   borderColor: charColor.border
                                 }}
                               >
-                                {/* 🎬 V133.0: Director Mode - 말풍선 내용 편집 (높이 안정화) */}
+                                {/* 🎬 V133.4: Director Mode - 말풍선 내용 편집 (스타일 동기화) */}
                                 {isDirectorMode ? (
                                   <textarea
                                     ref={(el) => {
+                                      // 🎬 V133.4: 스크롤 높이 기반 자동 크기 조정
                                       if (el && !el.dataset.heightSet) {
                                         el.dataset.heightSet = 'true';
                                         requestAnimationFrame(() => {
-                                          el.style.height = `${Math.max(el.scrollHeight, 60)}px`;
+                                          el.style.height = 'auto';
+                                          el.style.height = `${el.scrollHeight}px`;
                                         });
                                       }
                                     }}
@@ -11063,11 +11066,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     onChange={(e) => {
                                       updateDirectorEdit(watchMessageId, { content: e.target.value });
                                       e.target.style.height = 'auto';
-                                      e.target.style.height = `${Math.max(e.target.scrollHeight, 60)}px`;
+                                      e.target.style.height = `${e.target.scrollHeight}px`;
                                     }}
-                                    rows={Math.max(3, Math.ceil((turn.text?.length || 0) / 35))}
-                                    className="w-full bg-transparent border-none resize-none focus:outline-none text-slate-100 text-[16px] leading-[1.6]"
-                                    style={{ overflow: 'hidden' }}
+                                    className="w-full bg-transparent border-none resize-none focus:outline-none text-slate-100 text-[16px] leading-[1.6] p-0 m-0 box-border min-h-0"
+                                    style={{ overflow: 'hidden', boxSizing: 'border-box' }}
                                     placeholder="대사 내용을 입력하세요..."
                                     data-testid={`textarea-bubble-content-${idx}`}
                                   />
