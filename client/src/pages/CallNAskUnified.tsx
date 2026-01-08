@@ -2597,6 +2597,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [directorsNoteNewCharacter, setDirectorsNoteNewCharacter] = useState(''); // 새 인물 입력
   const [isDirectorsNoteAILoading, setIsDirectorsNoteAILoading] = useState(false); // AI 추천 로딩 상태
   const [lastScenarioSettingsHash, setLastScenarioSettingsHash] = useState(''); // 설정 변경 감지용 해시
+  // 🎬 V131.0: Director's Note 초기값 저장 (리셋용)
+  const [initialDirectorsNoteFields, setInitialDirectorsNoteFields] = useState({
+    coreSituation: '',
+    time: '',
+    location: '',
+    plot: '',
+    worldview: '',
+  });
   
   // 🎬 V108.0: Episodic Storytelling & Context Bridge
   const SCENE_TURN_THRESHOLD = 12; // Scene 종료 기준 턴 수 (10-15턴 중간값)
@@ -3336,20 +3344,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     console.log(`[🎬 V115.2] Director's Note: Removed character "${name}"`);
   }, []);
   
-  // 🎬 V115.2: Director's Note - AI 추천 (핵심 상황 → PLOT, TIME, LOCATION)
+  // 🎬 V131.0: Director's Note - AI 추천 (이전 Scene 정보, 캐스팅, 턴 수 기반)
   const handleDirectorsNoteAIRecommend = useCallback(async () => {
-    if (!directorsNoteFields.coreSituation.trim()) {
-      toast({
-        title: '핵심 상황을 먼저 입력해주세요',
-        description: 'AI가 추천할 내용의 방향을 알려주세요.',
-        variant: 'destructive'
-      });
-      return;
-    }
-    
     setIsDirectorsNoteAILoading(true);
     
     try {
+      // 🎬 V131.0: 이전 Scene 정보 수집
+      const previousScenesSummary = sceneHistory.map(scene => ({
+        sceneNumber: scene.sceneNumber,
+        summary: scene.summary,
+        keyConflict: scene.keyConflict,
+        cliffhanger: scene.cliffhanger,
+        settings: scene.settings
+      }));
+      
       const response = await fetch('/api/scenario/ai-recommend', {
         method: 'POST',
         headers: {
@@ -3357,22 +3365,28 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           ...(guestToken ? { 'Authorization': `Bearer ${guestToken}` } : {})
         },
         body: JSON.stringify({
-          coreSituation: directorsNoteFields.coreSituation,
+          coreSituation: directorsNoteFields.coreSituation || '',
           characters: characterInputChips,
           genre: selectedGenre,
-          currentContext: originalTopic
+          currentContext: originalTopic,
+          // 🎬 V131.0: 추가 컨텍스트
+          previousScenes: previousScenesSummary,
+          targetTurns: scenarioTargetTurns,
+          currentSceneNumber: currentSceneNumber
         })
       });
       
       if (response.ok) {
-        const { time, location, plot } = await response.json();
+        const { time, location, plot, worldview, coreSituation } = await response.json();
         setDirectorsNoteFields(prev => ({
           ...prev,
+          coreSituation: coreSituation || prev.coreSituation,
           time: time || prev.time,
           location: location || prev.location,
-          plot: plot || prev.plot
+          plot: plot || prev.plot,
+          worldview: worldview || prev.worldview
         }));
-        console.log(`[🎬 V115.2] AI Recommendation applied:`, { time, location, plot });
+        console.log(`[🎬 V131.0] AI Recommendation applied:`, { coreSituation, time, location, plot, worldview });
       } else {
         toast({
           title: 'AI 추천 실패',
@@ -3381,7 +3395,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         });
       }
     } catch (error) {
-      console.error('[🎬 V115.2] AI Recommendation error:', error);
+      console.error('[🎬 V131.0] AI Recommendation error:', error);
       toast({
         title: 'AI 추천 오류',
         description: '네트워크 문제가 발생했습니다.',
@@ -3390,7 +3404,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     } finally {
       setIsDirectorsNoteAILoading(false);
     }
-  }, [directorsNoteFields.coreSituation, characterInputChips, selectedGenre, originalTopic, guestToken, toast]);
+  }, [directorsNoteFields.coreSituation, characterInputChips, selectedGenre, originalTopic, guestToken, toast, sceneHistory, scenarioTargetTurns, currentSceneNumber]);
   
   // 🎬 V115.2 + V117.0: Director's Note - 진행 (모드별 분기)
   const handleDirectorsNoteSubmit = useCallback(async () => {
@@ -3629,27 +3643,37 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 🎬 V117.0: 기존 Scene 수정 모드
       const scene = sceneHistory[focusedSceneIndex];
       setDirectorsNoteMode('edit');
-      setDirectorsNoteFields({
+      const fields = {
         coreSituation: scene.settings.coreSituation || '',
         time: scene.settings.time || '',
         location: scene.settings.location || '',
         plot: scene.settings.plot || '',
         worldview: scene.settings.worldview || '' // 🎬 V118.0
-      });
+      };
+      setDirectorsNoteFields(fields);
+      setInitialDirectorsNoteFields(fields); // 🎬 V131.0: 초기값 저장
     } else {
       // 새로운 Scene 추가 모드
       setDirectorsNoteMode('new');
       setFocusedSceneIndex(null);
-      setDirectorsNoteFields({
+      const fields = {
         coreSituation: '',
         time: scenarioFields.time,
         location: scenarioFields.location,
         plot: scenarioFields.plot,
         worldview: scenarioFields.worldview // 🎬 V118.0
-      });
+      };
+      setDirectorsNoteFields(fields);
+      setInitialDirectorsNoteFields(fields); // 🎬 V131.0: 초기값 저장
     }
     setShowDirectorsNote(true);
   }, [scenarioFields, focusedSceneIndex, sceneHistory]);
+  
+  // 🎬 V131.0: Director's Note 리셋 핸들러
+  const handleDirectorsNoteReset = useCallback(() => {
+    setDirectorsNoteFields(initialDirectorsNoteFields);
+    console.log('[🎬 V131.0] Director\'s Note: Reset to initial values');
+  }, [initialDirectorsNoteFields]);
   
   const handleProvokerShuffle = useCallback(() => {
     if (!suggestedQuestion) return;
@@ -11543,47 +11567,54 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 
                 {/* 📍 Section 2: Scene Direction (장면 연출) */}
                 <div className="space-y-3">
+                  {/* 🎬 V131.0: SCENE DIRECTION 타이틀 + AI 추천 + 리셋 버튼 */}
                   <div className="flex items-center gap-2">
                     <span className="text-amber-400 font-semibold text-sm">SCENE DIRECTION</span>
                     <div className="flex-1 h-px bg-slate-700" />
+                    <button
+                      onClick={handleDirectorsNoteAIRecommend}
+                      disabled={isDirectorsNoteAILoading}
+                      className="px-2 py-1 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 disabled:from-slate-700 disabled:to-slate-700 text-white text-xs rounded-md transition-all whitespace-nowrap flex items-center gap-1"
+                      data-testid="button-ai-recommend"
+                    >
+                      {isDirectorsNoteAILoading ? (
+                        <>
+                          <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                          </svg>
+                          AI...
+                        </>
+                      ) : (
+                        <>
+                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                          </svg>
+                          AI 추천
+                        </>
+                      )}
+                    </button>
+                    <button
+                      onClick={handleDirectorsNoteReset}
+                      disabled={isDirectorsNoteAILoading}
+                      className="px-2 py-1 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-slate-300 text-xs rounded-md transition-all whitespace-nowrap"
+                      data-testid="button-directors-note-reset"
+                    >
+                      리셋
+                    </button>
                   </div>
                   
                   {/* 핵심 상황 (최상단) */}
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400 font-medium">연출하고 싶은 핵심 상황</label>
-                    <div className="flex gap-2">
-                      <textarea
-                        value={directorsNoteFields.coreSituation}
-                        onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }))}
-                        placeholder="예: 두 사람이 처음으로 진심을 털어놓는 장면..."
-                        className="flex-1 px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none"
-                        rows={2}
-                        data-testid="input-core-situation"
-                      />
-                      <button
-                        onClick={handleDirectorsNoteAIRecommend}
-                        disabled={isDirectorsNoteAILoading || !directorsNoteFields.coreSituation.trim()}
-                        className="px-3 py-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 disabled:from-slate-700 disabled:to-slate-700 text-white text-xs rounded-lg transition-all whitespace-nowrap flex items-center gap-1"
-                        data-testid="button-ai-recommend"
-                      >
-                        {isDirectorsNoteAILoading ? (
-                          <>
-                            <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-                            </svg>
-                            AI...
-                          </>
-                        ) : (
-                          <>
-                            <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                            </svg>
-                            AI 추천
-                          </>
-                        )}
-                      </button>
-                    </div>
+                    <textarea
+                      value={directorsNoteFields.coreSituation}
+                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }))}
+                      placeholder="예: 두 사람이 처음으로 진심을 털어놓는 장면..."
+                      className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none"
+                      rows={2}
+                      data-testid="input-core-situation"
+                    />
                   </div>
                   
                   {/* TIME */}

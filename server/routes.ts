@@ -8062,20 +8062,19 @@ ${dialogueText.slice(0, 3000)}
     }
   });
   
-  // 🎬 V115.2: Director's Note - AI 추천 API (핵심 상황 → TIME, LOCATION, PLOT 자동 제안)
+  // 🎬 V131.0: Director's Note - AI 추천 API (이전 Scene 정보, 캐스팅, 턴 수 기반)
   app.post('/api/scenario/ai-recommend', async (req: any, res) => {
     try {
-      const { coreSituation, characters, genre, currentContext } = req.body;
+      const { coreSituation, characters, genre, currentContext, previousScenes, targetTurns, currentSceneNumber } = req.body;
       
-      console.log(`[🎬 V115.2] Director's Note AI Recommend:`, {
+      console.log(`[🎬 V131.0] Director's Note AI Recommend:`, {
         coreSituation: coreSituation?.substring(0, 50),
         characters: characters?.length,
-        genre
+        genre,
+        previousScenesCount: previousScenes?.length || 0,
+        targetTurns,
+        currentSceneNumber
       });
-      
-      if (!coreSituation?.trim()) {
-        return res.status(400).json({ message: "핵심 상황이 필요합니다." });
-      }
       
       const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
       
@@ -8090,9 +8089,18 @@ ${dialogueText.slice(0, 3000)}
       
       const genreHint = genreHints[genre || 'default'] || genreHints.default;
       
-      const prompt = `당신은 드라마/시나리오 연출 전문가입니다.
+      // 🎬 V131.0: 이전 Scene 정보 구성
+      let previousScenesContext = '';
+      if (previousScenes && previousScenes.length > 0) {
+        const recentScenes = previousScenes.slice(-3); // 최근 3개 Scene만
+        previousScenesContext = recentScenes.map((scene: any) => 
+          `Scene ${scene.sceneNumber}: ${scene.summary || '진행 중'}\n  - 핵심갈등: ${scene.keyConflict || '없음'}\n  - 클리프행어: ${scene.cliffhanger || '없음'}`
+        ).join('\n\n');
+      }
       
-사용자가 연출하고 싶은 핵심 상황을 제시했습니다. 이 상황에 어울리는 시간(TIME), 장소(LOCATION), 전개(PLOT)를 추천해주세요.
+      const prompt = `당신은 드라마/시나리오 연출 전문가입니다.
+
+새로운 Scene을 위한 설정을 추천해주세요. 이전 Scene의 흐름을 고려하고, 설정된 턴 수에 맞는 적절한 복잡도의 상황을 설계하세요.
 
 [참여 인물]
 ${characterList}
@@ -8106,18 +8114,26 @@ ${genreHint}
 [현재 맥락]
 ${currentContext || '새로운 시나리오 시작'}
 
-[사용자가 원하는 핵심 상황]
-${coreSituation}
+${previousScenesContext ? `[이전 Scene 요약]\n${previousScenesContext}\n` : ''}
+[이번 Scene 번호]
+Scene ${currentSceneNumber || 1}
 
-위 핵심 상황에 가장 어울리는 연출 요소를 JSON 형식으로 추천하세요:
+[이번 Scene 턴 수]
+${targetTurns || 12}턴 (턴 수가 적으면 간결한 상황, 많으면 복잡한 갈등 설계)
+
+${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]\n${coreSituation}` : '[사용자가 핵심 상황을 지정하지 않음 - 이전 Scene 흐름에 맞게 자연스러운 다음 상황 추천]'}
+
+위 정보를 바탕으로 가장 어울리는 연출 요소를 JSON 형식으로 추천하세요:
 
 {
+  "coreSituation": "이번 Scene에서 연출하고 싶은 핵심 상황 (한두 문장)",
   "time": "구체적인 시간대 (예: 심야 2시, 화창한 오후, 비 오는 저녁 등)",
   "location": "분위기를 살리는 장소 (예: 텅 빈 주차장, 고급 레스토랑, 폐공장 등)",
-  "plot": "이 장면에서 벌어질 핵심 전개를 한두 문장으로 (예: 숨겨온 진실이 밝혀지며 관계가 전환점을 맞는다)"
+  "worldview": "이 Scene의 세계관/분위기 설명 (한두 문장)",
+  "plot": "이 장면에서 벌어질 핵심 전개를 한두 문장으로"
 }
 
-⚠️ 핵심 상황의 감정과 분위기에 맞게 설정을 조율하세요. 창의적이고 몰입감 있게 작성해주세요.`;
+⚠️ 이전 Scene과의 연결성을 유지하면서도 새로운 전개가 가능하도록 설계하세요. 창의적이고 몰입감 있게 작성해주세요.`;
 
       const { GoogleGenerativeAI } = await import('@google/generative-ai');
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
@@ -8134,18 +8150,21 @@ ${coreSituation}
       
       const recommendation = JSON.parse(jsonMatch[0]);
       
-      console.log(`[🎬 V115.2] AI Recommendation generated:`, {
+      console.log(`[🎬 V131.0] AI Recommendation generated:`, {
+        coreSituation: recommendation.coreSituation?.substring(0, 30),
         time: recommendation.time?.substring(0, 30),
         location: recommendation.location?.substring(0, 30)
       });
       
       res.json(recommendation);
     } catch (error: any) {
-      console.error("[🎬 V115.2] Director's Note AI Recommend error:", error);
+      console.error("[🎬 V131.0] Director's Note AI Recommend error:", error);
       // Fallback 응답
       res.json({
+        coreSituation: '새로운 전개가 시작된다',
         time: '밤늦게',
         location: '조용한 공간에서',
+        worldview: '현실 세계',
         plot: '긴장감 속에 대화가 이어진다'
       });
     }
