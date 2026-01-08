@@ -142,7 +142,7 @@ ${context || '(검색 결과 없음)'}
 ⚠️ 참여 인물: ${protagonists} (${conflictA} vs ${conflictB})
 
 🎭 **[V131.0 원샷 씬 - 드라마틱 구조]**
-- 기승전결: 도입(1-${Math.floor(targetTurnCount*0.25)}) → 갈등 고조(${Math.floor(targetTurnCount*0.25)+1}-${Math.floor(targetTurnCount*0.5)}) → 반전(${Math.floor(targetTurnCount*0.5)+1}-${Math.floor(targetTurnCount*0.75)}) → 절정(${Math.floor(targetTurnCount*0.75)+1}-${targetTurnCount})
+- 기승전결: 도입(1-${Math.max(1, Math.floor(targetTurnCount*0.25))}) → 갈등 고조(${Math.max(2, Math.floor(targetTurnCount*0.25)+1)}-${Math.max(2, Math.floor(targetTurnCount*0.5))}) → 반전(${Math.max(3, Math.floor(targetTurnCount*0.5)+1)}-${Math.max(3, Math.floor(targetTurnCount*0.75))}) → 절정(${Math.max(4, Math.floor(targetTurnCount*0.75)+1)}-${targetTurnCount})
 - 각 턴 MAX 3문장, 100자 이내 (자연스러운 대화!)
 - 캐릭터 간 감정 변화, 표정, 제스처 묘사 포함
 - ⚠️ 페르소나 규칙: CEO/정치인/교수 → 공적 어조 유지
@@ -213,7 +213,7 @@ Turn${targetTurnCount} (...): "climax/conclusion..." |||
 ⚠️ Participants: ${protagonists} (${conflictA} vs ${conflictB})
 
 🎭 **[V131.0 One-Shot Scene - Dramatic Structure]**
-- 4-Act Flow: Setup(1-${Math.floor(targetTurnCount*0.25)}) → Rising Action(${Math.floor(targetTurnCount*0.25)+1}-${Math.floor(targetTurnCount*0.5)}) → Climax(${Math.floor(targetTurnCount*0.5)+1}-${Math.floor(targetTurnCount*0.75)}) → Resolution(${Math.floor(targetTurnCount*0.75)+1}-${targetTurnCount})
+- 4-Act Flow: Setup(1-${Math.max(1, Math.floor(targetTurnCount*0.25))}) → Rising Action(${Math.max(2, Math.floor(targetTurnCount*0.25)+1)}-${Math.max(2, Math.floor(targetTurnCount*0.5))}) → Climax(${Math.max(3, Math.floor(targetTurnCount*0.5)+1)}-${Math.max(3, Math.floor(targetTurnCount*0.75))}) → Resolution(${Math.max(4, Math.floor(targetTurnCount*0.75)+1)}-${targetTurnCount})
 - Each turn MAX 3 sentences, under 100 chars (natural dialogue!)
 - Include emotional changes, facial expressions, gestures
 - ⚠️ Persona Rule: CEOs/Politicians/Professors → Keep formal register
@@ -284,7 +284,7 @@ ${context || '(検索結果なし)'}
 ⚠️ 参加者: ${protagonists} (${conflictA} vs ${conflictB})
 
 🎭 **[V131.0 ワンショットシーン - ドラマチック構造]**
-- 4幕構成: 序(1-${Math.floor(targetTurnCount*0.25)}) → 承(${Math.floor(targetTurnCount*0.25)+1}-${Math.floor(targetTurnCount*0.5)}) → 転(${Math.floor(targetTurnCount*0.5)+1}-${Math.floor(targetTurnCount*0.75)}) → 結(${Math.floor(targetTurnCount*0.75)+1}-${targetTurnCount})
+- 4幕構成: 序(1-${Math.max(1, Math.floor(targetTurnCount*0.25))}) → 承(${Math.max(2, Math.floor(targetTurnCount*0.25)+1)}-${Math.max(2, Math.floor(targetTurnCount*0.5))}) → 転(${Math.max(3, Math.floor(targetTurnCount*0.5)+1)}-${Math.max(3, Math.floor(targetTurnCount*0.75))}) → 結(${Math.max(4, Math.floor(targetTurnCount*0.75)+1)}-${targetTurnCount})
 - 各ターン MAX 3文、100文字以内（自然な会話！）
 - キャラクター間の感情変化、表情、ジェスチャー描写を含む
 - ⚠️ ペルソナルール: CEO/政治家/教授 → 公式スタイル維持
