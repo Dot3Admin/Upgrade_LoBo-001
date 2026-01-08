@@ -8400,11 +8400,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-500"
               data-testid="slider-scenario-turns"
             />
-            <div className="flex justify-between text-xs text-slate-500">
-              <span>4턴 (간단)</span>
-              <span>12턴</span>
-              <span>50턴 (풍부)</span>
-            </div>
           </div>
           
           {/* 🎬 V128.0: 조건부 버튼 - 빈 필드면 AI 채우기, 채워졌으면 NEXT */}
