@@ -81,7 +81,7 @@ interface LanguagePromptTemplates {
   perspectiveDesc: (name: string) => string;
   critic: string;
   noSearchResults: string;
-  stakeholderHeader: (protagonists: string, conflictA: string, conflictB: string) => string;
+  stakeholderHeader: (protagonists: string, conflictA: string, conflictB: string, targetTurnCount?: number) => string;
 }
 
 const LANGUAGE_TEMPLATES: Record<string, LanguagePromptTemplates> = {
@@ -10659,8 +10659,9 @@ Previous response FAILED turn count validation!
     }
     
     // 🎯 V10.5: 2~3인 고정 헤더 (엑스트라 난입 차단 강화) - 🌐 V38.0: Multi-language
+    // 🎬 V131.0: targetTurnCount 전달하여 동적 턴 수 프롬프트 생성
     const stakeholderEnforcementHeader = extractedProtagonists.length > 0
-      ? langTemplates.stakeholderHeader(extractedProtagonists.join(', '), conflictPartyA, conflictPartyB)
+      ? langTemplates.stakeholderHeader(extractedProtagonists.join(', '), conflictPartyA, conflictPartyB, targetTurnCount)
       : '';
     
     // ═══════════════════════════════════════════════════════════════════════════════
