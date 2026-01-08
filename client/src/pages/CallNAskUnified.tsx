@@ -4514,6 +4514,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             text: edit.content ?? turn.text,
             speakerLabel: preservedSpeakerLabel,
             speakerPosition: computedPosition,  // 🎬 V133.0: 항상 명시적 위치 저장
+            textColor: edit.textColor ?? (turn as any).textColor,  // 📖 V136.6: 텍스트 색상 유지
           };
         }).filter((turn): turn is NonNullable<typeof turn> => turn !== null);
         watchTurnsRef.current = updatedWatchTurns;
