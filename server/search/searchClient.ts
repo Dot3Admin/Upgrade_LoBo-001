@@ -8093,13 +8093,13 @@ export async function generateDebateScenario(
   const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
   
   // 🎯 Step 84: 동적 턴 수 결정
-  // 🎬 V110.2: SUMMON 시나리오 모드면 12턴 강제
+  // 🎬 V131.0: SUMMON 시나리오 모드 - 사용자 지정 턴 수 우선 적용 (forceMaxTurns)
   const complexity = analyzeTopicComplexity(question);
   const isSummonScenario = !!(options?.scenarioContext);
-  const targetTurnCount = isSummonScenario ? 12 : (options?.forceMaxTurns || complexity.turnCount);
+  const targetTurnCount = options?.forceMaxTurns || (isSummonScenario ? 12 : complexity.turnCount);
   
   if (isSummonScenario) {
-    console.log(`[🎬 V110.2] SUMMON 시나리오 모드 감지 → 12턴 강제 적용`);
+    console.log(`[🎬 V131.0] SUMMON 시나리오 모드 감지 → ${targetTurnCount}턴 적용 (사용자 지정: ${options?.forceMaxTurns || '없음'})`);
   }
   
   console.log(`[🎬 VERDICT v4.0] Single Call Architecture 시작: "${question}"`);
@@ -9490,11 +9490,11 @@ If you cannot find specific names or facts:
 ## 🏓 V49.0 SNL 핑퐁 배틀 - ATTACK-LOGIC-CHAIN (언어 무관 범용 독설)
 ═══════════════════════════════════════════════════════════════════════════════
 
-🔴 **[${isSummonScenario ? '12' : '4'}턴 최소 구조 - 물리적 강제!]**
-- dialogue_turns 배열에 **반드시 ${isSummonScenario ? '12' : '4'}개 이상**의 발언 포함!
-- 구조: A→B→A→B→... (최소 ${isSummonScenario ? '12' : '4'}턴)${isSummonScenario ? '' : ' 또는 A→B→A→B→A→B (이상적 6턴)'}
-- ❌ ${isSummonScenario ? '11' : '3'}턴 이하는 실패!
-- ✅ 반드시 ${isSummonScenario ? '12' : '4'}턴 이상 생성해야 성공!
+🔴 **[${targetTurnCount}턴 최소 구조 - 물리적 강제!]**
+- dialogue_turns 배열에 **반드시 ${targetTurnCount}개 이상**의 발언 포함!
+- 구조: A→B→A→B→... (최소 ${targetTurnCount}턴)${isSummonScenario ? '' : ' 또는 A→B→A→B→A→B (이상적 6턴)'}
+- ❌ ${targetTurnCount}턴 미만은 실패!
+- ✅ 반드시 ${targetTurnCount}턴 이상 생성해야 성공!
 
 🔴 **[MAX 1-2문장, 50자 이내!]**
 - 각 발언은 **50자 이내**로 제한!
@@ -9594,12 +9594,12 @@ Turn4 (Mark): "Numbers? You mean the bots you can't remove [4]?"
 - 🔴 **MAX 1-2문장, 50자 이내!** 핑퐁처럼 빠르게!
 
 💀 **[V49.0] ${isSummonScenario ? '멀티-Speaker 배틀' : '2-Speaker Ping-Pong Battle (2인 핑퐁 배틀)'}**
-- ${isSummonScenario ? '여러 캐릭터가 돌아가며' : '첫 응답은 **2명만!** (주인공 vs 안티) -'} ${isSummonScenario ? '12' : '4'}턴 생성!
+- ${isSummonScenario ? '여러 캐릭터가 돌아가며' : '첫 응답은 **2명만!** (주인공 vs 안티) -'} ${targetTurnCount}턴 생성!
 | 순서 | 역할 | 발언 특성 |
 |-----|-----|---------|
 | A | **Protagonist (주인공)** | 팩트 [n]으로 방어! 50자 이내! |
 | B | **Antagonist (안티)** | 팩트 [n]으로 공격! 50자 이내! |
-⚠️ **최소 ${isSummonScenario ? '12' : '4'}턴 필수!** 턴1(A)→턴2(B)→턴3(A)→턴4(B)${isSummonScenario ? '→턴5→...→턴12' : ''}
+⚠️ **최소 ${targetTurnCount}턴 필수!** 턴1(A)→턴2(B)→턴3(A)→턴4(B)${isSummonScenario ? `→턴5→...→턴${targetTurnCount}` : ''}
 
 💀 **[V18.0] "Keep Digging" Hook (더 파보세요 훅)**
 - 대화 마지막에 **나머지 9명의 숨겨진 페르소나**에 대한 도발적 티저 추가!
@@ -9608,7 +9608,7 @@ Turn4 (Mark): "Numbers? You mean the bots you can't remove [4]?"
 - 사용자 상호작용을 유도하는 **"클릭 유도 후킹"** 필수!
 - Every turn has: speaker, speaker_icon, role, personality, action, message, tone_style, metadata
 - **metadata.type REQUIRED:** "grounded" (실제 발언 기반) or "inferred" (AI 추론 기반)
-- 🔴 **V49.0${isSummonScenario ? ' + V110.2' : ''} 필수: dialogue_turns 배열에 최소 ${isSummonScenario ? '12' : '4'}턴!** A→B→A→B${isSummonScenario ? '→C→A→B→...' : ''} 구조!
+- 🔴 **V49.0${isSummonScenario ? ' + V131.0' : ''} 필수: dialogue_turns 배열에 최소 ${targetTurnCount}턴!** A→B→A→B${isSummonScenario ? '→C→A→B→...' : ''} 구조!
 ${complexity.includeJester ? '- Jester role for sarcastic commentary (ONLY on current topic!)' : '- **NO jester role** for this simple topic - skip jester completely'}
 - Authority turn for summary/judgment (첫 대화에서는 생략 가능)
 
@@ -9651,8 +9651,8 @@ Use **Google Search tool** to find latest facts (dates, amounts, rulings, quotes
 | 법안 토론 | 중재자 | 국회 법제사법위원회 수석전문위원 |
 | 역사 논쟁 | 관찰자 | 스미소니언 박물관 통신사 학예사 |
 
-🔴 **[V49.0${isSummonScenario ? ' + V110.2' : ''}: ${isSummonScenario ? '멀티 캐릭터 배틀 구도' : '2인 핑퐁 배틀 구도'}]**
-${isSummonScenario ? '캐릭터들이 교차하며' : '첫 응답은 **2명만!** A↔B 핑퐁으로'} ${isSummonScenario ? '12' : '4'}턴 이상!
+🔴 **[V49.0${isSummonScenario ? ' + V131.0' : ''}: ${isSummonScenario ? '멀티 캐릭터 배틀 구도' : '2인 핑퐁 배틀 구도'}]**
+${isSummonScenario ? '캐릭터들이 교차하며' : '첫 응답은 **2명만!** A↔B 핑퐁으로'} ${targetTurnCount}턴 이상!
 
 | 역할 | 발언 특성 |
 |-----|---------|
@@ -9678,7 +9678,7 @@ ${isSummonScenario ? '캐릭터들이 교차하며' : '첫 응답은 **2명만!*
 
 🚨 **JSON 사용 금지! Raw Text로만 응답하세요.**
 
-**[PART 1: DIALOGUE]** - 🔴 V49.0${isSummonScenario ? ' + V110.2' : ''}: ${isSummonScenario ? '멀티 캐릭터' : '2명만'}! 최소 ${isSummonScenario ? '12' : '4'}턴!
+**[PART 1: DIALOGUE]** - 🔴 V49.0${isSummonScenario ? ' + V131.0' : ''}: ${isSummonScenario ? '멀티 캐릭터' : '2명만'}! 최소 ${targetTurnCount}턴!
 각 발언을 아래 형식으로 출력하고, 발언이 끝나면 반드시 "|||"로 구분하세요:
 
 [이름::직책::아이콘::역할] 발언 내용 |||
@@ -9721,7 +9721,7 @@ stance 값: support, oppose, neutral, authority 중 하나
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
 🏓 **V49.0 SNL 핑퐁 배틀 - Attack-Logic-Chain!**
-🔴 **최소 ${isSummonScenario ? 12 : 4}턴 필수!** dialogue_turns에 ${isSummonScenario ? 12 : 4}개+ 발언!
+🔴 **최소 ${targetTurnCount}턴 필수!** dialogue_turns에 ${targetTurnCount}개+ 발언!
 - 각 턴 **MAX 1-2문장, 50자 이내!**
 - Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT!
 - "~입니다/합니다" 금지! → "~냐?/~거든/~잖아" 필수!
@@ -9730,12 +9730,12 @@ stance 값: support, oppose, neutral, authority 중 하나
 
 ${isSummonScenario ? `
 ═══════════════════════════════════════════════════════════════════════════════
-## 🎬 V110.2 SUMMON SCENARIO MODE - 12턴 원샷 씬 생성 필수!
+## 🎬 V131.0 SUMMON SCENARIO MODE - ${targetTurnCount}턴 원샷 씬 생성 필수!
 ═══════════════════════════════════════════════════════════════════════════════
 ⚠️ **이 요청은 SUMMON 시나리오 모드입니다!**
-🔴 **반드시 12턴 이상 연속 생성하세요!** (4턴 규칙 무시!)
-🔴 **12턴 미만은 절대 수락되지 않습니다!**
-🔴 **구조: A→B→A→B→C→A→B→... (최소 12턴 연속)**
+🔴 **반드시 정확히 ${targetTurnCount}턴을 생성하세요!**
+🔴 **${targetTurnCount}턴보다 적으면 절대 수락되지 않습니다!**
+🔴 **구조: A→B→A→B→C→A→B→... (정확히 ${targetTurnCount}턴)**
 ` : ''}`;
 
   try {
@@ -9794,15 +9794,15 @@ ${isSummonScenario ? `
     console.log(`[📊 V60.1] prompt_preview: { searchContext_injected: ${searchContextIndex !== -1}, position: ${searchContextIndex}, groundingHeader_injected: ${groundingHeaderIndex !== -1}, position: ${groundingHeaderIndex} }`);
     console.log(`═══════════════════════════════════════════════════════════════════\n`);
     
-    // 🔴 V54.0 + V110.2: 스마트 재시도 로직 (SUMMON 시나리오는 12턴, 일반은 4턴)
+    // 🔴 V54.0 + V131.0: 스마트 재시도 로직 - 사용자 지정 턴 수 적용
     const MAX_TURN_RETRIES = 3;
-    const MIN_TURNS = isSummonScenario ? 12 : 4; // 🎬 V110.2: SUMMON 시나리오 12턴 강제
+    const MIN_TURNS = targetTurnCount; // 🎬 V131.0: 사용자 지정 턴 수 우선 적용
     let turnRetryCount = 0;
     let validResponseText: string | null = null;
     let validRawTurns: string[] = [];
     
     if (isSummonScenario) {
-      console.log(`[🎬 V110.2] MIN_TURNS=${MIN_TURNS} (SUMMON 시나리오 모드)`);
+      console.log(`[🎬 V131.0] MIN_TURNS=${MIN_TURNS} (사용자 지정: ${options?.forceMaxTurns || '기본값'})`);
     }
     
     while (turnRetryCount < MAX_TURN_RETRIES) {
