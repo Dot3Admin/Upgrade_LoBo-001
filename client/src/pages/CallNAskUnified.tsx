@@ -10738,13 +10738,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             ? 'px-6 py-4 text-sm text-slate-300 bg-slate-800/60 border border-slate-700 rounded-lg'
                             : 'px-6 py-3 text-sm text-slate-400 italic opacity-70 w-full'
                         } ${isSceneBoxDeleted ? 'line-through border-red-500/50' : ''}`}>
-                          {/* 🎬 V132.0 + V132.1: Director Mode - Scene 박스 편집 */}
-                          {/* V132.1: key prop 추가로 directorEditedMessages 변경 시 리렌더링 보장 */}
+                          {/* 🎬 V132.0 + V132.2: Director Mode - Scene 박스 편집 */}
+                          {/* V132.2: controlled textarea로 변경하여 편집 내용 즉시 반영 */}
                           {isDirectorMode ? (
                             <div className="relative">
                               <textarea
-                                key={`scene-edit-${watchMessageId}-${directorEditedMessages[watchMessageId]?.content?.length ?? 0}`}
-                                defaultValue={sceneBoxContent}
+                                value={sceneBoxContent}
+                                onChange={(e) => {
+                                  updateDirectorEdit(watchMessageId, { content: e.target.value });
+                                }}
                                 onBlur={(e) => {
                                   const newValue = e.target.value.trim();
                                   if (newValue !== turn.text) {
@@ -10917,17 +10919,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                   borderColor: charColor.border
                                 }}
                               >
-                                {/* 🎬 V132.0 + V132.1: Director Mode - 말풍선 내용 편집 */}
-                                {/* V132.1: key prop 추가로 directorEditedMessages 변경 시 리렌더링 보장 */}
+                                {/* 🎬 V132.0 + V132.2: Director Mode - 말풍선 내용 편집 */}
+                                {/* V132.2: controlled textarea로 변경하여 편집 내용 즉시 반영 */}
                                 {isDirectorMode ? (
                                   <textarea
-                                    key={`bubble-edit-${watchMessageId}-${directorEditedMessages[watchMessageId]?.content?.length ?? 0}`}
-                                    defaultValue={directorEditedMessages[watchMessageId]?.content ?? turn.text}
-                                    onBlur={(e) => {
-                                      const newValue = e.target.value.trim();
-                                      if (newValue !== turn.text) {
-                                        updateDirectorEdit(watchMessageId, { content: newValue });
-                                      }
+                                    value={directorEditedMessages[watchMessageId]?.content ?? turn.text}
+                                    onChange={(e) => {
+                                      updateDirectorEdit(watchMessageId, { content: e.target.value });
                                     }}
                                     className="w-full min-h-[60px] bg-transparent border-none resize-y focus:outline-none text-slate-100 text-[16px] leading-[1.6]"
                                     placeholder="대사 내용을 입력하세요..."
