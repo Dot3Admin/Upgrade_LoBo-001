@@ -1447,6 +1447,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     linkedReceiptIds?: number[];
     references?: TurnReference[];  // 🎯 V86.0: AI 추론 근거
   }>>([]);
+  // 🎬 V132.6: watchModeTurns ref - Director Mode 저장/취소 시 사용
+  const watchTurnsRef = useRef<typeof watchModeTurns>([]);
+  // 🎬 V132.6: watchTurnsRef와 watchModeTurns 동기화
+  useEffect(() => {
+    watchTurnsRef.current = watchModeTurns;
+  }, [watchModeTurns]);
   // 🎯 Step 160: 추천 질문 수신 시점 추적 (grace period용)
   // 🎯 Step 160-FIX: sessionStorage에서 복원한 경우 해당 시점으로 초기화
   const suggestedQuestionsReceivedAtRef = useRef<number>(restoredQuestionsData.receivedAt);
@@ -10106,14 +10112,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     borderColor: (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'rgba(239, 68, 68, 0.5)' : charColor.border
                                   }}
                                 >
-                                  {/* 🎬 V132.4: Director Mode - displayedMessages 말풍선 내용 편집 (정제된 cleanContent 사용) */}
+                                  {/* 🎬 V132.8: Director Mode - displayedMessages 말풍선 내용 편집 (auto-resize) */}
                                   {isDirectorMode ? (
                                     <textarea
                                       value={directorEditedMessages[message.id]?.content ?? cleanContent}
                                       onChange={(e) => {
                                         updateDirectorEdit(message.id, { content: e.target.value });
+                                        e.target.style.height = 'auto';
+                                        e.target.style.height = `${e.target.scrollHeight}px`;
                                       }}
-                                      className="w-full min-h-[60px] bg-transparent border-none resize-y focus:outline-none text-slate-100 text-[16px] leading-[1.6]"
+                                      onFocus={(e) => {
+                                        e.target.style.height = 'auto';
+                                        e.target.style.height = `${e.target.scrollHeight}px`;
+                                      }}
+                                      className="w-full bg-transparent border-none resize-none focus:outline-none text-slate-100 text-[16px] leading-[1.6]"
+                                      style={{ minHeight: '60px', overflow: 'hidden' }}
                                       placeholder="메시지 내용을 입력하세요..."
                                       data-testid={`textarea-message-content-${message.id}`}
                                     />
