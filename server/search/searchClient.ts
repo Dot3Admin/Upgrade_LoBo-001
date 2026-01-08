@@ -53,7 +53,7 @@ import {
 // ═══════════════════════════════════════════════════════════════════════════
 // 🏓 V49.0 + V89.5: SUMMON "SNL 핑퐁 배틀" - Attack-Logic-Chain
 // - MIN 4-TURN A→B→A→B structure (dialogue_turns에 4개+ 필수!)
-// - MAX 1-2 sentences per turn (50자 이내!)
+// - V144.0: 창작 모드에서 자유로운 길이 허용 (최대 500자)
 // - Temperature 1.0 for maximum creative savagery
 // - Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT
 // - V89.5 PERSONA RULES: CEOs/Politicians/Professors → Keep formal register
@@ -6025,7 +6025,7 @@ JSON 형식으로만 응답:
   "speaker_title": "클릭베이트 직함 (예: '녹취 주파수까지 다 따버린 분석가', '폭언 현장에 있던 스태프')",
   "speaker_icon": "🏛️",
   "role": "protagonist|jester",
-  "message": "발언 내용 (MAX 1-2문장, 50자 이내! 짧게 찌르기!)",
+  "message": "발언 내용 (자유로운 길이로 깊이 있게, 최대 500자)",
   "action": "짧은 행동 묘사",
   "metadata": { "type": "grounded" }
 }`;
@@ -7018,7 +7018,7 @@ ${conversationHistory.slice(-3).map(turn => {
 - **페르소나 수**: 반드시 10~12명 생성
 - **발언자 수**: 정확히 2명만 발언 (protagonist → antagonist 순서)
 - **태그 엄수**: [METADATA_PERSONAS], [OBJECTIVE_SUMMARY], [SPEAKER:이름], [END_SPEAKER] 형식 준수
-- **⚠️ 🏓 V49.0 발언 길이**: 각 화자는 **MAX 1-2문장, 50자 이내**로 짧게! 핑퐁처럼 빠르게!
+- **⚠️ 🏓 V144.0 발언 길이**: 각 화자는 자유로운 길이로 깊이 있게! (최대 500자)
 - **🌐 언어 (필수!)**: 모든 화자는 질문과 동일한 언어로 응답해야 합니다. 한국어 질문이면 모든 응답은 한국어로, 영어 질문이면 모든 응답은 영어로! 절대 언어를 섞지 마세요!
 
 ## ⚠️ 필수 - 중간에 멈추지 마세요:
@@ -9796,18 +9796,17 @@ Turn4 (Mark): "Numbers? You mean the bots you can't remove [4]?"
 - 한국어 밈: "억까", "팩폭", "영수증", "찐", "ㄹㅇ", "킹받네", "탈탈 털리다"
 - 영어 밈: "It's giving...", "Not you saying...", "The audacity", "receipts", "no cap", "honey"
 
-💀 **[V49.0] Fact-Stab Rule (팩트 찌르기)**
-- 팩트 [n]을 **짧게 찌르기용**으로만 사용! 설명 금지!
-- ✅ 한국어 예시: "9월 영수증 [1] 있잖아! 증거 대봐!"
-- ✅ 영어 예시: "Your receipt [1] right here. Explain!"
-- 🔴 **MAX 1-2문장, 50자 이내!** 핑퐁처럼 빠르게!
+💀 **[V144.0] Creative Writing Rule (창작 작법)**
+- 팩트 [n]은 창작 장르에서 선택적 사용
+- 서사와 감정에 집중, 자유로운 길이 허용
+- 🔴 **최대 500자까지 상세히 묘사 가능!**
 
 💀 **[V49.0] ${isSummonScenario ? '멀티-Speaker 배틀' : '2-Speaker Ping-Pong Battle (2인 핑퐁 배틀)'}**
 - ${isSummonScenario ? '여러 캐릭터가 돌아가며' : '첫 응답은 **2명만!** (주인공 vs 안티) -'} ${targetTurnCount}턴 생성!
 | 순서 | 역할 | 발언 특성 |
 |-----|-----|---------|
-| A | **Protagonist (주인공)** | 팩트 [n]으로 방어! 50자 이내! |
-| B | **Antagonist (안티)** | 팩트 [n]으로 공격! 50자 이내! |
+| A | **Protagonist (주인공)** | 자유로운 길이로 깊이 있는 발언 (최대 500자) |
+| B | **Antagonist (안티)** | 자유로운 길이로 날카로운 반박 (최대 500자) |
 ⚠️ **최소 ${targetTurnCount}턴 필수!** 턴1(A)→턴2(B)→턴3(A)→턴4(B)${isSummonScenario ? `→턴5→...→턴${targetTurnCount}` : ''}
 
 💀 **[V18.0] "Keep Digging" Hook (더 파보세요 훅)**
@@ -9961,10 +9960,10 @@ ${!isCreativeGenreGlobal ? `
 
 역할 종류: protagonist(주장), antagonist(반론), jester(유머/비판), authority(권위/중재)
 
-🏓 **V49.0 SNL 핑퐁 배틀 - Attack-Logic-Chain!**
+🏓 **V144.0 Creative Battle - 자유로운 서사!**
 🔴 **최소 ${targetTurnCount}턴 필수!** dialogue_turns에 ${targetTurnCount}개+ 발언!
-- 각 턴 **MAX 1-2문장, 50자 이내!**
-- Attack-Logic-Chain: MOCK → sentence! [n] → TAUNT!
+- 각 턴 **자유로운 길이로 깊이 있게! (최대 500자)**
+- 서사와 감정에 집중하며 대화 진행!
 - "~입니다/합니다" 금지! → "~냐?/~거든/~잖아" 필수!
 - "야 실화냐?", "ㅋㅋ 진심?", "Bruh" 로 시작!
 각 발언 끝에 "|||"를 붙이고, 마지막에 ###PERSONAS### 블록으로 대기자 9-10명을 추가하세요!

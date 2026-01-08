@@ -3195,6 +3195,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [characterInputValue, setCharacterInputValue] = useState(''); // 현재 입력 중인 캐릭터
   const [showScenarioSettings, setShowScenarioSettings] = useState(false); // 상세 설정 아코디언 표시
   
+  // 📖 V144.0: 5-Tier Fanfic Options System - UI에 표시되는 옵션만 포함 (백엔드 subset)
+  type FanficTone = 'fluff' | 'angst' | 'crack' | 'romantic' | 'dramatic' | 'sensual' | '';
+  type FanficStyle = 'descriptive' | 'dialogue' | 'internal' | 'cinematic' | 'poetic' | '';
+  type FanficPlot = 'slice_of_life' | 'conflict' | 'reunion' | 'confession' | 'misunderstanding' | '';
+  type FanficTrope = 'hurt_comfort' | 'fake_dating' | 'jealousy' | 'childhood_friends' | 'love_triangle' | '';
+  interface FanficOptions {
+    tone?: FanficTone;
+    style?: FanficStyle;
+    plot?: FanficPlot;
+    trope?: FanficTrope;
+    adultContent?: boolean;
+  }
+  const [fanficOptions, setFanficOptions] = useState<FanficOptions>({});
+  
   // 📖 V133.0: 웹소설 전용 UI 플래그 - 시나리오 모드 + CHAT/Watch/Director 뷰에서 활성화
   const isNovelMode = !!selectedGenre && viewMode !== 'HOME';
   
@@ -7975,7 +7989,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         characters: selectedCharactersForContext.length > 0 ? selectedCharactersForContext : undefined, // 🎬 V113.0
         genre: selectedGenre || undefined, // 🎬 V113.0
         coreSituation: activeSituation, // 🎬 V116.0: Director's Situation Priority
-        targetTurns: scenarioTargetTurns // 🎬 V127.0: 항상 전송 (One-Shot 방식, 4-50턴)
+        targetTurns: scenarioTargetTurns, // 🎬 V127.0: 항상 전송 (One-Shot 방식, 4-50턴)
+        // 📖 V144.0: 5-Tier Fanfic Options
+        fanficOptions: (selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && Object.keys(fanficOptions).some(k => (fanficOptions as any)[k])) 
+          ? fanficOptions 
+          : undefined
       };
       
       scenarioMutation.mutate({ 
@@ -8533,6 +8551,146 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <span>{genre.label}</span>
               </button>
             ))}
+          </div>
+        </div>
+      )}
+      
+      {/* 📖 V144.0: 5-Tier Fanfic Options - 팬픽/코미디 장르 전용 */}
+      {!isFollowUp && selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && (
+        <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-purple-500/30">
+          <label className="text-sm text-purple-400 font-medium">📖 창작 옵션 (V144.0)</label>
+          
+          {/* Tone 선택 */}
+          <div className="space-y-1">
+            <span className="text-xs text-slate-500">분위기 (Tone)</span>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'fluff' as FanficTone, label: '달달한', icon: '🍬' },
+                { id: 'angst' as FanficTone, label: '슬픈', icon: '💔' },
+                { id: 'crack' as FanficTone, label: '유쾌한', icon: '🤣' },
+                { id: 'romantic' as FanficTone, label: '로맨틱', icon: '💗' },
+                { id: 'dramatic' as FanficTone, label: '극적인', icon: '🎭' },
+                { id: 'sensual' as FanficTone, label: '관능적', icon: '🔥' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setFanficOptions(prev => ({ ...prev, tone: prev.tone === opt.id ? '' : opt.id }))}
+                  className={`px-2 py-1 rounded text-xs transition-all ${
+                    fanficOptions.tone === opt.id
+                      ? 'bg-purple-600 text-white'
+                      : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                  }`}
+                  data-testid={`button-tone-${opt.id}`}
+                >
+                  {opt.icon} {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          
+          {/* Style 선택 */}
+          <div className="space-y-1">
+            <span className="text-xs text-slate-500">서술방식 (Style)</span>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'descriptive' as FanficStyle, label: '묘사 중심', icon: '📝' },
+                { id: 'dialogue' as FanficStyle, label: '대화 중심', icon: '💬' },
+                { id: 'internal' as FanficStyle, label: '내면 독백', icon: '🧠' },
+                { id: 'cinematic' as FanficStyle, label: '영화적', icon: '🎬' },
+                { id: 'poetic' as FanficStyle, label: '시적', icon: '✨' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setFanficOptions(prev => ({ ...prev, style: prev.style === opt.id ? '' : opt.id }))}
+                  className={`px-2 py-1 rounded text-xs transition-all ${
+                    fanficOptions.style === opt.id
+                      ? 'bg-purple-600 text-white'
+                      : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                  }`}
+                  data-testid={`button-style-${opt.id}`}
+                >
+                  {opt.icon} {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          
+          {/* Plot 선택 */}
+          <div className="space-y-1">
+            <span className="text-xs text-slate-500">플롯구조 (Plot)</span>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'slice_of_life' as FanficPlot, label: '일상', icon: '☕' },
+                { id: 'conflict' as FanficPlot, label: '갈등-해결', icon: '⚔️' },
+                { id: 'reunion' as FanficPlot, label: '재회', icon: '🔄' },
+                { id: 'confession' as FanficPlot, label: '고백', icon: '💌' },
+                { id: 'misunderstanding' as FanficPlot, label: '오해-화해', icon: '🤝' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setFanficOptions(prev => ({ ...prev, plot: prev.plot === opt.id ? '' : opt.id }))}
+                  className={`px-2 py-1 rounded text-xs transition-all ${
+                    fanficOptions.plot === opt.id
+                      ? 'bg-purple-600 text-white'
+                      : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                  }`}
+                  data-testid={`button-plot-${opt.id}`}
+                >
+                  {opt.icon} {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          
+          {/* Trope 선택 */}
+          <div className="space-y-1">
+            <span className="text-xs text-slate-500">클리셰 (Trope)</span>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'hurt_comfort' as FanficTrope, label: '상처-위로', icon: '🩹' },
+                { id: 'fake_dating' as FanficTrope, label: '가짜 연애', icon: '💍' },
+                { id: 'jealousy' as FanficTrope, label: '질투', icon: '😤' },
+                { id: 'childhood_friends' as FanficTrope, label: '소꿉친구', icon: '👫' },
+                { id: 'love_triangle' as FanficTrope, label: '삼각관계', icon: '💔' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setFanficOptions(prev => ({ ...prev, trope: prev.trope === opt.id ? '' : opt.id }))}
+                  className={`px-2 py-1 rounded text-xs transition-all ${
+                    fanficOptions.trope === opt.id
+                      ? 'bg-purple-600 text-white'
+                      : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                  }`}
+                  data-testid={`button-trope-${opt.id}`}
+                >
+                  {opt.icon} {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          
+          {/* Adult Content Toggle */}
+          <div className="flex items-center gap-2 pt-2 border-t border-slate-600">
+            <button
+              type="button"
+              onClick={() => setFanficOptions(prev => ({ ...prev, adultContent: !prev.adultContent }))}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-all ${
+                fanficOptions.adultContent
+                  ? 'bg-red-600 text-white'
+                  : 'bg-slate-700 text-slate-400 hover:bg-slate-600'
+              }`}
+              data-testid="button-adult-toggle"
+            >
+              <span>🔞</span>
+              <span>19+ 성인향</span>
+            </button>
+            {fanficOptions.adultContent && (
+              <span className="text-xs text-red-400">성인 콘텐츠가 활성화됩니다</span>
+            )}
           </div>
         </div>
       )}
