@@ -455,30 +455,45 @@ const WebNovelContent = ({
     cleanedContent = cleanedContent.slice(1, -1).trim();
   }
   
-  // V136.5: 지문과 대사 분리 - 줄바꿈이 없어도 따옴표 대사를 찾아서 분리
-  // 패턴: 지문 "대사" 또는 지문 「대사」
+  // 📖 V136.12: 지문과 대사 분리 개선 - 줄바꿈 문단 우선 + 따옴표 패턴 폴백
+  // 패턴 1: 줄바꿈으로 구분된 문단 (편집 후 저장된 경우)
+  // 패턴 2: 지문 "대사" 또는 지문 「대사」 (원본 LLM 출력)
   const segments: { type: 'narration' | 'dialogue'; text: string }[] = [];
   
-  // 대사 패턴: "...", "...", 「...」
-  const dialoguePattern = /[""]([^""]+)[""]|「([^」]+)」/g;
-  let lastIndex = 0;
-  let match;
+  // 먼저 줄바꿈으로 문단 분리 시도 (편집 후 저장된 형식)
+  const paragraphs = cleanedContent.split(/\n\n+/).map(p => p.trim()).filter(p => p);
   
-  while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
-    // 대사 앞의 지문 추가
-    const narrationBefore = cleanedContent.slice(lastIndex, match.index).trim();
-    if (narrationBefore) {
-      segments.push({ type: 'narration', text: narrationBefore });
+  if (paragraphs.length > 1) {
+    // 줄바꿈으로 구분된 경우 - 각 문단을 따옴표 유무로 판별
+    paragraphs.forEach(paragraph => {
+      const isDialogue = /^[""].*[""]$|^「.*」$/.test(paragraph.trim());
+      segments.push({ 
+        type: isDialogue ? 'dialogue' : 'narration', 
+        text: paragraph 
+      });
+    });
+  } else {
+    // 단일 문단 - 따옴표 패턴으로 분리
+    const dialoguePattern = /[""]([^""]+)[""]|「([^」]+)」/g;
+    let lastIndex = 0;
+    let match;
+    
+    while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
+      // 대사 앞의 지문 추가
+      const narrationBefore = cleanedContent.slice(lastIndex, match.index).trim();
+      if (narrationBefore) {
+        segments.push({ type: 'narration', text: narrationBefore });
+      }
+      // 대사 추가 (따옴표 포함)
+      segments.push({ type: 'dialogue', text: match[0] });
+      lastIndex = match.index + match[0].length;
     }
-    // 대사 추가 (따옴표 포함)
-    segments.push({ type: 'dialogue', text: match[0] });
-    lastIndex = match.index + match[0].length;
-  }
-  
-  // 마지막 대사 이후의 지문 추가
-  const remainingNarration = cleanedContent.slice(lastIndex).trim();
-  if (remainingNarration) {
-    segments.push({ type: 'narration', text: remainingNarration });
+    
+    // 마지막 대사 이후의 지문 추가
+    const remainingNarration = cleanedContent.slice(lastIndex).trim();
+    if (remainingNarration) {
+      segments.push({ type: 'narration', text: remainingNarration });
+    }
   }
   
   // 대사가 없으면 전체를 지문으로 처리
@@ -489,9 +504,22 @@ const WebNovelContent = ({
   // 📖 V136.7: 색상 피커 상태 (컴포넌트 레벨)
   const [showColorPicker, setShowColorPicker] = useState(false);
   
-  // 📖 V136.9: contentEditable에서 텍스트 추출 - 원본 구조 그대로 보존
-  // innerText를 사용하여 사용자가 편집한 그대로의 텍스트 추출
+  // 📖 V136.12: contentEditable에서 텍스트 추출 - 구조 보존 + 줄바꿈 유지
+  // 각 div[data-type] 사이에 줄바꿈 두 개 추가하여 지문/대사 분리 보존
   const extractTextFromHtml = (element: HTMLElement): string => {
+    const children = element.querySelectorAll('div[data-type]');
+    if (children.length > 0) {
+      // 구조화된 div들이 있는 경우 - 각 div의 텍스트를 줄바꿈으로 연결
+      const parts: string[] = [];
+      children.forEach((child) => {
+        const text = (child.textContent || '').trim();
+        if (text) {
+          parts.push(text);
+        }
+      });
+      return parts.join('\n\n'); // 문단 구분을 위해 줄바꿈 두 개
+    }
+    // div 구조가 없는 경우 (직접 텍스트 입력) - innerText 사용
     return element.innerText || element.textContent || '';
   };
 
