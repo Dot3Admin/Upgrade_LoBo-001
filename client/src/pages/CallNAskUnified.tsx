@@ -420,31 +420,58 @@ const NOVEL_STYLE = {
 // 📖 V136.0: 웹소설 콘텐츠 렌더러 - 서술문과 대사를 구분하여 스타일링
 // 서술문: 일반 텍스트 (화자 행동/표정/심리 묘사)
 // 대사: 따옴표로 감싸진 텍스트 (강조 + 스피커 색상)
+// V136.5: 지문과 대사가 한 줄에 붙어있어도 분리하여 행갈이
 const WebNovelContent = ({ content, speakerColor }: { content: string; speakerColor: string }) => {
   // 📖 V136.1: [name::icon::role] 메타데이터 스트리핑
   // V136.4: 대괄호 유무와 관계없이 메타데이터 제거
   // 패턴: [이름::아이콘::역할] 또는 이름::아이콘::역할 (대괄호 없음) 형식 제거
-  const cleanedContent = content
+  let cleanedContent = content
     .replace(/^\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, '') // 줄 시작의 메타데이터 제거 (대괄호 유무 무관)
     .replace(/\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*/g, '') // 중간의 대괄호 있는 형식 제거
     .trim();
   
-  // 줄바꿈으로 분리하여 각 줄 분석
-  const lines = cleanedContent.split('\n').filter(line => line.trim());
+  // V136.5: 전체를 감싸는 바깥 따옴표 제거 (LLM이 전체 텍스트를 따옴표로 감싸는 경우)
+  // 예: "지문... "대사"" → 지문... "대사"
+  if ((cleanedContent.startsWith('"') && cleanedContent.endsWith('"')) ||
+      (cleanedContent.startsWith('"') && cleanedContent.endsWith('"'))) {
+    cleanedContent = cleanedContent.slice(1, -1).trim();
+  }
+  
+  // V136.5: 지문과 대사 분리 - 줄바꿈이 없어도 따옴표 대사를 찾아서 분리
+  // 패턴: 지문 "대사" 또는 지문 「대사」
+  const segments: { type: 'narration' | 'dialogue'; text: string }[] = [];
+  
+  // 대사 패턴: "...", "...", 「...」
+  const dialoguePattern = /[""]([^""]+)[""]|「([^」]+)」/g;
+  let lastIndex = 0;
+  let match;
+  
+  while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
+    // 대사 앞의 지문 추가
+    const narrationBefore = cleanedContent.slice(lastIndex, match.index).trim();
+    if (narrationBefore) {
+      segments.push({ type: 'narration', text: narrationBefore });
+    }
+    // 대사 추가 (따옴표 포함)
+    segments.push({ type: 'dialogue', text: match[0] });
+    lastIndex = match.index + match[0].length;
+  }
+  
+  // 마지막 대사 이후의 지문 추가
+  const remainingNarration = cleanedContent.slice(lastIndex).trim();
+  if (remainingNarration) {
+    segments.push({ type: 'narration', text: remainingNarration });
+  }
+  
+  // 대사가 없으면 전체를 지문으로 처리
+  if (segments.length === 0) {
+    segments.push({ type: 'narration', text: cleanedContent });
+  }
   
   return (
-    <>
-      {lines.map((line, idx) => {
-        const trimmedLine = line.trim();
-        
-        // 따옴표로 시작하고 끝나는 텍스트 = 대사
-        // 패턴: "..." 또는 "...
-        const isDialogue = /^[""].*[""]?$/.test(trimmedLine) || 
-                          /^".*"?$/.test(trimmedLine) ||
-                          trimmedLine.startsWith('"') || 
-                          trimmedLine.startsWith('"');
-        
-        if (isDialogue) {
+    <div className="space-y-2">
+      {segments.map((segment, idx) => {
+        if (segment.type === 'dialogue') {
           // 대사 렌더링 - 따옴표 스타일링 + 스피커 색상
           return (
             <div 
@@ -452,19 +479,19 @@ const WebNovelContent = ({ content, speakerColor }: { content: string; speakerCo
               className={NOVEL_STYLE.webNovelDialogue}
               style={{ color: speakerColor }}
             >
-              {trimmedLine}
+              {segment.text}
             </div>
           );
         } else {
           // 서술문 렌더링 - 일반 텍스트
           return (
             <div key={idx} className={NOVEL_STYLE.webNovelNarration}>
-              {trimmedLine}
+              {segment.text}
             </div>
           );
         }
       })}
-    </>
+    </div>
   );
 };
 
