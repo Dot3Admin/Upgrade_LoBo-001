@@ -551,24 +551,45 @@ const WebNovelContent = ({
               </div>
             );
           } else {
-            // 지문: 색상 피커 없이 편집만 가능
+            // 지문: 색상 피커 + 편집 가능 (대화와 동일)
             return (
-              <div
-                key={idx}
-                contentEditable
-                suppressContentEditableWarning
-                onBlur={(e) => {
-                  const newText = e.currentTarget.textContent || '';
-                  // 전체 content 재구성
-                  const newSegments = [...segments];
-                  newSegments[idx] = { ...segment, text: newText };
-                  const newContent = newSegments.map(s => s.text).join('\n\n');
-                  onContentChange?.(newContent);
-                }}
-                className={`${NOVEL_STYLE.webNovelNarration} ${NOVEL_STYLE.editable}`}
-                data-testid={`editable-narration-${messageId}-${idx}`}
-              >
-                {segment.text}
+              <div key={idx} className="relative group">
+                {/* 지문 색상 피커 - 호버 시 표시 */}
+                <div className="absolute -top-7 left-0 hidden group-focus-within:flex gap-1 z-10 bg-slate-900/90 rounded-lg px-2 py-1 shadow-lg">
+                  {colorPalette.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault(); // blur 방지
+                        onDialogueColorChange?.(color);
+                      }}
+                      className={`w-4 h-4 rounded-full border-2 transition-all ${
+                        speakerColor === color 
+                          ? 'border-white scale-110' 
+                          : 'border-transparent hover:border-slate-400'
+                      }`}
+                      style={{ backgroundColor: color }}
+                      data-testid={`inline-color-narration-${messageId}-${idx}-${color}`}
+                    />
+                  ))}
+                </div>
+                <div
+                  contentEditable
+                  suppressContentEditableWarning
+                  onBlur={(e) => {
+                    const newText = e.currentTarget.textContent || '';
+                    // 전체 content 재구성
+                    const newSegments = [...segments];
+                    newSegments[idx] = { ...segment, text: newText };
+                    const newContent = newSegments.map(s => s.text).join('\n\n');
+                    onContentChange?.(newContent);
+                  }}
+                  className={`${NOVEL_STYLE.webNovelNarration} ${NOVEL_STYLE.editable}`}
+                  data-testid={`editable-narration-${messageId}-${idx}`}
+                >
+                  {segment.text}
+                </div>
               </div>
             );
           }
