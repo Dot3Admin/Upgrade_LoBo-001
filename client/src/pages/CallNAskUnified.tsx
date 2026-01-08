@@ -421,7 +421,25 @@ const NOVEL_STYLE = {
 // 서술문: 일반 텍스트 (화자 행동/표정/심리 묘사)
 // 대사: 따옴표로 감싸진 텍스트 (강조 + 스피커 색상)
 // V136.5: 지문과 대사가 한 줄에 붙어있어도 분리하여 행갈이
-const WebNovelContent = ({ content, speakerColor }: { content: string; speakerColor: string }) => {
+// 📖 V136.7: Director Mode WYSIWYG - 일반 모드 레이아웃 유지하면서 인라인 편집
+interface WebNovelContentProps {
+  content: string;
+  speakerColor: string;
+  isEditable?: boolean;
+  messageId?: number;
+  onContentChange?: (newContent: string) => void;
+  onDialogueColorChange?: (color: string) => void;
+  colorPalette?: string[];
+}
+const WebNovelContent = ({ 
+  content, 
+  speakerColor, 
+  isEditable = false,
+  messageId,
+  onContentChange,
+  onDialogueColorChange,
+  colorPalette = ['#f472b6', '#60a5fa', '#4ade80', '#fbbf24', '#a78bfa', '#f87171', '#2dd4bf', '#e2e8f0']
+}: WebNovelContentProps) => {
   // 📖 V136.1: [name::icon::role] 메타데이터 스트리핑
   // V136.4: 대괄호 유무와 관계없이 메타데이터 제거
   // 패턴: [이름::아이콘::역할] 또는 이름::아이콘::역할 (대괄호 없음) 형식 제거
@@ -468,11 +486,78 @@ const WebNovelContent = ({ content, speakerColor }: { content: string; speakerCo
     segments.push({ type: 'narration', text: cleanedContent });
   }
   
+  // 📖 V136.7: 색상 피커 상태 (컴포넌트 레벨)
+  const [showColorPicker, setShowColorPicker] = useState(false);
+  
+  // 📖 V136.9: contentEditable에서 텍스트 추출 - 원본 구조 그대로 보존
+  // innerText를 사용하여 사용자가 편집한 그대로의 텍스트 추출
+  const extractTextFromHtml = (element: HTMLElement): string => {
+    return element.innerText || element.textContent || '';
+  };
+
+  // 📖 V136.8: 세그먼트를 HTML로 변환 (스타일 유지하면서 편집 가능)
+  const renderAsHtml = () => {
+    return segments.map((segment, idx) => {
+      if (segment.type === 'dialogue') {
+        return `<div data-type="dialogue" style="color: ${speakerColor};" class="${NOVEL_STYLE.webNovelDialogue}">${segment.text}</div>`;
+      } else {
+        return `<div data-type="narration" class="${NOVEL_STYLE.webNovelNarration}">${segment.text}</div>`;
+      }
+    }).join('');
+  };
+
+  // 📖 V136.8: 편집 모드일 때는 전체를 단일 contentEditable로 처리 (WYSIWYG)
+  if (isEditable) {
+    return (
+      <div className="space-y-2 relative">
+        {/* 색상 피커 - 포커스 시 표시 */}
+        {showColorPicker && (
+          <div className="absolute -top-8 left-0 flex gap-1 z-10 bg-slate-900/90 rounded-lg px-2 py-1 shadow-lg">
+            {colorPalette.map((color) => (
+              <button
+                key={color}
+                type="button"
+                onClick={() => {
+                  onDialogueColorChange?.(color);
+                }}
+                className={`w-5 h-5 rounded-full border-2 transition-all ${
+                  speakerColor === color 
+                    ? 'border-white scale-110' 
+                    : 'border-transparent hover:border-slate-400'
+                }`}
+                style={{ backgroundColor: color }}
+                data-testid={`inline-color-${messageId}-${color}`}
+              />
+            ))}
+          </div>
+        )}
+        {/* 전체 콘텐츠 영역 - 단일 contentEditable */}
+        <div
+          contentEditable
+          suppressContentEditableWarning
+          onFocus={() => setShowColorPicker(true)}
+          onBlur={(e) => {
+            const newContent = extractTextFromHtml(e.currentTarget);
+            // 📖 V136.9: 정규화된 비교 - 공백/줄바꿈 차이로 인한 불필요한 저장 방지
+            const normalizeText = (text: string) => text.replace(/\s+/g, ' ').trim();
+            if (normalizeText(newContent) !== normalizeText(content)) {
+              onContentChange?.(newContent);
+            }
+            setTimeout(() => setShowColorPicker(false), 200);
+          }}
+          className="focus:outline-none cursor-text space-y-2"
+          data-testid={`editable-webnovel-${messageId}`}
+          dangerouslySetInnerHTML={{ __html: renderAsHtml() }}
+        />
+      </div>
+    );
+  }
+
+  // 일반 모드 렌더링
   return (
     <div className="space-y-2">
       {segments.map((segment, idx) => {
         if (segment.type === 'dialogue') {
-          // 대사 렌더링 - 따옴표 스타일링 + 스피커 색상
           return (
             <div 
               key={idx} 
@@ -483,7 +568,6 @@ const WebNovelContent = ({ content, speakerColor }: { content: string; speakerCo
             </div>
           );
         } else {
-          // 서술문 렌더링 - 일반 텍스트
           return (
             <div key={idx} className={NOVEL_STYLE.webNovelNarration}>
               {segment.text}
@@ -10450,51 +10534,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               </div>
                             ) : isWebNovelFormat ? (
                               // 📖 V136.0: 웹소설 포맷 - 화자 라벨 숨김 + 지문/대사 분리 행갈이
-                              // 📖 V136.6: Director Mode 편집 지원 - 전체 텍스트 편집 + 색상 지정
+                              // 📖 V136.7: Director Mode WYSIWYG - 일반 모드 레이아웃 유지하면서 인라인 편집
                               <div className={NOVEL_STYLE.webNovelBlock}>
-                                {isDirectorMode ? (
-                                  <div className="space-y-2">
-                                    {/* 색상 선택 버튼 */}
-                                    <div className="flex gap-1 mb-2">
-                                      {['#f472b6', '#60a5fa', '#4ade80', '#fbbf24', '#a78bfa', '#f87171', '#2dd4bf', '#e2e8f0'].map((color) => (
-                                        <button
-                                          key={color}
-                                          type="button"
-                                          onClick={() => {
-                                            updateDirectorEdit(message.id, { textColor: color });
-                                          }}
-                                          className={`w-6 h-6 rounded-full border-2 transition-all ${
-                                            (directorEditedMessages[message.id]?.textColor ?? (message.metadata as any)?.textColor ?? charColor.primary) === color 
-                                              ? 'border-white scale-110' 
-                                              : 'border-transparent hover:border-slate-400'
-                                          }`}
-                                          style={{ backgroundColor: color }}
-                                          data-testid={`color-picker-${message.id}-${color}`}
-                                        />
-                                      ))}
-                                    </div>
-                                    {/* 편집 가능한 텍스트 영역 */}
-                                    <div
-                                      contentEditable
-                                      suppressContentEditableWarning
-                                      onBlur={(e) => {
-                                        const newContent = getTextFromContentEditable(e.currentTarget);
-                                        updateDirectorEdit(message.id, { content: newContent });
-                                      }}
-                                      className="prose prose-invert max-w-none focus:outline-none cursor-text whitespace-pre-wrap leading-[1.8] p-3 rounded-lg border border-slate-600 bg-slate-800/50 focus:border-amber-500/50"
-                                      style={{ color: directorEditedMessages[message.id]?.textColor ?? (message.metadata as any)?.textColor ?? charColor.primary }}
-                                      data-testid={`editable-webnovel-${message.id}`}
-                                      dangerouslySetInnerHTML={{ 
-                                        __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
-                                      }}
-                                    />
-                                  </div>
-                                ) : (
-                                  <WebNovelContent 
-                                    content={directorEditedMessages[message.id]?.content ?? cleanContent} 
-                                    speakerColor={directorEditedMessages[message.id]?.textColor ?? (message.metadata as any)?.textColor ?? charColor.primary} 
-                                  />
-                                )}
+                                <WebNovelContent 
+                                  content={directorEditedMessages[message.id]?.content ?? cleanContent} 
+                                  speakerColor={directorEditedMessages[message.id]?.textColor ?? (message.metadata as any)?.textColor ?? charColor.primary}
+                                  isEditable={isDirectorMode}
+                                  messageId={message.id}
+                                  onContentChange={(newContent) => updateDirectorEdit(message.id, { content: newContent })}
+                                  onDialogueColorChange={(color) => updateDirectorEdit(message.id, { textColor: color })}
+                                />
                               </div>
                             ) : (
                               // 대사 스타일: [화자 이름]: "대사"
