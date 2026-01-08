@@ -8099,8 +8099,15 @@ export async function generateDebateScenario(
   // 🎬 V131.0: forceMaxTurns가 있으면 무조건 사용, 없으면 complexity 기반 결정
   const targetTurnCount = options?.forceMaxTurns || complexity.turnCount;
   
+  // 🎬 V136.0: 웹소설 포맷 엔진 - 창작 장르 감지 (함수 스코프 레벨)
+  const scenarioGenre = options?.scenarioContext?.genre || '';
+  const isCreativeGenreGlobal = ['fanfic', 'comedy'].includes(scenarioGenre.toLowerCase());
+  
   if (isSummonScenario) {
     console.log(`[🎬 V131.0] SUMMON 시나리오 모드 감지 → ${targetTurnCount}턴 적용 (사용자 지정: ${options?.forceMaxTurns || '없음'})`);
+    if (isCreativeGenreGlobal) {
+      console.log(`[📖 V136.0] 웹소설 포맷 엔진 활성화 (장르: ${scenarioGenre})`);
+    }
   }
   
   console.log(`[🎬 VERDICT v4.0] Single Call Architecture 시작: "${question}"`);
@@ -9845,10 +9852,57 @@ ${isSummonScenario ? '캐릭터들이 교차하며' : '첫 응답은 **2명만!*
 
 🚨 **JSON 사용 금지! Raw Text로만 응답하세요.**
 
+${isCreativeGenreGlobal ? `
+═══════════════════════════════════════════════════════════════════════════════
+## 📖 V136.0 WEB NOVEL FORMAT ENGINE - 웹소설 스타일 출력
+═══════════════════════════════════════════════════════════════════════════════
+
+🔴 **창작 장르(${scenarioGenre}) 전용 웹소설 포맷 강제!**
+
+**[핵심 원칙] "이름:" 라벨 절대 금지!**
+- ❌ 금지: "장원영: 오빠 뭐해?"
+- ❌ 금지: "[장원영] 오빠 뭐해?"
+- ✅ 올바른 포맷: 서술문에서 화자 식별 + 대사만 따옴표로
+
+**[V136.0 출력 형식]** - 각 턴을 아래처럼 출력하고 "|||"로 구분:
+
+[이름::아이콘::역할]
+서술문 (2-3문장, 화자의 행동/표정/심리 묘사로 화자 식별)
+"대사 내용" |||
+
+**[화자 식별 3가지 기술 - 반드시 적용!]**
+1. 서술문 주어로 식별: "원영이 눈을 반짝이며 다가왔다."
+2. 대사 내 이름 언급: "유진 언니 뭐해?"
+3. 캐릭터 고유 행동 태그: 원영=고개 갸웃, 유진=팔짱
+
+**[Few-Shot 예시 - 이 스타일로 생성!]**
+
+[장원영::🦊::protagonist]
+원영이 눈을 동그랗게 뜨고 손을 흔들었다.
+고개를 살짝 갸웃하며 말했다.
+"유진 언니! 나 배고파~" |||
+
+[안유진::🐿️::antagonist]
+유진이 팔짱을 끼고 한숨을 쉬었다.
+동생의 배고프다는 말에 피식 웃으며 대답했다.
+"또? 아까 라면 먹었잖아." |||
+
+[장원영::🦊::protagonist]
+볼을 부풀리며 억울한 표정을 지었다.
+"그건 간식이지 밥이 아니야!" |||
+
+**[서술문 스타일 규칙]**
+- 60:40 비율 (서술 60% : 대사 40%)
+- 서술문 2-3줄 → 대사 1줄 (분리 레이아웃)
+- 구어체 대사: "~야", "~지", "~거든", "~잖아"
+- 서술문에서 화자 반드시 식별 가능하게!
+
+` : `
 **[PART 1: DIALOGUE]** - 🔴 V49.0${isSummonScenario ? ' + V131.0' : ''}: ${isSummonScenario ? '멀티 캐릭터' : '2명만'}! 최소 ${targetTurnCount}턴!
 각 발언을 아래 형식으로 출력하고, 발언이 끝나면 반드시 "|||"로 구분하세요:
 
 [이름::직책::아이콘::역할] 발언 내용 |||
+`}
 
 **[PART 2: PERSONAS]** - 대기자 9-10명 (발언하지 않는 나머지)
 "###PERSONAS###" 태그 뒤에 나머지 9-10명의 대기 페르소나를 나열하세요:
@@ -9860,6 +9914,7 @@ ${isSummonScenario ? '캐릭터들이 교차하며' : '첫 응답은 **2명만!*
 
 stance 값: support, oppose, neutral, authority 중 하나
 
+${!isCreativeGenreGlobal ? `
 ═══════════════════════════════════════════════════════════════════════════════
 ## 📚 V10.0 Citation System - 본문 내 인용 필수!
 ═══════════════════════════════════════════════════════════════════════════════
@@ -9894,6 +9949,10 @@ stance 값: support, oppose, neutral, authority 중 하나
 - "~입니다/합니다" 금지! → "~냐?/~거든/~잖아" 필수!
 - "야 실화냐?", "ㅋㅋ 진심?", "Bruh" 로 시작!
 각 발언 끝에 "|||"를 붙이고, 마지막에 ###PERSONAS### 블록으로 대기자 9-10명을 추가하세요!
+` : `
+🔴 **최소 ${targetTurnCount}턴 필수!**
+각 발언 끝에 "|||"를 붙이고, 마지막에 ###PERSONAS### 블록으로 대기자를 추가하세요!
+`}
 
 ${isSummonScenario ? `
 ═══════════════════════════════════════════════════════════════════════════════

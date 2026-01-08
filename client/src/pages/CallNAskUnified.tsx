@@ -408,7 +408,65 @@ const NOVEL_STYLE = {
   // 씬 타이틀 텍스트 (기존 호환용)
   sceneTitleText: 'text-lg font-bold text-slate-100 tracking-widest',
   sceneInfo: 'text-sm text-slate-500 mt-2',
+  // 📖 V136.0: 웹소설 포맷 - 서술문+대사 블록
+  webNovelBlock: 'text-[17px] leading-[1.85] text-slate-100 mb-6',
+  webNovelContent: 'space-y-2',
+  // V136.0: 서술문 (화자 행동/표정 묘사) - 일반 텍스트
+  webNovelNarration: 'text-slate-300 leading-[1.8]',
+  // V136.0: 대사 (따옴표로 감싸진 텍스트) - 강조
+  webNovelDialogue: 'text-slate-100 font-medium',
 } as const;
+
+// 📖 V136.0: 웹소설 콘텐츠 렌더러 - 서술문과 대사를 구분하여 스타일링
+// 서술문: 일반 텍스트 (화자 행동/표정/심리 묘사)
+// 대사: 따옴표로 감싸진 텍스트 (강조 + 스피커 색상)
+const WebNovelContent = ({ content, speakerColor }: { content: string; speakerColor: string }) => {
+  // 📖 V136.1: [name::icon::role] 메타데이터 스트리핑
+  // V136.2: 모든 위치에서 메타데이터 제거 (줄 시작뿐만 아니라 중간에도)
+  // 패턴: [이름::아이콘::역할] 또는 [Name::Icon::Role] 형식 제거
+  const cleanedContent = content
+    .replace(/\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*/g, '') // 3필드 형식 제거 (모든 위치)
+    .replace(/\[([^\[\]]+)::([^\[\]]+)\]\s*/g, '') // 2필드 형식도 제거 (폴백, 모든 위치)
+    .trim();
+  
+  // 줄바꿈으로 분리하여 각 줄 분석
+  const lines = cleanedContent.split('\n').filter(line => line.trim());
+  
+  return (
+    <>
+      {lines.map((line, idx) => {
+        const trimmedLine = line.trim();
+        
+        // 따옴표로 시작하고 끝나는 텍스트 = 대사
+        // 패턴: "..." 또는 "...
+        const isDialogue = /^[""].*[""]?$/.test(trimmedLine) || 
+                          /^".*"?$/.test(trimmedLine) ||
+                          trimmedLine.startsWith('"') || 
+                          trimmedLine.startsWith('"');
+        
+        if (isDialogue) {
+          // 대사 렌더링 - 따옴표 스타일링 + 스피커 색상
+          return (
+            <div 
+              key={idx} 
+              className={NOVEL_STYLE.webNovelDialogue}
+              style={{ color: speakerColor }}
+            >
+              {trimmedLine}
+            </div>
+          );
+        } else {
+          // 서술문 렌더링 - 일반 텍스트
+          return (
+            <div key={idx} className={NOVEL_STYLE.webNovelNarration}>
+              {trimmedLine}
+            </div>
+          );
+        }
+      })}
+    </>
+  );
+};
 
 const getScenarioPastelColor = (characterName: string) => {
   if (scenarioPastelColorCache[characterName]) {
@@ -11088,6 +11146,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   // 🎬 V128.0: 시나리오 모드 판별 및 파스텔 색상 사용
                   const isScenarioMode = !!selectedGenre;
                   
+                  // 📖 V136.0: 웹소설 포맷 엔진 - fanfic/comedy 장르에서 화자 라벨 숨기고 서술+대사 분리 표시
+                  // V136.3: 웹소설 포맷 감지 개선 - 텍스트 구조 분석
+                  // 웹소설 포맷 특징: [metadata] 다음 줄에 서술문이 있고, 그 다음에 따옴표 대사
+                  // 토론 포맷 특징: [metadata] 직후 같은 줄에 대사가 붙음
+                  const hasQuotedDialogue = /"[^"]+"|"[^"]+"|「[^」]+」/.test(turn.text);
+                  const lines = turn.text.split('\n').filter(l => l.trim());
+                  // 웹소설 포맷: 3줄 이상 (메타데이터 + 서술문 + 대사) AND 첫 줄이 메타데이터만 있음
+                  const firstLineIsMetadataOnly = lines.length > 0 && /^\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*$/.test(lines[0]);
+                  const hasNarrationBeforeDialogue = lines.length >= 3 && firstLineIsMetadataOnly;
+                  const isWebNovelFormat = selectedGenre 
+                    ? ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase())
+                    : (hasNarrationBeforeDialogue && hasQuotedDialogue);
+                  
                   // 🎬 V129.0: 첫 번째 발화자(주인공)는 오른쪽, 나머지는 왼쪽
                   const isProtagonist = isScenarioMode && turn.speakerId === firstSpeakerId;
                   // 🎬 V132.9: Director Mode 위치 우선순위: 현재 편집 > 저장된 위치 > 자동 배치
@@ -11277,7 +11348,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   }));
                   
                   // 📖 V131.0: Watch Mode + 시나리오 모드 - 웹소설 스타일 렌더링
-                  if (isScenarioMode && selectedGenre) {
+                  // 📖 V136.1: isWebNovelFormat (fanfic/comedy)도 웹소설 스타일 렌더링 활성화
+                  if ((isScenarioMode && selectedGenre) || isWebNovelFormat) {
                     // 📖 V131.1: 확장된 지문/내레이션 감지 패턴 (메인 렌더링과 동일)
                     const narrationPatterns = [
                       /^\(/, /^\*/,
@@ -11325,67 +11397,102 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             )}
                           </div>
                         ) : (
-                          // 대사 스타일: [화자 이름]: "대사"
-                          <div className={NOVEL_STYLE.dialogue}>
-                            <span 
-                              className={NOVEL_STYLE.speaker}
-                              style={{ color: charColor.primary }}
-                            >
-                              {isDirectorMode ? (
-                                <input
-                                  type="text"
-                                  key={`watch-novel-name-${watchMessageId}-${displayName}`}
-                                  defaultValue={directorEditedMessages[watchMessageId]?.senderName ?? displayName}
-                                  onBlur={(e) => {
-                                    const newName = e.target.value.trim();
-                                    const originalValue = directorEditedMessages[watchMessageId]?.senderName ?? displayName;
-                                    if (newName && newName !== originalValue) {
-                                      setCascadeDialog({
-                                        type: 'name',
-                                        messageId: watchMessageId,
-                                        originalName: displayName,
-                                        newName: newName,
-                                      });
-                                    }
-                                  }}
-                                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-                                  className="bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none font-semibold"
-                                  style={{ color: charColor.primary }}
-                                  data-testid={`watch-novel-edit-name-${idx}`}
-                                />
-                              ) : (
-                                displayName
-                              )}
-                              :
-                            </span>
-                            {/* 📖 V131.2: 따옴표는 contentEditable 외부에 배치하여 중복 방지 */}
-                            <span className={NOVEL_STYLE.quote}>
-                              <span className="select-none pointer-events-none">"</span>
-                              {isDirectorMode ? (
-                                <span
-                                  contentEditable
-                                  suppressContentEditableWarning
-                                  onBlur={(e) => {
-                                    const newContent = getTextFromContentEditable(e.currentTarget);
-                                    updateDirectorEdit(watchMessageId, { content: newContent });
-                                  }}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter' && !e.shiftKey) {
-                                      e.preventDefault();
-                                      e.currentTarget.blur();
-                                    }
-                                  }}
-                                  className={NOVEL_STYLE.editable}
-                                  data-testid={`editable-watch-dialogue-${idx}`}
-                                  dangerouslySetInnerHTML={{ 
-                                    __html: textToSafeHtml(watchContent)
-                                  }}
-                                />
-                              ) : (
-                                watchContent
-                              )}
-                              <span className="select-none pointer-events-none">"</span>
-                            </span>
+                          // 📖 V136.0: 웹소설 포맷 - fanfic/comedy에서는 서술문에 화자가 포함되어 있으므로 이름 라벨 숨김
+                          // 대사 스타일: 기존 "[화자 이름]: 대사" vs V136.0 "서술문 + 대사" (이름 라벨 없음)
+                          <div className={isWebNovelFormat ? NOVEL_STYLE.webNovelBlock : NOVEL_STYLE.dialogue}>
+                            {/* 📖 V136.0: 웹소설 포맷에서는 displayName: 라벨 숨김 (서술문이 화자 식별) */}
+                            {!isWebNovelFormat && (
+                              <span 
+                                className={NOVEL_STYLE.speaker}
+                                style={{ color: charColor.primary }}
+                              >
+                                {isDirectorMode ? (
+                                  <input
+                                    type="text"
+                                    key={`watch-novel-name-${watchMessageId}-${displayName}`}
+                                    defaultValue={directorEditedMessages[watchMessageId]?.senderName ?? displayName}
+                                    onBlur={(e) => {
+                                      const newName = e.target.value.trim();
+                                      const originalValue = directorEditedMessages[watchMessageId]?.senderName ?? displayName;
+                                      if (newName && newName !== originalValue) {
+                                        setCascadeDialog({
+                                          type: 'name',
+                                          messageId: watchMessageId,
+                                          originalName: displayName,
+                                          newName: newName,
+                                        });
+                                      }
+                                    }}
+                                    onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                                    className="bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none font-semibold"
+                                    style={{ color: charColor.primary }}
+                                    data-testid={`watch-novel-edit-name-${idx}`}
+                                  />
+                                ) : (
+                                  displayName
+                                )}
+                                :
+                              </span>
+                            )}
+                            {/* 📖 V136.0: 웹소설 포맷은 서술문+대사 전체를 그대로 렌더링 (따옴표 감싸기 생략) */}
+                            {isWebNovelFormat ? (
+                              <div className={NOVEL_STYLE.webNovelContent}>
+                                {isDirectorMode ? (
+                                  <div
+                                    contentEditable
+                                    suppressContentEditableWarning
+                                    onBlur={(e) => {
+                                      const newContent = getTextFromContentEditable(e.currentTarget);
+                                      updateDirectorEdit(watchMessageId, { content: newContent });
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' && !e.shiftKey) {
+                                        e.preventDefault();
+                                        e.currentTarget.blur();
+                                      }
+                                    }}
+                                    className={NOVEL_STYLE.editable}
+                                    data-testid={`editable-watch-webnovel-${idx}`}
+                                    dangerouslySetInnerHTML={{ 
+                                      __html: textToSafeHtml(watchContent)
+                                    }}
+                                  />
+                                ) : (
+                                  <WebNovelContent content={watchContent} speakerColor={charColor.primary} />
+                                )}
+                              </div>
+                            ) : (
+                              <>
+                                {/* 📖 V131.2: 따옴표는 contentEditable 외부에 배치하여 중복 방지 */}
+                                <span className={NOVEL_STYLE.quote}>
+                                  <span className="select-none pointer-events-none">"</span>
+                                  {isDirectorMode ? (
+                                    <span
+                                      contentEditable
+                                      suppressContentEditableWarning
+                                      onBlur={(e) => {
+                                        const newContent = getTextFromContentEditable(e.currentTarget);
+                                        updateDirectorEdit(watchMessageId, { content: newContent });
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' && !e.shiftKey) {
+                                          e.preventDefault();
+                                          e.currentTarget.blur();
+                                        }
+                                      }}
+                                      className={NOVEL_STYLE.editable}
+                                      data-testid={`editable-watch-dialogue-${idx}`}
+                                      dangerouslySetInnerHTML={{ 
+                                        __html: textToSafeHtml(watchContent)
+                                      }}
+                                    />
+                                  ) : (
+                                    watchContent
+                                  )}
+                                  <span className="select-none pointer-events-none">"</span>
+                                </span>
+                              </>
+                            )}
                           </div>
                         )}
                       </div>
