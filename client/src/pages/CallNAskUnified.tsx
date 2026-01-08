@@ -2555,6 +2555,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     deleted?: boolean;
   }>>({}); // 편집된 메시지 내용
   const [originalMessagesSnapshot, setOriginalMessagesSnapshot] = useState<Message[]>([]); // 취소 시 복원용 원본
+  const [originalWatchTurnsSnapshot, setOriginalWatchTurnsSnapshot] = useState<WatchModeTurn[]>([]); // V132.1: Watch Mode 취소 시 복원용
   
   // 🎬 V94.0: Director Mode - 이름/위치 변경 캐스케이드 다이얼로그
   const [cascadeDialog, setCascadeDialog] = useState<{
@@ -4079,7 +4080,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   };
   
   // 🎬 V94.0 + V132.1: Director Mode - 편집 모드 진입
-  // V132.1: Watch Mode 메시지만 있는 경우에도 진입 가능하도록 조건 수정
+  // V132.1: Watch Mode 메시지만 있는 경우에도 진입 가능하도록 조건 수정 + Watch Mode 스냅샷 저장
   const enterDirectorMode = useCallback(() => {
     if (displayedMessages.length === 0 && watchModeTurns.length === 0) {
       toast({
@@ -4090,18 +4091,26 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return;
     }
     setOriginalMessagesSnapshot([...displayedMessages]);
+    // V132.1: Watch Mode 턴도 스냅샷 저장 (취소 시 복원용)
+    setOriginalWatchTurnsSnapshot([...watchModeTurns]);
     setDirectorEditedMessages({});
     setIsDirectorMode(true);
     console.log('[🎬 V132.1] Director Mode: Entered (displayedMessages=%d, watchModeTurns=%d)', displayedMessages.length, watchModeTurns.length);
   }, [displayedMessages, watchModeTurns, toast]);
   
-  // 🎬 V94.0: Director Mode - 편집 모드 취소
+  // 🎬 V94.0 + V132.1: Director Mode - 편집 모드 취소
+  // V132.1: Watch Mode 스냅샷 복원 추가
   const cancelDirectorMode = useCallback(() => {
     setDirectorEditedMessages({});
     setIsDirectorMode(false);
     setCascadeDialog(null);
-    console.log('[🎬 V94.0] Director Mode: Cancelled');
-  }, []);
+    // V132.1: Watch Mode 원본 복원
+    if (originalWatchTurnsSnapshot.length > 0) {
+      watchTurnsRef.current = [...originalWatchTurnsSnapshot];
+      setWatchModeTurns([...originalWatchTurnsSnapshot]);
+    }
+    console.log('[🎬 V132.1] Director Mode: Cancelled (restored watchModeTurns=%d)', originalWatchTurnsSnapshot.length);
+  }, [originalWatchTurnsSnapshot]);
   
   // 🎬 V122.1: Director Mode - 메시지 편집 저장 (음수 ID 필터링 + props guestToken 사용)
   const saveDirectorEdits = useCallback(async () => {
