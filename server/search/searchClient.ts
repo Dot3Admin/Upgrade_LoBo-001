@@ -8076,7 +8076,7 @@ export async function generateDebateScenario(
     newsPubDate?: string;    // 📰 Step 202: 뉴스 게시 날짜 (LLM 컨텍스트용)
     isInitialDebate?: boolean; // 🎯 Step 225: 초기 대화 모드 (객관적 요약 + 2개 대립 페르소나)
     deepDiveNodeId?: string; // 🎯 Step 16v2: Single node deep analysis mode
-    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string }; // 🎬 V99.0 + V113.0 + V116.0: Dynamic Context Injection + Character Lockdown + Director's Situation Priority
+    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; fanficOptions?: FanficOptions }; // 🎬 V99.0 + V113.0 + V116.0 + V140.0: Dynamic Context Injection + Character Lockdown + Director's Situation Priority + 5-Tier Fanfic Options
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -8118,7 +8118,7 @@ export async function generateDebateScenario(
   const fanficOptions: FanficOptions = options?.scenarioContext?.fanficOptions || {};
   const dynamicFanficPrompt = isCreativeGenreGlobal ? buildFanficPrompt(fanficOptions) : '';
   
-  // 📖 V140.0 Step 4: Final Creative Engine - 지능형 가중치 + 캐릭터 정체성 보존
+  // 📖 V152.0: Final Creative Engine - 프롬프트 모듈화 + 장르 격리
   const scenarioCharacters = options?.scenarioContext?.characters || [];
   const literaryEnrichment = isCreativeGenreGlobal ? buildFinalCreativeEngine(
     fanficOptions,
@@ -8126,7 +8126,8 @@ export async function generateDebateScenario(
       name: c.name || c.realName || '',
       description: c.description || c.role || '',
       speechStyle: c.speechStyle || ''
-    }))
+    })),
+    scenarioGenre  // 🎯 V152.0: 장르 정보 전달 - 코미디/팬픽 격리 지원
   ) : '';
   
   if (isSummonScenario) {

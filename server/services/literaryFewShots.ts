@@ -340,12 +340,13 @@ export const WRITING_PRINCIPLES = `
 // 🎯 조합 함수 - 장르별 Few-shot 예시 생성
 // ═══════════════════════════════════════════════════════════════════════════
 
+// 🎯 V152.0: 프롬프트 모듈화 - 코미디/성인향 명시적 활성화 필수
 export function buildLiteraryEnrichment(options?: {
   includeFluff?: boolean;
   includeAngst?: boolean;
-  includeComedy?: boolean;
+  includeComedy?: boolean;  // 🚨 V152.0: 이제 기본값이 false (명시적으로 true일 때만 포함)
   includeRomantic?: boolean;
-  includeSensual?: boolean;
+  includeSensual?: boolean;  // 🚨 V152.0: 명시적으로 true일 때만 포함
   includeDramatic?: boolean;
 }): string {
   const sections: string[] = [];
@@ -359,12 +360,23 @@ export function buildLiteraryEnrichment(options?: {
 ═══════════════════════════════════════════════════════════════════════════════
 `);
   
+  // 🎯 V152.0: 기본 예시 (항상 포함)
   if (options?.includeFluff !== false) sections.push(FLUFF_EXAMPLES);
   if (options?.includeAngst !== false) sections.push(ANGST_EXAMPLES);
-  if (options?.includeComedy !== false) sections.push(COMEDY_EXAMPLES);
   if (options?.includeRomantic !== false) sections.push(ROMANTIC_EXAMPLES);
-  if (options?.includeSensual) sections.push(SENSUAL_EXAMPLES);
   if (options?.includeDramatic !== false) sections.push(DRAMATIC_EXAMPLES);
+  
+  // 🚨 V152.0 ISOLATION: 코미디 예시는 명시적으로 true일 때만! (기본값 false로 변경)
+  if (options?.includeComedy === true) {
+    sections.push(COMEDY_EXAMPLES);
+    console.log(`[📖 V152.0 ISOLATION] ✅ COMEDY_EXAMPLES 추가됨 - includeComedy=true`);
+  }
+  
+  // 🚨 V152.0 ISOLATION: 성인향 예시는 명시적으로 true일 때만!
+  if (options?.includeSensual === true) {
+    sections.push(SENSUAL_EXAMPLES);
+    console.log(`[📖 V152.0 ISOLATION] ✅ SENSUAL_EXAMPLES 추가됨 - includeSensual=true`);
+  }
   
   return sections.join('\n');
 }
@@ -420,8 +432,13 @@ const TONE_TO_EXAMPLES: Record<FanficTone, string> = {
   sensual: SENSUAL_EXAMPLES
 };
 
-export function buildWeightedEnrichment(fanficOptions: FanficOptions): string {
+// 🎯 V152.0: 이 함수는 buildFinalCreativeEngine으로 대체됨 (장르 격리 지원)
+// 하위 호환성을 위해 유지하지만, 사용 비권장
+export function buildWeightedEnrichment(fanficOptions: FanficOptions, scenarioGenre?: string): string {
   const sections: string[] = [];
+  
+  const normalizedGenre = (scenarioGenre || '').toLowerCase();
+  const isComedyGenre = normalizedGenre === 'comedy';
   
   sections.push(WRITER_PERSONA);
   sections.push(WRITING_PRINCIPLES);
@@ -432,30 +449,45 @@ export function buildWeightedEnrichment(fanficOptions: FanficOptions): string {
 ═══════════════════════════════════════════════════════════════════════════════
 `);
   
-  if (fanficOptions.tone && TONE_TO_EXAMPLES[fanficOptions.tone]) {
-    sections.push(`【★ 우선 참조 예시 (선택된 톤: ${fanficOptions.tone})】`);
-    sections.push(TONE_TO_EXAMPLES[fanficOptions.tone]);
+  // 🎯 V151.0: 배열 타입 처리
+  const tones = fanficOptions.tone 
+    ? (Array.isArray(fanficOptions.tone) ? fanficOptions.tone : [fanficOptions.tone])
+    : [];
+  
+  if (tones.length > 0) {
+    const toneLabels = tones.map(t => t.toUpperCase()).join(' + ');
+    sections.push(`【★ 우선 참조 예시 (선택된 톤: ${toneLabels})】`);
+    tones.forEach(tone => {
+      // 🚨 V152.0 ISOLATION: 코미디 예시 격리
+      if (tone === 'crack' && !isComedyGenre) return;
+      if (TONE_TO_EXAMPLES[tone]) {
+        sections.push(TONE_TO_EXAMPLES[tone]);
+      }
+    });
   }
   
   sections.push(`
 【보조 참조 예시】
 `);
   
-  const selectedTone = fanficOptions.tone;
-  if (selectedTone !== 'fluff' && selectedTone !== 'romantic') {
+  // 🎯 V152.0: 보조 예시에서도 코미디 격리 적용
+  const hasTone = (t: FanficTone) => tones.includes(t);
+  if (!hasTone('fluff') && !hasTone('romantic')) {
     sections.push(FLUFF_EXAMPLES.split('|||')[0] + '|||');
   }
-  if (selectedTone !== 'angst' && selectedTone !== 'dark') {
+  if (!hasTone('angst') && !hasTone('dark')) {
     sections.push(ANGST_EXAMPLES.split('|||')[0] + '|||');
   }
-  if (selectedTone !== 'crack') {
+  // 🚨 V152.0 ISOLATION: 코미디 예시는 comedy 장르에서만
+  if (!hasTone('crack') && isComedyGenre) {
     sections.push(COMEDY_EXAMPLES.split('|||')[0] + '|||');
   }
-  if (selectedTone !== 'romantic' && selectedTone !== 'fluff') {
+  if (!hasTone('romantic') && !hasTone('fluff')) {
     sections.push(ROMANTIC_EXAMPLES.split('|||')[0] + '|||');
   }
   
-  if (fanficOptions.adultContent) {
+  // 🚨 V152.0 ISOLATION: 성인향은 adultContent가 true일 때만
+  if (fanficOptions.adultContent === true) {
     sections.push(SENSUAL_EXAMPLES);
   }
   
@@ -539,14 +571,22 @@ ${SENSUAL_EXAMPLES}
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 🎯 V140.0 Final: 통합 빌드 함수 - 모든 요소 결합
+// 🎯 V152.0 Final: 통합 빌드 함수 - 프롬프트 모듈화 (장르 격리)
 // ═══════════════════════════════════════════════════════════════════════════
 
 export function buildFinalCreativeEngine(
   fanficOptions: FanficOptions,
-  characters?: Array<{ name: string; description?: string; speechStyle?: string }>
+  characters?: Array<{ name: string; description?: string; speechStyle?: string }>,
+  scenarioGenre?: string  // 🎯 V152.0: 장르 정보 추가
 ): string {
   const sections: string[] = [];
+  
+  const normalizedGenre = (scenarioGenre || '').toLowerCase();
+  const isComedyGenre = normalizedGenre === 'comedy';
+  const isFanficGenre = normalizedGenre === 'fanfic';
+  
+  // 🎯 V152.0: 프롬프트 모듈화 로깅
+  console.log(`[📖 V152.0 ISOLATION] 장르="${normalizedGenre}" 코미디=${isComedyGenre} 팬픽=${isFanficGenre} 성인향=${fanficOptions.adultContent}`);
   
   sections.push(WRITER_PERSONA);
   sections.push(WRITING_PRINCIPLES);
@@ -563,8 +603,13 @@ export function buildFinalCreativeEngine(
 ## 📖 [가중치 적용] 선택된 톤: ${toneLabels}
 ═══════════════════════════════════════════════════════════════════════════════
 `);
-    // 🎯 V151.0: 선택된 모든 톤에 대한 예시 추가
+    // 🎯 V151.0 + V152.0: 선택된 톤에 대한 예시 추가 (코미디 격리)
     tones.forEach(tone => {
+      // 🚨 V152.0 ISOLATION: 'crack' 톤(코미디 예시)은 comedy 장르에서만 추가
+      if (tone === 'crack' && !isComedyGenre) {
+        console.log(`[📖 V152.0 ISOLATION] ⛔ COMEDY_EXAMPLES 차단 - 장르="${normalizedGenre}" (comedy 아님)`);
+        return; // 코미디가 아니면 crack 예시 스킵
+      }
       if (TONE_TO_EXAMPLES[tone]) {
         sections.push(TONE_TO_EXAMPLES[tone]);
       }
@@ -575,13 +620,21 @@ export function buildFinalCreativeEngine(
 ## 📖 다양한 장르 예시 참조
 ═══════════════════════════════════════════════════════════════════════════════
 `);
+    // 🎯 V152.0: 기본 예시도 장르에 따라 격리
     sections.push(FLUFF_EXAMPLES);
     sections.push(ANGST_EXAMPLES);
     sections.push(ROMANTIC_EXAMPLES);
+    // 🚨 V152.0 ISOLATION: 코미디 예시는 comedy 장르에서만 추가
+    if (isComedyGenre) {
+      sections.push(COMEDY_EXAMPLES);
+      console.log(`[📖 V152.0 ISOLATION] ✅ COMEDY_EXAMPLES 추가됨 - comedy 장르`);
+    }
   }
   
-  if (fanficOptions.adultContent) {
+  // 🚨 V152.0 ISOLATION: 성인향 지시어는 adultContent가 true일 때만!
+  if (fanficOptions.adultContent === true) {
     sections.push(buildAdultModeEnrichment());
+    console.log(`[📖 V152.0 ISOLATION] ✅ ADULT_ENRICHMENT 추가됨 - 19+ 토글 ON`);
   }
   
   if (characters && characters.length > 0) {
