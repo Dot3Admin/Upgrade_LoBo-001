@@ -4366,19 +4366,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // Director's Note 팝업 닫기
     setShowDirectorsNote(false);
     
-    // 🎬 V161.1: 대화 생성 트리거 - coreSituation/plot이 없어도 새 Scene이면 기본 프롬프트로 생성
-    const hasDirectionContent = directorsNoteFields.coreSituation.trim() || directorsNoteFields.plot.trim();
-    const isNewSceneMode = directorsNoteMode === 'new';
+    // 🎬 V161.2: 대화 생성 트리거 수정 - focusedSceneIndex === null로 새 Scene 모드 판단
+    // directorsNoteMode 상태보다 focusedSceneIndex가 더 신뢰할 수 있는 기준
+    const hasNewCoreSituation = directorsNoteFields.coreSituation.trim();
+    const isActuallyNewSceneMode = focusedSceneIndex === null; // 더 신뢰할 수 있는 기준
     
-    if (hasDirectionContent) {
-      // 기존 로직: coreSituation 또는 plot 내용이 있으면 해당 내용으로 생성
-      const directionPrompt = directorsNoteFields.coreSituation.trim() || directorsNoteFields.plot.trim();
-      submitQuestion(directionPrompt, displayedMessages.length > 0);
-    } else if (isNewSceneMode) {
-      // 🎬 V161.1: 새 Scene 모드인데 내용이 없으면 기본 프롬프트로 생성
+    if (hasNewCoreSituation) {
+      // coreSituation이 있으면 해당 내용으로 생성
+      console.log('[🎬 V161.2] Director\'s Note: Using coreSituation as prompt');
+      submitQuestion(directorsNoteFields.coreSituation.trim(), displayedMessages.length > 0);
+    } else if (directorsNoteFields.plot.trim()) {
+      // coreSituation 없고 plot만 있으면 plot으로 생성
+      console.log('[🎬 V161.2] Director\'s Note: Using plot as prompt');
+      submitQuestion(directorsNoteFields.plot.trim(), displayedMessages.length > 0);
+    } else if (isActuallyNewSceneMode) {
+      // 🎬 V161.2: 새 Scene 모드인데 내용이 전혀 없으면 기본 프롬프트로 생성
       const defaultPrompt = `Scene ${currentSceneNumber + 1} 시작 - 이전 장면에서 자연스럽게 이어지는 새로운 전개`;
-      console.log('[🎬 V161.1] Director\'s Note: No content provided, using default prompt for new scene');
+      console.log('[🎬 V161.2] Director\'s Note: No content provided, using default prompt for new scene');
       submitQuestion(defaultPrompt, displayedMessages.length > 0);
+    } else {
+      // Edit 모드에서 아무 내용도 없으면 아무것도 하지 않음
+      console.log('[🎬 V161.2] Director\'s Note: No action taken (edit mode with no content)');
     }
   }, [
     characterInputChips, directorsNoteFields, lastScenarioSettingsHash, getSettingsHash,
