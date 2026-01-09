@@ -3403,31 +3403,39 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎬 V160.4: 수동 저장 시스템 - 변경 사항 추적
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showSaveConfirmDialog, setShowSaveConfirmDialog] = useState(false);
-  const lastSavedTurnCountRef = useRef<number>(0);
+  const lastSavedContentCountRef = useRef<number>(0);
   
-  // 변경 사항 감지: watchModeTurns 길이가 변경되면 unsaved로 표시
+  // 변경 사항 감지: watchModeTurns 또는 displayedMessages 길이가 변경되면 unsaved로 표시
   useEffect(() => {
     if (!selectedGenre || !['fanfic', 'comedy'].includes(selectedGenre)) return;
-    if (watchModeTurns.length > lastSavedTurnCountRef.current) {
+    const currentContentCount = watchModeTurns.length > 0 ? watchModeTurns.length : displayedMessages.length;
+    if (currentContentCount > lastSavedContentCountRef.current) {
       setHasUnsavedChanges(true);
     }
-  }, [watchModeTurns.length, selectedGenre]);
+  }, [watchModeTurns.length, displayedMessages.length, selectedGenre]);
   
-  // 수동 저장 함수
+  // 수동 저장 함수 - watchModeTurns 또는 displayedMessages 사용
   const handleManualSave = useCallback(() => {
-    if (!selectedGenre || watchModeTurns.length < 1) return false;
+    if (!selectedGenre) return false;
+    
+    // V160.4: watchModeTurns 또는 displayedMessages 중 사용 가능한 것 사용
+    const turnsToSave: SavedFanficTurn[] = watchModeTurns.length > 0 
+      ? watchModeTurns.map(t => ({ speaker: t.speakerLabel, content: t.text }))
+      : displayedMessages.map(m => ({ speaker: m.senderName || '화자', content: m.content }));
+    
+    if (turnsToSave.length < 1) return false;
     
     const now = Date.now();
     const autoTitle = scenarioFields.title || 
-      watchModeTurns[0]?.text?.slice(0, 50) || 
+      turnsToSave[0]?.content?.slice(0, 50) || 
       '저장된 스토리';
     
-    const previewText = watchModeTurns.slice(0, 2).map(t => t.text).join(' ').slice(0, 100);
+    const previewText = turnsToSave.slice(0, 2).map(t => t.content).join(' ').slice(0, 100);
     
     const fanficToSave: SavedFanfic = {
       id: editingFanficId || `fanfic_${now}`,
       title: autoTitle,
-      turns: watchModeTurns.map(t => ({ speaker: t.speakerLabel, content: t.text })),
+      turns: turnsToSave,
       previewText,
       characters: characterInputChips,
       genre: selectedGenre,
@@ -3441,7 +3449,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         coreSituation: scenarioFields.coreSituation || '',
       },
       targetTurns: scenarioTargetTurns,
-      totalTurns: watchModeTurns.length,
+      totalTurns: turnsToSave.length,
       sceneCount: sceneHistory.length || 1,
       createdAt: editingFanficId ? getSavedFanfics().find(f => f.id === editingFanficId)?.createdAt || now : now,
       updatedAt: now,
@@ -3452,23 +3460,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       if (!editingFanficId) {
         setEditingFanficId(fanficToSave.id);
       }
-      lastSavedTurnCountRef.current = watchModeTurns.length;
+      lastSavedContentCountRef.current = turnsToSave.length;
       setHasUnsavedChanges(false);
       setSavedFanficsList(getSavedFanfics()); // V160.4: 목록 즉시 갱신
-      console.log('[🎬 V160.4] Manual save successful:', fanficToSave.id, 'turns:', watchModeTurns.length);
+      console.log('[🎬 V160.4] Manual save successful:', fanficToSave.id, 'turns:', turnsToSave.length);
     }
     return success;
-  }, [selectedGenre, watchModeTurns, scenarioFields, characterInputChips, fanficOptions, scenarioTargetTurns, sceneHistory.length, editingFanficId, saveFanfic, getSavedFanfics]);
+  }, [selectedGenre, watchModeTurns, displayedMessages, scenarioFields, characterInputChips, fanficOptions, scenarioTargetTurns, sceneHistory.length, editingFanficId, saveFanfic, getSavedFanfics]);
   
   // 홈으로 가기 전 저장 확인
   const handleGoHomeWithCheck = useCallback(() => {
-    if (hasUnsavedChanges && watchModeTurns.length >= 1 && ['fanfic', 'comedy'].includes(selectedGenre || '')) {
+    const hasContent = watchModeTurns.length >= 1 || displayedMessages.length >= 1;
+    if (hasUnsavedChanges && hasContent && ['fanfic', 'comedy'].includes(selectedGenre || '')) {
       setShowSaveConfirmDialog(true);
     } else {
       // 저장할 변경 사항 없으면 바로 홈으로
       handleGoHome();
     }
-  }, [hasUnsavedChanges, watchModeTurns.length, selectedGenre]);
+  }, [hasUnsavedChanges, watchModeTurns.length, displayedMessages.length, selectedGenre]);
   
   // 📖 V133.0: 웹소설 전용 UI 플래그 - 시나리오 모드 + CHAT/Watch/Director 뷰에서 활성화
   const isNovelMode = !!selectedGenre && viewMode !== 'HOME';
@@ -4887,7 +4896,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setShowFanficLibrary(false);
     // V160.4: 저장된 콘텐츠 불러오기 시 unsaved 상태 리셋
     setHasUnsavedChanges(false);
-    lastSavedTurnCountRef.current = restoredTurns.length;
+    lastSavedContentCountRef.current = restoredTurns.length;
     setViewMode('CHAT'); // V160.4: WATCH 대신 CHAT 모드로 진입 (WATCH는 enum에 없음)
     
     toast({
@@ -13876,7 +13885,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               onClick={() => {
                 setShowSaveConfirmDialog(false);
                 setHasUnsavedChanges(false);
-                lastSavedTurnCountRef.current = 0;
+                lastSavedContentCountRef.current = 0;
                 handleGoHome({ preserveGenre: true });
               }}
             >
