@@ -3323,9 +3323,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [fanficOptions, setFanficOptions] = useState<FanficOptions>({});
   
   // 🎬 V160.0: 팬픽 저장 및 불러오기 시스템
+  // 🎬 V160.10: 확장된 턴 인터페이스 - 색상/위치 정보 포함
   interface SavedFanficTurn {
     speaker: string;
     content: string;
+    // 🎬 V160.10: 스타일 정보 추가
+    textColor?: string;         // 대사 색상 (Director 편집)
+    narrationColor?: string;    // 지문 색상 (Director 편집)
+    position?: 'left' | 'right'; // 좌우 정렬 (Director 편집)
   }
   interface SavedSceneEntry {
     id: string;
@@ -3365,6 +3370,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     totalTurns: number; // V160.2: 실제 생성된 턴 수
     sceneCount: number; // V160.2: 씬 수
     sceneHistory?: SavedSceneEntry[]; // V160.6: 전체 씬 히스토리 저장 (optional for legacy)
+    // 🎬 V160.10: 화자별 색상 매핑 저장 - 원래 생성 시 색상 복원용
+    speakerColors?: Record<string, { primary: string; light: string; border: string }>;
     createdAt: number;
     updatedAt: number;
   }
@@ -3439,10 +3446,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const handleManualSave = useCallback(() => {
     if (!selectedGenre) return false;
     
-    // V160.4: watchModeTurns 또는 displayedMessages 중 사용 가능한 것 사용
+    // 🎬 V160.10: directorEditedMessages 적용하여 저장 (편집된 내용 우선)
+    // watchModeTurns 또는 displayedMessages 중 사용 가능한 것 사용
     const turnsToSave: SavedFanficTurn[] = watchModeTurns.length > 0 
-      ? watchModeTurns.map(t => ({ speaker: t.speakerLabel, content: t.text }))
-      : displayedMessages.map(m => ({ speaker: m.senderName || '화자', content: m.content }));
+      ? watchModeTurns.map((t, idx) => {
+          const watchMessageId = -(idx + 1000);
+          const edited = directorEditedMessages[watchMessageId];
+          return { 
+            speaker: edited?.senderName ?? t.speakerLabel, 
+            content: edited?.content ?? t.text,
+            textColor: edited?.textColor,
+            narrationColor: edited?.narrationColor,
+            position: edited?.position,
+          };
+        })
+      : displayedMessages.map(m => {
+          const edited = directorEditedMessages[m.id];
+          return { 
+            speaker: edited?.senderName ?? m.senderName ?? '화자', 
+            content: edited?.content ?? m.content,
+            textColor: edited?.textColor,
+            narrationColor: edited?.narrationColor,
+            position: edited?.position,
+          };
+        });
     
     if (turnsToSave.length < 1) return false;
     
@@ -3493,6 +3520,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           messageEndIndex: turnsToSave.length,
         }];
     
+    // 🎬 V160.10: 현재 scenarioPastelColorCache 저장 (화자별 색상 매핑)
+    const speakerColorsToSave: Record<string, { primary: string; light: string; border: string }> = {};
+    for (const [speaker, color] of Object.entries(scenarioPastelColorCache)) {
+      speakerColorsToSave[speaker] = { ...color };
+    }
+    
     const fanficToSave: SavedFanfic = {
       id: editingFanficId || `fanfic_${now}`,
       title: autoTitle,
@@ -3513,6 +3546,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       totalTurns: turnsToSave.length,
       sceneCount: sceneHistory.length || 1,
       sceneHistory: savedSceneHistory, // V160.6: 전체 씬 히스토리 저장
+      speakerColors: speakerColorsToSave, // 🎬 V160.10: 화자별 색상 매핑 저장
       createdAt: editingFanficId ? getSavedFanfics().find(f => f.id === editingFanficId)?.createdAt || now : now,
       updatedAt: now,
     };
@@ -4875,10 +4909,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return;
     }
     
-    // V160.1: 턴 배열 직접 저장
+    // 🎬 V160.10: directorEditedMessages 적용하여 저장 (편집된 내용 우선)
     const turnsToSave: SavedFanficTurn[] = watchModeTurns.length > 0 
-      ? watchModeTurns.map(t => ({ speaker: t.speakerLabel, content: t.text }))
-      : displayedMessages.map(m => ({ speaker: m.senderName || '화자', content: m.content }));
+      ? watchModeTurns.map((t, idx) => {
+          const watchMessageId = -(idx + 1000);
+          const edited = directorEditedMessages[watchMessageId];
+          return { 
+            speaker: edited?.senderName ?? t.speakerLabel, 
+            content: edited?.content ?? t.text,
+            textColor: edited?.textColor,
+            narrationColor: edited?.narrationColor,
+            position: edited?.position,
+          };
+        })
+      : displayedMessages.map(m => {
+          const edited = directorEditedMessages[m.id];
+          return { 
+            speaker: edited?.senderName ?? m.senderName ?? '화자', 
+            content: edited?.content ?? m.content,
+            textColor: edited?.textColor,
+            narrationColor: edited?.narrationColor,
+            position: edited?.position,
+          };
+        });
     
     if (turnsToSave.length === 0) {
       toast({
@@ -4939,6 +4992,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           messageEndIndex: turnsToSave.length,
         }];
     
+    // 🎬 V160.10: 현재 scenarioPastelColorCache 저장 (화자별 색상 매핑)
+    const speakerColorsToSave: Record<string, { primary: string; light: string; border: string }> = {};
+    for (const [speaker, color] of Object.entries(scenarioPastelColorCache)) {
+      speakerColorsToSave[speaker] = { ...color };
+    }
+    
     const newFanfic: SavedFanfic = {
       id: editingFanficId || `fanfic_${now}`,
       title: autoTitle,
@@ -4959,6 +5018,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       totalTurns: turnsToSave.length, // V160.2: 실제 턴 수
       sceneCount: sceneHistory.length || 1, // V160.2: 씬 수
       sceneHistory: savedSceneHistory, // V160.6: 전체 씬 히스토리 저장
+      speakerColors: speakerColorsToSave, // 🎬 V160.10: 화자별 색상 매핑 저장
       createdAt: editingFanficId ? getSavedFanfics().find(f => f.id === editingFanficId)?.createdAt || now : now,
       updatedAt: now,
     };
@@ -4996,15 +5056,80 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       title: fanfic.scenarioFields.title,
     });
     
+    // 🎬 V160.10: 색상 캐시 클리어 후 저장된 색상 복원
+    // 기존 캐시 비우기 (새 팬픽 로드 시 이전 색상 제거)
+    for (const key of Object.keys(scenarioPastelColorCache)) {
+      delete scenarioPastelColorCache[key];
+    }
+    scenarioPastelColorIndex = 0;
+    
+    // 저장된 색상 매핑 복원 (있으면)
+    if (fanfic.speakerColors && Object.keys(fanfic.speakerColors).length > 0) {
+      for (const [speaker, color] of Object.entries(fanfic.speakerColors)) {
+        scenarioPastelColorCache[speaker] = { ...color };
+      }
+      scenarioPastelColorIndex = Object.keys(fanfic.speakerColors).length;
+      console.log('[🎬 V160.10] Restored speakerColors:', Object.keys(fanfic.speakerColors));
+    } else {
+      // 🎬 V160.10: 레거시 호환 - turns에서 unique speaker 순서로 색상 캐시 재구축
+      // characters만으로는 모든 화자를 커버하지 못할 수 있음
+      const uniqueSpeakersInOrder: string[] = [];
+      if (fanfic.turns && fanfic.turns.length > 0) {
+        for (const turn of fanfic.turns) {
+          if (turn.speaker && !uniqueSpeakersInOrder.includes(turn.speaker)) {
+            uniqueSpeakersInOrder.push(turn.speaker);
+          }
+        }
+      }
+      // turns에 화자가 없으면 characters 사용
+      const speakersToInit = uniqueSpeakersInOrder.length > 0 ? uniqueSpeakersInOrder : fanfic.characters;
+      speakersToInit.forEach((speaker, idx) => {
+        const color = SCENARIO_PASTEL_COLORS[idx % SCENARIO_PASTEL_COLORS.length];
+        scenarioPastelColorCache[speaker] = color;
+      });
+      scenarioPastelColorIndex = speakersToInit.length;
+      console.log('[🎬 V160.10] Legacy color init from turns/characters:', speakersToInit);
+    }
+    
+    // 🎬 V160.10: directorEditedMessages 클리어 후 턴별 스타일 복원
+    const restoredDirectorEdits: Record<number, {
+      content?: string;
+      senderName?: string;
+      position?: 'left' | 'right';
+      textColor?: string;
+      narrationColor?: string;
+    }> = {};
+    
     // V160.4: 턴 배열 직접 복원 - WatchModeTurn 타입에 맞게 변환
     const restoredTurns = fanfic.turns && fanfic.turns.length > 0
-      ? fanfic.turns.map((t, idx) => ({ 
-          turnIndex: idx,
-          speakerId: t.speaker,
-          speakerLabel: t.speaker, 
-          text: t.content 
-        }))
+      ? fanfic.turns.map((t, idx) => {
+          // 🎬 V160.10: 턴별 스타일이 있으면 directorEditedMessages에 복원
+          const watchMessageId = -(idx + 1000);
+          if (t.textColor || t.narrationColor || t.position) {
+            restoredDirectorEdits[watchMessageId] = {
+              textColor: t.textColor,
+              narrationColor: t.narrationColor,
+              position: t.position,
+            };
+          }
+          return { 
+            turnIndex: idx,
+            speakerId: t.speaker,
+            speakerLabel: t.speaker, 
+            text: t.content,
+            // 🎬 V160.10: speakerPosition도 복원
+            speakerPosition: t.position,
+          };
+        })
       : []; // 레거시 호환: turns가 없으면 빈 배열
+    
+    // directorEditedMessages 설정 (스타일 복원)
+    if (Object.keys(restoredDirectorEdits).length > 0) {
+      setDirectorEditedMessages(restoredDirectorEdits);
+      console.log('[🎬 V160.10] Restored directorEdits:', Object.keys(restoredDirectorEdits).length);
+    } else {
+      setDirectorEditedMessages({});
+    }
     
     watchTurnsRef.current = restoredTurns;
     setWatchModeTurns(restoredTurns);
