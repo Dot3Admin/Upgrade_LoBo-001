@@ -5042,6 +5042,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setHasUnsavedChanges(false);
     lastSavedContentCountRef.current = restoredTurns.length;
     setViewMode('CHAT'); // V160.4: WATCH 대신 CHAT 모드로 진입 (WATCH는 enum에 없음)
+    // V160.7: Scene 전환 UI 숨김 - 불러오기 시 모달이 자동 표시되지 않도록
+    setShowSceneTransition(false);
+    setPendingSceneSummary(null);
+    setIsGeneratingSceneSummary(false);
     
     toast({
       title: "불러오기 완료",
@@ -13009,9 +13013,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <span className="text-2xl">🎬</span>
                   <span className="text-sm font-bold text-purple-300">Scene {currentSceneNumber} 완료</span>
                 </div>
-                <span className="text-xs text-slate-400">
-                  {turnsInCurrentScene} turns
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-slate-400">
+                    {turnsInCurrentScene} turns
+                  </span>
+                  {/* V160.7: 닫기 버튼 추가 */}
+                  <button
+                    onClick={() => setShowSceneTransition(false)}
+                    className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-700 rounded-full transition-colors"
+                    data-testid="button-close-scene-transition"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
               
               {/* Cliffhanger */}
