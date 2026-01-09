@@ -1854,8 +1854,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }>>([]);
   // 🎬 V132.6: watchModeTurns ref - Director Mode 저장/취소 시 사용
   const watchTurnsRef = useRef<typeof watchModeTurns>([]);
-  // 🎬 V160.9: 팬픽 불러오기 후 Scene 전환 트리거 방지용 ref
-  const skipSceneTransitionTriggerRef = useRef<boolean>(false);
+  // 🎬 V160.9: 팬픽 불러오기 시 로드된 메시지 수 - 이 수를 초과해야 scene 전환 트리거
+  const loadedDisplayedMessagesLengthRef = useRef<number>(0);
   // 🎬 V132.6: watchTurnsRef와 watchModeTurns 동기화
   useEffect(() => {
     watchTurnsRef.current = watchModeTurns;
@@ -3805,11 +3805,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🎬 V119.0: 재생성 중에는 전환 감지 스킵
     if (regeneratingSceneIndex !== null) return;
     
-    // 🎬 V160.9: 팬픽 불러오기 직후에는 Scene 전환 트리거 스킵
-    if (skipSceneTransitionTriggerRef.current) {
-      console.log('[🎬 V160.9] Scene transition trigger skipped (fanfic load)');
-      skipSceneTransitionTriggerRef.current = false;
+    // 🎬 V160.9: 팬픽 불러오기된 콘텐츠에 대해서는 Scene 전환 트리거 스킵
+    // 로드된 메시지 수보다 현재 메시지 수가 커야 새로 생성된 콘텐츠로 판단
+    if (loadedDisplayedMessagesLengthRef.current > 0 && displayedMessages.length <= loadedDisplayedMessagesLengthRef.current) {
+      // 아직 로드된 콘텐츠만 있음 - scene 전환 트리거하지 않음
       return;
+    }
+    // 로드된 콘텐츠를 초과하면 ref 클리어 (이후 정상 동작)
+    if (loadedDisplayedMessagesLengthRef.current > 0 && displayedMessages.length > loadedDisplayedMessagesLengthRef.current) {
+      console.log('[🎬 V160.9] New content detected after load, clearing loadedLength ref');
+      loadedDisplayedMessagesLengthRef.current = 0;
     }
     
     // 🎬 V119.0: currentSceneNumber로 해당 Scene 찾기 (마지막 Scene이 아닐 수 있음)
@@ -5004,10 +5009,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     watchTurnsRef.current = restoredTurns;
     setWatchModeTurns(restoredTurns);
     
-    // 🎬 V160.9: displayedMessages는 비워서 watchModeTurns 렌더링만 사용
-    // Scene 1 박스 조건이 watchModeTurns.length > 0도 체크하므로 displayedMessages 불필요
-    // 이렇게 해야 마크다운 형식("**토론자**") 대신 웹소설 형식으로 렌더링됨
-    setDisplayedMessages([]);
+    // 🎬 V160.9: displayedMessages 복원 - Scene 전환 감지용 (UI 렌더링은 watchModeTurns 우선)
+    // Scene 전환 로직이 displayedMessages 기반이므로 동기화 필요
+    // agentId를 non-null로 설정하여 AI 턴으로 인식되게 함 (scene 카운팅용)
+    const restoredMessages = restoredTurns.map((t, idx) => ({
+      id: -(idx + 2000), // 임시 음수 ID
+      content: t.text,
+      senderId: -(idx + 2000),
+      senderName: t.speakerLabel,
+      createdAt: new Date(fanfic.updatedAt || Date.now()).toISOString(),
+      groupChatId: groupChatIdRef.current || 0,
+      agentId: -1, // 🎬 V160.9: AI 턴으로 카운트되도록 non-null 값 설정
+    } as Message));
+    setDisplayedMessages(restoredMessages);
     
     // 🎬 V160.6: sceneHistory 복원 - 저장된 sceneHistory가 있으면 사용, 없으면 fallback
     if (fanfic.sceneHistory && fanfic.sceneHistory.length > 0) {
@@ -5047,14 +5061,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setPendingSceneSummary(null);
     setIsGeneratingSceneSummary(false);
     
-    // 🎬 V160.9: 불러오기 후 Scene 전환 트리거 방지
-    skipSceneTransitionTriggerRef.current = true;
+    // 🎬 V160.9: 불러오기 후 Scene 전환 트리거 방지 - 로드된 메시지 수 기록
+    loadedDisplayedMessagesLengthRef.current = restoredMessages.length;
     
     toast({
       title: "불러오기 완료",
       description: `"${fanfic.title}" 불러왔습니다. 편집 버튼을 눌러 수정하세요.`,
     });
-    console.log('[🎬 V160.9] Loaded fanfic:', fanfic.id, 'turns:', restoredTurns.length, 'skipSceneTransition:', skipSceneTransitionTriggerRef.current);
+    console.log('[🎬 V160.9] Loaded fanfic:', fanfic.id, 'turns:', restoredTurns.length, 'loadedLength:', loadedDisplayedMessagesLengthRef.current);
   }, [toast]);
   
   // 🎬 V160.0: 팬픽 삭제 핸들러
