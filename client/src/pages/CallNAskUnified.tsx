@@ -6608,14 +6608,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     if (isRoomSwitch) {
       console.log(`[🎬 Step 44] 방 전환 감지: ${displayedFirstId} → ${currentFirstId}, 완전 리셋`);
-      setDisplayedMessages([]);
+      // 🎬 V161.4: 방 전환 시 새 메시지를 동기적으로 즉시 표시
+      // setTimeout 없이 바로 setDisplayedMessages 호출 (세션 가드 불필요)
       messageQueueRef.current = [];
       queuedIdsRef.current.clear();
       isProcessingQueueRef.current = false;
-      lastDisplayedIdRef.current = 0;
+      lastDisplayedIdRef.current = sessionFilteredMessages[sessionFilteredMessages.length - 1]?.id || 0;
       lastMessageIdsRef.current = currentIdsSignature;
       // 🎬 V160.9: 방 전환 시 라이브러리 로드 상태 클리어
       loadedDisplayedMessagesLengthRef.current = 0;
+      // 🎬 V161.4: 새 채팅방의 메시지를 동기적으로 표시
+      console.log(`[🎬 V161.4] 방 전환 후 새 메시지 ${sessionFilteredMessages.length}개 즉시 표시`);
+      setDisplayedMessages(sessionFilteredMessages);
       return;
     }
     
