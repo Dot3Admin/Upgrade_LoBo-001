@@ -3105,6 +3105,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     characters: string[]; // 🎬 V117.0: 해당 Scene의 캐릭터 목록
     messageStartIndex: number; // 해당 Scene의 시작 메시지 인덱스
     messageEndIndex: number; // 해당 Scene의 종료 메시지 인덱스
+    genre?: ScenarioGenre; // 🎬 V161.0: Scene별 장르 저장
+    fanficOptions?: FanficOptions; // 🎬 V161.0: Scene별 창작 옵션 저장
   }>>([]); // Scene 히스토리
   
   // 🎬 V117.0: Scene Focus & Navigation
@@ -3599,6 +3601,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const isNovelMode = !!selectedGenre && viewMode !== 'HOME';
   
   // 🎬 V119.0: Scene 1 즉시 인덱싱 - 시나리오 시작 시 sceneHistory[0] 자동 생성
+  // 🎬 V161.0: genre와 fanficOptions도 Scene에 저장
   useEffect(() => {
     // 조건: 시나리오 모드 + 메시지 존재 + sceneHistory 비어있음
     if (selectedGenre && displayedMessages.length > 0 && sceneHistory.length === 0) {
@@ -3618,13 +3621,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         },
         characters: [...characterInputChips],
         messageStartIndex: 0,
-        messageEndIndex: displayedMessages.length
+        messageEndIndex: displayedMessages.length,
+        genre: selectedGenre, // 🎬 V161.0
+        fanficOptions: { ...fanficOptions } // 🎬 V161.0
       };
       
       setSceneHistory([scene1Entry]);
       console.log('[🎬 V119.0] Scene 1 auto-indexed:', scene1Entry);
     }
-  }, [selectedGenre, displayedMessages.length, sceneHistory.length, scenarioFields, characterInputChips]);
+  }, [selectedGenre, displayedMessages.length, sceneHistory.length, scenarioFields, characterInputChips, fanficOptions]);
   
   // 🎬 V119.0: 현재/재생성 중 Scene의 messageEndIndex 실시간 동기화
   useEffect(() => {
@@ -4374,6 +4379,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   ]);
   
   // 🎬 V117.0: Scene 포커스 핸들러 (클릭 시 해당 Scene 설정 로드)
+  // 🎬 V161.0: genre와 fanficOptions도 로드
   const handleFocusScene = useCallback((sceneIndex: number) => {
     const scene = sceneHistory[sceneIndex];
     if (!scene) return;
@@ -4392,6 +4398,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // Scene의 캐릭터도 로드
     if (scene.characters && scene.characters.length > 0) {
       setCharacterInputChips(scene.characters);
+    }
+    // 🎬 V161.0: Scene의 genre와 fanficOptions 로드
+    if (scene.genre) {
+      setSelectedGenre(scene.genre);
+    }
+    if (scene.fanficOptions) {
+      setFanficOptions(scene.fanficOptions);
     }
     setShowDirectorsNote(true);
   }, [sceneHistory]);
@@ -4413,6 +4426,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }, [sceneHistory]);
   
   // 🎬 V115.2 + V117.0: Director's Note 열 때 모드에 따른 초기화
+  // 🎬 V161.0: 새 Scene 생성 시 가장 최근 Scene의 설정을 상속 (genre, fanficOptions 포함)
   const handleOpenDirectorsNote = useCallback(() => {
     if (focusedSceneIndex !== null && sceneHistory[focusedSceneIndex]) {
       // 🎬 V117.0: 기존 Scene 수정 모드
@@ -4427,19 +4441,37 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       };
       setDirectorsNoteFields(fields);
       setInitialDirectorsNoteFields(fields); // 🎬 V131.0: 초기값 저장
+      // 🎬 V161.0: Scene의 genre와 fanficOptions 로드
+      if (scene.genre) {
+        setSelectedGenre(scene.genre);
+      }
+      if (scene.fanficOptions) {
+        setFanficOptions(scene.fanficOptions);
+      }
     } else {
       // 새로운 Scene 추가 모드
       setDirectorsNoteMode('new');
       setFocusedSceneIndex(null);
+      
+      // 🎬 V161.0: 가장 최근 Scene의 설정을 상속 (없으면 scenarioFields 사용)
+      const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
       const fields = {
-        coreSituation: '',
-        time: scenarioFields.time,
-        location: scenarioFields.location,
-        plot: scenarioFields.plot,
-        worldview: scenarioFields.worldview // 🎬 V118.0
+        coreSituation: '', // coreSituation은 항상 새로 입력
+        time: lastScene?.settings.time || scenarioFields.time,
+        location: lastScene?.settings.location || scenarioFields.location,
+        plot: lastScene?.settings.plot || scenarioFields.plot,
+        worldview: lastScene?.settings.worldview || scenarioFields.worldview // 🎬 V118.0
       };
       setDirectorsNoteFields(fields);
       setInitialDirectorsNoteFields(fields); // 🎬 V131.0: 초기값 저장
+      
+      // 🎬 V161.0: 가장 최근 Scene의 genre와 fanficOptions 상속
+      if (lastScene?.genre) {
+        setSelectedGenre(lastScene.genre);
+      }
+      if (lastScene?.fanficOptions) {
+        setFanficOptions(lastScene.fanficOptions);
+      }
     }
     setShowDirectorsNote(true);
   }, [scenarioFields, focusedSceneIndex, sceneHistory]);
@@ -13564,11 +13596,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </Drawer>
           
           {/* 🎬 V115.2: Director's Note Drawer */}
+          {/* 🎬 V161.0: 높이 80vh로 조정 + 내부 스크롤 최적화 */}
           <Drawer 
             open={showDirectorsNote} 
             onOpenChange={(open) => setShowDirectorsNote(open)}
           >
-            <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[85vh]">
+            <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[80vh]">
               <DrawerHeader className="text-center pb-3 border-b border-slate-700">
                 <DrawerTitle className="text-lg font-bold text-white flex items-center justify-center gap-2">
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -13579,18 +13612,28 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <p className="text-xs text-slate-400 mt-1">장면과 인물을 연출하세요</p>
                 
                 {/* 🎬 V117.0: Mode Toggle */}
+                {/* 🎬 V161.0: 새 Scene 버튼 클릭 시 가장 최근 Scene 설정 상속 (genre, fanficOptions 포함) */}
                 <div className="flex justify-center gap-2 mt-3">
                   <button
                     onClick={() => {
                       setDirectorsNoteMode('new');
                       setFocusedSceneIndex(null);
+                      // 🎬 V161.0: 가장 최근 Scene의 설정을 상속 (없으면 scenarioFields 사용)
+                      const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
                       setDirectorsNoteFields({
-                        coreSituation: '',
-                        time: scenarioFields.time,
-                        location: scenarioFields.location,
-                        plot: scenarioFields.plot,
-                        worldview: scenarioFields.worldview // 🎬 V118.0
+                        coreSituation: '', // coreSituation은 항상 새로 입력
+                        time: lastScene?.settings.time || scenarioFields.time,
+                        location: lastScene?.settings.location || scenarioFields.location,
+                        plot: lastScene?.settings.plot || scenarioFields.plot,
+                        worldview: lastScene?.settings.worldview || scenarioFields.worldview
                       });
+                      // 🎬 V161.0: 가장 최근 Scene의 genre와 fanficOptions 상속
+                      if (lastScene?.genre) {
+                        setSelectedGenre(lastScene.genre);
+                      }
+                      if (lastScene?.fanficOptions) {
+                        setFanficOptions(lastScene.fanficOptions);
+                      }
                     }}
                     className={`px-3 py-1.5 text-xs rounded-full transition-all ${
                       directorsNoteMode === 'new' 
@@ -13643,6 +13686,229 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </DrawerHeader>
               
               <div className="flex-1 overflow-y-auto p-4 space-y-5">
+                {/* 🎬 V161.0: Genre Selection (장르 선택) - 홈페이지와 동일 */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">GENRE</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { id: 'fanfic' as ScenarioGenre, label: '팬픽', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
+                      { id: 'comedy' as ScenarioGenre, label: '코미디', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
+                      { id: 'debate' as ScenarioGenre, label: '끝장 토론', icon: '⚔️', color: 'from-red-600/30 to-orange-600/30 border-red-500/50' },
+                      { id: 'documentary' as ScenarioGenre, label: '다큐멘터리', icon: '🎥', color: 'from-blue-600/30 to-cyan-600/30 border-blue-500/50' },
+                    ].map((genre) => (
+                      <button
+                        key={genre.id}
+                        type="button"
+                        onClick={() => setSelectedGenre(prev => prev === genre.id ? null : genre.id)}
+                        className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                          selectedGenre === genre.id
+                            ? `bg-gradient-to-r ${genre.color} text-white ring-2 ring-white/30`
+                            : 'bg-slate-800 border border-slate-600 text-slate-300 hover:bg-slate-700'
+                        }`}
+                        data-testid={`directors-note-genre-${genre.id}`}
+                      >
+                        <span>{genre.icon}</span>
+                        <span>{genre.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                
+                {/* 🎬 V161.0: Fanfic Options (팬픽/코미디 전용) - 5-Tier System */}
+                {selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && (
+                  <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-purple-500/30">
+                    <div className="flex items-center gap-2">
+                      <span className="text-purple-400 font-semibold text-sm">📖 창작 옵션</span>
+                      <div className="flex-1 h-px bg-slate-700" />
+                    </div>
+                    
+                    {/* Tone 선택 (최대 2개) */}
+                    <div className="space-y-1">
+                      <span className="text-xs text-slate-500">분위기 (Tone) <span className="text-purple-400">최대 2개</span></span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { id: 'fluff' as FanficToneValue, label: '달달한', icon: '🍬' },
+                          { id: 'angst' as FanficToneValue, label: '슬픈', icon: '💔' },
+                          { id: 'crack' as FanficToneValue, label: '유쾌한', icon: '🤣' },
+                          { id: 'romantic' as FanficToneValue, label: '로맨틱', icon: '💗' },
+                          { id: 'dramatic' as FanficToneValue, label: '극적인', icon: '🎭' },
+                          { id: 'sensual' as FanficToneValue, label: '관능적', icon: '🔥' },
+                        ].map((opt) => {
+                          const currentTones: FanficToneValue[] = Array.isArray(fanficOptions.tone) ? fanficOptions.tone : (fanficOptions.tone ? [fanficOptions.tone] : []);
+                          const isSelected = currentTones.includes(opt.id);
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setFanficOptions(prev => {
+                                const current: FanficToneValue[] = Array.isArray(prev.tone) ? prev.tone : (prev.tone ? [prev.tone] : []);
+                                if (current.includes(opt.id)) {
+                                  const filtered = current.filter(t => t !== opt.id);
+                                  return { ...prev, tone: filtered.length > 0 ? filtered : undefined };
+                                } else if (current.length < 2) {
+                                  return { ...prev, tone: [...current, opt.id] as FanficToneValue[] };
+                                }
+                                return prev;
+                              })}
+                              className={`px-2 py-1 rounded text-xs transition-all ${
+                                isSelected
+                                  ? 'bg-purple-600 text-white ring-1 ring-purple-400'
+                                  : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                              }`}
+                              data-testid={`directors-note-tone-${opt.id}`}
+                            >
+                              {opt.icon} {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    
+                    {/* Style 선택 (최대 2개) */}
+                    <div className="space-y-1">
+                      <span className="text-xs text-slate-500">서술방식 (Style) <span className="text-purple-400">최대 2개</span></span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { id: 'descriptive' as FanficStyleValue, label: '묘사 중심', icon: '📝' },
+                          { id: 'dialogue' as FanficStyleValue, label: '대화 중심', icon: '💬' },
+                          { id: 'internal' as FanficStyleValue, label: '내면 독백', icon: '🧠' },
+                          { id: 'cinematic' as FanficStyleValue, label: '영화적', icon: '🎬' },
+                          { id: 'poetic' as FanficStyleValue, label: '시적', icon: '✨' },
+                        ].map((opt) => {
+                          const currentStyles: FanficStyleValue[] = Array.isArray(fanficOptions.style) ? fanficOptions.style : (fanficOptions.style ? [fanficOptions.style] : []);
+                          const isSelected = currentStyles.includes(opt.id);
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setFanficOptions(prev => {
+                                const current: FanficStyleValue[] = Array.isArray(prev.style) ? prev.style : (prev.style ? [prev.style] : []);
+                                if (current.includes(opt.id)) {
+                                  const filtered = current.filter(s => s !== opt.id);
+                                  return { ...prev, style: filtered.length > 0 ? filtered : undefined };
+                                } else if (current.length < 2) {
+                                  return { ...prev, style: [...current, opt.id] as FanficStyleValue[] };
+                                }
+                                return prev;
+                              })}
+                              className={`px-2 py-1 rounded text-xs transition-all ${
+                                isSelected
+                                  ? 'bg-purple-600 text-white ring-1 ring-purple-400'
+                                  : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                              }`}
+                              data-testid={`directors-note-style-${opt.id}`}
+                            >
+                              {opt.icon} {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    
+                    {/* Plot 선택 (최대 2개) */}
+                    <div className="space-y-1">
+                      <span className="text-xs text-slate-500">플롯구조 (Plot) <span className="text-purple-400">최대 2개</span></span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { id: 'slice_of_life' as FanficPlotValue, label: '일상', icon: '☕' },
+                          { id: 'conflict' as FanficPlotValue, label: '갈등-해결', icon: '⚔️' },
+                          { id: 'reunion' as FanficPlotValue, label: '재회', icon: '🔄' },
+                          { id: 'confession' as FanficPlotValue, label: '고백', icon: '💌' },
+                          { id: 'misunderstanding' as FanficPlotValue, label: '오해-화해', icon: '🤝' },
+                        ].map((opt) => {
+                          const currentPlots: FanficPlotValue[] = Array.isArray(fanficOptions.plot) ? fanficOptions.plot : (fanficOptions.plot ? [fanficOptions.plot] : []);
+                          const isSelected = currentPlots.includes(opt.id);
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setFanficOptions(prev => {
+                                const current: FanficPlotValue[] = Array.isArray(prev.plot) ? prev.plot : (prev.plot ? [prev.plot] : []);
+                                if (current.includes(opt.id)) {
+                                  const filtered = current.filter(p => p !== opt.id);
+                                  return { ...prev, plot: filtered.length > 0 ? filtered : undefined };
+                                } else if (current.length < 2) {
+                                  return { ...prev, plot: [...current, opt.id] as FanficPlotValue[] };
+                                }
+                                return prev;
+                              })}
+                              className={`px-2 py-1 rounded text-xs transition-all ${
+                                isSelected
+                                  ? 'bg-purple-600 text-white ring-1 ring-purple-400'
+                                  : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                              }`}
+                              data-testid={`directors-note-plot-${opt.id}`}
+                            >
+                              {opt.icon} {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    
+                    {/* Trope 선택 (최대 2개) */}
+                    <div className="space-y-1">
+                      <span className="text-xs text-slate-500">클리셰 (Trope) <span className="text-purple-400">최대 2개</span></span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { id: 'hurt_comfort' as FanficTropeValue, label: '상처-위로', icon: '🩹' },
+                          { id: 'fake_dating' as FanficTropeValue, label: '가짜 연애', icon: '💍' },
+                          { id: 'jealousy' as FanficTropeValue, label: '질투', icon: '😤' },
+                          { id: 'childhood_friends' as FanficTropeValue, label: '소꿉친구', icon: '👫' },
+                          { id: 'love_triangle' as FanficTropeValue, label: '삼각관계', icon: '💔' },
+                        ].map((opt) => {
+                          const currentTropes: FanficTropeValue[] = Array.isArray(fanficOptions.trope) ? fanficOptions.trope : (fanficOptions.trope ? [fanficOptions.trope] : []);
+                          const isSelected = currentTropes.includes(opt.id);
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setFanficOptions(prev => {
+                                const current: FanficTropeValue[] = Array.isArray(prev.trope) ? prev.trope : (prev.trope ? [prev.trope] : []);
+                                if (current.includes(opt.id)) {
+                                  const filtered = current.filter(tr => tr !== opt.id);
+                                  return { ...prev, trope: filtered.length > 0 ? filtered : undefined };
+                                } else if (current.length < 2) {
+                                  return { ...prev, trope: [...current, opt.id] as FanficTropeValue[] };
+                                }
+                                return prev;
+                              })}
+                              className={`px-2 py-1 rounded text-xs transition-all ${
+                                isSelected
+                                  ? 'bg-purple-600 text-white ring-1 ring-purple-400'
+                                  : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                              }`}
+                              data-testid={`directors-note-trope-${opt.id}`}
+                            >
+                              {opt.icon} {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    
+                    {/* Adult Content 토글 */}
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-700/50">
+                      <span className="text-xs text-slate-400">🔞 성인 콘텐츠</span>
+                      <button
+                        type="button"
+                        onClick={() => setFanficOptions(prev => ({ ...prev, adultContent: !prev.adultContent }))}
+                        className={`px-3 py-1 rounded text-xs font-medium transition-all ${
+                          fanficOptions.adultContent
+                            ? 'bg-red-600 text-white'
+                            : 'bg-slate-700 text-slate-400 hover:bg-slate-600'
+                        }`}
+                        data-testid="directors-note-adult-toggle"
+                      >
+                        {fanficOptions.adultContent ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                
                 {/* 📍 Section 1: Casting (인물 관리) */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
