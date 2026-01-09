@@ -4188,6 +4188,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 🎬 V115.2 + V117.0: Director's Note - 진행 (모드별 분기)
   const handleDirectorsNoteSubmit = useCallback(async () => {
+    // 🎬 V161.3 DEBUG: 함수 호출 확인 - 모든 관련 상태값 로깅
+    console.log('[🎬 V161.3 DEBUG] handleDirectorsNoteSubmit 호출됨:', {
+      directorsNoteMode,
+      focusedSceneIndex,
+      hasCoreSituation: !!directorsNoteFields.coreSituation.trim(),
+      coreSituationLength: directorsNoteFields.coreSituation.length,
+      hasPlot: !!directorsNoteFields.plot.trim(),
+      plotLength: directorsNoteFields.plot.length,
+      displayedMessagesLength: displayedMessages.length,
+      sceneHistoryLength: sceneHistory.length
+    });
+    
     // 🎬 V117.0: Edit 모드 - 기존 Scene 수정 및 재생성
     if (directorsNoteMode === 'edit' && focusedSceneIndex !== null) {
       const scene = sceneHistory[focusedSceneIndex];
