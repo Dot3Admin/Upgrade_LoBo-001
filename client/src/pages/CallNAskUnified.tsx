@@ -6948,7 +6948,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         content: string; 
       };
       clientRequestId?: string;       // 🎯 Task 3: 추천 질문 매칭용 요청 ID
-      scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; targetTurns?: number }; // 🎬 V99.0 + V113.0 + V116.0 + V126.1: Director Mode Context + Character Lockdown + Situation Priority + Target Turns
+      scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; targetTurns?: number; fanficOptions?: FanficOptions }; // 🎬 V99.0 + V113.0 + V116.0 + V126.1 + V146.0: Director Mode Context + Character Lockdown + Situation Priority + Target Turns + Fanfic Options
     }) => {
       // 🎬 V59.0: 사용자 입력 시 Watch Mode 중단
       if (watchStateRef.current === 'running') {
@@ -7997,8 +7997,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         genre: selectedGenre || undefined, // 🎬 V113.0
         coreSituation: activeSituation, // 🎬 V116.0: Director's Situation Priority
         targetTurns: scenarioTargetTurns, // 🎬 V127.0: 항상 전송 (One-Shot 방식, 4-50턴)
-        // 📖 V144.0: 5-Tier Fanfic Options
-        fanficOptions: (selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && Object.keys(fanficOptions).some(k => (fanficOptions as any)[k])) 
+        // 📖 V146.0: 5-Tier Fanfic Options - adultContent 하나만 켜도 무조건 전송
+        fanficOptions: (selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && (fanficOptions.adultContent || Object.keys(fanficOptions).some(k => (fanficOptions as any)[k]))) 
           ? fanficOptions 
           : undefined
       };

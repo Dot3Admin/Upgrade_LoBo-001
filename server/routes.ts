@@ -8353,16 +8353,20 @@ ${lastScene.cliffhanger}
       const embedCode = req.params.embedCode;
       const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext } = req.body;
       
-      // 🎬 V99.0 + V113.0 + V126.1: Dynamic Context Injection - 시나리오 컨텍스트 로깅
+      // 🚨 V146.0: fanficOptions 데이터 도착 확인 (최상단 로깅)
+      console.log(`[🚨 DATA_CHECK] fanficOptions:`, scenarioContext?.fanficOptions);
+      
+      // 🎬 V99.0 + V113.0 + V126.1 + V146.0: Dynamic Context Injection - 시나리오 컨텍스트 로깅
       if (scenarioContext) {
-        console.log(`[🎬 V99.0 + V113.0 + V126.1] ScenarioContext received:`, {
+        console.log(`[🎬 V99.0 + V113.0 + V126.1 + V146.0] ScenarioContext received:`, {
           time: scenarioContext.time?.substring(0, 30),
           location: scenarioContext.location?.substring(0, 30),
           worldview: scenarioContext.worldview?.substring(0, 30),
           plot: scenarioContext.plot?.substring(0, 30),
           characters: scenarioContext.characters, // 🎬 V113.0: Character Lockdown
           genre: scenarioContext.genre, // 🎬 V113.0: Character Lockdown
-          targetTurns: scenarioContext.targetTurns // 🎬 V126.1: 사용자 지정 턴 수
+          targetTurns: scenarioContext.targetTurns, // 🎬 V126.1: 사용자 지정 턴 수
+          fanficOptions: scenarioContext.fanficOptions // 🚨 V146.0: 5-Tier Fanfic Options
         });
       }
       const authHeader = req.headers.authorization;
