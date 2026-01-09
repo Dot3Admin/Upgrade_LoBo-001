@@ -6345,8 +6345,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     const prevIdsSignature = lastMessageIdsRef.current;
     
     // 메시지가 비어있으면 UI 클리어
+    // 🎬 V160.9: 단, 불러온 팬픽이 있으면 클리어하지 않음
+    // loadedDisplayedMessagesLengthRef > 0 이면 라이브러리에서 불러온 콘텐츠가 있는 상태
     if (!sessionFilteredMessages || sessionFilteredMessages.length === 0) {
-      if (displayedMessages.length > 0 || messageQueueRef.current.length > 0) {
+      const isLibraryLoaded = loadedDisplayedMessagesLengthRef.current > 0;
+      if ((displayedMessages.length > 0 || messageQueueRef.current.length > 0) && !isLibraryLoaded) {
         console.log(`[🎬 Step 44] 메시지 클리어 감지 (session filtered), UI 리셋`);
         setDisplayedMessages([]);
         messageQueueRef.current = [];
@@ -6384,6 +6387,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       isProcessingQueueRef.current = false;
       lastDisplayedIdRef.current = 0;
       lastMessageIdsRef.current = currentIdsSignature;
+      // 🎬 V160.9: 방 전환 시 라이브러리 로드 상태 클리어
+      loadedDisplayedMessagesLengthRef.current = 0;
       return;
     }
     
@@ -6418,6 +6423,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     );
     
     if (newMessages.length === 0) return;
+    
+    // 🎬 V160.9: 새 서버 메시지 도착 시 라이브러리 로드 상태 클리어
+    // 라이브 세션이 시작되면 라이브러리 보호 해제
+    if (loadedDisplayedMessagesLengthRef.current > 0) {
+      console.log('[🎬 V160.9] New server messages arrived, clearing library load flag');
+      loadedDisplayedMessagesLengthRef.current = 0;
+    }
     
     console.log(`[🎬 Step 44] 새 메시지 ${newMessages.length}개 발견, 큐에 추가`);
     
