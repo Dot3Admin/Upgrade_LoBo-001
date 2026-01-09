@@ -10898,7 +10898,7 @@ ${lastScene.cliffhanger}
           
           // 🎬 V109.0: Watch Mode 스킵 로그
           if (skipWatchModeV109) {
-            console.log(`[🎬 V109.0] One-Shot Scene 완료 - Watch Mode 전체 스킵. Turns: ${debateScenario.turns?.length || 0}, Genre: ${scenarioGenre}, hasScenarioContext: ${!!scenarioContext}`);
+            console.log(`[🎬 V109.0] One-Shot Scene 완료 - Watch Mode 전체 스킵. Turns: ${debateScenario.turns?.length || 0}, Genre: ${scenarioContext?.genre || ''}, hasScenarioContext: ${!!scenarioContext}`);
           }
           
           // 🆕 LLM이 생성한 추천 질문 + Deep Dive 질문을 SSE로 프론트엔드에 전달
