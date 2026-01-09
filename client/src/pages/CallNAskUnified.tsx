@@ -6558,6 +6558,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       console.log(`[🎬 V161.7] Merged: ${existingNegativeIds.length} library + ${newPositiveIds.length} new = ${mergedMessages.length} total`);
       setDisplayedMessages(mergedMessages);
       lastDisplayedIdRef.current = mergedMessages[mergedMessages.length - 1]?.id || 0;
+      // 🎬 V162.0: 병합 후 ref 업데이트 - 새 메시지가 잘려나가지 않도록 보호
+      loadedDisplayedMessagesLengthRef.current = mergedMessages.length;
       return;
     } else if (isRoomSwitch && isLibraryLoaded && !hasNegativeIdMessages) {
       // 🎬 V161.7: 라이브러리 로드 상태에서는 서버 메시지 무시
