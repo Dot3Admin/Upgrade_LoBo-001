@@ -3459,9 +3459,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const handleManualSave = useCallback(() => {
     if (!selectedGenre) return false;
     
+    // 🎬 V162.2: Director's Note 병합 후 저장 시 displayedMessages 우선 사용
+    // displayedMessages에 양수 ID(서버 메시지)가 있으면 새 콘텐츠가 병합된 상태
+    // 이 경우 watchModeTurns는 stale하므로 displayedMessages를 사용해야 함
+    const hasPositiveIdMessages = displayedMessages.some(m => m.id > 0);
+    const shouldUseDisplayedMessages = hasPositiveIdMessages || displayedMessages.length > watchModeTurns.length;
+    
+    console.log(`[🎬 V162.2] Save source decision: watchModeTurns=${watchModeTurns.length}, displayedMessages=${displayedMessages.length}, hasPositiveId=${hasPositiveIdMessages}, useDisplayed=${shouldUseDisplayedMessages}`);
+    
     // 🎬 V160.14: 저장 시 렌더링 색상 항상 보존 (원본 화자 이름으로 캐시 조회 → 이름 변경 시에도 색상 유지)
-    // watchModeTurns 또는 displayedMessages 중 사용 가능한 것 사용
-    const turnsToSave: SavedFanficTurn[] = watchModeTurns.length > 0 
+    // 🎬 V162.2: displayedMessages에 양수 ID가 있거나 더 길면 displayedMessages 사용
+    const turnsToSave: SavedFanficTurn[] = (watchModeTurns.length > 0 && !shouldUseDisplayedMessages)
       ? watchModeTurns.map((t, idx) => {
           const watchMessageId = -(idx + 1000);
           const edited = directorEditedMessages[watchMessageId];
