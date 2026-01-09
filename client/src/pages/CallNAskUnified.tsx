@@ -9156,6 +9156,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 setCharacterInputValue(value);
               }}
               onKeyDown={(e) => {
+                // 🔧 V160.3: 한글 IME 조합 중 엔터키 중복 입력 버그 수정
+                if (e.nativeEvent.isComposing) return;
+                
                 if (e.key === 'Enter' && characterInputValue.trim()) {
                   e.preventDefault();
                   setCharacterInputChips(prev => [...prev, characterInputValue.trim()]);
