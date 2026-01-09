@@ -423,6 +423,52 @@ const NOVEL_STYLE = {
 // V136.5: 지문과 대사가 한 줄에 붙어있어도 분리하여 행갈이
 // 📖 V136.7: Director Mode WYSIWYG - 일반 모드 레이아웃 유지하면서 인라인 편집
 // 📖 V136.14: 지문/대사 독립 색상 관리
+// 📖 V155.0: 화자별 대사 색상 차별화 - 서술문에서 화자 감지 후 대사에 고유 색상 적용
+
+// V155.0: 화자별 대사 색상 팔레트
+const DIALOGUE_SPEAKER_COLORS = [
+  '#4ade80', // Green
+  '#60a5fa', // Blue
+  '#f472b6', // Pink
+  '#fbbf24', // Amber
+  '#a78bfa', // Violet
+  '#2dd4bf', // Teal
+  '#fb7185', // Rose
+  '#34d399', // Emerald
+];
+
+// V155.0: 화자별 색상 캐시 (모듈 레벨)
+const dialogueSpeakerColorCache: Record<string, string> = {};
+let dialogueSpeakerColorIndex = 0;
+
+// V155.0: 서술문에서 화자 이름 감지
+const extractSpeakerFromNarration = (narration: string): string | null => {
+  // 한국어 패턴: "이름은", "이름이", "이름의", "이름도"
+  const koreanPatterns = [
+    /^([가-힣]{2,10})(?:은|는|이|가|의|도)\s/,
+    /([가-힣]{2,10})(?:은|는|이|가).*(?:말했다|외쳤다|중얼거렸다|속삭였다|대답했다|소리쳤다|웃으며|울며)/,
+  ];
+  
+  for (const pattern of koreanPatterns) {
+    const match = narration.match(pattern);
+    if (match) {
+      return match[1];
+    }
+  }
+  return null;
+};
+
+// V155.0: 화자별 고유 색상 반환
+const getDialogueSpeakerColor = (speakerName: string): string => {
+  if (dialogueSpeakerColorCache[speakerName]) {
+    return dialogueSpeakerColorCache[speakerName];
+  }
+  const color = DIALOGUE_SPEAKER_COLORS[dialogueSpeakerColorIndex % DIALOGUE_SPEAKER_COLORS.length];
+  dialogueSpeakerColorCache[speakerName] = color;
+  dialogueSpeakerColorIndex++;
+  return color;
+};
+
 interface WebNovelContentProps {
   content: string;
   speakerColor: string;
@@ -507,12 +553,42 @@ const WebNovelContent = ({
   }
 
   // 📖 V136.13: 편집 모드 - 각 세그먼트별로 개별 편집 가능
+  // 📖 V155.0: 화자별 대사 색상 차별화 (편집 모드에서도 적용)
   // 대사에는 색상 피커 표시, 지문에는 표시하지 않음
   if (isEditable) {
+    // V155.0: 편집 모드용 화자 정보 + 대사 인덱스 추적
+    let editCurrentSpeaker: string | null = null;
+    let editDialogueIndex = 0;
+    const editSegmentsWithSpeaker = segments.map((segment) => {
+      if (segment.type === 'narration') {
+        const detectedSpeaker = extractSpeakerFromNarration(segment.text);
+        if (detectedSpeaker) {
+          editCurrentSpeaker = detectedSpeaker;
+        }
+        return { ...segment, speaker: null, dialogueIdx: -1 };
+      } else {
+        const thisDialogueIdx = editDialogueIndex;
+        editDialogueIndex++;
+        return { ...segment, speaker: editCurrentSpeaker, dialogueIdx: thisDialogueIdx };
+      }
+    });
+    
     return (
       <div className="space-y-2">
-        {segments.map((segment, idx) => {
+        {editSegmentsWithSpeaker.map((segment, idx) => {
           if (segment.type === 'dialogue') {
+            // V155.0: 화자별 대사 색상 차별화 - 우선순위 시스템 (편집 모드)
+            // 1순위: 사용자가 수동 설정한 speakerColor
+            // 2순위: 화자 감지 성공 시 해당 화자의 고유 색상
+            // 3순위: 화자 감지 실패 시 대사 인덱스 기반 색상 순환
+            let editDialogueColor: string;
+            if (speakerColor && speakerColor !== '#e2e8f0' && speakerColor !== 'rgb(226, 232, 240)') {
+              editDialogueColor = speakerColor;
+            } else if (segment.speaker) {
+              editDialogueColor = getDialogueSpeakerColor(segment.speaker);
+            } else {
+              editDialogueColor = DIALOGUE_SPEAKER_COLORS[segment.dialogueIdx % DIALOGUE_SPEAKER_COLORS.length];
+            }
             // 대사: 색상 피커 + 편집 가능
             return (
               <div key={idx} className="relative group">
@@ -527,7 +603,7 @@ const WebNovelContent = ({
                         onDialogueColorChange?.(color);
                       }}
                       className={`w-4 h-4 rounded-full border-2 transition-all ${
-                        speakerColor === color 
+                        editDialogueColor === color 
                           ? 'border-white scale-110' 
                           : 'border-transparent hover:border-slate-400'
                       }`}
@@ -548,7 +624,7 @@ const WebNovelContent = ({
                     onContentChange?.(newContent);
                   }}
                   className={`${NOVEL_STYLE.webNovelDialogue} ${NOVEL_STYLE.editable}`}
-                  style={{ color: speakerColor }}
+                  style={{ color: editDialogueColor }}
                   data-testid={`editable-dialogue-${messageId}-${idx}`}
                 >
                   {segment.text}
@@ -607,16 +683,54 @@ const WebNovelContent = ({
 
   // 일반 모드 렌더링
   // 📖 V136.14: 지문에도 색상 적용
+  // 📖 V155.0: 화자별 대사 색상 차별화 - 이중 전략
+  // 전략 1: 서술문에서 화자 감지 → 해당 화자 색상 적용
+  // 전략 2: 화자 감지 실패 시 대사 인덱스 기반 색상 순환 (각 대사마다 다른 색상)
   const currentNarrationColor = narrationColor || '#cbd5e1'; // 기본값: slate-300
+  
+  // V155.0: 각 세그먼트에 화자 정보 추가 + 대사 인덱스 추적
+  let currentSpeaker: string | null = null;
+  let dialogueIndex = 0;
+  const segmentsWithSpeaker = segments.map((segment) => {
+    if (segment.type === 'narration') {
+      // 서술문에서 화자 감지
+      const detectedSpeaker = extractSpeakerFromNarration(segment.text);
+      if (detectedSpeaker) {
+        currentSpeaker = detectedSpeaker;
+      }
+      return { ...segment, speaker: null, dialogueIdx: -1 };
+    } else {
+      // 대사: 화자 정보 + 대사 인덱스 할당
+      const thisDialogueIdx = dialogueIndex;
+      dialogueIndex++;
+      return { ...segment, speaker: currentSpeaker, dialogueIdx: thisDialogueIdx };
+    }
+  });
+  
   return (
     <div className="space-y-2">
-      {segments.map((segment, idx) => {
+      {segmentsWithSpeaker.map((segment, idx) => {
         if (segment.type === 'dialogue') {
+          // V155.0: 화자별 대사 색상 차별화 - 우선순위 시스템
+          // 1순위: 사용자가 수동 설정한 speakerColor (편집 모드에서 선택한 색상)
+          // 2순위: 화자 감지 성공 시 해당 화자의 고유 색상
+          // 3순위: 화자 감지 실패 시 대사 인덱스 기반 색상 순환
+          let dialogueColor: string;
+          if (speakerColor && speakerColor !== '#e2e8f0' && speakerColor !== 'rgb(226, 232, 240)') {
+            // 사용자가 수동 설정한 색상 우선 적용
+            dialogueColor = speakerColor;
+          } else if (segment.speaker) {
+            // 화자 감지 성공: 해당 화자의 고유 색상
+            dialogueColor = getDialogueSpeakerColor(segment.speaker);
+          } else {
+            // 화자 감지 실패: 대사 인덱스 기반 색상 순환
+            dialogueColor = DIALOGUE_SPEAKER_COLORS[segment.dialogueIdx % DIALOGUE_SPEAKER_COLORS.length];
+          }
           return (
             <div 
               key={idx} 
               className={NOVEL_STYLE.webNovelDialogue}
-              style={{ color: speakerColor }}
+              style={{ color: dialogueColor }}
             >
               {segment.text}
             </div>
