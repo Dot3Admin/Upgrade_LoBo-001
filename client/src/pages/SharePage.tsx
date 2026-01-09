@@ -217,13 +217,15 @@ export default function SharePage() {
 
   const messages = sharedData?.messages || [];
   
-  // 🎬 V165.2: 웹소설 포맷 여부 감지 (metadata + 백업 감지)
+  // 🎬 V165.4: 웹소설 포맷 여부 감지 (metadata + 백업 감지)
   const isWebNovelFormat = useMemo(() => {
-    // 1. metadata에서 직접 확인 (V165.2에서 추가된 isWebNovel 플래그)
-    if (sharedData?.metadata?.isWebNovel === true) return true;
+    // 1. metadata에서 직접 확인 (V165.4: boolean/string 모두 처리)
+    const isWebNovelFlag = sharedData?.metadata?.isWebNovel;
+    if (isWebNovelFlag === true || isWebNovelFlag === 'true') return true;
     
-    // 2. genre 값 확인 (한글/영문 모두 지원)
-    const genre = sharedData?.metadata?.genre?.toLowerCase();
+    // 2. genre 값 확인 (한글/영문 모두 지원, optional chaining으로 안전하게)
+    const genreRaw = sharedData?.metadata?.genre;
+    const genre = genreRaw ? String(genreRaw).toLowerCase() : '';
     if (genre === 'fanfic' || genre === 'comedy' || 
         genre === '팬픽' || genre === '코미디') {
       return true;
@@ -419,27 +421,51 @@ export default function SharePage() {
                 <div className={NOVEL_STYLE.dividerLine} />
               </div>
               
-              {/* 4. 캐릭터 칩 표시 */}
-              {sharedData?.metadata?.scenarioContext?.characters && 
-               sharedData.metadata.scenarioContext.characters.length > 0 && (
-                <div className="flex flex-wrap justify-center gap-2 mb-4">
-                  {sharedData.metadata.scenarioContext.characters.map((char: string, idx: number) => (
-                    <span 
-                      key={idx}
-                      className="px-3 py-1 text-sm rounded-full border"
-                      style={{ 
-                        color: getSpeakerColor(char),
-                        borderColor: getSpeakerColor(char) + '50',
-                        backgroundColor: getSpeakerColor(char) + '15'
-                      }}
-                    >
-                      {char}
-                    </span>
-                  ))}
-                </div>
-              )}
+              {/* 4. 캐릭터 칩 표시 (V165.5: speakerChips의 기존 색상 보존) */}
+              {(() => {
+                // speakerChips에서 name과 color 추출 (기존 색상 유지)
+                const chips = sharedData?.speakerChips?.map((chip: any) => 
+                  typeof chip === 'string' 
+                    ? { name: chip, color: getSpeakerColor(chip) }
+                    : { name: chip.name, color: chip.color || getSpeakerColor(chip.name) }
+                ) || sharedData?.metadata?.scenarioContext?.characters?.map((name: string) => 
+                  ({ name, color: getSpeakerColor(name) })
+                ) || [];
+                
+                if (chips.length === 0) return null;
+                
+                return (
+                  <div className="flex flex-wrap justify-center gap-2 mb-4">
+                    {chips.map((chip: { name: string; color: string }, idx: number) => (
+                      <span 
+                        key={idx}
+                        className="px-3 py-1 text-sm rounded-full border"
+                        style={{ 
+                          color: chip.color,
+                          borderColor: chip.color + '50',
+                          backgroundColor: chip.color + '15'
+                        }}
+                      >
+                        {chip.name}
+                      </span>
+                    ))}
+                  </div>
+                );
+              })()}
               
-              {/* 5. 제목 표시 (구분선 아래) */}
+              {/* 5. 두 번째 구분선 (칩과 대화 라벨 사이) */}
+              <div className={NOVEL_STYLE.divider}>
+                <div className={NOVEL_STYLE.dividerLine} />
+                <span className={NOVEL_STYLE.dividerStar}>✦</span>
+                <div className={NOVEL_STYLE.dividerLine} />
+              </div>
+              
+              {/* 6. "대화" 라벨 (V165.5: CallNAskUnified와 동일) */}
+              <div className="text-center text-slate-400 text-sm mb-4">
+                대화
+              </div>
+              
+              {/* 7. 제목 표시 (구분선 아래) */}
               {title && (
                 <div className={NOVEL_STYLE.scenarioTitle}>
                   {title}
@@ -460,8 +486,13 @@ export default function SharePage() {
           </div>
         )}
 
-        {/* 📖 V165.1: 전체 메시지 즉시 렌더링 (애니메이션 없음) */}
+        {/* 📖 V165.4: 전체 메시지 즉시 렌더링 (제목 중복 방지) */}
         {messages.map((message, idx) => {
+          // V165.4: 첫 번째 메시지가 제목과 동일하면 건너뛰기 (중복 제거)
+          if (idx === 0 && title && message.content?.trim() === title.trim()) {
+            return null;
+          }
+          
           const speakerName = message.agentName || message.senderName || '발언자';
           const speakerColor = getSpeakerColor(speakerName);
           const isNarration = message.metadata?.type === 'narration' || 
