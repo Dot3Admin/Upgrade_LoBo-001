@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -3399,28 +3400,34 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setSavedFanficsList(getSavedFanfics());
   }, [getSavedFanfics]);
   
-  // 🎬 V160.2: 자동 저장 - watchModeTurns 변경 시 (팬픽/코미디 장르, 최소 3턴 이상)
-  const lastAutoSaveRef = useRef<number>(0);
+  // 🎬 V160.4: 수동 저장 시스템 - 변경 사항 추적
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [showSaveConfirmDialog, setShowSaveConfirmDialog] = useState(false);
+  const lastSavedTurnCountRef = useRef<number>(0);
+  
+  // 변경 사항 감지: watchModeTurns 길이가 변경되면 unsaved로 표시
   useEffect(() => {
-    // 조건: 팬픽/코미디 장르 + 최소 3턴 이상 + 마지막 저장 후 5초 경과
     if (!selectedGenre || !['fanfic', 'comedy'].includes(selectedGenre)) return;
-    if (watchModeTurns.length < 3) return;
+    if (watchModeTurns.length > lastSavedTurnCountRef.current) {
+      setHasUnsavedChanges(true);
+    }
+  }, [watchModeTurns.length, selectedGenre]);
+  
+  // 수동 저장 함수
+  const handleManualSave = useCallback(() => {
+    if (!selectedGenre || watchModeTurns.length < 1) return false;
     
     const now = Date.now();
-    if (now - lastAutoSaveRef.current < 5000) return; // 5초 디바운스
-    
-    // 제목 생성
     const autoTitle = scenarioFields.title || 
-      watchModeTurns[0]?.content.slice(0, 50) || 
-      '자동 저장된 스토리';
+      watchModeTurns[0]?.text?.slice(0, 50) || 
+      '저장된 스토리';
     
-    // 미리보기 텍스트
-    const previewText = watchModeTurns.slice(0, 2).map(t => t.content).join(' ').slice(0, 100);
+    const previewText = watchModeTurns.slice(0, 2).map(t => t.text).join(' ').slice(0, 100);
     
     const fanficToSave: SavedFanfic = {
-      id: editingFanficId || `fanfic_auto_${now}`,
+      id: editingFanficId || `fanfic_${now}`,
       title: autoTitle,
-      turns: watchModeTurns.map(t => ({ speaker: t.speaker, content: t.content })),
+      turns: watchModeTurns.map(t => ({ speaker: t.speakerLabel, content: t.text })),
       previewText,
       characters: characterInputChips,
       genre: selectedGenre,
@@ -3440,13 +3447,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       updatedAt: now,
     };
     
-    saveFanfic(fanficToSave);
-    if (!editingFanficId) {
-      setEditingFanficId(fanficToSave.id);
+    const success = saveFanfic(fanficToSave);
+    if (success) {
+      if (!editingFanficId) {
+        setEditingFanficId(fanficToSave.id);
+      }
+      lastSavedTurnCountRef.current = watchModeTurns.length;
+      setHasUnsavedChanges(false);
+      console.log('[🎬 V160.4] Manual save successful:', fanficToSave.id, 'turns:', watchModeTurns.length);
     }
-    lastAutoSaveRef.current = now;
-    console.log('[🎬 V160.2] Auto-saved fanfic:', fanficToSave.id, 'turns:', watchModeTurns.length);
-  }, [watchModeTurns.length, selectedGenre, scenarioFields, characterInputChips, fanficOptions, scenarioTargetTurns, sceneHistory.length, editingFanficId, saveFanfic, getSavedFanfics]);
+    return success;
+  }, [selectedGenre, watchModeTurns, scenarioFields, characterInputChips, fanficOptions, scenarioTargetTurns, sceneHistory.length, editingFanficId, saveFanfic, getSavedFanfics]);
+  
+  // 홈으로 가기 전 저장 확인
+  const handleGoHomeWithCheck = useCallback(() => {
+    if (hasUnsavedChanges && watchModeTurns.length >= 1 && ['fanfic', 'comedy'].includes(selectedGenre || '')) {
+      setShowSaveConfirmDialog(true);
+    } else {
+      // 저장할 변경 사항 없으면 바로 홈으로
+      handleGoHome();
+    }
+  }, [hasUnsavedChanges, watchModeTurns.length, selectedGenre]);
   
   // 📖 V133.0: 웹소설 전용 UI 플래그 - 시나리오 모드 + CHAT/Watch/Director 뷰에서 활성화
   const isNovelMode = !!selectedGenre && viewMode !== 'HOME';
@@ -4772,7 +4793,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // V160.1: 턴 배열 직접 저장
     const turnsToSave: SavedFanficTurn[] = watchModeTurns.length > 0 
-      ? watchModeTurns.map(t => ({ speaker: t.speaker, content: t.content }))
+      ? watchModeTurns.map(t => ({ speaker: t.speakerLabel, content: t.text }))
       : displayedMessages.map(m => ({ speaker: m.senderName || '화자', content: m.content }));
     
     if (turnsToSave.length === 0) {
@@ -4848,16 +4869,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       title: fanfic.scenarioFields.title,
     });
     
-    // V160.1: 턴 배열 직접 복원 (파싱 불필요)
+    // V160.4: 턴 배열 직접 복원 - WatchModeTurn 타입에 맞게 변환
     const restoredTurns = fanfic.turns && fanfic.turns.length > 0
-      ? fanfic.turns.map(t => ({ speaker: t.speaker, content: t.content }))
+      ? fanfic.turns.map((t, idx) => ({ 
+          turnIndex: idx,
+          speakerId: t.speaker,
+          speakerLabel: t.speaker, 
+          text: t.content 
+        }))
       : []; // 레거시 호환: turns가 없으면 빈 배열
     
     watchTurnsRef.current = restoredTurns;
     setWatchModeTurns(restoredTurns);
     setEditingFanficId(fanfic.id);
     setShowFanficLibrary(false);
-    setViewMode('WATCH');
+    // V160.4: 저장된 콘텐츠 불러오기 시 unsaved 상태 리셋
+    setHasUnsavedChanges(false);
+    lastSavedTurnCountRef.current = restoredTurns.length;
+    setViewMode('CHAT'); // V160.4: WATCH 대신 CHAT 모드로 진입 (WATCH는 enum에 없음)
     
     toast({
       title: "불러오기 완료",
@@ -9884,9 +9913,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </>
               ) : (
                 <>
-                  {/* 🏠 홈 버튼 - V144.0: 수동 홈 이동 시 장르 유지 */}
+                  {/* 🏠 홈 버튼 - V160.4: 저장 확인 다이얼로그 체크 */}
                   <button
-                    onClick={() => handleGoHome({ preserveGenre: true })}
+                    onClick={handleGoHomeWithCheck}
                     disabled={resetChatMutation.isPending || isDirectorMode}
                     className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     data-testid="button-new-chat"
@@ -9898,6 +9927,28 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     )}
                     <span className="hidden sm:inline">{t('home')}</span>
                   </button>
+                  
+                  {/* 🎬 V160.4: 수동 저장 버튼 (팬픽/코미디 + 변경 사항 있을 때) */}
+                  {selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && watchModeTurns.length >= 1 && (
+                    <button
+                      onClick={() => {
+                        const success = handleManualSave();
+                        if (success) {
+                          // 저장 성공 피드백
+                          console.log('[🎬 V160.4] Save button clicked - saved successfully');
+                        }
+                      }}
+                      className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium rounded-lg transition-colors ${
+                        hasUnsavedChanges 
+                          ? 'text-green-400 bg-green-900/30 border border-green-700/50 hover:bg-green-900/50 hover:border-green-600 animate-pulse' 
+                          : 'text-slate-400 bg-slate-800 border border-slate-700 hover:bg-slate-700'
+                      }`}
+                      data-testid="button-manual-save"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span className="hidden sm:inline">{hasUnsavedChanges ? '저장' : '저장됨'}</span>
+                    </button>
+                  )}
                   
                   {/* 🎯 Step 213: 데스크탑 전용 법적 고지 */}
                   <button
@@ -13798,6 +13849,52 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         />
       )}
 
+      {/* 🎬 V160.4: 저장 확인 다이얼로그 */}
+      <AlertDialog open={showSaveConfirmDialog} onOpenChange={setShowSaveConfirmDialog}>
+        <AlertDialogContent className="bg-slate-900 border-slate-700 max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-white flex items-center gap-2">
+              <Save className="w-5 h-5 text-amber-400" />
+              저장하지 않은 변경 사항
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-slate-400">
+              현재 스토리에 저장하지 않은 변경 사항이 있습니다. 홈으로 돌아가기 전에 저장하시겠습니까?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+            <AlertDialogCancel 
+              className="bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700"
+              onClick={() => setShowSaveConfirmDialog(false)}
+            >
+              취소
+            </AlertDialogCancel>
+            <Button
+              variant="outline"
+              className="border-slate-600 text-slate-300 hover:bg-slate-800"
+              onClick={() => {
+                setShowSaveConfirmDialog(false);
+                setHasUnsavedChanges(false);
+                lastSavedTurnCountRef.current = 0;
+                handleGoHome({ preserveGenre: true });
+              }}
+            >
+              저장 안 함
+            </Button>
+            <Button
+              className="bg-green-600 hover:bg-green-500 text-white"
+              onClick={() => {
+                handleManualSave();
+                setShowSaveConfirmDialog(false);
+                handleGoHome({ preserveGenre: true });
+              }}
+            >
+              <Save className="w-4 h-4 mr-2" />
+              저장 후 홈으로
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {/* 🎬 V160.3: 팬픽 보관함 Bottom Sheet - max-height 66vh, slide-up 애니메이션 */}
       <Drawer open={showFanficLibrary} onOpenChange={setShowFanficLibrary}>
         <DrawerContent 
@@ -13822,7 +13919,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               <div className="flex flex-col items-center justify-center py-12 text-slate-500">
                 <Heart className="w-12 h-12 mb-4 opacity-50" />
                 <p className="font-medium">보관함이 비어있습니다</p>
-                <p className="text-xs mt-2 text-center">스토리를 생성하면 자동으로 저장됩니다</p>
+                <p className="text-xs mt-2 text-center">스토리 생성 후 저장 버튼을 눌러 저장하세요</p>
               </div>
             ) : (
               savedFanficsList.map((fanfic) => (
