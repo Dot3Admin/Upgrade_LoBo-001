@@ -3109,6 +3109,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     fanficOptions?: FanficOptions; // 🎬 V161.0: Scene별 창작 옵션 저장
   }>>([]); // Scene 히스토리
   
+  // 🎬 V162.8: Scene Break 마커 (watchModeTurns 인덱스 기준)
+  // 각 값은 해당 Scene이 끝나는 watchModeTurns 인덱스 (exclusive end)
+  // 예: [10, 25] → Scene 1: turns 0-9, Scene 2: turns 10-24, Scene 3: turns 25+
+  const [sceneBreakMarkers, setSceneBreakMarkers] = useState<number[]>([]);
+  
   // 🎬 V117.0: Scene Focus & Navigation
   const [focusedSceneIndex, setFocusedSceneIndex] = useState<number | null>(null); // 포커스된 Scene 인덱스 (null = 새 Scene 모드)
   const [directorsNoteMode, setDirectorsNoteMode] = useState<'new' | 'edit'>('new'); // Director's Note 모드
@@ -3383,6 +3388,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     totalTurns: number; // V160.2: 실제 생성된 턴 수
     sceneCount: number; // V160.2: 씬 수
     sceneHistory?: SavedSceneEntry[]; // V160.6: 전체 씬 히스토리 저장 (optional for legacy)
+    // 🎬 V162.12: scene break 위치 저장 (watchModeTurns 인덱스 기준)
+    sceneBreakMarkers?: number[];
     // 🎬 V160.10: 화자별 색상 매핑 저장 - 원래 생성 시 색상 복원용
     speakerColors?: Record<string, { primary: string; light: string; border: string }>;
     createdAt: number;
@@ -3577,6 +3584,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       totalTurns: turnsToSave.length,
       sceneCount: sceneHistory.length || 1,
       sceneHistory: savedSceneHistory, // V160.6: 전체 씬 히스토리 저장
+      sceneBreakMarkers: [...sceneBreakMarkers], // 🎬 V162.12: scene break 위치 저장
       speakerColors: speakerColorsToSave, // 🎬 V160.10: 화자별 색상 매핑 저장
       createdAt: editingFanficId ? getSavedFanfics().find(f => f.id === editingFanficId)?.createdAt || now : now,
       updatedAt: now,
@@ -3593,7 +3601,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       console.log('[🎬 V160.4] Manual save successful:', fanficToSave.id, 'turns:', turnsToSave.length);
     }
     return success;
-  }, [selectedGenre, watchModeTurns, displayedMessages, scenarioFields, characterInputChips, fanficOptions, scenarioTargetTurns, sceneHistory.length, editingFanficId, saveFanfic, getSavedFanfics]);
+  }, [selectedGenre, watchModeTurns, displayedMessages, scenarioFields, characterInputChips, fanficOptions, scenarioTargetTurns, sceneHistory.length, editingFanficId, saveFanfic, getSavedFanfics, sceneBreakMarkers]);
   
   // 홈으로 가기 전 저장 확인
   const handleGoHomeWithCheck = useCallback(() => {
@@ -3640,12 +3648,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [selectedGenre, displayedMessages.length, sceneHistory.length, scenarioFields, characterInputChips, fanficOptions]);
   
-  // 🎬 V119.0: 현재/재생성 중 Scene의 messageEndIndex 실시간 동기화
+  // 🎬 V119.0: 재생성 중 Scene의 messageEndIndex 실시간 동기화 (재생성 전용)
+  // 🎬 V162.9: 일반 Scene endIndex 동기화는 V162.9 effect로 이동
   useEffect(() => {
-    if (sceneHistory.length === 0 || !selectedGenre) return;
+    // V162.9로 이동된 일반 동기화는 건너뜀 - 재생성 중일 때만 실행
+    if (sceneHistory.length === 0 || !selectedGenre || regeneratingSceneIndex === null) return;
     
-    // 재생성 중이면 해당 Scene, 아니면 마지막 Scene 업데이트
-    const targetSceneIdx = regeneratingSceneIndex !== null ? regeneratingSceneIndex : sceneHistory.length - 1;
+    const targetSceneIdx = regeneratingSceneIndex;
     const targetScene = sceneHistory[targetSceneIdx];
     
     if (!targetScene) return;
@@ -3663,9 +3672,71 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         };
         return updated;
       });
-      console.log(`[🎬 V119.0] Scene ${targetScene.sceneNumber} messageEndIndex synced: ${newEndIndex}${regeneratingSceneIndex !== null ? ' (regenerating)' : ''}`);
+      console.log(`[🎬 V119.0] Scene ${targetScene.sceneNumber} messageEndIndex synced: ${newEndIndex} (regenerating)`);
     }
   }, [displayedMessages.length, selectedGenre, regeneratingSceneIndex]);
+  
+  // 🎬 V162.9: sceneBreakMarkers 기반 sceneHistory 완전 파생
+  // Scene 추가 + 마지막 Scene의 endIndex 실시간 업데이트
+  useEffect(() => {
+    if (!selectedGenre || sceneHistory.length === 0) return;
+    
+    // 필요한 Scene 수 계산
+    const requiredSceneCount = sceneBreakMarkers.length + 1;
+    const currentTurnCount = watchModeTurns.length;
+    
+    // Case 1: Scene 추가 필요
+    if (sceneHistory.length < requiredSceneCount) {
+      const newScenes: typeof sceneHistory = [];
+      
+      for (let i = sceneHistory.length; i < requiredSceneCount; i++) {
+        const sceneNumber = i + 1;
+        const startIndex = i === 0 ? 0 : sceneBreakMarkers[i - 1];
+        const endIndex = i < sceneBreakMarkers.length ? sceneBreakMarkers[i] : currentTurnCount;
+        
+        newScenes.push({
+          id: `scene_${Date.now()}_${sceneNumber}`,
+          sceneNumber,
+          summary: '',
+          keyConflict: '',
+          characterRelations: '',
+          cliffhanger: '',
+          settings: {
+            time: scenarioFields.time || '',
+            location: scenarioFields.location || '',
+            worldview: scenarioFields.worldview || '',
+            plot: scenarioFields.plot || '',
+            coreSituation: scenarioFields.coreSituation || ''
+          },
+          characters: [...characterInputChips],
+          messageStartIndex: startIndex,
+          messageEndIndex: endIndex,
+          genre: selectedGenre,
+          fanficOptions: { ...fanficOptions }
+        });
+      }
+      
+      if (newScenes.length > 0) {
+        setSceneHistory(prev => [...prev, ...newScenes]);
+        console.log(`[🎬 V162.9] Added ${newScenes.length} scene(s) from break markers`);
+      }
+      return; // 추가 후 다음 렌더에서 endIndex 업데이트됨
+    }
+    
+    // Case 2: 마지막 Scene의 endIndex 실시간 업데이트 (턴 스트리밍 중)
+    const lastScene = sceneHistory[sceneHistory.length - 1];
+    if (lastScene && lastScene.messageEndIndex !== currentTurnCount && currentTurnCount > 0) {
+      setSceneHistory(prev => {
+        const updated = [...prev];
+        updated[updated.length - 1] = {
+          ...updated[updated.length - 1],
+          messageEndIndex: currentTurnCount
+        };
+        return updated;
+      });
+      console.log(`[🎬 V162.9] Scene ${lastScene.sceneNumber} endIndex synced: ${currentTurnCount}`);
+    }
+  }, [sceneBreakMarkers, selectedGenre, sceneHistory.length, scenarioFields, characterInputChips, fanficOptions, watchModeTurns.length]);
   
   // 🆕 Step 113: NEW 뱃지 5초 후 자동 숨김
   useEffect(() => {
@@ -4292,10 +4363,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           reactions: null
         };
         
+        // 🎬 V162.8: Scene break 마커 기록 (순수 파생 접근법)
+        const newSceneNumber = currentSceneNumber + 1;
+        const currentTurnCount = watchModeTurns.length;
+        
         setDisplayedMessages(prev => [...prev, sceneBreakMessage]);
-        setCurrentSceneNumber(prev => prev + 1);
+        setCurrentSceneNumber(newSceneNumber);
         setTurnsInCurrentScene(0);
-        // 🎬 V161.9: Scene 전환 팝업 관련 코드 삭제됨
+        
+        // Scene break 마커 추가 (현재 턴 수를 Scene 1의 종료 지점으로 기록)
+        setSceneBreakMarkers(prev => [...prev, currentTurnCount]);
+        console.log(`[🎬 V162.8] Scene break marker added at turn ${currentTurnCount}`);
       }
     } else {
       // Case B: 설정 유지 → 대화 이어가기
@@ -4336,7 +4414,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }, [
     characterInputChips, directorsNoteFields, lastScenarioSettingsHash, getSettingsHash,
     displayedMessages.length, currentSceneNumber, groupChatId, 
-    directorsNoteMode, focusedSceneIndex, sceneHistory, toast
+    directorsNoteMode, focusedSceneIndex, sceneHistory, toast,
+    scenarioFields, selectedGenre, fanficOptions // 🎬 V162.4: Scene 엔트리 생성에 필요
     // Note: submitQuestion is intentionally omitted - defined later in component
   ]);
   
@@ -5185,13 +5264,54 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     } as Message));
     setDisplayedMessages(restoredMessages);
     
-    // 🎬 V160.6: sceneHistory 복원 - 저장된 sceneHistory가 있으면 사용, 없으면 fallback
+    // 🎬 V162.14: sceneHistory + sceneBreakMarkers 복원 (backward compatibility 포함)
     if (fanfic.sceneHistory && fanfic.sceneHistory.length > 0) {
-      // 저장된 sceneHistory 직접 복원
-      setSceneHistory(fanfic.sceneHistory);
-      // 🎬 V160.9: currentSceneNumber도 복원 (마지막 scene 번호로 설정)
-      const lastSceneNumber = fanfic.sceneHistory[fanfic.sceneHistory.length - 1].sceneNumber;
+      const actualTurnCount = restoredTurns.length;
+      const sceneCount = fanfic.sceneHistory.length;
+      
+      // sceneBreakMarkers 복원 또는 파생
+      let loadedMarkers: number[];
+      
+      if (fanfic.sceneBreakMarkers && fanfic.sceneBreakMarkers.length > 0) {
+        // 저장된 마커 사용 (유효한 값만)
+        loadedMarkers = fanfic.sceneBreakMarkers.filter(m => m <= actualTurnCount);
+      } else if (sceneCount > 1) {
+        // 🎬 V162.14: 레거시 backward compatibility
+        // 저장된 sceneHistory에서 마커 파생 (각 Scene의 messageEndIndex, 마지막 제외)
+        // 인덱스가 turnCount를 초과하면 조정
+        loadedMarkers = fanfic.sceneHistory
+          .slice(0, -1)
+          .map((scene, idx) => {
+            // 각 scene break마다 1씩 오프셋 보정 (scene break 메시지 제외)
+            const rawEnd = scene.messageEndIndex;
+            const correctedEnd = Math.max(0, rawEnd - (idx + 1));
+            return Math.min(correctedEnd, actualTurnCount);
+          });
+        console.log(`[🎬 V162.14] Legacy migration: derived markers from sceneHistory`);
+      } else {
+        // 단일 Scene - 마커 없음
+        loadedMarkers = [];
+      }
+      
+      // sceneHistory 재구축 (마커 기반 정확한 인덱스)
+      const rebuiltHistory = fanfic.sceneHistory.map((scene, idx) => {
+        const startIndex = idx === 0 ? 0 : (loadedMarkers[idx - 1] || 0);
+        const endIndex = idx < loadedMarkers.length 
+          ? loadedMarkers[idx] 
+          : actualTurnCount;
+        
+        return {
+          ...scene,
+          messageStartIndex: Math.min(startIndex, actualTurnCount),
+          messageEndIndex: Math.min(endIndex, actualTurnCount)
+        };
+      });
+      
+      setSceneHistory(rebuiltHistory);
+      const lastSceneNumber = rebuiltHistory[rebuiltHistory.length - 1].sceneNumber;
       setCurrentSceneNumber(lastSceneNumber);
+      setSceneBreakMarkers(loadedMarkers);
+      console.log(`[🎬 V162.14] Loaded: turns=${actualTurnCount}, scenes=${sceneCount}, markers=${JSON.stringify(loadedMarkers)}`);
     } else {
       // 레거시 호환: sceneHistory가 없으면 단일 Scene 1 생성
       const scene1Entry = {
@@ -5213,6 +5333,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         messageEndIndex: restoredTurns.length
       };
       setSceneHistory([scene1Entry]);
+      setCurrentSceneNumber(1);
+      // 🎬 V162.8: 단일 Scene이면 break marker 없음
+      setSceneBreakMarkers([]);
     }
     
     setEditingFanficId(fanfic.id);
