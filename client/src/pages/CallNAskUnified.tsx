@@ -3325,6 +3325,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     speaker: string;
     content: string;
   }
+  interface SavedSceneEntry {
+    id: string;
+    sceneNumber: number;
+    summary: string;
+    keyConflict: string;
+    characterRelations: string;
+    cliffhanger: string;
+    settings: {
+      time: string;
+      location: string;
+      worldview: string;
+      plot: string;
+      coreSituation: string;
+    };
+    characters: string[];
+    messageStartIndex: number;
+    messageEndIndex: number;
+  }
   interface SavedFanfic {
     id: string;
     title: string;
@@ -3344,6 +3362,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     targetTurns: number;
     totalTurns: number; // V160.2: 실제 생성된 턴 수
     sceneCount: number; // V160.2: 씬 수
+    sceneHistory?: SavedSceneEntry[]; // V160.6: 전체 씬 히스토리 저장 (optional for legacy)
     createdAt: number;
     updatedAt: number;
   }
@@ -3432,6 +3451,46 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     const previewText = turnsToSave.slice(0, 2).map(t => t.content).join(' ').slice(0, 100);
     
+    // V160.6: sceneHistory를 SavedSceneEntry[] 형식으로 변환하여 저장
+    // 원본 인덱스 값 유지 (기본값 사용 시에만 turnsToSave.length 사용)
+    const savedSceneHistory: SavedSceneEntry[] = sceneHistory.length > 0 
+      ? sceneHistory.map(s => ({
+          id: s.id,
+          sceneNumber: s.sceneNumber,
+          summary: s.summary || '',
+          keyConflict: s.keyConflict || '',
+          characterRelations: s.characterRelations || '',
+          cliffhanger: s.cliffhanger || '',
+          settings: {
+            time: s.settings?.time || '',
+            location: s.settings?.location || '',
+            worldview: s.settings?.worldview || '',
+            plot: s.settings?.plot || '',
+            coreSituation: s.settings?.coreSituation || '',
+          },
+          characters: [...(s.characters || [])],
+          messageStartIndex: s.messageStartIndex ?? 0,
+          messageEndIndex: s.messageEndIndex ?? turnsToSave.length, // undefined일 때만 기본값
+        }))
+      : [{
+          id: `scene_${now}_1`,
+          sceneNumber: 1,
+          summary: '',
+          keyConflict: '',
+          characterRelations: '',
+          cliffhanger: '',
+          settings: {
+            time: scenarioFields.time || '',
+            location: scenarioFields.location || '',
+            worldview: scenarioFields.worldview || '',
+            plot: scenarioFields.plot || '',
+            coreSituation: scenarioFields.coreSituation || '',
+          },
+          characters: [...characterInputChips],
+          messageStartIndex: 0,
+          messageEndIndex: turnsToSave.length,
+        }];
+    
     const fanficToSave: SavedFanfic = {
       id: editingFanficId || `fanfic_${now}`,
       title: autoTitle,
@@ -3451,6 +3510,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       targetTurns: scenarioTargetTurns,
       totalTurns: turnsToSave.length,
       sceneCount: sceneHistory.length || 1,
+      sceneHistory: savedSceneHistory, // V160.6: 전체 씬 히스토리 저장
       createdAt: editingFanficId ? getSavedFanfics().find(f => f.id === editingFanficId)?.createdAt || now : now,
       updatedAt: now,
     };
@@ -4824,6 +4884,47 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       '제목 없음';
     
     const now = Date.now();
+    
+    // V160.6: sceneHistory를 SavedSceneEntry[] 형식으로 변환하여 저장
+    // 원본 인덱스 값 유지 (기본값 사용 시에만 turnsToSave.length 사용)
+    const savedSceneHistory: SavedSceneEntry[] = sceneHistory.length > 0 
+      ? sceneHistory.map(s => ({
+          id: s.id,
+          sceneNumber: s.sceneNumber,
+          summary: s.summary || '',
+          keyConflict: s.keyConflict || '',
+          characterRelations: s.characterRelations || '',
+          cliffhanger: s.cliffhanger || '',
+          settings: {
+            time: s.settings?.time || '',
+            location: s.settings?.location || '',
+            worldview: s.settings?.worldview || '',
+            plot: s.settings?.plot || '',
+            coreSituation: s.settings?.coreSituation || '',
+          },
+          characters: [...(s.characters || [])],
+          messageStartIndex: s.messageStartIndex ?? 0,
+          messageEndIndex: s.messageEndIndex ?? turnsToSave.length, // undefined일 때만 기본값
+        }))
+      : [{
+          id: `scene_${now}_1`,
+          sceneNumber: 1,
+          summary: '',
+          keyConflict: '',
+          characterRelations: '',
+          cliffhanger: '',
+          settings: {
+            time: scenarioFields.time || '',
+            location: scenarioFields.location || '',
+            worldview: scenarioFields.worldview || '',
+            plot: scenarioFields.plot || '',
+            coreSituation: scenarioFields.coreSituation || '',
+          },
+          characters: [...characterInputChips],
+          messageStartIndex: 0,
+          messageEndIndex: turnsToSave.length,
+        }];
+    
     const newFanfic: SavedFanfic = {
       id: editingFanficId || `fanfic_${now}`,
       title: autoTitle,
@@ -4843,6 +4944,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       targetTurns: scenarioTargetTurns,
       totalTurns: turnsToSave.length, // V160.2: 실제 턴 수
       sceneCount: sceneHistory.length || 1, // V160.2: 씬 수
+      sceneHistory: savedSceneHistory, // V160.6: 전체 씬 히스토리 저장
       createdAt: editingFanficId ? getSavedFanfics().find(f => f.id === editingFanficId)?.createdAt || now : now,
       updatedAt: now,
     };
@@ -4892,6 +4994,48 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     watchTurnsRef.current = restoredTurns;
     setWatchModeTurns(restoredTurns);
+    
+    // 🎬 V160.5: displayedMessages 복원 - Scene 1 박스 표시를 위해 필요
+    // turns를 Message 형식으로 변환하여 displayedMessages에 설정
+    const restoredMessages = fanfic.turns && fanfic.turns.length > 0
+      ? fanfic.turns.map((t, idx) => ({
+          id: -(idx + 2000), // 임시 음수 ID
+          content: t.content,
+          senderId: -(idx + 2000), // 임시 음수 senderId
+          senderName: t.speaker,
+          createdAt: new Date(fanfic.updatedAt || Date.now()).toISOString(), // V160.6: string 타입으로 변환
+          groupChatId: groupChatIdRef.current || 0,
+        } as Message))
+      : [];
+    setDisplayedMessages(restoredMessages);
+    
+    // 🎬 V160.6: sceneHistory 복원 - 저장된 sceneHistory가 있으면 사용, 없으면 fallback
+    if (fanfic.sceneHistory && fanfic.sceneHistory.length > 0) {
+      // 저장된 sceneHistory 직접 복원
+      setSceneHistory(fanfic.sceneHistory);
+    } else {
+      // 레거시 호환: sceneHistory가 없으면 단일 Scene 1 생성
+      const scene1Entry = {
+        id: `scene_${Date.now()}_1`,
+        sceneNumber: 1,
+        summary: '',
+        keyConflict: '',
+        characterRelations: '',
+        cliffhanger: '',
+        settings: {
+          time: fanfic.scenarioFields.time || '',
+          location: fanfic.scenarioFields.location || '',
+          worldview: fanfic.scenarioFields.worldview || '',
+          plot: fanfic.scenarioFields.plot || '',
+          coreSituation: fanfic.scenarioFields.coreSituation || ''
+        },
+        characters: [...fanfic.characters],
+        messageStartIndex: 0,
+        messageEndIndex: restoredTurns.length
+      };
+      setSceneHistory([scene1Entry]);
+    }
+    
     setEditingFanficId(fanfic.id);
     setShowFanficLibrary(false);
     // V160.4: 저장된 콘텐츠 불러오기 시 unsaved 상태 리셋
@@ -4903,7 +5047,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       title: "불러오기 완료",
       description: `"${fanfic.title}" 불러왔습니다. 편집 버튼을 눌러 수정하세요.`,
     });
-    console.log('[🎬 V160.0] Loaded fanfic:', fanfic.id, 'turns:', restoredTurns.length);
+    console.log('[🎬 V160.5] Loaded fanfic:', fanfic.id, 'turns:', restoredTurns.length, 'messages:', restoredMessages.length);
   }, [toast]);
   
   // 🎬 V160.0: 팬픽 삭제 핸들러
