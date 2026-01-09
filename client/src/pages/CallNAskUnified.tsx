@@ -5131,14 +5131,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }> = {};
     
     // V160.4: 턴 배열 직접 복원 - WatchModeTurn 타입에 맞게 변환
-    // 🎬 V160.13: 저장된 색상이 있으면 항상 directorEditedMessages에 복원 (일관된 렌더링 보장)
+    // 🎬 V160.15: 항상 directorEditedMessages에 색상 복원 (레거시 팬픽 호환)
+    // - 저장된 textColor가 있으면 사용
+    // - 없으면 방금 복원된 scenarioPastelColorCache에서 조회
     const restoredTurns = fanfic.turns && fanfic.turns.length > 0
       ? fanfic.turns.map((t, idx) => {
-          // 🎬 V160.13: 저장된 색상이 있으면 directorEditedMessages에 복원 (항상 - textColor 유무 확인)
           const watchMessageId = -(idx + 1000);
-          if (t.textColor || t.narrationColor || t.position) {
+          // 🎬 V160.15: 저장된 textColor 우선, 없으면 캐시에서 조회 (레거시 호환)
+          const cachedColor = scenarioPastelColorCache[t.speaker]?.primary;
+          const resolvedTextColor = t.textColor || cachedColor;
+          // 항상 색상을 directorEditedMessages에 채움 (렌더링 일관성 보장)
+          if (resolvedTextColor || t.narrationColor || t.position) {
             restoredDirectorEdits[watchMessageId] = {
-              textColor: t.textColor,
+              textColor: resolvedTextColor,
               narrationColor: t.narrationColor,
               position: t.position,
             };
