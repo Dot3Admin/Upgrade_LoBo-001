@@ -10761,7 +10761,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             )}
             
             {/* 📖 V133.0: 시나리오 모드 Initial Stage Direction (Scene 1 + TIME/LOCATION) */}
-            {selectedGenre && displayedMessages.length > 0 && (() => {
+            {/* V160.8: watchModeTurns 또는 displayedMessages 중 하나라도 있으면 Scene 박스 표시 */}
+            {selectedGenre && (displayedMessages.length > 0 || watchModeTurns.length > 0) && (() => {
               const scene1 = sceneHistory[0];
               const time = scene1?.settings?.time || scenarioFields.time || '';
               const location = scene1?.settings?.location || scenarioFields.location || '';
@@ -10832,7 +10833,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             {/* 🎯 Step 208-INLINE: 인라인 Reply 블록은 타겟 메시지 바로 다음에 렌더링됨 (아래 참조) */}
             {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
             {/* 🔧 대화 전체에서 모든 검색 소스 수집 (AI 추론 배지용) */}
-            {(() => {
+            {/* V160.8: watchModeTurns가 있으면 해당 렌더링 사용, displayedMessages 렌더링 건너뜀 */}
+            {watchModeTurns.length === 0 && (() => {
               // 모든 메시지에서 sources를 추출하여 병합 (URL 기준 중복 제거)
               const rawSources: SourceChunk[] = displayedMessages.flatMap((msg) => {
                 const msgSources = msg.sources;
