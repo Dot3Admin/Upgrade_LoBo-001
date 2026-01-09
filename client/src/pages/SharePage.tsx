@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Home, Share2, Check, ExternalLink } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useEffect } from "react";
 
 interface SharedMessage {
   id: number;
@@ -29,9 +29,9 @@ interface SnapshotData {
   createdAt?: string;
 }
 
-// 📖 V165.1: CallNAskUnified와 동일한 NOVEL_STYLE 적용
+// 📖 V165.3: CallNAskUnified와 동일한 NOVEL_STYLE 적용 (flex 컨테이너로 스크롤 지원)
 const NOVEL_STYLE = {
-  wrapper: 'bg-[#0a1929] min-h-screen',
+  wrapper: 'bg-[#0a1929] min-h-screen flex flex-col',
   container: 'max-w-3xl mx-auto px-6 sm:px-10 py-5',
   sceneHeader: 'text-center mb-6',
   sceneTitle: 'text-lg font-bold text-slate-100 tracking-widest mb-4',
@@ -258,6 +258,19 @@ export default function SharePage() {
     return false;
   }, [sharedData?.metadata, messages]);
 
+  // 🎬 V165.3: 스크롤 복원 - CallNAskUnified의 overflow:hidden이 남아있을 수 있으므로 복원
+  useEffect(() => {
+    // 페이지 마운트 시 스크롤 복원
+    document.body.style.overflow = 'auto';
+    document.documentElement.style.overflow = 'auto';
+    
+    return () => {
+      // 언마운트 시에도 복원 (다른 페이지로 이동 시)
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    };
+  }, []);
+
   const handleStartNew = () => {
     window.location.href = '/callnask';
   };
@@ -363,76 +376,77 @@ export default function SharePage() {
         </div>
       </div>
 
-      {/* 메인 콘텐츠 */}
-      <div className={NOVEL_STYLE.container}>
-        {/* 🎬 V165.2: Scene 헤더 (웹소설 포맷인 경우만) - scenarioContext 메타데이터 포함 */}
-        {isWebNovelFormat && (
-          <div className={NOVEL_STYLE.sceneHeader}>
-            <div className={NOVEL_STYLE.sceneTitle}>
-              SCENE 1
+      {/* 🎬 V165.3: 메인 콘텐츠 - overflow-y-auto로 스크롤 가능하게 */}
+      <div className="flex-1 overflow-y-auto">
+        <div className={NOVEL_STYLE.container}>
+          {/* 🎬 V165.3: Scene 헤더 (웹소설 포맷인 경우만) - CallNAskUnified와 동일한 구조 */}
+          {isWebNovelFormat && (
+            <div className={NOVEL_STYLE.sceneHeader}>
+              {/* 1. SCENE 타이틀 */}
+              <div className={NOVEL_STYLE.sceneTitle}>
+                SCENE 1
+              </div>
+              
+              {/* 2. scenarioContext 메타데이터 박스 ([TIME]/[LOCATION]/worldview) */}
+              {(sharedData?.metadata?.scenarioContext?.time || 
+                sharedData?.metadata?.scenarioContext?.location || 
+                sharedData?.metadata?.scenarioContext?.worldview) && (
+                <div className={NOVEL_STYLE.sceneMeta}>
+                  {sharedData?.metadata?.scenarioContext?.time && (
+                    <div className={NOVEL_STYLE.sceneMetaText}>
+                      <span className={NOVEL_STYLE.sceneMetaTag}>[TIME]</span>{' '}
+                      {sharedData.metadata.scenarioContext.time}
+                    </div>
+                  )}
+                  {sharedData?.metadata?.scenarioContext?.location && (
+                    <div className={NOVEL_STYLE.sceneMetaText}>
+                      <span className={NOVEL_STYLE.sceneMetaTag}>[LOCATION]</span>{' '}
+                      {sharedData.metadata.scenarioContext.location}
+                    </div>
+                  )}
+                  {sharedData?.metadata?.scenarioContext?.worldview && (
+                    <div className={NOVEL_STYLE.sceneMetaSummary}>
+                      {sharedData.metadata.scenarioContext.worldview}
+                    </div>
+                  )}
+                </div>
+              )}
+              
+              {/* 3. 첫 번째 구분선 */}
+              <div className={NOVEL_STYLE.divider}>
+                <div className={NOVEL_STYLE.dividerLine} />
+                <span className={NOVEL_STYLE.dividerStar}>✦</span>
+                <div className={NOVEL_STYLE.dividerLine} />
+              </div>
+              
+              {/* 4. 캐릭터 칩 표시 */}
+              {sharedData?.metadata?.scenarioContext?.characters && 
+               sharedData.metadata.scenarioContext.characters.length > 0 && (
+                <div className="flex flex-wrap justify-center gap-2 mb-4">
+                  {sharedData.metadata.scenarioContext.characters.map((char: string, idx: number) => (
+                    <span 
+                      key={idx}
+                      className="px-3 py-1 text-sm rounded-full border"
+                      style={{ 
+                        color: getSpeakerColor(char),
+                        borderColor: getSpeakerColor(char) + '50',
+                        backgroundColor: getSpeakerColor(char) + '15'
+                      }}
+                    >
+                      {char}
+                    </span>
+                  ))}
+                </div>
+              )}
+              
+              {/* 5. 제목 표시 (구분선 아래) */}
+              {title && (
+                <div className={NOVEL_STYLE.scenarioTitle}>
+                  {title}
+                </div>
+              )}
             </div>
-            
-            {/* scenarioContext 메타데이터 표시 */}
-            {(sharedData?.metadata?.scenarioContext || title) && (
-              <div className={NOVEL_STYLE.sceneMeta}>
-                {sharedData?.metadata?.scenarioContext?.time && (
-                  <div className={NOVEL_STYLE.sceneMetaText}>
-                    <span className={NOVEL_STYLE.sceneMetaTag}>[TIME]</span>{' '}
-                    {sharedData.metadata.scenarioContext.time}
-                  </div>
-                )}
-                {sharedData?.metadata?.scenarioContext?.location && (
-                  <div className={NOVEL_STYLE.sceneMetaText}>
-                    <span className={NOVEL_STYLE.sceneMetaTag}>[LOCATION]</span>{' '}
-                    {sharedData.metadata.scenarioContext.location}
-                  </div>
-                )}
-                {sharedData?.metadata?.scenarioContext?.worldview && (
-                  <div className={`${NOVEL_STYLE.sceneMetaSummary} mt-2`}>
-                    {sharedData.metadata.scenarioContext.worldview}
-                  </div>
-                )}
-                {/* 제목이 있으면 표시 */}
-                {title && !sharedData?.metadata?.scenarioContext && (
-                  <div className={NOVEL_STYLE.sceneMetaText}>{title}</div>
-                )}
-              </div>
-            )}
-            
-            {/* 캐릭터 칩 표시 */}
-            {sharedData?.metadata?.scenarioContext?.characters && 
-             sharedData.metadata.scenarioContext.characters.length > 0 && (
-              <div className="flex flex-wrap justify-center gap-2 mt-4 mb-4">
-                {sharedData.metadata.scenarioContext.characters.map((char: string, idx: number) => (
-                  <span 
-                    key={idx}
-                    className="px-3 py-1 text-sm rounded-full border"
-                    style={{ 
-                      color: getSpeakerColor(char),
-                      borderColor: getSpeakerColor(char) + '50',
-                      backgroundColor: getSpeakerColor(char) + '15'
-                    }}
-                  >
-                    {char}
-                  </span>
-                ))}
-              </div>
-            )}
-            
-            {/* 제목 (캐릭터가 없을 때) */}
-            {title && (
-              <div className={NOVEL_STYLE.scenarioTitle}>
-                {title}
-              </div>
-            )}
-            
-            <div className={NOVEL_STYLE.divider}>
-              <div className={NOVEL_STYLE.dividerLine} />
-              <span className={NOVEL_STYLE.dividerStar}>✦</span>
-              <div className={NOVEL_STYLE.dividerLine} />
-            </div>
-          </div>
-        )}
+          )}
         
         {/* 일반 대화 제목 (웹소설이 아닌 경우) */}
         {!isWebNovelFormat && title && (
@@ -568,8 +582,9 @@ export default function SharePage() {
           );
         })}
         
-        {/* 하단 여백 */}
-        <div className="h-20" />
+          {/* 하단 여백 */}
+          <div className="h-20" />
+        </div>
       </div>
     </div>
   );
