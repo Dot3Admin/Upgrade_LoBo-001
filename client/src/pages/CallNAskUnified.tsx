@@ -1228,26 +1228,19 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
     };
   }, [fullCatalog, sourcesList]);
 
-  // 🎬 V128.0: 시나리오 모드에서 지문(괄호) 스타일링 - 불투명도 낮추기
-  const processContentForStageDirections = (text: string): string => {
-    if (!hideReactionsAndCitations) return text;
-    // 괄호로 감싼 지문을 span으로 래핑하여 스타일링
-    return text.replace(/(\([^)]+\))/g, '<span class="stage-direction">$1</span>');
-  };
-
-  const processedContent = hideReactionsAndCitations 
-    ? processContentForStageDirections(content) 
-    : content;
+  // 🎬 V155.0: 시나리오 모드에서 괄호 지문도 일반 텍스트와 동일하게 표시 (별도 스타일링 제거)
+  // 이전: 괄호를 opacity-60, italic, 0.9em으로 처리
+  // 현재: 모든 텍스트 동일한 스타일로 출력
 
   return (
-    <div className={`prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit ${hideReactionsAndCitations ? '[&_.stage-direction]:opacity-60 [&_.stage-direction]:text-[0.9em] [&_.stage-direction]:italic' : ''}`}>
+    <div className={`prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit`}>
       {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
       <ReactMarkdown 
         remarkPlugins={[remarkGfm]} 
         components={hideReactionsAndCitations ? {} : citationComponents as any}
         allowedElements={hideReactionsAndCitations ? undefined : undefined}
       >
-        {processedContent}
+        {content}
       </ReactMarkdown>
       
       {/* 🎬 V128.0: 시나리오 모드에서는 citation/reaction/divider 완전 숨김 */}
