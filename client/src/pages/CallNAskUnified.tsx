@@ -11618,6 +11618,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       
                       // 📖 V131.0: 시나리오 모드 - 웹소설 스타일 렌더링
                       // 말풍선, 아바타, 하트 아이콘 제거, 대사 형식으로 변환
+                      // 🎬 V160.16: isWebNovelFormat일 때는 모든 콘텐츠를 WebNovelContent로 통일 (스타일 일관성)
                       if (selectedGenre) {
                         // 📖 V136.0: fanfic/comedy 장르는 웹소설 포맷 (화자 라벨 숨김 + 지문/대사 분리)
                         // 📖 V136.10: metadata.webNovelFormat 플래그로 편집 후에도 웹소설 렌더링 유지
@@ -11625,6 +11626,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           || (message.metadata as any)?.webNovelFormat === true;
                         
                         // 📖 V131.1: 확장된 지문/내레이션 감지 패턴
+                        // 🎬 V160.16: isWebNovelFormat이 아닌 시나리오 모드에서만 사용 (debate/documentary)
                         const narrationPatterns = [
                           /^\(/, // (지문)
                           /^\*/, // *액션*
@@ -11641,8 +11643,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             className={NOVEL_STYLE.container}
                             data-testid={`novel-message-${message.id}`}
                           >
-                            {isNarration ? (
-                              // 지문/내레이션 스타일
+                            {/* 🎬 V160.16: isWebNovelFormat(fanfic/comedy)일 때는 모든 콘텐츠를 WebNovelContent로 렌더링 */}
+                            {isNarration && !isWebNovelFormat ? (
+                              // 지문/내레이션 스타일 (debate/documentary 등 비-웹소설 시나리오용)
                               <div className={NOVEL_STYLE.narration}>
                                 {isDirectorMode ? (
                                   <div
@@ -12625,8 +12628,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   
                   // 📖 V131.0: Watch Mode + 시나리오 모드 - 웹소설 스타일 렌더링
                   // 📖 V136.1: isWebNovelFormat (fanfic/comedy)도 웹소설 스타일 렌더링 활성화
+                  // 🎬 V160.16: isWebNovelFormat일 때는 모든 콘텐츠를 WebNovelContent로 통일 (스타일 일관성)
                   if ((isScenarioMode && selectedGenre) || isWebNovelFormat) {
                     // 📖 V131.1: 확장된 지문/내레이션 감지 패턴 (메인 렌더링과 동일)
+                    // 🎬 V160.16: isWebNovelFormat이 아닌 시나리오 모드에서만 사용 (debate/documentary)
                     const narrationPatterns = [
                       /^\(/, /^\*/,
                       /^\[장면/, /^\[지문/, /^\[시간\]/, /^\[장소\]/, /^\[배경\]/, /^\[분위기\]/, /^\[상황\]/,
@@ -12647,8 +12652,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         className={NOVEL_STYLE.container}
                         data-testid={`watch-novel-${idx}`}
                       >
-                        {isNarrationContent ? (
-                          // 지문/내레이션 스타일
+                        {/* 🎬 V160.16: isWebNovelFormat(fanfic/comedy)일 때는 모든 콘텐츠를 WebNovelContent로 렌더링 */}
+                        {/* WebNovelContent가 내부적으로 지문/대사를 분리하므로 외부 분기 불필요 */}
+                        {isNarrationContent && !isWebNovelFormat ? (
+                          // 지문/내레이션 스타일 (debate/documentary 등 비-웹소설 시나리오용)
                           <div className={NOVEL_STYLE.narration}>
                             {isDirectorMode ? (
                               <div
