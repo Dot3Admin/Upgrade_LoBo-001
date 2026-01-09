@@ -4329,9 +4329,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   };
   
-  // 🏠 Step 123: 홈으로 돌아가기 핸들러 - 즉시 모든 상태 초기화
-  const handleGoHome = () => {
-    console.log('[🏠 Step 123] handleGoHome called - switching to HOME mode');
+  // 🏠 Step 123 + V144.0: 홈으로 돌아가기 핸들러 - 즉시 모든 상태 초기화
+  // V144.0: preserveGenre 매개변수 추가 - 수동 홈 이동 시에만 장르 유지
+  const handleGoHome = (options?: { preserveGenre?: boolean }) => {
+    const { preserveGenre = false } = options || {};
+    console.log(`[🏠 Step 123+V144.0] handleGoHome called - switching to HOME mode (preserveGenre=${preserveGenre})`);
     // 0. 🔐 V60.6: Watch Mode 정리 + 서버 취소 (대화방 격리 강화)
     // 이전 groupChatId 저장 후 서버에 취소 요청
     const oldGroupChatId = groupChatIdRef.current;
@@ -4345,13 +4347,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setWatchModeScript(null);
     setCurrentTurnIndex(0);
     
-    // 🎬 V126.1: 시나리오 설정 완전 리셋 (홈/뒤로가기 시)
+    // 🎬 V126.1 + V144.0: 시나리오 설정 리셋
     setCharacterInputChips([]);
-    setSelectedGenre(null);
+    // V144.0: preserveGenre가 true일 때만 장르 유지 (수동 홈 이동)
+    // 자동 리셋(409 복구 등)에서는 장르도 초기화
+    if (!preserveGenre) {
+      setSelectedGenre(null);
+    }
     setMessageInput('');
     setScenarioFields({ time: '', location: '', worldview: '', plot: '', coreSituation: '' });
     setScenarioTargetTurns(12);
-    console.log('[🏠 V126.1] Scenario settings reset - characters, genre, input, fields, turns');
+    setFanficOptions({}); // V144.0: fanfic 옵션은 항상 리셋
+    console.log(`[🏠 V126.1+V144.0] Scenario settings reset - characters, input, fields, turns, fanficOptions (genre preserved=${preserveGenre})`);
     
     // 1. 즉시 화면 전환 (가장 먼저!)
     setViewMode('HOME');
@@ -9433,9 +9440,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </>
               ) : (
                 <>
-                  {/* 🏠 홈 버튼 */}
+                  {/* 🏠 홈 버튼 - V144.0: 수동 홈 이동 시 장르 유지 */}
                   <button
-                    onClick={handleGoHome}
+                    onClick={() => handleGoHome({ preserveGenre: true })}
                     disabled={resetChatMutation.isPending || isDirectorMode}
                     className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     data-testid="button-new-chat"
