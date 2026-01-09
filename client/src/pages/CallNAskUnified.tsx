@@ -10571,7 +10571,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             metadata: { 
                               directorMode: isDirectorMode,
                               watchMode: !!watchModeScript,
-                              createdAt: new Date().toISOString()
+                              createdAt: new Date().toISOString(),
+                              // 🎬 V165.2: 웹소설 포맷 감지를 위한 장르 및 시나리오 컨텍스트 추가
+                              genre: selectedGenre || undefined,
+                              isWebNovel: !!selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre),
+                              scenarioContext: selectedGenre ? {
+                                time: scenarioFields.time,
+                                location: scenarioFields.location,
+                                worldview: scenarioFields.worldview,
+                                plot: scenarioFields.plot,
+                                characters: characterInputChips,
+                                fanficOptions: fanficOptions,
+                              } : undefined,
                             },
                             createdBy: guestToken || 'anonymous',
                           }),

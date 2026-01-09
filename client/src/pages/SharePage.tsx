@@ -217,13 +217,46 @@ export default function SharePage() {
 
   const messages = sharedData?.messages || [];
   
-  // V165.1: 웹소설 포맷 여부 감지 (metadata에서 확인)
+  // 🎬 V165.2: 웹소설 포맷 여부 감지 (metadata + 백업 감지)
   const isWebNovelFormat = useMemo(() => {
-    if (!sharedData?.metadata) return false;
-    return sharedData.metadata.genre === '팬픽' || 
-           sharedData.metadata.genre === '코미디' ||
-           sharedData.metadata.isWebNovel === true;
-  }, [sharedData?.metadata]);
+    // 1. metadata에서 직접 확인 (V165.2에서 추가된 isWebNovel 플래그)
+    if (sharedData?.metadata?.isWebNovel === true) return true;
+    
+    // 2. genre 값 확인 (한글/영문 모두 지원)
+    const genre = sharedData?.metadata?.genre?.toLowerCase();
+    if (genre === 'fanfic' || genre === 'comedy' || 
+        genre === '팬픽' || genre === '코미디') {
+      return true;
+    }
+    
+    // 3. 백업 감지: 메시지 콘텐츠 패턴 분석 (기존 공유에도 적용)
+    // - 대사 패턴 (따옴표, 「」)과 지문이 혼합된 형식
+    // - [TIME], [LOCATION] 등의 메타데이터 태그
+    if (messages.length > 0) {
+      const hasWebNovelPatterns = messages.some(msg => {
+        const content = msg.content || '';
+        // 따옴표로 감싼 대사 패턴
+        const hasDialogueQuotes = /[""].*[""]|「.*」/.test(content);
+        // 서술문 패턴 (한국어 서술체)
+        const hasNarration = /[가-힣]+(은|는|이|가|을|를)/.test(content) && 
+                            /[.다했였겠]\.?\s*$/.test(content);
+        // 시나리오 메타데이터 태그
+        const hasSceneTags = /\[TIME\]|\[LOCATION\]|\[SCENE\]/.test(content);
+        
+        return (hasDialogueQuotes && hasNarration) || hasSceneTags;
+      });
+      
+      // 최소 3개 이상의 메시지가 웹소설 패턴을 가지면 웹소설로 간주
+      const patternMatchCount = messages.filter(msg => {
+        const content = msg.content || '';
+        return /[""].*[""]|「.*」/.test(content) || /\[TIME\]|\[LOCATION\]/.test(content);
+      }).length;
+      
+      if (patternMatchCount >= 3 || hasWebNovelPatterns) return true;
+    }
+    
+    return false;
+  }, [sharedData?.metadata, messages]);
 
   const handleStartNew = () => {
     window.location.href = '/callnask';
@@ -332,16 +365,64 @@ export default function SharePage() {
 
       {/* 메인 콘텐츠 */}
       <div className={NOVEL_STYLE.container}>
-        {/* Scene 헤더 (웹소설 포맷인 경우만) */}
+        {/* 🎬 V165.2: Scene 헤더 (웹소설 포맷인 경우만) - scenarioContext 메타데이터 포함 */}
         {isWebNovelFormat && (
           <div className={NOVEL_STYLE.sceneHeader}>
             <div className={NOVEL_STYLE.sceneTitle}>
               SCENE 1
             </div>
             
-            {title && (
+            {/* scenarioContext 메타데이터 표시 */}
+            {(sharedData?.metadata?.scenarioContext || title) && (
               <div className={NOVEL_STYLE.sceneMeta}>
-                <div className={NOVEL_STYLE.sceneMetaText}>{title}</div>
+                {sharedData?.metadata?.scenarioContext?.time && (
+                  <div className={NOVEL_STYLE.sceneMetaText}>
+                    <span className={NOVEL_STYLE.sceneMetaTag}>[TIME]</span>{' '}
+                    {sharedData.metadata.scenarioContext.time}
+                  </div>
+                )}
+                {sharedData?.metadata?.scenarioContext?.location && (
+                  <div className={NOVEL_STYLE.sceneMetaText}>
+                    <span className={NOVEL_STYLE.sceneMetaTag}>[LOCATION]</span>{' '}
+                    {sharedData.metadata.scenarioContext.location}
+                  </div>
+                )}
+                {sharedData?.metadata?.scenarioContext?.worldview && (
+                  <div className={`${NOVEL_STYLE.sceneMetaSummary} mt-2`}>
+                    {sharedData.metadata.scenarioContext.worldview}
+                  </div>
+                )}
+                {/* 제목이 있으면 표시 */}
+                {title && !sharedData?.metadata?.scenarioContext && (
+                  <div className={NOVEL_STYLE.sceneMetaText}>{title}</div>
+                )}
+              </div>
+            )}
+            
+            {/* 캐릭터 칩 표시 */}
+            {sharedData?.metadata?.scenarioContext?.characters && 
+             sharedData.metadata.scenarioContext.characters.length > 0 && (
+              <div className="flex flex-wrap justify-center gap-2 mt-4 mb-4">
+                {sharedData.metadata.scenarioContext.characters.map((char: string, idx: number) => (
+                  <span 
+                    key={idx}
+                    className="px-3 py-1 text-sm rounded-full border"
+                    style={{ 
+                      color: getSpeakerColor(char),
+                      borderColor: getSpeakerColor(char) + '50',
+                      backgroundColor: getSpeakerColor(char) + '15'
+                    }}
+                  >
+                    {char}
+                  </span>
+                ))}
+              </div>
+            )}
+            
+            {/* 제목 (캐릭터가 없을 때) */}
+            {title && (
+              <div className={NOVEL_STYLE.scenarioTitle}>
+                {title}
               </div>
             )}
             
