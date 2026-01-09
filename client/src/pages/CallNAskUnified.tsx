@@ -3093,7 +3093,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const SCENE_TURN_THRESHOLD = 12; // Scene 종료 기준 턴 수 (10-15턴 중간값)
   const [currentSceneNumber, setCurrentSceneNumber] = useState(1); // 현재 Scene 번호
   const [turnsInCurrentScene, setTurnsInCurrentScene] = useState(0); // 현재 Scene의 턴 수
-  const [showSceneTransition, setShowSceneTransition] = useState(false); // Scene 전환 UI 표시
+  // 🎬 V161.9: showSceneTransition 삭제됨 - Scene 전환 팝업 기능 제거
   const [sceneHistory, setSceneHistory] = useState<Array<{
     id: string; // 🎬 V117.0: 고유 Scene ID
     sceneNumber: number;
@@ -3123,8 +3123,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     cliffhanger: string;
   } | null>(null); // 생성 중인 Scene 요약 (전체 구조)
   const [isGeneratingSceneSummary, setIsGeneratingSceneSummary] = useState(false);
-  // 🎬 V161.8: 이미 전환 팝업을 표시한 Scene 번호 추적 (무한 재열림 방지)
-  const lastTransitionShownForSceneRef = useRef<number | null>(null);
+  // 🎬 V161.9: lastTransitionShownForSceneRef 삭제됨 - Scene 전환 팝업 기능 제거
   
   // 🎯 Step 58: 첫 질문 (후속 질문 맥락 유지용) - V108.0 Scene API에서 사용
   const [originalTopic, setOriginalTopic] = useState<string | null>(null);
@@ -3859,26 +3858,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     });
   }, [viewMode, displayedMessages, perspectivesByMessage, provokerQueue, provokerIndex]);
   
-  // 🎬 V108.0 + V119.0: Scene Turn Detection - 메시지 인덱스 기반 Scene 전환 감지
+  // 🎬 V108.0 + V119.0: Scene Turn Detection - 턴 수 업데이트만 (팝업 제거됨 V161.9)
   useEffect(() => {
     if (viewMode !== 'CHAT') return;
-    
-    // 🎬 V119.0: 재생성 중에는 전환 감지 스킵
     if (regeneratingSceneIndex !== null) return;
     
-    // 🎬 V160.9: 팬픽 불러오기된 콘텐츠에 대해서는 Scene 전환 트리거 스킵
-    // 로드된 메시지 수보다 현재 메시지 수가 커야 새로 생성된 콘텐츠로 판단
-    if (loadedDisplayedMessagesLengthRef.current > 0 && displayedMessages.length <= loadedDisplayedMessagesLengthRef.current) {
-      // 아직 로드된 콘텐츠만 있음 - scene 전환 트리거하지 않음
-      return;
-    }
-    // 로드된 콘텐츠를 초과하면 ref 클리어 (이후 정상 동작)
-    if (loadedDisplayedMessagesLengthRef.current > 0 && displayedMessages.length > loadedDisplayedMessagesLengthRef.current) {
-      console.log('[🎬 V160.9] New content detected after load, clearing loadedLength ref');
-      loadedDisplayedMessagesLengthRef.current = 0;
-    }
-    
-    // 🎬 V119.0: currentSceneNumber로 해당 Scene 찾기 (마지막 Scene이 아닐 수 있음)
+    // 🎬 V119.0: currentSceneNumber로 해당 Scene 찾기
     const activeSceneIdx = sceneHistory.findIndex(s => s.sceneNumber === currentSceneNumber);
     const activeScene = activeSceneIdx >= 0 ? sceneHistory[activeSceneIdx] : null;
     const currentSceneStartIdx = activeScene ? activeScene.messageStartIndex : 0;
@@ -3889,18 +3874,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     const turnsThisScene = aiMessagesInScene.length;
     
     setTurnsInCurrentScene(turnsThisScene);
-    
-    // 🎬 V161.8: Scene 전환 트리거 - 같은 Scene에 대해 한 번만 팝업 표시
-    // lastTransitionShownForSceneRef가 현재 Scene 번호와 같으면 이미 팝업을 표시했으므로 스킵
-    const alreadyShownForThisScene = lastTransitionShownForSceneRef.current === currentSceneNumber;
-    
-    // Scene 전환 트리거: threshold 도달 + 아직 전환 UI 미표시 + 요약 생성 중 아님 + 이미 표시 안함
-    if (turnsThisScene >= SCENE_TURN_THRESHOLD && !showSceneTransition && !isGeneratingSceneSummary && !isWaitingForResponse && !alreadyShownForThisScene) {
-      console.log(`[🎬 V108.0] Scene ${currentSceneNumber} reached ${turnsThisScene} turns - triggering transition`);
-      lastTransitionShownForSceneRef.current = currentSceneNumber; // 🎬 V161.8: 이 Scene에 대해 팝업 표시됨 기록
-      handleSceneComplete();
-    }
-  }, [displayedMessages.length, viewMode, showSceneTransition, isGeneratingSceneSummary, isWaitingForResponse, regeneratingSceneIndex, currentSceneNumber, sceneHistory]);
+    // 🎬 V161.9: Scene 전환 팝업 제거됨 - 사용자 요청에 의해 자동 팝업 기능 삭제
+  }, [displayedMessages.length, viewMode, regeneratingSceneIndex, currentSceneNumber, sceneHistory]);
 
   // 🎬 V119.0: 재생성 완료 시 후속 메시지 재첨부 및 Scene 복원
   useEffect(() => {
@@ -3959,71 +3934,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
   }, [isWaitingForResponse, regeneratingSceneIndex, displayedMessages.length]);
   
-  // 🎬 V108.0: Scene 완료 처리 - Cliffhanger + Summary 생성
-  const handleSceneComplete = useCallback(async () => {
-    if (isGeneratingSceneSummary) return;
-    
-    setIsGeneratingSceneSummary(true);
-    
-    try {
-      // 🎬 V119.0: 현재 Scene의 메시지들 수집 (마지막 Scene의 startIndex 사용)
-      const currentScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-      const startIdx = currentScene ? currentScene.messageStartIndex : 0;
-      const sceneMessages = displayedMessages.slice(startIdx);
-      
-      // Scene 요약 API 호출
-      const response = await fetch('/api/scene/summarize', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(guestToken ? { 'Authorization': `Bearer ${guestToken}` } : {})
-        },
-        body: JSON.stringify({
-          sceneNumber: currentSceneNumber,
-          messages: sceneMessages.map(m => ({
-            speaker: m.agentName || 'Unknown',
-            content: m.content?.slice(0, 500)
-          })),
-          currentSettings: scenarioFields,
-          genre: selectedGenre,
-          topic: originalTopic || ''
-        })
-      });
-      
-      if (response.ok) {
-        const summaryData = await response.json();
-        // 전체 구조를 저장 (summary, keyConflict, characterRelations, cliffhanger)
-        setPendingSceneSummary({
-          summary: summaryData.summary || '',
-          keyConflict: summaryData.keyConflict || '',
-          characterRelations: summaryData.characterRelations || '',
-          cliffhanger: summaryData.cliffhanger || '이야기는 계속됩니다...'
-        });
-        setShowSceneTransition(true);
-        console.log(`[🎬 V108.0] Scene ${currentSceneNumber} summary generated:`, summaryData);
-      } else {
-        // Fallback
-        setPendingSceneSummary({
-          summary: `Scene ${currentSceneNumber} 완료`,
-          keyConflict: '갈등이 고조되는 중',
-          characterRelations: '인물들 사이의 긴장감이 느껴진다',
-          cliffhanger: '긴장감 속에서 이야기는 새로운 국면으로 접어든다...'
-        });
-        setShowSceneTransition(true);
-      }
-    } catch (error) {
-      console.error('[🎬 V108.0] Scene summary error:', error);
-      setPendingSceneSummary({
-        summary: `Scene ${currentSceneNumber} 완료`,
-        keyConflict: '',
-        characterRelations: '',
-        cliffhanger: '이야기는 계속됩니다...'
-      });
-      setShowSceneTransition(true);
-    } finally {
-      setIsGeneratingSceneSummary(false);
-    }
-  }, [currentSceneNumber, displayedMessages, sceneHistory, scenarioFields, selectedGenre, originalTopic, guestToken, isGeneratingSceneSummary]);
+  // 🎬 V161.9: handleSceneComplete 삭제됨 - Scene 전환 팝업 기능 제거
   
   // 🎬 V108.0: 다음 Scene 시작 (Infinite Append) + Context Carry-over
   const handleStartNextScene = useCallback(async () => {
@@ -4102,10 +4013,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 다음 Scene으로 전환
     setCurrentSceneNumber(prev => prev + 1);
     setTurnsInCurrentScene(0);
-    setShowSceneTransition(false);
     setPendingSceneSummary(null);
-    // 🎬 V161.8: 새 Scene 시작 시 ref 초기화 (다음 Scene 팝업 표시 가능하도록)
-    lastTransitionShownForSceneRef.current = null;
+    // 🎬 V161.9: Scene 전환 팝업 관련 코드 삭제됨
     
     console.log(`[🎬 V108.0] Starting Scene ${currentSceneNumber + 1}`);
   }, [currentSceneNumber, sceneHistory, scenarioFields, displayedMessages.length, pendingSceneSummary, guestToken]);
@@ -4378,8 +4287,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         setDisplayedMessages(prev => [...prev, sceneBreakMessage]);
         setCurrentSceneNumber(prev => prev + 1);
         setTurnsInCurrentScene(0);
-        // 🎬 V161.8: 새 Scene 시작 시 ref 초기화 (다음 Scene 팝업 표시 가능하도록)
-        lastTransitionShownForSceneRef.current = null;
+        // 🎬 V161.9: Scene 전환 팝업 관련 코드 삭제됨
       }
     } else {
       // Case B: 설정 유지 → 대화 이어가기
@@ -5305,8 +5213,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setHasUnsavedChanges(false);
     lastSavedContentCountRef.current = restoredTurns.length;
     setViewMode('CHAT'); // V160.4: WATCH 대신 CHAT 모드로 진입 (WATCH는 enum에 없음)
-    // V160.7: Scene 전환 UI 숨김 - 불러오기 시 모달이 자동 표시되지 않도록
-    setShowSceneTransition(false);
+    // 🎬 V161.9: Scene 전환 팝업 관련 코드 삭제됨
     setPendingSceneSummary(null);
     setIsGeneratingSceneSummary(false);
     
@@ -13343,98 +13250,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           
           {/* 🎯 V55.2: 스피커 칩 가로 스크롤 리스트 완전 제거됨 - 하단 관점목록 버튼으로 대체 */}
 
-          {/* 🎬 V108.0: Scene Transition UI - Cliffhanger + Setting Pivot */}
-          {showSceneTransition && (
-            <div className="mx-3 mb-4 bg-gradient-to-br from-slate-800 via-purple-900/30 to-slate-800 border border-purple-500/40 rounded-2xl p-4 shadow-xl animate-in fade-in slide-in-from-bottom-4 duration-500">
-              {/* Scene 완료 헤더 */}
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl">🎬</span>
-                  <span className="text-sm font-bold text-purple-300">Scene {currentSceneNumber} 완료</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-400">
-                    {turnsInCurrentScene} turns
-                  </span>
-                  {/* V160.7: 닫기 버튼 추가 */}
-                  <button
-                    onClick={() => setShowSceneTransition(false)}
-                    className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-700 rounded-full transition-colors"
-                    data-testid="button-close-scene-transition"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-              
-              {/* Cliffhanger */}
-              <div className="bg-black/30 rounded-xl p-3 mb-4 border border-slate-700">
-                <p className="text-white italic text-sm leading-relaxed">
-                  "{pendingSceneSummary?.cliffhanger || '이야기는 계속됩니다...'}"
-                </p>
-                {pendingSceneSummary?.keyConflict && (
-                  <p className="text-xs text-slate-400 mt-2">
-                    <span className="text-amber-400">핵심 갈등:</span> {pendingSceneSummary.keyConflict}
-                  </p>
-                )}
-              </div>
-              
-              {/* Setting Pivot - TIME/LOCATION/PLOT 수정 가능 */}
-              <div className="space-y-2 mb-4">
-                <div className="flex items-center gap-2 text-xs text-slate-400 mb-2">
-                  <RefreshCw className="w-3 h-3" />
-                  <span>다음 Scene 설정 변경 (선택사항)</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    value={scenarioFields.time}
-                    onChange={(e) => setScenarioFields(prev => ({ ...prev, time: e.target.value }))}
-                    placeholder="🕐 시간"
-                    className="w-full px-3 py-2 bg-slate-800/80 border border-slate-600 rounded-lg text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
-                    data-testid="input-scene-pivot-time"
-                  />
-                  <input
-                    type="text"
-                    value={scenarioFields.location}
-                    onChange={(e) => setScenarioFields(prev => ({ ...prev, location: e.target.value }))}
-                    placeholder="📍 장소"
-                    className="w-full px-3 py-2 bg-slate-800/80 border border-slate-600 rounded-lg text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
-                    data-testid="input-scene-pivot-location"
-                  />
-                </div>
-                <input
-                  type="text"
-                  value={scenarioFields.plot}
-                  onChange={(e) => setScenarioFields(prev => ({ ...prev, plot: e.target.value }))}
-                  placeholder="📖 새로운 플롯 방향"
-                  className="w-full px-3 py-2 bg-slate-800/80 border border-slate-600 rounded-lg text-xs text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
-                  data-testid="input-scene-pivot-plot"
-                />
-              </div>
-              
-              {/* 다음 Scene 시작 버튼 */}
-              <button
-                onClick={handleStartNextScene}
-                className="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold rounded-xl transition-all shadow-lg hover:shadow-purple-500/30 flex items-center justify-center gap-2"
-                data-testid="button-start-next-scene"
-              >
-                <Play className="w-4 h-4" />
-                Scene {currentSceneNumber + 1} 시작하기
-              </button>
-            </div>
-          )}
+          {/* 🎬 V161.9: Scene 전환 팝업 완전 삭제됨 - 사용자 요청에 의해 기능 제거 */}
           
-          {/* 🎬 V108.0: Scene 진행 표시 (상단 인디케이터) */}
-          {viewMode === 'CHAT' && currentSceneNumber > 0 && !showSceneTransition && displayedMessages.length > 0 && (
+          {/* 🎬 V108.0: Scene 진행 표시 (상단 인디케이터) - 간소화 */}
+          {viewMode === 'CHAT' && currentSceneNumber > 0 && displayedMessages.length > 0 && selectedGenre && (
             <div className="flex justify-center mb-2">
               <div className="flex items-center gap-2 px-3 py-1 bg-slate-800/60 border border-slate-700 rounded-full text-xs">
                 <span className="text-purple-400 font-medium">Scene {currentSceneNumber}</span>
                 <div className="w-px h-3 bg-slate-600" />
-                <span className="text-slate-400">{turnsInCurrentScene}/{selectedGenre ? scenarioTargetTurns : SCENE_TURN_THRESHOLD} turns</span>
-                {turnsInCurrentScene >= SCENE_TURN_THRESHOLD - 2 && !isGeneratingSceneSummary && (
-                  <span className="text-amber-400 animate-pulse">곧 전환</span>
-                )}
+                <span className="text-slate-400">{turnsInCurrentScene} turns</span>
               </div>
             </div>
           )}
