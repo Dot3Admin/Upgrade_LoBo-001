@@ -1854,6 +1854,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }>>([]);
   // 🎬 V132.6: watchModeTurns ref - Director Mode 저장/취소 시 사용
   const watchTurnsRef = useRef<typeof watchModeTurns>([]);
+  // 🎬 V160.9: 팬픽 불러오기 후 Scene 전환 트리거 방지용 ref
+  const skipSceneTransitionTriggerRef = useRef<boolean>(false);
   // 🎬 V132.6: watchTurnsRef와 watchModeTurns 동기화
   useEffect(() => {
     watchTurnsRef.current = watchModeTurns;
@@ -3803,6 +3805,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     // 🎬 V119.0: 재생성 중에는 전환 감지 스킵
     if (regeneratingSceneIndex !== null) return;
     
+    // 🎬 V160.9: 팬픽 불러오기 직후에는 Scene 전환 트리거 스킵
+    if (skipSceneTransitionTriggerRef.current) {
+      console.log('[🎬 V160.9] Scene transition trigger skipped (fanfic load)');
+      skipSceneTransitionTriggerRef.current = false;
+      return;
+    }
+    
     // 🎬 V119.0: currentSceneNumber로 해당 Scene 찾기 (마지막 Scene이 아닐 수 있음)
     const activeSceneIdx = sceneHistory.findIndex(s => s.sceneNumber === currentSceneNumber);
     const activeScene = activeSceneIdx >= 0 ? sceneHistory[activeSceneIdx] : null;
@@ -4995,19 +5004,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     watchTurnsRef.current = restoredTurns;
     setWatchModeTurns(restoredTurns);
     
-    // 🎬 V160.5: displayedMessages 복원 - Scene 1 박스 표시를 위해 필요
-    // turns를 Message 형식으로 변환하여 displayedMessages에 설정
-    const restoredMessages = fanfic.turns && fanfic.turns.length > 0
-      ? fanfic.turns.map((t, idx) => ({
-          id: -(idx + 2000), // 임시 음수 ID
-          content: t.content,
-          senderId: -(idx + 2000), // 임시 음수 senderId
-          senderName: t.speaker,
-          createdAt: new Date(fanfic.updatedAt || Date.now()).toISOString(), // V160.6: string 타입으로 변환
-          groupChatId: groupChatIdRef.current || 0,
-        } as Message))
-      : [];
-    setDisplayedMessages(restoredMessages);
+    // 🎬 V160.9: displayedMessages는 비워서 watchModeTurns 렌더링만 사용
+    // Scene 1 박스 조건이 watchModeTurns.length > 0도 체크하므로 displayedMessages 불필요
+    // 이렇게 해야 마크다운 형식("**토론자**") 대신 웹소설 형식으로 렌더링됨
+    setDisplayedMessages([]);
     
     // 🎬 V160.6: sceneHistory 복원 - 저장된 sceneHistory가 있으면 사용, 없으면 fallback
     if (fanfic.sceneHistory && fanfic.sceneHistory.length > 0) {
@@ -5047,11 +5047,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setPendingSceneSummary(null);
     setIsGeneratingSceneSummary(false);
     
+    // 🎬 V160.9: 불러오기 후 Scene 전환 트리거 방지
+    skipSceneTransitionTriggerRef.current = true;
+    
     toast({
       title: "불러오기 완료",
       description: `"${fanfic.title}" 불러왔습니다. 편집 버튼을 눌러 수정하세요.`,
     });
-    console.log('[🎬 V160.5] Loaded fanfic:', fanfic.id, 'turns:', restoredTurns.length, 'messages:', restoredMessages.length);
+    console.log('[🎬 V160.9] Loaded fanfic:', fanfic.id, 'turns:', restoredTurns.length, 'skipSceneTransition:', skipSceneTransitionTriggerRef.current);
   }, [toast]);
   
   // 🎬 V160.0: 팬픽 삭제 핸들러
