@@ -9930,8 +9930,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <span className="hidden sm:inline">{t('home')}</span>
                   </button>
                   
-                  {/* 🎬 V160.4: 수동 저장 버튼 (팬픽/코미디 + 변경 사항 있을 때) */}
-                  {selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && watchModeTurns.length >= 1 && (
+                  {/* 🎬 V160.4: 수동 저장 버튼 (팬픽/코미디 + 콘텐츠 있을 때) */}
+                  {selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && (watchModeTurns.length >= 1 || displayedMessages.length >= 1) && (
                     <button
                       onClick={() => {
                         const success = handleManualSave();
