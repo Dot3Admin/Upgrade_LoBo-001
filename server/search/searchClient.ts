@@ -5206,6 +5206,8 @@ export interface DebateScenario {
   isSimulation?: boolean;
   // 🎯 V10.7: 실제 발언자 목록 (cast 중 isActive=true인 인물들)
   activeSpeakers?: string[];
+  // 🎯 V149.0: 미완성 소환 플래그 (80% 하한 미달 시 true)
+  isIncomplete?: boolean;
 }
 
 // 기존 호환성을 위한 별칭
@@ -10038,15 +10040,20 @@ ${isSummonScenario ? `
     console.log(`[📊 V60.1] prompt_preview: { searchContext_injected: ${searchContextIndex !== -1}, position: ${searchContextIndex}, groundingHeader_injected: ${groundingHeaderIndex !== -1}, position: ${groundingHeaderIndex} }`);
     console.log(`═══════════════════════════════════════════════════════════════════\n`);
     
-    // 🔴 V54.0 + V131.0: 스마트 재시도 로직 - 사용자 지정 턴 수 적용
+    // 🔴 V54.0 + V131.0 + V149.0: 스마트 재시도 로직 - 80% 검증 완화
     const MAX_TURN_RETRIES = 3;
     const MIN_TURNS = targetTurnCount; // 🎬 V131.0: 사용자 지정 턴 수 우선 적용
+    const RELAXED_MIN_TURNS = Math.ceil(MIN_TURNS * 0.8); // 🎯 V149.0: 80% 하한선
     let turnRetryCount = 0;
     let validResponseText: string | null = null;
     let validRawTurns: string[] = [];
+    let bestResponseText: string | null = null; // 🎯 V149.0: 최장 결과물 보관
+    let bestRawTurns: string[] = []; // 🎯 V149.0: 최장 턴 보관
+    let isIncomplete = false; // 🎯 V149.0: 미완성 플래그
     
     if (isSummonScenario) {
       console.log(`[🎬 V131.0] MIN_TURNS=${MIN_TURNS} (사용자 지정: ${options?.forceMaxTurns || '기본값'})`);
+      console.log(`[🎯 V149.0] RELAXED_MIN_TURNS=${RELAXED_MIN_TURNS} (80% 하한선)`);
     }
     
     while (turnRetryCount < MAX_TURN_RETRIES) {
@@ -10125,23 +10132,43 @@ Previous response FAILED turn count validation!
       
       // 턴 수 체크
       const rawTurns = dialoguePart.split('|||').map((t: string) => t.trim()).filter((t: string) => t.length > 0);
-      console.log(`[📝 V54.0] 턴 파싱 결과: ${rawTurns.length}개 (최소 ${MIN_TURNS}개 필요)`);
+      console.log(`[📝 V54.0] 턴 파싱 결과: ${rawTurns.length}개 (최소 ${MIN_TURNS}개 필요, 80% 하한: ${RELAXED_MIN_TURNS}개)`);
       
-      if (rawTurns.length >= MIN_TURNS) {
+      // 🎯 V149.0: 최장 결과물 보관
+      if (rawTurns.length > bestRawTurns.length) {
+        bestResponseText = responseText;
+        bestRawTurns = rawTurns;
+        console.log(`[📦 V149.0] 최장 결과물 갱신: ${rawTurns.length}턴`);
+      }
+      
+      // 🎯 V149.0: 80% 이상이면 성공 (완벽하지 않아도 통과)
+      if (rawTurns.length >= RELAXED_MIN_TURNS) {
         validResponseText = responseText;
         validRawTurns = rawTurns;
-        console.log(`[✅ V54.0] 턴 검증 성공! ${rawTurns.length}턴 (시도 ${turnRetryCount})`);
+        if (rawTurns.length >= MIN_TURNS) {
+          console.log(`[✅ V54.0] 턴 검증 완벽! ${rawTurns.length}턴 (시도 ${turnRetryCount})`);
+        } else {
+          console.log(`[✅ V149.0] 턴 검증 성공 (80% 기준)! ${rawTurns.length}/${MIN_TURNS}턴 (시도 ${turnRetryCount})`);
+        }
         break;
       } else {
-        console.log(`[⚠️ V54.0] 턴 부족 (${rawTurns.length}/${MIN_TURNS}) - 재시도 ${turnRetryCount}/${MAX_TURN_RETRIES}`);
+        console.log(`[⚠️ V54.0] 턴 부족 (${rawTurns.length}/${RELAXED_MIN_TURNS} 80% 하한) - 재시도 ${turnRetryCount}/${MAX_TURN_RETRIES}`);
         validRawTurns = rawTurns; // 다음 시도의 경고 문구용
       }
     }
     
-    // 🔴 V54.0: 모든 재시도 소진 후에도 4턴 미달이면 에러
-    if (!validResponseText || validRawTurns.length < MIN_TURNS) {
-      console.log(`[❌ V54.0] 모든 재시도 소진! 최종 턴 수: ${validRawTurns.length}/${MIN_TURNS}`);
-      throw new Error(`V54.0_TURN_VALIDATION_FAILED: ${validRawTurns.length} turns after ${MAX_TURN_RETRIES} retries`);
+    // 🎯 V149.0: 모든 재시도 소진 후에도 80% 미달이면 최장 결과물 사용 + 미완성 플래그
+    if (!validResponseText || validRawTurns.length < RELAXED_MIN_TURNS) {
+      // 🎯 V149.0: 최장 결과물이 최소 1턴 이상이면 미완성으로라도 노출
+      if (bestRawTurns.length >= 1) {
+        console.log(`[🔶 V149.0] 80% 하한 미달! 최장 결과물로 대체: ${bestRawTurns.length}/${RELAXED_MIN_TURNS}턴 (미완성 소환)`);
+        validResponseText = bestResponseText;
+        validRawTurns = bestRawTurns;
+        isIncomplete = true;
+      } else {
+        console.log(`[❌ V54.0] 모든 재시도 소진! 최종 턴 수: ${validRawTurns.length}/${MIN_TURNS}`);
+        throw new Error(`V54.0_TURN_VALIDATION_FAILED: ${validRawTurns.length} turns after ${MAX_TURN_RETRIES} retries`);
+      }
     }
     
     const responseText = validResponseText;
@@ -11067,7 +11094,9 @@ Previous response FAILED turn count validation!
       fullCatalog, // 🎯 V57.0: FullCatalog (확장된 메타데이터)
       isSimulation,
       // 🎯 V10.7: 실제 발언자 목록 (링 위에 올라간 2명)
-      activeSpeakers
+      activeSpeakers,
+      // 🎯 V149.0: 미완성 소환 플래그
+      isIncomplete
     };
     
     // 🌍 V4 Universe 로그
