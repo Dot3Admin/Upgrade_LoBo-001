@@ -8598,9 +8598,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setMessageInput("");
     
     // 🏠 Step 123: 새 질문 시작 시 CHAT 모드로 전환
+    // 🎬 V161.5: viewModeRef.current도 동기적으로 업데이트해야 메시지 표시 useEffect(6545)에서
+    // 조기 return하지 않음 (ref는 useEffect보다 먼저 실행되지 않으면 race condition 발생)
     if (viewMode === 'HOME') {
       console.log('[🏠 Step 123] New question submitted, switching to CHAT mode');
       setViewMode('CHAT');
+      viewModeRef.current = 'CHAT'; // 🎬 V161.5: 동기 업데이트 - race condition 방지
     }
     
     // 🎯 Step 16: 새 토론 시작 시 티저 리셋
