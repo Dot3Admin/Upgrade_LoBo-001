@@ -4758,7 +4758,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         plot: scenarioFields.plot || '',
         coreSituation: scenarioFields.coreSituation || '',
       },
-      targetTurns: targetTurnCount,
+      targetTurns: scenarioTargetTurns,
       createdAt: editingFanficId ? getSavedFanfics().find(f => f.id === editingFanficId)?.createdAt || now : now,
       updatedAt: now,
     };
@@ -4777,7 +4777,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         variant: "destructive",
       });
     }
-  }, [selectedGenre, watchModeTurns, displayedMessages, scenarioFields, characterInputChips, fanficOptions, targetTurnCount, editingFanficId, saveFanfic, getSavedFanfics, toast]);
+  }, [selectedGenre, watchModeTurns, displayedMessages, scenarioFields, characterInputChips, fanficOptions, scenarioTargetTurns, editingFanficId, saveFanfic, getSavedFanfics, toast]);
   
   // 🎬 V160.0: 팬픽 불러오기 핸들러
   const handleLoadFanfic = useCallback((fanfic: SavedFanfic) => {
@@ -4785,7 +4785,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setSelectedGenre(fanfic.genre);
     setCharacterInputChips(fanfic.characters);
     setFanficOptions(fanfic.fanficOptions);
-    setTargetTurnCount(fanfic.targetTurns);
+    setScenarioTargetTurns(fanfic.targetTurns);
     setScenarioFields({
       time: fanfic.scenarioFields.time,
       location: fanfic.scenarioFields.location,
