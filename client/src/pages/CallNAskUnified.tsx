@@ -408,6 +408,9 @@ const NOVEL_STYLE = {
   // 씬 타이틀 텍스트 (기존 호환용)
   sceneTitleText: 'text-lg font-bold text-slate-100 tracking-widest',
   sceneInfo: 'text-sm text-slate-500 mt-2',
+  // 🎬 V155.2: 시나리오 제목 (다이아몬드 디바이더 아래)
+  scenarioTitle: 'text-base font-medium text-slate-300 mb-4 text-center',
+  scenarioTitleEditable: 'focus:outline-none cursor-text bg-slate-800/50 border border-slate-600 rounded px-3 py-1.5 text-center',
   // 📖 V136.0: 웹소설 포맷 - 서술문+대사 블록
   webNovelBlock: 'text-[17px] leading-[1.85] text-slate-100 mb-6',
   webNovelContent: 'space-y-2',
@@ -3034,6 +3037,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎬 V98.7: Three-Step Scenario Flow - 확장 필드 상태
   const [isScenarioExpanded, setIsScenarioExpanded] = useState(false);
   const [scenarioFields, setScenarioFields] = useState({
+    title: '', // 🎬 V155.2: 시나리오 제목 (예: "정국 vs 원영 vs 유진 코미디")
     time: '',
     location: '',
     worldview: '',
@@ -4461,7 +4465,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setSelectedGenre(null);
     }
     setMessageInput('');
-    setScenarioFields({ time: '', location: '', worldview: '', plot: '', coreSituation: '' });
+    setScenarioFields({ title: '', time: '', location: '', worldview: '', plot: '', coreSituation: '' });
     setScenarioTargetTurns(12);
     setFanficOptions({}); // V144.0: fanfic 옵션은 항상 리셋
     console.log(`[🏠 V126.1+V144.0] Scenario settings reset - characters, input, fields, turns, fanficOptions (genre preserved=${preserveGenre})`);
@@ -9379,6 +9383,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     const genreLabel = selectedGenre === 'fanfic' ? '팬픽' : selectedGenre === 'comedy' ? '코미디' : selectedGenre === 'debate' ? '끝장토론' : '다큐멘터리';
                     const topic = messageInput.trim() || `${characterInputChips.join(' vs ')} ${genreLabel}`;
                     console.log('[V128.0] NEXT clicked - starting scenario directly:', { characters: characterInputChips, genre: selectedGenre, topic });
+                    // 🎬 V155.2: 시나리오 제목 저장
+                    setScenarioFields(prev => ({ ...prev, title: topic }));
                     submitQuestion(topic, false, characterInputChips[0]);
                   }}
                   className={`w-full flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
@@ -10296,6 +10302,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <span className={NOVEL_STYLE.dividerStar}>✦</span>
                     <div className={NOVEL_STYLE.dividerLine} />
                   </div>
+                  
+                  {/* 🎬 V155.2: 시나리오 제목 표시 (Director Mode에서 편집 가능) */}
+                  {/* Director Mode에서는 빈 제목이어도 입력 필드 표시 */}
+                  {(scenarioFields.title || isDirectorMode) && (
+                    <div className={NOVEL_STYLE.scenarioTitle} data-testid="scenario-title-container">
+                      {isDirectorMode ? (
+                        <input
+                          type="text"
+                          value={scenarioFields.title}
+                          onChange={(e) => setScenarioFields(prev => ({ ...prev, title: e.target.value }))}
+                          placeholder="시나리오 제목 입력..."
+                          className={`${NOVEL_STYLE.scenarioTitleEditable} w-full max-w-md mx-auto block text-slate-200 placeholder:text-slate-500`}
+                          data-testid="input-scenario-title"
+                        />
+                      ) : (
+                        <span data-testid="text-scenario-title">{scenarioFields.title}</span>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })()}
