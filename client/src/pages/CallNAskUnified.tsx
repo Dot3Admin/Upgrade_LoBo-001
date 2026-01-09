@@ -3320,10 +3320,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [fanficOptions, setFanficOptions] = useState<FanficOptions>({});
   
   // 🎬 V160.0: 팬픽 저장 및 불러오기 시스템
+  interface SavedFanficTurn {
+    speaker: string;
+    content: string;
+  }
   interface SavedFanfic {
     id: string;
     title: string;
-    content: string; // 전체 본문
+    turns: SavedFanficTurn[]; // V160.1: 턴 배열로 직접 저장
+    previewText: string; // 미리보기용 텍스트
     characters: string[];
     genre: ScenarioGenre;
     fanficOptions: FanficOptions;
@@ -4714,12 +4719,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return;
     }
     
-    // 본문 추출: watchModeTurns 또는 displayedMessages에서
-    const turnsContent = watchModeTurns.length > 0 
-      ? watchModeTurns.map(t => `${t.speaker}: ${t.content}`).join('\n\n')
-      : displayedMessages.map(m => `${m.senderName || '화자'}: ${m.content}`).join('\n\n');
+    // V160.1: 턴 배열 직접 저장
+    const turnsToSave: SavedFanficTurn[] = watchModeTurns.length > 0 
+      ? watchModeTurns.map(t => ({ speaker: t.speaker, content: t.content }))
+      : displayedMessages.map(m => ({ speaker: m.senderName || '화자', content: m.content }));
     
-    if (!turnsContent.trim()) {
+    if (turnsToSave.length === 0) {
       toast({
         title: "저장할 내용이 없습니다",
         description: "먼저 스토리를 생성해주세요.",
@@ -4728,16 +4733,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return;
     }
     
-    // 제목 자동 생성: scenarioFields.title 또는 첫 문장
+    // 미리보기 텍스트 생성
+    const previewText = turnsToSave.slice(0, 2).map(t => t.content).join(' ').slice(0, 100);
+    
+    // 제목 자동 생성: scenarioFields.title 또는 첫 번째 턴 내용
     const autoTitle = scenarioFields.title || 
-      turnsContent.split('\n')[0]?.slice(0, 50).replace(/^[^:]+:\s*/, '') || 
+      turnsToSave[0]?.content.slice(0, 50) || 
       '제목 없음';
     
     const now = Date.now();
     const newFanfic: SavedFanfic = {
       id: editingFanficId || `fanfic_${now}`,
       title: autoTitle,
-      content: turnsContent,
+      turns: turnsToSave,
+      previewText,
       characters: characterInputChips,
       genre: selectedGenre,
       fanficOptions: { ...fanficOptions },
@@ -4786,14 +4795,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       title: fanfic.scenarioFields.title,
     });
     
-    // 본문 복원: watchModeTurns 형태로 파싱
-    const lines = fanfic.content.split('\n\n').filter(l => l.trim());
-    const restoredTurns = lines.map((line, idx) => {
-      const colonIdx = line.indexOf(':');
-      const speaker = colonIdx > 0 ? line.slice(0, colonIdx).trim() : `화자${idx + 1}`;
-      const content = colonIdx > 0 ? line.slice(colonIdx + 1).trim() : line;
-      return { speaker, content };
-    });
+    // V160.1: 턴 배열 직접 복원 (파싱 불필요)
+    const restoredTurns = fanfic.turns && fanfic.turns.length > 0
+      ? fanfic.turns.map(t => ({ speaker: t.speaker, content: t.content }))
+      : []; // 레거시 호환: turns가 없으면 빈 배열
     
     watchTurnsRef.current = restoredTurns;
     setWatchModeTurns(restoredTurns);
@@ -4803,9 +4808,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     toast({
       title: "불러오기 완료",
-      description: `"${fanfic.title}" 불러왔습니다. Director Mode에서 편집하세요.`,
+      description: `"${fanfic.title}" 불러왔습니다. 편집 버튼을 눌러 수정하세요.`,
     });
-    console.log('[🎬 V160.0] Loaded fanfic:', fanfic.id);
+    console.log('[🎬 V160.0] Loaded fanfic:', fanfic.id, 'turns:', restoredTurns.length);
   }, [toast]);
   
   // 🎬 V160.0: 팬픽 삭제 핸들러
@@ -13757,7 +13762,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         {fanfic.title}
                       </h4>
                       <p className="text-xs text-slate-400 mt-1 line-clamp-2">
-                        {fanfic.content.slice(0, 100)}...
+                        {fanfic.previewText || (fanfic.turns?.slice(0, 2).map(t => t.content).join(' ').slice(0, 100)) || '(내용 없음)'}...
                       </p>
                       <div className="flex items-center gap-2 mt-2 flex-wrap">
                         <Badge variant="outline" className="text-xs border-pink-700/50 text-pink-400">
