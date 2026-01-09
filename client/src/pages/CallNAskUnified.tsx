@@ -3454,6 +3454,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       }
       lastSavedTurnCountRef.current = watchModeTurns.length;
       setHasUnsavedChanges(false);
+      setSavedFanficsList(getSavedFanfics()); // V160.4: 목록 즉시 갱신
       console.log('[🎬 V160.4] Manual save successful:', fanficToSave.id, 'turns:', watchModeTurns.length);
     }
     return success;
@@ -4840,6 +4841,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     const success = saveFanfic(newFanfic);
     if (success) {
       setEditingFanficId(newFanfic.id);
+      setSavedFanficsList(getSavedFanfics()); // V160.4: 목록 즉시 갱신
       toast({
         title: "저장 완료",
         description: `"${autoTitle}" 저장되었습니다.`,
