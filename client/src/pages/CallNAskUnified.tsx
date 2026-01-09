@@ -3456,26 +3456,36 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const handleManualSave = useCallback(() => {
     if (!selectedGenre) return false;
     
-    // 🎬 V160.10: directorEditedMessages 적용하여 저장 (편집된 내용 우선)
+    // 🎬 V160.14: 저장 시 렌더링 색상 항상 보존 (원본 화자 이름으로 캐시 조회 → 이름 변경 시에도 색상 유지)
     // watchModeTurns 또는 displayedMessages 중 사용 가능한 것 사용
     const turnsToSave: SavedFanficTurn[] = watchModeTurns.length > 0 
       ? watchModeTurns.map((t, idx) => {
           const watchMessageId = -(idx + 1000);
           const edited = directorEditedMessages[watchMessageId];
+          const speakerLabel = edited?.senderName ?? t.speakerLabel;
+          // 🎬 V160.14: 원본 화자 이름(t.speakerLabel)로 먼저 캐시 조회 → 이름 변경 시에도 원래 색상 유지
+          const originalCachedColor = scenarioPastelColorCache[t.speakerLabel];
+          const renamedCachedColor = scenarioPastelColorCache[speakerLabel];
+          const cachedColor = originalCachedColor || renamedCachedColor;
           return { 
-            speaker: edited?.senderName ?? t.speakerLabel, 
+            speaker: speakerLabel, 
             content: edited?.content ?? t.text,
-            textColor: edited?.textColor,
+            textColor: edited?.textColor ?? cachedColor?.primary,
             narrationColor: edited?.narrationColor,
             position: edited?.position,
           };
         })
       : displayedMessages.map(m => {
           const edited = directorEditedMessages[m.id];
+          const speakerLabel = edited?.senderName ?? m.senderName ?? '화자';
+          const originalLabel = m.senderName ?? '화자';
+          const originalCachedColor = scenarioPastelColorCache[originalLabel];
+          const renamedCachedColor = scenarioPastelColorCache[speakerLabel];
+          const cachedColor = originalCachedColor || renamedCachedColor;
           return { 
-            speaker: edited?.senderName ?? m.senderName ?? '화자', 
+            speaker: speakerLabel, 
             content: edited?.content ?? m.content,
-            textColor: edited?.textColor,
+            textColor: edited?.textColor ?? cachedColor?.primary,
             narrationColor: edited?.narrationColor,
             position: edited?.position,
           };
@@ -4919,25 +4929,35 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       return;
     }
     
-    // 🎬 V160.10: directorEditedMessages 적용하여 저장 (편집된 내용 우선)
+    // 🎬 V160.14: 저장 시 렌더링 색상 항상 보존 (원본 화자 이름으로 캐시 조회 → 이름 변경 시에도 색상 유지)
     const turnsToSave: SavedFanficTurn[] = watchModeTurns.length > 0 
       ? watchModeTurns.map((t, idx) => {
           const watchMessageId = -(idx + 1000);
           const edited = directorEditedMessages[watchMessageId];
+          const speakerLabel = edited?.senderName ?? t.speakerLabel;
+          // 🎬 V160.14: 원본 화자 이름(t.speakerLabel)로 먼저 캐시 조회 → 이름 변경 시에도 원래 색상 유지
+          const originalCachedColor = scenarioPastelColorCache[t.speakerLabel];
+          const renamedCachedColor = scenarioPastelColorCache[speakerLabel];
+          const cachedColor = originalCachedColor || renamedCachedColor;
           return { 
-            speaker: edited?.senderName ?? t.speakerLabel, 
+            speaker: speakerLabel, 
             content: edited?.content ?? t.text,
-            textColor: edited?.textColor,
+            textColor: edited?.textColor ?? cachedColor?.primary,
             narrationColor: edited?.narrationColor,
             position: edited?.position,
           };
         })
       : displayedMessages.map(m => {
           const edited = directorEditedMessages[m.id];
+          const speakerLabel = edited?.senderName ?? m.senderName ?? '화자';
+          const originalLabel = m.senderName ?? '화자';
+          const originalCachedColor = scenarioPastelColorCache[originalLabel];
+          const renamedCachedColor = scenarioPastelColorCache[speakerLabel];
+          const cachedColor = originalCachedColor || renamedCachedColor;
           return { 
-            speaker: edited?.senderName ?? m.senderName ?? '화자', 
+            speaker: speakerLabel, 
             content: edited?.content ?? m.content,
-            textColor: edited?.textColor,
+            textColor: edited?.textColor ?? cachedColor?.primary,
             narrationColor: edited?.narrationColor,
             position: edited?.position,
           };
@@ -5111,9 +5131,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }> = {};
     
     // V160.4: 턴 배열 직접 복원 - WatchModeTurn 타입에 맞게 변환
+    // 🎬 V160.13: 저장된 색상이 있으면 항상 directorEditedMessages에 복원 (일관된 렌더링 보장)
     const restoredTurns = fanfic.turns && fanfic.turns.length > 0
       ? fanfic.turns.map((t, idx) => {
-          // 🎬 V160.10: 턴별 스타일이 있으면 directorEditedMessages에 복원
+          // 🎬 V160.13: 저장된 색상이 있으면 directorEditedMessages에 복원 (항상 - textColor 유무 확인)
           const watchMessageId = -(idx + 1000);
           if (t.textColor || t.narrationColor || t.position) {
             restoredDirectorEdits[watchMessageId] = {
@@ -12710,7 +12731,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                     }}
                                   />
                                 ) : (
-                                  <WebNovelContent content={watchContent} speakerColor={charColor.primary} />
+                                  <WebNovelContent 
+                                    content={watchContent} 
+                                    speakerColor={directorEditedMessages[watchMessageId]?.textColor ?? charColor.primary}
+                                    narrationColor={directorEditedMessages[watchMessageId]?.narrationColor}
+                                  />
                                 )}
                               </div>
                             ) : (
