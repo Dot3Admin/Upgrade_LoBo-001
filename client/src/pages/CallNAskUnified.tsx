@@ -3341,6 +3341,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       coreSituation: string;
     };
     targetTurns: number;
+    totalTurns: number; // V160.2: 실제 생성된 턴 수
+    sceneCount: number; // V160.2: 씬 수
     createdAt: number;
     updatedAt: number;
   }
@@ -3396,6 +3398,55 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   useEffect(() => {
     setSavedFanficsList(getSavedFanfics());
   }, [getSavedFanfics]);
+  
+  // 🎬 V160.2: 자동 저장 - watchModeTurns 변경 시 (팬픽/코미디 장르, 최소 3턴 이상)
+  const lastAutoSaveRef = useRef<number>(0);
+  useEffect(() => {
+    // 조건: 팬픽/코미디 장르 + 최소 3턴 이상 + 마지막 저장 후 5초 경과
+    if (!selectedGenre || !['fanfic', 'comedy'].includes(selectedGenre)) return;
+    if (watchModeTurns.length < 3) return;
+    
+    const now = Date.now();
+    if (now - lastAutoSaveRef.current < 5000) return; // 5초 디바운스
+    
+    // 제목 생성
+    const autoTitle = scenarioFields.title || 
+      watchModeTurns[0]?.content.slice(0, 50) || 
+      '자동 저장된 스토리';
+    
+    // 미리보기 텍스트
+    const previewText = watchModeTurns.slice(0, 2).map(t => t.content).join(' ').slice(0, 100);
+    
+    const fanficToSave: SavedFanfic = {
+      id: editingFanficId || `fanfic_auto_${now}`,
+      title: autoTitle,
+      turns: watchModeTurns.map(t => ({ speaker: t.speaker, content: t.content })),
+      previewText,
+      characters: characterInputChips,
+      genre: selectedGenre,
+      fanficOptions: { ...fanficOptions },
+      scenarioFields: {
+        title: scenarioFields.title || '',
+        time: scenarioFields.time || '',
+        location: scenarioFields.location || '',
+        worldview: scenarioFields.worldview || '',
+        plot: scenarioFields.plot || '',
+        coreSituation: scenarioFields.coreSituation || '',
+      },
+      targetTurns: scenarioTargetTurns,
+      totalTurns: watchModeTurns.length,
+      sceneCount: sceneHistory.length || 1,
+      createdAt: editingFanficId ? getSavedFanfics().find(f => f.id === editingFanficId)?.createdAt || now : now,
+      updatedAt: now,
+    };
+    
+    saveFanfic(fanficToSave);
+    if (!editingFanficId) {
+      setEditingFanficId(fanficToSave.id);
+    }
+    lastAutoSaveRef.current = now;
+    console.log('[🎬 V160.2] Auto-saved fanfic:', fanficToSave.id, 'turns:', watchModeTurns.length);
+  }, [watchModeTurns.length, selectedGenre, scenarioFields, characterInputChips, fanficOptions, scenarioTargetTurns, sceneHistory.length, editingFanficId, saveFanfic, getSavedFanfics]);
   
   // 📖 V133.0: 웹소설 전용 UI 플래그 - 시나리오 모드 + CHAT/Watch/Director 뷰에서 활성화
   const isNovelMode = !!selectedGenre && viewMode !== 'HOME';
@@ -4759,6 +4810,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         coreSituation: scenarioFields.coreSituation || '',
       },
       targetTurns: scenarioTargetTurns,
+      totalTurns: turnsToSave.length, // V160.2: 실제 턴 수
+      sceneCount: sceneHistory.length || 1, // V160.2: 씬 수
       createdAt: editingFanficId ? getSavedFanfics().find(f => f.id === editingFanficId)?.createdAt || now : now,
       updatedAt: now,
     };
@@ -9530,6 +9583,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             />
           </div>
           
+          {/* 🎬 V160.2: 보관함 버튼 - 홈 화면에서 언제든 접근 가능 */}
+          <button
+            type="button"
+            onClick={() => setShowFanficLibrary(true)}
+            className="w-full flex items-center justify-center gap-2 py-2.5 mt-2 rounded-lg font-medium transition-all bg-slate-800 border border-pink-700/50 text-pink-400 hover:bg-pink-900/30 hover:border-pink-600"
+            data-testid="button-fanfic-library-home"
+          >
+            <Heart className="w-4 h-4" />
+            <span>
+              {savedFanficsList.length > 0 
+                ? `내 보관함 (${savedFanficsList.length}개)`
+                : '내 보관함 (비어있음)'
+              }
+            </span>
+          </button>
+          
           {/* 🎬 V128.0: 조건부 버튼 - 빈 필드면 AI 채우기, 채워졌으면 NEXT */}
           {(() => {
             const hasEmptyFields = 
@@ -13745,8 +13814,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             {savedFanficsList.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-slate-500">
                 <Heart className="w-12 h-12 mb-4 opacity-50" />
-                <p>저장된 팬픽이 없습니다</p>
-                <p className="text-xs mt-2">Director Mode에서 저장하세요</p>
+                <p className="font-medium">보관함이 비어있습니다</p>
+                <p className="text-xs mt-2 text-center">스토리를 생성하면 자동으로 저장됩니다</p>
               </div>
             ) : (
               savedFanficsList.map((fanfic) => (
@@ -13758,28 +13827,49 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
-                      <h4 className="font-medium text-white truncate">
-                        {fanfic.title}
-                      </h4>
-                      <p className="text-xs text-slate-400 mt-1 line-clamp-2">
-                        {fanfic.previewText || (fanfic.turns?.slice(0, 2).map(t => t.content).join(' ').slice(0, 100)) || '(내용 없음)'}...
-                      </p>
+                      {/* 제목 + 최종 저장 날짜 */}
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-medium text-white truncate flex-1">
+                          {fanfic.title}
+                        </h4>
+                        <span className="text-[10px] text-slate-500 flex-shrink-0">
+                          {new Date(fanfic.updatedAt).toLocaleDateString('ko-KR', { year: '2-digit', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                      
+                      {/* 장르 + 등장인물 */}
                       <div className="flex items-center gap-2 mt-2 flex-wrap">
                         <Badge variant="outline" className="text-xs border-pink-700/50 text-pink-400">
-                          {fanfic.genre === 'fanfic' ? '팬픽' : '코미디'}
+                          {fanfic.genre === 'fanfic' ? '💕 팬픽' : fanfic.genre === 'comedy' ? '😂 코미디' : fanfic.genre === 'debate' ? '⚔️ 토론' : '🎥 다큐'}
                         </Badge>
-                        {fanfic.characters.slice(0, 2).map((char, i) => (
-                          <Badge key={i} variant="outline" className="text-xs border-slate-600 text-slate-400">
+                        {fanfic.characters.map((char, i) => (
+                          <Badge key={i} variant="outline" className="text-xs border-cyan-700/50 text-cyan-400">
                             {char}
                           </Badge>
                         ))}
-                        {fanfic.characters.length > 2 && (
-                          <span className="text-xs text-slate-500">+{fanfic.characters.length - 2}</span>
+                      </div>
+                      
+                      {/* 시나리오 설정 미리보기 */}
+                      {fanfic.scenarioFields.coreSituation && (
+                        <p className="text-xs text-slate-400 mt-2 line-clamp-1">
+                          📍 {fanfic.scenarioFields.coreSituation}
+                        </p>
+                      )}
+                      
+                      {/* 턴 수 & 씬 수 */}
+                      <div className="flex items-center gap-3 mt-2 text-[11px] text-slate-500">
+                        <span className="flex items-center gap-1">
+                          🎬 {fanfic.totalTurns || fanfic.turns?.length || 0}턴
+                        </span>
+                        <span className="flex items-center gap-1">
+                          📖 {fanfic.sceneCount || 1}씬
+                        </span>
+                        {fanfic.scenarioFields.location && (
+                          <span className="flex items-center gap-1">
+                            📍 {fanfic.scenarioFields.location}
+                          </span>
                         )}
                       </div>
-                      <p className="text-[10px] text-slate-500 mt-2">
-                        {new Date(fanfic.updatedAt).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                      </p>
                     </div>
                     
                     <button
@@ -13787,7 +13877,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         e.stopPropagation();
                         handleDeleteFanfic(fanfic.id, fanfic.title);
                       }}
-                      className="opacity-0 group-hover:opacity-100 p-2 text-slate-500 hover:text-red-400 hover:bg-red-900/30 rounded-lg transition-all"
+                      className="opacity-0 group-hover:opacity-100 p-2 text-slate-500 hover:text-red-400 hover:bg-red-900/30 rounded-lg transition-all flex-shrink-0"
                       data-testid={`button-delete-fanfic-${fanfic.id}`}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -13795,8 +13885,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </div>
                   
                   {editingFanficId === fanfic.id && (
-                    <div className="absolute top-2 right-2 px-2 py-0.5 bg-green-900/50 border border-green-700/50 rounded-full">
-                      <span className="text-[10px] text-green-400">현재 편집 중</span>
+                    <div className="absolute top-2 right-12 px-2 py-0.5 bg-green-900/50 border border-green-700/50 rounded-full">
+                      <span className="text-[10px] text-green-400">편집 중</span>
                     </div>
                   )}
                 </div>
