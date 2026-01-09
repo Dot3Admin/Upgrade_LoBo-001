@@ -5027,6 +5027,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     if (fanfic.sceneHistory && fanfic.sceneHistory.length > 0) {
       // 저장된 sceneHistory 직접 복원
       setSceneHistory(fanfic.sceneHistory);
+      // 🎬 V160.9: currentSceneNumber도 복원 (마지막 scene 번호로 설정)
+      const lastSceneNumber = fanfic.sceneHistory[fanfic.sceneHistory.length - 1].sceneNumber;
+      setCurrentSceneNumber(lastSceneNumber);
     } else {
       // 레거시 호환: sceneHistory가 없으면 단일 Scene 1 생성
       const scene1Entry = {
@@ -9077,7 +9080,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   };
 
   // 🎭 하단 버튼: Perspectives만 표시 (trending topics fallback 제거)
-  const lastMessage = messages[messages.length - 1];
+  // 🎬 V160.9: messages가 비어있으면 displayedMessages에서 마지막 메시지 가져오기 (불러온 팬픽 지원)
+  const lastMessage = messages.length > 0 
+    ? messages[messages.length - 1] 
+    : displayedMessages[displayedMessages.length - 1];
   const lastMessagePerspectives = lastMessage?.id && lastMessage.agentId 
     ? perspectivesByMessage[lastMessage.id] 
     : undefined;
