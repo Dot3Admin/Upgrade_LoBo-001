@@ -3319,6 +3319,79 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   }
   const [fanficOptions, setFanficOptions] = useState<FanficOptions>({});
   
+  // 🎬 V160.0: 팬픽 저장 및 불러오기 시스템
+  interface SavedFanfic {
+    id: string;
+    title: string;
+    content: string; // 전체 본문
+    characters: string[];
+    genre: ScenarioGenre;
+    fanficOptions: FanficOptions;
+    scenarioFields: {
+      title: string;
+      time: string;
+      location: string;
+      worldview: string;
+      plot: string;
+      coreSituation: string;
+    };
+    targetTurns: number;
+    createdAt: number;
+    updatedAt: number;
+  }
+  
+  const FANFIC_STORAGE_KEY = 'lobo_saved_fanfics';
+  
+  // LocalStorage 유틸리티 함수들
+  const getSavedFanfics = useCallback((): SavedFanfic[] => {
+    try {
+      const stored = localStorage.getItem(FANFIC_STORAGE_KEY);
+      return stored ? JSON.parse(stored) : [];
+    } catch (e) {
+      console.error('[V160.0] Failed to load saved fanfics:', e);
+      return [];
+    }
+  }, []);
+  
+  const saveFanfic = useCallback((fanfic: SavedFanfic) => {
+    try {
+      const existing = getSavedFanfics();
+      const existingIndex = existing.findIndex(f => f.id === fanfic.id);
+      if (existingIndex >= 0) {
+        existing[existingIndex] = { ...fanfic, updatedAt: Date.now() };
+      } else {
+        existing.unshift(fanfic);
+      }
+      localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing.slice(0, 50))); // 최대 50개 저장
+      setSavedFanficsList(existing.slice(0, 50));
+      return true;
+    } catch (e) {
+      console.error('[V160.0] Failed to save fanfic:', e);
+      return false;
+    }
+  }, [getSavedFanfics]);
+  
+  const deleteFanfic = useCallback((id: string) => {
+    try {
+      const existing = getSavedFanfics().filter(f => f.id !== id);
+      localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
+      setSavedFanficsList(existing);
+      return true;
+    } catch (e) {
+      console.error('[V160.0] Failed to delete fanfic:', e);
+      return false;
+    }
+  }, [getSavedFanfics]);
+  
+  const [savedFanficsList, setSavedFanficsList] = useState<SavedFanfic[]>([]);
+  const [showFanficLibrary, setShowFanficLibrary] = useState(false);
+  const [editingFanficId, setEditingFanficId] = useState<string | null>(null); // 현재 편집 중인 팬픽 ID
+  
+  // 초기 로드
+  useEffect(() => {
+    setSavedFanficsList(getSavedFanfics());
+  }, [getSavedFanfics]);
+  
   // 📖 V133.0: 웹소설 전용 UI 플래그 - 시나리오 모드 + CHAT/Watch/Director 뷰에서 활성화
   const isNovelMode = !!selectedGenre && viewMode !== 'HOME';
   
@@ -4629,6 +4702,125 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
     console.log('[🎬 V132.1] Director Mode: Cancelled (restored watchModeTurns=%d)', originalWatchTurnsSnapshot.length);
   }, [originalWatchTurnsSnapshot]);
+  
+  // 🎬 V160.0: 팬픽 저장 핸들러
+  const handleSaveFanfic = useCallback(() => {
+    if (!selectedGenre || !['fanfic', 'comedy'].includes(selectedGenre)) {
+      toast({
+        title: "저장 불가",
+        description: "팬픽/코미디 장르에서만 저장할 수 있습니다.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // 본문 추출: watchModeTurns 또는 displayedMessages에서
+    const turnsContent = watchModeTurns.length > 0 
+      ? watchModeTurns.map(t => `${t.speaker}: ${t.content}`).join('\n\n')
+      : displayedMessages.map(m => `${m.senderName || '화자'}: ${m.content}`).join('\n\n');
+    
+    if (!turnsContent.trim()) {
+      toast({
+        title: "저장할 내용이 없습니다",
+        description: "먼저 스토리를 생성해주세요.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    // 제목 자동 생성: scenarioFields.title 또는 첫 문장
+    const autoTitle = scenarioFields.title || 
+      turnsContent.split('\n')[0]?.slice(0, 50).replace(/^[^:]+:\s*/, '') || 
+      '제목 없음';
+    
+    const now = Date.now();
+    const newFanfic: SavedFanfic = {
+      id: editingFanficId || `fanfic_${now}`,
+      title: autoTitle,
+      content: turnsContent,
+      characters: characterInputChips,
+      genre: selectedGenre,
+      fanficOptions: { ...fanficOptions },
+      scenarioFields: {
+        title: scenarioFields.title || '',
+        time: scenarioFields.time || '',
+        location: scenarioFields.location || '',
+        worldview: scenarioFields.worldview || '',
+        plot: scenarioFields.plot || '',
+        coreSituation: scenarioFields.coreSituation || '',
+      },
+      targetTurns: targetTurnCount,
+      createdAt: editingFanficId ? getSavedFanfics().find(f => f.id === editingFanficId)?.createdAt || now : now,
+      updatedAt: now,
+    };
+    
+    const success = saveFanfic(newFanfic);
+    if (success) {
+      setEditingFanficId(newFanfic.id);
+      toast({
+        title: "저장 완료",
+        description: `"${autoTitle}" 저장되었습니다.`,
+      });
+    } else {
+      toast({
+        title: "저장 실패",
+        description: "저장 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    }
+  }, [selectedGenre, watchModeTurns, displayedMessages, scenarioFields, characterInputChips, fanficOptions, targetTurnCount, editingFanficId, saveFanfic, getSavedFanfics, toast]);
+  
+  // 🎬 V160.0: 팬픽 불러오기 핸들러
+  const handleLoadFanfic = useCallback((fanfic: SavedFanfic) => {
+    // 옵션 복원
+    setSelectedGenre(fanfic.genre);
+    setCharacterInputChips(fanfic.characters);
+    setFanficOptions(fanfic.fanficOptions);
+    setTargetTurnCount(fanfic.targetTurns);
+    setScenarioFields({
+      time: fanfic.scenarioFields.time,
+      location: fanfic.scenarioFields.location,
+      worldview: fanfic.scenarioFields.worldview,
+      plot: fanfic.scenarioFields.plot,
+      coreSituation: fanfic.scenarioFields.coreSituation,
+      title: fanfic.scenarioFields.title,
+    });
+    
+    // 본문 복원: watchModeTurns 형태로 파싱
+    const lines = fanfic.content.split('\n\n').filter(l => l.trim());
+    const restoredTurns = lines.map((line, idx) => {
+      const colonIdx = line.indexOf(':');
+      const speaker = colonIdx > 0 ? line.slice(0, colonIdx).trim() : `화자${idx + 1}`;
+      const content = colonIdx > 0 ? line.slice(colonIdx + 1).trim() : line;
+      return { speaker, content };
+    });
+    
+    watchTurnsRef.current = restoredTurns;
+    setWatchModeTurns(restoredTurns);
+    setEditingFanficId(fanfic.id);
+    setShowFanficLibrary(false);
+    setViewMode('WATCH');
+    
+    toast({
+      title: "불러오기 완료",
+      description: `"${fanfic.title}" 불러왔습니다. Director Mode에서 편집하세요.`,
+    });
+    console.log('[🎬 V160.0] Loaded fanfic:', fanfic.id);
+  }, [toast]);
+  
+  // 🎬 V160.0: 팬픽 삭제 핸들러
+  const handleDeleteFanfic = useCallback((id: string, title: string) => {
+    if (window.confirm(`"${title}"을(를) 삭제하시겠습니까?`)) {
+      deleteFanfic(id);
+      if (editingFanficId === id) {
+        setEditingFanficId(null);
+      }
+      toast({
+        title: "삭제 완료",
+        description: `"${title}" 삭제되었습니다.`,
+      });
+    }
+  }, [deleteFanfic, editingFanficId, toast]);
   
   // 🎬 V122.1: Director Mode - 메시지 편집 저장 (음수 ID 필터링 + props guestToken 사용)
   const saveDirectorEdits = useCallback(async () => {
@@ -9602,6 +9794,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <Save className="w-4 h-4" />
                     <span className="hidden sm:inline">저장</span>
                   </button>
+                  
+                  {/* 🎬 V160.0: 팬픽 저장 버튼 (팬픽/코미디 장르에서만) */}
+                  {selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && (
+                    <button
+                      onClick={handleSaveFanfic}
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors"
+                      data-testid="button-fanfic-save"
+                    >
+                      <Heart className="w-4 h-4" />
+                      <span className="hidden sm:inline">보관</span>
+                    </button>
+                  )}
                 </>
               ) : (
                 <>
@@ -9638,6 +9842,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <span>ⓘ AI Sim • Simulated Perspectives</span>
                     <span className="text-[10px]">Tap for Details</span>
                   </button>
+                  
+                  {/* 🎬 V160.0: 팬픽 라이브러리 버튼 (팬픽/코미디 장르에서만) */}
+                  {selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && savedFanficsList.length > 0 && (
+                    <button
+                      onClick={() => setShowFanficLibrary(true)}
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors"
+                      data-testid="button-fanfic-library"
+                    >
+                      <Heart className="w-4 h-4" />
+                      <span className="hidden sm:inline">보관함 ({savedFanficsList.length})</span>
+                      <span className="sm:hidden">{savedFanficsList.length}</span>
+                    </button>
+                  )}
                   
                   {/* 🎬 V94.0 + V132.1: 편집 버튼 - 공유 버튼 좌측 */}
                   {/* V132.1: Watch Mode 메시지만 있어도 편집 가능하도록 조건 수정 */}
@@ -13505,6 +13722,96 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           ghostUserId={ghostWallet.userId || undefined}
         />
       )}
+
+      {/* 🎬 V160.0: 팬픽 보관함 Bottom Sheet */}
+      <Drawer open={showFanficLibrary} onOpenChange={setShowFanficLibrary}>
+        <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[80vh] flex flex-col">
+          <DrawerHeader className="text-left pb-2 flex-shrink-0">
+            <DrawerTitle className="text-lg font-bold text-white flex items-center gap-2">
+              <Heart className="w-5 h-5 text-pink-400" />
+              내 팬픽 보관함
+            </DrawerTitle>
+            <p className="text-xs text-slate-500 mt-1">
+              저장된 팬픽을 탭하여 불러오기
+            </p>
+          </DrawerHeader>
+          
+          <div className="flex-1 px-4 overflow-y-auto min-h-0 space-y-3">
+            {savedFanficsList.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12 text-slate-500">
+                <Heart className="w-12 h-12 mb-4 opacity-50" />
+                <p>저장된 팬픽이 없습니다</p>
+                <p className="text-xs mt-2">Director Mode에서 저장하세요</p>
+              </div>
+            ) : (
+              savedFanficsList.map((fanfic) => (
+                <div
+                  key={fanfic.id}
+                  className="relative bg-slate-800/60 border border-slate-700 rounded-xl p-4 hover:bg-slate-800 hover:border-pink-700/50 transition-colors cursor-pointer group"
+                  onClick={() => handleLoadFanfic(fanfic)}
+                  data-testid={`fanfic-card-${fanfic.id}`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <h4 className="font-medium text-white truncate">
+                        {fanfic.title}
+                      </h4>
+                      <p className="text-xs text-slate-400 mt-1 line-clamp-2">
+                        {fanfic.content.slice(0, 100)}...
+                      </p>
+                      <div className="flex items-center gap-2 mt-2 flex-wrap">
+                        <Badge variant="outline" className="text-xs border-pink-700/50 text-pink-400">
+                          {fanfic.genre === 'fanfic' ? '팬픽' : '코미디'}
+                        </Badge>
+                        {fanfic.characters.slice(0, 2).map((char, i) => (
+                          <Badge key={i} variant="outline" className="text-xs border-slate-600 text-slate-400">
+                            {char}
+                          </Badge>
+                        ))}
+                        {fanfic.characters.length > 2 && (
+                          <span className="text-xs text-slate-500">+{fanfic.characters.length - 2}</span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-slate-500 mt-2">
+                        {new Date(fanfic.updatedAt).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      </p>
+                    </div>
+                    
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteFanfic(fanfic.id, fanfic.title);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 p-2 text-slate-500 hover:text-red-400 hover:bg-red-900/30 rounded-lg transition-all"
+                      data-testid={`button-delete-fanfic-${fanfic.id}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                  
+                  {editingFanficId === fanfic.id && (
+                    <div className="absolute top-2 right-2 px-2 py-0.5 bg-green-900/50 border border-green-700/50 rounded-full">
+                      <span className="text-[10px] text-green-400">현재 편집 중</span>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+          
+          <div className="p-4 flex-shrink-0">
+            <DrawerClose asChild>
+              <Button 
+                variant="outline" 
+                className="w-full border-slate-600 text-slate-300 hover:bg-slate-800"
+                data-testid="button-close-fanfic-library"
+              >
+                닫기
+              </Button>
+            </DrawerClose>
+          </div>
+        </DrawerContent>
+      </Drawer>
 
       {/* 🎯 Step 206: 통합 고지 Bottom Sheet (모바일) */}
       <Drawer open={showDisclaimerSheet} onOpenChange={setShowDisclaimerSheet}>
