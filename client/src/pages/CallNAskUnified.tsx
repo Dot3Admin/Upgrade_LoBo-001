@@ -6560,6 +6560,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       lastDisplayedIdRef.current = mergedMessages[mergedMessages.length - 1]?.id || 0;
       // 🎬 V162.0: 병합 후 ref 업데이트 - 새 메시지가 잘려나가지 않도록 보호
       loadedDisplayedMessagesLengthRef.current = mergedMessages.length;
+      // 🎬 V162.1: 병합 후 저장 버튼 활성화 - 새 콘텐츠가 추가되었음을 표시
+      if (newPositiveIds.length > 0) {
+        setHasUnsavedChanges(true);
+        console.log('[🎬 V162.1] Save button enabled - new content merged');
+      }
       return;
     } else if (isRoomSwitch && isLibraryLoaded && !hasNegativeIdMessages) {
       // 🎬 V161.7: 라이브러리 로드 상태에서는 서버 메시지 무시
