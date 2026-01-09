@@ -473,6 +473,20 @@ const getDialogueSpeakerColor = (speakerName: string): string => {
   return color;
 };
 
+// 🎬 V160.12: 역할 라벨 및 메타데이터 제거 유틸리티 함수
+// 일반 bold/italic은 유지하고, 역할 라벨 패턴만 제거
+const stripRoleLabelAndMetadata = (text: string): string => {
+  if (!text) return '';
+  return text
+    // **💬 💬 토론자** 형식 완전 제거 (이모지 + 역할명) - 줄 시작에서만
+    .replace(/^\*\*[💬🎭🗣️🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]+\s*[💬🎭🗣️🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]*\s*[^*\n]+\*\*\s*/gm, '')
+    // [name::icon::role] 메타데이터 제거 (줄 시작)
+    .replace(/^\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, '')
+    // 중간의 메타데이터 제거
+    .replace(/\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*/g, '')
+    .trim();
+};
+
 interface WebNovelContentProps {
   content: string;
   speakerColor: string;
@@ -496,16 +510,8 @@ const WebNovelContent = ({
   colorPalette = ['#f472b6', '#60a5fa', '#4ade80', '#fbbf24', '#a78bfa', '#f87171', '#2dd4bf', '#e2e8f0']
 }: WebNovelContentProps) => {
   // 📖 V136.1: [name::icon::role] 메타데이터 스트리핑
-  // V136.4: 대괄호 유무와 관계없이 메타데이터 제거
-  // 패턴: [이름::아이콘::역할] 또는 이름::아이콘::역할 (대괄호 없음) 형식 제거
-  // 🎬 V160.11: **bold** 마크다운 및 이모지+역할 패턴 제거 (저장된 텍스트 호환)
-  let cleanedContent = content
-    .replace(/^\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, '') // 줄 시작의 메타데이터 제거 (대괄호 유무 무관)
-    .replace(/\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*/g, '') // 중간의 대괄호 있는 형식 제거
-    .replace(/\*\*[💬🎭🗣️🎤👤🧑‍🎤]+\s*[💬🎭🗣️🎤👤🧑‍🎤]*\s*[^\*]+\*\*\s*/g, '') // **💬 💬 토론자** 형식 제거
-    .replace(/\*\*([^*]+)\*\*/g, '$1') // 남은 **bold** 마크다운을 일반 텍스트로 변환
-    .replace(/\*([^*]+)\*/g, '$1') // *italic* 마크다운을 일반 텍스트로 변환
-    .trim();
+  // 🎬 V160.12: 공용 유틸리티 함수 사용 (역할 라벨만 제거, 일반 bold/italic 유지)
+  let cleanedContent = stripRoleLabelAndMetadata(content);
   
   // V136.5: 전체를 감싸는 바깥 따옴표 제거 (LLM이 전체 텍스트를 따옴표로 감싸는 경우)
   // 예: "지문... "대사"" → 지문... "대사"
@@ -12605,7 +12611,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     const trimmedText = turn.text.trim();
                     const isNarrationContent = narrationPatterns.some(pattern => pattern.test(trimmedText));
                     
-                    const watchContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
+                    // 🎬 V160.12: 역할 라벨 및 메타데이터 제거 적용 (일반 bold/italic 유지)
+                    const rawWatchContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
+                    const watchContent = stripRoleLabelAndMetadata(rawWatchContent);
                     
                     return (
                       <div 
