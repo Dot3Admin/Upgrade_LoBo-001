@@ -404,8 +404,8 @@ const NOVEL_STYLE = {
   narration: 'text-[16px] leading-[1.8] text-slate-400 italic mb-5 text-center',
   // 문단 간격
   paragraph: 'mb-5',
-  // Director Mode 편집 시 추가 스타일
-  editable: 'focus:outline-none cursor-text whitespace-pre-wrap inline',
+  // Director Mode 편집 시 추가 스타일 (block 유지로 WYSIWYG 보장)
+  editable: 'focus:outline-none cursor-text whitespace-pre-wrap',
   // 씬 타이틀 텍스트 (기존 호환용)
   sceneTitleText: 'text-lg font-bold text-slate-100 tracking-widest',
   sceneInfo: 'text-sm text-slate-500 mt-2',
