@@ -551,15 +551,24 @@ export function buildFinalCreativeEngine(
   sections.push(WRITER_PERSONA);
   sections.push(WRITING_PRINCIPLES);
   
-  if (fanficOptions.tone) {
+  // 🎯 V151.0: 배열 타입 처리 - 복수 선택 지원
+  const tones = fanficOptions.tone 
+    ? (Array.isArray(fanficOptions.tone) ? fanficOptions.tone : [fanficOptions.tone])
+    : [];
+  
+  if (tones.length > 0) {
+    const toneLabels = tones.map(t => t.toUpperCase()).join(' + ');
     sections.push(`
 ═══════════════════════════════════════════════════════════════════════════════
-## 📖 [가중치 적용] 선택된 톤: ${fanficOptions.tone.toUpperCase()}
+## 📖 [가중치 적용] 선택된 톤: ${toneLabels}
 ═══════════════════════════════════════════════════════════════════════════════
 `);
-    if (TONE_TO_EXAMPLES[fanficOptions.tone]) {
-      sections.push(TONE_TO_EXAMPLES[fanficOptions.tone]);
-    }
+    // 🎯 V151.0: 선택된 모든 톤에 대한 예시 추가
+    tones.forEach(tone => {
+      if (TONE_TO_EXAMPLES[tone]) {
+        sections.push(TONE_TO_EXAMPLES[tone]);
+      }
+    });
   } else {
     sections.push(`
 ═══════════════════════════════════════════════════════════════════════════════
