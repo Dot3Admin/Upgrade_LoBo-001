@@ -4457,10 +4457,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎬 V115.2 + V117.0: Director's Note 열 때 모드에 따른 초기화
   // 🎬 V161.0: 새 Scene 생성 시 가장 최근 Scene의 설정을 상속 (genre, fanficOptions 포함)
   const handleOpenDirectorsNote = useCallback(() => {
-    // 🎬 V161.3: Director's Note 열 때 isWaitingForResponse 초기화
+    // 🎬 V161.3 + V161.6: Director's Note 열 때 isWaitingForResponse 초기화 (state + ref 모두)
     // 이전 시나리오 실행 후 남아있는 latch를 해제하여 "진행" 버튼 활성화
+    // V161.6: submitQuestion 내부에서 ref도 체크하므로 ref도 함께 초기화해야 함
     setIsWaitingForResponse(false);
-    console.log('[🎬 V161.3] Director\'s Note opened - isWaitingForResponse cleared');
+    isWaitingForResponseRef.current = false; // 🎬 V161.6: ref도 동기 초기화
+    console.log('[🎬 V161.6] Director\'s Note opened - isWaitingForResponse cleared (state + ref)');
     
     if (focusedSceneIndex !== null && sceneHistory[focusedSceneIndex]) {
       // 🎬 V117.0: 기존 Scene 수정 모드
