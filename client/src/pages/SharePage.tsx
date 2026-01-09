@@ -421,53 +421,9 @@ export default function SharePage() {
                 <div className={NOVEL_STYLE.dividerLine} />
               </div>
               
-              {/* 4. 캐릭터 칩 표시 (V165.5: speakerChips의 기존 색상 보존) */}
-              {(() => {
-                // speakerChips에서 name과 color 추출 (기존 색상 유지)
-                const chips = sharedData?.speakerChips?.map((chip: any) => 
-                  typeof chip === 'string' 
-                    ? { name: chip, color: getSpeakerColor(chip) }
-                    : { name: chip.name, color: chip.color || getSpeakerColor(chip.name) }
-                ) || sharedData?.metadata?.scenarioContext?.characters?.map((name: string) => 
-                  ({ name, color: getSpeakerColor(name) })
-                ) || [];
-                
-                if (chips.length === 0) return null;
-                
-                return (
-                  <div className="flex flex-wrap justify-center gap-2 mb-4">
-                    {chips.map((chip: { name: string; color: string }, idx: number) => (
-                      <span 
-                        key={idx}
-                        className="px-3 py-1 text-sm rounded-full border"
-                        style={{ 
-                          color: chip.color,
-                          borderColor: chip.color + '50',
-                          backgroundColor: chip.color + '15'
-                        }}
-                      >
-                        {chip.name}
-                      </span>
-                    ))}
-                  </div>
-                );
-              })()}
-              
-              {/* 5. 두 번째 구분선 (칩과 대화 라벨 사이) */}
-              <div className={NOVEL_STYLE.divider}>
-                <div className={NOVEL_STYLE.dividerLine} />
-                <span className={NOVEL_STYLE.dividerStar}>✦</span>
-                <div className={NOVEL_STYLE.dividerLine} />
-              </div>
-              
-              {/* 6. "대화" 라벨 (V165.5: CallNAskUnified와 동일) */}
-              <div className="text-center text-slate-400 text-sm mb-4">
-                대화
-              </div>
-              
-              {/* 7. 제목 표시 (구분선 아래) */}
+              {/* 4. 제목 표시 (V165.6: 중앙 정렬, CallNAskUnified와 동일) */}
               {title && (
-                <div className={NOVEL_STYLE.scenarioTitle}>
+                <div className="text-lg font-semibold text-cyan-300 text-center mb-6">
                   {title}
                 </div>
               )}
@@ -486,12 +442,14 @@ export default function SharePage() {
           </div>
         )}
 
-        {/* 📖 V165.4: 전체 메시지 즉시 렌더링 (제목 중복 방지) */}
+        {/* 📖 V165.6: 전체 메시지 즉시 렌더링 (헤더/시스템 메시지 필터링) */}
         {messages.map((message, idx) => {
-          // V165.4: 첫 번째 메시지가 제목과 동일하면 건너뛰기 (중복 제거)
-          if (idx === 0 && title && message.content?.trim() === title.trim()) {
-            return null;
-          }
+          const content = message.content?.trim() || '';
+          
+          // V165.6: 헤더/시스템 메시지 건너뛰기 (제목, "대화" 라벨 등)
+          if (content === title?.trim()) return null;
+          if (content === '대화' || content === '# 대화') return null;
+          if (content.match(/^#+\s*대화$/)) return null;
           
           const speakerName = message.agentName || message.senderName || '발언자';
           const speakerColor = getSpeakerColor(speakerName);
