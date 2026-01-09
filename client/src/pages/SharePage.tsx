@@ -1,10 +1,10 @@
 import { useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Home, ExternalLink, Play, Share2, Copy, Check } from "lucide-react";
+import { Home, Share2, Check, ExternalLink } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { useState, useEffect, useRef, useCallback, useLayoutEffect } from "react";
+import { useState, useRef, useMemo } from "react";
 
 interface SharedMessage {
   id: number;
@@ -29,43 +29,179 @@ interface SnapshotData {
   createdAt?: string;
 }
 
+// 📖 V165.1: CallNAskUnified와 동일한 NOVEL_STYLE 적용
+const NOVEL_STYLE = {
+  wrapper: 'bg-[#0a1929] min-h-screen',
+  container: 'max-w-3xl mx-auto px-6 sm:px-10 py-5',
+  sceneHeader: 'text-center mb-6',
+  sceneTitle: 'text-lg font-bold text-slate-100 tracking-widest mb-4',
+  sceneMeta: 'bg-[#0a1929]/80 border border-slate-700/50 rounded-lg px-5 py-4 mb-4 text-center',
+  sceneMetaTag: 'text-cyan-400 font-medium',
+  sceneMetaText: 'text-slate-300 text-sm leading-relaxed',
+  sceneMetaSummary: 'text-slate-500 text-xs mt-2 leading-relaxed italic',
+  divider: 'flex items-center justify-center gap-3 my-6',
+  dividerLine: 'w-20 h-px bg-gradient-to-r from-transparent via-slate-600 to-transparent',
+  dividerStar: 'text-slate-500 text-sm',
+  dialogue: 'text-[17px] leading-[1.85] text-slate-100 mb-6',
+  speaker: 'font-bold mr-0.5',
+  quote: 'text-slate-100',
+  narration: 'text-[16px] leading-[1.8] text-slate-400 italic mb-5 text-center',
+  paragraph: 'mb-5',
+  scenarioTitle: 'text-base font-medium text-slate-300 mb-4 text-center',
+  webNovelBlock: 'text-[17px] leading-[1.85] text-slate-100 mb-6',
+  webNovelContent: 'space-y-2',
+  webNovelNarration: 'text-slate-300 leading-[1.8]',
+  webNovelDialogue: 'text-slate-100 font-medium',
+} as const;
+
+// V165.1: 화자별 대사 색상 팔레트 (CallNAskUnified와 동일)
+const DIALOGUE_SPEAKER_COLORS = [
+  '#4ade80', // Green
+  '#60a5fa', // Blue
+  '#f472b6', // Pink
+  '#fbbf24', // Amber
+  '#a78bfa', // Violet
+  '#2dd4bf', // Teal
+  '#fb7185', // Rose
+  '#34d399', // Emerald
+];
+
+// 🎬 V165.1: 역할 라벨 및 메타데이터 제거 유틸리티 함수 (CallNAskUnified와 동일)
+const stripRoleLabelAndMetadata = (text: string): string => {
+  if (!text) return '';
+  return text
+    .replace(/^\*\*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]+\s*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]*\s*[^*\n]+\*\*\s*/gmu, '')
+    .replace(/^\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, '')
+    .replace(/\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*/g, '')
+    .trim();
+};
+
+// V165.1: 서술문에서 화자 이름 감지 (CallNAskUnified와 동일)
+const extractSpeakerFromNarration = (narration: string): string | null => {
+  const koreanPatterns = [
+    /^([가-힣]{2,10})(?:은|는|이|가|의|도)\s/,
+    /([가-힣]{2,10})(?:은|는|이|가).*(?:말했다|외쳤다|중얼거렸다|속삭였다|대답했다|소리쳤다|웃으며|울며)/,
+  ];
+  
+  for (const pattern of koreanPatterns) {
+    const match = narration.match(pattern);
+    if (match) {
+      return match[1];
+    }
+  }
+  return null;
+};
+
+// V165.1: 웹소설 포맷 콘텐츠 렌더러 (CallNAskUnified와 동일한 로직)
+interface WebNovelContentProps {
+  content: string;
+  speakerColor: string;
+  narrationColor?: string;
+  getSpeakerColor: (name: string) => string;
+}
+
+const WebNovelContent = ({ 
+  content, 
+  speakerColor,
+  narrationColor = '#cbd5e1',
+  getSpeakerColor
+}: WebNovelContentProps) => {
+  if (!content) return null;
+  
+  let cleanedContent = stripRoleLabelAndMetadata(content);
+  
+  if ((cleanedContent.startsWith('"') && cleanedContent.endsWith('"')) ||
+      (cleanedContent.startsWith('"') && cleanedContent.endsWith('"'))) {
+    cleanedContent = cleanedContent.slice(1, -1).trim();
+  }
+  
+  const segments: { type: 'narration' | 'dialogue'; text: string; detectedSpeaker?: string }[] = [];
+  const paragraphs = cleanedContent.split(/\n\n+/).map(p => p.trim()).filter(p => p);
+  
+  if (paragraphs.length > 1) {
+    paragraphs.forEach(paragraph => {
+      const isDialogue = /^[""].*[""]$|^「.*」$/.test(paragraph.trim());
+      if (isDialogue) {
+        segments.push({ type: 'dialogue', text: paragraph });
+      } else {
+        const detectedSpeaker = extractSpeakerFromNarration(paragraph);
+        segments.push({ type: 'narration', text: paragraph, detectedSpeaker: detectedSpeaker || undefined });
+      }
+    });
+  } else {
+    const dialoguePattern = /([""][^""]+[""]|「[^」]+」)/g;
+    let lastIndex = 0;
+    let match;
+    
+    while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
+      if (match.index > lastIndex) {
+        const narrationText = cleanedContent.slice(lastIndex, match.index).trim();
+        if (narrationText) {
+          const detectedSpeaker = extractSpeakerFromNarration(narrationText);
+          segments.push({ type: 'narration', text: narrationText, detectedSpeaker: detectedSpeaker || undefined });
+        }
+      }
+      segments.push({ type: 'dialogue', text: match[0] });
+      lastIndex = match.index + match[0].length;
+    }
+    
+    if (lastIndex < cleanedContent.length) {
+      const remainingText = cleanedContent.slice(lastIndex).trim();
+      if (remainingText) {
+        const detectedSpeaker = extractSpeakerFromNarration(remainingText);
+        segments.push({ type: 'narration', text: remainingText, detectedSpeaker: detectedSpeaker || undefined });
+      }
+    }
+    
+    if (segments.length === 0) {
+      segments.push({ type: 'narration', text: cleanedContent });
+    }
+  }
+  
+  // V165.1: 서술문에서 감지된 화자의 색상을 다음 대사에 적용
+  let lastDetectedSpeaker: string | null = null;
+  
+  return (
+    <div className={NOVEL_STYLE.webNovelContent}>
+      {segments.map((segment, idx) => {
+        if (segment.type === 'narration' && segment.detectedSpeaker) {
+          lastDetectedSpeaker = segment.detectedSpeaker;
+        }
+        
+        const dialogueColor = segment.type === 'dialogue' && lastDetectedSpeaker 
+          ? getSpeakerColor(lastDetectedSpeaker)
+          : speakerColor;
+        
+        return (
+          <div 
+            key={idx}
+            className={segment.type === 'dialogue' ? NOVEL_STYLE.webNovelDialogue : NOVEL_STYLE.webNovelNarration}
+            style={{ color: segment.type === 'dialogue' ? dialogueColor : narrationColor }}
+          >
+            {segment.text}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 export default function SharePage() {
   const { shareId } = useParams<{ shareId: string }>();
-  const [expandedSources, setExpandedSources] = useState<number | null>(null);
-  const [visibleCount, setVisibleCount] = useState(0);
-  const [isTyping, setIsTyping] = useState(false);
-  const [typingSpeaker, setTypingSpeaker] = useState<string | null>(null);
-  const [playbackStarted, setPlaybackStarted] = useState(false);
-  const [playbackPaused, setPlaybackPaused] = useState(false);
   const [copied, setCopied] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const playbackRef = useRef<NodeJS.Timeout | null>(null);
+  const [expandedSources, setExpandedSources] = useState<number | null>(null);
   
-  // 🎬 V123.0: Closure 버그 수정 - visibleCount를 ref로 실시간 추적
-  const visibleCountRef = useRef(0);
-  const playbackPausedRef = useRef(false);
+  // V165.1: 화자별 색상 매핑 (ref 사용으로 React 규칙 준수)
+  const speakerColorMapRef = useRef<Record<string, string>>({});
+  const colorIndexRef = useRef(0);
   
-  // 🎬 V123.2: 이미 애니메이션된 메시지 인덱스 추적 (깜빡임 방지)
-  const animatedIndicesRef = useRef<Set<number>>(new Set());
-  // 🎬 V123.2: 방금 렌더된 새 메시지 인덱스 (첫 렌더 후 즉시 Set에 추가)
-  const justRenderedIndexRef = useRef<number | null>(null);
-  
-  // 🎬 V123.2: 렌더 직후 즉시 애니메이션 완료로 표시 (깜빡임 방지)
-  useLayoutEffect(() => {
-    if (justRenderedIndexRef.current !== null) {
-      animatedIndicesRef.current.add(justRenderedIndexRef.current);
-      justRenderedIndexRef.current = null;
+  const getSpeakerColor = (speakerName: string): string => {
+    if (!speakerColorMapRef.current[speakerName]) {
+      speakerColorMapRef.current[speakerName] = DIALOGUE_SPEAKER_COLORS[colorIndexRef.current % DIALOGUE_SPEAKER_COLORS.length];
+      colorIndexRef.current++;
     }
-  });
-  
-  // 🎬 V123.0: state 변경 시 ref 동기화
-  useEffect(() => {
-    visibleCountRef.current = visibleCount;
-  }, [visibleCount]);
-  
-  useEffect(() => {
-    playbackPausedRef.current = playbackPaused;
-  }, [playbackPaused]);
+    return speakerColorMapRef.current[speakerName];
+  };
 
   const { data: sharedData, isLoading, error } = useQuery<SnapshotData>({
     queryKey: ['/api/share', shareId],
@@ -80,115 +216,14 @@ export default function SharePage() {
   });
 
   const messages = sharedData?.messages || [];
-  const allMessages = messages;
-
-  const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, []);
-
-  // 🎬 V123.0: Closure 버그 수정 - ref를 사용하여 최신 값 참조
-  const showNextMessage = useCallback(() => {
-    // 🎬 V123.0: ref로 최신 visibleCount 확인 (stale closure 방지)
-    const currentIndex = visibleCountRef.current;
-    
-    if (currentIndex >= allMessages.length || playbackPausedRef.current) {
-      // 🎬 V123.0: 플레이백 완료 시 타이핑 인디케이터 확실히 초기화
-      setIsTyping(false);
-      setTypingSpeaker(null);
-      console.log(`[🎬 V123.0] Playback complete: index=${currentIndex}, total=${allMessages.length}`);
-      return;
-    }
-
-    const currentMessage = allMessages[currentIndex];
-    const speaker = currentMessage?.agentName || currentMessage?.senderName || '발언자';
-    
-    setIsTyping(true);
-    setTypingSpeaker(speaker);
-
-    const typingDuration = Math.min(1500, Math.max(600, (currentMessage?.content?.length || 100) * 8));
-
-    playbackRef.current = setTimeout(() => {
-      setIsTyping(false);
-      setTypingSpeaker(null);
-      
-      // 🎬 V123.0: state와 ref 둘 다 업데이트
-      const nextIndex = visibleCountRef.current + 1;
-      visibleCountRef.current = nextIndex;
-      
-      // 🎬 V123.2: 렌더 전에 justRenderedIndexRef 설정 (useLayoutEffect에서 즉시 처리)
-      justRenderedIndexRef.current = currentIndex;
-      setVisibleCount(nextIndex);
-      
-      // 🎬 V123.2: scrollToBottom을 애니메이션 완료 후로 지연 (300ms 애니메이션 + 100ms 여유)
-      setTimeout(scrollToBottom, 400);
-      
-      // 🎬 V123.2: 다음 메시지 표시를 애니메이션 완료 후로 지연 (500ms)
-      setTimeout(() => {
-        if (visibleCountRef.current >= allMessages.length) {
-          // 플레이백 완료 - 타이핑 인디케이터 확실히 제거
-          setIsTyping(false);
-          setTypingSpeaker(null);
-          console.log(`[🎬 V123.2] Playback finished after timeout check`);
-          return;
-        }
-        showNextMessage();
-      }, 500);
-    }, typingDuration);
-  }, [allMessages, scrollToBottom]); // 🎬 V123.0: visibleCount, playbackPaused 제거 (ref 사용)
-
-  // 🎬 V123.0: startPlayback에서 pause ref도 초기화
-  const startPlayback = useCallback(() => {
-    if (playbackStarted && !playbackPaused) return;
-    setPlaybackStarted(true);
-    playbackPausedRef.current = false;
-    setPlaybackPaused(false);
-    showNextMessage();
-  }, [playbackStarted, playbackPaused, showNextMessage]);
-
-  // 🎬 V123.0: pausePlayback에서도 ref 업데이트
-  const pausePlayback = useCallback(() => {
-    playbackPausedRef.current = true;
-    setPlaybackPaused(true);
-    if (playbackRef.current) {
-      clearTimeout(playbackRef.current);
-      playbackRef.current = null;
-    }
-    setIsTyping(false);
-    setTypingSpeaker(null);
-  }, []);
-
-  // 🎬 V123.1: skipToEnd에서 모든 메시지를 애니메이션 없이 표시
-  const skipToEnd = useCallback(() => {
-    pausePlayback();
-    
-    // 🎬 V123.1: 모든 메시지를 애니메이션 완료로 표시 (깜빡임 방지)
-    for (let i = 0; i < allMessages.length; i++) {
-      animatedIndicesRef.current.add(i);
-    }
-    
-    visibleCountRef.current = allMessages.length;
-    setVisibleCount(allMessages.length);
-    setIsTyping(false);
-    setTypingSpeaker(null);
-    setTimeout(scrollToBottom, 100);
-  }, [pausePlayback, allMessages.length, scrollToBottom]);
-
-  useEffect(() => {
-    if (sharedData && !playbackStarted && allMessages.length > 0) {
-      const timer = setTimeout(() => {
-        startPlayback();
-      }, 500);
-      return () => clearTimeout(timer);
-    }
-  }, [sharedData, playbackStarted, allMessages.length, startPlayback]);
-
-  useEffect(() => {
-    return () => {
-      if (playbackRef.current) {
-        clearTimeout(playbackRef.current);
-      }
-    };
-  }, []);
+  
+  // V165.1: 웹소설 포맷 여부 감지 (metadata에서 확인)
+  const isWebNovelFormat = useMemo(() => {
+    if (!sharedData?.metadata) return false;
+    return sharedData.metadata.genre === '팬픽' || 
+           sharedData.metadata.genre === '코미디' ||
+           sharedData.metadata.isWebNovel === true;
+  }, [sharedData?.metadata]);
 
   const handleStartNew = () => {
     window.location.href = '/callnask';
@@ -218,7 +253,7 @@ export default function SharePage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+      <div className={`${NOVEL_STYLE.wrapper} flex items-center justify-center`}>
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-4 border-cyan-500 border-t-transparent mx-auto mb-4"></div>
           <p className="text-slate-400 font-mono">대화를 불러오는 중...</p>
@@ -229,7 +264,7 @@ export default function SharePage() {
 
   if (error || !sharedData) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+      <div className={`${NOVEL_STYLE.wrapper} flex items-center justify-center`}>
         <div className="text-center max-w-md mx-auto px-4">
           <div className="text-6xl mb-4">🔒</div>
           <h1 className="text-2xl font-bold text-white mb-2">대화를 찾을 수 없습니다</h1>
@@ -237,8 +272,8 @@ export default function SharePage() {
           <Button 
             onClick={handleStartNew}
             className="bg-cyan-600 hover:bg-cyan-500 text-white"
+            data-testid="button-start-new"
           >
-            <Play className="w-4 h-4 mr-2" />
             SUMMON 시작하기
           </Button>
         </div>
@@ -246,16 +281,13 @@ export default function SharePage() {
     );
   }
 
-  const userMessages = messages.filter(m => m.senderName && !m.agentName);
-  const firstQuestion = userMessages[0]?.content || sharedData.title || '';
-  const visibleMessages = allMessages.slice(0, visibleCount);
-  const isPlaybackComplete = visibleCount >= allMessages.length;
+  const title = sharedData.title || '';
 
   return (
-    <div className="h-screen bg-slate-950 flex flex-col overflow-hidden">
-      {/* 헤더 */}
-      <div className="flex-shrink-0 border-b border-slate-800 bg-slate-900">
-        <div className="px-4 py-4 max-w-4xl mx-auto">
+    <div className={NOVEL_STYLE.wrapper}>
+      {/* 헤더 - 고정 */}
+      <div className="sticky top-0 z-10 border-b border-slate-800 bg-[#0a1929]/95 backdrop-blur-sm">
+        <div className="px-4 py-3 max-w-3xl mx-auto">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <h1 
@@ -288,7 +320,7 @@ export default function SharePage() {
               <Button
                 onClick={handleStartNew}
                 className="bg-cyan-600 hover:bg-cyan-500 text-white text-sm"
-                data-testid="button-start-new"
+                data-testid="button-home"
               >
                 <Home className="w-4 h-4 mr-1" />
                 홈으로
@@ -298,175 +330,166 @@ export default function SharePage() {
         </div>
       </div>
 
-      {/* 원래 질문 표시 */}
-      {firstQuestion && (
-        <div className="flex-shrink-0 bg-slate-900/50 border-b border-slate-800">
-          <div className="px-4 py-3 max-w-4xl mx-auto">
-            <p className="text-xs text-slate-500 mb-1 font-mono">원래 질문</p>
-            <p className="text-sm text-white">{firstQuestion}</p>
-          </div>
-        </div>
-      )}
-
-      {/* 재생 컨트롤 */}
-      {!isPlaybackComplete && playbackStarted && (
-        <div className="flex-shrink-0 bg-slate-800/50 border-b border-slate-700">
-          <div className="px-4 py-2 max-w-4xl mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <span>{visibleCount} / {allMessages.length} 메시지</span>
-              {isTyping && typingSpeaker && (
-                <span className="text-cyan-400 animate-pulse">
-                  {typingSpeaker} 입력 중...
-                </span>
-              )}
+      {/* 메인 콘텐츠 */}
+      <div className={NOVEL_STYLE.container}>
+        {/* Scene 헤더 (웹소설 포맷인 경우만) */}
+        {isWebNovelFormat && (
+          <div className={NOVEL_STYLE.sceneHeader}>
+            <div className={NOVEL_STYLE.sceneTitle}>
+              SCENE 1
             </div>
-            <div className="flex items-center gap-2">
-              {playbackPaused ? (
-                <Button
-                  onClick={startPlayback}
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs border-slate-600"
-                >
-                  <Play className="w-3 h-3 mr-1" /> 계속
-                </Button>
-              ) : (
-                <Button
-                  onClick={pausePlayback}
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs border-slate-600"
-                >
-                  일시정지
-                </Button>
-              )}
-              <Button
-                onClick={skipToEnd}
-                size="sm"
-                variant="ghost"
-                className="h-7 text-xs text-slate-400 hover:text-white"
-              >
-                전체 보기
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 메시지 영역 */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="max-w-4xl mx-auto px-4 py-6 space-y-4">
-          {visibleMessages.map((message, idx) => {
-            const isUser = !message.agentName && message.senderName;
-            const isAnchor = message.agentName?.includes('앵커') || message.agentName?.includes('진행자') || message.agentName?.includes('Host');
-            const isInferred = message.isGrounded === false || message.metadata?.type === 'inferred';
-            const position = message.position || (isUser ? 'right' : 'left');
-            const speakerName = message.agentName || message.senderName || '발언자';
             
-            // 🎬 V123.1: 이미 애니메이션된 메시지는 애니메이션 클래스 제거 (깜빡임 방지)
-            const isNewMessage = idx === visibleCount - 1 && !animatedIndicesRef.current.has(idx);
-            const animationClass = isNewMessage 
-              ? 'animate-in fade-in slide-in-from-bottom-2 duration-300' 
-              : '';
+            {title && (
+              <div className={NOVEL_STYLE.sceneMeta}>
+                <div className={NOVEL_STYLE.sceneMetaText}>{title}</div>
+              </div>
+            )}
+            
+            <div className={NOVEL_STYLE.divider}>
+              <div className={NOVEL_STYLE.dividerLine} />
+              <span className={NOVEL_STYLE.dividerStar}>✦</span>
+              <div className={NOVEL_STYLE.dividerLine} />
+            </div>
+          </div>
+        )}
+        
+        {/* 일반 대화 제목 (웹소설이 아닌 경우) */}
+        {!isWebNovelFormat && title && (
+          <div className="text-center mb-8">
+            <h2 className="text-xl font-bold text-white mb-2">{title}</h2>
+            <div className={NOVEL_STYLE.divider}>
+              <div className={NOVEL_STYLE.dividerLine} />
+              <span className={NOVEL_STYLE.dividerStar}>✦</span>
+              <div className={NOVEL_STYLE.dividerLine} />
+            </div>
+          </div>
+        )}
 
+        {/* 📖 V165.1: 전체 메시지 즉시 렌더링 (애니메이션 없음) */}
+        {messages.map((message, idx) => {
+          const speakerName = message.agentName || message.senderName || '발언자';
+          const speakerColor = getSpeakerColor(speakerName);
+          const isNarration = message.metadata?.type === 'narration' || 
+                             message.metadata?.type === 'stage_direction' ||
+                             message.content?.startsWith('[') ||
+                             speakerName.includes('나레이터') ||
+                             speakerName.includes('지문');
+          
+          // 웹소설 포맷: 지문/내레이션 타입
+          if (isWebNovelFormat && isNarration) {
             return (
               <div 
-                key={message.id || idx} 
-                className={`flex ${position === 'right' ? 'justify-end' : 'justify-start'} ${animationClass}`}
-                data-testid={`message-${message.id || idx}`}
+                key={message.id || idx}
+                className={NOVEL_STYLE.narration}
+                data-testid={`share-narration-${idx}`}
               >
-                <div className={`max-w-[85%] ${position === 'right' ? 'items-end' : 'items-start'}`}>
-                  <div className={`rounded-xl p-4 border ${
-                    isUser 
-                      ? 'bg-cyan-900/30 border-cyan-700/50 rounded-tr-sm' 
-                      : 'bg-slate-800/50 border-slate-700/50 rounded-tl-sm'
-                  }`}>
-                    {/* 발화자 헤더 */}
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
-                        isUser ? 'bg-cyan-600' : isAnchor ? 'bg-purple-600' : 'bg-slate-600'
-                      }`}>
-                        {speakerName.charAt(0)}
-                      </div>
-                      <div>
-                        <span className="font-medium text-white">{speakerName}</span>
-                        {isUser && (
-                          <span className="ml-2 text-xs bg-cyan-500/20 text-cyan-400 px-1.5 py-0.5 rounded font-mono">
-                            질문
-                          </span>
-                        )}
-                        {!isUser && isInferred && (
-                          <span className="ml-2 text-xs bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded font-mono">
-                            AI 추론
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* 메시지 내용 */}
-                    <div className="prose prose-invert prose-sm max-w-none text-slate-200">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                        {message.content}
-                      </ReactMarkdown>
-                    </div>
-
-                    {/* 출처 */}
-                    {message.sources && message.sources.length > 0 && (
-                      <div className="mt-3 pt-3 border-t border-slate-700/50">
-                        <button
-                          onClick={() => setExpandedSources(expandedSources === (message.id || idx) ? null : (message.id || idx))}
-                          className="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1"
-                          data-testid={`button-sources-${message.id || idx}`}
-                        >
-                          <ExternalLink className="w-3 h-3" />
-                          출처 {message.sources.length}개
-                        </button>
-                        {expandedSources === (message.id || idx) && (
-                          <div className="mt-2 space-y-1">
-                            {message.sources.map((source, sourceIdx) => (
-                              <a
-                                key={sourceIdx}
-                                href={source.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="block text-xs text-slate-400 hover:text-cyan-400 truncate"
-                              >
-                                {source.title || source.url}
-                              </a>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
+                {message.content}
               </div>
             );
-          })}
-
-          {/* 타이핑 인디케이터 */}
-          {isTyping && typingSpeaker && (
-            <div className="flex justify-start animate-in fade-in duration-200">
-              <div className="bg-slate-800/50 rounded-xl p-4 border border-slate-700/50 rounded-tl-sm">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="w-8 h-8 rounded-full bg-cyan-600 flex items-center justify-center text-sm font-bold">
-                    {typingSpeaker.charAt(0)}
+          }
+          
+          // 웹소설 포맷: 대사 + 지문 혼합
+          if (isWebNovelFormat) {
+            return (
+              <div 
+                key={message.id || idx}
+                className={NOVEL_STYLE.webNovelBlock}
+                data-testid={`share-message-${idx}`}
+              >
+                <WebNovelContent 
+                  content={message.content}
+                  speakerColor={speakerColor}
+                  narrationColor="#94a3b8"
+                  getSpeakerColor={getSpeakerColor}
+                />
+              </div>
+            );
+          }
+          
+          // 일반 포맷: 기존 말풍선 스타일 + ReactMarkdown
+          const isUser = !message.agentName && message.senderName;
+          const isAnchor = message.agentName?.includes('앵커') || message.agentName?.includes('진행자') || message.agentName?.includes('Host');
+          const isInferred = message.isGrounded === false || message.metadata?.type === 'inferred';
+          const position = message.position || (isUser ? 'right' : 'left');
+          
+          return (
+            <div 
+              key={message.id || idx} 
+              className={`flex ${position === 'right' ? 'justify-end' : 'justify-start'} mb-4`}
+              data-testid={`share-message-${idx}`}
+            >
+              <div className={`max-w-[85%] ${position === 'right' ? 'items-end' : 'items-start'}`}>
+                <div className={`rounded-xl p-4 border ${
+                  isUser 
+                    ? 'bg-cyan-900/30 border-cyan-700/50 rounded-tr-sm' 
+                    : 'bg-slate-800/50 border-slate-700/50 rounded-tl-sm'
+                }`}>
+                  {/* 발화자 헤더 */}
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
+                      isUser ? 'bg-cyan-600' : isAnchor ? 'bg-purple-600' : 'bg-slate-600'
+                    }`}>
+                      {speakerName.charAt(0)}
+                    </div>
+                    <div>
+                      <span className="font-medium text-white">{speakerName}</span>
+                      {isUser && (
+                        <span className="ml-2 text-xs bg-cyan-500/20 text-cyan-400 px-1.5 py-0.5 rounded font-mono">
+                          질문
+                        </span>
+                      )}
+                      {!isUser && isInferred && (
+                        <span className="ml-2 text-xs bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded font-mono">
+                          AI 추론
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <span className="font-medium text-white">{typingSpeaker}</span>
-                </div>
-                <div className="flex gap-1.5 py-2">
-                  <span className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
-                  <span className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
-                  <span className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
+
+                  {/* 메시지 내용 - ReactMarkdown 유지 */}
+                  <div className="prose prose-invert prose-sm max-w-none text-slate-200">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      {message.content}
+                    </ReactMarkdown>
+                  </div>
+
+                  {/* 출처 */}
+                  {message.sources && message.sources.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-slate-700/50">
+                      <button
+                        onClick={() => setExpandedSources(expandedSources === (message.id || idx) ? null : (message.id || idx))}
+                        className="text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1"
+                        data-testid={`button-sources-${idx}`}
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        출처 {message.sources.length}개
+                      </button>
+                      {expandedSources === (message.id || idx) && (
+                        <div className="mt-2 space-y-1">
+                          {message.sources.map((source, sourceIdx) => (
+                            <a
+                              key={sourceIdx}
+                              href={source.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="block text-xs text-slate-400 hover:text-cyan-400 truncate"
+                            >
+                              {source.title || source.url}
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
-          )}
-
-          <div ref={messagesEndRef} />
-        </div>
+          );
+        })}
+        
+        {/* 하단 여백 */}
+        <div className="h-20" />
       </div>
-
     </div>
   );
 }
