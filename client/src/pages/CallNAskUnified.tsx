@@ -9164,7 +9164,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   setCharacterInputChips(prev => prev.slice(0, -1));
                 }
               }}
-              placeholder={characterInputChips.length === 0 ? "예: 트럼프, 마두로 (쉼표로 구분)" : "추가 인물..."}
+              placeholder={characterInputChips.length === 0 ? "예: 트럼프, 마두로 (쉼표 또는 엔터)" : "추가 인물..."}
               className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
               data-testid="input-character"
             />
