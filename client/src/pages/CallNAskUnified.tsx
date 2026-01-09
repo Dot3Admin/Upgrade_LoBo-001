@@ -4383,6 +4383,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     const hasNewCoreSituation = directorsNoteFields.coreSituation.trim();
     const isActuallyNewSceneMode = focusedSceneIndex === null; // 더 신뢰할 수 있는 기준
     
+    // 🎬 V161.7: Director's Note 생성 시 라이브러리 보호 해제
+    // 새 메시지가 서버에서 도착할 수 있도록 loadedDisplayedMessagesLengthRef 초기화
+    // 이렇게 해야 V161.7 가드가 새 메시지를 차단하지 않음
+    loadedDisplayedMessagesLengthRef.current = 0;
+    console.log('[🎬 V161.7] Director\'s Note generation started - library protection cleared');
+    
     if (hasNewCoreSituation) {
       // coreSituation이 있으면 해당 내용으로 생성
       console.log('[🎬 V161.2] Director\'s Note: Using coreSituation as prompt');
@@ -6597,8 +6603,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // displayedMessages에 있지만 서버에 없는 메시지 = 삭제됨
     // 🎯 V81.7: 사용자 선택 메시지(senderId='user-selection')는 보존
+    // 🎬 V161.7: 음수 ID 메시지(라이브러리 로드)는 삭제 대상에서 제외
     const deletedFromDisplay = displayedMessages.filter(m => 
-      !serverIds.has(m.id) && m.senderId !== 'user-selection'
+      !serverIds.has(m.id) && m.senderId !== 'user-selection' && m.id >= 0
     );
     
     // 방 전환 감지: 첫 메시지 ID가 완전히 다르면 완전 리셋
@@ -6608,7 +6615,37 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       displayedFirstId !== currentFirstId && 
       !serverIds.has(displayedFirstId);
     
-    if (isRoomSwitch) {
+    // 🎬 V161.7: 라이브러리에서 팬픽 로드 시 서버 메시지로 덮어쓰지 않음
+    // 로드된 팬픽이 있으면 방 전환 감지를 무시하고 기존 컨텐츠 보존
+    const isLibraryLoaded = loadedDisplayedMessagesLengthRef.current > 0;
+    
+    // 🎬 V161.7: 음수 ID 메시지가 있으면 로드된 팬픽이 표시 중
+    // 이 경우 새 서버 메시지를 추가(append)해야 함
+    const hasNegativeIdMessages = displayedMessages.some(m => m.id < 0);
+    
+    if (isRoomSwitch && hasNegativeIdMessages) {
+      // 🎬 V161.7: 로드된 팬픽(음수 ID) + 새 서버 메시지(양수 ID) 병합
+      // 기존 음수 ID 메시지 보존 + 새 양수 ID 메시지 추가
+      console.log(`[🎬 V161.7] Fanfic loaded - merging ${sessionFilteredMessages.length} new server messages with existing content`);
+      messageQueueRef.current = [];
+      queuedIdsRef.current.clear();
+      isProcessingQueueRef.current = false;
+      lastMessageIdsRef.current = currentIdsSignature;
+      
+      // 기존 음수 ID 메시지 유지 + 새 양수 ID 메시지 추가
+      const existingNegativeIds = displayedMessages.filter(m => m.id < 0);
+      const newPositiveIds = sessionFilteredMessages.filter(m => m.id > 0);
+      const mergedMessages = [...existingNegativeIds, ...newPositiveIds];
+      
+      console.log(`[🎬 V161.7] Merged: ${existingNegativeIds.length} library + ${newPositiveIds.length} new = ${mergedMessages.length} total`);
+      setDisplayedMessages(mergedMessages);
+      lastDisplayedIdRef.current = mergedMessages[mergedMessages.length - 1]?.id || 0;
+      return;
+    } else if (isRoomSwitch && isLibraryLoaded && !hasNegativeIdMessages) {
+      // 🎬 V161.7: 라이브러리 로드 상태에서는 서버 메시지 무시
+      console.log(`[🎬 V161.7] Library content protected - ignoring server room switch (loaded: ${loadedDisplayedMessagesLengthRef.current} messages)`);
+      return;
+    } else if (isRoomSwitch && !isLibraryLoaded && !hasNegativeIdMessages) {
       console.log(`[🎬 Step 44] 방 전환 감지: ${displayedFirstId} → ${currentFirstId}, 완전 리셋`);
       // 🎬 V161.4: 방 전환 시 새 메시지를 동기적으로 즉시 표시
       // setTimeout 없이 바로 setDisplayedMessages 호출 (세션 가드 불필요)
@@ -6627,9 +6664,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     // 삭제된 메시지가 있으면 displayedMessages에서 제거
     // 🎯 V81.7: 사용자 선택 메시지(senderId='user-selection')는 보존
+    // 🎬 V161.7: 음수 ID 메시지(라이브러리 로드)도 보존
     if (deletedFromDisplay.length > 0) {
       console.log(`[🎬 Step 44] ${deletedFromDisplay.length}개 메시지 삭제 감지, UI 동기화`);
-      setDisplayedMessages(prev => prev.filter(m => serverIds.has(m.id) || m.senderId === 'user-selection'));
+      setDisplayedMessages(prev => prev.filter(m => 
+        serverIds.has(m.id) || 
+        m.senderId === 'user-selection' ||
+        m.id < 0 // 🎬 V161.7: 음수 ID = 라이브러리 로드된 메시지 보존
+      ));
       deletedFromDisplay.forEach(m => queuedIdsRef.current.delete(m.id));
     }
     
