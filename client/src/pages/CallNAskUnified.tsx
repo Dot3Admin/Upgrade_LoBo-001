@@ -6572,6 +6572,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       if (newPositiveIds.length > 0) {
         setHasUnsavedChanges(true);
         console.log('[🎬 V162.1] Save button enabled - new content merged');
+        // 🎬 V162.3: 기존 watchModeTurns 메타데이터 유지 + 새 턴만 추가
+        // 기존 라이브러리 턴의 메타데이터(색상, 위치 등)를 보존하면서 새 콘텐츠 추가
+        const existingTurnsCount = watchModeTurns.length;
+        const newTurns = newPositiveIds.map((m, idx) => ({
+          turnIndex: existingTurnsCount + idx,
+          speakerId: m.senderName || m.agentName || '화자',
+          speakerLabel: m.senderName || m.agentName || '화자',
+          text: m.content,
+          linkedReceiptIds: undefined,
+          references: undefined,
+          speakerPosition: m.position as 'left' | 'right' | undefined,
+        }));
+        setWatchModeTurns(prev => [...prev, ...newTurns]);
+        console.log(`[🎬 V162.3] watchModeTurns extended: ${existingTurnsCount} existing + ${newTurns.length} new = ${existingTurnsCount + newTurns.length} total`);
       }
       return;
     } else if (isRoomSwitch && isLibraryLoaded && !hasNegativeIdMessages) {
