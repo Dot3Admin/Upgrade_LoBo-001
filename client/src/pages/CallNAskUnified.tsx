@@ -3195,16 +3195,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [characterInputValue, setCharacterInputValue] = useState(''); // 현재 입력 중인 캐릭터
   const [showScenarioSettings, setShowScenarioSettings] = useState(false); // 상세 설정 아코디언 표시
   
-  // 📖 V144.0: 5-Tier Fanfic Options System - UI에 표시되는 옵션만 포함 (백엔드 subset)
-  type FanficTone = 'fluff' | 'angst' | 'crack' | 'romantic' | 'dramatic' | 'sensual' | '';
-  type FanficStyle = 'descriptive' | 'dialogue' | 'internal' | 'cinematic' | 'poetic' | '';
-  type FanficPlot = 'slice_of_life' | 'conflict' | 'reunion' | 'confession' | 'misunderstanding' | '';
-  type FanficTrope = 'hurt_comfort' | 'fake_dating' | 'jealousy' | 'childhood_friends' | 'love_triangle' | '';
+  // 📖 V151.0: 5-Tier Fanfic Options System - 복수 선택 지원 (최대 2개)
+  type FanficToneValue = 'fluff' | 'angst' | 'crack' | 'romantic' | 'dramatic' | 'sensual';
+  type FanficStyleValue = 'descriptive' | 'dialogue' | 'internal' | 'cinematic' | 'poetic';
+  type FanficPlotValue = 'slice_of_life' | 'conflict' | 'reunion' | 'confession' | 'misunderstanding';
+  type FanficTropeValue = 'hurt_comfort' | 'fake_dating' | 'jealousy' | 'childhood_friends' | 'love_triangle';
   interface FanficOptions {
-    tone?: FanficTone;
-    style?: FanficStyle;
-    plot?: FanficPlot;
-    trope?: FanficTrope;
+    tone?: FanficToneValue | FanficToneValue[];  // V151.0: 복수 선택 지원
+    style?: FanficStyleValue | FanficStyleValue[];  // V151.0: 복수 선택 지원
+    plot?: FanficPlotValue | FanficPlotValue[];  // V151.0: 복수 선택 지원
+    trope?: FanficTropeValue | FanficTropeValue[];  // V151.0: 복수 선택 지원
     adultContent?: boolean;
   }
   const [fanficOptions, setFanficOptions] = useState<FanficOptions>({});
@@ -8567,116 +8567,169 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-purple-500/30">
           <label className="text-sm text-purple-400 font-medium">📖 창작 옵션 (V144.0)</label>
           
-          {/* Tone 선택 */}
+          {/* 🎯 V151.0: 복수 선택 지원 헬퍼 함수 */}
+          {/* Tone 선택 (복수 선택 가능 - 최대 2개) */}
           <div className="space-y-1">
-            <span className="text-xs text-slate-500">분위기 (Tone)</span>
+            <span className="text-xs text-slate-500">분위기 (Tone) <span className="text-purple-400">최대 2개</span></span>
             <div className="flex flex-wrap gap-1.5">
               {[
-                { id: 'fluff' as FanficTone, label: '달달한', icon: '🍬' },
-                { id: 'angst' as FanficTone, label: '슬픈', icon: '💔' },
-                { id: 'crack' as FanficTone, label: '유쾌한', icon: '🤣' },
-                { id: 'romantic' as FanficTone, label: '로맨틱', icon: '💗' },
-                { id: 'dramatic' as FanficTone, label: '극적인', icon: '🎭' },
-                { id: 'sensual' as FanficTone, label: '관능적', icon: '🔥' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setFanficOptions(prev => ({ ...prev, tone: prev.tone === opt.id ? '' : opt.id }))}
-                  className={`px-2 py-1 rounded text-xs transition-all ${
-                    fanficOptions.tone === opt.id
-                      ? 'bg-purple-600 text-white'
-                      : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                  }`}
-                  data-testid={`button-tone-${opt.id}`}
-                >
-                  {opt.icon} {opt.label}
-                </button>
-              ))}
+                { id: 'fluff' as FanficToneValue, label: '달달한', icon: '🍬' },
+                { id: 'angst' as FanficToneValue, label: '슬픈', icon: '💔' },
+                { id: 'crack' as FanficToneValue, label: '유쾌한', icon: '🤣' },
+                { id: 'romantic' as FanficToneValue, label: '로맨틱', icon: '💗' },
+                { id: 'dramatic' as FanficToneValue, label: '극적인', icon: '🎭' },
+                { id: 'sensual' as FanficToneValue, label: '관능적', icon: '🔥' },
+              ].map((opt) => {
+                const currentTones: FanficToneValue[] = Array.isArray(fanficOptions.tone) ? fanficOptions.tone : (fanficOptions.tone ? [fanficOptions.tone] : []);
+                const isSelected = currentTones.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFanficOptions(prev => {
+                      const current: FanficToneValue[] = Array.isArray(prev.tone) ? prev.tone : (prev.tone ? [prev.tone] : []);
+                      if (current.includes(opt.id)) {
+                        const filtered = current.filter(t => t !== opt.id);
+                        return { ...prev, tone: filtered.length > 0 ? filtered : undefined };
+                      } else if (current.length < 2) {
+                        return { ...prev, tone: [...current, opt.id] as FanficToneValue[] };
+                      }
+                      return prev;
+                    })}
+                    className={`px-2 py-1 rounded text-xs transition-all ${
+                      isSelected
+                        ? 'bg-purple-600 text-white ring-1 ring-purple-400'
+                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                    }`}
+                    data-testid={`button-tone-${opt.id}`}
+                  >
+                    {opt.icon} {opt.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
           
-          {/* Style 선택 */}
+          {/* Style 선택 (복수 선택 가능 - 최대 2개) */}
           <div className="space-y-1">
-            <span className="text-xs text-slate-500">서술방식 (Style)</span>
+            <span className="text-xs text-slate-500">서술방식 (Style) <span className="text-purple-400">최대 2개</span></span>
             <div className="flex flex-wrap gap-1.5">
               {[
-                { id: 'descriptive' as FanficStyle, label: '묘사 중심', icon: '📝' },
-                { id: 'dialogue' as FanficStyle, label: '대화 중심', icon: '💬' },
-                { id: 'internal' as FanficStyle, label: '내면 독백', icon: '🧠' },
-                { id: 'cinematic' as FanficStyle, label: '영화적', icon: '🎬' },
-                { id: 'poetic' as FanficStyle, label: '시적', icon: '✨' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setFanficOptions(prev => ({ ...prev, style: prev.style === opt.id ? '' : opt.id }))}
-                  className={`px-2 py-1 rounded text-xs transition-all ${
-                    fanficOptions.style === opt.id
-                      ? 'bg-purple-600 text-white'
-                      : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                  }`}
-                  data-testid={`button-style-${opt.id}`}
-                >
-                  {opt.icon} {opt.label}
-                </button>
-              ))}
+                { id: 'descriptive' as FanficStyleValue, label: '묘사 중심', icon: '📝' },
+                { id: 'dialogue' as FanficStyleValue, label: '대화 중심', icon: '💬' },
+                { id: 'internal' as FanficStyleValue, label: '내면 독백', icon: '🧠' },
+                { id: 'cinematic' as FanficStyleValue, label: '영화적', icon: '🎬' },
+                { id: 'poetic' as FanficStyleValue, label: '시적', icon: '✨' },
+              ].map((opt) => {
+                const currentStyles: FanficStyleValue[] = Array.isArray(fanficOptions.style) ? fanficOptions.style : (fanficOptions.style ? [fanficOptions.style] : []);
+                const isSelected = currentStyles.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFanficOptions(prev => {
+                      const current: FanficStyleValue[] = Array.isArray(prev.style) ? prev.style : (prev.style ? [prev.style] : []);
+                      if (current.includes(opt.id)) {
+                        const filtered = current.filter(s => s !== opt.id);
+                        return { ...prev, style: filtered.length > 0 ? filtered : undefined };
+                      } else if (current.length < 2) {
+                        return { ...prev, style: [...current, opt.id] as FanficStyleValue[] };
+                      }
+                      return prev;
+                    })}
+                    className={`px-2 py-1 rounded text-xs transition-all ${
+                      isSelected
+                        ? 'bg-purple-600 text-white ring-1 ring-purple-400'
+                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                    }`}
+                    data-testid={`button-style-${opt.id}`}
+                  >
+                    {opt.icon} {opt.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
           
-          {/* Plot 선택 */}
+          {/* Plot 선택 (복수 선택 가능 - 최대 2개) */}
           <div className="space-y-1">
-            <span className="text-xs text-slate-500">플롯구조 (Plot)</span>
+            <span className="text-xs text-slate-500">플롯구조 (Plot) <span className="text-purple-400">최대 2개</span></span>
             <div className="flex flex-wrap gap-1.5">
               {[
-                { id: 'slice_of_life' as FanficPlot, label: '일상', icon: '☕' },
-                { id: 'conflict' as FanficPlot, label: '갈등-해결', icon: '⚔️' },
-                { id: 'reunion' as FanficPlot, label: '재회', icon: '🔄' },
-                { id: 'confession' as FanficPlot, label: '고백', icon: '💌' },
-                { id: 'misunderstanding' as FanficPlot, label: '오해-화해', icon: '🤝' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setFanficOptions(prev => ({ ...prev, plot: prev.plot === opt.id ? '' : opt.id }))}
-                  className={`px-2 py-1 rounded text-xs transition-all ${
-                    fanficOptions.plot === opt.id
-                      ? 'bg-purple-600 text-white'
-                      : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                  }`}
-                  data-testid={`button-plot-${opt.id}`}
-                >
-                  {opt.icon} {opt.label}
-                </button>
-              ))}
+                { id: 'slice_of_life' as FanficPlotValue, label: '일상', icon: '☕' },
+                { id: 'conflict' as FanficPlotValue, label: '갈등-해결', icon: '⚔️' },
+                { id: 'reunion' as FanficPlotValue, label: '재회', icon: '🔄' },
+                { id: 'confession' as FanficPlotValue, label: '고백', icon: '💌' },
+                { id: 'misunderstanding' as FanficPlotValue, label: '오해-화해', icon: '🤝' },
+              ].map((opt) => {
+                const currentPlots: FanficPlotValue[] = Array.isArray(fanficOptions.plot) ? fanficOptions.plot : (fanficOptions.plot ? [fanficOptions.plot] : []);
+                const isSelected = currentPlots.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFanficOptions(prev => {
+                      const current: FanficPlotValue[] = Array.isArray(prev.plot) ? prev.plot : (prev.plot ? [prev.plot] : []);
+                      if (current.includes(opt.id)) {
+                        const filtered = current.filter(p => p !== opt.id);
+                        return { ...prev, plot: filtered.length > 0 ? filtered : undefined };
+                      } else if (current.length < 2) {
+                        return { ...prev, plot: [...current, opt.id] as FanficPlotValue[] };
+                      }
+                      return prev;
+                    })}
+                    className={`px-2 py-1 rounded text-xs transition-all ${
+                      isSelected
+                        ? 'bg-purple-600 text-white ring-1 ring-purple-400'
+                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                    }`}
+                    data-testid={`button-plot-${opt.id}`}
+                  >
+                    {opt.icon} {opt.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
           
-          {/* Trope 선택 */}
+          {/* Trope 선택 (복수 선택 가능 - 최대 2개) */}
           <div className="space-y-1">
-            <span className="text-xs text-slate-500">클리셰 (Trope)</span>
+            <span className="text-xs text-slate-500">클리셰 (Trope) <span className="text-purple-400">최대 2개</span></span>
             <div className="flex flex-wrap gap-1.5">
               {[
-                { id: 'hurt_comfort' as FanficTrope, label: '상처-위로', icon: '🩹' },
-                { id: 'fake_dating' as FanficTrope, label: '가짜 연애', icon: '💍' },
-                { id: 'jealousy' as FanficTrope, label: '질투', icon: '😤' },
-                { id: 'childhood_friends' as FanficTrope, label: '소꿉친구', icon: '👫' },
-                { id: 'love_triangle' as FanficTrope, label: '삼각관계', icon: '💔' },
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setFanficOptions(prev => ({ ...prev, trope: prev.trope === opt.id ? '' : opt.id }))}
-                  className={`px-2 py-1 rounded text-xs transition-all ${
-                    fanficOptions.trope === opt.id
-                      ? 'bg-purple-600 text-white'
-                      : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                  }`}
-                  data-testid={`button-trope-${opt.id}`}
-                >
-                  {opt.icon} {opt.label}
-                </button>
-              ))}
+                { id: 'hurt_comfort' as FanficTropeValue, label: '상처-위로', icon: '🩹' },
+                { id: 'fake_dating' as FanficTropeValue, label: '가짜 연애', icon: '💍' },
+                { id: 'jealousy' as FanficTropeValue, label: '질투', icon: '😤' },
+                { id: 'childhood_friends' as FanficTropeValue, label: '소꿉친구', icon: '👫' },
+                { id: 'love_triangle' as FanficTropeValue, label: '삼각관계', icon: '💔' },
+              ].map((opt) => {
+                const currentTropes: FanficTropeValue[] = Array.isArray(fanficOptions.trope) ? fanficOptions.trope : (fanficOptions.trope ? [fanficOptions.trope] : []);
+                const isSelected = currentTropes.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFanficOptions(prev => {
+                      const current: FanficTropeValue[] = Array.isArray(prev.trope) ? prev.trope : (prev.trope ? [prev.trope] : []);
+                      if (current.includes(opt.id)) {
+                        const filtered = current.filter(t => t !== opt.id);
+                        return { ...prev, trope: filtered.length > 0 ? filtered : undefined };
+                      } else if (current.length < 2) {
+                        return { ...prev, trope: [...current, opt.id] as FanficTropeValue[] };
+                      }
+                      return prev;
+                    })}
+                    className={`px-2 py-1 rounded text-xs transition-all ${
+                      isSelected
+                        ? 'bg-purple-600 text-white ring-1 ring-purple-400'
+                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                    }`}
+                    data-testid={`button-trope-${opt.id}`}
+                  >
+                    {opt.icon} {opt.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
           

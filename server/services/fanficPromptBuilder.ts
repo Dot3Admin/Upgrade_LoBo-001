@@ -62,11 +62,11 @@ export type FanficTrope =
   | 'love_triangle';   // 삼각관계
 
 export interface FanficOptions {
-  tone?: FanficTone;
-  style?: FanficStyle;
-  plot?: FanficPlot;
+  tone?: FanficTone | FanficTone[];  // V151.0: 복수 선택 지원
+  style?: FanficStyle | FanficStyle[];  // V151.0: 복수 선택 지원
+  plot?: FanficPlot | FanficPlot[];  // V151.0: 복수 선택 지원
   genre?: FanficGenre;
-  trope?: FanficTrope;
+  trope?: FanficTrope | FanficTrope[];  // V151.0: 복수 선택 지원
   adultContent?: boolean; // 19+ 성인향 허용
 }
 
@@ -362,29 +362,47 @@ export function buildFanficPrompt(options: FanficOptions): string {
 - 클리셰도, 반전도, 당신의 선택입니다. 과감하게 가세요!
 `);
 
-  // 톤 지시어
-  if (options.tone && TONE_DIRECTIVES[options.tone]) {
-    sections.push(TONE_DIRECTIVES[options.tone]);
+  // 🎯 V151.0: 복수 선택 지원 - 배열/단일값 모두 처리
+  const toArray = <T,>(val: T | T[] | undefined): T[] => {
+    if (!val) return [];
+    return Array.isArray(val) ? val : [val];
+  };
+
+  // 톤 지시어 (복수 선택 지원)
+  const tones = toArray(options.tone);
+  for (const tone of tones) {
+    if (TONE_DIRECTIVES[tone]) {
+      sections.push(TONE_DIRECTIVES[tone]);
+    }
   }
   
-  // 스타일 지시어
-  if (options.style && STYLE_DIRECTIVES[options.style]) {
-    sections.push(STYLE_DIRECTIVES[options.style]);
+  // 스타일 지시어 (복수 선택 지원)
+  const styles = toArray(options.style);
+  for (const style of styles) {
+    if (STYLE_DIRECTIVES[style]) {
+      sections.push(STYLE_DIRECTIVES[style]);
+    }
   }
   
-  // 플롯 지시어
-  if (options.plot && PLOT_DIRECTIVES[options.plot]) {
-    sections.push(PLOT_DIRECTIVES[options.plot]);
+  // 플롯 지시어 (복수 선택 지원)
+  const plots = toArray(options.plot);
+  for (const plot of plots) {
+    if (PLOT_DIRECTIVES[plot]) {
+      sections.push(PLOT_DIRECTIVES[plot]);
+    }
   }
   
-  // 장르 지시어
+  // 장르 지시어 (단일 선택 유지)
   if (options.genre && GENRE_DIRECTIVES[options.genre]) {
     sections.push(GENRE_DIRECTIVES[options.genre]);
   }
   
-  // 트로프 지시어
-  if (options.trope && TROPE_DIRECTIVES[options.trope]) {
-    sections.push(TROPE_DIRECTIVES[options.trope]);
+  // 트로프 지시어 (복수 선택 지원)
+  const tropes = toArray(options.trope);
+  for (const trope of tropes) {
+    if (TROPE_DIRECTIVES[trope]) {
+      sections.push(TROPE_DIRECTIVES[trope]);
+    }
   }
   
   // 성인향 콘텐츠 허용 시 - V146.0 강화 (시스템 인스트럭션 최우선 주입)
