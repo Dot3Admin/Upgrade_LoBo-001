@@ -9583,23 +9583,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             />
           </div>
           
-          {/* 🎬 V160.2: 보관함 버튼 - 홈 화면에서 언제든 접근 가능 */}
-          <button
-            type="button"
-            onClick={() => setShowFanficLibrary(true)}
-            className="w-full flex items-center justify-center gap-2 py-2.5 mt-2 rounded-lg font-medium transition-all bg-slate-800 border border-pink-700/50 text-pink-400 hover:bg-pink-900/30 hover:border-pink-600"
-            data-testid="button-fanfic-library-home"
-          >
-            <Heart className="w-4 h-4" />
-            <span>
-              {savedFanficsList.length > 0 
-                ? `내 보관함 (${savedFanficsList.length}개)`
-                : '내 보관함 (비어있음)'
-              }
-            </span>
-          </button>
-          
-          {/* 🎬 V128.0: 조건부 버튼 - 빈 필드면 AI 채우기, 채워졌으면 NEXT */}
+          {/* 🎬 V160.3: 하단 액션 바 - Flexbox 레이아웃 */}
           {(() => {
             const hasEmptyFields = 
               !scenarioFields.coreSituation?.trim() ||
@@ -9610,61 +9594,75 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             const hasMinChars = characterInputChips.length >= 2;
             const hasGenre = !!selectedGenre;
             
-            if (hasEmptyFields) {
-              // 빈 필드가 있으면 "빈 필드 AI 채우기" 버튼 - 장르/캐릭터 없이도 활성화
-              return (
+            return (
+              <div className="flex items-center gap-3 pt-2">
+                {/* 왼쪽: 내 보관함 버튼 */}
                 <button
                   type="button"
-                  onClick={requestScenarioAutoRecommend}
-                  disabled={scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading}
-                  className={`w-full flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
-                    scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
-                      ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
-                      : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-lg'
-                  }`}
-                  data-testid="button-scenario-auto-recommend"
+                  onClick={() => setShowFanficLibrary(true)}
+                  className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-all bg-slate-800 border border-pink-700/50 text-pink-400 hover:bg-pink-900/30 hover:border-pink-600 flex-shrink-0"
+                  data-testid="button-fanfic-library-home"
                 >
-                  {isScenarioFieldsLoading ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>작가가 쓰는 중...</span>
-                    </>
-                  ) : scenarioAutoRecommendCooldown > 0 ? (
-                    <span>⏱️ {formatCooldown(scenarioAutoRecommendCooldown)}</span>
-                  ) : (
-                    <>
-                      <Sparkles className="w-4 h-4" />
-                      <span>빈 필드 AI 채우기</span>
-                    </>
-                  )}
+                  <Heart className="w-4 h-4" />
+                  <span className="text-sm">
+                    {savedFanficsList.length > 0 
+                      ? `보관함 (${savedFanficsList.length})`
+                      : '보관함'
+                    }
+                  </span>
                 </button>
-              );
-            } else {
-              // 모든 필드가 채워졌으면 "NEXT" 버튼 - 바로 대화방 직행
-              return (
-                <button
-                  type="button"
-                  disabled={!hasMinChars || !hasGenre}
-                  onClick={() => {
-                    const genreLabel = selectedGenre === 'fanfic' ? '팬픽' : selectedGenre === 'comedy' ? '코미디' : selectedGenre === 'debate' ? '끝장토론' : '다큐멘터리';
-                    const topic = messageInput.trim() || `${characterInputChips.join(' vs ')} ${genreLabel}`;
-                    console.log('[V128.0] NEXT clicked - starting scenario directly:', { characters: characterInputChips, genre: selectedGenre, topic });
-                    // 🎬 V155.2: 시나리오 제목 저장
-                    setScenarioFields(prev => ({ ...prev, title: topic }));
-                    submitQuestion(topic, false, characterInputChips[0]);
-                  }}
-                  className={`w-full flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
-                    !hasMinChars || !hasGenre
-                      ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
-                      : 'bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white shadow-lg ring-2 ring-emerald-400/30'
-                  }`}
-                  data-testid="button-next-to-chat"
-                >
-                  <span>Next</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              );
-            }
+                
+                {/* 오른쪽: AI 채우기 또는 NEXT 버튼 */}
+                {hasEmptyFields ? (
+                  <button
+                    type="button"
+                    onClick={requestScenarioAutoRecommend}
+                    disabled={scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading}
+                    className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
+                      scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
+                        ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
+                        : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-lg'
+                    }`}
+                    data-testid="button-scenario-auto-recommend"
+                  >
+                    {isScenarioFieldsLoading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>작가가 쓰는 중...</span>
+                      </>
+                    ) : scenarioAutoRecommendCooldown > 0 ? (
+                      <span>⏱️ {formatCooldown(scenarioAutoRecommendCooldown)}</span>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4" />
+                        <span>빈 필드 AI 채우기</span>
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={!hasMinChars || !hasGenre}
+                    onClick={() => {
+                      const genreLabel = selectedGenre === 'fanfic' ? '팬픽' : selectedGenre === 'comedy' ? '코미디' : selectedGenre === 'debate' ? '끝장토론' : '다큐멘터리';
+                      const topic = messageInput.trim() || `${characterInputChips.join(' vs ')} ${genreLabel}`;
+                      console.log('[V128.0] NEXT clicked - starting scenario directly:', { characters: characterInputChips, genre: selectedGenre, topic });
+                      setScenarioFields(prev => ({ ...prev, title: topic }));
+                      submitQuestion(topic, false, characterInputChips[0]);
+                    }}
+                    className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
+                      !hasMinChars || !hasGenre
+                        ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
+                        : 'bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white shadow-lg ring-2 ring-emerald-400/30'
+                    }`}
+                    data-testid="button-next-to-chat"
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            );
           })()}
           
           {/* 작가 애니메이션 */}
@@ -13797,16 +13795,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         />
       )}
 
-      {/* 🎬 V160.0: 팬픽 보관함 Bottom Sheet */}
+      {/* 🎬 V160.3: 팬픽 보관함 Bottom Sheet - max-height 66vh, slide-up 애니메이션 */}
       <Drawer open={showFanficLibrary} onOpenChange={setShowFanficLibrary}>
-        <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[80vh] flex flex-col">
-          <DrawerHeader className="text-left pb-2 flex-shrink-0">
+        <DrawerContent 
+          className="bg-slate-900 border-slate-700 pb-safe flex flex-col animate-in slide-in-from-bottom duration-300"
+          style={{ maxHeight: '66vh' }}
+        >
+          <DrawerHeader className="text-left pb-2 flex-shrink-0 border-b border-slate-800">
             <DrawerTitle className="text-lg font-bold text-white flex items-center gap-2">
               <Heart className="w-5 h-5 text-pink-400" />
-              내 팬픽 보관함
+              내 보관함
+              {savedFanficsList.length > 0 && (
+                <span className="text-sm font-normal text-slate-400">({savedFanficsList.length}개)</span>
+              )}
             </DrawerTitle>
             <p className="text-xs text-slate-500 mt-1">
-              저장된 팬픽을 탭하여 불러오기
+              저장된 스토리를 탭하여 불러오기
             </p>
           </DrawerHeader>
           
