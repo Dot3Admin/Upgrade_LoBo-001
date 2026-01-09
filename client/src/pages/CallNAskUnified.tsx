@@ -3123,6 +3123,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     cliffhanger: string;
   } | null>(null); // 생성 중인 Scene 요약 (전체 구조)
   const [isGeneratingSceneSummary, setIsGeneratingSceneSummary] = useState(false);
+  // 🎬 V161.8: 이미 전환 팝업을 표시한 Scene 번호 추적 (무한 재열림 방지)
+  const lastTransitionShownForSceneRef = useRef<number | null>(null);
   
   // 🎯 Step 58: 첫 질문 (후속 질문 맥락 유지용) - V108.0 Scene API에서 사용
   const [originalTopic, setOriginalTopic] = useState<string | null>(null);
@@ -3888,9 +3890,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     setTurnsInCurrentScene(turnsThisScene);
     
-    // Scene 전환 트리거: threshold 도달 + 아직 전환 UI 미표시 + 요약 생성 중 아님
-    if (turnsThisScene >= SCENE_TURN_THRESHOLD && !showSceneTransition && !isGeneratingSceneSummary && !isWaitingForResponse) {
+    // 🎬 V161.8: Scene 전환 트리거 - 같은 Scene에 대해 한 번만 팝업 표시
+    // lastTransitionShownForSceneRef가 현재 Scene 번호와 같으면 이미 팝업을 표시했으므로 스킵
+    const alreadyShownForThisScene = lastTransitionShownForSceneRef.current === currentSceneNumber;
+    
+    // Scene 전환 트리거: threshold 도달 + 아직 전환 UI 미표시 + 요약 생성 중 아님 + 이미 표시 안함
+    if (turnsThisScene >= SCENE_TURN_THRESHOLD && !showSceneTransition && !isGeneratingSceneSummary && !isWaitingForResponse && !alreadyShownForThisScene) {
       console.log(`[🎬 V108.0] Scene ${currentSceneNumber} reached ${turnsThisScene} turns - triggering transition`);
+      lastTransitionShownForSceneRef.current = currentSceneNumber; // 🎬 V161.8: 이 Scene에 대해 팝업 표시됨 기록
       handleSceneComplete();
     }
   }, [displayedMessages.length, viewMode, showSceneTransition, isGeneratingSceneSummary, isWaitingForResponse, regeneratingSceneIndex, currentSceneNumber, sceneHistory]);
@@ -4097,6 +4104,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setTurnsInCurrentScene(0);
     setShowSceneTransition(false);
     setPendingSceneSummary(null);
+    // 🎬 V161.8: 새 Scene 시작 시 ref 초기화 (다음 Scene 팝업 표시 가능하도록)
+    lastTransitionShownForSceneRef.current = null;
     
     console.log(`[🎬 V108.0] Starting Scene ${currentSceneNumber + 1}`);
   }, [currentSceneNumber, sceneHistory, scenarioFields, displayedMessages.length, pendingSceneSummary, guestToken]);
@@ -4369,6 +4378,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         setDisplayedMessages(prev => [...prev, sceneBreakMessage]);
         setCurrentSceneNumber(prev => prev + 1);
         setTurnsInCurrentScene(0);
+        // 🎬 V161.8: 새 Scene 시작 시 ref 초기화 (다음 Scene 팝업 표시 가능하도록)
+        lastTransitionShownForSceneRef.current = null;
       }
     } else {
       // Case B: 설정 유지 → 대화 이어가기
