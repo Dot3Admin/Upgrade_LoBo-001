@@ -522,70 +522,10 @@ WARNING: 이 요청은 완전한 성인용(R-rated) 창작물이다.
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 🎯 V154.0 Dynamic Prompt Assembler - 레지스트리 기반 프롬프트 조립
+// 📤 Export Directives for External Use
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { buildFullPromptFromRegistry, assembleGenrePrompt, GenreKey, GENRE_REGISTRY } from '../search/genreRegistry';
-
-export function buildDynamicPrompt(
-  scenarioGenre: string,
-  options: FanficOptions = {}
-): string {
-  console.log(`[📖 V154.0 ASSEMBLER] Dynamic Prompt 조립 시작: genre=${scenarioGenre}`);
-  
-  const toneDirectives: Record<string, string> = {};
-  Object.entries(TONE_DIRECTIVES).forEach(([key, value]) => {
-    toneDirectives[key] = value;
-  });
-  
-  const basePrompt = buildFullPromptFromRegistry(scenarioGenre, options, toneDirectives);
-  
-  const additionalDirectives: string[] = [];
-  
-  const toArray = <T,>(val: T | T[] | undefined): T[] => {
-    if (!val) return [];
-    return Array.isArray(val) ? val : [val];
-  };
-  
-  const styles = toArray(options.style);
-  for (const style of styles) {
-    if (STYLE_DIRECTIVES[style]) {
-      additionalDirectives.push(STYLE_DIRECTIVES[style]);
-    }
-  }
-  
-  const plots = toArray(options.plot);
-  for (const plot of plots) {
-    if (PLOT_DIRECTIVES[plot]) {
-      additionalDirectives.push(PLOT_DIRECTIVES[plot]);
-    }
-  }
-  
-  if (options.genre && GENRE_DIRECTIVES[options.genre]) {
-    additionalDirectives.push(GENRE_DIRECTIVES[options.genre]);
-  }
-  
-  const tropes = toArray(options.trope);
-  for (const trope of tropes) {
-    if (TROPE_DIRECTIVES[trope]) {
-      additionalDirectives.push(TROPE_DIRECTIVES[trope]);
-    }
-  }
-  
-  const finalPrompt = [basePrompt, ...additionalDirectives].join('\n\n');
-  
-  console.log(`[📖 V154.0 ASSEMBLER] 조립 완료: ${finalPrompt.length}자`);
-  console.log(`[📖 V154.0 ASSEMBLER] - 스타일 지시어: ${styles.length}개`);
-  console.log(`[📖 V154.0 ASSEMBLER] - 플롯 지시어: ${plots.length}개`);
-  console.log(`[📖 V154.0 ASSEMBLER] - 트로프 지시어: ${tropes.length}개`);
-  
-  return finalPrompt;
-}
-
-export { TONE_DIRECTIVES, STYLE_DIRECTIVES, PLOT_DIRECTIVES, TROPE_DIRECTIVES, GENRE_DIRECTIVES as RELATION_GENRE_DIRECTIVES };
-
-export { buildFullPromptFromRegistry, assembleGenrePrompt, GENRE_REGISTRY };
-export type { GenreKey };
+export { TONE_DIRECTIVES, STYLE_DIRECTIVES, PLOT_DIRECTIVES, TROPE_DIRECTIVES, GENRE_DIRECTIVES };
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 📤 Export Utility Functions

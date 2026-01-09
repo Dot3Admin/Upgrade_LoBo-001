@@ -11,7 +11,7 @@
  * - adultModeStyle: 성인향 활성화 시 스타일
  */
 
-import { FanficOptions, FanficTone, FanficStyle, FanficPlot, FanficTrope } from '../services/fanficPromptBuilder';
+import type { FanficOptions, FanficTone } from '../services/fanficTypes';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 📋 Type Definitions
