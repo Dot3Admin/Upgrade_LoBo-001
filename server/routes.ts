@@ -17352,6 +17352,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
   // ============================================================
   
   // POST /api/share - 대화 스냅샷 저장 및 공유 링크 생성
+  // V2.0 개선: 같은 embedCode+authorId면 기존 스냅샷 업데이트 (중복 방지)
   app.post('/api/share', async (req, res) => {
     try {
       const { embedCode, groupChatId, title, messages, speakerChips, metadata, createdBy, authorId } = req.body;
@@ -17368,52 +17369,92 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         return res.status(400).json({ message: '메시지가 필요합니다.' });
       }
       
-      // UUID 기반 고유 공유 ID 생성
-      const shareId = crypto.randomUUID();
-      
-      // V2.0: authorId 검증 및 자동 등록
+      // V2.0: authorId 검증
       let validAuthorId: string | null = null;
       if (authorId && typeof authorId === 'string' && authorId.length === 36) {
         validAuthorId = authorId;
+      }
+      
+      // V2.0 개선: 같은 embedCode + authorId 조합의 기존 스냅샷 확인
+      let existingSnapshot = null;
+      if (embedCode && validAuthorId) {
+        const [found] = await db.select()
+          .from(shareSnapshots)
+          .where(and(
+            eq(shareSnapshots.embedCode, embedCode),
+            eq(shareSnapshots.authorId, validAuthorId)
+          ))
+          .orderBy(desc(shareSnapshots.createdAt))
+          .limit(1);
+        existingSnapshot = found;
+      }
+      
+      let shareId: string;
+      let isNewWork = false;
+      
+      if (existingSnapshot) {
+        // 기존 스냅샷 업데이트 (같은 shareId 유지)
+        shareId = existingSnapshot.shareId;
+        await db.update(shareSnapshots)
+          .set({
+            title: title || 'SUMMON 대화',
+            messages: messages,
+            speakerChips: speakerChips || [],
+            metadata: metadata || {},
+          })
+          .where(eq(shareSnapshots.id, existingSnapshot.id));
+        console.log('[🔄 SHARE] 기존 스냅샷 업데이트:', { shareId, id: existingSnapshot.id });
+      } else {
+        // 새 스냅샷 생성
+        shareId = crypto.randomUUID();
+        isNewWork = true;
         
-        // 작가 존재 여부 확인
+        const [snapshot] = await db.insert(shareSnapshots).values({
+          shareId,
+          embedCode: embedCode || null,
+          groupChatId: groupChatId || null,
+          title: title || 'SUMMON 대화',
+          messages: messages,
+          speakerChips: speakerChips || [],
+          metadata: metadata || {},
+          createdBy: createdBy || 'anonymous',
+          authorId: validAuthorId,
+        }).returning();
+        
+        console.log('[✅ SHARE] 새 스냅샷 저장 완료:', { shareId, id: snapshot.id });
+      }
+      
+      // V2.0: 작가 등록/업데이트 (새 작품일 때만 카운트 증가)
+      if (validAuthorId) {
         const [existingAuthor] = await db.select()
           .from(summonAuthors)
-          .where(eq(summonAuthors.uuid, authorId))
+          .where(eq(summonAuthors.uuid, validAuthorId))
           .limit(1);
         
         if (existingAuthor) {
-          // 기존 작가 작품 수 증가
-          await db.update(summonAuthors)
-            .set({ 
-              totalWorks: sql`${summonAuthors.totalWorks} + 1`,
-              lastActiveAt: new Date()
-            })
-            .where(eq(summonAuthors.uuid, authorId));
+          if (isNewWork) {
+            // 새 작품일 때만 카운트 증가
+            await db.update(summonAuthors)
+              .set({ 
+                totalWorks: sql`${summonAuthors.totalWorks} + 1`,
+                lastActiveAt: new Date()
+              })
+              .where(eq(summonAuthors.uuid, validAuthorId));
+          } else {
+            // 기존 작품 업데이트는 카운트 증가 없이 활동 시간만 갱신
+            await db.update(summonAuthors)
+              .set({ lastActiveAt: new Date() })
+              .where(eq(summonAuthors.uuid, validAuthorId));
+          }
         } else {
           // 새 작가 자동 등록 (공유 시점에 작가 생성)
           await db.insert(summonAuthors).values({
-            uuid: authorId,
+            uuid: validAuthorId,
             totalWorks: 1,
           });
-          console.log('[📝 SUMMON v2.0] Auto-registered new author on share:', authorId);
+          console.log('[📝 SUMMON v2.0] Auto-registered new author on share:', validAuthorId);
         }
       }
-      
-      // 스냅샷 저장
-      const [snapshot] = await db.insert(shareSnapshots).values({
-        shareId,
-        embedCode: embedCode || null,
-        groupChatId: groupChatId || null,
-        title: title || 'SUMMON 대화',
-        messages: messages,
-        speakerChips: speakerChips || [],
-        metadata: metadata || {},
-        createdBy: createdBy || 'anonymous',
-        authorId: validAuthorId,
-      }).returning();
-      
-      console.log('[✅ SHARE] 스냅샷 저장 완료:', { shareId, id: snapshot.id });
       
       res.json({
         success: true,
