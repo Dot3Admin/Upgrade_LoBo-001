@@ -17475,10 +17475,20 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         }
       }
       
+      // ❤️ V2.0: 좋아요 수 조회
+      const [likeCountResult] = await db.select({ count: sql<number>`count(*)` })
+        .from(summonReactions)
+        .where(and(
+          eq(summonReactions.shareId, shareId),
+          eq(summonReactions.reactionType, 'like')
+        ));
+      const likeCount = Number(likeCountResult?.count || 0);
+      
       console.log('[✅ SHARE] 스냅샷 조회 완료:', { 
         shareId, 
         messageCount: (snapshot.messages as any[])?.length,
         viewCount: (snapshot.viewCount || 0) + 1,
+        likeCount,
         authorNickname
       });
       
@@ -17489,6 +17499,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         speakerChips: snapshot.speakerChips,
         metadata: snapshot.metadata,
         viewCount: (snapshot.viewCount || 0) + 1,
+        likeCount,
         createdAt: snapshot.createdAt,
         authorId: snapshot.authorId,
         authorNickname,

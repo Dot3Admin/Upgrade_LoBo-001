@@ -3410,6 +3410,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     sceneBreakMarkers?: number[];
     // 🎬 V160.10: 화자별 색상 매핑 저장 - 원래 생성 시 색상 복원용
     speakerColors?: Record<string, { primary: string; light: string; border: string }>;
+    // ❤️ V2.0: 공유 연결 - 좋아요 추적용
+    shareId?: string;
+    viewCount?: number;
+    likeCount?: number;
     createdAt: number;
     updatedAt: number;
   }
@@ -3465,6 +3469,47 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   useEffect(() => {
     setSavedFanficsList(getSavedFanfics());
   }, [getSavedFanfics]);
+  
+  // ❤️ V2.0: 보관함 열 때 공유된 팬픽의 좋아요/조회수 가져오기
+  useEffect(() => {
+    if (!showFanficLibrary) return;
+    
+    const fetchShareStats = async () => {
+      const fanfics = getSavedFanfics();
+      const sharedFanfics = fanfics.filter(f => f.shareId);
+      if (sharedFanfics.length === 0) return;
+      
+      let updated = false;
+      const updatedFanfics = [...fanfics];
+      
+      for (const fanfic of sharedFanfics) {
+        try {
+          const res = await fetch(`/api/share/${fanfic.shareId}`);
+          if (res.ok) {
+            const data = await res.json();
+            const idx = updatedFanfics.findIndex(f => f.id === fanfic.id);
+            if (idx >= 0 && (updatedFanfics[idx].viewCount !== data.viewCount || updatedFanfics[idx].likeCount !== data.likeCount)) {
+              updatedFanfics[idx] = {
+                ...updatedFanfics[idx],
+                viewCount: data.viewCount || 0,
+                likeCount: data.likeCount || 0,
+              };
+              updated = true;
+            }
+          }
+        } catch (e) {
+          console.error('[V2.0] Failed to fetch share stats:', e);
+        }
+      }
+      
+      if (updated) {
+        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updatedFanfics));
+        setSavedFanficsList(updatedFanfics);
+      }
+    };
+    
+    fetchShareStats();
+  }, [showFanficLibrary, getSavedFanfics]);
   
   // 🎬 V160.4: 수동 저장 시스템 - 변경 사항 추적
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -10726,6 +10771,22 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         if (data.success && data.shareUrl) {
                           const fullShareUrl = `${window.location.origin}${data.shareUrl}`;
                           await navigator.clipboard.writeText(fullShareUrl);
+                          
+                          // ❤️ V2.0: 공유 시 shareId를 현재 팬픽에 저장
+                          if (editingFanficId && data.shareId) {
+                            const existing = getSavedFanfics();
+                            const fanficIndex = existing.findIndex(f => f.id === editingFanficId);
+                            if (fanficIndex >= 0) {
+                              existing[fanficIndex] = { 
+                                ...existing[fanficIndex], 
+                                shareId: data.shareId,
+                                updatedAt: Date.now() 
+                              };
+                              localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
+                              setSavedFanficsList(existing);
+                            }
+                          }
+                          
                           toast({
                             title: '🎬 공유 링크 생성 완료',
                             description: '링크가 클립보드에 복사되었습니다. 이 링크를 통해 대화를 재생할 수 있습니다.',
@@ -14823,7 +14884,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         </p>
                       )}
                       
-                      {/* 턴 수 & 씬 수 */}
+                      {/* 턴 수 & 씬 수 & 좋아요/조회수 */}
                       <div className="flex items-center gap-3 mt-2 text-[11px] text-slate-500">
                         <span className="flex items-center gap-1">
                           🎬 {fanfic.totalTurns || fanfic.turns?.length || 0}턴
@@ -14835,6 +14896,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           <span className="flex items-center gap-1">
                             📍 {fanfic.scenarioFields.location}
                           </span>
+                        )}
+                        {/* ❤️ V2.0: 공유된 팬픽의 좋아요/조회수 표시 */}
+                        {fanfic.shareId && (
+                          <>
+                            {(fanfic.viewCount ?? 0) > 0 && (
+                              <span className="flex items-center gap-1 text-cyan-400">
+                                👁 {fanfic.viewCount}
+                              </span>
+                            )}
+                            {(fanfic.likeCount ?? 0) > 0 && (
+                              <span className="flex items-center gap-1 text-rose-400">
+                                ❤️ {fanfic.likeCount}
+                              </span>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>
