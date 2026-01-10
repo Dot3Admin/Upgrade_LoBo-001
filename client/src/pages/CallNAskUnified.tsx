@@ -60,6 +60,14 @@ import { SYSTEM_TAGS, SYSTEM_TAG_NAMES, isInvalidPersonaName } from "@/constants
 import { cleanAgentName, sanitizeMessageContent } from "@/utils/streamParser";
 import { ensureAuthorUuid, useSummonAuthor } from "@/hooks/useSummonAuthor";
 
+// 🎭 V310.0: Character Trait Parsing - "이름(설정)" → displayName + characterTrait
+function parseCharacterDisplayName(input: string): string {
+  const trimmed = input.trim();
+  // 정규식: "이름(설정)" 형식 감지 - 괄호 안 내용 제거
+  const match = trimmed.match(/^(.+?)\s*\((.+)\)$/);
+  return match ? match[1].trim() : trimmed;
+}
+
 interface Agent {
   id: number;
   name: string;
@@ -9823,14 +9831,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         <div className="space-y-2">
           <label className="text-sm text-slate-400 font-medium">🎭 Characters (인물)</label>
           <div className="flex flex-wrap gap-2 items-center">
-            {/* 입력된 캐릭터 칩들 */}
+            {/* 입력된 캐릭터 칩들 - 🎭 V310.0: displayName만 표시 (설정값은 백엔드로만 전달) */}
             {characterInputChips.map((char, idx) => (
               <div
                 key={`char-chip-${idx}`}
                 className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-purple-600/30 to-pink-600/30 border border-purple-500/50 rounded-full text-sm text-white"
                 data-testid={`chip-character-${idx}`}
+                title={char !== parseCharacterDisplayName(char) ? char : undefined}
               >
-                <span>{char}</span>
+                <span>{parseCharacterDisplayName(char)}</span>
                 <button
                   type="button"
                   onClick={() => setCharacterInputChips(prev => prev.filter((_, i) => i !== idx))}
@@ -9870,7 +9879,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   setCharacterInputChips(prev => prev.slice(0, -1));
                 }
               }}
-              placeholder={characterInputChips.length === 0 ? "예: 트럼프, 마두로 (쉼표 또는 엔터)" : "추가 인물..."}
+              placeholder={characterInputChips.length === 0 ? "예: 윤아(소녀시대 멤버), 트럼프 (쉼표로 구분)" : "추가 인물..."}
               className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
               data-testid="input-character"
             />
@@ -14269,7 +14278,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <div className="flex-1 h-px bg-slate-700" />
                   </div>
                   
-                  {/* 현재 참여 인물 리스트 */}
+                  {/* 현재 참여 인물 리스트 - 🎭 V310.0: displayName만 표시 */}
                   <div className="flex flex-wrap gap-2">
                     {characterInputChips.length === 0 ? (
                       <span className="text-xs text-slate-500 italic">참여 인물이 없습니다</span>
@@ -14278,8 +14287,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         <div 
                           key={idx}
                           className="flex items-center gap-1 px-2 py-1 bg-purple-600/30 border border-purple-500/50 rounded-full text-xs text-purple-300"
+                          title={char !== parseCharacterDisplayName(char) ? char : undefined}
                         >
-                          <span>{char}</span>
+                          <span>{parseCharacterDisplayName(char)}</span>
                           <button
                             onClick={() => handleDirectorsNoteRemoveCharacter(char)}
                             className="w-4 h-4 flex items-center justify-center hover:bg-purple-500/50 rounded-full transition-colors"
@@ -14299,7 +14309,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       value={directorsNoteNewCharacter}
                       onChange={(e) => setDirectorsNoteNewCharacter(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleDirectorsNoteAddCharacter()}
-                      placeholder="새 인물 추가..."
+                      placeholder="예: 윤아(소녀시대 멤버)"
                       className="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-purple-500 focus:outline-none"
                       data-testid="input-new-character"
                     />

@@ -51,6 +51,71 @@ import {
 } from '../services/literaryFewShots.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 🎭 V310.0: Character Trait Parsing - "이름(설정)" → displayName + characterTrait
+// ═══════════════════════════════════════════════════════════════════════════
+
+export interface ParsedCharacter {
+  displayName: string;      // 출력에 사용되는 이름 (괄호 제외)
+  characterTrait: string;   // 괄호 안 설정값 (AI 프롬프트에만 주입)
+  originalInput: string;    // 원본 입력값
+}
+
+export function parseCharacterInput(input: string): ParsedCharacter {
+  const trimmed = input.trim();
+  
+  // 정규식: "이름(설정)" 형식 감지 - 중첩 괄호 미지원
+  const match = trimmed.match(/^(.+?)\s*\((.+)\)$/);
+  
+  if (match) {
+    return {
+      displayName: match[1].trim(),
+      characterTrait: match[2].trim(),
+      originalInput: trimmed
+    };
+  }
+  
+  // 괄호가 없으면 전체를 이름으로 사용
+  return {
+    displayName: trimmed,
+    characterTrait: '',
+    originalInput: trimmed
+  };
+}
+
+export function parseCharacterArray(characters: string[]): ParsedCharacter[] {
+  return characters.map(parseCharacterInput);
+}
+
+export function buildCharacterTraitInjection(parsedChars: ParsedCharacter[], isKorean: boolean): string {
+  const charsWithTraits = parsedChars.filter(c => c.characterTrait);
+  if (charsWithTraits.length === 0) return '';
+  
+  const traitDescriptions = charsWithTraits.map(c => 
+    isKorean 
+      ? `- **${c.displayName}**: ${c.characterTrait}의 특징을 가진 인물. 이 성격과 배경이 서사와 문체에 자연스럽게 녹아나게 하라.`
+      : `- **${c.displayName}**: Character with ${c.characterTrait} traits. Let this personality and background naturally permeate the narrative and writing style.`
+  ).join('\n');
+  
+  return isKorean
+    ? `\n🎭 **[V310.0 CHARACTER TRAITS - 캐릭터 설정 주입]**
+═══════════════════════════════════════════════════════════════════════════════
+${traitDescriptions}
+
+⚠️ **중요**: 
+- 제목과 본문에서는 위 캐릭터들의 이름만 사용 (괄호 및 설정값 출력 금지!)
+- 설정값은 서사와 대화에 자연스럽게 반영할 것
+═══════════════════════════════════════════════════════════════════════════════`
+    : `\n🎭 **[V310.0 CHARACTER TRAITS - Character Setup Injection]**
+═══════════════════════════════════════════════════════════════════════════════
+${traitDescriptions}
+
+⚠️ **IMPORTANT**: 
+- Only use character names in title and content (NO parentheses or traits in output!)
+- Traits should naturally reflect in narrative and dialogue
+═══════════════════════════════════════════════════════════════════════════════`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // 🏓 V49.0 + V89.5: SUMMON "SNL 핑퐁 배틀" - Attack-Logic-Chain
 // - MIN 4-TURN A→B→A→B structure (dialogue_turns에 4개+ 필수!)
 // - V144.0: 창작 모드에서 자유로운 길이 허용 (최대 500자)
@@ -8582,24 +8647,32 @@ ${conversationHistory.slice(-3).map((turn, i) => {
 - If future info is mentioned: "That hasn't happened yet...?" type reaction`
         : '';
       
-      // 🎬 V109.0 + V113.0: 창작 장르 + 캐릭터 격리 강화
+      // 🎬 V109.0 + V113.0 + V310.0: 창작 장르 + 캐릭터 격리 강화 + 캐릭터 설정 파싱
       const genre = options?.scenarioContext?.genre || '';
       const characters = options?.scenarioContext?.characters || [];
       const isCreativeGenre = ['fanfic', 'comedy'].includes(genre.toLowerCase());
       const hasExplicitCast = characters.length > 0;
       
+      // 🎭 V310.0: Parse character inputs - "이름(설정)" → displayName + characterTrait
+      const parsedCharacters = parseCharacterArray(characters);
+      const displayNames = parsedCharacters.map(c => c.displayName);
+      
       // 🎬 V113.0: Character Lockdown - 시나리오 모드에서는 항상 캐릭터 격리 적용
-      const characterListStr = characters.join(', ');
+      // V310.0: displayName만 사용하여 괄호 없이 표시
+      const characterListStr = displayNames.join(', ');
       const shouldEnforceLockdown = isSummonScenario && hasExplicitCast;
       
-      // 🎬 V113.0: Character Isolation - 더욱 엄격한 격리 규칙
+      // 🎭 V310.0: Character Trait Injection - 설정값을 AI 프롬프트에 자연스럽게 주입
+      const characterTraitInjection = buildCharacterTraitInjection(parsedCharacters, isKoreanLangFallback);
+      
+      // 🎬 V113.0: Character Isolation - 더욱 엄격한 격리 규칙 (V310.0: displayName만 표시)
       const characterIsolationRule = shouldEnforceLockdown ? (isKoreanLangFallback
         ? `\n🔒 **[V113.0 CHARACTER LOCKDOWN - 캐릭터 격리 강제]**
 ═══════════════════════════════════════════════════════════════════════════════
 🚫 **절대 규칙: 사용자 지정 인물 외 자동 난입 전면 차단!**
 
 **✅ 허용된 캐릭터 (오직 이들만 대화 가능!):**
-${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
+${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n')}
 
 **❌ 금지 사항:**
 - 빌 게이츠, 반기문, 워렌 버핏 등 시스템 추천 전문가 자동 난입 금지!
@@ -8607,6 +8680,7 @@ ${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
 - "다른 관점" 인물 자동 생성 금지!
 - "전문가", "분석가", "평론가" 등 일반 호칭 인물 생성 금지!
 - 검색 결과에서 언급된 제3자 인물 대화 참여 금지!
+- ⚠️ 캐릭터 이름에 괄호나 설정값 출력 금지! 이름만 사용!
 
 ⚠️ **이 규칙 위반 시 시나리오 생성 실패 처리됨!**
 ═══════════════════════════════════════════════════════════════════════════════`
@@ -8615,7 +8689,7 @@ ${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
 🚫 **ABSOLUTE RULE: Block ALL auto-injected characters!**
 
 **✅ ALLOWED CHARACTERS (Only these may speak!):**
-${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
+${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n')}
 
 **❌ FORBIDDEN:**
 - No auto-injection of system experts (Bill Gates, Ban Ki-moon, etc.)!
@@ -8623,6 +8697,7 @@ ${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
 - No "other perspectives" auto-generation!
 - No generic "Expert", "Analyst", "Critic" characters!
 - No third-party mentions from search results participating in dialogue!
+- ⚠️ NO parentheses or traits in character names! Use names only!
 
 ⚠️ **Violating this rule = scenario generation failure!**
 ═══════════════════════════════════════════════════════════════════════════════`)
@@ -8638,9 +8713,13 @@ ${characters.map((c: string, i: number) => `  ${i + 1}. ${c}`).join('\n')}
 - Do NOT auto-inject system experts (Bill Gates, Ban Ki-moon, etc.)
 - No external characters - only the cast!`) : '');
       
-      // 🎬 V113.0 로그
+      // 🎬 V113.0 + V310.0 로그
       if (shouldEnforceLockdown) {
         console.log(`[🔒 V113.0] Character Lockdown 적용: ${characters.length}명 (${characterListStr})`);
+        const charsWithTraits = parsedCharacters.filter(c => c.characterTrait);
+        if (charsWithTraits.length > 0) {
+          console.log(`[🎭 V310.0] Character Traits 파싱: ${charsWithTraits.map(c => `${c.displayName}(${c.characterTrait})`).join(', ')}`);
+        }
       }
       
       // 🎬 V109.0: Dossier Filtering - 창작 장르에서는 출처 표기 제거
@@ -9023,6 +9102,7 @@ ${plot ? `- **줄거리**: ${plot}` : ''}
 - Director Mode 설정이 Dossier보다 우선합니다 (사용자 커스텀 우선)
 ${temporalGuard}
 ${characterIsolationRule}
+${characterTraitInjection}
 ${dossierFilterRule}
 ${labelSyncRule}
 ${situationPriorityRule}
@@ -9045,6 +9125,7 @@ ${plot ? `- **Plot**: ${plot}` : ''}
 - Director Mode settings take priority over Dossier (user customization first)
 ${temporalGuard}
 ${characterIsolationRule}
+${characterTraitInjection}
 ${dossierFilterRule}
 ${labelSyncRule}
 ${situationPriorityRule}
