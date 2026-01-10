@@ -13,7 +13,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from "@/components/ui/drawer";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle, Edit3, Trash2, ArrowLeftRight, Save, Play, RefreshCw } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle, Edit3, Trash2, ArrowLeftRight, Save, Play, RefreshCw, User } from "lucide-react";
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
 import { DeepDivePanel } from "@/components/DeepDivePanel";
@@ -57,7 +57,7 @@ import {
 } from "@/lib/analyticsTracker";
 import { SYSTEM_TAGS, SYSTEM_TAG_NAMES, isInvalidPersonaName } from "@/constants/summonConfig";
 import { cleanAgentName, sanitizeMessageContent } from "@/utils/streamParser";
-import { ensureAuthorUuid } from "@/hooks/useSummonAuthor";
+import { ensureAuthorUuid, useSummonAuthor } from "@/hooks/useSummonAuthor";
 
 interface Agent {
   id: number;
@@ -1427,7 +1427,7 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
 // ============================================================
 
 // Session Storage Keys
-const VISITOR_ID_KEY = 'summon_visitor_id';
+const VISITOR_ID_KEY = 'summon_user_id';
 const SESSION_ID_KEY = 'summon_session_id';
 const SESSION_START_KEY = 'summon_session_start';
 const SESSION_START_SENT_KEY = 'summon_session_start_sent'; // Tracks if session_start was already sent
@@ -1547,6 +1547,14 @@ const trackAnalyticsEvent = async (
 export default function CallNAskUnified({ embedCode, guestToken, agents, groupChatId: initialGroupChatId, onAgentsUpdate }: CallNAskUnifiedProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  
+  // 🎭 V2.0: Anonymous Author System - 닉네임 관리
+  const { nickname, hasNickname, setNickname, checkNicknameAvailable, isSettingNickname, isCheckingNickname } = useSummonAuthor();
+  const [showNicknameModal, setShowNicknameModal] = useState(false);
+  const [nicknameInput, setNicknameInput] = useState('');
+  const [nicknameError, setNicknameError] = useState<string | null>(null);
+  const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
+  const [nicknameAvailable, setNicknameAvailable] = useState<boolean | null>(null);
   
   // 🎬 V165.7: CallNAsk 전용 스크롤 잠금 - 채팅 인터페이스용 고정 레이아웃
   useEffect(() => {
@@ -10278,6 +10286,102 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       {/* 🎭 Onboarding Modal - First-time visitor welcome */}
       <OnboardingModal />
       
+      {/* 🎭 V2.0: 필명(닉네임) 설정 모달 */}
+      <Dialog open={showNicknameModal} onOpenChange={setShowNicknameModal}>
+        <DialogContent className="bg-slate-900 border-slate-700 max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-white flex items-center gap-2">
+              <User className="w-5 h-5 text-cyan-400" />
+              필명 설정
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-2">
+            <p className="text-sm text-slate-400">
+              공유한 작품에 표시될 필명을 설정하세요. 나중에 언제든 변경할 수 있습니다.
+            </p>
+            <div className="space-y-2">
+              <input
+                type="text"
+                value={nicknameInput}
+                onChange={async (e) => {
+                  const value = e.target.value;
+                  setNicknameInput(value);
+                  setNicknameError(null);
+                  setNicknameAvailable(null);
+                  
+                  if (value.length >= 2 && value.length <= 20) {
+                    setIsCheckingAvailability(true);
+                    const available = await checkNicknameAvailable(value);
+                    setNicknameAvailable(available);
+                    setIsCheckingAvailability(false);
+                    if (!available && value !== nickname) {
+                      setNicknameError('이미 사용 중인 필명입니다.');
+                    }
+                  }
+                }}
+                placeholder="2~20자 필명 입력"
+                className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+                data-testid="input-nickname"
+              />
+              <div className="flex items-center gap-2 text-sm">
+                {isCheckingAvailability && (
+                  <span className="text-slate-400 flex items-center gap-1">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    확인 중...
+                  </span>
+                )}
+                {!isCheckingAvailability && nicknameAvailable === true && nicknameInput !== nickname && (
+                  <span className="text-green-400 flex items-center gap-1">
+                    <Check className="w-3 h-3" />
+                    사용 가능한 필명입니다
+                  </span>
+                )}
+                {nicknameError && (
+                  <span className="text-red-400">{nicknameError}</span>
+                )}
+              </div>
+            </div>
+            <div className="flex gap-2 justify-end pt-2">
+              <button
+                onClick={() => setShowNicknameModal(false)}
+                className="px-4 py-2 text-sm text-slate-400 hover:text-slate-300 transition-colors"
+                data-testid="btn-cancel-nickname"
+              >
+                취소
+              </button>
+              <button
+                onClick={async () => {
+                  if (nicknameInput.length < 2) {
+                    setNicknameError('필명은 최소 2자 이상이어야 합니다.');
+                    return;
+                  }
+                  if (nicknameInput.length > 20) {
+                    setNicknameError('필명은 최대 20자까지 가능합니다.');
+                    return;
+                  }
+                  const result = await setNickname(nicknameInput);
+                  if (result.success) {
+                    toast({
+                      title: '필명이 설정되었습니다',
+                      description: `"${nicknameInput}"(으)로 설정되었습니다.`,
+                    });
+                    setShowNicknameModal(false);
+                  } else {
+                    setNicknameError(result.error || '설정에 실패했습니다.');
+                  }
+                }}
+                disabled={isSettingNickname || isCheckingAvailability || nicknameInput.length < 2 || (nicknameAvailable === false && nicknameInput !== nickname)}
+                className="px-4 py-2 text-sm bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                data-testid="btn-save-nickname"
+              >
+                {isSettingNickname && <Loader2 className="w-3 h-3 animate-spin" />}
+                저장
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+      
       {/* 🎬 V94.0: Director Mode - 캐스케이드 옵션 다이얼로그 */}
       <Dialog open={cascadeDialog !== null} onOpenChange={(open) => !open && setCascadeDialog(null)}>
         <DialogContent className="bg-slate-900 border-slate-700 max-w-md">
@@ -10387,7 +10491,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     이슈를 소환해 플레이하라. AI 시나리오 스튜디오
                   </p>
                 </div>
-                <div className="flex-1 flex justify-end">
+                <div className="flex-1 flex justify-end items-center gap-2">
+                  {/* 🎭 V2.0: 닉네임 설정 버튼 */}
+                  <button
+                    onClick={() => {
+                      setNicknameInput(nickname || '');
+                      setNicknameError(null);
+                      setNicknameAvailable(null);
+                      setShowNicknameModal(true);
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
+                    data-testid="btn-nickname"
+                  >
+                    <User className="w-4 h-4" />
+                    <span className="hidden sm:inline">{hasNickname ? nickname : '필명 설정'}</span>
+                  </button>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button

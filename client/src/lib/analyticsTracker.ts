@@ -3,7 +3,7 @@
 // ============================================================
 // visitorId 단일 소스, sendBeacon 지원, hand_shown 디바운스
 
-const STORAGE_KEY_VISITOR = 'summon_visitor_id';
+const STORAGE_KEY_VISITOR = 'summon_user_id';
 const STORAGE_KEY_SESSION = 'summon_session_hint';
 const API_ENDPOINT = '/api/v2/analytics/collect';
 const SESSION_PING_INTERVAL = 60000; // 60초 (서버 부하 감소)

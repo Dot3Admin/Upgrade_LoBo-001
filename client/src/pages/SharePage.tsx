@@ -1,7 +1,7 @@
 import { useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Home, Share2, Check, ExternalLink } from "lucide-react";
+import { Home, Share2, Check, ExternalLink, User } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useState, useRef, useMemo, useEffect } from "react";
@@ -27,6 +27,8 @@ interface SnapshotData {
   metadata?: any;
   viewCount?: number;
   createdAt?: string;
+  authorId?: string | null;
+  authorNickname?: string | null;
 }
 
 // 📖 V165.6: CallNAskUnified와 동일한 NOVEL_STYLE 적용
@@ -344,6 +346,13 @@ export default function SharePage() {
               {sharedData.viewCount && sharedData.viewCount > 1 && (
                 <span className="text-xs text-slate-500">
                   {sharedData.viewCount.toLocaleString()} views
+                </span>
+              )}
+              {/* 🎭 V2.0: Author 표시 */}
+              {sharedData.authorNickname && (
+                <span className="flex items-center gap-1 text-xs text-cyan-400 bg-cyan-900/30 px-2 py-1 rounded" data-testid="text-author">
+                  <User className="w-3 h-3" />
+                  Author: {sharedData.authorNickname}
                 </span>
               )}
             </div>

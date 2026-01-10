@@ -17456,10 +17456,30 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         .set({ viewCount: (snapshot.viewCount || 0) + 1 })
         .where(eq(shareSnapshots.id, snapshot.id));
       
+      // V2.0: 작가 닉네임 조회
+      let authorNickname: string | null = null;
+      if (snapshot.authorId) {
+        const [author] = await db.select()
+          .from(summonAuthors)
+          .where(eq(summonAuthors.uuid, snapshot.authorId))
+          .limit(1);
+        if (author) {
+          authorNickname = author.nickname;
+          // 작가 totalViews 증가
+          await db.update(summonAuthors)
+            .set({ 
+              totalViews: sql`${summonAuthors.totalViews} + 1`,
+              lastActiveAt: new Date()
+            })
+            .where(eq(summonAuthors.uuid, snapshot.authorId));
+        }
+      }
+      
       console.log('[✅ SHARE] 스냅샷 조회 완료:', { 
         shareId, 
         messageCount: (snapshot.messages as any[])?.length,
-        viewCount: (snapshot.viewCount || 0) + 1 
+        viewCount: (snapshot.viewCount || 0) + 1,
+        authorNickname
       });
       
       res.json({
@@ -17470,6 +17490,8 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         metadata: snapshot.metadata,
         viewCount: (snapshot.viewCount || 0) + 1,
         createdAt: snapshot.createdAt,
+        authorId: snapshot.authorId,
+        authorNickname,
       });
       
     } catch (error: any) {
